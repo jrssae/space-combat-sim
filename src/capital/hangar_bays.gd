@@ -135,6 +135,12 @@ func lane_loads() -> Dictionary:
 	return out
 
 
+## How many of its craft fly out of or home to lane `index` now; one drawn in already is not in the next one's way.
+func flying_at(index: int) -> int:
+	return _held.values().filter(func(entry: Dictionary) -> bool:
+		return int(entry["cradle"]) == index and (bool(entry["flying"]) or not bool(entry["returning"]))).size()
+
+
 ## The craft in sight beside the lanes are those aboard: the stock and the launches still waiting.
 func match_stands() -> void:
 	if stands == null:

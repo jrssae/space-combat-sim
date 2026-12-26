@@ -132,7 +132,7 @@ func test_each_size_spawns_from_its_catalog_entry_with_two_beams_alone_and_shows
 		assert_true(CapitalGunMounts.of_hardpoints(cap.hardpoints(), CRABS[i]).is_empty(), "no turrets")
 		assert_true(CapitalGunMounts.interceptors_of(cap.hardpoints(), CRABS[i]).is_empty(), "no interceptors")
 		assert_true(MineLayers.of_hardpoints(cap.hardpoints(), CRABS[i]).is_empty(), "no mines")
-		assert_eq(int((CapitalData.hull_entry(String(CRABS[i]))["launches"] as Dictionary)["shadow_fighter"]), 6)
+		assert_eq(int((CapitalData.hull_entry(String(CRABS[i]))["launches"] as Dictionary)["shadow_fighter"]), 12)
 		assert_eq(Stealth.level_for(CRABS[i]), 0, "no stealth")
 		assert_false(CapitalData.healing_rule(CRABS[i]).is_empty(), "it heals")
 		assert_false(CapitalData.uses_gates(CRABS[i]))

@@ -146,6 +146,8 @@ func test_a_shadow_vessel_fades_in() -> void:
 	await _fly(40.0, func() -> bool: return PhaseTransit.of(main.world).stage_of(vessel.capitals[0]) < 0)
 	assert_eq(PhaseTransit.of(main.world).stage_of(vessel.capitals[0]), -1, "whole")
 	assert_eq(vessel.points_opened, 0)
+	var hangar: CapitalHangar = vessel.capitals[0].hangar
+	assert_eq(hangar.fighters_aboard() + hangar.queued_count() + hangar.out_count(), 12, "with its two waves of fighters")
 
 
 func test_a_switch_that_is_off_keeps_its_events_away() -> void:

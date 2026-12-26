@@ -510,7 +510,8 @@ func _ask_launch(types: Array[StringName], label: String, wing: int = -1) -> int
 	return entries.size()
 
 
-# Calls one craft out to the bay lane it comes home to with the fewest others there or already coming, nearest first.
+# Calls one craft out to the bay lane it comes home to with the fewest others there or already coming, nearest first. Where a lane takes
+# only so many at a time (`home_per_lane`) the rest stay with their pilots and are called as those before them are drawn in.
 func _recall_one(entry: Dictionary) -> bool:
 	var craft: Ship = entry["ship"]
 	if not is_instance_valid(craft) or is_handling(craft) or not has_power():
@@ -518,10 +519,12 @@ func _recall_one(entry: Dictionary) -> bool:
 	var type: StringName = entry["type"]
 	var local: Vector3 = carrier().global_transform.affine_inverse() * craft.global_position
 	var there: Dictionary = lane_loads()
+	var most: int = int(options["home_per_lane"])
 	var best: int = -1
 	var best_key: float = INF
 	for i: int in cradles.count():
-		if not cradles.recovers(i, type) or not ship.bay_works(cradles.bays[i]) or (cradles.outside[i] and there.get(i, 0) != 0):
+		if not cradles.recovers(i, type) or not ship.bay_works(cradles.bays[i]) or (cradles.outside[i] and there.get(i, 0) != 0) \
+				or most > 0 and flying_at(i) >= most:
 			continue  # a rack holds one: with none empty it stays out
 		var key: float = float(there.get(i, 0)) * 1e7 + cradles.approach_point(i).distance_to(local)
 		if key < best_key:

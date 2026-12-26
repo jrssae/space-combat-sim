@@ -74,11 +74,11 @@ func _spawn(type: StringName, faction: StringName, at: Vector3, brain: bool) -> 
 	return cap
 
 
-# A crab with its six fighters aboard.
+# A crab with its twelve fighters aboard.
 func _crab(type: StringName = CRAB, brain: bool = false) -> CapitalShip:
 	var cap: CapitalShip = _spawn(type, SHADOWS, Vector3.ZERO, brain)
 	if cap != null:
-		assert_eq(cap.hangar.stock_from_loadout(), 6)
+		assert_eq(cap.hangar.stock_from_loadout(), 12)
 		cap.hangar.prepare_pool()
 	return cap
 
@@ -93,15 +93,15 @@ func _enemy(at: Vector3) -> CapitalShip:
 	return cap
 
 
-# Sends all six out and waits until they fly free.
+# Sends all twelve out, wave after wave, and waits until they fly free.
 func _launch(cap: CapitalShip) -> Array[Combatant]:
 	cap.hangar.auto = false
-	assert_eq(cap.hangar.launch_wing(), 6)
-	await _fly(60.0, func() -> bool: return cap.hangar.out_count() == 6 and not cap.hangar.is_launching())
+	assert_eq([cap.hangar.launch_wing(), cap.hangar.launch_wing(), cap.hangar.launch_wing()], [6, 6, 0])
+	await _fly(90.0, func() -> bool: return cap.hangar.out_count() == 12 and not cap.hangar.is_launching())
 	var out: Array[Combatant] = []
 	for entry: Dictionary in cap.hangar.craft_out():
 		out.append(entry["combatant"])
-	assert_eq(out.size(), 6, "all six are out")
+	assert_eq(out.size(), 12, "all twelve are out")
 	return out
 
 
@@ -140,9 +140,11 @@ func test_they_leave_through_its_skin_for_an_enemy_and_come_home_unhurt() -> voi
 			return
 		CapitalBeams.of(main.world).hold(cap, true)
 		var let_go: Array[float] = []
+		var t0: float = SimClock.now()
 		cap.hangar.launched.connect(func(craft: Ship) -> void: let_go.append((cap.global_transform.affine_inverse() * craft.global_position).y))
-		await _fly(60.0, func() -> bool: return cap.hangar.out_count() == 6 and not cap.hangar.is_launching())
-		assert_eq([cap.hangar.out_count(), let_go.size()], [6, 6], "%s: its brain saw the enemy and its hangar sent them" % type)
+		await _fly(90.0, func() -> bool: return cap.hangar.out_count() == 12 and not cap.hangar.is_launching())
+		assert_eq([cap.hangar.out_count(), let_go.size(), cap.hangar.wings_out], [12, 12, 2], "%s: its brain saw the enemy and its hangar sent them in two waves" % type)
+		gut.p("%s: all out after %.0f s" % [type, SimClock.now() - t0])
 		var skin_y: float = cap.hangar.cradles.positions[0].y - cap.hangar.cradles.run_in_m[0]
 		for y: float in let_go:
 			assert_lt(y, skin_y - 23.0, "let go with its tail out of the skin")
@@ -151,19 +153,44 @@ func test_they_leave_through_its_skin_for_an_enemy_and_come_home_unhurt() -> voi
 		for entry: Dictionary in cap.hangar.craft_out():
 			crew.append(entry["combatant"])
 			assert_eq((entry["combatant"] as Combatant).faction, SHADOWS)
-		cap.hangar.auto = false
 		enemy.leave_play()
-		cap.hangar.recall_all()
-		var least: Array[float] = [1.0]
-		var t0: float = SimClock.now()
-		await _fly(200.0, func() -> bool:
-			for c: Combatant in crew:
-				least[0] = minf(least[0], c.damageable.hull.fraction())
-			return cap.hangar.out_count() == 0)
-		gut.p("%s: home after %.0f s" % [type, SimClock.now() - t0])
-		assert_eq([cap.hangar.out_count(), int(cap.hangar.stock[FIGHTER])], [0, 6], "all aboard again")
-		assert_eq([least[0], cap.damageable.hull.fraction()], [1.0, 1.0], "nobody touched anything")
+		await _comes_home(cap, crew, str(type))
 		cap.leave_play()
+
+
+# Calls the twelve home: none shares its way in with another, all aboard before a jump would stop waiting, and none is touched.
+func _comes_home(cap: CapitalShip, crew: Array[Combatant], what: String) -> void:
+	cap.hangar.auto = false
+	var least: Array[float] = [1.0]
+	var most: Array[int] = [0]
+	var t0: float = SimClock.now()
+	await _fly(200.0, func() -> bool:
+		if not cap.hangar.recalling:
+			cap.hangar.recall_all()  # its brain still counted the enemy that has just gone
+		for c: Combatant in crew:
+			least[0] = minf(least[0], c.damageable.hull.fraction())
+		for entry: Dictionary in cap.hangar.held_entries():
+			if bool(entry["returning"]) and bool(entry["flying"]):
+				most[0] = maxi(most[0], cap.hangar.flying_at(int(entry["cradle"])))
+		return cap.hangar.out_count() == 0)
+	var took_s: float = SimClock.now() - t0
+	gut.p("%s: home after %.0f s" % [what, took_s])
+	assert_eq([cap.hangar.out_count(), int(cap.hangar.stock.get(FIGHTER, 0))], [0, 12], "%s: all aboard again" % what)
+	assert_eq([least[0], cap.damageable.hull.fraction()], [1.0, 1.0], "%s: nobody touched anything" % what)
+	assert_eq(most[0], 1, "%s: a way in is one craft's alone" % what)
+	assert_lt(took_s, float(cap.hangar.options["wait_s"]), "%s: in the time a carrier waits" % what)
+
+
+func test_called_home_at_any_moment_no_two_meet(after_s: float = use_parameters([1.5, 10.0])) -> void:
+	var cap: CapitalShip = _crab(&"shadow_battlecrab_2000")
+	var enemy: CapitalShip = _enemy(Vector3(0.0, 0.0, -9000.0))
+	if cap == null or enemy == null:
+		return
+	CapitalBeams.of(main.world).hold(cap, true)
+	var crew: Array[Combatant] = await _launch(cap)
+	await _fly(after_s)
+	enemy.leave_play()
+	await _comes_home(cap, crew, "%.1f s after the last was out" % after_s)
 
 
 func test_beaten_it_calls_them_up_and_those_near_fade_with_it() -> void:
@@ -195,12 +222,12 @@ func test_beaten_it_calls_them_up_and_those_near_fade_with_it() -> void:
 	gut.p("gone %.0f s after it was beaten, %d with it, went: %s" % [SimClock.now() - t0, seen["with"], seen["formed"]])
 	assert_true(seen["formed"], "its fighters are called up first")
 	assert_false(cap.visible, "gone")
-	assert_gte(int(seen["with"]), 5, "they are beside it by then")
+	assert_gte(int(seen["with"]), 10, "they are beside it by then")
 	assert_eq(seen["differ"], 0.0, "they fade in step with it")
 	assert_gt(int(seen["covered"]), 0, "and nothing can hit them once it is covered")
 	assert_false(seen["fired"], "they hold their fire")
 	assert_eq(int(cap.hangar.stock[FIGHTER]), seen["with"], "aboard")
-	assert_eq(_in_play(crew), 6 - int(seen["with"]), "and in their pool")
+	assert_eq(_in_play(crew), 12 - int(seen["with"]), "and in their pool")
 	for c: Combatant in crew:
 		if not c.ship.is_visible_in_tree():
 			assert_eq([c.ship.collision_layer > 0, c.ship.inside_station], [true, false], "whole for its next flight")
@@ -231,8 +258,8 @@ func test_about_to_be_lost_it_does_not_wait_for_them() -> void:
 	assert_eq(why[0], CarrierLeave.SINKING)
 	assert_false(cap.visible, "gone")
 	assert_false(JumpCapability.is_destroyed(cap), "alive, %.0f s after it was beaten with %.2f of its hull" % [SimClock.now() - t0, cap.damageable.hull.fraction()])
-	assert_eq(_in_play(crew), 6, "without them")
-	assert_eq(_transit().fighters.alone().size(), 6)
+	assert_eq(_in_play(crew), 12, "without them")
+	assert_eq(_transit().fighters.alone().size(), 12)
 
 
 func test_without_a_ship_they_fight_on_and_then_fade_away() -> void:
@@ -249,16 +276,16 @@ func test_without_a_ship_they_fight_on_and_then_fade_away() -> void:
 	cap.damageable.kill()
 	await _fly(1.0)
 	var fighters: PhaseFighters = _transit().fighters
-	assert_eq(fighters.alone().size(), 6, "their ship is destroyed")
+	assert_eq(fighters.alone().size(), 12, "their ship is destroyed")
 	await _fly(25.0)
-	assert_eq(_in_play(crew), 6, "an enemy is near: they fight on")
+	assert_eq(_in_play(crew), 12, "an enemy is near: they fight on")
 	enemy.leave_play()
 	var phases: Dictionary = {}
 	await _fly(30.0, func() -> bool:
 		if crew[0].ship.is_visible_in_tree():
 			phases[snappedf(_drawn_phase(crew[0].ship), 0.1)] = true
 		return _in_play(crew) == 0)
-	assert_eq([_in_play(crew), fighters.alone().size(), fighters.went_alone], [0, 0, 6], "then they are gone")
+	assert_eq([_in_play(crew), fighters.alone().size(), fighters.went_alone], [0, 0, 12], "then they are gone")
 	assert_gt(phases.size(), 5, "by fading")
 	assert_eq(lost[0], 0, "not lost")
 	assert_eq(crew.filter(func(c: Combatant) -> bool: return pool.alive().has(c)).size(), 0, "back in their pool")

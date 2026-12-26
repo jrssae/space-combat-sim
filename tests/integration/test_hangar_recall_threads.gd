@@ -25,6 +25,11 @@ func test_the_omega_recalls_the_same_with_one_thread_and_six() -> void:
 	_same(await _flight(&"ea_omega", 1), await _flight(&"ea_omega", 6))
 
 
+## Twelve through six ways in, one at a time each: who waits and who is called next is alike too.
+func test_the_battlecrab_recalls_the_same_with_one_thread_and_six() -> void:
+	_same(await _flight(&"shadow_battlecrab", 1), await _flight(&"shadow_battlecrab", 6))
+
+
 func _same(one: Dictionary, six: Dictionary) -> void:
 	assert_gt(int(one["home"]), 0, "some came home")
 	assert_eq(one["home"], six["home"])
@@ -46,7 +51,7 @@ func _flight(type: StringName, threads: int) -> Dictionary:
 	Engine.physics_ticks_per_second = roundi(60.0 * SPEED_UP)
 	Engine.time_scale = SPEED_UP
 	Engine.max_physics_steps_per_frame = roundi(SPEED_UP)
-	wings.launch(0)
+	wings.launch(-1 if type == &"shadow_battlecrab" else 0)
 	for t: int in TICKS:
 		match t:
 			600, 4500:

@@ -1,6 +1,6 @@
 extends GutTest
 ## The ways out through a battlecrab's skin as its hangar reads them (`SkinBays`): one berth at each mark of the generated hull, deep
-## enough inside that nothing of a fighter shows, lost with its section and never with a part of its own.
+## enough inside that nothing of a fighter shows, for two fighters, lost with its section and never with a part of its own.
 
 const CRABS: Array[StringName] = [&"shadow_battlecrab", &"shadow_battlecrab_1500", &"shadow_battlecrab_2000"]
 const FIGHTER: String = "shadow_fighter"
@@ -14,15 +14,15 @@ func after_each() -> void:
 		ship = null
 
 
-func test_each_size_has_six_berths_for_its_six_fighters() -> void:
+func test_each_size_has_six_berths_for_its_twelve_fighters() -> void:
 	for type: StringName in CRABS:
 		ship = CapitalShip.create(type, &"shadows", "T", Vector3.ZERO)
 		var hangar: CapitalHangar = ship.hangar
 		assert_not_null(hangar, "%s has a hangar" % type)
 		if hangar == null:
 			return
-		assert_eq(int(hangar.stock.get(StringName(FIGHTER), 0)), 6, "its loadout's six are aboard")
-		assert_eq([hangar.capacity_for(StringName(FIGHTER)), hangar.cradles.count(), hangar.wing_count()], [6, 6, 1])
+		assert_eq(int(hangar.stock.get(StringName(FIGHTER), 0)), 12, "its loadout's twelve are aboard, two behind each way out")
+		assert_eq([hangar.capacity_for(StringName(FIGHTER)), hangar.cradles.count(), hangar.wing_count()], [12, 6, 2])
 		assert_eq(ship.damage.bays.size(), 0, "no part to shoot off")
 		var tail_m: float = 0.5 * 40.0 + 4.0
 		for i: int in hangar.cradles.count():
@@ -47,6 +47,22 @@ func test_a_way_out_is_lost_with_its_section() -> void:
 		assert_false(ship.bay_works(bay), "%s, in %s" % [bay, ways[bay]])
 		section.state = CapitalSection.State.INTACT
 		assert_true(ship.bay_works(bay))
+
+
+func test_the_fighters_aboard_are_gone_with_the_section_they_leave_by() -> void:
+	ship = CapitalShip.create(CRABS[0], &"shadows", "T", Vector3.ZERO)
+	var gone: String = SkinBays.sections_of(ship.hardpoints()).values()[0]
+	assert_eq(ship.hangar.cradles.on_section(gone).size(), 6, "all six lie in the %s" % gone)
+	ship.damage.sections[gone].state = CapitalSection.State.DESTROYED
+	BayLoss.take(ship.hangar, gone)
+	assert_eq(int(ship.hangar.stock.get(StringName(FIGHTER), 0)), 0)
+
+
+func test_the_second_wave_follows_the_first_while_there_is_an_enemy() -> void:
+	for type: StringName in CRABS:
+		var options: Dictionary = HangarRules.options(type)
+		assert_true(HangarRules.next_wing_due(1.0, 1.0, 6, 0, options), "%s: one enemy left is enough" % type)
+		assert_false(HangarRules.next_wing_due(0.0, 1.0, 6, 0, options), "%s: none, and it stays aboard" % type)
 
 
 func test_a_hull_without_marks_or_craft_has_none() -> void:

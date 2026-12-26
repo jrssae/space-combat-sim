@@ -58,8 +58,10 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   its Starfuries three abreast and recovers none; the bay in each flank takes them home, both at once, and is where its shuttles leave
   and land. The hangar holds as many craft of a type as the bays it leaves by have room for (`capacity_for`).
   **Through the skin** (`SkinBays`, the battlecrab in its three sizes, Q223). It has no bay: each `fighter_exit` mark of its hardpoints is one berth
-  for the hull's `skin_craft`, which starts `skin_run_m` inside the body, nose down, and comes out through the underside. No door, no light and no part
-  to shoot off: a way out is lost with its section (`CapitalDamage.bay_works`). Coming home, a fighter goes in the same way from below the legs' tips.
+  for `skin_capacity` (2) of the hull's `skin_craft`, which start `skin_run_m` inside the body, nose down, and come out through
+  the underside, one after the other. No door, no light and no part to shoot off: a way out is lost with its section (`CapitalDamage.bay_works`). Coming home, a fighter goes in the same way from below the legs' tips.
+  The ways out lie so close together that two waves in the air at once would meet, so only `home_per_lane` (1) fighter flies home to each at a time:
+  the others stay with their pilots until the one before is drawn in (all twelve home in 55 to 80 s).
 - **Traffic control (M10-T117, Q142).** Every `CarrierDock` (a capital's hangar bays, a raider carrier's pads) owns a
   `TrafficControl` (`traffic`, label `<ship> hangar` or `<ship> pads`, on the `atc` console) with `HangarTraffic` rules; no
   bay keeps a queue of its own. A launch order is one ticket of craft still to be made (`TrafficControl.ask_unmade`): a
@@ -104,7 +106,8 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
 - **Decisions** (`HangarRules`, at 2 Hz). The brain counts the hostile fighters and warships within `launch_m` (15 km) of a
   carrier at each think (`launch.rs`; `EVENT_THREAT` hands changes on, `CapitalBrains` passes them to `on_threat`). The first wing
   goes on any threat; the next (Q73: the Nova's two wings of 12; the Omega's four of 8) once the threat, a warship weighing `warship_weight` fighters,
-  grows to `next_wing_threat` (1.5) times what the last met or the wings out lose `next_wing_losses` (a quarter). Recovery as the
+  grows to `next_wing_threat` (1.5) times what the last met or the wings out lose `next_wing_losses` (a quarter). The battlecrab's 0.01 sends its
+  second wave of six as soon as the first is out, while any enemy is left. Recovery as the
   raider carrier's (Q25 to Q30): after a fight, nothing hostile within reach for `calm_s` (30 s) calls everyone home; a craft
   under `fighter_return_hull` (20 %) comes home alone; a withdraw waits for them, docking or, in a fight, formed up
   ([§22.20](carrier-wings.md)), `wait_s` (90 s) at most. The ship never waits for its bays: its brain flies

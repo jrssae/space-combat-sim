@@ -61,9 +61,9 @@
   "defaults": {"wings": [12], "next_wing_threat": 1.5, "warship_weight": 6.0, "next_wing_losses": 0.25, "calm_s": 30.0, "fighter_return_hull": 0.2, "wait_s": 90.0, "launch_gap_s": 0.8, "lanes": 3, "elevator_abreast": 3, "elevator_rows": 2, "elevator_row_gap_m": 14.0, "approach_m": 60.0, "clear_m": 40.0, "straight_m": 0.0, "run_out_m": 300.0, "door_lead_m": 1500.0, "wing_reach_m": 4000.0, "ordered_reach_m": 10000.0, "reach_margin_m": 500.0},
   "hulls": {"ea_omega": {"wings": [8, 8, 8, 8]}, "ea_nova": {"wings": [12, 12], "prow_m": 200.0}, "ea_hyperion": {"wings": [6]}, "ea_warlock": {"wings": [6, 6], "straight_m": 380.0}, "minbari_sharlin": {"wings": [5, 5, 5], "approach_m": 110.0}, "isa_whitestar": {"wings": [2], "lanes": 1, "approach_m": 200.0, "clear_m": 115.0}, "narn_gquan": {"wings": [6, 6, 6, 6], "approach_m": 200.0, "clear_m": 12.0}, "ea_explorer": {"wings": [12, 12], "approach_m": 250.0, "clear_m": 90.0}, "drazi_stormfalcon": {"wings": [7, 6], "approach_m": 220.0, "clear_m": 60.0}, "isa_victory": {"wings": [6, 6], "approach_m": 600.0, "clear_m": 600.0}, "raider_strike_carrier": {"wings": [9, 9]},
    "ea_asimov": {"approach_m": 250.0, "clear_m": 90.0}, "drakh_carrier": {"out_at_once": 4, "relief_s": 30.0, "launch_gap_s": 2.0, "clear_m": 150.0},
-   "shadow_battlecrab": {"wings": [6], "skin_craft": "shadow_fighter", "skin_run_m": 28.0, "approach_m": 160.0},
-   "shadow_battlecrab_1500": {"wings": [6], "skin_craft": "shadow_fighter", "skin_run_m": 28.0, "approach_m": 220.0},
-   "shadow_battlecrab_2000": {"wings": [6], "skin_craft": "shadow_fighter", "skin_run_m": 28.0, "approach_m": 290.0}},
+   "shadow_battlecrab": {"wings": [6, 6], "next_wing_threat": 0.01, "skin_craft": "shadow_fighter", "skin_run_m": 28.0, "skin_capacity": 2, "home_per_lane": 1, "approach_m": 160.0},
+   "shadow_battlecrab_1500": {"wings": [6, 6], "next_wing_threat": 0.01, "skin_craft": "shadow_fighter", "skin_run_m": 28.0, "skin_capacity": 2, "home_per_lane": 1, "approach_m": 220.0},
+   "shadow_battlecrab_2000": {"wings": [6, 6], "next_wing_threat": 0.01, "skin_craft": "shadow_fighter", "skin_run_m": 28.0, "skin_capacity": 2, "home_per_lane": 1, "approach_m": 290.0}},
   "callsigns": {"earth_alliance": ["Delta", "Echo", "Foxtrot", "Gamma", "Kilo", "Lima"], "renegades": ["Raven", "Viper", "Cobra", "Hawk"], "default": ["Red", "Blue", "Green", "Gold"]}
  },
  "section_damage": {

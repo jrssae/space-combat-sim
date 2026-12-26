@@ -585,7 +585,7 @@ of the hull does that many times its own damage.
 | Xill T32 | cruiser | 16 000 | 15 antimatter F (down) | | | | 1 |
 | White Star T33 | cruiser | 19 500 | 1 neutron_laser, 2 neutron_cannon, 2 fusion_cannon X | | 2 Nial | | 1.75 |
 | Victory T34 | dreadnought | 75 000 | 1 main_gun, 8 fusion_beam (4 astern) X; 15 turret_beam T | 15 twin | 12 Starfuries, 2 Kestrel | | 1.56 |
-| Battlecrab T35 | capital | 52 000; 61 000; 79 000 | 2 slicers, 175 deg | | 6 Shadow fighters | | 0.66; 0.75; 0.8 |
+| Battlecrab T35 | capital | 52 000; 61 000; 79 000 | 2 slicers, 175 deg | | 12 Shadow fighters | | 0.66; 0.75; 0.8 |
 | Shadow scout T41 | cruiser | 20 000 * | 1 scout_bolt | | | | 1.93 |
 | Vorlon transport T36 | cruiser | 30 000 | 1 lance_small | | | | 1.73 |
 | Vorlon heavy cruiser T60 | capital | 120 000 * | 1 lance (claws) | | 6 Vorlon fighters | | 1.8 |
