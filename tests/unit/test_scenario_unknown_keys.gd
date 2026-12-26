@@ -65,7 +65,7 @@ func test_a_stray_key_fails_at_every_level() -> void:
 		[["routes", 0], "case: routes[0]", "cruise_mps"],
 		[["routes", 0, "waypoints", 1], "case: routes[0].waypoints[1]", "hold_s"],
 		[["spawns", 0], "case: spawns[0]", "invulnerable"],
-		[["spawns", 0, "behaviour"], "case: spawns[0]: behaviour", "aggro_range_m"],
+		[["spawns", 0, "behaviour"], "case: spawns[0]: behaviour", "aggression"],
 		[["spawns", 0, "behaviour", "patrol"], "case: spawns[0]: behaviour.patrol", "cruise_mps"],
 		[["spawns", 0, "behaviour", "guard"], "case: spawns[0]: behaviour.guard", "radius_m"],
 		[["wings", 0], "case: wings[0]", "formation"],
