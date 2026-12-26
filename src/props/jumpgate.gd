@@ -251,11 +251,11 @@ func departures() -> Array[Dictionary]:
 
 ## Brings `body`, just placed at `arrival_transform(offset)` with its exit velocity, out of the open arrival vortex (M6-T22): it
 ## starts at the funnel's black ring, shrunk, and flies out to that place, growing to its whole size by the mouth (`always`: even
-## when too small on screen to see, as the player's own ship; `burst_s` > 0: out in that many seconds, as the player bursts out).
-func bring_through(body: RigidBody3D, always: bool = false, burst_s: float = 0.0) -> void:
+## when too small on screen to see, as the player's own ship; `glows`: the ring's flash behind it all the way, as the player's has).
+func bring_through(body: RigidBody3D, always: bool = false, glows: bool = false) -> void:
 	var transits: VortexTransits = VortexTransits.for_node(self)
 	if transits != null:
-		transits.begin_arrival(body, vortex, body.global_position, body.linear_velocity, always, burst_s)
+		transits.begin_arrival(body, vortex, body.global_position, body.linear_velocity, always, glows)
 
 
 ## Where the `k`-th ship of an arrival comes out, World-local: the arrival point plus `offset` in the gate's frame (x right, y up,

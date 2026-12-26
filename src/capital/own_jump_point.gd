@@ -94,7 +94,7 @@ func _process(_delta: float) -> void:
 
 ## How the jump point of the ship flown stands, {} for a hull that opens none: `open_s` (how long it still waits, -1 with none open),
 ## `called` (it waits to open), `going`, `crew` (fighters close enough, fighters out), `allies` (warships that come along), `docking`, `edge_m` (how far the ship may still drift) and `near_edge`,
-## `hold_s` (how long its drive holds it), `drive_s` and `drive` (its recharge: seconds left and share), `recharge_s`.
+## `hold_s` (how long its drive holds it), `drive_s` and `drive` (its charge: seconds of recharge it lacks, and share), `holding` (it drains, a point open), `recharge_s`.
 func state() -> Dictionary:
 	var own: CapitalShip = _flown()
 	if own == null or not own.can_open_jump_point():
@@ -102,7 +102,7 @@ func state() -> Dictionary:
 	var now_s: float = SimClock.now()
 	var out: Dictionary = {"open_s": -1.0, "called": stage == Stage.CALLED, "going": stage > Stage.OPEN, "crew": Vector2i.ZERO, "allies": call.allies(), "docking": false, "edge_m": INF,
 			"near_edge": false, "hold_s": JumpRun.hold_most_s(own),
-			"drive_s": own.jump_drive.left_s(now_s), "drive": own.jump_drive.level(now_s), "recharge_s": own.jump_drive.recharge_s}
+			"drive_s": own.jump_drive.left_s(now_s), "drive": own.jump_drive.level(now_s), "holding": own.jump_drive.is_holding(), "recharge_s": own.jump_drive.recharge_s}
 	if stage == Stage.SHUT:
 		return out
 	out["open_s"] = open_left_s() if point != null else -1.0
@@ -274,6 +274,8 @@ func step_player(delta: float) -> FlightCommand:
 		_lost()
 		return null
 	stage_s += delta
+	if locks_controls():
+		VortexWalls.let_pass(services.world, ship)
 	if stage == Stage.CALLED:
 		_step_call(delta)
 		return null
@@ -451,7 +453,7 @@ func _come_back() -> void:
 	services.gates.cover = 0.0
 	var ahead_m: float = 0.5 * ship.widest_m()
 	var xform := Transform3D(Basis.looking_at(-at.basis.z, at.basis.y), at * Vector3(0.0, 0.0, -ahead_m))
-	var velocity: Vector3 = world.rest_velocity() - at.basis.z.normalized() * CarrierJumps.CARRIER_SPEED_MPS
+	var velocity: Vector3 = world.rest_velocity() - at.basis.z.normalized() * JumpPassageRules.SETTLE_MPS
 	seat.set_away(false)
 	seat.reset_to(xform)
 	ship.linear_velocity = velocity

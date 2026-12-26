@@ -7,8 +7,6 @@ extends RefCounted
 ## holds it. With an asteroid field in the way all its points move aside together (`JumpFields`). What no point has room or time for
 ## comes by the gate; with none it stands at its place from the start.
 
-const FIGHTER_MPS: float = 150.0
-
 var _spawner: FleetSpawner = null
 
 
@@ -31,7 +29,7 @@ func bring_in(group: FleetGroup) -> void:
 ## Warship `index` alone, out of its own point.
 func bring_one(group: FleetGroup, index: int) -> void:
 	var share: FleetShare = FleetShare.opened_by(index, group.types[index], group.places[index])
-	share.mouth.z += FleetLanes.RUN_OUT_M
+	share.mouth.z += FleetLanes.RUN_OUT_M + share.out_m(index)
 	_bring_out(group, [share] as Array[FleetShare])
 
 
@@ -94,21 +92,21 @@ func _open(group: FleetGroup, share: FleetShare, velocities: PackedVector3Array)
 		_spawner.fly_out(group, ship, ahead, velocities[k])
 		group.there_s[ship] = SimClock.now() + (after_s + VortexTransit.MAX_TRANSIT_S if group.closing != null else 0.0)
 		if point != null:
-			transits.begin_arrival(ship, point, ship.global_position, velocities[k], true, 0.0, after_s, group.closing != null)
+			transits.begin_arrival(ship, point, ship.global_position, velocities[k], true, false, after_s, group.closing != null, true)
 	for k: int in share.wings.size():
 		var w: int = share.wings[k]
 		var lane: Vector2 = share.wing_lanes[k]
 		var middle: Vector3 = group.fleet["wings"][w]["offset"]
 		var places: PackedVector3Array = FleetData.wing_places(group.fleet["wings"][w])
-		# Behind a row of warships no faster than they are.
-		var velocity: Vector3 = _rest() + ahead * (FIGHTER_MPS if share.wing_rows[k] == 0 else pace)
+		# A fleet under way comes on as one; else they come out as every ship does.
+		var velocity: Vector3 = _rest() + ahead * (pace if group.closing != null else JumpPassageRules.SETTLE_MPS)
 		var ships: Array[Combatant] = _spawner.wings().take(group, w, func(j: int) -> Transform3D:
 			var off: Vector3 = places[j] - middle
 			return Transform3D(basis, mouth + basis * Vector3(lane.x + off.x, lane.y - off.z, 0.0)), velocity)
 		for c: Combatant in ships:
 			if point != null:
-				transits.begin_arrival(c.ship, point, c.ship.global_position, velocity, false, 0.0, share.after_s(share.wing_rows[k], pace),
-						group.closing != null)
+				transits.begin_arrival(c.ship, point, c.ship.global_position, velocity, false, false, share.after_s(share.wing_rows[k], pace),
+						group.closing != null, group.closing != null)
 		_spawner.wings().form(group, ships)
 
 

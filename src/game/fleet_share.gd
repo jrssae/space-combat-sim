@@ -60,10 +60,13 @@ func add_wing(index: int, size: Vector3, side: Vector2) -> bool:
 	return row >= 0
 
 
-## How far past the mouth warship `index` is before it is whole and flies by itself, m: beside the axis, once its stern is out of the funnel.
+## How far past the mouth warship `index` is before it flies by itself, m: every ship out of one point keeps its speed until the longest is
+## clear of the mouth (`JumpVortex.run_out_m`), then slows down.
 func out_m(index: int) -> float:
-	var k: int = capitals.find(index)
-	return 0.0 if k <= 0 else 0.5 * _lengths[k]
+	var longest_m: float = 0.0
+	for length_m: float in _lengths:
+		longest_m = maxf(longest_m, length_m)
+	return 0.5 * longest_m + JumpPassageRules.brake_m() if index in capitals else 0.0
 
 
 ## How much later than the first row `row` comes out, s, when the ships fly out at `mps`: clear of the one before.

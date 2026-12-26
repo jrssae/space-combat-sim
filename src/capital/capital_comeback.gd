@@ -146,7 +146,7 @@ func _return(ship: CapitalShip, fight: PackedVector3Array) -> bool:
 	if place == null:
 		return false
 	var up: Vector3 = Vector3.UP if absf(ahead.dot(Vector3.UP)) < 0.99 else Vector3.BACK
-	var velocity: Vector3 = world.rest_velocity() + ahead * CarrierJumps.CARRIER_SPEED_MPS
+	var velocity: Vector3 = world.rest_velocity() + ahead * JumpPassageRules.SETTLE_MPS
 	var brains: CapitalBrains = CapitalBrains.of(world)
 	if brains != null:
 		brains.stay(ship)  # while it is out of play: nothing it had booked binds it any more
@@ -159,7 +159,7 @@ func _return(ship: CapitalShip, fight: PackedVector3Array) -> bool:
 	var point: JumpVortex = _points(world).open_for(world.to_universe(place as Vector3), ahead, ship.widest_m(),
 			JumpVortex.Direction.ARRIVAL, false, ship)
 	if point != null:
-		VortexTransits.attach(world).begin_arrival(ship, point, ship.global_position, velocity, false, 0.0, 0.0, not fight.is_empty())
+		VortexTransits.attach(world).begin_arrival(ship, point, ship.global_position, velocity, false, false, 0.0, not fight.is_empty())
 	CarrierReturn.come_in(ship, point)
 	_arriving.append(ship)
 	return true

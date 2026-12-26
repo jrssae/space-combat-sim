@@ -5,60 +5,47 @@ extends Node3D
 ## player's jump) hands the ship over here; the rules are `VortexTransit`'s and the scaling `TransitScale`'s.
 ##
 ## Arriving (`begin_arrival`): the ship waits on the funnel's base, not there yet for anybody (`VortexCover`), through its vortex's opening flash, then
-## comes out at the black ring in a white flash of its own, shrunk to the ring, and flies straight out to its place in the mouth at its speed through the
-## funnel, growing back to its whole size by the mouth. It then leaves with the velocity its spawn asked for. Departing (`begin_departure`, from the moment it
-## crosses the mouth): it flies on down the axis, shrinking, and when its nose touches the base it vanishes in a white flash and its opener is told. In between
+## comes out at the black ring in a white flash of its own, shrunk to the ring, and bursts straight out to its place in the mouth, growing back to its whole
+## size by the mouth. It keeps that speed until its stern is out too, then slows down smoothly (`JumpPassageRules`), so nobody behind it catches up with it in
+## the funnel, and is let go. Departing (`begin_departure`, from the moment it crosses the mouth): it is carried down the funnel and in to its axis,
+## shrinking, and when its nose touches the base it vanishes in a white flash in the middle of the ring and its opener is told. In between
 ## it is an ordinary ship, scaled: targetable, hittable and colliding, except with the other ships in the same funnel (they start together at the ring). An AI
-## pilot is held for the passage (an arriving ship coasts out on its course, a departing one is steered down the axis); the player's ship is flown by its jump.
+## pilot is held for the passage; the player's ship is flown by its jump.
 ## A ship in a funnel stays out of the low-attention tier, and the vortex stays open until its last ship is through.
 ##
-## The flashes are one multimesh (`MAX_FLASHES` at once, nothing made per flash), so a wave of a hundred points bringing in hundreds of ships costs one draw
-## call. It is a rendering-server instance, not a node: each flash is kept in its vortex's frame and placed from it every tick, so a rebase moves it with its
-## funnel, and nothing new sits in World space (this node is a bare holder at the World's origin and joins no shift group: an extra member would reorder the
+## Nothing new sits in World space (this node is a bare holder at the World's origin and joins no shift group: an extra member would reorder the
 ## rebase's walk and the seeded battles' sums). Console: provider `transit`.
 
 const NODE_NAME: StringName = &"VortexTransits"
-const FLASH_SHADER: Shader = preload("res://src/props/transit_flash.gdshader")
-const MAX_FLASHES: int = 256
 ## Each tick a ship is in its funnel the vortex is kept open for the rest of its passage plus this.
 const KEEP_OPEN_S: float = 0.3
 ## The ships whose shapes and hit volumes may be rebuilt to their scale in one tick (`TransitScale`); the rest wait their turn.
 const COLLISION_STEPS_PER_TICK: int = 6
+# Ships side by side are drawn in to the axis this fast (1/s), and make room for each other in this many passes a tick.
+const CLOSE_UP_RATE: float = 15.0
+const CLOSE_UP_PASSES: int = 12
 ## A passage taking this many times its planned time (or a departure this long) is ended anyway: something stopped the ship.
 const STALL_FACTOR: float = 3.0
 const DEPARTURE_LIMIT_S: float = 30.0
-## A funnel stays open round the stern of a ship coming out of it this long at most, s.
-const LEAVING_MOST_S: float = 60.0
 
-## Passages begun and finished (arrivals out of the mouth, departures through the ring), and flashes shown, so far.
+## Passages begun and finished (arrivals out of the mouth, departures through the ring) so far.
 var arrivals_begun: int = 0
 var arrivals_done: int = 0
 var departures_begun: int = 0
 var departures_done: int = 0
-var flashes_shown: int = 0
 ## Arrivals too small on screen to fly their passage (`VortexTransit.worth_flying`): placed as before, with the ring's flash.
 var arrivals_unseen: int = 0
 ## The last tick's own cost, us, and the worst so far: a profiling readout, never gameplay time.
 var step_us: int = 0
 var worst_step_us: int = 0
 
+## The white flashes at the rings.
+var flashes := TransitFlashes.new()
+
 var _passages: Array[VortexPassage] = []
 var _unseen: Array[VortexPassage] = []  # arrivals placed at once, too small on screen, whose vortex lets nobody out yet
-var _leaving: Array[VortexPassage] = []  # arrivals whose stern is still in the funnel, their passage over
 var _steps_left: int = 0  # this tick's shape rebuilds still allowed
 var _by_body: Dictionary = {}  # body -> VortexPassage
-var _flash_mesh: QuadMesh = null  # the rendering-server multimesh's mesh and material, kept alive with it
-var _flash_material: ShaderMaterial = null
-var _flash_multimesh := RID()
-var _flash_instance := RID()
-var _flash_shown: bool = false
-var _flash_vortex: Array[JumpVortex] = []  # each flash's vortex, which it moves with
-var _flash_at := PackedVector3Array()  # in its vortex's frame
-var _flash_radius := PackedFloat32Array()
-var _flash_age := PackedFloat32Array()
-var _flash_hold := PackedFloat32Array()  # how long each holds at its peak, s
-var _flash_rise := PackedFloat32Array()  # how long each takes to reach its peak, s
-var _flash_colour := PackedColorArray()
 var _world: WorldFrame = null
 
 
@@ -90,7 +77,7 @@ static func for_node(node: Node) -> VortexTransits:
 
 func _ready() -> void:
 	_world = get_parent() as WorldFrame
-	_build_flashes()
+	flashes.build(get_world_3d().scenario)
 	_sync_processing()
 	_register_console()
 
@@ -99,20 +86,16 @@ func _exit_tree() -> void:
 	DebugConsole.registry.unregister_owner(self)
 	for p: VortexPassage in _passages + _unseen:
 		VortexCover.show(p.body_id)
-	if _flash_instance.is_valid():
-		RenderingServer.free_rid(_flash_instance)
-	if _flash_multimesh.is_valid():
-		RenderingServer.free_rid(_flash_multimesh)
-	_flash_instance = RID()
-	_flash_multimesh = RID()
+	flashes.free_drawn()
 
 
-## Brings `body` out of `vortex`: it starts at the ring now, shrunk, and flies out to where it was placed (`exit_position`, World),
-## leaving the funnel with `exit_velocity` (World-local, the frame's rest included). A ship too small on screen to see stays at its
-## place, not there yet for anybody until it is due, unless `always` (the player's own). `after_s`: it waits in hyperspace that much longer, for those before it. `fighting`: it comes
+## Brings `body` out of `vortex`: it starts at the ring now, shrunk, and bursts out by where it was placed (`exit_position`, World), then
+## slows to `JumpPassageRules.SETTLE_MPS` the way of `exit_velocity` (World-local, the frame's rest included), or to that velocity itself when
+## it is `planned` (a fleet whose ships keep their places by it). `glows`: the ring's flash holds behind it until it is at the mouth.
+## A ship too small on screen to see stays at its place, not there yet for anybody until it is due, unless `always` (the player's own). `after_s`: it waits in hyperspace that much longer, for those before it. `fighting`: it comes
 ## to attack, which a ship that jumps tail first does bow first (`ArrivalFacing`). False when it cannot (no such vortex).
 func begin_arrival(body: RigidBody3D, vortex: JumpVortex, exit_position: Vector3, exit_velocity: Vector3,
-		always: bool = false, burst_s: float = 0.0, after_s: float = 0.0, fighting: bool = false) -> bool:
+		always: bool = false, glows: bool = false, after_s: float = 0.0, fighting: bool = false, planned: bool = false) -> bool:
 	if body == null or vortex == null or not body.is_inside_tree():
 		return false
 	cancel(body)
@@ -120,10 +103,14 @@ func begin_arrival(body: RigidBody3D, vortex: JumpVortex, exit_position: Vector3
 	var frame: Transform3D = vortex.true_frame()
 	var local: Vector3 = frame.affine_inverse() * exit_position
 	ArrivalFacing.turn(body, frame, fighting)
+	var settle: Vector3 = exit_velocity - _rest()
+	if not planned:
+		settle = (settle.normalized() if settle.length() > 1.0 else -frame.basis.z.normalized()) * JumpPassageRules.SETTLE_MPS
 	if not always and after_s <= 0.0 and not _seen(body, exit_position):
 		# Too small on screen to see it shrink: it stays at its place, and only the ring's flash shows.
 		flash(vortex, frame * VortexTransit.arrival_start(vortex.fit, Vector2(local.x, local.y)))
 		arrivals_unseen += 1
+		body.linear_velocity = _rest() + settle
 		var early := VortexPassage.new()
 		early.body = body
 		early.vortex = vortex
@@ -134,9 +121,9 @@ func begin_arrival(body: RigidBody3D, vortex: JumpVortex, exit_position: Vector3
 		return true
 	var p: VortexPassage = _start(body, vortex, VortexPassage.Kind.ARRIVAL)
 	p.lateral = VortexTransit.clamp_lateral(vortex.fit, Vector2(local.x, local.y), p.lateral_radius_m if vortex.own_point else 0.0)
-	var rest: Vector3 = _rest()
-	p.exit_velocity_rel = exit_velocity - rest
-	p.burst_s = burst_s
+	p.exit_velocity_rel = settle
+	vortex.run_out_m = maxf(vortex.run_out_m, p.half_length_m)
+	p.glows = glows
 	p.after_s = after_s
 	p.fighting = fighting
 	if _due(p):
@@ -160,15 +147,20 @@ func begin_departure(body: RigidBody3D, vortex: JumpVortex, on_through: Callable
 	p.limit_s = DEPARTURE_LIMIT_S
 	var axis: Vector3 = vortex.true_frame().basis.z.normalized()
 	p.speed_mps = VortexTransit.transit_speed(vortex.fit.depth_m, (body.linear_velocity - _rest()).dot(axis))
+	var at: Vector3 = body.global_position * vortex.true_frame()
+	p.lateral = Vector2(at.x, at.y)
+	p.across = p.lateral
 	if swallow_s > 0.0:  # swallowed in a set time: carried down the axis at the speed that takes
 		p.burst_s = swallow_s
 		p.speed_mps = vortex.fit.depth_m / swallow_s
+	else:
+		for ahead: VortexPassage in _passages:  # no faster than those it follows down
+			if ahead != p and ahead.vortex == vortex and ahead.kind == VortexPassage.Kind.DEPARTURE:
+				p.speed_mps = minf(p.speed_mps, ahead.speed_mps)
 	var ship := body as Ship
 	if p.driver != null and ship != null and ship.spec != null:
 		p.capability = ShipCapability.from_spec(ship.spec, ship.get_layout())
 	if p.hull != null:
-		var at: Vector3 = body.global_position * vortex.true_frame()
-		p.lateral = Vector2(at.x, at.y)
 		var ring: float = VortexTransit.ring_scale(vortex.fit, p.lateral_radius_m)
 		p.end_m = p.hull.deepest_m(VortexShape.whole(vortex.fit), ring, _astern(p), p.lateral.length() * ring if p.closes_in else 0.0)
 	departures_begun += 1
@@ -198,7 +190,7 @@ func cancel_departure(body: Node) -> void:
 func bodies_in(vortex: JumpVortex) -> Array[RigidBody3D]:
 	var out: Array[RigidBody3D] = []
 	for p: VortexPassage in _passages:
-		if p.vortex == vortex and is_instance_valid(p.body):
+		if p.vortex == vortex and p.clear_s < 0.0 and is_instance_valid(p.body):
 			out.append(p.body)
 	return out
 
@@ -230,6 +222,12 @@ func emerges_in_s(body: Node) -> float:
 	return maxf(VortexTransit.emerge_age_s(vortex.timing.lead_s) + p.after_s - vortex.age_s, 0.0) if is_instance_valid(vortex) else INF
 
 
+## Whether a funnel of `world`'s carries `body` now.
+static func carries(world: Node, body: Node) -> bool:
+	var transits: VortexTransits = of(world)
+	return transits != null and transits.is_passing(body)
+
+
 ## Whether `body` has come out of an arrival's ring (false while it waits "in hyperspace" for its vortex, or is in no funnel).
 func has_emerged(body: Node) -> bool:
 	var p: VortexPassage = _by_body.get(body)
@@ -242,51 +240,32 @@ func scale_of(body: Node) -> float:
 	return p.scaler.scale if p != null else 1.0
 
 
-## Ships in funnels now, and flashes showing.
+## Ships in funnels now.
 func count() -> int:
 	return _passages.size()
-
-
-func flash_count() -> int:
-	return _flash_age.size()
-
-
-## The level of the brightest flash showing now, 0..1 (0 with none).
-func brightest_flash() -> float:
-	var best: float = 0.0
-	for k: int in _flash_age.size():
-		best = maxf(best, _flash_level(k))
-	return best
 
 
 ## Shows a ship's white flash at `at` (World) in `vortex`, sized to its ring and in its flash colour; it stays with the vortex.
 ## It holds at its peak `hold_s` before it fades (one flash per ship, never a train of them).
 func flash(vortex: JumpVortex, at: Vector3, hold_s: float = 0.0, rise_s: float = VortexTransit.FLASH_RISE_S) -> void:
-	flashes_shown += 1
-	if _flash_age.size() >= MAX_FLASHES:
-		return  # the oldest still fading keeps its slot; this one is lost in the crowd
-	_flash_vortex.append(vortex)
-	_flash_at.append(vortex.true_frame().affine_inverse() * at)
-	_flash_radius.append(VortexTransit.flash_radius_m(vortex.fit))
-	_flash_age.append(0.0)
-	_flash_hold.append(maxf(hold_s, 0.0))
-	_flash_rise.append(maxf(rise_s, VortexTransit.FLASH_RISE_S))
-	_flash_colour.append(vortex.flash_colour)
+	flashes.add(vortex, at, hold_s, rise_s)
 	_sync_processing()
 
 
 func _physics_process(delta: float) -> void:
 	var started: int = Time.get_ticks_usec()  # profiling readout only
 	_steps_left = COLLISION_STEPS_PER_TICK
+	_close_up(delta)
 	for i: int in range(_passages.size() - 1, -1, -1):
 		if i < _passages.size():
 			_step(_passages[i], delta)
 	for i: int in range(_unseen.size() - 1, -1, -1):
 		if _unseen[i].is_over() or _due(_unseen[i]):
+			if is_instance_valid(_unseen[i].body) and is_instance_valid(_unseen[i].vortex):
+				_unseen[i].vortex.came_out(_unseen[i].body)
 			_unseen[i].let_go()
 			_unseen.remove_at(i)
-	_step_leaving(delta)
-	_step_flashes(delta)
+	flashes.step(delta)
 	_sync_processing()
 	step_us = Time.get_ticks_usec() - started
 	worst_step_us = maxi(worst_step_us, step_us)
@@ -299,6 +278,9 @@ func _step(p: VortexPassage, delta: float) -> void:
 		_end(p)  # gone back to its pool, destroyed or parked: whole again for its next life
 		return
 	p.age_s += delta
+	if p.clear_s >= 0.0:
+		_slow_down(p, delta)
+		return
 	var fit: VortexFit = p.vortex.fit
 	var frame: Transform3D = p.vortex.true_frame()
 	if p.kind == VortexPassage.Kind.ARRIVAL and not p.emerged:
@@ -307,39 +289,39 @@ func _step(p: VortexPassage, delta: float) -> void:
 			p.vortex.extend(KEEP_OPEN_S)
 			return
 		_emerge(p, frame)
-	if p.stern_first:
-		body.angular_velocity = Vector3.ZERO
+	if p.kind == VortexPassage.Kind.ARRIVAL:
+		body.angular_velocity = Vector3.ZERO  # nothing swings its stern into the wall
 	var local: Vector3 = frame.affine_inverse() * body.global_position
 	var factor: float = _scale_at(p, p.drawn_at(local, delta))
 	# A big hull growing out of the base has no solid shape to speak of before the ring's size.
 	if p.scaler.apply(factor, _steps_left > 0 and (p.hull == null or factor >= 0.5 * VortexTransit.RING_SHARE)):
 		_steps_left -= 1
-	var left_m: float = maxf(local.z, 0.0) if p.kind == VortexPassage.Kind.ARRIVAL else maxf(fit.depth_m - local.z, 0.0)
+	var left_m: float = maxf(local.z + p.vortex.run_out_m, 0.0) if p.kind == VortexPassage.Kind.ARRIVAL else maxf(fit.depth_m - local.z, 0.0)
 	p.vortex.extend(left_m / maxf(p.speed_mps, 1.0) + KEEP_OPEN_S)
-	if p.closes_in:
-		var on: float = p.speed_mps if p.kind == VortexPassage.Kind.DEPARTURE else -p.speed_mps
-		var aside: Vector2 = (p.lateral * _scale_at(p, local + Vector3(0.0, 0.0, on * delta)) - Vector2(local.x, local.y)) / delta
-		body.linear_velocity = _rest() + frame.basis * Vector3(aside.x, aside.y, on)
 	if p.kind == VortexPassage.Kind.ARRIVAL:
-		if (local.z <= 0.0 and factor >= 1.0) or p.age_s > p.limit_s:
-			body.linear_velocity = _rest() + p.exit_velocity_rel
-			arrivals_done += 1
-			_end(p)
-			if p.hull != null:
-				p.age_s = 0.0
-				_leaving.append(p)
+		p.out = -frame.basis.z.normalized()
+		if (local.z <= -p.vortex.run_out_m and factor >= 1.0) or p.age_s > p.limit_s:
+			_come_clear(p)
+			return
+		var place: Vector2 = p.lateral  # straight out from its place in the ring to the one in the mouth, then straight on
+		if p.closes_in:
+			place *= _scale_at(p, local - Vector3(0.0, 0.0, p.speed_mps * delta))
+		elif local.z > 0.0:
+			place *= lerpf(1.0, VortexTransit.RING_SHARE, clampf((local.z - p.speed_mps * delta) / fit.depth_m, 0.0, 1.0))
+		_carry(p, frame, local, place, -p.speed_mps, delta)
 		return
-	if p.burst_s > 0.0 and not p.closes_in:
-		body.linear_velocity = _rest() + frame.basis.z.normalized() * p.speed_mps
-	elif p.capability != null and body is Ship:
+	_carry(p, frame, local, p.across, p.speed_mps, delta)
+	if p.capability != null and body is Ship:
 		var axis: Vector3 = frame.basis.z.normalized()
 		var ship := body as Ship
-		ship.set_flight_command(GateAutopilot.follow_axis(ship.global_position, ship.linear_velocity - _rest(), ship.global_basis,
+		# It is carried: its pilot only holds its nose down the axis.
+		ship.set_flight_command(GateAutopilot.follow_axis(frame.origin + axis * local.z, axis * p.speed_mps, ship.global_basis,
 				frame.origin, axis, GateAutopilot.roll_up(frame.basis.y, fit.mouth_radius_m, p.bounding_radius_m), p.speed_mps,
 				p.capability, GateFacing.reverse(ship)))
 	# Its one flash starts a moment before it reaches the ring and peaks as it does.
 	var nose_m: float = p.bounding_radius_m * factor
-	var to_ring_s: float = maxf(minf(fit.depth_m - nose_m, p.end_m) - local.z, 0.0) / maxf(p.speed_mps, 1.0)
+	var end_m: float = minf(fit.depth_m - p.bounding_radius_m * VortexTransit.ring_scale(fit, p.lateral_radius_m), p.end_m)
+	var to_ring_s: float = maxf(end_m - local.z, 0.0) / maxf(p.speed_mps, 1.0) + delta
 	if not p.flashed and to_ring_s <= VortexTransit.FLASH_LEAD_S:
 		p.flashed = true
 		flash(p.vortex, frame * Vector3(local.x, local.y, fit.depth_m - nose_m), 0.0, to_ring_s)
@@ -370,6 +352,7 @@ func _start(body: RigidBody3D, vortex: JumpVortex, kind: VortexPassage.Kind) -> 
 	else:
 		p.lateral_radius_m = 10.0
 		p.bounding_radius_m = 10.0
+	p.half_length_m = (body as CapitalBody).half_extents().z if body is CapitalBody else p.bounding_radius_m
 	if body is CapitalShip:
 		p.hull = VortexHull.of_capital(body as CapitalShip, vortex.fit)
 		p.closes_in = vortex.limit_s < INF and body != vortex.opener
@@ -415,9 +398,8 @@ func _emerge(p: VortexPassage, frame: Transform3D) -> void:
 	if p.closes_in:
 		start = Vector3(p.lateral.x, p.lateral.y, 0.0) * _scale_at(p, start) + Vector3(0.0, 0.0, start.z)
 	var out: Vector3 = VortexTransit.arrival_exit(fit, Vector2(start.x, start.y) if p.closes_in else p.lateral) - start
-	p.speed_mps = out.length() / p.burst_s if p.burst_s > 0.0 \
-			else VortexTransit.transit_speed(out.length(), p.exit_velocity_rel.length())
-	p.limit_s = p.age_s + STALL_FACTOR * out.length() / maxf(p.speed_mps, 1.0)
+	p.speed_mps = JumpPassageRules.EXIT_MPS
+	p.limit_s = p.age_s + STALL_FACTOR * (out.length() + p.vortex.run_out_m) / maxf(p.speed_mps, 1.0)
 	p.emerged = true
 	VortexCover.show(p.body_id)
 	var at: Vector3 = frame * start
@@ -427,8 +409,8 @@ func _emerge(p: VortexPassage, frame: Transform3D) -> void:
 	body.linear_velocity = _rest() + frame.basis * out.normalized() * p.speed_mps
 	p.scaler.apply(_scale_at(p, start))
 	body.reset_physics_interpolation()  # no blend from where it waited, or from its held size
-	# A burst out (M8-T29): its one flash holds behind the ship all the way out, so the ship reads as a silhouette.
-	flash(p.vortex, at, out.length() / maxf(p.speed_mps, 1.0) if p.burst_s > 0.0 else 0.0)
+	# The player's one flash holds behind the ship all the way out, so the ship reads as a silhouette.
+	flash(p.vortex, at, out.length() / maxf(p.speed_mps, 1.0) if p.glows else 0.0)
 
 
 # The scale of a passing ship whose middle is at `local` in its vortex's frame: a big hull's no larger than fits into the funnel as it
@@ -448,23 +430,71 @@ func _astern(p: VortexPassage) -> float:
 	return 1.0 if p.body.global_basis.z.dot(p.vortex.true_frame().basis.z) >= 0.0 else -1.0
 
 
-# Keeps the funnel open round the stern of a ship that has come out, which flies on by itself.
-func _step_leaving(delta: float) -> void:
-	for i: int in range(_leaving.size() - 1, -1, -1):
-		var p: VortexPassage = _leaving[i]
-		p.age_s += delta
-		if p.age_s > LEAVING_MOST_S or not is_instance_valid(p.body) or not p.body.is_inside_tree() or not is_instance_valid(p.vortex) \
-				or not p.vortex.is_active() or _by_body.has(p.body) or (p.vortex.true_frame().affine_inverse() * p.body.global_position).z < -(p.body as CapitalShip).half_extents().z:
-			_leaving.remove_at(i)
+# Carries the ship on through the funnel for one tick: `along_mps` down it, and aside to `place` across it.
+func _carry(p: VortexPassage, frame: Transform3D, local: Vector3, place: Vector2, along_mps: float, delta: float) -> void:
+	var aside: Vector2 = ((place - Vector2(local.x, local.y)) / delta).limit_length(VortexTransit.ASIDE_MOST * absf(along_mps))
+	p.body.linear_velocity = _rest() + frame.basis * Vector3(aside.x, aside.y, along_mps)
+
+
+# Where every departing ship belongs across its funnel after this tick: drawn in to the axis, and those beside each other as near to it
+# as they leave room for. All of a funnel's ships are settled together, each pair giving way half and half, so no ship is pushed onto
+# a third.
+func _close_up(delta: float) -> void:
+	var going: Array[VortexPassage] = []
+	for p: VortexPassage in _passages:
+		if p.kind != VortexPassage.Kind.DEPARTURE or p.is_over():
 			continue
-		p.vortex.extend(KEEP_OPEN_S)
+		var fit: VortexFit = p.vortex.fit
+		p.next_m = (p.vortex.true_frame().affine_inverse() * p.body.global_position).z + p.speed_mps * delta
+		p.middle = VortexTransit.drawn_in(fit, p.lateral, p.next_m, minf(fit.depth_m - p.bounding_radius_m * p.scaler.scale, p.end_m))
+		if p.closes_in:
+			p.middle *= p.scaler.scale
+		going.append(p)
+	var pairs: Array[VortexPassage] = []  # two by two
+	for i: int in going.size():
+		for j: int in range(i + 1, going.size()):
+			if going[i].is_beside(going[j]):
+				pairs.append(going[i])
+				pairs.append(going[j])
+				going[i].abreast = true
+				going[j].abreast = true
+	var pull: float = 1.0 - exp(-CLOSE_UP_RATE * delta)
+	for p: VortexPassage in going:
+		p.across = p.across.lerp(p.middle, pull) if p.abreast else p.middle
+	for pass_index: int in (CLOSE_UP_PASSES if not pairs.is_empty() else 0):
+		for k: int in range(0, pairs.size(), 2):
+			var apart: Vector2 = VortexTransit.pushed_apart(pairs[k].across, pairs[k + 1].across, pairs[k].room_beside(pairs[k + 1]),
+					pairs[k].lateral - pairs[k + 1].lateral)
+			pairs[k].across += apart
+			pairs[k + 1].across -= apart
+
+
+# Its stern is out of the mouth: the funnel need not wait for it any more, and it slows down.
+func _come_clear(p: VortexPassage) -> void:
+	p.clear_s = 0.0
+	p.scaler.apply(1.0)
+	p.vortex.passing = maxi(p.vortex.passing - 1, 0)
+	_slow_down(p, 0.0)
+
+
+# One tick of a ship that is clear of the mouth, on its way down to the speed it flies on with.
+func _slow_down(p: VortexPassage, delta: float) -> void:
+	p.clear_s += delta
+	p.body.linear_velocity = _rest() + JumpPassageRules.leaving_velocity(p.out, p.exit_velocity_rel, p.clear_s)
+	if p.stern_first:
+		p.body.angular_velocity = Vector3.ZERO
+	if p.clear_s >= JumpPassageRules.BRAKE_S:
+		arrivals_done += 1
+		if is_instance_valid(p.vortex):
+			p.vortex.came_out(p.body)
+		_end(p)
 
 
 # The passage's end: the body whole, its pilot let go, back in the tier's reach, colliding with everything again.
 func _end(p: VortexPassage) -> void:
 	_passages.erase(p)
 	_by_body.erase(p.body)
-	if is_instance_valid(p.vortex):
+	if is_instance_valid(p.vortex) and p.clear_s < 0.0:
 		p.vortex.passing = maxi(p.vortex.passing - 1, 0)
 	p.scaler.restore()
 	var body: RigidBody3D = p.body if is_instance_valid(p.body) else null
@@ -477,82 +507,6 @@ func _end(p: VortexPassage) -> void:
 				theirs.exempt.erase(body)
 	p.exempt.clear()
 	p.let_go()
-
-
-func _step_flashes(delta: float) -> void:
-	var i: int = 0
-	while i < _flash_age.size():
-		_flash_age[i] += delta
-		if _flash_level(i) <= 0.0 or not is_instance_valid(_flash_vortex[i]):
-			var last: int = _flash_age.size() - 1
-			_flash_vortex[i] = _flash_vortex[last]
-			_flash_at[i] = _flash_at[last]
-			_flash_radius[i] = _flash_radius[last]
-			_flash_age[i] = _flash_age[last]
-			_flash_hold[i] = _flash_hold[last]
-			_flash_rise[i] = _flash_rise[last]
-			_flash_colour[i] = _flash_colour[last]
-			_flash_vortex.resize(last)
-			_flash_at.resize(last)
-			_flash_radius.resize(last)
-			_flash_age.resize(last)
-			_flash_hold.resize(last)
-			_flash_rise.resize(last)
-			_flash_colour.resize(last)
-			continue
-		i += 1
-	if not _flash_multimesh.is_valid():
-		return
-	# Flashes on one vortex at once (a group coming out in one tick) read as one flash: together no brighter than its brightest.
-	var total: Dictionary = {}  # vortex id -> the sum of its flashes' levels
-	var peak: Dictionary = {}  # and the brightest
-	for k: int in _flash_age.size():
-		var id: int = _flash_vortex[k].get_instance_id()
-		total[id] = float(total.get(id, 0.0)) + _flash_level(k)
-		peak[id] = maxf(float(peak.get(id, 0.0)), _flash_level(k))
-	for k: int in _flash_age.size():
-		var level: float = _flash_level(k)
-		var id: int = _flash_vortex[k].get_instance_id()
-		var share: float = float(peak[id]) / maxf(float(total[id]), 1e-4)
-		var size: float = _flash_radius[k] * maxf(sqrt(level), 1e-3)
-		var at: Vector3 = _flash_vortex[k].true_frame() * _flash_at[k]
-		RenderingServer.multimesh_instance_set_transform(_flash_multimesh, k,
-				Transform3D(Basis.from_scale(Vector3.ONE * size), at))
-		var c: Color = _flash_colour[k]
-		c.a = level * share
-		RenderingServer.multimesh_instance_set_color(_flash_multimesh, k, c)
-	RenderingServer.multimesh_set_visible_instances(_flash_multimesh, _flash_age.size())
-	var shown: bool = not _flash_age.is_empty()
-	if shown != _flash_shown:
-		_flash_shown = shown
-		RenderingServer.instance_set_visible(_flash_instance, shown)
-
-
-# The `k`-th flash's level now.
-func _flash_level(k: int) -> float:
-	return VortexTransit.flash_level(_flash_age[k], _flash_hold[k], _flash_rise[k])
-
-
-func _build_flashes() -> void:
-	var quad := QuadMesh.new()
-	quad.size = Vector2(2.0, 2.0)
-	var material := ShaderMaterial.new()
-	material.shader = FLASH_SHADER
-	material.set_shader_parameter(&"tint", Vector3(3.0, 3.0, 3.0))
-	material.set_shader_parameter(&"lift", 0.0)
-	material.render_priority = 1  # after the funnels it sits in (all flashes share one far-reaching box, so sorting cannot tell)
-	_flash_mesh = quad
-	_flash_material = material
-	_flash_multimesh = RenderingServer.multimesh_create()
-	RenderingServer.multimesh_allocate_data(_flash_multimesh, MAX_FLASHES, RenderingServer.MULTIMESH_TRANSFORM_3D, true)
-	RenderingServer.multimesh_set_mesh(_flash_multimesh, quad.get_rid())
-	RenderingServer.multimesh_set_visible_instances(_flash_multimesh, 0)
-	# Flashes are placed in global coordinates every tick, so the instance sits at the identity.
-	_flash_instance = RenderingServer.instance_create2(_flash_multimesh, get_world_3d().scenario)
-	RenderingServer.instance_geometry_set_material_override(_flash_instance, material.get_rid())
-	RenderingServer.instance_geometry_set_cast_shadows_setting(_flash_instance, RenderingServer.SHADOW_CASTING_SETTING_OFF)
-	RenderingServer.instance_set_custom_aabb(_flash_instance, AABB(-Vector3.ONE * 1.0e6, Vector3.ONE * 2.0e6))  # anywhere in play
-	RenderingServer.instance_set_visible(_flash_instance, false)
 
 
 # Whether `body` at `at` is big enough on the viewport's camera to fly its passage (always, with no camera).
@@ -577,7 +531,7 @@ func _rest() -> Vector3:
 
 # Ticks only while a ship is in a funnel or a flash shows.
 func _sync_processing() -> void:
-	set_physics_process(not _passages.is_empty() or not _unseen.is_empty() or not _leaving.is_empty() or not _flash_age.is_empty())
+	set_physics_process(not _passages.is_empty() or not _unseen.is_empty() or flashes.count() > 0)
 
 
 func _register_console() -> void:
@@ -589,8 +543,8 @@ func _register_console() -> void:
 				"doc": "Arrivals too small on screen to fly their passage, placed at once with the ring's flash"},
 		&"departures": {"get": func() -> int: return departures_begun, "doc": "Ships taken down a funnel so far"},
 		&"departed": {"get": func() -> int: return departures_done, "doc": "Ships gone through a funnel's ring so far"},
-		&"flashes": {"get": func() -> int: return _flash_age.size(), "doc": "Ring flashes showing now"},
-		&"flashes_shown": {"get": func() -> int: return flashes_shown, "doc": "Ring flashes shown so far"},
+		&"flashes": {"get": func() -> int: return flashes.count(), "doc": "Ring flashes showing now"},
+		&"flashes_shown": {"get": func() -> int: return flashes.shown, "doc": "Ring flashes shown so far"},
 		&"step_us": {"get": func() -> int: return step_us, "unit": "us", "doc": "The last tick's cost of every passage and flash (profiling)"},
 		&"worst_step_us": {"get": func() -> int: return worst_step_us, "unit": "us", "doc": "The worst tick's cost so far (profiling)"},
 	}), self)

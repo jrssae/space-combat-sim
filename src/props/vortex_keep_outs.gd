@@ -3,6 +3,8 @@ extends Node
 ## AI ships keep clear of jump vortices (M8-T17, maintainer 2026-11-20: "most ships avoid the vortex area when one is detected,
 ## for their own safety"). From the moment a vortex is announced until it folds, its funnel and `MARGIN_M` round it are a
 ## no-go volume for every AI pilot but the ship that opened it and the ships it carries (`JumpVortex.spares`). The avoidance
+## A ship that has come out of a vortex keeps to a tighter volume, which ends at the mouth: it need not hurry off, but the walls behind
+## it are as deadly to it as to anybody (`VortexWalls`). The avoidance
 ## itself is per think in the native brains (`keep_out.rs`); this node only tells them, once per change: a vortex opening or
 ## folding, a ship spared, the frame moving the volume.
 
@@ -45,6 +47,14 @@ static func volume(vortex: JumpVortex) -> Dictionary:
 	var frame: Transform3D = vortex.true_frame()
 	var axes: Vector2 = vortex.fit.semi_axes()
 	return {"a": frame.origin, "b": frame * Vector3(0.0, 0.0, vortex.fit.depth_m), "radius": maxf(axes.x, axes.y) + MARGIN_M}
+
+
+## The one for those that have come out of it: the funnel alone, its round end at the mouth's plane.
+static func volume_behind(vortex: JumpVortex) -> Dictionary:
+	var frame: Transform3D = vortex.true_frame()
+	var axes: Vector2 = vortex.fit.semi_axes()
+	var radius: float = maxf(axes.x, axes.y)
+	return {"a": frame * Vector3(0.0, 0.0, radius), "b": frame * Vector3(0.0, 0.0, maxf(vortex.fit.depth_m, radius + 1.0)), "radius": radius}
 
 
 func _ready() -> void:
@@ -95,16 +105,21 @@ func _send(host: Object, active: Array[JumpVortex], rest: Vector3) -> void:
 	var ids := PackedInt64Array()
 	_sent_at.clear()
 	for vortex: JumpVortex in active:
-		var v: Dictionary = volume(vortex)
-		var a: UniversePos = _world.to_universe(v["a"]) if _world != null else UniversePos.new()
-		var b: UniversePos = _world.to_universe(v["b"]) if _world != null else UniversePos.new()
-		var exempt: PackedInt64Array = vortex.spared_ids()
-		floats.append_array([a.x, a.y, a.z, b.x, b.y, b.z, rest.x, rest.y, rest.z, float(v["radius"]), float(exempt.size())])
-		ids.append_array(exempt)
-		_sent_at.append(v["a"])
+		_add(floats, ids, volume(vortex), vortex.spared_ids(), rest)
+		if vortex.has_let_out():
+			_add(floats, ids, volume_behind(vortex), vortex.spared_ids(true), rest)
+		_sent_at.append(vortex.true_frame().origin)
 	_sent_rest = rest
 	volumes = active.size()
 	sends += 1
 	_host = host
 	if host != null:
 		host.set_keep_outs(floats, ids)
+
+
+# One volume at the end of `floats`, and the ships it does not concern at the end of `ids`.
+func _add(floats: PackedFloat64Array, ids: PackedInt64Array, volume_of: Dictionary, exempt: PackedInt64Array, rest: Vector3) -> void:
+	var a: UniversePos = _world.to_universe(volume_of["a"]) if _world != null else UniversePos.new()
+	var b: UniversePos = _world.to_universe(volume_of["b"]) if _world != null else UniversePos.new()
+	floats.append_array([a.x, a.y, a.z, b.x, b.y, b.z, rest.x, rest.y, rest.z, float(volume_of["radius"]), float(exempt.size())])
+	ids.append_array(exempt)

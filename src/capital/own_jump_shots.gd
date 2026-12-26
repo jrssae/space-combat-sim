@@ -20,14 +20,12 @@ const WAY_OUT: Array[Array] = [
 ]
 ## How much nearer a take ends than it began.
 const PUSH_IN: float = 0.06
-## The funnel is not drawn for a pilot's camera behind its mouth and this many mouth radii from its axis at most.
-const VEIL_RADII: float = 2.0
 
 var _services: GameServices = null
 var _point: JumpVortex = null
 var _at: Transform3D = Transform3D.IDENTITY
 var _playing: CinematicShot = null
-var _behind: JumpVortex = null  # the point the ship came out of, while its funnel may stand before the camera
+var _veil := VortexVeil.new()
 
 
 func _init(services: GameServices) -> void:
@@ -49,28 +47,15 @@ func stop() -> void:
 	_playing = null
 
 
-## The ship is out of `point` and its pilot has the view again: the camera rides so far behind a long hull that it is still in the
-## funnel, which would hide the ship until it folds.
+## The ship is out of `point` and its pilot has the view again: the camera rides so far behind a long hull that it still looks through
+## the funnel (`VortexVeil`).
 func see_past(point: JumpVortex) -> void:
-	_behind = point
+	_veil.see_past(point)
 
 
-## Each frame: draws that point only when it does not stand between the camera and the ship.
+## Each frame.
 func update() -> void:
-	if not is_instance_valid(_behind):
-		_behind = null
-	if _behind == null:
-		return
-	var camera: Camera3D = _services.camera_rig.active_camera()
-	var over: bool = not _behind.is_active() or camera == null
-	_behind.visible = over or not is_veiled(_behind.true_frame().affine_inverse() * camera.global_position, _behind.fit.mouth_radius_m)
-	if over:
-		_behind = null
-
-
-## Whether a camera at `at` in the point's frame looks at the ship through the funnel.
-static func is_veiled(at: Vector3, radius_m: float) -> bool:
-	return at.z > 0.0 and Vector2(at.x, at.y).length() < VEIL_RADII * radius_m
+	_veil.update(_services.camera_rig.active_camera())
 
 
 ## A shot of `takes` at a mouth `radius_m` wide for a hull `length_m` long.

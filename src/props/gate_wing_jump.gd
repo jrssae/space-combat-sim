@@ -300,7 +300,7 @@ func bring_out() -> void:
 		var side: float = -1.0 if k % 2 == 0 else 1.0
 		var offset := Vector3(side * ARRIVAL_SPREAD_M * float(floori(k / 2.0) + 1), 0.0, 0.0)
 		_restore(member, gate.arrival_transform(offset), gate.arrival_velocity() + services.world.rest_velocity())
-		gate.bring_through(member.ship, true, GateJump.BURST_OUT_S)
+		gate.bring_through(member.ship, true, true)
 		carried += 1
 		k += 1
 	away.clear()
