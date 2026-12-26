@@ -14,6 +14,7 @@ python3 -m tools.procgen list                   # ids this machine can build, on
 python3 -m tools.procgen build sky_default      # one or more ids
 python3 -m tools.procgen build all --seed 7 --out /tmp/assets --jobs 4
 python3 -m tools.procgen build starfury_aurora --option render_triangles=20000
+python3 -m tools.procgen pieces ea_omega        # closes a built capital's break-up pieces again, without its bake; or all
 python3 -m unittest discover -s tools/procgen/tests -t . -v
 ```
 

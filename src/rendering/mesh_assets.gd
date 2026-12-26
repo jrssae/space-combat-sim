@@ -78,9 +78,13 @@ static func chunk_mesh(dir: String, file: String, piece: Dictionary = {}) -> Mes
 	if mesh == null:
 		push_warning("MeshAssets: %s or its parent's mesh is missing or not imported (run scripts/gen_assets.sh, then import)" % path)
 		return null
+	var torn: Array = range(mesh.get_surface_count()).filter(func(i: int) -> bool:
+		var own_material: Material = mesh.surface_get_material(i)
+		return own_material != null and TornMetalMaterial.wants(String(own_material.resource_name)))
 	MeshMaterials.paint_as(mesh, parent)
 	for i: int in mesh.get_surface_count():
-		mesh.surface_set_material(i, DriveLight.dark(mesh.surface_get_material(i)))  # the drive's light went out with the ship
+		# The drive's light went out with the ship.
+		mesh.surface_set_material(i, TornMetalMaterial.shared() if torn.has(i) else DriveLight.dark(mesh.surface_get_material(i)))
 	_cache[path] = mesh
 	return mesh
 
@@ -102,6 +106,8 @@ static func section_mesh(dir: String, entry: Dictionary, file: String, broken_of
 		var name: String = String(current.resource_name) if current != null else ""
 		if by_name.has(name):
 			mesh.surface_set_material(i, DriveLight.dark(by_name[name]) if broken_off else by_name[name])
+		elif TornMetalMaterial.wants(name):
+			mesh.surface_set_material(i, TornMetalMaterial.shared())
 	_cache[path] = mesh
 	return mesh
 

@@ -23,6 +23,7 @@ from tools.procgen.core import collision as col
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import low_set_mb, over_budget, texture_mb
 from tools.procgen.core.capital import EXPLOSIVE_KINDS, SECTION_KINDS
+from tools.procgen.core.chunk_walls import TORN_SURFACE
 from tools.procgen.core.context import BuildContext
 from tools.procgen.core.glb import read_glb
 from tools.procgen.core.image import read_png
@@ -163,11 +164,12 @@ class CapitalTestCruiserTests(unittest.TestCase):
                 chunk = next(c for c in self.hp["chunks"] if c["name"] == name)
                 self.assertEqual(chunk["piece"], piece_name)
                 cut = read_glb(self.dir_a / chunk["mesh"])
-                for primitive in cut.primitives:
+                skin = [p for p in cut.primitives if p.material != TORN_SURFACE]  # the rest closes the chunk (test_chunk_walls)
+                for primitive in skin:
                     self.assertTrue({(round(float(u), 5), round(float(w), 5)) for u, w in primitive.uv} <= uvs, f"{name}: on its piece's atlas")
-                tris = glb_triangles(self.dir_a / chunk["mesh"])
-                self.assertEqual(len(tris), len(read_obj(self.dir_a / chunk["obj"]).faces), name)
-                total += len(tris)
+                triangles = sum(len(p.indices) // 3 for p in skin)
+                self.assertEqual(triangles, len(read_obj(self.dir_a / chunk["obj"]).faces), name)
+                total += triangles
                 pts = self.chunk_points(name)
                 lo, hi = np.array(self.sections[name]["aabb_min"]), np.array(self.sections[name]["aabb_max"])
                 self.assertTrue(np.all(pts >= lo - 1.0) and np.all(pts <= hi + 1.0), f"{name}: its chunk lies in its box")

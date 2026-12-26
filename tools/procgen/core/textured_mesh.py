@@ -23,6 +23,7 @@ from .glb import GlbJoint, GlbPrimitive, fine_colors, write_glb
 from .color import linear_to_srgb, srgb_to_linear
 from .open_skin import seen_behind
 from .image import resident_sidecar, streamed_sidecar, write_png
+from .chunk_walls import TORN_SURFACE, closing
 from .chunks import ChunkCut, chunk_mesh_name
 from .sections import DriveFaces, SectionCut, write_sections
 from .livery import STARFURY, Scheme, digit_atlas, digit_import_sidecar, livery_section
@@ -261,16 +262,16 @@ def seamless_lods_sidecar() -> str:
 
 
 def exact_points_sidecar() -> str:
-    """Godot's ``.import`` for a hull glb with a shut door or a drive's light in it. As it comes, Godot packs each surface's points into that surface's own box, so
+    """Godot's ``.import`` for a hull glb with a shut door, a drive's light or torn edges in it. As it comes, Godot packs each surface's points into that surface's own box, so
     two surfaces that share an edge end up to 4 mm apart on a capital, and light shows through the cut as a row of dots. This keeps the points
     as they are written."""
     return "[remap]\n\nimporter=\"scene\"\n\n[params]\n\nmeshes/force_disable_compression=true\n"
 
 
-def _write_hull(path: Path, primitives: Sequence[GlbPrimitive], name: str, joints: Sequence[GlbJoint] = ()) -> list[Path]:
-    """The glb, and its import settings when it has a shut door or a drive's light in it."""
+def write_hull_glb(path: Path, primitives: Sequence[GlbPrimitive], name: str, joints: Sequence[GlbJoint] = ()) -> list[Path]:
+    """The glb, and its import settings when it has a shut door, a drive's light or a chunk's torn edges in it."""
     paths = [write_glb(path, primitives, name, joints)]
-    if any(p.material.startswith((DOOR_SURFACE, DRIVE_SURFACE)) and len(p.indices) for p in primitives):
+    if any(p.material.startswith((DOOR_SURFACE, DRIVE_SURFACE, TORN_SURFACE)) and len(p.indices) for p in primitives):
         paths.append(Path(f"{path}.import"))
         paths[-1].write_text(exact_points_sidecar(), encoding="utf-8", newline="\n")
     return paths
@@ -362,7 +363,7 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
     says where paint may go, and the digit atlas and the ``livery`` section (``livery_scheme``'s table) are written too. With ``fine_mesh`` the parts are a
     coarse render mesh (``render_triangles``) and the normal map carries the fine mesh's shape. ``normal_scale`` is the normal map's
     size over the atlas's (big hulls take 1). Each of ``chunks`` (M4-T30d) is written as ``<asset_id>_chunk_<name>.glb``: its parts'
-    faces on the same atlas, so it draws with these maps. ``grid`` off leaves the generic staggered plating out (a hull whose parts
+    faces on the same atlas, so it draws with these maps; one with a ``wall_m`` is closed with torn metal. ``grid`` off leaves the generic staggered plating out (a hull whose parts
     carry drawn layouts, M5-T40). Each of ``detail_levels`` (a name and a layout level) is one more set of the albedo, normal and
     ORM maps with the layouts drawn up to that level only, ``<asset_id>_<map>_<name>.png``, named in every surface's ``detail``:
     the game picks a set by ``settings.texture_detail``; the maps without a suffix are the full layouts. ``sections`` (M7-T19) cut
@@ -420,7 +421,7 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
         raise ValueError(f"{asset_id}: a hull with livery zones cannot have fine lines")
     primitives = _primitives(parts, packed, zones=bool(paintable), suffix=surface_suffix, skinned=bool(joints), fine=fine,
                              face_mask=None if whole_inside is None else ~whole_inside)
-    paths = _write_hull(out_dir / f"{asset_id}.glb", primitives, asset_id, joints)
+    paths = write_hull_glb(out_dir / f"{asset_id}.glb", primitives, asset_id, joints)
     inner_doors: list[GlbPrimitive] = []
     if whole_inside is not None:
         inner = _primitives(parts, packed, zones=bool(paintable), face_mask=whole_inside, suffix=surface_suffix, skinned=bool(joints), fine=fine)
@@ -436,7 +437,10 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
         if not mask.any():
             raise ValueError(f"chunk {cut.name!r} has no faces")
         piece = _primitives(parts, packed, zones=bool(paintable), face_mask=mask, offset=cut.offset, suffix=surface_suffix, fine=fine)
-        paths += _write_hull(out_dir / chunk_mesh_name(asset_id, cut.name), list(piece), f"{asset_id}_chunk_{cut.name}")
+        inside_of = closing(piece, cut.wall_m) if cut.wall_m > 0.0 else None
+        if inside_of is not None:
+            piece.append(inside_of)
+        paths += write_hull_glb(out_dir / chunk_mesh_name(asset_id, cut.name), list(piece), f"{asset_id}_chunk_{cut.name}")
     for key in MAP_KEYS:
         png = out_dir / f"{asset_id}_{key}.png"
         paths.append(write_png(png, maps[key]))

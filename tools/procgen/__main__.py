@@ -1,4 +1,5 @@
 """Command line: ``python3 -m tools.procgen list | build <asset_id>... | build all``.
+``outline`` and ``pieces`` redo one step on assets already built: the unknown contact's outline, a capital's break-up pieces.
 
 ``--option key=value`` lands in ``BuildContext.options``; assets read what they understand
 (``starfury_aurora``: ``render_triangles``, ``atlas_px``, ``texel_m``) and ignore the rest.
@@ -123,6 +124,9 @@ def build_parser() -> argparse.ArgumentParser:
     cockpit = sub.add_parser("cockpit", help="add the hull as its pilot sees it to ships already built (no rebuild)")
     cockpit.add_argument("assets", nargs="+", metavar="asset_id", help="asset ids, or 'all' for every built hull with a cabin")
     cockpit.add_argument("--out", type=Path, default=DEFAULT_OUT_ROOT, help="output root (default: <repo>/assets/generated)")
+    pieces = sub.add_parser("pieces", help="close the break-up pieces of capitals already built with torn metal again (no rebuild)")
+    pieces.add_argument("assets", nargs="+", metavar="asset_id", help="asset ids, or 'all' for every built capital that leaves wreckage")
+    pieces.add_argument("--out", type=Path, default=DEFAULT_OUT_ROOT, help="output root (default: <repo>/assets/generated)")
     return parser
 
 
@@ -165,6 +169,36 @@ def _cockpit(requested: Sequence[str], out_root: Path) -> int:
         written = cockpit_hull.write(out_dir, asset_id, str(read_manifest(out_dir)["mesh"]["file"]))
         print(f"cockpit view of {asset_id}: {written[0].name}")
     return EXIT_BUILD_FAILED if failed else EXIT_OK
+
+
+def _pieces(requested: Sequence[str], out_root: Path) -> int:
+    """Closes the break-up pieces of each built hull in ``requested`` again (``chunk_pieces``)."""
+    import time
+
+    from .core import chunk_pieces
+
+    ids = [a for a in chunk_pieces.hulls() if (out_root / a / "manifest.json").is_file()] if "all" in requested else list(requested)
+    failed = 0
+    for asset_id in ids:
+        if not (out_root / asset_id / "manifest.json").is_file() or not chunk_pieces.torn_metal(asset_id):
+            print(f"error: {asset_id} is not a built capital whose pieces are closed", file=sys.stderr)
+            failed += 1
+            continue
+        started = time.perf_counter()
+        counts = chunk_pieces.redo(out_root / asset_id)
+        skin, torn = (sum(c[k] for c in counts.values()) for k in (0, 1))
+        print(f"closed {len(counts)} pieces of {asset_id}: {skin} + {torn} triangles ({time.perf_counter() - started:.1f}s)", flush=True)
+    return EXIT_BUILD_FAILED if failed else EXIT_OK
+
+
+def _wrong_numpy() -> int:
+    """Only the shared NumPy (no BLAS, the pinned version) builds the same bits on every machine: refuse any other."""
+    from tools.numpy_check import problems as numpy_problems
+
+    wrong = numpy_problems()
+    for line in wrong:
+        print(f"error: {line}", file=sys.stderr)
+    return EXIT_USAGE if wrong else EXIT_OK
 
 
 def _buildable() -> list[str]:
@@ -299,6 +333,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "cockpit":
         return _cockpit(args.assets, args.out)
 
+    if args.command == "pieces":
+        return _wrong_numpy() or _pieces(args.assets, args.out)
+
     try:
         asset_ids = _resolve_ids(args.assets)
     except KeyError as exc:
@@ -309,13 +346,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         return EXIT_USAGE
 
-    # Only the shared NumPy (no BLAS, the pinned version) builds the same bits on every machine: refuse any other.
-    from tools.numpy_check import problems as numpy_problems
-
-    wrong = numpy_problems()
-    if wrong:
-        for line in wrong:
-            print(f"error: {line}", file=sys.stderr)
+    if _wrong_numpy():
         return EXIT_USAGE
 
     options: dict[str, Any] = dict(args.option)

@@ -9,8 +9,8 @@ belongs to and hands a :class:`CapitalSpec` to :func:`build`, which writes the w
   near-field detail tile laid in their own space by the renderer (D72's two texel tiers), named by every opaque surface's
   ``world_detail``;
 * **sections** (``manifest.sections[]``): the damage sections. A section is whole modules: its break-up chunk is cut from
-  its piece's mesh along its modules' boundaries (``core/chunks.py``) and its collision is one entry of
-  ``manifest.collision.pieces`` (M7's builder, ``core/collision.py``), so a chunk keeps its collision;
+  its piece's mesh along its modules' boundaries (``core/chunks.py``) and closed with torn metal (``core/chunk_walls.py``), and
+  its collision is one entry of ``manifest.collision.pieces`` (M7's builder, ``core/collision.py``), so a chunk keeps its collision;
 * **hardpoints** (``hardpoints.json``): the ships' contract plus ``weapons``, ``bays``, ``engines``, ``rotors`` and
   ``lights``, each naming its section.
 
@@ -40,6 +40,8 @@ from . import civilian as cv
 from . import collision as col
 from . import crossing, far_levels, far_mesh, glyphs, hull_decals
 from .budgets import LOW_SHRINK, low_set_mb, texture_mb
+from .chunk_pieces import torn_metal
+from .chunk_walls import wall_depth
 from .context import AssetOutputs, BuildContext
 from .image import write_png
 from .manifest import build_manifest, validate_manifest, validate_mesh_section, write_manifest
@@ -488,7 +490,8 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
         solid = _solid([m for m in modules if by_name[m.section].piece == p.name], piece.frame) if p.walls_inside else None
         piece.hull = cv.write_hull(out_dir, piece.stem, cv.hull_parts(mine, piece.frame, marks), piece.sections, style, piece_ctx, comments,
                                    low_shrink=LOW_SHRINK, high_quality_color=p.high_quality_color, high_quality_finish=p.high_quality_finish, interior=_hall_faces(own, piece.frame, spec.indoors.get(p.name)), sections=cuts,
-                                   open_volume=_hall_space(own, piece.frame), solid=solid, backs=p.backs)
+                                   open_volume=_hall_space(own, piece.frame), solid=solid, backs=p.backs,
+                                   chunk_wall_m=wall_depth(length) if torn_metal(spec.asset_id) else 0.0)
         files += piece.hull.files
         for surface in piece.hull.mesh_section["surfaces"]:
             if not surface["blend"]:

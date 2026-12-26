@@ -7,6 +7,8 @@ can give chunks.
 A chunk's textured mesh (M4-T30d) is cut from the parent's textured mesh (``ChunkCut``, written by
 ``textured_mesh.write_textured_mesh``): the parent's faces of the chunk's parts, re-centred on the same offset, on the parent's
 UVs, so it is drawn with the parent's maps and materials and names no map of its own. ``hardpoints.chunks[]`` gain its ``mesh``.
+A cut with a ``wall_m`` (a capital's, whose chunks stay as wreckage) also gets an inner wall and torn edges, a surface of their own
+(``core/chunk_walls.py``).
 """
 
 from __future__ import annotations
@@ -25,11 +27,12 @@ from .obj import write_obj
 @dataclass(frozen=True)
 class ChunkCut:
     """A chunk's textured mesh: the parent's faces of ``parts`` (part names), moved so ``offset`` (in the textured mesh's frame) is
-    the chunk's origin."""
+    the chunk's origin. ``wall_m`` is how far in its inner wall stands; 0 leaves the skin open."""
 
     name: str
     parts: tuple[str, ...]
     offset: tuple[float, float, float]
+    wall_m: float = 0.0
 
 
 def chunk_mesh_name(asset_id: str, name: str) -> str:

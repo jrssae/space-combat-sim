@@ -153,8 +153,9 @@ ran, the versions of Python, NumPy, Pillow and zlib, its output files' SHA-256, 
 - *No list of inputs to keep:* a generator that starts to read a new file has it in its record. A build that cannot be watched
   fails: one that starts another process, or reads another generated asset. A generator may not import the registry
   (`assets/__init__.py`), which would tie it to every asset (`test_asset_parts`).
-- *Two reads are narrowed* (`NARROW`), because their files change with every ship: whether the ship catalogue has the asset
-  (`outline_mesh.wanted`) and a weapon's shot width (`crossing.shot_width`). The record keeps what that function returned.
+- *Three reads are narrowed* (`NARROW`), because their files change with every ship: whether the ship catalogue has the asset
+  (`outline_mesh.wanted`), whether a capital's pieces get torn metal (`chunk_pieces.torn_metal`), and a weapon's shot width
+  (`crossing.shot_width`). The record keeps what that function returned.
 - *The check on it all:* the nightly and the manual run build every asset; an asset whose record still held but whose bytes differ
   fails the join.
 - `python3 scripts/asset_parts.py show` prints the split. A release takes the same cache and builds what is stale on one runner

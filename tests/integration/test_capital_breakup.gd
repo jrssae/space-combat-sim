@@ -282,6 +282,25 @@ func _glow(node: MeshInstance3D) -> float:
 	return sum
 
 
+func test_a_chunk_cut_open_has_an_inside_of_torn_metal() -> void:
+	var ship: CapitalShip = _spawn(&"ea_omega", "EAS Hector", 6000.0)
+	if ship == null:
+		return
+	var mesh: Mesh = ship.chunk_mesh("bridge")
+	assert_not_null(mesh)
+	if mesh == null:
+		return
+	var torn: int = 0
+	for i: int in mesh.get_surface_count():
+		var material: Material = mesh.surface_get_material(i)
+		if material != TornMetalMaterial.shared():
+			assert_false(TornMetalMaterial.wants(material.resource_name), "a torn surface never keeps the importer's material")
+			continue
+		torn += 1
+		assert_ne(mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_TEX_UV, 0, "its UV tells the lip from the wall")
+	assert_eq(torn, 1, "one surface of torn metal")
+
+
 func test_a_hulks_chunks_stay_as_dark_as_the_hulk_and_a_live_ships_stay_lit() -> void:
 	var hulk: CapitalShip = _spawn(&"ea_omega", "EAS Agamemnon", 6000.0)
 	var live: CapitalShip = _spawn(&"ea_omega", "EAS Achilles", 9000.0)
@@ -347,11 +366,13 @@ func test_a_band_chunk_lays_out_its_bars_in_its_pieces_frame() -> void:
 	placed.position += offset as Vector3
 	assert_almost_eq(placed.get_center().x, band_box.get_center().x, 1.0)
 	assert_almost_eq(placed.get_center().y, band_box.get_center().y, 1.0)
-	assert_almost_eq(placed.position.z, band_box.position.z, 1.0, "the band's fore rim")
-	assert_almost_eq(placed.end.z, band_box.end.z, 1.0, "the band's aft rim")
+	assert_almost_eq(placed.position.z, band_box.position.z, 2.0, "the band's fore rim, but for the torn lip")
+	assert_almost_eq(placed.end.z, band_box.end.z, 2.0, "the band's aft rim, but for the torn lip")
 	var barred: int = 0
 	for i: int in habitat.mesh_instance.mesh.get_surface_count():
 		var material: ShaderMaterial = habitat.mesh_instance.get_active_material(i) as ShaderMaterial
+		if material == TornMetalMaterial.shared():
+			continue
 		if material != null and float(material.get_shader_parameter(&"bar_radius")) > 0.0:
 			barred += 1
 			assert_true(material.shader.code.contains("piece_offset"), "its shader reads the offset")

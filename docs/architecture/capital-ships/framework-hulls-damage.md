@@ -359,6 +359,17 @@ A `CapitalShip`'s death is a plan played over seconds, not one blast.
   loose on the wreck's motion at its centre, a kick outward and its own tumble. Sister chunks never collide. Ships bounce off
   chunks through Jolt only: no hit volumes, no rows in the core, no ram damage. They stay as wreckage; past `chunks_max` the
   oldest wreck's are freed. A death in the low-attention tier plays its blasts on the wreck's motion with no bodies.
+- **A chunk's inside.** `core/chunk_walls.py` closes what the cut left open, so a chunk shows from every side: behind each large
+  open sheet of the skin an inner wall, 2 m in on a hull of 1000 m or more, 1 m at 500 m and less, in between by length (less
+  in a thin part); along each opening a rim from the skin to the wall, with a jagged lip on the ends, the holes, and the longest
+  edges; a plate over a narrow opening; and a back on a small or few-faced sheet. Only what an eye outside can see gets any
+  (`core/chunk_openings.py` looks from 74 directions), and a new face nobody sees is dropped, so a hull's pieces stay under 1.5
+  times their skin's triangles. A face that would lie in the skin's plane is set off it, so nothing flickers. It is one
+  surface, `torn`, drawn by `TornMetalMaterial` (`hull_torn.gdshader`, no maps, one material for every hull; UV's u is the
+  nearness to the lip). Every capital of the catalogue gets it but the ancients (`chunk_pieces.torn_metal`): the Shadow ships
+  leave no wreckage, and the Vorlon transport's pieces stay living skin. The bake closes the chunks as it writes them;
+  `python3 -m tools.procgen pieces <hull>... | all` closes those of a built hull again, in about a minute each and with the
+  same files. `test_chunk_walls.py` holds every built hull to all this.
 - **Cost.** Building the chunks about 2 to 3 ms a death, the first blast 0.3 to 0.9 ms, a wreck's tick a few microseconds;
   chunk meshes load at spawn (`CapitalShip._build`), once a type. Nine capitals dying at once among 24 fighters: 38 to 44 ms in
   that tick, physics 5.6 ms a tick on average over the next 15 s against 4.9 ms before.

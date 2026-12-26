@@ -348,8 +348,7 @@ ran only at the end, and each found work that a geometry round had to redo.
   Frames from inside the bay, looking aft and out, go on the sheet. Why: the Omega's bow cut hung its sections' skirts across
   the hall, a striped frame the maintainer saw as flashing and holes (M10-T68).
 - **The standard sheet:** six views in a wide frame, the sheen page, close-ups at 50 m, 300 m and 1.5 km on named parts beside the
-  show stills (`scripts/hull_sheet.sh`, `scripts/model_sheet.sh`). Each close-up is framed on its part. Why: v5.1's 50 m
-  shots showed a slab edge-on and a red recess, so the maintainer could not judge the skin.
+  show stills (`scripts/hull_sheet.sh`, `scripts/model_sheet.sh`). Each close-up is framed on its part.
 - The hull's test time and shard weight.
 - A sliced hull's section gates (section 5, "Slicing an enormous hull").
 
@@ -368,8 +367,7 @@ ran only at the end, and each found work that a geometry round had to redo.
 
 The last step before the maintainer's final look: run `hull_gates.flicker_scan` on LOD0, LOD1 and the far mesh, and
 `open_walls` on a sliced hull's cuts; fix every hit (`coplanar.separate_pieces`, `set_back`, `PieceSpec.walls_inside`)
-and report the counts at 0. Keep a guard test (`test_ea_hyperion_flicker.py`). Run it even if an earlier round passed:
-later fixes bring overlaps back.
+and report the counts at 0. Keep a guard test (`test_ea_hyperion_flicker.py`). Run it after every later fix too.
 
 **Then the open skin check (required):** `python3 -m tools.procgen.core.open_skin <id>` on the built asset must list no place, near
 or far (there, none two pixels wide from where it comes in). The game draws one side of a face, so an overhang without an underside is

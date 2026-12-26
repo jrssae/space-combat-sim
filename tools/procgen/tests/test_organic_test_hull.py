@@ -20,7 +20,9 @@ from tools.procgen.assets import organic_test_hull as oth
 from tools.procgen.core import collision as col
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import over_budget
+from tools.procgen.core.chunk_walls import TORN_SURFACE
 from tools.procgen.core.context import BuildContext
+from tools.procgen.core.glb import read_glb
 from tools.procgen.core.image import read_png
 from tools.procgen.core.isosurface import edge_faults
 from tools.procgen.core.obj import read_obj
@@ -63,9 +65,10 @@ class OrganicTestHullTests(unittest.TestCase):
         cls._tmp.cleanup()
 
     def chunk_triangles(self, name: str) -> np.ndarray:
-        """A section's chunk mesh, back in place in the generator's frame."""
+        """A section's chunk skin (not the torn metal that closes it), back in place in the generator's frame."""
         chunk = next(c for c in self.hp["chunks"] if c["name"] == name)
-        return glb_triangles(self.dir_a / chunk["mesh"]) + np.array(chunk["offset"]) + self.offset
+        skin = [p for p in read_glb(self.dir_a / chunk["mesh"]).primitives if p.material != TORN_SURFACE]
+        return np.concatenate([p.positions[p.indices].reshape(-1, 3, 3) for p in skin]).astype(float) + np.array(chunk["offset"]) + self.offset
 
     # --- files, budget, texture sets -----------------------------------------------------------------------------------
     def test_registered_built_and_within_the_cruiser_budget(self) -> None:

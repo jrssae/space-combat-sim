@@ -138,17 +138,17 @@ def _folds(vertices: np.ndarray, faces: np.ndarray, edge_of: np.ndarray, moved_t
     return out
 
 
-def decimate(vertices: np.ndarray, faces: np.ndarray, triangles: int, held: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
+def decimate(vertices: np.ndarray, faces: np.ndarray, triangles: int, held: np.ndarray | None = None, rounds: int = MAX_ROUNDS) -> tuple[np.ndarray, np.ndarray]:
     """The mesh thinned to at most ``triangles`` faces (or as near as its shape allows), as ``(vertices, faces)``. The vertices
     listed in ``held`` stay where they are, whatever goes round them: a skin with many holes, which cannot be thinned to its
-    target, otherwise wears down its tips instead."""
+    target, otherwise wears down its tips instead. ``rounds``: the most it tries, for a mesh that may be all rims."""
     v = np.asarray(vertices, dtype=float).reshape(-1, 3).copy()
     f = np.asarray(faces, dtype=np.int64).reshape(-1, 3).copy()
     fixed = np.zeros(len(v), dtype=bool)
     if held is not None:
         fixed[held] = True
     refused = np.zeros(0, dtype=np.int64)  # edges (by their ends) a fold check turned down: not tried again for a while
-    for _ in range(MAX_ROUNDS):
+    for _ in range(rounds):
         need = -(-(len(f) - triangles) // 2)
         if need <= 0:
             break

@@ -29,7 +29,8 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 REGISTRY = "tools.procgen.assets"
 RECORDS = ".records"  # a hidden folder: Godot and the artifact for Windows and macOS leave it out
-NARROW = {("outline_mesh.py", "wanted"): "wanted", ("crossing.py", "shot_width"): "shot_width"}
+NARROW = {("outline_mesh.py", "wanted"): "wanted", ("crossing.py", "shot_width"): "shot_width",
+          ("chunk_pieces.py", "torn_metal"): "torn_metal"}
 """Reads that use one fact of a file that changes often: the record keeps the fact, worked out by the very function that read it."""
 POINTER = re.compile(rb"version https://git-lfs[^\n]*\n(?:[^\n]*\n)*?oid sha256:([0-9a-f]{64})\n")
 STARTS_PROCESS = ("subprocess.Popen", "os.fork", "os.forkpty", "os.posix_spawn", "os.exec", "os.system")
@@ -71,6 +72,8 @@ def digest(key: str, asset_id: str) -> str:
     kind, _, rest = key.partition(":")
     if kind == "wanted":
         return str(importlib.import_module("tools.procgen.core.outline_mesh").wanted(asset_id))
+    if kind == "torn_metal":
+        return str(importlib.import_module("tools.procgen.core.chunk_pieces").torn_metal(asset_id))
     if kind == "shot_width":
         try:
             return repr(inspect.unwrap(importlib.import_module("tools.procgen.core.crossing").shot_width)(rest))
