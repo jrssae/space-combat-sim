@@ -53,6 +53,8 @@ var downed: PackedInt64Array = PackedInt64Array([0, 0, 0, 0])
 var far := FarCapitalFire.new()
 ## The fighters' missile racks, on the same rows.
 var racks := MissileRacks.new(self)
+## The launchers' tubes and the rounds the ships carry for them.
+var tubes := CapitalTubes.new(self)
 
 var _rows: Object = null
 var _ships: Array[CapitalShip] = []
@@ -114,10 +116,12 @@ func _exit_tree() -> void:
 		sim.capital_guns = null
 
 
-## Takes `ship`'s gun, launcher and interceptor mounts into the rows (again, after its rotors changed).
+## Takes `ship`'s gun, launcher and interceptor mounts into the rows (again, after its rotors changed or it comes back from a retreat, with
+## the rounds it had left).
 func join(ship: CapitalShip) -> void:
 	if ship == null or native() == null:
 		return
+	var left: PackedInt32Array = tubes.rounds(ship)
 	if _ships.has(ship):
 		leave(ship)
 	var mounts: Array[Dictionary] = CapitalGunMounts.of_hardpoints(ship.hardpoints(), ship.type_id)
@@ -140,7 +144,8 @@ func join(ship: CapitalShip) -> void:
 		if spec.uneven > 0.0:
 			_rows.set_mount_uneven(index, spec.uneven, spec.uneven_clumps)
 		if spec.launch_apart_s > 0.0:
-			_rows.set_mount_apart(index, spec.launch_apart_s)
+			_rows.set_mount_apart(index, spec.launch_apart_s if ship.pilot == null else spec.press_apart_s)
+		tubes.add(_rows, index, ship, m)
 		indices[str(m["name"])] = index
 		if m.has("crossing_m"):
 			_rows.set_mount_crossing(index, m["crossing_m"], m["apart_m"])
@@ -161,6 +166,7 @@ func join(ship: CapitalShip) -> void:
 		(link[0] as Signal).connect(link[1])
 	_links[ship] = links
 	BatteryFlare.add_to(ship, mounts)
+	tubes.put(ship, left)
 	refresh(ship)
 
 
@@ -182,6 +188,7 @@ func leave(ship: CapitalShip) -> void:
 	_folding.erase(ship)
 	_intercepts_held.erase(ship)
 	_stunned.erase(ship)
+	tubes.leave(ship)
 
 
 ## Pushes whether each of `ship`'s mounts works, and its rate of fire, to the rows: a gun held by `hold`, an interceptor by
@@ -299,22 +306,24 @@ func crossing(ship: CapitalShip, mode: int) -> Vector2:
 	return _rows.trigger_crossing(ship.get_instance_id(), mode) if _rows != null else Vector2.ZERO
 
 
-## How ready each working mount of `ship` in weapon mode `mode` is, 0 to 1; launchers that fire one after the other are as ready as the next.
+## How ready each working mount of `ship` in weapon mode `mode` is, 0 to 1; launchers that fire one after the other are as ready as
+## the next tube, and not at all with no round left.
 func readiness(ship: CapitalShip, mode: int) -> PackedFloat64Array:
 	var out := PackedFloat64Array()
 	var next_at: float = INF
-	var apart_s: float = 0.0
+	var wait_s: float = 0.0
+	var loaded: Vector3i = tubes.of(ship)
 	for k: int in mounts_of(ship):
 		if FlownWeapons.mode_of_gun(_mounts[k]) != mode or not ship.mount_works(str(_mounts[k]["name"])):
 			continue
 		var spec: WeaponSpec = _mounts[k]["spec"]
 		if spec.launch_apart_s > 0.0:
 			next_at = minf(next_at, state(k)["ready_at"])
-			apart_s = spec.launch_apart_s
+			wait_s = spec.shot_spacing_s() if loaded.x == 0 else spec.press_apart_s
 		else:
 			out.append(FlownWeapons.share_ready(state(k)["ready_at"], spec.shot_spacing_s()))
-	if apart_s > 0.0:
-		out.append(FlownWeapons.share_ready(next_at, apart_s))
+	if wait_s > 0.0:
+		out.append(FlownWeapons.share_ready(next_at, wait_s) if loaded.z > 0 or not tubes.has(ship) else 0.0)
 	return out
 
 
@@ -373,6 +382,11 @@ func interceptors_of(ship: CapitalShip) -> PackedInt32Array:
 		if _owners[k] == ship and is_interceptor(k):
 			out.append(k)
 	return out
+
+
+## Mount `index`'s entry (`CapitalGunMounts`).
+func mount_entry(index: int) -> Dictionary:
+	return _mounts[index]
 
 
 ## Mount `index`'s entry (`CapitalGunMounts`) and its state from the rows: `{mount, target, azimuth, elevation, ready_at, shots,
@@ -440,6 +454,7 @@ func step_now(sim: SimCore, now_s: float, delta: float) -> void:
 	var out: Array = _rows.step(now_s, delta)
 	step_us = float(_rows.last_us())
 	kernel_us = float(_rows.kernel_us())
+	tubes.take(_rows)
 	for ship: CapitalShip in _turning:
 		CapitalGunPair.aim_all(ship, _turning[ship], _rows.arc_poses(ship.get_instance_id()))
 		if _folding.has(ship):

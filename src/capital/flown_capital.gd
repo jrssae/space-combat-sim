@@ -151,6 +151,9 @@ func _register_weapons() -> void:
 		&"shield": {"get": weapons.shield_up, "doc": "The pilot holds the green beams up, and the shield with them"},
 		&"bears": {"get": weapons.bears, "doc": "A gun that aims itself has the target in its cone: 1 yes, 0 no, -1 no such gun or no target"},
 		&"ready": {"get": weapons.readiness, "doc": "How ready the mode's weapons are, 0 to 1 (the beams' charge)"},
+		&"tubes_loaded": {"get": func() -> int: return weapons.tubes().x, "doc": "Launch tubes loaded now (-1: the hull has none)"},
+		&"tubes": {"get": func() -> int: return weapons.tubes().y, "doc": "Launch tubes that still stand (-1: the hull has none)"},
+		&"rounds_left": {"get": func() -> int: return weapons.tubes().z, "doc": "Missiles or torpedoes left, those in the tubes too (-1: no tubes)"},
 	}), self)
 
 

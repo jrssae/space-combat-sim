@@ -14,6 +14,10 @@ const MOUNT_HINGED: int = 5
 const ROLE_AF: int = 0
 const ROLE_AC: int = 2
 const ROLE_PD: int = 3
+## How a mount stands (`works`): lost, working, or a launcher that has no round left.
+const LOST: int = 0
+const WORKS: int = 1
+const DRY: int = 2
 const POINT_ENGINE: int = 0
 const POINT_BAY: int = 1
 const POINT_REACTOR: int = 2
@@ -108,7 +112,7 @@ static func is_disarmed(ship: CapitalShip) -> bool:
 	for k: int in range(0, packed.size(), MOUNT_LEN):
 		if int(packed[k + 10]) == ROLE_AC and packed[k + 7] > 0.0:
 			had = true
-			if packed[k + 11] > 0.0:
+			if packed[k + 11] == WORKS:
 				return false
 	return had
 
@@ -118,6 +122,7 @@ static func _weapons(ship: CapitalShip) -> Dictionary:
 	var names := PackedStringArray()
 	var packed := PackedFloat64Array()
 	var hardpoints: Dictionary = ship.hardpoints()
+	var dry: PackedStringArray = _dry(ship)
 	for m: Dictionary in CapitalGunMounts.of_hardpoints(hardpoints, ship.type_id):
 		var p: PackedFloat64Array = m["packed"]
 		var kind: int = MOUNT_TURRET
@@ -125,8 +130,8 @@ static func _weapons(ship: CapitalShip) -> Dictionary:
 			kind = MOUNT_LAUNCHER
 		elif bool(m["on_axis"]):
 			kind = MOUNT_HINGED if m.has("arc") else MOUNT_FIXED
-		var dps: float = p[2] * p[3] * p[4] / maxf(p[6], 0.01)
-		_add(names, packed, m["name"], m["position"], m.get("cone_axis", m["axis"]), m.get("cone_half_deg", m["half_deg"]), dps, p[8], kind, int(p[1]), ship)
+		var dps: float = p[2] * p[3] * p[4] / maxf(p[6], 0.01) * maxi(int(m.get("tubes", 1)), 1)
+		_add(names, packed, m["name"], m["position"], m.get("cone_axis", m["axis"]), m.get("cone_half_deg", m["half_deg"]), dps, p[8], kind, int(p[1]), ship, dry)
 	for m: Dictionary in CapitalGunMounts.interceptors_of(hardpoints, ship.type_id):
 		_add(names, packed, m["name"], m["position"], m.get("cone_axis", m["axis"]), m.get("cone_half_deg", m["half_deg"]), 0.0, 0.0, MOUNT_PD, ROLE_PD, ship)
 	for m: Dictionary in BeamMounts.of_hardpoints(hardpoints, ship.type_id):
@@ -207,11 +212,12 @@ static func volume_box(v: HitShape) -> Array:
 	return [v.transform * AABB(-half, 2.0 * half), volume]
 
 
-## Which of `mount_names` and `point_keys` still work on `ship`, a byte each (`capital_set_works`).
+## Which of `mount_names` (`WORKS`, `LOST` or `DRY`) and `point_keys` still work on `ship`, a byte each (`capital_set_works`).
 static func works(ship: CapitalShip, mount_names: PackedStringArray, point_keys: PackedStringArray) -> Array[PackedByteArray]:
 	var m := PackedByteArray()
+	var dry: PackedStringArray = _dry(ship)
 	for name: String in mount_names:
-		m.append(1 if ship.mount_works(name) else 0)
+		m.append(_stands(ship, name, dry))
 	var p := PackedByteArray()
 	for key: String in point_keys:
 		var parts: PackedStringArray = key.split(":", true, 1)
@@ -239,11 +245,21 @@ static func status(ship: CapitalShip) -> Array:
 	return [reactor, ship.damage.live_engines().size(), total]
 
 
+# `ship`'s launchers that have no round left.
+static func _dry(ship: CapitalShip) -> PackedStringArray:
+	var guns: CapitalGuns = CapitalGuns.of(ship.get_parent())
+	return guns.tubes.dry(ship) if guns != null else PackedStringArray()
+
+
+static func _stands(ship: CapitalShip, name: String, dry: PackedStringArray) -> int:
+	return LOST if not ship.mount_works(name) else DRY if dry.has(name) else WORKS
+
+
 static func _add(names: PackedStringArray, packed: PackedFloat64Array, name: String, at: Vector3, axis: Vector3, half_deg: float,
-		dps: float, range_m: float, kind: int, role: int, ship: CapitalShip) -> void:
+		dps: float, range_m: float, kind: int, role: int, ship: CapitalShip, dry := PackedStringArray()) -> void:
 	names.append(name)
 	packed.append_array([at.x, at.y, at.z, axis.x, axis.y, axis.z, half_deg, dps, range_m, kind, role,
-			1.0 if ship.mount_works(name) else 0.0])
+			_stands(ship, name, dry)])
 
 
 static func _point(keys: PackedStringArray, packed: PackedFloat64Array, key: String, at: Vector3, kind: int, ok: bool,

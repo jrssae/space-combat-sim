@@ -226,3 +226,33 @@ func _log_far_hits(target: CapitalShip, shooter: CapitalShip) -> Array:
 		if summary.cause == HitInfo.CAUSE_BOLT and summary.attackers.has(shooter_id):
 			log.append(summary.damage))
 	return log
+
+
+## Out there its launchers fire from the same tubes and stock as in play: what the rolls launch is gone, and an empty ship launches no more.
+func test_a_far_omegas_rounds_come_out_of_its_stock() -> void:
+	var a: CapitalShip = _omega("EAS Agamemnon", Factions.EARTH_ALLIANCE, FAR_M)
+	var b: CapitalShip = _omega("Raider Omega", Factions.RAIDERS, FAR_M + GAP_M)
+	if a == null or b == null:
+		return
+	await wait_physics_frames(1)
+	for cap: CapitalShip in [a, b]:
+		cap.damageable.invulnerable = true
+		cap.hangar.empty()
+	_guns().hold(b, true)
+	await _fly(4.0)
+	assert_true(_far(a) and _far(b))
+	var tubes: CapitalTubes = _guns().tubes
+	var launched: int = int(_guns().far_readouts()[2])
+	var had: int = tubes.of(a).z
+	await _fly(20.0)
+	launched = int(_guns().far_readouts()[2]) - launched
+	assert_between(launched, 4, 8, "each tube once or twice in 20 s")
+	assert_eq(tubes.of(a).z, had - launched)
+	tubes.put(a, PackedInt32Array([1]))
+	await _fly(15.0)
+	assert_eq(tubes.of(a), Vector3i(0, 4, 0))
+	assert_eq(tubes.dry(a).size(), 2)
+	launched = int(_guns().far_readouts()[2])
+	await _fly(15.0)
+	assert_eq(int(_guns().far_readouts()[2]), launched, "no more")
+	assert_true(_far(a), "far throughout")

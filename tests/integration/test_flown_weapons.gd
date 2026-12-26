@@ -377,18 +377,19 @@ func _sight(seat: FlownCapital) -> Vector3:
 	return seat.capital.global_transform.affine_inverse() * seat.weapons.sight_point()
 
 
-## The trigger alone fires the launchers: with nothing selected both of the Omega's, one in each side, send their rounds ahead.
+## The trigger alone fires the launchers: with nothing selected two presses send a round ahead from each of the Omega's, one in each side.
 func test_missiles_fly_ahead_with_nothing_selected() -> void:
 	var seat: FlownCapital = await _main(&"ea_omega")
 	await _next_mode()
 	await _next_mode()
 	assert_eq(seat.weapons.mode_name(), "missiles")
 	assert_eq(seat.targeting.selected_id(), 0)
-	main.debug_fire = true
+	await _tap_fire()
+	await _tap_fire()
+	assert_lt(seat.weapons.readiness(), 1.0, "the pause between two")
 	await _ticks(20)
-	main.debug_fire = false
 	assert_eq(_guns().missiles_launched, 2, "one from each side")
-	assert_lt(seat.weapons.readiness(), 1.0, "then they reload")
+	assert_eq(seat.weapons.tubes(), Vector3i(2, 4, 38))
 	await _ticks(100)
 	var rounds: PackedVector3Array = _rounds(seat)
 	assert_eq(rounds.size(), 2)
@@ -409,9 +410,9 @@ func test_missiles_steer_for_the_selected_enemy_astern() -> void:
 	raider.ship.set_physics_process(false)
 	await _ticks(2)
 	assert_true(seat.targeting.select_id(raider.targetable.get_instance_id()))
-	main.debug_fire = true
+	await _tap_fire()
+	await _tap_fire()
 	await _ticks(20)
-	main.debug_fire = false
 	assert_eq(_guns().missiles_launched, 2, "away, though it lies astern of both launchers")
 	await _ticks(60)
 	var before: PackedVector3Array = _rounds(seat)
@@ -433,7 +434,7 @@ func test_torpedoes_fire_with_nothing_selected() -> void:
 	main.debug_fire = true
 	await _ticks(20)
 	main.debug_fire = false
-	assert_gt(_guns().missiles_launched, 0)
+	assert_eq(_guns().missiles_launched, 1, "one a press, however long it is held")
 
 
 func test_mines_drop_astern_on_the_trigger(type: StringName = use_parameters([&"centauri_vorchan", &"narn_gquan"])) -> void:

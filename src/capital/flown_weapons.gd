@@ -14,7 +14,7 @@ extends RefCounted
 ##   down holds the beams between its prongs up in place of the shot, and the shield with them (`hold_shield`).
 ## - **The big gun** (`MainGun`), last of them: the one that leaves the ship without power is never next to the first mode by accident. A
 ##   press held for its `hold_s` sets it off; a trigger already down when the mode comes round is no press.
-## - **Missiles** (and torpedoes): the trigger alone fires them. They steer for the selected enemy wherever it lies, and with none
+## - **Missiles** (and torpedoes): the trigger alone fires them, one a press, from the next loaded tube (`CapitalTubes`). They steer for the selected enemy wherever it lies, and with none
 ##   they fly ahead along the bow, from a launcher in the ship's side too.
 ## - **Mines:** a drop each time the layer is ready.
 ## - **The collapser** (`JumpCollapser`): a press fires it at the opening the selected ship goes out by (`CollapserAim`).
@@ -149,7 +149,8 @@ func beams_on() -> bool:
 ## (null: none) and `part` where the part picked there lies in its frame (zero: its middle).
 func pull(fire: bool, pressed: bool, target: Node3D, part: Vector3 = Vector3.ZERO) -> void:
 	var world: Node = _capital.get_parent()
-	var pulled: int = mode if fire and mode != Mode.COLLAPSER else Mode.OWN  # that one is no mount of the rows
+	var down: bool = fire or (pressed and mode == Mode.MISSILES)  # a click shorter than a tick is a round too
+	var pulled: int = mode if down and mode != Mode.COLLAPSER else Mode.OWN  # that one is no mount of the rows
 	var guns: CapitalGuns = CapitalGuns.of(world)
 	if guns != null:
 		guns.pull_trigger(_capital, pulled, target, part)
@@ -229,6 +230,12 @@ func sight_point() -> Vector3:
 	var back_m: float = line[0].dot(line[1])
 	var along_m: float = sqrt(maxf(back_m * back_m - line[0].length_squared() + far_m * far_m, 0.0)) - back_m
 	return _capital.global_transform * (line[0] + line[1] * maxf(along_m, 0.0))
+
+
+## The hull's launch tubes: how many are loaded, how many still stand and the rounds left (`CapitalTubes.of`); all -1 for a hull without.
+func tubes() -> Vector3i:
+	var guns: CapitalGuns = CapitalGuns.of(_capital.get_parent())
+	return guns.tubes.of(_capital) if guns != null and guns.tubes.has(_capital) else -Vector3i.ONE
 
 
 ## How ready the mode chosen is, 0 to 1 (for the beams: their charge): the mean over its mounts that work, 0 with none left.
