@@ -60,7 +60,7 @@ kept only 0.78 to 0.90 of its outline.
 |---|---|
 | Hull points | 60 000 |
 | Weapons | none, and no interceptors (Q236). Its defense is 24 Starfuries, twelve in each bay |
-| Handling (`handling.json`) | 3 m/s2 ahead on eight mains, 1.5 back, 1.4 sideways, 25 deg/s |
+| Handling (`handling.json`) | 3 m/s2 ahead on eight mains, 1.5 back, 1.4 sideways, 6 deg/s, reached in 5.5 s: a half turn in 37 s |
 | Mass | 7.6e9 kg; its inertia is a solid box's |
 | Jump | its own point, opening one ship length ahead |
 

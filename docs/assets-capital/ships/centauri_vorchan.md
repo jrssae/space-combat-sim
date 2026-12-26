@@ -110,14 +110,14 @@ out), `centauri` doctrine. Names come from the Centauri list.
 | Nominal damage a second: accelerators, light guns | 267, 33 | 480, 59 |
 | Jump | by a gate or a friend's point | its own point, 60 s of recharge |
 | Mass | 7.6e7 kg | 3.04e8 kg |
-| Ahead, on its weak retros, sideways and up | 4.0, 0.4, 2.2 m/s2 | 4.0, 0.4, 1.8 m/s2 |
-| Turn build-up: pitch, yaw, roll | 51.3, 32.6, 64.0 deg/s2 | 42.0, 26.7, 52.4 deg/s2 |
-| Top turn rate; a 180 deg turn (yaw) | 39.6 deg/s; 6.3 s | 32.4 deg/s; 7.3 s |
+| Ahead, on its weak retros, sideways and up | 14, 1.4, 7.7 m/s2 | 12, 1.2, 5.4 m/s2 |
+| Turn build-up: pitch, yaw, roll | 51.3, 32.6, 63.9 deg/s2 | 32.6, 20.7, 40.7 deg/s2 |
+| Top turn rate; a 180 deg turn (yaw) | 40 deg/s; 6.3 s | 36 deg/s; 7.4 s |
 
 - **1.8 times:** the Vorchan II's loadout row names its own `weapon_damage` for every weapon; the weapon rows stay shared, so the
   light gun the Primus carries too is untouched. Its mines' blasts are scaled, not their reach.
-- **Handling (Q320, in place of Q192):** 110 % of the raider carrier's turning and side thrust for the Vorchan, 90 % for the Vorchan
-  II, both with its push ahead (`data/capitals/handling.json`). The mass is the skin's area at 260 kg/m2 (the Omega's rule), the inertia
+- **Handling:** by their size (`data/capitals/handling.json`): the Vorchan a little livelier than the raider carrier, the Vorchan II a little
+  heavier. The mass is the skin's area at 260 kg/m2 (the Omega's rule), the inertia
   a solid box's. Its one engine sits on the center line, so the flight step counts it on both sides. With weak retros it turns about to
   brake and slides on its side thrust; the shared helm starts no turn for less than 3 m/s, so a slow stop can leave it drifting at up to that.
 - **The keel gun's aim:** the beak's tip hides every point of a target from it but along its own line, so a gun with no swing takes a

@@ -76,14 +76,14 @@ native/src/brain_behaviours/   the pilots' side: `Context.carrier_wing` in think
   - **What the hull carries counts as hull** (`carrier_spare.gd`). A hull that swings passes through the fighters standing off beside it, its turrets
     and other turning parts too (bodies of their own); so do the craft in its dock's hands (drawn in, launched, on a lift), which ride round with it at up to 100 m/s. No fighter could get out of
     their way: 0.2 s into its turn an Omega moves its lanes sideways at 60 m/s, 20 m from one another. It begins with a turn that is about to be too
-    fast (`HangarMotion.sweeping`, the growing spin half a second on: an Omega's bow reaches a
+    fast (`HangarMotion.sweeping`: the growing spin half a second on, or a mouth pushed aside harder than a Starfury can follow, 15 m/s²: an Omega's bow reaches a
     fighter at its mouth before the turn counts as a swing) and ends for each craft once it is docked or let go.
   - **In only from before the lane** (`BayHolds.before`). After half a turn everybody is on the other side of the hull from their bay. A fighter is
     cleared in at its place to wait, or near its approach point on that side of the hull; until then it flies round to its place at a distance
     from the hull that is its own, so the two sides pass one outside the other. When a swing ends those still out get these distances anew, from the
     nearest on (`HangarBays._after_swing`): a last one never takes the wide way it was given among many.
-  - **A limit:** half a turn takes a bay to the other side, and a fighter needs some 35 s round the hull. A carrier that makes one every 32 s or
-    faster without end keeps some outside until it stops.
+  - **A limit:** half a turn takes a bay to the other side, and a fighter needs some 25 s of steady hull to come round it. A carrier that is steady for less between its
+    turns without end keeps some outside until it stops.
   - **Pads are dealt again** (`HangarTraffic.nearest_pads`) once the hull has steadied: each flies to the nearest, nobody across the hull. On
     their way they keep 60 m from one another (a raider fighter is 35 m across), 22 m on their own lane, and fly round at distances of their own.
 - **Told not to touch, never a ram.** The ram resolver's swept test, which decides above some 60 m/s between two fighters, heeds collision

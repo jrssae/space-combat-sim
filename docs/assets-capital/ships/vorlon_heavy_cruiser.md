@@ -63,7 +63,7 @@ It is drawn in three slices, cut at z 500 and 925. Its lobes are thin shells, so
 
 ## Handling
 
-It turns as slowly as the slowest ship, the Asimov liner (`share` 0.595 in `data/capitals/handling.json`), and gains 8 m/s² ahead.
+It turns at up to 21.4 degrees a second, about as the Asimov liner (`share` 0.595 in `data/capitals/handling.json`), and gains 8 m/s² ahead.
 
 ## Jumps
 

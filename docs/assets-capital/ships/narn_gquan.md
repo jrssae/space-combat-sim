@@ -62,8 +62,8 @@ has 4 146 triangles and takes over 9.5 km out, where the outline matches to 0.96
 | Fighters | 24 Frazi, 12 a hall |
 | Jump | its own point |
 | Mass | 5.75e8 kg; its inertia is the build's estimate |
-| Drive | reaction: it flips to brake; 4 m/s2 ahead |
-| Turns | 0.85 of the raider carrier's rates (`data/capitals/handling.json`; Q325) |
+| Drive | reaction: it flips to brake; 9 m/s2 ahead, 3.8 to the side |
+| Turns | at up to 26 deg/s, a half turn in 10.3 s (`data/capitals/handling.json`) |
 
 - **Every gun is locked ahead** and **`fights_bow_on` is set** (`loadouts.json`), as for the Omega.
 - **How many Frazi:** a spawn's `fighters` says (`docs/missions/scenario-schema.md`): a number, or `"chance"` for one of the loadout's

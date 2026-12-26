@@ -65,7 +65,7 @@ hang in sight, each its far mesh ([carriers launch and recover](../../architectu
 
 - `assets/ships/drakh_carrier.tres`: 4.85e9 kg, hull 50 000, gravitic drive with no plume (the arms' inner faces are its `drive` surface,
   painted as at full thrust; coasting shows 0.085 of it). `data/capitals/handling.json` gives
-  it 3 m/s² ahead and at most 25.2 degrees a second; few ships turn more slowly: the Asimov liner and the Vorlon heavy cruiser (the Explorer has the same share). It opens its own jump points and fits no gate (Q67).
+  it 3 m/s² ahead and at most 6 degrees a second, which it takes 6 s to reach: half a turn lasts 38 s. Only the Explorer is as cumbersome. It opens its own jump points and fits no gate (Q67).
 - `data/capitals/loadouts.json`: 1 `drakh_beam`, 6 `drakh_pulse` (two barrels each), 40 `drakh_raider`.
 - Damage sections: bow (bridge, 0.26), belly (hangar, 0.30), stern (reactor, 0.20), arm_r and arm_l (engine, 0.12 each).
 

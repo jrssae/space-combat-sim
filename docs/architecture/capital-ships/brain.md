@@ -34,10 +34,12 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   the row helmed (`capital_tier_helm`); each tick, before the tier's step, its helm's command is worked out from the row's
   pose (`capital_tier_helms`) and the tier flies it through the flight kernel as it flies a fighter's row; its brain keeps its beat on its row. Back in play, `cruise_velocity` takes the helm's course
   (`test_capital_far_fleet`: about 0.9 us a tick a capital, 1 and 6 threads byte for byte).
-- **Handling, one table** (Q320). `data/capitals/handling.json` says how every capital, the Panama and the Skylark turn, slide and pull ahead: the raider carrier's
-  numbers, each hull's share of its turning and side thrust, and its push ahead in m/s2, as flown. `scripts/capital_handling.py` writes them
+- **Handling, one table.** `data/capitals/handling.json` says how every capital, the Panama and the Skylark turn, slide and pull ahead, by size: a hull's
+  length, top turn rate, and push ahead and aside in m/s2, as flown. The longer the hull, the longer it takes to its full rate and to lose it: the raider
+  carrier's time (1.2 s) by the root of their lengths, 6 s for the Drakh carrier. The White Star, Shadow and Vorlon ships and the Drakh raider have
+  their own numbers or a share of the carrier's. `scripts/capital_handling.py` writes them
   into the specs as newtons for their mass and inertia (`--check` compares; a Python test runs it), and `test_capital_handling` flies every
-  built hull against the table. How a hull brakes stays its own: its retros' share of the mains, or its `gravitic_fraction`. The computer's captains close and open the
+  built hull against the table. How a hull brakes stays its own, its retros' share of the mains or its `gravitic_fraction`, unless its row names its `brake`. The computer's captains close and open the
   range at `approach_mps`, 80 m/s, and fly to a way out at `leave_mps`, 40: faster, their fighters swing wide of the mouth and miss it.
 - **The brain.** It thinks in the AI job (`brain_step::think_capitals`, after the fighters' pass) on the job's frozen rows, at 5 Hz:
   each capital on its own beat (its age in flown ticks plus its place at joining, never the core's clock), once a tick at most. Its

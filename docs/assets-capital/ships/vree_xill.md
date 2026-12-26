@@ -75,8 +75,8 @@ Nine sections: `bridge` (the dome's top), `reactor` (the rest of the core), the 
 | Battery | 15 x 1.5 every 0.2 s, 3 km: 112.5 a second. One weapon to its pilot and to who aims at it (`one_weapon`): MAIN WEAPON; the rim blocks are not weapons |
 | Drive | gravitic, no plume; its lanes keep a fifth of their light as it coasts (`../engine-light.md`) |
 | Jump | by gate |
-| Ahead, braking, sideways and up | 6.0, 3.0, 2.3 m/s2 |
-| Top turn rate | 41.4 deg/s (`data/capitals/handling.json`) |
+| Ahead, braking, sideways and up | 12, 12, 4.6 m/s2: it brakes as strongly as it speeds up |
+| Top turn rate | 36 deg/s, the raider carrier's; a half turn in 7.2 s (`data/capitals/handling.json`) |
 
 - **An uneven rain.** `uneven` in the weapon's data (`WeaponSpec.uneven`) is the share of its cycle a shot may come late by, drawn from
   the mount's seeded hash; `uneven_clumps` has the battery share five moments a cycle, and each cannon joins one of them. So some bolts

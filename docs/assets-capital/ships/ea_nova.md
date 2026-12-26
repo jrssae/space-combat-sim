@@ -113,6 +113,6 @@ checked at 1 455 m.
 only, Q171), 45 000 hull points (T90). `CapitalShip` builds it; destroyed, it leaves play through the destruction director.
 `capital spawn ea_nova` names it from the list (`EAS Schwarzkopf`, `EAS Nimitz`, ...).
 
-**Handling (Q320, in place of Q189):** 90 % of the raider carrier's turning and side thrust and its 4 m/s2 ahead, on four mains
-(`data/capitals/handling.json`). It turns at up to 32.4 degrees a second, a half turn from rest to rest in 7.3 s, and still brakes on
+**Handling:** by its size, 7 m/s2 ahead on four mains and 3.2 to the side
+(`data/capitals/handling.json`). It turns at up to 18 degrees a second, a half turn from rest to rest in 13.7 s, and still brakes on
 retros a quarter as strong as its mains. Flown in `tests/integration/test_capital_handling.gd` and `test_warship_turns.gd`.

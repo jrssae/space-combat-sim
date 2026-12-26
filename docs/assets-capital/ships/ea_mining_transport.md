@@ -77,4 +77,4 @@ picks the strength: `HEAVY` (built, Q450) or `MEDIUM`.
 ## In the game
 
 `assets/ships/ea_mining_transport.tres`, catalogue `ea_mining_transport` (class `cruiser`, civilian, `random_pool` false): 9 000 hull points, no jump
-engine, turns 0.8 of the raider carrier's, 3 m/s2 ahead (`data/capitals/handling.json`). Named from the Earth civilian list without a prefix.
+engine, turns at up to 20 deg/s, 5 m/s2 ahead (`data/capitals/handling.json`). Named from the Earth civilian list without a prefix.
