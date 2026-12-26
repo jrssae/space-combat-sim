@@ -10,8 +10,7 @@ extends RefCounted
 ## twice in a row, the run-in opening on each legal opener in turn and never on one of the last two jumps' (Q137), and only takes whose camera stays clear of the gate, the station and the
 ## planets and can see the ship, and never on nearly the angle on screen (`CutAngle`, maintainer 2026-12-03: that rule gives
 ## way only when no take of the slice keeps it; the arrival side's first take is a new place and exempt). `stop` ends
-## everything in one call (a skip or an abort). Scene glue for `JumpgateHost`: the physics queries run on the main thread, a
-## few hundred per stage.
+## everything in one call (a skip or an abort). Scene glue for `JumpgateHost`: some hundred physics queries a stage, main thread.
 
 ## From the mouth to the ring (the jump's swallow, `GateJump.SWALLOW_S`).
 static var FUNNEL_S: float = GateJump.SWALLOW_S
@@ -126,7 +125,8 @@ func begin(ctx: Dictionary, play: Callable) -> String:
 
 ## Starts the way back out's takes while the blue vortex opens. `ctx`: `gate`, `ship`, `gate_actor`, `space`, `planet`,
 ## `seed_extra` as in `begin`, and `arrival_pose` (Transform3D, where the gate places the ship), `clear_m` (from there until its stern is out
-## of the mouth) and `slowed_pose` (Transform3D, where it has slowed down). Returns the opening take's id.
+## of the mouth), `slowed_pose` (Transform3D, where it has slowed down), `half_m` (its hull's half extents) and `to_sun` (World). Returns
+## the opening take's id.
 func begin_arrival(ctx: Dictionary, play: Callable) -> String:
 	_ctx = ctx
 	_clear.clear()
@@ -331,6 +331,8 @@ func _cut(play: Callable) -> void:
 	if forming:
 		_forming_due = false
 		id = _forming_take
+	if id.is_empty() and kind == GateShotPool.SLOWS:  # the last of the speed goes, seen on the ship's sunlit side
+		id = GateShotSun.pick(_rng, pool, _ctx, stage_end - clock_s, previous, _fresh_angle_test(), _usable)
 	if id.is_empty():
 		id = pool.next(_rng, slot, used, previous, avoid, _pick_test(slot, kind), kind)
 	if id.is_empty():

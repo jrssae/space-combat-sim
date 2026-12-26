@@ -194,12 +194,15 @@ func shot_context(arrival_s: float) -> Dictionary:
 	}
 
 
-# What the way back's takes read: where the gate places the ship, how it comes out from there, and what a camera must keep clear of.
+# What the way back's takes read: where the gate places the ship, how it comes out, its hull and the sun, and what a camera keeps clear of.
 func arrival_context() -> Dictionary:
+	var body: RigidBody3D = services.ship.flown_body()
 	return {
 		"gate": jump_gate, "ship": services.ship, "gate_actor": _gate_key(),
 		"arrival_pose": arrival_pose.call(), "clear_m": jump_gate.vortex.fit.depth_m + _half_length_m(),
 		"slowed_pose": slowed_pose(),
+		"half_m": (body as CapitalShip).half_extents() if body is CapitalShip else Vector3.ONE * services.ship.bounding_radius(),
+		"to_sun": services.space_environment.key_star.global_basis.z if services.space_environment != null else Vector3.ZERO,
 		"space": services.world.get_world_3d().direct_space_state,
 		"planet": services.flight_reference.body_near(jump_gate.global_position) if services.flight_reference != null else null,
 		"seed_extra": roundi(SimClock.now() * 10.0),

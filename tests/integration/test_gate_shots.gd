@@ -222,8 +222,7 @@ func test_no_cut_of_a_jump_lands_on_nearly_the_same_angle() -> void:
 		var placed: Transform3D = back["arrival_pose"]
 		if director._stage != GateShotPool.ARRIVAL_OUT:
 			return placed  # the vortex opening, the ship not yet out
-		return Transform3D(placed.basis, placed.origin + placed.origin.direction_to((back["slowed_pose"] as Transform3D).origin)
-				* JumpPassageRules.way_m(director.clock_s, back["clear_m"]))
+		return GateShotClearance.way_out_pose(back, director.clock_s)
 	var on: Array = [null, 0.0, 0.0]  # the take on screen, when it began, and the time now, on one clock through the jump
 	director.actor_pose = poses
 	director.camera_now = func() -> Variant:

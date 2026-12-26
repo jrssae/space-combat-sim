@@ -76,15 +76,26 @@ static func hold_clear(pool: GateShotPool, slot: StringName, id: String, ctx: Di
 	return take_clear(pool, slot, id, ctx, sample, poses, watch)
 
 
+## Where the ship is on its way out of the gate, `since_s` after it came out of the ring (`ctx` as in `GateShotDirector.begin_arrival`): back
+## from where it has slowed down, for the passage takes it out of the ring, deeper than the gate's placing point.
+static func way_out_pose(ctx: Dictionary, since_s: float) -> Transform3D:
+	var slowed: Transform3D = ctx["slowed_pose"]
+	var to_go_m: float = float(ctx["clear_m"]) + JumpPassageRules.slow_m() - JumpPassageRules.way_m(since_s, ctx["clear_m"])
+	return Transform3D((ctx["arrival_pose"] as Transform3D).basis, slowed.origin + slowed.basis.z.normalized() * to_go_m)
+
+
 ## Whether a way-back take keeps clear: the vortex opening (the ship not yet out) or the ship's way out along its exit path,
-## seen once it is out in front of the mouth (`ctx` as in `GateShotDirector.begin_arrival`).
+## seen once it is out in front of the mouth (`ctx` as in `GateShotDirector.begin_arrival`). A take of the slowing down is tested where it
+## plays, and nothing at all may stand before the hull.
 static func arrival_clear(pool: GateShotPool, slot: StringName, id: String, ctx: Dictionary) -> bool:
 	var gate: Jumpgate = ctx["gate"]
-	var placed: Transform3D = ctx["arrival_pose"]
-	var slowed: Transform3D = ctx["slowed_pose"]
-	var out: Vector3 = placed.origin.direction_to(slowed.origin)
+	var coming_out: bool = slot == GateShotPool.ARRIVAL_OUT
+	var slows: bool = coming_out and pool.when(slot, id) == GateShotPool.SLOWS
 	var starts: Array[float] = [0.0]
-	if slot == GateShotPool.ARRIVAL_OUT:
+	if slows:
+		var clear_s: float = float(ctx["clear_m"]) / JumpPassageRules.EXIT_MPS
+		starts = [clear_s + GateShotPool.SLOWS_AFTER_S, clear_s + JumpPassageRules.SLOW_S - pool.max_s(slot, id)]
+	elif coming_out:
 		starts.append_array([3.0, 6.0, 9.0])
 	var ok: bool = true
 	for start: float in starts:
@@ -93,20 +104,19 @@ static func arrival_clear(pool: GateShotPool, slot: StringName, id: String, ctx:
 		var watch := PackedByteArray()
 		var t: float = 0.0
 		while t <= pool.max_s(slot, id) + 1e-3:
-			var flown: float = start + t if slot == GateShotPool.ARRIVAL_OUT else 0.0
-			var pose := Transform3D(placed.basis, placed.origin + out * JumpPassageRules.way_m(flown, ctx["clear_m"]))
+			var pose: Transform3D = way_out_pose(ctx, start + t) if coming_out else ctx["arrival_pose"]
 			sample.append(t)
 			poses.append(pose)
-			watch.append(1 if slot == GateShotPool.ARRIVAL_OUT and gate.local_of(pose.origin).z < -CLEAR_M else 0)
+			watch.append(1 if coming_out and gate.local_of(pose.origin).z < -CLEAR_M else 0)
 			t += SAMPLE_S
-		ok = ok and take_clear(pool, slot, id, ctx, sample, poses, watch)
+		ok = ok and take_clear(pool, slot, id, ctx, sample, poses, watch, ctx.get("half_m", Vector3.ZERO) if slows else Vector3.ZERO)
 	return ok
 
 
 # One take's camera, sampled at `sample` (s into it) with the ship at `poses`, kept clear of every solid and planet, and in sight
-# of the ship at the samples `watch` marks.
+# of the ship at the samples `watch` marks; with the hull's half extents given, of the whole hull at each of them.
 static func take_clear(pool: GateShotPool, slot: StringName, id: String, ctx: Dictionary, sample: PackedFloat32Array, poses: Array[Transform3D],
-		watch: PackedByteArray) -> bool:
+		watch: PackedByteArray, half: Vector3 = Vector3.ZERO) -> bool:
 	var gate: Jumpgate = ctx["gate"]
 	var ship: Ship = ctx["ship"]
 	var gate_actor: String = ctx["gate_actor"]
@@ -133,6 +143,8 @@ static func take_clear(pool: GateShotPool, slot: StringName, id: String, ctx: Di
 			looked += 1
 			if view_blocked(space, cameras[i], poses[i].origin, ship):
 				blocked += 1
+			if half != Vector3.ZERO and _hull_covered(space, gate, cameras[i], poses[i], half, ship):
+				return false
 	return looked == 0 or float(blocked) / float(looked) <= MAX_BLOCKED_SHARE
 
 
@@ -152,6 +164,22 @@ static func inside(space: PhysicsDirectSpaceState3D, at: Vector3, ship: Ship) ->
 static func view_blocked(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, ship: Ship) -> bool:
 	var query := PhysicsRayQueryParameters3D.create(from, to, SOLID_MASK, _own(ship))
 	return not space.intersect_ray(query).is_empty()
+
+
+# Something stands between the camera and a part of the hull: a solid, or the vortex's flare, seen from beside the funnel.
+static func _hull_covered(space: PhysicsDirectSpaceState3D, gate: Jumpgate, from: Vector3, pose: Transform3D, half: Vector3, ship: Ship) -> bool:
+	var into: Transform3D = gate.vortex.true_frame().affine_inverse()
+	var eye: Vector3 = into * from
+	for k: int in 8:
+		var corner: Vector3 = pose * (half * Vector3(1.0 if k & 1 else -1.0, 1.0 if k & 2 else -1.0, 1.0 if k & 4 else -1.0))
+		if view_blocked(space, from, corner, ship):
+			return true
+		var there: Vector3 = into * corner
+		if eye.z > 0.0 and there.z < 0.0:
+			var crosses: Vector3 = eye.lerp(there, eye.z / (eye.z - there.z))
+			if Vector2(crosses.x / gate.vortex.fit.mouth_half_width_m, crosses.y / gate.vortex.fit.mouth_radius_m).length() < 1.0:
+				return true
+	return false
 
 
 static func _own(ship: Ship) -> Array[RID]:

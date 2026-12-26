@@ -117,7 +117,8 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   the picture's height or more; from the arms' first glow 6.6 s before the mouth until the vortex is open 2 s before it, cut
   in and out on a new angle; when none keeps clear, the mouth keeps its usual timing), then on the way back `arrival_open` takes (one tagged `after` waits 1.5 s for
   the blue vortex) and `arrival_out` takes from the moment the ship comes out of the ring until control returns: those that ride with it, then, once it has been out of the
-  mouth 0.6 s, one tagged `slows` that stands still by the place where it comes to its cruise (the actor `slowed`), so the speed is seen to go (`test_coming_out_shots`). Each take is
+  mouth 0.6 s, one tagged `slows` that stands still by the place where it comes to its cruise (the actor `slowed`), so the speed is seen to go (`test_coming_out_shots`). Of
+  those `GateShotSun` plays one that shows the hull's sunlit side, the sun out of the picture and nothing before the hull (`test_gate_sunlit_take`). Each take is
   picked at random per jump (seeded, the session's sim time in the seed), never the same twice in a row, never the last jump's
   opening, and only if its camera stays clear of the gate, the station and the planet along the predicted path and can see the ship
   (physics queries once per stage). Every take lasts 1 s or more and under 3 s, or under 5 s when marked `"feature": true` (the
