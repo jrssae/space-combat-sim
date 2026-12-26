@@ -340,11 +340,12 @@ func rename_player_wing(wing_name: String) -> Dictionary:
 	return renamed
 
 
-## Why `ship` may not fly in `wing`, or "": it is hostile to the wing's leader, or its hull does not fit (`WingFit.hull_refusal`).
+## Why `ship` may not fly in `wing`, or "": its hull does not fit (`WingFit.hull_refusal`), or it is hostile to the wing's leader.
 func hull_refusal(wing: Wing, ship: Combatant) -> String:
-	if wing != null and wing.leader != null and ship != null and Factions.is_hostile(wing.leader.faction, ship.faction):
+	var unfit: String = WingFit.hull_refusal(wing, ship, pool, player_flies_alone)
+	if unfit.is_empty() and wing != null and wing.leader != null and ship != null and Factions.is_hostile(wing.leader.faction, ship.faction):
 		return "it is hostile to its leader"
-	return WingFit.hull_refusal(wing, ship, pool, player_flies_alone)
+	return unfit
 
 
 ## Puts a ship in play into `slot` of `wing` (-1: the one `Wing.fill_order` picks) and briefs its pilot. Returns the slot, or -1 when the
