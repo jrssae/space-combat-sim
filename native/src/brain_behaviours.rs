@@ -203,6 +203,8 @@ pub struct Scratch {
     pub bolt_candidates: Vec<u32>,
     named: Vec<u32>,
     lane_contacts: Vec<i32>,
+    /// The big hulls beyond the contacts that a fast ship may not stop short of: for its way out alone.
+    far_hulls: Vec<i32>,
     wreck_pieces: Vec<i32>,
     friend_rows: Vec<i32>,
     hostile_row: Vec<bool>,

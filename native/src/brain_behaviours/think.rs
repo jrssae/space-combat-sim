@@ -150,8 +150,10 @@ impl Brain {
         }
         // A big hull near enough to matter is a contact however crowded the cut was: its skin always reaches
         // avoidance, the fire lane and the attack.
+        // One a fast ship sees from farther off is for its way out alone (`far_hulls`).
         let way_out_m = f64::from(length(p.velocity)) * way_out::ahead_s(&self.ship.capability);
         let sight_m = clampf(way_out_m, SURFACE_SIGHT_M, SURFACE_SIGHT_MAX_M);
+        scratch.far_hulls.clear();
         for &r in &field.surface_rows {
             let (j, i) = (r as usize, r as i32);
             if rows.body_ids[j] == inputs.own_body_id || scratch.contacts.contains(&i) {
@@ -160,9 +162,13 @@ impl Brain {
             if f64::from(distance(rows.positions[j], p.position)) - rows.radii[j] > sight_m {
                 continue;
             }
-            if surface::nearest_of_row(rows, j, p.position).is_some_and(|(_, d)| d <= sight_m) {
-                let at = scratch.contacts.partition_point(|&x| x < i);
-                scratch.contacts.insert(at, i);
+            match surface::nearest_of_row(rows, j, p.position) {
+                Some((_, d)) if d <= SURFACE_SIGHT_M => {
+                    let at = scratch.contacts.partition_point(|&x| x < i);
+                    scratch.contacts.insert(at, i);
+                }
+                Some((_, d)) if d <= sight_m => scratch.far_hulls.push(i),
+                _ => {}
             }
         }
         if inputs.lean {
@@ -587,13 +593,13 @@ impl Brain {
         }
         // What avoidance cannot end by itself: a hull that swings round at the ship, or one it cannot stop short of.
         if !inputs.lean {
-            let hulls: &[i32] = if past_hulls {
-                &[]
-            } else if held_off.is_some() {
-                &scratch.lane_contacts
+            if past_hulls {
+                scratch.far_hulls.clear();
             } else {
-                &scratch.contacts
-            };
+                scratch.far_hulls.extend(if held_off.is_some() { &scratch.lane_contacts } else { &scratch.contacts });
+                scratch.far_hulls.sort_unstable();
+            }
+            let hulls: &[i32] = &scratch.far_hulls;
             let holds = out.flight.brake;
             let wish = way_out::Wish {
                 velocity: steered.unwrap_or(match (holds, self.has_desired_velocity) {

@@ -145,6 +145,17 @@ fn a_ship_that_cannot_stop_goes_round_the_hull() {
 }
 
 #[test]
+fn a_hull_seen_from_afar_serves_the_way_out_alone() {
+    // Avoidance, the formation and the fire lane read the contacts: a hull beyond the sensors among them would bend a fast ship's way too early.
+    for (off, near) in [(5400.0, false), (1500.0, true)] {
+        let mut f = flight(Vector3::new(off, 0.0, 0.0), Vector3::new(-600.0, 0.0, 0.0), Vector3::new(-9000.0, 0.0, 0.0), hauler());
+        f.bench.think(&mut f.brain, 0.0, 0, NEVER, 16);
+        assert_eq!(f.bench.scratch.contacts.contains(&0), near, "{off} m off: a contact");
+        assert!(f.bench.scratch.far_hulls.contains(&0), "{off} m off: its way out knows it");
+    }
+}
+
+#[test]
 fn a_piece_of_a_wreck_is_flown_round() {
     let mut f = flight(Vector3::new(3000.0, 0.0, 0.0), Vector3::new(0.0, 0.0, -120.0), Vector3::new(3000.0, 0.0, -9000.0), capability());
     f.bench.wrecks = rows_with(&[], 60.0, 0.0);
