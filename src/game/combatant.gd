@@ -46,9 +46,16 @@ func apply_commands(flight: FlightCommand, combat: CombatCommand) -> void:
 	cannon.set_combat_command(missiles.take(combat, cannon) if missiles != null else combat)
 
 
-## Its guns charged and ready, and a missile at every station: a repair in a dock, a respawn, a ship out of the pool.
-func rearm() -> void:
+## Its guns charged and ready. As a new ship (a respawn, one out of the pool) it has every missile and torpedo it was built for too; a
+## repair in a dock brings none.
+func rearm(new_ship: bool = true) -> void:
 	if cannon != null:
 		cannon.reset_gate()
+	if not new_ship:
+		return
 	if missiles != null:
 		missiles.refill()
+	var flown := ship as FlownCapital
+	var guns: CapitalGuns = CapitalGuns.of(flown.capital.get_parent()) if flown != null else null
+	if guns != null:
+		guns.tubes.refill(flown.capital)

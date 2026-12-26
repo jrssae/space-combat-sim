@@ -155,7 +155,7 @@ func _register_console() -> void:
 		&"ready": {"get": readiness, "type": TYPE_FLOAT, "doc": "How ready the next one is, 0 to 1"},
 	}), self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"missiles",
-			"The missiles under the player's wings: info (how many are left), refill (as docking does)",
+			"The missiles under the player's wings: info (how many are left), refill (a test's: nothing in play does)",
 			[ConsoleArg.enum_optional(&"action", ACTIONS, &"info")]), _cmd, self)
 
 

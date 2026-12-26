@@ -398,11 +398,11 @@ func hold(ship: Ship, s: Station) -> void:
 	ship.angular_velocity = Vector3.ZERO
 
 
-# The repair: a whole hull, charged guns, full missile racks and a full tank.
+# The repair: a whole hull, charged guns and a full tank. No missiles: those it fired are gone.
 static func _restore(c: Combatant) -> void:
 	if c.damageable != null:
 		c.damageable.restore()
-	c.rearm()
+	c.rearm(false)
 	c.ship.get_fuel_tank().refuel()
 	if c.thrusters != null:
 		c.thrusters.reset()
