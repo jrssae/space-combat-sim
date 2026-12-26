@@ -29,8 +29,9 @@ from ..core.civilian import LONE, Piece
 from ..core.geometry import Mesh
 from ..core.open_skin import in_sight
 from ..styles import Style
-from . import Anchor, Collision, flat_fill, slabs
+from . import Anchor, Collision, flat_fill, panama_bridge, slabs
 from .ea_shuttle import CHART_LONG_M, CHART_SIDE_M2, CHART_THIN_M, HIDDEN, box_of, drawn, fitting_boxes, piece, recess, reach, soup
+from .panama_bridge import EYE
 from .solids import Solid, union
 
 LENGTH_M = 121.6
@@ -48,7 +49,6 @@ EDGE_X = 11.7  # the hold's rounded starboard edge lies to starboard of this: th
 TUBE_X = -9.4  # the edge tubes along the port side lie to port of this
 TUBE_Y = 4.6  # and this far above or below the thrust line
 ROOF_UP = 0.45  # a face looking up (down) at least this much is the roof (the keel)
-EYE = (-10.08, 0.3, 1.6)  # the pilot's eye in the bow spine's nose, behind its open window
 
 # Hit volumes: the runs along the hull (z) and the strips across it (x) the hold and the fore body are boxed in.
 HOLD_RUNS_Z = {"hold_fore": (29.2, 47.7, HOLD_CUT_Z), "hold_aft": (HOLD_CUT_Z, 85.0, 104.2)}
@@ -515,7 +515,9 @@ def assemble(style: Style, full: bool = False) -> list[Piece]:
             hiding.append(solid_of(*entry_named("hold")))
         solid = None if not hiding else hiding[0] if len(hiding) == 1 else union(*hiding)
         boxes = piece_boxes(name, [(entry, shell, tris) for entry, shell, tris, _ in group])
-        out.append(piece(name, CHUNK[name], soup(style, batches, charted), masses()[name], LONE, solid=solid, collision=boxes,
+        mesh = soup(style, batches, charted)
+        mesh = panama_bridge.named(mesh) if name == "bow_spine" else mesh
+        out.append(piece(name, CHUNK[name], mesh, masses()[name], LONE, solid=solid, collision=boxes,
                          anchors=anchors_of(name), fine=1.0))  # fmt: skip
     return out
 

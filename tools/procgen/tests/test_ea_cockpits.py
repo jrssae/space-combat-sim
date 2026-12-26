@@ -14,7 +14,7 @@ from types import ModuleType
 import numpy as np
 
 from tools.procgen.core.obj import read_obj
-from tools.procgen.parts import ea_atmo_cockpit, ea_shuttle_cabin, ea_shuttle_cockpit, ea_tender_cockpit, saturn_bridge, skylark_bridge
+from tools.procgen.parts import ea_atmo_cockpit, ea_shuttle_cabin, ea_shuttle_cockpit, ea_tender_cockpit, panama_bridge, saturn_bridge, skylark_bridge
 from tools.procgen.tests.cabin_view import first_hit, sphere
 from tools.procgen.tests.test_cockpit_views import REPO, ROOT
 
@@ -33,6 +33,7 @@ CABINS = {
     "ea_shuttle": Cabin(ea_shuttle_cockpit, 2.0),
     "ea_construction_tender": Cabin(ea_tender_cockpit, 0.3, ("eac_canopy_glass", FRAME)),
     "skylark_transport": Cabin(skylark_bridge, 2.0),
+    "ea_panama": Cabin(panama_bridge, 2.0, ("eac_canopy_hull",)),
 }
 SATURNS = ("saturn_3_freighter", "saturn_4_tanker", "saturn_4_transport", "saturn_8_tanker", "saturn_8_transport")
 # One bridge on all five; the upper edge of its window opening shows, 1.8 m out, along the top of the view.
