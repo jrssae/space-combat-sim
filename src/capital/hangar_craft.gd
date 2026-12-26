@@ -30,6 +30,18 @@ static func acquire(pool: ShipPool, world: WorldFrame, carrier_ship: CapitalShip
 	return combatant
 
 
+## Adds ships to `pool` until it can field `stock`; `prepared` (craft type -> count) is what was built for it before, brought up to date.
+## Returns how many were built.
+static func fill_pool(pool: ShipPool, stock: Dictionary, prepared: Dictionary) -> int:
+	var built: int = 0
+	for type: Variant in stock:
+		var more: int = int(stock[type]) - int(prepared.get(type, 0))
+		if more > 0:
+			built += pool.prepare(type, more)
+			prepared[type] = int(stock[type])
+	return built
+
+
 ## The types of the next `count` fighters of `stock`, fewer when it runs out.
 static func next_fighters(stock: Dictionary, count: int) -> Array[StringName]:
 	var out: Array[StringName] = []

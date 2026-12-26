@@ -155,23 +155,12 @@ func prepare_pool() -> int:
 	if pool == null:
 		return 0
 	_pool_ready = true
-	var built: int = 0
-	for type: Variant in stock:
-		var more: int = int(stock[type]) - int(_prepared.get(type, 0))
-		if more > 0:
-			built += pool.prepare(type, more)
-			_prepared[type] = int(stock[type])
-	return built
+	return HangarCraft.fill_pool(pool, stock, _prepared)
 
 
 ## How many craft of `type` the bays it leaves by hold together.
 func capacity_for(type: StringName) -> int:
-	var room: int = 0
-	for raw: Variant in SkinBays.with_bays(ship.hardpoints(), options):
-		var bay: Dictionary = raw
-		if BayBerths.launched_by(bay).has(String(type)):
-			room += maxi(int(bay.get("capacity", 1)), 1)
-	return room
+	return BayBerths.capacity_for(ship.hardpoints(), options, type)
 
 
 ## Whether a visiting craft may take cradle `index`: the bay works, nothing uses the cradle, and the hangar's own craft that
@@ -601,9 +590,7 @@ func take_aboard(craft: Ship) -> void:
 # The carrier died: what was aboard died with it (Q28), and those out that can fade have no ship any more.
 func _on_hull_destroyed(_info: HitInfo) -> void:
 	if CapitalData.fades(ship.type_id):
-		var crew: Array[Combatant] = []
-		crew.assign(_out.values().map(func(entry: Dictionary) -> Combatant: return entry["combatant"]))
-		PhaseTransit.attach(ship.get_parent()).fighters.leave_alone(crew, self)
+		PhaseTransit.attach(ship.get_parent()).fighters.orphan(self)
 	_clear_queues()
 	stock.clear()
 	wings.hull_lost()

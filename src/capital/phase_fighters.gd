@@ -94,6 +94,13 @@ func leave_alone(crew: Array[Combatant], hangar: CapitalHangar = null) -> void:
 		_alone.append({"c": c, "brain": c.driver.brain, "hangar": hangar, "calm_s": 0.0, "fade_s": -1.0})
 
 
+## The ship of `hangar` was destroyed: its craft out are left alone.
+func orphan(hangar: CapitalHangar) -> void:
+	var crew: Array[Combatant] = []
+	crew.assign(hangar.craft_out().map(func(entry: Dictionary) -> Combatant: return entry["combatant"]))
+	leave_alone(crew, hangar)
+
+
 ## The fighters without a ship that are still here.
 func alone() -> Array[Combatant]:
 	var out: Array[Combatant] = []

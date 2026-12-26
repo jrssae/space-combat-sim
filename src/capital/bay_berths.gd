@@ -46,6 +46,16 @@ static func of(hardpoints: Dictionary, options: Dictionary) -> CarrierCradles:
 	return out
 
 
+## How many craft of `type` the bays it leaves by hold together, by the same two.
+static func capacity_for(hardpoints: Dictionary, options: Dictionary, type: StringName) -> int:
+	var room: int = 0
+	for raw: Variant in SkinBays.with_bays(hardpoints, options):
+		var bay: Dictionary = raw
+		if launched_by(bay).has(String(type)):
+			room += maxi(int(bay.get("capacity", 1)), 1)
+	return room
+
+
 ## The craft types a bay takes: its `craft`, any its `poses` name (the Hyperion's shuttle bay takes the Kestrel too) and its
 ## berths' own (`berth_craft`).
 static func crafts_of(bay: Dictionary) -> PackedStringArray:
