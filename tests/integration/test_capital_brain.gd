@@ -242,7 +242,7 @@ func test_on_orders_it_holds_its_course_and_still_names_its_target() -> void:
 	assert_lt((a.linear_velocity - rest).length(), 1.0, "and it holds still")
 	a.release_helm()
 	await _fly(20.0)
-	assert_eq(_state(a), &"approach", "released, its brain steers again")
+	assert_has([&"approach", &"engage"], _state(a), "released, its brain steers again")
 
 
 func test_under_a_third_of_its_hull_it_withdraws_through_its_own_point() -> void:

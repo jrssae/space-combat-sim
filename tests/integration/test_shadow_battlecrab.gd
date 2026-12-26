@@ -9,9 +9,9 @@ const HULLS: Array[float] = [80000.0, 95000.0, 140000.0]
 const CRAB: StringName = &"shadow_battlecrab"
 const SHADOWS: StringName = &"shadows"
 const SLICER: String = "ancient_slicer"
-## What each is to do ahead, m/s2, and aside, up and back as a share of what the raider carrier does aside.
+## What each is to do ahead, m/s2, and aside, up, and back.
 const AHEAD_MPS2: Array[float] = [24.0, 22.0, 20.0]
-const ASIDE_SHARE: Array[float] = [6.0, 5.5, 5.0]
+const ASIDE_MPS2: Array[float] = [12.0, 11.0, 10.0]
 const SPEED_UP: float = 4.0
 
 var main: Main
@@ -151,7 +151,6 @@ func test_each_size_spawns_from_its_catalog_entry_with_two_beams_alone_and_shows
 
 
 func test_with_no_engine_each_is_its_own_drive_and_keeps_its_bow() -> void:
-	var like: float = await _carrier_slide()
 	for i: int in CRABS.size():
 		var cap: CapitalShip = _spawn(CRABS[i], SHADOWS, Vector3(0.0, 0.0, -5000.0))
 		if cap == null:
@@ -159,36 +158,15 @@ func test_with_no_engine_each_is_its_own_drive_and_keeps_its_bow() -> void:
 		assert_true(CapitalPropulsion.is_engineless(cap.hardpoints()))
 		assert_eq(cap.damage.engine_share(), 1.0, "no engine to lose")
 		var bow: Vector3 = -cap.global_basis.z
-		var aside: float = ASIDE_SHARE[i] * like
+		var aside: float = ASIDE_MPS2[i]
 		for leg: Array in [[bow, AHEAD_MPS2[i], "ahead"], [-bow, aside, "back"], [cap.global_basis.x, aside, "aside"], [cap.global_basis.y, aside, "up"]]:
 			var push: float = await _push(cap, leg[0])
-			gut.p("%s %s: %.2f m/s2 flown (the raider carrier aside %.2f)" % [CRABS[i], leg[2], push, like])
+			gut.p("%s %s: %.2f m/s2 flown" % [CRABS[i], leg[2], push])
 			assert_almost_eq(push, float(leg[1]), 0.05 * float(leg[1]), "%s: %.2f m/s2 %s" % [CRABS[i], push, leg[2]])
 			assert_gt((-cap.global_basis.z).dot(bow), 0.999, "it did not turn about: a gravitic drive")
 		assert_true(CapitalFlight.of(main.world).flown.has(cap), "the native step flew it")
 		cap.queue_free()
 		await wait_physics_frames(2)
-
-
-# What the raider carrier does aside with its bow held, m/s2: flown by a pilot's hand, as its own helm would turn it onto the way.
-func _carrier_slide() -> float:
-	assert_eq(main.ship_swap.swap_to(&"raider_strike_carrier"), "", "the carrier swaps in")
-	await wait_physics_frames(3)
-	var cap: CapitalShip = (main.ship as FlownCapital).capital
-	var rest: Vector3 = main.world.rest_velocity()
-	cap.linear_velocity = rest
-	var side: Vector3 = cap.global_basis.x
-	main.services.debug_strafe = Vector2(1.0, 0.0)
-	await _fly(1.0)
-	var t0: float = SimClock.now()
-	var was: float = (cap.linear_velocity - rest).dot(side)
-	await _fly(5.0)
-	var push: float = ((cap.linear_velocity - rest).dot(side) - was) / (SimClock.now() - t0)
-	main.services.debug_strafe = Vector2.ZERO
-	assert_gt(cap.global_basis.x.dot(side), 0.999, "its bow held")
-	assert_eq(main.ship_swap.swap_to(ShipCatalog.PLAYER_TYPE), "")
-	await wait_physics_frames(3)
-	return push
 
 
 # How hard `cap` really pushes along `way`, its bow held, once its drive has spun up, m/s2.

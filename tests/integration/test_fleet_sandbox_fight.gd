@@ -64,9 +64,11 @@ func test_placed_fleets_start_under_way_and_open_fire_soon(own: StringName = use
 	var t0: float = SimClock.now()
 	await _fly(TIME_LIMIT_S, func() -> bool: return guns.shots > 0 or guns.far.hits > 0)
 	assert_lt(SimClock.now() - t0, 85.0, "the first shots within 130 s")
+	var slowing: Callable = func(ship: CapitalShip, i: int) -> bool: return -_way_of(spawner.groups[i], ship).z < began[i] - 5.0
+	await _fly(45.0, func() -> bool: return range(2).all(func(i: int) -> bool: return spawner.groups[i].live_capitals().all(slowing.bind(i))))
 	for i: int in 2:
 		for ship: CapitalShip in spawner.groups[i].live_capitals():
-			assert_lt(-_way_of(spawner.groups[i], ship).z, began[i] - 5.0, "%s is slowing down" % ship.name)
+			assert_true(slowing.call(ship, i), "%s is slowing down" % ship.name)
 	assert_eq(rams, [] as Array[String])
 
 

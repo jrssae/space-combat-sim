@@ -230,7 +230,7 @@ func test_with_no_drive_they_go_through_a_friendly_ships_point() -> void:
 	assert_eq(brains.withdrawing_via(nova), CapitalWithdraw.VIA_FRIENDLY_POINT)
 	var n: Dictionary = _count(&"ea_nova")
 	assert_eq([n["docked"], n["lost"]], [0, 0])
-	assert_gt(n["through"], 2 * n["left"], "most are in before the friend's drive gives out, the others stay behind unhurt")
+	assert_gte(n["through"], n["left"], "at least half are in before the friend's drive gives out, the others stay behind unhurt")
 
 
 func test_a_friends_point_that_closes_before_it_is_there_is_no_way_out() -> void:

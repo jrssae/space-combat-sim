@@ -10,9 +10,9 @@ const MINBARI: StringName = &"minbari"
 const MAIN_BEAM: String = "minbari_neutron_cannon"
 const SMALL_BEAM: String = "minbari_fusion_cannon"
 ## What it is to do ahead, back and sideways, m/s2.
-const AHEAD_MPS2: float = 4.0
-const BACK_MPS2: float = 2.0
-const ASIDE_MPS2: float = 1.5
+const AHEAD_MPS2: float = 7.0
+const BACK_MPS2: float = 3.5
+const ASIDE_MPS2: float = 2.62
 ## Spots on its thin parts as a bolt from starboard meets them: the height and the way astern in the hull's frame, how far to starboard
 ## the skin lies there, and the section. Then spots just past their tips, where the picture shows space.
 const ON_THIN: Array[Array] = [[1069.7, 447.7, 5.6, "dorsal"], [639.8, 186.1, 37.1, "dorsal"], [-847.6, 339.0, 272.2, "ventral_r"],

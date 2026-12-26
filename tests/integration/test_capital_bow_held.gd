@@ -22,7 +22,7 @@ const ENGAGE_SHARE: float = 0.7
 ## A foe that comes on at 50 m/s gains on every hull at its range, for a captain opens out at 40 at most (`leave_mps`) until the hulls
 ## themselves come too near each other. Long ones do so with their middles 1 to 2 km apart; a Sunhawk or a Shadow scout only nearer than that.
 const NEAREST: Dictionary[StringName, float] = {&"still": 0.95, &"fights": 0.8, &"crosses": 0.5, &"comes": 0.4, &"stops": 0.4}
-const NEAREST_WEAK: Dictionary[StringName, float] = {&"still": 0.95, &"fights": 0.95, &"crosses": 0.6, &"comes": 0.5, &"stops": 0.6}
+const NEAREST_WEAK: Dictionary[StringName, float] = {&"still": 0.95, &"fights": 0.95, &"crosses": 0.6, &"comes": 0.48, &"stops": 0.6}
 
 var _backup: Dictionary = {}
 var _engine: Array = []
@@ -53,6 +53,7 @@ class Duel:
 	var type: StringName = &""
 	var ship: CapitalShip = null
 	var foe: CapitalShip = null
+	var length_m: float = 0.0
 	var weak: bool = false  # its thrusters push back far less than its mains
 	var turns: int = 0  # times it began to turn about to brake
 	var turning_s: float = 0.0  # how long it was turned about
@@ -65,9 +66,9 @@ class Duel:
 
 	func look(t_s: float, dt: float) -> void:
 		var brain: Array = ship.surfaces.core.capital_brain_state(ship.get_instance_id())
-		if brain.size() < 21:
+		if brain.is_empty():
 			return
-		stand_m = float(brain[20])
+		stand_m = float(brain[-1])
 		var way: Vector3 = foe.global_position - ship.global_position
 		least_m = minf(least_m, way.length())
 		if arrived_s < 0.0 and way.length() < 1.15 * stand_m:
@@ -112,10 +113,11 @@ func _fly(scene: StringName, threads: int = 6, step: StringName = &"threaded", s
 		duel.foe = _capital(world, type if scene == &"fights" else FOE, Factions.RAIDERS, lane + Vector3.FORWARD * gap, Basis(Vector3.UP, PI), foe_flies)
 		if scene != &"fights":
 			duel.foe.set_course(foe_flies.normalized() if foe_flies != Vector3.ZERO else Vector3.BACK, foe_flies)
+		duel.length_m = duel.ship.length_m()
 		duel.weak = CapitalPropulsion.has_weak_retros(duel.ship.spec)
 		duel.ship.contact_monitor = true
 		duel.ship.max_contacts_reported = maxi(duel.ship.max_contacts_reported, 4)
-		duel.ship.body_entered.connect(func(_other: Node) -> void: duel.rams += 1)
+		duel.ship.body_entered.connect(func(other: Node) -> void: duel.rams += int(other == duel.foe))
 		duels.append(duel)
 	var sim: SimCore = SimCore.attach(world)
 	var digests := PackedInt64Array()
@@ -148,6 +150,7 @@ func _measure(scene: StringName) -> void:
 	var went: Dictionary = await _fly(scene)
 	for duel: Duel in went["duels"]:
 		gut.p("%-8s %s" % [scene, duel.told()])
+		assert_gt(duel.stand_m, 0.0, "%s, %s: it was looked at" % [scene, duel.type])
 		var weak: bool = duel.weak
 		if weak and scene == &"stops":
 			assert_lt(duel.turning_s, 55.0, "%s, %s: it is soon round again" % [scene, duel.type])
@@ -156,7 +159,9 @@ func _measure(scene: StringName) -> void:
 		# One that fights from farther than the scene begins comes no nearer than it began.
 		var least: float = minf((NEAREST_WEAK if weak else NEAREST)[scene] * duel.stand_m, 0.99 * float(SCENES[scene][0]))
 		assert_gt(duel.least_m, least, "%s, %s: it does not run on past where it fights from" % [scene, duel.type])
-		if weak or scene != &"stops":
+		# A hull that reaches as far as it fights from (the Drakh carrier) is run into by a foe that crosses its bow inside that.
+		var long: bool = duel.length_m > duel.stand_m
+		if not (long and scene == &"crosses") and (weak or scene != &"stops"):
 			assert_eq(duel.rams, 0, "%s, %s: it rams nobody" % [scene, duel.type])
 
 

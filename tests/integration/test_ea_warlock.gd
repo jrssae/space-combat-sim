@@ -1,10 +1,10 @@
 extends GutTest
 ## The Warlock-class destroyer (1 992 m) in the real main scene, on its generated assets: it spawns from its catalog entry with the
 ## approved gun plan on the model's 36 turrets, its two bow cannons and its two torpedo pods, carries twelve Starfuries, flies on its
-## six plume engines at 6 m/s2 and opens its own jump point.
+## six plume engines at 7 m/s2 and opens its own jump point.
 
 const WARLOCK: StringName = &"ea_warlock"
-const AHEAD_MPS2: float = 6.0
+const AHEAD_MPS2: float = 7.0
 const SPEED_UP: float = 4.0
 
 var main: Main
@@ -111,7 +111,7 @@ func test_it_spawns_from_its_catalog_entry_with_the_gun_plan_on_the_models_turre
 	assert_gt(floors, 12, "and most of them have hull beside them their barrels stay over")
 
 
-func test_it_pushes_ahead_at_six_meters_a_second_squared() -> void:
+func test_it_pushes_ahead_at_seven_meters_a_second_squared() -> void:
 	var cap: CapitalShip = _spawn(6000.0)
 	if cap == null:
 		return

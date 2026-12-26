@@ -10,9 +10,9 @@ const CENTAURI: StringName = &"centauri"
 const BIG: String = "turret_big"
 const SMALL: String = "turret_small"
 ## What it is to do ahead, back and sideways, m/s2.
-const AHEAD_MPS2: float = 4.0
-const BACK_MPS2: float = 2.0
-const ASIDE_MPS2: float = 1.5
+const AHEAD_MPS2: float = 7.0
+const BACK_MPS2: float = 3.5
+const ASIDE_MPS2: float = 2.62
 ## How far off its lane, and off its heading, a craft may be between the prongs: the build test sweeps both craft in at this much.
 const OFF_LANE_M: float = 0.75
 const OFF_HEADING_DEG: float = 2.0
