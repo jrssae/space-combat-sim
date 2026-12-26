@@ -2,7 +2,7 @@ extends FleetCase
 ## A fleet's jump points in the real scene: each is four times as wide as its opener's larger side from opening to close and is held no
 ## longer than its opener's drive allows; the fleet comes in and leaves through them whole, and it is the same with 1 and 6 threads.
 
-const AT: Vector3 = Vector3(30000.0, 9000.0, 0.0)
+const AT: Vector3 = Vector3(36000.0, 9000.0, 0.0)  # Babylon 5 out of a captain's sight, or a hostile fleet turns to it first
 const ONE_LARGE: Dictionary = {"capitals": [{"type": "ea_omega", "offset": [0, 0, 0], "fighters": 0},
 		{"type": "ea_nova", "offset": [-1500, -150, 400], "fighters": 0}, {"type": "ea_nova", "offset": [1500, 150, 300], "fighters": 0}],
 		"wings": [{"type": "starfury_ally", "count": 4, "offset": [500, 300, -1300]}]}
@@ -181,9 +181,10 @@ func test_the_sharlin_and_its_wings_leave() -> void:
 	await _leaves("minbari_guard", FleetData.load_fleet(&"minbari_guard"), 1)
 
 
-# The two Hyperions stand too far apart to go in together in time; elsewhere the largest takes everybody.
+# The two Hyperions, and the raiders' two carriers side by side, stand too far apart to go in together in time; elsewhere the largest
+# takes everybody.
 func test_a_fleet_with_several_large_ships_leaves(p: Array = use_parameters([[&"ea_line", 1], [&"ea_picket", 2], [&"centauri_squadron", 1],
-		[&"raider_band", 1], [&"brakiri_convoy", 1]])) -> void:
+		[&"raider_band", 2], [&"brakiri_convoy", 1]])) -> void:
 	await _leaves(String(p[0]), FleetData.load_fleet(p[0]), p[1])
 
 
