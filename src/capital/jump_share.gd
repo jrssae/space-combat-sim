@@ -273,7 +273,7 @@ func keep_clear(ready: Dictionary, rest: Vector3) -> void:
 			ship.set_course(-ship.global_basis.z, rest)
 
 
-# `v`: its velocity in the point's frame; it is to cross in `cross_s`.
+# `v`: its velocity in the point's frame; its bow is to be at the mouth in `cross_s`, for a funnel not open yet does not take it.
 func _steer(ship: CapitalShip, able: ShipCapability, v: Vector3, cross_s: float, rest: Vector3) -> void:
 	var into: Transform3D = frame()
 	var at: Vector3 = _in_frame(ship)
@@ -285,7 +285,8 @@ func _steer(ship: CapitalShip, able: ShipCapability, v: Vector3, cross_s: float,
 	if off.length() > REST_M and Vector2(v.x, v.y).dot(off.normalized()) > 0.9 * wanted.length():
 		aside -= off.normalized() * brakes  # it is on its way to rest already
 	aside = aside.limit_length(_aside(able, true) / THRUST_SHARE)
-	var along: float = clampf(2.0 * (-at.z - v.z * cross_s) / (cross_s * cross_s), 0.0, able.a_main)  # none turns about to brake
+	var way_m: float = maxf(-at.z - ship.half_extents().z, 0.0)  # the funnel takes it by its bow
+	var along: float = clampf(2.0 * (way_m - v.z * cross_s) / (cross_s * cross_s), 0.0, able.a_main)  # none turns about to brake
 	var side_m: float = minf(able.a_rcs.x, able.a_rcs.y)
 	var most: float = minf(sin(deg_to_rad(TILT_DEG)), 0.8 * (off.length() + FleetLanes.LEAST_GAP_M) / ship.half_extents().z)
 	var tilt: float = asin(clampf((aside.length() - side_m) / able.a_main, 0.0, most))
