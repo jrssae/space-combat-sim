@@ -88,16 +88,16 @@ RAIDER = Style(
 )
 
 
-# The Delta-V's own paint, as the show has it: warm pale cream with soft brown patches that have a little mauve in them, light gray slats
+# The Delta-V's own paint, as the show has it: a warm dusty cream with quiet brown patches that have a little mauve in them, light gray slats
 # and pods. The maps are lit by the renderer, which takes them brighter, so they are darker here than they look.
 FIGHTER_ALBEDO = {
-    "rd_hull": _lin(0xA5A08B),
+    "rd_hull": _lin(0x8A8271),
     "rd_hull_panel": _lin(0x6A5F50),
     "rd_hull_metal": _lin(0x7A7A84),
     "rd_hull_dark": _lin(0x1E1C1B),
     "rd_barrel": _lin(0x85858F),
 }
-PATCH = _lin(0x5A464C)
+PATCH = _lin(0x5F5357)
 
 
 def _fighter() -> Style:

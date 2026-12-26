@@ -99,7 +99,7 @@ func test_with_no_target_the_dome_is_empty() -> void:
 	assert_eq(_dome().line_nodes().size(), 0)
 
 
-func test_a_fighter_shows_as_its_own_wireframe_in_cyan_inside_the_dome() -> void:
+func test_a_fighter_shows_as_its_own_wireframe_in_white_inside_the_dome() -> void:
 	await _fly_the_raider()
 	await _target_a_raider()
 	var dome: TargetDome = _dome()
@@ -107,7 +107,7 @@ func test_a_fighter_shows_as_its_own_wireframe_in_cyan_inside_the_dome() -> void
 	assert_true(dome.is_visible_in_tree())
 	assert_gt(dome.line_nodes().size(), 0)
 	for node: MeshInstance3D in dome.line_nodes():
-		assert_eq((node.material_override as ShaderMaterial).get_shader_parameter(&"line_color"), TargetDome.CYAN)
+		assert_eq((node.material_override as ShaderMaterial).get_shader_parameter(&"line_color"), TargetDome.WHITE)
 	var radius: float = _place()["radius_m"]
 	assert_between(_reach(dome) / radius, 0.7, 1.0, "it fills the dome and stays inside it")
 	main.ship.targeting.clear_selection()

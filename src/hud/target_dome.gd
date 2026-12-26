@@ -1,14 +1,15 @@
 class_name TargetDome
 extends Node3D
 ## The dome of light on a dash (the raider fighter's): the target as a small shape, turned as the target is turned relative to the ship.
-## It draws the meshes the target box draws (a capital's far meshes) as a glowing cyan model, brighter at its rims (`target_dome.gdshader`),
+## It draws the meshes the target box draws (a capital's far meshes) as a glowing white model, brighter at its rims (`target_dome.gdshader`),
 ## and on it the longest of the lines the target box has found (`WirePreview.lines_of`): the shape is a few dozen pixels wide, where all of a
 ## capital's lines would run together. An unknown contact is its outline solid in one dim tone, with no lines.
 ## The cabin's mesh holds the dome's own threads. `CockpitScreens` makes it where the hardpoints say and hands it the target every frame.
 
-const CYAN: Color = Color(0.40, 0.95, 1.0)
+## White, to stand out from the dome's own cyan threads.
+const WHITE: Color = Color(0.95, 0.97, 1.0)
 const BODY_SHADER: Shader = preload("res://assets/shaders/target_dome.gdshader")
-## An unknown's outline: this share of the cyan.
+## An unknown's outline: this share of the white.
 const UNKNOWN_SHARE: float = 0.30
 ## A part's lines drawn: at most this many, the longest, and none shorter than this share of the shape's radius.
 const MOST_LINES: int = 60
@@ -32,10 +33,10 @@ var _lines_material: ShaderMaterial = null
 func _init() -> void:
 	_solid_material = ShaderMaterial.new()
 	_solid_material.shader = BODY_SHADER
-	_solid_material.set_shader_parameter(&"glow", CYAN)
+	_solid_material.set_shader_parameter(&"glow", WHITE)
 	_lines_material = ShaderMaterial.new()
 	_lines_material.shader = WirePreview.LINES_SHADER
-	_lines_material.set_shader_parameter(&"line_color", CYAN)
+	_lines_material.set_shader_parameter(&"line_color", WHITE)
 	_turn = Node3D.new()
 	_turn.name = "Turn"
 	# It is posed every drawn frame, from the poses the ships are drawn at.

@@ -9,7 +9,7 @@ at 0.12 m). Outputs land in `assets/generated/raider_fighter/` and are never com
 
 | File | What it is |
 |---|---|
-| `raider_fighter.glb` + `_albedo/_normal/_orm/_emissive.png` (+ `.import`) | the textured hull (M4-T30d): cream paint with soft brown patches, a little wear and soot, the glow on the bays' floors; `_low` maps at half the size |
+| `raider_fighter.glb` + `_albedo/_normal/_orm/_emissive.png` (+ `.import`) | the textured hull (M4-T30d): dusty cream paint with quiet brown patches, a little wear and soot, the glow on the bays' floors; `_low` maps at half the size |
 | `raider_fighter_far.glb` + maps | the far mesh, 1 200 triangles |
 | `cockpit_interior.obj` + `.mtl` | the cabin, its baked light in the vertex colors |
 | `raider_fighter.obj` + `.mtl` | the hull as OBJ, Godot frame |
@@ -107,8 +107,8 @@ textured mesh is the hull's faces of the group on the hull's UVs (M4-T30d), so c
 
 ## Paint (M10-T130)
 
-As the show has it: a warm pale cream (#A5A08B in the maps, which the game's light takes to a pale cream on screen) with soft brown
-patches that have a little mauve in them (`PATCH`, #5A464C). `raider_fighter.patches` makes them: noise of three sizes, each turned its
+As the show has it: a dusty cream (#8A8271 in the maps, which the game's light takes to a paler cream on screen) with quiet brown
+patches that have a little mauve in them (`PATCH`, #5F5357). `raider_fighter.patches` makes them: noise of three sizes, each turned its
 own way, its space bent, thresholded over a wide soft edge; 1 to 3 m across, about a third of the hull, a little thicker over the
 housings, different on the two wings and on top and belly. It is a base coat, so panel lines, plate tones and wear lie over it, and all of
 them are fainter than the patches (`FIGHTER`: a line at 0.78 of the paint, less edge wear, streaks and grime than the style's). The far
@@ -119,11 +119,11 @@ the guns are a light blue-gray metal. The show has no ochre line, so the line by
 ## The target in the dome (M10-T130)
 
 `TargetDome` (`src/hud/target_dome.gd`), made by `CockpitScreens` where the hardpoints have a `target_dome`, on the player's ship only.
-It draws the meshes the target box draws (a capital's far meshes) as a small glowing model, brighter at its rims
+It draws the meshes the target box draws (a capital's far meshes) as a small glowing white model (the dome's own threads stay cyan), brighter at its rims
 (`assets/shaders/target_dome.gdshader`), and on it the longest of the lines the target box has found (at most 60 a part, none under a quarter of
 the shape's radius: at a few dozen pixels all of a capital's lines run together). No edges are looked for twice. The shape is shrunk by the hull's bounding sphere, so a fighter
 and a capital fill the same ball, and it is turned every frame as the target is turned relative to the ship. An unknown contact is its
-outline solid in dim cyan. With no target it is empty; out of the cockpit view or with the HUD off it is hidden and holds no meshes.
+outline solid in dim white. With no target it is empty; out of the cockpit view or with the HUD off it is hidden and holds no meshes.
 Console: `screens.dome`.
 
 ## Style `raider`

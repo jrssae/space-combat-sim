@@ -35,9 +35,9 @@ FRONT_ARCH, SIDE_ARCH, ROOF_ARCH = (0.70, -0.215, 0.12, 0.68), (0.68, -0.50, 0.1
 ARCH_STEPS = 7  # corners along half an arch
 SCOPE_SIDES = 20
 # The dome of light over the target panel: its middle, its half width and its height on the picture, 1080p pixels; how far behind the panel.
-DOME_X, DOME_PX, DOME_BACK_M = 468.6, (118.0, 100.0), 0.17
+DOME_X, DOME_PX, DOME_BACK_M = 468.6, (127.0, 108.0), 0.17
 LEDGE_Y = -188.0  # the dash's upper edge there
-SHAPE_AT, SHAPE_RADIUS = 0.51, 0.50  # the target's shape in the dome: its middle's height and its reach, shares of the dome's height
+SHAPE_AT, SHAPE_RADIUS = 0.54, 0.62  # the target's shape in the dome: its middle's height and its reach, shares of the dome's height
 LAMPS = (((0.0, 0.50, 0.30), (0.64, 0.68, 0.74), 0.80), ((0.0, 0.25, -1.1), (0.34, 0.42, 0.52), 1.1), ((1.1, 0.25, -0.25), (0.22, 0.26, 0.32), 0.8),
          ((-1.1, 0.25, -0.25), (0.22, 0.26, 0.32), 0.8), ((0.5, -0.22, -0.72), (0.02, 0.22, 0.30), 0.35), ((0.0, -0.62, -0.45), (0.02, 0.10, 0.18), 0.6))  # fmt: skip
 
