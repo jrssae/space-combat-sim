@@ -509,6 +509,11 @@ func test_what_moved_to_a_neighbor_flies_with_it() -> void:
 	assert_true((chunk_shapes["bow"] as Dictionary).has("bridge"), "the bow takes the plates of the bridge that stand on it")
 
 
+func test_the_wrecks_of_five_colored_hulls_are_tinted() -> void:
+	for id: String in ["minbari_sharlin", "isa_whitestar", "brakiri_avioki", "narn_gquan", "drakh_carrier"]:
+		assert_ne(TornMetalMaterial.of(id), TornMetalMaterial.shared(), id + ": its own metal, not the gray")
+
+
 func test_a_hulls_torn_metal_has_its_own_tint() -> void:
 	var sharlin: CapitalShip = _spawn(&"minbari_sharlin", "Sharlin test", 6000.0, &"minbari")
 	if sharlin == null:
