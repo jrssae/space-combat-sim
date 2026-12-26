@@ -249,6 +249,86 @@ func test_the_collar_goes_with_its_section_and_the_craft_drifts_free() -> void:
 	assert_false(_is_drawn(cap), "and the collar is in")
 
 
+# The White Star with a second collar like its own on its core, 40 m aft, in a dock made anew; with `bay` its hangar bay has a visitors' berth.
+func _twin_star(bay: bool = false) -> CapitalShip:
+	var cap: CapitalShip = await _star()
+	if cap == null:
+		return null
+	cap._hardpoints = cap._hardpoints.duplicate(true)
+	var ports: Array = cap._hardpoints["docking_ports"]
+	if bay:
+		cap._hardpoints["bays"][0]["visitors"] = true
+	else:
+		var twin: Dictionary = (ports[0] as Dictionary).duplicate(true)
+		twin["name"] = "belly_port_aft"
+		twin["section"] = "core"
+		twin["position"][2] += 40.0
+		ports.append(twin)
+	cap.dock.free()
+	cap.dock = ShipDock.make(cap)
+	cap.add_child(cap.dock)
+	await wait_physics_frames(2)
+	return cap
+
+
+func test_one_lost_collar_of_two_is_refused_and_the_other_taken() -> void:
+	var cap: CapitalShip = await _twin_star()
+	if cap == null:
+		return
+	assert_eq(cap.dock.free_count(), 2)
+	cap.damage.sections["reactor"].state = CapitalSection.State.DESTROYED
+	assert_eq(cap.dock.closed_reason(), "", "the ship still takes craft")
+	assert_eq(cap.dock.free_count(), 1, "a lost collar is not free")
+	assert_eq(cap.dock.refusal_for("ea_shuttle", true, 0), "White Star 9 has lost its docking collar")
+	assert_eq(cap.dock.refusal_for("ea_shuttle", true, 1), "")
+	var why: Array[String] = []
+	assert_null(main.ship_docks.send_craft(cap.dock, &"ea_shuttle", 0, why), "nobody is sent to it")
+	assert_eq(why, ["White Star 9 has lost its docking collar"] as Array[String])
+	assert_eq(cap.dock.place_for("ea_shuttle", true, cap.dock.ports.positions[0]), 1, "the nearest is the one that is left")
+	assert_eq(cap.dock.rules.place_wanted("ea_shuttle", true, cap.dock.ports.positions[0]), 1)
+	var visitor: Combatant = main.ship_docks.send_craft(cap.dock, &"ea_shuttle", -1, why)
+	assert_not_null(visitor)
+	if visitor == null:
+		return
+	await wait_physics_frames(5)
+	assert_eq([cap.dock.port_of(visitor.ship), cap.dock.given_up], [1, 0], "it goes there, and is not dropped")
+
+
+func test_craft_waiting_for_a_collar_that_is_lost_go_to_the_other_or_are_told() -> void:
+	var cap: CapitalShip = await _twin_star()
+	if cap == null:
+		return
+	var why: Array[String] = []
+	var crafts: Array[Combatant] = []
+	for port: int in [0, 1, 0, -1] as Array[int]:  # two on their way in, one waits for the first by name, one for whichever frees
+		crafts.append(main.ship_docks.send_craft(cap.dock, &"ea_shuttle", port, why))
+	assert_false(crafts.has(null), "all sent: %s" % [why])
+	if crafts.has(null):
+		return
+	var any_place: Dictionary = cap.dock._entry_of(crafts[3].ship)
+	any_place["named"] = false
+	any_place["port"] = 0
+	assert_true(cap.dock.is_waiting(crafts[2].ship) and cap.dock.is_waiting(crafts[3].ship))
+	var said: Dictionary[Ship, String] = {}
+	cap.dock.gave_up.connect(func(craft: Ship, reason: String) -> void: said[craft] = reason)
+	cap.damage.sections["reactor"].state = CapitalSection.State.DESTROYED
+	await wait_physics_frames(3)
+	assert_eq(said, {crafts[0].ship: "the docking collar is lost", crafts[2].ship: "the docking collar is lost"} as Dictionary[Ship, String])
+	assert_true(cap.dock.is_waiting(crafts[3].ship), "it waits on")
+	assert_eq([cap.dock.port_of(crafts[1].ship), cap.dock.port_of(crafts[3].ship)], [1, 1], "for the collar that is left")
+
+
+func test_a_lost_collar_beside_a_bay_is_refused() -> void:
+	var cap: CapitalShip = await _twin_star(true)
+	if cap == null:
+		return
+	assert_gt(cap.dock.ports.bay_count(), 0, "it has berths too")
+	cap.damage.sections["reactor"].state = CapitalSection.State.DESTROYED
+	assert_eq(cap.dock.closed_reason(), "", "its bay is open")
+	for port: int in [0, -1] as Array[int]:
+		assert_eq(cap.dock.refusal_for("ea_shuttle", true, port), "White Star 9 has lost its docking collar", "place %d" % port)
+
+
 func test_a_hulk_keeps_its_visitor_until_it_leaves_and_the_collar_goes_in_without_power() -> void:
 	var cap: CapitalShip = await _star()
 	if cap == null:

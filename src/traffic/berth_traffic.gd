@@ -70,7 +70,8 @@ func wait(entry: Dictionary) -> void:
 
 
 ## The place a craft of `type` waits for when every place for it is taken: the nearest to `local` (the hull's frame) that
-## takes it, taken or not; a berth for visitors alone before one the ship's own craft use. -1 when the ship has none for it.
+## takes it, taken or not, but no lost collar; a berth for visitors alone before one the ship's own craft use. -1 when the ship has
+## none for it.
 func place_wanted(type: String, has_lock: bool, local: Vector3) -> int:
 	var by_lock: bool = dock.ports.mates(type, has_lock)
 	for i: int in dock.ports.count():
@@ -78,8 +79,17 @@ func place_wanted(type: String, has_lock: bool, local: Vector3) -> int:
 			return i
 	var shut: Array[bool] = []
 	for i: int in dock.ports.count():
-		shut.append(dock.ports.is_berth(i) == by_lock or not dock.ports.takes(i, type, has_lock))
+		shut.append(dock.ports.is_berth(i) == by_lock or not dock.ports.takes(i, type, has_lock) or dock.collars.is_lost(i))
 	return dock.ports.nearest_free(local, shut)
+
+
+## The place waiting visit `entry` would wait for if it asked anew (`place_wanted`).
+func place_wanted_by(entry: Dictionary) -> int:
+	var craft: Ship = entry["craft"]
+	if not is_instance_valid(craft):
+		return -1
+	return place_wanted(_type_of(craft), (entry["lock"] as Dictionary).has("position"),
+			dock.ship.global_transform.affine_inverse() * craft.global_position)
 
 
 ## Gives waiting visit `entry` a place when one is free for it (for the player, one an AI visitor still approaching gives up).

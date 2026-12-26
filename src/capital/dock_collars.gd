@@ -55,6 +55,11 @@ func is_lost(port: int) -> bool:
 	return section != null and section.lost()
 
 
+## Why no craft can dock at a collar that is gone.
+func lost_text() -> String:
+	return "%s has lost its docking collar" % dock.ship.targetable.display_name
+
+
 ## Why no craft can dock because of the collars or the ship's own motion, or "".
 func why_closed() -> String:
 	var label: String = dock.ship.targetable.display_name
@@ -65,7 +70,7 @@ func why_closed() -> String:
 	var gone: int = 0
 	for port: int in nodes.size():
 		gone += 1 if is_lost(port) else 0
-	return "%s has lost its docking collar" % label if gone > 0 and gone == nodes.size() else ""
+	return lost_text() if gone > 0 and gone == nodes.size() else ""
 
 
 ## Whether the ship keeps still for craft it has sent off.
@@ -168,11 +173,18 @@ func move() -> void:
 			nodes[port].set_open(wanted)
 
 
-# The collar of place `port` is gone: a craft on it, or on its way to it, is free where it is, drifting off.
+# The collar of place `port` is gone: a craft on it, or on its way to it, is free where it is, drifting off. One that waits for it waits
+# for another instead, unless it asked for this one.
 func _let_go(port: int) -> void:
 	for entry: Dictionary in dock.entries().duplicate():
-		if int(entry["port"]) != port or bool(entry["waiting"]):
+		if int(entry["port"]) != port:
 			continue
+		if bool(entry["waiting"]) and not bool(entry["named"]):
+			var other: int = dock.rules.place_wanted_by(entry)
+			if other >= 0:
+				entry["port"] = other
+				dock.rules.wait(entry)
+				continue
 		var visit: DockVisit = entry["visit"]
 		var craft: Ship = entry["craft"]
 		if visit.state == DockVisit.State.INSIDE and is_instance_valid(craft):

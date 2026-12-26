@@ -102,11 +102,10 @@ func _ready() -> void:
 
 
 ## Whether place `port` is kept for a craft (on its way, mated or leaving; not one waiting for it); a berth also while the
-## hangar uses it or its own craft leave no room.
+## hangar uses it or its own craft leave no room, a collar once it is lost.
 func is_taken(port: int) -> bool:
-	for entry: Dictionary in _entries:
-		if int(entry["port"]) == port and not bool(entry["waiting"]):
-			return true
+	if collars.is_lost(port) or _entries.any(func(entry: Dictionary) -> bool: return int(entry["port"]) == port and not bool(entry["waiting"])):
+		return true
 	var hangar: CapitalHangar = CapitalHangar.of(ship) if ports.is_berth(port) else null
 	return hangar != null and not hangar.free_for_visitor(ports.cradles[port])
 
@@ -271,8 +270,8 @@ func refusal_for(type: String, has_lock: bool, port: int = -1, local: Vector3 = 
 		if ports.is_visitors(port):
 			return BayMouthFit.refusal(type)
 		return "%s takes %s" % [ports.names[port], ", ".join(ports.crafts[port])] if ports.is_berth(port) else "%s has no room for a %s" % [ports.names[port], type] if has_lock else no_lock
-	if port < 0 and rules.place_wanted(type, has_lock, local) < 0:
-		return "%s has no place for a %s" % [ship.targetable.display_name, type]
+	if collars.is_lost(port) if port >= 0 else rules.place_wanted(type, has_lock, local) < 0:
+		return collars.lost_text() if port >= 0 or ports.mates(type, has_lock) else "%s has no place for a %s" % [ship.targetable.display_name, type]
 	return ""  # a place that is taken now is waited for (`BerthTraffic`)
 
 
