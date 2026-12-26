@@ -165,6 +165,20 @@ func hit_mount(mount_name: String, damage: float) -> float:
 	return hit_part("mount:" + mount_name, damage)
 
 
+## Puts `share` of section `section`'s points back from outside, with the parts alive in it and the hull `hull` (the ship's own copy of
+## its total); what is lost stays lost (`damage_store/mending.rs`). The hull points regained.
+func mend(section: String, share: float, hull: HullHealth) -> float:
+	var gained: float = replay(DamageStore.store.capital_mend(ledger, hull.id, section_slot(section), share))
+	if gained > 0.0:
+		hull.take(hull_hp, hull.destroyed, false)
+	return gained
+
+
+## Whether `mend` on section `section` still gets anything back.
+func mendable(section: String) -> bool:
+	return bool(DamageStore.store.capital_mendable(ledger, section_slot(section)))
+
+
 ## The mount, engine or bay a key names (`mount:<name>`, `engine:<name>`, `bay:<name>`), or null.
 func part_of(key: String) -> Object:
 	var at: int = key.find(":")

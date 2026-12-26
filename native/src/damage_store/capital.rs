@@ -316,7 +316,7 @@ impl Capital {
         }
     }
 
-    fn list_mut(&mut self, kind: u8) -> &mut Vec<Part> {
+    pub(super) fn list_mut(&mut self, kind: u8) -> &mut Vec<Part> {
         match kind {
             PART_ENGINE => &mut self.engines,
             PART_BAY => &mut self.bays,

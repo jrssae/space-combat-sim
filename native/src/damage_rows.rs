@@ -278,6 +278,26 @@ impl ScsDamageStore {
         self.store.hulls.get(id).map_or(0.0, |h| h.healable())
     }
 
+    /// Hull `id` gets up to `amount` points back from outside: `[what it got, hp]`; empty for no such hull.
+    #[func]
+    fn hull_mend(&mut self, id: i64, amount: f64) -> PackedFloat64Array {
+        self.store.hulls.get_mut(id).map_or_else(PackedFloat64Array::new, |h| PackedFloat64Array::from([h.mend(amount), h.hp].as_slice()))
+    }
+
+    /// Ledger `id`, hull `hull` with it, gets `share` of section `section` back from outside, with the parts alive in it
+    /// (`damage_store::mending`): `[hull points regained, log...]`.
+    #[func]
+    fn capital_mend(&mut self, id: i64, hull: i64, section: i64, share: f64) -> PackedFloat64Array {
+        let gained = self.store.mend_capital(id, hull, section, share, &mut self.log);
+        self.answer(gained)
+    }
+
+    /// Whether `capital_mend` on section `section` still gets anything back.
+    #[func]
+    fn capital_mendable(&self, id: i64, section: i64) -> bool {
+        self.store.capitals.get(id).is_some_and(|c| c.mendable(section))
+    }
+
     /// Ledger `id`'s healing stands still while `on` (a Vorlon ship's shield is up), also when told before it heals.
     #[func]
     fn capital_pause_healing(&mut self, id: i64, on: bool) {

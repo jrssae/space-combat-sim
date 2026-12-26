@@ -5,6 +5,7 @@ use super::station::{self as st, GridMounts, Station, StationSections};
 use super::{DamageStore, Hull, Log, LOG_WIDTH};
 
 mod healing;
+mod mending;
 
 const RULES: Rules = Rules {
     subsystem_hull_share: 0.5,

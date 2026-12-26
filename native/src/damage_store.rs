@@ -9,6 +9,7 @@ pub mod blasts;
 pub mod capital;
 pub mod healing;
 pub mod landing;
+pub mod mending;
 pub mod station;
 
 use godot::builtin::Vector3;

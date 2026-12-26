@@ -62,6 +62,10 @@ func mend_engines(share: float) -> void:
 	_tell()
 
 
+func is_whole() -> bool:
+	return engine_hp >= engine_max and Array(gun_hp).all(func(hp: float) -> bool: return hp >= gun_max)
+
+
 ## Every part whole.
 func restore() -> void:
 	engine_hp = engine_max

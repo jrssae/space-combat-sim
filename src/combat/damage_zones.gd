@@ -108,5 +108,11 @@ func severities(hull_max: float) -> PackedFloat32Array:
 	return out
 
 
+## `share` of every zone's damage is left (a repair of the whole ship).
+func scale(share: float) -> void:
+	for i: int in totals.size():
+		totals[i] *= clampf(share, 0.0, 1.0)
+
+
 func reset() -> void:
 	totals.fill(0.0)
