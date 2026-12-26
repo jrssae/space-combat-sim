@@ -3,6 +3,7 @@
 use godot::builtin::{Basis, Vector3};
 
 use super::*;
+use crate::rows::{ROLE_CIVILIAN, ROLE_COMBAT};
 
 const WARSHIP: u8 = KIND_CAPITAL;
 const FIGHTER: u8 = 0;
@@ -137,7 +138,8 @@ fn a_ship_without_stealth_and_a_disabled_or_dead_one_are_always_locked() {
         for gone in [FLAG_DISABLED, FLAG_HULK] {
             f.rows.flags[target] = FLAG_HULL_ACTIVE | gone;
             assert!(locks(&f.rows, r, target), "level {level}, flag {gone}");
-            assert_eq!(f.reach(r, target), 500_000.0, "and it is heard again");
+            let heard = if level == SHARED { 0.0 } else { 500_000.0 };
+            assert_eq!(f.reach(r, target), heard, "heard again, but a warship as quiet as any enemy's");
             assert_eq!(f.spotted(target), 0);
             assert!(!f.state(r, target).needed);
         }
@@ -309,6 +311,25 @@ fn a_hostile_stealthy_ship_is_silent_until_it_is_locked_and_then_only_named() {
     assert_eq!(reach_to(&f.rows, f.relations(), None, sharlin), 500_000.0, "no observer, nothing hidden");
     f.put(omega, 5900.0);
     assert_eq!(f.reach(omega, sharlin), NAMED_M);
+}
+
+#[test]
+fn a_hostile_warship_is_silent_until_it_is_near_enough_to_tell_and_needs_no_lock() {
+    let mut f = Fleet::new();
+    let carrier = f.ship(WARSHIP, MINBARI, 0.0, QUIET);
+    let pilot = f.ship(FIGHTER, EA, 7501.0, NONE);
+    let onlooker = f.ship(WARSHIP, ONLOOKER, 9000.0, NONE);
+    let kin = f.ship(WARSHIP, MINBARI, 90_000.0, NONE);
+    assert_eq!(f.reach(pilot, carrier), 0.0);
+    assert_eq!([f.reach(onlooker, carrier), f.reach(kin, carrier)], [500_000.0; 2], "all but its enemies hear it");
+    assert!(locks(&f.rows, pilot, carrier) && !hides(&f.rows, f.relations(), pilot, carrier));
+    assert_eq!((level(&f.rows, carrier), f.spotted(carrier)), (NONE, 0), "it has no stealth");
+    f.put(pilot, 7500.0);
+    assert_eq!(f.reach(pilot, carrier), NAMED_M);
+    f.put(pilot, 9000.0);
+    f.rows.roles.resize(f.rows.body_ids.len(), ROLE_COMBAT);
+    f.rows.roles[carrier] = ROLE_CIVILIAN;
+    assert_eq!(f.reach(pilot, carrier), 500_000.0, "a civilian hull keeps its transponder on");
 }
 
 #[test]

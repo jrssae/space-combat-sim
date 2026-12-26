@@ -75,6 +75,7 @@ func spawn_capitals() -> void:
 		WarshipRacks.allow(cap, int(entry.get("out_at_once", 0)))
 		cap.set_meta(&"line_up_type", type)
 		JumpCalls.tell(cap, entry.get("jump_call"))
+		cap.targetable.transponder_on = bool(entry.get("transponder", false))
 		scenario_capitals.append(cap)
 
 

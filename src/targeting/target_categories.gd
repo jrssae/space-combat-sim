@@ -13,6 +13,9 @@ enum Category { ENEMIES, ALLIES, CIVILIAN, UNKNOWN, NAVIGATION, OBJECTIVES }
 
 ## Beyond this a contact with no transponder cannot be told apart, m (`ContactScan.SENSOR_RANGE_M`).
 const IDENT_RANGE_M: float = 5000.0
+## A hostile warship is bigger and told from farther. It is not asked for here: the core gives such a ship a broadcast of
+## `Stealth.NAMED_M` from this near, so every reader of a contact's broadcast has it.
+const CAPITAL_IDENT_M: float = 1.5 * IDENT_RANGE_M
 ## Contacts a category's ring shows at most besides "none" (the launch base counts among them): a ring has at most eight slices
 ## (Q176), so seven and NONE, or six, MORE and NONE when there are more.
 const RING_SIZE: int = 7

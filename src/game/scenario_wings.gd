@@ -5,7 +5,8 @@ extends RefCounted
 
 const WING_KEYS: Array[StringName] = [&"name", &"faction", &"leader", &"formation", &"order", &"home", &"flight", &"press",
 		&"members"]
-const CAPITAL_KEYS: Array[StringName] = [&"type", &"name", &"faction", &"offset", &"forward", &"hangar", &"fighters", &"helm", &"jump_call", &"out_at_once"]
+const CAPITAL_KEYS: Array[StringName] = [&"type", &"name", &"faction", &"offset", &"forward", &"hangar", &"fighters", &"helm", &"jump_call",
+		&"out_at_once", &"transponder"]
 ## A capital's `fighters` when chance says how many it has aboard (its loadout's `chance_fighters`); without the key it carries them all.
 const BY_CHANCE: String = "chance"
 ## A scenario capital's helm (`capitals[].helm`): held where it stands (its guns still free), or its brain's.
@@ -172,11 +173,13 @@ static func capitals(raw: Variant, source: String) -> Variant:
 		var wrong: String = FleetData.out_problem(entry, StringName(type as String), where)
 		if not wrong.is_empty():
 			return wrong
-		if not entry.get("jump_call", false) is bool:
-			return "%s: jump_call must be true or false" % where
+		for key: String in ["jump_call", "transponder"]:
+			if not entry.get(key, false) is bool:
+				return "%s: %s must be true or false" % [where, key]
 		out.append({"type": StringName(type as String), "name": str(entry.get("name", "")),
 				"faction": StringName(faction as String),
 				"offset": offset as Vector3, "forward": forward as Vector3,
 				"hangar": bool(entry.get("hangar", true)), "fighters": fighters, "helm": StringName(helm as String),
-				"jump_call": entry.get("jump_call"), "out_at_once": int(entry.get("out_at_once", 0))})
+				"jump_call": entry.get("jump_call"), "out_at_once": int(entry.get("out_at_once", 0)),
+				"transponder": bool(entry.get("transponder", false))})
 	return out

@@ -9,10 +9,11 @@ use super::ScsSimCore;
 
 #[godot_api(secondary)]
 impl ScsSimCore {
-    /// Gives a ship its stealth (0 none, 1 a big ship's, whose lock a side shares, 2 a small one's), from the next sync on.
+    /// Gives a ship its stealth (0 none, 1 a big ship's, whose lock a side shares, 2 a small one's, 3 none, but
+    /// silent to its enemies), from the next sync on.
     #[func]
     pub fn set_stealth(&mut self, body_id: i64, level: i64) {
-        if (1..=2).contains(&level) {
+        if (1..=3).contains(&level) {
             self.stealthy.insert(body_id, level as u8);
         } else {
             self.stealthy.remove(&body_id);
@@ -88,7 +89,7 @@ impl ScsSimCore {
     /// Stealthy ships known, in play or parked.
     #[func]
     fn stealthy_count(&self) -> i64 {
-        self.stealthy.len() as i64
+        self.stealthy.values().filter(|&&level| level != stealth::QUIET).count() as i64
     }
 
     /// Row `row`'s stealth level as the rows carry it now (0 for none or no such row).

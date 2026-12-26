@@ -229,7 +229,9 @@ func test_a_disabled_sharlin_hides_no_more() -> void:
 	await _ticks(2)
 	assert_eq(Array(_state(main.ship, sharlin.targetable)), [0, 1, 0, 0])
 	assert_eq(Stealth.spotted(sharlin.get_instance_id()), Stealth.Spotted.NO_STEALTH)
-	assert_true(core.hears(main.ship.get_instance_id(), sharlin.targetable.get_instance_id()))
+	assert_eq(sharlin.targetable.broadcast_to(main.ship.get_instance_id()), 0.0, "past 7.5 km it is an unknown contact, as any enemy warship")
+	await _put(sharlin, _at(7.0 * KM), 2)
+	assert_gt(sharlin.targetable.broadcast_to(main.ship.get_instance_id()), 0.0, "nearer it is known, with no lock")
 
 
 func test_the_console_tells_and_sets_it() -> void:

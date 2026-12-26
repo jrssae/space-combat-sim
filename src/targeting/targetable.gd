@@ -57,6 +57,11 @@ var interaction: TargetInteraction = null
 		_sync_broadcaster()
 		if is_inside_tree():
 			ContactScan.touch(get_parent())  # the core keeps the reach with the body's other attributes
+## A warship is silent to its enemies until they are near enough to tell what it is, unless a mission keeps its transponder on.
+var transponder_on: bool = false:
+	set(value):
+		transponder_on = value
+		set_stealth(_stealth)
 ## World-frame velocity of the marked object, m/s, for owners that move kinematically (a drifting buoy keeps it
 ## current). Ignored when the parent is a RigidBody3D: its `linear_velocity` is the truth.
 var velocity: Vector3 = Vector3.ZERO
@@ -64,6 +69,9 @@ var velocity: Vector3 = Vector3.ZERO
 
 ## Lookups of an owner's hull so far (M4-T34): a work count for tests and profiling, never gameplay.
 static var hull_lookups: int = 0
+
+# The stealth it was given last (`set_stealth`).
+var _stealth: Stealth.Level = Stealth.Level.NONE
 
 static var _broadcasters: Array[Targetable] = []
 # The radar marks the native core's rows do not carry, by marker id: navigation targets, stations and civilian hulls that are
@@ -201,14 +209,19 @@ func faction_seen_by(observer: StringName) -> StringName:
 	return Transponder.seen_faction(faction, transponder, observer)
 
 
-## Gives this ship stealth of `level` (`Stealth`), or takes it away.
+## Gives this ship stealth of `level` (`Stealth`), or takes it away: a warship without any is still silent to its enemies.
 func set_stealth(level: Stealth.Level) -> void:
+	_stealth = level
 	var body: Node = get_parent()
-	if body != null:
-		Stealth.set_level(body.get_instance_id(), level)
+	if body == null:
+		return
+	if level == Stealth.Level.NONE and kind == Kind.CAPITAL and role != Role.CIVILIAN and not transponder_on:
+		level = Stealth.Level.QUIET
+	Stealth.set_level(body.get_instance_id(), level)
 
 
-## How far ship `observer_id` (its body) hears this one, m: its broadcast range, but a hostile stealthy ship is silent until locked.
+## How far ship `observer_id` (its body) hears this one, m: its broadcast range, but a hostile stealthy ship is silent until locked, and
+## any other hostile warship until it is near (`Stealth.reach_to`).
 func broadcast_to(observer_id: int) -> float:
 	if not Stealth.any() or get_parent() == null:
 		return broadcast_range_m

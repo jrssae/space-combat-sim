@@ -1,6 +1,7 @@
 //! The lock on stealthy ships: a hostile stealthy ship is seen as any other, but a ship has the lock on it (its aim, its
 //! missiles, the target's name) only from close by, or through a friend that is close enough. The rows carry each ship's
-//! level and the locks its enemies' sides hold together; this says who has one and keeps the shared ones.
+//! level and the locks its enemies' sides hold together; this says who has one and keeps the shared ones. A warship without
+//! stealth only keeps its transponder off for its enemies (`QUIET`): no lock is needed, but they have to come near to name it.
 use godot::builtin::Vector3;
 
 use crate::rows::{
@@ -12,11 +13,15 @@ use crate::turret_kernels::{REL_FRIENDLY, REL_HOSTILE, relation};
 pub const NONE: u8 = 0;
 pub const SHARED: u8 = 1;
 pub const SMALL: u8 = 2;
+/// No stealth, but a warship whose enemies hear no transponder of it.
+pub const QUIET: u8 = 3;
 
 /// Every this many ticks the shared locks are worked out again.
 pub const PASS_TICKS: i64 = 15;
 /// How far a hostile stealthy ship is heard once it is locked, m: enough to name it, never past the sensors.
 pub const NAMED_M: f64 = 1.0;
+/// How near a ship must be to tell what a hostile warship is, m: half as far again as for a fighter.
+pub const CAPITAL_IDENT_M: f64 = 7500.0;
 /// A hull with a radius above this looks from a warship's distance, a smaller one from a fighter's, m.
 const BIG_RADIUS_M: f64 = 50.0;
 /// A friend this near a ship can use the lock on it, m: as near as counts for a fight (`CapitalComeback.FIGHT_M`).
@@ -45,10 +50,15 @@ impl Relations<'_> {
 /// Row `j`'s stealth now: a disabled ship or a hulk has none left.
 pub fn level(rows: &Rows, j: usize) -> u8 {
     match rows.stealth.levels.get(j) {
-        None | Some(&NONE) => NONE,
+        None | Some(&NONE | &QUIET) => NONE,
         Some(_) if rows.flags[j] & (FLAG_DISABLED | FLAG_HULK) != 0 => NONE,
         Some(&level) => level,
     }
+}
+
+// Whether row `j` is a warship that keeps its transponder off for its enemies, one that lost its stealth too.
+fn is_quiet(rows: &Rows, j: usize) -> bool {
+    matches!(rows.stealth.levels.get(j), Some(&QUIET | &SHARED)) && level(rows, j) == NONE && !rows.is_civilian(j)
 }
 
 /// Whether row `r` has the lock on row `j`: always on a ship without stealth; else from its own distance, or because its
@@ -91,9 +101,13 @@ pub fn stand_off_m(rows: &Rows, r: usize, j: usize) -> f64 {
 }
 
 /// How far row `j`'s broadcast reaches the ship of row `r` (none for an observer without a row), m: a hostile stealthy ship is
-/// silent, and only named once it is locked.
+/// silent, and only named once it is locked; any other hostile warship once it is within `CAPITAL_IDENT_M`.
 pub fn reach_to(rows: &Rows, relations: Relations, r: Option<usize>, j: usize) -> f64 {
     match r {
+        Some(r) if is_quiet(rows, j) && relations.hostile(rows, rows.faction_ix[r], j) => {
+            let near = distance_sq(wide(rows.positions[r]), wide(rows.positions[j])) <= CAPITAL_IDENT_M * CAPITAL_IDENT_M;
+            if near { NAMED_M } else { 0.0 }
+        }
         Some(r) if level(rows, j) != NONE && relations.hostile(rows, rows.faction_ix[r], j) => {
             if locks(rows, r, j) { NAMED_M } else { 0.0 }
         }

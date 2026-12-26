@@ -231,6 +231,7 @@ Capital ships parked at load, held still.
 | `out_at_once` | int | its hull's (4) | Drakh carrier only: most raiders out |
 | `helm` | str | `hold` | a helm |
 | `jump_call` | bool | not in missions | calls and answers jumps |
+| `transponder` | bool | false | keeps it on for its enemies, who know the ship from the start |
 
 ### `fleets`
 
@@ -247,6 +248,7 @@ Whole fleets from `data/fleets/` ([fleets.md](fleets.md)).
 | `helm` | str | `free` | its warships' helm |
 | `closing` | bool | false | under way to the enemy at once, or straight out of its jump point ([fleets.md](fleets.md) "Under way"); a fleet that takes the gate ignores it |
 | `jump_call` | bool | not in missions | as a capital's |
+| `transponder` | bool | false | as a capital's, for its warships |
 | `mines` | bool | true | a `placed` fleet has laid its file's minefields |
 | `anchor` | str | `origin` | `m.spawn_fleet` only: `origin` or `player`, what `at` is from |
 

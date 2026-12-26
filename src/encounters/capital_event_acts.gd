@@ -271,3 +271,4 @@ func _pose(k: int) -> void:
 	for ship: CapitalShip in _groups[k].live_capitals():
 		if float(side["beacon_m"]) > 0.0:
 			ship.targetable.broadcast_range_m = float(side["beacon_m"])
+			ship.targetable.transponder_on = true
