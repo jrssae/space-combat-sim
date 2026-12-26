@@ -119,9 +119,9 @@ func open_out(ways: Dictionary[CapitalShip, Vector3]) -> void:
 			ways[ship] = ways[ship].slide(ship.global_basis.z.normalized())
 		if _hulls.has(ship):
 			_opens_s = maxf(_opens_s, open_s(_hulls[ship], ship.global_basis.inverse() * ways[ship]))
-	# The funnel has given a ship this much to the side by the time it lets go: half of it on average while it slowed down.
+	# The funnel has given a ship this much to the side by the time it lets go: three quarters of it on average while normal space slowed it.
 	for ship: CapitalShip in ways:
-		_opens[ship] = 2.0 * ways[ship] / (_opens_s + JumpPassageRules.BRAKE_S)
+		_opens[ship] = 2.0 * ways[ship] / (_opens_s + 1.5 * JumpPassageRules.SLOW_S)
 	_clear_s = 0.0
 	var ships: Array[CapitalShip] = ways.keys()
 	for i: int in ships.size():

@@ -147,7 +147,7 @@ func _physics_process(delta: float) -> void:
 		var ship: CapitalShip = flown[row]
 		ship.cruise_velocity = velocities[row]
 		if arriving and transits.brings_out(ship):  # its passage moves it: no order of its helm or its pilot lights an engine
-			FlightBatch.pack_command(FlightCommand.new(), Vector3.ZERO, false, true, scalars, vectors, flags, row)
+			FlightBatch.pack_command(FlightCommand.new(), Vector3.ZERO, false, FlightModel.Drive.FULL, scalars, vectors, flags, row)
 			ship.cruise_velocity = ship.linear_velocity
 		elif ship.needs_hulk_command():
 			var shaped: FlightCommand = ship.hulk_command(_unpack(scalars, vectors, flags, row))
