@@ -358,10 +358,10 @@ A `CapitalShip`'s death is a plan played over seconds, not one blast.
 - **A chunk's inside.** `core/chunk_walls.py` closes what the cut left open, so a chunk shows from every side: behind each large
   open sheet of the skin an inner wall, 2 m in on a hull of 1000 m or more, 1 m at 500 m and less (less in a thin part); along each
   opening a rim with a jagged lip; a plate over a narrow opening; and a back on a small sheet. Only what an eye outside can see gets
-  any (`core/chunk_openings.py`, 74 directions), so a hull's pieces stay under 1.5 times their skin's triangles; no face lies in the
-  skin's plane. It is one surface, `torn`, drawn by `TornMetalMaterial` (one material for every hull). Every capital gets it but the ancients (`chunk_pieces.torn_metal`): the Shadow ships leave no
-  wreckage, and the Vorlon transport's pieces stay living skin. The bake does it; `python3 -m tools.procgen pieces <hull>... | all`
-  does it again on built hulls, with the same files. `test_chunk_walls.py` holds every built hull to all this.
+  any (`core/chunk_openings.py`), so a hull's pieces stay under 1.5 times their skin's triangles; no face lies in the
+  skin's plane. It is one surface, `torn`, drawn by `TornMetalMaterial`. Every capital gets it but the ancients
+  (`chunk_pieces.torn_metal`). The bake does it; `python3 -m tools.procgen pieces <hull>... | all` does it again on built hulls.
+  `test_chunk_walls.py` holds every built hull to all this.
 - **Cost.** Building the chunks about 2 to 3 ms a death, the first blast 0.3 to 0.9 ms, a wreck's tick a few microseconds;
   chunk meshes load at spawn (`CapitalShip._build`), once a type. Nine capitals dying at once among 24 fighters: 38 to 44 ms in
   that tick, physics 5.6 ms a tick on average over the next 15 s against 4.9 ms before.
