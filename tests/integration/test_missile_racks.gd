@@ -1,6 +1,6 @@
 extends GutTest
 ## The Thunderbolt's missiles in the real main scene: one more choice of the player's weapon switch, each hanging under the wing until it
-## is fired at the selected target; the HUD counts them; empty racks are passed by; a repair in the dock hangs none back, a new ship has them all; a
+## is fired at the selected target; the HUD counts them; empty racks are passed by; a repair in the dock hangs them all back; a
 ## capital's interceptors shoot them down. The kernel's own rules are `capital_gun_kernels/tests/racked.rs`; brains': `test_missile_rack_threads`.
 
 const TYPE: StringName = &"ea_thunderbolt"
@@ -108,7 +108,7 @@ func _select(cap: CapitalShip) -> void:
 	fail_test("the raider can be selected")
 
 
-func test_the_switch_reaches_them_all_six_leave_and_only_a_new_ship_has_them_again() -> void:
+func test_the_switch_reaches_them_all_six_leave_and_a_repair_hangs_them_back() -> void:
 	if _skipped():
 		return
 	var cap: CapitalShip = _raider(&"ea_omega", 2500.0, false)
@@ -151,9 +151,7 @@ func test_the_switch_reaches_them_all_six_leave_and_only_a_new_ship_has_them_aga
 		await _press(&"weapon_next")
 		assert_false(rack.selected, "the switch passes empty racks by")
 	DockingPassage._restore(main.combatant)
-	assert_eq([rack.left, rack.multimesh.visible_instance_count], [0, 0], "the dock has none for it")
-	main.respawn()
-	assert_eq([rack.left, rack.multimesh.visible_instance_count], [ROUNDS, ROUNDS], "a new ship has them all")
+	assert_eq([rack.left, rack.multimesh.visible_instance_count], [ROUNDS, ROUNDS], "the dock hangs them all back")
 	if cannon.gate.mode != PulseCannonGate.Mode.LINKED:
 		await _press(&"weapon_next")
 	await _press(&"weapon_next")

@@ -46,8 +46,8 @@ func apply_commands(flight: FlightCommand, combat: CombatCommand) -> void:
 	cannon.set_combat_command(missiles.take(combat, cannon) if missiles != null else combat)
 
 
-## Its guns charged and ready. As a new ship (a respawn, one out of the pool) it has every missile and torpedo it was built for too; a
-## repair in a dock brings none.
+## Its guns charged and ready. As a new ship (a respawn, one out of the pool) it has every missile and torpedo it was built for too; what a
+## dock brings is `MissileRack.docked`'s.
 func rearm(new_ship: bool = true) -> void:
 	if cannon != null:
 		cannon.reset_gate()

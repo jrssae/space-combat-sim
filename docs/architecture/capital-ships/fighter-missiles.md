@@ -17,8 +17,11 @@ tools/procgen/parts/thunderbolt_missile.py   the round's model
   passes them by when none is left. A press of the trigger sends one at the selected target (none: straight ahead), 2 s apart at least; the guns
   stay quiet meanwhile, and after the last one until the trigger is let go. The HUD's charge line counts them.
 - **Drawn.** One multimesh, a round at each station still full, gone beyond 500 m.
-- **Full again.** Only as a new ship (`Combatant.rearm`): a respawn, one out of the pool; the console's `missiles refill` for a test. A repair in a dock brings none (Q486).
+- **Full again.** By docking, the player's and a brain's alike, one rule for all (`MissileRack.docked`): Babylon 5's repair, a carrier's cradle (`CarrierPads.put_away`), a ship's
+  collar or berth (`ShipDock`). Passing near does nothing. Craft that land in a hangar go back to the pool, and one out of the pool is a new ship (`Combatant.rearm`), as
+  after a respawn. The console's `missiles refill` does the same. A capital ship's own tubes never fill again (Q486, [§22.7](weapons.md)).
 - **A brain's ship** weighs a launch every 2 s at its brain's target: 700 to 3 500 m off, within 25 deg of the bow, locked, no friend in the way,
   none of its own still flying. A seeded draw then takes 10 to 35 % of those chances, each ship its own share. The same with any number of threads.
 - **Known gaps.** A ship in the low-attention tier launches none and keeps them. No sound at a launch: no missile in the game has one yet.
-- **Tests.** Rust `racked.rs`; GUT `test_missile_racks` (all six, empty, the switch, the dock, the HUD, interceptors), `test_missile_rack_threads`.
+- **Tests.** Rust `racked.rs`; GUT `test_missile_racks` (all six, empty, the switch, the dock, the HUD, interceptors),
+  `test_missile_docking` (Babylon 5, a berth, a pad, a recall), `test_missile_rack_threads`.

@@ -131,8 +131,9 @@ func bring_out(ship: Ship, index: int, body: RigidBody3D) -> void:
 	ship.linear_velocity = body.linear_velocity
 
 
-## `ship` has docked: out of play, `at` its carrier for whoever asks how far away it is, its tier exemption kept for its next launch.
+## `ship` has docked: its missiles are hung again, and it is out of play, `at` its carrier for whoever asks how far away it is, its tier exemption kept for its next launch.
 static func put_away(ship: Ship, tier_exempt: bool, at: Vector3) -> void:
+	MissileRack.docked(ship)
 	ship.set_meta(CarrierDock.DOCKED_META, tier_exempt)
 	ship.visible = false
 	ship.process_mode = Node.PROCESS_MODE_DISABLED

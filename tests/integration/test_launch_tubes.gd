@@ -129,8 +129,7 @@ func test_an_empty_ship_stays_empty_until_there_is_a_new_one() -> void:
 	await _fly(13.0)
 	await _click(1)
 	assert_eq(_launched_at.size(), 2, "the tubes stay empty")
-	main.combatant.rearm(false)
-	seat.capital.damageable.restore()
+	DockingPassage._restore(main.combatant)
 	await _ticks(2)
 	assert_eq(_said(), "MISSILES  EMPTY", "a repair brings none")
 	main.respawn()
@@ -144,6 +143,19 @@ func test_an_empty_ship_stays_empty_until_there_is_a_new_one() -> void:
 	main.respawn()
 	await _ticks(3)
 	assert_eq(seat.weapons.tubes(), Vector3i(4, 4, 40), "and one after a death")
+
+
+## The dock that fills a fighter's racks has nothing for a big ship.
+func test_a_warbird_has_no_more_rounds_after_a_repair() -> void:
+	var seat: FlownCapital = await _seat(&"drazi_warbird")
+	_guns().tubes.put(seat.capital, PackedInt32Array([30]))
+	await _click(5)
+	await _ticks(80)
+	assert_eq(seat.weapons.tubes().z, 25)
+	DockingPassage._restore(main.combatant)
+	MissileRack.docked(main.ship)
+	await _ticks(2)
+	assert_eq(seat.weapons.tubes().z, 25, "what it fired stays gone")
 
 
 func test_a_lost_launcher_takes_its_tubes_along() -> void:

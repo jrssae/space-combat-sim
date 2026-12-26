@@ -1,7 +1,7 @@
 class_name MissileRack
 extends MultiMeshInstance3D
 ## The missiles under a fighter's wings (the Thunderbolt's six): drawn at the hull's `missile_stations` while they hang there, one gone
-## with each launch, all back after a repair or a respawn. For the pilot they are one more choice of the weapon switch after the guns'
+## with each launch, all back once it docks (`docked`) and in a new ship. For the pilot they are one more choice of the weapon switch after the guns'
 ## own (`take` reads the same `CombatCommand` the guns do): each press of the trigger launches one at the selected target. A brain's
 ## ship launches its own by a seeded choice in the native rows (`MissileRacks`), where every round is launched, guided and landed.
 ##
@@ -62,6 +62,14 @@ func _exit_tree() -> void:
 	if _racks != null and ship != null:
 		_racks.leave(ship.get_instance_id())
 		_racks = null
+
+
+## `craft` is docked, at a station or on or in a ship: it has all its missiles again. The one rule for every dock; nothing for a craft that
+## carries none, and a capital ship's tubes have no part in it.
+static func docked(craft: Ship) -> void:
+	var rack := craft.get_node_or_null(NodePath(NODE_NAME)) as MissileRack if is_instance_valid(craft) else null
+	if rack != null and rack.left < rack.stations.size():
+		rack.refill()
 
 
 ## Every station full again.
@@ -155,7 +163,7 @@ func _register_console() -> void:
 		&"ready": {"get": readiness, "type": TYPE_FLOAT, "doc": "How ready the next one is, 0 to 1"},
 	}), self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"missiles",
-			"The missiles under the player's wings: info (how many are left), refill (a test's: nothing in play does)",
+			"The missiles under the player's wings: info (how many are left), refill (as docking does)",
 			[ConsoleArg.enum_optional(&"action", ACTIONS, &"info")]), _cmd, self)
 
 

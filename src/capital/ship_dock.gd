@@ -503,14 +503,14 @@ func tell_hangar(entry: Dictionary, here: bool) -> void:
 
 # The craft is on the collar from now on: held there, moving with the ship.
 func _mate(entry: Dictionary) -> void:
-	var visit: DockVisit = entry["visit"]
 	var craft: Ship = entry["craft"]
-	visit.enter(DockVisit.State.INSIDE)
+	(entry["visit"] as DockVisit).enter(DockVisit.State.INSIDE)
 	if bool(entry["berth"]):
 		entry["passing"] = false
 		tell_hangar(entry, true)  # in its berth: the mouth is free and the door shuts behind it
 	set_excepted(entry, true)
 	dockings += 1
+	MissileRack.docked(craft)
 	craft.set_flight_command(FlightCommand.new())
 	_hold(craft, ship.global_transform * (entry["mate"] as Transform3D))
 	docked.emit(craft, int(entry["port"]))
