@@ -132,6 +132,8 @@ The spec holds, per region (bow, command section, spine, drum, engines and so on
   it points at rest, measured off the mesh. The generator exports them as `seats` (the `cp.SEAT` hardpoint kind in
   `tools/procgen/parts/capital.py`; the Omega's `ea_omega_guns.seats` groups the measured gun houses). A gun whose place
   the reference leaves unclear goes to the maintainer on a candidate-seat sheet (section 1, item 5).
+  A turret's line of fire starts 1.5 m over its pivot, and the game holds a gun whose line enters its own hull's collision from
+  outside: let the barrel's shape reach back over the pivot, or the turret stays silent for good (`test_guns_spare_friends` sees it).
 - **Mirror symmetry:** where the reference is symmetric, check port against starboard. Why: the Omega's port hub truss sat
   0.8 m too deep, behind a closed panel.
 

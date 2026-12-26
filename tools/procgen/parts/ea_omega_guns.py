@@ -1,6 +1,6 @@
 """The Omega's gun houses (M10-T68, the spec's ``gun_houses`` region): twelve in three rings of four at z 424, 1 016 and 1 139,
 each a house on a platform over a spine's corner, all measured from the Agamemnon. Each house is a turret's seat (:func:`seats`):
-the pulse turrets (``assets/ea_omega.py``) are these houses themselves, their pivots on the houses' middles, so no second turret
+the pulse turrets (``assets/ea_omega.py``) are these houses themselves, drawn by ``ea_omega_turret.py`` at the model's sizes, their pivots on the houses' middles, so no second turret
 is ever drawn over one (the maintainer, 2026-12-03: turrets only where the model has them). Also the numbers the other weapon
 mounts take their places from: the red pod grids (missiles and interceptors on them) and the greeble wrapper.
 Frame and numbers as ``parts/ea_omega.py``'s.
@@ -12,12 +12,13 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ..core import collision as col
 from ..core.geometry import Mesh
 from ..styles import Style
 from . import capital as cp
 from . import ea_omega as om
+from . import ea_omega_gunworks as gw
 from . import ea_omega_loft as loft
+from . import ea_omega_turret as turret
 
 REGION = "gun_houses"
 # The red pod grids on the spines' flanks (two rows a flank, six to a grid): a pod's radius, how far out it stands, its base,
@@ -45,17 +46,12 @@ class Seat:
     pieces: tuple[tuple[float, ...], ...]
 
 
-SOLID_M = 3.0  # a seat's piece at least this thick every way stands as a solid (the turret's collision); thinner ones are trim
 RING_GAP_M = 50.0  # the rings of houses stand further apart than this along the spine
 RINGS = ("fore", "mid", "aft")
 
 
 def _volume(p: tuple[float, ...]) -> float:
     return float(np.prod(np.subtract(p[3:6], p[0:3])))
-
-
-def _inside(p: tuple[float, ...], q: tuple[float, ...], slack_m: float = 0.25) -> bool:
-    return bool(np.all(np.asarray(p[0:3]) >= np.asarray(q[0:3]) - slack_m) and np.all(np.asarray(p[3:6]) <= np.asarray(q[3:6]) + slack_m))
 
 
 def seats() -> list[Seat]:
@@ -80,12 +76,9 @@ def seats() -> list[Seat]:
 
 
 def seat_module(seat: Seat, s: Style) -> cp.Module:
-    """A gun house as the turret it is: its measured pieces drawn as one part, its solid pieces its collision."""
-    module = om.fitting_list(seat.name, list(seat.pieces), s, section_of=lambda _p: "seat", roles=om.DARK)[0]
-    thick = [p for p in seat.pieces if min(np.subtract(p[3:6], p[0:3])) >= SOLID_M]
-    solids = [p for p in thick if not any(q is not p and _inside(p, q) for q in thick)]  # one inside the house needs no shape
-    shapes = [col.hull(f"{seat.name}_{k}", loft.piece_triangles(p[0:3], p[3:6], int(p[6])).reshape(-1, 3)) for k, p in enumerate(solids)]
-    return cp.module(seat.name, module.part.mesh, shapes, skin=cp.SKIN_FITTING)
+    """A gun house as the turret it is, with its collision."""
+    way = (seat.pivot, seat.up[1], -seat.forward[2])
+    return cp.module(seat.name, gw.mesh(turret.pieces(*way), s), turret.shapes(seat.name, *way), skin=cp.SKIN_FITTING)
 
 
 def _key(p) -> tuple[float, ...]:

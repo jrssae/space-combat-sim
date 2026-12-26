@@ -102,6 +102,23 @@ class OmegaModuleTests(unittest.TestCase):
         loose = [(round(d, 3), lo.round(1).tolist(), (hi - lo).round(2).tolist()) for d, lo, hi, _ in floating.loose_groups(tris, FLOAT_GAP_M)]
         self.assertEqual(loose, [], "groups off the hull: (distance, corner, size)")
 
+    def test_no_turret_stands_in_its_own_line_of_fire(self) -> None:
+        """A turret's line of fire starts a little over its pivot; a shape of its own that it entered from there would keep it silent
+        for good (the game takes a line as blocked by the hull it enters from outside)."""
+        lift = 1.5  # `LINE_LIFT_M` of the native guns
+        for seat in eo.guns.seats():
+            up, ahead = np.array(seat.up), np.array(seat.forward)
+            across = np.cross(up, ahead)
+            start = seat.pivot + lift * up
+            shapes = eo.guns.seat_module(seat, eo.style().style).shapes
+            outside = [s for s in shapes if float(s.distance(start[None])[0]) > 1e-6]
+            for turn in np.radians(np.arange(0.0, 360.0, 15.0)):
+                for tilt in np.radians((-3.0, 0.0, 30.0)):
+                    way = np.cos(tilt) * (np.cos(turn) * ahead + np.sin(turn) * across) + np.sin(tilt) * up
+                    line = start + np.linspace(0.0, 40.0, 161)[:, None] * way
+                    for shape in outside:
+                        self.assertGreater(float(shape.distance(line).min()), 0.0, f"{shape.name} at {np.degrees(turn):.0f}, {np.degrees(tilt):.0f}")
+
     def test_a_ring_face_closes_round_another_end(self) -> None:
         """The command block's front is a ring round the bow block (``ea_omega_loft.ring_face``): the outer face less the inner."""
         def square(r: float) -> np.ndarray:

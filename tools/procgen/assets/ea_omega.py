@@ -111,7 +111,8 @@ KEEL_LAMP_AT = (0.6, -200.1, 240.0)  # on the keel probe's underside (at y -200.
 # gun house on the platform. Across the spine (x, y; the top ones, the low ones mirrored): the foot's outline and the platform's
 # corners; then the mount's half length. The houses themselves, and so the turrets' pivots, are the measured ones (guns.seats).
 PULSE_FOOT = ((20.0, 54.0), (46.0, 54.0), (59.0, 63.5), (26.0, 63.5))
-PULSE_PLATFORM, PULSE_MOUNT_HALF = ((36.0, 63.0), (77.0, 68.0)), 17.0
+PULSE_PLATFORM, PULSE_MOUNT_HALF = ((36.0, 63.0), (77.0, 67.6)), 17.0
+PLATFORM_CUT = 7.0  # its outer corners cut, as the model's
 SEAT_SECTIONS = {"fore": "spine_fore", "mid": "magazine", "aft": "spine_aft"}
 
 
@@ -122,7 +123,8 @@ def _pulse_turret(seat: guns.Seat, s: Style) -> cp.Module:
     foot = cs.convex("mount_foot", [(x, sign * y, zz) for x, y in PULSE_FOOT for zz in (z - half, z + half)], s, om.DARK, skin=cp.SKIN_FITTING)
     (x0, y0), (x1, y1) = PULSE_PLATFORM
     ya, yb = sorted((sign * y0, sign * y1))
-    platform = cs.box("mount_platform", (x0, ya, z - half), (x1, yb, z + half), s, om.DARK, skin=cp.SKIN_FITTING)
+    plan = ((x0, -half), (x1 - PLATFORM_CUT, -half), (x1, PLATFORM_CUT - half), (x1, half - PLATFORM_CUT), (x1 - PLATFORM_CUT, half), (x0, half))
+    platform = cs.convex("mount_platform", [(x, y, z + dz) for x, dz in plan for y in (ya, yb)], s, om.DARK, skin=cp.SKIN_FITTING)
     gun = weapons.turret_mount(name, 20.0, s, elevation_deg=TURRET_ARC).hardpoints[0]
     pivot = dataclasses.replace(gun, position=seat.pivot, forward=np.array(seat.forward), up=np.array(seat.up), params={**gun.params, "weapon": PULSE})
     house = guns.seat_module(seat, s)

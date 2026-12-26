@@ -100,9 +100,9 @@ block 2.
 | Length | **1 714.3 m** (T01), probe tip to the blades' edges |
 | Span, height | 272 m, 616 m: the yard across the bow (the Agamemnon's); the drum's arms' reach up and down (at rest) |
 | Pieces | `hull` and `drum`, the rotating section (546 to 872 m from the probe's tip), on its own atlas, turning at 0.1 rad/s about the spine's axis; at rest its arms stand up and down (`drum_deg` turns it, 0 puts them to port and starboard) |
-| Triangles | drawn at LOD0: 89 698 (hull 55 914  drum 33 784; hull, drum and bay hall; the bar: 90 000, the drawn mesh only, the break-up chunks not counted) |
-| Far levels | the near level from 7.0 km, 25 098 (hull 14 878, drum 10 220), 24 000 asked, with the shields' front bevels, the name board and the emblem, outline at least 0.973 (hull) and 0.978 (drum); the far mesh from 13.5 km, 4 996 (3 698, 1 298) (architecture, `far-meshes.md`) |
-| Collision | 383 shapes over twelve sections (the bar: under 400, at most 64 a section), coverage 1.0 within 1 m, no shape more than 2.5 m off the skin |
+| Triangles | drawn at LOD0: 95 480 (hull 60 868, drum 34 612; hull, drum and bay hall; the bar: 100 000, the drawn mesh only, the break-up chunks not counted) |
+| Far levels | the near level from 7.0 km, 25 114 (hull 15 900, drum 9 214), 24 000 asked, with the shields' front bevels, the name board and the emblem, outline at least 0.970 (hull) and 0.977 (drum); the far mesh from 13.5 km, 5 652 (3 964, 1 688) (architecture, `far-meshes.md`) |
+| Collision | 385 shapes over twelve sections (the bar: under 400, at most 64 a section), coverage 1.0 within 1 m, no shape more than 2.5 m off the skin |
 | Texture sets | two 4 096 px atlases (the hull 0.91 m a texel, the drum 0.68 m): 106.7 MB high, 26.7 MB low |
 | Build | 326.6 s for the whole asset (far meshes and break-up chunks included: 145 272 triangles written) |
 | Mass (informational) | from the skin's area at 260 kg/m2; the `ShipSpec` keeps 1.05e9 kg |
@@ -126,8 +126,8 @@ never changed silently). The rebuild moved no mount:
 
 | Loadout | Count | On the model's | Where |
 |---|---|---|---|
-| `ea_pulse_medium` turrets | 12 | the measured gun houses themselves (house, gun block, platform and posts), each a `seats` entry; no second turret drawn on them (the maintainer, 2026-12-03) | three rings of four, the pivots on the houses' middles at 424.2, 1 015.9, 1 138.9 m; the aft ring points aft, as the Agamemnon's |
-| `ea_pulse_medium`, locked ahead | 2 | the beam pods' ring emitters, at the beam's own muzzle; no gun drawn, a `seats` entry each | 191 m, bow section |
+| `ea_pulse_medium` turrets | 12 | the measured gun houses themselves (`parts/ea_omega_turret.py`, 936 triangles each: a lugged ring, an open yoke of three side plates, a heavy barrel with a belled, open muzzle and a thin one beside it), each a `seats` entry; no second turret drawn on them (the maintainer, 2026-12-03) | three rings of four, the pivots on the houses' middles at 424.2, 1 015.9, 1 138.9 m; the aft ring points aft, as the Agamemnon's |
+| `ea_pulse_medium`, locked ahead | 2 | the bow housings' larger barrels, on top; a `seats` entry each | 191 m, bow section |
 | `ea_plasma_heavy` turrets | 4 | the forward ring's four gun houses (shared barrels) | 424 m |
 | `ea_sweep_beam` | 2 fore | the bow housings' smaller barrels, below; locked ahead | 203 m, each shield |
 | `ea_sweep_beam` | 4 aft | the stern's 6 m barrels, two a side, firing aft | 1 560 to 1 594 m |
