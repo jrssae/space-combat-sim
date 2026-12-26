@@ -240,6 +240,7 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
     capitals, liners, and fleeing carriers on their helm by the gate, the player's ship by `GatePlayerLine`.
   - *Small ships keep off each other.* A ship on a lane order dodges the others as its own pilot would (`lane_run::keep_clear`, the same `avoid` kernel, big hulls left
     out): on its way to its place, while it lines up, and on its run-in; only one paced to its leader keeps its line.
+    Two arrivals through one opening come out 4 s apart (`ARRIVAL_GAP_S`), all asked in the same instant (a raid) together, and the gate does not open for one while a civilian lies in front of it (`way_out_taken`, 2 minutes at most).
   - *Giving it up.* A ship that misses, or takes longer than 120 s and its distance at 30 m/s, goes to the back of the line, without the
     rest of its group, and round the outside of the arms.
   - *Big ships* keep a lane of their own, clear of the small ships' (`BigLane`, in the gate's frame): warships 2.4 km above the axis, liners 1.5 km below it (or

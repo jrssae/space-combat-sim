@@ -41,6 +41,34 @@ func test_a_ship_on_its_way_in_goes_round_one_that_strayed_there() -> void:
 	assert_true(crossed.has("first"), "and it still gets in")
 
 
+func test_two_arrivals_come_out_one_after_the_other() -> void:
+	await _scene()
+	var out: Array[float] = []
+	var openings: Array[int] = []
+	for k: int in 2:
+		gate.traffic.ask_arrival(func() -> void:
+			out.append(SimClock.now())
+			openings.append(gate.vortex.openings))
+		await _fly(0.5)
+	await _fly(60.0, func() -> bool: return out.size() == 2)
+	assert_eq(out.size(), 2)
+	assert_gte(out[1] - out[0], GateTraffic.ARRIVAL_GAP_S - 0.1, "the first has flown clear")
+	assert_eq(openings[0], openings[1], "through the one opening")
+
+
+func test_an_arrival_waits_for_a_ship_that_lies_in_front_of_the_gate() -> void:
+	await _scene()
+	var stray: Ship = _stray(Vector3(30.0, 0.0, -800.0))
+	var out: Array[bool] = [false]
+	gate.traffic.ask_arrival(func() -> void: out[0] = true)
+	await _fly(30.0, func() -> bool: return out[0])
+	assert_false(out[0], "not into it")
+	stray.freeze = false
+	stray.reset_to(Transform3D(stray.global_basis, gate.global_transform * Vector3(1500.0, 0.0, -800.0)))
+	await _fly(30.0, func() -> bool: return out[0])
+	assert_true(out[0], "once it is out of the way")
+
+
 func test_a_ship_bound_for_the_station_never_comes_back_to_the_gate() -> void:
 	await _scene()
 	assert_eq(main.traffic.dock(&"skylark_transport"), "")

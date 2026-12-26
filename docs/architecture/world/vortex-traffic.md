@@ -143,7 +143,7 @@ Part of [World and long-term architecture](../world.md): §19.14 to §19.16. The
   fighter group then rides the nearest capital point of its side in its wave within 6 km (its own fight's capitals) that has room
   (one group per capital) and comes in with that capital, at its point's mouth; any other group comes through the battle's own
   jumpgate (`BENCH GATE`, 14 km below the first fight, beyond the tier's reach from the player, facing up, made for the run and
-  freed after), on a spiral across its mouth at its 200 m/s, 4 a tick (`Jumpgate.arrivals_per_tick`; 0, all at once, elsewhere).
+  freed after), on a spiral across its mouth at its 200 m/s, 4 a tick (`Jumpgate.arrivals_per_tick`; 0, all asked at once, elsewhere).
   Only capitals open points: `battle 1000` 150 points (46 open at most), 138 groups (713 fighters) through capital points, 65
   groups (137 fighters) through the gate. A later wave's capitals open two to a tick, evenly over its second
   (`CAPITALS_PER_SLOT`), and once the battle runs their riders come out 8 a tick in the ticks between (`RIDERS_PER_TICK`), inside

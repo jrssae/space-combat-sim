@@ -91,8 +91,8 @@ var arrived: int = 0
 var departed: int = 0
 ## Departing ships that crossed the plane near the gate (within `LINE_UP_ZONE_M`) without being swallowed (tests).
 var missed: int = 0
-## Waiting ships placed a tick at most once the vortex is open (0: all at once). A battle's gate spreads a wave over a few
-## ticks so no single tick pays for all of it.
+## Waiting ships placed a tick at most once the vortex is open (0: all asked in the same instant, the next `GateTraffic.ARRIVAL_GAP_S` later).
+## A battle's gate spreads a wave over a few ticks so no single tick pays for all of it.
 var arrivals_per_tick: int = 0
 
 ## Out of action until then, s of the sim's time: its vortex was made to collapse (`JumpCollapser`).

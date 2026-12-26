@@ -37,6 +37,9 @@ const LOOK_S: float = 0.2
 const CLEAR_OUT_S: float = 120.0
 ## Nobody comes out while a big ship is on the axis this near the gate, m; one within `COMMIT_M` that has the way in keeps it when an arrival asks.
 const OUT_M: float = 3000.0
+## Nor while a civilian lies on the axis this near the gate, m, unless it flies out ahead at this speed, m/s.
+const SMALL_OUT_M: float = 2500.0
+const OUT_MPS: float = 80.0
 const COMMIT_M: float = 6500.0
 
 var gate: Jumpgate = null
@@ -109,7 +112,7 @@ func helm_running() -> bool:
 
 
 ## Whether an arrival still waits, `CLEAR_OUT_S` at most, for its way out: for a waiting capital to leave the axis it comes out along, for a big
-## ship still on the axis before the gate, and a big one for the small ships on its own way.
+## ship still on the axis before the gate, for a civilian that lies in front of it, and a big one for the small ships on its own way.
 func way_out_taken(control: TrafficControl) -> bool:
 	if not _is_way_out_taken(control):
 		_clearing_since_s = -1.0
@@ -134,6 +137,9 @@ func _is_way_out_taken(control: TrafficControl) -> bool:
 			var ticket: TrafficTicket = control.ticket_of(body)
 			if ticket != null and ticket.kind == TrafficTicket.DEPART and ticket.line_no > 0 or body is CapitalBody and local.z > -OUT_M:
 				return true
+		if pilot and local.z < 0.0 and local.z > -SMALL_OUT_M and Vector2(local.x, local.y).length() < reach_m(body) + 2.0 * SPARE_M \
+				and _is_civilian(body) and _outward_mps(body) < OUT_MPS:
+			return true
 		if big != null and body is Ship and _off_path(big.way_out, local) < big.reach_m + reach_m(body) + ROOM_M:
 			return true
 	return false
@@ -357,8 +363,18 @@ func _counts(body: Node3D) -> bool:
 		return true
 	if ship.flown_body() != ship:
 		return false  # the seat of a capital the player flies: the capital counts
-	return Jumpgate.pilot_of(ship) == null or not gate.traffic.entry_of(ship).is_empty() \
-			or ship.spec != null and ShipCatalog.is_civilian(StringName(ship.spec.asset_id))
+	return Jumpgate.pilot_of(ship) == null or not gate.traffic.entry_of(ship).is_empty() or _is_civilian(ship)
+
+
+static func _is_civilian(body: Node3D) -> bool:
+	var ship := body as Ship
+	return ship != null and ship.spec != null and ShipCatalog.is_civilian(StringName(ship.spec.asset_id))
+
+
+# How fast `body` flies away from the gate's front, m/s.
+func _outward_mps(body: Node3D) -> float:
+	var velocity: Variant = body.get("linear_velocity")
+	return ((velocity as Vector3) - _rest()).dot((gate.global_basis * gate.arrival_forward).normalized()) if velocity is Vector3 else 0.0
 
 
 # --- the places ----------------------------------------------------------------------------------------------------

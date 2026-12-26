@@ -28,6 +28,8 @@ const HELM_MPS: float = 60.0
 ## A vortex opened for a heavy ship at rest just short of it is kept open for that ship at most this long, s: it must not fold ahead
 ## of it.
 const OPEN_FOR_S: float = 40.0
+## Two arrivals through one opening come out this far apart, s: both come out at the same point, along the same line.
+const ARRIVAL_GAP_S: float = 4.0
 ## A capital in line on its way in says that it leaves this long before it crosses the plane, s.
 const LEAVING_S: float = 25.0
 
@@ -39,6 +41,8 @@ var _arrival_tick: int = -1  # the physics tick `_arrived_this_tick` counts in
 var _arrived_this_tick: int = 0
 var _big_opening: int = -1  # the vortex's opening a big ship came out of
 var _used_opening: int = -1  # and the one anybody did
+var _came_out_s: float = -INF  # when the last arrival was placed
+var _came_out_asked_s: float = -INF  # and when it had asked
 var _rooms: Dictionary[CapitalShip, HullRoom] = {}  # what keeps each big ship it flies off the small ones
 
 
@@ -93,8 +97,9 @@ func _departure_first(control: TrafficControl) -> bool:
 	return _order.departure_first(gate, control.departures()) or line.helm_running()
 
 
-## Arrivals: once the blue vortex is open every waiting call places its ship (`Jumpgate.arrivals_per_tick` at most a tick);
-## until then it opens when no departure goes first.
+## Arrivals: once the blue vortex is open the waiting calls place their ships, those asked in the same instant (a raid) together, the
+## others `ARRIVAL_GAP_S` apart (`Jumpgate.arrivals_per_tick` a tick at a gate that has it); until then it opens when no departure
+## goes first.
 func step_arrivals(control: TrafficControl) -> void:
 	var pending: Array[TrafficTicket] = control.arrivals()
 	if pending.is_empty() or gate.vortex == null:
@@ -110,6 +115,13 @@ func step_arrivals(control: TrafficControl) -> void:
 		var waiting: Array[Callable] = []
 		if _big_opening == gate.vortex.openings:
 			return  # a big ship comes out alone: the next opening is for the others
+		if gate.arrivals_per_tick == 0:
+			var won: int = pending.find_custom(func(ticket: TrafficTicket) -> bool: return ticket.wins)
+			var next: TrafficTicket = pending[maxi(won, 0)]
+			if won < 0 and next.way_out.is_empty() and next.asked_s != _came_out_asked_s and SimClock.now() - _came_out_s < ARRIVAL_GAP_S:
+				gate.vortex.extend(ARRIVAL_GAP_S)  # the last one flies clear first
+				return
+			pending = pending.filter(func(ticket: TrafficTicket) -> bool: return ticket.asked_s == next.asked_s)
 		if not pending[0].way_out.is_empty():
 			if _used_opening == gate.vortex.openings:
 				return
@@ -124,6 +136,8 @@ func step_arrivals(control: TrafficControl) -> void:
 				control.release(ticket)
 		if not waiting.is_empty():
 			_used_opening = gate.vortex.openings
+			_came_out_s = SimClock.now()
+			_came_out_asked_s = pending[0].asked_s
 		_order.arrival_wins = _order.arrival_wins and control.pending_arrivals() > 0
 		_arrived_this_tick += waiting.size()
 		for place: Callable in waiting:
