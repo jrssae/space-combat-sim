@@ -143,11 +143,10 @@ func match_stands() -> void:
 	stands.match_stock(aboard, _held)
 
 
-## A lost bay takes the craft standing in it along.
+## A lost cradle takes the craft standing beside its lane along; the other lanes' stay.
 func on_section_changed(section: String, state: int) -> void:
 	super.on_section_changed(section, state)
-	if stands != null:
-		stands.visible = not cradles.states.has(CarrierCradles.State.LOST)
+	match_stands()
 
 
 # Whether every bay is at rest: nothing queued, its door shut, its lift up.

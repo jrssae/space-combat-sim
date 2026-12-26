@@ -48,13 +48,14 @@ func _add_place(index: int, offset: Vector3) -> void:
 	_places.append({"cradle": index, "at": offset, "node": shown, "full": false, "craft": 0})
 
 
-## Whether craft for lane `index` stand beside it at all, and whether one does now.
+## Whether craft for lane `index` stand beside it at all.
 func has_places(index: int) -> bool:
 	return not cradles.stands[index].is_empty()
 
 
+## Whether a craft stands beside lane `index` now, ready to launch: one still on its way to its place does not count.
 func has_craft(index: int) -> bool:
-	return full_at(index) > 0
+	return _places.any(func(p: Dictionary) -> bool: return int(p["cradle"]) == index and bool(p["full"]))
 
 
 ## Craft that stand beside lane `index`, or are on their way there.
@@ -93,10 +94,12 @@ func put(craft: int) -> void:
 
 
 ## As many places are full as `aboard` has craft of each type (type -> count). `held` are the craft in the dock's hands: a place kept for
-## any other is given up.
+## any other is given up. A lost lane's places stay empty.
 func match_stock(aboard: Dictionary, held: Dictionary) -> void:
 	var left: Dictionary = aboard.duplicate()
 	for place: Dictionary in _places:
+		if _is_lost(place):
+			_show(place, false)
 		if int(place["craft"]) != 0 and not held.has(int(place["craft"])):
 			place["craft"] = 0
 		if bool(place["full"]):
@@ -105,9 +108,13 @@ func match_stock(aboard: Dictionary, held: Dictionary) -> void:
 			if int(left[type]) < 0:
 				_show(place, false)
 	for place: Dictionary in _places:
-		if not bool(place["full"]) and int(place["craft"]) == 0 and int(left.get(_type_of(place), 0)) > 0:
+		if not _is_lost(place) and not bool(place["full"]) and int(place["craft"]) == 0 and int(left.get(_type_of(place), 0)) > 0:
 			left[_type_of(place)] = int(left[_type_of(place)]) - 1
 			_show(place, true)
+
+
+func _is_lost(place: Dictionary) -> bool:
+	return cradles.states[int(place["cradle"])] == CarrierCradles.State.LOST
 
 
 func _type_of(place: Dictionary) -> StringName:

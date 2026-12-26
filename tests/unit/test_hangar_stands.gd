@@ -48,7 +48,9 @@ func test_a_launch_empties_a_place_and_a_landing_fills_one() -> void:
 	assert_eq(stands.take(0), Vector3.ZERO, "nothing left there")
 	assert_eq(stands.keep(0, 77), Vector3(21.0, -1.0, 0.0), "an empty place for one coming home")
 	assert_eq([stands.count(), stands.full_at(0)], [2, 1], "kept, not yet filled")
+	assert_false(stands.has_craft(0), "one still flying in cannot launch")
 	stands.put(77)
+	assert_true(stands.has_craft(0), "once it stands there it can")
 	assert_eq(stands.count(), 3)
 	assert_eq(stands.get_children().filter(func(n: Node) -> bool: return (n as Node3D).visible).size(), 3, "as many as are seen")
 
@@ -64,6 +66,27 @@ func test_the_places_follow_the_stock() -> void:
 	stands.match_stock({FURY: 1}, {})
 	assert_eq(stands.full_at(1), 0, "a place kept for a craft that never came is given up")
 	assert_null(HangarStands.make(BayBerths.of({"bays": [BAY.merged({"berth_stands": [[], [], []]}, true)]}, HangarRules.DEFAULTS)))
+
+
+func test_a_lost_lane_takes_only_its_own_craft_along() -> void:
+	var cradles: CarrierCradles = _cradles()
+	cradles.sections = PackedStringArray(["port", "starboard", "starboard"])
+	var bays: HangarBays = autofree(HangarBays.new())
+	bays.setup(cradles)
+	bays.build_bays(cradles)
+	bays.stock = {FURY: 4}
+	bays.match_stands()
+	bays.on_section_changed("port", CapitalSection.State.DESTROYED)
+	assert_eq([cradles.states[0], cradles.states[1]], [CarrierCradles.State.LOST, CarrierCradles.State.FREE] as Array[int])
+	assert_true(bays.stands.visible, "the other lane's craft are still seen")
+	assert_eq([bays.stands.full_at(0), bays.stands.full_at(1)], [0, 2])
+	assert_eq(bays.stands.get_children().filter(func(n: Node) -> bool: return (n as Node3D).visible).size(), 2, "only the lost lane's are gone")
+	bays.stands.take(1)
+	bays.match_stands()
+	assert_eq([bays.stands.full_at(0), bays.stands.full_at(1)], [0, 2], "the rest of the stock comes to the lane that is left")
+	cradles.mend()
+	bays.match_stands()
+	assert_eq(bays.stands.count(), 4, "whole again, both are used")
 
 
 func test_the_light_under_the_roof_ahead_of_the_door_is_the_halls() -> void:
