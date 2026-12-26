@@ -6,7 +6,8 @@ extends Node3D
 ##
 ## Arriving (`begin_arrival`): the ship waits on the funnel's base, not there yet for anybody (`VortexCover`), through its vortex's opening flash, then
 ## comes out at the black ring in a white flash of its own, shrunk to the ring, and bursts straight out to its place in the mouth, growing back to its whole
-## size by the mouth. It keeps that speed until its stern is out too, then slows down smoothly (`JumpPassageRules`), so nobody behind it catches up with it in
+## size by the mouth. It keeps that speed until its stern is out too, then normal space takes the speed from it, the most at once and ever less (`JumpPassageRules`), with
+## no engine at work and none of its pilot's or helm's orders flown (`brings_out`); so nobody behind it catches up with it in
 ## the funnel, and is let go. Departing (`begin_departure`, from the moment it crosses the mouth): it is carried down the funnel and in to its axis,
 ## shrinking, and when its nose touches the base it vanishes in a white flash in the middle of the ring and its opener is told. In between
 ## it is an ordinary ship, scaled: targetable, hittable and colliding, except with the other ships in the same funnel (they start together at the ring). An AI
@@ -222,10 +223,27 @@ func emerges_in_s(body: Node) -> float:
 	return maxf(VortexTransit.emerge_age_s(vortex.timing.lead_s) + p.after_s - vortex.age_s, 0.0) if is_instance_valid(vortex) else INF
 
 
+## Seconds until normal space takes hold of `body`, its stern out of the mouth, once it has come out of the ring (0 from then on; INF
+## before, and in no arrival).
+func clears_in_s(body: Node) -> float:
+	var p: VortexPassage = _by_body.get(body)
+	if p == null or p.kind != VortexPassage.Kind.ARRIVAL or not p.emerged:
+		return INF
+	if p.clear_s >= 0.0 or not is_instance_valid(p.vortex):
+		return 0.0
+	return maxf((p.vortex.true_frame().affine_inverse() * p.body.global_position).z + p.vortex.run_out_m, 0.0) / maxf(p.speed_mps, 1.0)
+
+
 ## Whether a funnel of `world`'s carries `body` now.
 static func carries(world: Node, body: Node) -> bool:
 	var transits: VortexTransits = of(world)
 	return transits != null and transits.is_passing(body)
+
+
+## Whether `body` comes out of a vortex, from its wait for the ring until it has slowed down: the passage moves it, so nothing it has may.
+func brings_out(body: Node) -> bool:
+	var p: VortexPassage = _by_body.get(body)
+	return p != null and p.kind == VortexPassage.Kind.ARRIVAL
 
 
 ## Whether `body` has come out of an arrival's ring (false while it waits "in hyperspace" for its vortex, or is in no funnel).
@@ -472,9 +490,13 @@ func _close_up(delta: float) -> void:
 			pairs[k + 1].across -= apart
 
 
-# Its stern is out of the mouth: the funnel need not wait for it any more, and it slows down.
+# Its stern is out of the mouth: the funnel need not wait for it any more, and normal space takes its speed. Its engines have no part in
+# that, so none glows any more than on a ship that coasts.
 func _come_clear(p: VortexPassage) -> void:
 	p.clear_s = 0.0
+	var plumes: ThrusterVisuals = ThrusterVisuals.of(p.body)
+	if plumes != null:
+		plumes.main_glow_floor = 0.0
 	p.scaler.apply(1.0)
 	p.vortex.passing = maxi(p.vortex.passing - 1, 0)
 	_slow_down(p, 0.0)
@@ -486,7 +508,7 @@ func _slow_down(p: VortexPassage, delta: float) -> void:
 	p.body.linear_velocity = _rest() + JumpPassageRules.leaving_velocity(p.out, p.exit_velocity_rel, p.clear_s, p.speed_mps)
 	if p.stern_first:
 		p.body.angular_velocity = Vector3.ZERO
-	if p.clear_s >= JumpPassageRules.BRAKE_S:
+	if p.clear_s >= JumpPassageRules.SLOW_S:
 		arrivals_done += 1
 		if is_instance_valid(p.vortex):
 			p.vortex.came_out(p.body)

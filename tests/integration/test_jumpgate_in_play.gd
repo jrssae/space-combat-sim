@@ -80,6 +80,7 @@ func test_the_player_jumps_out_and_comes_back_through_the_blue_vortex() -> void:
 	var transits: VortexTransits = VortexTransits.attach(main.world)
 	var clearing_ticks: int = 0
 	var glow_coming: float = 0.0  # its brightest main nozzle on the way out, where it coasts
+	var glow_slowing: float = -1.0  # and once normal space takes its speed, a moment for the light to go out
 	var shot_on: CinematicShot = null
 	var shot_from: int = 0  # the tick the take on screen began
 	var last_take_ticks: int = -1  # how long the take on screen when control came back had played
@@ -99,6 +100,9 @@ func test_the_player_jumps_out_and_comes_back_through_the_blue_vortex() -> void:
 			clearing_ticks += 1
 			shrank_coming = minf(shrank_coming, transits.scale_of(main.ship))
 			glow_coming = maxf(glow_coming, ThrusterVisuals.of(main.ship).glow_level(0))
+			var passage: VortexPassage = transits._by_body.get(main.ship)
+			if passage != null and passage.clear_s > 0.6:
+				glow_slowing = maxf(glow_slowing, ThrusterVisuals.of(main.ship).glow_level(0))
 			if clearing_ticks == 1:
 				came_back_blue = gate.vortex.is_open_for(JumpVortex.Direction.ARRIVAL)
 				assert_gt(gate.local_of(main.ship.global_position).z, gate.fit.depth_m * 0.9,
@@ -125,6 +129,7 @@ func test_the_player_jumps_out_and_comes_back_through_the_blue_vortex() -> void:
 	assert_lt(shrank_coming, 0.5, "and came out shrunk, growing")
 	assert_eq(transits.scale_of(main.ship), 1.0, "whole at the end")
 	assert_gt(glow_coming, 0.9 * GateJump.ENGINE_GLOW_FLOOR, "its engines glow as it coasts out")
+	assert_between(glow_slowing, 0.0, 0.01, "dark while it slows down: no engine does that")
 	assert_eq(ThrusterVisuals.of(main.ship).main_glow_floor, 0.0, "until it is out")
 	assert_eq(gate.departed, 1)
 	assert_eq(gate.arrived, 1)

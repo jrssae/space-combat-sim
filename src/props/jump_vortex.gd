@@ -339,7 +339,7 @@ func hold_by(ship: Node3D, range_m: float) -> void:
 
 ## How far past the mouth `ship` gets out of its own point before its drive gives out, m.
 static func flown_on_m(ship: Node3D) -> float:
-	return JumpPassageRules.brake_m() + JumpPassageRules.SETTLE_MPS * JumpRun.hold_most_s(ship)
+	return JumpPassageRules.slow_m() + JumpPassageRules.SETTLE_MPS * JumpRun.hold_most_s(ship)
 
 
 ## How much longer it takes ships in behind its opener, s: its hold, or `VortexTiming.POINT_AFTER_S` after its opener went through

@@ -141,10 +141,15 @@ func _physics_process(delta: float) -> void:
 	var vectors: PackedVector3Array = helm[1]
 	var flags: PackedByteArray = helm[2]
 	var velocities: PackedVector3Array = helm[3]
+	var transits: VortexTransits = VortexTransits.of(get_parent())
+	var arriving: bool = transits != null and transits.count() > 0
 	for row: int in flown.size():
 		var ship: CapitalShip = flown[row]
 		ship.cruise_velocity = velocities[row]
-		if ship.needs_hulk_command():
+		if arriving and transits.brings_out(ship):  # its passage moves it: no order of its helm or its pilot lights an engine
+			FlightBatch.pack_command(FlightCommand.new(), Vector3.ZERO, false, true, scalars, vectors, flags, row)
+			ship.cruise_velocity = ship.linear_velocity
+		elif ship.needs_hulk_command():
 			var shaped: FlightCommand = ship.hulk_command(_unpack(scalars, vectors, flags, row))
 			FlightBatch.pack_command(shaped, Vector3.ZERO, ship.flight_assist(), FlightModel.Drive.FULL, scalars, vectors, flags, row)
 		elif ship.pilot != null and ship.in_shock:

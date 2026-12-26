@@ -10,7 +10,7 @@ extends RefCounted
 ## of black; hyperspace goes here),
 ## `HOLD` (M8-T17: only while following wingmen are still on their way in: the vortex is held open for them, the camera outside on
 ## the gate, no black; then the black as usual), `ARRIVING` (the arrival side opens on the gate's pylon glow; the gate brings the ship out of its ring, bursting
-## out), `CLEARING` (the ship flies out of the funnel, clear of the mouth, and slows down there), then `IDLE` with the controls
+## out), `CLEARING` (the ship flies out of the funnel, clear of the mouth, and loses its speed there), then `IDLE` with the controls
 ## back. Losing the ship, or a stage that takes too long, ends it early (`ended_why`). The screen shows no flash of its own: the
 ## flash is the ring's, in the world.
 

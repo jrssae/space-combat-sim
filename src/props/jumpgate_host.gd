@@ -521,7 +521,7 @@ func _place_player() -> void:
 	ship.reset_physics_interpolation()
 	jump_gate.bring_through(body, true, true)
 	wing_jump.bring_out()
-	# Lit as it comes out, so it reads against the vortex (M8-T29): running lights on, the mains glowing while it coasts.
+	# Lit as it comes out, so it reads against the vortex (M8-T29): running lights on, the mains glowing till it is out.
 	_lights_before = ship.running_lights
 	ship.running_lights = true
 	var plumes: ThrusterVisuals = ThrusterVisuals.of(ship)

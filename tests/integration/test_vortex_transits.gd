@@ -118,7 +118,7 @@ func test_a_ship_comes_out_of_a_point_shrunk_and_grows_to_its_whole_size_at_the_
 		assert_true(depths[i] <= depths[i - 1] + 1e-3, "and only comes out")
 	assert_eq(transits.scale_of(raider.ship), 1.0)
 	assert_eq(raider.damageable.hull_scale, 1.0, "its hit volumes are whole")
-	assert_almost_eq(_local(point).z, -raider.ship.bounding_radius() - JumpPassageRules.brake_m(), 15.0, "where it has slowed down")
+	assert_almost_eq(_local(point).z, -raider.ship.bounding_radius() - JumpPassageRules.slow_m(), 15.0, "where it has slowed down")
 	assert_lt(raider.ship.linear_velocity.distance_to(exit_velocity.normalized() * JumpPassageRules.SETTLE_MPS), 1.0, "flying on slowly")
 	assert_eq(brain.thinks, 0, "its pilot did not fly it through the funnel")
 	assert_false(raider.driver.in_passage, "and has it back")

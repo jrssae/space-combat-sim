@@ -1,5 +1,5 @@
 extends GutTest
-## The numbers of the way out of a jump vortex (`JumpPassageRules`): the speed out, the braking after it, and the hull too long for the
+## The numbers of the way out of a jump vortex (`JumpPassageRules`): the speed out, how it is lost, and the hull too long for the
 ## time its drive has.
 
 
@@ -11,18 +11,32 @@ func test_a_ship_comes_out_at_the_exit_speed_and_a_hull_too_long_for_it_faster()
 	assert_almost_eq(12500.0 / fast, 28.0 - JumpPassageRules.SPARE_S, 0.01, "clear just before the drive gives out")
 
 
-func test_it_brakes_smoothly_to_its_settled_speed() -> void:
+func test_normal_space_takes_the_speed_most_at_the_mouth_and_then_ever_less() -> void:
 	var out := Vector3(0.0, 0.0, -1.0)
 	var settle: Vector3 = out * JumpPassageRules.SETTLE_MPS
 	var was: float = JumpPassageRules.EXIT_MPS
 	assert_almost_eq(JumpPassageRules.leaving_velocity(out, settle, 0.0).length(), was, 0.01)
 	var way: float = 0.0
+	var lost: float = INF
+	var tick: float = JumpPassageRules.SLOW_S / 180.0
 	for k: int in 180:
-		var now: float = JumpPassageRules.leaving_velocity(out, settle, (k + 1) * JumpPassageRules.BRAKE_S / 180.0).length()
+		var now: float = JumpPassageRules.leaving_velocity(out, settle, (k + 1) * tick).length()
 		assert_lte(now, was + 0.01, "it only slows")
-		assert_lt(was - now, 3.0, "with no jerk")
-		way += 0.5 * (was + now) * JumpPassageRules.BRAKE_S / 180.0
+		assert_lte(was - now, lost + 0.001, "never more than a moment before")
+		lost = was - now
+		way += 0.5 * (was + now) * tick
+		if k % 30 == 0:
+			assert_almost_eq(JumpPassageRules.slow_m(JumpPassageRules.SETTLE_MPS, (k + 1) * tick), way, 1.0, "as far as the rule says")
 		was = now
+	assert_lt(lost, 0.01, "it eases into its cruise")
 	assert_almost_eq(was, JumpPassageRules.SETTLE_MPS, 0.01)
-	assert_almost_eq(way, JumpPassageRules.brake_m(), 1.0, "as far as the rule says")
+	assert_almost_eq(way, JumpPassageRules.slow_m(), 1.0)
+	var half: float = JumpPassageRules.leaving_velocity(out, settle, 0.25 * JumpPassageRules.SLOW_S).length()
+	assert_lt(half, 0.5 * (JumpPassageRules.EXIT_MPS + JumpPassageRules.SETTLE_MPS), "more than half of it in the first quarter of the time")
 	assert_almost_eq(JumpPassageRules.leaving_velocity(out, settle, 0.0, 480.0).length(), 480.0, 0.01, "from the faster exit too")
+
+
+func test_the_way_out_runs_on_from_the_funnel_into_the_slowing() -> void:
+	assert_almost_eq(JumpPassageRules.way_m(2.0, 1200.0), 600.0, 0.01, "in the funnel at full speed")
+	assert_almost_eq(JumpPassageRules.way_m(4.0, 1200.0), 1200.0, 0.01)
+	assert_almost_eq(JumpPassageRules.way_m(JumpPassageRules.way_out_s(1190.0, 10.0), 1200.0), 1200.0 + JumpPassageRules.slow_m(), 0.01)

@@ -45,7 +45,10 @@ Part of [World and long-term architecture](../world.md): §19.14 to §19.16. The
   and never past the wall on the way. Ships side by side are settled together every tick, each pair giving way half and half, so they close up round the middle with 1.15 times the
   room their hulls need. A ship flown in at its own pace goes no faster than those ahead of it in the same funnel. `test_vortex_center`.
 - **The way out** (`JumpPassageRules`, `data/jump/passage.json`; gates and own points alike). A ship comes out of the ring at 300 m/s (more only for a hull kilometers long, which would not be clear before the drive gives out: `exit_mps`) and keeps that until its stern is out of the
-  mouth, then slows down smoothly over 3 s to 60 m/s; its passage ends there and its pilot has it back. The speed is the passage's own motion, not damping. All ships of one opening keep
+  mouth, then passes into normal space, which takes the speed from it: down to 60 m/s over 4.5 s and 540 m, the most of it at once and ever less after (the cube of the time left:
+  half is gone within a second, `leaving_velocity`, `slow_m`). Its passage ends there and its pilot has it back. The speed is the passage's own motion, not damping, and no engine has a part in it:
+  while the passage brings a ship out (`VortexTransits.brings_out`) its flight step gets an empty command, whatever its pilot, its helm or the player asks for, so no drive, retro or thruster works, shows or
+  sounds, no reaction mass goes, and the mains' glow on a gate's way out (`main_glow_floor`) ends at the mouth. `test_vortex_slowing`. All ships of one opening keep
   300 m/s until the longest of them is clear (`JumpVortex.run_out_m`), so ships in rows fly the same way one after the other and keep their distance. A fleet's warships slow to the speed
   their places ask for instead (`planned`), and its mouths lie that much further back (`FleetShare.out_m`). The opener's hold range is longer by the way out. `test_vortex_way_out`.
 - **Not there yet** (`VortexCover`). Until its vortex lets it out of the ring, an arriving ship is out of play for everybody: sheltered in the core as a ship inside a station is (no radar, aim,

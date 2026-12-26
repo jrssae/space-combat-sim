@@ -92,6 +92,8 @@ func take_hold(waits: bool) -> void:
 		driver.in_passage = true
 		if driver.combatant != null:
 			driver.combatant.apply_commands(FlightCommand.new(), CombatCommand.new())
+	if kind == Kind.ARRIVAL and body is Ship:
+		(body as Ship).set_flight_command(FlightCommand.new())  # what its pilot asked for last burns no more
 	if waits:
 		VortexCover.hide(body)
 

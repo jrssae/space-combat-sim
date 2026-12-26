@@ -200,7 +200,7 @@ func test_control_returns_once_the_ship_has_slowed_down() -> void:
 	var done_at: float = -1.0
 	while t < 20.0 and done_at < 0.0:
 		t += DT
-		var clear_s: float = t - (planned_s - JumpPassageRules.BRAKE_S)
+		var clear_s: float = t - (planned_s - JumpPassageRules.SLOW_S)
 		z -= JumpPassageRules.leaving_velocity(Vector3.FORWARD, Vector3.FORWARD * JumpPassageRules.SETTLE_MPS, clear_s).length() * DT
 		jump.carried = t < planned_s
 		if jump.step(DT, Vector3(0.0, 0.0, z), DEPARTURE, true, false, false, 0.0).has(GateJump.EV_DONE):

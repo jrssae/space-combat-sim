@@ -1,8 +1,8 @@
 {
-  "_comment": "How ships pass a jump vortex, by a gate and by a ship's own point alike (JumpPassageRules). A ship comes out of the ring at exit_mps and keeps that until the whole hull is clear of the mouth, then slows smoothly to settle_mps over brake_s. A ship's drive spends open_cost of its full charge as its point opens; holding the point drains the rest evenly until the drive's hold is over (capitals.json, jump_hold_s), and it recharges only once the point has closed. behind_alpha: how solid the funnel is for a pilot whose camera still looks at the ship through it, and rim_alpha the same for the band round its mouth, so the pilot sees where the way out ends.",
+  "_comment": "How ships pass a jump vortex, by a gate and by a ship's own point alike (JumpPassageRules). A ship comes out of the ring at exit_mps and keeps that until the whole hull is clear of the mouth, then loses speed to settle_mps over slow_s because it passes into normal space: no engine does it. It loses the most as it leaves the mouth and ever less after (the cube of the time left). A ship's drive spends open_cost of its full charge as its point opens; holding the point drains the rest evenly until the drive's hold is over (capitals.json, jump_hold_s), and it recharges only once the point has closed. behind_alpha: how solid the funnel is for a pilot whose camera still looks at the ship through it, and rim_alpha the same for the band round its mouth, so the pilot sees where the way out ends.",
   "exit_mps": 300.0,
   "settle_mps": 60.0,
-  "brake_s": 3.0,
+  "slow_s": 4.5,
   "open_cost": 0.6,
   "behind_alpha": 0.3,
   "rim_alpha": 0.75
