@@ -23,6 +23,14 @@ static func focus_entries() -> Dictionary:
 	return {"emitters": emitters, "meeting_point": {"name": "meeting", "position": [0.0, 0.0, -150.0]}}
 
 
+## Forgets the cruiser's meshes `MeshAssets` keeps by file, so the two paints stay in the tests that ask for them. Such a test calls it
+## before and after itself.
+static func forget_meshes() -> void:
+	for key: Variant in MeshAssets._cache.keys():
+		if String(key).begins_with(ShipSpec.ASSET_ROOT.path_join(ASSET) + "/"):
+			MeshAssets._cache.erase(key)
+
+
 static func make(p_entries: Dictionary = focus_entries()) -> ShipSpec:
 	var out: ShipSpec = (load("res://tests/fixtures/posed_hull.gd") as GDScript).new()
 	var plain: ShipSpec = load("res://assets/ships/capital_test_cruiser.tres")
