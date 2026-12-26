@@ -30,6 +30,9 @@ here when a build or a review finds one.
   ship by hand and films every frame. With `plan=sun off=space` it holds the ship still and leads the sun round it, which shows what
   every maneuver does, as the chase camera is fixed to the ship (`FLASH_ROUND="240 220"` sets the circle). `tools/refview/flashes.py`
   lists what is bright for a few frames only; the cure is in `architecture/performance/sky-and-upscaling.md`, "White flashes on distant hulls".
+- **Engines that blink.** `flash_probe.sh` with `plan=thrust` flies turns, taps and reversals under thrust and notes for every frame the thrust the
+  flight step gives and the level each engine shows; `film=0` keeps the numbers only and needs no GPU. In play, the console's
+  `thrustlog` saves the last 15 s of the same numbers right after a flash was seen.
 - **Unaccounted memory.** A black emissive map bound for 10.7 MB; band maps missing from the manifest budget.
 - **Badly framed close-ups.** Edge-on slabs and recesses where the plates should show.
 - **Slow hull tests.** 19 minutes on CI, past the shard limit, until the hull was built once a module.
