@@ -25,6 +25,22 @@ func _stray(local: Vector3) -> Ship:
 	return ship
 
 
+func test_a_ship_on_its_way_in_goes_round_one_that_strayed_there() -> void:
+	await _scene()
+	var first: Ship = _freighter("first", Vector3(0.0, 0.0, -3280.0), 110.0, &"skylark_transport")  # a heavy hull could not dodge in time
+	await _fly(2.0)
+	assert_eq((gate.traffic.rules as GateTraffic).line.turn.label, "first", "it has the way")
+	var stray: Ship = _stray(gate.local_of(first.global_position) + Vector3(0.0, 0.0, 1500.0))
+	await _fly(60.0, func() -> bool: return crossed.has("first") or not lost.is_empty())
+	gut.p("least room %.0f m (%s)" % [least_m, least_who])
+	assert_eq(lost.size(), 0, str(lost))
+	assert_gt(least_m, 0.0, "they never touch: %s" % least_who)
+	stray.freeze = false
+	stray.reset_to(Transform3D(stray.global_basis, gate.global_transform * Vector3(4000.0, 0.0, -4000.0)))
+	await _fly(120.0, func() -> bool: return crossed.has("first"))
+	assert_true(crossed.has("first"), "and it still gets in")
+
+
 func test_a_ship_bound_for_the_station_never_comes_back_to_the_gate() -> void:
 	await _scene()
 	assert_eq(main.traffic.dock(&"skylark_transport"), "")

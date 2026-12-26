@@ -14,6 +14,7 @@ use crate::capital_brain::{self, CapitalJob};
 use crate::keep_out::KeepOut;
 use crate::lane_run;
 use crate::kernels::contact::{self, Grid, Query, Work as QueryWork};
+use crate::kernels::pilot;
 use crate::row_commands::{CMD_LEN, EVENT_ENTER, EVENT_FIRE, EVENT_SELECT, EVENT_SETTLE};
 use crate::row_commands::{CommandMap, IdMap, IdSet, RowCommand};
 use crate::rows::{Bolts, FLAG_HULK, FLAG_TIER, Rows};
@@ -521,15 +522,22 @@ fn think_item(shared: &Shared, item: &mut Item, worker: &mut Worker) {
     // its brain does not think meanwhile (as in a vortex's funnel), so it decides afresh once it is let go.
     let order = shared.lanes.iter().find(|o| o.body_id == brain.ship.own_body_id);
     let mut result = if let Some(order) = order {
+        let (rows, cap) = (shared.rows, &brain.ship.capability);
+        let ship = pilot::Ship {
+            position: rows.positions[own_row],
+            velocity: rows.velocities[own_row],
+            radius: brain.ship.radius,
+            a_retro: cap.a_retro,
+            rate_max_x: f64::from(cap.rate_max.x),
+            rate_max_y: f64::from(cap.rate_max.y),
+            a_rcs_x: cap.a_rcs_x,
+            a_rcs_y: cap.a_rcs_y,
+            tie_hash: brain.ship.tie_hash,
+        };
+        let clear =
+            |wish: Vector3| lane_run::keep_clear(rows, &shared.field.ship_rows, own_row, &ship, &mut scratch.contacts, wish);
         brain_behaviours::Output {
-            flight: lane_run::order_command(
-                order,
-                shared.origin,
-                shared.rows.positions[own_row],
-                shared.rows.velocities[own_row],
-                &shared.rows.bases[own_row],
-                &brain.ship.capability,
-            ),
+            flight: lane_run::order_command(order, shared.origin, ship.position, ship.velocity, &rows.bases[own_row], cap, clear),
             fire: false,
         }
     } else {

@@ -135,15 +135,77 @@ fn an_order_unpacks_and_runs_its_lane_in_the_gate_frame() {
     assert!(o.run && o.lane.latched && o.lane.open_in_s == f64::INFINITY);
     let c = cap(23.0, 1.2);
     let nose_x = Basis::from_cols(Vector3::new(0.0, 0.0, -1.0), Vector3::new(0.0, 1.0, 0.0), Vector3::new(-1.0, 0.0, 0.0));
-    let cmd = order_command(o, [0.0; 3], Vector3::new(-1000.0, 0.0, 0.0), Vector3::ZERO, &nose_x, &c);
+    let cmd = order_command(o, [0.0; 3], Vector3::new(-1000.0, 0.0, 0.0), Vector3::ZERO, &nose_x, &c, |wish| wish);
     assert!(cmd.main_left > 0.0, "nose on the axis, shut vortex 2 km out: it creeps in on its mains ({cmd:?})");
     assert!(cmd.rot.length() < 1e-3, "already facing through");
     // The same ship, held at a point 3 km behind it.
     let mut held = *o;
     held.run = false;
     held.hold_at = [-4000.0, 0.0, 0.0];
-    let back = order_command(&held, [0.0; 3], Vector3::new(-1000.0, 0.0, 0.0), Vector3::ZERO, &nose_x, &c);
+    let back = order_command(&held, [0.0; 3], Vector3::new(-1000.0, 0.0, 0.0), Vector3::ZERO, &nose_x, &c, |wish| wish);
     assert!(back.rot.length() > 0.1, "it turns for its waiting point behind it");
     // A shorter or missing pack gives no order rather than a wrong one.
     assert!(unpack(&f[..ORDER_FLOATS - 1], &[42]).is_empty());
+}
+
+#[test]
+fn a_ship_on_an_order_goes_round_one_standing_in_its_way_and_a_paced_one_keeps_its_line() {
+    // At 80 m/s, bound for a point behind a ship at rest 300 m ahead of it.
+    let c = cap(23.0, 1.2);
+    let (at, moving) = (Vector3::ZERO, Vector3::new(0.0, 0.0, -80.0));
+    let mut rows = Rows {
+        ids: vec![1, 2],
+        positions: vec![at, Vector3::new(5.0, 0.0, -300.0)],
+        velocities: vec![moving, Vector3::ZERO],
+        radii: vec![50.0; 2],
+        is_static: vec![false; 2],
+        ..Rows::default()
+    };
+    let ship = pilot::Ship {
+        position: at,
+        velocity: moving,
+        radius: 50.0,
+        a_retro: c.a_retro,
+        rate_max_x: 1.2,
+        rate_max_y: 1.2,
+        a_rcs_x: c.a_rcs_x,
+        a_rcs_y: c.a_rcs_y,
+        tie_hash: 7,
+    };
+    let mut near = Vec::new();
+    let straight = Vector3::new(0.0, 0.0, -120.0);
+    let round = keep_clear(&rows, &[0, 1], 0, &ship, &mut near, straight);
+    assert!(round.x < -20.0, "aside, away from it ({round:?})");
+    assert_eq!(near, vec![1], "itself is not in its way");
+    rows.positions[1] = Vector3::new(400.0, 0.0, -300.0);
+    assert_eq!(keep_clear(&rows, &[0, 1], 0, &ship, &mut near, straight), straight, "one beside its way is left alone");
+
+    let mut f = vec![0.0; ORDER_FLOATS];
+    f[3] = -1500.0;
+    f[4..13].copy_from_slice(&[-1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, -1.0]);
+    f[16] = 1198.0;
+    f[17] = 753.9;
+    f[20] = 80.0;
+    f[22] = 8.0;
+    f[25] = -1500.0;
+    let mut order = unpack(&f, &[1])[0];
+    let aside = |wish: Vector3| add(wish, Vector3::new(-40.0, 0.0, 0.0));
+    let fly = |o: &Order, turned: bool| {
+        if turned {
+            order_command(o, [0.0; 3], at, moving, &Basis::IDENTITY, &c, aside)
+        } else {
+            order_command(o, [0.0; 3], at, moving, &Basis::IDENTITY, &c, |wish| wish)
+        }
+    };
+    assert!(fly(&order, true).strafe_x < fly(&order, false).strafe_x, "held: it pushes aside");
+    order.run = true;
+    assert!(fly(&order, true).strafe_x != fly(&order, false).strafe_x, "on its run-in too");
+    // Already some way off the axis it goes on outward round one lying on it, and is not pulled back across its bow.
+    rows.positions[1] = Vector3::new(0.0, 0.0, -600.0);
+    let off = pilot::Ship { position: Vector3::new(60.0, 0.0, 0.0), ..ship };
+    let clear = |wish: Vector3| keep_clear(&rows, &[0, 1], 0, &off, &mut near, wish);
+    let cmd = order_command(&order, [0.0; 3], off.position, moving, &Basis::IDENTITY, &c, clear);
+    assert!(cmd.strafe_x > 0.0, "outward ({})", cmd.strafe_x);
+    order.lane.paced = true;
+    assert_eq!(fly(&order, true).strafe_x, fly(&order, false).strafe_x, "paced to its leader it keeps its line");
 }

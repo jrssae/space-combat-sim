@@ -238,6 +238,8 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
     1.5 km in front of the plane, far enough from every other place, hull, and way in for both hulls' reach, and where possible reached
     without meeting anybody. AI pilots fly there on their lane order (`lane_run::hold`, no faster than they can stop, their turn counted),
     capitals, liners, and fleeing carriers on their helm by the gate, the player's ship by `GatePlayerLine`.
+  - *Small ships keep off each other.* A ship on a lane order dodges the others as its own pilot would (`lane_run::keep_clear`, the same `avoid` kernel, big hulls left
+    out): on its way to its place, while it lines up, and on its run-in; only one paced to its leader keeps its line.
   - *Giving it up.* A ship that misses, or takes longer than 120 s and its distance at 30 m/s, goes to the back of the line, without the
     rest of its group, and round the outside of the arms.
   - *Big ships* keep a lane of their own, clear of the small ships' (`BigLane`, in the gate's frame): warships 2.4 km above the axis, liners 1.5 km below it (or

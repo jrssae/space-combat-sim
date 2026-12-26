@@ -81,7 +81,7 @@ const GRID_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vec
 ## (`turret_rows.rs`) and the capitals' kernel (`capital_intercepts.rs`) both call it.
 ## The lane run into a jump gate's mouth (M10-T115): the brains' job flies a lined-up ship with it; its shell is `ScsLaneRun`.
 const LANE_RUN_FILE: String = "res://native/src/lane_run.rs"
-const LANE_RUN_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::brain_maths::", "use crate::v3::"]
+const LANE_RUN_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::brain_maths::", "use crate::kernels::pilot;", "use crate::rows::Rows;", "use crate::v3::"]
 const LANE_RUN_USERS: Array[String] = ["res://native/src/lane_run_rows.rs", "res://native/src/brain_step.rs"]
 const INTERCEPT_KERNEL_FILE: String = "res://native/src/intercept_kernels.rs"
 const INTERCEPT_KERNEL_USE_ALLOWED: Array[String] = ["use std::collections::", "use godot::builtin::{Basis, Vector3};",
