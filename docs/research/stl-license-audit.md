@@ -31,7 +31,7 @@ unknown have a candidate page whose license the archive does not show (marked "p
 | `Brakiri_Falkosi_fighter.STL` | brakiri_falkosi | fighter | thing:4289955 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
 | `Centari_Sentri_Fighter.stl` | centauri_sentri | fighter | thing:4163809 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | Built from the model itself since M10-T38 |
 | `Centauri_Brezebel_Transport.stl` | centauri_brezebel | civilian | thing:4264727 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
-| `Centauri_Primus_1586m.stl` | centauri_primus | capital | none found (a mirror lists a Thingiverse "Centauri Primus Battleship"; uploader and license not shown) |  | unknown | unknown |  |
+| `Centauri_Primus_1586m.stl` | centauri_primus | capital | thing:4300519 | Badhaircut55 | CC BY-NC-SA | yes | Settled; row in `docs/third-party.md` |
 | `Centauri_Primus_w_mass_driver.stl` | centauri_primus | capital | as above |  | unknown | unknown |  |
 | `Centauri_Shuttle.stl` | centauri_shuttle | civilian | thing:4262685 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
 | `Centauri_Station.stl` | (centauri_station, planned M43) | station | none found |  | unknown | unknown |  |
@@ -70,22 +70,22 @@ unknown have a candidate page whose license the archive does not show (marked "p
 | `EA_Skylark_transport.stl` | skylark_transport | civilian | thing:4269275 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
 | `EA_STARFURY_fighter.stl` | starfury_aurora | fighter | thing:12730 "Babylon 5 - Starfury" | SevensThree | CC BY-SA [R] | yes | Author from the archived page title |
 | `EA_Thunderbolt_fighter.stl` | ea_thunderbolt | fighter | thing:3727755 | alpokemon (the maintainer, 2026-12-23) | CC BY-NC-SA 4.0 [R] | yes |  |
-| `EA-Warlock_destroyer_1992m.stl` | ea_warlock | capital | none found |  | unknown | unknown |  |
+| `EA-Warlock_destroyer_1992m.stl` | ea_warlock | capital | thing:417538 | Mike1701 | CC BY-SA | yes | Settled; row in `docs/third-party.md` |
 | `ISA Destroyer  2990m.stl` | isa_victory | capital | thing:4297684 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA; the separate gun files (`ISA_Victory_High_poly_gun*.stl`) are from the same page |
-| `ISA Whitestar 266m.stl` | isa_whitestar | capital | thing:4297684 "ISA Destroyer class White Star" | Badhaircut55 | unknown | unknown | README points here; the 2023 archive shows no license. The earlier Cults3D model forbids AI use |
+| `ISA Whitestar 266m.stl` | isa_whitestar | capital | thing:4297684 "ISA Destroyer class White Star" | Badhaircut55 | unknown | unknown | Not used: the game builds the White Star from the CC0 model by Chris Kuhn (`docs/third-party.md`) |
 | `Minbari_Flyer_diplomat_transport_40m.stl` | minbari_flyer | civilian | thing:4238760 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
 | `Minbari_Nial_22m.stl` | minbari_nial | fighter | thing:4354480 | unconfirmed | CC BY [R] | yes | Replaced as the Nial's reference by the file below |
 | `Minbari_Nial_support2.stl` | minbari_nial | fighter | thing:4220670 | Badhaircut55 (the maintainer, 2026-12-23) | CC BY-NC-SA 4.0 (maintainer, Q139) | yes | The hull is this model since M10-T114; in Git LFS |
-| `Minbari_Sharlin_cruiser_1600m.stl` | minbari_sharlin | capital | none found |  | unknown | unknown |  |
+| `Minbari_Sharlin_cruiser_1600m.stl` | minbari_sharlin | capital | thing:3784126 | Canison | CC BY | yes | Settled; row in `docs/third-party.md` |
 | `Narn_Fighter 16.8m.stl` | narn_frazi | fighter | thing:4238801 "Narn Frazi V2" | Badhaircut55 | CC BY-NC-SA 4.0 [R] (maintainer, Q146) | yes | The page credits upstream models (B5 X3 mod, a Celestia model, Hard Light); see Caveats |
-| `Narn Gquon battlecruiser 1400m.stl` | narn_gquan | capital | none found |  | unknown | unknown |  |
+| `Narn Gquon battlecruiser 1400m.stl` | narn_gquan | capital | thing:4364092 | Badhaircut55 | CC BY-NC-SA | yes | Settled; row in `docs/third-party.md` |
 | `Narn_Jadul_station.stl` | (Narn Jadul station, planned M45) | station | none found |  | unknown | unknown |  |
 | `Narn_jastat_station.stl` | (Narn Jastat station, planned M42) | station | none found |  | unknown | unknown |  |
 | `Narn_Transport.stl` | narn_transport | civilian | thing:4238805 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
 | `Rader_strike_carrier.stl` | raider_strike_carrier | capital | thing:4262544 | Badhaircut55 (T148) | CC BY-NC-SA 4.0 [R] | yes | Already in git under LFS |
 | `Raider_Fighter_16m.stl` | raider_fighter | fighter | thing:4134929 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
 | `Shadow_Fighter.stl` (Q280; replaces `Shadow_advanced_fighter_15.3m.stl`, thing:4265283) | shadow_fighter | fighter | thing:4220664 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
-| `Shadow_Battlecrab_3_sizes.stl` | shadow_battlecrab | capital | thing:40536 "Shadow Battlecrab - Babylon 5" (possible, unconfirmed) | VGer | unknown (that page: CC BY-SA 4.0 [W 2025-08-15]) | unknown | Yes if the match is confirmed |
+| `Shadow_Battlecrab_3_sizes.stl` | shadow_battlecrab | capital | thing:40536 "Shadow Battlecrab - Babylon 5" | VGer | CC BY-SA | yes | Settled; row in `docs/third-party.md` |
 | `Shadow_Scout_fighter_356m.stl` | shadow_scout | fighter | thing:4232581 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
 | `Vorlon_Destroyer-Closed_petal_position.stl` | vorlon_destroyer | capital | thing:4394171 | badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
 | `Vorlon_Destroyer (missing pedals) - 131m.stl` | vorlon_destroyer | capital | thing:4394171 | badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
