@@ -58,6 +58,20 @@ extends Resource
 @export var barrels: int = 1
 ## Those barrels fire one after the other, each every `shot_interval_s`, not all together.
 @export var barrels_in_turn: bool = false
+## How unevenly the guns of a battery fire, 0 (each on its beat) to 1: the share of its cycle a shot may come late by. The rate stays the cycle's.
+@export_range(0.0, 1.0) var uneven: float = 0.0
+## How many moments a cycle a battery of uneven guns shares, so that some shots come alone and some close together; 0: each gun has its own.
+@export_range(0, 64) var uneven_clumps: int = 0
+## The ball of light under a battery of this weapon while it fires (`BatteryFlare`): how wide it is, m (0: none), how far past the muzzles
+## it hangs, m, its color, and how far, m, and how strongly it lights the hull.
+@export var flare_m: float = 0.0
+@export var flare_drop_m: float = 0.0
+@export var flare_color: Color = Color.WHITE
+@export var flare_light_m: float = 0.0
+@export var flare_energy: float = 0.0
+## The collar round the battery that the ball turns its color: how far out its foot (level with the muzzles) and its top stand from the
+## battery's axis, and how high it is, m; zero: none.
+@export var flare_wash: Vector3 = Vector3.ZERO
 
 @export_group("Beam")
 ## M10-T12 (D12.9): 0 not a beam, 1 pulsed (one tick, `damage` on the first hull on the line), 2 sustained (on for `beam_on_s`,

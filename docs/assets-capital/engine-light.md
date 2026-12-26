@@ -20,7 +20,7 @@ The tail ends round and fades out over its length, the same on every big ship.
 
 ## A drive that glows and makes no plume
 
-A gravity drive with no tail (both Vorchans, the Avioki, the Primus, the Minbari Flyer, the Nial, the Drakh raider and carrier) keeps its light in the hull's own paint, on faces the
+A gravity drive with no tail (both Vorchans, the Avioki, the Primus, the Minbari Flyer, the Nial, the Drakh raider and carrier, the Xill) keeps its light in the hull's own paint, on faces the
 game can dim: a dim glow while the ship coasts, the paint's full light at full thrust, engine by engine, so a turn brightens the side that
 pushes and a dead engine goes out. It is one way for every hull, big or small; a new one needs no code:
 
@@ -31,6 +31,7 @@ pushes and a dead engine goes out. It is one way for every hull, big or small; a
   (no power 1.5 as on a plume), so full thrust is five times as bright.
 - **In the hardpoints** nothing new: a face follows the engine nearest to it (`engines[]`, or a small ship's main `pods[]`), four at most;
   a gravitic hull with no engine (the Drakh raider) is its own drive, and all of its light follows the ship's thrust.
+  A piece that turns takes them in its own frame: stand its engines on its axis (the Xill), or its light would change as it turns.
   A light point that is part of the glow (the Primus's bright hearts) says `drive=True` in `tip_light(...)` and follows its engine too.
 - Only light of the drive belongs on such a face: a lamp or a window there would dim with it.
 - **A light that follows the ship's beam** instead (the Stormfalcon's bulb): the same `drive=True`, and `"lit_by": "beam"` in the style's

@@ -82,9 +82,10 @@ static func materials_of(mesh: Mesh) -> Array[ShaderMaterial]:
 
 
 ## The drive's light of the hull drawn by `nodes` (its mesh or its sections, and its far meshes), whose engines stand `at` in the hull's
-## frame and which keeps `rest` of its light while it coasts; null for a hull that paints none.
-static func on(nodes: Array[MeshInstance3D], at: PackedVector3Array, rest: float) -> DriveLight:
-	var out := DriveLight.new()
+## frame and which keeps `rest` of its light while it coasts; null for a hull that paints none. A turning piece of a ship is a further
+## call, with `at` in the piece's own frame and the light so far as `with` (null: none yet).
+static func on(nodes: Array[MeshInstance3D], at: PackedVector3Array, rest: float, with: DriveLight = null) -> DriveLight:
+	var out: DriveLight = with if with != null else DriveLight.new()
 	for node: MeshInstance3D in nodes:
 		for material: ShaderMaterial in materials_of(node.mesh):
 			var places: PackedVector3Array = at.slice(0, MAX_ENGINES)

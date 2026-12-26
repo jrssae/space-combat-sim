@@ -76,7 +76,15 @@ static func _drive_light(p_ship: CapitalShip, engines: Array) -> DriveLight:
 	if p_ship.tip_lights != null and p_ship.tip_lights.has_drive():
 		p_ship.tip_lights.rest = p_ship.spec.engine_idle_glow
 		p_ship.tip_lights.set_engine_levels(PackedFloat64Array())
-	return DriveLight.on(p_ship.hull_piece.outside_nodes(), at, p_ship.spec.engine_idle_glow)
+	var out: DriveLight = DriveLight.on(p_ship.hull_piece.outside_nodes(), at, p_ship.spec.engine_idle_glow)
+	for rotor: CapitalRotor in p_ship.rotors:  # a drive ring turns: its engines stand on its axis, so its light is the same all round
+		if rotor.picture == null:  # a gun pair draws itself
+			continue
+		var in_piece := PackedVector3Array()
+		for p: Vector3 in at:
+			in_piece.append(p - rotor.pivot)
+		out = DriveLight.on(rotor.picture.outside_nodes(), in_piece, p_ship.spec.engine_idle_glow, out)
+	return out
 
 
 ## The plumes of `p_ship`, or null.

@@ -13,7 +13,7 @@ const CAPITAL_DEATHS: Dictionary[StringName, StringName] = {&"raider_strike_carr
 		&"isa_victory": &"explosion_capital", &"brakiri_avioki": &"explosion_capital",
 		&"narn_gquan": &"explosion_capital", &"ea_explorer": &"explosion_capital",
 		&"drakh_raider": &"explosion_capital", &"drazi_sunhawk": &"explosion_capital",
-		&"drazi_stormfalcon": &"explosion_capital", &"drazi_warbird": &"explosion_capital",
+		&"drazi_stormfalcon": &"explosion_capital", &"drazi_warbird": &"explosion_capital", &"vree_xill": &"explosion_capital",
 		&"shadow_battlecrab": &"explosion_capital", &"shadow_battlecrab_1500": &"explosion_capital",
 		&"shadow_battlecrab_2000": &"explosion_capital", &"shadow_scout": &"explosion_capital", &"drakh_carrier": &"explosion_capital",
 		&"vorlon_destroyer": &"explosion_capital"}
@@ -146,8 +146,8 @@ func test_every_hull_sounds_as_it_did_before_its_block() -> void:
 
 
 func test_a_hull_without_a_block_plays_the_library() -> void:
-	assert_true(ShipCatalog.data().sounds(&"vree_xill").is_empty(), "an unbuilt capital has no block yet")
-	assert_eq(HullSounds.gun(&"vree_xill", "ea_plasma_medium"), &"gun_medium")
+	assert_true(ShipCatalog.data().sounds(&"no_such_hull").is_empty(), "an unknown hull has no block")
+	assert_eq(HullSounds.gun(&"no_such_hull", "ea_plasma_medium"), &"gun_medium")
 	assert_eq(HullSounds.gun(&"", "ea_railgun"), &"gun_railgun")
 	assert_eq(HullSounds.interceptor(&"", "ea_interceptor", &"interceptor_fire"), &"interceptor_fire")
 	assert_eq(HullSounds.engine(&"", "main", &"main_burst"), &"main_burst")

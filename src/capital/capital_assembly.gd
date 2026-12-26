@@ -197,13 +197,13 @@ static func _build_rotor(ship: CapitalShip, piece_name: String, entry: Dictionar
 	rotor.visual_pivot.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # turned each frame, not each tick
 	rotor.visual_pivot.position = rotor.pivot
 	ship.add_child(rotor.visual_pivot)
-	var picture := RenderPiece.new()
-	picture.name = piece_name.to_pascal_case()
-	picture.build(ship._dir, entry)
-	picture.set_skin_variant(ship.skin_variant)
+	rotor.picture = RenderPiece.new()
+	rotor.picture.name = piece_name.to_pascal_case()
+	rotor.picture.build(ship._dir, entry)
+	rotor.picture.set_skin_variant(ship.skin_variant)
 	if rotor.runs_open:
-		InteriorLight.set_inside(picture, true)  # it runs in the hold, lit by the lamps there and not by the sun
-	rotor.visual_pivot.add_child(picture)
+		InteriorLight.set_inside(rotor.picture, true)  # it runs in the hold, lit by the lamps there and not by the sun
+	rotor.visual_pivot.add_child(rotor.picture)
 	ship.add_child(rotor)
 	ship.rotors.append(rotor)
 

@@ -17,7 +17,7 @@ whose `faction` is the row's (`docs/catalogue/ships.md` has their roles and size
 | `minbari` | Minbari Federation | minbari | `minbari_nial` | `minbari_flyer`, `minbari_sharlin` | 4 | - | raiders, shadows, drakh | - |
 | `drazi` | Drazi Freehold | drazi | `drazi_sky_serpent` | `drazi_sunhawk`, `drazi_warbird`, `drazi_stormfalcon` | 7 | `drazi_mine` | raiders, shadows, drakh | - |
 | `brakiri` | Brakiri Syndicracy | brakiri | `brakiri_falkosi` | `brakiri_bokmai`, `brakiri_avioki` | 4 | `brakiri_mine` | raiders, shadows, drakh | - |
-| `vree` | Vree | vree | - | - | 1 | - | raiders, shadows, drakh | - |
+| `vree` | Vree | vree | - | `vree_xill` | 1 | - | raiders, shadows, drakh | - |
 | `isa` | Interstellar Alliance | isa | - | `isa_whitestar`, `isa_victory` | 7 | - | raiders, shadows, drakh | - |
 | `shadows` | Shadows | shadow | `shadow_fighter` | `shadow_battlecrab`, `shadow_battlecrab_1500`, `shadow_battlecrab_2000`, `shadow_scout` | 3 | - | earth_alliance, renegades, raiders, narn, centauri, minbari, drazi, brakiri, vree, isa, vorlons | drakh |
 | `vorlons` | Vorlons | vorlon | `vorlon_fighter` | `vorlon_destroyer` | 3 | - | raiders, shadows, drakh | - |

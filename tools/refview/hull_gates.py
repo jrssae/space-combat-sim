@@ -16,6 +16,7 @@ Each takes plain triangles or ``Mesh`` parts, so any capital, station or liner c
 """
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 
@@ -306,7 +307,8 @@ def painted_engine_light(folder: Path, hardpoints: Mapping, limit: int = 8) -> d
 def drive_light(folder: Path, engines: Mapping[str, tuple[Sequence[float], float]], limit: int = 16) -> dict[str, dict[str, list[str]]]:
     """Where the glow round each of ``engines`` (name: place, radius) is painted, by mesh file, near and far: ``stuck`` lists the engines
     with light on a surface the game does not dim, ``drive`` those with light on the ``drive`` surface. Round is within
-    :data:`DRIVE_REACH` radii; a face is lit when the middle of it holds more than ``limit`` of 255."""
+    :data:`DRIVE_REACH` radii; a face is lit when the middle of it holds more than ``limit`` of 255. Engines whose sections turn as a
+    piece stand on its axis and light all of it: that piece alone is searched for them, each lit face for the nearest of them."""
     from PIL import Image  # noqa: PLC0415
 
     from tools.procgen.core.glb import read_glb  # noqa: PLC0415
@@ -314,9 +316,16 @@ def drive_light(folder: Path, engines: Mapping[str, tuple[Sequence[float], float
     from tools.refview import compare  # noqa: PLC0415
 
     manifest = compare.read_asset_manifest(folder)
-    near = manifest.get("mesh") or manifest["pieces"]["hull"]["mesh"]
+    pieces = manifest.get("pieces", {})
+    turning = {name: piece for name, piece in pieces.items() if piece.get("spin_rad_s")}
+    listed = json.loads((folder / "hardpoints.json").read_text(encoding="utf-8")).get("engines", []) if turning else []
+    held = {e["name"]: name for e in listed for name, piece in turning.items() if e["section"] in piece["sections"]}
+    searched = [(manifest.get("mesh") or pieces["hull"]["mesh"], None)] if not held or set(engines) - set(held) else []
+    searched += [(turning[name]["mesh"], name) for name in sorted(set(held.values()))]
     out = {}
-    for mesh in (near, *near.get("lods", [])):
+    for mesh, piece in ((m, name) for near, name in searched for m in (near, *near.get("lods", []))):
+        own = {name: at for name, at in engines.items() if held.get(name) == piece}
+        pivot = np.asarray(turning[piece]["pivot"] if piece else (0.0, 0.0, 0.0), float)
         glow = np.asarray(Image.open(folder / next(s["emissive"] for s in mesh["surfaces"] if not s.get("blend"))).convert("RGB")).max(axis=2)
         found: dict[str, list[str]] = {"stuck": [], "drive": []}
         for p in read_glb(folder / mesh["file"]).primitives:
@@ -325,9 +334,12 @@ def drive_light(folder: Path, engines: Mapping[str, tuple[Sequence[float], float
             corners = np.asarray(p.indices).reshape(-1, 3)
             at, uv = (np.asarray(values, float)[corners].mean(axis=1) for values in (p.positions, p.uv))
             texel = np.clip((uv * glow.shape[::-1]).astype(int), 0, np.array(glow.shape[::-1]) - 1)
-            lit = at[glow[texel[:, 1], texel[:, 0]] > limit]
-            for name, (place, radius) in engines.items():
-                if len(lit) and np.linalg.norm(lit - place, axis=1).min() < DRIVE_REACH * radius:
+            lit = at[glow[texel[:, 1], texel[:, 0]] > limit] + pivot
+            if not len(lit):
+                continue
+            away = {name: np.linalg.norm(lit - place, axis=1) for name, (place, _) in own.items()}
+            for name, (_, radius) in own.items():
+                if (away[name] <= np.min(list(away.values()), axis=0)).any() if piece else away[name].min() < DRIVE_REACH * radius:
                     found["drive" if p.material.startswith(DRIVE_SURFACE) else "stuck"].append(name)
         out[mesh["file"]] = found
     return out

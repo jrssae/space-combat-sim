@@ -441,13 +441,15 @@
    "cycle_s": 0.0
   },
   "vree_antimatter": {
-   "kind": "bolt_heavy",
+   "kind": "bolt_medium",
    "faction": "vree",
    "role": "ac",
-   "damage": 30,
-   "cycle_s": 4.0,
+   "damage": 1.5,
+   "cycle_s": 0.2,
    "speed_mps": 2500,
-   "range_m": 3000
+   "range_m": 3000,
+   "uneven": 1.0,
+   "uneven_clumps": 5
   },
   "isa_neutron_laser": {
    "kind": "beam_pulsed",

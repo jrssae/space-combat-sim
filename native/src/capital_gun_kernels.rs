@@ -93,6 +93,8 @@ pub struct Mount {
     pub crossing: Option<Crossing>,
     /// Its barrels fire one after the other, each once a cycle; off: all of them together.
     pub in_turn: bool,
+    /// How unevenly it fires with the rest of its battery (`rain`); a plain gun by default.
+    pub rain: Rain,
     /// On its pilot's trigger (`on_trigger`); none: it picks and fires by itself.
     pub trigger: Option<OnTrigger>,
     pub barrel_m: f64,
@@ -158,6 +160,7 @@ impl Mount {
             capitals_only: false,
             crossing: None,
             in_turn: false,
+            rain: Rain::default(),
             trigger: None,
             barrel_m: barrel_m.max(0.0),
             spec,
@@ -217,6 +220,7 @@ impl Mount {
             &mut self.burst_started_s,
             now_s,
         );
+        let next = if self.rain.uneven > 0.0 { self.next_slot(now_s) } else { next };
         self.ready_at = now_s + (next - now_s) / self.rate;
         self.shots += 1;
     }
@@ -394,6 +398,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             piloted::step(m, t, i, owner, world, r, &basis, pivot, now_s, dt, tick, shots);
             continue;
         }
+        m.keep_uneven(now_s, dt);
         if m.target != 0 && !bears(m, owner, world, r, &basis, pivot, m.target, PICK_REACH) {
             m.target = 0;
         }
@@ -953,10 +958,12 @@ mod launchers;
 mod locked_ahead;
 pub(crate) mod piloted;
 pub mod racks;
+mod rain;
 mod spec;
 pub(crate) use launchers::{Speeding, leaving, publish_thrust, steer_missiles};
 pub(crate) use spec::{GunSpec, SpeedUp};
 pub(crate) use locked_ahead::{crossing_open, crossing_range};
+pub(crate) use rain::Rain;
 
 #[cfg(test)]
 mod tests;

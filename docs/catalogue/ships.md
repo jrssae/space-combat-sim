@@ -59,6 +59,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `drazi_stormfalcon` | drazi | capital (destroyer) | 820.0 x 705.9 x 200.2 | 16000 | none | yes | no |
 | `isa_victory` | isa | capital (dreadnought) | 2990.0 x 1577.1 x 1474.5 | 75000 | none | yes | no |
 | `brakiri_avioki` | brakiri | capital (destroyer) | 999.9 x 696.1 x 1307.9 | 19000 | none | yes | no |
+| `vree_xill` | vree | capital (cruiser) | 502.1 x 502.0 x 139.5 | 6000 | none | no | no |
 | `shadow_battlecrab` | shadows | capital (destroyer) | 425.9 x 996.0 x 205.0 | 80000 | none | no | no |
 | `shadow_battlecrab_1500` | shadows | capital (dreadnought) | 638.8 x 1494.0 x 307.5 | 95000 | none | no | no |
 | `shadow_battlecrab_2000` | shadows | capital (dreadnought) | 851.8 x 1992.0 x 410.0 | 140000 | none | no | no |
@@ -125,6 +126,7 @@ Starfury wing (Q120); the player leads a wing only in such a hull, and a wing th
 | `drazi_stormfalcon` | `res://assets/ships/drazi_stormfalcon.tres` | - | no | - | - | - | Stormfalcon-class heavy cruiser | - | - |
 | `isa_victory` | `res://assets/ships/isa_victory.tres` | - | no | - | - | - | Victory-class destroyer | - | - |
 | `brakiri_avioki` | `res://assets/ships/brakiri_avioki.tres` | - | no | - | - | - | Avioki-class cruiser | - | - |
+| `vree_xill` | `res://assets/ships/vree_xill.tres` | - | no | - | - | - | Xill-class saucer | - | - |
 | `shadow_battlecrab` | `res://assets/ships/shadow_battlecrab.tres` | - | no | - | - | - | Shadow battlecrab | - | - |
 | `shadow_battlecrab_1500` | `res://assets/ships/shadow_battlecrab_1500.tres` | - | no | - | - | - | Shadow battlecrab (1 500 m) | - | - |
 | `shadow_battlecrab_2000` | `res://assets/ships/shadow_battlecrab_2000.tres` | - | no | - | - | - | Shadow battlecrab (2 000 m) | - | - |

@@ -135,6 +135,8 @@ func join(ship: CapitalShip) -> void:
 		if index < 0:
 			continue
 		_rows.set_mount_picks(index, bool(m.get("spread", false)), bool(m.get("capitals_only", false)), spec.barrels_in_turn)
+		if spec.uneven > 0.0:
+			_rows.set_mount_uneven(index, spec.uneven, spec.uneven_clumps)
 		indices[str(m["name"])] = index
 		if m.has("crossing_m"):
 			_rows.set_mount_crossing(index, m["crossing_m"], m["apart_m"])
@@ -154,6 +156,7 @@ func join(ship: CapitalShip) -> void:
 	for link: Array in links:
 		(link[0] as Signal).connect(link[1])
 	_links[ship] = links
+	BatteryFlare.add_to(ship, mounts)
 	refresh(ship)
 
 
@@ -442,6 +445,9 @@ func step_now(sim: SimCore, now_s: float, delta: float) -> void:
 			Transponder.note_shot_at(shooter.get_instance_id(), targets[k])
 		if missile[k] == 0:
 			shot_fired.emit(starts[k], str(_mounts[fired[k]]["weapon"]), shooter.get_instance_id())
+			var flare: BatteryFlare = BatteryFlare.of(shooter) if (_mounts[fired[k]]["spec"] as WeaponSpec).flare_m > 0.0 else null
+			if flare != null:
+				flare.shot()
 	if out.size() >= 14:
 		_show_pulses(out[5], out[6], out[7])
 		_show_meetings(sim, out[8], out[9], out[10], out[11], out[12], out[13])

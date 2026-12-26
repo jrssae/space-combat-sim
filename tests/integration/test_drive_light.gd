@@ -4,7 +4,7 @@ extends GutTest
 ## runs the engines (the hangar, the low-attention tier) it rests, and a piece broken off has none. Every hull that paints one brings the
 ## data it needs. How it looks is (H).
 
-const HULLS: Array[StringName] = [&"centauri_vorchan", &"centauri_vorchan_ii", &"brakiri_avioki", &"centauri_primus", &"drazi_sunhawk", &"drazi_warbird", &"drakh_raider", &"drakh_carrier", &"vorlon_destroyer"]
+const HULLS: Array[StringName] = [&"centauri_vorchan", &"centauri_vorchan_ii", &"brakiri_avioki", &"centauri_primus", &"drazi_sunhawk", &"drazi_warbird", &"drakh_raider", &"drakh_carrier", &"vorlon_destroyer", &"vree_xill"]
 const SMALL_CRAFT: Array[StringName] = [&"minbari_flyer", &"centauri_sentri"]
 const REST: float = 0.2
 const SPEED_UP: float = 4.0
@@ -79,7 +79,11 @@ func _fly(seconds: float) -> void:
 
 # The nodes that draw the drive's surface, near and far.
 func _lit_nodes(cap: CapitalShip) -> Array[MeshInstance3D]:
-	return cap.hull_piece.outside_nodes().filter(func(n: MeshInstance3D) -> bool: return not DriveLight.materials_of(n.mesh).is_empty())
+	var nodes: Array[MeshInstance3D] = cap.hull_piece.outside_nodes()
+	for rotor: CapitalRotor in cap.rotors:  # a drive ring that turns
+		if rotor.picture != null:
+			nodes.append_array(rotor.picture.outside_nodes())
+	return nodes.filter(func(n: MeshInstance3D) -> bool: return not DriveLight.materials_of(n.mesh).is_empty())
 
 
 func _engines(cap: CapitalShip) -> Array:
@@ -90,6 +94,9 @@ func _assert_shown(cap: CapitalShip, level: float, what: String) -> void:
 	var nodes: Array[MeshInstance3D] = _lit_nodes(cap)
 	# The Primus's throats are too deep in for its far mesh to show their paint: there its bright hearts are the light.
 	var far: int = nodes.filter(cap.hull_piece.is_far_level).size()
+	for rotor: CapitalRotor in cap.rotors:
+		if rotor.picture != null:
+			far += nodes.filter(rotor.picture.is_far_level).size()
 	assert_eq(far, 0 if cap.tip_lights != null and cap.tip_lights.has_drive() else 1, "%s: the far mesh" % what)
 	assert_gt(nodes.size() - far, 0, "%s: the hull, or those of its sections that hold a part of the drive" % what)
 	for node: MeshInstance3D in nodes:
@@ -221,15 +228,27 @@ func test_a_piece_of_a_broken_ship_has_no_drive_light() -> void:
 		var spec: ShipSpec = ShipCatalog.hull_spec(type) if ShipCatalog.is_capital(type) else ShipCatalog.spec_for(type)
 		var dir: String = Ship.asset_dir(spec)
 		var hardpoints: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(spec.hardpoints_path()))
+		var manifest: Dictionary = MeshAssets.read_manifest(spec.asset_id)
 		var found: int = 0
 		for chunk: Dictionary in hardpoints["chunks"]:
-			var mesh: Mesh = MeshAssets.chunk_mesh(dir, chunk["mesh"])
+			var piece: Dictionary = (manifest.get("pieces", {}) as Dictionary).get(String(chunk.get("piece", CapitalSections.HULL)), {})
+			var mesh: Mesh = MeshAssets.chunk_mesh(dir, chunk["mesh"], piece.get("mesh", {}))
 			for material: ShaderMaterial in DriveLight.materials_of(mesh):
 				found += 1
 				assert_eq(float(material.get_shader_parameter(&"emission_energy")), 0.0, "%s: %s" % [type, chunk["mesh"]])
 		assert_gt(found, 0, "%s: some piece carries the drive" % type)
-		for material: ShaderMaterial in DriveLight.materials_of(MeshAssets.for_asset(spec.asset_id)):
+		for material: ShaderMaterial in _whole_ships_lights(dir, manifest):
 			assert_gt(float(material.get_shader_parameter(&"emission_energy")), 0.0, "%s: the whole ship's still shines" % type)
+
+
+# The materials of the drive's surfaces on every piece of an unbroken ship.
+func _whole_ships_lights(dir: String, manifest: Dictionary) -> Array[ShaderMaterial]:
+	var out: Array[ShaderMaterial] = DriveLight.materials_of(MeshAssets.for_asset(String(manifest["asset_id"])))
+	for piece: Dictionary in (manifest.get("pieces", {}) as Dictionary).values():
+		for material: Material in MeshAssets.piece_materials(dir, piece.get("mesh", {})).values():
+			if material is ShaderMaterial and (material as ShaderMaterial).shader == DriveLight.SHADER:
+				out.append(material)
+	return out
 
 
 # What a hull whose drive makes no plume must bring, whichever hull it is.
@@ -238,7 +257,10 @@ func test_every_drive_with_no_plume_shows_none_or_follows_its_thrust() -> void:
 		var spec: ShipSpec = ShipCatalog.hull_spec(type) if ShipCatalog.is_capital(type) else ShipCatalog.spec_for(type)
 		if spec == null:
 			continue
-		var surfaces: Array = MeshAssets.read_manifest(spec.asset_id).get("mesh", {}).get("surfaces", [])
+		var manifest: Dictionary = MeshAssets.read_manifest(spec.asset_id)
+		var surfaces: Array = (manifest.get("mesh", {}) as Dictionary).get("surfaces", []).duplicate()
+		for piece: Dictionary in (manifest.get("pieces", {}) as Dictionary).values():  # a drive ring that turns is a piece of its own
+			surfaces.append_array((piece.get("mesh", {}) as Dictionary).get("surfaces", []))
 		assert_eq(missing_for_a_drive(type, spec, surfaces.any(func(s: Dictionary) -> bool: return DriveLight.wants(s) and not DriveLight.follows_beam(s))), PackedStringArray())
 
 

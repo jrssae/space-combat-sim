@@ -16,6 +16,7 @@ mod piloted;
 mod racked;
 mod speeding;
 mod stealth;
+mod uneven;
 
 const LIVE: u32 = FLAG_RIGID | FLAG_HULL_ACTIVE;
 const DT: f64 = 1.0 / 60.0;
@@ -65,7 +66,6 @@ fn hull() -> Surface {
 
 fn gun(role: u8) -> GunSpec {
     GunSpec {
-        launcher: false,
         role,
         damage: 12.0,
         barrels: 1,

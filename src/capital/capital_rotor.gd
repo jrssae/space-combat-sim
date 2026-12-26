@@ -35,6 +35,8 @@ var packed_volumes := PackedFloat64Array()
 var packed_hulls := PackedFloat64Array()
 ## The picture, on a pivot under the capital turned each frame (interpolated with the hull).
 var visual_pivot: Node3D = null
+## What draws it, on that pivot.
+var picture: RenderPiece = null
 ## Whether its body moves in Jolt now (near the player); when not, its collision is parked on the hull.
 var moving: bool = true
 ## The farthest its skin reaches from the pivot, m (for the distance to the player).

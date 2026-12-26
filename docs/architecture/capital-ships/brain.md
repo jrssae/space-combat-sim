@@ -114,5 +114,6 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
 - **Scenario capitals** (for mission authors). A scenario's `capitals[]` entry starts on orders, held where it stands with its
   guns free (the line-up); `"helm": "free"` starts it under its brain instead, which fights it (`ScenarioWings.CAPITAL_HELMS`,
   `hold` or `free`). From a script, `set_course` gives a capital orders and `release_helm` hands it back.
-- **Known gaps.** No Xill belly-on passes yet (no Xill hull); torpedo craft have
+- **Known gaps.** The Xill, whose guns all look straight down, holds its belly on its target by the attitude rule but makes no
+  pass over it; torpedo craft have
   no reactor runs (none fly); the fighters' abort counts a squadron's losses from its peak, not only those to a capital.

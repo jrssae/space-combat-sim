@@ -53,6 +53,7 @@ const VOICE_RANGE_M: float = 6000.0  ## a 3D voice is not heard beyond this
 const UI_VOICES: int = 4
 const WARNING_HULL: float = 0.25
 const WARNING_INTERVAL_S: float = 1.5
+const CLUMP_S: float = 0.09  ## shots of a raining battery this close together are one sound
 
 ## The ship whose position the console's `sfx` and the distance checks refer to (the player's).
 var player: Combatant = null
@@ -72,6 +73,8 @@ var engine_frame_work: int = 0
 ## Shots and capitals' event sounds that took a voice, and those skipped as out of earshot (work-count readouts, tests).
 var shots_played: int = 0
 var shots_culled: int = 0
+var _rains: Dictionary[String, bool] = {}  # by weapon: its battery rains in clumps
+var _rain_heard: Dictionary[int, float] = {}  # by ship: when the last clump of its rain was heard
 var _engines := EngineAudio.new()
 var _capitals := CapitalSounds.new(self)
 
@@ -450,8 +453,23 @@ func watch_capital_guns(guns: CapitalGuns) -> void:
 
 func _on_capital_shot(at: Vector3, weapon: String, ship_id: int) -> void:
 	var sound: StringName = HullSounds.gun(_capital_hull(ship_id), weapon)
-	if sound != &"":
+	if sound != &"" and not _in_a_clump(weapon, ship_id):
 		play_shot(sound, at, GunSounds.volume_db(sound), GunSounds.jitter(), ship_id)
+
+
+# Whether a shot of a raining battery (`WeaponSpec.uneven_clumps`) falls together with one of its ship's already heard: a clump is one sound.
+func _in_a_clump(weapon: String, ship_id: int) -> bool:
+	if not _rains.has(weapon):
+		var spec: WeaponSpec = WeaponSpec.of_weapon(StringName(weapon))
+		_rains[weapon] = spec != null and spec.uneven_clumps > 0
+	if not _rains[weapon]:
+		return false
+	var now: float = SimClock.now()
+	var last: float = _rain_heard.get(ship_id, -INF)
+	if absf(now - last) < CLUMP_S:
+		return true
+	_rain_heard[ship_id] = now
+	return false
 
 
 func _on_capital_pulse(at: Vector3, weapon: String, ship_id: int) -> void:

@@ -72,7 +72,7 @@ static func chunk_mesh(dir: String, file: String, piece: Dictionary = {}) -> Mes
 	if piece.is_empty() and not file.is_empty() and String(own.get("file", "")) == file:
 		piece = own
 	if not piece.is_empty() and piece != hull:
-		return section_mesh(dir, piece, file)
+		return section_mesh(dir, piece, file, true)
 	var parent: Mesh = load_textured(dir, hull) if not hull.is_empty() else null
 	var mesh: Mesh = imported_mesh(path) if parent != null else null
 	if mesh == null:
@@ -94,7 +94,8 @@ static func chunk_mesh(dir: String, file: String, piece: Dictionary = {}) -> Mes
 
 ## One section of a big piece (M7-T19): its glb (`file`, under `dir`) drawn with the piece's materials (one set per piece, made
 ## from the piece's `mesh` entry as `load_textured` makes them), so every section shares the piece's maps. Null when missing.
-static func section_mesh(dir: String, entry: Dictionary, file: String) -> Mesh:
+## `broken_off`: a break-up chunk of the piece, whose drive's light went out with the ship.
+static func section_mesh(dir: String, entry: Dictionary, file: String, broken_off: bool = false) -> Mesh:
 	var path: String = dir.path_join(file)
 	if _cache.has(path):
 		return _cache[path]
@@ -107,7 +108,7 @@ static func section_mesh(dir: String, entry: Dictionary, file: String) -> Mesh:
 		var current: Material = mesh.surface_get_material(i)
 		var name: String = String(current.resource_name) if current != null else ""
 		if by_name.has(name):
-			mesh.surface_set_material(i, by_name[name])
+			mesh.surface_set_material(i, DriveLight.dark(by_name[name]) if broken_off else by_name[name])
 	_cache[path] = mesh
 	return mesh
 

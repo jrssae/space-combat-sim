@@ -984,7 +984,7 @@ fn wrap(angle: f64) -> f64 {
 }
 
 // A number in [0, 1) from a mount's id, the tick and a lane (splitmix64).
-fn unit_hash(id: i64, tick: i64, lane: u64) -> f64 {
+pub(crate) fn unit_hash(id: i64, tick: i64, lane: u64) -> f64 {
     let mut z = (id as u64)
         .wrapping_mul(0x9e37_79b9_7f4a_7c15)
         .wrapping_add((tick as u64).wrapping_mul(0xbf58_476d_1ce4_e5b9))

@@ -58,7 +58,7 @@ func test_each_row_starts_level_with_the_docking_bay_mouth_and_runs_toward_the_t
 	for spawn: Dictionary in _data["spawns"]:
 		assert_eq(String(spawn.get("anchor", "player")), "origin", "%s is placed from the origin" % spawn["name"])
 		_add(rows, String(spawn["name"]), _vec(spawn["offset"]), false)
-	assert_eq(rows.size(), 11, "a row per faction")
+	assert_eq(rows.size(), 12, "a row per faction")
 	for row: int in rows:
 		var entries: Array = rows[row]
 		var markers: Array = entries.filter(func(e: Dictionary) -> bool: return e["marker"])

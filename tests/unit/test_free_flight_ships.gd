@@ -22,7 +22,7 @@ const CAPITALS: Array[StringName] = [&"ea_omega", &"ea_nova", &"ea_hyperion", &"
 		&"centauri_vorchan", &"centauri_vorchan_ii", &"centauri_primus", &"brakiri_avioki", &"drakh_raider",
 		&"drazi_sunhawk", &"drazi_stormfalcon", &"drazi_warbird",
 		&"minbari_sharlin", &"isa_whitestar", &"isa_victory", &"narn_gquan", &"shadow_battlecrab", &"shadow_battlecrab_1500", &"shadow_battlecrab_2000", &"shadow_scout",
-		&"drakh_carrier", &"vorlon_destroyer"]
+		&"drakh_carrier", &"vorlon_destroyer", &"vree_xill"]
 ## Capitals the catalogue has for tests only.
 const NOT_FINISHED: Array[StringName] = [&"capital_test_cruiser"]
 
