@@ -66,7 +66,7 @@ static func brain_numbers(ship: CapitalShip) -> PackedFloat64Array:
 static func doctrine(faction: StringName) -> Dictionary:
 	var table: Variant = CapitalData.table("capital_brain").get("doctrine")
 	var all: Dictionary = table if table is Dictionary else {}
-	var found: Variant = all.get(String(faction), all.get("default"))
+	var found: Variant = all.get(String(Factions.people(faction)), all.get("default"))
 	var d: Dictionary = found if found is Dictionary else {}
 	return {"threat_w": float(d.get("threat_w", 1.0)), "value_w": float(d.get("value_w", 1.0)), "cripple": bool(d.get("cripple", false))}
 

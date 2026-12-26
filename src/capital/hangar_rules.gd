@@ -135,7 +135,7 @@ static func chance_fighters(hull_type: StringName, key: int) -> int:
 ## `default`), round again with a number after a full turn.
 static func callsign(faction: StringName, k: int) -> String:
 	var table: Dictionary = CapitalData.table("carrier_launch").get("callsigns", {}) as Dictionary
-	var names: Array = table.get(String(faction), table.get("default", ["Wing"])) as Array
+	var names: Array = table.get(String(Factions.people(faction)), table.get("default", ["Wing"])) as Array
 	if names.is_empty():
 		names = ["Wing"]
 	var base: String = str(names[k % names.size()])

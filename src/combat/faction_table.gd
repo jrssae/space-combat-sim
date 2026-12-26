@@ -43,6 +43,11 @@ var _default: int = Factions.Relation.NEUTRAL
 ## Grows whenever a faction or a relation is added or changed, so a copy of the table (the native weapon rows', M4-T20)
 ## knows to build itself again.
 var revision: int = 0
+# A side that stands apart from its own people (`stand_apart`): its id, the faction it comes from, and the factions it fights
+# beyond that faction's relations. "" for none.
+var _apart: StringName = &""
+var _apart_from: StringName = &""
+var _apart_foes: Dictionary = {}
 
 
 ## The M2 rule as a table: `earth_alliance`, `raiders` and `neutral`, the one hostile pair, default neutral. What
@@ -171,6 +176,9 @@ static func relation_name(rel: int) -> StringName:
 func relation(a: StringName, b: StringName) -> Factions.Relation:
 	if a == b:
 		return Factions.Relation.FRIENDLY
+	if not _apart.is_empty() and (a == _apart or b == _apart):
+		var other: StringName = b if a == _apart else a
+		return Factions.Relation.HOSTILE if _apart_foes.has(other) else relation(_apart_from, other)
 	if not _names.has(a) or not _names.has(b):
 		return Factions.Relation.NEUTRAL
 	var row: Dictionary = _matrix[a]
@@ -179,7 +187,7 @@ func relation(a: StringName, b: StringName) -> Factions.Relation:
 
 ## True when `id` is listed under `factions`.
 func has(id: StringName) -> bool:
-	return _names.has(id)
+	return _names.has(id) or (id == _apart and not _apart.is_empty())
 
 
 ## Every listed faction id, in file order.
@@ -192,7 +200,61 @@ func ids() -> Array[StringName]:
 
 ## The listed name of a faction; an unlisted id is its own name.
 func display_name(id: StringName) -> String:
-	return _names.get(id, String(id))
+	return _names.get(people(id), String(id))
+
+
+## The people a side comes from: `id` itself but for a side that stands apart. What names, paint and doctrine are read by.
+func people(id: StringName) -> StringName:
+	return _apart_from if id == _apart and not _apart.is_empty() else id
+
+
+## Makes `side` a faction of its own that comes from `from`: friendly to it, and with its relations and profile, until
+## `turn_on` sets others against it. One side at a time; `ids` leaves it out. "" or why not.
+func stand_apart(side: StringName, from: StringName) -> String:
+	if side.is_empty() or _names.has(side):
+		return "'%s' cannot stand apart" % side
+	if not _names.has(from):
+		return "unknown faction '%s'" % from
+	revision += 1
+	_apart = side
+	_apart_from = from
+	_apart_foes = {}
+	return ""
+
+
+## Sets listed faction `other` against the side that stands apart, or (`on` false) back to its people's relation. "" or why not.
+func turn_on(other: StringName, on: bool = true) -> String:
+	if _apart.is_empty():
+		return "no side stands apart"
+	if not _names.has(other):
+		return "unknown faction '%s'" % other
+	if on != _apart_foes.has(other):
+		revision += 1
+		if on:
+			_apart_foes[other] = true
+		else:
+			_apart_foes.erase(other)
+	return ""
+
+
+## No side stands apart any more.
+func stand_together() -> void:
+	if not _apart.is_empty():
+		revision += 1
+		_apart = &""
+		_apart_from = &""
+		_apart_foes = {}
+
+
+## The side that stands apart, "" for none, and the factions set against it.
+func side_apart() -> StringName:
+	return _apart
+
+
+func foes_apart() -> Array[StringName]:
+	var out: Array[StringName] = []
+	out.assign(_apart_foes.keys())
+	return out
 
 
 ## Checks a scenario's `relations[]` (`{a, b, relation}`, the same shape as the file's, and `open`: both sides broadcast who they
@@ -299,6 +361,8 @@ func set_relation(a: StringName, b: StringName, rel: Factions.Relation) -> Strin
 
 
 func _profile_of(id: StringName) -> Dictionary:
+	if id == _apart and not _apart.is_empty():
+		return _profile_of(_apart_from)
 	if _profiles.has(id):
 		return _profiles[id]
 	var none: Array[StringName] = []

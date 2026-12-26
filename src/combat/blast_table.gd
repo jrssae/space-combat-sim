@@ -67,7 +67,7 @@ static func names() -> PackedStringArray:
 ## else its catalogue `capital_class` (or the row that class takes), else `DEFAULT_CLASS`.
 static func capital_class(type_id: StringName, p_capital_class: StringName, faction: StringName) -> StringName:
 	var sections: Dictionary = _blasts().get("sections", {})
-	var by_faction: Variant = (_blasts().get("factions", {}) as Dictionary).get(String(faction))
+	var by_faction: Variant = (_blasts().get("factions", {}) as Dictionary).get(String(Factions.people(faction)))
 	if by_faction != null and sections.has(str(by_faction)):
 		return StringName(str(by_faction))
 	var from_loadouts: String = CapitalData.hull_class(String(type_id))

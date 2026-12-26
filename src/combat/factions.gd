@@ -59,6 +59,12 @@ static func is_known(faction: StringName) -> bool:
 	return table().has(faction)
 
 
+## The people a side comes from (`FactionTable.people`): the faction itself but for the player's own side once somebody has
+## turned on him. Data kept per people (names, callsigns, doctrine, deaths) is read by it.
+static func people(faction: StringName) -> StringName:
+	return table().people(faction)
+
+
 ## The active table, loading `TABLE_PATH` on first use. A file that does not validate warns and leaves the built-in M2 rule.
 static func table() -> FactionTable:
 	if _table == null:
