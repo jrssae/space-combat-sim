@@ -7,7 +7,7 @@ const AVIOKI: StringName = &"brakiri_avioki"
 const HYPERION: StringName = &"ea_hyperion"
 const OMEGA: StringName = &"ea_omega"
 const BRAKIRI: StringName = &"brakiri"
-const HEAVY_DAMAGE: float = 30.0
+const HEAVY_DAMAGE: float = 15.0
 const PART_ENGINES: int = 3
 const SPEED_UP: float = 4.0
 
