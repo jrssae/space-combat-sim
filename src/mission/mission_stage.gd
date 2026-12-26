@@ -495,6 +495,11 @@ func _carrier_left(k: String) -> bool:
 	return bool(_carrier_fates[k])
 
 
+# A stopped ship raiders have held too long is out of play, as a destroyed one is.
+func _left_to_raiders(body: Node) -> bool:
+	return _services != null and _services.stopped_ships != null and _services.stopped_ships.is_lost(body)
+
+
 # The node of a live actor (the ship's body or the buoy), or null when it is unknown, parked, destroyed or flying another name.
 # A fighter riding in on its carrier's cradle is live, though it is out of play until its launch (M8-T08).
 func _node_of(k: String) -> Node3D:
@@ -504,12 +509,12 @@ func _node_of(k: String) -> Node3D:
 	if thing is CapitalBody:
 		var cap := thing as CapitalBody
 		var in_play: bool = cap.is_inside_tree() and cap.visible and cap.process_mode != Node.PROCESS_MODE_DISABLED \
-				and not cap.damageable.hull.destroyed and not cap.is_hulk() and MissionWorld.key(cap.targetable.display_name) == k
+				and not cap.damageable.hull.destroyed and not cap.is_hulk() and not _left_to_raiders(cap) and MissionWorld.key(cap.targetable.display_name) == k
 		return cap if in_play and not _carrier_fates.has(k) else null
 	if thing is Combatant:
 		var c := thing as Combatant
 		var hidden: bool = not c.ship.visible or c.ship.process_mode == Node.PROCESS_MODE_DISABLED if c.ship != null else true
-		if c.ship == null or not c.ship.is_inside_tree() or c.damageable.hull.destroyed \
+		if c.ship == null or not c.ship.is_inside_tree() or c.damageable.hull.destroyed or _left_to_raiders(c.ship) \
 				or (hidden and not c.ship.has_meta(CarrierJumps.RIDING_META)):
 			return null
 		if c != player and MissionWorld.key(c.targetable.display_name) != k:

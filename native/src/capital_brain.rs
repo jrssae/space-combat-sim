@@ -31,6 +31,7 @@ use godot::builtin::{Basis, Vector3};
 use crate::brain_maths::hash_int;
 use crate::capital_helm::{Helm, HelmSpec};
 use crate::kernels::contact::{Grid, Query};
+use crate::prey;
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_SHELTERED, Rows, seen_ix};
 use crate::station_target::place;
 use crate::stealth;
@@ -208,6 +209,8 @@ pub struct Tuning {
     pub apart_m: f64,
     /// The fighters' attack runs on a capital (`RunTuning`).
     pub runs: RunTuning,
+    /// The raiders' numbers.
+    pub raiders: prey::Tuning,
 }
 
 impl Tuning {
@@ -269,6 +272,7 @@ impl Default for Tuning {
             clear_shot_most_m: 9000.0,
             apart_m: 150.0,
             runs: RunTuning::default(),
+            raiders: prey::Tuning::default(),
         }
     }
 }
@@ -286,6 +290,8 @@ pub struct CapitalSpec {
     pub carrier: bool,
     /// It fights bow-on while a weapon locked dead ahead still works (`attitude::bow_on`), whatever bears more elsewhere.
     pub bow_on: bool,
+    /// A liner or a hauler: raiders prey on it, while they leave every other capital alone.
+    pub civilian: bool,
     pub mounts: Vec<BrainMount>,
     pub points: Vec<BrainPoint>,
     /// Its very middle lies in thick solid hull: a good place to lay a line on.

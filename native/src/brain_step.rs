@@ -17,6 +17,7 @@ use crate::kernels::contact::{self, Grid, Query, Work as QueryWork};
 use crate::kernels::pilot;
 use crate::row_commands::{CMD_LEN, EVENT_ENTER, EVENT_FIRE, EVENT_SELECT, EVENT_SETTLE};
 use crate::row_commands::{CommandMap, IdMap, IdSet, RowCommand};
+use crate::prey;
 use crate::rows::{Bolts, FLAG_HULK, FLAG_TIER, Rows};
 use crate::station_target;
 use crate::threads::{Pass, Runner};
@@ -186,6 +187,9 @@ pub struct Snapshot {
     pub turrets: PickJob,
     /// The capital ships' brains (M10-T16): every capital as the launch found it, and their answers.
     pub capitals: CapitalJob,
+    /// The small civilian craft's parts and who the far tier's guns last shot at (`prey.rs`), as the launch found them.
+    pub crafts: std::sync::Arc<prey::Crafts>,
+    pub shots_at: prey::ShotsAt,
 }
 
 impl Snapshot {
@@ -395,6 +399,9 @@ fn run_batch(work: &mut Work, snap: &Snapshot, runner: &Runner, n: usize, rel: &
     work.field.capitals.sort_by_key(|e| e.0);
     work.field.runs = snap.capitals.tuning.runs;
     work.field.raiders_ix = snap.capitals.raiders_ix;
+    work.field.raiders = snap.capitals.tuning.raiders;
+    work.field.crafts = snap.crafts.clone();
+    work.field.shots_at.clone_from(&snap.shots_at);
     // The raised station alerts on their stations' rows (M10-T160, Q178), for the civilians that wait for the all clear.
     work.field.alert_zones.clear();
     for &(body, radius_m) in &p.station_alerts {
@@ -703,8 +710,9 @@ pub fn note_aim(commands: &mut CommandMap, body_id: i64, brain: &Brain) {
     if let Some(rc) = commands.get_mut(&body_id) {
         rc.target = brain.wanted_target_id;
         rc.aim_error_rad = brain.profile.aim_error_deg.to_radians();
-        rc.miss_m = brain.profile.tactics.fire_miss_m;
         rc.cone_rad = brain.profile.tactics.fire_cone_deg.to_radians();
+        (rc.part_at, rc.part_m) = brain.part_aimed_at();
+        rc.miss_m = prey::gate_m(brain.profile.tactics.fire_miss_m, rc.part_m);
         rc.seq = rc.seq.wrapping_add(1);
     }
 }

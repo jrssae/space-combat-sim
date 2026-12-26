@@ -104,6 +104,7 @@ var autopilot_notice: AutopilotNotice = null
 var docking: DockingDirector = null
 var ship_docks: ShipDocks = null
 var station_commands: StationCommands = null
+var stopped_ships: StoppedShips = null
 var capital_orders: CapitalOrders = null
 var own_ship: OwnShipOrders = null
 var tours: TourDirector = null

@@ -33,6 +33,9 @@ const ATTACK_W_COVER: f64 = 1.0;
 const ATTACK_W_GROUP: f64 = 0.5;
 // A plain wing's wingman leaves its lead's target to the lead while it has another in reach: the wing spreads its fire.
 const ATTACK_W_SPREAD: f64 = 0.5;
+// What a raider goes for first, whatever else speaks for a target: who shoots at it, then a hauler that can still move, then the rest.
+const RAIDER_FIRST: f64 = 200.0;
+const RAIDER_PREY: f64 = 100.0;
 const ATTACK_CLOSING_FULL_MPS: f64 = 200.0;
 const ATTACK_SCORE_BASE: f64 = 0.3;
 const ATTACK_SCORE_SPAN: f64 = 0.5;
@@ -71,6 +74,8 @@ pub(super) struct AttackState {
     // The runs on a capital ship, when that is the target.
     run: CapitalRun,
     on_capital: bool,
+    // The part of its prey a raider aims at (the prey's frame) and how near it a shot must land.
+    pub(super) part: Option<(Vector3, f64)>,
 }
 
 impl AttackState {
@@ -99,6 +104,7 @@ impl AttackState {
             slash: SlashState::new(profile.tactics),
             run: CapitalRun::new(seed),
             on_capital: false,
+            part: None,
         };
         s.reset();
         s
@@ -204,7 +210,7 @@ impl AttackState {
             if !at_will && !may_attack(tick, ctx, h) {
                 continue;
             }
-            if tick.raider_shuns(row) {
+            if tick.raider_shuns(row) || spares(tick, row) {
                 continue;
             }
             let los = tick.lists.offsets[h];
@@ -243,11 +249,12 @@ impl AttackState {
                     value += ATTACK_W_GROUP;
                 }
             }
-            let rank = if spread_from > 0 && id == spread_from {
-                value - ATTACK_W_SPREAD
-            } else {
-                value
-            };
+            let rank = raider_rank(tick, row)
+                + if spread_from > 0 && id == spread_from {
+                    value - ATTACK_W_SPREAD
+                } else {
+                    value
+                };
             if rank > best_rank {
                 best_rank = rank;
                 best = value;
@@ -269,8 +276,8 @@ impl AttackState {
             let value = ATTACK_W_ANSWER
                 + ATTACK_W_NEAR * clampf(1.0 - d * ATTACK_INV_SENSOR_RANGE, 0.0, 1.0)
                 + if answer == keep_id { ATTACK_KEEP_BONUS } else { 0.0 };
-            if value > best_rank {
-                best_rank = value;
+            let rank = raider_rank(tick, j) + value;
+            if rank > best_rank {
                 best = value;
                 self.target = j as i32;
                 self.target_id = answer;
@@ -286,7 +293,7 @@ impl AttackState {
             best = ATTACK_W_NEAR * clampf(1.0 - d * ATTACK_INV_SENSOR_RANGE, 0.0, 1.0);
         }
         if self.target < 0 {
-            if tick.d.objective >= 0 && !stands_down(ctx.order) && !ctx.strayed && !self.passive {
+            if tick.d.objective >= 0 && !spares(tick, tick.d.objective as usize) && !stands_down(ctx.order) && !ctx.strayed && !self.passive {
                 self.target = tick.d.objective;
                 self.target_id = tick.rows.ids[tick.d.objective as usize];
                 self.target_is_objective = true;
@@ -319,6 +326,7 @@ impl AttackState {
         self.transit = false;
         self.goal = None;
         self.on_capital = false;
+        self.part = None;
         if self.target < 0 {
             self.brain.firing = false;
             return false;
@@ -364,6 +372,17 @@ impl AttackState {
         self.brain.aim_offset_rad = aim;
         self.slash.aim_offset_rad = aim;
         let t = self.target as usize;
+        // A raider's prey, big or small, is stopped and not destroyed: runs at one of its engines, or at its guns while it shoots.
+        if let Some(prey) = tick.prey(t) {
+            self.uses_slash = false;
+            self.on_capital = true;
+            let guns = tick.shot_at_by == self.target_id;
+            let firing = self.run.stop(tick, ship, &mut self.brain, &prey, guns, t, self.target_id, dt, cmd, wish);
+            self.brain.firing = firing;
+            self.goal = Some(self.run.goal);
+            self.part = self.run.aim_local.map(|at| (at, prey.part_m()));
+            return firing;
+        }
         // A capital ship is taken by attack runs on its subsystems, set up where its arcs cover least (D12.10).
         if on_hull
             && tick.rows.kinds[t] == KIND_CAPITAL
@@ -538,6 +557,11 @@ impl AttackState {
         (out[0], out[1])
     }
 
+    // Whether it holds its range off a raider's prey (`CapitalRun::holds_off`).
+    pub(super) fn holds_off(&self) -> bool {
+        self.part.is_some() && self.run.holds_off
+    }
+
     pub(super) fn describe(&self, d: &mut Describe) {
         if self.target < 0 && self.target_id == 0 {
             d.state = "no target".to_string();
@@ -582,6 +606,22 @@ impl AttackState {
             },
         ));
         d.flags.push(("firing", firing));
+    }
+}
+
+// Whether a raider leaves row `j` alone: a hauler that cannot move any more, unless it shoots at it.
+fn spares(tick: &Tick, j: usize) -> bool {
+    tick.prey(j).is_some_and(|p| p.is_stopped()) && tick.rows.ids[j] != tick.shot_at_by
+}
+
+// How far up row `j` stands in a raider's order; 0 for any other pilot.
+fn raider_rank(tick: &Tick, j: usize) -> f64 {
+    if tick.shot_at_by != 0 && tick.rows.ids[j] == tick.shot_at_by {
+        RAIDER_FIRST
+    } else if tick.prey(j).is_some() {
+        RAIDER_PREY
+    } else {
+        0.0
     }
 }
 

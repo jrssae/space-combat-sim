@@ -46,7 +46,7 @@ static func helm_numbers(flight_spec: ShipSpec, layout: ThrusterLayout) -> Packe
 
 
 ## The brain's numbers for `ship`: hull points, its class's worth, its faction's doctrine (threat and value weights, cripple),
-## whether it carries fighters and whether its loadout has it fight bow-on (`fights_bow_on`).
+## whether it carries fighters, whether its loadout has it fight bow-on (`fights_bow_on`) and whether it is a civilian.
 static func brain_numbers(ship: CapitalShip) -> PackedFloat64Array:
 	var data: Dictionary = CapitalData.table("capital_brain")
 	var values: Dictionary = data.get("class_value", {}) if data.get("class_value") is Dictionary else {}
@@ -55,7 +55,7 @@ static func brain_numbers(ship: CapitalShip) -> PackedFloat64Array:
 	var carrier: bool = ship.hangar != null or not (ship.hardpoints().get("bays", []) as Array).is_empty()
 	return PackedFloat64Array([ship.spec.hull_max, value, float(d["threat_w"]), float(d["value_w"]),
 			1.0 if bool(d["cripple"]) else 0.0, 1.0 if carrier else 0.0,
-			1.0 if bool(CapitalData.hull_entry(String(ship.type_id)).get("fights_bow_on", false)) else 0.0])
+			1.0 if bool(CapitalData.hull_entry(String(ship.type_id)).get("fights_bow_on", false)) else 0.0, 1.0 if ship.civilian else 0.0])
 
 
 ## `faction`'s doctrine: `{threat_w, value_w, cripple}`, the file's `default` for a faction it does not list.
@@ -72,7 +72,12 @@ const RUN_KEYS: Array[String] = ["fire_from_m", "fire_to_m", "open_m", "replan_s
 const RUN_DEFAULTS: Array[float] = [1500.0, 400.0, 3000.0, 2.0, 5000.0]
 
 
-## The shared numbers (`capital_set_tuning`), the file's where it has them: the brain's, then the fighters' runs'.
+## The raiders' runs' keys (`raiders`), after the fighters': how they stop a civilian ship (`native/src/prey.rs`).
+const RAIDER_KEYS: Array[String] = ["fire_from_m", "hold_m", "open_m", "replan_s", "shot_at_s", "astern_deg", "part_m"]
+const RAIDER_DEFAULTS: Array[float] = [550.0, 400.0, 800.0, 2.0, 5.0, 45.0, 20.0]
+
+
+## The shared numbers (`capital_set_tuning`), the file's where it has them: the brain's, the fighters' runs', the raiders'.
 static func tuning() -> PackedFloat64Array:
 	var data: Dictionary = CapitalData.table("capital_brain")
 	var out := PackedFloat64Array()
@@ -81,6 +86,9 @@ static func tuning() -> PackedFloat64Array:
 	var runs: Dictionary = data.get("fighter_runs", {}) if data.get("fighter_runs") is Dictionary else {}
 	for i: int in RUN_KEYS.size():
 		out.append(float(runs.get(RUN_KEYS[i], RUN_DEFAULTS[i])))
+	var raiders: Dictionary = data.get("raiders", {}) if data.get("raiders") is Dictionary else {}
+	for i: int in RAIDER_KEYS.size():
+		out.append(float(raiders.get(RAIDER_KEYS[i], RAIDER_DEFAULTS[i])))
 	return out
 
 

@@ -233,6 +233,7 @@ func to_target_info() -> TargetInfo:
 	info.broadcast_range_m = broadcast_range_m
 	info.role = role
 	info.station = station
+	info.disabled = StoppedShips.cannot_move(get_parent())
 	info.interaction_kind = interaction.kind if interaction != null else &""
 	if damageable != null:
 		info.damage_layout = damageable.zones.layout

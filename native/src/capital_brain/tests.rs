@@ -102,6 +102,7 @@ fn spec(body: i64, mounts: Vec<BrainMount>) -> CapitalSpec {
         doctrine: Doctrine::default(),
         carrier: false,
         bow_on: false,
+        civilian: false,
         mounts,
         points: parts(),
         solid: false,

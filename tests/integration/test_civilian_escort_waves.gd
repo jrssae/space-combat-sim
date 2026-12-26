@@ -304,6 +304,31 @@ func test_losing_the_civilian_fails_it_with_controls_last_line() -> void:
 	assert_eq(_objective_states()["escort"], "failed")
 
 
+func test_a_civilian_left_stopped_among_raiders_is_lost_as_a_destroyed_one_is() -> void:
+	DebugConsole.flags.invulnerable = true
+	await _fly()
+	assert_true(run("mission goto wave_one").ok)
+	await _ticks(2)
+	var rule: StoppedShips = main.services.stopped_ships
+	rule.rules["near_m"] = 1.0e6  # the wave is on its way: near enough
+	rule.rules["lost_after_s"] = 3.0
+	var civilian: Combatant = _civilian()
+	civilian.parts.engine_hp = 1.0
+	var stern: Vector3 = Vector3.ZERO
+	for i: int in civilian.ship.get_layout().nozzle_count():
+		if ThrusterLayout.is_main_group(civilian.ship.get_layout().nozzle_groups[i]):
+			stern = civilian.ship.get_layout().nozzle_positions[i]
+	civilian.damageable.apply_hit(HitInfo.new(0, 0, Factions.RAIDERS, 6.0, civilian.ship.global_transform * stern))
+	assert_true(civilian.ship.adrift)
+	await _ticks(60)
+	assert_false(api().has_ended(), "there is time to free it")
+	await wait_for("the end", func() -> bool: return api().has_ended(), 300)
+	assert_eq(api().result["reason"], "objective failed: escort")
+	assert_eq(api().dialog.current.id, &"control_civilian_lost")
+	assert_false(civilian.damageable.hull.destroyed)
+	assert_eq(api().fact(&"civilians_lost"), 1.0)
+
+
 func test_losing_the_player_fails_it_with_alpha_twos_last_line() -> void:
 	await _fly()
 	assert_true(run("mission goto wave_one").ok)

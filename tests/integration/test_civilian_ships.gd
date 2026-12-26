@@ -207,7 +207,7 @@ func test_each_hull_takes_damage_and_breaks_into_its_chunks_a_bokmai_shedding_it
 		# The earlier hulls' death blasts may already have scorched this one (M10-T09), so measure the hit, not the total.
 		var start: float = c.damageable.hull.fraction()
 		c.damageable.apply_hit(HitInfo.new(c.ship.get_instance_id(), 0, Factions.RAIDERS, max_hp * 0.25, c.ship.global_position,
-				Vector3.UP, 0.0))
+				Vector3.UP, 0.0, HitInfo.CAUSE_RAM))  # the hull whole: a bolt here may strike a turret
 		assert_almost_eq(c.damageable.hull.fraction(), start - 0.25, 1e-4, "%s takes hull damage" % name)
 		var before: int = main.debris.active_chunk_count()
 		var pods: int = c.cargo_pods.count if c.cargo_pods != null else 0

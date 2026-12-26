@@ -66,6 +66,9 @@ pub struct RowCommand {
     pub miss_m: f64,
     /// The widest angle off the lead its fire gate allows, rad (the gate also holds the nose within `miss_m` of it).
     pub cone_rad: f64,
+    /// The part of its target it aims at, in the target's frame, and how near it a shot must land to hit it (0: the target's middle).
+    pub part_at: Vector3,
+    pub part_m: f64,
     /// Grows with every think written, so the tier flies a new command at once rather than at its next beat.
     pub seq: u32,
 }
@@ -105,6 +108,8 @@ impl ScsSimCore {
         snapshot.rows_version = self.rows_version_now();
         self.turret_snapshot_into(&mut snapshot.turrets);
         self.capital_snapshot_into(&mut snapshot.capitals);
+        snapshot.crafts = self.crafts.clone();
+        snapshot.shots_at.clone_from(&self.shots_at);
         if own_releases {
             self.released.clear();
         }

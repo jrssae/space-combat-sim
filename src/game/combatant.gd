@@ -16,6 +16,8 @@ var damageable: Damageable = null
 var driver: AiPilotDriver = null
 ## The defensive turrets (M5-T21), one per `turrets[]` entry of the hull's hardpoints, built when the ship is ready.
 var turrets: Array[TurretMount] = []
+## A civilian craft's drive and turrets as parts of their own, or null for any other ship.
+var parts: CraftParts = null
 ## The missiles under its wings, or null for a hull that carries none.
 var missiles: MissileRack = null
 ## A civilian ship (M5-T21): other civilians' turrets defend it too.

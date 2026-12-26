@@ -64,6 +64,8 @@ static var _disabled: Dictionary[int, bool] = {}
 # The ships broadcasting another faction's transponder (M10-T02, `Targetable.disguise_as`): body id -> the faction it shows,
 # given again to each core that attaches.
 static var _disguised: Dictionary[int, StringName] = {}
+# The civilian craft's parts that work (`set_craft_parts`), given again to each core that attaches: body id -> the call's rest.
+static var _craft: Dictionary[int, Array] = {}
 ## Warnings that bodies were asked about in a tree with no world (said once a run).
 static var no_world_warnings: int = 0
 
@@ -166,6 +168,12 @@ func _ready() -> void:
 			core.set_disguise(body_id, _disguised[body_id])
 		else:
 			_disguised.erase(body_id)
+	for body_id: int in _craft.keys():
+		if is_instance_id_valid(body_id):
+			core.callv(&"craft_set_parts", [body_id] + _craft[body_id])
+		else:
+			_craft.erase(body_id)
+	core.capital_set_tuning(CapitalBrainSpec.tuning())  # the raiders' numbers among them, with no capital in play as well
 	Stealth.attach(core)
 	TurretMount.rebind_all()
 
@@ -286,6 +294,15 @@ static func set_disabled(body_id: int, on: bool) -> void:
 	var sim: SimCore = current()
 	if sim != null and sim.core != null:
 		sim.core.set_disabled(body_id, on)
+
+
+## Civilian craft `body_id`'s engines and guns that still work, in its frame, and how near one a shot must land to hit it, m: what
+## raiders aim at. With no engine left it is adrift, near and far.
+static func set_craft_parts(body_id: int, engines: PackedVector3Array, guns: PackedVector3Array, reach_m: float) -> void:
+	_craft[body_id] = [engines, guns, reach_m]
+	var sim: SimCore = current()
+	if sim != null and sim.core != null:
+		sim.core.craft_set_parts(body_id, engines, guns, reach_m)
 
 
 ## Makes ship `body_id` broadcast `transponder` as its faction to every other side (M10-T02), or its own again with `&""`: the

@@ -164,7 +164,7 @@ func test_fired_on_it_runs_without_jinking_while_its_turrets_answer() -> void:
 	freighter.damageable.hit_taken.connect(func(_info: HitInfo) -> void: hits[0] += 1)
 	var kinds: Dictionary = {}
 	var start: Vector3 = freighter.ship.global_position
-	await _fly_until(scene, 45.0, func() -> bool:
+	await _fly_until(scene, 75.0, func() -> bool:
 		if not freighter.damageable.is_active():
 			return true
 		var kind: String = String(_describe(freighter).get("behaviour", ""))

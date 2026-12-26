@@ -14,6 +14,7 @@ use crate::brain_maths::{self, Capability, FlightCmd, Temperament, hash_seed};
 use crate::capital_brain::{CapitalSpec, RunTuning};
 use crate::keep_out::KeepOut;
 use crate::kernels::{contact, pilot};
+use crate::prey;
 use crate::rows::{Bolts, Rows};
 use crate::v3::{clampf, length};
 
@@ -239,6 +240,10 @@ pub struct Field {
     pub raiders_ix: Option<u32>,
     /// The stations whose alert is raised (M10-T160, Q178): each one's centre and radius, m. Filled by the job before any think.
     pub alert_zones: Vec<(Vector3, f64)>,
+    /// What raiders prey on, by body: the small civilian craft's live parts; who the far tier's guns last shot at; the numbers.
+    pub crafts: Arc<prey::Crafts>,
+    pub shots_at: prey::ShotsAt,
+    pub raiders: prey::Tuning,
 }
 
 /// A weapon mount on a big hull as an attacker sees it (M7-T10): its hull's row, its slot, its place in the hull's frame and the
@@ -528,6 +533,10 @@ pub struct Brain {
     pub contacts_seen: i64,
     /// The body whose close fire, with this civilian selected, the last think saw (0 none): the job tells the turrets.
     pub provoked_by: i64,
+    /// A raider's: the ship it stops first, the one that shoots at it.
+    shooter: prey::Shooter,
+    /// A raider's: a hauler was in sight at its last think.
+    at_prey: bool,
     ram: RamState,
     retreat: RetreatState,
     evade: EvadeState,
@@ -579,6 +588,8 @@ impl Brain {
             avoiding_urgent: false,
             contacts_seen: 0,
             provoked_by: 0,
+            shooter: prey::Shooter::default(),
+            at_prey: false,
             ram: RamState::new(hash_seed(seed, "ram")),
             retreat: RetreatState::new(&profile),
             evade: EvadeState::new(hash_seed(seed, "evade")),
@@ -653,6 +664,8 @@ impl Brain {
             *v = 0.0;
         }
         self.wanted_target_id = TARGET_NONE;
+        self.shooter = prey::Shooter::default();
+        self.at_prey = false;
         self.ram.reset();
         self.retreat.reset();
         self.evade.reset();
@@ -732,6 +745,9 @@ impl Brain {
         }
         if self.wanted_target_id > 0 {
             out.push(self.wanted_target_id);
+        }
+        if self.at_prey && self.shooter.id > 0 {
+            out.push(self.shooter.id);
         }
     }
 

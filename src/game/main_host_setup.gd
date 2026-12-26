@@ -43,6 +43,9 @@ func build_station_hosts(scenario: Dictionary) -> void:
 	services.station_commands = StationCommands.new()
 	services.station_commands.services = services
 	root.add_child(services.station_commands)
+	services.stopped_ships = StoppedShips.new()
+	services.stopped_ships.services = services
+	root.add_child(services.stopped_ships)
 	var capital_orders := CapitalOrders.new()
 	services.capital_orders = capital_orders
 	capital_orders.services = services

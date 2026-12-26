@@ -4,6 +4,7 @@ use godot::builtin::Vector3;
 use crate::brain_maths::{self, FlightCmd};
 use crate::keep_out;
 use crate::kernels::{contact, pilot};
+use crate::prey::Shooter;
 use crate::rows::{Bolts, Rows};
 use crate::stealth;
 use crate::surface;
@@ -197,6 +198,37 @@ impl Brain {
                 &mut scratch.bolt_candidates,
             )
         };
+        // A raider remembers who shoots at it, a miss that comes close as well as a hit; far out no bolt is seen coming, and the
+        // rolled shots say it.
+        let shot_at_by = if field.raiders_ix == Some(view.observer) {
+            let memory_s = field.raiders.shot_at_s;
+            let hit_s = self.answers_hit_s(rows, inputs);
+            if inputs.now_s - hit_s <= memory_s {
+                self.shooter.note(inputs.last_attacker_id, hit_s, memory_s);
+            }
+            let (body, at_s) = if inputs.lean {
+                let me = &inputs.own_body_id;
+                field.shots_at.get(me).copied().unwrap_or((0, f64::NEG_INFINITY))
+            } else if p.incoming_fire > 0 {
+                (contact::incoming_from(&view, &scratch.hostile_row, inputs.own_body_id, p.position, p.velocity, &scratch.bolt_candidates), inputs.now_s)
+            } else {
+                (0, f64::NEG_INFINITY)
+            };
+            if inputs.now_s - at_s <= memory_s
+                && let Some(j) = rows.body_ids.iter().position(|&b| b == body && b != 0)
+            {
+                self.shooter.note(rows.ids[j], at_s, memory_s);
+            }
+            if self.shooter.id != 0 && rows.row_of_id(self.shooter.id) < 0 {
+                self.shooter = Shooter::default();
+            }
+            if self.current_kind() == i32::from(KIND_EVADE) {
+                self.shooter.wait(inputs.now_s, memory_s);
+            }
+            self.shooter.live(inputs.now_s, memory_s)
+        } else {
+            0
+        };
         contact::broadcasts_among(
             &view,
             &field.broadcasters,
@@ -274,6 +306,11 @@ impl Brain {
             },
             &self.ctx,
         );
+        // With no hauler about, raiders pick among those they fight as every pilot does.
+        self.at_prey = (0..tick.lists.hostiles.len()).any(|h| tick.prey(tick.hostile_row(h)).is_some());
+        if self.at_prey {
+            tick.shot_at_by = shot_at_by;
+        }
         let mut d = tick.d;
         if scratch.lists.leader >= 0 {
             d.leader = scratch.contacts[scratch.lists.leader as usize];
@@ -440,6 +477,17 @@ impl Brain {
             && self.ctx.route.as_ref().is_some_and(|r| r.precise && !self.path.rejoins(&tick, r));
         // One clear of its carrier's turn has reckoned with the hull as it swings; avoidance sees it as if it stood still.
         let past_hulls = on_lane || (self.current_kind() == i32::from(KIND_FORMATION) && self.formation.sweep.on);
+        // A raider that holds its range off its prey has reckoned with that hull, its drum and doors included: neither avoidance nor the
+        // way out below sees them.
+        let held_off = if !inputs.lean && self.current_kind() == i32::from(KIND_ATTACK) && self.attack.holds_off() {
+            usize::try_from(rows.row_of_id(self.wanted_target_id)).ok().map(|j| rows.body_ids[j])
+        } else {
+            None
+        };
+        if let Some(prey) = held_off {
+            scratch.lane_contacts.clear();
+            scratch.lane_contacts.extend(scratch.contacts.iter().copied().filter(|&r| !rows.is_part_of(r as usize, prey)));
+        }
         if !inputs.lean
             && !out.flight.brake
             && !(scratch.contacts.is_empty() && scratch.statics.is_empty() && inputs.wrecks.ids.is_empty())
@@ -491,7 +539,7 @@ impl Brain {
             let mut avoided = pilot::avoid_keeping_off(
                 rows,
                 &ship,
-                if past_hulls { &scratch.lane_contacts } else { &scratch.contacts },
+                if past_hulls || held_off.is_some() { &scratch.lane_contacts } else { &scratch.contacts },
                 &scratch.statics,
                 self.avoid_exempt_id,
                 &scratch.friend_rows,
@@ -532,7 +580,13 @@ impl Brain {
         }
         // What avoidance cannot end by itself: a hull that swings round at the ship, or one it cannot stop short of.
         if !inputs.lean {
-            let hulls: &[i32] = if past_hulls { &[] } else { &scratch.contacts };
+            let hulls: &[i32] = if past_hulls {
+                &[]
+            } else if held_off.is_some() {
+                &scratch.lane_contacts
+            } else {
+                &scratch.contacts
+            };
             let holds = out.flight.brake;
             let wish = way_out::Wish {
                 velocity: steered.unwrap_or(match (holds, self.has_desired_velocity) {
@@ -587,6 +641,17 @@ impl Brain {
             }
         }
         out
+    }
+
+    // When its last attacker last shot at it: a civilian it only bumped into did not.
+    fn answers_hit_s(&self, rows: &Rows, inputs: &Inputs) -> f64 {
+        let bumped = usize::try_from(rows.row_of_id(inputs.last_attacker_id)).is_ok_and(|j| rows.is_civilian(j));
+        if bumped { inputs.last_bolt_hit_s } else { inputs.last_hit_s }
+    }
+
+    /// The part of its target it aims at (the target's frame) and how near a shot must land to hit it: a raider's, on its prey.
+    pub fn part_aimed_at(&self) -> (Vector3, f64) {
+        if self.current_kind() == i32::from(KIND_ATTACK) { self.attack.part.unwrap_or_default() } else { Default::default() }
     }
 
     // Whether what it aims at is a hostile stealthy ship it has no lock on: it flies at it and holds its fire.

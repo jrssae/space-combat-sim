@@ -20,14 +20,15 @@ use crate::sim_core::ScsSimCore;
 pub const MOUNT_LEN: usize = 12;
 pub const POINT_LEN: usize = 8;
 /// `capital_add`'s `helm`: gravitic, retros (`RETROS_*`, 0 for none), a_main, a_retro, a_rcs x and y, rate max (3), alpha max (3); `brain`: hull
-/// points, class value, threat and value weights, cripple, carrier, fights bow-on.
+/// points, class value, threat and value weights, cripple, carrier, fights bow-on, civilian.
 pub const HELM_LEN: usize = 12;
-pub const BRAIN_LEN: usize = 7;
+pub const BRAIN_LEN: usize = 8;
 /// The helm's retros: a brake of their own, or only a weak push beside turning about (`HelmSpec::weak_retros`).
 const RETROS_FULL: f64 = 1.0;
 const RETROS_WEAK: f64 = 2.0;
-/// `capital_set_tuning`'s numbers, in `Tuning`'s field order, the fighters' runs (`RunTuning`) last.
-pub const TUNING_LEN: usize = 22;
+/// `capital_set_tuning`'s numbers, in `Tuning`'s field order, the fighters' runs (`RunTuning`) and the raiders' numbers (`prey::Tuning`, the way
+/// astern in degrees) last.
+pub const TUNING_LEN: usize = 29;
 /// Numbers per field in `set_rock_fields`: its middle off its rock (3), its x, y and z axes (9), half sizes (3), the space between rocks and
 /// their size (m).
 pub const FIELD_LEN: usize = 17;
@@ -258,6 +259,15 @@ impl ScsSimCore {
                 replan_s: n[20],
                 regroup_m: n[21],
             },
+            raiders: crate::prey::Tuning {
+                fire_from_m: n[22],
+                hold_m: n[23],
+                open_m: n[24],
+                replan_s: n[25],
+                shot_at_s: n[26],
+                astern_cos: libm::cos(n[27].to_radians()),
+                part_m: n[28],
+            },
         };
         true
     }
@@ -316,6 +326,7 @@ impl ScsSimCore {
             },
             carrier: b[5] != 0.0,
             bow_on: b[6] != 0.0,
+            civilian: b[7] != 0.0,
             mounts: m
                 .as_chunks::<MOUNT_LEN>()
                 .0

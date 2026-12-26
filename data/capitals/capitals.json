@@ -66,7 +66,7 @@
   "callsigns": {"earth_alliance": ["Delta", "Echo", "Foxtrot", "Gamma", "Kilo", "Lima"], "renegades": ["Raven", "Viper", "Cobra", "Hawk"], "default": ["Red", "Blue", "Green", "Gold"]}
  },
  "section_damage": {
-  "_doc": "M10-T08 (D12.5, Q53), M10-T65 (Q72): how a capital or a station takes damage. Only the part a shot hits takes it: a subsystem (a weapon mount, an engine or a bay within reach of the hit, the bridge or reactor section) takes the full damage and the hull's total subsystem_hull_share of it (no section takes any); any other hit lowers the section it lands in and the hull's total; a lost section's hits go to the total. A magazine, fuel or reactor section at 0 blows the ship up, a hulk or not; the bridge at 0, a reactor at or below reactor_shutdown_at of its points (Q78) or the hull below hulk_below of its points makes a hulk (no power). power_stage_at and power_stage_level: below this share of its points a reactor gives this share of power; mount_reach_m: a hit this close to a live mount (or within its barrel's length), an engine's nozzle (plus its radius) or a bay's mouth (plus half its diagonal) lands on it; engine_hit_points and bay_hit_points: an engine's and a bay's own points (placeholders).",
+  "_doc": "M10-T08 (D12.5, Q53), M10-T65 (Q72): how a capital or a station takes damage. Only the part a shot hits takes it: a subsystem (a weapon mount, an engine or a bay within reach of the hit, the bridge or reactor section) takes the full damage and the hull's total subsystem_hull_share of it (no section takes any); any other hit lowers the section it lands in and the hull's total; a lost section's hits go to the total. A magazine, fuel or reactor section at 0 blows the ship up, a hulk or not; the bridge at 0, a reactor at or below reactor_shutdown_at of its points (Q78) or the hull below hulk_below of its points makes a hulk (no power). power_stage_at and power_stage_level: below this share of its points a reactor gives this share of power; mount_reach_m: a hit this close to a live mount (or within its barrel's length), an engine's nozzle (plus its radius) or a bay's mouth (plus half its diagonal) lands on it; engine_hit_points and bay_hit_points: an engine's and a bay's own points (placeholders). craft: a small civilian craft's drive and each of its turrets as shares of its hull's points, and how near one a shot must land to hit it, m; the hull share is the same.",
   "subsystem_hull_share": 0.5,
   "hulk_below": 0.1,
   "reactor_shutdown_at": 0.1,
@@ -75,7 +75,8 @@
   "mount_reach_m": 10.0,
   "engine_hit_points": 1500.0,
   "bay_hit_points": 1500.0,
-  "section_toughness": {"bridge": 5.0, "fuel": 5.0}
+  "section_toughness": {"bridge": 5.0, "fuel": 5.0},
+  "craft": {"engine_share": 0.25, "gun_share": 0.05, "reach_m": 15.0}
  },
  "station_damage": {
   "_doc": "M10-T65 (Q72): a station takes damage by the capitals' rules (section_damage) on its own sections (StationSections, 5 000 points each) and grid mounts; its hull's total is its sections' points together. section_kinds: the sections that are its bridge and reactor (the rest are hull); blast: the class row and section kind of its death blast (blasts.sections, unscaled). Babylon 5 is always destructible: losing it fails the mission.",
@@ -387,7 +388,7 @@
   "torn_tints": {"minbari_sharlin": [0.12, 0.19, 0.46]}
  },
  "capital_brain": {
-  "_doc": "M10-T16 (D12.10): the capital brain's numbers. think_hz thinks a second, staggered; engage_share of the main weapon's range is held; approach_mps and arrive_s pace closing and opening; leave_mps is the pace to a way out, one its fighters keep up with round the turns before it; sensor_m is how far it looks; an escort screens screen_min_m to screen_max_m off its charge; it withdraws under withdraw_hull of its hull or withdraw_reactor of its reactor (or with every main engine lost); outgunned_ratio of the target's dps over its own sends its heavy weapons at the mounts bearing on it; keep_bonus and attitude_margin hold a target and an attitude against near ties. launch_m (M10-T17): a carrier counts the hostiles within this for its hangar and holds its course while launching. clear_shot_wait_s and clear_shot_most_m: with a friendly capital or station in its line that long it moves to a place with a clear one, at most that far (0: never). class_value: a class's worth as a target. doctrine: per faction, threat_w and value_w are the exponents of threat and value in threat x value / time_to_kill, cripple aims at a withdrawing target's engines (default for any faction not listed). fighter_runs: the fighters' attack runs on a capital (fire_from_m to fire_to_m at a subsystem, open to open_m, re-plan every replan_s, regroup at regroup_m after the squadron loses abort_share).",
+  "_doc": "M10-T16 (D12.10): the capital brain's numbers. think_hz thinks a second, staggered; engage_share of the main weapon's range is held; approach_mps and arrive_s pace closing and opening; leave_mps is the pace to a way out, one its fighters keep up with round the turns before it; sensor_m is how far it looks; an escort screens screen_min_m to screen_max_m off its charge; it withdraws under withdraw_hull of its hull or withdraw_reactor of its reactor (or with every main engine lost); outgunned_ratio of the target's dps over its own sends its heavy weapons at the mounts bearing on it; keep_bonus and attitude_margin hold a target and an attitude against near ties. launch_m (M10-T17): a carrier counts the hostiles within this for its hangar and holds its course while launching. clear_shot_wait_s and clear_shot_most_m: with a friendly capital or station in its line that long it moves to a place with a clear one, at most that far (0: never). class_value: a class's worth as a target. doctrine: per faction, threat_w and value_w are the exponents of threat and value in threat x value / time_to_kill, cripple aims at a withdrawing target's engines (default for any faction not listed). fighter_runs: the fighters' attack runs on a capital (fire_from_m to fire_to_m at a subsystem, open to open_m, re-plan every replan_s, regroup at regroup_m after the squadron loses abort_share). raiders: how raiders stop a civilian ship: they come round to open_m from an engine, within astern_deg of dead astern, or from a gun, on its side of the hull, no farther than they are, planning again every replan_s, then shoot from fire_from_m in and stay hold_m off; shot_at_s after the last shot that came at them they go back to the engines; part_m is how near a big ship's engine or mount a shot must land.",
   "think_hz": 5.0,
   "engage_share": 0.7,
   "approach_mps": 80.0,
@@ -447,6 +448,15 @@
    "replan_s": 2.0,
    "regroup_m": 5000.0,
    "abort_share": 0.5
+  },
+  "raiders": {
+   "fire_from_m": 550.0,
+   "hold_m": 400.0,
+   "open_m": 800.0,
+   "replan_s": 2.0,
+   "shot_at_s": 5.0,
+   "astern_deg": 45.0,
+   "part_m": 20.0
   }
  }
 }

@@ -263,6 +263,16 @@ func engine_share() -> float:
 	return live / total if total > 0.0 else (1.0 if own_drive else 0.0)
 
 
+## The crew gets the lost engines that still hang on the hull going again, at `share` of their points.
+func mend_engines(share: float) -> void:
+	for engine: String in engines:
+		var part: CapitalPart = engines[engine]
+		if not part.alive and not _section_lost(part.section):
+			part.hp = share * part.max_hp
+			part.alive = true
+	drive_changed.emit()
+
+
 ## The share of full thrust it can give now: the live engines' share at the power it has; 0 disabled or destroyed.
 func thrust_fraction() -> float:
 	return engine_share() * power() if has_power() else 0.0

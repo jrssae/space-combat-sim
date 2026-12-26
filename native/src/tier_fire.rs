@@ -25,6 +25,10 @@ const DODGE_ACCEL_MPS2: f64 = 8.0;
 // A floor on the miss (muzzle offsets, the convergence), m.
 const MISS_FLOOR_M: f64 = 1.0;
 
+/// A shot at a part of a hull (an engine, a gun) can miss it and still strike the hull round it, out to this many times the
+/// part's own reach: what the hull shows from where a part is shot at.
+pub const ROUND_PART: f64 = 1.15;
+
 /// The chance one fighter shot hits: `range_m` to the target, the target's bounding radius, the bolt's hit radius, speed
 /// and reach (speed times lifetime), how fast the two close (m/s, negative opening), the shooter's aim error (radians,
 /// its skill), the miss distance its fire gate allows, and how far outside that gate the shot leaves (`gate_excess_m`).

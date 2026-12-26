@@ -31,6 +31,10 @@ M10's design for the factions (D12.3), moved from the milestone file on 2026-12-
 
 ### D12.3 Factions as data
 
+- **Raiders steal, they do not destroy** (Q464, Q465; `prey.rs`, the `capital_brain.raiders` numbers in `data/capitals/capitals.json`). A raider's attack asks three things, near and far alike:
+  who shot at it within `shot_at_s` (5 s; a shot that passes close counts, `kernels/contact.rs::incoming_from`; the time does not run while it dodges) is its target first, and when that is a civilian it aims at the gun that bears on it;
+  else a civilian craft that can still move is its target, and it aims at the engines; a ship that cannot move is passed over until it shoots or gets under way. How it flies on a civilian is
+  [the capital brain's page](capital-ships/brain.md) "Raiders' runs", what stops a small craft and what a stopped ship counts as [the civilians' page](world/civilians-and-encounters.md) "Stopped ships".
 - `data/factions.json` grows to `earth_alliance`, `renegades`, `raiders`, `narn`, `centauri`, `minbari`, `drazi`,
   `brakiri`, `vree`, `isa`, `shadows`, `vorlons`, `drakh` and `neutral`, with Q12's relations; scenarios override them.
 - Renegades fly EA hulls with their own marking (a livery layer, as M4-T30b's wing liveries), chosen at spawn.

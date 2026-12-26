@@ -57,6 +57,7 @@ pub(in crate::capital_brain) fn ship(body: i64, bow_on: bool) -> CapitalSpec {
         doctrine: Doctrine::default(),
         carrier: false,
         bow_on,
+        civilian: false,
         mounts: guns,
         points: vec![BrainPoint { at: ZERO, aim: ZERO, kind: POINT_SECTION, works: true, half: v(30.0, 30.0, 200.0) }],
         solid: false,

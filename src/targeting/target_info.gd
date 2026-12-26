@@ -31,6 +31,8 @@ var role: int = 0
 var interaction_kind: StringName = &""
 ## A station (`Targetable.station`): the radar draws it as a rectangle.
 var station: bool = false
+## A civilian ship that cannot move (`StoppedShips.cannot_move`).
+var disabled: bool = false
 
 ## How many have been built in this process (M4-T02): a work count for tests and profiling, never gameplay.
 static var built_count: int = 0

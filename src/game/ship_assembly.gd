@@ -22,7 +22,8 @@ extends RefCounted
 ##   is given (`combatant.driver.brain`); with no brain it does nothing.
 ## - `lean` (bool, default `ai`): builds the AI ship's lean set of nodes (M4-T11, architecture §17.10, `Ship.lean`): its plumes
 ##   as one multimesh on the body, its markers as another, its collision shapes without nodes, no cockpit.
-## - `civilian` (bool, default false): a civilian ship (M5-T21); other civilians' turrets defend it too.
+## - `civilian` (bool, default false): a civilian ship (M5-T21); other civilians' turrets defend it too, and unless the player
+##   flies it its engines and turrets are parts of their own (`CraftParts`).
 ##
 ## A hull whose hardpoints list `cargo_pods[]` (M5-T16, the Bokmai) gets its `CargoPods`, every pod mounted, in
 ## `combatant.cargo_pods`.
@@ -130,6 +131,8 @@ static func _wire(combatant: Combatant, projectiles_parent: Node3D, console_owne
 	if combatant.civilian:
 		SimCore.set_civilian(ship.get_instance_id(), true)
 	_mount_turrets(combatant)
+	if combatant.civilian and not combatant.is_player:
+		combatant.parts = CraftParts.join(combatant)
 	combatant.missiles = MissileRack.build_for(ship, not combatant.is_player)
 	if ship.lean:
 		# No marker per muzzle (M4-T35): the cannon fires from the hardpoints' transforms, the World's pool flashes them.

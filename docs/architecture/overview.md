@@ -124,7 +124,7 @@ Main (Node3D, main.gd)              process_mode ALWAYS (set in _ready), so Star
 (`src/game/game_services.gd`) Main made with itself: they load the scenario (`ScenarioLoader.load`), build the player and pools, then
 add `PipelineWatch`, then its hosts and directors as its own children in this order: `StarSystemHost`, `JumpgateHost`, `InteractionHost`,
 `CargoBayHost`, `FarPropHost`, `LaunchDirector`, `StationTraffic`, `AutopilotAbort`, `DockingDirector`, `ShipDocks`,
-`StationCommands`, `CapitalOrders`, `TourDirector`, the `MissionRunner` (when the scenario has a mission), `FlightReference`,
+`StationCommands`, `StoppedShips`, `CapitalOrders`, `TourDirector`, the `MissionRunner` (when the scenario has a mission), `FlightReference`,
 `Letterbox`, `ShipSwapHost`, `PauseMenu`, then (from `MainWorldSetup.setup_perf`) `PerfProbe`, `BenchRunner`, `LookScene`, `StationScene`, the `EncounterDirector` (when the scenario has a pool file), `CommsMenuDirector`, `TargetMenuDirector`, `NavGoto`, `ShaderWarmup`.
 `MainWorldSetup.setup_perf` also attaches the tier and capital nodes under `World`. A host declares
 `var services: GameServices`; Main sets it before `add_child`, and factories take `services` first (`MissionRunner.create(services, scenario)`). Never add a `Main` field

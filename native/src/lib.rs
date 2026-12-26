@@ -117,6 +117,9 @@ mod rock_stream;
 mod solid_point;
 // A station as a target: where its attackers aim, an engine-free kernel their brains and guns share.
 mod station_target;
+// What raiders prey on and who shoots at them, an engine-free kernel their brains, the far tier's guns and the core share.
+mod prey;
+mod prey_rows;
 mod surface;
 mod surface_rows;
 // M10-T19: a carrier's docking, an engine-free kernel and its rows for GDScript.

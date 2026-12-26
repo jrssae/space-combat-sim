@@ -173,7 +173,7 @@ func _physics_process(delta: float) -> void:
 		var fuel: FuelTank = get_fuel_tank()
 		var env_ff: Vector3 = env_accel if at_rest else env_accel - rest_a
 		_output = _model.compute(_flight, to_body * v_rel, to_body * angular_velocity, to_body * env_ff,
-				_assist_on and not hulk, delta, not fuel.is_empty())
+				_assist_on and not hulk, delta, batch_has_propellant())
 		fuel.draw(_output.mass_flow_kg_s, delta)
 		# Inertia grows with speed: the same thrust gives less acceleration the faster the ship goes (SpeedGovernor).
 		var gain: float = SpeedGovernor.thrust_gain(v_rel.length(), spec.speed_limit_mps)
@@ -368,7 +368,7 @@ func batch_gather(batch: FlightBatch, row: int, frame: int, delta: float, fuel_u
 	_prepare_command(delta, global_basis.transposed())
 	_fuel.unlimited = fuel_unlimited
 	# The core adds the frame's residual itself (M6-T04, M6-T07): nothing else pulls, so the environment is packed as zero.
-	FlightBatch.pack_command(_flight, Vector3.ZERO, _assist_on and not hulk, not _fuel.is_empty(), scalars, vectors, flags, row)
+	FlightBatch.pack_command(_flight, Vector3.ZERO, _assist_on and not hulk, batch_has_propellant(), scalars, vectors, flags, row)
 	if not _native_last:
 		# Onto the batch: it carries on from the assist state this node's model held.
 		if _model != null:

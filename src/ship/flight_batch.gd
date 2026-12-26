@@ -347,7 +347,7 @@ func _push_row_flight(ship: Ship) -> void:
 		return
 	var on: bool = _row_ships.has(ship)
 	_step.set_row_flight(_slots[ship], ship.get_instance_id(), on, ship.batch_assist_flag(),
-			_fuel_unlimited or ship.batch_has_propellant())
+			not ship.adrift and (_fuel_unlimited or ship.batch_has_propellant()))
 	if on:
 		ship.batch_row_flight_started(self)
 

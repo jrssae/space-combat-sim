@@ -28,7 +28,7 @@ const BOLT_KERNEL_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin
 ## rules; they may import each other and the kernels, nothing else.
 ## M5-T16: the civilians' flight (`civilian.rs`) is one of them, and the behaviours may import it.
 const BRAIN_FILES: Array[String] = ["res://native/src/v3.rs", "res://native/src/brain_maths.rs",
-		"res://native/src/brain_behaviours.rs", "res://native/src/civilian.rs", "res://native/src/keep_out.rs",
+		"res://native/src/brain_behaviours.rs", "res://native/src/civilian.rs", "res://native/src/prey.rs", "res://native/src/keep_out.rs",
 		"res://native/src/brain_behaviours/steer.rs", "res://native/src/brain_behaviours/tick.rs",
 		"res://native/src/brain_behaviours/ram.rs", "res://native/src/brain_behaviours/retreat.rs",
 		"res://native/src/brain_behaviours/evade.rs", "res://native/src/brain_behaviours/attack.rs",
@@ -40,7 +40,7 @@ const BRAIN_FILES: Array[String] = ["res://native/src/v3.rs", "res://native/src/
 ## The behaviours' modules import each other through their parent (`use super::`), and the parent its modules (`use self::`).
 const BRAIN_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin::Vector3;", "use godot::builtin::{Basis, Vector3};",
 		"use crate::rows::", "use crate::v3::", "use crate::brain_maths::", "use crate::kernels::", "use crate::civilian;",
-		"use crate::stealth;", "use crate::surface;", "use crate::keep_out::", "use crate::keep_out;", "use crate::capital_brain::", "use crate::station_target::", "use super::", "use self::"]
+		"use crate::prey;", "use crate::prey::", "use crate::stealth;", "use crate::surface;", "use crate::keep_out::", "use crate::keep_out;", "use crate::capital_brain::", "use crate::station_target::", "use super::", "use self::"]
 ## The big hulls' surfaces (M7-T06): the station's volumes, nearest points, the sweep and the drum's skin speed, held to the
 ## kernels' rules; they import the row tables and the vector maths only. The core's shell (`surface_rows.rs`) reaches them.
 const SURFACE_KERNEL_FILE: String = "res://native/src/surface.rs"
@@ -180,7 +180,7 @@ const CAPITAL_BRAIN_FILES: Array[String] = ["res://native/src/capital_helm.rs", 
 const CAPITAL_BRAIN_USE_ALLOWED: Array[String] = ["use crate::stealth;", "use std::sync::Arc;", "use std::cell::Cell;", "use std::f64::consts::", "use godot::builtin::Vector3;",
 		"use godot::builtin::{Basis, Vector3};", "use crate::brain_maths::", "use crate::capital_helm::", "use crate::rows::",
 		"use crate::friend_lane::", "use crate::surface::", "use crate::surface;", "use crate::v3::", "use crate::capital_brain::", "use crate::kernels::contact::",
-		"use crate::kernels::pilot::", "use super::", "use crate::station_target::", "use crate::station_target;", "use crate::turret_kernels::AimPoint;"]
+		"use crate::kernels::pilot::", "use super::", "use crate::prey;", "use crate::station_target::", "use crate::station_target;", "use crate::turret_kernels::AimPoint;"]
 ## The engine voices' ship query (M5-T28): the ships near the listener from the rows, held to the kernels' rules; it imports
 ## the row tables and the vector maths only. The shell (`voice_rows.rs`) is what reaches it.
 const VOICE_KERNEL_FILE: String = "res://native/src/voice_kernels.rs"
@@ -470,7 +470,7 @@ func test_the_weapon_kernels_hold_no_engine_type() -> void:
 ## and it may import only the engine-free files (the rows, the vector maths, the brains, the kernels, the plain command
 ## row and the threads). The thread itself lives in `threads.rs`, under the same rule.
 const BRAIN_STEP_FILE: String = "res://native/src/brain_step.rs"
-const BRAIN_STEP_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin::Vector3;", "use godot::builtin::{Basis, Vector3};",
+const BRAIN_STEP_USE_ALLOWED: Array[String] = ["use std::", "use crate::prey;", "use crate::prey::", "use godot::builtin::Vector3;", "use godot::builtin::{Basis, Vector3};",
 		"use crate::rows::", "use crate::v3::", "use crate::brain_maths::", "use crate::brain_behaviours::", "use crate::kernels::",
 		"use crate::row_commands::RowCommand;", "use crate::row_commands::{CommandMap, IdMap, IdSet, RowCommand};",
 		"use crate::row_commands::{CMD_LEN, EVENT_ENTER, EVENT_FIRE, EVENT_SELECT, EVENT_SETTLE};",

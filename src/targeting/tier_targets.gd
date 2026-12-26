@@ -59,6 +59,7 @@ static func info_of(tree: SceneTree, target_id: int) -> TargetInfo:
 func info(k: int) -> TargetInfo:
 	var out := TargetInfo.new(ids[k], names[k], factions[k], positions[k], velocities[k], hulls[k], radii[k])
 	out.broadcast_range_m = reach[k]
+	out.disabled = is_instance_id_valid(bodies[k]) and StoppedShips.cannot_move(instance_from_id(bodies[k]) as Node)
 	return out
 
 

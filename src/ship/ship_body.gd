@@ -96,6 +96,8 @@ var _row_command: bool = false
 ## A disabled hulk: its assist is off for good; `set_hulk` clears its command and the tier director takes its pilot, so it
 ## coasts on its last motion until something commands it again. The pool clears it on reuse.
 var hulk: bool = false
+## Its engines are shot out (`CraftParts`): no thrust and no steering, as with an empty tank, whoever flies it. It coasts on.
+var adrift: bool = false
 ## Held in a Cobra bay's launch clamp: the clamp, not the ship, moves it, so its plumes, RCS puffs and engine sounds stay cold
 ## whatever its flight model asks for (`get_flight_output` reports idle). The launch clears it at the ejection.
 var clamped: bool = false:
@@ -305,7 +307,16 @@ func batch_assist_flag() -> bool:
 
 ## Whether the tank holds reaction mass.
 func batch_has_propellant() -> bool:
-	return not _fuel.is_empty()
+	return not adrift and not _fuel.is_empty()
+
+
+## Its engines are out (true) or run again.
+func set_adrift(on: bool) -> void:
+	if on == adrift:
+		return
+	adrift = on
+	if _batch != null and is_instance_valid(_batch):
+		_batch.flags_changed(self)
 
 
 ## The batch flies this ship from its row from now on: it owns the ship's tick and carries the assist state on.

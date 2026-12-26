@@ -4,15 +4,58 @@ use std::sync::Arc;
 use godot::builtin::{Basis, Vector3};
 
 use crate::brain_maths::Pose;
-use crate::capital_brain::{CapitalSpec, RunTuning};
+use crate::capital_brain::{CapitalSpec, POINT_ENGINE, RunTuning};
 use crate::civilian;
 use crate::kernels::pilot;
+use crate::prey;
 use crate::rows::Rows;
 use crate::surface;
 use crate::v3::{add, col_b, col_c, dist_sq, length, maxf, neg, normalized, sub};
 
 use super::capital_run::KIND_CAPITAL;
 use super::{Context, Field, SubPoint};
+
+// A civilian vessel as a raider sees it: the parts it can shoot out, a small craft's or a liner's.
+#[derive(Clone, Copy)]
+pub(super) enum Prey<'a> {
+    Craft(&'a prey::Craft),
+    Capital(&'a CapitalSpec, f64),
+}
+
+impl Prey<'_> {
+    // Its engine nearest `at` that still works, in its frame; none once it cannot move.
+    pub(super) fn engine(&self, at: Vector3) -> Option<Vector3> {
+        match self {
+            Prey::Craft(c) => prey::nearest(c.engines.iter().copied(), at),
+            Prey::Capital(s, _) => prey::nearest(s.points.iter().filter(|p| p.works && p.kind == POINT_ENGINE).map(|p| p.at), at),
+        }
+    }
+
+    // Its gun that still works to shoot at from `at`.
+    pub(super) fn gun(&self, at: Vector3) -> Option<Vector3> {
+        match self {
+            Prey::Craft(c) => prey::gun_from(c.guns.iter().copied(), at),
+            Prey::Capital(s, _) => prey::gun_from(s.mounts.iter().filter(|m| m.works).map(|m| m.at), at),
+        }
+    }
+
+    // Whether it had engines and has none left.
+    pub(super) fn is_stopped(&self) -> bool {
+        let told = match self {
+            Prey::Craft(_) => true,
+            Prey::Capital(s, _) => s.points.iter().any(|p| p.kind == POINT_ENGINE),
+        };
+        told && self.engine(Vector3::ZERO).is_none()
+    }
+
+    // How near a part a shot must land to hit it, m.
+    pub(super) fn part_m(&self) -> f64 {
+        match self {
+            Prey::Craft(c) => c.reach_m,
+            Prey::Capital(_, m) => *m,
+        }
+    }
+}
 
 // This tick's perception of the own ship, as `Perception` carries it.
 #[derive(Clone, Copy)]
@@ -77,6 +120,10 @@ pub(super) struct Tick<'a> {
     capitals: &'a [(i64, Arc<CapitalSpec>)],
     pub(super) runs: RunTuning,
     raiders_ix: Option<u32>,
+    crafts: &'a prey::Crafts,
+    pub(super) raiders: prey::Tuning,
+    // The ship that shoots at this raider, by its marker (0 none).
+    pub(super) shot_at_by: i64,
     pub(super) relations: &'a [u8],
     pub(super) contacts: &'a [i32],
     pub(super) broadcasts: &'a [i32],
@@ -107,12 +154,30 @@ impl Tick<'_> {
             .map(|k| self.capitals[k].1.as_ref())
     }
 
-    // Whether row `j` is a warship a raider leaves alone (D12.10): a capital ship with a brain, no civilian.
-    pub(super) fn raider_shuns(&self, j: usize) -> bool {
+    // Whether the thinking ship is a raider.
+    pub(super) fn is_raider(&self) -> bool {
         self.raiders_ix == Some(self.rows.faction_ix[self.own_row])
+    }
+
+    // Whether row `j` is a warship a raider leaves alone (D12.10): a capital ship with a brain, no civilian (a liner or a hauler
+    // as big as one is prey).
+    pub(super) fn raider_shuns(&self, j: usize) -> bool {
+        self.is_raider()
             && self.rows.kinds.get(j).copied() == Some(KIND_CAPITAL)
             && !self.rows.is_civilian(j)
-            && self.capital_spec(self.rows.body_ids[j]).is_some()
+            && self.capital_spec(self.rows.body_ids[j]).is_some_and(|s| !s.civilian)
+    }
+
+    // Row `j` as a raider's prey: a civilian vessel whose parts are known. None for any other pilot, or any other ship.
+    pub(super) fn prey(&self, j: usize) -> Option<Prey<'_>> {
+        if !self.is_raider() {
+            return None;
+        }
+        let body = self.rows.body_ids.get(j)?;
+        match self.crafts.get(body) {
+            Some(craft) => Some(Prey::Craft(craft)),
+            None => self.capital_spec(*body).filter(|s| s.civilian).map(|s| Prey::Capital(s, self.raiders.part_m)),
+        }
     }
 
     // Contact `k`'s row.
@@ -265,6 +330,9 @@ impl<'a> Tick<'a> {
             capitals: &field.capitals,
             runs: field.runs,
             raiders_ix: field.raiders_ix,
+            crafts: &field.crafts,
+            raiders: field.raiders,
+            shot_at_by: 0,
             relations,
             contacts,
             broadcasts,

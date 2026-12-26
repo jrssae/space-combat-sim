@@ -466,6 +466,16 @@ pub fn incoming_near(
         .count() as i64
 }
 
+/// The shooter (a body id) of the earliest bolt `incoming_near` counted, a hit or a near miss to come; 0 for none.
+/// `candidates` are the ones it left.
+pub fn incoming_from(view: &View, hostile: &[bool], own_body_id: i64, at: Vector3, velocity: Vector3, candidates: &[u32]) -> i64 {
+    candidates
+        .iter()
+        .filter(|&&i| view.bolt_shooters[i as usize] != 0 && incoming_one(view, i as usize, hostile, own_body_id, at, velocity))
+        .min()
+        .map_or(0, |&i| view.bolt_shooters[i as usize])
+}
+
 // Fills `in_range` with the bodies near `at` that `accept` takes by squared distance, but not `own_body_id` and never
 // a rock or mine, in scan order.
 fn gather(
