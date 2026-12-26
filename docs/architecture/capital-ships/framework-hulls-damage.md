@@ -318,8 +318,7 @@ src/ai/tier_director.gd             a disabled capital demoted as a hulk row; ma
   out of the hit that disabled them).
 - **Threads and cost.** All of it is per event or per disabled ship on the main thread; the rows it changes are the ones a body
   or a tier row already gives, so 1 and 6 threads give the same rows (`test_hulk_threads`). Per capital per tick in GDScript (debug
-  build): about 0.9 us more while live (two calls beside the helm's 2.7 us), about 2 us more while winding down, and less than
-  before once cold (no helm).
+  build): about 0.9 us more while live, 2 us while winding down, and less than before once cold.
 - **Console.** `capital disable` (shuts the focused ship's reactors down), `capital scuttle`, `capital hulks`; provider fields `hulk` and
   `hulks` (`info.md`).
 - **Tests.** `test_hulk_stages` (unit: the stages, the wind-down, the lights, the roster, the ancients' flag); `test_capital_hulks` (the
