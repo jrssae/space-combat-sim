@@ -24,6 +24,9 @@ const TURN_SHARE: float = 0.7
 const HURT_SHARE: float = 0.6
 ## The run ends this many fighting ranges off the enemy: the brains need the rest to come to a stop in.
 const STAND_RANGES: float = 1.3
+## A hull's helm makes a change of speed good in about this long (`capital_helm.rs`, `HORIZON_S`), s: told a falling speed, it follows
+## that much late, so it is told what it should fly then.
+const HELM_S: float = 4.0
 ## The brains take the helm once the enemy too comes on no faster than this many times `end_mps()`: a brain matches its target's speed.
 const SLOW_ENOUGH: float = 1.5
 ## An enemy further off the bow than this (cosine) is not one it runs in on.
@@ -40,7 +43,8 @@ var _hulls: Dictionary[Variant, PackedFloat64Array] = {}  # ship (`Variant`: it 
 var _stand_m: float = 0.0
 var _opens: Dictionary[CapitalShip, Vector3] = {}  # ship -> the velocity it moves out to its place with at first, World
 var _opens_s: float = 0.0  # how long that takes to die away, s
-var _opens_from_s: float = -1.0
+var _opens_at_s: Dictionary[CapitalShip, float] = {}  # ship -> when it was out of its funnel and that began to die away
+var _runs_from_s: float = -1.0  # since when the whole fleet is out and runs in
 var _clear_s: float = 0.0  # how long until a hull that turns about has room to swing round, s
 
 
@@ -105,8 +109,8 @@ func choose(group: FleetGroup, groups: Array[FleetGroup], world: WorldFrame) -> 
 	speed_mps = start_mps(_hulls.values(), float(enemy["range_m"]) - _stand_m, _clear_s) if not enemy.is_empty() else COAST_MPS
 
 
-## Every ship's way from its lane to its place, against the lead's (World, m), flown while the fleet runs in: all start at once and
-## come to rest there together, so none crosses another's way. A hull that turns about to brake only goes to the side: ahead or
+## Every ship's way from its lane to its place, against the lead's (World, m), flown while the fleet runs in: each starts as its
+## funnel slows it down (`comes_out`) and takes as long as the others, so none of a row crosses another's way. A hull that turns about to brake only goes to the side: ahead or
 ## astern it keeps the place it came out with.
 func open_out(ways: Dictionary[CapitalShip, Vector3]) -> void:
 	_opens_s = 1.0
@@ -115,8 +119,9 @@ func open_out(ways: Dictionary[CapitalShip, Vector3]) -> void:
 			ways[ship] = ways[ship].slide(ship.global_basis.z.normalized())
 		if _hulls.has(ship):
 			_opens_s = maxf(_opens_s, open_s(_hulls[ship], ship.global_basis.inverse() * ways[ship]))
+	# The funnel has given a ship this much to the side by the time it lets go: half of it on average while it slowed down.
 	for ship: CapitalShip in ways:
-		_opens[ship] = 2.0 * ways[ship] / _opens_s
+		_opens[ship] = 2.0 * ways[ship] / (_opens_s + JumpPassageRules.BRAKE_S)
 	_clear_s = 0.0
 	var ships: Array[CapitalShip] = ways.keys()
 	for i: int in ships.size():
@@ -124,6 +129,12 @@ func open_out(ways: Dictionary[CapitalShip, Vector3]) -> void:
 			if _swings(ships[i]) or _swings(ships[j]):
 				_clear_s = maxf(_clear_s, apart_s(ships[i].global_position - ships[j].global_position, ways[ships[i]] - ways[ships[j]],
 						ships[i].half_extents().z + ships[j].half_extents().z, _opens_s))
+
+
+## `ship` is out of its funnel and flies by itself: from now on it slows down on its way to its place.
+func comes_out(ship: CapitalShip) -> void:
+	if not _opens_at_s.has(ship):
+		_opens_at_s[ship] = SimClock.now()
 
 
 func _swings(ship: CapitalShip) -> bool:
@@ -150,7 +161,7 @@ static func open_s(numbers: PackedFloat64Array, way: Vector3) -> float:
 
 ## What `ship` flies now at `mps` ahead, against the World's rest: on its way out to its place, that much to the side.
 func velocity_of(ship: CapitalShip, ahead: Vector3, mps: float) -> Vector3:
-	var left: float = 1.0 - (SimClock.now() - _opens_from_s) / _opens_s if _opens_from_s >= 0.0 and _opens_s > 0.0 else 1.0
+	var left: float = 1.0 - (SimClock.now() + HELM_S - _opens_at_s[ship]) / _opens_s if _opens_at_s.has(ship) and _opens_s > 0.0 else 1.0
 	return ahead * mps + _opens.get(ship, Vector3.ZERO) * clampf(left, 0.0, 1.0)
 
 
@@ -167,11 +178,11 @@ func step(group: FleetGroup, groups: Array[FleetGroup], world: WorldFrame) -> bo
 	var brake: float = longest_brake_m(hulls, speed_mps)
 	if room_m <= 0.0:
 		return true
-	if _opens_from_s < 0.0:
-		_opens_from_s = SimClock.now()
+	if _runs_from_s < 0.0:
+		_runs_from_s = SimClock.now()
 	var theirs: FleetClosing = enemy["closing"]
 	var their_brake: float = longest_brake_m(theirs._hulls.values() if theirs != null else hulls, float(enemy["closing_mps"]))
-	if brakes_s < 0.0 and brake + their_brake >= room_m and SimClock.now() - _opens_from_s >= _clear_s:
+	if brakes_s < 0.0 and brake + their_brake >= room_m and SimClock.now() - _runs_from_s >= _clear_s:
 		brakes_s = SimClock.now()
 	var gone_s: float = SimClock.now() - brakes_s if brakes_s >= 0.0 else 0.0
 	if brakes_s >= 0.0 and gone_s >= brake_s(brake) and float(enemy["closing_mps"]) <= SLOW_ENOUGH * end_mps():

@@ -401,6 +401,7 @@ func _step_spread(group: FleetGroup, look: bool) -> void:
 	if not group.there_s.is_empty():
 		return
 	if group.gather.is_empty():
+		group.courses.clear()
 		group.state = FleetGroup.State.HERE
 
 
@@ -419,6 +420,10 @@ func _step_courses(group: FleetGroup) -> void:
 		var capital := ship as CapitalShip
 		if VortexTransits.attach(_world()).is_passing(capital):
 			capital.set_course(-capital.global_basis.z, capital.linear_velocity)
+		elif group.closing != null:  # until the whole fleet is out and runs in
+			group.closing.comes_out(capital)
+			var ahead: Vector3 = group.courses[capital][0]
+			capital.set_course(ahead, _rest() + group.closing.velocity_of(capital, ahead, group.closing.speed_mps))
 		else:
 			capital.set_course(group.courses[capital][0], group.courses[capital][1] + _rest())
 			group.courses.erase(ship)
