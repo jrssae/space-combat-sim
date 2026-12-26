@@ -174,3 +174,7 @@ mod blast_batch;
 // M10-T68: the ram resolver's swept test shape by shape, an engine-free kernel with a tree per hull, and its shell.
 mod ram_sweep;
 mod ram_sweep_rows;
+
+// Ships that fly through a jump vortex's wall: an engine-free kernel and its shell.
+mod vortex_wall_rows;
+mod vortex_walls;
