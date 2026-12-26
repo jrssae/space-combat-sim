@@ -242,7 +242,7 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
     rest of its group, and round the outside of the arms.
   - *Big ships* keep a lane of their own, clear of the small ships' (`BigLane`, in the gate's frame): warships 2.4 km above the axis, liners 1.5 km below it (or
     above it, for a spot over the docking lane), at up to 100 m/s far out and down a slope of 1 in 3 onto the axis 3.5 km before the plane, so they come to the mouth
-    already in line. They are in line from 13 km on, next before any small ship, and have the last 10 km to themselves. One that comes out has an opening of its own, asked for with its
+    already in line. They are in line from 18 km on, though ships behind them still go until they are within 13 km, and have the last 10 km to themselves. One that comes out has an opening of its own, asked for with its
     way out (`ask_big_arrival`): it waits until that is clear of small ships, 2 minutes at most, and nobody comes out after it before it is 3 km on. A waiting one
     stands above or below the row. `on_leaving` tells the asker 25 s before it crosses the plane.
   - *Room round a hull* (`HullRoom`): a big ship that is told what to fly (by the gate, a fleet on its way to its places, one that passes, a liner) looks 60 s ahead over

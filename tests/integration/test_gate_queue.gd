@@ -69,10 +69,11 @@ func test_a_liner_on_its_way_out_waits_for_the_omega() -> void:
 	assert_eq(main.traffic.liners.start(0.0, true), "")
 	await _ticks(60)
 	var liner: CapitalShip = main.traffic.liners.visits[0].ship
+	assert_eq(main.gates.start_jump(), "")
+	await _ticks(5)  # in line before the liner, which takes its number from far out
 	liner.global_transform = Transform3D(main.ship.global_basis, gate.global_transform * Vector3(300.0, 0.0, -6500.0))
 	_watch("liner", liner, liner.damageable)
 	liner.tree_exiting.connect(func() -> void: bodies.erase("liner"))
-	assert_eq(main.gates.start_jump(), "")
 	await _until_done(450.0)
 	assert_eq(crossed, PackedStringArray(["player", "liner"]))
 

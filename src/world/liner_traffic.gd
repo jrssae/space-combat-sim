@@ -348,11 +348,12 @@ func _fly_to(visit: LinerVisit, target: Vector3, stop: bool) -> float:
 	if stop:
 		speed = minf(cruise_mps, sqrt(2.0 * brake_mps2 * maxf(dist - 0.3 * arrive_m, 0.0)))
 	var wanted: Vector3 = along * speed
-	if visit.room == null:
-		visit.room = HullRoom.new(liner)
-	var safe: Array[Vector3] = visit.room.course(_bow(along, wanted - (liner.linear_velocity - rest)) if dist > TURN_IN_M or not stop else _face(visit),
-			rest + wanted, rest)
-	liner.set_course(safe[0], safe[1], true)
+	var course: Array[Vector3] = [_bow(along, wanted - (liner.linear_velocity - rest)) if dist > TURN_IN_M or not stop else _face(visit), rest + wanted]
+	if visit.phase != LinerVisit.HOLDING:  # at its spot its shuttles come alongside, and it keeps still for them
+		if visit.room == null:
+			visit.room = HullRoom.new(liner)
+		course = visit.room.course(course[0], course[1], rest)
+	liner.set_course(course[0], course[1], true)
 	return dist
 
 

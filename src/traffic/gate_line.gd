@@ -13,9 +13,10 @@ extends RefCounted
 
 ## A ship this near the gate is in line, m, its stopping distance on top.
 const LINE_M: float = 6000.0
-## A big ship is in line from this near on, m, and next in it: it has the last stretch of its lane (`BigLane`) to itself, and whoever has
-## the way when it gets there is through by the time it comes down to the axis.
-const BIG_LINE_M: float = BigLane.LAST_M + 3000.0
+## A big ship is in line from this near on, m: it has the last stretch of its lane (`BigLane`) to itself, so it takes its number early, and
+## those behind it still go before it until it is this near.
+const BIG_LINE_M: float = BigLane.LAST_M + 8000.0
+const BIG_TURN_M: float = BigLane.LAST_M + 3000.0
 ## Half the width kept free round the axis for the hull running in: no hull wider than this passes a gate.
 const RUN_HALF_M: float = 700.0
 ## The least room between a hull on its way in and any other, m, and what the places leave on top (a capital's more: it stops less
@@ -250,13 +251,15 @@ func _next(control: TrafficControl) -> TrafficTicket:
 			continue
 		if ticket.entries.any(func(entry: Dictionary) -> bool: return GateDepartureOrder.committed(gate, entry)):
 			return ticket
-		if best == null or _is_big(ticket) and not _is_big(best) or _is_big(ticket) == _is_big(best) and ticket.line_no < best.line_no:
+		if (best == null or ticket.line_no < best.line_no) and not _is_far_out(ticket):
 			best = ticket
 	return best
 
 
-static func _is_big(ticket: TrafficTicket) -> bool:
-	return ticket.entries.any(func(entry: Dictionary) -> bool: return entry.has("cruise_mps"))
+# Whether `ticket` is a big ship's that is in line already but still too far out to use its turn.
+func _is_far_out(ticket: TrafficTicket) -> bool:
+	return ticket.entries.all(func(entry: Dictionary) -> bool:
+		return entry.has("cruise_mps") and is_instance_valid(entry["body"]) and gate.local_of((entry["body"] as Node3D).global_position).length() > BIG_TURN_M)
 
 
 func _end_turn() -> void:
