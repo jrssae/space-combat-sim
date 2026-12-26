@@ -133,6 +133,15 @@ func _init() -> void:
 	add_child(traffic)
 
 
+# Its beacon sits in the middle of the mouth: pilots fly through it instead of keeping clear of it.
+func _enter_tree() -> void:
+	SimCore.set_navigation(get_instance_id(), true)
+
+
+func _exit_tree() -> void:
+	SimCore.set_navigation(get_instance_id(), false)
+
+
 func _ready() -> void:
 	traffic.label = display_name
 	_load_shared()
