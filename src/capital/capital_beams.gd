@@ -82,6 +82,12 @@ func _exit_tree() -> void:
 	DebugConsole.registry.unregister_owner(self)
 
 
+## `ship` changed its side: its beams fire for it from now on.
+func faction_changed(ship: CapitalShip) -> void:
+	if _ships.has(ship):
+		_rows.set_owner_faction(ship.get_instance_id(), ship.faction)
+
+
 ## Takes `ship`'s beam emitters into the rows (again, after its rotors changed).
 func join(ship: CapitalShip) -> void:
 	if ship == null or _native() == null:

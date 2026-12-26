@@ -422,6 +422,7 @@ func _land(i: int, delta: float) -> void:
 			-relative.normalized() if relative.length_squared() > 1e-12 else Vector3.ZERO,
 			relative.length() / maxf(delta, 1e-6))
 	info.volume = _best_volume
+	info.shot = _bolt_ids[i]
 	var warhead: StringName = _warhead(i)
 	_cut_lance(i, info.point)
 	_spend(i)

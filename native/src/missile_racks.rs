@@ -117,7 +117,8 @@ impl RackBay {
         self.shots.len() as i64
     }
 
-    /// Appends this tick's launches: their ships, where the rounds start, the bodies they fly at (0 none), how many each has left.
+    /// Appends this tick's launches: their ships, where the rounds start, the bodies they fly at (0 none), how many each has left,
+    /// the rounds' bolt ids.
     pub(crate) fn report(&self, out: &mut VarArray) {
         let rack = |s: &Shot| &self.racks[s.mount as usize];
         let ships: Vec<i64> = self.shots.iter().map(|s| rack(s).mount.owner).collect();
@@ -127,7 +128,9 @@ impl RackBay {
         out.push(&PackedInt64Array::from(ships.as_slice()).to_variant());
         out.push(&PackedVector3Array::from(starts.as_slice()).to_variant());
         out.push(&PackedInt64Array::from(targets.as_slice()).to_variant());
+        let rounds: Vec<i64> = self.shots.iter().map(|s| rack(s).latest).collect();
         out.push(&PackedInt32Array::from(left.as_slice()).to_variant());
+        out.push(&PackedInt64Array::from(rounds.as_slice()).to_variant());
     }
 
     /// Feeds what the racks hold to a digest.

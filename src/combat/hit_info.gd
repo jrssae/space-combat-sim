@@ -54,6 +54,8 @@ var blast_point: Vector3 = Vector3.ZERO
 ## The big hull's surface volume the bolt entered first, as the core's sweep found it (a capital's hit lands on that volume's
 ## section, M10-T08), or the one nearest a blast (M10-T09); -1 for any other hit.
 var volume: int = -1
+## Which shot it was: the bolt's id in the core's rows or its node's instance id; 0 for a hit that is no bolt's.
+var shot: int = 0
 
 
 func _init(p_target_id: int = 0, p_shooter_id: int = 0, p_faction: StringName = &"", p_damage: float = 0.0,

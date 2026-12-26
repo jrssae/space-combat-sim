@@ -39,6 +39,8 @@ signal pulse_met(at: Vector3, color: Color, weapon: String, ship_id: int)
 signal shot_fired(at: Vector3, weapon: String, ship_id: int)
 ## A launcher let a missile or torpedo go from `at` (World), with its weapon id and its ship.
 signal missile_launched(at: Vector3, weapon: String, ship_id: int)
+## A shot the pilot of ship `ship_id` fired with the trigger left, with the bolt id its hit will name (`HitInfo.shot`).
+signal trigger_shot(ship_id: int, bolt_id: int)
 
 ## Readouts (wall clock, never gameplay): the last step's cost (and its kernel's alone), the shots since `reset_stats`.
 var step_us: float = 0.0
@@ -463,6 +465,7 @@ func step_now(sim: SimCore, now_s: float, delta: float) -> void:
 		return
 	var fired: PackedInt32Array = out[0]
 	var starts: PackedVector3Array = out[1]
+	var bolts: PackedInt64Array = out[2]
 	var missile: PackedByteArray = out[3]
 	var targets: PackedInt64Array = out[4]
 	shots_last = fired.size()
@@ -472,6 +475,8 @@ func step_now(sim: SimCore, now_s: float, delta: float) -> void:
 		var shooter: CapitalShip = _owners[fired[k]]
 		if SimCore.is_disguised(shooter.get_instance_id()):
 			Transponder.note_shot_at(shooter.get_instance_id(), targets[k])
+		if shooter.pilot != null and FlownWeapons.mode_of_gun(_mounts[fired[k]]) != FlownWeapons.Mode.OWN:
+			trigger_shot.emit(shooter.get_instance_id(), bolts[k])
 		if missile[k] == 0:
 			shot_fired.emit(starts[k], str(_mounts[fired[k]]["weapon"]), shooter.get_instance_id())
 			var flare: BatteryFlare = BatteryFlare.of(shooter) if (_mounts[fired[k]]["spec"] as WeaponSpec).flare_m > 0.0 else null
@@ -484,7 +489,7 @@ func step_now(sim: SimCore, now_s: float, delta: float) -> void:
 		_show_meetings(sim, out[8], out[9], out[10], out[11], out[12], out[13])
 	if out.size() >= 17:
 		far.take(_rows, out, _owners)
-	if out.size() >= 21:
+	if out.size() >= 22:
 		racks.take(out)
 
 

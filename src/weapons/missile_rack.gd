@@ -25,6 +25,8 @@ var weapon: WeaponSpec = null
 ## The stations in the ship's frame, in the order they are fired from.
 var stations := PackedVector3Array()
 var left: int = 0
+## The bolt id of the last round that left, set before `launched`.
+var latest_round: int = 0
 ## The pilot's weapon switch is on them.
 var selected: bool = false
 
