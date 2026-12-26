@@ -4,6 +4,8 @@ extends RefCounted
 ## convex hulls they are fitted to, so the hit sweep lands bolts on the shape Jolt collides with. Also the volume packing the
 ## capital ships share.
 
+const VOLUME_LEN: int = 16  # the numbers a packed volume holds (`pack_volumes`)
+
 var _frame_volumes := PackedFloat64Array()
 var _drum_volumes := PackedFloat64Array()
 var _frame_hulls := PackedFloat64Array()
@@ -20,7 +22,8 @@ func fill(collision: CollisionPieces, frame_volumes: Array[HitShape], drum_volum
 
 
 ## Gives the surfaces to the tree's core, if it has one.
-func register(tree: SceneTree, frame_id: int, drum: Node, drum_rate: float) -> void:
+## `vital`: its bridge section's box in the frame's axes, whose hull its attackers aim at (null: a station without one).
+func register(tree: SceneTree, frame_id: int, drum: Node, drum_rate: float, vital: Variant = null) -> void:
 	var sim: SimCore = SimCore.for_tree(tree)
 	if sim == null or sim.core == null:
 		return
@@ -31,6 +34,9 @@ func register(tree: SceneTree, frame_id: int, drum: Node, drum_rate: float) -> v
 	# A neutral port: any people's fleeing civilians shelter here; the drum goes by the station's name.
 	_core.set_surface_owner(frame_id, 0, true)
 	_core.set_surface_owner(drum_id, frame_id, true)
+	var middle: Variant = middle_in(_frame_volumes, vital) if vital is AABB else null
+	if middle is Vector3:
+		_core.set_surface_vital(frame_id, middle)
 
 
 ## Takes the surfaces back out of the core; `drum` may be null.
@@ -101,6 +107,23 @@ static func pack_volumes(volumes: Array[HitShape]) -> PackedFloat64Array:
 		else:
 			out.append_array([v.half_extents.x, v.half_extents.y, v.half_extents.z])
 	return out
+
+
+## The middle of the hull inside `box`: that of the packed volumes centered there, each by its size, for a box may be mostly empty
+## space. Null when none is.
+static func middle_in(packed: PackedFloat64Array, box: AABB) -> Variant:
+	var sum := Vector3.ZERO
+	var total: float = 0.0
+	for k: int in range(0, packed.size() - VOLUME_LEN + 1, VOLUME_LEN):
+		var at := Vector3(packed[k + 10], packed[k + 11], packed[k + 12])
+		if not box.has_point(at):
+			continue
+		var size: float = packed[k + 13] * packed[k + 14] * packed[k + 15]
+		if packed[k] != 0.0:
+			size = packed[k + 14] * packed[k + 14] * (packed[k + 13] + packed[k + 14])
+		sum += at * size
+		total += size
+	return sum / total if total > 0.0 else null
 
 
 ## The convex hulls behind the hit volumes, as the core's surfaces take them (`surface::add_hulls`): per hull shape its

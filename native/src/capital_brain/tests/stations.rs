@@ -75,3 +75,28 @@ fn a_warship_that_hit_it_comes_before_the_station() {
     j.struck_by = vec![(1, 5)];
     assert_eq!(first(&mut j, &rows).order, 5);
 }
+
+#[test]
+fn a_station_with_a_vital_part_is_fought_from_out_before_it() {
+    // The ship 4.2 km over the middle of the station's deck, whose vital part lies at its -x end.
+    let (mut j, mut rows) = scene(4200.0, 1, &[]);
+    let surfaces = Arc::make_mut(rows.surfaces.as_mut().expect("surfaces"));
+    Arc::make_mut(surfaces.get_mut(&STATION).expect("its hull")).vital = Some(v(-2500.0, 0.0, 0.0));
+    let a = first(&mut j, &rows);
+    assert_eq!((a.order, a.memory.state), (STATION, STATE_APPROACH), "near enough, yet not before it");
+    let at = a.order_aim.expect("a point on it");
+    assert!((at.x + 3000.0).abs() < 1.0, "it aims at that end: {at:?}");
+    let way = a.helm.expect("a course").velocity;
+    assert!(way.x < -20.0, "it comes round: {way:?}");
+    // Out before that end, yet too near, it goes on out; at its stand-off it fights as any other.
+    rows.positions[1] = v(3000.0 + 2500.0, 0.0, 0.0);
+    let a = first(&mut j, &rows);
+    assert_eq!(a.memory.state, STATE_APPROACH);
+    assert!(a.helm.expect("a course").velocity.x < -5.0, "out, not in");
+    rows.positions[1] = v(3000.0 + 4200.0, 367.0, 0.0); // five degrees off that line it is still coming round
+    assert_eq!(first(&mut j, &rows).memory.state, STATE_APPROACH);
+    rows.positions[1] = v(3000.0 + 4200.0, 0.0, 0.0);
+    let a = first(&mut j, &rows);
+    assert_eq!(a.memory.state, STATE_ENGAGE);
+    assert!(length(a.helm.expect("a course").velocity) < 3.0, "it stays there");
+}

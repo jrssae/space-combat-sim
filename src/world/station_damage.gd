@@ -103,6 +103,14 @@ func hit_section(index: int, damage: float) -> float:
 	return replay(DamageStore.store.station_hit_section(ledger, index, damage))
 
 
+## Its bridge section's box in the frame's axes; null when it has none there.
+func bridge_box() -> Variant:
+	var i: int = kinds.find(BRIDGE)
+	if i < 0 or sections.sections[i]["body"] != StationHardpoints.FRAME:
+		return null
+	return sections.sections[i]["aabb"]
+
+
 func has_power() -> bool:
 	return not is_disabled and not is_destroyed
 

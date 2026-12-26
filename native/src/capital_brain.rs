@@ -34,7 +34,7 @@ use crate::capital_helm::{Helm, HelmSpec};
 use crate::kernels::contact::{Grid, Query};
 use crate::prey;
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_SHELTERED, Rows, seen_ix};
-use crate::station_target::place;
+use crate::station_target::{self, place};
 use crate::stealth;
 use crate::turret_kernels::AimPoint;
 use crate::v3::{add, clampf, dist_sq, distance, div_s, dot, length, maxf, minf, normalized, scale, sub};
@@ -54,6 +54,12 @@ pub mod stations;
 pub mod steady;
 mod targets;
 
+/// A capital fights a hull's vital part from out before it: it comes round to within `FRONT_RAD` of straight out, and stays there up to
+/// `FRONT_KEEP_RAD` (3 and 6 degrees: a wider way in lets it settle under the edge of the hull, out of the guns' sight).
+const FRONT_RAD: f64 = 0.052_359_9;
+const FRONT_KEEP_RAD: f64 = 0.104_719_8;
+/// Coming round it goes on until it is this share of its stand-off out, so it fights from as far as one that came straight on.
+const FRONT_NEAR: f64 = 0.9;
 /// The brain's states (`STATE_NAMES`).
 pub const STATE_IDLE: u8 = 0;
 pub const STATE_APPROACH: u8 = 1;
@@ -221,6 +227,17 @@ impl Tuning {
     /// and nowhere else.
     pub fn stand_range_m(&self, spec: &CapitalSpec, rows: &Rows, r: usize, j: usize) -> f64 {
         minf(self.gun_stand_m(spec), stealth::stand_off_m(rows, r, j))
+    }
+
+    /// Where the capital of row `r` is bound for in its fight with row `j`, aimed at `aim`, and how far off that it stops: off the
+    /// point it aims at; round to the front of a hull with a vital part first, where a ship that `engages` already has more room.
+    pub fn bound_for(&self, spec: &CapitalSpec, rows: &Rows, r: usize, j: usize, aim: Option<Vector3>, engages: bool) -> (Vector3, f64) {
+        let stand_m = self.stand_range_m(spec, rows, r, j);
+        let (off_rad, near_m) = if engages { (FRONT_KEEP_RAD, 0.0) } else { (FRONT_RAD, FRONT_NEAR * stand_m) };
+        match station_target::front(rows, j, rows.positions[r], stand_m, near_m, off_rad) {
+            Some(at) => (at, 0.0),
+            None => (place(rows, j, aim), stand_m),
+        }
     }
 
     /// How far off a target that needs no lock of its own it wants to fight, m.
@@ -615,8 +632,9 @@ fn think_one<F: Fn(i64) -> i64>(
     } else if e.status.charge != 0 && usize::try_from(row_of(e.status.charge)).is_ok_and(|c| is_afloat(rows, c)) {
         STATE_SCREEN
     } else if let Some(p) = pick {
-        let hold = t.stand_range_m(spec, rows, r, p.row);
-        let near = if e.memory.state == STATE_ENGAGE { 1.3 } else { 1.15 };
+        let engages = e.memory.state == STATE_ENGAGE;
+        let (_, hold) = t.bound_for(spec, rows, r, p.row, memory.aim, engages);
+        let near = if engages { 1.3 } else { 1.15 };
         if p.range_m > hold * near {
             STATE_APPROACH
         } else {
@@ -678,11 +696,10 @@ fn think_one<F: Fn(i64) -> i64>(
         STATE_SCREEN => Some(screen_course(job, k, rows, row_of, r, target_row, memory.aim, bow_at, &basis, t)),
         STATE_APPROACH | STATE_ENGAGE => {
             let j = target_row.unwrap_or(r);
-            let at = place(rows, j, memory.aim);
+            let (at, hold) = t.bound_for(spec, rows, r, j, memory.aim, memory.state == STATE_ENGAGE);
             let way = sub(at, position);
             let d = f64::from(length(way)).max(1e-3);
             let dir = div_s(way, d as f32);
-            let hold = t.stand_range_m(spec, rows, r, j);
             let closing = if memory.state == STATE_APPROACH {
                 t.approach_mps
             } else {
@@ -829,9 +846,9 @@ fn goal_of<F: Fn(i64) -> i64>(
     match memory.state {
         STATE_APPROACH | STATE_ENGAGE => {
             let j = row(memory.target)?;
-            let target_at = place(rows, j, memory.aim);
+            let (target_at, stand_m) = job.tuning.bound_for(&e.spec, rows, r, j, memory.aim, memory.state == STATE_ENGAGE);
             let back = attitude::unit_or(sub(at, target_at), Vector3::ZERO);
-            let from = add(target_at, scale(back, job.tuning.stand_range_m(&e.spec, rows, r, j) as f32));
+            let from = add(target_at, scale(back, stand_m as f32));
             Some(fields::Goal { at: from, base: rows.velocities[j], must: false })
         }
         STATE_SCREEN => {
@@ -871,7 +888,7 @@ fn goes_m<F: Fn(i64) -> i64>(
     let at = rows.positions[r];
     let (goal, stand_m) = match memory.state {
         STATE_APPROACH | STATE_ENGAGE => match usize::try_from(row_of(memory.target)).ok().filter(|&j| j < rows.positions.len()) {
-            Some(j) => (place(rows, j, memory.aim), job.tuning.stand_range_m(&e.spec, rows, r, j)),
+            Some(j) => job.tuning.bound_for(&e.spec, rows, r, j, memory.aim, memory.state == STATE_ENGAGE),
             None => return f64::INFINITY,
         },
         STATE_WITHDRAW if e.status.exit == EXIT_FOUND => (place_of(e.status.exit_at, origin), 0.0),

@@ -110,3 +110,21 @@ func test_restore_makes_it_whole_with_power() -> void:
 	assert_true(d.has_power())
 	assert_eq(d.hull_hp, d.hull_max)
 	assert_eq(d.sections.health[0], 1000.0)
+
+
+func test_a_vital_part_is_aimed_at_where_its_hull_stands_not_in_the_middle_of_its_box() -> void:
+	var d: StationDamage = _model()
+	assert_eq(d.bridge_box(), AABB(Vector3(0.0, -20.0, -20.0), Vector3(100.0, 40.0, 40.0)))
+	var boom := HitShape.new()  # near the top of the box, the rest of it empty
+	boom.half_extents = Vector3(30.0, 2.0, 2.0)
+	boom.transform.origin = Vector3(60.0, 16.0, 0.0)
+	var knob := HitShape.new()
+	knob.half_extents = Vector3(1.0, 1.0, 1.0)
+	knob.transform.origin = Vector3(5.0, 16.0, 0.0)
+	var elsewhere := HitShape.new()
+	elsewhere.half_extents = Vector3(50.0, 50.0, 50.0)
+	elsewhere.transform.origin = Vector3(300.0, 0.0, 0.0)
+	var packed: PackedFloat64Array = StationSurfaces.pack_volumes([boom, knob, elsewhere] as Array[HitShape])
+	var middle: Vector3 = StationSurfaces.middle_in(packed, d.bridge_box())
+	assert_almost_eq(middle, Vector3(59.5, 16.0, 0.0), Vector3.ONE * 0.1)
+	assert_null(StationSurfaces.middle_in(packed, AABB(Vector3(0.0, 100.0, 0.0), Vector3.ONE)), "no hull there")

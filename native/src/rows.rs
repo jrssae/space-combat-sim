@@ -78,6 +78,9 @@ pub struct Surface {
     pub named_by: i64,
     /// A piece that goes round its own z on a moving ship: its row's pose has the turn already, so `spin_rad_s` stays 0.
     pub turns: bool,
+    /// The middle of the part whose loss ends the fight (a station's command section), in its body's frame: what a ship sent at
+    /// this hull aims at. None: whatever lies nearest.
+    pub vital: Option<Vector3>,
 }
 
 impl Surface {

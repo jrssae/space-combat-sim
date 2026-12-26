@@ -29,6 +29,7 @@ impl ScsSimCore {
             made.port = had.port;
             made.named_by = had.named_by;
             made.turns = had.turns;
+            made.vital = had.vital;
         }
         Arc::make_mut(&mut self.surfaces).insert(body_id, Arc::new(made));
         self.touch(body_id);
@@ -42,6 +43,14 @@ impl ScsSimCore {
             let held = Arc::make_mut(held);
             held.named_by = named_by;
             held.port = port;
+        }
+    }
+
+    /// Names the middle of the part of body `body_id`'s hull whose loss ends the fight, body frame. No-op without a surface.
+    #[func]
+    fn set_surface_vital(&mut self, body_id: i64, at: Vector3) {
+        if let Some(held) = Arc::make_mut(&mut self.surfaces).get_mut(&body_id) {
+            Arc::make_mut(held).vital = Some(at);
         }
     }
 

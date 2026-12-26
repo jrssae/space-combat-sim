@@ -215,7 +215,7 @@ func far_visuals() -> Array[Node3D]:
 
 func _ready() -> void:
 	add_to_group(TargetCategories.LAUNCH_BASES)  # the fighters it launches name it home; the target menu pins it in ALLIES
-	surfaces.register(get_tree(), get_instance_id(), drum_body, spin.rate_rad_s if spinning else 0.0)
+	surfaces.register(get_tree(), get_instance_id(), drum_body, spin.rate_rad_s if spinning else 0.0, damage.bridge_box() if damage != null else null)
 	var destruction: DestructionDirector = DestructionDirector.current()
 	if destruction != null:
 		destruction.watch_station(self)  # its death blast, and a mission that needs it fails (M10-T65)

@@ -105,3 +105,28 @@ fn a_line_meets_the_hull_or_goes_by() {
     assert!(line_meets(&rows, 0, from, v(0.0, -1.0, 0.0), 900.0).is_none(), "out of reach");
     assert!(line_meets(&rows, 0, from, v(0.0, 1.0, 0.0), 3000.0).is_none());
 }
+
+#[test]
+fn a_station_with_a_vital_part_is_attacked_at_its_outer_end_from_every_side() {
+    let mut rows = rows();
+    let mut surface = rows.surface(0).expect("it has a hull").clone();
+    surface.vital = Some(v(0.0, 0.0, 1700.0));
+    rows.surfaces = Some(Arc::new(HashMap::from([(STATION, Arc::new(surface))])));
+    let guns = [gun(0, 900.0, SHIP)];
+    for from in [v(1000.0, 0.0, 6000.0), v(6000.0, 0.0, 0.0), v(1000.0, 0.0, -6000.0)] {
+        for hit in [false, true] {
+            let at = aim(&rows, 0, from, SHIP, None, hit, &guns).expect("its end");
+            assert!(distance(at, v(0.0, 0.0, 2000.0)) < 0.5, "from {from:?}: {at:?}");
+        }
+    }
+}
+
+#[test]
+fn a_vital_part_whose_middle_lies_off_the_hull_is_attacked_at_the_end_nearest_it() {
+    let mut rows = rows();
+    let mut surface = rows.surface(0).expect("it has a hull").clone();
+    surface.vital = Some(v(0.0, 400.0, 1700.0)); // over the deck: a part's box is wider than its hull
+    rows.surfaces = Some(Arc::new(HashMap::from([(STATION, Arc::new(surface))])));
+    let at = aim(&rows, 0, v(1000.0, 0.0, -6000.0), SHIP, None, false, &[]).expect("a point on it");
+    assert!((at.y - 50.0).abs() < 0.5 && at.z > 1699.0, "{at:?}");
+}
