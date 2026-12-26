@@ -2,7 +2,7 @@ extends FleetCase
 ## A fleet's jump points in the real scene: each is four times as wide as its opener's larger side from opening to close and is held no
 ## longer than its opener's drive allows; the fleet comes in and leaves through them whole, and it is the same with 1 and 6 threads.
 
-const AT: Vector3 = Vector3(30000.0, 9000.0, 0.0)
+const AT: Vector3 = Vector3(36000.0, 9000.0, 0.0)  # with Babylon 5's skin beyond a captain's 30 km sight, or raiders turn on it first
 const ONE_LARGE: Dictionary = {"capitals": [{"type": "ea_omega", "offset": [0, 0, 0], "fighters": 0},
 		{"type": "ea_nova", "offset": [-1500, -150, 400], "fighters": 0}, {"type": "ea_nova", "offset": [1500, 150, 300], "fighters": 0}],
 		"wings": [{"type": "starfury_ally", "count": 4, "offset": [500, 300, -1300]}]}
