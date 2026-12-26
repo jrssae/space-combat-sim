@@ -5,7 +5,7 @@ extends GutTest
 ## three abreast do not touch; its skin rests dark; it heals and goes into shock; it leaves by no gate and no jump point; and when it dies nothing of it is left.
 
 const CRABS: Array[StringName] = [&"shadow_battlecrab", &"shadow_battlecrab_1500", &"shadow_battlecrab_2000"]
-const HULLS: Array[float] = [80000.0, 95000.0, 140000.0]
+const HULLS: Array[float] = [52000.0, 61000.0, 79000.0]
 const CRAB: StringName = &"shadow_battlecrab"
 const SHADOWS: StringName = &"shadows"
 const SLICER: String = "ancient_slicer"
@@ -280,9 +280,13 @@ func test_three_abreast_fight_one_enemy_without_touching() -> void:
 	if _target(Vector3(900.0, 2500.0, -14000.0)) == null:
 		return
 	var bumps: Array[String] = []
+	var burned: Array[String] = []
 	for ship: CapitalShip in fleet:
 		ship.contact_monitor = true
 		ship.body_entered.connect(func(other: Node) -> void: bumps.append("%s on %s" % [ship.name, other.name]))
+		ship.section_hit.connect(func(section: String, info: HitInfo) -> void:
+			if fleet.any(func(friend: CapitalShip) -> bool: return friend.get_instance_id() == info.shooter_id):
+				burned.append("%s of %s: %.0f" % [section, ship.name, info.damage]))
 	var nearest: Array[float] = [INF]
 	await _fly(150.0, func() -> bool:
 		for i: int in fleet.size():
@@ -291,5 +295,4 @@ func test_three_abreast_fight_one_enemy_without_touching() -> void:
 		return false, 8.0)
 	gut.p("three abreast for 150 s: never nearer than %.0f m" % nearest[0])
 	assert_true(bumps.is_empty(), "none touched another: %s" % [bumps])
-	for ship: CapitalShip in fleet:
-		assert_eq(ship.damageable.hull.hp, ship.damageable.hull.max_hp, "nor did a friend's beam strike it")
+	assert_true(burned.is_empty(), "nor did a friend's beam strike one: %s" % [burned.slice(0, 5)])

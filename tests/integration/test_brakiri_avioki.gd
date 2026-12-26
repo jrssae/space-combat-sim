@@ -12,8 +12,8 @@ const LIGHT: String = "pulse_light"
 const SWING_DEG: float = 15.0
 ## A helm lets a smaller velocity change than this be, m/s.
 const COASTS_BELOW: float = 1.0
-## The planned damage a second of its guns together (Q187).
-const PLANNED_DPS: float = 89.2
+## The planned damage a second of its guns together.
+const PLANNED_DPS: float = 130.0
 ## How far below its middle the heavy guns' lines run, m (the pods hang low).
 const POD_DROP_M: float = -123.0
 const SPEED_UP: float = 4.0
@@ -179,7 +179,7 @@ func test_it_spawns_from_its_catalog_entry_with_the_models_guns_and_no_intercept
 	for weapon: String in count:
 		var row: Dictionary = CapitalData.weapon_entry(weapon)
 		dps += int(count[weapon]) * float(row["damage"]) * float(row.get("barrels", 1)) * float(row.get("burst", 1)) / float(row["cycle_s"])
-	assert_almost_eq(dps, PLANNED_DPS, 1.0, "the planned damage a second, kept")
+	assert_almost_eq(dps, PLANNED_DPS, 1.0, "the planned damage a second")
 
 
 func test_it_has_only_side_thrust_for_retros() -> void:

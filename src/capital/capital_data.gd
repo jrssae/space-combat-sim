@@ -107,8 +107,8 @@ static func jump_reverse(type_id: StringName) -> bool:
 	return reverse is Array and (reverse as Array).has(String(type_id))
 
 
-## Station `id`'s damage rules (M10-T65, `station_damage`): `section_kinds` (section name -> `bridge` or `reactor`) and `blast`
-## ([class row, section kind]); empty when the file names none.
+## Station `id`'s damage rules (M10-T65, `station_damage`): `section_kinds` (section name -> `bridge` or `reactor`),
+## `section_toughness` (kind -> times the points) and `blast` ([class row, section kind]); empty when the file names none.
 static func station_rules(id: String) -> Dictionary:
 	var table: Variant = _read().get("station_damage")
 	var rules: Variant = (table as Dictionary).get(id) if table is Dictionary else null

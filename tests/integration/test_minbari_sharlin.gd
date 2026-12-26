@@ -241,7 +241,7 @@ func test_a_stern_pair_lands_one_shot_and_shows_a_thin_beam_from_each_bulb() -> 
 	assert_gt(_beams().hit_log_size(), 0, "it fired astern")
 	assert_eq(shown.size(), 2 * _beams().hit_log_size())
 	for hit: Array in _beams().hit_log():
-		assert_almost_eq(float(hit[3]), 150.0 * 1.55, 0.01, "the whole shot in one hit")
+		assert_almost_eq(float(hit[3]), 150.0 * float(CapitalData.hull_entry(String(SHARLIN))["damage_scale"]), 0.01, "the whole shot in one hit")
 	var starts: Array[Vector3] = []
 	for m: Dictionary in pairs:
 		starts.append_array([m["position"], (m["position"] as Vector3) + (m["twin"] as Vector3)])

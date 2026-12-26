@@ -130,8 +130,9 @@ func test_an_omega_beams_a_hostile_hull_ahead_from_its_fore_emitters_by_section(
 	assert_true(sections.has("bridge") or sections.has("bow") or sections.has("fuel"), "the beams land on the bow it faces: %s" % [sections.keys()])
 	assert_eq(seen_firing.keys().size(), 2, "only the fore emitters cover a hull dead ahead: %s" % [seen_firing.keys()])
 	assert_true(seen_firing.has("beam_fore_r") and seen_firing.has("beam_fore_l"))
-	# 40 dps an emitter while on, landed a tick's share at a time (the sped-up ticks are still 1/60 s of sim time).
-	assert_almost_eq(total / float(log.size()), 40.0 / 60.0, 1e-6, "each tick's share of 40 dps")
+	# Its damage a second an emitter while on, landed a tick's share at a time (the sped-up ticks are still 1/60 s of sim time).
+	var dps: float = float(CapitalData.weapon_entry("ea_sweep_beam")["beam_dps"])
+	assert_almost_eq(total / float(log.size()), dps / 60.0, 1e-6, "each tick's share of its damage a second")
 	assert_gte(_beams().hits, log.size(), "its hits are counted (the enemy's aft beams on the Omega too)")
 	assert_gt(BeamDraw.of(main.world).sustained_shown + _beams().lines_last, 0, "the lines are drawn")
 

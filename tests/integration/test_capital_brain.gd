@@ -107,7 +107,7 @@ func test_two_omegas_approach_then_engage_at_their_range_bow_to_bow() -> void:
 	CapitalGuns.of(main.world).hold(b, true)
 	CapitalBeams.of(main.world).hold(a, true)
 	CapitalBeams.of(main.world).hold(b, true)
-	await _fly(60.0)
+	await _fly(25.0)
 	assert_eq(_state(a), &"approach", "8 km apart, it closes")
 	assert_eq(int(_brains().brain_state(a)["order"]), b.get_instance_id(), "its heavy weapons ordered onto the other")
 	assert_gt(_bearing(a, b), 0.9, "bow on while it closes")
@@ -117,7 +117,7 @@ func test_two_omegas_approach_then_engage_at_their_range_bow_to_bow() -> void:
 	assert_lt(a.global_position.distance_to(b.global_position), gap, "they closed")
 	await _fly(150.0)
 	var held: float = a.global_position.distance_to(b.global_position)
-	var main_range: float = 4000.0  # the Omega's pulse cannons carry its most dps
+	var main_range: float = 7000.0  # the Omega's beams carry its most dps
 	assert_almost_eq(held, 0.7 * main_range, 0.35 * main_range, "it holds about 0.7 of its main weapon's range")
 	for pair: Array in [[a, b], [b, a]]:
 		assert_eq(int(_brains().brain_state(pair[0])["attitude"]), 0, "bow-on, so its locked pods bear")

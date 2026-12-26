@@ -125,7 +125,7 @@ func test_it_spawns_from_its_catalog_entry_dark_and_lights_its_three_engines_und
 
 func test_it_turns_its_bow_to_a_warship_and_strikes_it_with_lasers_and_cannons() -> void:
 	var cap: CapitalShip = _spawn(GQUAN, NARN, 2000.0, 0.0, 60.0, true)
-	var enemy: CapitalShip = _target(&"ea_nova", 5500.0, 0.0, 90.0)  # inside the cannons' 4 km, not only the lasers' 8
+	var enemy: CapitalShip = _target(&"ea_nova", 9000.0, 0.0, 90.0)  # it closes through its mines' reach (4 km and more) to its cannons' (4 km)
 	if cap == null or enemy == null:
 		return
 	enemy.damageable.invulnerable = false

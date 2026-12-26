@@ -151,6 +151,12 @@ func _hurt(cap: CapitalShip, fraction: float) -> void:
 	SimCore.for_tree(get_tree()).core.note_hull(cap.get_instance_id(), cap.damageable.hull.hp, cap.damageable.hull.max_hp)
 
 
+## What one bolt of `type`'s accelerators takes from a capital: the weapon's damage times what this hull makes of it.
+func _bolt(type: StringName) -> float:
+	var spec: WeaponSpec = WeaponSpec.of_weapon(&"centauri_plasma_accelerator")
+	return spec.damage * BeamMounts.damage_scale(type, spec)
+
+
 func test_each_spawns_from_its_catalog_entry_with_its_loadout() -> void:
 	var damage: Dictionary = {}
 	for type: StringName in TYPES:
@@ -222,7 +228,7 @@ func test_both_accelerators_fire_in_bursts_of_four_hit_ahead_and_never_touch_the
 		CapitalGuns.of(main.world).hold_interceptors(target, true)
 		CapitalBeams.of(main.world).hold(target, true)
 		CapitalGuns.of(main.world).hold(cap, true)  # until its shots are watched
-		var bolt: float = WeaponSpec.of_weapon(&"centauri_plasma_accelerator").damage * CapitalData.weapon_damage_ratio(String(type), "centauri_plasma_accelerator")
+		var bolt: float = _bolt(type)
 		var landed: Dictionary = {"accelerator_top": 0, "accelerator_keel": 0}
 		target.section_hit.connect(func(_section: String, info: HitInfo) -> void:
 			if info.shooter_id == cap.get_instance_id() and is_equal_approx(info.damage, bolt):
@@ -389,7 +395,7 @@ func test_left_to_its_brain_it_turns_the_whole_ship_to_bring_a_capital_onto_its_
 		var off_bow: Callable = func() -> float:
 			return rad_to_deg((-cap.global_basis.z).angle_to(target.global_position - cap.global_position))
 		var at_start: float = off_bow.call()
-		var bolt: float = WeaponSpec.of_weapon(&"centauri_plasma_accelerator").damage * CapitalData.weapon_damage_ratio(String(type), "centauri_plasma_accelerator")
+		var bolt: float = _bolt(type)
 		var first_hit_off: Array[float] = [-1.0]
 		target.section_hit.connect(func(_section: String, info: HitInfo) -> void:
 			if first_hit_off[0] < 0.0 and info.shooter_id == cap.get_instance_id() and is_equal_approx(info.damage, bolt):
@@ -466,7 +472,7 @@ func test_left_to_its_brain_each_brings_its_bow_on_a_hostile_and_hits_it() -> vo
 		if cap == null or target == null:
 			return
 		var by_accelerators: Array[int] = [0]
-		var bolt: float = WeaponSpec.of_weapon(&"centauri_plasma_accelerator").damage * CapitalData.weapon_damage_ratio(String(type), "centauri_plasma_accelerator")
+		var bolt: float = _bolt(type)
 		target.section_hit.connect(func(_section: String, info: HitInfo) -> void:
 			by_accelerators[0] += 1 if info.shooter_id == cap.get_instance_id() and is_equal_approx(info.damage, bolt) else 0)
 		var t0: float = SimClock.now()

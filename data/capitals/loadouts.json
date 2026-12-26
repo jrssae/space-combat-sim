@@ -39,7 +39,7 @@
    "kind": "bolt_medium",
    "faction": "earth_alliance",
    "role": "dual",
-   "damage": 30,
+   "damage": 4,
    "cycle_s": 3.0,
    "burst": 3,
    "speed_mps": 1800,
@@ -78,7 +78,7 @@
    "kind": "bolt_fixed",
    "faction": "earth_alliance",
    "role": "dual",
-   "damage": 12,
+   "damage": 5,
    "cycle_s": 3.0,
    "burst": 3,
    "barrels": 2,
@@ -89,7 +89,7 @@
    "kind": "bolt_medium",
    "faction": "earth_alliance",
    "role": "dual",
-   "damage": 9,
+   "damage": 3.75,
    "cycle_s": 3.0,
    "burst": 3,
    "barrels": 2,
@@ -122,7 +122,7 @@
    "role": "ac",
    "damage": 0,
    "cycle_s": 12.0,
-   "beam_dps": 40,
+   "beam_dps": 100,
    "beam_on_s": 3.0,
    "range_m": 7000
   },
@@ -147,7 +147,7 @@
    "kind": "beam_pulsed",
    "faction": "earth_alliance",
    "role": "ac",
-   "damage": 150,
+   "damage": 260,
    "cycle_s": 8.0,
    "range_m": 8000,
    "arc_deg": 20
@@ -217,7 +217,7 @@
    "role": "ac",
    "damage": 0,
    "cycle_s": 12.0,
-   "beam_dps": 117,
+   "beam_dps": 135,
    "beam_on_s": 4.0,
    "range_m": 8000
   },
@@ -225,7 +225,7 @@
    "kind": "bolt_medium",
    "faction": "narn",
    "role": "dual",
-   "damage": 4,
+   "damage": 16,
    "cycle_s": 1.0,
    "barrels": 2,
    "speed_mps": 1800,
@@ -280,7 +280,7 @@
    "kind": "bolt_medium",
    "faction": "centauri",
    "role": "ac",
-   "damage": 4,
+   "damage": 8.5,
    "cycle_s": 0.9,
    "barrels": 2,
    "speed_mps": 1800,
@@ -350,7 +350,7 @@
    "kind": "bolt_medium",
    "faction": "drazi",
    "role": "dual",
-   "damage": 6.5,
+   "damage": 5,
    "cycle_s": 1.0,
    "speed_mps": 1800,
    "range_m": 4000
@@ -380,7 +380,7 @@
    "kind": "missile",
    "faction": "drazi",
    "role": "af",
-   "damage": 40,
+   "damage": 20,
    "cycle_s": 12.0,
    "apart_s": 1.0,
    "speed_mps": 350,
@@ -407,7 +407,7 @@
    "kind": "bolt_heavy",
    "faction": "brakiri",
    "role": "ac",
-   "damage": 20.5,
+   "damage": 37.5,
    "cycle_s": 5.0,
    "burst": 3,
    "speed_mps": 2000,
@@ -443,10 +443,10 @@
    "kind": "bolt_medium",
    "faction": "vree",
    "role": "ac",
-   "damage": 1.5,
+   "damage": 2,
    "cycle_s": 0.2,
    "speed_mps": 2500,
-   "range_m": 3000,
+   "range_m": 5500,
    "uneven": 1.0,
    "uneven_clumps": 5,
    "one_weapon": "MAIN WEAPON"
@@ -679,7 +679,7 @@
    "kind": "fighter_gun",
    "faction": "shadows",
    "role": "fighter",
-   "damage": 107,
+   "damage": 120,
    "cycle_s": 1.5,
    "tres": "res://assets/weapons/shadow_fighter_ball.tres"
   },
@@ -687,7 +687,7 @@
    "kind": "fighter_gun",
    "faction": "vorlons",
    "role": "fighter",
-   "damage": 120,
+   "damage": 150,
    "cycle_s": 3.0,
    "tres": "res://assets/weapons/vorlon_fighter_lance.tres"
   }
@@ -737,7 +737,7 @@
   "ea_nova": {
    "task": "T23",
    "class": "dreadnought",
-   "hull": 45000,
+   "hull": 37000,
    "jump": "gate",
    "weapons": {
     "ea_pulse_cannon_fixed": 4,
@@ -754,8 +754,8 @@
   "ea_warlock": {
    "task": "T24",
    "class": "dreadnought",
-   "hull": 45000,
-   "damage_scale": 1.48,
+   "hull": 53000,
+   "damage_scale": 2.6,
    "jump": "own",
    "weapons": {
     "ea_particle_cannon_heavy": 2,
@@ -776,7 +776,7 @@
   "narn_gquan": {
    "task": "T25",
    "class": "capital",
-   "hull": 30000,
+   "hull": 40000,
    "damage_scale": 0.71,
    "jump": "own",
    "weapons": {
@@ -798,7 +798,8 @@
   "centauri_vorchan": {
    "task": "T26",
    "class": "cruiser",
-   "hull": 7000,
+   "hull": 9000,
+   "damage_scale": 0.55,
    "jump": "gate",
    "weapons": {
     "centauri_plasma_accelerator": 2,
@@ -814,7 +815,8 @@
   "centauri_vorchan_ii": {
    "task": "T26",
    "class": "cruiser",
-   "hull": 12600,
+   "hull": 16200,
+   "damage_scale": 0.55,
    "jump": "own",
    "weapons": {
     "centauri_plasma_accelerator": 2,
@@ -835,7 +837,7 @@
   "centauri_primus": {
    "task": "T27",
    "class": "capital",
-   "hull": 30000,
+   "hull": 42000,
    "jump": "own",
    "fights_bow_on": true,
    "weapons": {
@@ -850,8 +852,8 @@
   "minbari_sharlin": {
    "task": "T28",
    "class": "capital",
-   "hull": 58000,
-   "damage_scale": 1.55,
+   "hull": 85000,
+   "damage_scale": 2.1,
    "jump": "own",
    "weapons": {
     "minbari_neutron_cannon": 6,
@@ -866,7 +868,7 @@
   "drazi_sunhawk": {
    "task": "T29",
    "class": "cruiser",
-   "hull": 4000,
+   "hull": 5000,
    "jump": "gate",
    "weapon_damage": {
     "drazi_missile": 6.7
@@ -884,7 +886,8 @@
   "drazi_warbird": {
    "task": "T59",
    "class": "cruiser",
-   "hull": 4500,
+   "hull": 8000,
+   "damage_scale": 1.5,
    "jump": "gate",
    "weapon_damage": {
     "drazi_particle_beam": 64,
@@ -904,7 +907,7 @@
   "drazi_stormfalcon": {
    "task": "T30",
    "class": "capital",
-   "hull": 16000,
+   "hull": 20000,
    "jump": "own",
    "damage_scale": 2.0,
    "weapon_damage": {
@@ -942,7 +945,7 @@
   "vree_xill": {
    "task": "T32",
    "class": "cruiser",
-   "hull": 6000,
+   "hull": 16000,
    "jump": "gate",
    "weapons": {
     "vree_antimatter": 15
@@ -954,8 +957,8 @@
   "isa_whitestar": {
    "task": "T33",
    "class": "cruiser",
-   "hull": 25000,
-   "damage_scale": 2.28,
+   "hull": 19500,
+   "damage_scale": 1.75,
    "jump": "own",
    "fights_bow_on": true,
    "held_beams": ["isa_neutron_laser"],
@@ -994,8 +997,8 @@
   "shadow_battlecrab": {
    "task": "T35",
    "class": "capital",
-   "hull": 80000,
-   "damage_scale": 1.2,
+   "hull": 52000,
+   "damage_scale": 0.66,
    "jump": "shimmer",
    "swinging_beams": ["ancient_slicer"],
    "uses_gates": false,
@@ -1011,8 +1014,8 @@
   "shadow_battlecrab_1500": {
    "task": "T35",
    "class": "capital",
-   "hull": 95000,
-   "damage_scale": 1.4,
+   "hull": 61000,
+   "damage_scale": 0.75,
    "jump": "shimmer",
    "swinging_beams": ["ancient_slicer"],
    "uses_gates": false,
@@ -1028,8 +1031,8 @@
   "shadow_battlecrab_2000": {
    "task": "T35",
    "class": "capital",
-   "hull": 140000,
-   "damage_scale": 1.6,
+   "hull": 79000,
+   "damage_scale": 0.8,
    "jump": "shimmer",
    "swinging_beams": ["ancient_slicer"],
    "uses_gates": false,
@@ -1090,8 +1093,8 @@
   "drakh_carrier": {
    "task": "T37",
    "class": "dreadnought",
-   "hull": 50000,
-   "damage_scale": 1.52,
+   "hull": 24000,
+   "damage_scale": 0.6,
    "jump": "own",
    "uses_gates": false,
    "weapons": {
@@ -1251,7 +1254,7 @@
   "ea_thunderbolt": {
    "task": "T50",
    "class": "fighter",
-   "hull": 360,
+   "hull": 330,
    "jump": "none",
    "weapons": {
     "thunderbolt_guns": 1,
@@ -1264,7 +1267,7 @@
   "narn_frazi": {
    "task": "T38",
    "class": "fighter",
-   "hull": 320,
+   "hull": 360,
    "jump": "none",
    "weapons": {
     "frazi_gun": 1
@@ -1324,8 +1327,8 @@
   "drakh_raider": {
    "task": "T40",
    "class": "cruiser",
-   "hull": 7000,
-   "damage_scale": 1.0,
+   "hull": 12000,
+   "damage_scale": 1.6,
    "jump": "none",
    "fights_bow_on": true,
    "weapons": {

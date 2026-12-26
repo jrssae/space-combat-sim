@@ -156,7 +156,8 @@ func test_engines_lost_take_their_nozzles_a_lost_bridge_leaves_a_drifting_hulk_a
 	assert_false(cap.damageable.hull.destroyed)
 	var destroyed: Array[CapitalBody] = []
 	main.director.capital_destroyed.connect(func(c: CapitalBody, _info: HitInfo) -> void: destroyed.append(c))
-	assert_true(_run("capital damage reactor 4100").ok)
+	var reactor: float = cap.damage.sections["reactor"].max_hp
+	assert_true(_run("capital damage reactor %f" % (reactor - 1.0)).ok)
 	assert_false(cap.damage.is_destroyed, "the reactor still holds")
 	assert_true(_run("capital damage reactor 100").ok)
 	assert_eq(cap.damage.blown, "reactor", "the reactor at 0 blows it at once (no shut-down stage)")
@@ -176,7 +177,7 @@ func test_a_magazine_at_zero_blows_and_the_ship_is_destroyed() -> void:
 	assert_eq(cap.damage.live_mounts().size(), cap.damage.mounts.size() - 1, "shot off at its 1 200 points")
 	assert_eq(cap.damage.sections["magazine"].state, CapitalSection.State.INTACT, "only the part hit takes it (Q72)")
 	assert_almost_eq(cap.damageable.hull.hp, cap.spec.hull_max - 650.0, 0.01, "the hull half of it")
-	assert_true(_run("capital damage magazine 3000").ok)
+	assert_true(_run("capital damage magazine %f" % cap.damage.sections["magazine"].max_hp).ok)
 	assert_eq(cap.damage.blown, "magazine")
 	assert_true(cap.damageable.hull.destroyed)
 	await wait_physics_frames(2)

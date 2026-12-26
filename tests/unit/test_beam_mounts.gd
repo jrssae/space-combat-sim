@@ -72,7 +72,7 @@ func test_the_omegas_mounts_are_six_sustained_beams_with_hemisphere_arcs() -> vo
 	var packed: PackedFloat64Array = mounts[0]["packed"]
 	assert_eq(packed.size(), BeamMounts.SPEC_LEN)
 	assert_eq(packed[0], float(WeaponSpec.BEAM_SUSTAINED))
-	assert_eq(packed[2], 40.0, "the Omega's damage scale is 1")
+	assert_eq(packed[2], 100.0, "the Omega's damage scale is 1")
 	assert_eq(packed[3], 3.0)
 	assert_eq(packed[4], 12.0)
 	assert_eq(packed[6], 7000.0)

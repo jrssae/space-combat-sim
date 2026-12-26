@@ -107,7 +107,7 @@ class LoadoutTests(unittest.TestCase):
         self.assertEqual(primus["weapons"], {"centauri_ion_cannon": 4, "centauri_light_particle": 4})
         self.assertEqual(primus["spread_targets"], list(primus["weapons"]))
         self.assertEqual([self.weapons[wid]["role"] for wid in primus["weapons"]], ["ac", "af"], "the big capitals first, the small fighters first")
-        self.assertEqual((primus["hull"], primus["jump"], primus["interceptors"], primus["launches"]), (30000, "own", {}, {}))
+        self.assertEqual((primus["hull"], primus["jump"], primus["interceptors"], primus["launches"]), (42000, "own", {}, {}))
 
     def test_the_sharlin_has_beams_alone_big_ones_for_capitals_and_small_ones_for_fighters(self) -> None:
         sharlin = self.hulls["minbari_sharlin"]
@@ -136,13 +136,13 @@ class LoadoutTests(unittest.TestCase):
         self.assertEqual((falcon["interceptors"], falcon["launches"], falcon["jump"]), ({"drazi_interceptor": 1}, {"drazi_sky_serpent": 13}, "own"))
         self.assertEqual((falcon["damage_scale"], falcon["weapon_damage"]), (2.0, {"drazi_heavy_particle": 13.125}))
 
-    def test_the_warbird_has_the_sunhawks_guns_at_four_fifths_of_their_damage(self) -> None:
+    def test_the_warbird_has_the_sunhawks_guns_and_is_the_stronger_ship(self) -> None:
         hawk, bird = self.hulls["drazi_sunhawk"], self.hulls["drazi_warbird"]
         self.assertEqual((bird["weapons"], bird["class"], bird["jump"], bird["launches"]), (hawk["weapons"], hawk["class"], hawk["jump"], {}))
-        for weapon in bird["weapons"]:
-            hers = hawk.get("weapon_damage", {}).get(weapon, self.data["weapons"][weapon]["damage"])
-            self.assertAlmostEqual(bird["weapon_damage"][weapon] / hers, 0.8, places=6, msg=weapon)
-        self.assertEqual(bird["hull"], 4500)
+        for weapon in ("drazi_particle_beam", "drazi_plasma_medium"):
+            hers = hawk.get("weapon_damage", {}).get(weapon, self.data["weapons"][weapon]["damage"]) * hawk.get("damage_scale", 1.0)
+            self.assertGreater(bird["weapon_damage"][weapon] * bird.get("damage_scale", 1.0), hers, weapon)
+        self.assertGreater(bird["hull"], hawk["hull"])
 
     def _of_one_beam(self, hid: str, wid: str) -> tuple[float, float]:
         """What one of a hull's beams does to a capital: hull points a shot, and a second with its recharge counted."""
@@ -160,10 +160,10 @@ class LoadoutTests(unittest.TestCase):
         # The White Star's one beam is its two joined, and recharges four times as fast: by the second it does more.
         self.assertGreater(a_second, self._of_one_beam("minbari_sharlin", "minbari_neutron_cannon")[1], "a second")
 
-    def test_the_victorys_big_gun_destroys_every_hull_but_the_two_mightiest(self) -> None:
+    def test_the_victorys_big_gun_destroys_every_hull_but_the_mightiest(self) -> None:
         gun = self.weapons["isa_main_gun"]
         self.assertEqual((self.hulls["isa_victory"]["weapons"]["isa_main_gun"], gun["blackout_s"], gun["hold_s"], gun["range_m"]), (1, 60.0, 0.6, 12000))
-        self.assertEqual({hid for hid, hull in self.hulls.items() if hull["hull"] > gun["damage"]}, {"shadow_battlecrab_2000", "vorlon_heavy_cruiser"})
+        self.assertEqual({hid for hid, hull in self.hulls.items() if hull["hull"] > gun["damage"]}, {"vorlon_heavy_cruiser"})
         self.assertEqual([wid for wid, weapon in self.weapons.items() if "blackout_s" in weapon], ["isa_main_gun"])
 
     def test_a_victory_turret_has_a_beam_and_two_interceptor_barrels(self) -> None:
@@ -176,7 +176,7 @@ class LoadoutTests(unittest.TestCase):
         warlock = self.hulls["ea_warlock"]
         self.assertEqual(warlock["weapons"], {"ea_particle_cannon_heavy": 2, "ea_torpedo": 2, "ea_railgun": 6, "ea_plasma_medium": 6, "ea_particle_cannon_light": 12},
                          "two bow cannons, a torpedo pod a side, twelve big turrets and twelve small cannons")
-        self.assertEqual((warlock["interceptors"], warlock["jump"], warlock["hull"]), ({"ea_interceptor": 12}, "own", 45000))
+        self.assertEqual((warlock["interceptors"], warlock["jump"], warlock["hull"]), ({"ea_interceptor": 12}, "own", 53000))
         self.assertEqual(warlock["launches"], {"starfury_ally": 12, "ea_shuttle": 2}, "twelve fighters from the bow bay and a shuttle a flank bay")
         light = self.weapons["ea_particle_cannon_light"]
         self.assertEqual((light["kind"], light["role"]), ("bolt_light", "af"), "the small cannons take fighters first")

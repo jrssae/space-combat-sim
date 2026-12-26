@@ -55,8 +55,10 @@ var _shutdown_at: float = 0.1
 
 
 ## The rules over `p_sections` and `p_mounts` (null: no grid), the sections named in `section_kinds` (name -> kind) being the
-## station's bridge and reactor. The hull's total is the sections' points together.
-static func make(p_sections: StationSections, p_mounts: GridMountHealth, section_kinds: Dictionary) -> StationDamage:
+## station's bridge and reactor. The hull's total is the sections' points together, before a kind in `toughness` (kind -> times)
+## holds more than its share.
+static func make(p_sections: StationSections, p_mounts: GridMountHealth, section_kinds: Dictionary,
+		toughness: Dictionary = {}) -> StationDamage:
 	var out := StationDamage.new()
 	out.sections = p_sections
 	out.mounts = p_mounts
@@ -67,6 +69,7 @@ static func make(p_sections: StationSections, p_mounts: GridMountHealth, section
 	for i: int in p_sections.count():
 		out.kinds.append(str(section_kinds.get(String(p_sections.sections[i]["name"]), "structure")))
 		total += p_sections.max_health[i]
+		p_sections.toughen(i, float(toughness.get(out.kinds[i], 1.0)))
 	out.hull_max = maxf(total, HullHealth.MIN_MAX_HP)
 	out.hull_hp = out.hull_max
 	var codes := PackedInt32Array()

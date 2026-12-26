@@ -464,7 +464,8 @@ func _build_nav_points() -> void:
 # Its damage by what is hit (M10-T65): the sections and the grid's mounts under one hull, which both pieces share.
 func _build_damage() -> void:
 	var rules: Dictionary = CapitalData.station_rules(DAMAGE_ID)
-	damage = StationDamage.make(sections, grid.health if grid != null else null, rules.get("section_kinds", {}) as Dictionary)
+	damage = StationDamage.make(sections, grid.health if grid != null else null, rules.get("section_kinds", {}) as Dictionary,
+			rules.get("section_toughness", {}) as Dictionary)
 	if grid != null:
 		damage.mount_out = grid.knock_out
 	damage.disabled.connect(_on_disabled)

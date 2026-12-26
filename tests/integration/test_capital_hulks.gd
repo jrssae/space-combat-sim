@@ -122,7 +122,7 @@ func test_it_loses_power_then_control_then_thrust_and_drifts_cold_still_a_target
 	main.director.capital_destroyed.connect(func(c: CapitalBody, info: HitInfo) -> void:
 		if c == cap:
 			destroyed.append(info))
-	assert_true(_run("capital damage magazine 6000").ok, "its sections can still be hit")
+	assert_true(_run("capital damage magazine 60000").ok, "its sections can still be hit")
 	assert_eq(cap.damage.blown, "magazine", "and blow")
 	await wait_physics_frames(2)
 	assert_eq(destroyed.size(), 1, "the destruction director took the hulk's death")

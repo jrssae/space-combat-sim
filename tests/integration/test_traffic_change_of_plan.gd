@@ -118,7 +118,7 @@ func test_a_shuttle_let_go_by_a_liner_just_disabled_is_flown_to_the_station() ->
 
 func _go_dark() -> void:
 	var station: Station = main.far_props.station
-	station.damage_section(station.sections.index_of("command"), StationSections.SECTION_HEALTH)
+	station.damage_section(station.sections.index_of("command"), station.sections.max_health[station.sections.index_of("command")])
 	assert_false(station.has_power())
 
 

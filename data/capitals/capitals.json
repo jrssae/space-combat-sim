@@ -75,16 +75,17 @@
   "mount_reach_m": 10.0,
   "engine_hit_points": 1500.0,
   "bay_hit_points": 1500.0,
-  "section_toughness": {"bridge": 5.0, "fuel": 5.0},
-  "craft": {"engine_share": 0.25, "gun_share": 0.05, "reach_m": 15.0}
+   "section_toughness": {"bridge": 30, "fuel": 5, "magazine": 6, "reactor": 5},
+   "craft": {"engine_share": 0.25, "gun_share": 0.05, "reach_m": 15.0}
  },
  "station_damage": {
-  "_doc": "M10-T65 (Q72): a station takes damage by the capitals' rules (section_damage) on its own sections (StationSections, 5 000 points each) and grid mounts; its hull's total is its sections' points together. section_kinds: the sections that are its bridge and reactor (the rest are hull); blast: the class row and section kind of its death blast (blasts.sections, unscaled). Babylon 5 is always destructible: losing it fails the mission.",
+  "_doc": "M10-T65 (Q72): a station takes damage by the capitals' rules (section_damage) on its own sections (StationSections, 5 000 points each) and grid mounts; its hull's total is its sections' points together. section_kinds: the sections that are its bridge and reactor (the rest are hull); section_toughness: how many times the others' points a section of that kind holds, the hull's total unchanged; blast: the class row and section kind of its death blast (blasts.sections, unscaled). Babylon 5 is always destructible: losing it fails the mission.",
   "babylon5": {
    "section_kinds": {
     "command": "bridge",
     "reactor": "reactor"
    },
+   "section_toughness": {"bridge": 6.5, "reactor": 8.0},
    "blast": ["dreadnought", "reactor"]
   }
  },
@@ -124,7 +125,7 @@
  },
  "main_gun": {
   "_doc": "The gun that takes all of its ship's power (MainGun): an AI captain fires it only at a capital with least_hull hull points left.",
-  "least_hull": 40000.0
+  "least_hull": 36000.0
  },
  "stealth": {
   "_doc": "D12.11 (Q298): the Minbari hulls no one hostile can lock from far away (Stealth, native/src/stealth.rs). hulls: 1 a big ship, whose lock one friend close enough gives its whole side; 2 a small one, each ship for itself. ranges_m: by level, how near a warship and a fighter must come to lock it. hold_s: how long a side keeps a shared lock once no one of it has it. missile_home_m: a missile in flight without a lock homes again this close. close_share: a computer-flown capital closes to this share of its lock distance.",

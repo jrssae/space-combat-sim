@@ -70,6 +70,16 @@ func section_at(body: String, local: Vector3) -> int:
 	return best
 
 
+## Section `index` holds `times` its points from now on, whole.
+func toughen(index: int, times: float) -> void:
+	if index < 0 or index >= max_health.size() or times == 1.0:
+		return
+	var points: PackedFloat64Array = max_health.duplicate()
+	points[index] *= times
+	max_health = points
+	health = points.duplicate()
+
+
 ## Takes `amount` off section `index` (never below zero); true when this hit lost it. Nothing for a section out of range.
 func damage(index: int, amount: float) -> bool:
 	if index < 0 or index >= health.size() or amount <= 0.0 or health[index] <= 0.0:

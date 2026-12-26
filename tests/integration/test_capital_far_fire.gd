@@ -96,6 +96,7 @@ func _duel(ahead_m: float, seconds: float) -> Dictionary:
 		return {}
 	await wait_physics_frames(1)
 	for cap: CapitalShip in [a, b]:
+		CapitalBrains.of(main.world).leave(cap)  # they stay broadside
 		CapitalBeams.of(main.world).hold(cap, true)
 		if cap.hangar != null:
 			cap.hangar.empty()  # no wings: far hangars launch none, and anti-fighter launchers would chase them in play
@@ -180,6 +181,7 @@ func test_crossing_the_tiers_edge_neither_bursts_nor_pauses() -> void:
 		return
 	b.damageable.invulnerable = true
 	await wait_physics_frames(1)
+	CapitalBrains.of(main.world).leave(a)  # it stays broadside
 	CapitalBeams.of(main.world).hold(a, true)
 	_guns().hold(b, true)
 	await _fly(20.0)
