@@ -25,11 +25,12 @@ from ..parts import capital_fittings as fittings
 from ..parts import ea_mining_transport as ship
 from ..parts import ea_mining_transport_hull as hull
 from ..parts import ea_mining_transport_source as source
+from ..parts import ea_mining_transport_wear as wear
 from ..styles import Style
-from ..styles.ea_mining_transport import ea_mining_transport
+from ..styles.ea_mining_transport import LIFT, PAINT, ea_mining_transport
 
 ASSET_ID = "ea_mining_transport"
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 SHIP_CLASS = "capital"
 LENGTH_M = ship.LENGTH_M
 MOVE_S = 40.0  # from closed to open, or back
@@ -65,6 +66,7 @@ COVER_TOLERANCE_M, COVER_REACH_M = 4.5, 16.0  # the bow's machinery and the fram
 BRIDGE = (0.0, 55.0, 36.0)  # behind the saucer's lit front window
 UP, RIGHT = (0.0, 1.0, 0.0), (1.0, 0.0, 0.0)
 RUNNING_RED = (1.0, 0.22, 0.05)
+WEAR = wear.HEAVY
 
 
 def light_modules() -> list[cp.Module]:
@@ -87,7 +89,8 @@ def modules(style: Style) -> list[cp.Module]:
     return [*hull.modules(style), *ship.face(style), *ship.forward_half(style), *ship.aft_half(style), ship.pins(style), *light_modules()]
 
 
-def spec() -> cap.CapitalSpec:
+def spec(worn: wear.Wear = WEAR) -> cap.CapitalSpec:
+    """The ship as worn as ``worn`` says."""
     style = ea_mining_transport()
     return cap.CapitalSpec(
         asset_id=ASSET_ID,
@@ -102,6 +105,7 @@ def spec() -> cap.CapitalSpec:
         cover_tolerance_m=COVER_TOLERANCE_M,
         cover_reach_m=COVER_REACH_M,
         indoors={cap.HULL_PIECE: ship.in_hold(True), "bow": ship.in_hold(False)},
+        markings=wear.markings(worn, PAINT["hull"], LIFT),
         far_care=far_mesh.FarCare(prepare=far_backing.with_backs),
         notes=("unarmed; no jump engine (it travels by the gates)",
                "it opens over the rock it mines: modeled closed, the bow slides forward and the pins half as far; the gears turn while it stands open",

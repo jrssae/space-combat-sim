@@ -5,7 +5,7 @@ model (`assets/source/ea_mining_transport/`, CC BY-SA; `docs/third-party.md`) an
 `parts/ea_mining_transport_source.py` reads the model and names its shells, `ea_mining_transport_hull.py` makes the bow, the engines and the
 gears of them with their paint and collision, `ea_mining_transport.py` builds what is the game's own at the model's measures (the
 sphere's two halves, the hold, the pins, the face with its shut mouth, the collars), and `ea_mining_transport_fidelity.py` holds the planes it is judged at. Its
-style is `styles/ea_mining_transport.py`. Unarmed.
+style is `styles/ea_mining_transport.py`, its wear `parts/ea_mining_transport_wear.py`. Unarmed.
 
 | | |
 |---|---|
@@ -14,7 +14,7 @@ style is `styles/ea_mining_transport.py`. Unarmed.
 | Pieces | `hull` (the aft half with the engines) and `bow` (all ahead of the parting), a 4 096 px atlas each; `pins` 512 px; five gears, the ring 1 024 px, the others 512 px |
 | Triangles | 97 075 (hull 42 507, bow 37 688, pins 1 440, gears 15 440; capital budget 100 000) |
 | Far meshes | about 5 000 in all, from 5.0 km |
-| Texture sets | 114.2 MB high, 28.5 MB low |
+| Texture sets | 116.8 MB high, 31.2 MB low (capital budget 122.7 and 42.7) |
 
 ## How it opens
 
@@ -60,6 +60,19 @@ lengthwise 0.952. The hold's wall lies within 2.2 m of the model's stepped one.
 No picture of the ship exists. The liner's grays (`hull_panel` for the bow, the collar and the engines, `hull_dark` for decks, bands and the frame), a dusty gray-white
 sphere (`hull`), an orange ring round the face with no bars aft of it (`stripe`), and warning stripes, 96 cells of 8 m in yellow and black, along
 both edges of the parting. The hold and the gears are plain worn steel, light enough to read under the work lamps.
+
+## Wear
+
+`parts/ea_mining_transport_wear.py`, coats over the paint by module (`CapitalSpec.markings`), each with a reason and a place. `WEAR` in the generator
+picks the strength: `HEAVY` (built, Q450) or `MEDIUM`.
+
+- **Rubbed by rock:** bare steel in ragged bites along the doors' lips with dark primer round it, scratches near the doors, a scraped hold, gears bright where they mesh.
+- **Used:** stripes and ring partly worn through to the hull's own coat, a pitted leading edge on the saucer, small chips on the machinery, rods with dull smears.
+- **Dirt:** rock dust on what faces up or aft and in fans from the doors, dark streaks aft of the parting and the sunken bands, soot at the engines' mouths; the bores stay black.
+- **Mended:** twelve places a half (seven when medium) with one or two replaced plates in fresh gray, primer or plain steel.
+- **Finish:** chalky paint (roughness 0.9, no clear coat, `glint` 0.3); only the steel is metal (0.4) and smoother (by 0.38). A near tile of fine chips
+  (`PatchTile`, 16 m, 1 024 px); every paint is lifted by what it darkens.
+- No noise is finer than about a texel (0.28 m) and edges fade over 0.5 m: finer comes out as steps. Test: `MiningTransportWearTests`.
 
 ## In the game
 

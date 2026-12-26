@@ -28,6 +28,7 @@ from tools.procgen.parts import capital as cp
 from tools.procgen.parts import ea_mining_transport as ship
 from tools.procgen.parts import ea_mining_transport_fidelity as fid
 from tools.procgen.parts import ea_mining_transport_source as source
+from tools.procgen.parts import ea_mining_transport_wear as wear
 from tools.procgen.styles import ea_mining_transport as st
 from tools.procgen.tests import mesh_checks
 from tools.procgen.tests import convex_gap as cg
@@ -258,6 +259,77 @@ class MiningTransportModelTests(unittest.TestCase):
                     self.assertLess(float(np.abs(z[warning] - ship.PART_Z).max()), ship.STRIPES_M + 1.0, m.name)
         self.assertEqual(warned, {"sphere_fore", "sphere_aft"}, "both edges")
         self.assertEqual(sorted(st.WARNING), ["warning", "warning_dark"])
+
+
+def _on_sphere(door_m: np.ndarray, angle: np.ndarray, aft: bool) -> tuple[np.ndarray, np.ndarray]:
+    """Points on a half's skin so far from the doors at a bearing round the axis, and which way each faces."""
+    z = ship.PART_Z + door_m * (1.0 if aft else -1.0)
+    r = np.array([ship.skin_r(ship.mirrored(q) if aft else q) for q in z])
+    middle = ship.mirrored(ship.SPHERE_Z) if aft else ship.SPHERE_Z
+    p = np.column_stack([r * np.cos(angle), r * np.sin(angle), z])
+    n = p - [0.0, 0.0, middle]
+    return p, n / np.linalg.norm(n, axis=1)[:, None]
+
+
+class MiningTransportWearTests(unittest.TestCase):
+    """The worn finish: each kind of wear lies where the work puts it, at either strength."""
+
+    COUNT = 4000
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        rng = np.random.Generator(np.random.PCG64(7))
+        cls.angle, cls.share = rng.random(cls.COUNT) * 2.0 * math.pi, rng.random(cls.COUNT)
+
+    def _mean(self, cover: wear.Cover, door: tuple[float, float], aft: bool, angle: np.ndarray | None = None) -> float:
+        p, n = _on_sphere(door[0] + (door[1] - door[0]) * self.share, self.angle if angle is None else angle, aft)
+        out = cover(p, n)
+        self.assertTrue(bool(((out >= 0.0) & (out <= 1.0)).all()))
+        return float(out.mean())
+
+    def test_the_doors_are_bare_at_their_lips_and_painted_away_from_them(self) -> None:
+        for name, worn in wear.STRENGTHS.items():
+            for aft in (False, True):
+                with self.subTest(strength=name, aft=aft):
+                    steel = wear.shell_steel(worn, aft)
+                    self.assertGreater(self._mean(steel, (0.2, 0.6), aft), 0.35)
+                    self.assertLess(self._mean(steel, (25.0, 70.0), aft), 0.05)
+
+    def test_dust_lies_on_top_and_not_below(self) -> None:
+        for name, worn in wear.STRENGTHS.items():
+            with self.subTest(strength=name):
+                dust = wear.shell_dust(worn)
+                top, keel = (self._mean(dust, (45.0, 80.0), False, a + 0.6 * (self.share - 0.5)) for a in (0.5 * math.pi, -0.5 * math.pi))
+                self.assertGreater(top, 3.0 * keel)
+
+    def test_the_stripes_and_the_ring_still_read(self) -> None:
+        """Partly worn off: something is gone from each, and most of it is left."""
+        ring = tuple(ship.PART_Z - z for z in reversed(ship.RING_Z))
+        for name, worn in wear.STRENGTHS.items():
+            for place, door in (("stripes", (1.0, ship.STRIPES_M)), ("ring", ring)):
+                with self.subTest(strength=name, place=place):
+                    gone = self._mean(wear.rubbed(worn), door, False)
+                    self.assertGreater(gone, 0.05)
+                    self.assertLess(gone, 0.5)
+
+    def test_heavy_is_more_worn_than_medium(self) -> None:
+        for cover, door in ((wear.shell_steel, (0.2, 5.0)), (wear.shell_streaks, (45.0, 85.0))):
+            medium, heavy = (self._mean(cover(worn, True), door, True) for worn in (wear.MEDIUM, wear.HEAVY))
+            self.assertGreater(heavy, medium, cover.__name__)
+
+    def test_the_paint_is_dull_and_only_steel_shines(self) -> None:
+        style = st.ea_mining_transport()
+        self.assertEqual(style.surface["coat"]["share"], 0.0, "no clear coat")
+        for role in (*st.PAINT, *st.WARNING):
+            self.assertGreaterEqual(style.style.materials[role].roughness_value, 0.85, role)
+        for module, coats in wear.layers(wear.MEDIUM, st.PAINT["hull"]).items():
+            for coat in coats:
+                self.assertTrue(coat.metal <= 0.0 or coat.color in (wear.STEEL, wear.KNOCKED), module)
+
+    def test_every_worn_module_is_the_ships(self) -> None:
+        if source.missing():
+            self.skipTest(source.missing())
+        self.assertLessEqual(set(wear.layers(wear.MEDIUM, 0)), {m.name for m in ea.spec().modules})
 
 
 if __name__ == "__main__":
