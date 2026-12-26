@@ -88,7 +88,7 @@ static func due_to_open(gate: Jumpgate, entry: Dictionary, ship: Node3D, local: 
 	if not entry.has("stop_capability"):  # read once per entry, shared with `GateDepartureOrder`
 		entry["stop_capability"] = GateDepartureOrder.capability_of(ship)
 	var capability: ShipCapability = entry["stop_capability"]
-	var top: float = Jumpgate.AI_RUN_IN_MPS
+	var top: float = minf(Jumpgate.AI_RUN_IN_MPS, float(entry.get("cruise_mps", INF)))  # a capital on its helm flies in no faster
 	var at_mouth: float = float(entry.get("at_mouth_s", -1.0))
 	if at_mouth >= 0.0:  # paced: at its paced speed, as `GateTraffic` flies it
 		top = clampf(-local.z / maxf(at_mouth - SimClock.now(), 0.25), Jumpgate.PACED_MIN_MPS, Jumpgate.PACED_MAX_MPS)
