@@ -276,7 +276,7 @@ set it directly.
   from `data/scenarios/free_flight.json` at 0.5-5 km; faction `neutral`.
 - **Pulse cannon modes** (`PulseCannonGate`, pure): `ALTERNATING` (4 Hz, muzzles alternate) and `LINKED`
   (2 Hz, both muzzles together). `weapon_next` cycles and wraps; the cooldown carries over, so switching cannot
-  raise the rate of fire.
+  raise the rate of fire. A craft with one muzzle has no modes (`has_modes`): the key does nothing and the HUD names none.
 - **Capacitor** (`WeaponCapacitor`, pure, M2-T14): each projectile costs `cost_per_shot` (a linked volley is two),
   the store recharges at `recharge_per_s` up to `capacity`. Defaults 100 / 14 / 25 per s: empty to full in 4 s;
   a full store pays for 12 alternating shots (3 s) or 5 linked volleys at the full rates, after which sustained fire is

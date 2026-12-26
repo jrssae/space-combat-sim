@@ -322,6 +322,14 @@ func set_mode(value: PulseCannonGate.Mode) -> void:
 		_kernel.set_linked(_slot, value == PulseCannonGate.Mode.LINKED)
 
 
+## What the HUD calls the fire mode: the gate's, or for a craft with one gun, which has none, "beams" where the trigger switches
+## them and nothing otherwise.
+func mode_name() -> String:
+	if gate.has_modes():
+		return String(PulseCannonGate.mode_name(gate.mode))
+	return "beams" if switches_beams() else ""
+
+
 ## Whether the trigger switches this cannon's beams on and off: the player's lances.
 func switches_beams() -> bool:
 	return _console_owner and weapon.is_lance()
@@ -394,7 +402,7 @@ func set_combat_command(cmd: CombatCommand) -> void:
 	_command = cmd
 	_weapon_next_pending = cmd != null and cmd.weapon_next
 	if switches_beams():
-		if cmd == null or cmd.hands_off or cmd.weapon_next:
+		if cmd == null or cmd.hands_off or (cmd.weapon_next and gate.has_modes()):
 			_switch_beams(false)
 		elif cmd.fire_tapped if weapon.gathers() else cmd.fire_pressed:
 			_switch_beams(not _beams_on)

@@ -51,6 +51,14 @@ func test_cycle_mode_wraps() -> void:
 	assert_eq(gate.mode, PulseCannonGate.Mode.LINKED)
 
 
+func test_one_muzzle_has_no_modes_to_cycle() -> void:
+	assert_true(gate.has_modes())
+	gate.configure(1, 1.5)
+	assert_false(gate.has_modes(), "one gun has nothing to link")
+	gate.cycle_mode()
+	assert_eq(gate.mode, PulseCannonGate.Mode.ALTERNATING, "so the key does nothing")
+
+
 func test_mode_names_round_trip() -> void:
 	assert_eq(PulseCannonGate.mode_name(PulseCannonGate.Mode.ALTERNATING), &"alternating")
 	assert_eq(PulseCannonGate.mode_name(PulseCannonGate.Mode.LINKED), &"linked")

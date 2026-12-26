@@ -66,7 +66,7 @@ func snapshot() -> Dictionary:
 			s["target_name"] = ""
 	s["camera_mode"] = String(CameraRig.mode_name(camera_rig.mode))
 	if services.cannon != null:
-		s["weapon_mode"] = String(PulseCannonGate.mode_name(services.cannon.gate.mode)) if not ship is FlownCapital \
+		s["weapon_mode"] = services.cannon.mode_name() if not ship is FlownCapital \
 				else (ship as FlownCapital).weapons.mode_name()
 		if services.combatant.missiles != null and services.combatant.missiles.selected:
 			s["weapon_mode"] = MissileRack.MODE_NAME
@@ -213,7 +213,7 @@ func build_hud_input() -> HudInput:
 	input.fuel_unlimited = tank.unlimited
 	input.charge_fraction = cannon.charge_fraction()
 	input.armed = player_armed()
-	input.fire_mode = String(PulseCannonGate.mode_name(cannon.gate.mode))
+	input.fire_mode = cannon.mode_name()
 	if cannon.switches_beams():
 		input.beams = "on" if cannon.beams_on() else "off"
 	input.shield_up = combatant.damageable.bow_shield != null and combatant.damageable.bow_shield.is_up()

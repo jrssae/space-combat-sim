@@ -58,9 +58,16 @@ func linked_interval_s() -> float:
 	return interval_s * muzzle_count
 
 
-## Next mode in the list, wrapping (ALTERNATING -> LINKED -> ALTERNATING). Does not touch the cooldown.
+## Whether there is a mode to choose: a single muzzle has nothing to link or to alternate with.
+func has_modes() -> bool:
+	return muzzle_count > 1
+
+
+## Next mode in the list, wrapping (ALTERNATING -> LINKED -> ALTERNATING). Does not touch the cooldown, and does nothing without
+## modes.
 func cycle_mode() -> void:
-	mode = ((int(mode) + 1) % MODE_NAMES.size()) as Mode
+	if has_modes():
+		mode = ((int(mode) + 1) % MODE_NAMES.size()) as Mode
 
 
 ## Muzzle indices to fire on this tick (empty when the trigger is up or the cannon is still cooling down). Call it

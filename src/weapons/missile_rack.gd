@@ -87,7 +87,7 @@ func take(cmd: CombatCommand, guns: PulseCannon) -> CombatCommand:
 			selected = false
 			_wait_release = false
 			return cmd  # the guns take the switch on to their first mode
-		if left > 0 and guns.mode() == PulseCannonGate.Mode.LINKED:
+		if left > 0 and (guns.mode() == PulseCannonGate.Mode.LINKED or not guns.gate.has_modes()):
 			selected = true
 			return CombatCommand.new()
 	_wait_release = _wait_release and cmd.fire

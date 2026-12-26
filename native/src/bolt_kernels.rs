@@ -252,8 +252,11 @@ impl Gate {
         self.interval_s * self.muzzle_count as f64
     }
 
+    /// The other mode; a single muzzle has none to change to.
     pub fn cycle_mode(&mut self) {
-        self.linked = !self.linked;
+        if self.muzzle_count > 1 {
+            self.linked = !self.linked;
+        }
     }
 
     /// The muzzles that fire this tick, into `fired` (cleared first).
