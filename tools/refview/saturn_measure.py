@@ -34,8 +34,8 @@ STL = ROOT / "references" / "EA_Saturn_4_transport.stl"
 OUT = ROOT / "tools" / "procgen" / "parts" / "saturn_lead_data.json"
 # The table keeps the reference's licence, not the code's (Q118; docs/third-party.md, "Reference-derived data").
 LICENCE = (
-    "CC BY (Creative Commons Attribution, as the reference's Thingiverse page, thing:4312194, states): "
-    "measured from a third-party reference model; attribution in docs/third-party.md, 'Reference-derived data'"
+    "CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/): "
+    "measured from a third-party reference model, not GPL; attribution in docs/third-party.md, 'Reference-derived data'"
 )
 MAPPING = ("-x", "+z", "+y")
 LENGTH_M = 158.48

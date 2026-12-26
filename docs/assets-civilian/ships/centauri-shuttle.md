@@ -102,7 +102,7 @@ The maintainer approved the rebuild on 2026-12-03: its look, its waivers (below)
 
 **Measured, then built.** `tools/refview/centauri_shuttle_measure.py` reads `references/Centauri_Shuttle.stl` (mapping
 `+y, +z, +x`, 36 m) into `tools/procgen/parts/centauri_shuttle_data.json`: numbers only, no triangle copied. The table keeps the STL's licence
-(CC BY-NC-SA 4.0, Q118): the script writes its `"_licence"` key, and `docs/third-party.md` credits it ("Reference-derived data").
+(CC BY 4.0, Q118): the script writes its `"_licence"` key, and `docs/third-party.md` credits it ("Reference-derived data").
 
 | Table | What it holds |
 |---|---|
