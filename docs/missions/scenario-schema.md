@@ -164,9 +164,6 @@ Which keys apply depends on `type`. Relative points are metres from the spawn's 
 |---|---|---|---|
 | `type` | str | required | a behaviour type |
 | `hold` | bool | false | `idle`: keeps station |
-| `waypoints` | list | required | `patrol`, `aggro`: vec3 points |
-| `cruise_mps` | num | 80 | `patrol`, `aggro` speed |
-| `aggro_range_m` | num | 1500 | `aggro` trips at this range |
 | `profile` | str | required | `ai`: an AI profile |
 | `orders` | str | `engage` | `ai`: its order |
 | `skill` | str or num | the profile's | rank or 0-1 |
@@ -442,7 +439,7 @@ Exactly one of `actor` or `origin`.
 <!-- generated:words -->
 - Formations (`wings[].formation`): `finger_four`, `wedge`, `line_abreast`
 - Orders (`wings[].order`, `behaviour.orders`): `engage`, `attack`, `form`, `cover`, `form_hold`, `hold`
-- Behaviour types (`behaviour.type`): `idle`, `patrol`, `attack`, `aggro`, `ai`
+- Behaviour types (`behaviour.type`): `idle`, `ai`
 - AI profiles (`behaviour.profile`): `ally_starfury`, `raider`, `instructor`, `civilian`, `training_drone`, `civilian_armed`, `narn_fighter`, `centauri_fighter`, `minbari_fighter`, `drazi_fighter`, `brakiri_fighter`, `vorlon_fighter`, `shadow_fighter`
 - Skill ranks (`behaviour.skill`, `waves[].skill`; or a number 0-1): `rookie`, `regular`, `veteran`, `ace`
 - Aggression levels (`behaviour.aggression`, `waves[].aggression`; or a number 0-1): `passive`, `cautious`, `balanced`, `aggressive`, `reckless`

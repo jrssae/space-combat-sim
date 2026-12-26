@@ -121,7 +121,7 @@ The cabin glow stays on with the lights off. Outside it is the canopy glass's ow
 `cabin` emitter is red too, and dim; it stays in the rig only while the cockpit interior is shown.
 
 The dark rule: `BrainFactory` sets `PilotBrain.flies_dark` from a behaviour's `"running_lights": "on" | "off"`, by default off for a ship on patrol
-(`patrol`, `aggro`, `ai` with a `patrol` route) and on for every other. `AiPilotDriver` sets the ship's lights when it is given a brain, so a
+(`ai` with a `patrol` route) and on for every other. `AiPilotDriver` sets the ship's lights when it is given a brain, so a
 pool ship starts as its new pilot wants, and turns them on in the tick of its first shot (Q27). Once a ship fires it has stopped hiding for the rest of that life, so it does not flicker as it breaks
 off and comes back. In `combat_sandbox` the PATROL wave's five raiders start dark, by data. The player's toggle is a `UiCommand` edge (`Main`) or
 `running_lights [on|off]`; `WingDirector` copies the player's state to its wing each tick, and a respawn puts them back on.

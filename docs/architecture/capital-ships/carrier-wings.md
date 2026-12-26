@@ -177,7 +177,7 @@ brain's.
 Q210, Q212. With `friendly_fire` on, no capital's gun, beam or launcher that fires by itself fires a shot that would meet a friendly craft,
 capital or station (`native/src/friend_lane.rs`): an AI's, and the turrets of the player's own ship. What the player fires by hand is never held.
 
-- **The rule** is the pilots' own (`FireLane`): any ship its side does not hold hostile, as the capital perceives it, is spared, by
+- **The rule** is the pilots' own (`kernels/pilot.rs`, `fire_lane`): any ship its side does not hold hostile, as the capital perceives it, is spared, by
   its bounding sphere, 5 m of clearance and the bolt's radius. The craft is led over the bolt's flight, with room to swerve at
   30 m/s2 meanwhile. One past a small target counts for 300 m more, where a miss would soon reach it; a big hull stops the bolt, and
   a beam's line runs to where it stops.

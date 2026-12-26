@@ -186,12 +186,12 @@ camera cockpit             set camera            set weapons.mode linked
 set settings.fuel_unlimited off   finite fuel    set ship.fuel_kg 0 / refuel   empty / refill the tank
 set weapons.charge 0       empty the capacitor   get ship.fuel_fraction / weapons.charge   the HUD gauges
 state render               renderer and frame    set targeting.selected "NAV BRAVO"
-spawn raider attack 1500   an attacking raider 1.5 km ahead (idle|patrol|attack|aggro; despawn all removes)
+spawn raider ai 1500       an attacking raider 1.5 km ahead (idle|ai; despawn all removes)
 spawn raider 40 35 20      an idle raider 40 m ahead, nose to you, yaw 35 / pitch 20
 kill target                destroy the selected raider (kill all / kill player too; god on does not stop it)
 damage 50 / heal           hit or restore your hull (god on blocks the damage)
 running_lights off         your lights, and your wing's (on|off, alone it toggles)
-spawn raider aggro 3000    a raider that patrols dark and lights up when it attacks you (lights=on|off on any spawn)
+spawn raider ai 3000 lights=off   a raider that comes dark and lights up with its first shot (lights=on|off on any spawn)
 ```
 
 ### Control profiles

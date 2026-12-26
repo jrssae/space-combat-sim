@@ -49,11 +49,11 @@ data/scenarios/station_dock.json the player 1.2 km off the bay with two wingmen,
   by themselves below the threshold with their home in range; a flight's lead first hands the flight to its first wingman
   (`WingDirector.hand_lead`) and docks as one of its wingmen, so the flight flies on and its place is kept. *The evasion's
   leash:* `AiContext.leash_m` (the flights' cohesion distance, 2.5 km, for an AI flight's wingmen and a wing told to form
-  up; `ScsBrains.set_leash`) makes `BehaviourEvade` and the native `EvadeState` ride their jinks on a course back toward the
+  up; `ScsBrains.set_leash`) makes the evasion (`EvadeState`) ride its jinks on a course back toward the
   lead (its row, else the wing's link; the lead's velocity plus 150 m/s toward it) once the ship is past the leash, until it
   is within half of it, so a chaser is drawn into the wing's guns instead of dragging the wingman off. An evasion with a leash
-  also keeps off its wingmates (`FormationState::kept_apart`, `BehaviourFormation.keep_apart`): it jinks among its wing now,
-  where before it drifted off. With no leash the arithmetic is untouched (parity recordings unchanged; `test_brain_think_parity` flies the leashed twins).
+  also keeps off its wingmates (`FormationState::kept_apart`): it jinks among its wing now,
+  where before it drifted off. With no leash the arithmetic is untouched (parity recordings unchanged; `test_brain_think_parity` flies leashed pilots, `test_evade_leash` states the rule).
 - **Inside.** When the doors have shut the ship leaves play: hidden, no collision layers, `custom_integrator`, `clamped`,
   `inside_station` (M7-T62), held at the lane's end against the station each tick, so a rebase moves it with the station. The
   repair clock is `DockRepair.time_s` of what it came in with (`base_s` + `hull_s` x hull missing + `rearm_s` x charge missing +

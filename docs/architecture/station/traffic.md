@@ -107,8 +107,7 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
     the keep-off and `SLIDE_BAND_M`, or by the keep-off inside that band) closes on it no faster than the ship could still
     stop short of it (the urgent turn, then the retros); along the face it is left alone. A wing whose leader flies into the
     station holds off instead of following it in and leaving avoidance to pull it out.
-  The GDScript reference (`BehaviourFormation`, `AvoidanceMath.filter_seen(keep_friends)`, `ScsPilotKernels.avoid_keeping_off`)
-  flies the same away from big hulls (`test_brain_think_parity`); no parity recording holds a formation, so none moved.
+  Away from big hulls the wing flies as recorded from the GDScript pilots (`test_brain_think_parity`).
 - **Raid targeting (maintainer).** `AttackState.score`: with a hostile big hull among the contacts, the last attacker
   inside `KEEP_ATTACKER_S` gets `ATTACK_W_ANSWER` (1.0, above every other term); when that attacker is the hull itself (the
   grid's guns; the drum's shots name the station through `Targetable.SPEAKS_FOR`) the hull is the target though no rigid

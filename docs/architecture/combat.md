@@ -42,7 +42,7 @@ src/weapons/weapon_spec.gd        Resource: muzzle speed, shot interval, damage,
 src/ai/pilot_brain.gd             RefCounted base: think(Perception, dt) -> PilotCommand; M3's AiPilot extends it
 src/ai/perception.gd              RefCounted: one tick's snapshot for a brain
 src/ai/pilot_steering.gd          RefCounted, pure: face a direction, seek a velocity -> FlightCommand fields
-src/ai/{idle,patrol,attack,aggro}_brain.gd, src/ai/brain_factory.gd   M2 behaviours; scenario dict -> brain
+src/ai/idle_brain.gd, src/ai/brain_factory.gd   the idle target; scenario dict -> brain
 src/ai/raider_tactics.gd          Resource: attack thresholds (ranges, cone, speeds, timings); assets/ai/raider_tactics.tres
 src/ai/ai_pilot_driver.gd         Node under an AI ship (physics priority -10): Perception -> brain -> Combatant; extends `ai_driver_tick.gd` (shared
                                   statics), perception, avoidance and targeting in `driver_senses.gd`
@@ -261,16 +261,16 @@ by the same offset the shiftable chunks were just shifted by; nothing moves rela
   spawner.
 - `Perception` (built fresh every tick, so it is rebase-safe): sim time, own pose, velocity, angular velocity, hull
   fraction, `ShipSpec`, weapon muzzle speed and lifetime, `frame_origin: UniversePos` (brains keep waypoints as
-  `UniversePos` and convert them every tick), the selected target as `TargetInfo` and whether it is hostile.
+  `UniversePos` and convert them every tick).
 - `PilotSteering` (pure): `face(dir)` -> `rot` (a P loop on the body-frame angle error that commands rates through
   the assist, gain well below `assist_gain_k`, signs via `FlightModel.AXIS_SIGN`); `seek(v_des)` -> mains when
   aligned with the velocity error, retros when it points aft, RCS strafe for the lateral rest.
-- M2 brains: `IdleBrain` (coast, or hold with the brake), `PatrolBrain` (waypoint loop at a cruise speed, slowing
-  for arrival), `AttackBrain` (approach -> aim at the `InterceptMath` lead -> fire inside a cone and range -> break
-  off -> extend -> re-attack), `AggroBrain` (patrol until a hostile comes within range or it takes damage, then
-  attack). `BrainFactory` builds them from scenario `behaviour` dicts.
-- `AiPilotDriver` keeps its ship's `TargetingController` on the nearest hostile (`select_next`, hostile first).
-  M3 adds `AiPilot extends PilotBrain` (utility selection, evade, formation, wingmen) behind the same interface.
+- Two brains: `IdleBrain` (coast, or hold with the brake), a target that thinks in GDScript, and `AiPilot` (utility
+  selection, attack, evade, formation, patrol), which thinks in the native core
+  ([native-brains.md](native-core/native-brains.md)). `BrainFactory` builds them from scenario `behaviour` dicts (`idle`, `ai`).
+  The M2 types `attack`, `patrol` and `aggro` are gone: a scenario that names one fails its check with what to write instead.
+- `AiPilotDriver` keeps the ship's `TargetingController` on what its brain wants, or on the nearest hostile
+  (`select_next`, hostile first) for a brain that leaves the choice to it.
 
 ### §15.9 HUD
 
@@ -385,7 +385,7 @@ with bad entries, still makes the profile invalid. The built-in data profiles ar
 | Command | Owner | Does |
 |---|---|---|
 | `damage <amount> [player\|target]` / `heal [player\|target\|all]` | HitResolver | a hit with no shooter (god mode applies) / restore hull |
-| `spawn raider [idle\|patrol\|attack\|aggro] [distance_m] [yaw_deg] [pitch_deg]` | WaveDirector | take a raider from the pool ahead of the player, named `RAIDER <n>`, nose toward the player turned by yaw/pitch (screenshot turntables) |
+| `spawn raider [idle\|ai] [distance_m] [yaw_deg] [pitch_deg]` | WaveDirector | take a raider from the pool ahead of the player, named `RAIDER <n>`, nose toward the player turned by yaw/pitch (screenshot turntables) |
 | `despawn [target\|all]` | ShipPool | return raiders to the pool without effects (screenshots, tests) |
 | `kill [target\|all\|player]` | DestructionDirector | destroy now, bypassing god mode |
 | `wave [start\|next\|stop\|restart] [index]` | WaveDirector | drive the wave plan |

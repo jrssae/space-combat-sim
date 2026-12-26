@@ -222,7 +222,7 @@ id, the pod count, whether its pilot is attacking the player) go to `TargetPrevi
 | none | `NONE`, grey | what picking it clears | | nothing |
 
 `ATTACKING YOU` shows over the drawing when the ship's pilot has the player selected and its brain describes an attack
-(`attack`, `ram`, or `aggro` in its attack state); a ship that only has the player selected does not count. An unknown
+(`attack` or `ram`); a ship that only has the player selected does not count. An unknown
 contact gets none of its facts and no hull bar; its outline (Q176) swells in and out over 3.6 s from nothing to 0.85 opaque,
 and in about one 1.2 s slot in three flickers for 0.2 s (`TargetPreviewModel.fade_alpha`: the time it has shown and a
 hash of its id, no shared random state). A capital is drawn from the parts the HUD's target box draws (`HudWires.parts_of`,

@@ -62,7 +62,7 @@ Q ids are per milestone (Q8 of M9.5 is not Q8 of M5); each milestone's answers a
 - **D39** (M3) Broadcasts (M3-T17, Q21): `Targetable.broadcast_range_m` lets a contact be heard beyond the sensors. Targeting and the radar use it directly [architecture/ai.md](../architecture/ai.md#161-decisions)
 - **D40** (M3) Hit reaction, guard, wings in scenarios (M3-T10, Q11) [architecture/ai.md](../architecture/ai.md#161-decisions)
 - **D41** (M3) Skill and aggressiveness (M3-T13, Q12): `AiTemperament` scales a copy of the pilot's `AiProfile` ... [architecture/ai.md](../architecture/ai.md#161-decisions)
-- **D42** (M3) Slashing pass (M3-T18, Q19): each attack run is, by a seeded roll, `AttackSlash` (an offset firing pass, a turn and burn, a chase at 500 m) [architecture/ai.md](../architecture/ai.md#161-decisions)
+- **D42** (M3) Slashing pass (M3-T18, Q19): each attack run is, by a seeded roll, `SlashState` (an offset firing pass, a turn and burn, a chase at 500 m) [architecture/ai.md](../architecture/ai.md#161-decisions)
 - **D43** (M3) Retired by M4-T31. M3-T19 gave every ship a chain of point-cloud levels picked by projected size [architecture/ai.md](../architecture/ai.md#161-decisions)
 - **D44** (M3) Retired by M4-T31. M3-T20 sized the old renderer's sort buffers from a visible budget [architecture/ai.md](../architecture/ai.md#161-decisions)
 - **D45** (M4) Retired by M4-T31. M3-T24 gave the player's Starfury a finer point-cloud level for close range; its textured mesh (a 4 096 px normal map, M4-T30b) [architecture/ai.md](../architecture/ai.md#161-decisions)
