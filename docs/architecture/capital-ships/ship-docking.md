@@ -48,8 +48,10 @@ data/scenarios/liner_dock.json      the player in a Starfury 1.5 km off an Asimo
   traffic). A lost ship lets every craft go.
 - **Collars that hide** (the White Star's). A port with a `collar` in its entry has a `DockCollarNode` on the hull, not drawn while it is in. It comes out
   when a craft is cleared to it, not for one that waits; no craft moves down the lane before it is all the way out (`DockCollars.is_out`); it goes in
-  when the visit is over, with the ship's power or without. A ship that leaves play has it in at once. It is lost while its section is: a craft on it
-  drifts free, and the dock refuses everyone (`why_closed`) until the section stands again. A ship that dies lets its visitor go as any dock does.
+  when the visit is over, with the ship's power or without. A ship that leaves play has it in at once. A ship that dies lets its visitor go as any dock does.
+- **A lost collar.** Every collar, hidden or part of the hull (the Asimov's and the mining transport's in `face`, the Hyperion's in `bridge`), is lost while
+  its `section` is (`DockCollars.is_lost`): a craft on it or on its lane drifts free, one bound for it goes to another or is told why, the ship waits for
+  none of them, and nobody is sent there until the section stands again.
 - **A lock on the back.** A craft whose lock looks up, down or aside (`ShipDockPorts.lies_across`: the Minbari Flyer) lies along the hull when mated, so
   only a collar with `across` in its entry takes it. Where no collar takes a craft (`mates`), it goes to its berth, lock or not: the Flyer still
   lands in the Sharlin's hangars.
@@ -115,6 +117,6 @@ data/scenarios/liner_dock.json      the player in a Starfury 1.5 km off an Asimo
   let go there. `WingFoldNode` now turns the wings' hit volumes with the wings (`Ship.turn_collision`): a folded Kestrel
   rests beside another craft, which its spread hit volumes would reach.
 - Tests: `tests/unit/test_ship_dock_ports.gd`, `test_ship_dock_rules.gd`, `test_bay_mouth_fit.gd`, `tests/integration/test_ship_dock.gd`,
-  `test_ship_dock_visitors.gd`, `test_whitestar_collar.gd`; the collars and a crew shuttle swept onto each, both shuttles swept down the bay's lanes, and every
+  `test_ship_dock_visitors.gd`, `test_whitestar_collar.gd`, `test_fixed_collar_loss.gd`; the collars and a crew shuttle swept onto each, both shuttles swept down the bay's lanes, and every
   visiting craft flown to its berth past them, in
   `tools/procgen/tests/test_ea_asimov.py`.

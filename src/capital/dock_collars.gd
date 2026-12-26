@@ -1,10 +1,13 @@
 class_name DockCollars
 extends RefCounted
-## The moving part of a ship's docking places (`ShipDock`): the collars that lie hidden in the hull until a craft is cleared to one
-## (`DockCollarNode`), and what happens to a mated craft when the ship has to go.
+## A ship's docking collars (`ShipDock`): those that lie hidden in the hull until a craft is cleared to one (`DockCollarNode`), those shot
+## off with their section, and what happens to a mated craft when the ship has to go.
 ##
 ## A hidden collar comes out as soon as a craft has its clearance, holds a craft on the lane until it is all the way out, and goes in
-## again once the craft is let go, called off or lost, with the ship's power or without. Shot off with its section, it takes nobody.
+## again once the craft is let go, called off or lost, with the ship's power or without.
+##
+## Hidden or part of the hull, a collar goes with the section that holds it: whoever is on it or on the way to it is free, and it takes
+## nobody until the section stands again.
 ##
 ## No ship with a collar keeps a craft on it when it goes. As it gets under way, turns faster than `turn_max_dps` or wants to open a jump
 ## point, everything at its collars is sent off at `cast_off_mps`. Unhurried, the ship keeps still (`holds_ship`) until the last of them is
@@ -49,11 +52,11 @@ func out_count() -> int:
 	return nodes.filter(func(node: DockCollarNode) -> bool: return node != null and not node.lost and node.amount > 0.0).size()
 
 
-## Whether place `port` is gone: a collar that moves with its section, a berth with its bay.
+## Whether place `port` is gone: a collar with its section, a berth with its bay.
 func is_lost(port: int) -> bool:
 	if dock.ports.is_berth(port):
 		return dock.ship.damage.bay_lost(dock.ports.bays[port])
-	var section: CapitalSection = dock.ship.damage.sections.get(_sections[port]) if nodes[port] != null else null
+	var section: CapitalSection = dock.ship.damage.sections.get(_sections[port])
 	return section != null and section.lost()
 
 
@@ -151,14 +154,14 @@ func control_in_s(craft: Ship) -> float:
 ## One tick: looks at the ship's motion before the visits are stepped.
 func watch(delta: float) -> void:
 	for port: int in nodes.size():
-		if nodes[port] == null:
-			if is_lost(port):
-				_close_berth(port)
-			continue
 		var gone: bool = is_lost(port)
-		if nodes[port].lost != gone:
+		if nodes[port] != null and nodes[port].lost != gone:
 			nodes[port].lost = gone
-		if gone:
+		if not gone:
+			continue
+		if dock.ports.is_berth(port):
+			_close_berth(port)
+		else:
 			_let_go(port)
 	if _has_collars() and (_turns() or under_way() or dock.ship.fight.is_on() and holds_ship()):
 		cast_off()
