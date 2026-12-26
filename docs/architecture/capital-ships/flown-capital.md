@@ -75,17 +75,18 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   vortex of the gate whose line it stands in. Any ship will do, a friend's too, as for every weapon on the trigger; the rest is `JumpCollapser.fire_at`'s rules. While it is chosen the HUD row COLLAPSER reads READY with
   what it hits and how far off, or why not: NO TARGET, TARGET USES NO JUMP POINT, GATE NOT OPEN, ALREADY HIT, OUT OF REACH, CLOSES TOO SOON (a captain holds
   that shot too), CANNOT FIRE NOW, RECHARGES.
-- **Beams go on with a press and off with the next** (Q323, every ship a player flies). `CombatCommand.fire_pressed` is the press.
+- **Beams go on with a press and off with the next** (Q323, every capital a player flies). `CombatCommand.fire_pressed` is the press.
   Each beam on the trigger holds a `charge` in the rows (`beam_kernels/burning.rs`) and lights at once on any charge at all; empty,
   it goes off until a new press. A full charge does one cycle's damage, drawn as a steady beam, over **5 s, the longest any
   beam burns** (Q344, `BEAM_MAX_ON_S`; a quick emitter's over 5/6 of its cycle). Off it fills in the rest of the cycle, so no way of switching does more
   than holding the trigger did. A change of mode, `set_away`, a respawn, a lost mount and controls out of the pilot's hands
   (`CombatCommand.let_go`: a jump, a dock, a cinematic, a mission's lock) switch them off; a button held all through that is no press. The
-  pause menu only freezes them. The small craft's lances (Nial, Flyer) are switched in `PulseCannon`, for the player's cannon alone: they burn their
-  capacitor as before. The HUD's charge bar reads BEAMS ON or OFF (`HudFrame.charge_text`). An AI's beams have no trigger: the White Star's is held, the others run as before.
+  pause menu only freezes them. A small craft's lance fires one beam a press and is never switched
+  ([§15.17](../combat/fight-readouts.md)). The HUD's charge bar reads BEAMS ON or OFF (`HudFrame.charge_text`). An AI's beams have no trigger: the White Star's is held, the others run as before.
 - **Tap to fire, hold to shield** (Q442, Q443, Q444; every Vorlon ship a player flies, the light fighter too). The trigger is a `TapHold` in `InputAdapter`, with the
   time of the other tap-and-hold buttons (`target_hold_s`). It gives `CombatCommand.fire_tapped` (one tick, as the button comes up) and `fire_held` (from that time
-  on until it comes up). A hull whose beams meet (`FlownWeapons.taps()`), or a lance with a `beam_gather_width_m`, switches its beam on the tap in place of the press.
+  on until it comes up). A hull whose beams meet (`FlownWeapons.taps()`) switches its beam on the tap in place of the press; a lance with a
+  `beam_gather_width_m` fires its one shot on it.
   Held, the green beams stand and the shield with them (`FlownWeapons.hold_shield`, `PulseCannon.holds_gather`), a burning main beam goes off first, and letting go
   never fires. It costs no charge: the beam fills meanwhile. The hull does not heal. The HUD's charge line reads SHIELD UP (`HudInput.shield_up`). Controls out of the
   pilot's hands let the shield down. The computer's captains raise theirs as before ([§22.31](posed-parts.md)). Tests: `test_tap_hold`, `test_vorlon_trigger`.

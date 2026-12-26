@@ -4,6 +4,10 @@ Part of [architecture.md](../../architecture.md); the HUD itself is in [combat.m
 
 ```
 src/combat/ship_life.gd            ShipLife: what is left on the shortest way to lose a ship
+src/combat/beam_reach.gd           BeamReach: whether a beam reaches what its pilot aims at
+src/weapons/pulse_cannon.gd        a fighter's guns; a pilot's lance fires once a press
+native/src/radar_outline.rs        a station's hull on the radar, engine-free; radar_hull.rs is its shell (ScsRadarHull)
+native/src/stealth.rs              who hears an enemy warship, and from how near it is known
 ```
 
 - **One hull bar, honest.** Every hull bar shows `ShipLife.share`: the least of what is left of the hull's points and of each section
@@ -18,4 +22,31 @@ src/combat/ship_life.gd            ShipLife: what is left on the shortest way to
   - `ShipLife.of(body)` is the one rule for every bar: the target's box, screen and menu, the pilot's own, a mission's protected ship
     and the low-hull warning. `SinkingClock` reads the same ways. The AI and the missions' facts still go by the hull's points.
 
-**Tests.** `test_ship_life` (the rule, the words), `test_capital_subsystem_targeting` (an Omega's reactor), `test_hud_text_overlap`.
+- **A station on the radar is its hull.** Babylon 5 is 20 km long, so a mark on its middle says nothing of how far off its skin is.
+  - Its contact stands on the point of the hull nearest to the ship (`ScsRadarHull.nearest`, `RadarContacts.BY_HULL`), no larger than a
+    ship's mark. Its range is the range to the skin.
+  - Round it lies the hull: every hit volume over 150 m put where the display puts its corners, cut into parts of 1 km or more past 5 km,
+    where the display bends a straight line. So it turns with the station and the ship, and grows as they near.
+  - The display is tilted and would draw what is high above or far below the ship too near its middle. `radar_outline::clear` therefore takes
+    away what lies within the ring of things level with the ship at the hull's distance: the gap round the center is the way left to go.
+  - It is dark inside with a bright edge, under the rings and the ships (`HudRadarPainter`). Past the sensors it is the hollow mark on the rim.
+    A station without surfaces keeps the rectangle by its bounding radius.
+- **Enemy warships keep their transponders off** (`Stealth.Level.QUIET`, `stealth::reach_to`). Past the sensors one is not there. Nearer it is
+  an unknown contact until 7.5 km (`TargetCategories.CAPITAL_IDENT_M`, half as far again as a fighter), then known, and known for as long as it
+  stays selected. No lock is needed to fire at it.
+  - It is heard by all but its enemies, as those see its faction: a disguised renegade is heard until it gives itself away. Civilian hulls and
+    stations keep theirs on. A Minbari ship with stealth goes by its own rule ([§22.24](../capital-ships/stealth.md)).
+  - The one answer (`Targetable.broadcast_to`, the core's `reach_to`) serves the radar, the target's box, name, bar and wireframe, the menu
+    and its parts, the far marks, and what a computer's pilot may select. A pilot sent at a named ship still finds it: its order says where.
+  - **A mission may keep one on:** `"transponder": true` on a `capitals` or `fleets` line, `Targetable.transponder_on` in code. A free flight
+    event's `beacon_m` does so too. No mission needs it so far.
+- **A beam's diamond.** With a beam chosen, the guns' lead diamond stands on the target itself, or on the part picked: nothing is led. It shows
+  only while the beam reaches the hull there (`BeamReach.strikes`: a big ship's skin counts, not its middle). For a capital that is the
+  farthest beam of the mode chosen, the big gun too (`FlownWeapons.beam_reach_m`).
+- **A fighter's beam is one shot a press** (`PulseCannon.fires_by_press`: the Nial, the Flyer, and the Vorlon fighter on a tap, which keeps its
+  held shield). Held down it fires no more. A press up to 0.15 s before the gun is ready still counts, one without the charge is lost. The HUD
+  shows no ON or OFF for them. A capital's beams go on and off as before ([§22.18](../capital-ships/flown-capital.md)).
+
+**Tests.** `test_ship_life` (the rule, the words), `test_capital_subsystem_targeting` (an Omega's reactor), `test_hud_text_overlap`; Rust
+`radar_outline::tests`, `radar_kernel::tests`, `test_station_radar` (the real station from 20 km to 0.5); Rust `stealth::tests`,
+`test_quiet_capitals`; `test_beam_reach`, `test_flown_weapons`, `test_hud_layout` (the diamond); `test_lance_fire`, `test_vorlon_trigger`.

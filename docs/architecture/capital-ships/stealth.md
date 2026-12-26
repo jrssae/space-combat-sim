@@ -31,7 +31,9 @@ data/capitals/capitals.json      `stealth`: hulls, distances, hold time
 - **Silent.** To a ship hostile to it, a stealthy ship broadcasts nothing (`reach_to`: 0), and once that ship has the lock just enough to name it (1 m, so
   never past the sensors). That covers the radar, an AI ship's selection, the brains' broadcasts (native and `ContactScan.broadcasts_for`), the
   target lists and picks (`TargetScan`, `TierTargets`, `Targetable.broadcast_to`), the choice of a part and the far marks
-  (`CapitalContacts`): past the sensors such a ship is not there; nearer it is an unknown contact until 5 km or a lock. Friends and neutrals
+  (`CapitalContacts`): past the sensors such a ship is not there; nearer it is an unknown contact until 5 km or a lock.
+  Every other enemy warship is silent by the same code (`QUIET`) with no lock needed, and is told from 7.5 km ([§15.17](../combat/fight-readouts.md)); so is a
+  disabled stealthy one. Friends and neutrals
   hear it as ever.
 - **Readouts for the HUD.** `Stealth.lock_state(own body, target marker)`: needed, locked, the giver's body (the ship's own, a friend's, 0 while the lock only
   lasts out its time), and whether a friend has it only through this ship: a warship, fighter or station in play within 20 km of the target (`USED_M`) that is

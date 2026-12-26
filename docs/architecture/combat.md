@@ -286,12 +286,11 @@ as the hollow outline of its mark (`Dot.rim`). Navigation targets' waypoint mark
 
 Contact categories (M10-T128). Every contact mark on the HUD shows what it is by its category, the target menu's (§18.19):
 ally, enemy, civilian (a civilian hull or another people's ship), navigation (buoys, the jumpgate, the bays' mouths) or
-unknown (beyond 5 km and silent). The category alone picks the colour, read from `TargetCategories.COLORS` by the radar, the
+unknown (silent, and beyond 5 km, a warship 7.5). The category alone picks the colour, read from `TargetCategories.COLORS` by the radar, the
 target box, the preview's title, the far capitals' marks (§15.9, M8-T08) and a speaker's callsign, so no hull type has a colour
 of its own. On the radar the category also picks the shape (`RadarMarks`): ally a filled circle, enemy a diamond, civilian a
 triangle, navigation a plus, unknown an X; a station (`Targetable.station`, Babylon 5) is a wide rectangle in its relation's
-colour, at least the size of the other marks and growing as the player closes in to its bounding radius at the display's scale
-(`radar_kernel::extent_on_radar`, `mark_scale`), its half-width capped at a quarter of the radar's radius. The selected contact is its shape at 1.4x with a ring; the waypoint's contact gets a square bracket pair in the HUD's
+colour, on the nearest point of its hull, which is drawn round it as it lies ([§15.17](combat/fight-readouts.md)). The selected contact is its shape at 1.4x with a ring; the waypoint's contact gets a square bracket pair in the HUD's
 green. The native plot (`radar_kernel::category`, `shape`) works them out from how the viewer regards each faction and each
 contact's `Targetable.RadarMark`: the core's rows carry a civilian ship's, and `Targetable.radar_marks()` lists the rest (the
 stations, the navigation targets, a civilian capital such as the Asimov, whose row is a big hull's). One multimesh per shape
@@ -412,3 +411,4 @@ reaches its waypoints, attack hits a drone), a three-wave run, the console smoke
 - This page: §15 to §15.14.
 - [As built, seams and later additions](combat/as-built-and-later.md): §15.14b to §15.16.
 - [Turrets, the target menu and the radial menus](combat/turrets-and-target-menu.md): §18.10, §18.19 to §18.22.
+- [What the HUD tells you in a fight](combat/fight-readouts.md): §15.17.
