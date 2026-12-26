@@ -9,14 +9,12 @@ extends RefCounted
 ##   holders close them again, and so does a brain that sends the ship anywhere (`LEAVING`). Until such parts are shut the ship can
 ##   neither fly nor jump (`stands_open`), it holds still.
 ##
-## A fight is its brain engaging, its pilot firing or a hit on it, until `calm_s` after the last of them (`capitals.json`, `poses`). A ship
-## with no power leaves its parts as they are. They go back to how they were built at once when the ship goes back to its pool or is put back
-## whole (`reset`).
+## Whether it fights is `CapitalFight`'s to say. A ship with no power leaves its parts as they are. They go back to how they were built at
+## once when the ship goes back to its pool or is put back whole (`reset`).
 
 const COMBAT: StringName = &"combat"
 const DOCKING: StringName = &"docking"
 const LEAVING: StringName = &"leaving"
-const DEFAULT_CALM_S: float = 10.0
 ## A ship slower than this against its frame lies still enough to open, m/s.
 const DEFAULT_STILL_MPS: float = 2.0
 ## The brain's states in which a ship stays where it is.
@@ -26,9 +24,7 @@ var parts: Array[CapitalPosedPart] = []
 
 var _ship: CapitalShip = null
 var _holders: Dictionary[StringName, bool] = {}
-var _calm_s: float = DEFAULT_CALM_S
 var _still_mps: float = DEFAULT_STILL_MPS
-var _fought_s: float = -INF  # the last sign of a fight, sim time
 var _built_shut: bool = false
 var _ordered_open: bool = false
 var _keeps_still: bool = false  # the helm has orders to lie still, its brain waiting
@@ -46,21 +42,22 @@ static func make(ship: CapitalShip) -> CapitalPoses:
 	out._ship = ship
 	out._built_shut = out.parts[0].is_built_shut()
 	var rules: Dictionary = CapitalData.table("poses")
-	out._calm_s = float(rules.get("calm_s", DEFAULT_CALM_S))
 	out._still_mps = float(rules.get("still_mps", DEFAULT_STILL_MPS))
 	for rotor: CapitalRotor in ship.rotors:
 		rotor.run(false, false)
-	ship.damageable.hit_taken.connect(func(_info: HitInfo) -> void: out._fought_s = SimClock.now())
-	ship.damageable.hits_landed.connect(func(_summary: HitSummary) -> void: out._fought_s = SimClock.now())
 	return out
 
 
-## Looks at every one of `ships` that has such parts. `state_of(ship)` is `CapitalBrains.brain_state`.
+## Looks at every one of `ships` that has such parts, and whether one with a dock fights. `state_of(ship)` is `CapitalBrains.brain_state`.
 static func step_all(ships: Array[CapitalShip], state_of: Callable) -> void:
 	for ship: CapitalShip in ships:
-		if ship.poses != null:
+		if ship.poses != null or ship.dock != null:
 			var brain: Dictionary = state_of.call(ship)
-			ship.poses.look(&"withdraw" if bool(brain.get("withdraw_asked", false)) else StringName(brain.get("state", &"")))
+			var state: StringName = &"withdraw" if bool(brain.get("withdraw_asked", false)) else StringName(brain.get("state", &""))
+			if ship.poses != null:
+				ship.poses.look(state)
+			else:
+				ship.fight.look(state)
 
 
 ## Holds the parts closed for `who`, or lets go; they open once nobody does.
@@ -101,10 +98,8 @@ func stands_open() -> bool:
 
 ## Whether the ship fights or has a craft docking, its brain in `state`: its parts go with it.
 func look(state: StringName) -> void:
-	var now: float = SimClock.now()
-	if state == &"engage" or (_ship.pilot != null and _ship.pilot.weapons != null and _ship.pilot.weapons.held):
-		_fought_s = now
-	_set_holder(COMBAT, now - _fought_s < _calm_s)
+	_ship.fight.look(state)
+	_set_holder(COMBAT, _ship.fight.is_on())
 	_set_holder(DOCKING, _ship.dock != null and _ship.dock.is_busy())
 	_set_holder(LEAVING, _built_shut and state not in STAYING)
 	_tell()
@@ -115,7 +110,6 @@ func reset() -> void:
 	_holders.clear()
 	_ordered_open = false
 	_keeps_still = false
-	_fought_s = -INF
 	for part: CapitalPosedPart in parts:
 		part.put(_built_shut)
 	_run()

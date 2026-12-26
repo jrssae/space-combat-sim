@@ -54,6 +54,7 @@ static func build(ship: CapitalShip, loaded: ShipSpec, display_name: String) -> 
 		ship.surfaces.volume_sections[piece_name] = ship.sections.volume_sections(piece_name)
 		if piece_name != CapitalSections.HULL and pieces.has(piece_name):
 			_build_rotor(ship, piece_name, pieces[piece_name])
+	ship.fight = CapitalFight.new(ship)
 	ship.poses = CapitalPoses.make(ship)
 	ship.gather = CapitalGather.make(ship)
 	CapitalGunPair.add_to(ship)

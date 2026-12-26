@@ -8,7 +8,7 @@ Tests: `test_vorlon_destroyer`, `test_capital_poses`, `test_opening_hull`, `test
   `CapitalPosedPart`: modeled open, it closes round its `axis` through its `pivot` by `closed_deg` (up to 180, either way) in
   `move_s` seconds. It is a row of the same core call as a drum, with bounds, so body, hit surface, near and far mesh, far shots and
   wreck share its one turn, near and in the tier. `CapitalPoses` (`ship.poses`, null without such parts) decides twice a second:
-  closed while the ship fights (its brain engages, its pilot fires, or it is hit) until `poses.calm_s` (`capitals.json`) after,
+  closed while the ship fights (`CapitalFight`: its brain engages, its pilot fires, or it is hit) until `poses.calm_s` (`capitals.json`) after,
   while a craft is at its dock, and while anyone holds it with `hold_closed(who, on)`. A capital has no docking of its own yet:
   whoever adds it calls that. Without power the parts stay as they are; `reset()` (pool, respawn) opens them at once.
   One turn round one joint, or one slide along one line. The generators' crossing check still sweeps a turning piece all the way round.

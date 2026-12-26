@@ -75,6 +75,7 @@ var tip_lights: CapitalTipLights = null
 var hangar: CapitalHangar = null
 ## Its parts with two poses and what holds them closed; null for a hull without.
 var poses: CapitalPoses = null
+var fight: CapitalFight = null  # whether it is in one
 ## The emitters whose beams meet at one point before they go on as one, and those beams with their shield; null for a hull without.
 var beam_focus: BeamFocus = null
 var gather: CapitalGather = null
@@ -207,6 +208,7 @@ func stow() -> void:
 		(door as BayDoorNode).snap(false)
 	if pad_doors != null:
 		pad_doors.reset()
+	fight.reset()
 	if poses != null:
 		poses.reset()
 
@@ -313,8 +315,7 @@ func helm_flipping() -> bool:
 
 
 ## The command a disabled hull flies this tick: its helm's `asked`, shaped by the stage it has reached (`HulkStages.shape`);
-## none for a destroyed or cold hull, which drifts, and none for one that stands open, which only keeps still. A fighting hull flies
-## its helm's command as it is.
+## none for a destroyed or cold hull, which drifts, and none for one that stands open, which only keeps still.
 func hulk_command(asked: FlightCommand) -> FlightCommand:
 	if damage.is_destroyed or hulk_stages.is_cold() or not damage.is_disabled and stands_open():
 		return FlightCommand.new()
@@ -392,8 +393,7 @@ func leave_play() -> void:
 	surfaces.clear(get_instance_id(), rotors)
 
 
-## Opens its own jump point at its anchor from `pool` (`direction` arrival or departure) and holds it; null when it cannot
-## (not jump-capable, its drive recharging, no anchor or no free point).
+## Opens its own jump point at its anchor from `pool` and holds it; null when it cannot (no drive, recharging, no anchor, none free).
 func open_own_point(pool: JumpPointPool, direction: JumpVortex.Direction = JumpVortex.Direction.DEPARTURE) -> JumpVortex:
 	if pool == null or jump_anchor.is_empty():
 		return null

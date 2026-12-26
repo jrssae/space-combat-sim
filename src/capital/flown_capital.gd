@@ -228,6 +228,7 @@ func reset_to(xform: Transform3D) -> void:
 		_bring_back(xform)
 	weapons.switch_off()
 	weapons.hold_shield(false)
+	capital.fight.reset()
 	if capital.poses != null:
 		capital.poses.reset()
 	capital.transform = xform

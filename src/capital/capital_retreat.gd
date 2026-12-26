@@ -49,7 +49,7 @@ const LOOK_DEG: Array[float] = [30.0, 60.0, 90.0, 120.0, 150.0, 180.0]
 const NARROW: float = 0.5
 const FLARE: Array[Vector3] = [Vector3(0.8, 0.06, 0.3), Vector3(0.6, 0.3, 0.3), Vector3(0.3, 0.08, 0.3)]
 const CHORDS: int = 8
-const FIGHTING: Array[StringName] = [&"approach", &"engage", &"launch", &"screen"]
+const FIGHTING: Array[StringName] = [&"approach", &"engage", &"screen"]
 
 var _clocks: Dictionary = {}  # ship -> its SinkingClock
 var _broke_off: Dictionary = {}  # ship -> sim time

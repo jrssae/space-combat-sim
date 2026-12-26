@@ -199,12 +199,12 @@ func test_on_my_target_follows_the_selection_and_fires_at_will_with_none() -> vo
 	assert_true(main.ship.targeting.select_subsystem("engines"))
 	await _ticks(60)
 	var raw: Array = SimCore.for_tree(get_tree()).core.capital_brain_state((main.ship as FlownCapital).capital.get_instance_id())
-	assert_eq([int(raw[12]), int(raw[13])], [near.get_instance_id(), CapitalOrders.PARTS["engines"]], "and the part picked on it")
+	assert_eq([int(raw[11]), int(raw[12])], [near.get_instance_id(), CapitalOrders.PARTS["engines"]], "and the part picked on it")
 	assert_string_contains(_exec("state own_ship").text(), "SCAVENGER ENGINES")
 	main.ship.targeting.clear_selection()
 	await _ticks(60)
 	raw = SimCore.for_tree(get_tree()).core.capital_brain_state((main.ship as FlownCapital).capital.get_instance_id())
-	assert_eq([int(raw[12]), bool(raw[15])], [0, false], "none selected: each picks its own")
+	assert_eq([int(raw[11]), bool(raw[14])], [0, false], "none selected: each picks its own")
 	assert_gt(_turret_targets().filter(func(id: int) -> bool: return id != 0).size(), 0, "at will")
 
 

@@ -1,7 +1,6 @@
 // A carrier's Launch (M10-T17, D12.10, Q73): what its hangar needs from the brain. The brain counts the hostiles within
 // `launch_m` (fighters and warships apart) so GDScript can launch its wings on a threat, a second wing as the threat grows,
-// and call them home once it is over; while the hangar is launching, the carrier holds its course so its craft leave the
-// bays on a straight line.
+// and call them home once it is over. The carrier flies on meanwhile: craft in a bay's mouth are carried round with it.
 use crate::rows::Rows;
 
 use super::{CapitalJob, CapitalSpec, ignored, is_warship_row, range_sq};

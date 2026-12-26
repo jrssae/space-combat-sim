@@ -484,14 +484,6 @@ impl ScsSimCore {
         }
     }
 
-    /// Whether `body`'s hangar is launching (M10-T17): its brain holds its course meanwhile.
-    #[func]
-    fn capital_set_launching(&mut self, body: i64, launching: bool) {
-        if let Some(i) = self.capitals.index_of(body) {
-            self.capitals.rows[i].entry.status.launching = launching;
-        }
-    }
-
     /// The player's orders for `body` (M10-T77, Q101): `target` the body to attack (0 none) with `part` the kind of part to aim
     /// at there (`capital_brain::PART_*`, 0 its own aim), `attack` whether it takes the hostile nearest to itself while that
     /// target is none or not hostile, and `out` a jump out (it withdraws as its brain would, asking for an exit).
@@ -702,7 +694,7 @@ impl ScsSimCore {
     }
 
     /// `body`'s brain as the console and tests read it: `[state, target body, aim (or null), attitude, thinks, mode, exit,
-    /// withdraw asked, order body, hostile fighters and warships within its launch reach, launching, the player's ordered
+    /// withdraw asked, order body, hostile fighters and warships within its launch reach, the player's ordered
     /// target, its part, jump out and attack (M10-T77), its move for a clear shot (m left, 0 none; whether its bow turns onto it),
     /// whether its damage sent it out for good (`Memory::leaving`), whether it drifts, how far off a target in plain sight it fights from, m]`;
     /// empty without one.
@@ -723,7 +715,6 @@ impl ScsSimCore {
             out.push(&row.order.to_variant());
             out.push(&i64::from(m.threat_fighters).to_variant());
             out.push(&i64::from(m.threat_warships).to_variant());
-            out.push(&row.entry.status.launching.to_variant());
             out.push(&row.entry.status.ordered.to_variant());
             out.push(&i64::from(row.entry.status.ordered_part).to_variant());
             out.push(&row.entry.status.ordered_out.to_variant());

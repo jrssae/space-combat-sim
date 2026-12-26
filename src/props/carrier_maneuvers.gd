@@ -59,29 +59,26 @@ func _rest() -> Vector3:
 
 
 # A carrier with cradles, clear of its point: it launches the fighters it brought in docked, whatever it does next.
-# True while it still is.
+# True while the last of them are still leaving; it steers as it likes meanwhile (`steer`).
 func launching(run: CarrierRun, cap: CapitalBody, now: float) -> bool:
 	close_arrival(run)
-	if _scramble_if_cornered(run, cap, now):
-		return cap.pads.busy_count() > 0  # hit before it could launch: everyone out at once
-	if cap.pads.docked_count() > 0 and now - run.state_at_s < DEPART_AFTER_S:
-		return true  # a moment clear of the mouth first
-	if cap.pads.docked_count() > 0:
+	var cornered: bool = _scramble_if_cornered(run, cap, now)  # hit before it could launch: everyone out at once
+	if not cornered and cap.pads.docked_count() > 0:
+		if now - run.state_at_s < DEPART_AFTER_S:
+			return true  # a moment clear of the mouth first
 		fighters_launched += cap.pads.launch_all()
-		return true
-	return cap.pads.busy_count() > 0  # the last launches are still leaving their cradles
+	elif cap.pads.busy_count() == 0:
+		return false
+	if run.then != CarrierJumps.THEN_STAY:
+		steer(run, cap, now)  # it does not wait for the last to be gone
+	return true
 
 
-# One decision of a carrier standing off, every `DECIDE_S`: it weaves, keeps
-# outside a hostile station's guns and away from fighter groups, backs away from the nearest enemy with its stern to it
-# (faster from one that hit it), sends a badly hurt fighter home, calls them all home when few are left, and flees when it
-# is hurt itself, its raid is over or every survivor has docked. Cornered (under attack, its drive empty) it throws every
-# docked fighter out and calls nobody home.
-func stand_off(run: CarrierRun, cap: CapitalBody, now: float) -> void:
+# Where a carrier standing off, or still sending its fighters out, goes: one decision every `DECIDE_S`.
+func steer(run: CarrierRun, cap: CapitalBody, now: float) -> void:
 	if now - run.decided_s < DECIDE_S:
 		return
 	run.decided_s = now
-	var cornered: bool = _scramble_if_cornered(run, cap, now)
 	var standoff_m: float = float(run.options["standoff_m"])
 	var attacked: bool = _under_attack(run, now)
 	var threat: Variant = _threat(run, cap, THREAT_REACH * standoff_m, now)
@@ -94,6 +91,18 @@ func stand_off(run: CarrierRun, cap: CapitalBody, now: float) -> void:
 	_hold_off(run, cap, away, now)
 	if heading != Vector3.ZERO:
 		cap.set_course(heading, cap.cruise_velocity)
+
+
+# One decision of a carrier standing off, every `DECIDE_S`: it weaves, keeps
+# outside a hostile station's guns and away from fighter groups, backs away from the nearest enemy with its stern to it
+# (faster from one that hit it), sends a badly hurt fighter home, calls them all home when few are left, and flees when it
+# is hurt itself, its raid is over or every survivor has docked. Cornered (under attack, its drive empty) it throws every
+# docked fighter out and calls nobody home.
+func stand_off(run: CarrierRun, cap: CapitalBody, now: float) -> void:
+	if now - run.decided_s < DECIDE_S:
+		return
+	var cornered: bool = _scramble_if_cornered(run, cap, now)
+	steer(run, cap, now)
 	if not cornered:
 		for ship: Ship in _fighting(run):
 			var hull: Damageable = Damageable.of(ship)

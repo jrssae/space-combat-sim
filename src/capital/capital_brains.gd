@@ -168,7 +168,7 @@ func brain_state(ship: CapitalShip) -> Dictionary:
 		return {}
 	return {"state": StringName(raw[0]), "target": int(raw[1]), "aim": raw[2], "attitude": int(raw[3]), "thinks": int(raw[4]),
 			"held": int(raw[5]) == 1, "exit": int(raw[6]), "withdraw_asked": bool(raw[7]), "order": int(raw[8]),
-			"clear_shot_m": float(raw[16]), "leaving": bool(raw[18]), "drifts": bool(raw[19]), "stand_m": float(raw[20])}
+			"clear_shot_m": float(raw[15]), "leaving": bool(raw[17]), "drifts": bool(raw[18]), "stand_m": float(raw[19])}
 
 
 func _physics_process(delta: float) -> void:
@@ -398,7 +398,7 @@ func opens_from_s(ship: CapitalShip) -> float:
 # Whether orders send `ship` out, not its captain.
 func _is_ordered_out(ship: CapitalShip) -> bool:
 	var raw: Array = _core().capital_brain_state(ship.get_instance_id())
-	return raw.size() > 14 and bool(raw[14])
+	return raw.size() > 13 and bool(raw[13])
 
 
 ## `ship` wants to leave: its fighters form up beside it, or dock when nothing hostile is near. Returns how that stands

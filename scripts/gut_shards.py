@@ -46,6 +46,7 @@ WEIGHTS: dict[str, float] = {
     "integration/test_liner_visit.gd": 423,
     "integration/test_fleet_jump_points.gd": 360,
     "integration/test_hangar_recall_omega.gd": 353,
+    "integration/test_dock_cast_off.gd": 335,  # an estimate from a local run, beside one of test_ship_dock_visitors
     "integration/test_cargo_bay_convoys.gd": 328,
     "integration/test_freighter_cargo.gd": 310,
     "integration/test_strike_carrier_flight.gd": 296,
@@ -165,6 +166,7 @@ WEIGHTS: dict[str, float] = {
     "integration/test_clear_shot.gd": 46,
     "integration/test_station_grid_showcase_console.gd": 46,
     "integration/test_capital_guns.gd": 45,
+    "integration/test_bays_never_hold.gd": 45,  # an estimate, as test_dock_cast_off
     "integration/test_tier_handover.gd": 45,
     "integration/test_tier_outcomes.gd": 45,
     "integration/test_jump_collapser.gd": 44,

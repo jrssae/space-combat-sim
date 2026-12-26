@@ -74,7 +74,6 @@ var wings: CarrierWings = null
 
 var _out: Dictionary = {}  # ship instance id -> {ship, combatant, type}
 var _decide_s: float = 0.0
-var _launching: bool = false
 var _fought: bool = false  # a hostile came within reach since everyone was last home
 var _pump_s: float = 0.0
 var _pool_ready: bool = false
@@ -386,7 +385,6 @@ func _physics_process(delta: float) -> void:
 		if _out.is_empty() and _held.is_empty() and queued_count() == 0 and _all_idle():
 			# Nobody out, nothing to send, every bay at rest: it sleeps until a threat, an order or a stock wakes it.
 			_all_home()
-			_push_launching()
 			set_physics_process(false)
 	ticks += 1
 	tick_us += float(Time.get_ticks_usec() - t0)
@@ -437,7 +435,6 @@ func _decide(dt: float) -> void:
 			_recall_one(entry)
 	if _out.is_empty() and queued_count() == 0 and not is_launching():
 		_all_home()
-	_push_launching()
 	if not auto or jumping or recalling or launch_held:
 		return
 	if wings_out < (options["wings"] as Array).size() and fighters_aboard() > 0 and (HangarRules.first_wing_due(threat_now, wings_out)
@@ -543,17 +540,6 @@ func _forget(key: int, lost: bool = false, docked: bool = false) -> void:
 	var combatant: Combatant = entry.get("combatant") as Combatant
 	if combatant != null and is_instance_valid(combatant.damageable) and combatant.damageable.destroyed.is_connected(entry["lost"]):
 		combatant.damageable.destroyed.disconnect(entry["lost"])
-
-
-# Tells the brain whether it is launching, when that changes: it holds its course meanwhile.
-func _push_launching() -> void:
-	var now: bool = is_launching()
-	if now == _launching:
-		return
-	_launching = now
-	var sim: SimCore = SimCore.for_tree(get_tree())
-	if sim != null:
-		sim.core.capital_set_launching(ship.get_instance_id(), now)
 
 
 # The pool gets the stock's worth of ships once the carrier is in play (not for a hangar emptied straight after spawning).

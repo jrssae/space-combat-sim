@@ -368,7 +368,7 @@ func command_for(craft: Ship) -> FlightCommand:
 
 func _physics_process(delta: float) -> void:
 	var t0: int = Time.get_ticks_usec()
-	collars.watch()
+	collars.watch(delta)
 	var closed: String = closed_reason()
 	for entry: Dictionary in _entries.duplicate():
 		_step(entry, delta, closed)
@@ -422,7 +422,7 @@ func _step(entry: Dictionary, delta: float, closed: String) -> void:
 			if bool(entry["berth"]) and not ship.damage.has_power() and not _cleared(entry):  # its door never opens: let out past it
 				craft.global_position = mated.origin + ship.global_basis * ports.lane_at(int(entry["port"]), release_m + 1.0).origin
 				craft.reset_physics_interpolation()
-			if ports.along_of(int(entry["port"]), craft.global_position - mated.origin, ship.global_basis) >= release_m:
+			if collars.is_clear(entry, ports.along_of(int(entry["port"]), craft.global_position - mated.origin, ship.global_basis), release_m):
 				var port: int = int(entry["port"])
 				var turned_back: bool = bool(entry["turned_back"])
 				visit.enter(DockVisit.State.DONE)
@@ -468,6 +468,8 @@ func _command(entry: Dictionary) -> FlightCommand:
 			return DockAutopilot.lane(craft.global_position, velocity, craft.global_basis, on_lane, -out, speed, capability,
 					PilotSteering.align_roll(craft.global_basis, lies.y, capability.rate_max_rad), nose, true)
 		DockVisit.State.LAUNCHING:
+			if entry.has("getaway"):
+				return (entry["getaway"] as DockGetaway).command(collars.leave_mps(entry), capability)
 			var leaves: bool = not bool(entry["berth"]) or _cleared(entry)
 			return DockAutopilot.lane(craft.global_position, velocity, craft.global_basis, on_lane, out,
 					collars.leave_mps(entry) if leaves else 0.0, capability,

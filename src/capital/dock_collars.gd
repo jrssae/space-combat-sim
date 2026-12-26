@@ -6,9 +6,10 @@ extends RefCounted
 ## A hidden collar comes out as soon as a craft has its clearance, holds a craft on the lane until it is all the way out, and goes in
 ## again once the craft is let go, called off or lost, with the ship's power or without. Shot off with its section, it takes nobody.
 ##
-## A hull that `casts_off` (`ship_docks.json`) cannot turn with a craft on it: its bow would sweep through the craft's way. As it gets under
-## way, turns faster than `turn_max_dps` or wants to open a jump point, everything mated is sent off at `cast_off_mps`, and the
-## ship keeps still (`holds_ship`) until the last of them is let go, `release_m` out.
+## No ship with a collar keeps a craft on it when it goes. As it gets under way, turns faster than `turn_max_dps` or wants to open a jump
+## point, everything at its collars is sent off at `cast_off_mps`. Unhurried, the ship keeps still (`holds_ship`) until the last of them is
+## let go, `release_m` out and past the swing of its hull. In a fight (`CapitalFight`) it goes at once, and they get clear of it by
+## themselves (`DockGetaway`). Craft in a bay never hold a ship.
 
 ## How fast a craft drifts off a collar that is shot away, m/s.
 const DRIFT_MPS: float = 3.0
@@ -59,7 +60,7 @@ func why_closed() -> String:
 	var label: String = dock.ship.targetable.display_name
 	if holds_ship():
 		return "%s casts off" % label
-	if _casts_off() and _turns():
+	if _has_collars() and _turns():
 		return "%s is turning" % label
 	var gone: int = 0
 	for port: int in nodes.size():
@@ -69,27 +70,47 @@ func why_closed() -> String:
 
 ## Whether the ship keeps still for craft it has sent off.
 func holds_ship() -> bool:
-	return not dock.entries().is_empty() and dock.entries().any(func(entry: Dictionary) -> bool: return bool(entry.get("cast_off", false)))
+	return not dock.entries().is_empty() and dock.entries().any(func(entry: Dictionary) -> bool:
+		return entry.has("cast_off") and not entry.has("getaway"))
 
 
-## Whether `ship` may open a jump point as far as its dock goes; asking sends off whatever is mated.
+## Whether `ship` may open a jump point as far as its dock goes; asking sends off whatever is at its collars.
 static func clear_to_jump(ship: CapitalShip) -> bool:
-	if ship.dock == null or not ship.dock.collars._casts_off():
+	if ship.dock == null or not ship.dock.collars._has_collars():
 		return true
 	ship.dock.collars.cast_off()
 	return not ship.dock.collars.holds_ship()
 
 
-## Sends every mated craft on its way at once, and one already leaving faster.
+## Sends every craft at a collar on its way out at once, one still backing in as well. In a fight they get away by themselves, and with them
+## one that is still coming round the hull and near enough to be hit.
 func cast_off() -> void:
+	var hurried: bool = dock.ship.fight.is_on()
 	for entry: Dictionary in dock.entries():
-		var visit: DockVisit = entry["visit"]
-		if visit.state != DockVisit.State.INSIDE and visit.state != DockVisit.State.LAUNCHING or bool(entry["berth"]) or entry.has("cast_off"):
+		if bool(entry["berth"]) or bool(entry["waiting"]) or entry.has("getaway") or not is_instance_valid(entry["craft"]):
 			continue
-		entry["cast_off"] = true
-		cast_offs += 1
-		if visit.state == DockVisit.State.INSIDE:
-			visit.enter(DockVisit.State.LAUNCHING)
+		var visit: DockVisit = entry["visit"]
+		var on_lane: bool = visit.state != DockVisit.State.APPROACH
+		if not on_lane and not (hurried and _is_near(entry["craft"])):
+			continue  # its visit just ends
+		if not entry.has("cast_off"):
+			entry["cast_off"] = true
+			if visit.can_cancel():
+				entry["turned_back"] = true
+			else:
+				cast_offs += 1
+			if visit.state != DockVisit.State.LAUNCHING:
+				visit.enter(DockVisit.State.LAUNCHING)
+		if hurried:
+			entry["getaway"] = DockGetaway.new(dock, entry, on_lane)
+
+
+## Whether the craft of visit `entry`, `along_m` out on its lane, flies on its own from here: one the ship waits for only once no turn of
+## the hull can reach it.
+func is_clear(entry: Dictionary, along_m: float, release_m: float) -> bool:
+	if entry.has("getaway"):
+		return (entry["getaway"] as DockGetaway).is_clear(release_m)
+	return along_m >= release_m and (not entry.has("cast_off") or DockGetaway.is_past_swing(dock.ship, entry["craft"]))
 
 
 ## The speed a craft leaves place `entry` at, m/s.
@@ -98,7 +119,7 @@ func leave_mps(entry: Dictionary) -> float:
 
 
 ## One tick: looks at the ship's motion before the visits are stepped.
-func watch() -> void:
+func watch(delta: float) -> void:
 	for port: int in nodes.size():
 		if nodes[port] == null:
 			continue
@@ -107,8 +128,11 @@ func watch() -> void:
 			nodes[port].lost = gone
 		if gone:
 			_let_go(port)
-	if _casts_off() and (_turns() or under_way()):
+	if _has_collars() and (_turns() or under_way() or dock.ship.fight.is_on() and holds_ship()):
 		cast_off()
+	for entry: Dictionary in dock.entries():
+		if entry.has("getaway") and is_instance_valid(entry["craft"]) and (entry["craft"] as Ship).is_inside_tree():
+			(entry["getaway"] as DockGetaway).step(delta)
 
 
 ## Whether the ship moves too fast against the place's rest for anyone to dock.
@@ -123,7 +147,8 @@ func move() -> void:
 	for port: int in nodes.size():
 		if nodes[port] == null:
 			continue
-		var wanted: bool = dock.entries().any(func(entry: Dictionary) -> bool: return int(entry["port"]) == port and not bool(entry["waiting"]))
+		var wanted: bool = dock.entries().any(func(entry: Dictionary) -> bool:
+			return int(entry["port"]) == port and not bool(entry["waiting"]) and not entry.has("getaway"))
 		if wanted != nodes[port].is_open():
 			nodes[port].set_open(wanted)
 
@@ -140,8 +165,13 @@ func _let_go(port: int) -> void:
 		dock._end(entry, "the docking collar is lost")
 
 
-func _casts_off() -> bool:
-	return bool(dock.options["casts_off"])
+func _has_collars() -> bool:
+	return dock.ports.collar_count() > 0
+
+
+# Whether the hull can come as far as `craft` when it turns.
+func _is_near(craft: Ship) -> bool:
+	return craft.global_position.distance_to(dock.ship.global_position) <= DockGetaway.swing_m(dock.ship) + DockGetaway.SPARE_M
 
 
 func _turns() -> bool:

@@ -6,8 +6,7 @@
 //!   that brings the most mount dps to bear (`attitude`); Screen: an escort holds 0.8 to 1.2 km off its charge; Withdraw at
 //!   hull under 30 %, reactor under 50 % or every main engine lost (GDScript finds the exit: its own point, a friendly point,
 //!   a gate; none and it fights on), and goes on withdrawing even when its hull heals; Hold on orders (the helm is the
-//!   caller's); Launch (M10-T17): a carrier holds its course while its hangar launches, and counts the hostiles within reach
-//!   for it (`launch`).
+//!   caller's). A carrier counts the hostiles within reach for its hangar (`launch`); its launches change nothing for its helm.
 //! - **Targets** (`targets`): `threat x value / time_to_kill` with the faction's doctrine weights; anti-capital mounts take
 //!   it, with a subsystem to aim at when outgunned or when a withdrawing target is to be crippled.
 //! - **The player's orders** (M10-T77, Q101): a target its orders name (and the kind of part to aim at there) comes before its
@@ -52,15 +51,14 @@ pub mod stations;
 pub mod steady;
 mod targets;
 
-/// The brain's states (`STATE_NAMES`). Launch (M10-T17): a carrier whose hangar is launching holds its course.
+/// The brain's states (`STATE_NAMES`).
 pub const STATE_IDLE: u8 = 0;
 pub const STATE_APPROACH: u8 = 1;
 pub const STATE_ENGAGE: u8 = 2;
 pub const STATE_SCREEN: u8 = 3;
 pub const STATE_WITHDRAW: u8 = 4;
 pub const STATE_HOLD: u8 = 5;
-pub const STATE_LAUNCH: u8 = 6;
-pub const STATE_NAMES: [&str; 7] = ["idle", "approach", "engage", "screen", "withdraw", "hold", "launch"];
+pub const STATE_NAMES: [&str; 6] = ["idle", "approach", "engage", "screen", "withdraw", "hold"];
 
 /// Who steers: the brain, or the caller's orders (`set_course`, the console, a mission).
 pub const MODE_AUTO: u8 = 0;
@@ -284,7 +282,7 @@ pub struct CapitalSpec {
     /// Its class's worth as a target (a cruiser 1, a dreadnought 4).
     pub value: f64,
     pub doctrine: Doctrine,
-    /// It has bays: it counts threats for its hangar and holds its course while launching (M10-T17).
+    /// It has bays: it counts threats for its hangar (M10-T17).
     pub carrier: bool,
     /// It fights bow-on while a weapon locked dead ahead still works (`attitude::bow_on`), whatever bears more elsewhere.
     pub bow_on: bool,
@@ -334,8 +332,6 @@ pub struct Status {
     pub exit_at: [f64; 3],
     /// Its orders lead close to a station on purpose (a docking, a traffic slot, a departure): it does not steer round one.
     pub close_in: bool,
-    /// Its hangar is launching (M10-T17): it holds its course.
-    pub launching: bool,
     /// The player's orders (M10-T77, Q101): the body to attack (0 none) and the kind of part to aim at there (`PART_*`), whether
     /// it attacks the hostile nearest to itself while that body is none or no hostile, and a jump out (it withdraws whatever its
     /// state).
@@ -359,7 +355,6 @@ impl Default for Status {
             exit: EXIT_UNKNOWN,
             exit_at: [0.0; 3],
             close_in: false,
-            launching: false,
             ordered: 0,
             ordered_part: PART_NONE,
             ordered_attack: false,
@@ -611,10 +606,6 @@ fn think_one<F: Fn(i64) -> i64>(
     } else {
         STATE_IDLE
     };
-    // A carrier launching holds its course (not while it withdraws, screens or holds on orders).
-    if spec.carrier && e.status.launching && matches!(memory.state, STATE_IDLE | STATE_APPROACH | STATE_ENGAGE) {
-        memory.state = STATE_LAUNCH;
-    }
     memory.leaving |= memory.state == STATE_WITHDRAW && due; // not on an order alone, which can be taken back
     if memory.state == STATE_WITHDRAW && !memory.withdraw_asked {
         memory.withdraw_asked = true;
@@ -651,7 +642,6 @@ fn think_one<F: Fn(i64) -> i64>(
     // The helm's course in the World frame (the rows' velocities are against the World's rest).
     answer.helm = match memory.state {
         STATE_HOLD => None,
-        STATE_LAUNCH => Some(Course::bow(attitude::nose(&basis), own_v)),
         STATE_WITHDRAW if e.status.exit == EXIT_FOUND => {
             let way = sub(place_of(e.status.exit_at, origin), position);
             let d = f64::from(length(way));

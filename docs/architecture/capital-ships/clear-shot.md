@@ -14,7 +14,7 @@ blocked moves until it is clear. Part of the capital brain's think (AI job, 5 Hz
 seeded hash.
 
 - **Who.** A captain in approach (within 1.5 of its main range) or engage, with `friendly_fire` on. Not one on orders to hold or fly,
-  screening, launching or withdrawing, nor a ship the player flies. Closing in, it minds only a friend that stands in its own way too.
+  screening or withdrawing, nor a ship the player flies. Closing in, it minds only a friend that stands in its own way too.
 - **Blocked.** More than half the firepower that bears on its target in reach (its mounts gathered in six parts of the hull) meets a friendly big
   hull's surface. Fighters and wrecks never count. Come round a station for its line, it wants that wholly clear: more than a tenth held, with
   40 m to spare, and it looks again.

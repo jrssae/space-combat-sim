@@ -51,7 +51,6 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   range whose guns and beams give the most dps, launchers and anti-fighter guns left out: the Omega's pulse cannons, 4 km), the
   range met over `arrive_s`, in the attitude below, opening out at `leave_mps` at most (two that go by each other's speed, one
   backing off and one after it, would speed up without end); **idle** with no target: the course it had before the fight, taken up again.
-  **launch** (M10-T17, §22.11): a carrier whose hangar is launching holds its course and bow (over approach, engage and idle).
 - **In gun range it keeps its bow on its fight** (`steady.rs`, Q386). A hull whose thrusters push back weakly (`weak_retros`: a tenth of its mains) used to turn
   right round to brake. Now it closes no faster than those thrusters stop it at the range it fights from (`pace`): it comes on at full speed, turns about once
   before its guns reach, and is round again when they do. With its target in reach its course is `steady` and the helm never flips; a detour round rocks,
@@ -88,7 +87,7 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   straight at its target through approach and engage while a gun or beam locked dead ahead (a 0 degree arc, §22.7) still works,
   whatever bears more elsewhere. The helm trails a heading that swings round (it paces its turns to what it can stop), so the
   course leads a crossing target by just that angle (`capital_helm::trails_by`, at most 30 degrees). With the last of those gone it takes the attitude above (the Omega: its target on the aft
-  quarter). A hull built with none (the Primus) keeps its bow on to its last weapon. Orders, screening, launching and withdrawing do not read it.
+  quarter). A hull built with none (the Primus) keeps its bow on to its last weapon. Orders, screening and withdrawing do not read it.
 - **Fighters' runs** (`capital_run.rs`, D12.10). A fighter whose attack target is a capital with a brain sets up `open_m` (3 km)
   off its skin along the direction its arcs cover least (beams weigh 3, anti-fighter guns 1.5, dual 1, the rest 0.5; plus a share
   for the way round and a seeded share per run, so a squadron spreads), re-planned every `replan_s`; runs in on a subsystem (a

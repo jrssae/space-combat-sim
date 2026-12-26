@@ -60,6 +60,23 @@ func test_hit_with_its_drive_empty_it_launches_every_docked_fighter_at_once() ->
 		assert_false(Damageable.of(body).hull.destroyed, "unhurt by leaving together")
 
 
+func test_it_flies_on_while_its_fighters_leave() -> void:
+	assert_true(_run("transit docked").ok)
+	var run: CarrierRun = carriers.runs()[0]
+	var cap := run.carrier as CapitalShip
+	await _fly(30.0, func() -> bool: return run.state == CarrierRun.State.HOLDING and cap.pads.busy_count() > 0)
+	assert_eq(run.state, CarrierRun.State.HOLDING, "its fighters are leaving")
+	var straight: Vector3 = cap.cruise_velocity
+	var steered: Array[float] = [0.0]
+	await _fly(20.0, func() -> bool:
+		steered[0] = maxf(steered[0], (cap.cruise_velocity - straight).length())
+		return run.state != CarrierRun.State.HOLDING)
+	assert_gt(steered[0], 1.0, "it did not wait for the last of them, m/s off its course out of the point")
+	assert_eq(cap.pads.launches, 6)
+	for body: RigidBody3D in run.fighters:
+		assert_eq(Damageable.of(body).hull.fraction(), 1.0, "none is scratched")
+
+
 func test_hit_with_its_drive_ready_it_launches_them_in_turn() -> void:
 	assert_true(_run("transit docked").ok)
 	var run: CarrierRun = carriers.runs()[0]
@@ -100,6 +117,8 @@ func test_called_home_from_far_off_they_reach_a_carrier_that_is_turning() -> voi
 	var cap := run.carrier as CapitalShip
 	var raid: Array[RigidBody3D] = run.fighters.duplicate()
 	var side: Vector3 = cap.global_basis.x
+	if side.dot(_station().global_position - cap.global_position) > 0.0:
+		side = -side  # the station would stand in their way home
 	for i: int in raid.size():
 		raid[i].global_position = cap.global_position + side * 9000.0 + cap.global_basis.y * 200.0 * float(i)
 		raid[i].linear_velocity = cap.linear_velocity

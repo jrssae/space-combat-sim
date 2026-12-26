@@ -225,7 +225,7 @@ func _runs(ship: CapitalShip) -> bool:
 # Whether nothing keeps it here: no enemy near, no orders, none of its fighters far off.
 func _is_free(ship: CapitalShip, caller: CapitalShip) -> bool:
 	var raw: Array = _core().capital_brain_state(ship.get_instance_id())
-	if raw.size() < 16 or int(raw[5]) == 1 or int(raw[12]) > 0 or bool(raw[15]):
+	if raw.size() < 15 or int(raw[5]) == 1 or int(raw[11]) > 0 or bool(raw[14]):
 		return false
 	var charge: int = int(ship.get_meta(&"capital_charge", 0))
 	var escorted := (instance_from_id(charge) if is_instance_id_valid(charge) else null) as CapitalShip

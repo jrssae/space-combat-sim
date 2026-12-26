@@ -51,6 +51,7 @@ src/capital/capital_rotor.gd       CapitalRotor (AnimatableBody3D): one rotating
 src/capital/capital_rotor_rows.gd  CapitalRotorRows: the turning pieces to and from the core
 src/capital/capital_posed_part.gd  CapitalPosedPart: a rotor with an open and a closed pose in place of a spin
 src/capital/capital_poses.gd       CapitalPoses: when a ship's posed parts close
+src/capital/capital_fight.gd       CapitalFight: whether a ship is in a fight
 src/capital/beam_focus.gd          BeamFocus, pure: emitters whose beams meet at one point, read and checked
 native/src/rotors.rs               every turning piece's turn, place and nearness; shell: rotor_rows.rs
 src/capital/capital_flight.gd      CapitalFlight (World child, priority -1): every capital through ScsFlightStep in one call

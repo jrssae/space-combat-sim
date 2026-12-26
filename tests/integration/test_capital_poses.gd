@@ -81,7 +81,7 @@ func test_a_fight_closes_it_until_it_has_been_calm() -> void:
 	assert_true(ship.poses.is_shut())
 	ship.poses.look(&"idle")
 	assert_true(ship.poses.is_shut(), "it waits until it is calm")
-	SimClock.advance(CapitalPoses.DEFAULT_CALM_S)
+	SimClock.advance(CapitalFight.DEFAULT_CALM_S)
 	ship.poses.look(&"idle")
 	assert_false(ship.poses.is_shut())
 	ship.damageable.apply_hit(_hit(ship))

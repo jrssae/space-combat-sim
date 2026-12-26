@@ -1,7 +1,7 @@
 extends GutTest
 ## Carriers launching with threads (M10-T17, D12.10, architecture §17.13): an Earth Alliance Nova and a raider Omega either side
 ## of the seeded battle (`SeededBattle`), their hangars stocked and left to launch on the threats their native brains count, keep
-## the same brains (threats, the Launch state), the same launches and the same ships' places, byte for byte with one thread and
+## the same brains (threats and states), the same launches and the same ships' places, byte for byte with one thread and
 ## six. Reports the hangars' cost per carrier per tick.
 
 const TICKS: int = 1200
@@ -22,7 +22,7 @@ func test_two_carriers_launch_the_same_with_one_thread_and_six() -> void:
 	var one: Dictionary = await _battle(1)
 	var six: Dictionary = await _battle(6)
 	assert_gt(int(one["sent"]), 6, "they launched (%d craft)" % int(one["sent"]))
-	assert_true((one["states"] as Dictionary).has(&"launch"), "a carrier held its course while launching (%s)" % one["states"])
+	assert_true((one["states"] as Dictionary).has(&"engage") or (one["states"] as Dictionary).has(&"approach"), "they fight on meanwhile (%s)" % one["states"])
 	assert_eq(int(one["sent"]), int(six["sent"]), "the same launches")
 	var first_brain: int = _first_difference(one["brains"], six["brains"])
 	var first_ships: int = _first_difference(one["ships"], six["ships"])

@@ -11,7 +11,9 @@ src/capital/ship_dock_nav.gd        ShipDockNav: the collars' and the shuttle ba
 src/traffic/berth_traffic.gd        BerthTraffic: the dock's traffic rules: who goes, who waits, the waiting spot, the mouth
 src/capital/ship_dock_ports.gd      ShipDockPorts (pure): a hull's collars and the mated pose of a craft's own lock on one
 src/capital/ship_dock_rules.gd      ShipDockRules (pure): a hull's options, the way round its keep-out boxes, the lane's speeds
-src/capital/dock_collars.gd         DockCollars: the collars that hide, and letting craft go before the ship turns or jumps
+src/capital/dock_collars.gd         DockCollars: the collars that hide, and letting craft go when the ship turns, flies or jumps
+src/capital/dock_getaway.gd         DockGetaway: how a craft gets clear of a ship that does not wait for it
+src/capital/capital_fight.gd        CapitalFight: whether a ship is in a fight (its posed parts ask too)
 src/capital/dock_collar_node.gd     DockCollarNode: one hidden collar's sleeves, on a bay door's clock
 src/capital/ship_docks.gd           ShipDocks (Main's child): orders by name, a pooled shuttle sent in, the player's docking;
                                     command `shipdock`, provider `ship_docks`
@@ -51,9 +53,18 @@ data/scenarios/liner_dock.json      the player in a Starfury 1.5 km off an Asimo
 - **A lock on the back.** A craft whose lock looks up, down or aside (`ShipDockPorts.lies_across`: the Minbari Flyer) lies along the hull when mated, so
   only a collar with `across` in its entry takes it. Where no collar takes a craft (`mates`), it goes to its berth, lock or not: the Flyer still
   lands in the Sharlin's hangars.
-- **Casting off** (`casts_off` in `ship_docks.json`). A mated craft rides with a ship that drifts, but nothing gets out of the way of a bow that turns at
-  60 degrees a second. So a ship with this set that turns faster than `turn_max_dps`, gets under way or wants to open a jump point sends its
-  visitor off at `cast_off_mps`, and keeps still (`CapitalShip.stands_open`, a flown ship too) until it is let go `release_m` out.
+- **Casting off** (`DockCollars`), one rule for every hull with a collar, flown by its brain, by orders or by the player. As the ship turns faster than
+  `turn_max_dps`, gets under way or wants to open a jump point, everything at its collars is sent off at `cast_off_mps`: mated, leaving, or still
+  backing in (that one counts as given up).
+  - *Unhurried* the ship keeps still (`CapitalShip.stands_open`, `clear_to_jump`) until each is let go: `release_m` out, and as far from the ship's middle
+    as its farthest corner, so no turn reaches it.
+  - *In a fight* (`CapitalFight`: its brain engages, its pilot fires or it was hit, until `calm_s` of `capitals.json`'s `poses` after the last of them)
+    nothing holds it. A craft still coming round the hull within its reach is waved off too. A fight that starts while it waits frees it at once.
+- **Getting clear** (`DockGetaway`). A craft cannot outrun a hull that turns (a bow 500 m off sweeps by at 300 m/s, a crew shuttle gains 12 m/s each
+  second), so the hull carries it, as it does the craft in the mouth of a swinging bay ([carrier launches](carrier-launch.md)): it is given the hull's
+  turn at its place, goes along sideways until it is above the hull's masts, and is pushed ahead when the ship comes after it. In that frame it flies out
+  on its own engines, and aside from `VEER_M` on when it is followed. It is let go as above once the ship is steady, or out of the hull's reach.
+- **Bays never hold a ship**, calm or in a fight: a visitor in a berth rides along, and craft in the mouth are carried round.
 - **The player.** The collars are one `NavPoint` (kind `dock`, in `NavPoint.DOCKS_GROUP`, `home_id` the ship's name): target
   it and hold X within `range_m`. `AutopilotAbort` offers the same hold as ABORT until the craft is mated (`ship_dock`) and
   as UNDOCK once it is (`undock`), since no interaction is offered while the controls are held. Pad X, Shift and Mouse 4 are

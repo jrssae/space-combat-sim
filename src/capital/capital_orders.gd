@@ -441,11 +441,11 @@ func _brain_orders() -> String:
 	var cap: CapitalShip = capital()
 	var core: Object = _core()
 	var raw: Array = core.capital_brain_state(cap.get_instance_id()) if cap != null and core != null else []
-	if raw.size() < 16:
+	if raw.size() < 15:
 		return "none"
-	var target: Node = instance_from_id(int(raw[12])) as Node if int(raw[12]) > 0 and is_instance_id_valid(int(raw[12])) else null
-	var named: String = BeamConsole.name_of(target) if target != null else ("nearest hostile" if bool(raw[15]) else "none")
-	return "attack %s part %d%s" % [named, int(raw[13]), ", jump out" if bool(raw[14]) else ""]
+	var target: Node = instance_from_id(int(raw[11])) as Node if int(raw[11]) > 0 and is_instance_id_valid(int(raw[11])) else null
+	var named: String = BeamConsole.name_of(target) if target != null else ("nearest hostile" if bool(raw[14]) else "none")
+	return "attack %s part %d%s" % [named, int(raw[12]), ", jump out" if bool(raw[13]) else ""]
 
 
 # --- console -----------------------------------------------------------------------------------------------------

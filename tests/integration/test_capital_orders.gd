@@ -153,7 +153,7 @@ func test_attack_follows_the_players_hostile_target_live_else_the_nearest_hostil
 	await _ticks(2)
 	assert_eq(_read("capital_orders.player_target"), "MARAUDER ENGINES")
 	var raw: Array = main.capital_orders._core().capital_brain_state(ally.get_instance_id())
-	assert_eq([int(raw[12]), int(raw[13])], [far.get_instance_id(), 3], "the order its native brain holds: the target and its engines")
+	assert_eq([int(raw[11]), int(raw[12])], [far.get_instance_id(), 3], "the order its native brain holds: the target and its engines")
 	await _fly(2.0)
 	assert_eq(int(brains.brain_state(ally)["target"]), far.get_instance_id(), "the player's target, though further")
 	# A ship that is not hostile selected: back to the nearest hostile.

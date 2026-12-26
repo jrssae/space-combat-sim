@@ -98,8 +98,8 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   grows to `next_wing_threat` (1.5) times what the last met or the wings out lose `next_wing_losses` (a quarter). Recovery as the
   raider carrier's (Q25 to Q30): after a fight, nothing hostile within reach for `calm_s` (30 s) calls everyone home; a craft
   under `fighter_return_hull` (20 %) comes home alone; a withdraw waits for them, docking or, in a fight, formed up
-  ([§22.20](carrier-wings.md)), `wait_s` (90 s) at most. While its hangar launches the brain is in
-  **launch** (`capital_set_launching`): it holds its course and bow (not over hold, withdraw or screen). `auto = false` (the
+  ([§22.20](carrier-wings.md)), `wait_s` (90 s) at most. The ship never waits for its bays: its brain flies
+  on while its hangar launches, and a raid's carrier steers while its last fighters leave (`CarrierManeuvers.steer`). `auto = false` (the
   console, tests) stops the hangar's own launches and recalls; a jump still recalls.
 - **A cradle carrier's own fighters** (`CarrierComplement`, M10-T122, Q155). Outside a raid the strike carrier carries a pooled
   fighter on every cradle (18). On `on_threat` it launches one wing a fight: from its loadout's `launches` (6) to all, a hash of
@@ -112,8 +112,7 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
 - **Console.** `hangar [info|list|stock|launch [type|wing] [n]|recall|jump|auto on|off|door <bay> open|shut|fold <ship>]`;
   provider `hangars` (`info.md`).
 - **Tests.** Rust `dock_kernels::tests` (a bay launch's run and speed, a lift up then the run, a capture at a walk, the wait and the
-  lift down, a pad row unchanged), `capital_brain::tests` (threat counts, no event for an unchanged count, launching holds the
-  course); GUT `test_hangar_rules` (options, wing sizes, the next wing, calm, hurt, the jump's wait, callsigns, lanes on a lift, at a
+  lift down, a pad row unchanged), `capital_brain::tests` (threat counts, no event for an unchanged count); GUT `test_hangar_rules` (options, wing sizes, the next wing, calm, hurt, the jump's wait, callsigns, lanes on a lift, at a
   hall's back and mid-hall, shared lanes, the lift's states, a scenario's `hangar`), `test_wing_fold`, `test_carrier_launch` (wings,
   lift, doors, a fold, threat and calm, the jump's wait, a hulk), `test_carrier_traffic` (three carriers get every craft home
   through a launch, no ram), `test_hangar_motion`, `test_hangar_recall` with `_omega` (slow), `_orders` and `_threads` (all recalled at once and sent out again, three rounds, at rest,
