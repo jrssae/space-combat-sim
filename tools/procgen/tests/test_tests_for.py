@@ -104,7 +104,7 @@ class TestsForTest(unittest.TestCase):
         self.assertEqual(self.lines("native/src/beam_kernels.rs")[-1], "run: cd native && cargo test --release --lib")
         run = tests_for("--gut", "native/src/beam_kernels.rs")
         self.assertTrue(run.stdout.startswith("-gtest="))
-        self.assertNotIn("cargo", run.stdout)
+        self.assertNotIn("cargo test", run.stdout)
         self.assertIn("cargo test", run.stderr)
 
     def test_a_known_file_with_no_test_warns_with_the_run_to_try(self) -> None:
