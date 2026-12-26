@@ -1,21 +1,31 @@
 class_name CapitalSounds
 extends RefCounted
-## The capital ships' event sounds, each the hull's own choice (`HullSounds`; a slot at `none` is silent) and heard where it
-## happens:
+## The capital ships' sounds but for their bolts: their weapons (`CapitalWeaponSounds`), their drives (`CapitalDrives`) and their
+## events, each the hull's own choice (`HullSounds`; a slot at `none` is silent) and heard where it happens:
 ## - `launch`: a fighter or shuttle flies free of its bay or cradle (`CarrierDock.launched`), at the craft, in the bay's mouth.
 ## - `bay_doors`: a roll-up door starts to open or to shut (`BayDoorNode.moving`), at the door.
 ## - `breakup`: a section of a wreck blows (`CapitalWrecks.blast_set_off`), at the blast. The first section's blast is the
 ##   death's, so a hull that names a `death` sound plays that one there and this from the second section on.
 ##
 ## They play on the `AudioDirector`'s pooled voices as guns do: none is taken beyond earshot, and a hangar's next launch or a
-## door's next move fades its last out (`ShotTails`). A section's blast rings to its end. Nothing here runs per tick: it only
-## answers signals, bound to the ship's id, so a ship that is gone is no error.
+## door's next move fades its last out (`ShotTails`). A section's blast rings to its end. The events only answer signals, bound to
+## the ship's id, so a ship that is gone is no error; a frame (`update`) touches the weapons' and drives' own voices alone.
+
+var weapons: CapitalWeaponSounds = null
+var drives: CapitalDrives = null
 
 var _audio: AudioDirector = null
 
 
 func _init(audio: AudioDirector) -> void:
 	_audio = audio
+	weapons = CapitalWeaponSounds.new(audio)
+	drives = CapitalDrives.new(audio)
+
+
+func update(delta: float) -> void:
+	weapons.update()
+	drives.update(delta)
 
 
 ## Hears every capital `destruction` watches, those in play already too, and its World's wrecks.
@@ -30,11 +40,14 @@ func connect_to(destruction: DestructionDirector) -> void:
 		wrecks.blast_set_off.connect(_on_section_blast)
 
 
-## Hears `capital`'s launches and bay doors from now on. Twice is harmless.
+## Hears `capital`'s drive, beams, mines, launches and bay doors from now on. Twice is harmless.
 func watch(capital: CapitalBody) -> void:
 	var ship := capital as CapitalShip
 	if ship == null:
 		return
+	drives.watch(ship)
+	weapons.connect_beams(CapitalBeams.of(ship.world))
+	weapons.connect_mines(MineLayers.of(ship.world))
 	var id: int = ship.get_instance_id()
 	for dock: CarrierDock in [ship.hangar, ship.pads]:
 		if dock != null and not dock.launched.is_connected(_on_launched):

@@ -269,6 +269,17 @@ native/src/voice_kernels.rs, voice_rows.rs   ScsSimCore.ships_near(centre, radiu
   sound plays that there and `breakup` from the second on. It hears a capital from `DestructionDirector.capital_watched`.
   Launches and doors are culled as shots are (3 km) and a hangar's or door's next sound fades its last; a blast is heard to
   6 km and rings out. Every hull's three slots are still `none`, which is silent.
+- **Capitals' weapons and drives (M10-T44).** `CapitalSounds` owns both; each hull names them in its `sounds` block (`guns`, `engine.main`),
+  and every slot is still `none`, which is silent.
+  - `CapitalWeaponSounds`: a beam from its start to its end (`CapitalBeams.events`, a `BeamEvents`: a ship's emitters of a weapon are one beam,
+    a blink under 0.15 s is no end), a missile or torpedo as it leaves (`CapitalGuns.missile_launched`), a mine as it is laid
+    (`MineLayers.dropped`), a salvo as one sound. A beam's sound goes along with its ship; one that outlasts its file repeats the file's
+    middle, one cut early fades in 0.12 s. Within 3 km, at most 5 of the 16 pooled voices: a nearer one takes the farthest's, the player's
+    own ship always gets one. No other sound steals these voices (`ShotVoices.keep`).
+  - `CapitalDrives`: one looping voice a ship in the middle of its engines, following the flight step's thrust: the player's own ship, then the
+    nearest within 3 km, at most 4, taken out of `engine_voice_cap`. Re-ranked four times a second over the ships that name a drive.
+  - The unit sizes are `SoundMix`'s `capital_weapon` and `capital_drive`; the player's own capital is heard at its level from the chase
+    camera, which stands far off a big hull. Readouts: `state audio`, `capital_weapon_voices` and `capital_drives`.
 - **Culling (T37)** is §18.26.
 - **One loudness reference and the mix (M8-T12).** Every generated sound is written at -20 LUFS (BS.1770 K-weighting, 50 ms
   blocks every 12.5 ms, gated at -70 LUFS and 10 LU under; a loop read circularly), never above -1 dBFS:

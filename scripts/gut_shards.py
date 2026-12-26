@@ -368,6 +368,7 @@ WEIGHTS: dict[str, float] = {
     "integration/test_blasts.gd": 5,
     "integration/test_capital_damage.gd": 5,
     "integration/test_capital_event_sounds.gd": 5,
+    "integration/test_capital_weapon_sounds.gd": 40,  # estimated, until it has run on CI
     "integration/test_control_checks_live.gd": 5,
     "integration/test_explosion_lod.gd": 5,
     "integration/test_hud.gd": 5,

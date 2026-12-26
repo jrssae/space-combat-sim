@@ -10,19 +10,21 @@ extends RefCounted
 ## - `guns`: weapon id -> sound, one row per loadout weapon and the ship's fixed gun (`ShipSpec.weapon`, when it has muzzles).
 ## - `turrets`: a hull whose hardpoints list turrets; `interceptors`: weapon id -> sound, a capital's batteries.
 ## - `launch`, `bay_doors`, `breakup` (capitals; `CapitalSounds` plays them) and `death` (every hull).
-## Some parts have no event that plays them yet (`CAPITAL_UNWIRED`, the beams' and launchers' kinds): those stay `none` until
-## their hook is written, and `problems` says so. A hull with no block (a loadout hull not built yet) plays the library's sound
-## for each part, as every hull did before the blocks. Pure but for `hull_of`, `parts_of` and `named_sounds`.
+## A capital's `guns` are its beams, missiles, torpedoes and mines too (`CapitalWeaponSounds`), and its `engine.main` its drive
+## (`CapitalDrives`). Its jets (`engine.rcs`) have no event that plays them yet: they stay `none`, and `problems` says so.
+## A hull with no block (a loadout hull not built yet) plays the library's sound for each part, as every hull did before the
+## blocks. Pure but for `hull_of`, `parts_of` and `named_sounds`.
 
 const NONE: String = "none"
 const SHIP_SLOTS: Array[String] = ["engine", "guns", "turrets", "death"]
 const CAPITAL_SLOTS: Array[String] = ["engine", "guns", "interceptors", "launch", "bay_doors", "death", "breakup"]
 const ENGINE_PARTS: Array[String] = ["main", "rcs"]
-## Capital slots no event plays yet: `none` until `AudioDirector` gets their hook.
-const CAPITAL_UNWIRED: Array[String] = ["engine"]
-## The weapon kinds whose shots `AudioDirector` hears on a capital (`CapitalGuns.shot_fired`); beams, missiles, torpedoes and
-## mines have no hook yet.
-const WIRED_GUN_KINDS: Array[String] = ["bolt_light", "bolt_medium", "bolt_fixed", "bolt_heavy"]
+## The parts of a capital's engine no event plays yet: `none` until they get their hook.
+const CAPITAL_UNWIRED: Array[String] = ["rcs"]
+## The weapon kinds that are heard on a capital: its bolts (`CapitalGuns.shot_fired`), its beams (`BeamEvents`), what its launchers
+## fire (`CapitalGuns.missile_launched`) and the mines it lays (`MineLayers.dropped`).
+const WIRED_GUN_KINDS: Array[String] = ["bolt_light", "bolt_medium", "bolt_fixed", "bolt_heavy", "beam_pulsed", "beam_sustained",
+		"missile", "torpedo", "mine_energy", "mine_guided"]
 
 
 ## The catalogue type of `combatant`'s hull, &"" when its spec is none of the catalogue's.
@@ -120,7 +122,7 @@ static func problems(block: Dictionary, parts: Dictionary, known: Array[StringNa
 			out.append("engine must name main and rcs")
 		else:
 			for part: String in ENGINE_PARTS:
-				_check(out, "engine.%s" % part, (engines as Dictionary).get(part), known, capital)
+				_check(out, "engine.%s" % part, (engines as Dictionary).get(part), known, capital and CAPITAL_UNWIRED.has(part))
 	var guns: Dictionary = parts.get("guns", {})
 	_check_keyed(out, "guns", block.get("guns", {}), guns.keys(), known)
 	var gun_rows: Dictionary = block.get("guns") if block.get("guns") is Dictionary else {}
@@ -131,7 +133,7 @@ static func problems(block: Dictionary, parts: Dictionary, known: Array[StringNa
 		_check_keyed(out, "interceptors", block.get("interceptors", {}), parts.get("interceptors", []), known)
 	for slot: String in ["turrets", "launch", "bay_doors", "death", "breakup"]:
 		if block.has(slot) and slots.has(slot):
-			_check(out, slot, block[slot], known, capital and CAPITAL_UNWIRED.has(slot))
+			_check(out, slot, block[slot], known, false)
 	return out
 
 

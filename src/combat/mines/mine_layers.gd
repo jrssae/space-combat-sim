@@ -7,6 +7,9 @@ extends Node
 ## mounts to the rows and pushes whether each still works (a lost section, a hulk, a wreck). A child of `World`, made when the
 ## first ship with a mine mount joins.
 
+## A mine left `ship_id` at `at` (World); `weapon` is the mount's.
+signal dropped(at: Vector3, weapon: String, ship_id: int)
+
 const NODE_NAME: StringName = &"MineLayers"
 
 ## What `standing` holds of a ship's mines in play: live, not live yet, made safe; then the most it may have, and 1 while it lays
@@ -145,6 +148,8 @@ static func _rows_of(ship: CapitalShip) -> Object:
 func _join(ship: CapitalShip, mounts: Array[Dictionary], world: WorldFrame) -> void:
 	if _field == null or not is_instance_valid(_field):
 		_field = MineField.battle(world)
+		if not _field.dropped.is_connected(_on_dropped):
+			_field.dropped.connect(_on_dropped)
 	if _field.rows == null:
 		return
 	if _ships.has(ship):
@@ -156,7 +161,8 @@ func _join(ship: CapitalShip, mounts: Array[Dictionary], world: WorldFrame) -> v
 			_field.rows.set_layer_blast_scale(index, float(m["blast_scale"]))
 			if ship.pilot != null:
 				_field.rows.set_layer_trigger(index, FlownWeapons.Mode.MINES)
-			made.append({"index": index, "name": m["name"], "cycle_s": float(MineKinds.laying(int(m["kind"]))[2])})
+			made.append({"index": index, "name": m["name"], "weapon": m["weapon"], "kind": m["kind"],
+					"cycle_s": float(MineKinds.laying(int(m["kind"]))[2])})
 	if made.is_empty():
 		return
 	_ships.append(ship)
@@ -168,6 +174,14 @@ func _join(ship: CapitalShip, mounts: Array[Dictionary], world: WorldFrame) -> v
 		(link[0] as Signal).connect(link[1])
 	_links[ship] = links
 	refresh(ship)
+
+
+func _on_dropped(at: Vector3, kind: int, owner_id: int) -> void:
+	var ship: CapitalShip = CapitalShip.of_body(owner_id)
+	for layer: Dictionary in _layers.get(ship, []):
+		if int(layer["kind"]) == kind:
+			dropped.emit(at, layer["weapon"], owner_id)
+			return
 
 
 static func _vec3(raw: Variant, fallback: Vector3) -> Vector3:

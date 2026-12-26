@@ -37,6 +37,8 @@ signal pulse_fired(at: Vector3, weapon: String, ship_id: int)
 signal pulse_met(at: Vector3, color: Color, weapon: String, ship_id: int)
 ## A gun fired a bolt from `at` (World): its weapon id and its ship, for the shot's sound (M10-T87). Not a missile's launch.
 signal shot_fired(at: Vector3, weapon: String, ship_id: int)
+## A launcher let a missile or torpedo go from `at` (World), with its weapon id and its ship.
+signal missile_launched(at: Vector3, weapon: String, ship_id: int)
 
 ## Readouts (wall clock, never gameplay): the last step's cost (and its kernel's alone), the shots since `reset_stats`.
 var step_us: float = 0.0
@@ -460,6 +462,8 @@ func step_now(sim: SimCore, now_s: float, delta: float) -> void:
 			var flare: BatteryFlare = BatteryFlare.of(shooter) if (_mounts[fired[k]]["spec"] as WeaponSpec).flare_m > 0.0 else null
 			if flare != null:
 				flare.shot()
+		else:
+			missile_launched.emit(starts[k], str(_mounts[fired[k]]["weapon"]), shooter.get_instance_id())
 	if out.size() >= 14:
 		_show_pulses(out[5], out[6], out[7])
 		_show_meetings(sim, out[8], out[9], out[10], out[11], out[12], out[13])

@@ -105,10 +105,21 @@ func test_a_part_no_event_plays_stays_none_until_its_hook_is_written() -> void:
 		assert_true(_has_line(HullSounds.problems(block, HullSounds.parts_of(OMEGA), known), "missing sound no_such_sound"), slot)
 	var engine: Dictionary = _block(OMEGA)
 	engine["engine"]["main"] = "main_burst"
-	assert_true(_has_line(HullSounds.problems(engine, HullSounds.parts_of(OMEGA), known), "engine.main: no event plays it yet"))
+	assert_eq(HullSounds.problems(engine, HullSounds.parts_of(OMEGA), known), PackedStringArray(), "its drive has its hook")
+	engine["engine"]["rcs"] = "rcs_burst"
+	assert_true(_has_line(HullSounds.problems(engine, HullSounds.parts_of(OMEGA), known), "engine.rcs: no event plays it yet"))
+	for hull: StringName in ShipCatalog.data().ids():  # every weapon a capital has can name a sound: beams, launchers, mines
+		if ShipCatalog.data().role(hull) != &"capital":
+			continue
+		var armed: Dictionary = _block(hull)
+		for weapon: String in armed["guns"]:
+			armed["guns"][weapon] = "gun_heavy"
+		assert_eq(HullSounds.problems(armed, HullSounds.parts_of(hull), known), PackedStringArray(), "%s's weapons have their hooks" % hull)
+	var unknown: Dictionary = HullSounds.parts_of(OMEGA)
+	unknown["guns"]["ea_sweep_beam"] = false
 	var beam: Dictionary = _block(OMEGA)
 	beam["guns"]["ea_sweep_beam"] = "gun_heavy"
-	assert_true(_has_line(HullSounds.problems(beam, HullSounds.parts_of(OMEGA), known), "guns.ea_sweep_beam: no event plays"))
+	assert_true(_has_line(HullSounds.problems(beam, unknown, known), "guns.ea_sweep_beam: no event plays"))
 	var death: Dictionary = _block(OMEGA)
 	death["death"] = "explosion"
 	assert_eq(HullSounds.problems(death, HullSounds.parts_of(OMEGA), known), PackedStringArray(), "a capital's death is heard")

@@ -103,12 +103,12 @@ func _fly(seconds: float, done: Callable = Callable()) -> void:
 func _voices(sound: StringName) -> Array[AudioStreamPlayer3D]:
 	var found: Array[int] = []
 	for i: int in AudioDirector.VOICES:
-		if main.audio._voices[i].playing and main.audio._voices[i].stream == main.audio._streams[sound]:
+		if main.audio.voices._voices[i].playing and main.audio.voices._voices[i].stream == main.audio._streams[sound]:
 			found.append(i)
-	found.sort_custom(func(a: int, b: int) -> bool: return main.audio._voice_serial[a] < main.audio._voice_serial[b])
+	found.sort_custom(func(a: int, b: int) -> bool: return main.audio.voices._started[a] < main.audio.voices._started[b])
 	var out: Array[AudioStreamPlayer3D] = []
 	for i: int in found:
-		out.append(main.audio._voices[i])
+		out.append(main.audio.voices._voices[i])
 	return out
 
 
@@ -187,12 +187,12 @@ func test_a_slot_at_none_is_silent() -> void:
 	await wait_physics_frames(2)
 	var breakup: CapitalBreakup = CapitalBreakup.from_ship(cap, cap.global_transform, Vector3.ZERO, Vector3.ZERO, null)
 	var asked: int = main.audio.shots_played + main.audio.shots_culled
-	var serial: int = main.audio._serial
+	var serial: int = main.audio.voices._serial
 	cap.hangar.launched.emit(main.ship)
 	assert_true(cap.set_bay_door(cap.bay_doors.keys()[0], true), "its door rolls")
 	CapitalWrecks.of(main.world).blast_set_off.emit(cap.global_position, null, breakup)
 	assert_eq(main.audio.shots_played + main.audio.shots_culled, asked, "nothing asked for")
-	assert_eq(main.audio._serial, serial, "no voice taken")
+	assert_eq(main.audio.voices._serial, serial, "no voice taken")
 
 
 func test_a_ship_gone_mid_event_is_no_error() -> void:

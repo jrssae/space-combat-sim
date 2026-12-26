@@ -1,0 +1,166 @@
+class_name CapitalWeaponSounds
+extends RefCounted
+## The capitals' beams, missiles, torpedoes and mines, heard as each hull names them (`HullSounds`, `sounds.guns`; `none` is silent):
+## - a **beam** (`CapitalBeams.events`) at its emitter from its start to its end, going along with its ship. One that outlasts its
+##   sound repeats the sound's middle; one that goes off early fades out, and a sound that is in its last moments rings to its end.
+## - a **missile or torpedo** as it leaves its cell (`CapitalGuns.missile_launched`), a **mine** as it leaves its ship
+##   (`MineLayers.dropped`), those of one salvo as one sound.
+##
+## They play on the `AudioDirector`'s pooled voices, only within earshot, and a ship is one voice a weapon. All together hold at most
+## `VOICES`: when those are taken a nearer one takes the farthest's, and the player's own ship always gets one and never loses it. No
+## other sound steals a voice they hold, or a beam would be cut off by the first volley of a big fight.
+
+const VOICES: int = 5
+## Launches of one ship and weapon this close together are one sound, s.
+const SALVO_S: float = 0.09
+## A beam that goes off early fades out this fast; with less than `RING_S` of its sound left it rings to the end instead.
+const FADE_S: float = 0.12
+const RING_S: float = 0.7
+## A beam still on at `REPEAT_AT` of its sound goes back to `REPEAT_FROM` of it.
+const REPEAT_AT: float = 0.75
+const REPEAT_FROM: float = 0.3
+
+
+## One sound that plays: its voice, whose it is, and where on the ship it sits.
+class Held:
+	extends RefCounted
+	var voice: AudioStreamPlayer3D = null
+	var stream: AudioStream = null
+	var owner: int = 0
+	var ship_id: int = 0
+	var local: Vector3 = Vector3.ZERO
+	var rides: bool = false  # a beam's: it goes along with its ship
+	var on: bool = false  # its beam is on
+	var own: bool = false  # the player's own ship's
+
+
+var _audio: AudioDirector = null
+var _held: Array[Held] = []
+var _last_launch: Dictionary[int, float] = {}  # by voice owner: when its last launch was heard
+
+
+func _init(audio: AudioDirector) -> void:
+	_audio = audio
+
+
+func connect_beams(beams: CapitalBeams) -> void:
+	if beams != null and not beams.events.started.is_connected(_on_beam_started):
+		beams.events.started.connect(_on_beam_started)
+		beams.events.ended.connect(_on_beam_ended)
+
+
+func connect_guns(guns: CapitalGuns) -> void:
+	if guns != null and not guns.missile_launched.is_connected(_on_launched):
+		guns.missile_launched.connect(_on_launched)
+
+
+func connect_mines(layers: MineLayers) -> void:
+	if layers != null and not layers.dropped.is_connected(_on_launched):
+		layers.dropped.connect(_on_launched)
+
+
+## Sounds held now (console, tests).
+func count() -> int:
+	return _held.size()
+
+
+## Once a frame: lets go of the sounds that ended, and moves the beams' along with their ships. Its work is one unit a held voice.
+func update() -> void:
+	for i: int in range(_held.size() - 1, -1, -1):
+		var held: Held = _held[i]
+		if not _plays(held):
+			_held.remove_at(i)
+			continue
+		if not held.rides:
+			continue
+		var ship: CapitalShip = _ship(held.ship_id)
+		if ship != null:
+			held.voice.global_position = ship.global_transform * held.local
+			held.voice.reset_physics_interpolation()
+		var length_s: float = held.stream.get_length()
+		if held.on and held.voice.get_playback_position() >= REPEAT_AT * length_s:
+			held.voice.play(REPEAT_FROM * length_s)
+
+
+## The voice owner of `ship_id`'s sounds of `weapon`, apart from its guns' (which are the ship's own id).
+static func owner_of(ship_id: int, weapon: String) -> int:
+	return hash([ship_id, weapon])
+
+
+func _on_beam_started(at: Vector3, weapon: String, ship_id: int, stays: bool) -> void:
+	_start(at, weapon, ship_id, true, stays)
+
+
+func _on_beam_ended(weapon: String, ship_id: int) -> void:
+	var owner: int = owner_of(ship_id, weapon)
+	for held: Held in _held:
+		if held.owner == owner and _plays(held):
+			held.on = false
+			if held.stream.get_length() - held.voice.get_playback_position() > RING_S:
+				_audio.voices.fade_out(owner, FADE_S)
+
+
+func _on_launched(at: Vector3, weapon: String, ship_id: int) -> void:
+	var owner: int = owner_of(ship_id, weapon)
+	var now: float = SimClock.now()
+	if absf(now - float(_last_launch.get(owner, -INF))) < SALVO_S:
+		return
+	if _start(at, weapon, ship_id, false, false):
+		_last_launch[owner] = now
+
+
+# Plays what `ship_id`'s hull names for `weapon` at `at`; whether it did.
+func _start(at: Vector3, weapon: String, ship_id: int, rides: bool, on: bool) -> bool:
+	var ship: CapitalShip = _ship(ship_id)
+	var sound: StringName = HullSounds.gun(ship.type_id, weapon) if ship != null else &""
+	if sound == &"" or not _audio.has_sound(sound):
+		return false
+	var held := Held.new()
+	held.owner = owner_of(ship_id, weapon)
+	held.own = _audio.is_own(ship)
+	var from: Variant = ShotCull.listener(_audio)
+	if from != null and ShotCull.within(from as Vector3, at, ShotCull.SOUND_RANGE_M) and not _make_room(held, at, from as Vector3):
+		_audio.shots_culled += 1
+		return false
+	held.voice = _audio.play_shot(sound, at, GunSounds.volume_db(sound), GunSounds.jitter(), held.owner)
+	if held.voice == null:
+		return false
+	_audio.voices.keep(held.voice)
+	held.voice.unit_size = SoundMix.capital_unit_size_m(&"capital_weapon", ship, held.own)
+	held.stream = held.voice.stream
+	held.ship_id = ship_id
+	held.local = ship.to_local(at)
+	held.rides = rides
+	held.on = on
+	_held.append(held)
+	return true
+
+
+# Whether there is a voice for `held` at `at`, heard from `from`: the farthest other sound gives way to a nearer one, or to any of
+# the player's own ship's.
+func _make_room(held: Held, at: Vector3, from: Vector3) -> bool:
+	var others: Array[Held] = _held.filter(func(h: Held) -> bool: return _plays(h) and h.owner != held.owner)
+	_held = others.duplicate()  # its own last sound is faded by the new one
+	if others.size() < VOICES:
+		return true
+	var farthest: Held = null
+	var most: float = -INF if held.own else from.distance_squared_to(at)
+	for other: Held in others:
+		var off: float = from.distance_squared_to(other.voice.global_position)
+		if not other.own and off > most:
+			farthest = other
+			most = off
+	if farthest == null:
+		return false
+	_audio.voices.fade_out(farthest.owner, FADE_S)
+	_held.erase(farthest)
+	return true
+
+
+# Whether `held`'s voice still plays its sound (another sound may have it by now).
+func _plays(held: Held) -> bool:
+	return held.voice.playing and held.voice.stream == held.stream and _audio.voices.is_kept(held.voice)
+
+
+static func _ship(id: int) -> CapitalShip:
+	return instance_from_id(id) as CapitalShip if is_instance_id_valid(id) else null

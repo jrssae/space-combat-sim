@@ -22,6 +22,8 @@ extends Node3D
 signal detonated(slot: int, kind: int, at: Vector3)
 ## A mine came into play: placed again after a bench relay, or laid by a ship.
 signal laid(slot: int)
+## A mine of kind `kind` (`MineKinds`) left ship `owner_id` at `at` (World): one of the battle's layers laid it.
+signal dropped(at: Vector3, kind: int, owner_id: int)
 ## An interceptor shot a mine in flight down.
 signal shot_down(slot: int)
 
@@ -360,6 +362,8 @@ func step_now(tick: int, now_s: float, delta: float) -> int:
 			_show(laid_slots[k], laid_kinds[k], info[4])
 		mines_laid += 1
 		laid.emit(laid_slots[k])
+		if not info.is_empty():
+			dropped.emit(origin + (info[4] as Vector3), laid_kinds[k], int(info[3]))
 	var moved: PackedInt32Array = out[2]
 	var places: PackedVector3Array = out[3]
 	for k: int in moved.size():

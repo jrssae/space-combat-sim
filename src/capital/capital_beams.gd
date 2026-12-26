@@ -35,6 +35,8 @@ var hits: int = 0
 var damage_landed: float = 0.0
 ## Beams drawn on the last tick (sustained ones on, pulses fired).
 var lines_last: int = 0
+## When each ship's beams come on and go off.
+var events := BeamEvents.new()
 
 var _rows: Object = null
 var _ships: Array[CapitalShip] = []
@@ -184,6 +186,7 @@ func leave(ship: CapitalShip) -> void:
 	if not _ships.has(ship):
 		return
 	_ships.erase(ship)
+	events.drop(ship.get_instance_id())
 	_rows.remove_owner(ship.get_instance_id())
 	for k: int in range(_owners.size() - 1, -1, -1):
 		if _owners[k] == ship:
@@ -477,6 +480,9 @@ func _draw(out: Array, delta: float) -> void:
 		if phases[k] != PHASE_FIRING and phases[k] != PHASE_COOLING:
 			continue
 		lines_last += 1
+		if is_instance_valid(_owners[emitters[k]]):
+			events.line(_owners[emitters[k]].get_instance_id(), _mounts[emitters[k]]["weapon"], starts[k], phases[k] == PHASE_FIRING,
+					was_on_s[emitters[k]] == 0.0)
 		if draw == null:
 			continue
 		var hit: int = (out[0] as PackedInt32Array).find(emitters[k])
@@ -498,6 +504,7 @@ func _draw(out: Array, delta: float) -> void:
 				draw.add_line(line)
 	if draw != null:
 		draw.set_lines(lines)
+	events.finish(delta)
 
 
 # A flash at `ship`'s muzzle at `at` as a pulse leaves it, which lights the gun and the hull round it.
