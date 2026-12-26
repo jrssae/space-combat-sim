@@ -68,7 +68,8 @@ is drawn as it is: the upper bow cannon lies 23 m to starboard, and the aft fins
 - **Trim and light:** the boom's tip yellow with a dark red band behind it; white bars behind the flanks' braces, the torpedo pods'
   recesses amber round their dark tubes, rows of small windows along the shoulders and under the lower block's deck. Two pairs of red
   lamps on the roof and a green one on the bow's crossbar are tip lights the game draws. The name stands on an upper flank plate each
-  side, the Earth Alliance emblem on an aft one.
+  side in the pool of a flood lamp 12 m out on an arm over it (`paint.NAME_FLOOD`; `shared.md`, `marks[]`), the Earth Alliance emblem on an
+  aft one.
 - **Colors from the Omega and the Nova** (`styles/ea_warlock.py`): along the neck's flanks six pairs of red coolant pods, the Omega's
   red, in dark seats, with a yellow stripe ahead of them. The turrets and the upper cannon are gunmetal, darker and more metallic than any
   plating; the turrets have it on every part (`turret_style`). Each engine bell has the Nova's red band and blue collar, each tank

@@ -7,7 +7,8 @@ All of it is drawn here as distances on the hull; nothing is copied from a pictu
 * **Light**: white bars behind the flanks' braces, the torpedo pods' recesses amber round their tubes, rows of small warm windows
   under the lower block's deck and of white ones along the shoulders' top; red lamp pairs on the roof and a green lamp on the bow's
   crossbar (tip lights, which the game draws).
-* **Marks**: the ship's name on an upper flank plate each side and the Earth Alliance emblem on an aft one (the game prints them).
+* **Marks**: the ship's name on an upper flank plate each side and the Earth Alliance emblem on an aft one (the game prints them). Over
+  each name a flood lamp stands out on an arm; the name stands in the pool it throws on the plate.
 
 Frame: the hull's (``parts/ea_warlock_hull.py``). The model is the same on both sides where these lie, so port mirrors starboard.
 """
@@ -23,11 +24,17 @@ from ..core import hull_decals
 from ..core.markings import Marking
 from ..core.portable_math import hypot
 from ..core.seams import Feature, Relief, SeamLayout, _keyed_hash, _smooth
+from ..styles import Style
 from . import capital as cp
 from . import capital_fittings as fittings
+from . import capital_lofts as lofts
+from . import capital_solids as cs
 from . import ea_warlock_fore as fore
 from . import ea_warlock_guns as guns
 from . import ea_warlock_hull as hull
+from .capital_hull import HullRoles
+from .ea_hyperion_marks import FLOOD_LAMP, arm_flood
+from .ea_nova_marks import FLOOD_RGB, _linear
 
 Vec3 = tuple[float, float, float]
 
@@ -171,7 +178,17 @@ def markings(trim: dict[str, Vec3], white: Vec3, amber: Vec3) -> tuple[tuple[str
             name = f"{section}_{kind}"
             out.append((name, Marking.windows(name, centre, right, up, facing, size, pitch, window, colour, WINDOW_GLOW, lit)))
             out.append((name, Marking.windows(name, _mirrored(centre), right, _mirrored(up), _mirrored(facing), size, pitch, window, colour, WINDOW_GLOW, lit)))
-    return tuple(out)
+    return (*_name_pools(), *out)
+
+
+def _name_pools() -> list[tuple[str, Marking]]:
+    """The names' lamps' pools of light, on all that is in their reach. They go on the first module drawn, so they are laid before any other
+    light: what glows by itself in a pool, as the slats under the plate, then keeps its own strength."""
+    f, out = NAME_FLOOD, []
+    for sx in f.sides:
+        pool = Marking.flood("", (sx * f.lamp[0], f.lamp[1], f.lamp[2]), tuple(f.direction(sx)), f.outer_deg, f.inner_deg, f.range_m, _linear(f.colour), f.strength)
+        out += [(name, pool) for name in f.parts]
+    return out
 
 
 def clear_boxes() -> list[tuple[Vec3, Vec3]]:
@@ -188,9 +205,13 @@ def clear_boxes() -> list[tuple[Vec3, Vec3]]:
 FLANK_X, PROUD_M = 90.0, 0.05  # the upper flank plates' outer face
 NAME_AT, NAME_M, NAME_INK = (21.5, 853.1), 6.0, (0.8, 0.81, 0.82)  # the name's middle (y, z) on its plate, its letters' height and paint
 EMBLEM_AT, EMBLEM_M = (21.5, 1200.4), 30.0  # the emblem's middle on an aft plate, and its width
+# The lamp over the name, on an arm off the plate: its pool lies on the plate and on the walls and armor round it.
+NAME_FLOOD = arm_flood("flood_name", (FLANK_X, *NAME_AT), FLANK_X - 1.5, 12.0, 14.0, 6.0, 72.0, 5.0, 80.0, FLOOD_RGB, 2.0,
+                       (hull.key("hangar", hull.WORKS),), "fore")
 LAMP_PAIRS = ((20.0, 123.4, 640.0), (20.0, 123.4, 1190.0))  # the red lamp pairs on the roof: a lamp each side of the middle
 BOW_LAMP = (136.0, 13.5, 384.0)  # on the bow crossbar's starboard end
 LAMP_M, HOOD_LAMP_M = 1.3, 3.2
+ARM = HullRoles(side="fitting", deck="fitting", keel="fitting", cap="fitting")
 
 
 def points(red: Vec3, green: Vec3, masts: Sequence[Vec3] = ()) -> list[cp.Hardpoint]:
@@ -198,7 +219,8 @@ def points(red: Vec3, green: Vec3, masts: Sequence[Vec3] = ()) -> list[cp.Hardpo
     out = [fittings.tip_light(f"tip_mast_{k + 1}", tip, UP, red, LAMP_M, clear_m=0.3) for k, tip in enumerate(masts)]
     for side, sign, way in (("r", 1.0, RIGHT), ("l", -1.0, LEFT)):
         x = sign * (FLANK_X + PROUD_M)
-        out.append(fittings.hull_mark(f"mark_name_{side}", (x, *NAME_AT), way, UP, NAME_M, colour=NAME_INK, text="name"))
+        glow = NAME_FLOOD.glow((x, *NAME_AT), way, UP, sign)
+        out.append(fittings.hull_mark(f"mark_name_{side}", (x, *NAME_AT), way, UP, NAME_M, colour=NAME_INK, text="name", glow=glow))
         height = EMBLEM_M * hull_decals.DESIGN_H / hull_decals.DESIGN_W
         out.append(fittings.hull_image(f"mark_emblem_{side}", (x, *EMBLEM_AT), way, UP, hull_decals.EMBLEM, EMBLEM_M, height))
         for k, (lx, ly, lz) in enumerate(LAMP_PAIRS):
@@ -208,4 +230,12 @@ def points(red: Vec3, green: Vec3, masts: Sequence[Vec3] = ()) -> list[cp.Hardpo
     return out
 
 
-__all__ = ["Diamonds", "Lattice", "armor", "clear_boxes", "diamond", "markings", "points"]
+def lamps(s: Style) -> list[cp.Module]:
+    """The names' flood lamps on their arms (starboard; their port twins follow). Shots pass through them."""
+    f = NAME_FLOOD
+    light = fittings.lamp(f"{f.name}_r", "flood", FLOOD_LAMP, f.range_m, 1.8).mounted(f.lamp, tuple(f.direction()))
+    arm = cs.box(f"{f.name}_arm_r", *f.bracket, s, ARM, skin=cp.SKIN_FITTING)
+    return [lofts.greeble(m).in_section(f.section).on_side(cp.RIGHT) for m in (light, arm)]
+
+
+__all__ = ["Diamonds", "Lattice", "NAME_FLOOD", "armor", "clear_boxes", "diamond", "lamps", "markings", "points"]

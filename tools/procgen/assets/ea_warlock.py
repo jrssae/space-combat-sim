@@ -82,7 +82,7 @@ def points() -> list[cp.Hardpoint]:
 def _drawn() -> tuple[cp.Module, ...]:
     """The modules, drawn once in a process."""
     s = ea_warlock().style
-    return (*hull.modules(s, points(), paint.armor()), *fittings.modules(s), *bays.launch_bay(s), *bays.recovery_bays(s))
+    return (*hull.modules(s, points(), paint.armor()), *fittings.modules(s), *paint.lamps(s), *bays.launch_bay(s), *bays.recovery_bays(s))
 
 
 def modules() -> list[cp.Module]:

@@ -208,6 +208,10 @@ class WarlockRulesTests(unittest.TestCase):
             self.assertIn(asset, ASSETS)
             self.assertIs(NEEDS_SOURCE[asset], warlock.missing)
 
+    def test_the_names_pools_are_laid_before_any_other_light(self) -> None:
+        """A pool lights every part in its reach in the order the parts are drawn, and the light laid last sets the strength where two meet."""
+        self.assertEqual({name for name, m in warlock.spec().markings if m.kind == "flood"}, {warlock.modules()[0].name})
+
     def test_the_spec_has_no_problems(self) -> None:
         self.assertEqual(cap.problems(warlock.spec()), [])
 

@@ -7,11 +7,13 @@ import unittest
 
 import numpy as np
 
+from tools.procgen.core.hull_decals import flood_light
+from tools.procgen.core.markings import FLOOD_GREY
 from tools.procgen.core.seams import Relief
 from tools.procgen.parts import ea_warlock_fore as fore
 from tools.procgen.parts import ea_warlock_guns as guns
 from tools.procgen.parts import ea_warlock_paint as paint
-from tools.procgen.styles.ea_warlock import LAMP_GREEN, LAMP_RED, ea_warlock, trim_paints
+from tools.procgen.styles.ea_warlock import LAMP_GREEN, LAMP_RED, WINDOW_AMBER, WINDOW_WHITE, ea_warlock, trim_paints
 
 UP = np.array([[0.0, 1.0, 0.0]])
 ACROSS_M = paint.Lattice().across_m
@@ -88,6 +90,24 @@ class TrimAndLightTests(unittest.TestCase):
                                                  *(f"tip_roof_{k}_{s}" for k in (1, 2) for s in "rl")]))
         self.assertGreater(points["mark_emblem_r"].position[2], points["mark_name_r"].position[2], "the emblem aft of the name")
         self.assertAlmostEqual(points["mark_name_r"].position[0], -points["mark_name_l"].position[0])
+
+    def test_each_name_stands_in_the_pool_of_a_lamp_over_it(self) -> None:
+        points = {p.name: p for p in paint.points(LAMP_RED, LAMP_GREEN)}
+        pools = [m for name, m in paint.markings(trim_paints(), WINDOW_WHITE, WINDOW_AMBER) if name == "hangar_works" and m.kind == "flood"]
+        self.assertEqual(len(pools), 2, "one a side")
+        for side, sign in (("r", 1.0), ("l", -1.0)):
+            mark = points[f"mark_name_{side}"]
+            glow = mark.params["glow"]
+            at = np.array([[0.0, 0.0, 0.0], [15.0, 0.0, 0.0], [-15.0, 0.0, 0.0], [30.0, 0.0, 0.0]])
+            pool = flood_light(at, np.ones((4, 3)), glow, FLOOD_GREY)[:, 0] * glow["strength"]
+            self.assertGreater(float(pool[0]), 0.7, "bright on its middle")
+            self.assertAlmostEqual(float(pool[1]), float(pool[2]), msg="as much to the one end as to the other")
+            self.assertTrue(0.3 < pool[1] / pool[0] < 0.7 and pool[3] < 0.1, "and falling off along it, never an even sign")
+            self.assertGreater(glow["lamp"][2], 8.0, "the lamp stands well off the plate")
+            self.assertGreater(sign * mark.position[0], 0.0)
+        s = ea_warlock().style
+        self.assertLess(sum(len(m.part.mesh.faces) for m in paint.lamps(s)) * 2, 60, "a few triangles")
+        self.assertFalse(any(m.shapes for m in paint.lamps(s)), "shots pass through the arm")
 
     def test_the_fleets_gray_on_a_calm_tile(self) -> None:
         style = ea_warlock().style
