@@ -358,7 +358,7 @@ func _threads_run(threads: int, step: StringName) -> Dictionary:
 	omega.damageable.invulnerable = true
 	var raiders: Array[int] = []
 	for k: int in 3:
-		var c: Combatant = scene.ship(&"raider_fighter", Factions.RAIDERS, "RAIDER %d" % (k + 1), _over_heavy(1500.0, 80.0 * k, 0.0), RAIDER_AI, 60 + k,
+		var c: Combatant = scene.ship(&"raider_fighter", Factions.RAIDERS, "RAIDER %d" % (k + 1), _over_heavy(1100.0, 80.0 * k, 0.0), RAIDER_AI, 60 + k,
 				false, Basis.looking_at(Vector3.DOWN, Vector3.FORWARD))
 		c.damageable.invulnerable = true
 		raiders.append(c.ship.get_instance_id())
