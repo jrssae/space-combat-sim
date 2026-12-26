@@ -12,6 +12,12 @@ const NEAR_CENTER: float = 0.3
 const LEAD_MOST: float = 0.5
 
 
+## Why `ship`'s point may not open yet, "" when it may: an asteroid in its way, or craft at its collars, which this sends off.
+static func make_ready(ship: CapitalShip, rest: Vector3) -> String:
+	var why: String = JumpFields.refusal(ship, mouth_of(ship, rest))
+	return ship.dock.collars.why_closed() if why.is_empty() and not DockCollars.clear_to_jump(ship) else why
+
+
 ## Seconds `own` takes to run in over `way_m`, already making `mps` that way: thrown forward by its drive (`JumpRun`), its engines helping.
 static func run_s(own: CapitalShip, way_m: float, mps: float) -> float:
 	var able: ShipCapability = GateDepartureOrder.capability_of(own)

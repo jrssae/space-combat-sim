@@ -63,7 +63,7 @@ var _pool: JumpPointPool = null
 var _shots: OwnJumpShots = null
 var _leave: CarrierLeave = null
 var _call_s: float = 0.0
-var _field_said: String = ""  # the last word on an asteroid field that keeps a called point shut
+var _field_said: String = ""  # the last word on what keeps a called point shut
 var _running: bool = false  # the autopilot is past its line-up
 var _crosses_s: float = 0.0  # when the ship should cross the mouth, s into PASSING
 var _assist_before: bool = true
@@ -132,7 +132,6 @@ func locks_controls() -> bool:
 
 # --- the pilot's orders ------------------------------------------------------------------------------------------------
 
-
 ## Calls the jump and, with nobody to wait for or asked again, opens the point, selects it and starts the way in. "" or why not.
 func open() -> String:
 	var own: CapitalShip = _flown()
@@ -155,14 +154,15 @@ func open() -> String:
 		_enter(Stage.CALLED)
 		if call.is_waiting():
 			return ""
-	return _open_now()
+	_field_said = _open_now()
+	return _field_said
 
 
 # The point opens ahead of the bow, and the ship goes in with those that were called.
 func _open_now() -> String:
-	var why: String = JumpFields.refusal(ship, OwnJumpCourse.mouth_of(ship, services.world.rest_velocity()))
+	var why: String = OwnJumpCourse.make_ready(ship, services.world.rest_velocity())
 	if not why.is_empty():
-		return why  # called still: it opens as soon as there is room
+		return why  # called still: it opens as soon as there is room and the craft at its collars are clear
 	point = _pool.open_with(OwnJumpCourse.mouth_of(ship, services.world.rest_velocity()), OwnJumpCourse.fit_of(ship), JumpVortex.Direction.DEPARTURE, JumpPointPool.BY_RULE, ship)
 	if point == null:
 		_end()

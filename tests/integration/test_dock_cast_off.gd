@@ -150,3 +150,23 @@ func test_a_player_at_the_helm_is_held_no_more_than_its_brain(type: StringName =
 	main.debug_rot = Vector3.ZERO
 	assert_false(touched[0], "a hard turn into them, and still none is touched")
 	_assert_whole(cap, crafts)
+
+
+func test_the_players_jump_call_outlasts_the_craft_at_its_collars() -> void:
+	assert_eq(main.ship_swap.swap_to(&"ea_hyperion"), "")
+	await wait_physics_frames(5)
+	DebugConsole.flags.invulnerable = true
+	main.ship.reset_to(Transform3D(main.ship.global_basis, main.ship.global_position + main.ship.global_basis.z * 30000.0))
+	await wait_physics_frames(5)
+	var cap: CapitalShip = (main.ship as FlownCapital).capital
+	var jump: OwnJumpPoint = main.own_ship.jump
+	var crafts: Array[Combatant] = await _fill(cap)
+	var said: Array[String] = [jump.open()]
+	jump.said.connect(func(line: String) -> void: said.append(line))
+	assert_eq(jump.stage, OwnJumpPoint.Stage.CALLED, "the call is kept: %s" % [said])
+	await fly(60.0, func() -> bool: return jump.stage > OwnJumpPoint.Stage.CALLED or jump.stage == OwnJumpPoint.Stage.SHUT)
+	assert_eq(jump.stage, OwnJumpPoint.Stage.GOING, "it opens once they are clear: %s" % [said])
+	assert_true(said.any(func(line: String) -> bool: return line.contains("casts off")), "the pilot is told why: %s" % [said])
+	assert_eq(cap.dock.collars.cast_offs, crafts.size())
+	jump.cancel()
+	DebugConsole.flags.invulnerable = false
