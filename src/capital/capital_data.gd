@@ -205,6 +205,12 @@ static func uses_gates(hull_id: StringName) -> bool:
 	return bool(hull_entry(String(hull_id)).get("uses_gates", true))
 
 
+## How near a craft has to be to hull `hull_id` flying for `faction` for its captain to attack it though it fights nobody, civilians too, m
+## (its loadout's `hunts_m`); 0 for a people that does not hunt (`FactionTable.hunts`).
+static func hunts_m(hull_id: StringName, faction: StringName) -> float:
+	return float(hull_entry(String(hull_id)).get("hunts_m", 0.0)) if Factions.table().hunts(faction) else 0.0
+
+
 ## Whether hull `hull_id` comes and goes by fading (its loadout's `jump` is `shimmer`): no jump point, no gate (`PhaseTransit`).
 static func fades(hull_id: StringName) -> bool:
 	return str(hull_entry(String(hull_id)).get("jump", "")) == "shimmer"

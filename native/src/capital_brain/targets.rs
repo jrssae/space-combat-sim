@@ -1,14 +1,15 @@
 // A capital's target (D12.10, Q17): the hostile warship in sensor range that best repays its heavy weapons, by threat
 // times value over the time it takes to kill (getting there included), weighed by the faction's doctrine; the part of it
-// to aim at is `aim`'s.
+// to aim at is `aim`'s. A ship of a people that hunts (`CapitalSpec::hunts_m`) goes for the nearest other craft close to it while no
+// warship fights it.
 use godot::builtin::Vector3;
 
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, Rows};
 use crate::station_target::{self, is_station, place};
-use crate::v3::{length, sub};
+use crate::v3::{length, scale, sub};
 
 use super::aim::{aim, aim_at_kind, solid_middle};
-use super::{CapitalJob, CapitalSpec, Memory, PART_NONE, Status, ignored, is_warship_row, range_sq};
+use super::{CapitalJob, CapitalSpec, KIND_CAPITAL, Memory, PART_NONE, Status, Tuning, ignored, is_warship_row, range_sq};
 
 // `BodyKind.SHIP`: a fighter or other small craft.
 const KIND_SHIP: u8 = 0;
@@ -91,17 +92,63 @@ pub fn choose<F: Fn(i64) -> i64>(
             foe = Some((score, pick));
         }
     }
-    let (_, mut pick) = best?;
+    let mut best = best.map(|(_, pick)| pick);
     // A station can wait: a warship that fights it comes first.
-    if let Some((_, foe)) = foe.filter(|_| is_station(rows, pick.row)) {
-        pick = foe;
+    if let Some((_, foe)) = foe.filter(|_| best.is_some_and(|p| is_station(rows, p.row))) {
+        best = Some(foe);
     }
+    // So can a wreck, for one that hunts.
+    if best.is_none_or(|p| is_station(rows, p.row) || rows.flags[p.row] & (FLAG_DISABLED | FLAG_HULK) != 0) {
+        best = close_craft(job, spec, memory, rows, row_of, r, own_ix).or(best);
+    }
+    let mut pick = best?;
     at_station(job, spec, memory, rows, r, &mut pick);
     if let Some(other) = job.entry_of(pick.body) {
         pick.aim = aim(spec, &other.spec, other.memory.state, rows, r, pick.row, t.outgunned_ratio);
         pick.bow = solid_middle(&other.spec);
     }
     Some(pick)
+}
+
+// The nearest craft of any kind not on the side of capital `spec` within its `hunts_m` (by its skin), warships left out: they are
+// `choose`'s. The one it is after stays it until another is clearly nearer.
+fn close_craft<F: Fn(i64) -> i64>(
+    job: &CapitalJob,
+    spec: &CapitalSpec,
+    memory: &Memory,
+    rows: &Rows,
+    row_of: &F,
+    r: usize,
+    own_ix: u32,
+) -> Option<Pick> {
+    let mut best: Option<(f64, Pick)> = None;
+    for j in 0..if spec.hunts_m > 0.0 { rows.positions.len() } else { 0 } {
+        let body = rows.body_ids[j];
+        if !matches!(rows.kinds.get(j).copied(), Some(KIND_SHIP | KIND_CAPITAL))
+            || is_warship_row(rows, j)
+            || rows.is_mine[j]
+            || rows.flags[j] & (FLAG_DISABLED | FLAG_HULK) != 0
+            || !attackable(job, spec, rows, r, j, own_ix)
+            || row_of(body) != j as i64
+        {
+            continue;
+        }
+        let range_m = f64::from(length(sub(rows.positions[j], rows.positions[r])));
+        let off = range_m - rows.radii[j];
+        let near = if body == memory.target { off / job.tuning.keep_bonus.max(1.0) } else { off };
+        if off <= spec.hunts_m && best.is_none_or(|(b, _)| near < b) {
+            best = Some((near, Pick { body, row: j, range_m, aim: None, bow: None }));
+        }
+    }
+    best.map(|(_, pick)| pick)
+}
+
+/// The velocity of its target on row `j` that a captain goes along with (the rows' frame): all of a big ship's, of a small one's no more
+/// than its own pace in a fight, or it would race after every fighter.
+pub fn drift(rows: &Rows, j: usize, t: &Tuning) -> Vector3 {
+    let v = rows.velocities[j];
+    let mps = f64::from(length(v));
+    if rows.kinds.get(j).copied() != Some(KIND_SHIP) || mps <= t.approach_mps { v } else { scale(v, (t.approach_mps / mps) as f32) }
 }
 
 /// The target the player's orders name for capital `spec` at row `r` (M10-T77, Q101), whatever its range or kind, while it is in

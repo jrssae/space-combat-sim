@@ -45,7 +45,7 @@ pub mod attitude;
 pub mod clear_shot;
 pub mod fields;
 mod bends;
-mod bystanders;
+pub mod bystanders;
 mod gaps;
 mod launch;
 pub mod retreat;
@@ -314,6 +314,8 @@ pub struct CapitalSpec {
     pub bow_on: bool,
     /// A liner or a hauler: raiders prey on it, while they leave every other capital alone.
     pub civilian: bool,
+    /// Its people hunt: it attacks every craft not on its side within this, m, civilians too, and minds none of them (0: it does not).
+    pub hunts_m: f64,
     pub mounts: Vec<BrainMount>,
     pub points: Vec<BrainPoint>,
     /// Its very middle lies in thick solid hull: a good place to lay a line on.
@@ -370,6 +372,8 @@ pub struct Status {
     /// Its captain breaks off: it will not live through this fight (`CapitalRetreat`). A ship that runs does it at `run_mps`.
     pub break_off: bool,
     pub run_mps: f64,
+    /// Its place in a fleet that runs in as a line, on orders.
+    pub line: Option<bystanders::line::Line>,
 }
 
 impl Default for Status {
@@ -389,6 +393,7 @@ impl Default for Status {
             ordered_out: false,
             break_off: false,
             run_mps: 150.0,
+            line: None,
         }
     }
 }
@@ -562,6 +567,7 @@ pub fn think_all<F: Fn(i64) -> i64>(job: &mut CapitalJob, rows: &Rows, row_of: F
                 off_bystanders(job, k, rows, &row_of, r, &mut answer);
             }
         }
+        answer.memory.gives_way = answer.memory.gives_way.or_else(|| bystanders::line::keep_clear(job, k, rows, &row_of));
         job.answers.push(answer);
     }
 }
@@ -714,7 +720,7 @@ fn think_one<F: Fn(i64) -> i64>(
             let closing = minf(closing, steady::pace(&spec.helm, t.approach_mps, d, hold, steady::guns_m(spec, hold), brake));
             let steady = shot.is_none_or(|m| m.bow.is_none()) && steady::holds(job, k, rows, row_of, r, j, at);
             // A move for a clear shot goes round what stands in its line rather than closing on it.
-            let (base, closing, across) = shot.map_or((rows.velocities[j], closing, Vector3::ZERO), |m| (m.base, m.closing, m.velocity));
+            let (base, closing, across) = shot.map_or((targets::drift(rows, j, t), closing, Vector3::ZERO), |m| (m.base, m.closing, m.velocity));
             let mut wanted = add(base, add(scale(dir, closing as f32), across));
             // Opening out from one that comes after it stays at a walk: each going by the other's speed, both would gain speed for ever.
             let away = -f64::from(dot(wanted, dir));

@@ -7,7 +7,7 @@ use crate::capital_brain::clear_shot::tests::{LONG, OURS, SHIP, Sky, THEIRS, shi
 use crate::capital_brain::{MODE_HELD, STATE_ENGAGE, STATE_IDLE};
 use crate::rows::{FLAG_HULL_ACTIVE, FLAG_RIGID, ROLE_CIVILIAN, ROLE_COMBAT};
 
-const NOBODYS: u32 = 2;
+pub(super) const NOBODYS: u32 = 2;
 const FREIGHTER_M: f64 = 90.0;
 /// A long hull whose flank guns look past its sides.
 const KEEL: [f64; 3] = [30.0, 30.0, 700.0];
@@ -32,7 +32,7 @@ fn duel(foe: Vector3, half: [f64; 3]) -> Sky {
 }
 
 // A freighter of `faction` at `at`, drifting at `drift`; its row.
-fn freighter(sky: &mut Sky, at: Vector3, drift: Vector3, faction: u32) -> usize {
+pub(super) fn freighter(sky: &mut Sky, at: Vector3, drift: Vector3, faction: u32) -> usize {
     sky.rock(at, FREIGHTER_M);
     let rows = &mut sky.rows;
     let j = rows.ids.len() - 1;

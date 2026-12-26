@@ -6,7 +6,7 @@ extends RefCounted
 ## File shape:
 ##
 ##     {"factions":  [{"id": "earth_alliance", "name": "Earth Alliance", "style": "earthforce", "fighters": [...],
-##                     "weapons": [...], "mine": "ea_mine", "battle_mine": "", "marking": "", "bell_paint": [], "transponder": ""}, ...],
+##                     "weapons": [...], "mine": "ea_mine", "battle_mine": "", "marking": "", "bell_paint": [], "transponder": "", "hunts": false}, ...],
 ##      "relations": [{"a": "earth_alliance", "b": "raiders", "relation": "hostile"}, ...],
 ##      "default":   "neutral"}
 ##
@@ -14,13 +14,15 @@ extends RefCounted
 ## procgen paint family), `fighters` (hull ids), `weapons` (weapon ids of `data/capitals/loadouts.json`), `mine` (the
 ## minefield mine's weapon id) and `battle_mine` (a hull's in-battle mine), `marking` (the livery row its ships wear, "" for
 ## the hull's own paint), `bell_paint` (the sRGB paint on its big ships' engine bells, `BellPaint`), `transponder` (the faction
-## id its ships broadcast until they fire, "" for their own, M10-T02). An absent key is "" or [].
+## id its ships broadcast until they fire, "" for their own, M10-T02), `hunts` (its ships attack every craft near them that is not on
+## their side, civilians too). An absent key is "", [] or false.
 ##
 ## Rule, checked in this order (M2's rule with the data behind it):
 ## 1. Same faction id -> FRIENDLY, always (this includes two identical unknown ids).
 ## 2. Either id is not listed under `factions` -> NEUTRAL.
 ## 3. The pair is listed under `relations` -> that relation. Pairs are symmetric: `a`/`b` order does not matter.
-## 4. Otherwise -> `default`.
+## 4. Either one `hunts` -> HOSTILE.
+## 5. Otherwise -> `default`.
 ##
 ## `from_dict` validates everything and returns path-qualified errors (`relations[0].relation must be one of ...`);
 ## a broken file never produces a table, so a caller that keeps its current table is unchanged by a bad load.
@@ -35,7 +37,7 @@ var _names: Dictionary = {}
 # id -> {other id -> relation (int)}, symmetric: both directions are stored so a lookup allocates nothing.
 var _matrix: Dictionary = {}
 # id -> {"style": String, "fighters": Array[StringName], "weapons": Array[StringName], "mine", "battle_mine", "marking": String,
-# "bell_paint": Color (alpha 0: none), "transponder": String}.
+# "bell_paint": Color (alpha 0: none), "transponder": String, "hunts": bool}.
 var _profiles: Dictionary = {}
 # The listed pairs in the order they were set: {"a": StringName, "b": StringName, "relation": int}.
 var _pairs: Array[Dictionary] = []
@@ -185,7 +187,7 @@ func relation(a: StringName, b: StringName) -> Factions.Relation:
 	if not _names.has(a) or not _names.has(b):
 		return Factions.Relation.NEUTRAL
 	var row: Dictionary = _matrix[a]
-	return int(row.get(b, _default)) as Factions.Relation
+	return int(row.get(b, Factions.Relation.HOSTILE if hunts(a) or hunts(b) else _default)) as Factions.Relation
 
 
 ## True when `id` is listed under `factions`.
@@ -350,13 +352,18 @@ func transponder(id: StringName) -> StringName:
 	return StringName(_profile_of(id)["transponder"])
 
 
+## Whether the ships of faction `id` attack every craft near them that is not on their side, civilians too (the Shadows).
+func hunts(id: StringName) -> bool:
+	return _profiles.has(id) and bool(_profiles[id]["hunts"])
+
+
 ## Ships of faction `id` made from now on broadcast who they are: no transponder of another's.
 func fly_own_colors(id: StringName) -> void:
 	if has(id):
 		_profiles[id]["transponder"] = ""
 
 
-## The relation of a known pair that `relations` does not list.
+## The relation of a known pair that `relations` does not list, when neither hunts.
 func default_relation() -> Factions.Relation:
 	return _default as Factions.Relation
 
@@ -387,7 +394,7 @@ func _profile_of(id: StringName) -> Dictionary:
 	if _profiles.has(id):
 		return _profiles[id]
 	var none: Array[StringName] = []
-	return {"style": "", "fighters": none, "weapons": none, "mine": "", "battle_mine": "", "marking": "", "bell_paint": Color(0.0, 0.0, 0.0, 0.0), "transponder": ""}
+	return {"style": "", "fighters": none, "weapons": none, "mine": "", "battle_mine": "", "marking": "", "bell_paint": Color(0.0, 0.0, 0.0, 0.0), "transponder": "", "hunts": false}
 
 
 # The optional profile keys of one `factions[]` entry, or the path-qualified error.
@@ -398,6 +405,9 @@ static func _profile(entry: Dictionary, path: String) -> Variant:
 		if not (text is String) or ((text as String) != "" and id_regex().search(text as String) == null):
 			return "%s.%s must be \"\" or match %s, got %s" % [path, key, ID_PATTERN, JSON.stringify(text)]
 		out[key] = text
+	if not entry.get("hunts", false) is bool:
+		return "%s.hunts must be true or false, got %s" % [path, JSON.stringify(entry["hunts"])]
+	out["hunts"] = bool(entry.get("hunts", false))
 	var paint: Variant = entry.get("bell_paint", [])
 	if not (paint is Array) or ((paint as Array).size() != 0 and (paint as Array).size() != 3):
 		return "%s.bell_paint must be [] or [r, g, b], got %s" % [path, JSON.stringify(paint)]

@@ -10,8 +10,10 @@
 //!   one that stays clear the longest; somebody no course helps against does not keep it from minding the others. While a turn waits it
 //!   slides away from whoever is in its sweep, so no turn waits for long. Its target, its guns and its orders stay as they are.
 //! - **A detour** round rocks or a station is only slowed, and its turn held: its line is the one that is free.
-//! - **Who counts.** Every civilian but the one it is told to attack, and for raiders every hostile one: those are what they came for.
+//! - **Who counts.** Every civilian but the one it is told to attack, and for raiders and a people that hunts every hostile one: those are
+//!   what they came for.
 //!   One that flies at the ship by itself is taken to go round it, as its pilot does, until it is very near.
+//! - **A fleet that runs in** does the same as one, raiders too: `line`.
 //!
 //! Engine-free (the guard in test_sim_core reads this file): plain rows and numbers in, plain numbers out. No randomness.
 use godot::builtin::Vector3;
@@ -23,6 +25,8 @@ use crate::brain_maths::K_FACE;
 use crate::capital_helm::{FLIP_ENTER_MPS, FLIP_EXIT_MPS, HORIZON_S, HelmSpec, TURN_MARGIN};
 use crate::rows::Rows;
 use crate::v3::{UP, add, clampf, col_a, col_b, col_c, cross, dot, length, maxf, minf, normalized, rotated, scale, sub, xform_inv};
+
+pub mod line;
 
 /// The room between its hull and a civilian's sphere, m, and what a course it changes to, or back from, has on top.
 const ROOM_M: f64 = 60.0;
@@ -81,6 +85,13 @@ pub struct GivesWay {
     thinks: u32,
 }
 
+impl GivesWay {
+    /// What the course it took adds to the one it was told, m/s (World axes).
+    pub fn by(&self) -> Vector3 {
+        sub(self.way.wish, self.told.wish)
+    }
+}
+
 /// The course capital `k` on row `r` takes in place of `told` to keep clear of the civilians near it, or none when `told` does.
 /// `target` is the body it fights; `on_line` keeps the line as told (a detour).
 #[allow(clippy::too_many_arguments)]
@@ -95,30 +106,10 @@ pub fn keep_clear<F: Fn(i64) -> i64>(
     on_line: bool,
 ) -> Option<(Course, GivesWay)> {
     let e = &job.entries[k];
-    let spec = &e.spec.helm;
     let wish = sub(told.velocity, job.rest);
-    let stretch = stretch(spec);
-    let own_mps = maxf(f64::from(length(rows.velocities[r])), f64::from(length(wish)));
-    let hostile_left = |j: usize| {
-        job.hostile(rows, rows.faction_ix[r], j)
-            && (job.raiders_ix == Some(rows.faction_ix[r]) || rows.body_ids[j] == target || rows.body_ids[j] == e.status.ordered)
-    };
-    let mut hull: Option<Hull> = None;
-    let mut near: Vec<Passer> = Vec::new();
-    for j in 0..rows.positions.len() {
-        if !rows.is_civilian(j) || j == r || ignored(rows, j) || !rows.rigid[j] {
-            continue;
-        }
-        let (off, drift) = (sub(rows.positions[j], rows.positions[r]), rows.velocities[j]);
-        let reach = (own_mps + f64::from(length(drift))) * AHEAD_S * stretch + rows.radii[r] + rows.radii[j] + ROOM_M + SPARE_M;
-        if f64::from(length(off)) > reach || hostile_left(j) {
-            continue;
-        }
-        let hull = hull.get_or_insert_with(|| Hull::of(rows, row_of, r));
-        near.push(Passer::seen(hull, &Pose::of(rows, r), off, drift, rows.radii[j], stretch));
-    }
-    let hull = hull?;
-    let mut look = Look { spec, hull, near, rows, r, stretch, flipping: e.helm.flipping && e.helm.detour.is_some() == on_line };
+    let preys = job.raiders_ix == Some(rows.faction_ix[r]) || e.spec.hunts_m > 0.0;
+    let mut look = Look::round(job, k, rows, row_of, r, target, f64::from(length(wish)), e.spec.helm, preys)?;
+    look.flipping &= e.helm.detour.is_some() == on_line;
     let bow = nose(&rows.bases[r]);
     let heading = unit_or(told.heading, bow);
     let order = Order { heading, up: told.up, wish, steady: told.steady && !on_line };
@@ -150,7 +141,7 @@ pub fn keep_clear<F: Fn(i64) -> i64>(
             let stop_cost = if stops { STOP_COST } else { 0.0 };
             let cost = f64::from(length(sub(v, base))) + face_cost + stop_cost + CHANGE_SHARE * f64::from(length(sub(v, flies)));
             // One whose thrusters push back weakly can hold its bow and slow on them, or turn about; a detour turns it about.
-            let holds = order.steady || spec.weak_retros && !on_line;
+            let holds = order.steady || e.spec.helm.weak_retros && !on_line;
             tries.push((cost, n, Order { heading: face, up, wish: v, steady: holds }));
             if holds && !order.steady {
                 tries.push((cost + ABOUT_COST, n, Order { heading: face, up, wish: v, steady: false }));
@@ -423,7 +414,7 @@ impl Passer {
 
 // What a look ahead asks: the ship on row `r` of `rows`, its hull and helm, and the civilians near it.
 struct Look<'a> {
-    spec: &'a HelmSpec,
+    spec: HelmSpec,
     hull: Hull,
     near: Vec<Passer>,
     rows: &'a Rows,
@@ -432,7 +423,44 @@ struct Look<'a> {
     flipping: bool,
 }
 
-impl Look<'_> {
+impl<'a> Look<'a> {
+    // Capital `k` of `job` on row `r`, that fights `target` and is to fly `mps`, on a helm of `spec`; none with no civilian near enough to
+    // matter. One that `preys` minds no hostile one.
+    #[allow(clippy::too_many_arguments)]
+    fn round<F: Fn(i64) -> i64>(
+        job: &CapitalJob,
+        k: usize,
+        rows: &'a Rows,
+        row_of: &F,
+        r: usize,
+        target: i64,
+        mps: f64,
+        spec: HelmSpec,
+        preys: bool,
+    ) -> Option<Look<'a>> {
+        let e = &job.entries[k];
+        let stretch = stretch(&spec);
+        let own_mps = maxf(f64::from(length(rows.velocities[r])), mps);
+        let hostile_left = |j: usize| {
+            job.hostile(rows, rows.faction_ix[r], j) && (preys || rows.body_ids[j] == target || rows.body_ids[j] == e.status.ordered)
+        };
+        let mut hull: Option<Hull> = None;
+        let mut near: Vec<Passer> = Vec::new();
+        for j in 0..rows.positions.len() {
+            if !rows.is_civilian(j) || j == r || ignored(rows, j) || !rows.rigid[j] {
+                continue;
+            }
+            let (off, drift) = (sub(rows.positions[j], rows.positions[r]), rows.velocities[j]);
+            let reach = (own_mps + f64::from(length(drift))) * AHEAD_S * stretch + rows.radii[r] + rows.radii[j] + ROOM_M + SPARE_M;
+            if f64::from(length(off)) > reach || hostile_left(j) {
+                continue;
+            }
+            let hull = hull.get_or_insert_with(|| Hull::of(rows, row_of, r));
+            near.push(Passer::seen(hull, &Pose::of(rows, r), off, drift, rows.radii[j], stretch));
+        }
+        Some(Look { spec, hull: hull?, near, rows, r, stretch, flipping: e.helm.flipping })
+    }
+
     // Away from civilian `n`, by the shortest way.
     fn away_from(&self, n: usize) -> Vector3 {
         let (pose, passer) = (Pose::of(self.rows, self.r), &self.near[n]);
@@ -455,7 +483,7 @@ impl Look<'_> {
         let mut ship = self.ship();
         self.steps()
             .map(|(step, _)| {
-                ship.turn(self.spec, order.heading, order.up, step);
+                ship.turn(&self.spec, order.heading, order.up, step);
                 ship
             })
             .collect()
@@ -481,10 +509,10 @@ impl Look<'_> {
             if further && (seen.first.is_some() || !longer) {
                 break;
             }
-            let face = ship.push(self.spec, order, step);
+            let face = ship.push(&self.spec, order, step);
             about |= ship.flipping;
             if about {
-                ship.turn(self.spec, face, order.up, step);
+                ship.turn(&self.spec, face, order.up, step);
             } else {
                 (ship.pose, ship.spin) = (as_swung.pose, as_swung.spin);
             }

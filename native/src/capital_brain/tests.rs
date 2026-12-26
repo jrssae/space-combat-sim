@@ -9,6 +9,7 @@ use crate::surface::from_packed;
 use crate::v3::{dot, length, normalized};
 
 mod breaking_off;
+mod hunting;
 mod stations;
 mod stealth;
 mod withdraw;
@@ -104,6 +105,7 @@ fn spec(body: i64, mounts: Vec<BrainMount>) -> CapitalSpec {
         carrier: false,
         bow_on: false,
         civilian: false,
+        hunts_m: 0.0,
         mounts,
         points: parts(),
         solid: false,

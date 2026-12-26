@@ -7,6 +7,7 @@ use std::sync::Arc;
 use godot::prelude::*;
 
 use crate::brain_maths::Capability;
+use crate::capital_brain::bystanders::line::{Line, holds_bow};
 use crate::capital_brain::fields::Field;
 use crate::capital_brain::{
     Answer, BrainMount, BrainPoint, CapitalJob, CapitalSpec, Doctrine, EVENT_ORDER, EVENT_THREAT, EVENT_WITHDRAW, EXIT_AHEAD, EXIT_FOUND, EXIT_NONE,
@@ -21,9 +22,9 @@ pub const MOUNT_LEN: usize = 12;
 const MOUNT_DRY: f64 = 2.0;
 pub const POINT_LEN: usize = 8;
 /// `capital_add`'s `helm`: gravitic, retros (`RETROS_*`, 0 for none), a_main, a_retro, a_rcs x and y, rate max (3), alpha max (3); `brain`: hull
-/// points, class value, threat and value weights, cripple, carrier, fights bow-on, civilian.
+/// points, class value, threat and value weights, cripple, carrier, fights bow-on, civilian, how close it attacks any craft, m.
 pub const HELM_LEN: usize = 12;
-pub const BRAIN_LEN: usize = 8;
+pub const BRAIN_LEN: usize = 9;
 /// The helm's retros: a brake of their own, or only a weak push beside turning about (`HelmSpec::weak_retros`).
 const RETROS_FULL: f64 = 1.0;
 const RETROS_WEAK: f64 = 2.0;
@@ -90,6 +91,9 @@ impl CapitalTable {
             r.entry.helm.velocity = crate::v3::sub(r.entry.helm.velocity, dv);
             if let Some((_, v)) = r.entry.helm.detour.as_mut() {
                 *v = crate::v3::sub(*v, dv);
+            }
+            if let Some(line) = r.entry.status.line.as_mut() {
+                line.told = crate::v3::sub(line.told, dv);
             }
         }
     }
@@ -174,7 +178,9 @@ fn apply(row: &mut Row, a: &Answer) {
     if row.entry.memory.bearings.is_empty() {
         row.entry.memory.bearings = bearings;
     }
-    row.entry.helm.steady = row.entry.status.mode == MODE_AUTO && a.helm.is_some_and(|c| c.steady);
+    if row.entry.status.mode == MODE_AUTO {
+        row.entry.helm.steady = a.helm.is_some_and(|c| c.steady); // on orders they say
+    }
     if row.entry.status.mode == MODE_AUTO
         && let Some(course) = a.helm
     {
@@ -328,6 +334,7 @@ impl ScsSimCore {
             carrier: b[5] != 0.0,
             bow_on: b[6] != 0.0,
             civilian: b[7] != 0.0,
+            hunts_m: b[8],
             mounts: m
                 .as_chunks::<MOUNT_LEN>()
                 .0
@@ -417,6 +424,7 @@ impl ScsSimCore {
             let row = &mut self.capitals.rows[i];
             row.entry.status.mode = MODE_HELD;
             row.entry.status.close_in = close_in;
+            row.entry.status.line = None;
             row.entry.helm.steady = false;
             row.entry.helm.up = Vector3::ZERO;
             row.entry.helm.heading = if crate::v3::length_squared(heading) > 1e-12 {
@@ -426,6 +434,27 @@ impl ScsSimCore {
             };
             row.entry.helm.velocity = velocity;
         }
+    }
+
+    /// `body` flies its course in line `line` (any id, one for the fleet that runs in): the first ship of the line looks out for the
+    /// civilians in the way of all (`capital_line_way`). `told` is the velocity it is to fly when nobody is (World frame); its course has the
+    /// line's way in it already. `brakes`: it slows down for its enemy, and may turn about to. Told again with every `capital_set_course`.
+    #[func]
+    fn capital_set_line(&mut self, body: i64, line: i64, told: Vector3, brakes: bool) {
+        if let Some(i) = self.capitals.index_of(body) {
+            let entry = &mut self.capitals.rows[i].entry;
+            entry.status.line = Some(Line { id: line, told, brakes });
+            entry.helm.steady = holds_bow(crate::v3::sub(entry.helm.velocity, told), entry.helm.heading, brakes);
+        }
+    }
+
+    /// What every ship of line `line` adds to the velocity it is told, to keep the line clear of civilians (World axes, m/s); zero with
+    /// nobody in the way.
+    #[func]
+    fn capital_line_way(&self, line: i64) -> Vector3 {
+        let of_it = |r: &&Row| r.entry.status.line.is_some_and(|l| l.id == line);
+        let ways = self.capitals.rows.iter().filter(of_it).filter_map(|r| r.entry.memory.gives_way);
+        ways.map(|way| way.by()).next().unwrap_or(Vector3::ZERO)
     }
 
     /// The helm's velocity alone, its heading and mode kept (a ship back from the tier with its cruise).
@@ -456,7 +485,8 @@ impl ScsSimCore {
     #[func]
     fn capital_release(&mut self, body: i64) {
         if let Some(i) = self.capitals.index_of(body) {
-            self.capitals.rows[i].entry.status.mode = MODE_AUTO;
+            let status = &mut self.capitals.rows[i].entry.status;
+            (status.mode, status.line) = (MODE_AUTO, None);
         }
     }
 

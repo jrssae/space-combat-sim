@@ -73,6 +73,10 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   What is handed on is solid hull in that part ([§22.30](aim-points.md)). The
   anti-capital and dual mounts take the order (`CapitalGuns.set_order_id`), the heavy ones at the aim when their own hull does not
   hide it; the beams sweep at it (`CapitalBeams.set_order_id`). Orders are handed on per change (`capital_take_changes`).
+- **Peoples that hunt** (`hunts` in `data/factions.json`: the Shadows) hold everybody hostile they are not listed otherwise with, craft of no side too, and
+  attack any craft near them. A warship, or a station that fights, is the target first; with none, or only a wreck, it is the nearest other craft within the hull's
+  `hunts_m` (`loadouts.json`: 8 km for the battlecrabs, their beam's reach, 4 km for the scout), kept 1.25 x. The ship goes for it at no more than its own approach
+  speed, launches its fighters at it, and a free-flight event does not call it away while it has one (within the event's `stay_s`). Their fighters take any hostile in sensor range as all do.
 - **A station** (`station_target.rs`, Q437). Babylon 5 is one of the targets above, weighed by the distance to its skin; it comes
   after any warship whose fire hit the ship lately (`CapitalJob.struck_by`, the turrets' 30 s memory). The attacker fights a
   point on it, never its middle: the outer end of its vital part, Babylon 5's command section at the bow (`station_target::vital`, the bridge's box in

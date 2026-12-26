@@ -47,6 +47,33 @@ func test_the_shadows_and_the_drakh_are_hostile_to_every_people_but_each_other()
 			assert_eq(_rel(ancient, id), Factions.Relation.HOSTILE, "%s against %s" % [ancient, id])
 
 
+func test_the_shadows_alone_hunt_and_so_are_hostile_to_ships_of_no_side() -> void:
+	for id: StringName in _table.ids():
+		assert_eq(_table.hunts(id), id == SHADOWS, String(id))
+	assert_eq(_rel(SHADOWS, &"neutral"), Factions.Relation.HOSTILE)
+	assert_eq(_rel(&"neutral", SHADOWS), Factions.Relation.HOSTILE)
+	assert_eq(_rel(DRAKH, &"neutral"), Factions.Relation.NEUTRAL)
+
+
+# "Close" is within reach of the ship's own weapons, for every warship of a people that hunts.
+func test_every_hull_that_hunts_says_how_near_and_its_weapons_reach_that_far() -> void:
+	var hulls: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string(CapitalData.LOADOUTS_PATH)) as Dictionary)["hulls"]
+	var hunters: int = 0
+	for id: String in hulls:
+		var entry: Dictionary = hulls[id]
+		var armed: Array = (entry["weapons"] as Dictionary).keys()
+		if armed.any(func(weapon: String) -> bool: return _table.hunts(StringName(str(CapitalData.weapon_entry(weapon).get("faction", ""))))):
+			hunters += 1
+			var reach: float = 0.0
+			for weapon: String in armed:
+				reach = maxf(reach, float(CapitalData.weapon_entry(weapon).get("range_m", 0.0)))
+			assert_between(CapitalData.hunts_m(StringName(id), SHADOWS), 1.0, reach, id)
+			assert_eq(CapitalData.hunts_m(StringName(id), EA), 0.0, "flown for a people that does not")
+		else:
+			assert_false(entry.has("hunts_m"), id)
+	assert_gt(hunters, 0)
+
+
 func test_the_vorlons_are_hostile_to_the_shadows_and_the_drakh_only() -> void:
 	assert_eq(_rel(VORLONS, SHADOWS), Factions.Relation.HOSTILE)
 	assert_eq(_rel(VORLONS, DRAKH), Factions.Relation.HOSTILE)

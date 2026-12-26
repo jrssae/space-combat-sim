@@ -383,13 +383,27 @@ func _step_play() -> void:
 		story.end(how)
 	elif _phase_s >= float(event["stay_s"]) or _acts.cleared and _quiet_s >= PART_S:
 		story.end(CapitalEventStory.OVER if story.near or event["near_m"] >= CapitalEventSpot.FAR_M else CapitalEventStory.IGNORED)
-	_quiet_s = _quiet_s + CHECK_S if not story.outcome.is_empty() or _acts.cleared else 0.0
+	_quiet_s = _quiet_s + CHECK_S if (not story.outcome.is_empty() or _acts.cleared) and not _hunts_on() else 0.0
 	if (_phase_s >= float(event["stay_s"]) or _quiet_s >= (PART_S if _acts.cleared else QUIET_S)) and _acts.ready_to_leave():
 		for group: FleetGroup in _due():
 			FleetSpawner.attach(services).leave(group)
 		_turn_to(Phase.LEAVING)
 	elif _all_far():
 		_end()
+
+
+# Whether a ship of a people that hunts still has a craft close by to go for: it leaves after that.
+func _hunts_on() -> bool:
+	var brains: CapitalBrains = CapitalBrains.of(services.world)
+	for group: FleetGroup in _due():
+		for ship: CapitalShip in group.live_capitals():
+			if brains == null or CapitalData.hunts_m(ship.type_id, ship.faction) <= 0.0:
+				continue
+			var target: int = int(brains.brain_state(ship).get("target", 0))
+			var other: CapitalShip = CapitalShip.of_body(target)
+			if target != 0 and (other == null or not other.is_hulk()):
+				return true
+	return false
 
 
 # The fleets of the event that were called in: one that joins when the player is near may never be.

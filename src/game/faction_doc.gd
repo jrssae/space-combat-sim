@@ -48,6 +48,8 @@ static func rows(table: FactionTable, data: ShipCatalogData) -> Array[Dictionary
 		var note: String = ""
 		if table.transponder(id) != id:
 			note = "reads as %s" % table.transponder(id)
+		if table.hunts(id):
+			note = "attacks every craft near it"
 		out.append({"id": String(id), "name": table.display_name(id), "style": table.style(id), "fighters": ", ".join(fighters),
 				"capitals": ", ".join(others), "weapons": "%d" % table.weapons(id).size(), "mines": ", ".join(mines),
 				"hostile": ", ".join(hostile), "friendly": ", ".join(friendly), "note": note})

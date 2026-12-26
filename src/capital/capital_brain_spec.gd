@@ -50,7 +50,8 @@ static func helm_numbers(flight_spec: ShipSpec, layout: ThrusterLayout) -> Packe
 
 
 ## The brain's numbers for `ship`: hull points, its class's worth, its faction's doctrine (threat and value weights, cripple),
-## whether it carries fighters, whether its loadout has it fight bow-on (`fights_bow_on`) and whether it is a civilian.
+## whether it carries fighters, whether its loadout has it fight bow-on (`fights_bow_on`), whether it is a civilian and how
+## near it attacks any craft (`CapitalData.hunts_m`).
 static func brain_numbers(ship: CapitalShip) -> PackedFloat64Array:
 	var data: Dictionary = CapitalData.table("capital_brain")
 	var values: Dictionary = data.get("class_value", {}) if data.get("class_value") is Dictionary else {}
@@ -59,7 +60,8 @@ static func brain_numbers(ship: CapitalShip) -> PackedFloat64Array:
 	var carrier: bool = ship.hangar != null or not (ship.hardpoints().get("bays", []) as Array).is_empty() or WarshipRacks.of(ship) != null
 	return PackedFloat64Array([ship.spec.hull_max, value, float(d["threat_w"]), float(d["value_w"]),
 			1.0 if bool(d["cripple"]) else 0.0, 1.0 if carrier else 0.0,
-			1.0 if bool(CapitalData.hull_entry(String(ship.type_id)).get("fights_bow_on", false)) else 0.0, 1.0 if ship.civilian else 0.0])
+			1.0 if bool(CapitalData.hull_entry(String(ship.type_id)).get("fights_bow_on", false)) else 0.0, 1.0 if ship.civilian else 0.0,
+			CapitalData.hunts_m(ship.type_id, ship.faction)])
 
 
 ## `faction`'s doctrine: `{threat_w, value_w, cripple}`, the file's `default` for a faction it does not list.
