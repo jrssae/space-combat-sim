@@ -655,7 +655,7 @@ fn a_swinging_beam_on_the_trigger_turns_on_the_selected_target_inside_its_arc_on
     // The arc is 45 degrees to a side.
     for (at, target, turns) in [(v(1000.0, 200.0, -3000.0), 2, true), (v(1000.0, 200.0, -3000.0), 0, false), (v(3000.0, 0.0, -1000.0), 2, false), (v(0.0, 0.0, 3000.0), 2, false)] {
         let mut run = Run::new(rows_of(&[SHOOTER, (2, at, 50.0, 0, 1, LIVE)], None), pulsed());
-        run.beams[0].trigger = Some(OnTrigger { mode: 2, held: false, target });
+        run.beams[0].trigger = Some(OnTrigger { mode: 2, held: false, target, ..OnTrigger::default() });
         run.beams[0].swings = true;
         run.steps(420);
         let wanted = if turns { normalized(sub(at, run.beams[0].local_at)) } else { v(0.0, 0.0, -1.0) };
@@ -689,7 +689,7 @@ fn a_swinging_beam_on_the_trigger_stays_parallel_while_its_own_hull_stands_befor
         (run.owners[0].body, run.owners[0].bodies) = (7, vec![7]);
         let mut beam = Beam::new(7, v(0.0, 30.0, 0.0), v(0.0, 0.0, -1.0), 170f64.to_radians(), pulsed());
         (beam.swings, beam.past_own_hull) = (true, true);
-        beam.trigger = Some(OnTrigger { mode: 2, held: false, target: 2 });
+        beam.trigger = Some(OnTrigger { mode: 2, held: false, target: 2, ..OnTrigger::default() });
         run.beams[0] = beam;
         run.steps(1200);
         let wanted = if clear { normalized(sub(at, v(0.0, 30.0, 0.0))) } else { v(0.0, 0.0, -1.0) };

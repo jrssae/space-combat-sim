@@ -508,7 +508,7 @@ fn a_bent_lane_is_one_smooth_curve_and_knows_its_own_length() {
 #[test]
 fn a_launch_follows_a_bent_lane_with_its_nose_and_runs_out_from_its_end() {
     let mut row = bent_row(PHASE_LAUNCH);
-    row.set_run_out(v(0.0, -1.0, -1.0), 50.0);
+    row.set_run_out(v(0.0, -1.0, -1.0), 50.0, 0.0);
     let (bend, carrier) = (row.bend.unwrap(), still());
     let mut was = v(10.0, 0.0, 0.0);
     for _ in 0..2000 {
