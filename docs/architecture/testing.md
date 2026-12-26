@@ -46,6 +46,8 @@ is for iteration, not a gate (`tests/unit/test_quick_suite.gd` keeps slow, balan
 everything the script ran before plus `cargo test --release --lib`, with the slow files and without the balance tests. *Balance*
 runs only the files of `tests/balance_suite.txt` with `GUT_BALANCE=1` (`tests/fixtures/balance_tests.gd`: `test_dogfight`'s six-minute
 fight, `test_m3_sandbox`'s three waves, `test_turret_balance`); *full* is standard with the balance tests on. CI runs the standard tier.
+The balance fights themselves (D14) are data, `tests/balance/fights.json`: `scripts/balance_fights.sh [id ...]` flies them headless with real
+fleets, a line of results a fight and seed, and judges them against their bars; no tier runs it.
 The cost files (`tests/fixtures/bench_tests.gd`: `test_station_jolt_cost`, `test_mine_cost`) only hold a
 tick's cost to a budget on this machine's wall clock, so no tier runs them: they skip unless `GUT_BENCH=1`, which
 `scripts/bench_quick.sh` sets for its `COST_FILES` (`tests/unit/test_bench_tests.gd` keeps the two in step).
