@@ -215,7 +215,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T127](m10/T127.md) | - | Milestone files restructured: decisions in their own file, the task table as the linked index | - | Opus | done |
 | [T128](m10/T128.md) | G | Friend or foe by shape on the contact display; stations as rectangles; colors by category only | T80 | Opus | in progress |
 | [T129](m10/T129.md) | F | Aurora Starfury rebuilt to the fighter recipe | T91, T102 | Opus | in progress |
-| [T130](m10/T130.md) | F | Delta-V raider rebuilt to the fighter recipe | T91, T102 | Opus | not started |
+| [T130](m10/T130.md) | F | Delta-V raider rebuilt to the fighter recipe | T91, T102 | Opus | in progress |
 | [T131](m10/T131.md) | A | Several far meshes per hull: where each switch pays, every hull class | T125, T89 | Opus | done |
 | [T132](m10/T132.md) | - | Research: dynamic model detail reduction, Team Fortress 2 style | - | Opus | done |
 | [T133](m10/T133.md) | A | The Asimov's far mesh (heavier than its hull) fixed, and far tier capitals drawing their far mesh | T131, T125 | Opus | in progress |
@@ -273,7 +273,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T185](m10/T185.md) | A | The battlecrab's shot collapses a jump point or a gate's vortex and destroys ships too close (Q224) | T35, T183 | Opus | in progress |
 | [T186](m10/T186.md) | A | Engine plumes on the big ships: EarthForce's, the G'Quan, the White Star (Q239) | T108 | Opus | done |
 | [T187](m10/T187.md) | A | An AI capital moves for a clear shot when a friendly ship is in its line (Q239) | T182 | Opus | in progress |
-| [T188](m10/T188.md) | A | A destroyed engine's painted glow goes out (Q252) | T186 | Opus | not started |
+| [T188](m10/T188.md) | A | A destroyed engine's painted glow goes out (Q252) | T186 | Opus | not needed (superseded by T216) |
 | [T189](m10/T189.md) | A | A jump gate's forming vortex no longer kills a carrier's fighters that are docking near it | T183, T180 | Opus | in progress |
 | [T190](m10/T190.md) | A | The Thunderbolt's missiles: under the wings, a limited number, for the player and the AI (Q256) | T50 | Opus | in progress |
 | [T191](m10/T191.md) | G | CI builds the generated assets in parts: under 25 minutes from nothing, a few minutes for one changed hull | - | Opus | in progress |
@@ -306,16 +306,16 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T223](m10/T223.md) | A | The flashing walls at the section cuts of the Sharlin, Nova, Primus and Omega | T22 | Opus | done |
 | [T224](m10/T224.md) | A | Lights off darkens every exterior light, on every carrier and capital (Q345) | T216 | Opus | done |
 | [T225](m10/T225.md) | A | Fighters coming home are not swept together when their carrier turns hard | T218, T220 | Opus | in progress |
-| [T226](m10/T226.md) | A | No jump point opens inside an asteroid field (Q390) | T154, T221 | Opus | not started |
+| [T226](m10/T226.md) | A | No jump point opens inside an asteroid field (Q390) | T154, T221 | Opus | in progress |
 | [T227](m10/T227.md) | A | Warships in gun range keep their bow on target (Q386) | T194, T210 | Opus | in progress |
-| [T228](m10/T228.md) | A | Ships keep their paint seen from the cockpit (Q402) | T93 | Opus | not started |
+| [T228](m10/T228.md) | A | Ships keep their paint seen from the cockpit (Q402) | T93 | Opus | in progress |
 | [T229](m10/T229.md) | F | White Star's docking collar, Flyer's lock (Q411) | T33 | Opus | in progress |
 | [T230](m10/T230.md) | A | Flown ships: guns cross at one point, no thrust without engines, handling of four ships (Q413, Q414) | T210, T211 | Opus | in progress |
 | [T231](m10/T231.md) | F | Omega's paint reviewed, its turrets finer; the Nova's midship guns turn (Q415) | T68, T167 | Opus | in progress |
 | [T232](m10/T232.md) | F | Panama and Skylark: no panel see-through from below (Q416) | T51, T97 | Opus | in progress |
 | [T233](m10/T233.md) | A | Babylon 5's guns fire at hostile capitals (Q421) | T45 | Opus | in progress |
 | [T234](m10/T234.md) | A | The battlecrab's collapser as a weapon mode (Q427) | T185 | Opus | in progress |
-| [T235](m10/T235.md) | A | Hostile vessels attack Babylon 5, its defense grid once hit by it (Q437) | T233 | Opus | not started |
+| [T235](m10/T235.md) | A | Hostile vessels attack Babylon 5, its defense grid once hit by it (Q437) | T233 | Opus | in progress |
 | [T236](m10/T236.md) | A | Vorlon ships: tap to fire, hold to shield; bow first in a fight (Q443) | T36, T42, T60 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | in progress |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | in progress |
@@ -326,13 +326,13 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T53](m10/T53.md) | F | EA Asimov liner (Q84); liners in free-flight traffic (Q85) | T19, T62 | Fable | in progress |
 | T54 | F | not needed: reference removed by the maintainer, 2026-11-20 | - | - | not needed |
 | [T55](m10/T55.md) | F | EA construction tender | T19, T62 | Fable | done |
-| [T56](m10/T56.md) | F | EA mining transport (Q43): the mining variant of T53's generator | T53 | Fable | not started |
+| [T56](m10/T56.md) | F | EA mining transport (Q43): the mining variant of T53's generator | T53 | Fable | in progress |
 | [T57](m10/T57.md) | F | EA shuttle and EA atmospheric shuttle | T01, T62 | Fable | done |
 | [T58](m10/T58.md) | F | Centauri shuttle and Minbari Flyer | T57, T06 | Fable | done |
 | [T59](m10/T59.md) | F | Drazi Warbird (was Firehawk, Q259) | T19, T62 | Fable | in progress |
 | [T60](m10/T60.md) | F | Vorlon heavy cruiser, 1 528 m (Q49) | T06, T19, T36 | Fable | in progress |
 | [T43](m10/T43.md) | G | The Shadow, Vorlon and Minbari mechanics in the game, as T04 settled them | T04, T35, T36, T28 | Opus | in progress |
-| [T44](m10/T44.md) | G | Sounds (Q24), the ancients' voices included | T12, T13, T11 | Sonnet | not started |
+| [T44](m10/T44.md) | G | Sounds (Q24), the ancients' voices included | T12, T13, T11 | Sonnet | in progress |
 | [T45](m10/T45.md) | G | The bench on real hulls: the stand-ins and their counters removed (L11); measured in M10.5 (Q306) | T85, T14, T15, T17, the hulls | Opus | in progress |
 | [T46](m10/T46.md) | G | The fleet sandbox, capital encounters and minefields by data | T17, T15, the hulls | Opus | in progress |
 | [T47](m10/T47.md) | - | Performance and the GPU check: a fleet action in view, the tick budget | T45, T46 | Opus | not needed (moved to M10.5, Q306) |
