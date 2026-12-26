@@ -77,8 +77,8 @@ fn turned(bow: Vector3, way: Vector3, side: Vector3) -> Vector3 {
     rotated(way, unit_or(axis, Vector3::UP), OFF_AWAY_RAD as f32)
 }
 
-/// Whether `spec` was built with weapons against capitals and has none left that works.
+/// Whether `spec` was built with weapons against capitals and has none left that works and has something to fire.
 pub fn disarmed(spec: &CapitalSpec) -> bool {
     let mut heavy = spec.mounts.iter().filter(|m| m.role == ROLE_AC && m.dps > 0.0).peekable();
-    heavy.peek().is_some() && heavy.all(|m| !m.works)
+    heavy.peek().is_some() && heavy.all(|m| !m.works || m.dry)
 }

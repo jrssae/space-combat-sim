@@ -40,8 +40,8 @@ pub struct ScsCapitalGuns {
     base: Base<RefCounted>,
     core: Option<Gd<ScsSimCore>>,
     pub(crate) mounts: Vec<Mount>,
-    owner_of: Vec<u32>,
-    owners: Vec<Owner>,
+    pub(crate) owner_of: Vec<u32>,
+    pub(crate) owners: Vec<Owner>,
     missiles: Vec<Missile>,
     hostile: Vec<bool>,
     friendly: Vec<bool>,
@@ -471,7 +471,7 @@ impl ScsCapitalGuns {
     fn ready_now(&mut self, body: i64) -> i64 {
         let mut n = 0;
         for m in self.mounts.iter_mut().filter(|m| m.owner == body) {
-            m.ready_at = f64::NEG_INFINITY;
+            m.load();
             m.burst_fired = 0;
             m.pick_wait = 0;
             m.target = 0;
@@ -839,7 +839,7 @@ impl ScsCapitalGuns {
             cf::step(
                 &mut self.far,
                 &mut self.mounts,
-                &self.owners,
+                &mut self.owners,
                 &self.owner_of,
                 &far_world,
                 &clock,

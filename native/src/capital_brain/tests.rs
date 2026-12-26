@@ -69,6 +69,7 @@ fn mount(at: Vector3, axis: Vector3, half_deg: f32, dps: f64, range_m: f64, kind
         kind,
         role,
         works: true,
+        dry: false,
     }
 }
 

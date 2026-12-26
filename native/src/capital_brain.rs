@@ -143,12 +143,15 @@ pub struct BrainMount {
     pub kind: u8,
     pub role: u8,
     pub works: bool,
+    /// A launcher that stands with no round left: no weapon any more, though still a part to shoot at.
+    pub dry: bool,
 }
 
 impl BrainMount {
-    /// Whether it counts against a capital: anything but an interceptor, and only while it works.
+    /// Whether it counts against a capital: anything but an interceptor, and only while it works and has
+    /// something to fire.
     pub fn fights(&self) -> bool {
-        self.works && self.role != ROLE_PD && self.dps > 0.0
+        self.works && !self.dry && self.role != ROLE_PD && self.dps > 0.0
     }
 }
 

@@ -74,6 +74,14 @@ fn a_ship_with_no_heavy_weapon_left_runs_way_out_or_none() {
         j.entries[0].status.exit = exit;
         assert_eq!(think(&mut j, &rows)[0].memory.state, STATE_WITHDRAW);
     }
+    let mut dry = heavy.clone();
+    dry.mounts[0].dry = true;
+    assert!(!dry.mounts[0].fights() && dry.dps() < heavy.dps(), "a launcher with no round left is no weapon");
+    assert!(!retreat::disarmed(&dry), "the others are");
+    for m in &mut dry.mounts {
+        m.dry = true;
+    }
+    assert!(retreat::disarmed(&dry));
     let mut unarmed = broadside(1);
     unarmed.mounts.clear();
     assert!(!retreat::disarmed(&unarmed), "a hull built without any is no beaten ship");

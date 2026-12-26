@@ -140,7 +140,7 @@ impl Run {
         step(
             &mut self.far,
             &mut self.mounts,
-            &self.owners,
+            &mut self.owners,
             &self.owner_of,
             &world,
             &clock,
@@ -485,4 +485,26 @@ fn only_batteries_that_bear_on_the_shot_take_it() {
     let one = run_with(vec![toward()]);
     let both = run_with(vec![toward(), toward()]);
     assert!(one > 0 && both > one, "{one} by one, {both} by two");
+}
+
+#[test]
+fn a_far_ships_tubes_launch_in_turn_reload_by_themselves_and_run_dry() {
+    use crate::capital_gun_kernels::one_by_one::{Magazine, Tubes};
+    let missile = GunSpec { launcher: true, warhead: 1, burst_shots: 1, cycle_s: 12.0, speed_mps: 350.0, range_m: 6000.0, lifetime_s: 20.0, ..gun(ROLE_AC) };
+    let mut run = Run::duel(missile, (300.0, KIND_CAPITAL, 0));
+    let mut second = run.mounts[0].clone();
+    second.id = 2;
+    run.mounts.push(second);
+    run.owner_of.push(0);
+    for m in &mut run.mounts {
+        (m.apart_s, m.tubes) = (1.0, Some(Tubes::new(2, 0)));
+    }
+    run.owners[0].magazines = vec![Magazine { left: 10, full: 10 }];
+    let left = |run: &Run| run.owners[0].magazines[0].left;
+    run.run(10, 7);
+    assert_eq!((left(&run), run.far.tally.rounds), (6, 4), "its four tubes once in 10 s");
+    run.run(7, 7);
+    assert_eq!(left(&run), 2, "and once more when they are loaded");
+    run.run(60, 7);
+    assert_eq!((left(&run), run.far.tally.rounds, run.owners[0].ran_dry), (0, 10, true), "then what is left, and no more");
 }

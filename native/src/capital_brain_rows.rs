@@ -16,8 +16,9 @@ use crate::capital_helm::{self as ch, Helm, HelmSpec};
 use crate::sim_core::ScsSimCore;
 
 /// Numbers per mount in `capital_add`'s `mounts`: place (3), axis (3), cone half angle (deg), dps, range (m), shape, role,
-/// works; per part in `points`: place (3), kind, works, half extents (3).
+/// works (`MOUNT_DRY`: it stands with no round left); per part in `points`: place (3), kind, works, half extents (3).
 pub const MOUNT_LEN: usize = 12;
+const MOUNT_DRY: f64 = 2.0;
 pub const POINT_LEN: usize = 8;
 /// `capital_add`'s `helm`: gravitic, retros (`RETROS_*`, 0 for none), a_main, a_retro, a_rcs x and y, rate max (3), alpha max (3); `brain`: hull
 /// points, class value, threat and value weights, cripple, carrier, fights bow-on, civilian.
@@ -341,6 +342,7 @@ impl ScsSimCore {
                     kind: c[9] as u8,
                     role: c[10] as u8,
                     works: c[11] != 0.0,
+                    dry: c[11] == MOUNT_DRY,
                 })
                 .collect(),
             points: p
@@ -536,7 +538,7 @@ impl ScsSimCore {
         }
     }
 
-    /// Which of `body`'s mounts and points still work, one byte each in `capital_add`'s order.
+    /// Which of `body`'s mounts and points still work, one byte each in `capital_add`'s order (a mount: 2 for one with no round left).
     #[func]
     fn capital_set_works(&mut self, body: i64, mounts: PackedByteArray, points: PackedByteArray) {
         let Some(i) = self.capitals.index_of(body) else {
@@ -545,6 +547,7 @@ impl ScsSimCore {
         let spec = Arc::make_mut(&mut self.capitals.rows[i].entry.spec);
         for (m, &w) in spec.mounts.iter_mut().zip(mounts.as_slice()) {
             m.works = w != 0;
+            m.dry = f64::from(w) == MOUNT_DRY;
         }
         for (p, &w) in spec.points.iter_mut().zip(points.as_slice()) {
             p.works = w != 0;

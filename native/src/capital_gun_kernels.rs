@@ -99,6 +99,8 @@ pub struct Mount {
     pub rain: Rain,
     /// A launcher that takes turns with its ship's others (`one_by_one`): how long after one of theirs its round may leave, s; 0: at any time.
     pub apart_s: f64,
+    /// A launcher's tubes, each reloading by itself; none: it reloads as one.
+    pub tubes: Option<one_by_one::Tubes>,
     /// On its pilot's trigger (`on_trigger`); none: it picks and fires by itself.
     pub trigger: Option<OnTrigger>,
     pub barrel_m: f64,
@@ -166,6 +168,7 @@ impl Mount {
             in_turn: false,
             rain: Rain::default(),
             apart_s: 0.0,
+            tubes: None,
             trigger: None,
             barrel_m: barrel_m.max(0.0),
             spec,
@@ -252,6 +255,9 @@ pub struct Owner {
     pub fire: FireOrder,
     /// Where the guns on its pilot's trigger have their shots meet (`crossing_kernels::pilots`).
     pub pilots: PilotsCrossing,
+    /// What its launchers' tubes load from, one a weapon, and whether one ran dry since its shell last asked.
+    pub magazines: Vec<one_by_one::Magazine>,
+    pub ran_dry: bool,
 }
 
 impl Owner {
@@ -396,9 +402,8 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         let Some(r) = usize::try_from(world.owner_rows[o]).ok() else {
             continue; // out of the rows this tick (parked, pooled, in the tier): it holds its state
         };
-        if !m.works || m.rate <= 0.0 {
-            m.target = 0;
-            m.burst_fired = 0;
+        if !m.works || m.rate <= 0.0 || owner.is_dry(m) {
+            m.rest();
             continue;
         }
         let basis = world.rows.bases[r];
@@ -406,7 +411,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         let pivot = add(origin, xform(&basis, m.local_at));
         if let Some(t) = m.trigger {
             piloted::step(m, t, i, owner, world, r, &basis, pivot, now_s, dt, tick, shots);
-            one_by_one::note(mounts, i, shots, now_s);
+            one_by_one::note(mounts, &mut owners[o], i, shots, now_s);
             continue;
         }
         m.keep_uneven(now_s, dt);
@@ -432,7 +437,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         if m.spec.launcher {
             if !owner.holds_fire(m) {
                 launch(m, i, owner, world, r, &basis, pivot, j, now_s, shots, &mut scratch.lane);
-                one_by_one::note(mounts, i, shots, now_s);
+                one_by_one::note(mounts, &mut owners[o], i, shots, now_s);
             }
         } else if let Some(c) = m.crossing {
             fire_crossing(m, &c, i, owner, world, r, j, now_s, tick, shots, &mut scratch.lane, tally);

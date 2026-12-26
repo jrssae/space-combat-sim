@@ -182,7 +182,7 @@ impl Guard {
 pub fn step<F: Fn(i64) -> Option<usize>>(
     far: &mut Far,
     mounts: &mut [Mount],
-    owners: &[Owner],
+    owners: &mut [Owner],
     owner_of: &[u32],
     world: &GunWorld<'_, F>,
     clock: &Clock,
@@ -245,15 +245,15 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         arcs::refresh(mounts, i);
         let m = &mut mounts[i];
         let o = owner_of[i] as usize;
-        let (Some(owner), Some(Some(from_s))) = (owners.get(o), far.due.get(o).copied()) else {
+        let (true, Some(Some(from_s))) = (o < owners.len(), far.due.get(o).copied()) else {
             continue;
         };
         let Some(r) = usize::try_from(world.owner_rows[o]).ok() else {
             continue;
         };
-        roll_mount(far, m, i, owner, owners, world, r, from_s, clock, warheads, scratch, tally, &mut pieces, hits, shots);
+        roll_mount(far, m, i, owners, o, world, r, from_s, clock, warheads, scratch, tally, &mut pieces, hits, shots);
         if shots.last().is_some_and(|s| s.mount as usize == i) {
-            let left_s = mounts[i].ready_at - mounts[i].spec.cycle_s / mounts[i].rate;
+            let left_s = mounts[i].tubes.as_ref().map_or(mounts[i].ready_at - mounts[i].spec.cycle_s / mounts[i].rate, |t| t.fired_at);
             ck::one_by_one::take_turns(mounts, i, left_s);
         }
     }
@@ -266,8 +266,8 @@ fn roll_mount<'a, F: Fn(i64) -> Option<usize>>(
     far: &mut Far,
     m: &mut Mount,
     i: usize,
-    owner: &Owner,
-    owners: &[Owner],
+    owners: &mut [Owner],
+    o: usize,
     world: &GunWorld<'a, F>,
     r: usize,
     from_s: f64,
@@ -280,7 +280,8 @@ fn roll_mount<'a, F: Fn(i64) -> Option<usize>>(
     shots: &mut Vec<FarShot>,
 ) {
     let now_s = clock.now_s;
-    if !m.works || m.rate <= 0.0 {
+    let owner = &owners[o];
+    if !m.works || m.rate <= 0.0 || owner.is_dry(m) {
         m.target = 0;
         m.burst_fired = 0;
         return;
@@ -375,8 +376,13 @@ fn roll_mount<'a, F: Fn(i64) -> Option<usize>>(
     // The shots its cycle gives since the last roll: none it was already owed before, so a long wait fires no burst.
     let mut t = if m.ready_at.is_finite() { m.ready_at.max(laid_s) } else { laid_s };
     let mut n: u32 = 0;
-    while t <= now_s + 1e-9 && n < MOST_SHOTS && !owner.holds_fire(m) {
+    while t <= now_s + 1e-9 && n < MOST_SHOTS && !owners[o].holds_fire(m) && !owners[o].is_dry(m) {
         n += 1;
+        owners[o].spend(m, m.spec.barrels.max(1) as usize);
+        if m.fire_tube(t) {
+            t = m.ready_at;
+            continue;
+        }
         let next = tk::next_ready(
             m.spec.cycle_s,
             m.spec.burst_shots,

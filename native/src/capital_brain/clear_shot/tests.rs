@@ -31,6 +31,7 @@ pub(in crate::capital_brain) fn ship(body: i64, bow_on: bool) -> CapitalSpec {
         kind: 0,
         role: ROLE_AC,
         works: true,
+        dry: false,
     };
     let guns = if bow_on {
         vec![BrainMount { cos_half: 1.0, ..gun(v(0.0, 0.0, -180.0), v(0.0, 0.0, -1.0)) }]

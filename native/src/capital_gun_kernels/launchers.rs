@@ -123,15 +123,17 @@ fn release(
     now_s: f64,
     shots: &mut Vec<Shot>,
 ) {
-    let next = tk::next_ready(
-        m.spec.cycle_s,
-        m.spec.burst_shots,
-        m.spec.burst_spacing_s,
-        &mut m.burst_fired,
-        &mut m.burst_started_s,
-        now_s,
-    );
-    m.ready_at = now_s + (next - now_s) / m.rate;
+    if !m.fire_tube(now_s) {
+        let next = tk::next_ready(
+            m.spec.cycle_s,
+            m.spec.burst_shots,
+            m.spec.burst_spacing_s,
+            &mut m.burst_fired,
+            &mut m.burst_started_s,
+            now_s,
+        );
+        m.ready_at = now_s + (next - now_s) / m.rate;
+    }
     m.shots += 1;
     let side = normalized(cross(cell, out));
     for barrel in 0..m.spec.barrels.max(1) {
