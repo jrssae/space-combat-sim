@@ -1,7 +1,8 @@
 extends GutTest
 ## The front end's camera in the Cobra hall (Q182, Q183): one slow loop (the catwalk, a pan down, the floor, a pan up) that closes
 ## without a jump in place, speed or turn rate, never cuts or turns faster than about 8 degrees a second, stays in the hall, at
-## least 3 m from the fighters, and keeps the racks out of the menu's column the whole way round.
+## least 3 m from the fighters and on the metal beside the bay doors, always has a Starfury in the frame, and keeps the racks out of
+## the menu's column but while it descends beside the last fighter.
 
 const HALL_Z := Vector2(-106.5, 106.5)
 const HALL_HALF_X: float = 16.0
@@ -20,7 +21,15 @@ const FURY_PARTS: Array[AABB] = [
 	AABB(Vector3(-5, -2.97, -2.04), Vector3(2.50, 2.13, 6.27)),
 	AABB(Vector3(-7.7, -3.64, -2.05), Vector3(2.70, 2.63, 7.48)),
 ]
+const FURY_TAIL_M: float = 5.42
 const CLEARANCE_M: float = 3.0
+## The bay doors under every other fighter, caution stripes included: half their width and half their length.
+const DOOR_HALF := Vector2(11.8, 12.06)
+## The wall's canisters and consoles begin this far from the hall's middle.
+const WALL_CLUTTER_X: float = 13.9
+## A fighter this near counts as one in the frame, with at least this share of it clear of the menu's column.
+const NEAR_M: float = 30.0
+const SHARE_IN_FRAME: float = 0.6
 ## The menu's column: the left share of the window its panel and notice take (1920 px wide: the panel ends at 568 px).
 const MENU_COLUMN: float = 0.3
 ## The front end camera's field of view (vertical, deg) and the window's aspect.
@@ -43,7 +52,7 @@ func _camera() -> HangarCamera:
 
 func test_the_loop_walks_the_catwalk_pans_down_walks_the_floor_and_pans_up() -> void:
 	var camera: HangarCamera = _camera()
-	assert_almost_eq(camera.period(), 465.0, 15.0, "about seven and a half minutes round")
+	assert_almost_eq(camera.period(), 413.0, 15.0, "about seven minutes round")
 	var legs: Array = []
 	for leg: int in 4:
 		legs.append(camera.leg_at(camera.leg_start(leg as HangarCamera.Leg) + 0.5))
@@ -55,12 +64,12 @@ func test_the_loop_walks_the_catwalk_pans_down_walks_the_floor_and_pans_up() -> 
 	var last: Vector3 = camera.hang[-1]
 	assert_true(start.origin.is_equal_approx(Vector3(HangarCamera.CATWALK.x, HangarCamera.CATWALK.y,
 			HALL_Z.x + HangarCamera.CATWALK_FORE_M)), "the catwalk's fore end")
-	assert_gt(-start.basis.z.z, 0.9, "the catwalk walk looks aft, at the noses")
+	assert_gt(-start.basis.z.z, 0.8, "the catwalk walk looks aft, at the noses")
 	assert_almost_eq(down.origin.y, HangarCamera.CATWALK.y, 1e-3, "the walk keeps to the catwalk")
 	assert_gt(down.origin.z, last.z, "until past the last fighter")
 	assert_lt(floor_start.origin.x, 0.0, "the floor walk is on the side opposite the catwalk")
-	assert_almost_eq(floor_start.origin.y, HangarCamera.FLOOR.y, 1e-3, "at eye height")
-	assert_lt(-floor_start.basis.z.z, -0.9, "and looks fore, past the tails")
+	assert_almost_eq(floor_start.origin.y - DECK_Y, 1.8, 0.05, "six feet up")
+	assert_lt(-floor_start.basis.z.z, -0.8, "and looks fore, at the tails")
 	assert_lt(up.origin.z, -80.0, "it walks to the fore end")
 
 
@@ -71,7 +80,7 @@ func test_the_camera_holds_catwalk_height_until_past_the_last_fighter() -> void:
 	while camera.leg_at(t) == HangarCamera.Leg.PAN_DOWN:
 		var at: Vector3 = camera.pose(t).origin
 		if at.y < HangarCamera.CATWALK.y - 0.5:
-			assert_gt(at.z, last.z + HangarCamera.FURY_TAIL_M - 0.5, "it starts down only past the last fighter's tail (%.1f s: %s)" % [t, at])
+			assert_gt(at.z, last.z + FURY_TAIL_M - 0.5, "it starts down only past the last fighter's tail (%.1f s: %s)" % [t, at])
 			return
 		t += 0.25
 	fail_test("the pan down never left the catwalk")
@@ -124,20 +133,60 @@ func test_the_camera_stays_in_the_hall_and_clear_of_the_fighters() -> void:
 	assert_gt(nearest, CLEARANCE_M, "never nearer a Starfury's bounds than %.1f m" % CLEARANCE_M)
 
 
-func test_the_racks_stay_out_of_the_menus_column_the_whole_loop() -> void:
+func test_the_walk_back_keeps_to_the_metal_between_the_bay_doors_and_the_wall() -> void:
+	var camera: HangarCamera = _camera()
+	var t: float = camera.leg_start(HangarCamera.Leg.PAN_DOWN)
+	while t < camera.period():
+		var at: Vector3 = camera.pose(t).origin
+		if camera.leg_at(t) == HangarCamera.Leg.FLOOR:
+			assert_almost_eq(at.y - DECK_Y, 1.8, 0.05, "six feet above the floor at %.1f s" % t)
+			assert_between(at.x, -WALL_CLUTTER_X + 0.5, -DOOR_HALF.x - 0.5, "between the stripes and the wall at %.1f s" % t)
+		if at.y < 6.0:  # off the catwalk
+			for k: int in range(0, camera.hang.size(), 2):
+				var over: bool = absf(at.x) < DOOR_HALF.x and absf(at.z - camera.hang[k].z) < DOOR_HALF.y
+				assert_false(over, "never over a door or its stripes (%.1f s: %s)" % [t, at])
+		t += 0.25
+
+
+func test_the_walks_look_in_at_the_row() -> void:
+	var camera: HangarCamera = _camera()
+	for leg: HangarCamera.Leg in [HangarCamera.Leg.CATWALK, HangarCamera.Leg.FLOOR]:
+		var pose: Transform3D = camera.pose(camera.leg_start(leg) + 60.0)
+		var look: Vector3 = -pose.basis.z
+		assert_lt(look.x * signf(pose.origin.x), -0.45, "%s: well in from the wall it walks along" % HangarCamera.LEG_NAMES[leg])
+
+
+func test_a_starfury_near_by_is_always_in_the_frame() -> void:
 	var camera: HangarCamera = _camera()
 	var worst: Dictionary = {}
 	var t: float = 0.0
 	while t < camera.period():
+		var leg: String = HangarCamera.LEG_NAMES[camera.leg_at(t)]
+		var share: float = 0.0
+		for hang: Vector3 in camera.hang:
+			if hang.distance_to(camera.pose(t).origin) < NEAR_M:
+				share = maxf(share, _in_frame(camera.pose(t), hang, 2.0 * MENU_COLUMN - 1.0).x)
+		worst[leg] = minf(float(worst.get(leg, 1.0)), share)
+		t += 0.5
+	gut.p("the least of a near fighter in the frame's clear part, by leg: %s" % [worst])
+	for leg: String in worst:
+		assert_gt(float(worst[leg]), SHARE_IN_FRAME, "%s: most of a Starfury clear of the menu" % leg)
+
+
+func test_the_racks_stay_out_of_the_menus_column_but_beside_the_last_fighter() -> void:
+	var camera: HangarCamera = _camera()
+	var given_way_s: float = 0.0
+	var t: float = 0.0
+	while t < camera.period():
 		var leg: HangarCamera.Leg = camera.leg_at(t)
 		var left: float = _leftmost_fighter(camera.pose(t), camera.hang)
-		worst[leg] = minf(float(worst.get(leg, 1.0)), left)
-		if left <= MENU_COLUMN:
-			fail_test("%s at %.1f s: a fighter at %.2f of the width" % [HangarCamera.LEG_NAMES[leg], t, left])
-			return
+		if leg == HangarCamera.Leg.PAN_DOWN:
+			given_way_s += 0.25 if left <= MENU_COLUMN else 0.0
+		else:
+			assert_gt(left, MENU_COLUMN - 0.005, "%s at %.1f s: a fighter at %.2f of the width" % [HangarCamera.LEG_NAMES[leg], t, left])
 		t += 0.25
-	gut.p("leftmost fighter by leg (share of the width): %s" % [worst])
-	assert_true(true)
+	gut.p("the column gives way for %.1f s of the pan down" % given_way_s)
+	assert_lt(given_way_s, 20.0, "a short while, beside the last fighter")
 
 
 static func _speed(camera: HangarCamera, t: float) -> float:
@@ -151,24 +200,32 @@ static func _turn_rate(camera: HangarCamera, t: float, h: float = STEP_S) -> flo
 	return rad_to_deg(2.0 * asin(clampf(0.5 * a.distance_to(b), 0.0, 1.0))) / h
 
 
-# The leftmost share of the window any fighter's parts reach, sampled on a grid through each part.
+# The leftmost share of the window any fighter's parts reach.
 func _leftmost_fighter(pose: Transform3D, hangs: Array[Vector3]) -> float:
-	var inverse: Transform3D = pose.affine_inverse()
-	var half_h: float = tan(deg_to_rad(FOV_DEG) * 0.5)
 	var leftmost: float = 1.0
 	for hang: Vector3 in hangs:
-		for part: AABB in FURY_PARTS:
-			for i: int in 3:
-				for j: int in 3:
-					for k: int in 3:
-						var p: Vector3 = inverse * (hang + part.position + part.size * Vector3(i / 2.0, j / 2.0, k / 2.0))
-						if p.z > -0.3:
-							continue
-						var nx: float = p.x / -p.z / (half_h * ASPECT)
-						var ny: float = p.y / -p.z / half_h
-						if absf(nx) <= 1.0 and absf(ny) <= 1.0:
-							leftmost = minf(leftmost, 0.5 + 0.5 * nx)
+		leftmost = minf(leftmost, _in_frame(pose, hang, -1.0).y)
 	return leftmost
+
+
+# How the fighter at `hang` lies in the frame, sampled on a grid through each of its parts: the share of it right of `from` (-1 the
+# frame's left edge, 1 its right), and the leftmost share of the window it reaches (1 when out of the frame).
+func _in_frame(pose: Transform3D, hang: Vector3, from: float) -> Vector2:
+	var inverse: Transform3D = pose.affine_inverse()
+	var half_h: float = tan(deg_to_rad(FOV_DEG) * 0.5)
+	var clear: int = 0
+	var leftmost: float = 1.0
+	for part: AABB in FURY_PARTS:
+		for i: int in 27:
+			var at := Vector3(i % 3, floori(i / 3.0) % 3, floori(i / 9.0)) * 0.5
+			var p: Vector3 = inverse * (hang + part.position + part.size * at)
+			if p.z > -0.3:
+				continue
+			var nx: float = p.x / -p.z / (half_h * ASPECT)
+			if absf(nx) <= 1.0 and absf(p.y / -p.z / half_h) <= 1.0:
+				leftmost = minf(leftmost, 0.5 + 0.5 * nx)
+				clear += 1 if nx > from else 0
+	return Vector2(clear / (27.0 * FURY_PARTS.size()), leftmost)
 
 
 static func _box_distance(at: Vector3, hang: Vector3) -> float:

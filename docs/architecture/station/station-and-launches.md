@@ -339,11 +339,14 @@ src/rendering/piece_sections.gd            PieceSections (pure): sections and pr
   bay: seven lamps in the light rig's seven omni slots (warm white over the row, red by the walls), a faint fill, the ambient
   capped (`SpaceEnvironment.hold_ambient`, given back when the menu goes); the blue and green panel lights dimmed on the
   backdrop's own material copy, the station in play keeping the shared one.
-- `HangarCamera` (pure): one slow loop, no cuts, about 7.6 minutes. The catwalk past the last fighter; its back, a descent
-  turning to the next fighter's engines, a look down under the last one's belly (the only view there keeping the racks out
-  of the menu's column), those engines held across the gap; the floor walk; a climb in front of the first fighter's nose,
-  kept right of the middle. Keys (the pans' from a search over heading and pitch) joined by a closed cubic: place, speed
-  and turn rate meet at the seam, turns under about 7.5 deg/s, no fighter within 3 m, the racks out of the column (tested
-  on each Starfury's body and arm halves). Console `backdrop [time_s]`, provider `backdrop`.
+- `HangarCamera` (pure): one slow loop, no cuts, about 7 minutes. The catwalk past the last fighter, looking 28 degrees in at the
+  row; a turn to that fighter and a descent beside it; across the hall over the metal aft of the last bay door, under the gap
+  between the last two fighters, looking at the engines ahead; the walk back 1.8 m up, on the metal between the doors' caution
+  stripes and the wall, never over a door; a climb in front of the first fighter's nose. Toward its end a walk turns with the last
+  fighter it passes. Keys (the pans' from a search over heading and pitch) joined by a closed cubic: place, speed and turn rate
+  meet at the seam, turns under 6 deg/s, no fighter within 3 m, and a Starfury within 30 m always mostly in the frame's clear part.
+  The racks stay out of the menu's column, but for about 18 s beside the last fighter, whose hull passes behind the menu: there
+  the closer look at the Starfuries won over Q183's clear column (all tested on each Starfury's body and arm halves). Console
+  `backdrop [time_s]`, provider `backdrop`.
 - Without the generated station the front end keeps M5's sky drift. Tests: `test_hangar_camera`, `test_hangar_backdrop`,
   `test_front_end`, `test_environment`.
