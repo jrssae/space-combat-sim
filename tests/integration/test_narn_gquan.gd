@@ -1,7 +1,7 @@
 extends GutTest
 ## The Narn G'Quan (1 200 m) in the real main scene, on its generated asset: it spawns from its catalog entry with two lasers and two cannons
-## locked ahead, two mine racks and dark engines that light and trail under thrust; it turns its bow to a warship, burns it with both
-## lasers and throws energy mines; all its 24 Frazi break off up and down out of the two halls while the lasers fire, touching neither beam
+## locked ahead, two mine racks in its tails and dark engines that light and trail under thrust; it turns its bow to a warship, burns it with both
+## lasers and lays no mine there, but drops them before a warship that chases it; all its 24 Frazi break off up and down out of the two halls while the lasers fire, touching neither beam
 ## nor hull, and come home the same way; a spawn's data say how many it carries; it leaves by its own jump point and dies by its plan.
 
 const GQUAN: StringName = &"narn_gquan"
@@ -123,7 +123,7 @@ func test_it_spawns_from_its_catalog_entry_dark_and_lights_its_three_engines_und
 		assert_almost_eq(plumes.glow_level(i), 1.0, 0.01, "engine %d burns" % i)
 
 
-func test_it_turns_its_bow_to_a_warship_and_strikes_it_with_lasers_cannons_and_mines() -> void:
+func test_it_turns_its_bow_to_a_warship_and_strikes_it_with_lasers_and_cannons() -> void:
 	var cap: CapitalShip = _spawn(GQUAN, NARN, 2000.0, 0.0, 60.0, true)
 	var enemy: CapitalShip = _target(&"ea_nova", 5500.0, 0.0, 90.0)  # inside the cannons' 4 km, not only the lasers' 8
 	if cap == null or enemy == null:
@@ -147,16 +147,44 @@ func test_it_turns_its_bow_to_a_warship_and_strikes_it_with_lasers_cannons_and_m
 			if int(_guns().state(k)["shots"]) > 0:
 				fired[str(_guns().state(k)["mount"]["name"])] = true
 		laid[0] = MineField.battle(main.world).mines_laid
-		return fired.size() == 4 and landed.size() >= 2 and laid[0] > 0)
+		return fired.size() == 4 and landed.size() >= 2)
 	var names: Array = fired.keys()
 	names.sort()
-	gut.p("%.0f m off, after %.0f s it had fired %s and landed %s, %d mines thrown" % [cap.global_position.distance_to(enemy.global_position),
+	gut.p("%.0f m off, after %.0f s it had fired %s and landed %s, %d mines laid" % [cap.global_position.distance_to(enemy.global_position),
 			SimClock.now() - t0, names, landed, laid[0]])
 	assert_eq(names, ["cannon_l", "cannon_r", "laser_l", "laser_r"])
 	assert_true(landed.has(HitInfo.CAUSE_BEAM) and landed.has(HitInfo.CAUSE_BOLT), "beams and bolts land")
-	assert_gt(laid[0], 0, "and it throws energy mines")
+	assert_eq(laid[0], 0, "no mine leaves for a warship ahead")
 	assert_eq(own_hits, [] as Array[String], "none strikes itself")
 	assert_gt((-cap.global_basis.z).dot(cap.global_position.direction_to(enemy.global_position)), 0.99, "its bow is on it")
+
+
+## A warship on its tail: the racks drop their mines behind the hull, slowly, and none ever flies.
+func test_it_drops_its_mines_from_its_tails_before_a_warship_that_chases_it() -> void:
+	var cap: CapitalShip = _spawn(GQUAN, NARN, 6000.0)
+	var chaser: CapitalShip = _target(&"ea_nova", 2000.0)  # 4 km astern
+	if cap == null or chaser == null:
+		return
+	CapitalBeams.of(main.world).hold(cap, true)
+	var rest: Vector3 = main.world.rest_velocity()
+	var ahead: Vector3 = -cap.global_basis.z
+	chaser.linear_velocity = rest + ahead * 80.0
+	chaser.set_course(ahead, rest + ahead * 80.0)
+	var field: MineField = MineField.battle(main.world)
+	await _fly(5.0, func() -> bool: return field.mines_laid > 0)
+	assert_gt(field.mines_laid, 0, "it lays at once")
+	for slot: int in field.capacity:
+		if not field.is_alive(slot):
+			continue
+		var info: Array = field.rows.info(slot)
+		var at: Vector3 = cap.global_transform.affine_inverse() * (field.global_position + (info[4] as Vector3))
+		assert_gt(at.z, 590.0, "it left at the hindmost point of the ship: %s" % at)
+		var away: Vector3 = (info[5] as Vector3) - (cap.linear_velocity - rest)
+		assert_almost_eq(away.dot(-ahead), 20.0, 1.0, "and falls behind slowly")
+	await _fly(60.0, func() -> bool:
+		chaser.linear_velocity = rest + ahead * 80.0  # straight on: left alone it passes its quarry at a distance
+		return field.total_set_off() > 0)
+	assert_gt(field.by_trigger, 0, "the chaser runs onto one")
 
 
 # How near the line from `from` along `way` comes to a Frazi at `craft`, m: to its hull's box, 0 inside.

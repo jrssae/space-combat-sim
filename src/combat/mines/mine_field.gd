@@ -10,7 +10,7 @@ extends Node3D
 ## chain, every death it causes blowing in turn. This node draws what went off (`went_off`).
 ##
 ## Mines go off whoever's they are when anything touches or hits their 3 m body (M7-T64): `strike` is the hit resolver's. A mine
-## in flight (an energy mine, a guided mine homing) is a bolt row that the capitals' interceptors and any hostile ship's bolts and
+## in flight (a guided mine homing) is a bolt row that the capitals' interceptors and any hostile ship's bolts and
 ## missiles shoot down (toughness, Q81: the core's `shots_on_flight`).
 ##
 ## Spawn with `MineField.spawn_in` (a shiftable node that rides the anchor), then `build` placed rows or `build_battle`. Stepped
@@ -264,7 +264,7 @@ func total_set_off() -> int:
 	return n
 
 
-## Hostile shots that met a mine in flight since the field was built: each takes one of its hits (an energy mine's three, Q81).
+## Hostile shots that met a mine in flight since the field was built: each takes one of its hits.
 func shots_on_flight() -> int:
 	return int(rows.shots_on_flight()) if rows != null else 0
 

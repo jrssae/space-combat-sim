@@ -436,10 +436,10 @@ func test_torpedoes_fire_with_nothing_selected() -> void:
 	assert_gt(_guns().missiles_launched, 0)
 
 
-func test_the_vorchan_drops_its_mines_on_the_trigger() -> void:
-	var seat: FlownCapital = await _main(&"centauri_vorchan")
-	await _next_mode()
-	assert_eq(seat.weapons.mode_name(), "mines")
+func test_mines_drop_astern_on_the_trigger(type: StringName = use_parameters([&"centauri_vorchan", &"narn_gquan"])) -> void:
+	var seat: FlownCapital = await _main(type)
+	while seat.weapons.mode_name() != "mines":
+		await _next_mode()
 	var field: MineField = MineField.battle(main.world)
 	var before: int = int(field.rows.alive_count())
 	await _ticks(60)
@@ -449,6 +449,13 @@ func test_the_vorchan_drops_its_mines_on_the_trigger() -> void:
 	await _ticks(3)
 	main.debug_fire = false
 	assert_gt(int(field.rows.alive_count()), before, "a drop")
+	var cap: CapitalShip = seat.capital
+	for slot: int in field.capacity:
+		if field.is_alive(slot):
+			var info: Array = field.rows.info(slot)
+			var away: Vector3 = (info[5] as Vector3) - (cap.linear_velocity - main.world.rest_velocity())
+			assert_almost_eq((away * cap.global_basis).z, 22.0, 3.0, "it falls behind the ship, %s" % away)
+			assert_gt((((info[4] as Vector3) + field.global_position) * cap.global_transform).z, 0.0, "from its stern")
 	assert_lt(seat.weapons.readiness(), 0.1, "then it reloads")
 
 

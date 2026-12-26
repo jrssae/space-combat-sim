@@ -20,11 +20,12 @@ use crate::sim_core::ScsSimCore;
 const BOLT_RADIUS_M: f64 = 1.0;
 /// The flash tint of a mine shot down.
 const BOLT_COLOR: [f32; 4] = [2.0, 1.2, 0.4, 1.0];
-/// How long a mine's bolt row may fly, s: a guided mine homes for a minute at most, an energy mine's flight plus slack.
+/// How long a mine's bolt row may fly, s: a guided mine homes for a minute at most.
 const HOMING_LIFE_S: f64 = 60.0;
 /// A layer takes `LAYER_LEN` numbers: nearest and farthest target (m), cycle (s), mines a drop, most in play, cone half angle
-/// (deg), the speed a dropped mine leaves at (m/s) and how far in front of the mount it appears (m).
-const LAYER_LEN: usize = 8;
+/// (deg), the speed a dropped mine leaves at (m/s), how far in front of the mount it appears (m) and how long before a warship passes it
+/// may be dropped (s, 0: for whatever is astern).
+const LAYER_LEN: usize = 9;
 
 /// One field's mines, its layers and the step's scratch.
 #[derive(GodotClass)]
@@ -322,7 +323,6 @@ impl ScsMineRows {
                 };
                 ml::decide(&mut self.layers, &self.mines, &specs, &view, &mut self.lays);
             }
-            applied.frame_velocity = world.frame_velocity;
         } else {
             self.out.clear();
         }
@@ -411,6 +411,7 @@ impl ScsMineRows {
             cone_cos: libm::cos(s[5].clamp(0.0, 180.0).to_radians()),
             drop_mps: s[6],
             clearance_m: s[7].max(0.0),
+            path_s: s[8].max(0.0),
             blast_scale: 1.0,
             trigger: None,
             next_at: 0.0,
@@ -548,16 +549,14 @@ impl ScsMineRows {
 // What `apply` leaves for the step's answer.
 #[derive(Default)]
 struct Applied {
-    frame_velocity: Vector3,
     laid: Vec<i32>,
     laid_kinds: Vec<u8>,
 }
 
 impl ScsMineRows {
     // The step's bolt work on the core: homing mines take off as bolt rows, steered ones turn, finished ones give theirs up,
-    // shot-down ones leave play; then the layers' mines are laid (an energy mine as a bolt row in flight, a guided one dormant).
+    // shot-down ones leave play; then the layers' mines are laid, dormant.
     fn apply(&mut self, core: &mut Gd<ScsSimCore>, specs: &[Spec; KINDS], origin: Vector3, now_s: f64, applied: &mut Applied) {
-        let fv = applied.frame_velocity;
         let mut c = core.bind_mut();
         for &(slot, at, v) in &self.out.launches {
             let i = slot as usize;
@@ -597,22 +596,10 @@ impl ScsMineRows {
         for lay in &self.lays {
             let spec = &specs[lay.kind as usize];
             let local = crate::v3::sub(lay.from, origin);
-            // `lay.vel` is against the anchor's rest; a bolt row flies in the World, which moves against it by `fv`.
-            let rest_vel = lay.vel;
-            let flying = lay.kind == mk::ENERGY;
-            let state = if flying { mk::FLYING } else { mk::DORMANT };
-            let Some(slot) = self.mines.lay(None, lay.kind, lay.faction_ix, local, if flying { Vector3::ZERO } else { rest_vel }, state, now_s, spec, lay.owner) else {
+            let Some(slot) = self.mines.lay(None, lay.kind, lay.faction_ix, local, lay.vel, mk::DORMANT, now_s, spec, lay.owner) else {
                 continue;
             };
             self.mines.blast_scale[slot] = self.layers.get(lay.layer as usize).map_or(1.0, |l| l.blast_scale);
-            if flying {
-                self.mines.dest[slot] = crate::v3::sub(lay.dest, origin);
-                let life = f64::from(crate::v3::distance(lay.from, lay.dest)) / spec.speed_mps.max(1.0) + mk::FLIGHT_SLACK_S;
-                let id = c.add_owned_bolt(lay.from, crate::v3::sub(lay.vel, fv), lay.faction_ix, lay.owner, KIND_MISSILE, BOLT_RADIUS_M, 0.0, BOLT_COLOR, LOOK_NONE, now_s + life);
-                c.bolts.set_newest_owned_hits(spec.toughness);
-                self.mines.bolt[slot] = id;
-                self.mines.vel[slot] = rest_vel;
-            }
             applied.laid.push(slot as i32);
             applied.laid_kinds.push(lay.kind);
         }

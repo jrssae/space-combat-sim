@@ -1,9 +1,9 @@
 class_name MineLayers
 extends Node
-## The capitals that lay mines in battle (M10-T15, Q20): the G'Quan's energy-mine launchers and the Vorchan's guided-mine drops.
+## The capitals that lay mines in battle (M10-T15, Q20): the G'Quan's energy mines and the Vorchan's guided ones, all dropped astern.
 ## A ship's `mine` mounts (its hardpoints' `weapons[]` of kind `mine`, whose weapon id names the kind in `loadouts.json`) become
 ## layers of the battle's `MineField`; the core decides when and what each lays (`mine_layers.rs`: a hostile the ship perceives
-## in range and cone, a cycle, a cap of mines in play) and lays it as a mine in flight or dormant. This node only joins a ship's
+## in range, a cycle, a cap of mines in play); a mine leaves the ship slowly and lies there. This node only joins a ship's
 ## mounts to the rows and pushes whether each still works (a lost section, a hulk, a wreck). A child of `World`, made when the
 ## first ship with a mine mount joins.
 

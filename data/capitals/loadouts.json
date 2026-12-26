@@ -246,8 +246,6 @@
    "role": "ac",
    "damage": 250,
    "cycle_s": 20.0,
-   "speed_mps": 900,
-   "range_m": 12000,
    "toughness": 3
   },
   "narn_mine": {

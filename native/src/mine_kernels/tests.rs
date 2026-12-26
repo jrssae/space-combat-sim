@@ -20,10 +20,9 @@ fn v(x: f32, y: f32, z: f32) -> Vector3 {
 fn specs() -> [Spec; KINDS] {
     let prox = Spec { trigger_m: 60.0, blast_m: 120.0, radar_m: 1000.0, ..Spec::NONE };
     let energy = Spec {
-        trigger_m: 200.0,
-        speed_mps: 900.0,
-        fuse_s: 5.0,
-        capitals_only: true,
+        trigger_m: 100.0,
+        arm_s: 5.0,
+        fuse_s: 10.0,
         blast_m: 300.0,
         clear_m: 450.0,
         toughness: 3,
@@ -203,75 +202,61 @@ fn a_laid_mine_arms_late_and_ignores_its_own_ships_touch_for_a_while() {
     assert_eq!(s.out.dets.iter().map(|d| d.0).collect::<Vec<_>>(), vec![0], "armed at 2 s the hostile 40 m off sets it off");
 }
 
-fn flying_energy(s: &mut Sim, from: Vector3, to: Vector3) -> usize {
-    let spec = specs()[ENERGY as usize];
-    let slot = s.mines.lay(None, ENERGY, FRIEND, from, Vector3::ZERO, FLYING, 0.0, &spec, 0).unwrap();
-    let heading = normalized(sub(to, from));
-    s.bolts.insert_owned(-1, from, scale(heading, 900.0), FRIEND, 0, 3, 1.0, 0.0, [1.0; 4], 255, 60.0, 0);
+// A mine of `FRIEND`'s homing along a line, its bolt row the core's.
+fn flying(s: &mut Sim, from: Vector3, way: Vector3) -> usize {
+    let spec = specs()[GUIDED as usize];
+    let slot = s.mines.lay(None, GUIDED, FRIEND, from, Vector3::ZERO, FLYING, 0.0, &spec, 0).unwrap();
+    s.bolts.insert_owned(-1, from, scale(way, 150.0), FRIEND, 0, 3, 1.0, 0.0, [1.0; 4], 255, 60.0, 0);
     s.mines.bolt[slot] = -1;
-    s.mines.dest[slot] = to;
     slot
 }
 
 #[test]
-fn an_energy_mine_arrives_and_arms_at_its_lead_point() {
-    let mut s = Sim::new(rows_of(&[(1, FRIEND, v(0.0, 0.0, 9000.0), 8.0, LIVE)], None));
-    let slot = flying_energy(&mut s, v(0.0, 0.0, -3000.0), v(0.0, 0.0, -1000.0));
-    let mut ticks = 0;
-    while s.mines.state[slot] == FLYING && ticks < 400 {
+fn a_dropped_energy_mine_drifts_astern_arms_and_goes_off_on_any_hostile_near_it() {
+    // Its ship flies on ahead at 100 m/s; the mine leaves 20 m/s slower.
+    let mut s = Sim::new(rows_of(&[(LAYER, FRIEND, v(0.0, 0.0, -20.0), 10.0, LIVE), (1, FOE, v(9000.0, 0.0, 0.0), 8.0, LIVE)], None));
+    let spec = specs()[ENERGY as usize];
+    let slot = s.mines.lay(None, ENERGY, FRIEND, Vector3::ZERO, v(0.0, 0.0, -80.0), DORMANT, 0.0, &spec, LAYER).unwrap();
+    let mut armed_s = 0.0;
+    for _ in 0..40 * 60 {
+        s.rows.positions[0].z -= 100.0 / 60.0;
         s.tick();
-        // The core's own bolt step moves the row between ticks.
-        let step = scale(s.bolts.velocities[0], 1.0 / 60.0);
-        s.bolts.positions[0] = add(s.bolts.positions[0], step);
-        ticks += 1;
+        assert_ne!(s.mines.state[slot], FLYING, "never under its own power");
+        if s.mines.state[slot] == ARMED {
+            armed_s = s.now_s;
+            break;
+        }
     }
-    assert_eq!(s.mines.state[slot], ARMED, "it arrived and armed after {ticks} ticks");
-    assert!(s.mines.fixed[slot]);
-    assert_eq!(s.out.spends, vec![-1], "its bolt row is given up");
-    assert!((f64::from(length(s.mines.local[slot])) - 1000.0).abs() < 1e-3, "it stops on the lead point");
-}
-
-#[test]
-fn an_armed_energy_mine_goes_off_on_a_hostile_capital_and_not_on_a_fighter() {
-    let mut s = Sim::new(rows_of(&[(1, FOE, v(0.0, 0.0, 100.0), 8.0, LIVE), (7, FOE, v(0.0, 0.0, 2000.0), 400.0, LIVE)], Some(hull())));
-    s.rows.positions[1] = v(400.0, 0.0, 0.0);
-    s.place(ENERGY, FRIEND, Vector3::ZERO);
-    assert!(s.run(9).is_empty(), "a hostile fighter 90 m off and a capital 380 m off its surface do not trigger it");
-    s.rows.positions[1] = v(215.0, 0.0, 0.0);
-    assert_eq!(s.run(9), vec![0], "the capital's surface 195 m off does");
+    assert!((21.0..23.0).contains(&armed_s), "live once its ship is one and a half blasts away: {armed_s} s");
+    assert!((f64::from(s.mines.local[slot].z) + 80.0 * armed_s).abs() < 2.0, "it drifts on: {:?}", s.mines.local[slot]);
+    assert!(s.out.launches.is_empty() && s.out.dets.is_empty());
+    s.rows.positions[1] = add(s.mines.local[slot], v(100.0, 0.0, 0.0));
+    assert_eq!(s.run(6), vec![slot as u32], "a fighter 90 m off");
     assert_eq!(s.out.dets[0].1, CAUSE_TRIGGER);
 }
 
 #[test]
-fn an_energy_mines_fuse_sets_it_off_five_seconds_after_it_arrives() {
-    let mut s = Sim::new(rows_of(&[(1, FRIEND, v(0.0, 0.0, 9000.0), 8.0, LIVE)], None));
-    let slot = flying_energy(&mut s, v(0.0, 0.0, -100.0), v(0.0, 0.0, 0.0));
-    for _ in 0..30 {
-        s.tick();
-        let step = scale(s.bolts.velocities[0], 1.0 / 60.0);
-        s.bolts.positions[0] = add(s.bolts.positions[0], step);
-        if s.mines.state[slot] == ARMED {
-            break;
-        }
-    }
-    assert_eq!(s.mines.state[slot], ARMED);
-    let armed_at = s.now_s;
-    let went = s.run(60 * 6);
-    assert_eq!(went, vec![slot as u32]);
+fn a_laid_energy_mines_fuse_runs_from_when_it_arms_and_a_placed_one_has_none() {
+    let mut s = layer_at(5000.0);
+    let slot = laid(&mut s, ENERGY, DORMANT);
+    assert_eq!(s.run(60 * 20), vec![slot as u32]);
     assert_eq!(s.out.dets[0].1, CAUSE_FUSE);
-    assert!((s.now_s - armed_at - 5.0).abs() < 0.1, "it went off {} s after arriving", s.now_s - armed_at);
+    assert!((s.now_s - 15.0).abs() < 0.1, "5 s to arm and 10 of fuse: {} s", s.now_s);
+    let mut s = layer_at(5000.0);
+    s.place(ENERGY, FRIEND, Vector3::ZERO);
+    assert!(s.run(60 * 20).is_empty());
 }
 
 #[test]
 fn a_shot_down_mine_is_out_of_play_without_a_blast_and_a_missing_row_goes_off() {
     let mut s = Sim::new(rows_of(&[(1, FRIEND, v(0.0, 0.0, 9000.0), 8.0, LIVE)], None));
-    let slot = flying_energy(&mut s, v(0.0, 0.0, -3000.0), v(0.0, 0.0, -1000.0));
+    let slot = flying(&mut s, v(0.0, 0.0, -3000.0), v(0.0, 0.0, 1.0));
     s.bolts.spent[0] = true;
     s.tick();
     assert_eq!(s.out.downed, vec![slot as u32]);
     assert!(s.out.dets.is_empty());
     let mut s = Sim::new(rows_of(&[(1, FRIEND, v(0.0, 0.0, 9000.0), 8.0, LIVE)], None));
-    let slot = flying_energy(&mut s, v(0.0, 0.0, -3000.0), v(0.0, 0.0, -1000.0));
+    let slot = flying(&mut s, v(0.0, 0.0, -3000.0), v(0.0, 0.0, 1.0));
     s.bolts.retain_owned(&[false]);
     s.tick();
     assert_eq!(s.out.dets, vec![(slot as u32, CAUSE_FLIGHT)], "a row that struck something is gone: the mine goes off");
@@ -393,8 +378,8 @@ fn shot_beside_mine(s: &mut Sim, faction: u32, kind: u8, off: Vector3) -> usize 
 
 #[test]
 fn a_hostile_shot_that_meets_a_mine_in_flight_takes_one_of_its_hits_and_a_friendly_or_a_beam_does_not() {
-    let mut s = Sim::new(rows_of(&[(1, FRIEND, v(0.0, 0.0, 9000.0), 8.0, LIVE)], None));
-    let slot = flying_energy(&mut s, v(0.0, 0.0, -3000.0), v(0.0, 0.0, -1000.0));
+    let mut s = Sim::new(rows_of(&[(1, FOE, v(0.0, 0.0, -2300.0), 8.0, LIVE)], None)); // what it homes on
+    let slot = flying(&mut s, v(0.0, 0.0, -3000.0), v(0.0, 0.0, 1.0));
     s.bolts.set_hits_left(0, 3);
     s.bolts.last_steps[0] = scale(s.bolts.velocities[0], 1.0 / 60.0);
     shot_beside_mine(&mut s, FRIEND, 7, v(1.0, 0.0, 0.0));
@@ -409,9 +394,9 @@ fn a_hostile_shot_that_meets_a_mine_in_flight_takes_one_of_its_hits_and_a_friend
 }
 
 #[test]
-fn three_hostile_shots_shoot_an_energy_mine_down_and_a_fourth_finds_nothing() {
+fn three_hostile_shots_shoot_down_a_mine_with_three_hits_and_a_fourth_finds_nothing() {
     let mut s = Sim::new(rows_of(&[(1, FRIEND, v(0.0, 0.0, 9000.0), 8.0, LIVE)], None));
-    let slot = flying_energy(&mut s, v(0.0, 0.0, -3000.0), v(0.0, 0.0, -1000.0));
+    let slot = flying(&mut s, v(0.0, 0.0, -3000.0), v(0.0, 0.0, 1.0));
     s.bolts.set_hits_left(0, 3);
     s.bolts.last_steps[0] = scale(s.bolts.velocities[0], 1.0 / 60.0);
     let shots: Vec<usize> = (0..4).map(|_| shot_beside_mine(&mut s, FOE, 7, v(1.0, 0.0, 0.0))).collect();
@@ -522,32 +507,18 @@ fn a_placed_mine_has_no_ship_to_wait_for_and_takes_no_order() {
     assert_eq!(s.run(3), vec![slot as u32]);
 }
 
-// An energy mine of `LAYER`'s on its last meters to the origin; its fuse starts when it is live there.
-fn arriving(s: &mut Sim) -> usize {
-    let slot = flying_energy(s, v(0.0, 0.0, -30.0), Vector3::ZERO);
-    s.mines.owner[slot] = LAYER;
-    s.mines.clear[slot] = false;
-    for _ in 0..3 {
-        s.tick();
-        let step = scale(s.bolts.velocities[0], 1.0 / 60.0);
-        s.bolts.positions[0] = add(s.bolts.positions[0], step);
-    }
-    assert!(s.mines.fixed[slot], "it is there");
-    slot
-}
-
 #[test]
 fn an_energy_mine_beside_its_own_ship_waits_there_and_its_fuse_with_it() {
     let mut s = layer_at(400.0);
-    let slot = arriving(&mut s);
+    let slot = laid(&mut s, ENERGY, DORMANT);
     seconds(&mut s, 20);
     assert_eq!((s.mines.state[slot], s.out.dets.len()), (DORMANT, 0));
     s.rows.positions[0] = v(0.0, 0.0, 500.0);
     s.tick();
     assert_eq!(s.mines.state[slot], ARMED);
     let from = s.now_s;
-    assert_eq!(s.run(60 * 6), vec![slot as u32]);
-    assert!((s.now_s - from - 5.0).abs() < 0.1, "{} s", s.now_s - from);
+    assert_eq!(s.run(60 * 11), vec![slot as u32]);
+    assert!((s.now_s - from - 10.0).abs() < 0.1, "{} s", s.now_s - from);
 }
 
 #[test]
@@ -581,12 +552,13 @@ fn a_safe_mine_neither_triggers_nor_homes_nor_burns_its_fuse_until_it_is_made_li
     assert_eq!(s.mines.state[guided], FLYING);
     // An energy mine's fuse stands still, and burns its whole length afterwards.
     let mut s = layer_at(5000.0);
-    let energy = arriving(&mut s);
+    let energy = laid(&mut s, ENERGY, DORMANT);
+    seconds(&mut s, 6);
     s.mines.make_safe(LAYER, true);
     seconds(&mut s, 30);
     assert!(s.out.dets.is_empty());
     s.mines.make_safe(LAYER, false);
-    seconds(&mut s, 4);
+    seconds(&mut s, 9);
     assert!(s.out.dets.is_empty());
     assert_eq!(s.run(90), vec![energy as u32]);
     assert_eq!(s.out.dets[0].1, CAUSE_FUSE);

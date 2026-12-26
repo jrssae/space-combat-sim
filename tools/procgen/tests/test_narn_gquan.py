@@ -1,6 +1,6 @@
 """``narn_gquan`` (1 200 m): the Narn heavy cruiser on the capital framework, drawn with its source model's own faces (under Git LFS;
 docs/assets-capital/ships/narn_gquan.md): its outline against the model's beside hulls that must fail it, and as built its size, sections,
-the lasers and cannons locked ahead, the two mine racks, the two halls with their lanes between the lasers, three dark nozzles for the game to
+the lasers and cannons locked ahead, the two mine droppers, the two halls with their lanes between the lasers, three dark nozzles for the game to
 light, the class budget and the far mesh."""
 
 from __future__ import annotations
@@ -78,6 +78,13 @@ class GquanBuildTests(unittest.TestCase):
                          {"laser_r": "beam", "laser_l": "beam", "cannon_r": "turret", "cannon_l": "turret", "mines_r": "mine", "mines_l": "mine"})  # fmt: skip
         ahead = [w for n, w in self.weapons.items() if not n.startswith("mines")]
         self.assertEqual({(tuple(w["forward"]), w.get("arc_deg", w.get("traverse_deg"))) for w in ahead}, {((0.0, 0.0, -1.0), 0.0)})
+        mines = [w for n, w in self.weapons.items() if n.startswith("mines")]
+        self.assertEqual({tuple(w["forward"]) for w in mines}, {(0.0, 0.0, 1.0)}, "the mines leave astern")
+        aft = float(self.drawn()[1][..., 2].max())
+        for w in mines:
+            self.assertAlmostEqual(w["position"][2], aft, delta=0.5, msg="from the ship's hindmost point")
+            for e in self.hp["engines"]:
+                self.assertGreater(abs(w["position"][0] - e["position"][0]), e["radius_m"] + 10.0, f"{w['name']} is clear of {e['name']}'s exhaust")
         self.assertEqual({w["barrels"] for w in ahead if w["kind"] == "turret"}, {2}, "2 of the 9 barrels in each wingtip pod fire")
         crossing_checks.check(self, self.dir, self.manifest, self.hp, [w["name"] for w in ahead], ())
         self.assertEqual(hull_gates.doubled_seats(self.hp), [])

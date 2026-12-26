@@ -1,6 +1,6 @@
 extends TestSteps
 ## Mines in flight with threads (M10-T15, architecture §17.13): the rows' step and the shots that meet a mine run on the main
-## thread over the tick's rows, so an energy mine sent at a capital, the interceptors' pulses on it and three hostile bolts on it
+## thread over the tick's rows, so a guided mine homing on a capital, the interceptors' pulses on it and three hostile bolts on it
 ## play out the same, tick by tick, with one thread and six.
 
 const CRUISER: StringName = &"capital_test_cruiser"
@@ -40,8 +40,8 @@ func test_a_mine_in_flight_met_by_pulses_and_bolts_goes_the_same_with_one_thread
 	assert_eq(shots_one["events"], shots_six["events"])
 
 
-# One run: an energy-mine launcher and a target Omega (its interceptors held), the mine's flight watched for `TICKS`; with `shoot`
-# three hostile bolts are put on the mine at tick 40.
+# One run: a guided mine a cruiser laid 700 m off an Omega (its interceptors held with `shoot`), its flight watched for `TICKS`; with
+# `shoot` hostile bolts are put on the mine from tick 40.
 func _run(threads: int, shoot: bool) -> Dictionary:
 	Settings.set_value(&"perf_threads", threads)
 	var main := (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
@@ -70,13 +70,16 @@ func _run(threads: int, shoot: bool) -> Dictionary:
 		cap.damageable.invulnerable = true
 		CapitalGuns.of(world).hold_interceptors(cap, cap == cruiser or shoot)
 	var field: MineField = MineField.battle(world)
-	field.add_layer(cruiser.get_instance_id(), Vector3(0.0, 0.0, -100.0), Vector3(0.0, 0.0, -1.0), MineKinds.ENERGY,
-			MineKinds.laying(MineKinds.ENERGY))
 	var events: Array = []
 	var tick: Array[int] = [0]
 	field.laid.connect(func(slot: int) -> void: events.append([tick[0], "laid", slot]))
 	field.shot_down.connect(func(slot: int) -> void: events.append([tick[0], "down", slot]))
 	field.detonated.connect(func(slot: int, _k: int, _at: Vector3) -> void: events.append([tick[0], "off", slot]))
+	var numbers: PackedFloat64Array = MineKinds.numbers(MineKinds.GUIDED)
+	numbers[3] = 0.1  # its dormancy, s
+	numbers[10] = 3.0  # and the hits it takes
+	field.rows.set_spec(MineKinds.GUIDED, numbers)
+	field.lay(&"mine_guided", &"drakh", at + basis.x * 700.0, Vector3.ZERO, cruiser.get_instance_id())
 	var digests: Array[int] = []
 	var weapon := WeaponSpec.new()
 	weapon.lifetime_s = 10.0

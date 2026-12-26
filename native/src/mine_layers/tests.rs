@@ -1,12 +1,9 @@
 // The battle's mine layers (M10-T15, Q20), beside the kernel and outside its engine-free guard (test builds only).
-use std::collections::HashMap;
-use std::sync::Arc;
-
 use godot::builtin::Basis;
 
 use super::*;
+use crate::mine_kernels::{ENERGY, GUIDED};
 use crate::rows::{FLAG_RIGID, ROLE_COMBAT, ROLE_SURFACE};
-use crate::surface::from_packed;
 
 const LIVE: u32 = FLAG_RIGID | FLAG_HULL_ACTIVE;
 const US: u32 = 0;
@@ -18,7 +15,7 @@ fn v(x: f32, y: f32, z: f32) -> Vector3 {
 
 fn specs() -> [Spec; KINDS] {
     let mut s = [Spec::NONE; KINDS];
-    s[ENERGY as usize] = Spec { speed_mps: 900.0, capitals_only: true, ..Spec::NONE };
+    s[ENERGY as usize] = Spec { trigger_m: 100.0, arm_s: 5.0, clear_m: 450.0, ..Spec::NONE };
     s[GUIDED as usize] = Spec { speed_mps: 150.0, dormant_s: 60.0, ..Spec::NONE };
     s
 }
@@ -51,20 +48,22 @@ fn rows_of(bodies: &[(i64, u32, Vector3, f64)]) -> Rows {
     rows
 }
 
+// A mount in a ship's stern: the G'Quan's (energy) or the Vorchan's (guided).
 fn layer(kind: u8) -> Layer {
     let guided = kind == GUIDED;
     Layer {
         owner: 1,
         local: Vector3::ZERO,
-        forward: v(0.0, 0.0, if guided { 1.0 } else { -1.0 }),
+        forward: v(0.0, 0.0, 1.0),
         kind,
         works: true,
-        range_min_m: if guided { 0.0 } else { 4000.0 },
-        range_m: if guided { 3000.0 } else { 12000.0 },
+        range_min_m: 0.0,
+        range_m: if guided { 3000.0 } else { 4000.0 },
         cycle_s: if guided { 30.0 } else { 20.0 },
         count: if guided { 4 } else { 1 },
-        max_in_play: 12,
-        cone_cos: 60.0_f64.to_radians().cos(),
+        max_in_play: if guided { 12 } else { 6 },
+        cone_cos: 45.0_f64.to_radians().cos(),
+        path_s: if guided { 0.0 } else { 60.0 },
         drop_mps: 20.0,
         clearance_m: 10.0,
         blast_scale: 1.0,
@@ -84,32 +83,55 @@ fn lay(layers: &mut [Layer], mines: &Mines, rows: &Rows, now_s: f64) -> Vec<Lay>
     out
 }
 
-#[test]
-fn an_energy_launcher_sends_a_mine_at_a_hostile_capital_in_range_aimed_ahead_of_it() {
-    // The G'Quan (body 1, row 0) at the origin, a hostile capital 6 km ahead drifting across at 100 m/s, a fighter nearer.
-    let mut rows = rows_of(&[(1, US, Vector3::ZERO, 200.0), (2, THEM, v(0.0, 0.0, -6000.0), 300.0), (3, THEM, v(0.0, 0.0, -2000.0), 8.0)]);
-    rows.velocities[1] = v(100.0, 0.0, 0.0);
-    let mut layers = [layer(ENERGY)];
-    let out = lay(&mut layers, &Mines::default(), &rows, 1.0);
-    assert_eq!(out.len(), 1, "one mine at the capital, none at the fighter");
-    let l = out[0];
-    assert_eq!(l.kind, ENERGY);
-    assert!(l.dest.x > 600.0 && l.dest.x < 800.0, "aimed ahead of a target that crosses 100 m/s for the flight's {} s: {:?}", 6.7, l.dest);
-    assert!((f64::from(crate::v3::length(l.vel)) - 900.0).abs() < 1e-2);
-    assert!(l.vel.z < 0.0 && l.vel.x > 0.0);
-    // It waits out its cycle, then lays again.
-    assert!(lay(&mut layers, &Mines::default(), &rows, 10.0).is_empty());
-    assert_eq!(lay(&mut layers, &Mines::default(), &rows, 21.5).len(), 1);
+// What a G'Quan at the origin, flying ahead at 100 m/s, drops with one other ship about: at `at` flying at `velocity`.
+fn before(side: u32, radius: f64, at: Vector3, velocity: Vector3) -> Vec<Lay> {
+    let mut rows = rows_of(&[(1, US, Vector3::ZERO, 200.0), (2, side, at, radius)]);
+    rows.velocities[0] = v(0.0, 0.0, -100.0);
+    rows.velocities[1] = velocity;
+    lay(&mut [layer(ENERGY)], &Mines::default(), &rows, 1.0)
 }
 
 #[test]
-fn an_energy_launcher_leaves_a_capital_outside_its_range_or_cone_alone() {
-    let rows = rows_of(&[(1, US, Vector3::ZERO, 200.0), (2, THEM, v(0.0, 0.0, -3000.0), 300.0), (3, THEM, v(0.0, 0.0, 8000.0), 300.0)]);
-    let mut layers = [layer(ENERGY)];
-    assert!(lay(&mut layers, &Mines::default(), &rows, 1.0).is_empty(), "3 km is too near and the one astern is outside the fore cone");
-    let rows = rows_of(&[(1, US, Vector3::ZERO, 200.0), (2, US, v(0.0, 0.0, -6000.0), 300.0)]);
-    let mut layers = [layer(ENERGY)];
-    assert!(lay(&mut layers, &Mines::default(), &rows, 1.0).is_empty(), "never at a friend");
+fn an_energy_mine_is_left_behind_before_a_warship_that_gives_chase() {
+    let out = before(THEM, 300.0, v(0.0, 0.0, 2500.0), v(0.0, 0.0, -130.0));
+    assert_eq!(out.len(), 1);
+    let l = out[0];
+    assert_eq!((l.kind, l.from), (ENERGY, v(0.0, 0.0, 10.0)));
+    assert_eq!(l.vel, v(0.0, 0.0, -80.0), "it falls behind its ship at 20 m/s, whoever chases");
+    assert_eq!(before(THEM, 300.0, v(900.0, 0.0, 2500.0), v(0.0, 0.0, -130.0)).len(), 1, "one off to the side of its wake is chasing too");
+    for (what, side, radius, at, velocity) in [
+        ("a warship falling back", THEM, 300.0, v(0.0, 0.0, 2500.0), v(0.0, 0.0, -50.0)),
+        ("one that is there before the mine is live", THEM, 300.0, v(0.0, 0.0, 2500.0), v(0.0, 0.0, -230.0)),
+        ("one too far off", THEM, 300.0, v(0.0, 0.0, 4500.0), v(0.0, 0.0, -130.0)),
+        ("a fighter", THEM, 8.0, v(0.0, 0.0, 2500.0), v(0.0, 0.0, -300.0)),
+        ("a friend", US, 300.0, v(0.0, 0.0, 2500.0), v(0.0, 0.0, -130.0)),
+    ] {
+        assert!(before(side, radius, at, velocity).is_empty(), "none for {what}");
+    }
+}
+
+#[test]
+fn an_energy_mine_is_left_across_a_warships_path() {
+    // Abeam, 3.9 km off: one that heads for the place, one that passes 1 km astern of it, and one that is there before the mine is armed.
+    let cross = |aside: f32, near: f32, speed: f32| before(THEM, 300.0, v(near, 0.0, aside), v(-speed, 0.0, -80.0));
+    assert_eq!(cross(0.0, 3900.0, 150.0).len(), 1);
+    assert_eq!(cross(-350.0, 3900.0, 150.0).len(), 1, "passing 50 m from its hull");
+    assert!(cross(-1000.0, 3900.0, 150.0).is_empty());
+    assert!(cross(0.0, 600.0, 150.0).is_empty(), "too soon");
+    assert!(cross(0.0, 3900.0, 30.0).is_empty(), "in 130 s: too late");
+}
+
+#[test]
+fn the_two_mounts_of_a_ship_share_its_cap() {
+    let mut rows = rows_of(&[(1, US, Vector3::ZERO, 200.0), (2, THEM, v(0.0, 0.0, 2500.0), 300.0)]);
+    rows.velocities[1] = v(0.0, 0.0, -50.0);
+    let mut mines = Mines::default();
+    for _ in 0..5 {
+        mines.lay(None, ENERGY, US, Vector3::ZERO, Vector3::ZERO, crate::mine_kernels::DORMANT, 0.0, &specs()[ENERGY as usize], 1);
+    }
+    let mut layers = [layer(ENERGY), layer(ENERGY)];
+    assert_eq!(lay(&mut layers, &mines, &rows, 1.0).len(), 1, "five there, one more");
+    assert_eq!(lay(&mut [layer(ENERGY), layer(ENERGY)], &Mines::default(), &rows, 1.0).len(), 2);
 }
 
 #[test]
@@ -146,21 +168,6 @@ fn a_disabled_ship_or_a_lost_mount_lays_nothing() {
 }
 
 #[test]
-fn an_energy_mine_stops_a_stand_off_short_of_the_capitals_surface_not_at_its_centre() {
-    // A box hull (half extents 20 x 10 x 200) 6 km dead ahead of the G'Quan, at rest: its bow face is at z = -5 800.
-    let mut rows = rows_of(&[(1, US, Vector3::ZERO, 200.0), (2, THEM, v(0.0, 0.0, -6000.0), 260.0)]);
-    let hull = from_packed(&[0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 20.0, 10.0, 200.0], 0.0);
-    let mut map = HashMap::new();
-    map.insert(2_i64, Arc::new(hull));
-    rows.surfaces = Some(Arc::new(map));
-    let mut layers = [layer(ENERGY)];
-    let out = lay(&mut layers, &Mines::default(), &rows, 1.0);
-    assert_eq!(out.len(), 1);
-    let stop = out[0].dest.z;
-    assert!((f64::from(stop) + 5700.0).abs() < 15.0, "it stops 100 m off the bow face, not at the centre: z = {stop}");
-}
-
-#[test]
 fn a_layer_on_the_trigger_drops_when_it_is_pulled_with_nobody_astern() {
     let rows = rows_of(&[(1, US, Vector3::ZERO, 100.0), (2, THEM, v(0.0, 0.0, 2000.0), 20.0)]);
     let mut layers = [layer(GUIDED)];
@@ -170,17 +177,8 @@ fn a_layer_on_the_trigger_drops_when_it_is_pulled_with_nobody_astern() {
     layers[0].trigger = Some(OnTrigger { mode: 4, held: true, target: 0, ..OnTrigger::default() });
     assert_eq!(lay(&mut layers, &Mines::default(), &alone, 2.0).len(), 4);
     assert!(lay(&mut layers, &Mines::default(), &alone, 10.0).is_empty(), "its cycle holds");
-}
-
-#[test]
-fn an_energy_mine_is_clear_of_its_ship_long_before_it_gets_there_at_its_shortest_range() {
-    // The ship may lay at 4 km from the target's center; the target closes at 200 m/s, a hull of 900 m about that center.
-    for radius in [150.0, 900.0] {
-        let mut rows = rows_of(&[(1, US, Vector3::ZERO, 200.0), (2, THEM, v(0.0, 0.0, -4011.0), radius)]);
-        rows.velocities[1] = v(0.0, 0.0, 200.0);
-        let out = lay(&mut [layer(ENERGY)], &Mines::default(), &rows, 1.0);
-        assert_eq!(out.len(), 1);
-        let off_ship = f64::from(crate::v3::length(out[0].dest)) - 200.0;
-        assert!(off_ship > 3.0 * 450.0, "it stops {off_ship} m from the hull that sent it (radius {radius})");
-    }
+    let mut layers = [layer(ENERGY)];
+    layers[0].trigger = Some(OnTrigger { mode: 4, held: true, target: 0, ..OnTrigger::default() });
+    let out = lay(&mut layers, &Mines::default(), &alone, 1.0);
+    assert_eq!((out.len(), out[0].vel), (1, v(0.0, 0.0, 20.0)), "an energy mine is dropped as slowly, never launched");
 }

@@ -61,7 +61,7 @@ static func clear_m(kind: int) -> float:
 
 
 ## What a mount laying kind `kind` takes in `ScsMineRows.add_layer` (nearest and farthest target, cycle, count, cap, cone, drop
-## speed, clearance), or an empty array for a kind that is not laid in battle.
+## speed, clearance, how long before a warship passes), or an empty array for a kind that is not laid in battle.
 static func laying(kind: int) -> PackedFloat64Array:
 	var r: Variant = (_read().get("laying", {}) as Dictionary).get(String(NAMES[kind]))
 	if not (r is Dictionary):
@@ -69,7 +69,7 @@ static func laying(kind: int) -> PackedFloat64Array:
 	var d: Dictionary = r
 	return PackedFloat64Array([float(d.get("range_min_m", 0.0)), float(d.get("range_m", 0.0)), float(d.get("cycle_s", 20.0)),
 			float(d.get("count", 1)), float(d.get("max_in_play", 1)), float(d.get("cone_deg", 60.0)), float(d.get("drop_mps", 0.0)),
-			float(d.get("clearance_m", 20.0))])
+			float(d.get("clearance_m", 20.0)), float(d.get("path_s", 0.0))])
 
 
 ## Re-reads the file (tests).

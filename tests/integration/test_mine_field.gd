@@ -193,72 +193,43 @@ func _cruiser_and_omega(apart_m: float, interceptors_held: bool) -> Array[Capita
 	return out
 
 
-# One energy-mine launcher on the cruiser's bow, as the G'Quan's (the layers' own numbers).
-func _launcher(cruiser: CapitalShip) -> MineField:
+# A mine dropper in the cruiser's stern, as the G'Quan's (the layers' own numbers).
+func _dropper(cruiser: CapitalShip) -> MineField:
 	var field: MineField = MineField.battle(main.world)
-	assert_gte(field.add_layer(cruiser.get_instance_id(), Vector3(0.0, 0.0, -100.0), Vector3(0.0, 0.0, -1.0), MineKinds.ENERGY,
+	assert_gte(field.add_layer(cruiser.get_instance_id(), Vector3(0.0, 0.0, 120.0), Vector3(0.0, 0.0, 1.0), MineKinds.ENERGY,
 			MineKinds.laying(MineKinds.ENERGY)), 0, "the layer is taken")
 	return field
 
 
-func test_an_energy_mine_sent_at_a_capital_arrives_and_goes_off_on_it() -> void:
-	var ships: Array[CapitalShip] = _cruiser_and_omega(6300.0, true)
-	var omega_hits: Array[HitInfo] = _blast_hits(ships[1].damageable)
-	var field: MineField = _launcher(ships[0])
-	var laid_at: Array[float] = []
-	field.laid.connect(func(_slot: int) -> void: laid_at.append(SimClock.now()))
-	await _fly(14.0, func() -> bool: return field.total_set_off() > 0)
-	assert_gt(field.mines_laid, 0, "a mine was laid at the hostile capital 6.4 km on")
-	assert_gt(field.total_set_off(), 0, "it arrived, armed and went off")
-	assert_gt(field.by_trigger + field.by_fuse + field.by_flight, 0)
-	assert_gt(omega_hits.size(), 0, "its 300 m blast reached the Omega")
-	assert_eq(field.shot_down_count, 0, "(its interceptors were held)")
-
-
-## At the nearest it may be sent, 4 km from the mount, it is clear of its own ship long before it arrives, and hits.
-func test_an_energy_mine_at_its_shortest_range_arrives_live_and_hits() -> void:
-	var ships: Array[CapitalShip] = _cruiser_and_omega(4140.0, true)
-	var omega_hits: Array[HitInfo] = _blast_hits(ships[1].damageable)
-	var field: MineField = _launcher(ships[0])
-	var arrived: Array[bool] = []  # whether it was live, each tick it was there
-	for _i: int in 900:
-		await _ticks(1)
-		var info: Array = field.rows.info(0)
-		if not info.is_empty() and bool(info[6]):
-			arrived.append(bool(info[7]))
-		if field.total_set_off() > 0:
-			break
-	assert_gt(field.mines_laid, 0, "4 km is in reach")
-	assert_does_not_have(arrived, false, "never there and not live")
-	assert_eq(field.by_trigger, 1, "it went off on the Omega")
-	assert_gt(omega_hits.size(), 0)
-
-
-func test_the_interceptors_of_a_capital_shoot_an_energy_mine_down_in_flight() -> void:
-	var ships: Array[CapitalShip] = _cruiser_and_omega(6300.0, false)
-	var field: MineField = _launcher(ships[0])
-	await _fly(14.0, func() -> bool: return field.shot_down_count > 0)
-	assert_gt(field.mines_laid, 0, "a mine was laid")
-	assert_gt(field.shot_down_count, 0, "an interceptor shot one down (three pulses: its toughness, Q81)")
-
-
-func test_hostile_shots_from_guns_stop_a_mine_in_flight_three_for_an_energy_mine() -> void:
-	var ships: Array[CapitalShip] = _cruiser_and_omega(6300.0, true)
-	var field: MineField = _launcher(ships[0])
-	await _ticks(40)
-	assert_eq(field.alive_count(), 1, "a mine is flying")
-	var sim: SimCore = SimCore.for_tree(get_tree())
-	var weapon := WeaponSpec.new()
-	weapon.lifetime_s = 10.0
-	for k: int in 3:
-		var at: Vector3 = field.global_position + (field.rows.info(0)[4] as Vector3)
-		assert_eq(field.shot_down_count, 0, "still flying before shot %d" % k)
-		sim.add_bolt(at + Vector3.UP * 0.5, Vector3.ZERO, EA, main.combatant.ship.get_instance_id(), weapon, SimClock.now())
-		await _ticks(2)
-		assert_eq(field.shots_on_flight(), k + 1, "shot %d met the mine" % k)
-	assert_eq(field.shot_down_count, 1, "three hostile shots shot it down")
-	assert_eq(field.alive_count(), 0)
-	assert_eq(field.total_set_off(), 0, "with no blast")
+## A warship that chases the layer: the mine stays behind, slowly, in its way, arms and goes off on it, and nothing was launched.
+func test_an_energy_mine_dropped_before_a_chasing_capital_lies_in_its_way_and_goes_off_on_it() -> void:
+	var ships: Array[CapitalShip] = _cruiser_and_omega(3000.0, false)
+	var cruiser: CapitalShip = ships[0]
+	var omega: CapitalShip = ships[1]
+	var astern: Vector3 = cruiser.global_basis.z
+	omega.global_transform = Transform3D(Basis.looking_at(-astern), cruiser.global_position + astern * 3000.0)
+	var rest: Vector3 = main.world.rest_velocity()
+	for cap: CapitalShip in ships:
+		var speed: float = 60.0 if cap == cruiser else 100.0
+		cap.linear_velocity = rest - astern * speed
+		cap.set_course(-astern, rest - astern * speed)
+	var omega_hits: Array[HitInfo] = _blast_hits(omega.damageable)
+	var field: MineField = _dropper(cruiser)
+	await _fly(3.0, func() -> bool: return field.mines_laid > 0)
+	assert_eq(field.mines_laid, 1, "dropped at once")
+	var info: Array = field.rows.info(0)
+	assert_eq(info[2], 0, "not armed yet, and not under way")
+	var away: Vector3 = (info[5] as Vector3) - (cruiser.linear_velocity - rest)
+	assert_almost_eq(away.dot(astern), 20.0, 2.0, "it falls behind at 20 m/s: %s" % away)
+	var flew: Array[bool] = [false]
+	await _fly(60.0, func() -> bool:
+		omega.linear_velocity = rest - astern * 100.0  # straight on: left alone it passes its quarry at a distance
+		var now: Array = field.rows.info(0)
+		flew[0] = flew[0] or (not now.is_empty() and int(now[2]) == 2)
+		return field.total_set_off() > 0)
+	assert_false(flew[0], "it never flew")
+	assert_eq([field.by_trigger, field.shot_down_count], [1, 0], "it went off on the Omega")
+	assert_gt(omega_hits.size(), 0, "its blast reached it")
 
 
 func test_a_guided_layer_drops_mines_astern_while_a_hostile_is_on_its_tail_and_stops_at_its_cap() -> void:

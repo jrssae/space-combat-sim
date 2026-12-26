@@ -4,9 +4,9 @@
 //
 // - **Proximity** (`PROX`): armed from the start in a minefield, goes off on a hull hostile to its layer within its trigger of
 //   the hull's surface.
-// - **Energy** (`ENERGY`): flies straight to a lead point as a bolt row the interceptors can shoot (toughness 3), arms there,
-//   goes off on a hostile capital within its trigger or when its fuse runs out.
-// - **Guided** (`GUIDED`): dormant after it is laid, then homes on a hostile within range, again a bolt row while it flies.
+// - **Energy** (`ENERGY`): a ship drops it; it lies there with a wide trigger and a wide blast, and goes off by itself when its fuse
+//   runs out.
+// - **Guided** (`GUIDED`): dormant after it is laid, then homes on a hostile within range as a bolt row the interceptors can shoot.
 //
 // A mine a ship laid is live only once its time is over and that ship's hull has been far enough away (`clear_of_layers`), and
 // not while its ship's crew has made it safe (`Mines::make_safe`): then only a touch, a shot or another blast sets it off.
@@ -37,7 +37,7 @@ pub const SPEC_LEN: usize = 13;
 pub const DORMANT: u8 = 0;
 /// Armed: its trigger works.
 pub const ARMED: u8 = 1;
-/// Under its own power as a bolt row: an energy mine on its way, a guided mine homing.
+/// Under its own power as a bolt row: a guided mine homing.
 pub const FLYING: u8 = 2;
 
 /// What set a mine off, as the caller reports it.
@@ -62,8 +62,6 @@ pub const OWN_GRACE_S: f64 = 6.0;
 const CELL_M: f64 = 200.0;
 const PAD_REL: f64 = 1e-6;
 const PAD_M: f64 = 1.0;
-/// An energy mine's bolt lives this much longer than its flight needs, s.
-pub const FLIGHT_SLACK_S: f64 = 5.0;
 
 /// One kind's numbers: what `data/capitals/mines.json` holds.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -80,7 +78,7 @@ pub struct Spec {
     pub speed_mps: f64,
     /// A guided mine homes on a hostile this near, m.
     pub home_m: f64,
-    /// Seconds after an energy mine arrives before it goes off whatever is near (0: never).
+    /// Seconds after a laid mine arms before it goes off whatever is near (0: never).
     pub fuse_s: f64,
     /// Whether only a hostile capital sets it off.
     pub capitals_only: bool,
@@ -143,15 +141,13 @@ pub struct Mines {
     pub alive: Vec<bool>,
     pub kind: Vec<u8>,
     pub state: Vec<u8>,
-    /// On the grid and never moving: a placed mine, or an energy mine that has arrived.
+    /// On the grid and never moving: a placed mine, or a guided one that stopped.
     pub fixed: Vec<bool>,
     pub faction_ix: Vec<u32>,
     /// Offset from the field's node, in the node's frame (it rides the anchor), m.
     pub local: Vec<Vector3>,
     /// Velocity in that frame, m/s.
     pub vel: Vec<Vector3>,
-    /// An energy mine's lead point, in the same frame.
-    pub dest: Vec<Vector3>,
     /// When it was laid, s.
     pub born_s: Vec<f64>,
     /// When it arms (proximity) or wakes (guided), s.
@@ -207,7 +203,6 @@ impl Mines {
         self.faction_ix.push(0);
         self.local.push(Vector3::ZERO);
         self.vel.push(Vector3::ZERO);
-        self.dest.push(Vector3::ZERO);
         self.born_s.push(0.0);
         self.ready_at.push(0.0);
         self.fuse_at.push(f64::INFINITY);
@@ -306,7 +301,6 @@ impl Mines {
         self.faction_ix[slot] = faction_ix;
         self.local[slot] = local;
         self.vel[slot] = vel;
-        self.dest[slot] = local;
         self.born_s[slot] = now_s;
         self.ready_at[slot] = now_s + waits_s;
         self.fuse_at[slot] = f64::INFINITY;
@@ -518,7 +512,7 @@ pub fn step(mines: &mut Mines, specs: &[Spec; KINDS], w: &World, out: &mut StepO
     let n = mines.len();
     out.fired.clear();
     out.fired.resize(n, 0);
-    follow_flights(mines, specs, w, out);
+    follow_flights(mines, w, out);
     shots_on_flights(mines, specs, w, out);
     wake_and_arm(mines, specs, w);
     steer_guided(mines, specs, w, out);
@@ -560,7 +554,7 @@ pub fn clear_of_layers(mines: &mut Mines, specs: &[Spec; KINDS], rows: &Rows, or
     }
 }
 
-// Mine `i`'s fuse, when its arrival lit one, burns its whole length from now.
+// Mine `i`'s fuse, when it has one lit, burns its whole length from now.
 fn hold_fuse(mines: &mut Mines, i: usize, spec: &Spec, now_s: f64) {
     if mines.fuse_at[i].is_finite() {
         mines.fuse_at[i] = now_s + spec.fuse_s;
@@ -572,15 +566,13 @@ fn bolt_index(bolts: &Bolts, id: i64) -> Option<usize> {
     (0..bolts.owned).rev().find(|&p| bolts.ids[p] == id)
 }
 
-// Every mine under its own power: its place and velocity are its bolt row's. An interceptor's last pulse took it down, the
-// row has been dropped (it hit something, or its time ran out), or an energy mine reached its lead point and arms (its fuse
-// starting then), or waits there until its layer is clear of it.
-fn follow_flights(mines: &mut Mines, specs: &[Spec; KINDS], w: &World, out: &mut StepOut) {
+// Every mine under its own power: its place and velocity are its bolt row's. An interceptor's last pulse took it down, or the row has
+// been dropped (it hit something, or its time ran out).
+fn follow_flights(mines: &mut Mines, w: &World, out: &mut StepOut) {
     for i in 0..mines.len() {
         if !mines.alive[i] || mines.state[i] != FLYING {
             continue;
         }
-        let spec = &specs[mines.kind[i] as usize];
         let Some(p) = bolt_index(w.bolts, mines.bolt[i]) else {
             // The row is gone: it struck a hull (the hit sweep spent it) or its life ran out; it goes off where it was.
             flag(out, i, CAUSE_FLIGHT);
@@ -596,22 +588,6 @@ fn follow_flights(mines: &mut Mines, specs: &[Spec; KINDS], w: &World, out: &mut
         mines.local[i] = at;
         mines.vel[i] = add(w.bolts.velocities[p], w.frame_velocity);
         out.moved.push(i as u32);
-        if mines.kind[i] == ENERGY {
-            let to = wide(sub(mines.dest[i], at));
-            let left = (to[0] * to[0] + to[1] * to[1] + to[2] * to[2]).sqrt();
-            let step_m = spec.speed_mps * w.delta;
-            // Reached the lead point (this tick's move would carry it past): it stops there and arms.
-            if left <= step_m.max(1e-3) {
-                mines.local[i] = mines.dest[i];
-                mines.vel[i] = Vector3::ZERO;
-                mines.state[i] = if mines.clear[i] { ARMED } else { DORMANT };
-                mines.fixed[i] = true;
-                mines.dirty = true;
-                mines.fuse_at[i] = if spec.fuse_s > 0.0 { w.now_s + spec.fuse_s } else { f64::INFINITY };
-                out.spends.push(mines.bolt[i]);
-                mines.bolt[i] = 0;
-            }
-        }
     }
 }
 
@@ -660,7 +636,7 @@ fn shots_on_flights(mines: &Mines, specs: &[Spec; KINDS], w: &World, out: &mut S
     }
 }
 
-// A laid proximity mine arms and a dormant guided mine wakes when its time has come and its layer is clear of it; a dormant mine
+// A laid mine arms, or a dormant guided one wakes, when its time has come and its layer is clear of it, and its fuse is lit; a mine
 // that still drifts keeps its velocity, and a moving mine's place is advanced.
 fn wake_and_arm(mines: &mut Mines, specs: &[Spec; KINDS], w: &World) {
     let dt = w.delta as f32;
@@ -672,8 +648,9 @@ fn wake_and_arm(mines: &mut Mines, specs: &[Spec; KINDS], w: &World) {
             mines.local[i] = add(mines.local[i], scale(mines.vel[i], dt));
         }
         if mines.state[i] == DORMANT && mines.ready_at[i] <= w.now_s && mines.clear[i] {
+            let fuse_s = specs[mines.kind[i] as usize].fuse_s;
             mines.state[i] = ARMED;
-            hold_fuse(mines, i, &specs[mines.kind[i] as usize], w.now_s);
+            mines.fuse_at[i] = if fuse_s > 0.0 { w.now_s + fuse_s } else { f64::INFINITY };
         }
     }
 }

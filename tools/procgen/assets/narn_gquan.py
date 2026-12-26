@@ -5,13 +5,13 @@ The hull is ``parts/narn_gquan_hull.py``: a fan model's own faces (under Git LFS
 lights are ``parts/narn_gquan_marks.py``'s, the guns ``parts/narn_gquan_guns.py``'s:
 
 * 2 heavy lasers in the bow tubes and 2 particle cannons in the wingtip pods, locked straight ahead;
-* 2 energy mine throwers, the upper cell racks in the bow trench;
+* 2 energy mine droppers, one at the tip of each tail;
 * 2 fighter halls, one over the other between the lasers' tubes, 12 Frazi in each.
 
 The drive is reaction: three engines astern, no side or retro nozzles. Their nozzles are dark; the game lights them by the thrust.
 
-Sections: the bow's halls and pipes (bow), a prong each side with its laser's tube (prow), the bow trench's machinery with the mines
-(magazine), the hull amidships (core), the two pods over and under it (bridge), the arms with the wingtip pods (arm), the stern's quarters
+Sections: the bow's halls and pipes (bow), a prong each side with its laser's tube (prow), the bow trench's machinery with the mines'
+store (magazine), the hull amidships (core), the two pods over and under it (bridge), the arms with the wingtip pods (arm), the stern's quarters
 with their wings (quarter), the stern trench (reactor), and the three engines.
 
 Options: ``spacing``, ``atlas_px``, ``detail_px`` (``core/capital.build``).
@@ -36,7 +36,7 @@ from ..parts import narn_gquan_source as source
 from ..styles.narn_gquan import LIGHTS, narn_gquan, trims
 
 ASSET_ID = "narn_gquan"
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 SHIP_CLASS = "capital"
 LENGTH_M = hull.LENGTH_M
 ATLAS_PX = 4096
