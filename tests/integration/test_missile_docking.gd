@@ -66,8 +66,6 @@ func _thunderbolt(label: String, at: Vector3, behaviour: Dictionary) -> Combatan
 
 # `ships` fire all they have, straight ahead.
 func _spend(ships: Array[Combatant]) -> void:
-	for c: Combatant in ships:
-		CapitalGuns.of(main.world).native().set_rack_by_itself(c.ship.get_instance_id(), false)
 	await _fly(30.0, func() -> bool:
 		var left: int = 0
 		for c: Combatant in ships:

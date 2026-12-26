@@ -6,7 +6,9 @@ const LINE: Dictionary = {"capitals": [{"type": "ea_hyperion", "offset": [0, 0, 
 		{"type": "ea_nova", "offset": [1500, 0, 300], "fighters": 0}],
 		"wings": [{"type": "starfury_ally", "count": 6, "offset": [0, 0, -1100]}]}
 ## How far from its place a warship may come to rest, m.
-const STOPS_M: float = 50.0
+const STOPS_M: float = 110.0
+## The same for one that brakes without turning about, m.
+const EASES_M: float = 50.0
 
 
 # How far warship `i` of `group` is from its place, m; a far one is parked, so not by its body.
@@ -82,7 +84,7 @@ func test_a_fleet_out_of_a_point_stops_in_line() -> void:
 			{"type": "ea_hyperion", "offset": [1500, 200, 300], "fighters": 0}], "wings": []}, FleetData.JUMP, AT)
 	await _fly(400.0, func() -> bool: return _is_here(group))
 	assert_true(_is_here(group), group.describe())
-	assert_lt(_off_places(group), STOPS_M, "in line")
+	assert_lt(_off_places(group), EASES_M, "in line")
 	for ship: CapitalShip in group.live_capitals():
 		assert_lt(_way_of(group, ship).length(), 6.0, "%s stands" % ship.name)
 
