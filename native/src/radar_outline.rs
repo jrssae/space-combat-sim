@@ -207,7 +207,7 @@ fn half(polygon: &[Vector2], way: Vector2, at: f32, beyond: bool) -> Vec<Vector2
 }
 
 /// `outline` on a radar of `radius_px` at `centre` as triangles, every polygon grown by `grow_px`: the points and their indices.
-/// Drawn grown in the bright colour and then plain in the dark one, only the outer edge of the whole stays bright.
+/// Drawn grown in the bright color and then plain in the dark one, only the outer edge of the whole stays bright.
 pub fn triangles(points: &[Vector2], counts: &[i32], centre: Vector2, radius_px: f32, grow_px: f32) -> (Vec<Vector2>, Vec<i32>) {
     let mut out: Vec<Vector2> = Vec::with_capacity(points.len());
     let mut indices = Vec::with_capacity(3 * points.len());
