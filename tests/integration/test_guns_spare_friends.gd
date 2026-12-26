@@ -156,7 +156,7 @@ func test_the_same_shots_are_held_with_one_thread_and_six_and_threaded_or_delaye
 		assert_eq(first, -1, "every mount alike each tick (first at %d)" % first)
 
 
-# Two carriers bow to bow across the seeded battle, each with a wing beside it.
+# Two carriers bow to bow across the seeded battle, each with a wing beside it, and a friend of one between them.
 func _battle(threads: int, step: StringName) -> Dictionary:
 	Settings.set_value(&"perf_threads", threads)
 	Settings.set_value(&"sim_step", step)
@@ -175,6 +175,9 @@ func _battle(threads: int, step: StringName) -> Dictionary:
 		cap.hangar.stock_from_loadout()
 		cap.hangar.prepare_pool()
 		caps.append(cap)
+	# A cruiser of the first one's side lies across its line, so its guns have to wait whatever the fighters do.
+	var across: CapitalShip = _capital(world, &"ea_hyperion", Factions.EARTH_ALLIANCE, centre + Vector3(0.0, 0.0, 400.0), Basis(Vector3.UP, 0.5 * PI))
+	across.set_course(-across.global_basis.z, Vector3.ZERO)
 	var guns: CapitalGuns = CapitalGuns.of(world)
 	var digests := PackedInt64Array()
 	for t: int in TICKS:
