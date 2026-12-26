@@ -20,6 +20,8 @@ STILL_OPEN = {
     "narn_transport", "raider_strike_carrier", "saturn_3_freighter", "saturn_4_tanker", "saturn_4_transport",
     "saturn_8_tanker", "saturn_8_transport", "starfury_aurora",
     "ea_warlock",  # its two missile pods draw only the inner walls of their tops and bottoms, 3 006 m2 each; smaller places by the bow and stern
+    # Its turrets have no bottom, which stands on the deck, and slits of less than 1 m2.
+    "ea_warlock_big_turret", "ea_warlock_small_turret_l", "ea_warlock_small_turret_r",
 }
 
 DOWN, UP = 2, 3  # the box's sides by number: x low, x high, y low, y high, z low, z high
