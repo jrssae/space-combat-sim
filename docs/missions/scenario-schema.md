@@ -11,8 +11,8 @@ Where each block is read (`src/game/`): `ScenarioLoader` (root, player, station,
 (`mission.objectives`); `CinematicShot` (`cinematics`); `DialogBook` (the dialog files); `CapitalOrderRule`
 (`capital_orders`); `FactionTable.overrides_from` (`relations`).
 
-The word lists below come from the code (`scripts/gen_scenario_schema.sh` rewrites them;
-`test_scenario_schema_doc.gd` fails while they or a key table are stale).
+`scripts/gen_scenario_schema.sh` writes the word lists below from the code; `test_scenario_schema_doc.gd` fails while they or a
+key table are stale.
 
 ## Blocks
 
@@ -21,29 +21,29 @@ The word lists below come from the code (`scripts/gen_scenario_schema.sh` rewrit
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `scenario_id` | str | required | the scenario's id |
-| `title` | str | the id made readable | the name in the Test scenarios list (a scenario with no `mission` block; a mission's title is in its block) |
-| `description` | str | none | free text for the maintainer; the Test scenarios list shows it beside the name |
+| `title` | str | the id made readable | the name in the Test scenarios list (a mission's title is in its block) |
+| `description` | str | none | free text, shown beside the name in the Test scenarios list |
 | `system_id` | str | `local` | the star system the positions are in |
 | `player` | obj | required | the player's start |
-| `props` | list | `[]` | blocks below |
-| `jumpgates` | list | `[]` | blocks below |
-| `routes` | list | `[]` | blocks below |
-| `spawns` | list | `[]` | blocks below |
-| `wings` | list | `[]` | blocks below |
-| `waves` | list | `[]` | blocks below |
-| `capitals` | list | `[]` | blocks below |
-| `fleets` | list | `[]` | blocks below |
-| `minefields` | list | `[]` | blocks below |
-| `relations` | list | `[]` | blocks below |
+| `props` | list | `[]` | below |
+| `jumpgates` | list | `[]` | below |
+| `routes` | list | `[]` | below |
+| `spawns` | list | `[]` | below |
+| `wings` | list | `[]` | below |
+| `waves` | list | `[]` | below |
+| `capitals` | list | `[]` | below |
+| `fleets` | list | `[]` | below |
+| `minefields` | list | `[]` | below |
+| `relations` | list | `[]` | below |
 | `pools` | obj | `{}` | ship type (or `random_civilian`) -> how many to build; spawns and waves draw from it, never over |
-| `loop` | obj | none | block below |
-| `mission` | obj | `{}` | blocks below |
-| `cinematics` | obj | `{}` | blocks below |
-| `station` | obj | `{}` | blocks below |
-| `hud` | obj | `{}` | blocks below |
-| `civilian_names` | obj | `{}` | blocks below |
-| `capital_orders` | obj | `{}` | blocks below |
-| `asteroid_belts` | list | `[]` | block below |
+| `loop` | obj | none | below |
+| `mission` | obj | `{}` | below |
+| `cinematics` | obj | `{}` | below |
+| `station` | obj | `{}` | below |
+| `hud` | obj | `{}` | below |
+| `civilian_names` | obj | `{}` | below |
+| `capital_orders` | obj | `{}` | below |
+| `asteroid_belts` | list | `[]` | below |
 | `anchor` | obj, num or `seeded` | station rail, 0 | where and when, below |
 | `epoch` | obj, num or `seeded` | station rail, 0 | where and when, below |
 
@@ -169,8 +169,8 @@ Which keys apply depends on `type`. Relative points are metres from the spawn's 
 | `skill` | str or num | the profile's | rank or 0-1 |
 | `aggression` | str or num | the profile's | level or 0-1 |
 | `objective` | str | none | a target's name |
-| `guard` | obj | none | block below |
-| `patrol` | obj | none | block below |
+| `guard` | obj | none | below |
+| `patrol` | obj | none | below |
 | `running_lights` | str | `off` on patrol, else `on` | `on` or `off` |
 
 ### `behaviour.patrol`
@@ -226,12 +226,12 @@ Capital ships parked at load, held still.
 | `faction` | str | its hull's | its side |
 | `offset` | vec3 | zero | from the origin |
 | `forward` | vec3 | `[0, 0, -1]` | heading, not zero |
-| `hangar` | bool | true | carries the craft in its `data/capitals/loadouts.json` `launches` row and sends wings once a threat is in reach (an Omega 32 Starfuries); `false` parks it empty. A shuttle logs a harmless "no muzzles" warning |
+| `hangar` | bool | true | carries the craft in its `data/capitals/loadouts.json` `launches` row and sends wings once a threat is in reach; `false` parks it empty. A shuttle logs a harmless "no muzzles" warning |
 | `fighters` | int or str | all | fighters aboard; `chance`: from its `chance_fighters` |
 | `out_at_once` | int | its hull's (4) | Drakh carrier only: most raiders out |
 | `helm` | str | `hold` | a helm |
 | `jump_call` | bool | not in missions | calls and answers jumps |
-| `transponder` | bool | false | keeps it on for its enemies, who know the ship from the start |
+| `transponder` | bool | false | its enemies know the ship from the start |
 
 ### `fleets`
 
@@ -246,9 +246,9 @@ Whole fleets from `data/fleets/` ([fleets.md](fleets.md)).
 | `arrive` | str | `placed` | how it comes in |
 | `at_s` | num | 0 | when, s after the start |
 | `helm` | str | `free` | its warships' helm |
-| `closing` | bool | false | under way to the enemy at once, or straight out of its jump point ([fleets.md](fleets.md) "Under way"); a fleet that takes the gate ignores it |
+| `closing` | bool | false | under way to the enemy at once, or straight out of its jump point ([fleets.md](fleets.md) "Under way"); not by the gate |
 | `jump_call` | bool | not in missions | as a capital's |
-| `transponder` | bool | false | as a capital's, for its warships |
+| `transponder` | bool | false | as a capital's |
 | `mines` | bool | true | a `placed` fleet has laid its file's minefields |
 | `anchor` | str | `origin` | `m.spawn_fleet` only: `origin` or `player`, what `at` is from |
 
