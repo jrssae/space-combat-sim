@@ -57,6 +57,8 @@ FRAME_SQUARE = 0.02
 FRAME_TRIES = 12
 FRAME_GAIN = 0.6  # a shell's own frame must cut its planes to this share of the ship frame's
 MAX_RIM = 60  # a gap with a longer rim is left open
+PROBES, PROBE_IN_M = 7, 1e-4  # how many of an outline's edges are asked whether it lies inside another, and how far in from them
+HELD = 0.6  # the share of them inside that makes it so: a pod crossing its body stays under half, a rim shared with one over two thirds
 # (u, v) of a section across each axis, as ``tools/refview/sections.py`` sees it
 PLANE_AXES = {0: (2, 1), 1: (0, 2), 2: (0, 1)}
 # The shells the generator asks for by name (the hull, what carries a hardpoint, what is painted apart): box centre (x, y, z).
@@ -262,6 +264,18 @@ def _inside(ring: np.ndarray, p: np.ndarray) -> bool:
     return bool(cross.sum() % 2)
 
 
+def _depth(ring: np.ndarray, others: list[np.ndarray]) -> int:
+    """How many of the other outlines a ring lies in: the larger ones that hold the ring just inside most of its longer edges.
+    Two outlines often share a stretch of rim, and a pod's may cross its body's without lying in it."""
+    way = np.roll(ring, -1, axis=0) - ring
+    length = np.maximum(np.linalg.norm(way, axis=1), 1e-12)
+    inward = np.column_stack([-way[:, 1], way[:, 0]]) / length[:, None] * np.sign(_area(ring))
+    probes = ring + 0.5 * way + PROBE_IN_M * inward
+    probes = [probes[k] for k in np.argsort(-length)[:PROBES] if _inside(ring, probes[k])]
+    larger = [other for other in others if abs(_area(other)) > abs(_area(ring))]
+    return sum(sum(_inside(other, p) for p in probes) >= HELD * len(probes) for other in larger) if probes else 0
+
+
 def _turned_out(outlines: list, axis: int) -> list:
     """A slab's outlines each running with the solid on its left whatever way the reference's faces look: an outline inside
     none or two others bounds solid, one inside one other a hole."""
@@ -273,8 +287,7 @@ def _turned_out(outlines: list, axis: int) -> list:
         if abs(area) < 1e-9:
             out.append(o)
             continue
-        probe = 0.5 * (mid[0] + mid[1])
-        depth = sum(_inside(other, probe) for k, other in enumerate(mids) if k != n)
+        depth = _depth(mid, [other for k, other in enumerate(mids) if k != n])
         out.append(o if (area > 0.0) == (depth % 2 == 0) else o[::-1])
     return out
 

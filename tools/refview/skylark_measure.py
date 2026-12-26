@@ -41,6 +41,7 @@ LENGTH_M = 60.0
 MIN_PIECE_M = 0.3  # the smallest shell measured (every one of the reference's is larger)
 TWIN_M = 0.12  # a port shell's box mirrors its starboard twin's this closely
 CENTRE_M = 0.1  # a shell whose box centre lies this near the centre plane stands astride it
+MIDDLE_M = 0.03  # a corner of the solid fin this near the centre plane lies on it
 COPY_M = 0.03  # a copy matches its first in size and in height and length this closely
 COPY_DX_M = (0.03, 0.3)  # and stands this far across from it
 FLAT_M = 1e-3  # a shell thinner than this is a plate
@@ -149,7 +150,7 @@ def radial(tris: np.ndarray, halved: bool) -> list:
         outer = np.concatenate([o0, o1], axis=1)
         if h0 is not None and h1 is not None:
             hole = np.concatenate([h0, h1], axis=1)
-            outlines = [np.concatenate([outer, hole[::-1]])] if halved else [outer[::-1], hole]
+            outlines = [np.concatenate([hole, outer[::-1]])] if halved else [outer[::-1], hole]
         else:
             outlines = [outer[::-1]]
         if halved:
@@ -168,6 +169,30 @@ def _desliver(slabs: list) -> list:
     for t0, t1, outlines in slabs:
         largest = max(area(o) for o in outlines)
         out.append([t0, t1, [o for o in outlines if area(o) >= SLIVER_SHARE * largest]])
+    return out
+
+
+def _filled(slabs: list) -> list:
+    """The dorsal fin's slabs without the hollow in it: a skin 5 cm thick that nothing looks into, and the reference's sections read it
+    solid. Skin and hollow meet at the crest on the centre plane, where a cut may give either one the other's corner: the skin takes
+    the higher. Corners a hair off that plane are put on it."""
+    def crest(ring: list) -> int:
+        middle = [k for k, c in enumerate(ring) if abs(c[0]) < MIDDLE_M and abs(c[2]) < MIDDLE_M]
+        return max(middle, key=lambda k: ring[k][1] + ring[k][3])
+
+    area = lambda o: float(em._area(np.asarray(o)[:, :2] + np.asarray(o)[:, 2:]))  # noqa: E731
+    out = []
+    for t0, t1, outlines in slabs:
+        solid = [[list(c) for c in o] for o in outlines if area(o) > 0.0]
+        for hollow in (o for o in outlines if area(o) < 0.0):
+            skin = max(solid, key=area)
+            h, k = crest(hollow), crest(skin)
+            if hollow[h][1] + hollow[h][3] > skin[k][1] + skin[k][3]:
+                skin[k] = list(hollow[h])
+        for ring in solid:
+            for c in ring:
+                c[0], c[2] = (0.0 if abs(c[u]) < MIDDLE_M else c[u] for u in (0, 2))
+        out.append([t0, t1, solid])
     return out
 
 
@@ -209,7 +234,8 @@ def measure(name: str, tris: np.ndarray, side: str) -> dict:
     entry = {"name": name, "side": side, "axis": axis, "box": [round(float(a), 3) for a in (*lo, *hi)]}
     if not np.allclose(frame, np.eye(3)):
         entry["frame"] = [[round(float(a), 7) for a in row] for row in frame]
-    return {**entry, "slabs": _clean(slabs)}
+    slabs = _clean(slabs)
+    return {**entry, "slabs": _filled(slabs) if name == "dorsal_fin" else slabs}
 
 
 def split(name: str, tris: np.ndarray, side: str) -> list[dict]:

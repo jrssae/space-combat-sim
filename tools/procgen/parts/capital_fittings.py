@@ -71,7 +71,7 @@ def antenna(name: str, height_m: float, style: Style, dish_m: float = 0.0, spars
         shapes.append(col.capsule_between(f"{name}_spar_{k + 1}", (-span, y, 0.0), (span, y, 0.0), 0.6 * r))
     if dish_m > 0.0:
         d = 0.5 * dish_m
-        bowl = lathe([(0.0, 0.0), (0.12 * d, 0.6 * d), (0.35 * d, d), (0.3 * d, d), (0.06 * d, 0.55 * d), (0.04 * d, 0.0)], 12, style.material("hull_panel"))
+        bowl = lathe([(0.0, 0.0), (0.06 * d, 0.55 * d), (0.3 * d, d), (0.35 * d, d), (0.12 * d, 0.6 * d), (0.04 * d, 0.0)], 12, style.material("hull_panel"))
         meshes.append(bowl.transformed(rotation_x(math.pi), (0.0, height_m, -0.3 * d)))
         shapes.append(col.box(f"{name}_dish", (0.0, height_m, -0.5 * d), (dish_m, dish_m, 0.4 * d)))
     return module(name, Mesh.concatenate(meshes), shapes, skin=SKIN_NONE, fine=0.5)

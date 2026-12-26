@@ -25,7 +25,8 @@ import numpy as np
 from ..core import collision as col
 from ..core import crossing
 from ..core.bleed import split_hard_corners
-from ..core.geometry import Mesh
+from ..core.geometry import Mesh, basis_from_z
+from ..core.primitives import lathe
 from ..styles import Style
 from . import capital as cp
 from . import capital_solids as cs
@@ -114,10 +115,14 @@ def _ring_points(radius: float, y: tuple[float, float], z: float, sides: int = B
     return [(radius * np.cos(a), h, z + radius * np.sin(a)) for a in turn for h in y]
 
 
-def _rod(name: str, start: tuple[float, float, float], end: tuple[float, float, float], radius: float, s: Style) -> cp.Module:
-    """A thin mast or pin, its ends flat."""
+def _rod(name: str, start: tuple[float, float, float], end: tuple[float, float, float], radius: float, s: Style, free: bool = False) -> cp.Module:
+    """A thin mast or pin, its ends flat. ``free``: both ends stand in the open, so the foot is closed too."""
     rod = cs.rod(name, start, end, radius, s)
-    return dataclasses.replace(rod, part=dataclasses.replace(rod.part, mesh=split_hard_corners(rod.part.mesh)))
+    mesh = rod.part.mesh
+    if free:
+        way = np.asarray(end, dtype=float) - np.asarray(start, dtype=float)
+        mesh = Mesh.concatenate([mesh, lathe([(0.0, 0.0), (0.0, radius)], 6, mesh.materials[0]).transformed(basis_from_z(way), start)])
+    return dataclasses.replace(rod, part=dataclasses.replace(rod.part, mesh=split_hard_corners(mesh)))
 
 
 def _disc(name: str, radius: float, y: tuple[float, float], z: float, s: Style, roles: cs.HullRoles) -> cp.Module:
@@ -338,7 +343,7 @@ def _swivel_parts(s: Style, stand: Stand) -> tuple[list[cp.Module], list[cp.Modu
         posts.append(cs.box("yoke", (-outer - 3.0, 1.75 - stand.high, PIN_Z - 5.0), (outer + 3.0, 4.2 - stand.high, PIN_Z + 3.0), s, DARK, skin=cp.SKIN_FITTING))
     for x0, x1 in ((-outer - 2.6, -outer), (-1.3, 1.3), (outer, outer + 2.6)):  # a post outside each gun's tail, and one between the two
         posts.append(cs.box("post", (x0, foot, PIN_Z - 2.2), (x1, 2.6, PIN_Z + 2.2), s, PANEL, skin=cp.SKIN_FITTING))
-    posts.append(_rod("pin", (-outer - 3.2, 0.0, PIN_Z), (outer + 3.2, 0.0, PIN_Z), 1.3, s))
+    posts.append(_rod("pin", (-outer - 3.2, 0.0, PIN_Z), (outer + 3.2, 0.0, PIN_Z), 1.3, s, free=True))
     return posts, [_gun(f"gun_{k}", x, s, SWIVEL_END_M, MAST_M) for k, x in ((1, -0.5 * PAIR_M), (2, 0.5 * PAIR_M))]
 
 

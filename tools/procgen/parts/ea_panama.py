@@ -27,6 +27,7 @@ import numpy as np
 
 from ..core.civilian import LONE, Piece
 from ..core.geometry import Mesh
+from ..core.open_skin import in_sight
 from ..styles import Style
 from . import Anchor, Collision, flat_fill, slabs
 from .ea_shuttle import CHART_LONG_M, CHART_SIDE_M2, CHART_THIN_M, HIDDEN, box_of, drawn, fitting_boxes, piece, recess, reach, soup
@@ -179,7 +180,23 @@ def skin(entry: dict, shell: slabs.Shell, full: bool = False) -> np.ndarray:
     if full:
         return slabs.triangles(shell)
     tris = slabs.flat_sides(slabs.triangles(slabs.lean(shell, LEAN_TOL_M)))
-    return flat_fill.redraw(tris, slabs.facet_charts(tris)[0])
+    tris = flat_fill.redraw(tris, slabs.facet_charts(tris)[0])
+    return _parted(tris) if entry["name"] == "hold" else tris
+
+
+def _parted(tris: np.ndarray) -> np.ndarray:
+    """The hold's skin with the sleeve's inner walls cut at its two end walls: inboard of them they are shut in and left out,
+    outboard they are the inside of the sleeve's open ends, which the eye looks into."""
+    mid = tris.mean(axis=1)
+    inner = slabs.contains(_sleeve(), mid, 0.05) & (np.abs(_normals(tris)[:, 2]) < 0.5)
+    parts = [slabs.cut(tris[inner], 2, lo, hi) for lo, hi in ((-np.inf, FRONT_WALL_Z), (FRONT_WALL_Z, STERN_WALL_Z), (STERN_WALL_Z, np.inf))]
+    return np.concatenate([tris[~inner]] + [part[~new] for part, new in parts])
+
+
+@cache
+def _sleeve() -> slabs.Shell:
+    """The hold's sleeve filled: each slab's largest outline only."""
+    return slabs.Shell(2, tuple(slabs.Slab(s.t0, s.t1, (max(s.outlines, key=_ring_area),)) for s in entry_named("hold")[1].slabs))
 
 
 def cut_pieces(tris: np.ndarray) -> dict[str, tuple[np.ndarray, np.ndarray]]:
@@ -321,8 +338,7 @@ def hidden(entry: dict, tris: np.ndarray) -> np.ndarray:
     if entry["name"] == "hold":
         mid = tris.mean(axis=1)
         sealed = (mid[:, 2] > FRONT_WALL_Z + 0.05) & (mid[:, 2] < STERN_WALL_Z - 0.05)
-        outer = slabs.Shell(2, tuple(slabs.Slab(s.t0, s.t1, (max(s.outlines, key=_ring_area),)) for s in entry_named("hold")[1].slabs))
-        gone |= sealed & slabs.contains(outer, mid, 0.05)
+        gone |= sealed & slabs.contains(_sleeve(), mid, 0.05)
     return gone
 
 
@@ -452,27 +468,45 @@ def anchors_of(name: str) -> dict[str, Anchor]:
     return {}
 
 
-def _thinned(entry: dict, shell: slabs.Shell, full: bool) -> tuple[np.ndarray, np.ndarray]:
-    """A whole shell's drawn triangles, or one side of a cut shell's, and which are faces across the cut."""
+def _thinned(name: str, entry: dict, shell: slabs.Shell, full: bool) -> tuple[np.ndarray, np.ndarray]:
+    """What the piece ``name`` draws of a shell, all of it or one side of a cut one, and which are faces across the cut."""
     tris = skin(entry, shell, full)
+    if entry["name"] in SPLIT:
+        return cut_pieces(tris)["fore" if name.endswith("_fore") else "aft"]
     return tris, np.zeros(len(tris), dtype=bool)
+
+
+@cache
+def _built() -> dict[tuple[str, int], tuple[np.ndarray, np.ndarray]]:
+    """What each piece draws of each of its shells (``_thinned``)."""
+    return {(name, id(entry)): _thinned(name, entry, shell, False) for name, group in members().items() for entry, shell, _, _ in group}
+
+
+@cache
+def _left_out() -> dict[tuple[str, int], np.ndarray]:
+    """For each piece's each shell, the faces the drawn mesh leaves out: those ``hidden`` names that no eye outside sees. A face
+    ``hidden`` takes for buried by its corners and middles can still show between them, or at the hull's open ends."""
+    of = {id(entry): entry for entry, _ in shells()}
+    skins, cuts = zip(*_built().values(), strict=True)
+    hides = [hidden(of[key], tris) if len(tris) else new for (_, key), (tris, new) in _built().items()]
+    new = np.concatenate(cuts)
+    gone = np.concatenate(hides)
+    gone[~new] &= ~in_sight(np.concatenate(skins)[~new], gone[~new])
+    return dict(zip(_built(), np.split(gone, np.cumsum([len(t) for t in skins])[:-1]), strict=True))
 
 
 def assemble(style: Style, full: bool = False) -> list[Piece]:
     """Every piece of the Panama; ``full``: built from the whole table, the skin the thinned build is checked against."""
     out = []
+    left_out = {} if full else _left_out()
     for name, group in members().items():
         batches = []
-        for entry, shell, whole_tris, _ in group:
-            if entry["name"] in SPLIT:
-                side = "fore" if name.endswith("_fore") else "aft"
-                tris, new = cut_pieces(skin(entry, shell, full))[side]
-            else:
-                tris, new = _thinned(entry, shell, full)
+        for entry, shell, _, _ in group:
+            tris, new = _thinned(name, entry, shell, True) if full else _built()[name, id(entry)]
             if not len(tris):
                 continue
             kinds = roles(entry, shell, tris)
-            gone = new.copy() if full else new | hidden(entry, tris)
+            gone = new.copy() if full else new | left_out[name, id(entry)]
             kinds = [HIDDEN + kind if g else kind for kind, g in zip(kinds, gone, strict=True)]
             unseen = gone | shut_in(entry, tris)
             batches.append((tris, kinds, unseen))

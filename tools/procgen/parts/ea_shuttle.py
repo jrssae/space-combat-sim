@@ -45,6 +45,7 @@ HULL_MASS_KG = 478_700.0  # shared out by each shell's measured skin
 CHUNK_CUTS = (11.11, 26.09)  # where the hull breaks into bow, cabin and stern (z)
 CHUNKS = ("bow", "cabin", "stern")
 LEAN_TOL_M = 0.03  # the thinned mesh strays this far from the table at most: under a texel
+LEAN_CROSSED_M = 0.02  # a cheek's pods cross its wall, which opens where either is moved by more
 LEAN_FINE_M, LEAN_SLENDER_M = 0.01, 0.6  # a shell thinner than the second is thinned by the first
 ENGINE_R = 1.22  # each engine panel's plume
 RETRO = (3.06, 0.83, 0.51)  # the braking ports on the nose's face: x (mirrored), z and radius
@@ -320,7 +321,7 @@ def skin(entry: dict, shell: slabs.Shell, full: bool = False) -> np.ndarray:
     if full:
         tris = slabs.triangles(shell)
     else:
-        tris = slabs.flat_sides(slabs.triangles(slabs.lean(shell, LEAN_FINE_M if slender else LEAN_TOL_M)))
+        tris = slabs.flat_sides(slabs.triangles(slabs.lean(shell, LEAN_FINE_M if slender else LEAN_CROSSED_M if entry["name"] == "cheek" else LEAN_TOL_M)))
         tris = flat_fill.redraw(tris, slabs.facet_charts(tris)[0])
     if entry["side"] != "c":
         return tris

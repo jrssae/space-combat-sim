@@ -187,7 +187,7 @@ def drum(spec: RapidSpec, style: Style) -> Mesh:
     turn, round a rotary housing."""
     silver, dark, mach, plate = (style.material(k) for k in ("vane_frame", "recess", "machinery", "spine"))
     rad, depth = spec.drum_radius, 4.4
-    shell = kit.turned([(0.0, rad - 0.25), (0.0, rad), (depth, rad), (depth, 0.0)], plate, segments=spec.drum_slats)
+    shell = kit.turned([(0.36, rad - 0.25), (0.0, rad - 0.25), (0.0, rad), (depth, rad), (depth, 0.0)], plate, segments=spec.drum_slats)  # its rim turns in to the back plate
     back = kit.turned([(0.35, 0.0), (0.35, rad - 0.25), (0.4, rad - 0.25), (0.4, 0.0)], dark, segments=spec.drum_slats)
     slat_list = []
     step = 2.0 * math.pi / spec.drum_slats

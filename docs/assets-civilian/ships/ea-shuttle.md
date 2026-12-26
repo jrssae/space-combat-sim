@@ -109,7 +109,7 @@ against another has its gaps filled before it is measured; 15 shells lying askew
 their own frame. Each stack is checked against its own shell by sections (0.95; the script names the nine below it, 0.89 to
 0.92, and the one shell it measures as a plain prism, a 0.10 m plate).
 
-**The mesh** (`parts/ea_shuttle.py`) builds every stack and thins it (T94, `slabs.lean`: 3 cm, 1 cm on a pipe or a rail under
+**The mesh** (`parts/ea_shuttle.py`) builds every stack and thins it (T94, `slabs.lean`: 3 cm, 2 cm on the cheeks, whose pods cross their walls, 1 cm on a pipe or a rail under
 0.6 m, then each flat side redrawn in as few triangles as its rim asks for): 28 651 triangles of the small craft's 30 000 (the
 whole table is 43 259). Mass (478 700 kg as T57's, shared out by measured skin) and the hit volumes come from the whole table.
 The hull is one shell cut at z 11.11 and 26.09 into the bow, cabin and stern chunks, each closed at its cut. The texel is 4.48 cm

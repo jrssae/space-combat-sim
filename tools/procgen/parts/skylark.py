@@ -30,6 +30,7 @@ import numpy as np
 
 from ..core import coplanar
 from ..core.civilian import CENTRE, LONE, RIGHT, Piece
+from ..core.open_skin import in_sight
 from ..styles import Style
 from . import Anchor, Collision, flat_fill, layouts, slabs
 from .ea_shuttle import charted as shuttle_charted
@@ -65,7 +66,9 @@ LEAN_BY_NAME = {"tank": 0.025, "dumbbell": 0.02, "body": 0.035, "capsule": 0.04,
 # stand off a skin thinned further.
 LEAN_ZONES = {"nacelle": ((40.8, 43.0, 0.045),)}
 HIDDEN_PUSH_M = 0.04
-HOLLOW = ("body", "dorsal_fin")  # shells walled round a shut hollow: their inner walls are never seen, and what stands inside is buried
+FILLED = "dorsal_fin"  # built solid, but weighed as the hollow skin it is measured from: inside and out
+MIDDLE_M = 1e-3  # a half's faces this near the centre plane are the wall between the halves: never drawn
+HOLLOW = ("body",)  # shells walled round a shut hollow: their inner walls are never seen, and what stands inside is buried
 NOSE_Z = 3.6  # the nose's fittings stand ahead of this
 NACELLE_X = 8.5  # the nacelles' fittings stand outboard of this, aft of the body's front
 TANK_X = (3.4, 7.8)  # the side tanks' fittings stand between these, ahead of the body
@@ -427,7 +430,7 @@ def shut_in(entry: dict, tris: np.ndarray, margin: float = BURIED_M, push: float
 
 def hidden(entry: dict, tris: np.ndarray) -> np.ndarray:
     """Faces the drawn mesh leaves out (Q125): buried deeper in another shell than the thinning may move its skin, or lying on
-    another shell turned into it; a hollow shell's own inner walls."""
+    another shell turned into it; a hollow shell's own inner walls. What of these an eye outside still sees is drawn (``_left_out``)."""
     gone = shut_in(entry, tris, LEAN_TOL_M) | shut_in(entry, tris, 0.0, HIDDEN_PUSH_M)
     if entry["name"] in HOLLOW:
         mid = tris.mean(axis=1)
@@ -549,7 +552,8 @@ def members() -> dict[str, list[tuple[dict, slabs.Shell]]]:
 @cache
 def masses() -> dict[str, float]:
     """Each piece's mass (kg; a right piece's is one side's), shared out by measured skin."""
-    area = {name: sum(slabs.skin_area(shell) * (2.0 if entry["side"] == "c" else 1.0) for entry, shell in group) for name, group in members().items()}
+    share = lambda entry: (2.0 if entry["side"] == "c" else 1.0) * (2.0 if entry["name"] == FILLED else 1.0)  # noqa: E731
+    area = {name: sum(slabs.skin_area(shell) * share(entry) for entry, shell in group) for name, group in members().items()}
     total = sum(a * (2.0 if name.endswith("_r") else 1.0) for name, a in area.items())
     return {name: round(HULL_MASS_KG * a / total, 1) for name, a in area.items()}
 
@@ -647,28 +651,71 @@ def banded(tris: np.ndarray, planes: Sequence[float], axis: int = 2) -> np.ndarr
     return flat_fill.redraw(tris, chart)
 
 
+def as_built(entry: dict, shell: slabs.Shell, full: bool) -> np.ndarray:
+    """A shell's triangles as its piece holds them: thinned, split where the paint changes, its needles closed up."""
+    tris = skin(entry, shell, full)
+    if entry["name"] in BANDED:
+        tris = banded(tris, BANDED[entry["name"]])
+    if entry["name"] == "body" and not full:
+        # The olive patches' edges along the ridge: only the upper skin wears them.
+        up = tris[:, :, 1].mean(axis=1) > CAPSULE_AXIS[1]
+        tris = np.concatenate([tris[~up], banded(tris[up], (-FLANK_X[1], -FLANK_X[0], *FLANK_X), axis=0)])
+    if not full and entry["side"] == "c":
+        half = welded(tris[tris[:, :, 0].mean(axis=1) > 0.0])  # one half closed up and mirrored, so both stay alike
+        tris = np.concatenate([half, (half * MIRROR)[:, ::-1]])
+    elif not full:
+        tris = welded(tris)
+    return tris
+
+
+@cache
+def _built() -> dict[int, np.ndarray]:
+    """Every shell's drawn skin (``as_built``)."""
+    return {id(entry): as_built(entry, shell, False) for entry, shell in shells()}
+
+
+def _beside(tris: np.ndarray, faces: np.ndarray, shell: np.ndarray) -> np.ndarray:
+    """The faces that share a corner with one of ``faces`` on the same shell: drawn with it, so a patch seen inside the hull hangs on
+    to the skin round it."""
+    corner = np.column_stack([np.repeat(shell, 3), np.round(tris.reshape(-1, 3) * 1000.0).astype(np.int64)])
+    _, index = np.unique(corner, axis=0, return_inverse=True)
+    index = index.reshape(-1, 3)
+    held = np.zeros(int(index.max()) + 1, dtype=bool)
+    held[index[faces]] = True
+    return held[index].any(axis=1)
+
+
+@cache
+def _left_out() -> dict[int, np.ndarray]:
+    """For each shell, the faces the drawn mesh leaves out: those ``hidden`` names that no eye outside sees. The body is
+    hollow but open aft, and a face taken for buried by its corners and middles can show through its end."""
+    skins = list(_built().values())
+    gone = np.concatenate([hidden(entry, tris) for (entry, _), tris in zip(shells(), skins, strict=True)])
+    count = np.array([len(tris) for tris in skins])
+    paired = np.repeat([entry["side"] == "r" for entry, _ in shells()], count)
+    tris = np.concatenate(skins)
+    between = np.repeat([entry["side"] == "c" for entry, _ in shells()], count) & (np.abs(tris[:, :, 0]).max(axis=1) < MIDDLE_M)
+    tris[between] = tris[between][:, :1]  # shrunk to nothing: they neither show nor stand in the way
+    seen = in_sight(np.concatenate([tris, (tris[paired] * MIRROR)[:, ::-1]]), np.concatenate([gone, gone[paired]]))
+    shown = gone & seen[: len(tris)]
+    shown[paired] |= gone[paired] & seen[len(tris) :]
+    gone &= ~(shown | _beside(tris, shown, np.repeat(np.arange(len(count)), count)))
+    gone |= between
+    return {id(entry): part for (entry, _), part in zip(shells(), np.split(gone, np.cumsum(count)[:-1]), strict=True)}
+
+
 def assemble(style: Style, full: bool = False) -> list[Piece]:
     """Every centre, lone and right piece of the Skylark (the pipeline mirrors the right ones); ``full``: built from the whole table,
     the skin the thinned build is checked against."""
     out = []
+    left_out = {} if full else _left_out()
     for name, group in members().items():
         _, chunk, side = placing(group[0][0])
         batches = []
         for entry, shell in group:
-            tris = skin(entry, shell, full)
-            if entry["name"] in BANDED:
-                tris = banded(tris, BANDED[entry["name"]])
-            if entry["name"] == "body" and not full:
-                # The olive patches' edges along the ridge: only the upper skin wears them.
-                up = tris[:, :, 1].mean(axis=1) > CAPSULE_AXIS[1]
-                tris = np.concatenate([tris[~up], banded(tris[up], (-FLANK_X[1], -FLANK_X[0], *FLANK_X), axis=0)])
-            if not full and entry["side"] == "c":
-                half = welded(tris[tris[:, :, 0].mean(axis=1) > 0.0])  # one half closed up and mirrored, so both stay alike
-                tris = np.concatenate([half, (half * MIRROR)[:, ::-1]])
-            elif not full:
-                tris = welded(tris)
+            tris = as_built(entry, shell, True) if full else _built()[id(entry)]
             kinds = roles(entry, shell, tris)
-            gone = np.zeros(len(tris), dtype=bool) if full else hidden(entry, tris)
+            gone = np.zeros(len(tris), dtype=bool) if full else left_out[id(entry)]
             kinds = [HIDDEN + kind if g else kind for kind, g in zip(kinds, gone, strict=True)]
             unseen = gone | shut_in(entry, tris)
             glow = np.array([kind.endswith(GLOW) for kind in kinds])

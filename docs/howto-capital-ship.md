@@ -1,8 +1,7 @@
 # How to build a capital ship
 
-The recipe for building or rebuilding a capital ship (M10-T99, the capital-ship recipe; Q117). Read it before any
-geometry, then read the example files it names. Every rule below says why, most often with what it cost on the Omega
-(M10-T68: 9 patch rounds, 5 skin passes). **Update this file in the same commit as any change to the capital
+The recipe for building or rebuilding a capital ship (Q117). Read it before any geometry, then read the example files it
+names. Every rule says why, most often with what it cost on the Omega (9 patch rounds, 5 skin passes). **Update this file in the same commit as any change to the capital
 pipeline.**
 
 **Scope (Q123): every big hull.** Warships, stations (Babylon 5 and others) and big civilian liners such as the Asimov.
@@ -33,7 +32,7 @@ paths, tables and exemptions in a thin script (the Omega's `tools/refview/omega_
    model's own guns, none on a marking or doubled; every moving part keeps all its geometry; and guns that turn have their
    arc, their model and their clearances (section 5, "Guns that turn").
 9. Builder stops before committing; independent review; one sheet to the maintainer (section 9).
-10. Final flicker pass on every LOD, fixed to 0 (section 10).
+10. Final flicker pass and open skin check on every LOD, fixed to 0 (section 10).
 11. Add the ship to free flight and fly it there (section 11).
 12. Every part's sound chosen, recorded and approved by A/B listening (section 12).
 13. Commit from a `--staged` copy, catalogue page regenerated, CI green; then refresh the play copy: copy the reviewed build
@@ -158,8 +157,7 @@ The spec holds, per region (bow, command section, spine, drum, engines and so on
 - **Stay in the class budget** (`tools/procgen/core/budgets.py`, `CLASS_BUDGETS`): a capital may draw **100 000** triangles. LOD0 counts the drawn mesh only; break-up
   chunks are excluded. **Ask the maintainer for more** when the hull needs it and say why: organic hulls (the Vorlons', the
   Shadows') are likely, since their skins are curved everywhere. Why: the GPU test behind the budgets drew twice their
-  triangles in under 3 ms (`docs/assets-capital.md`, "Class budgets"); texture memory binds first. Over budget, paint the finest detail first and keep big structure as geometry
-  (the drum's cross-bracing went first on the Omega).
+  triangles in under 3 ms (`docs/assets-capital.md`, "Class budgets"); texture memory binds first. Over budget, paint the finest detail first and keep big structure as geometry.
 - **Spend triangles where curvature shows.** Dishes, domes, drums, cylinders, rims and round silhouette edges get enough
   sides to read round at the closest view the hull is seen from (a 40-sided dish, smooth-shaded, not a 12-sided measured
   one); flat panels, boxes and plates stay lean. A reduction pass takes triangles from flat and hidden faces first, never
@@ -287,6 +285,7 @@ the clearances to sweep and the tests are in `docs/architecture/capital-ships/tu
 | One hull | the drawn hull is one piece, every part within 5 cm of the rest | `hull_gates.one_hull` (`tools/procgen/core/floating.py`) |
 | Bleed-through | pieces 60 to 99.5 % buried in another part; smooth shading across hard corners | `hull_gates.bleed_scan` (`tools/procgen/core/bleed.py`) |
 | Flicker | faces of different pieces within 2 cm, parallel and overlapping, per level of detail | `hull_gates.flicker_scan` (`tools/procgen/core/coplanar.py`) |
+| Open skin | from 66 directions, the nearest face is turned to the eye: no panel seen through from behind | `hull_gates.see_through`, `python3 -m tools.procgen.core.open_skin <id>` |
 
 A hull's thin script loads its spec, reference, piece labels and built tables, then calls `hull_score.score_regions` (the
 Omega's: `python3 -m tools.refview.omega_score`, usage in its header).
@@ -374,6 +373,11 @@ The last step before the maintainer's final look: run `hull_gates.flicker_scan` 
 and report the counts at 0. Keep a guard test (`test_ea_hyperion_flicker.py`). Run it even if an earlier round passed:
 later fixes bring overlaps back.
 
+**Then the open skin check (required):** `python3 -m tools.procgen.core.open_skin <id>` on the built asset must list no place, near
+or far (there, none two pixels wide from where it comes in). The game draws one side of a face, so an overhang without an underside is
+seen through. A generator that leaves out faces shut inside asks `open_skin.in_sight` which of them an eye outside still sees
+(`_left_out` in `tools/procgen/parts/skylark.py`), never a face's middle or corners. The check's test (`tools/procgen/tests/test_open_skin.py`) names the hulls with places still open.
+
 ## 11. Free flight add-and-test
 
 The maintainer wants every new ship test-flown in free flight (Q116, Q117). Stations are never in the flyable list; say so
@@ -393,7 +397,6 @@ these requirements (Q123):
   their arc ([§22.18](architecture/capital-ships/flown-capital.md)).
 - **Fighter wings:** not offered yet (Q195).
 - **Respawn and swap:** it comes back as this hull; `Change ship` swaps it in place and back.
-- `changeship <type>` and `state ship_choice` do the same from the console for a capture.
 
 How a flown capital is built: `docs/architecture/capital-ships/flown-capital.md`. `test_flown_capital` and
 `test_free_flight_all_ships` walk the list, so a new hull is covered once it is in it.
@@ -411,21 +414,16 @@ As the fighter recipe, section 2 step 12; it lists a capital's slots too.
   capital and its digest and parity tests in the staged copy. Why: Omega edits to shared code turned other hulls' tests red on CI.
 - **A geometry change moves gameplay tests.** Rerun `test_capital_beams.gd`, `test_capital_far_fire.gd`, the balance fights
   and the parity recordings `tests/fixtures/parity/beam_landing.json` and `blast_landing.json`; re-record those only with
-  `SCS_RECORD_FIXTURES=1` and say why in the commit (`tests/fixtures/parity/README.md`). Why: the Omega rebuild broke
-  `test_capital_beams` (a beam hit the new spine) and `test_capital_far_fire` (0.35 against 0.5 to 2.5).
+  `SCS_RECORD_FIXTURES=1` and say why in the commit (`tests/fixtures/parity/README.md`). Why: the Omega rebuild broke both tests.
 - **Regenerate `docs/catalogue/ships.md`** after any change to the catalogue entry, the `.tres` or the generator
-  (`scripts/gen_ship_catalog.sh` in the staged copy, then copy the page back). Why: a stale page turned four CI runs red.
+  (`scripts/gen_ship_catalog.sh` in the staged copy, then copy the page back).
 - **Locks and mute:** wrap Godot and asset builds in `scripts/godot_lock.sh` with `SCS_LOCK_LABEL`; add `--audio-driver
-  Dummy` to windowed runs. Builds of every asset hold the write lock for many minutes; plan test runs around it.
-- **Stage only your hunks** in shared files, build a private index from HEAD right before committing, and check that `git
-  diff --stat` of your commit lists only your files. Why: commits in the shared checkout have swept in, and reverted, other
-  agents' work.
-- **Never amend, rebase or rewrite a commit;** fix with a new one.
+  Dummy` to windowed runs.
+- **Stage only your hunks** in shared files, from a private index built from HEAD right before committing. Why: commits in the shared
+  checkout have swept in, and reverted, other agents' work.
 - **Native changes:** use `--build-native` in the staged copy, and rebuild `bin/libscs_native.so` in the main checkout after
   the push (`scripts/build_native.sh`), since the maintainer plays there.
-- **CI green:** the maintainer gets an email for every red run. The overseer pushes, waits with `scripts/ci_wait.sh <commit>`
-  and holds further pushes while CI is red.
-- Commit subjects start with the task id. Do not push unless asked.
+- **CI green:** the overseer pushes, waits with `scripts/ci_wait.sh <commit>`, and holds further pushes while CI is red.
 - **Refresh the play copy after the commit.** A scratch copy builds the hull for its review and tests only; the maintainer
   plays the main checkout, whose `assets/generated/` keeps the old build until it is replaced there.
   1. **Keep the approved scratch copy until after the commit.**
@@ -437,8 +435,7 @@ As the fighter recipe, section 2 step 12; it lists a capital's slots too.
      `references/screenshots/<task> .../showcase/`.
   5. Only then `--clean` the scratch copy.
 
-  Why: a copy is fast and byte for byte what was reviewed. T68's rounds were built only in scratch copies, so the showcase still
-  showed the old Omega.
+  Why: a copy is fast and byte for byte what was reviewed.
 
 ## 14. Completion only with the maintainer's OK
 

@@ -131,7 +131,7 @@ def pipe(points: Sequence[Sequence[float]], radius: float, material: Material, s
         side = unit(side if np.linalg.norm(side) > 1e-6 else np.cross(t, [1.0, 0.0, 0.0]))
         hint = np.cross(side, t)
         angles = np.arange(segments) * (2.0 * math.pi / segments)
-        rings.append(at + radius * (np.outer(np.cos(angles), side) + np.outer(np.sin(angles), hint)))
+        rings.append(at + radius * (np.outer(np.cos(angles), side) - np.outer(np.sin(angles), hint)))  # anticlockwise about the way it runs: its skin looks out
     return loft(rings, material)
 
 

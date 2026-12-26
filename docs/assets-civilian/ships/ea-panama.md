@@ -80,9 +80,11 @@ in the reference, a loose part in the game: its part inside the socket is grown 
 rail reads 0.938 against its own shell.
 
 **The mesh** (`parts/ea_panama.py`) builds every stack, thins it (T94: 1 cm) and redraws each flat side; faces shut inside another
-shell (the fore body inside the sleeve, the sleeve's inner walls between its end walls) are left out of the drawn mesh (Q125).
-9 944 triangles drawn of the cruiser's 60 000 (16 516 for the whole table). Texel 4.5 cm on the 4 096 px atlas (T51: 3.5 cm, with
-faces sharing texels), atlas fill 0.68. Mass (828 400.8 kg, T71's) is shared out by measured skin. The hit volumes: the hold and the
+shell (the fore body inside the sleeve, the sleeve's inner walls between its end walls) are left out of the drawn mesh (Q125). The
+sleeve's inner walls are cut at the end walls, and a hidden face any eye outside still catches is drawn (`core/open_skin.in_sight`): from
+below, no panel is seen through.
+10 178 triangles drawn of the cruiser's 60 000 (16 516 for the whole table). Texel 4.6 cm on the 4 096 px atlas (T51: 3.5 cm, with
+faces sharing texels), atlas fill 0.67. Mass (828 400.8 kg, T71's) is shared out by measured skin. The hit volumes: the hold and the
 fore body in runs and strips that step down to starboard, the spine in runs, a capsule round each bell and a box round its mouth,
 boxes round the rest; 90 against 49. The six lamp posts (T51's aerials, 17 cm thick) have none, as in T51, so the hull still fits
 Babylon 5's bay lying level (Q122). 19 pieces in T51's four chunks (`bow`, `hold_fore`, `hold_aft`, `stern`); the posts are

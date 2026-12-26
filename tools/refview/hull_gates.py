@@ -4,6 +4,7 @@ Each takes plain triangles or ``Mesh`` parts, so any capital, station or liner c
   * one hull: no group of parts stands off the rest (``core/floating``);
   * bleed-through: pieces mostly buried in another part, and smooth shading across hard corners (``core/bleed``);
   * flicker: same-facing faces of different pieces within 2 cm, per level of detail (``core/coplanar``);
+  * open skin: from no direction does the eye look through the back of a panel (``core/open_skin``);
   * a sliced hull's sections: neighbours' cut planes agree, no section too long to switch detail on its own, no flicker across
     a cut plane (Babylon 5's sections, M7-T19), none of the walls that hide a joint standing in the open;
   * the skin: metres a texel per region of the atlas, and the detail tile's contrast falling as its features grow;
@@ -20,7 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tools.procgen.core import bleed, coplanar, floating
+from tools.procgen.core import bleed, coplanar, floating, open_skin
 from tools.procgen.core import sections as cut_sections
 from tools.procgen.core.geometry import Mesh
 
@@ -59,6 +60,13 @@ def flicker_scan(levels: Mapping[str, Sequence[tuple[str, Mesh]]]) -> dict[str, 
     """The flicker hits on each level of detail (``LOD0``, ``LOD1``, ``far``: whatever the caller has), each part split into its
     pieces. The final pass wants every list empty (section 10)."""
     return {level: coplanar.flicker_hits(parts, pieces=True) for level, parts in levels.items()}
+
+
+def see_through(parts: Iterable[np.ndarray]) -> list[open_skin.Place]:
+    """Where the eye looks through the hull, largest first: the nearest face is turned away from it, and the game does not draw a
+    face's back (an overhang without an underside, a hollow whose inner walls were left out). Empty for a closed hull. A built
+    asset's near and far mesh with its halls and turning pieces: ``python3 -m tools.procgen.core.open_skin <id>``."""
+    return open_skin.open_places(np.concatenate(list(parts)))
 
 
 def section_joins(sections: Sequence[Mapping], tol_m: float = JOIN_TOLERANCE_M) -> list[str]:

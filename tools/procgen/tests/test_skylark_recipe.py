@@ -239,6 +239,13 @@ class SkylarkRecipeTests(unittest.TestCase):
         self.assertEqual(hull_gates.flicker_scan({"LOD0": drawn})["LOD0"], [])
         self.assertEqual(hull_gates.bleed_scan(drawn), [])
 
+    def test_no_panel_is_seen_through_from_behind(self) -> None:
+        """Every overhang has its underside: whichever way the eye looks, the nearest face of the drawn hull is turned to it."""
+        from tools.refview import hull_gates
+
+        meshes = [sp.drawn(p.part.mesh) for p in cv.with_twins(self.pieces)]
+        self.assertEqual([str(place) for place in hull_gates.see_through(m.vertices[m.faces] for m in meshes)], [])
+
 
 if __name__ == "__main__":
     unittest.main()

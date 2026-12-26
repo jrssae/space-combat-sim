@@ -53,17 +53,19 @@ mirrored pair, 22 lone), 770 slabs, 18 407 corners:
 - round shells (the drum, cone, collar) are read ray by ray about their axis, the nacelles cut into body, intake and pods;
 - left out: a flat disc on the port intake's floor and the pods' end caps, which have no solid to read;
 - the capsule, the bridge and a few nose and spine fittings are built where they sit (lone): the bridge's slot keeps the capsule
-  from halving, and the fittings stand up to 3 cm off the centre plane. One small bar on the port pylon has its starboard copy
+  from halving, and the fittings stand up to 3 cm off the centre plane. The dorsal fin is built solid: its reference is a skin 5 cm thick round a
+  hollow nothing looks into. One small bar on the port pylon has its starboard copy
   fused into the outer claw, so it is measured from port and built as a pair.
 
 **The mesh** (`parts/skylark.py`) builds every stack, thins it (T94: 3 cm; the side tanks 2.5 cm and dumbbells 2 cm, the body 3.5 cm, the capsule 4 cm, the
 dorsal fin 6 cm, the nacelles and intakes 8 cm but 4.5 cm under the pods; as far as each part's cuts and volume allow), closes up
-every edge under 2 cm the thinning leaves (`welded`) and redraws each flat side; faces shut inside another shell (inside the hollow body and dorsal fin, under the collar and tanks) are left out of the
-drawn mesh (Q125). The bands are cut into the capsule and tanks at their painted edges, and the olive patches' edges into the body's upper skin
+every edge under 2 cm the thinning leaves (`welded`) and redraws each flat side; faces shut inside another shell (inside the hollow body, under the collar and tanks) are left out of the
+drawn mesh (Q125), but one any eye outside still catches, up the open tail cone or into the body's open stern, is drawn with
+its neighbors (`core/open_skin.in_sight`): from below, no panel is seen through. The bands are cut into the capsule and tanks at their painted edges, and the olive patches' edges into the body's upper skin
 (painted face by face, the long faces broke them into a sawtooth). Two nose struts lie face to face on their
-vanes and are set 3 cm apart (`coplanar.separate_pieces`). 23 121 triangles of the small craft's 30 000 (29 605 before the
-reduction pass). Texel 4.4 cm on the 2 048
-px atlas, fill 0.68: each shell is charted the cheapest of four ways (by its flat sides, by 26 or 6 directions, or unrolled about
+vanes and are set 3 cm apart (`coplanar.separate_pieces`). 23 465 triangles of the small craft's 30 000 (29 605 before the
+reduction pass). Texel 4.5 cm on the 2 048
+px atlas, fill 0.66: each shell is charted the cheapest of four ways (by its flat sides, by 26 or 6 directions, or unrolled about
 its axis). Mass (1 771 t, T13's) is shared out by measured skin. Hit volumes: a capsule round the capsule's barrel with boxes for
 its neck and spine, the body in five bands across its diamond, a capsule along each nacelle with a box at each end, boxes round
 the rest; 139 against 44. The turret seat is 3 cm above the lowest hull under the base's rim: (0, 2.724, 37.5).
@@ -120,7 +122,7 @@ Sheets: `references/screenshots/M10-T97 civilian rebuild/skylark_transport/`.
 
 | Hull | Length | Triangles | Texel | Atlas fill | Turret triangles |
 |---|---:|---:|---:|---:|---:|
-| `skylark_transport` | 60 m | 23 121 | 4.4 cm | 0.68 | 1 012 (at two thirds; M10-T97's rebuild) |
+| `skylark_transport` | 60 m | 23 465 | 4.5 cm | 0.66 | 1 012 (at two thirds; M10-T97's rebuild) |
 
 Per-hull test caps: 30,000 triangles; 6 cm maximum texel.
 
