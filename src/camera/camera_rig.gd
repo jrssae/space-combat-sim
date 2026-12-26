@@ -78,6 +78,7 @@ var _distance_m: float = 0.0
 var _look: CameraLook = CameraLook.new()
 ## Free look under an autopilot (M10-T110).
 var autopilot_look: AutopilotLook = AutopilotLook.new()
+var _aside: CameraAside = CameraAside.new()
 var _shown_yaw: float = 0.0
 var _shown_pitch: float = 0.0
 var _target: Node3D = null
@@ -182,6 +183,7 @@ func setup(target: Node3D, cockpit_anchor: Node3D, chase_offset_local: Vector3, 
 	_target = target
 	_set_interior_visible = set_interior_visible
 	_chase_offset = chase_offset_local
+	_aside.reset()
 	_apply_chase_distance()
 
 	if _remote != null and is_instance_valid(_remote):
@@ -258,6 +260,11 @@ func hold_look(yaw: float, pitch: float) -> void:
 
 func free_look() -> void:
 	_look_held = false
+
+
+## Swings the chase view to the ship's side, or back behind it (`CameraAside`); `hurried` when the pilot wants the view.
+func set_aside(on: bool, hurried: bool = false) -> void:
+	_aside.turn(on and not _look_held, hurried)
 
 
 ## The look angles the view is easing toward, degrees (yaw right, pitch up).
@@ -530,15 +537,17 @@ func _ease_shown_look(delta: float) -> void:
 	var k: float = 1.0 - exp(-SHOWN_LOOK_RATE_PER_S * maxf(delta, 0.0))
 	_shown_yaw = _look.yaw_toward(_shown_yaw, _look.yaw_deg, k)
 	_shown_pitch = lerpf(_shown_pitch, _look.pitch_deg, k)
+	_aside.step(delta)
 
 
 func _shown_basis() -> Basis:
 	return Basis(Vector3.UP, -deg_to_rad(_shown_yaw)) * Basis(Vector3.RIGHT, deg_to_rad(_shown_pitch))
 
 
-# The chase camera orbits the ship by the look angles; the cockpit camera turns in place (`_process`).
+# The chase camera orbits the ship by the look angles and the swing aside; the cockpit camera turns in place (`_process`).
 func _chase_look_basis() -> Basis:
-	return _shown_basis()
+	var aside: Vector2 = _aside.angles()
+	return Basis(Vector3.UP, -deg_to_rad(_shown_yaw + aside.x)) * Basis(Vector3.RIGHT, deg_to_rad(_shown_pitch + aside.y))
 
 
 # Only the camera that should be current is made so: clearing the other would let Godot pick a replacement.

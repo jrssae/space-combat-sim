@@ -161,7 +161,9 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
     Fighters farther off fly on and are still its own; lost ones grow again, one in five minutes, and its rows count them. There is no drive, so it may fade again at once.
   - A respawn ends it at any moment. For a mission: the signals `went_through` and `came_back`. Console: `shipcmd fade out|stay`, `own_ship.fade`.
 - **The hold** of the mining transport ([§22.31](posed-parts.md)). HOLD is one press: open it, or close it. Fire does the same, one press
-  each way, and the HUD names it (`OwnShipOrders.hold_prompt`) while the ship lies still or the hold is open. It opens once the ship lies still, no fight is on and no craft
+  each way, and the HUD names it (`OwnShipOrders.hold_prompt`) while the ship lies still or the hold is open.
+  While the hold moves the chase camera swings to the ship's port side (`HoldView`, `CameraAside`), 3 s each way, and stands behind the ship again once it
+  stops. The pilot who steers, looks round or presses the view button has the view back at once, until the hold moves again. It opens once the ship lies still, no fight is on and no craft
   docks, and the ship cannot fly or jump until it is shut again. Console: `shipcmd hold open|close`, `own_ship.hold`.
 - **On the HUD** (`CapitalStatus`), in the wing roster's place at the top left: TURRETS with a bar of what still works, the order, and how many of
   those working hold a target (at will, ENGAGED) or the selected one (on my target, BEARING), named MAIN WEAPON and just ENGAGED or not where they are one gun (`TurretOrders.one_weapon`: the Xill); INTERCEPTORS with its bar and ON;

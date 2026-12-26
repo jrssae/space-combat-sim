@@ -8,6 +8,8 @@ extends RefCounted
 var control_lock: ControlLock = ControlLock.new()
 ## The player's trigger over the turrets of a turreted hull.
 var turret_focus: TurretFocus = TurretFocus.new()
+## The view of a mining ship's hold while it moves.
+var hold_view: HoldView = HoldView.new()
 
 var _services: GameServices
 var _respawn: Callable
@@ -77,6 +79,7 @@ func step(delta: float) -> void:
 		return
 	if services.comms.is_open():
 		services.comms.step(adapter.sample_radial(input_source, delta))
+		hold_view.step(camera_rig, services.own_ship.flown() if services.player_alive else null, PilotCommand.new())  # the menu's stick steers nothing
 		return
 	# On a target that offers an interaction (a gate within reach, a station bay) a long hold of X runs it.
 	# A mission's opening is skipped the same way, with a hold of X.
@@ -121,6 +124,8 @@ func step(delta: float) -> void:
 		autopilot = services.cargo_bay.step_player(delta)  # or backs a cargo vessel in at the cargo bay
 	if autopilot == null and not tree.paused:
 		autopilot = services.launches.step_player(delta)  # a launched fighter's engines light as it clears the arm
+	if not tree.paused:
+		hold_view.step(camera_rig, services.own_ship.flown() if services.player_alive else null, pc)
 	if autopilot != null:
 		pc.flight = autopilot
 	_apply_debug_holds(pc, delta)

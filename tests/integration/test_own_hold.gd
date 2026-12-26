@@ -161,3 +161,48 @@ func test_the_console_does_the_same_and_only_for_a_hull_with_a_hold() -> void:
 	assert_false(_exec("shipcmd hold open").ok)
 	assert_eq(main._build_hud_input().ack_line, "HOLD: THIS SHIP HAS NONE TO OPEN")
 	assert_eq(str(DebugConsole.registry.read("own_ship.hold")["value"]), "none")
+
+
+# Where the drawn camera stands round the ship: 0 behind it, 90 at its side, degrees.
+func _camera_bearing() -> float:
+	var at: Vector3 = main.ship.flown_body().global_transform.affine_inverse() * main.camera_rig.chase_camera.global_position
+	return rad_to_deg(atan2(at.x, at.z))
+
+
+func test_the_camera_shows_the_hold_only_while_it_moves() -> void:
+	assert_almost_eq(_camera_bearing(), 0.0, 1.0)
+	await _press_fire()
+	await _fly(6.0, func() -> bool: return false)
+	assert_almost_eq(absf(_camera_bearing()), 90.0, 2.0, "at the ship's side")
+	assert_true(await _fly(90.0, func() -> bool: return cap.poses.is_settled()))
+	await _fly(5.0, func() -> bool: return false)
+	assert_almost_eq(_camera_bearing(), 0.0, 1.0, "behind it again, the hold open")
+	await _press_fire()
+	await _fly(6.0, func() -> bool: return false)
+	assert_almost_eq(absf(_camera_bearing()), 90.0, 2.0, "and so while it shuts")
+
+
+func test_the_swing_has_no_jump() -> void:
+	await _press_fire()
+	var last: float = _camera_bearing()
+	var widest: float = 0.0
+	for i: int in 240:
+		await get_tree().process_frame
+		widest = maxf(widest, absf(wrapf(_camera_bearing() - last, -180.0, 180.0)))
+		last = _camera_bearing()
+	assert_gt(absf(last), 80.0)
+	assert_lt(widest, 8.0, "degrees between two frames")
+
+
+func test_the_pilot_who_steers_or_looks_round_has_the_view_back() -> void:
+	for take: StringName in [InputAdapter.YAW_RIGHT, InputAdapter.CAMERA_LOOK, InputAdapter.TOGGLE_CAMERA]:
+		await _press_fire()
+		await _fly(5.0, func() -> bool: return false)
+		assert_almost_eq(absf(_camera_bearing()), 90.0, 2.0)
+		source.hold(take)
+		await _ticks(5)
+		source.release(take)
+		await _fly(2.5, func() -> bool: return false)
+		assert_almost_eq(_camera_bearing(), 0.0, 3.0, "behind the ship at once: %s" % take)
+		assert_false(cap.poses.is_settled(), "though the hold still moves")
+		assert_true(await _fly(90.0, func() -> bool: return cap.poses.is_settled()))
