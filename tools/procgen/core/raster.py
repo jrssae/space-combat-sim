@@ -392,4 +392,28 @@ def dilate(buffers: AtlasBuffers, passes: int) -> None:
             buffers.filled |= take
 
 
-__all__ = ["AtlasBuffers", "continued_in_plane", "dilate", "flat_outlines", "rasterize", "sharp_edges"]
+def fill_gutters(image: np.ndarray, mask: np.ndarray) -> np.ndarray:
+    """``image`` (8 bits) with every pixel outside ``mask`` taken from the nearest scale at which the covered ones reach it: a far
+    hull's small mipmaps then mix a chart with colors like its own, not with the hull's mean (a dark bar would come out light)."""
+    h, w = mask.shape
+    if not mask.any() or mask.all():
+        return image
+    if min(h, w) <= 1:
+        out = image.copy()
+        out[~mask] = np.rint(image[mask].mean(axis=0))
+        return out
+    padded = ((0, h % 2), (0, w % 2))
+    weight = np.pad(mask, padded).astype(np.float32)
+    values = np.pad(image, (*padded, (0, 0))).astype(np.float32) * weight[..., None]
+    blocks = (weight.shape[0] // 2, 2, weight.shape[1] // 2, 2)
+    count = weight.reshape(blocks).sum(axis=(1, 3))
+    mean = values.reshape(*blocks, image.shape[2]).sum(axis=(1, 3)) / np.maximum(count, 1.0)[..., None]
+    del values, weight
+    coarse = fill_gutters(np.rint(mean).astype(np.uint8), count > 0.0)
+    rows, columns = np.nonzero(~mask)
+    out = image.copy()
+    out[rows, columns] = coarse[rows // 2, columns // 2]
+    return out
+
+
+__all__ = ["AtlasBuffers", "continued_in_plane", "dilate", "fill_gutters", "flat_outlines", "rasterize", "sharp_edges"]

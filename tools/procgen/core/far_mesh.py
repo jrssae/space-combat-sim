@@ -40,7 +40,7 @@ from .glb import GlbPrimitive, read_glb, write_glb
 from .image import read_png, write_png
 from .isosurface import extract
 from .open_skin import seen_behind, without_backs
-from .raster import dilate, rasterize
+from .raster import dilate, fill_gutters, rasterize
 from .textured_mesh import DRIVE_SURFACE, MAP_KEYS, import_sidecar
 from .uv_atlas import Chart, Packed, charts_of, pack
 
@@ -662,7 +662,6 @@ def paint_far(out_dir: Path, entry: Mapping[str, Any], shape: Shape, from_m: flo
     if care.marks is not None:
         baked = far_marks.paint(baked, at, facing, packed.texel_m, 2.0 * shape.cell_m, *care.marks, out_dir, float(opaque.get("emissive_strength", 1.0)) or 1.0)
     mean_albedo = baked["albedo"].mean(axis=0)
-
     stem = far_name(Path(str(entry["file"])).stem, suffix)
     files: list[Path] = []
     maps: dict[str, np.ndarray] = {}
@@ -671,7 +670,8 @@ def paint_far(out_dir: Path, entry: Mapping[str, Any], shape: Shape, from_m: flo
         fill = mean_albedo if key == "albedo" else baked[key].mean(axis=0)
         image[:] = _encoded(fill[None, :]) if key in SRGB_KEYS else np.clip(np.rint(fill * 255.0), 0, 255).astype(np.uint8)
         image[texels] = _encoded(baked[key]) if key in SRGB_KEYS else np.clip(np.rint(baked[key] * 255.0), 0, 255).astype(np.uint8)
-        maps[key] = image.reshape(atlas_px, atlas_px, 3)
+        image = image.reshape(atlas_px, atlas_px, 3)
+        maps[key] = image if key == "emissive" else fill_gutters(image, buffers.filled)
     if far_stripe.striped(entry):
         maps["albedo"] = far_stripe.with_mask(maps["albedo"], texels, baked[far_stripe.STRIPE_MASK])
     maps["normal"] = np.broadcast_to(np.array(FLAT_NORMAL, dtype=np.uint8), (16, 16, 3)).copy()

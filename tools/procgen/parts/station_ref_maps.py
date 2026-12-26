@@ -26,6 +26,7 @@ import numpy as np
 
 from ..core.color import linear_to_srgb, srgb_to_linear
 from ..core.fbx import FbxMesh
+from ..core.raster import fill_gutters
 
 FLAT_NORMAL = (128, 128, 255)
 FLAT_PX = 16
@@ -183,29 +184,6 @@ def covered(uv01: np.ndarray, size: tuple[int, int]) -> np.ndarray:
     for corners in (uv01 * size - 0.5).reshape(-1, 6).tolist():
         draw.polygon(corners, fill=1)
     return np.asarray(mask)
-
-
-def fill_gutters(image: np.ndarray, mask: np.ndarray) -> np.ndarray:
-    """``image`` (8 bits) with every pixel outside ``mask`` taken from the nearest scale at which the covered ones reach it."""
-    h, w = mask.shape
-    if not mask.any() or mask.all():
-        return image
-    if min(h, w) <= 1:
-        out = image.copy()
-        out[~mask] = np.rint(image[mask].mean(axis=0))
-        return out
-    padded = ((0, h % 2), (0, w % 2))
-    weight = np.pad(mask, padded).astype(np.float32)
-    values = np.pad(image, (*padded, (0, 0))).astype(np.float32) * weight[..., None]
-    blocks = (weight.shape[0] // 2, 2, weight.shape[1] // 2, 2)
-    count = weight.reshape(blocks).sum(axis=(1, 3))
-    mean = values.reshape(*blocks, image.shape[2]).sum(axis=(1, 3)) / np.maximum(count, 1.0)[..., None]
-    del values, weight
-    coarse = fill_gutters(np.rint(mean).astype(np.uint8), count > 0.0)
-    rows, columns = np.nonzero(~mask)
-    out = image.copy()
-    out[rows, columns] = coarse[rows // 2, columns // 2]
-    return out
 
 
 def _picture(path: Path, size: tuple[int, int], mode: str) -> np.ndarray:

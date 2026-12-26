@@ -41,7 +41,9 @@ scripts/look_sheet.sh, look_sheet.gd  the look sheet: every shot and the compose
   the texels it touches; a triangle smaller than a texel marks the one under its centroid) and interpolates the world position and the
   part's smooth vertex normal, keeping the part, material and chart ids and the distance to the nearest sharp edge (creases over 35
   degrees and open rims, found by vertex position). `dilate` copies the buffers two texels into the gutters so filtering and the mipmaps
-  read paint. Every map is then a function of these buffers, so the paint never depends on how a chart was unwrapped.
+  read paint. Every map is then a function of these buffers, so the paint never depends on how a chart was unwrapped. What is still
+  empty takes the color and finish of the charts nearest to it (`raster.fill_gutters`, albedo and ORM, near and far meshes): a small
+  mipmap reaches past the gutter, and the hull's mean there made thin dark bars light and sparkling from a distance.
 - **The maps.** Colour: `Style.shade_panels`'s own lattice per part (`panel_lattice`, the same cells, lines and tint the splats and the
   painted mesh had, with the part's phase), an inset hatch in some cells, the markings in world space (a band round an axis, text from a
   4 by 6 stroke font stencilled on the side facing a direction, flat decals, soot round a nozzle's mouth) and seeded wear (chips of bare

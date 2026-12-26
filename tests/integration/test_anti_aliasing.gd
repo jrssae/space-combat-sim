@@ -10,11 +10,13 @@ const CONFIG_PATH := "user://test_anti_aliasing.cfg"
 var env: SpaceEnvironment
 var aa: AntiAliasing
 var _backup: Variant
+var _guard_backup: Variant
 var _viewport_backup: StringName
 
 
 func before_each() -> void:
 	_backup = Settings.get_value(&"anti_aliasing")
+	_guard_backup = Settings.get_value(&"sparkle_guard")
 	_viewport_backup = AntiAliasingMode.read(get_viewport())
 	var camera := Camera3D.new()
 	add_child_autofree(camera)
@@ -26,6 +28,7 @@ func before_each() -> void:
 
 func after_each() -> void:
 	Settings.set_value(&"anti_aliasing", _backup)
+	Settings.set_value(&"sparkle_guard", _guard_backup)
 	AntiAliasingMode.apply(get_viewport(), _viewport_backup)
 	BoltMesh.set_motion_vectors(false)
 	if FileAccess.file_exists(CONFIG_PATH):
@@ -38,6 +41,19 @@ func test_the_scene_has_the_node_and_the_sky_effect_first() -> void:
 	assert_true(effects[0] is SkyVelocityEffect, "the sky's vectors are written before anything reads them")
 	assert_eq(effects[0].effect_callback_type, CompositorEffect.EFFECT_CALLBACK_TYPE_POST_SKY)
 	assert_same(aa.sky_effect(), effects[0])
+
+
+func test_the_guard_against_sparkles_follows_its_setting_and_msaa() -> void:
+	var guard: SparkleGuardEffect = aa.guard_effect()
+	assert_true(env.world_environment.compositor.compositor_effects.has(guard))
+	for on: bool in [false, true]:
+		assert_eq(Settings.set_value(&"sparkle_guard", on), OK)
+		assert_eq(guard.enabled, on)
+	for mode: StringName in AntiAliasingMode.MODES:
+		Settings.set_value(&"anti_aliasing", mode)
+		assert_true(guard.enabled, "%s: hulls are guarded" % mode)
+		assert_eq(guard.effect_callback_type, CompositorEffect.EFFECT_CALLBACK_TYPE_POST_TRANSPARENT if String(mode).begins_with("msaa")
+				else CompositorEffect.EFFECT_CALLBACK_TYPE_PRE_TRANSPARENT, "%s: once the picture is whole" % mode)
 
 
 func test_the_default_is_applied_at_start() -> void:

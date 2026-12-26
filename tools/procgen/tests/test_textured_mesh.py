@@ -13,6 +13,7 @@ import numpy as np
 from tools.procgen.assets import starfury_aurora as starfury
 from tools.procgen.core import geometry as g
 from tools.procgen.core import manifest as manifest_io
+from tools.procgen.core.color import linear_to_srgb
 from tools.procgen.core.context import BuildContext
 from tools.procgen.core.glb import read_glb
 from tools.procgen.core.image import read_png
@@ -264,6 +265,18 @@ class WriterTests(unittest.TestCase):
                 self.assertEqual(len(set(map(bool, thin[p.indices.reshape(-1, 3)].sum(axis=1) % 3))), 1, "whole faces")
             write_textured_mesh(out, "bare", parts, EARTHFORCE, atlas_px=256, texel_m=0.02, seed=3, occlusion=False)
             self.assertIsNone(read_glb(out / "bare.glb").primitives[0].colors)
+
+    def test_what_no_chart_covers_has_the_color_of_the_charts_beside_it(self) -> None:
+        dark = g.box((2.0, 0.1, 0.1), g.Material("dark", (0.01, 0.01, 0.01)))
+        light = g.box((2.0, 2.0, 2.0), g.Material("light", (0.8, 0.8, 0.8))).translated((0.0, 5.0, 0.0))
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            _, section = write_textured_mesh(out, "bars", [TexturedPart(dark, (1, 1, 1), name="bar"), TexturedPart(light, (1, 1, 1), name="block")],
+                                             EARTHFORCE, atlas_px=256, texel_m=0.02, seed=5, occlusion=False)
+            albedo = read_png(out / "bars_albedo.png")[..., :3]
+            self.assertGreater(len(np.unique(albedo.reshape(-1, 3), axis=0)), 2)
+            mean = np.rint(255.0 * linear_to_srgb(np.asarray(section["mean_albedo"])))
+            self.assertLess(float((np.abs(albedo - mean) <= 1.0).all(axis=-1).mean()), 0.05, "the hull's mean fills nothing")
 
     def test_one_seed_gives_identical_bytes(self) -> None:
         hull = g.lathe([(0.0, 0.0), (0.5, 0.4), (1.5, 0.4), (2.0, 0.0)], 16, GREY)

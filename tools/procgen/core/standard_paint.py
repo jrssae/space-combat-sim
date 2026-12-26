@@ -15,7 +15,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..styles import Style
-from .raster import dilate, rasterize, sharp_edges
+from .raster import dilate, fill_gutters, rasterize, sharp_edges
 from .textured_mesh import GUTTER_PX, MAP_KEYS, PackedParts, TexturedPart, pack_parts, phase_of
 from .textures import Atlas, bake_maps
 
@@ -70,6 +70,8 @@ def standard_paint(parts: Sequence[TexturedPart], style: Style, atlas_px: int, t
     for name, level in {"": None, **levels}.items():
         seams = atlas.part_seams if level is None else tuple(s.up_to(level) for s in atlas.part_seams)
         baked = bake_maps(dataclasses.replace(atlas, part_seams=seams), style, seed, False, (), 1)
+        for key in ("albedo", "orm"):
+            baked[key] = fill_gutters(baked[key], buffers.filled)
         maps[name] = {key: baked[key][:rows].copy() for key in MAP_KEYS}
         if level is None:
             mean = np.asarray(baked["mean_albedo"], dtype=float)

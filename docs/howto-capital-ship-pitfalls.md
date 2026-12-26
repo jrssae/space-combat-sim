@@ -23,6 +23,9 @@ here when a build or a review finds one.
   filed in the fixed magazine, so it stayed put while the drum turned; the maintainer saw it in the showcase (2026-12-03).
 - **Late gates.** The 100-Omega bench found a GDScript ram check costing 10.6 ms; the catalogue page went stale; two
   capital-gun tests broke on CI.
+- **Sparkles.** What `scripts/sparkle_probe.sh` (`tools/refview/sparkle.py`) names: `glint` and `lit face` are thin edges, which
+  `SparkleGuardEffect` calms on screen; `paint, maps` and `glint, maps` are the atlas at small sizes (thin charts, too little gutter),
+  fixed in the build; `cracks` are open sky, so look there first.
 - **Unaccounted memory.** A black emissive map bound for 10.7 MB; band maps missing from the manifest budget.
 - **Badly framed close-ups.** Edge-on slabs and recesses where the plates should show.
 - **Slow hull tests.** 19 minutes on CI, past the shard limit, until the hull was built once a module.

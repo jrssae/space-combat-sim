@@ -198,12 +198,13 @@ Upscaling (FSR 1.0 and 2.2) is T40's.
 more than `off` on the maintainer's RX 6950 XT, and the game is CPU-bound in every layout. With the 3D at the 6144x3456 window's own
 size (scale 1, the machine's default) at `battle` 300, frozen-scene turns: off 2.83 ms, FXAA 2.99, SMAA 3.20, MSAA 2x 3.48, MSAA 4x
 3.77, TAA 5.50 (the M4 Cycle log, M4-T38). SMAA smooths every edge the picture has (hull silhouettes, rocks, the shader-drawn panel
-lines) where MSAA smooths only geometry edges; whether it looks better than FXAA on the panel lines and the stars is the
-maintainer's call (H, on the return checklist). SMAA, TAA and MSAA each take VRAM for their buffers (at the full 6K: SMAA about
+lines) where MSAA smooths only geometry edges. SMAA, TAA and MSAA each take VRAM for their buffers (at the full 6K: SMAA about
 160 MB, TAA about 580 MB, MSAA 4x about 1.1 GB). TAA is offered, not defaulted: it costs the most GPU and 1 to 2 ms of CPU a frame, and
 it softens thin moving things. With the 3D scaled down in a larger window (1 080 or 2 160 lines in the 6K window), `off`, MSAA and
-TAA cost more than FXAA and SMAA: without a screen-space pass Godot composites the glow during the tonemap at the window's size;
-with glow off the gap is gone (a control run, the Cycle log).
+TAA cost more than FXAA and SMAA: without a screen-space pass Godot composites the glow during the tonemap at the window's size.
+
+**Sparkles on distant hulls.** `SparkleGuardEffect` (`settings.sparkle_guard`, on by default) takes the blinking single pixels off far
+hulls; how and at what cost is in §17.22.
 
 **Motion vectors (TAA, and T40's FSR 2.2).** Godot writes velocity only for opaque meshes. Measured with `VelocityProbeEffect`
 (a diagnostic compositor effect that reads the velocity buffer back, used by `test_motion_vectors_gpu`):

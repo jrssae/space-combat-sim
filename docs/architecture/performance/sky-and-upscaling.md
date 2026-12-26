@@ -147,6 +147,17 @@ GDScript (measured 0.8 ms a frame at `battle` 500's 2 300 bolts, against 0.09 ms
 native task can move it into the core's `bolt_transforms`, which knows when a slot changes hands. Under TAA the frame also costs
 about 1 ms more CPU elsewhere (Godot's own motion-vector bookkeeping). FSR 2.2 (T40) reuses the same motion vectors.
 
+**Sparkles on distant hulls.** An edge, bevel or strut thinner than a pixel is caught by one pixel in one frame and by none in the next, so
+its highlight blinks along the seams; no anti-aliasing mode calms it (MSAA makes it worse: more thin faces are caught, each at full
+light). `SparkleGuardEffect` (`settings.sparkle_guard`, on by default, Video page; console `sparkleguard`; `AntiAliasing` switches it) holds
+each hull pixel to the second brightest of its eight neighbors, in the picture before tone mapping and bloom, and spreads
+the light it takes off over the pixels around it: a lone bright pixel goes, a line, an edge or a face stays, and the hull is as bright as before.
+It fades in where a pixel covers 3 to 8 cm of hull, so near hulls keep every detail. It runs between
+the sky and the transparent things, so lamps, bolts, flames, stars and far dots, which are drawn later, keep their light; under MSAA the
+picture exists only after them, so there it runs last and spares only what writes no depth. Under TAA and FSR 2.2 the bolts are
+opaque and count as hull: one a single pixel large loses light. The cost is two compute passes and one more picture (8 bytes a pixel: 16 MB
+at 1080 lines). `scripts/sparkle_probe.sh` films a hull with and without it (`SPARKLE_ARGS="guard=off"`) and counts the sparkles.
+
 ### §17.23 Upscaling (T40)
 
 T40 adds the upscaler and preset settings (§7.7). For the performance side: on this GPU upscaling buys little because the GPU is

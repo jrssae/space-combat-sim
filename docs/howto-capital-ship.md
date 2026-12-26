@@ -368,6 +368,8 @@ The last step before the maintainer's final look: run `hull_gates.flicker_scan` 
 `open_walls` on a sliced hull's cuts; fix every hit (`coplanar.separate_pieces`, `set_back`, `PieceSpec.walls_inside`)
 and report the counts at 0. Keep a guard test (`test_ea_hyperion_flicker.py`). Run it after every later fix too.
 
+**Then the sparkle check:** `scripts/sparkle_probe.sh <out> <id>`; the pitfalls page's "Sparkles" reads its causes.
+
 **Then the open skin check (required):** `python3 -m tools.procgen.core.open_skin <id>` on the built asset must list no place, near
 or far (there, none two pixels wide from where it comes in). The game draws one side of a face, so an overhang without an underside is
 seen through. A generator that leaves out faces shut inside asks `open_skin.in_sight` which of them an eye outside still sees

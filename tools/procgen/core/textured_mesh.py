@@ -27,7 +27,7 @@ from .chunk_walls import TORN_SURFACE
 from .chunks import ChunkCut, chunk_mesh_name
 from .sections import DriveFaces, SectionCut, write_sections
 from .livery import STARFURY, Scheme, digit_atlas, digit_import_sidecar, livery_section
-from .raster import continued_in_plane, dilate, flat_outlines, rasterize, sharp_edges
+from .raster import continued_in_plane, dilate, fill_gutters, flat_outlines, rasterize, sharp_edges
 from .seams import EMPTY, SeamLayout
 from .textures import NORMAL_SCALE, Atlas, Marking, bake_maps, plating_for, surface_emissive_strength
 from .uv_atlas import Packed, charts_of, pack
@@ -398,6 +398,8 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
     if livery_stripe is not None and not paintable:
         raise ValueError(f"{asset_id}: only a hull that takes liveries has a stripe they recolor")
     maps = bake_maps(atlas, style, seed, occlusion, paintable, normal_scale, livery_stripe is not None)
+    for key in ("albedo", "orm"):
+        maps[key] = fill_gutters(maps[key], buffers.filled)
     if standard is not None:
         maps = standard.stamp(maps)
         maps["mean_albedo"] = _drawn_mean(packed, maps["mean_albedo"], standard.mean_albedo)
