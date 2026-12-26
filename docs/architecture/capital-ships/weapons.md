@@ -67,7 +67,7 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
   (0.1 s) in the pulse batch, riding with its ship, and the resolver cuts it where it struck (`stop_lance`). Aim: the pilot's and
   the HUD's lead use `aim_speed_mps` and `aim_lifetime_s` (the reach crossed in one tick: next to no lead, no solution past it),
   the tier's rolls the same numbers, and a pilot's tactics never open fire from beyond `fire_reach_m`
-  (`AiPilot.native_tactics`). No brain or kernel maths changed, so the recordings hold. Tests: `test_weapon_lance.gd`,
+  (`AiPilot.native_tactics`). Tests: `test_weapon_lance.gd`,
   `test_lance_fire.gd`, Rust `bolt_kernels` (two).
 - **Threads.** All of it on the main thread from the rows of the tick's sync, in emitter order, with no randomness: 1 and 6 threads
   land the same hits byte for byte (`test_beam_threads`, two Omegas beaming each other across the seeded battle, a third of the
@@ -185,7 +185,7 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
   orders, lost mounts and half rate, the disguise, its own hull, a hidden centre aimed past, spreading picks and capitals only, fixed guns on their line, across a big hull, on its rotating section
   and past their own pods, bursts, barrels,
   salvos, torpedoes, guidance, determinism); GUT `test_capital_gun_mounts` (every gun and launcher spec against the loadouts, no
-  `push`, the Brakiri's pulse lasers, the Omega's, Nova's and Hyperion's mounts), `test_launch_tubes` (tubes and stock, player and captain), `test_capital_guns` (the main scene: Omegas
+  `push`, the Brakiri's pulse lasers, the Omega's, Nova's and Hyperion's mounts), `test_launch_tubes`, `test_capital_guns` (the main scene: Omegas
   side by side hit by section and the missiles blast; a lost mount and a disabled ship; the renegade's disguise; the Nova's fixed
   guns; `test_capital_crossing`: the lines that cross, at each range and on each hull; the Nova's hinged hangar pairs abeam; two renegades, only the one that fires revealed and engaged; a disabled capital
   engaged only with nothing live in reach; a ship's own bolt through its drum; the console), `test_capital_gun_threads`.
