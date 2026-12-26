@@ -472,3 +472,8 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q500 | 21 more tasks are done (2026-12-26) | The maintainer flew them and marked them passed; to "may I mark these 21 tasks done?": **yes**. T38, T51, T56, T68, T81, T97, T103, T105, T107, T111, T130, T133, T134, T136, T144, T202, T228, T231, T232, T239, T240 |
 | Q501 | Fighters reload by docking (2026-12-26, T258) | The maintainer, narrowing Q486: ammunition that never comes back "was for the **capital ships**. The **fighters with missiles can reload** with their carrier ship or station **by docking**" |
 | Q502 | The radio calls (2026-12-26, T245) | The maintainer, on the list of all 110 lines (Control, captains, HUD notices, the six new encounters): "Look is **approved**. These are better." |
+| Q503 | A section that holds all of a ship's main guns (2026-12-26, T273) | Such a section (the Xill's, the Warlock's `cannons`) takes **more damage** before it fails, as its own small task: the maintainer: **yes** |
+| Q504 | Older balance goals (2026-12-26, T90) | Frazis against Sentris, twelve Starfuries against a Sunhawk, and the raid of twelve get their goals from the maintainer's score table: **yes** |
+| Q505 | The Vorchan II's score (2026-12-26, T90) | **115**, as it fights now: **yes** |
+| Q506 | Captains and their ammunition (2026-12-26, T258, T90) | Captains **save missiles and torpedoes for big ships**: **yes** |
+| Q507 | The last take of an Omega at a gate (2026-12-26, T241) | It showed mostly the shadow side; it is taken **from the sunlit side**: **yes**. The Drakh carrier keeps its **40** slots (Q318), counted on the built ship; the reference model has none |
