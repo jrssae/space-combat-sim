@@ -77,7 +77,7 @@ static func _set_bars(material: ShaderMaterial, tint: Dictionary, bars: Dictiona
 
 ## The livery the ship called `display_name` wears, as an index into `tint`'s liveries: its name's place in the names list `tint`
 ## follows (`data/ships/names.json`), so the list's first ship wears the first (the default) and the same ship always wears the same;
-## a name not on the list takes a stable one from its letters (FNV-1a). 0 for no name. A repeated name ("EAS Heinlein 2") is its
+## a name not on the list takes a stable one from its letters (FNV-1a). 0 for no name. A repeated name ("Heinlein 2") is its
 ## first's.
 static func livery_index(tint: Dictionary, display_name: String, names: PackedStringArray = PackedStringArray()) -> int:
 	var count: int = mini((tint.get("colours", []) as Array).size(), MAX_LIVERIES)

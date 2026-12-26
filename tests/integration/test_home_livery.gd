@@ -59,7 +59,7 @@ func test_the_shuttle_is_painted_by_home_and_a_starfury_by_wing() -> void:
 
 func test_the_home_gives_the_colour() -> void:
 	var b5: Livery = HomeLivery.livery_for("babylon5", "B5 shuttle", 0, _section())
-	var asimov: Livery = HomeLivery.livery_for("ea_asimov", "EAS Asimov ea_shuttle", 0, _section())
+	var asimov: Livery = HomeLivery.livery_for("ea_asimov", "Asimov ea_shuttle", 0, _section())
 	_same_colour(b5.primary, _row_colour("babylon5", "primary"))
 	_same_colour(asimov.primary, _row_colour("ea_asimov", "primary"))
 	assert_ne(b5.primary, asimov.primary, "Babylon 5's and the Asimov's differ")
@@ -111,7 +111,7 @@ func test_a_painted_shuttle_keeps_its_home_and_a_reused_one_loses_it() -> void:
 	var at: UniversePos = main.world.to_universe(main.ship.global_position + Vector3(0, 0, -300))
 	var c: Combatant = pool.acquire("SHUTTLE 1", at, Basis.IDENTITY, Vector3.ZERO, null, SHUTTLE)
 	_assert_default(c.ship.livery, "a shuttle with no home")
-	HomeLivery.paint(c, "ea_asimov", "EAS_Asimov ea_shuttle", 0)
+	HomeLivery.paint(c, "ea_asimov", "Asimov ea_shuttle", 0)
 	_same_colour(c.ship.livery.primary, _row_colour("ea_asimov", "primary"), "the liner's blue")
 	await _ticks(2)
 	assert_eq(c.ship.livery.wing, "ea_asimov", "kept while it flies")

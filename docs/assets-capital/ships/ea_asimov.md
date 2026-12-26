@@ -87,8 +87,8 @@ hue is the band's in the ship's livery, keeping their shade (patches and wear su
 livery and the bar count are the ship's `skin_variant` (`BandTintMaterial.variant`: the livery's index plus 8 times the bar
 count's place in `bar_counts`; `HullSheenMaterial.variant_of_mesh` hands it on): both by its name's place in
 `data/ships/names.json` `ea_asimov` (science-fiction authors and, second, the show's *Callisto*, Q88), the livery going round the
-five colours (green, deep blue, maroon, amber, teal) and the count round 6 and 8, so ten names give every pairing: `EAS Asimov`
-green 6, `EAS Callisto` blue 8, `EAS Heinlein` maroon 6, `EAS Clarke` amber 8, `EAS Bradbury` teal 6, `EAS Le Guin` green 8; a
+five colours (green, deep blue, maroon, amber, teal) and the count round 6 and 8, so ten names give every pairing: `Asimov`
+green 6, `Callisto` blue 8, `Heinlein` maroon 6, `Clarke` amber 8, `Bradbury` teal 6, `Le Guin` green 8; a
 name off the list stable ones from its letters.
 
 Break-up chunks: nothing in the game draws a capital's chunks loose yet (`CapitalShip.chunk_mesh` is read by tests only; a

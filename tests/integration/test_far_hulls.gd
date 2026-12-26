@@ -290,8 +290,8 @@ func _material(hulls: FarHulls, mesh: Mesh) -> Material:
 
 
 func test_ships_of_a_type_share_their_draw_calls_whatever_they_are_called_and_colored() -> void:
-	var a: CapitalShip = _capital(ASIMOV, 16000.0, "EAS Asimov")
-	var b: CapitalShip = _capital(ASIMOV, 18000.0, "EAS Heinlein")
+	var a: CapitalShip = _capital(ASIMOV, 16000.0, "Asimov")
+	var b: CapitalShip = _capital(ASIMOV, 18000.0, "Heinlein")
 	b.skin_variant = 3.0
 	var hulls: FarHulls = await _drawn()
 	assert_eq(hulls.batches_drawn().size(), 2, "the hull and the band")

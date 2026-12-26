@@ -28,6 +28,21 @@ func test_the_warlocks_carry_their_own_names_led_by_the_warlock() -> void:
 	assert_eq(unique.size(), names.size(), "no name twice")
 
 
+## A liner is no warship: whoever it flies for and however it gets its name, no civilian hull carries a navy's prefix.
+func test_no_civilian_hull_carries_the_eas_prefix() -> void:
+	assert_eq(ShipNames.pick(&"ea_asimov", Factions.EARTH_ALLIANCE, 0), "Asimov")
+	assert_eq(ShipNames.pick(&"ea_asimov", Factions.EARTH_ALLIANCE, ShipNames.names_for(&"ea_asimov").size()), "Asimov 2")
+	var civilians: int = 0
+	for type: StringName in ShipCatalog.data().ids():
+		if not ShipNames.is_civilian(type):
+			continue
+		civilians += 1
+		for shown: String in [ShipNames.pick(type, Factions.EARTH_ALLIANCE, 1), ShipNames.free_name(type, Factions.EARTH_ALLIANCE, 7, {})]:
+			assert_false(shown.begins_with("EAS"), "%s: %s" % [type, shown])
+	assert_gt(civilians, 10, "the freighters, the shuttles, the liner and the mining transport")
+	assert_true(ShipNames.free_name(&"capital_test_cruiser", Factions.EARTH_ALLIANCE, 7, {}).begins_with("EAS "), "a warship still does")
+
+
 func test_a_list_goes_round_with_a_number_and_a_prefix_by_faction() -> void:
 	var lists: Dictionary = ShipNames.parse(LISTS_JSON)
 	assert_eq(ShipNames.pick(&"hull_a", Factions.EARTH_ALLIANCE, 1, lists), "EAS Two")

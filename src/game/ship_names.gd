@@ -1,7 +1,7 @@
 class_name ShipNames
 extends RefCounted
 ## The names a hull class's ships are given (M10-T21), read from `data/ships/names.json`: a list per catalogue type (the Omegas'
-## Greek names) and a prefix per faction (`EAS`), so a scenario, mission or console spawn names a capital the same way every
+## Greek names) and a prefix per faction (`EAS`, never on a civilian hull), so a scenario, mission or console spawn names a capital the same way every
 ## run. A type with no list of its own may draw from a pool (M10-T109): Earth's civilians, Earth's military and one per other faction,
 ## each ship taking a free name by a seeded hash. A type in neither has no names here; its caller keeps its own label.
 
@@ -84,9 +84,15 @@ static func pool_names(pool: StringName, lists: Dictionary = {}) -> PackedString
 	return pools[pool]["names"] if pools.has(pool) else PackedStringArray()
 
 
+## Whether ships of `type` are civilian: they carry no faction's prefix, whoever they fly for (a liner is no `EAS`).
+static func is_civilian(type: StringName) -> bool:
+	var catalogue: ShipCatalogData = ShipCatalog.data()
+	return catalogue.role(type) == &"civilian" or catalogue.is_civilian_capital(type)
+
+
 ## A free name for a new ship of catalogue `type` flying for `faction`, from its pool (`pick_free`); "" when it draws from none.
 static func free_name(type: StringName, faction: StringName, seed_value: int, taken: Dictionary) -> String:
-	return pick_free(pool_of(type), faction, seed_value, taken)
+	return pick_free(pool_of(type), faction if not is_civilian(type) else &"", seed_value, taken)
 
 
 ## A name from `pool` that `taken` (bare names, as `names_in_play` gives) does not hold, for a ship flying for `faction`: the
@@ -132,8 +138,8 @@ static func names_in_play(tree: SceneTree) -> Dictionary:
 	return taken
 
 
-## The `index`th name for a ship of `type` flying for `faction`: its faction's prefix and the list's name, with a number once the
-## list has gone round ("EAS Agamemnon", then "EAS Agamemnon 2"); "" when the type has no names.
+## The `index`th name for a ship of `type` flying for `faction`: its faction's prefix (none on a civilian) and the list's name, with
+## a number once the list has gone round ("EAS Agamemnon", then "EAS Agamemnon 2"); "" when the type has no names.
 static func pick(type: StringName, faction: StringName, index: int, lists: Dictionary = {}) -> String:
 	var source: Dictionary = lists if not lists.is_empty() else data()
 	var names: PackedStringArray = (source["names"] as Dictionary).get(type, PackedStringArray())
@@ -145,7 +151,7 @@ static func pick(type: StringName, faction: StringName, index: int, lists: Dicti
 	var round_number: int = i / names.size() + 1
 	if round_number > 1:
 		chosen = "%s %d" % [chosen, round_number]
-	var prefix: String = str((source["prefixes"] as Dictionary).get(faction, ""))
+	var prefix: String = str((source["prefixes"] as Dictionary).get(faction, "")) if not is_civilian(type) else ""
 	return chosen if prefix.is_empty() else "%s %s" % [prefix, chosen]
 
 

@@ -13,8 +13,8 @@ func test_the_asimov_is_first_and_wears_the_green() -> void:
 	assert_gt(names.size(), 14, "about twenty authors")
 	assert_eq(names[0], "Asimov", "the show's liner first")
 	assert_eq(names[1], "Callisto", "the show's other liner, the one name that is no author (Q88)")
-	assert_eq(ShipNames.pick(&"ea_asimov", Factions.EARTH_ALLIANCE, 0), "EAS Asimov")
-	assert_eq(BandTintMaterial.livery_index(TINT, "EAS Asimov"), 0)
+	assert_eq(ShipNames.pick(&"ea_asimov", Factions.EARTH_ALLIANCE, 0), "Asimov")
+	assert_eq(BandTintMaterial.livery_index(TINT, "Asimov"), 0)
 	assert_eq(BandTintMaterial.livery_key(TINT, 0), "green", "the default livery")
 
 
@@ -30,17 +30,17 @@ func test_each_livery_resolves_from_a_name_in_list_order() -> void:
 
 
 func test_the_same_ship_always_wears_the_same() -> void:
-	assert_eq(BandTintMaterial.livery_index(TINT, "EAS Heinlein 2"), BandTintMaterial.livery_index(TINT, "EAS Heinlein"), "a repeat is its first's")
+	assert_eq(BandTintMaterial.livery_index(TINT, "Heinlein 2"), BandTintMaterial.livery_index(TINT, "Heinlein"), "a repeat is its first's")
 	var off_list: int = BandTintMaterial.livery_index(TINT, "EAS Gernsback")
 	assert_eq(BandTintMaterial.livery_index(TINT, "EAS Gernsback"), off_list, "a name off the list is stable")
 	assert_between(off_list, 0, TINT["liveries"].size() - 1)
 	assert_eq(BandTintMaterial.livery_index(TINT, ""), 0, "no name: the default")
-	assert_eq(BandTintMaterial.livery_index({"colours": [[0.1, 0.5, 0.1]]}, "EAS Clarke"), 0, "one livery only")
+	assert_eq(BandTintMaterial.livery_index({"colours": [[0.1, 0.5, 0.1]]}, "Clarke"), 0, "one livery only")
 
 
 func test_six_or_eight_bars_by_the_name_apart_from_the_colour() -> void:
 	var names: PackedStringArray = ShipNames.names_for(&"ea_asimov")
-	assert_eq(BandTintMaterial.bar_count(TINT, "EAS Asimov"), 6, "the show's Asimov has six")
+	assert_eq(BandTintMaterial.bar_count(TINT, "Asimov"), 6, "the show's Asimov has six")
 	var pairs: Dictionary = {}
 	for i: int in 10:
 		var ship: String = "EAS %s" % names[i]
@@ -49,9 +49,9 @@ func test_six_or_eight_bars_by_the_name_apart_from_the_colour() -> void:
 		assert_eq(BandTintMaterial.variant(TINT, ship), BandTintMaterial.livery_index(TINT, ship)
 				+ BandTintMaterial.MAX_LIVERIES * BandTintMaterial.bar_choice(TINT, ship), ship)
 	assert_eq(pairs.size(), 10, "ten names give every colour with both counts")
-	assert_eq(BandTintMaterial.bar_count(TINT, "EAS Heinlein 2"), BandTintMaterial.bar_count(TINT, "EAS Heinlein"), "a repeat is its first's")
+	assert_eq(BandTintMaterial.bar_count(TINT, "Heinlein 2"), BandTintMaterial.bar_count(TINT, "Heinlein"), "a repeat is its first's")
 	assert_eq(BandTintMaterial.bar_count(TINT, ""), 6, "no name: the first count")
-	assert_eq(BandTintMaterial.bar_count({"colours": TINT["colours"]}, "EAS Clarke"), 0, "a hull without bars")
+	assert_eq(BandTintMaterial.bar_count({"colours": TINT["colours"]}, "Clarke"), 0, "a hull without bars")
 
 
 func test_a_surface_with_band_bars_gets_them_drawn() -> void:
@@ -74,8 +74,8 @@ func test_it_keeps_its_share_of_the_hulls_clear_coat() -> void:
 
 func test_a_mesh_entry_gives_the_ships_livery_as_its_skin_variant() -> void:
 	var entry: Dictionary = {"surfaces": [{"name": "hull", "blend": false, "band_tint": TINT}]}
-	assert_eq(HullSheenMaterial.variant_of_mesh(entry, "EAS Clarke"), 3.0 + BandTintMaterial.MAX_LIVERIES,
+	assert_eq(HullSheenMaterial.variant_of_mesh(entry, "Clarke"), 3.0 + BandTintMaterial.MAX_LIVERIES,
 			"the capitals' per-ship value carries the livery (amber) and the bar count (the second, eight)")
-	assert_eq(HullSheenMaterial.variant_of_mesh(entry, "EAS Asimov"), 0.0, "the show's liner: green, six bars")
-	assert_eq(HullSheenMaterial.variant_of_mesh({"surfaces": [{"name": "hull"}]}, "EAS Clarke"), 0.0, "a hull without liveries")
+	assert_eq(HullSheenMaterial.variant_of_mesh(entry, "Asimov"), 0.0, "the show's liner: green, six bars")
+	assert_eq(HullSheenMaterial.variant_of_mesh({"surfaces": [{"name": "hull"}]}, "Clarke"), 0.0, "a hull without liveries")
 	assert_true(BandTintMaterial.wants(entry["surfaces"][0]))

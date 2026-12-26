@@ -469,6 +469,6 @@ func test_the_console_lists_the_docks_and_sends_a_shuttle() -> void:
 
 func test_a_mission_journals_its_docking_orders() -> void:
 	var api := MissionApi.new()
-	assert_true(api.dock_at("SHUTTLE 1", "EAS Asimov"))
+	assert_true(api.dock_at("SHUTTLE 1", "Asimov"))
 	assert_true(api.undock("SHUTTLE 1"))
-	assert_eq(Array(api.journal.slice(api.journal.size() - 2)), ["dock SHUTTLE 1 at EAS Asimov", "undock SHUTTLE 1"])
+	assert_eq(Array(api.journal.slice(api.journal.size() - 2)), ["dock SHUTTLE 1 at Asimov", "undock SHUTTLE 1"])

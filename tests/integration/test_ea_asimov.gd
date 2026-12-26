@@ -62,7 +62,7 @@ func test_it_spawns_named_unarmed_with_its_band_turning() -> void:
 		return
 	var cap: CapitalShip = flight.ships()[0]
 	await wait_physics_frames(3)
-	assert_eq(cap.targetable.display_name, "EAS Asimov", "the show's liner first")
+	assert_eq(cap.targetable.display_name, "Asimov", "the show's liner first")
 	assert_eq(cap.spec.hull_max, 9000.0, "the loadout's hull points (T03)")
 	assert_false(cap.can_open_jump_point(), "it travels by the gates")
 	assert_eq(CapitalPropulsion.main_count(cap.layout), 4, "four engines")
@@ -75,7 +75,7 @@ func test_it_spawns_named_unarmed_with_its_band_turning() -> void:
 
 
 func test_each_liner_wears_its_names_livery_on_both_pieces() -> void:
-	var cap: CapitalShip = _spawn("EAS Heinlein", 6000.0)
+	var cap: CapitalShip = _spawn("Heinlein", 6000.0)
 	if cap == null:
 		return
 	assert_eq(cap.skin_variant, 2.0, "the third name: the third livery, six bars")
@@ -88,14 +88,14 @@ func test_each_liner_wears_its_names_livery_on_both_pieces() -> void:
 	var band_material: ShaderMaterial = band.mesh.surface_get_material(0) as ShaderMaterial
 	assert_gt(float(band_material.get_shader_parameter(&"bar_radius")), 100.0, "the band's material draws the bars")
 	assert_null((material as ShaderMaterial).get_shader_parameter(&"bar_radius"), "the hull's does not")
-	var eight: CapitalShip = _spawn("EAS Clarke", 9000.0)
+	var eight: CapitalShip = _spawn("Clarke", 9000.0)
 	if eight != null:
 		assert_eq(eight.skin_variant, 3.0 + BandTintMaterial.MAX_LIVERIES, "the fourth name: amber, eight bars")
 
 
 func test_it_flies_on_its_mains_and_brakes_on_its_retros() -> void:
 	var rest: Vector3 = main.world.rest_velocity()
-	var cap: CapitalShip = _spawn("EAS Clarke", 5000.0)
+	var cap: CapitalShip = _spawn("Clarke", 5000.0)
 	if cap == null:
 		return
 	assert_gt(4.0 * cap.spec.pod_main_thrust / cap.spec.mass, 0.5, "half a metre a second squared: 120 m/s cruise in four minutes (Q85)")
