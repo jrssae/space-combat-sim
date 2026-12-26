@@ -401,6 +401,7 @@ EXTRA_SECONDS: dict[int, float] = {1: 310}
 # Ten: nine new capital hulls' tests left nine at 60 % of the timeout to the second; ten put each near 22.
 # Fourteen: GUT grew to 307 minutes, and files without a weight put two of the ten shards past the timeout; fourteen put each
 # near 23.
+# Fifteen: the dock and new ships' tests left fourteen past 60 % of the timeout.
 SHARDS = 15
 
 
