@@ -140,6 +140,10 @@ func build_pause_menu(scenario: Dictionary, objectives: Callable) -> void:
 	root.add_child(ship_swap)
 	pause_menu.ship_source = ship_swap.offered_type
 	pause_menu.ship_taken = ship_swap.swap_to
+	pause_menu.encounters_wanted = func() -> void:
+		var director: EncounterDirector = services.encounter_director
+		if director != null and not director.on:
+			director.enable()  # the flight began with every switch off
 	# The button that closed the menu may still be down: it must not also tap a target or toggle something.
 	pause_menu.resumed.connect(func() -> void: services.adapter.resync_edges(services.input_source))
 	pause_menu.opened.connect(_feed.start_pause_backdrop)

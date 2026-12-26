@@ -117,7 +117,9 @@ setting whose schema entry has an `arg` can be set so, `SettingsSchema.from_args
   reads the reviewed texts from `data/ships/descriptions.json`, one entry a type. A text is in-universe only, has no line break in it,
   and sets a list of items with a comma before the last. The request carries
   the hull (`make_request(..., ship)`, `Main.player_ship` over the scenario's `player.type`); respawns reset that hull. In free
-  flight only (`ShipSwapHost.offered_in`), the pause menu adds Change ship after Restart: the same `ShipListScreen`, opened on the
+  flight only (`ShipSwapHost.offered_in`), the pause menu adds after Restart Change ship and then the Free flight page's three encounter
+  switches (the same settings; what is in play stays, only later encounters follow them, and turning one on starts the director of a
+  flight that began with all off). Change ship is the same `ShipListScreen`, opened on the
   ship flying. Choosing a ship there (`ShipSwapHost.swap_to`, console `changeship`) keeps the setting and the request's ship (so Restart
   flies it), takes the old hull out of the tree and frees it, builds the new one through `GameServices.build_player` at the same pose,
   velocity and spin with a full hull, and turns the camera, HUD screens, World focus, flight reference, wing lead, destruction
@@ -316,7 +318,7 @@ PadDiagram.set_min_width  the compact pause list's pad box is docked to the lowe
                       could not be read (COMPACT_PAD_MIN_WIDTH); the objectives box sits top aligned right of the left
                       column and narrows down to 180 px
 ConfirmScreen         "Quit to desktop?" with No (first, focused) and Yes; B and No step back, Yes emits `confirmed`
-PauseMenu             Resume | Restart | Settings | Quit to menu | Quit to desktop; `quit_game` Callable (unset: AppQuit.request())
+PauseMenu             Resume | Restart | (free flight: Change ship, three encounter switches) | Settings | Quit to menu | Quit to desktop; `quit_game` Callable (unset: AppQuit.request())
 ```
 
 A compact page's description (New game's briefing or scene text, Free flight's note) sits in the right box (`MenuScreen.wide_right`: it takes

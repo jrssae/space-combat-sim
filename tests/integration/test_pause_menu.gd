@@ -3,6 +3,9 @@ extends TestSteps
 ## Settings, Controls and Quit to menu; the frame beside it shows the objectives (or free flight) and the pad's legend; the
 ## pad drives it with `ui_*` events. A recording stand-in for `Game` takes Restart and Quit.
 
+const SWITCHES: Array[StringName] = [&"encounters_civilian", &"encounters_allied", &"encounters_enemy"]
+
+var _switches_were: Dictionary = {}
 var main: Main
 var source: FakeInputSource
 var game: RecordingGame
@@ -10,6 +13,9 @@ var game: RecordingGame
 
 func before_each() -> void:
 	get_tree().paused = false
+	for key: StringName in SWITCHES:
+		_switches_were[key] = Settings.get_value(key)
+		Settings.set_value(key, true)
 	game = RecordingGame.new()
 	autofree(game)
 	source = FakeInputSource.new()
@@ -25,6 +31,8 @@ func before_each() -> void:
 
 func after_each() -> void:
 	get_tree().paused = false
+	for key: StringName in SWITCHES:
+		Settings.set_value(key, _switches_were[key])
 	ControlProfiles.use(ControlProfile.DEFAULT_NAME)  # a test that rebinds leaves the project's map as it found it
 
 
@@ -77,13 +85,49 @@ func test_start_opens_the_menu_and_pauses_the_world() -> void:
 	assert_eq(_focused_text(), "Resume", "the pad's A resumes without pointing first")
 
 
-func test_the_pause_list_has_the_five_entries_and_change_ship_in_free_flight() -> void:
+func test_the_pause_list_has_the_five_entries_and_free_flights_own() -> void:
 	await _open()
 	var page: ChoiceListScreen = _menu().frame().current_page() as ChoiceListScreen
-	assert_eq(page.option_ids(), [&"resume", &"restart", &"change_ship", &"settings", &"quit", &"quit_game"] as Array[StringName],
-			"free flight offers a change of ship (M10-T98)")
+	assert_eq(page.option_ids(), [&"resume", &"restart", &"change_ship", &"encounters_civilian", &"encounters_allied", &"encounters_enemy",
+			&"settings", &"quit", &"quit_game"] as Array[StringName], "free flight offers a change of ship and its encounters")
 	assert_eq(page.button_of(&"quit").text, "Quit to menu")
 	assert_eq(page.button_of(&"quit_game").text, "Quit to desktop")
+
+
+func test_a_pause_switch_flips_its_setting_and_leaves_what_is_in_play() -> void:
+	assert_true(DebugConsole.registry.execute("spawn raider idle 300")[0].ok)
+	await _ticks(4)
+	game.flow.request = {"kind": &"free_flight", "scenario_id": &"free_flight", "encounters": true}
+	await _open()
+	var page: ChoiceListScreen = _menu().frame().current_page() as ChoiceListScreen
+	var flying: Array[Combatant] = main.services.ships.alive()
+	assert_gt(flying.size(), 0, "the raider")
+	for i: int in 3:
+		await _pad(&"ui_down")
+	for i: int in SWITCHES.size():
+		assert_eq(page.focused_option(), page.button_of(SWITCHES[i]))
+		await _pad(&"ui_accept")
+		assert_false(bool(Settings.get_value(SWITCHES[i])), "%s is the settings pages' own" % SWITCHES[i])
+		assert_true(page.button_of(SWITCHES[i]).text.ends_with(": off"))
+		assert_eq(bool(game.flow.request["encounters"]), i < 2, "a restart repeats what is on now")
+		await _pad(&"ui_down")
+	assert_true(_menu().is_open(), "a switch keeps the menu open")
+	assert_eq(_menu().frame().objectives_panel().shown_lines()[-1], "Encounters: off")
+	_menu().close()
+	await _ticks(20)
+	assert_eq(main.services.ships.alive(), flying, "it flies on")
+
+
+func test_a_switch_turned_on_starts_encounters_in_a_flight_that_began_without() -> void:
+	for key: StringName in SWITCHES:
+		Settings.set_value(key, false)
+	assert_false(main.services.encounter_director.on)
+	await _open()
+	for i: int in 3:
+		await _pad(&"ui_down")
+	await _pad(&"ui_accept")
+	assert_true(bool(Settings.get_value(SWITCHES[0])))
+	assert_true(main.services.encounter_director.on)
 
 
 func test_start_again_resumes() -> void:
@@ -213,7 +257,7 @@ func test_a_refused_restart_is_shown() -> void:
 
 func test_quit_to_menu_returns_to_the_front_end() -> void:
 	await _open()
-	for i: int in 4:  # past free flight's Change ship (M10-T98)
+	for i: int in 7:  # past free flight's Change ship and the encounter switches
 		await _pad(&"ui_down")
 	assert_eq(_focused_text(), "Quit to menu")
 	await _pad(&"ui_accept")
@@ -222,7 +266,7 @@ func test_quit_to_menu_returns_to_the_front_end() -> void:
 
 func test_settings_and_controls_open_in_the_frame_and_start_steps_back() -> void:
 	await _open()
-	for i: int in 3:  # Settings, past free flight's Change ship (M10-T98)
+	for i: int in 6:  # Settings, past free flight's Change ship and the encounter switches
 		await _pad(&"ui_down")
 	await _pad(&"ui_accept")
 	assert_eq(_menu().frame().current_page().title, "Settings")
@@ -252,7 +296,7 @@ func test_settings_and_controls_open_in_the_frame_and_start_steps_back() -> void
 
 func test_the_settings_entry_opens_the_five_groups() -> void:
 	await _open()
-	for i: int in 3:  # Settings, past free flight's Change ship (M10-T98)
+	for i: int in 6:  # Settings, past free flight's Change ship and the encounter switches
 		await _pad(&"ui_down")
 	await _pad(&"ui_accept")
 	var page: ChoiceListScreen = _menu().frame().current_page() as ChoiceListScreen
@@ -265,7 +309,7 @@ func test_the_settings_entry_opens_the_five_groups() -> void:
 
 func test_the_escape_key_is_the_pause_action_and_does_not_count_twice() -> void:
 	await _open()
-	for i: int in 3:  # Settings, past free flight's Change ship (M10-T98)
+	for i: int in 6:  # Settings, past free flight's Change ship and the encounter switches
 		await _pad(&"ui_down")
 	await _pad(&"ui_accept")
 	assert_eq(_menu().frame().depth(), 2)

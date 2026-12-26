@@ -177,7 +177,7 @@ tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/f
   so the schedule is untouched; `next` takes the next scheduled event now (another kind standing in, or waiting when none
   fits) and times the one after from it.
 - **Settings.** `encounters_civilian`, `encounters_allied`, `encounters_enemy` (bools, true; M8-T28: neutral ships and the station's
-  run, allied patrols, raids; the Free flight page keeps the player's toggles there, any combination works, all off is an empty sky;
+  run, allied patrols, raids; the Free flight page and free flight's pause menu keep the player's toggles there, any combination works, all off is an empty sky;
   an old saved `encounters` loads into all three via `SettingsSchema.SPLIT`), `encounter_interval_s` (120, read when encounters first turn on), `encounter_max_ships` (24). The front end gives each
   free flight it starts a fresh seed (`FrontEnd.session_seed`); Restart keeps it.
 

@@ -194,7 +194,8 @@ func test_change_ship_is_in_the_pause_menu_in_free_flight_only() -> void:
 	var ids: Array[StringName] = []
 	for entry: Dictionary in main.pause_menu.entries():
 		ids.append(entry["id"])
-	assert_eq(ids, [&"resume", &"restart", &"change_ship", &"settings", &"quit", &"quit_game"] as Array[StringName])
+	assert_eq(ids, [&"resume", &"restart", &"change_ship", &"encounters_civilian", &"encounters_allied", &"encounters_enemy", &"settings",
+			&"quit", &"quit_game"] as Array[StringName])
 
 
 func test_the_sandbox_offers_no_change_of_ship() -> void:
@@ -203,6 +204,7 @@ func test_the_sandbox_offers_no_change_of_ship() -> void:
 	for entry: Dictionary in main.pause_menu.entries():
 		ids.append(entry["id"])
 	assert_false(ids.has(&"change_ship"), "not in the sandbox")
+	assert_false(ids.has(&"encounters_enemy"), "nor the encounter switches")
 	assert_true(main.ship_swap.refusal(SHUTTLE).contains("free flight"), "nor by the console")
 
 
@@ -213,6 +215,7 @@ func test_a_mission_offers_no_change_of_ship() -> void:
 		for entry: Dictionary in main.pause_menu.entries():
 			ids.append(entry["id"])
 		assert_false(ids.has(&"change_ship"), "not in %s" % path)
+		assert_false(ids.has(&"encounters_enemy"), "nor the encounter switches in %s" % path)
 		assert_false(main.ship_swap.offered, "%s does not offer it" % path)
 		main.queue_free()
 		await _ticks(1)
