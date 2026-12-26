@@ -77,7 +77,8 @@ def _points(key: str) -> list[cp.Hardpoint]:
 @functools.lru_cache(maxsize=1)
 def _drawn() -> tuple[cp.Module, ...]:
     """The modules, drawn once in a process."""
-    return tuple(hull.modules(ea_explorer().style, _points))
+    style = ea_explorer().style
+    return (*hull.modules(style, _points), *marks.lamps(style))
 
 
 def modules() -> list[cp.Module]:

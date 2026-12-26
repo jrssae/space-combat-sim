@@ -19,11 +19,14 @@ from tools.procgen.core import loadout
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.context import BuildContext
 from tools.procgen.core.geometry import Material, Mesh
+from tools.procgen.core.hull_decals import flood_light
+from tools.procgen.core.markings import FLOOD_GREY
 from tools.procgen.parts import ea_explorer_finish as finish
 from tools.procgen.parts import ea_explorer_hull as hull
+from tools.procgen.parts import ea_explorer_marks as marks
 from tools.procgen.parts import ea_explorer_middle as middle
 from tools.procgen.parts import ea_explorer_source as source
-from tools.procgen.styles.ea_explorer import COAT, GLINT
+from tools.procgen.styles.ea_explorer import COAT, GLINT, LIGHTS, ea_explorer, trims
 from tools.procgen.tests import bay_interiors
 from tools.procgen.tests.mesh_checks import assert_far_mesh_holds, assert_walls_inside, glb_triangles
 from tools.refview import compare, hull_gates
@@ -180,6 +183,25 @@ class ExplorerLayoutTests(unittest.TestCase):
         rough, metal = fields["panels_l"](p, n, given, 0.1 * given)
         self.assertLess(float(metal.mean()), 0.2)
         self.assertGreater(float(rough.std()), 0.05)
+
+    def test_each_name_stands_in_the_light_of_a_lamp_over_it(self) -> None:
+        pools = [name for name, m in marks.markings(trims(), LIGHTS) if name.startswith("panels") and m.kind == "flood" and m.params["centre"][1] > 0.0]
+        self.assertEqual(sorted(pools), ["panels_l", "panels_r"], "one a side")
+        for side, sign in (("r", 1.0), ("l", -1.0)):
+            (mark,) = marks.points_on(LIGHTS)(f"panels_{side}")
+            glow = mark.params["glow"]
+            at = np.array([[x, 0.0, 0.0] for x in (0.0, 60.0, -60.0, 160.0)])
+            pool = flood_light(at, np.ones((4, 3)), glow, FLOOD_GREY)[:, 0] * glow["strength"]
+            self.assertGreater(float(pool[0]), 0.8, "bright on its middle")
+            self.assertAlmostEqual(float(pool[1]), float(pool[2]), places=3, msg="as much to the one end as to the other")
+            self.assertTrue(0.25 < pool[1] / pool[0] < 0.7 and pool[3] < 0.1, "falling off along it, never an even sign")
+            self.assertGreater(glow["lamp"][2], 30.0, "the lamp stands well off the panel")
+            self.assertGreater(glow["lamp"][1], 0.5 * marks.NAME_HEIGHT_M + 10.0, "and over the name")
+            self.assertGreater(sign * mark.position[0], 0.0)
+        lamps = marks.lamps(ea_explorer().style)
+        self.assertLess(sum(len(m.part.mesh.faces) for m in lamps) * 2, 100, "a few triangles")
+        self.assertFalse(any(m.shapes for m in lamps), "shots pass through the arm")
+        self.assertLessEqual({m.name for m in lamps}, {m.name for m in explorer.modules()})
 
     def test_registered_and_its_source_is_fetched(self) -> None:
         self.assertEqual(source.missing(), "", "the model is in git under LFS: CI's jobs fetch it")
