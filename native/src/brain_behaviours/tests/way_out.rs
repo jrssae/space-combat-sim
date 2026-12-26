@@ -1,7 +1,7 @@
 // The ways ships used to fly into big hulls, each flown out: a hull that swings round, one a slow ship cannot stop short of, a
 // drum that goes with its ship, and the pieces of a wreck.
 use super::*;
-use crate::v3::{AXIS_SIGN, col_a, col_b, col_c, cross, normalized, rotated, scale, xform};
+use crate::v3::{AXIS_SIGN, col_a, col_b, col_c, cross, normalized, rotated, scale, sub, xform};
 
 const DT: f64 = 1.0 / 60.0;
 const DRUM: i64 = 101;
@@ -14,6 +14,8 @@ struct Flight {
     brain: Brain,
     spin: Vector3,
     seconds: f64,
+    // The least distance to the craft beside it, if there is one.
+    mate_m: f64,
 }
 
 fn pilot_to(to: Vector3, mps: f64, cap: Capability) -> Brain {
@@ -58,7 +60,7 @@ fn flight(from: Vector3, velocity: Vector3, to: Vector3, cap: Capability) -> Fli
     let mut bench = Bench::new(rows_with(&[(RAIDER, 1, from)], HALF_Z, 0.0));
     bench.rows.velocities[1] = velocity;
     bench.rows.bases[1] = nose_along(velocity);
-    Flight { bench, brain: pilot_to(to, f64::from(velocity.length()), cap), spin: Vector3::ZERO, seconds: 12.0 }
+    Flight { bench, brain: pilot_to(to, f64::from(velocity.length()), cap), spin: Vector3::ZERO, seconds: 12.0, mate_m: f64::INFINITY }
 }
 
 impl Flight {
@@ -87,6 +89,12 @@ impl Flight {
             }
             let at = rows.positions[1] + rows.velocities[1] * dt;
             move_row(&mut self.bench, 1, at);
+            // A craft beside it flies straight on.
+            if self.bench.rows.positions.len() > 2 {
+                let mate = self.bench.rows.positions[2] + self.bench.rows.velocities[2] * dt;
+                move_row(&mut self.bench, 2, mate);
+                self.mate_m = self.mate_m.min(f64::from((mate - at).length()));
+            }
             for (rows, j) in [(&self.bench.rows, 0), (&self.bench.wrecks, 0)] {
                 if let Some((_, d)) = surface::nearest_of_row(rows, j, at) {
                     least = least.min(d);
@@ -105,6 +113,36 @@ fn a_hull_that_swings_round_does_not_catch_a_ship_that_passes_it() {
         f.spin = Vector3::new(0.0, -0.35, 0.0);
         let (least, _) = f.fly();
         assert!(least > 30.0, "{off} m off, {along} m along it: the hull came within {least:.0} m");
+    }
+}
+
+#[test]
+fn the_way_out_does_not_lead_into_a_wingmate() {
+    let v = Vector3::new(0.0, 0.0, -120.0);
+    for (off, along) in [(150.0, 1400.0), (150.0, 700.0), (150.0, 300.0), (300.0, 300.0), (500.0, -100.0)] {
+        let from = Vector3::new(off, 0.0, along);
+        let passing = |mate: Option<Vector3>, seconds: f64| {
+            let mut f = flight(from, v, Vector3::new(off, 0.0, -9000.0), capability());
+            if let Some(beside) = mate {
+                f.bench = Bench::new(rows_with(&[(RAIDER, 1, from), (RAIDER + 1, 1, from + beside)], HALF_Z, 0.0));
+                f.bench.rows.velocities[1] = v;
+                f.bench.rows.velocities[2] = v;
+                f.bench.rows.bases[1] = nose_along(v);
+            }
+            f.spin = Vector3::new(0.0, -0.35, 0.0);
+            f.seconds = seconds;
+            f
+        };
+        // Alone it leaves its way to this side; the wingmate then flies 45 m off on just that side.
+        let aside = (1..=24).map(|k| {
+            let seconds = 0.5 * f64::from(k);
+            sub(passing(None, seconds).fly().1, from + v * seconds as f32)
+        });
+        let aside = aside.into_iter().find(|to| to.length() > 20.0).expect("it gets out of the way");
+        let mut f = passing(Some(scale(normalized(aside), 45.0)), 12.0);
+        let (least, _) = f.fly();
+        assert!(least > 15.0, "{off} m off, {along} m along the hull: it came within {least:.0} m");
+        assert!(f.mate_m > 20.0, "{off} m off, {along} m along the hull: the two came within {:.0} m", f.mate_m);
     }
 }
 

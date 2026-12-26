@@ -32,6 +32,10 @@ const CLEAR_M: f64 = 60.0;
 /// clear this much later.
 const WAIT_S: f64 = 0.6;
 const BACK_S: f64 = 1.2;
+/// Another craft this near is looked at, m, this far ahead, s, and a way out passes it with this much room beside both, m.
+const CRAFT_SIGHT_M: f64 = 400.0;
+const CRAFT_AHEAD_S: f64 = 5.0;
+const CRAFT_CLEAR_M: f64 = 15.0;
 /// How often the way is looked at again, s.
 const LOOK_S: f64 = 0.15;
 /// A hull that turns slower than this stands still, rad/s, and one that turns counts when it is met this much sooner for it, s.
@@ -65,6 +69,13 @@ struct Hull<'a> {
     row: usize,
     pieces: Vec<usize>,
     turn: Turn,
+}
+
+// Another craft near the ship, as seen from it: where it is, how it moves against the ship, and how near the two may come, m.
+struct Craft {
+    at: Vector3,
+    moves: Vector3,
+    keep_m: f64,
 }
 
 // A way through the next seconds against a hull: from `own` at `v`, thrusting along `to` at `now` m/s2 until `turned_s`, then at
@@ -132,11 +143,15 @@ impl WayOut {
     }
 
     /// The velocity that takes the ship out of the way of the hulls among `contacts` in `rows` and of the pieces in `wrecks`, or none
-    /// while `wish` is clear of them. The row whose id is `exempt_id` (a rammer's target) is left out.
+    /// while `wish` is clear of them. The row whose id is `exempt_id` (a rammer's target) is left out. The way never leads into one of the
+    /// small ships among `craft` while there is another; `own_row` is the ship's.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn steer(
         &mut self,
         rows: &Rows,
+        own_row: usize,
         contacts: &[i32],
+        craft: &[i32],
         wrecks: &Rows,
         exempt_id: i64,
         p: &Percept,
@@ -175,7 +190,13 @@ impl WayOut {
                 })
                 .chain(pieces.map(|j| Hull { rows: wrecks, row: j, pieces: vec![j], turn: Turn::steady(wrecks.angular[j]) }))
                 .collect();
-            self.way = self.choose(&near, p, ship, wish, far_s);
+            let craft: Vec<Craft> = craft
+                .iter()
+                .map(|&r| r as usize)
+                .filter(|&j| j != own_row && rows.rigid[j] && rows.surface(j).is_none() && (exempt_id == 0 || rows.ids[j] != exempt_id))
+                .filter_map(|j| Craft::seen(rows, j, p, ship.radius))
+                .collect();
+            self.way = self.choose(&near, &craft, p, ship, wish, far_s);
         }
         self.way.map(|way| add(p.velocity, scale(direction(way), FULL_MPS)))
     }
@@ -193,7 +214,7 @@ impl WayOut {
 
     // None while the wish is clear of every hull, or there is time yet, or what is in its way is avoidance's to end; else the way it
     // is on while that stays clear, else the one with the most room, of those with enough the nearest to the wish.
-    fn choose(&self, hulls: &[Hull], p: &Percept, ship: &Ship, wish: &Wish, far_s: f64) -> Option<usize> {
+    fn choose(&self, hulls: &[Hull], craft: &[Craft], p: &Percept, ship: &Ship, wish: &Wish, far_s: f64) -> Option<usize> {
         let room = if self.way.is_some() { LEAVE_M } else { TOUCH_M };
         let wished = wished_way(p, &ship.capability, wish);
         let met = hulls.iter().any(|h| {
@@ -221,13 +242,17 @@ impl WayOut {
                 return None;
             }
         }
+        let into_craft = |way: usize| craft.iter().any(|c| c.is_met(&ways(way)));
         if let Some(way) = self.way
+            && !into_craft(way)
             && least_room(hulls, p, ship.radius, &Course::of(&ways(way)), far_s, CLEAR_M - 1.0) >= CLEAR_M
         {
             return Some(way);
         }
+        // A hull is worse than another craft: with no way past both, one into a craft is flown if it keeps off the hulls for longer.
+        let past_craft: Vec<usize> = order.iter().map(|o| o.1).filter(|&way| !into_craft(way)).collect();
         let (mut best, mut most) = (order[0].1, f64::NEG_INFINITY);
-        for (_, way) in order {
+        for way in past_craft {
             let room = least_room(hulls, p, ship.radius, &Course::of(&ways(way)), far_s, most);
             if room >= CLEAR_M {
                 return Some(way);
@@ -236,8 +261,36 @@ impl WayOut {
                 (best, most) = (way, room);
             }
         }
+        if most <= 0.0 {
+            for (_, way) in order {
+                let room = least_room(hulls, p, ship.radius, &Course::of(&ways(way)), far_s, most);
+                if room > most + SOONER_S {
+                    (best, most) = (way, room);
+                }
+            }
+        }
         // Every way meets a hull at once: the ship touches it already, as in a launch bay, and no way is better than another.
         (most > -far_s - 1.0).then_some(best)
+    }
+}
+
+impl Craft {
+    // The craft of row `j`, if it is near. Two that already fly closer than the room between them may stay so, not close in.
+    fn seen(rows: &Rows, j: usize, p: &Percept, radius: f64) -> Option<Craft> {
+        let at = sub(rows.positions[j], p.position);
+        let far_m = f64::from(length(at));
+        let keep_m = (radius + rows.radii[j] + CRAFT_CLEAR_M).min(far_m - 1.0);
+        (far_m < CRAFT_SIGHT_M).then(|| Craft { at, moves: sub(rows.velocities[j], p.velocity), keep_m })
+    }
+
+    // Whether the ship comes too near it on `way` while it flies straight on.
+    fn is_met(&self, way: &Way) -> bool {
+        let steps = (CRAFT_AHEAD_S / STEP_S) as i32;
+        (1..=steps).any(|k| {
+            let t = f64::from(k) * STEP_S;
+            let apart = sub(add(self.at, scale(self.moves, t as f32)), scale(way.to, way.moved(t) as f32));
+            f64::from(length(apart)) < self.keep_m
+        })
     }
 }
 
