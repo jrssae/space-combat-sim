@@ -153,8 +153,8 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
   point to the gate when it starts (arriving and leaving by turns), then one more (through the gate to the docking bay or a
   Saturn to the cargo bay, or undocking) whenever one has docked or left, at least `lane_spacing_s` (40 s) apart, one freighter
   at the bay at a time, no undocking while a ship is in the bay's void or tunnel. Arrivals keep 600 m to one side of the run's
-  line and departures to the other (`RUN_SIDE_M`; out of and into the gate 3 km off it on their own side), so they never meet
-  head on; an arrival flies in on a lane-style route (kept to its legs) that slows into an entry point 3 km out on its lane's
+  line and departures to the other (`RUN_SIDE_M`; on their own side from 8 km off the gate, `AXIS_RUN_M`, since a ship that comes out at 200 m/s cannot
+  get there sooner), so they never meet head on; an arrival flies in on a lane-style route (kept to its legs) that slows into an entry point 3 km out on its lane's
   axis before the lane takes over (before M7-T56 a ship from the gate crossed the axis at 120 m/s, overshot the lane's first
   point and rammed the drum beside the mouth, every time). The docking bay takes one ship at a time: arrivals wait at their own
   points along its axis (700 m apart, one past every docking ship still on its way in) and take the lane only when no ship is on

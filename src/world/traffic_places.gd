@@ -21,11 +21,11 @@ const ENTRY_OUT_M: float = 3000.0
 const ENTRY_HOLD_S: float = 1.0
 ## Arrivals for the docking bay queue at their own points along its axis, this far apart, and take the lane one at a time.
 const QUEUE_SPACING_M: float = 700.0
-## Arrivals turn off this far out from the gate on their own side.
-const GATE_CLEAR_M: float = 3000.0
-## The run's last stretch follows the gate's axis from this far out. A departure from farther off turns in there on its own
-## side and closes on the axis gently down to the gate's departure point: it reaches the line-up with little drift across the
-## axis and little way to go across it, which a heavy hull's RCS could not brake or cover in time.
+## The run's last stretch follows the gate's axis from this far out. An arrival makes for its own side there: it comes out at 200 m/s,
+## and one told to be on its side nearer in flew past, turned round and came back into the next one out of the gate. A departure
+## from farther off turns in there on its own side and closes on the axis gently down to the gate's departure point: it reaches
+## the line-up with little drift across the axis and little way to go across it, which a heavy hull's RCS could not brake or
+## cover in time.
 const AXIS_RUN_M: float = 8000.0
 ## An undocking ship waits in the void behind the inner doors at most this long for them to open, seconds.
 const UNDOCK_WAIT_S: float = 600.0
@@ -61,7 +61,7 @@ static func transit_route(s: Station, gate: Jumpgate, world: WorldFrame, lane: A
 	transit.lane = true
 	transit.cruise_mps = TRANSIT_CRUISE_MPS
 	if from_gate and gate != null:
-		transit.add_lane(world.to_universe(gate_side(s, gate, 1.0)))
+		transit.add_lane(world.to_universe(axis_point(s, gate, 1.0, AXIS_RUN_M)))
 	transit.add_lane(world.to_universe(xform * ((lane[0]["at"] as Vector3) - inward * out_m)), ENTRY_HOLD_S)
 	return transit
 
@@ -79,11 +79,6 @@ static func departure_route(s: Station, gate: Jumpgate, world: WorldFrame, from:
 	for i: int in through.count():
 		route.add(through.waypoint(i).position)
 	return route
-
-
-## A point `GATE_CLEAR_M` from the gate toward the station, on the arrivals' (`side` 1) or the departures' (-1) side of the run.
-static func gate_side(s: Station, gate: Jumpgate, side: float) -> Vector3:
-	return axis_point(s, gate, side, GATE_CLEAR_M)
 
 
 ## A point `out_m` from the gate toward the station, on the arrivals' (`side` 1) or the departures' (-1) side of the axis.

@@ -31,7 +31,6 @@ const RUN_END_M: float = TrafficPlaces.RUN_END_M
 const RUN_SIDE_M: float = TrafficPlaces.RUN_SIDE_M
 const ENTRY_OUT_M: float = TrafficPlaces.ENTRY_OUT_M
 const QUEUE_SPACING_M: float = TrafficPlaces.QUEUE_SPACING_M
-const GATE_CLEAR_M: float = TrafficPlaces.GATE_CLEAR_M
 const DOCK_VIEW_OUT_M: float = TrafficPlaces.DOCK_VIEW_OUT_M
 const FOLD_IN_M: float = TrafficBay.FOLD_IN_M
 const FOLD_OUT_M: float = TrafficBay.FOLD_OUT_M
