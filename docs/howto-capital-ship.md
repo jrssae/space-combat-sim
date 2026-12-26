@@ -353,22 +353,22 @@ ran only at the end, and each found work that a geometry round had to redo.
 
 ## 9. Review process
 
-- **The builder stops before committing** and reports. A claim of "fixed" carries before and after numbers.
+- **The builder stops before committing**; a claim of "fixed" carries before and after numbers.
 - **An independent reviewer agent**, never the overseer alone (Q123), checks every round before the maintainer: against the
   component list, the spec, and the show stills (sheen too), at matched angles. It blocks only on what a player would notice or
   what breaks a rule; anything else goes in its notes.
 - **The overseer checks the reference itself** before relaying a sheet.
-- **One sheet per round to the maintainer**, with every open item on it.
-- **Two agents at a time** (one builder, one reviewer). When the maintainer orders steps ("after the rewrite"), the next
-  agent waits for the first to finish.
+- **One sheet per round to the maintainer**, every open item on it.
+- **Two agents at a time** (one builder, one reviewer). When the maintainer orders steps, the next agent waits for
+  the first to finish.
 
 ## 10. Final flicker pass
 
-The last step before the maintainer's final look: run `hull_gates.flicker_scan` on LOD0, LOD1 and the far mesh, and
+Before the maintainer's final look: run `hull_gates.flicker_scan` on LOD0, LOD1 and the far mesh, and
 `open_walls` on a sliced hull's cuts; fix every hit (`coplanar.separate_pieces`, `set_back`, `PieceSpec.walls_inside`)
-and report the counts at 0. Keep a guard test (`test_ea_hyperion_flicker.py`). Run it after every later fix too.
+and report the counts at 0. Keep a guard test (`test_ea_hyperion_flicker.py`); run it after every fix.
 
-**Then the sparkle check:** `scripts/sparkle_probe.sh <out> <id>`; the pitfalls page's "Sparkles" reads its causes.
+**Then sparkles:** `scripts/sparkle_probe.sh <out> <id>` (pitfalls page).
 
 **Then the open skin check (required):** `python3 -m tools.procgen.core.open_skin <id>` on the built asset must list no place, near
 or far (there, none two pixels wide from where it comes in). The game draws one side of a face, so an overhang without an underside is
