@@ -17,7 +17,7 @@
 | Hull, fork, wings, arms, tails | the whole outline | the model's shells as they stand; the open end of each is hidden in the one it runs into |
 | Heavy laser | lens (52.6, -1.8, 112.9) in the bow tube, one a side | our red cap, 14 m long, with a lens (still 01) |
 | Particle cannons | wingtip pod, muzzle (354.1, -5.5, 569.5) | the model's nine barrels; the two marked in `hardpoints.json` fire |
-| Energy mines | the two upper cell racks of the bow trench, z 391 to 447 | the model's racks: 32 cells |
+| Energy mines | the aft tips of the two red tails (82.6, -1.9, 1 200): the ship's hindmost points, clear of the engines' exhaust | the model's tails; no part of their own |
 | Fighter halls | mouths (0, 4.8 and -13.8, 168.8), 44.7 x 15.5 m, 136 m deep, one over the other | the model's halls with our fittings and rim lamps |
 | Magazine, bridge pods | z 324 to 488; over and under the hull z 362 to 649 | the model's; the dome turned smoother |
 | Stern trench, reactor house | z 623 to 870 | the model's boxes, pipes and posts; open right through between them, as the model is |
@@ -57,7 +57,7 @@ has 4 146 triangles and takes over 9.5 km out, where the outline matches to 0.96
 | Hull points | 30 000 |
 | Heavy laser, two | locked ahead; they meet on the middle line at the target's range, no nearer than 769 m ahead of the muzzles |
 | Twin particle cannon, two | one a wingtip pod, locked ahead |
-| Energy mine thrower, two | the upper racks |
+| Energy mines, two racks | dropped astern from the tips of the tails, one each every 20 s |
 | Interceptors, turrets | none: the model's six light turrets are left out (Q225) |
 | Fighters | 24 Frazi, 12 a hall |
 | Jump | its own point |

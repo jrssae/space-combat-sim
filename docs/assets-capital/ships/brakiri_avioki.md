@@ -99,7 +99,7 @@ capitals' placeholders: `gun_heavy`, `gun_medium`, `explosion_capital`.
 | | Avioki |
 |---|---|
 | Hull points | 19 000 |
-| Heavy pulse lasers (`capitals_only`) | 4, fixed straight ahead, each a burst of 3 x 41 every 10 s: 49.2 a second |
+| Heavy pulse lasers (`capitals_only`) | 4, fixed straight ahead, each a burst of 3 x 20.5 every 5 s: 49.2 a second |
 | Light pulse lasers (`spread_targets`, role `af`) | 4, 15 deg each way round their outward-leaning axes, each 6 every 0.6 s: 40 a second |
 | Interceptors, fighters, mines | none |
 | Jump | its own point, 1 000 m ahead of the bow |

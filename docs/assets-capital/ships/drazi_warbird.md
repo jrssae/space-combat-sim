@@ -55,8 +55,8 @@ triangles and takes over 2.8 km out. 143 collision shapes in 12 sections; they c
 |---|---|
 | Hull points | 4 500 |
 | Beam | three barrels, one shot: 64 every 8 s, drawn from each (`more_tips`) |
-| Plasma | four guns locked ahead, 10.4 every 2 s each |
-| Missiles | twelve racks, 5.36 a missile every 12 s |
+| Plasma | four guns locked ahead, 5.2 a second each |
+| Missiles | twelve racks, 5.36 a missile every 12 s, one after the other a second apart, and one a press for a pilot |
 | Handling (`handling.json`) | the Sunhawk's: 1.1 of the raider carrier's turning, 6 m/s2 ahead |
 | Mass | 6.78e7 kg; its inertia is the build's estimate |
 | Drive | gravitic, no plume; six maneuvering jets with plumes |

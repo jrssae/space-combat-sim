@@ -77,9 +77,9 @@ Settled in T03 (Q53). Kinds, numbers, every hull's loadout, mines and the balanc
   75 000 (Victory); anti-capital damage set so equal capitals take 4 to 8 min; anti-fighter guns at fighter scale.
 - **Interceptors** (Q9) on the Omega 8, Warlock 8, Nova 6, Hyperion 2, Victory 10, Stormfalcon 1 at half
   rate: 4 pulses a second, 1.5 km reach, hostile shots that will meet their hull or a covered friend's; a pulse stops a
-  bolt or missile, 2 a heavy or kinetic bolt, 3 a torpedo or energy mine; never beams, blasts or rams. They fire first.
+  bolt or missile, 2 a heavy or kinetic bolt, 3 a torpedo; never beams, blasts or rams. They fire first.
 - **Mines:** `mine_prox` in scenario minefields for every younger faction; in battle only the G'Quan's energy mines
-  (launched at capitals) and the Vorchan's guided mines (dropped astern). Radar shows a hostile mine within 1 km.
+  and the Vorchan's guided mines, both dropped astern. Radar shows a hostile mine within 1 km.
 - Every kind's per-tick work is in the native core, threads identical, parity recordings green. M4's stand-ins
   and their counters (L11) are gone (T45).
 

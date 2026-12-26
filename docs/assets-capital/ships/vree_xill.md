@@ -72,7 +72,7 @@ Nine sections: `bridge` (the dome's top), `reactor` (the rest of the core), the 
 | | Xill |
 |---|---|
 | Hull points | 6 000 |
-| Battery | 15 x 1.5 every 0.2 s, 3 km: 112.5 a second |
+| Battery | 15 x 1.5 every 0.2 s, 3 km: 112.5 a second. One weapon to its pilot and to who aims at it (`one_weapon`): MAIN WEAPON; the rim blocks are not weapons |
 | Drive | gravitic, no plume; its lanes keep a fifth of their light as it coasts (`../engine-light.md`) |
 | Jump | by gate |
 | Ahead, braking, sideways and up | 6.0, 3.0, 2.3 m/s2 |
