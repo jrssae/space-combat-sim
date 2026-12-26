@@ -148,11 +148,10 @@ does not grow.
 | Whoever took the patrol | Season 2, mission 5 | none yet |
 | The Primus with a mass driver | Season 2, mission 11 | `references/Centauri_Primus_w_mass_driver.stl` (M10-T27 builds the plain ship) |
 
-The first three files are by Badhaircut55, CC BY-NC-SA, says the maintainer (2026-12-23):
-[thing:4359903](https://www.thingiverse.com/thing:4359903), [thing:4381122](https://www.thingiverse.com/thing:4381122) and
-[thing:4341517](https://www.thingiverse.com/thing:4341517). The site refuses automated visits, so nobody has checked which page is which
-file, or the license's version. Do that before a file enters `assets/source/`; it then gets its rows in
-`docs/third-party.md`.
+The first three files are by Badhaircut55, CC BY-NC-SA, says the maintainer (2026-12-25): the Varn exile ship is
+[thing:4359903](https://www.thingiverse.com/thing:4359903), Earthforce One [thing:4341517](https://www.thingiverse.com/thing:4341517) and
+the Skydancer [thing:4381122](https://www.thingiverse.com/thing:4381122). Each gets its row in `docs/third-party.md` when its file
+enters `assets/source/`.
 
 ## Ways considered
 
