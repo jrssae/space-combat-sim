@@ -1,0 +1,71 @@
+class_name CapitalWreckPart
+extends RefCounted
+## One body of a capital's wreckage as `CapitalBreakup` plans it. Most sections are one part. A section whose shell breaks, or whose
+## pieces hang together by nothing (`fragments` of its chunk entry, `core/chunk_groups.py`), is several, which let go together and part.
+## A section that lies loose inside another (`rides`) has no part: its meshes and shapes are carried by the other's.
+
+## The section it leaves with (`CapitalBreakup.names`).
+var section: int = 0
+## Its chunk's place in the ship's body frame: what everything below is laid out in.
+var pose := Transform3D.IDENTITY
+var mesh: Mesh = null
+## How its mesh lies in it (a part that had drawn in is narrower than it was built).
+var drawn := Transform3D.IDENTITY
+## From its piece's frame into its own.
+var to_part := Transform3D.IDENTITY
+## Its collision shapes, in its piece's frame, and those of what it carries, in its own.
+var shapes: Array[Dictionary] = []
+var carried_shapes: Array[Dictionary] = []
+## What it carries besides: `{mesh, transform}` in its own frame, `piece_offset` too for a mesh with the hull's shaders.
+var pictures: Array[Dictionary] = []
+## Where its fires burn, in its own frame.
+var box := AABB()
+var mass_kg: float = 0.0
+## What it has beside its section's motion once loose, in the ship's body frame: the way it is kicked (zero: as its section is) and its
+## own tumble (zero for the section's first part, which has the plan's).
+var way := Vector3.ZERO
+var tumble := Vector3.ZERO
+
+
+## Whether there is anything to it.
+func is_empty() -> bool:
+	return mesh == null and shapes.is_empty() and carried_shapes.is_empty() and pictures.is_empty()
+
+
+## Takes `other`, a part that lies loose in this one, with it.
+func carry(other: CapitalWreckPart) -> void:
+	var move: Transform3D = pose.affine_inverse() * other.pose
+	for shape: Dictionary in other.shapes:
+		carried_shapes.append(shape.merged({"transform": move * other.to_part * (shape["transform"] as Transform3D)}, true))
+	if other.mesh != null:
+		pictures.append({"mesh": other.mesh, "transform": move * other.drawn, "piece_offset": other.to_part.affine_inverse().origin})
+
+
+## What section entry `chunk` (`hardpoints.json` `chunks[]`) comes apart in: itself, then its further fragments.
+static func entries_of(chunk: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = [chunk]
+	out.append_array(chunk.get("fragments", []))
+	return out
+
+
+## Loads the meshes `ship` comes apart in: once a type at its spawn, not in the frame it dies.
+static func load_meshes(ship: CapitalShip) -> void:
+	for chunk: Dictionary in ship.hardpoints().get("chunks", []):
+		for k: int in entries_of(chunk).size():
+			ship.chunk_mesh(str(chunk.get("name", "")), k)
+
+
+## The shapes of `by_section` (each section's, in order) that a chunk entry or one of its fragments, `entry`, takes: those it names, or
+## all of its own section `section_name` for an entry that names none.
+static func shapes_for(entry: Dictionary, section_name: String, by_section: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var named: Dictionary = entry.get("shapes", {})
+	if named.is_empty():
+		out.assign(by_section.get(section_name, []))
+		return out
+	for from: String in named:
+		var all: Array = by_section.get(from, [])
+		for k: float in named[from]:  # numbers from JSON
+			if int(k) < all.size():
+				out.append(all[int(k)])
+	return out

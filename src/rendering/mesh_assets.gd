@@ -84,7 +84,7 @@ static func chunk_mesh(dir: String, file: String, piece: Dictionary = {}) -> Mes
 	MeshMaterials.paint_as(mesh, parent)
 	for i: int in mesh.get_surface_count():
 		# The drive's light went out with the ship.
-		mesh.surface_set_material(i, TornMetalMaterial.shared() if torn.has(i) else DriveLight.dark(mesh.surface_get_material(i)))
+		mesh.surface_set_material(i, TornMetalMaterial.of(dir.get_file()) if torn.has(i) else DriveLight.dark(mesh.surface_get_material(i)))
 	_cache[path] = mesh
 	return mesh
 
@@ -107,7 +107,7 @@ static func section_mesh(dir: String, entry: Dictionary, file: String, broken_of
 		if by_name.has(name):
 			mesh.surface_set_material(i, DriveLight.dark(by_name[name]) if broken_off else by_name[name])
 		elif TornMetalMaterial.wants(name):
-			mesh.surface_set_material(i, TornMetalMaterial.shared())
+			mesh.surface_set_material(i, TornMetalMaterial.of(dir.get_file()))
 	_cache[path] = mesh
 	return mesh
 

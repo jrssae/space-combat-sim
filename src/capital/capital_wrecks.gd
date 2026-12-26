@@ -2,7 +2,7 @@ class_name CapitalWrecks
 extends Node3D
 ## Plays every capital's staged break-up (M10-T11, D12.8; architecture §22.4): a `CapitalBreakup` each, from the death on.
 ## Every physics tick its wreck moves on, the held sections are placed on it, and each section whose time has come lets go:
-## its `CapitalChunk` flies on its own motion (the wreck's at its centre, a kick outward, its own tumble), its blast is set off
+## its `CapitalChunk` (several, for a section that breaks in fragments) flies on its own motion (the wreck's at its centre, a kick outward, its own tumble), its blast is set off
 ## through `BlastResolver` (a D12.6 blast in the native batch, in the plan's order: hurting and pushing what is near, setting
 ## off mines and the deaths it causes) and drawn at its level of detail (an explosion from the pool, or a far flash with its
 ## energy), and its fires start. A death in the low-attention tier plays its blasts on the wreck's motion with no bodies.
@@ -30,7 +30,7 @@ var fires: int = 0
 var last: String = ""
 
 var _playing: Array[CapitalBreakup] = []
-var _bodies: Dictionary = {}  # CapitalBreakup -> Array[CapitalChunk] (index by section; null for none), oldest first
+var _bodies: Dictionary = {}  # CapitalBreakup -> Array[CapitalChunk] (as its `parts`; null for none), oldest first
 
 
 ## The world's wrecks, or null before the first break-up.
@@ -99,8 +99,8 @@ func play(b: CapitalBreakup, delta: float) -> void:
 	var due: PackedInt32Array = b.wreck.advance(delta, WorldFrame.of(self))
 	var bodies: Array = _bodies.get(b, [])
 	for i: int in bodies.size():
-		if not b.wreck.is_released(i) and is_instance_valid(bodies[i]):  # one let go may be gone already
-			(bodies[i] as CapitalChunk).hold(b.wreck.chunk_transform(i))
+		if is_instance_valid(bodies[i]) and not b.wreck.is_released(b.parts[i].section):  # one let go may be gone already
+			(bodies[i] as CapitalChunk).hold(b.held_at(b.parts[i]))
 	for i: int in due:
 		_let_go(b, i, bodies)
 	for fire: Array in b.fires_due():
@@ -116,7 +116,8 @@ func playing() -> Array[CapitalBreakup]:
 	return _playing
 
 
-## The chunks of break-up `b` (index by section; null where a section has none), empty when it has none in the world.
+## The chunks of break-up `b` (as its `parts`: one a section, null where it has none, then the further fragments), empty when it has none
+## in the world.
 func bodies_of(b: CapitalBreakup) -> Array:
 	return _bodies.get(b, [])
 
@@ -147,13 +148,17 @@ func clear_round(at: Vector3, reach_m: float) -> void:
 				break
 
 
-# Section `index` lets go: its chunk flies, its blast goes off, its fires start.
+# Section `index` lets go: its chunks fly, its blast goes off, its fires start. One that rides on another went, or goes, with that one.
 func _let_go(b: CapitalBreakup, index: int, bodies: Array) -> void:
+	if b.carried_by[index] >= 0:
+		return
 	last = "%s %s at %.1f s" % [b.label, b.names[index], b.wreck.age_s]
-	var chunk: CapitalChunk = bodies[index] if index < bodies.size() else null
-	if chunk != null and is_instance_valid(chunk):
-		chunk.hold(b.wreck.chunk_transform(index))
-		chunk.release(b.wreck.release_velocity(index), b.wreck.release_spin(index))
+	for i: int in bodies.size():
+		if not is_instance_valid(bodies[i]) or b.parts[i].section != index:
+			continue
+		var chunk: CapitalChunk = bodies[i]
+		chunk.hold(b.held_at(b.parts[i]))
+		chunk.release(b.release_velocity(b.parts[i]), b.release_spin(b.parts[i]))
 		if not b.leaves_pieces:
 			chunk.vanish_in(float(CapitalData.table("breakup").get("vanish_s", 0.0)))
 	b.light_fires(index)
@@ -173,7 +178,7 @@ func _let_go(b: CapitalBreakup, index: int, bodies: Array) -> void:
 	BlastResolver.set_off(spec, at, b.faction)
 
 
-# A fire on section `index`'s chunk at `local` (its frame): drawn only, where its body is (or its place on the wreck).
+# A fire on chunk `index` at `local` (its frame): drawn only, where its body is (or its place on the wreck).
 func _fire(b: CapitalBreakup, index: int, local: Vector3, bodies: Array) -> void:
 	if director == null or not is_instance_valid(director):
 		return
@@ -186,36 +191,20 @@ func _fire(b: CapitalBreakup, index: int, local: Vector3, bodies: Array) -> void
 		fires += 1
 
 
-# The held chunks of `b`, one per section with a mesh or shapes, kept from colliding with each other.
+# The held chunks of `b`, one for each of its parts, kept from colliding with each other.
 func _build(b: CapitalBreakup) -> Array:
 	var out: Array = []
 	var layer: int = CollisionLayers.layer_of(&"capital")
 	var mask: int = CollisionLayers.mask_of(&"capital")
 	var made: Array[CapitalChunk] = []
-	for i: int in b.names.size():
-		var mesh: Mesh = b.meshes[i] if i < b.meshes.size() else null
-		var shapes: Array[Dictionary] = []
-		for shape: Variant in b.shapes[i]:
-			shapes.append(shape as Dictionary)
-		for rider: Dictionary in b.riders[i]:
-			shapes.append_array(rider["shapes"])
-		if mesh == null and shapes.is_empty():
+	for part: CapitalWreckPart in b.parts:
+		if part == null:
 			out.append(null)
 			continue
-		var chunk: CapitalChunk = CapitalChunk.create(b.names[i], mesh, b.skin_variant, shapes, b.to_chunk[i], b.mass_kg[i],
-				layer, mask)
-		if chunk.mesh_instance != null:
-			chunk.mesh_instance.transform = b.drawn[i]
-		for rider: Dictionary in b.riders[i]:
-			for part: Dictionary in rider["meshes"]:
-				var picture := MeshInstance3D.new()
-				picture.mesh = part["mesh"]
-				picture.transform = b.to_chunk[i] * (part["transform"] as Transform3D)
-				chunk.add_child(picture)
+		var chunk: CapitalChunk = CapitalChunk.create(b.names[part.section], part, b.skin_variant, layer, mask)
 		chunk.ship_name = b.label
 		chunk.dim_lights(b.lights_level)
-		chunk.box = b.boxes[i]
-		chunk.transform = b.wreck.chunk_transform(i)
+		chunk.transform = b.held_at(part)
 		add_child(chunk)
 		chunk.reset_physics_interpolation()
 		for other: CapitalChunk in made:

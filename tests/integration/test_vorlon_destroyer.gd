@@ -101,9 +101,9 @@ func test_a_ship_that_dies_closed_leaves_narrow_petals() -> void:
 	await _ticks(380)
 	var plan: CapitalBreakup = CapitalBreakup.from_ship(ship, ship.global_transform, Vector3.ZERO, Vector3.ZERO, null)
 	var petal: int = plan.names.find("petal_top")
-	assert_almost_eq(plan.drawn[petal].basis.determinant(), CLOSED_WIDTH, 1e-3)
+	assert_almost_eq(plan.parts[petal].drawn.basis.determinant(), CLOSED_WIDTH, 1e-3)
 	assert_almost_eq(plan.poses[petal].basis.determinant(), 1.0, 1e-3)
-	assert_almost_eq(plan.drawn[plan.names.find("fore")].basis.determinant(), 1.0, 1e-6)
+	assert_almost_eq(plan.parts[plan.names.find("fore")].drawn.basis.determinant(), 1.0, 1e-6)
 
 
 func _shot(ship: CapitalShip, toward: Vector3, at: Damageable = null) -> float:

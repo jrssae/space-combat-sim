@@ -403,18 +403,18 @@ func open_own_point(pool: JumpPointPool, direction: JumpVortex.Direction = JumpV
 	return pool.open_with(xform, VortexFit.for_ship(widest_m(), length_m()), direction, JumpPointPool.BY_RULE, self)
 
 
-## The break-up chunk `chunk_name`'s mesh, drawn with its own piece's maps (a rotor's chunk with the rotor's); null when missing.
-func chunk_mesh(chunk_name: String) -> Mesh:
-	for raw: Variant in _hardpoints.get("chunks", []):
-		var chunk: Dictionary = raw
+## The break-up chunk `chunk_name`'s mesh (or its further `fragment`'s), drawn with its own piece's maps; null when missing.
+func chunk_mesh(chunk_name: String, fragment: int = 0) -> Mesh:
+	for chunk: Dictionary in _hardpoints.get("chunks", []):
 		if str(chunk.get("name", "")) != chunk_name:
 			continue
+		var file: String = str(CapitalWreckPart.entries_of(chunk)[fragment].get("mesh", ""))
 		var piece: Dictionary = (_manifest.get("pieces", {}) as Dictionary).get(str(chunk.get("piece", CapitalSections.HULL)), {})
 		var piece_mesh: Dictionary = piece.get("mesh", {}) as Dictionary
 		# The manifest is already read: `MeshAssets.chunk_mesh` would parse it again for every chunk (M10-T11: a break-up's).
 		if not piece_mesh.is_empty() and piece_mesh != _manifest.get("mesh", {}):
-			return MeshAssets.section_mesh(_dir, piece_mesh, str(chunk.get("mesh", "")), true)
-		return MeshAssets.chunk_mesh(_dir, str(chunk.get("mesh", "")))
+			return MeshAssets.section_mesh(_dir, piece_mesh, file, true)
+		return MeshAssets.chunk_mesh(_dir, file)
 	return null
 
 
@@ -468,8 +468,7 @@ func _build(loaded: ShipSpec, display_name: String) -> bool:
 	damage.drive_changed.connect(_refit_drive)
 	damageable.hit_router = route_hit
 	damageable.restored.connect(_on_restored)
-	for raw: Variant in _hardpoints.get("chunks", []):
-		chunk_mesh(str((raw as Dictionary).get("name", "")))  # loaded once a type at spawn, not in the frame it dies
+	CapitalWreckPart.load_meshes(self)
 	return true
 
 

@@ -243,7 +243,7 @@ func test_a_hyperion_breaks_up_too() -> void:
 	assert_not_null(b)
 	if b == null:
 		return
-	assert_eq(_wrecks().bodies_of(b).size(), b.names.size())
+	assert_eq(_wrecks().bodies_of(b).size(), b.names.size() + 4, "each side's three bay frames fly on their own")
 	await _fly(b.plan.span_s() + 1.0, func() -> bool: return b.wreck.finished())
 	assert_eq(b.names[b.plan.order[b.plan.order.size() - 1]], "reactor")
 	assert_gt(b.blasts, 5)
@@ -357,13 +357,18 @@ func test_a_band_chunk_lays_out_its_bars_in_its_pieces_frame() -> void:
 	assert_not_null(habitat, "the band's section comes apart as a chunk")
 	if habitat == null or habitat.mesh_instance == null:
 		return
-	var offset: Variant = habitat.mesh_instance.get_instance_shader_parameter(CapitalChunk.PIECE_OFFSET)
-	assert_true(offset is Vector3 and (offset as Vector3).length() > 1.0, "the chunk's mesh is told where its piece's origin is")
-	if not offset is Vector3:
-		return
-	# Moved by the offset, the chunk's mesh lies where the band does in its own frame: the bars' sphere about its origin.
-	var placed: AABB = habitat.mesh_instance.mesh.get_aabb()
-	placed.position += offset as Vector3
+	# Moved by their offsets, its fragments' meshes lie where the band does in its own frame: the bars' sphere about its origin.
+	var placed := AABB()
+	for chunk: CapitalChunk in _chunks_of(b):
+		if chunk.section != "habitat":
+			continue
+		var offset: Variant = chunk.mesh_instance.get_instance_shader_parameter(CapitalChunk.PIECE_OFFSET)
+		assert_true(offset is Vector3 and (offset as Vector3).length() > 1.0, "the chunk's mesh is told where its piece's origin is")
+		if not offset is Vector3:
+			return
+		var mine: AABB = chunk.mesh_instance.mesh.get_aabb()
+		mine.position += offset as Vector3
+		placed = mine if placed.size == Vector3.ZERO else placed.merge(mine)
 	assert_almost_eq(placed.get_center().x, band_box.get_center().x, 1.0)
 	assert_almost_eq(placed.get_center().y, band_box.get_center().y, 1.0)
 	assert_almost_eq(placed.position.z, band_box.position.z, 2.0, "the band's fore rim, but for the torn lip")
@@ -371,12 +376,130 @@ func test_a_band_chunk_lays_out_its_bars_in_its_pieces_frame() -> void:
 	var barred: int = 0
 	for i: int in habitat.mesh_instance.mesh.get_surface_count():
 		var material: ShaderMaterial = habitat.mesh_instance.get_active_material(i) as ShaderMaterial
-		if material == TornMetalMaterial.shared():
+		if material == TornMetalMaterial.of("ea_asimov"):
 			continue
 		if material != null and float(material.get_shader_parameter(&"bar_radius")) > 0.0:
 			barred += 1
 			assert_true(material.shader.code.contains("piece_offset"), "its shader reads the offset")
 	assert_gt(barred, 0, "the chunk is drawn with the band's barred material")
+
+
+func test_a_shell_comes_apart_in_fragments_that_part_from_each_other() -> void:
+	var cap: CapitalShip = _spawn(&"ea_asimov", "Asimov test", 8000.0)
+	if cap == null:
+		return
+	await wait_physics_frames(3)
+	cap.damageable.kill()
+	var b: CapitalBreakup = _playing_of("Asimov test")
+	var shell: Array[CapitalChunk] = _of_section(b, "habitat")
+	assert_eq(shell.size(), 4, "the turning band's shell")
+	if shell.size() != 4:
+		return
+	var whole: float = cap.mass * float((cap.sections.by_name["habitat"] as Dictionary)["hull_share"])
+	var mass: float = 0.0
+	var shapes: int = 0
+	for chunk: CapitalChunk in shell:
+		assert_true(chunk.is_held(), "held together with the wreck")
+		mass += chunk.mass
+		shapes += chunk.find_children("*", "CollisionShape3D", false, false).size()
+	assert_almost_eq(mass / whole, 1.0, 1e-3, "they share the section's mass")
+	assert_eq(shapes, _shape_count(cap, "habitat"), "and its collision, each shape once")
+	var index: int = b.names.find("habitat")
+	await _fly(b.plan.release_s[index] + 1.0, func() -> bool: return b.wreck.is_released(index))
+	await wait_physics_frames(2)
+	for chunk: CapitalChunk in shell:
+		assert_false(chunk.is_held(), "they let go at once")
+	var apart: Array[float] = _distances(shell)
+	await _fly(6.0)
+	var later: Array[float] = _distances(shell)
+	for i: int in apart.size():
+		assert_gt(later[i], apart[i] + 1.0, "pair %d parts" % i)
+
+
+func test_the_rods_in_the_mining_transports_sphere_go_with_its_fragments() -> void:
+	var cap: CapitalShip = _spawn(&"ea_mining_transport", "Mining test", 8000.0)
+	if cap == null:
+		return
+	await wait_physics_frames(3)
+	cap.damageable.kill()
+	var b: CapitalBreakup = _playing_of("Mining test")
+	assert_eq(_of_section(b, "pins").size(), 0, "no body of their own")
+	assert_eq(_of_section(b, "sphere_fore").size() + _of_section(b, "sphere_aft").size(), 4, "the sphere in four")
+	var pins: int = b.names.find("pins")
+	assert_eq(b.carried_by[pins], b.names.find("sphere_aft"))
+	assert_eq(b.plan.blast_kind[pins], "", "and no blast where they were")
+	var pictures: int = 0
+	var shapes: int = 0
+	for chunk: CapitalChunk in _of_section(b, "sphere_aft"):
+		shapes += chunk.find_children("*", "CollisionShape3D", false, false).size()
+		for picture: Node in chunk.find_children("*", "MeshInstance3D", false, false):
+			if picture == chunk.mesh_instance:
+				continue
+			pictures += 1
+			var at: Vector3 = (picture as MeshInstance3D).transform * (picture as MeshInstance3D).mesh.get_aabb().get_center()
+			assert_true(chunk.box.grow(5.0).has_point(at), "the rods stand in the fragment that carries them")
+	assert_eq(pictures, 2, "some in each half")
+	assert_eq(shapes, _shape_count(cap, "sphere_aft") + _shape_count(cap, "pins"))
+	await _fly(b.plan.span_s() + 1.0, func() -> bool: return b.wreck.finished())
+	assert_true(b.wreck.finished())
+
+
+func test_what_moved_to_a_neighbor_flies_with_it() -> void:
+	var cap: CapitalShip = _spawn(&"ea_nova", "Nova test", 6000.0)
+	if cap == null:
+		return
+	await wait_physics_frames(3)
+	cap.damageable.kill()
+	var b: CapitalBreakup = _playing_of("Nova test")
+	var shapes: int = 0
+	for chunk: CapitalChunk in _chunks_of(b):
+		shapes += chunk.find_children("*", "CollisionShape3D", false, false).size()
+	var all: int = 0
+	for section: String in b.names:
+		all += _shape_count(cap, section)
+	for pair: CapitalGunPair in cap.gun_pairs:
+		all += (pair.remains()["shapes"] as Array).size()
+	assert_eq(shapes, all, "every shape is on one chunk")
+	var chunk_shapes: Dictionary = {}
+	for raw: Dictionary in cap.hardpoints()["chunks"]:
+		chunk_shapes[raw["name"]] = raw["shapes"]
+	assert_true((chunk_shapes["bow"] as Dictionary).has("bridge"), "the bow takes the plates of the bridge that stand on it")
+
+
+func test_a_hulls_torn_metal_has_its_own_tint() -> void:
+	var sharlin: CapitalShip = _spawn(&"minbari_sharlin", "Sharlin test", 6000.0, &"minbari")
+	if sharlin == null:
+		return
+	assert_same(TornMetalMaterial.of("ea_omega"), TornMetalMaterial.shared(), "gray for a hull with no tint")
+	var blue: ShaderMaterial = TornMetalMaterial.of("minbari_sharlin")
+	assert_ne(blue, TornMetalMaterial.shared())
+	var wall: Color = blue.get_shader_parameter(&"burnt")
+	assert_gt(wall.b, 1.8 * wall.r, "blue")
+	assert_lt(wall.get_luminance(), 0.25, "and dark")
+	var found: int = 0
+	var mesh: Mesh = sharlin.chunk_mesh("core")
+	for i: int in mesh.get_surface_count():
+		found += 1 if mesh.surface_get_material(i) == blue else 0
+	assert_eq(found, 1, "its pieces wear it")
+
+
+func _of_section(b: CapitalBreakup, section: String) -> Array[CapitalChunk]:
+	return _chunks_of(b).filter(func(chunk: CapitalChunk) -> bool: return chunk.section == section)
+
+
+func _shape_count(cap: CapitalShip, section: String) -> int:
+	for entry: Dictionary in cap.sections.pieces:
+		if str(entry["name"]) == section:
+			return (entry["shapes"] as Array).size()
+	return 0
+
+
+static func _distances(chunks: Array[CapitalChunk]) -> Array[float]:
+	var out: Array[float] = []
+	for i: int in chunks.size():
+		for k: int in range(i + 1, chunks.size()):
+			out.append(chunks[i].global_position.distance_to(chunks[k].global_position))
+	return out
 
 
 static func _vec(row: Variant) -> Vector3:
