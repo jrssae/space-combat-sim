@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..parts.cockpit import CockpitSpec, LowerWindowSpec
+from ..parts.cockpit import CockpitSpec, LowerWindowSpec, UpperWindowSpec
 from ..parts.framed_canopy import CanopyLine, FramedCanopySpec
 from ..parts.hull import WedgeFuselageSpec, WedgeStation
 from ..parts.starfury import (
@@ -92,8 +92,9 @@ STARFURY_FUSELAGE = WedgeFuselageSpec(
     mass_kg=16_000.0,
 )
 # The first-person interior and its screens; the hull's own window stays as it was for the view from outside.
-# Its lower windows' struts run along the canopy's bars either side of the middle pane below, so inside and outside show the same panes.
-STARFURY_COCKPIT = CockpitSpec(floor_y=-1.15, lower=LowerWindowSpec())
+# Its lower windows' struts run along the canopy's bars either side of the middle pane below, so inside and outside show the same panes. The
+# ones over the pilot reach as high as those below reach down: past that stands the leading edge of the ship's own deck.
+STARFURY_COCKPIT = CockpitSpec(floor_y=-1.15, lower=LowerWindowSpec(), upper=UpperWindowSpec())
 STARFURY_GUNS = FuryGunSpec()
 STARFURY_FITTINGS = FittingsSpec()
 # The upper pods' envelope in the rendered frame, for what holds a racked Starfury by them (the Cobra hall's launch carriages):
