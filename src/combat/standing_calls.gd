@@ -1,9 +1,9 @@
 class_name StandingCalls
 extends RefCounted
-## The radio lines about the player's standing (`data/dialog/standing_calls.json`): by case, each spoken `by` anyone, a kind of craft, a
+## The radio lines about the player's standing (`data/standing_calls.json`): by case, each spoken `by` anyone, a kind of craft, a
 ## people or Babylon 5's control. A speaker draws from everything that fits it; the last few lines of a case never come again at once.
 
-const PATH: String = "res://data/dialog/standing_calls.json"
+const PATH: String = "res://data/standing_calls.json"
 const ANYONE: String = "any"
 const CONTROL: String = "control"
 const WINGMAN: String = "wingman"

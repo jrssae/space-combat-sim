@@ -58,4 +58,4 @@ hostile. It is one node per flight (`GameServices.standing`), on in free flight,
   know came from a turret that fires by itself and does not count; rams never do.
 - **What follows:** the ship's side and its friends by the table in force turn. With the Earth Alliance among them he is a renegade: his wing says so
   and leaves, Earth capitals take no orders, Babylon 5's grid and fighters attack and its docks are closed to him, and he starts again out of its reach.
-- **Fights that are not his** are `StandingFights`' (pure): once a fight, one call from each side. The lines are `data/dialog/standing_calls.json`.
+- **Fights that are not his** are `StandingFights`' (pure): once a fight, one call from each side. The lines are `data/standing_calls.json`.
