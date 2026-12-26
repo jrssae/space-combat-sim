@@ -125,8 +125,8 @@ func _is_way_out_taken(control: TrafficControl) -> bool:
 	var transits: VortexTransits = VortexTransits.for_node(gate)
 	for body: Node3D in _hulls():
 		if transits != null and transits.is_passing(body):
-			if body is CapitalBody:
-				return true
+			if body is CapitalBody and transits.bodies_in(gate.vortex).has(body):
+				return true  # one in another's vortex or jump point is no concern of this gate
 			continue
 		var local: Vector3 = gate.local_of(body.global_position)
 		var pilot: bool = Jumpgate.pilot_of(body) != null
