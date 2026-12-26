@@ -57,6 +57,9 @@ var _moving: Array[Dictionary] = []
 var _shared: Dictionary[String, Node3D] = {}
 var _glows: Array[MeshInstance3D] = []
 var _glow_material: StandardMaterial3D = null
+# The aim the heads `turn` moves show (NAN: none yet).
+var _shown_azimuth: float = NAN
+var _shown_elevation: float = NAN
 
 
 ## The manifest's `turret` entry of `asset_id` when it is a rig, else empty.
@@ -94,8 +97,12 @@ func pose(p_deploy: float, p_charge: float, p_next: int = 0) -> void:
 		_show_charge()
 
 
-## Turns every head but the mount's own to an azimuth and elevation (rad); `TurretMount.turn_to` turns the first.
+## Turns every head but the mount's own to an azimuth and elevation (rad), unless they show it already; `TurretMount.turn_to` turns the first.
 func turn(azimuth: float, elevation: float) -> void:
+	if azimuth == _shown_azimuth and elevation == _shown_elevation:
+		return
+	_shown_azimuth = azimuth
+	_shown_elevation = elevation
 	for k: int in range(1, _yaws.size()):
 		_yaws[k].rotation = Vector3(0.0, azimuth, 0.0)
 		_pitches[k].rotation = Vector3(elevation, 0.0, 0.0)

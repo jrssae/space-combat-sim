@@ -63,7 +63,10 @@ var forward: Vector3 = Vector3.ZERO
 ## level (or on the arc's floor).
 var rest_elevation_deg: float = 0.0
 ## The moving parts of a turret that stows (`TurretRig`), null for a plain turret.
-var rig: TurretRig = null
+var rig: TurretRig = null:
+	set(value):
+		rig = value
+		_shown_azimuth = NAN
 ## Knocked out (a grid mount whose health is gone, M7-T07): the core neither picks nor fires for it, and its model goes dark.
 var knocked_out: bool = false:
 	set(value):
@@ -93,6 +96,9 @@ var _slot: int = -1
 # A split twin's second gun (a rig with two heads): its own slot in the core, which aims and picks apart from the first and
 # shares this mount's casemate, doors and health. -1 for every other mount.
 var _twin_slot: int = -1
+# The aim the model shows (NAN: none yet, so the next one is written whatever it is).
+var _shown_azimuth: float = NAN
+var _shown_elevation: float = NAN
 
 
 ## A mount from one `Hardpoints.turrets` entry, firing `p_weapon` for `p_faction`.
@@ -168,6 +174,7 @@ func _notification(what: int) -> void:
 
 ## Puts a model on the mount: `base` turns with the azimuth, `barrel` (optional) lifts with the elevation too.
 func set_model(base: Node3D, barrel: Node3D = null) -> void:
+	_shown_azimuth = NAN
 	if base != null:
 		yaw.add_child(base)
 	if barrel != null:
@@ -348,10 +355,14 @@ static func _burnt() -> StandardMaterial3D:
 	return _burnt_material
 
 
-## Turns the model to an azimuth and elevation (rad), as the core's row holds them (the frame pass calls it).
+## Turns the model to an azimuth and elevation (rad), as the core's row holds them (the frame pass calls it). An aim it shows already is
+## not written again.
 func turn_to(azimuth: float, elevation: float) -> void:
-	yaw.rotation = Vector3(0.0, azimuth, 0.0)
-	pitch.rotation = Vector3(elevation, 0.0, 0.0)
+	if azimuth != _shown_azimuth or elevation != _shown_elevation:
+		_shown_azimuth = azimuth
+		_shown_elevation = elevation
+		yaw.rotation = Vector3(0.0, azimuth, 0.0)
+		pitch.rotation = Vector3(elevation, 0.0, 0.0)
 	if rig != null and _twin_slot < 0:
 		rig.turn(azimuth, elevation)
 
