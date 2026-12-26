@@ -28,6 +28,8 @@ src/capital/rack_flights.gd         RackFlights: their drop, their way home, the
 src/capital/rack_hulls.gd           RackHulls: the small pool of real hulls that go out; rack_look.gd (RackLook) draws those that hang
 src/capital/rack_console.gd         RackConsole: the `hangar` command on such a carrier
 native/src/dock_kernels.rs          the docking rows (T19's), with bay rows: a run out of the mouth, the lift up, the wait, down
+native/src/dock_kernels/ahead.rs    whether a hull or a wreck lies in a launch's way out or a returning craft's way in; native/src/dock_watch.rs its shell
+src/capital/dock_lookout.gd         DockLookout: the launches that wait for a clear lane, the craft coming home steered clear
 native/src/capital_brain/launch.rs  the brain's count of hostiles within `launch_m` for a carrier's hangar
 data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lanes, the wait; `capital_brain.launch_m` (15 km)
 ```
@@ -86,6 +88,16 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   or another on its last 150 m passes within `PAD_PASS_M` (24 m) of its lane (`pad_clear`), and a `scramble` is one group sent at once. Tests: `test_carrier_launch`
   (two craft called to one lane), `test_strike_carrier` (a launch beside a fighter coming home),
   `tests/unit/test_bays_keep_no_queue.gd`.
+- **Nothing is launched into a hull, and nobody comes home through one** (`DockLookout`, `dock_watch.rs` over the kernel `dock_kernels/ahead.rs`).
+  A launch's whole way is flown ahead first, lift, push, run out and `PILOT_S` (3 s) more, against every big hull and wreck piece as each flies
+  on and turns; its own hull is left out, and a carrier that turns must have it clear whether the turn goes on or ends. A bay tries its next four
+  ways out: only when all of them are met does the launch wait, in its queue or on the lift's floor, and it goes the tick one is clear. A hull
+  merely near stops nobody. One that comes before a craft already out of the mouth ends its run out: its pilot has it at once and flies it clear.
+  The player's wings read "holding, lane blocked", an ally's captain answers `launch_hold`; a scramble leaves such a pad's fighter for its turn.
+  - Coming home, a craft whose straight way in is met is not cleared, or breaks off without losing its turn, and asks again. On the way it keeps off
+    hulls and wrecks by the pilots' own way out (`way_out.rs`, `Wish::alone`), and off its own carrier when it is too fast to stop short of where it is
+    bound (`Wish::home`). Its way round the hull is flown no faster than it can stop at `ROUND_SHARE` of the shell.
+  - Cost: a launch asked about beside ten warships about 15 us, only while one waits or leaves (ten looks a second).
 - **Launch and recovery rows** (`dock_kernels.rs`, native, per tick for every craft under a dock). A bay row runs out along the
   mouth for `run in + clear_m` at the cradle's acceleration (15 m/s²), then flies on by itself for `run_out_m` along its own way
   (`BayHolds.way_out`, fanned) before its pilot takes it: one with nobody to fight stops there. Where the hull reaches out over
@@ -147,7 +159,7 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   placed the bodies), the native rows about 1.7 us a craft under the dock; a hangar with nobody out and its bays at rest sleeps.
 - **Console.** `hangar [info|list|stock|launch [type|wing] [n]|recall|jump|auto on|off|door <bay> open|shut|fold <ship>]`;
   provider `hangars` (`info.md`).
-- **Tests.** Rust `dock_kernels::tests` (a bay launch's run and speed, a lift up then the run, a capture at a walk, the wait and the
+- **Tests.** `test_blocked_lanes`; Rust `dock_kernels::ahead`, `dock_kernels::tests::homing` (fighters called home from anywhere, none into its carrier), `dock_kernels::tests` (a bay launch's run and speed, a lift up then the run, a capture at a walk, the wait and the
   lift down, a pad row unchanged), `capital_brain::tests` (threat counts, no event for an unchanged count); GUT `test_hangar_rules` (options, wing sizes, the next wing, calm, hurt, the jump's wait, callsigns, lanes on a lift, at a
   hall's back and mid-hall, shared lanes, the lift's states, a scenario's `hangar`), `test_wing_fold`, `test_carrier_launch` (wings,
   lift, doors, a fold, threat and calm, the jump's wait, a hulk), `test_carrier_traffic` (three carriers get every craft home

@@ -177,6 +177,8 @@ data/scenarios/station_launch.json  the player on Alpha 3 with three wingmen
   The fighter's way out is held to the same sectors (M7-T12's finding): let go at the drum's surface velocity it flies straight on while
   the drum turns beneath it, so a drop (and a skip) also waits until its first 5 s of flight, sampled every 0.1 s from the release
   point, stay out of every sector out to the release radius plus `clear_distance_m` (`LaunchFit.flight_clear`).
+  It waits as well while a big ship or a wreck would be met in the first 8 s (`LaunchSequence.way_open`, `DockLookout.is_open`), and Control tells the
+  wing once (`launch_hold`). The docking bay keeps the player in for the same (`DockingLane.is_way_out_open`).
 - **The hand-off state** is the release point turned with the drum, nose out, moving at the drum's surface velocity there (`w x r`) plus
   the rail's speed along `release_direction`, spinning with the drum; in the World, plus the station's place and
   `WorldFrame.rest_velocity()`. A played launch and a skipped one end in the same state against the drum (`last_handoff`).

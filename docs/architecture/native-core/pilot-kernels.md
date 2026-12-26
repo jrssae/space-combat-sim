@@ -51,7 +51,8 @@ native/src/pilot_kernels.rs              ScsPilotKernels: binds the core's rows 
     nose is round. It waits until the last moment: while some way out would still be clear 0.6 s later the ship flies on, so an attack
     run that breaks off by itself is left alone. A slow ship also sees big hulls sooner
     (`SURFACE_SIGHT_MAX_M`). A way that would bring it within 15 m of another small ship near it in the next 5 s is no way out; only when no other
-    keeps off the hulls is one of those flown, for a hull is worse than a wingmate. A docking lane, a wing keeping clear of its carrier (`sweep.rs`) and a rammer's target are left out.
+    keeps off the hulls is one of those flown, for a hull is worse than a wingmate. The hull is followed by `hull_ahead.rs`, which the docks use too
+    ([§22.11](../capital-ships/carrier-launch.md)). A docking lane, a wing keeping clear of its carrier (`sweep.rs`) and a rammer's target are left out.
   - *The pieces of a wreck* (`wreckage.rs`). `CapitalWrecks` names its chunks to the brains (`set_wrecks`) when a ship comes apart; each
     launch reads where they are and their speeds against the World's rest into rows of their own, copied into the job, which only the
     avoidance reads. From outside its ball a
