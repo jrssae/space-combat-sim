@@ -29,6 +29,7 @@ from ..core.context import AssetOutputs, BuildContext
 from ..core.geometry import Mesh
 from ..core.obj import write_obj
 from ..core.plating import value_noise
+from ..core.portable_math import tanh
 from ..core.sampling import sample_mesh
 from ..core.seams import MAJOR, SeamLayout
 from ..core.textured_mesh import TexturedPart, phase_steps
@@ -127,7 +128,7 @@ SOOT_RADIUS_M, SOOT_LENGTH_M, SOOT = 1.3, 0.98, 0.45  # round each pair of engin
 def patches(points: np.ndarray) -> np.ndarray:
     """How brown the hull is at each point of the authored frame, 0 (cream) to 1: the same on every raider, unlike on its two sides."""
     p = np.array(points, dtype=float)
-    p[:, 1] += FACES_APART_M * np.tanh(p[:, 1] / FACE_BAND_M)
+    p[:, 1] += FACES_APART_M * tanh(p[:, 1] / FACE_BAND_M)
     p = p + BEND_M * (np.column_stack([value_noise(p, BEND_SIZE_M, seed) for seed in (853, 857, 859)]) - 0.5)
     height = np.zeros(len(p))
     for size, share, turn, seed in BLOTCHES:
