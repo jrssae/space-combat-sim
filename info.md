@@ -22,7 +22,7 @@ same commit; `tests/integration/test_console_command_list.gd` fails when the fil
   - Example: `.tools/godot/godot --headless --path . -- --console-strict --console-exec="wait 30; state ship; quit"`
 - Details: `docs/architecture.md` §6.4, §15.13, §16.4 and §18.4.
 
-Commands on this list are those on the `m7` branch (M4 to M6 merged, M7's added).
+The list is complete: `tests/integration/test_console_command_list.gd` compares it with what the running game registers.
 
 ## Where a command exists
 
