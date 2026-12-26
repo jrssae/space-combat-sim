@@ -14,6 +14,10 @@ func _hull(label: String, type: StringName, local: Vector3) -> CapitalShip:
 	return ship
 
 
+func gate_line() -> GateLine:
+	return (gate.traffic.rules as GateTraffic).line
+
+
 # A civilian at rest at `local`, which wants nothing.
 func _drifter(label: String, local: Vector3) -> Ship:
 	var ship: Ship = _freighter(label, local, 0.0)
@@ -72,13 +76,28 @@ func test_a_big_ship_comes_out_alone_when_its_way_is_clear() -> void:
 	gate.traffic.ask_arrival(func() -> void:
 		out.append("small")
 		openings.append(gate.vortex.openings), false, "small")
+	var looks: int = gate_line().way_out_looks
+	var t0: float = SimClock.now()
 	await _fly(20.0)
 	assert_eq(out, [] as Array[String], "somebody is in the way")
+	assert_between(gate_line().way_out_looks - looks, 20, ceili((SimClock.now() - t0) / GateLine.LOOK_S) + 1, "looked at every LOOK_S, not every tick")
 	main.ships.release(main.ships.combatant_of(drifter))
 	bodies.erase("drifter")
 	await _fly(120.0, func() -> bool: return out.size() == 2)
 	assert_eq(out, ["big", "small"] as Array[String])
 	assert_ne(openings[0], openings[-1], "each out of its own opening")
+
+
+func test_a_way_out_seen_clear_is_looked_at_again_before_the_gate_opens() -> void:
+	await _start(&"starfury_ally", FAR)
+	var drifter: Ship = _drifter("drifter", FAR + Vector3(0.0, 5000.0, 0.0))
+	var line: GateLine = gate_line()
+	assert_false(line.way_out_taken(gate.traffic), "nobody before the gate")
+	drifter.global_position = gate.global_transform * Vector3(0.0, 0.0, -1500.0)
+	assert_true(line.way_out_taken(gate.traffic), "a ship that lies there a moment later is seen at once: the gate could open on the answer")
+	var looks: int = line.way_out_looks
+	assert_true(line.way_out_taken(gate.traffic))
+	assert_eq(line.way_out_looks, looks, "one that lies there is looked for again after LOOK_S")
 
 
 func test_a_warship_says_that_it_leaves_when_it_does() -> void:

@@ -59,6 +59,12 @@ var _limit_at_s: float = INF
 var _back_by_s: float = -INF
 var _looked: Dictionary = {}  # ticket id -> [when, blocked]
 var _clearing_since_s: float = -1.0
+# The last look at the arrivals' way out: when, for which arrival, and whether something was in it.
+var _way_out_at_s: float = -INF
+var _way_out_for: int = -1
+var _way_out_taken: bool = false
+## How often the way out was looked at (a readout for the tests).
+var way_out_looks: int = 0
 
 
 func _init(p_gate: Jumpgate) -> void:
@@ -133,7 +139,7 @@ func helm_running() -> bool:
 ## Whether an arrival still waits, `CLEAR_OUT_S` at most, for its way out: for a waiting capital to leave the axis it comes out along, for a big
 ## ship still on the axis before the gate, for a civilian that lies in front of it, and a big one for the small ships on its own way.
 func way_out_taken(control: TrafficControl) -> bool:
-	if not _is_way_out_taken(control):
+	if not _way_out_seen_taken(control):
 		_clearing_since_s = -1.0
 		return false
 	if _clearing_since_s < 0.0:
@@ -141,13 +147,29 @@ func way_out_taken(control: TrafficControl) -> bool:
 	return SimClock.now() - _clearing_since_s < CLEAR_OUT_S
 
 
+# `_is_way_out_taken`, looked at every `LOOK_S` for one arrival. A clear way is looked at again when the gate could open on the answer, so
+# nobody comes out on an old look.
+func _way_out_seen_taken(control: TrafficControl) -> bool:
+	var arrivals: Array[TrafficTicket] = control.arrivals()
+	var first: int = arrivals[0].id if not arrivals.is_empty() else 0
+	var age_s: float = SimClock.now() - _way_out_at_s
+	var cannot_open: bool = gate.vortex.is_active() or gate.is_shut()
+	if first != _way_out_for or age_s < 0.0 or age_s >= LOOK_S or not (_way_out_taken or cannot_open):
+		_way_out_at_s = SimClock.now()
+		_way_out_for = first
+		_way_out_taken = _is_way_out_taken(control)
+		way_out_looks += 1
+	return _way_out_taken
+
+
 func _is_way_out_taken(control: TrafficControl) -> bool:
 	var arrivals: Array[TrafficTicket] = control.arrivals()
 	var big: TrafficTicket = arrivals[0] if not arrivals.is_empty() and not arrivals[0].way_out.is_empty() else null
 	var transits: VortexTransits = VortexTransits.for_node(gate)
+	var in_vortex: Array = transits.bodies_in(gate.vortex) if transits != null and gate.vortex != null else []
 	for body: Node3D in _hulls():
 		if transits != null and transits.is_passing(body):
-			if body is CapitalBody and gate.vortex != null and transits.bodies_in(gate.vortex).has(body):
+			if body is CapitalBody and in_vortex.has(body):
 				return true
 			continue
 		var local: Vector3 = gate.local_of(body.global_position)
