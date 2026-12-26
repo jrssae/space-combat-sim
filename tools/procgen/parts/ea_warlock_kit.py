@@ -118,8 +118,9 @@ def _round(rings: Sequence[np.ndarray], normals: Sequence[np.ndarray], lengths: 
 
 
 # --- solids on a wall ----------------------------------------------------------------------------------------------------------------
-def slab(p: Place, long: float, wide: float, high: float, role: str, bevel: float = 0.0, sink: float = SINK_M) -> Shape:
-    """A box standing on a wall, its middle at the place; ``bevel`` cuts its top's edges."""
+def slab(p: Place, long: float, wide: float, high: float, role: str, bevel: float = 0.0, sink: float = SINK_M, foot: bool = False) -> Shape:
+    """A box standing on a wall, its middle at the place; ``bevel`` cuts its top's edges. ``foot`` draws its underside too, for one that
+    stands free or over an edge."""
     a, b, c = 0.5 * long, 0.5 * wide, min(bevel, 0.45 * wide, 0.45 * long, 0.9 * high)
     corners = ((a, b), (-a, b), (-a, -b), (a, -b))
     low = [p.point(x, -sink, y) for x, y in corners]
@@ -128,7 +129,7 @@ def slab(p: Place, long: float, wide: float, high: float, role: str, bevel: floa
     rings = [[low[i], low[(i + 1) % 4], side[(i + 1) % 4], side[i]] for i in range(4)]
     if c > 0.0:
         rings += [[side[i], side[(i + 1) % 4], top[(i + 1) % 4], top[i]] for i in range(4)]
-    return _outward(_polygons([*rings, top], role), p.point(0.0, 0.5 * high - 0.5 * sink, 0.0))
+    return _outward(_polygons([*rings, top, *([low] if foot else [])], role), p.point(0.0, 0.5 * high - 0.5 * sink, 0.0))
 
 
 def _outward(s: Shape, middle: np.ndarray) -> Shape:
@@ -182,8 +183,8 @@ def lathe(p: Place, profile: Sequence[tuple[float, float]], sides: int, role: st
     return _facing(shape)
 
 
-def pipe(points: Sequence[Vec], radius: float, role: str, sides: int = 6) -> Shape:
-    """A round pipe through points, mitred at each; its ends are open and stand in what they join."""
+def pipe(points: Sequence[Vec], radius: float, role: str, sides: int = 6, ends: bool = False) -> Shape:
+    """A round pipe through points, mitred at each; its ends stand in what they join, or are closed with ``ends``."""
     pts = np.asarray(points, dtype=float)
     ways = [unit(b - a) for a, b in zip(pts, pts[1:], strict=False)]
     ref = np.array([0.0, 1.0, 0.0]) if abs(ways[0][1]) < 0.9 else np.array([1.0, 0.0, 0.0])
@@ -203,6 +204,11 @@ def pipe(points: Sequence[Vec], radius: float, role: str, sides: int = 6) -> Sha
         normals += [n, n]
         lengths.append(float(np.sqrt(((end - pts[k]) ** 2).sum())))
         ring = ahead
+    if ends:
+        for at, ring, way in ((pts[0], rings[0], -ways[0]), (pts[-1], rings[-1], ways[-1])):
+            rings += [ring, np.repeat(at[None], sides, axis=0)]
+            normals += [np.repeat(way[None], sides, axis=0)] * 2
+            lengths.append(radius)
     s = _round(rings, normals, lengths, 2.0 * np.pi * radius, role)
     return _facing(s)
 
@@ -260,9 +266,9 @@ class Kit:
         return {section: _mesh(shapes, style) for section, shapes in by.items()}
 
     # A pipe with its clamps.
-    def line(self, points: Sequence[Vec], radius: float, role: str = "steel", out: Vec | None = None, every: float = 0.0, sides: int = 6) -> None:
+    def line(self, points: Sequence[Vec], radius: float, role: str = "steel", out: Vec | None = None, every: float = 0.0, sides: int = 6, ends: bool = False) -> None:
         """A pipe; with ``out`` (the way off the wall) and ``every`` it is held by clamps that far apart."""
-        self.add(pipe(points, radius, role, sides))
+        self.add(pipe(points, radius, role, sides, ends))
         if out is None or every <= 0.0:
             return
         for a, b in zip(points, points[1:], strict=False):
@@ -278,7 +284,7 @@ class Kit:
         foot, middle = p.point(0.0, 0.0, 0.0), p.point(lean * 0.45 * high, 0.45 * high, 0.0)
         tip = p.point(lean * high, high, 0.0)
         self.add(lathe(p, [(-SINK_M, 3.2 * radius), (0.7, 3.2 * radius), (1.1, 1.8 * radius), (1.1, 0.0)], 8, "fitting"),
-                 pipe([foot, middle], radius, role, 6), pipe([middle, tip], 0.55 * radius, role, 4))
+                 pipe([foot, middle], radius, role, 6), pipe([middle, tip], 0.55 * radius, role, 4, ends=True))
         self.add(lathe(place(middle, middle - foot, p.along), [(-0.8, 0.0), (-0.8, 1.7 * radius), (0.8, 1.7 * radius), (0.8, 0.0)], 6, "fitting"))
         return tip
 

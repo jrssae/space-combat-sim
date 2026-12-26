@@ -9,7 +9,7 @@ model's 36 turrets are models of their own that turn and tilt. A dreadnought by 
 |---|---|
 | Generator, the three turrets' models | `tools/procgen/assets/ea_warlock.py` (`ea_warlock`, `ea_warlock_big_turret`, `ea_warlock_small_turret_r`, `ea_warlock_small_turret_l`) |
 | The model in the ship frame, without its turrets, thinned | `tools/procgen/parts/ea_warlock_source.py`, on `tools/procgen/core/decimate.py` |
-| What the model draws too thick, taken off it, and the openings cut for the bays | `tools/procgen/parts/ea_warlock_strip.py` |
+| What the model draws too thick, taken off it, and the openings cut for the bays; the walls behind the cuts | `tools/procgen/parts/ea_warlock_strip.py`; `ea_warlock_caps.py` |
 | Sections, kinds of surface, engines | `tools/procgen/parts/ea_warlock_hull.py` |
 | Ship's fittings to build with: pipes, girders, tanks, hatches, louvers, dishes, masts, windows, plating | `tools/procgen/parts/ea_warlock_kit.py` |
 | The fittings, put together; the ones ahead, the ones aft, and the plating of blank walls | `tools/procgen/parts/ea_warlock_fittings.py`; `_fore.py`, `_stern.py`, `_dress.py` |
@@ -23,14 +23,14 @@ model's 36 turrets are models of their own that turn and tilt. A dreadnought by 
 | How low each turret may dip by its bearing, and its script | `tools/procgen/parts/ea_warlock_data/arcs.json`, `tools/refview/ea_warlock_arcs.py` |
 | The score against the model | `tools/refview/ea_warlock_score.py` |
 | Source model (Git LFS; credit in `docs/third-party.md`) | `assets/source/ea_warlock/EA-Warlock_destroyer_1992m.stl` |
-| Tests | `tools/procgen/tests/test_ea_warlock.py` (the build and its rules), `test_ea_warlock_paint.py`; `tests/integration/test_ea_warlock.gd`, `test_ea_warlock_bays.gd` (its wing and its visitors) |
+| Tests | `tools/procgen/tests/test_ea_warlock.py` (the build and its rules), `test_ea_warlock_paint.py`, `test_ea_warlock_caps.py`; `tests/integration/test_ea_warlock.gd`, `test_ea_warlock_bays.gd` (its wing and its visitors) |
 
 ### Measurements
 
 | | |
 |---|---|
 | Length, span, height | 1 992.5, 576.3, 319.5 m |
-| Triangles (dreadnought budget 150 000) | 149 509 without the turrets; the big one 3 428, a small one 1 278; the far mesh about 7 000 |
+| Triangles (dreadnought budget 150 000) | 149 763 without the turrets; the big one 3 600, a small one 1 344; the far mesh about 7 000 |
 | Atlas | 4 096 px, 72 cm a texel, 61 % filled; the hull is drawn in four render sections cut at 535, 1 172 and 1 625 m |
 | Textures, high and low set | 67 and 27 MB by the manifest |
 | Collision shapes | 217 in eleven sections (at most 56 a section); covered 1.0 at 1.5 m, within reach 1.0 at 15 m (worst 14.4 m) |
@@ -51,6 +51,10 @@ is drawn as it is: the upper bow cannon lies 23 m to starboard, and the aft fins
   petals and rings in the throat. They are drawn and painted, and shots pass through the small ones to the hull. The big solid ones (the
   bays' frames, the upper cannon and its drums, the torpedo tubes, the neck's flanks, the bells) are modules of their own (`*_frames`)
   with collision hulls round them; each bell has three, so its throat stays open.
+- **No panel is seen through** (`core/open_skin.py`): a box cut out of the shell (`strip.CARVES`) names the sides that would be looked into,
+  and each gets a wall in the solid's own outline, 15 cm or more behind the cut (`ea_warlock_caps.py`). The torpedo pods are open racks in
+  the model; ours have a roof and a floor flush with the pod's skin. Fittings and turrets have their undersides and ends. What the check
+  still names are four slivers, 30 m2 in all, under a turret's base and behind the hood's lip. The neck's lattice stays open.
 - **From the show's stills:** aft of the coolant pods the neck is an open lattice one can see through; each hall has a pale eight-sided frame
   and four big amber lamps; a red lamp and two red bars stand on the hood over the launch bay; every turret carries thin masts; a
   pale line runs beside each gap in the armor.

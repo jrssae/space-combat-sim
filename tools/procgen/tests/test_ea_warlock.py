@@ -25,6 +25,7 @@ from tools.procgen.parts import ea_warlock_collision as collision
 from tools.procgen.parts import ea_warlock_guns as guns
 from tools.procgen.parts import ea_warlock_hull as hull
 from tools.procgen.parts import ea_warlock_source as source
+from tools.procgen.parts import ea_warlock_stern as stern
 from tools.procgen.tests import beam_checks
 from tools.procgen.tests.mesh_checks import assert_far_mesh_holds, glb_triangles
 from tools.refview import ea_warlock_arcs as arcs
@@ -217,6 +218,17 @@ class WarlockRulesTests(unittest.TestCase):
         # The bays' halls are left out: a cut through one is the build's own to close.
         tris = np.concatenate([m.part.mesh.vertices[m.part.mesh.faces] for m in warlock.modules() if "_bay" not in m.part.name])
         self.assertEqual(hull_gates.open_walls(tris, warlock.HULL_SLICE_Z, held=True), dict.fromkeys(warlock.HULL_SLICE_Z, 0.0))
+
+    def test_the_sky_shows_through_the_necks_lattice(self) -> None:
+        tris = np.concatenate([m.part.mesh.vertices[m.part.mesh.faces] for m in warlock.modules()])[:, :, [2, 1]]
+        a, b, c = tris[:, 0], tris[:, 1], tris[:, 2]
+        cross = lambda p, q, at: (q[:, 0] - p[:, 0]) * (at[1] - p[:, 1]) - (q[:, 1] - p[:, 1]) * (at[0] - p[:, 0])  # noqa: E731
+        (y0, y1), (z0, z1) = stern.LATTICE_Y, stern.LATTICE_Z
+        free = 0
+        for at in ((z, y) for z in np.linspace(z0, z1, 20)[1:-1] for y in np.linspace(y0, y1, 14)[1:-1]):
+            side = np.stack([cross(a, b, at), cross(b, c, at), cross(c, a, at)])
+            free += not ((side > 0.0).all(axis=0) | (side < 0.0).all(axis=0)).any()
+        self.assertGreater(free / (18 * 12), 0.3, "seen from abeam, between the beams and the lines")
 
     def test_every_seat_has_a_weapon_of_the_plan(self) -> None:
         self.assertEqual(sorted(guns.WEAPON), sorted(seat["name"] for seat in source.seats()))

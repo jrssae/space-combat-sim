@@ -45,7 +45,7 @@ def _block(kit: Kit, x: tuple[float, float], side: Sequence[tuple[float, float]]
 
 def _big_house(kit: Kit) -> None:
     base = place((0.0, 0.0, 0.0), UP, AFT)
-    kit.add(lathe(base, [(0.0, 18.6), (1.0, 18.6), (1.0, 17.6), (2.2, 17.6), (2.2, 0.0)], 32, "steel"))
+    kit.add(lathe(base, [(0.0, 0.0), (0.0, 18.6), (1.0, 18.6), (1.0, 17.6), (2.2, 17.6), (2.2, 0.0)], 32, "steel"))
     # The cheeks, the spine between the barrels, the back block and the slots' floor.
     cheek = [(-22.0, 2.0), (-22.6, 6.0), (-10.5, 20.0), (8.0, 20.0), (8.0, 2.0)]
     for sx in (1.0, -1.0):
@@ -66,8 +66,8 @@ def _big_house(kit: Kit) -> None:
         kit.hatch(place((sx * 14.6, 21.6, 12.6), UP, AFT), 1.5, sides=10)
         kit.louver(place((sx * 13.0, 9.0, 24.6), AFT, RIGHT), 8.0, 5.0, pitch=1.3, deep=0.6)
         kit.add(slab(place((sx * 21.5, 4.0, 14.0), (sx, 0.0, 0.0), AFT), 12.0, 2.0, 0.6, "fitting"))
-        kit.line([(sx * 6.6, 21.9, 16.0), (sx * 6.6, 21.9, 9.5), (sx * 4.0, 19.4, 7.0), (sx * 3.2, 19.4, -4.0)], 0.35, "steel", sides=5)
-        kit.add(slab(place((sx * 17.2, 20.0, -2.0), UP, AFT), 8.0, 3.0, 0.5, "fitting", bevel=0.15))
+        kit.line([(sx * 6.6, 21.9, 16.0), (sx * 6.6, 21.9, 9.5), (sx * 4.0, 19.4, 7.0), (sx * 3.2, 19.4, -4.0)], 0.35, "steel", sides=5, ends=True)
+        kit.add(slab(place((sx * 17.2, 20.0, -2.0), UP, AFT), 8.0, 3.0, 0.5, "fitting", bevel=0.15, foot=True))
     kit.add(slab(place((0.0, 21.6, 12.4), UP, RIGHT), 9.0, 6.0, 1.9, "gun", bevel=0.8))  # the rangefinder's hood and its arms
     kit.add(slab(place((0.0, 22.2, 12.4), UP, RIGHT), 20.6, 1.7, 1.5, "steel", bevel=0.4, sink=0.0))
     for sx in (1.0, -1.0):
@@ -84,18 +84,18 @@ def _big_barrel(kit: Kit, x: float) -> None:
     """One barrel about the pin: its trunnion, breech, sleeve, collars and recoil cylinders."""
     axis = place((x, 0.0, 0.0), AHEAD, UP)
     kit.add(lathe(place((x - 4.3, 0.0, 0.0), RIGHT, UP), [(0.0, 0.0), (0.0, 4.6), (8.6, 4.6), (8.6, 0.0)], 16, "steel"))
-    tube = [(3.0, 4.0), (17.0, 4.0), (18.0, 3.4), (34.0, 3.3), (34.6, 3.9), (37.0, 3.9), (37.6, 2.7), (60.0, 2.5), (60.5, 3.0), (65.0, 3.0), (65.65, 2.6), (65.65, 1.3)]
+    tube = [(3.0, 0.0), (3.0, 4.0), (17.0, 4.0), (18.0, 3.4), (34.0, 3.3), (34.6, 3.9), (37.0, 3.9), (37.6, 2.7), (60.0, 2.5), (60.5, 3.0), (65.0, 3.0), (65.65, 2.6), (65.65, 1.3)]
     kit.add(lathe(axis, tube, 18, "barrel"), lathe(axis, [(65.65, 1.3), (59.0, 1.3), (59.0, 0.0)], 14, "bore"))
     for k in range(4):
         h = 20.0 + 3.0 * k
         kit.add(lathe(axis, [(h, 3.3), (h, 4.0), (h + 0.8, 4.0), (h + 0.8, 3.3)], 18, "steel"))
     for sx in (1.0, -1.0):
-        kit.add(lathe(place((x + sx * 1.7, 3.9, 0.0), AHEAD, UP), [(3.0, 0.75), (24.0, 0.75), (24.0, 0.4), (36.0, 0.4)], 8, "steel"))
+        kit.add(lathe(place((x + sx * 1.7, 3.9, 0.0), AHEAD, UP), [(3.0, 0.0), (3.0, 0.75), (24.0, 0.75), (24.0, 0.4), (36.0, 0.4), (36.0, 0.0)], 8, "steel"))
 
 
 def _small_house(kit: Kit) -> None:
     base = place((0.0, 0.0, 0.0), UP, AFT)
-    kit.add(lathe(base, [(0.0, 8.8), (0.6, 8.8), (0.6, 8.2), (1.2, 8.2), (1.2, 0.0)], 24, "steel"))
+    kit.add(lathe(base, [(0.0, 0.0), (0.0, 8.8), (0.6, 8.8), (0.6, 8.2), (1.2, 8.2), (1.2, 0.0)], 24, "steel"))
     cheek = [(-11.4, 1.0), (-11.8, 3.0), (-5.6, 9.2), (4.0, 9.2), (4.0, 1.0)]
     _block(kit, (5.5, 9.65), cheek, "gun", (0.0, -0.24), 3.0)
     _block(kit, (-9.65, 1.45), cheek, "gun", (0.24, 0.0), 3.0)
@@ -110,7 +110,7 @@ def _small_house(kit: Kit) -> None:
     kit.hatch(place((-4.4, 10.2, 5.8), UP, AFT), 1.0, sides=8)
     kit.louver(place((-4.0, 4.4, 11.0), AFT, RIGHT), 5.0, 3.0, pitch=1.0, deep=0.4)
     kit.add(slab(place((4.4, 4.0, 11.0), AFT, RIGHT), 4.6, 3.0, 0.4, "fitting", bevel=0.15), slab(place((4.0, 10.2, 5.8), UP, RIGHT), 5.0, 2.0, 0.5, "fitting", bevel=0.15))
-    kit.line([(-1.0, 9.5, -4.5), (-1.0, 9.5, 3.4), (-1.0, 10.5, 4.6), (1.5, 10.5, 4.6)], 0.2, "steel", sides=5)
+    kit.line([(-1.0, 9.5, -4.5), (-1.0, 9.5, 3.4), (-1.0, 10.5, 4.6), (1.5, 10.5, 4.6)], 0.2, "steel", sides=5, ends=True)
     kit.mast(place((-7.4, 9.9, 5.6), UP, AFT), 9.0, 0.24)
     for k in range(4):
         kit.add(slab(place((0.4, 2.4 + 1.0 * k, 11.0), AFT, RIGHT), 1.3, 0.2, 0.35, "steel"))
@@ -119,12 +119,12 @@ def _small_house(kit: Kit) -> None:
 def _small_barrel(kit: Kit, x: float) -> None:
     axis = place((x, 0.0, 0.0), AHEAD, UP)
     kit.add(lathe(place((x - 1.95, 0.0, 0.0), RIGHT, UP), [(0.0, 0.0), (0.0, 2.2), (3.9, 2.2), (3.9, 0.0)], 12, "steel"))
-    kit.add(lathe(axis, [(1.4, 1.7), (7.0, 1.7), (7.5, 1.15), (12.0, 1.1), (12.2, 0.8), (16.4, 0.8), (16.6, 1.1), (18.0, 1.1), (18.35, 0.9), (18.35, 0.4)], 12, "barrel"),
+    kit.add(lathe(axis, [(1.4, 0.0), (1.4, 1.7), (7.0, 1.7), (7.5, 1.15), (12.0, 1.1), (12.2, 0.8), (16.4, 0.8), (16.6, 1.1), (18.0, 1.1), (18.35, 0.9), (18.35, 0.4)], 12, "barrel"),
             lathe(axis, [(18.35, 0.4), (15.5, 0.4), (15.5, 0.0)], 10, "bore"))
     for k in range(3):
         h = 8.2 + 1.2 * k
         kit.add(lathe(axis, [(h, 1.1), (h, 1.45), (h + 0.45, 1.45), (h + 0.45, 1.1)], 12, "steel"))
-    kit.add(lathe(place((x, 1.75, 0.0), AHEAD, UP), [(1.4, 0.4), (9.0, 0.4), (9.0, 0.2), (12.0, 0.2)], 6, "steel"))
+    kit.add(lathe(place((x, 1.75, 0.0), AHEAD, UP), [(1.4, 0.0), (1.4, 0.4), (9.0, 0.4), (9.0, 0.2), (12.0, 0.2), (12.0, 0.0)], 6, "steel"))
 
 
 def _handed(kit: Kit, hand: int) -> Kit:

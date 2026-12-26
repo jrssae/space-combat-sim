@@ -114,4 +114,10 @@ def hull() -> np.ndarray:
     return strip.carved(solid())
 
 
-__all__ = ["BIG", "DATA", "HULL_FACES", "LFS_POINTER", "MODEL_FILE", "SMALL", "bare", "hull", "missing", "reference", "seat", "seats", "solid", "table"]
+@functools.lru_cache(maxsize=1)
+def walls() -> np.ndarray:
+    """The triangles that close :func:`hull` where it was cut open."""
+    return strip.walls(solid())
+
+
+__all__ = ["BIG", "DATA", "HULL_FACES", "LFS_POINTER", "MODEL_FILE", "SMALL", "bare", "hull", "missing", "reference", "seat", "seats", "solid", "table", "walls"]

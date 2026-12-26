@@ -68,6 +68,8 @@ _SHARE = {stern.BIG: 0.236, stern.SMALL: 0.132}  # as the model's throats share 
 ENGINES = {name: Engine(b.axis, b.mouth_z, b.inner_m, b.outer_m, b.deep_m, _SHARE[tuple(b[1:])]) for name, b in stern.BELLS.items()}
 BELL_M, BELL_WIDER_M = 75.0, 12.0  # a bell reaches this far ahead of its mouth and grows this much wider than at the mouth
 
+DARK_WALLS_Z = 1700.0  # aft of this the cuts' walls lie in the shade round the engines' bells
+
 HULL_POINTS, HULL_GAP_M = 32, 1.0  # a collision hull's corners at most, and how far its dropped corners may leave the skin outside it
 
 
@@ -197,6 +199,17 @@ def roles(s: Surface, kind: np.ndarray) -> np.ndarray:
     return role
 
 
+def cut_walls(drawn: set[tuple[str, str]]) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """What closes the hull where it was cut open (``source.walls``), as a soup with each face's section, kind and paint. ``drawn``: the
+    sections' kinds there are; a wall joins its section's plates."""
+    tris = source.walls()
+    flat = _unit(np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]))
+    soup, middle = np.concatenate([tris, np.repeat(flat[:, None], 3, axis=1)], axis=2), tris.mean(axis=1)
+    section = section_at(middle)
+    kind = np.array([PLATES if (name, PLATES) in drawn else WORKS for name in section], dtype=object)
+    return soup, section, kind, np.where(middle[:, 2] > DARK_WALLS_Z, "hull_dark", "hull_panel").astype(object)
+
+
 def key(section: str, kind: str) -> str:
     """A module's name: its section's with its kind, a side's mark last."""
     side = section[-2:] if section.endswith(("_r", "_l")) else ""
@@ -262,7 +275,9 @@ def modules(s: Style, points: Sequence[cp.Hardpoint], armor: SeamLayout) -> list
     whole = surface()
     kind, role = kinds(whole), roles(whole, kinds(whole))
     section = section_at(whole.middle)[whole.plate]
-    soup = _apart(whole.soup, np.char.add(section.astype(str), np.asarray(kind).astype(str)))
+    closing = cut_walls(set(zip(section.tolist(), kind.tolist(), strict=True)))
+    soup, section, kind, role = (np.concatenate(pair) for pair in zip((whole.soup, section, kind, role), closing, strict=True))
+    soup = _apart(soup, np.char.add(section.astype(str), np.asarray(kind).astype(str)))
     carried: dict[str, list[cp.Hardpoint]] = {}
     for point in (*points, *engine_points()):
         carried.setdefault(home(point.position), []).append(point)
@@ -282,4 +297,4 @@ def modules(s: Style, points: Sequence[cp.Hardpoint], armor: SeamLayout) -> list
     return out
 
 
-__all__ = ["ARMOR", "ENGINES", "FITTINGS", "FRAMES", "LENGTH_M", "PLATES", "WORKS", "Engine", "Surface", "engine_points", "frame_shapes", "hollows", "home", "in_throat", "key", "kinds", "modules", "roles", "section_at", "shapes", "surface"]
+__all__ = ["ARMOR", "ENGINES", "FITTINGS", "FRAMES", "LENGTH_M", "PLATES", "WORKS", "Engine", "Surface", "cut_walls", "engine_points", "frame_shapes", "hollows", "home", "in_throat", "key", "kinds", "modules", "roles", "section_at", "shapes", "surface"]

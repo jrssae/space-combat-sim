@@ -24,6 +24,7 @@ DRUMS_AT, BIG_DRUM_XY, BIG_DRUM = ((-26.0, 38.2), (-12.4, 38.2), (1.2, 38.2)), (
 POD_WALL_Z, TUBE_X, TUBE_Y, TUBE_M, LID_Z = 1028.6, (163.0, 187.1, 210.9), (-48.9, -77.4), 7.5, 992.2
 TUBE_MOUTH_Z = 991.1
 CELL_X, CELL_Y = (150.7, 222.75), ((-60.15, -36.6), (-93.95, -66.45))  # the two rows of cells
+RACK_X, RACK_Z, POD_SKIN_Y = (150.5, 222.9), (985.0, 1028.7), (-94.11, -36.49)  # where the pods' own skin is cut round them, and its underside and top
 
 
 def cannon(kit: Kit) -> None:
@@ -62,7 +63,7 @@ def cannon(kit: Kit) -> None:
         kit.line([(sx * 26.0, 24.0, SHIELD_Z), (sx * 26.0, 24.0, 352.0), (sx * 12.0, 30.0, 346.0), (sx * 12.0, 33.4, 346.0)], 0.9, "steel")
     kit.tank(place((-6.0, 14.0, 350.0), DOWN, AHEAD), 40.0, 3.4)
     kit.tank(place((7.0, 14.0, 350.0), DOWN, AHEAD), 40.0, 3.4)
-    kit.add(slab(place((0.5, 16.4, 352.0), DOWN, AHEAD), 60.0, 22.0, 2.4, "fitting"), section="bridge")
+    kit.add(slab(place((0.5, 16.4, 352.0), DOWN, AHEAD), 60.0, 22.0, 2.4, "fitting", foot=True), section="bridge")
     kit.plating(place((0.0, 26.5, SHIELD_Z), AHEAD, RIGHT), 98.0, 40.0, 11, cover=0.22, size=(4.0, 12.0), parts=0.55)
     kit.windows(place((0.0, 45.4, SHIELD_Z), AHEAD, RIGHT), 60.0, 12, lit=0.7)
     # The hood's front: its red lamp in a hooded housing, and a red bar toward each corner.
@@ -111,7 +112,7 @@ def boom(kit: Kit) -> None:
             c = a + way * (-24.0 + 9.0 * k)
             half.add(slab(place(c - out * -5.6, out, RIGHT), 11.6, 1.2, 0.7, "steel"), slab(place(c + np.array([5.2, 0.0, 0.0]), RIGHT, way), 1.2, 10.0, 0.7, "steel"))
         nose = a - way * 27.5
-        half.add(lathe(place(nose, -way, UP), [(-2.0, 3.9), (2.5, 3.9), (3.5, 3.2), (3.5, 2.5), (2.4, 2.4), (2.4, 0.0)], 14, "steel"))
+        half.add(lathe(place(nose, -way, UP), [(-2.0, 0.0), (-2.0, 3.9), (2.5, 3.9), (3.5, 3.2), (3.5, 2.5), (2.4, 2.4), (2.4, 0.0)], 14, "steel"))
         for dy in (-1.0, 1.0):
             half.mast(place(nose + np.array([0.0, 3.4 * dy, 0.0]), -way, UP), 22.0, 0.35)
 
@@ -212,6 +213,8 @@ def pods(kit: Kit) -> None:
                 half.add(slab(place((ox, my, mz), (way, 0.0, 0.0), AFT), 43.5, y1 - y0 - 0.02, 0.35, "hull_panel"))
             for oy, way in ((y0, 1.0), (y1, -1.0)):
                 half.add(slab(place((mx, oy, mz), (0.0, way, 0.0), AFT), 43.4, x1 - x0 - 0.9, 0.3, "hull_panel", sink=0.1))
+        for y, way in ((POD_SKIN_Y[1], 1.0), (POD_SKIN_Y[0], -1.0)):  # the roof and the floor of the racks from outside, flush with the pod's skin
+            half.add(slab(place((0.5 * sum(RACK_X), y, 0.5 * sum(RACK_Z)), (0.0, way, 0.0), AFT), RACK_Z[1] - RACK_Z[0], RACK_X[1] - RACK_X[0], 0.0, "hull_panel", sink=0.12))
         for y in TUBE_Y:
             for k, x in enumerate(TUBE_X):
                 tube = place((x, y, POD_WALL_Z), AHEAD, UP)

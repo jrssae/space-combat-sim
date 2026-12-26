@@ -5,7 +5,8 @@ A print has to survive handling, so its barrels, dishes, pipes, braces and lids 
 * :func:`lifted` drops what stands proud of the wall it was built on and closes the wall again in its own plane. It runs on the
   model's full mesh, which stays closed, before the mesh is thinned.
 * :func:`carved` cuts a box out of the faces, exactly along the box's planes. What it opens is covered by a part of ours: a bay's
-  frame, the gun shield under the bow cannon, the panel beds in the neck.
+  frame, the gun shield under the bow cannon, the panel beds in the neck; where one still looks past that part into the hollow shell,
+  :func:`walls` closes the cut.
 
 Frame: the hull's (x to starboard, y up, z aft from the boom's tip; meters).
 """
@@ -18,6 +19,7 @@ from typing import NamedTuple
 import numpy as np
 
 from ..core.fbx import ear_clip
+from . import ea_warlock_caps as caps
 from .isa_whitestar_bay import split
 
 EPS_M = 0.02
@@ -41,32 +43,46 @@ LIFTS = (
     Lift(((52.0, 88.4), (-121.0, -100.0), (680.0, 726.0)), ((1, -118.5), (0, 88.3), (2, 675.2), (2, 678.4), ((0.75, -0.66, 0.0), 136.2))),  # the three balls
     Lift(((80.6, 125.0), (-52.0, -5.0), (1003.0, 1064.5)), (((0.72, 0.70, 0.0), 48.9), (1, -47.9), (0, 83.3), (2, 1060.8))),  # the jar on the pods' pylons
 )
-# The boxes cut out of the faces, each covered by a part of ours.
-CARVES: tuple[tuple[Box, bool], ...] = (
-    (((-19.1, 19.1), (52.8, 70.0), (1443.5, 1617.3)), False),  # the neck's groove above, with the print's sprues
-    (((-19.1, 19.1), (-60.0, -42.4), (1270.2, 1617.3)), False),  # and below
-    (((41.7, 90.0), (-35.9, 45.8), (1452.7, 1599.2)), True),  # the neck's flanks: lids, plugs and lump guns
-    (((-50.0, 50.0), (4.7, 48.5), (250.0, 383.5)), False),  # the drums under the bow's roof
-    (((5.0, 45.0), (15.0, 50.0), (30.0, 285.1)), False),  # the upper cannon's barrel
-    (((3.0, 92.0), (-97.0, -35.0), (733.35, 885.65)), True),  # the recess in each flank, where the recovery bay opens
-    (((-43.65, 43.65), (-38.9, -0.35), (495.0, 541.95)), False),  # the bow block, where the launch bay's own stands
-    (((-34.6, 34.6), (-35.6, -0.35), (541.9, 745.0)), False),  # and what its hall passes through
-    (((84.45, 92.0), (-36.0, -32.0), (733.35, 885.65)), True),  # the lumps over it
-    (((88.35, 92.0), (-99.0, -88.0), (733.35, 885.65)), True),  # and under it
-    (((150.75, 222.7), (-60.1, -36.65), (985.0, 1028.45)), True),  # the torpedo pods' cells, the upper row and the lower
-    (((150.75, 222.7), (-94.0, -66.5), (985.0, 1028.45)), True),
-    (((78.6, 84.45), (-27.2, -10.6), (617.2, 882.3)), True),  # the braces over the flank's slot
-    (((-28.0, 28.0), (57.5, 114.5), (1866.0, 1893.0)), False),  # the engines' mouths
-    (((-28.0, 28.0), (-104.0, -47.0), (1866.0, 1893.0)), False),
-    (((30.5, 80.0), (21.0, 72.8), (1925.0, 1949.0)), True),
-    (((30.5, 80.0), (-63.0, -10.8), (1925.0, 1949.0)), True),
-    (((46.5, 63.0), (72.6, 99.0), (1838.0, 1950.0)), True),  # the square lugs and struts outside them
-    (((46.5, 63.0), (-89.0, -61.5), (1838.0, 1950.0)), True),
-    (((0.3, 17.6), (15.2, 36.4), (1841.3, 1887.0)), True),  # and the four between them
-    (((0.3, 17.6), (-26.0, -5.0), (1841.3, 1887.0)), True),
-    (((48.0, 69.0), (89.0, 101.0), (1628.0, 1658.0)), True),  # the lump guns on the engine block's shoulders
-    (((48.0, 69.0), (-90.5, -78.5), (1628.0, 1658.0)), True),
-    (((44.0, 88.0), (-153.0, -148.9), (880.0, 950.0)), True),  # the torn undersides of the turret drums
+class Carve(NamedTuple):
+    """A box cut out of the faces and covered by a part of ours. ``walls`` names the sides (``x0``: the low one across x) where the cut
+    solid would be looked into, each closed ``back_m`` behind the cut; ``both``: its mirror image on the port side goes too."""
+
+    box: Box
+    walls: str
+    both: bool = True
+    back_m: float = caps.BACK_M
+
+
+CARVES = (
+    Carve(((-19.1, 19.1), (52.4, 70.0), (1443.5, 1617.3)), "x0 x1 y1 z0 z1", False, 0.5),  # the neck's groove above, with the print's sprues and its floor
+    Carve(((-19.1, 19.1), (-60.0, -41.9), (1270.2, 1617.3)), "x0 x1 z0 z1", False, 0.5),  # and below
+    Carve(((41.7, 90.0), (-35.9, 45.8), (1452.7, 1599.2)), "y1"),  # the neck's flanks: lids, plugs and lump guns
+    Carve(((41.7, 90.0), (-35.9, 45.8), (1452.7, 1599.2)), "y0 z1", back_m=0.4),  # behind the hull's own faces beside the cut
+    Carve(((41.7, 90.0), (-35.9, 45.8), (1452.7, 1599.2)), "x0", back_m=0.6),  # and behind the panel's own dark walls
+    Carve(((41.7, 90.0), (-35.9, 45.8), (1452.7, 1599.2)), "z0", back_m=0.05),  # their front end, a sheet 0.1 m thick
+    Carve(((-43.0, 43.0), (-9.8, 19.8), (1552.0, 1596.0)), "", False),  # the lattice's passage, open through the neck (parts/ea_warlock_stern.py)
+    Carve(((-50.0, 50.0), (4.7, 48.5), (250.0, 383.5)), "x0 x1 y1", False, 0.4),  # the drums under the bow's roof
+    Carve(((5.0, 45.0), (15.0, 50.0), (30.0, 285.1)), "", False),  # the upper cannon's barrel
+    Carve(((3.0, 92.0), (-97.0, -35.0), (733.35, 885.65)), "z0 z1", back_m=0.4),  # the recess in each flank, where the recovery bay opens
+    Carve(((-43.65, 43.65), (-38.9, -0.35), (495.0, 541.95)), "y0 y1 z0 z1", False, 0.3),  # the bow block, where the launch bay's own stands
+    Carve(((-34.6, 34.6), (-35.6, -0.35), (541.9, 745.0)), "y1", False),  # and what its hall passes through
+    Carve(((84.45, 92.0), (-36.0, -32.0), (733.35, 885.65)), ""),  # the lumps over it
+    Carve(((88.35, 92.0), (-99.0, -88.0), (733.35, 885.65)), ""),  # and under it
+    Carve(((150.5, 222.9), (-60.3, -36.4), (985.0, 1028.7)), ""),  # the torpedo pods' cells with their walls, the upper row and the lower
+    Carve(((150.5, 222.9), (-94.2, -66.3), (985.0, 1028.7)), ""),
+    Carve(((78.6, 84.45), (-27.2, -10.6), (617.2, 882.3)), "x0 y1 z0", back_m=0.4),  # the braces over the flank's slot
+    Carve(((78.6, 84.45), (-27.2, -10.6), (617.2, 882.3)), "y0", back_m=0.4),
+    Carve(((-28.0, 28.0), (57.5, 114.5), (1866.0, 1893.0)), "x0 x1 y0 y1 z0", False),  # the engines' mouths
+    Carve(((-28.0, 28.0), (-104.0, -47.0), (1866.0, 1893.0)), "x0 x1 y0 y1 z0", False),
+    Carve(((30.5, 80.0), (21.0, 72.8), (1925.0, 1949.0)), "z0", back_m=3.6),  # closed ahead of the bells' throats
+    Carve(((30.5, 80.0), (-63.0, -10.8), (1925.0, 1949.0)), "z0", back_m=3.6),
+    Carve(((46.5, 63.0), (72.6, 99.0), (1838.0, 1950.0)), "x0 x1 y0 y1 z0"),  # the square lugs and struts outside them
+    Carve(((46.5, 63.0), (-89.0, -61.5), (1838.0, 1950.0)), "x0 x1 y0 y1 z0"),
+    Carve(((0.3, 17.6), (15.2, 36.4), (1841.3, 1887.0)), "x0 x1 y0 z0"),  # and the four between them
+    Carve(((0.3, 17.6), (-26.0, -5.0), (1841.3, 1887.0)), "x0 x1 y1 z0"),
+    Carve(((48.0, 69.0), (89.0, 101.0), (1628.0, 1658.0)), "y0"),  # the lump guns on the engine block's shoulders
+    Carve(((48.0, 69.0), (-90.5, -78.5), (1628.0, 1658.0)), "y1"),
+    Carve(((44.0, 88.0), (-153.0, -148.9), (880.0, 950.0)), ""),  # the torn undersides of the turret drums
 )
 
 
@@ -170,13 +186,31 @@ def without(tris: np.ndarray, box: Box) -> np.ndarray:
     return np.concatenate(out)
 
 
-def carved(tris: np.ndarray, boxes: Sequence[tuple[Box, bool]] = CARVES) -> np.ndarray:
+def _sides(carve: Carve) -> list[tuple[Box, str]]:
+    """A carve's boxes, each with the sides to close: on the port side the low and the high one across x change places."""
+    turned = carve.walls.replace("x0", "x_").replace("x1", "x0").replace("x_", "x1")
+    return [(carve.box, carve.walls), *([(_mirrored(carve.box, ())[0], turned)] if carve.both else [])]
+
+
+def carved(tris: np.ndarray, carves: Sequence[Carve] = CARVES) -> np.ndarray:
     """The hull's faces with the boxes cut out of them."""
-    for box, both in boxes:
+    for box, _ in (side for carve in carves for side in _sides(carve)):
         tris = without(tris, box)
-        if both:
-            tris = without(tris, _mirrored(box, ())[0])
     return tris
 
 
-__all__ = ["CARVES", "LIFTS", "Lift", "carved", "lifted", "without"]
+def walls(solid: np.ndarray, carves: Sequence[Carve] = CARVES) -> np.ndarray:
+    """What closes the cut hull again: the walls of the boxes, each as far as no other box takes it away."""
+    out = [np.zeros((0, 3, 3))]
+    boxes = [box for carve in carves for box, _ in _sides(carve)]
+    for carve in carves:
+        for box, sides in _sides(carve):
+            for side in sides.split():
+                wall = caps.wall(solid, box, "xyz".index(side[0]), side[1] == "1", carve.back_m)
+                for other in boxes:
+                    wall = wall if other == box or not len(wall) else without(wall, other)
+                out.append(wall)
+    return np.concatenate(out)
+
+
+__all__ = ["CARVES", "LIFTS", "Carve", "Lift", "carved", "lifted", "walls", "without"]
