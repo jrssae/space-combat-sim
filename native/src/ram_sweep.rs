@@ -1,5 +1,7 @@
-// The ram resolver's swept test, shape by shape (M10-T68; `RamResolver._sweep_pair` and `ConvexSweep` in GDScript before,
-// M3-T04, M4-T34). Engine-free: the shell (`ram_sweep_rows.rs`) keeps each hull's volumes and hands two hulls' poses over.
+// The ram resolver's swept test, shape by shape (M10-T68; GDScript before, M3-T04, M4-T34). GJK on the Minkowski difference
+// between the moving volume swept along its displacement and the other volume: exact (an edge is round to a moving sphere,
+// never a grown square corner) and the same cost at any speed. The mover's rotation during the move is ignored.
+// Engine-free: the shell (`ram_sweep_rows.rs`) keeps each hull's volumes and hands two hulls' poses over.
 //
 // Bit for bit the GDScript test it replaces: Godot's 32-bit vector maths op for op (`v3`), GDScript's 64-bit scalars where
 // it held them (radii, reaches, the sphere test), and the same order of volumes, so the first pair of volumes that rams is
@@ -17,7 +19,7 @@ use crate::v3::{add, col_a, col_b, col_c, cross, dot, length, length_squared, ma
 pub const VOLUME_LEN: usize = 31;
 /// `RamResolver.SWEEP_CULL_PAD_M`: room round the early rejects, far above the rounding of a placed volume's bounds.
 pub const SWEEP_CULL_PAD_M: f64 = 0.05;
-// `ConvexSweep.MAX_ITERATIONS`: GJK steps before calling it no meeting.
+// GJK steps before calling it no meeting; boxes and capsules converge in a handful.
 const MAX_ITERATIONS: usize = 32;
 // Volumes per leaf of a hull's tree: below this a list is as quick as a tree.
 const LEAF_SIZE: usize = 4;
@@ -65,7 +67,7 @@ impl Box3 {
             || end.z <= b.position.z)
     }
 
-    /// This box swept along `step` (`Convex.swept_bounds`).
+    /// This box swept along `step`.
     pub fn swept(&self, step: Vector3) -> Box3 {
         self.merge(&Box3 { position: add(self.position, step), size: self.size })
     }
@@ -202,7 +204,7 @@ pub fn segment_sphere(a: Vector3, b: Vector3, c: Vector3, r: f64) -> f64 {
     }
 }
 
-/// `ConvexSweep.spheres_meet`: when `a`'s bounding sphere, moved by `step`, first reaches `b`'s; -1 for never.
+/// When `a`'s bounding sphere, moved by `step`, first reaches `b`'s; -1 for never.
 pub fn spheres_meet(a: &Convex, step: Vector3, b: &Convex) -> f64 {
     segment_sphere(a.centre, add(a.centre, step), b.centre, a.reach + b.reach)
 }
@@ -228,7 +230,7 @@ impl Simplex {
     }
 }
 
-/// `ConvexSweep.overlaps`: whether `a`, moved in a straight line by `step`, overlaps `b` at some point of the move.
+/// Whether `a`, moved in a straight line by `step`, overlaps `b` at some point of the move.
 pub fn overlaps(a: &Convex, step: Vector3, b: &Convex) -> bool {
     if a.empty || b.empty {
         return false;

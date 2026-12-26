@@ -16,7 +16,7 @@ extends Node
 ##   discrete step could miss the hit or push one through the other, or whose layers do not pair in Jolt at all (none today,
 ##   M4-T14); or a prop without a physics body, a nav buoy, at any
 ##   speed): shape by shape, each of one body's hit volumes is swept, relative to the other body over the coming step, against
-##   each of the other's (`ConvexSweep`'s test, run in the native core since M10-T68, `ScsRamSweep`). Two ships ram when a
+##   each of the other's (in the native core, `ScsRamSweep`). Two ships ram when a
 ##   point of either is at least `RamMath.RAM_DEPTH_M` (0.3 m) deep inside the other: a pass 0.3 m clear is never a ram,
 ##   and shallower clips are Jolt's. A prop rams at any touch, since nothing else would notice it. Each side's Δv is the momentum split of a perfectly inelastic hit, `|v_rel| × m_other /
 ##   (m_self + m_other)`, through the same curve: at 600 m/s closing two Starfuries change by 300 m/s each and both are

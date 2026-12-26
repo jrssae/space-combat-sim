@@ -135,24 +135,6 @@ static func hit_log() -> Array[HitInfo]:
 	return out
 
 
-## Hull `damageable`'s nearest point to World point `at` and how far it is, `[distance, point]`, measured to its hit volumes
-## with its body at `xform` (World); `fallback` (`[distance, point]`) for a hull with none. The native batch measures the
-## same (`damage_store::blasts`); this is the tests' reference.
-static func nearest_on(damageable: Damageable, xform: Transform3D, at: Vector3, fallback: Array) -> Array:
-	if damageable.shapes.is_empty():
-		return fallback
-	var local: Vector3 = xform.affine_inverse() * at
-	var best_d: float = INF
-	var best: Vector3 = local
-	for shape: HitShape in damageable.shapes:
-		var p: Vector3 = shape.nearest_point(local)
-		var d: float = p.distance_to(local)
-		if d < best_d:
-			best_d = d
-			best = p
-	return [best_d, xform * best]
-
-
 ## The hull of instance `hull_id` when a blast (or a beam, M10-T12) can still hurt it: in play, or flying in the tier (a rotor: its
 ## capital); null otherwise.
 static func hurtable(hull_id: int) -> Damageable:

@@ -1,7 +1,7 @@
 // The blast model's landing maths (M10-T76, Q70, D12.6): the falloff, the damage and the push a blast gives a hull, the nearest
 // point of a fighter's hit volumes, and which hulls a blast lands on once each. `BlastResolver` did this in GDScript a hull at a
 // time; the batch (`blast_batch.rs`) now lands every blast and its chain on the damage store, and this is its engine-free part.
-// Every step repeats GDScript's order of operations (`BlastSpec`, `HitShape.nearest_point`, `BlastResolver.nearest_on`), so the
+// Every step repeats GDScript's order of operations (`BlastSpec`, `HitShape.nearest_point`), so the
 // numbers are the bits GDScript gave.
 // A blast's numbers are tested as GDScript tests them, `not (x > 0.0)`, so NaN is nothing.
 #![allow(clippy::neg_cmp_op_on_partial_ord)]

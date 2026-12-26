@@ -8,7 +8,7 @@ extends RefCounted
 ##     damage = hull_max × clamp((Δv - safe) / (lethal - safe), 0, 1)²
 ##
 ## Δv comes from Jolt at ordinary speeds (`contact_dv`: the velocity change a contact caused). When the swept test
-## (`ConvexSweep`, shape by shape) finds the hit instead, Δv is the momentum split of a perfectly inelastic hit (`split_dv`): at
+## (`ScsRamSweep`, shape by shape) finds the hit instead, Δv is the momentum split of a perfectly inelastic hit (`split_dv`): at
 ## tunnelling speeds (`is_tunnelling`), where Jolt cannot be trusted to see it, and whenever the other body is a prop without a
 ## physics body. Between two ships the swept test counts only an overlap of at least `RAM_DEPTH_M`. Against a rock only the
 ## speed into its surface counts (`closing_speed`, M5-T41): a glancing scrape costs far less than a head-on hit.

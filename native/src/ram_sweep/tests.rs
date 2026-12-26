@@ -123,6 +123,19 @@ fn gjk_meets_boxes_and_capsules() {
 }
 
 #[test]
+fn bounding_spheres_say_when_two_volumes_can_first_be_near() {
+    let (b, _) = boxed(Vector3::ZERO, ID, Vector3::new(1.0, 1.0, 1.0), 0.0);
+    let half = Vector3::new(0.5, 0.5, 0.5);
+    let (beside, _) = boxed(Vector3::new(10.0, 0.0, -5.0), ID, half, 0.0);
+    assert_eq!(spheres_meet(&beside, Vector3::new(0.0, 0.0, 10.0), &b), -1.0);
+    // Reaches sqrt(3) and sqrt(0.75): the spheres meet 2.598 m from b's centre, the faces only at 1.5 m.
+    let (a, _) = boxed(Vector3::new(-5.0, 0.0, 0.0), ID, half, 0.0);
+    let t = spheres_meet(&a, Vector3::new(10.0, 0.0, 0.0), &b);
+    assert!((t - (5.0 - 3.0_f64.sqrt() - 0.75_f64.sqrt()) / 10.0).abs() < 1e-5, "{t}");
+    assert!(!overlaps(&a, Vector3::new(10.0 * t as f32, 0.0, 0.0), &b), "never later than the volumes' own touch");
+}
+
+#[test]
 fn the_tree_never_skips_a_volume_the_exact_tests_let_on() {
     let mut rng = Seeded(0x9e37_79b9_7f4a_7c15);
     let big = hull(&mut rng, 383, 500.0, 12.0);

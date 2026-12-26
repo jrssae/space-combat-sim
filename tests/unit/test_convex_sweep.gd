@@ -1,8 +1,8 @@
 extends GutTest
-## ConvexSweep (M3-T04, architecture §16 D32): do two hit volumes meet while one moves in a straight line. Hand cases for boxes
-## and capsules (through, beside, edges, shrinking), the bounding-sphere filter, placing a volume, and seeded cross-checks against independent
-## oracles evaluated at many instants of the move: the separating-axis test for two boxes, exact point-to-shape distances along
-## a capsule's segment otherwise.
+## The swept ram test on one hit volume against another (`ScsRamSweep` over `ConvexSweep.Convex`, architecture §16 D32): do they
+## meet while one moves in a straight line. Hand cases for boxes and capsules (through, beside, edges, shrinking), placing a
+## volume, and seeded cross-checks against independent oracles evaluated at many instants of the move: the separating-axis test
+## for two boxes, exact point-to-shape distances along a capsule's segment otherwise.
 
 const SEED: int = 20261023
 const CASES: int = 300
@@ -26,23 +26,35 @@ func _capsule(centre: Vector3, radius: float, height: float, basis: Basis = Basi
 	return ConvexSweep.Convex.of(HitShape.make_capsule(Transform3D(basis, centre), radius, height), Transform3D.IDENTITY, shrink)
 
 
+# Whether volume `a`, moved by `move`, meets `b`, each the only volume of a hull of its own: the native test's answer.
+func _meet(a: ConvexSweep.Convex, move: Vector3, b: ConvexSweep.Convex) -> bool:
+	var sweeper: Object = NativeLib.instantiate(RamResolver.SWEEP_CLASS)
+	var hulls: Array[ConvexSweep.Convex] = [a, b]
+	for k: int in 2:
+		var only: Array[ConvexSweep.Convex] = [hulls[k]]
+		var flat: PackedFloat64Array = RamResolver._flat_volumes(only)
+		sweeper.push(k, 1, hulls[k].centre.length() + hulls[k].reach, hulls[k].bounds, flat, flat)
+	var answer: int = sweeper.sweep(0, 1, Basis.IDENTITY, Vector3.ZERO, move, 1, 1, Basis.IDENTITY, Vector3.ZERO, Vector3.ZERO, false)
+	return answer == RamResolver.SWEEP_HIT
+
+
 # --- hand cases --------------------------------------------------------------------------------------------------
 
 
 func test_volumes_at_rest_meet_when_they_overlap() -> void:
 	var b: ConvexSweep.Convex = _box(Vector3.ZERO, Vector3(2.0, 2.0, 2.0))
-	assert_true(ConvexSweep.overlaps(_box(Vector3(1.9, 0.0, 0.0), Vector3(2.0, 2.0, 2.0)), Vector3.ZERO, b))
-	assert_false(ConvexSweep.overlaps(_box(Vector3(2.1, 0.0, 0.0), Vector3(2.0, 2.0, 2.0)), Vector3.ZERO, b))
-	assert_true(ConvexSweep.overlaps(_box(Vector3(0.2, 0.1, 0.0), Vector3(0.5, 0.5, 0.5)), Vector3.ZERO, b), "one inside the other")
+	assert_true(_meet(_box(Vector3(1.9, 0.0, 0.0), Vector3(2.0, 2.0, 2.0)), Vector3.ZERO, b))
+	assert_false(_meet(_box(Vector3(2.1, 0.0, 0.0), Vector3(2.0, 2.0, 2.0)), Vector3.ZERO, b))
+	assert_true(_meet(_box(Vector3(0.2, 0.1, 0.0), Vector3(0.5, 0.5, 0.5)), Vector3.ZERO, b), "one inside the other")
 
 
 func test_a_box_that_crosses_another_in_one_move_meets_it() -> void:
 	var b: ConvexSweep.Convex = _box(Vector3.ZERO, Vector3(2.0, 0.6, 2.0))
 	var a: ConvexSweep.Convex = _box(Vector3(0.5, -6.0, 0.3), Vector3(1.0, 1.0, 1.0))
-	assert_false(ConvexSweep.overlaps(a, Vector3.ZERO, b), "apart at the start")
-	assert_false(ConvexSweep.overlaps(_box(Vector3(0.5, 6.0, 0.3), Vector3(1.0, 1.0, 1.0)), Vector3.ZERO, b), "and at the end")
-	assert_true(ConvexSweep.overlaps(a, Vector3(0.0, 12.0, 0.0), b), "12 m straight through a 0.6 m plate")
-	assert_false(ConvexSweep.overlaps(_box(Vector3(2.05, -6.0, 0.0), Vector3(2.0, 1.0, 1.0)), Vector3(0.0, 12.0, 0.0), b),
+	assert_false(_meet(a, Vector3.ZERO, b), "apart at the start")
+	assert_false(_meet(_box(Vector3(0.5, 6.0, 0.3), Vector3(1.0, 1.0, 1.0)), Vector3.ZERO, b), "and at the end")
+	assert_true(_meet(a, Vector3(0.0, 12.0, 0.0), b), "12 m straight through a 0.6 m plate")
+	assert_false(_meet(_box(Vector3(2.05, -6.0, 0.0), Vector3(2.0, 1.0, 1.0)), Vector3(0.0, 12.0, 0.0), b),
 			"0.05 m beside it")
 
 
@@ -54,40 +66,30 @@ func test_an_edge_is_round_to_a_moving_sphere_not_square() -> void:
 	var clear: float = 0.2
 	var along: float = (1.0 + (radius + clear) / sqrt(2.0))
 	var a: ConvexSweep.Convex = _capsule(Vector3(along, along, -6.0), radius, 2.0 * radius)
-	assert_false(ConvexSweep.overlaps(a, Vector3(0.0, 0.0, 12.0), b), "0.2 m clear of the edge")
+	assert_false(_meet(a, Vector3(0.0, 0.0, 12.0), b), "0.2 m clear of the edge")
 	var close: float = (1.0 + (radius - 0.05) / sqrt(2.0))
-	assert_true(ConvexSweep.overlaps(_capsule(Vector3(close, close, -6.0), radius, 2.0 * radius), Vector3(0.0, 0.0, 12.0), b))
+	assert_true(_meet(_capsule(Vector3(close, close, -6.0), radius, 2.0 * radius), Vector3(0.0, 0.0, 12.0), b))
 
 
 func test_capsules_cross_or_pass() -> void:
 	var b: ConvexSweep.Convex = _capsule(Vector3.ZERO, 0.5, 6.0)  # axis along y
 	var lying := Basis(Vector3.FORWARD, PI / 2.0)  # axis along x
-	assert_true(ConvexSweep.overlaps(_capsule(Vector3(0.0, 1.0, -5.0), 0.5, 6.0, lying), Vector3(0.0, 0.0, 10.0), b))
+	assert_true(_meet(_capsule(Vector3(0.0, 1.0, -5.0), 0.5, 6.0, lying), Vector3(0.0, 0.0, 10.0), b))
 	# The upright capsule's cap tops out at y = 3.0; the lying one's underside at 3.6 - 0.5 = 3.1.
-	assert_false(ConvexSweep.overlaps(_capsule(Vector3(0.0, 3.6, -5.0), 0.5, 6.0, lying), Vector3(0.0, 0.0, 10.0), b),
+	assert_false(_meet(_capsule(Vector3(0.0, 3.6, -5.0), 0.5, 6.0, lying), Vector3(0.0, 0.0, 10.0), b),
 			"0.1 m above the end cap")
 
 
 func test_shrinking_keeps_only_the_points_that_deep() -> void:
 	# Two 2 m boxes overlapping by 0.25 m, then by 0.35 m: with one shrunk by 0.3 m only the deeper overlap meets.
 	var b: ConvexSweep.Convex = _box(Vector3.ZERO, Vector3(2.0, 2.0, 2.0), Basis.IDENTITY, 0.3)
-	assert_false(ConvexSweep.overlaps(_box(Vector3(1.75, 0.0, 0.0), Vector3(2.0, 2.0, 2.0)), Vector3.ZERO, b))
-	assert_true(ConvexSweep.overlaps(_box(Vector3(1.65, 0.0, 0.0), Vector3(2.0, 2.0, 2.0)), Vector3.ZERO, b))
+	assert_false(_meet(_box(Vector3(1.75, 0.0, 0.0), Vector3(2.0, 2.0, 2.0)), Vector3.ZERO, b))
+	assert_true(_meet(_box(Vector3(1.65, 0.0, 0.0), Vector3(2.0, 2.0, 2.0)), Vector3.ZERO, b))
 	var thin: ConvexSweep.Convex = _box(Vector3.ZERO, Vector3(4.0, 0.5, 4.0), Basis.IDENTITY, 0.3)
 	assert_true(thin.empty, "0.5 m thick has no point 0.3 m deep")
-	assert_false(ConvexSweep.overlaps(_box(Vector3.ZERO, Vector3(1.0, 1.0, 1.0)), Vector3.ZERO, thin))
+	assert_false(_meet(_box(Vector3.ZERO, Vector3(1.0, 1.0, 1.0)), Vector3.ZERO, thin))
 	assert_almost_eq(_capsule(Vector3.ZERO, 0.82, 5.0, Basis.IDENTITY, 0.3).radius, 0.52, 1e-6)
 	assert_true(_capsule(Vector3.ZERO, 0.25, 5.0, Basis.IDENTITY, 0.3).empty)
-
-
-func test_bounding_spheres_say_when_two_volumes_can_first_be_near() -> void:
-	var b: ConvexSweep.Convex = _box(Vector3.ZERO, Vector3(2.0, 2.0, 2.0))
-	assert_eq(ConvexSweep.spheres_meet(_box(Vector3(10.0, 0.0, -5.0), Vector3(1.0, 1.0, 1.0)), Vector3(0.0, 0.0, 10.0), b), -1.0)
-	# Reaches sqrt(3) and sqrt(0.75): the spheres meet 2.598 m from b's centre, the faces only at 1.5 m.
-	var a: ConvexSweep.Convex = _box(Vector3(-5.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0))
-	var t: float = ConvexSweep.spheres_meet(a, Vector3(10.0, 0.0, 0.0), b)
-	assert_almost_eq(t, (5.0 - sqrt(3.0) - sqrt(0.75)) / 10.0, 1e-5)
-	assert_false(ConvexSweep.overlaps(a, Vector3(10.0, 0.0, 0.0) * t, b), "never later than the volumes' own touch")
 
 
 func test_a_placed_volume_is_the_volume_built_in_place() -> void:
@@ -155,7 +157,7 @@ func test_box_pairs_agree_with_the_separating_axis_test_at_every_instant() -> vo
 		if best < MARGIN and best > -(MARGIN + slack):
 			continue
 		checked += 1
-		var swept: bool = ConvexSweep.overlaps(_box(start, sa, ba), move, _box(Vector3.ZERO, sb, bb))
+		var swept: bool = _meet(_box(start, sa, ba), move, _box(Vector3.ZERO, sb, bb))
 		if swept != (best > 0.0):
 			mismatches.append("case %d: sweep %s, oracle depth %.3f" % [i, swept, best])
 	assert_eq(mismatches, [] as Array[String])
@@ -202,7 +204,7 @@ func test_capsules_agree_with_point_distances_along_their_segments() -> void:
 		if best > -MARGIN and best < MARGIN + slack:
 			continue
 		checked += 1
-		var swept: bool = ConvexSweep.overlaps(_capsule(start, radius, height, ba), move,
+		var swept: bool = _meet(_capsule(start, radius, height, ba), move,
 				ConvexSweep.Convex.of(other, Transform3D.IDENTITY))
 		if swept != (best <= 0.0):
 			mismatches.append("case %d: sweep %s, oracle clearance %.3f" % [i, swept, best])
