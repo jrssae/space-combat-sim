@@ -8,6 +8,9 @@ extends RefCounted
 ## itself, and keeps room to spare. A hull that turns about to brake (no retros worth the name) does it in one burn, begun so that it
 ## ends its way level with the others.
 ##
+## It keeps clear of civilians on the way, all its ships slower or aside by the same (`capital_brain/bystanders/line.rs`), and tells those in
+## its way to stand aside (`HullRoom`). A people that hunts minds only its friends'.
+##
 ## Out of a jump point it runs in at once and opens out from its lanes to its places on the way (`open_out`), no faster than the
 ## hull with the weakest side thrusters can stop again: most have next to none.
 
@@ -45,6 +48,10 @@ var _opens: Dictionary[CapitalShip, Vector3] = {}  # ship -> the velocity it mov
 var _opens_s: float = 0.0  # how long that takes to die away, s
 var _opens_at_s: Dictionary[CapitalShip, float] = {}  # ship -> when it was out of its funnel and that began to die away
 var _runs_from_s: float = -1.0  # since when the whole fleet is out and runs in
+var _line: int = 0  # its id in the core, from its first step on
+var _aside: Vector3 = Vector3.ZERO  # what every ship's velocity is changed by now to keep clear of civilians, World
+var _stepped_s: float = 0.0
+var _rooms: Dictionary[CapitalShip, HullRoom] = {}
 var _clear_s: float = 0.0  # how long until a hull that turns about has room to swing round, s
 
 
@@ -188,10 +195,42 @@ func step(group: FleetGroup, groups: Array[FleetGroup], world: WorldFrame) -> bo
 	if brakes_s >= 0.0 and gone_s >= brake_s(brake) and float(enemy["closing_mps"]) <= SLOW_ENOUGH * end_mps():
 		return true
 	var ahead: Vector3 = group.basis * Vector3.FORWARD
+	if not hulls.is_empty():
+		_go_aside(ahead, hulls)
 	for ship: CapitalShip in _hulls:
 		var mps: float = wanted_mps(_hulls[ship], brake, gone_s) if brakes_s >= 0.0 else speed_mps
-		ship.set_course(ahead, world.rest_velocity() + velocity_of(ship, ahead, mps))
+		_steer(ship, ahead, world.rest_velocity(), velocity_of(ship, ahead, mps))
 	return false
+
+
+# The way of the whole line past the civilians before it, as its first ship's think found it, taken up no quicker than its weakest hull can.
+func _go_aside(ahead: Vector3, hulls: Array[PackedFloat64Array]) -> void:
+	var core: Object = (_hulls.keys()[0] as CapitalShip).surfaces.core
+	var way: Vector3 = core.capital_line_way(_line) if _line != 0 and is_instance_valid(core) else Vector3.ZERO
+	var dt: float = SimClock.now() - _stepped_s if _stepped_s > 0.0 else 0.0
+	_stepped_s = SimClock.now()
+	var slows: float = INF
+	var slides: float = INF
+	for n: PackedFloat64Array in hulls:
+		slows = minf(slows, n[3]) if n[3] > 0.0 else slows
+		slides = minf(slides, minf(n[4], n[5]))
+	var along: float = move_toward(_aside.dot(ahead), way.dot(ahead), slows * dt)
+	_aside = ahead * along + _aside.slide(ahead).move_toward(way.slide(ahead), slides * dt)
+	if _line == 0:
+		_line = (_hulls.keys()[0] as CapitalShip).get_instance_id()
+
+
+# `ship` flies `told` (against the World's rest) in the line, changed as the line's way past civilians wants it.
+func _steer(ship: CapitalShip, ahead: Vector3, rest: Vector3, told: Vector3) -> void:
+	var flies: Vector3 = told + _aside
+	flies -= ahead * minf(flies.dot(ahead), 0.0)  # it slows down for its enemy meanwhile: never backward
+	ship.set_course(ahead, rest + flies)
+	if is_instance_valid(ship.surfaces.core):
+		ship.surfaces.core.capital_set_line(ship.get_instance_id(), _line, rest + told, brakes_s >= 0.0)
+	if not _rooms.has(ship):
+		_rooms[ship] = HullRoom.new(ship)
+		_rooms[ship].mates.assign(_hulls.keys())
+	_rooms[ship].course(ahead, rest + flies, rest)  # for whom it tells to stand aside: its course is the line's
 
 
 ## The helm numbers of the ships still in the line: a wreck is out of it, and one hurt too badly gives its brain the helm.

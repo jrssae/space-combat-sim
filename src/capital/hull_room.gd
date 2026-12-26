@@ -4,7 +4,7 @@ extends RefCounted
 ## smaller in its way: `course` takes the course it is to fly and gives the one that is safe now. It slows down for a ship ahead,
 ## slides away from one alongside, and begins no turn that would sweep its bow or stern through one: it holds its bow and turns once there is room.
 ##
-## Civilians it finds in its way are told to stand aside (`StandAside`). Fighters look after themselves, except the player.
+## Civilians it finds in its way are told to stand aside (`StandAside`), but for its enemies'. Fighters look after themselves, except the player.
 ##
 ## Looked at every `LOOK_S`, over the civilians, the player and the other big ships near it, for the few ships that are told what to fly.
 
@@ -164,7 +164,7 @@ func _look() -> void:
 			var player: bool = Jumpgate.pilot_of(c.ship) == null
 			if c.ship.flown_body() != c.ship or not player and not ShipCatalog.is_civilian(pool.type_of(c)) or transits != null and transits.is_passing(c.ship):
 				continue
-			_add(c.ship, at, c.damageable.bounding_radius, not player)
+			_add(c.ship, at, c.damageable.bounding_radius, not player and not Factions.is_hostile(ship.faction, c.faction))
 	for node: Node in ship.get_tree().get_nodes_in_group(CapitalShip.GROUP):
 		var other := node as CapitalShip
 		if other == null or other == ship or mates.has(other) or not FleetGroup.is_in_play(other) or transits != null and transits.is_passing(other):

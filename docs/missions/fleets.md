@@ -55,6 +55,7 @@ still until its brains have worked up speed, which takes minutes from afar. Its 
 them at the same speed. That speed is what both sides can take off again before the fighting range, in three quarters of the way
 there: 20 to 45 m/s from 8 km, about 70 from 15 km and 85 to 100 from 25 km. They slow down together, a hull with no strong
 retros in one burn turned about, and near the fighting range the brains take the helm (with `"helm": "hold"` the ships stop there).
+Civilians in their way they pass at a distance, the whole line slowing or going aside together ([§22.34](../architecture/capital-ships/bystanders.md)).
 Out of a jump point a fleet runs in at that speed at once and opens out from its lanes to its places on the way. With no enemy in
 the scene it flies on at 60 m/s. A fleet that comes through the gate gathers at its places first.
 

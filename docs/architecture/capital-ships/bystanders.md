@@ -4,6 +4,8 @@
 
 ```
 native/src/capital_brain/bystanders.rs     `keep_clear`: the course a captain takes in place of its own when that would run it, or swing it, into a civilian
+native/src/capital_brain/bystanders/line.rs  the same for a fleet that runs in as one line on orders
+src/game/fleet_closing.gd                  the run-in: takes the line's course, slides the whole line aside, asks the civilians in its way to stand aside
 native/src/capital_brain.rs                the think: `off_bystanders`, last of all, on the course or on the detour round stations and rocks
 ```
 
@@ -28,7 +30,14 @@ capital brain's think (AI job, 5 Hz, frozen rows, no randomness).
   A liner or a mining transport is a capital and kept off by §22.28. A civilian that would run into the hull even if that lay still is taken to go round, as its pilot does,
   until it is 10 s off.
 - **Not held to it:** a ship on orders, one the player flies, one running into its own jump point.
+- **A fleet on its way in** (`FleetClosing`, up to 100 m/s) keeps clear as one line until its captains have the helm. The line's first ship looks ahead for all of
+  them, in the same think: the same courses and costs as one ship's, flown by every hull of the line at the pace of the weakest, none faster than told. The line slows, bends or
+  slides as a whole and keeps its places; free again, it goes on straight in from where it is.
+  Raiders keep clear of their prey too until then. Civilians in its way are asked to stand aside (`HullRoom`), its enemies' are not.
+- **Fire** holds for them too: no computer-aimed gun, turret, beam or launcher fires through a craft its side does not hold hostile ([§22.21](carrier-wings.md)).
+- **Peoples that hunt** (`hunts` in `data/factions.json`: the Shadows) mind no civilian that is not on their side, on their course or in their line of fire, and attack them
+  ([brain](brain.md) "Targets").
 - **Tests.** Rust `capital_brain::bystanders::tests` (closing in, crossing ways, a turn with a freighter in its sweep, a slow hull, prey, a detour, no fight, orders,
-  a crowd, one already close, one it cannot avoid, and the look ahead against the helm); GUT `test_capital_bystanders` (the main scene; 1 and 6 threads, threaded and delayed).
-- **Known gaps.** Guns hold for friends, not for civilians of no side in the line of fire. A fleet that runs into a fight on orders (`FleetClosing`) minds no civilians
-  until its captains have the helm. A warship nearly at rest cannot get out of the way of a craft that nobody flies.
+  a crowd, one already close, one it cannot avoid, and the look ahead against the helm) and `line::tests`; GUT `test_capital_bystanders` (the main scene, a fight and a way in; 1 and 6
+  threads, threaded and delayed).
+- **Known gaps.** A warship nearly at rest cannot get out of the way of a craft that nobody flies. An enemy's civilians are targets like any other small craft of the enemy's.
