@@ -122,6 +122,16 @@ fn a_still_hull_is_left_to_avoidance() {
 }
 
 #[test]
+fn a_ship_that_touches_the_hull_already_has_no_way_out_to_choose() {
+    // As one in its launch bay: every way begins at the skin, so none is better than another, however hard it stops.
+    let mut f = flight(Vector3::new(52.0, 0.0, 300.0), Vector3::new(-30.0, 0.0, 0.0), Vector3::new(-9000.0, 0.0, 300.0), capability());
+    for t in 0..30 {
+        f.bench.think(&mut f.brain, f64::from(t) * DT, 0, NEVER, 16);
+        assert!(!f.brain.way_out.is_on(), "it is not pushed anywhere");
+    }
+}
+
+#[test]
 fn a_ship_that_cannot_stop_goes_round_the_hull() {
     // At 150 m/s a hauler needs over 3 km to stop, and the hull lies across its way.
     for off in [0.0, 300.0] {

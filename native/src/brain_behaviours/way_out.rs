@@ -236,7 +236,8 @@ impl WayOut {
                 (best, most) = (way, room);
             }
         }
-        Some(best)
+        // Every way meets a hull at once: the ship touches it already, as in a launch bay, and no way is better than another.
+        (most > -far_s - 1.0).then_some(best)
     }
 }
 
