@@ -289,11 +289,11 @@ func step_player(delta: float) -> FlightCommand:
 		Stage.GOING:
 			return _fly_in(delta)
 		Stage.PASSING:
-			if not _is_passing() and stage_s > _crosses_s + MISSED_S:
+			if not VortexTransits.carries(services.world, ship) and stage_s > _crosses_s + MISSED_S:
 				said.emit("jump point: missed")
 				_shut()
 				return null
-			return FlightCommand.new() if _is_passing() else _run_in()
+			return FlightCommand.new() if VortexTransits.carries(services.world, ship) else _run_in()
 		Stage.HOLD:
 			var waits: bool = _leave != null and not _leave.pending().is_empty() and point.is_active() and stage_s < HOLD_MOST_S
 			waits = waits or call.is_pending() and stage_s < HOLD_MOST_S
@@ -303,7 +303,7 @@ func step_player(delta: float) -> FlightCommand:
 			if stage_s >= GateJump.AWAY_S:
 				_come_back()
 		Stage.ARRIVING:
-			if not _is_passing() or stage_s > ARRIVING_MOST_S:
+			if not VortexTransits.carries(services.world, ship) or stage_s > ARRIVING_MOST_S:
 				_arrived()
 				return null
 	return FlightCommand.new() if locks_controls() else null
@@ -569,11 +569,6 @@ func _take_controls() -> void:
 
 func _give_controls() -> void:
 	services.ship.assist_on = _assist_before
-
-
-func _is_passing() -> bool:
-	var transits: VortexTransits = VortexTransits.of(services.world)
-	return transits != null and transits.is_passing(ship)
 
 
 # The ship's middle and its velocity in the point's frame: the way in is +Z, the mouth at 0.

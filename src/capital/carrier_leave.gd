@@ -572,8 +572,7 @@ func _home() -> bool:
 	if hangar != null:
 		_keep_orders(hangar)
 	var bays_ready: bool = hangar == null or hangar.ready_to_jump()
-	var racks: WarshipRacks = WarshipRacks.of(carrier)
-	return (complement == null or complement.ready_to_jump()) and (racks == null or racks.ready_to_jump()) and bays_ready
+	return (complement == null or complement.ready_to_jump()) and (WarshipRacks.of(carrier) == null or WarshipRacks.of(carrier).ready_to_jump()) and bays_ready
 
 
 func _own_crew() -> Array[Combatant]:
