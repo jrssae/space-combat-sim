@@ -32,6 +32,11 @@ static func brake_m(settle_mps: float = SETTLE_MPS) -> float:
 	return 0.5 * (EXIT_MPS + settle_mps) * BRAKE_S
 
 
+## How far in front of the mouth the middle of a ship `length_m` long is once it has slowed down, m.
+static func out_m(length_m: float) -> float:
+	return 0.5 * length_m + brake_m()
+
+
 ## From the ring until a ship `half_length_m` from middle to stern has slowed down, out of a funnel `depth_m` deep, s.
 static func way_out_s(depth_m: float, half_length_m: float) -> float:
 	return (depth_m + half_length_m) / EXIT_MPS + BRAKE_S

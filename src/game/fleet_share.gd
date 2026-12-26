@@ -66,7 +66,7 @@ func out_m(index: int) -> float:
 	var longest_m: float = 0.0
 	for length_m: float in _lengths:
 		longest_m = maxf(longest_m, length_m)
-	return 0.5 * longest_m + JumpPassageRules.brake_m() if index in capitals else 0.0
+	return JumpPassageRules.out_m(longest_m) if index in capitals else 0.0
 
 
 ## How much later than the first row `row` comes out, s, when the ships fly out at `mps`: clear of the one before.

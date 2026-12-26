@@ -149,7 +149,7 @@ func free_count() -> int:
 
 ## The carrier run a fighter of `faction` coming out at universe `at`, flying along `forward`, comes in with: one started close by
 ## in the last second, else a new one: a free carrier (of `options.class` when one is free, its faction's by default) opening a point
-## from `pool` at `at` and coming out of it. `options.then` is `depart` (the default) or `stay`; `options.name` is what it is
+## from `pool` and slowing down at `at`, clear of it. `options.then` is `depart` (the default) or `stay`; `options.name` is what it is
 ## called while the raid lasts. In an asteroid field it comes out beside it (`JumpFields`). Null when it cannot (every carrier out, no point).
 func run_for(pool: JumpPointPool, at: UniversePos, forward: Vector3, faction: StringName, options: Dictionary = {}) -> CarrierRun:
 	if _world == null or pool == null:
@@ -166,7 +166,8 @@ func run_for(pool: JumpPointPool, at: UniversePos, forward: Vector3, faction: St
 		push_warning("CarrierJumps: no free carrier (%d built); prepare more at load" % fleet.size())
 		return null
 	var ahead: Vector3 = forward.normalized() if forward.length() > 1e-3 else Vector3.FORWARD
-	var place: Vector3 = local + JumpFields.room_for(cap, local, ahead)
+	var back: Vector3 = local - ahead * JumpPassageRules.out_m(cap.length_m())  # it has slowed down where it was asked for
+	var place: Vector3 = back + JumpFields.room_for(cap, back, ahead)
 	var up: Vector3 = Vector3.UP if absf(ahead.dot(Vector3.UP)) < 0.99 else Vector3.BACK
 	var velocity: Vector3 = _rest() + ahead * CARRIER_SPEED_MPS
 	fleet.unpark(cap, faction, Transform3D(Basis.looking_at(ahead, up), place), velocity)
