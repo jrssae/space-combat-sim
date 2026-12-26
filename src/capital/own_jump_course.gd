@@ -59,3 +59,14 @@ static func mouth_of(own: CapitalShip, rest: Vector3) -> Transform3D:
 
 static func fit_of(own: CapitalShip) -> VortexFit:
 	return VortexFit.for_ship(own.widest_m(), own.length_m())
+
+
+## The run-in's command without its brakes, for the jump drive takes the ship past the autopilot's own speed: the retros, or the mains of a
+## hull that goes in stern first (`reverse`), whose retros push it on.
+static func let_run(cmd: FlightCommand, reverse: bool) -> void:
+	if reverse:
+		cmd.main_left = 0.0
+		cmd.main_right = 0.0
+	else:
+		cmd.retro_left = 0.0
+		cmd.retro_right = 0.0

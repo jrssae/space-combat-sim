@@ -7,7 +7,8 @@ extends RefCounted
 ## - **The run** (`accel_mps2`): from rest, begun as the point starts to form, the ship is through `VortexTiming.POINT_AFTER_S` before
 ##   the limit, so the point has also closed behind it by then. A ship already under way is through sooner, and so is its point's end.
 ##   With engines lost it pushes that much less.
-## - **Motion** stays Newtonian: a force on the body for as long as it runs, along the bow, only toward its own point.
+## - **Motion** stays Newtonian: a force on the body for as long as it runs, along the bow (or the stern of a hull that may go
+##   in stern first, `GateFacing.reverse`), only toward its own point.
 
 ## The bow may lie this far off the point's axis while it runs.
 const OFF_AXIS_DEG: float = 10.0
@@ -68,14 +69,15 @@ static func push(body: CapitalBody, point: JumpVortex, rest: Vector3) -> Vector3
 	var frame: Transform3D = point.true_frame()
 	var bow: Vector3 = -body.global_basis.z
 	var axis: Vector3 = frame.basis.z.normalized()
+	var into: Vector3 = -bow if bow.dot(axis) < 0.0 and GateFacing.reverse(body) else bow
 	var a: float = accel_mps2(body)
 	var way_m: float = (frame.origin - body.global_position).dot(axis)
-	if a <= 0.0 or way_m <= 0.0 or rad_to_deg(bow.angle_to(axis)) > OFF_AXIS_DEG:
+	if a <= 0.0 or way_m <= 0.0 or rad_to_deg(into.angle_to(axis)) > OFF_AXIS_DEG:
 		return Vector3.ZERO
 	var wait_s: float = maxf(PASSABLE_S - point.age_s, 0.0)
 	if wait_s > 0.0 and cross_s(way_m - body.half_extents().z, (body.linear_velocity - rest).dot(axis), a) < wait_s:
 		return Vector3.ZERO
-	return bow * a
+	return into * a
 
 
 ## Whether `body`'s bow is in `point`'s mouth and its middle will be within moments: it is not shut out then.

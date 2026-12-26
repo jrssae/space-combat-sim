@@ -393,8 +393,7 @@ func _run_in() -> FlightCommand:
 	var into: Basis = point.true_frame().basis.inverse()
 	var cmd: FlightCommand = GateHullRun.run_in(_local(), _velocity(), into * ship.global_basis, Vector3.ZERO, GateDepartureOrder.capability_of(ship),
 			GateFacing.reverse(ship))
-	cmd.retro_left = 0.0  # its drive takes it past the autopilot's own speed
-	cmd.retro_right = 0.0
+	OwnJumpCourse.let_run(cmd, GateFacing.reverse(ship))
 	return cmd
 
 

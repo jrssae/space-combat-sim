@@ -49,3 +49,31 @@ func test_its_point_kills_a_friend_who_flies_into_it() -> void:
 	assert_true(await fly(5.0, func() -> bool: return point_of(cap) != null))
 	var friend: CapitalShip = ship(&"ea_hyperion", Factions.EARTH_ALLIANCE, Vector3(0.0, 0.0, -3200.0))
 	assert_true(await fly(3.0, func() -> bool: return JumpCapability.is_destroyed(friend)), "nobody is spared")
+
+
+func test_a_hull_that_may_go_in_stern_first_is_thrown_by_either_end() -> void:
+	for type: StringName in [&"vorlon_destroyer", &"ea_omega"]:
+		var cap: CapitalShip = ship(type, Factions.EARTH_ALLIANCE, Vector3(20000.0 if type == &"ea_omega" else 0.0, 0.0, 0.0))
+		order_out(cap)
+		assert_true(await fly(5.0, func() -> bool: return point_of(cap) != null), str(type))
+		var point: JumpVortex = point_of(cap)
+		var axis: Vector3 = point.true_frame().basis.z.normalized()
+		var rest: Vector3 = main.world.rest_velocity()
+		assert_gt(JumpRun.push(cap, point, rest).dot(axis), 1.0, "%s: bow first" % type)
+		cap.global_basis = cap.global_basis.rotated(Vector3.UP, PI)
+		var pushed: float = JumpRun.push(cap, point, rest).dot(axis)
+		assert_eq(pushed > 1.0, GateFacing.reverse(cap), "%s: stern first" % type)
+		cap.global_basis = cap.global_basis.rotated(Vector3.UP, PI)
+		if type == &"vorlon_destroyer":
+			assert_true(await fly(40.0, func() -> bool: return not is_instance_valid(cap) or not cap.is_inside_tree() or not cap.visible), "and through on orders")
+
+
+func test_the_run_in_keeps_the_nozzles_that_push_it_in() -> void:
+	for reverse: bool in [false, true]:
+		var cmd := FlightCommand.new()
+		cmd.main_left = 1.0
+		cmd.main_right = 1.0
+		cmd.retro_left = 1.0
+		cmd.retro_right = 1.0
+		OwnJumpCourse.let_run(cmd, reverse)
+		assert_eq([cmd.main_left, cmd.main_right, cmd.retro_left, cmd.retro_right], [0.0, 0.0, 1.0, 1.0] if reverse else [1.0, 1.0, 0.0, 0.0])
