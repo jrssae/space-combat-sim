@@ -180,6 +180,7 @@ func fill_hud_input(input: HudInput) -> void:
 			input.waypoint_position = at as Vector3
 			input.waypoint_label = api.waypoint_name.to_upper()
 			input.waypoint_id = stage.target_id(api.waypoint_name)
+			input.waypoint_near = Targetable.near_point_of(input.waypoint_id, input.own_position, input.waypoint_position)
 	if api.has_ended():
 		input.status_line = result_line(api.result)
 

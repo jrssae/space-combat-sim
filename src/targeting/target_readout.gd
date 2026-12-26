@@ -9,7 +9,7 @@ var display_name: String = ""
 var faction: StringName = &"neutral"
 ## Target position, `World`-local (where the bracket goes).
 var position: Vector3 = Vector3.ZERO
-## Straight-line distance ship to target, metres.
+## Straight-line distance ship to target, metres; to a station's hull, not its middle (`TargetInfo.near_point`).
 var range_m: float = 0.0
 ## Rate at which the range shrinks, m/s: `-(v_t - v_s) . (p_t - p_s) / range`. Positive = closing, negative = opening.
 var closing_mps: float = 0.0

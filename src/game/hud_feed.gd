@@ -183,6 +183,9 @@ func build_hud_input() -> HudInput:
 	input.has_reference = true
 	input.reference_position = world.universe_to_local(reference_point())  # with this frame's origin: it follows every rebase
 	if flight_reference != null and flight_reference.frame.is_set():
+		var station: Station = services.far_props.station if services.far_props != null else null
+		if station != null and is_instance_valid(station) and flight_reference.frame.id == station.home_id:
+			input.reference_position = station.nearest_hull(input.own_position)  # how far off its skin is, not its middle
 		input.reference_velocity = flight_reference.frame.rest_velocity
 		input.reference_name = flight_reference.frame.label
 	else:

@@ -59,7 +59,7 @@ static func sort_all(candidates: Array[TargetInfo], own_position: Vector3, own_f
 		var empty: Array[TargetInfo] = []
 		out[category] = empty
 	for info: TargetInfo in candidates:
-		var r: float = TargetingSystem.range_between(own_position, info.position)
+		var r: float = info.range_from(own_position) if info.station else TargetingSystem.range_between(own_position, info.position)
 		ranges[info.id] = r
 		(out[_category(info, r, own_faction, ident_range_m)] as Array[TargetInfo]).append(info)
 	for category: Category in ORDER:
@@ -90,7 +90,7 @@ static func summarise(candidates: Array[TargetInfo], own_position: Vector3, own_
 		priorities_of[category] = PackedInt32Array()
 	var hostile: Dictionary = {}  # faction -> relation to `own_faction`, looked up once per faction
 	for info: TargetInfo in candidates:
-		var r: float = TargetingSystem.range_between(own_position, info.position)
+		var r: float = info.range_from(own_position) if info.station else TargetingSystem.range_between(own_position, info.position)
 		if not hostile.has(info.faction):
 			hostile[info.faction] = Factions.relation(own_faction, info.faction)
 		var category: Category = _category_for(info, r, hostile[info.faction], ident_range_m)
@@ -128,7 +128,7 @@ static func grouped(candidates: Array[TargetInfo], own_position: Vector3, own_fa
 	var hostile: Dictionary = {}
 	for i: int in candidates.size():
 		var info: TargetInfo = candidates[i]
-		var r: float = TargetingSystem.range_between(own_position, info.position)
+		var r: float = info.range_from(own_position) if info.station else TargetingSystem.range_between(own_position, info.position)
 		if not hostile.has(info.faction):
 			hostile[info.faction] = Factions.relation(own_faction, info.faction)
 		(keyed[_category_for(info, r, hostile[info.faction], ident_range_m)] as Array).append([r, info.id, i])

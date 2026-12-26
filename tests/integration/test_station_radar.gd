@@ -117,3 +117,49 @@ func test_past_the_sensors_it_is_a_hollow_mark_and_ships_have_no_hull() -> void:
 	var contacts: RadarContacts = _contacts()
 	assert_eq(contacts.hulls.keys(), [station.targetable.get_instance_id()], "stations only")
 	assert_between(int(station.surfaces.radar_hull.block_count()), 5, 400, "few enough blocks for every frame")
+
+
+## The reference line, the target's box, the menu's ring, list and preview, the waypoint and an objective all give the radar's distance.
+func test_every_distance_to_the_station_is_to_its_nearest_hull() -> void:
+	var out: Vector3 = station.global_basis.x
+	var id: int = station.targetable.get_instance_id()
+	for gap_m: float in [12000.0, 3000.0]:
+		_plot(Vector3.RIGHT, 4000.0, gap_m)
+		main.ship.reset_to(Transform3D(Basis.looking_at(-out, station.global_basis.y), eye.global_position))
+		main.ship.linear_velocity = main.world.rest_velocity() - 50.0 * out
+		await _ticks(2)
+		assert_true(main.ship.targeting.select_id(id))
+		var own: Vector3 = main.ship.global_position
+		var wanted: float = own.distance_to(station.surfaces.radar_hull.nearest(station.radar_places(), own))
+		assert_between(wanted, gap_m - 10.0, gap_m + 10.0)
+		assert_gt(own.distance_to(station.global_position), wanted + 1000.0, "its middle is far inside")
+		main.target_menu.waypoint.set_pick("BABYLON 5", id, null)
+		var input: HudInput = main._build_hud_input()
+		main.target_menu.fill_hud_input(input)
+		var f: HudFrame = HudLayout.compute(input)
+		var read: Dictionary[String, float] = {"radar": f.radar_plot.ranges[f.radar_plot.ids.find(id)], "reference": f.reference_range_m, "target": f.target_range_m}
+		input.selected_id = 0
+		read["waypoint"] = HudLayout.compute(input).waypoint_range_m
+		var info: TargetInfo = TargetScan.live_info(get_tree(), id)
+		read["menu"] = info.range_from(own)
+		read["objective"] = TargetMenu.objective_range({"position": station.global_position, "near": Targetable.near_point_of(id, own, station.global_position)}, own)
+		for what: String in read:
+			assert_almost_eq(read[what], wanted, 1.0, "%s at %.0f m" % [what, gap_m])
+		assert_eq(f.reference_name, "BABYLON 5")
+		assert_almost_eq(f.reference_closing_mps, 50.0, 1.0)
+		assert_almost_eq(f.target_closing_mps, 50.0, 1.0)
+		var menu := TargetMenu.new()
+		menu.open([info] as Array[TargetInfo], own, main.combatant.faction, [] as Array[Dictionary])
+		menu._open_category(TargetCategories.category_of(info, own, main.combatant.faction))
+		assert_true(menu.radial.slots().any(func(slot: Dictionary) -> bool: return slot.get("sub", "") == TargetMenu.range_text(wanted)), "the menu's ring")
+		var model: TargetPreviewModel = TargetPreviewModel.contact(info, own, main.ship.linear_velocity, main.combatant.faction, {})
+		assert_true(model.rows.any(func(row: Dictionary) -> bool: return row.get("value", "") == TargetMenu.range_text(wanted)), "its preview")
+
+
+## A place on the station, and any ship, keeps its own point.
+func test_the_bays_and_ships_are_measured_to_themselves() -> void:
+	var bay: Targetable = station.docking_bay.get_node(^"Targetable") as Targetable
+	var own: Vector3 = main.ship.global_position
+	assert_almost_eq(bay.to_target_info().range_from(own), own.distance_to(bay.global_position), 0.1)
+	assert_eq(Targetable.near_point_of(bay.get_instance_id(), own, Vector3.ONE), Vector3.ONE)
+	assert_eq(Targetable.near_point_of(0, own, Vector3.ONE), Vector3.ONE)

@@ -108,10 +108,9 @@ static func _add_marks(out: RadarContacts, own_position: Vector3 = Vector3.ZERO)
 		if station == null or station.surfaces.radar_hull == null:
 			out.extents[k] = marker.get_bounding_radius()
 			continue
-		var places: Array[Transform3D] = station.radar_places()
-		out.hulls[id] = [station.surfaces.radar_hull, places]
+		out.hulls[id] = [station.surfaces.radar_hull, station.radar_places()]
 		out.extents[k] = BY_HULL
-		out.positions[k] = station.surfaces.radar_hull.nearest(places, own_position)
+		out.positions[k] = station.nearest_hull(own_position)
 
 
 # The mines of every field the ship's side may see (M10-T15, Q20): its own and its friends' always, a hostile one only within 1 km

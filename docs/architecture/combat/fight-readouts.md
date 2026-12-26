@@ -23,6 +23,10 @@ native/src/stealth.rs              who hears an enemy warship, and from how near
   - `ShipLife.of(body)` is the one rule for every bar: the target's box, screen and menu, the pilot's own, a mission's protected ship
     and the low-hull warning, the bars a tender's pilot sees ([§15.18](tender-welder.md)). `SinkingClock` reads the same ways. The AI and the missions' facts still go by the hull's points.
 
+- **A station is as far off as its nearest hull** (`Station.nearest_hull`), wherever the pilot reads its distance: the radar's mark, the
+  reference line, the target's box and screen, the menu's ring, list, order and preview, an objective and a waypoint on it
+  (`TargetInfo.near_point`, `Targetable.near_point_of`). The closing speed is toward that point. Its bays are places of their own, and
+  docking, traffic, the reference's pick and the sensors' reach go by the points they always did.
 - **A station on the radar is its hull.** Babylon 5 is 20 km long, so a mark on its middle says nothing of how far off its skin is.
   - Its contact stands on the point of the hull nearest to the ship (`ScsRadarHull.nearest`, `RadarContacts.BY_HULL`), no larger than a
     ship's mark. Its range is the range to the skin.
@@ -49,5 +53,5 @@ native/src/stealth.rs              who hears an enemy warship, and from how near
   shows no ON or OFF for them. A capital's beams go on and off as before ([§22.18](../capital-ships/flown-capital.md)).
 
 **Tests.** `test_ship_life` (the rule, the words), `test_capital_subsystem_targeting` (an Omega's reactor), `test_hud_text_overlap`; Rust
-`radar_outline::tests`, `radar_kernel::tests`, `test_station_radar` (the real station from 20 km to 0.5); Rust `stealth::tests`,
+`radar_outline::tests`, `radar_kernel::tests`, `test_station_radar` (the real station from 20 km to 0.5, every distance to it); Rust `stealth::tests`,
 `test_quiet_capitals`; `test_beam_reach`, `test_flown_weapons`, `test_hud_layout` (the diamond); `test_lance_fire`, `test_vorlon_trigger`.

@@ -178,7 +178,7 @@ anchor is the reference, it is zero and every result is bit-identical to before 
   plane of the ship's motion, `sqrt(pull r)` from the zone rule, falling with the ship's own pull so the brake's feed-forward cancels:
   holding the brake settles the ship into that circle, and holding it far from any place is an orbit, not a stop against the
   planet. Console `reference [auto|<id>]`, provider `reference`.
-- **HUD** (`HudLayout.relative_velocity`): `REF <name>  <range>  <closing>`; the speed, the velocity marker, the drift sphere and
+- **HUD** (`HudLayout.relative_velocity`): `REF <name>  <range>  <closing>` (a station's range is to its nearest hull); the speed, the velocity marker, the drift sphere and
   the angles read against the reference; `ALT <km>` on a line under it while a body is the reference or the ship is within
   `settings.hud_altitude_radii` (1.0) radii of its surface. `Main.reference_point()` is the reference's universe position.
 - **Brains** get their snapshot (`snapshot_into`) with the World's rest taken off every local velocity (bodies, tier rows, missiles,

@@ -216,7 +216,8 @@ static func compute_readout(target: TargetInfo, ship_pos: Vector3, ship_vel: Vec
 	out.damage_zones = target.damage_zones
 	out.role = target.role
 	out.disabled = target.disabled
-	var d: PackedFloat64Array = _offset64(ship_pos, target.position)
+	var near: Vector3 = target.near_point(ship_pos)
+	var d: PackedFloat64Array = _offset64(ship_pos, near)
 	var r: float = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
 	out.range_m = r
 	if r > 0.0:
@@ -224,7 +225,8 @@ static func compute_readout(target: TargetInfo, ship_pos: Vector3, ship_vel: Vec
 		var vy: float = float(target.velocity.y) - float(ship_vel.y)
 		var vz: float = float(target.velocity.z) - float(ship_vel.z)
 		out.closing_mps = -(vx * d[0] + vy * d[1] + vz * d[2]) / r
-		out.angle_off_deg = rad_to_deg(angle_between(forward, d)) if not forward.is_zero_approx() else 0.0
+		var to_middle: PackedFloat64Array = d if near == target.position else _offset64(ship_pos, target.position)
+		out.angle_off_deg = rad_to_deg(angle_between(forward, to_middle)) if not forward.is_zero_approx() else 0.0
 	return out
 
 

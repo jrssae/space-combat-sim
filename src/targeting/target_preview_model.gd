@@ -132,8 +132,7 @@ static func objective(entry: Dictionary, own_position: Vector3, asset_id: String
 	out.title_color = TargetCategories.COLORS[TargetCategories.Category.OBJECTIVES]
 	out.subtitle = OBJECTIVE_SUBTITLE
 	out.hull_id = asset_id
-	var at: Vector3 = entry.get("position", own_position)
-	out._fill({"text": str(entry.get("text", "")), "range": TargetingSystem.range_between(own_position, at)})
+	out._fill({"text": str(entry.get("text", "")), "range": TargetMenu.objective_range(entry, own_position)})
 	return out
 
 

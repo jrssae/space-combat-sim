@@ -33,6 +33,9 @@ var role: int = 0
 var interaction_kind: StringName = &""
 ## A station (`Targetable.station`): the radar draws it as a rectangle.
 var station: bool = false
+## Gives the point of its hull nearest to a point (both World): a station's (`Station.nearest_hull`), whose middle is kilometers inside
+## it. Unset for everything else, whose distance is to `position`.
+var skin: Callable = Callable()
 ## A civilian ship that cannot move (`StoppedShips.cannot_move`).
 var disabled: bool = false
 
@@ -51,6 +54,16 @@ func _init(p_id: int = 0, p_display_name: String = "", p_faction: StringName = &
 	velocity = p_velocity
 	hull_fraction = p_hull_fraction
 	bounding_radius = p_bounding_radius
+
+
+## Where the distance from `from` to it is counted to.
+func near_point(from: Vector3) -> Vector3:
+	return skin.call(from) if skin.is_valid() else position
+
+
+## The distance the pilot reads, m.
+func range_from(from: Vector3) -> float:
+	return TargetingSystem.range_between(from, near_point(from))
 
 
 func _to_string() -> String:

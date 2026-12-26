@@ -316,6 +316,11 @@ func radar_places() -> Array[Transform3D]:
 	return [global_transform, drum_body.global_transform]
 
 
+## The point of its hull nearest to `from` (both World): where the player's instruments count the distance to it from.
+func nearest_hull(from: Vector3) -> Vector3:
+	return surfaces.radar_hull.nearest(radar_places(), from) if surfaces != null and surfaces.radar_hull != null else global_position
+
+
 ## A point given in `body`'s frame (`drum` or `frame`, as the hardpoints name them), in the World now.
 func to_world(point: Vector3, body: String) -> Vector3:
 	return global_transform * StationHardpoints.to_station(point, body, drum_origin, drum_angle)

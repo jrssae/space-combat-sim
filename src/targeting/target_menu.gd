@@ -218,8 +218,13 @@ func _objectives_by_range() -> Array[Dictionary]:
 	var out: Array[Dictionary] = _objectives.duplicate()
 	var own: Vector3 = _own_position
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return TargetingSystem.range_between(own, a.get("position", own)) < TargetingSystem.range_between(own, b.get("position", own)))
+		return objective_range(a, own) < objective_range(b, own))
 	return out
+
+
+## How far `objective`'s ship or place is: to its `near` point where it has one (a station's hull), else to its `position`.
+static func objective_range(objective: Dictionary, own: Vector3) -> float:
+	return TargetingSystem.range_between(own, objective.get("near", objective.get("position", own)))
 
 
 # A ship with subsystems opens its kinds ring instead of being targeted at once: "whole ship" first, then each kind it has
@@ -279,7 +284,7 @@ func _contact_entry(info: TargetInfo, c: TargetCategories.Category, color: Color
 	# A nav buoy is a waypoint; a navigation target that offers an interaction (a bay, the gate) is targeted, so X can act on it.
 	var waypoint: bool = c == TargetCategories.Category.NAVIGATION and info.interaction_kind == &""
 	var action: StringName = ACTION_WAYPOINT if waypoint else ACTION_TARGET
-	return {"label": label, "sub": range_text(TargetingSystem.range_between(_own_position, info.position)), "color": color,
+	return {"label": label, "sub": range_text(info.range_from(_own_position)), "color": color,
 			"source": info, "payload": {"action": action, "id": info.id, "label": label, "point": null}}
 
 
@@ -287,8 +292,7 @@ func _objective_entry(objective: Dictionary, color: Color) -> Dictionary:
 	var text: String = str(objective.get("text", "")).to_upper()
 	var label: String = str(objective.get("label", "")).to_upper()
 	var short: String = text if text.length() <= OBJECTIVE_LABEL_CHARS else text.left(OBJECTIVE_LABEL_CHARS - 1).strip_edges() + "…"
-	var at: Vector3 = objective.get("position", _own_position)
-	return {"label": short, "sub": "%s  %s" % [label, range_text(TargetingSystem.range_between(_own_position, at))],
+	return {"label": short, "sub": "%s  %s" % [label, range_text(objective_range(objective, _own_position))],
 			"detail": text, "color": color, "source": objective,
 			"payload": {"action": ACTION_WAYPOINT, "id": int(objective.get("target_id", 0)), "label": label,
 					"point": objective.get("point")}}

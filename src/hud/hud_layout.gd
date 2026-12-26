@@ -342,7 +342,7 @@ static func _waypoint(input: HudInput, f: HudFrame) -> void:
 		return
 	f.waypoint_present = true
 	f.waypoint_label = input.waypoint_label
-	f.waypoint_range_m = input.own_position.distance_to(input.waypoint_position)
+	f.waypoint_range_m = input.own_position.distance_to(input.waypoint_near if input.waypoint_near.is_finite() else input.waypoint_position)
 	var shown: Dictionary = project(input, input.waypoint_position)
 	if bool(shown["in_front"]) and on_screen(input, shown["pos"]):
 		f.waypoint_on_screen = true

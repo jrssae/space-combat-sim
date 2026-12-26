@@ -208,6 +208,7 @@ func fill_hud_input(input: HudInput) -> void:
 		input.waypoint_position = at as Vector3
 		input.waypoint_label = String(waypoint.pick["label"])
 		input.waypoint_id = int(waypoint.pick["target_id"])
+		input.waypoint_near = Targetable.near_point_of(input.waypoint_id, input.own_position, input.waypoint_position)
 	elif not waypoint.shows_script():
 		input.has_waypoint = false
 		input.waypoint_id = 0
@@ -334,7 +335,9 @@ func _objectives() -> Array[Dictionary]:
 		for actor: String in subject["actors"] as PackedStringArray:
 			var at: Variant = runner.stage.local_position(actor)
 			if at != null:
-				entry.merge({"label": actor, "target_id": runner.stage.target_id(actor), "point": null, "position": at})
+				var id: int = runner.stage.target_id(actor)
+				entry.merge({"label": actor, "target_id": id, "point": null, "position": at,
+						"near": Targetable.near_point_of(id, services.ship.global_position, at)})
 				break
 		if not entry.has("label") and subject["point"] != null:
 			var point: UniversePos = subject["point"]

@@ -132,6 +132,8 @@ var interact_progress: float = 0.0
 var has_waypoint: bool = false
 var waypoint_position: Vector3 = Vector3.ZERO
 var waypoint_label: String = ""
+## Where the distance to the waypoint is counted to: a station's nearest hull (`Targetable.near_point_of`); `INF` for the waypoint itself.
+var waypoint_near: Vector3 = Vector3.INF
 ## The radar contact the waypoint sits on (a beacon's or an actor's `Targetable` id; 0 for a bare place): its radar entry is
 ## highlighted (M5-T25).
 var waypoint_id: int = 0
