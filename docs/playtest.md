@@ -311,6 +311,66 @@ The AppImage (M9-T18) is made from the same export: `scripts/build_appimage.sh` 
 `/tmp`) once and reuses it; delete that `appimage_extracted_*` folder afterwards. `scripts/distro_smoke.sh <box|host> --appimage`
 runs it in the distroboxes and on the host (results in `docs/research-notes.md`).
 
+## M10 acceptance checklist (M10-T48)
+
+Seven sittings, about two and a half hours. Say what looks or feels wrong; what you do not mention counts as right. The older M10 sections below go
+deeper; you need one only when a check here looks wrong. Set `set settings.texture_detail high` once. A line marked *later* waits for
+work that is not merged yet.
+
+**1. Past every ship (Test scenarios, Ship line-up; 25 minutes)**
+
+1. Fly along each row, close. Each ship stands at its beacon. <!-- place: T240 -->
+2. Fly off to 15 km and come back, looking at the Omega, the Asimov liner and the Drakh carrier: no jump in shape, no sparkle or white light at the
+   seams. *Later: the seams.* <!-- place: T238 -->
+3. Omega, Nova, Warlock from their dark side: the lamps light the names. *Later.* <!-- place: T239 -->
+4. The ships whose last look you have not seen in play: the Hyperion in shade, the worn mining transport, the raider fighter's softer patches,
+   the Thunderbolt, the Vorlon transport and heavy cruiser, the Shadow scout.
+
+**2. Babylon 5 and the gate (Free flight, Starfury; 25 minutes)**
+
+5. Launch, then look back: the bay doors do not flicker. The notice counts down to your controls. *Later: the notice.* <!-- place: T244 -->
+6. The radar: friends blue circles, enemies red diamonds, others amber, the station a rectangle that grows as you come near.
+7. Hold the target button and step through the menus with the stick and with the wheel. It wraps round and never sticks.
+8. Jump through the gate and back. You go through the middle, come out fast and slow down by yourself; the pictures of the jump look right.
+   *Later: the middle and the speed.* <!-- place: T241 -->
+9. Dock and launch again. Traffic waits its turn, nobody rams, shuttles come and go. *Later: the convoy.* <!-- place: T245 -->
+10. Test scenarios, Liner docking: a shuttle docks with the liner.
+
+**3. A big battle from a fighter (Fleet sandbox, 8 km; 25 minutes)**
+
+11. EarthForce line against the renegades, you in a Thunderbolt: beams, interceptors and turrets read well near and far. Fire the six missiles.
+12. Pick a warship, hold the target button, pick its engines, then its reactor. The marker sits on them and your shots tell.
+13. Stay until one breaks up: stages, blasts, pieces with thick torn edges. Keep off: the blast kills a fighter within 2 km. Another drifts dark instead.
+14. EarthForce picket as the enemy: the minefield is announced, and it hurts.
+15. Watch a beaten Omega on either side: it turns away, runs, calls its fighters home, opens its own jump point and leaves with them.
+
+**4. The old and the strange (Fleet sandbox; 20 minutes)**
+
+16. Against the Minbari guard: `NO LOCK` until you are close or a friend has the lock.
+17. Against the Shadow vessel: its beam cuts; it drifts for 8 seconds when it loses a part; left alone it heals; beaten it runs and fades away;
+    destroyed it leaves no wreck.
+18. `encounters force capital black_ship` in free flight: White Stars fight it, and the fight reads well.
+
+**5. Flying the big ones (Free flight, Ship; 40 minutes)** <!-- place: T242, T243, T244 -->
+
+19. Omega: turn, stop, fire each weapon mode. Comms menu, Your ship: turret orders, launch and recall a wing, open your own jump point, fly through.
+    *Later: turning by size.*
+20. Victory: the big gun, then a minute without power. White Star: hold its beam on a target.
+21. Vorchan and G'Quan: lay mines. *Later: the G'Quan drops them astern.*
+22. Battlecrab: hold and swing the beam; shoot into an enemy's jump point with the collapser mode.
+23. Vorlon heavy cruiser: a tap fires, a hold shields.
+24. The camera sits right on each. *Later: one rule for all sizes.*
+
+**6. Free flight, just playing (20 minutes)**
+
+25. Leave everything on. A warship comes by after 4 to 6 minutes, by itself, and leaves by itself. *Later: six new encounters.* <!-- place: T245 -->
+26. Watch a raid on a freighter: raiders shoot at those who shoot at them, then at the engines, and steal instead of destroying. *Later.* <!-- place: T237 -->
+
+**7. Sounds and balance, when they are ready**
+
+27. *Later:* the big ships' sounds: beams, missiles, launch, bay doors, break-up, engines (M10-T44, M10-T156).
+28. *Later:* the fights of your table of ship strengths, watched in the Fleet sandbox (M10-T90).
+
 ## Play-testing capital subsystems on the HUD (M10-T18)
 
 - [ ] **(H) Subsystems in the target menu:** `capital spawn ea_omega 800`, hold the target button, open its ring and pick the Omega:
