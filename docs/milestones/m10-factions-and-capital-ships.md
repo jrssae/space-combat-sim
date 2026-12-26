@@ -330,6 +330,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T271](m10/T271.md) | A | Cargo weighs something | T257, T261 | Opus | not started |
 | [T272](m10/T272.md) | A | Shoot at a ship, and it and its allies remember it | T245 | Opus | not started |
 | [T273](m10/T273.md) | A | A section with all main guns holds more | T90 | Opus | not started |
+| [T274](m10/T274.md) | A | Wireframes of collars and docking bays in the target menus | T262, T264 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
