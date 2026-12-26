@@ -76,8 +76,6 @@ pub const DIRECT_COS: f32 = 0.5;
 pub const GATE_COS: f32 = 0.87;
 pub const FRONT_COS: f32 = 0.8;
 pub const HOLD_NEAR_M: f32 = 45.0;
-/// On its way round it may cut in to this share of the shell's radius.
-pub const ROUND_SHARE: f32 = 0.8;
 /// It passes the point in front of its place as if it could still take this far to stop, m.
 pub const TURN_IN_M: f64 = 60.0;
 /// A bay's lift takes this long to rise or sink its whole travel, s.
@@ -627,14 +625,6 @@ pub fn step_row(row: &mut Row, carrier: &Carrier, position: Vector3, velocity: V
                 (true, Some(_)) => return_speed(to_goal, gentle).min(HOLD_SETTLE_PER_S * to_goal),
             };
             let offset = sub(position, carrier.position);
-            // The way round leads in toward the hull too: no faster than it can still stop at with all it has, short of it.
-            let inward = -f64::from(dot(normalized(to_aim), normalized(offset)));
-            let speed = if last_leg || inward <= 0.0 {
-                speed
-            } else {
-                let room = f64::from(length(offset) - ROUND_SHARE * shell_m);
-                speed.min(return_speed(room.max(0.0), brake).max(STAND_OFF_MPS) / inward)
-            };
             let frame_velocity = add(carrier.velocity, cross(carrier.spin, offset));
             let relative = f64::from(length(sub(velocity, frame_velocity)));
             let closing = if last_leg && row.bay && row.hold.is_none() {
