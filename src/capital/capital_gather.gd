@@ -101,10 +101,10 @@ func _means_to_fire(state: StringName) -> bool:
 	return false
 
 
-# The tips of the prongs that still stand, none on a ship without power.
+# The tips of the prongs that still stand, none on a ship without power or one that waits inside its jump point.
 func _tips() -> PackedVector3Array:
 	var out := PackedVector3Array()
-	if _ship.damageable.hull.destroyed or not _ship.damage.has_power():
+	if _ship.damageable.hull.destroyed or not _ship.damage.has_power() or VortexCover.hides(_ship):
 		return out
 	for i: int in _ship.beam_focus.names.size():
 		var section: CapitalSection = _ship.damage.sections.get(_ship.beam_focus.sections[i])

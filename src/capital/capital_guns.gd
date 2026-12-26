@@ -186,7 +186,7 @@ func refresh(ship: CapitalShip) -> void:
 	if not is_instance_valid(ship) or not _ships.has(ship):
 		return
 	var rate: float = ship.damage.fire_rate()
-	var alive: bool = not ship.damageable.hull.destroyed and not _stunned.has(ship)
+	var alive: bool = not ship.damageable.hull.destroyed and not _stunned.has(ship) and not VortexCover.hides(ship)
 	for k: int in _owners.size():
 		if _owners[k] == ship:
 			var held: bool = _intercepts_held.has(ship) if is_interceptor(k) else _held.has(ship)

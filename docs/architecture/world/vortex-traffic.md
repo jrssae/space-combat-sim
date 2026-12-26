@@ -41,6 +41,9 @@ Part of [World and long-term architecture](../world.md): §19.14 to §19.16. The
   there with the velocity its spawn asked for. A hull that jumps in reverse (`jump_facing.reverse`) comes out stern first, and bow first into a fight (Q228,
   `ArrivalFacing`): an enemy that can fight within 20 km, or a fleet or a comeback that comes to a fight. A departing ship flies on down the axis, shrinking, and flashes and vanishes when its
   nose touches the base. The vortex is held open for each passage; a gate closes after its last ship is through.
+- **Not there yet** (`VortexCover`). Until its vortex lets it out of the ring, an arriving ship is out of play for everybody: sheltered in the core as a ship inside a station is (no radar, aim,
+  hit or ram), no target to select, and it fires nothing, raises no beam and launches no craft itself, a pilot's trigger held down included. So it is for every ship, near and in the low-attention
+  tier, by a point or a gate, one of a fleet that waits its turn too. An arrival too small on screen to fly its passage stands at its place, covered the same way until it would have come out.
 - **Scale law** (`VortexTransit.scale_at`). The ship keeps its share of the funnel's width as it narrows, at most `MARGIN` (0.8) of it
   and never above 1; every ship reaches the ring's share of the mouth (0.24) at the base, and one too big for that shrinks further.
   The size used is the radius across the line of flight. In a ship-made point the funnel keeps T19's depth and the passage takes

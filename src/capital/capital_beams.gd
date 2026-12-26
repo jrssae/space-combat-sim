@@ -209,7 +209,8 @@ func refresh(ship: CapitalShip) -> void:
 	if not is_instance_valid(ship) or not _ships.has(ship):
 		return
 	var rate: float = ship.damage.fire_rate()
-	var alive: bool = not ship.damageable.hull.destroyed and not _held.has(ship) and not _stunned.has(ship)
+	var alive: bool = not ship.damageable.hull.destroyed and not _held.has(ship) and not _stunned.has(ship) \
+			and not VortexCover.hides(ship)
 	for k: int in _owners.size():
 		if _owners[k] == ship:
 			_rows.set_works(k, alive and ship.mount_works(str(_mounts[k]["name"])), rate)

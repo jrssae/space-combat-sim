@@ -125,6 +125,8 @@ func _swap(type: StringName) -> void:
 	var lights: bool = old_ship.running_lights
 	_player_target = old_ship.targeting.selected_id()
 	_hunters = _hunters_of(old.targetable.get_instance_id())
+	# A jump point of the old hull's may still fold round it: its close leaves the new one alone too.
+	var points: Array[Node] = get_tree().get_nodes_in_group(JumpVortex.GROUP).filter(func(p: JumpVortex) -> bool: return p.spares(_hull(old_ship)))
 	# The old hull leaves first, so its console providers and its row in the flight batch are free for the new one.
 	services.audio.unwatch_ship(old)
 	old_ship.get_parent().remove_child(old_ship)
@@ -133,6 +135,8 @@ func _swap(type: StringName) -> void:
 	world.spawn(next.ship, world.to_universe(pose.origin), pose.basis)
 	next.ship.linear_velocity = velocity
 	next.ship.angular_velocity = spin
+	for point: JumpVortex in points:
+		point.let_off(_hull(next.ship))
 	next.ship.assist_on = assist
 	next.ship.running_lights = lights
 	services.adopt_player(next, type)
@@ -141,6 +145,11 @@ func _swap(type: StringName) -> void:
 	var capital := next.ship as FlownCapital
 	if capital != null and not capital.has_room():
 		services.docking.place_player_outside()  # the station is where its hull would be: it starts off the docking sphere
+
+
+# The body in space of a ship the player flies: the capital, where there is one.
+static func _hull(ship: Ship) -> Node:
+	return (ship as FlownCapital).capital if ship is FlownCapital else ship
 
 
 # Everything that holds the player's ship turns to the new one.

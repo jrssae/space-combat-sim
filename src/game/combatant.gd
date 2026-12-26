@@ -35,8 +35,10 @@ var home_assigned: bool = false
 
 
 ## One tick of pilot input, for the player (from `InputAdapter`) and for an AI ship (from its brain) alike: the flight
-## command and the combat command go to the ship, the combat command also to the cannon.
+## command and the combat command go to the ship, the combat command also to the cannon. While it waits inside a jump point no trigger works.
 func apply_commands(flight: FlightCommand, combat: CombatCommand) -> void:
+	if VortexCover.hides(ship):
+		combat = CombatCommand.new()
 	ship.set_flight_command(flight)
 	ship.set_combat_command(combat)
 	cannon.set_combat_command(missiles.take(combat, cannon) if missiles != null else combat)

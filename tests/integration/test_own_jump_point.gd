@@ -350,6 +350,25 @@ func test_the_autopilot_has_every_opener_through_in_time() -> void:
 	assert_gte(tried, 6, "the hulls are generated (scripts/gen_assets.sh)")
 
 
+# The point that spared the old hull folds behind the change of ship, and its opener is gone by then.
+func test_a_ship_changed_at_a_missed_point_lives_through_its_close_and_opens_the_next() -> void:
+	await _start(&"vorlon_destroyer")
+	_open_and_stay()
+	await _fly(8.0, func() -> bool: return false)
+	var point: JumpVortex = jump.point
+	main.ship.reset_to(Transform3D(main.ship.global_basis, point.true_frame() * Vector3(0.0, 0.0, -0.25 * cap.length_m())))
+	assert_true(_exec("shipcmd jump close").ok)
+	assert_true(point.is_active(), "it still folds")
+	assert_eq(main.ship_swap.swap_to(&"vorlon_heavy_cruiser"), "")
+	DebugConsole.flags.invulnerable = false
+	await _fly(20.0, func() -> bool: return not point.is_active())
+	assert_eq([point.is_active(), point.close_kills, main.player_alive], [false, 0, true])
+	main.own_ship.flown().jump_drive.charge()
+	assert_true(_exec("shipcmd jump open").ok, main._build_hud_input().ack_line)
+	assert_eq(jump.stage, Stage.GOING)
+	assert_push_error_count(0)
+
+
 # Opens `own`'s point while it `moves`, and flies in; whether it was at the mouth in time.
 func _through_from(own: CapitalShip, moves: String) -> bool:
 	DebugConsole.flags.invulnerable = true

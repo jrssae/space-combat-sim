@@ -4,7 +4,7 @@ extends Node3D
 ## Whoever opens a vortex or brings a ship to it (a gate, a jump point, a mission, the encounters, the battle's arrivals, the
 ## player's jump) hands the ship over here; the rules are `VortexTransit`'s and the scaling `TransitScale`'s.
 ##
-## Arriving (`begin_arrival`): the ship waits on the funnel's base, as good as gone, through its vortex's opening flash (a gate's vortex is already open), then
+## Arriving (`begin_arrival`): the ship waits on the funnel's base, not there yet for anybody (`VortexCover`), through its vortex's opening flash, then
 ## comes out at the black ring in a white flash of its own, shrunk to the ring, and flies straight out to its place in the mouth at its speed through the
 ## funnel, growing back to its whole size by the mouth. It then leaves with the velocity its spawn asked for. Departing (`begin_departure`, from the moment it
 ## crosses the mouth): it flies on down the axis, shrinking, and when its nose touches the base it vanishes in a white flash and its opener is told. In between
@@ -43,6 +43,7 @@ var step_us: int = 0
 var worst_step_us: int = 0
 
 var _passages: Array[VortexPassage] = []
+var _unseen: Array[VortexPassage] = []  # arrivals placed at once, too small on screen, whose vortex lets nobody out yet
 var _leaving: Array[VortexPassage] = []  # arrivals whose stern is still in the funnel, their passage over
 var _steps_left: int = 0  # this tick's shape rebuilds still allowed
 var _by_body: Dictionary = {}  # body -> VortexPassage
@@ -96,6 +97,8 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	DebugConsole.registry.unregister_owner(self)
+	for p: VortexPassage in _passages + _unseen:
+		VortexCover.show(p.body_id)
 	if _flash_instance.is_valid():
 		RenderingServer.free_rid(_flash_instance)
 	if _flash_multimesh.is_valid():
@@ -106,7 +109,7 @@ func _exit_tree() -> void:
 
 ## Brings `body` out of `vortex`: it starts at the ring now, shrunk, and flies out to where it was placed (`exit_position`, World),
 ## leaving the funnel with `exit_velocity` (World-local, the frame's rest included). A ship too small on screen to see stays at its
-## place unless `always` (the player's own). `after_s`: it waits in hyperspace that much longer, for those before it. `fighting`: it comes
+## place, not there yet for anybody until it is due, unless `always` (the player's own). `after_s`: it waits in hyperspace that much longer, for those before it. `fighting`: it comes
 ## to attack, which a ship that jumps tail first does bow first (`ArrivalFacing`). False when it cannot (no such vortex).
 func begin_arrival(body: RigidBody3D, vortex: JumpVortex, exit_position: Vector3, exit_velocity: Vector3,
 		always: bool = false, burst_s: float = 0.0, after_s: float = 0.0, fighting: bool = false) -> bool:
@@ -121,6 +124,13 @@ func begin_arrival(body: RigidBody3D, vortex: JumpVortex, exit_position: Vector3
 		# Too small on screen to see it shrink: it stays at its place, and only the ring's flash shows.
 		flash(vortex, frame * VortexTransit.arrival_start(vortex.fit, Vector2(local.x, local.y)))
 		arrivals_unseen += 1
+		var early := VortexPassage.new()
+		early.body = body
+		early.vortex = vortex
+		if not _due(early):
+			early.take_hold(true)
+			_unseen.append(early)
+			_sync_processing()
 		return true
 	var p: VortexPassage = _start(body, vortex, VortexPassage.Kind.ARRIVAL)
 	p.lateral = VortexTransit.clamp_lateral(vortex.fit, Vector2(local.x, local.y), p.lateral_radius_m if vortex.own_point else 0.0)
@@ -132,6 +142,7 @@ func begin_arrival(body: RigidBody3D, vortex: JumpVortex, exit_position: Vector3
 	if _due(p):
 		_emerge(p, frame)
 	else:
+		VortexCover.hide(body)
 		_hold(p, frame)
 	arrivals_begun += 1
 	return true
@@ -169,6 +180,11 @@ func cancel(body: Node) -> void:
 	var p: VortexPassage = _by_body.get(body)
 	if p != null:
 		_end(p)
+	for early: VortexPassage in _unseen:
+		if early.body == body:
+			early.let_go()
+			_unseen.erase(early)
+			return
 
 
 ## Ends `body`'s departure now (its opener changed its mind), leaving an arrival under way alone.
@@ -265,6 +281,10 @@ func _physics_process(delta: float) -> void:
 	for i: int in range(_passages.size() - 1, -1, -1):
 		if i < _passages.size():
 			_step(_passages[i], delta)
+	for i: int in range(_unseen.size() - 1, -1, -1):
+		if _unseen[i].is_over() or _due(_unseen[i]):
+			_unseen[i].let_go()
+			_unseen.remove_at(i)
 	_step_leaving(delta)
 	_step_flashes(delta)
 	_sync_processing()
@@ -275,8 +295,7 @@ func _physics_process(delta: float) -> void:
 # One tick of one passage.
 func _step(p: VortexPassage, delta: float) -> void:
 	var body: RigidBody3D = p.body
-	if not is_instance_valid(body) or not body.is_inside_tree() or not body.is_visible_in_tree() \
-			or not is_instance_valid(p.vortex) or _destroyed(body):
+	if p.is_over():
 		_end(p)  # gone back to its pool, destroyed or parked: whole again for its next life
 		return
 	p.age_s += delta
@@ -351,19 +370,10 @@ func _start(body: RigidBody3D, vortex: JumpVortex, kind: VortexPassage.Kind) -> 
 	else:
 		p.lateral_radius_m = 10.0
 		p.bounding_radius_m = 10.0
-	if &"tier_exempt" in body:  # a pooled ship or a capital
-		p.tier_exempt_was = bool(body.get(&"tier_exempt"))
-		body.set(&"tier_exempt", true)
 	if body is CapitalShip:
 		p.hull = VortexHull.of_capital(body as CapitalShip, vortex.fit)
 		p.closes_in = vortex.limit_s < INF and body != vortex.opener
-	for child: Node in body.get_children():
-		if child is AiPilotDriver and (child as AiPilotDriver).brain != null:
-			p.driver = child as AiPilotDriver
-	if p.driver != null:
-		p.driver.in_passage = true
-		if p.driver.combatant != null:
-			p.driver.combatant.apply_commands(FlightCommand.new(), CombatCommand.new())
+	p.take_hold(false)
 	for other: VortexPassage in _passages:
 		if other.vortex == vortex and is_instance_valid(other.body):
 			body.add_collision_exception_with(other.body)
@@ -409,6 +419,7 @@ func _emerge(p: VortexPassage, frame: Transform3D) -> void:
 			else VortexTransit.transit_speed(out.length(), p.exit_velocity_rel.length())
 	p.limit_s = p.age_s + STALL_FACTOR * out.length() / maxf(p.speed_mps, 1.0)
 	p.emerged = true
+	VortexCover.show(p.body_id)
 	var at: Vector3 = frame * start
 	var body: RigidBody3D = p.body
 	p.stern_first = ArrivalFacing.turn(body, frame, p.fighting)
@@ -465,10 +476,7 @@ func _end(p: VortexPassage) -> void:
 			if theirs != null:
 				theirs.exempt.erase(body)
 	p.exempt.clear()
-	if body != null and &"tier_exempt" in body:
-		body.set(&"tier_exempt", p.tier_exempt_was)
-	if p.driver != null and is_instance_valid(p.driver):
-		p.driver.in_passage = false
+	p.let_go()
 
 
 func _step_flashes(delta: float) -> void:
@@ -567,14 +575,9 @@ func _rest() -> Vector3:
 	return _world.rest_velocity() if _world != null and is_instance_valid(_world) else Vector3.ZERO
 
 
-static func _destroyed(body: Node) -> bool:
-	var damageable: Damageable = Damageable.of(body)
-	return damageable != null and damageable.hull != null and damageable.hull.destroyed
-
-
 # Ticks only while a ship is in a funnel or a flash shows.
 func _sync_processing() -> void:
-	set_physics_process(not _passages.is_empty() or not _leaving.is_empty() or not _flash_age.is_empty())
+	set_physics_process(not _passages.is_empty() or not _unseen.is_empty() or not _leaving.is_empty() or not _flash_age.is_empty())
 
 
 func _register_console() -> void:

@@ -83,7 +83,7 @@ func leave(ship: CapitalShip) -> void:
 func refresh(ship: CapitalShip) -> void:
 	if not is_instance_valid(ship) or not _layers.has(ship) or _field == null or _field.rows == null:
 		return
-	var alive: bool = not ship.damageable.hull.destroyed and not ship.in_shock
+	var alive: bool = not ship.damageable.hull.destroyed and not ship.in_shock and not VortexCover.hides(ship)
 	for layer: Dictionary in _layers[ship]:
 		_field.rows.set_layer_works(int(layer["index"]), alive and ship.mount_works(str(layer["name"])))
 

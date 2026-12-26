@@ -43,6 +43,7 @@ var driver: AiPilotDriver = null
 var capability: ShipCapability = null
 var age_s: float = 0.0
 var tier_exempt_was: bool = false
+var body_id: int = 0
 ## Bodies of the same funnel this one does not collide with while both pass.
 var exempt: Array[RigidBody3D] = []
 
@@ -51,3 +52,37 @@ var exempt: Array[RigidBody3D] = []
 ## a big hull going in is as large as fits where the tick takes it, for the funnel narrows on the way.
 func drawn_at(local: Vector3, delta: float) -> Vector3:
 	return local + Vector3(0.0, 0.0, speed_mps * delta) if hull != null and kind == Kind.DEPARTURE else local
+
+
+## Takes its ship over until `let_go`: out of the low-attention tier's reach, an AI pilot's hands off it. `waits`: it is not there yet for
+## anybody (`VortexCover`), until it comes out of the ring.
+func take_hold(waits: bool) -> void:
+	body_id = body.get_instance_id()
+	if &"tier_exempt" in body:  # a pooled ship or a capital
+		tier_exempt_was = bool(body.get(&"tier_exempt"))
+		body.set(&"tier_exempt", true)
+	for child: Node in body.get_children():
+		if child is AiPilotDriver and (child as AiPilotDriver).brain != null:
+			driver = child as AiPilotDriver
+	if driver != null:
+		driver.in_passage = true
+		if driver.combatant != null:
+			driver.combatant.apply_commands(FlightCommand.new(), CombatCommand.new())
+	if waits:
+		VortexCover.hide(body)
+
+
+func let_go() -> void:
+	VortexCover.show(body_id)
+	if is_instance_valid(body) and &"tier_exempt" in body:
+		body.set(&"tier_exempt", tier_exempt_was)
+	if driver != null and is_instance_valid(driver):
+		driver.in_passage = false
+
+
+## Whether its ship is out of play: gone, back in its pool, parked or destroyed, or its vortex is.
+func is_over() -> bool:
+	if not is_instance_valid(body) or not body.is_inside_tree() or not body.is_visible_in_tree() or not is_instance_valid(vortex):
+		return true
+	var damageable: Damageable = Damageable.of(body)
+	return damageable != null and damageable.hull != null and damageable.hull.destroyed

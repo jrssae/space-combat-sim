@@ -476,7 +476,7 @@ func _acquire(type: StringName, index: int, callsign_wing: int = 0) -> Combatant
 # queue and still works, out of stock with it; it stops at the first it cannot queue. Fighters of a wing carry its number.
 # Returns how many it queued.
 func _ask_launch(types: Array[StringName], label: String, wing: int = -1) -> int:
-	if not has_power() or ShipPool.for_tree(get_tree()) == null:
+	if not has_power() or VortexCover.hides(ship) or ShipPool.for_tree(get_tree()) == null:
 		return 0
 	var waiting: Dictionary = {}  # bay -> launches queued there, this order's too
 	for bay: String in _bays:

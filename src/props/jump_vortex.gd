@@ -381,8 +381,8 @@ func spares(body: Node) -> bool:
 		return false
 	if body == opener or _spared.has(body.get_instance_id()) or _let_off.has(body.get_instance_id()):
 		return true
-	var carrier := opener as CapitalBody
-	return carrier != null and is_instance_valid(carrier) and carrier.pads != null and body is Ship \
+	var carrier: CapitalBody = opener as CapitalBody if is_instance_valid(opener) else null  # its ship may be gone by now
+	return carrier != null and carrier.pads != null and body is Ship \
 			and carrier.pads.is_docked(body as Ship)
 
 

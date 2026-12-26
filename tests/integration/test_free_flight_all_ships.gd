@@ -129,16 +129,18 @@ func _assert_chase_camera_clear(type: StringName, ship: Ship) -> void:
 			ship.bounding_radius()])
 
 
-# A held trigger fires an armed hull's guns; on an unarmed hull it fires nothing (and logs nothing).
+# A held trigger fires an armed hull's guns, a tap those whose hold raises the shield; on an unarmed hull it fires nothing (and logs nothing).
 func _assert_fires_when_armed(type: StringName, ship: Ship) -> void:
 	var armed: bool = ship.spec.weapon != null
 	assert_eq(not ship.get_muzzles().is_empty(), armed, "%s has muzzles exactly when its spec names a gun" % type)
 	var shots: Array[int] = [0]
 	var count := func(_muzzle: int, _at: Vector3) -> void: shots[0] += 1
 	main.cannon.shot_fired.connect(count)
+	var taps: bool = armed and ship.spec.weapon.gathers()
 	main.debug_fire = true
-	await _ticks(30)
+	await _ticks(5 if taps else 30)
 	main.debug_fire = false
+	await _ticks(25 if taps else 0)
 	main.cannon.shot_fired.disconnect(count)
 	if armed:
 		assert_gt(shots[0], 0, "%s fires" % type)
