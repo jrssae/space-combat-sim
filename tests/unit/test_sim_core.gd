@@ -130,7 +130,7 @@ const CAPITAL_GUN_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Bas
 		"use crate::capital_gun_arcs as arcs;", "use crate::crossing_kernels::", "use crate::friend_lane::", "use crate::intercept_kernels::", "use crate::on_trigger::", "use crate::rows::", "use crate::stealth;", "use crate::surface::", "use crate::turret_fold::", "use crate::turret_kernels::", "use crate::v3::", "use crate::weapon_kernels::", "use friends::", "use launchers::", "use locked_ahead::", "use crate::station_target::"]
 ## Their part for the guns locked ahead whose shots cross at the target's range.
 const LOCKED_AHEAD_FILE: String = "res://native/src/capital_gun_kernels/locked_ahead.rs"
-const LOCKED_AHEAD_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::brain_maths::",
+const LOCKED_AHEAD_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use godot::builtin::Vector3;", "use crate::brain_maths::",
 		"use crate::crossing_kernels::", "use crate::friend_lane::", "use crate::rows::", "use crate::turret_kernels::", "use crate::v3::", "use super::{", "use crate::station_target::"]
 ## Their part for the mounts on a pilot's trigger, and what those share with the beams and the mine layers.
 const PILOTED_FILE: String = "res://native/src/capital_gun_kernels/piloted.rs"
