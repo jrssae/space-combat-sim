@@ -110,7 +110,7 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
   anti-capital weapon, Q54; a hull's own `weapon_damage` in place of a weapon's usual damage, its mines' too: the Vorchan II hits
   1.8 times as hard, Q185). Three shapes: a **turret** covers the cone round its base's up down to its lowest elevation (the
   usual 10 deg below the base) and slews at its traverse and elevation rates; a **fixed gun** (traverse under 90 deg:
-  the Nova's 8 fixed pairs, Q71) aims only within its gimbal round its `forward` and holds targets in a
+  the Nova's 4 fixed pairs, Q71) aims only within its gimbal round its `forward` and holds targets in a
   cone 25 deg wider, so the helm can bring one onto its line; a **launcher** covers 120 deg round its cells' axis (its rounds climb
   out and turn; a torpedo tube 45 deg). Interceptor mounts are rows of the same table (§22.8), beams T12's.
 - **Locked ahead, crossing at the target's range (Q196).** Guns or beams that face straight ahead, off the ship's middle line and

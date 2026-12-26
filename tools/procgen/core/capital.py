@@ -15,7 +15,7 @@ belongs to and hands a :class:`CapitalSpec` to :func:`build`, which writes the w
   ``lights``, each naming its section.
 
 Frames: modules are placed in the authored frame (x to starboard, y up, z aft from the bow). The body frame is centred on
-the visible surface's centroid (``manifest.centroid_offset``); a rotating piece's mesh and collision are in its own frame,
+the visible surface's centroid or the spec's own ``origin`` (``manifest.centroid_offset``); a rotating piece's mesh and collision are in its own frame,
 on its pivot. Hardpoints, chunk offsets and section boxes are all in the body frame with the rotating pieces at rest.
 
 Starboard modules (``side`` RIGHT) and sections named ``..._r`` get their port twins here.
@@ -168,6 +168,7 @@ class CapitalSpec:
     far_care: far_mesh.FarCare = far_mesh.FarCare()  # what its far meshes are cut with
     far_levels: tuple[far_levels.FarLevel, ...] = far_levels.STANDARD  # the lighter meshes that stand in for it, nearest first
     mass_off_axis: bool = False  # its mass lies well above or below y = 0: the ship turns about where that is, not about the axis
+    origin: tuple[float, float] | None = None  # the body origin's (y, z), kept through a change of what is visible; None: the visible surface's centroid
 
 
 # --- the section model (pure) ------------------------------------------------------------------------------------------
@@ -462,7 +463,7 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
 
     pieces_in = [cv.Piece(m.part.renamed(m.name, group=m.section), m.solid, m.side, m.fine) for m in originals]
     sampled = cv.sample_pieces(pieces_in, ctx, spacing)
-    offset = cv.centroid(sampled)
+    offset = cv.centroid(sampled) if spec.origin is None else np.array([0.0, *spec.origin])
 
     detail_files, detail = _write_detail(out_dir, spec, ctx.seed, int(ctx.option("detail_px", spec.detail_px)))
     files: list[Path] = list(detail_files)

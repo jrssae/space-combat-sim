@@ -105,7 +105,7 @@ func test_the_omegas_turrets_and_launchers() -> void:
 	assert_eq(crossing, ["pulse_bow_l", "pulse_bow_r"], "the bow pods' own guns, the only ones locked ahead")
 
 
-func test_the_novas_eight_fixed_pulse_cannons_fire_ahead_and_six_swivel() -> void:
+func test_the_novas_four_fixed_pulse_cannons_fire_ahead_and_ten_swivel() -> void:
 	var hp: Dictionary = _hardpoints("ea_nova")
 	if hp.is_empty():
 		pending("the Nova is not generated (scripts/gen_assets.sh)")
@@ -132,9 +132,10 @@ func test_the_novas_eight_fixed_pulse_cannons_fire_ahead_and_six_swivel() -> voi
 		assert_eq(m["half_deg"], 0.0, "no traverse")
 		assert_eq(m["pick_half_deg"], CapitalGunMounts.FIXED_PICK_MARGIN_DEG, "it holds a target the helm is turning onto")
 		ahead += 1 if (m["axis"] as Vector3).is_equal_approx(Vector3.FORWARD) else 0
-	assert_eq(ahead, 8, "every fixed pair faces the bow")
+	assert_eq(ahead, 4, "every fixed pair faces the bow")
 	swivels.sort()
-	assert_eq(swivels, ["pulse_aft_low_l", "pulse_aft_low_r", "pulse_aft_top_l", "pulse_aft_top_r", "pulse_hangar_l", "pulse_hangar_r"])
+	assert_eq(swivels, ["pulse_aft_low_l", "pulse_aft_low_r", "pulse_aft_top_l", "pulse_aft_top_r",
+			"pulse_fore_low_l", "pulse_fore_low_r", "pulse_fore_top_l", "pulse_fore_top_r", "pulse_hangar_l", "pulse_hangar_r"])
 
 
 func test_a_turret_turns_all_the_way_round_and_tilts_below_level() -> void:

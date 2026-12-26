@@ -203,18 +203,18 @@ func test_a_renegade_capital_is_left_alone_until_its_own_shot_gives_it_away() ->
 func test_the_novas_fixed_pulse_cannons_fire_only_along_their_line() -> void:
 	var nova: CapitalShip = _spawn(&"ea_nova", "EAS Nova", Factions.EARTH_ALLIANCE, 3000.0)
 	# A hostile hull lying across the Nova's bow line 3 km ahead, its rotating section on the line: the hub and the arms stand at
-	# every height the fore guns sit (the spine alone does not reach the upper and lower guns' lines).
+	# the height the fixed guns sit.
 	var raider: CapitalShip = _spawn(&"ea_omega", "Raider Omega", Factions.RAIDERS, 6000.0, 250.0, 90.0)
 	if nova == null or raider == null:
 		return
 	raider.damageable.invulnerable = true
 	var on_raider: Array = _log_hits(raider, nova)
 	await wait_physics_frames(2)
-	assert_eq(_guns().mounts_of(nova).size(), 14, "8 fixed and 6 swivel pulse cannons (the other 4 pairs are interceptors)")
+	assert_eq(_guns().mounts_of(nova).size(), 14, "4 fixed and 10 swivel pulse cannons (the other 4 pairs are interceptors)")
 	await _fly(10.0)
 	var shots: Dictionary = _fixed_only(_shots(nova))
 	var fore: PackedStringArray = PackedStringArray(_fired(shots))
-	assert_gte(fore.size(), 6, "the fore guns on the line fire: %s" % [fore])
+	assert_eq(fore.size(), 4, "the fixed guns on the line fire: %s" % [fore])
 	assert_gt(on_raider.size(), 10, "and hit")
 	# Turned 20 deg off the line, the hull is held for the helm but not fired on.
 	raider.global_position = nova.global_position + (nova.global_basis * Vector3(0.0, 0.0, -3000.0)).rotated(nova.global_basis.y, deg_to_rad(20.0))
@@ -229,11 +229,11 @@ func test_the_novas_fixed_pulse_cannons_fire_only_along_their_line() -> void:
 	assert_gt(holding, 0, "the fore guns hold it in their wider cone for the helm")
 
 
-# `shots` without the Nova's swivelling pairs, the hangar block's and the aft ones.
+# `shots` without the Nova's swivelling pairs: the hangar block's, the fore and the aft ones.
 func _fixed_only(shots: Dictionary) -> Dictionary:
 	var out: Dictionary = shots.duplicate()
 	for name: String in shots:
-		if name.begins_with("pulse_hangar") or name.begins_with("pulse_aft"):
+		if name.begins_with("pulse_hangar") or name.begins_with("pulse_fore") or name.begins_with("pulse_aft"):
 			out.erase(name)
 	return out
 

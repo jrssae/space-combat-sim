@@ -3,9 +3,10 @@ model shows no gun, only the empty places: the armour, the flank wings, the twel
 
 Nine places a side, in three kinds:
 
-* **fixed** (the armour, the flank wing, the fore brackets): two guns side by side, part of the hull, firing straight ahead;
-* **swivel** (the mid and the aft brackets): a base on the bracket, and on it a pair that turns through the half circle away from the
-  ship and tilts up to 45 degrees away from the base. The mid pairs are interceptors resting ahead, the aft ones guns resting astern;
+* **fixed** (the armour, the flank wing): two guns side by side, part of the hull, firing straight ahead;
+* **swivel** (the fore, the mid and the aft brackets): a base on the bracket, and on it a pair that turns through the half circle away from the
+  ship and tilts up to 45 degrees away from the base. The fore pairs are guns resting ahead, the mid ones interceptors resting ahead,
+  the aft ones guns resting astern;
 * **hangar** (the hangar block's stubs): two barrels one over the other in an open frame, hinged on two upright pins at its back, that
   turn level through the half circle away from the ship.
 
@@ -99,8 +100,8 @@ AXIS_Y = 2.2  # the flank places' height: the wing's and the stub's middle
 PLACES = (
     Place("pulse_bow_r", "bow", (55.5, AXIS_Y, 228.0), RIGHT, -1.0, FIXED, PULSE, SHORT_MAST_M),
     Place("pulse_wing_r", "spine_fore", (85.7, AXIS_Y, 360.0), RIGHT, -1.0, FIXED, PULSE),
-    Place("pulse_fore_top_r", "spine_fore", (75.5, 54.8, 450.1), UP, -1.0, FIXED, PULSE),
-    Place("pulse_fore_low_r", "spine_fore", (75.5, -54.3, 450.1), DOWN, -1.0, FIXED, PULSE),
+    Place("pulse_fore_top_r", "spine_fore", (75.5, 54.8, 450.1), UP, -1.0, TURNS, SWIVEL),
+    Place("pulse_fore_low_r", "spine_fore", (75.5, -54.3, 450.1), DOWN, -1.0, TURNS, SWIVEL),
     Place("pulse_hangar_r", "hangar", (70.9, AXIS_Y, 613.0), RIGHT, -1.0, HINGED, SWIVEL),
     Place("interceptor_mid_top_r", "spine_mid", (75.5, 54.6, 809.0), UP, -1.0, TURNS, INTERCEPTOR, neighbor="pulse_aft_top_r"),
     Place("interceptor_mid_low_r", "spine_mid", (75.5, -54.3, 809.0), DOWN, -1.0, TURNS, INTERCEPTOR, neighbor="pulse_aft_low_r"),

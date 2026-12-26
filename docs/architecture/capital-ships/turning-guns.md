@@ -50,7 +50,7 @@ src/capital/capital_gun_pair.gd     CapitalGunPair (a CapitalRotor): the model t
   Hyperion a pose a pair a tick. A far hull's own sections still take the hit.
 - **Building a model.** `tools/procgen/parts/capital_gun_rigs.py` writes a rig with its `pair` piece (what tilts) and, for a gun whose
   housing turns but does not tilt, a `carriage` piece in the yaw node's frame.
-- **The Nova** (`tools/procgen/parts/ea_nova_guns.py`): 4 aft swivel pairs, 180 degrees outboard and 0 to 45 of tilt; 4 interceptor
+- **The Nova** (`tools/procgen/parts/ea_nova_guns.py`): 8 swivel pairs on the fore and aft brackets, 180 degrees outboard and 0 to 45 of tilt; 4 interceptor
   pairs, the same but down to 10 below level (`floor_deg`: less ahead and astern), so that two level Novas meet each other's bolts; and
   2 hangar pairs, 180 degrees and level. An interceptor pair cannot meet a shot coming in steeper than its tilt.
 - **Tests.** Rust `capital_gun_arcs::tests`; `capital_gun_kernels::tests::hinged`; GUT `test_ea_hyperion` (the hinge), `test_capital_gun_pairs` (arc, tilt, neighbor, body, fire, wreck),

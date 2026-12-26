@@ -45,7 +45,7 @@ LENGTH_M, HULL_SPAN_M, HULL_HEIGHT_M = 1455.0, 203.8, 432.1  # the source model'
 SPAN_M = 275.4  # over the flank wings' masts
 STARFURIES, MOUTH_M, DEPTH_M = 24, (64.6, 29.5), 141.57
 MIN_IOU = 0.99  # the model's own faces are drawn, so far above the fleet's 0.90
-PAIRS = ("bow", "wing", "fore_top", "fore_low")  # the fixed ones, a side
+PAIRS = ("bow", "wing")  # the fixed ones, a side
 
 _FRESH: list[Future[list[tuple[str, str]]]] = []
 
@@ -120,6 +120,10 @@ class NovaBuildTests(unittest.TestCase):
         self.assertAlmostEqual(dims["span"], SPAN_M, delta=1.0)
         self.assertAlmostEqual(self.authored(self.manifest["aabb_min"])[2], 0.0, delta=0.5, msg="the bow points to -z")
 
+    def test_its_middle_stays_where_the_game_has_it(self) -> None:
+        """Its handling, its guns' places and its fighters' are all told from there."""
+        np.testing.assert_allclose(self.offset, (0.0, *nova.ORIGIN), atol=1e-6)
+
     def test_the_sections_and_the_one_piece(self) -> None:
         self.assertEqual(tuple(s["name"] for s in self.manifest["sections"]), SECTIONS)
         self.assertAlmostEqual(sum(s["hull_share"] for s in self.manifest["sections"]), 1.0, places=9)
@@ -158,7 +162,7 @@ class NovaBuildTests(unittest.TestCase):
             self.assertEqual((w["traverse_deg"], w["elevation_deg"], w["forward"]), (0.0, [0.0, 0.0], [0.0, 0.0, -1.0]), w["name"])
             self.assertNotIn("rig", w)
         self.assertEqual(sorted(n for n, w in self.weapons.items() if w["weapon"] == "ea_pulse_cannon_swivel"),
-                         ["pulse_aft_low_l", "pulse_aft_low_r", "pulse_aft_top_l", "pulse_aft_top_r", "pulse_hangar_l", "pulse_hangar_r"])
+                         sorted([*(f"pulse_{end}_{e}_{s}" for end in ("aft", "fore") for e in ("low", "top") for s in "lr"), "pulse_hangar_l", "pulse_hangar_r"]))
         guards = [w for w in self.weapons.values() if w["kind"] == "interceptor"]
         self.assertEqual(sorted(w["name"] for w in guards), [f"interceptor_mid_{e}_{s}" for e in ("low", "top") for s in "lr"])
         for a in self.weapons:
@@ -179,11 +183,12 @@ class NovaBuildTests(unittest.TestCase):
                 # Each node turns about its own origin, so nothing on it gets further from the pair's middle than this.
                 reach = max(float(np.linalg.norm(m.vertices - np.asarray(node.origin), axis=1).max() + np.linalg.norm(node.origin)) for node in rigs[w["rig"]].nodes for _, m in node.meshes)
                 self.assertGreater(reach, guns.TURN_Z, "the reach takes in the barrels")
-                self.assertGreater(w["position"][2] - reach, hindmost + 50.0, name)
+                # The fore brackets' pairs come nearest: 45 m behind the wing blocks' muzzles.
+                self.assertGreater(w["position"][2] - reach, hindmost + 40.0, name)
 
     def test_the_turning_pairs_say_their_arc_and_their_model(self) -> None:
         turning = {n: w for n, w in self.weapons.items() if "rig" in w}
-        self.assertEqual(len(turning), 10)
+        self.assertEqual(len(turning), 14)
         for name, w in turning.items():
             hinged, guard = "hangar" in name, "interceptor" in name
             self.assertEqual(w["rig"], guns.HANGAR_RIG if hinged else guns.INTERCEPTOR_RIG if guard else guns.SWIVEL_RIG)
@@ -195,7 +200,7 @@ class NovaBuildTests(unittest.TestCase):
             self.assertEqual(w["forward"][2] > 0.0, "_aft_" in name, "the aft pairs rest astern")
             way_up = np.array(w["rig_up"])
             np.testing.assert_allclose(way_up, (0.0, 1.0, 0.0) if hinged else (0.0, np.sign(self.authored(w["position"])[1]), 0.0), atol=1e-6)
-            if hinged:
+            if hinged or "_fore_" in name:  # no other pair stands within reach of these
                 self.assertNotIn("neighbor", arc)
             else:
                 self.assertEqual(self.weapons[arc["neighbor"]["name"]]["arc"]["neighbor"]["name"], name, "each names the pair beside it, on its own side")

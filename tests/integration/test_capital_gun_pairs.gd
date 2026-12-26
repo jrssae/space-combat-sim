@@ -1,5 +1,5 @@
 extends GutTest
-## A capital's guns that turn (`CapitalGunArcs`, `CapitalGunPair`), on the Nova in the real main scene: ten pairs stand at rest as the
+## A capital's guns that turn (`CapitalGunArcs`, `CapitalGunPair`), on the Nova in the real main scene: fourteen pairs stand at rest as the
 ## model was drawn; with a hostile hull abeam they turn to it inside their arcs and by the neighbor rule, their shots leave the
 ## drawn muzzles, and their bodies stand where the rows aim them, so a bolt lands on a turned barrel and flies through the place
 ## it left; the interceptor pairs shoot down missiles the same way; and a broken-up ship's chunks carry them.
@@ -150,12 +150,12 @@ func _broken_rule(cap: CapitalShip) -> String:
 	return ""
 
 
-func test_ten_pairs_stand_at_rest_as_the_model_was_drawn() -> void:
+func test_fourteen_pairs_stand_at_rest_as_the_model_was_drawn() -> void:
 	var nova: CapitalShip = _spawn(TYPE, "EAS Nova", Factions.EARTH_ALLIANCE, 4000.0)
 	if nova == null:
 		return
 	await wait_physics_frames(3)
-	assert_eq(nova.gun_pairs.size(), 10, "4 aft swivels, 4 mid interceptors and the 2 hangar pairs")
+	assert_eq(nova.gun_pairs.size(), 14, "4 fore and 4 aft swivels, 4 mid interceptors and the 2 hangar pairs")
 	for pair: CapitalGunPair in nova.gun_pairs:
 		assert_true(pair.held(pair.aimed).is_equal_approx(Transform3D(Basis.IDENTITY, pair.pivot)), "%s's frame has the ship's axes at rest" % pair.mount)
 		assert_almost_eq(_outboard(nova, pair).x, 180.0 if pair.mount.contains("_aft_") else 0.0, 0.01, "%s at its rest" % pair.mount)
@@ -196,11 +196,11 @@ func test_they_turn_to_a_hull_abeam_and_fire_from_their_drawn_muzzles() -> void:
 	assert_gt(off.size(), 6, "the starboard pairs fire (%d shots)" % off.size())
 	assert_lt(off.max() if not off.is_empty() else INF, MUZZLE_NEAR_M, "each shot from a drawn muzzle")
 	assert_lt(body_off[0], 8.0, "the bodies keep up with the guns: %.2f m at most at the muzzles" % body_off[0])
-	for mount: String in ["pulse_aft_top_r", "pulse_aft_low_r", "pulse_hangar_r"]:
+	for mount: String in ["pulse_fore_top_r", "pulse_fore_low_r", "pulse_aft_top_r", "pulse_aft_low_r", "pulse_hangar_r"]:
 		var pair: CapitalGunPair = _pair(nova, mount)
 		assert_between(_outboard(nova, pair).x, 60.0, 120.0, "%s has turned abeam" % mount)
 		assert_gt(int(_state(nova, pair)["shots"]), 0, "%s fired" % mount)
-	for mount: String in ["pulse_aft_top_l", "pulse_hangar_l"]:
+	for mount: String in ["pulse_fore_top_l", "pulse_aft_top_l", "pulse_hangar_l"]:
 		assert_eq(int(_state(nova, _pair(nova, mount))["shots"]), 0, "%s is on the far side" % mount)
 	gut.p("shots %d, at most %.2f m from a muzzle; bodies at most %.2f m behind" % [off.size(), off.max() if not off.is_empty() else INF, body_off[0]])
 
@@ -268,13 +268,13 @@ func test_the_interceptor_pairs_dip_to_meet_a_level_ships_fire_clear_of_their_ow
 	var id: int = nova.get_instance_id()
 	var off: Array[float] = []
 	var own: Array[String] = []
-	_guns().pulse_fired.connect(func(at: Vector3, _weapon: String, ship_id: int) -> void:
+	_guns().pulse_fired.connect(func(at: Vector3, weapon: String, ship_id: int) -> void:
 		if ship_id != id:
 			return
 		off.append(_to_muzzle(nova, at))
 		for pair: CapitalGunPair in nova.gun_pairs:
 			var line: Vector3 = -(nova.global_transform * pair.tilted(pair.aimed)).basis.z
-			if pair.mount.begins_with("interceptor") and _to_pair(nova, pair, at) < 12.0 and _own_hull(nova, pair, at, at + line * 1500.0):
+			if pair.mount.begins_with("interceptor") and _to_pair(nova, pair, at) < 12.0 and _own_hull(nova, pair, at, at + line * _meets_at(at, line, weapon)):
 				own.append(pair.mount))
 	var broken: Array[String] = []
 	var lowest: Array[float] = [0.0]
@@ -289,7 +289,7 @@ func test_the_interceptor_pairs_dip_to_meet_a_level_ships_fire_clear_of_their_ow
 	assert_gt(off.size(), 0, "they fire at a level ship's bolts")
 	assert_lt(off.max() if not off.is_empty() else INF, 12.0, "from their muzzles (they turn fast: a tick is a long way)")
 	assert_lt(lowest[0], -3.0, "the drawn pairs dip below level")
-	assert_eq(own, [] as Array[String], "no pulse's line crosses their own ship")
+	assert_eq(own, [] as Array[String], "no pulse's line crosses their own ship on its way to the shot")
 	var share: PackedInt64Array = _guns().intercept_share(nova)
 	assert_gt(share[1], 0, "and bring some down: %s" % [share])
 	gut.p("level: pulses %d, share %s, dipped to %.1f deg" % [off.size(), share, lowest[0]])
@@ -300,6 +300,23 @@ func _to_pair(cap: CapitalShip, pair: CapitalGunPair, at: Vector3) -> float:
 	var best: float = INF
 	for raw: Variant in TurretRig.entry_of(str(_entry(cap, pair.mount)["rig"]))["pitch_muzzles"]:
 		best = minf(best, (cap.global_transform * pair.tilted(pair.aimed) * CapitalGunArcs.vec3(raw, Vector3.ZERO)).distance_to(at))
+	return best
+
+
+# How far along `line` from `from` (World) a pulse of `weapon` meets the raider's bolt it was fired at, m: the game wants its line
+# clear that far. The bolts have a tick to fly before the pulse moves. 1500 when it meets none, so that its whole line counts.
+func _meets_at(from: Vector3, line: Vector3, weapon: String) -> float:
+	var pulse: Vector3 = line * WeaponSpec.of_weapon(StringName(weapon)).muzzle_speed_mps
+	var raider: WeaponSpec = WeaponSpec.of_weapon(&"ea_pulse_medium")
+	var bolts: PackedFloat32Array = SimCore.for_tree(get_tree()).core.bolt_transforms(BoltMesh.look_for(raider), 1.0, 1.0, Basis.IDENTITY, 0, 0.0)
+	var best: float = 1500.0
+	for k: int in range(0, bolts.size(), 12):  # an instance's transform, row by row
+		var speed: Vector3 = -Vector3(bolts[k + 2], bolts[k + 6], bolts[k + 10]).normalized() * raider.muzzle_speed_mps
+		var away: Vector3 = Vector3(bolts[k + 3], bolts[k + 7], bolts[k + 11]) - from + speed * Engine.time_scale / Engine.physics_ticks_per_second
+		var closing: Vector3 = speed - pulse
+		var t: float = -away.dot(closing) / closing.length_squared()
+		if t > 0.0 and (away + closing * t).length() < 5.0:
+			best = minf(best, pulse.length() * t)
 	return best
 
 

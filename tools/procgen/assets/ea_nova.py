@@ -7,8 +7,8 @@ more sides, with its sections, collision, launch bay and engines laid out on the
 ``parts/ea_nova_guns.py`` stands a pair of single-barrel guns on each of its eighteen empty gun places. The loadout is
 ``data/capitals/loadouts.json``, ``ea_nova``: each mount's ``weapon`` names what stands on it.
 
-* 8 fixed pairs facing the bow (the armour, the flank wings, the fore brackets), part of the hull;
-* 2 hangar pairs and 4 aft pairs of swivelling pulse cannons and 4 mid pairs of interceptors, whose turning parts are models of their
+* 4 fixed pairs facing the bow (the armour, the flank wings), part of the hull;
+* 2 hangar pairs, 4 fore and 4 aft pairs of swivelling pulse cannons and 4 mid pairs of interceptors, whose turning parts are models of their
   own: the mount's ``rig`` names the model and its ``arc`` says how far it turns;
 * 1 launch bay facing the bow from the bridge tube's front, above the retro thrusters, for all 24 Starfuries.
 
@@ -43,7 +43,7 @@ from ..parts import grid_turret_kit as kit
 from ..styles.ea_nova import COAT, DEFAULT_LIGHTNESS, ea_nova, pair_style, retro_lamp, trim_paints
 
 ASSET_ID = "ea_nova"
-GENERATOR_VERSION = 3
+GENERATOR_VERSION = 4
 SHIP_CLASS = "capital"
 LENGTH_M = hull.LENGTH_M
 ATLAS_PX = 4096
@@ -70,6 +70,9 @@ HULL_SLICE_Z = (392.0, 717.6, 1067.2)
 PIECES = (cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, slices=HULL_SLICES, slice_z=HULL_SLICE_Z, walls_inside=True),)
 COLLISION = col.Budget(max_shapes=64, max_excess_m=2.5)
 COVER_TOLERANCE_M, COVER_REACH_M = 1.5, 9.0  # within the reach: the brackets' windows, the bridge decks' open fronts and the 12 m deep engine throats
+# Where its body's origin lies (y, z): what it turns about and its fighters stand round. It stays put here because the surface's centroid
+# counts the guns' fine samples: it would lie 29 m further aft since the fore brackets' guns are models of their own.
+ORIGIN = (-1.919, 648.142)
 BRIDGE = (0.5, 36.0, 188.0)  # on the deck over the launch bay, looking out of the bow
 
 
@@ -98,6 +101,7 @@ def spec(lightness: str = DEFAULT_LIGHTNESS) -> cap.CapitalSpec:
         collision=COLLISION,
         cover_tolerance_m=COVER_TOLERANCE_M,
         cover_reach_m=COVER_REACH_M,
+        origin=ORIGIN,
         notes=("the renegades' red X marks are `mark` hardpoints with `only_faction`: the game draws them on a renegade ship",
                "the swivel and hangar pairs' turning parts are the models their mounts' `rig` names; the hull holds only their bases and frames"),
         markings=(*marks.flood_pools(), *hull.markings(trim_paints(), retro_lamp())),

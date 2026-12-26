@@ -23,7 +23,7 @@ const MODES: Dictionary = {
 ## How many mounts each mode has on each hull; the rest fire on their own.
 const ON_TRIGGER: Dictionary = {
 	&"ea_omega": {FlownWeapons.Mode.GUNS: 2, FlownWeapons.Mode.BEAMS: 2, FlownWeapons.Mode.MISSILES: 2, FlownWeapons.Mode.OWN: 20},
-	&"ea_nova": {FlownWeapons.Mode.GUNS: 8, FlownWeapons.Mode.OWN: 6},
+	&"ea_nova": {FlownWeapons.Mode.GUNS: 4, FlownWeapons.Mode.OWN: 10},
 	&"ea_hyperion": {FlownWeapons.Mode.GUNS: 2, FlownWeapons.Mode.BEAMS: 2, FlownWeapons.Mode.MISSILES: 4, FlownWeapons.Mode.OWN: 6},
 	&"ea_warlock": {FlownWeapons.Mode.BEAMS: 2, FlownWeapons.Mode.MISSILES: 2, FlownWeapons.Mode.OWN: 24},
 	&"centauri_vorchan": {FlownWeapons.Mode.GUNS: 2, FlownWeapons.Mode.OWN: 6},
@@ -282,7 +282,7 @@ func test_the_selected_target_sets_the_crossing() -> void:
 		await _ticks(2)
 		main.debug_fire = false
 		var lines: PackedVector3Array = _guns().crossing_lines(cap, raider.ship if selected else null)
-		assert_eq(lines.size(), 32, "eight mounts of two barrels")
+		assert_eq(lines.size(), 16, "four mounts of two barrels")
 		var inward: float = lines[1].dot(cap.global_basis.x)
 		assert_eq(absf(inward) > 0.001, selected, "turned in only for a target (%f)" % inward)
 		var states: Array = Array(_guns().mounts_of(cap)).map(func(k: int) -> Dictionary: return _guns().state(k))
