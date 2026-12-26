@@ -143,7 +143,7 @@ class SplitTests(unittest.TestCase):
             self.assertIn(f"scripts/asset_parts.py {step}", ci)
         self.assertIn("build ${ASSETS} --record", ci)
         self.assertIn(f'PROCGEN_MEM_MB: "{self.parts.BUDGET_MB}"', ci)
-        self.assertEqual(ci.count("key: ${{ needs.assets.outputs.key }}"), 3, "python, test and the artifact restore the joined assets")
+        self.assertEqual(ci.count("key: ${{ needs.assets.outputs.key }}"), 4, "python, test, the textures' import and the artifact restore the joined assets")
         self.assertNotIn("hashFiles('tools/procgen", ci)
         action = (ROOT / ".github" / "actions" / "assets-artifact" / "action.yml").read_text(encoding="utf-8")
         self.assertIn("scripts/asset_parts.py update", action)
