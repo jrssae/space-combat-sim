@@ -136,6 +136,8 @@ const LOCKED_AHEAD_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Ve
 const PILOTED_FILE: String = "res://native/src/capital_gun_kernels/piloted.rs"
 const PILOTED_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::on_trigger::", "use crate::stealth;", "use crate::turret_kernels as tk;", "use crate::v3::", "use super::{"]
 ## Their part for the launchers and the guided rounds, and for the missiles a fighter carries under its wings.
+const RAIN_FILE: String = "res://native/src/capital_gun_kernels/rain.rs"  # guns that fire unevenly
+const RAIN_USE_ALLOWED: Array[String] = ["use super::Mount;", "use crate::turret_kernels::unit_hash;"]
 const LAUNCHER_FILES: Array[String] = ["res://native/src/capital_gun_kernels/launchers.rs", "res://native/src/capital_gun_kernels/racks.rs"]
 const LAUNCHERS_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use godot::builtin::Vector3;", "use crate::on_trigger::", "use crate::tier_fire::roll;", "use crate::stealth;", "use crate::round_pace::",
 		"use crate::friend_lane::", "use crate::rows::", "use crate::turret_kernels as tk;", "use crate::v3::", "use crate::weapon_kernels::", "use super::", "use crate::station_target::"]
@@ -240,8 +242,7 @@ func test_the_kernels_hold_no_engine_type() -> void:
 	for turret_file: String in TURRET_KERNEL_FILES:
 		violations.append_array(_engine_free_violations(turret_file, KERNEL_FORBIDDEN, TURRET_KERNEL_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(GRID_KERNEL_FILE, KERNEL_FORBIDDEN, GRID_KERNEL_USE_ALLOWED))
-	assert_true(FileAccess.get_file_as_string("res://native/src/turret_rows.rs").contains("use crate::grid_kernels::"),
-			"the turrets' shell reads the grid's kernels")
+	assert_true(FileAccess.get_file_as_string("res://native/src/turret_rows.rs").contains("use crate::grid_kernels::"), "the turrets' shell reads the grid's kernels")
 	violations.append_array(_engine_free_violations(VOICE_KERNEL_FILE, KERNEL_FORBIDDEN, VOICE_KERNEL_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(RAM_TRACKER_FILE, KERNEL_FORBIDDEN, RAM_TRACKER_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(SURFACE_KERNEL_FILE, KERNEL_FORBIDDEN, SURFACE_KERNEL_USE_ALLOWED))
@@ -272,6 +273,7 @@ func test_the_kernels_hold_no_engine_type() -> void:
 	violations.append_array(_engine_free_violations(CAPITAL_GUN_KERNEL_FILE, KERNEL_FORBIDDEN, CAPITAL_GUN_KERNEL_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(LOCKED_AHEAD_FILE, KERNEL_FORBIDDEN, LOCKED_AHEAD_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(PILOTED_FILE, KERNEL_FORBIDDEN, PILOTED_USE_ALLOWED))
+	violations.append_array(_engine_free_violations(RAIN_FILE, KERNEL_FORBIDDEN, RAIN_USE_ALLOWED))
 	for path: String in LAUNCHER_FILES:
 		violations.append_array(_engine_free_violations(path, KERNEL_FORBIDDEN, LAUNCHERS_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(ROUND_PACE_FILE, KERNEL_FORBIDDEN, ROUND_PACE_USE_ALLOWED))
@@ -280,15 +282,13 @@ func test_the_kernels_hold_no_engine_type() -> void:
 	violations.append_array(_engine_free_violations(FRIEND_LANE_FILE, KERNEL_FORBIDDEN, FRIEND_LANE_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(GUN_FRIENDS_FILE, KERNEL_FORBIDDEN, GUN_FRIENDS_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(ON_TRIGGER_FILE, KERNEL_FORBIDDEN, [] as Array[String]))
-	assert_true(FileAccess.get_file_as_string(CAPITAL_GUN_KERNEL_USER).contains("use crate::capital_gun_kernels"),
-			"the shell reads the capital gun kernel")
+	assert_true(FileAccess.get_file_as_string(CAPITAL_GUN_KERNEL_USER).contains("use crate::capital_gun_kernels"), "the shell reads the capital gun kernel")
 	assert_false(FileAccess.get_file_as_string(CAPITAL_GUN_KERNEL_FILE).contains("static mut"), "no shared state in the capital gun kernel")
 	for arc_file: String in CAPITAL_GUN_ARC_FILES:
 		violations.append_array(_engine_free_violations(arc_file, KERNEL_FORBIDDEN, CAPITAL_GUN_ARCS_USE_ALLOWED))
 		assert_false(FileAccess.get_file_as_string(arc_file).contains("static mut"), "no shared state in %s" % arc_file)
 	violations.append_array(_engine_free_violations(CAPITAL_FAR_FIRE_FILE, KERNEL_FORBIDDEN, CAPITAL_FAR_FIRE_USE_ALLOWED))
-	assert_true(FileAccess.get_file_as_string(CAPITAL_GUN_KERNEL_USER).contains("use crate::capital_far_fire::"),
-			"the shell reads the far fire's kernel")
+	assert_true(FileAccess.get_file_as_string(CAPITAL_GUN_KERNEL_USER).contains("use crate::capital_far_fire::"), "the shell reads the far fire's kernel")
 	assert_false(FileAccess.get_file_as_string(CAPITAL_FAR_FIRE_FILE).contains("static mut"), "no shared state in the far fire's kernel")
 	violations.append_array(_engine_free_violations(INTERCEPT_KERNEL_FILE, KERNEL_FORBIDDEN, INTERCEPT_KERNEL_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(LANE_RUN_FILE, KERNEL_FORBIDDEN, LANE_RUN_USE_ALLOWED))
