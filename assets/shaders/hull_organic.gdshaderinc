@@ -1,5 +1,5 @@
-// The body of the hull shaders with a sheen layer: `hull_organic.gdshader`, with BRUSHED defined `hull_brushed.gdshader`, and with OPENS
-// defined `hull_opening.gdshader`.
+// The body of the hull shaders with a sheen layer: `hull_organic.gdshader`, with BRUSHED defined `hull_brushed.gdshader`, with OPENS
+// defined `hull_opening.gdshader`, and with PRONGS defined `hull_prongs.gdshader`.
 #include "res://assets/shaders/hull_edge_on.gdshaderinc"
 
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -40,6 +40,16 @@ varying vec3 v_nrm;
 
 #ifdef OPENS
 #include "res://assets/shaders/skin_opening.gdshaderinc"
+#endif
+
+#ifdef PRONGS
+// Where the prongs are (the surface's `prongs`, in the hull's frame): no farther than `half_m` from one of the two planes through the ship's
+// axis, and farther from the axis than `out_m`, which narrows by `narrows` per meter ahead of `from_z`. They come in from there to `whole_z`.
+uniform float prong_from_z = 0.0;
+uniform float prong_whole_z = -1.0;
+uniform float prong_out_m = 0.0;
+uniform float prong_narrows = 0.0;
+uniform float prong_half_m = 0.0;
 #endif
 
 void vertex() {
@@ -144,5 +154,13 @@ void fragment() {
 	if (v_from_opening < 0.0) {
 		discard;
 	}
+#endif
+#ifdef PRONGS
+	vec2 off_axis = abs(v_pos.xy);
+	float ahead_m = prong_from_z - v_pos.z;
+	if (ahead_m <= 0.0 || min(off_axis.x, off_axis.y) > prong_half_m || max(off_axis.x, off_axis.y) < prong_out_m - prong_narrows * ahead_m) {
+		discard;
+	}
+	ALPHA = smoothstep(0.0, prong_from_z - prong_whole_z, ahead_m);
 #endif
 }

@@ -12,6 +12,9 @@ const BRUSHED: Shader = preload("res://assets/shaders/hull_brushed.gdshader")
 const OPENS: Shader = preload("res://assets/shaders/hull_opening.gdshader")
 ## The same skin seen from within, for a pilot who looks out through it (`set_inside`).
 const INSIDE_SHADER: Shader = preload("res://assets/shaders/hull_organic_inside.gdshader")
+## And over it, solid as from outside, the prongs such a pilot sees ahead (a surface with `prongs`: where they are).
+const PRONGS: Shader = preload("res://assets/shaders/hull_prongs.gdshader")
+const PRONG_KEYS: Array[String] = ["from_z", "whole_z", "out_m", "narrows", "half_m"]
 const MAP_KEYS: Array[String] = ["albedo", "normal", "orm", "emissive"]
 ## The layer's numbers by kind; each is a uniform of the same name (`hull_sheen_layer.gdshaderinc`).
 const SCALARS: Array[String] = ["iri_strength", "iri_base", "iri_power", "iri_view", "iri_metal", "iri_wave", "iri_wave_s",
@@ -22,6 +25,8 @@ const SCALARS: Array[String] = ["iri_strength", "iri_base", "iri_power", "iri_vi
 const COLOURS: Array[String] = ["pattern_tint", "liquid_tint", "glow_colour", "variant_tint", "variant_glow"]
 ## What a surface entry says of its own gloss beside the style's sheen; each is a uniform of the same name.
 const GLOSS: Array[String] = ["glint_fade", "matte", "pattern_dims_glow", "skin_metal"]
+## The meta of a skin with prongs: where its maps are and its surface entry.
+const PRONGS_META: StringName = &"prongs"
 ## The colours by direction: nine spherical-harmonic coefficients each.
 const HARMONICS: Array[String] = ["iri_sh", "variant_sh"]
 const SH_COUNT: int = 9
@@ -71,6 +76,8 @@ static func make(dir: String, surface: Dictionary) -> ShaderMaterial:
 	apply_sheen(material, surface["sheen"] as Dictionary)
 	apply_set(material, dir, surface)
 	_made.append({"material": material, "dir": dir, "surface": surface})
+	if surface.has("prongs"):
+		material.set_meta(PRONGS_META, {"dir": dir, "surface": surface})
 	if not Settings.changed.is_connected(_on_setting_changed):
 		Settings.changed.connect(_on_setting_changed)
 	return material
@@ -159,15 +166,33 @@ static func set_inside(node: MeshInstance3D) -> bool:
 ## The skin `material` as seen from within; made once.
 static func inside_twin(material: ShaderMaterial) -> ShaderMaterial:
 	if not _inside.has(material):
-		var twin := ShaderMaterial.new()
-		twin.shader = INSIDE_SHADER
-		for uniform: Dictionary in INSIDE_SHADER.get_shader_uniform_list():
-			var key := StringName(String(uniform["name"]))
-			var value: Variant = material.get_shader_parameter(key)
-			if value != null:
-				twin.set_shader_parameter(key, value)
-		_inside[material] = twin
+		_inside[material] = _twin(material, INSIDE_SHADER)
+		if material.has_meta(PRONGS_META):
+			_inside[material].next_pass = _prong_twin(material)
 	return _inside[material]
+
+
+# A copy of `material` that draws with another shader.
+static func _twin(material: ShaderMaterial, shader: Shader) -> ShaderMaterial:
+	var twin := ShaderMaterial.new()
+	twin.shader = shader
+	for uniform: Dictionary in shader.get_shader_uniform_list():
+		var key := StringName(String(uniform["name"]))
+		var value: Variant = material.get_shader_parameter(key)
+		if value != null:
+			twin.set_shader_parameter(key, value)
+	return twin
+
+
+# The skin as its prongs wear it for the pilot, its maps swapped with the others'.
+static func _prong_twin(material: ShaderMaterial) -> ShaderMaterial:
+	var twin: ShaderMaterial = _twin(material, PRONGS)
+	var made: Dictionary = material.get_meta(PRONGS_META)
+	var prongs: Dictionary = (made["surface"] as Dictionary)["prongs"]
+	for key: String in PRONG_KEYS:
+		twin.set_shader_parameter(StringName("prong_" + key), float(prongs[key]))
+	_made.append({"material": twin, "dir": made["dir"], "surface": made["surface"]})
+	return twin
 
 
 ## Gives a material the maps of the texture set in use.

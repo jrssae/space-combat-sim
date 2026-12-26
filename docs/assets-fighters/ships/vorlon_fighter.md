@@ -40,6 +40,9 @@ the petals' hinges, the eye and the beams' ends, `styles/vorlon_fighter.py` its 
 - **The pilot's eye** is at (0, 2.1, 2.2) in the hardpoints frame, above the axis, so the ball of light where the beams meet lies 4.4 degrees below the
   aim point. There is no cockpit mesh: the pilot looks out through the skin (Q280, Q352; `hull_organic_inside.gdshader`,
   `HullSheenMaterial.set_inside`), which is clear within 25 degrees of the aim point; from 40 degrees its blotches are a veil 10 % opaque.
+  The four tendrils stand solid round the aim point in the paint they wear outside (`hull_prongs.gdshader`, a second pass over the clear skin);
+  they come in from 6 to 12 m ahead of the hull's middle, where they leave the lobes. The manifest's `prongs` says where they are
+  (`PRONGS` in `parts/vorlon_fighter.py`).
 - **Death.** It bursts at once (no staged break-up, which is the Starfury chunks' own), `heavy_fighter_death`; its chunks are `hull` and the four petals.
 - **Collision.** 48 boxes; between the tendrils and between the petals it is open.
 - **Budget (a fighter).** 38 838 triangles of 40 000; one 2 048 px atlas with a 4 096 px normal map, 29.3 MB of 32, the low set 7.3 MB of 10.
