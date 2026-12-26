@@ -6,6 +6,7 @@ hold both sides. What is added to the model:
 
 * the wings are cut from the decks at ``WING_CUT_X`` and both cuts closed, so a broken-off arm is whole;
 * a dark cabin stands ``CABIN_BEHIND_M`` behind every pane;
+* each engine unit's shaft runs on into its pod, and pylons carry the missile racks, which hang free in the model;
 * a plain disc covers the raised emblem on the rear bulkhead;
 * the sensor pod under the chin, which the model leaves out, on the port side only as the ship has it.
 
@@ -21,7 +22,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from ..core.curved_refine import skinned
-from ..core.geometry import Material, Mesh, unit
+from ..core.geometry import Material, Mesh, box, lathe, unit
 from ..core.portable_math import hypot
 from ..styles import Style
 from . import Anchor, Collision, Part
@@ -85,6 +86,11 @@ RCS = {
           "rcs_ny": ((5.035, -2.935, 8.98), (0.0, -1.0, 0.0)),
           "rcs_px_aft": ((5.68, -2.04, 11.38), (1.0, 0.0, 0.0)), "rcs_py_aft": ((5.08, -1.35, 11.36), (0.0, 1.0, 0.0))},
 }  # fmt: skip
+# What the model leaves loose and the ship needs: each engine unit's shaft runs on to the floor of its pod's rear well (radius, z), and two
+# pylons carry each missile rack under the lower plate (their middles' z; x, width, length, and the heights they reach from and to).
+SHAFT_R, SHAFT_Z = 0.12, (11.62, 12.24)
+PYLONS_Z = (8.42, 9.35)
+PYLON_X, PYLON_SIZE, PYLON_Y = 1.07, (0.12, 0.34), (-1.36, -0.985)
 EMBLEM = ((0.0, -0.160), 0.225, 9.952)  # the disc over the rear bulkhead's emblem: its middle, radius and face's z
 # The "EA" on both flanks: its middle (y, z), its height, and its letters as convex pieces (across, up), a letter's height 1.
 LETTERS_AT, LETTERS_H, LETTERS_OUT_M = (-0.62, 5.55), 0.32, 0.004
@@ -480,6 +486,21 @@ def _lettering(flanks: Faces, style: Style) -> Part:
     soup = soup[np.linalg.norm(np.cross(soup[:, 1, :3] - soup[:, 0, :3], soup[:, 2, :3] - soup[:, 0, :3]), axis=1) > 1e-7]
     f = Faces(soup[..., :3], np.stack([unit(soup[:, k, 3:6]) for k in range(3)], axis=1))
     return Part("lettering", f.mesh([style.material("stencil")], np.zeros(len(f), dtype=np.int64)))
+
+
+def pylons(style: Style) -> Part:
+    """The pylons the missile racks hang on, both sides."""
+    (width, length), (low, high) = PYLON_SIZE, PYLON_Y
+    boxes = [box((width, high - low, length), style.material("bare_trim"), center=(sign * PYLON_X, 0.5 * (low + high), z))
+             for sign in (1.0, -1.0) for z in PYLONS_Z]
+    return unwrapped(Part("pylons", Mesh.concatenate(boxes)))
+
+
+def shaft(level: str, style: Style) -> Part:
+    """The stretch of a starboard engine unit's shaft that stands in its pod's rear well."""
+    x, y, _ = SHAFT[level]
+    ends = [(SHAFT_Z[0], 0.0), (SHAFT_Z[0], SHAFT_R), (SHAFT_Z[1], SHAFT_R), (SHAFT_Z[1], 0.0)]
+    return unwrapped(Part(f"shaft_{level}r", lathe(ends, 12, [style.material("bare")] * 3, creases={1, 2}).translated([x, y, 0.0]), group="arm"))
 
 
 def body_parts(style: Style) -> list[Part]:

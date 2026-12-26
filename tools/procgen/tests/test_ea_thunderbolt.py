@@ -212,9 +212,9 @@ class ThunderboltTests(unittest.TestCase):
     def test_every_hull_part_is_in_one_chunk_and_carries_a_layout_where_one_is_drawn(self) -> None:
         names = [p.part.name for p in self.placed if p.hull]
         self.assertEqual(len(names), len(set(names)))
-        self.assertEqual(sum(bolt.chunk_of(n) != "cabin" for n in names), 12)  # a wing, a pod and a tail per arm
+        self.assertEqual(sum(bolt.chunk_of(n) != "cabin" for n in names), 16)  # a wing, a pod, its shaft and a tail per arm
         for p in self.placed:
-            if p.part.name.split("_")[0] not in ("gun", "fittings", "sensor", "cockpit", "lettering"):
+            if p.part.name.split("_")[0] not in ("gun", "fittings", "sensor", "cockpit", "lettering", "pylons", "shaft"):
                 self.assertTrue(p.part.seams, p.part.name)
 
     # --- hardpoints ------------------------------------------------------------------------------------------

@@ -65,11 +65,10 @@ def nearest_pair(a: np.ndarray, b: np.ndarray) -> tuple[float, np.ndarray, np.nd
     return best
 
 
-def _nearest(points: np.ndarray, tris: np.ndarray, gap: float, chunk: int = 256) -> float:
-    """The nearest any point comes to any triangle: quick when one comes within ``gap`` (each chunk of points looks only at
-    the triangles near it), exact otherwise."""
+def _within(points: np.ndarray, tris: np.ndarray, gap: float, chunk: int = 256) -> float | None:
+    """How near a point comes to some triangle, if one comes within ``gap``; each chunk of points looks only at the triangles near it."""
     if not len(points) or not len(tris):
-        return np.inf
+        return None
     lo_t, hi_t = tris.min(1), tris.max(1)
     for s in range(0, len(points), chunk):
         p = points[s:s + chunk]
@@ -79,6 +78,15 @@ def _nearest(points: np.ndarray, tris: np.ndarray, gap: float, chunk: int = 256)
             d = float(_point_triangle(p, t[u:u + 2048]).min())
             if d <= gap:
                 return d
+    return None
+
+
+def _nearest(points: np.ndarray, tris: np.ndarray, gap: float, chunk: int = 256) -> float:
+    """The nearest any point comes to any triangle: quick when one comes within ``gap``, exact otherwise."""
+    if not len(points) or not len(tris):
+        return np.inf
+    if (near := _within(points, tris, gap, chunk)) is not None:
+        return near
     return min(float(_point_triangle(points[s:s + chunk], tris[u:u + 2048]).min())
                for s in range(0, len(points), chunk) for u in range(0, len(tris), 2048))
 
@@ -171,7 +179,7 @@ def _touch(a: np.ndarray, b: np.ndarray, gap: float) -> bool:
     if _crosses(a, b) or _crosses(b, a):
         return True
     pa, pb = np.unique(a.reshape(-1, 3), axis=0), np.unique(b.reshape(-1, 3), axis=0)
-    return _nearest(pa, b, gap) <= gap or _nearest(pb, a, gap) <= gap
+    return _within(pa, b, gap) is not None or _within(pb, a, gap) is not None
 
 
 def groups(tris: np.ndarray, gap: float = 0.05) -> np.ndarray:

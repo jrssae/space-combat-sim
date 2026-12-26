@@ -280,7 +280,7 @@ def build_parts(
     pod = pod.with_seams(LAYOUTS["pod"]).translated(pod_c).renamed("pod_ur", group="cross")
     strut = fury_strut(spec.strut, style).renamed("strut_ur", group="cross").with_seams(LAYOUTS["strut_ur"])
     lower = fury_strut(spec.lower_strut, style).renamed("strut_lr", group="cross").with_seams(LAYOUTS["strut_lr"])
-    claw = bare_metal(fury_claw(spec.claw, style), style).with_seams(LAYOUTS["claw"]).translated(pod_c).renamed("claw_ur", group="cross")
+    claw = bare_metal(fury_claw(spec.claw, spec.pod, style), style).with_seams(LAYOUTS["claw"]).translated(pod_c).renamed("claw_ur", group="cross")
     s_pod = sample(pod.mesh, "pod")
     # The bells' outer walls and the knuckle cones' bases are inside the shell; the bells' inner
     # walls (facing the axis, near it) are what shows through the exits and stay.

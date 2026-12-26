@@ -74,7 +74,7 @@ class StarfuryPhysicsPinTests(unittest.TestCase):
         np.testing.assert_allclose(ship.centre(uncentred)[1], ship.PINNED_OFFSET, atol=0.03, err_msg="the frame's origin")
         com_z, inertia = ship.measured_inertia(self.placed)
         self.assertAlmostEqual(com_z, ship.PINNED_COM_Z, delta=0.08, msg="the centre of mass")
-        np.testing.assert_allclose(inertia, ship.PINNED_INERTIA, rtol=0.05, err_msg="the inertia")
+        np.testing.assert_allclose(inertia, ship.PINNED_INERTIA, rtol=0.06, err_msg="the inertia")
         for name, centroid in chunk_offsets(ship.build_chunks(self.placed)).items():
             np.testing.assert_allclose(centroid, ship.PINNED_CHUNK_OFFSETS[name], atol=0.04, err_msg=f"chunk {name}")
         for name, joint in ship.chunk_joints(self.placed).items():

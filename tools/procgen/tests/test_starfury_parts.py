@@ -8,6 +8,7 @@ import unittest
 import numpy as np
 
 from tools.procgen.assets import starfury_aurora as ship
+from tools.procgen.core import floating
 from tools.procgen.core import geometry as g
 from tools.procgen.parts import starfury as sf
 from tools.procgen.styles.earthforce import EARTHFORCE
@@ -110,16 +111,18 @@ class StarfuryPartTests(unittest.TestCase):
         burner, main = pod.anchor("main_burner"), pod.anchor("main")
         self.assertTrue(self.spec.pod.rear_z - self.spec.pod.main.length < burner.position[2] < main.position[2], "inside the main bell")
 
-    def test_claw_blades_are_closed_and_the_blocks_carry_cones_only_when_asked(self) -> None:
-        self.assertFalse([k for k in sf.fury_claw(self.spec.claw, S).anchors if k.startswith("rcs_")], "the Starfury's are plain")
-        coned = dataclasses.replace(self.spec.claw, blocks=tuple(
-            dataclasses.replace(b, nozzles=(face,)) for b, face in zip(self.spec.claw.blocks, ("px", "py", "nx", "ny"))))
-        claw = sf.fury_claw(coned, S)
-        self.assertEqual(sorted(k for k in claw.anchors if k.startswith("rcs_")), ["rcs_nx", "rcs_ny", "rcs_px", "rcs_py"])
-        for face, axis, sign in (("px", 0, 1.0), ("nx", 0, -1.0), ("py", 1, 1.0), ("ny", 1, -1.0)):
-            a = claw.anchor(f"rcs_{face}")
-            self.assertAlmostEqual(float(a.direction[axis]), sign)
-            self.assertGreater(float(np.hypot(*a.position[:2])), self.spec.pod.radius_at(a.position[2]))
+    def test_the_claw_blades_are_closed_and_their_mounts_reach_the_pod(self) -> None:
+        claw = sf.fury_claw(self.spec.claw, self.spec.pod, S)
+        self.assertFalse([k for k in claw.anchors if k.startswith("rcs_")], "the thrusters stand on the pod")
+        pod = sf.fury_pod(self.spec.pod, S).mesh
+
+        def loose(piece: sf.Part) -> int:
+            tris = np.concatenate([m.vertices[m.faces] for m in (pod, piece.mesh)])
+            return len(floating.loose_groups(tris, 0.01))
+
+        self.assertEqual(loose(claw), 0)
+        bare = dataclasses.replace(self.spec.claw, mounts=())
+        self.assertGreater(loose(sf.fury_claw(bare, self.spec.pod, S)), 0, "the mounts are what holds the blades")
         for blade in self.spec.claw.blades:
             rings = blade.rings()
             mesh = sf.section_loft(rings, [HULL] * len(rings[0]), DARK, strip_caps=True)
