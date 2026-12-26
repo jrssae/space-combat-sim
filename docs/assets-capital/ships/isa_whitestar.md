@@ -22,7 +22,7 @@
 | Wing lights | upper wing's edge along the opening x 12.5 to 33.6; pod's nose; lower wing's root; chin; jaw's tip; beside the belly nozzle | the first is swept through the model's panes on a painted bed; the others are the panes joined; always lit |
 | Opening's rim | lower wing's rear edge x 11.5 to 47 | a strip of ours: the model has none, the show does |
 | Drive | pod nozzles' mouths (±59, -10.36, 151.05), belly nozzle's (0, -14.72, 138.6) | dark bells; the game draws the light (`engine-light.md`) |
-| Docking port | (0, -19.95, 116), facing down | a collar of ours, 1.3 m radius |
+| Docking port | (0, -24.17, 105.5), facing down: the collar's face when it is out, 4 m under the skin | a collar of ours, 1.3 m radius; the belly over it is uncut (below) |
 | Bay | mouth z 174, x ±4.85, y -2.6 to 7.35, 34 m deep | our hall: ribs, deck, machines, lamps, back wall |
 | Bay door | the tail's own skin over the mouth | uncut while shut; three pieces that part at the tail's tip as it opens (below) |
 
@@ -83,6 +83,20 @@ Shut, nobody can tell where it is (Q226). So nothing is laid over a seam to hide
 - **As every bay's door** it has no collision shape: the hangar holds a craft until the door is fully open, and the open plates leave the
   way out clear by the tests.
 
+## The docking collar
+
+No still or model shows one, so its place, size and look are ours. In, nobody can tell where it is: the belly is the model's own uncut skin, and
+nothing of the collar is drawn. The model has fine creases round z 118 that look like a hatch's edge, so the port lies 10 m ahead of them.
+
+- **Shape** (`parts/isa_whitestar_collar.py`): three sleeves, one in the other, of 1.95, 1.62 and 1.3 m radius, with six shallow lobes round
+  (`parts/dock_lock.py`, the outline the Flyer's lock shares). Deep purple walls, violet-gray lips, a thin cool white lamp behind the face.
+- **Way:** out in 3 s, 4 m in all, through the skin, which closes round the widest sleeve. While it is in, its lower ends lie 0.5 m or more inside
+  the hull. Why 4 m: the Flyer's blades rise a meter over its lock, and its waist and tail lie along the belly.
+- **Files:** `isa_whitestar_collar*`, 2.3 k triangles on a 512 atlas, not streamed. The port's entry in `hardpoints.json` holds `collar`
+  (`mesh`, `roll_s`, `plates` as the bay door's) and `across`: a craft with its lock on its back may lie along the hull there.
+- **From afar** (past 2.1 km, the far mesh) it is not drawn, out or in. It has no collision shape.
+- The game's side: [ship docking](../../architecture/capital-ships/ship-docking.md), "Collars that hide".
+
 ## In the game
 
 `assets/ships/isa_whitestar.tres`, catalog id the same, capital class `cruiser`. It stands in `ship_showcase`, and free flight offers it.
@@ -111,12 +125,13 @@ Sounds are the other capitals' placeholders.
   that crosses.
 - **Engine light:** `engine_idle_glow` 0.2, so the nozzles keep a small pale blue glow while it coasts. The belly nozzle stands on the
   middle line and counts for both sides.
-- **Docking:** the collar looks straight down from the belly; the crew shuttle mates with it, nose down (`ship_docks.json`: any side but a
-  hostile one). Not built yet: the collar that shows only when a craft comes, and the Flyer's lock, which its own model lacks.
+- **Docking:** the collar looks straight down from the belly (`ship_docks.json`: any side but a hostile one). The crew shuttle hangs on it nose
+  down, the Minbari Flyer lies level under the belly, its nose to the bow. Before it turns, flies off or jumps, the ship casts its visitor off and
+  keeps still until that is 140 m away, past the reach of the fins.
 - **Balance** is M10-T90's. Its damage scale was set for a hull of 8 000 points; with 25 000 it is worth about one Omega.
 - **Its two Nials** (16 m) stand nose to tail in the hall with 0.7 m between them, 1.1 m at the walls and over the deck and 1.7 m under the roof. The
   parking stands end about 0.5 m under their bellies. They leave one after the other down the middle (`lanes` 1 in `capitals.json`): side by side they touched.
-- **Tests:** `tests/integration/test_isa_whitestar.gd`, `tools/procgen/tests/test_isa_whitestar.py`; its turn in `test_warship_turns.gd`.
+- **Tests:** `tests/integration/test_isa_whitestar.gd`, `test_whitestar_collar.gd`, `tools/procgen/tests/test_isa_whitestar.py`; its turn in `test_warship_turns.gd`.
 
 ## Checks
 

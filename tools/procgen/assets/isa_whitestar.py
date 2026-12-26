@@ -9,6 +9,7 @@ plates that slide away are a second model beside the hull's (``parts/isa_whitest
 * a bay in the tail for two Nials, one behind the other, its door the tail's own skin;
 * a gravity drive with three nozzles, one in each pod and one in the belly, painted dark: the game draws their light;
 * the bare metal of the guns and the machinery on the ``lamps`` surface, which here holds no light: so the hexagons and the sheen stay on the skin;
+* a docking collar in the belly, not drawn while it is in: its sleeves are a third model (``parts/isa_whitestar_collar.py``);
 * wing lights that never go out.
 
 Options: ``spacing``, ``atlas_px``, ``detail_px``, ``far_mesh`` (``core/capital.build``).
@@ -27,6 +28,7 @@ from ..core.manifest import validate_manifest, write_manifest
 from ..core.textured_mesh import DOOR_SURFACE, LAMP_SURFACE
 from ..core.textures import Marking
 from ..parts import capital as cp
+from ..parts import isa_whitestar_collar as collar
 from ..parts import isa_whitestar_door as door
 from ..parts import isa_whitestar_far as far
 from ..parts import isa_whitestar_hull as hull
@@ -97,6 +99,7 @@ def build(ctx: BuildContext) -> AssetOutputs:
                 surface.pop("world_detail", None)
                 surface.pop("sheen", None)
     files = door.add_door(Path(ctx.out_dir), outputs.manifest, ctx.seed, min(door.ATLAS_PX, int(ctx.option("atlas_px", door.ATLAS_PX))))
+    files += collar.add_collar(Path(ctx.out_dir), outputs.manifest, ctx.seed, min(collar.ATLAS_PX, int(ctx.option("atlas_px", collar.ATLAS_PX))))
     if ctx.option("far_mesh", True):
         files += far.add_far_mesh(Path(ctx.out_dir), outputs.manifest, SHIP_CLASS)
     validate_manifest(outputs.manifest)

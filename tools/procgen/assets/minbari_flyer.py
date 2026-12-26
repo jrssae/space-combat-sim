@@ -35,7 +35,7 @@ from ..parts.cabin_kit import cleared
 from . import minbari_flyer_pattern as mfp
 from ..styles import Style
 from ..styles.minbari_flyer import DEFAULT_OPTION, GLASS_RIM_SRGB, Look, looks
-from .ea_shuttles import NAV_CLEARANCE_M, Craft, Muzzle, Port, build_craft, no_docks
+from .ea_shuttles import NAV_CLEARANCE_M, Craft, Muzzle, Port, build_craft
 
 ASSET_ID = "minbari_flyer"
 FORWARD = (0.0, 0.0, -1.0)
@@ -48,7 +48,7 @@ BLADE_NOSE = (mp.BLADE_NOSE[0], 0.0, mp.BLADE_NOSE[2], mp.THRUSTER_HOLE_R)
 VECTOR_UP_DEG, VECTOR_IN_DEG, VECTOR_OUT_DEG = 85.0, 80.0, 20.0
 INNER_PORT_R = 0.27
 FINS = ("blade_r", "blade_l", "spindle_r", "spindle_l")  # the darker blue on the stills
-IN_CABIN = ("body", mp.CANOPY)  # the pieces round the cabin
+IN_CABIN = ("body", mp.CANOPY, mp.LOCK)  # the pieces round the cabin
 CROSSBAR = "crossbar"  # bright blue above and below, its bands in darker blues without the purple
 GLASS_RIM_FROM = 0.3  # the share of the dome's radius where the glass starts to lighten
 GLASS_RIM_COVER = 0.8  # how much of the rim's lighter tint shows at the very edge
@@ -140,8 +140,8 @@ def dress(pieces: list[cv.Piece], look: Look) -> tuple[list[cv.Piece], dict[str,
     # The pale body washes a seam out in full light, so its seams are cut wider, deeper and darker to read as the fins' do.
     cells, seams = layout.features()
     body_layout = SeamLayout.of([cells, replace(seams, width=BODY_SEAM[0], depth=BODY_SEAM[1], dark=BODY_SEAM[2])])
-    # The cockpit window keeps its plain tinted glass: no grid, no pattern.
-    dressed = [p if p.name == mp.CANOPY else cv.Piece(p.part.with_seams(layout if p.name in FINS else body_layout), p.solid, p.side, p.fine)
+    # The cockpit window keeps its plain tinted glass and the docking lock its plain metal: no grid, no pattern.
+    dressed = [p if p.name in (mp.CANOPY, mp.LOCK) else cv.Piece(p.part.with_seams(layout if p.name in FINS else body_layout), p.solid, p.side, p.fine)
                for p in pieces]
     marks: dict[str, list[Marking]] = {name: [] for name in LOBES}
     marks[mp.CANOPY] = [Marking.paint(mp.CANOPY, capture_albedo(GLASS_RIM_SRGB), glass_rim, placed=True)]
@@ -195,6 +195,12 @@ def joints(by_name: dict[str, Part]) -> dict[str, np.ndarray]:
             "crossbar": np.array([0.0, 0.0, 32.4]), "spindle_r": spindle, "spindle_l": spindle * np.array([-1.0, 1.0, 1.0])}
 
 
+def docks(by_name: dict[str, Part]) -> list[tuple[str, np.ndarray, np.ndarray]]:
+    """The lock on its back, which a White Star's collar meets."""
+    lock = by_name[mp.LOCK].anchor("lock")
+    return [("dorsal_lock", lock.position, lock.direction)]
+
+
 def assemble(style: Style) -> list[cv.Piece]:
     """The ship's pieces; the fuselage with its petals, which the cabin stands in, is left out of the cockpit view as its glass is."""
     return [replace(p, part=replace(p.part, mesh=cleared(p.part.mesh))) if p.name in IN_CABIN else p for p in mp.assemble(style)]
@@ -208,7 +214,7 @@ def cabin(eye: np.ndarray) -> tuple[Mesh, np.ndarray, dict[str, dict]]:
 
 CRAFT = Craft(ASSET_ID, 0.25, ("body", "bow", "tail", "crossbar", "spindle_l", "spindle_r"), looks()[DEFAULT_OPTION], assemble, dress,
               0.0, (("l", "left", "spindle_l", 0.3), ("r", "right", "spindle_r", 0.3)), 0.0, BLADE_NOSE, ports, lights, joints,
-              no_docks, muzzles=muzzles, cabin=cabin)  # fmt: skip
+              docks, muzzles=muzzles, cabin=cabin, add_ons=(mp.LOCK,))  # fmt: skip
 
 
 def build(ctx: BuildContext) -> AssetOutputs:

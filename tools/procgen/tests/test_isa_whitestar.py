@@ -17,6 +17,7 @@ from tools.procgen.core import loadout
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import low_set_mb, over_budget, texture_mb
 from tools.procgen.core.geometry import Material, Mesh
+from tools.procgen.parts import isa_whitestar_collar as port_parts
 from tools.procgen.parts import isa_whitestar_hull as hull
 from tools.procgen.parts import isa_whitestar_source as source
 from tools.procgen.styles import isa_whitestar as look
@@ -35,6 +36,37 @@ HALL_DEPTH_M = 34.2
 def soup(tris: np.ndarray) -> Mesh:
     """Triangles as a mesh the scans read."""
     return Mesh(tris.reshape(-1, 3), np.arange(3 * len(tris)).reshape(-1, 3), np.zeros(len(tris), dtype=int), (Material("gray", (0.5, 0.5, 0.5)),))
+
+
+def lowest(tris: np.ndarray, x: float, z: float) -> float:
+    """The height of the lowest face over a point of the ground plan."""
+    a, u, v = tris[:, 0], tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]
+    det = u[:, 0] * v[:, 2] - u[:, 2] * v[:, 0]
+    ok = np.abs(det) > 1e-9
+    a, u, v, det = a[ok], u[ok], v[ok], det[ok]
+    p, q = x - a[:, 0], z - a[:, 2]
+    s, t = (p * v[:, 2] - q * v[:, 0]) / det, (q * u[:, 0] - p * u[:, 2]) / det
+    on = (s >= 0.0) & (t >= 0.0) & (s + t <= 1.0)
+    return float((a[on, 1] + s[on] * u[on, 1] + t[on] * v[on, 1]).min())
+
+
+def creases(tris: np.ndarray, at: tuple[float, float], reach_m: float, bend_deg: float = 9.0) -> list[list[float]]:
+    """The open or bent edges of a skin that pass within ``reach_m`` of a point of the ground plan."""
+    normal = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+    normal /= np.maximum(np.linalg.norm(normal, axis=1), 1e-12)[:, None]
+    edges: dict[tuple, list[int]] = {}
+    for k, tri in enumerate(np.round(tris, 2).tolist()):
+        for a, b in ((0, 1), (1, 2), (2, 0)):
+            edges.setdefault(tuple(sorted((tuple(tri[a]), tuple(tri[b])))), []).append(k)
+    out = []
+    for (a, b), faces in edges.items():
+        if len(faces) > 1 and min(float(normal[faces[0]] @ normal[k]) for k in faces[1:]) > np.cos(np.radians(bend_deg)):
+            continue
+        p, along = np.subtract(at, (a[0], a[2])), np.subtract((b[0], b[2]), (a[0], a[2]))
+        near = np.clip(p @ along / max(along @ along, 1e-9), 0.0, 1.0)
+        if np.linalg.norm(p - near * along) < reach_m:
+            out.append([*a, *b])
+    return out
 
 
 class WhiteStarBuildTests(unittest.TestCase):
@@ -88,8 +120,37 @@ class WhiteStarBuildTests(unittest.TestCase):
     def test_the_docking_port_looks_down_from_the_belly_ahead_of_the_middle_nozzle(self) -> None:
         (port,) = self.hp["docking_ports"]
         self.assertEqual((port["position"][0], tuple(port["out"])), (0.0, (0.0, -1.0, 0.0)))
+        self.assertTrue(port["across"], "a craft with its lock on its back may lie along the belly")
         nozzle = next(e for e in self.hp["engines"] if e["name"] == "engine_c")
         self.assertLess(port["position"][2], nozzle["position"][2] - 15.0)
+
+    def test_the_belly_is_uncut_where_the_collar_comes_out_and_hides_all_of_it_while_it_is_in(self) -> None:
+        (port,) = self.hp["docking_ports"]
+        skin = glb_triangles(self.dir / self.mesh["file"])
+        x, face, z = port["position"]
+        inside = port_parts.IN_Y - self.manifest["centroid_offset"][1]
+        for r in np.linspace(0.0, 2.2, 5):
+            for a in np.linspace(0.0, 2.0 * np.pi, 12, endpoint=False):
+                below = lowest(skin, x + r * np.cos(a) + 0.003, z + r * np.sin(a) + 0.007)
+                self.assertAlmostEqual(below - face, port_parts.REACH_M, delta=0.45, msg=f"smooth skin at {r:.1f} m, {a:.1f} rad")
+                self.assertGreater(inside - below, 0.15, "the collar's lower end lies inside it")
+        self.assertEqual(creases(skin[skin[..., 1].max(axis=1) < face + port_parts.REACH_M + 2.0], (x, z), 4.0), [], "nor does a crease of the model look like its edge")
+
+    def test_the_collar_is_three_sleeves_that_reach_the_port_and_stay_joined(self) -> None:
+        (port,) = self.hp["docking_ports"]
+        collar = port["collar"]
+        self.assertEqual([p["plate"] for p in collar["plates"]], ["root", "middle", "head"])
+        spans = []
+        for plate in collar["plates"]:
+            tris = glb_triangles(self.dir / plate["file"])
+            self.assertTrue(np.all([b[1][1] <= a[1][1] for a, b in zip(plate["way"][:-1], plate["way"][1:], strict=True)]), "it only ever slides out")
+            self.assertEqual((plate["way"][0][0], plate["way"][0][1], plate["way"][-1][0]), (0.0, [0.0, 0.0, 0.0], 1.0))
+            down = plate["way"][-1][1][1]
+            spans.append((tris[..., 1].min() + down, tris[..., 1].max() + down))
+        self.assertAlmostEqual(spans[-1][0], port["position"][1], delta=0.01, msg="the head's face is the port")
+        for outer, inner in zip(spans[:-1], spans[1:], strict=True):
+            self.assertGreater(inner[1], outer[0] + 0.3, "each sleeve's top is still inside the one it came out of")
+        self.assertGreater(spans[0][1], port["position"][1] + port_parts.REACH_M + 0.4, "and the widest one's inside the belly")
 
     def test_inside_the_cruiser_budget_with_a_far_mesh_that_holds(self) -> None:
         budget = self.manifest["budget"]

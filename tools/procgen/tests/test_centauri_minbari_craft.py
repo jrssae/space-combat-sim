@@ -189,7 +189,7 @@ class CraftChecks:
                 "collision", "nav_lights", "turrets", "docking_ports", "chunks"}  # fmt: skip
         self.assertEqual(set(self.hp), keys | ({"screens"} if self.CRAFT.cabin else set()))
         self.assertEqual(self.hp["turrets"], [], "no turrets")
-        self.assertEqual(self.hp["docking_ports"], [], "it lands in bays (Q93)")
+        self.assertEqual([p["name"] for p in self.hp["docking_ports"]], ["dorsal_lock"] if self.asset_id == "minbari_flyer" else [], "its own locks (Q93)")
         self.assertGreater(self.hp["mass_kg"], 0.0)
 
     def test_the_centre_of_mass_is_on_the_thrust_line(self) -> None:
@@ -576,7 +576,7 @@ class MinbariFlyerTests(CraftChecks, unittest.TestCase):
             "crossbar": ((-8.33, 8.33), (-0.31, 0.25), (29.88, 34.75)),
             "spindle_r": ((7.42, 9.24), (-3.67, 3.66), (25.19, 40.0)),
         }
-        self.assertEqual(set(by_name), set(expected))
+        self.assertEqual(set(by_name), set(expected) | {mp.LOCK}, "and the docking lock, which is ours")
         for name, spans in expected.items():
             lo, hi = box(name)
             for axis, (a, b) in enumerate(spans):
@@ -670,8 +670,8 @@ class MinbariFlyerTests(CraftChecks, unittest.TestCase):
         dressed, marks = mf.dress(self.pieces, self.CRAFT.look)
         seams = {}
         for p in dressed:
-            if p.name == mp.CANOPY:
-                self.assertFalse(p.part.seams, "the cockpit window is plain glass: no grid")
+            if p.name in (mp.CANOPY, mp.LOCK):
+                self.assertFalse(p.part.seams, "the cockpit window is plain glass, the docking lock plain metal: no grid")
                 continue
             features = p.part.seams.features()
             self.assertTrue(features and all(isinstance(f, Hexes) for f in features), p.name)

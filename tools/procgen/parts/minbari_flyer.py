@@ -11,7 +11,7 @@ The table samples every shell evenly, so the mesh is built from a lean subset of
 volumes, the collision boxes and the masses keep the full table.
 
 The game's own additions (Q91, Q97) are cut into the measured fronts: a gun's bore in each inner hull, a thruster's hole in each
-thruster pod, and a larger rounded rectangle in each outer hull, where the vectoring thruster sits.
+thruster pod, and a larger rounded rectangle in each outer hull, where the vectoring thruster sits. A docking lock stands on the fuselage's back.
 
 Frame (authored, metres): x to starboard, y up, z aft from the nose tip (z = 0), x and y centred on the reference
 model's box. Right pieces are mirrored by the pipeline.
@@ -30,7 +30,7 @@ from ..core.civilian import RIGHT, Piece
 from ..core.geometry import Material, Mesh
 from ..core.portable_math import hypot
 from ..styles import Style
-from . import Anchor, Collision
+from . import Anchor, Collision, dock_lock
 from .ea_shuttle import Z_AXIS, loft_solid, piece
 from .frazi import fitted_box, outward
 from .narn import LoftSolid
@@ -42,6 +42,7 @@ LENGTH_M = 40.0
 DATA = Path(__file__).with_name("minbari_flyer_data.json")
 HULL_MASS_KG = 72_900.0  # shared out by each shell's measured skin
 PETALS = 12
+LOCK = "lock"  # the docking lock's piece
 CANOPY = "canopy"  # the nose cap's piece: the cockpit window
 GLOW_FROM_Z = 37.0  # the spindles' tails glow: the Flyer's drive
 EYE = (0.0, 0.0, 3.38)  # in the cabin, the round window ahead of it just behind the glass cap
@@ -136,6 +137,9 @@ CROSSBAR_Y = (float(rings_of("crossbar")[0][:, 1].min()), float(rings_of("crossb
 _MID_BAR = rings_of("crossbar")[len(rings_of("crossbar")) // 2]
 CROSSBAR_Z = (float(_MID_BAR[:, 2].min()), float(_MID_BAR[:, 2].max()))  # its edges at the fuselage, where its chord is shortest
 WAIST_AT = _centre(ring_at(rings_of("waist"), 26.5))  # the upper waist pod's axis; the lower one mirrors it
+CROWN_Y = max(float(r[:, 1].max()) for r in rings_of("fuselage"))
+LOCK_AT = (0.0, CROWN_Y + 0.06, 9.2)  # the middle of the docking lock's face, on the widest, level part of the fuselage's back
+LOCK_HATCH_M, LOCK_SUNK_M = 0.035, 0.5  # how far inside the ring its hatch lies, and how far down the ring's foot goes
 SPINDLE_X = _centre(ring_at(rings_of("spindle"), 33.0))[0]
 
 
@@ -269,6 +273,17 @@ def _pieces_near(x_lo: float, x_hi: float) -> list[list[float]]:
 
 
 # --- the pieces ----------------------------------------------------------------------------------------------------------------
+def lock_pieces(style: Style) -> list[Piece]:
+    """The docking lock on the fuselage's crown: a low lobed ring round a shut hatch with a dark groove at its edge, its foot sunk in the skin. A piece of its own, so
+    the hull's pattern stops at it."""
+    r = dock_lock.RADIUS_M
+    ring = ((0.88, -LOCK_HATCH_M), (0.93, 0.0), (r - 0.05, 0.0), (r, -0.04), (r + 0.04, -LOCK_SUNK_M))
+    meshes = [dock_lock.ring_mesh(ring, LOCK_AT, style.material("hull_panel")),
+              dock_lock.ring_mesh(((0.8, -LOCK_HATCH_M), (0.88, -LOCK_HATCH_M)), LOCK_AT, style.material("hull_dark")),
+              dock_lock.ring_mesh(((0.0, -LOCK_HATCH_M), (0.8, -LOCK_HATCH_M)), LOCK_AT, style.material("stripe"))]
+    return [piece(LOCK, "body", meshes, 0.0, fine=0.6, anchors={"lock": Anchor(LOCK_AT, (0.0, 1.0, 0.0))})]
+
+
 def body_pieces(style: Style, full: bool = False) -> list[Piece]:
     """The fuselage, its nose a cap inside a ring of twelve petals. The cap is the cockpit's window: a part of its own, so the
     body's paint stops at the glass."""
@@ -367,4 +382,4 @@ def crossbar_pieces(style: Style, full: bool = False) -> list[Piece]:
 def assemble(style: Style, full: bool = False) -> list[Piece]:
     """Every piece of the Flyer in the authored frame (centre pieces and the starboard of each pair); ``full``: lofted through
     the whole table, the skin the thinned build is checked against."""
-    return [*body_pieces(style, full), *hull_pieces(style, full), *bow_pieces(style, full), *waist_pieces(style, full), *crossbar_pieces(style, full)]
+    return [*body_pieces(style, full), *lock_pieces(style), *hull_pieces(style, full), *bow_pieces(style, full), *waist_pieces(style, full), *crossbar_pieces(style, full)]

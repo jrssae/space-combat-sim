@@ -36,7 +36,9 @@ The blades and spindles are diamond-shaped in section, wide at the middle and th
 
 ## Hardpoints
 
-No docking_ports entry; the Flyer lands in a bay (Q93).
+The Flyer lands in bays (Q93), and mates with a White Star's collar by the lock on its back, which is ours: no reference shows one. It is a low ring
+of six shallow lobes, 1.3 m in radius, 6 cm over the skin, round a shut hatch with a dark groove at its edge, plain metal without the hull's pattern. The craft's
+origin does not count it (`Craft.add_ons`), so everything else on the Flyer keeps its place.
 
 | Hardpoint | Location and notes |
 | --- | --- |
@@ -44,6 +46,7 @@ No docking_ports entry; the Flyer lands in a bay (Q93).
 | `pods[]` main | `l`, `r`: the spindles' tails, (±8.3, 0, 40); the gravitic drive, drawn with no plume |
 | `pods[]` retro | each bow blade's nose, (±8.35, 0, 0.96), between its two thruster pods, which draw it (Q97) |
 | `rcs[]` | each blade's two thruster pods, (±8.33, ±1.28, 0), firing forward from their holes and tagged `retro` (they draw their side's braking), radius 0.34; the outer hull's front just inside each blade, (±7.42, 0, 1.7), a vectored port: `"vector"` 85° up and down, 80° inboard, 20° outboard, radius 0.27 (6, Q97) |
+| `docking_ports[]` | `dorsal_lock`, (0, 3.12, 9.2) on the widest part of the fuselage's back, facing up |
 | `muzzles[]` | `l_gun`, `r_gun` at the mouths of the bores in the inner hulls' fronts either side of the fuselage, (±3.59, 0, 3.8), firing forward (Q91, Q97) |
 | `cockpit_camera`, `nav_lights.cabin`, `screens` | in the cabin, (0, 0, 3.38), the round window 1.4 m ahead at the glass cap's foot ("The cabin", below) |
 | `nav_lights` port and starboard, top | the spindles' flanks; the fuselage's crown |

@@ -105,6 +105,7 @@ class Craft:
     # A far mesh for the hull (``far_mesh.py``), where the importer's levels start late: the crew shuttle's first (11.8 k of 23.9 k
     # triangles) starts at 5.2 km, when it is under 6 px long; its far mesh takes over from 300 m with 1.3 k.
     far_mesh: bool = False
+    add_ons: tuple[str, ...] = ()  # small pieces the body origin does not count, so adding one moves nothing else on the craft
     # The cabin the cockpit view shows, for the pilot's eye (body frame): its mesh, the light on it and its dash's screens.
     cabin: Callable[[np.ndarray], tuple[Mesh, np.ndarray, dict[str, dict]]] | None = None
 
@@ -501,13 +502,18 @@ def hardpoints(craft: Craft, pieces: list[cv.Piece], chunks: list[dict[str, Any]
             **({"corners": [at(p) for p in lights["corners"]]} if "corners" in lights else {}),
         },
         "turrets": [],
-        "docking_ports": [{"name": name, "position": at(spot), "out": cv.r(out), "up": [0.0, 1.0, 0.0]}
+        "docking_ports": [{"name": name, "position": at(spot), "out": cv.r(out), "up": [0.0, 1.0, 0.0] if abs(out[1]) < 0.9 else [0.0, 0.0, -1.0]}
                           for name, spot, out in craft.docks(by_name)],
         "chunks": [{**c, "joint": at(joints[c["name"]])} for c in chunks],
     }
 
 
 # --- build -------------------------------------------------------------------------------------------------------------------
+def origin_of(craft: Craft, sampled: list[cv.Sampled]) -> np.ndarray:
+    """The authored position of the body origin: the centroid of the craft's visible surface, its add-ons left out."""
+    return cv.centroid([s for s in sampled if s.piece.name not in craft.add_ons])
+
+
 def build_craft(craft: Craft, ctx: BuildContext) -> AssetOutputs:
     """Generate one craft into ``ctx.out_dir``.
 
@@ -526,7 +532,7 @@ def build_craft(craft: Craft, ctx: BuildContext) -> AssetOutputs:
     pieces, markings = craft.dress(craft.assemble(look.style), look)
     built, markings = cv.scaled_pieces(pieces, craft.scale), cv.scaled_markings(markings, craft.scale)
     sampled = cv.sample_pieces(built, ctx, spacing, buried_margin=BURIED_MARGIN_M * craft.scale)
-    offset = cv.centroid(sampled)
+    offset = origin_of(craft, sampled)
     parts = cv.hull_parts(sampled, offset, markings)
     if craft.drawn is not None:
         parts = [dataclasses.replace(p, mesh=craft.drawn(p.mesh)) for p in parts]

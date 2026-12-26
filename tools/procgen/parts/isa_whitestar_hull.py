@@ -16,10 +16,12 @@ from ..styles import Style
 from . import Part
 from . import capital as cp
 from . import isa_whitestar_bay as bay
+from . import isa_whitestar_collar as collar
 from . import isa_whitestar_guns as guns
 from . import isa_whitestar_source as source
 from .capital_bays import Hall, hall_of, inside_halls
 from .centauri_primus_hull import _hull, mesh_of
+from .dock_lock import RADIUS_M
 
 # Each module's section.
 SECTION = {"bow": "bow", "jaw": "bow", "mouth": "bow", "canopy": "bridge", "spine": "core", "belly": "reactor", "tail": "bay", "hall": "bay", "wing_upper": "wing", "wing_lower": "wing", "pod": "pod",
@@ -51,7 +53,6 @@ ENGINES = (Engine("engine_r", (59.0, -10.36, 151.05), 2.2, 0.4, 1.98, 0.79, 3.4)
            Engine("engine_c", (0.0, -14.72, 138.6), 1.5, 0.2, 1.36, 0.66, 2.0))  # fmt: skip
 SKIN_BEND = 0.08  # how fast the skin round the hall falls away, a meter
 PANE_GAP_M = 0.3
-DOCK_AT, DOCK_R = (0.0, -19.95, 116.0), 1.3  # the docking port, on the belly's middle line: the middle of its collar's face
 
 
 class Region(NamedTuple):
@@ -217,18 +218,6 @@ def side_lamps() -> np.ndarray:
     return bay.turned_to(np.concatenate(panes), 2, -1.0)
 
 
-def collar() -> np.ndarray:
-    """The docking port: a low ring round a shut hatch, standing out of the belly."""
-    x, y, z = DOCK_AT
-    profile = ((0.0, 0.12), (0.72, 0.12), (0.8, 0.0), (1.0, 0.0), (1.12, 0.5))  # from the hatch's middle out: share of the radius, how far up into the skin
-    turn = np.linspace(0.0, 2.0 * np.pi, 15)
-    rings = np.array([[(x + r * DOCK_R * np.cos(a), y + up, z + r * DOCK_R * np.sin(a)) for a in turn] for r, up in profile])
-    a, b = rings[:-1], rings[1:]
-    tris = np.concatenate([np.stack([a[:, :-1], b[:, :-1], b[:, 1:]], axis=2).reshape(-1, 3, 3), np.stack([a[:, :-1], b[:, 1:], a[:, 1:]], axis=2).reshape(-1, 3, 3)])
-    soup = source.skin(tris, 30.0)
-    return bay._whole(soup if soup[:, 0, 4].mean() < 0.0 else source.skin(tris[:, ::-1], 30.0))
-
-
 LAMP_CREASE_DEG = 50.0
 SECTION_POINTS = 5
 LIP_M, LIP_SUNK_M = 0.7, 0.04
@@ -361,7 +350,6 @@ def regions() -> dict[str, Region]:
             part = "gun_neutron" if name.startswith("neutron") else "gun_fusion"
             add(_key(part, 1.0), soup, role)
             add(_key(part, -1.0), twin, role)
-    add("drive", collar(), "hull_dark")
     add("canopy", bay.skirt(source.soups()[7]), "skirt")
     add("door", cut.shut, "door_skin")
     add("door_works", cut.shut_works, "door_works")
@@ -393,7 +381,7 @@ def points(key: str) -> list[cp.Hardpoint]:
         if {"engine_r": "pod_r", "engine_l": "pod_l", "engine_c": "drive"}[e.name] == key:
             out.append(cp.Hardpoint(e.name, cp.ENGINE, e.at, (0.0, 0.0, -1.0), (0.0, 1.0, 0.0), {"share": e.share, "radius_m": e.radius_m, "throat": cp.throat(e.half_m, e.half_m, e.floor, e.depth_m)}))
     if key == "drive":
-        out.append(cp.Hardpoint("belly_port", cp.DOCK, DOCK_AT, (0.0, -1.0, 0.0), (0.0, 0.0, -1.0), {"radius_m": DOCK_R}))
+        out.append(cp.Hardpoint(collar.PORT, cp.DOCK, collar.FACE_AT, (0.0, -1.0, 0.0), (0.0, 0.0, -1.0), {"radius_m": RADIUS_M, "across": True}))
     if key == "hall":
         w, h = 2.0 * bay.HALL_X, bay.ROOF_Y - bay.FLOOR_Y
         params = {"exit": (0.0, 0.5 * (bay.ROOF_Y + bay.FLOOR_Y) - h / 6.0, bay.MOUTH_Z), "mouth_m": [w, h], "depth_m": bay.MOUTH_Z - bay.BACK_Z, "craft": CRAFT, "capacity": 2}
