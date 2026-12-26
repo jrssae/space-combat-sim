@@ -20,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..core import coplanar, stl_clean
+from ..core import coplanar, shell_close, stl_clean
 from ..core.context import REPO_ROOT
 from ..core.curved_refine import refined, skinned, turned
 
@@ -38,6 +38,9 @@ TURNED = {"canister": (0, 20.0), "dome": (1, 16.0), "ball": (1, 16.0), "boom": (
 _BARS = (2392, 2394, 2396, 2398, 2400, 2402, 2404, 2406, 2569, 2571, 16769, 16771, 16773, 16775, 16777, 16779, 16781, 16783, 17047, 17049)
 SEATED = {**dict.fromkeys(_BARS, (0.0, -0.15, 0.0)), 12075: (0.12, -0.28, 0.0), 11886: (0.75, -0.43, 0.04)}
 HIDDEN = (3687, 14033)
+# The shells the model leaves open where the hole shows (the wedge blocks ahead of the brackets, the finned fittings on the hangar's flanks):
+# filled, or the eye would see out through their far walls.
+OPEN = (1105, 1421, 13884, 13886, 576, 962, 17103, 17133)
 CURVED = {"tank": (0.05, 12.0), "capsule": (0.05, 14.0), "retro": (0.05, 12.0), "pipe": (0.06, 26.0)}
 
 
@@ -123,7 +126,7 @@ def drawn() -> list[tuple[dict, np.ndarray]]:
     tris, labels = reference()
     order = np.argsort(labels, kind="stable")
     tris, labels = tris[order], labels[order]
-    own = {int(i): stl_clean.cleaned(tris[a:b]) + np.asarray(SEATED.get(int(i), (0.0, 0.0, 0.0))) for i, a, b in _runs(labels)}
+    own = {int(i): (shell_close.closed if int(i) in OPEN else stl_clean.cleaned)(tris[a:b]) + np.asarray(SEATED.get(int(i), (0.0, 0.0, 0.0))) for i, a, b in _runs(labels)}
     kept = [e for e in entries() if e["id"] not in HIDDEN]
     pieces = coplanar.separate_pieces([own[e["id"]] for e in kept])
     return [(e, _drawn(e["name"], p)) for e, p in zip(kept, pieces, strict=True)]

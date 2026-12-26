@@ -21,6 +21,7 @@ from tools.procgen.core import capital as cap
 from tools.procgen.core import collision as col
 from tools.procgen.core import crossing
 from tools.procgen.core import manifest as manifest_io
+from tools.procgen.core import shell_close
 from tools.procgen.core.budgets import low_set_mb, over_budget, texture_mb
 from tools.procgen.core.context import BuildContext
 from tools.procgen.core.geometry import Material, Mesh
@@ -274,6 +275,11 @@ class NovaLayoutTests(unittest.TestCase):
             corners = np.array([(x, y) for x in box[:, 0] for y in box[:, 1]])
             off = np.hypot(np.abs(corners[:, 0]) - hull.ENGINE_XY, np.abs(corners[:, 1]) - hull.ENGINE_XY)
             self.assertLess(float(off.max()), hull.ROUND_CELLS["engine"][0][2])
+
+    def test_the_shells_the_model_leaves_open_to_view_are_filled(self) -> None:
+        drawn = {e["id"]: soup[..., :3] for e, soup in source.drawn()}
+        for shell in source.OPEN:
+            self.assertEqual(shell_close.open_edges(drawn[shell], 1e-3), 0, f"shell {shell}")
 
     def test_the_engines_paint_changes_on_one_line(self) -> None:
         for name in hull.ENGINES:

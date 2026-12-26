@@ -130,11 +130,32 @@ def face_fittings(s: Style) -> list[cp.Module]:
     return out
 
 
+def _throat() -> np.ndarray:
+    """The walls between the hole in the bow's face and the hall's mouth behind it: the block's own, run on to the hall's front."""
+    tris, tags = om.loft.shell_parts(next(t for t in om.loft.region(REGION)["shells"] if t["name"] == "bow_block"))
+    walls = tris[(tags == om.loft.HOLE) & (tris[..., 2].max(axis=1) < om.BAY_MOUTH_Z)]
+    walls[..., 2] = np.where(walls[..., 2] > walls[..., 2].min() + 1.0, om.BAY_MOUTH_Z, walls[..., 2])
+    return walls
+
+
+def _with_throat_sides(block: cp.Module) -> cp.Module:
+    """The block with its throat's two sides solid: the hall's own walls begin behind them."""
+    front = float(_throat()[..., 2].min())
+    x, depth = 0.5 * (om.BAY_MOUTH[0] + om.BAY_WALL), om.BAY_MOUTH_Z - front
+    sides = [col.box(f"throat_{side}", (at, om.BAY_Y, front + 0.5 * depth), (om.BAY_WALL, om.BAY_MOUTH[1], depth)) for side, at in (("right", x), ("left", -x))]
+    return dataclasses.replace(block, shapes=(*block.shapes, *sides))
+
+
 def modules(s: Style) -> list[cp.Module]:
     """The bow face's modules: the sensor boom, the bow block (the frame round the bay), the bay, the shields and the fittings."""
+    # The hall is a little wider than the block's own hole: what of the block lies in it would show in the bay as openings, and the
+    # block's back stands inside the command block. Both are left out.
+    half = 0.5 * np.array(om.BAY_MOUTH)
+    hall = np.array([-half[0], om.BAY_Y - half[1], om.BAY_MOUTH_Z - 0.5]), np.array([half[0], om.BAY_Y + half[1], om.BAY_BACK_Z])
     shells = om.shell_modules(REGION, s, {"probe_bulb": [("sensor_boom", "", "bow")], "bow_block": [("bay_fore_frame", "", "bow")]},
-                              hole_elsewhere=("bow_block",))
-    return [*shells, *bay(s), *shields(s), *face_fittings(s)]
+                              hole_elsewhere=("bow_block",), hidden={"bow_block": (om.loft.CAP_AFT,)}, more={"bow_block": (_throat(), om.loft.OUTER)},
+                              within={"bow_block": hall})
+    return [_with_throat_sides(m) if m.name == "bay_fore_frame" else m for m in shells] + [*bay(s), *shields(s), *face_fittings(s)]
 
 
 __all__ = ["INTERIOR_MODULES", "LOWER_PANEL", "bay", "face_fittings", "modules", "renegade_x", "shield_mark", "shields"]

@@ -35,6 +35,8 @@ is one piece with no flicker or bleed by its own test.
 ### What is drawn and how
 
 The model's 1 154 shells are drawn where it has them, but for two nothing can see; none is mirrored, since the bow's two sides differ.
+Eight shells the model leaves open where the hole shows (the wedge blocks by the brackets, the hangar's finned fittings; `ea_nova_source.OPEN`) are filled
+(`core/shell_close.py`).
 Faces of two shells in one plane are set a little apart, a few small parts that hang free are seated, and the round parts (canisters,
 tanks, booms, domes, the engine bells) get more sides; every other corner stays the model's. Added: a plate with three nozzle rings
 in each of the chin's two retro ovals, a dark engine mouth in each of the four bells (the light of thrust is the game's, `CapitalPlumes`), the name and the emblem on

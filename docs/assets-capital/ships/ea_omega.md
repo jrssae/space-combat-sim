@@ -104,7 +104,7 @@ block 2.
 | Far levels | the near level from 7.0 km, 25 114 (hull 15 900, drum 9 214), 24 000 asked, with the shields' front bevels, the name board and the emblem, outline at least 0.970 (hull) and 0.977 (drum); the far mesh from 13.5 km, 5 652 (3 964, 1 688) (architecture, `far-meshes.md`) |
 | Collision | 385 shapes over twelve sections (the bar: under 400, at most 64 a section), coverage 1.0 within 1 m, no shape more than 2.5 m off the skin |
 | Texture sets | two 4 096 px atlases (the hull 0.91 m a texel, the drum 0.68 m): 106.7 MB high, 26.7 MB low |
-| Build | 326.6 s for the whole asset (far meshes and break-up chunks included: 145 272 triangles written) |
+| Build | 326.6 s for the whole asset (far meshes and break-up chunks included), measured at 145 272 triangles written; 156 348 now |
 | Mass (informational) | from the skin's area at 260 kg/m2; the `ShipSpec` keeps 1.05e9 kg |
 
 **Budget rules (the maintainer, M10-T68, for every hull).** The LOD0 bar, the capital row's 100 000
@@ -150,7 +150,8 @@ loadout keeps its counts).
   the Agamemnon's, lined in Babylon 5's grey bay metal and lit red from inside, no glowing rim and no door (Q64;
   `launch_bay(metal=True, rim=False)`); `craft` `starfury_ally`, `capacity` 32. The Agamemnon's decks across the bay are left out
   so the hall stays open for its Starfuries; nothing of the hull stands ahead of the mouth
-  (`test_the_launch_path_ahead_of_the_bay_is_clear`), so T17's launches leave straight ahead;
+  (`test_the_launch_path_ahead_of_the_bay_is_clear`), so T17's launches leave straight ahead. Walls join the hole in the bow's face to
+  the hall's front, and the block's faces inside the hall are left out, so no place there is seen through;
 - the two pill tanks standing on end under the reactant tanks (the Agamemnon's ringed capsules, front at 167 m), struts out to the
   shields;
 - a small warm yellow lamp at the tip of each of the four posts that reach 78 m ahead of the mouth's corners (Q75, Q430; `marks.post_lamps`: `lights[]` of

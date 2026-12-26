@@ -11,6 +11,8 @@ const ASIMOV: StringName = &"ea_asimov"
 const TEST_CRUISER: StringName = &"capital_test_cruiser"
 const GEN_ASSETS_HINT: String = "run scripts/gen_assets.sh, then scripts/run_tests.sh (it imports first)"
 const RADIUS_M: float = 10000.0
+## Just past the edge, where the far mesh of every ship here has begun to fade in, wherever its middle lies.
+const AT_THE_EDGE_M: float = 11300.0
 const POSE := Basis(Vector3(0.6, 0.0, 0.8), Vector3(0.0, 1.0, 0.0), Vector3(-0.8, 0.0, 0.6))
 
 var tw: TierWorld
@@ -122,7 +124,7 @@ func test_past_the_swap_a_capital_is_an_instance_of_each_far_mesh_with_its_drum_
 func test_at_the_edge_everything_its_body_shows_is_drawn_where_the_body_has_it() -> void:
 	_camera.fov = 15.0
 	for type: StringName in [OMEGA, NOVA, PRIMUS]:
-		var ship: CapitalShip = _capital(type, 11200.0)
+		var ship: CapitalShip = _capital(type, AT_THE_EDGE_M)
 		for pair: CapitalGunPair in ship.gun_pairs:  # aimed somewhere of its own, and drawn so
 			pair.aimed += Vector2(0.4, 0.2)
 			pair.take(pair.angle, pair.moving, pair.global_transform)
@@ -136,7 +138,7 @@ func test_at_the_edge_everything_its_body_shows_is_drawn_where_the_body_has_it()
 		for node: Node in ship.find_children("*", "MeshInstance3D", true, false):
 			var part := node as MeshInstance3D
 			var ends: float = part.visibility_range_end
-			if part.mesh == null or not _shown_on(ship, part) or (ends > 0.0 and ends < 11200.0) or _behind_a_level(ship, part):
+			if part.mesh == null or not _shown_on(ship, part) or (ends > 0.0 and ends < AT_THE_EDGE_M) or _behind_a_level(ship, part):
 				continue
 			var at := Transform3D.IDENTITY
 			var up: Node3D = part

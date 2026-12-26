@@ -225,7 +225,7 @@ def _solid(points: np.ndarray) -> bool:
 def shell_modules(region: str, s: Style, names: dict[str, list[tuple[str, str, str]]], roles: HullRoles = HullRoles(),
                   special: dict[int, str] | None = None, hole_elsewhere: tuple[str, ...] = (), hidden: dict[str, tuple[int, ...]] | None = None,
                   adopt: dict[str, tuple[tuple[str, int], ...]] | None = None, more: dict[str, tuple[np.ndarray, int]] | None = None,
-                  hall: tuple[str, ...] = ()) -> list[cp.Module]:
+                  hall: tuple[str, ...] = (), within: dict[str, tuple[np.ndarray, np.ndarray]] | None = None) -> list[cp.Module]:
     """A region's measured shells as modules. ``names`` gives, for each shell table, its copies: the module's name, the mirror
     that makes it (``""`` the table as measured, ``x``, ``y`` or ``xy``) and its section. A covered shell's collision is its
     measured hull groups, a greeble's none. A table in ``hole_elsewhere`` leaves out its hole's faces (another part lines it:
@@ -233,7 +233,7 @@ def shell_modules(region: str, s: Style, names: dict[str, list[tuple[str, str, s
     arm's end frame's back against the arm's end face); ``adopt`` gives a table faces of another's, by kind, so its collision covers
     them (the arm's end frames' recess floors, which lie on the arm's own end); ``more`` adds faces of one kind built elsewhere
     (the command block's front, a ring round the bow block); a table in ``hall`` has the launch bay's hall cut out of its
-    collision (:func:`around_hall`)."""
+    collision (:func:`around_hall`); ``within`` names the hall's box for a table whose faces reach into it: those inside are left out."""
     out = []
     tables = {t["name"]: t for t in loft.region(region)["shells"]}
     for table_name, copies in names.items():
@@ -244,6 +244,13 @@ def shell_modules(region: str, s: Style, names: dict[str, list[tuple[str, str, s
         if drop:
             keep = ~np.isin(tags, drop)
             tris, tags = tris[keep], tags[keep]
+        if table_name in (within or {}):
+            lo, hi = within[table_name]
+            inside = np.all((tris >= lo) & (tris <= hi), axis=2)
+            # A face that only reaches into the box ends in its side wall.
+            wall = np.sign(tris[..., 0]) * (hi[0] + 0.5 * BAY_WALL)
+            tris[..., 0] = np.where(inside & ~inside.all(axis=1)[:, None], wall, tris[..., 0])
+            tris, tags = tris[~inside.all(axis=1)], tags[~inside.all(axis=1)]
         for other, kind in (adopt or {}).get(table_name, ()):
             theirs, their_tags = loft.shell_parts(tables[other])
             tris, tags = np.concatenate([tris, theirs[their_tags == kind]]), np.concatenate([tags, their_tags[their_tags == kind]])

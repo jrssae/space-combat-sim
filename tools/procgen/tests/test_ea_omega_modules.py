@@ -87,6 +87,33 @@ class OmegaModuleTests(unittest.TestCase):
             for shape in m.shapes:
                 self.assertFalse(bool((shape.distance(points) < 1e-6).any()), f"{shape.name} stands in the hall")
 
+    def test_the_bay_mouth_is_walled_and_nothing_of_the_block_stands_in_the_hall(self) -> None:
+        """Walls run from the hole in the bow's face to the hall's front, facing in; behind it the block has no face in the hall,
+        where one turned away would be seen through."""
+        block = next(m for m in eo.modules() if m.name == "bay_fore_frame").part.mesh
+        tris = block.vertices[block.faces]
+        normal = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+        inward = (normal[:, :2] * (tris.mean(axis=1)[:, :2] - (0.0, eo.om.BAY_Y))).sum(axis=1) < 0.0
+        front, mouth = float(tris[..., 2].min()), eo.om.BAY_MOUTH_Z
+        throat = inward & (np.abs(tris[..., 2].min(axis=1) - front) < 0.05) & (np.abs(tris[..., 2].max(axis=1) - mouth) < 0.05)
+        reach = np.abs(tris[throat].reshape(-1, 3)).max(axis=0)
+        np.testing.assert_allclose(reach[:2], 0.5 * np.array(eo.om.BAY_MOUTH), atol=0.4)
+        area = 0.5 * np.sqrt((normal[throat] ** 2).sum(axis=1)).sum()
+        self.assertGreater(float(area), 170.0 * (mouth - front), "all the way round the mouth")
+        half = 0.5 * np.array(eo.om.BAY_MOUTH) - 0.5
+        inside = (np.abs(tris[..., 0]) < half[0]) & (np.abs(tris[..., 1] - eo.om.BAY_Y) < half[1]) & (tris[..., 2] > mouth + 0.05)
+        self.assertFalse(bool(inside.any()), "nothing of the block in the hall")
+        # Its own skin round the hall stays whole: the slanted corners, on which the hall's housing would show red.
+        table = next(t for t in eo.om.loft.region("bow_face")["shells"] if t["name"] == "bow_block")
+        skin, kinds = eo.om.loft.shell_parts(table)
+        areas = []
+        for corners in (skin[kinds == eo.om.loft.OUTER], tris):
+            n = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+            size = np.maximum(np.sqrt((n * n).sum(axis=1)), 1e-9)
+            slanted = np.all(np.abs(n[:, :2]) > 0.4 * size[:, None], axis=1) & (corners[..., 2].max(axis=1) > mouth + 1.0)
+            areas.append(0.5 * float(size[slanted].sum()))
+        self.assertAlmostEqual(areas[1], areas[0], delta=0.01 * areas[0])
+
     def test_every_beam_starts_on_the_hull(self) -> None:
         self.assertEqual(beam_checks.check(self, "ea_omega", cp.with_twins(eo.modules())), 6)
 
