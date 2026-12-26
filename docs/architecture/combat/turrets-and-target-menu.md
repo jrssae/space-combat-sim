@@ -204,6 +204,17 @@ depth pass for `wire_silhouette.gdshader`: a line only where the solid meets spa
 directions, gaps under about 1.6 % of the view's height closed, and a hole the hull closes round filled in the ground colour, so
 neither a slot nor a ring's middle shows. A known contact keeps the full wireframe.
 
+**A place to dock.** The menu offers Babylon 5's docking bay and cargo bay, a hull's docking collars and its shuttle bay, each a
+`NavPoint` whose `wire` names its drawing (`DockWires.key`: the asset and the place). Every collar shows one asset, `docking_collar`.
+A bay shows the piece of the built hull round its mouth, cut with the asset (`tools/procgen/core/dock_mesh.py`, run by `build_one` for every
+hull whose hardpoints have `bays`, `cradles`, `main_docking_bay` or `cargo_bay`; not launch tubes): a box round the mouth's middle, 1.6
+mouths each way but on a ship at least 5 % of the hull's radius, and only 0.4 mouths deep for the station's dock, whose decks would fill
+its mouth. Small bits, and parts whose box stays farther than 60 % of the box's reach from the mouth, are dropped. The piece is of the full
+mesh, because a far mesh closes the mouths. Places of one kind on a hull (the same mouth and depth) share a file. `docks.json` beside the
+manifest names each place's file, so the menu never parses a big hull's manifest. `python3 -m tools.procgen docks <ids|all>` adds them to
+hulls already built. `test_dock_wires` walks every hull and the station and fails on a place without one. Showing a place the first time
+loads its file in 1 to 3 ms; its lines are found a slice a frame, as a hull's.
+
 **Edges are found once per mesh and kept for the session** (`WirePreview._edges`, by the mesh's instance id). The search is
 GDScript, about 1 microsecond a triangle: 53 ms for the largest hull in one go. That is several frames, so `WirePreview`
 gives it 2 ms a frame (`FeatureEdgeJob`); the outline shows at once and the creases appear when the search ends (4 frames
@@ -218,6 +229,7 @@ id, the pod count, whether its pilot is attacking the player) go to `TargetPrevi
 |---|---|---|---|---|
 | ship | name, IFF colour | class · faction | hull bar and percent, range, closing speed, cargo pods (a hull with pod mounts) | wireframe |
 | beacon | name | `Nav buoy` · faction | range, closing speed | wireframe |
+| dock | the hull's name and the place | `Docking bay`, `Cargo bay`, `Docking collars` or `Shuttle bay` · faction | range, closing speed | the place's wireframe |
 | objective | its actor or id | `Mission objective` | its text, range | its actor's wireframe, or a diamond for a bare place |
 | unknown | `UNKNOWN`, grey | `No transponder` | range, closing speed | its outline fading in and out (Q176), else `NO ID` |
 | none | `NONE`, grey | what picking it clears | | nothing |
