@@ -126,7 +126,7 @@ func _fly(ship: CapitalShip, leg: Dictionary, group: FleetGroup, world: WorldFra
 		var side: Vector3 = way - ahead * along
 		wanted = ahead * signf(along) * minf(float(leg["mps"]), _stops_from(numbers, absf(along), now.dot(ahead)))
 		wanted += side.normalized() * minf(float(leg["side_mps"]),
-				sqrt(2.0 * minf(numbers[4], numbers[5]) * FleetClosing.THRUST_SHARE * SPARE * side.length()))
+				_eases_from(minf(numbers[4], numbers[5]), side.length(), now.dot(side.normalized())))
 	var off: Vector3 = (wanted - now).slide(ahead)
 	if off.length() > OFF_MPS and way.length() > THERE_M and leg["ahead"] == Vector3.ZERO:
 		ahead = off.normalized()
@@ -147,4 +147,10 @@ static func _stops_from(numbers: PackedFloat64Array, left_m: float, mps: float) 
 		if mps > THERE_MPS and FleetClosing.brake_m(numbers, mps, 0.0) >= left_m:
 			return 0.0
 		return INF if left_m > THERE_M else sqrt(numbers[3] * left_m)
-	return sqrt(2.0 * numbers[3] * FleetClosing.THRUST_SHARE * SPARE * left_m)
+	return _eases_from(numbers[3], left_m, mps)
+
+
+# The speed a hull that brakes at `push` may still have `left_m` short of its place, m/s. The helm takes `HELM_S` to answer, and at `mps`
+# the ship flies on for that long before it slows.
+static func _eases_from(push: float, left_m: float, mps: float) -> float:
+	return sqrt(2.0 * push * FleetClosing.THRUST_SHARE * SPARE * maxf(left_m - absf(mps) * FleetClosing.HELM_S, 0.0))

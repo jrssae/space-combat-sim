@@ -6,7 +6,7 @@ const LINE: Dictionary = {"capitals": [{"type": "ea_hyperion", "offset": [0, 0, 
 		{"type": "ea_nova", "offset": [1500, 0, 300], "fighters": 0}],
 		"wings": [{"type": "starfury_ally", "count": 6, "offset": [0, 0, -1100]}]}
 ## How far from its place a warship may come to rest, m.
-const STOPS_M: float = 110.0
+const STOPS_M: float = 50.0
 
 
 # How far warship `i` of `group` is from its place, m; a far one is parked, so not by its body.
