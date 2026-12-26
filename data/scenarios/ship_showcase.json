@@ -82,7 +82,7 @@
   {"type": "vree_xill", "name": "XILL", "hangar": false, "offset": [11000, -1200, -14333], "forward": [0, 0, -1]},
   {"type": "ea_asimov", "hangar": false, "offset": [2650, -1200, -12302], "forward": [0, 0, -1]},
   {"type": "ea_mining_transport", "hangar": false, "offset": [2650, -1200, -11538], "forward": [0, 0, -1]},
-  {"type": "ea_omega", "hangar": false, "offset": [2650, -1200, -8277], "forward": [0, 0, -1]},
+  {"type": "ea_omega", "hangar": false, "offset": [2650, -1200, -8278], "forward": [0, 0, -1]},
   {"type": "ea_nova", "hangar": false, "offset": [2650, -1200, -6300], "forward": [0, 0, -1]},
   {"type": "ea_hyperion", "hangar": false, "offset": [2650, -1200, -4482], "forward": [0, 0, -1]},
   {"type": "ea_warlock", "hangar": false, "offset": [2650, -1200, -2419], "forward": [0, 0, -1]},
