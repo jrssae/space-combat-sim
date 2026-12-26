@@ -129,5 +129,5 @@ func test_a_ship_bound_for_the_station_never_comes_back_to_the_gate() -> void:
 	await _fly(100.0, func() -> bool:
 		nearest_mps[0] = minf(nearest_mps[0], -(gate.global_basis.inverse() * (ship.linear_velocity - main.world.rest_velocity())).z)
 		return false)
-	assert_gt(nearest_mps[0], 60.0, "it flies on outward all the time, m/s")
+	assert_gt(nearest_mps[0], JumpPassageRules.SETTLE_MPS - 1.0, "it flies on outward all the time, m/s")
 	assert_gt(gate.local_of(ship.global_position).length(), TrafficPlaces.AXIS_RUN_M, "past the bend by now")
