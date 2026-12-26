@@ -12,6 +12,10 @@ var _frame_hulls := PackedFloat64Array()
 var _drum_hulls := PackedFloat64Array()
 var _core: Object = null  # the native core the surfaces were given to
 
+const RADAR_CLASS: StringName = &"ScsRadarHull"
+## The same hull for the player's radar: the frame, then the drum (`Station.radar_places`).
+var radar_hull: Object = null
+
 
 ## Packs both pieces' hit volumes and hulls for the core.
 func fill(collision: CollisionPieces, frame_volumes: Array[HitShape], drum_volumes: Array[HitShape]) -> void:
@@ -19,6 +23,9 @@ func fill(collision: CollisionPieces, frame_volumes: Array[HitShape], drum_volum
 	_drum_volumes = pack_volumes(drum_volumes)
 	_frame_hulls = pack_hulls(collision.piece("frame")["shapes"], frame_volumes)
 	_drum_hulls = pack_hulls(collision.piece("drum")["shapes"], drum_volumes)
+	radar_hull = NativeLib.instantiate(RADAR_CLASS)
+	radar_hull.add_piece(_frame_volumes, _frame_hulls)
+	radar_hull.add_piece(_drum_volumes, _drum_hulls)
 
 
 ## Gives the surfaces to the tree's core, if it has one.

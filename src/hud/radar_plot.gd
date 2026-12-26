@@ -25,6 +25,9 @@ var shapes := PackedByteArray()
 ## Each drawn station's half-size on a radar of radius 1 (its bounding radius at the display's scale), 0 for every other mark:
 ## `RadarModel.mark_scale` turns it into its rectangle's size.
 var extents := PackedFloat32Array()
+## The stations drawn by their hulls, those within the sensors: `{index, points, counts}`, convex polygons on a radar of radius 1, one
+## after another. Such a station's own mark is a small one on the nearest point of its hull.
+var outlines: Array[Dictionary] = []
 ## The selected contact's index (always the last), or -1.
 var selected_index: int = -1
 ## Each point on a radar of radius 1 centred at the origin (`RadarModel.to_screen`): a painter's transform places them all.

@@ -311,6 +311,11 @@ func set_spinning(on: bool) -> void:
 		surfaces.set_drum_rate(drum_body.get_instance_id(), spin.rate_rad_s if on else 0.0)
 
 
+## Where the pieces of `surfaces.radar_hull` are now, World frame.
+func radar_places() -> Array[Transform3D]:
+	return [global_transform, drum_body.global_transform]
+
+
 ## A point given in `body`'s frame (`drum` or `frame`, as the hardpoints name them), in the World now.
 func to_world(point: Vector3, body: String) -> Vector3:
 	return global_transform * StationHardpoints.to_station(point, body, drum_origin, drum_angle)

@@ -48,6 +48,9 @@ pub const SHAPES: usize = 6;
 /// rectangle spans half the display's width at most, so the ships around it still read.
 pub const STATION_CAP: f32 = 0.25;
 
+/// The extent of a station whose hull is drawn by itself (`radar_outline`).
+pub const BY_HULL: f64 = -1.0;
+
 /// A contact's category, in the target menu's order of tests (`TargetCategories._category_for`): too far to identify is
 /// unknown, then a navigation target, a hostile, a civilian hull or another people's ship, and a friend.
 pub fn category(unknown: bool, mark: u8, relation: u8) -> u8 {
@@ -150,8 +153,11 @@ pub fn extent_on_radar(range_m: f64, extent_m: f64) -> f64 {
 
 /// The scale of a mark whose body spans `extent_unit` of a unit radar (`extent_on_radar`), on a radar of `radius_px`, for a
 /// mark mesh `half_width` wide at scale 1: the body's real size on the display, never below `dot_radius` (every mark's size)
-/// nor past `STATION_CAP` of the radius.
+/// nor past `STATION_CAP` of the radius. One whose hull is drawn (`BY_HULL`) marks only the nearest point: no wider than a ship's.
 pub fn mark_scale(extent_unit: f32, radius_px: f32, dot_radius: f32, half_width: f32) -> f32 {
+    if extent_unit < 0.0 && half_width > 0.0 {
+        return dot_radius / half_width;
+    }
     if extent_unit <= 0.0 || half_width <= 0.0 {
         return dot_radius;
     }
@@ -287,7 +293,7 @@ pub fn plot(
         out.shapes.push(shape);
         // A station's rectangle grows with its real size on the display; on the rim it stays a mark.
         let extent = if shape == SHAPE_STATION && ranges[i] <= MAX_RANGE_M {
-            extent_on_radar(ranges[i], contacts.extents[i]) as f32
+            if contacts.extents[i] < 0.0 { BY_HULL as f32 } else { extent_on_radar(ranges[i], contacts.extents[i]) as f32 }
         } else {
             0.0
         };

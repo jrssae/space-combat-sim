@@ -78,6 +78,12 @@ static func plot(contacts: RadarContacts, selected_id: int, own_position: Vector
 	out.categories = r[10]
 	out.shapes = r[11]
 	out.extents = r[12]
+	for id: int in contacts.hulls:
+		var i: int = out.ids.find(id)
+		if i < 0 or out.rims[i] == 1:
+			continue  # beyond the sensors: a hollow mark on the rim
+		var drawn: Array = contacts.hulls[id][0].outline(contacts.hulls[id][1], own_position, own_basis, out.ranges[i])
+		out.outlines.append({"index": i, "points": drawn[0], "counts": drawn[1]})
 	out.bind_factions(order, contacts.faction_ix, contacts.faction_names)
 	return out
 
@@ -104,9 +110,9 @@ static func dot_buffers(plot: RadarPlot, centre: Vector2, radius_px: float, back
 
 ## The scale of the drawn contact `index`'s mark on a radar of `radius_px` whose marks are `dot_radius`: a station's rectangle
 ## takes its real size on the display as the range falls (the floor `dot_radius`, the cap a quarter of the radius for its
-## half-width), every other mark `dot_radius`. The native rule the buffers use.
+## half-width), one on its drawn hull is no wider than a ship's, every other mark `dot_radius`. The native rule the buffers use.
 static func mark_scale(plot: RadarPlot, index: int, radius_px: float, dot_radius: float) -> float:
-	if index < 0 or index >= plot.extents.size() or plot.extents[index] <= 0.0:
+	if index < 0 or index >= plot.extents.size() or plot.extents[index] == 0.0:
 		return dot_radius
 	if _native == null:
 		_native = NativeLib.instantiate(NATIVE_CLASS)

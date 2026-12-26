@@ -301,3 +301,20 @@ fn the_buffers_draw_a_station_at_its_scale() {
     assert_eq!((plain[SHAPE_STATION as usize][0], plain[SHAPE_STATION as usize][5]), (station, station));
     assert_eq!(plain[SHAPE_CIRCLE as usize][0], DOT_PX, "the ship keeps its size");
 }
+
+#[test]
+fn a_station_drawn_by_its_hull_has_a_ships_mark_on_its_nearest_point() {
+    assert_eq!(mark_scale(BY_HULL as f32, RADAR_PX, DOT_PX, STATION_HALF_WIDTH) * STATION_HALF_WIDTH, DOT_PX);
+    let contacts = Contacts {
+        ids: &[1, 2],
+        positions: &[Vector3::new(0.0, 0.0, -30_000.0), Vector3::new(0.0, 0.0, -500.0)],
+        reach: &[1.0e6; 2],
+        faction_ix: &[0; 2],
+        marks: &[MARK_STATION; 2],
+        extents: &[BY_HULL; 2],
+        faction_relations: &RELATIONS,
+    };
+    let mut p = Plot::default();
+    assert!(plot(&contacts, Vector3::ZERO, &Basis::IDENTITY, 0, 5000.0, 0, &mut p));
+    assert_eq!(p.extents, [0.0, BY_HULL as f32], "on the rim it stays a station's mark");
+}
