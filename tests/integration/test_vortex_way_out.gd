@@ -51,6 +51,7 @@ func _open(fit: VortexFit, own: bool) -> JumpVortex:
 # Brings `body` out of `vortex` and checks its speed all the way.
 func _check(body: RigidBody3D, vortex: JumpVortex, half_m: float, label: String) -> void:
 	assert_true(transits.begin_arrival(body, vortex, Vector3.ZERO, Vector3(0.0, 0.0, -200.0), true))
+	half_m = maxf(half_m, (transits._by_body[body] as VortexPassage).half_length_m)  # as far as its stern really reaches
 	var began: float = SimClock.now()
 	var in_funnel := Vector2(INF, 0.0)  # its slowest and fastest there
 	var before: float = INF
