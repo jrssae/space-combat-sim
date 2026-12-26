@@ -30,6 +30,10 @@ func build_station_hosts(scenario: Dictionary) -> void:
 	services.autopilot_abort.name = AutopilotAbort.NODE_NAME
 	services.autopilot_abort.services = services
 	root.add_child(services.autopilot_abort)
+	services.autopilot_notice = AutopilotNotice.new()
+	services.autopilot_notice.name = AutopilotNotice.NODE_NAME
+	services.autopilot_notice.services = services
+	root.add_child(services.autopilot_notice)
 	services.docking = DockingDirector.new()
 	services.docking.services = services
 	root.add_child(services.docking)

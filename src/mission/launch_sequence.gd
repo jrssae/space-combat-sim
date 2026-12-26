@@ -25,6 +25,9 @@ const EPS_S: float = 1e-6
 const ARM_RETURN_S: float = 3.0
 ## How long a launch arm's grip takes to open once the drop begins.
 const GRIP_OPEN_S: float = 0.08
+## How far ahead a launch is forecast (`release_in_s`), and in what steps: the physics tick's, so the forecast is the launch itself.
+const FORECAST_S: float = 180.0
+const FORECAST_STEP_S: float = 1.0 / 60.0
 
 var valid: bool = false
 var error: String = ""
@@ -122,6 +125,40 @@ func finished() -> bool:
 		if d["state"] != DoorState.CLOSED:
 			return false
 	return true
+
+
+## Seconds from now until the fighter `id` is let go, by this launch's own plan: a copy of it is run on, the drum turning as it does
+## now, so a hold under the spine counts. 0 once it is gone; INF when it does not go within `FORECAST_S`.
+func release_in_s(id: String) -> float:
+	var f: Dictionary = fighter(id)
+	return _run_on(func(ahead: LaunchSequence) -> bool: return ahead.fighter(id)["phase"] == Phase.RELEASED) if not f.is_empty() else INF
+
+
+## Seconds from now until every fighter is gone and every door shut (`finished`), forecast the same way.
+func finish_in_s() -> float:
+	return _run_on(func(ahead: LaunchSequence) -> bool: return ahead.finished())
+
+
+# How long a copy of this launch runs until `done` says so of it.
+func _run_on(done: Callable) -> float:
+	var ahead: LaunchSequence = _copy()
+	var angle: float = drum_angle
+	while valid and ahead.time_s - time_s < FORECAST_S:
+		if done.call(ahead):
+			return ahead.time_s - time_s
+		angle += spin_rate_rad_s * FORECAST_STEP_S
+		ahead.advance(FORECAST_STEP_S, angle, spin_rate_rad_s)
+	return INF
+
+
+func _copy() -> LaunchSequence:
+	var made := LaunchSequence.new()
+	for key: StringName in [&"valid", &"wing", &"profile", &"bays", &"arm_angle_deg", &"time_s", &"drum_angle", &"spin_rate_rad_s",
+			&"first_wave_done_s", &"slots", &"seed_value", &"_hardpoints", &"_pivot"]:
+		made.set(key, get(key))
+	made.fighters = fighters.duplicate(true)
+	made.doors = doors.duplicate(true)
+	return made
 
 
 ## Whether the arm is in a blocked sector now.

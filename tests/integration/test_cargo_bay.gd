@@ -64,7 +64,7 @@ func test_the_autopilot_flies_in_from_off_the_lane_and_backs_in() -> void:
 	assert_true(main.cargo_bay.offered(), "within reach off the lane")
 	await _start_hold()
 	assert_eq(_state(), "approach", "to the freighters' turning point first")
-	assert_string_contains(main._build_hud_input().status_line, "AUTOPILOT ENGAGED, TO THE CARGO LANE", "the HUD says so")
+	assert_string_contains(main._build_hud_input().status_line, "TO THE CARGO LANE", "the HUD says so")
 	_fast()
 	source.hold(InputAdapter.YAW_LEFT)  # the pilot's stick is ignored
 	var backed: bool = await _until(func() -> bool: return _state() != "approach", roundi(240.0 / DT * SPEED_UP))

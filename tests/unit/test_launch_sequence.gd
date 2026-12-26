@@ -308,3 +308,23 @@ func test_a_rebase_moves_nothing_in_the_drums_frame() -> void:
 	var after: Vector3 = station.translated(shift) * (state["transform"] as Transform3D).origin
 	assert_almost_eq(after - before, shift, Vector3.ONE * 1e-6, "the fighter moves exactly with the station")
 	assert_eq(seq.state_of("F1", PIVOT)["velocity"], state["velocity"], "and its velocity is untouched")
+
+
+func test_a_launch_says_when_each_fighter_goes_and_when_it_is_over() -> void:
+	for angle: float in [0.0, 1.5, 3.0, 4.5]:  # some of them wait under the spine
+		var seq := LaunchSequence.create(_hardpoints(), "alpha", _ids(8), _profile(), 1, angle, SPIN)
+		var first: float = seq.release_in_s("F1")
+		var last: float = seq.release_in_s("F8")
+		var over: float = seq.finish_in_s()
+		assert_eq(seq.time_s, 0.0, "asking moves nothing")
+		assert_eq(seq.fighter("F1")["phase"], LaunchSequence.Phase.RACKED)
+		var went: Dictionary = {}
+		while not seq.finished() and seq.time_s < 200.0:
+			seq.advance(DT, seq.drum_angle + SPIN * DT, SPIN)
+			for id: String in ["F1", "F8"]:
+				if seq.fighter(id)["phase"] == LaunchSequence.Phase.RELEASED and not went.has(id):
+					went[id] = seq.time_s
+		assert_almost_eq(first, float(went["F1"]), 0.05, "the first, the drum at %.1f" % angle)
+		assert_almost_eq(last, float(went["F8"]), 0.05, "the last, the drum at %.1f" % angle)
+		assert_almost_eq(over, seq.time_s, 0.05, "the doors shut, the drum at %.1f" % angle)
+	assert_eq(LaunchSequence.create(_hardpoints(), "alpha", _ids(1), _profile()).release_in_s("nobody"), INF)

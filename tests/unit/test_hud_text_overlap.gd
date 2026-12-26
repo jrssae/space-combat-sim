@@ -245,8 +245,8 @@ func test_an_autopilots_lines_read_above_its_abort_prompt_never_under_it() -> vo
 	# acknowledgement line (docking's word, the gate's) are drawn on the HUD, the abort prompt on its own layer over it.
 	for view: Vector2 in VIEWS:
 		var input: HudInput = _hud_input(view, false)
-		input.status_line = "CARGO BAY: AUTOPILOT ENGAGED, TO THE CARGO LANE"
-		input.ack_line = "BABYLON 5 DOCKING BAY: DOCKING, AUTOPILOT ENGAGED"
+		input.status_line = "CARGO BAY: TO THE CARGO LANE"
+		input.ack_line = "BABYLON 5 DOCKING BAY: DOCKING"
 		var hud: HudFrame = HudLayout.compute(input)
 		var lines: Array[Dictionary] = []
 		for box: Dictionary in await _painted(hud, hud):
@@ -264,5 +264,14 @@ func test_an_autopilots_lines_read_above_its_abort_prompt_never_under_it() -> vo
 			var rect: Rect2 = line["rect"]
 			assert_false(rect.grow(1.5).intersects(abort_rect.grow(1.5)), "%s clear of the abort prompt at %s" % [line["text"], view])
 			assert_lt(rect.end.y, abort_rect.position.y, "%s above the abort prompt at %s" % [line["text"], view])
+		# The notice that an autopilot flies has a row of its own between them, whatever it says.
+		for text: String in [AutopilotNotice.engaged_text(119.2), AutopilotNotice.ENGAGED, AutopilotNotice.RELEASED]:
+			var notice: HudFrame = HudStatusLayout.notice_frame(view, text)
+			var row: Array[Dictionary] = await _painted(notice, notice)
+			assert_eq(row.size(), 1, "the notice drawn at %s" % view)
+			var notice_rect: Rect2 = row[0]["rect"]
+			assert_true(Rect2(Vector2.ZERO, view).encloses(notice_rect), "%s on the screen at %s" % [text, view])
+			for other: Rect2 in [lines[0]["rect"], lines[1]["rect"], abort_rect, hud.interact_rect]:
+				assert_false(notice_rect.grow(1.5).intersects(other.grow(1.5)), "%s clear of the other lines at %s" % [text, view])
 		# The opening's skip keeps the interaction prompt's place: only an autopilot's abort moves down.
 		assert_eq(HudLayout.prompt_frame(view, "HOLD X: SKIP", 0.0).ack_pos, hud.ack_pos)

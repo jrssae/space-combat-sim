@@ -100,6 +100,7 @@ var far_props: FarPropHost = null
 var launches: LaunchDirector = null
 var traffic: StationTraffic = null
 var autopilot_abort: AutopilotAbort = null
+var autopilot_notice: AutopilotNotice = null
 var docking: DockingDirector = null
 var ship_docks: ShipDocks = null
 var station_commands: StationCommands = null

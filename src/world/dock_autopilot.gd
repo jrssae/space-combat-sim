@@ -18,6 +18,9 @@ const ROLL_RATE_TOL: float = 0.02
 const ROLL_ANGLE_TOL: float = 0.05
 ## The roll onto the bay's square goes no faster than this, rad/s: a ship 45 degrees out takes about two seconds, seen in its shot.
 const ROLL_ALIGN_MAX_RAD_S: float = 0.4
+## How far ahead a way down the lane is forecast (`lane_time_s`), and in what steps, s.
+const FORECAST_S: float = 300.0
+const FORECAST_STEP_S: float = 0.05
 
 
 ## The speed to close on a point `distance` away: what the ship can still shed with a flip and its mains, no more than `cruise_mps`
@@ -67,6 +70,28 @@ static func fine_seek(velocity: Vector3, v_des: Vector3, basis: Basis, capabilit
 			"retro": clampf(dv_b.z / (capability.a_retro * PilotSteering.HORIZON_S), 0.0, 1.0),
 			"strafe": Vector2(clampf(dv_b.x / (capability.a_rcs.x * PilotSteering.HORIZON_S), -1.0, 1.0),
 					clampf(dv_b.y / (capability.a_rcs.y * PilotSteering.HORIZON_S), -1.0, 1.0))}
+
+
+## Seconds the ship takes to fly `legs` (each a length, m, and the speed asked of `lane` on it, m/s) from `speed_mps`, as `lane` flies
+## them: its mains and retros push by what the speed is off, and coast within a metre a second of it. INF when it never gets there.
+static func lane_time_s(legs: Array[Vector2], speed_mps: float, capability: ShipCapability) -> float:
+	var time_s: float = 0.0
+	var speed: float = speed_mps
+	for leg: Vector2 in legs:
+		var left_m: float = leg.x
+		while left_m > 0.0:
+			var off: float = leg.y - speed
+			if absf(off) >= PilotSteering.COAST_BELOW_MPS:
+				var most: float = capability.a_main if off > 0.0 else capability.a_retro
+				speed += clampf(off / PilotSteering.HORIZON_S, -most, most) * FORECAST_STEP_S
+			if time_s > FORECAST_S or (speed <= 0.0 and off <= 0.0):
+				return INF
+			if left_m <= speed * FORECAST_STEP_S:
+				time_s += left_m / speed
+				break
+			left_m -= speed * FORECAST_STEP_S
+			time_s += FORECAST_STEP_S
+	return time_s
 
 
 ## The roll that turns the ship with the drum (M8-T31, maintainer 2026-11-19: it visibly matches the drum's rotation before it

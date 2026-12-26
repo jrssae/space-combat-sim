@@ -202,6 +202,17 @@ func locks_controls() -> bool:
 	return player_visit() != null
 
 
+## The docking autopilot flies the player's craft: not while it lies mated.
+func flies_player() -> bool:
+	var visit: DockVisit = player_visit()
+	return visit != null and visit.state != DockVisit.State.INSIDE
+
+
+## Seconds until the player has the craft back on its way out (`ShipDock.control_in_s`), INF when that is not known.
+func control_in_s() -> float:
+	return _player_dock.control_in_s(services.ship) if player_visit() != null else INF
+
+
 ## The hold of X on `dock`'s collars: dock there, or leave when mated there. Returns "" or why not.
 func toggle_player(dock: ShipDock) -> String:
 	var visit: DockVisit = player_visit()

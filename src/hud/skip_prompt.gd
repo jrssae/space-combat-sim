@@ -32,7 +32,6 @@ func _ready() -> void:
 	_canvas.name = "PromptCanvas"
 	_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_canvas.prompt = self
 	add_child(_canvas)
 
 
@@ -41,17 +40,18 @@ func _process(_delta: float) -> void:
 	if not visible:
 		return
 	frame = HudLayout.prompt_frame(get_viewport().get_visible_rect().size, text, progress, below_ack)
+	_canvas.hud_frame = frame
 	_canvas.queue_redraw()
 
 
-## The control that paints the prompt with the HUD's painter.
+## The control that paints a frame of its own with the HUD's painter.
 class PromptCanvas extends Control:
-	var prompt: SkipPrompt = null
+	var hud_frame: HudFrame = null
 	var painter: HudPainter = null
 
 	func _ready() -> void:
 		painter = HudPainter.new(self)
 
 	func _draw() -> void:
-		if prompt != null and painter != null and not prompt.text.is_empty():
-			painter.paint(prompt.frame, prompt.frame)
+		if hud_frame != null and painter != null:
+			painter.paint(hud_frame, hud_frame)

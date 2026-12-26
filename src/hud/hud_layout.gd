@@ -46,6 +46,8 @@ const INTERACT_BAR_HEIGHT_PX: float = 10.0
 const ACK_BELOW_STATUS_PX: float = 56.0
 ## The skip prompt's text size (M7-T54): alone over a cinematic, it reads larger than an acknowledgement.
 const PROMPT_TEXT_PX: float = 24.0
+## The size of an autopilot's notice, px at 1080p.
+const NOTICE_TEXT_PX: float = 24.0
 ## An autopilot's abort prompt sits this far below the acknowledgement line's baseline (M10-T100): what the autopilot says there
 ## (docking, the gate, a cargo visit) reads above the prompt, never under it.
 const ABORT_BELOW_ACK_PX: float = 34.0

@@ -43,7 +43,11 @@ fresh A (the left mouse button) skips the leg as it skips a shot (`ControlLock.a
 docking bay's way to the lane and in (into the bay) or out past the mouth (to the hand-over), the gate's line-up and run-in
 (straight through: `GateJump.skip_through`, the black, then the arrival) and the cargo visit's way to the hold point (put there,
 the pods start). Start still opens the pause menu there; the A that skipped fires nothing until released. Docking at a ship and a
-launch's burn have no such skip. The debug overlay is F3
+launch's burn have no such skip. While any of them flies the ship the top of the screen says so (`AutopilotNotice`, its own layer
+over the shots): `AUTOPILOT ENGAGED: CONTROL IN 7 S`, then `YOU HAVE CONTROL`. The seconds are the autopilot's own plan run ahead
+(`LaunchSequence.release_in_s`, `DockAutopilot.lane_time_s`), so they are there on the ways out (a Cobra bay, the docking bay, a
+ship's collar or berth) and left out where the end is not known (the ways in, the gate, the cargo lane). An autopilot's own lines never
+repeat it. The debug overlay is F3
 only. The mouse flies (its speed, smoothed over a few ticks, is the pitch and yaw rate command, scaled by `settings.mouse_sensitivity`),
 mouse 1 fires, mouse 2 is the tap-or-hold target button, the wheel steps through the targets, the middle button is free look.
 The mouse is captured while flying and freed by holding Alt, the console, the pause or a lost window focus

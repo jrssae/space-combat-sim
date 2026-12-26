@@ -153,6 +153,27 @@ func step_player(_delta: float) -> FlightCommand:
 			_capability, roll)
 
 
+## Seconds until the pilot has the ship back on its way out of the docking bay: the doors, then the lane as `_fly_out` flies it. INF on any
+## other leg, and while the ship waits for the bay.
+func control_in_s() -> float:
+	var entry: Dictionary = _passage.player_entry()
+	var s: Station = _lane.station()
+	if entry.is_empty() or s == null or _lane.plan == null or _capability == null \
+			or (entry["visit"] as DockVisit).state != DockVisit.State.UNDOCK:
+		return INF
+	var axis: Vector3 = _lane.axis()
+	var along: float = (s.global_transform.affine_inverse() * _services.ship.global_position - _lane.plan.mouth).dot(axis)
+	var speed: float = -(_services.ship.linear_velocity - _services.world.anchored_velocity()).dot(s.global_basis * axis)
+	var wait_s: float = 0.0
+	if s.airlock != null and not bool(entry.get("past_doors", false)):
+		if not s.airlock.doors.wants_open():
+			return INF
+		wait_s = (1.0 - s.airlock.doors.fraction) * s.airlock.doors.open_s
+	var legs: Array[Vector2] = [Vector2(along, _tuning.inner_mps),
+			Vector2(minf(along, 0.0) + DockingBayLaunch.RELEASE_OUT_M, _tuning.lane_mps)]
+	return wait_s + DockAutopilot.lane_time_s(legs, speed, _capability)
+
+
 ## Where the camera looks while the autopilot flies the player (`AutopilotLook`), a world point: the bay's mouth on the way in,
 ## the bay's depths inside, the way out ahead on the way out; null while it does not fly the ship.
 func autopilot_look_point() -> Variant:

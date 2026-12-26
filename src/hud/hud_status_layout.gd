@@ -108,6 +108,15 @@ static func prompt_frame(viewport: Vector2, prompt: String, progress: float, bel
 	return f
 
 
+## An autopilot's notice alone (`AutopilotNotice`, on its own layer over a cinematic): larger than the lines round it, in the row the
+## auto-track tag has, which never shows while an autopilot flies.
+static func notice_frame(viewport: Vector2, notice: String) -> HudFrame:
+	var f: HudFrame = prompt_frame(viewport, notice, 0.0)
+	f.ack_pos = f.tracking_pos
+	f.ack_text_size = HudLayout.NOTICE_TEXT_PX
+	return f
+
+
 ## The objectives list's line for one objective: its text (its id when it has none) in capitals, optional ones marked.
 static func objective_text(objective: Dictionary) -> String:
 	var text: String = str(objective.get("text", ""))

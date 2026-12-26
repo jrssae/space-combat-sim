@@ -249,7 +249,7 @@ func start_player(why: StringName = DockVisit.WHY_HOLD) -> String:
 	if not refused.is_empty():
 		return refused
 	player_leg.begin(why)
-	_say("%s: DOCKING, AUTOPILOT ENGAGED" % Station.DOCKING_BAY_NAME)
+	_say("%s: DOCKING" % Station.DOCKING_BAY_NAME)
 	return ""
 
 
@@ -393,6 +393,11 @@ func skip() -> void:
 ## The player's flight command while the autopilot flies it in (`Main` flies it as the gate jump's), or null.
 func step_player(delta: float) -> FlightCommand:
 	return player_leg.step_player(delta)
+
+
+## Seconds until the pilot has the ship back (`DockingPlayerLeg.control_in_s`), INF when that is not known.
+func control_in_s() -> float:
+	return player_leg.control_in_s()
 
 
 ## Where the camera looks while the autopilot flies the player (M10-T110, `AutopilotLook`), a world point, or null.

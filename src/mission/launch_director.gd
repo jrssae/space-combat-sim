@@ -64,6 +64,9 @@ var fill: LightEmitter:
 	get: return camera.fill if camera != null else null
 var _skip_asked: bool = false
 var _burn_left_s: float = 0.0  # the player's engines after the hand-off
+# When the player's fighter goes, on its launch's clock, and what that forecast was made from (`control_in_s`).
+var _released_at_s: float = -INF
+var _forecast_of: Array = []
 ## The shuffle bags of this scenario run's cuts, and how many player launches it has had.
 var cut: LaunchCut = null
 var launch_count: int = 0
@@ -143,7 +146,7 @@ func launch_player(wing: String, door: int, with_wingmen: bool = true, exterior:
 			for member: Combatant in own.members():
 				if _can_carry(member) and ships.size() < 12:
 					ships.append(member)
-	var seed_value: int = cut_seed if cut_seed >= 0 else hash([services.scenario_seed, wing.to_lower(), door, launch_count])
+	var seed_value: int = _player_seed(wing, door)
 	var why: String = _start(wing, door, ships, services.combatant.display_name, seed_value)
 	if why.is_empty():
 		launch_count += 1
@@ -151,6 +154,11 @@ func launch_player(wing: String, door: int, with_wingmen: bool = true, exterior:
 		_film(camera.filmed, exterior_cut if outside else cut, seed_value, ships.size())
 		camera.filmed["exterior"] = outside
 	return why
+
+
+# What the player's next launch, from door `door` of wing `wing`, is seeded with.
+func _player_seed(wing: String, door: int) -> int:
+	return cut_seed if cut_seed >= 0 else hash([services.scenario_seed, wing.to_lower(), door, launch_count])
 
 
 # Gives a launch about to be filmed its camera cut from `bag` and resets the cutting.
@@ -300,6 +308,47 @@ func locks_controls() -> bool:
 	return not player_launch().is_empty() or (squadron != null and squadron.running())
 
 
+## The launch flies the player's ship: on its rack or rail, waiting for the squadron ahead of it, or its engines burning clear.
+func flies_player() -> bool:
+	return locks_controls() or _burn_left_s > 0.0
+
+
+## Seconds until the launch gives the player the controls, by its own plan; 0 when it does not have them, INF when the plan does not say.
+func control_in_s() -> float:
+	if _burn_left_s > 0.0:
+		return _burn_left_s
+	var launch: Dictionary = player_launch()
+	var s: Station = station()
+	if launch.is_empty() and squadron != null and squadron.stage == SquadronLaunch.Stage.WINGS and s != null:
+		return _squadron_control_in_s(s)
+	if launch.is_empty():
+		return 0.0
+	var seq: LaunchSequence = launch["seq"]
+	var skipping: bool = _skip_asked or bool(seq.fighter(launch["player"])["skip"])
+	# The forecast stands while nothing it was made from changes: the launch, the drum's rate, a skip.
+	var made_from: Array = [seq.get_instance_id(), snappedf(seq.spin_rate_rad_s, 1e-4), skipping]
+	if made_from != _forecast_of or seq.time_s > _released_at_s:
+		_forecast_of = made_from
+		_released_at_s = seq.time_s + seq.release_in_s(launch["player"])
+	return _released_at_s - seq.time_s + (0.0 if skipping or profile == null else profile.burn_s)
+
+
+# The same while the squadron launches ahead of the player: until its doors are shut, then the player's own launch, made as
+# `launch_player` will make it.
+func _squadron_control_in_s(s: Station) -> float:
+	var ahead: LaunchSequence = squadron.launch["seq"]
+	var made_from: Array = [ahead.get_instance_id(), snappedf(ahead.spin_rate_rad_s, 1e-4)]
+	if made_from != _forecast_of:
+		_forecast_of = made_from
+		var wait_s: float = ahead.finish_in_s()
+		_released_at_s = INF
+		if is_finite(wait_s):
+			var own := LaunchSequence.create(s.hardpoints, squadron.wing, PackedStringArray([services.combatant.display_name]), profile,
+					squadron.door, ahead.drum_angle + ahead.spin_rate_rad_s * wait_s, ahead.spin_rate_rad_s, _player_seed(squadron.wing, squadron.door))
+			_released_at_s = ahead.time_s + wait_s + own.release_in_s(services.combatant.display_name)
+	return maxf(_released_at_s - ahead.time_s, 0.0) + profile.burn_s
+
+
 ## The player asked to skip the launch (A or Start during its shots, `launch skip`, a skipped mission step).
 func skip() -> void:
 	_burn_left_s = 0.0
@@ -333,7 +382,7 @@ func step_player(delta: float) -> FlightCommand:
 ## Where the camera looks while the launch flies the player (M10-T110, `AutopilotLook`): straight out ahead of the ship, a world
 ## point; null while it does not hold the ship.
 func autopilot_look_point() -> Variant:
-	if services == null or not is_instance_valid(services.ship) or (not locks_controls() and _burn_left_s <= 0.0):
+	if services == null or not is_instance_valid(services.ship) or not flies_player():
 		return null
 	return AutopilotLook.ahead_of(services.ship)
 

@@ -71,9 +71,9 @@ static func status_text(v: CargoVisit) -> String:
 		CargoVisit.State.QUEUE:
 			return "%s: NEXT IN LINE" % Station.CARGO_BAY_NAME
 		CargoVisit.State.APPROACH:
-			return "%s: AUTOPILOT ENGAGED, TO THE CARGO LANE" % Station.CARGO_BAY_NAME
+			return "%s: TO THE CARGO LANE" % Station.CARGO_BAY_NAME
 		CargoVisit.State.BACK_IN:
-			return "%s: AUTOPILOT ENGAGED, BACKING IN" % Station.CARGO_BAY_NAME
+			return "%s: BACKING IN" % Station.CARGO_BAY_NAME
 		CargoVisit.State.WORK:
 			if v.all_clear_s > 0.0:
 				return "%s: ALL CLEAR, PODS RESUMING" % Station.CARGO_BAY_NAME
@@ -141,6 +141,11 @@ func offered() -> bool:
 ## The visit holds the player's controls (`GameServices.controls_locked`).
 func locks_controls() -> bool:
 	return visit != null
+
+
+## The autopilot flies the player's ship: not while the pods work it.
+func flies_player() -> bool:
+	return visit != null and visit.state != CargoVisit.State.WORK
 
 
 ## The pilot may abort the visit now (`AutopilotAbort`): at any stage.

@@ -87,3 +87,21 @@ func test_the_lane_brakes_a_ship_that_is_too_fast_without_turning_it_round() -> 
 	var cmd: FlightCommand = DockAutopilot.lane(Vector3.ZERO, axis * 60.0, Basis.IDENTITY, Vector3.ZERO, axis, 20.0, _capability())
 	assert_gt(cmd.retro_left, 0.5, "the retros slow it")
 	assert_almost_eq(cmd.rot.length(), 0.0, 1e-3, "the nose stays on the axis: it flies in nose first")
+
+
+func test_the_time_down_a_lane_is_the_time_the_lanes_own_commands_take() -> void:
+	var cap: ShipCapability = _capability()
+	var legs: Array[Vector2] = [Vector2(60.0, 20.0), Vector2(300.0, 40.0)]
+	# A point mass flown by the same speeds, as finely as the game flies it.
+	var time_s: float = 0.0
+	var speed: float = 0.0
+	var at: float = 0.0
+	while at < 360.0 and time_s < 100.0:
+		var off: float = (20.0 if at < 60.0 else 40.0) - speed
+		if absf(off) >= PilotSteering.COAST_BELOW_MPS:
+			speed += clampf(off / PilotSteering.HORIZON_S, -cap.a_retro, cap.a_main) / 60.0
+		at += speed / 60.0
+		time_s += 1.0 / 60.0
+	assert_almost_eq(DockAutopilot.lane_time_s(legs, 0.0, cap), time_s, 0.2)
+	assert_eq(DockAutopilot.lane_time_s([Vector2(-5.0, 20.0)] as Array[Vector2], 20.0, cap), 0.0, "a leg already behind it takes no time")
+	assert_eq(DockAutopilot.lane_time_s([Vector2(10.0, 0.0)] as Array[Vector2], 0.0, cap), INF, "a ship told to stand still never gets there")
