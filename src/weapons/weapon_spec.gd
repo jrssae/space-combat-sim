@@ -127,6 +127,9 @@ extends Resource
 @export var speed_up_s: float = 0.0
 @export var launch_speed_mps: float = 0.0
 @export var launch_turn_rad_s: float = 0.0
+## The launchers of this weapon on one ship fire one after the other, a round every so many seconds and one a press of a pilot's trigger;
+## 0: each whenever it is ready.
+@export var launch_apart_s: float = 0.0
 
 
 ## Whether a fighter's cannon fires this weapon as beam pulses (M10-T58, Q122): each shot an instant lance `beam_range_m` long,

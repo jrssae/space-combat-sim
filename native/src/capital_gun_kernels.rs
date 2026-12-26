@@ -96,6 +96,8 @@ pub struct Mount {
     pub in_turn: bool,
     /// How unevenly it fires with the rest of its battery (`rain`); a plain gun by default.
     pub rain: Rain,
+    /// A launcher that takes turns with its ship's others (`one_by_one`): how long after one of theirs its round may leave, s; 0: at any time.
+    pub apart_s: f64,
     /// On its pilot's trigger (`on_trigger`); none: it picks and fires by itself.
     pub trigger: Option<OnTrigger>,
     pub barrel_m: f64,
@@ -162,6 +164,7 @@ impl Mount {
             crossing: None,
             in_turn: false,
             rain: Rain::default(),
+            apart_s: 0.0,
             trigger: None,
             barrel_m: barrel_m.max(0.0),
             spec,
@@ -402,6 +405,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         let pivot = add(origin, xform(&basis, m.local_at));
         if let Some(t) = m.trigger {
             piloted::step(m, t, i, owner, world, r, &basis, pivot, now_s, dt, tick, shots);
+            one_by_one::note(mounts, i, shots, now_s);
             continue;
         }
         m.keep_uneven(now_s, dt);
@@ -427,6 +431,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         if m.spec.launcher {
             if !owner.holds_fire(m) {
                 launch(m, i, owner, world, r, &basis, pivot, j, now_s, shots, &mut scratch.lane);
+                one_by_one::note(mounts, i, shots, now_s);
             }
         } else if let Some(c) = m.crossing {
             fire_crossing(m, &c, i, owner, world, r, j, now_s, tick, shots, &mut scratch.lane, tally);
@@ -969,6 +974,7 @@ fn unit_or(v: Vector3, fallback: Vector3) -> Vector3 {
 
 mod friends;
 mod launchers;
+pub(crate) mod one_by_one;
 mod locked_ahead;
 pub(crate) mod piloted;
 pub mod racks;

@@ -138,7 +138,7 @@ const PILOTED_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3
 ## Their part for the launchers and the guided rounds, and for the missiles a fighter carries under its wings.
 const RAIN_FILE: String = "res://native/src/capital_gun_kernels/rain.rs"  # guns that fire unevenly
 const RAIN_USE_ALLOWED: Array[String] = ["use super::Mount;", "use crate::turret_kernels::unit_hash;"]
-const LAUNCHER_FILES: Array[String] = ["res://native/src/capital_gun_kernels/launchers.rs", "res://native/src/capital_gun_kernels/racks.rs"]
+const LAUNCHER_FILES: Array[String] = ["res://native/src/capital_gun_kernels/launchers.rs", "res://native/src/capital_gun_kernels/racks.rs", "res://native/src/capital_gun_kernels/one_by_one.rs"]
 const LAUNCHERS_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use godot::builtin::Vector3;", "use crate::on_trigger::", "use crate::tier_fire::roll;", "use crate::stealth;", "use crate::round_pace::",
 		"use crate::friend_lane::", "use crate::rows::", "use crate::turret_kernels as tk;", "use crate::v3::", "use crate::weapon_kernels::", "use super::", "use crate::station_target::"]
 const ON_TRIGGER_FILE: String = "res://native/src/on_trigger.rs"

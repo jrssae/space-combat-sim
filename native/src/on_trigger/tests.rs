@@ -8,7 +8,7 @@ fn only_the_mode_the_trigger_is_held_in_fires() {
     t.pull(1, 7, [0.0; 3]);
     assert!(!t.held);
     t.pull(2, 7, [1.0, 2.0, 3.0]);
-    assert_eq!(t, OnTrigger { mode: 2, held: true, target: 7, part: [1.0, 2.0, 3.0], bears: false });
+    assert_eq!(t, OnTrigger { mode: 2, held: true, target: 7, part: [1.0, 2.0, 3.0], bears: false, spent: false });
     t.pull(0, 0, [0.0; 3]);
     assert_eq!(t, OnTrigger { mode: 2, ..OnTrigger::default() });
 }

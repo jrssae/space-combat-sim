@@ -137,6 +137,8 @@ func join(ship: CapitalShip) -> void:
 		_rows.set_mount_picks(index, bool(m.get("spread", false)), bool(m.get("capitals_only", false)), spec.barrels_in_turn)
 		if spec.uneven > 0.0:
 			_rows.set_mount_uneven(index, spec.uneven, spec.uneven_clumps)
+		if spec.launch_apart_s > 0.0:
+			_rows.set_mount_apart(index, spec.launch_apart_s)
 		indices[str(m["name"])] = index
 		if m.has("crossing_m"):
 			_rows.set_mount_crossing(index, m["crossing_m"], m["apart_m"])
@@ -295,12 +297,22 @@ func crossing(ship: CapitalShip, mode: int) -> Vector2:
 	return _rows.trigger_crossing(ship.get_instance_id(), mode) if _rows != null else Vector2.ZERO
 
 
-## How ready each working mount of `ship` in weapon mode `mode` is, 0 to 1.
+## How ready each working mount of `ship` in weapon mode `mode` is, 0 to 1; launchers that fire one after the other are as ready as the next.
 func readiness(ship: CapitalShip, mode: int) -> PackedFloat64Array:
 	var out := PackedFloat64Array()
+	var next_at: float = INF
+	var apart_s: float = 0.0
 	for k: int in mounts_of(ship):
-		if FlownWeapons.mode_of_gun(_mounts[k]) == mode and ship.mount_works(str(_mounts[k]["name"])):
-			out.append(FlownWeapons.share_ready(state(k)["ready_at"], (_mounts[k]["spec"] as WeaponSpec).shot_spacing_s()))
+		if FlownWeapons.mode_of_gun(_mounts[k]) != mode or not ship.mount_works(str(_mounts[k]["name"])):
+			continue
+		var spec: WeaponSpec = _mounts[k]["spec"]
+		if spec.launch_apart_s > 0.0:
+			next_at = minf(next_at, state(k)["ready_at"])
+			apart_s = spec.launch_apart_s
+		else:
+			out.append(FlownWeapons.share_ready(state(k)["ready_at"], spec.shot_spacing_s()))
+	if apart_s > 0.0:
+		out.append(FlownWeapons.share_ready(next_at, apart_s))
 	return out
 
 

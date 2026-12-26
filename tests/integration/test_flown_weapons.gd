@@ -468,3 +468,25 @@ func test_an_ai_ship_has_nothing_on_a_trigger() -> void:
 	main.debug_fire = false
 	for k: int in _guns().mounts_of(cap):
 		assert_eq(int(_guns().state(k)["shots"]), 0, "the player's trigger is not its own")
+
+
+## A Drazi hawk's twelve racks are one weapon: a press is one missile, however long it is held, and the next press the next one.
+func test_a_press_is_one_missile_on_a_drazi_hawk(type: StringName = use_parameters([&"drazi_sunhawk", &"drazi_warbird"])) -> void:
+	var seat: FlownCapital = await _main(type)
+	while seat.weapons.mode_name() != "missiles":
+		await _next_mode()
+	assert_eq(seat.weapons.readiness(), 1.0)
+	var launched := func() -> int: return _guns().missiles_launched
+	_source().hold(InputAdapter.FIRE)
+	await _ticks(3)
+	assert_eq(launched.call(), 1, "one goes at once")
+	assert_lt(seat.weapons.readiness(), 0.2, "the gauge fills up for the next")
+	await _ticks(150)
+	assert_eq(launched.call(), 1, "and none follows while it is held")
+	assert_eq(seat.weapons.readiness(), 1.0)
+	_source().release(InputAdapter.FIRE)
+	await _ticks(2)
+	for k: int in 3:
+		await _tap_fire()
+		await _ticks(70)
+		assert_eq(launched.call(), 2 + k)

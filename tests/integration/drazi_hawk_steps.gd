@@ -107,3 +107,25 @@ func test_its_brain_turns_its_bow_to_a_warship_and_every_weapon_lands() -> void:
 	assert_eq(most_lines, 3, "one shot, a line from each barrel")
 	assert_gt(landed[0], 0, "it lands")
 	assert_gt(-cap.global_basis.z.dot((enemy.global_position - cap.global_position).normalized()), 0.9, "with its bow on it")
+
+
+func test_its_captain_lets_one_missile_go_at_a_time() -> void:
+	var enemy: CapitalShip = _spawn(&"ea_hyperion", Factions.EARTH_ALLIANCE, 4500.0)
+	var cap: CapitalShip = _spawn(type(), Factions.RAIDERS, 2000.0)
+	if cap == null or enemy == null:
+		return
+	enemy.damageable.invulnerable = true
+	for ship: CapitalShip in [cap, enemy]:
+		CapitalBeams.of(main.world).hold(ship, true)
+	CapitalGuns.of(main.world).hold(enemy, true)
+	CapitalGuns.of(main.world).hold_interceptors(enemy, true)
+	var guns: CapitalGuns = CapitalGuns.of(main.world)
+	var at: Array[int] = []
+	for tick: int in 60 * 14:
+		var before: int = guns.missiles_launched
+		await get_tree().physics_frame
+		for _k: int in guns.missiles_launched - before:
+			at.append(tick)
+	assert_between(at.size(), 11, 15, "about one a second, as many as its racks' cycle gives")
+	for k: int in range(1, at.size()):
+		assert_gt(at[k] - at[k - 1], 57, "never two together")

@@ -207,6 +207,10 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             continue;
         };
         roll_mount(far, m, i, owner, world, r, from_s, clock, warheads, scratch, tally, &mut pieces, hits, shots);
+        if shots.last().is_some_and(|s| s.mount as usize == i) {
+            let left_s = mounts[i].ready_at - mounts[i].spec.cycle_s / mounts[i].rate;
+            ck::one_by_one::take_turns(mounts, i, left_s);
+        }
     }
 }
 

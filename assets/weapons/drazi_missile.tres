@@ -25,3 +25,4 @@ warhead = 1
 missile_nav_gain = 4.0
 missile_turn_rad_s = 0.6
 toughness = 1
+launch_apart_s = 1.0

@@ -158,7 +158,7 @@ func test_the_player_fires_all_three_on_the_trigger() -> void:
 	main.debug_fire = true
 	await _ticks(20)
 	main.debug_fire = false
-	assert_eq(guns.missiles_launched, RACKS, "one from every rack")
+	assert_eq(guns.missiles_launched, 1, "one missile a press")
 
 
 func test_a_brain_lands_all_three_on_a_warship() -> void:

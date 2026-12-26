@@ -94,7 +94,7 @@ pub(super) fn step<F: Fn(i64) -> Option<usize>>(
     m.target = if chosen.is_some() { t.target } else { 0 };
     m.aim_local = if m.aims_on_trigger() { Vector3::new(t.part[0], t.part[1], t.part[2]) } else { Vector3::ZERO };
     if m.spec.launcher {
-        if t.held {
+        if t.held && !t.spent {
             launch_piloted(m, i, owner, world, r, basis, pivot, chosen, now_s, shots);
         }
         return;

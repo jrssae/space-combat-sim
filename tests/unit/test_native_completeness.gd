@@ -20,7 +20,7 @@ const SHELLS: Dictionary[String, String] = {
 	"res://native/src/bolt_sync.rs": "the ScsBoltSync class",
 	"res://native/src/cannons.rs": "the ScsCannons class",
 	"res://native/src/capital_gun_rows.rs": "the ScsCapitalGuns class",
-	"res://native/src/capital_gun_uneven_rows.rs": "the uneven fire's part of the ScsCapitalGuns class",
+	"res://native/src/capital_gun_uneven_rows.rs": "the uneven fire's and the turns' part of the ScsCapitalGuns class",
 	"res://native/src/contact_field.rs": "the ScsContactField class",
 	"res://native/src/damage_rows.rs": "the ScsDamageStore class",
 	"res://native/src/dock_rows.rs": "the ScsDockRows class",

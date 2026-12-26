@@ -17,6 +17,8 @@ pub struct OnTrigger {
     pub part: [f32; 3],
     /// A gun that aims by itself has that target inside its cone (written by the gun's own step).
     pub bears: bool,
+    /// The press that holds it now has let its one round go (`one_by_one`).
+    pub spent: bool,
 }
 
 impl OnTrigger {
@@ -28,6 +30,7 @@ impl OnTrigger {
     /// The pilot holds the trigger in mode `held_mode` (0: lets go) with `part` of body `target` selected.
     pub fn pull(&mut self, held_mode: i64, target: i64, part: [f32; 3]) {
         self.held = held_mode == i64::from(self.mode);
+        self.spent &= self.held;
         self.target = target;
         self.part = part;
     }

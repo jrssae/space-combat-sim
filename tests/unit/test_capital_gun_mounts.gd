@@ -43,6 +43,7 @@ func test_every_capital_gun_and_launcher_in_the_loadouts_has_a_spec_with_its_num
 		assert_eq(spec.barrels, int(row.get("barrels", 1)), id)
 		assert_eq(spec.barrels_in_turn, bool(row.get("barrels_in_turn", false)), id)
 		assert_eq(spec.shot_spacing_s(), float(row["cycle_s"]) / (float(row["barrels"]) if row.has("barrels_in_turn") else 1.0), id)
+		assert_eq(spec.launch_apart_s, float(row.get("apart_s", 0.0)), id)
 		assert_eq([spec.uneven, spec.uneven_clumps], [float(row.get("uneven", 0.0)), int(row.get("uneven_clumps", 0))], id)
 		assert_eq(spec.burst_shots, int(row.get("burst", 1)), id)
 		assert_eq(spec.weapon_trait, StringName(str(row.get("trait", ""))), id)

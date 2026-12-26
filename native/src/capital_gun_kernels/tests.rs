@@ -11,6 +11,7 @@ use crate::surface::from_packed;
 mod friends;
 mod heavy_spread;
 mod hinged;
+mod one_by_one;
 mod orders;
 mod piloted;
 mod racked;
