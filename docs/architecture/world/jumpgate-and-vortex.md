@@ -205,8 +205,8 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   liner; a fleeing carrier with its craft; a native capital withdrawing; the transit console's and the bench's ships. A
   group's opening is held at most `GateJump.FOLLOW_WINDOW_S` (20 s) past its leader's crossing (Q11): a member still out then
   goes through a later opening, or, asked with `on_stay` (a carrier's craft), is told `STAY` and let go. A group's ships
-  asked without a lane get their own (`GateTraffic.group_lane`: the first on the axis, the others 70 m apart on alternating
-  sides), so ships going through together never share a line. A ship asked through
+  asked without a lane get their own (`GateTraffic.group_lane`: the first on the axis, the others on alternating sides, 70 m apart or,
+  for wide hulls, as far as two of them need side by side), so ships going through together never share a line. A ship asked through
   is kept out of the low-attention tier until it is let go, and one the tier parked before it asked is brought back at once,
   so a departure is never lost to parking (M9.6-T21's choice: tier-exempt rather than keeping the request). A ship that is a `Ship` with an AI pilot (fighters and civilians;
   capitals have their own helm, the player its autopilot) is told to line up once it is in front within `LINE_UP_ZONE_M`
@@ -233,10 +233,11 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
     ship that can no longer stop short of the plane while nobody has the way (`GateDepartureOrder.committed`, Q12).
   - *The way.* The first in line is cleared (`has_way`) once the ship before is through and no hull is near its path, its turn onto the axis
     included, by the sizes of both hulls. Capitals, the player, civilians, and all who asked count as in the way; a fighter on its own pilot
-    does not. A group on its own helm is also not cleared into a vortex that is still open for the one before: it could not stop if that folds.
+    does not. A ship more than 3 km behind the
+    first of its group takes a turn of its own later. A group on its own helm is also not cleared into a vortex that is still open for the one before: it could not stop if that folds.
   - *Waiting.* Each ship has a place of its own, kept until it is cleared (`place_of`): beside the approach, at least 1.3 km off the axis and
     1.5 km in front of the plane, far enough from every other place, hull, and way in for both hulls' reach, and where possible reached
-    without meeting anybody. AI pilots fly there on their lane order (`lane_run::hold`, no faster than they can stop, their turn counted),
+    without meeting anybody (a small ship rather takes one of the 12 nearest and dodges). AI pilots fly there on their lane order (`lane_run::hold`, no faster than they can stop, their turn counted),
     capitals, liners, and fleeing carriers on their helm by the gate, the player's ship by `GatePlayerLine`.
   - *Small ships keep off each other.* A ship on a lane order dodges the others as its own pilot would (`lane_run::keep_clear`, the same `avoid` kernel, big hulls left
     out): on its way to its place, while it lines up, and on its run-in; only one paced to its leader keeps its line.

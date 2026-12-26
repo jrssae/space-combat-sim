@@ -41,6 +41,56 @@ func test_a_ship_on_its_way_in_goes_round_one_that_strayed_there() -> void:
 	assert_true(crossed.has("first"), "and it still gets in")
 
 
+func test_a_convoy_flies_to_its_waiting_places_without_touching() -> void:
+	await _scene()
+	(gate.traffic.rules as GateTraffic).line.expect_return(300.0)  # nobody is given the way
+	var ships: Array[Node3D] = []
+	for at: Vector3 in [Vector3(850.0, -100.0, -8000.0), Vector3(650.0, 100.0, -8000.0), Vector3(750.0, 0.0, -8300.0)]:
+		var ship: Ship = _freighter("convoy %d" % ships.size(), at, 0.0, CONVOY)
+		ship.linear_velocity = main.world.rest_velocity() + gate.global_basis * Vector3(0.0, 0.0, 130.0)
+		gate.cancel_departure(ship)
+		ships.append(ship)
+	gate.traffic.ask_departure(ships, Callable(), {}, "convoy")
+	await _fly(220.0, func() -> bool: return ships.all(func(ship: Ship) -> bool:
+		return gate.traffic.entry_of(ship).has("place") \
+				and gate.local_of(ship.global_position).distance_to(gate.traffic.entry_of(ship)["place"]) < 50.0))
+	gut.p("least room %.0f m (%s)" % [least_m, least_who])
+	assert_gt(least_m, 0.0, "they never touch: %s" % least_who)
+	for ship: Ship in ships:
+		assert_lt(gate.local_of(ship.global_position).distance_to(gate.traffic.entry_of(ship)["place"]), 50.0, "%s is at its place" % ship.name)
+		assert_lt((gate.traffic.entry_of(ship)["place"] as Vector3).length(), 6000.0, "near the gate")
+
+
+func test_a_convoy_goes_through_together_side_by_side() -> void:
+	await _scene()
+	var ships: Array[Node3D] = []
+	for k: int in 3:
+		ships.append(_freighter("convoy %d" % k, Vector3(1300.0, 0.0, -1500.0 - 300.0 * k), 0.0, CONVOY))
+		gate.cancel_departure(ships[k])
+	gate.traffic.ask_departure(ships, func(body: Node3D) -> void: bodies.erase(bodies.find_key(body)), {}, "convoy")
+	await _fly(200.0, func() -> bool: return crossed.size() == 3)
+	gut.p("least room %.0f m (%s), crossed %s" % [least_m, least_who, crossed])
+	assert_eq(crossed.size(), 3, "all through: %s" % crossed)
+	assert_gt(least_m, 0.0, "they never touch: %s" % least_who)
+	assert_eq(gate.missed, 0)
+
+
+func test_a_straggler_takes_a_turn_of_its_own() -> void:
+	await _scene()
+	var ships: Array[Node3D] = [_freighter("near", Vector3(1300.0, 0.0, -1500.0), 0.0, CONVOY),
+			_freighter("far", Vector3(1300.0, 0.0, -15000.0), 100.0, CONVOY)]
+	for ship: Ship in ships:
+		gate.cancel_departure(ship)
+	gate.traffic.ask_departure(ships, func(body: Node3D) -> void: bodies.erase(bodies.find_key(body)), {}, "convoy")
+	await _fly(2.0)
+	var line: GateLine = (gate.traffic.rules as GateTraffic).line
+	assert_true(line.has_way(gate.traffic.entry_of(ships[0])))
+	assert_false(line.has_way(gate.traffic.entry_of(ships[1])), "it is still far out")
+	await _fly(300.0, func() -> bool: return crossed.size() == 2)
+	assert_eq(crossed, PackedStringArray(["near", "far"]))
+	assert_gt(least_m, 0.0, "they never touch: %s" % least_who)
+
+
 func test_two_arrivals_come_out_one_after_the_other() -> void:
 	await _scene()
 	var out: Array[float] = []

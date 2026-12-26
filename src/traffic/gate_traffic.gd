@@ -30,6 +30,8 @@ const HELM_MPS: float = 60.0
 const OPEN_FOR_S: float = 40.0
 ## Two arrivals through one opening come out this far apart, s: both come out at the same point, along the same line.
 const ARRIVAL_GAP_S: float = 4.0
+## A group's lanes lie within this share of the mouth's half width.
+const MOUTH_SHARE: float = 0.7
 ## A capital in line on its way in says that it leaves this long before it crosses the plane, s.
 const LEAVING_S: float = 25.0
 
@@ -69,17 +71,28 @@ func asked(control: TrafficControl, ticket: TrafficTicket) -> void:
 		if ticket.kind == TrafficTicket.DEPART and not entry.has("z") and body != null and body.is_inside_tree():
 			entry["z"] = gate.to_local(body.global_position).z  # which side of the plane it starts on
 		if ticket.kind == TrafficTicket.DEPART and not entry.has("lane"):
-			entry["lane"] = group_lane(ticket.entries.find(entry))
+			entry["lane"] = group_lane(ticket.entries.find(entry), lane_spacing_m(ticket))
 	if ticket.kind == TrafficTicket.ARRIVE:
 		_order.arrival_wins = _order.arrival_wins or ticket.wins
 		step_arrivals(control)
 
 
-## The lane across the mouth of a group's `k`-th ship asked without one: the first on the axis, the others
-## `GateWingJump.LANE_SPACING_M` apart, alternating sides, so ships going through together never share a line.
-static func group_lane(k: int) -> Vector2:
+## The lane across the mouth of a group's `k`-th ship asked without one: the first on the axis, the others `spacing_m` apart,
+## alternating sides, so ships going through together never share a line.
+static func group_lane(k: int, spacing_m: float = GateWingJump.LANE_SPACING_M) -> Vector2:
 	var step: int = (k + 1) / 2
-	return Vector2(float(step) * GateWingJump.LANE_SPACING_M * (1.0 if k % 2 == 1 else -1.0), 0.0)
+	return Vector2(float(step) * spacing_m * (1.0 if k % 2 == 1 else -1.0), 0.0)
+
+
+## How far apart the lanes of `ticket`'s ships lie, m: room for its widest two side by side, as far as the mouth is wide enough.
+func lane_spacing_m(ticket: TrafficTicket) -> float:
+	var widest: float = 0.0
+	for entry: Dictionary in ticket.entries:
+		if entry["body"] is Ship:
+			widest = maxf(widest, GateLine.reach_m(entry["body"]))
+	var outermost: float = maxf(float(ticket.entries.size() / 2), 1.0)
+	var room: float = (gate.fit.semi_axes().x * MOUTH_SHARE - widest) / outermost
+	return maxf(minf(2.0 * widest + GateLine.SPARE_M, room), GateWingJump.LANE_SPACING_M)
 
 
 ## Whether an arrival has the gate now (asked for, or its vortex running): every departure holds back for it, but one asked for

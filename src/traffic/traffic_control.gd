@@ -155,11 +155,13 @@ static func ticket_of_entry(entry: Dictionary) -> TrafficTicket:
 	return ref.get_ref() as TrafficTicket if ref != null else null
 
 
-## Takes `entry` out of its group into a ticket of its own, the last asked, its ship's orders kept (it missed its turn).
+## Takes `entry` out of its group into a ticket of its own, the last asked, its ship's orders kept (it missed its turn, or is far behind).
 func split(entry: Dictionary) -> TrafficTicket:
 	var from: TrafficTicket = ticket_of_entry(entry)
 	var ticket := TrafficTicket.new(from.kind, from.label)
 	from.entries.erase(entry)
+	if from.leader == entry["body"] and not from.entries.is_empty():
+		from.leader = from.entries[0]["body"]
 	ticket.leader = entry["body"]
 	ticket.entries.append(entry)
 	entry["ticket"] = weakref(ticket)

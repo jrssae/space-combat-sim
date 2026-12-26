@@ -6,7 +6,8 @@ extends RefCounted
 ## stop); its number then says when its turn comes, so a ship that asked from far off does not hold up those already here. The first
 ## in line gets the way (`has_way`) once nothing is in it: the ship before is through and no hull on the path. It
 ## keeps it until it is through, gives it up, misses the mouth or takes longer than `_limit_s`; the last two go to the back of the
-## line (`to_back`). A ship that can no longer stop short of the plane is let go first (Q12), as long as nobody has the way.
+## line (`to_back`), and its ships still far out take a later turn. A ship that can no longer stop short of the plane is let go
+## first (Q12), as long as nobody has the way.
 ##
 ## Each waiting ship has a place of its own (`place_of`) beside the approach, spaced by the hulls: whoever gets the way flies from
 ## its place to the axis and in without meeting another's. All points are in the gate's frame.
@@ -28,6 +29,10 @@ const CAPITAL_SPARE_M: float = 200.0
 const NEAREST_M: float = 1500.0
 const STEP_M: float = 100.0
 const PLACES: int = 200
+## A small ship takes one of this many places nearest to the gate, even if it crosses another small one's way there.
+const NEAR_PLACES: int = 12
+## A ship of a group this much farther out than its first takes a turn of its own, m.
+const STRAGGLE_M: float = 3000.0
 ## The way is a group's for this long and as long again as its farthest ship takes to the plane at `SLOW_MPS`, s and m/s.
 const TURN_S: float = 120.0
 const SLOW_MPS: float = 30.0
@@ -99,7 +104,21 @@ func step(control: TrafficControl, arrival: bool) -> void:
 	if gate.vortex.is_active() and _own_helm(turn):
 		return  # it could not stop short of one that folds; an AI ship holds short of it
 	given = true
+	_leave_stragglers(control)
 	_limit_at_s = now + _limit_s(turn)
+
+
+# The ships of the group whose turn it is that are far behind its first take a turn of their own: at full speed from far out they would run
+# into those that start from their places. Not the player's own wing, nor one that stays when it comes too late.
+func _leave_stragglers(control: TrafficControl) -> void:
+	var out_m := func(entry: Dictionary) -> float:
+		var body := entry["body"] as Node3D
+		return gate.local_of(body.global_position).length() if is_instance_valid(body) and body.is_inside_tree() else INF
+	var first_m: float = turn.entries.map(out_m).min()
+	for entry: Dictionary in turn.entries.duplicate():
+		if float(out_m.call(entry)) > first_m + STRAGGLE_M and not entry.has("on_stay") and not entry.get("player", false) \
+				and float(entry.get("at_mouth_s", -1.0)) < 0.0:
+			control.split(entry)
 
 
 ## Whether an arrival waits for the group that has the way: the player, once cleared, or a capital already coming down to the axis, which
@@ -187,9 +206,11 @@ func place_of(control: TrafficControl, entry: Dictionary) -> Vector3:
 			others.append([its.get("place", goes), reach_m(other), _wide(other), there, its.is_empty() or its.has("place")])
 	var row: Array[Vector3] = _capital_places(body, local) if _wide(body) else _row_places(local)
 	entry["place"] = row[row.size() - 1]
-	for on_the_way: bool in [true, false]:  # one nobody is met on the way to, if there is one
-		for at: Vector3 in row:
-			if _fits(at, body, others) and (not on_the_way or _reached_clear(local, at, body, others)):
+	var big: Array[Array] = others.filter(func(other: Array) -> bool: return other[2])
+	# One nobody is met on the way to, if there is one near; small ships fly round each other, but not round a capital.
+	for want: Array in [[row if _wide(body) else row.slice(0, NEAR_PLACES), others], [row, big], [row, []]]:
+		for at: Vector3 in want[0]:
+			if _fits(at, body, others) and _reached_clear(local, at, body, want[1]):
 				entry["place"] = at
 				return at
 	return entry["place"]
@@ -426,7 +447,7 @@ static func _fits(at: Vector3, body: Node3D, others: Array[Array]) -> bool:
 
 
 # Whether `body` flies from `local` to `at` without meeting any of the others on their way to their places.
-static func _reached_clear(local: Vector3, at: Vector3, body: Node3D, others: Array[Array]) -> bool:
+static func _reached_clear(local: Vector3, at: Vector3, body: Node3D, others: Array) -> bool:
 	for other: Array in others:
 		var near: PackedVector3Array = Geometry3D.get_closest_points_between_segments(local, at, other[3], other[0])
 		if near[0].distance_to(near[1]) < _need_m(body, other):
