@@ -11,7 +11,7 @@ extends RefCounted
 ## has gone and its arms are back up (`track_share`). Pure: it lives in the drum's frame and is told the drum's angle each tick, so
 ## a rebase or the drum's turn moves nothing in it.
 ##
-## Hold under the spine: a drop waits until the arm and the fighter's way out stay clear of the blocked sectors (`LaunchFit`).
+## Hold: a drop waits until the arm and the way out stay clear of the spine's blocked sectors (`LaunchFit`) and of big ships and wrecks (`way_open`).
 ##
 ## Steps and timings come from a `LaunchProfile`, so M8's squadron launch runs this for several wings in turn.
 
@@ -51,6 +51,7 @@ var slots: Array[PackedFloat64Array] = []
 ## The launch's seed: the gaps between the doors come from it.
 var seed_value: int = 0
 
+var way_open: Callable = func(_bay: Dictionary, _lead_s: float) -> bool: return true  # nothing big is in the way of one let go that much later
 var _hardpoints: StationHardpoints = null
 var _pivot := Vector3.ZERO  # what the fighter turns about from where it hangs, door frame (`cobra_arm`'s `turn_pivot_m`)
 
@@ -88,8 +89,7 @@ func advance(delta: float, p_drum_angle: float, p_spin: float) -> Array[Dictiona
 
 
 ## Cuts the fighter `id`'s launch short (the player's skip): it is let go from its release point at once, with the hand-off
-## state a played launch ends in, unless its arm is under the spine now; then it waits on its rack, door open, and goes the
-## moment the arm is clear (never inside a blocked sector).
+## state a played launch ends in, unless its way out is blocked; then it waits on its rack, door open, and goes when that is clear.
 func skip(id: String) -> void:
 	var f: Dictionary = fighter(id)
 	if f.is_empty() or f["phase"] == Phase.RELEASED:
@@ -99,7 +99,7 @@ func skip(id: String) -> void:
 	var door: Dictionary = doors[f["bay"]]
 	door["state"] = DoorState.OPEN
 	door["open"] = 1.0
-	if blocked_now():
+	if blocked_now() or not bool(way_open.call(bays[f["bay"]], 0.0)):
 		_enter(f, Phase.HELD)
 	else:
 		_release(f, [] as Array[Dictionary])
@@ -230,9 +230,10 @@ func state_of(id: String, drum_pivot: Vector3) -> Dictionary:
 ## velocity there plus the rail's speed along the drop direction, turning with the drum (see `state_of`).
 func handoff_of(id: String, drum_pivot: Vector3) -> Dictionary:
 	var f: Dictionary = fighter(id)
-	if f.is_empty():
-		return {}
-	var bay: Dictionary = bays[f["bay"]]
+	return handoff_at(bays[f["bay"]], drum_pivot) if not f.is_empty() else {}
+
+
+func handoff_at(bay: Dictionary, drum_pivot: Vector3) -> Dictionary:
 	return _state(release_point(bay), (bay["release_direction"] as Vector3).normalized() * release_speed(bay), launch_basis(bay),
 			drum_pivot)
 
@@ -411,10 +412,10 @@ func _clear_for_drop() -> bool:
 	return LaunchFit.clear_for_drop(_hardpoints, arm_angle_now(), spin_rate_rad_s, profile.drop_s)
 
 
-# The fighter's first seconds of flight after a release `lead_s` from now stay out of every blocked sector.
+# The fighter's first seconds of flight after a release `lead_s` from now stay out of every blocked sector and off whatever is there.
 func _flight_clear(bay: Dictionary, lead_s: float) -> bool:
 	return LaunchFit.flight_clear(_hardpoints, drum_angle, spin_rate_rad_s, lead_s, release_point(bay),
-			(bay["release_direction"] as Vector3).normalized() * release_speed(bay))
+			(bay["release_direction"] as Vector3).normalized() * release_speed(bay)) and bool(way_open.call(bay, lead_s))
 
 
 # A door opens for its first-wave fighter's turn, and stays open while any fighter of its own is still to go.

@@ -23,6 +23,8 @@ extends Node
 signal player_released
 ## Every fighter of a launch is away and its doors are shut.
 signal launch_finished(wing: String)
+## A fighter of wing `wing` is held on its rack: a big ship or a wreck lies across its way out. Once a launch.
+signal lane_blocked(wing: String)
 ## The squadron-launch cinematic ended: the player was handed over and the squadron let go on its slots.
 signal squadron_finished
 
@@ -35,6 +37,8 @@ const WINGS: PackedStringArray = ["alpha", "beta", "delta", "zeta"]
 const WING_SIZE: int = 12
 ## What a wing launch's Starfuries fly once away.
 const WING_PROFILE: String = "ally_starfury"
+## A fighter let go meets nothing big for this long, s: its engines have it clear of the arms by then, and its pilot out of the way.
+const WAY_OUT_S: float = 8.0
 const EXTERIOR_PATH: String = "res://data/launch/exterior_launch.json"
 
 var services: GameServices = null
@@ -557,6 +561,7 @@ func _start(wing: String, door: int, ships: Array[Combatant], player_id: String,
 		push_warning("LaunchDirector: the station's rack pose is %.1f deg from the profile's stored pose; the profile's is used" % offset)
 	var launch: Dictionary = {"seq": seq, "ships": by_id, "player": player_id, "wing": wing.to_lower()}
 	launches.append(launch)
+	seq.way_open = _way_is_open.bind(launch)
 	if not player_id.is_empty():
 		camera.filmed = launch
 	# Launched from this station's bays, a fighter belongs here: it comes back to its docking bay for repair (M8-T06).
@@ -569,6 +574,22 @@ func _start(wing: String, door: int, ships: Array[Combatant], player_id: String,
 	for id: String in ids:
 		_carry(launch, id, s)
 	return ""
+
+
+# Whether a fighter of `launch` let go from `bay` `lead_s` from now, the drum turned on by then, would meet no big ship and no wreck.
+func _way_is_open(bay: Dictionary, lead_s: float, launch: Dictionary) -> bool:
+	var s: Station = station()
+	var seq: LaunchSequence = launch["seq"]
+	var state: Dictionary = seq.handoff_at(bay, s.drum_origin)
+	var turn := Basis(Vector3.BACK, seq.spin_rate_rad_s * lead_s)
+	state["transform"] = Transform3D(Basis.IDENTITY, s.drum_origin + turn * ((state["transform"] as Transform3D).origin - s.drum_origin))
+	state["velocity"] = turn * (state["velocity"] as Vector3)
+	state = _world_state(state, s)
+	var open: bool = DockLookout.is_open(get_tree(), s, (state["transform"] as Transform3D).origin, state["velocity"], WAY_OUT_S)
+	if not open and not launch.has("blocked"):
+		launch["blocked"] = true
+		lane_blocked.emit(String(launch["wing"]))
+	return open
 
 
 func _can_carry(c: Combatant) -> bool:

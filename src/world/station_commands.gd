@@ -62,6 +62,8 @@ func _ready() -> void:
 	_load_data()
 	_setup_comms()
 	_register_console()
+	if services != null and services.launches != null:
+		services.launches.lane_blocked.connect(func(wing: String) -> void: _say(&"station_call", SPEAKER, _text("launch_hold", {"WING": wing.capitalize()})))
 
 
 func _physics_process(delta: float) -> void:

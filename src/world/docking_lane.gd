@@ -4,6 +4,9 @@ extends RefCounted
 ## in play, and the lane's geometry: its axis, the side a fighter waits on, the wingmen's waiting points, the corridor a ship
 ## must be in to be taken along it, and the drum's turn the ships match at the mouth.
 
+## A ship leaves the bay only with nothing big in its way for this long past the mouth, s.
+const WAY_OUT_S: float = 15.0
+
 var plan: DockingPlan = null
 var keep_out: DockKeepOut = null
 
@@ -70,6 +73,13 @@ func below() -> Vector3:
 func outside_pose(reach_m: float = 0.0) -> Transform3D:
 	var at: Vector3 = _tuning.capital_start(reach_m)
 	return DockingBayLaunch.outside_pose(plan.mouth, axis(), Vector3.UP, at.x, at.y, at.z)
+
+
+## Whether a ship that leaves the bay now meets no big ship and no wreck past the mouth.
+func is_way_out_open(s: Station) -> bool:
+	var out: Vector3 = -(s.global_basis * axis()).normalized()
+	return DockLookout.is_open(s.get_tree(), s, s.global_transform * plan.mouth, _services.world.anchored_velocity() + out * DockingPlan.DOCK_CRUISE_MPS,
+			WAY_OUT_S)
 
 
 ## A wingman's waiting point off the bow on the lane's line, in the station's frame: one farther out per fighter waiting.

@@ -260,6 +260,11 @@ func _undock_player(entry: Dictionary) -> bool:
 	var plan: DockingPlan = _lane.plan
 	if s == null or plan == null or bay_taken(entry) or (s.airlock != null and not s.airlock.doors.is_shut()):
 		return false  # loaded behind the doors only while they are shut
+	if not _lane.is_way_out_open(s):
+		if not entry.has("blocked"):
+			entry["blocked"] = true
+			_say.call("%s: HOLD, THE WAY OUT IS BLOCKED" % Station.DOCKING_BAY_NAME)
+		return false
 	var c: Combatant = entry["combatant"]
 	var xform: Transform3D = s.global_transform
 	var lock: StationAirlock = s.airlock
