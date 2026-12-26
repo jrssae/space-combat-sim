@@ -322,12 +322,9 @@ src/ai/tier_director.gd             a disabled capital demoted as a hulk row; ma
   before once cold (no helm).
 - **Console.** `capital disable` (shuts the focused ship's reactors down), `capital scuttle`, `capital hulks`; provider fields `hulk` and
   `hulks` (`info.md`).
-- **Tests.** `test_hulk_stages` (unit: the file's numbers, the stages in order, the drive's even wind-down and steering only with
-  control, the lights' stutter and fade, finish and reset, the roster, the ancients' flag, the Omega's turn rate); `test_capital_hulks` (the main scene, on the Omega:
-  the stages and the cold drift, still a target that blows on its magazine, the lights out beside a lit sister and back whole, a
-  held point collapsing, a hulk row ignoring its cruise and coming back a hulk, one disabled in the tier, a silent scuttle with
-  no cap, a destroyed hulk's class blast, a Vorlon exploding instead, the console); `test_hulk_threads` (1 vs 6 threads beside the seeded battle); `test_capital_damage` (the reactor's loss now winds
-  down before it drifts); Rust `tier::tests` (a capital hulk row drifts and falls, its cruise ignored).
+- **Tests.** `test_hulk_stages` (unit: the stages, the wind-down, the lights, the roster, the ancients' flag); `test_capital_hulks` (the
+  main scene, on the Omega); `test_hulk_threads` (1 vs 6 threads beside the seeded battle); `test_capital_damage` (the reactor's loss
+  winds down before it drifts); Rust `tier::tests` (a capital hulk row drifts and falls, its cruise ignored).
 - **Known gaps.** Fighters have no sections, so nothing disables one yet (a `Ship.hulk` row and promotion exist since M4). A near
   hulk's body row carries no `FLAG_HULK` (only tier rows do), so a near brain still sees it as a ship. A hulk demoted mid-wind-down
   skips the rest of its few seconds of thrust.

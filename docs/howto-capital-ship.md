@@ -295,8 +295,7 @@ Omega's: `python3 -m tools.refview.omega_score`, usage in its header).
 whichever axis scores best), a slab, and a floating group (`hull_controls.fill_controls`, `floating_control`, `report`). The
 reference against itself must pass. `tools/procgen/tests/test_hull_controls.py` holds them on a small made-up hull (a ring, an
 open frame and a round tube score 0.04 to 0.49 as boxes, stacks and slabs, against a bar of 0.5), and a build of boxes fails
-the region score there. Why: a limit calibrated on a box-proxy build let boxes pass, and the camera scores alone could not
-tell a box from a shaped piece.
+the region score there.
 
 - **Controls must fail by a margin, not by a hair** (`hull_controls.CONTROL_MARGIN`, 0.1 under the 0.6 bar). Why: the best
   Omega box scored 0.599 against a pass mark of 0.6, which proved little; the reviewer then tested the borderline pieces with
