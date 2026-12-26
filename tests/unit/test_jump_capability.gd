@@ -92,6 +92,14 @@ func test_a_drive_needs_its_recharge_after_a_jump() -> void:
 	assert_true(JumpDrive.new().is_ready(0.0) and JumpDrive.new(-5.0).recharge_s == 0.0, "no recharge: always ready")
 
 
+func test_a_ship_that_comes_in_with_its_drive_spent_waits_the_rest_of_the_recharge() -> void:
+	var drive := JumpDrive.new(240.0)
+	drive.spend(100.0, 75.0)
+	assert_false(drive.is_ready(100.0))
+	assert_almost_eq(drive.left_s(100.0), 75.0, 1e-3)
+	assert_true(drive.is_ready(175.1), "ready when the time it came in with has passed")
+
+
 func test_a_drive_pays_for_the_opening_and_drains_while_it_holds_the_point() -> void:
 	var drive := JumpDrive.new(200.0)
 	drive.fire(10.0, 40.0)

@@ -44,6 +44,13 @@ func charge() -> void:
 	_since_s = -INF
 
 
+## It needs `for_s` more at `now_s` until it is full (a ship that comes in with its drive spent).
+func spend(now_s: float, for_s: float) -> void:
+	_level = 1.0 - clampf(for_s / maxf(recharge_s, 1e-3), 0.0, 1.0)
+	_drains_s = 0.0
+	_since_s = now_s
+
+
 ## Seconds of recharge until it can open a point again (0: now); while it holds one, as if that closed now.
 func left_s(now_s: float) -> float:
 	return (1.0 - level(now_s)) * recharge_s
