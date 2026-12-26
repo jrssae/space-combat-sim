@@ -58,11 +58,6 @@ void vertex() {
 }
 
 void fragment() {
-#ifdef OPENS
-	if (v_from_opening < 0.0) {
-		discard;
-	}
-#endif
 	vec3 n_obj = normalize(v_nrm);
 	vec3 orm = texture(orm_map, UV).rgb;
 	vec3 paint = texture(albedo_map, UV).rgb;
@@ -86,6 +81,7 @@ void fragment() {
 	// The clear coat on painted skin only, as the hulls' other shaders have it.
 	float on_paint = (1.0 - smoothstep(0.62, 0.78, orm.b)) * clamp((0.85 - orm.g) / 0.35, 0.0, 1.0);
 	float edge_on = hull_edge_on(NORMAL, VIEW);
+	float afar = hull_afar(VERTEX, PROJECTION_MATRIX);
 	vec3 lit = texture(emissive_map, UV).rgb * emission_energy;
 	SheenSurface skin = SheenSurface(paint, orm.b, hull_edge_roughness(orm.g, edge_on), 0.5, lit, vec3(0.0),
 			sheen * coat * on_paint * (1.0 - edge_on), clamp(sheen_roughness + (orm.g - 0.5), 0.1, 1.0), 0.0);
@@ -111,11 +107,11 @@ void fragment() {
 	NORMAL = normalize(n + lean - n * dot(lean, n));
 	ALBEDO = skin.albedo;
 	AO = orm.r;
-	ROUGHNESS = max(skin.roughness, matte);
+	ROUGHNESS = hull_far_roughness(max(skin.roughness, matte), afar);
 	METALLIC = skin.metallic;
 	SPECULAR = skin.specular;
 	EMISSION = skin.emission - lit * (pattern_dims_glow * skin.ink);
-	CLEARCOAT = skin.coat * (1.0 - matte);
+	CLEARCOAT = skin.coat * (1.0 - matte) * (1.0 - afar);
 	CLEARCOAT_ROUGHNESS = skin.coat_roughness;
 	if (glint_fade > 0.0) {
 		// Both highlights as wide as the hull turns within one pixel, the coat dimmer by as much once it is at the widest the engine has
@@ -141,6 +137,12 @@ void fragment() {
 		BINORMAL = normalize(along);
 		TANGENT = cross(BINORMAL, NORMAL);
 		ANISOTROPY = brush_stretch * smoothstep(0.02, 0.25, turned);
+	}
+#endif
+#ifdef OPENS
+	// Last: the maps' mipmaps next to the edge are read from the pixels cut away here.
+	if (v_from_opening < 0.0) {
+		discard;
 	}
 #endif
 }

@@ -125,13 +125,14 @@ void fragment() {
 	// The clear coat on painted skin only, as the hulls' other shaders have it.
 	float on_paint = (1.0 - smoothstep(0.62, 0.78, orm.b)) * clamp((0.85 - orm.g) / 0.35, 0.0, 1.0);
 	float edge_on = hull_edge_on(NORMAL, VIEW);
+	float afar = hull_afar(VERTEX, PROJECTION_MATRIX);
 	NORMAL = n;
 	ALBEDO = paint;
 	AO = orm.r;
-	ROUGHNESS = hull_edge_roughness(orm.g, edge_on);
+	ROUGHNESS = hull_far_roughness(hull_edge_roughness(orm.g, edge_on), afar);
 	METALLIC = orm.b;
 	SPECULAR = 0.5;
 	EMISSION = texture(emissive_map, UV).rgb * emission_energy;
-	CLEARCOAT = sheen * on_paint * (1.0 - edge_on);
+	CLEARCOAT = sheen * on_paint * (1.0 - edge_on) * (1.0 - afar);
 	CLEARCOAT_ROUGHNESS = clamp(sheen_roughness + (orm.g - 0.5), 0.1, 1.0);
 }

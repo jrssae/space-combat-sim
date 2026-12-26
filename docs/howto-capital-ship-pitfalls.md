@@ -26,6 +26,10 @@ here when a build or a review finds one.
 - **Sparkles.** What `scripts/sparkle_probe.sh` (`tools/refview/sparkle.py`) names: `glint` and `lit face` are thin edges, which
   `SparkleGuardEffect` calms on screen; `paint, maps` and `glint, maps` are the atlas at small sizes (thin charts, too little gutter),
   fixed in the build; `cracks` are open sky, so look there first.
+- **Flashes.** Plates that light up white for a few frames as the ship turns: `scripts/flash_probe.sh <out> <name> <ship type>` flies a
+  ship by hand and films every frame. With `plan=sun off=space` it holds the ship still and leads the sun round it, which shows what
+  every maneuver does, as the chase camera is fixed to the ship (`FLASH_ROUND="240 220"` sets the circle). `tools/refview/flashes.py`
+  lists what is bright for a few frames only; the cure is in `architecture/performance/sky-and-upscaling.md`, "White flashes on distant hulls".
 - **Unaccounted memory.** A black emissive map bound for 10.7 MB; band maps missing from the manifest budget.
 - **Badly framed close-ups.** Edge-on slabs and recesses where the plates should show.
 - **Slow hull tests.** 19 minutes on CI, past the shard limit, until the hull was built once a module.

@@ -150,7 +150,8 @@ void fragment() {
 	AO = mix(1.0, fine.b, fine_tone);
 	float rough = orm.g + (fine.g - 0.5) * 2.0 * fine_rough + (panel.g - 0.5) * 2.0 * panel_rough;
 	float edge_on = hull_edge_on(NORMAL, VIEW);
-	ROUGHNESS = hull_edge_roughness(clamp(rough, 0.04, 1.0), edge_on);
+	float afar = hull_afar(VERTEX, PROJECTION_MATRIX);
+	ROUGHNESS = hull_far_roughness(hull_edge_roughness(clamp(rough, 0.04, 1.0), edge_on), afar);
 	METALLIC = orm.b;
 	float lacquer = lacquered ? 1.0 - orm.r : 0.0;
 	SPECULAR = mix(0.5, LACQUER_SPECULAR, lacquer);
@@ -165,7 +166,7 @@ void fragment() {
 	// The clear coat on the paint only, as worn as the paint (as the ships' livery has it, M7-T17).
 	// The coat follows the atlas's paint only (M7-T24: the tiles' roughness broke the sun's glint up into grain).
 	float on_paint = (1.0 - smoothstep(0.62, 0.78, orm.b)) * clamp((0.85 - orm.g) / 0.35, 0.0, 1.0);
-	CLEARCOAT = sheen * on_paint * (1.0 - edge_on);
+	CLEARCOAT = sheen * on_paint * (1.0 - edge_on) * (1.0 - afar);
 	CLEARCOAT_ROUGHNESS = clamp(sheen_roughness + (orm.g - 0.5) + LACQUER_SPREAD * lacquer, 0.1, 1.0);
 	EMISSION = texture(emissive_map, UV).rgb * emission_energy;
 	if (flood_count > 0) {

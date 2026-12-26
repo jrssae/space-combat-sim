@@ -177,13 +177,14 @@ void fragment() {
 	vec3 orm = texture(orm_map, UV).rgb;
 	AO = orm.r;
 	float edge_on = hull_edge_on(NORMAL, VIEW);
-	ROUGHNESS = hull_edge_roughness(orm.g, edge_on);
+	float afar = hull_afar(VERTEX, PROJECTION_MATRIX);
+	ROUGHNESS = hull_far_roughness(hull_edge_roughness(orm.g, edge_on), afar);
 	METALLIC = orm.b;
 	SPECULAR = 0.35;  // matte paint (Q34: less gloss)
 	// The clear coat is on the paint only, and as worn as the paint under it (M7-T17): none on bare metal, duller on grime and
 	// wear, its sharpness following each plate's roughness, so it never lies over the hull as one even plastic shell.
 	float on_paint = (1.0 - smoothstep(0.62, 0.78, orm.b)) * clamp((0.85 - orm.g) / 0.35, 0.0, 1.0);
-	CLEARCOAT = sheen * on_paint * (1.0 - edge_on);
+	CLEARCOAT = sheen * on_paint * (1.0 - edge_on) * (1.0 - afar);
 	CLEARCOAT_ROUGHNESS = clamp(sheen_roughness + (orm.g - 0.5), 0.1, 1.0);
 	EMISSION = texture(emissive_map, UV).rgb * emission_energy;
 }

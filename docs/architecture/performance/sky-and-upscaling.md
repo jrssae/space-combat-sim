@@ -158,6 +158,11 @@ picture exists only after them, so there it runs last and spares only what write
 opaque and count as hull: one a single pixel large loses light. The cost is two compute passes and one more picture (8 bytes a pixel: 16 MB
 at 1080 lines). `scripts/sparkle_probe.sh` films a hull with and without it (`SPARKLE_ARGS="guard=off"`) and counts the sparkles.
 
+**White flashes on distant hulls.** Far off, a plate is seen at one angle, so a deck lit up white at once as the ship turned through the sun's
+mirror angle. The hull shaders (`hull_edge_on.gdshaderinc`, `hull_afar`) fade the clear coat out and roughen the skin to at least 0.75 while the
+ship's length (`hull_size_m`, from `MeshAssets`) goes from 2 to 1 times the picture's height, never nearer than where the picture spans 130 to 260 m.
+A shader takes its derivatives and reads its maps before any `discard`: next to a pixel thrown away both are garbage on some cards.
+
 ### §17.23 Upscaling (T40)
 
 T40 adds the upscaler and preset settings (§7.7). For the performance side: on this GPU upscaling buys little because the GPU is

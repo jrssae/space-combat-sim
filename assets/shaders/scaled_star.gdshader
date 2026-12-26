@@ -29,10 +29,10 @@ void fragment() {
 		s = 2.0 - s;
 	}
 	float x = s / (length(MODEL_MATRIX[0].xyz) / glow_scale / distance_to_centre);
+	float edge = fwidth(x);  // before the discard: next to a pixel thrown away it has no meaning, and the rim breaks into white dots
 	if (x >= glow_scale * 0.95) {
 		discard;
 	}
-	float edge = fwidth(x);
 	vec3 result;
 	float corona = corona_strength * pow(1.0 / max(x, 1.0), 1.6)
 			* (1.0 - smoothstep(glow_scale * 0.5, glow_scale * 0.95, x));

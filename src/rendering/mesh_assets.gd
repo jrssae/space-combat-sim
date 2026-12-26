@@ -34,6 +34,8 @@ static var _band_tints: Dictionary = {}
 static var _far_lods: Dictionary = {}
 ## The hulls' paint materials, for `settings.hull_sheen`: a clear coat so painted metal catches the light.
 static var _sheen: Array[Material] = []
+## Each asset's longest side, m, by the directory of its files.
+static var _sizes: Dictionary[String, float] = {}
 ## The materials whose surface names a second texture set, with where their maps are, for `settings.texture_detail`.
 static var _detailed: Array[Dictionary] = []
 ## How sharp the sheen's highlight and reflection are.
@@ -159,7 +161,7 @@ static func piece_materials(dir: String, entry: Dictionary) -> Dictionary:
 	for surface: Dictionary in entry.get("surfaces", []):
 		# The station's tiers draw with its own hull material (M7-T24); other pieces with the standard one.
 		var material: Material = paint_material(dir, surface, not bool(surface.get("blend", false)))
-		out[String(surface.get("name", ""))] = _with_sheen(material, not bool(surface.get("blend", false)))
+		out[String(surface.get("name", ""))] = _with_sheen(material, not bool(surface.get("blend", false)), dir)
 	_cache[key] = out
 	return out
 
@@ -179,7 +181,7 @@ static func prop_mesh(dir: String, surface: Dictionary, file: String, world_deta
 	var key: String = dir.path_join(String(surface.get("albedo", ""))) + ("#prop_detail" if not world_detail.is_empty() else "#prop")
 	if not _cache.has(key):
 		var with_detail: Dictionary = surface.merged({"world_detail": world_detail}, true) if not world_detail.is_empty() else surface
-		_cache[key] = _with_sheen(textured_material(dir, with_detail), true)
+		_cache[key] = _with_sheen(textured_material(dir, with_detail), true, dir)
 	for i: int in mesh.get_surface_count():
 		mesh.surface_set_material(i, _cache[key])
 	_cache[path] = mesh
@@ -219,9 +221,9 @@ static func _surface_material(dir: String, surface: Dictionary, livery: Dictiona
 	if bool(surface.get("blend", false)) and not livery.is_empty():
 		return glass_material(dir, surface)
 	if not livery.is_empty():
-		return _with_sheen(livery_material(dir, surface, livery), sheen)
+		return _with_sheen(livery_material(dir, surface, livery), sheen, dir)
 	var starlit: bool = sheen and not bool(surface.get("blend", false))
-	return _with_sheen(paint_material(dir, surface, starlit), starlit)
+	return _with_sheen(paint_material(dir, surface, starlit), starlit, dir)
 
 
 # The manifest surface whose name the imported material carries, else the one at the primitive's index.
@@ -528,15 +530,25 @@ static func _apply_cabin_glow(index: int) -> void:
 	_glass[index].set_shader_parameter(&"glow_view_m", float(Settings.get_value(&"cabin_glow_view_m")))
 
 
-# Registers a hull paint material for `settings.hull_sheen` and gives it the current sheen.
-static func _with_sheen(material: Material, sheen: bool) -> Material:
+# Registers a hull paint material for `settings.hull_sheen` and gives it the current sheen, and tells it how long the ship is whose files
+# are in `dir`: seen as a whole, a ship's plates are calmer (`hull_edge_on.gdshaderinc`).
+static func _with_sheen(material: Material, sheen: bool, dir: String) -> Material:
 	if not sheen:
 		return material
+	if material is ShaderMaterial:
+		(material as ShaderMaterial).set_shader_parameter(&"hull_size_m", _hull_size_m(dir))
 	_sheen.append(material)
 	_apply_sheen(material)
 	if not Settings.changed.is_connected(_on_setting_changed):
 		Settings.changed.connect(_on_setting_changed)
 	return material
+
+
+# The longest side of the asset whose files are in `dir`, m; 0 when its manifest does not say. The same for all its pieces.
+static func _hull_size_m(dir: String) -> float:
+	if not _sizes.has(dir):
+		_sizes[dir] = ChaseCameraMath.outline(read_manifest(dir.get_file(), dir.get_base_dir())).get_longest_axis_size()
+	return _sizes[dir]
 
 
 static func _apply_sheen(material: Material) -> void:

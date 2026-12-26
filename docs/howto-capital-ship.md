@@ -358,7 +358,7 @@ ran only at the end, and each found work that a geometry round had to redo.
   component list, the spec, and the show stills (sheen too), at matched angles. It blocks only on what a player would notice or
   what breaks a rule; anything else goes in its notes.
 - **The overseer checks the reference itself** before relaying a sheet.
-- **One sheet per round to the maintainer**, every open item on it.
+- **One sheet per round to the maintainer**, all open items on it.
 - **Two agents at a time** (one builder, one reviewer). When the maintainer orders steps, the next agent waits for
   the first to finish.
 
@@ -368,7 +368,7 @@ Before the maintainer's final look: run `hull_gates.flicker_scan` on LOD0, LOD1 
 `open_walls` on a sliced hull's cuts; fix every hit (`coplanar.separate_pieces`, `set_back`, `PieceSpec.walls_inside`)
 and report the counts at 0. Keep a guard test (`test_ea_hyperion_flicker.py`); run it after every fix.
 
-**Then sparkles:** `scripts/sparkle_probe.sh <out> <id>` (pitfalls page).
+**Then** `scripts/sparkle_probe.sh <out> <id>` and `flash_probe.sh` (pitfalls).
 
 **Then the open skin check (required):** `python3 -m tools.procgen.core.open_skin <id>` on the built asset must list no place, near
 or far (there, none two pixels wide from where it comes in). The game draws one side of a face, so an overhang without an underside is

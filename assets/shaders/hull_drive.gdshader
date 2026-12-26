@@ -60,9 +60,10 @@ void fragment() {
 	NORMAL_MAP = texture(normal_map, UV).rgb;
 	AO = orm.r;
 	float edge_on = hull_edge_on(NORMAL, VIEW);
-	ROUGHNESS = hull_edge_roughness(orm.g, edge_on);
+	float afar = hull_afar(VERTEX, PROJECTION_MATRIX);
+	ROUGHNESS = hull_far_roughness(hull_edge_roughness(orm.g, edge_on), afar);
 	METALLIC = orm.b;
-	CLEARCOAT = sheen * (1.0 - edge_on);
+	CLEARCOAT = sheen * (1.0 - edge_on) * (1.0 - afar);
 	CLEARCOAT_ROUGHNESS = sheen_roughness;
 	vec3 light = texture(emissive_map, UV).rgb;
 	if (variant_light.r > 0.0) {

@@ -1,6 +1,6 @@
 extends GutTest
 ## A hull's plain paint (`HullPaintMaterial`, `hull_paint.gdshader`) and what keeps every hull shader from flaring against a low sun
-## (`hull_edge_on.gdshaderinc`): seen edge-on, the clear coat fades out and the skin turns rough.
+## (`hull_edge_on.gdshaderinc`): seen edge-on or from far, the clear coat fades out and the skin turns rough.
 
 const MISSING: String = "res://missing"
 const HULL_SHADERS: Array[String] = ["hull_paint.gdshaderinc", "hull_edge_band.gdshader", "hull_livery.gdshader", "hull_band_tint.gdshader",
@@ -35,6 +35,44 @@ func test_every_hull_shader_is_calm_edge_on() -> void:
 		assert_string_contains(code, "hull_edge_on(NORMAL, VIEW)")
 		assert_string_contains(code, "hull_edge_roughness(")
 		assert_string_contains(code, "(1.0 - edge_on)", "%s: its clear coat fades" % file)
+
+
+func test_every_hull_shader_is_calm_from_afar() -> void:
+	for file: String in HULL_SHADERS:
+		var code: String = FileAccess.get_file_as_string("res://assets/shaders/" + file)
+		assert_string_contains(code, "hull_afar(VERTEX, PROJECTION_MATRIX)")
+		assert_string_contains(code, "ROUGHNESS = hull_far_roughness(")
+		assert_string_contains(code, "(1.0 - afar)", "%s: its clear coat fades" % file)
+
+
+func test_a_hulls_paint_knows_how_long_the_ship_is() -> void:
+	var dir: String = "user://test_hull_size"
+	DirAccess.make_dir_recursive_absolute(dir)
+	FileAccess.open(dir.path_join("manifest.json"), FileAccess.WRITE).store_string(JSON.stringify(
+			{"aabb_min": [-10.0, -5.0, -120.0], "aabb_max": [10.0, 5.0, 130.0]}))
+	var material := MeshAssets._surface_material(dir, _surface(), {}, true) as ShaderMaterial
+	assert_almost_eq(float(material.get_shader_parameter(&"hull_size_m")), 250.0, 1e-3)
+	DirAccess.remove_absolute(dir.path_join("manifest.json"))
+	DirAccess.remove_absolute(dir)
+	var unknown := MeshAssets._surface_material(MISSING, _surface(), {}, true) as ShaderMaterial
+	assert_eq(float(unknown.get_shader_parameter(&"hull_size_m")), 0.0, "then it is taken for a small craft")
+
+
+func test_nothing_reads_a_neighbor_after_it_was_thrown_away() -> void:
+	# A derivative, or a map read by its mipmaps, compares the pixel with its neighbors: next to one already discarded it is garbage, and the
+	# edge breaks into white dots on some graphics cards.
+	var reads := RegEx.create_from_string("\\b(fwidth|dFdx|dFdy|texture)\\s*\\(")
+	var seen: int = 0
+	for dir: String in ["res://assets/shaders/", "res://src/props/"]:
+		for file: String in DirAccess.get_files_at(dir):
+			if file.get_extension() not in ["gdshader", "gdshaderinc"]:
+				continue
+			var code: String = FileAccess.get_file_as_string(dir + file)
+			var cut: int = code.find("discard;")
+			if cut >= 0:
+				seen += 1
+				assert_null(reads.search(code, cut), "%s reads its neighbors after a discard" % file)
+	assert_gt(seen, 5)
 
 
 func test_the_jumpgates_paint_marks_its_pixels() -> void:

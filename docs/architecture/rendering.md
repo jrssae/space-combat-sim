@@ -204,7 +204,7 @@ it softens thin moving things. With the 3D scaled down in a larger window (1 080
 TAA cost more than FXAA and SMAA: without a screen-space pass Godot composites the glow during the tonemap at the window's size.
 
 **Sparkles on distant hulls.** `SparkleGuardEffect` (`settings.sparkle_guard`, on by default) takes the blinking single pixels off far
-hulls; how and at what cost is in §17.22.
+hulls; `hull_afar` calms white flashes: §17.22.
 
 **Motion vectors (TAA, and T40's FSR 2.2).** Godot writes velocity only for opaque meshes. Measured with `VelocityProbeEffect`
 (a diagnostic compositor effect that reads the velocity buffer back, used by `test_motion_vectors_gpu`):

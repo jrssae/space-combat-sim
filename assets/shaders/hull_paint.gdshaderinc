@@ -44,11 +44,12 @@ void fragment() {
 		NORMAL_MAP = mix(NORMAL_MAP, detail_from(detail_normal_map).rgb, tile.a);
 	}
 	float edge_on = hull_edge_on(NORMAL, VIEW);
+	float afar = hull_afar(VERTEX, PROJECTION_MATRIX);
 	AO = orm.r;
-	ROUGHNESS = hull_edge_roughness(orm.g, edge_on);
+	ROUGHNESS = hull_far_roughness(hull_edge_roughness(orm.g, edge_on), afar);
 	METALLIC = orm.b;
 	SPECULAR = specular;
-	CLEARCOAT = sheen * (1.0 - edge_on);
+	CLEARCOAT = sheen * (1.0 - edge_on) * (1.0 - afar);
 	CLEARCOAT_ROUGHNESS = sheen_roughness;
 	EMISSION = texture(emissive_map, UV).rgb * emission_energy;
 }
