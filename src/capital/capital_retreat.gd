@@ -132,7 +132,7 @@ static func escape_s(ship: CapitalShip, foe: CapitalShip) -> float:
 ## Why `ship`, among the capitals `all`, does not open its own point now; `CLEAR` when it may. `runs_away`: only with its bow off its
 ## enemies. `shares`: the points of fleets on their way out, its own among them.
 static func refusal(ship: CapitalBody, all: Array[CapitalShip], rest: Vector3, runs_away: bool = true, shares: Array[JumpShare] = []) -> StringName:
-	if ship is CapitalShip and (ship as CapitalShip).stands_open():
+	if ship is CapitalShip and ((ship as CapitalShip).stands_open() or not DockCollars.clear_to_jump(ship as CapitalShip)):
 		return STANDS_OPEN
 	var bow: Vector3 = -ship.global_basis.z
 	if runs_away:

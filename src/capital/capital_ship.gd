@@ -332,9 +332,9 @@ func needs_hulk_command() -> bool:
 	return damage.is_disabled or damage.is_destroyed or hulk_stages.is_cold() or stands_open()
 
 
-## Whether its hull stands open and has to close before it can fly or jump (`CapitalPoses`: a mining ship over its rock).
+## Whether it can neither fly nor jump yet: its hull stands open (`CapitalPoses`) or craft it sent off are not clear (`DockCollars`).
 func stands_open() -> bool:
-	return poses != null and poses.stands_open()
+	return poses != null and poses.stands_open() or dock != null and dock.collars.holds_ship()
 
 
 ## Whether the flight step flies its assist this tick: the helm's, gone with control.

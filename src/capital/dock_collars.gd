@@ -1,0 +1,148 @@
+class_name DockCollars
+extends RefCounted
+## The moving part of a ship's docking places (`ShipDock`): the collars that lie hidden in the hull until a craft is cleared to one
+## (`DockCollarNode`), and what happens to a mated craft when the ship has to go.
+##
+## A hidden collar comes out as soon as a craft has its clearance, holds a craft on the lane until it is all the way out, and goes in
+## again once the craft is let go, called off or lost, with the ship's power or without. Shot off with its section, it takes nobody.
+##
+## A hull that `casts_off` (`ship_docks.json`) cannot turn with a craft on it: its bow would sweep through the craft's way. As it gets under
+## way, turns faster than `turn_max_dps` or wants to open a jump point, everything mated is sent off at `cast_off_mps`, and the
+## ship keeps still (`holds_ship`) until the last of them is let go, `release_m` out.
+
+## How fast a craft drifts off a collar that is shot away, m/s.
+const DRIFT_MPS: float = 3.0
+
+var dock: ShipDock = null
+## Per place: its collar, null for a berth or a collar that is part of the hull.
+var nodes: Array[DockCollarNode] = []
+## Craft sent off because the ship had to go, so far.
+var cast_offs: int = 0
+
+var _sections: PackedStringArray = PackedStringArray()
+
+
+func _init(p_dock: ShipDock) -> void:
+	dock = p_dock
+	nodes.resize(dock.ports.count())
+	_sections.resize(dock.ports.count())
+	var raw: Variant = dock.ship.hardpoints().get("docking_ports", [])
+	for entry: Dictionary in raw if raw is Array else []:
+		var place: int = dock.ports.index_of(str(entry.get("name", "")))
+		if place < 0:
+			continue
+		nodes[place] = DockCollarNode.of_port(entry, dock.ship._dir)
+		_sections[place] = str(entry.get("section", ""))
+		if nodes[place] != null:
+			dock.ship.hull_piece.add_child(nodes[place])
+			dock.ship.hull_piece.hide_when_far()
+
+
+## Whether a craft may move onto place `port`: its collar, if it has one that moves, is all the way out.
+func is_out(port: int) -> bool:
+	return nodes[port] == null or nodes[port].amount >= 1.0
+
+
+## Hidden collars that are not in.
+func out_count() -> int:
+	return nodes.filter(func(node: DockCollarNode) -> bool: return node != null and not node.lost and node.amount > 0.0).size()
+
+
+## Whether the collar of place `port` is gone with its section.
+func is_lost(port: int) -> bool:
+	var section: CapitalSection = dock.ship.damage.sections.get(_sections[port]) if nodes[port] != null else null
+	return section != null and section.lost()
+
+
+## Why no craft can dock because of the collars or the ship's own motion, or "".
+func why_closed() -> String:
+	var label: String = dock.ship.targetable.display_name
+	if holds_ship():
+		return "%s casts off" % label
+	if _casts_off() and _turns():
+		return "%s is turning" % label
+	var gone: int = 0
+	for port: int in nodes.size():
+		gone += 1 if is_lost(port) else 0
+	return "%s has lost its docking collar" % label if gone > 0 and gone == nodes.size() else ""
+
+
+## Whether the ship keeps still for craft it has sent off.
+func holds_ship() -> bool:
+	return not dock.entries().is_empty() and dock.entries().any(func(entry: Dictionary) -> bool: return bool(entry.get("cast_off", false)))
+
+
+## Whether `ship` may open a jump point as far as its dock goes; asking sends off whatever is mated.
+static func clear_to_jump(ship: CapitalShip) -> bool:
+	if ship.dock == null or not ship.dock.collars._casts_off():
+		return true
+	ship.dock.collars.cast_off()
+	return not ship.dock.collars.holds_ship()
+
+
+## Sends every mated craft on its way at once, and one already leaving faster.
+func cast_off() -> void:
+	for entry: Dictionary in dock.entries():
+		var visit: DockVisit = entry["visit"]
+		if visit.state != DockVisit.State.INSIDE and visit.state != DockVisit.State.LAUNCHING or bool(entry["berth"]) or entry.has("cast_off"):
+			continue
+		entry["cast_off"] = true
+		cast_offs += 1
+		if visit.state == DockVisit.State.INSIDE:
+			visit.enter(DockVisit.State.LAUNCHING)
+
+
+## The speed a craft leaves place `entry` at, m/s.
+func leave_mps(entry: Dictionary) -> float:
+	return float(dock.options["cast_off_mps" if entry.has("cast_off") else "lane_mps"])
+
+
+## One tick: looks at the ship's motion before the visits are stepped.
+func watch() -> void:
+	for port: int in nodes.size():
+		if nodes[port] == null:
+			continue
+		var gone: bool = is_lost(port)
+		if nodes[port].lost != gone:
+			nodes[port].lost = gone
+		if gone:
+			_let_go(port)
+	if _casts_off() and (_turns() or under_way()):
+		cast_off()
+
+
+## Whether the ship moves too fast against the place's rest for anyone to dock.
+func under_way() -> bool:
+	var world: WorldFrame = WorldFrame.of(dock.ship)
+	var rest: Vector3 = world.rest_velocity() if world != null else Vector3.ZERO
+	return ShipDockRules.under_way((dock.ship.linear_velocity - rest).length(), dock.options)
+
+
+## Sends each collar to where its visits want it, after they are stepped.
+func move() -> void:
+	for port: int in nodes.size():
+		if nodes[port] == null:
+			continue
+		var wanted: bool = dock.entries().any(func(entry: Dictionary) -> bool: return int(entry["port"]) == port and not bool(entry["waiting"]))
+		if wanted != nodes[port].is_open():
+			nodes[port].set_open(wanted)
+
+
+# The collar of place `port` is gone: a craft on it, or on its way to it, is free where it is, drifting off.
+func _let_go(port: int) -> void:
+	for entry: Dictionary in dock.entries().duplicate():
+		if int(entry["port"]) != port or bool(entry["waiting"]):
+			continue
+		var visit: DockVisit = entry["visit"]
+		var craft: Ship = entry["craft"]
+		if visit.state == DockVisit.State.INSIDE and is_instance_valid(craft):
+			craft.linear_velocity += dock.ship.global_basis * dock.ports.outs[port] * DRIFT_MPS
+		dock._end(entry, "the docking collar is lost")
+
+
+func _casts_off() -> bool:
+	return bool(dock.options["casts_off"])
+
+
+func _turns() -> bool:
+	return dock.ship.angular_velocity.length() > deg_to_rad(float(dock.options["turn_max_dps"]))

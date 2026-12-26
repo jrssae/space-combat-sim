@@ -49,6 +49,8 @@ var tick_us: float = 0.0
 ## Who goes to which place, and who waits (`BerthTraffic`); a child of the dock.
 var traffic: TrafficControl = null
 var rules: BerthTraffic = null
+## The collars that move, and letting go of craft when the ship has to go.
+var collars: DockCollars = null
 
 # Each {visit, craft, port, lock, mate, capability, cautious, way, driver, tier_exempt, assist, excepted, waiting, named},
 # and for a berth {berth, fold, passing, turned_back}. A waiting visit has no place yet: `port` is the place it waits for,
@@ -68,6 +70,7 @@ static func make(capital: CapitalShip) -> ShipDock:
 	dock.ports = found
 	dock.options = ShipDockRules.options(capital.type_id)
 	dock.rules = BerthTraffic.new(dock)
+	dock.collars = DockCollars.new(dock)
 	return dock
 
 
@@ -235,13 +238,9 @@ func accepts(faction: StringName) -> bool:
 func closed_reason() -> String:
 	if ship == null or not is_instance_valid(ship) or JumpCapability.is_destroyed(ship):
 		return "the ship is lost"
-	if ship.is_hulk() or ship.stands_open():
+	if ship.is_hulk() or ship.poses != null and ship.poses.stands_open():
 		return "%s %s" % [ship.targetable.display_name, "has no power" if ship.is_hulk() else "stands open"]
-	var world: WorldFrame = WorldFrame.of(ship)
-	var rest: Vector3 = world.rest_velocity() if world != null else Vector3.ZERO
-	if ShipDockRules.under_way((ship.linear_velocity - rest).length(), options):
-		return "%s is under way" % ship.targetable.display_name
-	return ""
+	return "%s is under way" % ship.targetable.display_name if collars.under_way() else collars.why_closed()
 
 
 ## Why `craft` cannot dock at place `port` (-1: a free collar, or its berth when it has no lock), or "".
@@ -271,7 +270,7 @@ func refusal_for(type: String, has_lock: bool, port: int = -1, local: Vector3 = 
 	if port >= 0 and not ports.takes(port, type, has_lock):
 		if ports.is_visitors(port):
 			return BayMouthFit.refusal(type)
-		return "%s takes %s" % [ports.names[port], ", ".join(ports.crafts[port])] if ports.is_berth(port) else no_lock
+		return "%s takes %s" % [ports.names[port], ", ".join(ports.crafts[port])] if ports.is_berth(port) else "%s has no room for a %s" % [ports.names[port], type] if has_lock else no_lock
 	if port < 0 and rules.place_wanted(type, has_lock, local) < 0:
 		return "%s has no place for a %s" % [ship.targetable.display_name, type]
 	return ""  # a place that is taken now is waited for (`BerthTraffic`)
@@ -369,9 +368,11 @@ func command_for(craft: Ship) -> FlightCommand:
 
 func _physics_process(delta: float) -> void:
 	var t0: int = Time.get_ticks_usec()
+	collars.watch()
 	var closed: String = closed_reason()
 	for entry: Dictionary in _entries.duplicate():
 		_step(entry, delta, closed)
+	collars.move()
 	ticks += 1
 	tick_us += float(Time.get_ticks_usec() - t0)
 	set_physics_process(not _entries.is_empty())
@@ -461,7 +462,7 @@ func _command(entry: Dictionary) -> FlightCommand:
 					float(options["approach_mps"]), arrive, entry["cautious"])
 		DockVisit.State.LANE:
 			var lined_up: bool = ShipDockRules.aligned(craft.global_basis, nose, lies.y, options) \
-					and (not bool(entry["berth"]) or _cleared(entry))
+					and (_cleared(entry) if bool(entry["berth"]) else collars.is_out(port))
 			var speed: float = ShipDockRules.lane_speed(out_m, lined_up,
 					ShipDockRules.brake_mps2(nose.dot(-out), capability), options)
 			return DockAutopilot.lane(craft.global_position, velocity, craft.global_basis, on_lane, -out, speed, capability,
@@ -469,7 +470,7 @@ func _command(entry: Dictionary) -> FlightCommand:
 		DockVisit.State.LAUNCHING:
 			var leaves: bool = not bool(entry["berth"]) or _cleared(entry)
 			return DockAutopilot.lane(craft.global_position, velocity, craft.global_basis, on_lane, out,
-					float(options["lane_mps"]) if leaves else 0.0, capability,
+					collars.leave_mps(entry) if leaves else 0.0, capability,
 					PilotSteering.align_roll(craft.global_basis, lies.y, capability.rate_max_rad), nose)
 	return FlightCommand.new()
 

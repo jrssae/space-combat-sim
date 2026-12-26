@@ -72,12 +72,13 @@ func wait(entry: Dictionary) -> void:
 ## The place a craft of `type` waits for when every place for it is taken: the nearest to `local` (the hull's frame) that
 ## takes it, taken or not; a berth for visitors alone before one the ship's own craft use. -1 when the ship has none for it.
 func place_wanted(type: String, has_lock: bool, local: Vector3) -> int:
+	var by_lock: bool = dock.ports.mates(type, has_lock)
 	for i: int in dock.ports.count():
-		if not has_lock and dock.ports.is_visitors(i) and dock.ports.takes(i, type, has_lock):
+		if not by_lock and dock.ports.is_visitors(i) and dock.ports.takes(i, type, has_lock):
 			return i
 	var shut: Array[bool] = []
 	for i: int in dock.ports.count():
-		shut.append(dock.ports.is_berth(i) == has_lock or not dock.ports.takes(i, type, has_lock))
+		shut.append(dock.ports.is_berth(i) == by_lock or not dock.ports.takes(i, type, has_lock))
 	return dock.ports.nearest_free(local, shut)
 
 
@@ -181,13 +182,14 @@ func _bump_for(entry: Dictionary) -> int:
 	var craft: Ship = entry["craft"]
 	var type: String = _type_of(craft)
 	var has_lock: bool = (entry["lock"] as Dictionary).has("position")
+	var by_lock: bool = dock.ports.mates(type, has_lock)
 	for other: Dictionary in dock.entries():
 		var visit: DockVisit = other["visit"]
 		var port: int = int(other["port"])
 		if visit.is_player or bool(other["waiting"]) or visit.state != DockVisit.State.APPROACH or bool(other["passing"]):
 			continue
 		var fits: bool = port == int(entry["port"]) if bool(entry["named"]) \
-				else dock.ports.is_berth(port) != has_lock and dock.ports.takes(port, type, has_lock)
+				else dock.ports.is_berth(port) != by_lock and dock.ports.takes(port, type, has_lock)
 		if fits:
 			requeue(other)
 			return place_now(entry)

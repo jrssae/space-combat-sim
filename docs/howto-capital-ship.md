@@ -132,10 +132,9 @@ The spec holds, per region (bow, command section, spine, drum, engines and so on
   it points at rest, measured off the mesh. The generator exports them as `seats` (the `cp.SEAT` hardpoint kind in
   `tools/procgen/parts/capital.py`; the Omega's `ea_omega_guns.seats` groups the measured gun houses). A gun whose place
   the reference leaves unclear goes to the maintainer on a candidate-seat sheet (section 1, item 5).
-  A turret's barrel shape must reach back over its pivot, or its own collision blocks its line and it never fires
-  (`test_guns_spare_friends`).
-- **Mirror symmetry:** where the reference is symmetric, check port against starboard. Why: the Omega's port hub truss sat
-  0.8 m too deep, behind a closed panel.
+  A turret's barrel shape must reach back over its pivot, or it never fires (`test_guns_spare_friends`).
+- **Mirror symmetry:** where the reference is symmetric, check port against starboard. The Omega's
+  port hub truss sat 0.8 m too deep.
 
 ## 5. Build order and budgets
 
@@ -395,8 +394,8 @@ these requirements (Q123):
 - **Retros:** a reaction hull with none gets a tenth of its mains' push in `pod_retro_thrust` (Q195), which AI ships use too.
 - **Weapons:** what is locked ahead fires on the trigger, a mode at a time (guns, beams, missiles, mines); what turns by itself fires
   on its own (Q195). Add the hull to the tables of `test_flown_weapons`.
-  A Vorlon ship lists its beams in its loadout's `swinging_beams`: they swing to a target inside
-  their arc ([§22.18](architecture/capital-ships/flown-capital.md)). With `emitters`: tap fires, hold shields.
+  A Vorlon ship's `swinging_beams` (loadout) swing to a target in their arc
+  ([§22.18](architecture/capital-ships/flown-capital.md)). With `emitters`: tap fires, hold shields.
 - **Fighter wings:** not offered yet (Q195).
 - **Respawn and swap:** it comes back as this hull; `Change ship` swaps it in place and back.
 

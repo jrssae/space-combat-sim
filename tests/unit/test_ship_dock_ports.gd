@@ -68,6 +68,20 @@ func test_the_nearest_free_collar_is_picked() -> void:
 	assert_eq(ports.nearest_free(near_left, [true, true, true]), -1, "none free")
 
 
+func test_a_collar_takes_a_craft_that_lies_across_it_only_where_there_is_room() -> void:
+	var hull: Dictionary = _hull()
+	(hull["docking_ports"] as Array)[2]["across"] = true
+	var ports: ShipDockPorts = ShipDockPorts.of(hull)
+	assert_eq(ports.across, [false, false, true] as Array[bool])
+	ShipDockPorts._across_types["back_locked"] = true
+	assert_eq([ports.takes(0, "back_locked", true), ports.takes(2, "back_locked", true)], [false, true], "only the one on the flank")
+	assert_true(ports.takes(0, "stern_locked", true), "a craft that backs in fits any")
+	assert_false(ports.takes(2, "back_locked", false), "and none without a lock")
+	assert_eq(ports.place_for("back_locked", true, Vector3(56.0, -43.0, -171.0), [false, false, false] as Array[bool]), 2, "passing over a nearer one")
+	assert_true(ports.mates("back_locked", true))
+	ShipDockPorts._across_types.erase("back_locked")
+
+
 # --- a visitors' bay's berths (stage 2: the Asimov's shuttle bay) ------------------------------------------------------------
 
 func _bay_hull() -> Dictionary:

@@ -11,6 +11,8 @@ src/capital/ship_dock_nav.gd        ShipDockNav: the collars' and the shuttle ba
 src/traffic/berth_traffic.gd        BerthTraffic: the dock's traffic rules: who goes, who waits, the waiting spot, the mouth
 src/capital/ship_dock_ports.gd      ShipDockPorts (pure): a hull's collars and the mated pose of a craft's own lock on one
 src/capital/ship_dock_rules.gd      ShipDockRules (pure): a hull's options, the way round its keep-out boxes, the lane's speeds
+src/capital/dock_collars.gd         DockCollars: the collars that hide, and letting craft go before the ship turns or jumps
+src/capital/dock_collar_node.gd     DockCollarNode: one hidden collar's sleeves, on a bay door's clock
 src/capital/ship_docks.gd           ShipDocks (Main's child): orders by name, a pooled shuttle sent in, the player's docking;
                                     command `shipdock`, provider `ship_docks`
 data/capitals/ship_docks.json       `defaults` and a hull's own entry: speeds, the lane, the gap, the keep-out boxes
@@ -42,6 +44,16 @@ data/scenarios/liner_dock.json      the player in a Starfury 1.5 km off an Asimo
   moves faster than `hold_max_mps` against the place's rest, is a hulk (Q78) or is lost. `hold_station()` (`shipdock hold`)
   has it hold; `is_busy()` says a craft is on its way, mated or leaving, for whoever wants to move the ship (stage 3's
   traffic). A lost ship lets every craft go.
+- **Collars that hide** (the White Star's). A port with a `collar` in its entry has a `DockCollarNode` on the hull, not drawn while it is in. It comes out
+  when a craft is cleared to it, not for one that waits; no craft moves down the lane before it is all the way out (`DockCollars.is_out`); it goes in
+  when the visit is over, with the ship's power or without. A ship that leaves play has it in at once. It is lost while its section is: a craft on it
+  drifts free, and the dock refuses everyone (`why_closed`) until the section stands again. A ship that dies lets its visitor go as any dock does.
+- **A lock on the back.** A craft whose lock looks up, down or aside (`ShipDockPorts.lies_across`: the Minbari Flyer) lies along the hull when mated, so
+  only a collar with `across` in its entry takes it. Where no collar takes a craft (`mates`), it goes to its berth, lock or not: the Flyer still
+  lands in the Sharlin's hangars.
+- **Casting off** (`casts_off` in `ship_docks.json`). A mated craft rides with a ship that drifts, but nothing gets out of the way of a bow that turns at
+  60 degrees a second. So a ship with this set that turns faster than `turn_max_dps`, gets under way or wants to open a jump point sends its
+  visitor off at `cast_off_mps`, and keeps still (`CapitalShip.stands_open`, a flown ship too) until it is let go `release_m` out.
 - **The player.** The collars are one `NavPoint` (kind `dock`, in `NavPoint.DOCKS_GROUP`, `home_id` the ship's name): target
   it and hold X within `range_m`. `AutopilotAbort` offers the same hold as ABORT until the craft is mated (`ship_dock`) and
   as UNDOCK once it is (`undock`), since no interaction is offered while the controls are held. Pad X, Shift and Mouse 4 are
@@ -92,6 +104,6 @@ data/scenarios/liner_dock.json      the player in a Starfury 1.5 km off an Asimo
   let go there. `WingFoldNode` now turns the wings' hit volumes with the wings (`Ship.turn_collision`): a folded Kestrel
   rests beside another craft, which its spread hit volumes would reach.
 - Tests: `tests/unit/test_ship_dock_ports.gd`, `test_ship_dock_rules.gd`, `test_bay_mouth_fit.gd`, `tests/integration/test_ship_dock.gd`,
-  `test_ship_dock_visitors.gd`; the collars and a crew shuttle swept onto each, both shuttles swept down the bay's lanes, and every
+  `test_ship_dock_visitors.gd`, `test_whitestar_collar.gd`; the collars and a crew shuttle swept onto each, both shuttles swept down the bay's lanes, and every
   visiting craft flown to its berth past them, in
   `tools/procgen/tests/test_ea_asimov.py`.

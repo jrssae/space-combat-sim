@@ -27,10 +27,14 @@ var bays: PackedStringArray = PackedStringArray()
 var middles: Array[bool] = []
 ## Where a berth's lane turns, null for a straight one and for a collar's.
 var bends: Array[LaneBend] = []
+## Per place: whether a craft that lies along the hull may mate there, its lock on its back or belly (`across` in the port's entry).
+var across: Array[bool] = []
 ## The mouth a visitors' berth lies behind, null for every other place.
 var mouths: Array[BayMouthFit] = []
 ## Where the player targets the visitors' bay, the hull's frame: ahead of its mouth, where its lane turns if it does.
 var bay_at: Vector3 = Vector3.ZERO
+
+static var _across_types: Dictionary[String, bool] = {}
 
 
 ## The collars of a hull's `hardpoints`; none when it has no `docking_ports`.
@@ -50,6 +54,7 @@ static func of(hardpoints: Dictionary) -> ShipDockPorts:
 		found.bays.append("")
 		found.middles.append(false)
 		found.bends.append(null)
+		found.across.append(bool((entry as Dictionary).get("across", false)))
 		found.mouths.append(null)
 	return found
 
@@ -76,6 +81,7 @@ func add_berths(hardpoints: Dictionary, berths: CarrierCradles) -> void:
 		bays.append(berths.bays[i])
 		bends.append(berths.bend_of(i))
 		middles.append(BayBerths.are_middles(open[berths.bays[i]]))
+		across.append(false)
 		mouths.append(BayMouthFit.of_bay(open[berths.bays[i]]) if BayBerths.is_visitors(open[berths.bays[i]], berths.lanes[i]) else null)
 
 
@@ -127,12 +133,30 @@ func is_visitors(index: int) -> bool:
 	return mouths[index] != null
 
 
-## Whether place `index` takes a craft of `type`: a collar any craft with a lock of its own, a berth the craft it is for, a
-## visitors' berth any that fits the mouth.
+## Whether a craft of `type` lies across a collar's axis when mated: its lock is on its back, belly or flank, not at an end.
+static func lies_across(type: String) -> bool:
+	if not _across_types.has(type):
+		var spec: ShipSpec = ShipCatalog.spec_for(StringName(type)) if ShipCatalog.data().has(StringName(type)) else null
+		var loaded: Hardpoints = Hardpoints.load_file(spec.hardpoints_path()) if spec != null else null
+		var lock: Dictionary = craft_port(loaded.raw) if loaded != null and loaded.valid else {}
+		_across_types[type] = not lock.is_empty() and absf((lock["out"] as Vector3).z) < 0.5
+	return _across_types[type]
+
+
+## Whether a craft of `type` mates with a collar here: it has a lock, and a collar takes it. Any other goes to a berth.
+func mates(type: String, has_lock: bool) -> bool:
+	for i: int in count():
+		if not is_berth(i) and takes(i, type, has_lock):
+			return true
+	return false
+
+
+## Whether place `index` takes a craft of `type`: a collar any craft with a lock of its own (one that lies across it only where there is
+## room), a berth the craft it is for, a visitors' berth any that fits the mouth.
 func takes(index: int, type: String, has_lock: bool) -> bool:
 	if is_visitors(index):
 		return mouths[index].fits(type)
-	return crafts[index].has(type) if is_berth(index) else has_lock
+	return crafts[index].has(type) if is_berth(index) else has_lock and (across[index] or not lies_across(type))
 
 
 ## The berth for a craft of `type`: the first of its own that is not `taken`, else the visitors', else its own. -1 when no bay here
@@ -152,13 +176,14 @@ func berth_for(type: String, taken: Array[bool] = []) -> int:
 	return visitors if visitors >= 0 else own
 
 
-## The place that is not `taken` for a craft of `type`, the nearest to `local`: a collar when it has a lock, else a berth, the
+## The place that is not `taken` for a craft of `type`, the nearest to `local`: a collar when it mates with one, else a berth, the
 ## visitors' last. -1 when there is none.
 func place_for(type: String, has_lock: bool, local: Vector3, taken: Array[bool]) -> int:
+	var by_lock: bool = mates(type, has_lock)
 	for visitors: bool in [false, true]:
 		var shut: Array[bool] = []
 		for i: int in count():
-			shut.append(taken[i] or is_visitors(i) != visitors or is_berth(i) == has_lock or not takes(i, type, has_lock))
+			shut.append(taken[i] or is_visitors(i) != visitors or is_berth(i) == by_lock or not takes(i, type, has_lock))
 		var place: int = nearest_free(local, shut)
 		if place >= 0:
 			return place

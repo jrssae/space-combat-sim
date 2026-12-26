@@ -1,5 +1,5 @@
 {
- "_doc": "Docking at a ship (M10-T53, Q84): a small craft with a docking port of its own (docking_ports in its hardpoints.json: the crew shuttle's stern hatch) mates with a collar of a capital hull (docking_ports in the hull's hardpoints.json), flown by M8-T06's docking autopilot (ShipDock, ShipDockRules). `defaults` hold for every hull, a hull's own entry under `hulls` overrides them. Lengths in metres, speeds in m/s, times in seconds; boxes in the hull's body frame (-z forward). join_out_m: the lane begins this far out of the collar on its axis; join_m, join_max_mps: a craft this near that point and this slow turns onto the lane; nose_tol_deg: it moves down the lane only once its nose (away from the collar: it backs in) and roll are within this; lane_mps, final_mps, final_m: its speed down the lane and over the last metres; gap_m: the space left between the two locks when mated; capture_m, capture_mps: within this of the mated place and this slow it is taken and held; release_m: an undocking craft is let go this far out; bay_release_m: the same for a craft leaving a berth (clear of the bay, the collars and craft mated on them); approach_mps, via_mps, clear_m, via_m: the way round the hull's keep_out boxes, as the station's; brake_share: the share of its mains the approach plans its braking with (a heavy shuttle turns slowly before it brakes, and the lane's start lies between it and the hull); hold_max_mps: no docking while the hull moves faster than this against the place's rest (Q84: it holds station); range_m: how near the player must be for HOLD X: DOCK; timeout_s: a craft not mated by then gives up. accepts: who may dock, `any` (every craft, whatever its side), `not_hostile` (every craft but one of a side hostile to the ship's) or `allied` (only craft of the ship's own side or of a side friendly to it); its nav points are hidden from a player it refuses.",
+ "_doc": "Docking at a ship (M10-T53, Q84): a small craft with a docking port of its own (docking_ports in its hardpoints.json: the crew shuttle's stern hatch) mates with a collar of a capital hull (docking_ports in the hull's hardpoints.json), flown by M8-T06's docking autopilot (ShipDock, ShipDockRules). `defaults` hold for every hull, a hull's own entry under `hulls` overrides them. Lengths in metres, speeds in m/s, times in seconds; boxes in the hull's body frame (-z forward). join_out_m: the lane begins this far out of the collar on its axis; join_m, join_max_mps: a craft this near that point and this slow turns onto the lane; nose_tol_deg: it moves down the lane only once its nose (away from the collar: it backs in) and roll are within this; lane_mps, final_mps, final_m: its speed down the lane and over the last metres; gap_m: the space left between the two locks when mated; capture_m, capture_mps: within this of the mated place and this slow it is taken and held; release_m: an undocking craft is let go this far out; bay_release_m: the same for a craft leaving a berth (clear of the bay, the collars and craft mated on them); approach_mps, via_mps, clear_m, via_m: the way round the hull's keep_out boxes, as the station's; brake_share: the share of its mains the approach plans its braking with (a heavy shuttle turns slowly before it brakes, and the lane's start lies between it and the hull); hold_max_mps: no docking while the hull moves faster than this against the place's rest (Q84: it holds station); range_m: how near the player must be for HOLD X: DOCK; timeout_s: a craft not mated by then gives up. accepts: who may dock, `any` (every craft, whatever its side), `not_hostile` (every craft but one of a side hostile to the ship's) or `allied` (only craft of the ship's own side or of a side friendly to it); its nav points are hidden from a player it refuses. casts_off: a ship that gets under way, turns faster than turn_max_dps or opens a jump point first sends its mated craft off at cast_off_mps and keeps still until they are let go.",
  "defaults": {
   "join_out_m": 220.0,
   "join_m": 12.0,
@@ -22,7 +22,10 @@
   "range_m": 3000.0,
   "timeout_s": 300.0,
   "keep_out": [],
-  "accepts": "any"
+  "accepts": "any",
+  "casts_off": false,
+  "cast_off_mps": 30.0,
+  "turn_max_dps": 2.0
  },
  "hulls": {
   "raider_strike_carrier": {
@@ -66,9 +69,11 @@
    ]
   },
   "isa_whitestar": {
-   "_doc": "Its one port looks straight down from the belly, ahead of the middle nozzle; its bay is its Nials' alone. The bow, the body with the bridge and the tail, the wings with their pods, and the long fins.",
+   "_doc": "Its one port looks straight down from the belly, ahead of the middle nozzle, on a collar that lies hidden in the hull until a craft is cleared to it; its bay is its Nials' alone. It flies like a fighter, so it casts off before it turns, and lets a craft go past the reach of its fins' tips. The bow, the body with the bridge and the tail, the wings with their pods, and the long fins.",
    "join_out_m": 150.0,
+   "release_m": 140.0,
    "accepts": "not_hostile",
+   "casts_off": true,
    "keep_out": [
     {"name": "bow", "min": [-18, -9, -118], "max": [18, 16, -33]},
     {"name": "body", "min": [-35, -21, -62], "max": [35, 23, 110]},

@@ -14,7 +14,7 @@ const DEFAULTS: Dictionary = {
 	"join_out_m": 220.0, "join_m": 12.0, "join_max_mps": 6.0, "nose_tol_deg": 6.0, "lane_mps": 14.0, "final_mps": 1.5,
 	"final_m": 25.0, "gap_m": 0.3, "capture_m": 0.6, "capture_mps": 2.5, "release_m": 90.0, "bay_release_m": 190.0, "approach_mps": 80.0,
 	"via_mps": 40.0, "clear_m": 30.0, "via_m": 55.0, "hold_max_mps": 2.0, "range_m": 3000.0, "timeout_s": 300.0, "brake_share": 0.5,
-	"keep_out": [], "accepts": ACCEPTS_ANY,
+	"keep_out": [], "accepts": ACCEPTS_ANY, "casts_off": false, "cast_off_mps": 30.0, "turn_max_dps": 2.0,
 }
 
 static var _file: Dictionary = {}
