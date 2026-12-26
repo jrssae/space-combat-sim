@@ -48,11 +48,21 @@ func test_a_streamed_texture_keeps_its_bptc_copy_and_drops_its_astc_copy() -> vo
 	assert_eq(out.get_value("remap", "metadata")["imported_formats"], ["s3tc_bptc"])
 
 
-func test_a_file_with_one_format_or_only_etc2_is_left_as_it_is() -> void:
-	assert_eq(TextureFormatFilter.strip(BOTH.replace('path.etc2="res://.godot/imported/a.png-1.etc2.ctex"\n', "")), {},
-			"nothing to drop")
+func test_a_texture_imported_on_linux_is_named_for_the_pack_too() -> void:
+	# CI's Mac gets these. Godot's arm64 export packs no BPTC file on its own, so the map would be missing from the app.
+	var linux: String = BOTH.replace('path.s3tc="res://.godot/imported/a.png-1.s3tc.ctex"\npath.etc2="res://.godot/imported/a.png-1.etc2.ctex"',
+			'path.bptc="res://.godot/imported/a.png-1.bptc.stex"').replace('"s3tc_bptc", "etc2_astc"', '"s3tc_bptc"')
+	var plan: Dictionary = TextureFormatFilter.strip(linux)
+	assert_eq(plan.get("files"), PackedStringArray(["res://.godot/imported/a.png-1.bptc.stex"]))
+	var out := ConfigFile.new()
+	assert_eq(out.parse(str(plan.get("import"))), OK)
+	assert_eq(out.get_value("remap", "path.bptc", ""), "res://.godot/imported/a.png-1.bptc.stex")
+
+
+func test_a_file_without_a_kept_format_is_left_to_godot() -> void:
 	assert_eq(TextureFormatFilter.strip(BOTH.replace('path.s3tc="res://.godot/imported/a.png-1.s3tc.ctex"\n', "")), {},
 			"never drop the only format")
+	assert_eq(TextureFormatFilter.strip('[remap]\n\nimporter="scene"\npath="res://.godot/imported/a.glb-1.scn"\n'), {}, "no formats")
 	assert_eq(TextureFormatFilter.strip('[remap]\n\nimporter="keep"\n'), {}, "a kept file")
 	assert_eq(TextureFormatFilter.strip("not a config ["), {})
 

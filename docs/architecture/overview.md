@@ -59,7 +59,7 @@ Bash and Python, run under Git Bash on Windows (`scripts/lib_platform.sh`).
 
 - Setup: `setup_godot.sh`, `setup_export_templates.sh`, `setup_appimagetool.sh`, `vendor_addons.sh`.
 - Build: `gen_assets.sh`, `build_native.sh`, `build_release.sh`, `build_appimage.sh`, `pack_linux_release.sh`, `sign_macos.sh`, `release_*.sh`.
-- Tests and checks: `run_tests.sh` (helpers in `lib_tests.sh`), `gut_shards.py`, `python_shards.py`, `asset_parts.py` (CI's asset build),
+- Tests and checks: `run_tests.sh` (helpers in `lib_tests.sh`), `gut_shards.py`, `python_shards.py`, `asset_parts.py` (CI's asset build), `imported_textures.py` (CI's Mac textures),
   `tests_for.py`, `check_sections.py`, `size_ratchet.py`, `check_scripts.gd`, `task_ids.py`.
 - Locks and copies: `godot_lock.sh` (`lib_locks.sh`), `scratch_project.sh`.
 - Benchmarks: `bench.sh`, `bench_quick.sh` (`bench_sweep.gd`).

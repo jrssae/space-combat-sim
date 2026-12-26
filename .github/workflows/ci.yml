@@ -413,14 +413,56 @@ jobs:
           path: reports/
           if-no-files-found: ignore
 
+  # The generated textures as a Linux import leaves them, for the Mac job (scripts/imported_textures.py): Godot's encoder for the
+  # high-quality maps has no fast path on ARM, and they took an hour of that job against seven minutes here.
+  imported-textures:
+    name: imported textures for macOS
+    needs: assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Godot
+        uses: ./.github/actions/setup-godot
+
+      # The project's scripts name its classes, and some scenes run a script when they are imported.
+      - name: Native library
+        uses: ./.github/actions/native-library
+
+      - name: Restore generated assets
+        uses: actions/cache/restore@v4
+        with:
+          path: assets/generated
+          key: ${{ needs.assets.outputs.key }}
+          fail-on-cache-miss: true
+
+      - name: Import
+        run: time .tools/godot/godot --headless --path . --import
+
+      - name: Pack the textures
+        run: python3 scripts/imported_textures.py pack --out imported-textures
+
+      - name: Hand them over
+        uses: actions/upload-artifact@v4
+        with:
+          name: imported-textures
+          path: imported-textures/
+          include-hidden-files: true  # .godot/imported
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 3
+
   # macOS on every push (M9-T29, AC22): the native dylib built on Apple Silicon with the pinned toolchain, the unsigned app
-  # exported from the Linux-built assets (D9.1) and its release smoke. The signed DMG is built and added to a release on the
-  # maintainer's M1 (scripts/release_macos.sh); CI holds no signing credentials. No GPU on the runner: the smoke is headless.
+  # exported from the Linux-built assets (D9.1) and Linux-imported textures, and its release smoke. The signed DMG is built and
+  # added to a release on the maintainer's M1 (scripts/release_macos.sh); CI holds no signing credentials. No GPU on the runner:
+  # the smoke is headless.
   macos:
     name: macos (unsigned app, smoke)
-    needs: assets-artifact
+    needs: [assets-artifact, imported-textures]
     runs-on: macos-15
-    timeout-minutes: 90
+    timeout-minutes: 45  # about 15; one that encodes the high-quality maps itself runs into it
     env:
       SCS_NO_LOCK: "1"
     steps:
@@ -455,8 +497,18 @@ jobs:
           name: generated-assets
           path: assets/generated
 
+      # Over the assets: these `.import` files name the results.
+      - name: Download imported textures
+        uses: actions/download-artifact@v4
+        with:
+          name: imported-textures
+          path: .
+
       - name: Unsigned app and its smoke
         run: time scripts/build_release.sh --no-gen --unsigned
+
+      - name: No texture was encoded again
+        run: python scripts/imported_textures.py check
 
       - name: Upload reports
         if: always()

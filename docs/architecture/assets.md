@@ -157,6 +157,14 @@ ran, the versions of Python, NumPy, Pillow and zlib, its output files' SHA-256, 
 - `python3 scripts/asset_parts.py show` prints the split. A release takes the same cache and builds what is stale on one runner
   (`asset_parts.py update`).
 
+**The Mac job's textures are imported on Linux** (`scripts/imported_textures.py`, job `imported-textures`). Godot's BPTC encoder
+(`thirdparty/cvtt`) takes eight blocks at a time with SSE2 and one at a time on ARM, and the streamed-texture importer takes one file
+after another: 65 high-quality maps were 62 of the Mac job's 73 minutes, and 7 on a Linux runner. So a Linux runner imports the project
+and hands on each texture's `.import`, its results and Godot's checksums, by which Godot on the Mac accepts them. The Mac imports the
+meshes, scenes and sounds itself, and the plain compressed textures (the sky, the doors): Godot refuses those without the ETC2/ASTC copy
+that `import_etc2_astc.macos` asks for, which the export needs. The arm64 export packs no lone BPTC file by itself, so the export plugin
+(`addons/scs_export`) names each one. `imported_textures.py check` fails the job if the Mac encoded a streamed texture again.
+
 M10's design for capital and organic hulls follows (D12.1, D12.2), moved from the milestone file on 2026-12-14 (T127);
 [§22.1 and §22.3](capital-ships/framework-hulls-damage.md) say how it was built.
 

@@ -2,7 +2,8 @@
 extends EditorExportPlugin
 ## Leaves the ETC2/ASTC texture copies out of the macOS export (M9-T31): the M1 reads the S3TC/BPTC copies, and the unused ones
 ## doubled the app that macOS reads in full before its first launch. Each texture's file goes in with an `.import` that names
-## only the formats kept (`TextureFormatFilter`). Linux and Windows exports are untouched: they never had the copies.
+## only the formats kept (`TextureFormatFilter`), so a texture imported on Linux, with no copy to leave out, is packed too. Linux
+## and Windows exports are untouched: they never had the copies.
 
 
 func _get_name() -> String:
