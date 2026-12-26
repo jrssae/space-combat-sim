@@ -10,7 +10,7 @@ const SHADER: Shader = preload("res://assets/shaders/station_hull.gdshader")
 const ATLAS_KEYS: Array[String] = ["albedo", "normal", "orm"]
 const TILE_KEYS: Array[String] = ["fine_colour", "fine_normal", "panel_colour", "panel_normal"]
 
-## The materials made, with where their maps are, for `settings.texture_detail`.
+## The materials made (each a `WeakRef`, so a station's copies go with it), with where their maps are, for `settings.texture_detail`.
 static var _made: Array[Dictionary] = []
 
 
@@ -34,7 +34,8 @@ static func make(dir: String, surface: Dictionary) -> ShaderMaterial:
 		material.set_shader_parameter(&"emissive_map", _texture(dir.path_join(emissive_file)))
 	material.set_shader_parameter(&"emission_energy", float(surface.get("emissive_strength", 1.0)))
 	apply_set(material, dir, surface)
-	_made.append({"material": material, "dir": dir, "surface": surface})
+	_drop_lost()
+	_made.append({"material": weakref(material), "dir": dir, "surface": surface})
 	if not Settings.changed.is_connected(_on_setting_changed):
 		Settings.changed.connect(_on_setting_changed)
 	return material
@@ -44,11 +45,18 @@ static func make(dir: String, surface: Dictionary) -> ShaderMaterial:
 ## use as the original is. A material that is not one of these is returned as it is.
 static func copy_of(material: ShaderMaterial) -> ShaderMaterial:
 	for entry: Dictionary in _made:
-		if entry["material"] == material:
+		if (entry["material"] as WeakRef).get_ref() == material:
 			var copy := material.duplicate() as ShaderMaterial
-			_made.append({"material": copy, "dir": entry["dir"], "surface": entry["surface"]})
+			_drop_lost()
+			_made.append({"material": weakref(copy), "dir": entry["dir"], "surface": entry["surface"]})
 			return copy
 	return material
+
+
+## The materials the texture set is swapped on now (a readout for the tests).
+static func live_count() -> int:
+	_drop_lost()
+	return _made.size()
 
 
 ## The file of one of the material's maps in the set `settings.texture_detail` picks: the atlas's from the surface's `detail`, the
@@ -75,8 +83,14 @@ static func apply_set(material: ShaderMaterial, dir: String, surface: Dictionary
 static func _on_setting_changed(key: StringName, _value: Variant) -> void:
 	if key != &"texture_detail":
 		return
+	_drop_lost()
 	for entry: Dictionary in _made:
-		apply_set(entry["material"] as ShaderMaterial, String(entry["dir"]), entry["surface"] as Dictionary)
+		apply_set((entry["material"] as WeakRef).get_ref() as ShaderMaterial, String(entry["dir"]), entry["surface"] as Dictionary)
+
+
+# Forgets the materials nothing draws with any more.
+static func _drop_lost() -> void:
+	_made = _made.filter(func(entry: Dictionary) -> bool: return (entry["material"] as WeakRef).get_ref() != null)
 
 
 static func _texture(path: String) -> Texture2D:

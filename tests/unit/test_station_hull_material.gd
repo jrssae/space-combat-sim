@@ -66,3 +66,17 @@ func test_the_setting_swaps_the_atlas() -> void:
 func test_a_piece_without_the_station_tile_keeps_the_standard_material() -> void:
 	assert_false(StationHullMaterial.wants({"name": "hull", "world_detail": {"albedo": "a.png", "normal": "n.png", "tile_m": 16.0}}))
 	assert_false(StationHullMaterial.wants({"name": "hull"}))
+
+
+func test_the_copies_go_with_the_station_that_held_them() -> void:
+	var shared: ShaderMaterial = StationHullMaterial.make(_dir(), {"name": "hull"})
+	var before: int = StationHullMaterial.live_count()
+	var copies: Array[ShaderMaterial] = []
+	for k: int in 3:
+		copies.append(StationHullMaterial.copy_of(shared))
+	assert_eq(StationHullMaterial.live_count(), before + 3, "each section's copy is known while something draws with it")
+	assert_ne(copies[0], shared)
+	assert_ne(StationHullMaterial.copy_of(copies[0]), copies[0], "a copy can be copied too")
+	copies.clear()
+	assert_eq(StationHullMaterial.live_count(), before, "and let go with it")
+	assert_ne(StationHullMaterial.copy_of(shared), shared, "the shared one still gives copies")
