@@ -279,7 +279,7 @@ func _sync_preview() -> void:
 		var objective: Dictionary = source
 		var id: int = int(objective.get("target_id", 0))
 		var model: TargetPreviewModel = TargetPreviewModel.objective(objective, own,
-				String(TargetMenuFacts.facts(id, services.combatant.targetable).get("asset_id", "")))
+				TargetPreviewModel.drawn(TargetMenuFacts.facts(id, services.combatant.targetable)))
 		preview.show_model(model, TargetMenuFacts.hull_key(id, model.hull_id), TargetMenuFacts.parts(id))
 	elif (slot.get("payload", {}) as Dictionary).get("action") == TargetMenu.ACTION_MORE:
 		preview.show_model(TargetPreviewModel.none(str(slot.get("label", "")), MORE_OPENS_LIST))

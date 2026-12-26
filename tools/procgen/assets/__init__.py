@@ -14,6 +14,7 @@ from . import cargo_pod_craft, centauri_brezebel, centauri_primus, centauri_sent
 from . import drazi_sunhawk
 from . import drazi_warbird
 from . import drazi_stormfalcon
+from . import docking_collar
 from . import ea_asimov, ea_explorer, ea_hyperion, ea_mining_transport, ea_nova, ea_omega, ea_shuttles, ea_thunderbolt, ea_warlock, ea_work_ships
 from . import grid_heavy_cannon, grid_heavy_turret, grid_interceptor_turret, grid_rapid_gun, grid_small_turret
 from . import grid_interceptor_battery, isa_victory, isa_whitestar, jumpgate, planet, saturn_family, skylark_transport
@@ -39,6 +40,7 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "centauri_primus_small_turret": centauri_primus.build_small_turret,
     "centauri_vorchan": centauri_vorchan.build,
     "centauri_vorchan_ii": centauri_vorchan.build_ii,
+    "docking_collar": docking_collar.build,
     "drakh_raider": drakh_raider.build,
     "drakh_carrier": drakh_carrier.build,
     "drakh_carrier_pod_bow": drakh_carrier.build_pod_bow,

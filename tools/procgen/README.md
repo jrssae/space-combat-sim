@@ -40,7 +40,7 @@ assets/__init__.py      registry: ASSETS: dict[str, Callable[[BuildContext], Ass
 assets/<id>.py          one module per asset id, exposing build(ctx): ships (starfury_aurora, raider_fighter, faction
                         fighters through faction_fighter.py, the civilian hulls, ea_*.py, narn_frazi.py,
                         minbari_*.py), the station and jumpgate, props (nav_buoy, space_mines, asteroids, planet,
-                        sky_default), app_icon and the sfx_*.py audio
+                        sky_default, docking_collar), app_icon and the sfx_*.py audio
 core/                   shared machinery, no ship knowledge:
                           context, manifest, color, rotations     build context, manifest.json builder, colour maths
                           geometry, sdf, isosurface, sweep      meshes, primitives, signed-distance and loft helpers
@@ -49,6 +49,7 @@ core/                   shared machinery, no ship knowledge:
                           textured_mesh, glb, obj, image, chunks, writers (glb, obj, png), the textured mesh, break-up chunks,
                             pieces, far_mesh, decimate            big stand-in pieces, far meshes
                             outline_mesh                          an unknown contact's outline solid (every hull that can be unknown)
+                            dock_mesh                             the piece of a hull round each docking place (the target menu draws it)
                             cockpit_hull                          the hull as its pilot sees it (every hull with a cabin)
                           civilian, capital, floating, loadout    the civilian and capital pipelines, loadouts
                           audio, loudness, sound_match            the sfx synthesis

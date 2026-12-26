@@ -43,7 +43,7 @@ var target_id: int = 0
 var title: String = ""
 var title_color: Color = Factions.HUD_LINE_COLOR
 var subtitle: String = ""
-## The asset whose hull the panel draws; "" draws `placeholder` instead (or nothing).
+## The asset whose hull the panel draws, or a docking place's wireframe (`DockWires.key`); "" draws `placeholder` instead (or nothing).
 var hull_id: String = ""
 var placeholder: String = ""
 ## One line over the drawing, "" for none.
@@ -87,9 +87,9 @@ static func none(p_title: String = "", p_subtitle: String = "") -> TargetPreview
 
 
 ## A ship or a beacon from the menu's list, seen by a pilot of `own_faction` at `own_position` moving at `own_velocity`.
-## `facts` is what the list does not carry: `asset_id` (the hull), `class` (what it is when it has no hull of its own: a station's
-## bay, M7-T27), `cargo_pods` and `cargo_mounts` (a hull with pod mounts), `attacking_you`, and `locked`, false for a stealthy enemy
-## the pilot has no lock on. A contact too far to identify shows only that last one.
+## `facts` is what the list does not carry: `asset_id` (the hull), `class` and `wire` (what it is and its wireframe when it has
+## no hull of its own: a docking place), `cargo_pods` and `cargo_mounts` (a hull with pod mounts), `attacking_you`, and `locked`,
+## false for a stealthy enemy the pilot has no lock on. A contact too far to identify shows only that last one.
 static func contact(info: TargetInfo, own_position: Vector3, own_velocity: Vector3, own_faction: StringName,
 		facts: Dictionary = {}) -> TargetPreviewModel:
 	var out := TargetPreviewModel.new()
@@ -113,7 +113,7 @@ static func contact(info: TargetInfo, own_position: Vector3, own_velocity: Vecto
 		var what: String = class_text(asset_id) if not asset_id.is_empty() else String(facts.get("class", ""))
 		out.subtitle = " · ".join(PackedStringArray([what, Factions.table().display_name(info.faction)])) \
 				if not what.is_empty() else Factions.table().display_name(info.faction)
-		out.hull_id = asset_id
+		out.hull_id = drawn(facts)
 		if out.kind == Kind.SHIP and bool(facts.get("attacking_you", false)):
 			out.flag = FLAG_ATTACKING
 	var values: Dictionary = {"hull": info.hull_fraction, "hull_part": info.hull_part, "range": readout.range_m, "closing": readout.closing_mps,
@@ -122,16 +122,21 @@ static func contact(info: TargetInfo, own_position: Vector3, own_velocity: Vecto
 	return out
 
 
-## One of the mission's objectives as the menu lists them (`{text, label, target_id, position}`); `asset_id` is its actor's
-## hull when it names one in play.
-static func objective(entry: Dictionary, own_position: Vector3, asset_id: String = "") -> TargetPreviewModel:
+## What the panel draws for a contact with these `facts`: its hull, or its docking place's wireframe.
+static func drawn(facts: Dictionary) -> String:
+	return String(facts.get("asset_id", facts.get("wire", "")))
+
+
+## One of the mission's objectives as the menu lists them (`{text, label, target_id, position}`); `hull` is what
+## its actor is drawn by (`drawn`) when it names one in play.
+static func objective(entry: Dictionary, own_position: Vector3, hull: String = "") -> TargetPreviewModel:
 	var out := TargetPreviewModel.new()
 	out.kind = Kind.OBJECTIVE
 	out.target_id = int(entry.get("target_id", 0))
 	out.title = str(entry.get("label", "")).to_upper()
 	out.title_color = TargetCategories.COLORS[TargetCategories.Category.OBJECTIVES]
 	out.subtitle = OBJECTIVE_SUBTITLE
-	out.hull_id = asset_id
+	out.hull_id = hull
 	out._fill({"text": str(entry.get("text", "")), "range": TargetMenu.objective_range(entry, own_position)})
 	return out
 

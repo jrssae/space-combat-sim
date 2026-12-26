@@ -11,7 +11,7 @@ from typing import Any
 
 from .assets import ASSETS
 from .core.context import AssetOutputs, BuildContext
-from .core import cockpit_hull, outline_mesh
+from .core import cockpit_hull, dock_mesh, outline_mesh
 from .core.manifest import MANIFEST_NAME, read_manifest, validate_manifest, write_manifest
 
 
@@ -24,7 +24,7 @@ def build_one(asset_id: str, seed: int, out_root: Path, options: dict[str, Any] 
     if not manifest_path.is_file():
         raise RuntimeError(f"{asset_id}: build() did not write {MANIFEST_NAME}")
     validate_manifest(outputs.manifest)
-    outputs = add_cockpit_hull(add_outlines(outputs))
+    outputs = add_cockpit_hull(add_docks(add_outlines(outputs)))
     missing = [str(p) for p in outputs.files if not Path(p).is_file()]
     if missing:
         raise RuntimeError(
@@ -63,6 +63,12 @@ def add_outlines(outputs: AssetOutputs) -> AssetOutputs:
     written = outline_mesh.add_outlines(outputs.out_dir, manifest)
     write_manifest(outputs.out_dir, manifest)
     return dataclasses.replace(outputs, manifest=manifest, files=(*outputs.files, *written))
+
+
+def add_docks(outputs: AssetOutputs) -> AssetOutputs:
+    """A hull with bays or cradles gets the piece of itself round each that the target menu draws (``dock_mesh``)."""
+    written = dock_mesh.add_docks(outputs.out_dir, outputs.manifest)
+    return dataclasses.replace(outputs, files=(*outputs.files, *written)) if written else outputs
 
 
 def add_cockpit_hull(outputs: AssetOutputs) -> AssetOutputs:

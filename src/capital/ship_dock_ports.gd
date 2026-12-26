@@ -128,6 +128,14 @@ func bay_count() -> int:
 	return count() - collar_count()
 
 
+## The bay the player targets as the ship's (`bay_at`): the first that takes visitors, "" without one.
+func bay_name() -> String:
+	for i: int in count():
+		if is_berth(i):
+			return bays[i]
+	return ""
+
+
 ## Whether place `index` is a berth for visitors alone.
 func is_visitors(index: int) -> bool:
 	return mouths[index] != null

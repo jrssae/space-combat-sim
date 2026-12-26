@@ -456,6 +456,7 @@ func _build_nav_points() -> void:
 			BROADCAST_RANGE_M)
 	docking_bay.position = (dock.get("main_docking_bay_mouth", Vector3.ZERO) as Vector3) + drum_origin
 	docking_bay.class_text = "Docking bay"
+	docking_bay.wire = DockWires.key(asset_id, "main_docking_bay")
 	docking_bay.home_id = home_id
 	add_child(docking_bay)
 	# The cargo bay's mouth: its entry brought forward to the front of its clear room (the entry lies deep inside, at the back).
@@ -468,6 +469,7 @@ func _build_nav_points() -> void:
 			BROADCAST_RANGE_M)
 	cargo_bay.position = entry
 	cargo_bay.class_text = "Cargo bay"
+	cargo_bay.wire = DockWires.key(asset_id, "cargo_bay")
 	add_child(cargo_bay)
 
 

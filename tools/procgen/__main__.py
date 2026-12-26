@@ -1,5 +1,6 @@
 """Command line: ``python3 -m tools.procgen list | build <asset_id>... | build all``.
-``outline`` and ``pieces`` redo one step on assets already built: the unknown contact's outline, a capital's break-up pieces.
+``outline``, ``docks`` and ``pieces`` redo one step on assets already built: the unknown contact's outline, the pieces round the
+docking places, a capital's break-up pieces.
 
 ``--option key=value`` lands in ``BuildContext.options``; assets read what they understand
 (``starfury_aurora``: ``render_triangles``, ``atlas_px``, ``texel_m``) and ignore the rest.
@@ -121,6 +122,9 @@ def build_parser() -> argparse.ArgumentParser:
     outline = sub.add_parser("outline", help="add the unknown contact's outline to hulls already built (no rebuild)")
     outline.add_argument("assets", nargs="+", metavar="asset_id", help="asset ids, or 'all' for every hull that can be unknown")
     outline.add_argument("--out", type=Path, default=DEFAULT_OUT_ROOT, help="output root (default: <repo>/assets/generated)")
+    docks = sub.add_parser("docks", help="add the pieces round the docking places to hulls already built (no rebuild)")
+    docks.add_argument("assets", nargs="+", metavar="asset_id", help="asset ids, or 'all' for every built hull with a docking place")
+    docks.add_argument("--out", type=Path, default=DEFAULT_OUT_ROOT, help="output root (default: <repo>/assets/generated)")
     cockpit = sub.add_parser("cockpit", help="add the hull as its pilot sees it to ships already built (no rebuild)")
     cockpit.add_argument("assets", nargs="+", metavar="asset_id", help="asset ids, or 'all' for every built hull with a cabin")
     cockpit.add_argument("--out", type=Path, default=DEFAULT_OUT_ROOT, help="output root (default: <repo>/assets/generated)")
@@ -150,6 +154,24 @@ def _outline(requested: Sequence[str], out_root: Path) -> int:
         written = outline_mesh.add_outlines(out_dir, manifest)
         write_manifest(out_dir, manifest)
         print(f"outlined {asset_id}: {len(written)} files ({time.perf_counter() - started:.1f}s)")
+    return EXIT_BUILD_FAILED if failed else EXIT_OK
+
+
+def _docks(requested: Sequence[str], out_root: Path) -> int:
+    """Writes the piece round each docking place of each built hull in ``requested`` (``dock_mesh``)."""
+    from .core import dock_mesh
+    from .core.manifest import read_manifest
+
+    ids = sorted(a for a in ASSETS if (out_root / a / "manifest.json").is_file()) if "all" in requested else list(requested)
+    failed = 0
+    for asset_id in ids:
+        out_dir = out_root / asset_id
+        written = dock_mesh.add_docks(out_dir, read_manifest(out_dir)) if (out_dir / "manifest.json").is_file() else []
+        if written:
+            print(f"docking places of {asset_id}: {len(written)} files", flush=True)
+        elif "all" not in requested:
+            print(f"error: {asset_id} is not a built hull with a docking place", file=sys.stderr)
+            failed += 1
     return EXIT_BUILD_FAILED if failed else EXIT_OK
 
 
@@ -332,6 +354,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "outline":
         return _outline(args.assets, args.out)
+    if args.command == "docks":
+        return _docks(args.assets, args.out)
 
     if args.command == "cockpit":
         return _cockpit(args.assets, args.out)

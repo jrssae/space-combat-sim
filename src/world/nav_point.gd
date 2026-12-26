@@ -9,6 +9,8 @@ extends Node3D
 var targetable: Targetable = null
 ## What it is, for the target menu's preview ("Docking bay"): it has no hull to name it.
 var class_text: String = ""
+## The wireframe the preview draws of it (`DockWires.key`), "" for none.
+var wire: String = ""
 ## Whose dock it is, when its interaction is `dock` (M8-T06): the id fighters name as their home (`Combatant.home`), "babylon5"
 ## for the station's bay. A nav point that offers `dock` is in `DOCKS_GROUP`, so the docking rules find every dock alike.
 var home_id: StringName = &""
