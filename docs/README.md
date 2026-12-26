@@ -32,7 +32,7 @@ adds `docs/architecture/missions.md` (5.6k, the mission framework and "Adding a 
 - `docs/missions/authoring.md` (5.3k)
 - `docs/missions/api.md` (3.1k)
 - `docs/missions/scenario-schema.md` (5.3k)
-- `docs/missions/fleets.md` (1.7k): whole fleets as data
+- `docs/missions/fleets.md` (2.3k): whole fleets as data
 - `docs/catalogue/ships.md` (2.8k)
 - `docs/catalogue/ai-profiles.md` (0.7k)
 - `docs/catalogue/factions.md` (0.7k)

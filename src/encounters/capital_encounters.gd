@@ -10,6 +10,9 @@ extends CommsOrders
 ## Building a warship takes a moment, so the next few events' fleets are built behind the loading screen (`FleetSpawner`, waiting out of
 ## play), and one more each time an event is over.
 ##
+## What its ships do is `CapitalEventActs`, what is said and how it ends `CapitalEventStory`. A side may wait to come until the player is
+## near (`joins`).
+##
 ## An event ends when a side is beaten and it has been quiet, or after its `stay_s`; whoever is left leaves by their own way out. What is
 ## gone, or `EncounterDirector.RELEASE_M` from the player, is freed; the last wrecks stay until the player is far from them.
 
@@ -32,11 +35,18 @@ const HOSTILE_CLEAR_M: float = 20000.0
 const GATE_CLEAR_M: float = 5000.0
 const SHIP_CLEAR_M: float = 4000.0
 const PLANET_CLEAR_M: float = 200000.0
-## A fleet that comes through the gate gathers this far along its axis; the player must be this near the gate to see it, m.
+## A fleet that comes through the gate gathers this far along its axis, over the small ships' lanes (`BigLane`); the player must be this near the gate to see it, m.
 const GATE_OUT_M: float = 7000.0
 const GATE_REACH_M: float = 25000.0
-## How fast a fleet that only passes steams by, m/s.
-const PASS_MPS: float = 40.0
+## One that leaves through the gate starts this far before it, and one that is after it this far to the side of the middle of its way, m.
+const DEPART_M: float = 15000.0
+const BESIDE_M: float = 9500.0
+## Nobody but those that use the gate comes this near the small ships' lanes between the gate and the station, m.
+const LANES_CLEAR_M: float = 3500.0
+## How far a ship that limps goes toward the station: it starts at least this far from it, m.
+const LIMP_CLEAR_M: float = 16000.0
+## A check is over this long before the ships part, s.
+const PART_S: float = 30.0
 
 ## Where their hulls are put together, against the player, m: far from everything, for the moment before they are stowed.
 const BUILD_AT: Vector3 = Vector3(0.0, -60000.0, 0.0)
@@ -59,11 +69,15 @@ var last_id: StringName = &""
 var groups: Array[FleetGroup] = []
 ## The ship pool as the smaller encounters left it, before the first fleets here added their craft: ships built, by type.
 var pool_before: Dictionary[StringName, int] = {}
+## What is said, and how the event ends.
+var story: CapitalEventStory = null
 ## Milliseconds the last fleets took to build.
 var build_ms: int = 0
 
 var _built: Array[Dictionary] = []  # {event, index, sides, groups}, in the order they were drawn
 var _sides: Array[Dictionary] = []
+var _acts: CapitalEventActs = null
+var _relation_was: int = -1  # what the two sides of a feud were to each other before
 var _hulks: Array[CapitalShip] = []
 var _check_in_s: float = 0.0
 var _phase_s: float = 0.0
@@ -97,6 +111,8 @@ func _ready() -> void:
 				"doc": "Encounter time to the next one (-1 while one is in play)"},
 		&"built": {"get": func() -> String: return ", ".join(built_ids()), "doc": "The events whose fleets are built, in their order"},
 		&"begun": {"get": func() -> int: return begun, "doc": "Capital encounters begun so far"},
+		&"story": {"get": func() -> String: return "none" if story == null else "%s%s" % ["near" if story.near else "not near",
+				", %s" % story.outcome if not story.outcome.is_empty() else ""], "doc": "Whether the player has been near its first side, and how it ended"},
 		&"wrecks": {"get": func() -> int: return _hulks.size(), "doc": "Wrecks of past ones still adrift"},
 		&"build_ms": {"get": func() -> int: return build_ms, "unit": "ms", "doc": "Time the last fleets took to build"},
 	}), self)
@@ -188,11 +204,17 @@ func _build(wanted: Dictionary) -> Dictionary:
 	var out: Array[FleetGroup] = []
 	for side: Dictionary in sides:
 		out.append(spawner.add({"fleet": side["fleet"], "faction": side["faction"], "at": services.world.to_universe(services.ship.global_position + BUILD_AT),
-				"forward": Vector3.FORWARD, "arrive": side["arrive"], "at_s": INF, "closing": sides.size() == 2,
+				"forward": Vector3.FORWARD, "arrive": side["arrive"], "at_s": INF, "closing": _closes(side, sides),
 				"helm": ScenarioWings.HELM_FREE if side["does"] == CapitalEventData.FIGHT else ScenarioWings.HELM_HOLD}))
 	build_ms = Time.get_ticks_msec() - t0
 	drawn += 1
 	return {"event": wanted, "index": drawn - 1, "sides": sides, "groups": out}
+
+
+# Whether a side is under way toward the other from the start: two that meet, and nobody of them has something else to do.
+static func _closes(side: Dictionary, sides: Array[Dictionary]) -> bool:
+	return sides.size() == 2 and [CapitalEventData.FIGHT, CapitalEventData.PASS].has(side["does"]) \
+			and not sides.any(func(s: Dictionary) -> bool: return s["does"] == CapitalEventData.CHECK)
 
 
 # The first built event that may come and finds a place.
@@ -216,30 +238,69 @@ func _start(i: int) -> bool:
 	_sides = chosen["sides"]
 	last_id = event["id"]
 	begun += 1
+	story = CapitalEventStory.new(self, event, _sides, groups)
+	_acts = CapitalEventActs.new(services, story, _sides, groups)
+	_feud(true)
+	var here: int = 0
 	for k: int in groups.size():
-		FleetSpawner.attach(services).call_in(groups[k], services.world.to_universe(places[k]["at"]), places[k]["forward"],
-				float(_sides[k]["after_s"]))
+		if _sides[k]["joins"] != CapitalEventData.NEAR:
+			_call_in(k, places[here])
+			here += 1
 	_turn_to(Phase.PLAYING)
 	_quiet_s = 0.0
 	_call(places)
+	story.tell(&"start")
 	return true
+
+
+func _call_in(k: int, place: Dictionary) -> void:
+	FleetSpawner.attach(services).call_in(groups[k], services.world.to_universe(place["at"]), place["forward"], float(_sides[k]["after_s"]))
+
+
+# The two sides of a feud are at war while the event is in play.
+func _feud(on: bool) -> void:
+	if not bool(event.get("feud", false)) or groups.size() < 2 or on == (_relation_was >= 0):
+		return
+	var a: StringName = groups[0].faction
+	var b: StringName = groups[1].faction
+	if on:
+		_relation_was = Factions.relation(a, b)
+	Factions.table().set_relation(a, b, Factions.Relation.HOSTILE if on else _relation_was as Factions.Relation)
+	if not on:
+		_relation_was = -1
+
+
+func _exit_tree() -> void:
+	_feud(false)
+	super()
 
 
 # --- where ---------------------------------------------------------------------------------------------------------------------
 
 
 func _places_for(chosen: Dictionary) -> Array[Dictionary]:
-	var sides: Array[Dictionary] = chosen["sides"]
+	return _places_of(chosen["event"], int(chosen["index"]), (chosen["sides"] as Array[Dictionary]).filter(func(s: Dictionary) -> bool:
+		return s["joins"] != CapitalEventData.NEAR), chosen["groups"])
+
+
+# The places of `sides`, the first of the event's or the one that joins it; [] when nowhere is clear.
+func _places_of(wanted: Dictionary, index: int, sides: Array[Dictionary], fleets: Array[FleetGroup]) -> Array[Dictionary]:
 	var keep_off: Array[Dictionary] = _keep_off(sides)
 	var player_at: Vector3 = services.ship.global_position
 	var altitude_m: float = services.flight_reference.frame.altitude_m if services.flight_reference != null else NAN
 	if not is_nan(altitude_m) and altitude_m < PLANET_CLEAR_M:
 		return []
-	if (chosen["groups"] as Array).any(func(g: FleetGroup) -> bool: return g.arrive == FleetData.GATE):
-		return _places_at_gate(sides, player_at, keep_off)
 	var view: Vector3 = -services.ship.global_basis.z
-	return CapitalEventSpot.find(sides, float(chosen["event"]["apart_m"]), player_at, view, func(salt: int) -> float:
-		return CapitalEventData.unit(director.seed_value, int(chosen["index"]), salt), keep_off)
+	if sides[0]["does"] == CapitalEventData.DEPART:
+		return _places_before_gate(sides, player_at, view, keep_off)
+	if fleets.any(func(g: FleetGroup) -> bool: return g.arrive == FleetData.GATE):
+		return _places_at_gate(sides, player_at, keep_off)
+	for side: Dictionary in sides:
+		side["way_m"] = CapitalEventActs.PASS_MPS * float(wanted["stay_s"]) if side["does"] == CapitalEventData.PASS else 0.0
+	if sides[0]["does"] == CapitalEventData.LIMP and services.far_props != null and services.far_props.station != null:
+		sides[0]["toward"] = services.far_props.station.global_position
+	return CapitalEventSpot.find(sides, float(wanted["apart_m"]), player_at, view, func(salt: int) -> float:
+		return CapitalEventData.unit(director.seed_value, index, salt), keep_off)
 
 
 # A fleet through the gate gathers ahead of it; the one that meets it there comes from the side.
@@ -249,7 +310,7 @@ func _places_at_gate(sides: Array[Dictionary], player_at: Vector3, keep_off: Arr
 		return []
 	var out: Transform3D = gate.arrival_transform()
 	var ahead: Vector3 = -out.basis.z
-	var at: Vector3 = out.origin + ahead * GATE_OUT_M
+	var at: Vector3 = gate.global_transform * BigLane.way_out(BigLane.WARSHIP_M, GATE_OUT_M)
 	var side: Vector3 = out.basis.x if out.basis.x.dot(player_at - at) < 0.0 else -out.basis.x
 	var places: Array[Dictionary] = []
 	for each: Dictionary in sides:
@@ -259,17 +320,41 @@ func _places_at_gate(sides: Array[Dictionary], player_at: Vector3, keep_off: Arr
 	return places if CapitalEventSpot.is_clear(places, player_at, others) else ([] as Array[Dictionary])
 
 
-# What the sides stay clear of: the station (its enemies far more), the gate and every warship in play.
+# A ship that leaves by the gate is already on its lane, out of the player's sight; whoever is after it comes from the side it has room on.
+func _places_before_gate(sides: Array[Dictionary], player_at: Vector3, view: Vector3, keep_off: Array[Dictionary]) -> Array[Dictionary]:
+	var gate: Jumpgate = services.gates.gate() if services.gates != null else null
+	if gate == null or gate.global_position.distance_to(player_at) > GATE_REACH_M:
+		return []
+	var at: Vector3 = gate.global_transform * BigLane.way_out(BigLane.WARSHIP_M, DEPART_M)
+	if (at - player_at).normalized().dot(view) > CapitalEventSpot.UNSEEN_COS:
+		return []
+	var ahead: Vector3 = (gate.arrival_transform().basis.z).normalized()
+	var side: Vector3 = gate.arrival_transform().basis.x.normalized()
+	if side.dot(player_at - at) > 0.0:
+		side = -side
+	var places: Array[Dictionary] = [{"at": at, "forward": ahead}]
+	if sides.size() > 1:
+		places.append({"at": at + ahead * 0.4 * DEPART_M + side * BESIDE_M, "forward": -side})
+	var others: Array[Dictionary] = keep_off.filter(func(each: Dictionary) -> bool: return not each.has("gate"))
+	return places if CapitalEventSpot.is_clear(places, player_at, others) else ([] as Array[Dictionary])
+
+
+# What the sides stay clear of: the station (its enemies far more), the gate, the small ships' lanes between them and every warship in play.
 func _keep_off(sides: Array[Dictionary]) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var station: Station = services.far_props.station if services.far_props != null else null
 	if station != null:
 		for k: int in sides.size():
-			var foe: bool = Factions.is_hostile(Factions.EARTH_ALLIANCE, sides[k]["faction"])
-			out.append({"at": station.global_position, "m": HOSTILE_CLEAR_M if foe else STATION_CLEAR_M + station.half_extent.length(), "side": k})
+			# Nor do strangers fight each other near it.
+			var foe: bool = Factions.is_hostile(Factions.EARTH_ALLIANCE, sides[k]["faction"]) or sides.size() == 2 \
+					and sides[k]["does"] == CapitalEventData.FIGHT and Factions.relation(Factions.EARTH_ALLIANCE, sides[k]["faction"]) != Factions.Relation.FRIENDLY
+			var clear_m: float = LIMP_CLEAR_M if sides[k]["does"] == CapitalEventData.LIMP else STATION_CLEAR_M + station.half_extent.length()
+			out.append({"at": station.global_position, "m": HOSTILE_CLEAR_M if foe else clear_m, "side": k})
 	var gate: Jumpgate = services.gates.gate() if services.gates != null else null
 	if gate != null:
 		out.append({"at": gate.global_position, "m": GATE_CLEAR_M, "gate": true})
+		if station != null:
+			out.append({"at": gate.global_position, "to": station.global_position, "m": LANES_CLEAR_M, "gate": true})
 	for ship: CapitalShip in CapitalFlight.attach(services.world).ships():
 		if FleetGroup.is_in_play(ship):
 			out.append({"at": TierDirector.flying_position(ship), "m": SHIP_CLEAR_M})
@@ -286,40 +371,52 @@ func _turn_to(next: Phase) -> void:
 
 func _step_play() -> void:
 	_phase_s += CHECK_S
-	for k: int in groups.size():
-		if groups[k].state == FleetGroup.State.HERE:
-			_keep_on(groups[k], _sides[k])
-	if not groups.all(func(g: FleetGroup) -> bool: return g.state == FleetGroup.State.HERE):
+	var was_near: bool = story.near
+	story.step()
+	if story.near and not was_near:
+		_near()
+	_acts.step()
+	if not _due().all(func(g: FleetGroup) -> bool: return g.state == FleetGroup.State.HERE):
 		return
-	var beaten: bool = groups.any(func(g: FleetGroup) -> bool: return g.live_capitals().is_empty())
-	_quiet_s = _quiet_s + CHECK_S if beaten else 0.0
-	if _quiet_s >= QUIET_S or _phase_s >= float(event["stay_s"]):
-		for group: FleetGroup in groups:
+	var how: StringName = story.ending()
+	if not how.is_empty():
+		story.end(how)
+	elif _phase_s >= float(event["stay_s"]) or _acts.cleared and _quiet_s >= PART_S:
+		story.end(CapitalEventStory.OVER if story.near or event["near_m"] >= CapitalEventSpot.FAR_M else CapitalEventStory.IGNORED)
+	_quiet_s = _quiet_s + CHECK_S if not story.outcome.is_empty() or _acts.cleared else 0.0
+	if (_phase_s >= float(event["stay_s"]) or _quiet_s >= (PART_S if _acts.cleared else QUIET_S)) and _acts.ready_to_leave():
+		for group: FleetGroup in _due():
 			FleetSpawner.attach(services).leave(group)
 		_turn_to(Phase.LEAVING)
 	elif _all_far():
 		_end()
 
 
-# A fleet that passes steams on; one that is shot at, passing or standing by, fights.
-func _keep_on(group: FleetGroup, side: Dictionary) -> void:
-	if not group.held or group.closing != null:
-		return
-	var ships: Array[CapitalShip] = group.live_capitals()
-	if ships.any(func(ship: CapitalShip) -> bool: return ship.damage != null and ship.damage.hull_fraction() < 0.999):
-		group.held = false
-		for ship: CapitalShip in ships:
-			ship.release_helm()
-	elif side["does"] == CapitalEventData.PASS:
-		var ahead: Vector3 = group.basis * Vector3.FORWARD
-		for ship: CapitalShip in ships:
-			ship.set_course(ahead, services.world.rest_velocity() + ahead * PASS_MPS)
+# The fleets of the event that were called in: one that joins when the player is near may never be.
+func _due() -> Array[FleetGroup]:
+	return groups.filter(func(g: FleetGroup) -> bool: return not g.is_parked())
+
+
+# The player is near the first side: whoever posed is found out, and whoever waited for this comes, if there is room.
+func _near() -> void:
+	for k: int in groups.size():
+		if _sides[k]["poses_as"] != &"":
+			_acts.unmask(k)
+			FleetSpawner.attach(services).leave(groups[k])
+		if _sides[k]["joins"] != CapitalEventData.NEAR:
+			continue
+		var places: Array[Dictionary] = _places_of(event, begun, [_sides[k]], [groups[k]])
+		if not places.is_empty():
+			_call_in(k, places[0])
+			_phase_s = 0.0  # the event is only beginning
 
 
 func _step_leaving() -> void:
 	_phase_s += CHECK_S
+	story.step()
+	_acts.wait_to_leave()
 	var transits: VortexTransits = VortexTransits.of(services.world)
-	if groups.all(func(g: FleetGroup) -> bool: return FleetRelease.is_gone(g, transits)) or _all_far() \
+	if _due().all(func(g: FleetGroup) -> bool: return FleetRelease.is_gone(g, transits)) or _all_far() \
 			or _phase_s > LEAVING_S and _nearest_m() > FAR_M:
 		_end()
 
@@ -327,11 +424,14 @@ func _step_leaving() -> void:
 # Everything of the event is freed but its wrecks, and the wait for the next begins.
 func _end() -> void:
 	var spawner: FleetSpawner = FleetSpawner.attach(services)
+	_feud(false)
 	for group: FleetGroup in groups:
 		_hulks.append_array(FleetRelease.hulks(group))
 		FleetRelease.take_back(spawner, group)
 	groups = []
 	_sides = []
+	story = null
+	_acts = null
 	event = {}
 	due_in_s = CapitalEventData.wait_s(data, director.seed_value, begun)
 	_turn_to(Phase.WAITING)
@@ -353,7 +453,7 @@ func _all_far() -> bool:
 # How near the event's nearest ship is to the player, m; INF with none in play.
 func _nearest_m() -> float:
 	var out: float = INF
-	for group: FleetGroup in groups:
+	for group: FleetGroup in _due():
 		if group.state != FleetGroup.State.HERE:
 			return 0.0
 		for ship: CapitalShip in group.live_capitals():

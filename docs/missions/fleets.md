@@ -80,7 +80,7 @@ Babylon 5.
 ## Capital encounters
 
 In free flight warships come by about every ten minutes (`CapitalEncounters`, on while encounters are on): one passes, a picket stands
-by, a carrier hunts the player, or two sides fight each other. They are data: `data/encounters/free_flight.json` names the file
+by, a carrier hunts the player, two sides fight each other, or one of the stories below happens. They are data: `data/encounters/free_flight.json` names the file
 (`capital`), and a new encounter is a new entry of its `events`. `src/encounters/capital_event_data.gd` says what each key means and
 checks them.
 
@@ -88,11 +88,30 @@ checks them.
   Each follows one of the page's three switches. The smaller encounters keep their own schedule.
 - **Where** (`CapitalEventSpot`). 12 to 18 km from the player, up to 26 km when nothing nearer is clear. Enemies of EarthForce start at
   least 20 km from Babylon 5, others clear of its hull by 5 km; all keep 5 km from the gate, unless they come through it, and none
-  comes near a planet. A fleet that is `placed` stands off the player's view. An event with no clear place gives way to another.
+  comes near a planet. Strangers who fight each other keep 20 km from Babylon 5 too, and nobody's way crosses the small ships' lanes between the
+  gate and the station (3.5 km clear). One through the gate gathers on the big ships' lane above them (`BigLane`). A fleet that is `placed` stands off the player's view. An event with no clear place gives way to another.
 - **How much.** At most 3 warships and 24 small craft an event, on top of `encounter_max_ships`.
 - **The end.** A minute after one side is beaten, or after `stay_s`, whoever is left leaves by its own way out. What is gone, or 40 km
   from the player, is freed; the last two wrecks stay until the player is 20 km off.
 - **Building.** The next three events' ships are built behind the loading screen and wait out of play; one more is built as an event
   ends.
 
-`encounters force capital <id>` starts one now; `encounters status capital` lists them.
+**Stories.** Beside `fight`, `pass`, and `stand` a side can `limp` toward the station with damage, `depart` through the gate, or `check` a freighter
+(`CapitalEventActs`); pose as somebody else until the player is near; or come only then (`joins`). `calls` say who speaks when: some seconds after the event
+starts, a side is there, the player is near, or it ends (`CapitalEventStory`: won, lost, away, over, ignored). To add one, copy the nearest of these:
+
+| Id | What happens | How it can end |
+| --- | --- | --- |
+| `limping_in` | A damaged cruiser asks for an escort; raiders follow it in | Its captain thanks the escort, reports alone, or is lost |
+| `narn_centauri` | A Narn cruiser and a Centauri battlecruiser fight (`feud`: at war while it lasts) | Whoever is beaten |
+| `drazi_check` | A Drazi patrol stops a freighter, looks it over, and lets it go | It proceeds; shot at, the patrol fights |
+| `liner_escort` | A liner leaves through the gate with fighters; every other time raiders wait | Through, or lost |
+| `vorlon_passage` | A Vorlon transport answers nobody; civilians keep 4.5 km off (`clear_m`) | It leaves |
+| `false_distress` | A freighter calls for help and is a decoy: raiders jump in when the player is near | Raiders beaten, or the call just stops |
+
+When it is over, a ship that opens its own jump point first turns to where nobody is in the way (`HullRoom.clear_way`), and one that can only leave through the
+gate waits for its fighters facing it.
+
+**What is said.** One thought a call, to somebody: `All craft: ...` from Control, `Babylon Control, <ship>. ...` to it. Whole kilometers. No jokes.
+
+`encounters force capital <id>` starts one now; `encounters status capital` lists them; `capital_encounters.story` says how the one in play stands.

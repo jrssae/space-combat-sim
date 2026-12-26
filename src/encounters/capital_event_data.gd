@@ -5,21 +5,41 @@ extends RefCounted
 ## the smaller encounters' schedule (`EncounterPlan`) is the same with and without them.
 ##
 ## The file: `first_s` and `gap_s` ([least, most]: the wait for the first event, and from one's end to the next), and `events`, each
-## `{id, name, switch, weight, call, stay_s, apart_m, sides}`:
+## `{id, name, switch, weight, call, calls, stay_s, near_m, apart_m, feud, sides}`:
 ## - `switch`: the free flight switch it follows (`raid` enemy encounters, `patrol` allied patrols, `traffic` civilian traffic).
 ## - `call`: what Babylon Control tells everyone as it begins; `{km}` is how far off it is.
-## - `stay_s`: how long it lasts at most, before whoever is left leaves.
+## - `calls`: what is said later, each `{on, side, after_s, by, near, text}`: `after_s` after `on` (`ONS`, `CapitalEventStory`) by `control` or by
+##   `side0`'s or `side1`'s captain. `{ship}` and `{other}` are the two sides' first ships. With `near`, only when the player has been near by then,
+##   or (`false`) has not.
+## - `stay_s`: how long it lasts at most, before whoever is left leaves. `near_m`: the player is near within this of the first side.
+## - `feud`: the two sides are at war as long as it lasts, whatever they are otherwise.
 ## - `sides`: one fleet, or two that fight each other `apart_m` apart: `{fleet, faction, arrive, does, after_s, share}`. `fleet` is a
-##   fleet file's id or a fleet written out here without `id` and `text`; `does` is `fight`, `pass` (it steams by) or `stand`;
-##   `share` the chance the side comes at all.
+##   fleet file's id or a fleet written out here without `id` and `text`; `does` is `fight`, `pass` (it steams by), `stand`, or one of the
+##   acts of `CapitalEventActs`: `limp` (slowly toward Babylon 5, whoever shoots), `depart` (out through the gate at once), `check` (it stops
+##   the other side's freighter, looks it over and lets it go); `share` the chance the side comes at all. More, all optional:
+##   `joins` `near` (it comes when the player is near, not with the event), `hull` and `drive_s` (it comes with that share of its hull left,
+##   and its jump drive needs that long), `clear_m` (civilians keep this far off it), `poses_as` (the side its transponder claims until the
+##   player is near) and `beacon_m` (how far off it is heard).
 
 const KEYS: Array[StringName] = [&"_doc", &"first_s", &"gap_s", &"events"]
-const EVENT_KEYS: Array[StringName] = [&"id", &"name", &"switch", &"weight", &"call", &"stay_s", &"apart_m", &"sides"]
-const SIDE_KEYS: Array[StringName] = [&"fleet", &"faction", &"arrive", &"does", &"after_s", &"share"]
+const EVENT_KEYS: Array[StringName] = [&"id", &"name", &"switch", &"weight", &"call", &"calls", &"stay_s", &"near_m", &"apart_m",
+		&"feud", &"sides"]
+const SIDE_KEYS: Array[StringName] = [&"fleet", &"faction", &"arrive", &"does", &"after_s", &"share", &"joins", &"hull", &"drive_s", &"clear_m",
+		&"poses_as", &"beacon_m"]
+const CALL_KEYS: Array[StringName] = [&"on", &"side", &"after_s", &"by", &"near", &"text"]
 const FIGHT: StringName = &"fight"
 const PASS: StringName = &"pass"
 const STAND: StringName = &"stand"
-const DOES: Array[StringName] = [FIGHT, PASS, STAND]
+const LIMP: StringName = &"limp"
+const DEPART: StringName = &"depart"
+const CHECK: StringName = &"check"
+const DOES: Array[StringName] = [FIGHT, PASS, STAND, LIMP, DEPART, CHECK]
+const NEAR: StringName = &"near"
+## What a call follows: the event begins; a side is at its place; the player is near the first side; its check begins and is over; and how the
+## event ends for the first side: it won, it was lost, it got away, or the time ran out with the player near or never near.
+const ONS: Array[StringName] = [&"start", &"here", NEAR, &"checked", &"cleared", &"won", &"lost", &"away", &"over", &"ignored"]
+const SPEAKERS: Array[StringName] = [&"control", &"side0", &"side1"]
+const NEAR_M: float = 6000.0
 ## The most one event may bring, both sides together.
 const MAX_CAPITALS: int = 3
 const MAX_CRAFT: int = 24
@@ -136,7 +156,19 @@ static func _event(raw: Variant, where: String) -> Variant:
 		return "%s: %d capitals, from 1 to %d" % [where, capitals, MAX_CAPITALS]
 	if craft > MAX_CRAFT:
 		return "%s: %d small craft, at most %d" % [where, craft, MAX_CRAFT]
-	return {"id": StringName(entry["id"] as String), "name": entry["name"], "switch": StringName(entry["switch"] as String),
+	var calls: Array[Dictionary] = []
+	var raw_calls: Variant = entry.get("calls", [])
+	if not raw_calls is Array:
+		return "%s.calls must be a list" % where
+	for i: int in (raw_calls as Array).size():
+		var call: Variant = _call((raw_calls as Array)[i], sides.size(), "%s.calls[%d]" % [where, i])
+		if call is String:
+			return call
+		calls.append(call)
+	var near_m: Variant = entry.get("near_m", NEAR_M)
+	if not ScenarioValues.is_number(near_m) or float(near_m) <= 0.0:
+		return "%s.near_m must be a number above 0" % where
+	return {"id": StringName(entry["id"] as String), "name": entry["name"], "calls": calls, "near_m": float(near_m), "feud": entry.get("feud") == true, "switch": StringName(entry["switch"] as String),
 			"weight": float(entry["weight"]), "call": entry.get("call", ""), "stay_s": float(entry["stay_s"]), "apart_m": float(apart),
 			"sides": sides}
 
@@ -163,11 +195,44 @@ static func _side(raw: Variant, event: StringName, where: String) -> Variant:
 	var does := StringName(str(entry.get("does", FIGHT)))
 	if not DOES.has(does):
 		return "%s.does must be one of %s" % [where, ", ".join(PackedStringArray(DOES))]
-	for key: String in ["after_s", "share"]:
+	for key: String in ["after_s", "share", "hull", "drive_s", "clear_m", "beacon_m"]:
 		if entry.has(key) and (not ScenarioValues.is_number(entry[key]) or float(entry[key]) < 0.0):
 			return "%s.%s must be a number, 0 or more" % [where, key]
+	var joins := StringName(str(entry.get("joins", "")))
+	if joins != &"" and joins != NEAR:
+		return "%s.joins must be 'near' or left out" % where
+	var poses_as := StringName(str(entry.get("poses_as", "")))
+	if poses_as != &"" and not Factions.is_known(poses_as):
+		return "%s.poses_as must be a known faction, got '%s'" % [where, poses_as]
 	return {"fleet": fleet, "faction": faction, "arrive": arrive, "does": does, "after_s": float(entry.get("after_s", 0.0)),
-			"share": minf(float(entry.get("share", 1.0)), 1.0)}
+			"share": minf(float(entry.get("share", 1.0)), 1.0), "joins": joins, "poses_as": poses_as,
+			"hull": clampf(float(entry.get("hull", 1.0)), 0.15, 1.0), "drive_s": float(entry.get("drive_s", 0.0)),
+			"clear_m": float(entry.get("clear_m", 0.0)), "beacon_m": float(entry.get("beacon_m", 0.0))}
+
+
+static func _call(raw: Variant, sides: int, where: String) -> Variant:
+	if not raw is Dictionary:
+		return "%s must be an object" % where
+	var entry: Dictionary = raw
+	var stray: String = KeyCheck.problem(entry, CALL_KEYS, where)
+	if not stray.is_empty():
+		return stray
+	var on := StringName(str(entry.get("on", "")))
+	if not ONS.has(on):
+		return "%s.on must be one of %s" % [where, ", ".join(PackedStringArray(ONS))]
+	var by := StringName(str(entry.get("by", "control")))
+	if not SPEAKERS.has(by) or by == &"side1" and sides < 2:
+		return "%s.by must be control or the captain of one of its sides, got '%s'" % [where, by]
+	if not entry.get("text") is String or (entry["text"] as String).is_empty():
+		return "%s.text must be a line of text" % where
+	if not entry.get("near", true) is bool:
+		return "%s.near must be true or false" % where
+	var side: Variant = entry.get("side", 0)
+	if not ScenarioValues.is_number(side) or int(side) < 0 or int(side) >= sides:
+		return "%s.side must be one of its sides" % where
+	if not ScenarioValues.is_number(entry.get("after_s", 0.0)) or float(entry.get("after_s", 0.0)) < 0.0:
+		return "%s.after_s must be a number, 0 or more" % where
+	return {"on": on, "side": int(side), "after_s": float(entry.get("after_s", 0.0)), "by": by, "near": entry.get("near"), "text": entry["text"]}
 
 
 # `[least, most]`, both above 0, as a `Vector2`; null for anything else.

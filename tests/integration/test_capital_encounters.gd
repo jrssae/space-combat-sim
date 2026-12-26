@@ -113,7 +113,7 @@ func test_a_passing_ship_steams_by_and_leaves() -> void:
 	await _fly(200.0, func() -> bool: return _is_here() and _capital().groups[0].closing == null)
 	await _fly(30.0)
 	var ship: CapitalShip = _capital().groups[0].capitals[0]
-	assert_almost_eq((TierDirector.flying_velocity(ship) - main.world.rest_velocity()).length(), CapitalEncounters.PASS_MPS, 15.0)
+	assert_almost_eq((TierDirector.flying_velocity(ship) - main.world.rest_velocity()).length(), CapitalEventActs.PASS_MPS, 15.0)
 	_capital()._phase_s = float(_capital().event["stay_s"])
 	await _fly(2.0)
 	assert_eq(_capital().phase, CapitalEncounters.Phase.LEAVING)

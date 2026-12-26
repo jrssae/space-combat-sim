@@ -26,10 +26,22 @@ func test_the_shipped_events_can_all_be_fielded() -> void:
 		for word: String in ["season", "episode", "show", "player", "game", "mission", "boss", "encounter"]:
 			assert_false(String(event["call"]).to_lower().split(" ").has(word), "%s says '%s'" % [event["id"], word])
 		if (event["sides"] as Array).size() == 2 and float(event["sides"][1]["share"]) >= 1.0:
-			assert_true(Factions.is_hostile(event["sides"][0]["faction"], event["sides"][1]["faction"]), "%s: two enemies" % event["id"])
+			var acts: bool = (event["sides"] as Array).any(func(side: Dictionary) -> bool: return side["does"] == CapitalEventData.CHECK or side["poses_as"] != &"")
+			assert_true(acts or event["feud"] or Factions.is_hostile(event["sides"][0]["faction"], event["sides"][1]["faction"]), "%s: two enemies" % event["id"])
+		assert_lt(_spoken_s(event), float(event["stay_s"]), "%s: all is said while it lasts" % event["id"])
+		for call: Dictionary in event["calls"]:
+			assert_lt(str(call["text"]).length(), 110, "a short call: %s" % call["text"])
 	assert_eq(switches.size(), 3, "each of the three switches has events")
 	assert_between((read["gap_s"] as Vector2).x, 300.0, 600.0)
 	assert_between((read["gap_s"] as Vector2).y, 600.0, 900.0)
+
+
+# The latest a call of `event` is due after what it follows, s.
+static func _spoken_s(event: Dictionary) -> float:
+	var out: float = 0.0
+	for call: Dictionary in event["calls"]:
+		out = maxf(out, float(call["after_s"]))
+	return out
 
 
 func test_the_same_seed_brings_the_same_events() -> void:
@@ -71,6 +83,12 @@ func test_wrong_events_are_refused() -> void:
 	_refused(_event({}, {"does": "dance"}), "does")
 	_refused(_event({}, {"faction": "nobody"}), "nobody")
 	_refused(_event({}, {"fleet": "armada"}), "armada")
+	_refused(_event({"calls": [{"on": "teatime", "text": "Hello."}]}), "calls[0].on")
+	_refused(_event({"calls": [{"on": "start", "by": "side1", "text": "Hello."}]}), "side1")
+	_refused(_event({"calls": [{"on": "start"}]}), "text")
+	_refused(_event({"calls": [{"on": "here", "side": 1, "text": "Hello."}]}), "side")
+	_refused(_event({}, {"joins": "later"}), "joins")
+	_refused(_event({}, {"poses_as": "nobody"}), "poses_as")
 	_refused(_event({}, {"fleet": "ea_line"}), "small craft")
 	_refused(_event({}, {"fleet": "centauri_squadron"}), "4 capitals")
 	assert_string_contains(str(CapitalEventData.read({"first_s": [5, 2], "gap_s": [1, 2], "events": [_event()]})), "first_s")

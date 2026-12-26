@@ -1,7 +1,7 @@
 class_name CapitalEventSpot
 extends RefCounted
-## Where a capital encounter takes place: near enough to the player to be worth the flight, clear of the station, the gate and every
-## other big hull. Pure.
+## Where a capital encounter takes place: near enough to the player to be worth the flight, clear of the station, the gate, the lanes
+## between them and every other big hull. Pure.
 
 ## How far from the player, m: the first tries keep to the nearer band, the later ones may go further out.
 const RANGE_M: Vector2 = Vector2(12000.0, 18000.0)
@@ -15,11 +15,13 @@ const UNSEEN_COS: float = 0.2
 ## Along each fleet's way the spot must be clear this far astern and ahead, m.
 const ASTERN_M: float = 2500.0
 const AHEAD_M: float = 5000.0
+const STEP_M: float = 2500.0
 
 
 ## The places of `count` sides, `[{at, forward}]` (World), or [] when nowhere is clear. `draw(salt)` gives the event's numbers,
 ## 0..1. `sides` are the event's (`CapitalEventData`); two of them face each other `apart_m` apart. `keep_off` lists what to stay
-## clear of: `{at, m}`, with `side` for one that only that side has to.
+## clear of: `{at, m}`, with `side` for one that only that side has to, and `to` for a line from `at` to there. A side's `way_m` is how far it goes, and the
+## first one's `toward` the place it makes for, the other coming after it.
 static func find(sides: Array[Dictionary], apart_m: float, player_at: Vector3, view: Vector3, draw: Callable,
 		keep_off: Array[Dictionary]) -> Array[Dictionary]:
 	var unseen: bool = sides.any(func(s: Dictionary) -> bool: return s["arrive"] == FleetData.PLACED)
@@ -34,6 +36,8 @@ static func find(sides: Array[Dictionary], apart_m: float, player_at: Vector3, v
 		range_m = lerpf(range_m, FAR_M, maxf(float(2 * k - TRIES) / float(TRIES), 0.0))
 		var along: Vector3 = out.cross(Vector3.UP).normalized() * (1.0 if float(draw.call(CapitalEventData.Salt.SIDE)) < 0.5 else -1.0)
 		var places: Array[Dictionary] = _places(sides, apart_m, player_at + out * range_m, out, along)
+		for i: int in places.size():
+			places[i]["way_m"] = float(sides[i].get("way_m", 0.0))
 		if is_clear(places, player_at, keep_off):
 			return places
 	return []
@@ -48,9 +52,12 @@ static func is_clear(places: Array[Dictionary], player_at: Vector3, keep_off: Ar
 		for each: Dictionary in keep_off:
 			if each.has("side") and int(each["side"]) != i:
 				continue
-			for off: float in [-ASTERN_M, 0.0, AHEAD_M]:
-				if (at + (places[i]["forward"] as Vector3) * off).distance_to(each["at"]) < float(each["m"]):
+			var off: float = -ASTERN_M
+			while off <= maxf(AHEAD_M, float(places[i].get("way_m", 0.0))):
+				var there: Vector3 = at + (places[i]["forward"] as Vector3) * off
+				if there.distance_to(Geometry3D.get_closest_point_to_segment(there, each["at"], each.get("to", each["at"]))) < float(each["m"]):
 					return false
+				off += STEP_M
 	return true
 
 
@@ -58,4 +65,7 @@ static func is_clear(places: Array[Dictionary], player_at: Vector3, keep_off: Ar
 static func _places(sides: Array[Dictionary], apart_m: float, middle: Vector3, out: Vector3, along: Vector3) -> Array[Dictionary]:
 	if sides.size() == 1:
 		return [{"at": middle, "forward": -out if sides[0]["does"] == CapitalEventData.FIGHT else along}]
+	if sides[0].has("toward"):  # it is on its way there, and the other comes after it
+		var way: Vector3 = ((sides[0]["toward"] as Vector3) - middle).normalized()
+		return [{"at": middle, "forward": way}, {"at": middle - way * apart_m, "forward": way}]
 	return [{"at": middle - along * 0.5 * apart_m, "forward": along}, {"at": middle + along * 0.5 * apart_m, "forward": -along}]

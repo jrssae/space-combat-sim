@@ -48,3 +48,17 @@ func test_a_fleet_that_is_simply_there_is_out_of_the_players_sight() -> void:
 
 func test_nowhere_clear_is_no_place() -> void:
 	assert_eq(_find([_side()], [{"at": Vector3.ZERO, "m": 60000.0}], 3), [])
+
+
+func test_the_whole_way_of_a_passing_fleet_is_clear_of_the_lanes() -> void:
+	var from := Vector3(30000, 0, 0)
+	var to := Vector3(-30000, 0, 0)
+	var found: int = 0
+	for index: int in 40:
+		var side: Dictionary = _side(&"pass").merged({"way_m": 12000.0})
+		for place: Dictionary in _find([side], [{"at": from, "to": to, "m": 3500.0}], index):
+			found += 1
+			for k: int in 5:
+				var there: Vector3 = (place["at"] as Vector3) + (place["forward"] as Vector3) * 3000.0 * float(k)
+				assert_gt(there.distance_to(Geometry3D.get_closest_point_to_segment(there, from, to)), 3000.0)
+	assert_gt(found, 20)
