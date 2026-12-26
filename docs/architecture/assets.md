@@ -162,7 +162,8 @@ ran, the versions of Python, NumPy, Pillow and zlib, its output files' SHA-256, 
   (`asset_parts.py update`).
 
 **CI imports the textures once** (`scripts/imported_textures.py`, job `imported-textures`), for every job that runs the game: they are
-nearly all of an import's time, and 15 shards each took up to 20 minutes for them. For the Mac it saves more. Godot's BPTC encoder
+most of an import's time, and 15 shards each took up to 20 minutes for it. The Linux shards get the meshes, scenes and sounds as
+well (`--rest`). For the Mac the textures save an hour. Godot's BPTC encoder
 (`thirdparty/cvtt`) takes eight blocks at a time with SSE2 and one at a time on ARM, and the streamed-texture importer takes one file
 after another: 65 high-quality maps were 62 of the Mac job's 73 minutes, and 7 on a Linux runner. So a Linux runner imports the project
 and hands on each texture's `.import`, its results and Godot's checksums, by which Godot on the Mac accepts them. The Mac imports the

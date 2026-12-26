@@ -292,11 +292,17 @@ jobs:
           key: ${{ needs.assets.outputs.key }}
           fail-on-cache-miss: true
 
-      # Imported once for every shard: importing them all takes a runner up to 20 minutes, and longer with each new ship.
+      # Imported once for every shard: importing everything takes a runner up to 20 minutes, and longer with each new ship.
       - name: Download imported textures
         uses: actions/download-artifact@v4
         with:
           name: imported-textures
+          path: .
+
+      - name: Download imported meshes, scenes and sounds
+        uses: actions/download-artifact@v4
+        with:
+          name: imported-rest
           path: .
 
       - name: Run tests
@@ -304,7 +310,7 @@ jobs:
         env:
           PYTHON_TESTS: "0"
           GUT_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-          # The meshes, scenes and sounds are still imported here.
+          # Only checks that all of it is imported; the limit is for the day the two downloads do not fit.
           GODOT_IMPORT_TIMEOUT: "1200"
           # The slow files (the long seeded parity fights, the pending balance runs) run here (M4-T36, Q58).
           GUT_SLOW: "1"
@@ -428,7 +434,7 @@ jobs:
           if-no-files-found: ignore
 
   # The generated textures as a Linux import leaves them, for every job that runs the game (scripts/imported_textures.py). They are
-  # nearly all of an import's time, and a Mac needs an hour for them: Godot's encoder for the high-quality maps has no fast path on ARM.
+  # most of an import's time, and a Mac needs an hour for them: Godot's encoder for the high-quality maps has no fast path on ARM.
   imported-textures:
     name: imported textures
     needs: assets
@@ -456,13 +462,24 @@ jobs:
         run: time .tools/godot/godot --headless --path . --import
 
       - name: Pack the textures
-        run: python3 scripts/imported_textures.py pack --out imported-textures
+        run: python3 scripts/imported_textures.py pack --out imported-textures --rest imported-rest
 
       - name: Hand them over
         uses: actions/upload-artifact@v4
         with:
           name: imported-textures
           path: imported-textures/
+          include-hidden-files: true  # .godot/imported
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 3
+
+      # The meshes, scenes and sounds: the other Linux jobs take them too.
+      - name: Hand over the rest
+        uses: actions/upload-artifact@v4
+        with:
+          name: imported-rest
+          path: imported-rest/
           include-hidden-files: true  # .godot/imported
           if-no-files-found: error
           compression-level: 1
