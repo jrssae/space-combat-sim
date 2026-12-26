@@ -60,7 +60,7 @@ func test_a_raid_jumps_in_6_to_12_km_out_and_goes_for_the_player() -> void:
 		var pilot := c.driver.brain as AiPilot
 		assert_not_null(pilot, "an AI pilot")
 		assert_eq(pilot.context.objective_name, "PLAYER", "sent at the player")
-	# Out of the point's funnel first (M6-T22), each leaves it with its spawn's velocity.
+	# Out of the point's funnel first (M6-T22), each leaves it the way of its spawn's velocity, slowed down.
 	var transits: VortexTransits = VortexTransits.of(main.world)
 	for c: Combatant in raiders:
 		var ticks: int = 0
@@ -68,7 +68,7 @@ func test_a_raid_jumps_in_6_to_12_km_out_and_goes_for_the_player() -> void:
 			await get_tree().physics_frame
 			ticks += 1
 		assert_false(transits.is_passing(c.ship), "%s came out of its funnel" % c.display_name)
-		assert_gt(c.ship.linear_velocity.dot((main.ship.global_position - c.ship.global_position).normalized()), 100.0,
+		assert_gt(c.ship.linear_velocity.dot((main.ship.global_position - c.ship.global_position).normalized()), 50.0,
 				"flying at it")
 
 
@@ -85,7 +85,8 @@ func test_a_raid_comes_in_behind_a_carrier_that_then_jumps_back() -> void:
 	var run: CarrierRun = carriers.runs()[0]
 	assert_eq(run.carrier.carrier_class(), CarrierPool.STRIKE_CARRIER, "the strike carrier")
 	assert_eq(run.arrival.opener, run.carrier, "the carrier opened the point and holds it")
-	assert_almost_eq(run.arrival.hold_range_m, run.carrier.jump_hold_range_m(), 1e-3, "held within its hull's own range")
+	assert_almost_eq(run.arrival.hold_range_m, run.carrier.jump_hold_range_m() + JumpVortex.flown_on_m(run.carrier), 1e-3,
+			"held within its hull's own range from where it slows down")
 	assert_gt(run.carrier.jump_hold_range_m(), (run.carrier.jump_anchor["position"] as Vector3).length(),
 			"its range reaches the anchor it opens its departure at")
 	assert_eq(run.fighters.size(), e.count(), "every raider comes through it")
