@@ -63,6 +63,8 @@ var placeholders: Dictionary = {}  # String -> String
 var hull_bars: PackedStringArray = PackedStringArray()
 ## Whether each faction's capitals take the player's orders, as the script set it (`CapitalOrderRule`).
 var capital_orders: Dictionary = {}  # StringName -> bool
+## The mission's word whether hits on ships that are not the player's enemies count against him (`set_player_standing`).
+var player_standing: bool = false
 ## The step the opening ends at (`MissionScript.opening_until`), or &"" for none.
 var opening_until: StringName = &""
 ## The control checks a script may run, or null (the runner loads them), and the runner of the open ones.

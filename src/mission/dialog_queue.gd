@@ -117,6 +117,26 @@ func queued_count() -> int:
 	return _waiting.size()
 
 
+## How many of the waiting lines have an id that begins with `prefix`.
+func waiting_with(prefix: String) -> int:
+	return _waiting.filter(func(entry: Entry) -> bool: return String(entry.line.id).begins_with(prefix)).size()
+
+
+## Drops the waiting lines whose id begins with `prefix`: overtaken before they were said.
+func drop_waiting(prefix: String) -> void:
+	for entry: Entry in _waiting.filter(func(each: Entry) -> bool: return String(each.line.id).begins_with(prefix)):
+		cancel(entry.ticket)
+
+
+## The last waiting line comes next, at once if the line showing begins with `prefix` too.
+func hurry(prefix: String) -> void:
+	if _waiting.is_empty():
+		return
+	_waiting.push_front(_waiting.pop_back())
+	if current != null and String(current.id).begins_with(prefix):
+		cancel(current_ticket)
+
+
 ## Seconds left on the current line (0 when nothing shows).
 func remaining_s() -> float:
 	return maxf(current.hold_s - elapsed_s, 0.0) if current != null else 0.0

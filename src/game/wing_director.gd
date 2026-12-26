@@ -322,6 +322,11 @@ func retake_player(player: Combatant) -> Wing:
 	return wing
 
 
+## The wing the player left does not take him back.
+func forget_left_wing() -> void:
+	_left_wing = null
+
+
 ## Calls the player's wing `wing_name` from now on, and with it every flight of its squadron: callsigns and paint follow. Returns the
 ## callsigns that changed, old -> new.
 func rename_player_wing(wing_name: String) -> Dictionary:
@@ -335,8 +340,10 @@ func rename_player_wing(wing_name: String) -> Dictionary:
 	return renamed
 
 
-## Forwards to `WingFit.hull_refusal`.
+## Why `ship` may not fly in `wing`, or "": it is hostile to the wing's leader, or its hull does not fit (`WingFit.hull_refusal`).
 func hull_refusal(wing: Wing, ship: Combatant) -> String:
+	if wing != null and wing.leader != null and ship != null and Factions.is_hostile(wing.leader.faction, ship.faction):
+		return "it is hostile to its leader"
 	return WingFit.hull_refusal(wing, ship, pool, player_flies_alone)
 
 

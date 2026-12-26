@@ -106,6 +106,10 @@ var ship_docks: ShipDocks = null
 var station_commands: StationCommands = null
 var stopped_ships: StoppedShips = null
 var capital_orders: CapitalOrders = null
+## Whoever holds the radio panel and queue that every `CommsOrders` shares.
+var radio: CommsOrders = null
+## How the factions stand to the player himself.
+var standing: PlayerStanding = null
 var own_ship: OwnShipOrders = null
 var welder: TenderWelder = null
 var tours: TourDirector = null
@@ -209,8 +213,12 @@ func launch_arm(usual: String) -> String:
 
 
 ## Free flight's start for the hull flying: a Starfury or a Thunderbolt launches from a Cobra bay, any other hull that fits
-## the main docking bay launches out of it, and a bigger one starts off the docking sphere. "" or why not.
+## the main docking bay launches out of it, and a bigger one starts off the docking sphere. With Babylon 5 hostile to him, far out of
+## its reach. "" or why not.
 func start_with_hull_launch() -> String:
+	if standing != null and standing.station_hostile():
+		standing.place_away()  # Babylon 5 would fire on him in its bay
+		return ""
 	var why: String = ""
 	match DockingBayFit.launch_of(player_hull):
 		DockingBayFit.Launch.COBRA_BAY:

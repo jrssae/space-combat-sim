@@ -35,6 +35,8 @@ static func options(hull_type: StringName) -> Dictionary:
 
 ## Whether a hull with these options takes a craft flying for `craft_faction` at a ship of `ship_faction`.
 static func accepts(opts: Dictionary, craft_faction: StringName, ship_faction: StringName) -> bool:
+	if craft_faction == Factions.table().side_apart() and Factions.is_hostile(craft_faction, ship_faction):
+		return false  # the player, once this side has turned on him
 	match String(opts.get("accepts", ACCEPTS_ANY)):
 		ACCEPTS_ALLIED:
 			return Factions.relation(craft_faction, ship_faction) == Factions.Relation.FRIENDLY

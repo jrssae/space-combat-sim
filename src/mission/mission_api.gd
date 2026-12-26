@@ -299,6 +299,15 @@ func set_capital_orders(faction: StringName, takes: bool) -> void:
 	journal.append("set_capital_orders %s %s" % [faction, "on" if takes else "off"])
 
 
+## Whether the player's hits on ships that are not his enemies count against him, as in free flight: warnings, then their side hostile to
+## him (`PlayerStanding`). Off in a mission until it asks.
+func set_player_standing(counts: bool) -> void:
+	if has_ended():
+		return
+	player_standing = counts
+	journal.append("set_player_standing %s" % ("on" if counts else "off"))
+
+
 ## Holds or frees the player's controls: while held, `Main` zeroes their flight and combat commands and the ship flies on.
 func lock_controls(on: bool) -> void:
 	if has_ended():

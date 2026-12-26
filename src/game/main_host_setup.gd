@@ -51,6 +51,11 @@ func build_station_hosts(scenario: Dictionary) -> void:
 	capital_orders.services = services
 	capital_orders.rule.per_faction.assign(scenario.get("capital_orders", {}))
 	root.add_child(capital_orders)
+	services.standing = PlayerStanding.new()
+	services.standing.services = services
+	services.standing.on = ShipSwapHost.offered_in(StringName(scenario.get("scenario_id", "")),
+			not (scenario.get("mission", {}) as Dictionary).is_empty())
+	root.add_child(services.standing)
 	services.own_ship = OwnShipOrders.new()
 	services.own_ship.services = services
 	root.add_child(services.own_ship)

@@ -254,6 +254,8 @@ func build_hud_input() -> HudInput:
 	input.minefields = MineMarks.gather(ship.global_position, combatant.faction)
 	_feed_tools(input)
 	input.status_line = status_line
+	if status_line.is_empty() and services.standing != null:
+		input.status_line = services.standing.hud_line()
 	var cargo_bay: CargoBayHost = services.cargo_bay
 	if not cargo_bay.visit_line().is_empty():
 		input.status_line = cargo_bay.visit_line()  # a cargo visit's stage and the pods' time left, above the abort's prompt
