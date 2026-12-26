@@ -350,7 +350,7 @@ func test_a_far_capitals_rounds_are_shot_down_by_its_targets_interceptors() -> v
 		await _world(0, 0)
 		_use_schedule(schedule)
 		var cap: CapitalShip = w.cruiser(Factions.EARTH_ALLIANCE, "CRUISER", Vector3(0.0, 0.0, -20000.0))
-		var guard: CapitalShip = w.cruiser(Factions.RAIDERS, "GUARD", Vector3(0.0, 400.0, -23000.0), Vector3.ZERO, &"ea_omega")
+		var guard: CapitalShip = w.cruiser(Factions.RAIDERS, "GUARD", Vector3(3000.0, 400.0, -21000.0), Vector3.ZERO, &"ea_omega")  # broadside: its interceptors look to its sides
 		cap.damageable.invulnerable = true
 		guard.damageable.invulnerable = true
 		await _ticks(10)
