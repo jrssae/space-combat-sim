@@ -266,6 +266,7 @@ func test_a_shadow_ship_that_loses_a_section_drifts_and_holds_its_fire_for_eight
 	assert_eq(_recovery().shock_left_s(near), 8.0)
 	assert_false(other.in_shock, "only the Shadows'")
 	assert_gt(_armed(other), 0)
+	CapitalGuns.of(main.world).hold(other, true)  # a missile that hits would push the one that drifts
 	await _ticks(2)
 	var before: Dictionary = {}
 	for cap: CapitalShip in caps:

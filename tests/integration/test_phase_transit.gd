@@ -100,6 +100,7 @@ func test_a_beaten_one_gets_away_first_and_then_fades_with_no_jump_point() -> vo
 	var enemy: CapitalShip = _enemy(Vector3(0.0, 0.0, -10000.0), true)
 	if cap == null or enemy == null:
 		return
+	enemy.set_course(-enemy.global_basis.z, main.world.rest_velocity())  # it stands and fires: one that hunts the crab is faster
 	var left_by: Array[StringName] = []
 	CapitalBrains.of(main.world).withdrew.connect(func(_ship: CapitalShip, via: StringName) -> void: left_by.append(via))
 	await _fly(4.0)
