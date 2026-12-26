@@ -14,7 +14,7 @@ is kept between flights.
 | M29 System generator | a simple version of every system on the map, with things worth finding |
 | M30 Career and star map | the pilot's career in free flight, unlocks, the star map, what a lost trip costs, the sandbox |
 | M31 Earth base | the asteroid base as a place to launch from |
-| M32 Living space | maydays, encounters, raiders and patrols that react, standing, the wing and fleet AI of M13.5 (T04, T05) |
+| M32 Living space | maydays, encounters, raiders that steal (below) and patrols that react, standing, the wing and fleet AI of M13.5 (T04, T05) |
 | M33 Deep hyperspace | creatures, finding the way back, the player's own jump points |
 | M34, M35, M50, M65, M95 to M101 | one star system each, made by hand (Vorlon and Shadow space together) |
 
@@ -27,6 +27,12 @@ is kept between flights.
 28-40   the far side: enemy space, raider space, or an empty place that is simply beautiful
 40-45   home, or on, with something new on the map
 ```
+
+## Raiders steal
+
+The maintainer, 2026-12-26: the raiders' "goal is to **steal, not to destroy**". M10-T237 makes them shoot out a ship's guns and engines and then hold their fire. A later task lets them take something:
+the cargo, or the ship itself, brought to their carrier, while the player can still stop them on the way. It is planned with M32, or earlier with the first mission that needs it (M25, "Left Behind", in which a
+liner is taken to the raiders' carrier).
 
 ## The star map
 
