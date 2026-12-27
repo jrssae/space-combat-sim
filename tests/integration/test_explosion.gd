@@ -62,6 +62,20 @@ func test_the_shader_gets_its_age_per_instance() -> void:
 	assert_eq(float(material.get_shader_parameter(&"duration")), ExplosionPool.FIREBALL_S)
 
 
+func test_a_colored_flame_lights_far_in_its_color_and_its_slot_forgets_it() -> void:
+	var burning: int = pool.spawn(RADIUS, Vector3.ZERO, Vector3.ZERO, false, 0, Vector3.ZERO, ExplosionPool.Look.FIRE, Color(1.0, 0.4, 0.6))
+	var light: LightEmitter = pool.emitter_of(burning)
+	assert_gt(light.color.r, light.color.b, "its color, paler")
+	assert_gt(light.color.b, light.color.g)
+	assert_gt(light.omni_range, 4.0 * RADIUS)
+	pool.advance(ExplosionPool.FIREBALL_S + 0.1)
+	for i: int in ExplosionPool.CAPACITY:
+		pool.spawn(RADIUS, Vector3.ZERO, Vector3.ZERO)
+	assert_eq(light.color, ExplosionPool.LIGHT_COLOR, "the next blast in the slot has a blast's light")
+	assert_eq(light.attenuation, 1.0)
+	assert_almost_eq(light.omni_range, 4.0 * RADIUS, 1e-6)
+
+
 func test_it_drifts_with_the_ships_velocity() -> void:
 	var moved: int = pool.spawn(RADIUS, Vector3(10.0, 0.0, -20.0), Vector3(5.0, 0.0, 0.0))
 	pool.step(0.5)

@@ -148,19 +148,19 @@ static func _scaling_hull(type_id: StringName, faction: StringName) -> String:
 
 
 ## `row`, a capital's blast from section `kind`, with its fireball: a reactor's by the hull's longest side, any other section's by its own
-## box (never under the row's), none larger than the station's. `hull_size` and `section_size` are full extents, m; its strength is full as far as the section's skin.
-static func sized_for(row: BlastSpec, kind: String, hull_size: Vector3, section_size: Vector3) -> BlastSpec:
+## box (never under the row's; with `per_box`, a death's own number, by that alone), none larger than the station's. `hull_size` and `section_size` are full extents, m; its strength is full as far as the section's skin.
+static func sized_for(row: BlastSpec, kind: String, hull_size: Vector3, section_size: Vector3, per_box: float = 0.0) -> BlastSpec:
 	if row == null:
 		return null
-	var fireball: float = maxf(row.fireball_m, section_fireball_m(section_size))
+	var fireball: float = maxf(row.fireball_m if per_box <= 0.0 else 0.0, section_fireball_m(section_size, per_box))
 	if kind != STRUCTURE and (kind == DEFAULT_KIND or not KINDS.has(kind)):
 		fireball = hull_fireball_m(hull_size)
 	return row.sized(minf(fireball, station_death().fireball_m), (section_size.x + section_size.y + section_size.z) / 6.0)
 
 
-## The fireball of a section that only comes apart, by its box of `section_size`, m.
-static func section_fireball_m(section_size: Vector3) -> float:
-	return minf(fireball_rule("per_box", 0.0) * 0.5 * section_size.length(), station_death().fireball_m)
+## The fireball of a section that only comes apart, by its box of `section_size`, m; `per_box` stands in for the table's number.
+static func section_fireball_m(section_size: Vector3, per_box: float = 0.0) -> float:
+	return minf((per_box if per_box > 0.0 else fireball_rule("per_box", 0.0)) * 0.5 * section_size.length(), station_death().fireball_m)
 
 
 ## The last fireball of a hull of `hull_size` (full extents), m: half its longest side, and never larger than the station's.

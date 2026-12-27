@@ -21,15 +21,19 @@ var mesh_instance: MeshInstance3D = null
 ## Its box (the section's, in the chunk's frame): where its fires burn.
 var box := AABB()
 
+var _pictures: Array[MeshInstance3D] = []  # its own mesh and the pieces of the hull that ride in it
+var _powered: bool = false
 var _held: bool = true
 # Seconds until it is gone (INF: it stays as wreckage).
 var _gone_in: float = INF
 var _pull := HeldPull.new()
 
 
-## A held chunk of section `p_section`, as `part` has it, drawn with the ship's skin variant and on its collision layers.
-static func create(p_section: String, part: CapitalWreckPart, skin_variant: float, layer: int, mask: int) -> CapitalChunk:
+## A held chunk of section `p_section`, as `part` has it, drawn with the ship's skin variant and on its collision layers. A `powered`
+## one keeps its lights until its fire puts them out (`burn`).
+static func create(p_section: String, part: CapitalWreckPart, skin_variant: float, layer: int, mask: int, powered: bool = false) -> CapitalChunk:
 	var chunk := CapitalChunk.new()
+	chunk._powered = powered
 	chunk.name = "Chunk_%s" % p_section.to_pascal_case().validate_node_name()
 	chunk.section = p_section
 	chunk.mass = maxf(part.mass_kg, 1000.0)
@@ -64,7 +68,9 @@ func _add_picture(mesh: Mesh, at: Transform3D) -> MeshInstance3D:
 	node.mesh = mesh
 	node.transform = at
 	add_child(node)
-	LightsOut.kill(node)  # nothing powers its windows, lamps, or drive any more
+	_pictures.append(node)
+	if not _powered:
+		LightsOut.kill(node)  # nothing powers its windows, lamps, or drive any more
 	return node
 
 
@@ -92,6 +98,16 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 	elif not _held:
 		linear_velocity = _pull.kick(self, linear_velocity, delta)
+
+
+## `fire` as it burns in it `age_s` into the death: its holes and its failing lights (`HullBurn`). Loose, or with the lights gone, nothing
+## powers anything in it any more.
+func burn(fire: BreakupFire, age_s: float) -> void:
+	for node: MeshInstance3D in _pictures:
+		HullBurn.burn(node, fire.eaten(section, age_s), fire.lights_level(age_s), fire.rim, fire.spreads(section))
+		if _powered and (not _held or fire.lights_level(age_s) <= 0.0):
+			LightsOut.kill(node)
+	_powered = _powered and _held and fire.lights_level(age_s) > 0.0
 
 
 ## The boxes round its collision shapes, in its own frame: what the pilots keep off.

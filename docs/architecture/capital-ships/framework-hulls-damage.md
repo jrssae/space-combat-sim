@@ -371,6 +371,10 @@ A `CapitalShip`'s death is a plan played over seconds, not one blast.
   for the ancients (`chunk_pieces.torn_metal`), which leave no wreckage. The bake does both; `python3 -m tools.procgen pieces <hull>... | all`
   closes built hulls again, but a new deal (`TEARS`, `SHELLS`) needs a build. `test_chunk_walls.py` checks every built hull.
 - **Cost.** 2 to 3 ms a death, a wreck's tick a few microseconds; nine capitals dying at once among 24 fighters 38 to 44 ms.
+- **Fire that eats through (special deaths only).** A hull with a row in `breakup.burns` burns before it comes apart (`BreakupFire`; only
+  Earthforce One): holes with glowing rims open in each section at its own time and go on growing in the loose chunk. The row's order stands in place of the rule's. It also gives the
+  fire's color, the flames, the sprays, when the lights fail, and smaller fireballs (its last is any ship's). `HullBurn` swaps a chunk's paint and torn
+  metal for their burning twins the first time it burns. Every spray goes through `DestructionDirector.draw_spray`.
 - **Console.** `wrecks [list|clear]`, provider `breakups` (`info.md`).
 - **Tests.** `tests/unit/test_capital_breakup_plan.gd` (the plan), `tests/integration/test_capital_breakup.gd` (played), `test_breakup_threads.gd` (1 vs 6 threads), `test_blast_landing_parity.gd` (a slow frame changes nothing).
 - **Test pacing.** A test that awaits physics frames one by one holds `physics_max_steps_per_frame` at 1, or two ticks may pass between. The capital guns' and interceptors' seeded spread is hashed on sim-time ticks

@@ -111,6 +111,8 @@ func play(b: CapitalBreakup, delta: float) -> void:
 					chunk.vanish_in(float(CapitalData.table("breakup").get("vanish_s", 0.0)))
 	for i: int in due:
 		_let_go(b, i)
+	if b.fire != null:
+		_burn(b, bodies)
 	for fire: Array in b.fires_due():
 		_fire(b, int(fire[0]), fire[1] as Vector3, bodies)
 	if b.finished():
@@ -182,7 +184,7 @@ func _let_go(b: CapitalBreakup, index: int) -> void:
 	var velocity: Vector3 = b.wreck.point_velocity(b.wreck.offset_of(index))
 	if director != null and is_instance_valid(director):
 		director.draw_explosion(b.drawn_radius(index, spec), at, velocity, spec.energy_j() if spec != null else 0.0, true,
-				b.way_out(index), b.look)
+				b.way_out(index), b.look, b.flame())
 	if spec == null:
 		return
 	if b.blasts == 0:
@@ -194,6 +196,23 @@ func _let_go(b: CapitalBreakup, index: int) -> void:
 	BlastResolver.set_off(spec, at, b.faction)
 
 
+# The fire of a death that has one, as far as it is now: the holes in the sections, the flames round them, the sprays of bits.
+func _burn(b: CapitalBreakup, bodies: Array) -> void:
+	for chunk: Variant in bodies:
+		if is_instance_valid(chunk):
+			(chunk as CapitalChunk).burn(b.fire, b.wreck.age_s)
+	var flames: Array[Dictionary] = b.fire.flames_due(b.wreck.age_s)
+	var sprays: Array[Dictionary] = b.fire.sprays_due(b.wreck.age_s)
+	if director == null or not is_instance_valid(director) or bodies.is_empty():
+		return
+	for f: Dictionary in flames:
+		if director.draw_explosion(f["radius_m"], b.wreck.pose() * (f["at"] as Vector3), b.wreck.point_velocity(f["at"]), 0.0, false, Vector3.ZERO,
+				ExplosionPool.Look.FIRE, b.fire.flame):
+			fires += 1
+	for s: Dictionary in sprays:
+		director.draw_spray(b.wreck.pose() * (s["at"] as Vector3), b.wreck.basis * (s["way"] as Vector3), b.wreck.point_velocity(s["at"]))
+
+
 # A fire on chunk `index` at `local` (its frame): drawn only, where its body is (or its place on the wreck).
 func _fire(b: CapitalBreakup, index: int, local: Vector3, bodies: Array) -> void:
 	if director == null or not is_instance_valid(director):
@@ -203,7 +222,7 @@ func _fire(b: CapitalBreakup, index: int, local: Vector3, bodies: Array) -> void
 		return  # a wreck with no bodies (in the tier, or freed) burns unseen
 	var at: Vector3 = chunk.global_transform * local
 	var velocity: Vector3 = chunk.linear_velocity + chunk.angular_velocity.cross(at - chunk.global_position)
-	if director.draw_explosion(float(b.numbers.get("fire_radius_m", 0.0)), at, velocity, 0.0, false, Vector3.ZERO, ExplosionPool.Look.FIRE):
+	if director.draw_explosion(float(b.numbers.get("fire_radius_m", 0.0)), at, velocity, 0.0, false, Vector3.ZERO, ExplosionPool.Look.FIRE, b.flame()):
 		fires += 1
 
 
@@ -217,7 +236,7 @@ func _build(b: CapitalBreakup) -> Array:
 		if part == null:
 			out.append(null)
 			continue
-		var chunk: CapitalChunk = CapitalChunk.create(b.names[part.section], part, b.skin_variant, layer, mask)
+		var chunk: CapitalChunk = CapitalChunk.create(b.names[part.section], part, b.skin_variant, layer, mask, b.fire != null)
 		chunk.ship_name = b.label
 		chunk.transform = b.held_at(part)
 		add_child(chunk)

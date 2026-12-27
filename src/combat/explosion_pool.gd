@@ -33,6 +33,12 @@ const CAPACITY: int = 64
 const LIGHT_S: float = 0.25
 const LIGHT_PEAK_ENERGY: float = 8.0
 const LIGHT_RANGE_PER_RADIUS: float = 4.0
+## A colored fire's flames follow fast on one another and light a whole hull: a far reach, fading only toward its end.
+const FLAME_LIGHT_RANGE_PER_RADIUS: float = 14.0
+const FLAME_LIGHT_ATTENUATION: float = 0.0
+const FLAME_LIGHT_SHARE: float = 0.28
+## How far its light is from its flames' color to white.
+const FLAME_LIGHT_PALE: float = 0.4
 const LIGHT_COLOR := Color(1.0, 0.78, 0.5)
 const FLASH_S: float = 0.15
 const FIREBALL_S: float = 1.5
@@ -66,6 +72,7 @@ var _velocities := PackedVector3Array()
 var _radii := PackedFloat32Array()
 var _ages := PackedFloat32Array()
 var _seeds := PackedFloat32Array()
+var _flames := PackedColorArray()
 var _emitters: Array[LightEmitter] = []
 var _lit := PackedByteArray()
 var _pulls: Array[HeldPull] = []
@@ -128,6 +135,7 @@ func _init() -> void:
 	_radii.resize(CAPACITY)
 	_ages.resize(CAPACITY)
 	_seeds.resize(CAPACITY)
+	_flames.resize(CAPACITY)
 	_lit.resize(CAPACITY)
 	for i: int in CAPACITY:
 		var emitter := LightEmitter.new("explosion", LightEmitter.PRIORITY_EXPLOSION, LIGHT_COLOR, 0.0, 1.0)
@@ -191,9 +199,10 @@ func step(delta: float) -> void:
 
 ## Starts an explosion of `radius_m` at `at` (World-local) drifting at `velocity`; `reduced` for the far effect (no light, the
 ## gas shell only), `tag` for the caller to count its own (mines). `away` is the way out of the hull it goes off at, which a
-## cutscene's spray takes; zero in open space, where it goes every way. `look` is how much it throws. Returns its slot.
+## cutscene's spray takes; zero in open space, where it goes every way. `look` is how much it throws. `flame` is
+## the color it burns in, light and all, with none of the pool's bits; white is a blast's own fire. Returns its slot.
 func spawn(radius_m: float, velocity: Vector3, at: Vector3, reduced: bool = false, tag: int = 0, away: Vector3 = Vector3.ZERO,
-		look: Look = Look.BATTLE) -> int:
+		look: Look = Look.BATTLE, flame: Color = Color.WHITE) -> int:
 	var slot: int = _free_slot()
 	if _alive[slot] != 0:
 		stolen += 1
@@ -209,16 +218,19 @@ func spawn(radius_m: float, velocity: Vector3, at: Vector3, reduced: bool = fals
 	_radii[slot] = maxf(radius_m, MIN_RADIUS_M)
 	_ages[slot] = 0.0
 	_seeds[slot] = fposmod(float(started) * 0.618034, 1.0)
+	_flames[slot] = flame
 	_pulls[slot].reset()
 	started += 1
 	var emitter: LightEmitter = _emitters[slot]
-	emitter.omni_range = LIGHT_RANGE_PER_RADIUS * _radii[slot]
+	emitter.omni_range = (LIGHT_RANGE_PER_RADIUS if flame == Color.WHITE else FLAME_LIGHT_RANGE_PER_RADIUS) * _radii[slot]
+	emitter.attenuation = 1.0 if flame == Color.WHITE else FLAME_LIGHT_ATTENUATION
 	emitter.energy = 0.0
+	emitter.color = LIGHT_COLOR if flame == Color.WHITE else flame.lerp(Color.WHITE, FLAME_LIGHT_PALE)
 	emitter.position = _global(at)
 	if not reduced and _light_rig() != null:
 		_rig.add_emitter(emitter)
 		_lit[slot] = 1
-	if fx != null and is_instance_valid(fx):
+	if fx != null and is_instance_valid(fx) and flame == Color.WHITE:
 		var start: Vector3 = _global(at)
 		var share: float = FxSpecs.spray_share(_radii[slot])
 		if not reduced and look == Look.BATTLE:
@@ -260,18 +272,18 @@ func advance(delta: float) -> void:
 		var at: Vector3 = _positions[i] - _velocities[i] * behind_s
 		if _lit[i] != 0:
 			var emitter: LightEmitter = _emitters[i]
-			emitter.energy = light_energy(age)
+			emitter.energy = light_energy(age) * (1.0 if _flames[i] == Color.WHITE else FLAME_LIGHT_SHARE)
 			emitter.position = _global(at)
 			if age >= LIGHT_S:
 				_put_out(i)  # the light is over; the rest is meshes
-		_write(_fire_buffer, fires, at, fireball_radius(_radii[i], age), age, _seeds[i])
+		_write(_fire_buffer, fires, at, fireball_radius(_radii[i], age), age, _seeds[i], _flames[i])
 		fires += 1
-		if _looks[i] == Look.BATTLE and _reduced[i] == 0:
-			_write(_glow_buffer, glows_drawn, at, _radii[i] * 2.0 * GLOW_REACH * glow_size(age), glow_strength(age), 0.0)
+		if _looks[i] == Look.BATTLE and _reduced[i] == 0 and _flames[i] == Color.WHITE:
+			_write(_glow_buffer, glows_drawn, at, _radii[i] * 2.0 * GLOW_REACH * glow_size(age), glow_strength(age), 0.0, Color.WHITE)
 			glows_drawn += 1
 		if age < FLASH_S:
 			var t: float = age / FLASH_S
-			_write(_flash_buffer, flashes_drawn, at, _radii[i] * lerpf(1.6, 3.2, t), 1.0 - t, 0.0)
+			_write(_flash_buffer, flashes_drawn, at, _radii[i] * lerpf(1.6, 3.2, t), 1.0 - t, 0.0, _flames[i])
 			flashes_drawn += 1
 	_upload(fireballs, _fire_buffer, fires)
 	_upload(flashes, _flash_buffer, flashes_drawn)
@@ -423,8 +435,8 @@ func _batch(node_name: String, mesh: Mesh, material: Material) -> MultiMeshInsta
 	return node
 
 
-# One instance: a uniform scale `size` at `at`, custom data (a, b).
-static func _write(buffer: PackedFloat32Array, index: int, at: Vector3, size: float, a: float, b: float) -> void:
+# One instance: a uniform scale `size` at `at`, custom data (a, b) and how far its flame's green and blue fall short of its red.
+static func _write(buffer: PackedFloat32Array, index: int, at: Vector3, size: float, a: float, b: float, flame: Color) -> void:
 	var o: int = index * STRIDE
 	buffer[o] = size
 	buffer[o + 1] = 0.0
@@ -440,8 +452,8 @@ static func _write(buffer: PackedFloat32Array, index: int, at: Vector3, size: fl
 	buffer[o + 11] = at.z
 	buffer[o + 12] = a
 	buffer[o + 13] = b
-	buffer[o + 14] = 0.0
-	buffer[o + 15] = 0.0
+	buffer[o + 14] = 1.0 - flame.g
+	buffer[o + 15] = 1.0 - flame.b
 
 
 static func _upload(node: MultiMeshInstance3D, buffer: PackedFloat32Array, count: int) -> void:

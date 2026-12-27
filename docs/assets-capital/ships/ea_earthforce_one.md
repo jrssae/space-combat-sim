@@ -10,6 +10,7 @@ only, no fighters of her own. Nothing on her turns, and her red lights burn stea
 | Saucer, discs, columns, wings, forward body | `tools/procgen/parts/ea_earthforce_one.py` |
 | Seal, wedges, strips, wing cells, lights | `tools/procgen/parts/ea_earthforce_one_marks.py`; the seal's picture in `tools/procgen/core/hull_decals.py` |
 | Colors | `tools/procgen/styles/ea_earthforce_one.py` |
+| Its death's fire | `breakup.burns` in `data/capitals/capitals.json`, `src/capital/breakup_fire.gd`, `src/rendering/hull_burn.gd` |
 | Tests | `tools/procgen/tests/test_ea_earthforce_one.py`, `tests/integration/test_ea_earthforce_one.gd` |
 
 ## Reference
@@ -35,3 +36,9 @@ only, no fighters of her own. Nothing on her turns, and her red lights burn stea
 
 Saucer 0.28 (reactor), back disc 0.1, forward body 0.1 (bridge), four columns 0.09 each (one engine each), four wings 0.04 each.
 About 57,800 triangles (class 60,000), one 4,096 px atlas, 53 MB of textures (13 MB the low set). A build takes about 200 s and 5 GB.
+
+## Death
+
+About ten seconds, wherever the killing hit lands: pink-white fire at the columns' aft end, holes through columns and wings from the roots outward while
+the fire runs forward between the columns and her windows go dark (3 to 6 s), the columns gone, bits sprayed from the saucer's back edge and a fire
+through the hub (6 to 8 s), the wings, the forward body, and last the saucer with the reactor (9.4 s). `kill target` in the console starts it.

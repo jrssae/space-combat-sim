@@ -6,9 +6,12 @@ render_mode unshaded, blend_add, depth_draw_never, cull_back;
 // its age in seconds (r), which drives everything, and a noise seed (g), so neighbours do not boil alike; the scale is the pool's.
 // A capital's fireball is hundreds of metres wide and seen from close by: past `detail_from_m` it gains smaller flames and a ragged
 // rim, so it shows no clean edge and no bare patches. A smaller one is drawn without them.
+// A fire of another color says how far its green (b) and blue (a) fall short of its red: it burns from that color to white, not down the
+// blackbody ramp.
 
 uniform float duration = 1.5;
 uniform float intensity = 3.0;
+uniform float colored_intensity = 1.5;
 uniform float noise_scale = 2.6;
 uniform float detail_from_m = 250.0;
 uniform float detail_full_m = 500.0;
@@ -16,6 +19,7 @@ uniform float detail_full_m = 500.0;
 varying vec3 v_obj;
 varying float age;
 varying flat float detail;
+varying flat vec3 flame;
 
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
@@ -51,10 +55,16 @@ vec3 blackbody_ramp(float heat) {
 	return mix(c, blue_white, smoothstep(0.85, 1.0, heat));
 }
 
+vec3 colored_ramp(float heat, vec3 color) {
+	vec3 c = color * color * smoothstep(0.05, 0.6, heat);
+	return mix(c, mix(color, vec3(1.0), 0.75), smoothstep(0.55, 0.95, heat));
+}
+
 void vertex() {
 	v_obj = VERTEX + vec3(INSTANCE_CUSTOM.g * 17.0);
 	age = INSTANCE_CUSTOM.r;
 	detail = smoothstep(detail_from_m, detail_full_m, length(MODEL_MATRIX[0].xyz));
+	flame = vec3(1.0, 1.0 - INSTANCE_CUSTOM.b, 1.0 - INSTANCE_CUSTOM.a);
 }
 
 void fragment() {
@@ -79,6 +89,12 @@ void fragment() {
 	float fade = 1.0 - smoothstep(0.55, 1.0, life);
 	float cloud = smoothstep(0.18, 0.7, n + 0.35 * (1.0 - life)); // patchy: gaps where the noise is low
 	float alpha = clamp(edge * fade * cloud * 1.3, 0.0, 1.0);
-	ALBEDO = blackbody_ramp(heat) * intensity * (0.4 + heat);
-	ALPHA = alpha;
+	if (flame.g + flame.b < 1.999) {  // torn wisps rather than a ball: they lie thick on one another
+		float wisp = 0.5 * vnoise(p * 1.7 - vec3(0.0, age * 1.9, 0.0)) + 0.32 * vnoise(p * 4.1 + age) + 0.18 * vnoise(p * 9.3 - age * 2.0);
+		ALBEDO = colored_ramp(heat, flame) * colored_intensity * (0.3 + heat);
+		ALPHA = smoothstep(0.32, 0.85, wisp + 0.8 * facing - 0.5 - 0.3 * life) * fade;
+	} else {
+		ALBEDO = blackbody_ramp(heat) * intensity * (0.4 + heat);
+		ALPHA = alpha;
+	}
 }

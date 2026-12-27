@@ -153,6 +153,14 @@ func deal_kicks_outward(distances: Array) -> void:
 	kick_mps = dealt
 
 
+## Sets each chunk's time to leave to `times` (a death whose order is told, `BreakupFire`), and the order to theirs.
+func retime(times: PackedFloat64Array) -> void:
+	release_s = times.duplicate()
+	var sorted: Array = Array(order)
+	sorted.sort_custom(func(a: int, b: int) -> bool: return times[a] < times[b] if times[a] != times[b] else a < b)
+	order = PackedInt32Array(sorted)
+
+
 ## When the last chunk leaves, s.
 func span_s() -> float:
 	var out: float = 0.0

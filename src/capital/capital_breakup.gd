@@ -30,6 +30,8 @@ var look: ExplosionPool.Look = ExplosionPool.Look.BATTLE
 var hull_size: Vector3 = Vector3.ZERO
 ## Its class's `breakup` row.
 var numbers: Dictionary = {}
+## The fire that eats through its sections before they go (`breakup.burns`); null for a hull that only comes apart.
+var fire: BreakupFire = null
 ## The first blast (the death's own): set off at once, it goes on the killing hit's event.
 var first_spec: BlastSpec = null
 var first_at: Vector3 = Vector3.ZERO
@@ -58,6 +60,10 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 	var cls: StringName = BlastTable.capital_class(ship.type_id, ship.capital_class, ship.faction)
 	var classes: Dictionary = CapitalData.table("breakup").get("classes", {})
 	b.numbers = classes.get(String(cls), classes.get(String(BlastTable.DEFAULT_CLASS), {}))
+	var seed_value: int = hash([b.label, String(b.type_id)])
+	b.fire = BreakupFire.of(ship.type_id, seed_value)
+	if b.fire != null:
+		b.numbers = b.numbers.merged(b.fire.numbers, true)
 	b.leaves_pieces = CapitalData.leaves_pieces(ship.type_id)
 	b.look = look_of(ship)
 	b.hull_size = 2.0 * ship.half_extents()
@@ -134,12 +140,14 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 		if not on.is_empty():
 			on[clampi(rider[2], 0, on.size() - 1)].carry(rider[0])
 			b.carried_by[(rider[0] as CapitalWreckPart).section] = on[0].section
-	var seed_value: int = hash([b.label, String(b.type_id)])
 	b._rng.seed = seed_value
 	var first: int = b._first(ship, info, xform)
 	if b.carried_by[first] >= 0:
 		first = b.carried_by[first]
 	b.plan = BreakupPlan.for_sections(centres, b.kinds, first, spent, b.numbers, seed_value)
+	var times: PackedFloat64Array = b.fire.times(b.names) if b.fire != null else PackedFloat64Array()
+	if not times.is_empty():
+		b.plan.retime(times)
 	for i: int in b.names.size():
 		if b.carried_by[i] >= 0:
 			b.plan.blast_kind[i] = ""
@@ -185,7 +193,7 @@ func blast_of(index: int) -> BlastSpec:
 	var kind: String = plan.blast_kind[index]
 	if kind == "":
 		return null
-	return BlastTable.sized_for(BlastTable.capital_section(type_id, capital_class, faction, kind), kind, hull_size, boxes[index].size)
+	return BlastTable.sized_for(BlastTable.capital_section(type_id, capital_class, faction, kind), kind, hull_size, boxes[index].size, _per_box())
 
 
 ## Where section `index`'s blast goes off now: its box's centre on its chunk's place in the wreck (World-local).
@@ -208,7 +216,13 @@ func way_out(index: int) -> Vector3:
 
 ## What section `index`'s explosion is drawn with (`BlastSpec.drawn_radius_m`): its blast's own, or its part's size with no blast.
 func drawn_radius(index: int, spec: BlastSpec) -> float:
-	return spec.drawn_radius_m() if spec != null else BlastTable.section_fireball_m(boxes[index].size) / ExplosionPool.FIREBALL_FINAL_SCALE
+	return spec.drawn_radius_m() if spec != null else BlastTable.section_fireball_m(boxes[index].size, _per_box()) / ExplosionPool.FIREBALL_FINAL_SCALE
+
+
+# How large its sections' fireballs are by their boxes: its fire's own number, which lets the holes show, else 0 for the table's.
+func _per_box() -> float:
+	return float(numbers.get("fireball_per_box", 0.0))
+
 
 
 ## Section `index` is loose: its fires start now and burn for its plan's `fire_s`.
@@ -218,6 +232,16 @@ func light_fires(index: int) -> void:
 		return
 	fire_next[index] = wreck.age_s + _fire_gap()
 	fire_end[index] = wreck.age_s + burn
+
+
+## How far the fire has eaten through section `index` by now, 0 to 1: nothing for a hull with no `fire`.
+func burnt(index: int) -> float:
+	return fire.eaten(names[index], wreck.age_s) if fire != null else 0.0
+
+
+## The color of its flames: a fire's own, else a blast's (white).
+func flame() -> Color:
+	return fire.flame if fire != null else Color.WHITE
 
 
 ## The fires due by now: indices of `parts`, each with a point in that part's frame; the next ones are drawn from the seed.
@@ -238,7 +262,7 @@ func fires_due() -> Array:
 
 ## Whether nothing is left to play: every section gone and every fire out.
 func finished() -> bool:
-	if not wreck.finished():
+	if not wreck.finished() or (fire != null and not fire.finished(wreck.age_s)):
 		return false
 	for t: float in fire_next:
 		if t < INF:
