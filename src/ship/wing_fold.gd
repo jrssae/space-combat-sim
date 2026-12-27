@@ -6,7 +6,8 @@ extends RefCounted
 ##
 ## A wing turns about its root joint (its chunk's `joint`) round the hull's length (+Z), its tip going up: the starboard wing
 ## (+X) by +angle, the port wing by -angle. A craft whose moving pieces are others (the Vorlon fighter's petals) names each of them in
-## its fold's `parts`, with the axis it turns round and by how much; `fight_s` keeps them closed that long after a shot or a hit.
+## its fold's `parts`, with the axis it turns round and by how much, or how far it slides (the survey shuttle's poles); `fight_s` keeps
+## them closed that long after a shot or a hit.
 
 const DATA_PATH: String = "res://data/ships/wing_folds.json"
 ## The chunks that are wings.
@@ -46,11 +47,13 @@ static func has_parts(chunks: Array, fold: Dictionary) -> bool:
 	return found.size() == (fold["parts"] as Dictionary).size()
 
 
-## How a moving chunk of `fold` and everything on it is turned about its joint with the fold `amount` done.
+## How a moving chunk of `fold` and everything on it is turned about its joint, or slid along its `slide` (m), with the fold `amount` done.
 static func part_turn(chunk: Dictionary, amount: float, fold: Dictionary) -> Transform3D:
 	if not fold.has("parts"):
 		return wing_turn(chunk, amount, float(fold.get("fold_deg", 0.0)))
 	var part: Dictionary = (fold["parts"] as Dictionary)[str(chunk.get("name", ""))]
+	if part.has("slide"):
+		return Transform3D(Basis.IDENTITY, JsonFile.vec3(part["slide"]) * clampf(amount, 0.0, 1.0))
 	var joint: Vector3 = JsonFile.vec3(chunk.get("joint"))
 	var turn := Basis(JsonFile.vec3(part.get("axis")).normalized(), deg_to_rad(float(part.get("deg", 0.0))) * clampf(amount, 0.0, 1.0))
 	return Transform3D(turn, joint - turn * joint)
