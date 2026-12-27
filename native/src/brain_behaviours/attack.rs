@@ -5,6 +5,7 @@ use godot::builtin::Vector3;
 
 use crate::brain_maths::{self, FlightCmd, Pcg, Temperament, hash_seed};
 use crate::relations;
+use crate::rows::Rows;
 use crate::station_target::is_station;
 use crate::surface;
 use crate::v3::{
@@ -464,21 +465,23 @@ impl AttackState {
 
     // Where a run on big hull `t` aims and the row that point rides on: the mount it aimed at last while that
     // still works (once the hull's guns hit the ship, the nearest that has it as its target), else the nearest
-    // working mount on a hostile hull (the weapon systems first), else the hull's nearest
+    // working mount of that hull and its turning sections (the weapon systems first), else the hull's nearest
     // skin. Equal distances go to the lower slot.
     fn hull_aim(&mut self, tick: &Tick, t: usize) -> (Vector3, usize) {
         let from = tick.p.position;
+        let hull = whole_hull(tick.rows, t);
+        let ours = |sp: &&SubPoint| {
+            let j = sp.row as usize;
+            j < tick.rows.ids.len() && whole_hull(tick.rows, j) == hull && tick.relation(j) == relations::HOSTILE
+        };
         let mut best: Option<(f32, Vector3, usize, u32)> = None;
         let fires_on_us = |sp: &SubPoint| sp.target != 0 && sp.target == tick.rows.body_ids[tick.own_row];
         let hit = tick.p.last_attacker_id == self.target_id && tick.p.now_s - tick.p.last_hit_s <= HIT_BY_GUNS_S;
         let turns = hit
             && !self.aim_answers
-            && tick.points.iter().any(|sp| (sp.row as usize) < tick.rows.ids.len() && tick.relation(sp.row as usize) == relations::HOSTILE && fires_on_us(sp));
-        for sp in tick.points {
+            && tick.points.iter().filter(ours).any(fires_on_us);
+        for sp in tick.points.iter().filter(ours) {
             let j = sp.row as usize;
-            if j >= tick.rows.ids.len() || tick.relation(j) != relations::HOSTILE {
-                continue;
-            }
             if turns && !fires_on_us(sp) {
                 continue;
             }
@@ -628,6 +631,14 @@ fn raider_rank(tick: &Tick, j: usize) -> f64 {
         RAIDER_PREY
     } else {
         0.0
+    }
+}
+
+// The body of the hull row `j` belongs to: its own, or for a turning section the one it goes by.
+fn whole_hull(rows: &Rows, j: usize) -> i64 {
+    match rows.surface(j) {
+        Some(s) if s.named_by != 0 => s.named_by,
+        _ => rows.body_ids[j],
     }
 }
 

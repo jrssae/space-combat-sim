@@ -9,6 +9,7 @@ use godot::builtin::Vector3;
 
 use crate::relations::{FRIENDLY, HOSTILE, NEUTRAL};
 use crate::rows::Rows;
+use crate::station_target::is_station;
 use crate::surface;
 use crate::v3::{
     FORWARD, RIGHT, UP, add, clampf, cross, div_s, dot, length, length_squared, limit_length, maxf,
@@ -83,6 +84,11 @@ pub(super) fn stops_and_sides(ship: &Ship) -> (f64, f64, f64) {
     (maxf(ship.a_retro, 0.01), maxf(minf(ship.a_rcs_x, ship.a_rcs_y), 0.01), 0.5 * PI / turn_rate + URGENT_SETTLE_S)
 }
 
+/// A station no wider than this, m from its middle, is gone round by the way out from its middle.
+const COMPACT_M: f64 = 500.0;
+/// The share of the wish's speed that goes into that way out.
+const ROUND_SHARE: f64 = 0.5;
+
 /// How near a friendly ship a wingman keeps when nothing closes, m (twice a Starfury's keep-off).
 pub const KEEP_OFF_FRIEND_M: f64 = 50.0;
 // The most friends a wish is kept off at once, the nearest.
@@ -109,6 +115,11 @@ pub fn avoid_keeping_off(
     let mut walls: [(Vector3, f32, Vector3, f32); 6] = [(Vector3::ZERO, 0.0, Vector3::ZERO, 0.0); 6];
     let mut wall_count = 0;
     let mut hull_seen = false;
+    // A compact station's pieces: the dodges they ask for, and whether the wish leads into one of them. Then those dodges, one from each
+    // side of it, would hold the ship in front of it for good: it goes out from the station's middle instead.
+    let mut station_dodge = Vector3::ZERO;
+    let mut round: Option<usize> = None;
+    let mut beside_station = false;
     let (a_stop, a_side, urgent_s) = stops_and_sides(ship);
     let listed = contacts
         .iter()
@@ -119,6 +130,8 @@ pub fn avoid_keeping_off(
         let c_velocity = rows.moves_at(j);
         if let Some(surface) = rows.surface(j) {
             hull_seen = true;
+            let whole = rows.mover(j);
+            let compact = is_station(rows, whole) && rows.radii[whole] <= COMPACT_M;
             // A big hull: each of its volumes near enough to matter is a threat at its nearest point, so a
             // ship goes round the station's skin, not its 4 km bounding sphere, and keeps off a tunnel's walls.
             let reach = ship.radius + MARGIN_M;
@@ -140,9 +153,13 @@ pub fn avoid_keeping_off(
                     wall_count += 1;
                 }
             }
+            if compact {
+                beside_station |= nearest_skin.is_some_and(|(_, d)| d < reach);
+                round = round.or((ahead.1 > 0.0).then_some(whole));
+            }
             pull_out = pull_out || pull;
             urgent = urgent || pull;
-            dodge = add(dodge, sub(slid, v_des));
+            let mut asked = sub(slid, v_des);
             let w = sub(slid, c_velocity);
             let speed = f64::from(length(w));
             let relative = f64::from(length(sub(ship.velocity, c_velocity)));
@@ -157,7 +174,7 @@ pub fn avoid_keeping_off(
                 if let Some((push, hurry)) =
                     threat(ship, near, c_velocity, 0.0, early_s(ship.radius + MARGIN_M, a_side), slid, a_stop, urgent_s)
                 {
-                    dodge = add(dodge, push);
+                    asked = add(asked, push);
                     urgent = urgent || hurry;
                 }
             };
@@ -165,6 +182,11 @@ pub fn avoid_keeping_off(
                 surface::near_swept(rows, j, ship.position, within, 2.0 * reach, &mut meet);
             } else {
                 surface::near_volumes(rows, j, ship.position, within, &mut meet);
+            }
+            if compact {
+                station_dodge = add(station_dodge, asked);
+            } else {
+                dodge = add(dodge, asked);
             }
             continue;
         }
@@ -183,6 +205,10 @@ pub fn avoid_keeping_off(
         dodge = add(dodge, push);
         urgent = urgent || hurry;
     }
+    if let Some(whole) = round.filter(|_| !beside_station) {
+        station_dodge = way_round(rows, whole, ship, v_des);
+    }
+    dodge = add(dodge, station_dodge);
     // Between two hulls (the drum under the spine) one's dodge must not lead into the other: what is left of a way
     // in to each is taken out of the sum, twice round so the second does not undo the first.
     // The nearest hull has the last word.
@@ -236,6 +262,16 @@ pub fn avoid_keeping_off(
         urgent,
         pull_out,
     }
+}
+
+// The way round the station at row `whole` for a ship whose wish `v_des` leads into it: out from its middle, across the wish.
+fn way_round(rows: &Rows, whole: usize, ship: &Ship, v_des: Vector3) -> Vector3 {
+    let w = sub(v_des, rows.moves_at(whole));
+    let ahead = normalized(w);
+    let off = sub(ship.position, rows.positions[whole]);
+    let across = sub(off, scale(ahead, dot(off, ahead)));
+    let out = if f64::from(length(across)) > TIE_M { normalized(across) } else { tie_direction(ahead, ship.tie_hash) };
+    scale(out, (ROUND_SHARE * f64::from(length(w))) as f32)
 }
 
 /// Whether a ship at `position` moving at `velocity` must not let its wish close on a body at `c_position` moving at

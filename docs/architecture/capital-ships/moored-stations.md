@@ -18,13 +18,17 @@ its mounts. `Station` stays Babylon 5's own class. The first is the Narn Jadul s
   (`tier_exempt`), and its `Targetable` is a station's, so radar, docking rules and other captains' detours (§22.25) treat it as one.
 - **Never first.** Its guns are the capital mounts' (range, arcs, target choice, beams) but use the defense grid's latch: a side becomes a
   target from its first hit on the station, or on a friend within reach of its longest gun, and stays one. Babylon 5's grid and a moored hull in the same
-  World share that latch, as they share `ScsSimCore`.
+  World share that latch, as they share `ScsSimCore`; not the grid's switch, which stands down Babylon 5's guns alone while no threat is near it.
 - **Berths.** Each entry of `berths` is a block where a ship docks: `at` (the block's middle in the hull's frame, m), `out` (the way
   it lies), `up`, and `half_m` (half its length along `out`, half its width, half its height). While a ship is docked, no mount fires a shot, beam or missile
   whose path crosses that block; an empty berth is free to fire through, so it is no shelter. A ship on its way in counts already, so that no
   shot meets it at the last moment: one at 150 m/s or less against the station whose hull, on its way, comes within 50 m of the block in the
   next 30 s, far longer than a gun's shot flies (3 s). A fighter counts too; a ship of a side the guns are free against never does, wherever it is.
   `Mooring.closed_berths()` says how many are closed. This comes on top of the capitals' own rule: no shot through the own hull.
+- **Flown round.** A pilot whose way leads into a station no more than 500 m from middle to end goes out from its middle, across its way
+  (`kernels/pilot.rs`, `way_round`); the dodges round each of its parts would cancel out and hold the ship in front of it.
+- **Raided.** Fighters attack a station when they are sent at it (`objective`) or free to attack at will with no ship to fight; an escort stays with its
+  ship. A run aims at a grid mount of the station it is sent at, else at its nearest skin.
 - **Beaten.** Without its bridge or reactor's power it winds down where it is and stays as a dark hulk (`CapitalShip.advance_hulk`); it does not fall apart in stages.
 - **Console.** `capital spawn <type>` puts one ahead of the player, and `capital focus`, `sections`, `damage` and `lights` work on it; `state capital` has
   `free_against`, the sides its guns are free against.

@@ -106,11 +106,9 @@ impl Latch {
         self.pairs.iter().any(|&(g, _)| g == grid)
     }
 
-    /// The sides `grid` is weapons free against; none while it is switched off.
+    /// The sides `grid` people are weapons free against, whether their grid is switched on or not: that switch is one station's own
+    /// (it stands down with no threat near it), and their other stations fight on without it.
     pub fn sides_free(&self, grid: u32) -> Vec<u32> {
-        if self.is_off(grid) {
-            return Vec::new();
-        }
         self.pairs.iter().filter(|&&(g, _)| g == grid).map(|&(_, enemy)| enemy).collect()
     }
 

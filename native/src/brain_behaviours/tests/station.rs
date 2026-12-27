@@ -117,6 +117,20 @@ fn a_run_on_the_station_aims_at_its_weapon_mounts_first() {
 }
 
 #[test]
+fn a_run_on_one_station_never_aims_at_the_guns_of_another() {
+    // A second hull of the same side has the only gun, and the raider was sent at the first.
+    let at = Vector3::new(0.0, 900.0, 150.0);
+    let other = Vector3::new(0.0, 900.0, 60_000.0);
+    let mut bench = Bench::new(rows_with(&[(RAIDER, 1, at), (300, 0, other)], 500.0, 0.0));
+    bench.field.sub_points = vec![SubPoint { row: 2, slot: 4, local: Vector3::ZERO, target: 0 }];
+    let mut brain = raider_brain(&[KIND_ATTACK, KIND_IDLE]);
+    bench.think(&mut brain, 10.0, STATION, 9.5, 12);
+    assert_eq!(brain.wanted_target_id, STATION);
+    assert_eq!(aim_mount(&brain), -1, "no gun of its own: the nearest skin");
+    assert!(normalized(brain.desired_velocity).y < -0.99, "at the skin below: {:?}", brain.desired_velocity);
+}
+
+#[test]
 fn a_mount_on_the_turning_drum_is_led_with_its_skin_speed() {
     // A mount 50 m out on a hull spinning at 0.148 rad/s about +z moves at 7.4 m/s; the approach's wish carries it.
     let at = Vector3::new(0.0, 900.0, 0.0);

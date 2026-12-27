@@ -238,7 +238,7 @@ fn the_latch_sets_once_per_side_and_holds_again() {
 }
 
 #[test]
-fn the_sides_a_grid_is_free_against_are_none_while_it_is_off() {
+fn the_sides_a_people_is_free_against_stay_while_one_stations_grid_is_off() {
     let mut latch = Latch::default();
     latch.set(0, 1);
     latch.set(2, 1);
@@ -246,7 +246,7 @@ fn the_sides_a_grid_is_free_against_are_none_while_it_is_off() {
     assert_eq!(latch.sides_free(0), vec![1, 3]);
     assert!(latch.sides_free(1).is_empty());
     latch.set_off(0, true);
-    assert!(latch.sides_free(0).is_empty());
+    assert_eq!(latch.sides_free(0), vec![1, 3], "their other stations fight on");
 }
 
 #[test]
