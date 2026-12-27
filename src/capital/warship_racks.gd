@@ -229,7 +229,7 @@ func _physics_process(delta: float) -> void:
 	prepare()
 	_flights.step(delta)
 	_since_launch_s += delta
-	if _waiting > 0 and _since_launch_s >= gap_s and not _flights.holds_back():
+	if _waiting > 0 and _since_launch_s >= gap_s and not _flights.holds_back() and (not has_power() or _hulls.can_send()):
 		_launch_one()
 	_look_in_s -= delta
 	if _look_in_s <= 0.0:
@@ -237,7 +237,7 @@ func _physics_process(delta: float) -> void:
 		_look_in_s = LOOK_EVERY_S
 	if out_count() + _waiting == 0 and threat == Vector2i.ZERO and not jumping:
 		_fought = false
-		set_physics_process(false)
+		set_physics_process(_hulls.missing(self) > 0)
 
 
 # --- counts --------------------------------------------------------------------------------------------------------------
@@ -516,15 +516,14 @@ func _live_target() -> int:
 
 func _decide(passed_s: float) -> void:
 	_flights.look()
+	_hulls.make_up(self, passed_s)
 	_flights.steady(threat == Vector2i.ZERO and homeward_count() > 0)
 	_stay_real()
 	if order == Order.ATTACK and _live_target() != _target_id:
 		_target_id = _live_target()
 		_command_all()
-	if jumping:
-		_waited_s += passed_s
-		return
-	if not auto or not has_power():
+	_waited_s += passed_s if jumping else 0.0
+	if jumping or not auto or not has_power():
 		return
 	if threat == Vector2i.ZERO:
 		_calm_for_s += passed_s

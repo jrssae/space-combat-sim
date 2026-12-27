@@ -3,10 +3,15 @@ extends RefCounted
 ## The few real warships behind a carrier's racks (`WarshipRacks`): as many as may be out at once are built when the carrier comes into play,
 ## and wait hidden and out of play between two sorties, since building a capital during a fight would be felt. They are the ship catalog's
 ## own hulls, no lesser kind: out, each has its sections, its weapons and its captain. One that is destroyed serves again for the next off
-## the racks once its blast is over; one that drifts disabled is a wreck for good, and another is built in its place when it is needed.
+## the racks once its blast is over, and a launch waits for that (`can_send`). One that drifts disabled is a wreck for good, and another
+## is built in its place in a calm moment (`make_up`) or, with none left to wait for, when it is needed.
 
 ## A destroyed hull serves again this much later, s: its blast and its wreckage are done with it.
 const SPENT_S: float = 30.0
+## One that is still in sight this long after its end is not waited for any more, s.
+const GIVEN_UP_S: float = 60.0
+## Between two hulls made up for lost ones, s.
+const MAKE_UP_S: float = 5.0
 
 ## Hulls built so far.
 var built: int = 0
@@ -16,6 +21,7 @@ var _type: StringName = &""
 var _on_lost: Callable = Callable()  # func(hull: CapitalShip)
 var _ready: Array[CapitalShip] = []
 var _spent: Array[Dictionary] = []  # destroyed ones: {hull, at_s}
+var _quiet_s: float = 0.0
 var _links: Dictionary[CapitalShip, Callable] = {}
 
 
@@ -41,6 +47,29 @@ func prepare(count: int) -> void:
 		if hull == null:
 			return
 		_ready.append(hull)
+
+
+## `passed_s` more: with nothing hostile near `racks` and nobody on the way out or in, a hull is built for each that is lost for good, one
+## at a time.
+func make_up(racks: WarshipRacks, passed_s: float) -> void:
+	_quiet_s = _quiet_s + passed_s if racks.threat == Vector2i.ZERO and not racks.jumping and racks.busy_count() == 0 else 0.0
+	if _quiet_s >= MAKE_UP_S and missing(racks) > 0:
+		_quiet_s = 0.0
+		prepare(_ready.size() + 1)
+
+
+## How many hulls fewer there are, out and waiting, than `racks` may have out at once. One destroyed a short while ago serves again.
+func missing(racks: WarshipRacks) -> int:
+	if not racks.has_power() or _carrier.is_hulk():
+		return 0
+	return mini(racks.out_most, racks.left()) - racks.out_count() - _ready.size() - _spent.size()
+
+
+## Whether one can go now: a hull waits, or none is about to and one must be built, which would be felt in a fight.
+func can_send() -> bool:
+	if _ready.is_empty():
+		_take_spent()
+	return not _ready.is_empty() or not _spent.any(func(e: Dictionary) -> bool: return SimClock.now() - float(e["at_s"]) < GIVEN_UP_S)
 
 
 ## One into play at `xform` (World) with `velocity`, whole, on its carrier's side; null when none can be built.
@@ -102,9 +131,10 @@ func clear() -> void:
 
 
 func _take_spent() -> void:
+	_spent = _spent.filter(func(e: Dictionary) -> bool: return is_instance_valid(e["hull"]))
 	for entry: Dictionary in _spent:
 		var hull: Variant = entry["hull"]
-		if is_instance_valid(hull) and not (hull as CapitalShip).visible and SimClock.now() - float(entry["at_s"]) >= SPENT_S:
+		if not (hull as CapitalShip).visible and SimClock.now() - float(entry["at_s"]) >= SPENT_S:
 			_spent.erase(entry)
 			_stow(hull as CapitalShip)
 			_ready.append(hull as CapitalShip)

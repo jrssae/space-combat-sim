@@ -321,3 +321,63 @@ func test_a_fleet_and_a_scenario_say_how_many_may_be_out() -> void:
 	if placed is Array:
 		assert_eq(int(placed[0]["out_at_once"]), 3)
 	assert_true(ScenarioWings.capitals([{"type": "ea_omega", "out_at_once": 3}], "s") is String)
+
+
+func test_no_raider_is_built_in_a_fight_while_a_lost_one_will_serve_again() -> void:
+	var cap: CapitalShip = await _carrier()
+	if cap == null:
+		return
+	var racks: WarshipRacks = WarshipRacks.of(cap)
+	_hostile(cap)
+	racks.launch()
+	await fly(60.0, func() -> bool: return racks.sent == racks.out_most and _all_out(racks))
+	var built: int = racks._hulls.built
+	assert_eq(built, racks.out_most)
+	for hull: CapitalShip in racks.craft_out().slice(0, 2):
+		hull.damageable.kill()
+	assert_eq(racks.launch(), 2)
+	await fly(10.0)
+	assert_ne(racks.threat, Vector2i.ZERO)
+	assert_eq([racks.waiting_count(), racks._hulls.built], [2, built], "they wait for a hull")
+	await fly(60.0, func() -> bool: return racks.waiting_count() == 0)
+	assert_eq([racks.sent, racks._hulls.built], [racks.out_most + 2, built], "the two that blew up serve again")
+
+
+func test_with_no_hull_to_wait_for_and_no_calm_it_builds_one() -> void:
+	var cap: CapitalShip = await _carrier()
+	if cap == null:
+		return
+	var racks: WarshipRacks = WarshipRacks.of(cap)
+	_hostile(cap)
+	racks.launch()
+	await fly(60.0, func() -> bool: return racks.sent == racks.out_most and _all_out(racks))
+	var built: int = racks._hulls.built
+	racks.craft_out()[0].scuttle()
+	await fly(15.0)
+	assert_eq(racks._hulls.built, built, "none is built in a fight before it is asked for")
+	assert_eq(racks.launch(), 1)
+	await fly(10.0, func() -> bool: return racks.waiting_count() == 0)
+	assert_eq([racks.waiting_count(), racks._hulls.built], [0, built + 1])
+
+
+func test_hulls_are_made_up_again_one_at_a_time_when_it_is_calm() -> void:
+	var cap: CapitalShip = await _carrier()
+	if cap == null:
+		return
+	var racks: WarshipRacks = WarshipRacks.of(cap)
+	racks.launch()
+	await fly(60.0, func() -> bool: return racks.sent == racks.out_most and _all_out(racks))
+	var built: int = racks._hulls.built
+	for hull: CapitalShip in racks.craft_out().slice(0, 2):
+		hull.scuttle()
+	var steps: Array[int] = [built]
+	await fly(40.0, func() -> bool:
+		if racks._hulls.built != steps[-1]:
+			steps.append(racks._hulls.built)
+		return racks._hulls.built == built + 2)
+	assert_eq(steps, [built, built + 1, built + 2] as Array[int])
+	await fly(20.0)
+	assert_eq(racks._hulls.built, built + 2, "and no more than may be out")
+	assert_eq(racks.launch(), 2)
+	await fly(10.0, func() -> bool: return racks.waiting_count() == 0)
+	assert_eq([racks.waiting_count(), racks._hulls.built], [0, built + 2], "they are ready at once")

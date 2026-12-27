@@ -155,6 +155,8 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   no cradle dock and no ship pool can hold them. Any hull whose loadout `launches` a capital gets racks from its `cradles`.
   - **A pool of its own.** Those that hang are counts, each drawn as one far mesh (`RackLook`). As many real hulls as may be out at once are built
     when the carrier comes into play and stowed between sorties, since building a capital in a fight would hitch. One that comes home hangs again as new.
+    A destroyed one serves again after 30 s (`RackHulls.SPENT_S`), and a launch with no hull ready waits for it. One lost for good (it drifts disabled) is built
+    again with nothing hostile near, one every 5 s; in a fight only when a launch has none to wait for.
   - **How many are out.** `carrier_launch.hulls.<type>.out_at_once` (4), or `out_at_once` in a fleet's or a scenario's capital line. The stock counts
     down with losses, and a lost one's place out there is filled after `relief_s` (30 s), so a fight meets a stream, never forty.
   - **Out and home.** A raider drops straight down `clear_m` (150 m), one every `launch_gap_s` (2 s), and its captain has it. Coming home it flies round the
