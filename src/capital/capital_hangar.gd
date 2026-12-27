@@ -124,7 +124,7 @@ func _ready() -> void:
 		hull.destroyed.connect(_on_hull_destroyed)
 		hull.restored.connect(cradles.mend)
 		hull.restored.connect(_wake)
-	_add_lift_nodes()
+	BayElevatorNode.add_all(self)
 	lifted.connect(_on_lifted)
 	set_physics_process(true)
 	_prepare_when_placed.call_deferred()

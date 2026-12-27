@@ -20,6 +20,23 @@ static var _plate_material: StandardMaterial3D = null
 static var _well_material: StandardMaterial3D = null
 
 
+## Draws the lifts of all of `hangar`'s bays, by the lift keys of its hull's bays.
+static func add_all(hangar: HangarBays) -> void:
+	for raw: Variant in hangar.ship.hardpoints().get("bays", []):
+		var bay: Dictionary = raw
+		var bay_lift: BayElevator = hangar.lift_of(str(bay.get("name", "")))
+		if bay_lift == null:
+			continue
+		var forward: Vector3 = BayBerths._vec(bay.get("forward"), Vector3.FORWARD).normalized()
+		var up: Vector3 = BayBerths._vec(bay.get("up"), Vector3.UP).normalized()
+		var abreast: int = int(hangar.options.get("elevator_abreast", 3))
+		var rows: int = maxi(hangar.cradles.bays.count(str(bay["name"])) / maxi(abreast, 1), 1)
+		var width: float = minf(BayBerths.LANE_SPACING_M * float(abreast), float((bay.get("mouth_m", [60.0]) as Array)[0]) - 2.0)
+		var length: float = float(hangar.options.get("elevator_row_gap_m", 14.0)) * float(rows) + 2.0
+		hangar.add_child(create(bay_lift, BayBerths._vec(bay.get("elevator"), Vector3.ZERO), Basis(forward.cross(up).normalized(), up, -forward),
+				Vector2(width, length), float(bay.get("elevator_travel_m", 30.0))))
+
+
 ## A lift whose floor point is `at` (the carrier's frame, its basis `basis`: x across, y up), `size_m` across and along the hall.
 static func create(p_lift: BayElevator, at: Vector3, basis: Basis, size_m: Vector2, p_travel_m: float) -> BayElevatorNode:
 	var node := BayElevatorNode.new()

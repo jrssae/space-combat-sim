@@ -5,7 +5,7 @@ extends CarrierDock
 ## `HangarTraffic`), and the tests that say whether a bay may take a craft in. Nothing here
 ## decides which craft goes or comes: `CapitalHangar` (which extends this node and is the type everyone uses) holds the stock,
 ## the wings, the recall and the brain's API, and supplies `_send` and `_wake`. The bay table comes from `BayBerths` (`build_bays`);
-## the lift keys of a hull's `hardpoints.json` bays are read by `_add_lift_nodes`.
+## the lift keys of a hull's `hardpoints.json` bays are read by `BayElevatorNode.add_all`.
 
 ## A craft coming home was turned away: `reason` says why.
 signal turned_away(craft: Ship, reason: String)
@@ -508,23 +508,6 @@ func _clear_queues() -> void:
 func _clear_queue(bay: String) -> void:
 	for type: StringName in rules.clear(bay):
 		stock[type] = int(stock.get(type, 0)) + 1
-
-
-func _add_lift_nodes() -> void:
-	for raw: Variant in ship.hardpoints().get("bays", []):
-		var bay: Dictionary = raw
-		var lift: BayElevator = lift_of(str(bay.get("name", "")))
-		if lift == null:
-			continue
-		var forward: Vector3 = BayBerths._vec(bay.get("forward"), Vector3.FORWARD).normalized()
-		var up: Vector3 = BayBerths._vec(bay.get("up"), Vector3.UP).normalized()
-		var abreast: int = int(options.get("elevator_abreast", 3))
-		var rows: int = maxi((_bays[str(bay["name"])]["cradles"] as Array).size() / maxi(abreast, 1), 1)
-		var width: float = minf(BayBerths.LANE_SPACING_M * float(abreast), float((bay.get("mouth_m", [60.0]) as Array)[0]) - 2.0)
-		var length: float = float(options.get("elevator_row_gap_m", 14.0)) * float(rows) + 2.0
-		var basis := Basis(forward.cross(up).normalized(), up, -forward)
-		add_child(BayElevatorNode.create(lift, BayBerths._vec(bay.get("elevator"), Vector3.ZERO), basis, Vector2(width, length),
-				float(bay.get("elevator_travel_m", 30.0))))
 
 
 # A bay's row also gets its launch's way out past the mouth, or its craft's place to wait on the way home.
