@@ -34,8 +34,7 @@ static func parts(wire: String) -> Array[Dictionary]:
 static func _docks_of(asset_id: String) -> Dictionary:
 	if not _docks.has(asset_id):
 		var path: String = ShipSpec.ASSET_ROOT.path_join(asset_id).path_join(DOCKS_FILE)
-		var read: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
-		_docks[asset_id] = read if read is Dictionary else {}
+		_docks[asset_id] = JsonFile.object_if_any(path)
 	return _docks[asset_id]
 
 

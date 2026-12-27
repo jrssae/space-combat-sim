@@ -1,9 +1,12 @@
 // A line of warships under way: by the clear shot tests' model of the helm, told what `FleetClosing` tells them, they meet no freighter and
 // stay in line (test builds only, outside the kernel's engine-free guard).
+use std::sync::Arc;
+
 use super::super::tests::{NOBODYS, freighter};
 use super::super::{Hull, Pose};
 use super::*;
 use crate::capital_brain::clear_shot::tests::{OURS, SHIP, Sky, THEIRS, ship, v};
+use crate::relations::{FRIENDLY, HOSTILE, NEUTRAL, Relations};
 use crate::v3::scale;
 
 const MPS: f32 = 90.0;
@@ -20,8 +23,7 @@ fn abreast(xs: &[f32]) -> Sky {
     }
     let mut sky = Sky::new(&hulls, &specs);
     sky.helms = true;
-    sky.job.relations = vec![2, 1, 0, 1, 2, 0, 0, 0, 2];
-    sky.job.stride = 3;
+    sky.job.relations = Arc::new(Relations::new(3, &[FRIENDLY, HOSTILE, NEUTRAL, HOSTILE, FRIENDLY, NEUTRAL, NEUTRAL, NEUTRAL, FRIENDLY]).expect("three factions"));
     for (r, e) in sky.job.entries.iter_mut().enumerate() {
         sky.rows.velocities[r] = v(0.0, 0.0, -MPS);
         (e.helm.heading, e.helm.level, e.status.mode) = (v(0.0, 0.0, -1.0), true, MODE_HELD);
