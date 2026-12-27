@@ -65,6 +65,12 @@ impl ScsSimCore {
         Rest { velocity: game_vector([-v[0], -v[1], -v[2]]), accel: game_vector([-a[0], -a[1], -a[2]]) }
     }
 
+    /// The velocity in the local frame of what is tied to the World's anchor (`WorldFrame.anchored_velocity`): the anchor's,
+    /// or that of the rail it was laid out on while the frame falls with something else.
+    pub(crate) fn anchored_velocity(&self) -> Vector3 {
+        self.frame.home_velocity().map_or_else(|| self.frame_rest().velocity, game_vector)
+    }
+
     /// The body a mover at `local` (World coordinates) has hit this tick, if any (M6-T08).
     pub(crate) fn frame_inside_body(&self, local: Vector3) -> Option<usize> {
         self.frame.inside_body(to_kernel(f64::from(local.x), f64::from(local.y), f64::from(local.z)))
@@ -120,6 +126,13 @@ impl ScsSimCore {
     #[func]
     fn frame_set_origin_velocity(&mut self, x: f64, y: f64, z: f64) {
         self.frame.set_origin_velocity(to_kernel(x, y, z));
+    }
+
+    /// How fast the rail the world was laid out on moves in the local frame, m/s (game axes), while the frame falls with
+    /// something else: what is tied to the anchor rides it. Given each tick; dropped when the frame takes an anchor.
+    #[func]
+    fn frame_set_home_velocity(&mut self, x: f64, y: f64, z: f64) {
+        self.frame.set_home_velocity(to_kernel(x, y, z));
     }
 
     /// The tick's gravity sample at sim time `time_s`; true when anything near the local space pulls.

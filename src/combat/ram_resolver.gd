@@ -278,13 +278,10 @@ func _hull(i: int) -> Dictionary:
 
 
 # A hull as the swept test and the ram maths take it. A rigid body is read before Jolt's step and moves through the tick;
-# a prop has moved itself already. A prop tied to the World's anchor moves with it too (M6-T08): its row holds only its own
-# motion against the anchor.
+# a prop has moved itself already.
 func _hull_from(body_id: int, hull_id: int, rigid: bool, position: Vector3, velocity: Vector3, basis: Basis) -> Dictionary:
 	var damageable := instance_from_id(hull_id) as Damageable
 	var node := instance_from_id(body_id) as Node3D
-	if not rigid and world != null and node != null and node.is_in_group(WorldFrame.ANCHORED_GROUP):
-		velocity += world.anchored_velocity()
 	return {
 		"damageable": damageable,
 		"body": node,

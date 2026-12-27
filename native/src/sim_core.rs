@@ -55,6 +55,7 @@ struct Names {
     system: StringName,
     selected_id: StringName,
     broadcast_range_m: StringName,
+    anchored_group: StringName,
 }
 
 impl Names {
@@ -73,6 +74,7 @@ impl Names {
             system: StringName::from("system"),
             selected_id: StringName::from("_selected_id"),
             broadcast_range_m: StringName::from("broadcast_range_m"),
+            anchored_group: StringName::from("world_anchored"),
         }
     }
 }
@@ -104,6 +106,9 @@ struct Attrs {
     disabled: bool,
     // The faction index plus one its transponder broadcasts while the ship is disguised (M10-T02, `set_disguise`), else 0.
     disguise: u32,
+    // Tied to the World's anchor (`WorldFrame.ANCHORED_GROUP`: a buoy, the station, a gate) with no rigid body: its marker's
+    // velocity is against the anchor, and its row takes the anchor's own on top.
+    anchored: bool,
 }
 
 // One `Targetable` (or, for a body without one, one `Damageable`) of the tree, with the body it marks.

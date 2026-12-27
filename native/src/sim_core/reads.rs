@@ -57,6 +57,9 @@ impl ScsSimCore {
             }
             (None, None) => (Vector3::ZERO, Vector3::ZERO),
         };
+        // Every row's velocity is one in the local frame, as `Targetable.get_target_velocity` gives it: a thing tied to the
+        // World's anchor moves with the anchor on top of its own motion.
+        let velocity = if attrs.anchored { velocity + self.anchored_velocity() } else { velocity };
         let has_hull = m.hull.is_some();
         let mut flags = 0;
         if m.rigid.is_some() {
@@ -223,6 +226,10 @@ impl ScsSimCore {
             }
             None => 0.0,
         };
+        let anchored = m.rigid.is_none() && {
+            self.sync_reads += 1;
+            m.body.is_in_group(&names.anchored_group)
+        };
         // The event columns' starting values: the hull and the selection as they are now; the events keep them.
         let hull_fraction = match &health {
             Some(h) => {
@@ -261,6 +268,7 @@ impl ScsSimCore {
             role,
             sheltered: self.sheltered.contains(&m.body_id),
             disabled: self.disabled.contains(&m.body_id),
+            anchored,
             disguise: self.disguised.get(&m.body_id).map_or(0, |&f| f + 1),
             faction_ix: self.faction_index(faction),
             name_id,

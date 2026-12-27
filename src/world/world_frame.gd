@@ -522,6 +522,7 @@ func _follow_home() -> void:
 	var home: PackedFloat64Array = body_state(anchor.home_id)
 	if home.size() >= 6:
 		anchor.follow(home, origin, _drift_anchored)
+		_sim.core.frame_set_home_velocity(home[3], home[4], home[5])
 
 
 ## The frame's step; the last slot of the tick calls it. The anchor moves on its orbit, and off the anchor the local origin

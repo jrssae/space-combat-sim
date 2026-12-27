@@ -430,3 +430,20 @@ fn a_far_part_is_a_hull_past_the_rows() {
     rows.boost(Vector3::ONE);
     assert_eq!(rows.far_parts[0].velocity, Vector3::ZERO, "it flies in the frame its ship does");
 }
+
+#[test]
+fn the_brains_read_every_moving_row_against_the_anchor() {
+    let mut rows = rows_with(&[7, 8, 9, 10]);
+    let rest = Vector3::new(0.0, 0.0, 3000.0);
+    let own = Vector3::new(2.0, 0.0, -40.0);
+    rows.velocities.fill(own + rest);
+    rows.rigid[0] = true; // a ship
+    rows.rigid[1] = false; // a buoy
+    rows.handles[2] = 0; // a rock, at rest against the anchor
+    rows.velocities[2] = Vector3::ZERO;
+    rows.rigid[3] = false; // the ship's turning part, with no motion of its own
+    rows.velocities[3] = Vector3::ZERO;
+    rows.carried = vec![(3, 0)];
+    crate::row_commands::take_rest(&mut rows, &mut Bolts::default(), rest);
+    assert_eq!(rows.velocities, vec![own, own, Vector3::ZERO, Vector3::ZERO]);
+}

@@ -187,22 +187,19 @@ impl ScsSimCore {
     }
 }
 
-// `BodyKind.MISSILE`: a missile's marker carries its local velocity, as a body does.
-const KIND_MISSILE: u8 = 3;
-
 /// A body's `velocity` in the World's frame as the brains read every speed: against the World's `rest`. Whatever hands the brains a
 /// speed read from the engine takes it through here (GDScript's twin: `WorldFrame.against_rest`).
 pub(crate) fn against_rest(velocity: Vector3, rest: Vector3) -> Vector3 {
     crate::v3::sub(velocity, rest)
 }
 
-/// The brains' copy of the rows with `rest` taken off every velocity that is a local one (bodies, tier rows, missiles and
-/// bolts), so a speed the brains read is a speed against the World's anchor (M6-T08, D67). Rocks, mines and props keep
-/// their own motion against the anchor, which is what their rows hold already.
+/// The brains' copy of the rows with `rest` taken off every velocity, so a speed the brains read is a speed against the
+/// World's anchor (M6-T08, D67). Two kinds of row hold no local velocity and keep their zero: a rock or mine (no handle), which
+/// rests against the anchor, and a ship's turning part, which has its ship's motion (`Rows::moves_at`).
 pub(crate) fn take_rest(rows: &mut crate::rows::Rows, bolts: &mut crate::rows::Bolts, rest: Vector3) {
-    use crate::rows::{FLAG_RIGID, FLAG_TIER};
     for j in 0..rows.velocities.len() {
-        if rows.flags[j] & (FLAG_RIGID | FLAG_TIER) != 0 || rows.kinds[j] == KIND_MISSILE {
+        let ship = rows.mover(j);
+        if rows.handles[j] != 0 && (ship == j || !rows.rigid[ship]) {
             rows.velocities[j] = against_rest(rows.velocities[j], rest);
         }
     }

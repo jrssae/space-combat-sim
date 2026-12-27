@@ -40,6 +40,8 @@ pub struct Frame {
     origin_velocity: V3,
     origin_pull: V3,
     riding: bool,
+    // The velocity in the local frame of the rail the world was laid out on, while the frame falls with something else.
+    home_velocity: Option<V3>,
     time_s: f64,
     positions: Vec<V3>,
     gms: Vec<f64>,
@@ -61,6 +63,7 @@ impl Default for Frame {
             origin_velocity: [0.0; 3],
             origin_pull: [0.0; 3],
             riding: true,
+            home_velocity: None,
             time_s: 0.0,
             positions: Vec::new(),
             gms: Vec::new(),
@@ -104,6 +107,7 @@ impl Frame {
             return false;
         }
         self.anchor = Anchor::Rail { place };
+        self.home_velocity = None;
         self.active = false;
         true
     }
@@ -119,7 +123,19 @@ impl Frame {
         self.sample(time_s);
         let held = gravity::half_kick_back(velocity, self.pull, dt);
         self.anchor = Anchor::Particle { home, position, velocity: held };
+        self.home_velocity = None;
         true
+    }
+
+    /// The velocity in the local frame of the rail the world was laid out on, which the anchor-tied things ride while the
+    /// frame falls with something else; None on that rail, where they ride the anchor itself.
+    pub fn home_velocity(&self) -> Option<V3> {
+        self.home_velocity
+    }
+
+    /// Takes `home_velocity` for this tick; the next anchor drops it.
+    pub fn set_home_velocity(&mut self, velocity: V3) {
+        self.home_velocity = Some(velocity);
     }
 
     /// Where the local origin is against the anchor (the World's `origin`).
@@ -202,6 +218,7 @@ impl Frame {
         for i in 0..3 {
             self.origin_velocity[i] += dv[i];
         }
+        self.home_loses(dv);
         self.riding = false;
     }
 
@@ -215,9 +232,19 @@ impl Frame {
             -(self.origin_velocity[1] + owed[1]),
             -(self.origin_velocity[2] + owed[2]),
         ];
+        self.home_loses(dv);
         self.origin_velocity = [0.0 - owed[0], 0.0 - owed[1], 0.0 - owed[2]];
         self.riding = true;
         dv
+    }
+
+    // A velocity rebase took `dv` off every local velocity, the home rail's too.
+    fn home_loses(&mut self, dv: V3) {
+        if let Some(home) = self.home_velocity.as_mut() {
+            for i in 0..3 {
+                home[i] -= dv[i];
+            }
+        }
     }
 
     /// The frame's step, last in the tick, with the sample's pulls: kick, then drift, for the local origin (only off
