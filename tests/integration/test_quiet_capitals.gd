@@ -99,6 +99,7 @@ func test_an_enemy_warship_is_unknown_until_seven_and_a_half_kilometers() -> voi
 	await _put(cap, 7.4 * KM)
 	assert_eq(_on_radar(cap), TargetCategories.Category.ENEMIES)
 	assert_false(bool(_mark(cap)["unknown"]))
+	assert_eq(float(_mark(cap)["told_m"]), TargetCategories.CAPITAL_IDENT_M)
 	assert_gt(main.target_menu._subsystems_of(id).size(), 0)
 	assert_eq(HudLayout.compute(main._build_hud_input()).target_name, "PIRATE QUEEN")
 	await _put(cap, 12.0 * KM)

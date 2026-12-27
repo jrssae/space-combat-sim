@@ -67,6 +67,22 @@ func test_close_up_its_hull_reads_and_the_marker_hides() -> void:
 	assert_false(f.items.has(HudSurface.CAPITALS), "nothing to draw")
 
 
+func test_a_silent_warship_is_marked_at_any_size_until_its_class_was_read() -> void:
+	var labels: Array[String] = []
+	for range_m: float in [20000.0, 8000.0, 7000.0, 5200.0, 4900.0]:
+		var c: Dictionary = _capital(5, Vector3(0.0, 0.0, -range_m))
+		c["radius_m"] = 800.0  # 14 px at 43 km
+		c["told_m"] = 7500.0
+		c["unknown"] = range_m > 7500.0
+		c["label"] = TargetMenu.UNKNOWN_LABEL if c["unknown"] else "OMEGA"
+		var marks: Array[Dictionary] = _marks(_hud_input([c]))
+		labels.append(marks[0]["label"] if marks.size() == 1 else "")
+		c["told_m"] = 0.0
+		c["unknown"] = false
+		assert_eq(_marks(_hud_input([c])).size(), 0, "one that says what it is hides by its size alone")
+	assert_eq(labels, [TargetMenu.UNKNOWN_LABEL, TargetMenu.UNKNOWN_LABEL, "OMEGA", "OMEGA", ""] as Array[String])
+
+
 func test_the_threshold_scales_with_the_window() -> void:
 	# At 1080p a radius of 82 m reaches 14 px at about 4.4 km; the threshold is 1080p pixels, so any window agrees.
 	for size: Vector2 in [VIEW, VIEW * 0.5]:

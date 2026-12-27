@@ -1,7 +1,7 @@
 extends GutTest
 ## Far capitals' HUD markers in the real main scene (M8-T08, the maintainer's play-test of 2026-11-21: "the carrier jumped in but
 ## there was no visible model"). A free-flight raid's strike carrier stands off 6-12 km out, a few dark pixels; the HUD marks it
-## there with its range, and with its class while its transponder is on, hides the marker once the hull reads, gives no second label while it is the target, and its
+## there with its range, and with its class once it is near enough to tell, hides the marker once the hull reads, gives no second label while it is the target, and its
 ## fighters get no capital marker. The markers are off unless a scenario enables them (the maintainer, 2026-11-21: shipped free flight
 ## shows none); these tests fly free flight with `hud.capital_markers` on, from a fixture.
 
@@ -106,9 +106,11 @@ func test_the_carrier_is_marked_at_its_stand_off_and_hides_close_up() -> void:
 	assert_true(main.hud.frame.items.has(HudSurface.CAPITALS))
 	var state: ConsoleResult = DebugConsole.registry.execute_tokens(PackedStringArray(["get", "hud.capital_marks"]))
 	assert_string_contains("\n".join(state.lines), TargetMenu.UNKNOWN_LABEL, "the console reads it")
-	Stealth.set_level(cap.get_instance_id(), Stealth.Level.NONE)
-	await wait_process_frames(3)
-	assert_eq(main.hud.frame.capital_marks[0]["label"], "STRIKE CARRIER", "its class with the transponder on")
+	await _look_at(cap, 7900.0)
+	assert_eq(Hud.capital_marks_text(main.hud.frame).get_slice(" ", 0), TargetMenu.UNKNOWN_LABEL, "still there, whatever its size")
+	await _look_at(cap, 7000.0)
+	assert_eq(main.hud.frame.capital_marks.size(), 1, "near enough to tell: marked still")
+	assert_eq(main.hud.frame.capital_marks[0]["label"], "STRIKE CARRIER", "and with its class")
 	await _look_at(cap, 1500.0)
 	assert_eq(main.hud.frame.capital_marks.size(), 0, "close up its hull reads: no marker (%s)" % Hud.capital_marks_text(main.hud.frame))
 
