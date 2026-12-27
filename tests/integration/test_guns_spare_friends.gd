@@ -62,7 +62,7 @@ func _behind_a_wall(friendly_fire: bool, craft: StringName = &"starfury_ally", o
 	for t: int in 600:
 		await get_tree().physics_frame
 	var out: Dictionary = {"shots": CapitalGuns.of(world).shots, "friends": hits[0], "waits": CapitalGuns.of(world).friend_waits(cap),
-			"beams": CapitalBeams.of(world).friend_waits(cap), "beam_hits": CapitalBeams.of(world).hits}
+			"beams": CapitalBeams.of(world).friend_waits(cap), "beam_hits": CapitalBeams.of(world).landing.hits}
 	for ship: Ship in wall:
 		ship.queue_free()
 	for t: int in 300:
