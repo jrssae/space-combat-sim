@@ -564,3 +564,9 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q592 | The Sharlin's wireframe (2026-12-27, T312) | The maintainer: it "is **missing the core hull section**. it's as if the ship is hollow" |
 | Q593 | The wing in the launch bay (2026-12-27, T313) | The maintainer: "in free flight, the launch bay behind the starfury/thunderbolt doesn't have any other craft present and **must show the rest of the wing**" |
 | Q594 | The Thunderbolt's wing colors (2026-12-27, T314) | The maintainer: "alpha wing colors are missing. expected **yellow for the default wing color. must match the starfury livery color for each wing**" |
+| Q595 | How the forward hulls tear (2026-12-27, T309) | The upper forward hull tears across into a front and a rear half, the bottom drops away, and the **inner hull stays with the rear half**. The Nova's alike |
+| Q596 | How far a blast reaches (2026-12-27, T310) | A capital's last fireball has a **radius of about half its length**, and it hurts a fifth farther (Omega about 850 m and 1,000 m). A fighter's: 25 m and 30 m |
+| Q597 | The military lists (2026-12-27, T311) | The maintainer: "no, **each faction gets its own section**": no shared MILITARY entry in front of them |
+| Q598 | Looks approved (2026-12-27) | The Skydancer (T295), the Drakh carrier's belly (T306), the Sharlin's wireframe (T312), the Io station (T298) |
+| Q599 | Babylon 5's bay lights the ships in it (2026-12-27, T316) | Yes: its red light falls on them; they are near black there |
+| Q600 | Another livery is another wing (2026-12-27, T315) | The maintainer: on a change of livery "all wingmen get the same livery change, rather than **alpha wing staying alpha wing and going to station defense** and **beta wing needing to form up on me if it was even launched**. or whichever wing i selected" |
