@@ -29,6 +29,9 @@ class Party extends RefCounted:
 		met = p_met
 
 
+## Distances measured in the last look, for the tests.
+var measured: int = 0
+
 var _seen_s: Dictionary[String, float] = {}  # a fight's two sides -> when it was last going on
 var _told: Dictionary[String, StringName] = {}  # fights he was called for -> his kin then
 
@@ -41,31 +44,81 @@ func step(parties: Array[Party], own: StringName, reach_m: float, over_s: float,
 			_seen_s.erase(key)
 			_told.erase(key)
 	var out: Array[Party] = []
-	for one: Party in parties:
-		for other: Party in parties:
-			if one.faction == other.faction or not Factions.is_hostile(one.faction, other.faction) \
-					or one.position.distance_to(other.position) > reach_m:
+	for pair: Vector2i in _new_to_him(parties, own, reach_m, now_s, kin):
+		var one: Party = parties[pair.x]
+		var foe: StringName = parties[pair.y].faction
+		var with_kin: bool = _has_kin(kin, one.faction, foe)
+		var his_enemy: bool = Factions.is_hostile(own, one.faction) or Factions.is_hostile(own, foe)
+		var key: String = key_of(one.faction, foe)
+		var known: bool = _told.has(key)  # he has changed his ship: only his new kin have something to say
+		var asked: bool = with_kin and _kin_has_called(kin)
+		_told[key] = kin
+		for each: Party in [one, _nearest_of(parties, foe, one.position)]:
+			if with_kin and each.faction == kin:
+				each.says = CHASED_OFF if kin == Factions.RAIDERS else JOIN_IN
+				if not asked and (kin == Factions.RAIDERS or not Factions.is_hostile(own, kin)):
+					out.push_front(each)
+			elif not known and not his_enemy:
+				each.says = STAY_OUT
+				out.append(each)
+	return out
+
+
+# Notes the fights that go on and gives those he has just come into, each as the ship he met and an enemy in its reach (their numbers
+# in `parties`), in the ships' order. It asks by sides and not by ships: a relation and a key once for two sides, and a fight is one
+# at the first pair in reach.
+func _new_to_him(parties: Array[Party], own: StringName, reach_m: float, now_s: float, kin: StringName) -> Array[Vector2i]:
+	var sides: Array[SideShips] = []
+	for i: int in parties.size():
+		SideShips.of(sides, parties[i].faction).add(i, parties[i].position)
+	var found: Array[Vector2i] = []
+	for a: int in sides.size():
+		for b: int in range(a + 1, sides.size()):
+			var one: SideShips = sides[a]
+			var other: SideShips = sides[b]
+			if not Factions.is_hostile(one.faction, other.faction):
 				continue
-			var with_kin: bool = not kin.is_empty() and (one.faction == kin or other.faction == kin)
-			var his_enemy: bool = Factions.is_hostile(own, one.faction) or Factions.is_hostile(own, other.faction)
-			if his_enemy and not with_kin:
+			var with_kin: bool = _has_kin(kin, one.faction, other.faction)
+			if not with_kin and (Factions.is_hostile(own, one.faction) or Factions.is_hostile(own, other.faction)):
+				continue
+			if not _is_in_reach(one, other, reach_m):
 				continue
 			var key: String = key_of(one.faction, other.faction)
 			_seen_s[key] = now_s
-			if not one.met or (_told.has(key) and (not with_kin or _told[key] == kin)):
+			if _told.has(key) and (not with_kin or _told[key] == kin):
 				continue
-			var known: bool = _told.has(key)  # he has changed his ship: only his new kin have something to say
-			var asked: bool = with_kin and _kin_has_called(kin)
-			_told[key] = kin
-			for each: Party in [one, _nearest_of(parties, other.faction, one.position)]:
-				if with_kin and each.faction == kin:
-					each.says = CHASED_OFF if kin == Factions.RAIDERS else JOIN_IN
-					if not asked and (kin == Factions.RAIDERS or not Factions.is_hostile(own, kin)):
-						out.push_front(each)
-				elif not known and not his_enemy:
-					each.says = STAY_OUT
-					out.append(each)
-	return out
+			var met: Vector2i = _first_met(parties, one, other, reach_m)
+			var back: Vector2i = _first_met(parties, other, one, reach_m)
+			if met.x < 0 or (back.x >= 0 and back.x < met.x):
+				met = back
+			if met.x >= 0:
+				found.append(met)
+	found.sort()
+	measured = 0
+	for side: SideShips in sides:
+		measured += side.measured
+	return found
+
+
+static func _is_in_reach(one: SideShips, other: SideShips, reach_m: float) -> bool:
+	for at: Vector3 in one.places:
+		if other.first_near(at, reach_m) >= 0:
+			return true
+	return false
+
+
+# The first ship of `side` he has met with one of `foe` in its reach, and that one; -1 for none.
+static func _first_met(parties: Array[Party], side: SideShips, foe: SideShips, reach_m: float) -> Vector2i:
+	for i: int in side.ids:
+		if parties[i].met:
+			var near: int = foe.first_near(parties[i].position, reach_m)
+			if near >= 0:
+				return Vector2i(i, foe.ids[near])
+	return Vector2i(-1, -1)
+
+
+static func _has_kin(kin: StringName, a: StringName, b: StringName) -> bool:
+	return not kin.is_empty() and (a == kin or b == kin)
 
 
 ## He fights beside `kin` against `other` from now on.

@@ -112,17 +112,21 @@ func in_hearing(struck_s: Dictionary[int, float], since_s: float) -> Array[Stand
 	var now_s: float = SimClock.now()
 	var own: StringName = _standing.own_side()
 	var at: Vector3 = services.ship.global_position
-	var armed: Array[Targetable] = hunters()
+	var heard_m: float = _standing.rule.number("mayday_heard_m")
+	var reach_m: float = _standing.rule.number("fight_range_m")
+	var armed: Array[SideShips] = []
+	for each: Targetable in hunters():
+		SideShips.of(armed, each.faction).add(0, TierDirector.flying_position(each.get_parent() as Node3D))
+	var foes: Dictionary[StringName, Array] = {}
 	var heard: Array[StandingMaydays.Civilian] = []
 	for marker: Targetable in civilians():
 		var body := marker.get_parent() as Node3D
 		var where: Vector3 = TierDirector.flying_position(body)
 		var id: int = marker.get_instance_id()
-		if where.distance_to(at) > _standing.rule.number("mayday_heard_m") or Factions.is_hostile(own, marker.faction) or StoppedShips.cannot_move(body):
+		if where.distance_to(at) > heard_m or Factions.is_hostile(own, marker.faction) or StoppedShips.cannot_move(body):
 			continue
-		var hunted: bool = now_s - float(struck_s.get(id, -INF)) > since_s and armed.any(func(each: Targetable) -> bool:
-			return Factions.is_hostile(marker.faction, each.faction) \
-					and TierDirector.flying_position(each.get_parent() as Node3D).distance_to(where) <= _standing.rule.number("fight_range_m"))
+		var hunted: bool = now_s - float(struck_s.get(id, -INF)) > since_s \
+				and SideShips.enemy_near(armed, foes, marker.faction, where, reach_m)
 		heard.append(StandingMaydays.Civilian.new(marker, id, marker.get_hull_fraction(), hunted))
 	return heard
 
