@@ -192,7 +192,7 @@ class ExplorerLayoutTests(unittest.TestCase):
             glow = mark.params["glow"]
             at = np.array([[x, 0.0, 0.0] for x in (0.0, 60.0, -60.0, 160.0)])
             pool = flood_light(at, np.ones((4, 3)), glow, FLOOD_GREY)[:, 0] * glow["strength"]
-            self.assertGreater(float(pool[0]), 0.8, "bright on its middle")
+            self.assertTrue(0.4 < pool[0] < 0.6, "clear on its middle, not glaring")
             self.assertAlmostEqual(float(pool[1]), float(pool[2]), places=3, msg="as much to the one end as to the other")
             self.assertTrue(0.25 < pool[1] / pool[0] < 0.7 and pool[3] < 0.1, "falling off along it, never an even sign")
             self.assertGreater(glow["lamp"][2], 30.0, "the lamp stands well off the panel")

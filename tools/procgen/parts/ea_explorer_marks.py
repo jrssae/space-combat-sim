@@ -397,7 +397,7 @@ NAME_Z, NAME_HEIGHT_M, NAME_INK = 545.5, 27.0, (0.80, 0.80, 0.78)
 # The lamp over the name on an arm out of the panel: its pool lies on the name and on the stripes above and under the band.
 NAME_LAMP_Y, NAME_LAMP_OUT_M, NAME_LAMP_M, NAME_ARM_M = 36.0, 52.0, 6.0, 3.2
 NAME_FLOOD = Flood(
-    "flood_name", (PANEL_X + NAME_LAMP_OUT_M, NAME_LAMP_Y, NAME_Z), (PANEL_X, -12.0, NAME_Z), 74.0, 15.0, 340.0, FLOOD_RGB, 2.0, parts=("panels",), section="panels_r",
+    "flood_name", (PANEL_X + NAME_LAMP_OUT_M, NAME_LAMP_Y, NAME_Z), (PANEL_X, -12.0, NAME_Z), 74.0, 15.0, 340.0, FLOOD_RGB, 0.9, parts=("panels",), section="panels_r",
     bracket=((PANEL_X - 5.0, NAME_LAMP_Y, NAME_Z - 0.5 * NAME_ARM_M), (PANEL_X + NAME_LAMP_OUT_M + 1.0, NAME_LAMP_Y + NAME_ARM_M, NAME_Z + 0.5 * NAME_ARM_M)),
 )  # fmt: skip
 ARM = HullRoles(side="steel", deck="steel", keel="steel", cap="steel")
