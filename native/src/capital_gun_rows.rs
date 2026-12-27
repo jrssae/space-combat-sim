@@ -15,6 +15,7 @@ use crate::capital_far_fire::{self as cf, Clock, Far, FarHit, FarShot};
 use crate::capital_gun_arcs as arcs;
 use crate::damage_rows::ScsDamageStore;
 use crate::damage_store::landing::{Ctx, LandHit};
+use crate::keep_clear;
 use crate::landing_batch::LandingBatch;
 use crate::relations::Relations;
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_TIER};
@@ -124,12 +125,19 @@ impl ScsCapitalGuns {
         }
     }
 
-    /// The space ship `body` (`add_owner` first) keeps free of its own fire: `keep_clear::BLOCK_LEN` numbers a block; empty: none.
+    /// The berths of ship `body` (`add_owner` first), which it keeps free of its own fire while a ship is in one or docking:
+    /// `keep_clear::BLOCK_LEN` numbers each; empty: none.
     #[func]
-    fn set_clear_space(&mut self, body: i64, blocks: PackedFloat64Array) {
+    fn set_berths(&mut self, body: i64, blocks: PackedFloat64Array) {
         if let Some(o) = self.owners.iter_mut().find(|o| o.body == body) {
-            o.clear = crate::keep_clear::unpack(blocks.as_slice());
+            o.berths = keep_clear::unpack(blocks.as_slice());
         }
+    }
+
+    /// How many berths of ship `body` are closed to its fire now.
+    #[func]
+    fn closed_berths(&self, body: i64) -> i64 {
+        self.owners.iter().find(|o| o.body == body).map_or(0, |o| o.clear.len() as i64)
     }
 
     /// One mount of ship `owner` (`add_owner` first): where it sits in the ship's frame, the cone it covers (`half_deg` round
@@ -685,6 +693,7 @@ impl ScsCapitalGuns {
         self.owner_rows.extend(self.owners.iter_mut().map(|o| {
             let row = guard.row_for_kernel(o.body);
             o.free = guard.station_free_sides(row);
+            keep_clear::close_taken(&o.berths, rows, usize::try_from(row).unwrap_or(usize::MAX), guard.anchored_velocity(), o.free.as_deref(), &mut o.clear);
             let fires = if o.free.is_some() { crate::grid_kernels::firing_row(rows, row) } else { crate::turret_kernels::firing_row(rows, row) };
             fires.map_or(-1, |r| r as i32)
         }));

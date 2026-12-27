@@ -6,7 +6,8 @@ extends Node
 ##
 ## - **Its guns** are the capital mounts it carries. Its people never fire first: they share the weapons-free latch of Babylon 5's
 ##   defense grid (`ScsSimCore.set_post`), so a side is a target from the first hit it lands on the station or on a friend in reach.
-## - **Its berths** (`berths` in the loadout) are blocks of space no shot of its own ever crosses, whether a ship lies there or not.
+## - **Its berths** (`berths` in the loadout) are blocks of space no shot of its own crosses while a ship lies there or comes in to dock;
+##   an empty one is free to fire through.
 ##
 ## Console: the `capital` command and provider count it among the capitals.
 
@@ -81,8 +82,14 @@ func _physics_process(delta: float) -> void:
 func join(world: WorldFrame) -> void:
 	for table: CapitalWeapons in [CapitalBeams.of(world), CapitalGuns.of(world)]:
 		if table != null and table.native() != null:
-			table.native().set_clear_space(ship.get_instance_id(), berths)
+			table.native().set_berths(ship.get_instance_id(), berths)
 	_set_post(reach_m)
+
+
+## How many of its berths are closed to its guns now: a ship lies there, or is on its way in.
+func closed_berths() -> int:
+	var guns: CapitalGuns = CapitalGuns.of(WorldFrame.of(ship))
+	return guns.native().closed_berths(ship.get_instance_id()) if guns != null and guns.native() != null else 0
 
 
 func _set_post(reach: float) -> void:

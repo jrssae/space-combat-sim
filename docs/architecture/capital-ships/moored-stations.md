@@ -4,7 +4,7 @@
 
 ```
 src/capital/mooring.gd            Mooring: ties a hull whose loadout says `moored` to the World's anchor, and hands the core its berths
-native/src/keep_clear.rs          the blocks of space no shot of the station's own crosses: does a line pass through one
+native/src/keep_clear.rs          the berths no shot of the station's own crosses: which a ship is in or docking at, and does a line pass through one
 native/src/turret_rows.rs         `set_post`: the station joins the defense grid's weapons-free latch
 native/src/capital_targets.rs     `free_against`: a station's mounts take only targets of a side the latch frees
 data/capitals/loadouts.json       a hull's `moored` and `berths`
@@ -20,8 +20,11 @@ its mounts. `Station` stays Babylon 5's own class. The first is the Narn Jadul s
   target from its first hit on the station, or on a friend within reach of its longest gun, and stays one. Babylon 5's grid and a moored hull in the same
   World share that latch, as they share `ScsSimCore`.
 - **Berths.** Each entry of `berths` is a block where a ship docks: `at` (the block's middle in the hull's frame, m), `out` (the way
-  it lies), `up`, and `half_m` (half its length along `out`, half its width, half its height). No mount fires a shot, beam or missile whose path crosses a block,
-  whether a ship lies there or not. This comes on top of the capitals' own rule: no shot through the own hull.
+  it lies), `up`, and `half_m` (half its length along `out`, half its width, half its height). While a ship is docked, no mount fires a shot, beam or missile
+  whose path crosses that block; an empty berth is free to fire through, so it is no shelter. A ship on its way in counts already, so that no
+  shot meets it at the last moment: one at 150 m/s or less against the station whose hull, on its way, comes within 50 m of the block in the
+  next 30 s, far longer than a gun's shot flies (3 s). A fighter counts too; a ship of a side the guns are free against never does, wherever it is.
+  `Mooring.closed_berths()` says how many are closed. This comes on top of the capitals' own rule: no shot through the own hull.
 - **Beaten.** Without its bridge or reactor's power it winds down where it is and stays as a dark hulk (`CapitalShip.advance_hulk`); it does not fall apart in stages.
 - **Console.** `capital spawn <type>` puts one ahead of the player, and `capital focus`, `sections`, `damage` and `lights` work on it; `state capital` has
   `free_against`, the sides its guns are free against.

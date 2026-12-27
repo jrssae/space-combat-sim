@@ -14,6 +14,7 @@ use crate::beam_kernels::{self as bk, Beam, BeamDraw, BeamHit, BeamSpec, BeamWor
 use crate::crossing_kernels::{self, Crossing};
 use crate::damage_rows::ScsDamageStore;
 use crate::damage_store::landing::{self as dl, Ctx, LandHit};
+use crate::keep_clear;
 use crate::landing_batch::LandingBatch;
 use crate::friend_lane::FriendLane;
 use crate::on_trigger::{FireOrder, OnTrigger, Standing};
@@ -104,11 +105,12 @@ impl ScsBeamRows {
         }
     }
 
-    /// The space ship `body` (`add_owner` first) keeps free of its own fire: `keep_clear::BLOCK_LEN` numbers a block; empty: none.
+    /// The berths of ship `body` (`add_owner` first), which it keeps free of its own fire while a ship is in one or docking:
+    /// `keep_clear::BLOCK_LEN` numbers each; empty: none.
     #[func]
-    fn set_clear_space(&mut self, body: i64, blocks: PackedFloat64Array) {
+    fn set_berths(&mut self, body: i64, blocks: PackedFloat64Array) {
         if let Some(o) = self.owners.iter_mut().find(|o| o.body == body) {
-            o.clear = crate::keep_clear::unpack(blocks.as_slice());
+            o.berths = keep_clear::unpack(blocks.as_slice());
         }
     }
 
@@ -558,6 +560,7 @@ impl ScsBeamRows {
             .extend(self.owners.iter_mut().map(|o| {
                 let row = guard.row_of_id(o.body);
                 o.free = guard.station_free_sides(row);
+                keep_clear::close_taken(&o.berths, &guard.rows, usize::try_from(row).unwrap_or(usize::MAX), guard.anchored_velocity(), o.free.as_deref(), &mut o.clear);
                 row as i32
             }));
         let world = BeamWorld {

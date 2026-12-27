@@ -1,7 +1,7 @@
 extends GutTest
 ## A hull of the capital framework as a station (`Mooring`), in the real main scene: an Omega's hull whose loadout is made to say `moored`,
 ## in Narn service. It is tied to the World's anchor, a station to the core and to the sensors, with no helm and no brain; its guns and
-## beams never fire first, answer the side that hits it, and never fire into its berths.
+## beams never fire first, answer the side that hits it, and keep out of a berth while a ship is in it or docking, but not of an empty one.
 
 const HULL: StringName = &"ea_omega"
 const FAR_M: float = 60000.0  # off the player and Babylon 5
@@ -61,11 +61,11 @@ func _station(berths: Array = []) -> CapitalShip:
 	return cap
 
 
-# A raider hull abeam of it that holds still and fires at nothing.
-func _enemy(side_m: float) -> CapitalShip:
-	var cap: CapitalShip = CapitalShip.create(HULL, &"raiders", "VISITOR", main.world.rest_velocity())
-	main.world.spawn(cap, _place(0.0, side_m))
-	cap.set_course(-cap.global_basis.z, main.world.rest_velocity())
+# A hull abeam of it, `up_m` higher, that holds still, or its `way`, and fires at nothing: a raider's, or `side`'s.
+func _enemy(side_m: float, up_m: float = 0.0, side: StringName = &"raiders", way: Vector3 = main.world.rest_velocity()) -> CapitalShip:
+	var cap: CapitalShip = CapitalShip.create(HULL, side, "VISITOR", way)
+	main.world.spawn(cap, main.world.to_universe(Vector3(side_m, FAR_M + up_m, 0.0)))
+	cap.set_course(-cap.global_basis.z, way)
 	CapitalBeams.of(main.world).hold(cap, true)
 	CapitalGuns.of(main.world).hold(cap, true)
 	CapitalGuns.of(main.world).hold_interceptors(cap, true)
@@ -130,15 +130,55 @@ func test_it_never_fires_first_and_answers_the_side_that_hit_it() -> void:
 	assert_lt(visitor.damageable.hull.fraction(), 1.0, "its guns and beams answer")
 
 
-func test_no_shot_goes_into_a_berth_though_an_enemy_lies_there() -> void:
-	var berth: Dictionary = {"at": [AWAY_M, 0.0, 0.0], "out": [1.0, 0.0, 0.0], "up": [0.0, 1.0, 0.0], "half_m": [900.0, 1500.0, 500.0]}
-	var post: CapitalShip = _station([berth])
-	var visitor: CapitalShip = _enemy(AWAY_M)
+# A berth between the station and where its enemy stands, high enough for a guest to lie far over the line of fire.
+const BERTH: Dictionary = {"at": [1250.0, 700.0, 0.0], "out": [1.0, 0.0, 0.0], "up": [0.0, 1.0, 0.0], "half_m": [400.0, 1500.0, 1200.0]}
+const GUEST_UP_M: float = 1400.0
+
+
+func test_it_fires_through_an_empty_berth_and_not_while_a_ship_is_docked() -> void:
+	var post: CapitalShip = _station([BERTH])
+	var enemy: CapitalShip = _enemy(AWAY_M)
+	if post == null:
+		return
+	var guest: CapitalShip = _enemy(1250.0, GUEST_UP_M, &"narn")
+	await wait_physics_frames(4)
+	assert_eq(post.mooring.berths.size(), 12)
+	assert_eq(post.mooring.closed_berths(), 1, "a ship is docked")
+	_hit_by(post, enemy)
+	await _fly(12.0)
+	assert_eq(post.mooring.free_sides(), PackedStringArray(["raiders"]), "it would fire")
+	assert_eq(enemy.damageable.hull.fraction(), 1.0, "but not through the berth")
+	guest.queue_free()
+	await _fly(12.0)
+	assert_eq(post.mooring.closed_berths(), 0, "the ship has left")
+	assert_lt(enemy.damageable.hull.fraction(), 1.0, "and the way is free")
+
+
+func test_a_ship_coming_in_to_dock_closes_the_berth_before_it_is_there() -> void:
+	var post: CapitalShip = _station([BERTH])
+	if post == null:
+		return
+	var way: Vector3 = main.world.rest_velocity() + Vector3.DOWN * 100.0
+	var guest: CapitalShip = _enemy(1250.0, 5500.0, &"narn", way)
+	await wait_physics_frames(4)
+	assert_eq(post.mooring.closed_berths(), 0, "more than half a minute out")
+	var closed_at: float = INF
+	for i: int in 40:
+		await _fly(0.5)
+		if post.mooring.closed_berths() > 0:
+			closed_at = TierDirector.flying_position(guest).y - post.global_position.y
+			break
+	assert_between(closed_at, 3500.0, 5400.0, "it closes while the ship is on its way, well over the berth's top at 1,900 m")
+
+
+func test_an_attacker_finds_no_shelter_in_a_berth() -> void:
+	var post: CapitalShip = _station([BERTH])
+	var enemy: CapitalShip = _enemy(1250.0)
 	if post == null:
 		return
 	await wait_physics_frames(4)
-	assert_eq(post.mooring.berths.size(), 12)
-	_hit_by(post, visitor)
+	assert_eq(post.mooring.closed_berths(), 1, "a guest while nobody fires")
+	_hit_by(post, enemy)
 	await _fly(12.0)
-	assert_eq(post.mooring.free_sides(), PackedStringArray(["raiders"]), "it would fire")
-	assert_eq(visitor.damageable.hull.fraction(), 1.0, "but not into the berth")
+	assert_eq(post.mooring.closed_berths(), 0)
+	assert_lt(enemy.damageable.hull.fraction(), 1.0)

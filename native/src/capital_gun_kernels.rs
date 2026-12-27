@@ -261,7 +261,8 @@ pub struct Owner {
     /// A station's people hold their fire until they are attacked (`grid_kernels::Latch`): the sides its weapons are free against now;
     /// none for a ship, which fires at any hostile.
     pub free: Option<Vec<u32>>,
-    /// The space at its docks no shot of its own may cross (`keep_clear`).
+    /// The berths at its docks, and those of them a ship is in or docking at now, which no shot of its own may cross (`keep_clear`).
+    pub berths: Vec<Block>,
     pub clear: Vec<Block>,
 }
 
