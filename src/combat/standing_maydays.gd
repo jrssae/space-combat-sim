@@ -47,6 +47,12 @@ func called(ship: Civilian, now_s: float) -> void:
 	_last_s = now_s
 
 
+## Another ship flies the body of `id` now.
+func forget_ship(id: int) -> void:
+	_hulls.erase(id)
+	_called_s.erase(id)
+
+
 func forget() -> void:
 	_hulls.clear()
 	_called_s.clear()

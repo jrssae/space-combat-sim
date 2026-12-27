@@ -99,6 +99,12 @@ func warn(side: StringName, now_s: float) -> void:
 	_first[side] = fired_at(side, now_s)
 
 
+## Another ship flies the body of `ship_id` now: nothing he did to the last one counts against him with it.
+func forget_ship(ship_id: int) -> void:
+	_harm.erase(ship_id)
+	_accidents.erase(ship_id)
+
+
 func forget() -> void:
 	_fired_s.clear()
 	_bouts.clear()

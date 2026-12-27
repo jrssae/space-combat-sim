@@ -326,3 +326,34 @@ func test_the_console_shows_and_sets_it() -> void:
 	assert_eq(standing.hud_line(), "")
 	assert_true(_console("standing off").ok)
 	assert_false(standing.is_on())
+
+
+func test_a_body_out_of_the_pool_is_a_new_ship_to_him() -> void:
+	var at: UniversePos = main.world.to_universe(main.ship.global_position + Vector3(0.0, 0.0, -900.0))
+	var c: Combatant = main.ships.acquire("FIRST", at, Basis.IDENTITY, main.world.rest_velocity(), null, ShipPool.ALLY_TYPE)
+	var id: int = c.targetable.get_instance_id()
+	await _ticks(2)
+	for i: int in 3:
+		_wait(10.0)
+		_hit(c.damageable, 0.001)
+	assert_true(_said("last_chance"), standing.last_line)
+	_hit(c.damageable, 0.04, c.targetable)
+	assert_true(_said("attack_warning"), standing.last_line)
+	standing._done_with[id] = true
+	standing.maydays._called_s[id] = SimClock.now()
+	main.ships.release(c)
+	var again: Combatant = null
+	var others: Array[Combatant] = []
+	while again != c:  # the free ones before it stay out
+		again = main.ships.acquire("SECOND", at, Basis.IDENTITY, main.world.rest_velocity(), null, ShipPool.ALLY_TYPE)
+		assert_not_null(again)
+		if again == null:
+			return
+		others.append(again)
+	assert_eq(standing.rule.accidents_of(id, SimClock.now()), 0)
+	assert_eq([standing._done_with.has(id), standing._struck_s.has(id), standing.maydays._called_s.has(id)], [false, false, false])
+	PlayerSide.give(c, &"narn")
+	await _ticks(2)
+	_hit(c.damageable, 0.02, c.targetable)
+	assert_true(_said("attack_warning"), "2 % of the new ship, not 6: " + standing.last_line)
+	assert_eq(standing.standing_of(&"narn"), &"warned")

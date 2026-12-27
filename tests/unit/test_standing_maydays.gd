@@ -49,3 +49,14 @@ func test_a_ship_with_no_room_on_the_radio_tries_again() -> void:
 	assert_not_null(maydays.step(ship, GAP_S, SHIP_GAP_S, 1.0))
 	ship[0].hull = 0.8
 	assert_not_null(maydays.step(ship, GAP_S, SHIP_GAP_S, 2.0), "nobody heard the first")
+
+
+func test_a_ship_forgotten_may_call_again() -> void:
+	var ship := StandingMaydays.Civilian.new(null, 1, 1.0, true)
+	maydays.step([ship], GAP_S, SHIP_GAP_S, 0.0)
+	maydays.called(ship, 0.0)
+	maydays.forget_ship(1)
+	ship.hull = 0.9
+	assert_null(maydays.step([ship], GAP_S, SHIP_GAP_S, GAP_S + 1.0), "another ship: its hull was never seen whole")
+	ship.hull = 0.8
+	assert_eq(maydays.step([ship], GAP_S, SHIP_GAP_S, GAP_S + 2.0), ship)

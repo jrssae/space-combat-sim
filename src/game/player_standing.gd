@@ -8,9 +8,7 @@ extends CommsOrders
 ## **His kin** are the people of the ship he flies. In a fight of theirs they tell him to join in or get clear, and his first hit on a
 ## warship or fighter of their enemy that he has selected makes him their **ally** (`join`): friendly to them until that fight is over,
 ## and their enemy hostile at once, with no warning. In all else he stays with his own people. Raiders chase him off, and the
-## peoples of `NO_KIN` see through him.
-##
-## **Civilians under fire** in his hearing call for help (`StandingMaydays`).
+## peoples of `NO_KIN` see through him. **Civilians under fire** in his hearing call for help (`StandingMaydays`).
 ##
 ## **Hostile** is a relation like any other, so everything that asks `Factions` follows: once somebody turns on him he flies for a side of
 ## his own (`SIDE`, `FactionTable.stand_apart`), which has his people's relations but for those who turned. With him go his wing and
@@ -470,9 +468,14 @@ static func _give(each: Object, side: StringName) -> void:
 		PlayerSide.give_capital(each as CapitalShip, side)
 
 
-# A ship that comes out of the pool flies for its own people again (`ShipPool.acquire`), and not with him.
+# A ship out of the pool is a new one: it does not fly with him, and has nothing against him.
 func _on_acquired(c: Combatant) -> void:
 	_with_him.erase(c)
+	var id: int = c.targetable.get_instance_id()
+	_done_with.erase(id)
+	_struck_s.erase(id)
+	maydays.forget_ship(id)
+	rule.forget_ship(id)
 
 
 # His wing will not fight its own people: it says so and leaves him, and from then on it is among those who turned.
