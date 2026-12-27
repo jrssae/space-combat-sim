@@ -41,7 +41,7 @@ func apply(p_level: float) -> void:
 ## Gives every surface its own material back (the ship is whole again).
 func release() -> void:
 	for entry: Dictionary in _entries:
-		var node: MeshInstance3D = entry["node"]
+		var node: MeshInstance3D = entry["node"] if is_instance_valid(entry["node"]) else null
 		if not is_instance_valid(node):
 			continue
 		if int(entry["surface"]) < 0:

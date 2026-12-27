@@ -57,7 +57,7 @@ func is_empty() -> bool:
 func describe() -> String:
 	var who: PackedStringArray = []
 	for entry: Dictionary in entries:
-		var body := entry.get("body") as Node
+		var body: Node = entry.get("body") as Node if is_instance_valid(entry.get("body")) else null
 		who.append("%s:%s" % [body.name if is_instance_valid(body) else str(entry.get("label", "?")),
 				String(entry.get("instruction", &"-"))])
 	if not placers.is_empty():

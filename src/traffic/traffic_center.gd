@@ -70,7 +70,7 @@ func _physics_process(_delta: float) -> void:
 	for control: TrafficControl in controls(get_tree()):
 		for entry: Dictionary in control.departures():
 			var order: PackedFloat64Array = entry.get("order", PackedFloat64Array())
-			var body := entry.get("body") as Node
+			var body: Node = entry.get("body") as Node if is_instance_valid(entry.get("body")) else null
 			if order.size() == LaneOrder.FLOATS and is_instance_valid(body):
 				floats.append_array(order)
 				ids.append(body.get_instance_id())

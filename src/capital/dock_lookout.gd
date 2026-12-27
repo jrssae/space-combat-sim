@@ -67,9 +67,9 @@ func is_waiting() -> bool:
 func fly_home(delta: float, keys: PackedInt64Array, vel: PackedVector3Array, noses: PackedVector3Array, motion: HangarMotion) -> void:
 	var body: RigidBody3D = _dock.carrier()
 	for i: int in keys.size():
-		var ship: Ship = _dock.held_entry(keys[i]).get("ship") as Ship
-		if is_instance_valid(ship):
-			vel[i] = CarrierPads.frame_velocity(ship, body, vel[i], motion)
+		var entry: Dictionary = _dock.held_entry(keys[i])
+		if is_instance_valid(entry.get("ship")):  # before it is read: a freed craft stops the function
+			vel[i] = CarrierPads.frame_velocity(entry["ship"], body, vel[i], motion)
 	var out: Array = _rows.watch(_host(), body.get_rid(), body.get_instance_id(), keys, vel, delta)
 	var ways: PackedVector3Array = out[0]
 	var met: PackedInt64Array = out[1]

@@ -205,7 +205,7 @@ func _let_go(port: int) -> void:
 		if _waits_elsewhere(entry):
 			continue
 		var visit: DockVisit = entry["visit"]
-		var craft: Ship = entry["craft"]
+		var craft: Ship = entry["craft"] if is_instance_valid(entry["craft"]) else null
 		if visit.state == DockVisit.State.INSIDE and is_instance_valid(craft):
 			craft.linear_velocity += dock.ship.global_basis * dock.ports.outs[port] * DRIFT_MPS
 		dock._end(entry, "the docking collar is lost")

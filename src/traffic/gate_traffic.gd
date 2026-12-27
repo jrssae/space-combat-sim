@@ -423,7 +423,7 @@ func flies(ship: Node) -> bool:
 # A departing ship that was lining up is let go: its pilot flies it again.
 func _release_flown(entry: Dictionary) -> void:
 	entry.erase("order")
-	var ship := entry.get("body") as PhysicsBody3D
+	var ship: PhysicsBody3D = entry.get("body") as PhysicsBody3D if is_instance_valid(entry.get("body")) else null
 	if ship != null and is_instance_valid(ship) and gate.collision_body != null and entry.has("driver"):
 		ship.remove_collision_exception_with(gate.collision_body)
 

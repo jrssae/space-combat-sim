@@ -35,7 +35,7 @@ static func _run(center: TrafficCenter, args: Dictionary) -> ConsoleResult:
 		&"ship":
 			for control: TrafficControl in all:
 				for entry: Dictionary in control.departures():
-					var body := entry.get("body") as Node
+					var body: Node = entry.get("body") as Node if is_instance_valid(entry.get("body")) else null
 					if is_instance_valid(body) and String(body.name) == arg:
 						return ConsoleResult.line("%s at %s: %s" % [arg, control.label, String(entry.get("instruction", &"-"))])
 			return ConsoleResult.failure("atc: no ship '%s' asked to pass anywhere" % arg)

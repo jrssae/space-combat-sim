@@ -217,7 +217,7 @@ static func driver_of(ship: Node) -> AiPilotDriver:
 
 ## Whether the craft of a dock's hold `entry` is being drawn into a bay of `cradles` and has its nose past the mouth.
 static func is_in_hall(entry: Dictionary, cradles: CarrierCradles, body: RigidBody3D) -> bool:
-	var ship := entry["ship"] as Ship
+	var ship: Ship = entry["ship"] as Ship if is_instance_valid(entry["ship"]) else null
 	if bool(entry["flying"]) or not cradles.is_bays() or not is_instance_valid(ship):
 		return false
 	var index: int = entry["cradle"]

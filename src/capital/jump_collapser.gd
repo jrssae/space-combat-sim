@@ -227,7 +227,7 @@ func _send_away(shot: CollapseShot, seconds: float) -> void:
 	var into: Transform3D = shot.vortex.true_frame().affine_inverse()
 	var rest: Vector3 = _rest()
 	for entry: Dictionary in _bound_for(shot.vortex):
-		var body := entry["body"] as RigidBody3D
+		var body: RigidBody3D = entry["body"] as RigidBody3D if is_instance_valid(entry["body"]) else null
 		if not is_instance_valid(body) or _is_players(body):
 			continue
 		var pose: Transform3D = _pose(body)

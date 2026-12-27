@@ -116,7 +116,7 @@ func mouth_in_use(bay: String) -> bool:
 ## Every craft still in a bay's hands, out or in, is aboard now: the ship is off in its jump with them.
 func take_in_held() -> void:
 	for key: int in _held.keys():
-		var craft: Ship = _held[key]["ship"]
+		var craft: Ship = _held[key]["ship"] if is_instance_valid(_held[key]["ship"]) else null
 		for bay: String in _bays:
 			(_bays[bay]["aboard"] as Array).erase(craft)
 		_let_go(key, false)
@@ -441,7 +441,7 @@ func _bay_busy(bay: String) -> bool:
 			continue  # another bay's, or out and clear of the mouth
 		if not bool(entry["flying"]):
 			return true
-		var craft: Ship = entry["ship"]
+		var craft: Ship = entry["ship"] if is_instance_valid(entry["ship"]) else null
 		var mouth: Vector3 = carrier().global_transform * cradles.approach_point(i)
 		if is_instance_valid(craft) and craft.global_position.distance_to(mouth) < lead_m:
 			return true

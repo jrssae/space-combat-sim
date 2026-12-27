@@ -381,7 +381,7 @@ func _physics_process(delta: float) -> void:
 # One visit's tick: its state moves on from what the craft does, and an AI craft gets its command.
 func _step(entry: Dictionary, delta: float, closed: String) -> void:
 	var visit: DockVisit = entry["visit"]
-	var craft: Ship = entry["craft"]
+	var craft: Ship = entry["craft"] if is_instance_valid(entry["craft"]) else null
 	if not is_instance_valid(craft) or not craft.is_inside_tree() or not craft.is_visible_in_tree() or JumpCapability.is_destroyed(craft):
 		_end(entry, "the craft is lost")
 		return
@@ -487,7 +487,7 @@ func _cleared(entry: Dictionary) -> bool:
 			return false
 		entry["passing"] = true
 		tell_hangar(entry, true)
-	var fold: WingFoldNode = entry["fold"]
+	var fold: WingFoldNode = entry["fold"] if is_instance_valid(entry["fold"]) else null
 	if fold != null and is_instance_valid(fold):
 		fold.set_folded(true)
 	var door: BayDoorNode = ship.bay_doors.get(bay) as BayDoorNode
@@ -526,7 +526,7 @@ func _hold(craft: Ship, mated: Transform3D) -> void:
 # Ends a visit that did not run its course: the craft is let go where it is.
 func _end(entry: Dictionary, reason: String) -> void:
 	var visit: DockVisit = entry["visit"]
-	var craft: Ship = entry["craft"]
+	var craft: Ship = entry["craft"] if is_instance_valid(entry["craft"]) else null
 	var was_mated: bool = visit.state == DockVisit.State.INSIDE or visit.state == DockVisit.State.LAUNCHING
 	visit.cancel(reason)
 	_drop(entry)
@@ -538,11 +538,11 @@ func _end(entry: Dictionary, reason: String) -> void:
 # The dock's hold on the craft ends: its pilot, its own tier rule and its collisions with the ship are as before.
 func _drop(entry: Dictionary) -> void:
 	_entries.erase(entry)
-	var craft: Ship = entry["craft"]
+	var craft: Ship = entry["craft"] if is_instance_valid(entry["craft"]) else null
 	if bool(entry["berth"]):
 		entry["passing"] = false
 		tell_hangar(entry, false)
-		var fold: WingFoldNode = entry["fold"]
+		var fold: WingFoldNode = entry["fold"] if is_instance_valid(entry["fold"]) else null
 		if fold != null and is_instance_valid(fold):
 			fold.set_folded(false)  # clear of the bay, or never in it: the wings spread
 	if is_instance_valid(craft):
@@ -551,7 +551,7 @@ func _drop(entry: Dictionary) -> void:
 		var visit: DockVisit = entry["visit"]
 		if visit.is_player:
 			craft.assist_on = bool(entry["assist"])
-		var driver: AiPilotDriver = entry["driver"]
+		var driver: AiPilotDriver = entry["driver"] if is_instance_valid(entry["driver"]) else null
 		if driver != null and is_instance_valid(driver) and not visit.is_player:
 			driver.in_passage = false
 
@@ -561,7 +561,7 @@ func set_excepted(entry: Dictionary, on: bool) -> void:
 	if bool(entry["excepted"]) == on:
 		return
 	entry["excepted"] = on
-	var craft: Ship = entry["craft"]
+	var craft: Ship = entry["craft"] if is_instance_valid(entry["craft"]) else null
 	if not is_instance_valid(craft) or not is_instance_valid(ship):
 		return
 	if on:

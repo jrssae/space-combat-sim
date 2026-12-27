@@ -72,18 +72,7 @@ func launched(entry: Dictionary) -> void:
 
 ## Calls off every launch waiting in `bay` ("": in every bay). Returns their types, for the stock.
 func clear(bay: String = "") -> Array[StringName]:
-	var types: Array[StringName] = []
-	for ticket: TrafficTicket in dock.traffic.tickets.duplicate():
-		if ticket.kind != TrafficTicket.OUT:
-			continue
-		for entry: Dictionary in ticket.entries.duplicate():
-			if bay.is_empty() or str(entry.get("bay", "")) == bay:
-				if entry.has("type"):
-					types.append(entry["type"] as StringName)
-				dock.traffic.drop_entry(entry)
-		if ticket.is_empty():
-			dock.traffic.aborted += 1
-	return types
+	return _drop_waiting(func(entry: Dictionary) -> bool: return bay.is_empty() or str(entry.get("bay", "")) == bay)
 
 
 ## Launches of the carrier's wing `wing` (an entry's `wing`) still waiting.
@@ -98,13 +87,19 @@ func waiting_of(wing: int) -> int:
 
 ## Calls off the launches of wing `wing` still waiting. Returns their types, for the stock.
 func call_off(wing: int) -> Array[StringName]:
+	return _drop_waiting(func(entry: Dictionary) -> bool: return int(entry.get("wing", -1)) == wing)
+
+
+# Drops the waiting launches `which` names; an emptied ticket counts as called off. Returns the types of those that have one.
+func _drop_waiting(which: Callable) -> Array[StringName]:
 	var types: Array[StringName] = []
 	for ticket: TrafficTicket in dock.traffic.tickets.duplicate():
 		if ticket.kind != TrafficTicket.OUT:
 			continue
 		for entry: Dictionary in ticket.entries.duplicate():
-			if int(entry.get("wing", -1)) == wing:
-				types.append(entry["type"] as StringName)
+			if bool(which.call(entry)):
+				if entry.has("type"):
+					types.append(entry["type"] as StringName)
 				dock.traffic.drop_entry(entry)
 		if ticket.is_empty():
 			dock.traffic.aborted += 1
@@ -121,7 +116,7 @@ func returning_near(bay: String) -> bool:
 		var i: int = int(entry["cradle"])
 		if dock.cradles.bays[i] != bay or not bool(entry["returning"]):
 			continue
-		var craft: Ship = entry["ship"]
+		var craft: Ship = entry["ship"] if is_instance_valid(entry["ship"]) else null
 		if not bool(entry["flying"]) or bool(entry.get("cleared", false)) or (not turn and is_instance_valid(craft) and craft.global_position.distance_to(
 				dock.carrier().global_transform * dock.cradles.approach_point(i)) < RETURN_CLEAR_M):
 			return true
@@ -253,7 +248,7 @@ func pad_queued(cradle: int) -> bool:
 func pad_may_launch() -> bool:
 	var hull: Transform3D = dock.carrier().global_transform
 	for entry: Dictionary in dock.held_entries():
-		var craft: Ship = entry["ship"]
+		var craft: Ship = entry["ship"] if is_instance_valid(entry["ship"]) else null
 		if bool(entry["returning"]) and bool(entry["flying"]) and is_instance_valid(craft) and craft.global_position.distance_to(
 				hull * dock.cradles.approach_point(int(entry["cradle"]))) < RETURN_CLEAR_M:
 			return false
@@ -301,29 +296,26 @@ func step(control: TrafficControl) -> void:
 	if control.tickets.is_empty() and dock.busy_count() == 0:
 		return
 	# Every craft coming home holds a ticket: held while it waits outside, cleared once it comes in; given back once docked or let go.
+	# The dock's hold keeps it, so only a craft new on its way is looked for among them all.
 	for entry: Dictionary in dock.held_entries():
-		var craft: Ship = entry["ship"]
+		var craft: Ship = entry["ship"] if is_instance_valid(entry["ship"]) else null
 		if not bool(entry["returning"]) or not is_instance_valid(craft):
 			continue
-		var ticket: TrafficTicket = control.ticket_of(craft)
-		if ticket == null:
-			ticket = control.ask(TrafficTicket.IN, [craft] as Array[Node3D], Callable(), {}, String(craft.name))
+		var ticket: TrafficTicket = entry.get("home_ticket")
+		if ticket == null or ticket.is_empty():
+			ticket = control.ticket_of(craft)
+			if ticket == null:
+				ticket = control.ask(TrafficTicket.IN, [craft] as Array[Node3D], Callable(), {}, String(craft.name))
+			entry["home_ticket"] = ticket
 		ticket.entries[0]["instruction"] = TrafficControl.CLEARED if bool(entry.get("cleared", not bool(entry["flying"]))) \
 				else TrafficControl.HOLD
 	for ticket: TrafficTicket in control.tickets.duplicate():
 		if ticket.kind != TrafficTicket.IN:
 			continue
-		var craft := ticket.entries[0].get("body") as Ship if not ticket.entries.is_empty() else null
-		if craft == null or not is_instance_valid(craft) or not _returning(craft):
+		var body: Variant = ticket.entries[0].get("body") if not ticket.entries.is_empty() else null
+		if not is_instance_valid(body) or not bool(dock.hold_of(body as Ship).get("returning", false)):
 			control.release(ticket)
 
 
 func describe() -> PackedStringArray:
 	return PackedStringArray(["  %d launches waiting, %d coming home, %d broke off so far" % [queued_count(), dock.returning_count(), broke_off]])
-
-
-func _returning(craft: Ship) -> bool:
-	for entry: Dictionary in dock.held_entries():
-		if entry["ship"] == craft:
-			return bool(entry["returning"])
-	return false

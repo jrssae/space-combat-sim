@@ -257,8 +257,12 @@ func take_from(index: int) -> Ship:
 
 ## The cradle `ship` is launching from or coming back to, -1 when the dock does not hold it.
 func cradle_of(ship: Ship) -> int:
-	var entry: Dictionary = _held.get(ship.get_instance_id(), {}) if ship != null else {}
-	return int(entry.get("cradle", -1))
+	return int(hold_of(ship).get("cradle", -1))
+
+
+## The dock's hold on `ship` (`held_entries`), {} when it has none.
+func hold_of(ship: Ship) -> Dictionary:
+	return _held.get(ship.get_instance_id(), {}) if ship != null else {}
 
 
 func held_entry(key: int) -> Dictionary:
@@ -294,7 +298,8 @@ func abandon(dark: bool = false) -> Array[Ship]:
 	for key: int in _held.keys():
 		var entry: Dictionary = _held[key]
 		if bool(entry["returning"]) and not (dark and CarrierPads.is_in_hall(entry, cradles, carrier())):
-			out.append(entry["ship"] as Ship)
+			if is_instance_valid(entry["ship"]):
+				out.append(entry["ship"] as Ship)
 			_let_go(key, true)
 	return out
 
@@ -330,9 +335,8 @@ func on_section_changed(section: String, state: int) -> void:
 
 func _physics_process(delta: float) -> void:
 	_since_launch_s += delta
-	var queue: Array[Dictionary] = []
-	if not cradles.is_bays():
-		queue = rules.queue_of("")  # a pad's launches; a hangar's bays pump their own
+	# A pad's launches; a hangar's bays pump their own.
+	var queue: Array[Dictionary] = rules.queue_of("") if not cradles.is_bays() else ([] as Array[Dictionary])
 	if not queue.is_empty() and not has_power():
 		rules.clear()  # dark: its docked fighters stay clamped
 	elif not queue.is_empty() and _since_launch_s >= launch_gap_s and rules.pad_may_launch():
@@ -347,11 +351,10 @@ func _physics_process(delta: float) -> void:
 		_after_swing()
 	if _motion.spare_now:
 		CarrierSpare.apart(_held, carrier())
-	if not _held.is_empty():  # every row is a held ship's
-		if native_bodies:
-			_step_bodies(delta)
-		else:
-			_step_rows(delta)
+	if not _held.is_empty() and native_bodies:  # every row is a held ship's
+		_step_bodies(delta)
+	elif not _held.is_empty():
+		_step_rows(delta)
 	set_physics_process((not cradles.is_bays() and rules.queued_count() > 0) or not _held.is_empty())
 
 
@@ -434,7 +437,7 @@ func _step_bodies(delta: float) -> void:
 ## native rows do not look at the ships).
 func drop_gone_rows() -> void:
 	for key: int in _held.keys():
-		var gone: Ship = _held[key].get("ship") as Ship
+		var gone: Ship = _held[key].get("ship") as Ship if is_instance_valid(_held[key].get("ship")) else null
 		if not is_instance_valid(gone) or not gone.is_inside_tree() or not gone.is_visible_in_tree() or JumpCapability.is_destroyed(gone):
 			_let_go(key, true)
 
@@ -494,11 +497,10 @@ func _count_in_bay(index: int, change: int) -> void:
 ## Gives up cradle `index`'s claim for `ship` without letting the craft go (a lift's lane, free for the next trip once its
 ## craft is up on the floor).
 func free_lane(ship: Ship) -> void:
-	var entry: Dictionary = _held.get(ship.get_instance_id(), {}) if ship != null else {}
-	if entry.is_empty() or not bool(entry.get("owns", true)):
-		return
-	entry["owns"] = false
-	cradles.set_state(int(entry["cradle"]), CarrierCradles.State.FREE)
+	var entry: Dictionary = hold_of(ship)
+	if not entry.is_empty() and bool(entry.get("owns", true)):
+		entry["owns"] = false
+		cradles.set_state(int(entry["cradle"]), CarrierCradles.State.FREE)
 
 
 # Brings the fighter on cradle `index` back into play there and starts its launch.
@@ -571,12 +573,11 @@ func _let_go(key: int, failed: bool) -> void:
 	_count_in_bay(int(entry["cradle"]), -1)
 	if bool(entry.get("owns", true)):
 		cradles.set_state(int(entry["cradle"]), CarrierCradles.State.FREE)
-	var ship: Ship = entry["ship"] as Ship
+	var ship: Ship = entry["ship"] as Ship if is_instance_valid(entry["ship"]) else null
 	if not is_instance_valid(ship):
 		return
-	var body: RigidBody3D = carrier()
-	if body != null:
-		ship.remove_collision_exception_with(body)
+	if carrier() != null:
+		ship.remove_collision_exception_with(carrier())
 	CarrierSpare.together(ship, entry, _held)
 	ship.tier_exempt = bool(entry["tier_exempt"])
 	CarrierPads.release_pilot(ship)

@@ -509,7 +509,7 @@ func _ask_launch(types: Array[StringName], label: String, wing: int = -1) -> int
 # Calls one craft out to the bay lane it comes home to with the fewest others there or already coming, nearest first. Where a lane takes
 # only so many at a time (`home_per_lane`) the rest stay with their pilots and are called as those before them are drawn in.
 func _recall_one(entry: Dictionary) -> bool:
-	var craft: Ship = entry["ship"]
+	var craft: Ship = entry["ship"] if is_instance_valid(entry["ship"]) else null
 	if not is_instance_valid(craft) or is_handling(craft) or not has_power():
 		return false
 	var type: StringName = entry["type"]
@@ -532,7 +532,7 @@ func _recall_one(entry: Dictionary) -> bool:
 # Craft out that were destroyed or left play some other way are no longer the hangar's.
 func _drop_gone() -> void:
 	for key: int in _out.keys():
-		var craft: Ship = _out[key]["ship"]
+		var craft: Ship = _out[key]["ship"] if is_instance_valid(_out[key]["ship"]) else null
 		if not is_instance_valid(craft) or not craft.is_inside_tree() or (not craft.is_visible_in_tree() and not is_handling(craft)):
 			_forget(key)
 
