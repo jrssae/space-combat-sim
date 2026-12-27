@@ -8,6 +8,7 @@ extends Node
 ##   defense grid (`ScsSimCore.set_post`), so a side is a target from the first hit it lands on the station or on a friend in reach.
 ## - **Its berths** (`berths` in the loadout) are blocks of space no shot of its own crosses while a ship lies there or comes in to dock;
 ##   an empty one is free to fire through.
+## - **Its turning sections** (`CapitalRotor`) turn as a ship's do; it has no flight step, so it turns them itself.
 ##
 ## Console: the `capital` command and provider count it among the capitals.
 
@@ -72,8 +73,11 @@ func _exit_tree() -> void:
 	_set_post(0.0)
 
 
-# Disabled, it goes through a hulk's stages as a ship does; its flight would count them for one that flies.
+# Its flight would turn its turning sections and count a disabled hull's stages; it has none, so both are done here.
 func _physics_process(delta: float) -> void:
+	var sim: SimCore = SimCore.for_tree(get_tree()) if not ship.rotors.is_empty() else null
+	if sim != null and sim.ensure_synced():
+		CapitalRotorRows.turn_on(sim.core, [ship] as Array[CapitalShip], delta)
 	if ship.is_hulk() and not ship.hulk_stages.is_cold():
 		ship.advance_hulk(delta)
 

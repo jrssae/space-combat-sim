@@ -54,6 +54,14 @@ func on(piece: String) -> Array[Dictionary]:
 	return out
 
 
+## The body section `section` sits on: the hull for one it does not know.
+func piece_of(section: String) -> String:
+	for entry: Dictionary in pieces:
+		if entry["name"] == section:
+			return entry["piece"]
+	return HULL
+
+
 ## Every hit volume of body `piece`, section by section.
 func volumes_of(piece: String) -> Array[HitShape]:
 	var out: Array[HitShape] = []

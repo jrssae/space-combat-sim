@@ -37,9 +37,12 @@ var rest: float = 1.0
 var _engine_levels := PackedFloat64Array()
 
 
-## The tip lights in `hardpoints` (body frame), or null when it lists none.
-static func make(hardpoints: Dictionary) -> CapitalTipLights:
+## The tip lights in `hardpoints` (body frame), or null when it lists none. With `sections`, only those on `piece` of the ship; `origin` is
+## the place of the node they hang on: a turning piece's pivot, so that its lights turn with it.
+static func make(hardpoints: Dictionary, sections: CapitalSections = null, piece: String = CapitalSections.HULL, origin: Vector3 = Vector3.ZERO) -> CapitalTipLights:
 	var tips: Array[Dictionary] = tips_of(hardpoints)
+	if sections != null:
+		tips = tips.filter(func(tip: Dictionary) -> bool: return sections.piece_of(str(tip.get("section", ""))) == piece)
 	if tips.is_empty():
 		return null
 	var made := CapitalTipLights.new()
@@ -55,11 +58,11 @@ static func make(hardpoints: Dictionary) -> CapitalTipLights:
 	for i: int in tips.size():
 		var at: Array = tips[i]["position"]
 		var c: Array = tips[i]["colour"]
-		made.places.append(Vector3(float(at[0]), float(at[1]), float(at[2])))
+		made.places.append(Vector3(float(at[0]), float(at[1]), float(at[2])) - origin)
 		for k: int in [i, i + tips.size()]:
 			MultiMeshUpload.set_instance_transform(points, k, Transform3D(Basis.IDENTITY, made.places[i]))
 		made.tints.append(Color(float(c[0]), float(c[1]), float(c[2]), float(tips[i]["radius_m"]) * (-1.0 if bool(tips[i].get("blink", false)) else 1.0)))
-		made.engines.append(_nearest_engine(hardpoints, made.places[i]) if bool(tips[i].get("drive", false)) else -1)
+		made.engines.append(_nearest_engine(hardpoints, made.places[i] + origin) if bool(tips[i].get("drive", false)) else -1)
 	made.multimesh = points
 	made.set_level(1.0)
 	return made

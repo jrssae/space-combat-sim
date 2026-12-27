@@ -95,7 +95,7 @@ static func _build_hull(ship: CapitalShip, entry: Dictionary, display_name: Stri
 		ship.hull_piece.add_child(fittings)
 	ship.hull_piece.hide_when_far()  # its marks, doors and bays go with the full mesh past the swap
 	_add_bay_interiors(ship)
-	ship.tip_lights = CapitalTipLights.make(ship._hardpoints)
+	ship.tip_lights = CapitalTipLights.make(ship._hardpoints, ship.sections)
 	if ship.tip_lights != null:
 		ship.add_child(ship.tip_lights)  # on the ship, so they still show on its far mesh
 	ship.hangar = CapitalHangar.make(ship)
@@ -218,6 +218,9 @@ static func _build_rotor(ship: CapitalShip, piece_name: String, entry: Dictionar
 	if rotor.runs_open:
 		InteriorLight.set_inside(rotor.picture, true)  # it runs in the hold, lit by the lamps there and not by the sun
 	rotor.visual_pivot.add_child(rotor.picture)
+	rotor.tip_lights = CapitalTipLights.make(ship._hardpoints, ship.sections, piece_name, rotor.pivot)
+	if rotor.tip_lights != null:
+		rotor.visual_pivot.add_child(rotor.tip_lights)
 	ship.add_child(rotor)
 	ship.rotors.append(rotor)
 

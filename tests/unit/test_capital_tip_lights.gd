@@ -24,6 +24,17 @@ func test_each_point_stands_at_its_tip_in_one_draw() -> void:
 	assert_same(other.multimesh.mesh, tips.multimesh.mesh, "every ship shares the quad and its material")
 
 
+func test_a_turning_pieces_lights_hang_on_it_and_the_hulls_leave_them_out() -> void:
+	var sections := CapitalSections.new()
+	sections.pieces = [{"name": "bow", "piece": CapitalSections.HULL}, {"name": "drum", "piece": "drum"}]
+	var points: Dictionary = {"lights": [(HARDPOINTS["lights"][1] as Dictionary).merged({"section": "bow"}), (HARDPOINTS["lights"][2] as Dictionary).merged({"section": "drum"})]}
+	var still: CapitalTipLights = autofree(CapitalTipLights.make(points, sections))
+	assert_eq(still.places, PackedVector3Array([Vector3(1.0, 20.0, -3.0)]))
+	var turning: CapitalTipLights = autofree(CapitalTipLights.make(points, sections, "drum", Vector3(0.0, 5.0, -40.0)))
+	assert_eq(turning.places, PackedVector3Array([Vector3(0.0, -5.0, -10.0)]), "from its pivot")
+	assert_null(CapitalTipLights.make(points, sections, "boom"), "none on a piece without")
+
+
 func test_they_dim_and_come_back_without_touching_another_ships() -> void:
 	var tips: CapitalTipLights = autofree(CapitalTipLights.make(HARDPOINTS))
 	var sister: CapitalTipLights = autofree(CapitalTipLights.make(HARDPOINTS))
