@@ -4,6 +4,12 @@ extends Node3D
 ## raiders and allied Starfuries are built once at scenario load (`prepare`) and only switched afterwards: parked ships are hidden,
 ## not processing, not targetable and not hittable. `acquire` brings one back at a universe position, `release` parks it again.
 ##
+## **Shared by carriers.** A craft aboard a carrier is no ship yet, but one must be parked for it. Whoever has craft aboard or on their way
+## (`hold_for`: a hangar, a cradle carrier's complement, a fleet's wings) says how many with `craft_held() -> Dictionary` (type -> count),
+## asked whenever it matters, so it is never out of date. `ready_for_holders` builds only what the parked ships do not cover: the ships
+## of a carrier that died or left (`let_go_of`) serve the next. Those a scenario or an encounter had built (`prepare`, `reserve`) stay on
+## top, for whoever holds nothing: `free_count` and an `acquire` without a holder leave the held ones alone.
+##
 ## Each type is built with its `ShipCatalog` faction (`raiders`, `earth_alliance`). Whoever acquires a ship names it;
 ## `next_name(prefix, first)` finds the next free callsign.
 ##
@@ -52,6 +58,9 @@ var _all: Array[Combatant] = []
 var _free: Array[Combatant] = []
 var _types: Dictionary[Combatant, StringName] = {}
 var _in_use: Array[Combatant] = []
+var _holders: Array[Object] = []
+var _reserve: Dictionary[StringName, int] = {}  # type -> how many are for those that hold none, parked or flying
+var _loose: Dictionary[Combatant, bool] = {}  # those in use that no holder took
 
 
 func _ready() -> void:
@@ -78,8 +87,52 @@ static func default_broadcast_range_m(type: StringName) -> float:
 	return CIVILIAN_BROADCAST_RANGE_M if ShipCatalog.is_civilian(type) else 0.0
 
 
-## Builds `count` more ships of `type` (with the faction `ShipCatalog` gives it) and parks them. Returns how many were built.
+## Builds `count` more ships of `type` for whoever asks, none of them for a holder. Returns how many were built.
 func prepare(type: StringName, count: int) -> int:
+	var made: int = _build(type, count)
+	_reserve[type] = _reserve.get(type, 0) + made
+	return made
+
+
+## Keeps `count` ships of `type`, parked or flying, for those that hold none. Returns how many had to be built.
+func reserve(type: StringName, count: int) -> int:
+	_reserve[type] = maxi(_reserve.get(type, 0), count)
+	return _build(type, _short_of(type))
+
+
+## Keeps `count` ships of `type` for those that hold none, beside those they fly now. Returns how many had to be built.
+func reserve_more(type: StringName, count: int) -> int:
+	return reserve(type, _loose_count(type) + count)
+
+
+## Builds ships of `type` until `count` of them are free. Returns how many.
+func make_free(type: StringName, count: int) -> int:
+	return _build(type, count - free_count(type))
+
+
+## `holder` has craft aboard or on their way from now on (`craft_held`), until it is let go of (a node: or freed).
+func hold_for(holder: Object) -> void:
+	if not _holders.has(holder):
+		_holders.append(holder)
+
+
+## `holder` holds nothing any more: its parked ships serve the next.
+func let_go_of(holder: Object) -> void:
+	_holders.erase(holder)
+
+
+## Builds what the parked ships do not cover of all that is held and reserved. Returns how many.
+func ready_for_holders() -> int:
+	var made: int = 0
+	for type: StringName in _held():
+		made += _build(type, _short_of(type))
+	return made
+
+
+# Builds `count` more ships of `type` (with the faction `ShipCatalog` gives it) and parks them. Returns how many were built.
+func _build(type: StringName, count: int) -> int:
+	if count <= 0:
+		return 0
 	assert(world != null and projectiles != null, "ShipPool.prepare: set world and projectiles first")
 	var spec: ShipSpec = ShipCatalog.spec_for(type)
 	if spec == null:
@@ -108,12 +161,13 @@ func prepare(type: StringName, count: int) -> int:
 
 ## Takes a ship of `type` out of the pool, restored and called `display_name`, at `at` (universe) with World-frame `velocity`
 ## (a local velocity: callers with a velocity against the place add `WorldFrame.rest_velocity()`, M6-T08).
-## Returns null, with one warning, when none is free. Interpolation is reset so the move from the park does not smear.
+## Returns null, with one warning, when none is free. Interpolation is reset so the move from the park does not smear. `holder` takes one of those
+## it holds (`hold_for`).
 func acquire(display_name: String, at: UniversePos, basis: Basis = Basis.IDENTITY, velocity: Vector3 = Vector3.ZERO,
-		brain: PilotBrain = null, type: StringName = DEFAULT_TYPE) -> Combatant:
-	var combatant: Combatant = _take(type)
+		brain: PilotBrain = null, type: StringName = DEFAULT_TYPE, holder: Object = null) -> Combatant:
+	var combatant: Combatant = _take(type) if holder != null or free_count(type) > 0 else null
 	if combatant == null:
-		push_warning("ShipPool: no free %s (pool of %d, all in use)" % [type, _count_of(type)])
+		push_warning("ShipPool: no free %s (pool of %d, all in use or held for a carrier)" % [type, _count_of(type)])
 		return null
 	PlayerSide.give(combatant, ShipCatalog.faction_for(type))  # its own people's again, whoever it flew for last
 	var ship: Ship = combatant.ship
@@ -158,6 +212,8 @@ func acquire(display_name: String, at: UniversePos, basis: Basis = Basis.IDENTIT
 	combatant.targetable.set_stealth(Stealth.level_for(ship.spec.asset_id))  # nor what the console gave it
 	_set_brain(combatant, brain)
 	_in_use.append(combatant)
+	if holder == null:
+		_loose[combatant] = true
 	acquired.emit(combatant)
 	return combatant
 
@@ -171,6 +227,7 @@ func release(combatant: Combatant) -> void:
 	if tier != null:
 		tier.forget(combatant)
 	_in_use.erase(combatant)
+	_loose.erase(combatant)
 	_park(combatant)
 	_free.append(combatant)
 
@@ -234,14 +291,28 @@ func pool_size(type: StringName = &"") -> int:
 	return _all.size() if type == &"" else _count_of(type)
 
 
-## Ships parked and ready: every type, or only those of `type`.
+## Ships parked that nobody holds: every type, or only those of `type`.
 func free_count(type: StringName = &"") -> int:
-	if type == &"":
-		return _free.size()
+	var held: Dictionary[StringName, int] = _held()
+	if type != &"":
+		return maxi(parked_count(type) - held.get(type, 0), 0)
+	var n: int = _free.size()
+	for each: StringName in held:
+		n -= mini(held[each], parked_count(each))
+	return n
+
+
+## Ships of `type` parked, those held too.
+func parked_count(type: StringName) -> int:
 	var n: int = 0
 	for combatant: Combatant in _free:
 		n += 1 if _types.get(combatant) == type else 0
 	return n
+
+
+## Ships of `type` that must be parked for craft aboard or on their way.
+func held_count(type: StringName) -> int:
+	return _held().get(type, 0)
 
 
 ## The type a pooled ship was built as (`&""` for a ship that is not from this pool).
@@ -277,6 +348,32 @@ func name_for(type: StringName, seed_value: int, fallback: String = NAME_PREFIX,
 
 
 # --- internals ---------------------------------------------------------------------------------------------------
+
+
+# What every holder has aboard or on its way, by type. One freed meanwhile holds nothing.
+func _held() -> Dictionary[StringName, int]:
+	var out: Dictionary[StringName, int] = {}
+	for i: int in range(_holders.size() - 1, -1, -1):
+		if not is_instance_valid(_holders[i]):
+			_holders.remove_at(i)
+			continue
+		var has: Dictionary = _holders[i].call(&"craft_held")
+		for type: StringName in has:
+			out[type] = out.get(type, 0) + int(has[type])
+	return out
+
+
+# How many ships of `type` are missing for all that is held, and for the reserve that does not fly.
+func _short_of(type: StringName) -> int:
+	return held_count(type) + maxi(_reserve.get(type, 0) - _loose_count(type), 0) - parked_count(type)
+
+
+# Ships of `type` in use that no holder took.
+func _loose_count(type: StringName) -> int:
+	var n: int = 0
+	for combatant: Combatant in _loose:
+		n += 1 if _types.get(combatant) == type else 0
+	return n
 
 
 func _park_position() -> UniversePos:
@@ -332,7 +429,7 @@ func _count_of(type: StringName) -> int:
 func _register_provider(provider_name: StringName, type: StringName, noun: String) -> void:
 	DebugConsole.registry.register_provider(provider_name, ConsoleVars.new({
 		&"pool_size": {"get": func() -> int: return pool_size(type), "doc": "%s built at scenario load" % noun},
-		&"free": {"get": func() -> int: return free_count(type), "doc": "%s parked and ready" % noun},
+		&"free": {"get": func() -> int: return free_count(type), "doc": "%s parked and ready, those held for a carrier left out" % noun},
 		&"alive": {"get": func() -> int: return alive(type).size(), "doc": "%s in the world" % noun},
 		&"list": {"get": func() -> PackedStringArray: return _console_list(type), "doc": "%s in the world: name, hull %%, range from the player" % noun},
 		&"selected_brain": {"get": func() -> Variant: return _console_selected_brain(type),

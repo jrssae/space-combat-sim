@@ -48,25 +48,27 @@ func _check(c: Combatant, what: String) -> void:
 		assert_eq(c.cannon.shot_fired.get_connections().filter(func(at: Dictionary) -> bool:
 			return (at["callable"] as Callable).get_object() == main.audio).size(), 1, "%s: its shots sound once" % what)
 	assert_gt(main.debris.set_count(StringName(c.ship.spec.asset_id)), 0, "%s: its pieces are ready" % what)
-	var free: int = main.ships.free_count(type)
+	var parked: int = main.ships.parked_count(type)
 	_lost.clear()
 	c.damageable.kill()
 	assert_eq(_lost, [c] as Array[Combatant], "%s: its loss is told once" % what)
-	assert_eq(main.ships.free_count(type), free + 1, "%s: back in the pool" % what)
+	assert_eq(main.ships.parked_count(type), parked + 1, "%s: back in the pool" % what)
 	assert_false(c.ship.visible, "%s: and out of sight" % what)
 
 
-# The craft of `type` that `build` has the pool make, taken into play.
-func _taken(type: StringName) -> Combatant:
+# A craft of `type` out of the pool and in play, one of `holder`'s when there is one.
+func _taken(type: StringName, holder: Object = null) -> Combatant:
 	return main.ships.acquire("NEW 1", main.world.to_universe(main.ship.global_position + Vector3(900.0, 0.0, 0.0)), Basis.IDENTITY,
-			main.world.rest_velocity(), null, type)
+			main.world.rest_velocity(), null, type, holder)
 
 
 func test_a_hangars_craft() -> void:
 	var type: StringName = &"narn_frazi"
 	assert_eq(main.ships.pool_size(type), 0, "the scenario has none")
-	assert_eq(HangarCraft.fill_pool(main.ships, {type: 1}, {}), 1)
-	_check(_taken(type), "a hangar's")
+	var hangar := PoolHolder.new({type: 1})
+	main.ships.hold_for(hangar)
+	assert_eq(main.ships.ready_for_holders(), 1)
+	_check(_taken(type, hangar), "a hangar's")
 
 
 func test_a_carriers_complement() -> void:
@@ -96,7 +98,7 @@ func test_a_ships_own_growth() -> void:
 	h.set_physics_process(true)
 	await wait_physics_frames(60)
 	assert_gt(main.ships.pool_size(type), had, "it grew one the pool had not")
-	_check(_taken(type), "a grown")
+	_check(_taken(type, h), "a grown")
 
 
 func test_a_dock_visitor() -> void:

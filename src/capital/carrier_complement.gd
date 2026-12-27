@@ -43,6 +43,7 @@ var _type: StringName = &""
 var _least: int = 0
 var _filled: bool = false
 var _away: int = 0  # its fighters that left play with it: on their cradles again once it is back
+var _taking: int = 0  # coming aboard now
 var _label: String = ""  # the ship's name when its fighters came aboard: what its numbers are drawn from
 var _crew: Array[Combatant] = []  # every fighter it brought aboard and has not lost
 var _lost: Dictionary = {}  # combatant -> its destroyed callback
@@ -74,6 +75,12 @@ func is_expected() -> bool:
 
 func type() -> StringName:
 	return _type
+
+
+## Those still to come aboard need a ship of the pool each (`ShipPool.hold_for`): at first one for every cradle, later those that left play
+## with it. The ones on its cradles are ships already.
+func craft_held() -> Dictionary[StringName, int]:
+	return {_type: _taking + (places() if is_expected() else _away)}
 
 
 ## How many fighters it has a cradle for.
@@ -118,6 +125,19 @@ func empty() -> void:
 	enabled = false
 	_away = 0
 	stow_clamped()
+
+
+## The carrier leaves the game: its fighters go back to their pool, clamped, in its dock's hands or flying, and it knows none of them any more.
+func stand_down() -> void:
+	empty()
+	var pool: ShipPool = ShipPool.for_tree(get_tree()) if is_inside_tree() else null
+	if pool == null or _crew.is_empty():
+		return
+	_ship.pads.reset()
+	for c: Combatant in _crew.duplicate():
+		_drop(c)
+		if is_instance_valid(c.ship) and c.ship.is_inside_tree():
+			pool.release(c)
 
 
 ## Its clamped fighters leave play with the ship (it jumped out, it was taken away): back to their pool. Returns how many.
@@ -270,10 +290,13 @@ func _man(count: int) -> void:
 	var pool: ShipPool = ShipPool.for_tree(get_tree())
 	var world: WorldFrame = WorldFrame.of(_ship)
 	var pads: CarrierDock = _ship.pads
-	pool.prepare(_type, maxi(count - pool.free_count(_type), 0))
+	pool.hold_for(self)
+	_taking = count
+	pool.ready_for_holders()
+	_taking = 0
 	for k: int in count:
 		var index: int = pads.cradles.first_in(CarrierCradles.State.FREE)
-		var c: Combatant = HangarCraft.acquire(pool, world, _ship, _ship, pads.cradles, index, _type, k, 0) if index >= 0 else null
+		var c: Combatant = HangarCraft.acquire(pool, self, world, _ship, _ship, pads.cradles, index, _type, k, 0) if index >= 0 else null
 		if c == null:
 			break
 		c.ship.tier_exempt = true  # its carrier's while out, as a hangar's: parked in the tier, hidden, it would read as gone

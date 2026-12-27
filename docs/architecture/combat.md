@@ -202,9 +202,9 @@ hit point (World-local) = t0 + v_t * dt * t + B * (a + t * (b - a))
   `acquire(name, at: UniversePos, basis, velocity, brain)` enables the ship first, then sets the pose from
   `World.universe_to_local(at)`, the velocities and a full hull, and calls `reset_physics_interpolation()`.
   `release` parks it again. On `built`, `GameServices.look_after_pool` has each heard, broken up and watched.
+- Carriers share it; a held ship (`hold_for`) is not free: capital-ships/carrier-launch.md, "The pool".
 - `DebrisPool` holds 2 chunk sets per chunked asset type (one break-up's worth each); a third simultaneous
-  break-up gets one-shot chunks (a Starfury's chunks are held as a staged wreck for about a second first, §15.7). Pools stay
-  small: parked nodes still cost memory.
+  break-up gets one-shot chunks (a Starfury's chunks are held as a staged wreck for about a second first, §15.7).
 
 ### §15.7 Destruction
 

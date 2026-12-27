@@ -208,6 +208,11 @@ func count_aboard() -> Dictionary[StringName, int]:
 	return out
 
 
+## The craft aboard need a ship of the pool each to go out in (`ShipPool.hold_for`).
+func craft_held() -> Dictionary[StringName, int]:
+	return count_aboard()
+
+
 ## How many craft of `type` the bays it leaves by hold together.
 func capacity_for(type: StringName) -> int:
 	return BayBerths.capacity_for(ship.hardpoints(), options, type)

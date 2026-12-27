@@ -246,17 +246,14 @@ func _look_after(pooled: Combatant) -> void:
 	director.watch(pooled)
 
 
-## Grows the pool of `type` to at least `count` ships. Returns how many were built.
+## Has the pool keep at least `count` ships of `type` beside those the carriers hold. Returns how many were built.
 func ensure_pool(type: StringName, count: int) -> int:
-	return ships.prepare(type, maxi(count - ships.pool_size(type), 0))
+	return ships.reserve(type, count)
 
 
 ## Grows the pool of `type` until `count` of it are free. Returns how many were built (0 when enough are free).
 func ensure_free(type: StringName, count: int) -> int:
-	var short: int = count - ships.free_count(type)
-	if short <= 0:
-		return 0
-	return ensure_pool(type, ships.pool_size(type) + short)
+	return ships.make_free(type, count)
 
 
 ## The scenario's route called `route_name`, or null (a mission sends a ship on to another of its routes).

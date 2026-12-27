@@ -78,8 +78,6 @@ var _out: Dictionary = {}  # ship instance id -> {ship, combatant, type}
 var _decide_s: float = 0.0
 var _fought: bool = false  # a hostile came within reach since everyone was last home
 var _pump_s: float = 0.0
-var _pool_ready: bool = false
-var _prepared: Dictionary = {}  # craft type -> ships this hangar has built into the pool
 var _held_floor: Vector2i = Vector2i.ZERO  # the fewest hostile fighters and warships within reach since the recall
 var _wings_gone: Array[int] = []  # the wings (0 first) out in this fight
 
@@ -127,7 +125,7 @@ func _ready() -> void:
 	BayElevatorNode.add_all(self)
 	lifted.connect(_on_lifted)
 	set_physics_process(true)
-	_prepare_when_placed.call_deferred()
+	prepare_pool.call_deferred()  # once it is in play: a hangar emptied straight after spawning asks for nothing
 
 
 ## Fills the hangar with the loadout's craft (`loadouts.json` `launches`) that its bays take and the catalogue has, up to the
@@ -146,6 +144,7 @@ func stock_from_loadout() -> int:
 			total += n
 	growth.stocked()
 	wings.restock()
+	prepare_pool()
 	return total
 
 
@@ -157,14 +156,13 @@ func empty() -> void:
 	wings.restock()
 
 
-## Makes sure the ship pool can field the stock: adds ships of each type to it up to the most this hangar has carried. Returns
-## how many were built.
+## Makes sure the ship pool can field what is aboard: it builds what the ships parked there do not cover. Returns how many were built.
 func prepare_pool() -> int:
 	var pool: ShipPool = ShipPool.for_tree(get_tree()) if is_inside_tree() else null
 	if pool == null:
 		return 0
-	_pool_ready = true
-	return HangarCraft.fill_pool(pool, stock, _prepared)
+	pool.hold_for(self)
+	return pool.ready_for_holders()
 
 
 ## Whether a visiting craft may take cradle `index`: the bay works, nothing uses the cradle, and the hangar's own craft that
@@ -476,7 +474,7 @@ func _send(entry: Dictionary, index: int) -> void:
 
 
 func _acquire(type: StringName, index: int, callsign_wing: int = 0) -> Combatant:
-	return HangarCraft.acquire(ShipPool.for_tree(get_tree()), WorldFrame.of(ship), ship, carrier(), cradles, index, type, sent,
+	return HangarCraft.acquire(ShipPool.for_tree(get_tree()), self, WorldFrame.of(ship), ship, carrier(), cradles, index, type, sent,
 			callsign_wing)
 
 
@@ -546,13 +544,6 @@ func _forget(key: int, lost: bool = false, docked: bool = false) -> void:
 	var combatant: Combatant = entry.get("combatant") as Combatant
 	if combatant != null and is_instance_valid(combatant.damageable) and combatant.damageable.destroyed.is_connected(entry["lost"]):
 		combatant.damageable.destroyed.disconnect(entry["lost"])
-
-
-# The pool gets the stock's worth of ships once the carrier is in play (not for a hangar emptied straight after spawning).
-func _prepare_when_placed() -> void:
-	if not _pool_ready and not stock.is_empty() and is_inside_tree():
-		_pool_ready = true
-		prepare_pool()
 
 
 # A craft home: off its cradle and back to its pool, one more aboard.

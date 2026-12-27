@@ -85,9 +85,9 @@ func reserve_pools() -> void:
 	var t0: int = Time.get_ticks_usec()
 	# A pool size asked for outright (the benchmark's layouts, tests of a dry pool) is the whole answer.
 	if _services.raider_pool_size < 0:
-		_ships.ensure_free(ShipPool.DEFAULT_TYPE, MAX_RAID)
+		_services.ships.reserve_more(ShipPool.DEFAULT_TYPE, MAX_RAID)
 	if _services.ally_pool_size < 0:
-		_ships.ensure_free(ShipPool.ALLY_TYPE, LaunchDirector.WING_SIZE * maxi(scramble_wings.size(), 1))
+		_services.ships.reserve_more(ShipPool.ALLY_TYPE, LaunchDirector.WING_SIZE * maxi(scramble_wings.size(), 1))
 	reserved_ms = float(Time.get_ticks_usec() - t0) / 1000.0
 
 

@@ -73,9 +73,7 @@ func _add() -> void:
 	_join_wing()
 	grown += 1
 	_to_send += 1
-	var pool: ShipPool = ShipPool.for_tree(_hangar.get_tree()) if _hangar.is_inside_tree() else null
-	if pool != null and pool.free_count(type) < int(_hangar.stock[type]):
-		pool.prepare(type, 1)  # one that its ship left behind still flies
+	_hangar.prepare_pool()  # one that its ship left behind still flies
 
 
 # The new one is of the wing that misses the most.

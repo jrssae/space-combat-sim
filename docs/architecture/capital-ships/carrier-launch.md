@@ -41,7 +41,13 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   scenario capital's `fighters`), or `"chance"`: `HangarRules.chance_fighters` picks one of the loadout's `chance_fighters` by a hash of
   the seed and the ship (a G'Quan's 12 or 24, Q225). A craft exists only while out: it is
   taken from the ship pool to launch (as the carrier's faction, its catalogue pilot, a wing callsign from `carrier_launch.callsigns`
-  so a Starfury wears its wing's livery) and given back when it docks; `prepare_pool` builds the stock's worth into the pool.
+  so a Starfury wears its wing's livery) and given back when it docks.
+- **The pool** (`ShipPool`, combat.md §15.6) is shared by all carriers. Whoever has craft aboard or on their way (`hold_for`: a hangar, a
+  cradle carrier's complement, a fleet's wings) tells how many by `craft_held()`, and `prepare_pool` (`ready_for_holders`) builds only
+  what the parked ships do not cover: the pool grows to the most craft ever in play or aboard at once. A carrier that died or was
+  taken back (`FleetRelease`, `stand_down`) leaves its ships to the next. What a scenario, an encounter or the station had built
+  (`prepare`, `reserve`, `reserve_more`) stays on top for those that hold none: `free_count`, `make_free` and an `acquire` without a
+  holder leave the held ones alone. A ship starts each life with nothing of its last (side, marks, hull, missiles, wing, home, folded wings).
 - **Bays** (`BayBerths`, from `hardpoints.json` `bays`). Each bay gives cradles nose out of its mouth on its floor (a third of the
   mouth under the exit point): a bay with a lift (the Nova, Q71) `elevator_abreast` (3) lanes side by side in `elevator_rows` (2)
   rows 14 m apart on the lift; a big hall

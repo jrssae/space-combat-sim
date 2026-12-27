@@ -71,17 +71,14 @@ static func _free_now(id: int) -> void:
 		ship.queue_free()
 
 
+# The ship forgets them too: they, and those that stood by for what it had aboard, fly for the next carrier from now on.
 static func _take_in_craft(ship: CapitalShip, pool: ShipPool) -> void:
-	var out: Array[Combatant] = []
 	if ship.hangar != null:
-		for craft: Dictionary in ship.hangar.craft_out():
-			out.append(craft["combatant"])
+		ship.hangar.stand_down()
+		pool.let_go_of(ship.hangar)
 	var complement: CarrierComplement = CarrierComplement.of(ship)
 	if complement != null:
-		out.append_array(complement.craft_out())
-		complement.stow_clamped()
+		complement.stand_down()
+		pool.let_go_of(complement)
 	if WarshipRacks.of(ship) != null:
 		WarshipRacks.of(ship).take_in_all()
-	for c: Combatant in out:
-		if is_instance_valid(c) and is_instance_valid(c.ship) and c.ship.is_inside_tree() and not c.damageable.hull.destroyed:
-			pool.release(c)

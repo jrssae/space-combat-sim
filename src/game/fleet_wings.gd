@@ -12,14 +12,13 @@ const WING_META: StringName = &"fleet_wing"
 var services: GameServices = null
 
 var _promised: Dictionary[FleetGroup, Dictionary] = {}  # its wings still to come, by number -> true: each has its ships promised
-var _cradles: Array[CarrierComplement] = []  # whose fighters are promised too, until they are aboard
 
 
 func _init(p_services: GameServices) -> void:
 	services = p_services
 
 
-## Builds the pool's ships for the group's wings and cradles now, on top of what other waiting fleets were promised.
+## Has the pool hold ships for the group's wings and cradles from now on, beside what others hold.
 func reserve(group: FleetGroup) -> void:
 	_promised[group] = {}
 	for w: int in (group.fleet["wings"] as Array).size():
@@ -27,26 +26,28 @@ func reserve(group: FleetGroup) -> void:
 	for ship: CapitalShip in group.capitals:
 		var complement: CarrierComplement = CarrierComplement.of(ship)
 		if complement != null and complement.enabled:
-			_cradles.append(complement)
+			services.ships.hold_for(complement)
 		if WarshipRacks.of(ship) != null:
 			WarshipRacks.of(ship).prepare()
-	var wanted: Dictionary[StringName, int] = {}
-	for other: FleetGroup in _promised:
-		for w: int in _promised[other]:
-			var wing: Dictionary = other.fleet["wings"][w]
-			wanted[wing["type"]] = wanted.get(wing["type"], 0) + int(wing["count"])
-	_cradles = _cradles.filter(func(c: Variant) -> bool: return is_instance_valid(c) and (c as CarrierComplement).is_expected())
-	for complement: CarrierComplement in _cradles:
-		wanted[complement.type()] = wanted.get(complement.type(), 0) + complement.places()
-	for type: StringName in wanted:
-		services.ensure_free(type, wanted[type])
+	services.ships.hold_for(self)
+	services.ships.ready_for_holders()
+
+
+## The wings still to come need a ship of the pool each (`ShipPool.hold_for`).
+func craft_held() -> Dictionary[StringName, int]:
+	var out: Dictionary[StringName, int] = {}
+	for group: FleetGroup in _promised:
+		for w: int in _promised[group]:
+			var wing: Dictionary = group.fleet["wings"][w]
+			out[wing["type"]] = out.get(wing["type"], 0) + int(wing["count"])
+	return out
 
 
 ## What `group` was promised and has not taken is free for others.
 func forgo(group: FleetGroup) -> void:
 	_promised.erase(group)
 	for ship: CapitalShip in group.hulls():
-		_cradles.erase(CarrierComplement.of(ship))
+		services.ships.let_go_of(CarrierComplement.of(ship))
 
 
 ## The `w`th wing's ships out of the pool, each where `where` puts the `k`th, for the group's side.
@@ -63,7 +64,7 @@ func take(group: FleetGroup, w: int, where: Callable, velocity: Vector3) -> Arra
 		var at: UniversePos = services.world.to_universe(xform.origin)
 		var made: Dictionary = BrainFactory.from_behaviour({"type": "ai", "profile": ShipCatalog.entry_text(type, "ai_profile")}, at,
 				hash([label, services.scenario_seed]))
-		var c: Combatant = ships.acquire(label, at, xform.basis, velocity, made["brain"] as PilotBrain, type) if bool(made["ok"]) else null
+		var c: Combatant = ships.acquire(label, at, xform.basis, velocity, made["brain"] as PilotBrain, type, self) if bool(made["ok"]) else null
 		if c == null:
 			push_warning("FleetSpawner: no %s for %s (%s)" % [type, group.label, made["error"] if not bool(made["ok"]) else "pool empty"])
 			continue
