@@ -325,7 +325,8 @@ WEIGHTS: dict[str, float] = {
     "integration/test_ea_asimov.gd": 17,
     "integration/test_ea_omega.gd": 17,
     "integration/test_frame_carry.gd": 17,
-    "integration/test_fx_pool.gd": 17,
+    "integration/test_fx_pool.gd": 20,
+    "integration/test_sprays.gd": 14,  # from a local run
     "integration/test_gate_departure_forming.gd": 17,
     "integration/test_own_ship_status.gd": 17,
     "integration/test_raider_flight.gd": 17,

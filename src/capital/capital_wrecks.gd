@@ -169,7 +169,7 @@ func _let_go(b: CapitalBreakup, index: int, bodies: Array) -> void:
 	var velocity: Vector3 = b.wreck.point_velocity(b.wreck.offset_of(index))
 	if director != null and is_instance_valid(director):
 		director.draw_explosion(b.fireball_radius(index, spec), at, velocity, spec.energy_j() if spec != null else 0.0, true,
-				b.way_out(index), ExplosionPool.Look.CUTSCENE if b.cutscene else ExplosionPool.Look.BATTLE)
+				b.way_out(index), b.look)
 	if spec == null:
 		return
 	if b.blasts == 0:

@@ -67,6 +67,7 @@ verb that takes sim time. `m.needs_station = false` lets Babylon 5 fall without 
 ### Capitals
 
 - `m.set_capital_orders(faction: StringName, takes: bool)`: Whether `faction`'s capitals take the player's orders from the comms menu, over the scenario's word and its relation to the player.
+- `m.set_cutscene_death(ship_name: String, on: bool = true) -> bool`: Has the capital `ship_name` die as in a cutscene, its blasts throwing the full spray of glowing bits and scraps, or (`on` false) as in any battle.
 - `m.set_player_standing(counts: bool)`: Whether the player's hits on ships that are not his enemies count against him, as in free flight: warnings, then their side hostile to him (`PlayerStanding`).
 
 ### Queries

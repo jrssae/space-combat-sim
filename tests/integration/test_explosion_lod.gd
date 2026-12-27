@@ -67,7 +67,7 @@ func test_a_near_death_is_the_full_explosion_as_before() -> void:
 	assert_false(made[0].reduced, "the full effect")
 	assert_eq(_flash_count(), 0, "no far flash")
 	assert_gt(main.debris.active_chunk_count(), debris_before, "and its debris")
-	assert_gt(main.fx.busy_count(FxSpecs.EXPLOSION_SPARKS), 0, "and its sparks")
+	assert_eq(main.fx.busy_count(FxSpecs.BURST_SMALL), 1, "and its streaks")
 
 
 func test_a_death_between_is_a_reduced_explosion_with_no_light_and_no_debris() -> void:
@@ -81,8 +81,7 @@ func test_a_death_between_is_a_reduced_explosion_with_no_light_and_no_debris() -
 	assert_eq(made.size(), 1)
 	assert_true(made[0].reduced, "the reduced effect")
 	assert_false(made[0].lit(), "no light")
-	assert_eq(main.fx.busy_count(FxSpecs.EXPLOSION_SPARKS), 0, "no sparks")
-	assert_eq(main.fx.busy_count(FxSpecs.EXPLOSION_FRAGMENTS), 0, "no fragments")
+	assert_eq(main.fx.busy_count(FxSpecs.BURST_SMALL), 0, "no streaks")
 	assert_eq(main.debris.active_chunk_count(), debris_before, "no debris")
 
 

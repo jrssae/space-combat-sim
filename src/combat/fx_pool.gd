@@ -25,6 +25,7 @@ extends Node3D
 const VISIBILITY_HALF_M: float = 220.0
 const HANDLE_SLOT_MASK: int = 0xFFFF
 const BURST_DISTANCE_M: float = 40.0
+const SAMPLE_BLAST_M: float = 8.0
 const STRIKE_COLOR: StringName = &"strike_color"
 
 const _IDLE: int = 0
@@ -343,6 +344,7 @@ func _cmd_fxburst(args: Dictionary) -> ConsoleResult:
 		if FxSpecs.spec(i)["name"] == String(args[&"effect"]):
 			effect = i
 	var forward: Vector3 = -camera.global_basis.z
+	var size: float = SAMPLE_BLAST_M if effect >= FxSpecs.SPRAY_SMALL else 1.0  # the sprays are in blast radii or reaches
 	var handle: int = burst(effect, camera.global_position + forward * BURST_DISTANCE_M, -forward, Vector3.ZERO,
-			FxSpecs.DEBRIS_MIN_S)
+			FxSpecs.DEBRIS_MIN_S, size)
 	return ConsoleResult.line("%s burst%s" % [args[&"effect"], "" if handle != 0 else " (density 0: nothing thrown)"])

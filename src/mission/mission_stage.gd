@@ -478,6 +478,18 @@ func hold_of(actor: String) -> Dictionary:
 	return room
 
 
+## Whether the capital named `ship_name` dies as in a cutscene (`CapitalShip.cutscene_death`), a scenario's or a fleet's too, which are no
+## actors. False when none in play has the name.
+func set_cutscene_death(ship_name: String, on: bool) -> bool:
+	var found: bool = false
+	for node: Node in world.get_tree().get_nodes_in_group(CapitalShip.GROUP):
+		var cap := node as CapitalShip
+		if cap != null and not cap.damageable.hull.destroyed and MissionWorld.key(cap.targetable.display_name) == MissionWorld.key(ship_name):
+			cap.cutscene_death = on
+			found = true
+	return found
+
+
 ## The `Targetable` id of the actor `actor` (its radar contact), or 0 when it is not in play or has no marker (M5-T25).
 func target_id(actor: String) -> int:
 	var node: Node3D = _node_of(MissionWorld.key(actor))

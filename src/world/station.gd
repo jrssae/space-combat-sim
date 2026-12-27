@@ -311,6 +311,15 @@ func set_spinning(on: bool) -> void:
 		surfaces.set_drum_rate(drum_body.get_instance_id(), spin.rate_rad_s if on else 0.0)
 
 
+## How fast the turn of a station's drum carries its skin at `at` (World), zero for any other `body`.
+static func drum_turn_at(body: Node3D, at: Vector3) -> Vector3:
+	var marker := body.get_meta(Targetable.SPEAKS_FOR) as Node if body != null and body.has_meta(Targetable.SPEAKS_FOR) else null
+	var station := marker.get_parent() as Station if marker != null else null
+	if station == null or station.drum_body != body or not station.spinning:
+		return Vector3.ZERO
+	return (body.global_basis.z * station.spin.rate_rad_s).cross(at - body.global_position)
+
+
 ## Where the pieces of `surfaces.radar_hull` are now, World frame.
 func radar_places() -> Array[Transform3D]:
 	return [global_transform, drum_body.global_transform]

@@ -232,6 +232,7 @@ Capital ships parked at load, held still.
 | `helm` | str | `hold` | a helm |
 | `jump_call` | bool | not in missions | calls and answers jumps |
 | `transponder` | bool | false | its enemies know the ship from the start |
+| `cutscene_death` | bool | false | it dies as in a cutscene, with the full spray of bits and scraps (`m.set_cutscene_death`) |
 
 ### `fleets`
 

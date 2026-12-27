@@ -471,6 +471,13 @@ pub fn nearest_on(v: &SurfaceVolume, q: V) -> (f64, V) {
     (len3(sub3(l, near)), to_body(v, near))
 }
 
+/// The way out of volume `v` at body-frame point `q` just off it, of length 1; none for a point inside it.
+pub fn outward(v: &SurfaceVolume, q: V) -> Option<V> {
+    let out = sub3(q, nearest_on(v, q).1);
+    let off = len3(out);
+    (off > 1e-9).then(|| scale3(out, 1.0 / off))
+}
+
 /// The surface's nearest point to body-frame point `q`: its distance, the point and the volume, or none for an empty
 /// surface. Ties go to the earlier volume.
 pub fn nearest(s: &Surface, q: V) -> Option<(f64, V, usize)> {

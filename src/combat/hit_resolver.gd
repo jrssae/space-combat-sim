@@ -30,16 +30,15 @@ extends Node
 signal hit_resolved(info: HitInfo)
 
 const LATE_PRIORITY: int = 200
-## What a bolt's hit shows, for comparing them: the old mirrored sparks, the spray of bits, or both.
-enum HitLook { SPARKS, SPRAY, BOTH }
-
-## What a projectile throws off the hull it strikes: a beam today's sparks, a bolt a spray of glowing bits, a plasma bolt a hotter one.
+## What a projectile throws off the hull it strikes: a beam mirrored sparks, a bolt a spray of glowing bits, a plasma bolt a hotter one.
 const SPRAY_NONE: int = 0
 const SPRAY_BOLT: int = 1
 const SPRAY_PLASMA: int = 2
 ## The white added to a strike's color where it starts, and how much hotter plasma's is.
 const STRIKE_WHITE := Color(1.4, 1.4, 1.4, 0.0)
 const STRIKE_PLASMA_HEAT: float = 1.25
+## A spray whose reach is smaller than this on the picture is not thrown, px.
+const STRIKE_LEAST_PX: float = 1.0
 ## A missile's warhead blasts where it strikes (M10-T09, D12.6): this row of `BlastTable`.
 const MISSILE_BLAST: StringName = &"missile"
 
@@ -119,8 +118,6 @@ var _best_t: float = INF
 var _best_a := Vector3.ZERO
 var _best_b := Vector3.ZERO
 var _best_stop: bool = false  # the best hit is a bolt stopping on a big hull it cannot hurt (M7-T07)
-## What bolts show where they land (`HitLook`).
-var hit_look: HitLook = HitLook.SPRAY
 var _spray_reach_m: float = 0.0  # the landing bolt's own spray reach (0: by its damage)
 var _best_shape: HitShape = null  # the hit volume the best hit enters, of a hull without a surface
 var _best_volume: int = -1  # the big hull's volume the best hit enters (M10-T08), else -1
@@ -128,6 +125,8 @@ var _best_volume: int = -1  # the big hull's volume the best hit enters (M10-T08
 var friendly_fire: bool = false
 ## Throws the sparks of a hull hit (`Main` sets it); none without it.
 var fx: FxPool = null
+## The pool's handle of the last bolt's spray (a readout).
+var last_strike: int = 0
 
 
 func _init() -> void:
@@ -456,12 +455,10 @@ func _land(i: int, delta: float) -> void:
 	_flash_at(j, local_point, i)
 	var away: Vector3 = _surface_normal(j, local_point, info.normal)
 	if fx != null:
-		var hull_velocity: Vector3 = move / maxf(delta, 1e-6)
-		var is_bolt: bool = spray != SPRAY_NONE and warhead.is_empty()
-		if spray == SPRAY_NONE or (is_bolt and hit_look != HitLook.SPRAY):
-			_throw_sparks(info, t0 + move * t, hull_velocity)
-		if is_bolt and hit_look != HitLook.SPARKS:
-			_throw_strike(info, away, hull_velocity + _turning(j, basis * local_point), _bolt_colors[i], spray == SPRAY_PLASMA)
+		if spray == SPRAY_NONE:
+			_throw_sparks(info, t0 + move * t, move / maxf(delta, 1e-6))
+		elif warhead.is_empty():  # a warhead's blast throws its own
+			_throw_strike(info, away, _skin_velocity(j, info.point), _bolt_colors[i], spray == SPRAY_PLASMA)
 	hit_resolved.emit(info)
 	if not warhead.is_empty():
 		var blast: BlastSpec = BlastTable.spec(warhead)
@@ -510,10 +507,23 @@ func _spray_of(c: int) -> int:
 	return SPRAY_PLASMA if (bolt.plasma if bolt != null else BoltMesh.is_plasma(made >> 8)) else SPRAY_BOLT
 
 
-# How fast hull `j`'s own turn carries its point `arm` from its center, World frame.
-func _turning(j: int, arm: Vector3) -> Vector3:
-	var body := instance_from_id(_body_ids[j]) as RigidBody3D
-	return body.angular_velocity.cross(arm) if body != null else Vector3.ZERO
+# How fast hull `j`'s skin moves at `at`, World frame: with its ship's flight and turn, a rotating section's with its own turn on top.
+func _skin_velocity(j: int, at: Vector3) -> Vector3:
+	var body := instance_from_id(_body_ids[j]) as Node3D
+	var rotor := body as CapitalRotor
+	var ship := (rotor.capital if rotor != null else body) as RigidBody3D
+	if ship == null:
+		return _velocities[j] + Station.drum_turn_at(body, at)
+	var origin: Vector3 = ship.global_position
+	var velocity: Vector3 = ship.linear_velocity
+	var turn: Vector3 = ship.angular_velocity
+	var row: Array = TierDirector.row_pose(ship) if ship.has_meta(TierDirector.TIER_META) else []
+	if not row.is_empty():  # it flies on far from where its node is parked
+		origin = (row[0] as Transform3D).origin
+		velocity = row[1]
+		turn = row[2]
+	var skin: Vector3 = velocity + turn.cross(at - origin)
+	return skin if rotor == null else skin + (_basis(j) * rotor.axis * rotor.spin_rad_s).cross(at - _starts[j])
 
 
 # The way out of hull `j` where it was struck, World frame: off the volume the bolt entered, else back along the bolt.
@@ -526,11 +536,21 @@ func _surface_normal(j: int, local_point: Vector3, back: Vector3) -> Vector3:
 	return _basis(j) * out if out != Vector3.ZERO else back
 
 
+# How large `reach` meters at `at` is on the picture, px; without end with no camera.
+func _reach_px(reach: float, at: Vector3) -> float:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera == null:
+		return INF
+	return reach * ExplosionLod.pixels_per_radian(ExplosionLod.picture_lines(get_viewport()), camera.fov) / maxf(camera.global_position.distance_to(at), 0.001)
+
+
 # A bolt's bits fly off the hull along `away` in the bolt's color, cooling, as far and as many as its weapon or its damage says.
 func _throw_strike(info: HitInfo, away: Vector3, hull_velocity: Vector3, color: Color, plasma: bool) -> void:
 	var reach: float = _spray_reach_m if _spray_reach_m > 0.0 else FxSpecs.hit_reach_m(info.damage, plasma)
-	var handle: int = fx.burst(FxSpecs.strike_for(reach), info.point, away, hull_velocity, 0.0, reach, FxSpecs.strike_share(reach, plasma))
-	fx.heat(handle, color * (STRIKE_PLASMA_HEAT if plasma else 1.0) + STRIKE_WHITE * (0.6 if plasma else 1.0))
+	if _reach_px(reach, info.point) < STRIKE_LEAST_PX:
+		return  # too far to see: it would only take an emitter from a hit near by
+	last_strike = fx.burst(FxSpecs.strike_for(reach), info.point, away, hull_velocity, 0.0, reach, FxSpecs.strike_share(reach, plasma))
+	fx.heat(last_strike, color * (STRIKE_PLASMA_HEAT if plasma else 1.0) + STRIKE_WHITE * (0.6 if plasma else 1.0))
 
 
 # Sparks fly back off the hull, mirrored about the surface (taken as radial from the centre).

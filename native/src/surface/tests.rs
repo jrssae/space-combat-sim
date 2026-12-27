@@ -751,3 +751,15 @@ fn a_door_told_anew_stops_a_bolt_where_it_stands_and_leaves_the_hull_as_it_was()
     set_tail(&mut s, 99, &door, &[]);
     assert_eq!(s.volumes.len(), hull + 2, "a number past the end adds at the end");
 }
+
+#[test]
+fn the_way_out_of_a_volume_points_from_its_skin_and_is_none_inside() {
+    let s = from_packed(&packed_box([10.0, 0.0, 0.0], [2.0, 3.0, 4.0]), 0.0);
+    let top = outward(&s.volumes[0], [11.0, 3.5, -1.0]).unwrap();
+    assert!((top[0].abs() + (top[1] - 1.0).abs() + top[2].abs()) < 1e-9, "off the top face: {top:?}");
+    assert!(outward(&s.volumes[0], [10.5, 1.0, 0.0]).is_none(), "a point inside has none");
+    let c = from_packed(&packed_capsule([0.0, 0.0, 0.0], 5.0, 2.0), 0.0);
+    let side = outward(&c.volumes[0], [3.0, 1.0, 3.0]).unwrap();
+    let k = std::f64::consts::FRAC_1_SQRT_2;
+    assert!(((side[0] - k).abs() + side[1].abs() + (side[2] - k).abs()) < 1e-9, "round the capsule: {side:?}");
+}

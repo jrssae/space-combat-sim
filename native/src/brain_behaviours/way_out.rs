@@ -105,6 +105,7 @@ pub struct Around<'a> {
 
 impl<'a> Around<'a> {
     /// The big hulls among `hulls` of `rows` and the pieces of `wrecks`, for one whose way past small craft is somebody else's to find.
+    #[cfg(test)]
     pub fn hulls(rows: &'a Rows, hulls: &'a [i32], wrecks: &'a [&'a Rows]) -> Around<'a> {
         Around { rows, own_row: usize::MAX, hulls, craft: &[], others: wrecks, exempt_id: 0 }
     }

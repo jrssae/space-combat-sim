@@ -118,12 +118,29 @@ M3-T21: provider `lights` (`picked`, `candidates`, `active`, `cost_us`). M3-T25:
 
 ### §16.5 Particles (M3-T23)
 
-Hull hits, rams, explosions and debris throw sparks and glowing fragments from `GPUParticles3D` (D8).
+Hull hits, rams, explosions and debris throw sparks and glowing bits from `GPUParticles3D` (D8).
 `FxPool` (`World/Fx`) holds a fixed set of one-shot emitters per effect (`FxSpecs`: `hit` 12, `ram` 6, `explosion_sparks` 4,
-`explosion_fragments` 4, `explosion_gas` 4, `debris` 16), built once in `_ready` and restarted for each burst, so the particle node
-count never changes. `HitResolver`, `RamResolver`, `ExplosionPool` (through `DestructionDirector`) and `DebrisPool` hold a reference
+`explosion_fragments` 4, `explosion_gas` 4, `debris` 16, and the sprays below), built once in `_ready` and restarted for each burst, so
+the particle node count never changes. `HitResolver`, `RamResolver`, `ExplosionPool` (through `DestructionDirector`) and `DebrisPool` hold a reference
 (`fx`, set by `Main`) and call `FxPool.burst(effect, position, direction, velocity, duration)` in the physics tick.
 
+- **Explosions** (`ExplosionPool.Look`, M10-T299). Beside its gas every one throws, by its look:
+  - `BATTLE`, every blast in play (a ship's, a shuttle's, a buoy's, a mine's, a warhead's, a break-up's, a station's): short ragged streaks
+    that stay close round the fireball, every way, and a soft pink glow (a third multimesh of the pool). No long sparks, no embers.
+  - `CUTSCENE`: `explosion_sparks`, `explosion_fragments`, the dense spray, and the torn scraps, which leave a hull along the way out at the blast.
+    Asked for by hull in `breakup.cutscene` (`data/capitals/capitals.json`), or for one capital by a mission: `capitals[].cutscene_death` or
+    `m.set_cutscene_death`. `CapitalShip.death_look` answers for both.
+  - `FIRE`, the small fires on a wreck: `explosion_sparks` and `explosion_fragments`.
+  - The reduced explosion throws the gas only.
+- **By size.** `burst_small`, `_medium`, and `_large` (16, 12, 12 emitters) and `spray_small`, `_medium`, and `_large` (8, 8, 12; `spray_scraps`
+  16) take over at a blast radius of 25 and 60 m. `burst`'s `size` is that radius: speeds and bits are in blast radii. `share` is how many of the
+  bits it throws, more for a larger blast.
+- **Bolts on a hull** (M10-T300). Every bolt throws `strike_light` (32 emitters) or `strike_heavy` (16) along the skin's own way out
+  (`ScsSimCore.surface_normal`, or `HitShape.normal_at` for a hull with no surface), in its color, cooling. Its reach follows the damage
+  (`FxSpecs.hit_reach_m`), or is the weapon's own, `WeaponSpec.spray_reach_m` in m. `WeaponSpec.plasma` throws farther, hotter, and always the full
+  burst. The bits go with the skin they left: the ship's flight and turn, and a rotating section's turn on top, near and in the low-attention
+  tier (`HitResolver._skin_velocity`). One whose reach is under a pixel on the picture is not thrown, so a far battle leaves the emitters to
+  the hits near by. A beam keeps the `hit` sparks. A warhead throws its blast's streaks only.
 - **Newtonian.** The process materials (`assets/fx/fx_*.tres`) have zero gravity and zero damping (the damping guard test checks
   them). A burst inherits its source's velocity by flying its emitter at that velocity; the particles live in the emitter's frame
   (`local_coords`), so they go where it goes. The explosion's old 0.8-1.6 damping on its sparks is gone with that.
@@ -135,14 +152,14 @@ count never changes. `HitResolver`, `RamResolver`, `ExplosionPool` (through `Des
   the oldest is restarted (a fresh hit matters more than a fading one); effects never grow the pool.
 - **Density.** `settings.particle_density` (0-1) sets `amount_ratio`; at 0 `burst` returns 0 before it claims anything and the pool's
   `_process` stays off (it is on only while an emitter is busy).
-- **Aim.** A hull hit's sparks leave along the bolt mirrored about the hull's surface (taken as radial from the hull's centre); a ram's
-  along the contact normal in a wide cone; explosions in every direction.
+- **Aim.** A beam hit's sparks leave along the beam mirrored about the hull's surface (taken as radial from the hull's centre); a ram's
+  along the contact normal in a wide cone; explosions in every direction, but a cutscene's at a hull.
 - **Vents.** Each debris chunk vents for 2-4 s (`FxSpecs.debris_duration_s`, from the break-up's seed); `DebrisChunk` stops its vent
   when it parks, finishes or leaves the tree, so no emitter is left venting where a chunk was.
-- Meshes are additive, unshaded, transparent, so the hull depth proxies hide them behind hulls like the plumes.
+- Meshes are additive (the scraps premultiplied), unshaded, transparent, so the hull depth proxies hide them behind hulls like the plumes.
 
 Console: provider `fx` (`emitters`, `busy`, `bursts`, `reused`, `density`); command `fxburst [hit|ram|explosion_sparks|
-explosion_fragments|explosion_gas|debris]` throws one burst 40 m in front of the camera. Setting: `particle_density` (float 0-1, 1).
+explosion_fragments|explosion_gas|debris|...]` throws one burst 40 m in front of the camera. Setting: `particle_density` (float 0-1, 1).
 
 ### §16.6 As built (M3 deviations from §16.1-§16.5)
 

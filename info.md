@@ -151,7 +151,7 @@ Arguments in `<angle brackets>` are required, `[square brackets]` optional, `a|b
 | `sheet` | `<asset_id> [distance_m] [lit\|dark\|off] [wing:number\|-] [view]` | Park one idle ship of an asset ahead of the camera for a look sheet; `view` is `three_quarter\|top\|side\|front\|below`; a capital hull (`raider_strike_carrier`, M10-T19) is parked as its bare mesh with its nearest corner `distance_m` away and a Delta-V on one cradle, and `<asset>:<option>` shows a surface option built under `<asset>_options/<option>/` | in flight |
 | `marker` | `<renegades\|none> [ship]` | Put the renegades' unit marking (M10-T02: a red X on each upper strut and one on the deck) over a ship's paint, to look at it; a capital's red engine bells come from the faction's `bell_paint` (`data/factions.json`), not this command | in flight |
 | `livery` | `<wing\|plain> [number] [ship]` | Paint a ship in a wing's livery with its number, to look at it | in flight |
-| `fxburst` | `[hit\|ram\|explosion_sparks\|explosion_fragments\|explosion_gas\|debris\|intercept\|weld]` | Throw one burst of an effect 40 m in front of the camera | in flight |
+| `fxburst` | `[hit\|ram\|explosion_sparks\|explosion_fragments\|explosion_gas\|debris\|intercept\|weld\|spray_small\|spray_medium\|spray_large\|spray_scraps\|strike_light\|strike_heavy\|burst_small\|burst_medium\|burst_large]` | Throw one burst of an effect 40 m in front of the camera | in flight |
 
 ### Combat
 

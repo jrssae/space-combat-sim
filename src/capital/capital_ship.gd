@@ -420,6 +420,11 @@ func chunk_mesh(chunk_name: String, fragment: int = 0) -> Mesh:
 	return null
 
 
+## How much its death's blasts throw: a cutscene's full spray when its class's data or a mission asks for it.
+func death_look() -> ExplosionPool.Look:
+	return ExplosionPool.Look.CUTSCENE if cutscene_death or CapitalData.cutscene_death(type_id) else ExplosionPool.Look.BATTLE
+
+
 ## Whether weapon mount `mount` can fire, and bay `bay` launch (M10-T08: alive, its section standing, the ship fighting).
 ## Its hardpoints as generated (`hardpoints.json`): weapons, bays, engines, ... Shared and read-only to the caller.
 func hardpoints() -> Dictionary:

@@ -33,7 +33,7 @@ src/combat/damageable.gd          Node component, group "damageable": HullHealth
 src/combat/hit_resolver.gd        Node: per-tick swept hits, damage, impact flashes
 src/combat/hit_rocks.gd, hit_console.gd, ram_rocks.gd   the rocks' and mines' grid for the sweeps; console `combat`, `damage`, `heal`, `transponder`
 src/combat/impact_flash.gd        short additive flash, one pooled node on the hit ship at the hit point (sparks: FxPool; §17.21)
-src/combat/explosion_pool.gd       every explosion, pooled (M10-T11, L10): fixed slots, two multimeshes (fireball and flash shaders), a light emitter a slot; sparks from the FxPool
+src/combat/explosion_pool.gd       every explosion, pooled (M10-T11, L10): fixed slots, three multimeshes (fireball, flash and glow shaders), a light emitter a slot; sparks from the FxPool
 src/combat/explosion_fireball.gdshader
 src/combat/debris_chunk.gd        one chunk: its textured mesh (the OBJ for an entry without one)
 src/combat/debris_pool.gd         Node: pooled chunk sets, one-shot chunks and generic shards; drift, spin, shrink-out
@@ -220,12 +220,12 @@ raiders re-target the player; maintainer decision).
 
 **Pooled explosions (M10-T11, roadmap L10).** Every explosion (a death, a mine, a missile's or torpedo's warhead, a capital's
 break-up blasts) is a slot of the world's `ExplosionPool` (`World/Effects/ExplosionPool`, made on first use): 64 slots, drawn
-by two `MultiMeshInstance3D`s that share one sphere and one `explosion_fireball.gdshader` material (age and noise seed in each
-instance's custom data) and one quad and one `explosion_flash.gdshader` material (a camera-facing additive glow). An explosion
-builds no node, mesh or material: two draw calls for any number. Each slot owns one `LightEmitter`, made once, in the rig's
+by three `MultiMeshInstance3D`s that share one sphere and one `explosion_fireball.gdshader` material (age and noise seed in each
+instance's custom data) one quad, and the `explosion_flash.gdshader` and `explosion_glow.gdshader` materials (both face the camera, additive). An explosion
+builds no node, mesh or material: three draw calls for any number. Each slot owns one `LightEmitter`, made once, in the rig's
 competition for the light's 0.25 s. The physics tick moves the slots (drift and pull), `_process` ages them and draws them a
 tick behind between their last two places, as interpolated nodes are. A slot is free again at 1.5 s, when the fireball is
-gone (the sparks, fragments and gas are the `FxPool`'s and live on). With all 64 busy, the oldest gives its slot to the new
+gone (the streaks, sprays and gas are the `FxPool`'s and live on; §16.5). With all 64 busy, the oldest gives its slot to the new
 one (`stolen`). The reduced effect is a slot with no light and the gas shell only. Mines keep their cap of 12 live
 explosions, counted by the pool's tag.
 

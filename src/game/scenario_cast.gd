@@ -76,6 +76,7 @@ func spawn_capitals() -> void:
 		cap.set_meta(&"line_up_type", type)
 		JumpCalls.tell(cap, entry.get("jump_call"))
 		cap.targetable.transponder_on = bool(entry.get("transponder", false))
+		cap.cutscene_death = bool(entry.get("cutscene_death", false))
 		scenario_capitals.append(cap)
 
 

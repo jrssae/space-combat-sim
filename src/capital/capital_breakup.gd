@@ -24,8 +24,8 @@ var faction: StringName = &""
 var label: String = ""
 ## Whether its sections fly on as wreckage; false for a hull that is blown to nothing (`CapitalData.leaves_pieces`).
 var leaves_pieces: bool = true
-## Whether its blasts throw a cutscene's full spray: its hull's own (`CapitalData.cutscene_death`) or the ship's, set by a mission.
-var cutscene: bool = false
+## How much its blasts throw (`CapitalShip.death_look`).
+var look: ExplosionPool.Look = ExplosionPool.Look.BATTLE
 ## Its class's `breakup` row.
 var numbers: Dictionary = {}
 ## The first blast (the death's own): set off at once, it goes on the killing hit's event.
@@ -57,7 +57,7 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 	var classes: Dictionary = CapitalData.table("breakup").get("classes", {})
 	b.numbers = classes.get(String(cls), classes.get(String(BlastTable.DEFAULT_CLASS), {}))
 	b.leaves_pieces = CapitalData.leaves_pieces(ship.type_id)
-	b.cutscene = ship.cutscene_death or CapitalData.cutscene_death(ship.type_id)
+	b.look = ship.death_look()
 	var chunk_by_name: Dictionary = {}
 	for raw: Variant in ship.hardpoints().get("chunks", []):
 		if raw is Dictionary:

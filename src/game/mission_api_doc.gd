@@ -24,7 +24,7 @@ const GROUPS: Array[Dictionary] = [
 			"lock_controls", "end"]},
 	{"title": "Station", "verbs": ["launch_from", "launch_squadron", "tour", "traffic", "scramble", "raid_station",
 			"own_dock_offer"]},
-	{"title": "Capitals", "verbs": ["set_capital_orders", "set_player_standing"]},
+	{"title": "Capitals", "verbs": ["set_capital_orders", "set_cutscene_death", "set_player_standing"]},
 	{"title": "Queries", "verbs": ["time_s", "alive", "objective_state", "filled", "fact", "hold_of", "player_target", "noted"]},
 	{"title": "Bookkeeping", "verbs": ["when", "note", "checkpoint", "debrief_line", "award_rank"]},
 ]

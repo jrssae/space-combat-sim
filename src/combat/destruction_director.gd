@@ -276,7 +276,8 @@ func _on_capital_destroyed(info: HitInfo, cap: CapitalBody) -> void:
 	last_blast_position = xform.origin
 	var level: ExplosionLod.Level = _level_at(radius, xform.origin)
 	if level == ExplosionLod.Level.FULL:
-		_add_explosion(radius, velocity, xform.origin, false)
+		_add_explosion(radius, velocity, xform.origin, false, 0, Vector3.ZERO,
+				(cap as CapitalShip).death_look() if cap is CapitalShip else ExplosionPool.Look.BATTLE)
 	else:
 		_spawn_far(level, xform.origin, velocity, radius, (blast[0] as BlastSpec).energy_j())
 	set_blast(info, blast[0], blast[1])

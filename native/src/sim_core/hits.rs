@@ -281,9 +281,7 @@ impl ScsSimCore {
         else {
             return Vector3::ZERO;
         };
-        let (_, near) = crate::surface::nearest_on(v, q);
-        let out = Vector3::new((q[0] - near[0]) as f32, (q[1] - near[1]) as f32, (q[2] - near[2]) as f32);
-        out.try_normalized().unwrap_or(Vector3::ZERO)
+        crate::surface::outward(v, q).map_or(Vector3::ZERO, |out| Vector3::new(out[0] as f32, out[1] as f32, out[2] as f32))
     }
 
     /// The bolts as the scan's `incoming_fire` arrays: `[positions, velocities, factions, shooters]`.

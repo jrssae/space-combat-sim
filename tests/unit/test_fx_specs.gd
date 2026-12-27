@@ -112,3 +112,26 @@ func test_every_process_material_is_newtonian() -> void:
 		assert_eq(material.initial_velocity_min, (spec["speed_mps"] as Vector2).x, "%s: spec speed" % spec["name"])
 		assert_eq(material.initial_velocity_max, (spec["speed_mps"] as Vector2).y, "%s: spec speed" % spec["name"])
 		assert_eq(material.spread, float(spec["spread_deg"]), "%s: spec spread" % spec["name"])
+
+
+func test_a_larger_blast_takes_a_larger_burst_and_throws_more_of_it() -> void:
+	var last: float = 0.0
+	for radius: float in [4.0, 12.0, 24.0]:
+		assert_eq([FxSpecs.burst_for(radius), FxSpecs.spray_for(radius)], [FxSpecs.BURST_SMALL, FxSpecs.SPRAY_SMALL])
+		assert_gt(FxSpecs.spray_share(radius), last)
+		last = FxSpecs.spray_share(radius)
+	assert_eq([FxSpecs.burst_for(30.0), FxSpecs.burst_for(60.0)], [FxSpecs.BURST_MEDIUM, FxSpecs.BURST_LARGE])
+	assert_eq(FxSpecs.spray_share(1000.0), 1.0, "never more than all")
+
+
+func test_a_strike_follows_the_damage_within_its_limits() -> void:
+	assert_eq(FxSpecs.hit_reach_m(0.0, false), FxSpecs.STRIKE_REACH_LIMITS.x)
+	assert_eq(FxSpecs.hit_reach_m(1.0e6, false), FxSpecs.STRIKE_REACH_LIMITS.y)
+	assert_gt(FxSpecs.hit_reach_m(30.0, true), FxSpecs.hit_reach_m(30.0, false), "plasma throws farther")
+	assert_eq([FxSpecs.strike_for(3.0), FxSpecs.strike_for(12.0)], [FxSpecs.STRIKE_LIGHT, FxSpecs.STRIKE_HEAVY])
+	assert_eq(FxSpecs.strike_share(3.0, true), 1.0, "and always the full burst")
+
+
+func test_the_plasma_guns_say_so() -> void:
+	for id: String in ["ea_plasma_heavy", "ea_plasma_medium", "drazi_plasma_medium", "centauri_plasma_accelerator", "raider_plasma"]:
+		assert_true((load("res://assets/weapons/%s.tres" % id) as WeaponSpec).plasma, id)

@@ -2,7 +2,7 @@ extends GutTest
 ## Shots in play meet the drum of an Omega in the low-attention tier as they meet it near the player: a bolt at the drum's side,
 ## a beam from a near and from a far Omega, and a blast beside it each name the drum's body and one of its sections, and go no
 ## farther. The far ship has flown on from where its nodes were parked, so a hit placed by those would lie off the ship. One
-## thread and six land the same hits byte for byte. A blast beside a gun of its hull wears the gun down, as near.
+## thread and six land the same hits byte for byte. The bits a bolt throws off the drum go with its turning skin, near and far. A blast beside a gun of its hull wears the gun down, as near.
 
 const FAR_M: float = 15000.0
 const NEAR_M: float = 3000.0
@@ -81,6 +81,15 @@ func test_a_blast_beside_a_gun_wears_it_down_on_a_far_ship_as_on_a_near_one() ->
 	var near: Dictionary = await _side_shots(NEAR_M, 6)
 	assert_gt(float(near["gun_lost"]), 0.0, "in play")
 	assert_almost_eq(float(far["gun_lost"]), float(near["gun_lost"]), 0.05 * float(near["gun_lost"]), "and out there")
+
+
+func test_a_bolts_bits_go_with_the_drums_turning_skin() -> void:
+	for shots: Dictionary in [await _side_shots(NEAR_M, 6), await _side_shots(FAR_M, 6)]:
+		var where: String = "far" if bool(shots["far"]) else "near"
+		var spray: Vector3 = shots.get("spray_mps", Vector3.INF)
+		var turn: float = spray.distance_to(shots["ship_mps"])
+		assert_gt(turn, 5.0, "%s: the drum's turn is in it (%.1f m/s)" % [where, turn])
+		assert_lt(spray.distance_to(shots["skin_mps"]), 0.05 * turn + 0.5, "%s: %s as the skin moved, %s" % [where, spray, shots["skin_mps"]])
 
 
 func test_beams_of_a_near_and_a_far_omega_stop_on_a_far_drum() -> void:
@@ -169,13 +178,29 @@ func _side_shots(ahead_m: float, threads: int) -> Dictionary:
 	cap.damageable.hit_taken.connect(func(info: HitInfo) -> void:
 		(out["bolt"] as Array).append({"piece": "drum" if info.target_id == drum.get_instance_id() else "hull",
 				"section": info.get_meta(CapitalShip.SECTION_META), "point": info.point})
+		out["pose"] = _drum_pose(cap)
+		out["pose_tick"] = SimClock.ticks
 		out["bolt_rest_off_m"] = (info.get_meta(CapitalShip.REST_POINT_META) as Vector3).distance_to(drum.pivot))
 	var core: Object = _core()
 	var bolt: int = core.add_bolt(_drum_pose(cap).origin + side * BOLT_OFF_M, TierDirector.flying_velocity(cap) - side * 1500.0,
 			Factions.EARTH_ALLIANCE, 0, SimCore.KIND_BOLT, 0.5, 50.0, Color.WHITE, 255, 3.0, SimClock.now())
 	core.set_bolt_hits(bolt, 200)  # the near ship's batteries do not take it
+	var eye := Camera3D.new()  # beside the drum: hits too far to see throw no bits
+	main.world.add_child(eye)
+	eye.global_position = _drum_pose(cap).origin + side * BOLT_OFF_M
+	eye.make_current()
 	while SimClock.ticks < START_TICK + 120 and (out["bolt"] as Array).is_empty():
 		await get_tree().physics_frame
+	if not (out["bolt"] as Array).is_empty():
+		assert_eq(get_viewport().get_camera_3d(), eye, "(seen from beside it)")
+		out["spray_mps"] = main.fx.velocity_of(main.services.hits.last_strike)
+		out["ship_mps"] = TierDirector.flying_velocity(cap)
+		for _i: int in 3:
+			await get_tree().physics_frame
+		var stood: Transform3D = out["pose"]
+		var at: Vector3 = out["bolt"][0]["point"]
+		var moved: Vector3 = _drum_pose(cap) * (stood.affine_inverse() * at) - at
+		out["skin_mps"] = moved / ((SimClock.ticks - int(out["pose_tick"])) * SimClock.tick_s())
 	var struck: Vector3 = out["bolt"][0]["point"] if not (out["bolt"] as Array).is_empty() else _drum_pose(cap).origin
 	SimCore.for_tree(get_tree()).sync_now()
 	var gun: CapitalMount = cap.damage.mounts[GUN]

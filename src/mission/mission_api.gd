@@ -299,6 +299,15 @@ func set_capital_orders(faction: StringName, takes: bool) -> void:
 	journal.append("set_capital_orders %s %s" % [faction, "on" if takes else "off"])
 
 
+## Has the capital `ship_name` die as in a cutscene, its blasts throwing the full spray of glowing bits and scraps, or (`on` false)
+## as in any battle. False when it is not in play.
+func set_cutscene_death(ship_name: String, on: bool = true) -> bool:
+	if has_ended():
+		return false
+	journal.append("set_cutscene_death %s %s" % [ship_name, "on" if on else "off"])
+	return stage != null and stage.set_cutscene_death(ship_name, on)
+
+
 ## Whether the player's hits on ships that are not his enemies count against him, as in free flight: warnings, then their side hostile to
 ## him (`PlayerStanding`). Off in a mission until it asks.
 func set_player_standing(counts: bool) -> void:
