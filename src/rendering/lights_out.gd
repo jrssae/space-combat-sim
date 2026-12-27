@@ -7,6 +7,8 @@ extends RefCounted
 ## What stays lit: a drive's own surface, unless it follows the ship's beam (`DriveLight.BEAM`), and the canopy glass, by the start of the
 ## surface's name (`KEPT`), a Shadow skin's veins, which are its beam's light, and the nozzles of a small craft whose engine light is
 ## painted in the same glow map as its windows: its twin draws the map again round the nozzles alone.
+##
+## A piece of a ship that blew up has no power for any of these either: `kill` puts out all of it, in shared twins too.
 
 ## Surfaces that keep their light, by the start of their names.
 const KEPT: Array[String] = ["drive", "glass", "canopy"]
@@ -17,6 +19,7 @@ const KEPT_RADII: float = 1.6
 const LEAST_RADIUS_M: float = 0.25
 
 static var _twins: Dictionary[Material, Material] = {}  # null for a material with nothing to put out
+static var _dead: Dictionary[Material, Material] = {}  # the twins with nothing kept; null for a material that does not glow
 static var _lit: Dictionary[Material, Material] = {}  # each twin's own lit material
 static var _mesh_twins: Dictionary[Mesh, Mesh] = {}  # for instances, whose surfaces take no material of their own
 static var _lit_meshes: Dictionary[Mesh, Mesh] = {}
@@ -31,11 +34,23 @@ static func twin(material: Material, nozzles: ThrusterLayout = null) -> Material
 		if made != null:
 			if nozzles != null:
 				made.next_pass = _nozzle_light(material, nozzles)
-			_lit[made] = material
-			if not Settings.changed.is_connected(_on_setting_changed):
-				Settings.changed.connect(_on_setting_changed)
+			_remember(made, material)
 		_twins[material] = made
 	return _twins[material] if _twins[material] != null else material
+
+
+## Puts out everything that glows on `node`, engines and canopy too: wreckage has no power source.
+static func kill(node: MeshInstance3D) -> void:
+	if node == null:
+		return
+	if node.material_override != null:
+		node.material_override = _dead_twin(node.material_override)
+		return
+	for i: int in node.mesh.get_surface_count() if node.mesh != null else 0:
+		var now: Material = node.get_active_material(i)
+		var next: Material = _dead_twin(now)
+		if next != now:
+			node.set_surface_override_material(i, next)
 
 
 ## Puts the lights `node` draws out, or on again. A surface that something else left out or cleared stays as it is.
@@ -79,6 +94,26 @@ static func has_drive(mesh: Mesh) -> bool:
 		if material != null and material.resource_name.begins_with(KEPT[0]):
 			return true
 	return false
+
+
+# `material` with no glow left: itself when it has none.
+static func _dead_twin(material: Material) -> Material:
+	var own: Material = _lit.get(material, material)
+	if own == null:
+		return material
+	if not _dead.has(own):
+		var made: Material = CapitalHulkLights.dark_copy(own)
+		if made != null:
+			_remember(made, own)
+		_dead[own] = made
+	return _dead[own] if _dead[own] != null else material
+
+
+# Twin `made` belongs to `material`, and follows its settings.
+static func _remember(made: Material, material: Material) -> void:
+	_lit[made] = material
+	if not Settings.changed.is_connected(_on_setting_changed):
+		Settings.changed.connect(_on_setting_changed)
 
 
 # `mesh` in its materials' twins: itself when none of them has lights to put out.

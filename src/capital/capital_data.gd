@@ -79,9 +79,10 @@ static func never_hulk(faction: StringName, type_id: StringName) -> bool:
 	return (factions is Array and (factions as Array).has(String(faction))) or (hulls is Array and (hulls as Array).has(String(type_id)))
 
 
-## Whether hull `type_id` leaves wreckage when it blows up; one of `breakup.no_pieces` is blown to nothing.
+## Whether hull `type_id` (of the catalogue) leaves wreckage when it blows up. A hull built by one of the sides of
+## `breakup.no_pieces`, whoever flies it, is blown to nothing.
 static func leaves_pieces(type_id: StringName) -> bool:
-	return not (table("breakup").get("no_pieces", []) as Array).has(String(type_id))
+	return not (table("breakup").get("no_pieces", []) as Array).has(String(ShipCatalog.data().faction(type_id)))
 
 
 ## How hull `type_id` heals (`healing`): `{rate, quiet_s, limit_share}`, the rate a share of its full hull a second;

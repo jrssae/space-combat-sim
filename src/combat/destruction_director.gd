@@ -429,19 +429,19 @@ func _spawn_effects(ship: Ship, xform: Transform3D, velocity: Vector3, spin: Vec
 	# A Starfury's blast starts at the joint of the part that leaves first.
 	last_blast_position = xform * (chunks[first]["joint"] as Vector3) if first >= 0 else xform.origin
 	_add_explosion(radius, velocity, last_blast_position, false)
-	if debris != null and is_instance_valid(debris):
+	if debris != null and is_instance_valid(debris) and CapitalData.leaves_pieces(StringName(ship.spec.asset_id if ship.spec != null else "")):
 		if staged:
-			debris.stage_wreck(StringName(ship.spec.asset_id), chunks, xform, velocity, spin, seed_value, first, ship.livery, ship.running_lights)
+			debris.stage_wreck(StringName(ship.spec.asset_id), chunks, xform, velocity, spin, seed_value, first, ship.livery)
 		else:
 			var variant: float = HullSheenMaterial.variant_of_asset(ship.spec.asset_id, ship.display_name())
 			var aboard: Array[Dictionary] = CargoHull.chunks_aboard(ship, chunks)  # the pooled set is the whole hull's
 			for chunk: DebrisChunk in debris.burst(StringName(ship.spec.asset_id), aboard, xform, velocity, spin, seed_value, ship.livery,
-					aboard.size() == chunks.size(), ship.running_lights):
+					aboard.size() == chunks.size()):
 				chunk.set_variant(variant)
 		var pods: CargoPods = CargoPods.of(ship)
 		if pods != null and pods.count > 0:
 			# A Bokmai sheds its mounted pods with its chunks (M5-T16, D59).
-			debris.burst(StringName(ship.spec.asset_id), pods.debris_entries(), xform, velocity, spin, seed_value + 1, null, false, ship.running_lights)
+			debris.burst(StringName(ship.spec.asset_id), pods.debris_entries(), xform, velocity, spin, seed_value + 1, null, false)
 
 
 ## Writes a death's blast onto its killing hit (M4-T22, M10-T09): `blast`'s energy and radius, at `at`.

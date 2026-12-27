@@ -37,7 +37,7 @@ func set_on(p_on: bool) -> void:
 	TierDirector.relight(_ship)
 
 
-## The share of their strength the hull's lights burn at now, 0 to 1: what a break-up's pieces keep.
+## The share of their strength the hull's lights burn at now, 0 to 1.
 func level() -> float:
 	return (power() if _ship.hulk_stages.is_live() else _ship.hulk_stages.lights_level()) if on else 0.0
 

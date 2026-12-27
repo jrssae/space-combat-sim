@@ -340,8 +340,8 @@ A `CapitalShip`'s death is a plan played over seconds, not one blast.
   the rest outward from it nearest first, each `step_s` after the last, the reactors last after `reactor_after_s`. Each section blows as
   it goes: an explosive kind with its `blasts.sections` row, any other with the class's `structure` row
   (`BlastTable.capital_section`, scaled to the hull as the death is), a section that already blew with none. `one_blast` (the
-  ancients) makes the death one blast, the reactor's row, and the rest come apart silently. `breakup.no_pieces`
-  hulls leave no chunks. `StagedWreck` holds what has not gone yet on the ship's last motion.
+  ancients) makes the death one blast, the reactor's row, and the rest come apart silently. The sides of
+  `breakup.no_pieces` (the Shadows and the Vorlons, their fighters too) leave no chunks. `StagedWreck` holds what has not gone yet on the ship's last motion.
 - **Playing it.** `CapitalWrecks` (a `World` child, physics priority 205: after the hit resolver, before the rams) advances
   every plan each tick. A section that lets go releases its `CapitalChunk`, sets off its blast through `BlastResolver` (a D12.6
   blast in the native batch, like any other) and draws it at its level of detail (`DestructionDirector.draw_explosion`; the
@@ -365,8 +365,7 @@ A `CapitalShip`'s death is a plan played over seconds, not one blast.
   opening a rim with a jagged lip; a plate over a narrow opening; and a back on a small sheet. Only what an eye outside can see gets
   any (`core/chunk_openings.py`, 74 directions), so a hull's pieces stay under 1.5 times their skin's triangles; no face lies in the
   skin's plane. It is one surface, `torn`, drawn by `TornMetalMaterial`: gray, or in the hull's tint (`breakup.torn_tints`). Every
-  capital gets it but the ancients (`chunk_pieces.torn_metal`): the Shadow ships leave no wreckage, the Vorlon transport's pieces stay
-  living skin. The bake does both; `python3 -m tools.procgen pieces <hull>... | all` does them on built hulls, with the same files. `test_chunk_walls.py` checks every built hull.
+  capital gets it but the ancients (`chunk_pieces.torn_metal`), which leave no wreckage. The bake does both; `python3 -m tools.procgen pieces <hull>... | all` does them on built hulls, with the same files. `test_chunk_walls.py` checks every built hull.
 - **Cost.** 2 to 3 ms a death, a wreck's tick a few microseconds; the meshes load at spawn, once a type. Nine capitals dying at once
   among 24 fighters: 38 to 44 ms in that tick.
 - **Console.** `wrecks [list|clear]`, provider `breakups` (`info.md`).

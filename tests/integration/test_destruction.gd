@@ -161,6 +161,18 @@ func test_a_chunk_set_leaves_the_pool_and_flies_with_the_ship_then_returns() -> 
 	assert_eq(main.debris.free_set_count(RAIDER_ASSET), 2, "and the set is back")
 
 
+func test_a_shadow_or_vorlon_fighter_leaves_no_debris() -> void:
+	for type: StringName in [&"vorlon_fighter", &"shadow_fighter"]:
+		main.ships.make_free(type, 1)
+		var at: Vector3 = main.ship.global_position - main.ship.global_basis.z * 200.0
+		var fighter: Combatant = main.ships.acquire("Lost %s" % type, main.world.to_universe(at), Basis.IDENTITY, Vector3.ZERO, null, type)
+		assert_not_null(fighter)
+		if fighter == null:
+			return
+		fighter.damageable.kill()
+		assert_eq([main.debris.active_chunk_count(), main.debris.mesh_chunks_in_flight()], [0, 0], "%s: no chunk, no shard" % type)
+
+
 func test_with_both_sets_busy_a_third_break_up_uses_mesh_chunks() -> void:
 	for i: int in 3:
 		_spawn_raider(100.0 + 60.0 * float(i))

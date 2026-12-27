@@ -205,7 +205,6 @@ func _build(b: CapitalBreakup) -> Array:
 			continue
 		var chunk: CapitalChunk = CapitalChunk.create(b.names[part.section], part, b.skin_variant, layer, mask)
 		chunk.ship_name = b.label
-		chunk.dim_lights(b.lights_level)
 		chunk.transform = b.held_at(part)
 		add_child(chunk)
 		chunk.reset_physics_interpolation()

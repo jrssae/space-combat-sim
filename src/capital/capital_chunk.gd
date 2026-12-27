@@ -20,10 +20,7 @@ var ship_name: String = ""
 var mesh_instance: MeshInstance3D = null
 ## Its box (the section's, in the chunk's frame): where its fires burn.
 var box := AABB()
-## Its own copies of its glowing materials, dimmed as the hulk's were when it broke up (null: lit as built).
-var lights: CapitalHulkLights = null
 
-var _carried: Array[Node] = []  # the pieces of the hull that ride in it
 var _held: bool = true
 # Seconds until it is gone (INF: it stays as wreckage).
 var _gone_in: float = INF
@@ -67,6 +64,7 @@ func _add_picture(mesh: Mesh, at: Transform3D) -> MeshInstance3D:
 	node.mesh = mesh
 	node.transform = at
 	add_child(node)
+	LightsOut.kill(node)  # nothing powers its windows, lamps, or drive any more
 	return node
 
 
@@ -74,8 +72,6 @@ func _add_picture(mesh: Mesh, at: Transform3D) -> MeshInstance3D:
 func _draw_as_hull(node: MeshInstance3D, skin_variant: float, piece_offset: Vector3) -> void:
 	HullSheenMaterial.set_variant(node, skin_variant)
 	node.set_instance_shader_parameter(PIECE_OFFSET, piece_offset)
-	if node != mesh_instance:
-		_carried.append(node)
 
 
 func _init() -> void:
@@ -96,18 +92,6 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 	elif not _held:
 		linear_velocity = _pull.kick(self, linear_velocity, delta)
-
-
-## Its glow at `level` of its strength (0 to 1): a hulk's chunks stay as dark as the hulk was; a level of 1 leaves it as built.
-func dim_lights(level: float) -> void:
-	if (mesh_instance == null and _carried.is_empty()) or (lights == null and level >= 1.0):
-		return
-	if lights == null:
-		var roots: Array[Node] = _carried.duplicate()
-		if mesh_instance != null:
-			roots.append(mesh_instance)
-		lights = CapitalHulkLights.collect(roots)
-	lights.apply(clampf(level, 0.0, 1.0))
 
 
 ## The boxes round its collision shapes, in its own frame: what the pilots keep off.

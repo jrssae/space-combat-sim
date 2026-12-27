@@ -159,12 +159,3 @@ func test_a_ship_disabled_in_the_blackout_stays_dark_until_it_is_repaired() -> v
 	cap.damageable.restore()
 	await _ticks(20)
 	assert_eq([cap.lights.level(), cap.lights.power(), CapitalPlumes.of(cap)._lit], [1.0, 1.0, 1.0], "whole again, they are back")
-
-
-func test_the_pieces_of_a_ship_destroyed_in_the_blackout_are_dark() -> void:
-	var cap: CapitalShip = await _dark_ship()
-	cap.damageable.kill()
-	var plans: Array[CapitalBreakup] = CapitalWrecks.of(main.world).playing()
-	assert_eq([plans.size(), plans[0].lights_level], [1, 0.0])
-	for chunk: CapitalChunk in CapitalWrecks.of(main.world).bodies_of(plans[0]):
-		assert_true(chunk == null or chunk.lights == null or chunk.lights.level == 0.0)

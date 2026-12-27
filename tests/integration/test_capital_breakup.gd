@@ -344,41 +344,57 @@ func test_a_chunk_cut_open_has_an_inside_of_torn_metal() -> void:
 	assert_eq(torn, 1, "one surface of torn metal")
 
 
-func test_a_hulks_chunks_stay_as_dark_as_the_hulk_and_a_live_ships_stay_lit() -> void:
-	var hulk: CapitalShip = _spawn(&"ea_omega", "EAS Agamemnon", 6000.0)
-	var live: CapitalShip = _spawn(&"ea_omega", "EAS Achilles", 9000.0)
-	if hulk == null or live == null:
-		return
-	await wait_physics_frames(3)
-	assert_true(_run("capital focus %s" % String(hulk.name)).ok)
-	assert_true(_run("capital disable").ok)
-	hulk.settle_as_hulk()
-	assert_eq(hulk.hulk_stages.lights_level(), 0.0, "its lights are out")
-	hulk.damageable.kill()
-	_blow(live, "fuel")
-	var dark: CapitalBreakup = _playing_of("EAS Agamemnon")
-	var lit: CapitalBreakup = _playing_of("EAS Achilles")
-	assert_not_null(dark)
-	assert_not_null(lit)
-	if dark == null or lit == null:
-		return
-	assert_eq(dark.lights_level, 0.0)
-	var dimmed: int = 0
-	for chunk: CapitalChunk in _chunks_of(dark):
-		if chunk.mesh_instance == null:
-			continue
-		assert_not_null(chunk.lights, "%s takes the hulk's dimmed state" % chunk.section)
-		if chunk.lights != null:
-			assert_eq(chunk.lights.level, 0.0)
-			dimmed += chunk.lights.count()
-		assert_eq(_glow(chunk.mesh_instance), 0.0, "%s: no glow left" % chunk.section)
-	assert_gt(dimmed, 0, "the hulk's chunks had glowing surfaces to put out")
-	var glowing: float = 0.0
-	for chunk: CapitalChunk in _chunks_of(lit):
-		assert_null(chunk.lights, "%s: a live ship's chunk keeps the shared materials" % chunk.section)
-		if chunk.mesh_instance != null:
-			glowing += _glow(chunk.mesh_instance)
-	assert_gt(glowing, 0.0, "a live ship's chunks glow as built, the hulk's copies left the shared materials alone")
+func test_no_shadow_or_vorlon_hull_leaves_debris_and_every_other_hull_does() -> void:
+	for type: StringName in ShipCatalog.types():
+		var ancient: bool = ShipCatalog.faction_for(type) in [&"shadows", &"vorlons"]
+		assert_eq(CapitalData.leaves_pieces(type), not ancient, String(type))
+	for type: StringName in [&"vorlon_heavy_cruiser", &"vorlon_destroyer"]:
+		var ship: CapitalShip = _spawn(type, "Lost %s" % type, 9000.0)
+		if ship == null:
+			return
+		await wait_physics_frames(2)
+		ship.damageable.kill()
+		var lost: CapitalBreakup = _playing_of("Lost %s" % type)
+		assert_not_null(lost)
+		if lost == null:
+			return
+		await _fly(lost.plan.span_s() + 1.5)
+		assert_eq(main.world.find_children("*", "CapitalChunk", true, false).size(), 0, "%s: nothing is left of it" % type)
+
+
+func test_a_blown_up_ships_chunks_are_dark_and_its_sisters_stay_lit() -> void:
+	# Hulls whose lights are of different kinds: windows and floods, an organic hull's, a skin's lit drive faces.
+	for type: StringName in [&"ea_omega", &"minbari_sharlin", &"drakh_carrier"]:
+		var ship: CapitalShip = _spawn(type, "Lost %s" % type, 6000.0)
+		var sister: CapitalShip = _spawn(type, "Sister %s" % type, 60000.0)
+		if ship == null or sister == null:
+			return
+		await wait_physics_frames(2)
+		var before: float = _glow_under(sister.hull_piece)
+		assert_gt(_glow_under(ship.hull_piece), 0.0, "%s is lit while it lives" % type)
+		ship.damageable.kill()
+		var lost: CapitalBreakup = _playing_of("Lost %s" % type)
+		assert_not_null(lost)
+		if lost == null:
+			return
+		var could: float = 0.0
+		for chunk: CapitalChunk in _chunks_of(lost):
+			assert_eq(_glow_under(chunk), 0.0, "%s %s: no glow left" % [type, chunk.section])
+			for node: Node in chunk.find_children("*", "MeshInstance3D", true, false):
+				for i: int in (node as MeshInstance3D).mesh.get_surface_count():
+					for energy: Variant in CapitalHulkLights._energies((node as MeshInstance3D).mesh.surface_get_material(i)).values():
+						could += float(energy)
+		assert_gt(could, 0.0, "%s: its chunks had glowing surfaces to put out" % type)
+		assert_eq(_glow_under(sister.hull_piece), before, "%s: the sister's materials are left alone" % type)
+
+
+# The glow of every mesh under `root`.
+func _glow_under(root: Node) -> float:
+	var sum: float = 0.0
+	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+		if (node as MeshInstance3D).mesh != null:
+			sum += _glow(node as MeshInstance3D)
+	return sum
 
 
 func test_a_band_chunk_lays_out_its_bars_in_its_pieces_frame() -> void:

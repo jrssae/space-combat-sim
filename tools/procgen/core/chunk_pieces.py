@@ -26,12 +26,11 @@ CATALOGUE, CAPITALS = DATA / "ships" / "catalogue.json", DATA / "capitals" / "ca
 
 
 def torn_metal(asset_id: str) -> bool:
-    """Whether the chunks of the capital ``asset_id`` are closed with torn metal. Not the ancients', whose hulls are grown: the Shadow
-    ships leave no wreckage (``breakup.no_pieces``), and the Vorlon transport's pieces stay the living skin they are."""
+    """Whether the chunks of the capital ``asset_id`` are closed with torn metal. Not the ancients', whose hulls are grown and
+    leave no wreckage (``breakup.no_pieces``)."""
     capitals = json.loads(CAPITALS.read_text(encoding="utf-8"))
-    ancients = {side for side, blast in capitals["blasts"]["factions"].items() if capitals["breakup"]["classes"].get(blast, {}).get("one_blast")}
     faction = next((s["faction"] for s in _capitals() if s["asset"] == asset_id), None)
-    return faction not in ancients and asset_id not in capitals["breakup"]["no_pieces"]
+    return faction not in capitals["breakup"]["no_pieces"]
 
 
 def _capitals() -> list[Mapping[str, Any]]:
