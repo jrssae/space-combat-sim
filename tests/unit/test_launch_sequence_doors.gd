@@ -96,7 +96,7 @@ func _timeline(cut: LaunchCut, seed_value: int, count: int, start_arm: float = 2
 		for k: int in shots.size():
 			if starts.has(shots[k]["step"]) and seq.time_s - float(starts[shots[k]["step"]]) >= float(shots[k]["at_s"]) - 1e-6:
 				due.append(k)
-		var play: int = sequencer.next(seq.time_s, due, shots, LaunchDirector.released_count(seq), LaunchDirector.wave_left(seq))
+		var play: int = sequencer.next(seq.time_s, due, shots, LaunchCamera.released_count(seq), LaunchCamera.wave_left(seq))
 		if play >= 0:
 			if not windows.is_empty():
 				windows[-1]["end"] = seq.time_s

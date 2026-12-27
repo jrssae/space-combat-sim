@@ -55,7 +55,8 @@ data/scenarios/station_dock.json the player 1.2 km off the bay with two wingmen,
   also keeps off its wingmates (`FormationState::kept_apart`): it jinks among its wing now,
   where before it drifted off. With no leash the arithmetic is untouched (parity recordings unchanged; `test_brain_think_parity` flies leashed pilots, `test_evade_leash` states the rule).
 - **Inside.** When the doors have shut the ship leaves play: hidden, no collision layers, `custom_integrator`, `clamped`,
-  `inside_station` (M7-T62), held at the lane's end against the station each tick, so a rebase moves it with the station. The
+  `inside_station` (M7-T62), held at the lane's end against the station each tick, so a rebase moves it with the station. It is let out only while no big ship
+  or wreck lies across its first 15 s (`DockingLane.is_way_out_open`). The
   repair clock is `DockRepair.time_s` of what it came in with (`base_s` + `hull_s` x hull missing + `rearm_s` x charge missing +
   `refuel_s` x reaction mass missing, at most `max_s`); when it ends the hull and its damage zones are restored, the cannon's
   gate and capacitor reset and the tank filled. A fighter has its missiles again (`MissileRack.docked`).

@@ -8,6 +8,9 @@ extends RefCounted
 ## so after the step it stands where the drum's body does, and a rebase moves the two together. At the release it gets its layers
 ## back and flies on with the hand-off state.
 
+## A fighter let go meets nothing big for this long, s: its engines have it clear of the arms by then, and its pilot out of the way.
+const WAY_OUT_S: float = 8.0
+
 var _carried: Dictionary = {}  # Ship instance id -> {layer, mask, exempt}
 
 
@@ -58,6 +61,16 @@ static func world_state(state: Dictionary, s: Station, rest: Vector3) -> Diction
 	var xform: Transform3D = s.global_transform
 	return {"transform": xform * (state["transform"] as Transform3D), "velocity": xform.basis * (state["velocity"] as Vector3) + rest,
 			"angular": xform.basis * (state["angular"] as Vector3)}
+
+
+## Whether a fighter of launch `seq` let go from `bay` `lead_s` from now, the drum turned on by then, would meet no big ship and no wreck.
+static func is_way_out_open(seq: LaunchSequence, bay: Dictionary, lead_s: float, s: Station, rest: Vector3) -> bool:
+	var state: Dictionary = seq.handoff_at(bay, s.drum_origin)
+	var turn := Basis(Vector3.BACK, seq.spin_rate_rad_s * lead_s)
+	state["transform"] = Transform3D(Basis.IDENTITY, s.drum_origin + turn * ((state["transform"] as Transform3D).origin - s.drum_origin))
+	state["velocity"] = turn * (state["velocity"] as Vector3)
+	state = world_state(state, s, rest)
+	return DockLookout.is_open(s.get_tree(), s, (state["transform"] as Transform3D).origin, state["velocity"], WAY_OUT_S)
 
 
 ## Whether a ship is in play and alive (the player's only while `services` says it lives).

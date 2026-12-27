@@ -48,7 +48,7 @@ native/src/surface_rows.rs       ScsSimCore.set_surface / set_surface_owner / cl
     fire lane tests the segment against the volumes; the brains' skin range to a surface is the distance to its nearest volume.
     Every other row's arithmetic is unchanged (parity recordings green); the surfaces travel with the rows into the AI job.
 - **Damage (Q5).** A hit's point in its piece's frame picks the damage section whose box holds it (`StationSections.section_at`);
-  the section's health falls (`StationSections.SECTION_HEALTH`, 5 000 each since T07's fix round, first 20 000), the `DamageZones` layout `STATION` shows each section's
+  the section's health falls (`StationSections.SECTION_HEALTH`, 5 000 each), the `DamageZones` layout `STATION` shows each section's
   own share and the HUD's damage wireframe colours each section's lines by it (`Station.section_boxes`, M10-T78); `Station.section_lost` fires once per section. Only the
   repair crew (`Station.repair_section`, §20.9) and `station heal` give health back.
 - **Babylon 5's damage (M10-T65, Q72).** The capitals' rules on the station (`StationDamage`, pure): both pieces' `Damageable`s
@@ -64,7 +64,7 @@ native/src/surface_rows.rs       ScsSimCore.set_surface / set_surface_owner / cl
   `data/capitals/capitals.json` `station_damage`.
 - **Marker.** `BABYLON 5`, `earth_alliance`, kind `PROP`, broadcasting to 1 000 km (the AI hears it, M3-T17).
 - **Cost.** Jolt's physics stage with a fighter in the tunnel, along the spine and along the drum: +11 to +31 us a tick on a quiet
-  machine (one and six core threads), +43 to +91 us under load (`test_station_jolt_cost`, slow); T05's 192 shapes a piece stand.
+  machine (one and six core threads), +43 to +91 us under load (`test_station_jolt_cost`, slow).
 
 ### §20.2 Cobra-bay launches (D76, T08)
 
@@ -173,12 +173,11 @@ data/scenarios/station_launch.json  the player on Alpha 3 with three wingmen
 - **Hold under the spine.** An ejection starts only when the arm (`cobra_arm.arms[].angle_deg` plus the drum's turn) stays out of every
   `launch_clearance` sector for the whole ejection, checked every 0.5 degrees of its sweep; otherwise the fighter holds, nose out, and
   the rest of the wave goes on in order (on one arm they come clear together and ripple out `stagger_min_s` apart). A skip under the
-  spine waits on the rack, door open, and goes the tick the arm is clear. So no fighter is let go inside a blocked sector.
-  The fighter's way out is held to the same sectors (M7-T12's finding): let go at the drum's surface velocity it flies straight on while
+  spine waits on the rack, door open, and goes the tick the arm is clear.
+  The fighter's way out is held to the same sectors: let go at the drum's surface velocity it flies straight on while
   the drum turns beneath it, so a drop (and a skip) also waits until its first 5 s of flight, sampled every 0.1 s from the release
   point, stay out of every sector out to the release radius plus `clear_distance_m` (`LaunchFit.flight_clear`).
-  It waits as well while a big ship or a wreck would be met in the first 8 s (`LaunchSequence.way_open`, `DockLookout.is_open`), and Control tells the
-  wing once (`launch_hold`). The docking bay keeps the player in for the same (`DockingLane.is_way_out_open`).
+  It waits as well while its first 8 s would meet a big ship or a wreck (`LaunchCarry.is_way_out_open`); Control says so once.
 - **The hand-off state** is the release point turned with the drum, nose out, moving at the drum's surface velocity there (`w x r`) plus
   the rail's speed along `release_direction`, spinning with the drum; in the World, plus the station's place and
   `WorldFrame.rest_velocity()`. A played launch and a skipped one end in the same state against the drum (`last_handoff`).

@@ -37,8 +37,6 @@ const WINGS: PackedStringArray = ["alpha", "beta", "delta", "zeta"]
 const WING_SIZE: int = 12
 ## What a wing launch's Starfuries fly once away.
 const WING_PROFILE: String = "ally_starfury"
-## A fighter let go meets nothing big for this long, s: its engines have it clear of the arms by then, and its pilot out of the way.
-const WAY_OUT_S: float = 8.0
 const EXTERIOR_PATH: String = "res://data/launch/exterior_launch.json"
 
 var services: GameServices = null
@@ -530,7 +528,11 @@ func _hand_over(launch: Dictionary, id: String, s: Station, skipped: bool) -> vo
 
 # The station frame's state in the World, the station's velocity against the World added.
 func _world_state(state: Dictionary, s: Station) -> Dictionary:
-	return LaunchCarry.world_state(state, s, services.world.anchored_velocity() if services != null else Vector3.ZERO)
+	return LaunchCarry.world_state(state, s, _rest())
+
+
+func _rest() -> Vector3:
+	return services.world.anchored_velocity() if services != null else Vector3.ZERO
 
 
 func _start(wing: String, door: int, ships: Array[Combatant], player_id: String, seed_value: int) -> String:
@@ -576,16 +578,9 @@ func _start(wing: String, door: int, ships: Array[Combatant], player_id: String,
 	return ""
 
 
-# Whether a fighter of `launch` let go from `bay` `lead_s` from now, the drum turned on by then, would meet no big ship and no wreck.
+# Whether a fighter of `launch` let go from `bay` `lead_s` from now would meet no big ship and no wreck; its wing is told once.
 func _way_is_open(bay: Dictionary, lead_s: float, launch: Dictionary) -> bool:
-	var s: Station = station()
-	var seq: LaunchSequence = launch["seq"]
-	var state: Dictionary = seq.handoff_at(bay, s.drum_origin)
-	var turn := Basis(Vector3.BACK, seq.spin_rate_rad_s * lead_s)
-	state["transform"] = Transform3D(Basis.IDENTITY, s.drum_origin + turn * ((state["transform"] as Transform3D).origin - s.drum_origin))
-	state["velocity"] = turn * (state["velocity"] as Vector3)
-	state = _world_state(state, s)
-	var open: bool = DockLookout.is_open(get_tree(), s, (state["transform"] as Transform3D).origin, state["velocity"], WAY_OUT_S)
+	var open: bool = LaunchCarry.is_way_out_open(launch["seq"], bay, lead_s, station(), _rest())
 	if not open and not launch.has("blocked"):
 		launch["blocked"] = true
 		lane_blocked.emit(String(launch["wing"]))
@@ -598,16 +593,6 @@ func _can_carry(c: Combatant) -> bool:
 
 func _alive(c: Combatant) -> bool:
 	return LaunchCarry.is_alive(c, services)
-
-
-## How many fighters of a launch were let go so far (`LaunchCamera.released_count`).
-static func released_count(seq: LaunchSequence) -> int:
-	return LaunchCamera.released_count(seq)
-
-
-## How many of a launch's first wave are still to go (`LaunchCamera.wave_left`).
-static func wave_left(seq: LaunchSequence) -> int:
-	return LaunchCamera.wave_left(seq)
 
 
 # The player's last launch's camera cut (tests read it).
