@@ -456,6 +456,8 @@ func _abandon(visit: LinerVisit) -> void:
 			continue
 		var entry: Dictionary = s["entry"]
 		entry.erase("liner")
+		if is_instance_valid(visit.ship) and visit.ship.hangar != null:
+			visit.ship.hangar.hand_over((s["combatant"] as Combatant).ship)  # or it would leave play with the lost liner
 		if s["leg"] == LinerVisit.INSIDE:
 			LinerShuttles.restore(s)
 			traffic.send_out(entry)
