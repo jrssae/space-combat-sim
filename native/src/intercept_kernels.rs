@@ -31,8 +31,9 @@ pub const KIND_BOLT: u8 = 7;
 pub const KIND_INTERCEPT: u8 = 9;
 /// The most barrels a battery has.
 pub const MAX_BARRELS: usize = 4;
-/// The most pulses a shot can take (Q81's toughness 1 to 3, with room for one more).
-pub const MAX_TOUGHNESS: usize = 4;
+/// The most pulses a battery counts as being on their way to one shot: the toughest shot takes 12, with room for a few more. A shot that
+/// takes more than this would be left alone while so many fly.
+pub const MAX_TOUGHNESS: usize = 16;
 /// A pulse still in flight covers its target until this long after the meeting its lead predicted, s; past it the pulse missed
 /// and the target may be shot at again.
 pub const COVER_SLACK_S: f64 = 0.1;

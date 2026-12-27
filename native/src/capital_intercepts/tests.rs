@@ -317,6 +317,21 @@ fn toughness_takes_that_many_pulses() {
 }
 
 #[test]
+fn a_very_tough_shot_is_kept_under_fire_until_it_is_down() {
+    // The battery does not wait for its first pulses to land before it sends the rest: more than four are on their way at once.
+    let mut sim = Sim::new(battery_spec(0.05, 4, 0.0));
+    let shot = sim.shoot(FIGHTER, ik::KIND_BOLT, v(0.0, 1450.0, 0.0), v(0.0, -400.0, 0.0), 12);
+    let mut most = 0;
+    for _ in 0..200 {
+        sim.run(1);
+        most = most.max(sim.pulses_at(shot) - sim.guards.tally.met as usize);
+    }
+    assert!(sim.spent(shot));
+    assert_eq!(sim.guards.tally.met, 12, "twelve pulses, no fewer");
+    assert!(most > 4, "{most} in flight at once");
+}
+
+#[test]
 fn it_guards_its_hull_and_a_friendly_capital_never_a_hostile_hull_or_a_fighter() {
     let mut sim = Sim::new(battery_spec(0.25, 4, 0.0));
     // The friend 500 m to starboard; bolts down onto it, onto the hostile hull's own side, onto our wingman, and past us.
