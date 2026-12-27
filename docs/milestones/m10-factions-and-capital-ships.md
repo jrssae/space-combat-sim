@@ -110,7 +110,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T03](m10/T03.md) | B | Weapons and balance concept: loadouts, blasts, the `capital` brain, balance fights (discussion with the maintainer) | T01 | controller | done |
 | [T04](m10/T04.md) | B | Shadow, Vorlon and Minbari mechanics concept (Q6, Q13; discussion with the maintainer) | T01 | controller | done |
 | [T61](m10/T61.md) | A | Ship catalogue as data: `data/ships/catalogue.json` read by `ShipCatalog`, `docs/catalogue/ships.md` generated (Q33) | - | Opus | done |
-| [T05](m10/T05.md) | A | Capital asset framework: parts library, section model, hardpoints, collision per section, texel tiers, class budgets (Q38) | T01, M7-T03 | Fable | done |
+| [T05](m10/T05.md) | A | Capital asset framework: parts, sections, hardpoints, collision, texel tiers, budgets (Q38) | T01, M7-T03 | Fable | done |
 | [T06](m10/T06.md) | A | Organic part library (SDF, metaballs, swept bodies) and the view-dependent sheen | T05 | Fable | done |
 | [T07](m10/T07.md) | E | Capital ships in the game: `ShipSpec`, native flight, compound collision, section hit volumes, tier, jump points | T05, T61 | Opus | done |
 | [T08](m10/T08.md) | C | Sections and subsystems: hits by section, losses take what they hold, disabled or destroyed | T07 | Opus | done |
@@ -155,7 +155,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T97](m10/T97.md) | F | Civilian hulls rebuilt to the fighter recipe | T57, T58, T53 | Fable | done |
 | [T98](m10/T98.md) | G | Ship choice in free flight (Q116) | T57, T91 | Opus | done |
 | [T99](m10/T99.md) | A | The capital-ship recipe (Q117): `docs/howto-capital-ship.md`, and a generic fidelity harness | T68, T91, T98 | Opus | done |
-| [T100](m10/T100.md) | G | Every civilian and fighter flyable in free flight (Q119): the list grows to every such hull, each checked in a test | T98 | Opus | done |
+| [T100](m10/T100.md) | G | Every civilian and fighter flyable in free flight (Q119), each checked in a test | T98 | Opus | done |
 | [T101](m10/T101.md) | G | Cargo vessels at Babylon 5's cargo bay (Q122): a cargo hull parks beside it and loads or unloads by holding X | T100 | Opus | done |
 | [T102](m10/T102.md) | F | Existing fighters reviewed to the fighter recipe | T91, T97 | Opus | done |
 | [T103](m10/T103.md) | F | Cockpit views for every fighter and small civilian vessel (Q253) | T100, T97 | Opus | done |
@@ -207,14 +207,14 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T149](m10/T149.md) | A | Every camera shot reframed for the reference Babylon 5, scored against the show | T140, T141, T146 | Opus | in progress |
 | [T150](m10/T150.md) | A | The defense grid on the reference Babylon 5: mounts placed, cannons restyled | T140 | Fable | done |
 | [T151](m10/T151.md) | A | The 8 km station's leftover parts untangled | T141 | Opus | done |
-| [T152](m10/T152.md) | A | The raider fighter at its model's scale: 16 m long (16.0 x 34.7 x 3.3 m), engines scaled to keep today's performance | | Fable | done |
+| [T152](m10/T152.md) | A | The raider fighter at its model's scale: 16 m long, performance kept | | Fable | done |
 | [T153](m10/T153.md) | A | The jump gate shots that break the shot rules, lifted toward the show | | Opus | in progress |
 | [T154](m10/T154.md) | A | Capital ships steer around rocks; the civilian escort's carrier keeps out of the asteroid fields | T122 | Opus | in progress |
 | [T155](m10/T155.md) | A | Babylon 5's overlapping meshes found and fixed (the Cobra bay doors flicker) | T141 | Opus | in progress |
 | [T156](m10/T156.md) | A | Capital ships' event sounds: hooks for fighter launch, bay doors and break-up | T122 | Fable | in progress |
 | [T157](m10/T157.md) | A | The 17-mount defense grid balanced: raid length and the cruiser fight back in their bands | T150, T90 | Opus | not needed (part of T90) |
 | [T158](m10/T158.md) | A | The shader warm-up's engine errors in the real renderer (`instance_set_base` from `warmup_hold.gd`) | | Opus | done |
-| [T159](m10/T159.md) | A | The jump point's flash: one arrival flash per ship, Q149's starburst opening every jump point, the shot rules' two exceptions | T153 | Opus | done |
+| [T159](m10/T159.md) | A | The jump point's flash: one arrival flash per ship, a starburst opening every jump point | T153 | Opus | done |
 | [T160](m10/T160.md) | A | The grid's deck turrets set into the hull | T150 | Opus | in progress |
 | [T161](m10/T161.md) | A | Tests that fail only under load: the core snapshot's flip, the liner visit's config read, a rebase timing test | | Opus | done |
 | [T162](m10/T162.md) | A | The main menu's backdrop in the new Cobra bay (T140's hall on the reference Babylon 5) in place of M7's hangar | T140 | Opus | done |
@@ -230,7 +230,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T172](m10/T172.md) | A | The Avioki and the Hyperion turn like the Nova: 180 degrees in about 18 s (Q200) | T167, T171 | Opus | in progress |
 | [T173](m10/T173.md) | A | Controls review, for the player of a capital: a proposal, no code | T168 | Opus | done |
 | [T174](m10/T174.md) | A | A carrier leaves a fight with its fighters through its jump point (Q205) | T167, T178 | Opus | in progress |
-| [T175](m10/T175.md) | A | "Your ship" in the comms menu of a flown capital, with its turrets' orders: on my target, cease fire, at will (Q207) | T173 | Opus | in progress |
+| [T175](m10/T175.md) | A | "Your ship" in a flown capital's comms menu, with its turrets' orders (Q207) | T173 | Opus | in progress |
 | [T176](m10/T176.md) | A | The HUD shows a flown capital's orders and its turrets' status (Q207) | T175 | Opus | in progress |
 | [T177](m10/T177.md) | A | Mines arm only at a safe distance from their layer, and the player can make them safe or live (Q207) | T175, T176 | Opus | in progress |
 | [T178](m10/T178.md) | A | A carrier's fighters fly as real wings that take orders (Q207) | T173 | Opus | in progress |
@@ -361,6 +361,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T308](m10/T308.md) | A | A destroyed ship's pieces are dark | T11 | Opus | in progress |
 | [T309](m10/T309.md) | A | The Omega's and the Nova's forward hulls tear apart rightly | T192 | Opus | not started |
 | [T310](m10/T310.md) | A | An explosion hurts no farther than its fireball | T299 | Opus | not started |
+| [T311](m10/T311.md) | A | Other peoples' warships have their own target list | T163 | Sonnet | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
