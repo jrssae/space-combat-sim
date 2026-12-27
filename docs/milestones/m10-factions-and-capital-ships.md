@@ -335,6 +335,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T276](m10/T276.md) | A | A Saturn without its boxes has no hit volumes where they were | T271 | Opus | not started |
 | [T277](m10/T277.md) | A | Repairs of the council's second round, part one | T255 | Opus | not started |
 | [T278](m10/T278.md) | A | Repairs of the council's second round, part two | T270 | Opus | not started |
+| [T279](m10/T279.md) | A | Who shoots at whom, and the station's strength comes back | T270, T265 | Opus | not started |
 | [T280](m10/T280.md) | A | Wreck pieces and their speed in the World frame | T275 | Opus | not started |
 | [T281](m10/T281.md) | A | Every speed told to the core is in the right frame | T280 | Opus | not started |
 | [T282](m10/T282.md) | A | Craft waiting around a carrier keep their distance | T251 | Opus | not started |
