@@ -365,7 +365,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T312](m10/T312.md) | A | The Sharlin's wireframe has a body | T28 | Opus | in progress |
 | [T313](m10/T313.md) | A | The rest of the wing hangs in the launch bay | T140 | Sonnet | in progress |
 | [T314](m10/T314.md) | A | The Thunderbolt wears its wing's color | T50 | Sonnet | in progress |
-| [T315](m10/T315.md) | A | A new livery puts the player in that wing | T98 | Sonnet | not started |
+| [T315](m10/T315.md) | A | The wing on a change of livery or ship | T98 | Sonnet | not started |
 | [T316](m10/T316.md) | A | Babylon 5's bay lights its ships | T140 | Sonnet | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |

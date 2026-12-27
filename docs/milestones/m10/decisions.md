@@ -570,3 +570,5 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q598 | Looks approved (2026-12-27) | The Skydancer (T295), the Drakh carrier's belly (T306), the Sharlin's wireframe (T312), the Io station (T298) |
 | Q599 | Babylon 5's bay lights the ships in it (2026-12-27, T316) | Yes: its red light falls on them; they are near black there |
 | Q600 | Another livery is another wing (2026-12-27, T315) | The maintainer: on a change of livery "all wingmen get the same livery change, rather than **alpha wing staying alpha wing and going to station defense** and **beta wing needing to form up on me if it was even launched**. or whichever wing i selected" |
+| Q601 | Earthforce One's sprays (2026-12-27, T299) | They stay as built: the left one behind the saucer is only the camera's angle |
+| Q602 | A bigger ship among the wingmen (2026-12-27, T315) | The maintainer: on a change to a larger ship "that would clip into those wingmen, **reset the wingmen to their source location and don't damage them or the player's ship**": Alpha wing goes back to the Cobra bay "rather than be destroyed" |
