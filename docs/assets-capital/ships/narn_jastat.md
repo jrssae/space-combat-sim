@@ -38,6 +38,12 @@ Distances are out from the hub's axis, m. The blade ahead is drawn once and plac
   from the shape itself, and the result is laid into the glow map. A real light would show no shadows here: the game draws none that a capital
   casts on itself. So the pattern stays where it is however the sun stands.
 
+## Budgets
+
+95 770 triangles in one 4096 px atlas (0.90 m a texel), 66.7 MB of textures (26.7 MB in the low set). 8 sections: the hub (the bridge), the
+core (the reactor), the ring, and a blade each with the link to the next one.
+
 ## In the game
 
-`assets/ships/narn_jastat.tres`, catalog id the same. It stands in `ship_showcase`. It is not in the list of ships to fly.
+`assets/ships/narn_jastat.tres`, catalog id the same, role `station`: a moored hull (`docs/architecture/capital-ships/moored-stations.md`).
+`capital spawn narn_jastat 6000` puts one into free flight. It is not in the list of ships to fly.

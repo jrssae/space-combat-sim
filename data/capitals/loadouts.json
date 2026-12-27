@@ -831,6 +831,17 @@
     {"at": [-1991.9, -10.0, 1150.0], "out": [-0.866025, 0.0, 0.5], "up": [0.0, 1.0, 0.0], "half_m": [632.0, 400.0, 120.0]}
    ]
   },
+  "narn_jastat": {
+   "task": "T290",
+   "class": "capital",
+   "hull": 70000,
+   "jump": "none",
+   "weapons": {},
+   "interceptors": {},
+   "launches": {},
+   "lays_mines": null,
+   "moored": true
+  },
   "centauri_vorchan": {
    "task": "T26",
    "class": "cruiser",

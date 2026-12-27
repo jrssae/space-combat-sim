@@ -47,7 +47,7 @@ SECONDS: dict[str, float] = {
     "ea_shuttle": 159, "saturn_8_transport": 158, "narn_frazi": 150, "raider_fighter": 143, "ea_panama": 120, "skylark_transport": 118,
     "brakiri_bokmai": 116, "drazi_sky_serpent": 112, "starfury_aurora": 110, "centauri_brezebel": 145, "organic_test_hull": 103,
     "minbari_nial": 190, "centauri_sentri": 200, "brakiri_falkosi": 100, "drakh_raider": 300, "drazi_sunhawk": 300, "drazi_warbird": 300, "vorlon_fighter": 130, "vorlon_destroyer": 130, "vorlon_heavy_cruiser": 200, "shadow_fighter": 130, "shadow_scout": 300, "capital_test_cruiser": 75, "ea_atmo_shuttle": 70, "minbari_flyer": 51,
-    "centauri_shuttle": 65, "isa_victory_turret": 45, "narn_jadul_turret": 30, "ea_construction_tender": 44, "gamma_leporis_ii": 41, "epsilon_iii": 39, "narn_transport": 37, "jumpgate": 31,
+    "centauri_shuttle": 65, "isa_victory_turret": 45, "narn_jadul_turret": 30, "narn_jastat_turret": 20, "ea_construction_tender": 44, "gamma_leporis_ii": 41, "epsilon_iii": 39, "narn_transport": 37, "jumpgate": 31,
     "ea_nova_interceptor_pair": 30, "ea_nova_swivel_pair": 30, "ea_nova_hangar_pair": 30, "cargo_pod_craft": 18,
     "grid_rapid_gun": 15, "grid_small_turret": 14, "grid_interceptor_battery": 13, "sky_default": 12, "grid_heavy_cannon": 12,
     "grid_interceptor_turret": 12, "grid_heavy_turret": 11, "maintenance_bot": 11, "centauri_primus_big_turret": 9,
@@ -57,7 +57,7 @@ SECONDS: dict[str, float] = {
 DEFAULT_SECONDS = 300.0
 
 # The station takes one runner about 20 minutes whatever the count. Eight parts held until nine new capital hulls came at once, which left
-# every part at 26 minutes; eleven bring them back under the aim of 22.
+# every part at 26 minutes; eleven brought them back under the aim of 22, and the Narn stations took a twelfth.
 PARTS = 12
 JOBS = 4  # builds at once on a runner, as scripts/gen_assets.sh
 SPEEDUP = 3.5  # what four builds at once gain on a runner's four threads
