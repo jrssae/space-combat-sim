@@ -152,6 +152,52 @@ func test_a_lost_section_is_repaired_and_can_be_lost_again() -> void:
 	assert_eq(lost.size(), 2, "and it was lost again")
 
 
+func test_the_bots_bring_back_the_stations_total_strength_with_the_parts() -> void:
+	await _start()
+	var fleet: BotFleet = station.bots
+	fleet.set_physics_process(false)
+	var damage: StationDamage = station.damage
+	station.damage_section(station.sections.index_of("spine"), 400.0)
+	station.damage_section(station.sections.index_of("green_zone"), StationSections.SECTION_HEALTH)
+	var low: float = damage.hull_hp
+	var shown: float = ShipLife.of(station).share
+	assert_lt(low, damage.hull_max - StationSections.SECTION_HEALTH)
+	_run_fleet_until(func() -> bool: return damage.hull_hp > low, 1200.0)
+	var parts: float = _points_of(station)
+	var hull: float = damage.hull_hp
+	_run_fleet(5.0)
+	assert_gt(damage.hull_hp, hull, "the total rises with the work")
+	assert_almost_eq(damage.hull_hp - hull, _points_of(station) - parts, 0.01, "point for point with the sections")
+	assert_almost_eq(station.hull.hp, damage.hull_hp, 1e-3)
+	assert_gt(ShipLife.of(station).share, shown, "and the HUD's bar with it")
+
+
+func test_what_a_lost_sections_hits_took_comes_back_too_and_never_more() -> void:
+	await _start()
+	var fleet: BotFleet = station.bots
+	fleet.set_physics_process(false)
+	var damage: StationDamage = station.damage
+	var green: int = station.sections.index_of("green_zone")
+	station.damage_section(green, StationSections.SECTION_HEALTH)
+	station.damage_section(green, 200.0)
+	StationMend.put_back(station, green, StationSections.SECTION_HEALTH)
+	assert_true(station.sections.is_whole(green))
+	assert_almost_eq(damage.hull_hp, damage.hull_max - 200.0, 1e-3, "every part is whole, the total is not")
+	_run_fleet_until(func() -> bool: return damage.hull_hp >= damage.hull_max - 1e-3, 1200.0)
+	assert_almost_eq(damage.hull_hp, damage.hull_max, 1e-3, "full again")
+	assert_almost_eq(ShipLife.of(station).share, 1.0, 1e-6)
+	_run_fleet(5.0)
+	assert_lte(damage.hull_hp, damage.hull_max, "never above full")
+	assert_eq(fleet.crew.working(), 0, "and nothing left to do")
+
+
+func _points_of(of: Station) -> float:
+	var sum: float = 0.0
+	for points: float in of.sections.health:
+		sum += points
+	return sum
+
+
 func test_the_grid_going_weapons_free_sends_the_patrols_home() -> void:
 	await _start()
 	var fleet: BotFleet = station.bots

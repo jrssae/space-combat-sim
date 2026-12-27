@@ -2,8 +2,8 @@ class_name StationMend
 extends RefCounted
 ## What a tender's welder can do for a station: the damage sections and the grid mounts on its frame, the part that stands still. Never
 ## anything on the turning drum, and nothing lost, which only the station's own bots bring back. A part goes by its area number, as the
-## bots' (`BotRepairAreas`): the sections, then the mounts. The work goes through the station's own repairs, so what they tell and
-## bring back is the same; the hull gains what the part's hits took from it.
+## bots' (`BotRepairAreas`): the sections, then the mounts. The tender's work and the bots' go through `put_back`, so what they tell
+## and bring back is the same; the hull gains what the part's hits took from it.
 
 ## What the HUD calls each kind of mount (`StationGrid.Kind`).
 const MOUNT_WORDS: Dictionary[int, String] = {1: "TURRET", 2: "HEAVY CANNON", 3: "INTERCEPTOR", 4: "TURRET"}
@@ -91,11 +91,16 @@ static func mend(station: Station, area: int, seconds: float) -> float:
 	if station.bots != null:
 		station.bots.leave_to_tender(area)
 	var i: int = area - station.sections.count()
-	var health: PackedFloat64Array = station.sections.health if i < 0 else station.damage.mounts.health
-	var full: PackedFloat64Array = station.sections.max_health if i < 0 else station.damage.mounts.max_health
-	var at: int = area if i < 0 else i
-	var points: float = full[at] * seconds / WeldWork.rule("section_s" if i < 0 else "mount_s")
-	var missing: float = full[at] - health[at]
+	var full: float = station.sections.max_health[area] if i < 0 else station.damage.mounts.max_health[i]
+	return put_back(station, area, full * seconds / WeldWork.rule("section_s" if i < 0 else "mount_s"))
+
+
+## Up to `points` of work on the part, a tender's or a bot's: its own points first, and with them what its hits took from the hull; on
+## a whole part, what else the hull misses. The hull points it brought: none without power.
+static func put_back(station: Station, area: int, points: float) -> float:
+	var i: int = area - station.sections.count()
+	var missing: float = station.sections.max_health[area] - station.sections.health[area] if i < 0 \
+			else station.damage.mounts.max_health[i] - station.damage.mounts.health[i]
 	if missing > 0.0:
 		if i < 0:
 			station.repair_section(area, points)
@@ -103,6 +108,11 @@ static func mend(station: Station, area: int, seconds: float) -> float:
 			station.grid.repair_some(i, points)
 		points = minf(points, missing) * (station.damage.hull_worth(area) if i < 0 else station.damage.mount_worth())
 	return station.hull.mend(station.damage.mend_hull(points))
+
+
+## Whether the hull misses more than its hurt parts do: hits on a part already lost took it.
+static func hull_is_left(station: Station) -> bool:
+	return station.has_power() and _hull_is_open(station.damage)
 
 
 static func is_mount(station: Station, area: int) -> bool:

@@ -29,7 +29,7 @@ native/src/damage_store/mending.rs     mending a hull or a section from outside
     distance to the mount itself counts too.
   - The skin is the convex hulls ships collide with (`surface::nearest_skin`), not the boxes round them, which stand up to 40 m off it.
   - The hull gains what the part's hits took: all of a section's points, half of the command's, the reactor's and a mount's. At a whole section the work goes to
-    what the hull still misses, which is how it comes back after the bots, whose work mends the parts alone.
+    what the hull still misses. The bots' work brings the hull back the same way (`StationMend.put_back`).
   - A lost part stays lost until the station's own bots bring it back above zero; from then on it can be welded. A station without power gets nothing.
   - *The bots* go on as before, but a part has one worker: while the tender mends it and 3 s after (`BotRepairAreas.leave_to_tender`) no bot is
     sent there and one already there stands back.

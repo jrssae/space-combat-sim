@@ -64,8 +64,11 @@ func build(p_station: Station) -> bool:
 	var areas: BotRepairAreas = null
 	if p_station.sections != null and p_station.grid != null:
 		areas = BotRepairAreas.make(p_station.sections, p_station.grid.health, p_station.grid.points)
-		areas.repair_section = p_station.repair_section
-		areas.repair_mount = p_station.grid.repair_some
+		var first_mount: int = p_station.sections.count()
+		areas.repair_section = func(i: int, amount: float) -> void: StationMend.put_back(p_station, i, amount)
+		areas.repair_mount = func(i: int, amount: float) -> void: StationMend.put_back(p_station, first_mount + i, amount)
+		areas.hull_is_left = func() -> bool: return StationMend.hull_is_left(p_station)
+		areas.hull_area = p_station.damage.kinds.find("structure")
 	frames.pivot = p_station.drum_origin
 	return build_on(p_station, p_station, BotData.load_file(), MeshAssets.for_asset(MaintenanceBot.ASSET_ID), areas)
 
