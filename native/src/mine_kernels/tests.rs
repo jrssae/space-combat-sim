@@ -654,3 +654,66 @@ fn a_mine_facing_straight_away_from_its_target_turns_at_its_rate() {
         }
     }
 }
+
+// Where `kind`'s picture shows `slot` a `fraction` of a tick on, or none when it is hidden there.
+fn shown_at(s: &mut Sim, kind: u8, slot: usize, fraction: f64) -> Option<Vector3> {
+    let mut out = Vec::new();
+    s.mines.redraw[kind as usize] = true;
+    assert!(s.mines.picture(kind, 1.0 / 60.0, fraction, &mut out));
+    let row = &out[slot * DRAW_LEN..(slot + 1) * DRAW_LEN];
+    (row[0] == 1.0).then(|| v(row[3], row[7], row[11]))
+}
+
+#[test]
+fn a_drifting_mines_picture_is_where_the_mine_is_between_two_ticks_too() {
+    let mut s = Sim::new(rows_of(&[], None));
+    let speed = v(200.0, 0.0, -30.0);
+    for kind in [PROX, ENERGY, GUIDED] {
+        s.mines.lay(None, kind, FRIEND, v(0.0, 50.0, 0.0), speed, ARMED, 0.0, &specs()[kind as usize], 0).unwrap();
+    }
+    for _ in 0..3600 {
+        s.tick();
+    }
+    for (slot, kind) in [PROX, ENERGY, GUIDED].into_iter().enumerate() {
+        let at = s.mines.local[slot];
+        assert!(length(sub(at, v(12000.0, 50.0, -1800.0))) < 5.0, "a minute on: {at:?}");
+        assert_eq!(shown_at(&mut s, kind, slot, 1.0), Some(at));
+        let halfway = shown_at(&mut s, kind, slot, 0.5).unwrap();
+        assert!(length(sub(halfway, sub(at, scale(speed, 0.5 / 60.0)))) < 1e-2, "{halfway:?}");
+        assert_eq!(shown_at(&mut s, (kind + 1) % 3, slot, 1.0), None, "only in its own kind's picture");
+    }
+}
+
+#[test]
+fn a_picture_is_filled_again_only_while_a_mine_of_its_kind_moves_or_after_a_change() {
+    let mut s = Sim::new(rows_of(&[], None));
+    let mut out = Vec::new();
+    let mut fresh = |s: &mut Sim| [PROX, ENERGY, GUIDED].map(|k| s.mines.picture(k, 1.0 / 60.0, 0.5, &mut out));
+    s.mines.reserve_slots(4);
+    let still = s.place(PROX, FRIEND, Vector3::ZERO);
+    assert_eq!(fresh(&mut s), [true, false, false]);
+    s.tick();
+    assert_eq!(fresh(&mut s), [false; 3], "one at rest keeps its picture");
+    let drifts = s.mines.lay(None, ENERGY, FRIEND, Vector3::ZERO, v(1.0, 0.0, 0.0), DORMANT, 0.0, &specs()[ENERGY as usize], 0).unwrap();
+    for _ in 0..3 {
+        s.tick();
+        assert_eq!(fresh(&mut s), [false, true, false]);
+    }
+    s.mines.retire(drifts);
+    s.mines.retire(still);
+    assert_eq!(fresh(&mut s), [true, true, false], "once more, to hide what is gone");
+    assert_eq!(fresh(&mut s), [false; 3]);
+}
+
+#[test]
+fn a_mine_in_flight_is_drawn_on_from_its_place_and_named_when_it_stops() {
+    let mut s = Sim::new(rows_of(&[], None));
+    let slot = s.mines.lay(None, GUIDED, FRIEND, Vector3::ZERO, v(150.0, 0.0, 0.0), FLYING, 0.0, &specs()[GUIDED as usize], 0).unwrap();
+    // The bolts take the tick's step after the mines' turn.
+    let on = shown_at(&mut s, GUIDED, slot, 0.5).unwrap();
+    assert!((on.x - 1.25).abs() < 1e-4, "{on:?}");
+    s.bolts.insert_owned(-1, Vector3::ZERO, v(150.0, 0.0, 0.0), FRIEND, 0, 3, 1.0, 0.0, [1.0; 4], 255, 60.0, 0);
+    s.mines.bolt[slot] = -1;
+    s.tick(); // nothing left to chase
+    assert_eq!((s.out.stopped.clone(), s.mines.fixed[slot], s.mines.redraw[GUIDED as usize]), (vec![slot as u32], true, true));
+}

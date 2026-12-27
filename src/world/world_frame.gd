@@ -42,6 +42,9 @@ const SHIFTABLE_GROUP := &"world_shiftable"
 ## Shiftable nodes that stand still against the anchor (a buoy, a gate, a rock field): they move with it while the frame is
 ## off it. Same rule as `world_shiftable`: never a node whose parent is in it too.
 const ANCHORED_GROUP := &"world_anchored"
+## Shiftable nodes that stand still against whatever the frame falls with now (the battle's mines), where the anchored ones ride
+## the rail the world was laid out on.
+const FALLING_GROUP := &"world_falling"
 ## The method a shiftable node has when it keeps its own velocity: `frame_boost(dv: Vector3)` takes `dv` off it.
 ## Meta on a shiftable node its pool has parked out of play (hidden, not processing, out of Jolt): a rebase leaves it where
 ## it is, since the pool places it when it comes back (M6-T06, L4).
@@ -379,7 +382,7 @@ func _drift_anchored(moved: PackedFloat64Array) -> void:
 	var shift: Vector3 = anchor.carry(moved)
 	if shift == Vector3.ZERO:
 		return
-	anchor.drift_nodes(self, moved)
+	anchor.drift_nodes(self, moved, ANCHORED_GROUP)
 	ContactScan.shift_statics(shift, self)
 	drifted.emit(shift)
 
@@ -557,6 +560,7 @@ func adopt_origin() -> void:
 	var at := PackedFloat64Array([raw[0] - offset[0], raw[1] - offset[1], raw[2] - offset[2]])
 	var moved := PackedFloat64Array([at[0] - origin.x, at[1] - origin.y, at[2] - origin.z])
 	origin = UniversePos.new(at[0], at[1], at[2], origin.system_id)
+	anchor.drift_nodes(self, moved, FALLING_GROUP)
 	_drift_anchored(moved)
 
 

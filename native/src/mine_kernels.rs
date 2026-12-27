@@ -32,6 +32,10 @@ pub const KINDS: usize = 3;
 
 /// Numbers a kind takes, in the order `Spec::from_slice` reads them.
 pub const SPEC_LEN: usize = 13;
+/// Floats a slot takes in a kind's picture: a `MultiMesh` transform, three rows of basis and origin.
+pub const DRAW_LEN: usize = 12;
+// A slot with no mine of the kind is drawn this small.
+const HIDDEN_SCALE: f32 = 1e-4;
 
 /// Not armed yet: its time is not over, or its layer's hull has not been far enough away. Nothing triggers it, a touch still does.
 pub const DORMANT: u8 = 0;
@@ -171,6 +175,8 @@ pub struct Mines {
     pub dirty: bool,
     /// The most slots there may be (a field's draw has that many instances); none: the table grows as needed.
     pub limit: Option<usize>,
+    /// By kind: a mine came, went or stopped since its picture was last filled.
+    redraw: [bool; KINDS],
 }
 
 impl Mines {
@@ -315,6 +321,7 @@ impl Mines {
         self.clear[slot] = clear;
         self.safe[slot] = !clear && self.lays_safe(owner);
         self.dirty = true;
+        self.redraw[kind as usize] = true;
         Some(slot)
     }
 
@@ -329,6 +336,33 @@ impl Mines {
         }
         self.fixed[slot] = false;
         self.bolt[slot] = 0;
+        self.redraw[self.kind[slot] as usize] = true;
+        true
+    }
+
+    /// Fills `out` with `kind`'s picture, `DRAW_LEN` floats a slot (one with no mine of the kind is hidden), each mine where it is
+    /// `fraction` of the way from the last tick's place to this one's, `tick_s` apart. False, and nothing filled, when the
+    /// picture it had still holds: none of them moves, and none came, went or stopped.
+    pub fn picture(&mut self, kind: u8, tick_s: f64, fraction: f64, out: &mut Vec<f32>) -> bool {
+        let shown = |m: &Mines, i: usize| m.alive[i] && m.kind[i] == kind;
+        let moves = (0..self.len()).any(|i| shown(self, i) && self.vel[i] != Vector3::ZERO);
+        if !moves && !self.redraw[kind as usize] {
+            return false;
+        }
+        self.redraw[kind as usize] = false;
+        out.clear();
+        out.resize(self.len() * DRAW_LEN, 0.0);
+        for (i, row) in out.chunks_exact_mut(DRAW_LEN).enumerate() {
+            let mut size = HIDDEN_SCALE;
+            if shown(self, i) {
+                size = 1.0;
+                // A drifting mine has taken this tick's step; one in flight takes it with the bolts, after the mines' turn.
+                let part = if self.state[i] == FLYING { fraction } else { fraction - 1.0 };
+                let at = add(self.local[i], scale(self.vel[i], (part * tick_s) as f32));
+                (row[3], row[7], row[11]) = (at.x, at.y, at.z);
+            }
+            (row[0], row[5], row[10]) = (size, size, size);
+        }
         true
     }
 
@@ -365,7 +399,7 @@ pub struct World<'a> {
 }
 
 /// What a step decided: the mines that go off (ascending, with their cause), the bolt rows to add, steer or spend, the mines
-/// that flew into the table's own fate (shot down), and the slots whose place changed this tick.
+/// that flew into the table's own fate (shot down), and the slots in flight.
 #[derive(Default)]
 pub struct StepOut {
     pub dets: Vec<(u32, u8)>,
@@ -379,8 +413,10 @@ pub struct StepOut {
     pub downed: Vec<u32>,
     /// Guided mines whose time ran out, and any taken out to make room for new ones: gone without a blast.
     pub faded: Vec<u32>,
-    /// Slots that moved (their draw is updated).
+    /// Slots in flight.
     pub moved: Vec<u32>,
+    /// Slots whose flight ended without a blast: each lies where it stopped.
+    pub stopped: Vec<u32>,
     /// `(shot's bolt row, mine slot, hits the mine's row has left)`: a hostile shot that met a mine in flight, spent by the caller.
     pub shot_hits: Vec<(u32, u32, u8)>,
     /// Mine bolt rows this step (scratch for the shots' sweep).
@@ -399,6 +435,7 @@ impl StepOut {
         self.downed.clear();
         self.faded.clear();
         self.moved.clear();
+        self.stopped.clear();
         self.shot_hits.clear();
     }
 
@@ -737,6 +774,8 @@ fn steer_guided(mines: &mut Mines, specs: &[Spec; KINDS], w: &World, out: &mut S
                 mines.vel[i] = Vector3::ZERO;
                 mines.fixed[i] = true;
                 mines.dirty = true;
+                mines.redraw[GUIDED as usize] = true;
+                out.stopped.push(i as u32);
             }
         }
     }

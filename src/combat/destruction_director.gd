@@ -182,7 +182,7 @@ func watch_station(station: Station) -> void:
 func watch_mines(field: MineField) -> void:
 	if field == null or field.detonated.is_connected(_on_mine_detonated):
 		return
-	field.detonated.connect(_on_mine_detonated)
+	field.detonated.connect(_on_mine_detonated.bind(field))
 
 
 ## True while a respawn of the player is pending.
@@ -333,16 +333,15 @@ func _on_station_destroyed(_section: String, station: Station) -> void:
 		BlastResolver.set_off(spec, at, Factions.EARTH_ALLIANCE)
 
 
-func _on_mine_detonated(_slot: int, kind_index: int, at: Vector3) -> void:
-	draw_mine_blast(at, kind_index)
+func _on_mine_detonated(slot: int, kind_index: int, at: Vector3, field: MineField) -> void:
+	draw_mine_blast(at, kind_index, field.velocity_of(slot))
 
 
-## A mine's blast at `at` (World frame), of mine kind `kind_index` (`MineKinds`): drawn at its level of detail like a death,
-## capped so a battle's chains stay cheap. Returns the level it was drawn at.
-func draw_mine_blast(at: Vector3, kind_index: int = MineKinds.PROX) -> ExplosionLod.Level:
+## A mine's blast at `at`, moving on at the mine's `velocity` (World frame), of mine kind `kind_index` (`MineKinds`): drawn at its
+## level of detail like a death, capped so a battle's chains stay cheap. Returns the level it was drawn at.
+func draw_mine_blast(at: Vector3, kind_index: int, velocity: Vector3) -> ExplosionLod.Level:
 	var blast: BlastSpec = MineKinds.blast(kind_index)
 	var radius: float = (blast.radius_m if blast != null else 100.0) / ExplosionPool.FIREBALL_FINAL_SCALE
-	var velocity: Vector3 = world.rest_velocity() if world != null and is_instance_valid(world) else Vector3.ZERO
 	var level: ExplosionLod.Level = _level_at(radius, at)
 	var pool: ExplosionPool = ExplosionPool.of(effects)
 	if level != ExplosionLod.Level.FAR and pool != null and pool.live_count(MINE_TAG) >= MINE_BLASTS_MAX:

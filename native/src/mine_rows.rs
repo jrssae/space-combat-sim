@@ -44,6 +44,7 @@ pub struct ScsMineRows {
     detonations: i64,
     shot_on_flight: i64,
     last_us: f64,
+    picture: Vec<f32>,
     // The mines set off and waiting for the field's next landing (M10-T76): in the order they were set off, with why, and
     // which slots are among them; a blast landed in that loop adds more, so it runs the chain out.
     queued: Vec<bool>,
@@ -268,8 +269,46 @@ impl ScsMineRows {
         out
     }
 
+    /// Mine `slot`'s offset from the node, in play or where it was when it left play.
+    #[func]
+    fn place(&self, slot: i64) -> Vector3 {
+        usize::try_from(slot).ok().and_then(|i| self.mines.local.get(i)).copied().unwrap_or(Vector3::ZERO)
+    }
+
+    /// `place` of every slot.
+    #[func]
+    fn places(&self) -> PackedVector3Array {
+        PackedVector3Array::from(self.mines.local.as_slice())
+    }
+
+    /// Mine `slot`'s velocity against the anchor's rest, in play or when it left play.
+    #[func]
+    fn velocity(&self, slot: i64) -> Vector3 {
+        usize::try_from(slot).ok().and_then(|i| self.mines.vel.get(i)).copied().unwrap_or(Vector3::ZERO)
+    }
+
+    /// Whether mine `slot` is in play and lies still: neither drifting nor in flight.
+    #[func]
+    fn is_still(&self, slot: i64) -> bool {
+        usize::try_from(slot).ok().and_then(|i| self.mines.fixed.get(i)).copied().unwrap_or(false)
+    }
+
+    /// The pictures to give the draws now, as `[kind, its MultiMesh buffer, ...]`: only the kinds with a mine moving, or one that
+    /// came, went or stopped since the last call. `fraction` is how far the frame is from the last tick to this one, `tick_s` apart.
+    #[func]
+    fn pictures(&mut self, tick_s: f64, fraction: f64) -> VarArray {
+        let mut out = VarArray::new();
+        for kind in 0..KINDS as u8 {
+            if self.mines.picture(kind, tick_s, fraction, &mut self.picture) {
+                out.push(&i64::from(kind).to_variant());
+                out.push(&PackedFloat32Array::from(self.picture.as_slice()).to_variant());
+            }
+        }
+        out
+    }
+
     /// One tick at tick `tick`, sim time `now_s`, the field's node at `origin`: `[the mines that go off (slots), why each
-    /// (`mine_kernels::CAUSE_*`, bytes), the slots that moved, their offsets, the slots an interceptor shot down (already out
+    /// (`mine_kernels::CAUSE_*`, bytes), the slots in flight, the slots that stopped, the slots an interceptor shot down (already out
     /// of play), the slots the layers laid this tick, the kind of each, the slots gone without a blast (out of play before any was
     /// laid, so one may be laid again)]`. A mine that goes off stays in play until the caller
     /// `detonate`s it (a blast may set off more first).
@@ -325,12 +364,12 @@ impl ScsMineRows {
         let dets: Vec<i32> = self.out.dets.iter().map(|d| d.0 as i32).collect();
         let causes: Vec<u8> = self.out.dets.iter().map(|d| d.1).collect();
         let moved: Vec<i32> = self.out.moved.iter().map(|&s| s as i32).collect();
-        let places: Vec<Vector3> = self.out.moved.iter().map(|&s| self.mines.local[s as usize]).collect();
+        let stopped: Vec<i32> = self.out.stopped.iter().map(|&s| s as i32).collect();
         let downed: Vec<i32> = self.out.downed.iter().map(|&s| s as i32).collect();
         out.push(&PackedInt32Array::from(dets.as_slice()).to_variant());
         out.push(&PackedByteArray::from(causes.as_slice()).to_variant());
         out.push(&PackedInt32Array::from(moved.as_slice()).to_variant());
-        out.push(&PackedVector3Array::from(places.as_slice()).to_variant());
+        out.push(&PackedInt32Array::from(stopped.as_slice()).to_variant());
         out.push(&PackedInt32Array::from(downed.as_slice()).to_variant());
         out.push(&PackedInt32Array::from(applied.laid.as_slice()).to_variant());
         out.push(&PackedByteArray::from(applied.laid_kinds.as_slice()).to_variant());

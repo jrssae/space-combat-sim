@@ -14,6 +14,10 @@ const GUIDED: int = 2
 const CHECK_TICKS: int = 3
 const OWN_GRACE_S: float = 6.0
 const FIGHTER_RADIUS_MAX_M: float = 50.0
+const ASSET_DIR: String = "res://assets/generated/space_mines"
+## Drawn this big, in these colors, when the generated mesh is missing.
+const FALLBACK_RADIUS_M: float = 3.0
+const COLORS: Array[Color] = [Color(0.7, 0.15, 0.1), Color(0.9, 0.55, 0.15), Color(0.25, 0.6, 0.8)]
 static var _data: Dictionary = {}
 
 
@@ -70,6 +74,27 @@ static func laying(kind: int) -> PackedFloat64Array:
 	return PackedFloat64Array([float(d.get("range_min_m", 0.0)), float(d.get("range_m", 0.0)), float(d.get("cycle_s", 20.0)),
 			float(d.get("count", 1)), float(d.get("max_in_play", 1)), float(d.get("cone_deg", 60.0)), float(d.get("drop_mps", 0.0)),
 			float(d.get("clearance_m", 20.0)), float(d.get("path_s", 0.0))])
+
+
+## What a mine of kind `kind` looks like: the generated mesh, or a colored ball without it.
+static func mesh(kind: int) -> Mesh:
+	var path: String = ASSET_DIR.path_join("manifest.json")
+	var manifest: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	if manifest is Dictionary:
+		var entry: Variant = ((manifest as Dictionary).get("mines", {}) as Dictionary).get(String(NAMES[kind]))
+		if entry is Dictionary:
+			var made: Mesh = MeshAssets.load_textured(ASSET_DIR, entry, false)
+			if made != null:
+				return made
+	var sphere := SphereMesh.new()
+	sphere.radius = FALLBACK_RADIUS_M
+	sphere.height = 2.0 * FALLBACK_RADIUS_M
+	sphere.radial_segments = 8
+	sphere.rings = 4
+	var material := StandardMaterial3D.new()
+	material.albedo_color = COLORS[kind]
+	sphere.material = material
+	return sphere
 
 
 ## Re-reads the file (tests).

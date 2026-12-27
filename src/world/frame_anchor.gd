@@ -127,10 +127,10 @@ func carry(moved: PackedFloat64Array) -> Vector3:
 	return shift
 
 
-## Moves `world`'s anchor-tied nodes the other way from `moved`.
-func drift_nodes(world: Node3D, moved: PackedFloat64Array) -> void:
+## Moves `world`'s nodes of `group` the other way from `moved`.
+func drift_nodes(world: Node3D, moved: PackedFloat64Array, group: StringName) -> void:
 	var step := PackedFloat64Array([-moved[0], -moved[1], -moved[2]])
-	for member: Node in world.get_tree().get_nodes_in_group(WorldFrame.ANCHORED_GROUP):
+	for member: Node in world.get_tree().get_nodes_in_group(group):
 		var node := member as Node3D
 		if node != null and world.is_ancestor_of(node):
 			_drift_node(node, step)

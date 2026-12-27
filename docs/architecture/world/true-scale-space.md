@@ -88,7 +88,8 @@ shift's float32 remainder goes onto the focus, so it lands to the millimetre), a
 at once (the focus never holds it: Jolt caps a body at 10 km/s), then the new anchor under the frame, riding it
 (`ScsSimCore.frame_set_origin_velocity`). Every other object keeps its universe position and velocity. `anchor_on_rail` records the
 **home rail** the world was laid out on; while the anchor is anything else, the anchor-tied things (`world_anchored`) ride the home
-rail instead (`_follow_home` through `FrameAnchor.follow`, each sample) and `anchored_velocity()` gives their velocity to the targeting. The core's rows of
+rail instead (`_follow_home` through `FrameAnchor.follow`, each sample) and `anchored_velocity()` gives their velocity to the targeting.
+The battle's mines (`world_falling`) stay at rest against whatever the frame falls with, beside the ships that lay them. The core's rows of
 anchored bodies hold it too (`frame_set_home_velocity`, `read_member`), so the contacts, hit sweeps and rams need no rule of their own. Far from
 the origin a float32 place steps in metres (2 m at 27 500 km), so each anchor-tied node carries its own sub-step remainder per
 drift (`_scs_drift_owed`), and leaving the home rail notes every anchor-tied node and static row against it in 64-bit: back on it,
@@ -136,7 +137,7 @@ remembered velocities and open windows (`Tracker.boost`), and every projectile, 
 (`frame_boost(dv)` or a `boosted` listener: `DebrisPool`, `FxPool`, `FarFlashes`, `RamResolver`); `origin_velocity += dv`, and
 `TierDirector` settles the boosts a parked body sat out (`boost_sum`). The frame is then **off its anchor**: it falls freely and a
 mover feels `g(mover) - g(origin)` (`origin_pull` fixed at the sample), exactly zero at the local origin; the anchor-tied things
-(group `world_anchored`: buoys, the gate, a stand-alone vortex, the station's stand-in, belts and fields, mines) and the static
+(group `world_anchored`: buoys, the gate, a stand-alone vortex, the station's stand-in, belts and fields, placed mines; `world_falling`: the battle's) and the static
 rows move with the anchor each tick (`drifted(shift)`). When the focus is under half the threshold the boost goes back onto the
 anchor and the frame rides again. A boost moves no position, so it needs no interpolation reset. Particles stay in their node's
 frame.
