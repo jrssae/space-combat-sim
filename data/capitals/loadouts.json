@@ -863,7 +863,7 @@
   "minbari_sharlin": {
    "task": "T28",
    "class": "capital",
-   "hull": 85000,
+   "hull": 90000,
    "damage_scale": 2.1,
    "jump": "own",
    "weapons": {

@@ -183,7 +183,7 @@ its highlight. The far mesh carries the same entry. No other hull has one; the p
 
 | | Sharlin |
 |---|---|
-| Hull points | 85 000; its main beams' damage is taken 2.1 times (`damage_scale`) |
+| Hull points | 90 000; its main beams' damage is taken 2.1 times (`damage_scale`) |
 | Main beams (`minbari_neutron_cannon`, role `ac`) | 6 (4 ahead, 2 astern), each 150 (232 with the scale) every 8 s to 9 km, yellow-green |
 | Small beams (`minbari_fusion_cannon`, role `af`) | 13 (11 ahead, 2 astern), each 8 every 1.4 s to 3 km, turning 40 deg/s, purple-white |
 | Interceptors, electromagnetic pulse, missiles, mines | none |
