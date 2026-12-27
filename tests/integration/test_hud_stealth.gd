@@ -171,9 +171,11 @@ func test_a_target_that_heals_pulses_and_shows_how_far_it_comes_back() -> void:
 	main.ship.targeting.select_id(omega.targetable.get_instance_id())
 	_wound(omega)
 	var frame: HudFrame = await _hud()
-	assert_almost_eq(frame.target_hull, omega.damage.hull_hp / omega.damageable.hull.max_hp, 1e-6)
+	var lost_at: float = omega.damage.lost_at("")  # the bar is empty where the ship is lost
+	var bar_hp: float = omega.damage.hull_max * (1.0 - lost_at)
+	assert_almost_eq(frame.target_hull, (omega.damage.hull_hp - omega.damage.hull_max * lost_at) / bar_hp, 1e-6)
 	assert_lt(frame.target_hull, 1.0)
-	assert_almost_eq(frame.target_healable, omega.damage.healable() / omega.damageable.hull.max_hp, 1e-6)
+	assert_almost_eq(frame.target_healable, omega.damage.healable() / bar_hp, 1e-6)
 	assert_gt(frame.target_healable, 0.0)
 	assert_eq(HudWires.healing_of(omega), PackedInt32Array(), "its wound is fresh")
 	_speed(true)
