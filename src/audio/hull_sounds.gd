@@ -77,7 +77,7 @@ static func named_sounds() -> Array[StringName]:
 ## guns are its loadout's weapons and, for a ship with muzzles, its fixed gun; `wired` is whether an event plays its shot.
 static func parts_of(hull: StringName) -> Dictionary:
 	var catalog: ShipCatalogData = ShipCatalog.data()
-	var role: String = String(catalog.role(hull))
+	var role: String = "capital" if ShipCatalog.is_capital(hull) else String(catalog.role(hull))
 	var loadout: Dictionary = CapitalData.hull_entry(String(hull))
 	var guns: Dictionary = {}
 	for weapon: String in (loadout.get("weapons", {}) as Dictionary):

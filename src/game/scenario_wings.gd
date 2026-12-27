@@ -153,7 +153,7 @@ static func capitals(raw: Variant, source: String) -> Variant:
 		if not stray.is_empty():
 			return stray
 		var type: Variant = entry.get("type")
-		if not (type is String) or ShipCatalog.entry_text(StringName(type as String), "role") != "capital":
+		if not (type is String) or not ShipCatalog.is_capital(StringName(type as String)):
 			return "%s: type must be a capital in the catalogue, got %s" % [where, JSON.stringify(type)]
 		var faction: Variant = entry.get("faction", String(ShipCatalog.data().faction(StringName(type as String))))
 		if not (faction is String) or not Factions.is_known(StringName(faction as String)):

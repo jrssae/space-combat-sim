@@ -106,6 +106,14 @@ impl Latch {
         self.pairs.iter().any(|&(g, _)| g == grid)
     }
 
+    /// The sides `grid` is weapons free against; none while it is switched off.
+    pub fn sides_free(&self, grid: u32) -> Vec<u32> {
+        if self.is_off(grid) {
+            return Vec::new();
+        }
+        self.pairs.iter().filter(|&&(g, _)| g == grid).map(|&(_, enemy)| enemy).collect()
+    }
+
     /// Holds fire against `enemy` again (all sides for `None`).
     pub fn hold(&mut self, grid: u32, enemy: Option<u32>) {
         self.pairs.retain(|&(g, e)| g != grid || enemy.is_some_and(|x| x != e));

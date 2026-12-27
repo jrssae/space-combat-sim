@@ -179,6 +179,20 @@ impl Run {
 const SHOOTER: (i64, Vector3, f64, u8, u32, u32) = (1, Vector3::ZERO, 50.0, 1, 0, LIVE);
 
 #[test]
+fn a_stations_beam_waits_for_the_latch_and_never_crosses_a_berth() {
+    let scene = |free: Option<Vec<u32>>, clear: &[f64]| {
+        let mut run = Run::new(rows_of(&[SHOOTER, (7, v(0.0, 0.0, -3000.0), 210.0, 1, 1, LIVE)], Some(hull())), pulsed());
+        run.owners[0].free = free;
+        run.owners[0].clear = crate::keep_clear::unpack(clear);
+        run.steps(60).0.len()
+    };
+    assert_eq!(scene(Some(vec![1]), &[]), 1);
+    assert_eq!(scene(Some(vec![]), &[]), 0, "nobody attacked it");
+    let shots = |x: f64| scene(None, &[x, 0.0, -1000.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0, 600.0, 100.0, 100.0]);
+    assert_eq!((shots(0.0), shots(900.0)), (0, 1), "a berth in between, then one beside the line");
+}
+
+#[test]
 fn a_pulse_charges_then_lands_once_on_a_hull_ahead_and_cools_for_its_cycle() {
     let rows = rows_of(
         &[SHOOTER, (7, v(0.0, 0.0, -3000.0), 210.0, 1, 1, LIVE)],

@@ -48,6 +48,8 @@ pub struct TurretState {
     blocked_total: i64,
     /// The station grid's weapons-free latch (M7-T07, D75): set on the main thread, read by the pick from the job's copy.
     pub latch: Latch,
+    /// The stations whose guns are capital mounts, with how far they reach, m: the latch is theirs too.
+    pub posts: Vec<(i64, f64)>,
     // The grid's readouts: shots by the light and heavy guns, projectiles shot down (and of them missiles), shots the
     // station's hull blocked.
     grid_light_shots: i64,
@@ -238,6 +240,16 @@ impl ScsSimCore {
     #[func]
     fn grid_is_off(&self, grid: StringName) -> bool {
         self.factions.iter().position(|f| *f == grid).is_some_and(|g| self.turrets.latch.is_off(g as u32))
+    }
+
+    /// Station `body_id` fires its own capital mounts, which reach `reach_m` (0: it does no longer). They hold their fire as a grid's do,
+    /// by the same latch: until a hostile hits the station, or a friend within that reach.
+    #[func]
+    fn set_post(&mut self, body_id: i64, reach_m: f64) {
+        self.turrets.posts.retain(|&(body, _)| body != body_id);
+        if reach_m > 0.0 {
+            self.turrets.posts.push((body_id, reach_m));
+        }
     }
 
     /// Covering fire (M8-T34): the guns of `grid` people take hostiles within `radius_m` of body `body_id` first, latched or not;
@@ -835,7 +847,7 @@ impl ScsSimCore {
 
     /// `note_attackers` for `(victim, shooter)` pairs in order (M10-T75: the beams' batch, natively).
     pub(crate) fn note_attacker_pairs(&mut self, pairs: &[(i64, i64)], now_s: f64) {
-        if self.turrets.mounts.count() == 0 {
+        if self.turrets.mounts.count() == 0 && self.turrets.posts.is_empty() {
             return;
         }
         for &(victim, shooter) in pairs {
@@ -974,6 +986,12 @@ impl ScsSimCore {
 }
 
 impl ScsSimCore {
+    /// The sides the station on row `row` is weapons free against; none for a ship, which needs no leave.
+    pub(crate) fn station_free_sides(&self, row: i64) -> Option<Vec<u32>> {
+        let r = usize::try_from(row).ok().filter(|&r| r < self.rows.positions.len() && crate::station_target::is_station(&self.rows, r))?;
+        Some(self.turrets.latch.sides_free(self.rows.faction_ix[r]))
+    }
+
     fn mount_slot(&self, slot: i64) -> Option<usize> {
         usize::try_from(slot)
             .ok()

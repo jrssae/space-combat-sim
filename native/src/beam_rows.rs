@@ -104,6 +104,14 @@ impl ScsBeamRows {
         }
     }
 
+    /// The space ship `body` (`add_owner` first) keeps free of its own fire: `keep_clear::BLOCK_LEN` numbers a block; empty: none.
+    #[func]
+    fn set_clear_space(&mut self, body: i64, blocks: PackedFloat64Array) {
+        if let Some(o) = self.owners.iter_mut().find(|o| o.body == body) {
+            o.clear = crate::keep_clear::unpack(blocks.as_slice());
+        }
+    }
+
     /// One emitter of ship `owner` (`add_owner` first): where it sits and looks in the ship's frame, its arc's half angle,
     /// and its weapon (`SPEC_LEN` numbers). Its index, or -1 when refused.
     #[func]
@@ -547,7 +555,11 @@ impl ScsBeamRows {
         self.relations = Arc::clone(&guard.relations);
         self.owner_rows.clear();
         self.owner_rows
-            .extend(self.owners.iter().map(|o| guard.row_of_id(o.body) as i32));
+            .extend(self.owners.iter_mut().map(|o| {
+                let row = guard.row_of_id(o.body);
+                o.free = guard.station_free_sides(row);
+                row as i32
+            }));
         let world = BeamWorld {
             rows: &guard.rows,
             hull_rows: &guard.sweep_rows,

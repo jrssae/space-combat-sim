@@ -12,6 +12,7 @@ use crate::capital_targets::{self, KIND_CAPITAL};
 use crate::crossing_kernels::{self as cross_k, Aimed, Crossing, Flown, PilotsCrossing};
 use crate::friend_lane::{FriendLane, Sides, WARY_TICKS, Wait, enters_body};
 use crate::intercept_kernels::Battery;
+use crate::keep_clear::{self, Block};
 use crate::on_trigger::{FireOrder, OnTrigger};
 use crate::relations::Relations;
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, Piece, Rows};
@@ -257,6 +258,11 @@ pub struct Owner {
     /// What its launchers' tubes load from, one a weapon, and whether one ran dry since its shell last asked.
     pub magazines: Vec<one_by_one::Magazine>,
     pub ran_dry: bool,
+    /// A station's people hold their fire until they are attacked (`grid_kernels::Latch`): the sides its weapons are free against now;
+    /// none for a ship, which fires at any hostile.
+    pub free: Option<Vec<u32>>,
+    /// The space at its docks no shot of its own may cross (`keep_clear`).
+    pub clear: Vec<Block>,
 }
 
 impl Owner {
@@ -669,10 +675,17 @@ pub(crate) fn line_from(m: &Mount, pivot: Vector3, up: Vector3) -> Vector3 {
     add(pivot, scale(up, lift as f32))
 }
 
+// Whether a shot of ship `owner` from `from` toward `to` goes into the space it keeps clear.
+fn into_clear_space<F: Fn(i64) -> Option<usize>>(world: &GunWorld<'_, F>, owner: &Owner, from: Vector3, to: Vector3) -> bool {
+    let rows = world.rows;
+    !owner.clear.is_empty() && (world.row_of)(owner.body).is_some_and(|r| keep_clear::crossed(&owner.clear, &rows.bases[r], rows.positions[r], from, to))
+}
+
 /// Whether the line from `from` to `to` enters one of the ship's own hulls (its hull, rotating sections and other turning guns)
-/// from outside. `gun` is the firing mount's own bodies (`Mount::body`): they turn with the line, so they are never in the way.
+/// from outside, or goes on into the space it keeps clear. `gun` is the firing mount's own bodies (`Mount::body`): they turn with the
+/// line, so they are never in the way.
 pub fn own_hull_blocks<F: Fn(i64) -> Option<usize>>(world: &GunWorld<'_, F>, owner: &Owner, gun: GunBodies, from: Vector3, to: Vector3) -> bool {
-    owner.bodies.iter().filter(|&&b| !gun.contains(&b)).any(|&b| enters_body(world.rows, b, (world.row_of)(b), from, to))
+    owner.bodies.iter().filter(|&&b| !gun.contains(&b)).any(|&b| enters_body(world.rows, b, (world.row_of)(b), from, to)) || into_clear_space(world, owner, from, to)
 }
 
 // Whether mount `m` of the ship at row `r` can hold body `target`: a live hostile ship or capital its ship perceives as
@@ -694,6 +707,7 @@ pub(crate) fn bears<F: Fn(i64) -> Option<usize>>(
 // Whether row `j` is a live ship or capital that the ship at row `r` perceives as hostile; a station, or one it `spares`, only by its orders.
 fn enemy<F: Fn(i64) -> Option<usize>>(owner: &Owner, world: &GunWorld<'_, F>, r: usize, j: usize) -> bool {
     capital_targets::enemy(world.rows, world.relations, r, &owner.bodies, (owner.order, owner.order_aim), j, world.tier_targets)
+        && capital_targets::free_against(world.rows, owner.free.as_deref(), j)
 }
 
 // Whether row `j` is a target for mount `m` (see `bears`). A torpedo (an anti-capital launcher) takes capitals only.
@@ -714,7 +728,7 @@ fn takes<F: Fn(i64) -> Option<usize>>(
     }
     let rel = sub(place(rows, j, owner.order_aim), pivot);
     let d = f64::from(length(rel));
-    if d - span_m(rows, j) > m.spec.reach_m() * reach {
+    if d - span_m(rows, j) > m.spec.reach_m() * reach || m.spec.launcher && into_clear_space(world, owner, pivot, add(pivot, rel)) {
         return false;
     }
     if let Some(arc) = &m.arc {

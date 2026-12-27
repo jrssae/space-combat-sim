@@ -41,5 +41,10 @@ pub fn enemy(rows: &Rows, relations: &Relations, r: usize, own: &[i64], sent: (i
     rows.ids[j] != rows.body_ids[j] && hostile(rows, relations, r, j) && (rows.body_ids[j] == sent.0 || !rows.spares(r, j))
 }
 
+/// Whether weapons that are `free` against these sides alone (none: against any) may fire at row `j`.
+pub fn free_against(rows: &Rows, free: Option<&[u32]>, j: usize) -> bool {
+    free.is_none_or(|sides| sides.contains(&rows.faction_ix[j]))
+}
+
 #[cfg(test)]
 mod tests;

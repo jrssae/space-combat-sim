@@ -6,9 +6,10 @@
 // reads this file): rows in, plain numbers out, no statics.
 use godot::builtin::{Basis, Vector3};
 
-use crate::capital_targets::{KIND_CAPITAL, KIND_SHIP, enemy, target_hull};
+use crate::capital_targets::{KIND_CAPITAL, KIND_SHIP, enemy, free_against, target_hull};
 use crate::crossing_kernels::{self as cross_k, Crossing, PilotsCrossing};
 use crate::friend_lane::{Asker, FriendLane, Sides, Wait, enters_body};
+use crate::keep_clear::{self, Block};
 use crate::on_trigger::{FireOrder, OnTrigger};
 use crate::relations::Relations;
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_SHELTERED, Piece, Rows, Surface};
@@ -234,6 +235,11 @@ pub struct Owner {
     pub pilots: PilotsCrossing,
     /// The way in and out of its docking bay, for a ship whose beams can reach across it (`bay_lane`).
     pub lane: Option<Lane>,
+    /// A station's people hold their fire until they are attacked (`grid_kernels::Latch`): the sides its weapons are free against now;
+    /// none for a ship, which fires at any hostile.
+    pub free: Option<Vec<u32>>,
+    /// The space at its docks no shot of its own may cross (`keep_clear`).
+    pub clear: Vec<Block>,
 }
 
 /// A beam landed this tick: the emitter, the hull (`Rows::hull_at`'s index: a row, or a far capital's rotating section), where,
@@ -500,6 +506,13 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
     bay_lane::listen(beams, owners, owner_of, &draws[drawn..], dt);
 }
 
+// Whether the line from `from` along unit `dir` (World) goes into the space ship `owner` keeps clear.
+fn into_clear_space<F: Fn(i64) -> Option<usize>>(owner: &Owner, world: &BeamWorld<'_, F>, from: Vector3, dir: Vector3) -> bool {
+    let rows = world.rows;
+    !owner.clear.is_empty()
+        && (world.row_of)(owner.body).is_some_and(|r| keep_clear::crossed(&owner.clear, &rows.bases[r], rows.positions[r], from, add(from, dir)))
+}
+
 // Whether its own ship stands in the line of an emitter that can swing onto it, from `from` along unit `dir` (World).
 fn own_hull_along<F: Fn(i64) -> Option<usize>>(b: &Beam, owner: &Owner, world: &BeamWorld<'_, F>, from: Vector3, dir: Vector3) -> bool {
     b.past_own_hull && owner.bodies.iter().any(|&body| enters_body(world.rows, body, (world.row_of)(body), from, add(from, scale(dir, b.spec.range_m as f32))))
@@ -531,7 +544,7 @@ fn meets_friend<F: Fn(i64) -> Option<usize>>(
     dir: Vector3,
     target: Option<usize>,
 ) -> bool {
-    let shut = owner.lane.is_some() && bay_lane::is_shut(b, owner, xform_inv(&world.rows.bases[r], dir));
+    let shut = owner.lane.is_some() && bay_lane::is_shut(b, owner, xform_inv(&world.rows.bases[r], dir)) || into_clear_space(owner, world, from, dir);
     if shut || !lane.on() {
         return shut;
     }
@@ -761,7 +774,7 @@ fn takes<F: Fn(i64) -> Option<usize>>(
 ) -> bool {
     let rows = world.rows;
     // No beam is spent on a hulk; a gun takes one when it finds nothing better.
-    if !enemy(rows, world.relations, r, &owner.bodies, (owner.order, owner.order_aim), j, true) || rows.flags[j] & FLAG_HULK != 0 || !stealth::locks(rows, r, j) {
+    if !enemy(rows, world.relations, r, &owner.bodies, (owner.order, owner.order_aim), j, true) || !free_against(rows, owner.free.as_deref(), j) || rows.flags[j] & FLAG_HULK != 0 || !stealth::locks(rows, r, j) {
         return false;
     }
     let rel = sub(place(rows, j, owner.order_aim), from);
@@ -774,7 +787,7 @@ fn takes<F: Fn(i64) -> Option<usize>>(
         return f64::from(dot(unit_or_zero(middle), b.local_fwd)) >= b.arc_cos;
     }
     let off = f64::from(dot(normalized(xform_inv(basis, rel)), b.local_fwd));
-    d < 1e-6 || (off >= b.arc_cos && b.ride.is_none_or(|ride| off <= ride.over_cos) && !own_hull_along(b, owner, world, from, normalized(rel)))
+    d < 1e-6 || (off >= b.arc_cos && b.ride.is_none_or(|ride| off <= ride.over_cos) && !own_hull_along(b, owner, world, from, normalized(rel)) && !into_clear_space(owner, world, from, normalized(rel)))
 }
 
 // The target emitter `b` takes when it has none: its brain's order when that bears, else (on its staggered pick tick) the

@@ -184,7 +184,7 @@ class LoadoutTests(unittest.TestCase):
     def test_every_catalogued_capital_has_an_entry(self) -> None:
         ships = json.loads(CATALOGUE.read_text())["ships"]
         for ship in ships:
-            if ship.get("role") == "capital":
+            if ship.get("role") in ("capital", "station"):
                 self.assertIn(ship["id"], self.hulls, ship["id"])
 
     def test_the_maintainers_answers_hold(self) -> None:

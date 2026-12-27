@@ -238,6 +238,18 @@ fn the_latch_sets_once_per_side_and_holds_again() {
 }
 
 #[test]
+fn the_sides_a_grid_is_free_against_are_none_while_it_is_off() {
+    let mut latch = Latch::default();
+    latch.set(0, 1);
+    latch.set(2, 1);
+    latch.set(0, 3);
+    assert_eq!(latch.sides_free(0), vec![1, 3]);
+    assert!(latch.sides_free(1).is_empty());
+    latch.set_off(0, true);
+    assert!(latch.sides_free(0).is_empty());
+}
+
+#[test]
 fn a_hit_frees_the_grid_on_the_station_or_a_friend_near_a_gun_only() {
     let rows = rows_with(
         &[

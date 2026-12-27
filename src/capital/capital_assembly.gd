@@ -12,7 +12,7 @@ extends RefCounted
 ## Child order, which the rest relies on: the hull's collision shapes, `Hull` (its marks and doors inside it), the bay
 ## interiors, the hangar, `Targetable`, `Damageable`, the docking collars, the cradles (`cradles`: `CarrierDock`) and what
 ## holds the doors open for them; then each rotor's pivot and body, each turning gun pair's, and the engines'
-## plumes (`CapitalPlumes`) and the light that follows its beam's charge (`BeamChargeLight`).
+## plumes (`CapitalPlumes`), the light that follows its beam's charge (`BeamChargeLight`) and a station's `Mooring`.
 
 
 ## Fills `ship` from `loaded` (its catalogue spec); false, with a warning, when its asset is missing or broken.
@@ -61,6 +61,7 @@ static func build(ship: CapitalShip, loaded: ShipSpec, display_name: String) -> 
 	CapitalJets.add_to(ship)
 	BeamChargeLight.add_to(ship)
 	BellPaint.wear(ship)
+	ship.mooring = Mooring.add_to(ship)
 	return true
 
 

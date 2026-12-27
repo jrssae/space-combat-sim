@@ -1,0 +1,28 @@
+# Architecture: Factions and capital ships, stations built as capitals
+
+### §22.35 A station on the capital framework
+
+```
+src/capital/mooring.gd            Mooring: ties a hull whose loadout says `moored` to the World's anchor, and hands the core its berths
+native/src/keep_clear.rs          the blocks of space no shot of the station's own crosses: does a line pass through one
+native/src/turret_rows.rs         `set_post`: the station joins the defense grid's weapons-free latch
+native/src/capital_targets.rs     `free_against`: a station's mounts take only targets of a side the latch frees
+data/capitals/loadouts.json       a hull's `moored` and `berths`
+```
+
+A station can be a hull of the capital framework: built, painted, hit, repaired and lit as any `CapitalShip`, with the capitals' weapons on
+its mounts. `Station` stays Babylon 5's own class. The first is the Narn Jadul station (`narn_jadul`).
+
+- **Moored.** With `"moored": true` in its loadout entry, `CapitalAssembly` gives the hull a `Mooring`: the body is frozen and anchored to the
+  World (it moves with the anchor, as Babylon 5 does), has no brain, no helm and no drive, ignores `set_course`, is never far-ticked
+  (`tier_exempt`), and its `Targetable` is a station's, so radar, docking rules and other captains' detours (§22.25) treat it as one.
+- **Never first.** Its guns are the capital mounts' (range, arcs, target choice, beams) but use the defense grid's latch: a side becomes a
+  target from its first hit on the station, or on a friend within reach of its longest gun, and stays one. Babylon 5's grid and a moored hull in the same
+  World share that latch, as they share `ScsSimCore`.
+- **Berths.** Each entry of `berths` is a block where a ship docks: `at` (the block's middle in the hull's frame, m), `out` (the way
+  it lies), `up`, and `half_m` (half its length along `out`, half its width, half its height). No mount fires a shot, beam or missile whose path crosses a block,
+  whether a ship lies there or not. This comes on top of the capitals' own rule: no shot through the own hull.
+- **Beaten.** Without its bridge or reactor's power it winds down where it is and stays as a dark hulk (`CapitalShip.advance_hulk`); it does not fall apart in stages.
+- **Console.** `capital spawn <type>` puts one ahead of the player, and `capital focus`, `sections`, `damage` and `lights` work on it; `state capital` has
+  `free_against`, the sides its guns are free against.
+- **Tests.** Rust `keep_clear`, `capital_gun_kernels::tests::berths`, `beam_kernels::tests`, `grid_kernels::tests`; GUT `test_moored_hull` and the stations' own.

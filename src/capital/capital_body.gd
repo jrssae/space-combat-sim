@@ -26,6 +26,8 @@ var tier_exempt: bool = false
 var tier_held: bool = false
 ## The cradles its fighters ride outside the hull (the raiders' strike carrier's pads), null for a hull with none.
 var pads: CarrierDock = null
+## What ties it to the World as a station; null for a ship.
+var mooring: Mooring = null
 
 
 func _init() -> void:
@@ -81,6 +83,16 @@ func set_course(_heading: Vector3, velocity: Vector3, _close_in: bool = false) -
 ## The heading its helm was told to hold (World; zero: none).
 func course_heading() -> Vector3:
 	return Vector3.ZERO
+
+
+## Its helm as the core holds it (`CapitalShip`); empty for a body with none.
+func helm_state() -> Dictionary:
+	return {}
+
+
+## Whether its helm is mid-flip (a reaction hull with no retros turned to burn against its motion).
+func helm_flipping() -> bool:
+	return bool(helm_state().get("flipping", false))
 
 
 ## The class a raid asks its carrier by (`CarrierPool`): a real hull's capital class.
@@ -143,8 +155,11 @@ func is_tier_parked() -> bool:
 	return has_meta(&"_scs_tier_row")
 
 
-## A velocity rebase (`WorldFrame.boost`): the hull and the velocity it means to hold keep their universe velocity.
+## A velocity rebase (`WorldFrame.boost`): the hull and the velocity it means to hold keep their universe velocity. A moored one moves with
+## the World's anchor alone and has none of its own.
 func frame_boost(dv: Vector3) -> void:
+	if mooring != null:
+		return
 	linear_velocity -= dv
 	cruise_velocity -= dv
 

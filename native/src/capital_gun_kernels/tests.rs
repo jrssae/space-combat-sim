@@ -10,6 +10,7 @@ use crate::rows::{Bolts, FLAG_DISABLED, FLAG_DISGUISE_SHIFT, FLAG_HULL_ACTIVE, F
 use crate::surface::from_packed;
 
 mod aim_again;
+mod berths;
 mod civilians;
 mod friends;
 mod heavy_spread;
@@ -121,8 +122,7 @@ struct Run {
 }
 
 impl Run {
-    // A shooter at the origin (body 1, faction 0) with one turret on its top (20 m up), its base facing up, the usual
-    // 200 deg cone (elevation down to -10 deg).
+    // A shooter at the origin (body 1, faction 0) with one turret 20 m up on its top, facing up, its cone 200 deg wide.
     fn new(rows: Rows, spec: GunSpec) -> Run {
         let mount = Mount::new(1, 1, v(0.0, 10.0, 0.0), v(0.0, 1.0, 0.0), v(0.0, 0.0, -1.0), 100f64.to_radians(), false, 5.0, spec);
         Run::with(rows, mount)

@@ -35,7 +35,7 @@ var _put_spin: Vector3 = Vector3.ZERO
 
 ## Whether `type` is a capital with its generated files.
 static func is_built(type: StringName) -> bool:
-	return ShipCatalog.is_capital(type) and not MeshAssets.read_manifest(ShipCatalog.entry_text(type, "asset")).is_empty()
+	return ShipCatalog.is_capital(type) and not ShipCatalog.is_station(type) and not MeshAssets.read_manifest(ShipCatalog.entry_text(type, "asset")).is_empty()
 
 
 ## The player's ship of capital `type`, not yet in the world, or null when the type is no generated capital.

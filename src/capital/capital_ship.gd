@@ -127,7 +127,7 @@ var _tier_type_spec: ShipSpec = null
 static func create(type: StringName, p_faction: StringName, display_name: String, velocity: Vector3,
 		spec_override: ShipSpec = null) -> CapitalShip:
 	var catalog: ShipCatalogData = ShipCatalog.data()
-	var loaded: ShipSpec = load(catalog.spec_path(type)) as ShipSpec if catalog.has(type) and catalog.role(type) == &"capital" else null
+	var loaded: ShipSpec = load(catalog.spec_path(type)) as ShipSpec if ShipCatalog.is_capital(type) else null
 	if loaded != null and spec_override != null:
 		loaded = spec_override
 	if loaded == null:
@@ -188,12 +188,15 @@ func enter_play() -> void:
 		return
 	_register_surfaces()
 	if _world_signals != null:
-		_join_brain()
-		CapitalFlight.attach(_world_signals).join(self)
+		if mooring == null:  # a station has neither
+			_join_brain()
+			CapitalFlight.attach(_world_signals).join(self)
 		CapitalBeams.attach(_world_signals).join(self)  # its beam emitters on the native rows (M10-T12)
 		CapitalGuns.attach(_world_signals).join(self)  # its guns and launchers on the native rows (M10-T14)
 		MineLayers.join_ship(self, _world_signals)  # its mine mounts, laid by the core (M10-T15)
 		CapitalRecovery.attach(_world_signals).join(self)  # it heals, or goes into shock, if its kind does
+		if mooring != null:
+			mooring.join(_world_signals)
 	var destruction: DestructionDirector = DestructionDirector.current()
 	if destruction != null:
 		destruction.watch_capital(self)  # its death is drawn and takes it out of play (M10-T21)
@@ -265,7 +268,7 @@ func set_faction(p_faction: StringName) -> void:
 ## Orders for the helm: the bow toward `heading` (World; zero holds the bow where it is) and `velocity` to hold (World
 ## frame), past any station or jump point in its way unless `close_in`. Its brain holds until `release_helm`. A disabled hull takes no orders.
 func set_course(heading: Vector3, velocity: Vector3, close_in: bool = false) -> void:
-	if is_hulk():
+	if is_hulk() or mooring != null:
 		return
 	cruise_velocity = velocity
 	helm_orders = [heading, velocity, close_in]
@@ -308,11 +311,6 @@ func tier_type(core: Object) -> int:
 		_tier_type_core = core
 		_tier_type_spec = flight_spec
 	return _tier_type
-
-
-## Whether its helm is mid-flip (a reaction hull with no retros turned to burn against its motion).
-func helm_flipping() -> bool:
-	return bool(helm_state().get("flipping", false))
 
 
 ## The command a disabled hull flies this tick: its helm's `asked`, shaped by the stage it has reached (`HulkStages.shape`);

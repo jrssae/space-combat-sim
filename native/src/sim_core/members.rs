@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use godot::classes::{Node, Node3D, RigidBody3D};
 use godot::prelude::*;
 
-use super::{Attrs, KIND_MINE, Member, ScsSimCore, is_static_kind};
+use super::{Attrs, KIND_MINE, Member, Names, ScsSimCore, is_static_kind};
 
 #[godot_api(secondary)]
 impl ScsSimCore {
@@ -46,8 +46,7 @@ impl ScsSimCore {
                 .get(&body_id)
                 .map_or((None, -1), |(h, r)| (Some(h.clone()), *r));
             self.marker_at.insert(key, self.markers.len());
-            let rigid = body.clone().try_cast::<RigidBody3D>().ok();
-            let rid = rigid.as_ref().map_or(Rid::Invalid, |r| r.get_rid());
+            let (rigid, rid) = self.flying(&body);
             self.markers.push(Member {
                 key,
                 rigid,
@@ -75,8 +74,7 @@ impl ScsSimCore {
             let rank = first_hull.get(&body_id).map_or(rank as i64, |(_, r)| *r);
             let (attrs, active_at) = known.remove(&key).unwrap_or((None, 0));
             let (slot, generation) = self.slot_for(key);
-            let rigid = body.clone().try_cast::<RigidBody3D>().ok();
-            let rid = rigid.as_ref().map_or(Rid::Invalid, |r| r.get_rid());
+            let (rigid, rid) = self.flying(&body);
             self.hulls.push(Member {
                 key,
                 rigid,
@@ -349,5 +347,18 @@ impl ScsSimCore {
                 each(a);
             }
         }
+    }
+}
+
+impl ScsSimCore {
+    // `body` as a rigid body that flies, none for any other node, and its body in Jolt. A hull tied to the World's anchor (a station
+    // built as a capital) is as solid as any, but it goes nowhere.
+    fn flying(&mut self, body: &Gd<Node3D>) -> (Option<Gd<RigidBody3D>>, Rid) {
+        let Ok(rigid) = body.clone().try_cast::<RigidBody3D>() else {
+            return (None, Rid::Invalid);
+        };
+        let rid = rigid.get_rid();
+        let anchored = &self.names.get_or_insert_with(Names::new).anchored_group;
+        (if rigid.is_in_group(anchored) { None } else { Some(rigid) }, rid)
     }
 }

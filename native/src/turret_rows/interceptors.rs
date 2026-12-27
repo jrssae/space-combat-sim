@@ -9,6 +9,7 @@ use crate::intercept_kernels as ik;
 use crate::relations::HOSTILE;
 use crate::sim_core::ScsSimCore;
 use crate::turret_kernels::{self as tk, Mounts};
+use crate::v3::dist_sq;
 
 use super::Interceptions;
 
@@ -246,7 +247,7 @@ impl ScsSimCore {
     // within a grid gun's range of its mount (D75).
     pub(super) fn latch_on_hit(&mut self, victim: i64, shooter: i64) {
         let t = &self.turrets;
-        if !t.mounts.kind.iter().zip(&t.mounts.taken).any(|(&k, &u)| u && k != MOUNT_TURRET) {
+        if t.posts.is_empty() && !t.mounts.kind.iter().zip(&t.mounts.taken).any(|(&k, &u)| u && k != MOUNT_TURRET) {
             return;
         }
         let (Ok(v), Ok(a)) = (
@@ -270,6 +271,16 @@ impl ScsSimCore {
                 set.push(g);
             }
         }
+        for &(body, reach_m) in &t.posts {
+            let Some(own) = gk::firing_row(&self.rows, self.row_for_kernel(body)) else {
+                continue;
+            };
+            let g = self.rows.faction_ix[own];
+            let near = |p: Vector3| f64::from(dist_sq(p, self.rows.positions[own])) <= reach_m * reach_m;
+            if !set.contains(&g) && !t.latch.is_free(g, enemy) && gk::hit_frees(&self.rows, v, enemy, g, &t.relations, near) {
+                set.push(g);
+            }
+        }
         for g in set {
             self.turrets.latch.set(g, enemy);
         }
@@ -287,7 +298,7 @@ impl ScsSimCore {
             };
             let pivot = crate::v3::add(crate::v3::xform(&self.rows.bases[own], m.local[s]), self.rows.positions[own]);
             let range = m.gun[s].range_m;
-            f64::from(crate::v3::dist_sq(pivot, p)) <= range * range
+            f64::from(dist_sq(pivot, p)) <= range * range
         })
     }
 }

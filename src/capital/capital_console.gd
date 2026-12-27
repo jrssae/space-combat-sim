@@ -24,7 +24,7 @@ func _init(p_flight: CapitalFlight) -> void:
 
 func register() -> void:
 	DebugConsole.registry.register_provider(PROVIDER, ConsoleVars.new({
-		&"count": {"get": func() -> int: return flight.ships().size(), "type": TYPE_INT, "doc": "Capital ships in play"},
+		&"count": {"get": func() -> int: return _ships().size(), "type": TYPE_INT, "doc": "Capital ships in play"},
 		&"names": {"get": func() -> String: return ", ".join(_names()), "doc": "Their names, in the order they came"},
 		&"focus": {"get": func() -> String: return _focus_name(), "doc": "The one the other fields describe (capital focus <name>)"},
 		&"type": {"get": func() -> String: return String(_focused().type_id) if _focused() != null else "",
@@ -58,6 +58,7 @@ func register() -> void:
 				"doc": "Its outside lights are switched on (capital lights on|off); off, a disabled ship's stay out all the same"},
 		&"gather": {"get": _gather_text, "doc": "The beams between its prongs, which carry its shield: how many stand, and what the shield has stopped (empty: it has none)"},
 		&"parts": {"get": _parts_text, "doc": "Its parts with two poses: open, closed or on the way, and what holds them closed (empty: it has none)"},
+		&"free_against": {"get": _free_text, "doc": "A station's: the sides its guns are free against (empty: nobody attacked it, or it is a ship)"},
 		&"hulks": {"get": func() -> String: return "%d" % _live_hulks(),
 				"doc": "Disabled hulks in play (no cap, M10-T10)"},
 		&"collision": {"get": _collision_text, "doc": "Hull shapes, rotors, sections, and whether the core holds the surfaces"},
@@ -81,11 +82,11 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 	var a: String = str(args[&"a"]) if args[&"a"] != null else ""
 	match StringName(args[&"action"]):
 		&"list":
-			return ConsoleResult.line(", ".join(_names()) if not flight.ships().is_empty() else "no capital ships")
+			return ConsoleResult.line(", ".join(_names()) if not _ships().is_empty() else "no capital ships")
 		&"spawn":
 			return _spawn(StringName(a), float(args[&"b"]) if args[&"b"] != null else SPAWN_AHEAD_M)
 		&"focus":
-			for ship: CapitalShip in flight.ships():
+			for ship: CapitalShip in _ships():
 				if ship.targetable.display_name == a or String(ship.name) == a:
 					focus = ship
 					return ConsoleResult.line("focus %s" % a)
@@ -287,6 +288,21 @@ func _hulks() -> ConsoleResult:
 	return ConsoleResult.success(lines)
 
 
+# The capitals in play: those that fly, in join order, then the stations of this World.
+func _ships() -> Array[CapitalShip]:
+	var out: Array[CapitalShip] = flight.ships().duplicate()
+	for node: Node in flight.get_tree().get_nodes_in_group(Mooring.GROUP):
+		var ship: CapitalShip = (node as Mooring).ship
+		if WorldFrame.of(ship) == flight.get_parent():
+			out.append(ship)
+	return out
+
+
+func _free_text() -> String:
+	var ship: CapitalShip = _focused()
+	return "" if ship == null or ship.mooring == null else ", ".join(ship.mooring.free_sides())
+
+
 func _live_hulks() -> int:
 	var count: int = 0
 	for key: int in flight.hulks.keys():
@@ -308,8 +324,8 @@ func _spawn(type_text: StringName, ahead_m: float) -> ConsoleResult:
 	# `<type>:<faction>` spawns it for another side (M10-T12: a renegade Omega for the beams to fight).
 	var parts: PackedStringArray = String(type_text).split(":", false, 1)
 	var type: StringName = StringName(parts[0]) if not parts.is_empty() else &""
-	if ShipCatalog.entry_text(type, "role") != "capital":
-		return ConsoleResult.failure("capital spawn <%s> [ahead_m]" % "|".join(PackedStringArray(ShipCatalog.data().ids_where("role", "capital"))))
+	if not ShipCatalog.is_capital(type):
+		return ConsoleResult.failure("capital spawn <%s> [ahead_m]" % "|".join(PackedStringArray(ShipCatalog.data().ids_where("role", "capital") + ShipCatalog.data().ids_where("role", "station"))))
 	var world: WorldFrame = flight.get_parent() as WorldFrame
 	var player: Combatant = AiPilotDriver.player
 	if world == null or player == null or not is_instance_valid(player.ship):
@@ -325,7 +341,7 @@ func _spawn(type_text: StringName, ahead_m: float) -> ConsoleResult:
 		label = ShipNames.free_name(type, faction, hash(["capital spawn", _spawned]), ShipNames.names_in_play(flight.get_tree()))
 	if label.is_empty():
 		label = "%s %d" % [String(type).to_upper().replace("_", " "), _spawned]
-	var ship: CapitalShip = CapitalShip.create(type, faction, label, player.ship.linear_velocity)
+	var ship: CapitalShip = CapitalShip.create(type, faction, label, player.ship.linear_velocity)  # a station stays where it is put
 	if ship == null:
 		return ConsoleResult.failure("capital spawn: %s is not generated (scripts/gen_assets.sh, then import)" % type)
 	var basis: Basis = player.ship.global_basis
@@ -416,9 +432,9 @@ func focused() -> CapitalShip:
 
 
 func _focused() -> CapitalShip:
-	if focus != null and is_instance_valid(focus) and flight.ships().has(focus):
+	if focus != null and is_instance_valid(focus) and _ships().has(focus):
 		return focus
-	return flight.ships().back() if not flight.ships().is_empty() else null
+	return _ships().back() if not _ships().is_empty() else null
 
 
 func _focus_name() -> String:
@@ -427,7 +443,7 @@ func _focus_name() -> String:
 
 func _names() -> PackedStringArray:
 	var out := PackedStringArray()
-	for ship: CapitalShip in flight.ships():
+	for ship: CapitalShip in _ships():
 		out.append(ship.targetable.display_name)
 	return out
 

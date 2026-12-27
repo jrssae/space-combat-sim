@@ -124,6 +124,14 @@ impl ScsCapitalGuns {
         }
     }
 
+    /// The space ship `body` (`add_owner` first) keeps free of its own fire: `keep_clear::BLOCK_LEN` numbers a block; empty: none.
+    #[func]
+    fn set_clear_space(&mut self, body: i64, blocks: PackedFloat64Array) {
+        if let Some(o) = self.owners.iter_mut().find(|o| o.body == body) {
+            o.clear = crate::keep_clear::unpack(blocks.as_slice());
+        }
+    }
+
     /// One mount of ship `owner` (`add_owner` first): where it sits in the ship's frame, the cone it covers (`half_deg` round
     /// `axis`, azimuth 0 toward `zero`) and the wider one it picks targets in (`pick_half_deg`), whether its barrel rests on
     /// the axis (a fixed gun, a launcher), its barrel's length, and its weapon (`SPEC_LEN` numbers and its bolts' colour). Its
@@ -672,9 +680,13 @@ impl ScsCapitalGuns {
         let guard = core.bind();
         self.owner_rows.clear();
         let rows = &guard.rows;
-        // A ship fires from a live rigid body in play, not from a tier row (the far fire is the tier's).
-        self.owner_rows.extend(self.owners.iter().map(|o| {
-            crate::turret_kernels::firing_row(rows, guard.row_for_kernel(o.body)).map_or(-1, |r| r as i32)
+        // A ship fires from a live rigid body in play, not from a tier row (the far fire is the tier's); a station from where it lies,
+        // against the sides that attacked it.
+        self.owner_rows.extend(self.owners.iter_mut().map(|o| {
+            let row = guard.row_for_kernel(o.body);
+            o.free = guard.station_free_sides(row);
+            let fires = if o.free.is_some() { crate::grid_kernels::firing_row(rows, row) } else { crate::turret_kernels::firing_row(rows, row) };
+            fires.map_or(-1, |r| r as i32)
         }));
         let world = GunWorld {
             rows,

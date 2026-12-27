@@ -173,7 +173,7 @@ func get_bounding_radius() -> float:
 
 func get_target_velocity() -> Vector3:
 	var body := get_parent() as RigidBody3D
-	if body != null:
+	if body != null and not body.is_in_group(WorldFrame.ANCHORED_GROUP):
 		return body.linear_velocity
 	# A marker on something tied to the World's anchor (a buoy, a gate, a navigation point) holds its own motion against the
 	# anchor (M6-T08).
