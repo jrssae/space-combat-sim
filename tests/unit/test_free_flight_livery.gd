@@ -48,8 +48,8 @@ func test_a_ship_with_one_livery_has_no_choice() -> void:
 
 func test_the_default_is_what_the_player_wore_before_there_was_a_choice() -> void:
 	assert_eq(FreeFlightLivery.chosen(STARFURY), "alpha")
-	assert_eq(FreeFlightLivery.chosen(THUNDERBOLT), "standard", "the show's red")
-	assert_eq(FreeFlightLivery.wing_name(THUNDERBOLT), "ALPHA", "in which the player leads Alpha as ever")
+	assert_eq(FreeFlightLivery.chosen(THUNDERBOLT), "alpha", "the usual wing's, as the Starfury's")
+	assert_eq(FreeFlightLivery.wing_name(THUNDERBOLT), "ALPHA")
 	assert_eq(FreeFlightLivery.chosen(SHUTTLE), "standard")
 	for type: StringName in [STARFURY, THUNDERBOLT, SHUTTLE]:
 		var before: Livery = Livery.player(MeshAssets.livery_section(ShipCatalog.hull_spec(type).asset_id))
@@ -114,3 +114,16 @@ func test_a_wing_renamed_keeps_its_numbers_and_its_lost() -> void:
 	assert_eq(wing.callsign(0), "BETA 1")
 	assert_eq(wing.lost_callsign(2), "BETA 3", "the lost wingman's replacement answers to the new name")
 	assert_eq(wing.lost_callsign(1), "")
+
+
+func test_the_show_red_stays_a_choice_and_a_kept_wing_stays() -> void:
+	assert_eq(FreeFlightLivery.choices(THUNDERBOLT)[0], "standard")
+	var red: Livery = FreeFlightLivery.paint(THUNDERBOLT, "standard")
+	assert_eq([red.wing, red.pattern, red.number], ["", "plain", 1], "plain red, numbered 1")
+	FreeFlightLivery.store(THUNDERBOLT, "zeta")
+	assert_eq(FreeFlightLivery.chosen(THUNDERBOLT), "zeta")
+
+
+func test_both_fighters_wear_the_same_color_for_each_wing() -> void:
+	for wing: String in ["alpha", "beta", "delta", "zeta"]:
+		assert_eq(FreeFlightLivery.paint(THUNDERBOLT, wing).primary, FreeFlightLivery.paint(STARFURY, wing).primary, wing)

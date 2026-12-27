@@ -6,8 +6,8 @@ extends RefCounted
 ## `free_flight_liveries` setting as `hull=livery` pairs. The player's own ship always wears number 1. Pure.
 
 const SETTING: StringName = &"free_flight_liveries"
-## The choice that names no home and no wing, on a hull whose table gives its pilot none: the table's plain livery, with the number the
-## table gives it. In a fighter the player leads the usual wing in it.
+## The choice that names no home and no wing, on a hull whose table gives its pilot none or says it has one (`standard`): the table's
+## plain livery, with the number the table gives it. In a fighter the player leads the usual wing in it.
 const STANDARD: String = "standard"
 ## What the ship list calls the homes; any other is its key made readable.
 const HOME_NAMES: Dictionary = {STANDARD: "Standard", "babylon5": "Babylon 5", "ea_asimov": "Asimov", "ea_hyperion": "Hyperion"}
@@ -17,7 +17,8 @@ const HOME_NAMES: Dictionary = {STANDARD: "Standard", "babylon5": "Babylon 5", "
 static func choices(type: StringName) -> PackedStringArray:
 	var section: Dictionary = _section(type)
 	var out := PackedStringArray()
-	if section.has("player") and String((section["player"] as Dictionary).get("wing", "")).is_empty():
+	var own: Dictionary = section.get("player", {})
+	if section.has("player") and (String(own.get("wing", "")).is_empty() or bool(own.get("standard", false))):
 		out.append(STANDARD)
 	for key: String in section.get("liveries", {}):
 		out.append(key)
@@ -85,7 +86,8 @@ static func paint(type: StringName, key: String) -> Livery:
 	if key.is_empty():
 		return null
 	if key == STANDARD:
-		return Livery.player(_section(type))
+		var own: Dictionary = _section(type).get("player", {})
+		return Livery.for_wing("", int(own.get("number", Livery.PLAYER_NUMBER)), _section(type))
 	return Livery.for_wing(key, Livery.PLAYER_NUMBER, _section(type))
 
 

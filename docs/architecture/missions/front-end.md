@@ -128,7 +128,7 @@ setting whose schema entry has an `arg` can be set so, `SettingsSchema.from_args
 - **Livery choice (M10-T107, Q126, Q311).** In both ship lists left and right (arrow keys, D-pad, left stick, or a click on the panel's
   arrows; `ShipListScreen.LIVERY_STEPS`) go through the highlighted ship's liveries, round at the ends. A ship has the choice when
   its manifest's `mesh.livery` names more than one (`FreeFlightLivery.choices`): the wings of a Starfury or a Thunderbolt, the homes
-  of the crew shuttle after its standard paint. The panel then shows `ShipLiveryView`: the painted hull from above
+  of the crew shuttle after its standard paint (the Thunderbolt also offers its plain red as `standard`). The panel then shows `ShipLiveryView`: the painted hull from above
   (`ShipPaintView`, a world of its own, one frame a change) left of the wireframe, the livery's name, and CHANGE LIVERY with its
   controls. A pick belongs to the page until its ship is chosen, so going back drops it; then `free_flight_liveries` keeps it, one
   for each hull, and an unknown one falls back to the hull's usual. The player's number stays 1. `GameServices.livery_choice`

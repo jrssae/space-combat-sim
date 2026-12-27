@@ -76,10 +76,11 @@ class ThunderboltPaintTests(unittest.TestCase):
         self.assertEqual(set(section["liveries"]), set(LIVERIES), "every wing a Starfury has")
         self.assertTrue(all(row["pattern"] == "stripe" and row["numbers"] for row in section["liveries"].values()))
         self.assertEqual(section["fallback"]["patterns"], ["stripe"])
-        self.assertEqual((section["plain"]["pattern"], section["player"]), ("plain", {"wing": "", "number": 1}), "the red as built by default")
+        player = {"wing": "alpha", "number": 1, "standard": True}
+        self.assertEqual((section["plain"]["pattern"], section["player"]), ("plain", player), "Alpha's by default, the red a choice")
         for name, livery in LIVERIES.items():
-            shown, coat = np.array(livery.linear("primary")), np.array(section["liveries"][name]["primary"])
-            np.testing.assert_allclose(coat / coat.max(), shown / shown.max(), atol=0.02, err_msg=f"{name}: its own hue")
+            np.testing.assert_allclose(section["liveries"][name]["primary"], livery.linear("primary"), atol=1e-5,
+                                       err_msg=f"{name}: the color its Starfuries wear")
         white = np.array(bolt.STYLE.material("hull").albedo)
         for row in [*section["liveries"].values(), *section["fallback"]["palettes"]]:
             color = np.array(row["primary"])
