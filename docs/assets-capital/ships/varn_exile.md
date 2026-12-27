@@ -21,7 +21,7 @@ plan and the decisions are on the task's own page, the shape in `docs/design-ref
 |---|---|
 | Length, span, height | 950.0, 928.1, 812.9 m |
 | Triangles (capital budget 100 000) | 44 488 |
-| Far mesh | 6 774 triangles, from 7 505 m |
+| Far mesh | 7 492 triangles, from 7 505 m: its own shells thinned, no skin round them |
 | Atlas | 4 096 px, 1.12 m a texel, 70 % filled |
 | Textures, high and low set | 56 and 16 MB |
 | Collision shapes | 152 |

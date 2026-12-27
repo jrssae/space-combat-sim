@@ -52,7 +52,7 @@ SECTIONS = (
 # Its own jump point opens this far ahead of the bow; its drive is in the upper half.
 JUMP_POINT = cap.JumpPoint(ahead_m=950.0)
 # Its shells have far more skin than a plain hull this long: a coarser grid keeps the far mesh's paint from taking 13 GB.
-FAR_LEVELS = (FarLevel(cells=256),)
+FAR_LEVELS = (FarLevel(triangles=7_500, cells=256),)
 FAR_CARE = FarCare(own_shells=True)  # closed shells in an open lattice: one skin round them all fattens the struts and clogs the gaps
 COVER_SPACING_M = 8.0  # and at every sample the cover check takes 12 GB
 BUDGET = col.Budget(max_shapes=64, max_hull_points=32)
