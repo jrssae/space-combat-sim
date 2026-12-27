@@ -54,7 +54,7 @@ core (the reactor), the ring, and a blade each with the link to the next one.
 | Gun mounts, ten | one over and one under each blade; each a twin cannon and a heavy laser |
 | Twin particle cannon | 4 km; all round, from 6 degrees below the level to straight up; at rest straight up |
 | Heavy laser | 8 km, 1.8 times the weapon's own damage; its red lens stands on a neck over the mount's dome, 20 m off the seat, to see over the tubes |
-| Berths, five | before each docking port, 200 m long, 80 m wide and high; no shot of its own crosses one |
+| Berths, five | before each docking port, 200 m long, 80 m wide and high; while a ship is docked or coming in, no shot of the station crosses its berth |
 | Fighters, jump, engines | none |
 
 - **Why lasers too:** a Vorchan's plasma reaches 7 km and its captain stays at 5 to 6. With the cannons alone the station never hit back.

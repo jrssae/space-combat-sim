@@ -101,9 +101,9 @@ func _fly(seconds: float, done: Callable = Callable()) -> void:
 	_normal_speed()
 
 
-## A raider ship at `at` in the station's frame that holds still and fires at nothing.
-func _visitor(post: CapitalShip, at: Vector3, type: StringName = TARGET) -> CapitalShip:
-	var cap: CapitalShip = CapitalShip.create(type, Factions.RAIDERS, "Visitor", main.world.rest_velocity())
+## A ship at `at` in the station's frame that holds still and fires at nothing: a raider, or one of `side`.
+func _visitor(post: CapitalShip, at: Vector3, type: StringName = TARGET, side: StringName = Factions.RAIDERS) -> CapitalShip:
+	var cap: CapitalShip = CapitalShip.create(type, side, "Visitor", main.world.rest_velocity())
 	main.world.spawn(cap, main.world.to_universe(post.to_global(at)))
 	cap.set_course(-cap.global_basis.z, main.world.rest_velocity())
 	CapitalBeams.of(main.world).hold(cap, true)
@@ -250,15 +250,15 @@ func test_a_ship_docked_at_a_port_is_never_hit() -> void:
 	var post: CapitalShip = await _station()
 	if post == null:
 		return
-	var docked: CapitalShip = _visitor(post, _at(0.5, 290.0), &"vorlon_destroyer")
+	var docked: CapitalShip = _visitor(post, _at(0.5, 290.0), &"vorlon_destroyer", &"narn")
 	docked.global_basis = post.global_basis.rotated(post.global_basis.y, 0.5 * TURN)
 	var hits: Array[int] = [0]
 	docked.damageable.hit_taken.connect(func(_info: HitInfo) -> void: hits[0] += 1)
 	var over: CapitalShip = _visitor(post, _at(0.5, 290.0, 2200.0))
-	await wait_physics_frames(3)
-	_note_attack(post, docked)
+	await wait_physics_frames(4)
+	assert_eq(post.mooring.closed_berths(), 1, "its berth is kept clear, the empty ones are not")
 	_note_attack(post, over)
 	await _fly(20.0)
 	assert_eq(post.mooring.free_sides(), PackedStringArray([String(Factions.RAIDERS)]), "its guns are free")
-	assert_lt(over.damage.hull_fraction(), 1.0, "and fire")
-	assert_eq(hits[0], 0, "but not into the berth, though an enemy lies there")
+	assert_lt(over.damage.hull_fraction(), 1.0, "and fire at the enemy straight over the port")
+	assert_eq(hits[0], 0, "but nothing meets the ship that is docked there")
