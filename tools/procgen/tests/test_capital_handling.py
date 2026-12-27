@@ -46,7 +46,24 @@ class CapitalHandlingTest(unittest.TestCase):
         self.assertEqual(ch.main(["--check"], self.root), 0)
         nova = self._text("ea_nova")
         self.assertIn("rate_max = Vector3(18, 18, 18)", nova)
-        self.assertAlmostEqual(ch._read(nova, "pod_retro_thrust")[0] / ch._read(nova, "pod_main_thrust")[0], 0.25, 3)
+        self.assertAlmostEqual(ch._read(nova, "pod_retro_thrust")[0] / ch._read(nova, "pod_main_thrust")[0], 0.5, 3)
+
+    def test_the_nova_and_the_warlock_brake_with_the_omegas_share(self) -> None:
+        def share(ship: str) -> float:
+            spec = self._text(ship)
+            return ch._read(spec, "pod_retro_thrust")[0] / ch._read(spec, "pod_main_thrust")[0]
+        for ship in ("ea_nova", "ea_warlock"):
+            self.assertAlmostEqual(share(ship), share("ea_omega"), 2, ship)
+
+    def test_the_victory_pulls_ahead_harder_than_the_warlock(self) -> None:
+        ahead = {ship: ch.handling(self.table, ship)["ahead_mps2"] for ship in ("isa_victory", "ea_warlock")}
+        self.assertGreater(ahead["isa_victory"], ahead["ea_warlock"])
+
+    def test_a_larger_battlecrab_turns_more_slowly(self) -> None:
+        rates = [ch.handling(self.table, ship)["rate_dps"][1]
+                 for ship in ("shadow_battlecrab", "shadow_battlecrab_1500", "shadow_battlecrab_2000")]
+        self.assertEqual(rates, sorted(rates, reverse=True))
+        self.assertEqual(rates[-1], 35.0)
 
     def test_a_longer_hull_takes_longer_to_its_full_turn_rate(self) -> None:
         base = self.table["baseline"]

@@ -127,7 +127,7 @@ Eleven, each one break-up chunk: `cannons` (the boom and the upper bow cannon), 
 | Hull points | 53 000 |
 | Jump | its own point |
 | Mass | 5.5e8 kg; its inertia is the build's estimate |
-| Drive | reaction: 7 m/s2 ahead on six engines, a quarter of it back; 2.2 sideways and up (`data/capitals/handling.json`) |
+| Drive | reaction: 7 m/s2 ahead on six engines, half of it back; 2.2 sideways and up (`data/capitals/handling.json`) |
 | Turning | 18 deg/s, reached in 3.1 s; a half turn in 14.3 s |
 | Craft | 12 Starfuries in two wings of six, and two crew shuttles |
 | Names | its own 49 (`data/ships/names.json`), painted on an upper flank plate each side |
