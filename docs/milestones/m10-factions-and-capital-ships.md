@@ -183,7 +183,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T125](m10/T125.md) | A | Far meshes for the raider strike carrier and every rotating section (Babylon 5's: T144) | T89, T78 | Opus | done |
 | [T126](m10/T126.md) | A | Babylon 5 from a reference model: an A/B test against today's station | T82, T86 | Opus | done |
 | [T127](m10/T127.md) | - | Milestone files restructured: decisions in their own file, the task table as the linked index | - | Opus | done |
-| [T128](m10/T128.md) | G | Friend or foe by shape on the contact display; stations as rectangles; colors by category only | T80 | Opus | in progress |
+| [T128](m10/T128.md) | G | Friend or foe by shape on the contact display; colors by category | T80 | Opus | in progress |
 | [T129](m10/T129.md) | F | Aurora Starfury rebuilt to the fighter recipe | T91, T102 | Opus | done |
 | [T130](m10/T130.md) | F | Delta-V raider rebuilt to the fighter recipe | T91, T102 | Opus | done |
 | [T131](m10/T131.md) | A | Several far meshes per hull: where each switch pays, every hull class | T125, T89 | Opus | done |
@@ -238,13 +238,13 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T180](m10/T180.md) | A | The player's own capital opens, uses and closes its jump point (Q207) | T175, T176, T174, T183 | Opus | in progress |
 | [T181](m10/T181.md) | A | A carrier's wings stay within 4 km of their ship, 10 km when ordered at a target (Q209) | T178, T174 | Opus | in progress |
 | [T182](m10/T182.md) | A | A capital's guns hold a shot while a friendly craft is in its line (Q210) | T178, T174 | Opus | in progress |
-| [T183](m10/T183.md) | A | A ship's own jump point: twice as wide as the ship, open 20 s or until it is through (Q211) | T174, T181 | Opus | in progress |
-| [T184](m10/T184.md) | A | EA torpedoes leave the tube slowly, turn fast while slow and speed up to their top speed (Q216) | T182 | Opus | in progress |
+| [T183](m10/T183.md) | A | A ship's own jump point: twice its width, open 20 s or until it is through (Q211) | T174, T181 | Opus | in progress |
+| [T184](m10/T184.md) | A | EA torpedoes leave the tube slowly, then speed up (Q216) | T182 | Opus | in progress |
 | [T185](m10/T185.md) | A | The battlecrab's shot collapses a jump point or a vortex and destroys ships near it (Q224) | T35, T183 | Opus | in progress |
 | [T186](m10/T186.md) | A | Engine plumes on the big ships: EarthForce's, the G'Quan, the White Star (Q239) | T108 | Opus | done |
 | [T187](m10/T187.md) | A | An AI capital moves for a clear shot when a friendly ship is in its line (Q239) | T182 | Opus | in progress |
 | [T188](m10/T188.md) | A | A destroyed engine's painted glow goes out (Q252) | T186 | Opus | not needed (superseded by T216) |
-| [T189](m10/T189.md) | A | A jump gate's forming vortex no longer kills a carrier's fighters that are docking near it | T183, T180 | Opus | in progress |
+| [T189](m10/T189.md) | A | A jump gate's forming vortex spares fighters docking near it | T183, T180 | Opus | in progress |
 | [T190](m10/T190.md) | A | The Thunderbolt's missiles: under the wings, a limited number (Q256) | T50 | Opus | in progress |
 | [T191](m10/T191.md) | G | CI builds the generated assets in parts: under 25 minutes, a few for one hull | - | Opus | in progress |
 | [T192](m10/T192.md) | A | One cargo box for the Saturns; only the box or the tank comes off (Q261) | T97 | Opus | in progress |
@@ -280,7 +280,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T227](m10/T227.md) | A | Warships in gun range keep their bow on target (Q386) | T194, T210 | Opus | in progress |
 | [T228](m10/T228.md) | A | Ships keep their paint seen from the cockpit (Q402) | T93 | Opus | done |
 | [T229](m10/T229.md) | F | White Star's docking collar, Flyer's lock (Q411) | T33 | Opus | in progress |
-| [T230](m10/T230.md) | A | Flown ships: guns cross at one point, no thrust without engines, handling of four ships (Q413, Q414) | T210, T211 | Opus | in progress |
+| [T230](m10/T230.md) | A | Flown ships: guns cross at one point, no thrust without engines (Q413, Q414) | T210, T211 | Opus | in progress |
 | [T231](m10/T231.md) | F | Omega's paint reviewed, its turrets finer; the Nova's midship guns turn (Q415) | T68, T167 | Opus | done |
 | [T232](m10/T232.md) | F | Panama and Skylark: no panel see-through from below (Q416) | T51, T97 | Opus | done |
 | [T233](m10/T233.md) | A | Babylon 5's guns fire at hostile capitals (Q421) | T45 | Opus | in progress |
