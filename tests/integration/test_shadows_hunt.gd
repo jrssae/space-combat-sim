@@ -69,6 +69,12 @@ func test_a_freighter_that_passes_a_battlecrab_is_attacked_and_flees_and_a_frien
 	assert_gt(float(went["lost"][&"neutral"]), 0.0, "it is fired at")
 	assert_true(went["ran"].has(&"neutral"), "and flees")
 	assert_eq(float(went["lost"][&"drakh"]), 0.0, "the nearer one is on their side")
+
+
+# Alone with it: a freighter of no side is an enemy of the Drakh too, and frightens theirs.
+func test_a_friends_freighter_passes_a_battlecrab_in_peace() -> void:
+	var went: Dictionary = await _pass_by(_one("shadow_battlecrab"), &"shadows", [&"drakh"], 60.0)
+	assert_eq(float(went["lost"][&"drakh"]), 0.0)
 	assert_false(went["ran"].has(&"drakh"))
 
 
