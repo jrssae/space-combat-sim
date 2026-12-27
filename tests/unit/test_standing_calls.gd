@@ -17,10 +17,46 @@ func test_everybody_has_enough_lines() -> void:
 		assert_gte(calls.pool(case, StandingCalls.CONTROL).size(), least, "%s by control" % case)
 		for people: String in PEOPLES:
 			for craft: String in CRAFT:
-				assert_gte(calls.pool(case, craft, people).size(), least, "%s by a %s of %s" % [case, craft, people])
+				if case != "stay_out" or craft != "civilian":
+					assert_gte(calls.pool(case, craft, people).size(), least, "%s by a %s of %s" % [case, craft, people])
+			for craft: String in ["capital", "fighter"]:
+				assert_eq(calls.pool("join_in", craft, people).size(), 6, "join_in by a %s of %s" % [craft, people])
 	for craft: String in CRAFT + [StandingCalls.WINGMAN, StandingCalls.CONTROL]:
 		assert_gte(calls.pool("renegade", craft).size(), 6, "renegade by a %s" % craft)
 	assert_gte(calls.pool("dock_refused", StandingCalls.CONTROL).size(), 6)
+	assert_eq(calls.pool("join_in", StandingCalls.CONTROL).size(), 4)
+	assert_eq(calls.pool("under_fire", "civilian", "narn").size(), 6)
+	assert_eq(calls.pool("chased_off", "fighter", "raiders").size(), 4)
+
+
+func test_a_civilian_under_fire_tells_nobody_to_stay_back() -> void:
+	for entry: Dictionary in calls._cases["stay_out"]:
+		assert_ne(entry["by"], "civilian")
+
+
+func test_a_civilian_ship_keeps_to_one_mood() -> void:
+	var moods: Dictionary = {}
+	for ship: String in ["Tal Vara", "Lethki", "Starlight", "Pulsar", "Timov", "Trader 1", "Trader 2", "Sunburst"]:
+		var mood: String = StandingCalls.mood_of(ship, 7)
+		moods[mood] = true
+		assert_eq(StandingCalls.mood_of(ship, 7), mood)
+		for case: String in ["attack_warning", "watch_fire", "last_chance", "hostile"]:
+			var plain: int = calls.pool(case, "civilian", "narn").size()
+			var lines: PackedStringArray = calls.pool(case, "civilian", "narn", mood)
+			assert_gte(lines.size(), plain + 3, "%s: its own lines beside the plain ones" % case)
+			for entry: Dictionary in calls._cases[case]:
+				if entry.has("mood"):
+					assert_eq(lines.has(entry["text"]), entry["mood"] == mood, entry["text"])
+	assert_eq(moods.size(), 2, "some are rude, some are frightened")
+
+
+func test_a_sentence_begins_with_a_large_letter() -> void:
+	var fill: Dictionary = {"you": "Starfury", "ship": "the Agamemnon"}
+	assert_eq(StandingCalls.filled("{you}, Babylon Control. {ship} is not a target. Watch your fire.", fill),
+			"Starfury, Babylon Control. The Agamemnon is not a target. Watch your fire.")
+	assert_eq(StandingCalls.filled("{you}, Babylon Control. Fire on {ship} again and you are hostile.", fill),
+			"Starfury, Babylon Control. Fire on the Agamemnon again and you are hostile.")
+	assert_eq(StandingCalls.filled("{ship} is hit! {ship} calls.", fill), "The Agamemnon is hit! The Agamemnon calls.")
 
 
 func test_no_line_comes_twice_running() -> void:
@@ -28,8 +64,16 @@ func test_no_line_comes_twice_running() -> void:
 		var last: String = ""
 		for i: int in 60:
 			var text: String = calls.next(case, "control", "", {"you": "Starfury", "ship": "Babylon 5"}, 7)
+			if calls.pool(case, "control").is_empty():
+				break
 			assert_ne(text, last, case)
 			assert_false(text.contains("{"), "every word is filled in: %s" % text)
+			last = text
+	for case: String in ["attack_warning", "under_fire", "join_in", "chased_off"]:
+		var last: String = ""
+		for i: int in 60:
+			var text: String = calls.next(case, "fighter" if i % 2 else "civilian", "raiders", {}, 7, StandingCalls.MOODS[i % 3 % 2])
+			assert_true(text.is_empty() or text != last, "%s: %s" % [case, text])
 			last = text
 
 
@@ -42,3 +86,5 @@ func test_the_same_seed_says_the_same() -> void:
 func test_who_never_speaks_has_no_voice() -> void:
 	assert_true(calls.has_voice("narn"))
 	assert_false(calls.has_voice("vorlons"))
+	assert_false(calls.has_voice("raiders"))
+	assert_true(calls.has_voice("raiders", "chased_off"))

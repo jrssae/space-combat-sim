@@ -16,7 +16,7 @@ enum Verdict { NONE, WATCH_FIRE, LAST_CHANCE, ATTACK_WARNING, HOSTILE }
 const DATA_PATH: String = "res://data/standing.json"
 const DEFAULTS: Dictionary = {"attack_share": 0.05, "attack_pause_s": 5.0, "accidents": 3, "station_accidents": 5,
 		"accident_window_s": 90.0, "one_accident_s": 2.0, "interfere_m": 3000.0, "fight_range_m": 15000.0, "fight_over_s": 120.0,
-		"exile_m": 42000.0}
+		"exile_m": 42000.0, "mayday_heard_m": 30000.0, "mayday_gap_s": 60.0, "mayday_ship_gap_s": 240.0}
 ## Rounding must not turn a hit of exactly the share into more than it.
 const SHARE_EPS: float = 1e-6
 

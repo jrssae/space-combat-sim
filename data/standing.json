@@ -8,5 +8,8 @@
   "interfere_m": 3000.0,
   "fight_range_m": 15000.0,
   "fight_over_s": 120.0,
-  "exile_m": 42000.0
+  "exile_m": 42000.0,
+  "mayday_heard_m": 30000.0,
+  "mayday_gap_s": 60.0,
+  "mayday_ship_gap_s": 240.0
 }
