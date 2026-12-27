@@ -3,6 +3,7 @@ use godot::builtin::Basis;
 
 use super::*;
 use crate::mine_kernels::{ENERGY, GUIDED};
+use crate::relations::{FRIENDLY, HOSTILE};
 use crate::rows::{FLAG_RIGID, ROLE_COMBAT, ROLE_SURFACE};
 
 const LIVE: u32 = FLAG_RIGID | FLAG_HULL_ACTIVE;
@@ -74,10 +75,10 @@ fn layer(kind: u8) -> Layer {
 }
 
 fn lay(layers: &mut [Layer], mines: &Mines, rows: &Rows, now_s: f64) -> Vec<Lay> {
-    let hostile = vec![false, true, true, false];
+    let relations = Relations::new(2, &[FRIENDLY, HOSTILE, HOSTILE, FRIENDLY]).expect("two factions");
     let order: Vec<u32> = (0..rows.positions.len() as u32).collect();
     let owners: Vec<i32> = layers.iter().map(|l| rows.body_ids.iter().position(|&b| b == l.owner).map_or(-1, |r| r as i32)).collect();
-    let view = View { rows, hull_rows: &order, owner_rows: &owners, hostile: &hostile, factions: 2, frame_velocity: Vector3::ZERO, now_s };
+    let view = View { rows, hull_rows: &order, owner_rows: &owners, relations: &relations, frame_velocity: Vector3::ZERO, now_s };
     let mut out = Vec::new();
     decide(layers, mines, &specs(), &view, &mut out);
     out

@@ -8,7 +8,9 @@ Part of [Factions and capital ships](../capital-ships.md): beams, capital guns a
 native/src/beam_kernels.rs   the emitters, engine-free: cycle (charge, fire, cool), target pick, the turn, the line to the first hull
 native/src/beam_rows.rs      ScsBeamRows, the shell: emitters added and removed per ship, works and rate, orders, one step a tick
 src/capital/beam_mounts.gd   BeamMounts, pure: a hull's beam mounts with their WeaponSpec, arc and damage scale, packed for the rows
-src/capital/capital_beams.gd CapitalBeams: joins each CapitalShip's emitters, steps the rows, lands the hits, hands the lines over
+src/capital/capital_beams.gd CapitalBeams: the emitters' rows: steps them, lands the hits, hands the lines over
+src/capital/capital_weapons.gd CapitalWeapons, base of CapitalBeams and CapitalGuns: ships join and leave, works, holds, orders
+native/src/capital_targets.rs what a beam or gun may fire at
 src/capital/beam_console.gd  the `beam` command and the `beams` provider
 src/weapons/beam_draw.gd     BeamDraw: one multimesh per kind (pulsed, sustained); looks
 assets/shaders/beam.gdshader the tube: additive, bright where it faces the eye
@@ -90,18 +92,17 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
 - **Known gaps.** The `capital` brain (T16) names a ship's target and the point to sweep (`set_order_at`), and when it bears the
   beams take it; else they pick their own; a renegade capital is not disguised
   at spawn (T02 disguises fighters; T14 does capitals); mounts on a rotating piece would aim from the piece at rest; charging draws nothing and a hit draws no impact flash;
-  interceptors never stop beams (D12.9), so T13 has nothing to do here.
+  interceptors never stop beams (D12.9).
 
 ### §22.7 Capital guns and missiles (D12.9; T14)
 
 ```
-native/src/capital_gun_kernels.rs   the mounts' pick, aim, gate and shots, the missiles' guidance; engine-free, under test_sim_core's
-                                    guard; Rust tests in capital_gun_kernels/tests.rs
+native/src/capital_gun_kernels.rs   the mounts' pick, aim, gate and shots, the missiles' guidance; engine-free
 native/src/capital_gun_rows.rs      ScsCapitalGuns: the mounts as rows, stepped from SimCore.step_now; shots become the core's own bolts
 src/capital/capital_gun_mounts.gd   CapitalGunMounts (pure): a hull's turret, fixed gun and launcher mounts with their WeaponSpecs
-src/capital/capital_guns.gd         CapitalGuns (a child of World): ships join and leave, works and rate pushed, the step and the reveal
+src/capital/capital_guns.gd         CapitalGuns (a child of World): the mounts' step and the reveal
 src/capital/gun_console.gd          the `gun` command and the `capital_guns` provider
-native/src/relations.rs             Relations: how the factions regard each other, for every kernel (SimCore.refresh_relations)
+native/src/relations.rs             Relations: how factions regard each other (SimCore.refresh_relations)
 ```
 
 - **Mounts.** Every `turret` and `missile` mount of a capital's hardpoints whose weapon has a bolt or launcher `WeaponSpec`

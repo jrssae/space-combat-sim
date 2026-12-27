@@ -6,8 +6,9 @@
 
 use godot::builtin::{Basis, Vector3};
 
-use super::{CELL_CLEAR_M, GunWorld, Mount, NO_BODY, Owner, Shot, enemy, friends::launch_waits, live_hull, own_hull_blocks, target_velocity};
+use super::{CELL_CLEAR_M, GunWorld, Mount, NO_BODY, Owner, Shot, enemy, friends::launch_waits, own_hull_blocks, target_velocity};
 use super::Missile;
+use crate::capital_targets::live_hull;
 use crate::friend_lane::FriendLane;
 use crate::round_pace::Pace;
 use crate::rows::{Bolts, FLAG_SHELTERED, Rows, Thrust};

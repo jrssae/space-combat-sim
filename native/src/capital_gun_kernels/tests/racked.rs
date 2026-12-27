@@ -13,13 +13,12 @@ fn rack(ordinal: i64, by_itself: bool) -> Rack {
 // One tick of the racks of a fighter at the origin (row 0) that has row 1 in mind.
 fn tick(racks: &mut [Rack], rows: &Rows, bolts: &Bolts, tick: i64, friendly_fire: bool) -> Vec<Shot> {
     let hull_rows: Vec<u32> = (0..rows.body_ids.len() as u32).collect();
-    let hostile = table();
+    let relations = table();
     let world = GunWorld {
         rows,
         hull_rows: &hull_rows,
         owner_rows: &[],
-        hostile: &hostile,
-        factions: 3,
+        relations: &relations,
         row_of: |id: i64| rows.body_ids.iter().position(|&b| b == id),
         rest: Vector3::ZERO,
         tier_targets: true,

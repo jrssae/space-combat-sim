@@ -5,7 +5,8 @@ use std::sync::Arc;
 use godot::builtin::Basis;
 
 use super::*;
-use crate::rows::{Bolts, FLAG_DISABLED, FLAG_DISGUISE_SHIFT, FLAG_RIGID, ROLE_COMBAT, ROLE_SURFACE, Surface};
+use crate::relations::{FRIENDLY, HOSTILE};
+use crate::rows::{Bolts, FLAG_DISABLED, FLAG_DISGUISE_SHIFT, FLAG_HULL_ACTIVE, FLAG_RIGID, ROLE_COMBAT, ROLE_SURFACE, Surface};
 use crate::surface::from_packed;
 
 mod friends;
@@ -102,8 +103,8 @@ fn launcher(role: u8) -> GunSpec {
 }
 
 // Factions 0 and 1 hostile to each other, 2 friendly to everyone.
-fn table() -> Vec<bool> {
-    vec![false, true, false, true, false, false, false, false, false]
+fn table() -> Relations {
+    Relations::new(3, &[FRIENDLY, HOSTILE, FRIENDLY, HOSTILE, FRIENDLY, FRIENDLY, FRIENDLY, FRIENDLY, FRIENDLY]).expect("three factions")
 }
 
 struct Run {
@@ -111,7 +112,7 @@ struct Run {
     mounts: Vec<Mount>,
     owners: Vec<Owner>,
     owner_of: Vec<u32>,
-    hostile: Vec<bool>,
+    relations: Relations,
     now_s: f64,
     tick: i64,
     friendly_fire: bool,
@@ -131,7 +132,7 @@ impl Run {
             mounts: vec![mount],
             owners: vec![Owner { body: 1, bodies: vec![1], ..Owner::default() }],
             owner_of: vec![0],
-            hostile: table(),
+            relations: table(),
             now_s: 0.0,
             tick: 0,
             friendly_fire: false,
@@ -150,8 +151,7 @@ impl Run {
             rows,
             hull_rows: &hull_rows,
             owner_rows: &owner_rows,
-            hostile: &self.hostile,
-            factions: 3,
+            relations: &self.relations,
             row_of: |id: i64| rows.body_ids.iter().position(|&b| b == id),
             rest: Vector3::ZERO,
             tier_targets: false,
@@ -440,13 +440,12 @@ fn a_missile_turns_toward_its_target_and_leaves_the_list_once_its_bolt_is_gone()
     bolts.insert_owned(-1, v(0.0, 0.0, 0.0), v(0.0, 0.0, -350.0), 0, 1, 3, 2.0, 40.0, [1.0; 4], 0, 20.0, 0);
     let mut missiles = vec![Missile { bolt: -1, target: 2, mount: 0, nav_gain: 4.0, turn_rad_s: 0.6, warhead: WARHEAD_MISSILE, leaving: None, speeding: None }];
     let hull_rows = [0_u32];
-    let hostile = table();
+    let relations = table();
     let world = GunWorld {
         rows: &rows,
         hull_rows: &hull_rows,
         owner_rows: &[],
-        hostile: &hostile,
-        factions: 3,
+        relations: &relations,
         row_of: |id: i64| rows.body_ids.iter().position(|&b| b == id),
         rest: Vector3::ZERO,
         tier_targets: false,

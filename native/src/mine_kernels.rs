@@ -21,6 +21,7 @@ use godot::builtin::Vector3;
 
 use crate::capital_gun_kernels::is_capital;
 use crate::intercept_kernels::{KIND_BOLT, KIND_MISSILE, first_touch};
+use crate::relations::Relations;
 use crate::rows::{Bolts, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_RIGID, FLAG_SHELTERED, FLAG_TIER, Rows};
 use crate::surface::{into_body, nearest};
 use crate::v3::{add, cross, dist_sq, dot, length, normalized, scale, sub};
@@ -387,8 +388,7 @@ pub struct World<'a> {
     /// The hull rows (the sweep's order: near hulls, then tier rows).
     pub hull_rows: &'a [u32],
     /// The relations table by the core's faction indices, `factions` square (true: hostile).
-    pub hostile: &'a [bool],
-    pub factions: usize,
+    pub relations: &'a Relations,
     /// The field's node in the World frame.
     pub origin: Vector3,
     /// The local frame's velocity against its anchor (the mines drift with the anchor).
@@ -453,11 +453,6 @@ fn cell_of(v: f64) -> i32 {
 /// sheltered inside a station.
 pub fn can_trigger(flags: u32) -> bool {
     flags & FLAG_SHELTERED == 0 && (flags & FLAG_TIER != 0 || (flags & FLAG_RIGID != 0 && flags & FLAG_HULL_ACTIVE != 0))
-}
-
-fn is_hostile(w: &World, a: u32, b: u32) -> bool {
-    let (a, b) = (a as usize, b as usize);
-    a < w.factions && b < w.factions && w.hostile[a * w.factions + b]
 }
 
 fn wide(p: Vector3) -> [f64; 3] {
@@ -682,7 +677,7 @@ fn shots_on_flights(mines: &Mines, specs: &[Spec; KINDS], w: &World, out: &mut S
         let from = sub(bolts.positions[p], step);
         for entry in flying.iter_mut() {
             let (i, b, left) = *entry;
-            if left == 0 || !is_hostile(w, bolts.faction_ix[p], mines.faction_ix[i]) {
+            if left == 0 || !w.relations.hostile(bolts.faction_ix[p], mines.faction_ix[i]) {
                 continue;
             }
             let (mine_step, reach) = (bolts.last_steps[b], bolts.radii[p] + specs[mines.kind[i] as usize].body_m);
@@ -734,7 +729,7 @@ fn steer_guided(mines: &mut Mines, specs: &[Spec; KINDS], w: &World, out: &mut S
         let mut best: Option<(f64, usize)> = None;
         for &r in hulls {
             let j = r as usize;
-            if !can_trigger(w.rows.flags[j]) || !is_hostile(w, mines.faction_ix[i], w.rows.faction_ix[j]) {
+            if !can_trigger(w.rows.flags[j]) || !w.relations.hostile(mines.faction_ix[i], w.rows.faction_ix[j]) {
                 continue;
             }
             let g = hull_gap(w.rows, j, at, spec.home_m);
@@ -853,7 +848,7 @@ fn triggers_and_touches(mines: &Mines, mobile: &[u32], specs: &[Spec; KINDS], w:
             if mines.state[i] != ARMED || mines.safe[i] || i % CHECK_TICKS as usize != phase {
                 return;
             }
-            if (spec.capitals_only && !capital) || !is_hostile(w, mines.faction_ix[i], faction) {
+            if (spec.capitals_only && !capital) || !w.relations.hostile(mines.faction_ix[i], faction) {
                 return;
             }
             let near = if radius <= FIGHTER_RADIUS_MAX_M {
@@ -897,7 +892,7 @@ pub fn radar(mines: &Mines, specs: &[Spec; KINDS], w: &World, from: Vector3, vie
             world_of(mines, w.origin, i)
         };
         let d = f64::from(length(sub(at, from)));
-        let own = !is_hostile(w, viewer, mines.faction_ix[i]);
+        let own = !w.relations.hostile(viewer, mines.faction_ix[i]);
         let reach = if own { range_m } else { range_m.min(specs[mines.kind[i] as usize].radar_m) };
         if d <= reach {
             out.push(i as u32);

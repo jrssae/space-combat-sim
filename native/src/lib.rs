@@ -164,6 +164,7 @@ mod capital_gun_arcs;
 mod capital_gun_kernels;
 mod capital_gun_rows;
 mod capital_gun_uneven_rows;
+mod capital_targets;
 mod capital_tube_rows;
 mod round_pace;
 // Guns and beams locked ahead whose shots cross at the target's range, shared by the kernels above.

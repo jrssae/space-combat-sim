@@ -10,7 +10,8 @@ use std::collections::{HashMap, HashSet};
 use godot::builtin::Vector3;
 
 use crate::capital_gun_arcs as arcs;
-use crate::capital_gun_kernels::{GunWorld, Missile, Mount, Owner, ROLE_PD, WARHEAD_TORPEDO, live_hull, own_hull_blocks};
+use crate::capital_gun_kernels::{GunWorld, Missile, Mount, Owner, ROLE_PD, WARHEAD_TORPEDO, own_hull_blocks};
+use crate::capital_targets::live_hull;
 use crate::intercept_kernels::{self as ik, Incoming, KIND_MISSILE, PulseBook, PulseHit, PulseScratch};
 use crate::relations::{FRIENDLY, Relations};
 use crate::round_pace::{lead_on, time_for};
@@ -132,14 +133,13 @@ pub struct Guards {
 
 /// Whether bolt `q` is hostile to a ship of faction `observer` as it perceives the shooter (Q55): the shooter's broadcast
 /// faction while it is disguised, its own otherwise, and the bolt's faction when the shooter is not in the rows.
-pub fn hostile_to(rows: &Rows, bolts: &Bolts, shooter_rows: &[i32], hostile: &[bool], n: usize, observer: u32, q: usize) -> bool {
+pub fn hostile_to(rows: &Rows, bolts: &Bolts, shooter_rows: &[i32], relations: &Relations, observer: u32, q: usize) -> bool {
     let seen = shooter_rows
         .get(q)
         .and_then(|&r| usize::try_from(r).ok())
         .filter(|&r| r < rows.flags.len())
         .map_or(bolts.faction_ix[q], |r| rows.seen_ix(r, observer));
-    let (a, s) = (observer as usize, seen as usize);
-    a < n && s < n && hostile[a * n + s]
+    relations.hostile(observer, seen)
 }
 
 impl Guards {
@@ -167,8 +167,7 @@ impl Guards {
         bolts: &mut Bolts,
         rows: &Rows,
         shooter_rows: &[i32],
-        hostile: &[bool],
-        factions: usize,
+        relations: &Relations,
         missiles: &[Missile],
         out: &mut Vec<Met>,
     ) {
@@ -182,7 +181,7 @@ impl Guards {
             ik::pulse_hits_by(
                 b,
                 |p| book.owns(b.ids[p]),
-                |p, q| hostile_to(rows, b, shooter_rows, hostile, factions, b.faction_ix[p], q),
+                |p, q| hostile_to(rows, b, shooter_rows, relations, b.faction_ix[p], q),
                 &mut self.scratch,
                 &mut self.hits,
             );
@@ -290,7 +289,7 @@ impl Guards {
                 self.candidates.iter().copied(),
                 frame.pivot,
                 m.spec.range_m,
-                |p| hostile_to(rows, bolts, view.shooter_rows, world.hostile, world.factions, observer, p),
+                |p| hostile_to(rows, bolts, view.shooter_rows, world.relations, observer, p),
                 |p| side_time(s, rows, bolts, guided, &world.row_of, p, now_s).0,
                 &mut self.incoming,
             );

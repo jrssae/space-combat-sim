@@ -164,7 +164,7 @@ and `Main` before `World`'s children. Jolt steps after the last node.
 | 1 | `SimCore/SimCoreStep` | cannon gates and owned bolts | `src/perf/sim_core.gd:52` |
 | 50 | `FreighterCargo` | a Saturn's cargo pods | `src/props/freighter_cargo.gd:19` |
 | 100 | `TargetingController`, `SimCore/SimCoreTargeting` | target selection | `src/targeting/targeting_controller.gd:33` |
-| 195 | `CapitalBeams` | beams, before the hits | `src/capital/capital_beams.gd:18` |
+| 195 | `CapitalBeams` | beams, before the hits | `src/capital/capital_beams.gd:16` |
 | 200 | `HitResolver` | the hit sweep | `src/combat/hit_resolver.gd:32` |
 | 205 | `CapitalWrecks`, `PlanetImpact` | capital break-ups; a ship that hits a planet | `src/capital/capital_wrecks.gd:21`, `src/world/planet_impact.gd:10` |
 | 210 | `RamResolver` | collisions | `src/combat/ram_resolver.gd:55` |

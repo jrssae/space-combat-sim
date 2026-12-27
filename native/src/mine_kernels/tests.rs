@@ -5,6 +5,7 @@ use std::sync::Arc;
 use godot::builtin::Basis;
 
 use super::*;
+use crate::relations::{FRIENDLY, HOSTILE};
 use crate::rows::{FLAG_DISABLED, ROLE_COMBAT, ROLE_SURFACE, Surface};
 use crate::surface::from_packed;
 
@@ -44,8 +45,8 @@ fn specs() -> [Spec; KINDS] {
 }
 
 // The relations: side 0 and side 1 are enemies.
-fn hostile() -> Vec<bool> {
-    vec![false, true, true, false]
+fn relations() -> Relations {
+    Relations::new(N, &[FRIENDLY, HOSTILE, HOSTILE, FRIENDLY]).expect("two sides")
 }
 
 // One row per (body, faction, position, radius, flags); body 7 holds `surface` when one is given.
@@ -116,13 +117,12 @@ impl Sim {
 
     // `tick`, the kinds' numbers being `specs`.
     fn tick_with(&mut self, specs: &[Spec; KINDS]) {
-        let h = hostile();
+        let relations = relations();
         let w = World {
             rows: &self.rows,
             bolts: &self.bolts,
             hull_rows: &self.order,
-            hostile: &h,
-            factions: N,
+            relations: &relations,
             origin: Vector3::ZERO,
             frame_velocity: Vector3::ZERO,
             tick: self.tick,
@@ -329,13 +329,12 @@ fn a_blast_reaches_the_mines_whose_body_it_touches() {
 fn the_radar_shows_a_hostile_mine_only_close_and_its_own_always() {
     let mut s = Sim::new(rows_of(&[], None));
     let (own, far, near) = (s.place(PROX, FRIEND, v(0.0, 0.0, 3000.0)), s.place(PROX, FOE, v(0.0, 0.0, 1500.0)), s.place(PROX, FOE, v(0.0, 0.0, 900.0)));
-    let h = hostile();
+    let relations = relations();
     let w = World {
         rows: &s.rows,
         bolts: &s.bolts,
         hull_rows: &s.order,
-        hostile: &h,
-        factions: N,
+        relations: &relations,
         origin: Vector3::ZERO,
         frame_velocity: Vector3::ZERO,
         tick: 0,

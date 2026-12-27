@@ -168,8 +168,7 @@ impl Sim {
         let shooter_rows: Vec<i32> =
             self.bolts.shooters.iter().map(|&s| self.row(s).map_or(-1, |r| r as i32)).collect();
         let relations = relations();
-        let hostile = relations.hostile();
-        self.guards.meet(&self.mounts, &mut self.bolts, &self.rows, &shooter_rows, hostile, N, &self.missiles, &mut self.mets);
+        self.guards.meet(&self.mounts, &mut self.bolts, &self.rows, &shooter_rows, &relations, &self.missiles, &mut self.mets);
         let rows = &self.rows;
         let owner_rows: Vec<i32> = self.owners.iter().map(|o| rows.body_ids.iter().position(|&b| b == o.body).map_or(-1, |r| r as i32)).collect();
         let hull_rows: Vec<u32> = (0..rows.body_ids.len() as u32).collect();
@@ -177,8 +176,7 @@ impl Sim {
             rows,
             hull_rows: &hull_rows,
             owner_rows: &owner_rows,
-            hostile,
-            factions: N,
+            relations: &relations,
             row_of: |id: i64| rows.body_ids.iter().position(|&b| b == id),
             rest: Vector3::ZERO,
             tier_targets: false,

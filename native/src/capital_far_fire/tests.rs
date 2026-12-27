@@ -6,6 +6,7 @@ use godot::builtin::Basis;
 
 use super::*;
 use crate::capital_gun_kernels::{GunSpec, ROLE_AC, ROLE_AF, ROLE_DUAL, WARHEAD_MISSILE, WARHEAD_NONE};
+use crate::relations::{FRIENDLY, HOSTILE, Relations};
 use crate::rows::{FLAG_DISGUISE_SHIFT, FLAG_TIER, ROLE_COMBAT, ROLE_SURFACE, Surface};
 use crate::surface::from_packed;
 
@@ -83,8 +84,8 @@ fn gun(role: u8) -> GunSpec {
 }
 
 // Factions 0 and 1 hostile to each other, 2 friendly to everyone.
-fn table() -> Vec<bool> {
-    vec![false, true, false, true, false, false, false, false, false]
+fn table() -> Relations {
+    Relations::new(3, &[FRIENDLY, HOSTILE, FRIENDLY, HOSTILE, FRIENDLY, FRIENDLY, FRIENDLY, FRIENDLY, FRIENDLY]).expect("three factions")
 }
 
 struct Run {
@@ -93,7 +94,7 @@ struct Run {
     owners: Vec<Owner>,
     owner_of: Vec<u32>,
     owner_rows: Vec<i32>,
-    hostile: Vec<bool>,
+    relations: Relations,
     far: Far,
     tick: i64,
     hits: Vec<FarHit>,
@@ -114,7 +115,7 @@ impl Run {
             owners: vec![Owner { body: 1, bodies: vec![1], ..Owner::default() }, Owner { body: 2, bodies: vec![2], ..Owner::default() }],
             owner_of: vec![0],
             owner_rows: vec![0, 1],
-            hostile: table(),
+            relations: table(),
             far: Far::default(),
             tick: 0,
             hits: Vec::new(),
@@ -129,8 +130,7 @@ impl Run {
             rows,
             hull_rows: &hull_rows,
             owner_rows: &self.owner_rows,
-            hostile: &self.hostile,
-            factions: 3,
+            relations: &self.relations,
             row_of: |id: i64| rows.body_ids.iter().position(|&b| b == id),
             rest: Vector3::ZERO,
             tier_targets: true,
@@ -190,8 +190,7 @@ fn a_line_meets_a_rotating_piece_standing_before_the_hull() {
         rows: &rows,
         hull_rows: &[],
         owner_rows: &[],
-        hostile: &[],
-        factions: 0,
+        relations: &Relations::default(),
         row_of: |body: i64| rows.body_ids.iter().position(|&b| b == body),
         rest: Vector3::ZERO,
         tier_targets: true,
@@ -219,8 +218,7 @@ fn a_line_meets_the_drum_of_a_far_hull_that_has_no_row() {
         rows: &rows,
         hull_rows: &[],
         owner_rows: &[],
-        hostile: &[],
-        factions: 0,
+        relations: &Relations::default(),
         row_of: |body: i64| rows.body_ids.iter().position(|&b| b == body),
         rest: Vector3::ZERO,
         tier_targets: true,

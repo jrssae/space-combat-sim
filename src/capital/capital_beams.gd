@@ -1,5 +1,5 @@
 class_name CapitalBeams
-extends Node
+extends CapitalWeapons
 ## Every capital's beam emitters (M10-T12, D12.9) on the native rows (`ScsBeamRows`, `beam_kernels.rs`): pulsed and sustained
 ## beams with no node per shot. A ship's emitters join with it (`BeamMounts` reads its hardpoints and weapon specs) and leave
 ## with it; when a mount is lost, a section falls, the ship is disabled or made whole, its emitters' state is pushed to the rows.
@@ -34,17 +34,9 @@ var lines_last: int = 0
 ## When each ship's beams come on and go off.
 var events := BeamEvents.new()
 
-var _rows: Object = null
-var _ships: Array[CapitalShip] = []
-# Per emitter, in the rows' order: its ship and its mount (`BeamMounts` entry).
-var _owners: Array[CapitalShip] = []
-var _mounts: Array[Dictionary] = []
-var _on_s := PackedFloat64Array()  # how long it has been on, s, for the pulses along it (looks alone)
+var _on_s := PackedFloat64Array()  # per emitter: how long it has been on, s, for the pulses along it (looks alone)
 var _console: BeamConsole = null
 var _landing: bool = false  # the step's hits are landing: they name emitters by index
-var _held: Dictionary = {}  # ship -> true: told to hold its beams' fire
-var _stunned: Dictionary = {}  # ship -> true: in shock (`stun`)
-var _links: Dictionary = {}  # ship -> [[signal, callable], ...]: what tells it a ship's emitters changed
 var _riding: Array[CapitalShip] = []  # with beams on turrets that fold
 var _main_guns: Dictionary[CapitalShip, MainGun] = {}
 
@@ -86,7 +78,7 @@ func faction_changed(ship: CapitalShip) -> void:
 
 ## Takes `ship`'s beam emitters into the rows (again, after its rotors changed).
 func join(ship: CapitalShip) -> void:
-	if ship == null or _native() == null:
+	if ship == null or native() == null:
 		return
 	if _ships.has(ship):
 		var orders: Array[bool] = [_held.has(ship), _stunned.has(ship)]
@@ -98,12 +90,8 @@ func join(ship: CapitalShip) -> void:
 	var mounts: Array[Dictionary] = BeamMounts.of_hardpoints(ship.hardpoints(), ship.type_id)
 	if mounts.is_empty():
 		return
-	_ships.append(ship)
+	_add_owner(ship)
 	BeamDraw.attach(get_parent())  # drawn from the first ship with beams on
-	var bodies := PackedInt64Array([ship.get_instance_id()])
-	for rotor: CapitalRotor in ship.rotors:
-		bodies.append(rotor.get_instance_id())
-	_rows.add_owner(ship.get_instance_id(), bodies)
 	_rows.set_owner_faction(ship.get_instance_id(), ship.faction)
 	var options: Dictionary = HangarRules.options(ship.type_id)
 	var lane: PackedVector3Array = BayBeamLane.line_of(ship, options)
@@ -140,12 +128,7 @@ func join(ship: CapitalShip) -> void:
 		_owners.append(ship)
 		_mounts.append(m)
 		_on_s.append(0.0)
-	var changed: Callable = refresh.bind(ship)
-	var links: Array = [[ship.mount_lost, changed.unbind(1)], [ship.section_changed, changed.unbind(2)],
-			[ship.ship_disabled, changed], [ship.damageable.restored, changed], [ship.damageable.destroyed, changed.unbind(1)]]
-	for link: Array in links:
-		(link[0] as Signal).connect(link[1])
-	_links[ship] = links
+	_watch(ship)
 	refresh(ship)
 
 
@@ -166,12 +149,6 @@ func trigger_on(ship: CapitalShip) -> bool:
 	return bool(_rows.trigger_on(ship.get_instance_id())) if _rows != null else false
 
 
-## Where the shots of `ship`'s beams on the trigger in weapon mode `mode` cross: how far ahead their lines close on, m, and how far they
-## have closed from parallel, 0 to 1 (both 0: parallel, or none crosses).
-func crossing(ship: CapitalShip, mode: int) -> Vector2:
-	return _rows.trigger_crossing(ship.get_instance_id(), mode) if _rows != null else Vector2.ZERO
-
-
 ## Where the beam that swings on `ship`'s trigger in weapon mode `mode` points now: its lens and its way, in the ship's frame; empty when
 ## none does.
 func swing(ship: CapitalShip, mode: int) -> PackedVector3Array:
@@ -188,11 +165,6 @@ func readiness(ship: CapitalShip, mode: int) -> PackedFloat64Array:
 	return out
 
 
-## The lines `ship`'s locked beams take now for `target` (null: none, so parallel; a pilot's trigger: its own): each lens and its way, World.
-func crossing_lines(ship: CapitalShip, target: Node3D) -> PackedVector3Array:
-	return _rows.crossing_lines(ship.get_instance_id(), target.get_instance_id() if target != null else 0) if _rows != null else PackedVector3Array()
-
-
 ## Takes `ship`'s beams out of the rows, its orders with them. Never while a step's hits land: a ship put away by a kill's signal
 ## waits for the end of the tick.
 func leave(ship: CapitalShip) -> void:
@@ -201,55 +173,18 @@ func leave(ship: CapitalShip) -> void:
 	_stunned.erase(ship)
 	if not _ships.has(ship):
 		return
-	_ships.erase(ship)
+	var emitters: PackedInt32Array = beams_of(ship)
+	emitters.reverse()
+	for k: int in emitters:
+		_on_s.remove_at(k)
+	super(ship)
 	events.drop(ship.get_instance_id())
-	_rows.remove_owner(ship.get_instance_id())
-	for k: int in range(_owners.size() - 1, -1, -1):
-		if _owners[k] == ship:
-			_owners.remove_at(k)
-			_mounts.remove_at(k)
-			_on_s.remove_at(k)
-	for link: Array in _links.get(ship, []):
-		if (link[0] as Signal).is_connected(link[1]):
-			(link[0] as Signal).disconnect(link[1])
-	_links.erase(ship)
 	_riding.erase(ship)
 	if _main_guns.has(ship):
 		_main_guns[ship].queue_free()
 		_main_guns.erase(ship)
 	if ship.gather != null:
 		ship.gather.drop()
-
-
-## Pushes whether each of `ship`'s emitters works, and its rate of fire, to the rows.
-func refresh(ship: CapitalShip) -> void:
-	if not is_instance_valid(ship) or not _ships.has(ship):
-		return
-	var rate: float = ship.damage.fire_rate()
-	var alive: bool = not ship.damageable.hull.destroyed and not _held.has(ship) and not _stunned.has(ship) \
-			and not VortexCover.hides(ship)
-	for k: int in _owners.size():
-		if _owners[k] == ship:
-			_rows.set_works(k, alive and ship.mount_works(str(_mounts[k]["name"])), rate)
-
-
-## `ship`'s beams hold their fire (`held`), or are free to fire again: an order for the AI and the missions.
-func hold(ship: CapitalShip, held: bool) -> void:
-	if held:
-		_held[ship] = true
-	else:
-		_held.erase(ship)
-	refresh(ship)
-
-
-## `ship` is stunned (`on`) and fires nothing, a beam that is on stopped, or comes round again (`CapitalRecovery`'s shock): apart from `hold`,
-## so the end of a shock frees no ship that was told to hold.
-func stun(ship: CapitalShip, on: bool) -> void:
-	if on:
-		_stunned[ship] = true
-	else:
-		_stunned.erase(ship)
-	refresh(ship)
 
 
 ## `ship`'s beams keep out of the lane before its docking bay (`shut`), or may fire through it again (`BayBeamLane`).
@@ -263,43 +198,15 @@ func bay_lane_quiet_s(ship: CapitalShip) -> float:
 	return float(_rows.bay_lane_quiet_s(ship.get_instance_id())) if _rows != null else INF
 
 
-## The target `ship`'s brain gives its beams (null: they pick their own).
-func set_order(ship: CapitalShip, target: Node3D) -> void:
-	if _rows != null and ship != null:
-		_rows.set_order(ship.get_instance_id(), target.get_instance_id() if target != null else 0)
-
-
 ## `set_order` by the target's body id (0: none), swept at `aim` in its frame when `has_aim` (the `capital` brain's order).
 func set_order_id(ship: CapitalShip, target_id: int, aim: Vector3, has_aim: bool) -> void:
 	if _rows != null and ship != null:
 		_rows.set_order_at(ship.get_instance_id(), target_id, aim, has_aim)
 
 
-## What `ship`'s pilot orders its beams that fire by themselves, as `CapitalGuns.set_fire_order`; under a cease fire a beam that
-## is on stops at once.
-func set_fire_order(ship: CapitalShip, cease: bool, on_target: bool, on_part: bool) -> void:
-	if _rows != null:
-		_rows.set_fire_order(ship.get_instance_id(), cease, on_target, on_part)
-
-
-## `ship`'s beams that fire by themselves, as `CapitalGuns.standing` counts the guns, without the interceptors.
-func standing(ship: CapitalShip) -> PackedInt64Array:
-	return _rows.standing(ship.get_instance_id()) if _rows != null else PackedInt64Array()
-
-
-## How long `ship`'s beams held for a friend in the line, as `CapitalGuns.friend_waits`.
-func friend_waits(ship: CapitalShip) -> PackedInt64Array:
-	return _rows.friend_waits(ship.get_instance_id()) if _rows != null and ship != null else PackedInt64Array([0, 0, 0])
-
-
 ## The gun of `ship` that takes all of its power, null for a ship without.
 func main_gun(ship: CapitalShip) -> MainGun:
 	return _main_guns.get(ship)
-
-
-## The capital ships with beams, in join order.
-func ships() -> Array[CapitalShip]:
-	return _ships
 
 
 ## Emitters on the rows, every ship's.
@@ -326,14 +233,9 @@ func state(index: int) -> Dictionary:
 			"works": bool(s[4]), "rate": float(s[5]), "charge": float(s[6]), "hold": float(s[7])}
 
 
-## `ship`'s cooling emitters ready at once and looking for a target now (the console's test shot); how many it has.
-func ready_now(ship: CapitalShip) -> int:
-	return int(_rows.ready_now(ship.get_instance_id())) if _rows != null and ship != null else 0
-
-
 ## Keeps every landed beam hit from now on (true), or stops and forgets them: the tests' native hit log (M10-T75).
 func set_hit_log(on: bool) -> void:
-	if _native() != null:
+	if native() != null:
 		_rows.set_hit_log(on)
 
 
@@ -493,13 +395,5 @@ func _tubes(index: int, from: Vector3, to: Vector3) -> Array[BeamDraw.Line]:
 	return out
 
 
-func _native() -> Object:
-	if _rows == null:
-		var sim: SimCore = SimCore.for_tree(get_tree()) if is_inside_tree() else null
-		if sim == null or sim.core == null:
-			return null
-		_rows = NativeLib.instantiate(NATIVE_CLASS)
-		if _rows != null:
-			_rows.attach_core(sim.core)
-			_rows.attach_store(DamageStore.store)
-	return _rows
+func _make_rows(_sim: SimCore) -> Object:
+	return NativeLib.instantiate(NATIVE_CLASS)

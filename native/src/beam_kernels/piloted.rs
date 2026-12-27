@@ -4,7 +4,8 @@
 
 use godot::builtin::{Basis, Vector3};
 
-use super::{Beam, BeamWorld, Owner, hostile, own_hull_along, target_dir};
+use super::{Beam, BeamWorld, Owner, own_hull_along, target_dir};
+use crate::capital_targets::hostile;
 use crate::crossing_kernels::{self as cross_k, Aimed};
 use crate::friend_lane::enters_body;
 use crate::stealth;
@@ -33,7 +34,7 @@ pub(super) fn selected<F: Fn(i64) -> Option<usize>>(target: i64, all_round: bool
     let rows = world.rows;
     let j = (target != 0 && !owner.bodies.contains(&target)).then(|| (world.row_of)(target)).flatten()?;
     let bow = xform(&rows.bases[r], Vector3::new(0.0, 0.0, -1.0));
-    let by_eye = hostile(world, rows.faction_ix[r], rows.seen_ix(j, rows.faction_ix[r])) && !stealth::locks(rows, r, j);
+    let by_eye = hostile(rows, world.relations, r, j) && !stealth::locks(rows, r, j);
     (!by_eye && (all_round || dot(sub(rows.positions[j], rows.positions[r]), bow) > 0.0)).then_some(j)
 }
 

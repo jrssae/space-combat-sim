@@ -12,13 +12,12 @@ pub const HOSTILE: u8 = 2;
 pub struct Relations {
     count: usize,
     table: Vec<u8>,
-    hostile: Vec<bool>,
 }
 
 impl Relations {
     /// From `table[a * count + b]`, how faction `a` regards `b`; none when it is not `count` square.
     pub fn new(count: usize, table: &[u8]) -> Option<Self> {
-        (table.len() == count * count).then(|| Self { count, table: table.to_vec(), hostile: table.iter().map(|&r| r == HOSTILE).collect() })
+        (table.len() == count * count).then(|| Self { count, table: table.to_vec() })
     }
 
     /// How faction `a` regards faction `b`; neutral when the table does not know one of them, but for a faction and itself.
@@ -35,14 +34,14 @@ impl Relations {
         self.count
     }
 
+    /// Whether faction `a` regards faction `b` as an enemy.
+    pub fn hostile(&self, a: u32, b: u32) -> bool {
+        self.of(a, b) == HOSTILE
+    }
+
     /// The whole table, a row for each faction.
     pub fn table(&self) -> &[u8] {
         &self.table
-    }
-
-    /// Whether each pair is hostile, laid out as the table: what the capital weapons' and the mines' kernels index.
-    pub fn hostile(&self) -> &[bool] {
-        &self.hostile
     }
 }
 

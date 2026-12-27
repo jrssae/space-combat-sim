@@ -2,6 +2,7 @@
 use godot::builtin::Basis;
 
 use super::*;
+use crate::relations::{FRIENDLY, HOSTILE, NEUTRAL};
 use crate::rows::{FLAG_DISGUISE_SHIFT, FLAG_RIGID, ROLE_SURFACE};
 use crate::surface::from_packed;
 
@@ -34,8 +35,13 @@ fn rows_of(at: Vector3, velocity: Vector3, kind: u8, faction: u32, flags: u32) -
 
 // Whether a bolt from the origin along -z at 2 km/s, flying `flight_s`, would meet it.
 fn asked(rows: &Rows, target: Option<usize>, flight_s: f64, on: bool) -> bool {
-    let hostile = [false, true, false, true, false, false, false, false, false];
-    let sides = Sides { rows, hull_rows: &[0], hostile: &hostile, factions: 3, rest: Vector3::ZERO };
+    let table = [
+        FRIENDLY, HOSTILE, NEUTRAL, //
+        HOSTILE, FRIENDLY, NEUTRAL, //
+        NEUTRAL, NEUTRAL, FRIENDLY,
+    ];
+    let relations = Relations::new(3, &table).expect("three factions");
+    let sides = Sides { rows, hull_rows: &[0], relations: &relations, rest: Vector3::ZERO };
     let mut lane = FriendLane::default();
     lane.begin(on);
     lane.meets(&sides, &Asker { faction: 0, own: &[1], target }, Vector3::ZERO, v(0.0, 0.0, -SPEED as f32), flight_s, 1.0)
@@ -135,7 +141,7 @@ fn a_piece_of_a_friends_hull_counts_and_the_ships_own_never() {
     let mut rows = long_hull(v(0.0, 0.0, -1000.0), Vector3::ZERO, 0, 0);
     rows.ids[0] = rows.body_ids[0];
     assert!(asked(&rows, None, 1.0, true), "a rotating section, a gun that turns");
-    let sides = Sides { rows: &rows, hull_rows: &[0], hostile: &[false; 9], factions: 3, rest: Vector3::ZERO };
+    let sides = Sides { rows: &rows, hull_rows: &[0], relations: &Relations::default(), rest: Vector3::ZERO };
     let mut lane = FriendLane::default();
     lane.begin(true);
     let mut by = |own: &[i64]| lane.crosses(&sides, &Asker { faction: 0, own, target: None }, Vector3::ZERO, v(0.0, 0.0, -2000.0), 0.0);
@@ -146,7 +152,7 @@ fn a_piece_of_a_friends_hull_counts_and_the_ships_own_never() {
 fn a_gun_beside_a_friends_hull_fires_away_from_it_but_not_into_it() {
     // 3 m off its side, inside the clearance: along it and away it is free, into it it is not.
     let rows = long_hull(v(0.0, 0.0, -23.0), Vector3::ZERO, 1, 0);
-    let sides = Sides { rows: &rows, hull_rows: &[0], hostile: &[false; 9], factions: 3, rest: Vector3::ZERO };
+    let sides = Sides { rows: &rows, hull_rows: &[0], relations: &Relations::default(), rest: Vector3::ZERO };
     let mut lane = FriendLane::default();
     lane.begin(true);
     let mut to = |at: Vector3| lane.crosses(&sides, &Asker { faction: 0, own: &[1], target: None }, Vector3::ZERO, at, 1.0);
@@ -177,7 +183,7 @@ fn a_turning_part_flies_with_its_ship() {
     let mut surface = (**drum.surfaces.as_ref().unwrap().get(&2).unwrap()).clone();
     surface.named_by = 5;
     rows.surfaces = Some(std::sync::Arc::new(std::iter::once((2, std::sync::Arc::new(surface))).collect()));
-    let sides = Sides { rows: &rows, hull_rows: &[1, 0], hostile: &[false; 9], factions: 3, rest: Vector3::ZERO };
+    let sides = Sides { rows: &rows, hull_rows: &[1, 0], relations: &Relations::default(), rest: Vector3::ZERO };
     let mut lane = FriendLane::default();
     lane.begin(true);
     let mut meets = |flight_s: f64| lane.meets(&sides, &Asker { faction: 0, own: &[1], target: None }, Vector3::ZERO, v(0.0, 0.0, -SPEED as f32), flight_s, 1.0);

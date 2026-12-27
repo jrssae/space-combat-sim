@@ -1,5 +1,5 @@
 class_name CapitalGuns
-extends Node
+extends CapitalWeapons
 ## Every capital's gun turrets and missile launchers (M10-T14, D12.9) on the native rows (`ScsCapitalGuns`,
 ## `capital_gun_kernels.rs`), with no node per mount or shot. A ship's mounts join with it (`CapitalGunMounts` reads its
 ## hardpoints and weapon specs) and leave with it; when a mount is lost, a section falls, the ship is disabled or made whole,
@@ -58,21 +58,13 @@ var racks := MissileRacks.new(self)
 ## The launchers' tubes and the rounds the ships carry for them.
 var tubes := CapitalTubes.new(self)
 
-var _rows: Object = null
-var _ships: Array[CapitalShip] = []
-# Per mount, in the rows' order: its ship and its mount (`CapitalGunMounts` entry).
-var _owners: Array[CapitalShip] = []
-var _mounts: Array[Dictionary] = []
 var _console: GunConsole = null
 var _intercept_console: InterceptConsole = null
 var _turning: Dictionary[CapitalShip, PackedStringArray] = {}  # the mounts of a ship that turn through an arc, in order
 var _folding: Dictionary[CapitalShip, PackedStringArray] = {}  # a ship's turrets that fold away, in order
-var _held: Dictionary = {}  # ship -> true: told to hold its guns' fire
 var _intercepts_held: Dictionary = {}  # ship -> true: its interceptors told to hold
-var _stunned: Dictionary = {}  # ship -> true: in shock (`stun`)
 var _pool: MuzzleFlashPool = null
 var _fx: FxPool = null
-var _links: Dictionary = {}  # ship -> [[signal, callable], ...]: what tells it a ship's mounts changed
 
 
 func _init() -> void:
@@ -138,11 +130,7 @@ func join(ship: CapitalShip) -> void:
 	mounts.append_array(CapitalGunMounts.interceptors_of(ship.hardpoints(), ship.type_id))
 	if mounts.is_empty():
 		return
-	_ships.append(ship)
-	var bodies := PackedInt64Array([ship.get_instance_id()])
-	for rotor: CapitalRotor in ship.rotors:
-		bodies.append(rotor.get_instance_id())
-	_rows.add_owner(ship.get_instance_id(), bodies)
+	_add_owner(ship)
 	var indices: Dictionary[String, int] = {}
 	for m: Dictionary in mounts:
 		var spec: WeaponSpec = m["spec"]
@@ -169,12 +157,7 @@ func join(ship: CapitalShip) -> void:
 	var folding: PackedStringArray = CapitalGunMounts.folding(ship.hardpoints())
 	if not folding.is_empty():
 		_folding[ship] = folding
-	var changed: Callable = refresh.bind(ship)
-	var links: Array = [[ship.mount_lost, changed.unbind(1)], [ship.section_changed, changed.unbind(2)],
-			[ship.ship_disabled, changed], [ship.damageable.restored, changed], [ship.damageable.destroyed, changed.unbind(1)]]
-	for link: Array in links:
-		(link[0] as Signal).connect(link[1])
-	_links[ship] = links
+	_watch(ship)
 	BatteryFlare.add_to(ship, mounts)
 	tubes.put(ship, left)
 	refresh(ship)
@@ -183,35 +166,16 @@ func join(ship: CapitalShip) -> void:
 func leave(ship: CapitalShip) -> void:
 	if not _ships.has(ship):
 		return
-	_ships.erase(ship)
-	_rows.remove_owner(ship.get_instance_id())
-	for k: int in range(_owners.size() - 1, -1, -1):
-		if _owners[k] == ship:
-			_owners.remove_at(k)
-			_mounts.remove_at(k)
-	for link: Array in _links.get(ship, []):
-		if (link[0] as Signal).is_connected(link[1]):
-			(link[0] as Signal).disconnect(link[1])
-	_links.erase(ship)
-	_held.erase(ship)
+	super(ship)
 	_turning.erase(ship)
 	_folding.erase(ship)
 	_intercepts_held.erase(ship)
-	_stunned.erase(ship)
 	tubes.leave(ship)
 
 
-## Pushes whether each of `ship`'s mounts works, and its rate of fire, to the rows: a gun held by `hold`, an interceptor by
-## `hold_interceptors`, all of them by `stun`; none of them on a hulk, a wreck or a lost mount or section (no power, no pulses).
-func refresh(ship: CapitalShip) -> void:
-	if not is_instance_valid(ship) or not _ships.has(ship):
-		return
-	var rate: float = ship.damage.fire_rate()
-	var alive: bool = not ship.damageable.hull.destroyed and not _stunned.has(ship) and not VortexCover.hides(ship)
-	for k: int in _owners.size():
-		if _owners[k] == ship:
-			var held: bool = _intercepts_held.has(ship) if is_interceptor(k) else _held.has(ship)
-			_rows.set_works(k, alive and not held and ship.mount_works(str(_mounts[k]["name"])), rate)
+# The interceptors go by an order of their own (`hold_interceptors`).
+func _holds(ship: CapitalShip, index: int) -> bool:
+	return _intercepts_held.has(ship) if is_interceptor(index) else super(ship, index)
 
 
 ## Whether mount `index` is an interceptor battery.
@@ -243,58 +207,11 @@ func intercept_share(ship: CapitalShip) -> PackedInt64Array:
 	return _rows.intercept_share(ship.get_instance_id()) if _rows != null and ship != null else PackedInt64Array([0, 0])
 
 
-## `ship`'s guns and launchers hold their fire (`held`), or are free to fire again: an order for the AI and the missions.
-func hold(ship: CapitalShip, held: bool) -> void:
-	if held:
-		_held[ship] = true
-	else:
-		_held.erase(ship)
-	refresh(ship)
-
-
-func is_held(ship: CapitalShip) -> bool:
-	return _held.has(ship)
-
-
-## `ship` is stunned (`on`) and fires nothing, its interceptors neither, or comes round again (`CapitalRecovery`'s shock): apart from `hold`,
-## so the end of a shock frees no ship that was told to hold.
-func stun(ship: CapitalShip, on: bool) -> void:
-	if on:
-		_stunned[ship] = true
-	else:
-		_stunned.erase(ship)
-	refresh(ship)
-
-
-## The target `ship`'s brain gives its anti-capital and dual mounts (null: they pick their own).
-func set_order(ship: CapitalShip, target: Node3D) -> void:
-	if _rows != null and ship != null:
-		_rows.set_order(ship.get_instance_id(), target.get_instance_id() if target != null else 0)
-
-
 ## `set_order` by the target's body id (0: none), its heavy weapons aimed at `aim` in its frame when `has_aim` (the `capital`
 ## brain's order, M10-T16). `ordered`: the ship was ordered onto it, so the heavy guns that spread their fire take it too.
 func set_order_id(ship: CapitalShip, target_id: int, aim: Vector3, has_aim: bool, ordered: bool = false) -> void:
 	if _rows != null and ship != null:
 		_rows.set_order_at(ship.get_instance_id(), target_id, aim, has_aim, ordered)
-
-
-## What `ship`'s pilot orders its guns that fire by themselves (`TurretOrders`): hold their fire, or leave their own targets for
-## the one selected, and aim at the part picked there. All false: at will. Not its interceptors.
-func set_fire_order(ship: CapitalShip, cease: bool, on_target: bool, on_part: bool) -> void:
-	if _rows != null:
-		_rows.set_fire_order(ship.get_instance_id(), cease, on_target, on_part)
-
-
-## `ship`'s guns that fire by themselves and its interceptors, counted in the rows, as the first `CapitalStatus.Count`s (a readout).
-func standing(ship: CapitalShip) -> PackedInt64Array:
-	return _rows.standing(ship.get_instance_id()) if _rows != null else PackedInt64Array()
-
-
-## How long `ship`'s guns and launchers held their fire for a friend in the line since it joined: `[ticks held, ticks with something to
-## fire at, the longest hold in ticks]` over all its mounts (a readout).
-func friend_waits(ship: CapitalShip) -> PackedInt64Array:
-	return _rows.friend_waits(ship.get_instance_id()) if _rows != null and ship != null else PackedInt64Array([0, 0, 0])
 
 
 ## The pilot of `ship` holds the trigger in weapon mode `mode` (`FlownWeapons.Mode`, 0: lets go) with `target` selected (null: none)
@@ -308,12 +225,6 @@ func pull_trigger(ship: CapitalShip, mode: int, target: Node3D, part: Vector3 = 
 ## 0 no, -1 no such gun or nothing selected.
 func trigger_bears(ship: CapitalShip, mode: int) -> int:
 	return int(_rows.trigger_bears(ship.get_instance_id(), mode)) if _rows != null else -1
-
-
-## Where the shots of `ship`'s guns on the trigger in weapon mode `mode` cross: how far ahead their lines close on, m, and how far they
-## have closed from parallel, 0 to 1 (both 0: parallel, or none crosses).
-func crossing(ship: CapitalShip, mode: int) -> Vector2:
-	return _rows.trigger_crossing(ship.get_instance_id(), mode) if _rows != null else Vector2.ZERO
 
 
 ## How ready each working mount of `ship` in weapon mode `mode` is, 0 to 1; launchers that fire one after the other are as ready as
@@ -346,16 +257,6 @@ func fold_lines(ship: CapitalShip) -> PackedFloat64Array:
 func lead_folds(ship: CapitalShip, targets: PackedInt64Array) -> void:
 	if _rows != null:
 		_rows.lead_folds(ship.get_instance_id(), targets)
-
-
-## The lines `ship`'s locked guns fire down now for `target` (null: none, so parallel; a pilot's trigger: its own): each barrel's muzzle and its way, World.
-func crossing_lines(ship: CapitalShip, target: Node3D) -> PackedVector3Array:
-	return _rows.crossing_lines(ship.get_instance_id(), target.get_instance_id() if target != null else 0) if _rows != null else PackedVector3Array()
-
-
-## The capital ships with guns or launchers, in join order.
-func ships() -> Array[CapitalShip]:
-	return _ships
 
 
 ## Mounts on the rows, every ship's (guns, launchers and interceptors).
@@ -409,11 +310,6 @@ func state(index: int) -> Dictionary:
 	for k: int in STATE_FIELDS.size():
 		out[STATE_FIELDS[k]] = s[k]
 	return out
-
-
-## `ship`'s mounts ready at once and looking for a target now (the console's test shot); how many it has.
-func ready_now(ship: CapitalShip) -> int:
-	return int(_rows.ready_now(ship.get_instance_id())) if _rows != null and ship != null else 0
 
 
 ## A hash of every mount's aim, target, gate and shots and of the missiles in flight (for comparing runs).
@@ -545,16 +441,9 @@ func _show_meetings(sim: SimCore, mounts: PackedInt32Array, ids: PackedInt64Arra
 				_owners[mount].get_instance_id() if known else 0)
 
 
-## The native rows, made on the first call; null without the core.
-func native() -> Object:
-	if _rows == null:
-		var sim: SimCore = SimCore.for_tree(get_tree()) if is_inside_tree() else null
-		if sim == null or sim.core == null:
-			return null
-		_rows = NativeLib.instantiate(NATIVE_CLASS)
-		if _rows != null:
-			_rows.attach_core(sim.core)
-			_rows.attach_store(DamageStore.store)
-			_rows.set_warheads(PackedFloat64Array([0.0, BlastTable.spec(&"missile").d0, BlastTable.spec(&"torpedo").d0]))
-			sim.capital_guns = self
-	return _rows
+func _make_rows(sim: SimCore) -> Object:
+	var rows: Object = NativeLib.instantiate(NATIVE_CLASS)
+	if rows != null:
+		rows.set_warheads(PackedFloat64Array([0.0, BlastTable.spec(&"missile").d0, BlastTable.spec(&"torpedo").d0]))
+		sim.capital_guns = self
+	return rows

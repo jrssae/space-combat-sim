@@ -448,7 +448,7 @@ fn roll_mount<'a, F: Fn(i64) -> Option<usize>>(
     let target_ix = rows.faction_ix[j];
     let seen = rows.seen_ix(r, target_ix);
     // How the target's batteries watch this gun's line, judged once, where its first bolt strikes.
-    let mut watch = (!hostile(world, target_ix, seen)).then_some(0.0);
+    let mut watch = (!world.relations.hostile(target_ix, seen)).then_some(0.0);
     for k in 0..n {
         for b in 0..barrels {
             far.tally.bolts += 1;
@@ -521,7 +521,7 @@ fn land_rounds<F: Fn(i64) -> Option<usize>>(
         // On a station it comes down where its ship attacks it.
         let told = owners.iter().find(|o| o.body == x.shooter && o.attacks_station(rows, j)).and_then(|o| o.order_aim);
         let aim = far_aim(rows, j, &pieces, told.unwrap_or(Vector3::ZERO), x.from);
-        if hostile(world, target_ix, seen)
+        if world.relations.hostile(target_ix, seen)
             && roll(clock.seed, clock.tick, x.lane, 101) < take_chance(far.watch(owners, world, x.target, x.from, aim), x.speed_mps, x.toughness)
         {
             far.tally.rounds_down += 1;
@@ -596,11 +596,6 @@ pub fn take_chance(watch: f64, speed_mps: f64, toughness: u8) -> f64 {
 /// The chance a far round reaches a fighter `range_m` away.
 pub fn round_fighter_chance(range_m: f64) -> f64 {
     (ROUND_FIGHTER_HIT * (1.0 - range_m / ROUND_FIGHTER_FALLOFF_M)).clamp(0.1, ROUND_FIGHTER_HIT)
-}
-
-fn hostile<F: Fn(i64) -> Option<usize>>(world: &GunWorld<'_, F>, observer: u32, seen: u32) -> bool {
-    let (a, s, n) = (observer as usize, seen as usize, world.factions);
-    a < n && s < n && world.hostile[a * n + s]
 }
 
 // Whether a World offset `rel` (length `d`) lies inside the cone the mount aims in.

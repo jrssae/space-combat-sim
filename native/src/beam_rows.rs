@@ -552,8 +552,7 @@ impl ScsBeamRows {
             rows: &guard.rows,
             hull_rows: &guard.sweep_rows,
             owner_rows: &self.owner_rows,
-            hostile: self.relations.hostile(),
-            factions: self.relations.count(),
+            relations: &self.relations,
             row_of: |id: i64| usize::try_from(guard.row_of_id(id)).ok(),
         };
         let kernel_started = std::time::Instant::now();
