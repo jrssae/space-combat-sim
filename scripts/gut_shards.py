@@ -451,6 +451,7 @@ WEIGHTS: dict[str, float] = {
     "unit/test_brain_think_parity.gd": 5,
     "unit/test_driver_step.gd": 5,
     "unit/test_row_commands.gd": 5,
+    "unit/test_comms_orders.gd": 1,  # from a local run
     "integration/test_starfury_breakup.gd": 5,  # from a local run
 }
 DEFAULT_WEIGHT = 0.5
