@@ -64,6 +64,8 @@ const KILL_CHOICES: Array[StringName] = [&"target", &"all", &"allies", &"player"
 ## Mine explosions alive at once (M7-T64); past it a mine's blast is a far flash. Mine explosions carry `MINE_TAG` in the pool.
 const MINE_BLASTS_MAX: int = 12
 const MINE_TAG: int = 1
+## The blast radius whose spray one of a death's sprays is (`draw_spray`), m.
+const SPRAY_M: float = 60.0
 
 var world: WorldFrame = null
 var pool: ShipPool = null
@@ -316,14 +318,14 @@ func draw_explosion(radius: float, at: Vector3, velocity: Vector3, energy_j: flo
 	return true
 
 
-## Throws a spray of glowing bits from `at` (World frame) along `way`, flying on at `velocity`: the pooled sparks and fragments. The one
-## place a death's sprays come from, so a finer effect needs no other change.
-func draw_spray(at: Vector3, way: Vector3, velocity: Vector3) -> void:
-	if fx == null or not is_instance_valid(fx):
+## Throws a cutscene's dense spray of glowing bits, with its torn scraps, from `at` (World frame) along `way`, flying on at `velocity`,
+## as a blast of `size_m` would (`FxSpecs.spray_for`). The one place a death's sprays between its blasts come from.
+func draw_spray(at: Vector3, way: Vector3, velocity: Vector3, size_m: float = SPRAY_M) -> void:
+	if fx == null or not is_instance_valid(fx) or _level_at(size_m, at) != ExplosionLod.Level.FULL:
 		return
-	fx.burst(FxSpecs.RAM, at, way, velocity)
-	fx.burst(FxSpecs.EXPLOSION_SPARKS, at, way, velocity)
-	fx.burst(FxSpecs.EXPLOSION_FRAGMENTS, at, way, velocity)
+	var share: float = FxSpecs.spray_share(size_m)
+	fx.burst(FxSpecs.spray_for(size_m), at, way, velocity, 0.0, size_m, share)
+	fx.burst(FxSpecs.SPRAY_SCRAPS, at, way, velocity, 0.0, size_m, share)
 
 
 func _on_station_destroyed(_section: String, station: Station) -> void:

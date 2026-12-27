@@ -160,3 +160,14 @@ func test_a_hull_that_goes_in_one_blast_and_the_station_throw_streaks() -> void:
 	await _ticks(1)
 	assert_true(station.damage.is_destroyed)
 	_check_battle("the station")
+
+
+func test_a_deaths_spray_is_the_dense_one_with_scraps_and_none_is_drawn_from_afar() -> void:
+	var director: DestructionDirector = main.services.director
+	director.draw_spray(_ahead(900.0), Vector3.UP, main.world.rest_velocity())
+	assert_eq(main.fx.busy_count(FxSpecs.spray_for(DestructionDirector.SPRAY_M)), 1, "one dense spray")
+	assert_eq(main.fx.busy_count(FxSpecs.SPRAY_SCRAPS), 1, "with its torn scraps")
+	assert_eq(_busy(OLD) + _busy(BURSTS), 0, "none of the old sparks or embers")
+	_clear()
+	director.draw_spray(_ahead(400000.0), Vector3.UP, main.world.rest_velocity())
+	assert_eq(_busy(SPRAYS), 0, "none where no one could see it")

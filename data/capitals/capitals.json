@@ -439,7 +439,7 @@
     {"at_s": 7.55, "at": [70, -45, -50], "way": [0.6, -0.4, 0.7]}],
    "numbers": {"fireball_per_box": 0.336, "kick_mps": [1.5, 4.0], "spin_deg_s": 4.0, "fire_s": [2.0, 3.5], "fire_every_s": [0.3, 0.7]}}},
   "no_pieces": ["shadows", "vorlons"],
-  "cutscene": [],
+  "cutscene": ["ea_earthforce_one"],
   "vanish_s": 0.3,
   "tip_mps": 0.3, "turning_s": 100.0, "turning_most": 7.0,
   "ways": {"ea_omega": {"bow": [0, 0.3, -1], "fuel": [0, -1, 0], "engine_r": [1, 0, 1], "engine_l": [-1, 0, 1]}, "ea_nova": {"bow": [0, 0.3, -1], "fuel": [0, -1, 0]},
