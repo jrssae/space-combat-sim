@@ -153,7 +153,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T95](m10/T95.md) | F | Frazi repainted from its own stills (Q114): the paint reading confirmed with the maintainer first, then applied | T38, T91 | Opus | done |
 | [T96](m10/T96.md) | F | Sky Serpent lightened toward grey (Q114) | T93, T94 | Sonnet | done |
 | [T97](m10/T97.md) | F | Civilian hulls rebuilt to the fighter recipe | T57, T58, T53 | Fable | done |
-| [T98](m10/T98.md) | G | Ship choice in free flight (Q116): a ship row with a turning wireframe, and `Change ship` in the pause menu | T57, T91 | Opus | done |
+| [T98](m10/T98.md) | G | Ship choice in free flight (Q116) | T57, T91 | Opus | done |
 | [T99](m10/T99.md) | A | The capital-ship recipe (Q117): `docs/howto-capital-ship.md`, and a generic fidelity harness | T68, T91, T98 | Opus | done |
 | [T100](m10/T100.md) | G | Every civilian and fighter flyable in free flight (Q119): the list grows to every such hull, each checked in a test | T98 | Opus | done |
 | [T101](m10/T101.md) | G | Cargo vessels at Babylon 5's cargo bay (Q122): a cargo hull parks beside it and loads or unloads by holding X | T100 | Opus | done |
@@ -351,6 +351,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T298](m10/T298.md) | A | The transfer station at Io | T62 | Opus | not started |
 | [T299](m10/T299.md) | D | Sprays of particles in every explosion | T11 | Opus | not started |
 | [T300](m10/T300.md) | D | Particles where a bolt hits a hull | T299 | Opus | not started |
+| [T301](m10/T301.md) | G | The stations in the ship line-up | T289 to T292, T298 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
