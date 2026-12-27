@@ -131,8 +131,10 @@ func test_a_craft_coming_in_breaks_off_when_something_moves_into_its_lane_and_as
 	_drift(blocker, -60.0 * host.global_basis.y)
 	await _fly(2.0)
 	assert_eq([bool(h.held_entry(key)["cleared"]), h.rules.broke_off], [false, 1], "a ship comes down across its lane: it breaks off")
+	_drift(blocker, -60.0 * host.global_basis.y - 20.0 * host.global_basis.z)  # on ahead too: scraping the bow would cost the bay
 	await _fly(120.0, func() -> bool: return h.recoveries == 1)
 	assert_eq(h.recoveries, 1, "it asks again, and comes in behind that")
+	assert_eq(blocker.damageable.hull.fraction(), 1.0, "the two big ships never touched")
 	assert_eq(rams, PackedStringArray())
 
 
@@ -159,6 +161,8 @@ func test_a_launch_from_the_pads_waits_too_and_a_scramble_leaves_it_aboard() -> 
 	var run: CarrierRun = carriers.runs()[0]
 	run.options["recall_left"] = 0  # only the test launches and recalls
 	var cap := run.carrier as CapitalShip
+	await _fly(60.0, func() -> bool: return not VortexTransits.carries(main.world, cap) and not VortexCover.hides(cap))
+	assert_false(VortexTransits.carries(main.world, cap), "out of its jump point, where it may launch")
 	await _settle(cap)
 	var pads: CarrierDock = cap.pads
 	for fighter: Node3D in run.fighters:
