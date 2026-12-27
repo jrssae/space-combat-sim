@@ -54,9 +54,9 @@ has 4 146 triangles and takes over 9.5 km out, where the outline matches to 0.96
 
 | | G'Quan |
 |---|---|
-| Hull points | 46 000 |
+| Hull points | 33 000 |
 | Heavy laser, two | locked ahead; they meet on the middle line at the target's range, no nearer than 769 m ahead of the muzzles |
-| Twin particle cannon, two | one a wingtip pod, locked ahead; two shots a second each |
+| Twin particle cannon, two | one a wingtip pod, locked ahead; two shots a second each; a bolt takes two interceptor pulses |
 | Energy mines, two racks | dropped astern from the tips of the tails, one each every 20 s |
 | Interceptors, turrets | none: the model's six light turrets are left out (Q225) |
 | Fighters | 24 Frazi, 12 a hall |

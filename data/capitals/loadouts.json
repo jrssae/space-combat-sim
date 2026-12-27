@@ -232,7 +232,8 @@
    "cycle_s": 0.5,
    "barrels": 2,
    "speed_mps": 1800,
-   "range_m": 4000
+   "range_m": 4000,
+   "toughness": 2
   },
   "narn_light_pulse": {
    "kind": "bolt_light",
@@ -790,7 +791,7 @@
   "narn_gquan": {
    "task": "T25",
    "class": "capital",
-   "hull": 46000,
+   "hull": 33000,
    "damage_scale": 0.71,
    "jump": "own",
    "weapons": {
