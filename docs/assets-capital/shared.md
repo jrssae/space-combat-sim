@@ -604,8 +604,8 @@ central pod, about a Starfury's gun power, and it turns slower than a Starfury; 
 | Fighter | Hull | Gun (damage / interval) |
 |---|---|---|
 | Thunderbolt T50 | 330 | nine together, 4 each / 0.45; six missiles |
-| Frazi T38 | 420 | 10 / 0.3 (trimmed 2026-11-29, Q102; T03 had 12) |
-| Sentri T38 | 430 (240 until Q102 raised it for parity) | 8 / 0.25 |
+| Frazi T38 | 420 | 10 / 0.3 |
+| Sentri T38 | 430 | 8 / 0.25 |
 | Nial T39 | 380 | 14 / 0.3 |
 | Sky Serpent T39 | 300 | 11 / 0.3 |
 | Falkosi T40 | 220 | 10 / 0.2 |
@@ -614,30 +614,31 @@ central pod, about a Starfury's gun power, and it turns slower than a Starfury; 
 
 ### Scores
 
-The maintainer's scores say how much one ship is worth in a fight. They replace every earlier ladder.
+The maintainer's scores say how much one ship is worth in a fight (* an estimate).
 A score counts the ship without its fighters; an Omega is 100, and a Starfury against a capital ship is 8.
 
 | Ship | Score | Ship | Score |
 |---|---|---|---|
-| Vorlon heavy cruiser | 500 | Xill | 65 |
-| Battlecrab: large, medium, small | 450, 350, 275 | Vorchan | 65 |
-| Vorlon transport | 280 | Warbird (Firehawk) | 65 |
-| Victory | 270 | Hyperion | 60 |
-| Sharlin | 220 | Drakh carrier | 60 |
-| Warlock | 175 | Sunhawk | 40 |
-| Vorchan II | 115 | Raider strike carrier | 15 |
-| Omega | 100 | Primus | 90 |
-| G'Quan | 95 | Vorlon fighter (a Starfury is 1) | 3.2 |
-| White Star, Stormfalcon | 85 | Nial, Shadow fighter | 1.6 |
-| Shadow scout, Drakh raider | 85 | Thunderbolt, Sentri | 1.2, 1.1 |
-| Nova | 80 | Sky Serpent | 0.9 |
-| Avioki | 70 | Frazi, Falkosi, Delta-V | 0.8, 0.8, 0.6 |
+| Vorlon heavy cruiser | 500 | Hyperion, Drakh carrier | 60 |
+| Battlecrab: large, medium, small | 450, 350, 275 | Sunhawk | 40 |
+| Vorlon transport | 280 | Explorer | 35 * |
+| Victory | 270 | Raider strike carrier | 15 |
+| Sharlin | 220 | Vorlon fighter (a Starfury is 1) | 3.2 |
+| Warlock | 175 | Nial, Shadow fighter | 1.6 |
+| Vorchan II | 105 | Thunderbolt, Sentri | 1.2, 1.1 |
+| Omega | 100 | Minbari Flyer | 1.1 |
+| Babylon 5 | 98 * | Sky Serpent | 0.9 |
+| G'Quan | 95 | Frazi, Falkosi, Delta-V | 0.8, 0.8, 0.6 |
+| Primus | 90 | Saturn 8, Saturn 4 transports | 0.7 *, 0.6 * |
+| White Star, Stormfalcon, Shadow scout, Drakh raider | 85 | Saturn 3 freighter, Saturn 4 and 8 tankers | 0.5 * |
+| Nova | 80 | Narn transport, Bokmai | 0.4 * |
+| Avioki | 70 | Skylark, Brezebel | 0.3 * |
+| Vorchan, Xill, Warbird | 65 | every unarmed ship | 0 |
 
 **From scores to a bar.** Add up each side's scores. At 1.5 times the other's or more a side wins 4 or 5 of 5 fights, from 1.15 times
 3 or more, and closer than that 1 to 4. Among fighters, by their own scores over 10 fights: 9 or more, 5 to 9, and 3 to 7.
 
-**Babylon 5 alone,** from ahead, abeam, and astern: it loses to one Omega from ahead and abeam, and the winner is badly hurt; it
-wins against a Primus, a G'Quan, a Nova, and a Hyperion.
+**Babylon 5 alone** goes by row S of the balance fights.
 
 ### Sections, mounts and blasts
 
