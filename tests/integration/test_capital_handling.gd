@@ -2,7 +2,7 @@ extends GutTest
 ## Every built capital's handling, flown: a half turn from rest to rest, its mains' push and its side thrusters', all as its row
 ## in `data/capitals/handling.json` says. The helm is told a heading or a speed and the hull is timed: a half turn at its row's
 ## top rate and build-up. The longer the hull, the longer it takes to swing on and to steady. All fly at once, far apart and high over
-## the station and its traffic. The freighters the table lists fly on their pilot's sticks.
+## the station and its traffic. The freighters the table lists fly on their pilot's sticks. A `stationary` hull is left out.
 
 const TABLE: String = "res://data/capitals/handling.json"
 const SPEED_UP: float = 8.0
@@ -54,8 +54,8 @@ func before_each() -> void:
 	DebugConsole.flags.invulnerable = true
 	ships.clear()
 	for id: String in _rows:
-		if not ShipCatalog.is_capital(StringName(id)) or ShipCatalog.is_platform(StringName(id)):
-			continue  # not built yet, or it keeps a post and takes no course
+		if not ShipCatalog.is_capital(StringName(id)) or ShipCatalog.stays_put(StringName(id)):
+			continue  # not built yet, or it stays where it is put and takes no course
 		var i: int = ships.size()
 		var cap: CapitalShip = CapitalShip.create(StringName(id), Factions.EARTH_ALLIANCE, "Test %d" % i, main.world.rest_velocity())
 		assert_not_null(cap, "%s is generated (scripts/gen_assets.sh)" % id)

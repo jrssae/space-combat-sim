@@ -116,7 +116,7 @@ class StationBuild(unittest.TestCase):
 
     def test_every_section_has_its_collision(self) -> None:
         self.assertEqual({s["name"] for s in self.manifest["sections"]}, set(hull.SECTIONS))
-        self.assertEqual({k for k, v in self.manifest["collision"]["pieces"].items() if v["shapes"]}, set(hull.SECTIONS))
+        self.assertEqual({p["name"] for p in self.manifest["collision"]["pieces"] if p["shapes"]}, set(hull.SECTIONS))
 
     def test_nothing_is_seen_through_near_or_far(self) -> None:
         self.assertEqual({level: [str(p) for p in places[:4]] for level, places in open_skin.built_open(self.dir).items() if places}, {})
