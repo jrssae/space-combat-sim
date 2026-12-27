@@ -369,6 +369,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T316](m10/T316.md) | A | Babylon 5's bay lights its ships | T140 | Sonnet | not started |
 | [T317](m10/T317.md) | A | Free flight's events are objectives | T311, T245 | Opus | not started |
 | [T318](m10/T318.md) | A | Free flight has one event at a time | T317 | Opus | not started |
+| [T319](m10/T319.md) | A | Settings are saved by themselves | T212 | Opus | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
