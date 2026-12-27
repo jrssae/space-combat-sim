@@ -153,18 +153,19 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
   spread; their fixed accelerators keep to capitals, aimed by the brain's bow-on attitude.
 - **Fire.** A gun leads its aim point (the turret kernels' `aim`, `gate`, `spread`, `shot`) and fires when its miss is within the
   target's radius (a capital: a tenth of it, at least 20 m); a fixed gun fires when its barrel's line, against the target's
-  motion over the flight, meets the target's surface or one of its rotating sections (its sphere for a small hull). The line
-  from the trunnion to the lead point (a fixed gun's barrel line, from its muzzle, so the pod round the barrel never hides the
-  target) must clear its own hull, else it drops the target and picks again. A launcher fires a salvo of its
+  motion over the flight, meets the target's surface or one of its rotating sections (a small hull's sphere). The line
+  from the trunnion to the lead point (a fixed gun's barrel line, from its muzzle) must clear its own hull, else it picks again. A launcher fires a salvo of its
   barrels between its cells' axis and the target's lead, guided by proportional navigation at its gain and turn rate until its
-  bolt is spent; it launches only at a target its round reaches in 0.9 of its flight, under its range (`GunSpec::reach_m`). Every shot is an owned bolt row (a missile's of the missile kind): the hit sweep lands it like any bolt, a
-  capital's by the section its volume names (T08); a missile's or torpedo's warhead blasts there too (`BlastTable` rows `missile`
-  and `torpedo`, `CapitalGuns.warhead_blast`). A ship's own bolts and missiles pass through its own rotating sections as through
-  its hull (`Rows::is_part_of`: the sweep's shooter test takes the bodies `named_by` it). Interceptors (the grid's and the capitals', §22.8) see missiles as missile-kind bolts, each shot carrying its weapon's toughness.
+  bolt is spent; it launches only at a target its round reaches in 0.9 of its flight, under its range (`GunSpec::reach_m`). Every shot is an owned bolt row, landed like any bolt, on a
+  capital by the section its volume names; a missile's or torpedo's warhead blasts there too (`BlastTable` rows `missile`
+  and `torpedo`, `CapitalGuns.warhead_blast`). A ship's own rounds pass through its rotating sections as through
+  its hull (`Rows::is_part_of`). Interceptors (§22.8) see missiles as missile-kind bolts of their weapon's toughness.
 - **Tubes and stock** (Q486, Q491; `one_by_one.rs`, `CapitalTubes`). A hull's `tubes`: the tubes a launcher has, the rounds for each
-  (EA 4 and 40, Drazi 12 and 60). A tube reloads by itself, `cycle_s` from the moment it fired. The launchers of one weapon fire
-  in turn from one stock: a captain's `apart_s` apart, a pilot's one a press. A lost launcher takes its tubes, not the rounds. **Nothing fills the
-  stock** but a new ship (`Combatant.rearm`). The far tier takes from it too; the brain counts no dry launcher (`BrainMount::dry`). Mines have no stock.
+  (EA 4 and 40, Drazi 12 and 60). A tube reloads by itself, `cycle_s` from the moment it fired. One weapon's launchers fire
+  in turn from one stock: a captain's `apart_s` apart, a pilot's one a press. Lost launchers take their tubes, not the rounds. **Nothing fills the
+  stock** but a new ship (`Combatant.rearm`). The far tier takes from it too; the brain counts no dry launcher (`BrainMount::dry`).
+- **Captains save their rounds for big ships** (Q506; `saving.rs`). A launcher that fires by itself takes no fighter while a hostile
+  capital fights on within 15 km, nor one that another gun of its ship meant for fighters can hit. A pilot's order on a fighter counts first.
 - **A round that speeds up** (Q216; the EA torpedo: 50 to 250 m/s in 6 s, its turn falling from 0.4 to 0.15 rad/s) has `launch_mps`,
   `speed_up_s` and `launch_turn_rad_s` in its weapon's data. `native/src/round_pace.rs` gives its speed, distance and lead to all that
   ask. It turns onto its lead first (`come_about`), then homes as usual.

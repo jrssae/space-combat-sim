@@ -5,7 +5,7 @@ use std::sync::Arc;
 use godot::builtin::Basis;
 
 use super::*;
-use crate::capital_gun_kernels::{GunSpec, ROLE_AC, ROLE_DUAL, WARHEAD_MISSILE, WARHEAD_NONE};
+use crate::capital_gun_kernels::{GunSpec, ROLE_AC, ROLE_AF, ROLE_DUAL, WARHEAD_MISSILE, WARHEAD_NONE};
 use crate::rows::{FLAG_DISGUISE_SHIFT, FLAG_TIER, ROLE_COMBAT, ROLE_SURFACE, Surface};
 use crate::surface::from_packed;
 
@@ -507,4 +507,20 @@ fn a_far_ships_tubes_launch_in_turn_reload_by_themselves_and_run_dry() {
     assert_eq!(left(&run), 2, "and once more when they are loaded");
     run.run(60, 7);
     assert_eq!((left(&run), run.far.tally.rounds, run.owners[0].ran_dry), (0, 10, true), "then what is left, and no more");
+}
+
+#[test]
+fn a_far_captain_keeps_its_rounds_for_a_capital_in_the_fight() {
+    let spec = GunSpec { launcher: true, burst_shots: 1, speed_mps: 350.0, range_m: 6000.0, lifetime_s: 20.0, cycle_s: 12.0, warhead: WARHEAD_MISSILE, ..gun(ROLE_AF) };
+    let mut run = Run::duel(spec, (8.0, KIND_SHIP, 0));
+    run.run(5, 7);
+    assert_eq!(run.shots.len(), 1, "a fighter alone gets one");
+    let mut run = Run::duel(spec, (8.0, KIND_SHIP, 0));
+    run.rows = rows_of(&[
+        (1, Vector3::ZERO, 200.0, KIND_CAPITAL, 0, FLAG_TIER),
+        (2, v(0.0, 0.0, -2000.0), 8.0, KIND_SHIP, 1, FLAG_TIER),
+        (3, v(0.0, 300.0, -9000.0), 200.0, KIND_CAPITAL, 1, FLAG_TIER),
+    ]);
+    run.run(30, 7);
+    assert!(run.shots.is_empty(), "none while a warship is about");
 }

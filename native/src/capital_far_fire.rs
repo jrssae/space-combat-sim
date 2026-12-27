@@ -242,6 +242,10 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             continue;
         }
         ck::note_taken(mounts, owner_of, i, scratch);
+        if far.due.get(owner_of[i] as usize).copied().flatten().is_some() {
+            mounts[i].pick_wait = 0; // every roll is a pick
+            ck::note_saved(mounts, owners, owner_of, world, i, clock.now_s, scratch);
+        }
         arcs::refresh(mounts, i);
         let m = &mut mounts[i];
         let o = owner_of[i] as usize;

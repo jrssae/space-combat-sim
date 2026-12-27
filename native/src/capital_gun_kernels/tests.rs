@@ -15,6 +15,7 @@ mod one_by_one;
 mod orders;
 mod piloted;
 mod racked;
+mod saving;
 mod speeding;
 mod stations;
 mod stealth;
@@ -795,13 +796,11 @@ fn picks_on_the_beat_with_reused_buffers_fire_alike_on_two_runs() {
 // A run with `count` turrets on the shooter's top, all of `spec`, each spreading its fire when `spread`.
 fn turrets(bodies: &[(i64, Vector3, f64, u8, u32, u32)], spec: GunSpec, count: usize, spread: bool) -> Run {
     let mut run = Run::new(rows_of(bodies, None), spec);
-    run.mounts.clear();
-    run.owner_of.clear();
+    (run.mounts, run.owner_of) = (Vec::new(), vec![0; count]);
     for k in 0..count {
         let mut m = Mount::new(1, k as i64 + 1, v(10.0 * k as f32, 10.0, 0.0), v(0.0, 1.0, 0.0), v(0.0, 0.0, -1.0), 100f64.to_radians(), false, 5.0, spec);
         m.spread = spread;
         run.mounts.push(m);
-        run.owner_of.push(0);
     }
     run
 }

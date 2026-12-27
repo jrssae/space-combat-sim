@@ -338,6 +338,8 @@ pub struct Scratch {
     points: Vec<(f32, usize, Vector3)>,
     /// The targets the other spreading guns of the picking mount's ship hold (`note_taken`).
     taken: Vec<i64>,
+    /// The fighters the picking launcher leaves alone (`saving`).
+    saved: saving::Saved,
     /// The check for friends in the line, off until its shell turns it on for the tick (`FriendLane::begin`).
     pub lane: FriendLane,
 }
@@ -387,6 +389,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
     piloted::aim(mounts, owners, owner_of, world, dt);
     for i in 0..mounts.len() {
         note_taken(mounts, owner_of, i, scratch);
+        note_saved(mounts, owners, owner_of, world, i, now_s, scratch);
         arcs::refresh(mounts, i);
         let m = &mut mounts[i];
         if m.spec.role == ROLE_PD {
@@ -806,7 +809,7 @@ pub(crate) fn choose<F: Fn(i64) -> Option<usize>>(
     scratch: &mut Scratch,
     tally: &mut Tally,
 ) -> Option<(i64, Vector3)> {
-    let Scratch { ranked, points, taken, lane } = scratch;
+    let Scratch { ranked, points, taken, saved, lane } = scratch;
     let rows = world.rows;
     let from = line_from(m, pivot, normalized(xform(basis, m.axis)));
     m.pick_wait = PICK_EVERY - 1;
@@ -818,6 +821,7 @@ pub(crate) fn choose<F: Fn(i64) -> Option<usize>>(
             let j = h as usize;
             !is_capital(rows, j)
                 && rows.flags[j] & (FLAG_DISABLED | FLAG_HULK) == 0
+                && !saved.holds(rows, j)
                 && takes(m, owner, world, r, basis, pivot, j, PICK_REACH)
                 && visible_point(m, world, owner, basis, from, j, points).is_some()
         })
@@ -868,7 +872,7 @@ pub(crate) fn choose<F: Fn(i64) -> Option<usize>>(
     ranked.clear();
     for (k, &h) in world.hull_rows.iter().enumerate() {
         let j = h as usize;
-        if !takes(m, owner, world, r, basis, pivot, j, PICK_REACH) {
+        if saved.holds(rows, j) || !takes(m, owner, world, r, basis, pivot, j, PICK_REACH) {
             continue;
         }
         let class = rank_of(j);
@@ -984,11 +988,13 @@ mod locked_ahead;
 pub(crate) mod piloted;
 pub mod racks;
 mod rain;
+mod saving;
 mod spec;
 pub(crate) use launchers::{Speeding, leaving, publish_thrust, steer_missiles};
 pub(crate) use spec::{GunSpec, SpeedUp};
 pub(crate) use locked_ahead::{crossing_open, crossing_range};
 pub(crate) use rain::Rain;
+pub(crate) use saving::note_saved;
 
 #[cfg(test)]
 mod tests;
