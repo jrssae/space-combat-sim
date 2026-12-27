@@ -146,10 +146,10 @@ func _show_page() -> void:
 		var waypoint_row: bool = (menu.list.highlighted().get("payload", {}) as Dictionary).get("action") == TargetMenu.ACTION_WAYPOINT
 		list_view.hint = HINT_LIST_WAYPOINT if waypoint_row else HINT_LIST
 		list_view.refresh()
-	elif menu.category < 0:
-		view.hint = HINT_ROOT
 	elif menu.subsystem_level() > 0:
 		view.hint = HINT_SUBSYSTEM
+	elif menu.category < 0:
+		view.hint = HINT_ROOT
 	else:
 		view.hint = HINT_WAYPOINT if TargetMenu.WAYPOINT_CATEGORIES.has(menu.category) else HINT_TARGET
 	super()
@@ -164,14 +164,14 @@ func _refresh() -> void:
 # The preview follows the highlight on the second ring and in the list, and hides everywhere else. An entry is read when the
 # highlight lands on it, never again while it stays (the game is paused, so nothing in it changes).
 func _sync_preview() -> void:
-	var on_ship_ring: bool = menu.is_open() and menu.category >= 0 and menu.subsystem_level() == 0
 	var listing: bool = menu.is_listing()
+	var on_ship_ring: bool = listing or (menu.is_open() and menu.category >= 0 and menu.subsystem_level() == 0)
 	var at := Vector3i(menu.category, menu.list.highlight() if listing else menu.radial.highlight(), 1 if listing else 0) \
 			if on_ship_ring else Vector3i(-1, -1, -1)
 	if at == _previewed:
 		return
 	_previewed = at
-	if at.x < 0:
+	if not on_ship_ring:
 		preview.hide_panel()
 		return
 	preview.ring_right_side = view.right_side

@@ -23,10 +23,12 @@ pub const CATEGORY_ALLY: u8 = 1;
 pub const CATEGORY_CIVILIAN: u8 = 2;
 pub const CATEGORY_UNKNOWN: u8 = 3;
 pub const CATEGORY_NAVIGATION: u8 = 4;
+pub const CATEGORY_MILITARY: u8 = 5;
 /// Entries a palette needs: one colour per category above.
-pub const CATEGORIES: usize = 5;
+pub const CATEGORIES: usize = 6;
 
 /// What a contact is beside its faction (`Targetable.RadarMark`): a ship (0), a civilian hull, a navigation target or a station.
+pub const MARK_SHIP: u8 = 0;
 pub const MARK_CIVILIAN: u8 = 1;
 pub const MARK_NAVIGATION: u8 = 2;
 pub const MARK_STATION: u8 = 3;
@@ -45,11 +47,16 @@ pub const SHAPES: usize = 6;
 /// rectangle spans half the display's width at most, so the ships around it still read.
 pub const STATION_CAP: f32 = 0.25;
 
+/// Beside `crate::relations`' three: a neutral that is one of the peoples (`TargetCategories.RADAR_NEUTRAL_PEOPLE`), whose ships
+/// that are no civilians are its military.
+pub const RELATION_PEOPLE: u8 = 3;
+
 /// The extent of a station whose hull is drawn by itself (`radar_outline`).
 pub const BY_HULL: f64 = -1.0;
 
 /// A contact's category, in the target menu's order of tests (`TargetCategories._category_for`): too far to identify is
-/// unknown, then a navigation target, a hostile, a civilian hull or another people's ship, and a friend.
+/// unknown, then a navigation target, a hostile, a neutral people's military ship, a civilian hull or another neutral, and a
+/// friend.
 pub fn category(unknown: bool, mark: u8, relation: u8) -> u8 {
     if unknown {
         CATEGORY_UNKNOWN
@@ -57,6 +64,8 @@ pub fn category(unknown: bool, mark: u8, relation: u8) -> u8 {
         CATEGORY_NAVIGATION
     } else if relation == HOSTILE {
         CATEGORY_ENEMY
+    } else if mark == MARK_SHIP && relation == RELATION_PEOPLE {
+        CATEGORY_MILITARY
     } else if mark == MARK_CIVILIAN || relation != FRIENDLY {
         CATEGORY_CIVILIAN
     } else {
@@ -71,7 +80,7 @@ pub fn shape(category: u8, mark: u8) -> u8 {
         CATEGORY_NAVIGATION => SHAPE_PLUS,
         _ if mark == MARK_STATION => SHAPE_STATION,
         CATEGORY_ENEMY => SHAPE_DIAMOND,
-        CATEGORY_CIVILIAN => SHAPE_TRIANGLE,
+        CATEGORY_CIVILIAN | CATEGORY_MILITARY => SHAPE_TRIANGLE,
         _ => SHAPE_CIRCLE,
     }
 }

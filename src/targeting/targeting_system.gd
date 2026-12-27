@@ -215,6 +215,7 @@ static func compute_readout(target: TargetInfo, ship_pos: Vector3, ship_vel: Vec
 	out.damage_layout = target.damage_layout
 	out.damage_zones = target.damage_zones
 	out.role = target.role
+	out.station = target.station
 	out.disabled = target.disabled
 	var near: Vector3 = target.near_point(ship_pos)
 	var d: PackedFloat64Array = _offset64(ship_pos, near)

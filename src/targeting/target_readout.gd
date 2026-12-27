@@ -26,6 +26,8 @@ var damage_layout: DamageZones.Layout = DamageZones.Layout.NONE
 var damage_zones: PackedFloat32Array = PackedFloat32Array()
 ## Its `Targetable.Role`: a navigation target (BEACON) gets the HUD's navigation look (M7-T27).
 var role: int = 0
+## Whether it is a station, as in `TargetInfo`: a station is no people's military.
+var station: bool = false
 ## A civilian ship that cannot move, as in `TargetInfo`.
 var disabled: bool = false
 ## The selected subsystem of a capital (M10-T18, Q17), or empty for the whole ship: `{key, label, state, fraction, works}`, and

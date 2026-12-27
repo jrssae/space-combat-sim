@@ -1,8 +1,9 @@
 class_name TargetMenu
 extends RadialMenuPages
 ## The target menu's pages on a `RadialMenu` (architecture §18.19, M5-T25), pure. Opened with the candidate list as it is at
-## that moment (the game is paused while it shows, so nothing in it goes stale): the first ring is the six categories with
-## their counts, the second the nearest of one category (the launch base first in ALLIES) and "none" in the down slice; each ring has one slice per entry
+## that moment (the game is paused while it shows, so nothing in it goes stale): the first ring is the sections with their
+## counts, the six categories and a military one for each neutral people in contact (`TargetCategories.sections`; past eight
+## slices the military ones that do not fit are behind MORE, which opens the list at them), the second the nearest of one section (the launch base first in ALLIES) and "none" in the down slice; each ring has one slice per entry
 ## (D90, M8-T24) and at most eight (Q176): seven contacts and NONE, or, when the category holds more, six, MORE and NONE. MORE
 ## opens `list` (`TargetList`): every contact grouped by category, nearest first, opened at the first contact the ring left
 ## out; back returns to the ring. `select` opens a category or the list, or returns what the pilot picked, for the owner to carry out:
@@ -31,7 +32,7 @@ const OBJECTIVE_LABEL_CHARS: int = 16
 const WAYPOINT_CATEGORIES: Array[TargetCategories.Category] = [TargetCategories.Category.NAVIGATION,
 		TargetCategories.Category.OBJECTIVES]
 
-## The category whose ring is open, or -1 on the first ring and when closed.
+## The section whose ring is open, or -1 on the first ring and when closed.
 var category: int = -1
 
 ## Gives a ship's subsystem entries (`CapitalSubsystems.list`, nearest first) by its target id, or none for a hull that has none or
@@ -43,6 +44,11 @@ var class_of: Callable = Callable()
 var list: TargetList = TargetList.new()
 
 var _counts: Dictionary = {}
+# The sections in order, and those of them on the first ring.
+var _sections: Array[int] = []
+var _ringed: Array[int] = []
+# The ring stack's depth with a subsystem ring on top, 0 while there is none.
+var _subsystem_depth: int = 0
 # The subsystem entries and the pick they belong to while a subsystem ring is open.
 var _subsystems: Array[Dictionary] = []
 var _pending: Dictionary = {}
@@ -72,18 +78,41 @@ func open(candidates: Array[TargetInfo], own_position: Vector3, own_faction: Str
 	_candidates = candidates
 	_listing = false
 	_list_under = false
+	_subsystem_depth = 0
 	var summary: Dictionary = TargetCategories.summarise(candidates, own_position, own_faction, TargetCategories.RING_SIZE,
 			TargetCategories.IDENT_RANGE_M, base_id)
 	_counts = summary["counts"]
 	_nearest = summary["nearest"]
 	_objectives = objectives.slice(0, TargetCategories.LIST_GROUP_MAX)
 	category = -1
+	_sections = TargetCategories.sections(_counts)
+	_ringed = _ring_sections()
 	var slots: Array[Dictionary] = []
-	for c: TargetCategories.Category in TargetCategories.ORDER:
+	for c: int in _ringed:
 		var n: int = count(c)
-		slots.append({"label": TargetCategories.NAMES[c], "sub": "%d in range" % n if c == TargetCategories.Category.ENEMIES else str(n),
-				"color": TargetCategories.COLORS[c], "payload": c})
+		slots.append({"label": TargetCategories.section_name(c),
+				"sub": "%d in range" % n if c == TargetCategories.Category.ENEMIES else str(n),
+				"color": TargetCategories.section_color(c), "payload": c})
+	if _ringed.size() < _sections.size():
+		slots.append({"label": MORE_LABEL, "sub": "%d more" % (_sections.size() - _ringed.size()), "color": Factions.HUD_LINE_COLOR,
+				"payload": ACTION_MORE})
 	radial.open(HEADING, slots, Factions.HUD_LINE_COLOR)
+
+
+# The sections the first ring shows: all when they fit, else the six categories, the military ones there is room for, and one
+# slice left for MORE.
+func _ring_sections() -> Array[int]:
+	if _sections.size() <= RING_SLICES:
+		return _sections.duplicate()
+	var room: int = RING_SLICES - 1 - TargetCategories.ORDER.size()
+	var out: Array[int] = []
+	for section: int in _sections:
+		if section >= TargetCategories.MILITARY_SECTIONS:
+			if room <= 0:
+				continue
+			room -= 1
+		out.append(section)
+	return out
 
 
 func close(reason: StringName = &"close") -> void:
@@ -93,20 +122,21 @@ func close(reason: StringName = &"close") -> void:
 	_pending = {}
 	_listing = false
 	_list_under = false
+	_subsystem_depth = 0
 
 
-## Whether the "more" list shows (over the category's ring, which back returns to).
+## Whether the "more" list shows (over the ring whose MORE opened it, which back returns to).
 func is_listing() -> bool:
 	return _listing and radial.is_open()
 
 
 ## Which subsystem ring is open: 0 on none, 1 on the kinds (whole ship, bridge, engines, ...).
 func subsystem_level() -> int:
-	return mini(maxi(radial.depth() - 2, 0), 1) if radial.is_open() and category >= 0 else 0
+	return 1 if radial.is_open() and _subsystem_depth > 0 and radial.depth() >= _subsystem_depth else 0
 
 
-## How many entries `c` holds in all (the first ring's numbers).
-func count(c: TargetCategories.Category) -> int:
+## How many entries section `c` holds in all (the first ring's numbers).
+func count(c: int) -> int:
 	if c == TargetCategories.Category.OBJECTIVES:
 		return _objectives.size()
 	return int(_counts.get(c, 0))
@@ -120,7 +150,7 @@ func page_name() -> String:
 		return "list"
 	if subsystem_level() > 0:
 		return "subsystems"
-	return "categories" if category < 0 else String(TargetCategories.NAMES[category]).to_lower()
+	return "categories" if category < 0 else TargetCategories.section_name(category).to_lower()
 
 
 func point(v: Vector2) -> bool:
@@ -135,16 +165,18 @@ func back() -> bool:
 		return true
 	if _list_under and subsystem_level() > 0:
 		radial.back()
+		_subsystem_depth = 0
 		_list_under = false
 		_listing = true
 		return true
 	var still_open: bool = radial.back()
+	_subsystem_depth = 0
 	if radial.depth() < 2:
 		category = -1
 	return still_open
 
 
-## A. On the first ring it opens the highlighted category and returns nothing; on MORE it opens the list; on a contact (on the
+## A. On the first ring it opens the highlighted section and returns nothing; on MORE it opens the list; on a contact (on the
 ## ring or in the list) it closes the menu and returns the pick (see the class comment).
 func select() -> Dictionary:
 	if is_listing():
@@ -152,14 +184,17 @@ func select() -> Dictionary:
 	var entry: Dictionary = radial.select()
 	if entry.is_empty():
 		return {}
-	if category < 0:
-		_open_category(entry["payload"] as TargetCategories.Category)
+	if category < 0 and subsystem_level() == 0:
+		if entry["payload"] is StringName:  # MORE: the list, at the first section the ring left out
+			_open_list(_left_out())
+		else:
+			_open_category(int(entry["payload"]))
 		return {}
 	var picked: Dictionary = (entry["payload"] as Dictionary).duplicate()
 	if picked["action"] == ACTION_MORE:
-		_open_list()
+		_open_list(category)
 		return {}
-	if picked["action"] == ACTION_TARGET and subsystem_level() == 0 and _open_subsystems(picked):
+	if picked["action"] == ACTION_TARGET and subsystem_level() == 0 and _open_subsystems(picked, radial.color()):
 		return {}
 	close(&"pick")
 	return picked
@@ -171,7 +206,7 @@ func _select_listed() -> Dictionary:
 		return {}
 	radial.picks += 1
 	var picked: Dictionary = (entry["payload"] as Dictionary).duplicate()
-	if picked["action"] == ACTION_TARGET and _open_subsystems(picked):
+	if picked["action"] == ACTION_TARGET and _open_subsystems(picked, entry["color"]):
 		_listing = false
 		_list_under = true
 		return {}
@@ -179,12 +214,20 @@ func _select_listed() -> Dictionary:
 	return picked
 
 
-# Every contact by category, nearest first, and the objectives last; opened on the category's first contact its ring left out.
-func _open_list() -> void:
+# The first section the first ring has no slice for.
+func _left_out() -> int:
+	for section: int in _sections:
+		if not _ringed.has(section):
+			return section
+	return -1
+
+
+# Every contact by section, nearest first, and the objectives last; opened on section `at`'s first contact its ring left out.
+func _open_list(at: int) -> void:
 	var grouped: Dictionary = TargetCategories.grouped(_candidates, _own_position, _own_faction)
 	var groups: Array[Dictionary] = []
-	for c: TargetCategories.Category in TargetCategories.ORDER:
-		var color: Color = TargetCategories.COLORS[c]
+	for c: int in _sections:
+		var color: Color = TargetCategories.section_color(c)
 		var entries: Array[Dictionary] = []
 		if c == TargetCategories.Category.OBJECTIVES:
 			for objective: Dictionary in _objectives_by_range():
@@ -199,13 +242,13 @@ func _open_list() -> void:
 				var what: String = str(class_of.call(info.id)) if class_of.is_valid() and c != TargetCategories.Category.UNKNOWN else ""
 				row["class"] = what.to_upper()
 				entries.append(row)
-		groups.append({"category": c, "label": TargetCategories.NAMES[c], "color": color, "count": count(c), "entries": entries})
+		groups.append({"category": c, "label": TargetCategories.section_name(c), "color": color, "count": count(c), "entries": entries})
 	list.build(groups)
 	var shown: Array = []
 	for slot: Dictionary in radial.slots():
 		if slot.has("source"):
 			shown.append(slot["source"])
-	list.open_at(category, shown)
+	list.open_at(at, shown)
 	_listing = true
 
 
@@ -224,7 +267,7 @@ static func objective_range(objective: Dictionary, own: Vector3) -> float:
 
 # A ship with subsystems opens its kinds ring instead of being targeted at once: "whole ship" first, then each kind it has
 # (ring of at most eight; Q60: a kind, never one part). Returns whether a ring opened.
-func _open_subsystems(picked: Dictionary) -> bool:
+func _open_subsystems(picked: Dictionary, color: Color) -> bool:
 	if not subsystems_of.is_valid():
 		return false
 	var found: Array[Dictionary] = []
@@ -233,7 +276,6 @@ func _open_subsystems(picked: Dictionary) -> bool:
 		return false
 	_subsystems = found
 	_pending = picked
-	var color: Color = radial.color()
 	var whole: Dictionary = picked.duplicate()
 	whole["subsystem"] = ""
 	var entries: Array[Dictionary] = [{"label": CapitalSubsystems.WHOLE_LABEL, "sub": "", "color": color, "payload": whole}]
@@ -243,6 +285,7 @@ func _open_subsystems(picked: Dictionary) -> bool:
 		var label: String = entry["name"]  # the count is the sub line's: a slice has no room for both
 		entries.append({"label": label, "sub": _kind_sub(entry), "color": _state_color(entry, color), "payload": pick})
 	radial.push("%s · %s" % [HEADING, str(picked["label"])], entries, color)
+	_subsystem_depth = radial.depth()
 	return true
 
 
@@ -257,9 +300,9 @@ static func _state_color(member: Dictionary, fallback: Color) -> Color:
 	return fallback if bool(member["works"]) else Factions.UNIDENTIFIED_COLOR
 
 
-func _open_category(c: TargetCategories.Category) -> void:
+func _open_category(c: int) -> void:
 	category = c
-	var color: Color = TargetCategories.COLORS[c]
+	var color: Color = TargetCategories.section_color(c)
 	var entries: Array[Dictionary] = []
 	var members: Array = _objectives if c == TargetCategories.Category.OBJECTIVES else _nearest[c]
 	var room: int = TargetCategories.RING_SIZE if count(c) <= TargetCategories.RING_SIZE else TargetCategories.RING_SIZE - 1
@@ -271,10 +314,10 @@ func _open_category(c: TargetCategories.Category) -> void:
 				"payload": {"action": ACTION_MORE}})
 	var clears: StringName = ACTION_CLEAR_WAYPOINT if WAYPOINT_CATEGORIES.has(c) else ACTION_CLEAR_TARGET
 	var none: Dictionary = {"label": NONE_LABEL, "sub": "", "color": Factions.UNIDENTIFIED_COLOR, "payload": {"action": clears}}
-	radial.push("%s · %s" % [HEADING, TargetCategories.NAMES[c]], RadialMenu.arrange(entries, none), color)
+	radial.push("%s · %s" % [HEADING, TargetCategories.section_name(c)], RadialMenu.arrange(entries, none), color)
 
 
-func _contact_entry(info: TargetInfo, c: TargetCategories.Category, color: Color) -> Dictionary:
+func _contact_entry(info: TargetInfo, c: int, color: Color) -> Dictionary:
 	var label: String = UNKNOWN_LABEL if c == TargetCategories.Category.UNKNOWN else info.display_name.to_upper()
 	# A nav buoy is a waypoint; a navigation target that offers an interaction (a bay, the gate) is targeted, so X can act on it.
 	var waypoint: bool = c == TargetCategories.Category.NAVIGATION and info.interaction_kind == &""

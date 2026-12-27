@@ -30,7 +30,7 @@ static func compute(input: HudInput, f: HudFrame) -> void:
 		var px: float = radius_px(input, float(c["radius_m"]), input.camera_transform.origin.distance_to(at))
 		if px >= rules.hide_above_px and not (relation == Factions.Relation.HOSTILE and _untold(c, range_m, rules)):
 			continue  # big enough to read: its hull speaks for itself, on screen or once the pilot turns to it
-		var color: Color = TargetCategories.color_for(relation, int(c.get("role", Targetable.Role.SHIP)))
+		var color: Color = TargetCategories.color_for(relation, int(c.get("role", Targetable.Role.SHIP)), c["faction"])
 		if bool(c.get("unknown", false)):
 			color = TargetCategories.COLORS[TargetCategories.Category.UNKNOWN]
 		var mark := {"label": String(c["label"]), "range_m": range_m, "color": color,

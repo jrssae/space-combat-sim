@@ -29,9 +29,11 @@ const TABLE_PATH: String = "res://data/factions.json"
 ## `TargetCategories.COLORS` alone; these are its values, not a choice by relation.
 const HOSTILE_COLOR: Color = Color(1.0, 0.35, 0.25)
 const FRIENDLY_COLOR: Color = Color(0.45, 0.7, 1.0)
-## A civilian hull that is not hostile, or another people's ship (M7-T56): the role, not the faction, says what it is, so an
-## Earth Alliance freighter is not drawn as an ally.
+## A civilian hull that is not hostile (M7-T56): the role, not the faction, says what it is, so an Earth Alliance freighter is
+## not drawn as an ally. Also a neutral of no people, and a neutral station.
 const CIVILIAN_COLOR: Color = Color(1.0, 0.72, 0.3)
+## A neutral people's warships and fighters, one color for every people: apart from the civilians' and from friend and foe.
+const MILITARY_COLOR: Color = Color(0.82, 0.52, 1.0)
 ## A contact too far to identify (M5-T25): no faction colour until it is within `TargetCategories.IDENT_RANGE_M` or broadcasts.
 const UNIDENTIFIED_COLOR: Color = Color(0.73, 0.73, 0.73)
 ## The HUD's own line work (boresight, gauges, radar sphere): green, independent of any faction.

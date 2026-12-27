@@ -1,6 +1,7 @@
 class_name TargetList
 extends RefCounted
-## The target menu's "more" list (architecture §18.19, Q176), pure: every contact under its group's header, groups in the
+## The target menu's "more" list (architecture §18.19, Q176), pure: every contact under its group's header (a group's
+## `category` is its section, `TargetCategories.sections`), groups in the
 ## first ring's order and empty ones left out, nearest first in each. One entry is highlighted; headers are never. Moves wrap
 ## (`ListWrap`, Q177); the window of `window` lines scrolls to keep the highlight, and its group's header when it is the
 ## group's first entry, in view.

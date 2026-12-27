@@ -61,7 +61,10 @@ static func plot(contacts: RadarContacts, selected_id: int, own_position: Vector
 		_native = NativeLib.instantiate(NATIVE_CLASS)  # the native library is required (M4-T37)
 	var relations := PackedByteArray()
 	for faction: StringName in contacts.faction_names:
-		relations.append(Factions.relation(viewer_faction, faction))
+		var relation: int = Factions.relation(viewer_faction, faction)
+		if relation == Factions.Relation.NEUTRAL and TargetCategories.is_people(faction):
+			relation = TargetCategories.RADAR_NEUTRAL_PEOPLE
+		relations.append(relation)
 	var r: Array = _native.plot(contacts.ids, contacts.positions, contacts.reach, contacts.faction_ix, contacts.marks,
 			contacts.extents, relations, TargetCategories.radar_palette(), own_position, own_basis, selected_id, ident_range_m, known_id)
 	var out := RadarPlot.new()

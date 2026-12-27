@@ -284,17 +284,19 @@ range), own hull bar with a `GOD` tag, and one status line (wave, raiders left, 
 Radar (`RadarModel`): inside 25 km as before; a broadcast contact beyond it (M3-T17) sits on the rim in its true direction
 as the hollow outline of its mark (`Dot.rim`). Navigation targets' waypoint mark and the hold-X bar across the top: §20.5 (M7-T27).
 
-Contact categories (M10-T128). Every contact mark on the HUD shows what it is by its category, the target menu's (§18.19):
-ally, enemy, civilian (a civilian hull or another people's ship), navigation (buoys, the jumpgate, the bays' mouths) or
-unknown (silent, and beyond 5 km, a warship 7.5). The category alone picks the colour, read from `TargetCategories.COLORS` by the radar, the
-target box, the preview's title, the far capitals' marks (§15.9, M8-T08) and a speaker's callsign, so no hull type has a colour
-of its own. On the radar the category also picks the shape (`RadarMarks`): ally a filled circle, enemy a diamond, civilian a
-triangle, navigation a plus, unknown an X; a station (`Targetable.station`, Babylon 5) is a wide rectangle in its relation's
-colour, on the nearest point of its hull, which is drawn round it as it lies ([§15.17](combat/fight-readouts.md)). The selected contact is its shape at 1.4x with a ring; the waypoint's contact gets a square bracket pair in the HUD's
-green. The native plot (`radar_kernel::category`, `shape`) works them out from how the viewer regards each faction and each
-contact's `Targetable.RadarMark`: the core's rows carry a civilian ship's, and `Targetable.radar_marks()` lists the rest (the
-stations, the navigation targets, a civilian capital such as the Asimov, whose row is a big hull's). One multimesh per shape
-draws the plain marks and one the hollow ones, a station's first and an enemy's last.
+Contact categories (M10-T128). Every contact mark on the HUD shows what it is by its category, the target menu's
+(§18.19): ally, enemy, civilian, military (neutral peoples' warships), navigation (buoys, the jumpgate, bay mouths) or
+unknown (silent, and beyond 5 km, a warship 7.5). The category alone picks the color, read from
+`TargetCategories.COLORS` by the radar, the target box, the preview's title, the far capitals' marks (§15.9, M8-T08) and
+a speaker's callsign, so no hull type has a colour of its own. On the radar the category also picks the shape
+(`RadarMarks`): ally a filled circle, enemy a diamond, civilian and military triangles, navigation a plus, unknown an X;
+a station (`Targetable.station`, Babylon 5) is a wide rectangle in its relation's colour, on the nearest point of its
+hull, which is drawn round it as it lies ([§15.17](combat/fight-readouts.md)). The selected contact is its shape at 1.4x
+with a ring; the waypoint's contact gets a square bracket pair in the HUD's green. The native plot
+(`radar_kernel::category`, `shape`) works them out from how the viewer regards each faction and each contact's
+`Targetable.RadarMark`: the core's rows carry a civilian ship's, and `Targetable.radar_marks()` lists the rest (the
+stations, the navigation targets, a civilian capital such as the Asimov, whose row is a big hull's). One multimesh per
+shape draws the plain marks and one the hollow ones, a station's first and an enemy's last.
 `settings.show_hud` toggles it; while it shows, the debug overlay hides its own bracket. While the overlay shows, the wing roster sits below its text (M3-T29).
 
 Console screens (M3-T29, Q29). In the cockpit camera of a ship with `screens` hardpoints the instruments leave the window. `HudSurface` is one surface the HUD draws on: what it lists (`items`) and

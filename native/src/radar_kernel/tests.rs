@@ -2,15 +2,12 @@
 // contacts the plot flags as unidentified, each contact's category and shape, and the mark buffers.
 use super::*;
 
-// A plain ship's mark (`Targetable.RadarMark.SHIP`).
-const MARK_SHIP: u8 = 0;
-
 const POSITIONS: [Vector3; 3] = [
     Vector3::new(0.0, 0.0, -4000.0),
     Vector3::new(0.0, 0.0, -6000.0),
     Vector3::new(0.0, 0.0, -9000.0),
 ];
-// Faction 0 friendly, 1 neutral, 2 hostile.
+// Faction 0 friendly, 1 a neutral of no people, 2 hostile.
 const RELATIONS: [u8; 3] = [FRIENDLY, 1, HOSTILE];
 
 fn plot_with(reach: &[f64], known_id: i64, faction_ix: &[i32], marks: &[u8]) -> Plot {
@@ -55,7 +52,7 @@ fn a_broadcast_or_an_identified_selection_is_known_at_any_range() {
 fn each_contact_takes_its_categorys_shape() {
     assert_eq!(category(false, MARK_SHIP, FRIENDLY), CATEGORY_ALLY);
     assert_eq!(category(false, MARK_SHIP, HOSTILE), CATEGORY_ENEMY);
-    assert_eq!(category(false, MARK_SHIP, 1), CATEGORY_CIVILIAN, "another people's warship is civilian");
+    assert_eq!(category(false, MARK_SHIP, 1), CATEGORY_CIVILIAN, "a neutral of no people");
     assert_eq!(category(false, MARK_CIVILIAN, FRIENDLY), CATEGORY_CIVILIAN, "own people's freighter");
     assert_eq!(category(false, MARK_CIVILIAN, HOSTILE), CATEGORY_ENEMY, "a hostile civilian is an enemy");
     assert_eq!(category(false, MARK_NAVIGATION, HOSTILE), CATEGORY_NAVIGATION, "a gate is a place");
@@ -64,11 +61,23 @@ fn each_contact_takes_its_categorys_shape() {
     assert_eq!(shape(CATEGORY_ALLY, MARK_SHIP), SHAPE_CIRCLE);
     assert_eq!(shape(CATEGORY_ENEMY, MARK_SHIP), SHAPE_DIAMOND);
     assert_eq!(shape(CATEGORY_CIVILIAN, MARK_CIVILIAN), SHAPE_TRIANGLE);
+    assert_eq!(shape(CATEGORY_MILITARY, MARK_SHIP), SHAPE_TRIANGLE, "neither friend nor foe");
     assert_eq!(shape(CATEGORY_NAVIGATION, MARK_NAVIGATION), SHAPE_PLUS);
     assert_eq!(shape(CATEGORY_UNKNOWN, MARK_SHIP), SHAPE_CROSS);
-    for c in [CATEGORY_ALLY, CATEGORY_ENEMY, CATEGORY_CIVILIAN] {
+    for c in [CATEGORY_ALLY, CATEGORY_ENEMY, CATEGORY_CIVILIAN, CATEGORY_MILITARY] {
         assert_eq!(shape(c, MARK_STATION), SHAPE_STATION, "a station is a rectangle in every relation");
     }
+}
+
+// A neutral people's ships are its military unless they are civilians; its stations and buoys are not.
+#[test]
+fn a_neutral_peoples_warship_is_military() {
+    assert_eq!(category(false, MARK_SHIP, RELATION_PEOPLE), CATEGORY_MILITARY);
+    assert_eq!(category(false, MARK_CIVILIAN, RELATION_PEOPLE), CATEGORY_CIVILIAN, "its freighter");
+    assert_eq!(category(false, MARK_STATION, RELATION_PEOPLE), CATEGORY_CIVILIAN, "its station");
+    assert_eq!(category(false, MARK_NAVIGATION, RELATION_PEOPLE), CATEGORY_NAVIGATION);
+    assert_eq!(category(true, MARK_SHIP, RELATION_PEOPLE), CATEGORY_UNKNOWN);
+    assert!(usize::from(CATEGORY_MILITARY) < CATEGORIES, "the palette holds its color");
 }
 
 #[test]

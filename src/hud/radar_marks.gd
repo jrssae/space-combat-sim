@@ -10,7 +10,7 @@ const STATION: int = 0
 const CROSS: int = 1
 ## Navigation: a plus.
 const PLUS: int = 2
-## Civilian: a triangle, point up.
+## Neither friend nor foe (a civilian, or a neutral people's military): a triangle, point up.
 const TRIANGLE: int = 3
 ## Ally: a circle.
 const CIRCLE: int = 4
@@ -44,7 +44,7 @@ static func of_category(category: TargetCategories.Category, station: bool = fal
 	match category:
 		TargetCategories.Category.ENEMIES:
 			return DIAMOND
-		TargetCategories.Category.CIVILIAN:
+		TargetCategories.Category.CIVILIAN, TargetCategories.Category.MILITARY:
 			return TRIANGLE
 	return CIRCLE
 

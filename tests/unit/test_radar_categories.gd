@@ -45,11 +45,13 @@ func test_each_category_has_its_own_shape_and_colour() -> void:
 		_info(5, Factions.NEUTRAL, 3000.0, Targetable.Role.BEACON, 1.0e6),
 		_info(6, Factions.RAIDERS, 9000.0),
 		_info(7, Factions.RAIDERS, 3500.0, Targetable.Role.CIVILIAN),
+		_info(8, &"narn", 3800.0),
 	] as Array[TargetInfo])
 	_assert_mark(dots[1], C.ALLIES, RadarMarks.CIRCLE, "a wingman")
 	_assert_mark(dots[2], C.ENEMIES, RadarMarks.DIAMOND, "a raider")
 	_assert_mark(dots[3], C.CIVILIAN, RadarMarks.TRIANGLE, "an Earth Alliance freighter")
-	_assert_mark(dots[4], C.CIVILIAN, RadarMarks.TRIANGLE, "another people's warship")
+	_assert_mark(dots[4], C.CIVILIAN, RadarMarks.TRIANGLE, "a neutral warship of no people")
+	_assert_mark(dots[8], C.MILITARY, RadarMarks.TRIANGLE, "a neutral people's warship")
 	_assert_mark(dots[5], C.NAVIGATION, RadarMarks.PLUS, "a nav buoy")
 	_assert_mark(dots[6], C.UNKNOWN, RadarMarks.CROSS, "a silent contact at 9 km")
 	_assert_mark(dots[7], C.ENEMIES, RadarMarks.DIAMOND, "a hostile civilian")
@@ -170,7 +172,8 @@ func test_no_hull_type_sets_its_own_colour() -> void:
 
 func test_the_native_plot_paints_from_the_category_palette_only() -> void:
 	# Distinct stand-in colours per category: whatever the faction or mark, a contact's colour is its category's entry.
-	var palette := PackedColorArray([Color(0.1, 0, 0), Color(0.2, 0, 0), Color(0.3, 0, 0), Color(0.4, 0, 0), Color(0.5, 0, 0)])
+	var palette := PackedColorArray([Color(0.1, 0, 0), Color(0.2, 0, 0), Color(0.3, 0, 0), Color(0.4, 0, 0), Color(0.5, 0, 0),
+			Color(0.6, 0, 0)])
 	var native: Object = NativeLib.instantiate(RadarModel.NATIVE_CLASS)
 	var r: Array = native.plot(PackedInt64Array([1, 2, 3, 4, 5]), PackedVector3Array([Vector3(0, 0, -100), Vector3(0, 0, -200),
 			Vector3(0, 0, -300), Vector3(0, 0, -400), Vector3(0, 0, -9000)]), PackedFloat64Array([0, 0, 0, 0, 0]),
@@ -195,8 +198,12 @@ func _menu_colours(info: TargetInfo) -> Array[Color]:
 	var menu := TargetMenu.new()
 	menu.open([info] as Array[TargetInfo], Vector3.ZERO, EA)
 	var c: TargetCategories.Category = TargetCategories.category_of(info, Vector3.ZERO, EA)
-	var out: Array[Color] = [menu.radial.slots()[TargetCategories.ORDER.find(c)]["color"]]
-	menu._open_category(c)
+	var section: int = TargetCategories.section_of(c, info.faction)
+	var out: Array[Color] = []
+	for slot: Dictionary in menu.radial.slots():
+		if slot["payload"] == section:
+			out.append(slot["color"])
+	menu._open_category(section)
 	out.append(menu.radial.slots()[0]["color"])
 	return out
 
@@ -225,7 +232,7 @@ func test_every_hud_colour_of_a_category_comes_from_one_source() -> void:
 		[C.ENEMIES, Factions.RAIDERS, Targetable.Role.SHIP, 8500.0, 1.0e5],
 		[C.ALLIES, EA, Targetable.Role.SHIP, 8500.0, 1.0e5],
 		[C.CIVILIAN, EA, Targetable.Role.CIVILIAN, 8500.0, 1.0e5],
-		[C.CIVILIAN, &"narn", Targetable.Role.SHIP, 8500.0, 1.0e5],
+		[C.MILITARY, &"narn", Targetable.Role.SHIP, 8500.0, 1.0e5],
 		[C.NAVIGATION, Factions.NEUTRAL, Targetable.Role.BEACON, 8500.0, 1.0e6],
 		[C.UNKNOWN, Factions.RAIDERS, Targetable.Role.SHIP, 8500.0, 0.0],
 	]

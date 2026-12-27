@@ -241,7 +241,7 @@ static func _target(input: HudInput, f: HudFrame) -> void:
 	f.target_hull_word_color = hull_color(t.hull_fraction)
 	f.target_healable = clampf(input.target_healable, 0.0, 1.0)
 	f.target_relation = Factions.relation(input.faction, t.faction)
-	f.target_color = TargetCategories.color_for(f.target_relation, t.role)  # its category's: a civilian is not an ally (M7-T56)
+	f.target_color = TargetCategories.color_for(f.target_relation, t.role, t.faction, t.station)  # its category's: a civilian is not an ally (M7-T56)
 	if t.role == Targetable.Role.BEACON:
 		f.target_nav = true
 	if input.target_unknown:

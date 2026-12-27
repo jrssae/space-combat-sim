@@ -108,7 +108,7 @@ a radial menu is open (maintainer, 2026-11-19): `sample_radial` reads the comms 
 notches (`radial_wheel`). The consoles' `pick`/`highlight <n>` take the
 index in page order.
 
-**The target menu.** `TargetMenu` (pure) builds the pages from one candidate list: the six categories with counts, then
+**The target menu.** `TargetMenu` (pure) builds the pages from one candidate list: the sections with counts, then
 the nearest of one and NONE: at most eight slices (Q176), so seven contacts and NONE, or, when the category holds more, the
 nearest six, MORE (last in page order, its second line "N more") and NONE. The launch base heads ALLIES while it is a candidate: the node in
 `TargetCategories.LAUNCH_BASES` (a station; later a carrier) whose `home_id` is the player's home (the scenario's `player.home`,
@@ -118,13 +118,20 @@ point}` and closes. `TargetMenuDirector` (a node under `Main`) reads `TargetingC
 the tree, since a paused marker is not in play, then carries the pick out after it resumes. `Main` calls its `step` only
 while it is open, with `InputAdapter.sample_radial`'s command.
 
+**Sections (M10-T311, Q591, Q597).** Each category is a section, but for MILITARY, which has one per neutral people with an
+identified warship or fighter in contact ("NARN MILITARY", `TargetCategories.sections`), after ALLIES in the faction table's
+order, all in one military color. A people is a listed faction other than `neutral` (`TargetCategories.is_people`); its
+civilian hulls and its stations stay CIVILIAN. Hostile ships are ENEMIES and friends ALLIES. When the sections pass eight,
+the first ring shows the six categories, the military sections there is room for and MORE ("N more", sections), which opens
+the list at the first one left out; back returns to the first ring.
+
 **The "more" list (M10-T163, Q176, Q177).** MORE opens `TargetMenu.list` (`TargetList`, pure) over the category's ring, drawn
 by `TargetListView` (layer 45) in the ring's place (`RadialMenuView.ring_hidden`; the focus pull stays): every candidate
-(`TargetCategories.grouped`: one pass, one native sort a category, at most `LIST_GROUP_MAX` 99 a group) under its group's
+(`TargetCategories.grouped`: one pass, one native sort a section, at most `LIST_GROUP_MAX` 99 a group) under its section's
 header and count, groups in the first ring's order and empty ones left out, the objectives last; each group nearest first by
 range alone (the launch base's pin is the ring's only). A row is name, class (`TargetMenuFacts.class_text`; never for an
 unknown contact; an objective's actor) and range; no hull column, the hull's state is the preview's. The list opens at the
-category's first contact its ring left out. The stick or arrows step a row (held: again after 0.4 s, then every 0.08 s) and,
+section's first contact its ring left out. The stick or arrows step a row (held: again after 0.4 s, then every 0.08 s) and,
 left or right, a group (`ListDriver`; a lean held over from the ring counts only once let go); LB/RB or Page Up/Page Down page
 (the window less two rows); the mouse's travel steps a row every 40 px and the wheel a row a notch; A, Enter or Mouse 1 picks
 and closes (a capital opens its subsystem ring, whose back returns to the list); B, Backspace or Mouse 2 returns to the ring;
