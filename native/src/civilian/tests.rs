@@ -56,6 +56,7 @@ fn view<'a>(rows: &'a Rows, contacts: &'a [i32], fleeing: &'a [bool]) -> View<'a
         fleeing,
         shun: -1,
         hulls: &[],
+        capitals: &[],
         brake_mps2: 0.0,
     }
 }
@@ -364,4 +365,116 @@ fn turrets_cover_a_civilian_hull_within_two_km_of_skin() {
     let mut combat = rows.clone();
     combat.roles = vec![ROLE_COMBAT; 3];
     assert_eq!(turret_kernels::pick(&combat, &find, &mount, &memory, &t, 3, 1.0, &[]), 0, "a neutral warship 2.15 km off is not");
+}
+
+// A capital 400 m long on row `j`: its kind, its body's surface, and how its captain knows it.
+fn make_capital(rows: &mut Rows, j: usize, civilian: bool, guns: bool) -> (i64, Arc<CapitalSpec>) {
+    rows.kinds[j] = KIND_CAPITAL;
+    rows.roles[j] = crate::rows::ROLE_SURFACE;
+    rows.radii[j] = 210.0;
+    let mut packed = vec![0.0; surface::VOLUME_LEN];
+    for (at, value) in [(1, 1.0), (5, 1.0), (9, 1.0), (13, 40.0), (14, 30.0), (15, 200.0)] {
+        packed[at] = value;
+    }
+    let map = Arc::make_mut(rows.surfaces.get_or_insert_default());
+    map.insert(rows.body_ids[j], Arc::new(surface::from_packed(&packed, 0.0)));
+    let gun = BrainMount {
+        at: STILL,
+        aim: STILL,
+        axis: v(0.0, 1.0, 0.0),
+        cos_half: 0.0,
+        dps: 10.0,
+        range_m: 5000.0,
+        kind: 0,
+        role: crate::capital_brain::ROLE_AC,
+        works: guns,
+        dry: false,
+    };
+    (rows.body_ids[j], Arc::new(CapitalSpec { body: rows.body_ids[j], civilian, mounts: vec![gun], ..CapitalSpec::default() }))
+}
+
+#[test]
+fn a_freighter_shelters_close_behind_a_capital_of_its_people_that_can_fight() {
+    // Broadside on to the raider, 6 km off by its middle and among nobody's contacts.
+    let threat = v(0.0, 0.0, -1500.0);
+    let warship = v(6000.0, 0.0, 0.0);
+    let mut rows = rows_of(&[
+        (1, EA, ROLE_CIVILIAN, 80.0, STILL, STILL),
+        (2, EA, ROLE_COMBAT, 210.0, warship, STILL),
+        (3, EA, ROLE_CIVILIAN, 80.0, v(1500.0, 0.0, 0.0), STILL),
+        (5, RAIDERS, ROLE_COMBAT, 10.0, threat, STILL),
+    ]);
+    let known = [make_capital(&mut rows, 1, false, true)];
+    let mut seen = view(&rows, &[2], &[]);
+    seen.hulls = &[1];
+    seen.capitals = &known;
+    assert!(!under_cover(&seen));
+    let flight = flee_from(&seen, v(0.0, 0.0, 1.0), threat).unwrap();
+    assert_eq!((flight.goal, flight.shelter), (1, true), "before the freighter that is nearer");
+    let behind = sub(flight.point, warship);
+    assert!(dot(behind, sub(warship, threat)) > 0.0, "on its far side from the raider");
+    let off = f64::from(length(behind));
+    assert!((off - 210.0 - 240.0).abs() < 1.0, "three of its own radii beyond the ends of the hull: {off}");
+}
+
+#[test]
+fn a_liner_a_wreck_a_disabled_hull_and_one_with_no_guns_left_shelter_nobody() {
+    let threat = v(0.0, 0.0, -1500.0);
+    let away = v(0.0, 0.0, 1.0);
+    for (what, civilian, guns, flag, company) in [
+        ("a liner", true, true, 0, true),
+        ("no gun left", false, false, 0, true),
+        ("a wreck", false, true, FLAG_HULK, false),
+        ("disabled", false, true, FLAG_DISABLED, false),
+    ] {
+        let mut rows = rows_of(&[
+            (1, EA, ROLE_CIVILIAN, 80.0, STILL, STILL),
+            (2, EA, ROLE_COMBAT, 210.0, v(300.0, 0.0, 0.0), STILL),
+            (3, EA, ROLE_COMBAT, 60.0, v(300.0, 0.0, 200.0), STILL),
+            (5, RAIDERS, ROLE_COMBAT, 10.0, threat, STILL),
+        ]);
+        let known = [make_capital(&mut rows, 1, civilian, guns)];
+        make_capital(&mut rows, 2, false, true);
+        rows.rigid[2] = false; // a drum of the first
+        let map = Arc::make_mut(rows.surfaces.as_mut().unwrap());
+        Arc::make_mut(map.get_mut(&3).unwrap()).named_by = 2;
+        rows.mark_carried(|body| (body == 2).then_some(1));
+        rows.flags[1] |= flag;
+        let mut seen = view(&rows, &[1], &[]);
+        seen.hulls = &[1, 2];
+        seen.capitals = &known;
+        assert!(!under_cover(&seen), "{what}: beside it a civilian is under no guns");
+        assert_eq!(nearest_station(&seen, STATION_SIGHT_M), None, "{what}: no station, nor is its drum");
+        assert_eq!(nearest_kin(&seen), if company { 1 } else { -1 }, "{what}");
+        let flight = flee_from(&seen, away, threat);
+        assert_eq!(flight.map(|f| f.shelter), company.then_some(false), "{what}");
+        if let Some(f) = flight {
+            assert!(f64::from(length(sub(f.velocity, scale(away, 130.0)))) < 0.01, "{what}: beside it, on away from the raider");
+        }
+    }
+}
+
+#[test]
+fn a_station_and_its_drum_shelter_until_it_is_a_wreck() {
+    let mut rows = rows_of(&[
+        (1, EA, ROLE_CIVILIAN, 80.0, STILL, STILL),
+        (2, EA, ROLE_COMBAT, 210.0, v(3000.0, 0.0, 0.0), STILL),
+        (3, EA, ROLE_COMBAT, 210.0, v(600.0, 0.0, 0.0), STILL),
+    ]);
+    for j in [1, 2] {
+        make_capital(&mut rows, j, false, true);
+        rows.kinds[j] = 6;
+        rows.rigid[j] = false;
+    }
+    let map = Arc::make_mut(rows.surfaces.as_mut().unwrap());
+    Arc::make_mut(map.get_mut(&3).unwrap()).named_by = 2;
+    rows.mark_carried(|body| (body == 2).then_some(1));
+    let mut seen = view(&rows, &[], &[]);
+    seen.hulls = &[1, 2];
+    assert_eq!(nearest_station(&seen, STATION_SIGHT_M).map(|(j, _)| j), Some(2), "its drum is the nearer");
+    assert!(under_cover(&seen));
+    rows.flags[1] |= FLAG_HULK;
+    let mut seen = view(&rows, &[], &[]);
+    seen.hulls = &[1, 2];
+    assert!(!under_cover(&seen), "a wrecked one has no guns");
 }

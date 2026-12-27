@@ -229,6 +229,7 @@ impl Tick<'_> {
             fleeing: self.fleeing,
             shun: -1,
             hulls: self.hulls,
+            capitals: self.capitals,
             brake_mps2,
         }
     }

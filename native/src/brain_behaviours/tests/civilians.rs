@@ -312,6 +312,7 @@ fn an_attacked_civilian_runs_round_to_the_far_side_of_a_station_of_its_people() 
         fleeing: &[],
         shun: -1,
         hulls: &bench.field.surface_rows,
+        capitals: &[],
         brake_mps2: 0.0,
     };
     let point = civilian::station_point(&civilian_seen, 0, bench.rows.positions[2]);
@@ -402,6 +403,7 @@ fn panic_sends_a_civilian_to_a_station_of_its_people_away_from_the_alarm() {
         fleeing: &[],
         shun: -1,
         hulls: &hulls,
+        capitals: &[],
         brake_mps2: 0.0,
     };
     let flight = civilian::flee_alarm(&seen, 2);
@@ -533,4 +535,17 @@ fn a_civilian_that_fled_within_a_stations_alert_waits_for_its_all_clear() {
     let mut brain = attacked_brain();
     civilian_think(&mut bench, &mut brain, 1.0);
     assert_ne!(brain.current_kind(), i32::from(KIND_RETREAT), "nothing near and never fled: on its route");
+}
+
+#[test]
+fn a_civilian_beside_a_liner_of_its_people_runs_from_a_raider() {
+    // The hull it lies 300 m off is a capital, not a station: it does not wait there as in a docking lane.
+    let at = Vector3::new(0.0, 300.0, 0.0);
+    let mut bench = attacked_bench(at, at + Vector3::new(0.0, 1500.0, 0.0));
+    bench.rows.kinds[0] = 1;
+    bench.rows.rigid[0] = true;
+    let mut brain = attacked_brain();
+    civilian_think(&mut bench, &mut brain, 1.0);
+    assert_eq!(brain.current_kind(), i32::from(KIND_RETREAT));
+    assert_ne!(brain.describe().state, "shelter");
 }

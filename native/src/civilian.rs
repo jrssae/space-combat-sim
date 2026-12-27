@@ -5,7 +5,11 @@
 //! guard in test_sim_core reads this file): plain rows and numbers in, plain numbers out.
 use godot::builtin::Vector3;
 
-use crate::rows::Rows;
+use std::sync::Arc;
+
+use crate::capital_brain::{BrainMount, CapitalSpec};
+use crate::rows::{FLAG_DISABLED, FLAG_HULK, Rows};
+use crate::station_target::is_station;
 use crate::surface;
 use crate::v3::{add, dist_sq, dot, length, maxf, minf, normalized, scale, sub};
 
@@ -13,7 +17,8 @@ use crate::v3::{add, dist_sq, dot, length, maxf, minf, normalized, scale, sub};
 pub const PANIC_RANGE_M: f64 = 5000.0;
 /// How long a civilian keeps running after it last heard an alarm.
 pub const PANIC_HOLD_S: f64 = 20.0;
-/// The shelter's standoff behind a warship (Q25): a few hull lengths of the larger of the two, at least `STANDOFF_MIN_M`.
+/// The shelter's standoff behind a warship (Q25): a few hull lengths of the larger of the two, at least `STANDOFF_MIN_M`; behind a
+/// capital a few of the civilian's own beyond the room the capital turns in.
 pub const STANDOFF_RADII: f64 = 3.0;
 pub const STANDOFF_MIN_M: f64 = 150.0;
 /// The gap a fleeing group keeps between hulls, beyond their radii.
@@ -32,6 +37,9 @@ pub const STATION_STANDOFF_M: f64 = 1500.0;
 pub const PASS_CLEAR_M: f64 = 800.0;
 /// The share of the threat's range the way must come within to count as closing on it.
 pub const PASS_CLOSING: f64 = 0.8;
+
+/// `BodyKind`'s capitals.
+const KIND_CAPITAL: u8 = 1;
 
 /// Where a civilian runs this think: the velocity it seeks, the row it runs to (-1: none, straight away from the threat),
 /// whether that row is a warship or a station it shelters behind, and the point it makes for there.
@@ -54,9 +62,11 @@ pub struct View<'a> {
     pub fleeing: &'a [bool],
     /// A row never run to though it is of the own people (M7-T29: the friend whose fire it flees); -1 for none.
     pub shun: i32,
-    /// The big hulls' rows (the station's frame and drum), wherever they are: a station of its people or a neutral port
-    /// shelters it (M7-T55).
+    /// The big hulls' rows (the stations' frames and drums, the capitals and their pieces), wherever they are: a station of its
+    /// people, a neutral port or an armed warship of its people shelters it.
     pub hulls: &'a [u32],
+    /// The capitals as their brains know them, by body, sorted: who is a warship with guns, who a liner.
+    pub capitals: &'a [(i64, Arc<CapitalSpec>)],
     /// How hard the ship can brake without turning (its retro), so it slows into a shelter in time; 0 for no limit.
     pub brake_mps2: f64,
 }
@@ -75,6 +85,21 @@ impl View<'_> {
             && !rows.is_static[j]
             && rows.body_ids[j] != rows.body_ids[self.own_row]
             && rows.faction_ix[j] == rows.faction_ix[self.own_row]
+            && !dead(rows, j)
+    }
+
+    // Row `j` is a capital that can fight.
+    fn is_warship(&self, j: usize) -> bool {
+        let found = self.capitals.binary_search_by_key(&self.rows.body_ids[j], |c| c.0);
+        found.is_ok_and(|k| {
+            let spec = &self.capitals[k].1;
+            !spec.civilian && spec.mounts.iter().any(BrainMount::fights)
+        })
+    }
+
+    // Row `j`, a ship of its people, is no shelter but company: a civilian, a liner, a capital with no gun left.
+    fn is_company(&self, j: usize) -> bool {
+        self.rows.is_civilian(j) || self.rows.kinds[j] == KIND_CAPITAL && !self.is_warship(j)
     }
 
     // The contacts as rows.
@@ -86,9 +111,21 @@ impl View<'_> {
     }
 }
 
+// A wreck, or a hull with nobody in command of it.
+fn dead(rows: &Rows, j: usize) -> bool {
+    rows.flags[j] & (FLAG_HULK | FLAG_DISABLED) != 0 || rows.hull_fraction[j] == 0.0
+}
+
+/// Whether row `j` is a station's hull or one of its turning sections, and it stands.
+pub fn of_station(rows: &Rows, j: usize) -> bool {
+    let whole = rows.mover(j);
+    is_station(rows, whole) && !dead(rows, whole)
+}
+
 /// The nearest ship of the civilian's own people among its contacts, of any kind (Q24), or a station of its people or a
-/// neutral port within `STATION_SIGHT_M` of its skin (M7-T55: Babylon 5 for any civilian); -1 for none. The station is a
-/// shelter before any fellow civilian; against a warship the nearer wins, the station by its skin, a ship by its centre.
+/// neutral port within `STATION_SIGHT_M` of its skin (M7-T55: Babylon 5 for any civilian), or an armed warship as near; -1 for
+/// none. A station or a warship is a shelter before any fellow civilian; else the nearer wins, a big hull by its skin, a ship by
+/// its centre.
 pub fn nearest_kin(v: &View) -> i32 {
     nearest_kin_from(v, None)
 }
@@ -108,11 +145,13 @@ pub fn nearest_kin_from(v: &View, threat_at: Option<Vector3>) -> i32 {
             best = j as i32;
         }
     }
-    if let Some((j, d)) = nearest_station(v, STATION_SIGHT_M)
-        && (best < 0 || v.rows.is_civilian(best as usize) || d * d < f64::from(best_sq))
-        && !threat_at.is_some_and(|t| beyond(at, v.rows.positions[j], t))
-    {
-        best = j as i32;
+    for (j, d) in [nearest_station(v, STATION_SIGHT_M), nearest_warship(v, STATION_SIGHT_M)].into_iter().flatten() {
+        if (best < 0 || v.is_company(best as usize) || d * d < f64::from(best_sq))
+            && !threat_at.is_some_and(|t| beyond(at, v.rows.positions[j], t))
+        {
+            best = j as i32;
+            best_sq = (d * d) as f32;
+        }
     }
     best
 }
@@ -137,15 +176,23 @@ fn beyond(at: Vector3, goal: Vector3, threat: Vector3) -> bool {
 /// people's, or a neutral port (Babylon 5 shelters every civilian, M7-T55).
 pub fn nearest_station(v: &View, within: f64) -> Option<(usize, f64)> {
     let rows = v.rows;
-    let at = rows.positions[v.own_row];
     let own = rows.faction_ix[v.own_row];
+    nearest_hull(v, within, |j| (rows.faction_ix[j] == own || rows.surface(j).is_some_and(|s| s.port)) && of_station(rows, j))
+}
+
+// The armed warship of the civilian's people nearest its skin within `within` m, and how far that skin is.
+fn nearest_warship(v: &View, within: f64) -> Option<(usize, f64)> {
+    nearest_hull(v, within, |j| v.kin(j) && v.is_warship(j))
+}
+
+// The nearest of the big hulls that `serves`, by its skin.
+fn nearest_hull(v: &View, within: f64, serves: impl Fn(usize) -> bool) -> Option<(usize, f64)> {
+    let rows = v.rows;
+    let at = rows.positions[v.own_row];
     let mut best: Option<(usize, f64)> = None;
     for &r in v.hulls {
         let j = r as usize;
-        if j >= rows.ids.len() || j == v.own_row {
-            continue;
-        }
-        if rows.faction_ix[j] != own && !rows.surface(j).is_some_and(|s| s.port) {
+        if j >= rows.ids.len() || j == v.own_row || !serves(j) {
             continue;
         }
         // A bound first: the skin is never nearer than the centre less the hull's radius.
@@ -223,6 +270,12 @@ pub fn standoff_m(own_radius: f64, warship_radius: f64) -> f64 {
     maxf(STANDOFF_RADII * maxf(own_radius, warship_radius), STANDOFF_MIN_M)
 }
 
+// How far from the middle of the warship on row `j` the civilian shelters: behind a capital clear of the circle its ends turn in.
+fn behind_m(v: &View, j: usize) -> f64 {
+    let radius = v.rows.radii[j];
+    if v.rows.kinds[j] == KIND_CAPITAL { radius + standoff_m(v.radius, 0.0) } else { standoff_m(v.radius, radius) }
+}
+
 /// The centre and mean velocity of the same people's other fleeing civilians among the contacts, and how many there are.
 pub fn fleeing_group(v: &View) -> (Vector3, Vector3, usize) {
     let mut centre = Vector3::ZERO;
@@ -275,12 +328,12 @@ pub fn flee_from(v: &View, away: Vector3, threat_at: Vector3) -> Option<Flight> 
     if goal >= 0 {
         let g = goal as usize;
         point = rows.positions[g];
-        if rows.surface(g).is_some() {
+        if of_station(rows, g) {
             // A station that shelters it: round to its far side from the threat, under its guns (M7-T55).
             shelter = true;
             point = station_point(v, g, threat_at);
             velocity = add(rows.velocities[g], arrive(sub(point, at), 0.0, speed, v.brake_mps2));
-        } else if rows.is_civilian(g) {
+        } else if v.is_company(g) {
             // Run to it, swinging away from the threat when it lies on the threat's side; together, run on away.
             let to = sub(rows.positions[g], at);
             let gap = v.radius + rows.radii[g] + GROUP_GAP_M;
@@ -293,7 +346,7 @@ pub fn flee_from(v: &View, away: Vector3, threat_at: Vector3) -> Option<Flight> 
             }
         } else {
             shelter = true;
-            point = shelter_point(rows.positions[g], threat_at, standoff_m(v.radius, rows.radii[g]));
+            point = shelter_point(rows.positions[g], threat_at, behind_m(v, g));
             velocity = add(rows.velocities[g], arrive(sub(point, at), 0.0, speed, v.brake_mps2));
         }
     }

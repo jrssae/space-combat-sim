@@ -325,7 +325,7 @@ impl RetreatState {
         };
         let station_run = flight
             .as_ref()
-            .is_some_and(|f| f.shelter && usize::try_from(f.goal).is_ok_and(|g| tick.rows.surface(g).is_some()));
+            .is_some_and(|f| f.shelter && usize::try_from(f.goal).is_ok_and(|g| civilian::of_station(tick.rows, g)));
         if station_run && !self.station_run {
             self.ran_from_outside = !civilian::under_cover(&tick.civilian_view(0.0, self.speed_mps, 0.0));
         } else if !station_run {
@@ -356,8 +356,9 @@ impl RetreatState {
         if let Ok(g) = usize::try_from(flight.goal) {
             self.goal_id = tick.rows.ids[g];
             self.shelter = flight.shelter;
-            // A station's far side is reached round its hull, never through it.
-            if tick.rows.surface(g).is_some()
+            // A big hull's far side is reached round it, never through it.
+            if flight.shelter
+                && tick.rows.surface(g).is_some()
                 && let Some(round) = detour(tick, ship, flight.point, self.speed_mps)
             {
                 velocity = round;
