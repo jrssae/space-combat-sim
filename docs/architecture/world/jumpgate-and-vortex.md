@@ -264,9 +264,8 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   - *Room round a hull* (`HullRoom`): a big ship that is told what to fly (by the gate, a fleet on its way to its places, one that passes, a liner) looks 60 s ahead over
     the civilians, the player, and other big ships within 7 km. It slows down for one ahead, slides off one alongside, and begins no turn that would sweep its bow or
     stern through one. Civilians it would meet are told to fly out of its way and wait (`StandAside`, the control `clear way` in `atc`), but for those a gate or the
-    station flies already and those with an enemy near. A wreck makes no room (`FleetGroup.is_in_the_way`): it slides past one ahead, across the
-    wreck's keel, and off one that bars its turn. A gathering fleet's own ships are left out (their ways are planned together), and a warship in a fight
-    flies by its brain and is not held by this.
+    station flies already and those with an enemy near. A wreck makes no room: it slides past one, across the wreck's keel. A gathering
+    fleet's own ships are left out (their ways are planned together), and so is a warship in a fight, which flies by its brain.
   - *The player* joins the line when the jump starts. The prompt line reads `GATE: HOLD, 2 AHEAD`, `GATE: HOLD, YOU ARE NEXT`, then
     `GATE: CLEARED TO JUMP`; from then on nobody overtakes it, and its way has no time limit (the jump has its own). It can give up while it
     waits; the skip is offered once it is cleared, not past the others. Nobody is cleared until it has come back out.
