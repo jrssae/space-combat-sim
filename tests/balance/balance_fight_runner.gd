@@ -18,6 +18,8 @@ const CHASE_S: float = 300.0
 const TRACK_S: float = 30.0
 const VITAL: Array[StringName] = [&"bridge", &"reactor", &"fuel", &"magazine"]
 const SIDES: Array[String] = ["a", "b"]
+const STATION_SIDES: Array[String] = ["ahead", "abeam", "astern"]
+const GUARD_M: float = 2000.0
 
 var opts: Dictionary = {"only": "", "seeds": "", "out": "", "limit": "0", "table": "", "debug": "0"}
 var main: Main
@@ -234,8 +236,11 @@ func _place_at_post(spawner: FleetSpawner, gap: float, seed_value: int, varied: 
 	_add(spawner, 1, at + toward * off, (-toward).rotated(Vector3.UP, -deg_to_rad(varied.z)), false, varied.z)
 
 
-# Side b alone, `range_m` off the hull of Babylon 5 on the side asked for, its bow at it; the seed moves it aside.
+# Side b `range_m` off the hull of Babylon 5 on the side asked for (`varied`: each seed's own), its bow at it; the seed moves it aside.
+# Warships of the station's own side stand between the two, `GUARD_M` off its hull, their bows at the enemy.
 func _place_at_station(spawner: FleetSpawner, side: String, range_m: float, seed_value: int) -> void:
+	if side == "varied":
+		side = STATION_SIDES[(seed_value - 1) % STATION_SIDES.size()]
 	var half: Vector3 = station.half_extent
 	var aside: float = 400.0 * (seed_value - 3)
 	var spot: Vector3 = {"ahead": Vector3(aside, 0.0, -half.z - range_m), "abeam": Vector3(half.x + range_m, 0.0, aside * 4.0),
@@ -247,6 +252,10 @@ func _place_at_station(spawner: FleetSpawner, side: String, range_m: float, seed
 	main.ship.reset_to(Transform3D(Basis.IDENTITY, station.to_world(Vector3(-half.x - ASIDE_M, 0.0, 0.0), StationHardpoints.FRAME)))
 	var forward: Vector3 = station.global_basis.z if side == "over" else middle - at
 	_add(spawner, 1, at, forward, false)
+	if not (row["a"] as Dictionary).get("capitals", []).is_empty():
+		var out: Vector3 = {"ahead": Vector3(0.0, 0.0, -half.z - GUARD_M), "abeam": Vector3(half.x + GUARD_M, 0.0, 0.0),
+				"astern": Vector3(0.0, 0.0, half.z + GUARD_M), "over": Vector3(0.0, half.y + GUARD_M, 0.0)}[side]
+		_add(spawner, 0, station.to_world(out, StationHardpoints.FRAME), at - middle, false)
 
 
 func _add(spawner: FleetSpawner, side: int, at: Vector3, forward: Vector3, closing: bool, yaw_deg: float = 0.0) -> void:
@@ -382,11 +391,13 @@ static func _vital(cap: CapitalShip) -> Dictionary:
 
 
 func _stands(side: int) -> bool:
-	if side == 0 and _is_at_station():
-		return not station.damage.is_disabled and not station.damage.is_destroyed
+	if side == 0 and _is_at_station() and not station.damage.is_disabled and not station.damage.is_destroyed:
+		return true
 	var own: Array[Dictionary] = caps.filter(func(d: Dictionary) -> bool: return d["side"] == side)
 	if not own.is_empty() and not bool((row.get(SIDES[side], {}) as Dictionary).get("wings_decide", false)):
 		return own.filter(_fights).size() > 0
+	if side == 0 and _is_at_station():
+		return false
 	var left: int = _fighters(side).size()
 	var all: int = small[SIDES[side]]["at_start"]
 	if 2 * left <= all:
