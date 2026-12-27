@@ -126,6 +126,9 @@ pub const IN_LINE_M: f32 = 25.0;
 pub const IN_LINE_MPS: f32 = 10.0;
 pub const LINE_GAP_M: f32 = 60.0;
 pub const LINE_SHARE: f32 = 0.8;
+/// Out of the lanes it closes on no other craft within this, m, faster than it can shed before the two are this far apart, m.
+pub const APART_SIGHT_M: f32 = 120.0;
+pub const APART_M: f32 = 20.0;
 
 /// The carrier this tick, World frame: its origin, axes, velocity and spin.
 #[derive(Clone, Copy)]
@@ -506,7 +509,31 @@ pub fn keep_off(row: &Row, carrier: &Carrier, p: Vector3, v: Vector3, wanted: Ve
         (false, true) => (ROOM_M, AHEAD_S),
         (false, false) => (PAD_ROOM_M, AHEAD_S),
     };
+    let wanted = if lane || !carrier.swinging { wanted } else { slowed_apart(row, carrier, p, wanted, others) };
     add(wanted, sidestep(p, v, others, room_m, ahead_s))
+}
+
+// `wanted`, the velocity `row` asks its fighter at `p` (World) to hold, slowed on its way for each of the `others` (place, velocity) it would
+// close on faster than its side thrust can shed. It never leaves that way for them: its own carrier may lie beside it.
+fn slowed_apart(row: &Row, carrier: &Carrier, p: Vector3, wanted: Vector3, others: &[(Vector3, Vector3)]) -> Vector3 {
+    let round = if carrier.swinging { Vector3::ZERO } else { cross(carrier.spin, sub(p, carrier.position)) };
+    let frame = add(carrier.velocity, round);
+    let own = sub(wanted, frame);
+    let mut share = 1.0_f32;
+    for &(q, w) in others {
+        let r = sub(q, p);
+        let far = length(r);
+        if row.side_mps2 <= 0.0 || !(1.0..APART_SIGHT_M).contains(&far) {
+            continue;
+        }
+        let to = scale(r, 1.0 / far);
+        let closes = dot(own, to);
+        if closes > 0.0 {
+            let most = (2.0 * LINE_SHARE * row.side_mps2 * (far - APART_M).max(0.0)).sqrt();
+            share = share.min(((most + dot(sub(w, frame), to)) / closes).clamp(0.0, 1.0));
+        }
+    }
+    if share < 1.0 { add(frame, scale(own, share)) } else { wanted }
 }
 
 /// One tick of one row. `position` and `velocity` are the fighter's (World); `brake_mps2` is what it can brake with;

@@ -600,6 +600,26 @@ fn a_fighter_flying_home_keeps_its_place_behind_the_one_ahead() {
 }
 
 #[test]
+fn a_fighter_out_of_the_lanes_slows_for_one_it_closes_on_and_keeps_its_way() {
+    let carrier = Carrier { velocity: v(0.0, 0.0, -50.0), swinging: true, ..still() };
+    let row = Row { hold: Some(v(0.0, 0.0, -900.0)), side_mps2: 15.0, ..Row::bay(PHASE_RETURN, v(0.0, 0.0, -300.0), Basis::IDENTITY, v(0.0, 0.0, -1.0), 100.0, 50.0, 0.0, Vector3::ZERO) };
+    let (at, wanted) = (v(-800.0, 0.0, -900.0), v(60.0, 0.0, -50.0));
+    let own = |r: Vector3, w: Vector3| sub(slowed_apart(&row, &carrier, at, wanted, &[(add(at, r), add(carrier.velocity, w))]), carrier.velocity);
+    for (r, w, mps, why) in [
+        (v(60.0, 0.0, 0.0), Vector3::ZERO, (2.0 * LINE_SHARE * 15.0 * 40.0).sqrt(), "as fast as it can shed"),
+        (v(60.0, 0.0, 0.0), v(-20.0, 0.0, 0.0), (2.0 * LINE_SHARE * 15.0 * 40.0).sqrt() - 20.0, "slower for one that comes at it"),
+        (v(APART_M, 0.0, 0.0), Vector3::ZERO, 0.0, "no nearer than this"),
+        (v(60.0, 0.0, 0.0), v(60.0, 0.0, 0.0), 60.0, "one that flies ahead as fast"),
+        (v(0.0, 40.0, 0.0), Vector3::ZERO, 60.0, "one beside it"),
+        (v(-30.0, 0.0, 0.0), v(60.0, 0.0, 0.0), 60.0, "one behind it"),
+        (v(130.0, 0.0, 0.0), Vector3::ZERO, 60.0, "one far off"),
+    ] {
+        let out = own(r, w);
+        assert!((out.x - mps).abs() < 1e-3 && out.y == 0.0 && out.z.abs() < 1e-3, "{why}: {out:?}, not {mps}");
+    }
+}
+
+#[test]
 #[ignore = "a timing"]
 fn the_line_cost() {
     let row = Row { hold: Some(v(0.0, 0.0, -900.0)), side_mps2: 15.0, ..top_row(PHASE_RETURN) };

@@ -95,7 +95,7 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   merely near stops nobody. One that comes before a craft already out of the mouth ends its run out: its pilot has it at once and flies it clear.
   The player's wings read "holding, lane blocked", an ally's captain answers `launch_hold`; a scramble leaves such a pad's fighter for its turn.
   - Coming home, a craft whose straight way in is met is not cleared, or breaks off without losing its turn, and asks again. On the way it keeps off
-    hulls and wrecks by the pilots' own way out (`way_out.rs`, `Wish::alone`), and off its own carrier when it is too fast to stop short of where it is
+    hulls and wrecks by the pilots' own way out (`way_out.rs`, `Wish::alone`), one that leads into no other craft, and off its own carrier when it is too fast to stop short of where it is
     bound (`Wish::home`) and the carrier does not swing about: the rows take it out of that sweep. One on a bay's lane pushes on every axis with its nose held.
   - Cost: a launch asked about beside ten warships about 15 us, only while one waits or leaves (ten looks a second).
 - **Launch and recovery rows** (`dock_kernels.rs`, native, per tick for every craft under a dock). A bay row runs out along the
@@ -108,7 +108,8 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   (`begin_lower`). Rows depend on themselves alone, but for the `sidestep` round the
   carrier's other craft and the **line** (`in_line`): a craft flying home behind another that goes its way, within 25 m of its own way, closes on the
   place 60 m behind it only as fast as it can still shed, and steps aside from the rest. In 2000 modeled recalls of an Omega's 32 through hard
-  turns (`tests::recall`) 4.4 % saw two craft touch instead of 8.7 %, all home as soon (375 s); 0.3 us a craft a tick. A hangar's rows run `step_bodies` on the main thread: they read the carrier
+  turns (`tests::recall`) 4.4 % saw two craft touch instead of 8.7 %, all home as soon (375 s); 0.3 us a craft a tick. While the carrier swings, a craft out of
+  the lanes also closes on no other faster than it can shed (`slowed_apart`); at all times that jammed the wing (520 s). A hangar's rows run `step_bodies` on the main thread: they read the carrier
   and each craft flying home from the physics server and place every other craft's body themselves (transform, velocity, the
   carrier's spin); GDScript hears the events and steers the craft flying home. 1 and 6 threads are identical.
 - **A carrier under way** (`HangarMotion`). A craft coming home is told what the carrier's mains add in a second (`lead`), else it would trail

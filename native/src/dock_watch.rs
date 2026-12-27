@@ -51,6 +51,10 @@ fn other_hulls(rows: &Rows, own: i64) -> Vec<i32> {
     (0..rows.roles.len()).filter(|&j| rows.surface(j).is_some() && !rows.is_part_of(j, own)).map(|j| j as i32).collect()
 }
 
+fn small_craft(rows: &Rows) -> Vec<i32> {
+    (0..rows.roles.len()).filter(|&j| rows.rigid[j] && rows.surface(j).is_none()).map(|j| j as i32).collect()
+}
+
 #[godot_api(secondary)]
 impl ScsDockRows {
     /// What the craft `key` can do (`PilotWire.native_capability`) and its radius, m: it is steered off big hulls on its way home.
@@ -117,7 +121,7 @@ impl ScsDockRows {
             let swinging = self.swinging;
             let anyone = self.lookouts.iter().any(|l| now_s >= l.next_s);
             let about = if anyone { ahead::hulls_about(rows, &wrecks, own, c.position) } else { Vec::new() };
-            let (all, others) = (big_hulls(rows), other_hulls(rows, own));
+            let (all, others, craft) = (big_hulls(rows), other_hulls(rows, own), small_craft(rows));
             for i in 0..self.rows.len() {
                 let (row, look) = (&mut self.rows[i], &mut self.lookouts[i]);
                 let looks = now_s >= look.next_s;
@@ -155,7 +159,10 @@ impl ScsDockRows {
                 if in_lane && row.bay {
                     lined.push(self.keys[i]);
                 }
-                if let Some(v) = look.out.steer(&Around::hulls(rows, if in_lane || swinging { &others } else { &all }, &[&wrecks]), &body, &look.ship, &wish) {
+                let own_row = rows.body_ids.iter().position(|&id| id == self.keys[i]).unwrap_or(usize::MAX);
+                let hulls = if in_lane || swinging { &others } else { &all };
+                let around = Around { rows, own_row, hulls, craft: &craft, others: &[&wrecks], exempt_id: 0 };
+                if let Some(v) = look.out.steer(&around, &body, &look.ship, &wish) {
                     out_v[k] = v;
                 }
             }
