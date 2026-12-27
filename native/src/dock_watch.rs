@@ -1,7 +1,8 @@
 //! What a carrier's docking rows see round them: the big hulls of the core's rows and the pieces of wrecks. A launch asks whether its
 //! way out is clear (`way_is_clear`), and every tick (`watch`) the launches under way hear of what comes across their lanes, the fighters
 //! coming home are steered off what they would fly into, and those whose lane in is met are named. The maths is
-//! `dock_kernels::ahead` and the pilots' own way out. Every speed here is the World frame's own, the bodies' and so the pieces' too.
+//! `dock_kernels::ahead` and the pilots' own way out. Every speed here is the World frame's own, the bodies'; what stands still moves
+//! at the World's rest there (`frame_rest`).
 use godot::classes::PhysicsServer3D;
 use godot::prelude::*;
 
@@ -73,8 +74,10 @@ impl ScsDockRows {
         let Some(core) = host.core.as_ref() else {
             return true;
         };
-        let (core, wrecks) = (core.bind(), host.wreckage.rows(Vector3::ZERO));
-        let hulls = ahead::hulls_about(&core.rows, &wrecks, own, c.position);
+        let core = core.bind();
+        let rest = core.frame_rest().velocity;
+        let wrecks = host.wreckage.rows(rest);
+        let hulls = ahead::hulls_about(&core.rows, &wrecks, own, c.position, rest);
         !ahead::met_out(&self.rows[i], &c, c.position, radius, &hulls)
     }
 
@@ -89,8 +92,10 @@ impl ScsDockRows {
         let Some(core) = host.core.as_ref() else {
             return true;
         };
-        let (core, wrecks) = (core.bind(), host.wreckage.rows(Vector3::ZERO));
-        !ahead::met_straight(at, velocity, far_s, radius, &ahead::hulls_about(&core.rows, &wrecks, own, at))
+        let core = core.bind();
+        let rest = core.frame_rest().velocity;
+        let wrecks = host.wreckage.rows(rest);
+        !ahead::met_straight(at, velocity, far_s, radius, &ahead::hulls_about(&core.rows, &wrecks, own, at, rest))
     }
 
     /// One tick's look round for the carrier `carrier` (body id `own`). A launch under way whose lane is met is held back or let go by its
@@ -111,11 +116,13 @@ impl ScsDockRows {
             && let host = host.bind()
             && let Some(core) = host.core.as_ref()
         {
-            let (core, wrecks) = (core.bind(), host.wreckage.rows(Vector3::ZERO));
+            let core = core.bind();
+            let rest = core.frame_rest().velocity;
+            let wrecks = host.wreckage.rows(rest);
             let rows = &core.rows;
             let swinging = self.swinging;
             let anyone = self.lookouts.iter().any(|l| now_s >= l.next_s);
-            let about = if anyone { ahead::hulls_about(rows, &wrecks, own, c.position) } else { Vec::new() };
+            let about = if anyone { ahead::hulls_about(rows, &wrecks, own, c.position, rest) } else { Vec::new() };
             let (all, others) = (big_hulls(rows), other_hulls(rows, own));
             for i in 0..self.rows.len() {
                 let (row, look) = (&mut self.rows[i], &mut self.lookouts[i]);
@@ -154,7 +161,7 @@ impl ScsDockRows {
                 if in_lane && row.bay {
                     lined.push(self.keys[i]);
                 }
-                if let Some(v) = look.out.steer(&Around::hulls(rows, if in_lane || swinging { &others } else { &all }, &[&wrecks]), &body, &look.ship, &wish) {
+                if let Some(v) = look.out.steer(&Around::hulls(rows, if in_lane || swinging { &others } else { &all }, &[&wrecks], rest), &body, &look.ship, &wish) {
                     out_v[k] = v;
                 }
             }

@@ -86,12 +86,15 @@ pub struct Around<'a> {
     pub craft: &'a [i32],
     pub others: &'a [&'a Rows],
     pub exempt_id: i64,
+    /// How fast the World's rest moves in the frame of the ship's speed (`Rows::moves_in_world`): zero for a pilot, who reads every speed
+    /// against it. The speeds in `others` are against it always.
+    pub rest: Vector3,
 }
 
 impl<'a> Around<'a> {
     /// The big hulls among `hulls` of `rows` and the pieces of `wrecks`, for one whose way past small craft is somebody else's to find.
-    pub fn hulls(rows: &'a Rows, hulls: &'a [i32], wrecks: &'a [&'a Rows]) -> Around<'a> {
-        Around { rows, own_row: usize::MAX, hulls, craft: &[], others: wrecks, exempt_id: 0 }
+    pub fn hulls(rows: &'a Rows, hulls: &'a [i32], wrecks: &'a [&'a Rows], rest: Vector3) -> Around<'a> {
+        Around { rows, own_row: usize::MAX, hulls, craft: &[], others: wrecks, exempt_id: 0, rest }
     }
 }
 
@@ -168,10 +171,10 @@ impl WayOut {
 
     /// The velocity that takes the ship out of the way of the hulls `around` it, or none while `wish` is clear of them.
     pub fn steer(&mut self, around: &Around, p: &Body, ship: &Ship, wish: &Wish) -> Option<Vector3> {
-        let &Around { rows, own_row, hulls, craft, others, exempt_id } = around;
+        let &Around { rows, own_row, hulls, craft, others, exempt_id, rest } = around;
         let far_s = ahead_s(&ship.capability);
-        let near = |rows: &Rows, j: usize| {
-            let closing = f64::from(length(sub(p.velocity, rows.moves_at(j))));
+        let near = |rows: &Rows, j: usize, moves: Vector3| {
+            let closing = f64::from(length(sub(p.velocity, moves)));
             if closing < MATCHED_MPS && f64::from(length(rows.angular[j])) < TURNING {
                 return false;
             }
@@ -179,13 +182,13 @@ impl WayOut {
             f64::from(length(sub(rows.positions[j], p.position))) - rows.radii[j] < closing * far_s + push + CLEAR_M
         };
         let hulls = hulls.iter().map(|&r| r as usize).filter(|&j| {
-            rows.surface(j).is_some() && rows.mover(j) == j && (exempt_id == 0 || rows.ids[j] != exempt_id) && near(rows, j)
+            rows.surface(j).is_some() && rows.mover(j) == j && (exempt_id == 0 || rows.ids[j] != exempt_id) && near(rows, j, rows.moves_in_world(j, rest))
         });
         let mut hulls = hulls.peekable();
         let mut pieces = others
             .iter()
             .flat_map(|&rows| (0..rows.positions.len()).map(move |j| (rows, j)))
-            .filter(|&(rows, j)| rows.surface(j).is_some() && near(rows, j))
+            .filter(|&(rows, j)| rows.surface(j).is_some() && near(rows, j, add(rows.velocities[j], rest)))
             .peekable();
         if hulls.peek().is_none() && pieces.peek().is_none() {
             self.way = None;
@@ -195,8 +198,8 @@ impl WayOut {
             // Wingmates do not look all in one tick.
             self.next_s = p.now_s + LOOK_S * (1.0 + 0.25 * (ship.tie_hash & 3) as f64);
             let near: Vec<Hull> = hulls
-                .map(|j| Hull::whole(rows, j, self.turn_of(rows.body_ids[j], rows.angular[j], p.now_s)))
-                .chain(pieces.map(|(rows, j)| Hull::piece(rows, j)))
+                .map(|j| Hull::whole(rows, j, self.turn_of(rows.body_ids[j], rows.angular[j], p.now_s), rest))
+                .chain(pieces.map(|(rows, j)| Hull::piece(rows, j, rest)))
                 .collect();
             let craft: Vec<Craft> = craft
                 .iter()
@@ -303,7 +306,7 @@ impl Craft {
 // `Hull::follow` for a ship on `course`.
 fn follow(h: &Hull, p: &Body, reach: f64, course: &Course, far_s: f64, beat: f64, turning: bool) -> (f64, Option<f64>) {
     let own = sub(p.position, h.rows.positions[h.row]);
-    let v = sub(p.velocity, h.rows.velocities[h.row]);
+    let v = sub(p.velocity, h.velocity);
     let speed = f64::from(length(v));
     let at = |t: f64| add(add(own, scale(v, t as f32)), course.moved(t));
     h.follow(at, |t| speed + course.most_thrust() * (t + 1.0), reach, far_s, beat, turning)

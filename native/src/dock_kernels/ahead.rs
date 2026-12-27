@@ -21,13 +21,14 @@ const COMING_MPS: f64 = 40.0;
 /// Hulls farther off than this are not looked at, m.
 const FAR_M: f64 = 15_000.0;
 
-/// The hulls in `rows` and the pieces in `wrecks` that could lie in the way of the craft of carrier `own` at `about`, but its own.
-pub fn hulls_about<'a>(rows: &'a Rows, wrecks: &'a Rows, own: i64, about: Vector3) -> Vec<Hull<'a>> {
+/// The hulls in `rows` and the pieces in `wrecks` that could lie in the way of the craft of carrier `own` at `about`, but its own. The
+/// World's rest moves at `rest`, which the wrecks' speeds are against.
+pub fn hulls_about<'a>(rows: &'a Rows, wrecks: &'a Rows, own: i64, about: Vector3, rest: Vector3) -> Vec<Hull<'a>> {
     let near = |rows: &Rows, j: usize| f64::from(length(sub(rows.positions[j], about))) - rows.radii[j] < FAR_M;
     let whole = (0..rows.roles.len())
         .filter(|&j| rows.surface(j).is_some() && rows.mover(j) == j && !rows.is_part_of(j, own) && near(rows, j))
-        .map(|j| Hull::whole(rows, j, Turn::steady(rows.angular[j])));
-    let pieces = (0..wrecks.roles.len()).filter(|&j| wrecks.surface(j).is_some() && near(wrecks, j)).map(|j| Hull::piece(wrecks, j));
+        .map(|j| Hull::whole(rows, j, Turn::steady(rows.angular[j]), rest));
+    let pieces = (0..wrecks.roles.len()).filter(|&j| wrecks.surface(j).is_some() && near(wrecks, j)).map(|j| Hull::piece(wrecks, j, rest));
     whole.chain(pieces).collect()
 }
 
@@ -155,7 +156,7 @@ fn met(local: &dyn Fn(f64) -> Vector3, mps: f64, far_s: f64, carrier: &Carrier, 
     let reach = radius + ROOM_M;
     hulls.iter().any(|h| {
         let own = sub(carrier.position, h.rows.positions[h.row]);
-        let v = sub(carrier.velocity, h.rows.velocities[h.row]);
+        let v = sub(carrier.velocity, h.velocity);
         let at = |t: f64| {
             let arm = xform(&carrier.basis, local(t));
             let arm = if spin > 1e-4 { rotated(arm, axis, (spin * t) as f32) } else { arm };

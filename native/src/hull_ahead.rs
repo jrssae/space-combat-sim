@@ -64,19 +64,20 @@ pub struct Hull<'a> {
     pub rows: &'a Rows,
     pub row: usize,
     pub pieces: Vec<usize>,
+    pub velocity: Vector3,
     pub turn: Turn,
 }
 
 impl<'a> Hull<'a> {
-    /// The hull of row `j` with the pieces that ride on it.
-    pub fn whole(rows: &'a Rows, j: usize, turn: Turn) -> Hull<'a> {
+    /// The hull of row `j` with the pieces that ride on it. `rest`: `Rows::moves_in_world`.
+    pub fn whole(rows: &'a Rows, j: usize, turn: Turn, rest: Vector3) -> Hull<'a> {
         let carried = rows.carried.iter().filter(|e| e.1 as usize == j).map(|e| e.0 as usize);
-        Hull { rows, row: j, pieces: std::iter::once(j).chain(carried).collect(), turn }
+        Hull { rows, row: j, pieces: std::iter::once(j).chain(carried).collect(), velocity: rows.moves_in_world(j, rest), turn }
     }
 
-    /// The piece of a wreck in row `j`.
-    pub fn piece(rows: &'a Rows, j: usize) -> Hull<'a> {
-        Hull { rows, row: j, pieces: vec![j], turn: Turn::steady(rows.angular[j]) }
+    /// The piece of a wreck in row `j`, whose speed there is against the World's `rest`.
+    pub fn piece(rows: &'a Rows, j: usize, rest: Vector3) -> Hull<'a> {
+        Hull { rows, row: j, pieces: vec![j], velocity: add(rows.velocities[j], rest), turn: Turn::steady(rows.angular[j]) }
     }
 
     /// The least room between the way and the hull in the next `far_s` s, m, or `beat` once it is no more than that; and when the skin

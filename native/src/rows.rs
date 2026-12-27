@@ -650,6 +650,13 @@ impl Rows {
         self.velocities[self.mover(j)]
     }
 
+    /// `moves_at` in the World's own frame, whose rest moves at `rest` there: a body's row holds that speed already, any other's (a
+    /// station's) its own motion against the rest. With no `rest` (the brains' copy of the rows) it is `moves_at`.
+    pub fn moves_in_world(&self, j: usize, rest: Vector3) -> Vector3 {
+        let m = self.mover(j);
+        if self.flags[m] & (FLAG_RIGID | FLAG_TIER) != 0 { self.velocities[m] } else { crate::v3::add(self.velocities[m], rest) }
+    }
+
     /// Adds a row for a big thing at rest that nothing but steering reads: body `id` with a surface, as it lies, reaching `radius`.
     pub fn add_still(&mut self, id: i64, basis: Basis, at: Vector3, radius: f64) {
         self.body_ids.push(id);
