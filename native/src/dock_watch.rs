@@ -42,17 +42,34 @@ fn carrier_of(server: &mut Gd<PhysicsServer3D>, body: Rid) -> Option<Carrier> {
     })
 }
 
-fn big_hulls(rows: &Rows) -> Vec<i32> {
-    (0..rows.roles.len()).filter(|&j| rows.surface(j).is_some()).map(|j| j as i32).collect()
+/// The rows a craft on its way home is steered round.
+#[derive(Default)]
+struct Near {
+    /// The big hulls, and those of them that are not the carrier's own.
+    all: Vec<i32>,
+    others: Vec<i32>,
+    craft: Vec<i32>,
 }
 
-// The rows of those that are not carrier `own`'s.
-fn other_hulls(rows: &Rows, own: i64) -> Vec<i32> {
-    (0..rows.roles.len()).filter(|&j| rows.surface(j).is_some() && !rows.is_part_of(j, own)).map(|j| j as i32).collect()
+impl Near {
+    fn of(rows: &Rows, own: i64) -> Near {
+        let mut near = Near::default();
+        for j in 0..rows.roles.len() {
+            if rows.surface(j).is_some() {
+                near.all.push(j as i32);
+                if !rows.is_part_of(j, own) {
+                    near.others.push(j as i32);
+                }
+            } else if rows.rigid[j] {
+                near.craft.push(j as i32);
+            }
+        }
+        near
+    }
 }
 
-fn small_craft(rows: &Rows) -> Vec<i32> {
-    (0..rows.roles.len()).filter(|&j| rows.rigid[j] && rows.surface(j).is_none()).map(|j| j as i32).collect()
+fn launches(phase: i32) -> bool {
+    matches!(phase, dk::PHASE_LIFT | dk::PHASE_LAUNCH | dk::PHASE_CLEAR)
 }
 
 #[godot_api(secondary)]
@@ -116,26 +133,32 @@ impl ScsDockRows {
             && let host = host.bind()
             && let Some(core) = host.core.as_ref()
         {
-            let (core, wrecks) = (core.bind(), host.wreckage.rows(Vector3::ZERO));
+            let core = core.bind();
             let rows = &core.rows;
             let swinging = self.swinging;
-            let anyone = self.lookouts.iter().any(|l| now_s >= l.next_s);
-            let about = if anyone { ahead::hulls_about(rows, &wrecks, own, c.position) } else { Vec::new() };
-            let (all, others, craft) = (big_hulls(rows), other_hulls(rows, own), small_craft(rows));
+            // What is round the carrier is read only for a craft on its way: most ticks every one is out or on its place.
+            let coming = self.rows.iter().any(|row| row.phase == dk::PHASE_RETURN);
+            let looking = self
+                .rows
+                .iter()
+                .zip(&self.lookouts)
+                .any(|(row, look)| now_s >= look.next_s && (row.phase == dk::PHASE_RETURN || launches(row.phase)));
+            let wrecks = if coming || looking { host.wreckage.rows(Vector3::ZERO) } else { Rows::default() };
+            let about = if looking { ahead::hulls_about(rows, &wrecks, own, c.position) } else { Vec::new() };
+            let near = if coming { Near::of(rows, own) } else { Near::default() };
             for i in 0..self.rows.len() {
                 let (row, look) = (&mut self.rows[i], &mut self.lookouts[i]);
                 let looks = now_s >= look.next_s;
                 if looks {
                     look.next_s = now_s + LOOK_S;
                 }
-                let launches = matches!(row.phase, dk::PHASE_LIFT | dk::PHASE_LAUNCH | dk::PHASE_CLEAR);
                 let state = if row.phase == dk::PHASE_RETURN || row.phase == dk::PHASE_CLEAR {
                     server.body_get_direct_state(self.bodies[i].0)
                 } else {
                     None
                 };
                 let at = state.as_ref().map_or(c.position, |s| s.get_transform().origin);
-                if launches && looks {
+                if launches(row.phase) && looks {
                     row.barred = ahead::met_out(row, &c, at, look.ship.radius, &about);
                 }
                 let (Some(state), Some(k)) = (state, keys.as_slice().iter().position(|&k| k == self.keys[i])) else {
@@ -159,9 +182,9 @@ impl ScsDockRows {
                 if in_lane && row.bay {
                     lined.push(self.keys[i]);
                 }
-                let own_row = rows.body_ids.iter().position(|&id| id == self.keys[i]).unwrap_or(usize::MAX);
-                let hulls = if in_lane || swinging { &others } else { &all };
-                let around = Around { rows, own_row, hulls, craft: &craft, others: &[&wrecks], exempt_id: 0 };
+                let own_row = usize::try_from(core.row_of_id(self.keys[i])).unwrap_or(usize::MAX);
+                let hulls = if in_lane || swinging { &near.others } else { &near.all };
+                let around = Around { rows, own_row, hulls, craft: &near.craft, others: &[&wrecks], exempt_id: 0 };
                 if let Some(v) = look.out.steer(&around, &body, &look.ship, &wish) {
                     out_v[k] = v;
                 }
