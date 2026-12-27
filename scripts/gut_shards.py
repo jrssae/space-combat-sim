@@ -131,6 +131,7 @@ WEIGHTS: dict[str, float] = {
     "integration/test_ea_warlock_bays.gd": 87,
     "integration/test_gate_small_ships.gd": 86,
     "integration/test_grid_aim_call_sites.gd": 86,
+    "integration/test_sharlin_bay.gd": 85,  # from a local run
     "integration/test_arrivals_survive.gd": 83,
     "integration/test_station_grid_showcase.gd": 83,
     "integration/test_capital_gun_threads.gd": 82,
@@ -199,6 +200,7 @@ WEIGHTS: dict[str, float] = {
     "integration/test_carrier_turns_threads.gd": 42,
     "integration/test_ship_showcase.gd": 42,
     "integration/test_standing_kin.gd": 42,  # from a local run
+    "integration/test_mine_drift.gd": 42,  # from a local run
     "integration/test_station_in_game.gd": 41,
     "integration/test_brakiri_avioki.gd": 40,
     "integration/test_free_flight_all_ships.gd": 40,
@@ -226,6 +228,7 @@ WEIGHTS: dict[str, float] = {
     "integration/test_strike_carrier_complement.gd": 36,
     "integration/test_strike_carrier_recall.gd": 36,
     "integration/test_turret_threads.gd": 36,
+    "integration/test_wrecks_in_the_way.gd": 36,  # from a local run
     "integration/test_ai_skill.gd": 35,
     "integration/test_big_hull_avoidance.gd": 34,
     "integration/test_own_ship_orders.gd": 34,
@@ -366,6 +369,7 @@ WEIGHTS: dict[str, float] = {
     "integration/test_wing_hull_rule.gd": 12,
     "integration/test_menu_text_size.gd": 12,  # from a local run
     "integration/test_cargo_volumes.gd": 12,  # from a local run
+    "integration/test_called_off_follow.gd": 12,  # from a local run
     "integration/test_cinematic_camera.gd": 11,
     "integration/test_comms_panel.gd": 11,
     "integration/test_debrief.gd": 11,
@@ -428,6 +432,7 @@ WEIGHTS: dict[str, float] = {
     "unit/test_bot_crew.gd": 6,
     "unit/test_hangar_motion.gd": 6,
     "integration/test_gate_sunlit_take.gd": 6,  # from a local run
+    "integration/test_batch_landing.gd": 6,  # from a local run
     "integration/test_ai_retreat.gd": 5,
     "integration/test_ai_think_rate.gd": 5,
     "integration/test_ally_pool.gd": 5,
