@@ -1,8 +1,8 @@
 // The core's shell around the mines (M10-T15, Q20, D12.9): one `ScsMineRows` for each minefield, holding its mines as rows with
-// no node, stepped once a tick from `SimCore.step_now` after the capital guns and before
-// the bolts move. GDScript lays the placed mines, draws them and answers what the step names; the mines
-// set off wait here for the field's landing, which the native blast batch runs with their blasts (M10-T76, `blast_batch.rs`).
-// The core decides who goes off and which mines the battle's layers lay. The maths is `mine_kernels` and `mine_layers`, engine-free.
+// no node, stepped once a tick from `SimCore.step_now` after the capital guns and before the bolts move. GDScript lays the placed
+// mines, draws them and answers what the step names; the mines set off wait here for the field's landing, which the native blast
+// batch runs with their blasts (M10-T76, `blast_batch.rs`). The core decides who goes off and which mines the battle's layers
+// lay. The maths is `mine_kernels` and `mine_layers`, engine-free.
 // gdext's `init` derive writes `base: base`, which clippy flags on the struct's `base` field.
 #![allow(clippy::redundant_field_names)]
 use godot::prelude::*;
