@@ -194,8 +194,8 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
     (`MAX_AT_ONCE`, the console included), each with its own spot and name (`data/ships/names.json`, so liveries and bar
     counts vary); a stay is 15 to 30 min at the spot.
   - A liner disabled or destroyed ends its visit where it is, and its shuttles out leave through the gate as civilians.
-    A liner is placed with its hangar empty and stocked on its first look, each launch taking a free shuttle from the pool
-    (`Main.ensure_free`): a hangar placed stocked builds its craft into the pool anew, two more ships every visit.
+    A liner comes with its shuttles aboard; the pool's ships that stand by for them (`ShipPool.hold_for`, as any carrier's) serve the
+    next visit once it is gone.
     Cost: `LinerTraffic`'s own tick is 3 to 6 us with a liner in play (`traffic.liner_mean_us`), nothing with none; the
     liner and its shuttles fly on the native rows as any capital and pooled ship.
   - Console: `traffic liner [near|show] [stay_s]`; state in `traffic.liners`. Tests: `tests/unit/test_liner_schedule.gd`,
