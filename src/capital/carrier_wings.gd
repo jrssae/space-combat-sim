@@ -502,7 +502,6 @@ func farthest_m() -> float:
 # Tells every fighter of `w` in formation its order. Beside the ship the carrier leads and each has its own place in its frame;
 # away from it they form on their own leader. A carrier that cannot lead (`led` false) leaves them to fight at will.
 func _brief(w: CarrierWing, led: bool) -> void:
-	var rules: FlightRules = FlightRules.shared()
 	var beside: bool = led and w.on_the_ship()
 	var flying: Array[Combatant] = w.flying()
 	var ids := PackedInt64Array()
@@ -515,24 +514,16 @@ func _brief(w: CarrierWing, led: bool) -> void:
 		var pilot: AiPilot = WingBriefing.pilot_of(combatant)
 		if pilot == null:
 			continue
-		var ctx: AiContext = pilot.context
-		var own: int = combatant.targetable.get_instance_id()
-		var mates: PackedInt64Array = ids.duplicate()
-		mates.remove_at(mates.find(own))
-		ctx.wing_ids = mates
-		ctx.carrier_wing = true
+		var ctx: AiContext = _join_mates(pilot, combatant, ids)
 		ctx.leader_target_id = w.target_id if not w.waiting else 0
 		ctx.order = _pilot_order(w, beside)
 		ctx.leader_id = hangar.ship.targetable.get_instance_id() if beside else ids[0]
-		ctx.has_slot = beside or own != ids[0]
+		ctx.has_slot = beside or combatant.targetable.get_instance_id() != ids[0]
 		var home: Vector3 = _seats.get(combatant.ship.get_instance_id(), Vector3.ZERO)
 		ctx.slot_offset = home if beside else w.place_by_lead(combatant)
 		ctx.keep_near(kept_by, reach.x, reach.y, home)
-		ctx.catch_up_m = rules.catch_up_beyond_m
-		ctx.catch_up_mps = minf(rules.catch_up_mps, combatant.ship.spec.assist_speed_max_mps) if combatant.ship.spec != null \
-				else rules.catch_up_mps
 		# Told to form up, an evading fighter turns back in time; the hull's own length comes on top.
-		ctx.leash_m = rules.cohesion_m + hangar.ship.half_extents().z if ctx.order == AiContext.Order.FORM_ON_ME else 0.0
+		ctx.leash_m = FlightRules.shared().cohesion_m + hangar.ship.half_extents().z if ctx.order == AiContext.Order.FORM_ON_ME else 0.0
 
 
 ## Tells `combatant` to fly `place` in `carrier`'s frame and fight nobody; `ids` are the `Targetable` ids of all who do.
@@ -543,22 +534,28 @@ static func tell_place(combatant: Combatant, carrier: CapitalBody, place: Vector
 	if pilot.behaviour(&"formation") == null:
 		pilot.add_behaviour(AiBehaviour.new(&"formation"))
 	WingFit.give_rally(pilot)
-	var rules: FlightRules = FlightRules.shared()
-	var ctx: AiContext = pilot.context
-	var mates: PackedInt64Array = ids.duplicate()
-	mates.remove_at(mates.find(combatant.targetable.get_instance_id()))
-	ctx.wing_ids = mates
-	ctx.carrier_wing = true
+	var ctx: AiContext = _join_mates(pilot, combatant, ids)
 	ctx.leader_target_id = 0
 	ctx.order = AiContext.Order.FORM_ON_ME
 	ctx.leader_id = carrier.targetable.get_instance_id()
 	ctx.has_slot = true
 	ctx.slot_offset = place
 	ctx.keep_near(0, 0.0, 0.0, Vector3.ZERO)
+	ctx.leash_m = FlightRules.shared().cohesion_m + carrier.half_extents().z
+
+
+# What every pilot of a carrier's wing is told, whatever its order: the others of `ids` are its wing, and how fast it catches up.
+static func _join_mates(pilot: AiPilot, combatant: Combatant, ids: PackedInt64Array) -> AiContext:
+	var rules: FlightRules = FlightRules.shared()
+	var ctx: AiContext = pilot.context
+	var mates: PackedInt64Array = ids.duplicate()
+	mates.remove_at(mates.find(combatant.targetable.get_instance_id()))
+	ctx.wing_ids = mates
+	ctx.carrier_wing = true
 	ctx.catch_up_m = rules.catch_up_beyond_m
 	ctx.catch_up_mps = minf(rules.catch_up_mps, combatant.ship.spec.assist_speed_max_mps) if combatant.ship.spec != null \
 			else rules.catch_up_mps
-	ctx.leash_m = rules.cohesion_m + carrier.half_extents().z
+	return ctx
 
 
 func _pilot_order(w: CarrierWing, beside: bool) -> AiContext.Order:
