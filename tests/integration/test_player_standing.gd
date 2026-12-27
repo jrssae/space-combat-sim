@@ -305,9 +305,12 @@ func test_a_warning_he_heard_may_be_spoken_of() -> void:
 	var narn: CapitalShip = await _capital(NARN_SHIP, 1500.0)
 	_hit(narn.damageable, 0.01, narn.targetable)
 	assert_true(standing.calls._warned.has("narn"), standing.last_line)
+	_wait(6.0)
+	_hit(narn.damageable, 0.01, narn.targetable)
+	assert_eq(standing.queue.current.id, &"standing_hostile")
+	assert_true(standing.calls._warned.has("narn"), "the warning he heard still counts")
 	standing.clear()
 	assert_false(standing.calls._warned.has("narn"))
-	assert_eq(standing.queue._waiting[0].line.id, &"standing_hostile")
 
 
 # --- console, missions ------------------------------------------------------------------------------------------------
