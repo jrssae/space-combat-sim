@@ -11,7 +11,7 @@ const WING_META: StringName = &"fleet_wing"
 
 var services: GameServices = null
 
-var _reserved: Dictionary[StringName, int] = {}  # craft type -> ships promised to the wings of fleets not here yet
+var _promised: Dictionary[FleetGroup, Dictionary] = {}  # its wings still to come, by number -> true: each has its ships promised
 var _cradles: Array[CarrierComplement] = []  # whose fighters are promised too, until they are aboard
 
 
@@ -21,15 +21,20 @@ func _init(p_services: GameServices) -> void:
 
 ## Builds the pool's ships for the group's wings and cradles now, on top of what other waiting fleets were promised.
 func reserve(group: FleetGroup) -> void:
-	for wing: Dictionary in group.fleet["wings"]:
-		_reserved[wing["type"]] = _reserved.get(wing["type"], 0) + int(wing["count"])
+	_promised[group] = {}
+	for w: int in (group.fleet["wings"] as Array).size():
+		_promised[group][w] = true
 	for ship: CapitalShip in group.capitals:
 		var complement: CarrierComplement = CarrierComplement.of(ship)
 		if complement != null and complement.enabled:
 			_cradles.append(complement)
 		if WarshipRacks.of(ship) != null:
 			WarshipRacks.of(ship).prepare()
-	var wanted: Dictionary[StringName, int] = _reserved.duplicate()
+	var wanted: Dictionary[StringName, int] = {}
+	for other: FleetGroup in _promised:
+		for w: int in _promised[other]:
+			var wing: Dictionary = other.fleet["wings"][w]
+			wanted[wing["type"]] = wanted.get(wing["type"], 0) + int(wing["count"])
 	_cradles = _cradles.filter(func(c: Variant) -> bool: return is_instance_valid(c) and (c as CarrierComplement).is_expected())
 	for complement: CarrierComplement in _cradles:
 		wanted[complement.type()] = wanted.get(complement.type(), 0) + complement.places()
@@ -37,10 +42,9 @@ func reserve(group: FleetGroup) -> void:
 		services.ensure_free(type, wanted[type])
 
 
-## The ships promised to `group`, which never came, are free for others.
+## What `group` was promised and has not taken is free for others.
 func forgo(group: FleetGroup) -> void:
-	for wing: Dictionary in group.fleet["wings"]:
-		_reserved[wing["type"]] = maxi(_reserved.get(wing["type"], 0) - int(wing["count"]), 0)
+	_promised.erase(group)
 	for ship: CapitalShip in group.hulls():
 		_cradles.erase(CarrierComplement.of(ship))
 
@@ -68,7 +72,10 @@ func take(group: FleetGroup, w: int, where: Callable, velocity: Vector3) -> Arra
 			_stay_with(group, made["brain"] as AiPilot, FleetData.wing_places(wing)[k])
 		out.append(c)
 		group.craft[c] = c.driver.brain
-	_reserved[type] = maxi(_reserved.get(type, 0) - int(wing["count"]), 0)
+	if _promised.has(group):
+		_promised[group].erase(w)
+		if _promised[group].is_empty():
+			_promised.erase(group)
 	return out
 
 

@@ -50,3 +50,15 @@ func test_a_fleet_taken_back_while_its_wing_waits_at_the_gate_sends_nobody() -> 
 	await _fly(25.0, func() -> bool: return not group.gate_asked)
 	assert_false(group.gate_asked, "its turn came")
 	assert_eq(main.ships.alive(&"raider_fighter").size(), 0)
+
+
+func test_a_fleet_taken_back_on_its_way_in_leaves_its_fighters_to_the_next() -> void:
+	await _start(ScenarioLoader.FREE_FLIGHT_PATH)
+	var sizes: Array[int] = []
+	for k: int in 3:
+		var group: FleetGroup = _add(FLEET, FleetData.GATE, AT)
+		sizes.append(main.ships.pool_size(&"raider_fighter"))
+		spawner.arrive_now(group)
+		assert_eq(group.state, FleetGroup.State.ARRIVING)
+		FleetRelease.take_back(spawner, group)
+	assert_eq(sizes, [sizes[0], sizes[0], sizes[0]] as Array[int], "the same fighters for each")
