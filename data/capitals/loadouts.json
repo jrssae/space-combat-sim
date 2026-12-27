@@ -1339,6 +1339,17 @@
    "lays_mines": null,
    "moored": true
   },
+  "io_transfer_station": {
+   "task": "T298",
+   "class": "capital",
+   "hull": 10000,
+   "jump": "none",
+   "weapons": {},
+   "interceptors": {},
+   "launches": {},
+   "lays_mines": null,
+   "moored": true
+  },
   "ea_mining_transport": {
    "task": "T56",
    "class": "capital",

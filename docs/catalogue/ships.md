@@ -32,6 +32,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `ea_aegis` | earth_alliance | platform (cruiser) | 219.4 x 347.8 x 378.0 | 10000 | none | no | no |
 | `ea_warlock` | earth_alliance | capital (dreadnought) | 1992.5 x 576.3 x 319.5 | 53000 | none | yes | no |
 | `ea_asimov` | earth_alliance | capital (cruiser, civilian) | 600.0 x 347.4 x 347.4 | 9000 | none | no | no |
+| `io_transfer_station` | earth_alliance | station (station, civilian) | 178.0 x 422.7 x 421.9 | 10000 | none | no | no |
 | `ea_mining_transport` | earth_alliance | capital (cruiser, civilian) | 632.4 x 347.4 x 347.4 | 9000 | none | no | no |
 | `ea_asteroid_base` | earth_alliance | station (station) | 157.4 x 185.1 x 168.1 | 14000 | none | no | no |
 | `ea_asteroid_colony` | earth_alliance | station (station, civilian) | 136.1 x 185.1 x 168.1 | 7000 | none | no | no |
@@ -111,6 +112,7 @@ Starfury wing (Q120); the player leads a wing only in such a hull, and a wing th
 | `ea_aegis` | `res://assets/ships/ea_aegis.tres` | - | no | - | - | - | Aegis defense platform | - | - |
 | `ea_warlock` | `res://assets/ships/ea_warlock.tres` | - | no | - | - | - | Warlock-class destroyer | - | - |
 | `ea_asimov` | `res://assets/ships/ea_asimov.tres` | - | no | - | - | - | Asimov-class liner | - | - |
+| `io_transfer_station` | `res://assets/ships/io_transfer_station.tres` | - | no | - | - | - | Io transfer station | - | - |
 | `ea_mining_transport` | `res://assets/ships/ea_mining_transport.tres` | - | no | - | - | - | Mining transport | - | - |
 | `ea_asteroid_base` | `res://assets/ships/ea_asteroid_base.tres` | - | no | - | - | - | Asteroid base | - | - |
 | `ea_asteroid_colony` | `res://assets/ships/ea_asteroid_colony.tres` | - | no | - | - | - | Mining colony | - | - |

@@ -34,9 +34,11 @@ const BACK_GAP_M: float = 15.0
 const VISITOR: String = "visitor"
 
 
-## The cradles of every bay in `hardpoints` that takes craft, by `options` (`HangarRules.options`).
+## The cradles of every bay in `hardpoints` that takes craft, by `options` (`HangarRules.options`); none when they say it takes none.
 static func of(hardpoints: Dictionary, options: Dictionary) -> CarrierCradles:
 	var out := CarrierCradles.new()
+	if not bool(options.get("takes_craft", true)):
+		return out
 	for raw: Variant in SkinBays.with_bays(hardpoints, options):
 		var bay: Dictionary = raw if raw is Dictionary else {}
 		if str(bay.get("kind", "")) != "bay" or not bay.has("exit") or str(bay.get("craft", "")).is_empty():

@@ -5,6 +5,7 @@ extends RefCounted
 ## (`capitals.json`, `carrier_launch`: its `defaults` under a hull's own entry).
 
 const DEFAULTS: Dictionary = {
+	"takes_craft": true,  # false: its bays are lit and their doors work, but nothing docks or launches there
 	"wings": [12],  # fighters launched at a time, first wing first
 	"wave": 0,  # or waves of this many, as many as its loadout's fighters fill (0: by `wings`)
 	"next_wing_threat": 1.5,  # the next wing goes once the threat is this many times what the last one met

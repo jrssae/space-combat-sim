@@ -25,6 +25,9 @@ its mounts. `Station` stays Babylon 5's own class. The first is the Narn Jadul s
   shot meets it at the last moment: one at 150 m/s or less against the station whose hull, on its way, comes within 50 m of the block in the
   next 30 s, far longer than a gun's shot flies (3 s). A fighter counts too; a ship of a side the guns are free against never does, wherever it is.
   `Mooring.closed_berths()` says how many are closed. This comes on top of the capitals' own rule: no shot through the own hull.
+- **Turning parts and doors** work as any capital's: a station's ring is a `CapitalRotor` (`io_transfer_station`) that its `Mooring` turns, as it has no flight step,
+  and the small lights on it turn with it (`CapitalRotor.tip_lights`). A bay whose berths are not in use yet says `takes_craft: false` in
+  `carrier_launch.hulls`: it gets no hangar, and `capital doors` works its door.
 - **Flown round.** A pilot whose way leads into a station no more than 500 m from middle to end goes out from its middle, across its way
   (`kernels/pilot.rs`, `way_round`); the dodges round each of its parts would cancel out and hold the ship in front of it.
 - **Raided.** Fighters attack a station when they are sent at it (`objective`) or free to attack at will with no ship to fight; an escort stays with its

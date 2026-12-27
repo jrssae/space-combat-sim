@@ -10,7 +10,7 @@ const ROW_GAP_M: float = 300.0  # the least there is between the widest ships of
 ## Catalogue hulls the line-up leaves out on purpose: the Aurora and the renegade fly `starfury_ally`'s hull, which is parked,
 ## the test cruiser is no real ship, and the stations and platforms wait for a level of their own. Every other hull must be parked and finalized.
 const NOT_PARKED: Array[StringName] = [&"starfury_aurora", &"starfury_renegade", &"capital_test_cruiser", &"narn_jadul", &"narn_jastat", &"ea_asteroid_base", &"ea_asteroid_colony",
-		&"centauri_blockade_platform", &"centauri_station", &"ea_aegis", &"narn_defense_platform"]
+		&"centauri_blockade_platform", &"centauri_station", &"ea_aegis", &"narn_defense_platform", &"io_transfer_station"]
 const SYNTHETIC: String = """{"ships": [
 	{"id": "a_civ", "spec": "res://a.tres", "asset": "a", "faction": "alpha", "role": "civilian"},
 	{"id": "a_fighter", "spec": "res://b.tres", "asset": "b", "faction": "alpha", "role": "fighter"},

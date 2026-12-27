@@ -37,6 +37,7 @@
     "ea_survey_shuttle": {"distance_m": 58.8, "fills": 0.274, "hull_m": [27.3, 22.5, 47.5]},
     "ea_thunderbolt": {"distance_m": 18.5, "fills": 0.354, "hull_m": [11.7, 6.2, 15.5]},
     "ea_warlock": {"distance_m": 2227.2, "fills": 0.145, "held_by": "length", "hull_m": [576.3, 319.5, 1992.5]},
+    "io_transfer_station": {"distance_m": 530.4, "fills": 0.401, "hull_m": [422.7, 421.9, 178.0]},
     "isa_victory": {"distance_m": 3386.2, "fills": 0.219, "held_by": "crosshair", "hull_m": [1577.1, 1474.5, 2990.0]},
     "isa_whitestar": {"distance_m": 334.1, "fills": 0.173, "held_by": "length", "hull_m": [129.3, 46.3, 268.3]},
     "minbari_flyer": {"distance_m": 49.5, "fills": 0.265, "hull_m": [18.4, 8.2, 40.0]},

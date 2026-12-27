@@ -20,7 +20,7 @@ Rule applied: CC0, CC BY, CC BY-SA, CC BY-NC and CC BY-NC-SA allow it, with cred
 
 ## The table
 
-Counts (2026-12-25): 68 files yes, 0 no, 2 unknown; the two are old comparison files, never drawn in the game.
+Counts (2026-12-27): 69 files yes, 0 no, 2 unknown; the two are old comparison files, never drawn in the game.
 
 
 | file | hull | size | source page | author | license | redistributable | notes |
@@ -78,6 +78,7 @@ Counts (2026-12-25): 68 files yes, 0 no, 2 unknown; the two are old comparison f
 | `Minbari_Sharlin_cruiser_1600m.stl` | minbari_sharlin | capital | thing:3784126 | Canison | CC BY | yes | Settled; row in `docs/third-party.md` |
 | `Narn_Fighter 16.8m.stl` | narn_frazi | fighter | thing:4238801 "Narn Frazi V2" | Badhaircut55 | CC BY-NC-SA 4.0 [R] (maintainer, Q146) | yes | The page credits upstream models (B5 X3 mod, a Celestia model, Hard Light); see Caveats |
 | `Narn Gquon battlecruiser 1400m.stl` | narn_gquan | capital | thing:4364092 | Badhaircut55 | CC BY-NC-SA | yes | Settled; row in `docs/third-party.md` |
+| `Io_Transfer_Point.stl` | io_transfer_station | station | thing:6750609 | JH1984 | CC BY-NC (the maintainer, 2026-12-27) | yes | Settled; row in `docs/third-party.md`; in Git LFS |
 | `Narn_Jadul_station.stl` | narn_jadul | station | thing:4333199 | Badhaircut55 | CC BY (the maintainer, 2026-12-25) | yes | Settled; row in `docs/third-party.md`; in Git LFS |
 | `Narn_jastat_station.stl` | narn_jastat | station | thing:4376111 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-25) | yes | NC and SA. Settled; row in `docs/third-party.md`; in Git LFS |
 | `Narn_Transport.stl` | narn_transport | civilian | thing:4238805 | Badhaircut55 | CC BY-NC-SA 4.0 [R] | yes |  |
@@ -122,7 +123,7 @@ No license could be read at the first audit, so the rebuild path stayed (32 file
   `drazi_stormfalcon`, `drazi_sunhawk`, `ea_explorer`, `ea_warlock`, `isa_victory` and `isa_whitestar` (page possible), `minbari_sharlin`,
   `narn_gquan`, `shadow_battlecrab` (page possible; that page is BY-SA 4.0), `vorlon_destroyer` (three files; page possible),
   `vorlon_heavy_cruiser`, `vree_xill`.
-- **Station:** `centauri_station`, the EA asteroid base, the Narn Jadul and Jastat stations (none built yet), the old
+- **Station:** `centauri_station`, the EA asteroid base, the Narn Jadul and Jastat stations (none built yet), `io_transfer_station`, the old
   `EA Babylon 5 Station.stl` (comparison only; the game's station is the CC0 model).
 
 The maintainer can settle the seven files with a candidate page by reading its license on the live Thingiverse page: the

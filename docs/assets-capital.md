@@ -21,6 +21,7 @@ This is a navigation index.
 - [`ea_hyperion` (M10-T22)](assets-capital/ships/ea_hyperion.md)
 - [`ea_warlock` (M10-T24)](assets-capital/ships/ea_warlock.md)
 - [`ea_asimov` (M10-T53)](assets-capital/ships/ea_asimov.md)
+- [`io_transfer_station` (M10-T298)](assets-capital/ships/io_transfer_station.md)
 - [`ea_mining_transport` (M10-T56)](assets-capital/ships/ea_mining_transport.md)
 - [`ea_asteroid_base` and `ea_asteroid_colony` (M10-T292)](assets-capital/ships/ea_asteroid_base.md)
 - [`ea_earthforce_one` (M10-T294)](assets-capital/ships/ea_earthforce_one.md)
@@ -106,6 +107,10 @@ Read [`ea_warlock` (M10-T24)](assets-capital/ships/ea_warlock.md).
 ### `ea_asimov` (M10-T53)
 
 Read [`ea_asimov` (M10-T53)](assets-capital/ships/ea_asimov.md).
+
+### `io_transfer_station` (M10-T298)
+
+Read [`io_transfer_station` (M10-T298)](assets-capital/ships/io_transfer_station.md).
 
 ### `ea_mining_transport` (M10-T56)
 

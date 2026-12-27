@@ -86,6 +86,7 @@ WEIGHTS: dict[str, float] = {
     "test_ea_cockpits": 95,
     "test_minbari_nial": 94,
     "test_minbari_sharlin_layout": 94,
+    "test_io_transfer_station": 250,  # from a desktop, until it has run on CI
     "test_minbari_sharlin_door": 65,  # from a local run
     "test_drazi_sunhawk": 85,
     "test_station_ref_points": 84,
