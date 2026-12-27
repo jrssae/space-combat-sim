@@ -174,7 +174,7 @@ func test_a_lost_carrier_and_a_hull_without_a_limit_hold_nobody_back() -> void:
 	assert_eq(_count(h, "attack"), 0)
 	var pilots: Array[Combatant] = h.wings.list[0].flying()
 	var fighting: Callable = func() -> int: return pilots.filter(func(c: Combatant) -> bool:
-		return str(c.driver.brain.describe().get("behaviour", "")) == "attack").size()
+		return c.driver.brain != null and str(c.driver.brain.describe().get("behaviour", "")) == "attack").size()
 	h.ship.damageable.kill(HitInfo.CAUSE_CONSOLE)
 	await _fly(15.0, func() -> bool: return int(fighting.call()) > 1)
 	assert_gt(int(fighting.call()), 1, "their ship lost, they fight where they like")

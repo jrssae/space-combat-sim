@@ -115,6 +115,7 @@ func acquire(display_name: String, at: UniversePos, basis: Basis = Basis.IDENTIT
 	if combatant == null:
 		push_warning("ShipPool: no free %s (pool of %d, all in use)" % [type, _count_of(type)])
 		return null
+	PlayerSide.give(combatant, ShipCatalog.faction_for(type))  # its own people's again, whoever it flew for last
 	var ship: Ship = combatant.ship
 	ShiftableRegistry.set_out(ship, WorldFrame.PARKED_META, false)
 	ship.process_mode = Node.PROCESS_MODE_INHERIT

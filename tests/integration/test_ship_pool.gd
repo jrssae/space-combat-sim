@@ -149,6 +149,16 @@ func test_a_reused_ship_shows_nothing_of_its_last_pilot() -> void:
 	assert_false(again.ship.hulk, "a live ship again, not the last pilot's hulk")
 
 
+func test_a_reused_ship_flies_for_its_own_people_again() -> void:
+	var first: Combatant = pool.acquire("RAIDER 1", UniversePos.new(0.0, 0.0, -100.0))
+	HangarCraft.give_faction(first, Factions.EARTH_ALLIANCE)
+	pool.release(first)
+	for k: int in POOL_SIZE:
+		var c: Combatant = pool.acquire("RAIDER %d" % (k + 2), UniversePos.new(0.0, 0.0, 200.0 * k))
+		var sides: Array[StringName] = [c.faction, c.targetable.faction, c.damageable.faction, c.cannon.faction, c.ship.targeting.system.own_faction]
+		assert_eq(sides.count(Factions.RAIDERS), 5, "%s: %s" % ["the one used before" if c == first else "another", sides])
+
+
 func test_release_parks_the_ship_again() -> void:
 	var raider: Combatant = pool.acquire("RAIDER 1", UniversePos.new(0.0, 0.0, -100.0), Basis.IDENTITY, Vector3(0.0, 0.0, -9.0))
 	pool.release(raider)

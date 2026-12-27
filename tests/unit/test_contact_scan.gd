@@ -105,7 +105,7 @@ func test_contacts_carry_identity_motion_and_hull() -> void:
 	var b: Contact = seen["NAV ALPHA"]
 	assert_false(b.is_ship, "a prop")
 	assert_eq(b.velocity, Vector3.ZERO, "a static prop")
-	assert_eq(b.faction, Factions.NEUTRAL)
+	assert_eq(b.faction, Factions.NAVIGATION)
 	assert_almost_eq(b.hull_fraction, 1.0, 1e-6)
 	var d: Contact = seen["<%d>" % drone.get_instance_id()]
 	assert_eq(d.faction, drone.damageable.faction, "the hull's faction when there is no Targetable")

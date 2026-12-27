@@ -470,11 +470,9 @@ static func _give(each: Object, side: StringName) -> void:
 		PlayerSide.give_capital(each as CapitalShip, side)
 
 
-# A ship that comes out of the pool flies for its own people, whoever it flew with before.
+# A ship that comes out of the pool flies for its own people again (`ShipPool.acquire`), and not with him.
 func _on_acquired(c: Combatant) -> void:
-	if c.faction == SIDE:
-		_with_him.erase(c)
-		PlayerSide.give(c, Factions.people(SIDE))
+	_with_him.erase(c)
 
 
 # His wing will not fight its own people: it says so and leaves him, and from then on it is among those who turned.
