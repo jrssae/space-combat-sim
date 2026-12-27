@@ -213,7 +213,7 @@ impl AttackState {
             if !at_will && !may_attack(tick, ctx, h) {
                 continue;
             }
-            if tick.raider_shuns(row) || spares(tick, row) {
+            if tick.raider_shuns(row) || leaves_adrift(tick, row) {
                 continue;
             }
             let los = tick.lists.offsets[h];
@@ -296,7 +296,7 @@ impl AttackState {
             best = ATTACK_W_NEAR * clampf(1.0 - d * ATTACK_INV_SENSOR_RANGE, 0.0, 1.0);
         }
         if self.target < 0 {
-            if tick.d.objective >= 0 && !spares(tick, tick.d.objective as usize) && !stands_down(ctx.order) && !ctx.strayed && !self.passive {
+            if tick.d.objective >= 0 && !leaves_adrift(tick, tick.d.objective as usize) && !stands_down(ctx.order) && !ctx.strayed && !self.passive {
                 self.target = tick.d.objective;
                 self.target_id = tick.rows.ids[tick.d.objective as usize];
                 self.target_is_objective = true;
@@ -614,8 +614,9 @@ impl AttackState {
     }
 }
 
-// Whether a raider leaves row `j` alone: a hauler that cannot move any more, unless it shoots at it.
-fn spares(tick: &Tick, j: usize) -> bool {
+// Whether a raider leaves row `j` alone: a hauler that cannot move any more, unless it shoots at it. Whom a pilot's people spare is
+// another matter (`Rows::spares`): those are not among its hostiles.
+fn leaves_adrift(tick: &Tick, j: usize) -> bool {
     tick.prey(j).is_some_and(|p| p.is_stopped()) && tick.rows.ids[j] != tick.shot_at_by
 }
 

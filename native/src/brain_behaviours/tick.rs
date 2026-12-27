@@ -301,6 +301,19 @@ impl Tick<'_> {
         self.row(self.lists.hostiles[h] as usize)
     }
 
+    // The ranges of the hostile ships the pilot may run from: whom it fights, and for a civilian those without a gun too.
+    pub(super) fn feared_m(&self) -> impl Iterator<Item = f64> + '_ {
+        let spared = self.own_civilian().then_some(&self.lists.spared).into_iter().flatten();
+        let range_m = |&k: &i32| f64::from(length(sub(self.rows.positions[self.row(k as usize)], self.p.position)));
+        self.lists.ranges.iter().copied().chain(spared.map(range_m))
+    }
+
+    // The rows of those ships.
+    pub(super) fn feared(&self) -> impl Iterator<Item = usize> + '_ {
+        let spared = self.own_civilian().then_some(&self.lists.spared).into_iter().flatten();
+        self.lists.hostiles.iter().chain(spared).map(|&k| self.row(k as usize))
+    }
+
     // `AiContext.in_guard_zone`.
     pub(super) fn in_guard_zone(&self, row: usize) -> bool {
         if self.d.guarded >= 0

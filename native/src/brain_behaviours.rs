@@ -471,6 +471,15 @@ impl Context {
         }
     }
 
+    /// Whether the pilot's orders name row `j`: its leader's target under ATTACK MY TARGET, or its objective.
+    fn is_sent_at(&self, rows: &Rows, j: usize) -> bool {
+        let named = || {
+            let wanted = rows.name_id(&self.objective_key);
+            !self.objective_key.is_empty() && wanted != 0 && rows.name_ids[j] == wanted
+        };
+        (self.order == ORDER_ATTACK_MY_TARGET && self.leader_target_id != 0 && rows.ids[j] == self.leader_target_id) || named()
+    }
+
     /// `AiContext.clear_wing`.
     pub fn clear_wing(&mut self) {
         self.order = ORDER_ENGAGE_AT_WILL;

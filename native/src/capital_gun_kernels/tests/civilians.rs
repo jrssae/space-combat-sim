@@ -36,10 +36,3 @@ fn it_fires_at_one_it_was_ordered_onto_and_at_no_other() {
     run.tick();
     assert_eq!(run.mounts[0].target, 0, "the order is over: it lets go");
 }
-
-#[test]
-fn a_smaller_ships_missiles_are_its_pilots_business() {
-    let mut run = beside_a_freighter(gun(ROLE_DUAL));
-    run.rows.kinds[0] = 0;
-    assert!(run.first_shots(300).is_some());
-}

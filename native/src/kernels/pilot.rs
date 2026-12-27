@@ -58,6 +58,8 @@ pub struct Lists {
     pub hostiles: Vec<i32>,
     pub offsets: Vec<Vector3>,
     pub ranges: Vec<f64>,
+    /// The hostile ships it leaves alone, in none of the lists above: only a civilian runs from them.
+    pub spared: Vec<i32>,
     pub friendly_ids: Vec<i64>,
     pub leader: i32,
 }
@@ -533,7 +535,8 @@ pub fn fire_lane(
 }
 
 /// `AiContext.refresh`'s split of the rows `contacts` into `out`: hostile ships with their offsets and ranges from
-/// `position`, the friendly ids after `self_id` (when not 0), and the place of the friendly whose id is `leader_id`.
+/// `position`, the friendly ids after `self_id` (when not 0), and the place of the friendly whose id is `leader_id`. The hostile
+/// rows it `spares` are kept apart.
 pub fn context_lists(
     rows: &Rows,
     relations: &[u8],
@@ -542,11 +545,13 @@ pub fn context_lists(
     position: Vector3,
     self_id: i64,
     leader_id: i64,
+    spares: impl Fn(usize) -> bool,
     out: &mut Lists,
 ) {
     out.hostiles.clear();
     out.offsets.clear();
     out.ranges.clear();
+    out.spared.clear();
     out.friendly_ids.clear();
     out.leader = -1;
     if self_id != 0 {
@@ -558,7 +563,9 @@ pub fn context_lists(
         };
         match relation(rows, relations, observer, j) {
             HOSTILE => {
-                if rows.rigid[j] {
+                if rows.rigid[j] && spares(j) {
+                    out.spared.push(k as i32);
+                } else if rows.rigid[j] {
                     let offset = sub(rows.positions[j], position);
                     out.hostiles.push(k as i32);
                     out.offsets.push(offset);

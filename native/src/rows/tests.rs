@@ -346,12 +346,12 @@ fn a_disguised_row_is_seen_as_its_transponder_except_by_its_own_side() {
     let renegade = [HOSTILE, FRIENDLY, HOSTILE];
     let contacts = [1, 2];
     let mut out = crate::kernels::pilot::Lists::default();
-    context_lists(&rows, &ea, 0, &contacts, Vector3::ZERO, 0, 0, &mut out);
+    context_lists(&rows, &ea, 0, &contacts, Vector3::ZERO, 0, 0, |_| false, &mut out);
     assert_eq!(out.hostiles, vec![1], "the Earth Alliance ship fights only the raider while the renegade hides");
-    context_lists(&rows, &renegade, 1, &[0, 2], Vector3::ZERO, 0, 0, &mut out);
+    context_lists(&rows, &renegade, 1, &[0, 2], Vector3::ZERO, 0, 0, |_| false, &mut out);
     assert_eq!(out.hostiles, vec![0, 1], "the renegade fights both as ever");
     rows.flags[1] = FLAG_RIGID; // revealed
-    context_lists(&rows, &ea, 0, &contacts, Vector3::ZERO, 0, 0, &mut out);
+    context_lists(&rows, &ea, 0, &contacts, Vector3::ZERO, 0, 0, |_| false, &mut out);
     assert_eq!(out.hostiles, vec![0, 1], "once it has fired the Earth Alliance ship sees it for what it is");
 }
 
@@ -382,6 +382,7 @@ fn the_nearest_hostile_pick_is_fooled_by_a_transponder() {
             bolt_velocities: &[],
             bolt_faction: &[],
             bolt_shooters: &[],
+            spared: None,
         };
         let mut query = Query::default();
         // k = 1 keeps only the nearest body besides the nearest hostile, so the hostile pick is what survives the cut.

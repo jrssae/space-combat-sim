@@ -106,6 +106,17 @@ fn a_brains_ship_holds_when_the_target_is_near_far_behind_no_enemy_or_past_a_fri
 }
 
 #[test]
+fn whom_its_missiles_fly_at_is_its_pilots_business() {
+    // A freighter without a gun: the pilot was sent at it, or the player pulled the trigger with it selected.
+    let mut rows = ahead(2000.0);
+    rows.prey.harmless = Arc::new([2].into());
+    assert!(!launches(3, &rows, 60 * 60 * 3, false).is_empty());
+    let mut racks = [rack(0, false)];
+    racks[0].pulled = Some(2);
+    assert_eq!(tick(&mut racks, &rows, &Bolts::default(), 0, false)[0].target, 2);
+}
+
+#[test]
 fn a_brains_ship_waits_until_its_last_round_is_gone() {
     let rows = ahead(2000.0);
     let mut racks = [rack(3, true)];

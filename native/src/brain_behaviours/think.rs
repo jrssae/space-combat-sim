@@ -74,6 +74,7 @@ impl Brain {
             bolt_velocities: &bolts.velocities,
             bolt_faction: &bolts.faction_ix,
             bolt_shooters: &bolts.shooters,
+            spared: rows.spared_by(own_row),
         };
         scratch.hostile_row.clear();
         scratch.friendly_row.clear();
@@ -291,6 +292,7 @@ impl Brain {
             p.position,
             inputs.self_id,
             self.ctx.leader_id,
+            |j| rows.spares(own_row, j) && !self.ctx.is_sent_at(rows, j),
             &mut scratch.lists,
         );
         let mut tick = Tick::new(

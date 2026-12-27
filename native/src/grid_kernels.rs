@@ -231,7 +231,7 @@ pub struct PickCtx<'a> {
 /// reach, looked up through the broad phase. A light pulse turret takes fighters first and a capital only when no fighter is
 /// in reach; a heavy cannon the other way round.
 /// Anything live comes before a disabled hull or a hulk, and inside the arc before outside it; a target the station's hull hides
-/// is never picked. A grid that is off picks nothing.
+/// is never picked, nor one without a gun (`Rows::spares`). A grid that is off picks nothing.
 /// Under covering fire (M8-T34) any hostile within the covered ship's radius comes first, nearest that ship first, whatever
 /// its class and whether or not the grid is weapons free against its side.
 /// A mount told its one target (`PickMount::only`) takes that body alone, whatever its side and whatever the latch says (off,
@@ -274,6 +274,7 @@ pub fn pick<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, m: &PickMount, ctx: &mut
         bolt_velocities: &[],
         bolt_faction: &[],
         bolt_shooters: &[],
+        spared: None,
     };
     let mut work = contact::Work {
         grid: ctx.grid,
@@ -292,7 +293,7 @@ pub fn pick<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, m: &PickMount, ctx: &mut
             if rows.body_ids[j] != m.only {
                 continue;
             }
-        } else if ctx.relations.of(m.faction_ix, side) != HOSTILE || !stealth::locks(rows, own, j) {
+        } else if ctx.relations.of(m.faction_ix, side) != HOSTILE || rows.spares(own, j) || !stealth::locks(rows, own, j) {
             continue;
         }
         let covered = cover.map(|(at, _)| f64::from(dist_sq(rows.positions[j], at)));

@@ -778,6 +778,28 @@ fn a_gun_that_turns_only_so_far_takes_what_it_can_lay_on_first() {
 }
 
 #[test]
+fn the_guns_leave_an_enemys_ship_without_a_gun_alone_unless_told() {
+    let unarmed = (1, 1, Vector3::new(0.0, 400.0, 0.0), false);
+    let armed = (2, 1, Vector3::new(0.0, 900.0, 0.0), false);
+    let mut rows = rows_with(&[unarmed, armed, (10, 0, Vector3::new(0.0, 500.0, 0.0), false)], 0.0);
+    let free = free_against(&[1]);
+    assert_eq!(pick_with(&rows, &gun(MOUNT_LIGHT, 3000.0), &free), 1, "with a gun it is a target like any other");
+    rows.prey.harmless = Arc::new([1].into());
+    let mut covering = Latch::default();
+    covering.set_cover(0, 10, 2000.0);
+    for kind in [MOUNT_LIGHT, MOUNT_HEAVY, MOUNT_RAPID] {
+        assert_eq!(pick_with(&rows, &gun(kind, 3000.0), &free), 2, "the one behind it");
+        assert_eq!(pick_with(&rows, &gun(kind, 3000.0), &covering), 2, "under covering fire too");
+        let told = PickMount { only: 1, ..gun(kind, 3000.0) };
+        assert_eq!(pick_with(&rows, &told, &free), 1, "told, it fires at it");
+    }
+    rows.faction_ix[2] = 0;
+    assert_eq!(pick_with(&rows, &gun(MOUNT_LIGHT, 3000.0), &free), 0, "nobody else: it holds");
+    rows.prey.hunters = vec![true];
+    assert_eq!(pick_with(&rows, &gun(MOUNT_LIGHT, 3000.0), &free), 1, "a raiders' station goes for it");
+}
+
+#[test]
 fn a_gun_told_its_one_target_takes_it_alone_whatever_the_latch_says() {
     let near = (1, 1, Vector3::new(0.0, 400.0, 0.0), false);
     let far = (2, 1, Vector3::new(0.0, 900.0, 0.0), false);

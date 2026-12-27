@@ -34,9 +34,6 @@ pub fn seen_ix(flags: u32, true_ix: u32, observer: u32) -> u32 {
     }
 }
 
-// The core's entity kind of a big ship.
-const KIND_CAPITAL: u8 = 1;
-
 /// A row's role (M5-T16, Q24): what the ship is for, beside its faction and kind. A civilian is a big non-combat hull (a
 /// freighter up to 260 m) that the brains, the raiders' picks, the turrets, avoidance and the tier treat by its size.
 pub const ROLE_COMBAT: u8 = 0;
@@ -114,7 +111,7 @@ pub struct Stealth {
     pub close_share: f64,
 }
 
-/// Who goes after harmless ships (`Rows::spares`): by faction index, whether its warships do (raiders, a people that hunts), and the
+/// Who goes after harmless ships (`Rows::spares`): by faction index, whether its ships do (raiders, a people that hunts), and the
 /// bodies of the civilians without a gun, freighters and liners.
 #[derive(Clone, Debug, Default)]
 pub struct Prey {
@@ -559,12 +556,17 @@ impl Rows {
         self.role(r) == ROLE_CIVILIAN
     }
 
-    /// Whether the warship on row `r` leaves row `j` alone when it looks for a target by itself: a harmless ship, unless its people go
-    /// after those. Anything smaller than a warship spares nobody here.
+    /// The bodies the ship or station on row `r` leaves alone when it looks for a target by itself: the harmless ships; none when its
+    /// people go after those.
+    pub fn spared_by(&self, r: usize) -> Option<&HashSet<i64>> {
+        let hunts = self.prey.hunters.get(self.faction_ix[r] as usize).copied().unwrap_or(false);
+        (!hunts).then_some(self.prey.harmless.as_ref())
+    }
+
+    /// Whether the ship or station on row `r` leaves row `j` alone when it looks for a target by itself (`spared_by`). An order counts
+    /// all the same: that is the caller's to ask.
     pub fn spares(&self, r: usize, j: usize) -> bool {
-        self.prey.harmless.contains(&self.body_ids[j])
-            && self.kinds[r] == KIND_CAPITAL
-            && !self.prey.hunters.get(self.faction_ix[r] as usize).copied().unwrap_or(false)
+        self.spared_by(r).is_some_and(|harmless| harmless.contains(&self.body_ids[j]))
     }
 
     /// Whether row `r` is a ship sheltered inside a station (M7-T62): out of every other ship's sight, aim and fire.

@@ -181,7 +181,7 @@ impl RetreatState {
         // keeps running or sheltering until the alert ends, whatever made it flee.
         self.held = civilian && self.running && tick.in_station_alert();
         let panicked = panicked || scared || self.held;
-        if tick.lists.hostiles.is_empty() {
+        if tick.feared().next().is_none() {
             return if panicked { Self::SCORE_MIN } else { 0.0 };
         }
         let hull = tick.p.hull_fraction;
@@ -193,10 +193,8 @@ impl RetreatState {
             return low;
         }
         if self.retreat_within_m > 0.0 && low < Self::SCORE_MIN {
-            for &d in &tick.lists.ranges {
-                if d <= self.retreat_within_m {
-                    return Self::SCORE_MIN;
-                }
+            if tick.feared_m().any(|d| d <= self.retreat_within_m) {
+                return Self::SCORE_MIN;
             }
         }
         if panicked && low < Self::SCORE_MIN {
@@ -210,11 +208,11 @@ impl RetreatState {
     fn attacked(&mut self, tick: &Tick) -> bool {
         let p = &tick.p;
         let mut until = p.last_bolt_hit_s + civilian::PANIC_HOLD_S;
-        if self.retreat_within_m > 0.0 && tick.lists.ranges.iter().any(|&d| d <= self.retreat_within_m) {
+        if self.retreat_within_m > 0.0 && tick.feared_m().any(|d| d <= self.retreat_within_m) {
             until = maxf(until, p.now_s + civilian::PANIC_HOLD_S);
         }
         self.threat_until_s = maxf(self.threat_until_s, until);
-        !tick.lists.hostiles.is_empty() && p.now_s < self.threat_until_s
+        tick.feared().next().is_some() && p.now_s < self.threat_until_s
     }
 
     // A civilian's burn toward `v_des`: its nose on the change of velocity, so the main engine does what a
@@ -268,8 +266,7 @@ impl RetreatState {
         self.from_range_m = f64::INFINITY;
         self.goal_id = 0;
         self.shelter = false;
-        for h in 0..tick.lists.hostiles.len() {
-            let row = tick.hostile_row(h);
+        for row in tick.feared() {
             let off = sub(p.position, tick.rows.positions[row]);
             let d = maxf(f64::from(length(off)), 1.0);
             away = add(away, div_s(off, (d * d) as f32));

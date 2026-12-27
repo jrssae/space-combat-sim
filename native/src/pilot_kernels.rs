@@ -211,6 +211,7 @@ impl ScsPilotKernels {
             position,
             self_id,
             leader_id,
+            |_| false,
             lists,
         );
         let mut out = VarArray::new();
