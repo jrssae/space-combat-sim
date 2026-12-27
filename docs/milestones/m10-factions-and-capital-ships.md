@@ -204,7 +204,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T146](m10/T146.md) | A | Cargo bay doors on the reference Babylon 5: sawtooth doors after the docking bay's, pods worked behind them | T140, T142 | Opus | done |
 | [T147](m10/T147.md) | G | One GPU lock per card on oscar | T145 | Sonnet | done |
 | [T148](m10/T148.md) | A | The reference STL as the model: a license audit, then an A/B on the strike carrier | T122 | Opus | done |
-| [T149](m10/T149.md) | A | Every camera shot (the tour, launch, docking and gate shots) reframed for the reference Babylon 5, scored by the shot reviewer against the show | T140, T141, T146 | Opus | in progress |
+| [T149](m10/T149.md) | A | Every camera shot reframed for the reference Babylon 5, scored against the show | T140, T141, T146 | Opus | in progress |
 | [T150](m10/T150.md) | A | The defense grid on the reference Babylon 5: mounts placed and cannons restyled for the model, reviewed against the show first | T140 | Fable | done |
 | [T151](m10/T151.md) | A | The 8 km station's leftover parts untangled | T141 | Opus | done |
 | [T152](m10/T152.md) | A | The raider fighter at its model's scale: 16 m long (16.0 x 34.7 x 3.3 m), engines scaled to keep today's performance | | Fable | done |
@@ -229,7 +229,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T171](m10/T171.md) | A | The AI Avioki aims its bow slightly high, so its heavy guns' line meets the target (Q198) | T169, T170 | Opus | in progress |
 | [T172](m10/T172.md) | A | The Avioki and the Hyperion turn like the Nova: 180 degrees in about 18 s (Q200) | T167, T171 | Opus | in progress |
 | [T173](m10/T173.md) | A | Controls review, for the player of a capital: a proposal, no code | T168 | Opus | done |
-| [T174](m10/T174.md) | A | A carrier leaves a fight with its fighters in formation through its jump point, at once if it is about to die; they dock only outside combat (Q205) | T167, T178 | Opus | in progress |
+| [T174](m10/T174.md) | A | A carrier leaves a fight with its fighters through its jump point (Q205) | T167, T178 | Opus | in progress |
 | [T175](m10/T175.md) | A | "Your ship" in the comms menu of a flown capital, with its turrets' orders: on my target, cease fire, at will (Q207) | T173 | Opus | in progress |
 | [T176](m10/T176.md) | A | The HUD shows a flown capital's orders and its turrets' status (Q207) | T175 | Opus | in progress |
 | [T177](m10/T177.md) | A | Mines arm only at a safe distance from their layer, and the player can make them safe or live (Q207) | T175, T176 | Opus | in progress |
@@ -330,31 +330,32 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T277](m10/T277.md) | A | Repairs of the council's second round, part one | T255 | Opus | not started |
 | [T278](m10/T278.md) | A | Repairs of the council's second round, part two | T270 | Opus | not started |
 | [T279](m10/T279.md) | A | Who shoots at whom, and the station's strength comes back | T270, T265 | Opus | not started |
-| [T280](m10/T280.md) | A | Wreck pieces and their speed in the World frame | T275 | Opus | not started |
-| [T281](m10/T281.md) | A | Every speed told to the core is in the right frame | T280 | Opus | not started |
-| [T282](m10/T282.md) | A | Craft waiting around a carrier keep their distance | T251 | Opus | not started |
-| [T283](m10/T283.md) | A | A drifting mine is drawn where it really is | T277 | Opus | not started |
-| [T284](m10/T284.md) | A | The Sharlin's bay door | T266 | Opus | not started |
-| [T285](m10/T285.md) | A | The guided mine leaves the game | T283 | Opus | not started |
-| [T286](m10/T286.md) | A | Carriers share the fighter pool | T278, T282 | Opus | not started |
-| [T287](m10/T287.md) | A | Repairs from the review of the whole code | T286 | Opus | not started |
-| [T288](m10/T288.md) | A | Fighters and Babylon 5's guns spare unarmed enemies | T270, T279 | Opus | not started |
-| [T289](m10/T289.md) | A | The Narn Jadul station | T62 | Opus | not started |
-| [T290](m10/T290.md) | A | The Narn Jastat station | T62 | Opus | not started |
-| [T291](m10/T291.md) | A | The Centauri station | T62 | Opus | not started |
-| [T292](m10/T292.md) | A | The Earth asteroid base | T62 | Opus | not started |
-| [T293](m10/T293.md) | A | The Varn exile ship | T62 | Opus | not started |
-| [T294](m10/T294.md) | A | Earthforce One | T62 | Opus | not started |
-| [T295](m10/T295.md) | A | The Skydancer survey shuttle | T57 | Opus | not started |
-| [T296](m10/T296.md) | A | The Primus with a mass driver | T27 | Opus | not started |
-| [T297](m10/T297.md) | A | Healthy warships stay out of jump points | T204, T219 | Opus | not started |
-| [T298](m10/T298.md) | A | The transfer station at Io | T62 | Opus | not started |
-| [T299](m10/T299.md) | D | Sprays of particles in every explosion | T11 | Opus | not started |
-| [T300](m10/T300.md) | D | Particles where a bolt hits a hull | T299 | Opus | not started |
+| [T280](m10/T280.md) | A | Wreck pieces and their speed in the World frame | T275 | Opus | in progress |
+| [T281](m10/T281.md) | A | Every speed told to the core is in the right frame | T280 | Opus | in progress |
+| [T282](m10/T282.md) | A | Craft waiting around a carrier keep their distance | T251 | Opus | in progress |
+| [T283](m10/T283.md) | A | A drifting mine is drawn where it really is | T277 | Opus | in progress |
+| [T284](m10/T284.md) | A | The Sharlin's bay door | T266 | Opus | in progress |
+| [T285](m10/T285.md) | A | The guided mine leaves the game | T283 | Opus | in progress |
+| [T286](m10/T286.md) | A | Carriers share the fighter pool | T278, T282 | Opus | in progress |
+| [T287](m10/T287.md) | A | Repairs from the review of the whole code | T286 | Opus | in progress |
+| [T288](m10/T288.md) | A | Fighters and Babylon 5's guns spare unarmed enemies | T270, T279 | Opus | in progress |
+| [T289](m10/T289.md) | A | The Narn Jadul station | T62 | Opus | in progress |
+| [T290](m10/T290.md) | A | The Narn Jastat station | T62 | Opus | in progress |
+| [T291](m10/T291.md) | A | The Centauri station | T62 | Opus | in progress |
+| [T292](m10/T292.md) | A | The Earth asteroid base | T62 | Opus | in progress |
+| [T293](m10/T293.md) | A | The Varn exile ship | T62 | Opus | in progress |
+| [T294](m10/T294.md) | A | Earthforce One | T62 | Opus | in progress |
+| [T295](m10/T295.md) | A | The Skydancer survey shuttle | T57 | Opus | in progress |
+| [T296](m10/T296.md) | A | The Primus with a mass driver | T27 | Opus | in progress |
+| [T297](m10/T297.md) | A | Healthy warships stay out of jump points | T204, T219 | Opus | in progress |
+| [T298](m10/T298.md) | A | The transfer station at Io | T62 | Opus | in progress |
+| [T299](m10/T299.md) | D | Sprays of particles in every explosion | T11 | Opus | in progress |
+| [T300](m10/T300.md) | D | Particles where a bolt hits a hull | T299 | Opus | in progress |
 | [T301](m10/T301.md) | G | The stations in the ship line-up | T289 to T292, T298 | Opus | not started |
 | [T302](m10/T302.md) | A | The EA Aegis defense platform | T62 | Opus | not started |
 | [T303](m10/T303.md) | A | The Narn defense platform | T289 | Opus | not started |
-| [T304](m10/T304.md) | A | The Centauri blockade platform | T302 | Opus | not started |
+| [T304](m10/T304.md) | A | The Centauri blockade platform | T302 | Opus | in progress |
+| [T305](m10/T305.md) | A | Pilots fly round big hulls and stations | T201, T292 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
