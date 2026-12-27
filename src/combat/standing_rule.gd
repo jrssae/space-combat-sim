@@ -33,7 +33,7 @@ var _accidents: Dictionary[int, Array] = {}  # ship -> [[when, press], ...]
 ## The rule with the data file's numbers.
 static func from_file(path: String = DATA_PATH) -> StandingRule:
 	var out := StandingRule.new()
-	var read: Dictionary = DialogBook._read_json(path)
+	var read: Dictionary = JsonFile.load_checked(path)
 	if not String(read["error"]).is_empty() or not read["data"] is Dictionary:
 		push_error("StandingRule: %s" % read["error"])
 		return out

@@ -156,12 +156,12 @@ static func points(ship: CapitalShip) -> Dictionary:
 	for raw: Variant in hardpoints.get("engines", []):
 		var e: Dictionary = raw
 		var r: float = float(e.get("radius_m", PART_HALF_M))
-		_point(keys, packed, "engine:%s" % e.get("name", ""), _vec3(e.get("position")), POINT_ENGINE,
+		_point(keys, packed, "engine:%s" % e.get("name", ""), JsonFile.vec3(e.get("position")), POINT_ENGINE,
 				ship.damage.engine_works(str(e.get("name", ""))), Vector3(r, r, r))
 	for raw: Variant in hardpoints.get("bays", []):
 		var b: Dictionary = raw
 		var mouth: Array = b.get("mouth_m", [2.0 * PART_HALF_M, 2.0 * PART_HALF_M])
-		_point(keys, packed, "bay:%s" % b.get("name", ""), _vec3(b.get("exit", b.get("position"))), POINT_BAY,
+		_point(keys, packed, "bay:%s" % b.get("name", ""), JsonFile.vec3(b.get("exit", b.get("position"))), POINT_BAY,
 				ship.damage.bay_works(str(b.get("name", ""))), Vector3(0.5 * float(mouth[0]), 0.5 * float(mouth[1]), PART_HALF_M))
 	var pivots: Dictionary = {}
 	for rotor: CapitalRotor in ship.rotors:
@@ -276,9 +276,3 @@ static func _places(packed: PackedFloat64Array, stride: int) -> PackedVector3Arr
 	for i: int in range(0, packed.size(), stride):
 		out.append(Vector3(packed[i], packed[i + 1], packed[i + 2]))
 	return out
-
-
-static func _vec3(raw: Variant) -> Vector3:
-	if raw is Array and (raw as Array).size() == 3:
-		return Vector3(float(raw[0]), float(raw[1]), float(raw[2]))
-	return Vector3.ZERO

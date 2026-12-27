@@ -53,7 +53,7 @@ static func problem_of(pieces: Dictionary) -> String:
 			return "pieces.%s.swing.closed_width must be a share of its open width, on a part that turns" % piece
 		if float(entry.get("spin_rad_s", 0.0)) != 0.0:
 			return "pieces.%s has a swing and a spin" % piece
-		if piece == CapitalSections.HULL or _vec3(entry.get("axis")).is_zero_approx():
+		if piece == CapitalSections.HULL or JsonFile.vec3(entry.get("axis")).is_zero_approx():
 			return "pieces.%s has a swing but no axis to turn round" % piece
 	return ""
 

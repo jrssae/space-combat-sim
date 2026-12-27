@@ -86,7 +86,7 @@ func test_the_console_calls_the_showcase_out_and_in_and_parks_the_player_and_a_c
 	assert_eq(showcase.out_count(), 0)
 	# The viewing spots.
 	assert_true(_run("grid showcase view").ok)
-	var spot: Vector3 = station.frame_piece.global_transform * StationGridShowcase._vec3(showcase.data["view"]["position"])
+	var spot: Vector3 = station.frame_piece.global_transform * JsonFile.vec3(showcase.data["view"]["position"])
 	assert_lt(main.services.ship.global_position.distance_to(spot), 1.0, "the player is at the row's viewing spot")
 	assert_true(_run("grid showcase view heavy").ok)
 	var heavy: TurretMount = showcase.mount("heavy")

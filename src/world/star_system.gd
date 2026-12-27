@@ -39,15 +39,14 @@ var _table: Dictionary = {}  # the system's own table, kept to build a scenario'
 ## The system `system_id` of the shipped file, or one with `errors` when it cannot be used.
 static func load_system(system_id: StringName, path: String = PATH) -> StarSystem:
 	var system := StarSystem.new()
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		system.errors.append("%s cannot be read" % path)
+	var file: Dictionary = JsonFile.load_checked(path)
+	if not file["error"].is_empty():
+		system.errors.append(file["error"])
 		return system
-	var json := JSON.new()
-	if json.parse(file.get_as_text()) != OK or not (json.data is Dictionary):
+	if not (file["data"] is Dictionary):
 		system.errors.append("%s is not a JSON object" % path)
 		return system
-	var systems: Variant = (json.data as Dictionary).get("systems")
+	var systems: Variant = (file["data"] as Dictionary).get("systems")
 	if not (systems is Dictionary) or not (systems as Dictionary).has(String(system_id)):
 		system.errors.append("%s lists no system %s" % [path, system_id])
 		return system

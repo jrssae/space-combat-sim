@@ -87,11 +87,11 @@ func _parse_piece(value: Variant, max_shapes: int, max_points: int) -> String:
 		if volume == null:
 			return "collision piece %s has a hit volume that is no box or capsule" % label
 		volumes.append(volume)
-	var lo: Vector3 = _to_vec3(entry["aabb_min"])
+	var lo: Vector3 = JsonFile.vec3(entry["aabb_min"])
 	pieces.append({
 		"name": label,
-		"aabb": AABB(lo, _to_vec3(entry["aabb_max"]) - lo),
-		"bound_center": _to_vec3((bound as Dictionary)["center"]),
+		"aabb": AABB(lo, JsonFile.vec3(entry["aabb_max"]) - lo),
+		"bound_center": JsonFile.vec3((bound as Dictionary)["center"]),
 		"bound_radius": radius,
 		"shapes": shapes,
 		"hit_volumes": volumes,
@@ -111,7 +111,7 @@ static func _shape(value: Variant, max_points: int) -> Dictionary:
 	for raw: Variant in raw_points as Array:
 		if not _is_vec3(raw):
 			return {}
-		points.append(_to_vec3(raw))
+		points.append(JsonFile.vec3(raw))
 	var hull := ConvexPolygonShape3D.new()
 	hull.points = points
 	return {"name": str(entry.get("name", "")), "type": TYPE_HULL, "shape": hull, "transform": Transform3D.IDENTITY}
@@ -128,8 +128,3 @@ static func _is_vec3(value: Variant) -> bool:
 		if not (part is float or part is int):
 			return false
 	return true
-
-
-static func _to_vec3(value: Variant) -> Vector3:
-	var parts: Array = value
-	return Vector3(float(parts[0]), float(parts[1]), float(parts[2]))

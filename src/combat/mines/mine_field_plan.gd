@@ -39,14 +39,14 @@ static func problem(entry: Dictionary) -> String:
 		return "kind must be one of %s" % [MineKinds.NAMES]
 	if str(entry.get("faction", "")).is_empty():
 		return "faction is needed (the side whose mines these are)"
-	if _vec(entry.get("centre", [0, 0, 0])) == null:
+	if JsonFile.vec3_or_null(entry.get("centre", [0, 0, 0])) == null:
 		return "centre must be [x, y, z]"
 	if pattern == "points":
 		var list: Variant = entry.get("points")
 		if not (list is Array) or (list as Array).is_empty():
 			return "points must list at least one [x, y, z]"
 		for p: Variant in list:
-			if _vec(p) == null:
+			if JsonFile.vec3_or_null(p) == null:
 				return "every point must be [x, y, z]"
 		return "" if (list as Array).size() <= MAX_MINES else "at most %d mines" % MAX_MINES
 	var count: Variant = entry.get("count")
@@ -54,14 +54,14 @@ static func problem(entry: Dictionary) -> String:
 		return "count must be a whole number from 1 to %d" % MAX_MINES
 	match pattern:
 		"box":
-			var size: Variant = _vec(entry.get("size"))
+			var size: Variant = JsonFile.vec3_or_null(entry.get("size"))
 			if size == null or (size as Vector3).x <= 0.0 or (size as Vector3).y <= 0.0 or (size as Vector3).z <= 0.0:
 				return "box needs size [x, y, z], each above 0"
 		"sphere", "shell", "ring":
 			if not (float(entry.get("radius_m", 0.0)) > 0.0):
 				return "%s needs radius_m above 0" % pattern
 		"line":
-			if _vec(entry.get("from")) == null or _vec(entry.get("to")) == null:
+			if JsonFile.vec3_or_null(entry.get("from")) == null or JsonFile.vec3_or_null(entry.get("to")) == null:
 				return "line needs from and to, each [x, y, z]"
 	return ""
 
@@ -75,16 +75,16 @@ static func place(entry: Dictionary) -> MineFieldPlan:
 		return plan
 	var faction := StringName(str(entry["faction"]))
 	var kind := StringName(str(entry.get("kind", DEFAULT_KIND)))
-	var centre: Vector3 = _vec(entry.get("centre", [0, 0, 0]))
+	var centre: Vector3 = JsonFile.vec3_or_null(entry.get("centre", [0, 0, 0]))
 	var pattern: String = str(entry.get("pattern", "box"))
 	if pattern == "points":
 		for p: Variant in entry["points"]:
-			plan._add(centre + (_vec(p) as Vector3), faction, kind)
+			plan._add(centre + (JsonFile.vec3_or_null(p) as Vector3), faction, kind)
 		return plan
 	var count: int = int(entry["count"])
 	if pattern == "line":
-		var a: Vector3 = _vec(entry["from"])
-		var b: Vector3 = _vec(entry["to"])
+		var a: Vector3 = JsonFile.vec3_or_null(entry["from"])
+		var b: Vector3 = JsonFile.vec3_or_null(entry["to"])
 		for k: int in count:
 			plan._add(centre + a.lerp(b, 0.5 if count == 1 else float(k) / float(count - 1)), faction, kind)
 		return plan
@@ -116,7 +116,7 @@ func _add(at: Vector3, faction: StringName, kind: StringName) -> void:
 static func _draw(rng: RandomNumberGenerator, pattern: String, entry: Dictionary) -> Vector3:
 	match pattern:
 		"box":
-			var size: Vector3 = _vec(entry["size"])
+			var size: Vector3 = JsonFile.vec3_or_null(entry["size"])
 			return Vector3((rng.randf() - 0.5) * size.x, (rng.randf() - 0.5) * size.y, (rng.randf() - 0.5) * size.z)
 		"sphere":
 			return _unit(rng) * float(entry["radius_m"]) * pow(rng.randf(), 1.0 / 3.0)
@@ -124,7 +124,7 @@ static func _draw(rng: RandomNumberGenerator, pattern: String, entry: Dictionary
 			var thick: float = float(entry.get("thickness_m", 0.0))
 			return _unit(rng) * (float(entry["radius_m"]) + (rng.randf() - 0.5) * thick)
 		_:  # ring
-			var raw_axis: Variant = _vec(entry.get("axis", [0, 1, 0]))
+			var raw_axis: Variant = JsonFile.vec3_or_null(entry.get("axis", [0, 1, 0]))
 			var axis: Vector3 = (raw_axis as Vector3).normalized() if raw_axis != null and (raw_axis as Vector3).length_squared() > 1e-9 else Vector3.UP
 			var side: Vector3 = axis.cross(Vector3.RIGHT if absf(axis.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD).normalized()
 			var round_: Vector3 = axis.cross(side)
@@ -162,12 +162,3 @@ static func _remember(grid: Dictionary, at: Vector3) -> void:
 	if not grid.has(key):
 		grid[key] = [] as Array[Vector3]
 	(grid[key] as Array).append(at)
-
-
-static func _vec(raw: Variant) -> Variant:
-	if raw is Array and (raw as Array).size() == 3:
-		for c: Variant in raw:
-			if not (c is float or c is int):
-				return null
-		return Vector3(float(raw[0]), float(raw[1]), float(raw[2]))
-	return null

@@ -196,8 +196,8 @@ func _build(muzzle: Vector3) -> void:
 		var seat: Dictionary = raw
 		if str(seat.get("role", "")) != ARC_ROLE:
 			continue
-		var root: Vector3 = CapitalGunArcs.vec3(seat.get("position"), Vector3.ZERO)
-		_meet = root + CapitalGunArcs.vec3(seat.get("meet"), Vector3.ZERO)
+		var root: Vector3 = JsonFile.vec3(seat.get("position"), Vector3.ZERO)
+		_meet = root + JsonFile.vec3(seat.get("meet"), Vector3.ZERO)
 		roots.append(root)
 		lines.append(arc(root, _meet))
 	_arcs = _strip("Arcs", ARC_WIDTH * spec.beam_width_m)

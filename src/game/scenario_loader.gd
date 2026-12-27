@@ -48,10 +48,10 @@ static func load(path: String) -> Dictionary:
 
 ## Validates scenario JSON text; `source` names it in error messages.
 static func parse(text: String, source: String = "scenario") -> Dictionary:
-	var json := JSON.new()
-	if json.parse(text) != OK:
-		return _failure("%s: invalid JSON at line %d: %s" % [source, json.get_error_line(), json.get_error_message()])
-	return from_data(json.data, source)
+	var read: Dictionary = JsonFile.parse(text, source)
+	if not read["error"].is_empty():
+		return _failure(read["error"])
+	return from_data(read["data"], source)
 
 
 ## Validates already parsed JSON data.

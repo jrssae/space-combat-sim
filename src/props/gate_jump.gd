@@ -275,6 +275,6 @@ func _abort(why: String) -> PackedStringArray:
 
 
 static func _timing(key: String, fallback: float) -> float:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(TIMING_PATH))
+	var parsed: Variant = JsonFile.read(TIMING_PATH)
 	var value: Variant = (parsed as Dictionary).get(key) if parsed is Dictionary else null
 	return float(value) if (value is float or value is int) and float(value) >= 0.0 else fallback

@@ -13,8 +13,7 @@ static var _loaded: bool = false
 static func data() -> Dictionary:
 	if not _loaded:
 		_loaded = true
-		var file := FileAccess.open(PATH, FileAccess.READ)
-		var parsed: Variant = JSON.parse_string(file.get_as_text()) if file != null else null
+		var parsed: Variant = JsonFile.read_if_any(PATH)
 		if parsed is Dictionary:
 			_data = parsed
 		else:

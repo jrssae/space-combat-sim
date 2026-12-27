@@ -37,11 +37,11 @@ static func make(dir: String, surface: Dictionary) -> ShaderMaterial:
 			material.set_shader_parameter(&"detail_normal_map", normal)
 			material.set_shader_parameter(&"detail_tile_m", tile_m)
 	var tint: Dictionary = surface["band_tint"]
-	material.set_shader_parameter(&"band_base", _vec(tint.get("base", [0.0, 0.0, 0.0])))
+	material.set_shader_parameter(&"band_base", JsonFile.vec3(tint.get("base", [0.0, 0.0, 0.0])))
 	var colours := PackedVector3Array()
 	for row: Variant in tint.get("colours", []):
 		if colours.size() < MAX_LIVERIES:
-			colours.append(_vec(row))
+			colours.append(JsonFile.vec3(row))
 	while colours.size() < MAX_LIVERIES:
 		colours.append(Vector3.ZERO)
 	material.set_shader_parameter(&"band_colours", colours)
@@ -69,7 +69,7 @@ static func _set_bars(material: ShaderMaterial, tint: Dictionary, bars: Dictiona
 	var gap: Array = bars.get("gap_m", [0.0, 0.0])
 	material.set_shader_parameter(&"bar_gap", Vector2(float(gap[0]), float(gap[1])))
 	material.set_shader_parameter(&"bar_half_m", float(bars.get("half_width_m", 0.0)))
-	material.set_shader_parameter(&"band_white", _vec(tint.get("white", [0.65, 0.65, 0.65])))
+	material.set_shader_parameter(&"band_white", JsonFile.vec3(tint.get("white", [0.65, 0.65, 0.65])))
 	material.set_shader_parameter(&"bar_count_choices", counts.size())
 	counts.resize(MAX_BAR_COUNTS)
 	material.set_shader_parameter(&"bar_counts", counts)
@@ -146,12 +146,6 @@ static func _on_setting_changed(key: StringName, _value: Variant) -> void:
 		return
 	for entry: Dictionary in _made:
 		apply_set(entry["material"] as ShaderMaterial, String(entry["dir"]), entry["surface"] as Dictionary)
-
-
-static func _vec(row: Variant) -> Vector3:
-	if row is Array and (row as Array).size() == 3:
-		return Vector3(float(row[0]), float(row[1]), float(row[2]))
-	return Vector3.ZERO
 
 
 static func _texture(path: String) -> Texture2D:

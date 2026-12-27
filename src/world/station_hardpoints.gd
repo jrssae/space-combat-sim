@@ -103,10 +103,10 @@ func mount(name: String) -> Dictionary:
 ## Returns what is wrong with the file, "" when it read.
 func use_grid_layout(asset_id: String, path: String = GRID_LAYOUT_PATH) -> String:
 	grid_mounts.clear()
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		return "%s is missing" % path
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	var file: Dictionary = JsonFile.load_checked(path)
+	if not file["error"].is_empty():
+		return file["error"]
+	var parsed: Variant = file["data"]
 	if not parsed is Dictionary:
 		return "%s is not a JSON object" % path
 	if String((parsed as Dictionary).get("station", "")) != asset_id:
@@ -210,7 +210,7 @@ static func _typed(raw: Dictionary, name: String) -> Variant:
 			for p: Variant in v as Array:
 				if not _is_vec3(p):
 					return "%s.%s has a point that is not [x, y, z]" % [name, k]
-				path.append(_vec(p))
+				path.append(JsonFile.vec3(p))
 			out[k] = path
 		elif v is Array and not (v as Array).is_empty() and (v as Array)[0] is Dictionary:
 			var nested: Array[Dictionary] = []
@@ -223,7 +223,7 @@ static func _typed(raw: Dictionary, name: String) -> Variant:
 		elif v is Array and (v as Array).size() == 3:
 			if not _is_vec3(v):
 				return "%s.%s is not [x, y, z]" % [name, k]
-			out[k] = _vec(v)
+			out[k] = JsonFile.vec3(v)
 		elif v is Array and (v as Array).size() != 3 and _is_point_key(k):
 			return "%s.%s is not [x, y, z]" % [name, k]
 		else:
@@ -244,7 +244,3 @@ static func _is_vec3(value: Variant) -> bool:
 		if not (c is float or c is int):
 			return false
 	return true
-
-
-static func _vec(a: Array) -> Vector3:
-	return Vector3(float(a[0]), float(a[1]), float(a[2]))

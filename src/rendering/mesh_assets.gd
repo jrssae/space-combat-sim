@@ -46,10 +46,9 @@ static func read_manifest(asset_id: String, asset_root: String = ShipSpec.ASSET_
 	var path: String = asset_root.path_join(asset_id).path_join("manifest.json")
 	if _manifests.has(path):
 		return _manifests[path]
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
+	var data: Variant = JsonFile.read_if_any(path)
+	if data == null:
 		return {}
-	var data: Variant = JSON.parse_string(file.get_as_text())
 	manifests_parsed += 1
 	if not data is Dictionary:
 		return {}

@@ -79,7 +79,7 @@ static func laying(kind: int) -> PackedFloat64Array:
 ## What a mine of kind `kind` looks like: the generated mesh, or a colored ball without it.
 static func mesh(kind: int) -> Mesh:
 	var path: String = ASSET_DIR.path_join("manifest.json")
-	var manifest: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	var manifest: Variant = JsonFile.read_if_any(path)
 	if manifest is Dictionary:
 		var entry: Variant = ((manifest as Dictionary).get("mines", {}) as Dictionary).get(String(NAMES[kind]))
 		if entry is Dictionary:
@@ -104,6 +104,6 @@ static func reload() -> void:
 
 static func _read() -> Dictionary:
 	if _data.is_empty():
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+		var parsed: Variant = JsonFile.read(PATH)
 		_data = parsed if parsed is Dictionary else {"kinds": {}, "laying": {}}
 	return _data

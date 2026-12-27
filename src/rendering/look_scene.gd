@@ -252,7 +252,7 @@ func _hull_prop(asset_id: String) -> Node3D:
 		hull.add_child(interior)  # its bays' halls, as the game draws them (M10-T72)
 	node.set_meta(&"aabb", mesh.get_aabb())
 	var fighter: Mesh = MeshAssets.for_asset(SCALE_FIGHTER, asset_root)
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(root.path_join(hull_id).path_join("hardpoints.json")))
+	var data: Variant = JsonFile.read(root.path_join(hull_id).path_join("hardpoints.json"))
 	if fighter == null or not (data is Dictionary):
 		return node
 	for cradle: Dictionary in (data as Dictionary).get("cradles", []):
@@ -267,17 +267,11 @@ func _hull_prop(asset_id: String) -> Node3D:
 ## Where a fighter with the box `fighter` rests on a cradle hardpoint (the carrier's frame): its belly on the pad, its box centred
 ## over the pad, its nose along the cradle's `forward` and its back along `up`.
 static func docked_transform(cradle: Dictionary, fighter: AABB) -> Transform3D:
-	var up: Vector3 = _vec3(cradle.get("up"), Vector3.UP).normalized()
-	var basis: Basis = Hardpoints.look_basis(_vec3(cradle.get("forward"), Vector3.FORWARD), up)
+	var up: Vector3 = JsonFile.vec3(cradle.get("up"), Vector3.UP).normalized()
+	var basis: Basis = Hardpoints.look_basis(JsonFile.vec3(cradle.get("forward"), Vector3.FORWARD), up)
 	var centre: Vector3 = fighter.get_center()
 	var rest := Vector3(centre.x, fighter.position.y - DOCK_GAP_M, centre.z)  # the point of the fighter that meets the pad
-	return Transform3D(basis, _vec3(cradle.get("position"), Vector3.ZERO) - basis * rest)
-
-
-static func _vec3(value: Variant, fallback: Vector3) -> Vector3:
-	if value is Array and (value as Array).size() == 3:
-		return Vector3(float(value[0]), float(value[1]), float(value[2]))
-	return fallback
+	return Transform3D(basis, JsonFile.vec3(cradle.get("position"), Vector3.ZERO) - basis * rest)
 
 
 # How far a box turned by `basis` reaches against `direction` (towards the camera), so a big hull is parked by its near corner.

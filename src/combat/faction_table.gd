@@ -74,10 +74,10 @@ static func load_file(path: String) -> Dictionary:
 
 ## Validates faction JSON text; `source` names it in error messages.
 static func parse(text: String, source: String = "factions") -> Dictionary:
-	var json := JSON.new()
-	if json.parse(text) != OK:
-		return _failure("%s: invalid JSON at line %d: %s" % [source, json.get_error_line(), json.get_error_message()])
-	var result: Dictionary = from_dict(json.data)
+	var read: Dictionary = JsonFile.parse(text, source)
+	if not read["error"].is_empty():
+		return _failure(read["error"])
+	var result: Dictionary = from_dict(read["data"])
 	if not result["ok"]:
 		result["error"] = "%s: %s" % [source, result["error"]]
 	return result

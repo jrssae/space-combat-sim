@@ -67,13 +67,10 @@ var phases: Array[Dictionary] = []
 
 ## The profile in `path`: `{ok: true, profile}` or `{ok: false, error}`.
 static func load_file(path: String = DEFAULT_PATH) -> Dictionary:
-	var text: String = FileAccess.get_file_as_string(path)
-	if text.is_empty():
-		return {"ok": false, "error": "%s: cannot read (%s)" % [path, error_string(FileAccess.get_open_error())]}
-	var json := JSON.new()
-	if json.parse(text) != OK:
-		return {"ok": false, "error": "%s: line %d: %s" % [path, json.get_error_line(), json.get_error_message()]}
-	return from_dict(json.data, path)
+	var file: Dictionary = JsonFile.load_checked(path)
+	if not file["error"].is_empty():
+		return {"ok": false, "error": file["error"]}
+	return from_dict(file["data"], path)
 
 
 ## A profile from its dictionary; every timing is optional (the defaults above).
@@ -108,8 +105,8 @@ static func from_dict(data: Variant, source: String = "launch profile") -> Dicti
 		var raw_pose: Variant = raw.get("%s_pose" % pose, {})
 		if not raw_pose is Dictionary:
 			return {"ok": false, "error": "%s: %s_pose must be {forward, up}" % [source, pose]}
-		var f: Variant = _vec3((raw_pose as Dictionary).get("forward", made.get("%s_forward" % pose)))
-		var u: Variant = _vec3((raw_pose as Dictionary).get("up", made.get("%s_up" % pose)))
+		var f: Variant = JsonFile.vec3_or_null((raw_pose as Dictionary).get("forward", made.get("%s_forward" % pose)))
+		var u: Variant = JsonFile.vec3_or_null((raw_pose as Dictionary).get("up", made.get("%s_up" % pose)))
 		if f == null or u == null or (f as Vector3).is_zero_approx() or (u as Vector3).is_zero_approx() \
 				or absf((f as Vector3).normalized().dot((u as Vector3).normalized())) > 1e-3:
 			return {"ok": false, "error": "%s: %s_pose needs forward and up at right angles" % [source, pose]}
@@ -151,14 +148,6 @@ func lead_s() -> float:
 static func _basis(forward: Vector3, up: Vector3) -> Basis:
 	var back: Vector3 = -forward.normalized()
 	return Basis(up.cross(back).normalized(), up.normalized(), back).orthonormalized()
-
-
-static func _vec3(v: Variant) -> Variant:
-	if v is Vector3:
-		return v
-	if v is Array and (v as Array).size() == 3:
-		return Vector3(float(v[0]), float(v[1]), float(v[2]))
-	return null
 
 
 # A shot's fill light, or why it is not one.

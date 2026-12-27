@@ -20,8 +20,7 @@ var error: String = ""
 
 ## The pool in `path` (with `error` set when it holds no stage).
 static func load_file(path: String) -> ShotPool:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
-	var pool := from_dict(parsed if parsed is Dictionary else {})
+	var pool := from_dict(JsonFile.object_if_any(path))
 	if pool.takes.is_empty():
 		pool.error = "%s holds no takes" % path
 	return pool

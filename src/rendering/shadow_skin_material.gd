@@ -45,7 +45,7 @@ static func make(dir: String, surface: Dictionary) -> ShaderMaterial:
 		material.set_shader_parameter(StringName(key), uniform_value(key, numbers[key]))
 	# The skin is laid out in the hull's authored frame; the mesh is drawn about its own middle.
 	var manifest: Dictionary = MeshAssets.read_manifest(dir.get_file(), dir.get_base_dir())
-	material.set_shader_parameter(&"skin_origin", _vec(manifest.get("centroid_offset", [0.0, 0.0, 0.0])))
+	material.set_shader_parameter(&"skin_origin", JsonFile.vec3(manifest.get("centroid_offset", [0.0, 0.0, 0.0])))
 	apply_set(material, dir, surface)
 	_made.append({"material": material, "dir": dir, "surface": surface})
 	if not Settings.changed.is_connected(_on_setting_changed):
@@ -128,10 +128,5 @@ static func _on_setting_changed(key: StringName, _new: Variant) -> void:
 ## A manifest number as its uniform takes it: a color or a place as a vector, a count (`_steps`) whole.
 static func uniform_value(key: String, value: Variant) -> Variant:
 	if value is Array:
-		return _vec(value)
+		return JsonFile.vec3(value)
 	return int(value) if key.ends_with("_steps") else float(value)
-
-
-static func _vec(value: Variant) -> Vector3:
-	var row: Array = value
-	return Vector3(float(row[0]), float(row[1]), float(row[2]))

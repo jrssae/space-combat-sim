@@ -59,11 +59,11 @@ var mount_work: Dictionary = {}
 
 static func load_file(path: String = PATH) -> BotData:
 	var made := BotData.new()
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		made.error = "no %s" % path
+	var file: Dictionary = JsonFile.load_checked(path)
+	if not file["error"].is_empty():
+		made.error = file["error"]
 		return made
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	var parsed: Variant = file["data"]
 	if not parsed is Dictionary:
 		made.error = "%s is not a JSON object" % path
 		return made
@@ -166,7 +166,7 @@ func _parse(data: Dictionary) -> String:
 			if s.has("work"):
 				if not _is_vec3(s["work"]):
 					return "section %s: work is not three numbers" % key
-				sections[str(key)] = {"work": _vec3(s["work"]), "via": _points(s.get("via", []))}
+				sections[str(key)] = {"work": JsonFile.vec3(s["work"]), "via": _points(s.get("via", []))}
 			elif s.has("z") and s.has("r"):
 				sections[str(key)] = {"z": float(s["z"]), "r": float(s["r"])}
 			else:
@@ -177,7 +177,7 @@ func _parse(data: Dictionary) -> String:
 			var m: Dictionary = (raw_mounts as Dictionary)[key]
 			if not _is_vec3(m.get("work")):
 				return "mount_work %s needs a work point" % key
-			mount_work[str(key)] = {"work": _vec3(m["work"]), "via": _points(m.get("via", []))}
+			mount_work[str(key)] = {"work": JsonFile.vec3(m["work"]), "via": _points(m.get("via", []))}
 	mount_approach_m = float(data.get("mount_approach_m", mount_approach_m))
 	var offsets: Variant = data.get("mount_offset_m", {})
 	if offsets is Dictionary:
@@ -197,7 +197,7 @@ static func _points(value: Variant) -> PackedVector3Array:
 	if value is Array:
 		for p: Variant in value as Array:
 			if _is_vec3(p):
-				out.append(_vec3(p))
+				out.append(JsonFile.vec3(p))
 	return out
 
 
@@ -208,8 +208,3 @@ static func _is_vec3(value: Variant) -> bool:
 		if not (v is float or v is int):
 			return false
 	return true
-
-
-static func _vec3(value: Variant) -> Vector3:
-	var a: Array = value
-	return Vector3(float(a[0]), float(a[1]), float(a[2]))

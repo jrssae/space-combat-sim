@@ -44,7 +44,7 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 			push_warning("MineLayers: %s's mount %s names %s, which is not a mine laid in battle" % [type_id, entry.get("name", ""), weapon])
 			continue
 		out.append({"name": str(entry.get("name", "")), "weapon": weapon, "kind": kind, "section": str(entry.get("section", "")),
-				"position": _vec3(entry.get("position"), Vector3.ZERO), "forward": _vec3(entry.get("forward"), Vector3.FORWARD),
+				"position": JsonFile.vec3(entry.get("position"), Vector3.ZERO), "forward": JsonFile.vec3(entry.get("forward"), Vector3.FORWARD),
 				"blast_scale": CapitalData.weapon_damage_ratio(String(type_id), weapon)})
 	return out
 
@@ -182,9 +182,3 @@ func _on_dropped(at: Vector3, kind: int, owner_id: int) -> void:
 		if int(layer["kind"]) == kind:
 			dropped.emit(at, layer["weapon"], owner_id)
 			return
-
-
-static func _vec3(raw: Variant, fallback: Vector3) -> Vector3:
-	if raw is Array and (raw as Array).size() == 3:
-		return Vector3(float(raw[0]), float(raw[1]), float(raw[2]))
-	return fallback

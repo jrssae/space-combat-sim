@@ -42,11 +42,11 @@ static func load_body(id: StringName, info: Dictionary) -> PlanetLook:
 
 static func from_json_text(text: String, directory: String, info: Dictionary) -> PlanetLook:
 	var look := PlanetLook.new()
-	var json := JSON.new()
-	if json.parse(text) != OK or not (json.data is Dictionary):
+	var data: Variant = JsonFile.parse(text, directory)["data"]
+	if not (data is Dictionary):
 		look.error = "the planet's manifest is not a JSON object"
 		return look
-	var planet: Variant = (json.data as Dictionary).get("planet")
+	var planet: Variant = (data as Dictionary).get("planet")
 	if not (planet is Dictionary) or not ((planet as Dictionary).get("maps") is Dictionary):
 		look.error = "the manifest has no planet maps (not a planet asset?)"
 		return look

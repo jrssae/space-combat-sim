@@ -78,7 +78,7 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 		var chunk: Dictionary = chunk_by_name.get(section_name, {})
 		var piece: String = str(entry.get("piece", CapitalSections.HULL))
 		var box: AABB = section.box if section != null else AABB()
-		var offset: Vector3 = _vec3(chunk.get("offset")) if not chunk.is_empty() else box.get_center()
+		var offset: Vector3 = JsonFile.vec3(chunk.get("offset")) if not chunk.is_empty() else box.get_center()
 		var pivot := Vector3.ZERO
 		var width := Basis.IDENTITY
 		var turn := Transform3D.IDENTITY  # the piece's frame in the body's: a rotor at its pivot, turned as it stopped
@@ -96,7 +96,7 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 			var piece_entry: Dictionary = pieces[k]
 			var part := CapitalWreckPart.new()
 			part.section = b.names.size() - 1
-			var at: Vector3 = (_vec3(piece_entry["offset"]) if k > 0 else offset) - pivot  # its place in the piece's frame
+			var at: Vector3 = (JsonFile.vec3(piece_entry["offset"]) if k > 0 else offset) - pivot  # its place in the piece's frame
 			part.pose = turn * Transform3D(Basis.IDENTITY, at)
 			part.to_part = Transform3D(Basis.IDENTITY, -at)
 			part.mesh = ship.chunk_mesh(section_name, k) if not chunk.is_empty() else null
@@ -303,9 +303,3 @@ func _first(ship: CapitalShip, info: HitInfo, xform: Transform3D) -> int:
 static func _box_distance(box: AABB, p: Vector3) -> float:
 	var q: Vector3 = p.clamp(box.position, box.end)
 	return q.distance_to(p)
-
-
-static func _vec3(value: Variant) -> Vector3:
-	if value is Array and (value as Array).size() == 3:
-		return Vector3(float(value[0]), float(value[1]), float(value[2]))
-	return value if value is Vector3 else Vector3.ZERO

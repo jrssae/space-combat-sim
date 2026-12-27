@@ -141,7 +141,7 @@ func test_rejections_carry_reasons() -> void:
 
 func test_a_missing_system_or_file_says_why() -> void:
 	assert_false(StarSystem.load_system(&"nowhere").is_valid(), "unknown system")
-	assert_string_contains("\n".join(StarSystem.load_system(&"local", "res://data/none.json").errors), "cannot be read")
+	assert_string_contains("\n".join(StarSystem.load_system(&"local", "res://data/none.json").errors), "cannot open")
 
 
 func test_the_star_catalog_still_reads_the_file() -> void:

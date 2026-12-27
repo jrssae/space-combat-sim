@@ -36,7 +36,7 @@ static func engine(entry: Dictionary, hit_points: float, min_reach_m: float) -> 
 	var p := CapitalPart.new()
 	p.kind = ENGINE
 	p._read(entry, hit_points)
-	p.position = _vec3(entry.get("position"))
+	p.position = JsonFile.vec3(entry.get("position"))
 	p.reach_m = min_reach_m + maxf(float(entry.get("radius_m", 0.0)), 0.0) if entry.get("position") is Array else -1.0
 	return p
 
@@ -47,7 +47,7 @@ static func bay(entry: Dictionary, hit_points: float, min_reach_m: float) -> Cap
 	var p := CapitalPart.new()
 	p.kind = BAY
 	p._read(entry, hit_points)
-	p.position = _vec3(entry.get("exit", entry.get("position")))
+	p.position = JsonFile.vec3(entry.get("exit", entry.get("position")))
 	var mouth: Variant = entry.get("mouth_m")
 	var half: float = 0.5 * Vector2(float(mouth[0]), float(mouth[1])).length() if mouth is Array and (mouth as Array).size() == 2 \
 			else float(entry.get("radius_m", 0.0))
@@ -74,7 +74,3 @@ func _read(entry: Dictionary, hit_points: float) -> void:
 	section = str(entry.get("section", ""))
 	max_hp = maxf(hit_points, 1.0)
 	hp = max_hp
-
-
-static func _vec3(raw: Variant) -> Vector3:
-	return Vector3(float(raw[0]), float(raw[1]), float(raw[2])) if raw is Array and (raw as Array).size() == 3 else Vector3.ZERO

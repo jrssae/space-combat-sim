@@ -59,9 +59,7 @@ var error: String = ""
 
 ## The pool in the data file (with `error` set when a stage has no takes).
 static func load_file(path: String = PATH) -> GateShotPool:
-	var file := FileAccess.open(path, FileAccess.READ)
-	var parsed: Variant = JSON.parse_string(file.get_as_text()) if file != null else null
-	return from_dict(parsed if parsed is Dictionary else {})
+	return from_dict(JsonFile.object_if_any(path))
 
 
 static func from_dict(data: Dictionary) -> GateShotPool:

@@ -35,9 +35,9 @@ static func of_entry(entry: Dictionary) -> Dictionary:
 	if not has_arc(entry):
 		return {}
 	var arc: Dictionary = entry["arc"]
-	var up: Vector3 = vec3(entry["rig_up"], Vector3.UP).normalized()
+	var up: Vector3 = JsonFile.vec3(entry["rig_up"], Vector3.UP).normalized()
 	var ahead: Vector3 = Vector3.FORWARD.slide(up).normalized()
-	var at: Vector3 = vec3(entry.get("position"), Vector3.ZERO).slide(up).slide(ahead)
+	var at: Vector3 = JsonFile.vec3(entry.get("position"), Vector3.ZERO).slide(up).slide(ahead)
 	var out: Vector3 = at.normalized() if at.length() > 1e-3 else ahead.cross(up)
 	var from: float = deg_to_rad(float(arc.get("from_deg", 0.0)))
 	var to: float = deg_to_rad(float(arc.get("to_deg", 180.0)))
@@ -98,8 +98,8 @@ static func join(rows: Object, mounts: Array[Dictionary], indices: Dictionary[St
 		if not rig.is_empty():
 			var muzzles := PackedVector3Array()
 			for raw: Variant in rig.get("pitch_muzzles", []):
-				muzzles.append(vec3(raw, Vector3.ZERO))
-			rows.set_mount_barrels(index, vec3(rig.get("trunnion"), Vector3.ZERO), _barrels(rig, "%s_barrels" % m["kind"], muzzles))
+				muzzles.append(JsonFile.vec3(raw, Vector3.ZERO))
+			rows.set_mount_barrels(index, JsonFile.vec3(rig.get("trunnion"), Vector3.ZERO), _barrels(rig, "%s_barrels" % m["kind"], muzzles))
 			if bool(m.get("folds", false)):
 				rows.set_mount_fold(index, float(rig.get("deploy_s", 1.0)), _barrels(rig, "beam_barrels", muzzles)[0])
 		for pair: CapitalGunPair in pairs:
@@ -125,10 +125,6 @@ static func azimuth(up: Vector3, zero: Vector3, toward: Vector3) -> float:
 ## The pose of a mount turned to `p_azimuth` round `up` from `zero`, in the ship's frame: -z along the barrels laid level.
 static func turned(up: Vector3, zero: Vector3, p_azimuth: float) -> Basis:
 	return Basis.looking_at(zero * cos(p_azimuth) + up.cross(zero) * sin(p_azimuth), up)
-
-
-static func vec3(raw: Variant, fallback: Vector3) -> Vector3:
-	return Vector3(float(raw[0]), float(raw[1]), float(raw[2])) if raw is Array and (raw as Array).size() == 3 else fallback
 
 
 static func _round(ahead: Vector3, out: Vector3, angle: float) -> Vector3:

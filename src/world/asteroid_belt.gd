@@ -36,11 +36,7 @@ func _physics_process(_delta: float) -> void:
 
 ## The generated shapes (`shapes.json`): each with its mesh section, bounding radius and spheres; empty when not generated.
 static func shapes() -> Array:
-	var text: String = FileAccess.get_file_as_string(ASSET_DIR.path_join("shapes.json"))
-	if text.is_empty():
-		return []
-	var data: Variant = JSON.parse_string(text)
-	return (data as Dictionary).get("shapes", []) if data is Dictionary else []
+	return JsonFile.object_if_any(ASSET_DIR.path_join("shapes.json")).get("shapes", [])
 
 
 ## A rock's shape and turn picked from `seed_value` alone (a per-rock hash, no shared generator): `{"shape", "basis"}`, to merge

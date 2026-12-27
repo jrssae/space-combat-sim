@@ -71,7 +71,7 @@ func add_berths(hardpoints: Dictionary, berths: CarrierCradles) -> void:
 		if bay_count() == 0:
 			var bay: Dictionary = open[berths.bays[i]]
 			var turn: LaneBend = LaneBend.of_bay(bay, 0.0)
-			bay_at = BayBerths.middle_of_mouth(bay) + (_vec(bay.get("forward")) as Vector3).normalized() * (NAV_OUT_M if turn == null else turn.corner_m)
+			bay_at = BayBerths.middle_of_mouth(bay) + (JsonFile.vec3_or_null(bay.get("forward")) as Vector3).normalized() * (NAV_OUT_M if turn == null else turn.corner_m)
 		names.append(berths.names[i])
 		positions.append(berths.positions[i])
 		outs.append(berths.out_axes[i])
@@ -89,12 +89,12 @@ func add_berths(hardpoints: Dictionary, berths: CarrierCradles) -> void:
 static func port_of(entry: Variant) -> Dictionary:
 	if not (entry is Dictionary):
 		return {}
-	var at: Variant = _vec((entry as Dictionary).get("position"))
-	var out: Variant = _vec((entry as Dictionary).get("out"))
+	var at: Variant = JsonFile.vec3_or_null((entry as Dictionary).get("position"))
+	var out: Variant = JsonFile.vec3_or_null((entry as Dictionary).get("out"))
 	if at == null or out == null or (out as Vector3).is_zero_approx():
 		return {}
 	var out_unit: Vector3 = (out as Vector3).normalized()
-	var up: Variant = _vec((entry as Dictionary).get("up"))
+	var up: Variant = JsonFile.vec3_or_null((entry as Dictionary).get("up"))
 	var up_raw: Vector3 = up if up != null else Vector3.UP
 	var up_square: Vector3 = up_raw - out_unit * up_raw.dot(out_unit)
 	if up_square.length() < 1e-4:
@@ -273,9 +273,3 @@ static func points_of(craft: Ship) -> Dictionary:
 # A right-handed frame whose z is `along` and whose y is `up` (already square to it).
 static func _frame(along: Vector3, up: Vector3) -> Basis:
 	return Basis(up.cross(along).normalized(), up, along)
-
-
-static func _vec(value: Variant) -> Variant:
-	if value is Array and (value as Array).size() == 3:
-		return Vector3(float(value[0]), float(value[1]), float(value[2]))
-	return null

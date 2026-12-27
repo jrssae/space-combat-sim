@@ -155,7 +155,7 @@ func test_missing_file_and_bad_json() -> void:
 	assert_string_contains(missing.error, "gen_assets.sh")
 	var bad: Hardpoints = Hardpoints.from_json_text("{\"center_of_mass\": [0, 0")
 	assert_false(bad.valid)
-	assert_string_contains(bad.error, "not valid JSON")
+	assert_string_contains(bad.error, "invalid JSON")
 	var not_object: Hardpoints = Hardpoints.from_json_text("[1, 2, 3]")
 	assert_false(not_object.valid)
 	assert_string_contains(not_object.error, "not an object")

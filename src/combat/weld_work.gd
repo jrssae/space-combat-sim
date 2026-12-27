@@ -145,7 +145,7 @@ func share() -> float:
 
 static func _table() -> Dictionary:
 	if _rules.is_empty():
-		var read: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+		var read: Variant = JsonFile.read(PATH)
 		assert(read is Dictionary, "%s does not parse" % PATH)
 		_rules = read
 	return _rules

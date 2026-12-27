@@ -19,9 +19,7 @@ extends RefCounted
 static func build(ship: CapitalShip, loaded: ShipSpec, display_name: String) -> bool:
 	ship._manifest = loaded.manifest()
 	ship.sections = CapitalSections.from_manifest(ship._manifest)
-	var text: String = FileAccess.get_file_as_string(loaded.hardpoints_path())
-	var parsed: Variant = JSON.parse_string(text) if not text.is_empty() else null
-	ship._hardpoints = parsed if parsed is Dictionary else {}
+	ship._hardpoints = JsonFile.object_if_any(loaded.hardpoints_path())
 	ship.layout = CapitalPropulsion.layout(ship._hardpoints, false, CapitalPropulsion.is_gravitic(loaded))
 	ship.drive.full_layout = ship.layout
 	var pieces: Dictionary = ship._manifest.get("pieces", {}) if ship._manifest.get("pieces") is Dictionary else {}

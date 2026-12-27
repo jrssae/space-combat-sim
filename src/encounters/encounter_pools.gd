@@ -12,7 +12,7 @@ const VIA_GATE: StringName = &"gate"
 ## The file's settings as {pools, weights, gate_shares, station_raid_share, station_run, raid_via, carrier, capital}, or {} when it is
 ## not a JSON object.
 static func parse(path: String) -> Dictionary:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var parsed: Variant = JsonFile.read(path)
 	if not (parsed is Dictionary):
 		push_warning("EncounterDirector: %s is not a JSON object; no encounters" % path)
 		return {}

@@ -23,7 +23,7 @@ var _warned: Dictionary[String, bool] = {}  # sides and ships whose warning he h
 
 
 func _init(path: String = PATH) -> void:
-	var read: Dictionary = DialogBook._read_json(path)
+	var read: Dictionary = JsonFile.load_checked(path)
 	if String(read["error"]).is_empty() and read["data"] is Dictionary:
 		_cases = read["data"]
 	else:

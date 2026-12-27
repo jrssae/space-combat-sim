@@ -72,25 +72,22 @@ static func load_file(path: String) -> Hardpoints:
 static func load_collision_only(path: String) -> Array[Dictionary]:
 	var hp := Hardpoints.new()
 	var out: Array[Dictionary] = []
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
+	var data: Dictionary = JsonFile.object_if_any(path)
+	if not (data.get("collision") is Array):
 		return out
-	var data: Variant = JSON.parse_string(file.get_as_text())
-	if not (data is Dictionary) or not ((data as Dictionary).get("collision") is Array):
-		return out
-	for value: Variant in (data as Dictionary)["collision"] as Array:
+	for value: Variant in data["collision"] as Array:
 		if not hp._parse_collision(value).is_empty():
 			return [] as Array[Dictionary]
 	return hp.collision
 
 
 static func from_json_text(text: String) -> Hardpoints:
-	var json := JSON.new()
-	if json.parse(text) != OK:
-		return _failed("hardpoints are not valid JSON (line %d: %s)" % [json.get_error_line(), json.get_error_message()])
-	if not (json.data is Dictionary):
+	var read: Dictionary = JsonFile.parse(text, "hardpoints")
+	if not read["error"].is_empty():
+		return _failed(read["error"])
+	if not (read["data"] is Dictionary):
 		return _failed("hardpoints root is not an object")
-	return from_dict(json.data as Dictionary)
+	return from_dict(read["data"] as Dictionary)
 
 
 static func from_dict(data: Dictionary) -> Hardpoints:
@@ -143,22 +140,22 @@ static func look_basis(forward: Vector3, up: Vector3 = Vector3.UP) -> Basis:
 
 # Fills the fields from `data`; returns "" or the first problem found.
 func _parse(data: Dictionary) -> String:
-	if not _is_vec3(data.get("center_of_mass")):
+	if not JsonFile.is_vec3(data.get("center_of_mass")):
 		return "hardpoints have no center_of_mass [x, y, z]"
-	center_of_mass = _to_vec3(data["center_of_mass"])
+	center_of_mass = JsonFile.vec3(data["center_of_mass"])
 
 	var camera: Variant = data.get("cockpit_camera")
-	if not (camera is Dictionary) or not _is_vec3((camera as Dictionary).get("position")):
+	if not (camera is Dictionary) or not JsonFile.is_vec3((camera as Dictionary).get("position")):
 		return "hardpoints have no cockpit_camera.position"
 	var camera_dict: Dictionary = camera
-	var forward: Vector3 = _vec3_or(camera_dict.get("forward"), Vector3.FORWARD)
-	var up: Vector3 = _vec3_or(camera_dict.get("up"), Vector3.UP)
-	cockpit_camera = Transform3D(look_basis(forward, up), _to_vec3(camera_dict["position"]))
+	var forward: Vector3 = JsonFile.vec3(camera_dict.get("forward"), Vector3.FORWARD)
+	var up: Vector3 = JsonFile.vec3(camera_dict.get("up"), Vector3.UP)
+	cockpit_camera = Transform3D(look_basis(forward, up), JsonFile.vec3(camera_dict["position"]))
 
 	var chase: Variant = data.get("chase_anchor")
-	if not (chase is Dictionary) or not _is_vec3((chase as Dictionary).get("position")):
+	if not (chase is Dictionary) or not JsonFile.is_vec3((chase as Dictionary).get("position")):
 		return "hardpoints have no chase_anchor.position"
-	chase_anchor = _to_vec3((chase as Dictionary)["position"])
+	chase_anchor = JsonFile.vec3((chase as Dictionary)["position"])
 
 	var muzzle_list: Variant = data.get("muzzles")
 	if not (muzzle_list is Array):
@@ -213,9 +210,9 @@ func _parse_target_dome(value: Variant) -> String:
 	if entry.is_empty():
 		return ""
 	var radius_m: float = _number_or(entry.get("radius_m"), 0.0)
-	if not _is_vec3(entry.get("center")) or radius_m <= 0.0:
+	if not JsonFile.is_vec3(entry.get("center")) or radius_m <= 0.0:
 		return "hardpoints target_dome needs center [x, y, z] and a radius_m above 0"
-	target_dome = {"center": _to_vec3(entry["center"]), "radius_m": radius_m}
+	target_dome = {"center": JsonFile.vec3(entry["center"]), "radius_m": radius_m}
 	return ""
 
 
@@ -229,27 +226,27 @@ func _parse_nav_lights(value: Variant) -> String:
 	# A hull with no running lights (a Vorlon's) names its cabin alone.
 	var lit: bool = ["port", "starboard", "top", "top_lamp", "top_lamp_range_m"].any(func(key: String) -> bool: return entry.has(key))
 	for key: String in (["port", "starboard", "top", "top_lamp", "cabin"] if lit else ["cabin"]):
-		if not _is_vec3(entry.get(key)):
+		if not JsonFile.is_vec3(entry.get(key)):
 			return "hardpoints nav_lights.%s must be [x, y, z]" % key
-		out[key] = _to_vec3(entry[key])
+		out[key] = JsonFile.vec3(entry[key])
 	for key: String in (["top_lamp_range_m", "cabin_range_m"] if lit else ["cabin_range_m"]):
 		var range_m: float = _number_or(entry.get(key), 0.0)
 		if range_m <= 0.0:
 			return "hardpoints nav_lights.%s must be a number above 0" % key
 		out[key] = range_m
 	if entry.has("cabin_color"):
-		if not _is_vec3(entry["cabin_color"]):
+		if not JsonFile.is_vec3(entry["cabin_color"]):
 			return "hardpoints nav_lights.cabin_color must be [r, g, b]"
-		var lamp: Vector3 = _to_vec3(entry["cabin_color"])
+		var lamp: Vector3 = JsonFile.vec3(entry["cabin_color"])
 		out["cabin_color"] = Color(lamp.x, lamp.y, lamp.z)
 	var corners: Variant = entry.get("corners", [])
 	if not (corners is Array):
 		return "hardpoints nav_lights.corners must be a list of [x, y, z]"
 	var points: Array[Vector3] = []
 	for point: Variant in corners as Array:
-		if not _is_vec3(point):
+		if not JsonFile.is_vec3(point):
 			return "hardpoints nav_lights.corners must be a list of [x, y, z]"
-		points.append(_to_vec3(point))
+		points.append(JsonFile.vec3(point))
 	out["corners"] = points
 	nav_lights = out
 	return ""
@@ -265,18 +262,18 @@ func _parse_screens(value: Variant) -> String:
 			return "screen %s is not an object" % str(key)
 		var screen: Dictionary = entry
 		for field: String in ["center", "normal", "up"]:
-			if not _is_vec3(screen.get(field)):
+			if not JsonFile.is_vec3(screen.get(field)):
 				return "screen %s needs %s [x, y, z]" % [str(key), field]
 		var extent: Variant = screen.get("size")
 		if not (extent is Array) or (extent as Array).size() != 2 or _number_or((extent as Array)[0], 0.0) <= 0.0 or _number_or((extent as Array)[1], 0.0) <= 0.0:
 			return "screen %s needs a positive size [width, height]" % str(key)
-		var normal: Vector3 = _to_vec3(screen["normal"])
-		var up: Vector3 = _to_vec3(screen["up"])
+		var normal: Vector3 = JsonFile.vec3(screen["normal"])
+		var up: Vector3 = JsonFile.vec3(screen["up"])
 		if normal.is_zero_approx() or up.is_zero_approx():
 			return "screen %s has a zero normal or up" % str(key)
 		normal = normal.normalized()
 		up = (up - normal * up.dot(normal)).normalized()
-		var center: Vector3 = _to_vec3(screen["center"])
+		var center: Vector3 = JsonFile.vec3(screen["center"])
 		out[str(key)] = {
 			"center": center,
 			"normal": normal,
@@ -290,9 +287,9 @@ func _parse_screens(value: Variant) -> String:
 				return "screen %s needs texels_per_m above 0" % str(key)
 			out[str(key)]["texels_per_m"] = float(screen["texels_per_m"])
 		if screen.has("tint"):
-			if not _is_vec3(screen["tint"]):
+			if not JsonFile.is_vec3(screen["tint"]):
 				return "screen %s needs tint [r, g, b]" % str(key)
-			var tint: Vector3 = _to_vec3(screen["tint"])
+			var tint: Vector3 = JsonFile.vec3(screen["tint"])
 			out[str(key)]["tint"] = Color(tint.x, tint.y, tint.z)
 	screens = out
 	return ""
@@ -305,13 +302,13 @@ func _parse_chunk(value: Variant) -> String:
 	var entry: Dictionary = value
 	if not (entry.get("name") is String) or not (entry.get("obj") is String):
 		return "chunk %d needs string name and obj" % index
-	if not _is_vec3(entry.get("offset")):
+	if not JsonFile.is_vec3(entry.get("offset")):
 		return "chunk %d needs offset [x, y, z]" % index
 	chunks.append({
 		"name": String(entry["name"]),
 		"obj": String(entry["obj"]),
-		"offset": _to_vec3(entry["offset"]),
-		"joint": _to_vec3(entry["joint"]) if _is_vec3(entry.get("joint")) else _to_vec3(entry["offset"]),
+		"offset": JsonFile.vec3(entry["offset"]),
+		"joint": JsonFile.vec3(entry["joint"]) if JsonFile.is_vec3(entry.get("joint")) else JsonFile.vec3(entry["offset"]),
 		"mesh": String(entry.get("mesh", "")) if entry.get("mesh") is String else "",
 	})
 	return ""
@@ -319,10 +316,10 @@ func _parse_chunk(value: Variant) -> String:
 
 func _parse_turret(value: Variant) -> String:
 	var index: int = turrets.size()
-	if not (value is Dictionary) or not _is_vec3((value as Dictionary).get("position")):
+	if not (value is Dictionary) or not JsonFile.is_vec3((value as Dictionary).get("position")):
 		return "turret %d needs position [x, y, z]" % index
 	var entry: Dictionary = value
-	var up: Vector3 = _vec3_or(entry.get("up"), Vector3.UP)
+	var up: Vector3 = JsonFile.vec3(entry.get("up"), Vector3.UP)
 	if up.is_zero_approx():
 		return "turret %d has a zero up" % index
 	var arc_deg: float = _number_or(entry.get("arc_deg"), 200.0)
@@ -333,7 +330,7 @@ func _parse_turret(value: Variant) -> String:
 		return "turret %d barrel_m must not be negative" % index
 	turrets.append({
 		"name": str(entry.get("name", "turret_%d" % index)),
-		"position": _to_vec3(entry["position"]),
+		"position": JsonFile.vec3(entry["position"]),
 		"up": up.normalized(),
 		"arc_deg": arc_deg,
 		"barrel_m": barrel_m,
@@ -343,23 +340,23 @@ func _parse_turret(value: Variant) -> String:
 
 func _parse_cargo_pod(value: Variant) -> String:
 	var index: int = cargo_pods.size()
-	if not (value is Dictionary) or not _is_vec3((value as Dictionary).get("position")):
+	if not (value is Dictionary) or not JsonFile.is_vec3((value as Dictionary).get("position")):
 		return "cargo pod %d needs position [x, y, z]" % index
 	var entry: Dictionary = value
-	var up: Vector3 = _vec3_or(entry.get("up"), Vector3.UP)
-	var forward: Vector3 = _vec3_or(entry.get("forward"), Vector3.FORWARD)
+	var up: Vector3 = JsonFile.vec3(entry.get("up"), Vector3.UP)
+	var forward: Vector3 = JsonFile.vec3(entry.get("forward"), Vector3.FORWARD)
 	if up.is_zero_approx() or forward.is_zero_approx() or absf(up.normalized().dot(forward.normalized())) > 0.01:
 		return "cargo pod %d needs a non-zero up and forward at right angles" % index
 	up = up.normalized()
 	forward = forward.normalized()
 	cargo_pods.append({
 		"name": str(entry.get("name", "pod_%d" % index)),
-		"position": _to_vec3(entry["position"]),
+		"position": JsonFile.vec3(entry["position"]),
 		"up": up,
 		"forward": forward,
-		"transform": Transform3D(Basis(up.cross(-forward), up, -forward), _to_vec3(entry["position"])),
+		"transform": Transform3D(Basis(up.cross(-forward), up, -forward), JsonFile.vec3(entry["position"])),
 		# The way the pod comes off its spindle and how far before it is clear of it (M10-T97, Q131: first in, last out).
-		"slide": _vec3_or(entry.get("slide"), Vector3.ZERO),
+		"slide": JsonFile.vec3(entry.get("slide"), Vector3.ZERO),
 		"slide_m": float(entry.get("slide_m", 0.0)),
 	})
 	return ""
@@ -374,14 +371,14 @@ static func collision_entry(value: Variant) -> Dictionary:
 
 func _parse_muzzle(value: Variant) -> String:
 	var index: int = muzzles.size()
-	if not (value is Dictionary) or not _is_vec3((value as Dictionary).get("position")):
+	if not (value is Dictionary) or not JsonFile.is_vec3((value as Dictionary).get("position")):
 		return "muzzle %d needs position [x, y, z]" % index
 	var entry: Dictionary = value
-	var direction: Vector3 = _vec3_or(entry.get("direction"), Vector3.FORWARD)
+	var direction: Vector3 = JsonFile.vec3(entry.get("direction"), Vector3.FORWARD)
 	if direction.is_zero_approx():
 		return "muzzle %d has a zero direction" % index
 	direction = direction.normalized()
-	var position: Vector3 = _to_vec3(entry["position"])
+	var position: Vector3 = JsonFile.vec3(entry["position"])
 	muzzles.append({
 		"name": str(entry.get("name", "muzzle_%d" % index)),
 		"position": position,
@@ -397,7 +394,7 @@ func _parse_collision(value: Variant) -> String:
 		return "collision %d is not an object" % index
 	var entry: Dictionary = value
 	var label: String = str(entry.get("name", "collision_%d" % index))
-	if not _is_vec3(entry.get("position")):
+	if not JsonFile.is_vec3(entry.get("position")):
 		return "collision %s needs position [x, y, z]" % label
 	var basis: Basis = Basis.IDENTITY
 	if entry.has("basis"):
@@ -410,10 +407,10 @@ func _parse_collision(value: Variant) -> String:
 	match type:
 		TYPE_BOX:
 			var size: Variant = entry.get("size")
-			if not _is_vec3(size) or not _positive(_to_vec3(size)):
+			if not JsonFile.is_vec3(size) or not _positive(JsonFile.vec3(size)):
 				return "collision %s box needs a positive size [x, y, z]" % label
 			var box := BoxShape3D.new()
-			box.size = _to_vec3(size)
+			box.size = JsonFile.vec3(size)
 			shape = box
 		TYPE_CAPSULE:
 			var radius: float = _number_or(entry.get("radius"), 0.0)
@@ -434,7 +431,7 @@ func _parse_collision(value: Variant) -> String:
 		"name": label,
 		"type": type,
 		"shape": shape,
-		"transform": Transform3D(basis, _to_vec3(entry["position"])),
+		"transform": Transform3D(basis, JsonFile.vec3(entry["position"])),
 	})
 	return ""
 
@@ -446,9 +443,9 @@ static func _parse_basis(value: Variant) -> Variant:
 		return null
 	var columns: Dictionary = value
 	for key: String in ["x", "y", "z"]:
-		if not _is_vec3(columns.get(key)):
+		if not JsonFile.is_vec3(columns.get(key)):
 			return null
-	var basis := Basis(_to_vec3(columns["x"]), _to_vec3(columns["y"]), _to_vec3(columns["z"]))
+	var basis := Basis(JsonFile.vec3(columns["x"]), JsonFile.vec3(columns["y"]), JsonFile.vec3(columns["z"]))
 	if basis.determinant() < 0.5:
 		return null  # degenerate or a reflection
 	return basis.orthonormalized()
@@ -466,21 +463,3 @@ static func _positive(v: Vector3) -> bool:
 
 static func _number_or(value: Variant, fallback: float) -> float:
 	return float(value) if value is float or value is int else fallback
-
-
-static func _vec3_or(value: Variant, fallback: Vector3) -> Vector3:
-	return _to_vec3(value) if _is_vec3(value) else fallback
-
-
-static func _is_vec3(value: Variant) -> bool:
-	if not (value is Array) or (value as Array).size() != 3:
-		return false
-	for part: Variant in value as Array:
-		if not (part is float or part is int):
-			return false
-	return true
-
-
-static func _to_vec3(value: Variant) -> Vector3:
-	var parts: Array = value
-	return Vector3(float(parts[0]), float(parts[1]), float(parts[2]))

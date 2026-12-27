@@ -36,7 +36,7 @@ func _setup_comms() -> void:
 			_panel = services.radio._panel
 			return
 		services.radio = self
-	var speakers: Dictionary = DialogBook._read_json(DialogBook.SPEAKERS_PATH)
+	var speakers: Dictionary = JsonFile.load_checked(DialogBook.SPEAKERS_PATH)
 	if String(speakers["error"]).is_empty():
 		_book.add_speakers(speakers["data"], DialogBook.SPEAKERS_PATH)
 	_panel = CommsPanel.new()
@@ -46,7 +46,7 @@ func _setup_comms() -> void:
 
 # A data file's object, or {} with an error pushed.
 static func _read_data(path: String, owner_name: String) -> Dictionary:
-	var read: Dictionary = DialogBook._read_json(path)
+	var read: Dictionary = JsonFile.load_checked(path)
 	if not String(read["error"]).is_empty() or not read["data"] is Dictionary:
 		push_error("%s: %s" % [owner_name, read["error"]])
 		return {}

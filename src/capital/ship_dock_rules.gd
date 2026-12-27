@@ -112,7 +112,7 @@ static func _read() -> Dictionary:
 	_loaded = true
 	_file = {}
 	if FileAccess.file_exists(DATA_PATH):
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH))
+		var parsed: Variant = JsonFile.read(DATA_PATH)
 		if parsed is Dictionary:
 			_file = parsed
 		else:

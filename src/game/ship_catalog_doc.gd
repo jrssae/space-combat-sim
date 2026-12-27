@@ -22,8 +22,8 @@ static func rows(data: ShipCatalogData, asset_root: String = ShipSpec.ASSET_ROOT
 		if role == "capital":
 			role = "capital (%s%s)" % [data.text(id, "capital_class"), ", civilian" if data.is_civilian_capital(id) else ""]
 		var row: Dictionary = {"id": String(id), "faction": data.text(id, "faction"), "role": role,
-				"size": _size(_json(asset_root.path_join(asset).path_join("manifest.json"))), "hull": "?", "weapons": "?",
-				"jump": "?", "fighters": _fighters(_json(asset_root.path_join(asset).path_join("hardpoints.json")))}
+				"size": _size(JsonFile.object_if_any(asset_root.path_join(asset).path_join("manifest.json"))), "hull": "?", "weapons": "?",
+				"jump": "?", "fighters": _fighters(JsonFile.object_if_any(asset_root.path_join(asset).path_join("hardpoints.json")))}
 		if spec != null:
 			row["hull"] = "%d" % roundi(spec.hull_max)
 			row["weapons"] = _weapons(spec)
@@ -109,11 +109,3 @@ static func _fighters(hardpoints: Dictionary) -> String:
 	var cradles: Variant = hardpoints.get("cradles", [])
 	var count: int = (cradles as Array).size() if cradles is Array else 0
 	return "yes (%d cradles)" % count if count > 0 else "no"
-
-
-# A generated JSON file, {} when it is missing (the assets not built) or not an object.
-static func _json(path: String) -> Dictionary:
-	if not FileAccess.file_exists(path):
-		return {}
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	return parsed if parsed is Dictionary else {}

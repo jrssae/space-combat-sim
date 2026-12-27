@@ -34,14 +34,14 @@ static func load_file(path: String) -> SkyManifest:
 
 static func from_json_text(text: String) -> SkyManifest:
 	var manifest := SkyManifest.new()
-	var json := JSON.new()
-	if json.parse(text) != OK:
-		manifest.error = "manifest is not valid JSON (line %d: %s)" % [json.get_error_line(), json.get_error_message()]
+	var read: Dictionary = JsonFile.parse(text, "manifest")
+	if not read["error"].is_empty():
+		manifest.error = read["error"]
 		return manifest
-	if not (json.data is Dictionary):
+	if not (read["data"] is Dictionary):
 		manifest.error = "manifest root is not an object"
 		return manifest
-	var data: Dictionary = json.data
+	var data: Dictionary = read["data"]
 	var field: Variant = data.get("star_field")
 	if not (field is Dictionary):
 		manifest.error = "manifest has no star_field (built before M4-T30c? run scripts/gen_assets.sh)"

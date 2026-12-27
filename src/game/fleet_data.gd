@@ -52,10 +52,10 @@ static func load_fleet(id: StringName) -> Variant:
 	var path: String = "%s%s.json" % [DIR, id]
 	if not exists(id):
 		return "no fleet '%s' (%s)" % [id, ", ".join(PackedStringArray(ids()))]
-	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(path)) != OK:
-		return "%s: invalid JSON at line %d: %s" % [path, json.get_error_line(), json.get_error_message()]
-	var made: Variant = from_data(json.data, path)
+	var file: Dictionary = JsonFile.load_checked(path)
+	if not file["error"].is_empty():
+		return file["error"]
+	var made: Variant = from_data(file["data"], path)
 	if made is Dictionary and (made as Dictionary)["id"] != id:
 		return "%s: id must be the file's name, got '%s'" % [path, made["id"]]
 	return made

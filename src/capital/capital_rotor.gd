@@ -54,8 +54,8 @@ func setup(cap: CapitalShip, p_name: String, entry: Dictionary, shapes: Array[Di
 	name = "Rotor_%s" % p_name.to_pascal_case()
 	capital = cap
 	piece_name = p_name
-	pivot = _vec3(entry.get("pivot", [0.0, 0.0, 0.0]))
-	var raw_axis: Vector3 = _vec3(entry.get("axis", [0.0, 0.0, 1.0]))
+	pivot = JsonFile.vec3(entry.get("pivot", [0.0, 0.0, 0.0]))
+	var raw_axis: Vector3 = JsonFile.vec3(entry.get("axis", [0.0, 0.0, 1.0]))
 	axis = raw_axis.normalized() if raw_axis.length() > 1e-6 else Vector3.BACK
 	built_spin_rad_s = float(entry.get("spin_rad_s", 0.0))
 	runs_open = bool(entry.get("runs_open", false))
@@ -226,9 +226,3 @@ func _park_shapes() -> void:
 			capital.shape_owner_set_transform(owner_id, rest * (node as CollisionShape3D).transform)
 			capital.shape_owner_set_disabled(owner_id, true)
 			_parked_owners.append(owner_id)
-
-
-static func _vec3(value: Variant) -> Vector3:
-	if value is Array and (value as Array).size() == 3:
-		return Vector3(float(value[0]), float(value[1]), float(value[2]))
-	return Vector3.ZERO

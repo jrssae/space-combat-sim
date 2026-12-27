@@ -59,7 +59,11 @@ static func load_file(path: String) -> ShipCatalogData:
 ## The catalogue in `text`; `source` names it in errors.
 static func parse(text: String, source: String) -> ShipCatalogData:
 	var out := ShipCatalogData.new()
-	var parsed: Variant = JSON.parse_string(text)
+	var read: Dictionary = JsonFile.parse(text, source)
+	if not read["error"].is_empty():
+		out.error = read["error"]
+		return out
+	var parsed: Variant = read["data"]
 	if not (parsed is Dictionary):
 		out.error = "%s: not a JSON object" % source
 		return out

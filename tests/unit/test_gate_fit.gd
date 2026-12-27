@@ -108,7 +108,7 @@ func test_the_arms_and_lamps_stand_outside_the_rim() -> void:
 			for p: Vector3 in GateFit.corners(child as CollisionShape3D):
 				points.append(p)
 	for lamp: Dictionary in Jumpgate._shared_data["lights"]:
-		points.append(Jumpgate._vec(lamp["position"], Vector3.ZERO))
+		points.append(JsonFile.vec3(lamp["position"], Vector3.ZERO))
 	points.append_array(gate._tips(Jumpgate._shared_data))
 	var axes: Vector2 = gate.fit.semi_axes() - Vector2.ONE * 5.0
 	for p: Vector3 in points:

@@ -53,8 +53,8 @@ static func create(mark: Dictionary, text: String, index: int, atlas: Dictionary
 	if cell.x < 0:
 		return null
 	var height: float = float(mark.get("height_m", 10.0))
-	var normal := _vec(mark.get("normal"))
-	var basis: Basis = HullMarks.quad_basis(normal, _vec(mark.get("up")))
+	var normal := JsonFile.vec3(mark.get("normal"))
+	var basis: Basis = HullMarks.quad_basis(normal, JsonFile.vec3(mark.get("up")))
 	var side: float = HullMarks.quad_side_m(height, atlas)
 	var stretch: float = float(mark.get("stretch", 1.0))
 	var shift: float = (offset if not is_nan(offset) else HullMarks.offsets(text, atlas, stretch)[index]) * height
@@ -72,7 +72,7 @@ static func create(mark: Dictionary, text: String, index: int, atlas: Dictionary
 		node._wear(_material(texture, path, cell, columns, colour, layer))
 	node.only_faction = StringName(str(mark.get("only_faction", "")))
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.transform = Transform3D(basis, _vec(mark.get("position")) + normal.normalized() * HullMarks.STANDOFF_M + basis.x * shift)
+	node.transform = Transform3D(basis, JsonFile.vec3(mark.get("position")) + normal.normalized() * HullMarks.STANDOFF_M + basis.x * shift)
 	return node
 
 
@@ -83,8 +83,8 @@ static func create_placard(mark: Dictionary, size: Vector2) -> Array[HullMarkNod
 	if size == Vector2.ZERO:
 		return out
 	var board: Dictionary = mark["placard"]
-	var normal := _vec(mark.get("normal"))
-	var basis: Basis = HullMarks.quad_basis(normal, _vec(mark.get("up")))
+	var normal := JsonFile.vec3(mark.get("normal"))
+	var basis: Basis = HullMarks.quad_basis(normal, JsonFile.vec3(mark.get("up")))
 	var line: float = HullMarks.placard_line_m(mark)
 	# Each layer: its name, size, colour and how many steps behind the letters it sits.
 	for layer: Array in [["Panel", size, board.get("colour"), 1.0], ["Line", size + Vector2.ONE * 2.0 * line, board.get("line_colour"), 2.0]]:
@@ -98,7 +98,7 @@ static func create_placard(mark: Dictionary, size: Vector2) -> Array[HullMarkNod
 		node.only_faction = StringName(str(mark.get("only_faction", "")))
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var standoff: float = HullMarks.STANDOFF_M - float(layer[3]) * HullMarks.PLACARD_STEP_M
-		node.transform = Transform3D(basis, _vec(mark.get("position")) + normal.normalized() * standoff)
+		node.transform = Transform3D(basis, JsonFile.vec3(mark.get("position")) + normal.normalized() * standoff)
 		out.append(node)
 	return out
 
@@ -131,12 +131,12 @@ static func _in_light(shader: Shader, colour: Color, glow: Dictionary) -> Shader
 	var m := ShaderMaterial.new()
 	m.shader = shader
 	m.set_shader_parameter(&"paint", colour)
-	m.set_shader_parameter(&"lamp", _vec(glow.get("lamp")))
-	m.set_shader_parameter(&"direction", _vec(glow.get("direction")).normalized())
+	m.set_shader_parameter(&"lamp", JsonFile.vec3(glow.get("lamp")))
+	m.set_shader_parameter(&"direction", JsonFile.vec3(glow.get("direction")).normalized())
 	m.set_shader_parameter(&"cos_outer", cos(deg_to_rad(float(glow.get("outer_deg", 0.0)))))
 	m.set_shader_parameter(&"cos_inner", cos(deg_to_rad(float(glow.get("inner_deg", 0.0)))))
 	m.set_shader_parameter(&"range_m", float(glow.get("range_m", 1.0)))
-	m.set_shader_parameter(&"light_color", _vec(glow.get("colour")))
+	m.set_shader_parameter(&"light_color", JsonFile.vec3(glow.get("colour")))
 	m.set_shader_parameter(&"emission_energy", float(glow.get("strength", 0.0)))
 	return m
 
@@ -159,8 +159,8 @@ static func create_image(mark: Dictionary, dir: String) -> HullMarkNode:
 	var path: String = dir.path_join(str(mark.get("image", "")))
 	if not ResourceLoader.exists(path):
 		return null
-	var normal := _vec(mark.get("normal"))
-	var basis: Basis = HullMarks.quad_basis(normal, _vec(mark.get("up")))
+	var normal := JsonFile.vec3(mark.get("normal"))
+	var basis: Basis = HullMarks.quad_basis(normal, JsonFile.vec3(mark.get("up")))
 	var node := HullMarkNode.new()
 	node.name = "Mark%s" % str(mark.get("name", "image")).to_pascal_case().validate_node_name()
 	var quad := QuadMesh.new()
@@ -170,7 +170,7 @@ static func create_image(mark: Dictionary, dir: String) -> HullMarkNode:
 	node._wear(_image_material(path, dir.path_join(str(glow.get("file", ""))) if glow.has("file") else "", float(glow.get("energy", 0.0))))
 	node.only_faction = StringName(str(mark.get("only_faction", "")))
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.transform = Transform3D(basis, _vec(mark.get("position")) + normal.normalized() * HullMarks.STANDOFF_M)
+	node.transform = Transform3D(basis, JsonFile.vec3(mark.get("position")) + normal.normalized() * HullMarks.STANDOFF_M)
 	return node
 
 
@@ -218,10 +218,6 @@ static func _material(texture: Texture2D, path: String, cell: Vector2i, columns:
 	m.render_priority = layer  # see-through quads are sorted by their middles, which puts a dark print over its letters from ahead
 	_materials[key] = m
 	return m
-
-
-static func _vec(v: Variant) -> Vector3:
-	return Vector3(float(v[0]), float(v[1]), float(v[2])) if v is Array and (v as Array).size() == 3 else Vector3.ZERO
 
 
 static func _colour(v: Variant) -> Color:

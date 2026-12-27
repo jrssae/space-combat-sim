@@ -11,9 +11,7 @@ static var _cache: Dictionary = {}
 ## Every hull's entry by asset id, read on first use: `distance_m`, `fills`, `held_by` (if any) and `hull_m`.
 static func places() -> Dictionary:
 	if _cache.is_empty():
-		var json := JSON.new()
-		var read: bool = json.parse(FileAccess.get_file_as_string(FILE)) == OK and json.data is Dictionary
-		var found: Variant = (json.data as Dictionary).get("places") if read else null
+		var found: Variant = JsonFile.object_if_any(FILE).get("places")
 		if not found is Dictionary:
 			push_error("ChasePlaces: %s has no places" % FILE)
 			return {}

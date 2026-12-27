@@ -40,9 +40,5 @@ static func save_file(career: Career, path: String = DEFAULT_PATH) -> String:
 
 # The saved data in `file_path`, or null when there is no such file or it does not hold a JSON object.
 static func _read(file_path: String) -> Variant:
-	if not FileAccess.file_exists(file_path):
-		return null
-	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(file_path)) != OK or not (json.data is Dictionary):
-		return null
-	return json.data
+	var saved: Variant = JsonFile.load_checked(file_path)["data"]
+	return saved if saved is Dictionary else null

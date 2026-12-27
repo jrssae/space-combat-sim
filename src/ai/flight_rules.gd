@@ -35,7 +35,7 @@ static func shared() -> FlightRules:
 
 ## The rules in `path`; a missing or broken file, or a bad number, warns and keeps the default.
 static func from_file(path: String = PATH) -> FlightRules:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	var parsed: Variant = JsonFile.read_if_any(path)
 	if not (parsed is Dictionary):
 		push_warning("FlightRules: %s is missing or not a JSON object; defaults" % path)
 		return FlightRules.new()

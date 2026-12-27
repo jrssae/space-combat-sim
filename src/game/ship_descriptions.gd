@@ -33,6 +33,6 @@ static func _text(type: StringName, key: String) -> String:
 
 static func _read() -> Dictionary:
 	if _ships.is_empty():
-		var root: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILE))
+		var root: Variant = JsonFile.read(FILE)
 		_ships = (root as Dictionary).get("ships", {}) if root is Dictionary else {}
 	return _ships
