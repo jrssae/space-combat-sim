@@ -19,8 +19,9 @@ func test_an_event_that_would_pass_the_cap_waits_until_there_is_room() -> void:
 	assert_eq(_director().alive_count(), 3, "3 + 2 would pass 4: the second waits")
 	assert_eq(_director().waiting, second)
 	assert_ne(DebugConsole.registry.read("encounters.waiting")["value"], "none", "the provider says so")
+	assert_gt(_director()._try_in_s, 0.0, "tried again every second, not every tick")
 	_director().release_all()
-	await wait_physics_frames(2)
+	await _fly(EncounterDirector.CHECK_S + 0.1)
 	assert_null(_director().waiting, "it starts once there is room")
 	assert_eq(_director().alive_count(), 2)
 

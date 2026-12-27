@@ -22,6 +22,8 @@ const SPEAKER: StringName = &"control"
 ## Events built ahead.
 const BUILT_AHEAD: int = 3
 const CHECK_S: float = 1.0
+## With no clear place for an event that is due, it looks again this much later, s.
+const AGAIN_S: float = 48.0
 ## A beaten side leaves the field to the other this long before that goes too, s.
 const QUIET_S: float = 60.0
 ## Whoever has not found a way out by then is let go once the player is this far off, s and m.
@@ -124,7 +126,7 @@ func prepare() -> void:
 		for ship: Combatant in services.ships.all_ships():
 			var type: StringName = services.ships.type_of(ship)
 			pool_before[type] = pool_before.get(type, 0) + 1
-	while _built.size() < BUILT_AHEAD and _built.size() < _open_events().size():
+	while _built_open() < mini(BUILT_AHEAD, _open_events().size()):
 		if not _build_next():
 			return
 
@@ -155,7 +157,7 @@ func _physics_process(delta: float) -> void:
 	match phase:
 		Phase.WAITING:
 			if director.on and due_in_s <= 0.0 and not _start_any():
-				due_in_s = CapitalEventSpot.TRIES  # nowhere is clear now: it looks again when the player has flown on
+				due_in_s = AGAIN_S  # nowhere is clear now: it looks again when the player has flown on
 		Phase.PLAYING:
 			_step_play()
 		Phase.LEAVING:
@@ -222,9 +224,14 @@ func _start_any() -> bool:
 	for i: int in _built.size():
 		if director.kind_on(_built[i]["event"]["switch"]) and _start(i):
 			return true
-	if _built.is_empty():
+	if _built_open() == 0:
 		_build_next()
 	return false
+
+
+# How many of the built events may come now: one whose switch went off since waits until it is on again.
+func _built_open() -> int:
+	return _built.filter(func(b: Dictionary) -> bool: return director.kind_on(b["event"]["switch"])).size()
 
 
 func _start(i: int) -> bool:

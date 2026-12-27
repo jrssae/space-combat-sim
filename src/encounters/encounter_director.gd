@@ -89,6 +89,7 @@ var next_due_s: float = 0.0
 var forced: int = 0
 ## An event that is due but held by the cap or the pools.
 var waiting: EncounterEvent = null
+var _try_in_s: float = 0.0
 var last_event: EncounterEvent = null
 var events_started: int = 0
 var ships_released: int = 0
@@ -231,6 +232,7 @@ func next_in_s() -> float:
 func _physics_process(delta: float) -> void:
 	if on:
 		elapsed_s += delta
+		_try_in_s -= delta
 		_start_due()
 	_check_in_s -= delta
 	if _check_in_s <= 0.0:
@@ -238,7 +240,7 @@ func _physics_process(delta: float) -> void:
 		check_releases()
 
 
-# At most one event a tick: the one waiting, else the next once its time has come.
+# At most one event a tick: the one waiting, tried again every `CHECK_S`, else the next once its time has come.
 func _start_due() -> void:
 	sync_switches()
 	if waiting != null and not plan.kind_on(waiting.kind):
@@ -247,7 +249,11 @@ func _start_due() -> void:
 		return
 	if waiting == null and elapsed_s >= next_due_s:
 		waiting = take_next()
-	if waiting != null and start_scheduled(waiting):
+		_try_in_s = 0.0
+	if waiting == null or _try_in_s > 0.0:
+		return
+	_try_in_s = CHECK_S
+	if start_scheduled(waiting):
 		waiting = null
 
 
