@@ -85,8 +85,8 @@ fn the_nearest_kin_is_of_the_own_people_of_any_kind() {
         (5, RAIDERS, ROLE_COMBAT, 10.0, v(0.0, 0.0, -1500.0), STILL),
     ]);
     let contacts = [1, 2, 3, 4];
-    assert_eq!(nearest_kin(&view(&rows, &contacts, &[])), 2, "the Starfury, not the nearer Narn ship");
-    assert_eq!(nearest_kin(&view(&rows, &[1, 4], &[])), -1, "only what the contacts list holds counts");
+    assert_eq!(nearest_kin_from(&view(&rows, &contacts, &[]), None), 2, "the Starfury, not the nearer Narn ship");
+    assert_eq!(nearest_kin_from(&view(&rows, &[1, 4], &[]), None), -1, "only what the contacts list holds counts");
 }
 
 #[test]
@@ -100,7 +100,7 @@ fn no_kin_beyond_the_threat_is_run_to() {
         (5, RAIDERS, ROLE_COMBAT, 10.0, threat, STILL),
     ]);
     let seen = view(&rows, &[1, 2], &[]);
-    assert_eq!(nearest_kin(&seen), 1, "the Starfury is the nearest kin");
+    assert_eq!(nearest_kin_from(&seen, None), 1, "the Starfury is the nearest kin");
     assert_eq!(nearest_kin_from(&seen, Some(threat)), 2, "but the freighter behind is the one it runs to");
     let flight = flee_from(&seen, v(0.0, 0.0, 1.0), threat).unwrap();
     assert_eq!(flight.goal, 2);
@@ -447,7 +447,7 @@ fn a_liner_a_wreck_a_disabled_hull_and_one_with_no_guns_left_shelter_nobody() {
         seen.capitals = &known;
         assert!(!under_cover(&seen), "{what}: beside it a civilian is under no guns");
         assert_eq!(nearest_station(&seen, STATION_SIGHT_M), None, "{what}: no station, nor is its drum");
-        assert_eq!(nearest_kin(&seen), if company { 1 } else { -1 }, "{what}");
+        assert_eq!(nearest_kin_from(&seen, None), if company { 1 } else { -1 }, "{what}");
         let flight = flee_from(&seen, away, threat);
         assert_eq!(flight.map(|f| f.shelter), company.then_some(false), "{what}");
         if let Some(f) = flight {

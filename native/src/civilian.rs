@@ -126,11 +126,7 @@ pub fn of_station(rows: &Rows, j: usize) -> bool {
 /// neutral port within `STATION_SIGHT_M` of its skin (M7-T55: Babylon 5 for any civilian), or an armed warship as near; -1 for
 /// none. A station or a warship is a shelter before any fellow civilian; else the nearer wins, a big hull by its skin, a ship by
 /// its centre.
-pub fn nearest_kin(v: &View) -> i32 {
-    nearest_kin_from(v, None)
-}
-
-/// `nearest_kin`, leaving out any that lies beyond the threat at `threat_at` (M7-T55): the way there passes the attacker.
+/// Any that lies beyond the threat at `threat_at` (M7-T55) is left out: the way there passes the attacker.
 pub fn nearest_kin_from(v: &View, threat_at: Option<Vector3>) -> i32 {
     let at = v.rows.positions[v.own_row];
     let mut best = -1;
