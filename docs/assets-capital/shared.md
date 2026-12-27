@@ -104,7 +104,8 @@ tools/procgen/assets/capital_test_cruiser.py   the test hull: one of every part,
   - `engines[]`: `thrust` (the push on the ship), `exhaust`, `share` (of the ship's thrust; they add up to 1), `radius_m`;
   - `rotors[]`: `piece`, `pivot`, `axis`, `spin_rad_s`, `sections`;
   - `lights[]`: `direction`, `role` (`port`, `starboard`, `top`, `beacon`, `flood`), `colour` (linear RGB), `range_m`; or `tip` with a
-    `radius_m` (`tip_light`): a point at a mast's tip (`CapitalTipLights`);
+    `radius_m` (`tip_light`): a point at a mast's tip (`CapitalTipLights`); with `blink` it goes slowly on and off, in the shader.
+    The Narn stations share their paint, windows, red and white navigation lights and beacon: `styles/narn_station.py`;
   - `marks[]` (painted lettering): `position` (the letter's centre on the face), `normal`, `up`, `text` (`initial`, the
     ship's first letter, or a fixed string), `height_m`, `colour`, optional `stretch` (wider print) and `glow` (its flood lamp's light, below); with `mark_atlas`
     (`file`, `chars`, `columns`, `glyph_height_share`, `widths`, `tracking`, `space`: the letters' own widths, so `HullMarks.offsets`

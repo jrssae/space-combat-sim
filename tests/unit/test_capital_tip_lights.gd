@@ -51,3 +51,13 @@ func test_a_light_of_the_drive_follows_the_engine_nearest_to_it() -> void:
 	tips.set_engine_levels(PackedFloat64Array([1.0, 0.0]))
 	assert_eq(tips.drawn(1).r, 0.0, "its engine dead")
 	assert_almost_eq(tips.resting_tints()[1].r, 0.2, 0.001)
+
+
+func test_a_blinking_light_is_told_apart_by_its_radius_and_seen_as_far() -> void:
+	var beacon: Dictionary = (HARDPOINTS["lights"][1] as Dictionary).merged({"blink": true})
+	var tips: CapitalTipLights = autofree(CapitalTipLights.make({"lights": [HARDPOINTS["lights"][1], beacon]}))
+	assert_almost_eq(tips.drawn(0).a, 2.0, 0.001, "a steady one")
+	assert_almost_eq(tips.drawn(1).a, -2.0, 0.001, "the shader blinks a point of negative radius")
+	assert_lt(tips.point_tints()[3].a, 0.0, "and its glow with it")
+	assert_almost_eq(CapitalTipLights.seen_m(tips.drawn(1)), CapitalTipLights.seen_m(tips.drawn(0)), 0.01)
+	assert_string_contains(CapitalTipLights.MARKER_SHADER.code, "INSTANCE_CUSTOM.a < 0.0")
