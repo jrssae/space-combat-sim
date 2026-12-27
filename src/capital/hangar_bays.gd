@@ -10,8 +10,6 @@ extends CarrierDock
 ## A craft coming home was turned away: `reason` says why.
 signal turned_away(craft: Ship, reason: String)
 
-## A door shuts this long after its bay was last used, s.
-const DOOR_IDLE_S: float = 3.0
 ## Craft drawn onto a lift wait this long for others before it takes them down, s.
 const LIFT_GATHER_S: float = 2.0
 ## A lift sinks for its next trip this long after its last trip reached the floor: its craft have run clear of it by then, s.
@@ -274,7 +272,7 @@ func _all_idle() -> bool:
 	for bay: String in _bays:
 		var door: BayDoorNode = door_of(bay)
 		var lift: BayElevator = _bays[bay]["lift"]
-		if not rules.queue_of(bay).is_empty() or (door != null and door.amount > 0.0) or (lift != null and not lift.is_free()) \
+		if not rules.queue_of(bay).is_empty() or (door != null and not door.is_at_rest()) or (lift != null and not lift.is_free()) \
 				or _visitor_passing(bay):
 			return false
 	return true
@@ -294,7 +292,7 @@ func _pump(bay: String, delta: float) -> void:
 	var queue: Array[Dictionary] = rules.queue_of(bay)
 	var door: BayDoorNode = door_of(bay)
 	var lift: BayElevator = state["lift"]
-	if queue.is_empty() and int(held_in_bay.get(bay, 0)) == 0 and (door == null or door.amount <= 0.0) \
+	if queue.is_empty() and int(held_in_bay.get(bay, 0)) == 0 and (door == null or door.is_at_rest()) \
 			and (lift == null or lift.is_free()) and not _visitor_passing(bay):
 		ship.lights.set_bay_in_use(bay, false)
 		return  # at rest
@@ -308,8 +306,10 @@ func _pump(bay: String, delta: float) -> void:
 			ship.set_bay_door(bay, true)
 		else:
 			state["idle_s"] = float(state["idle_s"]) + delta
-			if door.is_open() and float(state["idle_s"]) >= DOOR_IDLE_S:
-				ship.set_bay_door(bay, false)
+			if float(state["idle_s"]) >= float(options["door_idle_s"]):
+				var stays: bool = door.is_blocked()
+				if door.is_open() != stays:
+					ship.set_bay_door(bay, stays)
 	else:  # an open bay has its hall's light on for a craft in its mouth
 		ship.lights.set_bay_in_use(bay, not queue.is_empty() or _bay_busy(bay) or _visitor_passing(bay))
 	for craft: Ship in rules.break_off(bay, _motion.swinging, delta):

@@ -158,7 +158,7 @@ func test_the_hyperion_opens_a_door_only_for_its_own_craft_and_shuts_it_after() 
 	assert_eq(opened.size(), 1, "one door opened, its own bay's: %s" % [opened.keys()])
 	var used: String = opened.keys()[0] if not opened.is_empty() else ""
 	assert_true(used.begins_with("bay_fury"), "a Starfury bay")
-	await _fly(CapitalHangar.DOOR_IDLE_S + BayDoors.ROLL_SECONDS + 2.0)
+	await _fly(float(HangarRules.DEFAULTS["door_idle_s"]) + BayDoors.ROLL_SECONDS + 2.0)
 	assert_almost_eq(h.door_of(used).amount, 0.0, 1e-3, "shut again once its craft was clear")
 	# Home again: the same bay's door opens for it, it docks, the door shuts and it is aboard.
 	assert_eq(h.recall_all(), 1)

@@ -116,6 +116,9 @@ func test_one_bay_ahead_with_every_lane_free_of_the_ship_and_none_at_the_flanks(
 	assert_eq(range(cradles.count()).filter(cap.dock.ports.is_visitors), [VISITOR], "and one place for visitors")
 	for i: int in cradles.count():
 		assert_almost_eq(cradles.out_axis(i), Vector3.FORWARD, Vector3.ONE * 1e-4, "out ahead")
+	assert_ne(_met(cap, 0, NIAL_M), "", "its door shuts the lane")
+	(cap.bay_doors[BAY] as BayDoorNode).snap(true)
+	await wait_physics_frames(2)
 	for i: int in VISITOR:
 		assert_eq(_met(cap, i, NIAL_M + Vector3(2.0, 2.0, 0.0) * NIAL_ROOM_M), "", "a Nial's lane")
 	var fit: Dictionary = BayMouthFit.of_bay(bays[0]).of_craft("minbari_flyer")

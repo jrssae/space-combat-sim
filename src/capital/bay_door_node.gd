@@ -8,6 +8,8 @@ extends Node3D
 ## It starts to roll open (`opening`) or shut, `at` its middle (World-local): once a move, never for a door set in place
 ## (`snap`, `hold`), one told what it does already or one with no power.
 signal moving(opening: bool, at: Vector3)
+## It stands elsewhere than it did (`amount`).
+signal moved
 
 ## Past this the shutter is not drawn: the bay's mouth is under a pixel from that far, so its red cannot show either.
 const DRAW_RANGE_M: float = 20000.0
@@ -15,7 +17,13 @@ const DRAW_RANGE_M: float = 20000.0
 ## The bay this door closes.
 var bay: String = ""
 ## 0 shut, 1 open: where the door is on the sim's clock (the hangar and the docking wait for 1).
-var amount: float = 0.0
+var amount: float = 0.0:
+	set(value):
+		if value != amount:
+			amount = value
+			moved.emit()
+## Its bay is shot off and the door with it: nothing is drawn or in the way, and nobody waits for it (`set_gone`).
+var gone: bool = false
 var _door: Dictionary = {}
 var _dir: String = ""
 var _roll_s: float = BayDoors.ROLL_SECONDS
@@ -82,9 +90,28 @@ func is_open() -> bool:
 	return _target > 0.5
 
 
+## Whether nothing keeps its hangar at work: shut, or gone.
+func is_at_rest() -> bool:
+	return gone or amount <= 0.0
+
+
+## Whether a craft is in its way, so that it must not shut.
+func is_blocked() -> bool:
+	return false
+
+
+## Takes the door away with its bay, or puts it back, shut.
+func set_gone(p_gone: bool) -> void:
+	if p_gone == gone:
+		return
+	gone = false
+	snap(p_gone)
+	gone = p_gone
+
+
 ## Rolls toward open (true) or shut (false); a door with no power stays put.
 func set_open(open: bool) -> void:
-	if power <= 0.0:
+	if power <= 0.0 or gone:
 		return
 	var target: float = 1.0 if open else 0.0
 	var starts: bool = target != _target
@@ -97,6 +124,8 @@ func set_open(open: bool) -> void:
 
 ## Jumps to open or shut at once (a test, or a freshly spawned hull).
 func snap(open: bool) -> void:
+	if gone:
+		return
 	_target = 1.0 if open else 0.0
 	amount = _target
 	_was = amount
@@ -116,6 +145,8 @@ func set_power(level: float) -> void:
 
 ## Holds the door part-way (0 shut, 1 open), for a look sheet.
 func hold(at: float) -> void:
+	if gone:
+		return
 	amount = clampf(at, 0.0, 1.0)
 	_target = amount
 	_was = amount

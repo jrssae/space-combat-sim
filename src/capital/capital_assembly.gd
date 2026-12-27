@@ -163,6 +163,10 @@ static func _add_doors(ship: CapitalShip) -> void:
 		ship.hull_piece.add_child(node)
 		if node.glow != null:
 			ship.hull_piece.add_child(node.glow)
+		if node is PlateDoorNode:
+			(node as PlateDoorNode).solid = BayLeaves.make(ship, node, door)
+			if (node as PlateDoorNode).solid != null:
+				ship.surfaces.doors.append((node as PlateDoorNode).solid)
 
 
 # The bays' halls, out of the sun's light: a ship flying into one goes into the interior light, and an open bay's lamp

@@ -7,6 +7,8 @@ extends RefCounted
 var file: String = ""
 ## The point it turns about, in the hull's frame.
 var joint: Vector3 = Vector3.ZERO
+## The corners of its solid where it lies shut, in the hull's frame; empty for a plate that stops nothing.
+var hull: PackedVector3Array = []
 # Its way: the shares of the opening, and at each how far it has moved, m, and how far its aft end has tipped down, rad.
 var _shares: PackedFloat32Array = []
 var _moves: PackedVector3Array = []
@@ -20,6 +22,8 @@ static func all_of(door: Dictionary) -> Array[BayPlate]:
 		var plate := BayPlate.new()
 		plate.file = str(entry["file"])
 		plate.joint = JsonFile.vec3(entry["joint"])
+		for corner: Array in entry.get("hull", []):
+			plate.hull.append(JsonFile.vec3(corner))
 		for step: Array in entry["way"]:
 			plate._shares.append(float(step[0]))
 			plate._moves.append(JsonFile.vec3(step[1]))

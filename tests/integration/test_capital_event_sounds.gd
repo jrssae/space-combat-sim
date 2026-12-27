@@ -146,7 +146,7 @@ func test_a_launch_and_its_bay_door_are_heard_once_each_where_they_happen() -> v
 	assert_lt(float(moves[0]["off"]), 0.1, "at the door")
 	var door := cap.bay_doors[moves[0]["bay"]] as BayDoorNode
 	assert_lt((launches[0]["at"] as Vector3).distance_to(door.global_position), 60.0, "the craft is in its bay's mouth")
-	await _fly(CapitalHangar.DOOR_IDLE_S + 4.0, func() -> bool: return moves.size() > 1)
+	await _fly(float(HangarRules.DEFAULTS["door_idle_s"]) + 4.0, func() -> bool: return moves.size() > 1)
 	assert_eq(main.audio.times_played(DOORS), 2, "and one as it shuts")
 	assert_false(bool(moves[-1]["opening"]))
 	assert_eq(main.audio.times_played(LAUNCH), 1)

@@ -30,6 +30,7 @@ const DEFAULTS: Dictionary = {
 	"reach_margin_m": 500.0,  # and one that was farther counts as back this much inside
 	"home_per_lane": 0,  # no more than this many craft fly home to one lane, or out of it, at a time; the rest are called later (0: no limit)
 	"door_lead_m": 1500.0,  # a door opens for a returning craft this far out
+	"door_idle_s": 3.0,  # and shuts this long after its bay was last used
 	"out_at_once": 4,  # a carrier of warships has no more than this many of them out
 	"regrow_s": 0.0,  # a lost fighter grows again after this long, one at a time (0: never)
 	"relief_s": 30.0,  # and sends another for a lost one after this long

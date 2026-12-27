@@ -513,6 +513,7 @@ func _register_surfaces() -> void:
 	if sim == null or sim.core == null:
 		return
 	surfaces.register(sim.core, get_instance_id(), name, rotors, damageable, damage)
+	surfaces.lay_doors(self)
 
 
 # A hit or ram on the hull or a rotor (which says which) is named by the section it landed in.

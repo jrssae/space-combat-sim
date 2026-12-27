@@ -235,7 +235,7 @@ func _doors(spec: String) -> ConsoleResult:
 	if verb != "open" and verb != "close":
 		var states: PackedStringArray = []
 		for bay: String in ship.bay_doors:
-			states.append("%s %s" % [bay, "open" if ship.bay_door_open(bay) else "shut"])
+			states.append("%s %s" % [bay, "gone" if (ship.bay_doors[bay] as BayDoorNode).gone else "open" if ship.bay_door_open(bay) else "shut"])
 		return ConsoleResult.line("; ".join(states) if not states.is_empty() else "no bay doors")
 	var bays: Array = [parts[1]] if parts.size() > 1 else ship.bay_doors.keys()
 	var moved: int = 0
