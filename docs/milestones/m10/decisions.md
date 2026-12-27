@@ -561,3 +561,4 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q589 | How far an explosion hurts (2026-12-27, T310) | The maintainer: "the explosion damage must be **limited to the range of the fireball it creates, or maybe a little further**"; the fireball may have to be **larger** for the damage hoped for |
 | Q590 | No debris from the ancients (2026-12-27, T308) | The maintainer: "i blew up the vorlon dreadnaut and i see debris. **vorlons and shadows do not leave debris**". One rule for every ship of the two, fighters too |
 | Q591 | Military ships in the target menu (2026-12-27, T311) | The maintainer: "when targetting ships, faction military vessels show up in the civilians list. expected is a **faction specific military list**" |
+| Q592 | The Sharlin's wireframe (2026-12-27, T312) | The maintainer: it "is **missing the core hull section**. it's as if the ship is hollow" |

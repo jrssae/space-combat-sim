@@ -362,6 +362,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T309](m10/T309.md) | A | The Omega's and the Nova's forward hulls tear apart rightly | T192 | Opus | not started |
 | [T310](m10/T310.md) | A | An explosion hurts no farther than its fireball | T299 | Opus | not started |
 | [T311](m10/T311.md) | A | Other peoples' warships have their own target list | T163 | Sonnet | not started |
+| [T312](m10/T312.md) | A | The Sharlin's wireframe has a body | T28 | Opus | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
