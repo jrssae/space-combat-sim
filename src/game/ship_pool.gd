@@ -291,6 +291,7 @@ func _park(combatant: Combatant) -> void:
 		ship.remove_meta(CarrierDock.DOCKED_META)  # no longer a carrier's docked fighter (M10-T19)
 	if ship.has_meta(CarrierJumps.RIDING_META):
 		ship.remove_meta(CarrierJumps.RIDING_META)
+	HullPass.clear(ship)  # solid to everyone in its next life
 	ship.tier_exempt = false
 	ship.inside_station = false
 	ship.linear_velocity = Vector3.ZERO

@@ -69,11 +69,13 @@ var _orders: Array[Dictionary] = []
 var _sent: Array = []  # ships on their way in after it
 var _told: Array[Combatant] = []  # told to follow, neither through nor left behind yet
 var _places: Dictionary = {}  # ship instance id -> its place astern
+var _pass: HullPass = null  # those told to follow, while they pass through the ship
 
 
 ## `crew_of` returns the fighters out (`Array[Combatant]`); by default a capital's hangar's and complement's.
 func _init(p_carrier: CapitalBody, crew_of: Callable = Callable()) -> void:
 	carrier = p_carrier
+	_pass = HullPass.new(p_carrier)
 	_crew_of = crew_of
 	var hangar: CapitalHangar = _hangar()
 	if hangar != null:
@@ -102,13 +104,10 @@ static func judge(close: int, out: int, last_s: float, left_s: float, exit_s: fl
 
 ## The fighters out and flying whose pilots take orders.
 func crew() -> Array[Combatant]:
-	var out: Array[Combatant] = []
 	var all: Array[Combatant] = _crew_of.call() if _crew_of.is_valid() else _own_crew()
-	for c: Combatant in all:
-		if c != null and is_instance_valid(c.ship) and c.ship.is_inside_tree() and c.ship.is_visible_in_tree() \
-				and not JumpCapability.is_destroyed(c.ship) and WingBriefing.pilot_of(c) != null:
-			out.append(c)
-	return out
+	return all.filter(func(c: Combatant) -> bool:
+		return c != null and is_instance_valid(c.ship) and c.ship.is_inside_tree() and c.ship.is_visible_in_tree() \
+				and not JumpCapability.is_destroyed(c.ship) and WingBriefing.pilot_of(c) != null)
 
 
 ## The fighters out now are the ones it leaves with, whoever's they are from here on.
@@ -230,6 +229,7 @@ func cancel(is_here: bool = false) -> void:
 	_orders.clear()
 	_places.clear()
 	_told.clear()
+	_pass.end_all()
 	stage = Stage.HERE
 
 
@@ -256,7 +256,7 @@ func follow_point(point: JumpVortex, jumps: CarrierJumps, crosses_in_s: float = 
 	_told = out.duplicate()
 	var lanes_of: PackedVector2Array = _lanes_in(out, frame, point.fit.mouth_radius_m)
 	for i: int in out.size():
-		out[i].ship.add_collision_exception_with(carrier)  # it goes down its funnel faster than one just launched gets out of its way
+		_pass.let_through(out[i].ship)  # it goes down its funnel faster than one just launched gets out of its way
 		var turn: float = turn_s(out[i].ship, frame.origin)
 		jumps.later(maxf(crosses_in_s, gone_s - fly_s(out[i].ship, frame.origin, _rest())) - turn, _follow_now.bind(out[i], lanes_of[i], point, jumps, shut_s, self))
 
@@ -271,12 +271,15 @@ func pending() -> Array[Combatant]:
 # `c`'s turn; `_held` keeps this alive until then.
 func _follow_now(c: Combatant, lane: Vector2, point: JumpVortex, jumps: CarrierJumps, shut_s: float, _held: CarrierLeave) -> void:
 	if not is_instance_valid(point) or not point.is_active() or not is_instance_valid(c) or c not in _told or c not in crew():
+		if c != null and is_instance_valid(c.ship):
+			_pass.end(c.ship)
 		return
 	var ship: Ship = c.ship
 	point.let_off(ship)  # its close kills none of them, in time or not
 	var frame: Transform3D = point.true_frame()
 	if _going([c], frame.origin, shut_s - SimClock.now()).is_empty():
 		point.unspare(ship)
+		_pass.end(ship)
 		return
 	_drawn_to(c, frame * Vector3(lane.x, lane.y, point.fit.depth_m))
 	BehaviourFollowPath.attach(WingBriefing.pilot_of(c), _way_in(point, lane, frame.affine_inverse() * ship.global_position))
@@ -492,10 +495,8 @@ func _leaves_bay(hangar: CapitalHangar, c: Combatant) -> bool:
 # `ship` is on its own again: it meets the others as anyone does.
 func _solid(ship: Ship) -> void:
 	_told = _told.filter(func(c: Combatant) -> bool: return is_instance_valid(c) and c.ship != ship)
-	for body: PhysicsBody3D in ship.get_collision_exceptions():
-		if body == carrier or body is Ship:
-			ship.remove_collision_exception_with(body)
-			body.remove_collision_exception_with(ship)
+	_pass.end(ship)
+	HullPass.clear(ship, func(body: PhysicsBody3D) -> bool: return body == carrier or body is Ship)
 
 
 func _lanes_in(going: Array[Combatant], frame: Transform3D, radius_m: float) -> PackedVector2Array:
@@ -596,5 +597,4 @@ func _world() -> WorldFrame:
 
 
 func _rest() -> Vector3:
-	var world: WorldFrame = _world()
-	return world.rest_velocity() if world != null else Vector3.ZERO
+	return _world().rest_velocity() if _world() != null else Vector3.ZERO
