@@ -6,6 +6,9 @@ const TYPE: StringName = &"ea_nova"
 const SIDE: StringName = PlayerStanding.SIDE
 const TICKS: int = 900
 const TURNS_AT: int = 60
+const JOINS_AT: int = 400
+## Shots in flight when the two become allies have landed after this many ticks more.
+const LANDED: int = 200
 const GAP_M: float = 1200.0
 
 var _threads_backup: Variant = null
@@ -19,7 +22,7 @@ func before_each() -> void:
 func after_each() -> void:
 	Settings.set_value(&"perf_threads", _threads_backup)
 	CapitalHangar.stocked_on_spawn = true
-	Factions.table().stand_together()
+	Factions.reset()
 
 
 func test_a_turned_side_fights_the_same_with_one_thread_and_six() -> void:
@@ -31,13 +34,25 @@ func test_a_turned_side_fights_the_same_with_one_thread_and_six() -> void:
 	assert_eq(one["hits"], six["hits"], "the same hits, damage and points byte for byte")
 
 
-func _battle(threads: int) -> Dictionary:
+func test_an_ally_holds_its_fire_the_same_with_one_thread_and_six() -> void:
+	var one: Dictionary = await _battle(1, true)
+	var six: Dictionary = await _battle(6, true)
+	assert_gt(int(one["before"]), 0, "they fight until he joins them")
+	assert_eq((one["hits"] as Array).filter(func(hit: Array) -> bool: return hit[1] > JOINS_AT + LANDED).size(), 0, "then not a shot")
+	assert_eq(one["digests"], six["digests"], "every mount alike each tick")
+	assert_eq(one["hits"], six["hits"], "the same hits, damage and points byte for byte")
+
+
+# With `allies`, Nova B flies for the Narns, at war with Earth, until A's side becomes their ally.
+func _battle(threads: int, allies: bool = false) -> Dictionary:
 	Settings.set_value(&"perf_threads", threads)
 	var fight: Dictionary = await SeededBattle.start(self)
 	var world: WorldFrame = fight["world"]
 	var centre: Vector3 = (fight["ships"] as Array[Combatant])[0].ship.global_position
 	var a: CapitalShip = _nova(world, "Nova A", centre + Vector3(GAP_M, 0.0, 0.0))
-	var b: CapitalShip = _nova(world, "Nova B", centre + Vector3(-GAP_M, 450.0, 0.0))
+	var b: CapitalShip = _nova(world, "Nova B", centre + Vector3(-GAP_M, 450.0, 0.0), &"narn" if allies else Factions.EARTH_ALLIANCE)
+	if allies:
+		Factions.table().set_relation(&"narn", Factions.EARTH_ALLIANCE, Factions.Relation.HOSTILE)
 	var hits: Array = []
 	var tick: Array[int] = [0]
 	for pair: Array in [[a, b], [b, a]]:
@@ -52,20 +67,23 @@ func _battle(threads: int) -> Dictionary:
 	var before: int = 0
 	for t: int in TICKS:
 		tick[0] = t
-		if t == TURNS_AT:
+		if t == (JOINS_AT if allies else TURNS_AT):
 			before = hits.size()
 			Factions.table().stand_apart(SIDE, Factions.EARTH_ALLIANCE)
-			Factions.table().turn_on(Factions.EARTH_ALLIANCE)
+			if allies:
+				Factions.table().befriend(&"narn")
+			else:
+				Factions.table().turn_on(Factions.EARTH_ALLIANCE)
 			PlayerSide.give_capital(a, SIDE)
 		await get_tree().physics_frame
 		digests.append(guns.digest())
 	await SeededBattle.finish(fight)
-	Factions.table().stand_together()
+	Factions.reset()
 	return {"hits": hits, "digests": digests, "before": before}
 
 
-func _nova(world: WorldFrame, label: String, at: Vector3) -> CapitalShip:
-	var cap: CapitalShip = CapitalShip.create(TYPE, Factions.EARTH_ALLIANCE, label, Vector3.ZERO)
+func _nova(world: WorldFrame, label: String, at: Vector3, faction: StringName = Factions.EARTH_ALLIANCE) -> CapitalShip:
+	var cap: CapitalShip = CapitalShip.create(TYPE, faction, label, Vector3.ZERO)
 	assert_not_null(cap, "the Nova is generated (scripts/gen_assets.sh)")
 	world.spawn(cap, world.to_universe(at), Basis.IDENTITY)
 	cap.set_course(Vector3.FORWARD, Vector3.ZERO)

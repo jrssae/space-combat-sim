@@ -5,6 +5,13 @@ extends CommsOrders
 ## warnings and then the ship's side and its friends against him (`StandingRule` counts); coming near a fight that is not his brings one
 ## call from each side (`StandingFights`). It lasts as long as the flight, through any change or loss of his ship.
 ##
+## **His kin** are the people of the ship he flies. In a fight of theirs they tell him to join in or get clear, and his first hit on a
+## warship or fighter of their enemy that he has selected makes him their **ally** (`join`): friendly to them until that fight is over,
+## and their enemy hostile at once, with no warning. In all else he stays with his own people. Raiders chase him off, and the
+## peoples of `NO_KIN` see through him.
+##
+## **Civilians under fire** in his hearing call for help (`StandingMaydays`).
+##
 ## **Hostile** is a relation like any other, so everything that asks `Factions` follows: once somebody turns on him he flies for a side of
 ## his own (`SIDE`, `FactionTable.stand_apart`), which has his people's relations but for those who turned. With him go his wing and
 ## what his carrier holds (`PlayerSide`). When the Earth Alliance is among those who turned he is a **renegade**: his wing leaves him,
@@ -15,6 +22,8 @@ extends CommsOrders
 ## Console: provider and command `standing` (`StandingConsole`).
 
 const SIDE: StringName = &"player_side"
+## Peoples who take nobody in a ship of theirs for one of them.
+const NO_KIN: Array[StringName] = [&"vorlons", &"shadows", &"drakh", Factions.NEUTRAL]
 const CRAFT_CAPITAL: String = "capital"
 const CRAFT_FIGHTER: String = "fighter"
 const CRAFT_CIVILIAN: String = "civilian"
@@ -35,6 +44,9 @@ var rule: StandingRule = StandingRule.from_file()
 var shots: StandingShots = StandingShots.new()
 var fights: StandingFights = StandingFights.new()
 var calls: StandingCalls = StandingCalls.new()
+var maydays: StandingMaydays = StandingMaydays.new()
+## The people he fights beside in a ship of theirs, "" for none; his own people are his friends anyway.
+var ally: StringName = &""
 ## Hits of his that counted as part of an attack, and accidents, for the console.
 var attacks: int = 0
 var accidents: int = 0
@@ -48,6 +60,8 @@ var _with_him: Dictionary[Object, bool] = {}  # Combatant or CapitalShip that fl
 var _done_with: Dictionary[int, bool] = {}  # ships of no side that have called him hostile
 var _scrambled: bool = false
 var _console: StandingConsole = null
+var _armed: bool = false
+var _struck_s: Dictionary[int, float] = {}  # ship -> when he last hit it
 
 
 func _ready() -> void:
@@ -148,12 +162,11 @@ func turn(faction: StringName, by: Targetable = null) -> String:
 		if other != faction and other != Factions.NEUTRAL and table.relation(faction, other) == Factions.Relation.FRIENDLY \
 				and not Factions.is_hostile(own_side(), other):
 			turning.append(other)
-	if own_side() != SIDE:
-		table.stand_apart(SIDE, services.player_faction)
-		services.player_faction = SIDE
+	_stand_apart()
 	for each: StringName in turning:
 		table.turn_on(each)
-	_bring_over(services.combatant)
+	if turning.has(ally):
+		_leave_ally()
 	_answer(turning, by, faction)
 	if turning.has(Factions.EARTH_ALLIANCE):
 		_lose_wing()
@@ -167,17 +180,69 @@ func turn(faction: StringName, by: Targetable = null) -> String:
 func clear() -> void:
 	rule.forget()
 	fights.forget()
+	maydays.forget()
 	_done_with.clear()
 	_scrambled = false
+	ally = &""
+	if own_side() == SIDE:
+		_stand_together()
+
+
+## The people of the ship he flies, as far as they take him for one of theirs; "" for none. A ship with no weapon joins no fight.
+func kin() -> StringName:
+	if not is_instance_valid(services.ship) or not _armed:
+		return &""
+	var people := StringName(ShipCatalog.entry_text(services.player_type(), "faction"))
+	return &"" if NO_KIN.has(people) else people
+
+
+## Whether a hit on `marker`'s ship, which he has selected, is a blow in a fight of his kin.
+func is_kins_enemy(marker: Targetable) -> bool:
+	var people: StringName = kin()
+	return not people.is_empty() and people != Factions.RAIDERS and marker.role == Targetable.Role.SHIP \
+			and fights.is_going(people, marker.faction) and not Factions.is_hostile(own_side(), people)
+
+
+## He fights beside his kin against `marker`'s side: their ally from now on, and that side his enemy.
+func join(marker: Targetable) -> void:
+	var people: StringName = kin()
+	fights.join(people, marker.faction)
+	if Factions.relation(own_side(), people) != Factions.Relation.FRIENDLY:
+		_stand_apart()
+		Factions.table().befriend(people)
+		ally = people
+	if not Factions.is_hostile(own_side(), marker.faction):
+		turn(marker.faction, marker)
+
+
+# From now on he flies for a side of his own.
+func _stand_apart() -> void:
 	if own_side() != SIDE:
-		return
+		Factions.table().stand_apart(SIDE, services.player_faction)
+		services.player_faction = SIDE
+	_bring_over(services.combatant)
+
+
+# He and who flies with him are with his people again.
+func _stand_together() -> void:
 	var people: StringName = Factions.people(SIDE)
 	services.player_faction = people
 	PlayerSide.give(services.combatant, people)
 	for each: Object in _with_him.keys():
-		_give(each, people)
+		if is_instance_valid(each):
+			_give(each, people)
 	_with_him.clear()
+	if _panel != null:
+		_panel.viewer_faction = people
 	Factions.table().stand_together()
+
+
+# The fight he joined is over, he flies another people's ship, or his ally has turned on him.
+func _leave_ally() -> void:
+	Factions.table().befriend(ally, false)
+	ally = &""
+	if foes().is_empty():
+		_stand_together()
 
 
 ## Control's answer to a hostile who asks to dock.
@@ -211,9 +276,16 @@ func _on_hit(hull: Damageable, applied: float, cause: StringName, id: int) -> vo
 	if shot == null or not is_on():
 		return
 	var marker: Targetable = victim_of(hull)
-	if marker == null or not _minds(marker):
+	if marker == null:
 		return
 	var ship_id: int = marker.get_instance_id()
+	_struck_s[ship_id] = now_s
+	if shot.target_id == ship_id and is_kins_enemy(marker):
+		attacks += 1
+		join(marker)
+		return
+	if not _minds(marker):
+		return
 	var verdict: StandingRule.Verdict = StandingRule.Verdict.NONE
 	if shot.target_id == ship_id:
 		attacks += 1
@@ -287,6 +359,7 @@ func _watch_ship() -> void:
 	if own_side() == SIDE:
 		_bring_over(services.combatant)
 	_reach_m = _reach_of(ship)
+	_armed = not (ship as FlownCapital).weapons.modes.is_empty() if ship is FlownCapital else not ship.get_muzzles().is_empty()
 	if ship is FlownCapital:
 		_guns = CapitalGuns.of(services.world)
 		if _guns != null:
@@ -374,18 +447,66 @@ func _look() -> void:
 		_send_patrols()
 	if not services.player_alive or not is_instance_valid(services.ship):
 		return
-	var interfere_m: float = rule.number("interfere_m")
+	var parties: Array[StandingFights.Party] = _parties()
+	for party: StandingFights.Party in fights.step(parties, own_side(), rule.number("fight_range_m"), rule.number("fight_over_s"),
+			SimClock.now(), kin()):
+		_call(party.says, party.marker)
+	if not ally.is_empty() and (kin() != ally or not fights.has_fight(ally)):
+		_leave_ally()
+	_hear_maydays()
+
+
+# The ships that may be in a fight, but for those that fly with him: the warships, Babylon 5 for its own people, and for raiders their prey.
+func _parties() -> Array[StandingFights.Party]:
+	var markers: Array[Targetable] = _warships()
+	var people: StringName = kin()
+	var station: Station = _station()
+	if station != null and station.targetable.faction == people:
+		markers.append(station.targetable)
+	if people == Factions.RAIDERS:
+		markers.append_array(_civilians())
+	var company: Dictionary[Object, bool] = _company()
 	var at: Vector3 = services.ship.global_position
 	var selected: int = services.ship.targeting.selected_id()
-	var parties: Array[StandingFights.Party] = []
-	for marker: Targetable in _warships():
-		var where: Vector3 = marker.global_position
+	var free: bool = not services.controls_locked()  # nobody calls him while he is docking or launching
+	var out: Array[StandingFights.Party] = []
+	for marker: Targetable in markers:
+		if _flies_with_him(marker, company):
+			continue
+		var where: Vector3 = TierDirector.flying_position(marker.get_parent() as Node3D) if marker.role == Targetable.Role.CIVILIAN \
+				else marker.global_position
 		var away: float = where.distance_to(at)
-		parties.append(StandingFights.Party.new(marker, marker.faction, where,
-				away <= interfere_m or (marker.get_instance_id() == selected and away <= _reach_m)))
-	for party: StandingFights.Party in fights.step(parties, own_side(), rule.number("fight_range_m"), rule.number("fight_over_s"),
-			SimClock.now()):
-		_call("stay_out", party.marker)
+		var near_m: float = rule.number("interfere_m") + (marker.get_bounding_radius() if marker.station else 0.0)
+		out.append(StandingFights.Party.new(marker, marker.faction_seen_by(own_side()), where,
+				free and (away <= near_m or (marker.get_instance_id() == selected and away <= _reach_m))))
+	return out
+
+
+static func _flies_with_him(marker: Targetable, company: Dictionary[Object, bool]) -> bool:
+	var body: Node = marker.get_parent()
+	return company.keys().any(func(each: Object) -> bool: return each == body or (each is Combatant and (each as Combatant).ship == body))
+
+
+# A civilian ship that takes hits in his hearing, by others than himself, asks for help; one that is stopped has called already.
+func _hear_maydays() -> void:
+	var now_s: float = SimClock.now()
+	var own: StringName = own_side()
+	var at: Vector3 = services.ship.global_position
+	var hunters: Array[Targetable] = _hunters()
+	var heard: Array[StandingMaydays.Civilian] = []
+	for marker: Targetable in _civilians():
+		var body := marker.get_parent() as Node3D
+		var where: Vector3 = TierDirector.flying_position(body)
+		var id: int = marker.get_instance_id()
+		if where.distance_to(at) > rule.number("mayday_heard_m") or Factions.is_hostile(own, marker.faction) or StoppedShips.cannot_move(body):
+			continue
+		var hunted: bool = now_s - float(_struck_s.get(id, -INF)) > 2.0 * LOOK_S and hunters.any(func(each: Targetable) -> bool:
+			return Factions.is_hostile(marker.faction, each.faction) \
+					and TierDirector.flying_position(each.get_parent() as Node3D).distance_to(where) <= rule.number("fight_range_m"))
+		heard.append(StandingMaydays.Civilian.new(marker, id, marker.get_hull_fraction(), hunted))
+	var caller: StandingMaydays.Civilian = maydays.step(heard, rule.number("mayday_gap_s"), rule.number("mayday_ship_gap_s"), now_s)
+	if caller != null and _call("under_fire", caller.marker):
+		maydays.called(caller, now_s)
 
 
 # The armed ships in play but his own, civilians and wrecks left out.
@@ -403,14 +524,43 @@ func _warships() -> Array[Targetable]:
 	return out
 
 
+# Whoever may be shooting at a civilian: the armed ships in play, near or far.
+func _hunters() -> Array[Targetable]:
+	var out: Array[Targetable] = []
+	for node: Node in get_tree().get_nodes_in_group(CapitalShip.GROUP):
+		var cap := node as CapitalShip
+		if cap != null and not cap.civilian and FleetGroup.is_in_play(cap) and not cap.is_hulk():
+			out.append(cap.targetable)
+	if services.ships != null:
+		for c: Combatant in services.ships.alive():
+			if is_instance_valid(c.ship) and c != services.combatant and not c.ship.hulk and c.targetable.role == Targetable.Role.SHIP:
+				out.append(c.targetable)
+	return out
+
+
+# The civilian ships in play but his own, near or far.
+func _civilians() -> Array[Targetable]:
+	var out: Array[Targetable] = []
+	for node: Node in get_tree().get_nodes_in_group(CapitalShip.GROUP):
+		var cap := node as CapitalShip
+		if cap != null and cap != services.ship.flown_body() and cap.civilian and FleetGroup.is_in_play(cap) and not cap.is_hulk():
+			out.append(cap.targetable)
+	if services.ships != null:
+		for c: Combatant in services.ships.alive():
+			if is_instance_valid(c.ship) and c != services.combatant and not c.ship.hulk and not c.ship.inside_station \
+					and c.targetable.role == Targetable.Role.CIVILIAN and not c.damageable.hull.destroyed:
+				out.append(c.targetable)
+	return out
+
+
 func _bring_over(c: Combatant) -> void:
 	PlayerSide.give(c, SIDE)
 	if _panel != null:
 		_panel.viewer_faction = SIDE
 
 
-# His wing, while his people have not turned on him, and what his carrier has out fly for his side; whoever left goes back to its own.
-func _keep_company() -> void:
+# Combatant or CapitalShip that flies with him: his wing, while his people have not turned on him, and what his carrier has out.
+func _company() -> Dictionary[Object, bool]:
 	var now: Dictionary[Object, bool] = {}
 	if not is_renegade() and services.wings != null and services.wings.player_wing() != null \
 			and services.wings.player_wing().leader == services.combatant:
@@ -424,6 +574,12 @@ func _keep_company() -> void:
 		if WarshipRacks.of(seat.capital) != null:
 			for hull: CapitalShip in WarshipRacks.of(seat.capital).craft_out():
 				now[hull] = true
+	return now
+
+
+# Who flies with him flies for his side; whoever left goes back to its own.
+func _keep_company() -> void:
+	var now: Dictionary[Object, bool] = _company()
 	for each: Object in _with_him.keys():
 		if not is_instance_valid(each):
 			_with_him.erase(each)
@@ -521,40 +677,44 @@ func _answer(turning: Array[StringName], by: Targetable, faction: StringName) ->
 		_control_says(case, Factions.table().display_name(faction), true)
 
 
-# `marker`'s ship calls him: Babylon 5 by its control, and control for a people that never speaks.
-func _call(case: String, marker: Targetable, urgent: bool = false) -> void:
-	if marker.station or not calls.has_voice(String(marker.faction_seen_by(own_side()))):
-		_control_says(case, "Babylon 5" if marker.station else marker.display_name, urgent)
-		return
+# `marker`'s ship calls him: Babylon 5 by its control, and control for a people that never speaks. Whether the call was given.
+func _call(case: String, marker: Targetable, urgent: bool = false) -> bool:
+	if marker.station or not calls.has_voice(String(marker.faction_seen_by(own_side())), case):
+		return _control_says(case, "Babylon 5" if marker.station else marker.display_name, urgent)
 	var craft: String = CRAFT_CIVILIAN if marker.role == Targetable.Role.CIVILIAN else \
 			(CRAFT_CAPITAL if marker.kind == Targetable.Kind.CAPITAL else CRAFT_FIGHTER)
-	_say_as(case, craft, marker, urgent)
+	return _say_as(case, craft, marker, urgent)
 
 
-func _say_as(case: String, craft: String, marker: Targetable, urgent: bool) -> void:
+func _say_as(case: String, craft: String, marker: Targetable, urgent: bool) -> bool:
 	var side: StringName = marker.faction_seen_by(own_side())
 	var id := StringName("standing_%s" % marker.display_name.to_snake_case())
 	_ensure_speaker(id, marker.display_name, marker.display_name.to_upper(), Factions.people(side))
-	_put(case, id, craft, String(side), marker.display_name, urgent)
+	return _put(case, id, craft, String(side), marker.display_name, urgent)
 
 
-func _control_says(case: String, ship: String, urgent: bool) -> void:
-	_put(case, &"control", StandingCalls.CONTROL, "", ship, urgent)
+# Control names every ship and people with a "the", but not Babylon 5.
+func _control_says(case: String, ship: String, urgent: bool) -> bool:
+	var named: String = ship if ship == "Babylon 5" or ship.begins_with("the ") else "the " + ship
+	return _put(case, &"control", StandingCalls.CONTROL, "", named, urgent)
 
 
 # An urgent call takes the place of the warnings said before it; a warning waits its turn, or is left unsaid when enough of them do.
-func _put(case: String, speaker: StringName, craft: String, people: String, ship: String, urgent: bool) -> void:
+func _put(case: String, speaker: StringName, craft: String, people: String, ship: String, urgent: bool) -> bool:
 	var mine: int = queue.waiting_with(CALL_PREFIX)
 	if urgent:
 		queue.drop_waiting(CALL_PREFIX)
 	elif mine >= MOST_WAITING:
-		return
-	var text: String = calls.next(case, craft, people, {"you": _his_ship(), "ship": ship}, services.scenario_seed)
-	if not text.is_empty():
-		given += 1
-		_say(StringName(CALL_PREFIX + case), speaker, text[0].to_upper() + text.substr(1))
-		if urgent and not (services.mission != null and services.mission.api != null):
-			queue.hurry(CALL_PREFIX)
+		return false
+	var mood: String = StandingCalls.mood_of(ship, services.scenario_seed) if craft == CRAFT_CIVILIAN else ""
+	var text: String = calls.next(case, craft, people, {"you": _his_ship(), "ship": ship}, services.scenario_seed, mood)
+	if text.is_empty():
+		return false
+	given += 1
+	_say(StringName(CALL_PREFIX + case), speaker, text)
+	if urgent and not (services.mission != null and services.mission.api != null):
+		queue.hurry(CALL_PREFIX)
+	return true
 
 
 # What others call his ship: its class, without what the menu adds in brackets.

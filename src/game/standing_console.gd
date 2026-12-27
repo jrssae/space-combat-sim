@@ -19,10 +19,14 @@ func register() -> void:
 		&"warned": {"get": func() -> String: return _names_of(&"warned"), "doc": "Factions that warned him for an attack"},
 		&"hostile": {"get": func() -> String: return _names_of(&""), "doc": "Factions that turned on him"},
 		&"renegade": {"get": func() -> bool: return _of.is_renegade(), "doc": "The Earth Alliance is among them"},
+		&"kin": {"get": func() -> String: return String(_of.kin()) if not _of.kin().is_empty() else "none",
+				"doc": "The people of his ship, who ask him into their fights"},
+		&"ally": {"get": func() -> String: return String(_of.ally) if not _of.ally.is_empty() else "none",
+				"doc": "The people he fights beside in a ship of theirs, until that fight is over"},
 		&"attacks": {"get": func() -> int: return _of.attacks, "doc": "Hits on the ship he had selected"},
 		&"accidents": {"get": func() -> int: return _of.accidents, "doc": "Accidents counted"},
 		&"fights": {"get": func() -> String: return ", ".join(_of.fights.going()) if not _of.fights.going().is_empty() else "none",
-				"doc": "Fights going on that are not his"},
+				"doc": "Fights going on that are not his, or that his kin are in"},
 		&"last_line": {"get": func() -> String: return _of.last_line if not _of.last_line.is_empty() else "none", "doc": "The last call"},
 	}), _of)
 	DebugConsole.registry.register_command(ConsoleCommand.new(PROVIDER,
@@ -54,5 +58,5 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 			var why: String = _of.turn(faction)
 			if not why.is_empty():
 				return ConsoleResult.failure(why)
-	return ConsoleResult.line("standing %s, side %s; warned: %s; hostile: %s%s" % ["on" if _of.is_on() else "off", _of.own_side(),
-			_names_of(&"warned"), _names_of(&""), "; renegade" if _of.is_renegade() else ""])
+	return ConsoleResult.line("standing %s, side %s; warned: %s; hostile: %s; ally: %s%s" % ["on" if _of.is_on() else "off", _of.own_side(),
+			_names_of(&"warned"), _names_of(&""), String(_of.ally) if not _of.ally.is_empty() else "none", "; renegade" if _of.is_renegade() else ""])
