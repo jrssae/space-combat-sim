@@ -12,7 +12,7 @@ const EXPECTED: Dictionary = {
 	&"starfury_aurora": COBRA, &"ea_thunderbolt": COBRA,
 	&"raider_fighter": BAY, &"centauri_sentri": BAY, &"minbari_nial": BAY, &"narn_frazi": BAY, &"drazi_sky_serpent": BAY, &"brakiri_falkosi": BAY,
 	&"vorlon_fighter": BAY, &"shadow_fighter": BAY,
-	&"ea_shuttle": BAY, &"ea_atmo_shuttle": BAY, &"ea_panama": BAY, &"ea_construction_tender": BAY, &"skylark_transport": BAY,
+	&"ea_shuttle": BAY, &"ea_atmo_shuttle": BAY, &"ea_survey_shuttle": BAY, &"ea_panama": BAY, &"ea_construction_tender": BAY, &"skylark_transport": BAY,
 	&"centauri_shuttle": BAY, &"centauri_brezebel": BAY, &"minbari_flyer": BAY, &"narn_transport": BAY,
 	&"saturn_3_freighter": OUTSIDE, &"saturn_4_transport": OUTSIDE, &"saturn_4_tanker": OUTSIDE, &"saturn_8_transport": OUTSIDE,
 	&"saturn_8_tanker": OUTSIDE, &"brakiri_bokmai": OUTSIDE,

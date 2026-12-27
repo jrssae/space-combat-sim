@@ -15,7 +15,7 @@ from . import drazi_sunhawk
 from . import drazi_warbird
 from . import drazi_stormfalcon
 from . import docking_collar
-from . import ea_asimov, ea_asteroid_base, ea_asteroid_colony, ea_earthforce_one, ea_explorer, ea_hyperion, ea_mining_transport, ea_nova, ea_omega, ea_shuttles, ea_thunderbolt, ea_warlock, ea_work_ships
+from . import ea_asimov, ea_asteroid_base, ea_asteroid_colony, ea_earthforce_one, ea_explorer, ea_hyperion, ea_mining_transport, ea_nova, ea_omega, ea_shuttles, ea_survey_shuttle, ea_thunderbolt, ea_warlock, ea_work_ships
 from . import grid_heavy_cannon, grid_heavy_turret, grid_interceptor_turret, grid_rapid_gun, grid_small_turret
 from . import grid_interceptor_battery, isa_victory, isa_whitestar, jumpgate, planet, saturn_family, skylark_transport
 from . import maintenance_bot, minbari_flyer, minbari_nial, minbari_sharlin, narn_frazi, narn_gquan, narn_jadul, narn_jastat, narn_transport, nav_buoy, organic_test_hull
@@ -76,6 +76,7 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "ea_warlock_small_turret_l": ea_warlock.build_small_turret_l,
     "ea_warlock_small_turret_r": ea_warlock.build_small_turret_r,
     "ea_shuttle": ea_shuttles.build_shuttle,
+    "ea_survey_shuttle": ea_survey_shuttle.build,
     "ea_thunderbolt": ea_thunderbolt.build,
     "grid_heavy_cannon": grid_heavy_cannon.build,
     "grid_heavy_turret": grid_heavy_turret.build,

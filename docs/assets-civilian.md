@@ -9,7 +9,7 @@ This index routes to ship-specific pages. The five Saturn variants stay together
 - [Narn transport](assets-civilian/ships/narn-transport-and-narn.md) · [M10-T97 rebuild](assets-civilian/ships/narn-transport.md)
 - [Centauri Brezebel](assets-civilian/ships/centauri-brezebel-and-centauri.md) · [M10-T97 rebuild](assets-civilian/ships/centauri-brezebel.md)
 - [Brakiri Bokmai](assets-civilian/ships/brakiri-bokmai-and-brakiri.md) · [M10-T97 rebuild](assets-civilian/ships/brakiri-bokmai.md)
-- [EA crew shuttle](assets-civilian/ships/ea-shuttle.md) · [Kestrel / atmospheric shuttle](assets-civilian/ships/ea-atmo-shuttle.md) · [shared pipeline](assets-civilian/ea-shuttles-pipeline.md)
+- [EA crew shuttle](assets-civilian/ships/ea-shuttle.md) · [Kestrel / atmospheric shuttle](assets-civilian/ships/ea-atmo-shuttle.md) · [survey shuttle](assets-civilian/ships/ea-survey-shuttle.md) · [shared pipeline](assets-civilian/ea-shuttles-pipeline.md)
 - [EA Panama](assets-civilian/ships/ea-panama.md)
 - [EA construction tender](assets-civilian/ships/ea-construction-tender.md)
 - [Centauri shuttle](assets-civilian/ships/centauri-shuttle.md)

@@ -32,6 +32,7 @@
     "ea_omega": {"distance_m": 2106.4, "fills": 0.176, "held_by": "length", "hull_m": [272.5, 619.6, 1714.3]},
     "ea_panama": {"distance_m": 141.4, "fills": 0.163, "held_by": "length", "hull_m": [30.3, 19.9, 121.6]},
     "ea_shuttle": {"distance_m": 47.0, "fills": 0.273, "hull_m": [18.8, 10.7, 38.0]},
+    "ea_survey_shuttle": {"distance_m": 58.8, "fills": 0.204, "held_by": "crosshair", "hull_m": [45.6, 18.2, 47.5]},
     "ea_thunderbolt": {"distance_m": 18.5, "fills": 0.354, "hull_m": [11.7, 6.2, 15.5]},
     "ea_warlock": {"distance_m": 2227.2, "fills": 0.145, "held_by": "length", "hull_m": [576.3, 319.5, 1992.5]},
     "isa_victory": {"distance_m": 3386.2, "fills": 0.219, "held_by": "crosshair", "hull_m": [1577.1, 1474.5, 2990.0]},

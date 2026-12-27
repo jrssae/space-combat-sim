@@ -15,7 +15,7 @@ func after_each() -> void:
 
 const FIGHTERS: Array[StringName] = [&"ea_thunderbolt", &"raider_fighter", &"centauri_sentri", &"minbari_nial",
 		&"narn_frazi", &"drazi_sky_serpent", &"brakiri_falkosi", &"vorlon_fighter", &"shadow_fighter"]
-const CIVILIANS: Array[StringName] = [&"ea_shuttle", &"ea_atmo_shuttle", &"ea_panama", &"ea_construction_tender",
+const CIVILIANS: Array[StringName] = [&"ea_shuttle", &"ea_atmo_shuttle", &"ea_survey_shuttle", &"ea_panama", &"ea_construction_tender",
 		&"saturn_3_freighter", &"saturn_4_transport", &"saturn_4_tanker", &"saturn_8_transport", &"saturn_8_tanker",
 		&"skylark_transport", &"centauri_shuttle", &"centauri_brezebel", &"minbari_flyer", &"narn_transport", &"brakiri_bokmai"]
 const CAPITALS: Array[StringName] = [&"ea_omega", &"ea_nova", &"ea_hyperion", &"ea_warlock", &"ea_asimov", &"ea_mining_transport", &"ea_earthforce_one", &"ea_explorer", &"raider_strike_carrier",

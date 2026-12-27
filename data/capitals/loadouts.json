@@ -1360,6 +1360,16 @@
    "launches": {},
    "lays_mines": null
   },
+  "ea_survey_shuttle": {
+   "task": "T295",
+   "class": "small_craft",
+   "hull": 420,
+   "jump": "gate",
+   "weapons": {},
+   "interceptors": {},
+   "launches": {},
+   "lays_mines": null
+  },
   "centauri_shuttle": {
    "task": "T58",
    "class": "small_craft",
