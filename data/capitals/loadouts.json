@@ -1252,6 +1252,17 @@
    },
    "lays_mines": null
   },
+  "centauri_station": {
+   "task": "T291",
+   "class": "cruiser",
+   "hull": 30000,
+   "jump": "none",
+   "weapons": {},
+   "interceptors": {},
+   "launches": {},
+   "lays_mines": null,
+   "moored": true
+  },
   "ea_mining_transport": {
    "task": "T56",
    "class": "capital",

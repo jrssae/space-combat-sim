@@ -40,6 +40,7 @@ This is a navigation index.
 - [`narn_jastat` (M10-T290)](assets-capital/ships/narn_jastat.md)
 - [`ea_explorer` (M10-T52)](assets-capital/ships/ea_explorer.md)
 - [`vree_xill` (M10-T32)](assets-capital/ships/vree_xill.md)
+- [`centauri_station` (M10-T291)](assets-capital/ships/centauri_station.md)
 - [`shadow_battlecrab` in three sizes (M10-T35)](assets-capital/ships/shadow_battlecrab.md)
 - [`shadow_scout` (M10-T41)](assets-capital/ships/shadow_scout.md)
 - [`drakh_carrier` (M10-T37)](assets-capital/ships/drakh_carrier.md)
@@ -175,6 +176,10 @@ Read [`ea_explorer` (M10-T52)](assets-capital/ships/ea_explorer.md).
 ### `vree_xill` (M10-T32)
 
 Read [`vree_xill` (M10-T32)](assets-capital/ships/vree_xill.md).
+
+### `centauri_station` (M10-T291)
+
+Read [`centauri_station` (M10-T291)](assets-capital/ships/centauri_station.md).
 
 ### `shadow_battlecrab` in three sizes (M10-T35)
 

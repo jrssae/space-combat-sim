@@ -16,6 +16,7 @@ const EXPECTED: Dictionary = {
 	&"ea_explorer": [&"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 	&"ea_mining_transport": [&"hold", &"sitrep"],
 	&"ea_earthforce_one": [&"hold", &"sitrep"],
+	&"centauri_station": [&"hold", &"sitrep"],
 	&"centauri_vorchan": [&"attack", &"escort", &"hold", &"sitrep"],
 	&"centauri_vorchan_ii": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
 	&"centauri_primus": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],

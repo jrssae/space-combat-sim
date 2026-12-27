@@ -14,7 +14,8 @@ Worked out in the capital brain's think (AI job, 5 Hz, frozen rows), like the de
 
 - **What counts.** Every hull with a surface whose body does not fly (Babylon 5's frame and its drum), and the wreck of a capital, led by its drift. A
   turning drum counts as the round it sweeps. The four arms of a jumpgate count as a station's hull does (`gate_rows.rs`, a row a gate, told by
-  `GateArms`), the way between them being free as far as the ship's room allows. Living ships steer themselves.
+  `GateArms`), the way between them being free as far as the ship's room allows. Living ships steer themselves, but for a
+  station built as a capital hull (`Mooring`, §22.35), whose body does not fly either.
   The box round an asteroid field too dense for the hull counts too (§22.22).
 - **Jump points** count from their announcement until they fold, a gate's too: three rounds about the funnel's axis, a little wider than its wall. Their walls
   kill whoever flies through them ([jumpgate and vortex](../world/jumpgate-and-vortex.md)). They come from the pilots' keep-outs (`VortexKeepOuts`), which leave alone the opener and

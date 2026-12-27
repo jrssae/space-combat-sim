@@ -32,6 +32,7 @@
   "drazi_sunhawk": {"length_m": 350, "rate_dps": 40.0, "ahead_mps2": 14.0, "side_mps2": 5.13, "nozzles": 2},
   "drazi_stormfalcon": {"length_m": 820, "rate_dps": 36.0, "ahead_mps2": 12.0, "side_mps2": 4.4, "nozzles": 8},
   "drazi_warbird": {"length_m": 350, "rate_dps": 40.0, "ahead_mps2": 14.0, "side_mps2": 5.13, "nozzles": 2},
+  "centauri_station": {"length_m": 530, "rate_dps": 1.0, "ahead_mps2": 0.5, "side_mps2": 0.5, "nozzles": 2, "brake": 1.0},
   "vree_xill": {"length_m": 500, "rate_dps": 36.0, "ahead_mps2": 12.0, "side_mps2": 4.6, "nozzles": 4, "brake": 1.0},
   "vorlon_destroyer": {"share": 1.15, "ahead_mps2": 14.0, "nozzles": 2},
   "vorlon_heavy_cruiser": {"share": 0.595, "ahead_mps2": 8.0, "nozzles": 4}
