@@ -9,6 +9,7 @@ The look is approved but for the strength of its blue highlight (Q290: 0.15 now,
 | Generator: sections, slices, jump point | `tools/procgen/assets/minbari_sharlin.py` |
 | The model in the ship frame, cleaned, thinned, the mouth cut in its bow plate | `tools/procgen/parts/minbari_sharlin_source.py` |
 | The docking bay: mouth, rim, hall, racks, its hardpoints | `tools/procgen/parts/minbari_sharlin_halls.py` |
+| Its door: the leaves, their ways, their mesh and maps | `tools/procgen/parts/minbari_sharlin_door.py` |
 | Regions, collision | `tools/procgen/parts/minbari_sharlin_hull.py` |
 | The unwrap | `tools/procgen/parts/minbari_sharlin_charts.py` |
 | Beams and the tractor's place | `tools/procgen/parts/minbari_sharlin_guns.py`; the sweep `tools/refview/minbari_sharlin_guns.py` |
@@ -129,6 +130,11 @@ has none and no scene shows it: it is drawn here (`minbari_sharlin_halls.py`). T
 - **Light.** Two steady lamps, one in the hall (`bay_fore_light`) and one in the throat, lines of light along the roof and the deck, and a lit
   hexagon just inside the mouth, slanted to face ahead so that it shows from afar. The hall lies wholly inside its box (`halls.BOX_M`), because the framework puts just the faces in that box out of the sun's
   light; the rim and the jamb lie before it, in the sun.
+- **Door.** Six leaves that lie 4.6 m behind the plate's face, lean as it does and wear its paint; each has a line of light along its leading edge, on both faces.
+  Every leaf is a wedge between two seams and slides along its neighbor's, so they stay edge to edge and the opening is a hexagon until it closes
+  to a point. Open they stand inside the plate, 8.5 m from its nearest side, and are not drawn. The way takes 2.4 s. A second design, three
+  leaves round a triangle, is in the same code: `DOOR` in `assets/minbari_sharlin.py` names the one that is built, and the game reads the leaves, their
+  ways and their solids from `hardpoints.json` (`doors`). They are a small model of their own (`minbari_sharlin_door*`) on a 1 024 px map.
 - **Collision:** a slab outside each side of the throat, the flare and the hall and one behind it (`halls.walls`); the bow's own hulls keep off the mouth.
 
 ### Far mesh
@@ -201,6 +207,8 @@ its highlight. The far mesh carries the same entry. No other hull has one; the p
   the middle alone. A Minbari Flyer puts down there, and any craft that fits whose side is not hostile (`data/capitals/ship_docks.json`), kept
   clear of the ship by five boxes. A Nial is let go 125 m out, past the small prongs, and breaks off downward, away from the big bow
   beams; those coming home wait ahead of and below the prongs and are taken in 200 m out (`capitals.json`).
+- **The bay's door** opens at once for a launch, for a visitor whose turn it is and for a Nial 1.5 km out, stays open while anyone uses the lane and shuts 10 s
+  after (`door_idle_s`). Shut it is hull (`docs/architecture/capital-ships/carrier-launch.md`, "A door that is hull").
 - **Beams and the bay** (`beam_lane_m`, `BayBeamLane`): the small prongs' beams, and others, can swing across the lane. While a craft flies in the 380 m
   before the mouth, or is about to, a beam whose line would pass within 18 m of the lane holds its shot or goes off, a pilot's too, and takes
   another target if it has one; nobody leaves or enters until none has burned there for a fifth of a second.
@@ -210,4 +218,4 @@ its highlight. The far mesh carries the same entry. No other hull has one; the p
   the plan has 240 to 480), against two 2 of 3, against three 0 of 2. An Omega falls early, by its bridge (1 500 points). Twelve
   Starfuries lost 6 to 8 in ten minutes and left it 65 to 81 % of its hull.
 - **No engine light:** `main_plumes = false` in the ship's `.tres`, so nothing is drawn at its three places of push.
-- **Tests:** `tests/integration/test_minbari_sharlin.gd`, its bay in `test_sharlin_bay.gd`; its turn in `test_warship_turns.gd`.
+- **Tests:** `tests/integration/test_minbari_sharlin.gd`, its bay in `test_sharlin_bay.gd`, the door in `test_sharlin_bay_door.gd` and `test_minbari_sharlin_door.py`; its turn in `test_warship_turns.gd`.

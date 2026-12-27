@@ -120,10 +120,17 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   they do not touch those outside either ([§22.19](carrier-wings.md) "Coming home through a turn"). Half a second after it steadies the bays work again. A
   carrier that turns hard several times a minute takes few in, but none is stuck.
 - **Bays at work** (`CapitalHangar`, at 10 Hz; a moving lift every tick). A door (Hyperion, Q73) opens for its own bay's launch, for a craft of its
-  bay being drawn in or within `door_lead_m` (1.5 km) of its mouth, and shuts `DOOR_IDLE_S` (3 s) after the bay was last used. A
+  bay being drawn in or within `door_lead_m` (1.5 km) of its mouth, and shuts `door_idle_s` (3 s; the
+  Sharlin 10) after the bay was last used, never on a craft in the doorway (`BayLeaves`). A
   lift sinks empty, takes a trip up (its rows start their lift the same tick, `BayElevator` in step with them), frees its lanes once
   the trip is at the floor and sinks for the next 1.5 s later (a wing of 12 in about 22 s); craft drawn in gather for `LIFT_GATHER_S` and go down together. Lane bays send a craft
   every `launch_gap_s` (0.8 s) onto a free lane. A shuttle that folds its wings (`WingFoldNode`) folds them before it is drawn in and spreads them once let go.
+- **A door that is hull** (`BayLeaves`, the Sharlin's). A door whose `plates` in `hardpoints.json` have a `hull` (the corners of a convex body)
+  stops shots and craft while it is not open, and pilots keep off it. How many leaves there are and how each goes is data alone. They are shapes on the ship's
+  body for Jolt, 8 m deeper on the hall's side than they look (a fast craft would step over 2 m), and the last volumes of its surface in the core
+  (`set_surface_tail`), hit as the bay's section. They follow a moving door in steps, 25 in the core and 5 in Jolt; the core's rows see
+  a step at the next tick's sync. A hit never stops a door. A bay that is lost takes such a door along until the ship is restored; for everyone who waits
+  it then counts as open. The other doors (roll-up, skin, the White Star's) are pictures: nothing stops at them.
 - **Decisions** (`HangarRules`, at 2 Hz). The brain counts the hostile fighters and warships within `launch_m` (15 km) of a
   carrier at each think (`launch.rs`; `EVENT_THREAT` hands changes on, `CapitalBrains` passes them to `on_threat`). The first wing
   goes on any threat; the next (Q73: the Nova's two wings of 12; the Omega's four of 8) once the threat, a warship weighing `warship_weight` fighters,
