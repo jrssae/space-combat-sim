@@ -68,11 +68,11 @@ Each mission is a milestone of its own; its description is in [season 1](campaig
 
 | Milestone | Status | Contents | Builds on |
 |---|---|---|---|
-| M23 Mission: Low Orbit | not started | mission 6: tow a crippled shuttle, bring it home through hyperspace, the unknown contact; builds towing and the Skydancer | M13, M10-T35, M21, M22 |
-| M24 Mission: The mining colony | not started | mission 7: hold the colony against raider strike carriers; builds the colony | M13, M10-T56 |
+| M23 Mission: Low Orbit | not started | mission 6: tow a crippled shuttle, bring it home through hyperspace, the unknown contact; builds towing | M13, M10-T35, M21, M22 |
+| M24 Mission: The mining colony | not started | mission 7: hold the colony against raider strike carriers | M13, M10-T56 |
 | M25 Mission: Left Behind | not started | mission 8: defend the station while the liner is lost | M13 |
-| M26 Mission: Falling Sky | not started | mission 9: defend the station, the Hyperion and the shuttles; builds the Varn exiles and the planet's fire | M13, M10-T22 |
-| M27 Mission: Year's End | not started | mission 10: intercept the cargo ship, the evidence, the broadcast; builds Earthforce One | M14, M17's scan |
+| M26 Mission: Falling Sky | not started | mission 9: defend the station, the Hyperion and the shuttles; builds the planet's fire | M13, M10-T22, M10-T293 |
+| M27 Mission: Year's End | not started | mission 10: intercept the cargo ship, the evidence, the broadcast | M14, M17's scan |
 | M28 Season 1 complete | not started | the ten missions as one season, and the transition to season 2 ("Closing a season" on the [campaign](campaign/README.md) page) | all of season 1 |
 
 ### Free flight and the first star systems
@@ -105,7 +105,7 @@ Described in [season 2](campaign/season-2.md).
 | M43 Mission: The inspection | not started | mission 8: find the cargo; a Centauri station (M10-T291) | M17's scan |
 | M44 Mission: On the Record | not started | mission 9: the fight as the news shows it | M14's broadcast |
 | M45 Mission: The outpost falls | not started | mission 10: evacuate in an unarmed shuttle; a Narn station (M10-T290) | M10's Shadow fleet |
-| M46 Mission: The mass drivers | not started | mission 11: bring back proof from Narn, chased; builds the Primus with a mass driver | M22, M35, M10-T27 |
+| M46 Mission: The mass drivers | not started | mission 11: bring back proof from Narn, chased | M22, M35, M10-T27 |
 | M47 Mission: Bring Them In | not started | mission 12: the refugee decision; season 3's outline is agreed before it starts | M13 |
 | M48 Season 2 complete | not started | the twelve missions as one season, what the decision carries on, and the transition to season 3 | all of season 2 |
 
