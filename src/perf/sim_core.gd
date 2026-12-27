@@ -272,12 +272,17 @@ static func set_civilian(body_id: int, on: bool) -> void:
 		sim.core.set_civilian(body_id, on)
 
 
-## Marks body `body_id` as a civilian without a gun, small or a liner: warships leave it alone (`Rows::spares`), but for raiders' and a people's that hunts.
+## Marks body `body_id` as a civilian without a gun, small or a liner: its enemies leave it alone (`Rows::spares`), but for raiders and a people that hunts.
 static func set_harmless(body_id: int) -> void:
 	_harmless[body_id] = true
 	var sim: SimCore = current()
 	if sim != null and sim.core != null:
 		sim.core.set_harmless(body_id, true)
+
+
+## Whether the ships and guns of `faction` leave body `body_id` alone by themselves: `Rows::spares`, for whoever counts the enemies about.
+static func spares(faction: StringName, body_id: int) -> bool:
+	return _harmless.has(body_id) and not Factions.table().preys_on_civilians(faction)
 
 
 ## Marks body `body_id` as a navigation marker (M7-T27, `NavPoint`): a place the player targets, which avoidance flies through.

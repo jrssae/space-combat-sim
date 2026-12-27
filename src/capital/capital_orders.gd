@@ -354,20 +354,20 @@ func _sitrep(cap: CapitalShip, said: PackedStringArray) -> void:
 	said.append(_text("sitrep_threats", {"FIGHTERS": near.x, "WARSHIPS": near.y, "KM": roundi(threat_scan_km)}))
 
 
-## Hostile fighters (x) and warships (y) within `threat_scan_km` of `cap`, as it sees them.
+## Hostile fighters (x) and warships (y) within `threat_scan_km` of `cap`, as it sees them; none without a gun that it leaves alone.
 func threats_near(cap: CapitalShip) -> Vector2i:
 	var reach: float = threat_scan_km * 1000.0
 	var near := Vector2i.ZERO
 	if services.ships != null:
 		for c: Combatant in services.ships.alive():
 			if is_instance_valid(c.ship) and Factions.is_hostile(cap.faction, c.targetable.faction_seen_by(cap.faction)) \
-					and c.ship.global_position.distance_to(cap.global_position) <= reach:
+					and c.ship.global_position.distance_to(cap.global_position) <= reach and not SimCore.spares(cap.faction, c.ship.get_instance_id()):
 				near.x += 1
 	for node: Node in get_tree().get_nodes_in_group(CapitalShip.GROUP):
 		var other := node as CapitalShip
 		if other != null and other != cap and not other.is_hulk() and other.targetable != null \
 				and Factions.is_hostile(cap.faction, other.targetable.faction_seen_by(cap.faction)) \
-				and other.global_position.distance_to(cap.global_position) <= reach:
+				and other.global_position.distance_to(cap.global_position) <= reach and not SimCore.spares(cap.faction, other.get_instance_id()):
 			near.y += 1
 	return near
 

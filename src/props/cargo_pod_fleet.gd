@@ -188,7 +188,8 @@ func _watch_raiders() -> void:
 		if craft.motion.pod != null:
 			guarded.append(craft.motion.pod.trip.pose_at(0.0).origin)
 	for c: Combatant in station.services.ships.alive():
-		if not is_instance_valid(c.ship) or not c.ship.is_inside_tree() or not Factions.is_hostile(c.faction, side):
+		if not is_instance_valid(c.ship) or not c.ship.is_inside_tree() or not Factions.is_hostile(c.faction, side) \
+				or SimCore.spares(side, c.ship.get_instance_id()):
 			continue
 		if CargoRaidWatch.threatens(origin.to_local(c.ship.global_position), CargoRaidWatch.reach_of_ship(c), guarded):
 			raid.note(now_s())

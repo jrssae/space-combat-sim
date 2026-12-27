@@ -256,19 +256,19 @@ func _speaks(ship: CapitalShip) -> bool:
 	return bool(ship.get_meta(META, by_default))
 
 
-## Whether an enemy fighter or warship, as `ship` sees it, is within `NEAR_M` of it.
+## Whether an enemy fighter or warship, as `ship` sees it, is within `NEAR_M` of it; not one without a gun that it leaves alone.
 static func enemy_near(ship: CapitalShip) -> bool:
 	var at: Vector3 = TierDirector.flying_position(ship)
 	var pool: ShipPool = ShipPool.for_tree(ship.get_tree())
 	if pool != null:
 		for c: Combatant in pool.alive():
 			if is_instance_valid(c.ship) and Factions.is_hostile(ship.faction, c.targetable.faction_seen_by(ship.faction)) \
-					and TierDirector.flying_position(c.ship).distance_to(at) <= NEAR_M:
+					and TierDirector.flying_position(c.ship).distance_to(at) <= NEAR_M and not SimCore.spares(ship.faction, c.ship.get_instance_id()):
 				return true
 	for node: Node in ship.get_tree().get_nodes_in_group(CapitalShip.GROUP):
 		var other := node as CapitalShip
 		if other != null and other != ship and FleetGroup.is_in_play(other) and Factions.is_hostile(ship.faction, other.targetable.faction_seen_by(ship.faction)) \
-				and TierDirector.flying_position(other).distance_to(at) <= NEAR_M:
+				and TierDirector.flying_position(other).distance_to(at) <= NEAR_M and not SimCore.spares(ship.faction, other.get_instance_id()):
 			return true
 	return false
 

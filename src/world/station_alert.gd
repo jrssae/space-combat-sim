@@ -7,7 +7,8 @@ extends Node
 ##
 ## Polled every `POLL_S` of sim time, never per tick: the ships in Jolt from the core's rows (`SimCore.ships_near`), the far
 ## tier's ships from its rows (`TierTargets`), and the capitals in play. A ship counts when the station takes it for hostile
-## (a disguised raider broadcasting a friendly transponder does not) and it is no hulk. The showcase's own targets never count.
+## (a disguised raider broadcasting a friendly transponder does not) and it is no hulk. The showcase's own targets never count, nor does
+## a ship without a gun, which the station leaves alone (`SimCore.spares`).
 ##
 ## Civilians wait for it too (Q178): every poll sends the raised alerts to the native brains (`set_station_alerts`), and a
 ## civilian within one that has fled keeps running or sheltering until its all clear, not its own.
@@ -135,7 +136,8 @@ func hostiles_within(reach_m: float) -> int:
 			n += 1
 	var far: TierTargets = TierTargets.gather(get_tree(), at, 0, reach_m)
 	for k: int in far.size():
-		if far.hulls[k] > 0.0 and far.positions[k].distance_to(at) <= reach_m and Factions.is_hostile(faction, far.factions[k]):
+		if far.hulls[k] > 0.0 and far.positions[k].distance_to(at) <= reach_m and Factions.is_hostile(faction, far.factions[k]) \
+				and not SimCore.spares(faction, far.bodies[k]):
 			n += 1
 	return n
 
@@ -156,7 +158,7 @@ func _counts(body: Node3D, targetable: Targetable) -> bool:
 		return false
 	if station.grid != null and station.grid.showcase != null and station.grid.showcase.owns(body):
 		return false
-	return Factions.is_hostile(faction, targetable.faction_seen_by(faction))
+	return Factions.is_hostile(faction, targetable.faction_seen_by(faction)) and not SimCore.spares(faction, body.get_instance_id())
 
 
 func text() -> String:

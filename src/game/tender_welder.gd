@@ -164,7 +164,8 @@ func _look(ship: Ship) -> void:
 		if hull == null or hull.hull.destroyed or body is CapitalShip and (body as CapitalShip).is_hulk():
 			continue
 		if hostile:
-			_enemies.append(at)
+			if not SimCore.spares(own, body.get_instance_id()):
+				_enemies.append(at)
 		elif not tiered:
 			_near.append([body, hull.bounding_radius])
 		var life: ShipLife = ShipLife.of(body)
