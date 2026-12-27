@@ -167,7 +167,7 @@ This scenario needs `"pools": {"raider_fighter": 3, "starfury_ally": 1}` (the ca
   [fleets.md](fleets.md).
 - Whose orders a faction's capitals take: `capital_orders` in the scenario, or `m.set_capital_orders(faction, takes)`.
 - Shots at ships that are not the player's enemies: nothing comes of them until `m.set_player_standing(true)`; then, as in free flight,
-  warnings and in the end their side against him.
+  warnings and in the end their side against him. With it come the calls to join a fight of his ship's people and civilians' calls for help.
 
 ## Pitfalls
 
