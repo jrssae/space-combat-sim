@@ -393,6 +393,11 @@ func _park(combatant: Combatant) -> void:
 	if ship.has_meta(CarrierJumps.RIDING_META):
 		ship.remove_meta(CarrierJumps.RIDING_META)
 	HullPass.clear(ship)  # solid to everyone in its next life
+	if combatant.has_meta(FleetWings.WING_META):
+		combatant.remove_meta(FleetWings.WING_META)
+	var fold: WingFoldNode = WingFoldNode.of(ship)
+	if fold != null:
+		fold.snap(false)
 	ship.tier_exempt = false
 	ship.inside_station = false
 	ship.linear_velocity = Vector3.ZERO

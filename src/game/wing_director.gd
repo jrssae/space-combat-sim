@@ -87,6 +87,16 @@ func _exit_tree() -> void:
 func setup(p_world: WorldFrame, p_pool: ShipPool = null) -> void:
 	world = p_world
 	pool = p_pool
+	if pool != null and not pool.acquired.is_connected(_on_somebody_new):
+		pool.acquired.connect(_on_somebody_new)
+
+
+# A ship of the pool starts its next life in no wing, also when it left play and came back within one tick.
+func _on_somebody_new(c: Combatant) -> void:
+	for wing: Wing in wings:
+		wing.remove_member(c)
+		if wing.leader == c:
+			wing.leader = null
 
 
 ## A new wing led by `leader` (empty, COVER ME, finger-four).
