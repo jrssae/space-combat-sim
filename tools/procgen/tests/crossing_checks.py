@@ -32,7 +32,7 @@ def _drawn(folder: Path, manifest: Mapping[str, Any], hp: Mapping[str, Any]) -> 
     return _triangles(folder / pieces[HULL_PIECE]["mesh"]["file"]), rotors
 
 
-def touches(muzzle: np.ndarray, turn: float, radius: float, spread: float, triangles: np.ndarray) -> bool:
+def touches(muzzle: np.ndarray, turn: float, radius: float, spread: float, triangles: np.ndarray, clear: float = crossing.MUZZLE_CLEAR_M) -> bool:
     """Whether a shot turned ``turn`` (rad) toward the middle plane meets a triangle: its middle line and lines round its edge."""
     inward = -1.0 if muzzle[0] > 0.0 else 1.0
     ahead = np.array([inward * math.sin(turn), 0.0, -math.cos(turn)])
@@ -47,7 +47,7 @@ def touches(muzzle: np.ndarray, turn: float, radius: float, spread: float, trian
         s = start - a
         u, q = (s * p).sum(1) * inv, np.cross(s, e1)
         v, t = (q @ way) * inv, (e2 * q).sum(1) * inv
-        if bool(((np.abs(det) > 1e-12) & (u >= 0.0) & (v >= 0.0) & (u + v <= 1.0) & (t > crossing.MUZZLE_CLEAR_M)).any()):
+        if bool(((np.abs(det) > 1e-12) & (u >= 0.0) & (v >= 0.0) & (u + v <= 1.0) & (t > clear)).any()):
             return True
     return False
 
@@ -65,19 +65,19 @@ def check(test: unittest.TestCase, folder: Path, manifest: Mapping[str, Any], hp
     outlines = [(crossing.spun(tris, pivot, axis), pivot) for tris, pivot, axis in rotors]
     turned = [hull] + [_turned(tris, pivot, math.radians(d)) for tris, pivot, _ in rotors for d in ROTOR_DEG]
     for w in mounts:
-        radius, spread = crossing.shot_width(w["weapon"])
+        (radius, spread), clear = crossing.shot_width(w["weapon"]), crossing.clear_m(w)
         for m in crossing.muzzles(w):
             widest = math.atan2(abs(m[0]), ship + m[2])
             for tris in turned:
                 reach = radius + math.tan(spread) * (ship + m[2])  # how wide the shots are at the crossing
                 near = tris[(tris[..., 1].min(1) < m[1] + reach) & (tris[..., 1].max(1) > m[1] - reach) & (tris[..., 2].min(1) < m[2] - LIP_M)]
-                hit = [turn for turn in np.linspace(0.0, widest, TURNS) if touches(m, float(turn), radius, spread, near)]
+                hit = [turn for turn in np.linspace(0.0, widest, TURNS) if touches(m, float(turn), radius, spread, near, clear)]
                 test.assertEqual(hit, [], f"{w['name']}: its shot touches its own hull")
         if w["name"] in limited:
-            limits = [(crossing.widest_turn(m, radius, spread, hull, outlines), m) for m in crossing.muzzles(w)]
+            limits = [(crossing.widest_turn(m, radius, spread, hull, outlines, clear), m) for m in crossing.muzzles(w)]
             turn, m = min(limits, key=lambda x: x[0])
             test.assertLess(turn, 0.5 * math.pi, f"{w['name']}: the hull limits it")
-            test.assertTrue(any(touches(m, turn + PAST_RAD * f, radius, spread, tris) for f in (0.1, 0.5, 1.0) for tris in turned),
+            test.assertTrue(any(touches(m, turn + PAST_RAD * f, radius, spread, tris, clear) for f in (0.1, 0.5, 1.0) for tris in turned),
                             f"{w['name']}: a nearer crossing runs into the hull")
 
 

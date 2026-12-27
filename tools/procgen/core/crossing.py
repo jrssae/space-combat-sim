@@ -98,10 +98,17 @@ def spun(triangles: np.ndarray, pivot: Sequence[float], axis: Sequence[float]) -
     return np.stack([reach, triangles[..., 2].min(axis=1), triangles[..., 2].max(axis=1)], axis=1)
 
 
-def widest_turn(muzzle: np.ndarray, radius: float, spread: float, triangles: np.ndarray, rotors: Iterable[tuple[np.ndarray, Sequence[float]]] = ()) -> float:
+def clear_m(mount: Mapping[str, Any]) -> float:
+    """How far ahead of a mount's muzzle the sweep starts (m): a beam's lens may lie slanted in the hull, its own face up to half
+    its width ahead of its middle."""
+    return max(MUZZLE_CLEAR_M, 0.5 * float(mount.get("aperture_m", 0.0))) if mount["kind"] == cp.BEAM else MUZZLE_CLEAR_M
+
+
+def widest_turn(muzzle: np.ndarray, radius: float, spread: float, triangles: np.ndarray, rotors: Iterable[tuple[np.ndarray, Sequence[float]]] = (),
+                clear: float = MUZZLE_CLEAR_M) -> float:
     """How far (rad) a shot from ``muzzle`` may turn from straight ahead toward the middle plane, every smaller turn clear of
-    ``triangles`` and of each rotor (:func:`spun`'s outline and its pivot) by the shot's radius and spread; negative when even
-    straight ahead touches."""
+    ``triangles`` and of each rotor (:func:`spun`'s outline and its pivot) by the shot's radius and spread, from ``clear`` m ahead of the
+    muzzle on; negative when even straight ahead touches."""
     inward = -1.0 if muzzle[0] > 0.0 else 1.0
     grow = math.tan(spread)
 
@@ -110,18 +117,18 @@ def widest_turn(muzzle: np.ndarray, radius: float, spread: float, triangles: np.
         return np.stack([inward * q[..., 0], q[..., 1], -q[..., 2]], axis=-1)  # inward, up, ahead
 
     t = local(triangles)
-    near = (t[..., 2].max(axis=1) > MUZZLE_CLEAR_M)
+    near = (t[..., 2].max(axis=1) > clear)
     t = t[near]
     band = radius + grow * np.maximum(t[..., 2], 0.0).max(axis=1)
     t = t[(t[..., 1].min(axis=1) <= band) & (t[..., 1].max(axis=1) >= -band)]
     points, ring = t.reshape(-1, 3), np.repeat(np.arange(len(t)), 3)
-    for side in (lambda p: p[:, 2] - MUZZLE_CLEAR_M, lambda p: radius + grow * p[:, 2] - p[:, 1], lambda p: radius + grow * p[:, 2] + p[:, 1]):
+    for side in (lambda p: p[:, 2] - clear, lambda p: radius + grow * p[:, 2] - p[:, 1], lambda p: radius + grow * p[:, 2] + p[:, 1]):
         points, ring = _clipped(points, ring, side(points))
     turns = [_first_touch(points[:, 0], points[:, 2], ring, radius, spread)]
     for outline, pivot in rotors:
         ahead = np.stack([muzzle[2] - outline[:, 2], muzzle[2] - outline[:, 1]], axis=1)  # each ring's near and far end
-        kept = ahead[:, 1] > MUZZLE_CLEAR_M
-        ahead, reach = np.maximum(ahead[kept], MUZZLE_CLEAR_M), outline[kept, 0]
+        kept = ahead[:, 1] > clear
+        ahead, reach = np.maximum(ahead[kept], clear), outline[kept, 0]
         low = np.maximum(abs(float(muzzle[1] - pivot[1])) - radius - grow * ahead[:, 1], 0.0)
         met = reach > low
         half, ahead = np.sqrt(np.maximum(reach[met] ** 2 - low[met] ** 2, 0.0)), ahead[met]
@@ -157,7 +164,7 @@ def nearest_crossing(mount: Mapping[str, Any], triangles: np.ndarray, rotors: Se
     radius, spread = shot_width(str(mount["weapon"]))
     out = 0.0
     for m in muzzles(mount):
-        turn = widest_turn(m, radius, spread, triangles, rotors)
+        turn = widest_turn(m, radius, spread, triangles, rotors, clear_m(mount))
         if turn <= 0.0:
             raise ValueError(f"{mount['name']!r}: its shot touches its own hull straight ahead")
         out = max(out, -float(m[2]) + abs(float(m[0])) / math.tan(turn))
@@ -192,4 +199,4 @@ def not_crossing(hull_id: str, weapons: Iterable[Mapping[str, Any]]) -> list[str
     return out
 
 
-__all__ = ["EXEMPT", "NEAREST", "OPT_IN", "fill", "locked_ahead", "muzzles", "nearest_crossing", "not_crossing", "shot_width", "spun", "widest_turn"]
+__all__ = ["EXEMPT", "NEAREST", "OPT_IN", "clear_m", "fill", "locked_ahead", "muzzles", "nearest_crossing", "not_crossing", "shot_width", "spun", "widest_turn"]

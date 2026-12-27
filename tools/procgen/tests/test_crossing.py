@@ -51,6 +51,15 @@ class Sweep(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "straight ahead"):
             crossing.nearest_crossing(gun(), wall)
 
+    def test_a_beam_thicker_than_its_slanted_lens_is_deep_is_clear_of_the_lens_alone(self) -> None:
+        # A lens 12 m wide lies slanted: its upper edge stands 4.5 m ahead of its middle, 2 m over the line of a beam 9 m thick.
+        beam = {**gun("beam"), "kind": cp.BEAM, "weapon": "ea_particle_cannon_heavy", "aperture_m": 12.0}
+        self.assertEqual(crossing.clear_m(beam), 6.0)
+        self.assertEqual(crossing.clear_m(gun(aperture_m=12.0)), crossing.MUZZLE_CLEAR_M, "a gun's barrel has no lens")
+        crossing.nearest_crossing(beam, plate(90.0, 110.0, -4.5, 2.0, 6.0))
+        with self.assertRaisesRegex(ValueError, "straight ahead"):
+            crossing.nearest_crossing(beam, plate(90.0, 110.0, -7.0, 2.0, 6.0))
+
     def test_a_rotating_piece_counts_at_every_angle(self) -> None:
         # A bar that stands upright at rest reaches the guns' height only when it lies level.
         bar = plate(-1.0, 1.0, -200.0, 10.0, 60.0)
