@@ -45,10 +45,10 @@ the ship line-up yet; `capital spawn narn_jadul` puts one into any flight. How i
 | Hull points | 160 000; its guns hit at 3.0 times the weapons' own damage |
 | Heavy laser, 12 | two a pod, on its upper and lower outer slope; each sees half the sky; 8 000 m |
 | Twin particle cannon, 12 | a turret on each pod's roof and one under its floor, all round, -8 to 85 degrees; 4 000 m |
-| Berths | one at each arm's end: 1 264 m long, 800 wide, 240 high, for a G'Quan bow on; no shot crosses one |
+| Berths | one at each arm's end: 1 264 m long, 800 wide, 240 high, for a G'Quan bow on; no shot crosses one while a ship is docked or docking there |
 
-- **Cover:** any place round the station has at least three mounts on it, two of them lasers, past the station's own hull (`test_narn_jadul.py`). Only the
-  berths hide some: a thin layer against one's sides, and a pocket behind its far end, up to 900 m long, on the arm's own line.
+- **Cover:** any place round the station has at least three mounts on it, two of them lasers, past the station's own hull (`test_narn_jadul.py`). Only a
+  berth with a ship in it hides some: a thin layer against its sides, and a pocket behind its far end, up to 900 m long, on the arm's own line.
 - **Balance:** fight `S1` (`tests/balance/fights.json`): alone against six Vorchans coming from another bearing and height each seed.
   It must win four of five with 20 to 80 % of its hull left in most. An attack level with the decks is the hardest: only two to four lasers bear, against
   four to six from above or below.

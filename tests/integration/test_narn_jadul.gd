@@ -12,6 +12,10 @@ const SPEED_UP: float = 4.0
 ## Where an attacker stands, in the station's frame, m: off an arm's end, between two arms, over the dome, and close under the city.
 const ROUND: Dictionary = {"beside an arm's end": Vector3(1900.0, 60.0, -1500.0), "between two arms": Vector3(2300.0, -500.0, -1500.0),
 		"over the dome": Vector3(150.0, 2600.0, 200.0), "under the city": Vector3(-300.0, -2900.0, 250.0)}
+const IN_BERTH := Vector3(0.0, 0.0, -2300.0)
+## Places no gun reaches while a ship is docked at that arm, in the station's frame, m.
+const SHELTERS: Dictionary = {"behind the berth ahead": Vector3(73.0, -25.0, -3601.0), "in the berth ahead": Vector3(0.0, 0.0, -2700.0),
+		"close under the berth to port": Vector3(-2194.0, -147.0, 1233.0)}
 
 var main: Main
 var _rate: int = 60
@@ -72,9 +76,9 @@ func _post() -> CapitalShip:
 	return post
 
 
-# A raider ship at `at` in the station's frame that holds still and fires at nothing.
-func _visitor(post: CapitalShip, at: Vector3, type: StringName = TARGET) -> CapitalShip:
-	var cap: CapitalShip = CapitalShip.create(type, Factions.RAIDERS, "VISITOR", main.world.rest_velocity())
+# A raider ship, or one of `side`, at `at` in the station's frame that holds still and fires at nothing.
+func _visitor(post: CapitalShip, at: Vector3, type: StringName = TARGET, side: StringName = Factions.RAIDERS) -> CapitalShip:
+	var cap: CapitalShip = CapitalShip.create(type, side, "VISITOR", main.world.rest_velocity())
 	main.world.spawn(cap, main.world.to_universe(post.to_global(at)))
 	cap.set_course(-cap.global_basis.z, main.world.rest_velocity())
 	CapitalBeams.of(main.world).hold(cap, true)
@@ -162,15 +166,33 @@ func test_a_ship_docked_at_an_arm_is_never_hit() -> void:
 	if post == null:
 		return
 	await wait_physics_frames(3)
-	var docked: CapitalShip = _visitor(post, Vector3(0.0, 0.0, -2300.0), &"narn_gquan")
+	var docked: CapitalShip = _visitor(post, IN_BERTH, &"narn_gquan", &"narn")
 	docked.global_basis = post.global_basis.rotated(post.global_basis.y, PI)
 	var beyond: CapitalShip = _visitor(post, Vector3(0.0, 40.0, -4300.0))
 	await wait_physics_frames(3)
-	_note_attack(post, docked)
+	assert_eq(post.mooring.closed_berths(), 1)
 	_note_attack(post, beyond)
 	await _fly(20.0)
 	assert_eq(post.mooring.free_sides(), PackedStringArray(["raiders"]), "its guns are free")
-	assert_eq(docked.damage.hull_fraction(), 1.0, "but keep out of the berth, though the ship in it is an enemy's and another lies right behind it")
+	assert_eq(docked.damage.hull_fraction(), 1.0, "but keep out of the berth, though an attacker lies right behind it")
+
+
+func test_an_attacker_finds_no_shelter_at_an_empty_berth() -> void:
+	var post: CapitalShip = _post()
+	if post == null:
+		return
+	await wait_physics_frames(3)
+	var visitor: CapitalShip = _visitor(post, SHELTERS.values()[0])
+	for where: String in SHELTERS:
+		visitor.global_position = post.to_global(SHELTERS[where])
+		visitor.reset_physics_interpolation()
+		await _fly(2.0)
+		var before: float = visitor.damage.hull_fraction()
+		_note_attack(post, visitor)
+		await _fly(20.0, func() -> bool: return visitor.damage.hull_fraction() < before - 0.01)
+		assert_lt(visitor.damage.hull_fraction(), before - 0.01, where)
+		assert_eq(post.mooring.closed_berths(), 0, where)
+	assert_eq(post.damage.hull_fraction(), 1.0, "its own hull is untouched")
 
 
 # A fighter at `from` in the station's frame, flying at `to` at `mps`; `steers` has a pilot in it. The station and wherever it was met go to `met`.

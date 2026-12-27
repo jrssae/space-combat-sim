@@ -54,18 +54,17 @@ def crosses(a: np.ndarray, b: np.ndarray, planes: tuple[np.ndarray, np.ndarray])
     return ~shut & (np.maximum(enter, 0.0) < np.minimum(leave, 1.0))
 
 
-def cover(off_m: float, count: int = 400) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def cover(off_m: float, docked: bool = False, count: int = 400) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Places ``off_m`` from the hull on all its sides, and how many guns and how many lasers have each in their arc with nothing of the station
-    and no berth on the way."""
+    on the way, and no berth when a ship is ``docked`` in each; a place in a berth counts only while they are empty."""
     shapes = [s for m in jadul.modules() for s in m.shapes]
     corners = np.concatenate([s.corners() for s in shapes])
     rng = np.random.default_rng(3)
     ways = rng.normal(size=(30 * count, 3))
     places = corners[rng.integers(len(corners), size=len(ways))] + off_m * ways / np.linalg.norm(ways, axis=1, keepdims=True)
     away = np.array([np.linalg.norm(corners - p, axis=1).min() for p in places])
-    berths = [_box(b) for b in loadout.read()["hulls"][jadul.ASSET_ID]["berths"]]
-    docked = in_berths(places)
-    places = places[(away > 0.95 * off_m) & ~docked][:count]
+    berths = [_box(b) for b in loadout.read()["hulls"][jadul.ASSET_ID]["berths"]] if docked else []
+    places = places[(away > 0.95 * off_m) & ~(docked & in_berths(places))][:count]
     bodies = [_planes(s.corners()) if s.faces is None else (s.faces.normals, s.faces.offsets) for s in shapes] + berths
     bears, lasers = np.zeros(len(places), dtype=int), np.zeros(len(places), dtype=int)
     for points in guns.points().values():
@@ -158,15 +157,16 @@ class ShapeTests(unittest.TestCase):
                 self.assertLess(float(np.abs(off @ way).max()), half)
 
     def test_the_guns_cover_the_whole_station(self) -> None:
-        """Wherever an attacker stands, close under the city or far off, several mounts have it in their arc past the station and its berths.
-        Only right against a berth, and for a short way behind it, may the berth itself hide it from them all."""
-        for off_m, least in ((900.0, 2), (2000.0, 2), (3000.0, 3)):
-            places, bears, lasers = cover(off_m)
-            clear = ~in_berths(places, wider=40.0, longer=900.0)
+        """Wherever an attacker stands, close under the city, in an empty berth or far off, several mounts have it in their arc past the station.
+        With a ship docked at every arm only the space right against a berth, and a short way behind it, may be hidden from them all."""
+        for off_m, least, docked in ((900.0, 2, False), (2000.0, 2, False), (3000.0, 3, False), (900.0, 2, True), (2000.0, 2, True), (3000.0, 3, True)):
+            places, bears, lasers = cover(off_m, docked)
+            clear = ~(docked & in_berths(places, wider=40.0, longer=900.0))
             places, bears, lasers = places[clear], bears[clear], lasers[clear]
+            where = f"{off_m:.0f} m off, {'a ship at each arm' if docked else 'no ship docked'}, at"
             self.assertGreater(len(places), 150)
-            self.assertGreaterEqual(int(bears.min()), least, f"{off_m:.0f} m off, at {places[int(bears.argmin())].round()}")
-            self.assertGreaterEqual(int(lasers.min()), 1, f"{off_m:.0f} m off, at {places[int(lasers.argmin())].round()}")
+            self.assertGreaterEqual(int(bears.min()), least, f"{where} {places[int(bears.argmin())].round()}")
+            self.assertGreaterEqual(int(lasers.min()), 1, f"{where} {places[int(lasers.argmin())].round()}")
             for low, name in ((-np.inf, "above and below"), (0.0, "above")):
                 self.assertGreaterEqual(float(np.median(bears[places[:, 1] > low])), 6.0, name)
 
