@@ -186,7 +186,8 @@ func test_the_swing_has_no_jump() -> void:
 	await _press_fire()
 	var last: float = _camera_bearing()
 	var widest: float = 0.0
-	for i: int in 240:
+	var began_s: float = SimClock.now()
+	while SimClock.now() - began_s < CameraAside.OUT_S + 1.0:  # by the clock: how many frames that takes is the machine's
 		await get_tree().process_frame
 		widest = maxf(widest, absf(wrapf(_camera_bearing() - last, -180.0, 180.0)))
 		last = _camera_bearing()
