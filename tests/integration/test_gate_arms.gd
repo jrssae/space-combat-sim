@@ -17,6 +17,12 @@ var _least_m: float = INF
 var _backup: Variant = null
 
 
+# A slow file: runs with GUT_SLOW=1 (the full run and CI), skipped in focused runs.
+@warning_ignore("untyped_declaration")  # GutTest declares it untyped
+func should_skip_script():
+	return SlowTests.skip_reason()
+
+
 func before_each() -> void:
 	super()
 	_ways = {}
