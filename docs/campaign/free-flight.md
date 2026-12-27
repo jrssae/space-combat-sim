@@ -92,7 +92,7 @@ the landmarks, and what changes with the campaign's date.
 |---|---|---|
 | Epsilon Eridani, Gamma Leporis | built; better planets and skies in M12, Gamma Leporis' gate in M21 | season 1 |
 | Earth | M34 | free flight: Earth Alliance ships launch near it |
-| Narn | M35 | season 2, mission 2, and mission 11 under bombardment |
+| Narn | M35 | season 2, mission 2, and mission 11 under bombardment; **a ring of asteroids round the homeworld**, where the mass drivers load (M10-Q556) |
 | Zagros VII, in Sector 801 | M50 | season 3, the Ranger rescue |
 | Coriana VI | M65 | season 4, Into the Fire |
 | Centauri, Minbari (the Interstellar Alliance shares it), Drazi, Brakiri, Vree, Drakh | M95 to M100 | free flight; built between missions, in any order |
