@@ -269,6 +269,20 @@ func test_a_buoy_shows_its_wireframe_and_no_hull_bar() -> void:
 
 # The station's bays and the gate are navigation targets; the preview names what each is and draws its wireframe: the gate's own,
 # and of a bay the piece of the station round its mouth.
+func test_the_station_shows_its_wireframe_in_the_menu() -> void:
+	await _ticks(2)
+	_run("targetmenu open")
+	_run("targetmenu pick allies")
+	assert_true(_run("targetmenu highlight \"babylon 5\"").ok)
+	assert_eq(_read("target_preview.entity"), "BABYLON 5")
+	assert_eq(_read("target_preview.hull"), String(main.far_props.station.name), "the station's own hull is drawn")
+	assert_true(_read("target_preview.rendering"))
+	assert_string_contains(main.target_menu.preview.model.subtitle, TargetMenuFacts.STATION_CLASS)
+	await _built()
+	assert_gt(_read("target_preview.edges"), 100, "with its lines")
+	_run("targetmenu close")
+
+
 func test_a_bay_and_the_gate_show_what_they_are() -> void:
 	await _ticks(3)
 	_run("targetmenu open")
