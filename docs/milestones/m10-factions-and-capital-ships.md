@@ -335,6 +335,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T276](m10/T276.md) | A | A Saturn without its boxes has no hit volumes where they were | T271 | Opus | not started |
 | [T277](m10/T277.md) | A | Repairs of the council's second round, part one | T255 | Opus | not started |
 | [T278](m10/T278.md) | A | Repairs of the council's second round, part two | T270 | Opus | not started |
+| [T280](m10/T280.md) | A | Wreck pieces and their speed in the World frame | T275 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
