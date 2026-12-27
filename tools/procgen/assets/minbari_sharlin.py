@@ -49,7 +49,7 @@ GENERATOR_VERSION = 1
 SHIP_CLASS = "capital"
 LENGTH_M = source.LENGTH_M
 ATLAS_PX = 4096
-DOOR = "iris"  # of ``door.DESIGNS``
+DOOR = "triangle"  # of ``door.DESIGNS``
 FAR_CARE = far_mesh.FarCare(hold_tips=True, by_area=True, prepare=far_backing.with_backs)  # else the blades end in stumps and the windows run into white patches
 BLAST_J = 5.0e6 * 4500.0  # the reactor's: 5e6 J a point of D0
 SECTIONS = (

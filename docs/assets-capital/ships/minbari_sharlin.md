@@ -130,10 +130,10 @@ has none and no scene shows it: it is drawn here (`minbari_sharlin_halls.py`). T
 - **Light.** Two steady lamps, one in the hall (`bay_fore_light`) and one in the throat, lines of light along the roof and the deck, and a lit
   hexagon just inside the mouth, slanted to face ahead so that it shows from afar. The hall lies wholly inside its box (`halls.BOX_M`), because the framework puts just the faces in that box out of the sun's
   light; the rim and the jamb lie before it, in the sun.
-- **Door.** Six leaves that lie 4.6 m behind the plate's face, lean as it does and wear its paint; each has a line of light along its leading edge, on both faces.
-  Every leaf is a wedge between two seams and slides along its neighbor's, so they stay edge to edge and the opening is a hexagon until it closes
-  to a point. Open they stand inside the plate, 8.5 m from its nearest side, and are not drawn. The way takes 2.4 s. A second design, three
-  leaves round a triangle, is in the same code: `DOOR` in `assets/minbari_sharlin.py` names the one that is built, and the game reads the leaves, their
+- **Door.** Three leaves that lie 4.6 m behind the plate's face, lean as it does and wear its paint; each has a line of light along its leading edge, on both faces.
+  Every leaf is a wedge between two seams and slides along its neighbor's, so they stay edge to edge and the opening is a triangle on its side until it closes
+  to a point, its corners cut off by the mouth while it is bigger than that. Open they stand inside the plate, 2.5 m from its nearest side, and are not drawn. The way takes 2.4 s. A second design, six
+  leaves round a hexagon, is in the same code: `DOOR` in `assets/minbari_sharlin.py` names the one that is built, and the game reads the leaves, their
   ways and their solids from `hardpoints.json` (`doors`). They are a small model of their own (`minbari_sharlin_door*`) on a 1 024 px map.
 - **Collision:** a slab outside each side of the throat, the flare and the hall and one behind it (`halls.walls`); the bow's own hulls keep off the mouth.
 
