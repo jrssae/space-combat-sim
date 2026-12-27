@@ -633,7 +633,7 @@ A score counts the ship without its fighters; an Omega is 100, and a Starfury ag
 | White Star, Stormfalcon, Shadow scout, Drakh raider | 85 | Saturn 3 freighter, Saturn 4 and 8 tankers | 0.5 * |
 | Nova | 80 | Narn transport, Bokmai | 0.4 * |
 | Avioki | 70 | Skylark, Brezebel | 0.3 * |
-| Vorchan, Xill, Warbird | 65 | every unarmed ship | 0 |
+| Vorchan, Xill, Warbird | 65 | unarmed ships | 0 |
 
 **From scores to a bar.** Add up each side's scores. At 1.5 times the other's or more a side wins 4 or 5 of 5 fights, from 1.15 times
 3 or more, and closer than that 1 to 4. Among fighters, by their own scores over 10 fights: 9 or more, 5 to 9, and 3 to 7.
