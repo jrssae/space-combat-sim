@@ -91,6 +91,7 @@ var leader_link_position: UniversePos = null:
 			return
 		leader_link_position = value
 		_changed()
+## Its speed against the World's rest (`WorldFrame.against_rest`).
 var leader_link_velocity: Vector3 = Vector3.ZERO:
 	set(value):
 		if value == leader_link_velocity:

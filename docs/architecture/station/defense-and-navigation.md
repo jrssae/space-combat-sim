@@ -203,7 +203,7 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
 - **Navigation targets.** `Targetable.Role.BEACON` is every navigation target: the nav buoys, the jumpgate (`Jumpgate`
   sets it) and the station's two bays. `TargetCategories` puts them under NAVIGATION before any faction rule, so a gate or a
   bay is never CIVILIAN or ALLIES. The bays are `NavPoint`s (a `Node3D` with a navigation `Targetable`: neutral, kind PROP,
-  heard as far as the station's beacon, the anchor's rest velocity as its own) that `Station` puts at the main docking bay's
+  heard as far as the station's beacon, at rest against the World's anchor) that `Station` puts at the main docking bay's
   mouth (on the drum's axis, plus its pivot, so the turn never moves it) and the cargo bay's entry: `BABYLON 5 DOCKING BAY`,
   `BABYLON 5 CARGO BAY`. A bay is a place, not a thing: `NavPoint` tells the core (`SimCore.set_navigation`, native
   `ROLE_NAV`), and avoidance skips those rows, so a docking ship flies its lane through the mouth (the radar, targeting and

@@ -551,7 +551,7 @@ func _only_fly(c: Combatant) -> void:
 func _drawn_to(c: Combatant, at: Vector3) -> void:
 	var ctx: AiContext = WingBriefing.pilot_of(c).context
 	ctx.leader_link_position = _world().to_universe(at)
-	ctx.leader_link_velocity = _rest()
+	ctx.leader_link_velocity = Vector3.ZERO  # the way out stands still
 	ctx.leash_m = 1.0
 
 

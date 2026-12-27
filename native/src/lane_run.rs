@@ -525,8 +525,6 @@ pub struct Order {
     pub run: bool,
     /// The gate's origin, universe.
     pub gate_origin: [f64; 3],
-    /// The frame's rest velocity the gate moves with.
-    pub rest: Vector3,
     pub lane: Lane,
     /// A held ship's waiting point, universe, and the way it turns there.
     pub hold_at: [f64; 3],
@@ -534,13 +532,13 @@ pub struct Order {
 }
 
 /// Numbers per packed order (`LaneOrders.FLOATS`).
-pub const ORDER_FLOATS: usize = 29;
+pub const ORDER_FLOATS: usize = 26;
 const FLAG_HOLD_SHORT: u32 = 1;
 const FLAG_PACED: u32 = 2;
 const FLAG_REVERSE: u32 = 4;
 const FLAG_LATCHED: u32 = 8;
 
-/// The orders from their packed numbers and body ids: mode, gate origin (3), gate basis columns (9), rest velocity (3),
+/// The orders from their packed numbers and body ids: mode, gate origin (3), gate basis columns (9),
 /// mouth semi-axes (2), lane (2), speed, open-in seconds (negative: shut), flags, waiting point (3), facing (3).
 pub fn unpack(floats: &[f64], ids: &[i64]) -> Vec<Order> {
     let mut out = Vec::with_capacity(ids.len());
@@ -549,25 +547,24 @@ pub fn unpack(floats: &[f64], ids: &[i64]) -> Vec<Order> {
             break;
         };
         let v = |i: usize| Vector3::new(f[i] as f32, f[i + 1] as f32, f[i + 2] as f32);
-        let flags = f[22] as u32;
+        let flags = f[19] as u32;
         out.push(Order {
             body_id,
             run: f[0] != 0.0,
             gate_origin: [f[1], f[2], f[3]],
-            rest: v(13),
             lane: Lane {
                 gate_basis: Basis::from_cols(v(4), v(7), v(10)),
-                mouth: Mouth { semi: V2::new(f[16] as f32, f[17] as f32) },
-                lane: V2::new(f[18] as f32, f[19] as f32),
-                speed_mps: f[20],
-                open_in_s: if f[21] < 0.0 { f64::INFINITY } else { f[21] },
+                mouth: Mouth { semi: V2::new(f[13] as f32, f[14] as f32) },
+                lane: V2::new(f[15] as f32, f[16] as f32),
+                speed_mps: f[17],
+                open_in_s: if f[18] < 0.0 { f64::INFINITY } else { f[18] },
                 hold_short: flags & FLAG_HOLD_SHORT != 0,
                 paced: flags & FLAG_PACED != 0,
                 reverse: flags & FLAG_REVERSE != 0,
                 latched: flags & FLAG_LATCHED != 0,
             },
-            hold_at: [f[23], f[24], f[25]],
-            facing: v(26),
+            hold_at: [f[20], f[21], f[22]],
+            facing: v(23),
         });
     }
     out
@@ -582,9 +579,9 @@ fn world_of(universe: [f64; 3], origin: [f64; 3]) -> Vector3 {
 }
 
 /// The command `order` gives a ship at `position` (World, the frame whose universe origin is `origin`) moving at
-/// `velocity` (World) with `basis`. `clear` keeps the velocity it wants (World) off the other ships (`keep_clear`); one paced to
-/// its leader keeps its line. `off_arms` keeps it off the gates' arms (`keep_off_arms`), but on its run-in: the lane leads between them,
-/// and only one that dodges somebody there may come at one.
+/// `velocity` with `basis`; every speed here is against the World's rest, where the gate stands. `clear` keeps the velocity it wants
+/// off the other ships (`keep_clear`); one paced to its leader keeps its line. `off_arms` keeps it off the gates' arms
+/// (`keep_off_arms`), but on its run-in: the lane leads between them, and only one that dodges somebody there may come at one.
 #[allow(clippy::too_many_arguments)]
 pub fn order_command(
     order: &Order,
@@ -596,25 +593,20 @@ pub fn order_command(
     mut clear: impl FnMut(Vector3) -> Vector3,
     off_arms: impl Fn(Vector3) -> Vector3,
 ) -> FlightCmd {
-    let rel_velocity = sub(velocity, order.rest);
     let runs_in = order.run && order.lane.latched;
     let alone = order.run && order.lane.paced;
     let round = |wish: Vector3| {
-        let wished = add(wish, order.rest);
-        let mut kept = if alone { wished } else { clear(wished) };
-        if !runs_in || kept != wished {
-            kept = off_arms(kept);
-        }
-        if kept == wished { wish } else { sub(kept, order.rest) }
+        let kept = if alone { wish } else { clear(wish) };
+        if !runs_in || kept != wish { off_arms(kept) } else { kept }
     };
     if !order.run {
-        return hold_clear(position, rel_velocity, basis, world_of(order.hold_at, origin), order.facing, cap, round);
+        return hold_clear(position, velocity, basis, world_of(order.hold_at, origin), order.facing, cap, round);
     }
     let gate = world_of(order.gate_origin, origin);
     let l = &order.lane;
     let local = xform_inv(&l.gate_basis, sub(position, gate));
     let centre = add(gate, xform(&l.gate_basis, Vector3::new(l.lane.x, l.lane.y, 0.0)));
-    lane_command_clear(l, local, position, centre, rel_velocity, basis, cap, round)
+    lane_command_clear(l, local, position, centre, velocity, basis, cap, round)
 }
 
 /// `wish` (World) of the ship at row `own` turned aside for any of the `ships` in its way, as its pilot would by itself. The big

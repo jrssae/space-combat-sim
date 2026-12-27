@@ -321,6 +321,12 @@ func rest_velocity() -> Vector3:
 	return -Vector3(origin_velocity[0], origin_velocity[1], origin_velocity[2])
 
 
+## `velocity` (of `world`'s frame, a body's `linear_velocity`) against that world's rest: the way the native brains read every speed, so
+## whoever hands them one takes it through here. As it is without a world.
+static func against_rest(world: WorldFrame, velocity: Vector3) -> Vector3:
+	return velocity - world.rest_velocity() if world != null else velocity
+
+
 ## The anchor's acceleration in the local frame, m/s^2 (M6-T08): what a ship at rest against it falls with beyond the pull at
 ## its own place. Zero while the frame rides.
 func rest_accel() -> Vector3:

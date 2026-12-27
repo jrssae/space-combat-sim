@@ -7,9 +7,9 @@ use godot::classes::RigidBody3D;
 use godot::prelude::*;
 
 use crate::brain::ScsBrains;
+use crate::row_commands::against_rest;
 use crate::rows::{ROLE_SURFACE, Rows, Surfaces};
 use crate::surface::{self, VOLUME_LEN};
-use crate::v3::sub;
 
 #[derive(Default)]
 pub struct Wreckage {
@@ -37,7 +37,7 @@ impl Wreckage {
     }
 
     /// The pieces still in the world, each a row with its boxes as its surface, then each again as a ball (`Rows::add_balls`); empty while no big ship has broken up.
-    /// Their speeds are against the World's `rest`, as every other speed the brains read (`row_commands::take_rest`).
+    /// Their speeds are against the World's `rest`, as every other speed the brains read (`against_rest`).
     pub fn rows(&self, rest: Vector3) -> Rows {
         let mut rows = Rows::default();
         for piece in self.pieces.iter().filter(|p| p.is_instance_valid() && p.is_inside_tree()) {
@@ -47,7 +47,7 @@ impl Wreckage {
             rows.ids.push(id);
             rows.positions.push(at.origin);
             rows.bases.push(at.basis);
-            rows.velocities.push(sub(piece.get_linear_velocity(), rest));
+            rows.velocities.push(against_rest(piece.get_linear_velocity(), rest));
             rows.angular.push(piece.get_angular_velocity());
             rows.radii.push(self.surfaces.get(&id).map_or(0.0, |s| s.reach));
             rows.is_static.push(false);

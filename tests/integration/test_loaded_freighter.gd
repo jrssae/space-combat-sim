@@ -89,7 +89,7 @@ func test_a_native_pilot_told_to_hold_stops_there_with_a_load_it_took_on_in_flig
 		await _ticks(6)  # its slot is bound to the empty hull
 		c.cargo_pods.set_count(pods)
 		var hold: UniversePos = world.to_universe(at + Vector3(0.0, 0.0, -1500.0))
-		var floats: PackedFloat64Array = LaneOrder.hold(world, world.universe_to_local(hold), Vector3.ZERO, Vector3.ZERO)
+		var floats: PackedFloat64Array = LaneOrder.hold(world, world.universe_to_local(hold), Vector3.ZERO)
 		host.set_lane_orders(floats, PackedInt64Array([c.ship.get_instance_id()]))
 		var furthest: float = -INF
 		var fastest: float = 0.0

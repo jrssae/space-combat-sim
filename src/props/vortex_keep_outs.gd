@@ -13,7 +13,6 @@ const NODE_NAME: StringName = &"VortexKeepOuts"
 const MARGIN_M: float = 300.0
 ## The volumes are sent again when a vortex has drifted this far from where they were sent.
 const DRIFT_M: float = 25.0
-const DRIFT_MPS: float = 1.0
 
 ## Volumes sent the last time, and how many times they were sent (readouts).
 var volumes: int = 0
@@ -22,7 +21,6 @@ var sends: int = 0
 var _world: WorldFrame = null
 var _sent_key: Array = []
 var _sent_at: PackedVector3Array = PackedVector3Array()
-var _sent_rest: Vector3 = Vector3.ZERO
 var _host: Object = null
 
 
@@ -83,9 +81,8 @@ func _physics_process(_delta: float) -> void:
 	for vortex: JumpVortex in active:
 		key.append_array([vortex.get_instance_id(), vortex.openings, vortex.spared_version,
 				vortex.opener.get_instance_id() if is_instance_valid(vortex.opener) else 0])
-	var rest: Vector3 = _world.rest_velocity() if _world != null else Vector3.ZERO
-	if key != _sent_key or rest.distance_to(_sent_rest) > DRIFT_MPS or _drifted(active):
-		_send(host, active, rest)
+	if key != _sent_key or _drifted(active):
+		_send(host, active)
 		_sent_key = key
 	if active.is_empty():
 		set_physics_process(false)  # asleep until the next vortex opens
@@ -100,16 +97,15 @@ func _drifted(active: Array[JumpVortex]) -> bool:
 	return false
 
 
-func _send(host: Object, active: Array[JumpVortex], rest: Vector3) -> void:
+func _send(host: Object, active: Array[JumpVortex]) -> void:
 	var floats := PackedFloat64Array()
 	var ids := PackedInt64Array()
 	_sent_at.clear()
 	for vortex: JumpVortex in active:
-		_add(floats, ids, volume(vortex), vortex.spared_ids(), rest)
+		_add(floats, ids, volume(vortex), vortex.spared_ids())
 		if vortex.has_let_out():
-			_add(floats, ids, volume_behind(vortex), vortex.spared_ids(true), rest)
+			_add(floats, ids, volume_behind(vortex), vortex.spared_ids(true))
 		_sent_at.append(vortex.true_frame().origin)
-	_sent_rest = rest
 	volumes = active.size()
 	sends += 1
 	_host = host
@@ -118,9 +114,9 @@ func _send(host: Object, active: Array[JumpVortex], rest: Vector3) -> void:
 
 
 # One volume at the end of `floats`, and the ships it does not concern at the end of `ids`.
-func _add(floats: PackedFloat64Array, ids: PackedInt64Array, volume_of: Dictionary, exempt: PackedInt64Array, rest: Vector3) -> void:
+func _add(floats: PackedFloat64Array, ids: PackedInt64Array, volume_of: Dictionary, exempt: PackedInt64Array) -> void:
 	var a: UniversePos = _world.to_universe(volume_of["a"]) if _world != null else UniversePos.new()
 	var b: UniversePos = _world.to_universe(volume_of["b"]) if _world != null else UniversePos.new()
-	floats.append_array([a.x, a.y, a.z, b.x, b.y, b.z, rest.x, rest.y, rest.z, float(volume_of["radius"]), float(exempt.size()),
+	floats.append_array([a.x, a.y, a.z, b.x, b.y, b.z, float(volume_of["radius"]), float(exempt.size()),
 			1.0 if volume_of.get("flat", false) else 0.0])
 	ids.append_array(exempt)

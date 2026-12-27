@@ -124,11 +124,11 @@ fn an_order_unpacks_and_runs_its_lane_in_the_gate_frame() {
     f[0] = 1.0;
     f[1..4].copy_from_slice(&[1000.0, 0.0, 0.0]);
     f[4..13].copy_from_slice(&[0.0, 0.0, -1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0]);
-    f[16] = 1198.0;
-    f[17] = 753.9;
-    f[20] = 250.0;
-    f[21] = -1.0;
-    f[22] = 8.0;
+    f[13] = 1198.0;
+    f[14] = 753.9;
+    f[17] = 250.0;
+    f[18] = -1.0;
+    f[19] = 8.0;
     let orders = unpack(&f, &[42]);
     assert_eq!(orders.len(), 1);
     let o = &orders[0];
@@ -183,11 +183,11 @@ fn a_ship_on_an_order_goes_round_one_standing_in_its_way_and_a_paced_one_keeps_i
     let mut f = vec![0.0; ORDER_FLOATS];
     f[3] = -1500.0;
     f[4..13].copy_from_slice(&[-1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, -1.0]);
-    f[16] = 1198.0;
-    f[17] = 753.9;
-    f[20] = 80.0;
-    f[22] = 8.0;
-    f[25] = -1500.0;
+    f[13] = 1198.0;
+    f[14] = 753.9;
+    f[17] = 80.0;
+    f[19] = 8.0;
+    f[22] = -1500.0;
     let mut order = unpack(&f, &[1])[0];
     let aside = |wish: Vector3| add(wish, Vector3::new(-40.0, 0.0, 0.0));
     let fly = |o: &Order, turned: bool| {
@@ -235,11 +235,11 @@ fn a_ship_on_an_order_goes_round_an_arm_but_its_run_in_is_left_alone() {
         let mut f = vec![0.0; ORDER_FLOATS];
         f[0] = run;
         f[4..13].copy_from_slice(&[1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]);
-        f[16] = 1198.0;
-        f[17] = 753.9;
-        f[20] = 80.0;
-        f[22] = flags;
-        f[23..26].copy_from_slice(&hold_at);
+        f[13] = 1198.0;
+        f[14] = 753.9;
+        f[17] = 80.0;
+        f[19] = flags;
+        f[20..23].copy_from_slice(&hold_at);
         unpack(&f, &[1])[0]
     };
     let moves = |order: &Order, at: Vector3, moving: Vector3| wish_of(order, at, moving, true) != wish_of(order, at, moving, false);

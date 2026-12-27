@@ -342,7 +342,7 @@ func _line_up(entry: Dictionary, ship: Node3D, local: Vector3) -> void:
 	# Held short while the vortex cannot take it (closing, or shut with the ship near and not yet in line to open it).
 	var hold_short: bool = gate.vortex.is_active() or local.length() <= Jumpgate.DEPARTURE_OPEN_M and not entry.get("ready", false)
 	entry["order"] = LaneOrder.run(world_of(gate), gate, lane, speed, opens_s,
-			hold_short, at_mouth >= 0.0, GateFacing.reverse(body), lined, rest)
+			hold_short, at_mouth >= 0.0, GateFacing.reverse(body), lined)
 	if entry.get("instruction", &"") != TrafficControl.CLEARED or not lined:
 		entry["instruction"] = TrafficControl.LINE_UP
 
@@ -466,7 +466,7 @@ func _hold_back(control: TrafficControl, entry: Dictionary, ship: Node3D) -> voi
 	var place: Vector3 = line.place_of(control, entry)
 	if pilot:
 		var at: Vector3 = gate.global_transform * round_to(local, place)
-		entry["order"] = LaneOrder.hold(world_of(gate), at, (gate.global_basis * gate.departure_forward).normalized(), _rest())
+		entry["order"] = LaneOrder.hold(world_of(gate), at, (gate.global_basis * gate.departure_forward).normalized())
 	elif helm != null and local.distance_to(place) <= HELM_THERE_M:
 		_set_course(helm, Vector3.ZERO, _rest())
 	elif helm != null:

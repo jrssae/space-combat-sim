@@ -2,9 +2,9 @@ class_name LaneOrder
 extends RefCounted
 ## The numbers a traffic order reaches the native brains as (`native/src/lane_run.rs`, `ORDER_FLOATS`): hold at a
 ## waiting point, or run a lane into a gate's mouth. Positions go as universe positions, so the frame's rebases never move
-## them.
+## them, and what they lie on stands still against the World's rest.
 
-const FLOATS: int = 29
+const FLOATS: int = 26
 const FLAG_HOLD_SHORT: int = 1
 const FLAG_PACED: int = 2
 const FLAG_REVERSE: int = 4
@@ -14,7 +14,7 @@ const FLAG_LATCHED: int = 8
 ## A run down `lane` (x, y in the gate's frame) into `gate`'s mouth at `speed_mps`: latched onto the run-in or still lining
 ## up, with the vortex opening in `open_in_s` (INF: shut) and the run-in held short while `hold_short`.
 static func run(world: WorldFrame, gate: Jumpgate, lane: Vector2, speed_mps: float, open_in_s: float, hold_short: bool,
-		paced: bool, reverse: bool, latched: bool, rest: Vector3) -> PackedFloat64Array:
+		paced: bool, reverse: bool, latched: bool) -> PackedFloat64Array:
 	var origin: Array = _universe(world, gate.global_position)
 	var basis: Basis = gate.global_basis.orthonormalized()
 	var semi: Vector2 = gate.fit.semi_axes()
@@ -23,26 +23,23 @@ static func run(world: WorldFrame, gate: Jumpgate, lane: Vector2, speed_mps: flo
 	var out := PackedFloat64Array([1.0])
 	out.append_array(origin)
 	out.append_array([basis.x.x, basis.x.y, basis.x.z, basis.y.x, basis.y.y, basis.y.z, basis.z.x, basis.z.y, basis.z.z])
-	out.append_array([rest.x, rest.y, rest.z, semi.x, semi.y, lane.x, lane.y, speed_mps,
+	out.append_array([semi.x, semi.y, lane.x, lane.y, speed_mps,
 			open_in_s if is_finite(open_in_s) else -1.0, float(flags), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 	return out
 
 
 ## A hold at `at` (World), arriving at rest and turning to `facing` there.
-static func hold(world: WorldFrame, at: Vector3, facing: Vector3, rest: Vector3) -> PackedFloat64Array:
+static func hold(world: WorldFrame, at: Vector3, facing: Vector3) -> PackedFloat64Array:
 	var out := PackedFloat64Array()
 	out.resize(FLOATS)
 	out.fill(0.0)
-	out[13] = rest.x
-	out[14] = rest.y
-	out[15] = rest.z
 	var u: Array = _universe(world, at)
-	out[23] = u[0]
-	out[24] = u[1]
-	out[25] = u[2]
-	out[26] = facing.x
-	out[27] = facing.y
-	out[28] = facing.z
+	out[20] = u[0]
+	out[21] = u[1]
+	out[22] = u[2]
+	out[23] = facing.x
+	out[24] = facing.y
+	out[25] = facing.z
 	return out
 
 

@@ -27,7 +27,7 @@ func test_a_slow_ship_told_to_wait_ahead_stops_there_and_not_past_it() -> void:
 		if int(FLOWN[i][1]) >= 0:
 			c.cargo_pods.set_count(FLOWN[i][1])
 		var wait_at := Vector3(at.x, at.y, at.z - float(FLOWN[i][2]))
-		orders.append_array(LaneOrder.hold(world, wait_at, Vector3.ZERO, Vector3.ZERO))
+		orders.append_array(LaneOrder.hold(world, wait_at, Vector3.ZERO))
 		ids.append(c.ship.get_instance_id())
 		flights.append({"ship": c.ship, "at": world.to_universe(wait_at), "past": -INF, "there_s": -1.0,
 				"name": "%s, %d pods, %.0f m" % FLOWN[i]})
