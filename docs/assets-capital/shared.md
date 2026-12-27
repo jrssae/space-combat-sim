@@ -481,6 +481,7 @@ is the approved length unless noted.
 | `ea_thunderbolt` | `EA_Thunderbolt_fighter.stl` | turn +42 degrees about file z, then `-x +z +y` | `--turn z=42` (M10-T50) |
 | `ea_panama`, `ea_explorer`, `ea_construction_tender`, `ea_shuttle`, `ea_atmo_shuttle` | (their files) | `-x +z +y` | the Explorer's bow is the end with the dome and the launch bay (Q50) |
 | `ea_asimov`, `ea_mining_transport` | `EA Asimov liner 600m.stl`, `EA_Mining_Transport_600m.stl`, `..._doors_open.stl` | `-x +z +y` | one scale (3.47 m a unit): the liner 600 m, the mining transport 632 m closed and 716 m open (`--length 632.4` and `716.3`) |
+| `ea_earthforce_one` | `EA_Earth_force_one.stl` | `-x +z +y` | stretched along the ship to the show's proportions (her page) |
 | `centauri_shuttle`, `minbari_flyer` | (their files) | `+y +z +x` | |
 
 **Vorlon transport's petals (Q10; at 131 m).** Both petal STLs are single petals at the body's scale (0.18 m a unit), laid out as

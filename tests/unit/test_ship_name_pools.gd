@@ -47,7 +47,7 @@ func test_each_type_draws_from_its_list_and_the_excluded_keep_theirs() -> void:
 		&"narn_transport": &"narn", &"centauri_brezebel": &"centauri", &"centauri_shuttle": &"centauri",
 		&"minbari_flyer": &"minbari", &"brakiri_bokmai": &"brakiri",
 		# Not named from a pool: crew shuttles, the tender, the classes with their own lists, every fighter, the raiders.
-		&"ea_shuttle": &"", &"ea_construction_tender": &"", &"ea_asimov": &"", &"ea_omega": &"", &"ea_nova": &"",
+		&"ea_shuttle": &"", &"ea_construction_tender": &"", &"ea_asimov": &"", &"ea_earthforce_one": &"", &"ea_omega": &"", &"ea_nova": &"",
 		&"ea_hyperion": &"", &"starfury_ally": &"", &"ea_thunderbolt": &"", &"narn_frazi": &"", &"centauri_sentri": &"",
 		&"minbari_nial": &"", &"drazi_sky_serpent": &"", &"brakiri_falkosi": &"", &"vorlon_fighter": &"", &"shadow_fighter": &"", &"raider_fighter": &"", &"raider_strike_carrier": &"",
 	}

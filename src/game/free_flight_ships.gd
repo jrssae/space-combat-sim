@@ -39,6 +39,7 @@ const SHIPS: Array[Dictionary] = [
 	{"type": &"ea_atmo_shuttle", "name": "EA atmospheric shuttle"},
 	{"type": &"ea_asimov", "name": "Asimov liner"},
 	{"type": &"ea_mining_transport", "name": "Mining transport"},
+	{"type": &"ea_earthforce_one", "name": "Earthforce One"},
 	{"type": &"starfury_aurora", "name": "Starfury"},
 	{"type": &"ea_thunderbolt", "name": "Thunderbolt"},
 	{"type": &"ea_omega", "name": "Omega"},

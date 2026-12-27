@@ -11,6 +11,7 @@
   "ea_omega": {"length_m": 1717, "rate_dps": 18.0, "ahead_mps2": 7.0, "side_mps2": 2.7, "nozzles": 4},
   "ea_asimov": {"length_m": 677, "rate_dps": 20.0, "ahead_mps2": 5.0, "side_mps2": 1.49, "nozzles": 4},
   "ea_mining_transport": {"length_m": 686, "rate_dps": 20.0, "ahead_mps2": 5.0, "side_mps2": 2.67, "nozzles": 4},
+  "ea_earthforce_one": {"length_m": 410, "rate_dps": 26.0, "ahead_mps2": 8.0, "side_mps2": 3.5, "nozzles": 6},
   "ea_panama": {"share": 1.0, "ahead_mps2": 4.0, "nozzles": 2},
   "skylark_transport": {"share": 1.15, "ahead_mps2": 5.0, "nozzles": 2},
   "minbari_sharlin": {"length_m": 1600, "rate_dps": 18.0, "ahead_mps2": 7.0, "side_mps2": 2.62, "nozzles": 4},

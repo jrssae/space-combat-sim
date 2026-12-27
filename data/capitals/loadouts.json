@@ -1265,6 +1265,16 @@
    "launches": {},
    "lays_mines": null
   },
+  "ea_earthforce_one": {
+   "task": "T294",
+   "class": "capital",
+   "hull": 9000,
+   "jump": "gate",
+   "weapons": {},
+   "interceptors": {},
+   "launches": {},
+   "lays_mines": null
+  },
   "raider_strike_carrier": {
    "task": "T19",
    "class": "cruiser",

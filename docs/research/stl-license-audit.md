@@ -93,7 +93,7 @@ Counts (2026-12-25): 68 files yes, 0 no, 2 unknown; the two are old comparison f
 | `Vorlon_Light_Fighter (pedals open).stl` | vorlon_fighter | fighter | thing:4238775 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
 | `Vree_Xill_cruiser_500m.stl` | vree_xill | capital | thing:4287694 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
 | `Varn_exile_RuHarus_Full.STL` | (Varn exile ship, a later mission) | capital | thing:4359903 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-25) | yes | NC and SA |
-| `EA_Earth_force_one.stl` | (Earthforce One, a later mission) | capital | thing:4341517 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-25) | yes | NC and SA |
+| `EA_Earth_force_one.stl` | ea_earthforce_one | capital | thing:4341517 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-25) | yes | NC and SA |
 | `EA_Sky_dancer_shuttle.stl` | (Skydancer survey shuttle, a later mission) | civilian | thing:4381122 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-25) | yes | NC and SA |
 
 ## Hulls that could move to the STL path
@@ -106,7 +106,7 @@ Redistributable and serving a game hull, by size class. Triangle counts and budg
   `saturn_8_tanker`, `skylark_transport`, `narn_transport`, `minbari_flyer`, `centauri_shuttle`, `ea_shuttle`, `ea_atmo_shuttle`,
   `centauri_brezebel`, `brakiri_bokmai`, `ea_panama`.
 - **Capital:** `ea_hyperion`, `ea_nova` (both files), `ea_omega` (four kit parts); `raider_strike_carrier`, `centauri_vorchan`,
-  `brakiri_avioki` and `ea_asimov` are already on it.
+  `brakiri_avioki`, `ea_asimov`, and `ea_earthforce_one` are already on it.
 - **Station and prop:** `jumpgate`.
 
 ## Hulls that must stay procedural

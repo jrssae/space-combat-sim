@@ -8,11 +8,11 @@ const TURRETS: Dictionary[StringName, int] = {
 	&"centauri_primus": 8, &"centauri_primus_driver": 6, &"minbari_sharlin": 15, &"isa_whitestar": 0, &"isa_victory": 19, &"narn_gquan": 0, &"drakh_raider": 0,
 	&"drazi_sunhawk": 0, &"drazi_stormfalcon": 0, &"drazi_warbird": 0, &"vree_xill": 1,
 	&"shadow_battlecrab": 1, &"shadow_battlecrab_1500": 1, &"shadow_battlecrab_2000": 1, &"shadow_scout": 0,
-	&"raider_strike_carrier": 0, &"ea_asimov": 0, &"ea_mining_transport": 0, &"ea_explorer": 0, &"drakh_carrier": 6, &"vorlon_destroyer": 0, &"vorlon_heavy_cruiser": 0,
+	&"raider_strike_carrier": 0, &"ea_asimov": 0, &"ea_mining_transport": 0, &"ea_earthforce_one": 0, &"ea_explorer": 0, &"drakh_carrier": 6, &"vorlon_destroyer": 0, &"vorlon_heavy_cruiser": 0,
 }
 const LAYS_MINES: Array[StringName] = [&"narn_gquan"]
 ## The hulls that go by jumpgate only, or fade: they never show JUMP POINT.
-const NO_JUMP_POINT: Array[StringName] = [&"ea_nova", &"centauri_vorchan", &"ea_asimov", &"ea_mining_transport", &"drakh_raider", &"vree_xill", &"drazi_sunhawk", &"drazi_warbird",
+const NO_JUMP_POINT: Array[StringName] = [&"ea_nova", &"centauri_vorchan", &"ea_asimov", &"ea_mining_transport", &"ea_earthforce_one", &"drakh_raider", &"vree_xill", &"drazi_sunhawk", &"drazi_warbird",
 	&"shadow_battlecrab", &"shadow_battlecrab_1500", &"shadow_battlecrab_2000", &"shadow_scout"]
 ## The hulls that fade instead, and those whose hold the pilot opens.
 const FADES: Array[StringName] = [&"shadow_battlecrab", &"shadow_battlecrab_1500", &"shadow_battlecrab_2000", &"shadow_scout"]

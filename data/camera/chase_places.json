@@ -23,6 +23,7 @@
     "ea_asteroid_colony": {"distance_m": 241.7, "fills": 0.401, "hull_m": [185.1, 168.1, 136.1]},
     "ea_atmo_shuttle": {"distance_m": 42.4, "fills": 0.4, "hull_m": [51.6, 9.7, 29.0]},
     "ea_construction_tender": {"distance_m": 12.7, "fills": 0.401, "hull_m": [11.2, 3.8, 8.0]},
+    "ea_earthforce_one": {"distance_m": 932.3, "fills": 0.152, "held_by": "crosshair", "hull_m": [442.6, 442.6, 410.0]},
     "ea_explorer": {"distance_m": 7379.9, "fills": 0.16, "held_by": "length", "hull_m": [845.6, 2525.8, 6103.0]},
     "ea_hyperion": {"distance_m": 1349.2, "fills": 0.199, "held_by": "length", "hull_m": [307.8, 340.6, 1188.1]},
     "ea_mining_transport": {"distance_m": 854.7, "fills": 0.239, "hull_m": [347.4, 347.4, 632.4]},

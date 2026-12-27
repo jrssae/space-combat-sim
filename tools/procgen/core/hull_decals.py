@@ -145,7 +145,40 @@ def hazard_image(width_px: int = HAZARD_PX) -> np.ndarray:
     return np.concatenate([rgb, np.full(rgb.shape[:2] + (1,), 255.0)], axis=2).astype(np.uint8)
 
 
-IMAGES: dict[str, Callable[[], np.ndarray]] = {EMBLEM: emblem_image, EMBLEM_WIDE: lambda: emblem_image(wide=True), HAZARD: hazard_image}
+SEAL = "ea_seal"  # the president's seal: the emblem in a round field of rays (Earthforce One's face)
+SEAL_PX = 1024
+SEAL_FIELD, SEAL_RAY, SEAL_INK = (196, 208, 236), (40, 82, 176), (18, 32, 104)  # (sRGB)
+SEAL_RAYS = 32
+
+
+def seal_image(width_px: int = SEAL_PX) -> np.ndarray:
+    """The seal as an 8-bit sRGB RGBA image: blue rays on a pale field round the emblem, a dark blue ring with yellow points, a yellow border."""
+    j, i = np.meshgrid(np.arange(width_px) + 0.5, np.arange(width_px) + 0.5)
+    x, y = (2.0 * j / width_px - 1.0).ravel(), (1.0 - 2.0 * i / width_px).ravel()
+    soft = 2.0 / width_px
+    r, turn = hypot(x, y), np.arctan2(x, y) / (2.0 * np.pi)
+    disc = lambda edge: np.clip((edge - r) / soft + 0.5, 0.0, 1.0)  # noqa: E731
+    swing = np.abs((turn * SEAL_RAYS) % 1.0 - 0.5) * 2.0  # 0 between two rays, 1 on one's middle
+    across = 2.0 * np.pi * r / SEAL_RAYS * 0.5  # half a ray's room here
+    ray = np.clip((swing - 0.42) * across / soft + 0.5, 0.0, 1.0) * (1.0 - disc(0.36)) * disc(0.76)
+    point = np.clip((0.36 * across - np.abs(swing - 1.0) * across - np.maximum(0.0, np.abs(r - 0.835) - 0.02)) / soft + 0.5, 0.0, 1.0)
+    rgb = np.broadcast_to(np.asarray(EMBLEM_YELLOW, dtype=float), (len(r), 3)).copy()
+
+    def lay(color: tuple[int, int, int], cover: np.ndarray) -> None:
+        rgb[:] = rgb * (1.0 - cover[:, None]) + np.asarray(color, dtype=float) * cover[:, None]
+
+    lay(SEAL_INK, disc(0.93))
+    lay(EMBLEM_YELLOW, point)
+    lay(EMBLEM_YELLOW, disc(0.775))
+    lay(SEAL_FIELD, disc(0.745))
+    lay(SEAL_RAY, ray * disc(0.745))
+    body, trim = emblem(np.stack([x, y], axis=1), 0.42, soft)
+    lay(EMBLEM_BLUE, body)
+    lay(EMBLEM_YELLOW, trim)
+    return np.round(np.concatenate([rgb, 255.0 * disc(0.99)[:, None]], axis=1).reshape(width_px, width_px, 4)).astype(np.uint8)
+
+
+IMAGES: dict[str, Callable[[], np.ndarray]] = {EMBLEM: emblem_image, EMBLEM_WIDE: lambda: emblem_image(wide=True), HAZARD: hazard_image, SEAL: seal_image}
 
 
 def _to_linear(c: np.ndarray) -> np.ndarray:
@@ -217,5 +250,5 @@ def flood_pool(p: np.ndarray, n: np.ndarray, at: np.ndarray, direction: np.ndarr
     return cone * cone * (3.0 - 2.0 * cone) * reach * reach * np.sqrt(facing)
 
 
-__all__ = ["BARS", "BORDER", "DESIGN_H", "DESIGN_W", "EMBLEM", "EMBLEM_BLUE", "EMBLEM_WIDE", "EMBLEM_YELLOW", "IMAGES", "IMAGE_PX", "PIECES", "emblem",
-           "emblem_image", "flood_light", "flood_pool", "glow_image", "write_images"]
+__all__ = ["BARS", "BORDER", "DESIGN_H", "DESIGN_W", "EMBLEM", "EMBLEM_BLUE", "EMBLEM_WIDE", "EMBLEM_YELLOW", "SEAL", "IMAGES", "IMAGE_PX", "PIECES", "emblem",
+           "emblem_image", "flood_light", "flood_pool", "glow_image", "seal_image", "write_images"]
