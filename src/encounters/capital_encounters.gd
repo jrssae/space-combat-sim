@@ -27,7 +27,7 @@ const QUIET_S: float = 60.0
 ## Whoever has not found a way out by then is let go once the player is this far off, s and m.
 const LEAVING_S: float = 300.0
 const FAR_M: float = 20000.0
-## Wrecks kept, the newest, while the player is within `FAR_M` of them.
+## Wrecks kept, the newest, while the player is near them (`FleetRelease.drop_far_hulks`).
 const MAX_HULKS: int = 2
 ## Warships keep this far from the station, those of its enemies much farther, and from the gate, other warships and a planet, m.
 const STATION_CLEAR_M: float = 5000.0
@@ -339,7 +339,7 @@ func _places_before_gate(sides: Array[Dictionary], player_at: Vector3, view: Vec
 	return places if CapitalEventSpot.is_clear(places, player_at, others) else ([] as Array[Dictionary])
 
 
-# What the sides stay clear of: the station (its enemies far more), the gate, the small ships' lanes between them and every warship in play.
+# What the sides stay clear of: the station (its enemies far more), the gate, the small ships' lanes between them and every warship there, wrecks too.
 func _keep_off(sides: Array[Dictionary]) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var station: Station = services.far_props.station if services.far_props != null else null
@@ -356,7 +356,7 @@ func _keep_off(sides: Array[Dictionary]) -> Array[Dictionary]:
 		if station != null:
 			out.append({"at": gate.global_position, "to": station.global_position, "m": LANES_CLEAR_M, "gate": true})
 	for ship: CapitalShip in CapitalFlight.attach(services.world).ships():
-		if FleetGroup.is_in_play(ship):
+		if FleetGroup.is_in_the_way(ship):
 			out.append({"at": TierDirector.flying_position(ship), "m": SHIP_CLEAR_M})
 	return out
 
@@ -478,13 +478,7 @@ func _nearest_m() -> float:
 
 
 func _drop_hulks() -> void:
-	for i: int in range(_hulks.size() - 1, -1, -1):
-		var hulk: Variant = _hulks[i]
-		if not is_instance_valid(hulk) or JumpCapability.is_destroyed(hulk as Node):
-			_hulks.remove_at(i)
-		elif (hulk as CapitalShip).global_position.distance_to(services.ship.global_position) > FAR_M:
-			FleetRelease.free_ship(hulk as CapitalShip, services.ships)
-			_hulks.remove_at(i)
+	FleetRelease.drop_far_hulks(_hulks, services)
 	while _hulks.size() > MAX_HULKS and _hulks[0].global_position.distance_to(services.ship.global_position) > CapitalEventSpot.PLAYER_CLEAR_M:
 		FleetRelease.free_ship(_hulks.pop_front(), services.ships)
 

@@ -5,6 +5,8 @@ extends RefCounted
 
 ## A ship out of play is freed this much later, s: longer than any jump point stays open.
 const FREE_AFTER_S: float = 60.0
+## A wreck this far from the player is freed, m.
+const HULK_FAR_M: float = 20000.0
 
 
 ## Whether nothing of `group` flies any more: its warships left or were lost, its loose craft too.
@@ -19,6 +21,17 @@ static func is_gone(group: FleetGroup, transits: VortexTransits) -> bool:
 static func hulks(group: FleetGroup) -> Array[CapitalShip]:
 	return group.hulls().filter(func(ship: CapitalShip) -> bool:
 		return ship.is_hulk() and ship.visible and not JumpCapability.is_destroyed(ship))
+
+
+## Frees those of `wrecks` the player has left far behind, and takes them and the ones blown up since off the list.
+static func drop_far_hulks(wrecks: Array[CapitalShip], services: GameServices) -> void:
+	for i: int in range(wrecks.size() - 1, -1, -1):
+		var hulk: Variant = wrecks[i]
+		if not is_instance_valid(hulk) or JumpCapability.is_destroyed(hulk as Node):
+			wrecks.remove_at(i)
+		elif TierDirector.flying_position(hulk as CapitalShip).distance_to(services.ship.global_position) > HULK_FAR_M:
+			free_ship(hulk as CapitalShip, services.ships)
+			wrecks.remove_at(i)
 
 
 ## Takes back all of `group` but its wrecks, and forgets it.

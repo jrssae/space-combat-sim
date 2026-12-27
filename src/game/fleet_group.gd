@@ -95,6 +95,11 @@ static func is_in_play(ship: CapitalShip) -> bool:
 			and (ship.visible or ship.is_tier_parked())
 
 
+## Whether others must fly round `ship`: it is there, flying or a wreck, neither stowed nor broken up.
+static func is_in_the_way(ship: CapitalShip) -> bool:
+	return is_instance_valid(ship) and ship.is_inside_tree() and not JumpCapability.is_destroyed(ship) and (ship.visible or ship.is_tier_parked())
+
+
 func describe() -> String:
 	return "%s (%s, %s): %s, %d of %d warships, %d of its own small craft%s" % [label, fleet["id"], faction, STATE_NAMES[state],
 			live_capitals().size(), capitals.size(), live_craft().size(), ", leaving" if leaving else ""]
