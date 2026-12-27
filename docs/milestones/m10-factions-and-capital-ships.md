@@ -356,6 +356,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T303](m10/T303.md) | A | The Narn defense platform | T289 | Opus | not started |
 | [T304](m10/T304.md) | A | The Centauri blockade platform | T302 | Opus | in progress |
 | [T305](m10/T305.md) | A | Pilots fly round big hulls and stations | T201, T292 | Opus | not started |
+| [T306](m10/T306.md) | B | The Drakh carrier's belly wears the hull's skin | T37 | Opus | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
