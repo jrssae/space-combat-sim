@@ -118,3 +118,16 @@ func test_a_rock_leaves_with_the_ship_and_lands_on_the_ground_it_was_thrown_at()
 	# From 4,000 km a degree is 70 km over the ground.
 	assert_between(rock.off_m, 50000.0, 62000.0, "0.8 degrees off")
 	assert_false(rock.throw(_above(4.0e6), drift, Vector3.BACK, Vector3.BACK, PLANET_M, 0.0), "a line into the void lands nowhere")
+
+
+func test_hits_burn_twelve_seconds_and_the_oldest_gives_way() -> void:
+	var hits := PlanetHits.new()
+	for k: int in PlanetHits.MOST + 3:
+		hits.strike(&"epsilon_iii", Vector3(1.0, 0.1 * k, 0.0), 10.0 + 0.1 * k)
+	var burning: PackedVector4Array = hits.burning(&"epsilon_iii", 12.0)
+	assert_eq(burning.size(), PlanetHits.MOST)
+	assert_almost_eq(burning[0].w, 1.7, 1e-5, "the three oldest are gone")
+	assert_almost_eq(Vector3(burning[0].x, burning[0].y, burning[0].z).length(), 1.0, 1e-5)
+	assert_true(hits.burning(&"epsilon_iii", 24.0).is_empty(), "nothing is left after twelve seconds")
+	assert_true(hits.burning(&"luna", 12.0).is_empty())
+	assert_eq(hits.landed, PlanetHits.MOST + 3)
