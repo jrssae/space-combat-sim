@@ -39,7 +39,7 @@ static func accepts(opts: Dictionary, craft_faction: StringName, ship_faction: S
 		return false  # the player, once this side has turned on him
 	match String(opts.get("accepts", ACCEPTS_ANY)):
 		ACCEPTS_ALLIED:
-			return Factions.relation(craft_faction, ship_faction) == Factions.Relation.FRIENDLY
+			return Factions.relation(Factions.people(craft_faction), ship_faction) == Factions.Relation.FRIENDLY
 		ACCEPTS_NOT_HOSTILE:
 			return not Factions.is_hostile(craft_faction, ship_faction)
 	return true

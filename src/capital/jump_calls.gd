@@ -221,6 +221,7 @@ func _answers(ship: CapitalShip, caller: CapitalShip) -> bool:
 	if ship == caller or not FleetGroup.is_in_play(ship) or ship.pilot != null or ship.civilian or CapitalData.fades(ship.type_id) \
 			or _follows.has(ship) or _brains.party_of(ship) != null or not _speaks(ship) \
 			or Factions.relation(ship.faction, caller.faction) != Factions.Relation.FRIENDLY \
+			or Factions.relation(ship.faction, Factions.people(caller.faction)) != Factions.Relation.FRIENDLY \
 			or TierDirector.flying_position(ship).distance_to(TierDirector.flying_position(caller)) > NEAR_M:
 		return false
 	var jumps: CarrierJumps = CarrierJumps.attach(ship.get_parent())

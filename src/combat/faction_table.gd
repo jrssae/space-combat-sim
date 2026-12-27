@@ -43,11 +43,12 @@ var _default: int = Factions.Relation.NEUTRAL
 ## Grows whenever a faction or a relation is added or changed, so a copy of the table (the native weapon rows', M4-T20)
 ## knows to build itself again.
 var revision: int = 0
-# A side that stands apart from its own people (`stand_apart`): its id, the faction it comes from, and the factions it fights
-# beyond that faction's relations. "" for none.
+# A side that stands apart from its own people (`stand_apart`): its id, the faction it comes from, and the factions it fights or
+# is an ally of beyond that faction's relations. "" for none.
 var _apart: StringName = &""
 var _apart_from: StringName = &""
 var _apart_foes: Dictionary = {}
+var _apart_friends: Dictionary = {}
 
 
 ## The M2 rule as a table: `earth_alliance`, `raiders` and `neutral`, the one hostile pair, default neutral. What
@@ -178,7 +179,9 @@ func relation(a: StringName, b: StringName) -> Factions.Relation:
 		return Factions.Relation.FRIENDLY
 	if not _apart.is_empty() and (a == _apart or b == _apart):
 		var other: StringName = b if a == _apart else a
-		return Factions.Relation.HOSTILE if _apart_foes.has(other) else relation(_apart_from, other)
+		if _apart_foes.has(other):
+			return Factions.Relation.HOSTILE
+		return Factions.Relation.FRIENDLY if _apart_friends.has(other) else relation(_apart_from, other)
 	if not _names.has(a) or not _names.has(b):
 		return Factions.Relation.NEUTRAL
 	var row: Dictionary = _matrix[a]
@@ -219,6 +222,7 @@ func stand_apart(side: StringName, from: StringName) -> String:
 	_apart = side
 	_apart_from = from
 	_apart_foes = {}
+	_apart_friends = {}
 	return ""
 
 
@@ -237,6 +241,22 @@ func turn_on(other: StringName, on: bool = true) -> String:
 	return ""
 
 
+## Makes listed faction `other` an ally of the side that stands apart, unless it has turned on it, or (`on` false) puts it back to
+## its people's relation. "" or why not.
+func befriend(other: StringName, on: bool = true) -> String:
+	if _apart.is_empty():
+		return "no side stands apart"
+	if not _names.has(other):
+		return "unknown faction '%s'" % other
+	if on != _apart_friends.has(other):
+		revision += 1
+		if on:
+			_apart_friends[other] = true
+		else:
+			_apart_friends.erase(other)
+	return ""
+
+
 ## No side stands apart any more.
 func stand_together() -> void:
 	if not _apart.is_empty():
@@ -244,6 +264,7 @@ func stand_together() -> void:
 		_apart = &""
 		_apart_from = &""
 		_apart_foes = {}
+		_apart_friends = {}
 
 
 ## The side that stands apart, "" for none, and the factions set against it.

@@ -39,6 +39,22 @@ func test_who_turns_on_it_leaves_its_people_alone() -> void:
 	assert_eq(table.relation(SIDE, EA), Factions.Relation.HOSTILE, "its own people too")
 
 
+func test_an_ally_is_the_sides_alone_and_a_foe_first() -> void:
+	assert_ne(table.befriend(NARN), "", "nobody stands apart yet")
+	table.stand_apart(SIDE, EA)
+	var before: int = table.revision
+	table.befriend(NARN)
+	assert_gt(table.revision, before, "the core reads the table again")
+	assert_eq(table.relation(SIDE, NARN), Factions.Relation.FRIENDLY)
+	assert_eq(table.relation(NARN, SIDE), Factions.Relation.FRIENDLY)
+	assert_eq(table.relation(EA, NARN), Factions.Relation.NEUTRAL)
+	table.turn_on(NARN)
+	assert_eq(table.relation(SIDE, NARN), Factions.Relation.HOSTILE)
+	table.turn_on(NARN, false)
+	table.befriend(NARN, false)
+	assert_eq(table.relation(SIDE, NARN), Factions.Relation.NEUTRAL)
+
+
 func test_it_ends_whole() -> void:
 	table.stand_apart(SIDE, EA)
 	table.turn_on(NARN)
