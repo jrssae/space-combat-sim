@@ -131,9 +131,11 @@ func empty() -> void:
 func stand_down() -> void:
 	empty()
 	var pool: ShipPool = ShipPool.for_tree(get_tree()) if is_inside_tree() else null
-	if pool == null or _crew.is_empty():
+	if pool == null:
 		return
-	_ship.pads.reset()
+	pool.let_go_of(self)
+	if not _crew.is_empty():
+		_ship.pads.reset()
 	for c: Combatant in _crew.duplicate():
 		_drop(c)
 		if is_instance_valid(c.ship) and c.ship.is_inside_tree():

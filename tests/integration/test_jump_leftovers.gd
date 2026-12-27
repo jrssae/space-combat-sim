@@ -99,7 +99,7 @@ func test_a_far_ship_that_is_taken_away_is_out_of_the_fight_at_once() -> void:
 	await _fly(6.0, func() -> bool: return ship.is_tier_parked())
 	assert_true(ship.is_tier_parked(), "a far row")
 	assert_true(brains.ships().has(ship))
-	FleetRelease.free_ship(ship, main.ships)
+	FleetRelease.free_ship(ship)
 	await _fly(1.0)
 	assert_false(brains.ships().has(ship), "off the brains")
 	assert_false(ship.is_tier_parked(), "off the tier")

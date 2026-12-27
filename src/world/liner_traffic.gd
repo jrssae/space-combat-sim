@@ -259,10 +259,6 @@ func _place(visit: LinerVisit, at: Transform3D, velocity: Vector3) -> void:
 		return
 	liner.tier_exempt = true  # flown in full for its visit, wherever the player is
 	var aboard: Dictionary = liner.hangar.stock.duplicate() if liner.hangar != null else {}
-	if liner.hangar != null:
-		# Placed empty and stocked on its first look: a hangar placed with its craft builds them into the pool anew, and
-		# every visit would leave two more ships there. A launch takes a free one, or builds it then.
-		liner.hangar.empty()
 	world.spawn(liner, world.to_universe(at.origin), at.basis)
 	liner.set_course(-at.basis.z, world.rest_velocity() + velocity, true)
 	visit.ship = liner
@@ -281,9 +277,6 @@ func _step_visit(visit: LinerVisit, dt: float) -> void:
 		_abandon(visit)
 		return
 	visit.ship.tier_exempt = true
-	if not visit.stocked and visit.ship.hangar != null:
-		visit.stocked = true
-		visit.ship.hangar.stock_from_loadout()
 	match visit.phase:
 		LinerVisit.INBOUND:
 			if visit.on_lane:  # out of the gate, not yet at its lane's height
@@ -437,11 +430,7 @@ func _remove(visit: LinerVisit) -> void:
 		return
 	# Craft still out go back to their pools with their liner (a visit cleared midway).
 	if liner.hangar != null:
-		for out: Dictionary in liner.hangar.craft_out():
-			var c: Combatant = out["combatant"]
-			if c != null and is_instance_valid(c.ship):
-				c.targetable.broadcast_range_m = 0.0
-				traffic.services.ships.release(c)
+		liner.hangar.stand_down()
 	var gate: Jumpgate = _gate()
 	if gate != null:
 		gate.cancel_departure(liner)
@@ -469,7 +458,7 @@ func _abandon(visit: LinerVisit) -> void:
 		if visit.ship.is_hulk():
 			_wrecks.append(visit.ship)
 		else:
-			FleetRelease.free_ship(visit.ship, traffic.services.ships)
+			FleetRelease.free_ship(visit.ship)
 	traffic.last_event = "liner %s is lost" % visit.name
 	_time_next()
 

@@ -150,7 +150,6 @@ func step(visit: LinerVisit, s: Dictionary, dt: float, services: GameServices, s
 		LinerVisit.ABOARD:
 			# No trip starts once the stay is over, while Control shelters the civilians or the station takes nobody.
 			if float(s["wait_s"]) <= 0.0 and visit.held_s < visit.stay_s and not sheltering and lanes_ready.call():
-				services.ensure_free(s["type"], 1)
 				if visit.ship.hangar.launch(s["type"], 1) > 0:
 					s["leg"] = LinerVisit.LAUNCHING
 					s["wait_s"] = LAUNCH_LIMIT_S

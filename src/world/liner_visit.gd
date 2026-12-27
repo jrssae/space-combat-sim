@@ -34,8 +34,6 @@ var held_s: float = 0.0
 var ship: CapitalShip = null
 ## Whether its arrival has been asked of the gate (one liner at a time comes out).
 var asked: bool = false
-## Whether its hangar has been given its craft (it is placed empty: `LinerTraffic._place`).
-var stocked: bool = false
 ## Whether it is out of the gate and not yet at its lane's height.
 var on_lane: bool = false
 ## What keeps it off small ships in its way.

@@ -487,7 +487,7 @@ func _nearest_m() -> float:
 func _drop_hulks() -> void:
 	FleetRelease.drop_far_hulks(_hulks, services)
 	while _hulks.size() > MAX_HULKS and _hulks[0].global_position.distance_to(services.ship.global_position) > CapitalEventSpot.PLAYER_CLEAR_M:
-		FleetRelease.free_ship(_hulks.pop_front(), services.ships)
+		FleetRelease.free_ship(_hulks.pop_front())
 
 
 # Control tells everyone what the station sees.

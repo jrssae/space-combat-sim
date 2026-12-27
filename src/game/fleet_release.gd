@@ -30,7 +30,7 @@ static func drop_far_hulks(wrecks: Array[CapitalShip], services: GameServices) -
 		if not is_instance_valid(hulk) or JumpCapability.is_destroyed(hulk as Node):
 			wrecks.remove_at(i)
 		elif TierDirector.flying_position(hulk as CapitalShip).distance_to(services.ship.global_position) > HULK_FAR_M:
-			free_ship(hulk as CapitalShip, services.ships)
+			free_ship(hulk as CapitalShip)
 			wrecks.remove_at(i)
 
 
@@ -43,7 +43,7 @@ static func take_back(spawner: FleetSpawner, group: FleetGroup) -> void:
 		pool.release(c)
 	for ship: CapitalShip in group.hulls():
 		if not left.has(ship):
-			free_ship(ship, pool)
+			free_ship(ship)
 	for field: MineField in group.minefields:
 		if is_instance_valid(field):
 			field.queue_free()
@@ -53,8 +53,8 @@ static func take_back(spawner: FleetSpawner, group: FleetGroup) -> void:
 
 ## Takes `ship` out of play, the craft it still has out back in their pool, and frees it once nobody can be on the way after it any more:
 ## fighters follow their carrier through its jump point for as long as that is open.
-static func free_ship(ship: CapitalShip, pool: ShipPool) -> void:
-	_take_in_craft(ship, pool)
+static func free_ship(ship: CapitalShip) -> void:
+	_take_in_craft(ship)
 	if not ship.is_inside_tree():
 		ship.queue_free()
 		return
@@ -67,18 +67,16 @@ static func free_ship(ship: CapitalShip, pool: ShipPool) -> void:
 static func _free_now(id: int) -> void:
 	var ship := instance_from_id(id) as CapitalShip  # null when its scene is gone already
 	if ship != null and not ship.is_queued_for_deletion():
-		_take_in_craft(ship, ShipPool.for_tree(ship.get_tree()))
+		_take_in_craft(ship)
 		ship.queue_free()
 
 
 # The ship forgets them too: they, and those that stood by for what it had aboard, fly for the next carrier from now on.
-static func _take_in_craft(ship: CapitalShip, pool: ShipPool) -> void:
+static func _take_in_craft(ship: CapitalShip) -> void:
 	if ship.hangar != null:
 		ship.hangar.stand_down()
-		pool.let_go_of(ship.hangar)
 	var complement: CarrierComplement = CarrierComplement.of(ship)
 	if complement != null:
 		complement.stand_down()
-		pool.let_go_of(complement)
 	if WarshipRacks.of(ship) != null:
 		WarshipRacks.of(ship).take_in_all()

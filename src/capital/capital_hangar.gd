@@ -351,7 +351,7 @@ func turn_back(key: int) -> void:
 		_let_go(key, false)
 
 
-## The carrier leaves the game: every craft out goes back to its pool.
+## The carrier leaves the game: every craft out goes back to its pool, and those that stood by for the ones aboard are free.
 func stand_down() -> void:
 	_clear_queues()
 	var pool: ShipPool = ShipPool.for_tree(get_tree()) if is_inside_tree() else null
@@ -361,6 +361,8 @@ func stand_down() -> void:
 		_forget(key)
 		if pool != null and is_instance_valid(combatant.ship) and combatant.ship.is_inside_tree():
 			pool.release(combatant)
+	if pool != null:
+		pool.let_go_of(self)
 
 
 ## The craft out, each `{ship, combatant, type}`.
