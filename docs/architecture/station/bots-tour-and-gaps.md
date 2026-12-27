@@ -79,7 +79,7 @@ data/station/bot_points.json     the crew's tunables, roads, patrol areas and wo
   (`test_motion_blur_upscaled_gpu`).
 - **Defaults (T47).** Friendly fire and motion blur on; tests never read the player's settings (§7.5, §12, D31).
 - **The bench (T48, T50, T59, T64, T65).** Generated asteroids; the battle flies on after a run with its capitals, rocks and mines,
-  every capital and pooled ship then mortal; `Main.ensure_pool` prepares debris and watches every ship it builds, so a bench fighter
+  every capital and pooled ship then mortal; every ship the pool builds is watched, its debris prepared (`GameServices.look_after_pool`), so a bench fighter
   that dies leaves play; mines can be shot and set off by touch, laid in small chained groups (§17.11).
 - **Bolts (T51 to T53).** Teardrops whose tail grows out of the muzzle (§7.1, §7.6); the heavy pulse's 40 m cap (§20.3).
   `MultiMeshUpload` clears Godot's multimesh interpolation before every upload of the batched draws that interpolate their own

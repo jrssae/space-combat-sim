@@ -17,6 +17,8 @@ extends Node3D
 
 ## A pooled ship is back in play. It is somebody new, so per-ship records start over (M3-T16).
 signal acquired(combatant: Combatant)
+## A ship was built, whoever asked for it: `GameServices` has it heard, broken up and watched.
+signal built(combatant: Combatant)
 
 const DEFAULT_TYPE: StringName = &"raider_fighter"
 const ALLY_TYPE: StringName = &"starfury_ally"
@@ -83,7 +85,7 @@ func prepare(type: StringName, count: int) -> int:
 	if spec == null:
 		return 0
 	var faction: StringName = ShipCatalog.faction_for(type)
-	var built: int = 0
+	var made: int = 0
 	for i: int in count:
 		var combatant: Combatant = ShipAssembly.build(spec, world, projectiles, {
 			ShipAssembly.OPT_FACTION: faction,
@@ -99,8 +101,9 @@ func prepare(type: StringName, count: int) -> int:
 		_all.append(combatant)
 		_free.append(combatant)
 		_types[combatant] = type
-		built += 1
-	return built
+		made += 1
+		built.emit(combatant)
+	return made
 
 
 ## Takes a ship of `type` out of the pool, restored and called `display_name`, at `at` (universe) with World-frame `velocity`

@@ -148,8 +148,8 @@ tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/f
 - **Director.** A Main whose scenario has `data/encounters/<scenario_id>.json` (free flight) gets one, off. `Main.encounters` (set
   by `Game.finish_loading` from the request) turns it on at load, behind the loading screen; anything else stays off until
   `encounters on`, which builds the pools then (a hitch, a debug path; D58 had it refuse). Pools are grown with
-  `Main.ensure_pool`, their debris sets prepared and every pooled ship watched by the `DestructionDirector` (ships built after
-  load were not). Ships come from the existing paths: `ShipPool.acquire`, `BrainFactory` (`raider` with the target as
+  `Main.ensure_pool`. Whoever has the pool build a ship (this, a hangar, a carrier's complement, a ship that grows its fighters), it
+  tells so (`ShipPool.built`), and `GameServices.look_after_pool` has it heard, broken up and watched, once. Ships come from the existing paths: `ShipPool.acquire`, `BrainFactory` (`raider` with the target as
   objective; `ally_starfury` engaging; `civilian`), a `Route` (`pace` none, no loop; a patrol's yields to attacks) through
   `BehaviourFollowPath`, raiders through the director's own `JumpPointPool` (4 points, built with the director; M6-T19 replaced `JumpArrivalPool`). Encounter
   civilians broadcast 15 km (a transponder) so a raid sent from 6-12 km finds them; the range is cleared when they leave.

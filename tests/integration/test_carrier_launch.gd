@@ -234,7 +234,7 @@ func test_a_threat_launches_the_first_wing_losses_the_second_and_calm_brings_the
 	var rams: PackedStringArray = []
 	RamResolver.current().ram_resolved.connect(func(info: HitInfo) -> void:
 		var other := instance_from_id(info.shooter_id) as Node
-		if other == nova or not JumpCapability.is_destroyed(other):  # a wreck of the three below may still drift there
+		if other == nova or not JumpCapability.is_destroyed(other):  # one of the three below may be hit as it is lost
 			rams.append("%s <- %s" % [HitResolver.name_of(info.target_id), HitResolver.name_of(info.shooter_id)]))
 	var states: Dictionary = {}
 	await _fly(80.0, func() -> bool:

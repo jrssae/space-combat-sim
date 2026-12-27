@@ -158,7 +158,7 @@ func send_craft(dock: ShipDock, type: StringName = SEND_TYPE, port: int = -1, wh
 		why.append(problem)
 		return null
 	if pool.free_count(type) <= 0:
-		pool.prepare(type, pool.pool_size(type) + 1)
+		pool.prepare(type, 1)
 	var index: int = port if port >= 0 else dock.place_for(String(type), has_lock, Vector3.ZERO)
 	if index < 0:
 		index = dock.rules.place_wanted(String(type), has_lock, Vector3.ZERO)

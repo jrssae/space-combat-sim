@@ -232,19 +232,23 @@ func start_with_hull_launch() -> String:
 	return why
 
 
-## Grows the pool of `type` to at least `count` ships, heard, broken up and watched like the scenario's own: a ship built
-## here dies and leaves play like any other. Returns how many were built.
+## Has every ship of the pool, those it has now and those anybody has it build later, heard, broken up and watched: it dies and
+## leaves play like any other. Once, when sounds and deaths are wired.
+func look_after_pool() -> void:
+	for pooled: Combatant in ships.all_ships():
+		_look_after(pooled)
+	ships.built.connect(_look_after)
+
+
+func _look_after(pooled: Combatant) -> void:
+	debris.prepare(ships.type_of(pooled))
+	audio.watch_ship(pooled)
+	director.watch(pooled)
+
+
+## Grows the pool of `type` to at least `count` ships. Returns how many were built.
 func ensure_pool(type: StringName, count: int) -> int:
-	var missing: int = count - ships.pool_size(type)
-	if missing <= 0:
-		return 0
-	var known: int = ships.pool_size()
-	var built: int = ships.prepare(type, missing)
-	debris.prepare(type)
-	for pooled: Combatant in ships.all_ships().slice(known):
-		audio.watch_ship(pooled)
-		director.watch(pooled)
-	return built
+	return ships.prepare(type, maxi(count - ships.pool_size(type), 0))
 
 
 ## Grows the pool of `type` until `count` of it are free. Returns how many were built (0 when enough are free).

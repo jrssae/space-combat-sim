@@ -174,10 +174,6 @@ func enable() -> String:
 			# The station's raids and wings draw on the same pools: the file's ships come on top of what they reserve.
 			var reserved: int = services.traffic.reserved_count(type) if services.traffic != null and station_run else 0
 			built += services.ensure_pool(type, pools[type] + reserved)
-			services.debris.prepare(type)
-		# Ships built after load still break up and go back to their pools when destroyed (watching twice is harmless).
-		for pooled: Combatant in services.ships.all_ships():
-			services.director.watch(pooled)
 		CarrierJumps.attach(services.world).prepare(CARRIERS)  # raids behind a carrier (a gate raid with the gate out of reach too)
 		if capital != null:
 			capital.prepare()
