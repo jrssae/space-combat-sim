@@ -36,11 +36,16 @@ capital brain's think (AI job, 5 Hz, frozen rows, no randomness).
   Raiders keep clear of their prey too until then. Civilians in its way are asked to stand aside (`HullRoom`), its enemies' are not.
 - **Fire** holds for them too: no computer-aimed gun, turret, beam or launcher fires through a craft its side does not hold hostile ([§22.21](carrier-wings.md)).
 - **An enemy's civilians without a gun** (`SimCore.set_harmless`: no turret, no gun of their own, no missiles; the shuttles, the tender, the liners) are left alone: no
-  captain, gun, launcher or beam of a warship, near or far, takes one for a target by itself, and no wing is launched at one (`Rows::spares`). An order, a mission's too, still does.
-  Raiders and peoples that hunt go after them, fighters choose as ever, and so does Babylon 5's grid. An armed freighter is an enemy like any other.
+  captain, gun, launcher or beam of a warship, no pilot and no gun of Babylon 5's grid, near or far, takes one for a target by itself, and no wing is launched at one
+  (`Rows::spares`). An order still does: a mission's, a captain's to its fighters, the player's to his wing (`Context::is_sent_at`: the leader's target under ATTACK MY TARGET, or the
+  pilot's objective). Raiders and peoples that hunt go after them. An armed freighter is an enemy like any other.
+  Nothing waits for them to die either: a pilot keeps them apart from its hostiles (`Lists.spared`), so a wing with no others left flies its patrol, guards, forms up or goes home;
+  they raise and hold no station alert, and they are no threat to the cargo pods, a tender, a carrier's course, a jump call or a captain's sitrep (`SimCore.spares`). Only a
+  civilian still runs from them.
 - **Peoples that hunt** (`hunts` in `data/factions.json`: the Shadows and the Drakh) mind no civilian that is not on their side, on their course or in their line of fire, and attack them
   ([brain](brain.md) "Targets").
 - **Tests.** Rust `capital_brain::bystanders::tests` (closing in, crossing ways, a turn with a freighter in its sweep, a slow hull, prey, a detour, no fight, orders,
   a crowd, one already close, one it cannot avoid, and the look ahead against the helm) and `line::tests`; GUT `test_capital_bystanders` (the main scene, a fight and a way in; 1 and 6
-  threads, threaded and delayed), `test_warships_spare_civilians`.
+  threads, threaded and delayed), `test_warships_spare_civilians`; for pilots and the grid Rust `brain_behaviours::tests::unarmed` and `grid_kernels::tests`, GUT
+  `test_pilots_spare_civilians` and `test_station_alert`.
 - **Known gaps.** A warship nearly at rest cannot get out of the way of a craft that nobody flies. A shot at a warship may still meet an enemy's civilian on its way.

@@ -173,7 +173,8 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
   raised, Control has it on (`StationGrid.set_on`) and the station has power (`set_powered`); otherwise it stows and holds all
   fire, interceptors included. `StationAlert` looks once a second of sim time for a ship the station takes for hostile within
   `threat_radius_km` (40) of its centre: the fighters in Jolt from the core's rows (`ships_near`), the capitals in play and the
-  far tier's rows; hulks and the showcase's targets never count. A hostile raises it at once; `CargoRaidWatch.RESUME_S` (10 s)
+  far tier's rows; hulks, the showcase's targets and ships without a gun
+  ([§22.34](../capital-ships/bystanders.md)) never count. A hostile raises it at once; `CargoRaidWatch.RESUME_S` (10 s)
   after the last one has gone the all clear stows the grid again, as the cargo pods resume. `StationGrid.is_on` is Control's
   switch with power, `is_up` whether the grid is up now. Control's sitrep counts raiders with the same check
   (`StationAlert.hostiles_within`, its own 30 km) and says `ONLINE, STANDING BY` while the grid waits for the alert. The station
