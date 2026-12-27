@@ -21,14 +21,15 @@ uniform vec3 variant_light = vec3(0.0);
 uniform float variant_all = 0.0;
 
 // The engines' places in the hull's frame, how many there are, and the share of its full light the drive keeps while it coasts.
-uniform vec3 engine_at[4];
+uniform vec3 engine_at[8];
 uniform int engine_count = 0;
 uniform float rest = 0.2;
 
 // Each engine's level, 0 to 1; below 0 nobody runs them, and the light rests.
-// The hull's other surfaces are drawn with other shaders on the same instance, whose own values take the first places: these two stand
-// past all of them (a clash shows one of the two values for both).
+// The hull's other surfaces are drawn with other shaders on the same instance, whose own values take the first places: these stand
+// past all of them (a clash shows one value for both).
 instance uniform vec4 drive_levels : instance_index(8) = vec4(-1.0);
+instance uniform vec4 drive_levels_more : instance_index(12) = vec4(-1.0);  // the fifth engine's to the eighth's
 // A section of a hull cut into pieces sits at its own origin: this puts it back in the hull's (its `piece_offset`).
 instance uniform vec3 drive_offset : instance_index(9) = vec3(0.0);
 
@@ -51,7 +52,8 @@ void vertex() {
 		}
 	}
 	v_variant = clamp(max(drive_variant + INSTANCE_CUSTOM.x, variant_all), 0.0, 1.0);
-	v_level = drive_levels[nearest] < 0.0 ? rest : drive_levels[nearest];
+	float level = nearest < 4 ? drive_levels[nearest] : drive_levels_more[nearest - 4];
+	v_level = level < 0.0 ? rest : level;
 }
 
 void fragment() {
