@@ -142,7 +142,7 @@ func hostiles_within(reach_m: float) -> int:
 
 ## Reads `threat_radius_km` from `path`; a missing file or key keeps the default.
 func load_data(path: String) -> void:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	var parsed: Variant = JsonFile.read_if_any(path)
 	if not (parsed is Dictionary):
 		push_warning("StationAlert: %s is missing or not a JSON object; the defaults hold" % path)
 		return

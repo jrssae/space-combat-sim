@@ -27,7 +27,7 @@ data/capitals/capitals.json      `stealth`: hulls, distances, hold time
   side that calls it a friend and is hostile to the target as well; a neutral friend gives nothing. The giver stays the giver while it still
   has the target in range; then the nearest takes over, ties to the lower body id. With no one left the side keeps the lock for `hold_s`, counted in
   sim ticks from the last look, with no giver. The target gone, disabled or parked, it ends that tick.
-- **The relations** are the turrets' table; the step brings it up to date, since a battle without turrets has no one else to.
+- **The relations** are the turrets' hold of the core's table; the step brings it up to date, since a battle without turrets has no one else to.
 - **Silent.** To a ship hostile to it, a stealthy ship broadcasts nothing (`reach_to`: 0), and once that ship has the lock just enough to name it (1 m, so
   never past the sensors). That covers the radar, an AI ship's selection, the brains' broadcasts (native and `ContactScan.broadcasts_for`), the
   target lists and picks (`TargetScan`, `TierTargets`, `Targetable.broadcast_to`), the choice of a part and the far marks

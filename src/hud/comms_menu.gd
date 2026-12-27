@@ -1,5 +1,5 @@
 class_name CommsMenu
-extends RefCounted
+extends RadialMenuPages
 ## The in-flight comms menu's pages on a `RadialMenu` (architecture §18.22, M5-T46), pure. The first ring is the wing orders; an
 ## entry that carries a `page` opens that ring over it (a mission's replies, sub-orders), and B goes back down the stack.
 ## `select` returns the entry a pilot confirmed and closes the menu; the owner acts on it once the game runs again. Each ring has
@@ -11,8 +11,6 @@ const HEADING: String = "COMMS"
 ## The most an entry ring holds before the labels get cramped.
 const MAX_SLOTS: int = 8
 const COLOR: Color = Color(0.45, 0.85, 1.0)
-
-var radial: RadialMenu = RadialMenu.new()
 
 var _root_title: String = ""
 var _root_entries: Array[Dictionary] = []
@@ -67,19 +65,6 @@ func select() -> Dictionary:
 		return {}
 	radial.close(&"pick")
 	return entry
-
-
-## B: one ring back, or out of the menu from the first. Returns whether it is still open.
-func back() -> bool:
-	return radial.back()
-
-
-func close(reason: StringName = &"close") -> void:
-	radial.close(reason)
-
-
-func is_open() -> bool:
-	return radial.is_open()
 
 
 ## How many rings are stacked (0 closed).

@@ -9,6 +9,7 @@
 use godot::builtin::Vector3;
 
 use crate::kernels::pilot::CLEARANCE_M;
+use crate::relations::Relations;
 use crate::rows::{FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Rows};
 use crate::surface::{enters_from_outside, into_body, sweep};
 use crate::v3::{add, dot, scale, sub};
@@ -37,8 +38,7 @@ pub fn enters_body(rows: &Rows, body: i64, row: Option<usize>, from: Vector3, to
 pub struct Sides<'a> {
     pub rows: &'a Rows,
     pub hull_rows: &'a [u32],
-    pub hostile: &'a [bool],
-    pub factions: usize,
+    pub relations: &'a Relations,
     /// The local frame's own velocity: that of a craft with no body of its own.
     pub rest: Vector3,
 }
@@ -217,8 +217,7 @@ fn spared(s: &Sides<'_>, observer: u32, j: usize) -> bool {
     if rows.surface(j).is_none() && (rows.ids[j] == rows.body_ids[j] || !matches!(rows.kinds[j], KIND_SHIP | KIND_CAPITAL)) {
         return false;
     }
-    let (a, b) = (observer as usize, rows.seen_ix(j, observer) as usize);
-    !(a < s.factions && b < s.factions && s.hostile[a * s.factions + b])
+    !s.relations.hostile(observer, rows.seen_ix(j, observer))
 }
 
 #[cfg(test)]

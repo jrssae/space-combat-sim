@@ -352,12 +352,12 @@ func _read_points(data: Dictionary) -> void:
 		radius_m = float((v as Dictionary).get("radius_m", DEFAULT_RADIUS_M))
 	var a: Variant = data.get("arrival")
 	if a is Dictionary:
-		arrival_point = _vec((a as Dictionary).get("position"), DEFAULT_ARRIVAL)
-		arrival_forward = _vec((a as Dictionary).get("forward"), Vector3.FORWARD).normalized()
+		arrival_point = JsonFile.vec3((a as Dictionary).get("position"), DEFAULT_ARRIVAL)
+		arrival_forward = JsonFile.vec3((a as Dictionary).get("forward"), Vector3.FORWARD).normalized()
 	var d: Variant = data.get("departure")
 	if d is Dictionary:
-		departure_point = _vec((d as Dictionary).get("position"), DEFAULT_DEPARTURE)
-		departure_forward = _vec((d as Dictionary).get("forward"), Vector3.BACK).normalized()
+		departure_point = JsonFile.vec3((d as Dictionary).get("position"), DEFAULT_DEPARTURE)
+		departure_forward = JsonFile.vec3((d as Dictionary).get("forward"), Vector3.BACK).normalized()
 		if not departure_forward.is_equal_approx(Vector3.BACK):
 			push_error("Jumpgate: %s has departures flying %s, not +Z; the gate's run-in assumes +Z"
 					% [HARDPOINTS_PATH, departure_forward])
@@ -373,7 +373,7 @@ func _build_activation(data: Dictionary, visuals: Node3D) -> void:
 	if lights is Array:
 		for e: Variant in lights as Array:
 			if e is Dictionary:
-				var p: Vector3 = _vec((e as Dictionary).get("position"), Vector3.ZERO)
+				var p: Vector3 = JsonFile.vec3((e as Dictionary).get("position"), Vector3.ZERO)
 				points.append(p)
 				colours.append(VortexParts.colour((e as Dictionary).get("colour"), Color(1.0, 0.66, 0.26)))
 				along.append(p.z)
@@ -420,7 +420,7 @@ func _tips(data: Dictionary) -> Array[Vector3]:
 	if emitters is Array:
 		for e: Variant in emitters as Array:
 			if e is Dictionary:
-				out.append(_vec((e as Dictionary).get("position"), Vector3.ZERO))
+				out.append(JsonFile.vec3((e as Dictionary).get("position"), Vector3.ZERO))
 	if out.is_empty():
 		for axis: Vector3 in [Vector3.UP, Vector3.LEFT, Vector3.DOWN, Vector3.RIGHT]:
 			var out_m: float = DEFAULT_ARM_RADIUS_M if is_zero_approx(axis.x) else DEFAULT_SIDE_RADIUS_M
@@ -457,17 +457,6 @@ static func _load_shared() -> void:
 	_shared_manifest = MeshAssets.read_manifest(ASSET_ID)
 	if _shared_mesh == null:
 		push_warning("Jumpgate: %s has no textured mesh (run scripts/gen_assets.sh, then import); the gate has no body" % ASSET_ID)
-	var file := FileAccess.open(HARDPOINTS_PATH, FileAccess.READ)
-	if file == null:
+	_shared_data = JsonFile.object_if_any(HARDPOINTS_PATH)
+	if _shared_data.is_empty():
 		push_warning("Jumpgate: no %s; the vortex and its points take the generator's defaults" % HARDPOINTS_PATH)
-		return
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	if parsed is Dictionary:
-		_shared_data = parsed
-
-
-static func _vec(raw: Variant, fallback: Vector3) -> Vector3:
-	if raw is Array and (raw as Array).size() == 3:
-		var a: Array = raw
-		return Vector3(float(a[0]), float(a[1]), float(a[2]))
-	return fallback

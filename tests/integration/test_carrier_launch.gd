@@ -86,7 +86,7 @@ func test_a_nova_launches_a_wing_up_its_lift_and_out_of_its_bay() -> void:
 	var lift: BayElevator = h.lift_of("bay_fore")
 	assert_not_null(lift, "the forward bay's hidden lift")
 	var bay: Dictionary = (nova.hardpoints()["bays"] as Array)[0]
-	var exit: Vector3 = BayBerths._vec(bay["exit"], Vector3.ZERO)
+	var exit: Vector3 = JsonFile.vec3(bay["exit"], Vector3.ZERO)
 	var releases: Array[Dictionary] = []
 	h.launched.connect(func(craft: Ship) -> void:
 		var local: Transform3D = nova.global_transform.affine_inverse() * craft.global_transform

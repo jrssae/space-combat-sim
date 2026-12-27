@@ -65,12 +65,12 @@ static func hold_for(text: String) -> float:
 ## `{"ok": bool, "book": DialogBook or null, "error": String}` for the dialog file at `lines_path` over the speakers file.
 static func load_file(lines_path: String, speakers_path: String = SPEAKERS_PATH) -> Dictionary:
 	var made := DialogBook.new()
-	var speakers: Dictionary = _read_json(speakers_path)
+	var speakers: Dictionary = JsonFile.load_checked(speakers_path)
 	var problem: String = String(speakers["error"])
 	if problem.is_empty():
 		problem = made.add_speakers(speakers["data"], speakers_path)
 	if problem.is_empty():
-		var lines: Dictionary = _read_json(lines_path)
+		var lines: Dictionary = JsonFile.load_checked(lines_path)
 		problem = String(lines["error"])
 		if problem.is_empty():
 			problem = made.add_lines(lines["data"], lines_path)
@@ -197,17 +197,6 @@ func speaker_ids() -> Array[StringName]:
 
 
 # --- internals -------------------------------------------------------------------------------------------------------------
-
-
-# `{"data": parsed JSON, "error": ""}` or an error naming the file.
-static func _read_json(path: String) -> Dictionary:
-	if not FileAccess.file_exists(path):
-		return {"data": null, "error": "%s: no such file" % path}
-	var parser := JSON.new()
-	var problem: Error = parser.parse(FileAccess.get_file_as_string(path))
-	if problem != OK:
-		return {"data": null, "error": "%s: not valid JSON (line %d: %s)" % [path, parser.get_error_line(), parser.get_error_message()]}
-	return {"data": parser.data, "error": ""}
 
 
 # The array under `key` of a file's object, or an error string.

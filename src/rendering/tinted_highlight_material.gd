@@ -8,10 +8,9 @@ extends RefCounted
 ## swaps the maps.
 
 const SHADER: Shader = preload("res://assets/shaders/hull_tinted_highlight.gdshader")
+## Whose maps `HullMaps` keeps.
+const OWNER: StringName = &"TintedHighlightMaterial"
 const MAP_KEYS: Array[String] = ["albedo", "normal", "orm", "emissive"]
-
-## The materials made, with where their maps are, for `settings.texture_detail`.
-static var _made: Array[Dictionary] = []
 
 
 ## Whether a surface entry asks for this material.
@@ -33,42 +32,11 @@ static func make(dir: String, surface: Dictionary) -> ShaderMaterial:
 	material.set_shader_parameter(&"highlight_roughness", float(highlight.get("roughness", 0.5)))
 	material.set_shader_parameter(&"highlight_dark", float(highlight.get("dark", 0.0)))
 	material.set_shader_parameter(&"highlight_ceiling", maxf(float(highlight.get("ceiling", 1.0)), 1e-3))
-	var detail: Dictionary = surface.get("world_detail", {})
-	var tile_m: float = float(detail.get("tile_m", 0.0))
-	if tile_m > 0.0:
-		var albedo: Texture2D = _texture(dir.path_join(String(detail.get("albedo", ""))))
-		var normal: Texture2D = _texture(dir.path_join(String(detail.get("normal", ""))))
-		if albedo != null and normal != null:
-			material.set_shader_parameter(&"detail_albedo_map", albedo)
-			material.set_shader_parameter(&"detail_normal_map", normal)
-			material.set_shader_parameter(&"detail_tile_m", tile_m)
-		else:
-			push_warning("TintedHighlightMaterial: the detail tile of %s is missing or not imported" % dir)
-	apply_set(material, dir, surface)
-	_made.append({"material": material, "dir": dir, "surface": surface})
-	if not Settings.changed.is_connected(_on_setting_changed):
-		Settings.changed.connect(_on_setting_changed)
+	HullMaps.apply_tile(OWNER, material, dir, surface)
+	HullMaps.keep(OWNER, material, dir, surface, apply_set)
 	return material
 
 
 ## Gives a material the maps of the texture set in use.
 static func apply_set(material: ShaderMaterial, dir: String, surface: Dictionary) -> void:
-	for key: String in MAP_KEYS:
-		var file: String = MeshAssets.map_file(surface, key)
-		var texture: Texture2D = _texture(dir.path_join(file)) if not file.is_empty() else null
-		if texture == null and not file.is_empty():
-			push_warning("TintedHighlightMaterial: %s is missing or not imported" % dir.path_join(file))
-		material.set_shader_parameter(StringName(key + "_map"), texture)
-
-
-static func _on_setting_changed(key: StringName, _value: Variant) -> void:
-	if key != &"texture_detail":
-		return
-	for entry: Dictionary in _made:
-		apply_set(entry["material"] as ShaderMaterial, String(entry["dir"]), entry["surface"] as Dictionary)
-
-
-static func _texture(path: String) -> Texture2D:
-	if not ResourceLoader.exists(path):
-		return null
-	return load(path) as Texture2D
+	HullMaps.apply(OWNER, material, dir, surface, MAP_KEYS)

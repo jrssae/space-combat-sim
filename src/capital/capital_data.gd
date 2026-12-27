@@ -234,8 +234,7 @@ static func _read_loadouts() -> void:
 	_weapons_loaded = true
 	_weapons = {}
 	_hulls = {}
-	var file := FileAccess.open(LOADOUTS_PATH, FileAccess.READ)
-	var parsed: Variant = JSON.parse_string(file.get_as_text()) if file != null else null
+	var parsed: Variant = JsonFile.read_if_any(LOADOUTS_PATH)
 	if parsed is Dictionary and (parsed as Dictionary).get("weapons") is Dictionary:
 		_weapons = (parsed as Dictionary)["weapons"]
 	if parsed is Dictionary and (parsed as Dictionary).get("hulls") is Dictionary:
@@ -246,8 +245,7 @@ static func _read() -> Dictionary:
 	if not _loaded:
 		_loaded = true
 		_data = {}
-		var file := FileAccess.open(PATH, FileAccess.READ)
-		var parsed: Variant = JSON.parse_string(file.get_as_text()) if file != null else null
+		var parsed: Variant = JsonFile.read_if_any(PATH)
 		if parsed is Dictionary:
 			_data = parsed
 		else:

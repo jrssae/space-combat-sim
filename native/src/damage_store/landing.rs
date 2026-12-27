@@ -10,6 +10,8 @@ use std::collections::HashMap;
 
 use godot::builtin::Vector3;
 
+use crate::relations::{FRIENDLY, HOSTILE, Relations};
+
 use super::capital::{self as cap};
 use super::station as st;
 use super::{DamageStore, Log, LOG_WIDTH};
@@ -76,14 +78,13 @@ pub struct LandHit {
     pub whole: bool,
 }
 
-/// The rules of the tick: the settings and the relations (1 hostile, 2 friendly, by faction index).
+/// The rules of the tick: the settings and the relations.
 pub struct Ctx<'a> {
     /// A blast's hits (M10-T76): any side's hull, no attacker to remember and no disguise to give away.
     pub blast: bool,
     pub friendly_fire: bool,
     pub god_mode: bool,
-    pub relation: &'a [u8],
-    pub factions: usize,
+    pub relations: &'a Relations,
 }
 
 /// One damaged ship's tick: every attacker in the order they first hit, the hits, damage carried and points removed, the
@@ -257,10 +258,6 @@ pub fn land(store: &mut DamageStore, targets: &HashMap<i64, Target>, hits: &[Lan
 pub fn land_more(store: &mut DamageStore, targets: &HashMap<i64, Target>, hits: &[LandHit], start: usize, ctx: &Ctx, out: &mut LandOut) -> usize {
     out.stopped = false;
     let mut log = Log::default();
-    let rel = |a: u32, b: u32| {
-        let (a, b) = (a as usize, b as usize);
-        if a < ctx.factions && b < ctx.factions { ctx.relation[a * ctx.factions + b] } else { 0 }
-    };
     let mut revealed: Vec<i64> = Vec::new();
     for (k, h) in hits.iter().enumerate().skip(start) {
         let Some(t) = HashMap::get(targets, &h.target) else {
@@ -279,7 +276,7 @@ pub fn land_more(store: &mut DamageStore, targets: &HashMap<i64, Target>, hits: 
         let tf = h.target_faction;
         let hurts = ctx.blast
             || ctx.friendly_fire
-            || tf.is_some_and(|f| rel(h.shooter_faction, f) == 1)
+            || tf.is_some_and(|f| ctx.relations.of(h.shooter_faction, f) == HOSTILE)
             || (t.hit_by_anyone && tf != Some(h.shooter_faction));
         if !hurts {
             continue; // the line stops on a hull its side may not hurt
@@ -313,7 +310,7 @@ pub fn land_more(store: &mut DamageStore, targets: &HashMap<i64, Target>, hits: 
             out.attackers.push((h.body, h.shooter));
         }
         let mut stop = false;
-        let gives_away = |f: u32| t.is_player || tf.is_some_and(|v| rel(f, v) == 2);
+        let gives_away = |f: u32| t.is_player || tf.is_some_and(|v| ctx.relations.of(f, v) == FRIENDLY);
         if !ctx.blast && h.disguise.is_some_and(gives_away) && !revealed.contains(&h.shooter) {
             revealed.push(h.shooter);
             out.reveals.push(h.shooter);

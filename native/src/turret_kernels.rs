@@ -8,12 +8,14 @@
 #![allow(clippy::too_many_arguments)]
 
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
+use std::sync::Arc;
 
 use godot::builtin::{Basis, Vector3};
 
 use crate::brain_maths::solve;
 use crate::grid_kernels::{self, Latch, MOUNT_INTERCEPTOR, MOUNT_TURRET};
 use crate::kernels::contact::{Grid, Query};
+use crate::relations::{FRIENDLY, HOSTILE, Relations};
 use crate::rows::{FLAG_HULL_ACTIVE, FLAG_RIGID, FLAG_TIER, Rows};
 use crate::stealth;
 use crate::v3::{add, cross, dist_sq, dot, normalized, scale, sub, xform};
@@ -34,10 +36,6 @@ pub const MEMORY_S: f64 = 30.0;
 pub const PROTECT_M: f64 = 2000.0;
 /// How much further than its range a turret picks a target, so it is already aimed when the target comes in.
 pub const PICK_REACH: f64 = 1.25;
-/// The faction table's relations as the core packs them (`Factions.Relation`).
-pub const REL_FRIENDLY: u8 = 0;
-pub const REL_NEUTRAL: u8 = 1;
-pub const REL_HOSTILE: u8 = 2;
 // A gate's slack on its ready time, as the cannons' gate has.
 const TIME_EPSILON_S: f64 = 1e-6;
 
@@ -443,14 +441,13 @@ pub struct Pick {
     pub target: i64,
 }
 
-/// The pick's share of a job: the live mounts and the memory as the launch found them, the relations by the core's
-/// faction indices (`stride` wide), and the answers.
+/// The pick's share of a job: the live mounts and the memory as the launch found them, the relations as the turrets' last step did, and
+/// the answers.
 #[derive(Default)]
 pub struct PickJob {
     pub mounts: Vec<PickMount>,
     pub memory: Memory,
-    pub relations: Vec<u8>,
-    pub stride: usize,
+    pub relations: Arc<Relations>,
     pub picks: Vec<Pick>,
     /// The turreted ships' own hit volumes (Q33), copied again only when they changed (`hulls_version`).
     pub hulls: Hulls,
@@ -483,8 +480,7 @@ impl PickJob {
         &mut self,
         mounts: &Mounts,
         memory: &Memory,
-        relations: &[u8],
-        stride: usize,
+        relations: &Arc<Relations>,
         hulls: &Hulls,
         latch: &Latch,
         surface_bodies: &[i64],
@@ -530,9 +526,7 @@ impl PickJob {
             });
         }
         self.memory.clone_from(memory);
-        self.relations.clear();
-        self.relations.extend_from_slice(relations);
-        self.stride = stride;
+        self.relations = Arc::clone(relations);
         self.latch.clone_from(latch);
         self.surface_bodies.clear();
         self.surface_bodies.extend_from_slice(surface_bodies);
@@ -548,15 +542,6 @@ impl PickJob {
     }
 }
 
-/// How faction `a` regards faction `b` in a packed table; neutral when either is outside it.
-pub fn relation(relations: &[u8], stride: usize, a: u32, b: u32) -> u8 {
-    let (a, b) = (a as usize, b as usize);
-    if a >= stride || b >= stride {
-        return if a == b { REL_FRIENDLY } else { REL_NEUTRAL };
-    }
-    relations.get(a * stride + b).copied().unwrap_or(REL_NEUTRAL)
-}
-
 /// Every live mount's target, from the frozen rows (`row_of` gives a body's row, or -1) and the frozen memory at `now_s`; the
 /// grid's guns look through the brains' broad phase `grid` (M7-T07).
 pub fn pick_all<F: Fn(i64) -> i64>(rows: &Rows, row_of: F, now_s: f64, job: &mut PickJob, grid: &Grid) {
@@ -564,7 +549,6 @@ pub fn pick_all<F: Fn(i64) -> i64>(rows: &Rows, row_of: F, now_s: f64, job: &mut
         mounts,
         memory,
         relations,
-        stride,
         picks,
         hulls,
         latch,
@@ -579,11 +563,10 @@ pub fn pick_all<F: Fn(i64) -> i64>(rows: &Rows, row_of: F, now_s: f64, job: &mut
     for m in twins::leads_first(mounts) {
         let m = &twins::told_lead(m, picks);
         let target = if m.kind == MOUNT_TURRET {
-            pick(rows, &row_of, m, memory, relations, *stride, now_s, hulls.of(m.body))
+            pick(rows, &row_of, m, memory, relations, now_s, hulls.of(m.body))
         } else {
             let mut ctx = grid_kernels::PickCtx {
                 relations,
-                stride: *stride,
                 latch,
                 surface_rows,
                 grid,
@@ -608,8 +591,7 @@ pub fn pick<F: Fn(i64) -> i64>(
     row_of: &F,
     m: &PickMount,
     memory: &Memory,
-    relations: &[u8],
-    stride: usize,
+    relations: &Relations,
     now_s: f64,
     own_hull: &[Volume],
 ) -> i64 {
@@ -651,9 +633,9 @@ pub fn pick<F: Fn(i64) -> i64>(
             if !near {
                 continue;
             }
-            let rel = relation(relations, stride, m.faction_ix, rows.faction_ix[v]);
+            let rel = relations.of(m.faction_ix, rows.faction_ix[v]);
             let civilian = memory.civilian[k] || rows.is_civilian(v);
-            let defended = rel == REL_FRIENDLY || (civilian && rel != REL_HOSTILE);
+            let defended = rel == FRIENDLY || (civilian && rel != HOSTILE);
             if !defended {
                 continue;
             }
@@ -662,7 +644,7 @@ pub fn pick<F: Fn(i64) -> i64>(
             continue;
         };
         // A friend is never a target, but for the one that fired on this very ship with it selected (M7-T29).
-        if relation(relations, stride, m.faction_ix, rows.faction_ix[a]) == REL_FRIENDLY
+        if relations.of(m.faction_ix, rows.faction_ix[a]) == FRIENDLY
             && !(memory.provoked[k] && victim == m.body)
         {
             continue;

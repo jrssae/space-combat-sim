@@ -54,8 +54,7 @@ func with_enabled(on: bool) -> CapitalMarkerRules:
 ## Rules from `path`; the defaults above for anything it does not give.
 static func from_file(path: String) -> CapitalMarkerRules:
 	var rules := CapitalMarkerRules.new()
-	var file := FileAccess.open(path, FileAccess.READ)
-	var parsed: Variant = JSON.parse_string(file.get_as_text()) if file != null else null
+	var parsed: Variant = JsonFile.read_if_any(path)
 	if not parsed is Dictionary:
 		push_warning("CapitalMarkerRules: cannot read %s; defaults are used" % path)
 		return rules

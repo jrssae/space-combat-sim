@@ -1,10 +1,13 @@
 //! The hosted drivers: the pilots whose whole step runs here, what reaches them while the brains are away, and what
 //! the frame's readers see of them meanwhile.
 
+use std::sync::Arc;
+
 use godot::prelude::*;
 
 use crate::brain_step::{DriverFrame, Hosted, Work};
 use crate::keep_out;
+use crate::sim_core::ScsSimCore;
 
 use super::{HostedView, Pending, ScsBrains};
 
@@ -147,13 +150,10 @@ impl ScsBrains {
         self.keep_outs.len() as i64
     }
 
-    /// The relation matrix over the core's factions, a row per faction of `stride` entries (`Factions.Relation` values),
-    /// what a hosted ship's think reads as its relation row.
+    /// The hosted ships' thinks go by `core`'s relations as they are now.
     #[func]
-    fn set_relation_matrix(&mut self, matrix: PackedByteArray, stride: i64) {
-        let work = self.work();
-        work.matrix = matrix.as_slice().to_vec();
-        work.stride = usize::try_from(stride).unwrap_or(0);
+    fn take_relations(&mut self, core: Gd<ScsSimCore>) {
+        self.work().relations = Arc::clone(&core.bind().relations);
     }
 
     #[func]

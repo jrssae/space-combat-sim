@@ -101,8 +101,8 @@ static func from_entries(entries: Dictionary, hardpoints: Dictionary, p_hull_max
 			times = maxf(times, GunSection.toughness())
 		s.max_hp = maxf(out.hull_max * float(raw.get("hull_share", 0.0)) * times, HullHealth.MIN_MAX_HP)
 		s.hp = s.max_hp
-		var lo: Vector3 = _vec3(raw.get("aabb_min"))
-		s.box = AABB(lo, _vec3(raw.get("aabb_max")) - lo).abs()
+		var lo: Vector3 = JsonFile.vec3(raw.get("aabb_min"))
+		s.box = AABB(lo, JsonFile.vec3(raw.get("aabb_max")) - lo).abs()
 		out.sections[name] = s
 		out._order.append(name)
 	var reach: float = out._rules["mount_reach_m"]
@@ -561,7 +561,3 @@ func _push(code: int, value: float) -> void:
 func _section_lost(name: String) -> bool:
 	var s: CapitalSection = sections.get(name)
 	return s != null and s.lost()
-
-
-static func _vec3(raw: Variant) -> Vector3:
-	return Vector3(float(raw[0]), float(raw[1]), float(raw[2])) if raw is Array and (raw as Array).size() == 3 else Vector3.ZERO

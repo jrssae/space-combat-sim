@@ -69,11 +69,11 @@ static func bay_volumes(hardpoints: Dictionary) -> Array[Dictionary]:
 		var depth: float = float(bay.get("depth_m", 0.0))
 		var w: float = float(mouth[0])
 		var h: float = float(mouth[1])
-		var out_dir: Vector3 = _vec(bay.get("forward")).normalized()
-		var up: Vector3 = _vec(bay.get("up")).normalized()
+		var out_dir: Vector3 = JsonFile.vec3(bay.get("forward")).normalized()
+		var up: Vector3 = JsonFile.vec3(bay.get("up")).normalized()
 		var inset: float = -float(bay["porch_m"]) if bay.has("porch_m") else minf(MOUTH_INSET_M, 0.5 * depth)
 		var basis := Basis(out_dir.cross(up), up, -out_dir)  # right-handed: z into the hall
-		var centre: Vector3 = _vec(bay["exit"]) + up * (h / 6.0) - out_dir * (0.5 * (depth + inset))
+		var centre: Vector3 = JsonFile.vec3(bay["exit"]) + up * (h / 6.0) - out_dir * (0.5 * (depth + inset))
 		out.append({"name": str(bay.get("name", "")), "kind": "box", "centre": centre, "basis": basis,
 				"size": Vector3(w, h, depth - inset)})
 	return out
@@ -129,13 +129,6 @@ func _add_group(zone_name: String, at: Vector3, shapes: Array[Dictionary]) -> vo
 	inside[zone_name] = 0
 	zone.body_entered.connect(_crossed.bind(zone_name, true))
 	zone.body_exited.connect(_crossed.bind(zone_name, false))
-
-
-static func _vec(v: Variant) -> Vector3:
-	if v is Vector3:
-		return v
-	var a: Array = v if v is Array else [0.0, 0.0, 0.0]
-	return Vector3(float(a[0]), float(a[1]), float(a[2]))
 
 
 # A ship came into a volume or left it (also when it is taken from the world inside).

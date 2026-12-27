@@ -56,7 +56,7 @@ static func from_entry(mesh_entry: Dictionary, props_entry: Dictionary = {}) -> 
 		made.sections.append({
 			"name": String(s.get("name", "")),
 			"file": String(s["file"]),
-			"origin": _vec(s.get("origin", [0.0, 0.0, 0.0])),
+			"origin": JsonFile.vec3(s.get("origin", [0.0, 0.0, 0.0])),
 			"aabb": _box(s.get("aabb_min", [0.0, 0.0, 0.0]), s.get("aabb_max", [0.0, 0.0, 0.0])),
 			"z0": -INF if z0 == null else float(z0),
 			"z1": INF if z1 == null else float(z1),
@@ -167,10 +167,6 @@ func _read_props(entry: Dictionary) -> void:
 				"aabb": _box(g.get("aabb_min", [0.0, 0.0, 0.0]), g.get("aabb_max", [0.0, 0.0, 0.0]))})
 
 
-static func _vec(a: Array) -> Vector3:
-	return Vector3(float(a[0]), float(a[1]), float(a[2])) if a.size() >= 3 else Vector3.ZERO
-
-
 static func _box(lo: Array, hi: Array) -> AABB:
-	var a: Vector3 = _vec(lo)
-	return AABB(a, _vec(hi) - a)
+	var a: Vector3 = JsonFile.vec3(lo)
+	return AABB(a, JsonFile.vec3(hi) - a)

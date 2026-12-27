@@ -7,12 +7,12 @@ const FRIEND: u32 = 1;
 const FOE: u32 = 2;
 const REACH_M: f64 = 20_000.0;
 
-fn table() -> Vec<u8> {
-    let mut t = vec![REL_HOSTILE; 9];
+fn table() -> Relations {
+    let mut t = vec![HOSTILE; 9];
     for (a, b) in [(EA, EA), (EA, FRIEND), (FRIEND, EA), (FRIEND, FRIEND), (FOE, FOE)] {
-        t[(a * 3 + b) as usize] = REL_FRIENDLY;
+        t[(a * 3 + b) as usize] = FRIENDLY;
     }
-    t
+    Relations::new(3, &t).expect("three factions")
 }
 
 fn rows(ships: &[(u32, f32)]) -> Rows {
@@ -32,7 +32,7 @@ fn rows(ships: &[(u32, f32)]) -> Rows {
 }
 
 fn found(rows: &Rows, side: u32) -> Option<(usize, usize)> {
-    ally_and_foe(rows, &table(), 3, side, REACH_M)
+    ally_and_foe(rows, &table(), side, REACH_M)
 }
 
 #[test]
@@ -59,7 +59,7 @@ fn too_far_apart_or_with_nobody_armed_there_is_no_fight() {
 
 #[test]
 fn an_enemy_that_can_fight_is_near_a_place_or_not() {
-    let near = |r: &Rows, side: u32, x: f32| foe_near(r, &table(), 3, side, Vector3::new(x, 0.0, 0.0), REACH_M);
+    let near = |r: &Rows, side: u32, x: f32| foe_near(r, &table(), side, Vector3::new(x, 0.0, 0.0), REACH_M);
     let mut r = rows(&[(EA, 0.0), (FOE, 30_000.0)]);
     assert!(near(&r, EA, 12_000.0) && !near(&r, EA, 9_000.0));
     assert!(near(&r, FOE, 0.0) && !near(&r, FOE, 30_000.0), "its own side is no enemy");

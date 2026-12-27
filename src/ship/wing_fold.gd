@@ -12,19 +12,10 @@ const DATA_PATH: String = "res://data/ships/wing_folds.json"
 ## The chunks that are wings.
 const WINGS: PackedStringArray = ["wing_l", "wing_r"]
 
-static var _data: Dictionary = {}
-static var _loaded: bool = false
-
 
 ## The fold of craft `asset` (`{fold_deg, fold_s, station_bay, fight_s, parts}`), empty when it does not fold.
 static func of_asset(asset: String) -> Dictionary:
-	if not _loaded:
-		_loaded = true
-		var text: String = FileAccess.get_file_as_string(DATA_PATH)
-		var parsed: Variant = JSON.parse_string(text) if not text.is_empty() else null
-		_data = parsed if parsed is Dictionary else {}
-	var found: Variant = _data.get(asset)
-	return (found as Dictionary).duplicate() if found is Dictionary else {}
+	return JsonFile.entry(DATA_PATH, asset)
 
 
 ## Whether craft `asset` flies into the station's docking bay with its wings folded (`station_bay`): it does not fit it spread.
@@ -60,8 +51,8 @@ static func part_turn(chunk: Dictionary, amount: float, fold: Dictionary) -> Tra
 	if not fold.has("parts"):
 		return wing_turn(chunk, amount, float(fold.get("fold_deg", 0.0)))
 	var part: Dictionary = (fold["parts"] as Dictionary)[str(chunk.get("name", ""))]
-	var joint: Vector3 = _vec(chunk.get("joint"))
-	var turn := Basis(_vec(part.get("axis")).normalized(), deg_to_rad(float(part.get("deg", 0.0))) * clampf(amount, 0.0, 1.0))
+	var joint: Vector3 = JsonFile.vec3(chunk.get("joint"))
+	var turn := Basis(JsonFile.vec3(part.get("axis")).normalized(), deg_to_rad(float(part.get("deg", 0.0))) * clampf(amount, 0.0, 1.0))
 	return Transform3D(turn, joint - turn * joint)
 
 
@@ -134,7 +125,7 @@ static func _nearest_volume(at: Vector3, collision: Array[Dictionary]) -> int:
 ## Where chunk `chunk` is drawn in the hull's frame with the fold `amount` done (0 spread, 1 folded) of `fold_deg`: its own
 ## place, a wing turned up about its joint.
 static func chunk_transform(chunk: Dictionary, amount: float, fold_deg: float) -> Transform3D:
-	var at := Transform3D(Basis.IDENTITY, _vec(chunk.get("offset")))
+	var at := Transform3D(Basis.IDENTITY, JsonFile.vec3(chunk.get("offset")))
 	var chunk_name: String = str(chunk.get("name", ""))
 	if not WINGS.has(chunk_name):
 		return at
@@ -143,13 +134,13 @@ static func chunk_transform(chunk: Dictionary, amount: float, fold_deg: float) -
 
 ## The same for a chunk of a craft that folds by `fold`.
 static func piece_transform(chunk: Dictionary, amount: float, fold: Dictionary) -> Transform3D:
-	var at := Transform3D(Basis.IDENTITY, _vec(chunk.get("offset")))
+	var at := Transform3D(Basis.IDENTITY, JsonFile.vec3(chunk.get("offset")))
 	return part_turn(chunk, amount, fold) * at if moves(str(chunk.get("name", "")), fold) else at
 
 
 ## How a wing chunk and everything on it (its hit volumes) is turned about its joint with the fold `amount` done.
 static func wing_turn(chunk: Dictionary, amount: float, fold_deg: float) -> Transform3D:
-	var joint: Vector3 = _vec(chunk.get("joint"))
+	var joint: Vector3 = JsonFile.vec3(chunk.get("joint"))
 	var side: float = 1.0 if joint.x >= 0.0 else -1.0
 	var turn := Basis(Vector3.BACK, side * deg_to_rad(fold_deg) * clampf(amount, 0.0, 1.0))
 	return Transform3D(turn, joint - turn * joint)
@@ -164,7 +155,3 @@ static func advance(amount: float, target: float, delta: float, fold_s: float) -
 static func eased(amount: float) -> float:
 	var t: float = clampf(amount, 0.0, 1.0)
 	return t * t * (3.0 - 2.0 * t)
-
-
-static func _vec(v: Variant) -> Vector3:
-	return Vector3(float(v[0]), float(v[1]), float(v[2])) if v is Array and (v as Array).size() == 3 else Vector3.ZERO

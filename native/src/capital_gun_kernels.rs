@@ -8,11 +8,13 @@
 use godot::builtin::{Basis, Vector3};
 
 use crate::capital_gun_arcs as arcs;
+use crate::capital_targets::{self, KIND_CAPITAL};
 use crate::crossing_kernels::{self as cross_k, Aimed, Crossing, Flown, PilotsCrossing};
 use crate::friend_lane::{FriendLane, Sides, WARY_TICKS, Wait, enters_body};
 use crate::intercept_kernels::Battery;
 use crate::on_trigger::{FireOrder, OnTrigger};
-use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Piece, Rows};
+use crate::relations::Relations;
+use crate::rows::{FLAG_DISABLED, FLAG_HULK, Piece, Rows};
 use crate::station_target::{is_station, place, sent_at, span_m};
 use crate::stealth;
 use crate::surface::{enters_from_outside, into_body};
@@ -36,8 +38,6 @@ pub const WARHEAD_MISSILE: u8 = 1;
 pub const WARHEAD_TORPEDO: u8 = 2;
 
 /// The core's entity kinds a gun takes: ships and capitals.
-const KIND_SHIP: u8 = 0;
-const KIND_CAPITAL: u8 = 1;
 /// Hulls up to this radius are fighters to a gun's pick; anything larger (and every capital) is a capital (as the grid's).
 pub const FIGHTER_RADIUS_MAX_M: f64 = 50.0;
 /// A mount looks for a target this many ticks apart, staggered by its index (as the beams do); one holding a target looks
@@ -317,8 +317,7 @@ pub struct GunWorld<'a, F: Fn(i64) -> Option<usize>> {
     pub rows: &'a Rows,
     pub hull_rows: &'a [u32],
     pub owner_rows: &'a [i32],
-    pub hostile: &'a [bool],
-    pub factions: usize,
+    pub relations: &'a Relations,
     pub row_of: F,
     pub rest: Vector3,
     pub tier_targets: bool,
@@ -327,7 +326,7 @@ pub struct GunWorld<'a, F: Fn(i64) -> Option<usize>> {
 impl<F: Fn(i64) -> Option<usize>> GunWorld<'_, F> {
     /// The same rows as the check for friends in the line reads them.
     pub fn sides(&self) -> Sides<'_> {
-        Sides { rows: self.rows, hull_rows: self.hull_rows, hostile: self.hostile, factions: self.factions, rest: self.rest }
+        Sides { rows: self.rows, hull_rows: self.hull_rows, relations: self.relations, rest: self.rest }
     }
 }
 
@@ -664,17 +663,6 @@ pub(crate) fn aim_allowance(rows: &Rows, j: usize) -> f64 {
     }
 }
 
-/// Whether row `j` is a hull in play: active (not a tier row) and not a mine.
-pub fn live_hull(rows: &Rows, j: usize) -> bool {
-    let flags = rows.flags[j];
-    flags & FLAG_HULL_ACTIVE != 0 && flags & FLAG_TIER == 0 && !rows.is_mine[j]
-}
-
-/// Whether row `j` is a hull a gun may take: one in play, or with `tier` also a far (tier) row (M10-T85).
-pub fn target_hull(rows: &Rows, j: usize, tier: bool) -> bool {
-    live_hull(rows, j) || (tier && rows.flags[j] & FLAG_TIER != 0 && !rows.is_mine[j])
-}
-
 // Where a mount's line of fire starts for the own-hull test: a turret's just over its base (a hinged gun's over its hinge), a fixed
 // gun's at its muzzle (its bolt starts there, so the pod around its barrel never hides the target). `up` is the mount's axis in World.
 pub(crate) fn line_from(m: &Mount, pivot: Vector3, up: Vector3) -> Vector3 {
@@ -706,26 +694,7 @@ pub(crate) fn bears<F: Fn(i64) -> Option<usize>>(
 
 // Whether row `j` is a live ship or capital that the ship at row `r` perceives as hostile, or a hostile station its orders send it at.
 fn enemy<F: Fn(i64) -> Option<usize>>(owner: &Owner, world: &GunWorld<'_, F>, r: usize, j: usize) -> bool {
-    let rows = world.rows;
-    if j >= rows.positions.len() || !target_hull(rows, j, world.tier_targets) || rows.flags[j] & FLAG_SHELTERED != 0 || rows.is_static[j] {
-        return false;
-    }
-    let kind = rows.kinds[j];
-    if (kind != KIND_SHIP && kind != KIND_CAPITAL && !owner.attacks_station(rows, j)) || owner.bodies.contains(&rows.body_ids[j]) {
-        return false;
-    }
-    // Only a ship with a target marker is a target (its row's id is the marker's): a capital's rotating section is not.
-    if rows.ids[j] == rows.body_ids[j] {
-        return false;
-    }
-    hostile(world, r, j)
-}
-
-// Whether the ship at row `r` takes row `j` for a hostile one.
-fn hostile<F: Fn(i64) -> Option<usize>>(world: &GunWorld<'_, F>, r: usize, j: usize) -> bool {
-    let observer = world.rows.faction_ix[r];
-    let (a, s, n) = (observer as usize, world.rows.seen_ix(j, observer) as usize, world.factions);
-    a < n && s < n && world.hostile[a * n + s]
+    capital_targets::enemy(world.rows, world.relations, r, &owner.bodies, (owner.order, owner.order_aim), j, world.tier_targets)
 }
 
 // Whether row `j` is a target for mount `m` (see `bears`). A torpedo (an anti-capital launcher) takes capitals only.

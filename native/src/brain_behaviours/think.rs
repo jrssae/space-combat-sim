@@ -5,6 +5,7 @@ use crate::brain_maths::{self, FlightCmd};
 use crate::keep_out;
 use crate::kernels::{bars, contact, pilot};
 use crate::prey::Shooter;
+use crate::relations;
 use crate::rows::{Bolts, Rows};
 use crate::stealth;
 use crate::surface;
@@ -77,8 +78,8 @@ impl Brain {
         scratch.hostile_row.clear();
         scratch.friendly_row.clear();
         for &r in inputs.relations {
-            scratch.hostile_row.push(r == pilot::HOSTILE);
-            scratch.friendly_row.push(r == pilot::FRIENDLY);
+            scratch.hostile_row.push(r == relations::HOSTILE);
+            scratch.friendly_row.push(r == relations::FRIENDLY);
         }
         contact::nearest_among(
             &view,
@@ -270,10 +271,10 @@ impl Brain {
             );
             if let Some(&r) = scratch.contacts.iter().find(|&&r| rows.body_ids[r as usize] == shooter && shooter != 0) {
                 let j = r as usize;
-                let relation = inputs.relations.get(rows.seen_ix(j, rows.faction_ix[own_row]) as usize).copied().unwrap_or(pilot::NEUTRAL);
+                let relation = inputs.relations.get(rows.seen_ix(j, rows.faction_ix[own_row]) as usize).copied().unwrap_or(relations::NEUTRAL);
                 // A hostile's fire is M5's business (the threat list); this is for everyone else's. A big hull's (the
                 // station's grid) is aimed past its traffic, not at it.
-                if relation != pilot::HOSTILE && rows.surface(j).is_none() {
+                if relation != relations::HOSTILE && rows.surface(j).is_none() {
                     self.retreat.scare(shooter, p.now_s);
                     if rows.target_ids[j] == rows.ids[own_row] {
                         self.provoked_by = shooter;
@@ -368,7 +369,7 @@ impl Brain {
         // A carrier's wing sent at a target flies to it from any range, as a pilot does to its objective.
         if self.ctx.carrier_wing && self.ctx.order == ORDER_ATTACK_MY_TARGET && d.objective < 0 {
             let sent_at = tick.far_row(self.ctx.leader_target_id);
-            if sent_at >= 0 && tick.relation(sent_at as usize) == pilot::HOSTILE {
+            if sent_at >= 0 && tick.relation(sent_at as usize) == relations::HOSTILE {
                 d.objective = sent_at;
                 d.objective_range_m = f64::from(distance(rows.positions[sent_at as usize], p.position));
             }
@@ -537,7 +538,7 @@ impl Brain {
                     j != own_row
                         && rows.rigid[j]
                         && rows.surface(j).is_none()
-                        && relation(j) == Some(pilot::FRIENDLY)
+                        && relation(j) == Some(relations::FRIENDLY)
                 }));
             }
             let ship = pilot::Ship {
@@ -709,6 +710,6 @@ impl Brain {
         }
         let shown = |j: usize| relations.get(rows.seen_ix(j, rows.faction_ix[own_row]) as usize);
         let target = usize::try_from(rows.row_of_id(self.wanted_target_id)).ok();
-        target.is_some_and(|j| shown(j) == Some(&pilot::HOSTILE) && !stealth::locks(rows, own_row, j))
+        target.is_some_and(|j| shown(j) == Some(&relations::HOSTILE) && !stealth::locks(rows, own_row, j))
     }
 }

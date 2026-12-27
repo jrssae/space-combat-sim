@@ -52,10 +52,10 @@ enum Salt { GAP, EVENT, RANGE, AZIMUTH, ELEVATION, SIDE, SHARE = 50 }
 
 ## The checked file at `path`: `{first_s, gap_s, events}` (the waits as `Vector2`), or an error string.
 static func load_file(path: String) -> Variant:
-	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(path)) != OK:
-		return "%s: invalid JSON at line %d: %s" % [path, json.get_error_line(), json.get_error_message()]
-	return read(json.data, path)
+	var file: Dictionary = JsonFile.load_checked(path)
+	if not file["error"].is_empty():
+		return file["error"]
+	return read(file["data"], path)
 
 
 static func read(raw: Variant, source: String = "capital encounters") -> Variant:

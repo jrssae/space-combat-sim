@@ -2,6 +2,7 @@
 // the main-thread step (aim, fire gate, shot as an owned bolt row) and the picks handed over at the AI job's join. Every
 // engine type stays here; the maths is `turret_kernels`, engine-free.
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 use std::time::Instant;
 
 use godot::prelude::*;
@@ -10,6 +11,7 @@ use crate::grid_kernels::{
     self as gk, Latch, MOUNT_HEAVY, MOUNT_INTERCEPTOR, MOUNT_LIGHT, MOUNT_RAPID, MOUNT_TURRET,
 };
 use crate::intercept_kernels::{self as ik, Battery, Incoming, PulseBook, PulseHit, PulseScratch};
+use crate::relations::Relations;
 use crate::sim_core::{KIND_BOLT, ScsSimCore};
 use crate::v3::{add, scale};
 use crate::turret_kernels::{
@@ -23,15 +25,14 @@ mod rig_api;
 /// (m), range (m), spread (deg), traverse rate (deg/s), elevation rate (deg/s).
 pub const GUN_LEN: usize = 9;
 
-/// The turrets' state in the core: the mounts, who attacked whom, which ships are civilians, the relations the pick
-/// reads, and the readouts.
+/// The turrets' state in the core: the mounts, who attacked whom, which ships are civilians, the relations as their last
+/// step (or the locks', or a question about a fight) found them, and the readouts.
 #[derive(Default)]
 pub struct TurretState {
     pub mounts: Mounts,
     pub memory: Memory,
     pub(crate) civilians: HashSet<i64>,
-    pub(crate) relations: Vec<u8>,
-    pub(crate) stride: usize,
+    pub(crate) relations: Arc<Relations>,
     next_id: i64,
     next_stamp: u32,
     shots_total: i64,
@@ -106,7 +107,7 @@ impl ScsSimCore {
     pub(crate) fn turret_snapshot_into(&mut self, job: &mut PickJob) {
         let bodies = self.sorted_surface_bodies();
         let t = &self.turrets;
-        job.take_from(&t.mounts, &t.memory, &t.relations, t.stride, &t.hulls, &t.latch, &bodies);
+        job.take_from(&t.mounts, &t.memory, &t.relations, &t.hulls, &t.latch, &bodies);
         self.turrets.surface_bodies = bodies;
     }
 
@@ -511,27 +512,10 @@ impl ScsSimCore {
         self.touch(body_id);
     }
 
-    /// The relations the pick reads: `matrix[a * count + b]` is how the core's faction `a` regards `b` (`Factions.Relation`:
-    /// 0 friendly, 1 neutral, 2 hostile).
+    /// The turrets, the stealth locks and the questions about fights go by the core's relations as they are now.
     #[func]
-    fn set_turret_relations(&mut self, count: i64, matrix: PackedByteArray) -> bool {
-        let n = usize::try_from(count).unwrap_or(0);
-        if matrix.len() != n * n {
-            godot_error!(
-                "ScsSimCore.set_turret_relations: {} entries for {n} factions",
-                matrix.len()
-            );
-            return false;
-        }
-        self.turrets.stride = n;
-        self.turrets.relations = matrix.as_slice().to_vec();
-        true
-    }
-
-    /// How many factions the core knows now (the turrets' relations must cover them all).
-    #[func]
-    fn faction_count(&self) -> i64 {
-        self.factions.len() as i64
+    fn turrets_take_relations(&mut self) {
+        self.turrets.relations = Arc::clone(&self.relations);
     }
 
     /// The player holds the trigger on `target_id` (a body) from ship `body_id` (M10-T100): each of the ship's turrets that can

@@ -11,7 +11,7 @@ const POSITIONS: [Vector3; 3] = [
     Vector3::new(0.0, 0.0, -9000.0),
 ];
 // Faction 0 friendly, 1 neutral, 2 hostile.
-const RELATIONS: [u8; 3] = [RELATION_FRIENDLY, 1, RELATION_HOSTILE];
+const RELATIONS: [u8; 3] = [FRIENDLY, 1, HOSTILE];
 
 fn plot_with(reach: &[f64], known_id: i64, faction_ix: &[i32], marks: &[u8]) -> Plot {
     let ids = [1_i64, 2, 3];
@@ -53,14 +53,14 @@ fn a_broadcast_or_an_identified_selection_is_known_at_any_range() {
 // rectangle aside.
 #[test]
 fn each_contact_takes_its_categorys_shape() {
-    assert_eq!(category(false, MARK_SHIP, RELATION_FRIENDLY), CATEGORY_ALLY);
-    assert_eq!(category(false, MARK_SHIP, RELATION_HOSTILE), CATEGORY_ENEMY);
+    assert_eq!(category(false, MARK_SHIP, FRIENDLY), CATEGORY_ALLY);
+    assert_eq!(category(false, MARK_SHIP, HOSTILE), CATEGORY_ENEMY);
     assert_eq!(category(false, MARK_SHIP, 1), CATEGORY_CIVILIAN, "another people's warship is civilian");
-    assert_eq!(category(false, MARK_CIVILIAN, RELATION_FRIENDLY), CATEGORY_CIVILIAN, "own people's freighter");
-    assert_eq!(category(false, MARK_CIVILIAN, RELATION_HOSTILE), CATEGORY_ENEMY, "a hostile civilian is an enemy");
-    assert_eq!(category(false, MARK_NAVIGATION, RELATION_HOSTILE), CATEGORY_NAVIGATION, "a gate is a place");
-    assert_eq!(category(true, MARK_NAVIGATION, RELATION_FRIENDLY), CATEGORY_UNKNOWN);
-    assert_eq!(category(false, MARK_STATION, RELATION_FRIENDLY), CATEGORY_ALLY, "a station by its relation");
+    assert_eq!(category(false, MARK_CIVILIAN, FRIENDLY), CATEGORY_CIVILIAN, "own people's freighter");
+    assert_eq!(category(false, MARK_CIVILIAN, HOSTILE), CATEGORY_ENEMY, "a hostile civilian is an enemy");
+    assert_eq!(category(false, MARK_NAVIGATION, HOSTILE), CATEGORY_NAVIGATION, "a gate is a place");
+    assert_eq!(category(true, MARK_NAVIGATION, FRIENDLY), CATEGORY_UNKNOWN);
+    assert_eq!(category(false, MARK_STATION, FRIENDLY), CATEGORY_ALLY, "a station by its relation");
     assert_eq!(shape(CATEGORY_ALLY, MARK_SHIP), SHAPE_CIRCLE);
     assert_eq!(shape(CATEGORY_ENEMY, MARK_SHIP), SHAPE_DIAMOND);
     assert_eq!(shape(CATEGORY_CIVILIAN, MARK_CIVILIAN), SHAPE_TRIANGLE);

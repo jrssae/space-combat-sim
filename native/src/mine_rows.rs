@@ -35,8 +35,6 @@ pub struct ScsMineRows {
     core: Option<Gd<ScsSimCore>>,
     mines: Mines,
     specs: Option<[Spec; KINDS]>,
-    hostile: Vec<bool>,
-    factions: usize,
     out: StepOut,
     layers: Vec<Layer>,
     lays: Vec<Lay>,
@@ -117,25 +115,6 @@ impl ScsMineRows {
     fn attach_core(&mut self, core: Gd<ScsSimCore>) -> bool {
         self.core = Some(core);
         true
-    }
-
-    /// The relations table, row-major by the core's faction indices (1 hostile, anything else not): `count` factions square.
-    #[func]
-    fn set_hostility(&mut self, count: i64, matrix: PackedByteArray) -> bool {
-        let n = usize::try_from(count).unwrap_or(0);
-        if matrix.len() != n * n {
-            godot_error!("ScsMineRows.set_hostility: {} entries for {n} factions", matrix.len());
-            return false;
-        }
-        self.factions = n;
-        self.hostile = matrix.as_slice().iter().map(|&b| b == 1).collect();
-        true
-    }
-
-    /// How many factions the core knows now (the hostility table must cover them all).
-    #[func]
-    fn faction_count(&self) -> i64 {
-        self.core.as_ref().map_or(0, |c| c.bind().factions.len() as i64)
     }
 
     /// Kind `kind`'s numbers (`mine_kernels::SPEC_LEN` of them: trigger, body, arm, dormant, speed, home range, fuse, capitals
@@ -328,8 +307,7 @@ impl ScsMineRows {
                 rows: &guard.rows,
                 bolts: &guard.bolts,
                 hull_rows: &guard.sweep_rows,
-                hostile: &self.hostile,
-                factions: self.factions,
+                relations: &guard.relations,
                 origin,
                 frame_velocity: guard.frame_velocity(),
                 tick,
@@ -350,8 +328,7 @@ impl ScsMineRows {
                     rows: &guard.rows,
                     hull_rows: &guard.sweep_rows,
                     owner_rows: &self.owner_rows,
-                    hostile: &self.hostile,
-                    factions: self.factions,
+                    relations: &guard.relations,
                     frame_velocity: world.frame_velocity,
                     now_s,
                 };
@@ -404,8 +381,7 @@ impl ScsMineRows {
             rows: &guard.rows,
             bolts: &guard.bolts,
             hull_rows: &guard.sweep_rows,
-            hostile: &self.hostile,
-            factions: self.factions,
+            relations: &guard.relations,
             origin,
             frame_velocity: guard.frame_velocity(),
             tick: 0,

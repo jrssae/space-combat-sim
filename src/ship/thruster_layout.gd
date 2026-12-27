@@ -61,23 +61,23 @@ static func load_file(path: String) -> ThrusterLayout:
 
 ## Parses hardpoints JSON text; the centre of mass comes from the document's `center_of_mass`.
 static func from_json_text(text: String) -> ThrusterLayout:
-	var json := JSON.new()
-	if json.parse(text) != OK:
+	var read: Dictionary = JsonFile.parse(text, "hardpoints")
+	if not read["error"].is_empty():
 		var broken := ThrusterLayout.new()
-		broken.error = "hardpoints are not valid JSON (line %d: %s)" % [json.get_error_line(), json.get_error_message()]
+		broken.error = read["error"]
 		return broken
-	var data: Variant = json.data
+	var data: Variant = read["data"]
 	if not (data is Dictionary):
 		var not_object := ThrusterLayout.new()
 		not_object.error = "hardpoints root is not an object"
 		return not_object
 	var hardpoints: Dictionary = data
 	var com: Variant = hardpoints.get("center_of_mass")
-	if not _is_vec3(com):
+	if not JsonFile.is_vec3(com):
 		var no_com := ThrusterLayout.new()
 		no_com.error = "hardpoints have no center_of_mass [x, y, z]"
 		return no_com
-	return from_dict(hardpoints, _to_vec3(com))
+	return from_dict(hardpoints, JsonFile.vec3(com))
 
 
 ## Builds the layout from a parsed hardpoints Dictionary (T04 schema: `pods[]` with `name`, `side`, `main` and
@@ -207,7 +207,7 @@ func _read_rcs(rcs: Variant) -> void:
 		if not (value is Dictionary):
 			continue
 		var entry: Dictionary = value
-		if not _is_vec3(entry.get("position")) or not _is_vec3(entry.get("exhaust")):
+		if not JsonFile.is_vec3(entry.get("position")) or not JsonFile.is_vec3(entry.get("exhaust")):
 			continue
 		var tags: PackedStringArray = []
 		var raw_tags: Variant = entry.get("tags")
@@ -219,8 +219,8 @@ func _read_rcs(rcs: Variant) -> void:
 		rcs_nozzles.append({
 			"name": str(entry.get("name", "")),
 			"pod": pod,
-			"position": _to_vec3(entry.get("position")),
-			"exhaust": _to_vec3(entry.get("exhaust")).normalized(),
+			"position": JsonFile.vec3(entry.get("position")),
+			"exhaust": JsonFile.vec3(entry.get("exhaust")).normalized(),
 			"tags": tags,
 			"radius": _radius(entry.get("radius")),
 			"retro_pod": pod_names.find(pod) if tags.has(ThrusterGlowLevels.RETRO_TAG) else -1,
@@ -256,10 +256,10 @@ static func _nozzle_record(pod: Dictionary, key: String, pod_index: int, group: 
 		return {}
 	var position: Variant = (nozzle as Dictionary).get("position")
 	var exhaust: Variant = (nozzle as Dictionary).get("exhaust")
-	if not _is_vec3(position) or not _is_vec3(exhaust):
+	if not JsonFile.is_vec3(position) or not JsonFile.is_vec3(exhaust):
 		layout.error = "pod %s %s nozzle needs position [x, y, z] and exhaust [x, y, z]" % [pod_name, key]
 		return {}
-	var exhaust_vec: Vector3 = _to_vec3(exhaust)
+	var exhaust_vec: Vector3 = JsonFile.vec3(exhaust)
 	if exhaust_vec.is_zero_approx():
 		layout.error = "pod %s %s nozzle has a zero exhaust direction" % [pod_name, key]
 		return {}
@@ -267,7 +267,7 @@ static func _nozzle_record(pod: Dictionary, key: String, pod_index: int, group: 
 		"name": "%s_%s" % [pod_name, key],
 		"pod": pod_index,
 		"group": group,
-		"position": _to_vec3(position),
+		"position": JsonFile.vec3(position),
 		"exhaust": exhaust_vec.normalized(),
 		"radius": _radius((nozzle as Dictionary).get("radius")),
 	}
@@ -276,17 +276,3 @@ static func _nozzle_record(pod: Dictionary, key: String, pod_index: int, group: 
 # A nozzle's radius from the hardpoints, 0 when absent or not a number.
 static func _radius(value: Variant) -> float:
 	return maxf(float(value), 0.0) if value is float or value is int else 0.0
-
-
-static func _is_vec3(value: Variant) -> bool:
-	if not (value is Array) or (value as Array).size() != 3:
-		return false
-	for part: Variant in value as Array:
-		if not (part is float or part is int):
-			return false
-	return true
-
-
-static func _to_vec3(value: Variant) -> Vector3:
-	var parts: Array = value
-	return Vector3(float(parts[0]), float(parts[1]), float(parts[2]))

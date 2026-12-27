@@ -5,6 +5,7 @@ use godot::builtin::Vector3;
 
 use crate::brain_maths::{self, FlightCmd};
 use crate::kernels::pilot;
+use crate::relations;
 use crate::surface;
 use crate::v3::{
     add, cross, deg_to_rad, dist_sq, div_s, dot, length, length_squared, limit_length, maxf, minf, neg, normalized,
@@ -698,7 +699,7 @@ impl FormationState {
             if j == tick.own_row
                 || !tick.rows.rigid[j]
                 || tick.rows.surface(j).is_some()
-                || tick.relation(j) != pilot::FRIENDLY
+                || tick.relation(j) != relations::FRIENDLY
             {
                 continue;
             }

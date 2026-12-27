@@ -39,8 +39,8 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 			"name": str(entry.get("name", "")),
 			"weapon": weapon,
 			"section": str(entry.get("section", "")),
-			"position": _vec3(entry.get("position"), Vector3.ZERO),
-			"forward": _vec3(entry.get("forward"), Vector3.FORWARD),
+			"position": JsonFile.vec3(entry.get("position"), Vector3.ZERO),
+			"forward": JsonFile.vec3(entry.get("forward"), Vector3.FORWARD),
 			"arc_half_deg": arc,
 			"pick_half_deg": CapitalGunMounts.FIXED_PICK_MARGIN_DEG if locked else arc,
 			"spec": spec,
@@ -49,11 +49,11 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 			"swings": CapitalData.hull_lists(String(type_id), "swinging_beams", weapon),
 		}
 		if entry.has("twin"):
-			m["twin"] = _vec3(entry["twin"], m["position"]) - (m["position"] as Vector3)
+			m["twin"] = JsonFile.vec3(entry["twin"], m["position"]) - (m["position"] as Vector3)
 		if entry.get("more_tips") is Array:
 			var ways := PackedVector3Array()
 			for tip: Variant in entry["more_tips"]:
-				ways.append(_vec3(tip, m["position"]) - (m["position"] as Vector3))
+				ways.append(JsonFile.vec3(tip, m["position"]) - (m["position"] as Vector3))
 			m["more_tips"] = ways
 		if locked:
 			m["crossing_m"] = float(entry["nearest_crossing_m"])
@@ -106,9 +106,3 @@ static func damage_scale(type_id: StringName, spec: WeaponSpec) -> float:
 static func packed(spec: WeaponSpec, scale: float) -> PackedFloat64Array:
 	return PackedFloat64Array([spec.beam_kind, spec.damage * maxi(spec.burst_shots, 1) * scale, spec.beam_dps * scale,
 			spec.beam_on_s, spec.shot_interval_s, spec.beam_charge_s, spec.beam_range_m, spec.turret_traverse_deg_s])
-
-
-static func _vec3(raw: Variant, fallback: Vector3) -> Vector3:
-	if raw is Array and (raw as Array).size() == 3:
-		return Vector3(float(raw[0]), float(raw[1]), float(raw[2]))
-	return fallback

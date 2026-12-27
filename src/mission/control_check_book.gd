@@ -13,13 +13,11 @@ var _order: Array[StringName] = []
 
 ## Reads a checks file. Returns {"ok", "book", "error"}.
 static func load_file(path: String = PATH) -> Dictionary:
-	if not FileAccess.file_exists(path):
-		return {"ok": false, "book": null, "error": "%s: no such file" % path}
-	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(path)) != OK:
-		return {"ok": false, "book": null, "error": "%s: line %d: %s" % [path, json.get_error_line(), json.get_error_message()]}
+	var file: Dictionary = JsonFile.load_checked(path)
+	if not file["error"].is_empty():
+		return {"ok": false, "book": null, "error": file["error"]}
 	var made := ControlCheckBook.new()
-	var problem: String = made.add(json.data, path)
+	var problem: String = made.add(file["data"], path)
 	if not problem.is_empty():
 		return {"ok": false, "book": null, "error": problem}
 	return {"ok": true, "book": made, "error": ""}

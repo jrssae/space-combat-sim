@@ -34,14 +34,14 @@ static func bay_of(door_name: String) -> String:
 
 ## The shutter's frame in the hull: X across the mouth, Y the way it rolls up, Z out of the bay.
 static func frame(door: Dictionary) -> Transform3D:
-	return Transform3D(HullMarks.quad_basis(_vec(door.get("forward")), _vec(door.get("up"))), _vec(door.get("position")))
+	return Transform3D(HullMarks.quad_basis(JsonFile.vec3(door.get("forward")), JsonFile.vec3(door.get("up"))), JsonFile.vec3(door.get("position")))
 
 
 ## The slats still out of the housing with the door `amount` open (0 shut, 1 open), bottom first: each its centre's height in
 ## the shutter's frame and its own height (the top one cut where it enters the housing).
 static func slats(door: Dictionary, amount: float) -> Array[Vector2]:
 	var out: Array[Vector2] = []
-	var size: Vector3 = _vec(door.get("size_m"))
+	var size: Vector3 = JsonFile.vec3(door.get("size_m"))
 	var count: int = maxi(int(door.get("slats", 1)), 1)
 	var pitch: float = size.y / float(count)
 	var top: float = 0.5 * size.y
@@ -63,7 +63,7 @@ static func is_skin(door: Dictionary) -> bool:
 ## The dark plate behind the slats still out of the housing, so no bay light shows through their grooves: its centre's height
 ## in the shutter's frame and its own height (none when open).
 static func backing(door: Dictionary, amount: float) -> Vector2:
-	var tall: float = _vec(door.get("size_m")).y
+	var tall: float = JsonFile.vec3(door.get("size_m")).y
 	var lift: float = clampf(amount, 0.0, 1.0) * tall
 	return Vector2(0.5 * lift, tall - lift)
 
@@ -108,7 +108,7 @@ static func light_energy(amount: float, lit: float = LIGHT_ENERGY) -> float:
 
 ## Where a bay's light sits in the door's own frame.
 static func light_offset(door: Dictionary, light: Dictionary) -> Vector3:
-	return frame(door).affine_inverse() * _vec(light.get("position"))
+	return frame(door).affine_inverse() * JsonFile.vec3(light.get("position"))
 
 
 ## The slats' colour: the door's own (`colour`, sRGB), or a fighter bay's pale steel.
@@ -125,7 +125,3 @@ static func roll_seconds(door: Dictionary) -> float:
 ## `amount` moved toward `target` by `delta` seconds of rolling, for a door that rolls in `roll_s`.
 static func advance(amount: float, target: float, delta: float, roll_s: float = ROLL_SECONDS) -> float:
 	return move_toward(amount, target, delta / roll_s)
-
-
-static func _vec(v: Variant) -> Vector3:
-	return Vector3(float(v[0]), float(v[1]), float(v[2])) if v is Array and (v as Array).size() == 3 else Vector3.ZERO

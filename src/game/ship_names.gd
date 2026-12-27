@@ -23,8 +23,8 @@ static func data() -> Dictionary:
 
 ## The lists in `text`, with anything malformed dropped (a broken file names nothing rather than failing a spawn).
 static func parse(text: String) -> Dictionary:
-	var json := JSON.new()
-	var raw: Dictionary = json.data if json.parse(text) == OK and json.data is Dictionary else {}
+	var read: Variant = JsonFile.parse(text, FILE)["data"]
+	var raw: Dictionary = read if read is Dictionary else {}
 	var prefixes: Dictionary = {}
 	if raw.get("prefixes") is Dictionary:
 		for faction: Variant in raw["prefixes"]:

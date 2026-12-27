@@ -8,6 +8,7 @@ use crate::capital_brain::{CapitalSpec, POINT_ENGINE, RunTuning};
 use crate::civilian;
 use crate::kernels::pilot;
 use crate::prey;
+use crate::relations;
 use crate::rows::Rows;
 use crate::surface;
 use crate::v3::{add, col_b, col_c, dist_sq, length, maxf, neg, normalized, sub};
@@ -194,7 +195,7 @@ impl Tick<'_> {
         self.relations
             .get(self.rows.seen_ix(row, self.rows.faction_ix[self.own_row]) as usize)
             .copied()
-            .unwrap_or(pilot::NEUTRAL)
+            .unwrap_or(relations::NEUTRAL)
     }
 
     // `Contact.forward` and `up`: the nose and the top, unit, as the scan stamps them.
@@ -280,7 +281,7 @@ impl Tick<'_> {
     pub(super) fn at_hostile_hull(&self) -> bool {
         self.contacts.iter().any(|&r| {
             let j = r as usize;
-            self.rows.surface(j).is_some() && self.relation(j) == pilot::HOSTILE
+            self.rows.surface(j).is_some() && self.relation(j) == relations::HOSTILE
         })
     }
 

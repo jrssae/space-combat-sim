@@ -27,13 +27,13 @@ static func add_all(hangar: HangarBays) -> void:
 		var bay_lift: BayElevator = hangar.lift_of(str(bay.get("name", "")))
 		if bay_lift == null:
 			continue
-		var forward: Vector3 = BayBerths._vec(bay.get("forward"), Vector3.FORWARD).normalized()
-		var up: Vector3 = BayBerths._vec(bay.get("up"), Vector3.UP).normalized()
+		var forward: Vector3 = JsonFile.vec3(bay.get("forward"), Vector3.FORWARD).normalized()
+		var up: Vector3 = JsonFile.vec3(bay.get("up"), Vector3.UP).normalized()
 		var abreast: int = int(hangar.options.get("elevator_abreast", 3))
 		var rows: int = maxi(hangar.cradles.bays.count(str(bay["name"])) / maxi(abreast, 1), 1)
 		var width: float = minf(BayBerths.LANE_SPACING_M * float(abreast), float((bay.get("mouth_m", [60.0]) as Array)[0]) - 2.0)
 		var length: float = float(hangar.options.get("elevator_row_gap_m", 14.0)) * float(rows) + 2.0
-		hangar.add_child(create(bay_lift, BayBerths._vec(bay.get("elevator"), Vector3.ZERO), Basis(forward.cross(up).normalized(), up, -forward),
+		hangar.add_child(create(bay_lift, JsonFile.vec3(bay.get("elevator"), Vector3.ZERO), Basis(forward.cross(up).normalized(), up, -forward),
 				Vector2(width, length), float(bay.get("elevator_travel_m", 30.0))))
 
 

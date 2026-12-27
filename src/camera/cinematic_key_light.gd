@@ -19,8 +19,7 @@ func _init(settings: Dictionary = {}) -> void:
 
 ## The data file's settings (empty sections fall back to the built-in light).
 static func load_settings(path: String = PATH) -> Dictionary:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	return parsed if parsed is Dictionary else {}
+	return JsonFile.object_if_any(path)
 
 
 ## Lights `ship`, the key from `to_sun` (World, toward the star; zero: from above and in front of the ship).

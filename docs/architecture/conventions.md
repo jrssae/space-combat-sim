@@ -20,6 +20,7 @@
   `Vector3` is for `World`-local positions only.
 - The native brains read every speed against the World's rest: hand them one through `WorldFrame.against_rest` (GDScript) or
   `row_commands::against_rest` (Rust), and send no rest speed beside it.
+- JSON files, and `[x, y, z]` in them, are read through `JsonFile`; the caller says what the values mean and which are wrong.
 - Tunables live in `Resource`s (`ShipSpec`) or `Settings`, not as literals in node scripts. A new setting is a
   `SettingsSchema` entry (type, default, range), so the console can list, check and save it automatically.
 - Every new subsystem registers its console commands and a state provider in `_ready` (owner = `self`, unregister

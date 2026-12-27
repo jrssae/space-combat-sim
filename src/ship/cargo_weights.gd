@@ -12,8 +12,7 @@ static var _data: Dictionary = {}
 ## One box of the hull `asset_id`, kg; 0 for a hull that sheds none.
 static func box_kg(asset_id: StringName) -> float:
 	if _data.is_empty():
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH))
-		_data = parsed if parsed is Dictionary else {}
+		_data = JsonFile.object_if_any(DATA_PATH)
 	return float(_data.get(String(asset_id), 0.0))
 
 

@@ -31,9 +31,7 @@ static func from_data(data: Dictionary) -> StandoffArea:
 ## The area from the station traffic's data file, read once.
 static func station() -> StandoffArea:
 	if _loaded == null:
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(StationTraffic.DATA_PATH)) \
-				if FileAccess.file_exists(StationTraffic.DATA_PATH) else null
-		var liner: Variant = (parsed as Dictionary).get("liner", {}) if parsed is Dictionary else {}
+		var liner: Variant = JsonFile.object_if_any(StationTraffic.DATA_PATH).get("liner", {})
 		_loaded = from_data(liner as Dictionary if liner is Dictionary else {})
 	return _loaded
 

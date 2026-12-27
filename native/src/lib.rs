@@ -19,6 +19,7 @@ mod kernels;
 mod native_probe;
 mod pilot_kernels;
 mod ram_phase;
+mod relations;
 mod row_commands;
 mod rows;
 mod sim_core;
@@ -152,6 +153,9 @@ mod blast_rows;
 mod beam_kernels;
 mod beam_rows;
 
+// Batches of hits landed on the damage store, and the answer GDScript reads of one: beams, far fire, blasts.
+mod landing_batch;
+
 // M10-T14: the capital turrets and missile launchers, an engine-free kernel and its rows for GDScript.
 // M10-T85: far capitals fire as seeded rolls on the tier rows, stepped by the capital guns' shell.
 mod capital_far_fire;
@@ -160,6 +164,7 @@ mod capital_gun_arcs;
 mod capital_gun_kernels;
 mod capital_gun_rows;
 mod capital_gun_uneven_rows;
+mod capital_targets;
 mod capital_tube_rows;
 mod round_pace;
 // Guns and beams locked ahead whose shots cross at the target's range, shared by the kernels above.

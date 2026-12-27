@@ -18,10 +18,10 @@ static func temperature_k(system_id: StringName) -> float:
 
 ## The file's table, or a table with only an `error`.
 static func parse(text: String) -> Dictionary:
-	var json := JSON.new()
-	if json.parse(text) != OK or not (json.data is Dictionary):
+	var read: Variant = JsonFile.parse(text, PATH)["data"]
+	if not (read is Dictionary):
 		return {"error": "not a JSON object"}
-	var data: Dictionary = json.data
+	var data: Dictionary = read
 	var systems: Variant = data.get("systems")
 	var fallback: Variant = data.get("default")
 	if not (systems is Dictionary) or not (fallback is String) or not (systems as Dictionary).has(fallback):

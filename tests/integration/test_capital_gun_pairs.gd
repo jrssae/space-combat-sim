@@ -100,7 +100,7 @@ func _to_muzzle(cap: CapitalShip, at: Vector3) -> float:
 	for pair: CapitalGunPair in cap.gun_pairs:
 		var rig: Dictionary = TurretRig.entry_of(str(_entry(cap, pair.mount)["rig"]))
 		for raw: Variant in rig["pitch_muzzles"]:
-			best = minf(best, (cap.global_transform * pair.tilted(pair.aimed) * CapitalGunArcs.vec3(raw, Vector3.ZERO)).distance_to(at))
+			best = minf(best, (cap.global_transform * pair.tilted(pair.aimed) * JsonFile.vec3(raw, Vector3.ZERO)).distance_to(at))
 	return best
 
 
@@ -299,7 +299,7 @@ func test_the_interceptor_pairs_dip_to_meet_a_level_ships_fire_clear_of_their_ow
 func _to_pair(cap: CapitalShip, pair: CapitalGunPair, at: Vector3) -> float:
 	var best: float = INF
 	for raw: Variant in TurretRig.entry_of(str(_entry(cap, pair.mount)["rig"]))["pitch_muzzles"]:
-		best = minf(best, (cap.global_transform * pair.tilted(pair.aimed) * CapitalGunArcs.vec3(raw, Vector3.ZERO)).distance_to(at))
+		best = minf(best, (cap.global_transform * pair.tilted(pair.aimed) * JsonFile.vec3(raw, Vector3.ZERO)).distance_to(at))
 	return best
 
 

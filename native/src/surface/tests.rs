@@ -271,7 +271,8 @@ fn avoidance_goes_round_the_skin_not_the_bounding_sphere() {
 
 #[test]
 fn the_fire_lane_is_blocked_by_a_friendly_big_hulls_volumes_only() {
-    use crate::kernels::pilot::{FRIENDLY, fire_lane};
+    use crate::kernels::pilot::fire_lane;
+    use crate::relations::FRIENDLY;
     let rows = row_with(tunnel(), Vector3::ZERO, Basis::IDENTITY);
     let relations = [FRIENDLY];
     // Down the tunnel: clear.

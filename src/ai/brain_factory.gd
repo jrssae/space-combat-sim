@@ -118,7 +118,7 @@ static func _ai_patrol(raw: Variant, anchor: UniversePos) -> Variant:
 	route.loop = true
 	route.yield_to_attack = true
 	for i: int in (list as Array).size():
-		var point: Variant = _vector((list as Array)[i])
+		var point: Variant = JsonFile.vec3_or_null((list as Array)[i])
 		if point == null:
 			return "behaviour.patrol.waypoints[%d] must be [x, y, z] (numbers)" % i
 		route.add(anchor.plus_local(point as Vector3))
@@ -143,26 +143,16 @@ static func _guard(pilot: AiPilot, raw: Variant, anchor: UniversePos) -> String:
 	if guard.has("ship"):
 		if not (guard["ship"] is String) or (guard["ship"] as String).strip_edges().is_empty():
 			return "behaviour.guard.ship must be a ship's name"
-		var offset: Variant = _vector(guard.get("offset", [0, 0, 0]))
+		var offset: Variant = JsonFile.vec3_or_null(guard.get("offset", [0, 0, 0]))
 		if offset == null:
 			return "behaviour.guard.offset must be [x, y, z]"
 		BehaviourGuard.attach(pilot, null, (guard["ship"] as String).strip_edges(), offset as Vector3, float(radius))
 		return ""
-	var post: Variant = _vector(guard.get("post"))
+	var post: Variant = JsonFile.vec3_or_null(guard.get("post"))
 	if post == null:
 		return "behaviour.guard needs \"post\": [x, y, z] (relative to the spawn's anchor) or \"ship\": a name"
 	BehaviourGuard.attach(pilot, anchor.plus_local(post as Vector3), "", Vector3.ZERO, float(radius))
 	return ""
-
-
-# [x, y, z] of numbers as a Vector3, else null.
-static func _vector(raw: Variant) -> Variant:
-	if not (raw is Array) or (raw as Array).size() != 3:
-		return null
-	for v: Variant in raw:
-		if not _is_number(v):
-			return null
-	return Vector3(float(raw[0]), float(raw[1]), float(raw[2]))
 
 
 static func _is_number(value: Variant) -> bool:

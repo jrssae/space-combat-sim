@@ -8,7 +8,9 @@ Part of [Factions and capital ships](../capital-ships.md): beams, capital guns a
 native/src/beam_kernels.rs   the emitters, engine-free: cycle (charge, fire, cool), target pick, the turn, the line to the first hull
 native/src/beam_rows.rs      ScsBeamRows, the shell: emitters added and removed per ship, works and rate, orders, one step a tick
 src/capital/beam_mounts.gd   BeamMounts, pure: a hull's beam mounts with their WeaponSpec, arc and damage scale, packed for the rows
-src/capital/capital_beams.gd CapitalBeams: joins each CapitalShip's emitters, steps the rows, lands the hits, hands the lines over
+src/capital/capital_beams.gd CapitalBeams: the emitters' rows: steps them, lands the hits, hands the lines over
+src/capital/capital_weapons.gd CapitalWeapons, base of CapitalBeams and CapitalGuns: ships join and leave, works, holds, orders
+native/src/capital_targets.rs what a beam or gun may fire at
 src/capital/beam_console.gd  the `beam` command and the `beams` provider
 src/weapons/beam_draw.gd     BeamDraw: one multimesh per kind (pulsed, sustained); looks
 assets/shaders/beam.gdshader the tube: additive, bright where it faces the eye
@@ -90,18 +92,17 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
 - **Known gaps.** The `capital` brain (T16) names a ship's target and the point to sweep (`set_order_at`), and when it bears the
   beams take it; else they pick their own; a renegade capital is not disguised
   at spawn (T02 disguises fighters; T14 does capitals); mounts on a rotating piece would aim from the piece at rest; charging draws nothing and a hit draws no impact flash;
-  interceptors never stop beams (D12.9), so T13 has nothing to do here.
+  interceptors never stop beams (D12.9).
 
 ### §22.7 Capital guns and missiles (D12.9; T14)
 
 ```
-native/src/capital_gun_kernels.rs   the mounts' pick, aim, gate and shots, the missiles' guidance; engine-free, under test_sim_core's
-                                    guard; Rust tests in capital_gun_kernels/tests.rs
+native/src/capital_gun_kernels.rs   the mounts' pick, aim, gate and shots, the missiles' guidance; engine-free
 native/src/capital_gun_rows.rs      ScsCapitalGuns: the mounts as rows, stepped from SimCore.step_now; shots become the core's own bolts
 src/capital/capital_gun_mounts.gd   CapitalGunMounts (pure): a hull's turret, fixed gun and launcher mounts with their WeaponSpecs
-src/capital/capital_guns.gd         CapitalGuns (a child of World): ships join and leave, works and rate pushed, the step and the reveal
+src/capital/capital_guns.gd         CapitalGuns (a child of World): the mounts' step and the reveal
 src/capital/gun_console.gd          the `gun` command and the `capital_guns` provider
-src/capital/native_hostility.gd     the hostility table by the core's faction indices, kept in step with Factions (beams and guns)
+native/src/relations.rs             Relations: how factions regard each other (SimCore.refresh_relations)
 ```
 
 - **Mounts.** Every `turret` and `missile` mount of a capital's hardpoints whose weapon has a bolt or launcher `WeaponSpec`
@@ -223,7 +224,7 @@ assets/weapons/*_interceptor*.tres  ea_interceptor (4 barrels, 0.25 s), ea_inter
   only a downed shot).
 - **The guarded set.** Per side (the battery's ship's faction) and tick: every live big hull (a row with a surface: capitals,
   their rotating sections, the station's frame and drum) its ship perceives as its own side or friendly (`rows::seen_ix`; the
-  relations table carries 2 for friendly). Fighters are never guarded. A bolt's first guarded hull and time are cached per side
+  core's relations table). Fighters are never guarded. A bolt's first guarded hull and time are cached per side
   (`Side::times`), so it is swept once a tick per side; a capital's guided missile or torpedo is judged by its target (guarded:
   the gap over its speed), not its straight path.
 - **The pick.** A battery (a `ROLE_PD` mount: its base's up the axis, the hemisphere over it) takes, from the shots near its
@@ -353,7 +354,7 @@ for it (T16). Its guns and launchers fire there as seeded rolls, its beams by th
   volumes and name a section.
 - **Landing.** Far hits land on the damage store in one batch (`ScsCapitalGuns.land_far`, T75's `landing::land`, the point in the
   body's frame from its row), with one `HitSummary` (cause `bolt`) a damaged ship a tick, the turrets' attacker memory and the
-  disguise given away by a hit; `FarCapitalFire` (GDScript) takes the batches as `CapitalBeams` does, and a far shooter's shot at
+  disguise given away by a hit; `BatchLanding` (GDScript) takes the batches as the beams', and a far shooter's shot at
   the player or its broadcast faction's side reveals it (`Transponder.note_shot_at`). Near guns take far rows as targets too
   (`GunWorld.tier_targets`).
 - **Readouts.** `ScsCapitalGuns.far_readouts`, `far_us`, `far_land_us`, `set_far_log`/`far_log`; provider `capital_guns` (`far_*`).

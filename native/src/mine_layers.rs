@@ -11,6 +11,7 @@ use godot::builtin::Vector3;
 use crate::capital_gun_kernels::is_capital;
 use crate::mine_kernels::{self as mk, KINDS, Mines, Spec};
 use crate::on_trigger::OnTrigger;
+use crate::relations::Relations;
 use crate::rows::{FLAG_DISABLED, FLAG_HULL_ACTIVE, FLAG_TIER, Rows};
 use crate::v3::{add, col_a, dot, length, normalized, scale, sub, xform};
 
@@ -69,15 +70,9 @@ pub struct View<'a> {
     pub hull_rows: &'a [u32],
     /// Each layer's owner's row (-1: gone from the rows).
     pub owner_rows: &'a [i32],
-    pub hostile: &'a [bool],
-    pub factions: usize,
+    pub relations: &'a Relations,
     pub frame_velocity: Vector3,
     pub now_s: f64,
-}
-
-fn hostile(v: &View, a: u32, b: u32) -> bool {
-    let (a, b) = (a as usize, b as usize);
-    a < v.factions && b < v.factions && v.hostile[a * v.factions + b]
 }
 
 /// Whether row `j` is a ship that can lay: a hull in play, with its brain and power.
@@ -141,7 +136,7 @@ fn drop_mines(
     let called = layer.trigger.is_some()
         || v.hull_rows.iter().any(|&r| {
             let j = r as usize;
-            j != row && mk::can_trigger(v.rows.flags[j]) && hostile(v, observer, v.rows.seen_ix(j, observer)) && calls(layer, spec, v, j, from, axis, leaves)
+            j != row && mk::can_trigger(v.rows.flags[j]) && v.relations.hostile(observer, v.rows.seen_ix(j, observer)) && calls(layer, spec, v, j, from, axis, leaves)
         });
     if !called {
         return;

@@ -190,6 +190,4 @@ static func _check_keyed(out: PackedStringArray, slot: String, rows: Variant, ke
 
 
 static func _hardpoints(asset: String) -> Dictionary:
-	var path: String = ShipSpec.ASSET_ROOT.path_join(asset).path_join("hardpoints.json")
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
-	return parsed if parsed is Dictionary else {}
+	return JsonFile.object_if_any(ShipSpec.ASSET_ROOT.path_join(asset).path_join("hardpoints.json"))

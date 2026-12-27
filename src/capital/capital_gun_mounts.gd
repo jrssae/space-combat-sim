@@ -55,10 +55,10 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 		if spec == null or spec.beam_kind != WeaponSpec.BEAM_NONE or (kind == "missile") != (spec.warhead != WeaponSpec.WARHEAD_NONE):
 			push_warning("CapitalGunMounts: %s's mount %s names %s, which has no %s spec" % [type_id, entry.get("name", ""), weapon, kind])
 			continue
-		var forward: Vector3 = _vec3(entry.get("forward"), Vector3.FORWARD)
-		var up: Vector3 = _vec3(entry.get("up"), Vector3.UP)
+		var forward: Vector3 = JsonFile.vec3(entry.get("forward"), Vector3.FORWARD)
+		var up: Vector3 = JsonFile.vec3(entry.get("up"), Vector3.UP)
 		var m: Dictionary = {"name": str(entry.get("name", "")), "weapon": weapon, "section": str(entry.get("section", "")),
-				"kind": kind, "position": _vec3(entry.get("position"), Vector3.ZERO), "spec": spec}
+				"kind": kind, "position": JsonFile.vec3(entry.get("position"), Vector3.ZERO), "spec": spec}
 		var traverse: float = spec.turret_traverse_deg_s
 		if kind == "missile":
 			m.merge({"axis": forward, "zero": up, "half_deg": launcher_half_deg(entry, weapon, spec), "on_axis": true,
@@ -131,8 +131,8 @@ static func interceptors_of(hardpoints: Dictionary, type_id: StringName) -> Arra
 			continue
 		var lowest: float = float((entry.get("elevation_deg", [0.0, 90.0]) as Array)[0])
 		var m: Dictionary = {"name": str(entry.get("name", "")), "weapon": weapon, "section": str(entry.get("section", "")),
-				"kind": "interceptor", "position": _vec3(entry.get("position"), Vector3.ZERO), "spec": spec,
-				"axis": _vec3(entry.get("up"), Vector3.UP), "zero": _vec3(entry.get("forward"), Vector3.FORWARD),
+				"kind": "interceptor", "position": JsonFile.vec3(entry.get("position"), Vector3.ZERO), "spec": spec,
+				"axis": JsonFile.vec3(entry.get("up"), Vector3.UP), "zero": JsonFile.vec3(entry.get("forward"), Vector3.FORWARD),
 				"half_deg": 90.0 - lowest, "pick_half_deg": 90.0 - lowest, "on_axis": false,
 				"barrel_m": float(entry.get("radius_m", INTERCEPTOR_BARREL_M)),
 				"packed": packed(spec, 1.0, spec.turret_traverse_deg_s)}
@@ -171,9 +171,3 @@ static func _turning(entry: Dictionary) -> Dictionary:
 		out["rig"] = str(entry.get("rig", ""))
 		out["folds"] = bool(entry.get("folds", false))
 	return out
-
-
-static func _vec3(raw: Variant, fallback: Vector3) -> Vector3:
-	if raw is Array and (raw as Array).size() == 3:
-		return Vector3(float(raw[0]), float(raw[1]), float(raw[2]))
-	return fallback

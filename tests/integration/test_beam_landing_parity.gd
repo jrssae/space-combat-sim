@@ -118,7 +118,7 @@ func _battle() -> Dictionary:
 		for name: String in cap.damage.mounts:
 			state.append([cap.damage.mounts[name].hp, cap.damage.mounts[name].alive])
 		end.append(state)
-	var deferred: int = CapitalBeams.of(world).deferred
+	var deferred: int = CapitalBeams.of(world).landing.deferred
 	await SeededBattle.finish(fight)
 	return {"hits": hits.size(), "chunks": chunks, "events": events.size(), "event_log": ParityFixture.digest(events),
 			"end": ParityFixture.digest(end), "deferred": deferred}

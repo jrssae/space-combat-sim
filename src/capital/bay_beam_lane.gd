@@ -35,7 +35,7 @@ static func line_of(ship: CapitalShip, options: Dictionary) -> PackedVector3Arra
 		var bay: Dictionary = raw
 		if float(options["beam_lane_m"]) > 0.0 and bay.has("exit"):
 			var mouth: Vector3 = BayBerths.middle_of_mouth(bay)
-			return PackedVector3Array([mouth, mouth + BayBerths._vec(bay.get("forward"), Vector3.FORWARD).normalized() * float(options["beam_lane_m"])])
+			return PackedVector3Array([mouth, mouth + JsonFile.vec3(bay.get("forward"), Vector3.FORWARD).normalized() * float(options["beam_lane_m"])])
 	return PackedVector3Array()
 
 

@@ -166,7 +166,7 @@ player ship + selected target + active camera -> HudLayout (InterceptMath) -> Hu
   that raises an event (a section's state, a part lost, the drive, a hulk, a blast, a kill, a reveal) ends the batch: GDScript
   takes the writes, replays its events, emits the summaries and the kill's `destroyed` (a `HitInfo` as before), and the next
   batch lands the rest, so a death blast lands before the next beam hit as it did. A hull with no landing, or a capital volume
-  with no section, is left to GDScript (`CapitalBeams._land_one`, the old path; `deferred` counts them, 0 in the recordings).
+  with no section, is left to GDScript (`deferred` counts them, 0 in the recordings). `BatchLanding` answers every batch.
   Tests read the beams' native hit log (`CapitalBeams.set_hit_log`, `hit_log`). Cost: see §22.6. Blasts land on the same
   batch code (`landing::land_more` with `Ctx.blast`: friend or foe alike, no attacker memory, no reveal) from the blast batch,
   §22.4 (M10-T76); `push_landing` also tells the store what a blast needs (`target_blast`: the key a capital's pieces share, the

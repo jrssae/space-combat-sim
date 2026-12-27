@@ -21,9 +21,6 @@ var step_us: int = 0
 var now_s: float = 0.0
 
 var _mounts: Dictionary[int, TurretMount] = {}
-var _relations_count: int = -1
-var _relations_table: FactionTable = null
-var _relations_revision: int = -1
 # The ships whose own hull the core holds for their turrets' line of fire (Q33), by body id, what sends each its changes, and how many
 # mounts each has.
 var _hulls_fed: Dictionary[int, Damageable] = {}
@@ -252,23 +249,10 @@ func _spend(id: int) -> void:
 		shot.spend()
 
 
-## Builds the relation table again when the core knows a new faction, another faction table is active or the active one
-## changed a relation (the console's `relation`).
+## The turrets, the stealth locks and the fights read the relations of now (`SimCore.refresh_relations`).
 func refresh_relations() -> void:
-	var count_now: int = int(sim.core.faction_count())
-	var table: FactionTable = Factions.table()
-	if count_now == _relations_count and table == _relations_table and table.revision == _relations_revision:
-		return
-	_relations_count = count_now
-	_relations_table = table
-	_relations_revision = table.revision
-	var names: Array = sim.core.factions()
-	var matrix := PackedByteArray()
-	matrix.resize(count_now * count_now)
-	for a: int in count_now:
-		for b: int in count_now:
-			matrix[a * count_now + b] = Factions.relation(names[a], names[b])
-	sim.core.set_turret_relations(count_now, matrix)
+	sim.refresh_relations()
+	sim.core.turrets_take_relations()
 
 
 ## A turret weapon's numbers as the core takes them.

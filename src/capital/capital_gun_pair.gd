@@ -180,10 +180,10 @@ static func _of(ship: CapitalShip, entry: Dictionary, rig: Dictionary, solid: Di
 	pair.mount = str(entry["name"])
 	pair.section = str(entry.get("section", ""))
 	pair.turns_only = p_turns_only
-	pair._at = CapitalGunArcs.vec3(entry.get("position"), Vector3.ZERO)
+	pair._at = JsonFile.vec3(entry.get("position"), Vector3.ZERO)
 	pair._up = turning["axis"]
 	pair._zero = turning["zero"]
-	pair._trunnion = CapitalGunArcs.vec3(rig.get("trunnion"), Vector3.ZERO)
+	pair._trunnion = JsonFile.vec3(rig.get("trunnion"), Vector3.ZERO)
 	pair.rest = deg_to_rad((turning["arc"] as Dictionary)["rest_deg"])
 	var rest_yaw: Basis = CapitalGunArcs.turned(pair._up, pair._zero, pair.rest)
 	pair._unrest = rest_yaw.inverse()
@@ -239,11 +239,11 @@ func _build_picture(rig: Dictionary, rig_id: String) -> void:
 		if str(node["name"]) == TurretRig.PITCH:
 			holder = _pitch
 			if parent != visual_pivot:
-				_pitch.position = CapitalGunArcs.vec3(node.get("origin"), Vector3.ZERO)
+				_pitch.position = JsonFile.vec3(node.get("origin"), Vector3.ZERO)
 				parent.add_child(_pitch)
 		elif node.get("motion") is Dictionary:
 			holder = Node3D.new()
-			holder.position = CapitalGunArcs.vec3(node.get("origin"), Vector3.ZERO)
+			holder.position = JsonFile.vec3(node.get("origin"), Vector3.ZERO)
 			parent.add_child(holder)
 			holders[str(node["name"])] = holder
 			_moving.append({"node": holder, "at": holder.position, "motion": node["motion"]})

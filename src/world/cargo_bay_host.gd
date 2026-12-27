@@ -474,9 +474,7 @@ func _turn(s: Station) -> Vector3:
 # The station's solids the docking autopilot flies round (`data/station/docking.json`'s `keep_out`).
 static func _keep_out_boxes() -> Array[AABB]:
 	if _boxes.is_empty():
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DockingDirector.DATA_PATH)) \
-				if FileAccess.file_exists(DockingDirector.DATA_PATH) else null
-		_boxes = DockKeepOut.boxes_from((parsed as Dictionary).get("keep_out") if parsed is Dictionary else null)
+		_boxes = DockKeepOut.boxes_from(JsonFile.object_if_any(DockingDirector.DATA_PATH).get("keep_out"))
 	return _boxes
 
 

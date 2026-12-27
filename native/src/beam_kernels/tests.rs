@@ -5,7 +5,8 @@ use std::sync::Arc;
 use godot::builtin::Basis;
 
 use super::*;
-use crate::rows::{FLAG_DISABLED, FLAG_DISGUISE_SHIFT, FLAG_RIGID, FarPart, ROLE_COMBAT, ROLE_SURFACE, Surface};
+use crate::relations::{FRIENDLY, HOSTILE};
+use crate::rows::{FLAG_DISABLED, FLAG_DISGUISE_SHIFT, FLAG_HULL_ACTIVE, FLAG_RIGID, FLAG_TIER, FarPart, ROLE_COMBAT, ROLE_SURFACE, Surface};
 use crate::surface::from_packed;
 
 mod bay_lane;
@@ -97,8 +98,8 @@ fn sustained() -> BeamSpec {
 }
 
 // Factions 0 and 1 hostile to each other, 2 friendly to everyone.
-fn table() -> Vec<bool> {
-    vec![false, true, false, true, false, false, false, false, false]
+fn table() -> Relations {
+    Relations::new(3, &[FRIENDLY, HOSTILE, FRIENDLY, HOSTILE, FRIENDLY, FRIENDLY, FRIENDLY, FRIENDLY, FRIENDLY]).expect("three factions")
 }
 
 struct Run {
@@ -106,7 +107,7 @@ struct Run {
     beams: Vec<Beam>,
     owners: Vec<Owner>,
     owner_of: Vec<u32>,
-    hostile: Vec<bool>,
+    relations: Relations,
     lane: FriendLane,
 }
 
@@ -130,7 +131,7 @@ impl Run {
                 ..Owner::default()
             }],
             owner_of: vec![0],
-            hostile: table(),
+            relations: table(),
             lane: FriendLane::default(),
         }
     }
@@ -154,8 +155,7 @@ impl Run {
             rows,
             hull_rows: &order,
             owner_rows: &owner_rows,
-            hostile: &self.hostile,
-            factions: 3,
+            relations: &self.relations,
             row_of: |id: i64| rows.body_ids.iter().position(|&b| b == id),
         };
         let (mut hits, mut draws) = (Vec::new(), Vec::new());
@@ -976,8 +976,7 @@ fn a_locked_beam_lies_on_its_far_target_when_its_line_meets_only_the_drum() {
         rows: &rows,
         hull_rows: &order,
         owner_rows: &[0],
-        hostile: &table(),
-        factions: 3,
+        relations: &table(),
         row_of: |id: i64| rows.body_ids.iter().position(|&b| b == id),
     };
     let ahead = v(0.0, 0.0, -1.0);

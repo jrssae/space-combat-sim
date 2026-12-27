@@ -28,7 +28,7 @@ func build(asset_root: String = ShipSpec.ASSET_ROOT) -> bool:
 	_skeleton = _find_skeleton(model)
 	pose = CargoPodPose.from_rig(manifest.get("rig", {}))
 	_grips.clear()
-	var hardpoints: Dictionary = _read_json(asset_root.path_join(ASSET_ID).path_join("hardpoints.json"))
+	var hardpoints: Dictionary = JsonFile.object_if_any(asset_root.path_join(ASSET_ID).path_join("hardpoints.json"))
 	for grip: Dictionary in hardpoints.get("grips", []):
 		var p: Array = grip.get("position", [0.0, 0.0, 0.0])
 		_grips[String(grip["name"]).trim_prefix("grip_")] = [String(grip.get("bone", "")), Vector3(float(p[0]), float(p[1]), float(p[2]))]
@@ -70,11 +70,3 @@ static func _find_skeleton(node: Node) -> Skeleton3D:
 		if found != null:
 			return found
 	return null
-
-
-static func _read_json(path: String) -> Dictionary:
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		return {}
-	var data: Variant = JSON.parse_string(file.get_as_text())
-	return data if data is Dictionary else {}

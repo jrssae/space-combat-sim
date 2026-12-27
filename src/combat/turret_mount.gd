@@ -229,7 +229,7 @@ static func model_for(asset_id: String) -> Dictionary:
 static func pitch_muzzles(asset_id: String) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for m: Variant in (MeshAssets.read_manifest(asset_id).get("turret", {}) as Dictionary).get("pitch_muzzles", []):
-		out.append(_vec3(m))
+		out.append(JsonFile.vec3(m))
 	return out
 
 
@@ -242,7 +242,7 @@ static func barrel_reach(asset_id: String, fallback: float) -> float:
 static func _parts_model(asset_id: String, entry: Dictionary) -> Dictionary:
 	var dir: String = ShipSpec.ASSET_ROOT.path_join(asset_id)
 	var files: Dictionary = entry["parts"]
-	var model: Dictionary = {"trunnion": _vec3(entry.get("trunnion", [0.0, 0.0, 0.0]))}
+	var model: Dictionary = {"trunnion": JsonFile.vec3(entry.get("trunnion", [0.0, 0.0, 0.0]))}
 	for pair: Array in [["pedestal", "base"], ["yaw", "yaw"], ["pitch", "pitch"]]:
 		var mesh: Mesh = MeshAssets.section_mesh(dir, entry.get("mesh", {}), String(files.get(pair[1], "")))
 		if mesh == null:
@@ -258,10 +258,10 @@ static func _split_model(asset_id: String, entry: Dictionary) -> Dictionary:
 	if not (entry.get("mesh", {}) as Dictionary).is_empty():
 		mesh = MeshAssets.load_textured(ShipSpec.ASSET_ROOT.path_join(asset_id), entry["mesh"])
 	if mesh != null:
-		var trunnion: Vector3 = _vec3(entry.get("trunnion", [0.0, 0.0, 0.0]))
+		var trunnion: Vector3 = JsonFile.vec3(entry.get("trunnion", [0.0, 0.0, 0.0]))
 		var muzzles: Array[Vector3] = []
 		for m: Variant in entry.get("muzzles", []):
-			muzzles.append(_vec3(m))
+			muzzles.append(JsonFile.vec3(m))
 		var parts: Array[ArrayMesh] = split_barrels(mesh, muzzles, trunnion)
 		model = {"base": parts[0], "barrel": parts[1], "trunnion": trunnion}
 	return model
@@ -324,11 +324,6 @@ static func _barrel_shaped(a: Vector3, b: Vector3, c: Vector3) -> bool:
 	return n.length_squared() > 1e-12 and absf(n.normalized().z) < 0.2
 
 
-static func _vec3(v: Variant) -> Vector3:
-	var a: Array = v if v is Array else []
-	return Vector3(float(a[0]), float(a[1]), float(a[2])) if a.size() >= 3 else Vector3.ZERO
-
-
 # A knocked-out mount's model is dark (burnt), its own look when repaired.
 func _show_knocked_out() -> void:
 	var look: Material = _burnt() if knocked_out else null
@@ -344,7 +339,6 @@ func _show_knocked_out() -> void:
 			var mesh := child as MeshInstance3D
 			if mesh != null:
 				mesh.material_override = look
-
 
 
 static func _burnt() -> StandardMaterial3D:

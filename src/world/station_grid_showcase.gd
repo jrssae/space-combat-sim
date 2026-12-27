@@ -248,13 +248,13 @@ func _physics_process(delta: float) -> void:
 func _view_spot(which: String) -> Array[Vector3]:
 	if which.is_empty() or which == WHICH_ALL:
 		var spot: Dictionary = data.get("view", {})
-		return [_vec3(spot.get("position")), _vec3(spot.get("look_at"))]
+		return [JsonFile.vec3(spot.get("position")), JsonFile.vec3(spot.get("look_at"))]
 	var m: TurretMount = mount(which)
 	if m == null:
 		return []
 	# In front of the turret, off to one side and above it, as its own frame lays those out.
-	return [m.transform * _vec3(data.get("close_view", [30.0, 16.0, -60.0])),
-			m.transform * _vec3(data.get("close_look_at", [0.0, 6.0, 0.0]))]
+	return [m.transform * JsonFile.vec3(data.get("close_view", [30.0, 16.0, -60.0])),
+			m.transform * JsonFile.vec3(data.get("close_look_at", [0.0, 6.0, 0.0]))]
 
 
 # The held camera's one actor: the station's fixed frame, which the views are laid out in.
@@ -266,24 +266,20 @@ func _film_pose(actor: String) -> Variant:
 
 
 static func _read() -> Dictionary:
-	var file := FileAccess.open(DATA_PATH, FileAccess.READ)
-	if file == null:
-		return {}
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	return parsed if parsed is Dictionary else {}
+	return JsonFile.object_if_any(DATA_PATH)
 
 
 func _build() -> void:
 	var station: Station = grid.station
-	var up: Vector3 = _vec3(data.get("up", [0.0, 1.0, 0.0]))
-	var forward: Vector3 = _vec3(data.get("forward", [0.0, 0.0, 1.0]))
+	var up: Vector3 = JsonFile.vec3(data.get("up", [0.0, 1.0, 0.0]))
+	var forward: Vector3 = JsonFile.vec3(data.get("forward", [0.0, 0.0, 1.0]))
 	var charges: Dictionary = data.get("charge_s", {})
 	for entry: Dictionary in data.get("mounts", []):
 		var kind_name: String = String(entry.get("kind", ""))
 		var kind: StationGrid.Kind = StationGrid.KIND_OF.get(kind_name, StationGrid.Kind.LIGHT)
 		var model: String = String(entry.get("model", ""))
 		var weapon := load(WEAPON_DIR.path_join("%s.tres" % String(entry.get("weapon", "")))) as WeaponSpec
-		var mount: TurretMount = StationGrid.rigged_mount(String(entry["name"]), kind, model, weapon, _vec3(entry.get("position")),
+		var mount: TurretMount = StationGrid.rigged_mount(String(entry["name"]), kind, model, weapon, JsonFile.vec3(entry.get("position")),
 				up, forward, grid.faction, float(charges.get(kind_name, 0.0)))
 		if mount == null:
 			push_warning("StationGridShowcase: %s is not generated (run scripts/gen_assets.sh, then import); left out" % model)
@@ -369,13 +365,13 @@ func _begin_pass() -> void:
 	var velocity: Vector3
 	var behaviour: Dictionary
 	if target_kind == "raider":
-		from = station.to_world(_vec3(spec.get("raider_from")), body)
-		velocity = (station.to_world(_vec3(data["view"]["look_at"]), body) - from).normalized() * float(spec.get("speed_mps", 60.0))
+		from = station.to_world(JsonFile.vec3(spec.get("raider_from")), body)
+		velocity = (station.to_world(JsonFile.vec3(data["view"]["look_at"]), body) - from).normalized() * float(spec.get("speed_mps", 60.0))
 		behaviour = StationRaids.RAIDER_AI.duplicate()
 		behaviour["objective"] = Station.DISPLAY_NAME
 	else:
-		from = station.to_world(_vec3(spec.get("pass_from")), body)
-		var to: Vector3 = station.to_world(_vec3(spec.get("pass_to")), body)
+		from = station.to_world(JsonFile.vec3(spec.get("pass_from")), body)
+		var to: Vector3 = station.to_world(JsonFile.vec3(spec.get("pass_to")), body)
 		velocity = (to - from).normalized() * float(spec.get("speed_mps", 60.0))
 		behaviour = {"type": "idle"}
 	var ship_name: String = services.ships.next_name("DRONE" if target_kind != "raider" else ShipPool.NAME_PREFIX)
@@ -395,7 +391,7 @@ func _begin_pass() -> void:
 		_target.damageable.invulnerable = true  # a practice drone: the hits land and it flies on
 	var second_id: int = 0
 	if target_kind == "pair":
-		var offset: Vector3 = station.global_basis * _vec3(spec.get("pair_offset", [0.0, -200.0, 500.0]))
+		var offset: Vector3 = station.global_basis * JsonFile.vec3(spec.get("pair_offset", [0.0, -200.0, 500.0]))
 		_second = services.ships.acquire(services.ships.next_name("DRONE"), services.world.to_universe(from + offset),
 				Basis.looking_at(velocity.normalized(), station.global_basis.y), velocity + services.world.rest_velocity(),
 				BrainFactory.from_behaviour({"type": "idle"}, at, hash([ship_name, passes, 2]))["brain"] as PilotBrain,
@@ -417,8 +413,8 @@ func _target_done(delta: float) -> bool:
 		return _pass_s >= RAIDER_PASS_S
 	var spec: Dictionary = data.get("target", {})
 	var body: String = String(data.get("body", StationHardpoints.FRAME))
-	var from: Vector3 = grid.station.to_world(_vec3(spec.get("pass_from")), body)
-	var to: Vector3 = grid.station.to_world(_vec3(spec.get("pass_to")), body)
+	var from: Vector3 = grid.station.to_world(JsonFile.vec3(spec.get("pass_from")), body)
+	var to: Vector3 = grid.station.to_world(JsonFile.vec3(spec.get("pass_to")), body)
 	return (_target.ship.global_position - from).dot((to - from).normalized()) >= from.distance_to(to)
 
 
@@ -459,8 +455,8 @@ func _salvo_done(delta: float) -> bool:
 	var starts: Array = spec.get("missile_from", [])
 	if starts.is_empty() or services.projectiles == null:
 		return false
-	var from: Vector3 = station.to_world(_vec3(starts[missiles_launched % starts.size()]), body)
-	var at: Vector3 = station.to_world(_vec3(spec.get("missile_at")), body)
+	var from: Vector3 = station.to_world(JsonFile.vec3(starts[missiles_launched % starts.size()]), body)
+	var at: Vector3 = station.to_world(JsonFile.vec3(spec.get("missile_at")), body)
 	if _missiles_left <= 0:
 		_missile_s = from.distance_to(at) / MISSILE_MPS + SALVO_TAIL_S
 	if _missile_weapon == null:
@@ -487,8 +483,3 @@ static func _practice_round() -> WeaponSpec:
 	made.bolt_radius_m = 0.3
 	made.bolt_color = Color(3.0, 1.2, 0.4, 1.0)
 	return made
-
-
-static func _vec3(v: Variant) -> Vector3:
-	var a: Array = v if v is Array else []
-	return Vector3(float(a[0]), float(a[1]), float(a[2])) if a.size() >= 3 else Vector3.ZERO

@@ -66,13 +66,13 @@ static func from_hardpoints(entries: Array) -> CarrierCradles:
 		if not (raw is Dictionary):
 			continue
 		var entry: Dictionary = raw
-		var at: Variant = _vec3(entry.get("position"))
+		var at: Variant = JsonFile.vec3_or_null(entry.get("position"))
 		if at == null:
 			continue
-		var up: Variant = _vec3(entry.get("up"))
-		var forward: Variant = _vec3(entry.get("forward"))
+		var up: Variant = JsonFile.vec3_or_null(entry.get("up"))
+		var forward: Variant = JsonFile.vec3_or_null(entry.get("forward"))
 		var basis: Basis = Hardpoints.look_basis(forward if forward != null else Vector3.FORWARD, up if up != null else Vector3.UP)
-		var from: Variant = _vec3(entry.get("approach_from"))
+		var from: Variant = JsonFile.vec3_or_null(entry.get("approach_from"))
 		out.names.append(String(entry.get("name", "cradle_%d" % out.names.size())))
 		out.positions.append(at)
 		out.bases.append(basis)
@@ -225,9 +225,3 @@ func meets(index: int, bounds: AABB, gap_m: float) -> Vector3:
 static func rest_point(bounds: AABB, gap_m: float) -> Vector3:
 	var centre: Vector3 = bounds.get_center()
 	return Vector3(centre.x, bounds.position.y - gap_m, centre.z)
-
-
-static func _vec3(value: Variant) -> Variant:
-	if value is Array and (value as Array).size() == 3:
-		return Vector3(float(value[0]), float(value[1]), float(value[2]))
-	return null

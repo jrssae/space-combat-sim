@@ -330,7 +330,8 @@ fn a_sheltered_row_is_out_of_the_brains_lists() {
 // but its own side, until its flags drop the disguise.
 #[test]
 fn a_disguised_row_is_seen_as_its_transponder_except_by_its_own_side() {
-    use crate::kernels::pilot::{FRIENDLY, HOSTILE, context_lists};
+    use crate::kernels::pilot::context_lists;
+    use crate::relations::{FRIENDLY, HOSTILE};
     let mut rows = rows_with(&[1, 2, 3]);
     rows.faction_ix = vec![0, 1, 2];
     rows.flags = vec![FLAG_RIGID; 3];

@@ -130,7 +130,7 @@ static func _words(label: String, words: Array) -> Dictionary:
 
 static func _speaker_ids() -> Array:
 	var out: Array = []
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DialogBook.SPEAKERS_PATH))
+	var parsed: Variant = JsonFile.read(DialogBook.SPEAKERS_PATH)
 	if parsed is Dictionary:
 		for entry: Variant in (parsed as Dictionary).get("speakers", []):
 			out.append(str((entry as Dictionary).get("id", "")))

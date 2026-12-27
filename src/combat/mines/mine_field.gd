@@ -105,7 +105,6 @@ var _row_ids := PackedInt64Array()  # per slot: its row in `StaticRows` (placed 
 var _registered := PackedByteArray()
 var _went: int = 0  # mines that went off in the landing under way
 var _relay_at := PackedFloat64Array()
-var _hostility := NativeHostility.new()
 var _faction_names: Array = []
 var _now_s: float = 0.0  # the sim clock of the step being landed
 var _falls: bool = false  # it rides what the frame falls with, not the rail the world was laid out on
@@ -160,7 +159,7 @@ static func radar_contacts(from: Vector3, faction: StringName, range_m: float) -
 		var sim: SimCore = SimCore.for_tree(f.get_tree())
 		if sim == null:
 			continue
-		f._hostility.refresh(f.rows, sim)  # the relations are the core's current ones even before the field's first step
+		sim.refresh_relations()  # they are the core's current ones even before the field's first step
 		var found: Array = f.rows.radar(f.global_position, from, faction, range_m)
 		if found.is_empty():
 			continue
@@ -360,7 +359,7 @@ func step_now(tick: int, now_s: float, delta: float) -> int:
 	if sim == null or not sim.ensure_synced():
 		return 0
 	_now_s = now_s
-	_hostility.refresh(rows, sim)
+	sim.refresh_relations()
 	_faction_names = sim.core.factions()
 	_lay_again(now_s)
 	var origin: Vector3 = global_position

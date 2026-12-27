@@ -33,6 +33,7 @@ use crate::brain_maths::hash_int;
 use crate::capital_helm::{Helm, HelmSpec};
 use crate::kernels::contact::{Grid, Query};
 use crate::prey;
+use crate::relations::{HOSTILE, Relations};
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_SHELTERED, Rows, seen_ix};
 use crate::station_target::{self, place};
 use crate::stealth;
@@ -487,8 +488,7 @@ pub struct Answer {
 #[derive(Clone, Default)]
 pub struct CapitalJob {
     pub entries: Vec<Entry>,
-    pub relations: Vec<u8>,
-    pub stride: usize,
+    pub relations: Arc<Relations>,
     pub tuning: Tuning,
     pub rest: Vector3,
     pub answers: Vec<Answer>,
@@ -520,9 +520,7 @@ impl CapitalJob {
 
     // Whether an observer of faction `own` sees row `j` as hostile.
     fn hostile(&self, rows: &Rows, own: u32, j: usize) -> bool {
-        let seen = seen_ix(rows.flags[j], rows.faction_ix[j], own);
-        let (o, s) = (own as usize, seen as usize);
-        o < self.stride && s < self.stride && self.relations[o * self.stride + s] == 1
+        self.relations.of(own, seen_ix(rows.flags[j], rows.faction_ix[j], own)) == HOSTILE
     }
 }
 

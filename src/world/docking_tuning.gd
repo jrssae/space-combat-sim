@@ -58,7 +58,7 @@ var boxes: Array[AABB] = []
 
 ## Reads `path` over the defaults; false (defaults kept) when it is missing or not a JSON object.
 func load_file(path: String) -> bool:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	var parsed: Variant = JsonFile.read_if_any(path)
 	if not (parsed is Dictionary):
 		push_warning("DockingDirector: %s is missing or not a JSON object; defaults" % path)
 		return false

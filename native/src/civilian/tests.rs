@@ -4,9 +4,10 @@ use godot::builtin::Basis;
 
 use super::*;
 use crate::kernels::pilot;
+use crate::relations::{FRIENDLY, HOSTILE, NEUTRAL, Relations};
 use crate::rows::{FLAG_HULL_ACTIVE, FLAG_RIGID, ROLE_CIVILIAN, ROLE_COMBAT, ROLE_NAV};
 use crate::tier::{self, TierRows};
-use crate::turret_kernels::{self, Memory, PICK_REACH, PickMount, REL_FRIENDLY, REL_HOSTILE, REL_NEUTRAL};
+use crate::turret_kernels::{self, Memory, PICK_REACH, PickMount};
 
 const EA: u32 = 0;
 const RAIDERS: u32 = 1;
@@ -337,11 +338,12 @@ fn turrets_cover_a_civilian_hull_within_two_km_of_skin() {
         (3, RAIDERS, ROLE_COMBAT, 10.0, v(700.0, 300.0, 0.0), STILL),
     ]);
     let find = |b: i64| rows.body_ids.iter().position(|&x| x == b).map_or(-1, |r| r as i64);
-    let t = vec![
-        REL_FRIENDLY, REL_HOSTILE, REL_NEUTRAL, //
-        REL_HOSTILE, REL_FRIENDLY, REL_HOSTILE, //
-        REL_NEUTRAL, REL_HOSTILE, REL_FRIENDLY,
+    let table = [
+        FRIENDLY, HOSTILE, NEUTRAL, //
+        HOSTILE, FRIENDLY, HOSTILE, //
+        NEUTRAL, HOSTILE, FRIENDLY,
     ];
+    let t = Relations::new(3, &table).expect("three factions");
     let mount = PickMount {
         slot: 0,
         stamp: 1,
@@ -360,11 +362,11 @@ fn turrets_cover_a_civilian_hull_within_two_km_of_skin() {
     };
     let mut memory = Memory::default();
     memory.note(2, 3, 0.0, false);
-    assert_eq!(turret_kernels::pick(&rows, &find, &mount, &memory, &t, 3, 1.0, &[]), 3,
+    assert_eq!(turret_kernels::pick(&rows, &find, &mount, &memory, &t, 1.0, &[]), 3,
         "the role alone makes it a civilian, measured between skins");
     let mut combat = rows.clone();
     combat.roles = vec![ROLE_COMBAT; 3];
-    assert_eq!(turret_kernels::pick(&combat, &find, &mount, &memory, &t, 3, 1.0, &[]), 0, "a neutral warship 2.15 km off is not");
+    assert_eq!(turret_kernels::pick(&combat, &find, &mount, &memory, &t, 1.0, &[]), 0, "a neutral warship 2.15 km off is not");
 }
 
 // A capital 400 m long on row `j`: its kind, its body's surface, and how its captain knows it.

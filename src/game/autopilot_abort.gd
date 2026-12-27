@@ -38,7 +38,7 @@ static var _hold_s: float = -1.0  # the data's hold time once read
 ## How long X is held to abort, s (data, read once: `Main` asks every tick an abort is on offer).
 static func hold_s() -> float:
 	if _hold_s < 0.0:
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH)) if FileAccess.file_exists(PATH) else null
+		var parsed: Variant = JsonFile.read_if_any(PATH)
 		var value: Variant = (parsed as Dictionary).get("hold_s") if parsed is Dictionary else null
 		_hold_s = float(value) if (value is float or value is int) and float(value) > 0.0 else DEFAULT_HOLD_S
 	return _hold_s

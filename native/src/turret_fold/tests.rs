@@ -1,6 +1,7 @@
 use super::*;
 use crate::capital_gun_arcs::Arc;
 use crate::capital_gun_kernels::GunSpec;
+use crate::relations::Relations;
 use crate::rows::Rows;
 
 const DT: f64 = 1.0 / 60.0;
@@ -48,8 +49,7 @@ impl Run {
             rows,
             hull_rows: &[],
             owner_rows: &[0],
-            hostile: &[],
-            factions: 0,
+            relations: &Relations::default(),
             row_of: |id: i64| rows.body_ids.iter().position(|&b| b == id),
             rest: Vector3::ZERO,
             tier_targets: false,
