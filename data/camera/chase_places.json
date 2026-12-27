@@ -18,6 +18,8 @@
     "drazi_sunhawk": {"distance_m": 425.7, "fills": 0.191, "held_by": "length", "hull_m": [252.1, 79.9, 350.0]},
     "drazi_warbird": {"distance_m": 431.6, "fills": 0.192, "held_by": "length", "hull_m": [252.1, 79.3, 350.0]},
     "ea_asimov": {"distance_m": 837.5, "fills": 0.245, "hull_m": [347.4, 347.4, 600.0]},
+    "ea_asteroid_base": {"distance_m": 242.1, "fills": 0.399, "hull_m": [185.1, 168.1, 157.4]},
+    "ea_asteroid_colony": {"distance_m": 241.7, "fills": 0.401, "hull_m": [185.1, 168.1, 136.1]},
     "ea_atmo_shuttle": {"distance_m": 42.4, "fills": 0.4, "hull_m": [51.6, 9.7, 29.0]},
     "ea_construction_tender": {"distance_m": 12.7, "fills": 0.401, "hull_m": [11.2, 3.8, 8.0]},
     "ea_explorer": {"distance_m": 7379.9, "fills": 0.16, "held_by": "length", "hull_m": [845.6, 2525.8, 6103.0]},

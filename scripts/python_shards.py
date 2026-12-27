@@ -37,6 +37,7 @@ WEIGHTS: dict[str, float] = {
     "test_saturn_family": 832,
     "test_ea_omega_build": 602,
     "test_ea_mining_transport": 537,
+    "test_ea_asteroid_base": 240,  # from a local run
     "test_minbari_sharlin": 483,
     "test_station_ref_flicker": 460,
     "test_saturn_cargo": 331,

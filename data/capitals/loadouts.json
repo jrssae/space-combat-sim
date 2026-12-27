@@ -34,6 +34,15 @@
    "speed_mps": 1500,
    "range_m": 3000
   },
+  "civil_turret_light": {
+   "kind": "bolt_light",
+   "faction": "earth_alliance",
+   "role": "af",
+   "damage": 6,
+   "cycle_s": 2.4,
+   "speed_mps": 900,
+   "range_m": 1500
+  },
   "ea_pulse_medium": {
    "kind": "bolt_medium",
    "faction": "earth_alliance",
@@ -1211,6 +1220,32 @@
    "hull": 9000,
    "jump": "gate",
    "weapons": {},
+   "interceptors": {},
+   "launches": {},
+   "lays_mines": null
+  },
+  "ea_asteroid_base": {
+   "task": "T292",
+   "class": "cruiser",
+   "hull": 14000,
+   "jump": "none",
+   "moored": true,
+   "weapons": {
+    "ea_pulse_medium": 6
+   },
+   "interceptors": {},
+   "launches": {},
+   "lays_mines": null
+  },
+  "ea_asteroid_colony": {
+   "task": "T292",
+   "class": "cruiser",
+   "hull": 7000,
+   "jump": "none",
+   "moored": true,
+   "weapons": {
+    "civil_turret_light": 4
+   },
    "interceptors": {},
    "launches": {},
    "lays_mines": null

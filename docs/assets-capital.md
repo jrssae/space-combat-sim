@@ -22,6 +22,7 @@ This is a navigation index.
 - [`ea_warlock` (M10-T24)](assets-capital/ships/ea_warlock.md)
 - [`ea_asimov` (M10-T53)](assets-capital/ships/ea_asimov.md)
 - [`ea_mining_transport` (M10-T56)](assets-capital/ships/ea_mining_transport.md)
+- [`ea_asteroid_base` and `ea_asteroid_colony` (M10-T292)](assets-capital/ships/ea_asteroid_base.md)
 - [`centauri_vorchan` and `centauri_vorchan_ii` (M10-T26)](assets-capital/ships/centauri_vorchan.md)
 - [`centauri_primus` (M10-T27)](assets-capital/ships/centauri_primus.md)
 - [`minbari_sharlin` (M10-T28)](assets-capital/ships/minbari_sharlin.md)
@@ -103,6 +104,10 @@ Read [`ea_asimov` (M10-T53)](assets-capital/ships/ea_asimov.md).
 ### `ea_mining_transport` (M10-T56)
 
 Read [`ea_mining_transport` (M10-T56)](assets-capital/ships/ea_mining_transport.md).
+
+### `ea_asteroid_base` and `ea_asteroid_colony` (M10-T292)
+
+Read [`ea_asteroid_base` and `ea_asteroid_colony` (M10-T292)](assets-capital/ships/ea_asteroid_base.md).
 
 ### `centauri_vorchan` and `centauri_vorchan_ii` (M10-T26)
 

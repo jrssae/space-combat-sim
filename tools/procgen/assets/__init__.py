@@ -15,7 +15,7 @@ from . import drazi_sunhawk
 from . import drazi_warbird
 from . import drazi_stormfalcon
 from . import docking_collar
-from . import ea_asimov, ea_explorer, ea_hyperion, ea_mining_transport, ea_nova, ea_omega, ea_shuttles, ea_thunderbolt, ea_warlock, ea_work_ships
+from . import ea_asimov, ea_asteroid_base, ea_asteroid_colony, ea_explorer, ea_hyperion, ea_mining_transport, ea_nova, ea_omega, ea_shuttles, ea_thunderbolt, ea_warlock, ea_work_ships
 from . import grid_heavy_cannon, grid_heavy_turret, grid_interceptor_turret, grid_rapid_gun, grid_small_turret
 from . import grid_interceptor_battery, isa_victory, isa_whitestar, jumpgate, planet, saturn_family, skylark_transport
 from . import maintenance_bot, minbari_flyer, minbari_nial, minbari_sharlin, narn_frazi, narn_gquan, narn_jadul, narn_jastat, narn_transport, nav_buoy, organic_test_hull
@@ -56,6 +56,10 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "ea_hyperion": ea_hyperion.build,
     "ea_hyperion_cannon": ea_hyperion.build_cannon,
     "ea_asimov": ea_asimov.build,
+    "ea_asteroid_base": ea_asteroid_base.build,
+    "ea_asteroid_base_turret": ea_asteroid_base.build_turret,
+    "ea_asteroid_colony": ea_asteroid_colony.build,
+    "ea_asteroid_colony_turret": ea_asteroid_colony.build_turret,
     "ea_mining_transport": ea_mining_transport.build,
     "ea_nova": ea_nova.build,
     "ea_nova_hangar_pair": ea_nova.build_hangar_pair,
@@ -132,6 +136,8 @@ NEEDS_SOURCE: dict[str, Callable[[], str]] = {
     "drazi_stormfalcon": drazi_stormfalcon.missing,
     "ea_explorer": ea_explorer.missing,
     "ea_asimov": ea_asimov.missing,
+    "ea_asteroid_base": ea_asteroid_base.missing,
+    "ea_asteroid_colony": ea_asteroid_colony.missing,
     "drakh_carrier": drakh_carrier.missing,
     "drakh_carrier_pod_bow": drakh_carrier.missing,
     "drakh_carrier_pod_stern_lower": drakh_carrier.missing,
