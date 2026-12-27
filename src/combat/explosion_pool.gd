@@ -1,16 +1,18 @@
 class_name ExplosionPool
 extends Node3D
 ## Every explosion drawn in the world (architecture §15.7; M10-T11, roadmap L10): a death's, a mine's, a missile's warhead, a
-## capital's break-up blasts. A fixed number of slots, all drawn by two multimeshes that share one mesh and one material each
-## (the fireballs, the billboard flashes), so an explosion builds no node, mesh or material and a chain of a hundred costs two
-## draw calls. Made entirely in code (no textures):
+## capital's break-up blasts. A fixed number of slots, all drawn by three multimeshes that share one mesh and one material each
+## (the fireballs, the billboard flashes, the glows), so an explosion builds no node, mesh or material and a chain of a hundred
+## costs three draw calls. Made entirely in code (no textures):
 ##
 ## - light: one `LightEmitter` a slot, made once. It competes through the `LightRig`'s `LightPicker` for a slot while it shines:
 ##   energy 0 -> 8 -> 0 over 0.25 s, range 4 x radius;
 ## - billboard flash: an additive quad, 0.15 s;
 ## - fireball: a sphere growing to 1.2 x radius over 0.8 s, `explosion_fireball.gdshader` (its age and noise seed per instance),
 ##   gone by 1.5 s, when the slot is free again;
-## - pool bursts (`FxSpecs`) from the `FxPool`: sparks, glowing fragments and a gas shell, thrown once at the start.
+## - glow: an additive quad, a soft pink halo round the fireball of a blast in play, gone with it;
+## - pool bursts (`FxSpecs`) from the `FxPool`, thrown once at the start: a gas shell, and by the explosion's `Look` a ring of
+##   short streaks, or sparks and fragments, with a cutscene's spray and scraps.
 ##
 ## The reduced effect (M4-T23, `ExplosionLod`): no light and only the gas shell's puffs. With every slot busy the oldest
 ## explosion gives its slot to the new one (`stolen` counts them): the newest blast is the one the eye is on.
@@ -20,6 +22,10 @@ extends Node3D
 ## ages and draws them a tick behind, between their last two places, as interpolated nodes are drawn (`advance`), so a paused
 ## game freezes them. It is world-shiftable: a rebase moves the node with the world, and it goes back to the origin with its
 ## explosions moved instead (as `FarFlashes` does); a velocity rebase changes their velocity.
+
+## How much an explosion throws: a wreck's small fire its sparks only, every blast in play a plain burst of short streaks, and one
+## that data or a mission picks out the full spray of bits and scraps.
+enum Look { FIRE, BATTLE, CUTSCENE }
 
 const NODE_NAME: String = "ExplosionPool"
 ## Explosions alive at once.
@@ -34,6 +40,12 @@ const FIREBALL_GROW_S: float = 0.8
 const FIREBALL_FINAL_SCALE: float = 1.2
 const MIN_RADIUS_M: float = 0.5
 const FIREBALL_SHADER: Shader = preload("res://src/combat/explosion_fireball.gdshader")
+const GLOW_SHADER: Shader = preload("res://src/combat/explosion_glow.gdshader")
+## The glow's radius in blast radii: round a fireball, and round a white core (a seventh of it).
+const GLOW_REACH: float = 2.6
+const CORE_GLOW_REACH: float = 2.2
+## The share of its size a white core's streaks are thrown at, so they stay as close round it.
+const CORE_BURST_SHARE: float = 0.65
 const FLASH_SHADER: Shader = preload("res://src/combat/explosion_flash.gdshader")
 ## Floats per instance: a 3x4 transform, then the custom data.
 const STRIDE: int = 16
@@ -44,11 +56,16 @@ var stolen: int = 0
 ## Where the sparks, fragments and gas shell come from; none without it.
 var fx: FxPool = null
 
+## Draws each blast in play as a white core in a soft red glow instead of the fireball (for comparing the two).
+var white_core: bool = false
+
 var fireballs: MultiMeshInstance3D = null
 var flashes: MultiMeshInstance3D = null
+var glows: MultiMeshInstance3D = null
 
 var _alive := PackedByteArray()
 var _reduced := PackedByteArray()
+var _looks := PackedByteArray()
 var _tags := PackedInt32Array()
 var _positions := PackedVector3Array()
 var _velocities := PackedVector3Array()
@@ -60,6 +77,7 @@ var _lit := PackedByteArray()
 var _pulls: Array[HeldPull] = []
 var _fire_buffer := PackedFloat32Array()
 var _flash_buffer := PackedFloat32Array()
+var _glow_buffer := PackedFloat32Array()
 var _live: int = 0
 var _rig: LightRig = null
 
@@ -94,12 +112,23 @@ static func fireball_radius(radius_m: float, age_s: float) -> float:
 	return radius_m * FIREBALL_FINAL_SCALE * lerpf(0.15, 1.0, grow)
 
 
+
+## How large and how bright a glow is `age_s` after its explosion appeared, 0 to 1: up at once, then slowly down.
+static func glow_size(age_s: float) -> float:
+	return lerpf(0.45, 1.0, 1.0 - pow(1.0 - clampf(age_s / 0.35, 0.0, 1.0), 2.0))
+
+
+static func glow_strength(age_s: float) -> float:
+	return smoothstep(0.0, 0.04, age_s) * (1.0 - smoothstep(0.25, 1.0, age_s / FIREBALL_S))
+
+
 func _init() -> void:
 	name = NODE_NAME
 	add_to_group(WorldFrame.SHIFTABLE_GROUP)
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_alive.resize(CAPACITY)
 	_reduced.resize(CAPACITY)
+	_looks.resize(CAPACITY)
 	_tags.resize(CAPACITY)
 	_positions.resize(CAPACITY)
 	_velocities.resize(CAPACITY)
@@ -113,6 +142,7 @@ func _init() -> void:
 		_pulls.append(HeldPull.new())
 	_fire_buffer.resize(CAPACITY * STRIDE)
 	_flash_buffer.resize(CAPACITY * STRIDE)
+	_glow_buffer.resize(CAPACITY * STRIDE)
 	var sphere := SphereMesh.new()
 	sphere.radius = 1.0
 	sphere.height = 2.0
@@ -127,6 +157,9 @@ func _init() -> void:
 	var flash_material := ShaderMaterial.new()
 	flash_material.shader = FLASH_SHADER
 	flashes = _batch("Flashes", quad, flash_material)
+	var glow_material := ShaderMaterial.new()
+	glow_material.shader = GLOW_SHADER
+	glows = _batch("Glows", quad, glow_material)
 
 
 func _ready() -> void:
@@ -164,8 +197,10 @@ func step(delta: float) -> void:
 
 
 ## Starts an explosion of `radius_m` at `at` (World-local) drifting at `velocity`; `reduced` for the far effect (no light, the
-## gas shell only), `tag` for the caller to count its own (mines). Returns its slot.
-func spawn(radius_m: float, velocity: Vector3, at: Vector3, reduced: bool = false, tag: int = 0) -> int:
+## gas shell only), `tag` for the caller to count its own (mines). `away` is the way out of the hull it goes off at, which a
+## cutscene's spray takes; zero in open space, where it goes every way. `look` is how much it throws. Returns its slot.
+func spawn(radius_m: float, velocity: Vector3, at: Vector3, reduced: bool = false, tag: int = 0, away: Vector3 = Vector3.ZERO,
+		look: Look = Look.BATTLE) -> int:
 	var slot: int = _free_slot()
 	if _alive[slot] != 0:
 		stolen += 1
@@ -174,6 +209,7 @@ func spawn(radius_m: float, velocity: Vector3, at: Vector3, reduced: bool = fals
 		_live += 1
 	_alive[slot] = 1
 	_reduced[slot] = 1 if reduced else 0
+	_looks[slot] = look
 	_tags[slot] = tag
 	_positions[slot] = at
 	_velocities[slot] = velocity
@@ -191,9 +227,15 @@ func spawn(radius_m: float, velocity: Vector3, at: Vector3, reduced: bool = fals
 		_lit[slot] = 1
 	if fx != null and is_instance_valid(fx):
 		var start: Vector3 = _global(at)
-		if not reduced:
+		var share: float = FxSpecs.spray_share(_radii[slot])
+		if not reduced and look == Look.BATTLE:
+			fx.burst(FxSpecs.burst_for(_radii[slot]), start, Vector3.ZERO, velocity, 0.0, _radii[slot] * (CORE_BURST_SHARE if white_core else 1.0), share)
+		elif not reduced:
 			fx.burst(FxSpecs.EXPLOSION_SPARKS, start, Vector3.UP, velocity)
 			fx.burst(FxSpecs.EXPLOSION_FRAGMENTS, start, Vector3.UP, velocity)
+		if not reduced and look == Look.CUTSCENE:
+			fx.burst(FxSpecs.spray_for(_radii[slot]), start, away, velocity, 0.0, _radii[slot], share)
+			fx.burst(FxSpecs.SPRAY_SCRAPS, start, away, velocity, 0.0, _radii[slot], share)
 		fx.burst(FxSpecs.EXPLOSION_GAS, start, Vector3.UP, velocity)
 	# The next `advance` draws it, so many explosions in one frame cost one upload.
 	return slot
@@ -211,6 +253,7 @@ func advance(delta: float) -> void:
 		behind_s = drawn_behind_s(Engine.get_physics_interpolation_fraction())
 	var fires: int = 0
 	var flashes_drawn: int = 0
+	var glows_drawn: int = 0
 	for i: int in CAPACITY:
 		if _alive[i] == 0:
 			continue
@@ -228,14 +271,21 @@ func advance(delta: float) -> void:
 			emitter.position = _global(at)
 			if age >= LIGHT_S:
 				_put_out(i)  # the light is over; the rest is meshes
-		_write(_fire_buffer, fires, at, fireball_radius(_radii[i], age), age, _seeds[i])
-		fires += 1
+		var plain: bool = _looks[i] == Look.BATTLE and _reduced[i] == 0
+		if not (white_core and plain):
+			_write(_fire_buffer, fires, at, fireball_radius(_radii[i], age), age, _seeds[i])
+			fires += 1
+		if plain:
+			var reach: float = CORE_GLOW_REACH if white_core else GLOW_REACH
+			_write(_glow_buffer, glows_drawn, at, _radii[i] * 2.0 * reach * glow_size(age), glow_strength(age), 1.0 if white_core else 0.0)
+			glows_drawn += 1
 		if age < FLASH_S:
 			var t: float = age / FLASH_S
 			_write(_flash_buffer, flashes_drawn, at, _radii[i] * lerpf(1.6, 3.2, t), 1.0 - t, 0.0)
 			flashes_drawn += 1
 	_upload(fireballs, _fire_buffer, fires)
 	_upload(flashes, _flash_buffer, flashes_drawn)
+	_upload(glows, _glow_buffer, glows_drawn)
 
 
 ## Ends every explosion at once (a scene reset, tests).

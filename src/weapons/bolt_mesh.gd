@@ -21,7 +21,7 @@ extends Node3D
 ## 180 m bar wider than its muzzle that runs on through its target.
 const MAX_ENLARGED_LENGTH_M: float = 40.0
 
-## The looks seen so far: `[length_m, radius_m, material]` by index.
+## The looks seen so far: `[length_m, radius_m, material, plasma, spray reach]` by index.
 static var _looks: Array[Array] = []
 static var _look_index: Dictionary = {}
 ## Bolts write motion vectors (opaque materials, quarantined slots): on under TAA.
@@ -66,17 +66,27 @@ static func tail_m(look: int) -> float:
 	return BoltShape.tail_length(float(_looks[look][0]), float(_looks[look][1]))
 
 
+## Whether bolts of `look` are plasma (`WeaponSpec.plasma`).
+static func is_plasma(look: int) -> bool:
+	return look >= 0 and look < _looks.size() and bool(_looks[look][3])
+
+
+## How far bolts of `look` throw their bits off a hull, m (`WeaponSpec.spray_reach_m`; 0: by their damage).
+static func spray_reach_m(look: int) -> float:
+	return float(_looks[look][4]) if look >= 0 and look < _looks.size() else 0.0
+
+
 ## The look index for bolts of `weapon` (made on first sight), what the kernel stamps on each bolt row.
 static func look_for(weapon: WeaponSpec) -> int:
 	var material: Material = weapon.bolt_material if weapon.bolt_material != null else Projectile.DEFAULT_MATERIAL
-	var key := "%s|%s|%d" % [weapon.bolt_length_m, weapon.bolt_radius_m, material.get_instance_id()]
+	var key := "%s|%s|%d|%s|%s" % [weapon.bolt_length_m, weapon.bolt_radius_m, material.get_instance_id(), weapon.plasma, weapon.spray_reach_m]
 	var found: Variant = _look_index.get(key)
 	if found != null:
 		return found
 	var index: int = _looks.size()
 	if index >= SimCore.LOOK_NONE:
 		return SimCore.LOOK_NONE  # more looks than a byte holds: drawn by nothing
-	_looks.append([weapon.bolt_length_m, weapon.bolt_radius_m, material])
+	_looks.append([weapon.bolt_length_m, weapon.bolt_radius_m, material, weapon.plasma, weapon.spray_reach_m])
 	_look_index[key] = index
 	if _motion_vectors:
 		_make_opaque(material)

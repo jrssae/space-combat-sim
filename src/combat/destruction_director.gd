@@ -300,15 +300,17 @@ func _break_up(breakup: CapitalBreakup, with_bodies: bool, info: HitInfo, cap: C
 
 ## Draws an explosion of `radius` at `at` (World frame) drifting at `velocity` at its level of detail: from the pool near, a
 ## reduced one farther, past that a far flash of `energy_j` when `far_flash` (a break-up's blasts, M10-T11), else nothing (its
-## fires). Returns whether anything was drawn.
-func draw_explosion(radius: float, at: Vector3, velocity: Vector3, energy_j: float, far_flash: bool = true) -> bool:
+## fires). `look` is how much it throws; a cutscene's spray leaves along `away`, the way out of the hull it is at (zero: every
+## way). Returns whether anything was drawn.
+func draw_explosion(radius: float, at: Vector3, velocity: Vector3, energy_j: float, far_flash: bool = true, away: Vector3 = Vector3.ZERO,
+		look: ExplosionPool.Look = ExplosionPool.Look.BATTLE) -> bool:
 	if radius <= 0.0:
 		return false
 	var level: ExplosionLod.Level = _level_at(radius, at)
 	if level == ExplosionLod.Level.FAR and not far_flash:
 		return false
 	if level == ExplosionLod.Level.FULL:
-		_add_explosion(radius, velocity, at, false)
+		_add_explosion(radius, velocity, at, false, 0, away, look)
 	else:
 		_spawn_far(level, at, velocity, radius, energy_j)
 	return true
@@ -400,9 +402,10 @@ func explosions() -> ExplosionPool:
 
 
 # An explosion of `radius` at `at` (World-local) drifting at `velocity`, from the pool. Returns its slot, -1 with no pool.
-func _add_explosion(radius: float, velocity: Vector3, at: Vector3, reduced: bool, tag: int = 0) -> int:
+func _add_explosion(radius: float, velocity: Vector3, at: Vector3, reduced: bool, tag: int = 0, away: Vector3 = Vector3.ZERO,
+		look: ExplosionPool.Look = ExplosionPool.Look.BATTLE) -> int:
 	var pool: ExplosionPool = explosions()
-	return pool.spawn(radius, velocity, at, reduced, tag) if pool != null else -1
+	return pool.spawn(radius, velocity, at, reduced, tag, away, look) if pool != null else -1
 
 
 func _on_buoy_destroyed(info: HitInfo, buoy: NavBuoy) -> void:

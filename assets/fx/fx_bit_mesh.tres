@@ -1,0 +1,13 @@
+[gd_resource type="QuadMesh" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/fx_bit.gdshader" id="1_shader"]
+
+[sub_resource type="ShaderMaterial" id="Material_bit"]
+shader = ExtResource("1_shader")
+shader_parameter/along = 0.3
+shader_parameter/hot = Vector3(3.8, 1.7, 2.8)
+shader_parameter/warm = Vector3(2.7, 0.6, 1.3)
+
+[resource]
+material = SubResource("Material_bit")
+size = Vector2(2, 2)

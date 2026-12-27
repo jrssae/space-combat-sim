@@ -52,6 +52,8 @@ const REST_POINT_META: StringName = &"capital_rest_point"
 ## The catalogue type it was built from and its capital class (`capital_class` there: what its broadcast and drive read).
 var type_id: StringName = &""
 var capital_class: StringName = &""
+## Set by a mission: this ship dies as in a cutscene, with the full spray (`CapitalData.cutscene_death` for a whole class).
+var cutscene_death: bool = false
 var civilian: bool = false  # a liner: shown as a civilian, takes no orders, flies no wings (Q122)
 ## The sections as its collision knows them, the engines as nozzles and the spec the flight step flies (its helm is native).
 var sections: CapitalSections = null

@@ -24,6 +24,8 @@ var faction: StringName = &""
 var label: String = ""
 ## Whether its sections fly on as wreckage; false for a hull that is blown to nothing (`CapitalData.leaves_pieces`).
 var leaves_pieces: bool = true
+## Whether its blasts throw a cutscene's full spray: its hull's own (`CapitalData.cutscene_death`) or the ship's, set by a mission.
+var cutscene: bool = false
 ## Its class's `breakup` row.
 var numbers: Dictionary = {}
 ## The first blast (the death's own): set off at once, it goes on the killing hit's event.
@@ -55,6 +57,7 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 	var classes: Dictionary = CapitalData.table("breakup").get("classes", {})
 	b.numbers = classes.get(String(cls), classes.get(String(BlastTable.DEFAULT_CLASS), {}))
 	b.leaves_pieces = CapitalData.leaves_pieces(ship.type_id)
+	b.cutscene = ship.cutscene_death or CapitalData.cutscene_death(ship.type_id)
 	var chunk_by_name: Dictionary = {}
 	for raw: Variant in ship.hardpoints().get("chunks", []):
 		if raw is Dictionary:
@@ -183,6 +186,12 @@ func blast_of(index: int) -> BlastSpec:
 ## Where section `index`'s blast goes off now: its box's centre on its chunk's place in the wreck (World-local).
 func blast_point(index: int) -> Vector3:
 	return wreck.chunk_transform(index) * boxes[index].get_center()
+
+
+## The way out of the ship at section `index`'s blast (World frame), for its spray of bits; zero for one at the ship's middle.
+func way_out(index: int) -> Vector3:
+	var local: Vector3 = poses[index] * boxes[index].get_center()
+	return wreck.basis * local.normalized() if local.length() > 0.25 * boxes[index].size.length() else Vector3.ZERO
 
 
 ## Section `index`'s fireball radius for a blast of `spec`: its part's size, at least a share of the blast's reach.

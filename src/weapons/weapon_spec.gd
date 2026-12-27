@@ -23,6 +23,10 @@ extends Resource
 @export var bolt_radius_m: float = 0.05
 ## Tint of the bolt's impact flash and sparks (and, later, of its sound). HDR, like the bolt material.
 @export var bolt_color: Color = Color(0.9, 1.5, 3.0, 1.0)
+## Plasma: where such a bolt lands it throws the most and the hottest bits off the hull (`FxSpecs.hit_reach_m`).
+@export var plasma: bool = false
+## m: how far such a bolt throws its bits off a hull, which sets their number and size too; 0: by its damage.
+@export var spray_reach_m: float = 0.0
 ## m: where the muzzles' lines cross, measured ahead of the ship along its nose. 0 = the guns fire parallel (the Starfury).
 ## A raider's guns are spread over a 6 m width, so parallel bolts would miss a small target aimed at its centre: with a
 ## convergence range each muzzle aims at the point that far ahead, and the bolts hit the aim point at that range.

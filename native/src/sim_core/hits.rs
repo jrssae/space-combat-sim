@@ -259,6 +259,33 @@ impl ScsSimCore {
         out
     }
 
+    /// Bolt `index`'s kind and the renderer's look it is drawn with, as `kind + 256 x look`: what its hit throws off a hull.
+    #[func]
+    fn bolt_kind_look(&self, index: i64) -> i64 {
+        let b = &self.bolts;
+        let Some(i) = usize::try_from(index).ok().filter(|&i| i < b.kinds.len()) else {
+            return i64::from(KIND_BEAM) + 256 * i64::from(crate::rows::LOOK_NONE);
+        };
+        i64::from(b.kinds[i]) + 256 * i64::from(b.looks[i])
+    }
+
+    /// The way out of volume `volume` of body `body_id`'s surface at `at` (body frame, just off it), of length 1; zero
+    /// without that surface or for a point inside it.
+    #[func]
+    fn surface_normal(&self, body_id: i64, volume: i64, at: Vector3) -> Vector3 {
+        let q = [f64::from(at.x), f64::from(at.y), f64::from(at.z)];
+        let Some(v) = self
+            .surfaces
+            .get(&body_id)
+            .and_then(|s| usize::try_from(volume).ok().and_then(|k| s.volumes.get(k)))
+        else {
+            return Vector3::ZERO;
+        };
+        let (_, near) = crate::surface::nearest_on(v, q);
+        let out = Vector3::new((q[0] - near[0]) as f32, (q[1] - near[1]) as f32, (q[2] - near[2]) as f32);
+        out.try_normalized().unwrap_or(Vector3::ZERO)
+    }
+
     /// The bolts as the scan's `incoming_fire` arrays: `[positions, velocities, factions, shooters]`.
     #[func]
     fn bolt_scan(&self) -> VarArray {

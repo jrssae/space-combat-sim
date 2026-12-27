@@ -1,0 +1,17 @@
+[gd_resource type="ParticleProcessMaterial" format=3]
+
+[resource]
+particle_flag_align_y = true
+emission_shape = 1
+emission_sphere_radius = 0.44000000000000006
+direction = Vector3(0, 1, 0)
+spread = 52.0
+initial_velocity_min = 0.12
+initial_velocity_max = 2.1849999999999996
+gravity = Vector3(0, 0, 0)
+damping_min = 0.0
+damping_max = 0.0
+lifetime_randomness = 0.55
+scale_min = 0.0136
+scale_max = 0.0374
+anim_offset_max = 1.0

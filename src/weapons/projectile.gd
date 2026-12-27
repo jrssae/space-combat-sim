@@ -64,6 +64,10 @@ var hit_radius_m: float = 0.25
 var kind: StringName = KIND_BOLT
 ## Impact flash tint.
 var color: Color = Color(0.9, 1.5, 3.0, 1.0)
+## Plasma (`WeaponSpec.plasma`): its hit throws the most and the hottest bits.
+var plasma: bool = false
+## How far its hit throws its bits, m (`WeaponSpec.spray_reach_m`; 0: by its damage).
+var spray_reach_m: float = 0.0
 ## World-frame displacement of the latest physics tick (velocity × delta); zero until the first tick. A displacement,
 ## not a position, so a `World.rebase()` cannot stale it.
 var last_step: Vector3 = Vector3.ZERO
@@ -137,6 +141,8 @@ func configure(weapon: WeaponSpec) -> void:
 	damage = weapon.damage
 	hit_radius_m = weapon.hit_radius_m
 	color = weapon.bolt_color
+	plasma = weapon.plasma
+	spray_reach_m = weapon.spray_reach_m
 	_bolt.mesh = bolt_mesh(weapon.bolt_length_m, weapon.bolt_radius_m, weapon.bolt_material)
 	_tail_m = BoltShape.tail_length(weapon.bolt_length_m, weapon.bolt_radius_m)
 	_apply_size()

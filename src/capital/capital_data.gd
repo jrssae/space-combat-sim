@@ -85,6 +85,11 @@ static func leaves_pieces(type_id: StringName) -> bool:
 	return not (table("breakup").get("no_pieces", []) as Array).has(String(ShipCatalog.data().faction(type_id)))
 
 
+## Whether hull `type_id` dies as in a cutscene, with the full spray of bits and scraps (`breakup.cutscene`).
+static func cutscene_death(type_id: StringName) -> bool:
+	return (table("breakup").get("cutscene", []) as Array).has(String(type_id))
+
+
 ## How hull `type_id` heals (`healing`): `{rate, quiet_s, limit_share}`, the rate a share of its full hull a second;
 ## `limit_share` how far above its lowest it heals, a share too. Empty for a hull that does not.
 static func healing_rule(type_id: StringName) -> Dictionary:

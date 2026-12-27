@@ -168,7 +168,8 @@ func _let_go(b: CapitalBreakup, index: int, bodies: Array) -> void:
 	var at: Vector3 = b.blast_point(index)
 	var velocity: Vector3 = b.wreck.point_velocity(b.wreck.offset_of(index))
 	if director != null and is_instance_valid(director):
-		director.draw_explosion(b.fireball_radius(index, spec), at, velocity, spec.energy_j() if spec != null else 0.0)
+		director.draw_explosion(b.fireball_radius(index, spec), at, velocity, spec.energy_j() if spec != null else 0.0, true,
+				b.way_out(index), ExplosionPool.Look.CUTSCENE if b.cutscene else ExplosionPool.Look.BATTLE)
 	if spec == null:
 		return
 	if b.blasts == 0:
@@ -189,7 +190,7 @@ func _fire(b: CapitalBreakup, index: int, local: Vector3, bodies: Array) -> void
 		return  # a wreck with no bodies (in the tier, or freed) burns unseen
 	var at: Vector3 = chunk.global_transform * local
 	var velocity: Vector3 = chunk.linear_velocity + chunk.angular_velocity.cross(at - chunk.global_position)
-	if director.draw_explosion(float(b.numbers.get("fire_radius_m", 0.0)), at, velocity, 0.0, false):
+	if director.draw_explosion(float(b.numbers.get("fire_radius_m", 0.0)), at, velocity, 0.0, false, Vector3.ZERO, ExplosionPool.Look.FIRE):
 		fires += 1
 
 
