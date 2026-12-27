@@ -18,10 +18,13 @@ where it is put: its loadout says `moored`, as the other stations' do (architect
 - **The project's own:** the paint (slate plates, the same above and below, dark olive machinery, brown pipes), the lit windows, the rails on the
   plates' edges, and in the eight channels between the plates the pipes' collars, ribs, conduits and boxes (`fittings()`). None of it follows the
   show's stills. Their sizes are in meters.
+- **Kept from flickering:** the source's belt strips lie many deep with 2,255 pairs of faces in one plane; `shells()` sets them apart
+  (`coplanar.separate_pieces`, 18 rounds), so the flicker scan is empty. The far mesh draws its thin sheets from both sides (`FarCare.backs`).
 - **Lights:** a red one on every mast's tip, and three running lamps on the belt.
 - **Sections:** `bridge` (upper masts), `upper_fore`, `upper_aft`, `belt`, `reactor`, `lower_fore`, `lower_aft`, `lower_masts`.
 - **Collision:** a hull a plate, platform and box, a capsule a mast and antenna, one box for the belt. Pipes, arms, fins, windows, rails
   and small machinery have none: shots pass through them to the plates.
 - **Line-up:** in none yet (`NOT_PARKED` in `tests/unit/test_ship_line_up_layout.gd`), and not `finalized` until its look is approved.
-- **Build:** about 11 minutes on a busy machine and 8.1 GB at the peak, so it is built alone (`BUILD_ALONE`). Its far grid is 236 cells along the
+- **Far mesh:** keeps the 12 masts as they are (`FarLevel.kept`): the thinning would leave 702 m of the 861.
+- **Build:** about 14 minutes on a busy machine and 8.1 GB at the peak, so it is built alone (`BUILD_ALONE`). Its far grid is 236 cells (`FAR_CELLS`) along the
   length, which is 384 on its height: with 384 along the length the skin has 786 tunnels, more than the 750 allowed.

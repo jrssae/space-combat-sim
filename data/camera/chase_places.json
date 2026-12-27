@@ -11,6 +11,7 @@
     "centauri_primus_driver": {"distance_m": 1974.1, "fills": 0.185, "held_by": "length", "hull_m": [935.1, 299.3, 1670.0]},
     "centauri_sentri": {"distance_m": 18.5, "fills": 0.371, "hull_m": [25.0, 6.6, 15.4]},
     "centauri_shuttle": {"distance_m": 50.6, "fills": 0.4, "hull_m": [52.0, 13.5, 36.0]},
+    "centauri_station": {"distance_m": 1573.8, "fills": 0.187, "held_by": "crosshair", "hull_m": [530.1, 861.4, 530.1]},
     "centauri_vorchan": {"distance_m": 584.7, "fills": 0.239, "hull_m": [392.4, 253.6, 303.9]},
     "centauri_vorchan_ii": {"distance_m": 1169.4, "fills": 0.239, "hull_m": [784.7, 507.2, 607.9]},
     "drakh_carrier": {"distance_m": 8713.4, "fills": 0.201, "held_by": "length", "hull_m": [2155.0, 1039.0, 6881.6]},

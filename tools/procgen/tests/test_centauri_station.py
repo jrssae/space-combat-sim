@@ -1,6 +1,6 @@
 """``centauri_station`` (530 m across): the civilian station on the capital framework, drawn with its source model's own shells (under
 Git LFS; docs/assets-capital/ships/centauri_station.md). The repaired shells, the size, the sections, an unarmed hull, collision that
-hugs the parts, windows and rails with sizes in meters, one paint above and below, and the class budget."""
+hugs the parts, no two faces in one plane, no open skin, windows and rails with sizes in meters, one paint above and below, and the class budget."""
 
 from __future__ import annotations
 
@@ -15,13 +15,14 @@ import numpy as np
 from tools.procgen.assets import ASSETS, NEEDS_SOURCE
 from tools.procgen.assets import centauri_station as station
 from tools.procgen.core import capital as cap
-from tools.procgen.core import stl_clean
+from tools.procgen.core import open_skin, stl_clean
 from tools.procgen.core.context import BuildContext
 from tools.procgen.parts import capital as cp
 from tools.procgen.parts import centauri_station_hull as hull
 from tools.procgen.parts import centauri_station_source as source
 from tools.procgen.tests.budget_table import read_budgets
 from tools.procgen.tests.mesh_checks import assert_far_mesh_holds
+from tools.refview import hull_gates
 
 TEST_OPTIONS = {"atlas_px": 2048, "detail_px": 128, "spacing": 5.0}
 
@@ -83,6 +84,9 @@ class StationLayout(unittest.TestCase):
         for out in ((0, 0, -1), (1, 0, 0), (0, 0, 1), (-1, 0, 0)):
             self.assertGreater(int((middle @ np.array(out, dtype=float) > 200.0).sum()), 60, out)
 
+    def test_no_two_pieces_can_flicker(self) -> None:
+        self.assertEqual(hull_gates.flicker_scan({"LOD0": [(name, m.part.mesh) for name, m in self.modules.items()]})["LOD0"], [])
+
     def test_the_small_machinery_is_closed_and_every_channel_has_its_own(self) -> None:
         sides: dict[tuple[bool, int], int] = {}
         for _, quads in hull.fittings():
@@ -114,8 +118,13 @@ class StationBuild(unittest.TestCase):
         self.assertEqual({s["name"] for s in self.manifest["sections"]}, set(hull.SECTIONS))
         self.assertEqual({k for k, v in self.manifest["collision"]["pieces"].items() if v["shapes"]}, set(hull.SECTIONS))
 
+    def test_nothing_is_seen_through_near_or_far(self) -> None:
+        self.assertEqual({level: [str(p) for p in places[:4]] for level, places in open_skin.built_open(self.dir).items() if places}, {})
+
     def test_the_far_mesh_holds(self) -> None:
         assert_far_mesh_holds(self, self.dir, self.manifest["pieces"]["hull"]["mesh"], self.points["length_m"])
+        far = self.manifest["pieces"]["hull"]["mesh"]["lods"][0]
+        self.assertAlmostEqual(far["aabb_max"][1] - far["aabb_min"][1], self.points["height_m"], delta=8.0, msg="its masts are as long far away")
 
 
 if __name__ == "__main__":

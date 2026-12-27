@@ -20,7 +20,7 @@ import numpy as np
 
 from ..core import capital as cap
 from ..core import collision as col
-from ..core import far_levels
+from ..core import far_levels, far_mesh
 from ..core.context import AssetOutputs, BuildContext
 from ..parts import capital as cp
 from ..parts import capital_fittings as fittings
@@ -46,7 +46,7 @@ SECTIONS = (
 COLLISION = col.Budget(max_shapes=32, max_hull_points=32)
 COVER_TOLERANCE_M, COVER_REACH_M, COVER_SPACING_M = 8.0, 36.0, 6.0
 # The station is 1.63 times as tall as it is long, and a far grid counts its cells along the length: this many put the usual 384 on its height.
-FAR_LEVELS = (far_levels.FarLevel(cells=236),)
+FAR_CELLS = 236
 RED, GREEN = (1.0, 0.05, 0.03), (0.05, 1.0, 0.1)
 LAMP_M, LAMP_RANGE_M, TIP_RADIUS_M = 1.6, 250.0, 1.8
 BRIDGE_ABOVE_M = 4.0  # the view from its bridge: this far over the upper masts' foot
@@ -108,12 +108,19 @@ def spec() -> cap.CapitalSpec:
         bridge=cap.Pose((0.0, top + BRIDGE_ABOVE_M, 0.0)),
         pieces=(cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX),),
         collision=COLLISION,
-        far_levels=FAR_LEVELS,
+        far_care=far_mesh.FarCare(backs=True),
+        far_levels=(far_level(),),
         cover_tolerance_m=COVER_TOLERANCE_M,
         cover_reach_m=COVER_REACH_M,
         origin=(0.0, source.MIDDLE_Z),
         notes=("unarmed; it has no engines and stays where it is put", "the paint, windows, rails and small machinery are this project's own, not the source model's"),
     )
+
+
+def far_level() -> far_levels.FarLevel:
+    """The far mesh, with the masts as they are: the thinning would wear them down by a third."""
+    masts = [t.reshape(-1, 3) for n, t in hull.shells() if n == "mast"]
+    return far_levels.FarLevel(cells=FAR_CELLS, kept=tuple((tuple(p.min(axis=0) - 0.1), tuple(p.max(axis=0) + 0.1)) for p in masts))
 
 
 def missing() -> str:

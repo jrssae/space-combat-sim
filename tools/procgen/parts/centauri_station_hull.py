@@ -13,7 +13,7 @@ import functools
 import numpy as np
 
 from ..core import collision as col
-from ..core import open_skin, stl_clean
+from ..core import coplanar, open_skin, stl_clean
 from ..core.curved_refine import skinned
 from ..core.geometry import Mesh
 from ..styles import Style
@@ -24,6 +24,7 @@ from . import centauri_station_source as source
 HULL_POINTS = 24
 CREASE_DEG = 32.0
 ROD_SIDES = 12  # a mast or an antenna is a closed round rod of this many sides on the model's own line
+APART_M, APART_ROUNDS = 0.025, 30  # faces nearer than this are set apart; the belt's strips lie many deep, and a row of them gives way one by one
 ARM_FACES = 350  # a curved arm is thinned to about this many faces, from 908
 PAINT = {
     "plate": "hull", "core": "hull_dark", "platform": "hull_panel", "fin": "hull_panel", "arm": "barrel", "arm_box": "stripe",
@@ -39,6 +40,7 @@ LIT_SHARE = 0.42
 PROUD_M = 0.12
 RAIL_M, RAIL_MIN_M = 0.9, 40.0  # a rail's thickness, and the shortest edge that gets one
 RAIL_TURN_DEG = 35.0
+RAIL_SHORT_M = 0.3  # a rail ends this far short of its edge's end, clear of the face there
 # The channel between two plates, on its sloping floor (the core's side): how far up the slope things stand, and how far off its middle line.
 CHANNEL_M = (42.0, 164.0)
 CHANNEL_HALF_M = 49.0
@@ -98,8 +100,10 @@ def _rod(tris: np.ndarray) -> np.ndarray:
 
 @functools.lru_cache(maxsize=1)
 def shells() -> tuple[tuple[str, np.ndarray], ...]:
-    """The model's shells as drawn: the arms thinned, the masts and antennas as plain rods, the rest whole."""
-    return tuple((n, stl_clean.thinned(t, ARM_FACES, keep_under=100) if n == "arm" else _rod(t) if n in THIN else t) for n, t in source.shells())
+    """The model's shells as drawn: the arms thinned, the masts and antennas as plain rods, and faces that lay in one plane set a little
+    apart, or the belt's overlapping strips would flicker."""
+    whole = [(n, stl_clean.thinned(t, ARM_FACES, keep_under=100) if n == "arm" else _rod(t) if n in THIN else t) for n, t in source.shells()]
+    return tuple(zip([n for n, _ in whole], coplanar.separate_pieces([t for _, t in whole], APART_M, rounds=APART_ROUNDS), strict=True))
 
 
 @functools.lru_cache(maxsize=1)
@@ -234,8 +238,8 @@ def fittings() -> tuple[tuple[str, np.ndarray], ...]:
     def at(x: float, along: float, rise: float) -> np.ndarray:
         return low + x * side + along * slope + rise * up
 
-    def block(x: float, along: float, wide: float, long: float, tall: float) -> np.ndarray:
-        return _box(at(x, along, tall / 2.0 - 0.2), np.stack([wide / 2.0 * side, tall / 2.0 * up, long / 2.0 * slope]))
+    def block(x: float, along: float, wide: float, long: float, tall: float, sunk: float) -> np.ndarray:
+        return _box(at(x, along, tall / 2.0 - sunk), np.stack([wide / 2.0 * side, tall / 2.0 * up, long / 2.0 * slope]))
 
     first, last = CHANNEL_M
     inner = PIPE_X_M + COLLAR_M[0]
@@ -244,14 +248,14 @@ def fittings() -> tuple[tuple[str, np.ndarray], ...]:
         own: list[tuple[str, np.ndarray]] = []
         for hand in (-1.0, 1.0):
             own += [("hull_panel", _collar(at(hand * PIPE_X_M, d, PIPE_RISE_M), slope, up)) for d in np.arange(first, 145.0, COLLAR_PITCH_M)]
-            own += [("barrel", block(hand * x, (first + last) / 2.0, 1.0, last - first, 1.4)) for x in CONDUITS_M]
+            own += [("barrel", block(hand * x, (first + last) / 2.0, 1.0, last - first, 1.7, 0.5)) for x in CONDUITS_M]
             for k, d in enumerate(np.arange(first, last, RIB_PITCH_M)):
-                own.append(("rcs", block(hand * (inner + CHANNEL_HALF_M) / 2.0, d, CHANNEL_HALF_M - inner, *RIB_M)))
+                own.append(("rcs", block(hand * (inner + CHANNEL_HALF_M) / 2.0, d, CHANNEL_HALF_M - inner, *RIB_M, 0.2)))
                 draw = [_hash(channel, k, int(hand) + 2, n) for n in range(5)]
                 if draw[0] < BOX_SHARE and d + RIB_PITCH_M < last:
-                    wide, long, tall = 6.0 + 10.0 * draw[1], 4.5 + 4.0 * draw[2], 2.0 + 3.5 * draw[3]
+                    wide, long, tall = 6.0 + 10.0 * draw[1], 4.5 + 4.0 * draw[2], 2.6 + 3.5 * draw[3]
                     x = inner + wide / 2.0 + 1.0 + draw[4] * (CHANNEL_HALF_M - inner - wide - 2.0)
-                    own.append(("stripe" if draw[4] > 0.7 else "hull_panel", block(hand * x, d + RIB_PITCH_M / 2.0, wide, long, tall)))
+                    own.append(("stripe" if draw[4] > 0.7 else "hull_panel", block(hand * x, d + RIB_PITCH_M / 2.0, wide, long, tall, 0.8)))
         turn = 0.5 * np.pi * (channel % 4)
         about = np.array([[np.cos(turn), 0.0, np.sin(turn)], [0.0, 1.0, 0.0], [-np.sin(turn), 0.0, np.cos(turn)]])
         flip = np.array([1.0, 1.0 if channel < 4 else -1.0, 1.0])
@@ -281,7 +285,7 @@ def rails(tris: np.ndarray) -> np.ndarray:
             continue
         up /= np.linalg.norm(up)
         half = RAIL_M / 2.0
-        out.append(_box((v[a] + v[b]) / 2.0, np.stack([half * np.cross(way, up), half * up, length / 2.0 * way])))
+        out.append(_box((v[a] + v[b]) / 2.0, np.stack([half * np.cross(way, up), half * up, (length / 2.0 - RAIL_SHORT_M) * way])))
     return np.concatenate(out) if out else np.empty((0, 4, 3))
 
 
