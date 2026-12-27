@@ -55,7 +55,7 @@ key table are stale.
 | `forward` | vec3 | `[0, 0, -1]` | heading, not zero |
 | `velocity` | vec3 | zero | start velocity |
 | `home` | str | none | the dock the player belongs to (`babylon5`, `none`) |
-| `type` | str | the Starfury | the hull the player flies |
+| `type` | str | the Starfury | the hull the player flies, a capital too |
 | `faction` | str | `earth_alliance` | the player's side |
 | `launch_bay` | str | none | start on that Cobra bay's rack (`cobra_bay_<wing>_<door>`) |
 | `launch` | obj | none | the same as `{wing, door}` |

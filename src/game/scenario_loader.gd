@@ -83,7 +83,7 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 	if not (player_dict.get("home", "") is String):
 		return _failure("%s: player.home must be a dock's id (\"babylon5\") or \"none\"" % source)
 	var player_type: Variant = player_dict.get("type", String(ShipCatalog.PLAYER_TYPE))
-	if not (player_type is String) or not ScenarioValues.is_ship_type(StringName(player_type as String)):
+	if not (player_type is String) or not (ScenarioValues.is_ship_type(StringName(player_type as String)) or ShipCatalog.is_capital(StringName(player_type as String))):
 		return _failure("%s: player.type must be a ship type of the catalogue" % source)
 	var player_faction: Variant = player_dict.get("faction", String(Factions.EARTH_ALLIANCE))
 	if not (player_faction is String) or not Factions.is_known(StringName(player_faction as String)):

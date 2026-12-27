@@ -44,6 +44,9 @@ func read_scenario(path: String, player_ship: StringName, fleet_choice: Dictiona
 		services.start_velocity = player["velocity"]
 		services.player_home = player.get("home", &"")
 		services.player_hull = player.get("type", ShipCatalog.PLAYER_TYPE)
+		if ShipCatalog.is_capital(services.player_hull) and not FlownCapital.is_built(services.player_hull):
+			push_warning("Main: the %s is not generated (scripts/gen_assets.sh, then import); you fly a Starfury" % services.player_hull)
+			services.player_hull = ShipCatalog.PLAYER_TYPE
 		services.player_faction = player.get("faction", Factions.EARTH_ALLIANCE)
 		services.system_id = scenario["system_id"]
 		# Every position the scenario places is in its own system, the World's origin too.
