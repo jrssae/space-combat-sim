@@ -160,6 +160,24 @@
   "still_mps": 2.0,
   "holds": {"ea_mining_transport": {"center": [0.0, -2.24, -112.8], "radius_m": 90.0, "way_in_m": 75.0}}
  },
+ "mass_driver": {
+  "_doc": "The Primus's mass driver (MassDrivers, MassDriverRules). The lamps on its drums run round five times, lamp_turns_s each, and are all lit from all_lit_s; the rock leaves at fires_s, and cycle_s after the lamps began the next shot may. It leaves at muzzle_mps and speeds up by accel_mps2 all the way. It fires at a planet or moon the bow's line meets at least edge_deg inside its rim and within reach_m, off by up to spread_deg. No friend or neutral may be within clear_m of the line over clear_ahead_m. An empty cradle fills from an asteroid field alone: the ship is in one inside the field's box or within field_near_m of it, and a rock takes load_s to come in. A rock is drawn itself up to dot_from_m away, a point of light beyond.",
+  "lamp_turns_s": [1.4, 1.0, 0.7, 0.5, 0.4],
+  "all_lit_s": 3.7,
+  "fires_s": 4.0,
+  "cycle_s": 20.0,
+  "load_s": 15.0,
+  "muzzle_mps": 600.0,
+  "accel_mps2": 3000.0,
+  "reach_m": 30000000.0,
+  "edge_deg": 1.5,
+  "spread_deg": 1.0,
+  "clear_m": 100.0,
+  "clear_ahead_m": 20000.0,
+  "field_near_m": 3000.0,
+  "rock_kg": 190000000.0,
+  "dot_from_m": 45000.0
+ },
  "jump_collapser": {
   "_doc": "The ball of energy the big Shadow hulls fire into an enemy's jump point or gate vortex (JumpCollapser): fired within range_m of the mouth, after charge_s of growing, at speed_mps; the ship needs recharge_s from the moment the ball leaves it before it can fire again; the vortex collapses fuse_s after the hit, and a gate is out of action for gate_out_s. What it destroys is thrown outward at throw_mps. The skin's veins fade over vein_fade_s once the ball is away. ball_radius_m: its bright core.",
   "hulls": ["shadow_battlecrab", "shadow_battlecrab_1500", "shadow_battlecrab_2000"],
