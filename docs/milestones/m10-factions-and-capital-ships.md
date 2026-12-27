@@ -354,7 +354,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T301](m10/T301.md) | G | The stations in the ship line-up | T289 to T292, T298 | Opus | not started |
 | [T302](m10/T302.md) | A | The EA Aegis defense platform | T62 | Opus | not started |
 | [T303](m10/T303.md) | A | The Narn defense platform | T289 | Opus | not started |
-| [T304](m10/T304.md) | D | The Centauri blockade mines | T15 | Opus | not started |
+| [T304](m10/T304.md) | A | The Centauri blockade platform | T302 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
