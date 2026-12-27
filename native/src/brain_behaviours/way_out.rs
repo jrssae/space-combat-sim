@@ -53,11 +53,18 @@ pub struct WayOut {
 }
 
 // A hull's spin at the last look at it.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 struct Seen {
     hull: i64,
     spin: Vector3,
     at_s: f64,
+}
+
+impl Default for Seen {
+    // No hull: any seen is newer.
+    fn default() -> Self {
+        Seen { hull: 0, spin: Vector3::ZERO, at_s: f64::NEG_INFINITY }
+    }
 }
 
 /// A ship as it is now: where, how it lies and how fast it goes.
