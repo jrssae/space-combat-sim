@@ -157,6 +157,15 @@ class CapitalFrameworkTests(unittest.TestCase):
         self.assertEqual(cap.PieceSpec("a", **opens).motion(), {"spin_rad_s": 0.0, "swing": {"open_m": -20.0, "move_s": 4.0}})
         self.assertEqual(cap.PieceSpec("a", **runs).motion(), {"spin_rad_s": 0.1, "runs_open": True})
 
+    def test_a_fixed_piece_stands_beside_the_hull_and_does_not_move(self) -> None:
+        def wrong(*pieces: cap.PieceSpec) -> list[str]:
+            return [p for p in cap.problems(small_spec(pieces=pieces)) if "fixed" in p or "'rock'" in p]
+
+        self.assertEqual(wrong(cap.PieceSpec(), cap.PieceSpec("rock", 512, fixed=True)), [])
+        self.assertTrue(wrong(cap.PieceSpec(), cap.PieceSpec("rock", 512)), "one that is not fixed must move")
+        self.assertTrue(wrong(cap.PieceSpec(), cap.PieceSpec("rock", 512, fixed=True, spin_rad_s=0.1)))
+        self.assertTrue(wrong(cap.PieceSpec(fixed=True)), "the hull is no such piece")
+
     def test_emitters_and_their_meeting_point_go_together_on_the_hull_that_stands_still(self) -> None:
         spec = small_spec()
         offset = np.array([0.0, 1.0, 30.0])

@@ -45,21 +45,21 @@ class ClassBudget:
     band_px: tuple[int, ...] = ()  # the crease band maps it may carry (M10-T68), the same in both sets
 
 
-def texture_mb(atlas_px: Sequence[int], detail_px: int = 0, normal_px: int = 0, band_px: Sequence[int] = (), fine_color_px: Sequence[int] = ()) -> float:
-    """The card memory of one texture set, MB: an atlas of each size in ``atlas_px`` with its four maps, the detail tile, the
+def texture_mb(atlas_px: Sequence[int], detail_px: int = 0, normal_px: int = 0, band_px: Sequence[int] = (), fine_color_px: Sequence[int] = (), more_tiles_px: Sequence[int] = ()) -> float:
+    """The card memory of one texture set, MB: an atlas of each size in ``atlas_px`` with its four maps, the detail tile (and those of ``more_tiles_px``), the
     band maps of ``band_px`` (M10-T68), what a normal map of ``normal_px`` adds over the first atlas's own (or saves, when smaller), and
     what color maps of ``fine_color_px`` in the better compression add."""
-    texels = sum(int(px) ** 2 for px in atlas_px) * ATLAS_BYTES_PER_TEXEL + int(detail_px) ** 2 * DETAIL_BYTES_PER_TEXEL
+    texels = sum(int(px) ** 2 for px in atlas_px) * ATLAS_BYTES_PER_TEXEL + sum(int(px) ** 2 for px in (detail_px, *more_tiles_px)) * DETAIL_BYTES_PER_TEXEL
     texels += sum(int(px) ** 2 for px in band_px) * BAND_BYTES_PER_TEXEL + sum(int(px) ** 2 for px in fine_color_px) * FINE_COLOR_BYTES_PER_TEXEL
     if normal_px:
         texels += (int(normal_px) ** 2 - int(atlas_px[0]) ** 2) * NORMAL_BYTES_PER_TEXEL
     return texels * MIP_CHAIN / MIB
 
 
-def low_set_mb(atlas_px: Sequence[int], detail_px: int = 0, normal_px: int = 0, band_px: Sequence[int] = (), fine_color_px: Sequence[int] = ()) -> float:
+def low_set_mb(atlas_px: Sequence[int], detail_px: int = 0, normal_px: int = 0, band_px: Sequence[int] = (), fine_color_px: Sequence[int] = (), more_tiles_px: Sequence[int] = ()) -> float:
     """The same hull's low set: every atlas map ``LOW_SHRINK`` times smaller, the detail tile and the band maps as they are. The better
     compression of a color map (``fine_color_px``) is the full set's alone."""
-    return texture_mb([int(px) // LOW_SHRINK for px in atlas_px], detail_px, int(normal_px) // LOW_SHRINK, band_px)
+    return texture_mb([int(px) // LOW_SHRINK for px in atlas_px], detail_px, int(normal_px) // LOW_SHRINK, band_px, (), more_tiles_px)
 
 
 def _budget(name: str, triangles: int, atlas_px: int, atlases: int, normal_px: int = 0, band_px: tuple[int, ...] = ()) -> ClassBudget:
