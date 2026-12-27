@@ -28,7 +28,8 @@ tests/integration/test_civilian_flight.gd, test_civilian_ships.gd, test_turret_b
 - **The flight (`civilian.rs`, in the AI job).** The retreat keeps M3's rule for every other ship and for a civilian with
   nobody to run to (bit for bit). A civilian that sees a hostile in range runs to the nearest ship of its own faction among
   its contacts, of any kind: to a warship's far side from the nearest threat (a standoff of three radii of the larger hull,
-  at least 150 m, slowing over 10 s and matching the warship there), or to a freighter (swinging off the threat's side; once
+  at least 150 m, slowing over 10 s and matching the warship there; behind a capital three of its own radii beyond the circle the
+  capital's ends turn in), or to a freighter (swinging off the threat's side; once
   together, on away); with its people's other fleeing civilians it closes up (a pull toward their centre beyond a group's
   gap, half the run's speed at most). Panic (Q25): before its pass the job marks, from every brain's last think, which
   civilian rows are fleeing (retreat or evade) and which are alarmed (fleeing a threat they see, or dodging fire); a
@@ -52,7 +53,9 @@ tests/integration/test_civilian_flight.gd, test_civilian_ships.gd, test_turret_b
   (4) Babylon 5 was no shelter (its rows are big hulls, not ships). A station of the civilian's own people, or a neutral
   port, within `STATION_SIGHT_M` (20 km) of its skin is now a shelter beside its warships and freighters, nearest by skin
   (Babylon 5 is a neutral port, the maintainer's decision of 2026-11-16: it shelters every civilian, Earth Alliance, Narn,
-  Centauri or Brakiri, its own people's ships and stations staying shelters too; `Station` marks both its surfaces with
+  Centauri or Brakiri, its own people's armed warships and stations staying shelters too, a capital within the same 20 km of its skin.
+  Only a station's hull and its turning sections count as a station (`civilian::of_station`): a liner, or a capital with no gun left,
+  is company as a freighter is, beside which it flees on, and a wreck or a disabled hull is nothing to it; `Station` marks both its surfaces with
   `ScsSimCore.set_surface_owner`, which sets `Surface.port` and `Surface.named_by`, the drum going by the station's name in
   the `ai` readout's `goal`): the civilian
   runs (round the hull, `detour`) to a point `STATION_STANDOFF_M` (1.5 km) off the skin on the far side from the threat,

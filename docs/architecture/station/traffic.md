@@ -176,7 +176,8 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
     leaving, the gate's traffic control flies it from 10 km out and through. While the control
     holds it (an arrival has the gate and it can still stop) it holds short: stopped on the axis, or where it is off it
     (M10-T116); one the vortex did not take is let go 1.5 km past it. A pair comes out of the gate one at a time (3 km apart) and
-    leaves 8 km apart, and no liner comes out while another flies out toward the gate (the two ways share its axis).
+    leaves 8 km apart, and no liner comes out while another flies out toward the gate (the two ways share its axis). A lost liner's
+    wreck stays until the player is 20 km off (`FleetRelease.drop_far_hulks`); the next liner takes the other spot.
   - **The shuttles** are the hangar's own two (`CapitalHangar`, its `auto` off: `launch`, `recall`). Let go ahead of the bay
     a craft gets a `civilian` pilot (`AiPilotDriver.brain`) and joins the docking bay's queue as any docking ship
     (`StationTraffic.adopt_docking`: a waiting point, the lane in its turn, fighters first). Behind the shut inner doors it is
