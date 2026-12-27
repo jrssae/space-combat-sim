@@ -20,6 +20,7 @@ from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import low_set_mb, over_budget, texture_mb
 from tools.procgen.core.context import BuildContext
 from tools.procgen.core.geometry import Material, Mesh
+from tools.procgen.parts import minbari_sharlin_source as source
 from tools.procgen.parts.minbari_sharlin_door import DESIGNS
 from tools.procgen.styles.minbari_sharlin import HIGHLIGHT
 from tools.procgen.tests import bay_interiors
@@ -41,6 +42,25 @@ TIP_M = 3.0  # how near the far mesh comes to the hull's farthest points
 def soup(tris: np.ndarray) -> Mesh:
     """Triangles as a mesh the scans read."""
     return Mesh(tris.reshape(-1, 3), np.arange(3 * len(tris)).reshape(-1, 3), np.zeros(len(tris), dtype=int), (Material("gray", (0.5, 0.5, 0.5)),))
+
+
+def _between_lobes(z: float, share: float) -> float:
+    """The height ``share`` of the way down from the upper lobe (0) past the middle one (1) to the lower one (2) at ``z``."""
+    lobes = json.loads((source.DATA / "lobes.json").read_text(encoding="utf-8"))["lobes"]
+    heights = [float(np.interp(z, *np.array(lobes[name], dtype=float)[:, (0, 2)].T)) for name in ("upper", "middle", "lower")]
+    return float(np.interp(share, (0.0, 1.0, 2.0), heights))
+
+
+def _crossings(triangles: np.ndarray, y: float, z: float) -> np.ndarray:
+    """Where a line straight across the ship at ``(y, z)`` meets ``triangles``."""
+    a, b, c = triangles[:, 0], triangles[:, 1], triangles[:, 2]
+    area = (b[:, 1] - a[:, 1]) * (c[:, 2] - a[:, 2]) - (c[:, 1] - a[:, 1]) * (b[:, 2] - a[:, 2])
+    flat = np.abs(area) < 1e-6
+    area = np.where(flat, 1.0, area)
+    u = ((y - a[:, 1]) * (c[:, 2] - a[:, 2]) - (c[:, 1] - a[:, 1]) * (z - a[:, 2])) / area
+    v = ((b[:, 1] - a[:, 1]) * (z - a[:, 2]) - (y - a[:, 1]) * (b[:, 2] - a[:, 2])) / area
+    met = ~flat & (u >= 0.0) & (v >= 0.0) & (u + v <= 1.0)
+    return (a[:, 0] + u * (b[:, 0] - a[:, 0]) + v * (c[:, 0] - a[:, 0]))[met]
 
 
 class SharlinBuildTests(unittest.TestCase):
@@ -241,6 +261,15 @@ class SharlinBuildTests(unittest.TestCase):
         self.assertLess(len(drawn), 4000)
         spread = np.abs(np.ptp(drawn.reshape(-1, 3), axis=0) - (SPAN_M, HEIGHT_M, LENGTH_M))
         self.assertLess(float(spread.max()), 40.0, "the blades' tips and the lobes' sides are in it")
+
+    def test_the_wireframe_is_not_hollow(self) -> None:
+        drawn = glb_triangles(self.dir / self.manifest["mesh"]["wire"]["file"]) + np.array(self.manifest["centroid_offset"])
+        # Straight across the ship from its side, in the gaps above and below the middle lobe: a wall on either side is met.
+        for z in (500.0, 650.0, 800.0, 900.0):
+            for share in (0.5, 1.5):
+                y = _between_lobes(z, share)
+                met = _crossings(drawn, y, z)
+                self.assertTrue((met > 0.0).any() and (met < 0.0).any(), f"nothing drawn at y {y:.0f}, z {z:.0f}")
 
     def test_the_files_the_game_draws_do_not_flicker(self) -> None:
         near = [(k, soup(glb_triangles(self.dir / self.mesh[k]))) for k in ("file", "interior_file")]

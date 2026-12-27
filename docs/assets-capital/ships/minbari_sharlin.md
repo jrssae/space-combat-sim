@@ -149,8 +149,8 @@ Asimov asks for a back; theirs are made as before.
 
 ### Wireframe
 
-The skin's ribs, rings and teeth are a solid patch of lines at the HUD's size. The wire mesh (3 396 triangles) draws the big shapes alone: the
-lobes as smooth tubes along their measured curves, the blades and vanes as flat ribbons between their edges, a fin, a pod, the dish, the bay's rim and
+The skin's ribs, rings and teeth are a solid patch of lines at the HUD's size. The wire mesh (3 610 triangles) draws the big shapes alone: the
+lobes as smooth tubes along their measured curves, the walls and the deck between them as one body with seven ribs, the blades and vanes as flat ribbons between their edges, a fin, a pod, the dish, the bay's rim and
 the rods each as the closed shape round it.
 
 ### Light and paint
