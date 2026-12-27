@@ -21,6 +21,7 @@ const SHELLS: Dictionary[String, String] = {
 	"res://native/src/blast_batch.rs": "the ScsBlastBatch class",
 	"res://native/src/bolt_sync.rs": "the ScsBoltSync class",
 	"res://native/src/cannons.rs": "the ScsCannons class",
+	"res://native/src/capital_far_rows.rs": "the far rounds' part of the ScsCapitalGuns class",
 	"res://native/src/capital_gun_rows.rs": "the ScsCapitalGuns class",
 	"res://native/src/capital_gun_uneven_rows.rs": "the uneven fire's and the turns' part of the ScsCapitalGuns class",
 	"res://native/src/capital_tube_rows.rs": "the launchers' tubes' and magazines' part of the ScsCapitalGuns class",
