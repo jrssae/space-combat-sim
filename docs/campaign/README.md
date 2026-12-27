@@ -135,23 +135,13 @@ of December 2026: the nebula is smooth blobs, hulls go flat on their dark side, 
 
 ## Models still missing
 
-M10 builds every hull in its table. These are not in it. **(proposed)** The mission that needs a model builds it, so that M10's list
-does not grow.
+M10 builds every hull with a model at hand: also the Varn exile ship (M10-T293), Earthforce One (T294), the Skydancer (T295), the Primus with a
+mass driver (T296), and the mining colony (T292). These have none; the mission that needs one builds it (proposed).
 
-| Model | For | Source |
-|---|---|---|
-| Varn exile ship | Season 1, mission 9: the enemy | `references/Varn_exile_RuHarus_Full.STL` |
-| Earthforce One | Season 1, mission 10: seen from far away in the broadcast | `references/EA_Earth_force_one.stl` |
-| Skydancer survey shuttle | Season 1, mission 6: the crippled ship | `references/EA_Sky_dancer_shuttle.stl` |
-| A Centauri liner | Season 1, mission 8 | none yet; the Brezebel transport can stand in (proposed) |
-| The mining colony, a station | Season 1, mission 7 | none yet |
-| Whoever took the patrol | Season 2, mission 5 | none yet |
-| The Primus with a mass driver | Season 2, mission 11 | `references/Centauri_Primus_w_mass_driver.stl` (M10-T27 builds the plain ship) |
-
-The first three files are by Badhaircut55, CC BY-NC-SA, says the maintainer (2026-12-25): the Varn exile ship is
-[thing:4359903](https://www.thingiverse.com/thing:4359903), Earthforce One [thing:4341517](https://www.thingiverse.com/thing:4341517) and
-the Skydancer [thing:4381122](https://www.thingiverse.com/thing:4381122). Each gets its row in `docs/third-party.md` when its file
-enters `assets/source/`.
+| Model | For |
+|---|---|
+| A Centauri liner | Season 1, mission 8; the Brezebel transport can stand in (proposed) |
+| Whoever took the patrol | Season 2, mission 5 |
 
 ## Ways considered
 

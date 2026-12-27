@@ -102,5 +102,4 @@ to take what is on the planet. The player defends **the station, the Hyperion an
 
 ## What season 1 builds besides missions
 
-Each in the milestone of the mission that first needs it: towing, the mining colony, the planet's fire, and the Skydancer,
-Varn exile and Earthforce One models.
+Each in the milestone of the mission that first needs it: towing and the planet's fire. The models come from M10.
