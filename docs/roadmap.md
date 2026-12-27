@@ -83,7 +83,7 @@ Described in [free flight](campaign/free-flight.md).
 |---|---|---|---|
 | M29 System generator | not started | a whole star system from a seed: planets, moons, rings, asteroid fields (in place of M4's `AsteroidField`), comets, a sky per system, wrecks and special places; a simple version of every system on the map | M12, M21 |
 | M30 Career and star map | not started | the campaign's pilot in free flight, unlocks by discovery and rank, the star map with allegiances by date, what a lost trip costs, the sandbox | M13, M29 |
-| M31 Earth base | not started | the EA asteroid base (M10-T292) with its minefield (M10's Q20), a place to launch from | M10's framework, M7's compound collision |
+| M31 Earth base | not started | the asteroid base (M10-T292) with its minefield (M10's Q20), a place to launch from | M10's framework, M7's compound collision |
 | M32 Living space | not started | maydays, the repair ship, random encounters, raiders and patrols that react, standing with each faction, wing and fleet AI (M13.5-T04, T05) | M23's towing, M30 |
 | M33 Deep hyperspace | not started | creatures, finding the way back, the player's own jump points, wrecks with navigation data | M22, M30, M10-T180 |
 | M34 Star system: Earth | not started | the first home system made by hand | M29 |
@@ -101,8 +101,8 @@ Described in [season 2](campaign/season-2.md).
 | M39 Mission: First Courier | not started | mission 4: the first Ranger | M13, M10-T58 |
 | M40 Mission: Overdue | not started | mission 5: a missing patrol; builds whoever took it | M13 |
 | M41 Mission: Through the Lines | not started | mission 6: bring a Ranger out through a battle | M10's Narn and Centauri fleets |
-| M42 Mission: The blockade | not started | mission 7: hold your fire; one Narn station (M10-T289) | M10's Centauri fleet |
-| M43 Mission: The inspection | not started | mission 8: find the cargo; the Centauri station (M10-T291) | M17's scan |
+| M42 Mission: The blockade | not started | mission 7: hold your fire; a Narn station (M10-T289) | M10's Centauri fleet |
+| M43 Mission: The inspection | not started | mission 8: find the cargo; a Centauri station (M10-T291) | M17's scan |
 | M44 Mission: On the Record | not started | mission 9: the fight as the news shows it | M14's broadcast |
 | M45 Mission: The outpost falls | not started | mission 10: evacuate in an unarmed shuttle; a Narn station (M10-T290) | M10's Shadow fleet |
 | M46 Mission: The mass drivers | not started | mission 11: bring back proof from Narn, chased; builds the Primus with a mass driver | M22, M35, M10-T27 |
