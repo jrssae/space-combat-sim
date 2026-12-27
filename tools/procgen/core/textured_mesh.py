@@ -91,7 +91,7 @@ class PackedParts:
 
 
 def pack_parts(parts: Sequence[TexturedPart], atlas_px: int, texel_m: float, gutter_px: int = GUTTER_PX,
-               standard: StandardPaint | None = None) -> PackedParts:
+               standard: StandardPaint | None = None, fill_rows: bool = False) -> PackedParts:
     """The parts merged and their charts packed. With ``standard`` the copies of that piece take its UVs and the other charts pack
     below its rows; without it every part has charts of its own."""
     used = [p for p in parts if p.mesh.face_count > 0]
@@ -104,7 +104,7 @@ def pack_parts(parts: Sequence[TexturedPart], atlas_px: int, texel_m: float, gut
     face_own = ~np.isin(face_part, copies)
     if copies:
         charts = [c for c in charts if face_own[c.faces[0]]]
-    packed = pack(charts, texel_m, atlas_px, gutter_px, standard.rows if standard is not None else 0)
+    packed = pack(charts, texel_m, atlas_px, gutter_px, standard.rows if standard is not None else 0, fill_rows)
     vertex_zone = np.concatenate([np.full(len(p.mesh.vertices), p.zone, dtype=np.int64) for p in used])
     face_uv01 = packed.face_uv01(merged.face_count)
     for k in copies:
@@ -357,7 +357,7 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
                         livery_scheme: Scheme = STARFURY, whole_interior: bool = False, standard: StandardPaint | None = None,
                         open_volume: Callable[[np.ndarray], np.ndarray] | None = None, solid: Callable[[np.ndarray], np.ndarray] | None = None,
                         livery_stripe: Sequence[float] | None = None,
-                        streamed: bool = True, backs: bool = False) -> tuple[list[Path], dict[str, Any]]:
+                        streamed: bool = True, backs: bool = False, fill_rows: bool = False) -> tuple[list[Path], dict[str, Any]]:
     """Write the textured mesh of ``parts`` into ``out_dir`` and return its files and the manifest's ``mesh`` section. With
     ``paintable`` material names the hull takes wing liveries (M4-T30b): the vertices carry their parts' zones, the albedo's alpha
     says where paint may go, and the digit atlas and the ``livery`` section (``livery_scheme``'s table) are written too. With ``fine_mesh`` the parts are a
@@ -383,7 +383,7 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
     out_dir = Path(out_dir)
     if standard is not None and (standard.atlas_px != atlas_px or occlusion or normal_scale != 1 or paintable or style.extra.get("crease_band_m")):
         raise ValueError(f"{asset_id}: a standard piece's paint fits a plain hull's maps on an atlas of its own size only")
-    packed = pack_parts(parts, atlas_px, texel_m, standard=standard)
+    packed = pack_parts(parts, atlas_px, texel_m, standard=standard, fill_rows=fill_rows)
     mesh = packed.mesh
     bands = band_edges(mesh, packed.face_part, style)
     own = slice(None) if packed.face_own.all() else packed.face_own

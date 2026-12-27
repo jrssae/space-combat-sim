@@ -35,8 +35,8 @@ scripts/look_sheet.sh, look_sheet.gd  the look sheet: every shot and the compose
   `concatenate` (chart ids are offset, so a mirrored part gets charts of its own). Every other face (the hand-built lofts of the fuselage,
   struts and claws) is unwrapped by `uv_atlas.auto_charts`: regions grown over shared edges while a face stays within 40 degrees of the
   region's seed, each projected onto its mean plane. The packer sorts the charts by height onto shelves at the asked texel size with a
-  two-texel gutter and grows the texel by 4 % a round until everything fits; the Starfury's 2 048 px atlas lands at 1.8 cm a texel
-  (578 m² of hull, 1 705 charts, 76 % filled).
+  two-texel gutter and grows the texel by 4 % a round until everything fits; with `fill_rows` (the Starfury) a chart takes the first shelf with room.
+  The Starfury's 2 048 px atlas lands at 2.0 cm a texel (2 007 charts).
 - **The buffers.** `raster.rasterize` draws every triangle in texture space with 0.6 texel of conservative padding (a sliver still marks
   the texels it touches; a triangle smaller than a texel marks the one under its centroid) and interpolates the world position and the
   part's smooth vertex normal, keeping the part, material and chart ids and the distance to the nearest sharp edge (creases over 35

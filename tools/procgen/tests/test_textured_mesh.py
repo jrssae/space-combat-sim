@@ -403,7 +403,7 @@ class StarfuryAtlasTests(unittest.TestCase):
         from tools.procgen.core.textured_mesh import pack_parts
 
         parts = starfury.textured_parts(starfury.DEFAULT_SPEC, BuildContext(Path(tempfile.gettempdir())))
-        cls.packed = pack_parts(parts, starfury.ATLAS_PX, starfury.TEXEL_M)
+        cls.packed = pack_parts(parts, starfury.ATLAS_PX, starfury.TEXEL_M, fill_rows=True)
         mesh = cls.packed.mesh
         cls.buffers = rasterize(starfury.ATLAS_PX, cls.packed.face_uv01, mesh.vertices[mesh.faces], mesh.vertex_normals()[mesh.faces],
                                 cls.packed.face_part, mesh.face_material, cls.packed.face_chart, sharp_edges(mesh))

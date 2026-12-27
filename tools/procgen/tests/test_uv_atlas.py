@@ -87,6 +87,19 @@ class PackTests(unittest.TestCase):
         self.assertEqual(int(buffers.overlaps), 0)
         self.assertTrue(buffers.mask.any())
 
+    def test_filled_rows_take_a_finer_texel_and_still_never_overlap(self) -> None:
+        # Long strips leave the ends of their rows free; the small boxes fit there.
+        parts = [g.box((2.0, 0.2 + 0.01 * k, 0.3), GREY).translated((0.0, float(k), 0.0)) for k in range(8)]
+        parts += [g.box((0.12, 0.1, 0.11), DARK).translated((3.0, float(k), 0.0)) for k in range(24)]
+        mesh = g.Mesh.concatenate(parts)
+        charts = charts_of(mesh)
+        plain, filled = (pack(charts, texel_m=0.004, atlas_px=512, gutter_px=2, fill_rows=fill) for fill in (False, True))
+        self.assertLess(filled.texel_m, plain.texel_m)
+        buffers = rasterize(512, filled.face_uv01(mesh.face_count), mesh.vertices[mesh.faces], mesh.vertex_normals()[mesh.faces],
+                            np.zeros(mesh.face_count, dtype=np.int64), mesh.face_material, filled.face_chart(mesh.face_count),
+                            np.zeros((mesh.face_count, 3), dtype=bool))
+        self.assertEqual(int(buffers.overlaps), 0)
+
     def test_texel_density_is_the_same_on_every_part_within_twenty_percent(self) -> None:
         parts = [g.lathe([(0.0, 0.3), (1.5, 0.3)], 12, GREY), g.box((0.4, 0.4, 0.4), DARK).translated((2.0, 0.0, 0.0))]
         mesh = g.Mesh.concatenate(parts)
