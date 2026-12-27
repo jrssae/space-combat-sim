@@ -284,11 +284,12 @@
    "kind": "bolt_medium",
    "faction": "centauri",
    "role": "ac",
-   "damage": 8.5,
+   "damage": 8.8,
    "cycle_s": 0.9,
    "barrels": 2,
    "speed_mps": 1800,
-   "range_m": 4000
+   "range_m": 4000,
+   "toughness": 10
   },
   "centauri_light_particle": {
    "kind": "bolt_light",
@@ -849,7 +850,7 @@
   "centauri_primus": {
    "task": "T27",
    "class": "capital",
-   "hull": 42000,
+   "hull": 44000,
    "jump": "own",
    "fights_bow_on": true,
    "weapons": {
