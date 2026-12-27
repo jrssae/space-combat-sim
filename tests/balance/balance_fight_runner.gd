@@ -6,7 +6,7 @@ extends Node
 ##   table=<file>[,<file>...]  flies nothing: judges the results in those files against the bars and writes `out` as CSV
 ##
 ## A side is out when none of its warships fights on (destroyed, disabled, away, or giving up); a side of fighters alone when all are
-## lost, or half of them and it was not told to press. The fight then goes on until those giving up are lost or away, `CHASE_S` at most.
+## lost, or half of them and it was not told to press. A side whose warship has no guns can be judged by its fighters too (`wings_decide`). The fight then goes on until those giving up are lost or away, `CHASE_S` at most.
 
 const EMPTY_PATH: String = "res://tests/fixtures/scenarios/capital_duel.json"
 ## Open space: this far from Babylon 5, m. A fight beside it starts the player `ASIDE_M` off.
@@ -104,6 +104,8 @@ func _fly(seed_value: int) -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	_press()
+	if _post_type() != &"":
+		_send_at_post()
 	_pace(int(row.get("speed", BalanceFights.SPEED)))
 	t0 = SimClock.now()
 	if station != null:
@@ -123,8 +125,8 @@ func _fly(seed_value: int) -> void:
 	await _close()
 
 
-# debug=1: what each side's first fighter does, where each warship stands (in the station's axes beside one), and what the station has
-# left, to the log.
+# debug=1: what each side's first fighter does and what hull its others have left, where each warship stands (in the station's axes
+# beside one), its guns' targets and shots, and what the station has left, to the log.
 func _debug() -> void:
 	for cap: Dictionary in caps:
 		var ship: CapitalShip = cap["ship"] if is_instance_valid(cap["ship"]) else null
@@ -133,11 +135,23 @@ func _debug() -> void:
 			print("%.0f s %s at %s, bow %s, hull %.2f, %s" % [_now(), cap["type"], at.round(), (-ship.global_basis.z).snappedf(0.01),
 					ship.damageable.hull.fraction(), ship.linear_velocity - main.world.rest_velocity()])
 			print("  its captain: %s; its helm: %s" % [CapitalBrains.of(main.world).brain_state(ship), ship.helm_state()])
+			_debug_guns(ship)
 	if station != null:
 		print("%.0f s station: %s; %s; grid %s" % [_now(), station.hull.hp, station.sections.describe(), station.grid.readouts()])
 	for i: int in 2:
 		for c: Combatant in _fighters(i).slice(0, 1):
 			print("%.0f s %s at %s, %s m/s, nose %s: %s" % [_now(), c.display_name, _from_foe(c), c.ship.linear_velocity - main.world.rest_velocity(), -c.ship.global_basis.z, " | ".join(DebugConsole.registry.execute_tokens(["ai", c.display_name]).lines)])
+
+
+func _debug_guns(ship: CapitalShip) -> void:
+	var guns: CapitalGuns = CapitalGuns.of(main.world)
+	for index: int in guns.mounts_of(ship):
+		var s: Dictionary = guns.state(index)
+		var target: Object = instance_from_id(int(s["target"])) if int(s["target"]) != 0 else null
+		var hull: Damageable = Damageable.of(target as Node3D) if target is Node3D else null
+		print("  gun %s: shots %s, works %s, target hull %s" % [s["mount"].get("name", index), s["shots"], s["works"], "none" if hull == null else str(hull.hull.fraction())])
+	print("  free sides %s, all guns' rounds %s, foes' hulls %s" % [ship.mooring.free_sides() if ship.mooring != null else [], guns.readouts(),
+			_fighters(1).map(func(c: Combatant) -> float: return snappedf(c.damageable.hull.fraction(), 0.01))])
 
 
 func _from_foe(c: Combatant) -> Vector3:
@@ -278,6 +292,16 @@ func _press() -> void:
 					wing.press = true
 
 
+# Fighters that escort a carrier hold their post beside it. Against a moored station they are sent at it, as a raid is.
+func _send_at_post() -> void:
+	var post: CapitalShip = caps[0]["ship"]
+	for c: Combatant in _fighters(1):
+		var pilot: AiPilot = WingBriefing.pilot_of(c)
+		if pilot != null:
+			pilot.context.guard_name = ""
+			pilot.context.objective_name = post.targetable.display_name
+
+
 # --- what happens --------------------------------------------------------------------------------------------------------
 
 
@@ -369,7 +393,7 @@ func _stands(side: int) -> bool:
 	if side == 0 and _is_at_station():
 		return not station.damage.is_disabled and not station.damage.is_destroyed
 	var own: Array[Dictionary] = caps.filter(func(d: Dictionary) -> bool: return d["side"] == side)
-	if not own.is_empty():
+	if not own.is_empty() and not bool((row.get(SIDES[side], {}) as Dictionary).get("wings_decide", false)):
 		return own.filter(_fights).size() > 0
 	var left: int = _fighters(side).size()
 	var all: int = small[SIDES[side]]["at_start"]
