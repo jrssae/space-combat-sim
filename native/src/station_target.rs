@@ -7,7 +7,7 @@
 use godot::builtin::Vector3;
 
 use crate::rows::Rows;
-use crate::surface::{into_body, nearest, sweep};
+use crate::surface::{into_body, nearest, nearest_skin, sweep};
 use crate::turret_kernels::{AimPoint, Memory};
 use crate::v3::{add, dist_sq, distance, dot, length, normalized, scale, sub, xform};
 
@@ -43,9 +43,10 @@ pub fn sent_at(rows: &Rows, j: usize, order: i64, aim: Option<Vector3>) -> bool 
     order != 0 && order == rows.body_ids[j] && aim.is_some() && is_station(rows, j)
 }
 
-/// The point of row `j`'s skin nearest World point `from`, in its frame, and how far off it is; none without a surface.
+/// The point of row `j`'s skin nearest World point `from`, in its frame, and how far off it is; none without a surface. It lies on
+/// the hull itself: the corner of the box round a slanted piece can stand so far off it that every shot at it goes by.
 pub fn skin(rows: &Rows, j: usize, from: Vector3) -> Option<(Vector3, f64)> {
-    let (d, q, _) = nearest(rows.surface(j)?, into_body(&rows.bases[j], rows.positions[j], from))?;
+    let (d, q) = nearest_skin(rows.surface(j)?, into_body(&rows.bases[j], rows.positions[j], from))?;
     Some((Vector3::new(q[0] as f32, q[1] as f32, q[2] as f32), d))
 }
 

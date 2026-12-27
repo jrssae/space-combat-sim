@@ -130,3 +130,18 @@ fn a_vital_part_whose_middle_lies_off_the_hull_is_attacked_at_the_end_nearest_it
     let at = aim(&rows, 0, v(1000.0, 0.0, -6000.0), SHIP, None, false, &[]).expect("a point on it");
     assert!((at.y - 50.0).abs() < 0.5 && at.z > 1699.0, "{at:?}");
 }
+
+#[test]
+fn it_aims_at_the_hull_itself_and_not_at_the_box_round_it() {
+    let mut rows = rows();
+    let mut surface = rows.surface(0).expect("it has a hull").clone();
+    // The deck is a wedge: its box keeps its corners, its hull runs to a point ahead (-z).
+    let wedge = [-100.0, -50.0, 2000.0, 100.0, -50.0, 2000.0, 0.0, -50.0, -2000.0, -100.0, 50.0, 2000.0, 100.0, 50.0, 2000.0, 0.0, 50.0, -2000.0];
+    let flat: Vec<f64> = [0.0, 6.0].into_iter().chain(wedge).collect();
+    crate::surface::add_hulls(&mut surface, &flat);
+    rows.surfaces = Some(Arc::new(HashMap::from([(STATION, Arc::new(surface))])));
+    // Off the corner the box has and the hull has not, and above it.
+    let at = aim(&rows, 0, v(1000.0 + 600.0, 1050.0, -1900.0), SHIP, None, false, &[]).expect("the skin");
+    assert!((at.y - 50.0).abs() < 0.1, "on the deck: {at:?}");
+    assert!(f64::from(at.x) <= (f64::from(at.z) + 2000.0) / 40.0 + 0.1, "within the wedge: {at:?}");
+}

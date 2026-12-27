@@ -82,7 +82,8 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   after any warship whose fire hit the ship lately (`CapitalJob.struck_by`, the turrets' 30 s memory). The attacker fights a
   point on it, never its middle: the outer end of its vital part, Babylon 5's command section at the bow (`station_target::vital`, the bridge's box in
   `StationDamage.bridge_box`). It comes round to within 3 degrees of straight out from it before it stops (`station_target::front`), and stays there up to 6.
-  A station without such a part is fought at the skin nearest the ship (kept until another is 300 m nearer), and once the grid has **hit** it
+  A station without such a part is fought at the skin nearest the ship (a point of its hull itself, not of the boxes round its pieces;
+  kept until another is 300 m nearer), and once the grid has **hit** it
   the nearest grid gun that holds it as its target and shows past the station's own hull, until that gun is knocked out or
   hidden. The point is the ship's `aim`: course, range, attitude, bow, screen and clear lanes all read it through `place`, and
   every weapon (turrets, guns ahead, launchers, beams, the far tier) fires at it. Turrets take a station only on their
