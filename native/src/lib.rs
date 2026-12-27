@@ -152,6 +152,9 @@ mod blast_rows;
 mod beam_kernels;
 mod beam_rows;
 
+// Batches of hits landed on the damage store, and the answer GDScript reads of one: beams, far fire, blasts.
+mod landing_batch;
+
 // M10-T14: the capital turrets and missile launchers, an engine-free kernel and its rows for GDScript.
 // M10-T85: far capitals fire as seeded rolls on the tier rows, stepped by the capital guns' shell.
 mod capital_far_fire;

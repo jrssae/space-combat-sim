@@ -353,7 +353,7 @@ for it (T16). Its guns and launchers fire there as seeded rolls, its beams by th
   volumes and name a section.
 - **Landing.** Far hits land on the damage store in one batch (`ScsCapitalGuns.land_far`, T75's `landing::land`, the point in the
   body's frame from its row), with one `HitSummary` (cause `bolt`) a damaged ship a tick, the turrets' attacker memory and the
-  disguise given away by a hit; `FarCapitalFire` (GDScript) takes the batches as `CapitalBeams` does, and a far shooter's shot at
+  disguise given away by a hit; `BatchLanding` (GDScript) takes the batches as the beams', and a far shooter's shot at
   the player or its broadcast faction's side reveals it (`Transponder.note_shot_at`). Near guns take far rows as targets too
   (`GunWorld.tier_targets`).
 - **Readouts.** `ScsCapitalGuns.far_readouts`, `far_us`, `far_land_us`, `set_far_log`/`far_log`; provider `capital_guns` (`far_*`).

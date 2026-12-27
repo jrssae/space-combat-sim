@@ -450,7 +450,7 @@ func reset_stats() -> void:
 	missiles_launched = 0
 	pulses = 0
 	downed = PackedInt64Array([0, 0, 0, 0])
-	far.reset_stats()
+	far.landing.reset_stats()
 	racks.launched = 0
 
 

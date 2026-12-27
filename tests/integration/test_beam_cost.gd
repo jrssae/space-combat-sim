@@ -40,11 +40,11 @@ func test_thirty_two_sustained_beams_land_and_report_their_cost() -> void:
 	var step: Array[float] = []
 	var per_hit: Array[float] = []
 	var lines: Array[int] = []
-	var hits_before: int = beams.hits
+	var hits_before: int = beams.landing.hits
 	for t: int in TICKS:
 		await get_tree().physics_frame
-		var landed: int = beams.hits - hits_before
-		hits_before = beams.hits
+		var landed: int = beams.landing.hits - hits_before
+		hits_before = beams.landing.hits
 		lines.append(beams.lines_last)
 		if landed >= 28:
 			land.append(float(beams.land_us))

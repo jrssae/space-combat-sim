@@ -6,9 +6,7 @@ extends Node
 ## Each tick, after the core's sync, the rows step every emitter (charge, fire, cool; targets by what the ship perceives) and
 ## land their hits in one native batch on the damage store (M10-T75, Q70, Q94: cause `beam`, a capital's on the section its
 ## surface volume names, the station by section and grid mount, friend or foe stopping the line, damage only where a bolt of
-## its side could hurt; a hit on its own side's friend reveals a disguised shooter). This takes the batch's writes onto the
-## damage copies, raises its events (sections, parts, hulks, blasts, kills) once each and hands each damaged ship one summary
-## a tick (`Damageable.hits_landed`); a hit that raises an event ends a batch, so it is answered before the next lands. The
+## its side could hurt; a hit on its own side's friend reveals a disguised shooter), which `BatchLanding` answers. The
 ## lines go to `BeamDraw`. A child of `World`, after the flight and before the hit resolver.
 ##
 ## Console: provider `beams` and command `beam` (`BeamConsole`).
@@ -23,16 +21,14 @@ const PHASE_COOLING: int = 3
 ## The barrel of a folding turret cannot point nearer to straight off the hull than this, deg.
 const OVERHEAD_DEG: float = 20.0
 
-## Readouts (wall clock, never gameplay): the native step's cost (and its kernel's alone), the landing's (the batches' own
-## `land_native_us` within it), the batches a tick, the hits GDScript had to land itself, and the hits since `reset_stats`.
+## Readouts (wall clock, never gameplay): the native step's cost (and its kernel's alone), and the landing's (the batches' own
+## `land_native_us` within it).
 var step_us: float = 0.0
 var kernel_us: float = 0.0
 var land_us: int = 0
 var land_native_us: float = 0.0
-var batches_last: int = 0
-var deferred: int = 0
-var hits: int = 0
-var damage_landed: float = 0.0
+## Lands the step's hits; its readouts count them.
+var landing := BatchLanding.new(HitInfo.CAUSE_BEAM, BatchLanding.Shooter.FOUND_OUT)
 ## Beams drawn on the last tick (sustained ones on, pulses fired).
 var lines_last: int = 0
 ## When each ship's beams come on and go off.
@@ -359,10 +355,8 @@ func hit_log() -> Array:
 
 
 func reset_stats() -> void:
-	hits = 0
-	damage_landed = 0.0
+	landing.reset_stats()
 	land_us = 0
-	deferred = 0
 
 
 func _physics_process(delta: float) -> void:
@@ -387,8 +381,9 @@ func _physics_process(delta: float) -> void:
 	kernel_us = float(_rows.kernel_us())
 	var started: int = Time.get_ticks_usec()  # readout only
 	_landing = true
-	_land(out)
+	landing.land((out[0] as PackedInt32Array).size(), _rows.land, _info.bind(out))
 	_landing = false
+	land_native_us = float(_rows.land_us())
 	_draw(out, delta)
 	land_us = Time.get_ticks_usec() - started
 
@@ -404,95 +399,18 @@ func _aim_main_gun(ship: CapitalShip, delta: float) -> void:
 			_rows.keep_beam(k, not _main_guns[ship].worth_it(int(now["target"])))
 
 
-# The step's hits, in its order, in native batches on the damage store: each batch's writes onto the copies, its events with
-# their signals, its summaries, a kill's `destroyed`, the disguises it gave away, and a hit it left to land here.
-func _land(out: Array) -> void:
-	var count: int = (out[0] as PackedInt32Array).size()
-	batches_last = 0
-	land_native_us = 0.0
-	if count == 0:
-		return
-	var friendly_fire: bool = bool(Settings.get_value(&"friendly_fire"))
-	var god_mode: bool = DebugConsole.flags.invulnerable
-	var now: float = SimClock.now()
-	var sim: SimCore = SimCore.for_tree(get_tree())
-	var names: Array = []  # the core's factions, read once a tick when a summary needs them
-	var at: int = 0
-	while at < count:
-		var got: Array = _rows.land(at, now, friendly_fire, god_mode)
-		if got.is_empty():
-			return
-		batches_last += 1
-		for shooter_id: int in got[5] as PackedInt64Array:
-			var marker: Targetable = Targetable.of(instance_from_id(shooter_id) as Node) if is_instance_id_valid(shooter_id) else null
-			if marker != null:
-				marker.reveal()  # a disguised shooter that hit its own side's friend is found out
-		DamageStore.take_writes(got[1])
-		DamageStore.apply(got[2])
-		var cols: Array = got[3]
-		var targets: PackedInt64Array = cols[0]
-		if not targets.is_empty() and names.is_empty() and sim != null:
-			names = sim.core.factions()
-		for k: int in targets.size():
-			var hull: Damageable = instance_from_id(targets[k]) as Damageable if is_instance_id_valid(targets[k]) else null
-			if hull != null:
-				hull.land_summary(HitSummary.from_columns(cols, k, names))
-		var kill: Dictionary = got[4]
-		if not kill.is_empty():
-			_announce_kill(kill)
-		hits += int(got[7])
-		damage_landed += float(got[8])
-		var left: int = int(got[6])
-		if left >= 0:
-			deferred += 1
-			_land_one(out, left)
-		at = int(got[0])
-	land_native_us = float(_rows.land_us())
-
-
-# The hit that destroyed its hull: its `destroyed`, with the hit as a bolt's would carry it.
-func _announce_kill(kill: Dictionary) -> void:
-	var hull: Damageable = instance_from_id(int(kill["target"])) as Damageable if is_instance_id_valid(int(kill["target"])) else null
-	if hull == null:
-		return
-	var info: HitInfo = _info(int(kill["beam"]), int(kill["body"]), float(kill["damage"]), kill["point"] as Vector3)
-	info.volume = int(kill["volume"])
-	info.applied = float(kill["applied"])
-	hull.destroyed.emit(info)
-
-
-# A hit the batch left to GDScript (a hull it holds no landing for, a capital volume it cannot name): through its
-# `Damageable` when a bolt of the shooter's side could hurt it, as every hit landed before the batch (M10-T12).
-func _land_one(out: Array, k: int) -> void:
+# Hit `hit["hit"]` of the step's answer `out` as a `HitInfo`, facing back along its beam, on the surface volume it met.
+func _info(hit: Dictionary, out: Array) -> HitInfo:
+	var k: int = int(hit["hit"])
 	var emitter: int = (out[0] as PackedInt32Array)[k]
-	var shooter: CapitalShip = _owners[emitter]
-	var damageable: Damageable = BlastResolver.hurtable((out[1] as PackedInt64Array)[k])
-	if damageable == null or not is_instance_valid(shooter):
-		return
-	damageable.push_landing()  # the batch lands on it from now on
-	if not damageable.can_be_hit_by(shooter.faction, bool(Settings.get_value(&"friendly_fire"))):
-		return  # the line stops on a hull its side may not hurt
-	var info: HitInfo = _info(emitter, (out[2] as PackedInt64Array)[k], (out[5] as PackedFloat64Array)[k],
-			(out[3] as PackedVector3Array)[k])
-	info.volume = (out[4] as PackedInt32Array)[k]
-	var sim: SimCore = SimCore.for_tree(get_tree())
-	if sim != null:
-		sim.note_hit(info.target_id, info.shooter_id)  # the turrets' attacker memory (M5-T21)
-	Transponder.note_hit(info.shooter_id, damageable)
-	damageable.apply_hit(info)
-	hits += 1
-	damage_landed += info.damage
-
-
-# Emitter `emitter`'s hit on body `body_id` at `point` as a `HitInfo` (cause `beam`, facing back along the beam).
-func _info(emitter: int, body_id: int, damage: float, point: Vector3) -> HitInfo:
-	var shooter: CapitalShip = _owners[emitter]
-	var from: Vector3 = shooter.global_transform * (_mounts[emitter]["position"] as Vector3) if is_instance_valid(shooter) \
-			else point
-	var facing: Vector3 = from - point
-	return HitInfo.new(body_id, shooter.get_instance_id() if is_instance_valid(shooter) else 0,
-			shooter.faction if is_instance_valid(shooter) else &"", damage, point,
+	var shooter: CapitalShip = _owners[emitter] if is_instance_valid(_owners[emitter]) else null
+	var point: Vector3 = (out[3] as PackedVector3Array)[k]
+	var facing: Vector3 = shooter.global_transform * (_mounts[emitter]["position"] as Vector3) - point if shooter != null else Vector3.ZERO
+	var info := HitInfo.new((out[2] as PackedInt64Array)[k], shooter.get_instance_id() if shooter != null else 0,
+			shooter.faction if shooter != null else &"", (out[5] as PackedFloat64Array)[k], point,
 			facing.normalized() if facing.length_squared() > 1e-12 else Vector3.ZERO, 0.0, HitInfo.CAUSE_BEAM)
+	info.volume = (out[4] as PackedInt32Array)[k]
+	return info
 
 
 # The step's lines to `BeamDraw`: the sustained beams on now, and each pulse just fired, riding on the ship and on what it struck.

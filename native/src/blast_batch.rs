@@ -14,11 +14,11 @@
 use godot::classes::{Node, Node3D, RigidBody3D};
 use godot::prelude::*;
 
-use crate::beam_rows::ScsBeamRows;
 use crate::blast_kernels as bk;
 use crate::damage_rows::ScsDamageStore;
 use crate::damage_store::blasts::{self as db, Reach, Spec};
 use crate::damage_store::landing::{self as dl, Ctx, LandHit, LandOut};
+use crate::landing_batch::{HitLog, push_changes};
 use crate::mine_kernels::{CAUSE_BLAST, KINDS};
 use crate::mine_rows::ScsMineRows;
 use crate::sim_core::ScsSimCore;
@@ -109,8 +109,7 @@ pub struct ScsBlastBatch {
     last_reached: i64,
     last_hurt: i64,
     // The landed hits since `set_hit_log(true)`, for the tests.
-    log_on: bool,
-    hit_log: Vec<dl::Landed>,
+    log: HitLog,
 }
 
 #[godot_api]
@@ -178,7 +177,7 @@ impl ScsBlastBatch {
 
     /// Lands the queue (and a field's landing begun) in order with `core`'s rows and god mode as it is, until it is all landed
     /// or GDScript must answer first. Returns `[done, coalesced writes (grouped by ledger), events (six numbers each), summaries
-    /// (`ScsBeamRows`' columns), the kill (a dictionary, empty for none), the hit to land in GDScript (likewise), the mines that
+    /// (`landing_batch`'s columns), the kill (a dictionary, empty for none), the hit to land in GDScript (likewise), the mines that
     /// went off (fields, slots, causes, kinds, World places), hits landed, damage landed]`.
     #[func]
     fn run(&mut self, core: Option<Gd<ScsSimCore>>, god_mode: bool) -> VarArray {
@@ -219,9 +218,7 @@ impl ScsBlastBatch {
         let o = &self.out;
         let mut out = VarArray::new();
         out.push(&done.to_variant());
-        out.push(&PackedFloat64Array::from(o.sync.as_slice()).to_variant());
-        out.push(&PackedFloat64Array::from(o.events.as_slice()).to_variant());
-        out.push(&ScsBeamRows::summary_columns(&o.summaries).to_variant());
+        push_changes(&mut out, o);
         let (mut kill, mut left) = (VarDictionary::new(), VarDictionary::new());
         if let (Some(y), Some(cur)) = (&self.yielded, &self.current) {
             let d = if y.kill { &mut kill } else { &mut left };
@@ -291,23 +288,14 @@ impl ScsBlastBatch {
     /// Keeps every landed blast hit from now on (true) or stops and forgets them (false): the tests' native hit log.
     #[func]
     fn set_hit_log(&mut self, on: bool) {
-        self.log_on = on;
-        self.hit_log.clear();
+        self.log.switch(on);
     }
 
     /// The hits landed since `set_hit_log(true)`: `[Damageables (a rotor's capital's), bodies, shooters, damage, points
     /// removed, points]`.
     #[func]
     fn hit_log(&self) -> VarArray {
-        let l = &self.hit_log;
-        let mut out = VarArray::new();
-        out.push(&PackedInt64Array::from(l.iter().map(|h| h.target).collect::<Vec<_>>().as_slice()).to_variant());
-        out.push(&PackedInt64Array::from(l.iter().map(|h| h.body).collect::<Vec<_>>().as_slice()).to_variant());
-        out.push(&PackedInt64Array::from(l.iter().map(|h| h.shooter).collect::<Vec<_>>().as_slice()).to_variant());
-        out.push(&PackedFloat64Array::from(l.iter().map(|h| h.damage).collect::<Vec<_>>().as_slice()).to_variant());
-        out.push(&PackedFloat64Array::from(l.iter().map(|h| h.applied).collect::<Vec<_>>().as_slice()).to_variant());
-        out.push(&PackedVector3Array::from(l.iter().map(|h| h.point).collect::<Vec<_>>().as_slice()).to_variant());
-        out
+        self.log.columns()
     }
 }
 
@@ -481,9 +469,7 @@ impl ScsBlastBatch {
         let logged = self.out.landed.len();
         let sm = &mut *s;
         dl::land_more(&mut sm.store, &sm.targets, std::slice::from_ref(&hit), 0, &ctx, &mut self.out);
-        if self.log_on {
-            self.hit_log.extend_from_slice(&self.out.landed[logged..]);
-        }
+        self.log.take(&self.out.landed[logged..]);
         if !self.out.stopped {
             return false;
         }

@@ -133,7 +133,7 @@ func test_an_omega_beams_a_hostile_hull_ahead_from_its_fore_emitters_by_section(
 	# Its damage a second an emitter while on, landed a tick's share at a time (the sped-up ticks are still 1/60 s of sim time).
 	var dps: float = float(CapitalData.weapon_entry("ea_sweep_beam")["beam_dps"])
 	assert_almost_eq(total / float(log.size()), dps / 60.0, 1e-6, "each tick's share of its damage a second")
-	assert_gte(_beams().hits, log.size(), "its hits are counted (the enemy's aft beams on the Omega too)")
+	assert_gte(_beams().landing.hits, log.size(), "its hits are counted (the enemy's aft beams on the Omega too)")
 	assert_gt(BeamDraw.of(main.world).sustained_shown + _beams().lines_last, 0, "the lines are drawn")
 
 
@@ -208,8 +208,8 @@ func test_the_console_lists_emitters_and_fires_a_test_beam() -> void:
 	assert_eq(info.lines.size(), 6, "one line an emitter")
 	var fired: ConsoleResult = _run("beam fire Renegade")
 	assert_true(fired.ok, fired.error)
-	await _fly(2.5, func() -> bool: return _beams().hits > 0)
-	assert_gt(_beams().hits, 0, "the test beam lands")
+	await _fly(2.5, func() -> bool: return _beams().landing.hits > 0)
+	assert_gt(_beams().landing.hits, 0, "the test beam lands")
 	assert_eq(int(DebugConsole.registry.read("beams.emitters")["value"]), 12, "two Omegas' emitters on the rows")
 	assert_false(_run("beam fire nobody").ok, "an unknown target is refused")
 	assert_true(_run("beam clear").ok)
