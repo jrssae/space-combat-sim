@@ -75,9 +75,7 @@ func through(ship: CapitalShip) -> void:
 	CarrierReturn.close_bays(ship)
 	for craft: Ship in along:
 		ship.hangar.take_aboard(craft)  # those that were in a bay's hands as the fade began, and no more
-	_with.erase(ship)
-	for craft: Ship in along:
-		_restore(craft)
+	_make_whole(ship)
 
 
 ## `ship` died in its fade: its fighters are whole again, and alone.
@@ -85,9 +83,7 @@ func stay(ship: CapitalShip) -> void:
 	if not _with.has(ship):
 		return
 	var going: Array[Combatant] = _with[ship]["going"]
-	for craft: Ship in _along(ship):
-		_restore(craft)
-	_with.erase(ship)
+	_make_whole(ship)
 	leave_alone(going)
 
 
@@ -194,6 +190,18 @@ func _along(ship: CapitalShip) -> Array[Ship]:
 			if is_instance_valid(craft) and (craft as Ship).is_visible_in_tree():
 				out.append(craft)
 	return out
+
+
+# The fade of `ship` is over for all that began it, one shot down on the way too: its hull flies again.
+func _make_whole(ship: CapitalShip) -> void:
+	var began: Array = _with[ship]["held"]
+	for c: Combatant in _with[ship]["going"]:
+		if is_instance_valid(c):
+			began.append(c.ship)
+	_with.erase(ship)
+	for craft: Variant in began:
+		if is_instance_valid(craft):
+			_restore(craft as Ship)
 
 
 func _fades(c: Combatant) -> bool:

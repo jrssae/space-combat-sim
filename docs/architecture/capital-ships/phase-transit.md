@@ -25,7 +25,7 @@ data/capitals/capitals.json              `phase_transit`: the times and limits b
   ship at 35 m/s (`away_mps`; its helm levels off at 39 on the way out), at the latest after 25 s (`retreat_most_s`); with none near, at once. In shock it waits for the shock's end. Until then an
   order taken back keeps it; the fade itself cannot be stopped.
 - **Those near it fade with it** (`PhaseFighters.go_with`): within 1 500 m (`fighters_near_m`) as the fade begins, in step with it, holding their fire, and
-  as untouchable as it is from the same moment on, one on its way through the skin too. Then they are aboard, and come back with it. While it fades nobody leaves or enters it.
+  as untouchable as it is from the same moment on, one on its way through the skin too. Then they are aboard, and come back with it. One shot down on the way is whole again for its hull's next life. While it fades nobody leaves or enters it.
 - **Those without a ship** (too far off, or their ship destroyed) fight on by themselves. Once no enemy that can fight has been within 10 km
   (`alone_foe_m`) for 10 s (`alone_calm_s`) each fades away: gone, not lost, and not counted as left behind. Fighters a mission or a fleet flies with no carrier of theirs stay.
 - **The fade** takes 3 s either way (`out_s`, `in_s`), from whole (phase 1) to 0.15 (`gone_phase`), where the last wisps are dropped.

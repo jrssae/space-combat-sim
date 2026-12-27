@@ -315,3 +315,28 @@ func test_without_a_ship_they_fight_on_and_then_fade_away() -> void:
 	assert_gt(phases.size(), 5, "by fading")
 	assert_eq(lost[0], 0, "not lost")
 	assert_eq(crew.filter(func(c: Combatant) -> bool: return pool.alive().has(c)).size(), 0, "back in their pool")
+
+
+func test_one_shot_down_while_it_fades_is_whole_in_its_next_life(ship_dies: bool = use_parameters([false, true])) -> void:
+	var cap: CapitalShip = _crab()
+	var enemy: CapitalShip = _enemy(Vector3(0.0, 0.0, -30000.0))
+	if cap == null or enemy == null:
+		return
+	var crew: Array[Combatant] = await _launch(cap)
+	for k: int in crew.size():
+		crew[k].ship.reset_to(Transform3D(Basis.IDENTITY, cap.global_position + Vector3(1000.0 * k, 0.0, 4000.0)))
+	cap.release_helm()
+	_beaten(cap, 0.25)
+	var transit: PhaseTransit = _transit()
+	await _fly(20.0, func() -> bool: return transit.stage_of(cap) == PhaseTransit.Stage.OUT and transit.phase_of(cap) < 0.85)
+	var shot: Combatant = crew[0]
+	assert_true(transit.fighters._along(cap).has(shot.ship), "it fades with its ship")
+	assert_between(_drawn_phase(shot.ship), 0.5, 0.95)
+	shot.damageable.kill()
+	if ship_dies:
+		cap.damageable.kill()
+	await _fly(20.0, func() -> bool: return transit.fighters._with.is_empty())
+	assert_eq(_drawn_phase(shot.ship), 1.0, "nothing of the fade is left on it")
+	assert_false(transit.fighters._faded.has(shot.ship))
+	assert_eq([shot.ship.inside_station, shot.driver.in_passage], [false, false])
+	assert_ne(shot.ship.collision_layer, 0)
