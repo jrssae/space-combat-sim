@@ -217,7 +217,7 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   asked without a lane get their own (`GateTraffic.group_lane`: the first on the axis, the others on alternating sides, 70 m apart or,
   for wide hulls, as far as two of them need side by side), so ships going through together never share a line. A ship asked through
   is kept out of the low-attention tier until it is let go, and one the tier parked before it asked is brought back at once,
-  so a departure is never lost to parking (M9.6-T21's choice: tier-exempt rather than keeping the request). A ship that is a `Ship` with an AI pilot (fighters and civilians;
+  so a departure is never lost to parking. A ship that is a `Ship` with an AI pilot (fighters and civilians;
   capitals have their own helm, the player its autopilot) is told to line up once it is in front within `LINE_UP_ZONE_M`
   (a follower paced to trail the player from anywhere; one that flies across the axis too fast to straighten out,
   `GateLineUp.straightens_out`, from as far out as it needs to stop), and from then on wherever it drifts: the control writes a lane
