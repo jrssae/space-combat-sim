@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use super::super::*;
 use super::homing::{Craft, DT, MAIN, SHELL_M, hits_hull, omega, some, starfury};
-use crate::brain_behaviours::way_out::{Body, WayOut, Wish};
+use crate::brain_behaviours::way_out::{Around, Body, WayOut, Wish};
 use crate::rows::Rows;
 use crate::v3::{col_a, rotated};
 
@@ -199,7 +199,7 @@ fn recall(seed: u32, in_line: bool) -> Told {
             let wish = Wish { velocity: wanted, all_out: false, alone: true, home: Some((1, own_s)) };
             let body = Body { now_s: t, position: at, basis: b.craft.basis, velocity: v };
             let own: &[i32] = if laned || c.swinging { &[] } else { &[0] };
-            let dodge = b.out.steer(&rows, own, &wrecks, 0, &body, &ship, &wish);
+            let dodge = b.out.steer(&Around::hulls(&rows, own, &[&wrecks]), &body, &ship, &wish);
             b.craft.steer(dodge.unwrap_or(wanted), scale(col_c(&o.basis), -1.0), dodge.is_some(), laned, c.thrust);
             if o.event == EVENT_AT_APPROACH && !(0..32).any(|k| k != i && birds[k].lane == birds[i].lane && birds[k].row.phase == PHASE_CAPTURE && !birds[k].home) {
                 let to_hull = Basis::from_cols(xform_inv(&c.basis, col_a(&birds[i].craft.basis)), xform_inv(&c.basis, col_b(&birds[i].craft.basis)), xform_inv(&c.basis, col_c(&birds[i].craft.basis)));
