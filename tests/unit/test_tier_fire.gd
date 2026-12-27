@@ -5,6 +5,8 @@ extends TestSteps
 ## bolt hits a tier row; a tier kill goes through the destruction director (pool release, the event with its blast); a far
 ## capital's guns roll once a second, its rounds land on arrival and its target's interceptors take some of them. Every test runs on the threaded step (M4-T37 ended Q54's both-schedules rule).
 
+## In reach of an Omega's missiles 20 km out (6 km) but not of her guns: a launcher leaves a fighter that a gun of its ship can take.
+const MISSILE_PREY_AT := Vector3(0.0, 300.0, -25000.0)
 const SCHEDULES: Array[StringName] = [&"threaded"]  # M4-T37: the inline step and Q54's both-schedules rule are gone
 const RADIUS_M: float = 10000.0
 ## `CapitalGuns.far_readouts` fields: the ships' rolls, the rounds launched, those shot down and those in flight.
@@ -268,7 +270,7 @@ func test_a_tier_capitals_launch_counts_in_flight_with_no_node_and_lands_on_arri
 		_use_schedule(schedule)
 		var cap: CapitalShip = w.cruiser(Factions.EARTH_ALLIANCE, "DESTROYER", Vector3(0.0, 0.0, -20000.0), Vector3.ZERO, &"ea_omega")
 		cap.damageable.invulnerable = true
-		var raider: Combatant = _missile_prey(Vector3(0.0, 300.0, -23000.0))
+		var raider: Combatant = _missile_prey(MISSILE_PREY_AT)
 		await _ticks(6)
 		assert_true(cap.is_tier_parked() and _tiered(raider), "%s: the destroyer and its prey are tier rows" % schedule)
 		var guns: CapitalGuns = CapitalGuns.of(w.world)
@@ -371,7 +373,7 @@ func test_a_far_missile_does_not_land_on_a_respawned_target() -> void:
 		_use_schedule(schedule)
 		var cap: CapitalShip = w.cruiser(Factions.EARTH_ALLIANCE, "DESTROYER", Vector3(0.0, 0.0, -20000.0), Vector3.ZERO, &"ea_omega")
 		cap.damageable.invulnerable = true
-		var raider: Combatant = _missile_prey(Vector3(0.0, 300.0, -23000.0))
+		var raider: Combatant = _missile_prey(MISSILE_PREY_AT)
 		var guns: CapitalGuns = CapitalGuns.of(w.world)
 		for i: int in 240:
 			await _ticks(1)
@@ -382,7 +384,7 @@ func test_a_far_missile_does_not_land_on_a_respawned_target() -> void:
 		# The target goes back to the pool and comes out again as somebody new, in the same place, before the missile lands.
 		w.pool.release(raider)
 		await _ticks(2)
-		var again: Combatant = _missile_prey(Vector3(0.0, 300.0, -23000.0))
+		var again: Combatant = _missile_prey(MISSILE_PREY_AT)
 		assert_eq(again, raider, "%s: the same pooled ship" % schedule)
 		var hits_before: int = w.hits.size()
 		await _ticks(1000)
