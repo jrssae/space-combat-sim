@@ -1,6 +1,6 @@
 //! The ram: a badly hurt pilot with few friends left may commit to flying its hull into a hostile.
 use crate::brain_maths::{self, FlightCmd, Pcg, Temperament};
-use crate::kernels::pilot;
+use crate::relations;
 use crate::v3::{add, length, normalized, scale, sub};
 
 use super::steer::{Wish, seek_velocity};
@@ -116,7 +116,7 @@ impl RamState {
         let mut friends: i64 = 0;
         for k in 0..tick.contacts.len() {
             let row = tick.row(k);
-            if tick.rows.rigid[row] && tick.relation(row) == pilot::FRIENDLY {
+            if tick.rows.rigid[row] && tick.relation(row) == relations::FRIENDLY {
                 friends += 1;
             }
         }

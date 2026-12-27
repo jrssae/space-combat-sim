@@ -5,6 +5,7 @@ use std::sync::Arc;
 use super::*;
 use crate::capital_brain::clear_shot::tests::{LONG, OURS, SHIP, Sky, THEIRS, ship, v};
 use crate::capital_brain::{MODE_HELD, STATE_ENGAGE, STATE_IDLE};
+use crate::relations::{FRIENDLY, HOSTILE, NEUTRAL, Relations};
 use crate::rows::{FLAG_HULL_ACTIVE, FLAG_RIGID, ROLE_CIVILIAN, ROLE_COMBAT};
 
 pub(super) const NOBODYS: u32 = 2;
@@ -25,8 +26,12 @@ fn duel(foe: Vector3, half: [f64; 3]) -> Sky {
     sky.helms = true;
     sky.rows.rigid[0] = true;
     sky.job.tuning.approach_mps = 80.0;
-    sky.job.relations = vec![2, 1, 0, 1, 2, 0, 0, 0, 2];
-    sky.job.stride = 3;
+    let table = [
+        FRIENDLY, HOSTILE, NEUTRAL, //
+        HOSTILE, FRIENDLY, NEUTRAL, //
+        NEUTRAL, NEUTRAL, FRIENDLY,
+    ];
+    sky.job.relations = Arc::new(Relations::new(3, &table).expect("three factions"));
     sky.job.entries[0].helm.level = true;
     sky
 }

@@ -13,7 +13,7 @@ impl ScsSimCore {
         let Ok(side) = u32::try_from(side) else {
             return PackedVector3Array::new();
         };
-        crate::fights::ally_and_foe(&self.rows, &self.turrets.relations, self.turrets.stride, side, reach_m)
+        crate::fights::ally_and_foe(&self.rows, &self.turrets.relations, side, reach_m)
             .map_or_else(PackedVector3Array::new, |(r, j)| PackedVector3Array::from([self.rows.positions[r], self.rows.positions[j]]))
     }
 
@@ -21,6 +21,6 @@ impl ScsSimCore {
     /// must be up to date.
     #[func]
     fn foe_near(&self, side: i64, at: Vector3, reach_m: f64) -> bool {
-        u32::try_from(side).is_ok_and(|side| crate::fights::foe_near(&self.rows, &self.turrets.relations, self.turrets.stride, side, at, reach_m))
+        u32::try_from(side).is_ok_and(|side| crate::fights::foe_near(&self.rows, &self.turrets.relations, side, at, reach_m))
     }
 }

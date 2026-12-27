@@ -19,6 +19,7 @@ mod kernels;
 mod native_probe;
 mod pilot_kernels;
 mod ram_phase;
+mod relations;
 mod row_commands;
 mod rows;
 mod sim_core;

@@ -5,6 +5,7 @@ use godot::builtin::{Basis, Vector3};
 use super::*;
 use crate::damage_store::landing::{self as dl, Ctx, LandHit, LandOut, Target};
 use crate::damage_store::{DamageStore, Hull};
+use crate::relations::Relations;
 
 fn spec() -> Spec {
     Spec {
@@ -118,13 +119,11 @@ fn a_blast_hurts_its_own_side_names_no_attacker_for_a_death_and_shares_one_batch
         ..Target::default()
     };
     targets.insert(7, t);
-    let relation = [2u8];
     let ctx = Ctx {
         blast: true,
         friendly_fire: false,
         god_mode: false,
-        relation: &relation,
-        factions: 1,
+        relations: &Relations::default(),
     };
     let mut out = LandOut::default();
     out.clear();

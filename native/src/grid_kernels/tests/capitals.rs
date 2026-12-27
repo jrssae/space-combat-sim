@@ -98,7 +98,6 @@ fn picked(rows: &Rows, m: &PickMount, latch: &Latch) -> i64 {
     let surface_rows = surface_rows(rows);
     let mut ctx = PickCtx {
         relations: &relations,
-        stride: STRIDE,
         latch,
         surface_rows: &surface_rows,
         grid: &grid,
@@ -261,7 +260,6 @@ fn a_hostile_capitals_shots_past_its_own_hull_are_not_shots_at_the_station() {
         &surface_rows(&rows),
         0,
         &table(),
-        STRIDE,
         &mut guarded,
     );
     assert_eq!(
@@ -276,7 +274,6 @@ fn a_hostile_capitals_shots_past_its_own_hull_are_not_shots_at_the_station() {
         &bolts,
         0,
         &table(),
-        STRIDE,
         Vector3::new(0.0, 52.0, 0.0),
         1500.0,
         0.0,
@@ -294,7 +291,6 @@ fn a_hostile_capitals_shots_past_its_own_hull_are_not_shots_at_the_station() {
         &surface_rows(&neutral),
         0,
         &table(),
-        STRIDE,
         &mut guarded,
     );
     assert_eq!(guarded.len(), 3, "a neutral's hull is guarded as before");

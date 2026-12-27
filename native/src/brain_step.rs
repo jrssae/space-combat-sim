@@ -3,6 +3,7 @@
 // file): the job owns everything it touches (the brains, the hosted drivers' state, the rows' copy, the commands' copy)
 // and hands it all back when it is done, so nothing here can reach the engine or race the main thread.
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::sync::Mutex;
 use std::thread::ThreadId;
 use std::time::Instant;
@@ -15,6 +16,7 @@ use crate::keep_out::KeepOut;
 use crate::lane_run;
 use crate::kernels::contact::{self, Grid, Query, Work as QueryWork};
 use crate::kernels::pilot;
+use crate::relations::Relations;
 use crate::row_commands::{CMD_LEN, EVENT_ENTER, EVENT_FIRE, EVENT_SELECT, EVENT_SETTLE};
 use crate::row_commands::{CommandMap, IdMap, IdSet, RowCommand};
 use crate::prey;
@@ -157,12 +159,11 @@ pub struct Work {
     pub batch_out: Vec<f64>,
     // The last batch's counts and events (M4-T33).
     pub events: Vec<i64>,
-    // The drivers the host steps (M4-T35), the tick's frame, the relation matrix over the core's factions (a row per
-    // faction, `stride` wide), the batch's relations with the matrix behind them, and the last job's hosted items' slots.
+    // The drivers the host steps (M4-T35), the tick's frame, how the core's factions regard each
+    // other, the batch's relations with that table behind them, and the last job's hosted items' slots.
     pub hosted: Vec<Hosted>,
     pub frame: DriverFrame,
-    pub matrix: Vec<u8>,
-    pub stride: usize,
+    pub relations: Arc<Relations>,
     pub rel_scratch: Vec<u8>,
     pub hosted_slots: Vec<i64>,
     // Each queued hosted item's place in `hosted`, so the settle finds its driver without a search (code review 2026-11-12).
@@ -301,13 +302,13 @@ fn run_body(
     }
     work.tier_thinks = 0;
     work.tier_think_ns = 0;
-    // The relations every item indexes: the batch's rows, then (on the rows path) the matrix the hosted items use.
+    // The relations every item indexes: the batch's rows, then (on the rows path) the table the hosted items use.
     let mut rel = std::mem::take(&mut work.rel_scratch);
     rel.clear();
     rel.extend_from_slice(&params.rel);
     let total = if params.from_rows {
         let total = queue_hosted(work, snapshot, params.n, params.rel.len(), &params.lanes);
-        rel.extend_from_slice(&work.matrix);
+        rel.extend_from_slice(work.relations.table());
         total
     } else {
         params.n
@@ -783,8 +784,8 @@ fn queue_hosted(work: &mut Work, snap: &Snapshot, n: usize, rel_len: usize, lane
         item.slot = h.slot;
         item.brain = Some(brain);
         item.relations = (
-            rel_len + fix * work.stride,
-            rel_len + (fix + 1) * work.stride,
+            rel_len + fix * work.relations.count(),
+            rel_len + (fix + 1) * work.relations.count(),
         );
         item.selected_id = 0;
         item.last_attacker_id = h.attacker_id;

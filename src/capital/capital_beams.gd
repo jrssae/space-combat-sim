@@ -45,7 +45,6 @@ var _landing: bool = false  # the step's hits are landing: they name emitters by
 var _held: Dictionary = {}  # ship -> true: told to hold its beams' fire
 var _stunned: Dictionary = {}  # ship -> true: in shock (`stun`)
 var _links: Dictionary = {}  # ship -> [[signal, callable], ...]: what tells it a ship's emitters changed
-var _hostility := NativeHostility.new()
 var _riding: Array[CapitalShip] = []  # with beams on turrets that fold
 var _main_guns: Dictionary[CapitalShip, MainGun] = {}
 
@@ -368,7 +367,7 @@ func _physics_process(delta: float) -> void:
 	var sim: SimCore = SimCore.for_tree(get_tree())
 	if sim == null or not sim.ensure_synced():
 		return
-	_hostility.refresh(_rows, sim)
+	sim.refresh_relations()
 	_rows.set_friendly_fire(bool(Settings.get_value(&"friendly_fire")))
 	var guns: CapitalGuns = CapitalGuns.of(get_parent()) if not _riding.is_empty() else null
 	if guns != null:

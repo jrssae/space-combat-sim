@@ -185,6 +185,8 @@ pub struct ScsSimCore {
     statics_current: bool,
     /// Every faction the core has seen, in first-sight order; rows carry an index into it.
     pub factions: Vec<StringName>,
+    /// How they regard each other; who works over several ticks keeps the table it began with.
+    pub(crate) relations: std::sync::Arc<crate::relations::Relations>,
     /// The scan's rows and the bolts, as of the last sync point.
     pub rows: Rows,
     pub bolts: Bolts,

@@ -3,6 +3,7 @@
 use godot::builtin::{Basis, Vector3};
 
 use super::*;
+use crate::relations::NEUTRAL;
 use crate::rows::{ROLE_CIVILIAN, ROLE_COMBAT};
 
 const WARSHIP: u8 = KIND_CAPITAL;
@@ -13,28 +14,27 @@ const FRIEND: u32 = 1;
 const MINBARI: u32 = 2;
 const ONLOOKER: u32 = 3;
 const SIDES: usize = 4;
-const NEUTRAL: u8 = 1;
 const HOLD: i64 = 300;
 
-fn table() -> Vec<u8> {
+fn table() -> Relations {
     let mut t = vec![NEUTRAL; SIDES * SIDES];
     let mut set = |a: u32, b: u32, r: u8| {
         t[a as usize * SIDES + b as usize] = r;
         t[b as usize * SIDES + a as usize] = r;
     };
     for side in 0..SIDES as u32 {
-        set(side, side, REL_FRIENDLY);
+        set(side, side, FRIENDLY);
     }
-    set(EA, FRIEND, REL_FRIENDLY);
-    set(EA, ONLOOKER, REL_FRIENDLY);
-    set(EA, MINBARI, REL_HOSTILE);
-    set(FRIEND, MINBARI, REL_HOSTILE);
-    t
+    set(EA, FRIEND, FRIENDLY);
+    set(EA, ONLOOKER, FRIENDLY);
+    set(EA, MINBARI, HOSTILE);
+    set(FRIEND, MINBARI, HOSTILE);
+    Relations::new(SIDES, &t).expect("four factions")
 }
 
 struct Fleet {
     rows: Rows,
-    table: Vec<u8>,
+    table: Relations,
     locks: Locks,
 }
 
@@ -62,14 +62,9 @@ impl Fleet {
         r
     }
 
-    fn relations(&self) -> Relations<'_> {
-        Relations { table: &self.table, stride: SIDES }
-    }
-
     // One sync's locks at `tick`.
     fn tick(&mut self, tick: i64) {
-        let relations = Relations { table: &self.table, stride: SIDES };
-        self.locks.step(&mut self.rows, relations, tick, HOLD);
+        self.locks.step(&mut self.rows, &self.table, tick, HOLD);
     }
 
     fn put(&mut self, r: usize, ahead: f32) {
@@ -81,15 +76,15 @@ impl Fleet {
     }
 
     fn state(&self, r: usize, j: usize) -> LockState {
-        state(&self.rows, self.relations(), r, j)
+        state(&self.rows, &self.table, r, j)
     }
 
     fn reach(&self, r: usize, j: usize) -> f64 {
-        reach_to(&self.rows, self.relations(), Some(r), j)
+        reach_to(&self.rows, &self.table, Some(r), j)
     }
 
     fn spotted(&self, j: usize) -> i64 {
-        spotted(&self.rows, self.relations(), j)
+        spotted(&self.rows, &self.table, j)
     }
 }
 
@@ -308,7 +303,7 @@ fn a_hostile_stealthy_ship_is_silent_until_it_is_locked_and_then_only_named() {
     assert_eq!(f.reach(omega, sharlin), 0.0);
     assert_eq!(f.reach(kin, sharlin), 500_000.0, "its own side hears it");
     assert_eq!(f.reach(omega, kin), 500_000.0, "a ship without stealth is heard");
-    assert_eq!(reach_to(&f.rows, f.relations(), None, sharlin), 500_000.0, "no observer, nothing hidden");
+    assert_eq!(reach_to(&f.rows, &f.table, None, sharlin), 500_000.0, "no observer, nothing hidden");
     f.put(omega, 5900.0);
     assert_eq!(f.reach(omega, sharlin), NAMED_M);
 }
@@ -322,7 +317,7 @@ fn a_hostile_warship_is_silent_until_it_is_near_enough_to_tell_and_needs_no_lock
     let kin = f.ship(WARSHIP, MINBARI, 90_000.0, NONE);
     assert_eq!(f.reach(pilot, carrier), 0.0);
     assert_eq!([f.reach(onlooker, carrier), f.reach(kin, carrier)], [500_000.0; 2], "all but its enemies hear it");
-    assert!(locks(&f.rows, pilot, carrier) && !hides(&f.rows, f.relations(), pilot, carrier));
+    assert!(locks(&f.rows, pilot, carrier) && !hides(&f.rows, &f.table, pilot, carrier));
     assert_eq!((level(&f.rows, carrier), f.spotted(carrier)), (NONE, 0), "it has no stealth");
     f.put(pilot, 7500.0);
     assert_eq!(f.reach(pilot, carrier), NAMED_M);
@@ -339,9 +334,9 @@ fn only_a_hostile_without_a_lock_is_kept_from_aiming() {
     let far = f.ship(WARSHIP, EA, 6500.0, NONE);
     let near = f.ship(WARSHIP, EA, 5900.0, NONE);
     let onlooker = f.ship(WARSHIP, ONLOOKER, 9000.0, NONE);
-    let seen = |r| hides(&f.rows, f.relations(), r, hidden);
+    let seen = |r| hides(&f.rows, &f.table, r, hidden);
     assert_eq!([seen(far), seen(near), seen(onlooker)], [true, false, false]);
-    assert!(!hides(&f.rows, f.relations(), hidden, far), "no stealth, nothing hidden");
+    assert!(!hides(&f.rows, &f.table, hidden, far), "no stealth, nothing hidden");
 }
 
 #[test]

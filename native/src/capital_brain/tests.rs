@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use super::*;
 use crate::capital_helm::{Helm, HelmSpec};
+use crate::relations::FRIENDLY;
 use crate::rows::{FLAG_HULL_ACTIVE, FLAG_RIGID, ROLE_SURFACE, Surface};
 use crate::surface::from_packed;
 use crate::v3::{dot, length, normalized};
@@ -151,8 +152,7 @@ fn job(entries: Vec<Entry>) -> CapitalJob {
         fields: Vec::new(),
         gates: Default::default(),
         entries,
-        relations: vec![2, 1, 1, 2],
-        stride: 2,
+        relations: Arc::new(Relations::new(2, &[FRIENDLY, HOSTILE, HOSTILE, FRIENDLY]).expect("two sides at war")),
         tuning: Tuning::default(),
         rest: Vector3::ZERO,
         answers: Vec::new(),

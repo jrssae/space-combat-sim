@@ -7,6 +7,7 @@ use std::f64::consts::PI;
 
 use godot::builtin::Vector3;
 
+use crate::relations::{FRIENDLY, HOSTILE, NEUTRAL};
 use crate::rows::Rows;
 use crate::surface;
 use crate::v3::{
@@ -26,11 +27,6 @@ const URGENT_SETTLE_S: f64 = 1.0;
 const MIN_TIME_S: f64 = 0.25;
 // `FireLane.CLEARANCE_M`.
 pub const CLEARANCE_M: f64 = 5.0;
-
-/// `Factions.Relation` values, as the relation rows hold them (one per faction of the core's table).
-pub const FRIENDLY: u8 = 0;
-pub const NEUTRAL: u8 = 1;
-pub const HOSTILE: u8 = 2;
 
 /// The thinking ship as avoidance sees it: its pose, size, what it can do, and its tie-break (`hash(seed)`, passed in
 /// so the kernel holds no hash of its own).

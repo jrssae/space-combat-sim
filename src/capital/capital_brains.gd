@@ -46,7 +46,6 @@ var _point_keys: Dictionary = {}  # ship -> PackedStringArray
 var _links: Dictionary = {}  # ship -> [[signal, callable], ...]
 var _via: Dictionary = {}  # ship -> how it is withdrawing
 var _friendly: Dictionary = {}  # ship -> the friendly ship's point it flies to
-var _hostility := NativeHostility.new()
 var _tuned_core: Object = null
 var _pool: JumpPointPool = null
 var _console: CapitalBrainConsole = null
@@ -573,7 +572,8 @@ func _charge_of(ship: CapitalShip) -> int:
 func _tune(core: Object) -> void:
 	var sim: SimCore = SimCore.for_tree(get_tree())
 	if sim != null:
-		_hostility.refresh_with(int(sim.core.factions().size()), core.capital_set_hostility, sim)
+		sim.refresh_relations()
+		core.capitals_take_relations()
 	if _tuned_core == core:
 		return
 	_tuned_core = core

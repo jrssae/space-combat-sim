@@ -14,6 +14,7 @@ use crate::capital_brain::{
     EXIT_UNKNOWN, Entry, MODE_AUTO, MODE_HELD, Memory, RunTuning, STATE_NAMES, Status, Tuning,
 };
 use crate::capital_helm::{self as ch, Helm, HelmSpec};
+use crate::relations::Relations;
 use crate::sim_core::ScsSimCore;
 
 /// Numbers per mount in `capital_add`'s `mounts`: place (3), axis (3), cone half angle (deg), dps, range (m), shape, role,
@@ -56,8 +57,7 @@ struct Row {
 pub struct CapitalTable {
     rows: Vec<Row>,
     tuning: Tuning,
-    relations: Vec<u8>,
-    stride: usize,
+    relations: Arc<Relations>,
     fields: Vec<Field>,
     next_stamp: u32,
     answers_applied: i64,
@@ -105,8 +105,7 @@ impl ScsSimCore {
         let t = &self.capitals;
         job.entries.clear();
         job.entries.extend(t.rows.iter().map(|r| r.entry.clone()));
-        job.relations.clone_from(&t.relations);
-        job.stride = t.stride;
+        job.relations = Arc::clone(&t.relations);
         job.fields.clone_from(&t.fields);
         job.tuning = t.tuning;
         job.rest = self.frame_rest().velocity;
@@ -280,17 +279,10 @@ impl ScsSimCore {
         true
     }
 
-    /// The brains' relations, row-major by the core's faction indices (1 hostile, 2 friendly, 0 neutral), `count` square.
+    /// The brains go by the core's relations as they are now.
     #[func]
-    fn capital_set_hostility(&mut self, count: i64, matrix: PackedByteArray) -> bool {
-        let n = usize::try_from(count).unwrap_or(0);
-        if matrix.len() != n * n {
-            godot_error!("ScsSimCore.capital_set_hostility: {} entries for {n} factions", matrix.len());
-            return false;
-        }
-        self.capitals.stride = n;
-        self.capitals.relations = matrix.as_slice().to_vec();
-        true
+    fn capitals_take_relations(&mut self) {
+        self.capitals.relations = Arc::clone(&self.relations);
     }
 
     /// Capital `body` joins (again: its spec is replaced, its memory and helm kept): its helm (`HELM_LEN`), its worth and

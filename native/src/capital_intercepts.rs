@@ -12,6 +12,7 @@ use godot::builtin::Vector3;
 use crate::capital_gun_arcs as arcs;
 use crate::capital_gun_kernels::{GunWorld, Missile, Mount, Owner, ROLE_PD, WARHEAD_TORPEDO, live_hull, own_hull_blocks};
 use crate::intercept_kernels::{self as ik, Incoming, KIND_MISSILE, PulseBook, PulseHit, PulseScratch};
+use crate::relations::{FRIENDLY, Relations};
 use crate::round_pace::{lead_on, time_for};
 use crate::rows::{Bolts, Rows};
 use crate::sweep_cells::CellGrid;
@@ -86,10 +87,9 @@ pub struct ShipTally {
     pub downed: i64,
 }
 
-/// What the guarded sides read beside the gun world: who is friendly to whom (the core's faction indices, `factions` square,
-/// as `GunWorld::hostile`) and, per bolt row, its shooter's row (-1: not in the rows) for the perceived faction.
+/// What the guarded sides read beside the gun world: how the factions regard each other and, per bolt row, its shooter's row (-1: not in the rows) for the perceived faction.
 pub struct GuardView<'a> {
-    pub friendly: &'a [bool],
+    pub relations: &'a Relations,
     pub shooter_rows: &'a [i32],
 }
 
@@ -424,7 +424,6 @@ impl Guards {
         let k = self.sides_used;
         self.sides_used += 1;
         let rows = world.rows;
-        let n = world.factions;
         let s = &mut self.sides[k];
         s.faction = faction;
         s.guarded.clear();
@@ -436,9 +435,7 @@ impl Guards {
             if j >= rows.body_ids.len() || rows.surface(j).is_none() || !live_hull(rows, j) {
                 continue;
             }
-            let seen = rows.seen_ix(j, faction) as usize;
-            let a = faction as usize;
-            if seen == a || (a < n && seen < n && view.friendly.get(a * n + seen).copied().unwrap_or(false)) {
+            if view.relations.of(faction, rows.seen_ix(j, faction)) == FRIENDLY {
                 s.guarded.push(j);
                 s.bounds.push(rows.surface(j).map_or(f64::INFINITY, ik::hull_bound));
                 s.is_guarded[j] = true;

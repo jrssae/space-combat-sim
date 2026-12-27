@@ -4,7 +4,7 @@ use std::f64::consts::TAU;
 use godot::builtin::Vector3;
 
 use crate::brain_maths::{self, FlightCmd, Pcg, Temperament, hash_seed};
-use crate::kernels::pilot;
+use crate::relations;
 use crate::station_target::is_station;
 use crate::surface;
 use crate::v3::{
@@ -270,7 +270,7 @@ impl AttackState {
             && at_will
             && let Ok(j) = usize::try_from(tick.rows.row_of_id(answer))
             && tick.rows.surface(j).is_some()
-            && tick.relation(j) == pilot::HOSTILE
+            && tick.relation(j) == relations::HOSTILE
             && !tick.raider_shuns(j)
             && tick.contacts.contains(&(j as i32))
         {
@@ -473,10 +473,10 @@ impl AttackState {
         let hit = tick.p.last_attacker_id == self.target_id && tick.p.now_s - tick.p.last_hit_s <= HIT_BY_GUNS_S;
         let turns = hit
             && !self.aim_answers
-            && tick.points.iter().any(|sp| (sp.row as usize) < tick.rows.ids.len() && tick.relation(sp.row as usize) == pilot::HOSTILE && fires_on_us(sp));
+            && tick.points.iter().any(|sp| (sp.row as usize) < tick.rows.ids.len() && tick.relation(sp.row as usize) == relations::HOSTILE && fires_on_us(sp));
         for sp in tick.points {
             let j = sp.row as usize;
-            if j >= tick.rows.ids.len() || tick.relation(j) != pilot::HOSTILE {
+            if j >= tick.rows.ids.len() || tick.relation(j) != relations::HOSTILE {
                 continue;
             }
             if turns && !fires_on_us(sp) {
@@ -636,7 +636,7 @@ fn station_near(tick: &Tick) -> Option<(usize, f64)> {
     let at = tick.p.position;
     let near = |&h: &u32| {
         let j = h as usize;
-        let hostile = tick.relation(j) == pilot::HOSTILE && is_station(tick.rows, j) && tick.rows.hull_fraction[j] != 0.0;
+        let hostile = tick.relation(j) == relations::HOSTILE && is_station(tick.rows, j) && tick.rows.hull_fraction[j] != 0.0;
         if !hostile || f64::from(distance(tick.rows.positions[j], at)) - tick.rows.radii[j] > SENSOR_RANGE_M {
             return None;
         }

@@ -101,7 +101,7 @@ native/src/capital_gun_rows.rs      ScsCapitalGuns: the mounts as rows, stepped 
 src/capital/capital_gun_mounts.gd   CapitalGunMounts (pure): a hull's turret, fixed gun and launcher mounts with their WeaponSpecs
 src/capital/capital_guns.gd         CapitalGuns (a child of World): ships join and leave, works and rate pushed, the step and the reveal
 src/capital/gun_console.gd          the `gun` command and the `capital_guns` provider
-src/capital/native_hostility.gd     the hostility table by the core's faction indices, kept in step with Factions (beams and guns)
+native/src/relations.rs             Relations: how the factions regard each other, for every kernel (SimCore.refresh_relations)
 ```
 
 - **Mounts.** Every `turret` and `missile` mount of a capital's hardpoints whose weapon has a bolt or launcher `WeaponSpec`
@@ -223,7 +223,7 @@ assets/weapons/*_interceptor*.tres  ea_interceptor (4 barrels, 0.25 s), ea_inter
   only a downed shot).
 - **The guarded set.** Per side (the battery's ship's faction) and tick: every live big hull (a row with a surface: capitals,
   their rotating sections, the station's frame and drum) its ship perceives as its own side or friendly (`rows::seen_ix`; the
-  relations table carries 2 for friendly). Fighters are never guarded. A bolt's first guarded hull and time are cached per side
+  core's relations table). Fighters are never guarded. A bolt's first guarded hull and time are cached per side
   (`Side::times`), so it is swept once a tick per side; a capital's guided missile or torpedo is judged by its target (guarded:
   the gap over its speed), not its straight path.
 - **The pick.** A battery (a `ROLE_PD` mount: its base's up the axis, the hemisphere over it) takes, from the shots near its

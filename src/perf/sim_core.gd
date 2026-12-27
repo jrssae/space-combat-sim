@@ -75,6 +75,10 @@ var _bolt_sync: Object = null  # the bolt reader (M4-T34), made on first use
 var _tick_open: bool = false  # a sync_in since the last sync_out: the next sync_in closes the tick's count, as the core's does
 var _refused_a_world: bool = false  # a second world was refused while this core was live (said once)
 var _bolt_mesh: BoltMesh = null
+# What the core's relations were built from (`refresh_relations`).
+var _relations_count: int = -1
+var _relations_table: FactionTable = null
+var _relations_revision: int = -1
 
 
 ## Runs `sync_out` last in every physics tick (an internal child, so World's children stay its world objects).
@@ -412,6 +416,25 @@ func check_selections_now() -> void:
 		if controller != null and is_instance_valid(controller):
 			controller.clear_selection()
 			selection_clears_last_tick += 1
+
+
+## Builds the core's one relations table again when it knows a new faction, another faction table is active or the active one changed
+## a relation. Whoever steps kernels that read it calls this first.
+func refresh_relations() -> void:
+	var count_now: int = int(core.faction_count())
+	var table: FactionTable = Factions.table()
+	if count_now == _relations_count and table == _relations_table and table.revision == _relations_revision:
+		return
+	_relations_count = count_now
+	_relations_table = table
+	_relations_revision = table.revision
+	var names: Array = core.factions()
+	var matrix := PackedByteArray()
+	matrix.resize(count_now * count_now)
+	for a: int in count_now:
+		for b: int in count_now:
+			matrix[a * count_now + b] = Factions.relation(names[a], names[b])
+	core.set_relations(count_now, matrix)
 
 
 ## Closes the tick (the `SimCoreOut` node does it at 2 000 000).

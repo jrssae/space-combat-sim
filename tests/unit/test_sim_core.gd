@@ -49,6 +49,7 @@ const SOLID_POINT_FILE: String = "res://native/src/solid_point.rs"  # where a hu
 const SOLID_POINT_USE_ALLOWED: Array[String] = ["use crate::rows::", "use crate::surface::", "use super::*;"]
 const STATION_TARGET_FILE: String = "res://native/src/station_target.rs"  # where a station's attackers aim, for their brains and guns
 const STATION_TARGET_USE_ALLOWED: Array[String] = ["use godot::builtin::Vector3;", "use crate::rows::", "use crate::surface::", "use crate::turret_kernels::", "use crate::v3::"]
+const RELATIONS_FILE: String = "res://native/src/relations.rs"  # how the factions regard each other, which every kernel may read
 const KERNEL_FORBIDDEN: Array[String] = ["Gd<", "Variant", "InstanceId", "instance_id", "singleton", "PhysicsServer",
 		"godot_error", "godot_print", "godot_warn", "#[func]", "#[godot_api]", "GodotClass", ".get(&", ".call(", "Node",
 		"RigidBody", "StringName", "GString", "Scs", "pub use", "/*", "unsafe"]
@@ -214,11 +215,8 @@ static func _engine_free_violations(path: String, forbidden: Array[String], use_
 			if line.contains(token):
 				found.append("%s:%d: %s (%s)" % [path.get_file(), i + 1, code, token])
 		if code.begins_with("use "):
-			var allowed: bool = false
-			for prefix: String in use_allowed:
-				if code.begins_with(prefix):
-					allowed = true
-			if not allowed:
+			var allowed: bool = use_allowed.any(func(prefix: String) -> bool: return code.begins_with(prefix))
+			if not allowed and not code.begins_with("use crate::relations"):
 				found.append("%s:%d: %s (an import outside the allow-list)" % [path.get_file(), i + 1, code])
 			continue
 		# Outside a `use` line, no path leaves the module: not into the crate, not up a level, not into godot.
@@ -233,6 +231,7 @@ func test_the_kernels_hold_no_engine_type() -> void:
 	for kernel_file: String in KERNEL_CHILD_FILES:
 		violations.append_array(_engine_free_violations(kernel_file, KERNEL_FORBIDDEN, KERNEL_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(ROWS_FILE, ROWS_FORBIDDEN, ROWS_USE_ALLOWED))
+	violations.append_array(_engine_free_violations(RELATIONS_FILE, KERNEL_FORBIDDEN, [] as Array[String]))
 	violations.append_array(_engine_free_violations(BOLT_KERNEL_FILE, KERNEL_FORBIDDEN, BOLT_KERNEL_USE_ALLOWED))
 	for user: String in BOLT_KERNEL_USERS:
 		assert_true(FileAccess.get_file_as_string(user).contains("use crate::bolt_kernels"), "%s reads the bolt kernels" % user)

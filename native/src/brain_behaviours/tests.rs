@@ -6,6 +6,7 @@ use godot::builtin::{Basis, Vector3};
 
 use super::*;
 use crate::kernels::contact::{Grid, Query, Work, sorted_cells_into};
+use crate::relations;
 use crate::rows::{Bolts, FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_RIGID, ROLE_SURFACE, Rows, Surface};
 use crate::surface;
 
@@ -24,7 +25,7 @@ mod wing;
 const STATION: i64 = 100;
 const RAIDER: i64 = 200;
 // Factions: 0 the station's people, 1 raiders.
-const RAIDER_SEES: [u8; 2] = [pilot::HOSTILE, pilot::FRIENDLY];
+const RAIDER_SEES: [u8; 2] = [relations::HOSTILE, relations::FRIENDLY];
 
 // The station: one box 100 m across and `2 * half_z` long about its origin, spinning at `spin` about +z.
 fn hull(half_z: f64, spin: f64) -> Surface {

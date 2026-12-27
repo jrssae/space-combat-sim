@@ -21,6 +21,7 @@ use crate::damage_store::landing::{self as dl, Ctx, LandHit, LandOut};
 use crate::landing_batch::{HitLog, push_changes};
 use crate::mine_kernels::{CAUSE_BLAST, KINDS};
 use crate::mine_rows::ScsMineRows;
+use crate::relations::Relations;
 use crate::sim_core::ScsSimCore;
 use crate::v3;
 
@@ -463,8 +464,7 @@ impl ScsBlastBatch {
             blast: true,
             friendly_fire: false,
             god_mode,
-            relation: &[],
-            factions: 0,
+            relations: &Relations::default(),
         };
         let logged = self.out.landed.len();
         let sm = &mut *s;

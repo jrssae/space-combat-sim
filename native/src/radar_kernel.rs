@@ -3,6 +3,7 @@
 // pass instead of a GDScript loop. Engine-free: plain columns in, plain columns out; `radar_plot.rs` is its shell.
 use godot::builtin::{Basis, Color, Vector2, Vector3};
 
+use crate::relations::{FRIENDLY, HOSTILE};
 use crate::v3::{length_squared, xform_inv};
 
 /// `RadarModel`'s constants.
@@ -30,10 +31,6 @@ pub const MARK_CIVILIAN: u8 = 1;
 pub const MARK_NAVIGATION: u8 = 2;
 pub const MARK_STATION: u8 = 3;
 
-/// `Factions.Relation` as the plot reads it.
-pub const RELATION_FRIENDLY: u8 = 0;
-pub const RELATION_HOSTILE: u8 = 2;
-
 /// A mark's shape (`RadarMarks`), in the order the painter draws them, so a station's rectangle lies under the ships and an
 /// enemy's diamond on top.
 pub const SHAPE_STATION: u8 = 0;
@@ -58,9 +55,9 @@ pub fn category(unknown: bool, mark: u8, relation: u8) -> u8 {
         CATEGORY_UNKNOWN
     } else if mark == MARK_NAVIGATION {
         CATEGORY_NAVIGATION
-    } else if relation == RELATION_HOSTILE {
+    } else if relation == HOSTILE {
         CATEGORY_ENEMY
-    } else if mark == MARK_CIVILIAN || relation != RELATION_FRIENDLY {
+    } else if mark == MARK_CIVILIAN || relation != FRIENDLY {
         CATEGORY_CIVILIAN
     } else {
         CATEGORY_ALLY

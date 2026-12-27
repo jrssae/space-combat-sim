@@ -2,6 +2,7 @@
 // an attacked one keeps running, or turns on a pursuer it cannot shake when armed.
 use super::*;
 use crate::civilian;
+use crate::relations;
 use crate::surface;
 use crate::v3::{dot, neg, normalized, sub};
 
@@ -37,7 +38,7 @@ fn civilian_bench() -> Bench {
 // The civilian thinks as one of the station's people: its own side friendly, raiders hostile.
 fn civilian_think(bench: &mut Bench, brain: &mut Brain, now_s: f64) -> Output {
     let inputs = Inputs {
-        relations: &[pilot::FRIENDLY, pilot::HOSTILE],
+        relations: &[relations::FRIENDLY, relations::HOSTILE],
         own_body_id: RAIDER,
         now_s,
         dt: 1.0 / 60.0,

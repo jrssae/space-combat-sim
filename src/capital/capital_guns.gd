@@ -73,7 +73,6 @@ var _stunned: Dictionary = {}  # ship -> true: in shock (`stun`)
 var _pool: MuzzleFlashPool = null
 var _fx: FxPool = null
 var _links: Dictionary = {}  # ship -> [[signal, callable], ...]: what tells it a ship's mounts changed
-var _hostility := NativeHostility.new()
 
 
 func _init() -> void:
@@ -460,7 +459,7 @@ func step_now(sim: SimCore, now_s: float, delta: float) -> void:
 	shots_last = 0
 	if _rows == null or (_owners.is_empty() and racks.is_empty()):
 		return
-	_hostility.refresh(_rows, sim)
+	sim.refresh_relations()
 	_rows.set_friendly_fire(bool(Settings.get_value(&"friendly_fire")))
 	var out: Array = _rows.step(now_s, delta)
 	step_us = float(_rows.last_us())

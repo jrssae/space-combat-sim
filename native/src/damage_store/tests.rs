@@ -220,23 +220,25 @@ fn the_store_hands_out_slots_again_once_freed() {
 
 mod landing_tests {
     use std::collections::HashMap;
+    use std::sync::LazyLock;
 
     use godot::builtin::Vector3;
 
     use super::super::landing::{self as dl, Ctx, LandHit, LandOut, Target};
     use super::super::{DamageStore, Hull};
     use super::ship;
+    use crate::relations::{FRIENDLY, HOSTILE, Relations};
 
     // Two factions: 0 and 1 hostile, each friendly to itself.
-    const RELATION: [u8; 4] = [2, 1, 1, 2];
+    static AT_WAR: LazyLock<Relations> =
+        LazyLock::new(|| Relations::new(2, &[FRIENDLY, HOSTILE, HOSTILE, FRIENDLY]).expect("two factions"));
 
     fn ctx() -> Ctx<'static> {
         Ctx {
             blast: false,
             friendly_fire: false,
             god_mode: false,
-            relation: &RELATION,
-            factions: 2,
+            relations: &AT_WAR,
         }
     }
 

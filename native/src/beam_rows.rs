@@ -7,6 +7,7 @@
 use godot::prelude::*;
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use crate::beam_kernels::bay_lane::Lane;
 use crate::beam_kernels::{self as bk, Beam, BeamDraw, BeamHit, BeamSpec, BeamWorld, Owner, Ride, Turn};
@@ -16,6 +17,7 @@ use crate::damage_store::landing::{self as dl, Ctx, LandHit};
 use crate::landing_batch::LandingBatch;
 use crate::friend_lane::FriendLane;
 use crate::on_trigger::{FireOrder, OnTrigger, Standing};
+use crate::relations::Relations;
 use crate::sim_core::ScsSimCore;
 use crate::v3::{add, dot, normalized, sub, xform};
 
@@ -25,7 +27,7 @@ const SPEC_LEN: usize = 8;
 const RIDE_LEN: usize = 7;
 
 /// Every capital's beam emitters as rows with no node per shot, stepped once a tick over the core's rows. Never calls the
-/// engine or `Factions`: the caller passes the hostility table (by the core's faction indices) and lands what the step
+/// engine or `Factions`: the core holds the relations, and GDScript lands what the step
 /// returns.
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
@@ -35,9 +37,7 @@ pub struct ScsBeamRows {
     beams: Vec<Beam>,
     owner_of: Vec<u32>,
     owners: Vec<Owner>,
-    hostile: Vec<bool>,
-    relation: Vec<u8>,
-    factions: usize,
+    relations: Arc<Relations>,
     // The damage store the hits land on, and each owner's faction (by `owners`' order).
     store: Option<Gd<ScsDamageStore>>,
     owner_factions: Vec<StringName>,
@@ -69,23 +69,6 @@ impl ScsBeamRows {
         true
     }
 
-    /// The hostility table, row-major by the core's faction indices (1 hostile): `count` factions square.
-    #[func]
-    fn set_hostility(&mut self, count: i64, matrix: PackedByteArray) -> bool {
-        let n = usize::try_from(count).unwrap_or(0);
-        if matrix.len() != n * n {
-            godot_error!(
-                "ScsBeamRows.set_hostility: {} entries for {n} factions",
-                matrix.len()
-            );
-            return false;
-        }
-        self.factions = n;
-        self.hostile = matrix.as_slice().iter().map(|&b| b == 1).collect();
-        self.relation = matrix.as_slice().to_vec();
-        true
-    }
-
     /// The damage store the hits land on (M10-T75).
     #[func]
     fn attach_store(&mut self, store: Gd<ScsDamageStore>) -> bool {
@@ -102,14 +85,6 @@ impl ScsBeamRows {
             }
             self.owner_factions[o] = faction;
         }
-    }
-
-    /// How many factions the core knows now (the hostility table must cover them all).
-    #[func]
-    fn faction_count(&self) -> i64 {
-        self.core
-            .as_ref()
-            .map_or(0, |c| c.bind().factions.len() as i64)
     }
 
     /// Ship `body` and its own bodies (hull and rotating sections), which its beams pass through. Again: the bodies change.
@@ -550,7 +525,7 @@ impl ScsBeamRows {
         };
         let start = usize::try_from(start).unwrap_or(0).min(self.hits.len());
         self.gather(&core, &store, start);
-        let ctx = Ctx { blast: false, friendly_fire, god_mode, relation: &self.relation, factions: self.factions };
+        let ctx = Ctx { blast: false, friendly_fire, god_mode, relations: &self.relations };
         let out = self.landing.land(&mut core, &mut store, start, now_s, &ctx);
         self.landing.us += started.elapsed().as_secs_f64() * 1e6;
         out
@@ -569,6 +544,7 @@ impl ScsBeamRows {
             return out;
         };
         let guard = core.bind();
+        self.relations = Arc::clone(&guard.relations);
         self.owner_rows.clear();
         self.owner_rows
             .extend(self.owners.iter().map(|o| guard.row_of_id(o.body) as i32));
@@ -576,8 +552,8 @@ impl ScsBeamRows {
             rows: &guard.rows,
             hull_rows: &guard.sweep_rows,
             owner_rows: &self.owner_rows,
-            hostile: &self.hostile,
-            factions: self.factions,
+            hostile: self.relations.hostile(),
+            factions: self.relations.count(),
             row_of: |id: i64| usize::try_from(guard.row_of_id(id)).ok(),
         };
         let kernel_started = std::time::Instant::now();

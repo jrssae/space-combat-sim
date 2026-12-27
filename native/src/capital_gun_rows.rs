@@ -9,12 +9,14 @@
 use godot::prelude::*;
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use crate::capital_far_fire::{self as cf, Clock, Far, FarHit, FarShot};
 use crate::capital_gun_arcs as arcs;
 use crate::damage_rows::ScsDamageStore;
 use crate::damage_store::landing::{Ctx, LandHit};
 use crate::landing_batch::LandingBatch;
+use crate::relations::Relations;
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_TIER};
 use crate::capital_gun_kernels::{self as ck, GunWorld, Missile, Mount, Owner, Shot, Tally};
 use crate::capital_intercepts::{GuardView, Guards, Met, PulseShot};
@@ -33,7 +35,7 @@ use crate::v3::{add, normalized, xform};
 pub(crate) const SPEC_LEN: usize = 22;
 
 /// Every capital's gun turrets and launchers as rows with no node, stepped once a tick over the core's rows. Never calls
-/// the engine or `Factions`: the caller passes the hostility table (by the core's faction indices).
+/// the engine or `Factions`: the core holds the relations.
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct ScsCapitalGuns {
@@ -43,9 +45,7 @@ pub struct ScsCapitalGuns {
     pub(crate) owner_of: Vec<u32>,
     pub(crate) owners: Vec<Owner>,
     missiles: Vec<Missile>,
-    hostile: Vec<bool>,
-    friendly: Vec<bool>,
-    factions: usize,
+    relations: Arc<Relations>,
     guards: Guards,
     next_id: i64,
     // Per-step scratch, kept between ticks.
@@ -62,13 +62,12 @@ pub struct ScsCapitalGuns {
     last_us: f64,
     kernel_us: f64,
     friendly_fire: bool,
-    // The far fire (M10-T85): its state, the tick's hits and the mounts that fired, each owner's far row, the relations
-    // (1 hostile, 2 friendly), each warhead's blast at its centre, the store the hits land on, the batch's buffers.
+    // The far fire (M10-T85): its state, the tick's hits and the mounts that fired, each owner's far row, each warhead's blast at
+    // its centre, the store the hits land on, the batch's buffers.
     pub(crate) far: Far,
     far_hits: Vec<FarHit>,
     far_shots: Vec<FarShot>,
     far_rows: Vec<i32>,
-    relation: Vec<u8>,
     warheads: [f64; 3],
     store: Option<Gd<ScsDamageStore>>,
     landing: LandingBatch,
@@ -89,21 +88,6 @@ impl ScsCapitalGuns {
     #[func]
     fn attach_core(&mut self, core: Gd<ScsSimCore>) -> bool {
         self.core = Some(core);
-        true
-    }
-
-    /// The relations table, row-major by the core's faction indices (1 hostile, 2 friendly, 0 neutral): `count` factions square.
-    #[func]
-    fn set_hostility(&mut self, count: i64, matrix: PackedByteArray) -> bool {
-        let n = usize::try_from(count).unwrap_or(0);
-        if matrix.len() != n * n {
-            godot_error!("ScsCapitalGuns.set_hostility: {} entries for {n} factions", matrix.len());
-            return false;
-        }
-        self.factions = n;
-        self.hostile = matrix.as_slice().iter().map(|&b| b == 1).collect();
-        self.friendly = matrix.as_slice().iter().map(|&b| b == 2).collect();
-        self.relation = matrix.as_slice().to_vec();
         true
     }
 
@@ -128,12 +112,6 @@ impl ScsCapitalGuns {
         for (k, w) in self.warheads.iter_mut().enumerate() {
             *w = d.get(k).copied().filter(|x| x.is_finite()).unwrap_or(0.0).max(0.0);
         }
-    }
-
-    /// How many factions the core knows now (the hostility table must cover them all).
-    #[func]
-    fn faction_count(&self) -> i64 {
-        self.core.as_ref().map_or(0, |c| c.bind().factions.len() as i64)
     }
 
     /// Ship `body` and its own bodies (hull and rotating sections), which never block or take its fire. Again: they change.
@@ -589,7 +567,7 @@ impl ScsCapitalGuns {
         };
         let start = usize::try_from(start).unwrap_or(0).min(self.far_hits.len());
         self.gather(&core, &store, start);
-        let ctx = Ctx { blast: false, friendly_fire, god_mode, relation: &self.relation, factions: self.factions };
+        let ctx = Ctx { blast: false, friendly_fire, god_mode, relations: &self.relations };
         let out = self.landing.land(&mut core, &mut store, start, now_s, &ctx);
         self.landing.us += started.elapsed().as_secs_f64() * 1e6;
         out
@@ -667,6 +645,7 @@ impl ScsCapitalGuns {
         let Some(mut core) = self.core.clone() else {
             return out;
         };
+        self.relations = Arc::clone(&core.bind().relations);
         let live = delta.is_finite() && delta > 0.0;
         // Each bolt's shooter's row, for what the guarding ship perceives of it (Q55): only while there are batteries.
         let guarding = !self.guards.book.pulses.is_empty() || self.mounts.iter().any(|m| m.spec.role == ck::ROLE_PD);
@@ -684,8 +663,8 @@ impl ScsCapitalGuns {
                 &mut c.bolts,
                 &c.rows,
                 &self.shooter_rows,
-                &self.hostile,
-                self.factions,
+                self.relations.hostile(),
+                self.relations.count(),
                 &self.missiles,
                 &mut self.mets,
             );
@@ -703,8 +682,8 @@ impl ScsCapitalGuns {
             rows,
             hull_rows: &guard.sweep_rows,
             owner_rows: &self.owner_rows,
-            hostile: &self.hostile,
-            factions: self.factions,
+            hostile: self.relations.hostile(),
+            factions: self.relations.count(),
             row_of: |id: i64| usize::try_from(guard.row_for_kernel(id)).ok(),
             rest: guard.frame_rest().velocity,
             tier_targets: true,
@@ -713,7 +692,7 @@ impl ScsCapitalGuns {
         self.scratch.lane.begin(self.friendly_fire);
         if live {
             if guarding {
-                let view = GuardView { friendly: &self.friendly, shooter_rows: &self.shooter_rows };
+                let view = GuardView { relations: &self.relations, shooter_rows: &self.shooter_rows };
                 self.guards.step(
                     &mut self.mounts,
                     &self.owners,
@@ -767,8 +746,8 @@ impl ScsCapitalGuns {
                 rows,
                 hull_rows: &guard.sweep_rows,
                 owner_rows: &self.far_rows,
-                hostile: &self.hostile,
-                factions: self.factions,
+                hostile: self.relations.hostile(),
+                factions: self.relations.count(),
                 row_of: |id: i64| usize::try_from(guard.row_for_kernel(id)).ok(),
                 rest: guard.frame_rest().velocity,
                 tier_targets: true,

@@ -8,6 +8,7 @@ use crate::brain_maths::Capability;
 use crate::capital_brain::{BrainMount, BrainPoint, Doctrine, Entry, MODE_HELD, POINT_SECTION, ROLE_AC, STATE_ENGAGE, Status, think_all};
 use crate::capital_helm::{Helm, command};
 use crate::kernels::contact::{Grid, sorted_cells_into};
+use crate::relations::{FRIENDLY, HOSTILE, Relations};
 use crate::rows::{FLAG_RIGID, ROLE_SURFACE};
 use crate::surface::from_packed;
 
@@ -118,7 +119,7 @@ impl Sky {
                 ..Default::default()
             })
             .collect();
-        Sky { rows, job: CapitalJob { entries, relations: vec![2, 1, 1, 2], stride: 2, friendly_fire: true, ..Default::default() }, helms: false }
+        Sky { rows, job: CapitalJob { entries, relations: Arc::new(Relations::new(2, &[FRIENDLY, HOSTILE, HOSTILE, FRIENDLY]).expect("two sides at war")), friendly_fire: true, ..Default::default() }, helms: false }
     }
 
     // A rock of `radius` at `at`.

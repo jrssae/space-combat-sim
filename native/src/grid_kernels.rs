@@ -32,10 +32,11 @@ use crate::intercept_kernels::{
     time_to_hull,
 };
 use crate::kernels::contact::{self, Grid, Query, View};
+use crate::relations::{FRIENDLY, HOSTILE, Relations};
 use crate::rows::{Bolts, FLAG_DISABLED, FLAG_HULK, FLAG_TIER, Piece, Rows};
 use crate::stealth;
 use crate::surface;
-use crate::turret_kernels::{self as tk, PickMount, REL_FRIENDLY, REL_HOSTILE, relation};
+use crate::turret_kernels::{self as tk, PickMount};
 use crate::v3::{add, dist_sq, dot, normalized, scale, sub, xform};
 #[cfg(test)]
 use crate::v3::length;
@@ -198,9 +199,9 @@ pub fn aim_on(rows: &Rows, surface_rows: &[usize], j: usize, from: Vector3) -> (
 
 /// The big hulls among `surface_rows` the batteries of grid people `grid` guard: all but those hostile to it, whose own shots
 /// leave past their own hull.
-pub fn guarded_rows(rows: &Rows, surface_rows: &[usize], grid: u32, relations: &[u8], stride: usize, out: &mut Vec<usize>) {
+pub fn guarded_rows(rows: &Rows, surface_rows: &[usize], grid: u32, relations: &Relations, out: &mut Vec<usize>) {
     out.clear();
-    out.extend(surface_rows.iter().filter(|&&j| relation(relations, stride, grid, rows.faction_ix[j]) != REL_HOSTILE));
+    out.extend(surface_rows.iter().filter(|&&j| relations.of(grid, rows.faction_ix[j]) != HOSTILE));
 }
 
 /// A grid mount's velocity at `pivot`: its row's, plus a turning surface's skin speed there (the drum's mounts).
@@ -218,8 +219,7 @@ pub fn mount_velocity(rows: &Rows, r: usize, pivot: Vector3) -> Vector3 {
 /// What a grid gun's pick works with besides the rows: the relations, the latch, the big hulls that block it, the brains'
 /// broad phase and the caller's scratch.
 pub struct PickCtx<'a> {
-    pub relations: &'a [u8],
-    pub stride: usize,
+    pub relations: &'a Relations,
     pub latch: &'a Latch,
     pub surface_rows: &'a [usize],
     pub grid: &'a Grid,
@@ -292,7 +292,7 @@ pub fn pick<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, m: &PickMount, ctx: &mut
             if rows.body_ids[j] != m.only {
                 continue;
             }
-        } else if relation(ctx.relations, ctx.stride, m.faction_ix, side) != REL_HOSTILE || !stealth::locks(rows, own, j) {
+        } else if ctx.relations.of(m.faction_ix, side) != HOSTILE || !stealth::locks(rows, own, j) {
             continue;
         }
         let covered = cover.map(|(at, _)| f64::from(dist_sq(rows.positions[j], at)));
@@ -370,8 +370,8 @@ pub struct MountPoint {
 
 /// Whether bolt `p` is a shot an interceptor of faction `grid` may take: a missile or a pulse bolt (never a beam or a mine),
 /// not spent, of a side hostile to it (the grid reads true factions, Q55).
-pub fn interceptable(bolts: &Bolts, p: usize, grid: u32, relations: &[u8], stride: usize) -> bool {
-    ik::is_shot(bolts, p) && relation(relations, stride, grid, bolts.faction_ix[p]) == REL_HOSTILE
+pub fn interceptable(bolts: &Bolts, p: usize, grid: u32, relations: &Relations) -> bool {
+    ik::is_shot(bolts, p) && relations.of(grid, bolts.faction_ix[p]) == HOSTILE
 }
 
 /// A grid battery's incoming fire at `pivot` within `reach_m`: each hostile missile or bolt (`interceptable`) whose path meets
@@ -383,8 +383,7 @@ pub fn incoming(
     surface_rows: &[usize],
     bolts: &Bolts,
     grid: u32,
-    relations: &[u8],
-    stride: usize,
+    relations: &Relations,
     pivot: Vector3,
     reach_m: f64,
     now_s: f64,
@@ -396,7 +395,7 @@ pub fn incoming(
         0..bolts.ids.len(),
         pivot,
         reach_m,
-        |p| interceptable(bolts, p, grid, relations, stride),
+        |p| interceptable(bolts, p, grid, relations),
         |p| {
             let when = &mut hull_times[p];
             if when.is_nan() {
@@ -444,14 +443,13 @@ pub fn hit_frees<N: Fn(Vector3) -> bool>(
     victim: usize,
     enemy: u32,
     grid: u32,
-    relations: &[u8],
-    stride: usize,
+    relations: &Relations,
     near: N,
 ) -> bool {
-    if relation(relations, stride, grid, enemy) != REL_HOSTILE {
+    if relations.of(grid, enemy) != HOSTILE {
         return false;
     }
-    if relation(relations, stride, grid, rows.faction_ix[victim]) != REL_FRIENDLY {
+    if relations.of(grid, rows.faction_ix[victim]) != FRIENDLY {
         return false;
     }
     rows.surface(victim).is_some() || near(rows.positions[victim])
@@ -460,11 +458,11 @@ pub fn hit_frees<N: Fn(Vector3) -> bool>(
 #[cfg(test)]
 /// This tick's hits of every pulse in flight (M7-T41): the shared sweep (`intercept_kernels::pulse_hits_by`) with the grid's
 /// true-faction relations: a pulse takes only a side hostile to its own.
-pub fn pulse_hits(bolts: &Bolts, relations: &[u8], stride: usize, scratch: &mut PulseScratch, out: &mut Vec<PulseHit>) {
+pub fn pulse_hits(bolts: &Bolts, relations: &Relations, scratch: &mut PulseScratch, out: &mut Vec<PulseHit>) {
     ik::pulse_hits_by(
         bolts,
         |_| true,
-        |p, q| relation(relations, stride, bolts.faction_ix[p], bolts.faction_ix[q]) == REL_HOSTILE,
+        |p, q| relations.of(bolts.faction_ix[p], bolts.faction_ix[q]) == HOSTILE,
         scratch,
         out,
     );

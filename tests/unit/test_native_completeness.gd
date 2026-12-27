@@ -32,6 +32,7 @@ const SHELLS: Dictionary[String, String] = {
 	"res://native/src/ephemeris_binding.rs": "the ScsEphemeris class",
 	"res://native/src/flight_step.rs": "the ScsFlightStep class: applies forces through the physics server",
 	"res://native/src/hit_sweep.rs": "the ScsHitSweep class",
+	"res://native/src/landing_batch.rs": "the batches' answers to GDScript: packed columns and calls into the damage store",
 	"res://native/src/lane_run_rows.rs": "the ScsLaneRun class",
 	"res://native/src/missile_racks.rs": "the fighters' missile racks' part of the ScsCapitalGuns class",
 	"res://native/src/mine_rows.rs": "the ScsMineRows class",
@@ -104,7 +105,7 @@ static func _guarded() -> PackedStringArray:
 			SimCoreTest.VOICE_KERNEL_FILE, SimCoreTest.RAM_TRACKER_FILE, SimCoreTest.SURFACE_KERNEL_FILE, SimCoreTest.SOLID_POINT_FILE,
 			SimCoreTest.WEAPON_KERNEL_FILE, SimCoreTest.BRAIN_STEP_FILE, SimCoreTest.TIER_FILE, SimCoreTest.TIER_FIRE_FILE, SimCoreTest.TIER_DRAW_FILE,
 			SimCoreTest.EPHEMERIS_FILE, SimCoreTest.GRAVITY_FILE, SimCoreTest.FRAME_FILE, SimCoreTest.RADAR_KERNEL_FILE,
-			SimCoreTest.LANE_RUN_FILE, SimCoreTest.STATION_TARGET_FILE])
+			SimCoreTest.LANE_RUN_FILE, SimCoreTest.STATION_TARGET_FILE, SimCoreTest.RELATIONS_FILE])
 	for list: Array[String] in [SimCoreTest.KERNEL_CHILD_FILES, SimCoreTest.BRAIN_FILES, SimCoreTest.TURRET_KERNEL_FILES,
 			SimCoreTest.DAMAGE_KERNEL_FILES, SimCoreTest.MINE_KERNEL_FILES, SimCoreTest.CAPITAL_BRAIN_FILES, SimCoreTest.BEAM_KERNEL_FILES,
 			SimCoreTest.CAPITAL_GUN_ARC_FILES, SimCoreTest.LAUNCHER_FILES, SimCoreTest.DOCK_KERNEL_FILES]:
