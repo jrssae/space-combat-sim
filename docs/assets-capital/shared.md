@@ -614,8 +614,8 @@ central pod, about a Starfury's gun power, and it turns slower than a Starfury; 
 
 ### Scores
 
-The maintainer's scores (2026-12-25) say how much one ship is worth in a fight. They replace every earlier rule and ladder (the
-square law, the wish that the ancients do more damage). A score counts the ship without its fighters; an Omega is 100, and a Starfury against a capital ship is 8.
+The maintainer's scores say how much one ship is worth in a fight. They replace every earlier ladder.
+A score counts the ship without its fighters; an Omega is 100, and a Starfury against a capital ship is 8.
 
 | Ship | Score | Ship | Score |
 |---|---|---|---|
@@ -626,7 +626,7 @@ square law, the wish that the ancients do more damage). A score counts the ship 
 | Sharlin | 220 | Drakh carrier | 60 |
 | Warlock | 175 | Sunhawk | 40 |
 | Primus | 115 | Raider strike carrier | 15 |
-| Omega | 100 | | |
+| Omega | 100 | Vorchan II | 115 |
 | G'Quan | 95 | Vorlon fighter (a Starfury is 1) | 3.2 |
 | White Star, Stormfalcon | 85 | Nial, Shadow fighter | 1.6 |
 | Shadow scout, Drakh raider | 85 | Thunderbolt, Sentri | 1.2, 1.1 |
@@ -636,8 +636,8 @@ square law, the wish that the ancients do more damage). A score counts the ship 
 **From scores to a bar.** Add up each side's scores. At 1.5 times the other's or more a side wins 4 or 5 of 5 fights, from 1.15 times
 3 or more, and closer than that 1 to 4. Among fighters, by their own scores over 10 fights: 9 or more, 5 to 9, and 3 to 7.
 
-**Babylon 5 alone,** nobody helping it, from ahead, abeam, and astern: it loses to one Omega in 3 or 4 of 5 fights, and the winner is badly hurt; it
-wins against a Primus, a G'Quan, and a Nova. It keeps its one heavy cannon.
+**Babylon 5 alone,** from ahead, abeam, and astern: it loses to one Omega from ahead and abeam, and the winner is badly hurt; it
+wins against a Primus, a G'Quan, a Nova, and a Hyperion.
 
 ### Sections, mounts and blasts
 
@@ -711,7 +711,7 @@ Recharge by `capitals.json` category:
 
 Each fight is seeded and headless through the native core, run at 8x like the station grid test, behind `GUT_BALANCE`
 (`tests/balance_suite.txt`). `scripts/balance_fights.sh` flies them all from `tests/balance/fights.json`, which holds every bar below. Seeds: 5
-(fighters 10, F2 6). Times are sim time.
+(fighters 10, B17 10). Times are sim time.
 
 | # | Fight | Bar |
 |---|---|---|
@@ -723,8 +723,8 @@ Each fight is seeded and headless through the native core, run at 8x like the st
 | B6 | Victory vs Sharlin | the Victory wins at least 4 of 5, within 120 s: its main gun |
 | B7 | Vorchan vs Sunhawk | the Vorchan wins at least 4 of 5; 45 to 150 s |
 | B8 | 12 Starfuries vs a Vorchan | the squadron wins in 70 to 180 s, losing 1 to 4 |
-| B9 | 12 Starfuries vs a Sunhawk | the squadron wins in 40 to 120 s, losing 2 or fewer |
-| B10 | 12 Starfuries vs an Omega, none launched, the squadron ordered to press (no abort) | the squadron (96 to 100) wins 1 to 4 of 5, in 600 to 900 s (proposed) |
+| B9 | 12 Starfuries vs a Sunhawk (96 to 40) | the squadron wins at least 4 of 5, losing half or fewer |
+| B10, B17 | 12 / 24 Starfuries vs an Omega, none launched, ordered to press | twelve lose / 24 win 3 to 7 of 10 (Q510), the winner half gone |
 | B11 | 12 Starfuries vs a Sharlin | the squadron aborts after losing 6 within 10 min; the Sharlin keeps 40 % hull or more |
 | B12 | strike carrier + 6 Delta-Vs vs a Hyperion with its 6 Starfuries guarding 2 Saturns | the raid fails in at least 2 of 3 (1 Saturn lost or none) and the carrier jumps out |
 | B13 | 2 strike carriers vs an Omega | the carriers withdraw within 180 s; the Omega keeps 95 % or more |
@@ -732,5 +732,6 @@ Each fight is seeded and headless through the native core, run at 8x like the st
 | B15 | small battlecrab vs 3 Omegas | either side wins 1 to 4 of 5; 180 to 480 s |
 | B16 | Nova vs Omega | the Omega wins at least 3 of 5; 240 to 540 s |
 | N, C | the newer hulls and the pairs between them | by the scores |
-| S | Babylon 5 alone vs an Omega / a Primus, a G'Quan, or a Nova, from ahead, abeam, and astern | the Omega wins 3 or 4 of 5, at 60 % hull or less, in 300 to 1 080 s (the time is proposed) / Babylon 5 wins at least 4 of 5 |
+| S | Babylon 5 alone vs an Omega / a Primus, a G'Quan, a Nova, or a Hyperion, from ahead, abeam, and astern | the Omega wins from ahead and abeam, at 60 % hull or less, and loses from astern (Q513), in 300 to 1 080 s / Babylon 5 wins at least 4 of 5 |
 | F1 | 4 of each fighter vs 4 Starfuries, 10 fights | Sentri and Sky Serpent win 3 to 7; Frazi and Falkosi 1 to 5; Thunderbolt 5 to 9; Nial, Shadow, and Vorlon fighter 9 or more; Delta-V 2 at most |
+| F2 | 6 Frazis vs 6 Sentris, 10 fights | the Frazis (0.8 to 1.1) win 1 to 5 |

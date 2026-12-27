@@ -378,7 +378,7 @@ func _is_over() -> bool:
 # --- the result ------------------------------------------------------------------------------------------------------------
 
 
-# Where each warship is from the first enemy one, how fast, what it has left and what its captain does, every `TRACK_S`.
+# Where each warship is from the first enemy one, how fast, what it has left, what its captain does, and its rounds, every `TRACK_S`.
 func _sample() -> Array:
 	var out: Array = [roundi(_now())]
 	for d: Dictionary in caps:
@@ -392,7 +392,7 @@ func _sample() -> Array:
 				foe = (other["ship"] as CapitalShip).global_position
 				break
 		out.append([roundi(cap.global_position.distance_to(foe)), roundi((cap.linear_velocity - main.world.rest_velocity()).length()), _hull(cap),
-				String(CapitalBrains.of(main.world).brain_state(cap).get("state", ""))])
+				String(CapitalBrains.of(main.world).brain_state(cap).get("state", "")), Array(CapitalGuns.of(main.world).tubes.rounds(cap))])
 	out.append([_fighters(0).size(), _fighters(1).size()])
 	if _is_at_station():
 		out.append(roundi(station.damage.hull_hp))
