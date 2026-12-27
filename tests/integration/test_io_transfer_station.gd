@@ -131,6 +131,10 @@ func test_its_bay_is_marked_for_docking_but_takes_nobody_yet() -> void:
 	options["takes_craft"] = true
 	var berths: CarrierCradles = BayBerths.of(post.hardpoints(), options)
 	assert_eq(berths.count(), 2, "the marks are there for the day it does")
+	assert_true(BayBerths.are_middles(bay), "the platforms lie side by side along the bay's axis")
+	assert_eq([berths.positions[0].x, berths.positions[1].x], [20.0, -20.0])
+	for way: Vector3 in berths.out_axes:
+		assert_eq(way, Vector3.FORWARD)
 
 
 func test_shots_meet_the_ring_where_it_stands_and_pass_between_its_spokes_near_and_far() -> void:

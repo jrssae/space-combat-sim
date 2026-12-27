@@ -88,13 +88,31 @@ class ShapeTests(unittest.TestCase):
     def test_the_craft_the_berths_name_pass_the_door_and_lie_free_in_the_hall(self) -> None:
         self.assertEqual(bay.CRAFT, ("ea_shuttle", "ea_survey_shuttle"))
         walls = [s for m in self.still if m.section == "bay" for s in m.shapes if not s.name.startswith("drum")]
+        carry = bay.DECK_Y + bay.CARRY_M
         for k, (wide, tall, long) in enumerate(bay.CRAFT_M):
-            axes = bay.lane_axes(k)
-            box = np.array([(x, y, z) for x in np.linspace(-0.5, 0.5, 5) for y in np.linspace(0.06, 1.0, 5) for z in np.linspace(-0.5, 0.5, 9)]) * (wide, tall, long)
-            for back_m in np.linspace(-0.6 * long, bay.RUN_M[k], 12):  # all the way in along its lane
-                at = bay.lane(k, back_m) + box @ np.array([axes[0], axes[2], axes[1]])
-                near = min(float(s.distance(at).min()) for s in walls)
-                self.assertGreater(near, 0.05, f"{bay.CRAFT[k]} {back_m:.0f} m in")
+            other = 1 - k
+            size, x = np.array(bay.CRAFT_M[other]), bay.ACROSS_M[other]
+            low = np.array([x - 0.5 * size[0], bay.DECK_Y, bay.DOOR_Z + bay.RUN_M[other] - 0.5 * size[2]])
+            parked = (low, low + size)  # a craft on the other platform
+            box = np.array([(x, y, z) for x in np.linspace(-0.5, 0.5, 9) for y in np.linspace(0.0, 1.0, 9) for z in np.linspace(-0.5, 0.5, 17)]) * (wide, tall, long)
+            rest = bay.DOOR_Z + bay.RUN_M[k]
+            way = [(0.0, carry, z) for z in np.linspace(bay.DOOR_Z - 0.6 * long, rest, 30)]  # in along the middle
+            way += [(x, carry, rest) for x in np.linspace(0.0, bay.ACROSS_M[k], 12)]  # sideways over its platform
+            way += [(bay.ACROSS_M[k], y, rest) for y in np.linspace(carry, bay.DECK_Y + 0.15, 8)]  # down
+            for place in way:
+                at = np.array(place) + box
+                what = f"{bay.CRAFT[k]} at {np.round(place, 1)}"
+                self.assertGreater(min(float(s.distance(at).min()) for s in walls), 0.05, what)
+                self.assertFalse(((at > parked[0]) & (at < parked[1])).all(axis=1).any(), f"{what}: the parked craft")
+
+    def test_the_platforms_stand_straight_and_side_by_side(self) -> None:
+        params = bay.bay_params()
+        self.assertEqual(params["berth_across_m"], list(bay.ACROSS_M))
+        self.assertNotIn("berth_fan_deg", params)
+        self.assertEqual(bay.ACROSS_M[0], -bay.ACROSS_M[1])
+        for k, ((wide, tall, _long), up) in enumerate(zip(bay.CRAFT_M, params["berth_height_m"], strict=True)):
+            self.assertAlmostEqual(up - 0.5 * tall, bay.DECK_Y, places=3, msg="it rests on its platform")
+            self.assertGreater(abs(bay.ACROSS_M[k]) - 0.5 * wide, 0.5 * bay.CRAFT_M[1 - k][0], "clear of the other one coming in")
 
     def test_the_door_shuts_the_opening_and_clears_it_open(self) -> None:
         leaves = {name: triangles(door.leaf(name).module(name, "bay", station.spec().style.style)) for name in door.LEAVES}

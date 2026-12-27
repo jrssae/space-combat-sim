@@ -33,10 +33,15 @@ parts `parts/io_station_*.py`, its paint `styles/io_transfer_station.py`.
 
 ## The docking bay
 
-The hall takes a crew shuttle and a survey shuttle (47.5 m) side by side. `bay_dock` carries all that docking reads: two lanes through the middle
-of the door, turned 11.5 degrees to either side, how far back each craft rests, the opening's outline, and `visitors`. Docking is switched off by one
-word of data, `takes_craft: false` in `carrier_launch.hulls` of `data/capitals/capitals.json`; without it the station gets a hangar and berths as the
-Asimov has them.
+The hall takes a crew shuttle and a survey shuttle (47.5 m) side by side, on two level platforms along the bay's axis with the quay between them.
+`bay_dock` carries what docking reads: each craft's place (`berth_across_m` 20 m to either side, `berth_run_m` back from the door, `berth_height_m`
+over the mouth's middle), the opening's outline, and `visitors`. Docking is switched off by one word of data, `takes_craft: false` in
+`carrier_launch.hulls` of `data/capitals/capitals.json`.
+
+**The mission that builds docking here needs a sideways move.** The door is 30 m wide and the two craft (18.8 and 20 m) do not fit through side by
+side, so a straight lane out of a berth clips the door. A craft comes in along the middle with its underside 2.4 m over the platforms' level
+(`io_station_bay.CARRY_M`), moves sideways over its platform, and comes down; it leaves the same way. `test_io_transfer_station.py` flies this way.
+Without the move, removing `takes_craft` alone gives craft that pass through the door's frame.
 
 ## In the game
 

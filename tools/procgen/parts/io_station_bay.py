@@ -4,9 +4,11 @@
 The tube's cross and its length are the source model's, brought to the size of the show's mouth (``io_station_hub.cross``). The model's tube is an open
 pipe through the whole middle; the lock, the hall and everything in it are drawn here, after Babylon 5's docking bay.
 
-Everything docking needs is in the bay's hardpoint, as the Asimov's bay has it: both lanes run straight out through the middle of the door, turned to the
-two sides (``berth_fan_deg``), and ``berth_run_m`` says how far back along its lane a craft's middle rests. The station's docking is switched off by its
-data, not here (``carrier_launch`` in ``data/capitals/capitals.json``).
+Everything docking needs is in the bay's hardpoint: the two platforms lie side by side, level and along the bay's axis, ``berth_across_m`` says how far
+to starboard of the door's middle each craft rests, ``berth_run_m`` how far back from the door, and ``berth_height_m`` how far over the middle of the
+mouth. The door is too narrow for both craft side by side, so a craft comes in along the middle, moves sideways over its platform and comes down.
+Docking must fly that sideways move: a straight lane out of a berth would clip the door. The station's docking is switched off by its data, not here
+(``carrier_launch`` in ``data/capitals/capitals.json``).
 
 The faces inside the lock's door lie on the layer the sun does not light: the bay's own box holds the way in between the arms, :func:`indoors` the rest.
 """
@@ -34,10 +36,10 @@ HALL_Z = (-WALL_Z + 0.4, 45.0)  # where the way in opens into the hall, and its 
 HALL = (33.4, 21.2, 10.4)  # half the hall, and how far its corners are cut
 DECK_Y = -9.4  # the berths' platforms, level with the floor of the mouth's arms
 RIBS = ((-70.4, -69.0, 0.8), (-67.2, -66.2, 0.5), *((-49.2 + 3.1 * k, -48.0 + 3.1 * k, 0.8 if k % 3 == 0 else 0.45) for k in range(12)))  # round the tube: from z, to z, height
-FAN_DEG = 11.5  # each lane is turned this far from the axis
 CRAFT = ("ea_shuttle", "ea_survey_shuttle")  # the crew shuttle to starboard, the survey shuttle to port
-FAN = (-FAN_DEG, FAN_DEG)
-RUN_M = (82.0, 71.5)  # how far back along its lane each craft's middle rests, from the door
+ACROSS_M = (20.0, -20.0)  # each berth's middle, to starboard of the bay's axis
+RUN_M = (80.4, 70.8)  # how far back from the door each craft's middle rests
+CARRY_M = 2.4  # a craft's underside stays this far over the platforms' level until it is over its own
 CRAFT_M = ((18.8, 10.7, 38.0), (20.0, 18.3, 47.5))  # their width with the wings folded, height, and length
 RED, WARM, COOL = (1.0, 0.10, 0.045), (1.0, 0.86, 0.66), (0.86, 0.92, 1.0)
 
@@ -67,17 +69,12 @@ def indoors(points: np.ndarray) -> np.ndarray:
     return (way & _within(points, INSIDE)) | (hall & _within(points, ROOM))
 
 
-def lane(k: int, back_m: float, side_m: float = 0.0, y: float = DECK_Y) -> np.ndarray:
-    """A place on a berth's lane: so far back from the door along it, and to its side."""
-    a = math.radians(FAN[k])
-    way = np.array([math.sin(a), 0.0, -math.cos(a)])
-    return np.array([0.0, y, DOOR_Z]) - way * back_m + np.array([math.cos(a), 0.0, math.sin(a)]) * side_m
+BERTH_AXES = np.array([[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0]])  # a berth's axes, as rows: to starboard, back along it, up
 
 
-def lane_axes(k: int) -> np.ndarray:
-    """A lane's axes, as rows: to its side, back along it, up."""
-    a = math.radians(FAN[k])
-    return np.array([[math.cos(a), 0.0, math.sin(a)], [-math.sin(a), 0.0, math.cos(a)], [0.0, 1.0, 0.0]])
+def berth(k: int, back_m: float, side_m: float = 0.0, y: float = DECK_Y) -> np.ndarray:
+    """A place along a berth's platform: so far back from the door, and to the side of its middle."""
+    return np.array([ACROSS_M[k] + side_m, y, DOOR_Z + back_m])
 
 
 # --- the tube ----------------------------------------------------------------------------------------------------------------------------
@@ -207,7 +204,7 @@ def hall() -> Heap:
     for z in (22.0, 38.0):
         heap.block((0.0, 0.5 * (DECK_Y - 1.4 - HALL[1]), z), np.array([x_, AXIS, y_]), (1.2, 1.2, 0.5 * (HALL[1] + DECK_Y - 1.4)), "bay_metal", bottom=False)
     for k in range(9):
-        size = (0.9 + 0.35 * chance(k, 81), 1.0 + 0.5 * chance(k, 83), 0.8 + 0.5 * chance(k, 87))
+        size = (0.9 + 0.35 * chance(k, 81), 1.0 + 0.5 * chance(k, 83), 0.6 + 0.3 * chance(k, 87))
         at = ((-2.2, 0.0, 2.2)[k % 3], DECK_Y + size[2] - 0.02, 20.5 + 4.6 * (k // 3) + 1.2 * chance(k, 89))
         heap.block(at, np.array([x_, AXIS, y_]), size, ("crate", "crate_red", "crate_gray")[int(3.0 * chance(k, 91))], 0.08, bottom=False)
     for sx in (-1.0, 1.0):  # stacks on the hall's floor, ahead of the berths
@@ -251,24 +248,26 @@ def hall() -> Heap:
 
 def _berth(heap: Heap, k: int) -> None:
     """A berth: a platform on legs under the craft's place, edged with lamps, and a loading arm from the back wall to the craft's stern."""
-    axes = lane_axes(k)
+    axes = BERTH_AXES
     wide, _tall, long = CRAFT_M[k]
     half_w, half_l = 0.5 * wide - 1.2, 0.5 * long - 2.6
-    mid = lane(k, RUN_M[k], 0.0, DECK_Y - 0.8)
+    mid = berth(k, RUN_M[k], 0.0, DECK_Y - 0.8)
     heap.block(mid, axes, (half_w, half_l, 0.8), "bay_deck", 0.0)
     for sx in (-1.0, 1.0):
-        heap.block(lane(k, RUN_M[k], sx * (half_w - 0.55), DECK_Y + 0.02), axes, (0.5, half_l - 0.4, 0.1), "hazard", 0.05, bottom=False)
+        heap.block(berth(k, RUN_M[k], sx * (half_w - 0.55), DECK_Y + 0.02), axes, (0.5, half_l - 0.4, 0.1), "hazard", 0.05, bottom=False)
         for j in range(6):
-            at = lane(k, RUN_M[k] + half_l * (-0.86 + 0.344 * j), sx * (half_w - 1.8), DECK_Y + 0.1)
+            at = berth(k, RUN_M[k] + half_l * (-0.86 + 0.344 * j), sx * (half_w - 1.8), DECK_Y + 0.1)
             heap.flat([at + axes[0] * dx + axes[1] * dz for dx, dz in ((-0.35, -0.35), (0.35, -0.35), (0.35, 0.35), (-0.35, 0.35))], "window", (0.0, 1.0, 0.0))
         for share in (-0.72, 0.0, 0.72):
-            foot = lane(k, RUN_M[k] + share * half_l, sx * (half_w - 1.8), 0.5 * (DECK_Y - 1.5 - HALL[1]))
-            heap.block(foot, axes, (0.7, 0.7, 0.5 * (HALL[1] + DECK_Y - 1.5) + 0.1), "bay_metal", bottom=False)
-    line = lane(k, RUN_M[k], 0.0, DECK_Y + 0.08)  # the middle line a pilot lands along
+            out = abs(float(berth(k, 0.0, sx * (half_w - 1.8))[0])) + 0.7
+            floor = -HALL[1] + max(0.0, out - (HALL[0] - HALL[2]))  # the hall's lower corners slant: an outer leg is shorter
+            foot = berth(k, RUN_M[k] + share * half_l, sx * (half_w - 1.8), 0.5 * (DECK_Y - 1.5 + floor))
+            heap.block(foot, axes, (0.7, 0.7, 0.5 * (DECK_Y - 1.5 - floor) + 0.1), "bay_metal", bottom=False)
+    line = berth(k, RUN_M[k], 0.0, DECK_Y + 0.08)  # the middle line a pilot lands along
     heap.flat([line + axes[0] * dx + axes[1] * dz for dx, dz in ((-0.25, -half_l + 1.0), (0.25, -half_l + 1.0), (0.25, half_l - 1.0), (-0.25, half_l - 1.0))], "hazard", (0.0, 1.0, 0.0))
     # The loading arm: a tunnel from the back wall, its mouth a little short of the craft's stern.
-    stern = lane(k, RUN_M[k] + 0.5 * long + 0.8, 0.0, -1.0)
-    root = lane(k, (HALL_Z[1] - DOOR_Z) / math.cos(math.radians(FAN[k])) + 0.3, 0.0, -1.0)
+    stern = berth(k, RUN_M[k] + 0.5 * long + 0.8, 0.0, -1.0)
+    root = berth(k, HALL_Z[1] - DOOR_Z + 0.3, 0.0, -1.0)
     square = lambda p, r: np.array([p + axes[0] * x * r + axes[2] * y * r for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))])  # noqa: E731
     if float((root - stern) @ axes[1]) > 1.0:
         heap.body([square(root, 2.4), square(stern + axes[1] * 1.2, 2.1), square(stern, 1.7)], "bay_metal", None, "machine")
@@ -288,8 +287,9 @@ def _solids(heap: Heap) -> None:
     heap.solid_box((0.0, 0.0, z1 + 0.6), np.array([x_, y_, AXIS]), (HALL[0], HALL[1], 0.6))
     for k in range(2):
         wide, _tall, long = CRAFT_M[k]
-        heap.solid_box(lane(k, RUN_M[k], 0.0, DECK_Y - 0.8), lane_axes(k), (0.5 * wide - 1.2, 0.5 * long - 2.6, 0.8))
+        heap.solid_box(berth(k, RUN_M[k], 0.0, DECK_Y - 0.8), BERTH_AXES, (0.5 * wide - 1.2, 0.5 * long - 2.6, 0.8))
     heap.solid_box((0.0, DECK_Y - 0.7, 31.0), np.array([x_, AXIS, y_]), (3.9, 13.9, 0.7))
+    heap.solid_box((0.0, DECK_Y + 0.9, 25.7), np.array([x_, AXIS, y_]), (3.5, 6.3, 0.9))  # the crates on the quay
     for sx in (-1.0, 1.0):  # the stacks of crates
         heap.solid_box((sx * 17.75, -HALL[1] + 2.9, -5.3), np.array([x_, AXIS, y_]), (4.0, 5.0, 2.9))
     heap.solid_box((0.0, HALL[1] - 3.4, 15.0), np.array([x_, AXIS, y_]), (17.0, 1.4, 1.5))  # the crane
@@ -300,7 +300,8 @@ def bay_params() -> dict:
     """What docking reads of the bay (``BayBerths`` in the game)."""
     outline = [[round(float(x), 3) + 0.0, round(float(y) - DECK_Y, 3) + 0.0] for x, y in OPEN]
     return {"exit": (0.0, DECK_Y * 2.0 / 6.0, DOOR_Z), "mouth_m": [round(2.0 * ARM_X, 3), round(-2.0 * DECK_Y, 3)], "depth_m": round(HALL_Z[1] - DOOR_Z, 3), "craft": CRAFT[0], "capacity": len(CRAFT),
-            "berths": len(CRAFT), "berth_use": ["own"] * len(CRAFT), "berth_craft": list(CRAFT), "berth_fan_deg": list(FAN), "berth_run_m": list(RUN_M),
+            "berths": len(CRAFT), "berth_use": ["own"] * len(CRAFT), "berth_craft": list(CRAFT), "berth_across_m": list(ACROSS_M), "berth_run_m": list(RUN_M),
+            "berth_height_m": [round(DECK_Y + 0.5 * tall, 3) for _wide, tall, _long in CRAFT_M],
             "aperture_m": [2.0 * OPENING[0], 2.0 * OPENING[1]], "aperture_outline": outline, "visitors": True, "visitors_only": True}  # fmt: skip
 
 
@@ -312,7 +313,7 @@ def _points(heap: Heap) -> None:
         "role": "bay", "colour": list(color), "range_m": reach, "energy": energy, "attenuation": fall, "specular": 0.0, **more})
     heap.points.append(lamp(f"{NAME}_light", (0.0, 2.0, -33.0), RED, 9.0, 44.0, 0.9, steady=True))
     for k, word in enumerate(("starboard", "port")):
-        at = lane(k, RUN_M[k] - 6.0, 0.0, 14.0)
+        at = berth(k, RUN_M[k] - 6.0, 0.0, 14.0)
         heap.points.append(lamp(f"{NAME}_berth_{word}", tuple(float(v) for v in at), WARM, 7.0, 46.0, 0.9, bay=NAME))
 
 
@@ -322,5 +323,5 @@ def modules(style: Style) -> list[cp.Module]:
             hall().module("hall", "bay", style, cp.SKIN_FITTING)]  # fmt: skip
 
 
-__all__ = ["ARM_X", "CRAFT", "CRAFT_M", "DECK_Y", "DOOR_Z", "FAN", "HALL", "HALL_Z", "HOUSING", "INSIDE", "LOCK_Z", "MOUTH_Z", "NAME", "OPEN", "OPENING", "ROOM", "RUN_M", "bay_params", "indoors", "lane",
-           "lane_axes", "modules"]  # fmt: skip
+__all__ = ["ACROSS_M", "ARM_X", "BERTH_AXES", "CARRY_M", "CRAFT", "CRAFT_M", "DECK_Y", "DOOR_Z", "HALL", "HALL_Z", "HOUSING", "INSIDE", "LOCK_Z", "MOUTH_Z", "NAME", "OPEN", "OPENING", "ROOM", "RUN_M", "bay_params", "berth", "indoors",
+           "modules"]  # fmt: skip
