@@ -54,7 +54,7 @@ func _meet(type: StringName, side: StringName, civilian: StringName, of: StringN
 	for t: int in int(seconds * 60.0):
 		await get_tree().physics_frame
 		digests.append(int(sim.core.capital_digest()))
-	var out: Dictionary = {"shots": CapitalGuns.of(world).shots, "beam_hits": CapitalBeams.of(world).hits, "digests": digests}
+	var out: Dictionary = {"shots": CapitalGuns.of(world).shots, "beam_hits": CapitalBeams.of(world).landing.hits, "digests": digests}
 	gut.p("%s of %s, a %s of %s, ordered %s: %d shots, %d beam hits" % [type, side, civilian, of, ordered, out["shots"], out["beam_hits"]])
 	made.queue_free()
 	await get_tree().physics_frame
