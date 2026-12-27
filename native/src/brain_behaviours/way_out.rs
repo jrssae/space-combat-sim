@@ -10,7 +10,7 @@ use std::f64::consts::PI;
 use godot::builtin::{Basis, Vector3};
 
 use crate::brain_maths::Capability;
-use crate::hull_ahead::{CLEAR_M, Hull, STEP_S, Turn};
+use crate::hull_ahead::{CLEAR_M, Hull, STEP_S, Turn, moves_in_world};
 use crate::rows::Rows;
 use crate::stopping::turn_time;
 use crate::v3::{add, col_c, div_s, dot, length, scale, sub, xform_inv};
@@ -86,7 +86,7 @@ pub struct Around<'a> {
     pub craft: &'a [i32],
     pub others: &'a [&'a Rows],
     pub exempt_id: i64,
-    /// How fast the World's rest moves in the frame of the ship's speed (`Rows::moves_in_world`): zero for a pilot, who reads every speed
+    /// How fast the World's rest moves in the frame of the ship's speed (`moves_in_world`): zero for a pilot, who reads every speed
     /// against it. The speeds in `others` are against it always.
     pub rest: Vector3,
 }
@@ -182,7 +182,7 @@ impl WayOut {
             f64::from(length(sub(rows.positions[j], p.position))) - rows.radii[j] < closing * far_s + push + CLEAR_M
         };
         let hulls = hulls.iter().map(|&r| r as usize).filter(|&j| {
-            rows.surface(j).is_some() && rows.mover(j) == j && (exempt_id == 0 || rows.ids[j] != exempt_id) && near(rows, j, rows.moves_in_world(j, rest))
+            rows.surface(j).is_some() && rows.mover(j) == j && (exempt_id == 0 || rows.ids[j] != exempt_id) && near(rows, j, moves_in_world(rows, j, rest))
         });
         let mut hulls = hulls.peekable();
         let mut pieces = others
