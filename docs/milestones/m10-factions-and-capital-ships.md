@@ -66,7 +66,6 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
   the maintainer's final confirmation.
 - **Design calls are the maintainer's.** The controller holds T03 and T04 with the maintainer; a later question about
   weapons, balance or the ancients goes back to the maintainer.
-- **One working copy:** the main checkout on branch `m10`, no task branches (`CLAUDE.md`, "Rules of the road").
 - **Locks, hunk-only commits, native parity and no GDScript fallback:** as `CLAUDE.md` says.
 - **Tests.** Each task runs the Python and GUT files it touched and its new tests; every push passes the local gate
   first (`docs/agent-workflow.md`, "Before a push (local CI)"), and the full suite runs again in T48. Test first for the
@@ -348,6 +347,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T294](m10/T294.md) | A | Earthforce One | T62 | Opus | not started |
 | [T295](m10/T295.md) | A | The Skydancer survey shuttle | T57 | Opus | not started |
 | [T296](m10/T296.md) | A | The Primus with a mass driver | T27 | Opus | not started |
+| [T297](m10/T297.md) | A | Healthy warships stay out of jump points | T204, T219 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
