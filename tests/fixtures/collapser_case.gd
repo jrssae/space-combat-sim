@@ -63,7 +63,8 @@ func _fly(seconds: float, done: Callable = Callable()) -> void:
 	Engine.time_scale = SPEED_UP
 	Engine.max_physics_steps_per_frame = roundi(SPEED_UP)
 	var t0: float = SimClock.now()
-	while SimClock.now() - t0 < seconds and not (done.is_valid() and bool(done.call())):
+	# Half a tick short: the clock is a sum of ticks, so a wait of whole ticks could end one sooner or later by its rounding.
+	while SimClock.now() - t0 < seconds - 0.5 / 60.0 and not (done.is_valid() and bool(done.call())):
 		await get_tree().physics_frame
 	Engine.physics_ticks_per_second = before[0]
 	Engine.time_scale = before[1]
