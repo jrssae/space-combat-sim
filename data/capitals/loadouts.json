@@ -799,7 +799,7 @@
   "narn_gquan": {
    "task": "T25",
    "class": "capital",
-   "hull": 40000,
+   "hull": 46000,
    "damage_scale": 0.71,
    "jump": "own",
    "weapons": {

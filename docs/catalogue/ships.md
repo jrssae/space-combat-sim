@@ -51,7 +51,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `centauri_vorchan_ii` | centauri | capital (cruiser) | 607.9 x 784.7 x 507.2 | 16200 | none | yes | no |
 | `centauri_primus` | centauri | capital (destroyer) | 1670.0 x 935.1 x 299.3 | 42000 | none | yes | no |
 | `minbari_sharlin` | minbari | capital (destroyer) | 1600.0 x 557.4 x 1952.1 | 85000 | none | yes | no |
-| `narn_gquan` | narn | capital (destroyer) | 1200.0 x 754.3 x 164.7 | 40000 | none | yes | no |
+| `narn_gquan` | narn | capital (destroyer) | 1200.0 x 754.3 x 164.7 | 46000 | none | yes | no |
 | `isa_whitestar` | isa | capital (cruiser) | 268.3 x 129.3 x 46.3 | 19500 | none | yes | no |
 | `drakh_raider` | drakh | capital (cruiser) | 199.9 x 102.0 x 97.2 | 12000 | none | no | no |
 | `drazi_sunhawk` | drazi | capital (cruiser) | 350.0 x 252.1 x 79.9 | 5000 | none | no | no |

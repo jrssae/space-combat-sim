@@ -574,7 +574,7 @@ of the hull does that many times its own damage.
 | Hyperion T22 | capital | 17 000 | 2 plasma_heavy X (hinged up and down); 2 plasma_medium T; 2 particle_cannon X; 4 pulse_light T; 4 torpedo, vertical tubes (Q216) | 2 | 6 Starfuries | | 0.71 |
 | Nova T23 | dreadnought | 37 000 | 4 pulse_cannon_fixed F (Q71, no beams), 10 pulse_cannon_swivel (4 fore, 4 aft, 2 hangar) | 4 pods | 24 Starfuries | | 1 |
 | Warlock T24 | dreadnought | 53 000 | 2 particle_cannon_heavy X; 12 torpedo; 6 railgun T; 6 plasma_medium T; 12 particle_cannon_light T | 12 | 12 Starfuries, 2 shuttles | | 2.6 |
-| G'Quan T25 | capital | 40 000 | 2 heavy_laser F; 2 twin_particle F; 2 energy_mine A | | 24 Frazi (Q225) | energy | 0.71 |
+| G'Quan T25 | capital | 46 000 | 2 heavy_laser F; 2 twin_particle F; 2 energy_mine A | | 24 Frazi (Q225) | energy | 0.71 |
 | Vorchan, II T26 | cruiser | 9 000; 16 200 | 2 plasma_accelerator X (bursts of 4); 6 light_particle F; 1 guided_mine; the II's 1.8 x | | | guided | 0.55; 0.55 |
 | Primus T27 | capital | 42 000 | 4 ion_cannon T; 4 light_particle T | | | | 1 |
 | Sharlin T28 | capital | 85 000 | 6 neutron_cannon, 4 ahead and 2 astern; 13 fusion_cannon | | 15 Nial | | 2.1 |
