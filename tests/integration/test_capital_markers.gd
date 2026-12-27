@@ -1,7 +1,7 @@
 extends GutTest
 ## Far capitals' HUD markers in the real main scene (M8-T08, the maintainer's play-test of 2026-11-21: "the carrier jumped in but
 ## there was no visible model"). A free-flight raid's strike carrier stands off 6-12 km out, a few dark pixels; the HUD marks it
-## there with its class and range, hides the marker once the hull reads, gives no second label while it is the target, and its
+## there with its range, and with its class while its transponder is on, hides the marker once the hull reads, gives no second label while it is the target, and its
 ## fighters get no capital marker. The markers are off unless a scenario enables them (the maintainer, 2026-11-21: shipped free flight
 ## shows none); these tests fly free flight with `hud.capital_markers` on, from a fixture.
 
@@ -100,12 +100,15 @@ func test_the_carrier_is_marked_at_its_stand_off_and_hides_close_up() -> void:
 	assert_gt(range_m, 6000.0, "it stands off kilometres out")
 	var marks: Array[Dictionary] = main.hud.frame.capital_marks
 	assert_eq(marks.size(), 1, "one marker: %s" % Hud.capital_marks_text(main.hud.frame))
-	assert_eq(marks[0]["label"], "STRIKE CARRIER", "its class")
+	assert_eq(marks[0]["label"], TargetMenu.UNKNOWN_LABEL, "its transponder is off: too far to tell what it is")
 	assert_true(marks[0]["on_screen"], "where it is")
 	assert_almost_eq(float(marks[0]["range_m"]), range_m, 100.0)
 	assert_true(main.hud.frame.items.has(HudSurface.CAPITALS))
 	var state: ConsoleResult = DebugConsole.registry.execute_tokens(PackedStringArray(["get", "hud.capital_marks"]))
-	assert_string_contains("\n".join(state.lines), "STRIKE CARRIER", "the console reads it")
+	assert_string_contains("\n".join(state.lines), TargetMenu.UNKNOWN_LABEL, "the console reads it")
+	Stealth.set_level(cap.get_instance_id(), Stealth.Level.NONE)
+	await wait_process_frames(3)
+	assert_eq(main.hud.frame.capital_marks[0]["label"], "STRIKE CARRIER", "its class with the transponder on")
 	await _look_at(cap, 1500.0)
 	assert_eq(main.hud.frame.capital_marks.size(), 0, "close up its hull reads: no marker (%s)" % Hud.capital_marks_text(main.hud.frame))
 
@@ -126,6 +129,7 @@ func test_its_fighters_get_no_capital_marker() -> void:
 	var capitals: Array[Dictionary] = CapitalContacts.gather(get_tree(), main.ship, 50000.0)
 	assert_eq(capitals.size(), 1, "the carrier alone, not its %d launched fighters" % run.fighters.size())
 	assert_eq(int(capitals[0]["id"]), run.carrier.targetable.get_instance_id())
+	Stealth.set_level(run.carrier.get_instance_id(), Stealth.Level.NONE)
 	for body: RigidBody3D in run.fighters:
 		await _look_at(body)
 		for mark: Dictionary in main.hud.frame.capital_marks:
