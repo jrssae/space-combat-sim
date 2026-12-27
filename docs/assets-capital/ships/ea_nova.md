@@ -46,9 +46,13 @@ the bow's plates with their flood lamps, and the gun pairs.
 (the barrel as the references have it, the housing as short as the show's, in two blocks round a narrower neck with a band round the fore one), always in pairs side by side, 20 m apart and 39 m wide.
 Eighteen pairs, nine a side, at the gun sheet's places (`reports/M10-T167/guns.jpg`, option B): fixed ones ahead on the command
 block's flanks and the wing blocks; swivel pairs on the fore and aft brackets and interceptor pairs on the mid ones, which turn on the bracket's plate
-through 180 degrees on the outboard side and tilt up to 45 degrees away from it, about a pin at the housing's back; and the hangar
+through 180 degrees on the outboard side and tilt from a little below level up to 45 degrees away from it, about a pin at the housing's back; and the hangar
 block's pairs (one a side), their own model of two barrels one above the other in an open frame, hinged at the back to turn level
 through 180 degrees.
+
+**The swivel pairs' dip (Q537).** They may dip 5 degrees; their stand has room for 1. At 1.5 the housings touch the ring they turn on, at every
+bearing and on all eight pairs, while the hull and the base are clear down to 3 (`SWIVEL_DIP_DEG`). At the 2.8 km at which capitals fight, 1 degree
+lowers a shot by 49 m, enough to hit a ship level with the Nova. The hangar pairs hinge on upright pins and stay level.
 
 **The interceptors' stand (Q206, Q208, Q209).** The interceptor pairs dip below level to meet fire from a ship at their own height, so their
 round base is 23 m wide, not the swivel pairs' 39 m, and the guns stand 2 m higher, on a crossbeam behind the turning ring (`STANDS`).
@@ -69,8 +73,8 @@ The capital contract (`docs/assets-capital/shared.md`), the counts `data/capital
 |---|---|---|---|
 | `ea_pulse_cannon_fixed` | `pulse_bow`, `pulse_wing`, `_r` and `_l` | the command block's flanks (muzzles 45 m past the bow), the wing blocks | none: straight ahead, the shots crossing |
 | `ea_pulse_cannon_swivel` | `pulse_hangar_r`, `_l` | the hangar block's flanks, just ahead of the middle | turns level, 180 degrees outboard |
-| `ea_pulse_cannon_swivel` | `pulse_fore_top`, `pulse_fore_low`, `_r` and `_l` | the fore brackets; at rest they face ahead | 180 degrees outboard, 0 to 45 of tilt |
-| `ea_pulse_cannon_swivel` | `pulse_aft_top`, `pulse_aft_low`, `_r` and `_l` | the aft brackets; at rest they face astern | 180 degrees outboard, 0 to 45 of tilt |
+| `ea_pulse_cannon_swivel` | `pulse_fore_top`, `pulse_fore_low`, `_r` and `_l` | the fore brackets; at rest they face ahead | 180 degrees outboard, 1 below level to 45 of tilt |
+| `ea_pulse_cannon_swivel` | `pulse_aft_top`, `pulse_aft_low`, `_r` and `_l` | the aft brackets; at rest they face astern | 180 degrees outboard, 1 below level to 45 of tilt |
 | `ea_interceptor_pod` | `interceptor_mid_top`, `interceptor_mid_low`, `_r` and `_l` | the mid brackets; at rest they face ahead | 180 degrees outboard, 10 below level (less ahead and astern) to 45 of tilt |
 
 - **The fixed pairs** turn their shots side to side to cross at the target's range (`docs/architecture/capital-ships/weapons.md`

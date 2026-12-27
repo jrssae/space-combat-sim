@@ -195,7 +195,8 @@ class NovaBuildTests(unittest.TestCase):
             self.assertEqual(w["rig"], guns.HANGAR_RIG if hinged else guns.INTERCEPTOR_RIG if guard else guns.SWIVEL_RIG)
             arc = w["arc"]
             self.assertEqual((arc["side"], arc["from_deg"], arc["to_deg"]), ("outboard", 0.0, 180.0), "the half circle away from the ship")
-            self.assertEqual(arc["tilt_deg"], [0.0, 0.0] if hinged else [-10.0, 45.0] if guard else [0.0, 45.0], "only an interceptor pair dips below level")
+            self.assertEqual(arc["tilt_deg"], [0.0, 0.0] if hinged else [-10.0, 45.0] if guard else [-1.0, 45.0], "the hangar pairs stay level")
+            self.assertEqual(w["elevation_deg"], arc["tilt_deg"], name)
             self.assertEqual("floor_deg" in arc, guard)
             self.assertEqual(arc["rest_deg"], 180.0 if "_aft_" in name else 0.0)
             self.assertEqual(w["forward"][2] > 0.0, "_aft_" in name, "the aft pairs rest astern")
@@ -322,6 +323,23 @@ class NovaLayoutTests(unittest.TestCase):
                 self.assertTrue(all(clear(bearing, k * lowest) for k in (0.0, 0.5, 1.0)), f"{place.name} comes within 1 m of the hull at {bearing} deg")
             for bearing in (45.0, 90.0, 135.0):
                 self.assertFalse(clear(bearing, floor[3] - 1.0), f"{place.name} could dip further at {bearing} deg")
+
+    def test_the_swivel_pairs_dip_until_they_near_their_own_ring(self) -> None:
+        """The ring they turn on stops them, at every bearing alike; the hull is farther off."""
+        skin = np.concatenate([mesh.vertices[mesh.faces] for _, mesh in self.parts])
+        shapes = [s for s in guns.pair_shapes(guns.SWIVEL_RIG) if s.name != "posts"]
+        high, pin = guns.STANDS[guns.SWIVEL_RIG].high, guns.PIN_Z - guns.TURN_Z
+        carriage = next(mesh for node in guns.swivel_rig(ea_nova().style).nodes if node.name == "yaw" for _, mesh in node.meshes)
+        corners = carriage.vertices[carriage.faces]
+        ring = corners[corners[..., 1].max(axis=1) < guns.STANDS[guns.SWIVEL_RIG].race[1] - high + 0.01]
+        ring = dip_sweep.hull_points(ring, np.zeros(3), (0.0, 1.0, 0.0), guns.PIN_Z)
+        self.assertTrue(dip_sweep.is_clear(ring, shapes, (0.0, 1.0, 0.0), pin, 0.0, -guns.SWIVEL_DIP_DEG, 0.2), "clear of its own ring")
+        self.assertFalse(dip_sweep.is_clear(ring, shapes, (0.0, 1.0, 0.0), pin, 0.0, -guns.SWIVEL_DIP_DEG - 0.5, 0.05), "half a degree more would touch it")
+        for place in (p for p in guns.PLACES if p.kind == guns.TURNS and p.weapon == guns.SWIVEL):
+            points = dip_sweep.hull_points(skin, np.array(place.foot) + high * np.array(place.out), place.out, guns.PIN_Z + 2.0)
+            for bearing in np.arange(0.0, 180.1, 10.0):
+                clear = dip_sweep.is_clear(points, shapes, place.out, pin, bearing, -guns.SWIVEL_DIP_DEG, 1.0)
+                self.assertTrue(clear, f"{place.name} comes within 1 m of the hull at {bearing} deg")
 
     def test_the_way_out_of_the_launch_bay_is_clear(self) -> None:
         (cx, cy), (w, h) = hull.HALL_AT, hull.HALL_SIZE
