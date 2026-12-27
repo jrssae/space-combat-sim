@@ -36,6 +36,8 @@ const NO_GATE_OUT_M: float = 12000.0
 const LANE_OUT_M: float = 7000.0
 const LANE_NEAR_M: float = 1000.0
 const LINER_REACH_M: float = 320.0
+## A wreck this near a standoff spot keeps the next liner off it, m.
+const WRECK_CLEAR_M: float = 2000.0
 ## Where `view` puts the player: this far from the liner on the side away from the docking sphere and this far above it,
 ## m, looking this far under it (the liner in the upper half of the view, the sphere beyond it).
 const VIEW_BACK_M: float = 1000.0
@@ -72,6 +74,7 @@ var aboard_s: Vector2:
 var trips_flown: int:
 	get: return shuttles.trips_flown
 
+var _wrecks: Array[CapitalShip] = []  # liners lost, adrift until the player is far off
 var _data: Dictionary = {}
 var _decide_s: float = 0.0
 var _asked: int = 0
@@ -185,6 +188,8 @@ func clear() -> int:
 ## One tick: the schedule, the shuttles kept inside the station, and twice a second every liner's course and shuttles.
 func step(delta: float) -> void:
 	_run_schedule()
+	if not _wrecks.is_empty():
+		FleetRelease.drop_far_hulks(_wrecks, traffic.services)
 	if visits.is_empty():
 		last_us = 0
 		return
@@ -232,8 +237,7 @@ func _run_schedule() -> void:
 		var why: String = start(schedule.stay(index, k), false, schedule.name_index(index, k))
 		if not why.is_empty():
 			traffic.last_event = "liner (auto): %s" % why
-	if not _visiting():
-		next_at_s = traffic.elapsed_s + schedule.wait_s(visits_started)
+	_time_next()
 
 
 func _visiting() -> bool:
@@ -385,8 +389,7 @@ func _leave(visit: LinerVisit) -> void:
 	if gate != null:
 		gate.traffic.ask_departure([visit.ship] as Array[Node3D], func(_body: Node3D) -> void: _gone(visit),
 				{"cruise_mps": cruise_mps, "own_way": true, "lane_m": _lane_m(visit)}, "liner %s" % visit.name)
-	if not _visiting() and next_at_s == INF:
-		next_at_s = traffic.elapsed_s + schedule.wait_s(visits_started)
+	_time_next()
 
 
 # The way out: down its lane toward the gate (`BigLane`); once in line the gate's traffic control flies it, to its waiting place and through
@@ -424,6 +427,7 @@ func _gone(visit: LinerVisit) -> void:
 func _remove(visit: LinerVisit) -> void:
 	visit.phase = LinerVisit.GONE
 	visits.erase(visit)
+	_time_next()
 	for s: Dictionary in visit.shuttles:
 		LinerShuttles.restore(s)
 		traffic.forget(s["entry"])
@@ -459,7 +463,17 @@ func _abandon(visit: LinerVisit) -> void:
 			traffic.send_away(entry)
 	visit.phase = LinerVisit.GONE
 	visits.erase(visit)
+	if is_instance_valid(visit.ship):
+		if visit.ship.is_hulk():
+			_wrecks.append(visit.ship)
+		else:
+			FleetRelease.free_ship(visit.ship, traffic.services.ships)
 	traffic.last_event = "liner %s is lost" % visit.name
+	_time_next()
+
+
+# Once no liner is at the station or on its way, the next visit is timed from now.
+func _time_next() -> void:
 	if not _visiting() and next_at_s == INF:
 		next_at_s = traffic.elapsed_s + schedule.wait_s(visits_started)
 
@@ -499,15 +513,19 @@ func _face(visit: LinerVisit) -> Vector3:
 	return (entry - _spot(visit)).normalized()
 
 
-# The lowest standoff spot no liner in play holds.
+# The lowest standoff spot no liner in play holds, one a wreck lies at only when there is no other.
 func _free_slot() -> int:
-	var taken: Array[int] = []
-	for visit: LinerVisit in visits:
-		taken.append(visit.slot)
-	var slot: int = 0
-	while taken.has(slot):
-		slot += 1
-	return slot
+	var taken: Array = visits.map(func(visit: LinerVisit) -> int: return visit.slot)
+	var free: Array = range(taken.size() + spots.size()).filter(func(slot: int) -> bool: return not taken.has(slot))
+	for slot: int in free:
+		if slot < spots.size() and not _wreck_at(traffic.station().global_transform * spots[slot]):
+			return slot
+	return free[0]
+
+
+func _wreck_at(spot: Vector3) -> bool:
+	return _wrecks.any(func(wreck: Variant) -> bool:
+		return is_instance_valid(wreck) and (wreck as Node3D).global_position.distance_to(spot) < WRECK_CLEAR_M)
 
 
 # The name at `index` of the hull's list, or the next one no liner in play wears.
