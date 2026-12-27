@@ -191,18 +191,18 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T133](m10/T133.md) | A | The Asimov's far mesh (heavier than its hull) fixed, and far tier capitals drawing their far mesh | T131, T125 | Opus | done |
 | [T134](m10/T134.md) | A | A nearer far level for the Omega: far meshes become a list of levels | T131, T125 | Opus | done |
 | [T135](m10/T135.md) | A | Far-mesh cleanups: Saturn 8 and 4 far meshes, the crew shuttle's missing LODs, the far grid scaled to the hull | T131 | Sonnet | done |
-| [T136](m10/T136.md) | A | Far-mesh swaps scaled by size on screen (camera FOV and output height), not fixed distance | T132, T125 | Opus | done |
+| [T136](m10/T136.md) | A | Far-mesh swaps scaled by size on screen | T132, T125 | Opus | done |
 | [T137](m10/T137.md) | A | A "Model detail" setting: far ranges and the mesh LOD threshold, measured on the M1 Mac | T136 | Sonnet | not needed (moved to M10.5) |
 | [T138](m10/T138.md) | G | Test scenarios split from the missions into a "Test scenarios" menu | - | Sonnet | done |
 | [T139](m10/T139.md) | A | Babylon 5's source model in git: Chris Kuhn's CC0 FBX under Git LFS, built in CI; `m10-b5-ref` merged | T126 | Sonnet | done |
 | [T140](m10/T140.md) | A | Docking and bays on the reference Babylon 5: doors that open, the turned opening, the bay tests | T139 | Opus | done |
-| [T141](m10/T141.md) | A | Babylon 5 is the reference model: the default, scenarios and traffic at its size; the old stations removed | T140 | Opus | done |
+| [T141](m10/T141.md) | A | Babylon 5 is the reference model; the old stations removed | T140 | Opus | done |
 | [T142](m10/T142.md) | A | Floods and lamps on the reference Babylon 5, matched to the lighting references | T139 | Opus | done |
 | [T143](m10/T143.md) | A | Colours of the reference Babylon 5 from the T24 references: brightness, the blue | T142 | Opus | done |
 | [T144](m10/T144.md) | A | Far meshes (20 km first) and video memory of the reference Babylon 5 | T141, T125, T131, T150 | Opus | done |
-| [T145](m10/T145.md) | G | Agent waits that cannot hang: `ci_wait.sh`, a hold limit in `godot_lock.sh`, renders that fail fast | - | Sonnet | done |
+| [T145](m10/T145.md) | G | Agent waits that cannot hang | - | Sonnet | done |
 | [T146](m10/T146.md) | A | Cargo bay doors on the reference Babylon 5: sawtooth doors after the docking bay's, pods worked behind them | T140, T142 | Opus | done |
-| [T147](m10/T147.md) | G | One GPU lock per card on oscar: two GPU runs at once, `--gpu-index` from the lock, measured with sensors | T145 | Sonnet | done |
+| [T147](m10/T147.md) | G | One GPU lock per card on oscar | T145 | Sonnet | done |
 | [T148](m10/T148.md) | A | The reference STL as the model: a license audit, then an A/B on the strike carrier | T122 | Opus | done |
 | [T149](m10/T149.md) | A | Every camera shot (the tour, launch, docking and gate shots) reframed for the reference Babylon 5, scored by the shot reviewer against the show | T140, T141, T146 | Opus | in progress |
 | [T150](m10/T150.md) | A | The defense grid on the reference Babylon 5: mounts placed and cannons restyled for the model, reviewed against the show first | T140 | Fable | done |
@@ -352,6 +352,9 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T299](m10/T299.md) | D | Sprays of particles in every explosion | T11 | Opus | not started |
 | [T300](m10/T300.md) | D | Particles where a bolt hits a hull | T299 | Opus | not started |
 | [T301](m10/T301.md) | G | The stations in the ship line-up | T289 to T292, T298 | Opus | not started |
+| [T302](m10/T302.md) | A | The EA Aegis defense platform | T62 | Opus | not started |
+| [T303](m10/T303.md) | A | The Narn defense platform | T289 | Opus | not started |
+| [T304](m10/T304.md) | D | The Centauri blockade mines | T15 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
