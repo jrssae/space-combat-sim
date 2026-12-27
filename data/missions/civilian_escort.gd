@@ -30,10 +30,10 @@ const BETA_AT: Vector3 = Vector3(0.0, 0.0, -60000.0)
 const HOLD_AT: Vector3 = Vector3(0.0, 0.0, -47000.0)
 ## The scenario's route from there to NAV BETA.
 const LAST_LEG: String = "ESCORT LAST LEG"
-## The quiet after a wave is down before the next may jump in, s (M7-T54: the last wave came too soon), and the longer one
-## between the first wave and the second (M8-T26, the maintainer: 30 s more).
-const BREATHER_S: float = 30.0
-const WAVE_TWO_BREATHER_S: float = 60.0
+## The quiet after a wave is down before the next may jump in, s, and the longer one between the first wave and the second. Both hold
+## for a wave that the wing destroys to the last raider: nobody flies home then, which used to take most of the quiet by itself.
+const BREATHER_S: float = 120.0
+const WAVE_TWO_BREATHER_S: float = 150.0
 ## The waves: how many raiders, where they jump in from the civilian (beyond the AI's 5 km sensors, each from its own
 ## bearing, and above or below the fields of rock, 3 km thick round the civilian's route, so the carrier that hangs back
 ## and flees from there keeps out of them), and the capital that brings them (the spawn's `carrier` options: its fighters

@@ -85,7 +85,7 @@ data/station/bot_points.json     the crew's tunables, roads, patrol areas and wo
   `MultiMeshUpload` clears Godot's multimesh interpolation before every upload of the batched draws that interpolate their own
   instances (bolts, plumes, muzzle flashes, far dots, flashes and hulls, door and airlock leaves, the mine stand-in), so no
   interpolation warning prints (`test_multimesh_upload`).
-- **The civilian escort (T54).** A later wave waits for the one before it to be down, a 30 s breather and the civilian's progress
+- **The civilian escort (T54).** A later wave waits for the one before it to be down, a breather (150 s before the second, 120 s before the third) and the civilian's progress
   mark; holding X (Shift, Mouse 4) for 2 s skips the opening to `MissionScript.opening_until()` with a `SkipPrompt` layer above the
   letterbox and the HUD, and runs no target interaction; `MissionApi.show_hull(name)` puts a ship's hull bar under the objectives
   (`test_civilian_escort`, `test_mission_sequencer`, `test_hud_layout`).
