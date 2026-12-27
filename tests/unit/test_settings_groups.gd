@@ -38,6 +38,12 @@ func test_the_mapping_follows_the_design() -> void:
 	assert_true(SettingsSchema.categories_of_group(&"nope").is_empty())
 
 
+func test_the_chase_camera_s_settings_are_on_the_camera_page() -> void:
+	var keys: Array[StringName] = SettingsMenuModel.new(null, SettingsSchema.categories_of_group(&"camera_hud")).visible_keys()
+	for key: StringName in [&"camera_default", &"chase_distance", &"camera_chase_smoothing_s", &"chase_bolt_scale"]:
+		assert_true(keys.has(key), "%s is under Camera & HUD" % key)
+
+
 func test_the_groups_together_list_every_menu_key_once() -> void:
 	var seen: Array[StringName] = []
 	for group: Dictionary in SettingsSchema.GROUPS:
