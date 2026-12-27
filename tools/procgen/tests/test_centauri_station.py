@@ -82,7 +82,27 @@ class StationLayout(unittest.TestCase):
         np.testing.assert_allclose(size, np.tile(hull.WINDOW_M, (len(panes), 1)), atol=1e-6)
         middle = panes.mean(axis=1) - (0.0, 0.0, source.MIDDLE_Z)
         for out in ((0, 0, -1), (1, 0, 0), (0, 0, 1), (-1, 0, 0)):
-            self.assertGreater(int((middle @ np.array(out, dtype=float) > 200.0).sum()), 60, out)
+            self.assertGreater(int((middle @ np.array(out, dtype=float) > 200.0).sum()), 200, out)
+
+    def test_the_plates_corner_strips_are_painted_and_narrow(self) -> None:
+        for section in ("upper_fore", "upper_aft", "lower_fore", "lower_aft"):
+            strip, plate = self.modules[f"{section}_strips"].part.mesh, self.modules[f"{section}_plate"].part.mesh
+            self.assertEqual({m.name for m in strip.materials}, {"cs_edge"})
+            share = strip.area() / plate.area()
+            self.assertTrue(0.01 < share < 0.05, f"{section}: {share}")
+
+    def test_the_belts_machinery_is_closed_and_clear_of_the_windows(self) -> None:
+        panes = hull.windows()
+        low, high = panes.min(axis=1), panes.max(axis=1)
+        sides: Counter[tuple[int, int]] = Counter()
+        for _, quads in hull.belt_fittings():
+            self.assertEqual(stl_clean.inspect(np.concatenate([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]])).open_edges, 0)
+            p = quads.reshape(-1, 3)
+            self.assertFalse(bool(((low < p.max(axis=0)) & (high > p.min(axis=0))).all(axis=1).any()), "a piece over a window")
+            x, _, z = p.mean(axis=0) - (0.0, 0.0, source.MIDDLE_Z)
+            sides[(int(np.sign(x)) if abs(x) > abs(z) else 0, int(np.sign(z)) if abs(z) >= abs(x) else 0)] += 1
+        self.assertEqual(len(sides), 4)
+        self.assertGreater(min(sides.values()), 40)
 
     def test_no_two_pieces_can_flicker(self) -> None:
         self.assertEqual(hull_gates.flicker_scan({"LOD0": [(name, m.part.mesh) for name, m in self.modules.items()]})["LOD0"], [])

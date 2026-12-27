@@ -15,9 +15,12 @@ where it is put: its loadout says `moored`, as the other stations' do (architect
 - **The import** closes 2,648 open edges, moves the file's middle to the origin, thins the 32 curved arms from 908 faces to about 350 and
   redraws the masts and antennas as closed 12-sided rods on their own lines. Faces shut in between the great slabs of the belt and the two
   cores are left out (`drawn()`).
-- **The project's own:** the paint (slate plates, the same above and below, dark olive machinery, brown pipes), the lit windows, the rails on the
-  plates' edges, and in the eight channels between the plates the pipes' collars, ribs, conduits and boxes (`fittings()`). None of it follows the
-  show's stills. Their sizes are in meters.
+- **Paint:** after the show's still, the same above and below: pale gray-pink plates in large, uneven, upright patches down to about 0.7 of the
+  paint (`StationPlating.layers`), gray rails and corner strips, dark gray-green ribs and boxes over the belt, nearly black pipes and machinery
+  with a little dark red, pale lilac boxes on the arms, a nearly black belt with cool white windows. The game's light is brighter than the show's,
+  so some paints are darker than the colors measured on the still.
+- **The project's own:** the windows' places, the belt's small blocks and pipes between them (`belt_fittings()`), the rails on the plates' edges,
+  and in the eight channels between the plates the pipes' collars, ribs, conduits and boxes (`fittings()`). Their sizes are in meters.
 - **Kept from flickering:** the source's belt strips lie many deep with 2,255 pairs of faces in one plane; `shells()` sets them apart
   (`coplanar.separate_pieces`, 18 rounds), so the flicker scan is empty. The far mesh draws its thin sheets from both sides (`FarCare.backs`).
 - **Lights:** a red one on every mast's tip, and three running lamps on the belt.

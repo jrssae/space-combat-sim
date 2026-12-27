@@ -2,8 +2,8 @@
 Unarmed, and it stays where it is put.
 
 The structure is ``parts/centauri_station_hull.py``: the source model's own shells ("Badhaircut55", CC BY-NC-SA, under Git LFS in
-``assets/source/centauri_station``), repaired and thinned, with windows, rails and small machinery added. The paint is this project's own scheme. The
-built asset keeps the model's license (docs/third-party.md, "Reference-derived data").
+``assets/source/centauri_station``), repaired and thinned, with windows, rails and small machinery added. The paint follows the show's still. The built
+asset keeps the model's license (docs/third-party.md, "Reference-derived data").
 
 Sections: the upper masts (the bridge), the upper and the lower plates with their machinery, each a fore and an aft half, the lit belt,
 the reactor in the middle and the lower masts. The long tubes are antennas.
@@ -113,7 +113,7 @@ def spec() -> cap.CapitalSpec:
         cover_tolerance_m=COVER_TOLERANCE_M,
         cover_reach_m=COVER_REACH_M,
         origin=(0.0, source.MIDDLE_Z),
-        notes=("unarmed; it has no engines and stays where it is put", "the paint, windows, rails and small machinery are this project's own, not the source model's"),
+        notes=("unarmed; it has no engines and stays where it is put", "the paint, windows, rails and small machinery are not the source model's"),
     )
 
 
