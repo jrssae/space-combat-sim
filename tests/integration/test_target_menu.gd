@@ -483,6 +483,23 @@ func test_the_station_is_an_ally_to_pick_as_a_target() -> void:
 	assert_false(main.target_menu.view.visible, "the pick closed the menu")
 
 
+func test_the_station_shows_its_wireframe_in_the_menu() -> void:
+	await _ticks(2)
+	_run("targetmenu open")
+	_run("targetmenu pick allies")
+	assert_true(_run("targetmenu highlight \"babylon 5\"").ok)
+	assert_eq(_read("target_preview.entity"), "BABYLON 5")
+	assert_eq(_read("target_preview.hull"), String(main.far_props.station.name), "the station's own hull is drawn")
+	assert_true(_read("target_preview.rendering"))
+	assert_string_contains(main.target_menu.preview.model.subtitle, TargetMenuFacts.STATION_CLASS)
+	for i: int in 600:
+		if not _read("target_preview.building") and _read("target_preview.edges") > 0:
+			break
+		await get_tree().process_frame
+	assert_gt(_read("target_preview.edges"), 100, "with its lines")
+	_run("targetmenu close")
+
+
 func test_the_launch_base_heads_allies_however_many_allies_are_nearer() -> void:
 	# Maintainer, 2026-11-20: in free flight the player launched from Babylon 5 (the scenario's `player.home`), so the station is
 	# always on the ALLIES ring, at the top, however many allies are nearer; at most eight slices (Q176).

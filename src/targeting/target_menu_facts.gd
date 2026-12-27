@@ -20,8 +20,8 @@ static func is_locked(own_id: int, id: int) -> bool:
 	return Stealth.lock_state(own_id, id)[Stealth.Lock.LOCKED] != 0
 
 
-## `{asset_id}` or `{class, wire}` (a bay or a dock's collars: a place on a hull, and its wireframe's name), with a ship's `cargo_pods`,
-## `cargo_mounts` and `attacking_you` (whether it has `own_marker` selected and is attacking).
+## `{asset_id}` or `{class, wire}` (a bay or a dock's collars: a place on a hull, and its wireframe's name; the station: its own
+## name), with a ship's `cargo_pods`, `cargo_mounts` and `attacking_you` (whether it has `own_marker` selected and is attacking).
 static func facts(id: int, own_marker: Targetable) -> Dictionary:
 	var body: Node = owner_of(id)
 	var ship := body as Ship
@@ -47,8 +47,6 @@ static func class_text(id: int) -> String:
 	var marker := instance_from_id(id) as Targetable if id != 0 and is_instance_id_valid(id) else null
 	if what.has("class"):
 		return String(what["class"])
-	if body is Station:
-		return STATION_CLASS
 	return marker.class_label.capitalize() if marker != null and not marker.class_label.is_empty() else ""
 
 
@@ -106,6 +104,8 @@ static func _what(body: Node) -> Dictionary:
 		return {"asset_id": (body as DisplayModel).asset_id}
 	if body is NavPoint:
 		return {"class": (body as NavPoint).class_text, "wire": (body as NavPoint).wire}
+	if body is Station:
+		return {"class": STATION_CLASS, "wire": HudWires.hull_key_of(body)}
 	return {}
 
 
