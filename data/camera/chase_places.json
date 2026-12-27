@@ -36,6 +36,7 @@
     "minbari_sharlin": {"distance_m": 4024.9, "fills": 0.142, "held_by": "edge", "hull_m": [557.4, 1952.1, 1600.0]},
     "narn_frazi": {"distance_m": 23.5, "fills": 0.24, "hull_m": [11.0, 4.6, 22.0]},
     "narn_gquan": {"distance_m": 1388.9, "fills": 0.226, "held_by": "length", "hull_m": [754.3, 164.7, 1200.0]},
+    "narn_jadul": {"distance_m": 3646.4, "fills": 0.4, "hull_m": [3096.3, 1858.0, 2717.7]},
     "narn_transport": {"distance_m": 86.6, "fills": 0.28, "hull_m": [46.0, 18.1, 70.0]},
     "raider_fighter": {"distance_m": 48.9, "fills": 0.239, "hull_m": [34.7, 3.3, 16.0]},
     "raider_strike_carrier": {"distance_m": 519.1, "fills": 0.316, "hull_m": [224.2, 221.2, 293.2]},

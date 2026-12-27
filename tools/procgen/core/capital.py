@@ -171,6 +171,7 @@ class CapitalSpec:
     far_care: far_mesh.FarCare = far_mesh.FarCare()  # what its far meshes are cut with
     far_levels: tuple[far_levels.FarLevel, ...] = far_levels.STANDARD  # the lighter meshes that stand in for it, nearest first
     mass_off_axis: bool = False  # its mass lies well above or below y = 0: the ship turns about where that is, not about the axis
+    shells: Callable[[], np.ndarray] | None = None  # every closed solid's triangles (authored frame), for a hull whose modules leave out faces shut inside others
     origin: tuple[float, float] | None = None  # the body origin's (y, z), kept through a change of what is visible; None: the visible surface's centroid
 
 
@@ -425,11 +426,12 @@ def _set_crossings(weapons: list[dict[str, Any]], pieces: Sequence[_Piece], offs
 
 def build(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
     """Generate the capital hull into ``ctx.out_dir``. Options: ``spacing`` (m, the surface samples'), ``atlas_px`` (every
-    piece's atlas, for small test builds), ``detail_px`` (the shared tile), ``far_mesh`` (false: no far meshes),
+    piece's atlas, for small test builds), ``detail_px`` (the shared tile), ``far_mesh`` (false: no far meshes), ``torn_metal`` (false: the chunks stay
+    open and ungrouped, for a test build that does not look at them),
     ``cover_spacing`` (m: the skin samples the collision's cover is measured on are thinned to this, for a hull whose skin
     has millions of them; default the surface samples' own)."""
     outputs = _build_ship(spec, ctx)
-    if chunk_pieces.torn_metal(spec.asset_id):
+    if ctx.option("torn_metal", True) and chunk_pieces.torn_metal(spec.asset_id):
         out_dir, known = Path(ctx.out_dir), set(outputs.files)
         chunk_pieces.redo(out_dir)
         made = [out_dir / f"{name}{end}" for name in chunk_pieces.files(json.loads((out_dir / HARDPOINTS_NAME).read_text(encoding="utf-8"))["chunks"])
@@ -495,7 +497,9 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
             spec.style.style, extra={**spec.style.style.extra, "crease_band_map_shrink": p.band_shrink})
         cuts = cuts_from_planes(p.slices, [z - float(piece.frame[2]) for z in p.slice_z]) if p.slices else ()
         own = [h for section, h in halls if by_name[section].piece == p.name]
-        solid = _solid([m for m in modules if by_name[m.section].piece == p.name], piece.frame) if p.walls_inside else None
+        solid = None
+        if p.walls_inside:
+            solid = solid_of(spec.shells() - piece.frame) if spec.shells is not None else _solid([m for m in modules if by_name[m.section].piece == p.name], piece.frame)
         piece.hull = cv.write_hull(out_dir, piece.stem, cv.hull_parts(mine, piece.frame, marks), piece.sections, style, piece_ctx, comments,
                                    low_shrink=LOW_SHRINK, high_quality_color=p.high_quality_color, high_quality_finish=p.high_quality_finish, fine_color=p.fine_color, normal_shrink=p.normal_shrink, interior=_hall_faces(own, piece.frame, spec.indoors.get(p.name)), sections=cuts,
                                    open_volume=_hall_space(own, piece.frame), solid=solid, backs=p.backs)

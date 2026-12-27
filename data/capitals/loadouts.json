@@ -811,6 +811,26 @@
    "fights_bow_on": true,
    "lays_mines": "energy"
   },
+  "narn_jadul": {
+   "task": "T289",
+   "class": "capital",
+   "hull": 160000,
+   "damage_scale": 3.0,
+   "jump": "none",
+   "weapons": {
+    "narn_heavy_laser": 12,
+    "narn_twin_particle": 12
+   },
+   "interceptors": {},
+   "launches": {},
+   "lays_mines": null,
+   "moored": true,
+   "berths": [
+    {"at": [0.0, -10.0, -2300.0], "out": [0.0, 0.0, -1.0], "up": [0.0, 1.0, 0.0], "half_m": [632.0, 400.0, 120.0]},
+    {"at": [1991.9, -10.0, 1150.0], "out": [0.866025, 0.0, 0.5], "up": [0.0, 1.0, 0.0], "half_m": [632.0, 400.0, 120.0]},
+    {"at": [-1991.9, -10.0, 1150.0], "out": [-0.866025, 0.0, 0.5], "up": [0.0, 1.0, 0.0], "half_m": [632.0, 400.0, 120.0]}
+   ]
+  },
   "centauri_vorchan": {
    "task": "T26",
    "class": "cruiser",

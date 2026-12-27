@@ -16,6 +16,9 @@ const ASIDE_M: float = 12000.0
 const ABREAST_M: float = 2600.0
 const CHASE_S: float = 300.0
 const TRACK_S: float = 30.0
+## Where a moored station's enemies come from, by seed: how far above its level, degrees, and this much farther round it each time.
+const POST_SLOPES_DEG: Array[float] = [0.0, 35.0, -35.0, 60.0, -60.0]
+const POST_BEARING_RAD: float = 1.3
 const VITAL: Array[StringName] = [&"bridge", &"reactor", &"fuel", &"magazine"]
 const SIDES: Array[String] = ["a", "b"]
 
@@ -183,12 +186,36 @@ func _place(seed_value: int) -> void:
 	if _is_at_station():
 		_place_at_station(spawner, String(start["station"]), float(start["range_m"]), seed_value)
 		return
+	if _post_type() != &"":
+		_place_at_post(spawner, seed_value, varied)
+		return
 	var mid: Vector3 = main.ship.global_position + Vector3(0.0, 0.0, -AHEAD_M)
 	# Fixed starts still differ by seed: the far side stands a few degrees off the line.
 	var line: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(3.0 * (seed_value - 3)) if start.has("gap_m") else 0.0)
 	for i: int in 2:
 		var toward: Vector3 = line if i == 0 else -line
 		_add(spawner, i, mid - toward * gap * 0.5, toward.rotated(Vector3.UP, -deg_to_rad(yaw[i])), bool(start.get("facing", false)) and row.has("fleets"), yaw[i])
+
+
+# The station built as a capital hull that is side a, or "".
+func _post_type() -> StringName:
+	for line: Dictionary in (row.get("a", {}) as Dictionary).get("capitals", []):
+		if ShipCatalog.is_station(StringName(line["type"])):
+			return StringName(line["type"])
+	return &""
+
+
+# Side a's moored station, and side b coming at it: as far off its hull and with its bows turned as the seed says, and from a bearing and a
+# height of the seed's own, since a station's guns must answer all round.
+func _place_at_post(spawner: FleetSpawner, seed_value: int, varied: Vector3) -> void:
+	var at: Vector3 = main.ship.global_position + Vector3(0.0, 0.0, -AHEAD_M)
+	var post: CapitalShip = CapitalShip.create(_post_type(), factions[0], "POST", main.world.rest_velocity())
+	main.world.spawn(post, main.world.to_universe(at))
+	_watch(post, 0)
+	var slope: float = deg_to_rad(POST_SLOPES_DEG[(seed_value - 1) % POST_SLOPES_DEG.size()])
+	var toward: Vector3 = Vector3.RIGHT.rotated(Vector3.BACK, slope).rotated(Vector3.UP, POST_BEARING_RAD * seed_value)
+	var reach: float = maxf(post.half_extents().x, post.half_extents().z)
+	_add(spawner, 1, at + toward * (reach + varied.x), (-toward).rotated(Vector3.UP, -deg_to_rad(varied.z)), false, varied.z)
 
 
 # Side b alone, `range_m` off the hull of Babylon 5 on the side asked for, its bow at it; the seed moves it aside.

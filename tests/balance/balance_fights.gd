@@ -73,7 +73,8 @@ static func _side_problem(side: Dictionary, where: String, by_scenario: bool) ->
 	if not Factions.is_known(StringName(str(side.get("faction", "")))):
 		return "%s: no faction '%s'" % [where, side.get("faction", "")]
 	for line: Dictionary in side.get("capitals", []) + side.get("wings", []):
-		if not ShipCatalog.data().finalized_ids().has(StringName(str(line.get("type", "")))) or int(line.get("count", 0)) < 1:
+		var type := StringName(str(line.get("type", "")))
+		if not (ShipCatalog.data().finalized_ids().has(type) or ShipCatalog.is_station(type)) or int(line.get("count", 0)) < 1:
 			return "%s: no such finished ships: %s" % [where, line]
 	if not by_scenario and not side.has("station") and not side.has("capitals") and not side.has("wings"):
 		return "%s: no ships" % where

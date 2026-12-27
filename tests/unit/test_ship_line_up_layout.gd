@@ -8,8 +8,8 @@ const SHOWCASE: String = "res://data/scenarios/ship_showcase.json"
 const ROW_SLACK_M: float = 100.0
 const ROW_GAP_M: float = 300.0  # the least there is between the widest ships of two rows
 ## Catalogue hulls the line-up leaves out on purpose: the Aurora and the renegade fly `starfury_ally`'s hull, which is parked,
-## and the test cruiser is no real ship. Every other hull must be parked and finalized.
-const NOT_PARKED: Array[StringName] = [&"starfury_aurora", &"starfury_renegade", &"capital_test_cruiser"]
+## the test cruiser is no real ship, and a station waits for a level of its own. Every other hull must be parked and finalized.
+const NOT_PARKED: Array[StringName] = [&"starfury_aurora", &"starfury_renegade", &"capital_test_cruiser", &"narn_jadul"]
 const SYNTHETIC: String = """{"ships": [
 	{"id": "a_civ", "spec": "res://a.tres", "asset": "a", "faction": "alpha", "role": "civilian"},
 	{"id": "a_fighter", "spec": "res://b.tres", "asset": "b", "faction": "alpha", "role": "fighter"},
