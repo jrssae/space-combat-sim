@@ -32,7 +32,7 @@
 
 The skin looks wet (`parts/drakh_carrier_paint.py`, `FINISHES`; `styles/drakh_carrier.py`, `GLOSS`, `FINISH`): each hexagon scale (72 m) is
 glossy, roughness 0.36 to 0.48 from scale to scale, with a rim 7 m wide that is up to 0.30 duller. So the scales show inside the star's
-highlight and hardly outside it. The belly, the hollows, the drive faces and the fittings are dull (0.9). Only the roughness map
+highlight and hardly outside it. The hollows, the recesses, the drive faces and the fittings are dull (0.9). Only the roughness map
 carries this; the paint has no highlight in it.
 
 ## Guns
