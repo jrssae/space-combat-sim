@@ -344,6 +344,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T285](m10/T285.md) | A | The guided mine leaves the game | T283 | Opus | not started |
 | [T286](m10/T286.md) | A | Carriers share the fighter pool | T278, T282 | Opus | not started |
 | [T287](m10/T287.md) | A | Repairs from the review of the whole code | T286 | Opus | not started |
+| [T288](m10/T288.md) | A | Fighters and Babylon 5's guns spare unarmed enemies | T270, T279 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
