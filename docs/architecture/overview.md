@@ -26,7 +26,7 @@ One folder per area; a class is one file with the same name in snake case.
 | `src/hud/` | The combat HUD, radar, comms and radial menus, pause menu, letterbox | `Hud`, `HudLayout`, `HudPainter`, `RadarModel`, `CommsMenuDirector`, `PauseMenu`, `Letterbox` |
 | `src/camera/` | The camera rig, cinematic shots and their sequencer, the station tour | `CameraRig`, `ChaseCameraMath`, `CinematicShot`, `ShotSequencer`, `TourDirector` |
 | `src/input/` | Pad and keyboard to commands; control profiles | `InputAdapter`, `InputSource`, `GodotInputSource`, `FlightCommand`, `CombatCommand`, `UiCommand`, `PilotCommand`, `ControlProfile` |
-| `src/rendering/` | Meshes from manifests, lights, LODs and far drawing, post effects, the per-frame passes | `MeshAssets`, `LightRig`, `LightPicker`, `LodSwitcher`, `FarProp`, `FramePasses`, `PostEffects`, `RenderStatus`, `ShaderWarmup` |
+| `src/rendering/` | Meshes from manifests, lights, LODs and far drawing, post effects, the per-frame passes | `MeshAssets`, `HullMaps`, `LightRig`, `LightPicker`, `LodSwitcher`, `FarProp`, `FramePasses`, `PostEffects`, `RenderStatus`, `ShaderWarmup` |
 | `src/environment/` | Sky, stars, planets and sun in scaled space | `SpaceEnvironment`, `StarField`, `SkyFollower`, `ScaledSpace`, `PlanetLook` |
 | `src/audio/` | Buses, engine voices, gun sounds, capitals' event sounds | `AudioDirector`, `EngineVoices`, `GunSounds`, `CapitalSounds` |
 | `src/frontend/` | Boot, the menus, the loading screen, the debrief | `Boot`, `FrontEnd`, `MenuFrame`, `LoadingScreen`, `SettingsScreen`, `ControlsScreen` |

@@ -10,10 +10,9 @@ extends RefCounted
 ## edge-on (`grazing_rough`), so a low sun ahead does not flare on it.
 
 const SHADER: Shader = preload("res://assets/shaders/hull_edge_band.gdshader")
+## Whose maps `HullMaps` keeps.
+const OWNER: StringName = &"HullEdgeBandMaterial"
 const MAP_KEYS: Array[String] = ["albedo", "normal", "orm", "emissive"]
-
-## The materials made, with where their maps are, for `settings.texture_detail`.
-static var _made: Array[Dictionary] = []
 
 
 ## Whether a surface entry asks for this material.
@@ -41,27 +40,14 @@ static func make(dir: String, surface: Dictionary) -> ShaderMaterial:
 	if not glint.is_empty():
 		material.set_shader_parameter(&"specular", float(glint.get("specular", 0.5)))
 		material.set_shader_parameter(&"grazing_rough", float(glint.get("grazing_rough", 0.0)))
-	var field: Texture2D = _texture(dir.path_join(String(surface.get("band", "")))) if not String(surface.get("band", "")).is_empty() else null
+	var field: Texture2D = MeshAssets.map_at(dir.path_join(String(surface.get("band", "")))) if not String(surface.get("band", "")).is_empty() else null
 	if field == null:
 		push_warning("HullEdgeBandMaterial: the band map of %s is missing or not imported" % dir)
 	material.set_shader_parameter(&"band_map", field)
-	var detail: Dictionary = surface.get("world_detail", {})
-	var tile_m: float = float(detail.get("tile_m", 0.0))
-	if tile_m > 0.0:
-		var albedo: Texture2D = _texture(dir.path_join(String(detail.get("albedo", ""))))
-		var normal: Texture2D = _texture(dir.path_join(String(detail.get("normal", ""))))
-		if albedo != null and normal != null:
-			material.set_shader_parameter(&"detail_albedo_map", albedo)
-			material.set_shader_parameter(&"detail_normal_map", normal)
-			material.set_shader_parameter(&"detail_tile_m", tile_m)
-			material.set_shader_parameter(&"detail_turns", bool(detail.get("turns", false)))
-		else:
-			push_warning("HullEdgeBandMaterial: the detail tile of %s is missing or not imported" % dir)
+	if HullMaps.apply_tile(OWNER, material, dir, surface):
+		material.set_shader_parameter(&"detail_turns", bool((surface["world_detail"] as Dictionary).get("turns", false)))
 	material.set_meta(&"coat", surface.get("coat", {}))  # its share of the hulls' sheen, as the standard material reads it
-	apply_set(material, dir, surface)
-	_made.append({"material": material, "dir": dir, "surface": surface})
-	if not Settings.changed.is_connected(_on_setting_changed):
-		Settings.changed.connect(_on_setting_changed)
+	HullMaps.keep(OWNER, material, dir, surface, apply_set)
 	return material
 
 
@@ -69,24 +55,5 @@ static func make(dir: String, surface: Dictionary) -> ShaderMaterial:
 ## about 11 MB of video memory).
 static func apply_set(material: ShaderMaterial, dir: String, surface: Dictionary) -> void:
 	for key: String in MAP_KEYS:
-		if key == "emissive" and float(surface.get("emissive_strength", 1.0)) <= 0.0:
-			material.set_shader_parameter(&"emissive_map", null)
-			continue
-		var file: String = MeshAssets.map_file(surface, key)
-		var texture: Texture2D = _texture(dir.path_join(file)) if not file.is_empty() else null
-		if texture == null and not file.is_empty():
-			push_warning("HullEdgeBandMaterial: %s is missing or not imported" % dir.path_join(file))
-		material.set_shader_parameter(StringName(key + "_map"), texture)
-
-
-static func _on_setting_changed(key: StringName, _value: Variant) -> void:
-	if key != &"texture_detail":
-		return
-	for entry: Dictionary in _made:
-		apply_set(entry["material"] as ShaderMaterial, String(entry["dir"]), entry["surface"] as Dictionary)
-
-
-static func _texture(path: String) -> Texture2D:
-	if not ResourceLoader.exists(path):
-		return null
-	return load(path) as Texture2D
+		var unlit: bool = key == "emissive" and float(surface.get("emissive_strength", 1.0)) <= 0.0
+		HullMaps.bind(OWNER, material, dir, key, "" if unlit else MeshAssets.map_file(surface, key))
