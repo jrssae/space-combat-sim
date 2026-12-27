@@ -471,15 +471,16 @@ pub fn sidestep(p: Vector3, v: Vector3, others: &[(Vector3, Vector3)], room_m: f
 }
 
 /// `wanted`, the velocity `row` asks its fighter at `p` (World) to hold on its way to `aim`, slowed for those of `others` (place, velocity)
-/// that fly ahead of it on that way, so that the line coming home never closes up on one that slows down. In a lane they fly side by side
-/// and only step aside.
+/// that fly ahead of it on that way, so that the line coming home never closes up on one that slows down. In a bay's lanes, which lie close
+/// side by side, that is the one right ahead; before a pad they only step aside.
 pub fn in_line(row: &Row, carrier: &Carrier, p: Vector3, wanted: Vector3, aim: Vector3, brake_mps2: f32, others: &[(Vector3, Vector3)]) -> Vector3 {
     let offset = sub(p, carrier.position);
     let round = if carrier.swinging { Vector3::ZERO } else { cross(carrier.spin, offset) };
     let frame = add(carrier.velocity, round);
     let own = sub(wanted, frame);
     let mps = length(own);
-    if row.phase != PHASE_RETURN || mps <= IN_LINE_MPS || in_lane(row, xform_inv(&carrier.basis, offset)) {
+    let lane = in_lane(row, xform_inv(&carrier.basis, offset));
+    if row.phase != PHASE_RETURN || mps <= IN_LINE_MPS || (lane && !row.bay) {
         return wanted;
     }
     let way = scale(own, 1.0 / mps);

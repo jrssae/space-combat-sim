@@ -107,7 +107,7 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   30 m/s at most), and in a lift bay waits on the floor (`EVENT_IN_BAY`) until the lift takes the craft aboard down
   (`begin_lower`). Rows depend on themselves alone, but for the `sidestep` round the
   carrier's other craft and the **line** (`in_line`): a craft flying home behind another that goes its way, within 25 m of its own way, closes on the
-  place 60 m behind it only as fast as it can still shed, and steps aside from the rest. In 2000 modeled recalls of an Omega's 32 through hard
+  place 60 m behind it only as fast as it can still shed, and steps aside from the rest; so too in a bay's lanes (the Sharlin's lie 13 m apart), but not before a pad. In 2000 modeled recalls of an Omega's 32 through hard
   turns (`tests::recall`) 4.4 % saw two craft touch instead of 8.7 %, all home as soon (375 s); 0.3 us a craft a tick. While the carrier swings, a craft out of
   the lanes also closes on no other faster than it can shed (`slowed_apart`); at all times that jammed the wing (520 s). A hangar's rows run `step_bodies` on the main thread: they read the carrier
   and each craft flying home from the physics server and place every other craft's body themselves (transform, velocity, the

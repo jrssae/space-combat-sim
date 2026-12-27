@@ -600,6 +600,21 @@ fn a_fighter_flying_home_keeps_its_place_behind_the_one_ahead() {
 }
 
 #[test]
+fn in_a_bays_lane_a_fighter_keeps_its_place_too_and_before_a_pad_it_only_steps_aside() {
+    let bay = Row { side_mps2: 15.0, ..Row::bay(PHASE_RETURN, v(0.0, 0.0, -300.0), Basis::IDENTITY, v(0.0, 0.0, -1.0), 100.0, 50.0, 0.0, Vector3::ZERO) };
+    let (at, wanted, aim) = (v(0.0, 0.0, -760.0), v(0.0, 0.0, 45.0), v(0.0, 0.0, -450.0));
+    let mps = |row: &Row, r: Vector3, brakes_to: f32| in_line(row, &still(), at, wanted, aim, 30.0, &[(add(at, r), v(0.0, 0.0, brakes_to))]).z;
+    assert!(in_lane(&bay, at), "it flies in the lane");
+    // The one on the next lane of the bay, 13 m beside, brakes for the mouth.
+    assert!((mps(&bay, v(13.0, 0.0, LINE_GAP_M), 12.0) - 12.0).abs() < 0.01, "no faster than the one ahead");
+    assert_eq!(mps(&bay, v(40.0, 0.0, LINE_GAP_M), 12.0), 45.0, "a lane farther off is none of its line");
+    assert_eq!(mps(&bay, v(13.0, 0.0, LINE_GAP_M), 5.0), 45.0, "nor one that creeps in");
+    let pad = Row { bay: false, ..bay };
+    assert!(in_lane(&pad, at));
+    assert_eq!(mps(&pad, v(13.0, 0.0, LINE_GAP_M), 12.0), 45.0, "before a pad it flies on");
+}
+
+#[test]
 fn a_fighter_out_of_the_lanes_slows_for_one_it_closes_on_and_keeps_its_way() {
     let carrier = Carrier { velocity: v(0.0, 0.0, -50.0), swinging: true, ..still() };
     let row = Row { hold: Some(v(0.0, 0.0, -900.0)), side_mps2: 15.0, ..Row::bay(PHASE_RETURN, v(0.0, 0.0, -300.0), Basis::IDENTITY, v(0.0, 0.0, -1.0), 100.0, 50.0, 0.0, Vector3::ZERO) };
