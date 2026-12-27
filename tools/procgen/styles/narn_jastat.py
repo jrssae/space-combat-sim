@@ -37,7 +37,7 @@ def narn_jastat() -> CapitalStyle:
         "ring_wall": _coat("ring_wall", HUB, 0.35), "fin": _coat("fin", station.STEEL, 0.9, 0.55, 0.7),
         "machine": _core("machine", 0.12, 0.55, BLACKENED), "trench": _core("trench", 0.06, 0.9, BLACKENED), "tube": _core("tube", 0.17, 0.5, 0.5),
         "core_steel": _core("core_steel", 3.0, 0.42, 0.85), "steel_bright": _core("steel_bright", 4.8, 0.40, 0.85), "tank": _core("tank", 1.5, 0.45, 0.7),
-        "lamp_red": Material(f"{PREFIX}_lamp_red", (0.3, 0.01, 0.005), emissive=(1.0, 0.09, 0.05), emissive_strength=5.0, roughness=0.6),
+        "lamp_red": Material(f"{PREFIX}_lamp_red", (0.3, 0.01, 0.005), emissive=(1.0, 0.025, 0.012), emissive_strength=2.6, roughness=0.6),
         "fitting": _core("fitting", 0.5, 0.6, 0.7), "bore_lip": _core("bore_lip", 0.5, 0.6, 0.7),
     }  # fmt: skip
     return station.narn_station("narn_jastat", PREFIX, {"ring": HUB}, extra)
