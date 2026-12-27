@@ -253,12 +253,14 @@ func went_in(ship: CapitalShip, rest: Vector3) -> void:
 func fly(ready: Dictionary, rest: Vector3) -> void:
 	var open_s: float = JumpRun.PASSABLE_S + SPARE_S + waits_s() - (point.age_s if is_open() else 0.0)
 	var in_front_s: float = open_s
+	var last_s: float = maxf(latest_s() + waits_s(), open_s)
 	for ship: CapitalShip in lanes:
 		var v: Vector3 = frame().basis.inverse() * (ship.linear_velocity - rest)
 		var able: ShipCapability = ShipCapability.from_spec(ship.flight_spec, ship.layout)
-		var cross_s: float = maxf(open_s, _to_lane_s(ship, lanes[ship], v, able))
+		# Not on its lane yet by the end it goes in all the same: planned any later it would hold back its engines until it is too late.
+		var cross_s: float = minf(maxf(open_s, _to_lane_s(ship, lanes[ship], v, able)), last_s)
 		if after_s[ship] > 0.0:
-			cross_s = maxf(cross_s, in_front_s + after_s[ship])
+			cross_s = clampf(in_front_s + after_s[ship], cross_s, last_s)
 		else:
 			in_front_s = maxf(in_front_s, cross_s)
 		if ready.has(ship):
