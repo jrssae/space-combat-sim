@@ -20,6 +20,7 @@ from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import low_set_mb, over_budget, texture_mb
 from tools.procgen.core.context import BuildContext
 from tools.procgen.core.geometry import Material, Mesh
+from tools.procgen.parts.minbari_sharlin_door import DESIGNS
 from tools.procgen.styles.minbari_sharlin import HIGHLIGHT
 from tools.procgen.tests import bay_interiors
 from tools.procgen.tests.mesh_checks import assert_far_mesh_holds, assert_walls_inside, glb_triangles
@@ -153,6 +154,23 @@ class SharlinBuildTests(unittest.TestCase):
         # Looked at through the mouth, which is narrower than the hall's box: lines beside it would meet the throat's walls from behind.
         seen = {**bay, "mouth_m": [40.0, bay["mouth_m"][1]]}
         self.assertAlmostEqual(hull_gates.hall_depth(np.concatenate([inner, outer]), seen), HALL_DEPTH_M, delta=3.0)
+
+    def test_the_bays_door_is_made_of_leaves_the_game_can_move_and_stop_shots_on(self) -> None:
+        self.assertEqual([d["name"] for d in self.hp["doors"]], ["bay_fore_door"])
+        door = self.hp["doors"][0]
+        self.assertEqual((door["section"], door["leaves"], len(door["plates"])), ("bay", True, len(DESIGNS[sharlin.DOOR].sides)))
+        built = {Path(f).name for f in self.out.files}
+        self.assertTrue({door["mesh"]["file"], *(p["file"] for p in door["plates"])} <= built, "its files are the asset's")
+        low, high = np.array(door["mesh"]["aabb_min"]), np.array(door["mesh"]["aabb_max"])
+        solids = np.concatenate([p["hull"] for p in door["plates"]])
+        np.testing.assert_allclose([solids.min(axis=0), solids.max(axis=0)], [low, high], atol=0.02, err_msg="the solids are where the leaves are drawn")
+        for plate in door["plates"]:
+            self.assertLessEqual(len(plate["hull"]), 32)
+            shares = [step[0] for step in plate["way"]]
+            self.assertEqual((shares[0], shares[-1], shares), (0.0, 1.0, sorted(shares)))
+            self.assertEqual(plate["way"][0][1], [0.0, 0.0, 0.0], "it is built shut")
+        lamps = [x for x in self.hp["lights"] if x.get("role") == "bay"]
+        self.assertTrue(lamps and all(x["steady"] for x in lamps), "the hall is lit behind it")
 
     def test_every_craft_has_its_room_in_the_mouth_and_the_hall(self) -> None:
         """Boxes as big as the craft, in the lanes and the places beside them: no face of the ship, inside or out, comes into one or nearer to

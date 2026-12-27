@@ -5,7 +5,8 @@ The hull is ``parts/minbari_sharlin_hull.py``: a fan model's own faces (under Gi
 bands and windows are ``parts/minbari_sharlin_paint.py``'s, its beams' seats ``parts/minbari_sharlin_guns.py``'s:
 
 * 6 main beams, 13 small ones and a place for a tractor beam, all on bulbs that do not turn: each beam swings within its arc;
-* one docking bay, its hexagonal mouth in the bow plate between the four small prongs, for the ship's Nials and every visitor.
+* one docking bay, its hexagonal mouth in the bow plate between the four small prongs, for the ship's Nials and every visitor, with a door
+  of leaves (``parts/minbari_sharlin_door.py``).
 
 The drive is gravitic: no nozzle, no thrust to see and no glow from it anywhere, the lobes' open stern ends included. Its three places
 (``hull.DRIVE``) only say where the push comes from.
@@ -33,6 +34,7 @@ from ..core.context import AssetOutputs, BuildContext
 from ..core.manifest import validate_manifest, write_manifest
 from ..core.textures import Marking
 from ..parts import capital as cp
+from ..parts import minbari_sharlin_door as door
 from ..parts import minbari_sharlin_guns as guns
 from ..parts import minbari_sharlin_halls as halls
 from ..parts import minbari_sharlin_hull as hull
@@ -47,6 +49,7 @@ GENERATOR_VERSION = 1
 SHIP_CLASS = "capital"
 LENGTH_M = source.LENGTH_M
 ATLAS_PX = 4096
+DOOR = "iris"  # of ``door.DESIGNS``
 FAR_CARE = far_mesh.FarCare(hold_tips=True, by_area=True, prepare=far_backing.with_backs)  # else the blades end in stumps and the windows run into white patches
 BLAST_J = 5.0e6 * 4500.0  # the reactor's: 5e6 J a point of D0
 SECTIONS = (
@@ -136,6 +139,7 @@ def build(ctx: BuildContext) -> AssetOutputs:
     files = wire_mesh.add_wire(Path(ctx.out_dir), outputs.manifest, cap.HULL_PIECE, *wire.mesh())
     if ctx.option("far_mesh", True):
         files += far_mesh.add_far_meshes(ctx.out_dir, outputs.manifest, SHIP_CLASS, care=FAR_CARE)
+    files += door.add_door(Path(ctx.out_dir), outputs.manifest, ctx.seed, DOOR)
     validate_manifest(outputs.manifest)
     write_manifest(ctx.out_dir, outputs.manifest)
     return dataclasses.replace(outputs, files=(*outputs.files, *files))

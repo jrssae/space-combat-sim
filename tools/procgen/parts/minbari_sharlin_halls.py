@@ -25,6 +25,7 @@ MOUTH = (22.0, 12.5)  # half the mouth's width across its points, and half its f
 HALL = (25.95, 19.5)  # the same of the hall behind the throat
 EXIT_Z, FLARE_Z, WIDE_Z, BACK_Z = 318.0, 334.0, 350.0, 482.0  # where the box begins, the throat widens, is as wide as the hall, and ends
 BOX_M = (52.0, 2.0 * HALF_H, BACK_Z - EXIT_Z)  # the box round the hall: its width, height and depth
+RING_Z = EXIT_Z + 6.0  # where the ring of light behind the door begins
 INSET_M = 0.02  # the hall lies this far inside its box
 
 # The bow plate: how far aft its skin lies at a height. A second skin lies PLATE_THICK_M behind it.
@@ -120,7 +121,7 @@ def mouth() -> tuple[np.ndarray, list[str]]:
     out.tube(foot, edge, [RIM] * 6, inward=False)
     out.band(edge, inner, RIM, -1.0)
     out.band(inner, lip, FRAME, -1.0)
-    out.tube(lip, _at(outline(MOUTH, 0.0), EXIT_Z), [JAMB] * 6, inward=True)
+    out.tube(lip, _ring_at(EXIT_Z), [JAMB] * 6, inward=True)  # to the hall's own first corners: a gap would show the door behind it
     return out.done()
 
 
@@ -157,16 +158,16 @@ def room() -> tuple[np.ndarray, list[str]]:
     out.tube(fore, flare, throat, inward=True)
     out.tube(flare, wide, throat, inward=True)
     out.tube(wide, back, walls, inward=True)
-    # Ribs, and just inside the mouth a ring of light that slants to face ahead: the bay shows as a hexagon from afar. Its sill is low.
+    # Ribs, and just behind the door a ring of light that slants to face ahead: the bay shows as a hexagon from afar. Its sill is low.
     for k in range(6):
         n = (k + 1) % 6
         deep = 0.35 if k == 4 else 0.9
-        near, far = _ring_at(EXIT_Z + 3.0, 0.05), _ring_at(EXIT_Z + 3.9, deep)
+        near, far = _ring_at(RING_Z, 0.05), _ring_at(RING_Z + 0.9, deep)
         out.quad([near[k], near[n], far[n], far[k]], LAMP, (0.0, MID_Y, EXIT_Z - 40.0))
         if k == 4:
-            foot = _ring_at(EXIT_Z + 3.9)
+            foot = _ring_at(RING_Z + 0.9)
             out.quad([far[k], far[n], foot[n], foot[k]], FRAME, (0.0, MID_Y, EXIT_Z + 40.0))
-    _frame(out, EXIT_Z + 4.5, 1.2, 0.9)
+    _frame(out, RING_Z + 1.5, 1.2, 0.9)
     for z in FRAMES_Z:
         _frame(out, z, 1.3, 0.8)
     low, high = MID_Y - HALF_H + INSET_M, MID_Y + HALF_H - INSET_M
