@@ -96,7 +96,7 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   The player's wings read "holding, lane blocked", an ally's captain answers `launch_hold`; a scramble leaves such a pad's fighter for its turn.
   - Coming home, a craft whose straight way in is met is not cleared, or breaks off without losing its turn, and asks again. On the way it keeps off
     hulls and wrecks by the pilots' own way out (`way_out.rs`, `Wish::alone`), and off its own carrier when it is too fast to stop short of where it is
-    bound (`Wish::home`). One on a bay's lane pushes on every axis with its nose held.
+    bound (`Wish::home`) and the carrier does not swing about: the rows take it out of that sweep. One on a bay's lane pushes on every axis with its nose held.
   - Cost: a launch asked about beside ten warships about 15 us, only while one waits or leaves (ten looks a second).
 - **Launch and recovery rows** (`dock_kernels.rs`, native, per tick for every craft under a dock). A bay row runs out along the
   mouth for `run in + clear_m` at the cradle's acceleration (15 m/s²), then flies on by itself for `run_out_m` along its own way

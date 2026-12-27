@@ -113,6 +113,7 @@ impl ScsDockRows {
         {
             let (core, wrecks) = (core.bind(), host.wreckage.rows(Vector3::ZERO));
             let rows = &core.rows;
+            let swinging = self.swinging;
             let anyone = self.lookouts.iter().any(|l| now_s >= l.next_s);
             let about = if anyone { ahead::hulls_about(rows, &wrecks, own, c.position) } else { Vec::new() };
             let (all, others) = (big_hulls(rows), other_hulls(rows, own));
@@ -145,14 +146,15 @@ impl ScsDockRows {
                     met.push(self.keys[i]);
                 }
                 let body = Body { now_s, position: at, basis: state.get_transform().basis, velocity: state.get_linear_velocity() };
-                // The rows fly it round its own carrier: that is met only where it comes too fast to stop short of where it is bound.
+                // The rows fly it round its own carrier, and out of its sweep while it swings about: that is met only where the craft comes too
+                // fast to stop short of where it is bound.
                 let own_s = ahead::there_in_s(look.aim, at, sub(wanted[k], c.velocity));
                 let wish = Wish { velocity: wanted[k], all_out: false, alone: true, home: Some((own, own_s)) };
                 let in_lane = dk::in_lane(row, xform_inv(&c.basis, sub(at, c.position)));
                 if in_lane && row.bay {
                     lined.push(self.keys[i]);
                 }
-                if let Some(v) = look.out.steer(&Around::hulls(rows, if in_lane { &others } else { &all }, &[&wrecks]), &body, &look.ship, &wish) {
+                if let Some(v) = look.out.steer(&Around::hulls(rows, if in_lane || swinging { &others } else { &all }, &[&wrecks]), &body, &look.ship, &wish) {
                     out_v[k] = v;
                 }
             }
