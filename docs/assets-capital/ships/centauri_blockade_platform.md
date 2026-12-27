@@ -42,6 +42,6 @@ broad, dim highlight on the cap and none on the body.
 
 - **Balance:** a platform counts 16 points ([scores](../shared.md#scores)). Four, against a ship without its fighters that starts 8,000 m off and flies as its captain
   likes: 3 of 5 against an Avioki (`P1` of `tests/balance/fights.json`), 5 of 5 against a Sunhawk (`P2`), 0 of 5 against a G'Quan (`P3`); six win 3 of 5
-  against a G'Quan (`P3b`). A ship whose captain stays beyond 5 km, such as a Vorchan (its accelerators reach 7 km), is never hit.
+  against a G'Quan (`P3b`).
 - **In play:** `platform lay centauri_blockade_platform` in the console, a scenario's `platforms[]`, and the scenario `centauri_blockade`.
 - **Tests:** `tools/procgen/tests/test_centauri_blockade_platform.py`, `tests/integration/test_centauri_blockade_platform.gd`, `tests/unit/test_platform_mesh.gd`.
