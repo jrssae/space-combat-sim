@@ -69,7 +69,7 @@ Each mission is a milestone of its own; its description is in [season 1](campaig
 | Milestone | Status | Contents | Builds on |
 |---|---|---|---|
 | M23 Mission: Low Orbit | not started | mission 6: tow a crippled shuttle, bring it home through hyperspace, the unknown contact; builds towing and the Skydancer | M13, M10-T35, M21, M22 |
-| M24 Mission: The mining colony | not started | mission 7: hold the colony against raider strike carriers; the colony (M10-T292) | M13, M10-T56 |
+| M24 Mission: The mining colony | not started | mission 7: hold the colony against raider strike carriers; builds the colony | M13, M10-T56 |
 | M25 Mission: Left Behind | not started | mission 8: defend the station while the liner is lost | M13 |
 | M26 Mission: Falling Sky | not started | mission 9: defend the station, the Hyperion and the shuttles; builds the Varn exiles and the planet's fire | M13, M10-T22 |
 | M27 Mission: Year's End | not started | mission 10: intercept the cargo ship, the evidence, the broadcast; builds Earthforce One | M14, M17's scan |
