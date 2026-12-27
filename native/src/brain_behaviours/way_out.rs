@@ -40,16 +40,24 @@ const CRAFT_AHEAD_S: f64 = 5.0;
 const CRAFT_CLEAR_M: f64 = 15.0;
 /// The change of speed asked for on a way out, m/s: more than any ship makes before it looks again.
 const FULL_MPS: f32 = 200.0;
+/// As many turning hulls a pilot follows at once; more are rarely near.
+const TURNS_KEPT: usize = 4;
 
 #[derive(Default)]
 pub struct WayOut {
     // The way it flies (`WAYS`), none while its own wish is clear, and when it looks again.
     way: Option<usize>,
     next_s: f64,
-    // The hull it last saw turn, with its spin then.
-    last_hull: i64,
-    last_spin: Vector3,
-    last_s: f64,
+    // The hulls it last saw turn.
+    turns: [Seen; TURNS_KEPT],
+}
+
+// A hull's spin at the last look at it.
+#[derive(Clone, Copy, Default)]
+struct Seen {
+    hull: i64,
+    spin: Vector3,
+    at_s: f64,
 }
 
 /// A ship as it is now: where, how it lies and how fast it goes.
@@ -214,10 +222,16 @@ impl WayOut {
         if f64::from(length(spin)) < TURNING {
             return Turn::steady(Vector3::ZERO);
         }
-        let since = if self.last_hull == id { now_s - self.last_s } else { 0.0 };
-        let turn = Turn::seen(spin, self.last_spin, since);
-        (self.last_hull, self.last_spin, self.last_s) = (id, spin, now_s);
-        turn
+        let now = Seen { hull: id, spin, at_s: now_s };
+        if let Some(last) = self.turns.iter_mut().find(|seen| seen.hull == id) {
+            let last = std::mem::replace(last, now);
+            return Turn::seen(spin, last.spin, now_s - last.at_s);
+        }
+        // The one not seen for the longest makes room.
+        if let Some(oldest) = self.turns.iter_mut().min_by(|a, b| a.at_s.total_cmp(&b.at_s)) {
+            *oldest = now;
+        }
+        Turn::steady(spin)
     }
 
     // None while the wish is clear of every hull, or there is time yet, or what is in its way is avoidance's to end; else the way it
@@ -363,3 +377,6 @@ fn wished_way(p: &Body, cap: &Capability, wish: &Wish) -> Way {
     let now = thrust_along(p, cap, to);
     Way { to, now, turned_s: 0.0, then: now, most }
 }
+
+#[cfg(test)]
+mod tests;
