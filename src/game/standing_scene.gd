@@ -106,6 +106,12 @@ func company() -> Dictionary[Object, bool]:
 	return now
 
 
+## What `company` knows the ship of `marker` by.
+func flyer_of(marker: Targetable) -> Object:
+	var body: Node = marker.get_parent()
+	return services.ships.combatant_of(body) if body is Ship else body as Object
+
+
 ## The civilian ships in his hearing that may call for help: not one he has just hit himself (`struck_s`: ship -> when), nor one that is
 ## stopped and has called already.
 func in_hearing(struck_s: Dictionary[int, float], since_s: float) -> Array[StandingMaydays.Civilian]:

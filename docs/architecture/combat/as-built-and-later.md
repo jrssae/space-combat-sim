@@ -58,7 +58,8 @@ hostile. It is one node per flight (`GameServices.standing`), on in free flight,
   know came from a turret that fires by itself and does not count; rams never do.
 - **What follows:** the ship's side and its friends by the table in force turn. With the Earth Alliance among them he is a renegade: his wing says so
   and leaves, Earth capitals take no orders, Babylon 5's grid and fighters attack and its docks are closed to him, and he starts again out of its reach.
-- **Another ship in the same body** (`ShipPool.acquired`) has nothing against him: his hits, accidents and its calls for help are forgotten.
+- **Another ship in the same body** (`ShipPool.renewed`: a pooled craft, a raid's carrier, a destroyed raider off a Drakh carrier's racks) has
+  nothing against him: his hits, accidents and its calls for help are forgotten.
 - **Fights that are not his** are `StandingFights`' (pure): once a fight, one call from each side. It asks by sides (`SideShips`): a relation once for two
   sides, and the first pair in reach is a fight, so the look does not grow with the square of the ships. The lines are `data/standing_calls.json`. One that says
   he was warned (`"after": "warning"`) only comes once he has heard a warning of that side, or about that ship.

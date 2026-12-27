@@ -23,6 +23,9 @@ extends Node3D
 
 ## A pooled ship is back in play. It is somebody new, so per-ship records start over (M3-T16).
 signal acquired(combatant: Combatant)
+## The body `marker` belongs to starts another ship's life: one of this pool's (just before `acquired`), or a capital that was kept for it
+## (`CarrierPool`, `RackHulls`). Whoever keeps a record of what was done to a ship drops it here.
+signal renewed(marker: Targetable)
 ## A ship was built, whoever asked for it: `GameServices` has it heard, broken up and watched.
 signal built(combatant: Combatant)
 
@@ -214,6 +217,7 @@ func acquire(display_name: String, at: UniversePos, basis: Basis = Basis.IDENTIT
 	_in_use.append(combatant)
 	if holder == null:
 		_loose[combatant] = true
+	renewed.emit(combatant.targetable)
 	acquired.emit(combatant)
 	return combatant
 
@@ -255,6 +259,13 @@ func return_from_tier(combatant: Combatant, state: Dictionary) -> void:
 ## The pool of `tree` (M10-T19: a carrier hands its docked fighters back when it leaves), or null.
 static func for_tree(tree: SceneTree) -> ShipPool:
 	return tree.get_first_node_in_group(GROUP) as ShipPool if tree != null else null
+
+
+## A capital kept out of play is another ship from now on, `marker` its marker: tells whoever listens to the pool of its scene.
+static func renew(marker: Targetable) -> void:
+	var pool: ShipPool = for_tree(marker.get_tree()) if marker.is_inside_tree() else null
+	if pool != null:
+		pool.renewed.emit(marker)
 
 
 ## The combatant in use whose ship is `ship`, or null.

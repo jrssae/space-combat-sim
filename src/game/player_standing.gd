@@ -70,7 +70,7 @@ func _ready() -> void:
 	_setup_comms()
 	Damageable.watcher = _on_hit
 	if services.ships != null:
-		services.ships.acquired.connect(_on_acquired)
+		services.ships.renewed.connect(_on_renewed)
 	StandingConsole.register(self)
 
 
@@ -468,10 +468,10 @@ static func _give(each: Object, side: StringName) -> void:
 		PlayerSide.give_capital(each as CapitalShip, side)
 
 
-# A ship out of the pool is a new one: it does not fly with him, and has nothing against him.
-func _on_acquired(c: Combatant) -> void:
-	_with_him.erase(c)
-	var id: int = c.targetable.get_instance_id()
+# A ship out of a pool is a new one: it does not fly with him, and has nothing against him.
+func _on_renewed(marker: Targetable) -> void:
+	_with_him.erase(_scene.flyer_of(marker))
+	var id: int = marker.get_instance_id()
 	_done_with.erase(id)
 	_struck_s.erase(id)
 	maydays.forget_ship(id)

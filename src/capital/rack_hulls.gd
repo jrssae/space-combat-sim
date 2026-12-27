@@ -138,6 +138,7 @@ func _take_spent() -> void:
 			_spent.erase(entry)
 			_stow(hull as CapitalShip)
 			_ready.append(hull as CapitalShip)
+			ShipPool.renew((hull as CapitalShip).targetable)  # one that came home is still the same ship, this is not
 			return
 
 

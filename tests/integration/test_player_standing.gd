@@ -357,3 +357,38 @@ func test_a_body_out_of_the_pool_is_a_new_ship_to_him() -> void:
 	_hit(c.damageable, 0.02, c.targetable)
 	assert_true(_said("attack_warning"), "2 % of the new ship, not 6: " + standing.last_line)
 	assert_eq(standing.standing_of(&"narn"), &"warned")
+
+
+func test_a_raids_carrier_out_of_its_pool_is_a_new_ship_to_him() -> void:
+	var pool: CarrierPool = CarrierJumps.attach(main.world).fleet
+	var place := Transform3D(Basis.IDENTITY, main.ship.global_position + Vector3(0.0, 0.0, -3000.0))
+	pool.ensure_free(CarrierPool.STRIKE_CARRIER)
+	var cap: CapitalBody = pool.take(CarrierPool.STRIKE_CARRIER)
+	pool.unpark(cap, &"narn", place, main.world.rest_velocity())
+	var id: int = cap.targetable.get_instance_id()
+	await _ticks(2)
+	for i: int in 3:
+		_wait(10.0)
+		_hit(cap.damageable, 0.001)
+	assert_true(_said("last_chance"), standing.last_line)
+	_hit(cap.damageable, 0.04, cap.targetable)
+	assert_true(_said("attack_warning"), standing.last_line)
+	standing._done_with[id] = true
+	standing.maydays._called_s[id] = SimClock.now()
+	standing._with_him[cap] = true
+	pool.give_back(cap)
+	var others: Array[CapitalBody] = []
+	while not others.has(cap):  # the free ones before it stay out
+		others.append(pool.take(CarrierPool.STRIKE_CARRIER))
+		if others[-1] == null:
+			fail_test("it is not in the pool")
+			return
+	pool.unpark(cap, &"centauri", place, main.world.rest_velocity())
+	assert_eq(standing.rule.accidents_of(id, SimClock.now()), 0)
+	assert_eq([standing._done_with.has(id), standing._struck_s.has(id), standing.maydays._called_s.has(id), standing._with_him.has(cap)],
+			[false, false, false, false])
+	await _ticks(2)
+	_hit(cap.damageable, 0.02, cap.targetable)
+	assert_true(_said("attack_warning"), "2 % of the new ship, not 6: " + standing.last_line)
+	assert_eq(standing.standing_of(&"centauri"), &"warned")
+	pool.give_back(cap)

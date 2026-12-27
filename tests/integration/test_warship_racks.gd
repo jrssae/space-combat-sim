@@ -329,11 +329,18 @@ func test_no_raider_is_built_in_a_fight_while_a_lost_one_will_serve_again() -> v
 		return
 	var racks: WarshipRacks = WarshipRacks.of(cap)
 	_hostile(cap)
+	var renewed: Array[Targetable] = []
+	main.ships.renewed.connect(func(marker: Targetable) -> void:
+		if marker.get_parent() is CapitalShip:
+			renewed.append(marker))
 	racks.launch()
 	await fly(60.0, func() -> bool: return racks.sent == racks.out_most and _all_out(racks))
 	var built: int = racks._hulls.built
 	assert_eq(built, racks.out_most)
+	assert_eq(renewed.size(), 0, "each flies for the first time")
+	var gone: Array[Targetable] = []
 	for hull: CapitalShip in racks.craft_out().slice(0, 2):
+		gone.append(hull.targetable)
 		hull.damageable.kill()
 	assert_eq(racks.launch(), 2)
 	await fly(10.0)
@@ -341,6 +348,7 @@ func test_no_raider_is_built_in_a_fight_while_a_lost_one_will_serve_again() -> v
 	assert_eq([racks.waiting_count(), racks._hulls.built], [2, built], "they wait for a hull")
 	await fly(60.0, func() -> bool: return racks.waiting_count() == 0)
 	assert_eq([racks.sent, racks._hulls.built], [racks.out_most + 2, built], "the two that blew up serve again")
+	assert_eq(renewed, gone, "each as a new ship")
 
 
 func test_with_no_hull_to_wait_for_and_no_calm_it_builds_one() -> void:
