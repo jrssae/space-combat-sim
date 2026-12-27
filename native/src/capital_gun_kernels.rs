@@ -37,7 +37,6 @@ pub const WARHEAD_NONE: u8 = 0;
 pub const WARHEAD_MISSILE: u8 = 1;
 pub const WARHEAD_TORPEDO: u8 = 2;
 
-/// The core's entity kinds a gun takes: ships and capitals.
 /// Hulls up to this radius are fighters to a gun's pick; anything larger (and every capital) is a capital (as the grid's).
 pub const FIGHTER_RADIUS_MAX_M: f64 = 50.0;
 /// A mount looks for a target this many ticks apart, staggered by its index (as the beams do); one holding a target looks

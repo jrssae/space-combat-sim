@@ -483,7 +483,7 @@ pub struct Answer {
 }
 
 /// The brains' part of a job (M10-T16): every capital as the launch found it, the relations by the core's faction indices
-/// (1 hostile, 2 friendly, 0 neutral; `stride` square), the World's rest velocity the job's rows had taken off, and the
+/// (`Relations`: 0 friendly, 1 neutral, 2 hostile), the World's rest velocity the job's rows had taken off, and the
 /// answers.
 #[derive(Clone, Default)]
 pub struct CapitalJob {

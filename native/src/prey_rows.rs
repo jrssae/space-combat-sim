@@ -34,14 +34,6 @@ impl ScsSimCore {
         Arc::make_mut(&mut self.crafts).insert(body_id, craft);
     }
 
-    /// Craft `body_id` is out of the game.
-    #[func]
-    fn craft_forget(&mut self, body_id: i64) {
-        if self.crafts.contains_key(&body_id) {
-            Arc::make_mut(&mut self.crafts).remove(&body_id);
-        }
-    }
-
     /// Craft `body_id`'s live engines and guns, as `[engines, guns]` counts; empty for a body that is none.
     #[func]
     fn craft_parts(&self, body_id: i64) -> PackedInt64Array {
