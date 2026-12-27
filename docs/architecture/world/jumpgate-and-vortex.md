@@ -271,15 +271,14 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
     `GATE: CLEARED TO JUMP`; from then on nobody overtakes it, and its way has no time limit (the jump has its own). It can give up while it
     waits; the skip is offered once it is cleared, not past the others. Nobody is cleared until it has come back out.
   - *The vortex stays open for a heavy ship that starts from rest.* One held short of the plane opens the vortex and then needs longer to
-    roll in than the lead allows; the gate keeps it open for that ship up to 40 s (`GateTraffic.OPEN_FOR_S`, `GateFacing.slow_from_rest`). It
-    folded before, and the ship crossed unswallowed.
+    roll in than the lead allows; the gate keeps it open for that ship up to 40 s (`GateTraffic.OPEN_FOR_S`, `GateFacing.slow_from_rest`).
 - **The jump facing (M9.6 Q14, maintainer 2026-12-12).** Every ship crosses the gate's plane with its jump-facing axis
   within 5 degrees of the gate's axis (`GateFacing.JUMP_FACING_DEG`): the nose, or the tail for a hull listed under
   `jump_facing.reverse` in `data/capitals/capitals.json` (the Vorlons go through tail first; `CapitalData.jump_reverse`,
   `GateFacing.jump_axis`). The run-in (`GateAutopilot.follow_axis`, the player's `run_in`, the gate's
   `GateLineUp.run_in_command`, the funnel) holds that axis on the gate's whatever it burns: the mains or retros push along
   the axis and the RCS slides the ship onto it, never faster sideways than the RCS alone can brake before the axis
-  (`GateFacing.lateral_pull`: a Saturn 8 pulled at 60 m/s overshot and drifted out of the mouth); it never flips onto the
+  (`GateFacing.lateral_pull`); it never flips onto the
   velocity error. The line-up flies every thruster (`all_axes`) and, in front of the gate with only a small change left,
   holds the jump axis on the gate's too, so a ship reaches its lane already facing through. A ship coming down the route
   already heading into the mouth latches as it is (`GateLineUp.heads_into_mouth`), and the mouth guard
