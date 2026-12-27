@@ -18,7 +18,7 @@ PREFIX = "njs"
 BLUE, TEAL, VIOLET, HUB = 0x364A66, 0x2B4A52, 0x4E4660, 0x4E5A6E
 FIELD_SHARE, STONE_SHARE = 0.72, 0.82  # darker than read
 
-LIGHTS = Lights(red=((1.0, 0.035, 0.015), 1.15), neck=(_lin(0xFFC890), 0.16))
+LIGHTS = Lights(red=((1.0, 0.035, 0.015), 0.6), neck=(_lin(0xFFC890), 0.16))
 
 
 def _core(role: str, share: float, rough: float, metal: float) -> Material:

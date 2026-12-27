@@ -131,6 +131,21 @@ def machinery_dark(p: np.ndarray, n: np.ndarray) -> np.ndarray:
     return light.shade(p, n)
 
 
+def lit_plates(p: np.ndarray, n: np.ndarray) -> np.ndarray:
+    """How much of the red light the machinery's bare faces throw back: they are dark metal in plates of several shades with joints
+    between, and the tubes' pale hoops shine."""
+    wall = np.argmax(np.abs(n), axis=1)
+    u, v = np.where(wall == 0, p[:, 1], p[:, 0]), np.where(wall == 2, p[:, 1], p[:, 2])
+    out = np.full(len(p), 0.62)
+    for size, seed, share in ((17.0, 131, 0.30), (6.5, 132, 0.16)):
+        row = np.floor(v / size)
+        at = u / (1.5 * size) + 0.5 * (row % 2)
+        shade = _hash(np.floor(at).astype(np.int64), row.astype(np.int64), wall.astype(np.int64), np.full(len(p), seed))
+        joint = np.minimum(np.abs((at + 0.5) % 1.0 - 0.5) * 1.5, np.abs((v / size + 0.5) % 1.0 - 0.5)) * size
+        out = (out + share * (2.0 * shade - 1.0)) * (0.45 + 0.55 * np.clip(joint / 0.9, 0.0, 1.0) if size > 10.0 else 1.0)
+    return np.maximum(np.clip(out * (0.7 + 0.5 * _noise(p, 14.0, 133)), 0.08, 1.0), 0.9 * hoops(p, n))
+
+
 def neck(p: np.ndarray, n: np.ndarray) -> np.ndarray:
     """A dim light in the mouth under the neck, that opens to the hub: a bay or a lock. Strongest at the back wall."""
     x, out = np.abs(p[:, 0]), -p[:, 2]
@@ -170,7 +185,8 @@ def markings(trims: Trims, lights: Lights) -> tuple[tuple[str, Marking], ...]:
         for key in (slab, fit):
             paint(key, trims.dirt, grime)
             paint(key, trims.dark, _back(k, machinery_dark))
-            out.append((key, Marking.glow(key, *lights.red, _back(k, light.red))))
+        out.append((slab, Marking.glow(slab, *lights.red, _back(k, lambda p, n: light.red(p, n) * lit_plates(p, n)))))
+        out.append((fit, Marking.glow(fit, *lights.red, _back(k, light.red))))
         out.append((slab, Marking.glow(slab, *lights.neck, _back(k, neck))))
         paint(f"link_{side}", trims.dirt, grime)
     for key in ("ring", "crown", "core", "mast"):

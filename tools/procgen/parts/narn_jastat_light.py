@@ -76,8 +76,9 @@ def _before(tris: np.ndarray, at: np.ndarray, way: np.ndarray, near_m: float = 0
     return np.concatenate(out)
 
 
-def _seen(lamp: int, p: np.ndarray) -> np.ndarray:
-    """How much of a lamp each place sees, 0 to 1."""
+def _seen(lamp: int, p: np.ndarray, lean: np.ndarray) -> np.ndarray:
+    """How much of a lamp each place sees, 0 to 1. ``lean`` is how steeply its face leans away from the lamp (a tangent): along such a face
+    a pixel of the picture reaches deep."""
     off = p - np.array(LAMPS[lamp].at)
     side = np.argmax(np.stack([off @ way for way in SIDES], axis=1), axis=1)
     out = np.zeros(len(p))
@@ -90,7 +91,7 @@ def _seen(lamp: int, p: np.ndarray) -> np.ndarray:
             for dy in (-SOFT_PX, 0.0, SOFT_PX):
                 col = np.clip(np.floor(at[:, 0] + dx), 0, MAP_PX - 1).astype(int)
                 row = np.clip(np.floor(at[:, 1] + dy), 0, MAP_PX - 1).astype(int)
-                out[mine] += (at[:, 2] <= depth[row, col] + BIAS_M + 0.012 * at[:, 2]) / 9.0
+                out[mine] += (at[:, 2] <= depth[row, col] + BIAS_M + at[:, 2] * (0.012 + SOFT_PX * 2.0 / MAP_PX * lean[mine])) / 9.0
     return out
 
 
@@ -104,14 +105,15 @@ def red(p: np.ndarray, n: np.ndarray) -> np.ndarray:
         if not len(near):
             continue
         d = d[near]
-        facing = np.clip(((off[near] * n[near]).sum(axis=1) / np.maximum(d, 1e-6) + WRAP) / (1.0 + WRAP), 0.0, 1.0)
+        straight = (off[near] * n[near]).sum(axis=1) / np.maximum(d, 1e-6)
+        facing = np.clip((straight + WRAP) / (1.0 + WRAP), 0.0, 1.0)
         lit = near[facing > 0.0]
         if not len(lit):
             continue
-        x = d[facing > 0.0]
+        x, c = d[facing > 0.0], np.clip(np.abs(straight[facing > 0.0]), 0.15, 1.0)
         edge = np.clip(1.0 - (x / lamp.reach_m) ** 4, 0.0, 1.0) ** 2
-        out[lit] += lamp.strength * facing[facing > 0.0] * edge / (1.0 + 3.0 * (x / lamp.half_m) ** 2) * 2.2 * _seen(k, p[lit] + 0.8 * n[lit])
-    return out / (0.35 + out) * 1.35 * (out > 0.0)  # close by the lamps it runs into the limit softly
+        out[lit] += lamp.strength * facing[facing > 0.0] * edge / (1.0 + 3.0 * (x / lamp.half_m) ** 2) * 2.2 * _seen(k, p[lit] + 0.8 * n[lit], np.sqrt(1.0 - c * c) / c)
+    return out / (0.8 + out) * 1.7 * (out > 0.0)  # close by the lamps it runs into the limit softly
 
 
 @functools.lru_cache(maxsize=1)

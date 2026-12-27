@@ -79,7 +79,7 @@ Counts (2026-12-25): 68 files yes, 0 no, 2 unknown; the two are old comparison f
 | `Narn_Fighter 16.8m.stl` | narn_frazi | fighter | thing:4238801 "Narn Frazi V2" | Badhaircut55 | CC BY-NC-SA 4.0 [R] (maintainer, Q146) | yes | The page credits upstream models (B5 X3 mod, a Celestia model, Hard Light); see Caveats |
 | `Narn Gquon battlecruiser 1400m.stl` | narn_gquan | capital | thing:4364092 | Badhaircut55 | CC BY-NC-SA | yes | Settled; row in `docs/third-party.md` |
 | `Narn_Jadul_station.stl` | narn_jadul | station | thing:4333199 | Badhaircut55 | CC BY (the maintainer, 2026-12-25) | yes | Settled; row in `docs/third-party.md`; in Git LFS |
-| `Narn_jastat_station.stl` | (Narn Jastat station, planned M42) | station | thing:4376111 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-25) | yes | NC and SA |
+| `Narn_jastat_station.stl` | narn_jastat | station | thing:4376111 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-25) | yes | NC and SA. Settled; row in `docs/third-party.md`; in Git LFS |
 | `Narn_Transport.stl` | narn_transport | civilian | thing:4238805 | Badhaircut55 | CC BY-NC-SA 4.0 [R] | yes |  |
 | `Rader_strike_carrier.stl` | raider_strike_carrier | capital | thing:4262544 | Badhaircut55 (T148) | CC BY-NC-SA 4.0 [R] | yes | Already in git under LFS |
 | `Raider_Fighter_16m.stl` | raider_fighter | fighter | thing:4134929 | Badhaircut55 | CC BY-NC-SA 4.0 [R] | yes |  |

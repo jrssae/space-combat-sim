@@ -46,7 +46,7 @@ HULL_SLICES = ("ahead", "hub", "aft", "astern")
 HULL_SLICE_Z = (-340.0, 190.0, 520.0)
 PIECES = (cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, slices=HULL_SLICES, slice_z=HULL_SLICE_Z, high_quality_color=True, walls_inside=True),)
 COLLISION = col.Budget(max_shapes=64, max_excess_m=3.0)
-COVER_TOLERANCE_M, COVER_REACH_M = 3.0, 26.0  # the reach: inside the crown, where the mast's shape meets the crown's
+COVER_TOLERANCE_M, COVER_REACH_M = 3.0, 28.0  # the reach: inside the crown, where the mast's shape meets the crown's
 
 
 @functools.lru_cache(maxsize=1)
