@@ -33,7 +33,7 @@ Each hull's faction, role, reference files and launches or pipeline are on its t
 
 - Built already: the Starfury, the raider fighter, the nine M5 civilians, the cargo pod (M7-T33),
   the jumpgate (M6), Babylon 5 (M7).
-- What stations do (M31, M42, M43, M45) and the mining colony (M24); their models are T289 to T292.
+- What stations do (M31, M42, M43, M45) and the mining colony (M24); their models are T289 to T292, T298.
 - Dropped: raider control ship (Q7), second raider carrier (T20).
 
 ## Scope
@@ -44,7 +44,7 @@ Out:
 - The Thunderbolt's unlock: M11.
 - M9.5's follow-ups (Q37).
 - Commanding fleets.
-- Boarding and salvage of hulks (no milestone yet).
+- Boarding and salvaging hulks.
 - Story missions with the fleets (a milestone each); voiced lines (M103).
 
 ## Design
@@ -348,6 +348,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T295](m10/T295.md) | A | The Skydancer survey shuttle | T57 | Opus | not started |
 | [T296](m10/T296.md) | A | The Primus with a mass driver | T27 | Opus | not started |
 | [T297](m10/T297.md) | A | Healthy warships stay out of jump points | T204, T219 | Opus | not started |
+| [T298](m10/T298.md) | A | The transfer station at Io | T62 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
