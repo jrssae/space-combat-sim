@@ -425,7 +425,8 @@ old recording (1 232, 342, 1 474, 3 404, 88, 401, 6). Recorded with M10-T45's co
 **`weapon_rows_battle` was recorded again for two rules of flight and fire**, told apart by flying the same battle on both sides of each commit. A big
 ship that turns keeps the engines on both sides burning, so the Omegas stand otherwise when their beams fire (old → new): 1 341, 458, 1 801, 2 709,
 175, 444, 6 → 1 401, 470, 1 754, 2 240, 175, 419, 6. Captains save missiles and torpedoes for big ships: → 1 431, 367, 1 677, 2 240, 138, 483, 13.
-The same numbers on a second run.
+The same numbers on a second run. Then the guns that aim at a part of a big ship began to look again on each beat as
+both ships turn, and the last balance numbers went in: → 1 449, 385, 1 664, 2 240, 138, 498, 13. `beam_landing` was recorded with it.
 
 **`brain_think.json` holds the GDScript pilot's thinks**, taken just before the GDScript behaviors went, at the commit that
 adds the file: `test_brain_think_parity` flew a GDScript twin beside every native brain, 240 ticks a scenario, and stored what
