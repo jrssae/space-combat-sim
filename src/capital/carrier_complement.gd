@@ -67,6 +67,20 @@ static func of(ship: Node) -> CarrierComplement:
 	return ship.get_node_or_null(NodePath(NODE_NAME)) as CarrierComplement if ship != null else null
 
 
+## Whether its first fighters are still to come aboard.
+func is_expected() -> bool:
+	return enabled and not _filled
+
+
+func type() -> StringName:
+	return _type
+
+
+## How many fighters it has a cradle for.
+func places() -> int:
+	return _ship.pads.cradles.count()
+
+
 ## How many fighters the ship called `ship_name` launches on its `sortie`-th fight: from `least` to `cradles`, the same for
 ## the same name and sortie whatever else runs. Pure.
 static func launch_count(ship_name: String, sortie_index: int, least: int, cradles: int) -> int:

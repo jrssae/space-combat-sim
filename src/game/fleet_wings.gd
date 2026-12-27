@@ -11,7 +11,8 @@ const WING_META: StringName = &"fleet_wing"
 
 var services: GameServices = null
 
-var _reserved: Dictionary[StringName, int] = {}  # craft type -> ships promised to fleets not here yet
+var _reserved: Dictionary[StringName, int] = {}  # craft type -> ships promised to the wings of fleets not here yet
+var _cradles: Array[CarrierComplement] = []  # whose fighters are promised too, until they are aboard
 
 
 func _init(p_services: GameServices) -> void:
@@ -25,18 +26,23 @@ func reserve(group: FleetGroup) -> void:
 	for ship: CapitalShip in group.capitals:
 		var complement: CarrierComplement = CarrierComplement.of(ship)
 		if complement != null and complement.enabled:
-			var type: StringName = FleetData.fighter_of(ship.type_id)
-			_reserved[type] = _reserved.get(type, 0) + FleetData.cradles(ship.type_id)
+			_cradles.append(complement)
 		if WarshipRacks.of(ship) != null:
 			WarshipRacks.of(ship).prepare()
-	for type: StringName in _reserved:
-		services.ensure_free(type, _reserved[type])
+	var wanted: Dictionary[StringName, int] = _reserved.duplicate()
+	_cradles = _cradles.filter(func(c: Variant) -> bool: return is_instance_valid(c) and (c as CarrierComplement).is_expected())
+	for complement: CarrierComplement in _cradles:
+		wanted[complement.type()] = wanted.get(complement.type(), 0) + complement.places()
+	for type: StringName in wanted:
+		services.ensure_free(type, wanted[type])
 
 
 ## The ships promised to `group`, which never came, are free for others.
 func forgo(group: FleetGroup) -> void:
 	for wing: Dictionary in group.fleet["wings"]:
 		_reserved[wing["type"]] = maxi(_reserved.get(wing["type"], 0) - int(wing["count"]), 0)
+	for ship: CapitalShip in group.hulls():
+		_cradles.erase(CarrierComplement.of(ship))
 
 
 ## The `w`th wing's ships out of the pool, each where `where` puts the `k`th, for the group's side.
