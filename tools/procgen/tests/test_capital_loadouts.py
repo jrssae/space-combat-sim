@@ -107,7 +107,7 @@ class LoadoutTests(unittest.TestCase):
         self.assertEqual(primus["weapons"], {"centauri_ion_cannon": 4, "centauri_light_particle": 4})
         self.assertEqual(primus["spread_targets"], list(primus["weapons"]))
         self.assertEqual([self.weapons[wid]["role"] for wid in primus["weapons"]], ["ac", "af"], "the big capitals first, the small fighters first")
-        self.assertEqual((primus["hull"], primus["jump"], primus["interceptors"], primus["launches"]), (42000, "own", {}, {}))
+        self.assertEqual((primus["hull"], primus["jump"], primus["interceptors"], primus["launches"]), (44000, "own", {}, {}))
 
     def test_the_sharlin_has_beams_alone_big_ones_for_capitals_and_small_ones_for_fighters(self) -> None:
         sharlin = self.hulls["minbari_sharlin"]
