@@ -82,6 +82,16 @@ fn a_ship_with_no_heavy_weapon_left_runs_way_out_or_none() {
         m.dry = true;
     }
     assert!(retreat::disarmed(&dry));
+    let mut both = heavy.clone(); // its heavy guns are gone, one that serves against fighters and big ships alike is not
+    for m in &mut both.mounts {
+        m.works = false;
+    }
+    let last = both.mounts.len() - 1;
+    both.mounts[last].role = ROLE_DUAL;
+    both.mounts[last].works = true;
+    assert!(!retreat::disarmed(&both), "it can still fight a big ship");
+    both.mounts[last].works = false;
+    assert!(retreat::disarmed(&both));
     let mut unarmed = broadside(1);
     unarmed.mounts.clear();
     assert!(!retreat::disarmed(&unarmed), "a hull built without any is no beaten ship");

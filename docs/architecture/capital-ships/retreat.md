@@ -18,7 +18,7 @@ A jump point kills whatever is in it (§19.10), and stands straight ahead of its
 - **Breaking off.** From 35 % (`hurt_share`) of the first thing it cannot lose (hull, bridge, a reactor, a magazine, fuel), a captain gives the fight up once the
   ship would be lost, at the rate it is being hurt, before it could turn, run and be through with `spare_s` to spare. Not when its target is
   being lost too, or would last less than `losing_by` (2.5) times as long, and not with nowhere to go. At 30 % hull it withdraws in any case (§22.10), and so
-  does a ship whose heavy weapons are all gone, way out or none.
+  does a ship whose weapons against big ships are all gone, those that serve against fighters too among them, way out or none.
 - **A Shadow ship has its own rule** ([§22.27](phase-transit.md)): it never breaks off early, opens nothing, waits for none of its fighters, and never runs at `run_mps`. From 30 % hull on
   `PhaseTransit` alone takes it away, and it fades, its fighters with it.
 - **Running.** Away from every hostile warship within 20 km, the nearest counting most: the bow comes round to 60 degrees off straight away by

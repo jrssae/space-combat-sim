@@ -12,6 +12,7 @@ const MOUNT_BEAM: int = 3
 const MOUNT_PD: int = 4
 const MOUNT_HINGED: int = 5
 const ROLE_AF: int = 0
+const ROLE_DUAL: int = 1
 const ROLE_AC: int = 2
 const ROLE_PD: int = 3
 ## How a mount stands (`works`): lost, working, or a launcher that has no round left.
@@ -106,13 +107,13 @@ static func mounts(ship: CapitalShip) -> Dictionary:
 	return out
 
 
-## Whether `ship` was built with weapons against capitals and has none left that works: its brain runs then, whatever else is whole
+## Whether `ship` was built with weapons against capitals, or against both kinds, and has none left that works: its brain runs then, whatever else is whole
 ## (`retreat::disarmed`).
 static func is_disarmed(ship: CapitalShip) -> bool:
 	var packed: PackedFloat64Array = _weapons(ship)["packed"]
 	var had: bool = false
 	for k: int in range(0, packed.size(), MOUNT_LEN):
-		if int(packed[k + 10]) == ROLE_AC and packed[k + 7] > 0.0:
+		if int(packed[k + 10]) in [ROLE_DUAL, ROLE_AC] and packed[k + 7] > 0.0:
 			had = true
 			if packed[k + 11] == WORKS:
 				return false
