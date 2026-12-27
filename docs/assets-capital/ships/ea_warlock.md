@@ -89,7 +89,7 @@ The capital contract (`docs/assets-capital/shared.md`).
 
 | Weapon | Mounts |
 |---|---|
-| `ea_particle_cannon_heavy` | `cannon_upper`, `cannon_boom`: the two bow cannons, locked ahead; the boom's starts at its lens, deep in its funnel; drawn broader and brighter than the Omega's beams, with a glow where they strike |
+| `ea_particle_cannon_heavy` | `cannon_upper`, `cannon_boom`: the two bow cannons, locked ahead; the boom's starts at its lens, deep in its funnel; drawn yellow, broader and brighter than the Omega's red beams, with a glow where they strike |
 | `ea_torpedo` | `torpedoes_r`, `torpedoes_l`: a pod a side, six tubes each |
 | `ea_railgun` | six big twin turrets (`railgun_t1` and the like) |
 | `ea_plasma_medium` | six big twin turrets (`plasma_t5` and the like) |

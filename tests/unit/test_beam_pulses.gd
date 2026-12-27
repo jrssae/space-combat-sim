@@ -91,6 +91,16 @@ func test_a_pulse_that_struck_flashes_there_once_and_fades() -> void:
 	assert_eq([_draw.pulsed_shown, _draw.strikes_shown], [0, 0])
 
 
+func test_a_pulsed_weapon_held_on_as_a_steady_line_strikes_too_and_keeps_throwing_sparks() -> void:
+	var line := BeamDraw.Line.new(Vector3.ZERO, Vector3(0.0, 0.0, -500.0), Color(2.0, 1.0, 0.5), 3.0)
+	line.strike_m = 80.0
+	line.on_s = 1.25 * BeamDraw.STEADY_STRIKE_S
+	_draw.set_lines([line])
+	_draw._process(0.0)
+	assert_eq([_draw.sustained_shown, _draw.strikes_shown], [2, 1], "the line and its strike")
+	assert_between(_draw._strikes.multimesh.buffer[16], 1.25, 1.35, "one flare over, the second begun")
+
+
 func test_a_far_beam_is_drawn_no_thinner_than_its_weapon_says() -> void:
 	var camera := Camera3D.new()
 	add_child_autofree(camera)

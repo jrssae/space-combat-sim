@@ -61,6 +61,8 @@ func test_the_warlocks_bow_cannons_look_heavier_than_the_omegas_beams() -> void:
 	assert_gt(bow.beam_least_px, BeamDraw.MIN_PX, "from afar too")
 	assert_gt(bow.bolt_color.get_luminance(), 2.0 * omega.bolt_color.get_luminance())
 	assert_true(bow.beam_strike_m > 0.0 and bow.beam_light_m > 0.0, "it glows where it strikes, and lights the hulls")
+	assert_between(bow.bolt_color.h * 360.0, 45.0, 60.0, "yellow, not orange")
+	assert_lt(omega.bolt_color.h * 360.0, 20.0, "and the Omega's red")
 
 
 func test_the_omegas_mounts_are_six_sustained_beams_with_hemisphere_arcs() -> void:
