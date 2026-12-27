@@ -44,6 +44,10 @@ var reach_m: float = 0.0
 
 ## The size its ship has in a jump vortex's funnel, 1 outside one (`shrink`).
 var size: float = 1.0
+## It is part of the hull that never moves on it and can come off whole (`come_off`): the Primus's mass driver.
+var fixed: bool = false
+## It came off: neither drawn nor hit until `come_off(false)`.
+var is_off: bool = false
 
 # Its shapes' parked copies: shape owners on the capital, at the rest turn, enabled only while parked.
 var _parked_owners := PackedInt32Array()
@@ -59,6 +63,7 @@ func setup(cap: CapitalShip, p_name: String, entry: Dictionary, shapes: Array[Di
 	axis = raw_axis.normalized() if raw_axis.length() > 1e-6 else Vector3.BACK
 	built_spin_rad_s = float(entry.get("spin_rad_s", 0.0))
 	runs_open = bool(entry.get("runs_open", false))
+	fixed = bool(entry.get("fixed", false))
 	spin_rad_s = 0.0 if runs_open else built_spin_rad_s
 	top_level = true
 	sync_to_physics = false  # the script places it each tick: Jolt moves it there with the speed that takes
@@ -111,21 +116,31 @@ func pose_for(hull_xform: Transform3D, turn: float) -> Transform3D:
 ## at World pose `pose`, where Jolt's step takes the hull; Jolt sweeps it there only while it moves.
 func take(turn: float, near: bool, pose: Transform3D) -> void:
 	angle = turn
-	if size != 1.0 or not is_inside_tree():
+	if is_folded() or not is_inside_tree():
 		return
 	if near != moving:
 		_set_moving(near)
 	global_transform = pose
 
 
-## Whether its ship is shrunk in a jump vortex, its body out of play.
+## Whether its body is out of play: its ship is shrunk in a jump vortex, or it came off.
 func is_folded() -> bool:
-	return size != 1.0
+	return size != 1.0 or is_off
 
 
-## Whether it turns by itself, so far away it is drawn at its own turn (a gun is drawn as its mount aims it).
+## Whether far away it is drawn at its own turn: one that turns by itself, or stands fixed (a gun is drawn as its mount aims it).
 func turns() -> bool:
-	return built_spin_rad_s != 0.0
+	return built_spin_rad_s != 0.0 or fixed
+
+
+## It comes off its ship (`off`), its picture and its body with it, or is put back.
+func come_off(off: bool) -> void:
+	if off == is_off:
+		return
+	var folded: bool = is_folded()
+	is_off = off
+	visual_pivot.visible = not off
+	_fold(folded)
 
 
 ## Every place a point `p` of its frame can be while it turns, in the ship's frame; empty for one that goes all the way round.
@@ -179,6 +194,11 @@ func shrink(factor: float) -> void:
 	var folded: bool = is_folded()
 	size = factor
 	draw_turn(1.0)
+	_fold(folded)
+
+
+# Takes its body out of play, for Jolt and for the core, or back in, when that is not as it was (`folded`).
+func _fold(folded: bool) -> void:
 	if is_folded() == folded:
 		return
 	if capital.surfaces.core != null:

@@ -25,6 +25,7 @@ This is a navigation index.
 - [`ea_asteroid_base` and `ea_asteroid_colony` (M10-T292)](assets-capital/ships/ea_asteroid_base.md)
 - [`centauri_vorchan` and `centauri_vorchan_ii` (M10-T26)](assets-capital/ships/centauri_vorchan.md)
 - [`centauri_primus` (M10-T27)](assets-capital/ships/centauri_primus.md)
+- [`centauri_primus_driver` (M10-T296)](assets-capital/ships/centauri_primus_driver.md)
 - [`minbari_sharlin` (M10-T28)](assets-capital/ships/minbari_sharlin.md)
 - [`isa_whitestar` (M10-T33)](assets-capital/ships/isa_whitestar.md)
 - [`drakh_raider` (M10-T40)](assets-capital/ships/drakh_raider.md)
@@ -116,6 +117,10 @@ Read [`centauri_vorchan` and `centauri_vorchan_ii` (M10-T26)](assets-capital/shi
 ### `centauri_primus` (M10-T27)
 
 Read [`centauri_primus` (M10-T27)](assets-capital/ships/centauri_primus.md).
+
+### `centauri_primus_driver` (M10-T296)
+
+Read [`centauri_primus_driver` (M10-T296)](assets-capital/ships/centauri_primus_driver.md).
 
 ### `minbari_sharlin` (M10-T28)
 

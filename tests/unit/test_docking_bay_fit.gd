@@ -18,7 +18,7 @@ const EXPECTED: Dictionary = {
 	&"saturn_8_tanker": OUTSIDE, &"brakiri_bokmai": OUTSIDE,
 	&"ea_omega": OUTSIDE, &"ea_nova": OUTSIDE, &"ea_hyperion": OUTSIDE, &"ea_warlock": OUTSIDE, &"ea_asimov": OUTSIDE, &"ea_mining_transport": OUTSIDE,
 	&"raider_strike_carrier": OUTSIDE, &"centauri_vorchan": OUTSIDE, &"centauri_vorchan_ii": OUTSIDE,
-	&"centauri_primus": OUTSIDE, &"minbari_sharlin": OUTSIDE, &"isa_whitestar": OUTSIDE, &"isa_victory": OUTSIDE,
+	&"centauri_primus": OUTSIDE, &"centauri_primus_driver": OUTSIDE, &"minbari_sharlin": OUTSIDE, &"isa_whitestar": OUTSIDE, &"isa_victory": OUTSIDE,
 	&"brakiri_avioki": OUTSIDE, &"narn_gquan": OUTSIDE, &"ea_explorer": OUTSIDE,
 	&"drakh_raider": OUTSIDE, &"drazi_sunhawk": OUTSIDE, &"drazi_stormfalcon": OUTSIDE, &"drazi_warbird": OUTSIDE, &"vree_xill": OUTSIDE,
 	&"shadow_battlecrab": OUTSIDE, &"shadow_battlecrab_1500": OUTSIDE, &"shadow_battlecrab_2000": OUTSIDE, &"shadow_scout": OUTSIDE,

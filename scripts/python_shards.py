@@ -70,6 +70,7 @@ WEIGHTS: dict[str, float] = {
     "test_organic_test_hull": 141,
     "test_isa_whitestar": 134,
     "test_narn_jadul": 400,  # from a desktop, until it has run on CI
+    "test_centauri_primus_driver": 145,  # from a desktop, until it has run on CI
     "test_centauri_primus": 132,
     "test_narn_gquan": 126,
     "test_drazi_warbird": 125,
@@ -96,6 +97,7 @@ WEIGHTS: dict[str, float] = {
     "test_shadow_scout": 60,  # estimated, until it has run on CI
     "test_ea_thunderbolt_far": 56,
     "test_centauri_sentri": 51,
+    "test_centauri_primus_driver_layout": 60,  # from a desktop, until it has run on CI
     "test_centauri_primus_layout": 48,
     "test_wait_scripts": 47,
     "test_ea_atmo_shuttle_recipe": 45,

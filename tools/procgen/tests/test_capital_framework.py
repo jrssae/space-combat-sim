@@ -140,6 +140,9 @@ class CapitalFrameworkTests(unittest.TestCase):
         self.assertTrue(any("in some time" in p for p in wrong(closed_deg=40.0)))
         self.assertTrue(any("180 degrees" in p for p in wrong(closed_deg=200.0, move_s=4.0)))
         self.assertTrue(any("spin or swing" in p for p in cap.problems(small_spec(pieces=(cap.PieceSpec(closed_deg=5.0, move_s=1.0),)))))
+        self.assertEqual(wrong(fixed=True), [], "one that stands still may break off by itself")
+        self.assertTrue(any("not both" in p for p in wrong(fixed=True, spin_rad_s=0.2)))
+        self.assertEqual(cap.PieceSpec("a", fixed=True).motion(), {"spin_rad_s": 0.0, "fixed": True})
         self.assertEqual(cap.PieceSpec("a", closed_deg=-40.0, move_s=4.0).motion(), {"spin_rad_s": 0.0, "swing": {"closed_deg": -40.0, "move_s": 4.0}})
         self.assertEqual(cap.PieceSpec("a", spin_rad_s=0.2).motion(), {"spin_rad_s": 0.2}, "a drum writes what it always did")
 

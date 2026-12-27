@@ -913,6 +913,21 @@
    "spread_targets": ["centauri_ion_cannon", "centauri_light_particle"],
    "lays_mines": null
   },
+  "centauri_primus_driver": {
+   "task": "T296",
+   "class": "capital",
+   "hull": 45000,
+   "jump": "own",
+   "fights_bow_on": true,
+   "weapons": {
+    "centauri_ion_cannon": 4,
+    "centauri_light_particle": 2
+   },
+   "interceptors": {},
+   "launches": {},
+   "spread_targets": ["centauri_ion_cannon", "centauri_light_particle"],
+   "lays_mines": null
+  },
   "minbari_sharlin": {
    "task": "T28",
    "class": "capital",

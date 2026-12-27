@@ -23,7 +23,7 @@ this table wins. A built hull takes its length when it is next rebuilt; a hull n
 | Minbari Sharlin | `minbari_sharlin` | **1 600** | not built | T28 |
 | Minbari Nial | `minbari_nial` | **16** | 16 | done |
 | Centauri Vorchan | `centauri_vorchan`, `centauri_vorchan_ii` | **304** and **608** | 303.9 and 607.9 | done |
-| Centauri Primus | `centauri_primus` | **1 670** | 1 670 | done |
+| Centauri Primus | `centauri_primus`, `centauri_primus_driver` | **1 670** | 1 670 | done |
 | Centauri atmospheric shuttle | `centauri_shuttle` | **36** | 36 | done |
 | Centauri Brezebel | `centauri_brezebel` | **60** | 60 | done |
 | Centauri Sentri | `centauri_sentri` | **15.45** | 15.45 | done (T38) |

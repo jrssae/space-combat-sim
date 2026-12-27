@@ -2,7 +2,7 @@
 
 The Centauri Primus-class battlecruiser at **1 670 m** (Q188), drawn from its source model's own shape (the STL path,
 `docs/research/stl-as-the-model.md`), with eight twin turrets that turn all the way round (Q201, Q202). A capital by its budget class.
-The plain ship: the mass driver's shells are left out and kept apart for a second model. The plan and the decisions are in
+The plain ship: the mass driver's shells are left out, and drawn on [`centauri_primus_driver`](centauri_primus_driver.md). The plan and the decisions are in
 `docs/milestones/m10/T27.md`, the shape in `docs/design-references.md` ("Centauri Primus-class battlecruiser").
 
 | What | Where |

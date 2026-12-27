@@ -120,7 +120,8 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 			elif k > 0:
 				further.append(part)
 			if k == 0:
-				b.parts.append(null if chunk.has("rides") or part.is_empty() else part)
+				var gone: bool = rotor != null and rotor.is_off  # it came off before the ship died
+				b.parts.append(null if chunk.has("rides") or part.is_empty() or gone else part)
 		centres.append(box.get_center())
 		spent.append(1 if section != null and section.state == CapitalSection.State.DESTROYED else 0)
 	if b.names.is_empty():

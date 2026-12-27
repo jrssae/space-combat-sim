@@ -4,7 +4,7 @@ extends TestSteps
 
 ## Each hull's half turn by its helm, s.
 const HULLS: Dictionary[StringName, float] = {&"ea_hyperion": 10.3, &"brakiri_avioki": 10.0, &"ea_nova": 13.7, &"ea_omega": 14.0, &"ea_warlock": 14.3,
-		&"centauri_primus": 14.0, &"minbari_sharlin": 13.9, &"isa_whitestar": 4.1, &"narn_gquan": 10.3, &"drakh_raider": 4.4, &"ea_explorer": 37.4,
+		&"centauri_primus": 14.0, &"centauri_primus_driver": 14.3, &"minbari_sharlin": 13.9, &"isa_whitestar": 4.1, &"narn_gquan": 10.3, &"drakh_raider": 4.4, &"ea_explorer": 37.4,
 		&"drazi_stormfalcon": 7.8, &"isa_victory": 18.1, &"drazi_sunhawk": 6.4, &"drazi_warbird": 6.4,
 		&"shadow_battlecrab": 4.8, &"shadow_battlecrab_1500": 5.3, &"shadow_battlecrab_2000": 6.2, &"shadow_scout": 4.1,
 		&"vorlon_destroyer": 6.1, &"vree_xill": 7.2, &"vorlon_heavy_cruiser": 10.1}

@@ -84,8 +84,8 @@ class PieceSpec:
     """A render piece: its atlas, and for a rotating one its pivot (authored frame, on its axis), axis and spin. A part with two poses
     has a swing in place of a spin, done in ``move_s`` seconds: modeled open, it closes round its axis by ``closed_deg``; modeled closed, it
     opens by sliding ``open_m`` along its axis. One that turns may draw in as it closes, to ``closed_width`` of what it measures along its
-    axis (a Vorlon petal, wide when open). A piece that ``runs_open`` spins only while its ship stands open; one that is ``fixed`` stands
-    still, a piece only to have an atlas of its own."""
+    axis (a Vorlon petal, wide when open). A piece that ``runs_open`` spins only while its ship stands open. A ``fixed`` one never moves:
+    it is apart for an atlas of its own, and so it can break off a ship that flies on."""
 
     name: str = HULL_PIECE
     atlas_px: int = 2048
@@ -117,7 +117,7 @@ class PieceSpec:
         way = {"closed_deg": float(self.closed_deg)} if self.closed_deg != 0.0 else {"open_m": float(self.open_m)}
         narrow = {"closed_width": float(self.closed_width)} if self.closed_width != 1.0 else {}
         swing = {"swing": {**way, **narrow, "move_s": float(self.move_s)}} if self.swings else {}
-        return {"spin_rad_s": float(self.spin_rad_s), **swing, **({"runs_open": True} if self.runs_open else {})}
+        return {"spin_rad_s": float(self.spin_rad_s), **swing, **({"runs_open": True} if self.runs_open else {}), **({"fixed": True} if self.fixed else {})}
 
     @property
     def swings(self) -> bool:
@@ -244,12 +244,9 @@ def problems(spec: CapitalSpec) -> list[str]:
     if engines and abs(thrust - 1.0) > SHARE_TOLERANCE:
         out.append(f"the engines' thrust shares add up to {thrust:.6f}, not 1")
     for p in spec.pieces:
-        if p.name != HULL_PIECE and not p.fixed and (p.spin_rad_s == 0.0) != p.swings or p.closed_deg != 0.0 and p.open_m != 0.0:
-            out.append(f"piece {p.name!r}: a piece beside the hull moves, and needs a spin or a closed pose, not both")
-        if p.fixed and (p.name == HULL_PIECE or p.spin_rad_s != 0.0 or p.swings):
-            out.append(f"piece {p.name!r}: a fixed piece stands beside the hull and does not move")
-        if p.name == HULL_PIECE and (p.spin_rad_s != 0.0 or p.swings):
-            out.append("the hull piece does not spin or swing")
+        ways = (p.spin_rad_s != 0.0) + (p.closed_deg != 0.0) + (p.open_m != 0.0) + p.fixed
+        if ways != (p.name != HULL_PIECE):
+            out.append(f"piece {p.name!r}: a piece beside the hull needs a spin, a closed pose or a slide, not both, or is fixed; the hull does not spin or swing")
         if abs(p.closed_deg) > 180.0 or (p.swings and p.move_s <= 0.0):
             out.append(f"piece {p.name!r}: it closes by up to 180 degrees either way, in some time")
         if not 0.1 <= p.closed_width <= 1.0 or (p.closed_width != 1.0 and p.closed_deg == 0.0):

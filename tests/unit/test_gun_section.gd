@@ -4,7 +4,7 @@ extends GutTest
 
 ## The built hulls the rule makes tougher, and where. A bridge, a magazine or a reactor that holds the guns is tough by its kind.
 const TOUGHER: Dictionary[String, String] = {
-	"centauri_primus": "core", "drakh_raider": "nose", "ea_warlock": "cannons", "isa_victory": "bow", "isa_whitestar": "bow",
+	"centauri_primus": "core", "centauri_primus_driver": "core", "drakh_raider": "nose", "ea_warlock": "cannons", "isa_victory": "bow", "isa_whitestar": "bow",
 	"vree_xill": "battery",
 }
 const HULL: float = 10000.0

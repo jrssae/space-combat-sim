@@ -84,7 +84,7 @@ class LoadoutTests(unittest.TestCase):
 
     def test_the_hulls_that_ask_to_fight_bow_on(self) -> None:
         asked = {hid: hull["fights_bow_on"] for hid, hull in self.hulls.items() if "fights_bow_on" in hull}
-        self.assertEqual(asked, {"ea_omega": True, "centauri_primus": True, "isa_whitestar": True, "isa_victory": True, "narn_gquan": True, "drakh_raider": True, "drazi_sunhawk": True,
+        self.assertEqual(asked, {"ea_omega": True, "centauri_primus": True, "centauri_primus_driver": True, "isa_whitestar": True, "isa_victory": True, "narn_gquan": True, "drakh_raider": True, "drazi_sunhawk": True,
                                  "drazi_stormfalcon": True, "drazi_warbird": True})
 
     def test_the_white_star_alone_holds_its_beam(self) -> None:
@@ -108,6 +108,13 @@ class LoadoutTests(unittest.TestCase):
         self.assertEqual(primus["spread_targets"], list(primus["weapons"]))
         self.assertEqual([self.weapons[wid]["role"] for wid in primus["weapons"]], ["ac", "af"], "the big capitals first, the small fighters first")
         self.assertEqual((primus["hull"], primus["jump"], primus["interceptors"], primus["launches"]), (44000, "own", {}, {}))
+
+    def test_the_primus_with_the_mass_driver_is_a_primus_less_two_small_turrets(self) -> None:
+        plain, driver = self.hulls["centauri_primus"], self.hulls["centauri_primus_driver"]
+        self.assertEqual(driver["weapons"], {"centauri_ion_cannon": 4, "centauri_light_particle": 2})
+        self.assertEqual(driver["hull"], plain["hull"] + 3000, "the driver brings its own points")
+        for key in ("jump", "interceptors", "launches", "spread_targets", "fights_bow_on"):
+            self.assertEqual(driver[key], plain[key], key)
 
     def test_the_sharlin_has_beams_alone_big_ones_for_capitals_and_small_ones_for_fighters(self) -> None:
         sharlin = self.hulls["minbari_sharlin"]

@@ -1,7 +1,7 @@
 extends GutTest
 ## The numbers of a ship's run through its own jump point (`JumpRun`), hull by hull, without a game around them.
 
-const OWN: Array[StringName] = [&"ea_omega", &"ea_hyperion", &"centauri_primus", &"centauri_vorchan_ii", &"minbari_sharlin", &"brakiri_avioki",
+const OWN: Array[StringName] = [&"ea_omega", &"ea_hyperion", &"centauri_primus", &"centauri_primus_driver", &"centauri_vorchan_ii", &"minbari_sharlin", &"brakiri_avioki",
 		&"raider_strike_carrier"]
 
 

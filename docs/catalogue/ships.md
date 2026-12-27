@@ -52,6 +52,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `centauri_vorchan` | centauri | capital (cruiser) | 303.9 x 392.4 x 253.6 | 9000 | none | no | no |
 | `centauri_vorchan_ii` | centauri | capital (cruiser) | 607.9 x 784.7 x 507.2 | 16200 | none | yes | no |
 | `centauri_primus` | centauri | capital (destroyer) | 1670.0 x 935.1 x 299.3 | 44000 | none | yes | no |
+| `centauri_primus_driver` | centauri | capital (destroyer) | 1670.0 x 935.1 x 299.3 | 45000 | none | yes | no |
 | `minbari_sharlin` | minbari | capital (destroyer) | 1600.0 x 557.4 x 1952.1 | 90000 | none | yes | no |
 | `narn_gquan` | narn | capital (destroyer) | 1200.0 x 754.3 x 164.7 | 33000 | none | yes | no |
 | `narn_jastat` | narn | station (station) | 1878.6 x 1975.3 x 284.8 | 70000 | none | no | no |
@@ -124,6 +125,7 @@ Starfury wing (Q120); the player leads a wing only in such a hull, and a wing th
 | `centauri_vorchan` | `res://assets/ships/centauri_vorchan.tres` | - | no | - | - | - | Vorchan-class warship | - | - |
 | `centauri_vorchan_ii` | `res://assets/ships/centauri_vorchan_ii.tres` | - | no | - | - | - | Vorchan II-class warship | - | - |
 | `centauri_primus` | `res://assets/ships/centauri_primus.tres` | - | no | - | - | - | Primus-class battlecruiser | - | - |
+| `centauri_primus_driver` | `res://assets/ships/centauri_primus_driver.tres` | - | no | - | - | - | Primus-class battlecruiser with mass driver | - | - |
 | `minbari_sharlin` | `res://assets/ships/minbari_sharlin.tres` | - | no | - | - | - | Sharlin-class warcruiser | - | - |
 | `narn_gquan` | `res://assets/ships/narn_gquan.tres` | - | no | - | - | - | G'Quan-class heavy cruiser | - | - |
 | `narn_jadul` | `res://assets/ships/narn_jadul.tres` | - | no | - | - | - | Jadul station | - | - |

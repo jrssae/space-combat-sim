@@ -18,6 +18,7 @@ const EXPECTED: Dictionary = {
 	&"centauri_vorchan": [&"attack", &"escort", &"hold", &"sitrep"],
 	&"centauri_vorchan_ii": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
 	&"centauri_primus": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
+	&"centauri_primus_driver": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
 	&"minbari_sharlin": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 	&"isa_victory": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 	&"isa_whitestar": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
