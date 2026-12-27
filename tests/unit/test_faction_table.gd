@@ -40,7 +40,7 @@ func test_the_shipped_file_validates() -> void:
 	assert_true(result["ok"], result["error"])
 	assert_eq(result["error"], "")
 	var table: FactionTable = result["table"]
-	assert_eq(table.ids().size(), 14, "D12.3's fourteen factions")
+	assert_eq(table.ids().size(), 15, "D12.3's fourteen factions and the exiles")
 	for id: StringName in [EA, RA, NE, &"narn", &"centauri", &"brakiri", &"renegades", &"shadows", &"vorlons", &"drakh"]:
 		assert_true(table.has(id), String(id))
 	assert_eq(table.display_name(EA), "Earth Alliance")

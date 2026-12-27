@@ -738,6 +738,24 @@
    "damage": 150,
    "cycle_s": 3.0,
    "tres": "res://assets/weapons/vorlon_fighter_lance.tres"
+  },
+  "exile_plasma": {
+   "kind": "bolt_heavy",
+   "faction": "exiles",
+   "role": "ac",
+   "damage": 250,
+   "cycle_s": 5.0,
+   "speed_mps": 1200,
+   "range_m": 6000
+  },
+  "exile_light_gun": {
+   "kind": "bolt_light",
+   "faction": "exiles",
+   "role": "af",
+   "damage": 3,
+   "cycle_s": 1.2,
+   "speed_mps": 1500,
+   "range_m": 3000
   }
  },
  "hulls": {
@@ -1300,6 +1318,22 @@
    "launches": {
     "drakh_raider": 40
    },
+   "lays_mines": null
+  },
+  "varn_exile": {
+   "task": "T293",
+   "class": "capital",
+   "hull": 28000,
+   "jump": "own",
+   "weapons": {
+    "exile_plasma": 4,
+    "exile_light_gun": 8
+   },
+   "interceptors": {},
+   "launches": {},
+   "spread_targets": ["exile_light_gun"],
+   "capitals_only": ["exile_plasma"],
+   "fights_bow_on": true,
    "lays_mines": null
   },
   "ea_explorer": {

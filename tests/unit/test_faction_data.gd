@@ -1,5 +1,5 @@
 extends GutTest
-## The fourteen factions as data (M10-T02, D12.3, Q8, Q12): the shipped relations, the profiles hulls read, a scenario's
+## The fifteen factions as data (M10-T02, D12.3, Q8, Q12): the shipped relations, the profiles hulls read, a scenario's
 ## overrides and the renegades' marking.
 
 const EA: StringName = &"earth_alliance"

@@ -6,7 +6,7 @@ extends GutTest
 const TURRETS: Dictionary[StringName, int] = {
 	&"ea_omega": 20, &"ea_nova": 10, &"ea_hyperion": 6, &"ea_warlock": 24, &"brakiri_avioki": 4, &"centauri_vorchan": 6, &"centauri_vorchan_ii": 6,
 	&"centauri_primus": 8, &"centauri_primus_driver": 6, &"minbari_sharlin": 15, &"isa_whitestar": 0, &"isa_victory": 19, &"narn_gquan": 0, &"drakh_raider": 0,
-	&"drazi_sunhawk": 0, &"drazi_stormfalcon": 0, &"drazi_warbird": 0, &"vree_xill": 1,
+	&"drazi_sunhawk": 0, &"drazi_stormfalcon": 0, &"drazi_warbird": 0, &"vree_xill": 1, &"varn_exile": 8,
 	&"shadow_battlecrab": 1, &"shadow_battlecrab_1500": 1, &"shadow_battlecrab_2000": 1, &"shadow_scout": 0,
 	&"raider_strike_carrier": 0, &"ea_asimov": 0, &"ea_mining_transport": 0, &"ea_earthforce_one": 0, &"ea_explorer": 0, &"drakh_carrier": 6, &"vorlon_destroyer": 0, &"vorlon_heavy_cruiser": 0,
 }

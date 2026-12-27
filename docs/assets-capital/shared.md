@@ -385,6 +385,7 @@ points (Q22; T03 finalises it): **own**, **gate** (uses a gate or another ship's
 | `drakh_carrier` | T37 | Drakh carrier | **7 000** (Q67; own jump points) | TE 1.0 (the Drakh cruiser, "essentially identical" in shape, TBP) | 14 000 (MD); "much larger than a cruiser" (TBP) | y/x/z | 1 021 x 504 | yes | **own**, never a gate (too big) | capital | MD complement: 10 heavy or 40 light raiders, 40 shuttles |
 | `drazi_warbird` | T59 | Warbird | **350** (Q188) | the Sunhawk's length: the same hull | none | x/y/z | 252 x 79 | yes | gate (Q22) | capital | Called Firehawk until Q259. **Launches none** (Q49), the Sunhawk's guns (Q262). [Its page](ships/drazi_warbird.md) |
 | `vorlon_heavy_cruiser` | T60 | Vorlon heavy cruiser (Q49) | **1 528** | FN; ITF gave the heavy cruiser 1 330 | "over 1 300" (a B5 game, per WPL and TBP, for a "Star Dreadnought") | y/x/z | 461 x 302 | yes (ellipse 0.08) | own | capital + organic | [Its page](ships/vorlon_heavy_cruiser.md) |
+| `varn_exile` | T293 | Exile warship | **950** (Q550) | none | 1 420 (weighed) | y/x/z | 928 x 813 | yes | own (Q550) | capital | **No published length.** Nothing in the show measures it. Launches none. [Its page](ships/varn_exile.md) |
 
 ### Fighters
 
@@ -468,6 +469,7 @@ is the approved length unless noted.
 | `shadow_battlecrab` | `Shadow_Battlecrab_3_sizes.stl` | `+x +z -y` | `--length 427.1` (the body's run) gives the 1 000 m span |
 | `vorlon_destroyer` | `Vorlon_Destroyer (missing pedals) - 131m.stl` | `+x +z -y` | 100 m since Q215; petals below |
 | `vorlon_heavy_cruiser` | `Vorlon Dreadnought - 1528m.stl` | `-x +z +y` | bow at the claws |
+| `varn_exile` | `Varn_exile_RuHarus_Full.STL` | `-x +z +y` | bow at the gun rods |
 | `drakh_carrier` | `Drakh carrier 7km.STL` | `-x +z +y` | bow at the horns |
 | `narn_frazi` | `Narn_Fighter.stl` | `-x +z +y` | bow at the gun barrels |
 | `centauri_sentri` | `Centari_Sentri_Fighter.stl` | `+y +z +x` | |
@@ -562,6 +564,7 @@ The numbers are in `loadouts.json`: `weapons`, a hull's `tubes` (its `_doc`).
 | Vree | `vree_antimatter` (bolt_medium 3 / 0.2 s, 5.5 km, straight down; 15 muzzles of one weapon, `one_weapon`) |
 | ISA | `isa_neutron_laser` (the White Star's; beam_pulsed 361 / 6 s, bow), `isa_neutron_cannon` (8 / 0.5 s, ahead), `isa_fusion_cannon` (2 x 8 / 0.5 s, in turn), `isa_fusion_beam` (Victory; 250 dps, 5 s on, 24 s), `isa_turret_beam` (8 / 1.4 s, 3 km), `isa_main_gun` (100 000), `isa_interceptor` (twin) |
 | Drakh | `drakh_pulse` (4 / 0.9 s), `drakh_beam` (beam_sustained 150), `drakh_light` |
+| Exiles | `exile_plasma` (bolt_heavy 250 / 5 s, 1 200 m/s, 6 km, toughness 12, bow, crossing at a point), `exile_light_gun` (bolt_light 3 / 1.2 s, hoods +/-60 deg) |
 | Shadows | `shadow_scout_bolt` (light, 8.8 / 0.1 s, 4 km) |
 | Ancients (placeholders) | `ancient_slicer` (875 dps, 4 s on, 10 s), `ancient_lance` (2 500 / 8 s, 12 km), `ancient_lance_small` (1 250) |
 
@@ -595,6 +598,7 @@ of the hull does that many times its own damage.
 | Drakh raider T40 | cruiser | 12 000 | 1 beam X | | | | 1.6 |
 | Drakh carrier T37 | dreadnought | 24 000 | 1 beam F; 12 pulse T in 6 pods | | 40 Drakh raiders | | 0.6 |
 | Explorer T52 | dreadnought | 60 000 | none (Q236) | | 24 Starfuries | | 0.38 |
+| Exile warship T293 | capital | 28 000 | 4 exile_plasma X, crossing at a point; 8 exile_light_gun F | | | | 1 |
 | Asimov T53, mining transport T56 | capital | 9 000 | unarmed | | | | |
 | Strike carrier T19, test cruiser T07 | cruiser | 11 000, 20 000 | unarmed (as built) | | 6 Delta-Vs / none | | |
 
@@ -637,7 +641,7 @@ A score counts the ship without its fighters; a Starfury against a capital ship 
 | Nova | 80 | Narn transport, Bokmai | 0.4 *, 0.3 |
 | Avioki | 70 | Skylark, Brezebel | 0.3 * |
 | Vorchan, Xill, Warbird | 65 | unarmed ships | 0 |
-| Centauri blockade platform (one) | 16 | | |
+| Exile warship (measured) | 200 | Centauri blockade platform (one) | 16 |
 
 **From scores to a bar.** Add up each side's scores. At 1.5 times the other's or more a side wins 4 or 5 of 5 fights, from 1.15 times
 3 or more, else 1 to 4. Among fighters, over 10 fights: 9 or more, 5 to 9, and 3 to 7.

@@ -2,7 +2,7 @@ extends GutTest
 ## The numbers of a ship's run through its own jump point (`JumpRun`), hull by hull, without a game around them.
 
 const OWN: Array[StringName] = [&"ea_omega", &"ea_hyperion", &"centauri_primus", &"centauri_primus_driver", &"centauri_vorchan_ii", &"minbari_sharlin", &"brakiri_avioki",
-		&"raider_strike_carrier"]
+		&"raider_strike_carrier", &"varn_exile"]
 
 
 func test_each_hull_holds_its_point_twenty_to_thirty_seconds() -> void:

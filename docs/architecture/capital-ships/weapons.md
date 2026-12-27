@@ -124,7 +124,9 @@ native/src/relations.rs             Relations: how factions regard each other (S
   (§22.14) takes the range of that moment. Such a gun or beam fires only when its turned line meets the target's hull (a charged
   beam waits), and it holds targets in a cone 25 deg round the ship's middle line for the helm; the brain sees a gun with no swing.
   The Avioki's heavy pulse lasers, the Nova's fixed pairs, the Omega's bow pods and the Hyperion's beams use it. The Hyperion's roof cannons do
-  not: they tilt on a hinge (§22.17); the Vorchans' stand on the middle line. The maths is `native/src/crossing_kernels.rs`.
+  not: they tilt on a hinge (§22.17); the Vorchans' stand on the middle line. A hull whose guns stand high over and far under its middle
+  (the exile ship's four corner guns, 373 m each way) says `crosses_at_point` too: its shots turn up and down as well, onto the bow's own
+  line, and the brain lays the bow straight on the target. The maths is `native/src/crossing_kernels.rs`.
   A flown capital's mounts go through one point on the bow's line instead, up and down too ([§22.18](flown-capital.md)). `crossing_lines(ship, target)`
   (`CapitalGuns`, `CapitalBeams`) tells where the lines run.
 - **Guns that turn through an arc** to one side of the ship (`rig`, `rig_up` and `arc` on the hardpoint; the Nova's swivel, interceptor
@@ -218,8 +220,8 @@ assets/weapons/*_interceptor*.tres  ea_interceptor (4 barrels, 0.25 s), ea_inter
   wrappers with the grid's true-faction relations and its "every big hull" guarded set, so its tests and recordings stand.
 - **Toughness (Q81).** `Bolts.hits_left` per row, 1 by default (a node's row is read again each tick), set at fire time from the
   weapon's `toughness` for a capital gun's shot (`GunSpec.toughness`, packed spec index 18): pulse and medium bolts and missiles
-  1, heavy, fixed and kinetic bolts 2, torpedoes 3. A pulse that meets a shot takes one off; the shot is spent at 0. Cover lets
-  as many pulses fly at a shot as it has hits left (`PulseCover` keeps the earliest four meetings); a battery takes a shot again
+  1, heavy, fixed and kinetic bolts 2, torpedoes 3, the exile ship's plasma 12. A pulse that meets a shot takes one off; the shot is spent at 0. Cover lets
+  as many pulses fly at a shot as it has hits left (`PulseCover` keeps the earliest meetings, at most `MAX_TOUGHNESS`, 16); a battery takes a shot again
   in the same tick only while it needs more. The grid takes toughness too (its meetings report `downed`; `TurretRows` spends
   only a downed shot).
 - **The guarded set.** Per side (the battery's ship's faction) and tick: every live big hull (a row with a surface: capitals,

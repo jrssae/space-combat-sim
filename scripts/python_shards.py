@@ -83,6 +83,7 @@ WEIGHTS: dict[str, float] = {
     "test_narn_transport": 118,
     "test_ea_hyperion": 97,
     "test_brakiri_avioki": 96,
+    "test_varn_exile": 96,  # from a local run
     "test_ea_cockpits": 95,
     "test_minbari_nial": 94,
     "test_minbari_sharlin_layout": 94,

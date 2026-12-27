@@ -36,6 +36,7 @@ This is a navigation index.
 - [`drazi_stormfalcon` (M10-T30)](assets-capital/ships/drazi_stormfalcon.md)
 - [`isa_victory` (M10-T34)](assets-capital/ships/isa_victory.md)
 - [`brakiri_avioki` (M10-T31)](assets-capital/ships/brakiri_avioki.md)
+- [`varn_exile` (M10-T293)](assets-capital/ships/varn_exile.md)
 - [`narn_gquan` (M10-T25)](assets-capital/ships/narn_gquan.md)
 - [`narn_jadul` (M10-T289)](assets-capital/ships/narn_jadul.md)
 - [`narn_jastat` (M10-T290)](assets-capital/ships/narn_jastat.md)
@@ -163,6 +164,10 @@ Read [`isa_victory` (M10-T34)](assets-capital/ships/isa_victory.md).
 ### `brakiri_avioki` (M10-T31)
 
 Read [`brakiri_avioki` (M10-T31)](assets-capital/ships/brakiri_avioki.md).
+
+### `varn_exile` (M10-T293)
+
+Read [`varn_exile` (M10-T293)](assets-capital/ships/varn_exile.md).
 
 ### `narn_gquan` (M10-T25)
 

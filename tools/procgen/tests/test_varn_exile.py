@@ -1,0 +1,202 @@
+"""``varn_exile`` (950 m): the exile ship on the capital framework, drawn with its source model's own faces (under Git LFS;
+docs/assets-capital/ships/varn_exile.md). Files, size, sections, the plasma and light guns, the eight drives, its own jump point,
+collision coverage, the class budget, the low set and the far mesh, the outline against the source model, no flicker, bleed or loose
+part, the three ships it comes apart into, and the paint and lights."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+from tools.procgen.assets import ASSETS, NEEDS_SOURCE, PEAK_MB
+from tools.procgen.assets import varn_exile as exile
+from tools.procgen.core import capital as cap
+from tools.procgen.core import collision as col
+from tools.procgen.core import manifest as manifest_io
+from tools.procgen.core.budgets import low_set_mb, over_budget, texture_mb
+from tools.procgen.core.context import BuildContext
+from tools.procgen.parts import capital as cp
+from tools.procgen.parts import varn_exile_hull as hull
+from tools.procgen.parts import varn_exile_paint as paint
+from tools.procgen.parts import varn_exile_source as source
+from tools.procgen.styles.varn_exile import exile_style, painted
+from tools.procgen.tests import crossing_checks
+from tools.procgen.tests.budget_table import read_budgets
+from tools.procgen.tests.mesh_checks import assert_far_mesh_holds
+from tools.refview import compare, hull_gates
+
+TEST_OPTIONS = {"atlas_px": 2048, "detail_px": 128, "spacing": 6.0}  # its many shells do not fit a smaller atlas
+SECTIONS = (
+    *("upper_bridge", "upper_core", "upper_hull_r", "upper_hull_l", "upper_gun_r", "upper_gun_l"),
+    *("lower_bridge", "lower_hull_r", "lower_hull_l", "lower_gun_r", "lower_gun_l"),
+)
+SIZE_M = (928.0, 812.9, 950.0)  # the model's box: across, tall, long, its corner guns moved ahead
+PLASMA_AT = (327.5, 373.0)  # a corner gun's line off the middle, across and up or down
+PIECE_SHARES = {"upper": 0.5, "corner": 0.2, "bridge": 0.3}
+MIN_IOU = 0.97
+
+
+class VarnExileBuild(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.dir = Path(cls._tmp.name) / exile.ASSET_ID
+        cls.out = exile.build(BuildContext(cls.dir, seed=42, options=TEST_OPTIONS))
+        cls.manifest = manifest_io.read_manifest(cls.dir)
+        cls.hp = json.loads((cls.dir / "hardpoints.json").read_text(encoding="utf-8"))
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls._tmp.cleanup()
+
+    def test_built_and_covered(self) -> None:
+        manifest_io.validate_manifest(self.manifest)
+        cover = self.manifest["collision"]["coverage"]
+        self.assertEqual([w.split(":")[0] for w in self.out.warnings], ["collision coverage"], "only the brackets between the hulls stand free")
+        self.assertGreater(cover["covered"], 0.965)
+        self.assertLess(cover["worst_gap_m"], 25.0, "no drive or gun without a hull")
+        self.assertEqual(cover["within_reach"], 1.0)
+        self.assertLessEqual(sum(len(p["shapes"]) for p in self.manifest["collision"]["pieces"]), 160)
+
+    def test_size_and_frame(self) -> None:
+        dims = self.manifest["dimensions_m"]
+        for got, want in zip((dims["span"], dims["height"], dims["length"]), SIZE_M, strict=True):
+            self.assertAlmostEqual(got, want, delta=0.005 * want)  # the lamps stand out a little
+        lo, hi = (np.array(self.manifest[k]) + self.manifest["centroid_offset"] for k in ("aabb_min", "aabb_max"))
+        self.assertAlmostEqual(lo[2], 0.0, delta=0.2, msg="the bow points to -z")
+        self.assertAlmostEqual(lo[0], -hi[0], places=2, msg="mirrored about the center line")
+
+    def test_the_sections(self) -> None:
+        self.assertEqual(tuple(s["name"] for s in self.manifest["sections"]), SECTIONS)
+        self.assertAlmostEqual(sum(s["hull_share"] for s in self.manifest["sections"]), 1.0, places=9)
+        self.assertEqual([s["name"] for s in self.manifest["sections"] if s.get("blast_energy_j", 0.0) > 0.0], ["upper_core"])
+        self.assertEqual({c["name"] for c in self.hp["chunks"]}, set(SECTIONS), "each breaks off on its own")
+        self.assertEqual(list(self.manifest["pieces"]), [cap.HULL_PIECE], "nothing on it turns")
+
+    def test_each_of_its_three_ships_has_sections_guns_and_drives_of_its_own(self) -> None:
+        self.assertEqual(sorted(n for own in hull.PIECES.values() for n in own), sorted(SECTIONS), "no section in two of them")
+        share = {s["name"]: s["hull_share"] for s in self.manifest["sections"]}
+        for piece, (plasma, light, drives) in {"upper": (2, 4, 4), "corner": (1, 2, 2), "bridge": (1, 2, 2)}.items():
+            own = hull.PIECES[piece]
+            self.assertAlmostEqual(sum(share[n] for n in own), PIECE_SHARES[piece], places=9, msg=piece)
+            guns = [w["weapon"] for w in self.hp["weapons"] if w["section"] in own]
+            self.assertEqual((guns.count(hull.PLASMA), guns.count(hull.LIGHT)), (plasma, light), piece)
+            self.assertEqual(sum(e["section"] in own for e in self.hp["engines"]), drives, piece)
+
+    def test_the_plasma_guns_stand_at_the_corners_and_the_light_guns_in_the_hoods(self) -> None:
+        plasma = [w for w in self.hp["weapons"] if w["weapon"] == hull.PLASMA]
+        self.assertEqual({(np.sign(w["position"][0]), np.sign(w["position"][1])) for w in plasma}, {(x, y) for x in (-1, 1) for y in (-1, 1)})
+        for w in plasma:
+            np.testing.assert_allclose(np.abs(w["position"][:2]), PLASMA_AT, atol=1.0)
+            self.assertEqual((w["kind"], w["barrels"]), ("turret", 1))
+        self.assertEqual((len(self.hp["weapons"]), len(self.hp["seats"])), (12, 12), "no other gun, no interceptor, no beam")
+        self.assertEqual(hull_gates.mounts_off_seats(self.hp), [])
+        self.assertEqual(hull_gates.doubled_seats(self.hp), [])
+        self.assertEqual(self.hp["bays"], [], "the model shows no bay")
+
+    def test_its_plasma_shots_cross_ahead_clear_of_its_own_hull(self) -> None:
+        names = [w["name"] for w in self.hp["weapons"] if w["weapon"] == hull.PLASMA]
+        crossing_checks.check(self, self.dir, self.manifest, self.hp, names, limited=[])
+
+    def test_eight_drives_the_lights_and_its_own_jump_point(self) -> None:
+        self.assertEqual([(e["share"], e["exhaust"]) for e in self.hp["engines"]], [(0.125, [0.0, 0.0, 1.0])] * 8)
+        self.assertEqual(sorted(light["role"] for light in self.hp["lights"]), ["beacon", "port", "starboard", "top"])
+        port = next(light for light in self.hp["lights"] if light["role"] == "port")
+        self.assertLess(port["position"][0], -400.0, "red on the port flank")
+        self.assertAlmostEqual(self.manifest["aabb_min"][2] - self.hp["jump_point"]["position"][2], 950.0, delta=1.0, msg="a length ahead of the bow")
+
+    def test_inside_the_capital_budget_with_a_low_set_and_a_far_mesh(self) -> None:
+        budget, mesh = self.manifest["budget"], self.manifest["mesh"]
+        self.assertEqual(budget["class"], "capital")
+        self.assertEqual(over_budget("capital", budget["triangles"], texture_mb([exile.ATLAS_PX], 1024), low_set_mb([exile.ATLAS_PX], 1024)), [])
+        for file in mesh["surfaces"][0]["detail"]["low"].values():
+            self.assertTrue((self.dir / file).is_file(), file)
+        assert_far_mesh_holds(self, self.dir, mesh, self.hp["length_m"])
+
+    def test_its_paint_and_its_lights_import_with_the_better_compression(self) -> None:
+        for key in ("albedo", "emissive", "normal", "orm"):
+            for name in (key, f"{key}_low"):
+                sidecar = (self.dir / f"{exile.ASSET_ID}_{name}.png.import").read_text(encoding="utf-8")
+                self.assertEqual("compress/high_quality=true" in sidecar, key in exile.FINE_MAPS, name)
+
+
+class VarnExileLayout(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.modules = cp.with_twins(exile.modules())
+        cls.parts = [(m.name, m.part.mesh) for m in cls.modules]
+
+    def test_the_model_sets_its_size_and_the_class_its_triangles(self) -> None:
+        lamps = {m.name for m in exile.light_modules()}
+        own = np.concatenate([mesh.vertices for name, mesh in self.parts if name not in lamps])
+        for got, want in zip(np.ptp(own, axis=0), SIZE_M, strict=True):
+            self.assertAlmostEqual(float(got), want, delta=1.0)
+        self.assertLessEqual(sum(len(mesh.faces) for _, mesh in self.parts), read_budgets()["capital"].triangles)
+
+    def test_every_shell_is_closed_so_each_ship_is_whole_by_itself(self) -> None:
+        for entry, soup in source.shells():
+            corners = np.round(soup[..., :3], 4).reshape(-1, 3)
+            _, at = np.unique(corners, axis=0, return_inverse=True)
+            faces = at.reshape(-1, 3)
+            edges = np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]])
+            edges = edges[edges[:, 0] != edges[:, 1]]
+            ways, count = np.unique(edges, axis=0, return_counts=True)
+            back = {(int(b), int(a)): int(n) for (a, b), n in zip(ways, count, strict=True)}
+            self.assertTrue(all(back.get((int(a), int(b))) == n for (a, b), n in zip(ways, count, strict=True)), f"{entry['module']} {entry['id']} is open")
+
+    def test_its_collision_hulls_fit_the_budget(self) -> None:
+        for m in self.modules:
+            col.check_budget(m.name, list(m.shapes), exile.BUDGET)
+
+    def test_it_is_one_hull_that_does_not_flicker(self) -> None:
+        self.assertEqual(hull_gates.one_hull([mesh.vertices[mesh.faces] for _, mesh in self.parts]), [])
+        self.assertEqual(hull_gates.flicker_scan({"LOD0": self.parts})["LOD0"], [])
+        self.assertEqual(hull_gates.bleed_scan(self.parts), [])
+
+    def test_the_outline_is_the_source_models(self) -> None:
+        found = compare.compare_shapes(source.reference()[0], np.concatenate([mesh.vertices[mesh.faces] for _, mesh in self.parts]), SIZE_M[2])
+        for view, score in found.views.items():
+            self.assertGreaterEqual(score.iou, MIN_IOU, view)
+        for side, ratio in found.ratios.items():
+            self.assertAlmostEqual(ratio, 1.0, delta=0.01, msg=side)
+
+    def test_the_source_model_is_fetched(self) -> None:
+        self.assertEqual(source.missing(), "", "the model is in git under LFS: CI's jobs fetch it")
+        self.assertIn(exile.ASSET_ID, ASSETS)
+        self.assertIs(NEEDS_SOURCE[exile.ASSET_ID], exile.missing)
+        self.assertIn(exile.ASSET_ID, PEAK_MB)
+
+    def test_violet_gray_plates_and_dark_struts(self) -> None:
+        plates = np.array(painted("hull"))
+        self.assertGreater(plates[2], 1.5 * plates[0], "violet-gray in the star's warm light: the paint is bluer than it looks")
+        self.assertAlmostEqual(plates[0], plates[1], delta=0.1 * plates[0])
+        style = exile_style().style
+        for name in ("steel", "hull_dark", "barrel"):
+            self.assertLess(float(np.sum(style.material(name).albedo)), 0.8 * float(plates.sum()), f"{name} is darker than the hull")
+
+    def test_the_window_rows_and_the_drives_are_lit_alike_on_both_sides(self) -> None:
+        bars = paint._boxes("upper_hull_r", "windows")
+        self.assertGreaterEqual(len(bars), 11)
+        lit = []
+        for box in bars:
+            z, y = np.meshgrid(np.linspace(box[0, 2], box[1, 2], 41), np.linspace(box[0, 1], box[1, 1], 21))
+            wall = np.column_stack([np.full(z.size, box[1, 0]), y.ravel(), z.ravel()])
+            out = np.tile((1.0, 0.0, 0.0), (z.size, 1))
+            cover = paint.window_light("upper_hull_r")
+            light = cover(wall, out)
+            np.testing.assert_array_equal(light, cover(wall * (-1.0, 1.0, 1.0), -out))
+            lit.append(float(light.mean()))
+        self.assertGreater(np.mean(np.array(lit) > 0.3), 0.8, "most windows are lit, their panes a third of the bar or more")
+        middle, radius = paint._drive("upper_gun_r")
+        ends = np.array([middle + (0.0, 0.0, radius), middle - (0.0, 0.0, radius), middle + (0.0, 0.0, 6.0 * radius)])
+        glow = paint.ball_light("upper_gun_r")(ends, np.tile((0.0, 0.0, 1.0), (3, 1)))
+        self.assertGreater(glow[0], 2.0 * glow[1])
+        self.assertEqual(glow[2], 0.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

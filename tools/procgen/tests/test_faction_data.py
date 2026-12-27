@@ -12,16 +12,16 @@ LOADOUTS = json.loads((ROOT / "data" / "capitals" / "loadouts.json").read_text()
 CATALOGUE = json.loads((ROOT / "data" / "ships" / "catalogue.json").read_text())
 
 # The paint families procgen knows (styles/*.py); a faction's `style` is one of them or "" (neutral).
-STYLES = {"earthforce", "raider", "narn", "centauri", "minbari", "drazi", "brakiri", "vree", "isa", "shadow", "vorlon", "drakh"}
+STYLES = {"earthforce", "raider", "narn", "centauri", "minbari", "drazi", "brakiri", "vree", "isa", "shadow", "vorlon", "drakh", "exile"}
 # The renegades fly the alliance's hulls and guns.
 HULLS_OF = {"renegades": "earth_alliance"}
 
 
 class FactionDataTests(unittest.TestCase):
-    def test_the_fourteen_factions_are_listed_once(self) -> None:
+    def test_the_fifteen_factions_are_listed_once(self) -> None:
         ids = [f["id"] for f in FACTIONS["factions"]]
-        self.assertEqual(len(ids), 14)
-        self.assertEqual(len(set(ids)), 14)
+        self.assertEqual(len(ids), 15)
+        self.assertEqual(len(set(ids)), 15)
 
     def test_every_relation_names_listed_factions_once(self) -> None:
         ids = {f["id"] for f in FACTIONS["factions"]}

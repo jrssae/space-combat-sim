@@ -1,0 +1,71 @@
+# `varn_exile` (M10-T293)
+
+The warship of the exiles who came for Epsilon III, at **950 m** (Q550), drawn from its source model's own shape. A capital by its budget class. The
+plan and the decisions are on the task's own page, the shape in `docs/design-references.md` ("Varn exile ship").
+
+| What | Where |
+|---|---|
+| Generator | `tools/procgen/assets/varn_exile.py` (`GENERATOR_VERSION` 1, no options of its own) |
+| The model in the ship frame, its shells closed, its corner guns moved out | `tools/procgen/parts/varn_exile_source.py`, on `core/shell_close.py` and `core/coplanar.py` |
+| Sections, pieces, guns, drives, collision | `tools/procgen/parts/varn_exile_hull.py` |
+| Shells unfolded onto the atlas | `tools/procgen/parts/varn_exile_charts.py` |
+| Windows, bridge slots, drive cages, soot | `tools/procgen/parts/varn_exile_paint.py` |
+| Colors and finish | `tools/procgen/styles/varn_exile.py` |
+| Measured table and its script | `tools/procgen/parts/varn_exile_data/shells.json`, `tools/refview/varn_exile_measure.py` |
+| Source model (Git LFS; credit in `docs/third-party.md`) | `assets/source/varn_exile/Varn_exile_RuHarus_Full.stl` |
+| Tests | `tools/procgen/tests/test_varn_exile.py`, `tests/integration/test_varn_exile.gd` |
+
+### Measurements
+
+| | |
+|---|---|
+| Length, span, height | 950.0, 928.1, 812.9 m |
+| Triangles (capital budget 100 000) | 44 488 |
+| Far mesh | 6 774 triangles, from 7 505 m |
+| Atlas | 4 096 px, 1.12 m a texel, 70 % filled |
+| Textures, high and low set | 56 and 16 MB |
+| Collision shapes | 152 |
+| Collision coverage | 0.973 at 8 m, 1.0 within 36 m |
+
+The source model maps `--right=-x --up=+z --aft=+y`. Frame: the body's origin is the center of mass; the bow is at z -503.5 m.
+
+### What is drawn and how
+
+The model is 872 shells, 564 of them open where they stand in another. Each is closed, so every part is whole by itself, and faces of two shells in one
+plane are set apart. The starboard half is mirrored. A chart for every flat side would leave most of the atlas to the gutters, so each shell is unfolded
+like a paper model, its sides joined along their longest edges. The four corner guns' mounts stand 40 m farther ahead than the model's and their
+barrels are 42 m longer: measured on a show image, whose barrels are about 1.8 times as long.
+
+### The three ships it is made of
+
+`varn_exile_hull.PIECES`. No section and no shell lies in two of them. Today they fly as one ship.
+
+| Piece | Sections | Hull share | Plasma guns | Light guns | Drives |
+|---|---|---|---|---|---|
+| `upper` | `upper_bridge` (the bridge), `upper_core` (the reactor), `upper_hull`, `upper_gun`, each `_r` and `_l` | 0.5 | 2 | 4 | 4 |
+| `corner` | `lower_hull_r`, `lower_gun_r` | 0.2 | 1 | 2 | 2 |
+| `bridge` | `lower_bridge`, `lower_hull_l`, `lower_gun_l` | 0.3 | 1 | 2 | 2 |
+
+### Hardpoints
+
+| Weapon | Mounts | Where | Swing |
+|---|---|---|---|
+| `exile_plasma` | `plasma_upper`, `plasma_lower`, `_r` and `_l` | the four corners: 328 m to each side, 373 m up and down | none: straight ahead, all four shots crossing at a point (`crosses_at_point`) |
+| `exile_light_gun` | `light_upper_in`, `light_upper_out`, `light_lower_in`, `light_lower_out`, `_r` and `_l` | the rods in the four hoods | 60 degrees each way |
+
+- **Plasma.** 250 a shot, one shot a gun every 5 s, 1 200 m/s, 6 km, drawn 60 m long and 10 m thick. An interceptor battery needs 12 pulses to stop one
+  (`toughness`; heavy bolts take 2, torpedoes 3). It fires at capital ships only.
+- **Light guns.** 3 a shot every 1.2 s against fighters.
+- `engines[]`: a drive in each of the eight cages, an eighth of the thrust each, no retro. `lights[]`: green to starboard and red to port on the
+  hulls' flanks, white on top, an orange beacon below. `jump_point`: its own, 950 m ahead of the bow.
+- No interceptor, bay, or beam. The pale ray of the show's images is a communications and scanning ray, and is not built (Q555).
+
+### Surface
+
+| Part | Paint (the color seen) |
+|---|---|
+| hulls, tanks, small tanks | #606087, #535377, #474766, with soft soot |
+| blisters, bridge heads | #6F6E98 |
+| struts, rails, fittings | #262A62 (seen near-black: the star's warm gloss evens out the blue) |
+| hoods, guns | #5C7980, #466064 |
+| windows, bridge slots, drives | mint #9CF2DC; the drives are dimmer than the windows |

@@ -21,7 +21,7 @@ extends CommsOrders
 
 const SIDE: StringName = &"player_side"
 ## Peoples who take nobody in a ship of theirs for one of them.
-const NO_KIN: Array[StringName] = [&"vorlons", &"shadows", &"drakh", Factions.NEUTRAL]
+const NO_KIN: Array[StringName] = [&"vorlons", &"shadows", &"drakh", &"exiles", Factions.NEUTRAL]
 const CRAFT_CAPITAL: String = "capital"
 const CRAFT_FIGHTER: String = "fighter"
 const CRAFT_CIVILIAN: String = "civilian"

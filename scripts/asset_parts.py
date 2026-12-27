@@ -42,7 +42,7 @@ KEY_PREFIX = "assets-Linux-py3.12-"  # the workflows restore by it
 # The parts' logs give new ones ("built ..."). The Victory's, the Centauri station's, the Sharlin's, the White Star's, the battlecrabs', the G'Quan's, the Sentri's, the Explorer's, the Stormfalcon's, the Warlock's, the Drakh carrier's and the stations' and platforms' are estimates from desktop builds until then.
 SECONDS: dict[str, float] = {
     "babylon5_station_ref": 1247, "isa_victory": 1000, "drakh_carrier": 900, "ea_warlock": 800, "minbari_sharlin": 900, "isa_whitestar": 800, "shadow_battlecrab": 600, "shadow_battlecrab_1500": 600, "shadow_battlecrab_2000": 600, "ea_omega": 532, "narn_gquan": 520, "narn_jadul": 900, "narn_jastat": 700, "ea_asteroid_base": 600, "ea_asteroid_colony": 550, "ea_explorer": 700, "vree_xill": 900, "drazi_stormfalcon": 500, "centauri_vorchan": 517, "centauri_vorchan_ii": 515, "ea_asimov": 441, "io_transfer_station": 600, "ea_mining_transport": 900,
-    "brakiri_avioki": 347, "centauri_station": 400, "asteroids": 317, "raider_strike_carrier": 289, "centauri_primus": 277, "centauri_primus_driver": 330, "ea_nova": 274, "ea_hyperion": 249,
+    "brakiri_avioki": 347, "centauri_station": 400, "varn_exile": 560, "asteroids": 317, "raider_strike_carrier": 289, "centauri_primus": 277, "centauri_primus_driver": 330, "ea_nova": 274, "ea_hyperion": 249,
     "saturn_3_freighter": 214, "saturn_8_tanker": 195, "ea_thunderbolt": 181, "saturn_4_tanker": 177, "saturn_4_transport": 162,
     "ea_shuttle": 159, "ea_earthforce_one": 300, "ea_survey_shuttle": 210, "saturn_8_transport": 158, "narn_frazi": 150, "raider_fighter": 143, "ea_panama": 120, "skylark_transport": 118,
     "brakiri_bokmai": 116, "drazi_sky_serpent": 112, "starfury_aurora": 110, "centauri_brezebel": 145, "organic_test_hull": 103,
@@ -58,7 +58,7 @@ DEFAULT_SECONDS = 300.0
 
 # The station takes one runner about 20 minutes whatever the count. Eight parts held until nine new capital hulls came at once, which left
 # every part at 26 minutes; the count grows with the hulls, so that every part stays under the aim of 22.
-PARTS = 15
+PARTS = 13
 JOBS = 4  # builds at once on a runner, as scripts/gen_assets.sh
 SPEEDUP = 3.5  # what four builds at once gain on a runner's four threads
 BUDGET_MB = 12000  # PROCGEN_MEM_MB in the workflows

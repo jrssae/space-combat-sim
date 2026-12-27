@@ -48,6 +48,7 @@ const SHIPS: Array[Dictionary] = [
 	{"type": &"ea_hyperion", "name": "Hyperion"},
 	{"type": &"ea_warlock", "name": "Warlock"},
 	{"type": &"ea_explorer", "name": "Explorer"},
+	{"type": &"varn_exile", "name": "Exile warship"},
 	{"type": &"isa_whitestar", "name": "White Star"},
 	{"type": &"isa_victory", "name": "Victory"},
 	{"type": &"minbari_flyer", "name": "Minbari Flyer"},

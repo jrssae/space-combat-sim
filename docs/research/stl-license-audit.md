@@ -26,6 +26,7 @@ Counts (2026-12-27): 69 files yes, 0 no, 2 unknown; the two are old comparison f
 | file | hull | size | source page | author | license | redistributable | notes |
 |---|---|---|---|---|---|---|---|
 | `Brakiri_Avioki_cruiser.stl` | brakiri_avioki | capital | thing:4266853 "Brakiri Avioki v3" (title match) | Badhaircut55 | CC BY-NC-SA 4.0 [W 2025-11-06] | yes | Matched by title. Built from the model itself since M10-T31 |
+| `Varn_exile_RuHarus_Full.STL` | varn_exile | capital | thing:4359903 | Badhaircut55 | CC BY-NC-SA 4.0 | yes | Built from the model itself since M10-T293 |
 | `Brakiri_Bokmai_transport_80m.STL` | brakiri_bokmai | civilian | thing:4289918 | Badhaircut55 | CC BY-NC-SA 4.0 [R] | yes | Measured table already credited |
 | `Brakiri_Falkosi_fighter.STL` | brakiri_falkosi | fighter | thing:4289955 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
 | `Centari_Sentri_Fighter.stl` | centauri_sentri | fighter | thing:4163809 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | Built from the model itself since M10-T38 |

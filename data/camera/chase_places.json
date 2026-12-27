@@ -63,6 +63,7 @@
     "shadow_scout": {"distance_m": 303.7, "fills": 0.218, "held_by": "crosshair", "hull_m": [167.3, 119.1, 199.3]},
     "skylark_transport": {"distance_m": 74.2, "fills": 0.278, "hull_m": [40.2, 10.3, 60.0]},
     "starfury_aurora": {"distance_m": 20.5, "fills": 0.399, "hull_m": [15.4, 7.5, 9.8]},
+    "varn_exile": {"distance_m": 1977.3, "fills": 0.282, "hull_m": [928.1, 812.9, 950.0]},
     "vorlon_destroyer": {"distance_m": 150.3, "fills": 0.218, "held_by": "crosshair", "hull_m": [64.6, 64.6, 100.0]},
     "vorlon_fighter": {"distance_m": 36.4, "fills": 0.388, "hull_m": [26.1, 26.0, 36.0]},
     "vorlon_heavy_cruiser": {"distance_m": 1632.6, "fills": 0.169, "held_by": "length", "hull_m": [461.0, 302.3, 1528.5]},

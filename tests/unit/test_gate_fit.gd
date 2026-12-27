@@ -4,7 +4,8 @@ extends GutTest
 
 const FLYABLE: Array[StringName] = [&"raider_strike_carrier", &"ea_omega", &"ea_nova", &"ea_hyperion", &"ea_warlock", &"ea_asimov", &"ea_mining_transport", &"ea_earthforce_one",
 	&"centauri_vorchan", &"centauri_vorchan_ii", &"centauri_primus", &"centauri_primus_driver", &"brakiri_avioki", &"isa_whitestar", &"narn_gquan", &"drakh_raider",
-	&"drazi_sunhawk", &"drazi_stormfalcon", &"drazi_warbird", &"vorlon_destroyer", &"vree_xill", &"vorlon_heavy_cruiser"]
+	&"drazi_sunhawk", &"drazi_stormfalcon", &"drazi_warbird", &"vorlon_destroyer", &"vree_xill", &"vorlon_heavy_cruiser",
+	&"varn_exile"]
 ## The player flies these too, and no gate takes them: they stand taller than its mouth and leave by their own points.
 const TOO_TALL: Array[StringName] = [&"minbari_sharlin", &"ea_explorer", &"isa_victory"]
 ## And these leave by neither: they fade.

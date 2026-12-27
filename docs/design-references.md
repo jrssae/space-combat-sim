@@ -38,6 +38,7 @@ This is a navigation index.
 - [Drazi Warbird (`drazi_warbird`, T59)](design-references/m10-hulls/drazi-warbird-drazi-warbird-t59.md)
 - [Drazi Stormfalcon (`drazi_stormfalcon`, T30)](design-references/m10-hulls/drazi-stormfalcon-drazi-stormfalcon-t30.md)
 - [Brakiri Avioki cruiser (`brakiri_avioki`, T31)](design-references/m10-hulls/brakiri-avioki-cruiser-brakiri-avioki-t31.md)
+- [Varn exile ship (`varn_exile`, T293)](design-references/m10-hulls/varn-exile-ship-varn-exile-t293.md)
 - [Vree Xill (`vree_xill`, T32)](design-references/m10-hulls/vree-xill-vree-xill-t32.md)
 - [ISA White Star (`isa_whitestar`, T33)](design-references/m10-hulls/isa-white-star-isa-whitestar-t33.md)
 - [ISA Victory-class destroyer (`isa_victory`, T34)](design-references/m10-hulls/isa-victory-class-destroyer-isa-victory-t34.md)
@@ -201,6 +202,10 @@ Read [Drazi Stormfalcon (`drazi_stormfalcon`, T30)](design-references/m10-hulls/
 ### Brakiri Avioki cruiser (`brakiri_avioki`, T31)
 
 Read [Brakiri Avioki cruiser (`brakiri_avioki`, T31)](design-references/m10-hulls/brakiri-avioki-cruiser-brakiri-avioki-t31.md).
+
+### Varn exile ship (`varn_exile`, T293)
+
+Read [Varn exile ship (`varn_exile`, T293)](design-references/m10-hulls/varn-exile-ship-varn-exile-t293.md).
 
 ### Vree Xill (`vree_xill`, T32)
 

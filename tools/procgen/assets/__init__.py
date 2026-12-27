@@ -21,7 +21,7 @@ from . import grid_interceptor_battery, io_transfer_station, isa_victory, isa_wh
 from . import maintenance_bot, minbari_flyer, minbari_nial, minbari_sharlin, narn_defense_platform, narn_frazi, narn_gquan, narn_jadul, narn_jastat, narn_transport, nav_buoy, organic_test_hull
 from . import raider_fighter, raider_strike_carrier, shadow_battlecrab, shadow_fighter, shadow_scout
 from . import sfx_combat, sfx_ui, sfx_world, sky_default, space_mines
-from . import starfury_aurora, vorlon_destroyer, vorlon_fighter, vorlon_heavy_cruiser, vree_xill
+from . import starfury_aurora, varn_exile, vorlon_destroyer, vorlon_fighter, vorlon_heavy_cruiser, vree_xill
 
 ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "app_icon": app_icon.build,
@@ -122,6 +122,7 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "space_mines": space_mines.build,
     "skylark_transport": skylark_transport.build,
     "starfury_aurora": starfury_aurora.build,
+    "varn_exile": varn_exile.build,
     "vorlon_destroyer": vorlon_destroyer.build,
     "vorlon_fighter": vorlon_fighter.build,
     "vree_xill": vree_xill.build,
@@ -180,6 +181,7 @@ NEEDS_SOURCE: dict[str, Callable[[], str]] = {
     "shadow_battlecrab_2000": shadow_battlecrab.missing,
     "shadow_fighter": shadow_fighter.missing,
     "shadow_scout": shadow_scout.missing,
+    "varn_exile": varn_exile.missing,
     "vorlon_destroyer": vorlon_destroyer.missing,
     "vorlon_fighter": vorlon_fighter.missing,
     "vree_xill": vree_xill.missing,
@@ -201,7 +203,7 @@ BUILD_ALONE: frozenset[str] = frozenset({"centauri_primus", "centauri_primus_dri
 # Each heavy asset's measured peak memory in MB (M10-T21: one build alone, /usr/bin/time, 4 096 px atlases), so ``--jobs`` only
 # starts builds that fit the memory left: CI's 16 GB runner was killed running two 6 GB bakes beside each other.
 PEAK_MB: dict[str, int] = {
-    "babylon5_station_ref": 3000, "brakiri_avioki": 4900, "vree_xill": 5000, "centauri_station": 8200, "centauri_primus": 5500, "centauri_primus_driver": 5700, "centauri_vorchan": 5400, "centauri_vorchan_ii": 5400,
+    "babylon5_station_ref": 3000, "brakiri_avioki": 4900, "varn_exile": 7500, "vree_xill": 5000, "centauri_station": 8200, "centauri_primus": 5500, "centauri_primus_driver": 5700, "centauri_vorchan": 5400, "centauri_vorchan_ii": 5400,
     "brakiri_falkosi": 2000, "drakh_raider": 4500, "drazi_sunhawk": 4500, "drazi_warbird": 4500, "drazi_stormfalcon": 6500, "drakh_carrier": 9400, "minbari_sharlin": 5500, "io_transfer_station": 6000, "isa_victory": 7000, "isa_whitestar": 6100, "shadow_battlecrab": 5300, "shadow_battlecrab_1500": 5300, "shadow_battlecrab_2000": 5300, "narn_gquan": 6700, "narn_jadul": 7000, "narn_jastat": 7000, "ea_earthforce_one": 5000, "ea_explorer": 7500, "ea_asimov": 5300, "ea_mining_transport": 5500, "ea_hyperion": 7200, "ea_nova": 5900, "ea_nova_hangar_pair": 1700, "ea_nova_interceptor_pair": 1700,
     "ea_nova_swivel_pair": 1700, "ea_omega": 6200, "ea_panama": 6500, "ea_warlock": 6300,
     "raider_strike_carrier": 7400, "organic_test_hull": 4100, "epsilon_iii": 2300, "gamma_leporis_ii": 2300,

@@ -4,7 +4,7 @@ extends GutTest
 ## runs the engines (the hangar, the low-attention tier) it rests, and a piece broken off has none. Every hull that paints one brings the
 ## data it needs. How it looks is (H).
 
-const HULLS: Array[StringName] = [&"centauri_vorchan", &"centauri_vorchan_ii", &"brakiri_avioki", &"centauri_primus", &"centauri_primus_driver", &"drazi_sunhawk", &"drazi_warbird", &"drakh_raider", &"drakh_carrier", &"vorlon_destroyer", &"vree_xill", &"vorlon_heavy_cruiser"]
+const HULLS: Array[StringName] = [&"centauri_vorchan", &"centauri_vorchan_ii", &"brakiri_avioki", &"centauri_primus", &"centauri_primus_driver", &"drazi_sunhawk", &"drazi_warbird", &"drakh_raider", &"drakh_carrier", &"vorlon_destroyer", &"vree_xill", &"vorlon_heavy_cruiser", &"varn_exile"]
 const SMALL_CRAFT: Array[StringName] = [&"minbari_flyer", &"centauri_sentri"]
 const REST: float = 0.2
 const SPEED_UP: float = 4.0
@@ -100,9 +100,8 @@ func _assert_shown(cap: CapitalShip, level: float, what: String) -> void:
 	assert_eq(far, 0 if cap.tip_lights != null and cap.tip_lights.has_drive() else 1, "%s: the far mesh" % what)
 	assert_gt(nodes.size() - far, 0, "%s: the hull, or those of its sections that hold a part of the drive" % what)
 	for node: MeshInstance3D in nodes:
-		var shown: Vector4 = node.get_instance_shader_parameter(DriveLight.LEVELS)
 		for i: int in _engines(cap).size():
-			assert_almost_eq(shown[i], level, 0.02, "%s: %s, engine %d" % [what, node.name, i])
+			assert_almost_eq(DriveLight.shown_on(node, i), level, 0.02, "%s: %s, engine %d" % [what, node.name, i])
 
 
 func test_it_is_dim_coasting_and_full_under_thrust_near_and_far() -> void:
@@ -144,9 +143,8 @@ func test_a_dead_engine_goes_out_and_the_others_burn_on() -> void:
 		_course(cap, FAR_OFF_MPS)
 		await _fly(2.0)
 		for node: MeshInstance3D in _lit_nodes(cap):
-			var shown: Vector4 = node.get_instance_shader_parameter(DriveLight.LEVELS)
 			for i: int in _engines(cap).size():
-				assert_almost_eq(shown[i], 0.0 if i == 0 else 1.0, 0.02, "%s: engine %d, the first dead" % [type, i])
+				assert_almost_eq(DriveLight.shown_on(node, i), 0.0 if i == 0 else 1.0, 0.02, "%s: engine %d, the first dead" % [type, i])
 		cap.queue_free()
 		await wait_physics_frames(2)
 
