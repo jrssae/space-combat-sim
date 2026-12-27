@@ -22,3 +22,5 @@ turret_elevation_deg_s = 6.0
 weapon_id = &"exile_plasma"
 role = &"ac"
 toughness = 12
+plasma = true
+spray_reach_m = 30.0
