@@ -182,7 +182,8 @@ def _tower(heap: Heap, index: int, degrees: float, side: float) -> None:
                     continue
                 s = s0 + (s1 - s0) * (row + 1.0) / (rows + 1.0)
                 x = (column - 0.5 * (columns - 1)) * (3.1 if part != 1 else 3.4)
-                _pane(heap, whole(s), degrees, x, over + 0.14, (0.95, 0.6), chance(key * 512 + part * 64 + row * 8 + column, 7) < 0.68)
+                group = chance(key * 8 + part, 11) < 0.35  # the lit windows stand in loose groups
+                _pane(heap, whole(s), degrees, x, over + 0.14, (0.95, 0.6), group and chance(key * 512 + part * 64 + row * 8 + column, 7) < 0.65)
 
 
 def _between(heap: Heap, index: int, degrees: float, side: float) -> None:
@@ -196,7 +197,7 @@ def _between(heap: Heap, index: int, degrees: float, side: float) -> None:
             _slab(heap, a, (s0, min(s0 + 3.0 + 5.0 * chance(key * 16 + k, 31), 38.5)), 1.4 + 2.0 * chance(key * 16 + k, 37), over, "tower" if k % 2 else "ring_dark", side)
     for row, s in enumerate((7.4, 11.6)):
         for k in range(12):
-            if chance(key * 64 + row * 16 + k // 4, 41) < 0.6 and chance(key * 64 + row * 16 + k, 43) < 0.75:
+            if chance(key * 64 + row * 16 + k // 4, 41) < 0.25 and chance(key * 64 + row * 16 + k, 43) < 0.65:
                 _pane(heap, s if side < 0.0 else WHOLE_M - s, degrees + TOWER_DEG * (k + 0.5) / 12.0, 0.0, 0.12, (0.9, 0.45), True)
 
 

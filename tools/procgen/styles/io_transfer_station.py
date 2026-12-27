@@ -1,4 +1,4 @@
-"""The transfer station at Io: a neutral light gray ring round a dark red-brown body, with pale hoops and cool white windows.
+"""The transfer station at Io: a pale neutral gray ring round a dark red-brown body, with pale hoops and cool white windows.
 
 The colors are read from the show's stills in the untracked ``references/`` (nothing of them is copied). A paint is given as a lit face shows
 it, so :func:`capture_albedo` takes the game's own light out again, and the near tile's darkening with it.
@@ -6,8 +6,13 @@ it, so :func:`capture_albedo` takes the game's own light out again, and the near
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
+import numpy as np
+
 from ..core.color import capture_albedo
 from ..core.geometry import Material
+from ..core.seams import Feature, Relief
 from . import Style
 from .capital import CapitalStyle
 from .ea_capital import bay_metal_materials
@@ -16,19 +21,40 @@ from .ea_omega import EDGE_BAND, MOTTLE
 from .patch_skin import Patches, PatchSkin, PatchTile
 
 PREFIX = "iots"
-TILE = PatchTile(weave=(0.55, 1.0), target_mean=0.82)
-SKIN = PatchSkin(tone=0.10, patches=(Patches((11.0, 6.0), 0.24, ((0.65, 0.10), (0.35, 0.22))), Patches((4.5, 2.6), 0.24, ((0.7, 0.09), (0.3, 0.20))), Patches((1.8, 1.1), 0.18, ((1.0, 0.09),))),
+TILE = PatchTile(weave=(0.68, 0.98), target_mean=0.82)
+RING_FROM_M, RING_KEEP = 100.0, 0.35  # beyond this from the axis lies the ring, which keeps this share of the plating's contrast
+
+
+@dataclass(frozen=True)
+class Calm(Feature):
+    """Draws the tones painted before it back toward the plain paint on the ring, so that it reads as one smooth band from far off."""
+
+    def paint(self, p: np.ndarray, n: np.ndarray, line_m: float, depth_m: float, out: Relief) -> None:
+        ring = np.hypot(p[:, 0], p[:, 1]) > RING_FROM_M
+        out.tint[ring] = 1.0 + RING_KEEP * (out.tint[ring] - 1.0)
+        out.rough[ring] *= RING_KEEP
+
+
+class StationSkin(PatchSkin):
+    """The patch plating, calmed on the ring."""
+
+    def _layers(self, scale: float, seed: int) -> list[Feature]:
+        return [*super()._layers(scale, seed), Calm(level=3, dark=0.0, depth=0.0)]
+
+
+SKIN = StationSkin(tone=0.10, patches=(Patches((11.0, 6.0), 0.24, ((0.65, 0.10), (0.35, 0.22))), Patches((4.5, 2.6), 0.24, ((0.7, 0.09), (0.3, 0.20))), Patches((1.8, 1.1), 0.18, ((1.0, 0.09),))),
                  proud=0.12, scratches=0.12, sheen=0.05, tile_m=16.0, tile=TILE)  # fmt: skip
 COAT = {"share": 0.0, "roughness": 0.8}  # no clear coat: a matt station, without a hard white spot on every plate facing the star
 GLINT = {"specular": 0.15}  # it mirrors little: the usual gloss lies gray over the dark red
 
 # role: the paint, how metal it is and how rough
 PAINTS: dict[str, tuple[int, float, float]] = {
-    "ring": (0xB2B2BA, 0.05, 0.80),
-    "ring_edge": (0xC2C2CA, 0.05, 0.76),
-    "ring_dark": (0x7C7C84, 0.15, 0.80),
-    "ring_inside": (0x68686F, 0.15, 0.84),
-    "tower": (0xBABAC2, 0.10, 0.76),
+    # The ring's paints lean to blue: the star's warm light brings them to a neutral gray.
+    "ring": (0xD4E0F4, 0.05, 0.80),
+    "ring_edge": (0xDEEAFC, 0.05, 0.76),
+    "ring_dark": (0xA2AEC4, 0.10, 0.80),
+    "ring_inside": (0x848EA2, 0.15, 0.84),
+    "tower": (0xD4E0F4, 0.05, 0.78),
     "recess": (0x4C4C52, 0.20, 0.84),
     "trench": (0x2C2C31, 0.30, 0.86),
     "hoop": (0xC4C0C4, 0.05, 0.74),
@@ -65,7 +91,7 @@ PAINTS: dict[str, tuple[int, float, float]] = {
     "rcs": (0x5E5F63, 0.55, 0.50),
     "canopy_frame": (0x3A3C40, 0.40, 0.70),
 }
-BANDED = ("ring", "ring_edge", "ring_dark", "tower", "hoop", "red", "house", "thruster", "tank", "tank_red")  # paints whose edges are dirty
+BANDED = ("hoop", "red", "house", "thruster", "tank", "tank_red")  # paints whose edges are dirty
 
 COOL, WARM, WORK, LOCK_RED = 0xEDEBFF, 0xFFD9A0, 0xF4F6FF, 0x8C1420
 # role: the light, how strong it is and the paint it lies on
@@ -100,13 +126,13 @@ def io_transfer_station() -> CapitalStyle:
         panel_line_width_m=0.035,
         panel_tint_jitter=0.05,
         edge_wear=0.12,
-        streaks=0.08,
-        grime=0.06,
-        extra={"bare_metal": 0.06, "smudge": 0.07, "smudge_scale_m": 0.6, "speckle": 0.0, "streak_length_m": 0.35, "clean_edges": 1.0, **MOTTLE,
-               "crease_band_m": 0.9, "crease_band_shade": 0.72, "crease_band_rough": 0.06, "crease_band_in_shader": True, "crease_band_fill_m": 0.4, "crease_band_face_m": 1.0e6,
+        streaks=0.04,
+        grime=0.03,
+        extra={"bare_metal": 0.06, "smudge": 0.03, "smudge_scale_m": 0.6, "speckle": 0.0, "streak_length_m": 0.35, "clean_edges": 1.0, **MOTTLE, "mottle": 0.05,
+               "crease_band_m": 0.9, "crease_band_shade": 0.86, "crease_band_rough": 0.06, "crease_band_in_shader": True, "crease_band_fill_m": 0.4, "crease_band_face_m": 1.0e6,
                "crease_band_fill_materials": tuple(materials[role].name for role in BANDED)},
     )  # fmt: skip
-    return CapitalStyle("io_transfer_station", style, SKIN, {"edge_band": {**EDGE_BAND, "shade": 0.72, "rough": 0.06}, "coat": dict(COAT), "glint": dict(GLINT)})
+    return CapitalStyle("io_transfer_station", style, SKIN, {"edge_band": {**EDGE_BAND, "shade": 0.86, "rough": 0.06}, "coat": dict(COAT), "glint": dict(GLINT)})
 
 
 __all__ = ["LIGHTS", "PAINTS", "PREFIX", "SKIN", "io_transfer_station", "paint"]
