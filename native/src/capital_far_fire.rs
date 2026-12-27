@@ -305,7 +305,7 @@ fn roll_mount<'a, F: Fn(i64) -> Option<usize>>(
     if m.target != 0 && !ck::bears(m, owner, world, r, &basis, pivot, m.target, ck::PICK_REACH) {
         m.target = 0;
     }
-    if let Some((target, aim_local)) = ck::choose(m, owner, world, r, &basis, pivot, scratch, tally) {
+    if let Some((target, aim_local)) = ck::aim_again::pick(m, owner, world, r, &basis, pivot, scratch, tally) {
         m.target = target;
         m.aim_local = aim_local;
         tally.picks += 1;

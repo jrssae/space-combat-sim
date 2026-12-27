@@ -128,18 +128,18 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
   (`CapitalGuns`, `CapitalBeams`) tells where the lines run.
 - **Guns that turn through an arc** to one side of the ship (`rig`, `rig_up` and `arc` on the hardpoint; the Nova's swivel, interceptor
   and hangar pairs) have their own page: §22.17.
-- **Pick.** On a staggered beat every 15 ticks: its ship's order (`CapitalGuns.set_order`, for T16) for an anti-capital or
+- **Pick.** On a staggered beat every 15 ticks: its ship's order (`CapitalGuns.set_order`) for an anti-capital or
   dual weapon, else the nearest hostile by rank (`rank`: a live hull of its own class first, anti-fighter guns fighters,
   anti-capital guns capitals, dual either; then a live hull of the other class; last a disabled hull or hulk; a torpedo
   capitals only), within 1.1 x its reach and its cone. A mount holding a target weighs it on the same beat and trades it only
-  for its order or a better-ranked hostile (review round: an anti-fighter gun left a capital for no fighter). A disabled ship
+  for its order or a better-ranked hostile. A disabled ship
   is `FLAG_DISABLED` on its row (`SimCore.set_disabled`, from `CapitalShip` on `CapitalDamage.disabled`, the one source; T65's
-  extra hulk rules come through it too), so it draws fire only from mounts with nothing live in reach (the beams rank it last
+  extra hulk rules come through it too), so only mounts with nothing live in reach fire at it (the beams rank it last
   too); destroyed, it still blasts (Q57). Picks reuse scratch buffers (`Scratch`). Hostility is what its ship perceives
   (`rows::seen_ix`), so a renegade broadcasting Earth Alliance is passed by, launchers included (Q55). A gun's own hull (hull
   and rotors) must not hide the target: it aims at the centre when that shows, else at the first of a big hull's six surface
-  volume centres lying highest over its base that does (`aim_local`, in the target's frame); a mount whose every candidate is
-  hidden waits 60 ticks. A fixed gun with no gimbal whose own barrel line is free takes a target hidden from it all the same: the
+  volume centres lying highest over its base that does (`aim_local`, in the target's frame), and looks again on each beat while it
+  holds that target, as both ships turn (`aim_again.rs`); a mount whose every candidate is hidden waits 60 ticks. A fixed gun with no gimbal whose own barrel line is free takes a target hidden from it all the same: the
   helm brings that line onto it (the Vorchan's keel gun looks out through a slot under the beak's tip). A launcher is never hidden.
 - **Picks a loadout asks for (Q192).** A hull's `spread_targets` lists weapons whose mounts on it spread their fire: each takes
   a target no other spreading mount of its ship holds before one they hold (`note_taken`, below the same target free in
@@ -153,7 +153,7 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
 - **Fire.** A gun leads its aim point (the turret kernels' `aim`, `gate`, `spread`, `shot`) and fires when its miss is within the
   target's radius (a capital: a tenth of it, at least 20 m); a fixed gun fires when its barrel's line, against the target's
   motion over the flight, meets the target's surface or one of its rotating sections (a small hull's sphere). The line
-  from the trunnion to the lead point (a fixed gun's barrel line, from its muzzle) must clear its own hull, else it picks again. A launcher fires a salvo of its
+  from the trunnion to the lead point (a fixed gun's barrel line, from its muzzle) must clear its own hull, or it picks again. A launcher fires a salvo of its
   barrels between its cells' axis and the target's lead, guided by proportional navigation at its gain and turn rate until its
   bolt is spent; it launches only at a target its round reaches in 0.9 of its flight, under its range (`GunSpec::reach_m`). Every shot is an owned bolt row, landed like any bolt, on a
   capital by the section its volume names; a missile's or torpedo's warhead blasts there too (`BlastTable` rows `missile`

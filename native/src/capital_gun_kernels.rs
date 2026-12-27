@@ -423,7 +423,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         }
         if m.pick_wait > 0 {
             m.pick_wait -= 1;
-        } else if let Some((target, aim_local)) = choose(m, owner, world, r, &basis, pivot, scratch, tally) {
+        } else if let Some((target, aim_local)) = aim_again::pick(m, owner, world, r, &basis, pivot, scratch, tally) {
             m.target = target;
             m.aim_local = aim_local;
             tally.picks += 1;
@@ -799,7 +799,7 @@ fn rank(m: &Mount, rows: &Rows, j: usize, any_class: bool, taken: &[i64]) -> u8 
 // (`FireOrder::on_target`) is every gun's too, an anti-fighter one's while no fighter is in its reach. None: it keeps what it holds
 // (or nothing) and looks again `PICK_EVERY` ticks later, `HIDDEN_WAIT` when its own hull hid every candidate and it holds nothing.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn choose<F: Fn(i64) -> Option<usize>>(
+fn choose<F: Fn(i64) -> Option<usize>>(
     m: &mut Mount,
     owner: &Owner,
     world: &GunWorld<'_, F>,
@@ -907,10 +907,9 @@ pub(crate) fn choose<F: Fn(i64) -> Option<usize>>(
     None
 }
 
-// Where on row `j`, in its body frame, mount `m` at `from` (its ship's basis `own_basis`) can see past its own hull: the centre
-// when it shows (always, for a launcher), else for a big hull the first that shows of the `AIM_POINTS_TRIED` surface volume
-// centres lying highest over the mount's base; none when its own hull hides them, but the centre for a gun with no swing whose
-// barrel looks out past its own hull (a keel gun under the bow's tip). `points` is scratch.
+// Where on row `j`, in its body frame, mount `m` at `from` can see past its own hull (`own_basis`): the centre when it shows (always, for a
+// launcher), else for a big hull the first that shows of the `AIM_POINTS_TRIED` surface volumes lying highest over the mount's base; none when
+// it hides them all, but the centre for a gun with no swing whose barrel looks out past its own hull (a keel gun under the bow's tip).
 fn visible_point<F: Fn(i64) -> Option<usize>>(
     m: &Mount,
     world: &GunWorld<'_, F>,
@@ -981,6 +980,7 @@ fn unit_or(v: Vector3, fallback: Vector3) -> Vector3 {
     }
 }
 
+pub(crate) mod aim_again;
 mod friends;
 mod launchers;
 pub(crate) mod one_by_one;
