@@ -35,6 +35,8 @@ BLADES = 5
 TURN_DEG = 360.0 / BLADES
 BLADE_FACES, LINK_FACES = 718, 796  # a blade's and a link's shell, told by their faces
 # The tubes at a blade's end as the model has them: the axis off the blade's middle, and from where aft of the shoulder their faces go.
+# The flaps beside the neck's mouth, open toward the hub: (off the middle, height) of the starboard one's corners. And the sheet in the ridge.
+FLAP, FLAP_Z, SHEET_Y, SHEET_Z = ((27.17, -29.13), (48.07, -25.66), (48.07, 25.83), (27.17, 35.26)), -285.106, 81.5, -635.0
 TUBE_X, TUBE_FROM_Z, TUBE_REACH_M = 28.6 * SCALE, -329.0 * SCALE, 25.4 * SCALE
 
 
@@ -78,6 +80,19 @@ def turn(blade: float) -> np.ndarray:
     return np.array([[c, 0.0, s], [0.0, 1.0, 0.0], [-s, 0.0, c]])
 
 
+def _closed(tris: np.ndarray) -> np.ndarray:
+    """A blade's shell without its sheet of doubled faces inside, and with walls in the two flaps beside the neck's mouth, which the model
+    leaves open toward the hub."""
+    middle = tris.mean(axis=1)
+    sheet = (np.abs(middle[:, 1] - SHEET_Y) < 0.1) & (np.ptp(tris[..., 1], axis=1) < 0.15) & (np.abs(middle[:, 0]) < 5.0) & (middle[:, 2] > SHEET_Z)
+    walls = []
+    for side in (1.0, -1.0):
+        ring = np.array([(side * x, y, FLAP_Z) for x, y in FLAP])[:: int(side)]
+        walls += [ring[[0, 1, 2]], ring[[0, 2, 3]]]
+    vertices, faces = stl_clean.welded(np.concatenate([tris[~sheet], np.array(walls)]), 0.2)
+    return vertices[faces]
+
+
 @functools.lru_cache(maxsize=1)
 def blade_shell() -> np.ndarray:
     """The blade ahead as the model has it, tubes and all: one closed shell."""
@@ -85,7 +100,7 @@ def blade_shell() -> np.ndarray:
     for shell in np.unique(labels):
         part = tris[labels == shell]
         if len(part) == BLADE_FACES and part[..., 2].max() < -100.0 and abs(part[..., 0].mean()) < 40.0:
-            return stl_clean.cleaned(part)
+            return _closed(stl_clean.cleaned(part))
     raise ValueError("the model has no blade ahead")
 
 

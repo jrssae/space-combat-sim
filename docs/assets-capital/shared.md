@@ -370,6 +370,7 @@ points (Q22; T03 finalises it): **own**, **gate** (uses a gate or another ship's
 | `ea_nova` | T23 | Nova dreadnought | **1 502.1** | TE 1.2 (labelled "EA Gunboat"); TBP; SotG | | y/x/z | 210 x 446 | yes | own | capital | TE names it a gunboat; TBP and SotG give the figure to the Nova |
 | `ea_warlock` | T24 | Warlock destroyer | **1 992.4** | TE 1.0, 1.2 | | y/x/z | 575 x 349 | yes | own | capital | |
 | `narn_gquan` | T25 | G'Quan heavy cruiser | **1 200** (Q188) | none canon | 450 (B5W); 1 000 (the STL is modelled exactly 1 000 units long); "over 1 km" (unsourced) | x/y/z | 754 x 165 | yes | own (TBP: jump yes) | capital | **No published length.** 6 to 12 Frazi (B5W, Traveller) |
+| `narn_jastat` | T290 | Jastat station | **2 000** across the blade tips (Q540) | none canon | | x/y/z | 1 903 x 285 | station | none | capital | Five blades alike round an open ring |
 | `centauri_vorchan` | T26 | Vorchan warship | **304** (Q185) | ITF (360 long, 475 beam, 305 draught) | | x/y/z | 392 x 254 | yes | gate (Q22) | capital | ITF's proportions match the STL's within 3 %; the beam is wider than the length (two crossed crescents) |
 | `centauri_primus` | T27 | Primus battlecruiser | **1 670** (Q188) | ITF (1 586 x 1 023 x 455); FN | 455 (B5W) | y/x/z | 888 x 284 | yes | own | capital | ITF's beam and draught are 15 % and 60 % bigger than the STL's; the STL is flatter. **Launches none**: no fighter bays (OG; Q49). The mass-driver STL has the same box, so the driver sits inside the envelope |
 | `minbari_sharlin` | T28 | Sharlin warcruiser | **1 600** | TBP; WPL (Mongoose, after Brandon Bray: 1 600 long, about 1 900 tall) | | x/y/z | 557 x 1 952 | rolled | own | capital | Taller than long: the STL's height-to-length (1.22) matches the 1 900/1 600 quote. Passes the mouth only on its side; it opens its own points anyway |
@@ -453,6 +454,7 @@ is the approved length unless noted.
 | `ea_nova` | `EA Nova class destroyer.STL` | `-x +z +y` | no guns: the pairs are our own models |
 | `ea_warlock` | `EA-Warlock_destroyer_1992m.stl` | `+x +z -y` | |
 | `narn_gquan` | `Narn_Gquan_battlecruiser.stl` | `-x +z +y` | |
+| `narn_jastat` | `Narn_Jastat_station.stl` | `-y +z -x` | its axis is in the middle of the hub, not of the box; 1 unit is 2.195 m |
 | `centauri_vorchan` | `Centauri Vorchan Cruiser 304m.stl` | `+y +z +x` | |
 | `centauri_primus` | `Centauri_Primus_1586m.stl` | `-x +z +y` | bow at the twin barrels |
 | `centauri_primus` (mass driver) | `Centauri_Primus_w_mass_driver.stl` | `+y +z +x` | the driver: ventral, 16 to 46 %, 253 m across its mounts, to y -115 |
