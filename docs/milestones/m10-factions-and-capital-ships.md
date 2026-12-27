@@ -175,13 +175,13 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T117](m10/T117.md) | E | Traffic control at the bays | T115 | Opus | in progress |
 | [T118](m10/T118.md) | G | The chase camera kept through a pause | - | Sonnet | done |
 | [T119](m10/T119.md) | G | A quit that never hangs (maintainer) | - | Opus | done |
-| [T120](m10/T120.md) | G | The first launch's shader build: a screen with its progress, and several times faster on a Mac (maintainer, 2026-12-14) | T119 | Opus | done |
+| [T120](m10/T120.md) | G | The first launch's shader build: a screen with its progress, and much faster on a Mac | T119 | Opus | done |
 | [T121](m10/T121.md) | E | Bay doors on the sim clock | - | Opus | done |
 | [T122](m10/T122.md) | F | Raider strike carrier rebuilt to the capital-ship recipe | T99, T125 | Fable | done |
 | [T123](m10/T123.md) | G | Sound selection in the fighter and capital recipes | T91, T99 | Opus | done |
 | [T124](m10/T124.md) | E | One tick's sim time at any time scale | T121 | Opus | done |
-| [T125](m10/T125.md) | A | Far meshes for Babylon 5, the raider strike carrier and every rotating section (Babylon 5's part superseded by T144) | T89, T78 | Opus | done |
-| [T126](m10/T126.md) | A | Babylon 5 from a reference model (experiment, branch `m10-b5-ref`): an A/B test against today's station scaled up | T82, T86 | Opus | done |
+| [T125](m10/T125.md) | A | Far meshes for the raider strike carrier and every rotating section (Babylon 5's: T144) | T89, T78 | Opus | done |
+| [T126](m10/T126.md) | A | Babylon 5 from a reference model: an A/B test against today's station | T82, T86 | Opus | done |
 | [T127](m10/T127.md) | - | Milestone files restructured: decisions in their own file, the task table as the linked index | - | Opus | done |
 | [T128](m10/T128.md) | G | Friend or foe by shape on the contact display; stations as rectangles; colors by category only | T80 | Opus | in progress |
 | [T129](m10/T129.md) | F | Aurora Starfury rebuilt to the fighter recipe | T91, T102 | Opus | done |
@@ -205,7 +205,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T147](m10/T147.md) | G | One GPU lock per card on oscar | T145 | Sonnet | done |
 | [T148](m10/T148.md) | A | The reference STL as the model: a license audit, then an A/B on the strike carrier | T122 | Opus | done |
 | [T149](m10/T149.md) | A | Every camera shot reframed for the reference Babylon 5, scored against the show | T140, T141, T146 | Opus | in progress |
-| [T150](m10/T150.md) | A | The defense grid on the reference Babylon 5: mounts placed and cannons restyled for the model, reviewed against the show first | T140 | Fable | done |
+| [T150](m10/T150.md) | A | The defense grid on the reference Babylon 5: mounts placed, cannons restyled | T140 | Fable | done |
 | [T151](m10/T151.md) | A | The 8 km station's leftover parts untangled | T141 | Opus | done |
 | [T152](m10/T152.md) | A | The raider fighter at its model's scale: 16 m long (16.0 x 34.7 x 3.3 m), engines scaled to keep today's performance | | Fable | done |
 | [T153](m10/T153.md) | A | The jump gate shots that break the shot rules, lifted toward the show | | Opus | in progress |
@@ -218,12 +218,12 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T160](m10/T160.md) | A | The grid's deck turrets set into the hull | T150 | Opus | in progress |
 | [T161](m10/T161.md) | A | Tests that fail only under load: the core snapshot's flip, the liner visit's config read, a rebase timing test | | Opus | done |
 | [T162](m10/T162.md) | A | The main menu's backdrop in the new Cobra bay (T140's hall on the reference Babylon 5) in place of M7's hangar | T140 | Opus | done |
-| [T163](m10/T163.md) | A | The target menu's "see more": at most 8 entries a ring, More opens a list grouped by target group and sorted by distance | | Opus | done |
+| [T163](m10/T163.md) | A | The target menu's "see more": at most 8 entries a ring, More opens a grouped list | | Opus | done |
 | [T164](m10/T164.md) | C | Capital break-up chunks with thickness and closed edges (Q174) | T11 | Opus | in progress |
 | [T165](m10/T165.md) | A | Every list menu wraps: down from the bottom row returns to the top and up from the top to the bottom (Q177) | T163 | Opus | in progress |
 | [T166](m10/T166.md) | A | Outline-only wireframes for unknown contacts: the hull's outer shape, no panel detail; look sheet first | T163 | Opus | done |
 | [T167](m10/T167.md) | F | EA Nova rebuilt from its STL to the capital-ship recipe (Q187) | T31 | Opus | done |
-| [T168](m10/T168.md) | A | Capital ships in free flight for the maintainer's play test: third person only, fixed guns and weapon modes on the trigger, turrets on their own (Q195) | T31 | Opus | in progress |
+| [T168](m10/T168.md) | A | Capital ships in free flight: third person, fixed guns and weapon modes on the trigger, turrets on their own (Q195) | T31 | Opus | in progress |
 | [T169](m10/T169.md) | A | Forward guns that cross at the target's range (Q196) | T31 | Opus | in progress |
 | [T170](m10/T170.md) | A | The AI Omega fights bow-on, by a flag any hull can use (Q197) | T169 | Opus | in progress |
 | [T171](m10/T171.md) | A | The AI Avioki aims its bow slightly high, so its heavy guns' line meets the target (Q198) | T169, T170 | Opus | in progress |
@@ -358,6 +358,9 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T305](m10/T305.md) | A | Pilots fly round big hulls and stations | T201, T292 | Opus | not started |
 | [T306](m10/T306.md) | B | The Drakh carrier's belly wears the hull's skin | T37 | Opus | in progress |
 | [T307](m10/T307.md) | A | Babylon 5's wireframe in the target menu | T274 | Opus | in progress |
+| [T308](m10/T308.md) | A | A destroyed ship's pieces are dark | T11 | Opus | in progress |
+| [T309](m10/T309.md) | A | The Omega's and the Nova's forward hulls tear apart rightly | T192 | Opus | not started |
+| [T310](m10/T310.md) | A | An explosion hurts no farther than its fireball | T299 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
