@@ -22,15 +22,15 @@ static func of(hardpoints: Dictionary) -> String:
 				var at: PackedStringArray = mounts.get(weapon, PackedStringArray())
 				at.append(str((raw as Dictionary).get("section", "")))
 				mounts[weapon] = at
-	var main := PackedStringArray()
+	var strongest := PackedStringArray()
 	var most: float = 0.0
 	for weapon: String in mounts:
 		var power: float = _damage_per_s(hull_id, weapon) * mounts[weapon].size()
 		if power > most:
 			most = power
-			main = mounts[weapon]
-	for section: String in main:
-		if main.count(section) >= held() * main.size():
+			strongest = mounts[weapon]
+	for section: String in strongest:
+		if strongest.count(section) >= held() * strongest.size():
 			return section
 	return ""
 
