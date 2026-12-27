@@ -79,10 +79,10 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 |---|---|---|---|---|---|
 | [T01](m10/T01.md) | A | References, identifications and lengths for every hull (Q4, Q35) | - | Opus | done |
 | [T62](m10/T62.md) | A | Section measure for open STLs: a robust inside test in `tools/refview/sections.py` (Q36) | - | Sonnet | done |
-| [T63](m10/T63.md) | E | Controller layout setting: positional defaults, per-layout button labels, the Nintendo face-button swap | - | Sonnet | done |
+| [T63](m10/T63.md) | E | Controller layout setting | - | Sonnet | done |
 | [T64](m10/T64.md) | G | Ship line-up beside Babylon 5 (`ship_showcase`) | T22, T23; then each hull task adds its own | Sonnet | done |
 | [T65](m10/T65.md) | E | Subsystems targeted by kind (Q60, Q72) | T18 | Opus | done |
-| [T66](m10/T66.md) | A | Fidelity checks: slice sweeps, front-face depth maps, STL against STL and screenshot sheets (`tools/refview/fidelity.py`, Q61) | - | Sonnet | done |
+| [T66](m10/T66.md) | A | Fidelity checks (`tools/refview/fidelity.py`, Q61) | - | Sonnet | done |
 | [T67](m10/T67.md) | A | Omega and Nova bow faces (Q61, Q62) | T66 | Fable | not needed (superseded by T167) |
 | [T68](m10/T68.md) | A | Omega on the new kit (Q63) | T66 | Fable | done |
 | [T69](m10/T69.md) | F | The small EA craft re-sized (Q65) | T55, T57 | Sonnet | done |
@@ -102,7 +102,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T83](m10/T83.md) | G | Godot 4.8 evaluation (Q75) | - | Opus | not needed (Godot 4.8 adopted by M9.6) |
 | [T84](m10/T84.md) | A | Hyperion follow-up (Q75) | T22 | Opus | not needed (built in T22) |
 | [T85](m10/T85.md) | D | Far capitals fire (Q55, Q72, Q78, Q81) | T14 | Opus | done |
-| [T86](m10/T86.md) | G | Babylon 5 Classic model review: Chris Kuhn's model against the STL and today's generator, with a recommendation | - | Opus | done |
+| [T86](m10/T86.md) | G | Babylon 5 Classic model review | - | Opus | done |
 | [T87](m10/T87.md) | G | Our own Starfury gun sound (Q82), pitched up for raiders and down for larger weapons | T13 | Opus | done |
 | [T88](m10/T88.md) | A | Agamemnon-pattern skin on the existing hulls (Q98) | T68 | Opus | not needed (the capital recipe, Q346) |
 | [T89](m10/T89.md) | A | Far-mesh swap for capitals (maintainer 2026-11-26) | T05, T07 | Opus | done |
@@ -349,6 +349,8 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T296](m10/T296.md) | A | The Primus with a mass driver | T27 | Opus | not started |
 | [T297](m10/T297.md) | A | Healthy warships stay out of jump points | T204, T219 | Opus | not started |
 | [T298](m10/T298.md) | A | The transfer station at Io | T62 | Opus | not started |
+| [T299](m10/T299.md) | D | Sprays of particles in every explosion | T11 | Opus | not started |
+| [T300](m10/T300.md) | D | Particles where plasma hits a hull | T299 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
