@@ -340,6 +340,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T281](m10/T281.md) | A | Every speed told to the core is in the right frame | T280 | Opus | not started |
 | [T282](m10/T282.md) | A | Craft waiting around a carrier keep their distance | T251 | Opus | not started |
 | [T283](m10/T283.md) | A | A drifting mine is drawn where it really is | T277 | Opus | not started |
+| [T284](m10/T284.md) | A | The Sharlin's bay door | T266 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
