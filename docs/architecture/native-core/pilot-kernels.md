@@ -55,7 +55,13 @@ native/src/pilot_kernels.rs              ScsPilotKernels: binds the core's rows 
   - *The pieces of a wreck* (`wreckage.rs`). `CapitalWrecks` names its chunks to the brains (`set_wrecks`) when a ship comes apart; each
     launch reads where they are into rows of their own, copied into the job, which only the avoidance reads. From outside its ball a
     piece is gone round as a rock is, inside it its boxes count.
-  - Only the native brains have the last two; the GDScript `idle` brain has the filter alone.
+  - *The arms of a jumpgate* (`kernels/bars.rs`, `gate_rows.rs`). `GateArms` tells the core of every gate's body and its four arms, each the
+    box round the gate's own collision shapes named after it, whenever the gates in the World change. Each launch reads where the gates are into
+    rows of their own, one a gate, so a pilot farther than 2 km from a gate's bounds pays one distance. Nearer, an arm in its way is gone
+    round as a bar: aside by the way that passes it nearest, soon enough that it need not brake; close to it its skin counts as any
+    hull's. The way out knows the arms too. A ship on the traffic control's orders goes round them while it waits or lines up; on its
+    run-in through the mouth only when it dodges somebody. Captains go round them as round a station (§22.25).
+  - Only the native brains have the last three; the GDScript `idle` brain has the filter alone.
 - **What it costs.** A look for a way out near a hull of 80 boxes 7 to 18 us, one that has to choose a way up to 515 us, at most every 0.15 s
   (`way_out_cost`, an ignored test); nothing far from big hulls. Per call on a 13-contact perception: avoidance 1.35 us native against 4.0 in GDScript, a lane check
   0.83 against 3.0, the context split 3.8 against 3.4 (its five result arrays cost more than the short loop, hence not

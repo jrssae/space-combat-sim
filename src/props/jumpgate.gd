@@ -325,6 +325,15 @@ func through_mouth(ship: Node3D, on_through: Callable, swallow_s: float = 0.0) -
 	through.call(ship)
 
 
+## The arm the collision shape `shape_name` is part of ("arm_0" for "arm_0_fin_1"), or none.
+func arm_of(shape_name: String) -> String:
+	for arm: Variant in _shared_data.get("arms", []) as Array:
+		var named: String = str((arm as Dictionary).get("name", "")) if arm is Dictionary else ""
+		if not named.is_empty() and shape_name.begins_with(named + "_"):
+			return named
+	return ""
+
+
 func _sync_targetable() -> void:
 	var marker := get_node_or_null(^"Targetable") as Targetable
 	if marker == null:

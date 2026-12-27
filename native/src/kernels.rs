@@ -10,6 +10,7 @@ pub mod sweep;
 pub mod ram;
 pub mod flight;
 pub mod pilot;
+pub mod bars;
 pub mod statics;
 pub mod rock_stream;
 

@@ -12,7 +12,7 @@ extends SimCoreCase
 ## comments are skipped, block comments are refused outright so nothing hides in one.
 const KERNEL_FILE: String = "res://native/src/kernels.rs"
 const KERNEL_CHILD_FILES: Array[String] = ["res://native/src/kernels/contact.rs", "res://native/src/kernels/sweep.rs",
-		"res://native/src/kernels/ram.rs", "res://native/src/kernels/flight.rs", "res://native/src/kernels/pilot.rs",
+		"res://native/src/kernels/ram.rs", "res://native/src/kernels/flight.rs", "res://native/src/kernels/pilot.rs", "res://native/src/kernels/bars.rs",
 		"res://native/src/kernels/statics.rs", "res://native/src/kernels/rock_stream.rs", "res://native/src/crossing_kernels/pilots.rs"]
 const ROWS_FILE: String = "res://native/src/rows.rs"
 const KERNEL_USERS: Array[String] = ["res://native/src/contact_field.rs", "res://native/src/hit_sweep.rs",
@@ -57,7 +57,7 @@ const ROWS_FORBIDDEN: Array[String] = ["Gd<", "Variant", "InstanceId", "instance
 		"RigidBody", "Scs", "pub use", "/*", "unsafe", "Object", "Array", "Packed", "GString"]
 ## The only `use` lines the kernels may hold: the standard library, two maths builtins, and the row tables' plain data.
 const KERNEL_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin::Vector3;", "use godot::builtin::{Basis, Vector3};",
-		"use crate::rows::{Bolts, FLAG_RIGID, Rows};", "use crate::rows::{FLAG_RIGID, Rows};", "use crate::rows::Rows;",
+		"use crate::rows::{Bolts, FLAG_RIGID, Rows};", "use crate::rows::{FLAG_RIGID, Rows};", "use crate::rows::{Rows, SurfaceVolume};", "use crate::rows::Rows;", "use super::pilot::",
 		"use crate::v3::", "use crate::surface;", "use crate::rows::seen_ix;"]  # surface: the big hulls' volumes (M7-T06), engine-free too
 ## The only `use` lines the row tables may hold: the standard library and the value types the columns are made of. No engine
 ## string: the worker threads share the rows (M4-T18), and an engine string cannot be shared between threads.
@@ -81,7 +81,7 @@ const GRID_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vec
 ## (`turret_rows.rs`) and the capitals' kernel (`capital_intercepts.rs`) both call it.
 ## The lane run into a jump gate's mouth (M10-T115): the brains' job flies a lined-up ship with it; its shell is `ScsLaneRun`.
 const LANE_RUN_FILE: String = "res://native/src/lane_run.rs"
-const LANE_RUN_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::brain_maths::", "use crate::kernels::pilot;", "use crate::rows::Rows;", "use crate::stopping;", "use crate::v3::"]
+const LANE_RUN_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::brain_maths::", "use crate::kernels::{bars, pilot};", "use crate::rows::Rows;", "use crate::stopping;", "use crate::v3::"]
 const LANE_RUN_USERS: Array[String] = ["res://native/src/lane_run_rows.rs", "res://native/src/brain_step.rs"]
 const INTERCEPT_KERNEL_FILE: String = "res://native/src/intercept_kernels.rs"
 const INTERCEPT_KERNEL_USE_ALLOWED: Array[String] = ["use std::collections::", "use godot::builtin::{Basis, Vector3};",

@@ -3,7 +3,7 @@ use godot::builtin::Vector3;
 
 use crate::brain_maths::{self, FlightCmd};
 use crate::keep_out;
-use crate::kernels::{contact, pilot};
+use crate::kernels::{bars, contact, pilot};
 use crate::prey::Shooter;
 use crate::rows::{Bolts, Rows};
 use crate::stealth;
@@ -501,9 +501,20 @@ impl Brain {
             scratch.lane_contacts.clear();
             scratch.lane_contacts.extend(scratch.contacts.iter().copied().filter(|&r| !rows.is_part_of(r as usize, prey)));
         }
+        // Far from a gate one distance is all its arms cost a think.
+        scratch.near_gates.clear();
+        if !inputs.lean {
+            let gates = inputs.gates;
+            scratch.near_gates.extend((0..gates.ids.len()).filter(|&j| {
+                f64::from(distance(gates.positions[j], p.position)) - gates.radii[j] <= SURFACE_SIGHT_M
+            }).map(|j| j as i32));
+        }
         if !inputs.lean
             && !out.flight.brake
-            && !(scratch.contacts.is_empty() && scratch.statics.is_empty() && inputs.wrecks.ids.is_empty())
+            && !(scratch.contacts.is_empty()
+                && scratch.statics.is_empty()
+                && inputs.wrecks.ids.is_empty()
+                && scratch.near_gates.is_empty())
         {
             let wish = if self.has_desired_velocity {
                 self.desired_velocity
@@ -540,7 +551,7 @@ impl Brain {
                 a_rcs_y: cap.a_rcs_y,
                 tie_hash: self.ship.tie_hash,
             };
-            // The pieces of a wreck first: the living hulls have the last word.
+            // The pieces of a wreck and the arms of a gate first: the living hulls have the last word.
             scratch.wreck_pieces.clear();
             let pieces = inputs.wrecks.ids.len() / 2;
             scratch.wreck_pieces.extend((0..pieces).filter_map(|j| {
@@ -548,7 +559,15 @@ impl Brain {
                 let round = off_m > self.ship.radius + pilot::MARGIN_M;
                 (off_m <= SURFACE_SIGHT_M).then_some(if round { j + pieces } else { j } as i32)
             }));
-            let past = pilot::avoid(inputs.wrecks, &ship, &scratch.wreck_pieces, &[], 0, wish);
+            let mut past = pilot::avoid(inputs.wrecks, &ship, &scratch.wreck_pieces, &[], 0, wish);
+            if !scratch.near_gates.is_empty() {
+                let round = bars::avoid_bars(inputs.gates, &ship, &scratch.near_gates, past.v_des);
+                past = pilot::Avoided {
+                    v_des: round.v_des,
+                    urgent: past.urgent || round.urgent,
+                    pull_out: past.pull_out || round.pull_out,
+                };
+            }
             let mut avoided = pilot::avoid_keeping_off(
                 rows,
                 &ship,
@@ -614,7 +633,7 @@ impl Brain {
                 own_row,
                 hulls,
                 craft: &scratch.contacts,
-                others: [inputs.wrecks],
+                others: [inputs.wrecks, inputs.gates],
                 exempt_id: self.avoid_exempt_id,
             };
             if let Some(out_v) = self.way_out.steer(&around, &p, &self.ship, &wish) {

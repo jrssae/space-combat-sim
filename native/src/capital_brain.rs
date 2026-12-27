@@ -484,7 +484,7 @@ pub struct Answer {
 /// The brains' part of a job (M10-T16): every capital as the launch found it, the relations by the core's faction indices
 /// (1 hostile, 2 friendly, 0 neutral; `stride` square), the World's rest velocity the job's rows had taken off, and the
 /// answers.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Default)]
 pub struct CapitalJob {
     pub entries: Vec<Entry>,
     pub relations: Vec<u8>,
@@ -498,6 +498,8 @@ pub struct CapitalJob {
     pub friendly_fire: bool,
     /// The asteroid fields, whole.
     pub fields: Vec<fields::Field>,
+    /// The jumpgates' arms, a row a gate.
+    pub gates: Arc<Rows>,
     /// The stations' working guns, and who was hit by whom lately (victim, attacker): where an attacked station is fired at.
     pub guns: Vec<AimPoint>,
     pub struck_by: Vec<(i64, i64)>,
@@ -828,7 +830,7 @@ fn steer_clear<F: Fn(i64) -> i64>(
             among |= close && near.len() < count;
         }
         let (bow, v, to_go) = course;
-        let round = stations::detour(&e.spec.helm, rows, row_of, r, &near, &stations::Course { heading: bow, wish: v, to_go, waits, previous }, tie);
+        let round = stations::detour(&e.spec.helm, rows, row_of, r, &stations::Fixed { fields: &near, gates: &job.gates }, &stations::Course { heading: bow, wish: v, to_go, waits, previous }, tie);
         left_m = if round.is_none() { to_go } else { f64::INFINITY };
         round.or_else(|| (v != wish).then_some((bow, v)))
     };

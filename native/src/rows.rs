@@ -650,6 +650,20 @@ impl Rows {
         self.velocities[self.mover(j)]
     }
 
+    /// Adds a row for a big thing at rest that nothing but steering reads: body `id` with a surface, as it lies, reaching `radius`.
+    pub fn add_still(&mut self, id: i64, basis: Basis, at: Vector3, radius: f64) {
+        self.body_ids.push(id);
+        self.ids.push(id);
+        self.positions.push(at);
+        self.bases.push(basis);
+        self.velocities.push(Vector3::ZERO);
+        self.angular.push(Vector3::ZERO);
+        self.radii.push(radius);
+        self.rigid.push(false);
+        self.is_static.push(false);
+        self.roles.push(ROLE_SURFACE);
+    }
+
     /// Adds every row again as the ball round it, a thing at rest or adrift with no surface: from outside its ball a piece of a wreck is
     /// gone round as a rock is, and only inside it its surface counts.
     pub fn add_balls(&mut self) {

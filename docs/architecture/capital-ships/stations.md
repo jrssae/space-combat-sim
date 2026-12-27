@@ -3,7 +3,7 @@
 ### §22.25 Capital ships round stations and wrecks
 
 ```
-native/src/capital_brain/stations.rs       the detour round the stations and wrecks ahead, and the stop in front of one
+native/src/capital_brain/stations.rs       the detour round the stations, wrecks and jumpgates ahead, and the stop in front of one
 native/src/capital_brain.rs                `steer_clear`: that detour, then the one round rocks (§22.22) on top of it; `goes_m`, how far the brain goes
 src/capital/capital_ship.gd                `set_course(heading, velocity, close_in)`: `close_in` flies close to a station on purpose
 ```
@@ -12,7 +12,8 @@ A station is kilometers of hull that stays where it is, so every capital that st
 Worked out in the capital brain's think (AI job, 5 Hz, frozen rows), like the detour round rocks, and flown by the helm in the same way.
 
 - **What counts.** Every hull with a surface whose body does not fly (Babylon 5's frame and its drum), and the wreck of a capital, led by its drift. A
-  turning drum counts as the round it sweeps. Jumpgates have no surface, and living ships steer themselves.
+  turning drum counts as the round it sweeps. The four arms of a jumpgate count as a station's hull does (`gate_rows.rs`, a row a gate, told by
+  `GateArms`), the way between them being free as far as the ship's room allows. Living ships steer themselves.
   The box round an asteroid field too dense for the hull counts too (§22.22).
 - **Room.** The ship's own sphere and 60 m, however it lies; a line it already flies may come 10 % nearer. A ship that starts nearer (a launch, a
   fight at the hull) keeps 70, 45 or 25 % of it, whichever it has. Nearer than half of it, it lies against the hull: it does not turn, which would

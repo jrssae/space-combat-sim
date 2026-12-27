@@ -203,6 +203,7 @@ fn civilian_think_every(bench: &mut Bench, brain: &mut Brain, row: usize, now_s:
         lean: false,
         keep_outs: &[],
         wrecks: &Rows::default(),
+        gates: &Rows::default(),
     };
     brain.think(
         &bench.rows,

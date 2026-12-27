@@ -13,6 +13,7 @@ mod big_hull;
 mod carrier_wing;
 mod civilians;
 mod flight;
+mod gates;
 mod hearing;
 mod prey;
 mod shelter_runs;
@@ -143,6 +144,7 @@ struct Bench {
     scratch: Scratch,
     keep: Vec<i64>,
     wrecks: Rows,
+    gates: Rows,
 }
 
 impl Bench {
@@ -152,7 +154,7 @@ impl Bench {
         sorted_cells_into(&rows.positions, grid.cell_m, &mut grid.cells);
         let mut field = Field::default();
         field.build(&rows, &bolts, grid.cell_m);
-        Bench { rows, bolts, grid, field, query: Query::default(), scratch: Scratch::default(), keep: Vec::new(), wrecks: Rows::default() }
+        Bench { rows, bolts, grid, field, query: Query::default(), scratch: Scratch::default(), keep: Vec::new(), wrecks: Rows::default(), gates: Rows::default() }
     }
 
     // One think of `brain` (the row whose id is `RAIDER`) at `now_s`, hit last by `attacker` at `hit_s`, seeing `k` nearest.
@@ -181,6 +183,7 @@ impl Bench {
             lean: false,
             keep_outs: &[],
             wrecks: &self.wrecks,
+            gates: &self.gates,
         };
         brain.think(
             &self.rows,

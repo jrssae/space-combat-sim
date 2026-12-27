@@ -79,6 +79,12 @@ pub fn avoid(
     avoid_keeping_off(rows, ship, contacts, statics, exempt_id, &[], v_des)
 }
 
+/// What stops the ship and what moves it aside, m/s2, and how long before a meeting it is urgent, s: the time its nose takes round.
+pub(super) fn stops_and_sides(ship: &Ship) -> (f64, f64, f64) {
+    let turn_rate = maxf(minf(ship.rate_max_x, ship.rate_max_y), 0.01);
+    (maxf(ship.a_retro, 0.01), maxf(minf(ship.a_rcs_x, ship.a_rcs_y), 0.01), 0.5 * PI / turn_rate + URGENT_SETTLE_S)
+}
+
 /// How near a friendly ship a wingman keeps when nothing closes, m (twice a Starfury's keep-off).
 pub const KEEP_OFF_FRIEND_M: f64 = 50.0;
 // The most friends a wish is kept off at once, the nearest.
@@ -105,10 +111,7 @@ pub fn avoid_keeping_off(
     let mut walls: [(Vector3, f32, Vector3, f32); 6] = [(Vector3::ZERO, 0.0, Vector3::ZERO, 0.0); 6];
     let mut wall_count = 0;
     let mut hull_seen = false;
-    let a_stop = maxf(ship.a_retro, 0.01);
-    let turn_rate = maxf(minf(ship.rate_max_x, ship.rate_max_y), 0.01);
-    let urgent_s = 0.5 * PI / turn_rate + URGENT_SETTLE_S;
-    let a_side = maxf(minf(ship.a_rcs_x, ship.a_rcs_y), 0.01);
+    let (a_stop, a_side, urgent_s) = stops_and_sides(ship);
     let listed = contacts
         .iter()
         .filter_map(|&r| row(rows, r))
@@ -154,7 +157,7 @@ pub fn avoid_keeping_off(
             let within = reach + speed * horizon;
             let mut meet = |near: Vector3, _: f64| {
                 if let Some((push, hurry)) =
-                    threat(ship, near, c_velocity, 0.0, true, slid, a_stop, a_side, urgent_s)
+                    threat(ship, near, c_velocity, 0.0, early_s(ship.radius + MARGIN_M, a_side), slid, a_stop, urgent_s)
                 {
                     dodge = add(dodge, push);
                     urgent = urgent || hurry;
@@ -172,10 +175,9 @@ pub fn avoid_keeping_off(
             rows.positions[j],
             c_velocity,
             rows.radii[j],
-            rows.is_static[j] || rows.is_civilian(j),
+            if rows.is_static[j] || rows.is_civilian(j) { early_s(ship.radius + rows.radii[j] + MARGIN_M, a_side) } else { 0.0 },
             v_des,
             a_stop,
-            a_side,
             urgent_s,
         ) else {
             continue;
@@ -430,18 +432,22 @@ fn slide_along(
     )
 }
 
+// A rock, a mine or a big hull is seen early enough to go round: at least the time a sideways burn takes to clear its `reach`, s.
+pub(super) fn early_s(reach: f64, a_side: f64) -> f64 {
+    (2.0 * reach / a_side).sqrt() + URGENT_SETTLE_S
+}
+
 // One threat's dodge for `AvoidanceMath.filter` and whether it is urgent: a body at `c_position` moving at `c_velocity`
-// with `c_radius`; `early` sees it soon enough to go round (a rock, a mine, a big hull).
+// with `c_radius`, seen `early_s` ahead at least.
 #[allow(clippy::too_many_arguments)]
-fn threat(
+pub(super) fn threat(
     ship: &Ship,
     c_position: Vector3,
     c_velocity: Vector3,
     c_radius: f64,
-    early: bool,
+    early_s: f64,
     v_des: Vector3,
     a_stop: f64,
-    a_side: f64,
     urgent_s: f64,
 ) -> Option<(Vector3, bool)> {
     let reach = ship.radius + c_radius + MARGIN_M;
@@ -468,12 +474,7 @@ fn threat(
     }
     let speed = speed_sq.sqrt();
     let relative = f64::from(length(sub(ship.velocity, c_velocity)));
-    let mut horizon = maxf(HORIZON_MIN_S, maxf(speed, relative) / a_stop);
-    // A rock, a mine or a big hull is seen early enough to go round: at least the time a sideways
-    // burn takes to clear its reach.
-    if early {
-        horizon = maxf(horizon, (2.0 * reach / a_side).sqrt() + URGENT_SETTLE_S);
-    }
+    let horizon = maxf(maxf(HORIZON_MIN_S, maxf(speed, relative) / a_stop), early_s);
     if t_star > horizon {
         return None;
     }

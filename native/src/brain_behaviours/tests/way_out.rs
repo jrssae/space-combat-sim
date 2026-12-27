@@ -9,11 +9,11 @@ const DRUM: i64 = 101;
 const HALF_Z: f64 = 800.0;
 
 // A pilot on its way past the hull or a wreck's piece, thinking and flying for `seconds` while the hull turns at `spin` (rad/s, World).
-struct Flight {
-    bench: Bench,
-    brain: Brain,
+pub(super) struct Flight {
+    pub(super) bench: Bench,
+    pub(super) brain: Brain,
     spin: Vector3,
-    seconds: f64,
+    pub(super) seconds: f64,
     // The least distance to the craft beside it, if there is one.
     mate_m: f64,
 }
@@ -32,7 +32,7 @@ fn pilot_to(to: Vector3, mps: f64, cap: Capability) -> Brain {
 }
 
 // A hauler: weak engines, and seconds to turn its nose.
-fn hauler() -> Capability {
+pub(super) fn hauler() -> Capability {
     Capability {
         a_main: 5.0,
         a_retro: 3.0,
@@ -56,7 +56,7 @@ fn turned(b: &Basis, spin: Vector3, dt: f32) -> Basis {
     Basis::from_cols(turn(col_a(b)), turn(col_b(b)), turn(col_c(b)))
 }
 
-fn flight(from: Vector3, velocity: Vector3, to: Vector3, cap: Capability) -> Flight {
+pub(super) fn flight(from: Vector3, velocity: Vector3, to: Vector3, cap: Capability) -> Flight {
     let mut bench = Bench::new(rows_with(&[(RAIDER, 1, from)], HALF_Z, 0.0));
     bench.rows.velocities[1] = velocity;
     bench.rows.bases[1] = nose_along(velocity);
@@ -65,7 +65,7 @@ fn flight(from: Vector3, velocity: Vector3, to: Vector3, cap: Capability) -> Fli
 
 impl Flight {
     // The least distance to the hull and the wreck's piece, and where the pilot ended.
-    fn fly(&mut self) -> (f64, Vector3) {
+    pub(super) fn fly(&mut self) -> (f64, Vector3) {
         let mut least = f64::INFINITY;
         let cap = self.brain.ship.capability;
         for t in 0..(self.seconds / DT) as i32 {
@@ -95,7 +95,7 @@ impl Flight {
                 move_row(&mut self.bench, 2, mate);
                 self.mate_m = self.mate_m.min(f64::from((mate - at).length()));
             }
-            for (rows, j) in [(&self.bench.rows, 0), (&self.bench.wrecks, 0)] {
+            for (rows, j) in [(&self.bench.rows, 0), (&self.bench.wrecks, 0), (&self.bench.gates, 0)] {
                 if let Some((_, d)) = surface::nearest_of_row(rows, j, at) {
                     least = least.min(d);
                 }

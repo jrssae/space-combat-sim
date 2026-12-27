@@ -136,6 +136,7 @@ struct Shared<'a> {
     fault: i64,
     keep_outs: &'a [KeepOut],
     wrecks: &'a Rows,
+    gates: &'a Rows,
     lanes: &'a [lane_run::Order],
 }
 
@@ -190,6 +191,8 @@ pub struct Snapshot {
     /// The small civilian craft's parts and who the far tier's guns last shot at (`prey.rs`), as the launch found them.
     pub crafts: std::sync::Arc<prey::Crafts>,
     pub shots_at: prey::ShotsAt,
+    /// The jumpgates' arms where the launch found them, a row a gate (`gate_rows.rs`).
+    pub gates: std::sync::Arc<Rows>,
 }
 
 impl Snapshot {
@@ -452,6 +455,7 @@ fn run_batch(work: &mut Work, snap: &Snapshot, runner: &Runner, n: usize, rel: &
         fault: work.fault,
         keep_outs: &p.keep_outs,
         wrecks: &p.wrecks,
+        gates: &snap.gates,
         lanes: &p.lanes,
     };
     // The rows moved between the drivers' scan and the launch (a resync or a rebase): every think is declined and each
@@ -518,6 +522,7 @@ fn think_item(shared: &Shared, item: &mut Item, worker: &mut Worker) {
         lean: item.tier,
         keep_outs: shared.keep_outs,
         wrecks: shared.wrecks,
+        gates: shared.gates,
     };
     let Worker {
         query,
@@ -544,7 +549,9 @@ fn think_item(shared: &Shared, item: &mut Item, worker: &mut Worker) {
         let clear =
             |wish: Vector3| lane_run::keep_clear(rows, &shared.field.ship_rows, own_row, &ship, &mut scratch.contacts, wish);
         brain_behaviours::Output {
-            flight: lane_run::order_command(order, shared.origin, ship.position, ship.velocity, &rows.bases[own_row], cap, clear),
+            flight: lane_run::order_command(order, shared.origin, ship.position, ship.velocity, &rows.bases[own_row], cap, clear, |wish| {
+                lane_run::keep_off_arms(shared.gates, &ship, wish)
+            }),
             fire: false,
         }
     } else {

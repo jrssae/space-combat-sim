@@ -307,6 +307,8 @@ pub struct ScsSimCore {
     // The small civilian craft's live parts, shared with the AI job, and who the far tier's guns last shot at (`prey_rows.rs`).
     pub(crate) crafts: Arc<crate::prey::Crafts>,
     pub(crate) shots_at: crate::prey::ShotsAt,
+    // The jumpgates' bodies and their arms (`gate_rows.rs`).
+    pub(crate) gates: crate::gate_rows::Gates,
     // The ships broadcasting another faction's transponder, by body id (M10-T02, `set_disguise`): the faction index to show.
     pub(crate) disguised: std::collections::HashMap<i64, u32>,
     // The stealthy ships by body id with their levels (`set_stealth`), how near a warship and a fighter lock each level, and the

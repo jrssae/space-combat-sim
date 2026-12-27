@@ -49,7 +49,7 @@ fn gap(sky: &Space) -> f64 {
 // The detour of the ship at row 0 on `course`.
 fn asked(sky: &Space, course: &Course) -> Option<(Vector3, Vector3)> {
     let row = |body: i64| sky.rows.body_ids.iter().position(|&b| b == body).map_or(-1, |r| r as i64);
-    detour(&sky.job.entries[0].spec.helm, &sky.rows, &row, 0, &[], course, 7)
+    detour(&sky.job.entries[0].spec.helm, &sky.rows, &row, 0, &Fixed { fields: &[], gates: &sky.job.gates }, course, 7)
 }
 
 fn along(wish: Vector3, to_go: f64) -> Course {
@@ -238,7 +238,7 @@ fn a_station_or_a_wreck_on_a_straight_way_is_seen_and_a_ship_is_not() {
     let mut sky = cruising(ship(1, true), NEAR);
     let taken = |sky: &Space, to: Vector3, wide: f64| {
         let row = |body: i64| sky.rows.body_ids.iter().position(|&b| b == body).map_or(-1, |r| r as i64);
-        on_way(&sky.rows, &row, sky.at(1), to, wide)
+        on_way(&sky.rows, &row, &sky.job.gates, sky.at(1), to, wide)
     };
     // The station's face is at -8500 m, its side 500 m off the way.
     assert!(taken(&sky, v(0.0, 0.0, -8600.0), 100.0));
@@ -264,4 +264,47 @@ fn a_ship_running_into_its_own_point_is_not_led_off_it() {
         assert_eq!(e.memory.state, STATE_WITHDRAW);
         assert_eq!(e.helm.detour.is_none(), exit == EXIT_AHEAD, "exit {exit}: {:?}", e.helm.detour);
     }
+}
+
+// How near a sphere of the ship's half width comes to an arm of the gate, m.
+fn arm_gap(sky: &Space) -> f64 {
+    crate::surface::nearest_of_row(&sky.job.gates, 0, sky.rows.positions[0]).map_or(f64::INFINITY, |(_, d)| d)
+}
+
+#[test]
+fn a_captain_goes_round_the_arms_of_a_gate_and_not_on_its_way_in_through_the_mouth() {
+    use crate::gate_rows::tests::{HALF_LONG, gate};
+    // Across the top arm, and end on at it.
+    for (named, spec) in [("quick", ship(1, true)), ("slow", slow(1))] {
+        for at in [v(-HALF_LONG as f32, -800.0, -9000.0), v(0.0, 800.0, -9000.0)] {
+            let mut sky = cruising(spec.clone(), ZERO);
+            sky.rows.positions[1] = v(0.0, 90_000.0, 0.0);
+            sky.job.gates = Arc::new(gate(at));
+            let mut least = f64::INFINITY;
+            for _ in 0..400 {
+                sky.fly(1.0);
+                least = least.min(arm_gap(&sky));
+            }
+            assert!(least > 150.0, "{named}, the gate at {at:?}: {least:.0} m from an arm");
+            assert!(sky.at(1).z < -12000.0, "{named}, the gate at {at:?}: past it: {:?}", sky.at(1));
+        }
+    }
+    // Its control flies it down the middle: told to close in, it holds its line.
+    let mut sky = cruising(ship(1, true), ZERO);
+    sky.rows.positions[1] = v(0.0, 90_000.0, 0.0);
+    sky.job.gates = Arc::new(gate(v(0.0, 0.0, -9000.0)));
+    let status = &mut sky.job.entries[0].status;
+    (status.mode, status.close_in) = (crate::capital_brain::MODE_HELD, true);
+    sky.fly(200.0);
+    assert!(sky.at(1).z < -11000.0 && f64::from(sky.at(1).x.hypot(sky.at(1).y)) < 1.0, "straight through: {:?}", sky.at(1));
+}
+
+#[test]
+fn a_way_through_the_arms_of_a_gate_is_taken_and_one_through_its_mouth_is_not() {
+    use crate::gate_rows::tests::gate;
+    let sky = cruising(ship(1, true), ZERO);
+    let gates = gate(v(20_000.0, 0.0, 0.0));
+    let taken = |from: Vector3, to: Vector3, wide: f64| on_way(&sky.rows, &|_| -1, &gates, from, to, wide);
+    assert!(taken(v(18_000.0, 800.0, 600.0), v(22_000.0, 800.0, 600.0), 10.0));
+    assert!(!taken(v(20_000.0, 0.0, -3000.0), v(20_000.0, 0.0, 3000.0), 500.0));
 }

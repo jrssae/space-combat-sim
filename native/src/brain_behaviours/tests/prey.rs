@@ -134,6 +134,7 @@ fn far_out_a_rolled_shot_or_a_hit_says_who_shoots() {
             lean: true,
             keep_outs: &[],
             wrecks: &Rows::default(),
+            gates: &Rows::default(),
         };
         let mut work = Work { grid: &bench.grid, query: &mut bench.query };
         brain.think(&bench.rows, &bench.bolts, &mut work, &bench.field, 1, &mut bench.scratch, &mut bench.keep, &inputs);

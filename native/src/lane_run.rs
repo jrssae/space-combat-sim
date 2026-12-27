@@ -8,7 +8,7 @@
 use godot::builtin::{Basis, Vector3};
 
 use crate::brain_maths::{self, Capability, FlightCmd};
-use crate::kernels::pilot;
+use crate::kernels::{bars, pilot};
 use crate::rows::Rows;
 use crate::stopping;
 use crate::v3::{
@@ -583,7 +583,8 @@ fn world_of(universe: [f64; 3], origin: [f64; 3]) -> Vector3 {
 
 /// The command `order` gives a ship at `position` (World, the frame whose universe origin is `origin`) moving at
 /// `velocity` (World) with `basis`. `clear` keeps the velocity it wants (World) off the other ships (`keep_clear`); one paced to
-/// its leader keeps its line.
+/// its leader keeps its line. `off_arms` keeps it off the gates' arms (`keep_off_arms`), but on its run-in: the lane leads between them,
+/// and only one that dodges somebody there may come at one.
 #[allow(clippy::too_many_arguments)]
 pub fn order_command(
     order: &Order,
@@ -593,11 +594,17 @@ pub fn order_command(
     basis: &Basis,
     cap: &Capability,
     mut clear: impl FnMut(Vector3) -> Vector3,
+    off_arms: impl Fn(Vector3) -> Vector3,
 ) -> FlightCmd {
     let rel_velocity = sub(velocity, order.rest);
+    let runs_in = order.run && order.lane.latched;
+    let alone = order.run && order.lane.paced;
     let round = |wish: Vector3| {
         let wished = add(wish, order.rest);
-        let kept = clear(wished);
+        let mut kept = if alone { wished } else { clear(wished) };
+        if !runs_in || kept != wished {
+            kept = off_arms(kept);
+        }
         if kept == wished { wish } else { sub(kept, order.rest) }
     };
     if !order.run {
@@ -607,9 +614,6 @@ pub fn order_command(
     let l = &order.lane;
     let local = xform_inv(&l.gate_basis, sub(position, gate));
     let centre = add(gate, xform(&l.gate_basis, Vector3::new(l.lane.x, l.lane.y, 0.0)));
-    if l.paced {
-        return lane_command(l, local, position, centre, rel_velocity, basis, cap);
-    }
     lane_command_clear(l, local, position, centre, rel_velocity, basis, cap, round)
 }
 
@@ -622,6 +626,14 @@ pub fn keep_clear(rows: &Rows, ships: &[u32], own: usize, ship: &pilot::Ship, ne
         j != own && rows.surface(j).is_none() && f64::from(length(sub(rows.positions[j], ship.position))) <= SIGHT_M
     }).map(|&r| r as i32));
     pilot::avoid(rows, ship, near, &[], 0, wish).v_des
+}
+
+/// `wish` (World) of a ship on an order turned aside for the arms of the `gates` near it.
+pub fn keep_off_arms(gates: &Rows, ship: &pilot::Ship, wish: Vector3) -> Vector3 {
+    (0..gates.ids.len()).fold(wish, |wish, j| {
+        let far = f64::from(length(sub(gates.positions[j], ship.position))) - gates.radii[j] > SIGHT_M;
+        if far { wish } else { bars::avoid_bars(gates, ship, &[j as i32], wish).v_des }
+    })
 }
 
 #[cfg(test)]

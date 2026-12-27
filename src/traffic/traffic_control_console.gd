@@ -14,6 +14,7 @@ static func register(center: TrafficCenter) -> void:
 		&"orders": {"get": func() -> int: return center.orders, "type": TYPE_INT,
 				"doc": "Ships flying a traffic order now (a hold or a lane run), as last sent to the native brains"},
 		&"sends": {"get": func() -> int: return center.sends, "type": TYPE_INT, "doc": "Times the orders were sent"},
+		&"gates": {"get": func() -> int: return center.arms.gates, "type": TYPE_INT, "doc": "Jumpgates whose arms the pilots steer round"},
 		&"queue": {"get": func() -> String: return " | ".join(_lines(center)), "doc": "Every place's requests in order, each ship's instruction"},
 	}), center)
 	var rest := ConsoleArg.string_optional(&"name", "")

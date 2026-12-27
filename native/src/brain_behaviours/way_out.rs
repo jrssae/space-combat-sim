@@ -64,14 +64,14 @@ pub(super) struct Wish {
     pub(super) all_out: bool,
 }
 
-/// What the ship at `own_row` of `rows` could meet: the big hulls among `hulls`, the pieces of wrecks in `others` (rows of
-/// their own), and the small ships among `craft`. The row whose id is `exempt_id` (a rammer's target) is left out.
+/// What the ship at `own_row` of `rows` could meet: the big hulls among `hulls`, the pieces of wrecks and the gates' arms in `others`
+/// (rows of their own), and the small ships among `craft`. The row whose id is `exempt_id` (a rammer's target) is left out.
 pub(super) struct Around<'a> {
     pub(super) rows: &'a Rows,
     pub(super) own_row: usize,
     pub(super) hulls: &'a [i32],
     pub(super) craft: &'a [i32],
-    pub(super) others: [&'a Rows; 1],
+    pub(super) others: [&'a Rows; 2],
     pub(super) exempt_id: i64,
 }
 

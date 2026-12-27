@@ -135,14 +135,14 @@ fn an_order_unpacks_and_runs_its_lane_in_the_gate_frame() {
     assert!(o.run && o.lane.latched && o.lane.open_in_s == f64::INFINITY);
     let c = cap(23.0, 1.2);
     let nose_x = Basis::from_cols(Vector3::new(0.0, 0.0, -1.0), Vector3::new(0.0, 1.0, 0.0), Vector3::new(-1.0, 0.0, 0.0));
-    let cmd = order_command(o, [0.0; 3], Vector3::new(-1000.0, 0.0, 0.0), Vector3::ZERO, &nose_x, &c, |wish| wish);
+    let cmd = order_command(o, [0.0; 3], Vector3::new(-1000.0, 0.0, 0.0), Vector3::ZERO, &nose_x, &c, |wish| wish, |wish| wish);
     assert!(cmd.main_left > 0.0, "nose on the axis, shut vortex 2 km out: it creeps in on its mains ({cmd:?})");
     assert!(cmd.rot.length() < 1e-3, "already facing through");
     // The same ship, held at a point 3 km behind it.
     let mut held = *o;
     held.run = false;
     held.hold_at = [-4000.0, 0.0, 0.0];
-    let back = order_command(&held, [0.0; 3], Vector3::new(-1000.0, 0.0, 0.0), Vector3::ZERO, &nose_x, &c, |wish| wish);
+    let back = order_command(&held, [0.0; 3], Vector3::new(-1000.0, 0.0, 0.0), Vector3::ZERO, &nose_x, &c, |wish| wish, |wish| wish);
     assert!(back.rot.length() > 0.1, "it turns for its waiting point behind it");
     // A shorter or missing pack gives no order rather than a wrong one.
     assert!(unpack(&f[..ORDER_FLOATS - 1], &[42]).is_empty());
@@ -192,9 +192,9 @@ fn a_ship_on_an_order_goes_round_one_standing_in_its_way_and_a_paced_one_keeps_i
     let aside = |wish: Vector3| add(wish, Vector3::new(-40.0, 0.0, 0.0));
     let fly = |o: &Order, turned: bool| {
         if turned {
-            order_command(o, [0.0; 3], at, moving, &Basis::IDENTITY, &c, aside)
+            order_command(o, [0.0; 3], at, moving, &Basis::IDENTITY, &c, aside, |wish| wish)
         } else {
-            order_command(o, [0.0; 3], at, moving, &Basis::IDENTITY, &c, |wish| wish)
+            order_command(o, [0.0; 3], at, moving, &Basis::IDENTITY, &c, |wish| wish, |wish| wish)
         }
     };
     assert!(fly(&order, true).strafe_x < fly(&order, false).strafe_x, "held: it pushes aside");
@@ -204,8 +204,62 @@ fn a_ship_on_an_order_goes_round_one_standing_in_its_way_and_a_paced_one_keeps_i
     rows.positions[1] = Vector3::new(0.0, 0.0, -600.0);
     let off = pilot::Ship { position: Vector3::new(60.0, 0.0, 0.0), ..ship };
     let clear = |wish: Vector3| keep_clear(&rows, &[0, 1], 0, &off, &mut near, wish);
-    let cmd = order_command(&order, [0.0; 3], off.position, moving, &Basis::IDENTITY, &c, clear);
+    let cmd = order_command(&order, [0.0; 3], off.position, moving, &Basis::IDENTITY, &c, clear, |wish| wish);
     assert!(cmd.strafe_x > 0.0, "outward ({})", cmd.strafe_x);
     order.lane.paced = true;
     assert_eq!(fly(&order, true).strafe_x, fly(&order, false).strafe_x, "paced to its leader it keeps its line");
+}
+
+#[test]
+fn a_ship_on_an_order_goes_round_an_arm_but_its_run_in_is_left_alone() {
+    use crate::gate_rows::tests::gate;
+    let c = cap(23.0, 1.2);
+    let arms = gate(Vector3::ZERO);
+    let wish_of = |order: &Order, at: Vector3, moving: Vector3, off_arms: bool| {
+        let ship = pilot::Ship {
+            position: at,
+            velocity: moving,
+            radius: 50.0,
+            a_retro: c.a_retro,
+            rate_max_x: 1.2,
+            rate_max_y: 1.2,
+            a_rcs_x: c.a_rcs_x,
+            a_rcs_y: c.a_rcs_y,
+            tie_hash: 7,
+        };
+        let cmd = order_command(order, [0.0; 3], at, moving, &Basis::IDENTITY, &c, |wish| wish, |wish| if off_arms { keep_off_arms(&arms, &ship, wish) } else { wish });
+        format!("{cmd:?}")
+    };
+    // A gate that flies its departures along +z, the ship told to run in, latched or not, paced or not.
+    let order = |flags: f64, run: f64, hold_at: [f64; 3]| {
+        let mut f = vec![0.0; ORDER_FLOATS];
+        f[0] = run;
+        f[4..13].copy_from_slice(&[1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]);
+        f[16] = 1198.0;
+        f[17] = 753.9;
+        f[20] = 80.0;
+        f[22] = flags;
+        f[23..26].copy_from_slice(&hold_at);
+        unpack(&f, &[1])[0]
+    };
+    let moves = |order: &Order, at: Vector3, moving: Vector3| wish_of(order, at, moving, true) != wish_of(order, at, moving, false);
+    // Bound for a waiting place beyond the top arm.
+    let (beside, across) = (Vector3::new(900.0, 800.0, 600.0), Vector3::new(-100.0, 0.0, 0.0));
+    assert!(moves(&order(0.0, 0.0, [-3000.0, 800.0, 600.0]), beside, across), "held: round the arm");
+    // Lining up it looks at the arms, at its own pace or its leader's; on its run-in, between them, only when it dodges somebody.
+    let looks = |flags: f64, dodges: bool| {
+        let looked = std::cell::Cell::new(false);
+        let aside = |wish: Vector3| if dodges { add(wish, Vector3::new(0.0, 60.0, 0.0)) } else { wish };
+        order_command(&order(flags, 1.0, [0.0; 3]), [0.0; 3], Vector3::new(0.0, 500.0, -400.0), Vector3::ZERO, &Basis::IDENTITY, &c, aside, |wish| {
+            looked.set(true);
+            wish
+        });
+        looked.get()
+    };
+    assert!(looks(0.0, false) && looks(2.0, false), "lining up");
+    assert!(!looks(8.0, false) && !looks(10.0, true), "on its run-in, and paced to its leader there whoever is in the way");
+    assert!(looks(8.0, true), "it dodges somebody");
+    for lane in [Vector3::new(0.0, 0.0, -1500.0), Vector3::new(600.0, 200.0, -900.0)] {
+        assert!(!moves(&order(0.0, 1.0, [0.0; 3]), lane, Vector3::new(0.0, 0.0, 80.0)), "before the mouth the arms push nobody off his line");
+    }
 }

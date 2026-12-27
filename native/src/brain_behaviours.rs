@@ -191,6 +191,8 @@ pub struct Inputs<'a> {
     pub keep_outs: &'a [KeepOut],
     /// The pieces of broken-up big ships, as rows of their own that nothing but the avoidance reads.
     pub wrecks: &'a Rows,
+    /// The arms of the jumpgates, a row a gate, for the avoidance alone too.
+    pub gates: &'a Rows,
 }
 
 /// The per-ship scratch a think fills: the picked lists and the context's split (owned by the caller, reused).
@@ -206,6 +208,7 @@ pub struct Scratch {
     /// The big hulls beyond the contacts that a fast ship may not stop short of: for its way out alone.
     far_hulls: Vec<i32>,
     wreck_pieces: Vec<i32>,
+    near_gates: Vec<i32>,
     friend_rows: Vec<i32>,
     hostile_row: Vec<bool>,
     friendly_row: Vec<bool>,

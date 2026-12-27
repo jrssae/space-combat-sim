@@ -149,6 +149,7 @@ fn entry(spec: CapitalSpec, ordinal: i64) -> Entry {
 fn job(entries: Vec<Entry>) -> CapitalJob {
     CapitalJob {
         fields: Vec::new(),
+        gates: Default::default(),
         entries,
         relations: vec![2, 1, 1, 2],
         stride: 2,

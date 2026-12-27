@@ -125,6 +125,8 @@ mod prey;
 mod prey_rows;
 mod surface;
 mod surface_rows;
+// The jumpgates' arms, as the pilots and captains steer round them.
+mod gate_rows;
 // M10-T19: a carrier's docking, an engine-free kernel and its rows for GDScript.
 mod dock_kernels;
 mod dock_rows;

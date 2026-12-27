@@ -5,7 +5,7 @@
 ```
 src/capital/capital_retreat.gd              CapitalRetreat: when a captain gives a fight up (`step`), why its ship does not open its point yet (`refusal`)
 native/src/capital_brain/retreat.rs         the running: which way, the turn, the course into its own point; whether a ship is disarmed
-native/src/capital_brain/stations.rs        `on_way`: a station or a wreck on a straight way (`capital_way_taken`)
+native/src/capital_brain/stations.rs        `on_way`: a station, a wreck or a gate's arm on a straight way (`capital_way_taken`)
 src/props/jump_run.gd                       JumpRun: how long a drive holds its point, and the push that takes the ship through in that time
 src/props/carrier_jumps.gd                  applies the push, and shuts the point when the drive gives out
 src/capital/jump_party.gd                   JumpParty: a fleet sent away, shared out over as many points as it takes
@@ -25,7 +25,7 @@ A jump point kills whatever is in it (§19.10), and stands straight ahead of its
   the shortest turn, then follows the way the ship flies, at up to `run_mps` (150). With no hostile warship near it keeps the speed it has: its fighters may
   be docking. It still keeps off other capitals (§22.28) and goes round stations and wrecks (§22.25).
 - **Opening.** Asked twice a second, at the earliest `run_first_s` (20 s) after it wanted out (an ordered jump at once). It waits while: its bow is more
-  than 75 degrees off straight away; it turns; another capital, a station or a wreck lies where the funnel forms or on the way to it, 200 m of room
+  than 75 degrees off straight away; it turns; another capital, a station, a wreck or a gate's arm lies where the funnel forms or on the way to it, 200 m of room
   included; it would not be through in time with the engines it has left; or it slides past the mouth. `capbrain info` and `capital_brain.focus` name the
   reason (`CapitalBrains.refused`). A ship ordered out asks all of it too, so it may wait after its captain said
   "opening a jump point". With the mouth or the way taken and no hostile warship near, it turns to the nearest heading with room

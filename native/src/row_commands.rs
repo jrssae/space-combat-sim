@@ -4,6 +4,7 @@
 // when anything else commands it.
 use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hasher};
+use std::sync::Arc;
 
 use godot::prelude::*;
 
@@ -108,6 +109,8 @@ impl ScsSimCore {
         snapshot.rows_version = self.rows_version_now();
         self.turret_snapshot_into(&mut snapshot.turrets);
         self.capital_snapshot_into(&mut snapshot.capitals);
+        snapshot.gates = Arc::new(self.gates.rows());
+        snapshot.capitals.gates = Arc::clone(&snapshot.gates);
         snapshot.crafts = self.crafts.clone();
         snapshot.shots_at.clone_from(&self.shots_at);
         if own_releases {

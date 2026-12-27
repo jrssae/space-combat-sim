@@ -201,7 +201,8 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   plane plus its swallow, so it is not flown into the forming vortex. A running arrival is not stopped for one, and the
   player's own arrival (coming back through the gate, in the black) is never held. A ship the gate
   flies in, and the player from its jump's start to its end, does not collide with the gate's own arms (a jump asked at speed
-  from the side flew the player into the far arm). A follower that cannot stop short of the mouth when its hold is called off
+  from the side flew the player into the far arm). The computer's pilots and captains steer round the arms all the same
+  ([pilot-kernels.md](../native-core/pilot-kernels.md), "The arms of a jumpgate"). A follower that cannot stop short of the mouth when its hold is called off
   goes through with the player. On respawn the player's wing drops any jump state and flies back to its slots round the player
   (`WingDirector.regroup`: no teleport).
 - **The gate's traffic control lines up departing AI ships (M8-T17; line-up M9.6-T14, Q10; M10-T115, T116).** Every gate

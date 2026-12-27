@@ -606,10 +606,10 @@ impl ScsSimCore {
         }
     }
 
-    /// Whether a station or a capital's wreck comes within `wide` of the straight way from `from` to `to`, m (World).
+    /// Whether a station, a capital's wreck or a jumpgate's arm comes within `wide` of the straight way from `from` to `to`, m (World).
     #[func]
     fn capital_way_taken(&self, from: Vector3, to: Vector3, wide: f64) -> bool {
-        crate::capital_brain::stations::on_way(&self.rows, &|b| self.row_for_kernel(b), from, to, wide)
+        crate::capital_brain::stations::on_way(&self.rows, &|b| self.row_for_kernel(b), &self.gates.rows(), from, to, wide)
     }
 
     /// This tick's helm commands for `bodies`, `states` holding each ship's basis columns and velocity (4 vectors, World):
