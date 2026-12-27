@@ -223,7 +223,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T165](m10/T165.md) | A | Every list menu wraps from its last row to its first and back (Q177) | T163 | Opus | in progress |
 | [T166](m10/T166.md) | A | Outline-only wireframes for unknown contacts | T163 | Opus | done |
 | [T167](m10/T167.md) | F | EA Nova rebuilt from its STL to the capital-ship recipe (Q187) | T31 | Opus | done |
-| [T168](m10/T168.md) | A | Capital ships in free flight: third person, fixed guns and weapon modes on the trigger, turrets on their own (Q195) | T31 | Opus | in progress |
+| [T168](m10/T168.md) | A | Capital ships in free flight: third person, fixed guns on the trigger, turrets on their own (Q195) | T31 | Opus | in progress |
 | [T169](m10/T169.md) | A | Forward guns that cross at the target's range (Q196) | T31 | Opus | in progress |
 | [T170](m10/T170.md) | A | The AI Omega fights bow-on, by a flag any hull can use (Q197) | T169 | Opus | in progress |
 | [T171](m10/T171.md) | A | The AI Avioki aims its bow slightly high, so its heavy guns' line meets the target (Q198) | T169, T170 | Opus | in progress |
@@ -232,7 +232,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T174](m10/T174.md) | A | A carrier leaves a fight with its fighters through its jump point (Q205) | T167, T178 | Opus | in progress |
 | [T175](m10/T175.md) | A | "Your ship" in a flown capital's comms menu, with its turrets' orders (Q207) | T173 | Opus | in progress |
 | [T176](m10/T176.md) | A | The HUD shows a flown capital's orders and its turrets' status (Q207) | T175 | Opus | in progress |
-| [T177](m10/T177.md) | A | Mines arm only at a safe distance from their layer, and the player can make them safe or live (Q207) | T175, T176 | Opus | in progress |
+| [T177](m10/T177.md) | A | Mines arm at a safe distance from their layer; the player makes them safe or live (Q207) | T175, T176 | Opus | in progress |
 | [T178](m10/T178.md) | A | A carrier's fighters fly as real wings that take orders (Q207) | T173 | Opus | in progress |
 | [T179](m10/T179.md) | A | The wing menu of the player's own carrier, inside the comms menu, and the wing keys (Q207) | T175, T176, T178, T174 | Opus | in progress |
 | [T180](m10/T180.md) | A | The player's own capital opens, uses and closes its jump point (Q207) | T175, T176, T174, T183 | Opus | in progress |
@@ -246,7 +246,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T188](m10/T188.md) | A | A destroyed engine's painted glow goes out (Q252) | T186 | Opus | not needed (superseded by T216) |
 | [T189](m10/T189.md) | A | A jump gate's forming vortex no longer kills a carrier's fighters that are docking near it | T183, T180 | Opus | in progress |
 | [T190](m10/T190.md) | A | The Thunderbolt's missiles: under the wings, a limited number, for the player and the AI (Q256) | T50 | Opus | in progress |
-| [T191](m10/T191.md) | G | CI builds the generated assets in parts: under 25 minutes from nothing, a few minutes for one changed hull | - | Opus | in progress |
+| [T191](m10/T191.md) | G | CI builds the generated assets in parts: under 25 minutes, a few for one hull | - | Opus | in progress |
 | [T192](m10/T192.md) | A | One standard cargo box for the Saturns; only the box or the tank comes off, its arm stays (Q261) | T97 | Opus | in progress |
 | [T193](m10/T193.md) | A | The gate jump's camera check that fails, and a Nova that drifts past the gate's mouth | T189 | Opus | in progress |
 | [T194](m10/T194.md) | A | Fixed guns aim at a solid part of the target, not at the gaps of an open hull (Q288) | T22 | Opus | in progress |
@@ -367,6 +367,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T314](m10/T314.md) | A | The Thunderbolt wears its wing's color | T50 | Sonnet | in progress |
 | [T315](m10/T315.md) | A | The wing on a change of livery or ship | T98 | Sonnet | not started |
 | [T316](m10/T316.md) | A | Babylon 5's bay lights its ships | T140 | Sonnet | not started |
+| [T317](m10/T317.md) | A | Free flight's events are objectives | T311, T245 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
