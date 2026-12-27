@@ -593,7 +593,7 @@ of the hull does that many times its own damage.
 | Drakh carrier T37 | dreadnought | 24 000 | 1 beam F; 12 pulse T in 6 pods | | 40 Drakh raiders | | 0.6 |
 | Explorer T52 | dreadnought | 60 000 | none (Q236) | | 24 Starfuries | | 0.38 |
 | Asimov T53, mining transport T56 | capital | 9 000 | unarmed | | | | |
-| Strike carrier T19, test cruiser T07 | cruiser | 10 000, 20 000 | unarmed (as built) | | 6 Delta-Vs / none | | |
+| Strike carrier T19, test cruiser T07 | cruiser | 11 000, 20 000 | unarmed (as built) | | 6 Delta-Vs / none | | |
 
 \* T04 placeholders. Unarmed civilians (Q53): the Panama 185 (T71: by volume at 20 m tall), the construction tender 50 (T69: 8 m long), the Centauri shuttle 250 hull points;
 the EA shuttles as built. The Minbari Flyer (300 hull points) is not unarmed (Q91): two forward-facing plasma guns near its
@@ -610,7 +610,7 @@ central pod, about a Starfury's gun power, and it turns slower than a Starfury; 
 | Sky Serpent T39 | 300 | 11 / 0.3 |
 | Falkosi T40 | 220 | 10 / 0.2 |
 | Shadow fighter T41 | 400 | ball, 120 / 1.5 s |
-| Vorlon fighter T42 | 400 | lance 150 / 3 s |
+| Vorlon fighter T42 | 600 | lance 150 / 3 s |
 
 ### Scores
 

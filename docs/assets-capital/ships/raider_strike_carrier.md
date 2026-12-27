@@ -127,7 +127,7 @@ A `CapitalShip` on the capital framework (`docs/architecture.md` §19.18; `docs/
 - **Flight:** the baseline every capital's handling is measured against (`data/capitals/handling.json`). 111 000 t, 14 m/s2
   from its one main engine (on the center line, so the flight step counts it on both sides), weak retros of 1.4 m/s2 (it turns about
   to brake), 7 m/s2 of side thrust, 36 degrees a second at all times. A 180-degree turn takes 6.7 s from rest to rest, no more than
-  0.2 degrees past its heading. 10 000 hull points; it opens its own jump point.
+  0.2 degrees past its heading. 11 000 hull points; it opens its own jump point.
 - **Damage:** the ten sections above, a hulk once it is disabled (a kill for a raid and a mission; the wreck
   stays), then the break-up by chunk. Only a raid's hulk is counted (`capitals_destroyed`): a carrier a mission places
   counts, as any capital, once it is destroyed. A lost section loses its cradles and kills the fighters clamped on it.

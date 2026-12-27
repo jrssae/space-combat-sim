@@ -50,7 +50,7 @@ the petals' hinges, the eye and the beams' ends, `styles/vorlon_fighter.py` its 
   **Far mesh:** 1 200 triangles from 284 m, held by `assert_far_mesh_holds`.
 - **Mass and inertia** from the skin that shows at the Starfury's areal density: 172.5 t, (14 302 000, 14 301 700, 10 937 300) kg m2.
 - **Flight** (set by hand, nothing measured from the show): 36 m/s2 ahead and astern, 18 m/s2 sideways, 1.73, 1.73, 3.45 rad/s2, 66, 66, 99 deg/s;
-  gravitic. Hull 400. `tier_hit_scale` 2.8 is the Nial's, not fitted for this ship.
+  gravitic. Hull 600. `tier_hit_scale` 2.8 is the Nial's, not fitted for this ship.
 - **Pilot.** `vorlon_fighter`: the allied Starfury pilot's skill, a little more aggressive, breaks off below 15 % hull.
 - **Tests.** `tools/procgen/tests/test_vorlon_fighter.py`; `tests/unit/test_vorlon_fighter.gd`, `test_vorlon_fighter_look.gd`, `test_bow_shield.gd`, `test_wing_fold.gd`;
   `tests/integration/test_vorlon_fighter_in_flight.gd`; the fight in `test_faction_fights.gd` (`vorlon_fight.json`, four a side).

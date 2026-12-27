@@ -23,7 +23,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `narn_transport` | narn | civilian | 70.0 x 46.0 x 18.1 | 340 | none | no | no |
 | `centauri_brezebel` | centauri | civilian | 60.0 x 39.1 x 25.4 | 300 | none | no | no |
 | `brakiri_bokmai` | brakiri | civilian | 80.0 x 31.6 x 30.9 | 330 | turrets `turret_light_brakiri` | no | no |
-| `raider_strike_carrier` | raiders | capital (strike_carrier) | 293.2 x 224.2 x 221.2 | 10000 | none | yes | yes (18 cradles) |
+| `raider_strike_carrier` | raiders | capital (strike_carrier) | 293.2 x 224.2 x 221.2 | 11000 | none | yes | yes (18 cradles) |
 | `capital_test_cruiser` | earth_alliance | capital (cruiser) | 300.0 x 60.0 x 45.6 | 20000 | none | yes | no |
 | `ea_omega` | earth_alliance | capital (destroyer) | 1714.3 x 272.5 x 619.6 | 30000 | none | yes | no |
 | `ea_nova` | earth_alliance | capital (dreadnought) | 1455.0 x 275.4 x 432.1 | 37000 | none | no | no |
@@ -45,7 +45,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `minbari_nial` | minbari | fighter | 16.0 x 7.4 x 6.9 | 380 | fixed `nial_fusion` | no | no |
 | `drazi_sky_serpent` | drazi | fighter | 19.1 x 13.1 x 4.7 | 300 | fixed `sky_serpent_gun` | no | no |
 | `brakiri_falkosi` | brakiri | fighter | 15.0 x 12.1 x 8.7 | 220 | fixed `falkosi_bolt` | no | no |
-| `vorlon_fighter` | vorlons | fighter | 36.0 x 26.1 x 26.0 | 400 | fixed `vorlon_fighter_lance` | no | no |
+| `vorlon_fighter` | vorlons | fighter | 36.0 x 26.1 x 26.0 | 600 | fixed `vorlon_fighter_lance` | no | no |
 | `shadow_fighter` | shadows | fighter | 40.0 x 23.1 x 10.2 | 400 | fixed `shadow_fighter_ball` | no | no |
 | `centauri_vorchan` | centauri | capital (cruiser) | 303.9 x 392.4 x 253.6 | 9000 | none | no | no |
 | `centauri_vorchan_ii` | centauri | capital (cruiser) | 607.9 x 784.7 x 507.2 | 16200 | none | yes | no |

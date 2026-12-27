@@ -1185,7 +1185,7 @@
   "raider_strike_carrier": {
    "task": "T19",
    "class": "cruiser",
-   "hull": 10000,
+   "hull": 11000,
    "jump": "own",
    "weapons": {},
    "interceptors": {},
@@ -1392,7 +1392,7 @@
   "vorlon_fighter": {
    "task": "T42",
    "class": "fighter",
-   "hull": 400,
+   "hull": 600,
    "jump": "none",
    "weapons": {
     "vorlon_fighter_lance": 1

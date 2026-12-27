@@ -228,7 +228,7 @@ src/combat/blast_resolver.gd  BlastResolver: queues blasts, drives the batch, an
 
   | hull | hull pts | power | k | d0 | radius | kills a raider to | kills a Starfury to |
   |---|---|---|---|---|---|---|---|
-  | raider_strike_carrier | 10000 | 1.0 | 0.25 | 450 | 500 m | 400 m | 210 m |
+  | raider_strike_carrier | 11000 | 1.0 | 0.30 | 545 | 550 m | 450 m | 280 m |
   | capital_test_cruiser | 20000 | 1.0 | 1.0 | 1800 | 1000 m | 900 m | 770 m |
   | ea_hyperion | 17000 | 0.71 | 0.27 | 1220 | 1300 m | 1150 m | 920 m |
   | ea_omega | 30000 | 1.0 | 1.0 | 4500 | 2500 m | 2350 m | 2150 m |
