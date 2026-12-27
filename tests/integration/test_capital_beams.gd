@@ -213,3 +213,17 @@ func test_the_console_lists_emitters_and_fires_a_test_beam() -> void:
 	assert_eq(int(DebugConsole.registry.read("beams.emitters")["value"]), 12, "two Omegas' emitters on the rows")
 	assert_false(_run("beam fire nobody").ok, "an unknown target is refused")
 	assert_true(_run("beam clear").ok)
+
+
+func test_joined_again_a_ship_keeps_its_orders_and_gone_it_leaves_none() -> void:
+	var cap: CapitalShip = _spawn("HELD", Factions.EARTH_ALLIANCE, 3000.0)
+	await wait_physics_frames(2)
+	var beams: CapitalBeams = _beams()
+	beams.hold(cap, true)
+	beams.stun(cap, true)
+	beams.join(cap)
+	assert_eq([beams._held.has(cap), beams._stunned.has(cap)], [true, true], "held and stunned as before")
+	beams.leave(cap)
+	beams.hold(cap, true)
+	beams.leave(cap)
+	assert_eq([beams._held.has(cap), beams._stunned.has(cap)], [false, false], "nothing is kept of a ship without beams")

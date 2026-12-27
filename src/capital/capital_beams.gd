@@ -45,6 +45,7 @@ var _owners: Array[CapitalShip] = []
 var _mounts: Array[Dictionary] = []
 var _on_s := PackedFloat64Array()  # how long it has been on, s, for the pulses along it (looks alone)
 var _console: BeamConsole = null
+var _landing: bool = false  # the step's hits are landing: they name emitters by index
 var _held: Dictionary = {}  # ship -> true: told to hold its beams' fire
 var _stunned: Dictionary = {}  # ship -> true: in shock (`stun`)
 var _links: Dictionary = {}  # ship -> [[signal, callable], ...]: what tells it a ship's emitters changed
@@ -93,7 +94,12 @@ func join(ship: CapitalShip) -> void:
 	if ship == null or _native() == null:
 		return
 	if _ships.has(ship):
+		var orders: Array[bool] = [_held.has(ship), _stunned.has(ship)]
 		leave(ship)
+		if orders[0]:
+			_held[ship] = true
+		if orders[1]:
+			_stunned[ship] = true
 	var mounts: Array[Dictionary] = BeamMounts.of_hardpoints(ship.hardpoints(), ship.type_id)
 	if mounts.is_empty():
 		return
@@ -188,7 +194,12 @@ func crossing_lines(ship: CapitalShip, target: Node3D) -> PackedVector3Array:
 	return _rows.crossing_lines(ship.get_instance_id(), target.get_instance_id() if target != null else 0) if _rows != null else PackedVector3Array()
 
 
+## Takes `ship`'s beams out of the rows, its orders with them. Never while a step's hits land: a ship put away by a kill's signal
+## waits for the end of the tick.
 func leave(ship: CapitalShip) -> void:
+	assert(not _landing, "CapitalBeams: a ship left while hits land, which name their emitters by index")
+	_held.erase(ship)
+	_stunned.erase(ship)
 	if not _ships.has(ship):
 		return
 	_ships.erase(ship)
@@ -203,8 +214,6 @@ func leave(ship: CapitalShip) -> void:
 		if (link[0] as Signal).is_connected(link[1]):
 			(link[0] as Signal).disconnect(link[1])
 	_links.erase(ship)
-	_held.erase(ship)
-	_stunned.erase(ship)
 	_riding.erase(ship)
 	if _main_guns.has(ship):
 		_main_guns[ship].queue_free()
@@ -362,7 +371,9 @@ func _physics_process(delta: float) -> void:
 	step_us = float(_rows.last_us())
 	kernel_us = float(_rows.kernel_us())
 	var started: int = Time.get_ticks_usec()  # readout only
+	_landing = true
 	_land(out)
+	_landing = false
 	_draw(out, delta)
 	land_us = Time.get_ticks_usec() - started
 
