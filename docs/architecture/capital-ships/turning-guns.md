@@ -14,7 +14,8 @@ src/capital/capital_gun_pair.gd     CapitalGunPair (a CapitalRotor): the model t
 ```
 
 - **The data.** A mount stands on a base or a hinge and turns to one side of its ship when its hardpoint has `rig` (the asset that
-  moves), `rig_up` (its turning axis) and `arc`: `from_deg` to `to_deg`, from dead ahead round to the side away from the ship;
+  moves), `rig_up` (its turning axis) and `arc`: `from_deg` to `to_deg`, from dead ahead round to the side away from the ship
+  (from its `forward` when the axis itself looks dead ahead or astern);
   `rest_deg`; `tilt_deg`, the least and most it lifts from the plane it turns in: below 0 it dips toward its base, as far as its own
   hull allows, and still rests level (a hinge has 0 and 0 and takes only what its level line meets); optionally `floor_deg`, where the
   hull allows less at some bearings than at others: up to 12 `[bearing, lowest tilt]` points from dead ahead round, straight lines

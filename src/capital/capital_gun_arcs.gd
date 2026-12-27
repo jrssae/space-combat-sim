@@ -5,7 +5,8 @@ extends RefCounted
 ## the model that moves, `rig_up` its turning axis, `arc`). This reads the arc into the frame the native rows aim it in
 ## (`capital_gun_arcs.rs`): the axis up, azimuth 0 the arc's middle. Pure but for `join`.
 ##
-## `arc`: `from_deg` to `to_deg` round the axis, measured from dead ahead toward the side away from the ship; `rest_deg` where it
+## `arc`: `from_deg` to `to_deg` round the axis, measured from dead ahead (from `forward` for a gun on a face that looks dead ahead
+## or astern) toward the side away from the ship; `rest_deg` where it
 ## rests; `tilt_deg` the least and most it lifts from the plane it turns in; `floor_deg`, for a gun its own hull lets dip less at some
 ## bearings, `[bearing, lowest tilt]` points with straight lines between them; and `neighbor`, the pair beside it (`name`): of the two
 ## only one at a time turns past abeam toward the other, which keeps `keep_off_deg` off its own way back, and within `near_deg` of
@@ -36,7 +37,10 @@ static func of_entry(entry: Dictionary) -> Dictionary:
 		return {}
 	var arc: Dictionary = entry["arc"]
 	var up: Vector3 = JsonFile.vec3(entry["rig_up"], Vector3.UP).normalized()
-	var ahead: Vector3 = Vector3.FORWARD.slide(up).normalized()
+	var ahead: Vector3 = Vector3.FORWARD.slide(up)
+	if ahead.length() < 1e-3:  # it stands on a face that looks dead ahead or astern: its bearings count from where its barrels rest
+		ahead = JsonFile.vec3(entry.get("forward"), Vector3.UP).slide(up)
+	ahead = ahead.normalized()
 	var at: Vector3 = JsonFile.vec3(entry.get("position"), Vector3.ZERO).slide(up).slide(ahead)
 	var out: Vector3 = at.normalized() if at.length() > 1e-3 else ahead.cross(up)
 	var from: float = deg_to_rad(float(arc.get("from_deg", 0.0)))

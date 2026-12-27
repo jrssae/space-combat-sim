@@ -55,7 +55,7 @@ func test_every_capital_gun_and_launcher_in_the_loadouts_has_a_spec_with_its_num
 					[float(row.get("speed_up_s", 0.0)), float(row.get("launch_mps", 0.0)), float(row.get("launch_turn_rad_s", 0.0))], id)
 			if row.has("speed_up_s"):
 				assert_eq([spec.missile_turn_rad_s, spec.lifetime_s], [float(row["turn_rad_s"]), float(row["flight_s"])], id)
-	assert_eq(count, 29, "every capital gun and launcher kind of every faction")
+	assert_eq(count, 30, "every capital gun and launcher kind of every faction")
 
 
 func test_no_push_trait_and_the_brakiri_carry_pulse_lasers_and_interceptors_only() -> void:
@@ -248,3 +248,11 @@ func test_a_mount_naming_no_gun_spec_is_left_out() -> void:
 	var hp: Dictionary = {"weapons": [{"name": "x", "kind": "turret", "weapon": "no_such_gun", "position": [0, 0, 0]},
 			{"name": "y", "kind": "missile", "weapon": "ea_pulse_medium", "position": [0, 0, 0]}]}
 	assert_eq(CapitalGunMounts.of_hardpoints(hp, &"capital_test_cruiser").size(), 0, "an unknown weapon, and a gun named as a launcher")
+
+
+func test_a_turret_on_a_face_that_looks_dead_ahead_counts_its_bearings_from_where_it_rests() -> void:
+	var turning: Dictionary = CapitalGunArcs.of_entry({"rig_up": [0, 0, -1], "forward": [0, 1, 0], "position": [4, 20, -60],
+			"arc": {"side": "round", "from_deg": -180.0, "to_deg": 180.0, "rest_deg": 0.0, "tilt_deg": [-5.0, 80.0]}})
+	assert_almost_eq((turning["arc"]["rest"] as Vector3), Vector3.UP, Vector3.ONE * 1e-5)
+	assert_eq(turning["cone_axis"], Vector3.FORWARD, "everything over the face it stands on")
+	assert_almost_eq(-CapitalGunArcs.turned(turning["axis"], turning["zero"], deg_to_rad(turning["arc"]["rest_deg"])).z, Vector3.UP, Vector3.ONE * 1e-5)
