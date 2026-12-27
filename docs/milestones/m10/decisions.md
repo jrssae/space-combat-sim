@@ -562,3 +562,5 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q590 | No debris from the ancients (2026-12-27, T308) | The maintainer: "i blew up the vorlon dreadnaut and i see debris. **vorlons and shadows do not leave debris**". One rule for every ship of the two, fighters too |
 | Q591 | Military ships in the target menu (2026-12-27, T311) | The maintainer: "when targetting ships, faction military vessels show up in the civilians list. expected is a **faction specific military list**" |
 | Q592 | The Sharlin's wireframe (2026-12-27, T312) | The maintainer: it "is **missing the core hull section**. it's as if the ship is hollow" |
+| Q593 | The wing in the launch bay (2026-12-27, T313) | The maintainer: "in free flight, the launch bay behind the starfury/thunderbolt doesn't have any other craft present and **must show the rest of the wing**" |
+| Q594 | The Thunderbolt's wing colors (2026-12-27, T314) | The maintainer: "alpha wing colors are missing. expected **yellow for the default wing color. must match the starfury livery color for each wing**" |

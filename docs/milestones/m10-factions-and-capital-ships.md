@@ -107,9 +107,9 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T88](m10/T88.md) | A | Agamemnon-pattern skin on the existing hulls (Q98) | T68 | Opus | not needed (the capital recipe, Q346) |
 | [T89](m10/T89.md) | A | Far-mesh swap for capitals (maintainer 2026-11-26) | T05, T07 | Opus | done |
 | [T02](m10/T02.md) | G | Factions as data: the relation table, styles, the renegades' marking | - | Sonnet | done |
-| [T03](m10/T03.md) | B | Weapons and balance concept: loadouts, blasts, the `capital` brain, balance fights (discussion with the maintainer) | T01 | controller | done |
+| [T03](m10/T03.md) | B | Weapons and balance concept: loadouts, blasts, the `capital` brain, balance fights | T01 | controller | done |
 | [T04](m10/T04.md) | B | Shadow, Vorlon and Minbari mechanics concept (Q6, Q13; discussion with the maintainer) | T01 | controller | done |
-| [T61](m10/T61.md) | A | Ship catalogue as data: `data/ships/catalogue.json` read by `ShipCatalog`, `docs/catalogue/ships.md` generated (Q33) | - | Opus | done |
+| [T61](m10/T61.md) | A | Ship catalogue as data: `data/ships/catalogue.json`, `docs/catalogue/ships.md` generated (Q33) | - | Opus | done |
 | [T05](m10/T05.md) | A | Capital asset framework: parts, sections, hardpoints, collision, texel tiers, budgets (Q38) | T01, M7-T03 | Fable | done |
 | [T06](m10/T06.md) | A | Organic part library (SDF, metaballs, swept bodies) and the view-dependent sheen | T05 | Fable | done |
 | [T07](m10/T07.md) | E | Capital ships in the game: `ShipSpec`, native flight, compound collision, section hit volumes, tier, jump points | T05, T61 | Opus | done |
@@ -148,15 +148,15 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T39](m10/T39.md) | F | Minbari Nial and Drazi Sky Serpent fighters | T38, T06 | Opus | done |
 | [T91](m10/T91.md) | F | The faction fighter recipe: `docs/howto-faction-fighter.md`, and the balance harnesses moved into the repo | T38, T39 | Sonnet | done |
 | [T92](m10/T92.md) | G | Ship line-up regrouped by faction, civilians then military | T64 | Sonnet | done |
-| [T93](m10/T93.md) | F | Sky Serpent fresh comparison against the maintainer's stills (Q111): the look redone, the 90 % compare rerun | T39, T91 | Opus | done |
+| [T93](m10/T93.md) | F | Sky Serpent compared afresh with the stills (Q111), the look redone | T39, T91 | Opus | done |
 | [T94](m10/T94.md) | F | Sky Serpent mesh thinned to 15 000 triangles or fewer | T93 | Opus | done |
-| [T95](m10/T95.md) | F | Frazi repainted from its own stills (Q114): the paint reading confirmed with the maintainer first, then applied | T38, T91 | Opus | done |
+| [T95](m10/T95.md) | F | Frazi repainted from its own stills (Q114) | T38, T91 | Opus | done |
 | [T96](m10/T96.md) | F | Sky Serpent lightened toward grey (Q114) | T93, T94 | Sonnet | done |
 | [T97](m10/T97.md) | F | Civilian hulls rebuilt to the fighter recipe | T57, T58, T53 | Fable | done |
 | [T98](m10/T98.md) | G | Ship choice in free flight (Q116) | T57, T91 | Opus | done |
 | [T99](m10/T99.md) | A | The capital-ship recipe (Q117): `docs/howto-capital-ship.md`, and a generic fidelity harness | T68, T91, T98 | Opus | done |
 | [T100](m10/T100.md) | G | Every civilian and fighter flyable in free flight (Q119), each checked in a test | T98 | Opus | done |
-| [T101](m10/T101.md) | G | Cargo vessels at Babylon 5's cargo bay (Q122): a cargo hull parks beside it and loads or unloads by holding X | T100 | Opus | done |
+| [T101](m10/T101.md) | G | Cargo vessels at Babylon 5's cargo bay (Q122): park beside it, hold X to load or unload | T100 | Opus | done |
 | [T102](m10/T102.md) | F | Existing fighters reviewed to the fighter recipe | T91, T97 | Opus | done |
 | [T103](m10/T103.md) | F | Cockpit views for every fighter and small civilian vessel (Q253) | T100, T97 | Opus | done |
 | [T104](m10/T104.md) | G | Left-hand keyboard remap (Q125), with tutorial hints, docs, and the parity table | T100 | Opus | done |
@@ -216,12 +216,12 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T158](m10/T158.md) | A | The shader warm-up's engine errors in the real renderer (`instance_set_base` from `warmup_hold.gd`) | | Opus | done |
 | [T159](m10/T159.md) | A | The jump point's flash: one arrival flash per ship, a starburst opening every jump point | T153 | Opus | done |
 | [T160](m10/T160.md) | A | The grid's deck turrets set into the hull | T150 | Opus | in progress |
-| [T161](m10/T161.md) | A | Tests that fail only under load: the core snapshot's flip, the liner visit's config read, a rebase timing test | | Opus | done |
-| [T162](m10/T162.md) | A | The main menu's backdrop in the new Cobra bay (T140's hall on the reference Babylon 5) in place of M7's hangar | T140 | Opus | done |
+| [T161](m10/T161.md) | A | Three tests that fail only under load | | Opus | done |
+| [T162](m10/T162.md) | A | The main menu's backdrop in the new Cobra bay in place of M7's hangar | T140 | Opus | done |
 | [T163](m10/T163.md) | A | The target menu's "see more": at most 8 entries a ring, More opens a grouped list | | Opus | done |
 | [T164](m10/T164.md) | C | Capital break-up chunks with thickness and closed edges (Q174) | T11 | Opus | in progress |
-| [T165](m10/T165.md) | A | Every list menu wraps: down from the bottom row returns to the top and up from the top to the bottom (Q177) | T163 | Opus | in progress |
-| [T166](m10/T166.md) | A | Outline-only wireframes for unknown contacts: the hull's outer shape, no panel detail; look sheet first | T163 | Opus | done |
+| [T165](m10/T165.md) | A | Every list menu wraps from its last row to its first and back (Q177) | T163 | Opus | in progress |
+| [T166](m10/T166.md) | A | Outline-only wireframes for unknown contacts | T163 | Opus | done |
 | [T167](m10/T167.md) | F | EA Nova rebuilt from its STL to the capital-ship recipe (Q187) | T31 | Opus | done |
 | [T168](m10/T168.md) | A | Capital ships in free flight: third person, fixed guns and weapon modes on the trigger, turrets on their own (Q195) | T31 | Opus | in progress |
 | [T169](m10/T169.md) | A | Forward guns that cross at the target's range (Q196) | T31 | Opus | in progress |
@@ -238,7 +238,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T180](m10/T180.md) | A | The player's own capital opens, uses and closes its jump point (Q207) | T175, T176, T174, T183 | Opus | in progress |
 | [T181](m10/T181.md) | A | A carrier's wings stay within 4 km of their ship, 10 km when ordered at a target (Q209) | T178, T174 | Opus | in progress |
 | [T182](m10/T182.md) | A | A capital's guns hold a shot while a friendly craft is in its line (Q210) | T178, T174 | Opus | in progress |
-| [T183](m10/T183.md) | A | A ship's own jump point is twice as wide as the ship is wide or high, and open 20 s or until it is through plus 8 s (Q211) | T174, T181 | Opus | in progress |
+| [T183](m10/T183.md) | A | A ship's own jump point: twice as wide as the ship, open 20 s or until it is through (Q211) | T174, T181 | Opus | in progress |
 | [T184](m10/T184.md) | A | EA torpedoes leave the tube slowly, turn fast while slow and speed up to their top speed (Q216) | T182 | Opus | in progress |
 | [T185](m10/T185.md) | A | The battlecrab's shot collapses a jump point or a gate's vortex and destroys ships too close (Q224) | T35, T183 | Opus | in progress |
 | [T186](m10/T186.md) | A | Engine plumes on the big ships: EarthForce's, the G'Quan, the White Star (Q239) | T108 | Opus | done |
@@ -363,6 +363,8 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T310](m10/T310.md) | A | An explosion hurts no farther than its fireball | T299 | Opus | not started |
 | [T311](m10/T311.md) | A | Other peoples' warships have their own target list | T163 | Sonnet | not started |
 | [T312](m10/T312.md) | A | The Sharlin's wireframe has a body | T28 | Opus | in progress |
+| [T313](m10/T313.md) | A | The rest of the wing hangs in the launch bay | T140 | Sonnet | in progress |
+| [T314](m10/T314.md) | A | The Thunderbolt wears its wing's color | T50 | Sonnet | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
