@@ -918,6 +918,10 @@
    "text": "{you}, {ship}. You were warned. Opening fire."
   },
   {
+   "by": "capital",
+   "text": "{you}, {ship}. You have fired on us. Returning fire."
+  },
+  {
    "by": "fighter",
    "text": "That does it. Engaging {you}."
   },
@@ -1049,6 +1053,10 @@
    "by": "control",
    "after": "warning",
    "text": "{you}, Babylon Control. You were warned about {ship}."
+  },
+  {
+   "by": "control",
+   "text": "All craft, Babylon Control. {you} has turned its guns on {ship}. Stay well clear."
   },
   {
    "by": "control",
