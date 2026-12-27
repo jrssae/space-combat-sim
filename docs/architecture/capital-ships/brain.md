@@ -53,7 +53,8 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   1.15 x the hold (1.3 once engaged), bow on at `approach_mps`; **engage** at `engage_share` (0.7) of the main weapon's range, nearer to a stealthy ship it needs its own lock on ([§22.24](stealth.md)) (the
   range whose guns and beams give the most dps, launchers and anti-fighter guns left out: the Omega's pulse cannons, 4 km), the
   range met over `arrive_s`, in the attitude below, opening out at `leave_mps` at most (two that go by each other's speed, one
-  backing off and one after it, would speed up without end); **idle** with no target: the course it had before the fight, taken up again.
+  backing off and one after it, would speed up without end); **idle** with no target: the course it had before the fight, taken up again
+  (after the player's "hold" it has none, and rests where it was held: `capital_forget_course`).
 - **In gun range it keeps its bow on its fight** (`steady.rs`, Q386). A hull whose thrusters push back weakly (`weak_retros`: a tenth of its mains) used to turn
   right round to brake. Now it closes no faster than those thrusters stop it at the range it fights from (`pace`): it comes on at full speed, turns about once
   before its guns reach, and is round again when they do. With its target in reach its course is `steady` and the helm never flips; a detour round rocks,

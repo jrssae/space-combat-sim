@@ -268,6 +268,39 @@ func test_escort_hold_and_jump_out_go_to_its_brain() -> void:
 	assert_eq(brains.brain_state(ally)["state"], &"withdraw", "a whole hull withdraws on orders")
 
 
+func test_after_a_fight_it_rests_where_it_was_told_to_hold_else_it_takes_up_its_course(held: bool = use_parameters([true, false])) -> void:
+	var ally: CapitalShip = _capital(&"ea_omega", Factions.EARTH_ALLIANCE, "AGAMEMNON", 3000.0, true)
+	if ally == null:
+		return
+	var rest: Vector3 = main.world.rest_velocity()
+	var before: Vector3 = -ally.global_basis.z * 80.0
+	ally.set_course(-ally.global_basis.z, rest + before)
+	var enemy: CapitalShip = _capital(&"ea_omega", Factions.RAIDERS, "SCAVENGER", 9000.0)
+	for cap: CapitalShip in [ally, enemy]:
+		CapitalGuns.of(main.world).hold(cap, true)
+		CapitalBeams.of(main.world).hold(cap, true)
+	var brains: CapitalBrains = CapitalBrains.of(main.world)
+	var fights := func() -> bool: return brains.brain_state(ally)["state"] in [&"approach", &"engage"]
+	await _select("AGAMEMNON")
+	assert_true(_run("capcmd attack").ok)
+	await _fly(5.0, fights)
+	assert_true(fights.call(), "it fights")
+	if held:
+		assert_true(_run("capcmd hold").ok)
+		await _fly(1.0)
+		assert_eq(brains.brain_state(ally)["state"], &"hold")
+		await _select("AGAMEMNON")
+		assert_true(_run("capcmd attack").ok)
+		await _fly(5.0, fights)
+		assert_true(fights.call(), "and again")
+	enemy.queue_free()
+	await _fly(5.0, func() -> bool: return brains.brain_state(ally)["state"] == &"idle")
+	await _fly(1.0)
+	assert_eq(brains.brain_state(ally)["state"], &"idle")
+	var told: Vector3 = main.capital_orders._core().capital_helm_state(ally.get_instance_id())[1]
+	assert_almost_eq(told - main.world.rest_velocity(), Vector3.ZERO if held else before, Vector3.ONE * 0.5)
+
+
 func test_the_sitrep_and_the_captain_on_the_comms_panel() -> void:
 	var ally: CapitalShip = _capital(&"ea_omega", Factions.EARTH_ALLIANCE, "AGAMEMNON", 3000.0)
 	if ally == null:

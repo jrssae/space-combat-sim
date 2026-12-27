@@ -507,6 +507,18 @@ impl ScsSimCore {
         }
     }
 
+    /// Capital `body` forgets the course from before its fight: it was told to rest where it is, and does so again after its next one. An
+    /// answer thought before is dropped.
+    #[func]
+    fn capital_forget_course(&mut self, body: i64) {
+        let stamp = self.capitals.new_stamp();
+        if let Some(i) = self.capitals.index_of(body) {
+            let entry = &mut self.capitals.rows[i].entry;
+            entry.memory.cruise = None;
+            entry.stamp = stamp;
+        }
+    }
+
     /// What changed for `body` (per event): the reactor's share, its live and total main engines, the charge it escorts
     /// (0 none).
     #[func]

@@ -208,6 +208,8 @@ func run(command: StringName, arg: String = "") -> Dictionary:
 			&"hold":
 				_clear_orders(cap)
 				cap.set_course(Vector3.ZERO, services.world.rest_velocity())
+				if _core() != null:
+					_core().capital_forget_course(cap.get_instance_id())  # it rests here after its next fight too
 				said.append(_text("hold"))
 			&"jump":
 				ok = _jump(cap, said)
