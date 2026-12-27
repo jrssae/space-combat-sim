@@ -68,6 +68,7 @@ func _physics_process(delta: float) -> void:
 
 ## Looks at every civilian ship in play, `elapsed_s` after the last look.
 func check(elapsed_s: float) -> void:
+	_forget_the_gone()
 	var raiders := PackedVector3Array()
 	var stopped: Array[Combatant] = []
 	for c: Combatant in services.ships.alive():
@@ -80,7 +81,7 @@ func check(elapsed_s: float) -> void:
 	var liners: Array[CapitalShip] = []
 	var flight: CapitalFlight = CapitalFlight.of(services.world)
 	for cap: CapitalShip in (flight.ships() if flight != null else [] as Array[CapitalShip]):
-		if not cap.is_inside_tree() or cap.damage.is_destroyed or not cap.visible and not cap.has_meta(TierDirector.TIER_META):
+		if not cap.is_inside_tree() or JumpCapability.is_destroyed(cap) or not cap.visible and not cap.has_meta(TierDirector.TIER_META):
 			continue
 		if cap.faction == Factions.RAIDERS and not cap.is_hulk():
 			raiders.append(TierDirector.flying_position(cap))
@@ -92,6 +93,21 @@ func check(elapsed_s: float) -> void:
 	for cap: CapitalShip in liners:
 		if _held(cap, cap.targetable.display_name, cap.faction, raiders, elapsed_s) and not cap.is_hulk():
 			cap.damage.mend_engines(rules["engines_back"])
+
+
+# A capital destroyed or taken away is no ship of this flight any more. A small craft's body stays in the pool, and is new when it
+# comes out of it.
+func _forget_the_gone() -> void:
+	for id: int in _entries.keys():
+		var body: Object = instance_from_id(id) if is_instance_id_valid(id) else null
+		var cap := body as CapitalShip
+		if body == null or (cap != null and (cap.is_queued_for_deletion() or JumpCapability.is_destroyed(cap))):
+			_entries.erase(id)
+			_forget_speaker(_speaker_of(id))
+
+
+static func _speaker_of(id: int) -> StringName:
+	return StringName("stopped_%d" % id)
 
 
 # One look at stopped ship `body`. True once it is free and gets under way.
@@ -130,7 +146,7 @@ func _call(id: int, at: Vector3, ship_name: String, faction: StringName) -> void
 			or services.ship.global_position.distance_to(at) > float(rules["heard_m"]):
 		return
 	var said: Array = rules["lines"]
-	var speaker := StringName("stopped_%d" % id)
+	var speaker: StringName = _speaker_of(id)
 	_ensure_speaker(speaker, ship_name, ship_name.to_upper(), faction)
 	_say(&"ship_stopped", speaker, str(said[posmod(hash(ship_name), said.size())]).format({"NAME": ship_name.to_upper()}))
 

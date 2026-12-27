@@ -67,19 +67,37 @@ func _text(key: String, fill: Dictionary = {}) -> String:
 	return str(lines.get(key, key.to_upper())).format(fill)
 
 
-# A speaker made at run time (a capital's captain) known to both books that may show its lines.
+# A speaker made at run time (a capital's captain) known to both books that may show its lines. One whose body flies under another
+# name or side by now is replaced.
 func _ensure_speaker(id: StringName, speaker_name: String, callsign: String, faction: StringName) -> void:
 	var entry: Dictionary = {"speakers": [{"id": String(id), "name": speaker_name, "callsign": callsign, "faction": String(faction)}]}
+	for book: DialogBook in _books():
+		var known: DialogBook.Speaker = book.speaker(id)
+		if known != null and known.name == speaker_name and known.callsign == callsign and known.faction == faction:
+			continue
+		book.forget_speaker(id)
+		book.add_speakers(entry, "comms orders")
+
+
+func _forget_speaker(id: StringName) -> void:
+	for book: DialogBook in _books():
+		book.forget_speaker(id)
+
+
+# The books whose lines may be shown now, the mission's last.
+func _books() -> Array[DialogBook]:
+	var out: Array[DialogBook] = [_book]
 	var api: MissionApi = services.mission.api if services != null and services.mission != null else null
-	for book: DialogBook in [_book, api.dialog_book if api != null else null]:
-		if book != null and book.speaker(id) == null:
-			book.add_speakers(entry, "comms orders")
+	if api != null and api.dialog_book != null:
+		out.append(api.dialog_book)
+	return out
 
 
 # One answer on the comms panel: the mission's when one runs (one panel, one queue), else the shared one.
 func _say(line_id: StringName, speaker: StringName, text: String) -> void:
 	last_line = text
 	var line := DialogBook.Line.new(line_id, speaker, text)
+	line.by = _books()[-1].speaker(speaker)  # the line may wait until its speaker is another ship
 	var api: MissionApi = services.mission.api if services != null and services.mission != null else null
 	if api != null:
 		api.dialog.say(line)

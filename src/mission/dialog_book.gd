@@ -40,6 +40,8 @@ class Line extends RefCounted:
 	var text: String = ""
 	var voice: StringName = &""
 	var hold_s: float = DialogBook.MIN_HOLD_S
+	## Who said it, when that is not to follow the book: a speaker made at run time may be another ship by the time the line is shown.
+	var by: Speaker = null
 
 	func _init(p_id: StringName = &"", p_speaker: StringName = &"", p_text: String = "", p_voice: StringName = &"",
 			p_hold_s: float = -1.0) -> void:
@@ -189,7 +191,13 @@ func speaker(id: StringName) -> Speaker:
 
 ## Who says `spoken` (null only for a line built by hand).
 func speaker_of(spoken: Line) -> Speaker:
-	return speaker(spoken.speaker)
+	return spoken.by if spoken.by != null else speaker(spoken.speaker)
+
+
+## Speaker `id` is gone, or about to be added again as another.
+func forget_speaker(id: StringName) -> void:
+	_speakers.erase(id)
+	_speaker_order.erase(id)
 
 
 func speaker_ids() -> Array[StringName]:

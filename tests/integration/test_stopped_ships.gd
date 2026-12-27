@@ -84,6 +84,26 @@ func test_a_ship_is_new_after_the_pool() -> void:
 	assert_eq(again.ship, prey)
 	assert_false(rule.is_lost(prey))
 	assert_false(again.ship.adrift)
+	_stop(prey)
+	_look(1.0)
+	assert_string_contains(rule.last_line, "NEXT")
+	assert_eq(rule._book.speaker(rule.queue._waiting.back().line.speaker).name, "NEXT", "and it speaks as the ship it is now")
+
+
+func test_a_capital_that_is_gone_is_forgotten(freed: bool = use_parameters([false, true])) -> void:
+	var prey: RigidBody3D = _stopped(&"ea_asimov", 1000.0)
+	_look(1.0)
+	assert_eq(rule._entries.size(), 1)
+	var speakers: int = rule._book.speaker_ids().size()
+	if freed:
+		tw.capitals.erase(prey)
+		prey.queue_free()
+		await _seconds(0.1)
+	else:
+		(prey as CapitalShip).damageable.kill()
+	_look(1.0)
+	assert_eq(rule._entries.size(), 0)
+	assert_eq(rule._book.speaker_ids().size(), speakers - 1, "and nobody speaks for it any more")
 
 
 func test_the_pilot_reads_that_it_is_disabled() -> void:
