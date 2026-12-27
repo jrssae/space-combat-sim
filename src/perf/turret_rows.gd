@@ -209,6 +209,7 @@ func step(p_now_s: float, delta: float) -> void:
 		return
 	var started: int = Time.get_ticks_usec()  # readout only
 	refresh_relations()
+	sim.core.set_turret_friendly_fire(bool(Settings.get_value(&"friendly_fire")))
 	var out: Array = sim.core.step_turrets(now_s, delta)
 	var slots: PackedInt32Array = out[0]
 	var starts: PackedVector3Array = out[1]

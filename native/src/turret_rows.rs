@@ -18,6 +18,7 @@ use crate::turret_kernels::{
     self as tk, Gun, Memory, Mounts, PickJob, own_hull::Hulls, rig,
 };
 
+mod friends;
 mod interceptors;
 mod rig_api;
 
@@ -77,6 +78,7 @@ pub struct TurretState {
     focus: HashMap<i64, i64>,
     // What each slot aimed at in the latest step, its pick or the focus (a readout; 0 for nothing).
     aimed: Vec<i64>,
+    friends: friends::Friends,
 }
 
 /// What the batteries did in a tick (M7-T41): the pulses fired (slot, muzzle, bolt id, barrel) and the projectiles they met (slot of
@@ -592,6 +594,7 @@ impl ScsSimCore {
         let mut ids: Vec<i64> = Vec::new();
         self.turrets.memory.prune(now_s);
         self.turrets.provoked_now_s = now_s;
+        self.turrets.friends.begin();
         let tick = self.clock_tick();
         let mut surface_rows = std::mem::take(&mut self.turrets.surface_rows);
         self.grid_surface_rows(&mut surface_rows);
@@ -719,6 +722,14 @@ impl ScsSimCore {
                     self.turrets.grid_blocked += 1;
                 }
                 continue;
+            }
+            if !grid && (focus == 0 || target != focus) {
+                let shot = |way| tk::shot(at.pivot, a.axis, way, m.barrel_m[s], ship_velocity, gun.muzzle_speed);
+                let (start, straight) = shot(a.axis);
+                let bolts = [straight, shot(tk::spread(a.axis, gun.spread_rad, m.id[s], tick)).1];
+                if self.turret_waits(own, tr, a.range_m, start, &bolts, &gun) {
+                    continue;
+                }
             }
             if let Some(r) = &mut m.rig[s] {
                 r.charge_from = charge_from;

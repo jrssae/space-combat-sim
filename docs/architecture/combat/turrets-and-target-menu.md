@@ -42,6 +42,9 @@ M4-T20's weapon kernels (since then cut to the aim maths, M10-T45) rather than i
   bolt inherits the ship's velocity) and slews at the weapon's traverse and elevation rates. The gate opens when the lead is
   solvable and inside the arc, the target within range, the gun ready, and the barrel's miss at the lead point no wider than
   the bolt's spread there plus the target's radius.
+- **Who is in the way** (`turret_rows/friends.rs`). A ship's turret holds a shot that would meet anybody its side does not hold hostile, a civilian of no side too, by the
+  warships' rule ([§22.21](../capital-ships/carrier-wings.md)): it stays on its attacker and fires on the first clear tick. Not with friendly fire off, nor at the target its
+  pilot gives it. `turret_friend_waits` counts the ticks held; `test_turrets_spare_bystanders`.
 - **Strength (Q14; retuned by Q31 to Q33 in T16, §18.11: 6 damage every 2.4 s, 0.5 degree spread, the Saturns'
   hulls per variant; M7-T16: 0.4 degree spread for the raider's new hull; T90 in M10: 0.9 degrees).** As T21 built it: the light turret: 900 m/s, one shot every 3.0 s, 4.5 damage, 2 s life, 1.5 km range, 0.8 degree spread,
   50 and 40 degrees a second. Few, harder shots: two hits finish a raider at 15 %, but a full raider takes fourteen, so two

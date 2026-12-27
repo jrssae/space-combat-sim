@@ -72,6 +72,7 @@ const SHELLS: Dictionary[String, String] = {
 	"res://native/src/vortex_wall_rows.rs": "the ScsVortexWalls class",
 	"res://native/src/voice_rows.rs": "ScsSimCore methods",
 	"res://native/src/turret_rows.rs": "ScsSimCore methods",
+	"res://native/src/turret_rows/friends.rs": "ScsSimCore methods",
 	"res://native/src/turret_rows/interceptors.rs": "ScsSimCore methods",
 	"res://native/src/turret_rows/rig_api.rs": "ScsSimCore methods",
 	"res://native/src/brain.rs": "the ScsBrains class: the brain host",
