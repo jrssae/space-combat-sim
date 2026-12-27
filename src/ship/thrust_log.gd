@@ -14,16 +14,16 @@ const COLUMNS: String = "frame,time_s,frame_ms,ship,right,left,retro_right,retro
 ## After everything that draws the drive.
 const PRIORITY: int = 100
 
-var main: Main = null
+var services: GameServices = null
 
 var _lines: Array[Array] = []  # a ring: `_next` is the oldest once it is full
 var _next: int = 0
 var _time: float = 0.0
 
 
-func _init(p_main: Main = null) -> void:
+func _init(p_services: GameServices = null) -> void:
 	name = "ThrustLog"
-	main = p_main
+	services = p_services
 	process_priority = PRIORITY
 	process_mode = Node.PROCESS_MODE_PAUSABLE  # a pause leaves what was seen before it in the log
 
@@ -40,13 +40,13 @@ func _exit_tree() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	if main.ship == null or main.combatant == null or not is_instance_valid(main.ship):
+	if services.ship == null or services.combatant == null or not is_instance_valid(services.ship):
 		return
-	var out: FlightOutput = main.ship.get_flight_output()
+	var out: FlightOutput = services.ship.get_flight_output()
 	if out == null:
 		return
-	var line: Array = [Engine.get_process_frames(), _time, delta * 1000.0, main.player_type(), out.group_levels.duplicate(), out.trim,
-			_shown(main.combatant.thrusters), _lights(), _sun()]
+	var line: Array = [Engine.get_process_frames(), _time, delta * 1000.0, services.player_type(), out.group_levels.duplicate(), out.trim,
+			_shown(services.combatant.thrusters), _lights(), _sun()]
 	if _lines.size() < FRAMES:
 		_lines.append(line)
 		return
@@ -98,7 +98,7 @@ static func _shown(plumes: ThrusterVisuals) -> PackedFloat64Array:
 # How many lights shine beside the star (x), and their energy together (y).
 func _lights() -> Vector2:
 	var out := Vector2.ZERO
-	var rig: LightRig = main.space_environment.light_rig if main.space_environment != null else null
+	var rig: LightRig = services.space_environment.light_rig if services.space_environment != null else null
 	for emitter: LightEmitter in rig.picked() if rig != null else []:
 		if emitter != null:
 			out += Vector2(1.0, emitter.energy)
@@ -108,6 +108,6 @@ func _lights() -> Vector2:
 # The star's direction in the camera's frame.
 func _sun() -> Vector3:
 	var camera: Camera3D = get_viewport().get_camera_3d()
-	if camera == null or main.space_environment == null:
+	if camera == null or services.space_environment == null:
 		return Vector3.ZERO
-	return camera.global_basis.inverse() * main.space_environment.key_star.global_basis.z
+	return camera.global_basis.inverse() * services.space_environment.key_star.global_basis.z
