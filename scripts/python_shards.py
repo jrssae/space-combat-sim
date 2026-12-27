@@ -72,6 +72,7 @@ WEIGHTS: dict[str, float] = {
     "test_isa_whitestar": 134,
     "test_narn_jadul": 400,  # from a desktop, until it has run on CI
     "test_centauri_primus_driver": 145,  # from a desktop, until it has run on CI
+    "test_centauri_blockade_platform": 120,  # from a desktop, until it has run on CI
     "test_centauri_primus": 132,
     "test_narn_gquan": 126,
     "test_drazi_warbird": 125,

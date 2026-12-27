@@ -5,6 +5,7 @@
     "brakiri_bokmai": {"distance_m": 89.9, "fills": 0.24, "hull_m": [31.6, 30.9, 80.0]},
     "brakiri_falkosi": {"distance_m": 18.9, "fills": 0.24, "hull_m": [12.1, 8.7, 15.0]},
     "capital_test_cruiser": {"distance_m": 356.0, "fills": 0.153, "held_by": "length", "hull_m": [60.0, 45.6, 300.0]},
+    "centauri_blockade_platform": {"distance_m": 119.1, "fills": 0.365, "hull_m": [80.4, 102.5, 96.3]},
     "centauri_brezebel": {"distance_m": 74.3, "fills": 0.286, "hull_m": [39.1, 25.4, 60.0]},
     "centauri_primus": {"distance_m": 1974.1, "fills": 0.185, "held_by": "length", "hull_m": [935.1, 299.3, 1670.0]},
     "centauri_primus_driver": {"distance_m": 1974.1, "fills": 0.185, "held_by": "length", "hull_m": [935.1, 299.3, 1670.0]},

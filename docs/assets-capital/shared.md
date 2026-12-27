@@ -733,7 +733,7 @@ Each fight is seeded and headless through the native core, run at 8x like the st
 | B14 | EA (Omega, Hyperion, 12 Starfuries) vs Centauri (Primus, 2 Vorchans, 8 Sentri) | the Centauri win at least 3 of 5; 150 to 360 s |
 | B15 | small battlecrab vs 3 Omegas | either side wins 1 to 4 of 5; 180 to 480 s |
 | B16 | Nova vs Omega | the Omega wins at least 3 of 5; 240 to 540 s |
-| N, C | the newer hulls and the pairs between them | by the scores |
+| N, C, P | the newer hulls, pairs, and platforms | by the scores |
 | S | Babylon 5 alone vs an Omega / a Primus, a G'Quan, a Nova, or a Hyperion, from ahead, abeam, and astern | the Omega wins from ahead and abeam, at 60 % hull or less, and loses from astern (Q513), in 300 to 1 080 s / Babylon 5 wins at least 4 of 5 |
 | F1 | 4 of each fighter vs 4 Starfuries, 10 fights | Sentri and Sky Serpent win 3 to 7; Frazi and Falkosi 1 to 5; Thunderbolt 5 to 9; Nial, Shadow, and Vorlon fighter 9 or more; Delta-V 2 at most |
 | F2 | 6 Frazis vs 6 Sentris, 10 fights | the Frazis (0.8 to 1.1) win 1 to 5 |

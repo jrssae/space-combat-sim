@@ -19,6 +19,9 @@ const TRACK_S: float = 30.0
 ## Where a moored station's enemies come from, by seed: how far above its level, degrees, and this much farther round it each time.
 const POST_SLOPES_DEG: Array[float] = [0.0, 35.0, -35.0, 60.0, -60.0]
 const POST_BEARING_RAD: float = 1.3
+## Where the enemies of a group of platforms come from, by seed: how far above its level, degrees, and this much farther round it each time.
+const PLATFORM_SLOPES_DEG: Array[float] = [0.0, 35.0, -35.0, 60.0, -60.0]
+const PLATFORM_BEARING_RAD: float = 1.3
 const VITAL: Array[StringName] = [&"bridge", &"reactor", &"fuel", &"magazine"]
 const SIDES: Array[String] = ["a", "b"]
 
@@ -32,6 +35,9 @@ var caps: Array[Dictionary] = []  # each warship: {ship, side, type, title, ...w
 var small: Dictionary = {}  # "a" / "b" -> {at_start, lost, civilians_lost}
 var marks: Dictionary = {}
 var track: Array = []
+# The captains' numbers as the game reads them, and the share of its guns' reach a captain keeps in them.
+var _brain: Dictionary = CapitalData.table("capital_brain")
+var _share: float = _brain["engage_share"]
 
 
 func _ready() -> void:
@@ -195,8 +201,13 @@ func _place(seed_value: int) -> void:
 	var start: Dictionary = row.get("start", {})
 	var varied: Vector3 = BalanceFights.STARTS[(seed_value - 1) % BalanceFights.STARTS.size()]
 	var gap: float = float(start.get("gap_m", varied.x))
+	_brain["engage_share"] = start.get("engage_share", _share)
 	var yaw: Vector2 = Vector2.ZERO if start.get("facing", false) else Vector2(varied.y, varied.z)
 	var spawner: FleetSpawner = FleetSpawner.attach(main.services)
+	var platforms: Dictionary = _platforms()
+	if not platforms.is_empty():
+		_place_at_platforms(spawner, platforms, gap, seed_value, varied)
+		return
 	if _is_at_station():
 		_place_at_station(spawner, String(start["station"]), float(start["range_m"]), seed_value)
 		return
@@ -230,6 +241,27 @@ func _place_at_post(spawner: FleetSpawner, seed_value: int, varied: Vector3) -> 
 	var toward: Vector3 = Vector3.RIGHT.rotated(Vector3.BACK, slope).rotated(Vector3.UP, POST_BEARING_RAD * seed_value)
 	var reach: float = maxf(post.half_extents().x, post.half_extents().z)
 	_add(spawner, 1, at + toward * (reach + varied.x), (-toward).rotated(Vector3.UP, -deg_to_rad(varied.z)), false, varied.z)
+
+
+# Side a's line of platforms, {} for a side of ships.
+func _platforms() -> Dictionary:
+	for line: Dictionary in (row.get("a", {}) as Dictionary).get("capitals", []):
+		if ShipCatalog.is_platform(StringName(line["type"])):
+			return line
+	return {}
+
+
+# Side a's platforms as the game lays them out, and side b `gap` m off their middle, from a bearing and a height of the seed's own and with
+# its bows turned as the seed says.
+func _place_at_platforms(spawner: FleetSpawner, line: Dictionary, gap: float, seed_value: int, varied: Vector3) -> void:
+	var at: Vector3 = main.ship.global_position + Vector3(0.0, 0.0, -AHEAD_M)
+	var entry: Dictionary = {"type": line["type"], "faction": String(factions[0]), "name": "PLATFORM", "count": line["count"]}
+	entry.merge(line.get("mesh", {}))
+	for ship: CapitalShip in PlatformMesh.spawn(main.world, entry, main.world.to_universe(at)):
+		_watch(ship, 0)
+	var slope: float = deg_to_rad(PLATFORM_SLOPES_DEG[(seed_value - 1) % PLATFORM_SLOPES_DEG.size()])
+	var toward: Vector3 = Vector3.RIGHT.rotated(Vector3.BACK, slope).rotated(Vector3.UP, PLATFORM_BEARING_RAD * seed_value)
+	_add(spawner, 1, at + toward * gap, (-toward).rotated(Vector3.UP, -deg_to_rad(varied.z)), false, varied.z)
 
 
 # Side b alone, `range_m` off the hull of Babylon 5 on the side asked for, its bow at it; the seed moves it aside.

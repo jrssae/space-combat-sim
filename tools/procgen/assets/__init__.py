@@ -10,7 +10,7 @@ from collections.abc import Callable
 
 from ..core.context import AssetOutputs, BuildContext
 from . import app_icon, asteroids, babylon5_station_ref, brakiri_avioki, brakiri_bokmai, brakiri_falkosi, capital_test_cruiser
-from . import cargo_pod_craft, centauri_brezebel, centauri_primus, centauri_primus_driver, centauri_sentri, centauri_shuttle, centauri_vorchan, drakh_carrier, drakh_raider, drazi_sky_serpent
+from . import cargo_pod_craft, centauri_blockade_platform, centauri_brezebel, centauri_primus, centauri_primus_driver, centauri_sentri, centauri_shuttle, centauri_vorchan, drakh_carrier, drakh_raider, drazi_sky_serpent
 from . import drazi_sunhawk
 from . import drazi_warbird
 from . import drazi_stormfalcon
@@ -32,6 +32,8 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "brakiri_falkosi": brakiri_falkosi.build,
     "capital_test_cruiser": capital_test_cruiser.build,
     "cargo_pod_craft": cargo_pod_craft.build,
+    "centauri_blockade_platform": centauri_blockade_platform.build,
+    "centauri_blockade_platform_ring": centauri_blockade_platform.build_ring,
     "centauri_brezebel": centauri_brezebel.build,
     "centauri_sentri": centauri_sentri.build,
     "centauri_shuttle": centauri_shuttle.build,
@@ -198,6 +200,6 @@ PEAK_MB: dict[str, int] = {
     "saturn_4_transport": 1700, "saturn_8_transport": 1700, "grid_heavy_cannon": 1700, "raider_fighter": 1700,
     "narn_transport": 1600, "saturn_3_freighter": 1600, "grid_interceptor_battery": 1500,
     "grid_heavy_turret": 1700, "grid_interceptor_turret": 1700, "grid_rapid_gun": 1700, "grid_small_turret": 1700,
-    "centauri_brezebel": 1400, "jumpgate": 1300, "ea_atmo_shuttle": 1300, "brakiri_bokmai": 1300,
+    "centauri_blockade_platform": 1500, "centauri_brezebel": 1400, "jumpgate": 1300, "ea_atmo_shuttle": 1300, "brakiri_bokmai": 1300,
 }
 DEFAULT_PEAK_MB = 1300  # an asset not measured yet: about the lighter textured hulls

@@ -54,8 +54,8 @@ func before_each() -> void:
 	DebugConsole.flags.invulnerable = true
 	ships.clear()
 	for id: String in _rows:
-		if not ShipCatalog.is_capital(StringName(id)):
-			continue  # not built yet
+		if not ShipCatalog.is_capital(StringName(id)) or ShipCatalog.is_platform(StringName(id)):
+			continue  # not built yet, or it keeps a post and takes no course
 		var i: int = ships.size()
 		var cap: CapitalShip = CapitalShip.create(StringName(id), Factions.EARTH_ALLIANCE, "Test %d" % i, main.world.rest_velocity())
 		assert_not_null(cap, "%s is generated (scripts/gen_assets.sh)" % id)

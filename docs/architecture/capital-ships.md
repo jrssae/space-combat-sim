@@ -45,4 +45,5 @@ or give an allied one orders.
 - [The big gun, beams in turn and turrets that fold](capital-ships/big-gun-and-folding-turrets.md): §22.33.
 - [Stations built as capitals](capital-ships/moored-stations.md): §22.35, a hull tied to the anchor, its guns and berths.
 - [The mass driver](capital-ships/mass-driver.md): §22.36, a Primus throws rocks at planets.
+- [Platforms](capital-ships/platforms.md): §22.36, an armed hull that keeps its place in space, and laying a group of them.
 - [Design](capital-ships/design.md): D12.4 to D12.11, the plan the sections above build.

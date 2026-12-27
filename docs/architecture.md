@@ -860,6 +860,10 @@ Read [22.34 A fighting captain keeps clear of civilians](architecture/capital-sh
 
 Read [22.35 A station on the capital framework](architecture/capital-ships/moored-stations.md) — section 22.35.
 
+### 22.36 A platform on the capital framework
+
+Read [22.36 A platform on the capital framework](architecture/capital-ships/platforms.md) — section 22.36.
+
 ### 23. Platforms: Windows and other Linux distributions (M9)
 
 Read [23. Platforms: Windows and other Linux distributions (M9)](architecture/platforms.md) — section 23.

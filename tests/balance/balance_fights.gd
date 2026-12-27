@@ -6,7 +6,7 @@ extends RefCounted
 const PATH: String = "res://tests/balance/fights.json"
 const KEYS: Array[StringName] = [&"id", &"title", &"a", &"b", &"fleets", &"scenario", &"start", &"seeds", &"limit_s", &"speed", &"bar", &"proposed", &"waits"]
 const SIDE_KEYS: Array[StringName] = [&"faction", &"capitals", &"wings", &"press", &"wings_decide", &"station"]
-const START_KEYS: Array[StringName] = [&"gap_m", &"facing", &"station", &"range_m"]
+const START_KEYS: Array[StringName] = [&"gap_m", &"facing", &"station", &"range_m", &"engage_share"]
 const BAR_KEYS: Array[StringName] = [&"wins_a", &"wins_b", &"most"]
 const STATION_SIDES: Array[StringName] = [&"ahead", &"abeam", &"astern", &"over"]
 ## What a seed's result is measured by (`BalanceFightRunner`); -1 stands for "never happened".
@@ -74,7 +74,7 @@ static func _side_problem(side: Dictionary, where: String, by_scenario: bool) ->
 		return "%s: no faction '%s'" % [where, side.get("faction", "")]
 	for line: Dictionary in side.get("capitals", []) + side.get("wings", []):
 		var type := StringName(str(line.get("type", "")))
-		if not (ShipCatalog.data().finalized_ids().has(type) or ShipCatalog.is_station(type)) or int(line.get("count", 0)) < 1:
+		if not (ShipCatalog.data().finalized_ids().has(type) or ShipCatalog.stays_put(type)) or int(line.get("count", 0)) < 1:
 			return "%s: no such finished ships: %s" % [where, line]
 	if not by_scenario and not side.has("station") and not side.has("capitals") and not side.has("wings"):
 		return "%s: no ships" % where

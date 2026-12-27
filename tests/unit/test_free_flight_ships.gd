@@ -44,12 +44,12 @@ func test_every_flyable_ship_in_the_list_order() -> void:
 		assert_true(ShipCatalog.has_type(type) or ShipCatalog.is_capital(type), "%s is a catalogue type" % type)
 
 
-## Every capital in the catalogue is offered, but the test hull and the stations, which have no helm.
+## Every capital in the catalogue is offered, but the test hull and those that stay where they are, stations and platforms.
 func test_every_finished_capital_in_the_catalogue_is_offered() -> void:
 	var capitals: Array[StringName] = []
 	for type: StringName in ShipCatalog.data().ids():
-		if ShipCatalog.is_station(type):
-			assert_false(FreeFlightShips.has(type), "%s is a station" % type)
+		if ShipCatalog.stays_put(type):
+			assert_false(FreeFlightShips.has(type), "%s goes nowhere" % type)
 		elif ShipCatalog.is_capital(type) and not NOT_FINISHED.has(type):
 			capitals.append(type)
 			assert_true(FreeFlightShips.has(type), "%s is offered" % type)

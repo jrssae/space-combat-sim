@@ -268,18 +268,18 @@ Whole fleets from `data/fleets/` ([fleets.md](fleets.md)).
 
 ### `platforms`
 
-Groups of armed platforms that hold their place (`PlatformMesh`, `CapitalPost`), at rest from the start; each platform covers its neighbors.
+Armed platforms that hold a post: [platforms](../architecture/capital-ships/platforms.md).
 
-| Key | Type | Default | Meaning |
-|---|---|---|---|
-| `type` | str | required | a platform of the catalogue (`centauri_blockade_platform`) |
-| `faction` | str | the type's | whose they are |
-| `name` | str | the type's | each gets a number after it |
-| `count` | int | 1 | 1-200 |
-| `shape` | str | `mesh` | `mesh` (a filled lump in three dimensions; four make a pyramid), `wall` (one layer across `forward`), `shell` (over a ball round `centre`), `ring`, `line` |
-| `spacing_m` | num | 750 | from one to the next, 150 or more |
-| `centre` | vec3 | zero | the group's middle |
-| `forward` | vec3 | `[0, 0, -1]` | the way they face with nothing to fight |
+| Key | Default |
+|---|---|
+| `type` | required |
+| `faction` | the type's |
+| `name` | the type's |
+| `count` | 1 |
+| `shape` | `mesh` |
+| `spacing_m` | 750 |
+| `centre` | zero |
+| `forward` | `[0, 0, -1]` |
 
 ### `minefields`
 

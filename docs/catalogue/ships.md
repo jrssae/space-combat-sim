@@ -52,6 +52,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `shadow_fighter` | shadows | fighter | 40.0 x 23.1 x 10.2 | 400 | fixed `shadow_fighter_ball` | no | no |
 | `centauri_vorchan` | centauri | capital (cruiser) | 303.9 x 392.4 x 253.6 | 9000 | none | no | no |
 | `centauri_vorchan_ii` | centauri | capital (cruiser) | 607.9 x 784.7 x 507.2 | 16200 | none | yes | no |
+| `centauri_blockade_platform` | centauri | platform (platform) | 96.3 x 80.4 x 102.5 | 1700 | none | no | no |
 | `centauri_primus` | centauri | capital (destroyer) | 1670.0 x 935.1 x 299.3 | 44000 | none | yes | no |
 | `centauri_primus_driver` | centauri | capital (destroyer) | 1670.0 x 935.1 x 299.3 | 45000 | none | yes | no |
 | `minbari_sharlin` | minbari | capital (destroyer) | 1600.0 x 557.4 x 1952.1 | 90000 | none | yes | no |
@@ -126,6 +127,7 @@ Starfury wing (Q120); the player leads a wing only in such a hull, and a wing th
 | `shadow_fighter` | `res://assets/ships/shadow_fighter.tres` | shadow_fighter | yes | - | - | pool | Shadow fighter | - | - |
 | `centauri_vorchan` | `res://assets/ships/centauri_vorchan.tres` | - | no | - | - | - | Vorchan-class warship | - | - |
 | `centauri_vorchan_ii` | `res://assets/ships/centauri_vorchan_ii.tres` | - | no | - | - | - | Vorchan II-class warship | - | - |
+| `centauri_blockade_platform` | `res://assets/ships/centauri_blockade_platform.tres` | - | no | - | - | - | Blockade platform | - | - |
 | `centauri_primus` | `res://assets/ships/centauri_primus.tres` | - | no | - | - | - | Primus-class battlecruiser | - | - |
 | `centauri_primus_driver` | `res://assets/ships/centauri_primus_driver.tres` | - | no | - | - | - | Primus-class battlecruiser with mass driver | - | - |
 | `minbari_sharlin` | `res://assets/ships/minbari_sharlin.tres` | - | no | - | - | - | Sharlin-class warcruiser | - | - |

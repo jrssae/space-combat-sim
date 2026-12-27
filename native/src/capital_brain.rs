@@ -466,7 +466,7 @@ pub struct Entry {
 }
 
 /// A think's answer: what the join writes back to the entry whose stamp it still is.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Answer {
     pub body: i64,
     pub stamp: u32,
@@ -599,14 +599,7 @@ fn think_one<F: Fn(i64) -> i64>(
     let mut answer = Answer {
         body: spec.body,
         stamp: e.stamp,
-        memory: Memory::default(),
-        helm: None,
-        detour: None,
-        detour_until: 0,
-        order: 0,
-        order_aim: None,
-        ordered: false,
-        events: 0,
+        ..Answer::default()
     };
     // A hulk thinks nothing and gives no orders: its weapons are dead and its helm is gone (D12.7).
     if rows.flags[r] & (FLAG_DISABLED | FLAG_HULK) != 0 || rows.hull_fraction[r] == 0.0 {

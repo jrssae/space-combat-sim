@@ -76,7 +76,6 @@ fn gun(role: u8) -> GunSpec {
         damage: 12.0,
         barrels: 1,
         burst_shots: 1,
-        burst_spacing_s: 0.0,
         cycle_s: 2.0,
         speed_mps: 1800.0,
         range_m: 4000.0,

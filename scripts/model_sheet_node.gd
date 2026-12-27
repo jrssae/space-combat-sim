@@ -334,6 +334,8 @@ func _add_guns(asset_id: String, root: String, pose: PackedStringArray) -> void:
 		var outboard: float = signf(up.cross(forward).x * at.x)
 		if is_zero_approx(outboard):  # a gun that turns about an axis pointing off the ship's side: its twin mirrors it
 			outboard = signf(up.x)
+		if is_zero_approx(outboard):  # on the ship's middle line: the way its own turn counts
+			outboard = 1.0
 		var lowest: float = float(((mount.get("arc", {}) as Dictionary).get("tilt_deg", [0.0]) as Array)[0])
 		var parents: Dictionary[String, Node3D] = {}
 		for node: Dictionary in entry["rig"]:
