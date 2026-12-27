@@ -298,16 +298,16 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T245](m10/T245.md) | A | Gate traffic makes way, more encounters, better radio calls (Q475) | T46, T242 | Opus | in progress |
 | [T246](m10/T246.md) | A | Fighters and turning drums: no flying into big hulls | T130 | Opus | in progress |
 | [T247](m10/T247.md) | A | Small ships at the jump gate stop bumping | T245 | Opus | in progress |
-| [T248](m10/T248.md) | A | Review: hangar stands and lost docking collars | T229 | Opus | in progress |
-| [T249](m10/T249.md) | - | CI imports the textures only once | T229 | controller | in progress |
+| [T248](m10/T248.md) | A | Review: hangar stands and lost docking collars | T229 | Opus | done |
+| [T249](m10/T249.md) | - | CI imports the textures only once | T229 | controller | done |
 | [T250](m10/T250.md) | A | Ship functions still missing: fading with fighters, the mining hold from the menu | T248 | Opus | in progress |
 | [T251](m10/T251.md) | A | No launch into, or landing through, a hull across the bay's lane | T246 | Opus | in progress |
 | [T252](m10/T252.md) | A | The Drakh carrier launches its raiders | T248 | Opus | in progress |
 | [T253](m10/T253.md) | A | Fighting warships keep clear of civilians | T246 | Opus | in progress |
-| [T254](m10/T254.md) | A | Council: leaks, needless work, dead code | T248 | Opus | in progress |
-| [T255](m10/T255.md) | A | Council: one version of shared rules and helpers | T254, T90 | Opus | not started |
-| [T256](m10/T256.md) | A | The old GDScript brains go (Q477) | T254 | Opus | in progress |
-| [T257](m10/T257.md) | A | Loaded freighters fly by their loaded mass (Q478) | T247 | Opus | in progress |
+| [T254](m10/T254.md) | A | Council: leaks, needless work, dead code | T248 | Opus | done |
+| [T255](m10/T255.md) | A | Council: one version of shared rules and helpers | T254, T90 | Opus | done |
+| [T256](m10/T256.md) | A | The old GDScript brains go (Q477) | T254 | Opus | done |
+| [T257](m10/T257.md) | A | Loaded freighters fly by their loaded mass (Q478) | T247 | Opus | done |
 | [T258](m10/T258.md) | A | Launch tubes one by one, ammunition that runs out (Q486) | T243 | Opus | in progress |
 | [T259](m10/T259.md) | A | Wreck colors, the Explorer's name lamp, the Drazi hulls' textures (Q481, Q482, Q488) | T164, T239 | Opus | in progress |
 | [T260](m10/T260.md) | A | Collars lost, twelve fighters per battlecrab, the autopilot's notice (Q483, Q484, Q487) | T248, T250, T244 | Opus | in progress |
@@ -317,25 +317,25 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T264](m10/T264.md) | A | The HUD in a fight: station, unknown capitals, beams in range, one honest hull bar | T243 | Opus | not started |
 | [T265](m10/T265.md) | A | The tender welds, the mining ship opens and shuts | T250 | Opus | not started |
 | [T266](m10/T266.md) | B | The Sharlin's forward bay | T28 | Opus | not started |
-| [T267](m10/T267.md) | A | Showcase rows, the raider carrier's two wings | T250 | Opus | not started |
+| [T267](m10/T267.md) | A | Showcase rows, the raider carrier's two wings | T250 | Opus | done |
 | [T268](m10/T268.md) | B | The thrust flash | T238 | Opus | not started |
 | [T269](m10/T269.md) | A | Brakes, turn rates, the Warlock's beams, the G'Quan's guns | T242, T90 | Opus | not started |
 | [T270](m10/T270.md) | A | Fleets on their way in and guns mind civilians | T253 | Opus | not started |
 | [T271](m10/T271.md) | A | Cargo weighs something | T257, T261 | Opus | not started |
 | [T272](m10/T272.md) | A | Shoot at a ship, and it and its allies remember it | T245 | Opus | not started |
-| [T273](m10/T273.md) | A | A section with all main guns holds more | T90 | Opus | not started |
+| [T273](m10/T273.md) | A | A section with all main guns holds more | T90 | Opus | done |
 | [T274](m10/T274.md) | A | Wireframes of collars and docking bays in the target menus | T262, T264 | Opus | not started |
 | [T275](m10/T275.md) | A | Pilots know the jumpgate's arms; a way out never leads into a wingmate | T246 | Opus | not started |
 | [T276](m10/T276.md) | A | A Saturn without its boxes has no hit volumes where they were | T271 | Opus | not started |
-| [T277](m10/T277.md) | A | Repairs of the council's second round, part one | T255 | Opus | not started |
-| [T278](m10/T278.md) | A | Repairs of the council's second round, part two | T270 | Opus | not started |
+| [T277](m10/T277.md) | A | Repairs of the council's second round, part one | T255 | Opus | done |
+| [T278](m10/T278.md) | A | Repairs of the council's second round, part two | T270 | Opus | done |
 | [T279](m10/T279.md) | A | Who shoots at whom, and the station's strength comes back | T270, T265 | Opus | not started |
-| [T280](m10/T280.md) | A | Wreck pieces and their speed in the World frame | T275 | Opus | in progress |
-| [T281](m10/T281.md) | A | Every speed told to the core is in the right frame | T280 | Opus | in progress |
+| [T280](m10/T280.md) | A | Wreck pieces and their speed in the World frame | T275 | Opus | done |
+| [T281](m10/T281.md) | A | Every speed told to the core is in the right frame | T280 | Opus | done |
 | [T282](m10/T282.md) | A | Craft waiting around a carrier keep their distance | T251 | Opus | in progress |
 | [T283](m10/T283.md) | A | A drifting mine is drawn where it really is | T277 | Opus | in progress |
 | [T284](m10/T284.md) | A | The Sharlin's bay door | T266 | Opus | in progress |
-| [T285](m10/T285.md) | A | The guided mine leaves the game | T283 | Opus | in progress |
+| [T285](m10/T285.md) | A | The guided mine leaves the game | T283 | Opus | done |
 | [T286](m10/T286.md) | A | Carriers share the fighter pool | T278, T282 | Opus | in progress |
 | [T287](m10/T287.md) | A | Repairs from the review of the whole code | T286 | Opus | in progress |
 | [T288](m10/T288.md) | A | Fighters and Babylon 5's guns spare unarmed enemies | T270, T279 | Opus | in progress |
@@ -372,7 +372,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T60](m10/T60.md) | F | Vorlon heavy cruiser, 1 528 m (Q49) | T06, T19, T36 | Fable | done |
 | [T43](m10/T43.md) | G | The Shadow, Vorlon and Minbari mechanics in the game | T04, T35, T36, T28 | Opus | in progress |
 | [T44](m10/T44.md) | G | Sounds (Q24), the ancients' voices included | T12, T13, T11 | Sonnet | in progress |
-| [T45](m10/T45.md) | G | The bench on real hulls, stand-ins removed (L11); measured in M10.5 (Q306) | T85, T14, T15, T17, the hulls | Opus | in progress |
+| [T45](m10/T45.md) | G | The bench on real hulls, stand-ins removed (L11); measured in M10.5 (Q306) | T85, T14, T15, T17, the hulls | Opus | done |
 | [T46](m10/T46.md) | G | The fleet sandbox, capital encounters and minefields by data | T17, T15, the hulls | Opus | in progress |
 | [T47](m10/T47.md) | - | Performance and the GPU check | - | - | not needed (M10.5, Q306) |
 | [T90](m10/T90.md) | G | Balance testing and adjustment | tracks A and F, T86, T43, T45, T46, T203, T204 | Opus | in progress |
