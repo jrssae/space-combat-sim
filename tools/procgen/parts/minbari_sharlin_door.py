@@ -28,6 +28,7 @@ import numpy as np
 from ..core import civilian as cv
 from ..core.capital import HARDPOINTS_NAME
 from ..core.chunks import ChunkCut, chunk_mesh_name
+from ..core.portable_math import hypot
 from ..core.textured_mesh import TexturedPart, phase_steps, write_textured_mesh
 from ..core.textures import Marking
 from ..styles.minbari_sharlin import minbari_sharlin, paints
@@ -59,7 +60,7 @@ def _mouth_sides() -> tuple[tuple[float, float], ...]:
     corners = halls.outline(halls.MOUTH) - (0.0, halls.MID_Y)
     out = []
     for a, b in zip(corners, np.roll(corners, -1, axis=0), strict=True):
-        way = np.array([b[1] - a[1], a[0] - b[0]]) / np.hypot(*(b - a))
+        way = np.array([b[1] - a[1], a[0] - b[0]]) / hypot(*(b - a))
         out.append((float(np.degrees(np.arctan2(way[1], way[0]))) % 360.0, float(way @ a)))
     return tuple(out)
 
