@@ -575,3 +575,4 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q603 | The civilian Centauri station's look (2026-12-27, T291) | "approved" |
 | Q604 | Free flight's events as objectives (2026-12-27, T317) | The maintainer: "when a random event occurs such as a **request for aid or something that the player can partake in, add it as a target-able objective** (similar to the mission framework, where an objective can be targetted separately from enemies and allies" |
 | Q605 | One event at a time (2026-12-27, T318) | The maintainer: "if an event is in progress in free flight (such as an attack on babylon 5), **no other events can trigger until the current event is resolved**" |
+| Q606 | The chase camera setting's page (2026-12-27, T212) | The maintainer: "move it into **camera & HUD** and out of gameplay" |
