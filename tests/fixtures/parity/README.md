@@ -429,8 +429,8 @@ The same numbers on a second run. Then the guns that aim at a part of a big ship
 both ships turn, and the last balance numbers went in: → 1 449, 385, 1 664, 2 240, 138, 498, 13. `beam_landing` was recorded with it.
 
 **`flight_parity_fight` was recorded again for the reused craft that starts in no wing** (`WingDirector._on_somebody_new`): the bench
-takes the sandbox's own ships out of play and in again within one tick, and three of its raiders used to stay on ALPHA's slots, covering
-the player instead of fighting. Without that rule the same code gives the old recording. Hits 136 → 173 after 10 s and 327 → 381 after
+takes the sandbox's own ships out of play and in again within one tick, and three of its Starfuries used to stay on ALPHA's slots,
+covering the player instead of fighting. At the commit that brought the rule, the code without it still gave the old recording. Hits 136 → 173 after 10 s and 327 → 381 after
 30 s, rams 1 and 1 as before. Every other recording matched as it was.
 
 **`brain_think.json` holds the GDScript pilot's thinks**, taken just before the GDScript behaviors went, at the commit that
