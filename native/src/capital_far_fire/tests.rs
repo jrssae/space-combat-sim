@@ -524,3 +524,21 @@ fn a_far_captain_keeps_its_rounds_for_a_capital_in_the_fight() {
     run.run(30, 7);
     assert!(run.shots.is_empty(), "none while a warship is about");
 }
+
+#[test]
+fn a_rebase_with_a_far_round_in_flight_changes_nothing_of_its_landing() {
+    let spec = GunSpec { launcher: true, burst_shots: 1, speed_mps: 350.0, range_m: 6000.0, lifetime_s: 20.0, cycle_s: 12.0, warhead: WARHEAD_MISSILE, ..gun(ROLE_DUAL) };
+    let landed = |moved: Vector3| {
+        let mut run = Run::duel(spec.clone(), (200.0, KIND_CAPITAL, 0));
+        run.run(2, 7);
+        for at in run.rows.positions.iter_mut() {
+            *at = add(*at, moved);
+        }
+        run.far.shift(moved);
+        run.run(5, 7);
+        assert_eq!(run.hits.len(), 1);
+        run.hits[0].local
+    };
+    let (still, after) = (landed(Vector3::ZERO), landed(v(-9000.0, 0.0, -16000.0)));
+    assert!(length(sub(after, still)) < 0.1, "the same place on its hull: {still:?}, {after:?}");
+}

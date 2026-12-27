@@ -131,6 +131,13 @@ impl Far {
         }
     }
 
+    /// The World moved by `offset`: the places its rounds came from move with it.
+    pub fn shift(&mut self, offset: Vector3) {
+        for x in &mut self.rounds {
+            x.from = add(x.from, offset);
+        }
+    }
+
     /// Body `target` went back to its pool: the rounds on their way to it are lost, so none lands on whoever flies it next.
     pub fn lose_rounds_at(&mut self, target: i64) {
         let before = self.rounds.len();

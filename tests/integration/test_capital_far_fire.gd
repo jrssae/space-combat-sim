@@ -256,3 +256,20 @@ func test_a_far_omegas_rounds_come_out_of_its_stock() -> void:
 	await _fly(15.0)
 	assert_eq(int(_guns().far_readouts()[2]), launched, "no more")
 	assert_true(_far(a), "far throughout")
+
+
+func test_far_rounds_in_flight_move_with_the_worlds_rebase() -> void:
+	var omega: CapitalShip = _omega("EAS Agamemnon", Factions.EARTH_ALLIANCE, FAR_M)
+	var raider: CapitalShip = _omega("Raider Omega", Factions.RAIDERS, FAR_M + GAP_M)
+	if omega == null or raider == null:
+		return
+	var rows: Object = _guns().native()
+	await _fly(60.0, func() -> bool: return not (rows.far_round_places() as PackedVector3Array).is_empty())
+	var places: PackedVector3Array = rows.far_round_places()
+	assert_false(places.is_empty(), "a far missile is on its way")
+	var offset := Vector3(4000.0, -500.0, 9000.0)
+	main.world.rebase(offset)
+	var after: PackedVector3Array = rows.far_round_places()
+	assert_eq(after.size(), places.size())
+	for k: int in mini(after.size(), places.size()):
+		assert_almost_eq(after[k], places[k] - offset, Vector3.ONE * 0.01, "launched from the same place in space")

@@ -64,7 +64,7 @@ pub struct ScsCapitalGuns {
     friendly_fire: bool,
     // The far fire (M10-T85): its state, the tick's hits and the mounts that fired, each owner's far row, the relations
     // (1 hostile, 2 friendly), each warhead's blast at its centre, the store the hits land on, the batch's buffers.
-    far: Far,
+    pub(crate) far: Far,
     far_hits: Vec<FarHit>,
     far_shots: Vec<FarShot>,
     far_rows: Vec<i32>,

@@ -109,6 +109,15 @@ func _ready() -> void:
 	_console.register()
 	_intercept_console = InterceptConsole.new(self)
 	_intercept_console.register()
+	var world := get_parent() as WorldFrame
+	if world != null:
+		world.rebased.connect(_on_rebased)
+
+
+# The far rounds on their way came from places that move with the World.
+func _on_rebased(offset: Vector3) -> void:
+	if native() != null:
+		native().shift(-offset)
 
 
 func _exit_tree() -> void:
