@@ -422,6 +422,11 @@ the Omega has four such guns (`ea_plasma_heavy`, 10 s and 40 → 5 s and 20). Mo
 (old → new): 1 226, 331, 1 490, 3 654, 88, 425, 6 → 1 327, 448, 1 742, 3 403, 88, 515, 6. With that one gun as it was, the same code passes against the
 old recording (1 232, 342, 1 474, 3 404, 88, 401, 6). Recorded with M10-T45's command above.
 
+**`weapon_rows_battle` was recorded again for two rules of flight and fire**, told apart by flying the same battle on both sides of each commit. A big
+ship that turns keeps the engines on both sides burning, so the Omegas stand otherwise when their beams fire (old → new): 1 341, 458, 1 801, 2 709,
+175, 444, 6 → 1 401, 470, 1 754, 2 240, 175, 419, 6. Captains save missiles and torpedoes for big ships: → 1 431, 367, 1 677, 2 240, 138, 483, 13.
+The same numbers on a second run.
+
 **`brain_think.json` holds the GDScript pilot's thinks**, taken just before the GDScript behaviors went, at the commit that
 adds the file: `test_brain_think_parity` flew a GDScript twin beside every native brain, 240 ticks a scenario, and stored what
 the twins did. Per pilot it keeps how many thinks each behavior had in control and a digest of every 40 thinks (the flight and
