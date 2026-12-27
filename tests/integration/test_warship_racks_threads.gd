@@ -2,10 +2,11 @@ extends GutTest
 ## A Drakh carrier beside the seeded battle (`SeededBattle`) sends its raiders at what its brain counts, loses one, sends another for it and
 ## calls them home: the same brains, the same launches and landings and the same places, byte for byte, with one thread and with six.
 
-const TICKS: int = 3600
+const TICKS: int = 6000
 const SHIPS: int = 40
 const KILL_AT: int = 420
-const RECALL_AT: int = 780
+## After the one destroyed at `KILL_AT` can serve again (`RackHulls.SPENT_S`).
+const RECALL_AT: int = 2460
 const AWAY_M: float = 6500.0
 const SPEED_UP: int = 4
 
@@ -62,7 +63,9 @@ func _battle(threads: int) -> Dictionary:
 	for t: int in TICKS:
 		await get_tree().physics_frame
 		if t == KILL_AT and racks.out_count() > 0:
-			racks.craft_out()[0].damageable.kill()
+			var gone: CapitalShip = racks.craft_out()[0]
+			gone.damageable.kill()
+			gone.leave_play()  # as the `DestructionDirector` does, which this battle has not
 		elif t == RECALL_AT:
 			racks.auto = false
 			racks.recall()
