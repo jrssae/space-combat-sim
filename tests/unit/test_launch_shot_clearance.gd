@@ -195,3 +195,72 @@ func _check_shots(shots: LaunchProfile) -> void:
 			var told: String = "%s (%s): the camera comes %.2f m from a wall or leaf (%s)" % [variant["id"], phase["phase"], worst, where]
 			assert_gte(worst, CLEAR_M, told)
 	assert_gt(checked, 50, "the variants were played on many launches")
+
+
+# Free flight's bay holds the rest of the wing (`LaunchRackWing`): the lone player, leaving from the data's door, never has the camera
+# in one of them.
+func test_no_launch_shot_puts_the_camera_in_a_parked_fighter() -> void:
+	if field == null:
+		pass_test("the station is not generated here")
+		return
+	var inside: Dictionary = {}  # "variant: hull" -> the first launch it happened on
+	var tuning := DockingTuning.new()  # the door free flight leaves from is its default and its data's
+	tuning.load_file(DockingDirector.DATA_PATH)
+	var alone: Array[Dictionary] = []
+	for wing: String in LaunchDirector.WINGS:
+		for start_deg: float in [0.0, 60.0, 120.0, 180.0, 240.0, 300.0]:
+			alone.append(_timeline(wing, tuning.relaunch_door, deg_to_rad(start_deg), hash([wing, start_deg])))
+	for type: StringName in [&"starfury_aurora", &"ea_thunderbolt"]:
+		var box: AABB = MeshAssets.for_asset(ShipCatalog.hull_spec(type).asset_id).get_aabb().grow(PARKED_CLEAR_M)
+		for timeline: Dictionary in alone:
+			var parked: Array[Transform3D] = _parked(timeline["wing"], timeline["door"])
+			for path: String in [LaunchProfile.DEFAULT_PATH, LaunchDirector.EXTERIOR_PATH]:
+				var shots: LaunchProfile = LaunchProfile.load_file(path)["profile"]
+				for index: int in shots.phases.size():
+					var phase: Dictionary = shots.phases[index]
+					var start: int = _start_of(timeline, phase["step"], float(phase["at_s"]))
+					if start < 0:
+						continue
+					var end: int = _end_of(timeline, index, start, shots)
+					for variant: Dictionary in phase["variants"]:
+						var shot: CinematicShot = variant["shot"]
+						if Array(shot.actors()).any(func(actor: String) -> bool: return actor != "bay" and actor != "fighter"):
+							continue
+						if _enters(shot, timeline, start, end, parked, box):
+							inside.get_or_add("%s: %s" % [variant["id"], type],
+									"%s door %d, drum %.0f deg" % [timeline["wing"], timeline["door"], timeline["start_deg"]])
+	assert_eq(inside, {}, "shots that put the camera in a parked fighter")
+
+
+# How much room the camera keeps round a parked fighter's box, m.
+const PARKED_CLEAR_M: float = 0.3
+
+
+# The stored places of the wing but the player's own, in the drum's frame.
+func _parked(wing: String, door: int) -> Array[Transform3D]:
+	var ids := PackedStringArray()
+	for i: int in 12:
+		ids.append(str(i))
+	var seq: LaunchSequence = LaunchSequence.create(hp, wing, ids, profile, door)
+	var out: Array[Transform3D] = []
+	for i: int in range(1, 12):
+		out.append(seq.local_pose(str(i)))
+	return out
+
+
+func _enters(shot: CinematicShot, timeline: Dictionary, start: int, end: int, parked: Array[Transform3D], box: AABB) -> bool:
+	var ticks: Array[Dictionary] = timeline["ticks"]
+	for k: int in range(0, mini(ceili(shot.duration_s / DT), end - start) + 1, SAMPLE_EVERY):
+		var tick: Dictionary = ticks[mini(start + k, ticks.size() - 1)]
+		var poser: Callable = func(actor: String) -> Variant:
+			return tick["bay"] if actor == "bay" else tick["fighter"]
+		var pose: CinematicShot.Pose = shot.pose_at(minf(float(k) * DT, shot.duration_s), poser,
+				func(_o: PackedFloat64Array) -> Vector3: return Vector3.ZERO)
+		if pose == null:
+			continue
+		var drum := Transform3D(Basis(Vector3.BACK, float(tick["angle"])), field.pivot)
+		var at: Vector3 = drum.affine_inverse() * pose.transform.origin
+		for one: Transform3D in parked:
+			if box.has_point(one.affine_inverse() * at):
+				return true
+	return false

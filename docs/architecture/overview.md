@@ -123,7 +123,7 @@ Main (Node3D, main.gd)              process_mode ALWAYS (set in _ready), so Star
 `Main._ready` (`src/game/main.gd`) runs named set-up phases (`_bind_scene_nodes` to `_finish_ready`; the middle ones are in `MainWorldSetup` and `MainHostSetup`) that fill the `GameServices`
 (`src/game/game_services.gd`) Main made with itself: they load the scenario (`ScenarioLoader.load`), build the player and pools, then
 add `PipelineWatch`, then its hosts and directors as its own children in this order: `StarSystemHost`, `JumpgateHost`, `InteractionHost`,
-`CargoBayHost`, `FarPropHost`, `LaunchDirector`, `StationTraffic`, `AutopilotAbort`, `DockingDirector`, `ShipDocks`,
+`CargoBayHost`, `FarPropHost`, `LaunchDirector`, `LaunchRackWing`, `StationTraffic`, `AutopilotAbort`, `DockingDirector`, `ShipDocks`,
 `StationCommands`, `StoppedShips`, `CapitalOrders`, `TourDirector`, the `MissionRunner` (when the scenario has a mission), `FlightReference`,
 `Letterbox`, `ShipSwapHost`, `PauseMenu`, then (from `MainWorldSetup.setup_perf`) `PerfProbe`, `BenchRunner`, `LookScene`, `StationScene`, the `EncounterDirector` (when the scenario has a pool file), `CommsMenuDirector`, `TargetMenuDirector`, `NavGoto`, `ShaderWarmup`.
 `MainWorldSetup.setup_perf` also attaches the tier and capital nodes under `World`. A host declares
