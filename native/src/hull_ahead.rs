@@ -3,7 +3,7 @@
 //! dock that asks whether something lies across its lane (`dock_kernels`). Engine-free (test_sim_core reads this file).
 use godot::builtin::Vector3;
 
-use crate::rows::{FLAG_RIGID, FLAG_TIER, Rows};
+use crate::rows::Rows;
 use crate::surface;
 use crate::v3::{add, div_s, dot, length, rotated, sub};
 
@@ -59,32 +59,24 @@ impl Turn {
     }
 }
 
-/// How fast row `j` moves in the World's own frame, whose rest moves at `rest` there: a body's row holds that speed already, any other's (a
-/// station's) its own motion against the rest. With no `rest` (the brains' copy of the rows) it is `Rows::moves_at`.
-pub fn moves_in_world(rows: &Rows, j: usize, rest: Vector3) -> Vector3 {
-    let m = rows.mover(j);
-    if rows.flags[m] & (FLAG_RIGID | FLAG_TIER) != 0 { rows.velocities[m] } else { add(rows.velocities[m], rest) }
-}
-
 /// A hull near enough to be met: its rows, its own and its pieces', and how it turns.
 pub struct Hull<'a> {
     pub rows: &'a Rows,
     pub row: usize,
     pub pieces: Vec<usize>,
-    pub velocity: Vector3,
     pub turn: Turn,
 }
 
 impl<'a> Hull<'a> {
-    /// The hull of row `j` with the pieces that ride on it. `rest`: `moves_in_world`.
-    pub fn whole(rows: &'a Rows, j: usize, turn: Turn, rest: Vector3) -> Hull<'a> {
+    /// The hull of row `j` with the pieces that ride on it.
+    pub fn whole(rows: &'a Rows, j: usize, turn: Turn) -> Hull<'a> {
         let carried = rows.carried.iter().filter(|e| e.1 as usize == j).map(|e| e.0 as usize);
-        Hull { rows, row: j, pieces: std::iter::once(j).chain(carried).collect(), velocity: moves_in_world(rows, j, rest), turn }
+        Hull { rows, row: j, pieces: std::iter::once(j).chain(carried).collect(), turn }
     }
 
-    /// The piece of a wreck in row `j`, whose speed there is against the World's `rest`.
-    pub fn piece(rows: &'a Rows, j: usize, rest: Vector3) -> Hull<'a> {
-        Hull { rows, row: j, pieces: vec![j], velocity: add(rows.velocities[j], rest), turn: Turn::steady(rows.angular[j]) }
+    /// The piece of a wreck in row `j`.
+    pub fn piece(rows: &'a Rows, j: usize) -> Hull<'a> {
+        Hull { rows, row: j, pieces: vec![j], turn: Turn::steady(rows.angular[j]) }
     }
 
     /// The least room between the way and the hull in the next `far_s` s, m, or `beat` once it is no more than that; and when the skin

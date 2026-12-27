@@ -7,7 +7,7 @@ use super::super::*;
 use crate::brain_behaviours::Ship;
 use crate::brain_behaviours::way_out::{Around, Body, WayOut, Wish};
 use crate::brain_maths::Capability;
-use crate::rows::{FLAG_RIGID, ROLE_SURFACE, Rows};
+use crate::rows::{ROLE_SURFACE, Rows};
 use crate::surface::from_packed;
 use crate::v3::rotated;
 
@@ -37,7 +37,6 @@ fn omega() -> Rows {
     rows.angular.push(Vector3::ZERO);
     rows.radii.push(1000.0);
     rows.roles.push(ROLE_SURFACE);
-    rows.flags.push(FLAG_RIGID);
     rows.surfaces = Some(Arc::new(HashMap::from([(1, Arc::new(from_packed(&volumes, 0.0)))])));
     rows
 }
@@ -109,7 +108,7 @@ fn home(row: &mut Row, mut craft: Craft, yaw: f32, seconds: f64) -> (Option<(f64
         let wish = Wish { velocity: wanted, all_out: false, alone: true, home: Some((1, own_s)) };
         let body = Body { now_s: t, position: craft.at, basis: craft.basis, velocity: craft.v };
         let own: &[i32] = if in_lane(row, xform_inv(&c.basis, craft.at)) { &[] } else { &[0] };
-        let dodge = out.steer(&Around::hulls(&rows, own, &[&wrecks], Vector3::ZERO), &body, &ship, &wish);
+        let dodge = out.steer(&Around::hulls(&rows, own, &[&wrecks]), &body, &ship, &wish);
         let wanted = dodge.unwrap_or(wanted);
         craft.steer(wanted, scale(col_c(&o.basis), -1.0), dodge.is_some(), own.is_empty());
         let local = xform_inv(&c.basis, craft.at);

@@ -637,7 +637,6 @@ impl Brain {
                 craft: &scratch.contacts,
                 others: &[inputs.wrecks, inputs.gates],
                 exempt_id: self.avoid_exempt_id,
-                rest: Vector3::ZERO,
             };
             let body = way_out::Body { now_s: p.now_s, position: p.position, basis: p.basis, velocity: p.velocity };
             if let Some(out_v) = self.way_out.steer(&around, &body, &self.ship, &wish) {
