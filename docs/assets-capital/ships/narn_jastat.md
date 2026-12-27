@@ -23,7 +23,7 @@ Distances are out from the hub's axis, m. The blade ahead is drawn once and plac
 | Links and cages | 409, between the blades | turned on the model's outline; bars in place of the plain tube round the cage |
 | Hub: crown, core, ring, mast, aerial, fins, spokes | 0 to 330 | turned on the model's outlines (`narn_jastat_data/profiles.json`) |
 | Docking ports, five | 189, on the ring between the blades | ours, where the model has plain blocks |
-| Gun mounts, ten | 746, on the deck between the tubes, over and under | a model of its own after the model's: 1 188 triangles; the hull holds the rings they stand on (`seat_gun_*`) |
+| Gun mounts, ten | 746, on the deck between the tubes, over and under | a model of its own after the model's: 1 496 triangles; the hull holds the rings they stand on (`seat_gun_*`) |
 
 - **Left out of the model:** loose sheets inside the blades, needle-thin masts and barrels (drawn again, thicker).
 - **The openings are open:** shots and ships pass between the blades and through the ring; collision shapes leave them free.
@@ -47,3 +47,18 @@ core (the reactor), the ring, and a blade each with the link to the next one.
 
 `assets/ships/narn_jastat.tres`, catalog id the same, role `station`: a moored hull (`docs/architecture/capital-ships/moored-stations.md`).
 `capital spawn narn_jastat 6000` puts one into free flight. It is not in the list of ships to fly.
+
+| | Jastat |
+|---|---|
+| Hull points | 70 000 |
+| Gun mounts, ten | one over and one under each blade; each a twin cannon and a heavy laser |
+| Twin particle cannon | 4 km; all round, from 6 degrees below the level to straight up; at rest straight up |
+| Heavy laser | 8 km, 1.8 times the weapon's own damage; its red lens stands on a neck over the mount's dome, 20 m off the seat, to see over the tubes |
+| Berths, five | before each docking port, 200 m long, 80 m wide and high; no shot of its own crosses one |
+| Fighters, jump, engines | none |
+
+- **Why lasers too:** a Vorchan's plasma reaches 7 km and its captain stays at 5 to 6. With the cannons alone the station never hit back.
+- **Its lasers wait** pointing out past their blade and 40 degrees up. They swing at 3 degrees a second, so the first shot comes 10 to 20 s after the alarm.
+- **Where it is weak:** in the blades' own plane. The tubes and the other blades hide it there from all but two to four lasers, and those stand on the
+  blades nearest the enemy, which fall first. From 6 degrees over or under it, five bear.
+- **Balance:** row `S2` of `tests/balance/fights.json`, alone against three Vorchans.

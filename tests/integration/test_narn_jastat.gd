@@ -2,12 +2,20 @@ extends GutTest
 ## The Narn Jastat station (2 000 m, five blades round an open ring) in the real main scene, on its generated asset: the console puts it
 ## into play as a station that stays where it is; shots stop on its blades and its hub and pass through the ring's openings and between
 ## the blades; a pilot whose way leads through a blade flies round it, and one whose way leads between two of them flies on; far off it
-## is drawn as its far mesh.
+## is drawn as its far mesh. Its ten mounts, each a twin cannon and a heavy laser, never fire first and answer an attacker on every side,
+## and no shot of theirs touches its own hull or a ship docked at one of its ports.
 
 const JASTAT: StringName = &"narn_jastat"
 const TURN: float = TAU / 5.0  # from one blade to the next, round to port
 const AHEAD_M: float = 20000.0
 const SPEED_UP: float = 4.0
+const CANNON: String = "narn_twin_particle"
+const LASER: String = "narn_heavy_laser"
+const TARGET: StringName = &"ea_omega"  # big enough to outlast the whole round
+## Where an attacker stands, in the station's frame, m: off a blade's end and level with it, over the hub, under it, and off the gap
+## between two blades, above and below.
+const ROUND: Dictionary = {"off a blade's end": Vector3(0.0, 30.0, -3200.0), "over the hub": Vector3(200.0, 2600.0, 300.0), "under the hub": Vector3(-200.0, -2600.0, -300.0),
+		"over a gap": Vector3(-1300.0, 900.0, -1800.0), "under a gap": Vector3(1300.0, -900.0, -1800.0)}
 
 var main: Main
 var _rate: int = 60
@@ -91,6 +99,21 @@ func _fly(seconds: float, done: Callable = Callable()) -> void:
 		if done.is_valid() and bool(done.call()):
 			break
 	_normal_speed()
+
+
+## A raider ship at `at` in the station's frame that holds still and fires at nothing.
+func _visitor(post: CapitalShip, at: Vector3, type: StringName = TARGET) -> CapitalShip:
+	var cap: CapitalShip = CapitalShip.create(type, Factions.RAIDERS, "Visitor", main.world.rest_velocity())
+	main.world.spawn(cap, main.world.to_universe(post.to_global(at)))
+	cap.set_course(-cap.global_basis.z, main.world.rest_velocity())
+	CapitalBeams.of(main.world).hold(cap, true)
+	CapitalGuns.of(main.world).hold(cap, true)
+	CapitalGuns.of(main.world).hold_interceptors(cap, true)
+	return cap
+
+
+func _note_attack(post: CapitalShip, by: CapitalShip) -> void:
+	SimCore.current().core.note_attackers(PackedInt64Array([post.get_instance_id()]), PackedInt64Array([by.get_instance_id()]), SimClock.now())
 
 
 func test_the_console_puts_it_into_play_where_it_stays() -> void:
@@ -197,3 +220,45 @@ func test_far_off_its_hull_gives_way_to_the_far_mesh() -> void:
 	assert_not_null(far)
 	if far != null:
 		assert_lt(far.mesh.get_faces().size() / 3, near_faces / 10, "a fraction of the hull's triangles")
+
+
+func test_its_ten_mounts_answer_on_every_side_and_never_meet_its_own_hull() -> void:
+	var post: CapitalShip = await _station()
+	if post == null:
+		return
+	var mounts: Array[Dictionary] = CapitalGunMounts.of_hardpoints(post.hardpoints(), JASTAT)
+	var lasers: Array[Dictionary] = BeamMounts.of_hardpoints(post.hardpoints(), JASTAT)
+	assert_eq([mounts.size(), lasers.size()], [10, 10])
+	assert_true(mounts.all(func(m: Dictionary) -> bool: return m["weapon"] == CANNON), "a twin cannon each")
+	assert_true(lasers.all(func(m: Dictionary) -> bool: return m["weapon"] == LASER), "and a heavy laser over it")
+	assert_eq(post.mooring.berths.size(), 5 * 12, "a berth a docking port")
+	var visitor: CapitalShip = _visitor(post, ROUND.values()[0])
+	await _fly(4.0)
+	assert_eq(visitor.damage.hull_fraction(), 1.0, "it never fires first")
+	for where: String in ROUND:
+		visitor.global_position = post.to_global(ROUND[where])
+		visitor.reset_physics_interpolation()
+		await _fly(2.0)
+		var before: float = visitor.damage.hull_fraction()
+		_note_attack(post, visitor)
+		await _fly(20.0, func() -> bool: return visitor.damage.hull_fraction() < before - 0.005)
+		assert_lt(visitor.damage.hull_fraction(), before - 0.005, where)
+	assert_eq(post.damage.hull_fraction(), 1.0, "its own hull is untouched")
+
+
+func test_a_ship_docked_at_a_port_is_never_hit() -> void:
+	var post: CapitalShip = await _station()
+	if post == null:
+		return
+	var docked: CapitalShip = _visitor(post, _at(0.5, 290.0), &"vorlon_destroyer")
+	docked.global_basis = post.global_basis.rotated(post.global_basis.y, 0.5 * TURN)
+	var hits: Array[int] = [0]
+	docked.damageable.hit_taken.connect(func(_info: HitInfo) -> void: hits[0] += 1)
+	var over: CapitalShip = _visitor(post, _at(0.5, 290.0, 2200.0))
+	await wait_physics_frames(3)
+	_note_attack(post, docked)
+	_note_attack(post, over)
+	await _fly(20.0)
+	assert_eq(post.mooring.free_sides(), PackedStringArray([String(Factions.RAIDERS)]), "its guns are free")
+	assert_lt(over.damage.hull_fraction(), 1.0, "and fire")
+	assert_eq(hits[0], 0, "but not into the berth, though an enemy lies there")

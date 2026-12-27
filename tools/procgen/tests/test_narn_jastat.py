@@ -19,6 +19,7 @@ from tools.procgen.core.budgets import low_set_mb, over_budget, texture_mb
 from tools.procgen.core.context import BuildContext
 from tools.procgen.core.geometry import Material, Mesh
 from tools.procgen.parts import narn_jastat_blade as blade
+from tools.procgen.parts import narn_jastat_guns as guns
 from tools.procgen.parts import narn_jastat_hull as hull
 from tools.procgen.parts import narn_jastat_light as light
 from tools.procgen.parts import narn_jastat_marks as marks
@@ -85,6 +86,24 @@ class JastatBuildTests(unittest.TestCase):
             red = [p for p in mine if p["colour"][0] > 3.0 * p["colour"][2]]
             self.assertGreaterEqual(len(red), 4, f"red ones on blade {k}")
             self.assertGreaterEqual(len(mine) - len(red), 4, f"white ones on blade {k}")
+
+    def test_ten_mounts_on_the_models_own_places(self) -> None:
+        mounts = [w for w in self.hp["weapons"] if w["kind"] == "turret"]
+        lasers = {w["name"]: w for w in self.hp["weapons"] if w["kind"] == "beam"}
+        self.assertEqual((len(mounts), len(lasers), len(self.hp["weapons"]), len(self.hp["seats"])), (10, 10, 20, 10))
+        for w in mounts:  # the laser's lens stands on the crown of its mount's dome
+            lens = lasers[w["name"].replace("gun_", "laser_")]
+            np.testing.assert_allclose(np.subtract(lens["position"], w["position"]), guns.LENS_M * np.array(w["up"]), atol=1e-3)
+            self.assertEqual(lens["weapon"], guns.LASER)
+            self.assertAlmostEqual(float(np.dot(lens["forward"], w["forward"])), np.cos(np.radians(guns.WATCH_DEG)), places=4)
+            self.assertAlmostEqual(float(np.dot(lens["forward"], w["up"])), np.sin(np.radians(guns.WATCH_DEG)), places=4)
+        self.assertEqual({(w["weapon"], w["barrels"], w["rig"]) for w in mounts}, {(guns.CANNON, 2, guns.TURRET_ID)})
+        self.assertEqual(hull_gates.mounts_off_seats(self.hp), [])
+        self.assertEqual(hull_gates.doubled_seats(self.hp), [])
+        for k in range(source.BLADES):
+            heights = sorted(float(p[1]) for w in mounts if (p := np.array(w["position"]) @ source.turn(k))[2] < -700.0)
+            self.assertEqual(len(heights), 2, f"one over and one under blade {k}")
+            self.assertAlmostEqual(heights[0], -heights[1], places=2)
 
     def test_inside_the_capital_budget_with_a_far_mesh_that_holds(self) -> None:
         budget = self.manifest["budget"]
