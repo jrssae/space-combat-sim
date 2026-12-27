@@ -2,6 +2,9 @@ class_name JsonFile
 extends RefCounted
 ## The one reader of the JSON files and of the vectors in them. What the values mean, and which are wrong, is their reader's to say.
 
+# The files `entry` has read, by path.
+static var _tables: Dictionary[String, Dictionary] = {}
+
 
 ## What the file at `path`, which must be there, holds; null, with the engine's error, when it is missing or no JSON.
 static func read(path: String) -> Variant:
@@ -18,6 +21,14 @@ static func read_if_any(path: String) -> Variant:
 static func object_if_any(path: String) -> Dictionary:
 	var data: Variant = read_if_any(path)
 	return data if data is Dictionary else {}
+
+
+## Entry `key` of the table in the file at `path` (an object of objects, read once), as a copy; {} when there is none.
+static func entry(path: String, key: String) -> Dictionary:
+	if not _tables.has(path):
+		_tables[path] = object_if_any(path)
+	var found: Variant = _tables[path].get(key)
+	return (found as Dictionary).duplicate() if found is Dictionary else {}
 
 
 ## `text` as `{data, error}`: the error, "" for none, names `source` and the line.

@@ -12,19 +12,10 @@ const DATA_PATH: String = "res://data/ships/wing_folds.json"
 ## The chunks that are wings.
 const WINGS: PackedStringArray = ["wing_l", "wing_r"]
 
-static var _data: Dictionary = {}
-static var _loaded: bool = false
-
 
 ## The fold of craft `asset` (`{fold_deg, fold_s, station_bay, fight_s, parts}`), empty when it does not fold.
 static func of_asset(asset: String) -> Dictionary:
-	if not _loaded:
-		_loaded = true
-		var text: String = FileAccess.get_file_as_string(DATA_PATH)
-		var parsed: Variant = JSON.parse_string(text) if not text.is_empty() else null
-		_data = parsed if parsed is Dictionary else {}
-	var found: Variant = _data.get(asset)
-	return (found as Dictionary).duplicate() if found is Dictionary else {}
+	return JsonFile.entry(DATA_PATH, asset)
 
 
 ## Whether craft `asset` flies into the station's docking bay with its wings folded (`station_bay`): it does not fit it spread.

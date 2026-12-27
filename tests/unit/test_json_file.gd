@@ -51,6 +51,18 @@ func test_a_file_without_an_object_is_an_empty_one() -> void:
 	assert_eq(JsonFile.read_if_any(PATH), [1.0, 2.0])
 
 
+func test_an_entry_of_a_table_is_a_copy_of_its_own() -> void:
+	_write('{"one": {"share": 0.5}, "two": 3}')
+	var got: Dictionary = JsonFile.entry(PATH, "one")
+	assert_eq(got, {"share": 0.5})
+	got["share"] = 1.0
+	assert_eq(JsonFile.entry(PATH, "one"), {"share": 0.5})
+	for none: String in ["two", "three"]:
+		assert_eq(JsonFile.entry(PATH, none), {}, none)
+	assert_eq(JsonFile.entry(MISSING, "one"), {})
+	JsonFile._tables.erase(PATH)
+
+
 func test_only_three_numbers_or_a_vector_are_a_vector() -> void:
 	var at := Vector3(1.0, 2.0, 3.5)
 	for good: Variant in [[1, 2, 3.5], at]:

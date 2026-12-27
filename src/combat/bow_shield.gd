@@ -14,9 +14,6 @@ const DATA_PATH: String = "res://data/ships/bow_shields.json"
 ## What it stops: guns.
 const STOPPED: Array[StringName] = [HitInfo.CAUSE_BOLT, HitInfo.CAUSE_BEAM]
 
-static var _data: Dictionary = {}
-static var _loaded: bool = false
-
 ## The share of a shot's damage it stops, 0..1.
 var share: float = 0.0
 var half_angle_deg: float = 0.0
@@ -34,13 +31,7 @@ var _told: bool = false  # the batches know that it stands
 
 ## The shield of craft `asset` (`{share, half_angle_deg, hold_s}`), empty for one that has none.
 static func of_asset(asset: String) -> Dictionary:
-	if not _loaded:
-		_loaded = true
-		var text: String = FileAccess.get_file_as_string(DATA_PATH)
-		var parsed: Variant = JSON.parse_string(text) if not text.is_empty() else null
-		_data = parsed if parsed is Dictionary else {}
-	var found: Variant = _data.get(asset)
-	return (found as Dictionary).duplicate() if found is Dictionary else {}
+	return JsonFile.entry(DATA_PATH, asset)
 
 
 ## Gives `hull` its craft's shield, raised by `cannon`'s shots; null for a craft with none.
