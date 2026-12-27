@@ -914,6 +914,7 @@
   },
   {
    "by": "capital",
+   "after": "warning",
    "text": "{you}, {ship}. You were warned. Opening fire."
   },
   {
@@ -1046,6 +1047,7 @@
   },
   {
    "by": "control",
+   "after": "warning",
    "text": "{you}, Babylon Control. You were warned about {ship}."
   },
   {

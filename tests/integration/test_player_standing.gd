@@ -298,6 +298,15 @@ func test_a_warning_gives_way_to_what_overtakes_it_and_others_keep_the_radio() -
 	_hit(narn.damageable, 0.01, narn.targetable)
 	assert_eq(standing.queue.current.id, &"station_call", "Control finishes")
 	assert_eq(standing.queue.waiting_with(PlayerStanding.CALL_PREFIX), 1, "the warning is overtaken")
+	assert_eq(standing.calls._warned, {} as Dictionary[String, bool], "so nobody may say that he was warned")
+
+
+func test_a_warning_he_heard_may_be_spoken_of() -> void:
+	var narn: CapitalShip = await _capital(NARN_SHIP, 1500.0)
+	_hit(narn.damageable, 0.01, narn.targetable)
+	assert_true(standing.calls._warned.has("narn"), standing.last_line)
+	standing.clear()
+	assert_false(standing.calls._warned.has("narn"))
 	assert_eq(standing.queue._waiting[0].line.id, &"standing_hostile")
 
 

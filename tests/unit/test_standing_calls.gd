@@ -59,6 +59,43 @@ func test_a_sentence_begins_with_a_large_letter() -> void:
 	assert_eq(StandingCalls.filled("{ship} is hit! {ship} calls.", fill), "The Agamemnon is hit! The Agamemnon calls.")
 
 
+# Whether `craft` of `people` ever says that he was warned as `ship` turns on him.
+func _says_he_was_warned(craft: String, people: String, ship: String) -> bool:
+	var found: bool = false
+	for i: int in 60:
+		found = found or calls.next("hostile", craft, people, {"you": "Starfury", "ship": ship}, 7).contains("were warned")
+	return found
+
+
+func _warn(case: String, craft: String, people: String, ship: String, heard: bool = true) -> void:
+	var line := DialogBook.Line.new(&"", &"", calls.next(case, craft, people, {"you": "Starfury", "ship": ship}, 7))
+	if heard:
+		calls.on_line(1, line)
+
+
+func test_only_who_warned_him_says_that_he_was_warned() -> void:
+	_warn("watch_fire", "capital", "narn", "T'Loth")
+	_warn("attack_warning", "capital", "narn", "T'Loth", false)
+	assert_false(_says_he_was_warned("capital", "narn", "T'Loth"), "that warning was overtaken before it was said")
+	assert_false(_says_he_was_warned("control", "", "the T'Loth"))
+	_warn("attack_warning", "capital", "narn", "T'Loth")
+	assert_true(_says_he_was_warned("capital", "narn", "T'Loth"))
+	assert_true(_says_he_was_warned("capital", "narn", "Ka'Tan"), "its side warned him")
+	assert_false(_says_he_was_warned("capital", "centauri", "Valerius"))
+	assert_true(_says_he_was_warned("control", "", "the T'Loth"))
+	assert_false(_says_he_was_warned("control", "", "Babylon 5"), "of that ship nobody spoke")
+	_warn("last_chance", "control", "", "Babylon 5")
+	assert_true(_says_he_was_warned("control", "", "Babylon 5"))
+	calls.forget()
+	assert_false(_says_he_was_warned("capital", "narn", "T'Loth"), "a new flight")
+
+
+func test_ships_of_no_side_warn_for_themselves_alone() -> void:
+	_warn("attack_warning", "capital", "neutral", "Pulsar")
+	assert_true(_says_he_was_warned("capital", "neutral", "Pulsar"))
+	assert_false(_says_he_was_warned("capital", "neutral", "Sunburst"))
+
+
 func test_no_line_comes_twice_running() -> void:
 	for case: String in calls.cases():
 		var last: String = ""

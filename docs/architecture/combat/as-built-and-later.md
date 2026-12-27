@@ -58,7 +58,8 @@ hostile. It is one node per flight (`GameServices.standing`), on in free flight,
   know came from a turret that fires by itself and does not count; rams never do.
 - **What follows:** the ship's side and its friends by the table in force turn. With the Earth Alliance among them he is a renegade: his wing says so
   and leaves, Earth capitals take no orders, Babylon 5's grid and fighters attack and its docks are closed to him, and he starts again out of its reach.
-- **Fights that are not his** are `StandingFights`' (pure): once a fight, one call from each side. The lines are `data/standing_calls.json`.
+- **Fights that are not his** are `StandingFights`' (pure): once a fight, one call from each side. The lines are `data/standing_calls.json`. One that says
+  he was warned (`"after": "warning"`) only comes once he has heard a warning of that side, or about that ship.
 - **Fights of his kin**, the people of the ship he flies: they tell him to join in or get clear, against enemies he shares too, Babylon 5 among them
   for Earth. His first hit on the selected enemy makes him their `ally` (`FactionTable.befriend`: friendly to `player_side`) while the fight goes on, and
   that enemy hostile with no warning. Orders, docks and jumps go by his own people (`Factions.people`). Raiders chase him off; Vorlons, Shadows

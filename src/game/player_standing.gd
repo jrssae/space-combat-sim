@@ -180,6 +180,7 @@ func turn(faction: StringName, by: Targetable = null) -> String:
 ## Everybody stands to him as at the start of the flight.
 func clear() -> void:
 	rule.forget()
+	calls.forget()
 	fights.forget()
 	maydays.forget()
 	_done_with.clear()
@@ -583,8 +584,12 @@ func _put(case: String, speaker: StringName, craft: String, people: String, ship
 	if text.is_empty():
 		return false
 	given += 1
+	var in_mission: bool = services.mission != null and services.mission.api != null
+	var radio: DialogQueue = services.mission.api.dialog if in_mission else queue
+	if not radio.started.is_connected(calls.on_line):
+		radio.started.connect(calls.on_line)
 	_say(StringName(CALL_PREFIX + case), speaker, text)
-	if urgent and not (services.mission != null and services.mission.api != null):
+	if urgent and not in_mission:
 		queue.hurry(CALL_PREFIX)
 	return true
 

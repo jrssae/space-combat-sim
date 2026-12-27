@@ -3,6 +3,7 @@ extends RefCounted
 ## The radio lines about the player's standing (`data/standing_calls.json`): by case, each spoken `by` anyone, a kind of craft, a
 ## people or Babylon 5's control. A speaker draws from everything that fits it; the last few lines of a case never come again at once.
 ## A civilian ship is rude or frightened (`mood_of`): it draws from the lines of its `mood` and from those that have none.
+## A line that says he was warned (`"after": "warning"`) is only said once he has heard a warning of that side, or about that ship.
 
 const PATH: String = "res://data/standing_calls.json"
 const ANYONE: String = "any"
@@ -11,10 +12,14 @@ const WINGMAN: String = "wingman"
 const MOODS: Array[String] = ["rude", "frightened"]
 ## A case's lines that must pass before one is said again, where the speaker has more than that.
 const REST: int = 4
+## The cases that warn him.
+const WARNINGS: Array[String] = ["attack_warning", "last_chance"]
 
 var _cases: Dictionary = {}
 var _last: Dictionary[String, PackedStringArray] = {}
 var _said: int = 0
+var _warnings: Dictionary[String, PackedStringArray] = {}  # a warning drawn, by its text -> the side and the ship it speaks for
+var _warned: Dictionary[String, bool] = {}  # sides and ships whose warning he heard
 
 
 func _init(path: String = PATH) -> void:
@@ -35,10 +40,11 @@ static func mood_of(ship_name: String, seed_value: int) -> String:
 
 
 ## The lines a `craft` ("capital", "fighter", "civilian", "wingman", "control") of `people` has for `case`; control's are its own alone.
-func pool(case: String, craft: String, people: String = "", mood: String = "") -> PackedStringArray:
+## `warned`: he has heard them warn him.
+func pool(case: String, craft: String, people: String = "", mood: String = "", warned: bool = false) -> PackedStringArray:
 	var out := PackedStringArray()
 	for entry: Dictionary in _cases.get(case, []):
-		if entry.has("mood") and str(entry["mood"]) != mood:
+		if (entry.has("mood") and str(entry["mood"]) != mood) or (entry.has("after") and not warned):
 			continue
 		var by: String = str(entry["by"])
 		if by == craft or (craft != CONTROL and craft != WINGMAN and (by == ANYONE or by == people)):
@@ -53,7 +59,11 @@ func has_voice(people: String, case: String = "hostile") -> bool:
 
 ## The next line, filled with `fill`'s words; "" when nobody has one. `seed_value` makes the choice.
 func next(case: String, craft: String, people: String, fill: Dictionary, seed_value: int, mood: String = "") -> String:
-	var lines: PackedStringArray = pool(case, craft, people, mood)
+	var speaks_for := PackedStringArray([str(fill.get("ship", "")).trim_prefix("the ")])
+	if not people.is_empty() and people != String(Factions.NEUTRAL):  # ships of no side do not speak for each other
+		speaks_for.append(people)
+	var warned: bool = Array(speaks_for).any(func(who: String) -> bool: return _warned.has(who))
+	var lines: PackedStringArray = pool(case, craft, people, mood, warned)
 	if lines.is_empty():
 		return ""
 	_said += 1
@@ -64,7 +74,23 @@ func next(case: String, craft: String, people: String, fill: Dictionary, seed_va
 		at = (at + 1) % lines.size()
 	rested.append(lines[at])
 	_last[case] = rested
-	return filled(lines[at], fill)
+	var text: String = filled(lines[at], fill)
+	if WARNINGS.has(case):
+		_warnings[text] = speaks_for
+	return text
+
+
+## The radio says `line` now (`DialogQueue.started`): a warning counts from here on. One overtaken while it waited never does.
+func on_line(_ticket: int, line: DialogBook.Line) -> void:
+	for who: String in _warnings.get(line.text, PackedStringArray()):
+		_warned[who] = true
+	_warnings.erase(line.text)
+
+
+## Nobody has warned him yet.
+func forget() -> void:
+	_warnings.clear()
+	_warned.clear()
 
 
 ## `line` with `fill`'s words in it, the "the" before a ship's name written large where a sentence begins.
