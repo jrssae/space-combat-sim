@@ -52,7 +52,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `shadow_fighter` | shadows | fighter | 40.0 x 23.1 x 10.2 | 400 | fixed `shadow_fighter_ball` | no | no |
 | `centauri_vorchan` | centauri | capital (cruiser) | 303.9 x 392.4 x 253.6 | 9000 | none | no | no |
 | `centauri_vorchan_ii` | centauri | capital (cruiser) | 607.9 x 784.7 x 507.2 | 16200 | none | yes | no |
-| `centauri_blockade_platform` | centauri | platform (platform) | 96.3 x 80.4 x 102.5 | 1700 | none | no | no |
+| `centauri_blockade_platform` | centauri | platform (platform) | 96.3 x 80.4 x 102.5 | 2100 | none | no | no |
 | `centauri_primus` | centauri | capital (destroyer) | 1670.0 x 935.1 x 299.3 | 44000 | none | yes | no |
 | `centauri_primus_driver` | centauri | capital (destroyer) | 1670.0 x 935.1 x 299.3 | 45000 | none | yes | no |
 | `minbari_sharlin` | minbari | capital (destroyer) | 1600.0 x 557.4 x 1952.1 | 90000 | none | yes | no |

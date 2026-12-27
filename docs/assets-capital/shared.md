@@ -637,6 +637,7 @@ A score counts the ship without its fighters; a Starfury against a capital ship 
 | Nova | 80 | Narn transport, Bokmai | 0.4 *, 0.3 |
 | Avioki | 70 | Skylark, Brezebel | 0.3 * |
 | Vorchan, Xill, Warbird | 65 | unarmed ships | 0 |
+| Centauri blockade platform (one) | 16 | | |
 
 **From scores to a bar.** Add up each side's scores. At 1.5 times the other's or more a side wins 4 or 5 of 5 fights, from 1.15 times
 3 or more, and closer than that 1 to 4. Among fighters, by their own scores over 10 fights: 9 or more, 5 to 9, and 3 to 7.

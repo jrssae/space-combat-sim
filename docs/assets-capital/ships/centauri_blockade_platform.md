@@ -32,14 +32,16 @@ broad, dim highlight on the cap and none on the body.
 
 | | |
 |---|---|
-| Hull points | 1,700 |
-| Guns | four pulse cannons, all together every 0.45 s, 5 a bolt (44 a second), 1,800 m/s, 3,000 m, capitals first |
+| Hull points | 2,100 |
+| Guns | four pulse cannons, all together every 0.45 s, 5 a bolt (44 a second), 1,800 m/s, 5,000 m, capitals first |
 | Ring and pods | 40 degrees a second round, and as fast up and down |
 | The hull | turns at up to 8 degrees a second, 4 a second faster each second, to keep a target near the middle of the pods' tilt |
 | Its place | it keeps a post ([platforms](../../architecture/capital-ships/platforms.md), §22.36); 2.5 m/s2 to every side |
 | Drive | gravitic, no nozzles and no glow |
 | Crew | none: no voice and no escape pods |
 
-- **Balance:** four of them fight one Vorchan about evenly when it is within their reach: `P1` of `tests/balance/fights.json`; `P1f` starts it out of their reach.
+- **Balance:** a platform counts 16 points ([scores](../shared.md#scores)). Four, against a ship without its fighters that starts 8,000 m off and flies as its captain
+  likes: 3 of 5 against an Avioki (`P1` of `tests/balance/fights.json`), 5 of 5 against a Sunhawk (`P2`), 0 of 5 against a G'Quan (`P3`); six win 3 of 5
+  against a G'Quan (`P3b`). A ship whose captain stays beyond 5 km, such as a Vorchan (its accelerators reach 7 km), is never hit.
 - **In play:** `platform lay centauri_blockade_platform` in the console, a scenario's `platforms[]`, and the scenario `centauri_blockade`.
 - **Tests:** `tools/procgen/tests/test_centauri_blockade_platform.py`, `tests/integration/test_centauri_blockade_platform.gd`, `tests/unit/test_platform_mesh.gd`.

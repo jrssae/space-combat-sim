@@ -14,6 +14,7 @@ data/capitals/loadouts.json            a hull's `post`
 
 An armed platform is a hull of the capital framework, built, painted, hit, lit and broken up as any `CapitalShip`, that keeps a place in space.
 The first is the Centauri blockade platform (`centauri_blockade_platform`, [its page](../../assets-capital/ships/centauri_blockade_platform.md)).
+Its guns reach 5 km, near the player and in the far, coarse simulation alike.
 A station tied to the World's anchor is something else: [§22.35](moored-stations.md).
 
 - **The post.** With `"post": true` in its loadout entry, `CapitalAssembly` gives the hull a `CapitalPost`. The place where it enters play is

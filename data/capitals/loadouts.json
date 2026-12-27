@@ -318,7 +318,7 @@
    "cycle_s": 0.45,
    "barrels": 4,
    "speed_mps": 1800,
-   "range_m": 3000
+   "range_m": 5000
   },
   "centauri_missile": {
    "kind": "missile",
@@ -941,7 +941,7 @@
   "centauri_blockade_platform": {
    "task": "T304",
    "class": "cruiser",
-   "hull": 1700,
+   "hull": 2100,
    "jump": "none",
    "post": true,
    "weapons": {

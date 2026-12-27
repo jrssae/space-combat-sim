@@ -100,12 +100,12 @@ func test_it_spawns_on_its_post_with_four_cannons_on_one_ring() -> void:
 	assert_not_null(platform.post)
 	assert_null(platform.mooring)
 	assert_eq([platform.faction, platform.capital_class], [&"centauri", &"platform"])
-	assert_eq(platform.spec.hull_max, 1700.0)
+	assert_eq(platform.spec.hull_max, 2100.0)
 	assert_eq(platform.damage.sections.size(), 3)
 	var mounts: Array[Dictionary] = CapitalGunMounts.of_hardpoints(platform.hardpoints(), PLATFORM)
 	assert_eq(mounts.size(), 1)
 	var spec: WeaponSpec = mounts[0]["spec"]
-	assert_eq([str(mounts[0]["weapon"]), spec.barrels, spec.turret_range_m], [PULSE, 4, 3000.0])
+	assert_eq([str(mounts[0]["weapon"]), spec.barrels, spec.turret_range_m], [PULSE, 4, 5000.0])
 	assert_almost_eq(spec.damage * spec.barrels / spec.shot_interval_s, 44.4, 0.1, "damage a second")
 	assert_false(FreeFlightShips.has(PLATFORM), "nobody flies it")
 	assert_almost_eq(platform.post.off_m(), 0.0, 0.01)
@@ -146,6 +146,26 @@ func test_it_reaches_a_capital_on_every_side_and_never_touches_itself() -> void:
 		assert_lt(visitor.damage.hull_fraction(), before - 0.005, "at %s" % way)
 	assert_eq(platform.damage.hull_fraction(), 1.0, "its own hull is untouched")
 	assert_lt(platform.post.off_m(), 1.0, "and it stayed where it was")
+
+
+func test_it_hits_a_capital_at_its_full_reach_near_and_far() -> void:
+	var guns: CapitalGuns = CapitalGuns.of(main.world)
+	for far: bool in [false, true]:
+		var platform: CapitalShip = _platform()
+		if platform == null:
+			return
+		platform.tier_exempt = not far
+		await wait_physics_frames(3)
+		var visitor: CapitalShip = _visitor(platform, Vector3(0.0, 0.0, -4900.0))
+		visitor.tier_exempt = not far
+		var bolts: int = guns.readouts()[0]
+		var rolled: int = guns.far_readouts()[1]
+		await _fly(30.0, func() -> bool: return visitor.damage.hull_fraction() < 0.99)
+		assert_lt(visitor.damage.hull_fraction(), 0.99, "hit at 4.9 km, far %s" % far)
+		assert_gt(guns.far_readouts()[1] - rolled if far else guns.readouts()[0] - bolts, 0, "by the %s guns" % ("far" if far else "near"))
+		platform.queue_free()
+		visitor.queue_free()
+		await wait_physics_frames(3)
 
 
 func test_a_fighter_is_hit_and_a_capital_comes_first() -> void:
@@ -199,3 +219,5 @@ func test_the_sandbox_has_its_platforms() -> void:
 	assert_true(read["ok"], str(read.get("error", "")))
 	assert_eq((read["platforms"] as Array).size(), 1)
 	assert_eq((read["capitals"] as Array).size(), 1)
+	var comer: Dictionary = (read["capitals"] as Array)[0]
+	assert_eq([comer["type"], comer["helm"], comer["hangar"]], [&"narn_gquan", ScenarioLoader.HELM_FREE, false], "it flies and fights, without fighters")

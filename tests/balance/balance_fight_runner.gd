@@ -35,6 +35,7 @@ var caps: Array[Dictionary] = []  # each warship: {ship, side, type, title, ...w
 var small: Dictionary = {}  # "a" / "b" -> {at_start, lost, civilians_lost}
 var marks: Dictionary = {}
 var track: Array = []
+var reach: Array = []  # a fight with platforms, one entry a second: [its foe from their middle, m, how many reach it]
 # The captains' numbers as the game reads them, and the share of its guns' reach a captain keeps in them.
 var _brain: Dictionary = CapitalData.table("capital_brain")
 var _share: float = _brain["engage_share"]
@@ -89,6 +90,7 @@ func _fly(seed_value: int) -> void:
 	ContactScan.invalidate()
 	caps = []
 	track = []
+	reach = []
 	marks = {}
 	small = {"a": {"at_start": 0, "lost": 0, "civilians_lost": 0}, "b": {"at_start": 0, "lost": 0, "civilians_lost": 0}}
 	main = (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
@@ -120,12 +122,16 @@ func _fly(seed_value: int) -> void:
 	for i: int in 2:
 		small[SIDES[i]]["at_start"] = _fighters(i).size()
 	var next_track: float = 0.0
+	var next_reach: float = 0.0
 	while _now() < limit and not _is_over():
 		if _now() >= next_track:
 			next_track += TRACK_S
 			track.append(_sample())
 			if opts["debug"] == "1":
 				_debug()
+		if _now() >= next_reach and not _platforms().is_empty():
+			next_reach += 1.0
+			_sample_reach()
 		await get_tree().physics_frame
 	_store(seed_value, _result(seed_value, limit), wall)
 	await _close()
@@ -482,6 +488,33 @@ func _sample() -> Array:
 	return out
 
 
+# Where the enemy of a group of platforms is, and how many of them have its near side within their guns' reach.
+func _sample_reach() -> void:
+	var own: Array[Dictionary] = caps.filter(func(d: Dictionary) -> bool: return d["side"] == 0 and String(d["how"]).is_empty() and is_instance_valid(d["ship"]))
+	var foes: Array[Dictionary] = caps.filter(func(d: Dictionary) -> bool: return d["side"] == 1 and String(d["how"]).is_empty() and is_instance_valid(d["ship"]))
+	if own.is_empty() or foes.is_empty():
+		return
+	var foe: CapitalShip = foes[0]["ship"]
+	var gun: String = CapitalData.hull_entry(String(own[0]["type"]))["weapons"].keys()[0]
+	var limit: float = (load("res://assets/weapons/%s.tres" % gun) as WeaponSpec).turret_range_m + foe.half_extents().length()
+	var middle: Vector3 = Vector3.ZERO
+	var within: int = 0
+	for d: Dictionary in own:
+		var at: Vector3 = (d["ship"] as CapitalShip).global_position
+		middle += at / own.size()
+		within += 1 if at.distance_to(foe.global_position) <= limit else 0
+	reach.append([roundi(middle.distance_to(foe.global_position)), within])
+
+
+# The seconds flown with the enemy of a group of platforms in play: with any platform reaching it, how many did then, and where it kept.
+func _reach_line() -> Dictionary:
+	var within: Array = reach.filter(func(r: Array) -> bool: return r[1] > 0)
+	var far: Array = reach.map(func(r: Array) -> int: return r[0])
+	far.sort()
+	return {"s": reach.size(), "within_s": within.size(), "platforms": snappedf(within.reduce(func(sum: float, r: Array) -> float: return sum + r[1], 0.0) / maxi(within.size(), 1), 0.1),
+			"median_m": far[far.size() / 2] if not far.is_empty() else -1}
+
+
 # Whether one of the side's warships got away, or still runs.
 func _saved(side: int) -> bool:
 	return caps.any(func(d: Dictionary) -> bool: return d["side"] == side and (String(d["how"]).is_empty() or String(d["how"]).begins_with("away")))
@@ -527,6 +560,8 @@ func _result(seed_value: int, limit: float) -> Dictionary:
 		out["station"] = {"hull": roundi(station.damage.hull_hp), "of": roundi(station.damage.hull_max), "guns_out": station.grid.knocked_out().size(),
 				"shots": Array(station.grid.readouts()), "worst": _worst_section(), "blew": marks.get("station_blew", ""),
 				"health": Array(station.sections.health).map(func(h: float) -> int: return roundi(h))}
+	if not reach.is_empty():
+		out["reach"] = _reach_line()
 	out["marks"] = marks
 	out["track"] = track
 	return out

@@ -1,8 +1,8 @@
-{"scenario_id": "centauri_blockade", "title": "Centauri blockade", "description": "Six Centauri blockade platforms close a lane in open space, each one covering the next. A Vorchan the Narn have taken tries to break through; watch, or fly in yourself.", "system_id": "local",
+{"scenario_id": "centauri_blockade", "title": "Centauri blockade", "description": "Six Centauri blockade platforms close a lane in open space, each one covering the next. A Narn G'Quan comes to break through; watch, or fly in yourself.", "system_id": "local",
  "anchor": {"place": "babylon5", "at": [24000, -12000, 58000]}, "epoch": 540148,
  "player": {"position": [900, 250, 1500], "forward": [-0.4, -0.1, -0.9], "faction": "earth_alliance", "home": "none"},
  "relations": [{"a": "narn", "b": "centauri", "relation": "hostile"}, {"a": "earth_alliance", "b": "centauri", "relation": "neutral"}, {"a": "earth_alliance", "b": "narn", "relation": "neutral"}],
  "platforms": [
    {"type": "centauri_blockade_platform", "faction": "centauri", "name": "PLATFORM", "count": 6, "shape": "mesh", "spacing_m": 750, "centre": [0, 0, 0], "forward": [0, 0, -1]}],
  "capitals": [
-   {"type": "centauri_vorchan", "faction": "narn", "name": "TAKEN VORCHAN", "offset": [0, 0, -2400], "forward": [0, 0, 1]}]}
+   {"type": "narn_gquan", "faction": "narn", "name": "G'QUAN", "offset": [0, 0, -6000], "forward": [0, 0, 1], "helm": "free", "hangar": false}]}
