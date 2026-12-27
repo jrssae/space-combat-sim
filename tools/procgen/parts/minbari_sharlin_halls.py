@@ -16,6 +16,7 @@ from collections.abc import Sequence
 
 import numpy as np
 
+from ..core.portable_math import hypot
 from . import capital as cp
 
 MID_Y = -202.0  # half way between the upper and the lower pair of prongs
@@ -50,7 +51,7 @@ def plate_z(y: np.ndarray | float) -> np.ndarray | float:
 def outline(shape: tuple[float, float], out_m: float = 0.0) -> np.ndarray:
     """A hexagon's corners (x, y) round the hall's middle, its sides moved out by ``out_m``; turning from starboard over the top."""
     wide, flat = shape
-    way = np.array([HALF_H, wide - flat]) / np.hypot(HALF_H, wide - flat)  # square to the upper starboard side
+    way = np.array([HALF_H, wide - flat]) / hypot(HALF_H, wide - flat)  # square to the upper starboard side
     reach = way[0] * wide + out_m
     high = HALF_H + out_m
     x_flat, x_wide = (reach - way[1] * high) / way[0], reach / way[0]
@@ -199,7 +200,7 @@ def room() -> tuple[np.ndarray, list[str]]:
     for k in range(6):
         out.quad([leaf[k], leaf[(k + 1) % 6], hub], DOOR, hub - (0.0, 0.0, 1.0))
         way = leaf[k] - hub
-        across = np.array([-way[1], way[0], 0.0]) / np.hypot(way[0], way[1]) * 0.35
+        across = np.array([-way[1], way[0], 0.0]) / hypot(way[0], way[1]) * 0.35
         ahead = np.array([0.0, 0.0, -0.35])
         a, b = hub + 0.16 * way, leaf[k]
         out.quad([a - across + ahead, a + across + ahead, b + across + ahead, b - across + ahead], FRAME, hub - (0.0, 0.0, 9.0))
@@ -221,7 +222,7 @@ def _outside(tris: np.ndarray, corners: np.ndarray) -> np.ndarray:
 
     far, left, out = 1.0e4, tris, []
     for a, b in zip(corners, np.roll(corners, -1, axis=0), strict=True):
-        way = np.array([b[1] - a[1], a[0] - b[0]]) / np.hypot(*(b - a))  # out of the hole, for corners that turn over the top to port
+        way = np.array([b[1] - a[1], a[0] - b[0]]) / hypot(*(b - a))  # out of the hole, for corners that turn over the top to port
         turn = np.array([[way[0], way[1], 0.0], [-way[1], way[0], 0.0], [0.0, 0.0, 1.0]])
         at = float(way @ a)
         q = left @ turn.T
