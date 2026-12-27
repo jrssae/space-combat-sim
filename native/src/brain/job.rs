@@ -6,6 +6,7 @@ use std::time::Instant;
 use godot::prelude::*;
 
 use crate::brain_step::{self, EVENTS_HEAD, Job, Params};
+use crate::rows::Rows;
 use crate::threads::{Runner, StepThread};
 
 use super::{BATCH_FLOATS, BATCH_INTS, Handover, ROWS_FLOATS, ROWS_INTS, ScsBrains};
@@ -136,7 +137,7 @@ impl ScsBrains {
             rows_version,
             from_rows: false,
             keep_outs: self.keep_outs.clone(),
-            wrecks: self.wreckage.rows(),
+            wrecks: self.wreck_rows(),
             lanes: self.lanes.clone(),
             station_alerts: self.station_alerts.clone(),
         };
@@ -208,7 +209,7 @@ impl ScsBrains {
             rows_version,
             from_rows: true,
             keep_outs: self.keep_outs.clone(),
-            wrecks: self.wreckage.rows(),
+            wrecks: self.wreck_rows(),
             lanes: self.lanes.clone(),
             station_alerts: self.station_alerts.clone(),
         };
@@ -357,6 +358,12 @@ impl ScsBrains {
         self.join();
         self.handed_over = self.handover.is_none();
         self.inline_out.take().unwrap_or_default()
+    }
+
+    /// The pieces of wrecks as they are now, for a job.
+    pub(crate) fn wreck_rows(&self) -> Rows {
+        let rest = self.core.as_ref().map_or(Vector3::ZERO, |core| core.bind().frame_rest().velocity);
+        self.wreckage.rows(rest)
     }
 
     // The launch itself: the frame's readers' views taken, the rows copied into the spare snapshot, the brains and the

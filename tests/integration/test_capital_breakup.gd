@@ -199,6 +199,49 @@ func test_the_chunks_fly_apart_on_their_own_motion_with_collision_and_stay() -> 
 	assert_gt(apart, chunks.size() / 2, "they drift apart")
 
 
+func test_the_pieces_keep_their_way_when_the_world_frame_takes_a_speed() -> void:
+	var cap: CapitalShip = _spawn(&"ea_omega", "EAS Agamemnon", 6000.0)
+	if cap == null:
+		return
+	await wait_physics_frames(3)
+	_blow(cap, "fuel")
+	var b: CapitalBreakup = _playing_of("EAS Agamemnon")
+	main.world.auto_boost_speed_mps = 0.0
+	await _fly(b.plan.span_s() * 0.5)
+	var held: int = _chunks_of(b).filter(func(c: CapitalChunk) -> bool: return c.is_held()).size()
+	assert_between(held, 1, _chunks_of(b).size() - 1, "some are loose, some still held")
+	for dv: Vector3 in [Vector3(900.0, -200.0, 500.0), Vector3(-300.0, 0.0, 800.0)]:
+		await get_tree().process_frame  # after a tick: there the held wreck and the bodies are of the same instant
+		var from_s: float = SimClock.now()
+		var loose: Array[CapitalChunk] = _chunks_of(b).filter(func(c: CapitalChunk) -> bool: return not c.is_held())
+		var from: Array[PackedFloat64Array] = [_way(b.wreck.origin, b.wreck.velocity)]
+		for chunk: CapitalChunk in loose:
+			from.append(_way(chunk.global_position, chunk.linear_velocity))
+		main.world.boost(dv)
+		await wait_physics_frames(30)
+		await get_tree().process_frame
+		var seconds: float = SimClock.now() - from_s
+		var now: Array[PackedFloat64Array] = [_way(b.wreck.origin, b.wreck.velocity)]
+		for chunk: CapitalChunk in loose:
+			now.append(_way(chunk.global_position, chunk.linear_velocity))
+		var off_m: float = 0.0
+		for k: int in from.size():
+			for axis: int in 3:
+				off_m = maxf(off_m, absf(now[k][axis] - from[k][axis] - from[k][axis + 3] * seconds))
+		assert_lt(off_m, 1.0, "the wreck and its %d loose pieces fly on as before" % loose.size())
+		for chunk: CapitalChunk in _chunks_of(b):
+			if chunk.is_held():
+				var part: CapitalWreckPart = b.parts[_wrecks().bodies_of(b).find(chunk)]
+				assert_almost_eq(chunk.global_position, b.held_at(part).origin, Vector3.ONE * 0.5, "%s is still on the wreck" % chunk.section)
+
+
+# Where something at `at` that flies at `velocity` (both of the World) is against the anchor and how fast it goes there.
+func _way(at: Vector3, velocity: Vector3) -> PackedFloat64Array:
+	var u: UniversePos = main.world.to_universe(at)
+	var frame: PackedFloat64Array = main.world.origin_velocity
+	return PackedFloat64Array([u.x, u.y, u.z, velocity.x + frame[0], velocity.y + frame[1], velocity.z + frame[2]])
+
+
 func test_a_death_in_the_tier_plays_its_blasts_with_no_bodies() -> void:
 	Settings.set_value(&"tier_radius_m", 10000.0)
 	var cap: CapitalShip = _spawn(&"ea_omega", "EAS Achilles", 15000.0)

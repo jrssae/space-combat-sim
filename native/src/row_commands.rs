@@ -98,7 +98,8 @@ impl ScsSimCore {
     pub(crate) fn snapshot_into(&mut self, snapshot: &mut Snapshot, own_releases: bool) {
         snapshot.rows.clone_from(&self.rows);
         snapshot.bolts.clone_from(&self.bolts);
-        // The brains read every speed against the World's rest (M6-T08, D67): the one place they are fed.
+        // The brains read every speed against the World's rest (M6-T08, D67); the pieces of wrecks, no rows of
+        // the core, come with it taken off (`Wreckage::rows`).
         let rest = self.frame_rest().velocity;
         if rest != Vector3::ZERO {
             take_rest(&mut snapshot.rows, &mut snapshot.bolts, rest);

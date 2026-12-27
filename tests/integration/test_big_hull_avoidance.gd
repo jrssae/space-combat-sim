@@ -1,8 +1,10 @@
 extends GutTest
 ## Pilots beside big ships in the real main scene: a ship that keeps pace behind a moving capital's turning drum has nothing to
-## avoid (the drum goes with its ship), and one whose way leads through the pieces of a broken-up capital flies round them.
+## avoid (the drum goes with its ship), and one whose way leads through the pieces of a broken-up capital flies round them, whatever
+## the World's own frame does.
 
 const PACE_MPS: float = 100.0
+const FRAME_MPS: float = 300.0
 
 var main: Main
 
@@ -81,6 +83,17 @@ func test_a_drum_ahead_of_a_ship_at_its_own_pace_is_no_threat() -> void:
 
 
 func test_a_pilot_flies_round_the_pieces_of_a_wreck() -> void:
+	await _flies_past_a_piece(0.0)
+
+
+# The pieces are bodies in the World's frame, and the pilots think against its anchor.
+func test_a_pilot_flies_round_the_pieces_while_the_world_frame_moves() -> void:
+	await _flies_past_a_piece(-FRAME_MPS)
+
+
+# A pilot whose way leads through the biggest piece of a broken-up Omega gets past and touches none, the World's frame moving at
+# `frame_mps` along its way.
+func _flies_past_a_piece(frame_mps: float) -> void:
 	var cap: CapitalShip = _omega(3000.0, 0.0)
 	if cap == null:
 		return
@@ -102,6 +115,11 @@ func test_a_pilot_flies_round_the_pieces_of_a_wreck() -> void:
 	for chunk: Node in wrecks.get_children():
 		if chunk is CapitalChunk and (biggest == null or (chunk as CapitalChunk).box.get_volume() > biggest.box.get_volume()):
 			biggest = chunk
+	if frame_mps != 0.0:
+		main.world.auto_boost_speed_mps = 0.0
+		main.world.boost(main.ship.global_basis.x * frame_mps)
+		await wait_physics_frames(3)
+		assert_almost_eq(main.world.rest_velocity().length(), absf(frame_mps), 1.0, "the frame is off its anchor")
 	var from: Vector3 = biggest.global_position - main.ship.global_basis.x * 1500.0
 	var c: Combatant = _pilot(from, biggest.global_position + main.ship.global_basis.x * 3000.0, 120.0)
 	var met: Array[String] = []
