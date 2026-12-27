@@ -35,8 +35,7 @@ Each hull's faction, role, reference files and launches or pipeline are on its t
 
 - Built already: the Starfury, the raider fighter, the nine M5 civilians, the cargo pod (M7-T33),
   the jumpgate (M6), Babylon 5 (M7).
-- Stations (Q32): the EA asteroid base (M31), the Centauri station (M43), the Narn Jadul and Jastat (M45, M42), the mining
-  colony (M24).
+- What stations do (M31, M42, M43, M45) and the mining colony (M24); their models are T289 to T292.
 - Dropped: raider control ship (Q7), second raider carrier (T20).
 
 ## Scope
@@ -345,6 +344,10 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T286](m10/T286.md) | A | Carriers share the fighter pool | T278, T282 | Opus | not started |
 | [T287](m10/T287.md) | A | Repairs from the review of the whole code | T286 | Opus | not started |
 | [T288](m10/T288.md) | A | Fighters and Babylon 5's guns spare unarmed enemies | T270, T279 | Opus | not started |
+| [T289](m10/T289.md) | A | The Narn Jadul station | T62 | Opus | not started |
+| [T290](m10/T290.md) | A | The Narn Jastat station | T62 | Opus | not started |
+| [T291](m10/T291.md) | A | The Centauri station | T62 | Opus | not started |
+| [T292](m10/T292.md) | A | The Earth asteroid base | T62 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
