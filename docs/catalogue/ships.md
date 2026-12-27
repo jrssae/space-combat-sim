@@ -40,7 +40,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `ea_thunderbolt` | earth_alliance | fighter | 15.5 x 11.7 x 6.2 | 330 | fixed `thunderbolt_guns` | no | no |
 | `centauri_shuttle` | centauri | civilian | 36.0 x 52.0 x 13.5 | 250 | none | no | no |
 | `minbari_flyer` | minbari | civilian | 40.0 x 18.4 x 8.2 | 300 | fixed `minbari_flyer_plasma` | no | no |
-| `narn_frazi` | narn | fighter | 22.0 x 11.0 x 4.6 | 360 | fixed `frazi_gun` | no | no |
+| `narn_frazi` | narn | fighter | 22.0 x 11.0 x 4.6 | 420 | fixed `frazi_gun` | no | no |
 | `centauri_sentri` | centauri | fighter | 15.5 x 25.0 x 6.6 | 430 | fixed `sentri_gun` | no | no |
 | `minbari_nial` | minbari | fighter | 16.0 x 7.4 x 6.9 | 380 | fixed `nial_fusion` | no | no |
 | `drazi_sky_serpent` | drazi | fighter | 19.1 x 13.1 x 4.7 | 300 | fixed `sky_serpent_gun` | no | no |
@@ -59,7 +59,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `drazi_stormfalcon` | drazi | capital (destroyer) | 820.0 x 705.9 x 200.2 | 20000 | none | yes | no |
 | `isa_victory` | isa | capital (dreadnought) | 2990.0 x 1577.1 x 1474.5 | 75000 | none | yes | no |
 | `brakiri_avioki` | brakiri | capital (destroyer) | 999.9 x 696.1 x 1307.9 | 19000 | none | yes | no |
-| `vree_xill` | vree | capital (cruiser) | 502.1 x 502.0 x 139.5 | 16000 | none | no | no |
+| `vree_xill` | vree | capital (cruiser) | 502.1 x 502.0 x 139.5 | 21500 | none | no | no |
 | `shadow_battlecrab` | shadows | capital (destroyer) | 425.9 x 996.0 x 205.0 | 52000 | none | no | no |
 | `shadow_battlecrab_1500` | shadows | capital (dreadnought) | 638.8 x 1494.0 x 307.5 | 61000 | none | no | no |
 | `shadow_battlecrab_2000` | shadows | capital (dreadnought) | 851.8 x 1992.0 x 410.0 | 79000 | none | no | no |

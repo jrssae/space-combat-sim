@@ -78,7 +78,7 @@ carries 24 ([narn_gquan.md](../../assets-capital/ships/narn_gquan.md)). It fits 
   Starfuries 4 ahead, 1 behind, 1 level, 5.5 to 4.2, 65 %; against Sentris 6 against 6, 5 ahead, 1 level (one fight decided for
   the Frazis, none for the Sentris), 5.7 to 2.7, 67 %, and 4 against 4, 3 ahead, 4.0 to 1.3, 75 %. Damage barely moves the
   Sentri matchup: the Frazis land about twice the Sentris' hits, so the gap is in aim and fire time, not damage, and 10 is not
-  enough for balance there (a hull, rate or pilot change is the next lever, the maintainer's call).
+  enough for balance there. The hull was the next lever: 420 in place of 360, for a fair share of fights against Sentris.
 - **The tier's term** (`tier_hit_scale` 3.3, kept at damage 10: full fidelity 3 of 6 Frazi wins, 606 hits against 639; tier at 3.3 also 3 of 6, 363 against 360; 2.8 gives 1 of 6, 3.8 gives 1, 4.3 gives 5. Originally, fitted as M7-T16 refit the raider's, §17.14): six Frazis against six allied
   Starfuries 1.8 km apart, both on their own pilots, 60 s at 20 km from the player (`TierWorld`), the tier against full
   fidelity on fit seeds 101 to 106 (the fairness and fight tests use 1 to 3), the Starfury at its 2.3. Full fidelity: the

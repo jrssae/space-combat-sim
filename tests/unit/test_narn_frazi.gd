@@ -47,7 +47,7 @@ func test_the_catalogue_lists_it_as_a_finalized_narn_fighter_on_the_look_sheet()
 func test_its_combat_numbers_are_t03s() -> void:
 	var spec: ShipSpec = _spec()
 	var row: Dictionary = _row("frazi_gun")
-	assert_eq(spec.hull_max, 360.0)
+	assert_eq(spec.hull_max, 420.0)
 	assert_eq(spec.damage_layout, &"delta", "a centre and two wings")
 	assert_eq(spec.weapon, WeaponSpec.of_weapon(&"frazi_gun"))
 	assert_eq(spec.weapon.weapon_id, &"frazi_gun")

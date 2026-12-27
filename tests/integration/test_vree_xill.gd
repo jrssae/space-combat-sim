@@ -8,7 +8,7 @@ const VREE: StringName = &"vree"
 const CANNONS: int = 15
 const SECTIONS: int = 9
 ## The planned damage a second of its cannons together.
-const PLANNED_DPS: float = 150.0
+const PLANNED_DPS: float = 225.0
 ## The cannons' swing each way round straight down, deg.
 const SWING_DEG: float = 10.0
 const SPEED_UP: float = 4.0

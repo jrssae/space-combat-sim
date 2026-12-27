@@ -448,7 +448,7 @@
    "kind": "bolt_medium",
    "faction": "vree",
    "role": "ac",
-   "damage": 2,
+   "damage": 3,
    "cycle_s": 0.2,
    "speed_mps": 2500,
    "range_m": 5500,
@@ -980,7 +980,7 @@
   "vree_xill": {
    "task": "T32",
    "class": "cruiser",
-   "hull": 16000,
+   "hull": 21500,
    "jump": "gate",
    "weapons": {
     "vree_antimatter": 15
@@ -1306,7 +1306,7 @@
   "narn_frazi": {
    "task": "T38",
    "class": "fighter",
-   "hull": 360,
+   "hull": 420,
    "jump": "none",
    "weapons": {
     "frazi_gun": 1

@@ -556,7 +556,7 @@ The numbers are in `loadouts.json`: `weapons`, a hull's `tubes` (its `_doc`).
 | Minbari | `minbari_neutron_cannon` (beam_pulsed 150, 9 km), `minbari_fusion_cannon` (beam_pulsed 8 / 1.4 s, 3 km, 40 deg/s, against fighters) |
 | Drazi | `drazi_particle_beam` (beam_pulsed 80, nose +/-15 deg), `drazi_plasma_medium` (5 / 1 s), `drazi_heavy_particle` (2 x 17.5 / 4 s), `drazi_solar_cannon` (beam_sustained 150 dps, 3 s on, 25 s, bow +/-5 deg), `drazi_missile` (20), `drazi_interceptor` (half rate), `drazi_mine` |
 | Brakiri | Pulse lasers and interceptor lasers only (Q56, no push beams): `brakiri_pulse_laser_heavy` (bolt_heavy 3 x 37.5 / 5 s, fore 90 deg), `brakiri_pulse_laser` (bolt_medium 6 / 0.6 s), `brakiri_interceptor`, `brakiri_mine` |
-| Vree | `vree_antimatter` (bolt_medium 2 / 0.2 s, 5.5 km, straight down; 15 muzzles of one weapon, `one_weapon`) |
+| Vree | `vree_antimatter` (bolt_medium 3 / 0.2 s, 5.5 km, straight down; 15 muzzles of one weapon, `one_weapon`) |
 | ISA | `isa_neutron_laser` (the White Star's; beam_pulsed 361 / 6 s, bow), `isa_neutron_cannon` (8 / 0.5 s, ahead), `isa_fusion_cannon` (2 x 8 / 0.5 s, in turn), `isa_fusion_beam` (Victory; 250 dps, 5 s on, 24 s), `isa_turret_beam` (8 / 1.4 s, 3 km), `isa_main_gun` (100 000), `isa_interceptor` (twin) |
 | Drakh | `drakh_pulse` (4 / 0.9 s), `drakh_beam` (beam_sustained 150), `drakh_light` |
 | Shadows | `shadow_scout_bolt` (light, 8.8 / 0.1 s, 4 km) |
@@ -582,7 +582,7 @@ of the hull does that many times its own damage.
 | Warbird T59 | cruiser | 8 000 | as the Sunhawk's | | | | 1.5 |
 | Stormfalcon T30 | capital | 20 000 | 1 solar_cannon X; 4 heavy_particle X; 4 plasma_medium X (Q238) | 1 | 13 Sky Serpents | | 2 |
 | Avioki T31 | capital | 19 000 | 4 pulse_laser_heavy X; 4 pulse_laser F (Q187) | | | | 1 |
-| Xill T32 | cruiser | 16 000 | 15 antimatter F (down) | | | | 1 |
+| Xill T32 | cruiser | 21 500 | 15 antimatter F (down) | | | | 1 |
 | White Star T33 | cruiser | 19 500 | 1 neutron_laser, 2 neutron_cannon, 2 fusion_cannon X | | 2 Nial | | 1.75 |
 | Victory T34 | dreadnought | 75 000 | 1 main_gun, 8 fusion_beam (4 astern) X; 15 turret_beam T | 15 twin | 12 Starfuries, 2 Kestrel | | 1.56 |
 | Battlecrab T35 | capital | 52 000; 61 000; 79 000 | 2 slicers, 175 deg | | 6/12/18 fighters | | 0.66; 0.75; 0.8 |
@@ -604,7 +604,7 @@ central pod, about a Starfury's gun power, and it turns slower than a Starfury; 
 | Fighter | Hull | Gun (damage / interval) |
 |---|---|---|
 | Thunderbolt T50 | 330 | nine together, 4 each / 0.45; six missiles |
-| Frazi T38 | 360 | 10 / 0.3 (trimmed 2026-11-29, Q102; T03 had 12) |
+| Frazi T38 | 420 | 10 / 0.3 (trimmed 2026-11-29, Q102; T03 had 12) |
 | Sentri T38 | 430 (240 until Q102 raised it for parity) | 8 / 0.25 |
 | Nial T39 | 380 | 14 / 0.3 |
 | Sky Serpent T39 | 300 | 11 / 0.3 |
