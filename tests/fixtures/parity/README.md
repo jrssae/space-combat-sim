@@ -428,6 +428,11 @@ ship that turns keeps the engines on both sides burning, so the Omegas stand oth
 The same numbers on a second run. Then the guns that aim at a part of a big ship began to look again on each beat as
 both ships turn, and the last balance numbers went in: → 1 449, 385, 1 664, 2 240, 138, 498, 13. `beam_landing` was recorded with it.
 
+**`flight_parity_fight` was recorded again for the reused craft that starts in no wing** (`WingDirector._on_somebody_new`): the bench
+takes the sandbox's own ships out of play and in again within one tick, and three of its raiders used to stay on ALPHA's slots, covering
+the player instead of fighting. Without that rule the same code gives the old recording. Hits 136 → 173 after 10 s and 327 → 381 after
+30 s, rams 1 and 1 as before. Every other recording matched as it was.
+
 **`brain_think.json` holds the GDScript pilot's thinks**, taken just before the GDScript behaviors went, at the commit that
 adds the file: `test_brain_think_parity` flew a GDScript twin beside every native brain, 240 ticks a scenario, and stored what
 the twins did. Per pilot it keeps how many thinks each behavior had in control and a digest of every 40 thinks (the flight and
