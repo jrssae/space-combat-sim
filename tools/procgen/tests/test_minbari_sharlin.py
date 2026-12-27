@@ -150,7 +150,9 @@ class SharlinBuildTests(unittest.TestCase):
         self.assertEqual(bay["berth_use"], ["own"] * 15 + ["visitor"])
         self.assertEqual(sum(len(stands) for stands in bay["berth_stands"]), 15, "every Nial waits in sight")
         inner, outer = (glb_triangles(self.dir / self.mesh[k]) for k in ("interior_file", "file"))
-        self.assertAlmostEqual(hull_gates.hall_depth(np.concatenate([inner, outer]), bay), HALL_DEPTH_M, delta=3.0)
+        # Looked at through the mouth, which is narrower than the hall's box: lines beside it would meet the throat's walls from behind.
+        seen = {**bay, "mouth_m": [40.0, bay["mouth_m"][1]]}
+        self.assertAlmostEqual(hull_gates.hall_depth(np.concatenate([inner, outer]), seen), HALL_DEPTH_M, delta=3.0)
 
     def test_every_craft_has_its_room_in_the_mouth_and_the_hall(self) -> None:
         """Boxes as big as the craft, in the lanes and the places beside them: no face of the ship, inside or out, comes into one or nearer to
