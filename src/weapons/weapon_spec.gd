@@ -87,6 +87,8 @@ extends Resource
 @export var beam_charge_s: float = 0.0
 @export var beam_range_m: float = 0.0
 @export var beam_width_m: float = 3.0
+## The least width it is drawn on screen, px, however far off it is (0: `BeamDraw.MIN_PX`, every beam's).
+@export var beam_least_px: float = 0.0
 ## The bright core's own color, HDR; clear (alpha 0) for `bolt_color` whitened.
 @export var beam_core_color: Color = Color(0.0, 0.0, 0.0, 0.0)
 ## How wide the white flash where the beam leaves the ship is, m, shown as long as the beam (0: none).
@@ -103,8 +105,11 @@ extends Resource
 @export var beam_pulse_m: float = 0.0
 @export var beam_pulse_spacing_m: float = 0.0
 @export var beam_pulse_mps: float = 0.0
-## How wide the flash with sparks where such a beam strikes is, m (0: none).
+## How wide the flash with sparks where such a beam, or a pulsed one, strikes is, m (0: none).
 @export var beam_strike_m: float = 0.0
+## The light a beam throws on the hulls about both its ends while it is drawn (`BeamLights`): how far, m (0: none), and how strongly.
+@export var beam_light_m: float = 0.0
+@export var beam_light_energy: float = 0.0
 ## A pulse's flash at the muzzle, against a bolt's: 0 for none.
 @export var beam_flare: float = 0.0
 ## A gun that takes all of its ship's power (`MainGun`): after its shot the ship has none for this long, s. Its damage is the same from

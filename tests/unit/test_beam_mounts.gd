@@ -54,6 +54,15 @@ func test_beam_specs_warm_no_impact_flash() -> void:
 	assert_false(WeaponSpec.known_bolt_colors().has(beam.bolt_color), "a beam's colour is not a bolt's")
 
 
+func test_the_warlocks_bow_cannons_look_heavier_than_the_omegas_beams() -> void:
+	var bow: WeaponSpec = WeaponSpec.of_weapon(&"ea_particle_cannon_heavy")
+	var omega: WeaponSpec = WeaponSpec.of_weapon(&"ea_sweep_beam")
+	assert_gt(bow.beam_width_m, omega.beam_width_m)
+	assert_gt(bow.beam_least_px, BeamDraw.MIN_PX, "from afar too")
+	assert_gt(bow.bolt_color.get_luminance(), 2.0 * omega.bolt_color.get_luminance())
+	assert_true(bow.beam_strike_m > 0.0 and bow.beam_light_m > 0.0, "it glows where it strikes, and lights the hulls")
+
+
 func test_the_omegas_mounts_are_six_sustained_beams_with_hemisphere_arcs() -> void:
 	var hardpoints: Dictionary = {"weapons": [
 		{"name": "plasma_top_1", "kind": "turret", "weapon": "ea_plasma_heavy", "position": [0, 84, -450]},

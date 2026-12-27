@@ -10,7 +10,7 @@ native/src/beam_rows.rs      ScsBeamRows, the shell: emitters added and removed 
 src/capital/beam_mounts.gd   BeamMounts, pure: a hull's beam mounts with their WeaponSpec, arc and damage scale, packed for the rows
 src/capital/capital_beams.gd CapitalBeams: joins each CapitalShip's emitters, steps the rows, lands the hits, hands the lines over
 src/capital/beam_console.gd  the `beam` command and the `beams` provider
-src/weapons/beam_draw.gd     BeamDraw: one multimesh per kind (pulsed, sustained), visual only
+src/weapons/beam_draw.gd     BeamDraw: one multimesh per kind (pulsed, sustained); looks
 assets/shaders/beam.gdshader the tube: additive, bright where it faces the eye
 assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capitals/loadouts.json (20)
 ```
@@ -51,11 +51,10 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
   `ship_disabled`, `restored` and `destroyed` push each emitter's `works` and the rate to the rows. `CapitalBeams.hold(ship, held)`
   holds a ship's fire. A ship out of the rows (in a pool) holds its state; a far one keeps firing from its tier row.
 - **Drawing** (`BeamDraw`, a child of `World`, `_process`). One `MultiMeshInstance3D` per kind: each beam a glow and
-  a core a third as wide, whiter or `beam_core_color`, at least 2 px wide. A pulse is drawn for 0.4 s, fading.
-  Every line rides (`Line.ride`): each frame its start is on its lens, its end on the body it struck (a miss swings with the
-  ship). A `twin` mount draws a line from each tip, sharing the width; so does `more_tips` (three or more).
-  `beam_flash_m`: a flash on the lens;
-  `beam_pulse_m`: drawn pulses.
+  a core a third as wide, whiter or `beam_core_color`, at least 2 px wide (`beam_least_px`). A pulse fades in 0.4 s.
+  Every line rides (`Line.ride`): its start stays on its lens, its end on what it struck (a miss
+  swings with the ship). A `twin` mount draws a line from each tip, sharing the width; so does `more_tips`.
+  Looks: `beam_flash_m` (lens), `beam_strike_m` (hit), `beam_pulse_m`, `beam_light_m` (`BeamLights`).
 - **Fighter lances (M10-T58, Q122).** The Minbari Nial and Flyer fire green beam pulses, not bolts: a `WeaponSpec` with `role`
   fighter and `beam_kind` pulsed is a lance (`is_lance`), and `PulseCannon` fires it with the bolt's gate, capacitor, damage and
   muzzle lines (convergence too), so the rate and the damage a shot are the bolt's. They do not use the emitters above; a lance is the hit resolver's hitscan projectile (`KIND_BEAM`, M4-T12, §15.5): the whole line

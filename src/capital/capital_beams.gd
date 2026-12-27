@@ -528,9 +528,9 @@ func _draw(out: Array, delta: float) -> void:
 		for line: BeamDraw.Line in _tubes(emitters[k], starts[k], ends[k]):
 			if is_instance_valid(_owners[emitters[k]]):
 				line.ride(_owners[emitters[k]], struck, draw)
+			line.strike_m = line.strike_m if struck != null else 0.0
 			if phases[k] == PHASE_FIRING:
 				line.on_s = was_on_s[emitters[k]]
-				line.strike_m = line.strike_m if struck != null else 0.0
 				lines.append(line)
 			else:
 				draw.add_line(line)
@@ -565,7 +565,13 @@ func _tubes(index: int, from: Vector3, to: Vector3) -> Array[BeamDraw.Line]:
 			line.pulse_m = spec.beam_pulse_m
 			line.pulse_spacing_m = spec.beam_pulse_spacing_m
 			line.pulse_mps = spec.beam_pulse_mps
+		if spec.has_beam_pulses() or spec.beam_kind == WeaponSpec.BEAM_PULSED:
 			line.strike_m = spec.beam_strike_m
+		if spec.beam_least_px > 0.0:
+			line.least_px = spec.beam_least_px
+		if out.is_empty():  # barrels that fire as one light the hull as one
+			line.light_m = spec.beam_light_m
+			line.light_energy = spec.beam_light_energy
 		out.append(line)
 	return out
 

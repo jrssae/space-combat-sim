@@ -13,6 +13,9 @@ extends Node3D
 ##
 ## A sustained line with a `pulse_m` has bright pulses travelling along it (`BeamPulses`, `beam_pulses.gdshader`), and with a `strike_m`
 ## a flash with sparks where it strikes, which flares as each one arrives (`beam_strike.gdshader`): two more batches, empty without one.
+## A pulse with a `strike_m` has that flash too, once, sinking as it fades.
+##
+## A line with a `light_m` lights the hulls about both its ends (`BeamLights`).
 ##
 ## A fighter's lance (M10-T58, Q122) is a pulse too, in the same batch, and rides with its ship alone (`add_lance`); the hit
 ## resolver cuts it where it struck (`stop_lance`). A gathering one's beams from the hull's emitters to the muzzle, and the ball of
@@ -31,6 +34,8 @@ const PULSE_S: float = 0.4
 const GATHER_KEY: int = -1
 ## The least width a beam is drawn on screen, px.
 const MIN_PX: float = 2.0
+## How far a pulse's flash where it struck has sunk when the pulse is gone, of a pulsing beam's wait for its next.
+const STRUCK_SHARE: float = 0.85
 ## The core's width and brightness against the glow's.
 const CORE_WIDTH: float = 0.3
 const CORE_WHITE: float = 2.5
@@ -49,6 +54,8 @@ class Line:
 	var color: Color
 	var core: Color
 	var width_m: float
+	## The least width it is drawn on screen, px.
+	var least_px: float = MIN_PX
 	## How wide the flash at its start is, m (0: none).
 	var flash_m: float = 0.0
 	var flash_color: Color = FLASH_COLOR
@@ -59,6 +66,9 @@ class Line:
 	var on_s: float = 0.0
 	## How wide the flash where it strikes is, m (0: it strikes nothing, or has none).
 	var strike_m: float = 0.0
+	## How far it lights the hulls about its ends, m (0: not at all), and how strongly.
+	var light_m: float = 0.0
+	var light_energy: float = 0.0
 	var age_s: float = 0.0
 	var life_s: float = PULSE_S
 	## Shown in full for its first `full_s`, then fading.
@@ -150,6 +160,7 @@ var _lines: Array[Line] = []
 var _pulses: Array[Line] = []
 var _lances: Dictionary[int, Line] = {}
 var _gathers: Dictionary[int, Array] = {}  # the gathering beams of each ship, by its id
+var _lights := BeamLights.new()
 var _buffer := PackedFloat32Array()
 var _blank: bool = true  # the last frame had nothing to draw, so every batch shows nothing
 
@@ -329,7 +340,11 @@ func _process(delta: float) -> void:
 	var plain: Array[Line] = _lines.filter(func(l: Line) -> bool: return l.pulse_m <= 0.0)
 	sustained_shown = _write(_sustained, plain, camera)
 	flashes_shown = _write_flashes()
-	_write_pulsing(_lines.filter(func(l: Line) -> bool: return l.pulse_m > 0.0), camera)
+	var later: float = Engine.get_physics_interpolation_fraction() * SimClock.tick_s()
+	var pulsing: Array[Line] = _lines.filter(func(l: Line) -> bool: return l.pulse_m > 0.0)
+	_write_pulsing(pulsing, camera, later)
+	_write_strikes(pulsing, later)
+	_lights.show(_pulses + _lines, self)
 
 
 # The lines `lines` into `batch`'s buffer, a glow and a core each; how many instances it drew.
@@ -344,7 +359,7 @@ func _write(batch: MultiMeshInstance3D, lines: Array[Line], camera: Camera3D) ->
 	for line: Line in lines:
 		var fade: float = line.brightness()
 		var near: float = eye.distance_to(Geometry3D.get_closest_point_to_segment(eye, line.from, line.to)) if camera != null else 0.0
-		var width: float = maxf(line.width_m, near * px_rad * MIN_PX)
+		var width: float = maxf(line.width_m, near * px_rad * line.least_px)
 		_put(k, line.from, line.to, width, Color(line.color, fade))
 		_put(k + 1, line.from, line.to, width * CORE_WIDTH, Color(line.core, fade))
 		k += 2
@@ -371,40 +386,42 @@ func _write_flashes() -> int:
 	return lit.size()
 
 
-# The beams with pulses among them, a glow and a core each, and the flash where each strikes. Their time runs on between two ticks.
-func _write_pulsing(lines: Array[Line], camera: Camera3D) -> void:
+# The beams with pulses among them, a glow and a core each. Their time runs `later` seconds on, between two ticks.
+func _write_pulsing(lines: Array[Line], camera: Camera3D, later: float) -> void:
 	pulsing_shown = lines.size() * 2
-	strikes_shown = 0
 	var mm: MultiMesh = _room(_pulsing, pulsing_shown)
 	if mm == null:
-		_room(_strikes, 0)
 		return
 	var px_rad: float = _pixel_angle(camera)
 	var eye: Vector3 = global_transform.affine_inverse() * camera.global_position if camera != null else Vector3.ZERO
-	var later: float = Engine.get_physics_interpolation_fraction() * SimClock.tick_s()
 	for k: int in lines.size():
 		var line: Line = lines[k]
 		var length: float = line.from.distance_to(line.to)
 		var near: float = eye.distance_to(Geometry3D.get_closest_point_to_segment(eye, line.from, line.to)) if camera != null else 0.0
-		var width: float = maxf(line.width_m, near * px_rad * MIN_PX) * PULSE_WIDTHS
+		var width: float = maxf(line.width_m, near * px_rad * line.least_px) * PULSE_WIDTHS
 		var custom := Color(length, BeamPulses.spacing(length, line.pulse_spacing_m), line.pulse_m * BeamPulses.spacing(length, line.pulse_spacing_m)
 				/ line.pulse_spacing_m, BeamPulses.sent(line.on_s + later, line.pulse_spacing_m, line.pulse_mps))
 		_put(k * 2, line.from, line.to, width, line.color, CUSTOM_STRIDE)
 		_put_custom(k * 2, custom)
 		_put(k * 2 + 1, line.from, line.to, width * CORE_WIDTH, line.core, CUSTOM_STRIDE)
 		_put_custom(k * 2 + 1, custom)
-		strikes_shown += 1 if line.strike_m > 0.0 else 0
 	mm.buffer = _buffer
 	mm.visible_instance_count = pulsing_shown
-	mm = _room(_strikes, strikes_shown)
+
+
+# The flash where each of the beams with pulses among them (`pulsing`), and each pulse still shown, strikes.
+func _write_strikes(pulsing: Array[Line], later: float) -> void:
+	var struck: Array[Line] = (pulsing + _pulses).filter(func(l: Line) -> bool: return l.strike_m > 0.0)
+	strikes_shown = struck.size()
+	var mm: MultiMesh = _room(_strikes, strikes_shown)
 	if mm == null:
 		return
 	var k: int = 0
-	for line: Line in lines:
-		if line.strike_m <= 0.0:
-			continue
-		var arrived: float = BeamPulses.arrived(line.from.distance_to(line.to), line.on_s + later, line.pulse_spacing_m, line.pulse_mps)
-		_put_axes(k, Vector3.RIGHT * line.strike_m, Vector3.UP * line.strike_m, Vector3.BACK * line.strike_m, line.to, line.color, CUSTOM_STRIDE)
+	for line: Line in struck:
+		var arrived: float = BeamPulses.arrived(line.from.distance_to(line.to), line.on_s + later, line.pulse_spacing_m, line.pulse_mps) \
+				if line.pulse_m > 0.0 else STRUCK_SHARE * line.age_s / line.life_s
+		_put_axes(k, Vector3.RIGHT * line.strike_m, Vector3.UP * line.strike_m, Vector3.BACK * line.strike_m, line.to,
+				Color(line.color, line.brightness()), CUSTOM_STRIDE)
 		_put_custom(k, Color(arrived, 0.0, 0.0, 0.0))
 		k += 1
 	mm.buffer = _buffer

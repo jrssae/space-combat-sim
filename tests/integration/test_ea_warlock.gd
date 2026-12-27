@@ -128,3 +128,21 @@ func test_it_pushes_ahead_at_seven_meters_a_second_squared() -> void:
 	var push: float = (at.back().y - a.y) / (at.back().x - a.x)
 	assert_almost_eq(push, AHEAD_MPS2, 0.05 * AHEAD_MPS2, "%.2f m/s2 ahead" % push)
 	assert_true(CapitalFlight.of(main.world).flown.has(cap), "the native step flew it")
+
+
+func test_a_shot_of_its_bow_cannons_glows_where_it_strikes_and_lights_the_hulls() -> void:
+	var cap: CapitalShip = _spawn(2000.0)
+	var enemy: CapitalShip = CapitalShip.create(&"ea_nova", Factions.RAIDERS, "Target", main.world.rest_velocity())
+	if cap == null or enemy == null:
+		return
+	var nose: Basis = main.ship.global_basis
+	main.world.spawn(enemy, main.world.to_universe(main.ship.global_position - nose.z * 6000.0), nose.rotated(nose.y, 0.5 * PI))
+	enemy.set_course(-enemy.global_basis.z, main.world.rest_velocity())
+	enemy.damageable.invulnerable = true
+	CapitalGuns.of(main.world).hold(enemy, true)
+	var draw: BeamDraw = BeamDraw.of(main.world)
+	var shown: Array[Vector3i] = [Vector3i.ZERO]  # the most of a frame: tubes, strikes, lights
+	await _fly(30.0, func() -> bool:
+		shown[0] = shown[0].max(Vector3i(draw.pulsed_shown, draw.strikes_shown, draw._lights.lit))
+		return shown[0].y >= 2)
+	assert_eq(shown[0], Vector3i(4, 2, 4), "two beams, each with its glow on the target and a light at both its ends")
