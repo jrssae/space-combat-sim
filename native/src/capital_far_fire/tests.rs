@@ -540,3 +540,17 @@ fn a_rebase_with_a_far_round_in_flight_changes_nothing_of_its_landing() {
     let (still, after) = (landed(Vector3::ZERO), landed(v(-9000.0, 0.0, -16000.0)));
     assert!(length(sub(after, still)) < 0.1, "the same place on its hull: {still:?}, {after:?}");
 }
+
+#[test]
+fn a_far_warship_leaves_an_enemys_freighter_without_guns_alone() {
+    let spec = GunSpec { lifetime_s: 5.0, ..gun(ROLE_DUAL) };
+    let beside_one = |hunters: Vec<bool>| {
+        let mut run = Run::duel(spec, (60.0, KIND_SHIP, 0));
+        run.rows.prey.harmless = std::sync::Arc::new([run.rows.body_ids[1]].into());
+        run.rows.prey.hunters = hunters;
+        run.run(20, 7);
+        run.shots.len() + run.hits.len()
+    };
+    assert_eq!(beside_one(vec![]), 0);
+    assert!(beside_one(vec![true]) > 0, "raiders go after it");
+}

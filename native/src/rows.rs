@@ -1,6 +1,6 @@
 // The core's row tables (M4-T15, docs/architecture.md 17.13): plain data, the only thing the kernels import from the
 // crate. Nothing here can reach the engine: the columns are value types and the methods clear them.
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use godot::builtin::{Basis, Vector3};
@@ -33,6 +33,9 @@ pub fn seen_ix(flags: u32, true_ix: u32, observer: u32) -> u32 {
         true_ix
     }
 }
+
+// The core's entity kind of a big ship.
+const KIND_CAPITAL: u8 = 1;
 
 /// A row's role (M5-T16, Q24): what the ship is for, beside its faction and kind. A civilian is a big non-combat hull (a
 /// freighter up to 260 m) that the brains, the raiders' picks, the turrets, avoidance and the tier treat by its size.
@@ -111,6 +114,14 @@ pub struct Stealth {
     pub close_share: f64,
 }
 
+/// Who goes after harmless ships (`Rows::spares`): by faction index, whether its warships do (raiders, a people that hunts), and the
+/// bodies of the civilians without a gun, freighters and liners.
+#[derive(Clone, Debug, Default)]
+pub struct Prey {
+    pub hunters: Vec<bool>,
+    pub harmless: Arc<HashSet<i64>>,
+}
+
 /// A rotating section of a capital in the low-attention tier, where it stands this tick: its body, that body's hull, its pose and
 /// its ship's velocity. It is no contact and has no row of its own, only shots meet it: a far one's line (`Rows::piece`), and a
 /// bolt, a beam or a blast in play, which know it by an index past the rows (`Rows::hull_at`).
@@ -187,6 +198,8 @@ pub struct Rows {
     pub surfaces: Option<Arc<Surfaces>>,
     // The ships' stealth and the locks on them, filled by body id once the rows are built, so a block of rows brings none.
     pub stealth: Stealth,
+    // Which ships are harmless and who goes after them all the same; `clear` keeps it.
+    pub prey: Prey,
     // The big hulls' pieces with a row of their own (a drum, a hold's gears) by row, each with the row of the ship that carries it.
     pub carried: Vec<(u32, u32)>,
     // The rows by marker id, sorted by id, rebuilt with the rows (M4-T17): a kernel finds a contact by its id in a binary
@@ -320,6 +333,7 @@ impl Clone for Rows {
             roles,
             surfaces,
             stealth,
+            prey,
             carried,
             id_rows,
             node_count,
@@ -349,6 +363,7 @@ impl Clone for Rows {
         self.roles.clone_from(roles);
         self.surfaces.clone_from(surfaces);
         self.stealth.clone_from(stealth);
+        self.prey.clone_from(prey);
         self.carried.clone_from(carried);
         self.id_rows.clone_from(id_rows);
         self.node_count = *node_count;
@@ -542,6 +557,14 @@ impl Rows {
     /// Whether row `r` is a civilian hull.
     pub fn is_civilian(&self, r: usize) -> bool {
         self.role(r) == ROLE_CIVILIAN
+    }
+
+    /// Whether the warship on row `r` leaves row `j` alone when it looks for a target by itself: a harmless ship, unless its people go
+    /// after those. Anything smaller than a warship spares nobody here.
+    pub fn spares(&self, r: usize, j: usize) -> bool {
+        self.prey.harmless.contains(&self.body_ids[j])
+            && self.kinds[r] == KIND_CAPITAL
+            && !self.prey.hunters.get(self.faction_ix[r] as usize).copied().unwrap_or(false)
     }
 
     /// Whether row `r` is a ship sheltered inside a station (M7-T62): out of every other ship's sight, aim and fire.

@@ -10,6 +10,7 @@ use crate::rows::{Bolts, FLAG_DISABLED, FLAG_DISGUISE_SHIFT, FLAG_HULL_ACTIVE, F
 use crate::surface::from_packed;
 
 mod aim_again;
+mod civilians;
 mod friends;
 mod heavy_spread;
 mod hinged;

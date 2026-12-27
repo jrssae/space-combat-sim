@@ -10,6 +10,7 @@ use crate::rows::{FLAG_DISABLED, FLAG_DISGUISE_SHIFT, FLAG_HULL_ACTIVE, FLAG_RIG
 use crate::surface::from_packed;
 
 mod bay_lane;
+mod civilians;
 mod holding;
 mod stations;
 mod stealth;

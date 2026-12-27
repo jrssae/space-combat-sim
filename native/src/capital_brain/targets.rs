@@ -33,7 +33,7 @@ pub struct Pick {
     pub bow: Option<Vector3>,
 }
 
-/// The best hostile warship for capital `spec` at row `r`, or none.
+/// The best hostile warship for capital `spec` at row `r`, or none; it leaves a liner alone (`Rows::spares`).
 pub fn choose<F: Fn(i64) -> i64>(
     job: &CapitalJob,
     spec: &CapitalSpec,
@@ -54,7 +54,7 @@ pub fn choose<F: Fn(i64) -> i64>(
         if j == r || ignored(rows, j) || rows.is_part_of(j, spec.body) || !is_warship_row(rows, j) {
             continue;
         }
-        if !job.hostile(rows, own_ix, j) || range_sq(rows, r, j) > sensor_sq {
+        if !job.hostile(rows, own_ix, j) || rows.spares(r, j) || range_sq(rows, r, j) > sensor_sq {
             continue;
         }
         // A rotor's row stands in for its hull's (both are rows); the hull's own row is the target.
@@ -221,7 +221,7 @@ fn nearest_hostile<F: Fn(i64) -> i64>(
 ) -> Option<usize> {
     let mut best: Option<(f32, usize)> = None;
     for j in 0..rows.positions.len() {
-        if !attackable(job, spec, rows, r, j, own_ix) || rows.is_civilian(j) || rows.is_mine[j] {
+        if !attackable(job, spec, rows, r, j, own_ix) || rows.is_civilian(j) || rows.spares(r, j) || rows.is_mine[j] {
             continue;
         }
         if !(is_warship_row(rows, j) || rows.kinds.get(j).copied() == Some(KIND_SHIP)) || row_of(rows.body_ids[j]) != j as i64 {

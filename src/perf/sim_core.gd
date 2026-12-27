@@ -55,6 +55,8 @@ const STEP_PRIORITY: int = 1
 static var _current: SimCore = null
 # The civilian ships by body id (M5-T21): every core is told, so the turrets defend them.
 static var _civilians: Dictionary[int, bool] = {}
+# The civilians without a gun (`set_harmless`), given again to each core that attaches.
+static var _harmless: Dictionary[int, bool] = {}
 # The navigation markers' bodies (M7-T27, `set_navigation`), given again to each core that attaches.
 static var _nav_bodies: Dictionary[int, bool] = {}
 # The ships sheltered inside a station (M7-T62, `set_sheltered`), given again to each core that attaches.
@@ -152,6 +154,11 @@ func _ready() -> void:
 			core.set_civilian(body_id, true)
 		else:
 			_civilians.erase(body_id)  # a ship freed with an earlier scene (code review 2026-11-12: the set only grew)
+	for body_id: int in _harmless.keys():
+		if is_instance_id_valid(body_id):
+			core.set_harmless(body_id, true)
+		else:
+			_harmless.erase(body_id)
 	for body_id: int in _nav_bodies.keys():
 		if is_instance_id_valid(body_id):
 			core.set_navigation(body_id, true)
@@ -263,6 +270,14 @@ static func set_civilian(body_id: int, on: bool) -> void:
 	var sim: SimCore = current()
 	if sim != null and sim.core != null:
 		sim.core.set_civilian(body_id, on)
+
+
+## Marks body `body_id` as a civilian without a gun, small or a liner: warships leave it alone (`Rows::spares`), but for raiders' and a people's that hunts.
+static func set_harmless(body_id: int) -> void:
+	_harmless[body_id] = true
+	var sim: SimCore = current()
+	if sim != null and sim.core != null:
+		sim.core.set_harmless(body_id, true)
 
 
 ## Marks body `body_id` as a navigation marker (M7-T27, `NavPoint`): a place the player targets, which avoidance flies through.
@@ -431,10 +446,13 @@ func refresh_relations() -> void:
 	var names: Array = core.factions()
 	var matrix := PackedByteArray()
 	matrix.resize(count_now * count_now)
+	var hunters := PackedByteArray()
 	for a: int in count_now:
+		hunters.append(1 if table.preys_on_civilians(names[a]) else 0)
 		for b: int in count_now:
 			matrix[a * count_now + b] = Factions.relation(names[a], names[b])
 	core.set_relations(count_now, matrix)
+	core.set_civilian_hunters(hunters)
 
 
 ## Closes the tick (the `SimCoreOut` node does it at 2 000 000).

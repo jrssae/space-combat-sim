@@ -25,7 +25,7 @@ pub fn threats<F: Fn(i64) -> i64>(job: &CapitalJob, spec: &CapitalSpec, rows: &R
         if civilian && (spec.hunts_m <= 0.0 || f64::from(range_sq(rows, r, j)) > hunts_m * hunts_m) {
             continue;
         }
-        if !job.hostile(rows, own_ix, j) || range_sq(rows, r, j) > reach_sq {
+        if !job.hostile(rows, own_ix, j) || rows.spares(r, j) || range_sq(rows, r, j) > reach_sq {
             continue;
         }
         if is_warship_row(rows, j) {

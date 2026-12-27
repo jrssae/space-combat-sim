@@ -26,8 +26,8 @@ pub fn hostile(rows: &Rows, relations: &Relations, r: usize, j: usize) -> bool {
     relations.hostile(observer, rows.seen_ix(j, observer))
 }
 
-/// Whether row `j` is a live ship or capital that the ship at row `r` perceives as hostile, or a hostile station its orders send it
-/// at (`sent`: the body and the aim point). `own` are its ship's own bodies; `tier` as `target_hull` has it.
+/// Whether row `j` is a live ship or capital that the ship at row `r` perceives as hostile; a station, or one it `spares`, only by its
+/// orders (`sent`: the body and the aim point). `own` are its ship's own bodies; `tier` as `target_hull` has it.
 pub fn enemy(rows: &Rows, relations: &Relations, r: usize, own: &[i64], sent: (i64, Option<Vector3>), j: usize, tier: bool) -> bool {
     if j >= rows.positions.len() || !target_hull(rows, j, tier) || rows.flags[j] & FLAG_SHELTERED != 0 || rows.is_static[j] {
         return false;
@@ -38,7 +38,7 @@ pub fn enemy(rows: &Rows, relations: &Relations, r: usize, own: &[i64], sent: (i
     }
     // Only a ship with a target marker is a target (its row's id is the marker's, not the body's): a hull-only piece, such as a
     // capital's rotating section, is not, though it still stops a line.
-    rows.ids[j] != rows.body_ids[j] && hostile(rows, relations, r, j)
+    rows.ids[j] != rows.body_ids[j] && hostile(rows, relations, r, j) && (rows.body_ids[j] == sent.0 || !rows.spares(r, j))
 }
 
 #[cfg(test)]

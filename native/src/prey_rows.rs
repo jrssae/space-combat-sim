@@ -1,5 +1,5 @@
 // The core's calls for what raiders prey on (`prey.rs`): GDScript's `CraftParts` tells which parts of a small civilian craft
-// still work, whenever that changes.
+// still work, whenever that changes; and for the harmless ships that warships spare (`Rows::spares`).
 use std::sync::Arc;
 
 use godot::prelude::*;
@@ -48,5 +48,22 @@ impl ScsSimCore {
         self.crafts
             .get(&body_id)
             .map_or_else(PackedInt64Array::new, |c| PackedInt64Array::from(&[c.engines.len() as i64, c.guns.len() as i64]))
+    }
+
+    /// Ship `body_id` is a civilian without a gun (or not): warships leave it alone.
+    #[func]
+    fn set_harmless(&mut self, body_id: i64, on: bool) {
+        let harmless = Arc::make_mut(&mut self.rows.prey.harmless);
+        if on {
+            harmless.insert(body_id);
+        } else {
+            harmless.remove(&body_id);
+        }
+    }
+
+    /// Which factions' warships go after harmless ships, a byte each in the core's order.
+    #[func]
+    fn set_civilian_hunters(&mut self, hunters: PackedByteArray) {
+        self.rows.prey.hunters = hunters.as_slice().iter().map(|&b| b != 0).collect();
     }
 }

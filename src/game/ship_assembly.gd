@@ -134,6 +134,8 @@ static func _wire(combatant: Combatant, projectiles_parent: Node3D, console_owne
 	if combatant.civilian and not combatant.is_player:
 		combatant.parts = CraftParts.join(combatant)
 	combatant.missiles = MissileRack.build_for(ship, not combatant.is_player)
+	if combatant.civilian and combatant.turrets.is_empty() and combatant.missiles == null and ship.get_muzzle_transforms().is_empty():
+		SimCore.set_harmless(ship.get_instance_id())
 	if ship.lean:
 		# No marker per muzzle (M4-T35): the cannon fires from the hardpoints' transforms, the World's pool flashes them.
 		var transforms: Array[Transform3D] = ship.get_muzzle_transforms()

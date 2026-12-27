@@ -357,6 +357,11 @@ func hunts(id: StringName) -> bool:
 	return _profiles.has(id) and bool(_profiles[id]["hunts"])
 
 
+## Whether the warships of faction `id` pick civilians without guns as targets by themselves: raiders, and a people that hunts.
+func preys_on_civilians(id: StringName) -> bool:
+	return id == Factions.RAIDERS or hunts(id)
+
+
 ## Ships of faction `id` made from now on broadcast who they are: no transponder of another's.
 func fly_own_colors(id: StringName) -> void:
 	if has(id):

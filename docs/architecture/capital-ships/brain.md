@@ -60,7 +60,7 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   fields and stations, orders and a withdrawal turn as before. Two cases still turn it about: a hull in its way that the thrusters cannot stop it
   short of, and a foe that stops dead in a chase, which it would run far past; it then finishes braking before it comes round. A foe that comes at it is
   no such case.
-- **Targets** (`targets.rs`). Hostile warships (capitals and stations' own hulls, as the ship perceives them) within `sensor_m`
+- **Targets** (`targets.rs`). Hostile warships (capitals, but no harmless liner ([§22.34](bystanders.md)), and stations' own hulls, as the ship perceives them) within `sensor_m`
   (30 km): `(threat + 1)^threat_w x value^value_w / time_to_kill`, the time to kill its hull points at its own dps plus the time
   to close to its main range; a disabled hull at 5 %, the held target 1.25 x. No capital in reach: no order, and the guns pick
   their own (fighters too, Q77). The **aim** (Q17, `aim.rs`; the maintainer, 2026-11-25): the first available vital spot, else

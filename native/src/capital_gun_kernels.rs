@@ -692,7 +692,7 @@ pub(crate) fn bears<F: Fn(i64) -> Option<usize>>(
     (world.row_of)(target).is_some_and(|j| takes(m, owner, world, r, basis, pivot, j, reach))
 }
 
-// Whether row `j` is a live ship or capital that the ship at row `r` perceives as hostile, or a hostile station its orders send it at.
+// Whether row `j` is a live ship or capital that the ship at row `r` perceives as hostile; a station, or one it `spares`, only by its orders.
 fn enemy<F: Fn(i64) -> Option<usize>>(owner: &Owner, world: &GunWorld<'_, F>, r: usize, j: usize) -> bool {
     capital_targets::enemy(world.rows, world.relations, r, &owner.bodies, (owner.order, owner.order_aim), j, world.tier_targets)
 }

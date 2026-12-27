@@ -82,3 +82,17 @@ fn it_sends_its_fighters_after_a_freighter_close_to_it() {
     let threat = |spec: CapitalSpec| think(&mut job(vec![entry(CapitalSpec { carrier: true, ..spec }, 0)]), &rows)[0].memory.threat_fighters;
     assert_eq!((threat(hunter(1)), threat(broadside(1))), (1, 0));
 }
+
+#[test]
+fn a_captain_leaves_an_enemys_liner_alone_unless_its_people_go_after_those_or_it_was_told_to() {
+    let mut rows = sky(&[(1, Vector3::ZERO, 0), (2, v(5000.0, 0.0, 0.0), 1), (3, v(0.0, 0.0, -15000.0), 1)], &[], false);
+    rows.prey.harmless = std::sync::Arc::new([2].into());
+    assert_eq!(target_of(broadside(1), &rows), 3, "the warship behind it is a target");
+    rows.positions[2] = v(0.0, 0.0, -90000.0);
+    assert_eq!(target_of(broadside(1), &rows), 0);
+    let mut ordered = entry(broadside(1), 0);
+    ordered.status.ordered = 2;
+    assert_eq!(think(&mut job(vec![ordered]), &rows)[0].memory.target, 2);
+    rows.prey.hunters = vec![true];
+    assert_eq!(target_of(broadside(1), &rows), 2);
+}

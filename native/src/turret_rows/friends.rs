@@ -5,13 +5,12 @@ use godot::prelude::*;
 
 use crate::friend_lane::{Asker, FriendLane, PAST_M, Sides};
 use crate::sim_core::ScsSimCore;
-use crate::turret_kernels::{Gun, REL_HOSTILE};
+use crate::turret_kernels::Gun;
 
-/// What the turrets keep for it: the check, who is hostile to whom (the relations' square), and the ticks a shot was held.
+/// What the turrets keep for it: the check, and the ticks a shot was held.
 #[derive(Default)]
 pub(super) struct Friends {
     lane: FriendLane,
-    hostile: Vec<bool>,
     friendly_fire: bool,
     waits: i64,
 }
@@ -32,7 +31,7 @@ impl ScsSimCore {
             return false;
         }
         let rows = &self.rows;
-        let sides = Sides { rows, hull_rows: &self.sweep_rows, hostile: &friends.hostile, factions: self.turrets.stride, rest };
+        let sides = Sides { rows, hull_rows: &self.sweep_rows, relations: &self.turrets.relations, rest };
         let mut bodies = vec![rows.body_ids[own]];
         bodies.extend(rows.carried.iter().filter(|c| c.1 as usize == own).map(|c| rows.body_ids[c.0 as usize]));
         let by = Asker { faction: rows.faction_ix[own], own: &bodies, target: Some(target) };
@@ -45,24 +44,6 @@ impl ScsSimCore {
 
 #[godot_api(secondary)]
 impl ScsSimCore {
-    /// The relations the pick reads: `matrix[a * count + b]` is how the core's faction `a` regards `b` (`Factions.Relation`:
-    /// 0 friendly, 1 neutral, 2 hostile).
-    #[func]
-    fn set_turret_relations(&mut self, count: i64, matrix: PackedByteArray) -> bool {
-        let n = usize::try_from(count).unwrap_or(0);
-        if matrix.len() != n * n {
-            godot_error!(
-                "ScsSimCore.set_turret_relations: {} entries for {n} factions",
-                matrix.len()
-            );
-            return false;
-        }
-        self.turrets.stride = n;
-        self.turrets.relations = matrix.as_slice().to_vec();
-        self.turrets.friends.hostile = self.turrets.relations.iter().map(|&r| r == REL_HOSTILE).collect();
-        true
-    }
-
     /// Whether bolts hurt friends (`settings.friendly_fire`): with it off no turret holds a shot.
     #[func]
     fn set_turret_friendly_fire(&mut self, on: bool) {
