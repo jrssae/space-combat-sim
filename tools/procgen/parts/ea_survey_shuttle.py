@@ -98,7 +98,7 @@ def dish(at: Sequence[float], facing: Sequence[float], style: Style, radius: flo
     return Mesh.concatenate([shell, feed, *struts]).transformed(basis_from_z(np.asarray(facing, dtype=float)), at)
 
 
-def lamp(at: Sequence[float], material: Material, radius: float = 0.24) -> Mesh:
+def lamp(at: Sequence[float], material: Material, radius: float = 0.38) -> Mesh:
     return ellipsoid(at, (radius, radius, radius), material, segments=8, rings=5)
 
 
@@ -324,7 +324,7 @@ def rail_meshes(style: Style) -> list[Mesh]:
     for z0, z1 in ((8.8, 12.95), (13.3, 17.3), (18.9, 23.0)):
         mid, half = 0.5 * (z0 + z1), 1.4
         out += [bar((POD_X, low + 0.03, a), (POD_X, low + 0.03, b), 0.2, pale, 8) for a, b in ((z0, mid - half), (mid + half, z1))]
-        out.append(bar((POD_X, low + 0.03, mid - half), (POD_X, low + 0.03, mid + half), 0.23, strip, 8))
+        out.append(bar((POD_X, low + 0.03, mid - half), (POD_X, low + 0.03, mid + half), 0.28, strip, 8))
     for side in (1.0, -1.0):
         rings = [np.array([[x + dx, y, 18.1 + dz] for dx, dz in ((-0.09, -half), (0.09, -half), (0.09, half), (-0.09, half))])
                  for x, y, half in ((POD_X + side * 0.7, 3.95, 0.45), (POD_X + side * 1.0, 3.3, 0.8), (POD_X + side * 2.6, 0.95, 0.35))]
@@ -342,7 +342,7 @@ def pod_meshes(style: Style) -> list[Mesh]:
     out = [dome.translated((POD_X, 0.0, z)) for z in POD_Z]
     out += [beam((RAIL_X[0], 4.9, z), (RAIL_X[1], 4.9, z), (0.3, 0.3), dark) for z in POD_Z]
     x, y, z = RAIL_LAMP
-    out += [lamp((x, y, z), red, 0.27), bar((x, y, z - 0.35), (x, y, z - 0.1), 0.2, dark, 8)]
+    out += [lamp((x, y, z), red, 0.4), bar((x, y, z - 0.35), (x, y, z - 0.1), 0.2, dark, 8)]
     hub = np.array([POD_X, 1.95, -15.55])
     out += [dish(hub, (0.0, -1.0, -0.12), style), beam((POD_X, 2.5, RAIL_Z[0] - 0.4), (POD_X, 2.05, hub[2] + 0.1), (0.3, 0.3), dark)]
     return out
@@ -413,7 +413,7 @@ def wire_pieces(style: Style) -> list[Piece]:
         if long:
             tips.append(bar((x, WIRE_JOINT + 0.1, z), (x, end, z), WIRE_R - 0.02, pale, 5))
         if lit:
-            last += [lamp((x, end, z), amber, 0.21), bar((x, end + 0.3, z), (x, end + 0.12, z), 0.15, dark, 6)]
+            last += [lamp((x, end, z), amber, 0.32), bar((x, end + 0.3, z), (x, end + 0.12, z), 0.15, dark, 6)]
     return [piece("wires", "wires", upper, 60.0, LONE, fine=0.3, collision=[box_of(np.array([[-1.1, WIRE_JOINT, -7.0], [1.3, WIRE_TOP, -1.5]]), "bundle")],
                   anchors={"joint": Anchor((0.0, WIRE_TOP, -4.2))}),
             piece("wire_tips", "wire_tips", tips, 60.0, LONE, fine=0.3, collision=[box_of(np.array([[-0.4, -5.6, -7.0], [1.0, WIRE_JOINT, -1.4]]), "bundle")],
