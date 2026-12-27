@@ -1,6 +1,6 @@
 extends FleetCase
-## The Shadows attack every craft near them that is not on their side (`FactionTable.hunts`, `CapitalData.hunts_m`), in the real scene: a freighter of no
-## side that passes a battlecrab, a scout or a wing of their fighters is fired at and flees, one that passes an Omega flies on, and one of their
+## The Shadows, and the Drakh with them, attack every craft near them that is not on their side (`FactionTable.hunts`, `CapitalData.hunts_m`), in the real scene: a freighter of no
+## side that passes a battlecrab, a scout, a wing of their fighters or a Drakh ship is fired at and flees, one that passes an Omega flies on, and one of their
 ## friends is spared.
 
 const AT: Vector3 = Vector3(30000.0, 9000.0, 0.0)
@@ -89,3 +89,24 @@ func test_and_so_does_a_wing_of_their_fighters() -> void:
 	var went: Dictionary = await _pass_by(wing, &"shadows", [&"drakh", &"neutral"], 90.0, [&"neutral"])
 	assert_gt(float(went["lost"][&"neutral"]), 0.0)
 	assert_eq(float(went["lost"][&"drakh"]), 0.0)
+
+
+func test_a_drakh_carrier_attacks_it_and_spares_the_shadows() -> void:
+	var went: Dictionary = await _pass_by(_one("drakh_carrier"), &"drakh", [&"shadows", &"neutral"], 60.0, [&"neutral"])
+	assert_gt(float(went["lost"][&"neutral"]), 0.0, "it is fired at")
+	assert_true(went["ran"].has(&"neutral"), "and flees")
+	assert_eq(float(went["lost"][&"shadows"]), 0.0, "the nearer one is on their side")
+
+
+func test_so_does_a_drakh_raider() -> void:
+	var went: Dictionary = await _pass_by(_one("drakh_raider"), &"drakh", [&"neutral"], 90.0, [&"neutral"])
+	assert_gt(float(went["lost"][&"neutral"]), 0.0)
+
+
+func test_a_drakh_ship_goes_for_a_craft_as_far_off_as_its_own_beam_reaches() -> void:
+	for hull: String in ["drakh_carrier", "drakh_raider"]:
+		var reach: float = 0.0
+		for weapon: String in CapitalData.hull_entry(hull)["weapons"]:
+			reach = maxf(reach, float(CapitalData.weapon_entry(weapon)["range_m"]))
+		assert_eq(CapitalData.hunts_m(StringName(hull), &"drakh"), reach, hull)
+		assert_eq(CapitalData.hunts_m(StringName(hull), Factions.EARTH_ALLIANCE), 0.0, "flown by anybody else it spares them")

@@ -52,7 +52,7 @@
     {"id": "drakh", "name": "Drakh",
      "style": "drakh", "fighters": [],
      "weapons": ["drakh_pulse", "drakh_beam", "drakh_light", "drakh_raider_beam"],
-     "mine": "", "battle_mine": "", "marking": ""},
+     "mine": "", "battle_mine": "", "marking": "", "hunts": true},
     {"id": "neutral", "name": "Neutral",
      "style": "", "fighters": [],
      "weapons": [],

@@ -47,14 +47,14 @@ func test_the_shadows_and_the_drakh_are_hostile_to_every_people_but_each_other()
 			assert_eq(_rel(ancient, id), Factions.Relation.HOSTILE, "%s against %s" % [ancient, id])
 
 
-func test_the_shadows_alone_hunt_and_so_are_hostile_to_ships_of_no_side() -> void:
+func test_the_shadows_and_the_drakh_alone_hunt_and_so_are_hostile_to_ships_of_no_side() -> void:
 	for id: StringName in _table.ids():
-		assert_eq(_table.hunts(id), id == SHADOWS, String(id))
-	assert_eq(_rel(SHADOWS, &"neutral"), Factions.Relation.HOSTILE)
-	assert_eq(_rel(&"neutral", SHADOWS), Factions.Relation.HOSTILE)
-	assert_eq(_rel(DRAKH, &"neutral"), Factions.Relation.NEUTRAL)
+		assert_eq(_table.hunts(id), id == SHADOWS or id == DRAKH, String(id))
 	assert_false(_table.has(Factions.NAVIGATION))
-	assert_eq(_rel(SHADOWS, Factions.NAVIGATION), Factions.Relation.NEUTRAL, "buoys, gates and bays are nobody's enemy")
+	for id: StringName in [SHADOWS, DRAKH]:
+		assert_eq(_rel(id, &"neutral"), Factions.Relation.HOSTILE)
+		assert_eq(_rel(&"neutral", id), Factions.Relation.HOSTILE)
+		assert_eq(_rel(id, Factions.NAVIGATION), Factions.Relation.NEUTRAL, "buoys, gates and bays are nobody's enemy")
 
 
 # "Close" is within reach of the ship's own weapons, for every warship of a people that hunts.

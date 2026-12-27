@@ -38,7 +38,7 @@ capital brain's think (AI job, 5 Hz, frozen rows, no randomness).
 - **An enemy's civilians without a gun** (`SimCore.set_harmless`: no turret, no gun of their own, no missiles; the shuttles, the tender, the liners) are left alone: no
   captain, gun, launcher or beam of a warship, near or far, takes one for a target by itself, and no wing is launched at one (`Rows::spares`). An order, a mission's too, still does.
   Raiders and peoples that hunt go after them, fighters choose as ever, and so does Babylon 5's grid. An armed freighter is an enemy like any other.
-- **Peoples that hunt** (`hunts` in `data/factions.json`: the Shadows) mind no civilian that is not on their side, on their course or in their line of fire, and attack them
+- **Peoples that hunt** (`hunts` in `data/factions.json`: the Shadows and the Drakh) mind no civilian that is not on their side, on their course or in their line of fire, and attack them
   ([brain](brain.md) "Targets").
 - **Tests.** Rust `capital_brain::bystanders::tests` (closing in, crossing ways, a turn with a freighter in its sweep, a slow hull, prey, a detour, no fight, orders,
   a crowd, one already close, one it cannot avoid, and the look ahead against the helm) and `line::tests`; GUT `test_capital_bystanders` (the main scene, a fight and a way in; 1 and 6

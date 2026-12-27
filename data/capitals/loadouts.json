@@ -1124,6 +1124,7 @@
    "damage_scale": 0.6,
    "jump": "own",
    "uses_gates": false,
+   "hunts_m": 8000,
    "weapons": {
     "drakh_beam": 1,
     "drakh_pulse": 6
@@ -1358,6 +1359,7 @@
    "damage_scale": 1.6,
    "jump": "none",
    "fights_bow_on": true,
+   "hunts_m": 5000,
    "weapons": {
     "drakh_raider_beam": 1
    },
