@@ -49,6 +49,7 @@ mod bends;
 pub mod bystanders;
 mod gaps;
 mod launch;
+pub mod points;
 pub mod retreat;
 pub mod rocks;
 pub mod stations;
@@ -498,8 +499,9 @@ pub struct CapitalJob {
     pub friendly_fire: bool,
     /// The asteroid fields, whole.
     pub fields: Vec<fields::Field>,
-    /// The jumpgates' arms, a row a gate.
+    /// The jumpgates' arms, a row a gate, and the jump points that stand or form.
     pub gates: Arc<Rows>,
+    pub points: points::Points,
     /// The stations' working guns, and who was hit by whom lately (victim, attacker): where an attacked station is fired at.
     pub guns: Vec<AimPoint>,
     pub struck_by: Vec<(i64, i64)>,
@@ -801,7 +803,7 @@ fn steer_clear<F: Fn(i64) -> i64>(
     let wish = sub(velocity, job.rest);
     let previous = e.helm.detour.map(|(_, v)| sub(v, job.rest));
     let tie = hash_int(e.ordinal);
-    // A move for a clear shot looks at its own way, and while its guns are held it is that move's to say where it goes.
+    // A move for a clear shot looks at its own way but for the jump points, and while its guns are held it is that move's to say where it goes.
     // The way through its own point was clear as it opened, and the point is held for seconds only: nothing beyond turns it off.
     let runs_in = own && answer.memory.state == STATE_WITHDRAW && e.status.exit == EXIT_AHEAD;
     let bound = !(runs_in || e.status.mode == MODE_HELD && e.status.close_in);
@@ -809,12 +811,12 @@ fn steer_clear<F: Fn(i64) -> i64>(
         fields::close(&job.fields, rows, r).into_iter().partition(|f| fields::too_dense(&e.spec.helm, rows, r, f.field));
     let looks_m = rocks::gap_range_m(&e.spec.helm, rows, r);
     let mut among = fields::stands_in(&near, rows.positions[r], 0.0) || fields::stands_in(&open, rows.positions[r], looks_m);
-    if !bound {
-        near.clear();
-    }
+    near.retain(|_| bound);
     let mut left_m = f64::INFINITY;
-    let past = if !bound || answer.memory.clear.left_m > 0.0 {
+    let past = if !bound {
         None
+    } else if answer.memory.clear.left_m > 0.0 {
+        stations::past_points(&e.spec.helm, rows, r, &job.points, (heading, wish), previous, tie)
     } else {
         let waits = answer.memory.clear.held > 0 || answer.memory.clear.looked > 0;
         let to_go = if own { goes_m(job, e, rows, row_of, r, origin, &answer.memory, wish) } else { f64::INFINITY };
@@ -828,7 +830,7 @@ fn steer_clear<F: Fn(i64) -> i64>(
             among |= close && near.len() < count;
         }
         let (bow, v, to_go) = course;
-        let round = stations::detour(&e.spec.helm, rows, row_of, r, &stations::Fixed { fields: &near, gates: &job.gates }, &stations::Course { heading: bow, wish: v, to_go, waits, previous }, tie);
+        let round = stations::detour(&e.spec.helm, rows, row_of, r, &stations::Fixed { fields: &near, gates: &job.gates, points: &job.points, hulls: true }, &stations::Course { heading: bow, wish: v, to_go, waits, previous }, tie);
         left_m = if round.is_none() { to_go } else { f64::INFINITY };
         round.or_else(|| (v != wish).then_some((bow, v)))
     };

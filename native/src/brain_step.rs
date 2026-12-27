@@ -317,7 +317,7 @@ fn run_body(
     work.rel_scratch = rel;
     pick_turrets(snapshot, &work.grid, params.now_s);
     snapshot.capitals.friendly_fire = params.friendly_fire;
-    think_capitals(snapshot, params.origin, &work.grid, params.now_s);
+    think_capitals(snapshot, &params.keep_outs, params.origin, &work.grid, params.now_s);
     if params.from_rows {
         write_commands(work, snapshot, total);
         settle_hosted(work, params.n, total);
@@ -353,7 +353,7 @@ fn pick_turrets(snapshot: &mut Snapshot, grid: &Grid, now_s: f64) {
 
 // The capital ships' thinks on the frozen rows (M10-T16): decisions, so they ride in the job beside the fighters'.
 // The rows' broad phase `grid` finds the rocks ahead of each.
-fn think_capitals(snapshot: &mut Snapshot, origin: [f64; 3], grid: &Grid, now_s: f64) {
+fn think_capitals(snapshot: &mut Snapshot, keep_outs: &[KeepOut], origin: [f64; 3], grid: &Grid, now_s: f64) {
     let Snapshot {
         rows,
         body_rows,
@@ -377,6 +377,7 @@ fn think_capitals(snapshot: &mut Snapshot, origin: [f64; 3], grid: &Grid, now_s:
     capitals.guns.clone_from(&turrets.points);
     capitals.struck_by.clear();
     capitals.struck_by.extend(station_target::hits_at(&turrets.memory, now_s));
+    capitals.points = capital_brain::points::Points::place(keep_outs, origin);
     capital_brain::think_all(capitals, rows, row_of, origin, grid);
     capitals.think_ns = started.elapsed().as_nanos() as u64;
 }

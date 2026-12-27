@@ -22,6 +22,8 @@ pub struct KeepOut {
     pub a: [f64; 3],
     pub b: [f64; 3],
     pub radius: f64,
+    /// The radius of the funnel's mouth alone, m.
+    pub mouth: f64,
     pub flat: bool,
     pub exempt: Vec<i64>,
 }
@@ -37,9 +39,10 @@ pub struct Ship {
     pub tie_hash: i64,
 }
 
-/// The volumes from GDScript's flat arrays: per volume `FLOATS` numbers (a, b, radius, how many exempt ids, 1 for a `flat` end) and
+/// The volumes from GDScript's flat arrays: per volume `FLOATS` numbers (a, b, radius, how many exempt ids, 1 for a `flat` end,
+/// the mouth's own radius) and
 /// that many ids from `ids` in turn. Volumes that do not fit are dropped.
-pub const FLOATS: usize = 9;
+pub const FLOATS: usize = 10;
 
 pub fn unpack(floats: &[f64], ids: &[i64]) -> Vec<KeepOut> {
     let mut out = Vec::new();
@@ -57,6 +60,7 @@ pub fn unpack(floats: &[f64], ids: &[i64]) -> Vec<KeepOut> {
             a: [f[0], f[1], f[2]],
             b: [f[3], f[4], f[5]],
             radius: f[6],
+            mouth: f[9],
             flat: f[8] > 0.5,
             exempt,
         });

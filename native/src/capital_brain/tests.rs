@@ -151,6 +151,7 @@ fn job(entries: Vec<Entry>) -> CapitalJob {
     CapitalJob {
         fields: Vec::new(),
         gates: Default::default(),
+        points: Default::default(),
         entries,
         relations: Arc::new(Relations::new(2, &[FRIENDLY, HOSTILE, HOSTILE, FRIENDLY]).expect("two sides at war")),
         tuning: Tuning::default(),

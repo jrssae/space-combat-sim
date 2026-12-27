@@ -262,7 +262,7 @@ func set_faction(p_faction: StringName) -> void:
 
 
 ## Orders for the helm: the bow toward `heading` (World; zero holds the bow where it is) and `velocity` to hold (World
-## frame), past any station in its way unless `close_in`. Its brain holds until `release_helm`. A disabled hull takes no orders.
+## frame), past any station or jump point in its way unless `close_in`. Its brain holds until `release_helm`. A disabled hull takes no orders.
 func set_course(heading: Vector3, velocity: Vector3, close_in: bool = false) -> void:
 	if is_hulk():
 		return

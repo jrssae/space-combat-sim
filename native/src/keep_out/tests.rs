@@ -4,7 +4,7 @@ use godot::builtin::Vector3;
 use super::*;
 
 fn gate() -> KeepOut {
-    KeepOut { a: [0.0, 0.0, 0.0], b: [0.0, 0.0, 1200.0], radius: 1500.0, flat: false, exempt: vec![7] }
+    KeepOut { a: [0.0, 0.0, 0.0], b: [0.0, 0.0, 1200.0], radius: 1500.0, mouth: 1200.0, flat: false, exempt: vec![7] }
 }
 
 fn ship(at: Vector3, v: Vector3, id: i64) -> Ship {
@@ -44,11 +44,12 @@ fn the_origin_moves_the_volume_into_the_local_frame() {
 
 #[test]
 fn unpack_reads_the_flat_arrays() {
-    let floats = [0.0, 0.0, 0.0, 0.0, 0.0, 1200.0, 1500.0, 2.0, 1.0];
+    let floats = [0.0, 0.0, 0.0, 0.0, 0.0, 1200.0, 1500.0, 2.0, 1.0, 1200.0];
     let outs = unpack(&floats, &[9, 4]);
     assert_eq!(outs.len(), 1);
     assert_eq!(outs[0].exempt, vec![4, 9]);
     assert!(outs[0].flat);
+    assert_eq!(outs[0].mouth, 1200.0);
 }
 
 #[test]

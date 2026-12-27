@@ -139,6 +139,7 @@ func test_a_long_hull_dies_as_its_bow_goes_through() -> void:
 	half_m = cap.half_extents().z
 	await _frames(VortexWalls.LONG_EVERY + 2)
 	assert_eq(walls.kills, 0, "behind it, nothing happens")
+	cap.set_course(Vector3.FORWARD, Vector3(0.0, 0.0, -150.0), true)  # close in, or its captain would turn it away
 	for i: int in 240:
 		cap.linear_velocity = Vector3(0.0, 0.0, -150.0)
 		await _frames(1)

@@ -6,6 +6,7 @@
 //!   the speed it has; in a fight or on the way to an exit no further than it goes.
 //! - **Fields** of rocks a hull is too big to thread (`fields`) stand in its way as a station does, but for what lies inside one.
 //! - **The arms of a jumpgate** count as a station does. Only a ship on its way in through the mouth is let near them: its control flies it.
+//! - **Jump points** count from their announcement until they fold (`points`), for all but the ships that go through them.
 //! - **Wrecks** of capitals count too, led by their drift: they steer clear of nobody.
 //! - **Which side.** The clear line nearest its way, of those the one nearest how it already flies; it keeps that line until
 //!   its own way is clear again, so it never swings from side to side.
@@ -25,6 +26,7 @@ use godot::builtin::{Basis, Vector3};
 
 use super::attitude::{nose, unit_or};
 use super::fields::Placed;
+use super::points::Points;
 use super::clear_shot::{LIT_COS, SETTING_OFF, between, facing, push, turn_s};
 use super::rocks::{LEAN_MAX_RAD, bent_heading};
 use crate::brain_maths::lean_toward;
@@ -79,10 +81,14 @@ pub struct Course {
     pub previous: Option<Vector3>,
 }
 
-/// What stands in a ship's way beside the hulls of the rows: the asteroid fields it cannot thread, and the jumpgates' arms, a row a gate.
+/// What stands in a ship's way beside the hulls of the rows: the asteroid fields it cannot thread, the jumpgates' arms, a row a gate,
+/// and the jump points.
 pub struct Fixed<'a> {
     pub fields: &'a [Placed<'a>],
     pub gates: &'a Rows,
+    pub points: &'a Points,
+    /// Whether the stations and wrecks count too: not for `past_points`.
+    pub hulls: bool,
 }
 
 /// The bow and velocity (rows' frame) that take the ship on row `r` (a hull of `spec`, its seeded tie `tie_hash`) past the
@@ -175,6 +181,12 @@ pub fn detour<F: Fn(i64) -> i64>(
         }
     }
     Some((leans, v))
+}
+
+/// `detour` past the jump points alone, for a ship told `heading` and `wish` whose captain minds the stations and wrecks itself.
+pub fn past_points(spec: &HelmSpec, rows: &Rows, r: usize, points: &Points, (heading, wish): (Vector3, Vector3), previous: Option<Vector3>, tie_hash: i64) -> Option<(Vector3, Vector3)> {
+    let fixed = Fixed { fields: &[], gates: &Rows::default(), points, hulls: false };
+    detour(spec, rows, &|_| -1, r, &fixed, &Course { heading, wish, to_go: f64::INFINITY, waits: false, previous }, tie_hash)
 }
 
 // The course of a ship with a station `open_m` along its way, the hull lying as `basis`, flying at `own`: none while it could stop
@@ -282,9 +294,9 @@ impl<'a> Sky<'a> {
         let radius = rows.radii[r];
         let room = radius + PAD_M;
         let mut sky = Sky { at, hulls: Vec::new(), fields: Vec::new(), far_m: 0.0, room, against: false, speed };
-        let hulls = (0..rows.positions.len()).filter(|&h| h != r && stands(rows, row_of, h)).map(|h| (rows, h));
+        let hulls = (0..rows.positions.len()).filter(|&h| fixed.hulls && h != r && stands(rows, row_of, h)).map(|h| (rows, h));
         let gates = fixed.gates;
-        for (rows, h) in hulls.chain((0..gates.positions.len()).map(|g| (gates, g))) {
+        for (rows, h) in hulls.chain((0..gates.positions.len()).map(|g| (gates, g))).chain(fixed.points.of(rows.body_ids[r])) {
             let Some(surface) = rows.surface(h) else {
                 continue;
             };

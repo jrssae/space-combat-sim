@@ -176,11 +176,11 @@ const MINE_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::Vector3;", 
 const CAPITAL_BRAIN_FILES: Array[String] = ["res://native/src/capital_helm.rs", "res://native/src/capital_brain.rs",
 		"res://native/src/capital_brain/attitude.rs", "res://native/src/capital_brain/targets.rs", "res://native/src/capital_brain/aim.rs",
 		"res://native/src/capital_brain/launch.rs", "res://native/src/capital_brain/rocks.rs", "res://native/src/capital_brain/apart.rs",
-		"res://native/src/capital_brain/clear_shot.rs", "res://native/src/capital_brain/stations.rs", "res://native/src/capital_brain/retreat.rs",
+		"res://native/src/capital_brain/clear_shot.rs", "res://native/src/capital_brain/stations.rs", "res://native/src/capital_brain/points.rs", "res://native/src/capital_brain/retreat.rs",
 		"res://native/src/capital_brain/fields.rs", "res://native/src/capital_brain/gaps.rs", "res://native/src/capital_brain/bends.rs", "res://native/src/capital_brain/steady.rs", "res://native/src/capital_brain/bystanders.rs", "res://native/src/capital_brain/bystanders/line.rs", "res://native/src/brain_behaviours/capital_run.rs"]
 const CAPITAL_BRAIN_USE_ALLOWED: Array[String] = ["use crate::stealth;", "use std::sync::Arc;", "use std::cell::Cell;", "use std::f64::consts::", "use godot::builtin::Vector3;",
 		"use godot::builtin::{Basis, Vector3};", "use crate::brain_maths::", "use crate::capital_helm::", "use crate::rows::",
-		"use crate::friend_lane::", "use crate::surface::", "use crate::surface;", "use crate::v3::", "use crate::capital_brain::", "use crate::kernels::contact::",
+		"use crate::friend_lane::", "use crate::keep_out::", "use crate::surface::", "use crate::surface;", "use crate::v3::", "use crate::capital_brain::", "use crate::kernels::contact::",
 		"use crate::kernels::pilot::", "use super::", "use crate::prey;", "use crate::station_target::", "use crate::station_target;", "use crate::turret_kernels::AimPoint;"]
 ## The engine voices' ship query (M5-T28): the ships near the listener from the rows, held to the kernels' rules; it imports
 ## the row tables and the vector maths only. The shell (`voice_rows.rs`) is what reaches it.

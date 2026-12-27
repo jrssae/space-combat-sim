@@ -163,6 +163,7 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   avoidance filter in `Brain::think`), the volumes in universe positions so a rebase never moves them; `VortexKeepOuts` sends them
   (`ScsBrains.set_keep_outs`) only when a vortex opens, folds, spares a ship or drifts. A ship that has come out keeps out of the funnel alone, up to the mouth's plane
   and its rim (`volume_behind`, a volume with a flat end). A carrier launches nobody while a funnel carries it. Provider `keep_out`.
+  Captains go round the funnel as round a station ([§22.25](../capital-ships/stations.md)).
 - **The player's wing at a jump (M8-T17, maintainer 2026-11-20; `GateWingJump`).** Whatever their order (Q355) the
   wingmen form up, say so in one line, have that order again after the jump, and are spared by the departure vortex, sent in by the gate once the player is in the funnel, taken away in the black (a
   straggler within 4 km too) and burst out of the arrival beside the player. An order to fight given during the jump

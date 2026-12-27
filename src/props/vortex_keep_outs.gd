@@ -44,7 +44,7 @@ static func wake(node: Node) -> VortexKeepOuts:
 static func volume(vortex: JumpVortex) -> Dictionary:
 	var frame: Transform3D = vortex.true_frame()
 	var axes: Vector2 = vortex.fit.semi_axes()
-	return {"a": frame.origin, "b": frame * Vector3(0.0, 0.0, vortex.fit.depth_m), "radius": maxf(axes.x, axes.y) + MARGIN_M}
+	return {"a": frame.origin, "b": frame * Vector3(0.0, 0.0, vortex.fit.depth_m), "radius": maxf(axes.x, axes.y) + MARGIN_M, "mouth": maxf(axes.x, axes.y)}
 
 
 ## The one for those that have come out of it: the funnel alone, `flat` at the mouth's plane, up to its rim.
@@ -52,7 +52,7 @@ static func volume_behind(vortex: JumpVortex) -> Dictionary:
 	var frame: Transform3D = vortex.true_frame()
 	var axes: Vector2 = vortex.fit.semi_axes()
 	var radius: float = maxf(axes.x, axes.y)
-	return {"a": frame.origin, "b": frame * Vector3(0.0, 0.0, maxf(vortex.fit.depth_m, radius + 1.0)), "radius": radius, "flat": true}
+	return {"a": frame.origin, "b": frame * Vector3(0.0, 0.0, maxf(vortex.fit.depth_m, radius + 1.0)), "radius": radius, "mouth": radius, "flat": true}
 
 
 func _ready() -> void:
@@ -118,5 +118,5 @@ func _add(floats: PackedFloat64Array, ids: PackedInt64Array, volume_of: Dictiona
 	var a: UniversePos = _world.to_universe(volume_of["a"]) if _world != null else UniversePos.new()
 	var b: UniversePos = _world.to_universe(volume_of["b"]) if _world != null else UniversePos.new()
 	floats.append_array([a.x, a.y, a.z, b.x, b.y, b.z, float(volume_of["radius"]), float(exempt.size()),
-			1.0 if volume_of.get("flat", false) else 0.0])
+			1.0 if volume_of.get("flat", false) else 0.0, float(volume_of["mouth"])])
 	ids.append_array(exempt)
