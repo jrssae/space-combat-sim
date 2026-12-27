@@ -72,6 +72,22 @@ func test_revert_drops_unsaved_changes() -> void:
 	assert_false(settings.has_unsaved())
 
 
+func test_a_menu_change_is_written_alone() -> void:
+	settings.set_value(&"invert_y", true)  # the console's, for this run
+	assert_eq(settings.change(&"target_hold_s", 0.5), OK)
+	assert_eq(settings.flush(), OK)
+	assert_false(settings.is_unsaved(&"target_hold_s"))
+	assert_true(settings.is_unsaved(&"invert_y"), "not written along")
+	assert_eq(settings.revert(), OK)
+	assert_almost_eq(float(settings.get_value(&"target_hold_s")), 0.5, 1e-9)
+	assert_eq(settings.get_value(&"invert_y"), false)
+	settings.change_to_default(&"target_hold_s")
+	settings.flush()
+	settings.revert()
+	assert_almost_eq(float(settings.get_value(&"target_hold_s")), 0.35, 1e-9)
+	assert_eq(settings.change(&"target_hold_s", 99.0), ERR_INVALID_PARAMETER)
+
+
 func test_reset_restores_default_for_session() -> void:
 	settings.set_value(&"target_hold_s", 0.5)
 	settings.save()

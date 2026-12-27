@@ -214,10 +214,10 @@ deadzones, and the hold times. A test fails when a menu entry falls in no group.
 
 ```
 SettingsSchema        every entry has a category; `menu: false` hides debug and tuning switches (test: no entry without one)
-SettingsMenuModel     pure: a toggle, slider or option list per entry, unsaved rows marked `*`
+SettingsMenuModel     pure: a toggle, slider or option list per entry
                       `unit` follows a number (`0.35 s`); `exp` lets the slider and the D-pad's steps grow with the value
-SettingsScreen        Back, Revert, Defaults, Apply (left to right; up from the first row is Apply) -> Settings.save, revert, reset;
-                      the entry's description on the right
+SettingsScreen        Back at the left, Reset settings to defaults at the right (asks first; up from the first row is Back);
+                      the entry's description on the right. A menu's change is written by itself: Settings.change, flush
 MenuText              the menus' type size: `menu_text_size` is the body text's, STEPS every other variation's distance from it
 ControlsModel         pure: the profile list (built-in and saved) and each action's bindings (InputAdapter.ACTIONS only)
 BindingCapture        pure: the next pad button, stick direction, key or mouse button is the binding; B, Esc or 6 s cancels

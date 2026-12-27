@@ -84,7 +84,7 @@ func swap_to(type: StringName, livery: String = "") -> String:
 	last_result = problem if not problem.is_empty() else "ok"
 	if not problem.is_empty():
 		return problem
-	Settings.set_value(FreeFlightShips.SETTING, String(type))
+	Settings.change(FreeFlightShips.SETTING, String(type))
 	FreeFlightLivery.store(type, livery)
 	_keep_in_request(type)
 	if type != services.player_type():

@@ -184,7 +184,7 @@ func _on_chosen(id: StringName) -> void:
 
 # One of the encounter switches: the setting, its row, and the run's request, which the right panel reads and a restart repeats.
 func _flip_encounters(key: StringName) -> void:
-	Settings.set_value(key, not bool(Settings.get_value(key)))
+	Settings.change(key, not bool(Settings.get_value(key)))
 	(_frame.current_page() as ChoiceListScreen).button_of(key).text = FreeFlightSelect.switch_text(key)
 	if bool(Settings.get_value(key)) and encounters_wanted.is_valid():
 		encounters_wanted.call()

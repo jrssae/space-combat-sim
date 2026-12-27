@@ -54,7 +54,7 @@ static func store(type: StringName, key: String) -> void:
 	var pairs := PackedStringArray()
 	for hull: String in kept:
 		pairs.append("%s=%s" % [hull, kept[hull]])
-	Settings.set_value(SETTING, ",".join(pairs))
+	Settings.change(SETTING, ",".join(pairs))
 
 
 ## The livery `by` steps after `key` on `type`, round at the ends; "" for a hull with no choice.

@@ -79,7 +79,7 @@ func open_ship_list() -> ShipListScreen:
 ## Makes `type` the ship to fly: kept in the setting, shown in the row and the panel.
 func choose(type: StringName) -> void:
 	ship = FreeFlightShips.resolve(type)
-	Settings.set_value(FreeFlightShips.SETTING, String(ship))
+	Settings.change(FreeFlightShips.SETTING, String(ship))
 	if _ship_row != null:
 		_ship_row.text = _ship_text()
 	if view != null:
@@ -102,7 +102,7 @@ func _ship_text() -> String:
 
 
 func _toggle(key: StringName) -> void:
-	Settings.set_value(key, not bool(Settings.get_value(key)))
+	Settings.change(key, not bool(Settings.get_value(key)))
 	_refresh(key)
 
 
