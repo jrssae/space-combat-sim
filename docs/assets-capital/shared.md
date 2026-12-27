@@ -615,7 +615,7 @@ central pod, about a Starfury's gun power, and it turns slower than a Starfury; 
 ### Scores
 
 The maintainer's scores say how much one ship is worth in a fight (* an estimate).
-A score counts the ship without its fighters; an Omega is 100, and a Starfury against a capital ship is 8.
+A score counts the ship without its fighters; a Starfury against a capital ship is 8.
 
 | Ship | Score | Ship | Score |
 |---|---|---|---|
@@ -629,9 +629,9 @@ A score counts the ship without its fighters; an Omega is 100, and a Starfury ag
 | Omega | 100 | Minbari Flyer | 1.1 |
 | Babylon 5 | 98 * | Sky Serpent | 0.9 |
 | G'Quan | 95 | Frazi, Falkosi, Delta-V | 0.8, 0.8, 0.6 |
-| Primus | 90 | Saturn 8, Saturn 4 transports | 0.7 *, 0.6 * |
-| White Star, Stormfalcon, Shadow scout, Drakh raider | 85 | Saturn 3 freighter, Saturn 4 and 8 tankers | 0.5 * |
-| Nova | 80 | Narn transport, Bokmai | 0.4 * |
+| Primus | 90 | Saturn 8, Saturn 4 transports | 0.9, 0.4 |
+| White Star, Stormfalcon, Shadow scout, Drakh raider | 85 | Saturn 3 freighter, Saturn 4 and 8 tankers | 0.3, 0.4, 0.3 |
+| Nova | 80 | Narn transport, Bokmai | 0.4 *, 0.3 |
 | Avioki | 70 | Skylark, Brezebel | 0.3 * |
 | Vorchan, Xill, Warbird | 65 | unarmed ships | 0 |
 
