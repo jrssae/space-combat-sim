@@ -351,7 +351,7 @@ pub struct World<'a> {
     pub rows: &'a Rows,
     /// The hull rows (the sweep's order: near hulls, then tier rows).
     pub hull_rows: &'a [u32],
-    /// The relations table by the core's faction indices, `factions` square (true: hostile).
+    /// How the factions regard each other, by the core's faction indices.
     pub relations: &'a Relations,
     /// The field's node in the World frame.
     pub origin: Vector3,
