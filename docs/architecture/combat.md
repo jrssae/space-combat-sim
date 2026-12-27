@@ -221,11 +221,11 @@ raiders re-target the player; maintainer decision).
 **Pooled explosions (M10-T11, roadmap L10).** Every explosion (a death, a mine, a missile's or torpedo's warhead, a capital's
 break-up blasts) is a slot of the world's `ExplosionPool` (`World/Effects/ExplosionPool`, made on first use): 64 slots, drawn
 by three `MultiMeshInstance3D`s that share one sphere and one `explosion_fireball.gdshader` material (age and noise seed in each
-instance's custom data) one quad, and the `explosion_flash.gdshader` and `explosion_glow.gdshader` materials (both face the camera, additive). An explosion
+instance's custom data) one quad, and the `explosion_flash.gdshader` and `explosion_glow.gdshader` materials. An explosion
 builds no node, mesh or material: three draw calls for any number. Each slot owns one `LightEmitter`, made once, in the rig's
 competition for the light's 0.25 s. The physics tick moves the slots (drift and pull), `_process` ages them and draws them a
 tick behind between their last two places, as interpolated nodes are. A slot is free again at 1.5 s, when the fireball is
-gone (the streaks, sprays and gas are the `FxPool`'s and live on; §16.5). With all 64 busy, the oldest gives its slot to the new
+gone (its bits and gas, §16.5, live on). With all 64 busy, the oldest gives its slot to the new
 one (`stolen`). The reduced effect is a slot with no light and the gas shell only. Mines keep their cap of 12 live
 explosions, counted by the pool's tag.
 

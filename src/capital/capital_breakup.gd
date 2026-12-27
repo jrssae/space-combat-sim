@@ -24,7 +24,7 @@ var faction: StringName = &""
 var label: String = ""
 ## Whether its sections fly on as wreckage; false for a hull that is blown to nothing (`CapitalData.leaves_pieces`).
 var leaves_pieces: bool = true
-## How much its blasts throw (`CapitalShip.death_look`).
+## How much its blasts throw (`look_of`).
 var look: ExplosionPool.Look = ExplosionPool.Look.BATTLE
 ## Its class's `breakup` row.
 var numbers: Dictionary = {}
@@ -57,7 +57,7 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 	var classes: Dictionary = CapitalData.table("breakup").get("classes", {})
 	b.numbers = classes.get(String(cls), classes.get(String(BlastTable.DEFAULT_CLASS), {}))
 	b.leaves_pieces = CapitalData.leaves_pieces(ship.type_id)
-	b.look = ship.death_look()
+	b.look = look_of(ship)
 	var chunk_by_name: Dictionary = {}
 	for raw: Variant in ship.hardpoints().get("chunks", []):
 		if raw is Dictionary:
@@ -186,6 +186,13 @@ func blast_of(index: int) -> BlastSpec:
 ## Where section `index`'s blast goes off now: its box's centre on its chunk's place in the wreck (World-local).
 func blast_point(index: int) -> Vector3:
 	return wreck.chunk_transform(index) * boxes[index].get_center()
+
+
+## How much the blasts of `cap`'s death throw: a cutscene's full spray when its class's data or a mission asks for it.
+static func look_of(cap: CapitalBody) -> ExplosionPool.Look:
+	var ship := cap as CapitalShip
+	var asked: bool = ship != null and (ship.cutscene_death or CapitalData.cutscene_death(ship.type_id))
+	return ExplosionPool.Look.CUTSCENE if asked else ExplosionPool.Look.BATTLE
 
 
 ## The way out of the ship at section `index`'s blast (World frame), for its spray of bits; zero for one at the ship's middle.

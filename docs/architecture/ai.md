@@ -129,7 +129,7 @@ the particle node count never changes. `HitResolver`, `RamResolver`, `ExplosionP
     that stay close round the fireball, every way, and a soft pink glow (a third multimesh of the pool). No long sparks, no embers.
   - `CUTSCENE`: `explosion_sparks`, `explosion_fragments`, the dense spray, and the torn scraps, which leave a hull along the way out at the blast.
     Asked for by hull in `breakup.cutscene` (`data/capitals/capitals.json`), or for one capital by a mission: `capitals[].cutscene_death` or
-    `m.set_cutscene_death`. `CapitalShip.death_look` answers for both.
+    `m.set_cutscene_death`. `CapitalBreakup.look_of` answers for both.
   - `FIRE`, the small fires on a wreck: `explosion_sparks` and `explosion_fragments`.
   - The reduced explosion throws the gas only.
 - **By size.** `burst_small`, `_medium`, and `_large` (16, 12, 12 emitters) and `spray_small`, `_medium`, and `_large` (8, 8, 12; `spray_scraps`

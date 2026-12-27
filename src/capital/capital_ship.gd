@@ -52,8 +52,7 @@ const REST_POINT_META: StringName = &"capital_rest_point"
 ## The catalogue type it was built from and its capital class (`capital_class` there: what its broadcast and drive read).
 var type_id: StringName = &""
 var capital_class: StringName = &""
-## Set by a mission: this ship dies as in a cutscene, with the full spray (`CapitalData.cutscene_death` for a whole class).
-var cutscene_death: bool = false
+var cutscene_death: bool = false  # set by a mission: it dies with the full spray (`CapitalBreakup.look_of`)
 var civilian: bool = false  # a liner: shown as a civilian, takes no orders, flies no wings (Q122)
 ## The sections as its collision knows them, the engines as nozzles and the spec the flight step flies (its helm is native).
 var sections: CapitalSections = null
@@ -420,13 +419,7 @@ func chunk_mesh(chunk_name: String, fragment: int = 0) -> Mesh:
 	return null
 
 
-## How much its death's blasts throw: a cutscene's full spray when its class's data or a mission asks for it.
-func death_look() -> ExplosionPool.Look:
-	return ExplosionPool.Look.CUTSCENE if cutscene_death or CapitalData.cutscene_death(type_id) else ExplosionPool.Look.BATTLE
-
-
 ## Whether weapon mount `mount` can fire, and bay `bay` launch (M10-T08: alive, its section standing, the ship fighting).
-## Its hardpoints as generated (`hardpoints.json`): weapons, bays, engines, ... Shared and read-only to the caller.
 func hardpoints() -> Dictionary:
 	return _hardpoints
 
