@@ -328,9 +328,9 @@ func _add_guns(asset_id: String, root: String, pose: PackedStringArray) -> void:
 		var entry: Dictionary = TurretRig.entry_of(rig_id) if not rig_id.is_empty() else {}
 		if entry.is_empty():
 			continue
-		var at: Vector3 = TurretRig._vec3(mount["position"])
-		var up: Vector3 = TurretRig._vec3(mount["rig_up"])
-		var forward: Vector3 = TurretRig._vec3(mount["forward"])
+		var at: Vector3 = JsonFile.vec3(mount["position"])
+		var up: Vector3 = JsonFile.vec3(mount["rig_up"])
+		var forward: Vector3 = JsonFile.vec3(mount["forward"])
 		var outboard: float = signf(up.cross(forward).x * at.x)
 		if is_zero_approx(outboard):  # a gun that turns about an axis pointing off the ship's side: its twin mirrors it
 			outboard = signf(up.x)
@@ -344,7 +344,7 @@ func _add_guns(asset_id: String, root: String, pose: PackedStringArray) -> void:
 				holder.transform = Transform3D(Basis.looking_at(forward, up).rotated(up, outboard * turn), at)
 			else:
 				parent.add_child(holder)
-				holder.position = TurretRig._vec3(node["origin"])
+				holder.position = JsonFile.vec3(node["origin"])
 				holder.rotation.x = clampf(tilt, deg_to_rad(lowest), deg_to_rad(float(entry["max_elevation_deg"])))
 			parents[str(node["name"])] = holder
 			var mesh := MeshInstance3D.new()
