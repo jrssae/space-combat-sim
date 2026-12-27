@@ -228,7 +228,7 @@ impl ScsSimCore {
         };
         let anchored = m.rigid.is_none() && {
             self.sync_reads += 1;
-            m.body.is_in_group(&names.anchored_group)
+            self.nav_bodies.contains(&m.body_id) || m.body.is_in_group(&names.anchored_group)
         };
         // The event columns' starting values: the hull and the selection as they are now; the events keep them.
         let hull_fraction = match &health {

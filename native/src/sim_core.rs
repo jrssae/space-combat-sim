@@ -106,8 +106,8 @@ struct Attrs {
     disabled: bool,
     // The faction index plus one its transponder broadcasts while the ship is disguised (M10-T02, `set_disguise`), else 0.
     disguise: u32,
-    // Tied to the World's anchor (`WorldFrame.ANCHORED_GROUP`: a buoy, the station, a gate) with no rigid body: its marker's
-    // velocity is against the anchor, and its row takes the anchor's own on top.
+    // Tied to the World's anchor (`WorldFrame.ANCHORED_GROUP`: a buoy, the station, a gate; a navigation point on one) with no rigid
+    // body: its marker's velocity is against the anchor, and its row takes the anchor's own on top.
     anchored: bool,
 }
 
