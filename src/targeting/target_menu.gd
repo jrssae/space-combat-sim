@@ -1,5 +1,5 @@
 class_name TargetMenu
-extends RefCounted
+extends RadialMenuPages
 ## The target menu's pages on a `RadialMenu` (architecture §18.19, M5-T25), pure. Opened with the candidate list as it is at
 ## that moment (the game is paused while it shows, so nothing in it goes stale): the first ring is the six categories with
 ## their counts, the second the nearest of one category (the launch base first in ALLIES) and "none" in the down slice; each ring has one slice per entry
@@ -31,7 +31,6 @@ const OBJECTIVE_LABEL_CHARS: int = 16
 const WAYPOINT_CATEGORIES: Array[TargetCategories.Category] = [TargetCategories.Category.NAVIGATION,
 		TargetCategories.Category.OBJECTIVES]
 
-var radial: RadialMenu = RadialMenu.new()
 ## The category whose ring is open, or -1 on the first ring and when closed.
 var category: int = -1
 
@@ -87,12 +86,8 @@ func open(candidates: Array[TargetInfo], own_position: Vector3, own_faction: Str
 	radial.open(HEADING, slots, Factions.HUD_LINE_COLOR)
 
 
-func is_open() -> bool:
-	return radial.is_open()
-
-
 func close(reason: StringName = &"close") -> void:
-	radial.close(reason)
+	super(reason)
 	category = -1
 	_subsystems = []
 	_pending = {}

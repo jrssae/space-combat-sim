@@ -23,7 +23,7 @@ One folder per area; a class is one file with the same name in snake case.
 | `src/mission/` | The mission framework: runner, script API, triggers, dialog, launches, control checks | `MissionRunner`, `MissionApi`, `MissionScript`, `MissionStage`, `Trigger*`, `LaunchDirector`, `DialogQueue` |
 | `src/encounters/` | Free-flight encounters | `EncounterDirector`, `EncounterPlan` |
 | `src/targeting/` | Target selection, the target menu, capital subsystems | `TargetingController`, `TargetingSystem`, `Targetable`, `TargetMenuDirector` |
-| `src/hud/` | The combat HUD, radar, comms and radial menus, pause menu, letterbox | `Hud`, `HudLayout`, `HudPainter`, `RadarModel`, `CommsMenuDirector`, `PauseMenu`, `Letterbox` |
+| `src/hud/` | The combat HUD, radar, comms and radial menus, pause menu, letterbox | `Hud`, `HudLayout`, `HudPainter`, `RadarModel`, `RadialMenuDirector`, `CommsMenuDirector`, `PauseMenu`, `Letterbox` |
 | `src/camera/` | The camera rig, cinematic shots and their sequencer, the station tour | `CameraRig`, `ChaseCameraMath`, `CinematicShot`, `ShotSequencer`, `TourDirector` |
 | `src/input/` | Pad and keyboard to commands; control profiles | `InputAdapter`, `InputSource`, `GodotInputSource`, `FlightCommand`, `CombatCommand`, `UiCommand`, `PilotCommand`, `ControlProfile` |
 | `src/rendering/` | Meshes from manifests, lights, LODs and far drawing, post effects, the per-frame passes | `MeshAssets`, `HullMaps`, `LightRig`, `LightPicker`, `LodSwitcher`, `FarProp`, `FramePasses`, `PostEffects`, `RenderStatus`, `ShaderWarmup` |
