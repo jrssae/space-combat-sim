@@ -1,6 +1,6 @@
 extends GutTest
-## The mass driver's arithmetic (`MassDriverRules`): the run of its lamps, its flash, how long a rock flies, what counts as
-## ahead of the bow, how a shot scatters.
+## The mass driver's arithmetic (`MassDriverRules`, `MassDriverRock`): the run of its lamps, its flash, how long a rock flies, what counts as
+## ahead of the bow, how a shot scatters, and where a rock is on its way.
 
 const PLANET_M: float = 4.78e6
 const TWO_FRAMES_S: float = 1.0 / 30.0
@@ -99,3 +99,22 @@ func test_a_field_reaches_three_kilometers_past_its_box() -> void:
 			[Vector3(1000.0, 0.0, 6900.0), true], [Vector3(1000.0, 0.0, 7100.0), false], [Vector3(1000.0, 3400.0, 0.0), true]]:
 		assert_eq(MassDriverRules.in_field(each[0], boxes), each[1], str(each[0]))
 	assert_false(MassDriverRules.in_field(Vector3.ZERO, []), "no field, no rock")
+
+
+func test_a_rock_leaves_with_the_ship_and_lands_on_the_ground_it_was_thrown_at() -> void:
+	var rock: MassDriverRock = autofree(MassDriverRock.new())
+	var drift := PackedFloat64Array([90.0, -4000.0, 30.0])
+	var way: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(0.8))
+	assert_true(rock.throw(_above(4.0e6), drift, Vector3.FORWARD, way, PLANET_M, 100.0))
+	var start: PackedFloat64Array = rock.place_at(100.0)
+	assert_almost_eq(start[2], PLANET_M + 4.0e6, 1e-6)
+	var next: PackedFloat64Array = rock.place_at(100.0 + TWO_FRAMES_S)
+	var speed := Vector3((next[0] - start[0]), (next[1] - start[1]), (next[2] - start[2])) / TWO_FRAMES_S
+	assert_almost_eq(speed - Vector3(90.0, -4000.0, 30.0), way * 650.0, Vector3.ONE * 5.0, "the ship's own motion and the driver's push")
+	var last: PackedFloat64Array = rock.place_at(100.0 + rock.flight_s)
+	assert_almost_eq(sqrt(last[0] * last[0] + last[1] * last[1] + last[2] * last[2]), PLANET_M, 1.0, "on the ground")
+	assert_true(rock.has_landed(100.0 + rock.flight_s))
+	assert_false(rock.has_landed(99.9 + rock.flight_s))
+	# From 4,000 km a degree is 70 km over the ground.
+	assert_between(rock.off_m, 50000.0, 62000.0, "0.8 degrees off")
+	assert_false(rock.throw(_above(4.0e6), drift, Vector3.BACK, Vector3.BACK, PLANET_M, 0.0), "a line into the void lands nowhere")

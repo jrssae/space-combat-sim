@@ -464,6 +464,39 @@ func _resolve_rocks(sim: SimCore, delta: float) -> void:
 			_ram_swept(RamMath.head_on(ship, rock, hit["point"]), rock, hit["point"], KIND_PROP)
 
 
+## Rams every ship that `rock` (as `RamRocks.rock` makes one, but with a motion of its own) meets on its way this tick, `spared` ones left
+## out. Returns the hulls it hit. For a rock that a mass driver threw: it is in no table, so its owner asks for each tick's step, after the
+## resolver's own tick.
+func strike_with(rock: Dictionary, reach_m: float, spared: PackedInt64Array, delta: float) -> Array[Damageable]:
+	var out: Array[Damageable] = []
+	var sim: SimCore = SimCore.for_tree(get_tree()) if enabled else null  # its rows are this tick's: the resolver read them just now
+	if sim == null or sim.core.hull_count() == 0:
+		return out
+	_delta = delta
+	var hulls: Array = sim.core.hull_columns()
+	var bodies: PackedInt64Array = hulls[0]
+	var nodes: PackedInt64Array = hulls[1]
+	var positions: PackedVector3Array = hulls[3]
+	var velocities: PackedVector3Array = hulls[4]
+	var radii: Array = Array(hulls[5])
+	var bases: PackedVector3Array = hulls[6]
+	var from: Vector3 = rock["start"]
+	var to: Vector3 = rock["end"]
+	for i: int in hulls[7] as PackedInt32Array:
+		var near: Vector3 = Geometry3D.get_closest_point_to_segment(positions[i], from, to)
+		if near.distance_to(positions[i]) > float(radii[i]) + reach_m + velocities[i].length() * delta or spared.has(bodies[i]):
+			continue
+		var hull := instance_from_id(nodes[i]) as Damageable
+		if hull == null or hull.hull.destroyed:
+			continue
+		var ship: Dictionary = _hull_from(bodies[i], nodes[i], true, positions[i], velocities[i], Basis(bases[i * 3], bases[i * 3 + 1], bases[i * 3 + 2]))
+		var hit: Dictionary = _sweep_pair(ship, rock, false)
+		if not hit.is_empty():
+			_ram_swept(ship, rock, hit["point"], KIND_PROP)
+			out.append(hull)
+	return out
+
+
 ## `ship` as it meets the sphere `rock` at `point`, its velocity cut to the part into the rock (`RamMath.head_on`).
 static func head_on(ship: Dictionary, rock: Dictionary, point: Vector3) -> Dictionary:
 	return RamMath.head_on(ship, rock, point)
