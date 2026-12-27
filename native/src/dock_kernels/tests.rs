@@ -2,6 +2,7 @@
 use super::*;
 
 mod homing;
+mod recall;
 
 fn v(x: f32, y: f32, z: f32) -> Vector3 {
     Vector3::new(x, y, z)
@@ -567,4 +568,50 @@ fn a_cleared_fighter_joins_a_bent_lane_along_its_far_end() {
         assert!(dot(sub(*p, approach_point(&row)), far) > -5.0, "never past the approach point: {p:?}");
     }
     assert!(close(neg(col_c(&end.unwrap().basis)), far, 1e-4), "and turns to lie along the lane there");
+}
+
+#[test]
+fn a_fighter_flying_home_keeps_its_place_behind_the_one_ahead() {
+    let carrier = Carrier { velocity: v(0.0, 0.0, -50.0), ..still() };
+    let row = Row { hold: Some(v(0.0, 0.0, -900.0)), side_mps2: 15.0, ..Row::bay(PHASE_RETURN, v(0.0, 0.0, -300.0), Basis::IDENTITY, v(0.0, 0.0, -1.0), 100.0, 50.0, 0.0, Vector3::ZERO) };
+    // At 150 m/s to starboard past the carrier's bow, bound for a point 600 m on.
+    let (at, wanted, aim) = (v(-800.0, 0.0, -900.0), v(150.0, 0.0, -50.0), v(-200.0, 0.0, -900.0));
+    let mps = |row: &Row, r: Vector3, w: Vector3| {
+        let out = sub(in_line(row, &carrier, at, wanted, aim, 30.0, &[(add(at, r), add(carrier.velocity, w))]), carrier.velocity);
+        assert!(out.y == 0.0 && out.z.abs() < 1e-3, "it stays on its way: {out:?}");
+        out.x
+    };
+    let slow = v(40.0, 0.0, 0.0);
+    assert!((mps(&row, v(LINE_GAP_M, 0.0, 0.0), slow) - 40.0).abs() < 0.01, "at its place it flies as fast as the one ahead");
+    let closing = mps(&row, v(160.0, 10.0, 0.0), slow);
+    assert!((closing - 40.0 - (2.0 * LINE_SHARE * 15.0 * 100.0).sqrt()).abs() < 0.1, "as fast as it can still shed: {closing}");
+    for (r, w, why) in [
+        (v(500.0, 0.0, 0.0), v(140.0, 0.0, 0.0), "far enough ahead and as fast"),
+        (v(100.0, 30.0, 0.0), slow, "beside its way"),
+        (v(-60.0, 0.0, 0.0), slow, "behind it"),
+        (v(100.0, 0.0, 0.0), Vector3::ZERO, "waiting at its place: a step aside passes that one"),
+        (v(100.0, 0.0, 0.0), v(-60.0, 0.0, 0.0), "coming the other way"),
+        (v(700.0, 0.0, 0.0), slow, "past where it is bound"),
+    ] {
+        assert_eq!(mps(&row, r, w), 150.0, "{why}");
+    }
+    let launched = Row { phase: PHASE_CLEAR, ..row };
+    assert_eq!(mps(&launched, v(60.0, 0.0, 0.0), slow), 150.0, "a launch runs out");
+}
+
+#[test]
+#[ignore = "a timing"]
+fn the_line_cost() {
+    let row = Row { hold: Some(v(0.0, 0.0, -900.0)), side_mps2: 15.0, ..top_row(PHASE_RETURN) };
+    let others: Vec<(Vector3, Vector3)> = (0..31).map(|k| (v(-700.0 + 40.0 * k as f32, 5.0, -900.0), v(60.0 + k as f32, 0.0, 0.0))).collect();
+    let time = |line: bool| {
+        let (mut sum, start) = (0.0, std::time::Instant::now());
+        for k in 0..1_000_000 {
+            let (at, wanted) = (v(-800.0 + (k % 100) as f32, 0.0, -900.0), v(150.0, 0.0, 0.0));
+            let slowed = if line { in_line(&row, &still(), at, wanted, v(400.0, 0.0, -900.0), 30.0, std::hint::black_box(&others)) } else { wanted };
+            sum += keep_off(&row, &still(), at, wanted, slowed, std::hint::black_box(&others)).x;
+        }
+        (start.elapsed().as_secs_f64() * 1e3, sum)
+    };
+    println!("among 32 craft: {:.0} ns a craft a tick stepping aside, {:.0} ns with its place in the line", time(false).0, time(true).0);
 }

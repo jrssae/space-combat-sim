@@ -120,6 +120,12 @@ pub const PAD_LANE_ROOM_M: f32 = 22.0;
 pub const PAD_LANE_M: f32 = 12.0;
 pub const LANE_AHEAD_S: f32 = 3.0;
 pub const SIDESTEP_MPS: f32 = 40.0;
+/// A fighter flying home keeps its place behind another that flies the same way within this of its own way, m, at least this fast, m/s: it
+/// closes on the place this far behind it, m, no faster than this share of its side thrust can shed (its nose is seldom on its way).
+pub const IN_LINE_M: f32 = 25.0;
+pub const IN_LINE_MPS: f32 = 10.0;
+pub const LINE_GAP_M: f32 = 60.0;
+pub const LINE_SHARE: f32 = 0.8;
 
 /// The carrier this tick, World frame: its origin, axes, velocity and spin.
 #[derive(Clone, Copy)]
@@ -459,6 +465,36 @@ pub fn sidestep(p: Vector3, v: Vector3, others: &[(Vector3, Vector3)], room_m: f
     }
     let most = length(out);
     if most > SIDESTEP_MPS { scale(out, SIDESTEP_MPS / most) } else { out }
+}
+
+/// `wanted`, the velocity `row` asks its fighter at `p` (World) to hold on its way to `aim`, slowed for those of `others` (place, velocity)
+/// that fly ahead of it on that way, so that the line coming home never closes up on one that slows down. In a lane they fly side by side
+/// and only step aside.
+pub fn in_line(row: &Row, carrier: &Carrier, p: Vector3, wanted: Vector3, aim: Vector3, brake_mps2: f32, others: &[(Vector3, Vector3)]) -> Vector3 {
+    let offset = sub(p, carrier.position);
+    let round = if carrier.swinging { Vector3::ZERO } else { cross(carrier.spin, offset) };
+    let frame = add(carrier.velocity, round);
+    let own = sub(wanted, frame);
+    let mps = length(own);
+    if row.phase != PHASE_RETURN || mps <= IN_LINE_MPS || in_lane(row, xform_inv(&carrier.basis, offset)) {
+        return wanted;
+    }
+    let way = scale(own, 1.0 / mps);
+    let brake = LINE_SHARE * if row.side_mps2 > 0.0 { row.side_mps2 } else { brake_mps2 };
+    let far = length(sub(aim, p));
+    let mut most = mps;
+    for &(q, w) in others {
+        let r = sub(q, p);
+        let ahead = dot(r, way);
+        if ahead <= 0.0 || ahead > far || dot(r, r) - ahead * ahead > IN_LINE_M * IN_LINE_M {
+            continue;
+        }
+        let its = dot(sub(w, frame), way);
+        if its >= IN_LINE_MPS {
+            most = most.min(its + (2.0 * brake * (ahead - LINE_GAP_M).max(0.0)).sqrt());
+        }
+    }
+    if most < mps { add(frame, scale(way, most)) } else { wanted }
 }
 
 /// `wanted`, the velocity `row` asks its fighter at `p` (World, moving with `v`) to hold, with its step aside from the carrier's `others`.

@@ -106,7 +106,9 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   from in front, stops there, joins its lane's axis once cleared and comes to its approach point (`lane_velocity`), is drawn in at a walk (`BAY_ENTRY_MPS`,
   30 m/s at most), and in a lift bay waits on the floor (`EVENT_IN_BAY`) until the lift takes the craft aboard down
   (`begin_lower`). Rows depend on themselves alone, but for the `sidestep` round the
-  carrier's other craft. A hangar's rows run `step_bodies` on the main thread: they read the carrier
+  carrier's other craft and the **line** (`in_line`): a craft flying home behind another that goes its way, within 25 m of its own way, closes on the
+  place 60 m behind it only as fast as it can still shed, and steps aside from the rest. In 1400 modeled recalls of an Omega's 32 through hard
+  turns (`tests::recall`) 3.6 % saw two craft touch instead of 8.6 %, all home as soon (375 s); 0.3 us a craft a tick. A hangar's rows run `step_bodies` on the main thread: they read the carrier
   and each craft flying home from the physics server and place every other craft's body themselves (transform, velocity, the
   carrier's spin); GDScript hears the events and steers the craft flying home. 1 and 6 threads are identical.
 - **A carrier under way** (`HangarMotion`). A craft coming home is told what the carrier's mains add in a second (`lead`), else it would trail
@@ -159,7 +161,7 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   placed the bodies), the native rows about 1.7 us a craft under the dock; a hangar with nobody out and its bays at rest sleeps.
 - **Console.** `hangar [info|list|stock|launch [type|wing] [n]|recall|jump|auto on|off|door <bay> open|shut|fold <ship>]`;
   provider `hangars` (`info.md`).
-- **Tests.** `test_blocked_lanes`; Rust `dock_kernels::ahead`, `dock_kernels::tests::homing` (fighters called home from anywhere, none into its carrier), `dock_kernels::tests` (a bay launch's run and speed, a lift up then the run, a capture at a walk, the wait and the
+- **Tests.** `test_blocked_lanes`; Rust `dock_kernels::ahead`, `dock_kernels::tests::homing` (fighters called home from anywhere, none into its carrier), `tests::recall` (32 called home together, and how many of them touch), `dock_kernels::tests` (a bay launch's run and speed, a lift up then the run, a capture at a walk, the wait and the
   lift down, a pad row unchanged), `capital_brain::tests` (threat counts, no event for an unchanged count); GUT `test_hangar_rules` (options, wing sizes, the next wing, calm, hurt, the jump's wait, callsigns, lanes on a lift, at a
   hall's back and mid-hall, shared lanes, the lift's states, a scenario's `hangar`), `test_wing_fold`, `test_carrier_launch` (wings,
   lift, doors, a fold, threat and calm, the jump's wait, a hulk), `test_carrier_traffic` (three carriers get every craft home

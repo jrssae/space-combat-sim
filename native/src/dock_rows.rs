@@ -351,7 +351,8 @@ impl ScsDockRows {
                 let key = self.keys[i];
                 let others: Vec<(Vector3, Vector3)> = near.iter().filter(|c| c.0 != key).map(|c| (c.1, c.2)).collect();
                 fly_keys.push(key);
-                fly_v.push(dk::keep_off(&self.rows[i], &carrier, at, v, o.velocity, &others));
+                let wanted = dk::in_line(&self.rows[i], &carrier, at, o.velocity, o.position, brake_mps2, &others);
+                fly_v.push(dk::keep_off(&self.rows[i], &carrier, at, v, wanted, &others));
                 fly_nose.push(neg(col_c(&o.basis)));
             } else {
                 server.body_set_state(rid, BodyState::TRANSFORM, &Transform3D::new(o.basis, o.position).to_variant());

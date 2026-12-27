@@ -11,21 +11,21 @@ use crate::rows::{ROLE_SURFACE, Rows};
 use crate::surface::from_packed;
 use crate::v3::rotated;
 
-const DT: f64 = 1.0 / 60.0;
+pub(super) const DT: f64 = 1.0 / 60.0;
 // A Starfury: its mains and retros, its side thrusters, m/s2, and how fast it turns, rad/s.
-const MAIN: f32 = 30.0;
-const SIDE: f32 = 15.0;
+pub(super) const MAIN: f32 = 30.0;
+pub(super) const SIDE: f32 = 15.0;
 const RATE: f32 = 1.05;
 
 // An Omega: a long hull with a drum round its middle.
-fn hits_hull(p: Vector3) -> bool {
+pub(super) fn hits_hull(p: Vector3) -> bool {
     let beside = (p.x * p.x + p.y * p.y).sqrt();
     (p.z > -590.0 && p.z < 929.0 && beside < 115.0) || ((p.z + 76.0).abs() < 110.0 && beside < 320.0)
 }
-const SHELL_M: f32 = 933.0;
+pub(super) const SHELL_M: f32 = 933.0;
 
 // The same as the core has it, two boxes.
-fn omega() -> Rows {
+pub(super) fn omega() -> Rows {
     let mut rows = Rows::default();
     let volume = |z: f64, half: [f64; 3]| [0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, z, half[0], half[1], half[2]];
     let volumes = [volume(170.0, [115.0, 115.0, 760.0]), volume(-76.0, [320.0, 320.0, 110.0])].concat();
@@ -41,7 +41,7 @@ fn omega() -> Rows {
     rows
 }
 
-fn starfury() -> Ship {
+pub(super) fn starfury() -> Ship {
     let (main, side) = (f64::from(MAIN), f64::from(SIDE));
     let turn = Vector3::new(RATE, RATE, 1.5);
     Ship { capability: Capability { a_main: main, a_retro: main, a_rcs_x: side, a_rcs_y: side, rate_max: turn, alpha_max: scale(turn, 3.0) }, radius: 10.0, ..Ship::default() }
@@ -53,26 +53,26 @@ fn omega_row(hold: bool) -> Row {
     row
 }
 
-struct Craft {
-    at: Vector3,
-    v: Vector3,
-    basis: Basis,
+pub(super) struct Craft {
+    pub(super) at: Vector3,
+    pub(super) v: Vector3,
+    pub(super) basis: Basis,
 }
 
 impl Craft {
     // At `at` with `v`, its nose the way it goes.
-    fn bound(at: Vector3, v: Vector3) -> Craft {
+    pub(super) fn bound(at: Vector3, v: Vector3) -> Craft {
         let back = scale(normalized(v), -1.0);
         let right = normalized(cross(Vector3::new(0.1, 1.0, 0.05), back));
         Craft { at, v, basis: Basis::from_cols(right, cross(back, right), back) }
     }
 
     // One tick of `CarrierPads.steer` to `wanted`, its nose on the change or on `course`; one that `dodges`, or is `lined` up on its lane with its nose
-    // held, pushes with all it has.
-    fn steer(&mut self, wanted: Vector3, course: Vector3, dodges: bool, lined: bool) {
-        let change = sub(wanted, self.v);
-        let turns = length(change) > 30.0;
-        let nose = normalized(if turns { change } else { course });
+    // held, pushes with all it has. `lead` is what its carrier gains by its thrust in a second.
+    pub(super) fn steer(&mut self, wanted: Vector3, course: Vector3, dodges: bool, lined: bool, lead: Vector3) {
+        let turns = length(sub(wanted, self.v)) > 30.0;
+        let change = sub(add(wanted, lead), self.v);
+        let nose = normalized(if turns { change } else if length(lead) > 0.5 * SIDE { lead } else { course });
         let ahead = scale(col_c(&self.basis), -1.0);
         let axis = cross(ahead, nose);
         let angle = libm::atan2(f64::from(length(axis)), f64::from(dot(ahead, nose))) as f32;
@@ -110,7 +110,7 @@ fn home(row: &mut Row, mut craft: Craft, yaw: f32, seconds: f64) -> (Option<(f64
         let own: &[i32] = if in_lane(row, xform_inv(&c.basis, craft.at)) { &[] } else { &[0] };
         let dodge = out.steer(&Around::hulls(&rows, own, &[&wrecks]), &body, &ship, &wish);
         let wanted = dodge.unwrap_or(wanted);
-        craft.steer(wanted, scale(col_c(&o.basis), -1.0), dodge.is_some(), own.is_empty());
+        craft.steer(wanted, scale(col_c(&o.basis), -1.0), dodge.is_some(), own.is_empty(), Vector3::ZERO);
         let local = xform_inv(&c.basis, craft.at);
         if hits_hull(local) {
             return (Some((t, local, length(craft.v))), 0.0);
@@ -122,7 +122,7 @@ fn home(row: &mut Row, mut craft: Craft, yaw: f32, seconds: f64) -> (Option<(f64
 }
 
 // A spread of numbers 0 to 1, the same every run.
-fn some(seed: u32) -> f32 {
+pub(super) fn some(seed: u32) -> f32 {
     let mut h = seed.wrapping_mul(0x9E37_79B9);
     h = (h ^ (h >> 15)).wrapping_mul(0x85EB_CA6B);
     h = (h ^ (h >> 13)).wrapping_mul(0xC2B2_AE35);
