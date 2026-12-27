@@ -10,7 +10,7 @@ const MODES: Dictionary = {
 	&"ea_warlock": ["beams", "torpedoes"],
 	&"centauri_vorchan": ["guns"],
 	&"centauri_vorchan_ii": ["guns"],
-	&"brakiri_avioki": ["guns"], &"centauri_primus": [], &"centauri_primus_driver": [], &"minbari_sharlin": ["beams"],
+	&"brakiri_avioki": ["guns"], &"centauri_primus": [], &"centauri_primus_driver": ["mass driver"], &"minbari_sharlin": ["beams"],
 	&"isa_whitestar": ["guns", "beams"], &"isa_victory": ["beams", "big gun"],
 	&"narn_gquan": ["guns", "beams", "mines"], &"drakh_raider": ["beams"],
 	&"drazi_sunhawk": ["guns", "beams", "missiles"],

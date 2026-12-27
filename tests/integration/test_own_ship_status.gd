@@ -179,4 +179,6 @@ func test_only_a_hull_with_turrets_or_interceptors_has_rows() -> void:
 			expected.append("INTERCEPTORS")
 		if MainGun.of(own) != null:
 			expected.append("BIG GUN")
+		if not MassDriver.block_of(own.hardpoints()).is_empty():
+			expected.append("MASS DRIVER")
 		assert_eq(labels, expected, str(type))

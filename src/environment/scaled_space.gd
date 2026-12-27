@@ -48,6 +48,7 @@ var _placements: Dictionary = {}  # StringName -> ScaledPlacement
 var _dots: Dictionary = {}  # StringName -> MeshInstance3D, a planet's far dot
 var _dotted: Dictionary = {}  # StringName -> bool, drawn as its dot now
 var _albedo: Dictionary = {}  # StringName -> Color, a planet's mean albedo (linear)
+var _hits_shown: Dictionary[StringName, int] = {}  # how many places a planet's surface shows struck
 var _star: StringName = &""
 var _sun_direction: Vector3 = Vector3.UP
 var _has_sun: bool = false
@@ -142,6 +143,7 @@ func refresh(camera: Camera3D) -> void:
 		(sphere.material_override as ShaderMaterial).set_shader_parameter(&"layer_depth", placed.depth)
 		if _shells.has(id):
 			(_shells[id].material_override as ShaderMaterial).set_shader_parameter(&"layer_depth", placed.depth)
+	_paint_hits(world)
 	if _has_sun:
 		for id: StringName in system.body_ids:
 			# Each body is lit from where the star is seen from it, not from the camera.
@@ -164,6 +166,13 @@ func refresh(camera: Camera3D) -> void:
 			(_spheres[id].material_override as ShaderMaterial).set_shader_parameter(&"sun_body", sun_body)
 			if _shells.has(id):
 				(_shells[id].material_override as ShaderMaterial).set_shader_parameter(&"sun_body", sun_body)
+
+
+# The rocks that struck the planets with maps, on their surfaces.
+func _paint_hits(world: WorldFrame) -> void:
+	var drivers: MassDrivers = MassDrivers.of(world)
+	for id: StringName in _frames if drivers != null else {}:
+		_hits_shown[id] = drivers.hits.paint(_spheres[id].material_override as ShaderMaterial, id, int(_hits_shown.get(id, 0)), SimClock.now())
 
 
 ## Where body `id` is from the World's anchor at `time_s`: three numbers, m, game axes; empty when it cannot be told.
@@ -266,6 +275,7 @@ func _build(system: StarSystem) -> void:
 	_albedo.clear()
 	_shells.clear()
 	_frames.clear()
+	_hits_shown.clear()
 	_placements.clear()
 	_system = system
 	_star = &""

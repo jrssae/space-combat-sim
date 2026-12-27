@@ -6,6 +6,7 @@ extends RefCounted
 ## - `bay_doors`: a roll-up door starts to open or to shut (`BayDoorNode.moving`), at the door.
 ## - `breakup`: a section of a wreck blows (`CapitalWrecks.blast_set_off`), at the blast. The first section's blast is the
 ##   death's, so a hull that names a `death` sound plays that one there and this from the second section on.
+## - `mass_driver`: the lamps' run (`charge`), the rock leaving (`shot`), the next one coming in (`load`) (`MassDrivers`), at the cradle.
 ##
 ## They play on the `AudioDirector`'s pooled voices as guns do: none is taken beyond earshot, and a hangar's next launch or a
 ## door's next move fades its last out (`ShotTails`). A section's blast rings to its end. The events only answer signals, bound to
@@ -55,6 +56,11 @@ func watch(capital: CapitalBody) -> void:
 	var racks: WarshipRacks = WarshipRacks.of(ship)
 	if racks != null and not racks.launched.is_connected(_on_launched):
 		racks.launched.connect(_on_launched.bind(id, racks.get_instance_id()))
+	var drivers: MassDrivers = MassDrivers.of(ship.world)
+	if drivers != null and drivers.chase_began.get_connections().is_empty():
+		drivers.chase_began.connect(_on_driver.bind("charge"))
+		drivers.load_began.connect(_on_driver.bind("load"))
+		drivers.fired.connect(func(thrower: CapitalShip, _rock: MassDriverRock) -> void: _on_driver(thrower, "shot"))
 	for door: BayDoorNode in ship.bay_doors.values():
 		if not door.moving.is_connected(_on_door_moving):
 			door.moving.connect(_on_door_moving.bind(id, door.get_instance_id()))
@@ -64,6 +70,12 @@ func _on_launched(craft: Node3D, ship_id: int, dock_id: int) -> void:
 	var sound: StringName = _sound_of(ship_id, "launch")
 	if sound != &"":
 		_audio.play_shot(sound, craft.global_position, 0.0, GunSounds.jitter(), dock_id)
+
+
+func _on_driver(ship: CapitalShip, part: String) -> void:
+	var sound: StringName = HullSounds.driver(ship.type_id, part)
+	if sound != &"":
+		_audio.play_shot(sound, ship.global_transform * MassDrivers.of(ship.world).driver_of(ship).cradle, 0.0, 1.0, ship.get_instance_id())
 
 
 func _on_door_moving(_opening: bool, at: Vector3, ship_id: int, door_id: int) -> void:

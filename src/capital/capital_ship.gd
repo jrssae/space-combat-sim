@@ -194,6 +194,7 @@ func enter_play() -> void:
 		CapitalBeams.attach(_world_signals).join(self)  # its beam emitters on the native rows (M10-T12)
 		CapitalGuns.attach(_world_signals).join(self)  # its guns and launchers on the native rows (M10-T14)
 		MineLayers.join_ship(self, _world_signals)  # its mine mounts, laid by the core (M10-T15)
+		MassDrivers.join_ship(self, _world_signals)
 		CapitalRecovery.attach(_world_signals).join(self)  # it heals, or goes into shock, if its kind does
 		if mooring != null:
 			mooring.join(_world_signals)
@@ -220,9 +221,8 @@ func stow() -> void:
 # Off the core's helm, brain, flight and weapon rows, its surface with them.
 func _leave_tables() -> void:
 	if _world_signals != null and is_instance_valid(_world_signals):
-		var tables: Array[Node] = [CapitalRecovery.of(_world_signals), CapitalFlight.of(_world_signals), CapitalBrains.of(_world_signals),
-				CapitalBeams.of(_world_signals), CapitalGuns.of(_world_signals), MineLayers.of(_world_signals)]
-		for table: Node in tables:
+		for table: Node in [CapitalRecovery.of(_world_signals), CapitalFlight.of(_world_signals), CapitalBrains.of(_world_signals),
+				CapitalBeams.of(_world_signals), CapitalGuns.of(_world_signals), MineLayers.of(_world_signals), MassDrivers.of(_world_signals)]:
 			if table != null:
 				table.call(&"leave", self)
 	surfaces.clear(get_instance_id(), rotors)

@@ -111,6 +111,9 @@ func _feed_flown_weapons(input: HudInput, weapons: FlownWeapons) -> void:
 		input.beams = "on" if weapons.beams_on() else "off"
 	if weapons.mode == FlownWeapons.Mode.MISSILES:
 		input.tubes = weapons.tubes()
+	if weapons.mode == FlownWeapons.Mode.DRIVER:
+		var driver: MassDriver = weapons.driver_state()
+		input.guns_ready = driver != null and driver.waits == MassDriver.Wait.NONE
 	input.shield_up = weapons.shield_up()
 	input.gun_bears = weapons.bears()
 	input.muzzle_position = weapons.muzzle_center()

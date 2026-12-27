@@ -33,6 +33,7 @@ Tests: `test_vorlon_destroyer`, `test_capital_poses`, `test_opening_hull`, `test
   posed parts and stops its healing. An emitter's section shot off takes its beam along; none, or no power, and there is no shield. `keep(true)`
   holds them up without a shot, `keep(false)` down, `free_again()` ends either; a pilot who holds the trigger does the first ([flown capital](flown-capital.md)). Console: `capital gather [on|off|free]`.
 - **What a hull brings.** For moving parts, `PieceSpec(name, atlas, pivot, axis, closed_deg, move_s)` per part (`open_m` for
-  a slide, `runs_open` for what turns in a hold; `CapitalSpec.indoors` puts the hold's walls on the interior layer) and its sections on that piece. For the emitters, hardpoints of kind `emitter` and `CapitalSpec.meeting_point`. For two paints, a sheen with
+  a slide, `runs_open` for what turns in a hold, `fixed` for what never moves and can break off a ship that flies on, `CapitalRotor.come_off`, such as
+  [the mass driver](mass-driver.md); `CapitalSpec.indoors` puts the hold's walls on the interior layer) and its sections on that piece. For the emitters, hardpoints of kind `emitter` and `CapitalSpec.meeting_point`. For two paints, a sheen with
   `variant_share` 0.2 and its second colors (`docs/assets-capital/shared.md`): the display name picks, so a ship keeps its
   paint, on its moving parts too. No script. A broken swing or focus stops the build with a warning that names the entry.

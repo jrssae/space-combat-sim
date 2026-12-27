@@ -40,13 +40,13 @@ static func counts(ship: CapitalShip) -> PackedInt64Array:
 
 ## The rows for `counts`, the turrets under `order` with a hostile selected or not (`has_target`), for `mines`
 ## (`MineLayers.standing`), for `wings` (`WingPage.states`), for `jump` (`OwnJumpPoint.state`), for `main_gun` (`MainGun.state`) and for `collapser` (`CollapserAim.look`, or `JumpCollapser.recharge_state` in another weapon mode),
-## for `fade` (`OwnFade.state`) and for `hold` (`CapitalPoses.hold_state`); `locked` false: the hostile is a
+## for `fade` (`OwnFade.state`), for `hold` (`CapitalPoses.hold_state`) and for `driver` (its mass driver, null without); `locked` false: the hostile is a
 ## stealthy ship this one has no lock on. `one_weapon` names the turrets when they are one gun (`TurretOrders.one_weapon`): it is
 ## engaged or not, and its bar is the share of its muzzles that work.
 static func rows(counted: PackedInt64Array, order: TurretOrders.Order, has_target: bool, mines: PackedInt64Array = MineLayers.NONE_LAID,
 		wings: Array[Dictionary] = [], jump: Dictionary = {}, locked: bool = true,
 		main_gun: Dictionary = {}, collapser: Dictionary = {}, one_weapon: String = "",
-		fade: Dictionary = {}, hold: Dictionary = {}) -> Array[Dictionary]:
+		fade: Dictionary = {}, hold: Dictionary = {}, driver: MassDriver = null) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if counted[Count.TURRETS] > 0:
 		var warns: bool = order == TurretOrders.Order.CEASE_FIRE or (order == TurretOrders.Order.MY_TARGET and not (has_target and locked))
@@ -68,6 +68,8 @@ static func rows(counted: PackedInt64Array, order: TurretOrders.Order, has_targe
 		out.append(main_gun_row(main_gun))
 	if not collapser.is_empty():
 		out.append(collapser_row(collapser))
+	if driver != null:
+		out.append(driver_row(driver, SimClock.now()))
 	return out
 
 
@@ -268,3 +270,19 @@ static func _row(label: String, working: int, all: int, state: String, warns: bo
 	var down: bool = working == 0
 	return {"label": label, "share": share, "bar": HudLayout.hull_color(share), "state": DOWN if down else state,
 			"state_color": HudLayout.RED if down else HudLayout.AMBER if warns else HudLayout.LINE_COLOR, "down": down}
+
+
+## The mass driver: what it is ready to fire at and how far off that is, or why it does not fire (amber; red once it is shot off).
+static func driver_row(driver: MassDriver, now: float) -> Dictionary:
+	var text: String = driver.wait_text(now).to_upper()
+	var color: Color = HudLayout.AMBER
+	match driver.waits:
+		MassDriver.Wait.NONE:
+			text = "READY" + GAP + "%s %.0f KM" % [driver.ahead_name.to_upper(), driver.ahead_m / 1000.0]
+			color = HudLayout.LINE_COLOR
+		MassDriver.Wait.LOADS, MassDriver.Wait.RECOVERS:
+			color = Color(HudLayout.LINE_COLOR, QUIET)
+		MassDriver.Wait.SHOT_OFF, MassDriver.Wait.NO_POWER:
+			color = HudLayout.RED
+	var off: bool = driver.waits == MassDriver.Wait.SHOT_OFF
+	return {"label": "MASS DRIVER", "share": driver.readiness(now), "bar": color, "state": text, "state_color": color, "down": off}

@@ -119,6 +119,21 @@ func play(b: CapitalBreakup, delta: float) -> void:
 			_bodies.erase(b)
 
 
+## Takes `chunks` that came off a ship still in play, called `label`, as wreckage in the world: held where they are until released.
+func take_loose(label: String, chunks: Array[CapitalChunk]) -> void:
+	var b := CapitalBreakup.new()
+	b.label = label
+	for chunk: CapitalChunk in chunks:
+		add_child(chunk)
+		chunk.reset_physics_interpolation()
+		for other: CapitalChunk in chunks:
+			if other != chunk:
+				chunk.add_collision_exception_with(other)
+	_bodies[b] = chunks
+	_trim()
+	_tell_pilots()
+
+
 ## The break-ups still playing.
 func playing() -> Array[CapitalBreakup]:
 	return _playing

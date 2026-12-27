@@ -105,6 +105,7 @@ WEIGHTS: dict[str, float] = {
     "integration/test_vortex_cover.gd": 115,
     "integration/test_civilian_escort.gd": 113,
     "integration/test_flown_weapons.gd": 113,
+    "integration/test_mass_driver.gd": 110,  # from a desktop, until it has run on CI
     "integration/test_station_tour.gd": 112,
     "integration/test_hold_stops_in_time.gd": 110,  # from a local run
     "integration/test_capitals_apart.gd": 109,

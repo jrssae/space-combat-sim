@@ -75,6 +75,7 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   vortex of the gate whose line it stands in. Any ship will do, a friend's too, as for every weapon on the trigger; the rest is `JumpCollapser.fire_at`'s rules. While it is chosen the HUD row COLLAPSER reads READY with
   what it hits and how far off, or why not: NO TARGET, TARGET USES NO JUMP POINT, GATE NOT OPEN, ALREADY HIT, OUT OF REACH, CLOSES TOO SOON (a captain holds
   that shot too), CANNOT FIRE NOW, RECHARGES.
+- **The mass driver** (`Mode.DRIVER`) is a mode of its own too, no mount of the rows: a press begins a shot at the planet ahead ([§22.36](mass-driver.md)).
 - **Beams go on with a press and off with the next** (Q323, every capital a player flies). `CombatCommand.fire_pressed` is the press.
   Each beam on the trigger holds a `charge` in the rows (`beam_kernels/burning.rs`) and lights at once on any charge at all; empty,
   it goes off until a new press. A full charge does one cycle's damage, drawn as a steady beam, over **5 s, the longest any

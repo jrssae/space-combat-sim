@@ -50,6 +50,29 @@ static func entries_of(chunk: Dictionary) -> Array[Dictionary]:
 	return out
 
 
+## All of section `section` of `ship` as one part, for one that comes off a ship still in play; null for one with no chunk of its own.
+static func of_section(ship: CapitalShip, section_name: String) -> CapitalWreckPart:
+	for chunk: Dictionary in ship.hardpoints().get("chunks", []):
+		if str(chunk.get("name", "")) != section_name:
+			continue
+		var by_section: Dictionary = {}
+		for entry: Dictionary in ship.sections.pieces:
+			by_section[str(entry["name"])] = entry.get("shapes", [])
+		var pivot := Vector3.ZERO
+		for rotor: CapitalRotor in ship.rotors:
+			if rotor.piece_name == str(chunk.get("piece", "")):
+				pivot = rotor.pivot
+		var part := CapitalWreckPart.new()
+		var at: Vector3 = JsonFile.vec3(chunk["offset"])
+		part.pose = Transform3D(Basis.IDENTITY, at)
+		part.to_part = Transform3D(Basis.IDENTITY, pivot - at)
+		part.mesh = ship.chunk_mesh(section_name)
+		part.shapes = shapes_for(chunk, section_name, by_section)
+		part.mass_kg = ship.mass * float((ship.sections.by_name.get(section_name, {}) as Dictionary).get("hull_share", 0.0))
+		return part
+	return null
+
+
 ## Loads the meshes `ship` comes apart in: once a type at its spawn, not in the frame it dies.
 static func load_meshes(ship: CapitalShip) -> void:
 	for chunk: Dictionary in ship.hardpoints().get("chunks", []):

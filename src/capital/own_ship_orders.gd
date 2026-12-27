@@ -121,7 +121,7 @@ func hud_rows() -> Array[Dictionary]:
 		var locked: bool = marker == null or TargetMenuFacts.is_locked(ship.get_instance_id(), marker.get_instance_id())
 		_status = CapitalStatus.rows(CapitalStatus.counts(ship), turrets.order_of(ship), not hostile.is_empty(), MineLayers.standing(ship),
 				WingPage.states(ship), jump.state(), locked, _main_gun_state(ship), _collapser_state(ship),
-				TurretOrders.one_weapon(ship), fade.state(), ship.poses.hold_state() if ship.poses != null else {})
+				TurretOrders.one_weapon(ship), fade.state(), ship.poses.hold_state() if ship.poses != null else {}, _driver_state(ship))
 		_status_of = ship.get_instance_id()
 		_status_at_s = now_s
 		status_reads += 1
@@ -138,6 +138,11 @@ func _collapser_state(ship: CapitalShip) -> Dictionary:
 	if collapser != null and ship.pilot != null and ship.pilot.weapons.mode == FlownWeapons.Mode.COLLAPSER:
 		return CollapserAim.look(collapser, ship, ship.pilot.selected_body())
 	return collapser.recharge_state(ship) if collapser != null else {}
+
+
+func _driver_state(ship: CapitalShip) -> MassDriver:
+	var drivers: MassDrivers = MassDrivers.of(services.world)
+	return drivers.driver_of(ship) if drivers != null else null
 
 
 ## The line that stands over all others in a capital with a gun that takes all its power: how long until the power is back, that the gun is
@@ -301,6 +306,8 @@ func forget() -> void:
 		MineLayers.forget_safe(flown())
 		if JumpCollapser.of(services.world) != null:
 			JumpCollapser.of(services.world).recharge_now(flown())
+		if _driver_state(flown()) != null:
+			_driver_state(flown()).reset()
 
 
 func _order_turrets(ship: CapitalShip, order: TurretOrders.Order) -> void:

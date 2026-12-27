@@ -1,14 +1,15 @@
 # `centauri_primus_driver` (M10-T296)
 
 The Centauri [Primus](centauri_primus.md) with a mass driver under its bow, from the same source model, which has the driver's shells. The
-hull, its paint, lights, bay and body frame are the Primus's own; this page has what differs.
+hull, its paint, lights, bay and body frame are the Primus's own; this page has what differs. The driver's rules:
+`docs/architecture/capital-ships/mass-driver.md`.
 
 | What | Where |
 |---|---|
 | Generator | `tools/procgen/assets/centauri_primus_driver.py`, on `centauri_primus.py` |
 | The driver: shells, drums, paint, collision, lamps, cradle | `tools/procgen/parts/centauri_primus_driver.py` |
 | Colors | `tools/procgen/styles/centauri_primus_driver.py` |
-| Tests | `tools/procgen/tests/test_centauri_primus_driver.py` (the build), `test_centauri_primus_driver_layout.py` |
+| Tests | `tools/procgen/tests/test_centauri_primus_driver.py` (the build), `test_centauri_primus_driver_layout.py`; `tests/integration/test_mass_driver.gd` |
 
 | | |
 |---|---|
