@@ -212,7 +212,7 @@ src/combat/blast_resolver.gd  BlastResolver: queues blasts, drives the batch, an
   `ExplosionLod.FLASH_S_PER_CBRT_J` was refitted so a Starfury's flash lasts as long as before.
 - **The table** (T03, Q53; `docs/assets-capital.md`, "Sections, mounts and blasts") is `blasts` in
   `data/capitals/capitals.json`: `sources` (the deaths of raiders, fighters, heavy fighters, small craft and civilians;
-  missiles, torpedoes, the three mines), and `sections`, a `[d0, R]` per explosive kind (magazine, fuel, reactor) and an
+  missiles, torpedoes, the two mines), and `sections`, a `[d0, R]` per explosive kind (magazine, fuel, reactor) and an
   impulse per blast class (cruiser, capital, dreadnought, and the ancients). A capital's class is its
   side's own row (`factions`: Shadows and Vorlons), else its loadout's class (`data/capitals/loadouts.json`), else its
   catalogue class (`classes` maps destroyer and carrier to capital, the strike carrier to cruiser). A pooled hull's death is

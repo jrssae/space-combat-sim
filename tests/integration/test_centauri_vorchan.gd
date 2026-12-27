@@ -2,7 +2,7 @@ extends GutTest
 ## The Vorchan-class warship (304 m) and the Vorchan II (608 m) in the real main scene, on their generated assets: each spawns
 ## from its catalog entry with its loadout, flies on its mains and turns about to brake (no retros), closes on a hostile and
 ## hits it, fires both plasma accelerators (the keel one past the beak's tip) in bursts of four without touching itself, swings
-## its six wing guns no further than 30 degrees onto targets of their own, drops its mines clear of its tail, leaves by the gate
+## its six wing guns no further than 30 degrees onto targets of their own, lays no mines, leaves by the gate
 ## (the Vorchan) or its own jump point (the Vorchan II), and dies by its break-up plan.
 
 const SMALL: StringName = &"centauri_vorchan"
@@ -180,13 +180,12 @@ func test_each_spawns_from_its_catalog_entry_with_its_loadout() -> void:
 			damage["%s %s" % [type, m["weapon"]]] = packed[2]
 			assert_eq(packed[0], 0.0, "%s: a gun, no launcher" % m["name"])
 		assert_eq(count, {"centauri_plasma_accelerator": 2, "centauri_light_particle": 6}, "%s: no missiles" % type)
-		var mines: Array[Dictionary] = MineLayers.of_hardpoints(cap.hardpoints(), type)
-		assert_eq(mines.size(), 1, "one mine drop")
-		damage["%s mine" % type] = MineKinds.blast(MineKinds.GUIDED).d0 * float(mines[0]["blast_scale"])
+		assert_false(MineLayers.lays(cap), "%s: no mines" % type)
+		assert_eq(cap.damage.mounts.size(), 8, "%s: its guns are all it mounts" % type)
 		cap.queue_free()
 		await wait_physics_frames(1)
 	assert_eq(load("res://assets/ships/centauri_vorchan_ii.tres").hull_max, II_TIMES * load("res://assets/ships/centauri_vorchan.tres").hull_max)
-	for weapon: String in ["centauri_plasma_accelerator", "centauri_light_particle", "mine"]:
+	for weapon: String in ["centauri_plasma_accelerator", "centauri_light_particle"]:
 		assert_almost_eq(float(damage["%s %s" % [BIG, weapon]]), II_TIMES * float(damage["%s %s" % [SMALL, weapon]]), 1e-4, "%s: 1.8 times" % weapon)
 
 
@@ -417,52 +416,6 @@ func test_both_have_only_a_weak_push_back() -> void:
 		assert_almost_eq(spec.pod_retro_thrust / spec.pod_main_thrust, 0.1, 1e-3, "%s: a weak retro push, as the raider carrier" % type)
 		assert_true(CapitalPropulsion.has_weak_retros(spec), "%s: it still turns about to brake" % type)
 
-
-func test_its_mines_leave_the_tail_clear_of_the_hull_and_the_iis_hit_harder() -> void:
-	var worst: Dictionary = {}
-	for type: StringName in TYPES:
-		var cap: CapitalShip = _spawn(type, CENTAURI, 1000.0)
-		if cap == null:
-			return
-		CapitalGuns.of(main.world).hold(cap, true)
-		var own_hits: Array[String] = []
-		cap.section_hit.connect(func(section: String, _info: HitInfo) -> void: own_hits.append(section))
-		cap.damageable.hits_landed.connect(func(_summary: HitSummary) -> void: own_hits.append("blast"))
-		var aft: Vector3 = cap.global_basis.z
-		var raider: Combatant = _raider(cap.global_position + aft * 2000.0)  # on its tail
-		var field: MineField = MineField.battle(main.world)
-		var stern: float = INF
-		var tail: float = float((MeshAssets.read_manifest(String(type))["aabb_max"] as Array)[2])
-		var laid: int = field.mines_laid
-		await _fly(5.0, func() -> bool: return field.mines_laid > laid)
-		assert_eq(field.mines_laid - laid, 4, "%s: four in a drop" % type)
-		var slots: Array[int] = []
-		for slot: int in field.capacity:
-			if field.is_alive(slot) and int((field.rows.info(slot) as Array)[3]) == cap.get_instance_id():
-				slots.append(slot)
-				stern = minf(stern, cap.to_local(field.to_global((field.rows.info(slot) as Array)[4])).z)
-		assert_eq(slots.size(), 4, "%s: each is its own" % type)
-		assert_gt(stern, tail + 10.0, "%s: well aft of the tail" % type)
-		gut.p("%s: the tail ends %.0f m aft, its mines start %.0f m aft" % [type, tail, stern])
-		await _fly(10.0)
-		for slot: int in slots:
-			assert_true(field.is_alive(slot), "%s: none touched its hull" % type)
-			assert_gt(cap.to_local(field.to_global((field.rows.info(slot) as Array)[4])).z, stern + 100.0, "they drift off astern")
-		BlastResolver.set_hit_log(true)
-		_place(raider, field.to_global((field.rows.info(slots[0]) as Array)[4]))  # flown into the first
-		await wait_physics_frames(4)
-		for hit: HitInfo in BlastResolver.hit_log():
-			if hit.target_id == raider.ship.get_instance_id():
-				worst[type] = maxf(float(worst.get(type, 0.0)), hit.damage)
-		BlastResolver.set_hit_log(false)
-		assert_eq(own_hits, [] as Array[String], "%s: they do it no harm" % type)
-		main.ships.release(raider)
-		field.clear()
-		cap.free()
-		await wait_physics_frames(2)
-	var mine: float = MineKinds.blast(MineKinds.GUIDED).d0
-	assert_almost_eq(float(worst.get(SMALL, 0.0)), mine, 0.02 * mine, "the Vorchan's mine does its kind's damage")
-	assert_almost_eq(float(worst.get(BIG, 0.0)), II_TIMES * mine, 0.02 * II_TIMES * mine, "the Vorchan II's 1.8 times that")
 
 
 func test_left_to_its_brain_each_brings_its_bow_on_a_hostile_and_hits_it() -> void:

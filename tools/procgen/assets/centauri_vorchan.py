@@ -10,7 +10,7 @@ file adds the running lights, names the damage sections and picks the size. The 
 Layout (authored frame: x to starboard, y up, z aft from the beak's tip, at 304 m): the beak, the neck, the core with a twin-barrel
 accelerator turret on its top and its keel and a pontoon each side, a side pod each side with a lit strip in its front, the curved
 wing with three light guns in each half, two humps on its top, a tall fin above and below, two slots in the trailing edge, which
-hold the engines, and the blunt tail between them, which drops the mines.
+hold the engines, and the blunt tail between them.
 
 Sections: the beak (the bridge), the neck, the reactor (the core), the pontoons, the pods, the wings, the stern (the engines, the
 humps and the tail) and the two fins.

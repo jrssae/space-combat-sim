@@ -456,7 +456,7 @@ Exactly one of `actor` or `origin`.
 - Route paces (`routes[].pace`): `player`, `none`
 - Waypoint demos (`routes[].waypoints[].demo`): `roll`, `flip_and_burn`, `strafe_box`, `pod_turn`, `all_stop`
 - Mine patterns (`minefields[].pattern`): `box`, `sphere`, `shell`, `ring`, `line`, `points`
-- Mine kinds (`minefields[].kind`): `mine_prox`, `mine_energy`, `mine_guided`
+- Mine kinds (`minefields[].kind`): `mine_prox`, `mine_energy`
 - Arrivals (`m.spawn` in a mission script): `none`, `jump`, `gate`
 - Arrival vias (`m.spawn`; none is the ship's own point): `gate`, `carrier`
 - Mission facts (`fact` trigger): `gate_jumps`, `hostile_hits`, `starfuries_lost`, `civilians_lost`, `buoys_lost`, `capitals_destroyed`, `capitals_in_play`, `dock_offers`, `repairs`, `tour_stops`, `player_hull`, `auto_track`, `cockpit_view`, `gate_offer`

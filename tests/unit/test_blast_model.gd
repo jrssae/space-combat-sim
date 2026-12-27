@@ -55,7 +55,7 @@ func test_the_table_holds_t03s_rows() -> void:
 		&"raider_death": [40.0, 80.0, 1500.0], &"fighter_death": [60.0, 100.0, 2000.0],
 		&"heavy_fighter_death": [78.0, 100.0, 2000.0], &"small_craft_death": [100.0, 150.0, 2500.0],
 		&"civilian_death": [400.0, 300.0, 3000.0], &"missile": [20.0, 20.0, 500.0], &"torpedo": [100.0, 60.0, 1500.0],
-		&"mine_prox": [300.0, 120.0, 2000.0], &"mine_energy": [250.0, 300.0, 4000.0], &"mine_guided": [400.0, 60.0, 1500.0],
+		&"mine_prox": [300.0, 120.0, 2000.0], &"mine_energy": [250.0, 300.0, 4000.0],
 		&"cruiser_magazine": [900.0, 400.0, 6000.0], &"cruiser_fuel": [600.0, 500.0, 6000.0],
 		&"cruiser_reactor": [1800.0, 1000.0, 6000.0], &"capital_magazine": [1800.0, 600.0, 1.0e4],
 		&"capital_fuel": [1200.0, 800.0, 1.0e4], &"capital_reactor": [4500.0, 2500.0, 1.0e4],

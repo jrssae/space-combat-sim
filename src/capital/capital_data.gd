@@ -163,6 +163,17 @@ static func weapon_entry(id: String) -> Dictionary:
 	return entry if entry is Dictionary else {}
 
 
+## Takes the mounts out of a built hull's `hardpoints` whose weapon the loadouts do not have: an asset built before its hull
+## lost a weapon shows none there and nothing of it can be hit, picked or fired.
+static func drop_lost_weapons(hardpoints: Dictionary) -> void:
+	var mounts: Variant = hardpoints.get("weapons")
+	if not (mounts is Array):
+		return
+	hardpoints["weapons"] = (mounts as Array).filter(func(mount: Variant) -> bool:
+		var weapon: Variant = (mount as Dictionary).get("weapon") if mount is Dictionary else null
+		return not (weapon is String) or (weapon as String).is_empty() or not weapon_entry(weapon).is_empty())
+
+
 ## What the pilots read for a weapon whose mounts are the muzzles of one gun (the Xill's rim), "" for one that is a gun a mount.
 static func one_weapon(id: String) -> String:
 	return str(weapon_entry(id).get("one_weapon", ""))

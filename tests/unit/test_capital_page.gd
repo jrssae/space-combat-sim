@@ -10,7 +10,7 @@ const TURRETS: Dictionary[StringName, int] = {
 	&"shadow_battlecrab": 1, &"shadow_battlecrab_1500": 1, &"shadow_battlecrab_2000": 1, &"shadow_scout": 0,
 	&"raider_strike_carrier": 0, &"ea_asimov": 0, &"ea_mining_transport": 0, &"ea_explorer": 0, &"drakh_carrier": 6, &"vorlon_destroyer": 0, &"vorlon_heavy_cruiser": 0,
 }
-const LAYS_MINES: Array[StringName] = [&"centauri_vorchan", &"centauri_vorchan_ii", &"narn_gquan"]
+const LAYS_MINES: Array[StringName] = [&"narn_gquan"]
 ## The hulls that go by jumpgate only, or fade: they never show JUMP POINT.
 const NO_JUMP_POINT: Array[StringName] = [&"ea_nova", &"centauri_vorchan", &"ea_asimov", &"ea_mining_transport", &"drakh_raider", &"vree_xill", &"drazi_sunhawk", &"drazi_warbird",
 	&"shadow_battlecrab", &"shadow_battlecrab_1500", &"shadow_battlecrab_2000", &"shadow_scout"]
@@ -85,7 +85,7 @@ func test_the_turrets_ring_marks_the_order_in_force_and_names_the_target() -> vo
 
 ## `mines` as `MineLayers.standing` gives them: live, arming, safe, the most, whether it lays them safe.
 func test_the_mines_entry_says_what_one_press_does() -> void:
-	ship = CapitalShip.create(&"centauri_vorchan", Factions.EARTH_ALLIANCE, "T", Vector3.ZERO)
+	ship = CapitalShip.create(&"narn_gquan", Factions.EARTH_ALLIANCE, "T", Vector3.ZERO)
 	var safe: int = CapitalPage.MINES_SAFE
 	var live: int = CapitalPage.MINES_LIVE
 	for case: Array in [[[4, 4, 0, 12, 0], "make 8 safe", safe], [[0, 0, 8, 12, 1], "make 8 live", live], [[0, 0, 8, 12, 0], "make 8 live", live],

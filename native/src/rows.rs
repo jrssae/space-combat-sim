@@ -840,12 +840,6 @@ impl Bolts {
         at
     }
 
-    /// The row of the owned bolt with id `id`, or None once it is gone. Owned ids only count down and the rows keep their order, so
-    /// it is halved to.
-    pub fn owned_row(&self, id: i64) -> Option<usize> {
-        self.ids[..self.owned].binary_search_by(|have| id.cmp(have)).ok()
-    }
-
     /// Removes the owned rows `keep` says to drop (one flag per owned row), keeping the order of the rest and the node rows.
     pub fn retain_owned(&mut self, keep: &[bool]) {
         let owned = self.owned;

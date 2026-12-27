@@ -1,6 +1,6 @@
 class_name MineLayers
 extends Node
-## The capitals that lay mines in battle (M10-T15, Q20): the G'Quan's energy mines and the Vorchan's guided ones, all dropped astern.
+## The capitals that lay mines in battle (M10-T15, Q20): the G'Quan's energy mines, dropped astern.
 ## A ship's `mine` mounts (its hardpoints' `weapons[]` of kind `mine`, whose weapon id names the kind in `loadouts.json`) become
 ## layers of the battle's `MineField`; the core decides when and what each lays (`mine_layers.rs`: a hostile the ship perceives
 ## in range, a cycle, a cap of mines in play); a mine leaves the ship slowly and lies there. This node only joins a ship's
@@ -119,7 +119,7 @@ static func standing(ship: CapitalShip) -> PackedInt64Array:
 	return rows.standing(ship.get_instance_id()) if rows != null else NONE_LAID
 
 
-## Every mine `ship` laid, however far off, is safe (no trigger, no homing, no fuse) or live again, and those it lays from now on.
+## Every mine `ship` laid, however far off, is safe (no trigger, no fuse) or live again, and those it lays from now on.
 ## A touch, a shot or another blast still sets a safe one off.
 static func make_safe(ship: CapitalShip, safe: bool) -> void:
 	var rows: Object = _rows_of(ship)

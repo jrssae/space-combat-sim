@@ -27,12 +27,7 @@ func register(owner: Object) -> void:
 		&"by_blast": {"get": func() -> int: return _cause(3), "doc": "Set off by a blast (another mine's, a death's, a warhead)"},
 		&"by_fuse": {"get": func() -> int: return _cause(4), "doc": "Energy mines whose fuse ran out"},
 		&"went_out": {"get": func() -> int: return _sum(func(f: MineField) -> int: return f.went_out_count),
-				"doc": "Mines gone without a blast: guided ones whose time ran out, or the oldest of a full field"},
-		&"by_flight": {"get": func() -> int: return _cause(5), "doc": "Mines in flight that struck something or ran out of time"},
-		&"shot_down": {"get": func() -> int: return _sum(func(f: MineField) -> int: return f.shot_down_count),
-				"doc": "Mines in flight an interceptor shot down"},
-		&"shots_on_flight": {"get": func() -> int: return _sum(func(f: MineField) -> int: return f.shots_on_flight()),
-				"doc": "Hostile bolts and missiles that met a mine in flight (the guns' and fighters' shots take its toughness as pulses do)"},
+				"doc": "Mines gone without a blast: the oldest of a full field"},
 		&"laid_in_battle": {"get": func() -> int: return _sum(func(f: MineField) -> int: return f.mines_laid), "doc": "Mines the layers or `lay` put in play"},
 		&"step_us": {"get": func() -> float: return _sum_f(func(f: MineField) -> float: return f.step_us), "unit": "us",
 				"doc": "Wall-clock cost of the last tick's mine step, every field (a readout)"},
@@ -86,8 +81,8 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 func _list() -> ConsoleResult:
 	var lines := PackedStringArray()
 	for f: MineField in MineField.fields:
-		lines.append("%s %s slots=%d in_play=%d set_off=%d shot_down=%d" % [f.name, "placed" if f.placed else "battle", f.capacity,
-				f.alive_count(), _total(f.by_cause), f.shot_down_count])
+		lines.append("%s %s slots=%d in_play=%d set_off=%d" % [f.name, "placed" if f.placed else "battle", f.capacity,
+				f.alive_count(), _total(f.by_cause)])
 	return ConsoleResult.line("no minefields" if lines.is_empty() else "\n".join(lines))
 
 

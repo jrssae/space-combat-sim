@@ -20,7 +20,7 @@
     {"id": "centauri", "name": "Centauri Republic",
      "style": "centauri", "fighters": ["centauri_sentri"],
      "weapons": ["centauri_plasma_accelerator", "centauri_battle_laser", "centauri_ion_cannon", "centauri_light_particle", "centauri_missile", "sentri_gun"],
-     "mine": "centauri_mine", "battle_mine": "centauri_guided_mine", "marking": ""},
+     "mine": "centauri_mine", "battle_mine": "", "marking": ""},
     {"id": "minbari", "name": "Minbari Federation",
      "style": "minbari", "fighters": ["minbari_nial"],
      "weapons": ["minbari_neutron_cannon", "minbari_fusion_cannon", "nial_fusion", "minbari_flyer_plasma"],

@@ -3,15 +3,13 @@ extends Node3D
 ## One field of mines (M10-T15, Q20, D12.9): a scenario's or a mission's placed minefield, the bench's belts, or the one field the
 ## battle's own layers lay into (`battle`). Every mine is a slot of the native mine rows (`ScsMineRows`, `mine_kernels.rs`), drawn
 ## by a MultiMesh per kind (no node per mine) and, when placed, a `StaticRows` row so its own side steers round it (Q27). The
-## core decides who goes off (a hostile within the trigger of a hull's surface, anything touching the body, a fuse, a flight that
-## ended), steers the guided mines and picks what the layers lay (`mine_layers.rs`). The mines set off wait in the rows for the
+## core decides who goes off (a hostile within the trigger of a hull's surface, anything touching the body, a fuse) and
+## picks what the layers lay (`mine_layers.rs`). The mines set off wait in the rows for the
 ## field's landing at the end of its step, which runs in the native blast batch (M10-T76, `BlastResolver.land_field`): one blast
 ## each (T09's falloff, friend or foe alike), and a blast of any source sets off the mines it reaches, so a field goes off as a
 ## chain, every death it causes blowing in turn. This node draws what went off (`went_off`).
 ##
-## Mines go off whoever's they are when anything touches or hits their 3 m body (M7-T64): `strike` is the hit resolver's. A mine
-## in flight (a guided mine homing) is a bolt row that the capitals' interceptors and any hostile ship's bolts and
-## missiles shoot down (toughness, Q81: the core's `shots_on_flight`).
+## Mines go off whoever's they are when anything touches or hits their 3 m body (M7-T64): `strike` is the hit resolver's.
 ##
 ## A mine keeps the velocity its ship had, so the battle's drift on: every place given out here is the rows' own, and the picture is
 ## filled from them (`ScsMineRows.pictures`), between two ticks as the ships are drawn.
@@ -28,8 +26,6 @@ signal detonated(slot: int, kind: int, at: Vector3)
 signal laid(slot: int)
 ## A mine of kind `kind` (`MineKinds`) left ship `owner_id` at `at` (World): one of the battle's layers laid it.
 signal dropped(at: Vector3, kind: int, owner_id: int)
-## An interceptor shot a mine in flight down.
-signal shot_down(slot: int)
 
 const NODE_PREFIX: String = "Mines"
 const NATIVE_CLASS: StringName = &"ScsMineRows"
@@ -42,7 +38,7 @@ const BATTLE_CAPACITY: int = 256
 ## What `HitInfo` readouts name a mine's blast.
 const CAUSE: StringName = &"mine"
 ## What set a mine off, in `mine_kernels::CAUSE_*` order.
-const CAUSES: Array[StringName] = [&"trigger", &"touch", &"shot", &"blast", &"fuse", &"flight"]
+const CAUSES: Array[StringName] = [&"trigger", &"touch", &"shot", &"blast", &"fuse"]
 const CAUSE_SHOT: int = 2
 const CAUSE_BLAST: int = 3
 ## Radar contact ids of a field's mines: below any body's id, a block of `ID_STRIDE` a field.
@@ -68,8 +64,8 @@ var relays: bool = false
 var rows: Object = null
 ## How many slots the field has (its draw's instance count).
 var capacity: int = 0
-## Mines gone off so far, by what did it (`CAUSES`), and shot down in flight.
-var by_cause := PackedInt32Array([0, 0, 0, 0, 0, 0])
+## Mines gone off so far, by what did it (`CAUSES`).
+var by_cause := PackedInt32Array([0, 0, 0, 0, 0])
 var by_trigger: int:
 	get:
 		return by_cause[0]
@@ -85,18 +81,14 @@ var by_blast: int:
 var by_fuse: int:
 	get:
 		return by_cause[4]
-var by_flight: int:
-	get:
-		return by_cause[5]
-var shot_down_count: int = 0
-## Mines gone without a blast: a guided one whose time ran out, or the oldest of a full field.
+## Mines gone without a blast: the oldest of a full field.
 var went_out_count: int = 0
 var mines_laid: int = 0
 var step_us: float = 0.0
 ## What the rows are, for the body registry.
 var kind: Targetable.Kind = Targetable.Kind.MINE
 
-var _instances: Array[MultiMeshInstance3D] = [null, null, null]
+var _instances: Array[MultiMeshInstance3D] = [null, null]
 var _offsets := PackedVector3Array()  # where each slot's mine was laid, from the node
 var _middle := Vector3.ZERO  # their mean
 var _kinds := PackedByteArray()  # per slot: the kind it was laid as (draw and rows)
@@ -280,11 +272,6 @@ func total_set_off() -> int:
 	return n
 
 
-## Hostile shots that met a mine in flight since the field was built: each takes one of its hits.
-func shots_on_flight() -> int:
-	return int(rows.shots_on_flight()) if rows != null else 0
-
-
 func alive_count() -> int:
 	return int(rows.alive_count()) if rows != null else 0
 
@@ -322,8 +309,7 @@ func faction_of(i: int) -> StringName:
 	return _factions[i]
 
 
-## Whether a shot can still set mine `i` off: a placed one lying still and not already hit since the last step (one in flight is a
-## bolt row, which shots meet on their own).
+## Whether a shot can still set mine `i` off: a placed one lying still and not already hit since the last step.
 func can_strike(i: int) -> bool:
 	return placed and i >= 0 and i < capacity and not bool(rows.is_queued(i)) and bool(rows.is_still(i))
 
@@ -370,15 +356,11 @@ func step_now(tick: int, now_s: float, delta: float) -> int:
 	var causes: PackedByteArray = out[1]
 	for k: int in native_dets.size():
 		_queue(native_dets[k], causes[k])
-	for slot: int in (out[4] as PackedInt32Array):
-		rows.unqueue(slot)
-		shot_down_count += 1
-		shot_down.emit(slot)
-	for slot: int in (out[7] as PackedInt32Array):  # before those laid: one of them may take its place
+	for slot: int in (out[4] as PackedInt32Array):  # before those laid: one of them may take its place
 		rows.unqueue(slot)
 		went_out_count += 1
-	var laid_slots: PackedInt32Array = out[5]
-	var laid_kinds: PackedByteArray = out[6]
+	var laid_slots: PackedInt32Array = out[2]
+	var laid_kinds: PackedByteArray = out[3]
 	for k: int in laid_slots.size():
 		var info: Array = rows.info(laid_slots[k])
 		_kinds[laid_slots[k]] = laid_kinds[k]
@@ -386,10 +368,6 @@ func step_now(tick: int, now_s: float, delta: float) -> int:
 		laid.emit(laid_slots[k])
 		if not info.is_empty():
 			dropped.emit(origin + (info[4] as Vector3), laid_kinds[k], int(info[3]))
-	for slot: int in (out[2] as PackedInt32Array):
-		_unregister(slot)  # it left its place
-	for slot: int in (out[3] as PackedInt32Array):
-		_lies_at_new_place(slot)
 	var went: int = _land_going(origin)
 	step_us = float(Time.get_ticks_usec() - started)
 	return went

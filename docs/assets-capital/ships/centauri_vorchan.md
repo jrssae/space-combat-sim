@@ -9,7 +9,7 @@ are in `docs/milestones/m10/T26.md`, the shape in `docs/design-references.md` ("
 | Generator of both | `tools/procgen/assets/centauri_vorchan.py` (`GENERATOR_VERSION` 1, no options of its own) |
 | The model in the ship frame, its big shells thinned | `tools/procgen/parts/centauri_vorchan_source.py`, on `tools/procgen/core/stl_clean.py` |
 | Its pipes, drums, hubs, vents and plates drawn again from their measures | `tools/procgen/parts/centauri_vorchan_fittings.py` |
-| Sections, paint by shell, guns, mines, engines, collision | `tools/procgen/parts/centauri_vorchan_hull.py` |
+| Sections, paint by shell, guns, engines, collision | `tools/procgen/parts/centauri_vorchan_hull.py` |
 | Planks, gold trim, emblem, lit panels | `tools/procgen/parts/centauri_vorchan_paint.py` |
 | Colors, finish, the plain near-field grain | `tools/procgen/styles/centauri_vorchan.py` |
 | Measured table and its script | `tools/procgen/parts/centauri_vorchan_data/shells.json`, `tools/refview/centauri_vorchan_measure.py` |
@@ -52,10 +52,10 @@ the beak's tip); the Vorchan II's are twice as far out.
 |---|---|---|---|
 | `centauri_plasma_accelerator` | `accelerator_top`, `accelerator_keel`, twin barrels | x 0, y +16.2 and -16.2, z 153.7; muzzles at z 138 | none: straight ahead |
 | `centauri_light_particle` | `wing_gun_1` to `_3`, `_r` and `_l` | x 95.3, 129.9, 158.6 in the wings' openings | 30 degrees each way from straight ahead |
-| `centauri_guided_mine` | `mines`, one drop point | x 0, y 0, z 304, the blunt tail between the engines, straight aft (Q191) | |
 
 - The eight guns are the model's own, each with a `seats[]` entry on it. At rest the wing guns point inboard by 12, 19 and 27
-  degrees, inside their swing. The model shows no missile launcher and no tractor emitter, so there are none.
+  degrees, inside their swing. The model shows no missile launcher and no tractor emitter, so there are none,
+  and the blunt tail between the engines holds nothing: neither ship lays mines.
 - **The keel gun's line passes through the beak's drooping tip.** Bolts skip their own ship
   (`src/combat/hit_resolver.gd`), but a fixed gun holds its fire while its line enters its own ship's collision
   (`own_hull_blocks` in `native/src/capital_gun_kernels.rs`), so the tip's collision has a slot 1 m wide (2 m on the Vorchan II) under
@@ -68,7 +68,7 @@ the beak's tip); the Vorchan II's are twice as far out.
 
 Twelve, each one break-up chunk and one collision piece: `beak` (the bridge), `neck`, `reactor` (the core and both
 accelerators; the one that blows up), `pontoon_r` and `_l`, `pod_r` and `_l`, `wing_r` and `_l` (three light guns each), `engine`
-(both engines, the humps, the tail and the mines), `fin_top` and `fin_keel`. Coverage: covered 1.0 at 1.5 m, within reach 1.0 at 7 m.
+(both engines, the humps and the tail), `fin_top` and `fin_keel`. Coverage: covered 1.0 at 1.5 m, within reach 1.0 at 7 m.
 
 ### Surface: look A, the show's muted plum (Q191)
 
@@ -106,7 +106,6 @@ out), `centauri` doctrine. Names come from the Centauri list.
 | Hull points | 9 000 | 16 200 |
 | Plasma accelerators | 2, each 2 barrels x 4 shots x 100, 0.5 s apart, every 6 s: 4.5 s of rest | the same at 180 |
 | Light particle guns | 6, each 2 x 3 every 1.1 s | the same at 5.4 |
-| Guided mines | 4 a drop, 30 s apart, at most 12 in play, 400 each | the same at 720 |
 | Nominal damage a second: accelerators, light guns | 147, 33 | 264, 59 |
 | Jump | by a gate or a friend's point | its own point, 60 s of recharge |
 | Mass | 7.6e7 kg | 3.04e8 kg |
@@ -115,7 +114,7 @@ out), `centauri` doctrine. Names come from the Centauri list.
 | Top turn rate; a 180 deg turn (yaw) | 40 deg/s; 6.3 s | 36 deg/s; 7.4 s |
 
 - **1.8 times:** the Vorchan II's loadout row names its own `weapon_damage` for every weapon; the weapon rows stay shared, so the
-  light gun the Primus carries too is untouched. Its mines' blasts are scaled, not their reach.
+  light gun the Primus carries too is untouched.
 - **Handling:** by their size (`data/capitals/handling.json`): the Vorchan a little livelier than the raider carrier, the Vorchan II a little
   heavier. The mass is the skin's area at 260 kg/m2 (the Omega's rule), the inertia
   a solid box's. Its one engine sits on the center line, so the flight step counts it on both sides. With weak retros it turns about to
@@ -125,9 +124,9 @@ out), `centauri` doctrine. Names come from the Centauri list.
 - **Targets (Q192):** the wing guns spread (`spread_targets`): each takes a fighter no other wing gun holds, shares one only when
   none is free (evenly, Q194: the least held, ties to the nearest), and takes a capital only with no fighter in reach. The accelerators keep to capitals (`capitals_only`), and the
   brain turns the whole ship to bring its bow, and with it their line, onto its target.
-- **Sounds:** `gun_medium` and `gun_light` for the guns, as their class asks, `explosion_capital` for its death; mines, engines and the break-up have no event yet.
+- **Sounds:** `gun_medium` and `gun_light` for the guns, as their class asks, `explosion_capital` for its death; engines and the break-up have no event yet.
 - **Line-up:** both stand in the Centauri row of `ship_showcase`, behind the Sentri.
-- **Tests:** `tests/integration/test_centauri_vorchan.gd` (spawn, flight, the bursts and both guns' hits, the swing, mines, its brain's
+- **Tests:** `tests/integration/test_centauri_vorchan.gd` (spawn, flight, the bursts and both guns' hits, the swing, no mines, its brain's
   fight, the gate and the own point, death), the loadout rows in `test_capital_loadouts.py`.
 
 Not done: balance (its own task), free flight (capitals cannot be flown yet).

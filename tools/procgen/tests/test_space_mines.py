@@ -1,4 +1,4 @@
-"""``space_mines``: the three kinds' meshes, their sizes, the manifest's ``mines`` sections and determinism."""
+"""``space_mines``: the two kinds' meshes, their sizes, the manifest's ``mines`` sections and determinism."""
 
 from __future__ import annotations
 
@@ -49,7 +49,6 @@ class SpaceMinesTests(unittest.TestCase):
             sizes[kind] = float(np.max(hi - lo))
         self.assertTrue(2.0 < sizes["mine_prox"] < 4.0, sizes)
         self.assertTrue(4.0 < sizes["mine_energy"] < 7.0, sizes)
-        self.assertTrue(3.0 < sizes["mine_guided"] < 5.0, sizes)
 
     def test_the_same_seed_gives_the_same_files(self) -> None:
         names_a = sorted(p.name for p in self.out_a.files)

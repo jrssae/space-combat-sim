@@ -70,7 +70,7 @@ Settled in T03 (Q53). Kinds, numbers, every hull's loadout, mines and the balanc
 - **Kinds, each one native row kind:** light, medium, heavy and fixed bolts (M5's turret rows, §18.10, new mount kinds);
   pulsed beams (one tick, first hull on the line) and sustained beams (each tick for a few seconds, sweeping) as beam
   rows with no node per shot, drawn in one batch per kind (M4-T20 measured about 20 us a beam through a `Projectile`);
-  missiles and torpedoes on M4-T20's guidance path; interceptors (the grid battery, §20.3); three mine kinds (Q20).
+  missiles and torpedoes on M4-T20's guidance path; interceptors (the grid battery, §20.3); two mine kinds (Q20).
   Each faction's show weapons are `WeaponSpec`s of these kinds with their own numbers and at most one trait: `kinetic`
   (an interceptor needs 2 pulses) or `push`. The Shadow and Vorlon beams are placeholders until T04.
 - **No armour.** Fighter numbers stay as M5 left them. Hull points from 4 000 (Sunhawk) through 30 000 (Omega) to
@@ -78,8 +78,8 @@ Settled in T03 (Q53). Kinds, numbers, every hull's loadout, mines and the balanc
 - **Interceptors** (Q9) on the Omega 8, Warlock 8, Nova 6, Hyperion 2, Victory 10, Stormfalcon 1 at half
   rate: 4 pulses a second, 1.5 km reach, hostile shots that will meet their hull or a covered friend's; a pulse stops a
   bolt or missile, 2 a heavy or kinetic bolt, 3 a torpedo; never beams, blasts or rams. They fire first.
-- **Mines:** `mine_prox` in scenario minefields for every younger faction; in battle only the G'Quan's energy mines
-  and the Vorchan's guided mines, both dropped astern. Radar shows a hostile mine within 1 km.
+- **Mines:** `mine_prox` in scenario minefields for every younger faction; in battle only the G'Quan's energy mines,
+  dropped astern. Radar shows a hostile mine within 1 km.
 - Every kind's per-tick work is in the native core, threads identical, parity recordings green. M4's stand-ins
   and their counters (L11) are gone (T45).
 

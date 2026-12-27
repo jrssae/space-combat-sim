@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[3]
 LOADOUTS = ROOT / "data" / "capitals" / "loadouts.json"
 CATALOGUE = ROOT / "data" / "ships" / "catalogue.json"
 JUMPS = ("own", "gate", "shimmer", "none")
-MINES = (None, "energy", "guided")  # Q53: only the G'Quan and the Vorchans lay mines in battle
+MINES = (None, "energy")  # only the G'Quan lays mines in battle
 
 
 class LoadoutTests(unittest.TestCase):
@@ -63,7 +63,7 @@ class LoadoutTests(unittest.TestCase):
 
     def test_the_vorchans_guns_and_the_iis_every_weapon_and_hull_at_one_point_eight(self) -> None:
         small, big = self.hulls["centauri_vorchan"], self.hulls["centauri_vorchan_ii"]
-        self.assertEqual(small["weapons"], {"centauri_plasma_accelerator": 2, "centauri_light_particle": 6, "centauri_guided_mine": 1})
+        self.assertEqual(small["weapons"], {"centauri_plasma_accelerator": 2, "centauri_light_particle": 6})
         self.assertEqual(big["weapons"], small["weapons"])
         self.assertNotIn("weapon_damage", small)
         self.assertEqual(self.weapons["centauri_plasma_accelerator"]["burst"], 4)
@@ -203,7 +203,7 @@ class LoadoutTests(unittest.TestCase):
         self.assertNotIn("ea_sweep_beam_nova", self.weapons)
         self.assertEqual(self.weapons["ea_pulse_cannon_fixed"]["kind"], "bolt_fixed")
         self.assertEqual(h["ea_panama"]["weapons"], {})
-        self.assertEqual({k for k, v in h.items() if v["lays_mines"]}, {"narn_gquan", "centauri_vorchan", "centauri_vorchan_ii"})
+        self.assertEqual({k for k, v in h.items() if v["lays_mines"]}, {"narn_gquan"})
         self.assertNotIn("pierce", self.data["traits"])
         self.assertNotIn("trait", self.weapons["centauri_ion_cannon"])
 

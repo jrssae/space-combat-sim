@@ -356,7 +356,7 @@ work that is not merged yet.
 19. Omega: turn, stop, fire each weapon mode. Comms menu, Your ship: turret orders, launch and recall a wing, open your own jump point, fly through.
     *Later: turning by size.*
 20. Victory: the big gun, then a minute without power. White Star: hold its beam on a target.
-21. Vorchan and G'Quan: lay mines. The G'Quan drops hers astern.
+21. G'Quan: lay mines; they drop astern. The Vorchan has guns only.
 22. Battlecrab: hold and swing the beam; shoot into an enemy's jump point with the collapser mode.
 23. Vorlon heavy cruiser: a tap fires, a hold shields.
 24. The camera sits right on each. Every ship fills about the same share of the screen.

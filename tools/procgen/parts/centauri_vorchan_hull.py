@@ -88,8 +88,7 @@ SEATED: dict[int, tuple[float, float, float]] = {
 
 ACCELERATORS = ("accelerator_top", "accelerator_keel")
 WING_GUNS = ("wing_gun_1_r", "wing_gun_2_r", "wing_gun_3_r")
-ACCELERATOR_WEAPON, WING_GUN_WEAPON, MINE_WEAPON = "centauri_plasma_accelerator", "centauri_light_particle", "centauri_guided_mine"
-MINE_MOUTH_M = (8.0, 8.0)  # the blunt tail's face, across and up
+ACCELERATOR_WEAPON, WING_GUN_WEAPON = "centauri_plasma_accelerator", "centauri_light_particle"
 SWING_DEG = 30.0  # a wing gun swings this far each way from straight ahead
 # The barrels' profiles, measured off the model: how far behind the muzzle, and the radius there (m), from the bore's floor out over the
 # lip and back into the house.
@@ -399,7 +398,7 @@ COVERED = ("beak", "neck_core", "neck_blocks_r", "core", "pod_root", "pod_r", "p
            "turret_top", "turret_keel", "turret_top_gun_r", "turret_keel_gun_r")
 
 
-# --- the guns, the mines and the engines -------------------------------------------------------------------------------------------
+# --- the guns and the engines ------------------------------------------------------------------------------------------------------
 def gun_points(key: str) -> list[cp.Hardpoint]:
     """The hardpoints a module carries: the accelerators' on their turrets, each wing gun's on its barrel. Each gun the model shows is a
     seat, and the weapon stands on it."""
@@ -425,11 +424,6 @@ def slot_points() -> list[cp.Hardpoint]:
     return [cp.Hardpoint("engine_r", cp.ENGINE, (middle[0], middle[1], hi[2] - 4.0), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0), {"share": 0.5, "radius_m": round(0.5 * size[1], 3)})]
 
 
-def mine_points() -> list[cp.Hardpoint]:
-    """Where the mines drop: straight aft from the blunt tail between the two slots."""
-    return [cp.Hardpoint("mines", cp.MINE, (0.0, 0.0, LENGTH_M), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0), {"weapon": MINE_WEAPON, "mouth_m": list(MINE_MOUTH_M)})]
-
-
 def modules(s: Style, planks: paint.Planks) -> list[cp.Module]:
     """Every module in its place and section at 304 m: the center line's and the starboard one of each pair."""
     groups: dict[str, list[Piece]] = {}
@@ -443,7 +437,7 @@ def modules(s: Style, planks: paint.Planks) -> list[cp.Module]:
             tris, role = _barrels(f"{key.removesuffix('_barrel_r')}_r" if key.startswith("wing") else f"accelerator_{key.split('_')[1]}")
         mesh = _mesh(tris, role, s)
         planked = pieces[0].name in PLANKED
-        points = gun_points(key) + (slot_points() if key == "engine_fittings_r" else mine_points() if key == "tail" else [])
+        points = gun_points(key) + (slot_points() if key == "engine_fittings_r" else [])
         covered = key in COVERED
         mass = round(mesh.area() * cp.AREAL_DENSITY_KG_M2, 1)
         part = Part(key, mesh, {}, [], mass, "", paint.layout(key, planks)) if planked else Part(key, mesh, {}, [], mass, "")
@@ -462,5 +456,5 @@ def scaled(module: cp.Module, k: float) -> cp.Module:
     return dataclasses.replace(module, part=scaled_part(module.part, k), shapes=tuple(q.transformed(k * np.eye(3)) for q in module.shapes), hardpoints=points)
 
 
-__all__ = ["ACCELERATORS", "COVERED", "CUTS", "LENGTH_M", "PAINT", "PLANKED", "SECTION_OF", "SWING_DEG", "WING_GUNS", "Piece", "clipped", "gun_points", "mine_points", "modules",
+__all__ = ["ACCELERATORS", "COVERED", "CUTS", "LENGTH_M", "PAINT", "PLANKED", "SECTION_OF", "SWING_DEG", "WING_GUNS", "Piece", "clipped", "gun_points", "modules",
            "roles_of", "scaled", "slot_points"]

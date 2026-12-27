@@ -42,7 +42,7 @@ class FactionDataTests(unittest.TestCase):
                 self.assertEqual(LOADOUTS["hulls"][hull]["class"], "fighter", hull)
             for weapon in f.get("weapons", []):
                 self.assertEqual(LOADOUTS["weapons"][weapon]["faction"], owner, f"{f['id']}: {weapon}")
-            for key, kinds in (("mine", {"mine_prox"}), ("battle_mine", {"mine_energy", "mine_guided"})):
+            for key, kinds in (("mine", {"mine_prox"}), ("battle_mine", {"mine_energy"})):
                 if f.get(key):
                     spec = LOADOUTS["weapons"][f[key]]
                     self.assertEqual(spec["faction"], owner, f["id"])

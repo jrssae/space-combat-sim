@@ -7,7 +7,7 @@ const CATALOGUE: String = "user://test_capital_weapon_sounds.json"
 const LONG: StringName = &"test_long"  # ten seconds
 const SHORT: StringName = &"test_short"  # one second
 const HYPERION: StringName = &"ea_hyperion"
-const VORCHAN: StringName = &"centauri_vorchan_ii"
+const GQUAN: StringName = &"narn_gquan"
 const WHITE_STAR: StringName = &"isa_whitestar"
 const DRAKH: StringName = &"drakh_raider"
 
@@ -163,7 +163,7 @@ func test_a_torpedo_is_heard_as_it_leaves() -> void:
 
 
 func test_a_drop_of_mines_is_one_sound() -> void:
-	await _start(VORCHAN, {VORCHAN: {"guns": {"centauri_guided_mine": String(LONG)}}})
+	await _start(GQUAN, {GQUAN: {"guns": {"narn_energy_mine": String(LONG)}}})
 	var field: MineField = MineField.battle(main.world)
 	(main.ship as FlownCapital).weapons.mode = FlownWeapons.Mode.MINES
 	main.debug_fire = true
@@ -172,7 +172,7 @@ func test_a_drop_of_mines_is_one_sound() -> void:
 		if field.mines_laid > 0:
 			break
 	main.debug_fire = false
-	assert_eq(field.mines_laid, 4, "a drop of four")
+	assert_eq(field.mines_laid, 2, "one from each tail")
 	assert_eq([main.audio.times_played(LONG), _weapons().count()], [1, 1], "one sound")
 	var astern: Vector3 = _own().to_local(_weapons()._held[0].voice.global_position)
 	assert_lt(astern.length(), 2.0 * _own().damageable.bounding_radius, "where they leave the ship")

@@ -9,7 +9,7 @@ const LAYER_SIDE: StringName = &"drakh"
 const MINUTE_S: float = 60.0
 ## What a mine at the test's speeds covers in two ticks, m: the picture is drawn between two of them.
 const NEAR_M: float = 8.0
-const KINDS: Array[StringName] = [&"mine_prox", &"mine_energy", &"mine_guided"]
+const KINDS: Array[StringName] = [&"mine_prox", &"mine_energy"]
 
 var main: Main = null
 var world: WorldFrame = null
@@ -92,9 +92,9 @@ func _on_radar(field: MineField, faction: StringName) -> Dictionary:
 
 
 # One mine of each kind laid 5 km over the player by a ship under way at `speed` against the anchor, all in the battle's field.
-func _lay_three(speed: Vector3) -> MineField:
+func _lay_one_of_each(speed: Vector3) -> MineField:
 	var field: MineField = MineField.battle(world)
-	for k: int in 3:
+	for k: int in KINDS.size():
 		assert_eq(field.lay(KINDS[k], main.combatant.faction, main.ship.global_position + Vector3(500.0 * k, 5000.0, 0.0), speed), k)
 	return field
 
@@ -113,10 +113,10 @@ func _check_places(field: MineField, from: Array[UniversePos], laid_s: float, sp
 
 func test_a_mine_of_a_moving_ship_is_drawn_where_it_is_after_a_minute() -> void:
 	var speed := Vector3(200.0, 0.0, -30.0)
-	var field: MineField = _lay_three(speed)
+	var field: MineField = _lay_one_of_each(speed)
 	var laid_s: float = SimClock.now()
 	var from: Array[UniversePos] = []
-	for i: int in 3:
+	for i: int in KINDS.size():
 		from.append(world.to_universe(_true(field, i)))
 	await _fly(MINUTE_S)
 	await _check_places(field, from, laid_s, speed)
@@ -127,10 +127,10 @@ func test_while_the_world_frame_moves_too() -> void:
 	await _ticks(4)
 	assert_false(world.riding(), "the frame moves with the player")
 	var speed := Vector3(200.0, 0.0, -30.0)
-	var field: MineField = _lay_three(speed)
+	var field: MineField = _lay_one_of_each(speed)
 	var laid_s: float = SimClock.now()
 	var from: Array[UniversePos] = []
-	for i: int in 3:
+	for i: int in KINDS.size():
 		from.append(world.to_universe(_true(field, i)))
 	await _fly(MINUTE_S)
 	assert_gt(main.ship.global_position.distance_to(_true(field, 0)), 100000.0, "left far behind")
@@ -138,10 +138,10 @@ func test_while_the_world_frame_moves_too() -> void:
 
 
 func test_a_mine_at_rest_stays_and_is_drawn_there() -> void:
-	var field: MineField = _lay_three(Vector3.ZERO)
+	var field: MineField = _lay_one_of_each(Vector3.ZERO)
 	var laid_s: float = SimClock.now()
 	var from: Array[UniversePos] = []
-	for i: int in 3:
+	for i: int in KINDS.size():
 		from.append(world.to_universe(_true(field, i)))
 	await _fly(MINUTE_S)
 	await _check_places(field, from, laid_s, Vector3.ZERO)
@@ -200,47 +200,11 @@ func test_a_ships_own_mine_goes_off_where_it_is_drawn() -> void:
 	assert_lt((drift - field.velocity_of(0)).length(), 0.5, "and its fireball flies on as the mine did")
 
 
-## A minefield's guided mine that homed, lost what it chased and stopped: shots meet it there, not at the place it left.
-func test_a_guided_mine_that_stopped_elsewhere_is_struck_there() -> void:
-	var field: MineField = MineField.spawn_in(world, world.to_universe(main.ship.global_position + Vector3(0.0, 6000.0, 0.0)), true)
-	assert_eq(field.build([{"offset": Vector3.ZERO, "faction": LAYER_SIDE, "kind": "mine_guided"}] as Array[Dictionary]), 1)
-	Factions.table().set_relation(LAYER_SIDE, main.combatant.faction, Factions.Relation.HOSTILE)
-	var home: Vector3 = field.global_position
-	assert_eq(StaticRows.position_of(field.row_id(0)), home, "its side steers round it")
-	main.ship.reset_to(Transform3D(Basis.IDENTITY, home + Vector3(500.0, 0.0, 0.0)))
-	main.ship.linear_velocity = world.rest_velocity()
-	await _fly(10.0, func() -> bool: return field.position_of(0).distance_to(field.global_position) > 100.0)
-	assert_false(StaticRows.has(field.row_id(0)), "under way, it is no obstacle")
-	assert_false(field.can_strike(0), "nor struck at the place it left")
-	main.ship.reset_to(Transform3D(Basis.IDENTITY, field.global_position + Vector3(0.0, -20000.0, 0.0)))
-	await _fly(5.0, func() -> bool: return bool(field.rows.is_still(0)))
-	assert_true(field.can_strike(0), "it stopped")
-	await frame_end.reached
-	var at: Vector3 = field.position_of(0)
-	assert_gt(at.distance_to(field.global_position), 100.0)
-	assert_lt(_drawn(field, 0).distance_to(at), 0.01, "drawn where it stopped")
-	assert_lt(StaticRows.position_of(field.row_id(0)).distance_to(at), 0.01, "its side steers round it there")
-	await _shoot(field.global_position)
-	assert_true(field.is_alive(0), "a shot through the place it left meets nothing")
-	await _shoot(at)
-	assert_false(field.is_alive(0), "one through the place it stopped at sets it off")
-
-
-# A bolt of the player's side through `at`, and the ticks it takes.
-func _shoot(at: Vector3) -> void:
-	var bolt: Projectile = (load(Projectile.SCENE_PATH) as PackedScene).instantiate() as Projectile
-	main.projectiles.add_child(bolt)
-	bolt.configure(WeaponSpec.new())
-	bolt.faction = main.combatant.faction
-	bolt.launch(at + Vector3(0.0, 0.0, 60.0), Vector3(0.0, 0.0, -600.0), SimClock.now())
-	await _ticks(20)
-
-
 ## The mines left behind at another place go when the player is carried off, and a mine laid at the new one is there.
 func test_carried_to_another_anchor_the_battles_field_starts_afresh() -> void:
-	var field: MineField = _lay_three(Vector3(50.0, 0.0, 0.0))
+	var field: MineField = _lay_one_of_each(Vector3(50.0, 0.0, 0.0))
 	assert_true(_exec("frame rail babylon5").ok, "the same rail")
-	assert_eq(field.alive_count(), 3, "they stay")
+	assert_eq(field.alive_count(), KINDS.size(), "they stay")
 	assert_true(_exec("frame orbit 400").ok)
 	assert_eq(field.alive_count(), 0)
 	assert_eq(MineField.battle(world), field, "the ships' layers keep their field")

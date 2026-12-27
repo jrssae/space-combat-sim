@@ -2,7 +2,7 @@
 use godot::builtin::Basis;
 
 use super::*;
-use crate::mine_kernels::{ENERGY, GUIDED};
+use crate::mine_kernels::ENERGY;
 use crate::relations::{FRIENDLY, HOSTILE};
 use crate::rows::{FLAG_RIGID, ROLE_COMBAT, ROLE_SURFACE};
 
@@ -17,7 +17,6 @@ fn v(x: f32, y: f32, z: f32) -> Vector3 {
 fn specs() -> [Spec; KINDS] {
     let mut s = [Spec::NONE; KINDS];
     s[ENERGY as usize] = Spec { trigger_m: 100.0, arm_s: 5.0, clear_m: 450.0, ..Spec::NONE };
-    s[GUIDED as usize] = Spec { speed_mps: 150.0, dormant_s: 60.0, ..Spec::NONE };
     s
 }
 
@@ -49,22 +48,21 @@ fn rows_of(bodies: &[(i64, u32, Vector3, f64)]) -> Rows {
     rows
 }
 
-// A mount in a ship's stern: the G'Quan's (energy) or the Vorchan's (guided).
-fn layer(kind: u8) -> Layer {
-    let guided = kind == GUIDED;
+// The energy mines' mount in a G'Quan's stern.
+fn layer() -> Layer {
     Layer {
         owner: 1,
         local: Vector3::ZERO,
         forward: v(0.0, 0.0, 1.0),
-        kind,
+        kind: ENERGY,
         works: true,
         range_min_m: 0.0,
-        range_m: if guided { 3000.0 } else { 4000.0 },
-        cycle_s: if guided { 30.0 } else { 20.0 },
-        count: if guided { 4 } else { 1 },
-        max_in_play: if guided { 12 } else { 6 },
+        range_m: 4000.0,
+        cycle_s: 20.0,
+        count: 1,
+        max_in_play: 6,
         cone_cos: 45.0_f64.to_radians().cos(),
-        path_s: if guided { 0.0 } else { 60.0 },
+        path_s: 60.0,
         drop_mps: 20.0,
         clearance_m: 10.0,
         blast_scale: 1.0,
@@ -89,7 +87,7 @@ fn before(side: u32, radius: f64, at: Vector3, velocity: Vector3) -> Vec<Lay> {
     let mut rows = rows_of(&[(1, US, Vector3::ZERO, 200.0), (2, side, at, radius)]);
     rows.velocities[0] = v(0.0, 0.0, -100.0);
     rows.velocities[1] = velocity;
-    lay(&mut [layer(ENERGY)], &Mines::default(), &rows, 1.0)
+    lay(&mut [layer()], &Mines::default(), &rows, 1.0)
 }
 
 #[test]
@@ -130,56 +128,52 @@ fn the_two_mounts_of_a_ship_share_its_cap() {
     for _ in 0..5 {
         mines.lay(None, ENERGY, US, Vector3::ZERO, Vector3::ZERO, crate::mine_kernels::DORMANT, 0.0, &specs()[ENERGY as usize], 1);
     }
-    let mut layers = [layer(ENERGY), layer(ENERGY)];
+    let mut layers = [layer(), layer()];
     assert_eq!(lay(&mut layers, &mines, &rows, 1.0).len(), 1, "five there, one more");
-    assert_eq!(lay(&mut [layer(ENERGY), layer(ENERGY)], &Mines::default(), &rows, 1.0).len(), 2);
+    assert_eq!(lay(&mut [layer(), layer()], &Mines::default(), &rows, 1.0).len(), 2);
 }
 
 #[test]
-fn a_guided_layer_drops_mines_astern_while_a_hostile_is_on_its_tail_up_to_its_cap() {
-    let rows = rows_of(&[(1, US, Vector3::ZERO, 100.0), (2, THEM, v(0.0, 0.0, 2000.0), 20.0)]);
-    let mut layers = [layer(GUIDED)];
-    layers[0].local = v(0.0, 0.0, 90.0);
-    let out = lay(&mut layers, &Mines::default(), &rows, 1.0);
+fn a_mount_that_lays_several_drops_them_side_by_side_and_never_past_its_cap() {
+    let mut rows = rows_of(&[(1, US, Vector3::ZERO, 100.0), (2, THEM, v(0.0, 0.0, 2500.0), 300.0)]);
+    rows.velocities[1] = v(0.0, 0.0, -50.0);
+    let mut four = layer();
+    four.count = 4;
+    let out = lay(&mut [four.clone()], &Mines::default(), &rows, 1.0);
     assert_eq!(out.len(), 4, "four a drop");
-    assert!(out.iter().all(|l| l.kind == GUIDED && l.vel.z > 0.0 && l.from.z > 99.0));
     let xs: Vec<f32> = out.iter().map(|l| l.from.x).collect();
     assert!(xs.windows(2).all(|w| w[0] < w[1]), "dropped side by side: {xs:?}");
-    // A hostile ahead of it does not draw a drop, and the cap holds the count in play.
-    let rows_ahead = rows_of(&[(1, US, Vector3::ZERO, 100.0), (2, THEM, v(0.0, 0.0, -2000.0), 20.0)]);
-    let mut layers = [layer(GUIDED)];
-    assert!(lay(&mut layers, &Mines::default(), &rows_ahead, 1.0).is_empty());
     let mut mines = Mines::default();
-    for _ in 0..10 {
-        mines.lay(None, GUIDED, US, Vector3::ZERO, v(0.0, 0.0, 20.0), crate::mine_kernels::DORMANT, 0.0, &specs()[GUIDED as usize], 1);
+    for _ in 0..4 {
+        mines.lay(None, ENERGY, US, Vector3::ZERO, v(0.0, 0.0, 20.0), crate::mine_kernels::DORMANT, 0.0, &specs()[ENERGY as usize], 1);
     }
-    let mut layers = [layer(GUIDED)];
-    assert_eq!(lay(&mut layers, &mines, &rows, 1.0).len(), 2, "12 in play at most: ten there, two more");
+    assert_eq!(lay(&mut [four], &mines, &rows, 1.0).len(), 2, "6 in play at most: four there, two more");
 }
 
 #[test]
 fn a_disabled_ship_or_a_lost_mount_lays_nothing() {
-    let mut rows = rows_of(&[(1, US, Vector3::ZERO, 100.0), (2, THEM, v(0.0, 0.0, 2000.0), 20.0)]);
+    let mut rows = rows_of(&[(1, US, Vector3::ZERO, 100.0), (2, THEM, v(0.0, 0.0, 2500.0), 300.0)]);
+    rows.velocities[1] = v(0.0, 0.0, -50.0);
     rows.flags[0] |= FLAG_DISABLED;
-    let mut layers = [layer(GUIDED)];
+    let mut layers = [layer()];
     assert!(lay(&mut layers, &Mines::default(), &rows, 1.0).is_empty());
     rows.flags[0] = LIVE;
     layers[0].works = false;
-    assert!(lay(&mut layers, &Mines::default(), &rows, 1.0).is_empty());
+    assert!(lay(&mut layers, &Mines::default(), &rows, 2.0).is_empty());
+    layers[0].works = true;
+    assert_eq!(lay(&mut layers, &Mines::default(), &rows, 2.0).len(), 1);
 }
 
 #[test]
 fn a_layer_on_the_trigger_drops_when_it_is_pulled_with_nobody_astern() {
-    let rows = rows_of(&[(1, US, Vector3::ZERO, 100.0), (2, THEM, v(0.0, 0.0, 2000.0), 20.0)]);
-    let mut layers = [layer(GUIDED)];
+    let mut rows = rows_of(&[(1, US, Vector3::ZERO, 100.0), (2, THEM, v(0.0, 0.0, 2500.0), 300.0)]);
+    rows.velocities[1] = v(0.0, 0.0, -50.0);
+    let mut layers = [layer()];
     layers[0].trigger = Some(OnTrigger { mode: 4, held: false, target: 0, ..OnTrigger::default() });
     assert!(lay(&mut layers, &Mines::default(), &rows, 1.0).is_empty(), "a hostile astern is the pilot's business");
     let alone = rows_of(&[(1, US, Vector3::ZERO, 100.0)]);
     layers[0].trigger = Some(OnTrigger { mode: 4, held: true, target: 0, ..OnTrigger::default() });
-    assert_eq!(lay(&mut layers, &Mines::default(), &alone, 2.0).len(), 4);
+    let out = lay(&mut layers, &Mines::default(), &alone, 2.0);
+    assert_eq!((out.len(), out[0].vel), (1, v(0.0, 0.0, 20.0)), "dropped as slowly as by itself, never launched");
     assert!(lay(&mut layers, &Mines::default(), &alone, 10.0).is_empty(), "its cycle holds");
-    let mut layers = [layer(ENERGY)];
-    layers[0].trigger = Some(OnTrigger { mode: 4, held: true, target: 0, ..OnTrigger::default() });
-    let out = lay(&mut layers, &Mines::default(), &alone, 1.0);
-    assert_eq!((out.len(), out[0].vel), (1, v(0.0, 0.0, 20.0)), "an energy mine is dropped as slowly, never launched");
 }

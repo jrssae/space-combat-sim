@@ -376,7 +376,7 @@ func _register_console() -> void:
 			+ "turrets cease (they track but hold their fire; interceptors stay on), turrets will (each picks its own); "
 			+ "wings attack (the hostile you select), form (up beside the ship), will, defend (the ship), recall or launch, for all that are "
 			+ "out or the one named (its callsign or number); "
-			+ "mines safe (all it laid and lays: no trigger, no homing, no fuse), mines live; "
+			+ "mines safe (all it laid and lays: no trigger, no fuse), mines live; "
 			+ "jump open (calls the wings and allies, then its own point ahead of the bow, for 20 to 30 s, and in; again: at once; hold X or `autopilot abort` to stay), jump go (through it after all), jump close; "
 			+ "fade out (a Shadow ship: gets away and fades, waiting for none of its fighters, then comes back), fade stay; "
 			+ "hold open (the mining transport's, once it lies still), hold close; status (the HUD's rows)",

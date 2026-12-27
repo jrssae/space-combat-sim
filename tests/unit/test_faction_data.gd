@@ -98,7 +98,7 @@ func test_the_profiles_name_style_fighters_weapons_and_mine() -> void:
 	assert_true(_table.weapons(&"narn").has(&"narn_heavy_laser"))
 	assert_eq(_table.mine(&"narn"), "narn_mine")
 	assert_eq(_table.battle_mine(&"narn"), "narn_energy_mine")
-	assert_eq(_table.battle_mine(&"centauri"), "centauri_guided_mine")
+	assert_eq(_table.battle_mine(&"centauri"), "", "only the Narn lay mines in battle")
 	assert_eq(_table.mine(RAIDERS), "")
 
 

@@ -552,7 +552,7 @@ The numbers are in `loadouts.json`: `weapons`, a hull's `tubes` (its `_doc`).
 |---|---|
 | EA | `ea_sweep_beam` (beam_sustained): the Omega's particle beams (TBP: laser batteries), 100 dps while on, sweeping, drawn red (Q76). `ea_particle_cannon` (beam_pulsed): phased particle cannon, the Hyperion's, drawn red (Q76; the bolts stay orange); `_heavy` 260 dmg, bow +/-10 deg (the Warlock's particle beam cannons). `ea_particle_array` (2 x 50; on no hull): twin particle beam arrays. `ea_plasma_heavy` (bolt_heavy, 3 x 20 / 5 s): heavy plasma pulse cannon. `ea_plasma_medium` (bolt_medium, 9 / 1 s): medium plasma or twin plasma cannon. `ea_pulse_cannon_fixed` (bolt_fixed, 2 barrels x 3-shot bursts of 5 / 3 s, no traverse): the Nova's fixed pulse cannon pods (Q71). `ea_pulse_cannon_swivel` (bolt_medium, 2 x 3 x 3.75 / 3 s): its four swivel pairs and two hangar pairs (Q76: 75 % of a fixed pod), their mounts the fixed pods' 2 000 points. `ea_pulse_medium` (bolt_medium, 3 x 4 / 3 s): the Omega's pulse cannon; its beams do the damage. `ea_pulse_advanced` (3 x 33 / 3 s): the Warlock's (Q76). `ea_pulse_explorer` (3 x 6 / 3 s, its old 6 dps): the Explorer's (Q54's cut kept). `ea_pulse_light` (bolt_light): pulse discharge cannon. `ea_railgun` (bolt_medium 10, 1.5 s, 4 000 m/s, kinetic). `ea_missile`, `ea_torpedo` (tubes and silos), `ea_interceptor` (4 barrels, 0.25 s), `ea_interceptor_pod` (2 barrels, 0.5 s: the Nova's swivelling pods, Q71, Q81), `ea_mine` (scenario only) |
 | Narn | `narn_heavy_laser` (beam_sustained 135 dps, 4 s on, 12 s, fore arc), `narn_twin_particle` (bolt_medium 2 x 8 / .5 s), `narn_light_pulse`, `narn_energy_mine`, `narn_mine` |
-| Centauri | `centauri_plasma_accelerator` (bolt_fixed, 2 x 4 x 100 / 6 s), `centauri_battle_laser` (on no hull; beam_sustained 67 dps, 3 s on, 10 s), `centauri_ion_cannon` (Primus; bolt_medium 2 x 8.5 / 0.9 s; not kinetic), `centauri_light_particle` (bolt_light 2 x 3 / 1.1 s), `centauri_missile`, `centauri_guided_mine`, `centauri_mine` |
+| Centauri | `centauri_plasma_accelerator` (bolt_fixed, 2 x 4 x 100 / 6 s), `centauri_battle_laser` (on no hull; beam_sustained 67 dps, 3 s on, 10 s), `centauri_ion_cannon` (Primus; bolt_medium 2 x 8.5 / 0.9 s; not kinetic), `centauri_light_particle` (bolt_light 2 x 3 / 1.1 s), `centauri_missile`, `centauri_mine` |
 | Minbari | `minbari_neutron_cannon` (beam_pulsed 150, 9 km), `minbari_fusion_cannon` (beam_pulsed 8 / 1.4 s, 3 km, 40 deg/s, against fighters) |
 | Drazi | `drazi_particle_beam` (beam_pulsed 80, nose +/-15 deg), `drazi_plasma_medium` (5 / 1 s), `drazi_heavy_particle` (2 x 17.5 / 4 s), `drazi_solar_cannon` (beam_sustained 150 dps, 3 s on, 25 s, bow +/-5 deg), `drazi_missile` (20), `drazi_interceptor` (half rate), `drazi_mine` |
 | Brakiri | Pulse lasers and interceptor lasers only (Q56, no push beams): `brakiri_pulse_laser_heavy` (bolt_heavy 3 x 37.5 / 5 s, fore 90 deg), `brakiri_pulse_laser` (bolt_medium 6 / 0.6 s), `brakiri_interceptor`, `brakiri_mine` |
@@ -575,7 +575,7 @@ of the hull does that many times its own damage.
 | Nova T23 | dreadnought | 37 000 | 4 pulse_cannon_fixed F (Q71, no beams), 10 pulse_cannon_swivel (4 fore, 4 aft, 2 hangar) | 4 pods | 24 Starfuries | | 1 |
 | Warlock T24 | dreadnought | 53 000 | 2 particle_cannon_heavy X; 12 torpedo; 6 railgun T; 6 plasma_medium T; 12 particle_cannon_light T | 12 | 12 Starfuries, 2 shuttles | | 2.6 |
 | G'Quan T25 | capital | 46 000 | 2 heavy_laser F; 2 twin_particle F; 2 energy_mine A | | 24 Frazi (Q225) | energy | 0.71 |
-| Vorchan, II T26 | cruiser | 9 000; 16 200 | 2 plasma_accelerator X (bursts of 4); 6 light_particle F; 1 guided_mine; the II's 1.8 x | | | guided | 0.55; 0.55 |
+| Vorchan, II T26 | cruiser | 9 000; 16 200 | 2 plasma_accelerator X (bursts of 4); 6 light_particle F; the II's 1.8 x | | | | 0.55; 0.55 |
 | Primus T27 | capital | 42 000 | 4 ion_cannon T; 4 light_particle T | | | | 1 |
 | Sharlin T28 | capital | 85 000 | 6 neutron_cannon, 4 ahead and 2 astern; 13 fusion_cannon | | 15 Nial | | 2.1 |
 | Sunhawk T29 | cruiser | 5 000 | 1 particle_beam X; 4 plasma_medium X; 12 missile of 6.7 (Q237) | | | | 1 |
@@ -670,7 +670,7 @@ its size today.
 | shuttle or small craft | 100 | 150 | 2 500 |
 | Saturn-class civilian | 400 | 300 | 3 000 |
 | missile / torpedo (on top of the impact) | 20 / 100 | 20 / 60 | 500 / 1 500 |
-| proximity mine / Narn energy mine / Centauri guided mine | 300 / 250 / 400 | 120 / 300 / 60 | 2 000 / 4 000 / 1 500 |
+| proximity mine / Narn energy mine | 300 / 250 | 120 / 300 | 2 000 / 4 000 |
 | cruiser: magazine / fuel / reactor | 900 / 600 / 1 800 | 400 / 500 / 1 000 | 6 000 |
 | capital: magazine / fuel / reactor | 1 800 / 1 200 / 4 500 | 600 / 800 / 2 500 | 1e4 |
 | dreadnought: magazine / fuel / reactor | 2 400 / 1 800 / 7 500 | 800 / 1 000 / 3 500 | 1.2e4 |
@@ -689,9 +689,8 @@ The capital rows were scaled to the new hull points (x0.3) to keep the draft's p
 |---|---|---|---|---|
 | `mine_prox` | scenario and mission minefields, every faction but the ancients (the Omega's mines too) | static row (§17.16), M7-T64's touch, shot and chain rules | 60 m from the hull's surface, hostile only | hostile within 1 000 m; own and friendly always |
 | `mine_energy` | G'Quan, 2 racks in its tails, 1 a 20 s each, at most 6 in play, before a warship that chases it or crosses its wake within 4 km | dropped at 20 m/s, lies there, live after 5 s and once the ship is 450 m off, goes off by itself 120 s later | 100 m | hostile within 1 000 m |
-| `mine_guided` | Vorchans, while a hostile is astern within 3 km: 4 every 30 s, at most 12 in play | dormant for 60 s, homes at 150 m/s on a hostile within 800 m | 30 m | hostile within 1 000 m |
 
-As built (M10-T15, `docs/architecture.md` 22.9): the numbers above are `data/capitals/mines.json`; a homing guided mine is a bolt row the interceptors shoot down; one a ship laid is live only once that ship's hull has been 1.5 blast radii away (M10-T177).
+As built (M10-T15, `docs/architecture.md` 22.9): the numbers above are `data/capitals/mines.json`; one a ship laid is live only once that ship's hull has been 1.5 blast radii away (M10-T177).
 
 ### Jump points (Q22, Q49)
 

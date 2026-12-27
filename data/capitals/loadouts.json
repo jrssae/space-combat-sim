@@ -12,7 +12,6 @@
   "interceptor",
   "mine_prox",
   "mine_energy",
-  "mine_guided",
   "fighter_gun"
  ],
  "traits": [
@@ -308,14 +307,6 @@
    "cycle_s": 12.0,
    "speed_mps": 350,
    "range_m": 6000,
-   "toughness": 1
-  },
-  "centauri_guided_mine": {
-   "kind": "mine_guided",
-   "faction": "centauri",
-   "role": "area",
-   "damage": 400,
-   "cycle_s": 30.0,
    "toughness": 1
   },
   "centauri_mine": {
@@ -826,14 +817,13 @@
    "jump": "gate",
    "weapons": {
     "centauri_plasma_accelerator": 2,
-    "centauri_light_particle": 6,
-    "centauri_guided_mine": 1
+    "centauri_light_particle": 6
    },
    "interceptors": {},
    "launches": {},
    "spread_targets": ["centauri_light_particle"],
    "capitals_only": ["centauri_plasma_accelerator"],
-   "lays_mines": "guided"
+   "lays_mines": null
   },
   "centauri_vorchan_ii": {
    "task": "T26",
@@ -843,19 +833,17 @@
    "jump": "own",
    "weapons": {
     "centauri_plasma_accelerator": 2,
-    "centauri_light_particle": 6,
-    "centauri_guided_mine": 1
+    "centauri_light_particle": 6
    },
    "weapon_damage": {
     "centauri_plasma_accelerator": 180,
-    "centauri_light_particle": 5.4,
-    "centauri_guided_mine": 720
+    "centauri_light_particle": 5.4
    },
    "interceptors": {},
    "launches": {},
    "spread_targets": ["centauri_light_particle"],
    "capitals_only": ["centauri_plasma_accelerator"],
-   "lays_mines": "guided"
+   "lays_mines": null
   },
   "centauri_primus": {
    "task": "T27",

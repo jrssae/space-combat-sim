@@ -24,7 +24,7 @@ const CAPITAL_UNWIRED: Array[String] = ["rcs"]
 ## The weapon kinds that are heard on a capital: its bolts (`CapitalGuns.shot_fired`), its beams (`BeamEvents`), what its launchers
 ## fire (`CapitalGuns.missile_launched`) and the mines it lays (`MineLayers.dropped`).
 const WIRED_GUN_KINDS: Array[String] = ["bolt_light", "bolt_medium", "bolt_fixed", "bolt_heavy", "beam_pulsed", "beam_sustained",
-		"missile", "torpedo", "mine_energy", "mine_guided"]
+		"missile", "torpedo", "mine_energy"]
 
 
 ## The catalogue type of `combatant`'s hull, &"" when its spec is none of the catalogue's.

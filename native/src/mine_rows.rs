@@ -1,30 +1,20 @@
 // The core's shell around the mines (M10-T15, Q20, D12.9): one `ScsMineRows` for each minefield, holding its mines as rows with
-// no node, stepped once a tick from `SimCore.step_now` after the capital guns (so an interceptor's pulses have met the mines
-// in flight) and before the bolts move. GDScript lays the placed mines, draws them and answers what the step names; the mines
+// no node, stepped once a tick from `SimCore.step_now` after the capital guns and before
+// the bolts move. GDScript lays the placed mines, draws them and answers what the step names; the mines
 // set off wait here for the field's landing, which the native blast batch runs with their blasts (M10-T76, `blast_batch.rs`).
-// The core decides who goes off, which mines take off, how the homing ones steer and which mines the battle's layers lay. The maths is `mine_kernels` and `mine_layers`,
-// engine-free. A mine in flight is an owned bolt row of the missile kind with no damage and no look, so the interceptor
-// batteries shoot it down like any missile (toughness from its kind) while the field's own draw shows it.
+// The core decides who goes off and which mines the battle's layers lay. The maths is `mine_kernels` and `mine_layers`, engine-free.
 // gdext's `init` derive writes `base: base`, which clippy flags on the struct's `base` field.
 #![allow(clippy::redundant_field_names)]
 use godot::prelude::*;
 
-use crate::grid_kernels::KIND_MISSILE;
 use crate::mine_kernels::{self as mk, KINDS, Mines, SPEC_LEN, Spec, StepOut, World};
 use crate::mine_layers::{self as ml, Lay, Layer};
 use crate::on_trigger::OnTrigger;
-use crate::rows::LOOK_NONE;
 use crate::sim_core::ScsSimCore;
 
-/// A mine's bolt row is this big, m: it needs no hit radius of its own (its trigger fires long before it touches a hull).
-const BOLT_RADIUS_M: f64 = 1.0;
-/// The flash tint of a mine shot down.
-const BOLT_COLOR: [f32; 4] = [2.0, 1.2, 0.4, 1.0];
-/// How long a mine's bolt row may fly, s: a guided mine homes for a minute at most.
-const HOMING_LIFE_S: f64 = 60.0;
 /// A layer takes `LAYER_LEN` numbers: nearest and farthest target (m), cycle (s), mines a drop, most in play, cone half angle
 /// (deg), the speed a dropped mine leaves at (m/s), how far in front of the mount it appears (m) and how long before a warship passes it
-/// may be dropped (s, 0: for whatever is astern).
+/// may be dropped (s).
 const LAYER_LEN: usize = 9;
 
 /// One field's mines, its layers and the step's scratch.
@@ -40,7 +30,6 @@ pub struct ScsMineRows {
     lays: Vec<Lay>,
     owner_rows: Vec<i32>,
     detonations: i64,
-    shot_on_flight: i64,
     last_us: f64,
     picture: Vec<f32>,
     // The mines set off and waiting for the field's next landing (M10-T76): in the order they were set off, with why, and
@@ -110,15 +99,15 @@ impl ScsMineRows {
         GString::from(env!("CARGO_PKG_VERSION"))
     }
 
-    /// Reads the core's rows, and adds the mines in flight to the core's bolts, from now on.
+    /// Reads the core's rows from now on.
     #[func]
     fn attach_core(&mut self, core: Gd<ScsSimCore>) -> bool {
         self.core = Some(core);
         true
     }
 
-    /// Kind `kind`'s numbers (`mine_kernels::SPEC_LEN` of them: trigger, body, arm, dormant, speed, home range, fuse, capitals
-    /// only, turn rate, blast radius, toughness, radar range, how far its layer must be). False for a kind or numbers it refuses.
+    /// Kind `kind`'s numbers (`mine_kernels::SPEC_LEN` of them: trigger, body, arm, fuse, capitals only, blast radius, radar
+    /// range, how far its layer must be). False for a kind or numbers it refuses.
     #[func]
     fn set_spec(&mut self, kind: i64, numbers: PackedFloat64Array) -> bool {
         let Some(spec) = Spec::from_slice(numbers.as_slice()) else {
@@ -163,7 +152,7 @@ impl ScsMineRows {
         }
     }
 
-    /// Lays a mine of `kind` (0 proximity, 1 energy, 2 guided) and `faction`'s at `local` (an offset from the field's node),
+    /// Lays a mine of `kind` (0 proximity, 1 energy) and `faction`'s at `local` (an offset from the field's node),
     /// drifting at `vel` (against the anchor's rest), `armed` or not, at sim time `now_s`; `slot` -1 takes the first free one.
     /// Returns its slot, or -1 when the table is full.
     #[func]
@@ -182,18 +171,14 @@ impl ScsMineRows {
             .map_or(-1, |s| s as i64)
     }
 
-    /// Mine `slot` goes off (or is taken out): true when it was in play. A mine in flight gives up its bolt row.
+    /// Mine `slot` goes off (or is taken out): true when it was in play.
     #[func]
     fn detonate(&mut self, slot: i64) -> bool {
         let Ok(i) = usize::try_from(slot) else {
             return false;
         };
-        let bolt = self.mines.bolt.get(i).copied().unwrap_or(0);
         if !self.mines.retire(i) {
             return false;
-        }
-        if bolt != 0 {
-            self.spend_bolt(bolt);
         }
         self.detonations += 1;
         true
@@ -266,14 +251,14 @@ impl ScsMineRows {
         usize::try_from(slot).ok().and_then(|i| self.mines.vel.get(i)).copied().unwrap_or(Vector3::ZERO)
     }
 
-    /// Whether mine `slot` is in play and lies still: neither drifting nor in flight.
+    /// Whether mine `slot` is in play and lies still, not drifting.
     #[func]
     fn is_still(&self, slot: i64) -> bool {
         usize::try_from(slot).ok().and_then(|i| self.mines.fixed.get(i)).copied().unwrap_or(false)
     }
 
     /// The pictures to give the draws now, as `[kind, its MultiMesh buffer, ...]`: only the kinds with a mine moving, or one that
-    /// came, went or stopped since the last call. `fraction` is how far the frame is from the last tick to this one, `tick_s` apart.
+    /// came or went since the last call. `fraction` is how far the frame is from the last tick to this one, `tick_s` apart.
     #[func]
     fn pictures(&mut self, tick_s: f64, fraction: f64) -> VarArray {
         let mut out = VarArray::new();
@@ -287,25 +272,23 @@ impl ScsMineRows {
     }
 
     /// One tick at tick `tick`, sim time `now_s`, the field's node at `origin`: `[the mines that go off (slots), why each
-    /// (`mine_kernels::CAUSE_*`, bytes), the slots in flight, the slots that stopped, the slots an interceptor shot down (already out
-    /// of play), the slots the layers laid this tick, the kind of each, the slots gone without a blast (out of play before any was
-    /// laid, so one may be laid again)]`. A mine that goes off stays in play until the caller
-    /// `detonate`s it (a blast may set off more first).
+    /// (`mine_kernels::CAUSE_*`, bytes), the slots the layers laid this tick, the kind of each, the slots gone without a blast (out
+    /// of play before any was laid, so one may be laid again)]`. A mine that goes off stays in play until the caller `detonate`s
+    /// it (a blast may set off more first).
     #[func]
     fn step(&mut self, tick: i64, now_s: f64, delta: f64, origin: Vector3) -> VarArray {
         let started = std::time::Instant::now();
         let mut out = VarArray::new();
-        let Some(mut core) = self.core.clone() else {
+        let Some(core) = self.core.clone() else {
             return out;
         };
         let specs = self.specs_or_none();
         let live = delta.is_finite() && delta > 0.0;
-        let mut applied = Applied::default();
+        let mut dropped = Dropped::default();
         if !self.mines.is_empty() || !self.layers.is_empty() {
             let guard = core.bind();
             let world = World {
                 rows: &guard.rows,
-                bolts: &guard.bolts,
                 hull_rows: &guard.sweep_rows,
                 relations: &guard.relations,
                 origin,
@@ -337,27 +320,20 @@ impl ScsMineRows {
         } else {
             self.out.clear();
         }
-        self.apply(&mut core, &specs, origin, now_s, &mut applied);
+        self.lay_dropped(&core, &specs, origin, now_s, &mut dropped);
         let dets: Vec<i32> = self.out.dets.iter().map(|d| d.0 as i32).collect();
         let causes: Vec<u8> = self.out.dets.iter().map(|d| d.1).collect();
-        let moved: Vec<i32> = self.out.moved.iter().map(|&s| s as i32).collect();
-        let stopped: Vec<i32> = self.out.stopped.iter().map(|&s| s as i32).collect();
-        let downed: Vec<i32> = self.out.downed.iter().map(|&s| s as i32).collect();
         out.push(&PackedInt32Array::from(dets.as_slice()).to_variant());
         out.push(&PackedByteArray::from(causes.as_slice()).to_variant());
-        out.push(&PackedInt32Array::from(moved.as_slice()).to_variant());
-        out.push(&PackedInt32Array::from(stopped.as_slice()).to_variant());
-        out.push(&PackedInt32Array::from(downed.as_slice()).to_variant());
-        out.push(&PackedInt32Array::from(applied.laid.as_slice()).to_variant());
-        out.push(&PackedByteArray::from(applied.laid_kinds.as_slice()).to_variant());
-        let faded: Vec<i32> = self.out.faded.iter().map(|&s| s as i32).collect();
-        out.push(&PackedInt32Array::from(faded.as_slice()).to_variant());
+        out.push(&PackedInt32Array::from(dropped.laid.as_slice()).to_variant());
+        out.push(&PackedByteArray::from(dropped.laid_kinds.as_slice()).to_variant());
+        out.push(&PackedInt32Array::from(dropped.faded.as_slice()).to_variant());
         self.last_us = started.elapsed().as_secs_f64() * 1e6;
         out
     }
 
     /// The mines in play whose body a blast of `radius_m` at World point `centre` reaches (the field's node at `origin`),
-    /// ascending, flying ones left out.
+    /// ascending.
     #[func]
     fn in_blast(&self, origin: Vector3, centre: Vector3, radius_m: f64) -> PackedInt32Array {
         let mut found: Vec<u32> = Vec::new();
@@ -379,7 +355,6 @@ impl ScsMineRows {
         let viewer = guard.factions.iter().position(|f| *f == faction).map_or(u32::MAX, |k| k as u32);
         let world = World {
             rows: &guard.rows,
-            bolts: &guard.bolts,
             hull_rows: &guard.sweep_rows,
             relations: &guard.relations,
             origin,
@@ -404,9 +379,9 @@ impl ScsMineRows {
     #[func]
     fn add_layer(&mut self, owner: i64, local: Vector3, forward: Vector3, kind: i64, numbers: PackedFloat64Array) -> i64 {
         let s = numbers.as_slice();
-        let k = usize::try_from(kind).ok().filter(|&k| k == mk::ENERGY as usize || k == mk::GUIDED as usize);
+        let k = usize::try_from(kind).ok().filter(|&k| k == mk::ENERGY as usize);
         let Some(k) = k.filter(|_| s.len() == LAYER_LEN && s.iter().all(|x| x.is_finite())) else {
-            godot_error!("ScsMineRows.add_layer: kind 1 or 2 and {LAYER_LEN} finite numbers, got kind {kind} and {}", s.len());
+            godot_error!("ScsMineRows.add_layer: kind 1 and {LAYER_LEN} finite numbers, got kind {kind} and {}", s.len());
             return -1;
         };
         let layer = Layer {
@@ -474,7 +449,7 @@ impl ScsMineRows {
         }
     }
 
-    /// Every mine ship `owner` laid here is `safe` (no trigger, no homing, no fuse) or live from now on, and those it lays later.
+    /// Every mine ship `owner` laid here is `safe` (no trigger, no fuse) or live from now on, and those it lays later.
     #[func]
     fn make_safe(&mut self, owner: i64, safe: bool) {
         self.mines.make_safe(owner, safe);
@@ -517,12 +492,6 @@ impl ScsMineRows {
     #[func]
     fn layer_count(&self) -> i64 {
         self.layers.len() as i64
-    }
-
-    /// Hostile shots that met a mine in flight since the rows were made.
-    #[func]
-    fn shots_on_flight(&self) -> i64 {
-        self.shot_on_flight
     }
 
     /// Mines gone off through `detonate` since the rows were made.
@@ -568,53 +537,21 @@ impl ScsMineRows {
     }
 }
 
-// What `apply` leaves for the step's answer.
+// What `lay_dropped` leaves for the step's answer.
 #[derive(Default)]
-struct Applied {
+struct Dropped {
     laid: Vec<i32>,
     laid_kinds: Vec<u8>,
+    faded: Vec<i32>,
 }
 
 impl ScsMineRows {
-    // The step's bolt work on the core: homing mines take off as bolt rows, steered ones turn, finished ones give theirs up,
-    // shot-down ones leave play; then the layers' mines are laid, dormant.
-    fn apply(&mut self, core: &mut Gd<ScsSimCore>, specs: &[Spec; KINDS], origin: Vector3, now_s: f64, applied: &mut Applied) {
-        let mut c = core.bind_mut();
-        for &(slot, at, v) in &self.out.launches {
-            let i = slot as usize;
-            let toughness = specs[self.mines.kind[i] as usize].toughness;
-            let id = c.add_owned_bolt(at, v, self.mines.faction_ix[i], self.mines.owner[i], KIND_MISSILE, BOLT_RADIUS_M, 0.0, BOLT_COLOR, LOOK_NONE, now_s + HOMING_LIFE_S);
-            c.bolts.set_newest_owned_hits(toughness);
-            self.mines.bolt[i] = id;
+    // Lays what the layers dropped, dormant.
+    fn lay_dropped(&mut self, core: &Gd<ScsSimCore>, specs: &[Spec; KINDS], origin: Vector3, now_s: f64, dropped: &mut Dropped) {
+        if self.lays.is_empty() {
+            return;
         }
-        for &(id, v) in &self.out.steers {
-            if let Some(p) = c.bolts.owned_row(id) {
-                c.bolts.velocities[p] = v;
-            }
-        }
-        for &id in &self.out.spends {
-            if let Some(p) = c.bolts.owned_row(id) {
-                c.bolts.spent[p] = true;
-            }
-        }
-        // Shots that met a mine in flight: each is spent and takes a hit off the mine's row; at none left the mine is shot down.
-        for &(shot, slot, left) in &self.out.shot_hits {
-            if (shot as usize) < c.bolts.spent.len() {
-                c.bolts.spent[shot as usize] = true;
-            }
-            let id = self.mines.bolt[slot as usize];
-            if let Some(b) = c.bolts.owned_row(id) {
-                c.bolts.set_hits_left(b, left);
-                if left == 0 {
-                    c.bolts.spent[b] = true;
-                    self.out.downed.push(slot);
-                }
-            }
-        }
-        self.shot_on_flight += self.out.shot_hits.len() as i64;
-        for &slot in self.out.downed.iter().chain(&self.out.faded) {
-            self.mines.retire(slot as usize);
-        }
+        let c = core.bind();
         let mut laid_by = None;
         for lay in &self.lays {
             let spec = &specs[lay.kind as usize];
@@ -624,7 +561,7 @@ impl ScsMineRows {
                 let going = |i: usize| self.out.goes_off(i) || self.queued.get(i).copied().unwrap_or(false);
                 if let Some(old) = mk::oldest_alone(&self.mines, specs, &c.rows, &c.sweep_rows, origin, going) {
                     self.mines.retire(old);
-                    self.out.faded.push(old as u32);
+                    dropped.faded.push(old as i32);
                 }
             }
             let Some(slot) = self.mines.lay(None, lay.kind, lay.faction_ix, local, lay.vel, mk::DORMANT, now_s, spec, lay.owner) else {
@@ -637,19 +574,8 @@ impl ScsMineRows {
             };
             laid_by = Some(lay.layer);
             self.mines.blast_scale[slot] = self.layers.get(lay.layer as usize).map_or(1.0, |l| l.blast_scale);
-            applied.laid.push(slot as i32);
-            applied.laid_kinds.push(lay.kind);
-        }
-    }
-
-    // Marks the bolt row `id` spent (a mine that went off or was taken out gives up its row).
-    fn spend_bolt(&mut self, id: i64) {
-        let Some(core) = self.core.as_mut() else {
-            return;
-        };
-        let mut c = core.bind_mut();
-        if let Some(p) = c.bolts.owned_row(id) {
-            c.bolts.spent[p] = true;
+            dropped.laid.push(slot as i32);
+            dropped.laid_kinds.push(lay.kind);
         }
     }
 }

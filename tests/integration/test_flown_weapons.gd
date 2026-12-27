@@ -8,8 +8,8 @@ const MODES: Dictionary = {
 	&"ea_nova": ["guns"],
 	&"ea_hyperion": ["guns", "beams", "torpedoes"],
 	&"ea_warlock": ["beams", "torpedoes"],
-	&"centauri_vorchan": ["guns", "mines"],
-	&"centauri_vorchan_ii": ["guns", "mines"],
+	&"centauri_vorchan": ["guns"],
+	&"centauri_vorchan_ii": ["guns"],
 	&"brakiri_avioki": ["guns"], &"centauri_primus": [], &"minbari_sharlin": ["beams"],
 	&"isa_whitestar": ["guns", "beams"], &"isa_victory": ["beams", "big gun"],
 	&"narn_gquan": ["guns", "beams", "mines"], &"drakh_raider": ["beams"],
@@ -473,8 +473,8 @@ func test_torpedoes_fire_with_nothing_selected() -> void:
 	assert_eq(_guns().missiles_launched, 1, "one a press, however long it is held")
 
 
-func test_mines_drop_astern_on_the_trigger(type: StringName = use_parameters([&"centauri_vorchan", &"narn_gquan"])) -> void:
-	var seat: FlownCapital = await _main(type)
+func test_mines_drop_astern_on_the_trigger() -> void:
+	var seat: FlownCapital = await _main(&"narn_gquan")
 	while seat.weapons.mode_name() != "mines":
 		await _next_mode()
 	var field: MineField = MineField.battle(main.world)

@@ -2,8 +2,7 @@ extends TestSteps
 ## Mines and minefields in the real main scene (M10-T15, Q20, D12.9, AC9's mine clause): a hostile inside a mine's trigger sets
 ## it off and a friend does not; its blast falls off with the gap to each hull's nearest hit volume (T09's curve); a chain goes
 ## off through the blasts, a ship's death blast sets off the mines it reaches; a capital touches a mine with its hull and not its
-## sphere; the battle's layers send energy mines at a hostile capital (interceptors shoot them down, one that arrives goes off
-## on it) and drop guided mines astern; the radar shows an enemy's mine only inside 1 km; scenario and mission data lay fields;
+## sphere; the battle's layers drop energy mines before a hostile capital, which goes off on them; the radar shows an enemy's mine only inside 1 km; scenario and mission data lay fields;
 ## the console lists, lays and clears them. The 1-vs-6-thread identity is `test_mine_field_threads`.
 
 const CRUISER: StringName = &"capital_test_cruiser"
@@ -218,79 +217,61 @@ func test_an_energy_mine_dropped_before_a_chasing_capital_lies_in_its_way_and_go
 	await _fly(3.0, func() -> bool: return field.mines_laid > 0)
 	assert_eq(field.mines_laid, 1, "dropped at once")
 	var info: Array = field.rows.info(0)
-	assert_eq(info[2], 0, "not armed yet, and not under way")
+	assert_eq([info[2], info[3]], [0, cruiser.get_instance_id()], "not armed yet, and the cruiser's")
 	var away: Vector3 = (info[5] as Vector3) - (cruiser.linear_velocity - rest)
 	assert_almost_eq(away.dot(astern), 20.0, 2.0, "it falls behind at 20 m/s: %s" % away)
-	var flew: Array[bool] = [false]
+	var laid_s: float = SimClock.now()
+	var early: Array[int] = [1]
 	await _fly(60.0, func() -> bool:
 		omega.linear_velocity = rest - astern * 100.0  # straight on: left alone it passes its quarry at a distance
-		var now: Array = field.rows.info(0)
-		flew[0] = flew[0] or (not now.is_empty() and int(now[2]) == 2)
+		if SimClock.now() - laid_s < 19.0:
+			early[0] = field.mines_laid
 		return field.total_set_off() > 0)
-	assert_false(flew[0], "it never flew")
-	assert_eq([field.by_trigger, field.shot_down_count], [1, 0], "it went off on the Omega")
+	assert_eq(early[0], 1, "no second one inside its 20 s cycle")
+	assert_eq(field.by_trigger, 1, "it went off on the Omega")
 	assert_gt(omega_hits.size(), 0, "its blast reached it")
-
-
-func test_a_guided_layer_drops_mines_astern_while_a_hostile_is_on_its_tail_and_stops_at_its_cap() -> void:
-	var rest: Vector3 = main.world.rest_velocity()
-	Factions.table().set_relation(LAYER_SIDE, Factions.RAIDERS, Factions.Relation.HOSTILE)
-	var cruiser: CapitalShip = CapitalShip.create(CRUISER, LAYER_SIDE, "DROPPER", rest)
-	var basis: Basis = main.ship.global_basis
-	main.world.spawn(cruiser, main.world.to_universe(_ahead(300.0)), basis)
-	cruiser.set_course(-basis.z, rest)
-	CapitalBeams.of(main.world).hold(cruiser, true)
-	CapitalGuns.of(main.world).hold(cruiser, true)
-	cruiser.damageable.invulnerable = true
-	var raider: Combatant = _spawn("raider", 900.0)
-	await _ticks(1)
-	var field: MineField = MineField.battle(main.world)
-	var numbers: PackedFloat64Array = MineKinds.laying(MineKinds.GUIDED)
-	assert_gte(field.add_layer(cruiser.get_instance_id(), Vector3(0.0, 0.0, 120.0), Vector3(0.0, 0.0, 1.0), MineKinds.GUIDED, numbers), 0)
-	_place(raider, cruiser.global_position + basis.z * 1500.0)  # on its tail
-	_sync()
-	await _ticks(60)
-	assert_eq(field.mines_laid, 4, "four in the first drop")
-	for slot: int in field.capacity:
-		if field.is_alive(slot):
-			var info: Array = field.rows.info(slot)
-			assert_eq(info[3], cruiser.get_instance_id(), "each is the cruiser's")
-			assert_eq(info[2], 0, "dormant")
-	var before: int = field.mines_laid
-	await _ticks(60)
-	assert_eq(field.mines_laid, before, "no second drop inside its 30 s cycle")
 
 
 ## An AI ship's mines too are live only once its hull has been one and a half blasts away, their time being over long before.
 func test_an_ai_ships_mines_go_live_only_clear_of_its_hull() -> void:
+	var cruiser: CapitalShip = _flying_dropper(5000.0)  # the player far from its mines
+	var field: MineField = MineField.battle(main.world)
+	var numbers: PackedFloat64Array = MineKinds.numbers(MineKinds.ENERGY)
+	numbers[2] = 0.1  # how long they take to arm
+	field.rows.set_spec(MineKinds.ENERGY, numbers)
+	_lay_four(field, cruiser)
+	var live_at: Dictionary[int, float] = {}
+	await _fly(40.0, func() -> bool:
+		for slot: int in 4:
+			var info: Array = field.rows.info(slot)
+			if not info.is_empty() and not live_at.has(slot) and bool(info[7]):
+				live_at[slot] = _hull_gap(cruiser, field.to_global(info[4]))
+		return live_at.size() == 4)
+	assert_eq(live_at.size(), 4, "each in its turn")
+	for slot: int in live_at:
+		assert_between(live_at[slot], 449.0, 453.0, "mine %d went live this far from the hull" % slot)
+
+
+# A cruiser of the layers' side `ahead_m` before the player, flying on ahead with its guns still.
+func _flying_dropper(ahead_m: float) -> CapitalShip:
 	var rest: Vector3 = main.world.rest_velocity()
-	Factions.table().set_relation(LAYER_SIDE, Factions.RAIDERS, Factions.Relation.HOSTILE)
 	var cruiser: CapitalShip = CapitalShip.create(CRUISER, LAYER_SIDE, "DROPPER", rest)
-	main.world.spawn(cruiser, main.world.to_universe(_ahead(5000.0)), main.ship.global_basis)  # the player far from its mines
+	main.world.spawn(cruiser, main.world.to_universe(_ahead(ahead_m)), main.ship.global_basis)
 	cruiser.set_course(-main.ship.global_basis.z, rest)
 	CapitalBeams.of(main.world).hold(cruiser, true)
 	CapitalGuns.of(main.world).hold(cruiser, true)
 	cruiser.damageable.invulnerable = true
-	_place(_spawn("raider", 900.0), cruiser.global_position + main.ship.global_basis.z * 2500.0)
-	var field: MineField = MineField.battle(main.world)
-	var numbers: PackedFloat64Array = MineKinds.numbers(MineKinds.GUIDED)
-	numbers[3] = 0.1  # their dormancy
-	field.rows.set_spec(MineKinds.GUIDED, numbers)
-	field.add_layer(cruiser.get_instance_id(), Vector3(0.0, 0.0, 120.0), Vector3(0.0, 0.0, 1.0), MineKinds.GUIDED, MineKinds.laying(MineKinds.GUIDED))
-	var live_at: Dictionary[int, float] = {}
-	for _i: int in 600:
-		await _ticks(1)
-		for slot: int in 4:
-			var info: Array = field.rows.info(slot)
-			if info.is_empty() or live_at.has(slot):
-				continue
-			if bool(info[7]):
-				live_at[slot] = _hull_gap(cruiser, field.to_global(info[4]))
-		if live_at.size() == 4:
-			break
-	assert_eq(live_at.size(), 4, "each in its turn")
-	for slot: int in live_at:
-		assert_between(live_at[slot], 89.0, 92.0, "mine %d went live this far from the hull" % slot)
+	return cruiser
+
+
+# A mount in `cruiser`'s stern that drops four mines at the next tick, and no more inside its cycle of a minute.
+func _lay_four(field: MineField, cruiser: CapitalShip) -> void:
+	var laying: PackedFloat64Array = MineKinds.laying(MineKinds.ENERGY)
+	laying[2] = 60.0
+	laying[3] = 4.0
+	var layer: int = field.add_layer(cruiser.get_instance_id(), Vector3(0.0, 0.0, 120.0), Vector3(0.0, 0.0, 1.0), MineKinds.ENERGY, laying)
+	field.rows.set_layer_trigger(layer, 1)
+	field.rows.pull_trigger(cruiser.get_instance_id(), 1)
 
 
 static func _hull_gap(ship: CapitalShip, at: Vector3) -> float:
@@ -376,27 +357,16 @@ func _fly(seconds: float, done: Callable = Callable()) -> void:
 	Engine.max_physics_steps_per_frame = steps
 
 
-
 func test_a_full_battle_field_gives_up_its_oldest_mine_nobody_is_near_without_a_blast() -> void:
 	var rest: Vector3 = main.world.rest_velocity()
-	Factions.table().set_relation(LAYER_SIDE, Factions.RAIDERS, Factions.Relation.HOSTILE)
-	var cruiser: CapitalShip = CapitalShip.create(CRUISER, LAYER_SIDE, "DROPPER", rest)
-	var basis: Basis = main.ship.global_basis
-	main.world.spawn(cruiser, main.world.to_universe(_ahead(300.0)), basis)
-	cruiser.set_course(-basis.z, rest)
-	CapitalBeams.of(main.world).hold(cruiser, true)
-	CapitalGuns.of(main.world).hold(cruiser, true)
-	cruiser.damageable.invulnerable = true
-	var raider: Combatant = _spawn("raider", 900.0)
+	var cruiser: CapitalShip = _flying_dropper(300.0)
 	await _ticks(1)
 	var field: MineField = MineField.spawn_in(main.world, main.world.to_universe(Vector3.ZERO), false)
 	field.build_battle(6)
 	for k: int in 6:
-		assert_gte(field.lay(&"mine_guided", LAYER_SIDE, _ahead(30000.0 + 500.0 * float(k)), rest), 0)
+		assert_gte(field.lay(&"mine_energy", LAYER_SIDE, _ahead(30000.0 + 500.0 * float(k)), rest), 0)
 	assert_eq(field.alive_count(), 6, "full")
-	field.add_layer(cruiser.get_instance_id(), Vector3(0.0, 0.0, 120.0), Vector3(0.0, 0.0, 1.0), MineKinds.GUIDED, MineKinds.laying(MineKinds.GUIDED))
-	_place(raider, cruiser.global_position + basis.z * 1500.0)  # on its tail
-	_sync()
+	_lay_four(field, cruiser)
 	await _ticks(60)
 	var its: int = range(6).filter(func(i: int) -> bool:
 		return field.is_alive(i) and int((field.rows.info(i) as Array)[3]) == cruiser.get_instance_id()).size()

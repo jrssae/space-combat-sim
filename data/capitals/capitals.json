@@ -193,8 +193,7 @@
    "torpedo": 1200.0,
    "interceptor": 400.0,
    "mine_prox": 1200.0,
-   "mine_energy": 1200.0,
-   "mine_guided": 1200.0
+   "mine_energy": 1200.0
   },
   "by_mount_kind": {
    "turret": 800.0,
@@ -253,11 +252,6 @@
     "d0": 250.0,
     "radius_m": 300.0,
     "impulse": 4000.0
-   },
-   "mine_guided": {
-    "d0": 400.0,
-    "radius_m": 60.0,
-    "impulse": 1500.0
    }
   },
   "sections": {
