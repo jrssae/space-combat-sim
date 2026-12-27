@@ -308,6 +308,21 @@ pub fn add_hulls(s: &mut Surface, flat: &[f64]) {
     }
 }
 
+/// Replaces `s`'s volumes from number `from` on with `packed` ones and their `flat` hulls (numbered from the first of these), the
+/// rest untouched: a hull's door as it stands now, nothing once it is open.
+pub fn set_tail(s: &mut Surface, from: usize, packed: &[f64], flat: &[f64]) {
+    let mut tail = from_packed(packed, 0.0);
+    add_hulls(&mut tail, flat);
+    s.hulls.resize(s.volumes.len(), Vec::new());
+    s.volumes.truncate(from);
+    s.hulls.truncate(from);
+    s.volumes.append(&mut tail.volumes);
+    tail.hulls.resize(s.volumes.len() - s.hulls.len(), Vec::new());
+    s.hulls.append(&mut tail.hulls);
+    s.girth = s.volumes.iter().map(|v| v.swept[1]).fold(0.0, f64::max);
+    s.reach = s.volumes.iter().map(|v| len3(v.centre) + v.reach).fold(0.0, f64::max);
+}
+
 /// The face planes of the convex hull of `points` (`[nx, ny, nz, d]`, unit normals pointing out): every plane through three
 /// of the points that has them all on its inner side, duplicates dropped. Brute force, for the few dozen points a
 /// collision hull holds (`collision.py` keeps 32 at most), once when the station is built.

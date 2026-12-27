@@ -714,3 +714,40 @@ fn the_nearest_point_of_a_hull_is_right_all_round_it() {
         }
     }
 }
+
+// A door in a hull: its leaves are the last volumes, told anew as they move and gone once it is open.
+#[test]
+fn a_door_told_anew_stops_a_bolt_where_it_stands_and_leaves_the_hull_as_it_was() {
+    let mut s = tunnel();
+    let hull = s.volumes.len();
+    let (girth, reach) = (s.girth, s.reach);
+    let through = |s: &Surface, x: f64| sweep(s, [x, 0.0, 300.0], [x, 0.0, -300.0], 0.0);
+    assert!(through(&s, 0.0).is_none(), "no door yet");
+    // Two leaves across the mouth, the second one a hull thinner than its box.
+    let mut door = packed_box([-23.5, 0.0, 99.0], [23.5, 17.0, 1.0]);
+    door.extend(packed_box([23.5, 0.0, 99.0], [23.5, 17.0, 1.0]));
+    let mut wedge = vec![1.0, 8.0];
+    for x in [0.0, 47.0] {
+        for y in [-17.0, 17.0] {
+            for z in [98.0, 98.5] {
+                wedge.extend([x, y, z]);
+            }
+        }
+    }
+    set_tail(&mut s, hull, &door, &wedge);
+    assert_eq!(s.volumes.len(), hull + 2);
+    let (t, k) = through(&s, -10.0).expect("shut");
+    assert_eq!((k, (300.0 - 600.0 * t).round()), (hull, 100.0));
+    let (t, k) = through(&s, 10.0).expect("shut");
+    assert_eq!((k, 300.0 - 600.0 * t), (hull + 1, 98.5), "on the hull's face, not its box's");
+    assert_eq!(nearest(&s, [0.0, 0.0, 120.0]).map(|(d, _, _)| d.round()), Some(20.0), "a pilot reads it as hull");
+    // Drawn half aside: free between the leaves.
+    set_tail(&mut s, hull, &packed_box([-35.0, 0.0, 99.0], [12.0, 17.0, 1.0]), &[]);
+    assert_eq!(s.volumes.len(), hull + 1);
+    assert!(through(&s, 0.0).is_none() && through(&s, -30.0).is_some());
+    set_tail(&mut s, hull, &[], &[]);
+    assert_eq!((s.volumes.len(), s.hulls.len(), s.girth, s.reach), (hull, hull, girth, reach));
+    assert!(through(&s, -30.0).is_none(), "open");
+    set_tail(&mut s, 99, &door, &[]);
+    assert_eq!(s.volumes.len(), hull + 2, "a number past the end adds at the end");
+}
