@@ -67,8 +67,12 @@ def check(test: unittest.TestCase, folder: Path, manifest: Mapping[str, Any], hp
     for w in mounts:
         (radius, spread), clear = crossing.shot_width(w["weapon"]), crossing.clear_m(w)
         for m in crossing.muzzles(w):
+            around = turned
+            if w.get(crossing.AT_POINT):
+                around = [crossing.leveled(m, tris)[1] for tris in turned]
+                m = crossing.leveled(m, hull)[0]
             widest = math.atan2(abs(m[0]), ship + m[2])
-            for tris in turned:
+            for tris in around:
                 reach = radius + math.tan(spread) * (ship + m[2])  # how wide the shots are at the crossing
                 near = tris[(tris[..., 1].min(1) < m[1] + reach) & (tris[..., 1].max(1) > m[1] - reach) & (tris[..., 2].min(1) < m[2] - LIP_M)]
                 hit = [turn for turn in np.linspace(0.0, widest, TURNS) if touches(m, float(turn), radius, spread, near, clear)]

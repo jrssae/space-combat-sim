@@ -130,5 +130,19 @@ class OptIn(unittest.TestCase):
         self.assertGreater(crossing.shot_width("ea_sweep_beam")[0], 0.0)
 
 
+class CrossingAtAPoint(unittest.TestCase):
+    def test_a_gun_high_on_a_corner_is_swept_along_its_slanted_line(self) -> None:
+        corner = {**gun(), "position": [60.0, 80.0, 0.0], "barrel_m": 0.0, crossing.AT_POINT: True}
+        # A plate 200 m ahead round the slanted line's own place there, 40 m short of the bow's line, and the same plate level with the gun.
+        slanted, level = (plate(30.0, 40.0, -200.0, half, 5.0) + np.array([0.0, up, 0.0]) for half, up in ((2.0, 24.0), (2.0, 80.0)))
+        self.assertGreater(crossing.nearest_crossing(corner, slanted + np.array([-12.0, 0.0, 0.0])), 300.0, "in its way")
+        self.assertLess(crossing.nearest_crossing(corner, level), 1.0, "it turns down, away from this one")
+
+    def test_the_mount_says_so(self) -> None:
+        h = cp.Hardpoint("a", cp.TURRET, (1.0, 2.0, 3.0), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0), {"weapon": "ea_plasma_heavy"})
+        self.assertTrue(crossing.locked_ahead(h, at_point=True).params[crossing.AT_POINT])
+        self.assertNotIn(crossing.AT_POINT, crossing.locked_ahead(h).params)
+
+
 if __name__ == "__main__":
     unittest.main()

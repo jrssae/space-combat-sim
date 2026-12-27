@@ -1,13 +1,14 @@
 extends GutTest
 ## Guns and beams locked ahead whose shots cross at the target's range, on the hulls that have them (the Avioki's heavy
-## pulse lasers, the Nova's fixed pairs, the Omega's bow pods, the Hyperion's beams): both sides' lines meet on the ship's middle line at the target's
+## pulse lasers, the exile ship's plasma guns, the Nova's fixed pairs, the Omega's bow pods, the Hyperion's beams): both sides' lines meet on the ship's middle line at the target's
 ## range, close, middling and far; nearer than the ship's nearest safe crossing they stay there; with no target they run straight
 ## ahead; and a hull narrower than the guns stand apart, bow-on at the guns' height, is hit from both sides.
 
 const SPEED_UP: float = 4.0
 ## Per hull: its catalog id, its faction, its mounts that cross (by the start of their names) and how many there are, the ranges (m) its shots are flown
 ## at, how far below its middle those guns stand, how many hits each of its beams lands at least in one flight (a sustained one's
-## by default), and `flight_s`, how long a flight is watched when 16 s are too short for its beams' cycle or for beams that fire in turn.
+## by default), and `flight_s`, how long a flight is watched when 16 s are too short for its beams' cycle or for beams that fire in turn;
+## `at_point`: its guns stand high and low, and their lines turn up and down too, onto the bow's own line.
 const HULLS: Dictionary = {
 	&"brakiri_avioki": {"faction": &"brakiri", "mounts": ["pulse_heavy"], "count": 4, "ranges": [1200.0, 2500.0, 5000.0], "drop_m": 123.0},
 	&"ea_nova": {"faction": &"earth_alliance", "mounts": ["pulse_bow", "pulse_wing"], "count": 4,
@@ -19,6 +20,7 @@ const HULLS: Dictionary = {
 	&"isa_whitestar": {"faction": &"isa", "mounts": ["neutron", "fusion"], "count": 5, "ranges": [1400.0, 2400.0, 5000.0], "drop_m": 0.0, "beam_hits": 1},
 	&"narn_gquan": {"faction": &"narn", "mounts": ["laser", "cannon"], "count": 4, "ranges": [1400.0, 2400.0, 3600.0], "drop_m": 0.0},
 	&"drazi_stormfalcon": {"faction": &"drazi", "mounts": ["solar", "heavy", "plasma"], "count": 9, "ranges": [1400.0, 2400.0, 3600.0], "drop_m": 0.0, "flight_s": 30.0},
+	&"varn_exile": {"faction": &"exiles", "mounts": ["plasma"], "count": 4, "ranges": [2000.0, 3600.0, 5000.0], "drop_m": 0.0, "flight_s": 24.0, "at_point": true},
 }
 
 var main: Main
@@ -107,10 +109,13 @@ func _at(line: PackedVector3Array, ahead_m: float) -> Vector3:
 	return line[0] + line[1] * ((-ahead_m - line[0].z) / line[1].z)
 
 
-# A line kept level that meets the middle plane at `ahead_m`, whichever side it starts on.
+# A line that meets the middle plane at `ahead_m`, whichever side it starts on: kept level, or on the bow's own line for a hull that crosses at a point.
 func _assert_meets(line: PackedVector3Array, ahead_m: float, what: String) -> void:
 	assert_almost_eq(_at(line, ahead_m).x, 0.0, 0.5, "%s: on the middle line %.0f m ahead" % [what, ahead_m])
-	assert_almost_eq(line[1].y, 0.0, 1e-4, "%s: turned side to side only" % what)
+	if HULLS[StringName(what)].get("at_point", false):
+		assert_almost_eq(_at(line, ahead_m).y, 0.0, 0.5, "%s: on the bow's line" % what)
+	else:
+		assert_almost_eq(line[1].y, 0.0, 1e-4, "%s: turned side to side only" % what)
 	assert_almost_eq(line[1].length(), 1.0, 1e-4)
 
 

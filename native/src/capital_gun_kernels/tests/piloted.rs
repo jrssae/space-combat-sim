@@ -352,3 +352,17 @@ fn a_turning_gun_on_the_trigger_goes_for_the_part_picked() {
     let (shots, _) = run.first_shots(3).expect("fires");
     assert!(off_degrees(&shots[0], add(at, v(0.0, 300.0, 0.0))) < 0.3);
 }
+
+#[test]
+fn guns_that_cross_at_a_point_all_hit_a_target_on_the_bows_line_from_high_and_low() {
+    let target = v(0.0, 0.0, -3000.0);
+    let mut run = crossing_pair(&[(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, target, 8.0, 0, 1, LIVE)], gun(ROLE_DUAL));
+    assert!(run.first_shots(60).is_none(), "level, they pass under it");
+    for (m, y) in run.mounts.iter_mut().zip([370.0, -370.0]) {
+        m.local_at.y = y;
+        m.cross_at_point();
+    }
+    let (shots, _) = run.first_shots(3).expect("both lines meet it");
+    assert_eq!(shots.len(), 2);
+    assert!(shots.iter().all(|s| miss(s, target) < 0.1 && s.start.y.abs() == 370.0));
+}

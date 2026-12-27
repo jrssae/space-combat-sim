@@ -6,7 +6,7 @@ fn v(x: f32, y: f32, z: f32) -> Vector3 {
     Vector3::new(x, y, z)
 }
 
-const SHIP: Crossing = Crossing { nearest_m: 700.0, apart: Vector3::ZERO };
+const SHIP: Crossing = Crossing { nearest_m: 700.0, apart: Vector3::ZERO, to_point: false };
 
 // Where a ship-frame line from `muzzle` along `way` meets the middle plane.
 fn meeting(muzzle: Vector3, way: Vector3) -> Vector3 {
@@ -53,7 +53,7 @@ fn the_lines_turn_with_the_ship() {
     let at = add(origin, turn(v(0.0, -131.0, -2000.0)));
     for x in [324.0, -324.0] {
         let muzzle = v(x, -131.0, -220.0);
-        let (start, way) = line(&basis, origin, muzzle, Some(SHIP.range_m(&basis, origin, at)));
+        let (start, way) = SHIP.line(&basis, origin, muzzle, Some(SHIP.range_m(&basis, origin, at)));
         let to = sub(at, start);
         let miss = crate::v3::length(sub(to, crate::v3::scale(way, crate::v3::dot(to, way))));
         assert!(miss < 0.05, "the line from {x} passes {miss} m from the target");
@@ -61,8 +61,21 @@ fn the_lines_turn_with_the_ship() {
 }
 
 #[test]
+fn guns_high_and_low_that_cross_at_a_point_meet_on_the_bows_line() {
+    let corners = Crossing { to_point: true, ..SHIP };
+    for muzzle in [v(328.0, 373.0, -360.0), v(-328.0, 373.0, -360.0), v(328.0, -373.0, -360.0), v(-328.0, -373.0, -360.0)] {
+        let (start, way) = corners.line(&Basis::IDENTITY, Vector3::ZERO, muzzle, Some(3000.0));
+        let at = add(start, crate::v3::scale(way, 2640.0 / -way.z));
+        assert!(crate::v3::length(sub(at, v(0.0, 0.0, -3000.0))) < 0.05, "{muzzle:?} passes at {at:?}");
+        assert_eq!(corners.line(&Basis::IDENTITY, Vector3::ZERO, muzzle, None).1, v(0.0, 0.0, -1.0), "parallel with no target");
+        assert_eq!(corners.beside(muzzle), v(0.0, 0.0, -360.0));
+        assert_eq!(SHIP.beside(muzzle), v(0.0, muzzle.y, -360.0));
+    }
+}
+
+#[test]
 fn each_barrel_has_its_own_muzzle() {
-    let pair = Crossing { nearest_m: 0.0, apart: v(20.0, 0.0, 0.0) };
+    let pair = Crossing { nearest_m: 0.0, apart: v(20.0, 0.0, 0.0), to_point: false };
     assert_eq!(pair.muzzle(v(75.0, 0.0, -300.0), 0, 2), v(65.0, 0.0, -300.0));
     assert_eq!(pair.muzzle(v(75.0, 0.0, -300.0), 1, 2), v(85.0, 0.0, -300.0));
     assert_eq!(pair.muzzle(v(75.0, 0.0, -300.0), 0, 1), v(75.0, 0.0, -300.0));

@@ -10,7 +10,8 @@ extends RefCounted
 ##   its gimbal round its `forward` and rests on that axis; its azimuth turns freely so only the elevation rate holds it back. It
 ##   holds targets in a wider cone (`FIXED_PICK_MARGIN_DEG` more) and fires when its ship's helm brings one onto its line.
 ## - A mount **locked ahead** (`crosses_ahead`, whatever its weapon does on other mounts) is a fixed gun with no swing whose shots
-##   turn side to side to cross on the ship's middle line at the target's range, no nearer than its `nearest_crossing_m`.
+##   turn side to side to cross on the ship's middle line at the target's range, no nearer than its `nearest_crossing_m`;
+##   with `crosses_at_point` they turn up and down too, onto the bow's own line.
 ## - A **launcher** covers a cone round its cells' `forward`: the mount's own `arc_deg`, else half its weapon's, else a
 ##   120 deg for a missile and a fore 45 deg for a torpedo. One that turns has an arc, as a pair of guns does.
 ## - A **pair that turns through an arc** (`rig`, `rig_up` and `arc`, a gun's or an interceptor's; `CapitalGunArcs`) aims in the arc's
@@ -39,7 +40,7 @@ const KINDS: Array[String] = ["turret", "missile"]
 ## Every gun and launcher mount of `hardpoints` (a capital's `hardpoints.json`) for hull `type_id`, in the file's order:
 ## dictionaries `{name, weapon, section, kind, position, axis, zero, half_deg, pick_half_deg, on_axis, barrel_m, spec, packed,
 ## spread, capitals_only, on_trigger}` (body frame with the rotating pieces at rest; the last three from the hull's loadout lists of the same
-## names), with `crossing_m` and `apart_m` (its barrels' spacing) for one locked ahead, `tubes` and `rounds_a_tube` for a launcher (0: none
+## names), with `crossing_m`, `apart_m` (its barrels' spacing) and `at_point` for one locked ahead, `tubes` and `rounds_a_tube` for a launcher (0: none
 ## given, so it never runs dry). A mount whose weapon has no spec is left out with a warning.
 static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -70,7 +71,7 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 		elif crosses_ahead(entry):
 			m.merge({"axis": forward, "zero": up, "half_deg": 0.0, "pick_half_deg": FIXED_PICK_MARGIN_DEG, "on_axis": true,
 					"barrel_m": float(entry.get("barrel_m", 0.0)), "crossing_m": float(entry["nearest_crossing_m"]),
-					"apart_m": float(entry.get("spread_m", 0.0))})
+					"apart_m": float(entry.get("spread_m", 0.0)), "at_point": bool(entry.get("crosses_at_point", false))})
 			traverse = FIXED_AZIMUTH_DEG_S
 		elif float(entry.get("traverse_deg", 180.0)) < FIXED_TRAVERSE_DEG and not CapitalGunArcs.has_arc(entry):
 			var elevations: Array = entry.get("elevation_deg", [-3.0, 3.0])

@@ -717,9 +717,9 @@ fn takes<F: Fn(i64) -> Option<usize>>(
         let slack = aim_allowance(rows, j) / d.max(1e-6) + arc.launch + if m.fixed { arcs::HELM_RAD } else { 0.0 };
         return d < 1e-6 || arc.bears(&frame, scale(rel, (1.0 / d) as f32), m.min_elevation, slack);
     }
-    if m.crossing.is_some() {
+    if let Some(c) = &m.crossing {
         // The helm aims it, so its cone stands round the ship's middle line and a pair either side holds the same targets.
-        let rel = add(rel, xform(basis, sub(m.local_at, cross_k::middle(m.local_at))));
+        let rel = add(rel, xform(basis, sub(m.local_at, c.beside(m.local_at))));
         return in_cone(m, basis, rel, f64::from(length(rel)).max(1e-6));
     }
     d < 1e-6 || in_cone(m, basis, rel, d)

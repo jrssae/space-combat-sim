@@ -149,6 +149,8 @@ func join(ship: CapitalShip) -> void:
 		indices[str(m["name"])] = index
 		if m.has("crossing_m"):
 			_rows.set_mount_crossing(index, m["crossing_m"], m["apart_m"])
+			if m["at_point"]:
+				_rows.set_mount_crossing_at_point(index)
 		if ship.pilot != null:
 			_rows.set_mount_trigger(index, FlownWeapons.mode_of_gun(m))
 		_owners.append(ship)

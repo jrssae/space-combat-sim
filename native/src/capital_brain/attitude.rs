@@ -175,8 +175,8 @@ fn locked_ahead(m: &BrainMount) -> bool {
 }
 
 /// How high over the ship's middle the line of its strongest weapon locked ahead runs, m (equals: their middle), when the bow
-/// must be aimed for it: none without any, or when it lies so near the middle that the bow does as well. Guns on a hinge tilt by
-/// themselves and are left out.
+/// must be aimed for it: none without any, or when it lies so near the middle that the bow does as well. Guns on a hinge, and those
+/// whose shots cross at a point, find its height by themselves and are left out.
 pub fn locked_height(spec: &CapitalSpec) -> Option<f64> {
     let guns = || locked(spec).filter(|m| m.kind != MOUNT_HINGED);
     let most = guns().map(|m| m.dps).fold(0.0, f64::max);

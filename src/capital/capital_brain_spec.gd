@@ -132,7 +132,7 @@ static func _weapons(ship: CapitalShip) -> Dictionary:
 		if p[0] > 0.5:
 			kind = MOUNT_LAUNCHER
 		elif bool(m["on_axis"]):
-			kind = MOUNT_HINGED if m.has("arc") else MOUNT_FIXED
+			kind = MOUNT_HINGED if m.has("arc") or m.get("at_point", false) else MOUNT_FIXED  # these find a target's height by themselves
 		var dps: float = p[2] * p[3] * p[4] / maxf(p[6], 0.01) * maxi(int(m.get("tubes", 1)), 1)
 		_add(names, packed, m["name"], m["position"], m.get("cone_axis", m["axis"]), m.get("cone_half_deg", m["half_deg"]), dps, p[8], kind, int(p[1]), ship, dry)
 	for m: Dictionary in CapitalGunMounts.interceptors_of(hardpoints, ship.type_id):

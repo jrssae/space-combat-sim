@@ -556,7 +556,7 @@ fn crossing_pair(target: Vector3, spec: BeamSpec) -> Run {
         .iter()
         .map(|&x| {
             let mut b = Beam::new(1, v(x, 5.0, -10.0), v(0.0, 0.0, -1.0), 25f64.to_radians(), spec);
-            b.crossing = Some(Crossing { nearest_m: 500.0, apart: Vector3::ZERO });
+            b.crossing = Some(Crossing { nearest_m: 500.0, apart: Vector3::ZERO, to_point: false });
             b
         })
         .collect();
@@ -707,7 +707,7 @@ fn a_beam_on_the_trigger_whose_own_hull_stands_before_the_point_stays_parallel()
         let mut run = Run::new(rows, pulsed());
         (run.owners[0].body, run.owners[0].bodies) = (7, vec![7]);
         let mut beam = Beam::new(7, v(0.0, 30.0, 0.0), v(0.0, 0.0, -1.0), 25f64.to_radians(), pulsed());
-        beam.crossing = Some(Crossing { nearest_m: 500.0, apart: Vector3::ZERO });
+        beam.crossing = Some(Crossing { nearest_m: 500.0, apart: Vector3::ZERO, to_point: false });
         beam.trigger = Some(OnTrigger { mode: 2, held: true, target: 2, ..OnTrigger::default() });
         run.beams[0] = beam;
         run.steps(60);

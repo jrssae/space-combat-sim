@@ -339,6 +339,14 @@ impl ScsCapitalGuns {
         }
     }
 
+    /// Mount `index`'s crossing shots turn up and down too, so they meet on the bow's own line.
+    #[func]
+    fn set_mount_crossing_at_point(&mut self, index: i64) {
+        if let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)) {
+            m.cross_at_point();
+        }
+    }
+
     /// Mount `index` fires only on its ship's pilot's trigger, in weapon mode `mode`; 0: by itself.
     #[func]
     fn set_mount_trigger(&mut self, index: i64, mode: i64) {

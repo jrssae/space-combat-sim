@@ -163,7 +163,7 @@ impl ScsBeamRows {
     #[func]
     fn set_beam_crossing(&mut self, index: i64, nearest_m: f64) {
         if let Some(b) = usize::try_from(index).ok().and_then(|i| self.beams.get_mut(i)) {
-            b.crossing = Some(Crossing { nearest_m: nearest_m.max(0.0), apart: Vector3::ZERO });
+            b.crossing = Some(Crossing { nearest_m: nearest_m.max(0.0), apart: Vector3::ZERO, to_point: false });
         }
     }
 
