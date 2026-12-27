@@ -229,8 +229,8 @@
    "kind": "bolt_medium",
    "faction": "narn",
    "role": "dual",
-   "damage": 16,
-   "cycle_s": 1.0,
+   "damage": 8,
+   "cycle_s": 0.5,
    "barrels": 2,
    "speed_mps": 1800,
    "range_m": 4000
@@ -239,8 +239,8 @@
    "kind": "bolt_light",
    "faction": "narn",
    "role": "af",
-   "damage": 3,
-   "cycle_s": 1.2,
+   "damage": 1.5,
+   "cycle_s": 0.6,
    "speed_mps": 1500,
    "range_m": 3000
   },
