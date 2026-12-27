@@ -1,26 +1,35 @@
 # Survey shuttle (`ea_survey_shuttle`, M10-T295)
 
-An original design of this project with no reference model: parts in `tools/procgen/parts/ea_survey_shuttle.py`, cockpit in
-`tools/procgen/parts/ea_survey_cockpit.py`, look in `tools/procgen/styles/ea_survey_shuttle.py`, builder in
-`tools/procgen/assets/ea_survey_shuttle.py` through [the EA shuttles pipeline](../ea-shuttles-pipeline.md).
+After the show's Skydancer. The hull and the box under it are the faces of a licensed fan model (`assets/source/ea_skydancer/`, Git LFS;
+[third-party](../../third-party.md)): read and thinned by `tools/procgen/parts/ea_survey_shuttle_source.py` from the table
+`tools/refview/ea_survey_shuttle_measure.py` writes. Everything else is built from that model's measured places in
+`tools/procgen/parts/ea_survey_shuttle.py`; cockpit in `ea_survey_cockpit.py` beside it, look in `tools/procgen/styles/ea_survey_shuttle.py`,
+builder in `tools/procgen/assets/ea_survey_shuttle.py` through [the EA shuttles pipeline](../ea-shuttles-pipeline.md).
 
 | Measure | Value |
 |---|---|
-| Size (L x W x H) | 47.5 x 45.6 x 18.3 m, the gear out; about 20 m wide with it folded |
-| Triangles (30,000 budget) | 4,756 |
+| Size (L x W x H) | 47.5 x 27.3 x 22.5 m, 17.2 m high with poles and wires in; the hull inside is the crew shuttle's 38 m |
+| Triangles (30,000 budget) | 23,164 (hull and box from the model 13,769) |
 | Texture memory, high / low | 13.3 / 3.3 MB |
-| Chunks | `bow`, `middle`, `stern`, `boom_l`, `boom_r`, `mast` |
+| Chunks | `bow`, `middle`, `stern`, `drum_l`, `drum_r`, `rack`, `poles`, `pole_tips`, `wires`, `wire_tips` |
 
-**Shape.** A low six-sided hull with a glazed brow, a sensor keel under its fore body, and an engine nacelle on a stub either side of the
-stern. A boom on each flank ends in a flat antenna panel; a ladder mast stands on the roof.
+**Where the show and the model differ, the show is followed:** the drums 0.86 as long and 0.89 as thick with flatter caps, bigger end stars, solid
+spools as their mounts, 0.91 as far apart, and front dishes that face down. The model leaves out the four poles and seven wires with lamps, the
+lamps at the rails' ends, and the green canister: built from the stills. The red on the nose is a light bar over the front window, on gray paint.
 
-**Look.** Warm white (#D6D0C0) over a sand-gray keel (#A79F8D), slate machinery (#3A4450), ochre bands (#C9862B), pale green-white throats.
+**Look.** Gray hull (#C8CBD6, #9CA2AD, #999B9F), orange drums (#DC6818) with gray middles, sunk rings, pale caps and slanted yellow-green
+and black end stripes, tan mounts, mauve-gray rails, yellow lines on the nose. Seven amber lamps and the two red ones at the rails' ends go
+out with the running lights; the light strips in the rails and the bar do not.
 
-**Gear.** The booms and the mast are chunks that fold about their joints (`data/ships/wing_folds.json`, `parts`, 5 s): the booms swing aft
-along the hull, the mast lies down aft on the roof. Folded they clear the nacelles and the roof's duct (`test_ea_survey_shuttle.py`).
+**Gear.** Poles and wires are chunks in two lengths that slide straight up (`data/ships/wing_folds.json`, `slide` in m, 5 s): the poles into the domed
+mounts between the rails, the wires into the instrument block and the box.
 
-**Docking.** Bays only, the gear folded (`station_bay`); no docking port, so it mates with no collar. At 47.5 m it is too long for the
-Asimov's berth.
+**Docking.** Bays only, poles and wires in (`station_bay`); no docking port: the rails reach behind the stern hatch.
+
+**Cockpit.** The window is the crew shuttle's to a few centimeters, so the cabin is that shuttle's, a wall of survey instruments where that one
+opens on the hold.
+
+**Flight.** 400 t on the crew shuttle's two engines: 7.5 m/s², 20 degrees a second; hull 400.
 
 **Game.** Catalogue civilian of `earth_alliance`, `random_pool: false`, unarmed, named from the `earth_civilian` pool. The name Skydancer is
 in no list: a mission gives it to its own ship.

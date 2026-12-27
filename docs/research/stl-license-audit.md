@@ -94,7 +94,7 @@ Counts (2026-12-25): 68 files yes, 0 no, 2 unknown; the two are old comparison f
 | `Vree_Xill_cruiser_500m.stl` | vree_xill | capital | thing:4287694 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
 | `Varn_exile_RuHarus_Full.STL` | (Varn exile ship, a later mission) | capital | thing:4359903 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-25) | yes | NC and SA |
 | `EA_Earth_force_one.stl` | ea_earthforce_one | capital | thing:4341517 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-25) | yes | NC and SA |
-| `EA_Sky_dancer_shuttle.stl` | (Skydancer survey shuttle, a later mission) | civilian | thing:4381122 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-25) | yes | NC and SA |
+| `EA_Sky_dancer_shuttle.stl` | ea_survey_shuttle | civilian | thing:4381122 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-25) | yes | NC and SA |
 
 ## Hulls that could move to the STL path
 

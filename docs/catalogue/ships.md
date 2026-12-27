@@ -37,7 +37,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `ea_earthforce_one` | earth_alliance | capital (cruiser, civilian) | 410.0 x 442.6 x 442.6 | 9000 | none | no | no |
 | `ea_shuttle` | earth_alliance | civilian | 38.0 x 18.8 x 10.7 | 400 | none | no | no |
 | `ea_atmo_shuttle` | earth_alliance | civilian | 29.0 x 51.6 x 9.7 | 300 | none | no | no |
-| `ea_survey_shuttle` | earth_alliance | civilian | 47.5 x 45.6 x 18.3 | 420 | none | no | no |
+| `ea_survey_shuttle` | earth_alliance | civilian | 47.5 x 27.3 x 22.5 | 400 | none | no | no |
 | `ea_panama` | earth_alliance | civilian | 121.6 x 30.3 x 19.9 | 185 | none | no | no |
 | `ea_construction_tender` | earth_alliance | civilian | 8.0 x 11.2 x 3.8 | 50 | none | no | no |
 | `starfury_renegade` | renegades | fighter | 9.8 x 15.4 x 7.5 | 300 | fixed `pulse_cannon_ef` | no | no |

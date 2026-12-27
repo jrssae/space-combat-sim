@@ -151,6 +151,7 @@ NEEDS_SOURCE: dict[str, Callable[[], str]] = {
     "drakh_carrier_pod_stern_upper": drakh_carrier.missing,
     "ea_mining_transport": ea_mining_transport.missing,
     "ea_nova": ea_nova.missing,
+    "ea_survey_shuttle": ea_survey_shuttle.missing,
     "isa_victory": isa_victory.missing,
     "isa_victory_turret": isa_victory.missing,
     "ea_thunderbolt": ea_thunderbolt.missing,
