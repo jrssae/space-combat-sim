@@ -103,8 +103,8 @@ run is impossible. Builds the other Narn station. The shuttle can be flown alrea
 3. The chase breaks off once the player is far enough ahead. A close chase lasts at most until the first navigation point in hyperspace.
 
 - Replaces M46's first plan (the player commanding a capital against a convoy of parts), which put a White Star before its time.
-- Needs: the Narn system (M35), here under bombardment, and the Primus that carries a mass driver. M10-T27 left that second model for
-  later, so this mission builds it.
+- Needs: the Narn system (M35), here under bombardment, with the ring of asteroids the mass drivers load from (M10-Q556). The Primus that
+  carries one, and its firing, come from M10-T296.
 - TODO: which ship the player flies (a Starfury, proposed), and what the readings require: range, angle, time.
 
 ## 12. Bring Them In (M47)
