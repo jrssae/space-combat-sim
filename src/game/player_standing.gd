@@ -50,29 +50,30 @@ var ally: StringName = &""
 ## Hits of his that counted as part of an attack, and accidents, for the console.
 var attacks: int = 0
 var accidents: int = 0
+## How far the weapons of his ship reach, m.
+var reach_m: float = 0.0
 
+var _scene: StandingScene = null
 var _ship: Ship = null
 var _rack: MissileRack = null
 var _guns: CapitalGuns = null
-var _reach_m: float = 0.0
 var _look_in_s: float = 0.0
 var _with_him: Dictionary[Object, bool] = {}  # Combatant or CapitalShip that flies for his side with him
 var _done_with: Dictionary[int, bool] = {}  # ships of no side that have called him hostile
 var _scrambled: bool = false
-var _console: StandingConsole = null
 var _armed: bool = false
 var _struck_s: Dictionary[int, float] = {}  # ship -> when he last hit it
 
 
 func _ready() -> void:
 	name = "PlayerStanding"
+	_scene = StandingScene.new(self)
 	Factions.table().stand_together()
 	_setup_comms()
 	Damageable.watcher = _on_hit
 	if services.ships != null:
 		services.ships.acquired.connect(_on_acquired)
-	_console = StandingConsole.new(self)
-	_console.register()
+	StandingConsole.register(self)
 
 
 func _exit_tree() -> void:
@@ -130,7 +131,7 @@ func is_renegade() -> bool:
 
 ## Whether Babylon 5 turned on him.
 func station_hostile() -> bool:
-	var station: Station = _station()
+	var station: Station = babylon()
 	return station != null and foes().has(station.targetable.faction)
 
 
@@ -252,7 +253,7 @@ func refuse_dock() -> void:
 
 ## Puts his ship where he starts after a loss when Babylon 5 fires on him: out of its reach, the station ahead.
 func place_away() -> void:
-	var station: Station = _station()
+	var station: Station = babylon()
 	if station == null:
 		return
 	var from: Vector3 = station.global_position
@@ -358,7 +359,7 @@ func _watch_ship() -> void:
 	Damageable.watched_id = ship.flown_body().get_instance_id()
 	if own_side() == SIDE:
 		_bring_over(services.combatant)
-	_reach_m = _reach_of(ship)
+	reach_m = StandingScene.reach_of(ship)
 	_armed = not (ship as FlownCapital).weapons.modes.is_empty() if ship is FlownCapital else not ship.get_muzzles().is_empty()
 	if ship is FlownCapital:
 		_guns = CapitalGuns.of(services.world)
@@ -420,23 +421,6 @@ static func _marker(id: int) -> Targetable:
 	return instance_from_id(id) as Targetable if id != 0 and is_instance_id_valid(id) else null
 
 
-# How far his weapons reach, m.
-static func _reach_of(ship: Ship) -> float:
-	var out: float = 0.0
-	var specs: Array[WeaponSpec] = []
-	var seat := ship as FlownCapital
-	if seat == null:
-		if ship.spec != null and ship.spec.weapon != null:
-			specs.append(ship.spec.weapon)
-	else:
-		for m: Dictionary in CapitalGunMounts.of_hardpoints(seat.capital.hardpoints(), seat.capital.type_id) \
-				+ BeamMounts.of_hardpoints(seat.capital.hardpoints(), seat.capital.type_id):
-			specs.append(m["spec"] as WeaponSpec)
-	for spec: WeaponSpec in specs:
-		out = maxf(out, maxf(spec.beam_range_m, spec.aim_speed_mps() * spec.aim_lifetime_s() if spec.warhead == 0 else 0.0))
-	return out
-
-
 # --- what follows ------------------------------------------------------------------------------------------------------
 
 
@@ -447,110 +431,15 @@ func _look() -> void:
 		_send_patrols()
 	if not services.player_alive or not is_instance_valid(services.ship):
 		return
-	var parties: Array[StandingFights.Party] = _parties()
-	for party: StandingFights.Party in fights.step(parties, own_side(), rule.number("fight_range_m"), rule.number("fight_over_s"),
+	for party: StandingFights.Party in fights.step(_scene.parties(), own_side(), rule.number("fight_range_m"), rule.number("fight_over_s"),
 			SimClock.now(), kin()):
 		_call(party.says, party.marker)
 	if not ally.is_empty() and (kin() != ally or not fights.has_fight(ally)):
 		_leave_ally()
-	_hear_maydays()
-
-
-# The ships that may be in a fight, but for those that fly with him: the warships, Babylon 5 for its own people, and for raiders their prey.
-func _parties() -> Array[StandingFights.Party]:
-	var markers: Array[Targetable] = _warships()
-	var people: StringName = kin()
-	var station: Station = _station()
-	if station != null and station.targetable.faction == people:
-		markers.append(station.targetable)
-	if people == Factions.RAIDERS:
-		markers.append_array(_civilians())
-	var company: Dictionary[Object, bool] = _company()
-	var at: Vector3 = services.ship.global_position
-	var selected: int = services.ship.targeting.selected_id()
-	var free: bool = not services.controls_locked()  # nobody calls him while he is docking or launching
-	var out: Array[StandingFights.Party] = []
-	for marker: Targetable in markers:
-		if _flies_with_him(marker, company):
-			continue
-		var where: Vector3 = TierDirector.flying_position(marker.get_parent() as Node3D) if marker.role == Targetable.Role.CIVILIAN \
-				else marker.global_position
-		var away: float = where.distance_to(at)
-		var near_m: float = rule.number("interfere_m") + (marker.get_bounding_radius() if marker.station else 0.0)
-		out.append(StandingFights.Party.new(marker, marker.faction_seen_by(own_side()), where,
-				free and (away <= near_m or (marker.get_instance_id() == selected and away <= _reach_m))))
-	return out
-
-
-static func _flies_with_him(marker: Targetable, company: Dictionary[Object, bool]) -> bool:
-	var body: Node = marker.get_parent()
-	return company.keys().any(func(each: Object) -> bool: return each == body or (each is Combatant and (each as Combatant).ship == body))
-
-
-# A civilian ship that takes hits in his hearing, by others than himself, asks for help; one that is stopped has called already.
-func _hear_maydays() -> void:
-	var now_s: float = SimClock.now()
-	var own: StringName = own_side()
-	var at: Vector3 = services.ship.global_position
-	var hunters: Array[Targetable] = _hunters()
-	var heard: Array[StandingMaydays.Civilian] = []
-	for marker: Targetable in _civilians():
-		var body := marker.get_parent() as Node3D
-		var where: Vector3 = TierDirector.flying_position(body)
-		var id: int = marker.get_instance_id()
-		if where.distance_to(at) > rule.number("mayday_heard_m") or Factions.is_hostile(own, marker.faction) or StoppedShips.cannot_move(body):
-			continue
-		var hunted: bool = now_s - float(_struck_s.get(id, -INF)) > 2.0 * LOOK_S and hunters.any(func(each: Targetable) -> bool:
-			return Factions.is_hostile(marker.faction, each.faction) \
-					and TierDirector.flying_position(each.get_parent() as Node3D).distance_to(where) <= rule.number("fight_range_m"))
-		heard.append(StandingMaydays.Civilian.new(marker, id, marker.get_hull_fraction(), hunted))
-	var caller: StandingMaydays.Civilian = maydays.step(heard, rule.number("mayday_gap_s"), rule.number("mayday_ship_gap_s"), now_s)
+	var caller: StandingMaydays.Civilian = maydays.step(_scene.in_hearing(_struck_s, 2.0 * LOOK_S), rule.number("mayday_gap_s"),
+			rule.number("mayday_ship_gap_s"), SimClock.now())
 	if caller != null and _call("under_fire", caller.marker):
-		maydays.called(caller, now_s)
-
-
-# The armed ships in play but his own, civilians and wrecks left out.
-func _warships() -> Array[Targetable]:
-	var out: Array[Targetable] = []
-	for node: Node in get_tree().get_nodes_in_group(CapitalShip.GROUP):
-		var cap := node as CapitalShip
-		if cap != null and cap != services.ship.flown_body() and not cap.civilian and FleetGroup.is_in_play(cap) and not cap.is_tier_parked():
-			out.append(cap.targetable)
-	if services.ships != null:
-		for c: Combatant in services.ships.alive():
-			if is_instance_valid(c.ship) and c.ship.visible and not c.ship.hulk and c.targetable.role == Targetable.Role.SHIP \
-					and not c.damageable.hull.destroyed:
-				out.append(c.targetable)
-	return out
-
-
-# Whoever may be shooting at a civilian: the armed ships in play, near or far.
-func _hunters() -> Array[Targetable]:
-	var out: Array[Targetable] = []
-	for node: Node in get_tree().get_nodes_in_group(CapitalShip.GROUP):
-		var cap := node as CapitalShip
-		if cap != null and not cap.civilian and FleetGroup.is_in_play(cap) and not cap.is_hulk():
-			out.append(cap.targetable)
-	if services.ships != null:
-		for c: Combatant in services.ships.alive():
-			if is_instance_valid(c.ship) and c != services.combatant and not c.ship.hulk and c.targetable.role == Targetable.Role.SHIP:
-				out.append(c.targetable)
-	return out
-
-
-# The civilian ships in play but his own, near or far.
-func _civilians() -> Array[Targetable]:
-	var out: Array[Targetable] = []
-	for node: Node in get_tree().get_nodes_in_group(CapitalShip.GROUP):
-		var cap := node as CapitalShip
-		if cap != null and cap != services.ship.flown_body() and cap.civilian and FleetGroup.is_in_play(cap) and not cap.is_hulk():
-			out.append(cap.targetable)
-	if services.ships != null:
-		for c: Combatant in services.ships.alive():
-			if is_instance_valid(c.ship) and c != services.combatant and not c.ship.hulk and not c.ship.inside_station \
-					and c.targetable.role == Targetable.Role.CIVILIAN and not c.damageable.hull.destroyed:
-				out.append(c.targetable)
-	return out
+		maydays.called(caller, SimClock.now())
 
 
 func _bring_over(c: Combatant) -> void:
@@ -559,27 +448,9 @@ func _bring_over(c: Combatant) -> void:
 		_panel.viewer_faction = SIDE
 
 
-# Combatant or CapitalShip that flies with him: his wing, while his people have not turned on him, and what his carrier has out.
-func _company() -> Dictionary[Object, bool]:
-	var now: Dictionary[Object, bool] = {}
-	if not is_renegade() and services.wings != null and services.wings.player_wing() != null \
-			and services.wings.player_wing().leader == services.combatant:
-		for member: Combatant in services.wings.player_wing().members():
-			now[member] = true
-	var seat := services.ship as FlownCapital
-	if seat != null and is_instance_valid(seat.capital):
-		if seat.capital.hangar != null:
-			for entry: Dictionary in seat.capital.hangar.craft_out():
-				now[entry["combatant"]] = true
-		if WarshipRacks.of(seat.capital) != null:
-			for hull: CapitalShip in WarshipRacks.of(seat.capital).craft_out():
-				now[hull] = true
-	return now
-
-
 # Who flies with him flies for his side; whoever left goes back to its own.
 func _keep_company() -> void:
-	var now: Dictionary[Object, bool] = _company()
+	var now: Dictionary[Object, bool] = _scene.company()
 	for each: Object in _with_him.keys():
 		if not is_instance_valid(each):
 			_with_him.erase(each)
@@ -627,7 +498,7 @@ func _let_loose(sides: Array[StringName]) -> void:
 				group.held = false
 				for cap: CapitalShip in group.live_capitals():
 					cap.release_helm()
-	var station: Station = _station()
+	var station: Station = babylon()
 	if station == null or not sides.has(station.targetable.faction):
 		return
 	if services.docking != null:
@@ -645,7 +516,7 @@ func _let_loose(sides: Array[StringName]) -> void:
 
 # Babylon 5's fighters launch against him once each time he comes within its alert's reach.
 func _send_patrols() -> void:
-	var station: Station = _station()
+	var station: Station = babylon()
 	var near: bool = station_hostile() and services.player_alive and station.grid != null and station.grid.alert != null \
 			and services.ship.global_position.distance_to(station.global_position) <= station.grid.alert.threat_radius_m
 	if near and not _scrambled and services.traffic != null:
@@ -653,9 +524,10 @@ func _send_patrols() -> void:
 	_scrambled = near
 
 
-func _station() -> Station:
-	var station: Station = services.far_props.station if services.far_props != null else null
-	return station if is_instance_valid(station) and station.targetable != null else null
+## Babylon 5, or null.
+func babylon() -> Station:
+	var here: Station = services.far_props.station if services.far_props != null else null
+	return here if is_instance_valid(here) and here.targetable != null else null
 
 
 # --- the radio ---------------------------------------------------------------------------------------------------------
@@ -667,7 +539,7 @@ func _answer(turning: Array[StringName], by: Targetable, faction: StringName) ->
 	var speaker: Targetable = by
 	if speaker == null or not is_instance_valid(speaker) or not speaker.is_active():
 		speaker = null
-		for marker: Targetable in _warships():
+		for marker: Targetable in _scene.warships():
 			if marker.faction == faction and (speaker == null or marker.global_position.distance_squared_to(services.ship.global_position)
 					< speaker.global_position.distance_squared_to(services.ship.global_position)):
 				speaker = marker

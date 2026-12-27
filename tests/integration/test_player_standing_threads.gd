@@ -6,9 +6,9 @@ const TYPE: StringName = &"ea_nova"
 const SIDE: StringName = PlayerStanding.SIDE
 const TICKS: int = 900
 const TURNS_AT: int = 60
-const JOINS_AT: int = 400
+const JOINS_AT: int = 640
 ## Shots in flight when the two become allies have landed after this many ticks more.
-const LANDED: int = 200
+const LANDED: int = 120
 const GAP_M: float = 1200.0
 
 var _threads_backup: Variant = null
@@ -43,16 +43,14 @@ func test_an_ally_holds_its_fire_the_same_with_one_thread_and_six() -> void:
 	assert_eq(one["hits"], six["hits"], "the same hits, damage and points byte for byte")
 
 
-# With `allies`, Nova B flies for the Narns, at war with Earth, until A's side becomes their ally.
+# With `allies`, Nova B flies for the raiders until A's side becomes their ally.
 func _battle(threads: int, allies: bool = false) -> Dictionary:
 	Settings.set_value(&"perf_threads", threads)
 	var fight: Dictionary = await SeededBattle.start(self)
 	var world: WorldFrame = fight["world"]
 	var centre: Vector3 = (fight["ships"] as Array[Combatant])[0].ship.global_position
 	var a: CapitalShip = _nova(world, "Nova A", centre + Vector3(GAP_M, 0.0, 0.0))
-	var b: CapitalShip = _nova(world, "Nova B", centre + Vector3(-GAP_M, 450.0, 0.0), &"narn" if allies else Factions.EARTH_ALLIANCE)
-	if allies:
-		Factions.table().set_relation(&"narn", Factions.EARTH_ALLIANCE, Factions.Relation.HOSTILE)
+	var b: CapitalShip = _nova(world, "Nova B", centre + Vector3(-GAP_M, 450.0, 0.0), Factions.RAIDERS if allies else Factions.EARTH_ALLIANCE)
 	var hits: Array = []
 	var tick: Array[int] = [0]
 	for pair: Array in [[a, b], [b, a]]:
@@ -71,7 +69,7 @@ func _battle(threads: int, allies: bool = false) -> Dictionary:
 			before = hits.size()
 			Factions.table().stand_apart(SIDE, Factions.EARTH_ALLIANCE)
 			if allies:
-				Factions.table().befriend(&"narn")
+				Factions.table().befriend(Factions.RAIDERS)
 			else:
 				Factions.table().turn_on(Factions.EARTH_ALLIANCE)
 			PlayerSide.give_capital(a, SIDE)

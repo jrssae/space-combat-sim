@@ -1,62 +1,59 @@
 class_name StandingConsole
 extends RefCounted
-## The console of `PlayerStanding`: provider and command `standing`.
+## The console of the player's standing: provider and command `standing`, registered by the `PlayerStanding` that owns them.
 
 const PROVIDER: StringName = &"standing"
 const COMMANDS: Array[StringName] = [&"info", &"on", &"off", &"warn", &"hostile", &"clear"]
 
-var _of: PlayerStanding = null
 
-
-func _init(of: PlayerStanding) -> void:
-	_of = of
-
-
-func register() -> void:
+static func register(his: PlayerStanding) -> void:
 	DebugConsole.registry.register_provider(PROVIDER, ConsoleVars.new({
-		&"on": {"get": func() -> bool: return _of.is_on(), "doc": "Hits on ships that are not his enemies count"},
-		&"side": {"get": func() -> String: return String(_of.own_side()), "doc": "The side he flies for"},
-		&"warned": {"get": func() -> String: return _names_of(&"warned"), "doc": "Factions that warned him for an attack"},
-		&"hostile": {"get": func() -> String: return _names_of(&""), "doc": "Factions that turned on him"},
-		&"renegade": {"get": func() -> bool: return _of.is_renegade(), "doc": "The Earth Alliance is among them"},
-		&"kin": {"get": func() -> String: return String(_of.kin()) if not _of.kin().is_empty() else "none",
-				"doc": "The people of his ship, who ask him into their fights"},
-		&"ally": {"get": func() -> String: return String(_of.ally) if not _of.ally.is_empty() else "none",
+		&"on": {"get": func() -> bool: return his.is_on(), "doc": "Hits on ships that are not his enemies count"},
+		&"side": {"get": func() -> String: return String(his.own_side()), "doc": "The side he flies for"},
+		&"warned": {"get": func() -> String: return _warned(his), "doc": "Factions that warned him for an attack"},
+		&"hostile": {"get": func() -> String: return _listed(his.foes()), "doc": "Factions that turned on him"},
+		&"renegade": {"get": func() -> bool: return his.is_renegade(), "doc": "The Earth Alliance is among them"},
+		&"kin": {"get": func() -> String: return _or_none(his.kin()), "doc": "The people of his ship, who ask him into their fights"},
+		&"ally": {"get": func() -> String: return _or_none(his.ally),
 				"doc": "The people he fights beside in a ship of theirs, until that fight is over"},
-		&"attacks": {"get": func() -> int: return _of.attacks, "doc": "Hits on the ship he had selected"},
-		&"accidents": {"get": func() -> int: return _of.accidents, "doc": "Accidents counted"},
-		&"fights": {"get": func() -> String: return ", ".join(_of.fights.going()) if not _of.fights.going().is_empty() else "none",
+		&"attacks": {"get": func() -> int: return his.attacks, "doc": "Hits on the ship he had selected"},
+		&"accidents": {"get": func() -> int: return his.accidents, "doc": "Accidents counted"},
+		&"fights": {"get": func() -> String: return _or_none(", ".join(his.fights.going())),
 				"doc": "Fights going on that are not his, or that his kin are in"},
-		&"last_line": {"get": func() -> String: return _of.last_line if not _of.last_line.is_empty() else "none", "doc": "The last call"},
-	}), _of)
+		&"last_line": {"get": func() -> String: return _or_none(his.last_line), "doc": "The last call"},
+	}), his)
 	DebugConsole.registry.register_command(ConsoleCommand.new(PROVIDER,
 			"How the factions stand to the player: info, on, off, clear, warn <faction>, hostile <faction>",
-			[ConsoleArg.enum_optional(&"action", COMMANDS, &"info"), ConsoleArg.string_optional(&"faction", "")]), _cmd, _of)
+			[ConsoleArg.enum_optional(&"action", COMMANDS, &"info"), ConsoleArg.string_optional(&"faction", "")]),
+			func(args: Dictionary) -> ConsoleResult: return _run(his, args), his)
 
 
-# The factions that stand to him as `standing`, or ("") those that turned on him.
-func _names_of(standing: StringName) -> String:
-	var out := PackedStringArray()
-	for faction: StringName in (_of.foes() if standing.is_empty() else Factions.table().ids()):
-		if standing.is_empty() or _of.standing_of(faction) == standing:
-			out.append(String(faction))
-	return ", ".join(out) if not out.is_empty() else "none"
-
-
-func _cmd(args: Dictionary) -> ConsoleResult:
+static func _run(his: PlayerStanding, args: Dictionary) -> ConsoleResult:
 	var faction := StringName(String(args[&"faction"]).strip_edges())
 	match StringName(args[&"action"]):
 		&"on", &"off":
-			_of.on = StringName(args[&"action"]) == &"on"
+			his.on = StringName(args[&"action"]) == &"on"
 		&"clear":
-			_of.clear()
+			his.clear()
 		&"warn":
 			if not Factions.is_known(faction):
 				return ConsoleResult.failure("standing warn <faction>")
-			_of.rule.warn(faction, SimClock.now())
+			his.rule.warn(faction, SimClock.now())
 		&"hostile":
-			var why: String = _of.turn(faction)
+			var why: String = his.turn(faction)
 			if not why.is_empty():
 				return ConsoleResult.failure(why)
-	return ConsoleResult.line("standing %s, side %s; warned: %s; hostile: %s; ally: %s%s" % ["on" if _of.is_on() else "off", _of.own_side(),
-			_names_of(&"warned"), _names_of(&""), String(_of.ally) if not _of.ally.is_empty() else "none", "; renegade" if _of.is_renegade() else ""])
+	return ConsoleResult.line("standing %s, side %s; warned: %s; hostile: %s; ally: %s%s" % ["on" if his.is_on() else "off", his.own_side(),
+			_warned(his), _listed(his.foes()), _or_none(his.ally), "; renegade" if his.is_renegade() else ""])
+
+
+static func _warned(his: PlayerStanding) -> String:
+	return _listed(Factions.table().ids().filter(func(faction: StringName) -> bool: return his.standing_of(faction) == &"warned"))
+
+
+static func _listed(factions: Array) -> String:
+	return _or_none(", ".join(PackedStringArray(factions)))
+
+
+static func _or_none(text: String) -> String:
+	return text if not text.is_empty() else "none"
