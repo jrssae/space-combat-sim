@@ -270,7 +270,8 @@ impl ScsMineRows {
 
     /// One tick at tick `tick`, sim time `now_s`, the field's node at `origin`: `[the mines that go off (slots), why each
     /// (`mine_kernels::CAUSE_*`, bytes), the slots that moved, their offsets, the slots an interceptor shot down (already out
-    /// of play), the slots the layers laid this tick, the kind of each]`. A mine that goes off stays in play until the caller
+    /// of play), the slots the layers laid this tick, the kind of each, the slots gone without a blast (out of play before any was
+    /// laid, so one may be laid again)]`. A mine that goes off stays in play until the caller
     /// `detonate`s it (a blast may set off more first).
     #[func]
     fn step(&mut self, tick: i64, now_s: f64, delta: f64, origin: Vector3) -> VarArray {
@@ -333,6 +334,8 @@ impl ScsMineRows {
         out.push(&PackedInt32Array::from(downed.as_slice()).to_variant());
         out.push(&PackedInt32Array::from(applied.laid.as_slice()).to_variant());
         out.push(&PackedByteArray::from(applied.laid_kinds.as_slice()).to_variant());
+        let faded: Vec<i32> = self.out.faded.iter().map(|&s| s as i32).collect();
+        out.push(&PackedInt32Array::from(faded.as_slice()).to_variant());
         self.last_us = started.elapsed().as_secs_f64() * 1e6;
         out
     }
@@ -391,7 +394,7 @@ impl ScsMineRows {
             godot_error!("ScsMineRows.add_layer: kind 1 or 2 and {LAYER_LEN} finite numbers, got kind {kind} and {}", s.len());
             return -1;
         };
-        self.layers.push(Layer {
+        let layer = Layer {
             owner,
             local,
             forward: if forward.length() > 1e-6 { forward.normalized() } else { Vector3::new(0.0, 0.0, -1.0) },
@@ -410,8 +413,18 @@ impl ScsMineRows {
             trigger: None,
             next_at: 0.0,
             search_at: 0.0,
-        });
-        (self.layers.len() - 1) as i64
+        };
+        // The place of a ship that is gone first, so the list does not grow with every ship that comes into play.
+        match self.layers.iter().position(|l| l.owner == 0) {
+            Some(free) => {
+                self.layers[free] = layer;
+                free as i64
+            }
+            None => {
+                self.layers.push(layer);
+                (self.layers.len() - 1) as i64
+            }
+        }
     }
 
     /// Layer `index` lays again (true), or stops (its section is lost). Layers keep their indices.
@@ -475,7 +488,7 @@ impl ScsMineRows {
         usize::try_from(index).ok().and_then(|i| self.layers.get(i)).map_or(0.0, |l| l.next_at)
     }
 
-    /// Ship `owner` is gone: its layers stop for good (their indices stay), and its mines stay as they are.
+    /// Ship `owner` is gone: its layers stop for good and their indices go to the next ships' (`add_layer`); its mines stay as they are.
     #[func]
     fn remove_owner(&mut self, owner: i64) {
         self.mines.forget_safe(owner);
@@ -560,12 +573,12 @@ impl ScsMineRows {
             self.mines.bolt[i] = id;
         }
         for &(id, v) in &self.out.steers {
-            if let Some(p) = (0..c.bolts.owned).rev().find(|&p| c.bolts.ids[p] == id) {
+            if let Some(p) = c.bolts.owned_row(id) {
                 c.bolts.velocities[p] = v;
             }
         }
         for &id in &self.out.spends {
-            if let Some(p) = (0..c.bolts.owned).rev().find(|&p| c.bolts.ids[p] == id) {
+            if let Some(p) = c.bolts.owned_row(id) {
                 c.bolts.spent[p] = true;
             }
         }
@@ -575,7 +588,7 @@ impl ScsMineRows {
                 c.bolts.spent[shot as usize] = true;
             }
             let id = self.mines.bolt[slot as usize];
-            if let Some(b) = (0..c.bolts.owned).rev().find(|&b| c.bolts.ids[b] == id) {
+            if let Some(b) = c.bolts.owned_row(id) {
                 c.bolts.set_hits_left(b, left);
                 if left == 0 {
                     c.bolts.spent[b] = true;
@@ -584,15 +597,30 @@ impl ScsMineRows {
             }
         }
         self.shot_on_flight += self.out.shot_hits.len() as i64;
-        for &slot in &self.out.downed {
+        for &slot in self.out.downed.iter().chain(&self.out.faded) {
             self.mines.retire(slot as usize);
         }
+        let mut laid_by = None;
         for lay in &self.lays {
             let spec = &specs[lay.kind as usize];
             let local = crate::v3::sub(lay.from, origin);
+            if self.mines.is_full() {
+                // A full field gives up its oldest mine that nobody is near.
+                let going = |i: usize| self.out.goes_off(i) || self.queued.get(i).copied().unwrap_or(false);
+                if let Some(old) = mk::oldest_alone(&self.mines, specs, &c.rows, &c.sweep_rows, origin, going) {
+                    self.mines.retire(old);
+                    self.out.faded.push(old as u32);
+                }
+            }
             let Some(slot) = self.mines.lay(None, lay.kind, lay.faction_ix, local, lay.vel, mk::DORMANT, now_s, spec, lay.owner) else {
+                // No room at all: a layer that got nothing out keeps its turn and looks again soon.
+                if laid_by != Some(lay.layer) && let Some(l) = self.layers.get_mut(lay.layer as usize) {
+                    l.next_at = now_s;
+                    l.search_at = now_s + ml::SEARCH_EVERY_S;
+                }
                 continue;
             };
+            laid_by = Some(lay.layer);
             self.mines.blast_scale[slot] = self.layers.get(lay.layer as usize).map_or(1.0, |l| l.blast_scale);
             applied.laid.push(slot as i32);
             applied.laid_kinds.push(lay.kind);
@@ -605,7 +633,7 @@ impl ScsMineRows {
             return;
         };
         let mut c = core.bind_mut();
-        if let Some(p) = (0..c.bolts.owned).rev().find(|&p| c.bolts.ids[p] == id) {
+        if let Some(p) = c.bolts.owned_row(id) {
             c.bolts.spent[p] = true;
         }
     }

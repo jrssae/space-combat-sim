@@ -432,6 +432,19 @@ fn a_far_part_is_a_hull_past_the_rows() {
 }
 
 #[test]
+fn an_owned_bolt_is_found_by_its_id_among_the_owned_rows_only() {
+    let mut bolts = Bolts::default();
+    for i in 0..9_i64 {
+        bolts.insert_owned(-1 - i, Vector3::ZERO, Vector3::ZERO, 0, 1, 0, 0.3, 10.0, [1.0; 4], 0, 9.0, 0);
+    }
+    bolts.retain_owned(&[true, false, true, true, false, false, true, true, false]);
+    for id in -10..=2_i64 {
+        assert_eq!(bolts.owned_row(id), (0..bolts.owned).find(|&p| bolts.ids[p] == id), "bolt {id}");
+    }
+    assert_eq!(bolts.owned_row(-4), Some(2));
+}
+
+#[test]
 fn the_brains_read_every_moving_row_against_the_anchor() {
     let mut rows = rows_with(&[7, 8, 9, 10]);
     let rest = Vector3::new(0.0, 0.0, 3000.0);

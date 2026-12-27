@@ -375,3 +375,30 @@ func _fly(seconds: float, done: Callable = Callable()) -> void:
 	Engine.time_scale = scale
 	Engine.max_physics_steps_per_frame = steps
 
+
+
+func test_a_full_battle_field_gives_up_its_oldest_mine_nobody_is_near_without_a_blast() -> void:
+	var rest: Vector3 = main.world.rest_velocity()
+	Factions.table().set_relation(LAYER_SIDE, Factions.RAIDERS, Factions.Relation.HOSTILE)
+	var cruiser: CapitalShip = CapitalShip.create(CRUISER, LAYER_SIDE, "DROPPER", rest)
+	var basis: Basis = main.ship.global_basis
+	main.world.spawn(cruiser, main.world.to_universe(_ahead(300.0)), basis)
+	cruiser.set_course(-basis.z, rest)
+	CapitalBeams.of(main.world).hold(cruiser, true)
+	CapitalGuns.of(main.world).hold(cruiser, true)
+	cruiser.damageable.invulnerable = true
+	var raider: Combatant = _spawn("raider", 900.0)
+	await _ticks(1)
+	var field: MineField = MineField.spawn_in(main.world, main.world.to_universe(Vector3.ZERO), false)
+	field.build_battle(6)
+	for k: int in 6:
+		assert_gte(field.lay(&"mine_guided", LAYER_SIDE, _ahead(30000.0 + 500.0 * float(k)), rest), 0)
+	assert_eq(field.alive_count(), 6, "full")
+	field.add_layer(cruiser.get_instance_id(), Vector3(0.0, 0.0, 120.0), Vector3(0.0, 0.0, 1.0), MineKinds.GUIDED, MineKinds.laying(MineKinds.GUIDED))
+	_place(raider, cruiser.global_position + basis.z * 1500.0)  # on its tail
+	_sync()
+	await _ticks(60)
+	var its: int = range(6).filter(func(i: int) -> bool:
+		return field.is_alive(i) and int((field.rows.info(i) as Array)[3]) == cruiser.get_instance_id()).size()
+	assert_eq(its, 4, "a full drop, though the field was full")
+	assert_eq([field.alive_count(), field.went_out_count, field.total_set_off()], [6, 4, 0], "four went out, none with a blast")

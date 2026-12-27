@@ -269,7 +269,7 @@ data/capitals/mines.json        each kind's numbers (T03's) and how a mount lays
   `BlastTable`'s row of the same name): `mine_prox` (60 m from the hull's surface, hostile only, 3 m body, blast 300 / 120 m),
   `mine_energy` (dropped astern and left lying, live after 5 s, 100 m trigger, goes off by itself 120 s after that,
   blast 250 / 300 m) and `mine_guided` (dormant 60 s, then homes at 150 m/s on a hostile within 800 m, 30 m trigger,
-  blast 400 / 60 m).
+  blast 400 / 60 m; at rest 300 s after it went live (`fuse_s`) it is gone, no blast).
 - **What sets one off.** A hull **hostile to the layer by its true faction** (a transponder's disguise does not fool a mine, Q55)
   within the trigger of its **surface** (a big hull's nearest hit volume, a fighter's sphere), one tick in three by slot (the
   cadence `CHECK_TICKS`); any hull of any side whose body touches a mine's 3 m body, every tick along its move (a fast hull
@@ -280,21 +280,19 @@ data/capitals/mines.json        each kind's numbers (T03's) and how a mount lays
   (`queue`, `is_queued`) for the field's landing at the end of its step, which the native blast batch runs (M10-T76, §22.4:
   one blast each, falloff damage and push on every hull in reach, friend or foe), and the field draws each one that went off
   (`MineField.went_off`, `DestructionDirector.watch_mines`).
-- **When a laid mine is live** (T177), the player's or an AI's: once its time is over and its
-  layer's hull surface has once been `clear_blasts` (1.5) blast radii away (90 m guided, 450 m energy;
+- **When a laid mine is live**: once its time is over and its layer's hull surface has once been `clear_blasts` (1.5) blast radii away (90 m guided, 450 m energy;
   `mine_kernels::clear_of_layers`, for good once met). Until then it is `DORMANT`, and its fuse starts only when it
   is live. A layer destroyed or gone holds nothing back but the time. A placed mine has no layer and is live at once.
 - **Safe mines.** `MineLayers.make_safe` stops the trigger, the homing (a hunting mine stops there) and the fuse of every mine a
   ship laid, at any range, and of those it lays later; a touch, a shot or a blast still sets them off. Live again, a fuse burns
   its whole length. `forget_safe` (a respawn) ends it for mines to come. Only the player gives the order (§22.18).
 - **In flight a mine is a bolt row.** Only a guided mine flies: homing it is an owned bolt row of the missile kind (no
-  damage, no look, `hits_left` from the kind's toughness): the capitals' interceptors shoot it down like any missile, and so do the guns of any hostile ship, the player's and the fighters' included: each tick
+  damage, no look, `hits_left` from the kind's toughness): the capitals' interceptors and the guns of any hostile ship shoot it down: each tick
   `mine_kernels::shots_on_flights` takes every hostile bolt or missile whose swept sphere touched a flying mine's body on its last
   move (`intercept_kernels::first_touch`, bolt rows in row order, never a beam or a pulse) and spends it against one of the mine's
   hits (`test_mine_flight_threads`); the field draws the mine itself from its row's place. A row spent by the pulses takes the mine out
   of play with no blast; a row that vanished (a hull struck it, its time ran out) sets it off where it was. A mine on the ground
-  is no bolt: only touches, shots (placed fields) and blasts reach it. Batteries cover the hemispheres over their decks, so an
-  Omega's side batteries engage a mine coming in from the flank, not one level along its axis.
+  is no bolt: only touches, shots (placed fields) and blasts reach it.
 - **Laying in battle.** `MineLayers` joins a hull's `mine` mounts (hardpoints `weapons[]` of kind `mine`; the weapon id's kind in
   `loadouts.json` decides it) to the battle's own `MineField` (`MineField.battle`, 256 slots, made on demand). The core's
   `mine_layers::decide` runs each mount on its cycle, and every mine is dropped: it leaves at 20 m/s along the mount's forward, astern,
@@ -303,7 +301,9 @@ data/capitals/mines.json        each kind's numbers (T03's) and how a mount lays
   every 20 s, at most 6 in play, for a warship within 4 km that closes on the mine once it is live and is astern or will pass within
   its trigger in the next 60 s (`path_s`; as the ship perceives it, so a disguised renegade is passed by). A pilot's trigger drops with nobody near. A
   layer's blast scale (`set_layer_blast_scale`, the hull's `weapon_damage` over the mine's) stays with each mine it lays. A
-  lost section, a hulk or a wreck stops a mount (`MineLayers.refresh`).
+  lost section, a hulk or a wreck stops a mount (`MineLayers.refresh`). In a full field a new mine takes the
+  place of the oldest one at rest with no hull within its `radar_m` (`mine_kernels::oldest_alone`); with none such, the mount
+  keeps its turn. A ship that is gone leaves its layers' places to the next.
 - **Placing fields (data).** A scenario's `minefields[]` and a mission's `MissionApi.lay_minefield` take one entry
   (`MineFieldPlan`: `faction`, `kind`, `pattern` box, sphere, shell, ring, line or points, its numbers, `seed`, `min_gap_m`;
   `centre` the field's anchor in a scenario, `at` and `anchor` in a mission). The mines of a placed field are `StaticRows` of
@@ -315,8 +315,7 @@ data/capitals/mines.json        each kind's numbers (T03's) and how a mount lays
 - **Cost and threads.** The step is on the main thread after the capital guns (so the interceptors' pulses have met the mines in
   flight) and before the bolts move (`SimCore.step_now` calls `MineField.step_all`); no randomness, slot and hull order, a
   cadence counted per field: 1 and 6 threads go off alike (`test_mine_field_threads`). 500 mines through the seeded furball
-  (102 rows): median 40 us a tick, p99 70 us, with one thread and six (`test_mine_cost`); a blast's landing is T09's
-  170 to 220 us each.
+  (102 rows): median 40 us a tick, p99 70 us, with 1 thread and 6 (`test_mine_cost`).
 - **Console and state.** `mines [view|set_off|list|spawn|clear]`, provider `mines` (`info.md`); `MineConsole` is registered by
   `Main`. Tests: `mine_kernels` and `mine_layers` in cargo; `test_mine_kinds`, `test_mine_field_plan`, `test_mine_field` (the scene),
   `test_mine_field_threads`, `test_mine_order_threads`, `test_mine_cost`, `test_field_mines`, `test_rocks_and_mines`,

@@ -26,6 +26,8 @@ func register(owner: Object) -> void:
 		&"by_shot": {"get": func() -> int: return _cause(2), "doc": "Set off by a bolt, beam or missile of any side"},
 		&"by_blast": {"get": func() -> int: return _cause(3), "doc": "Set off by a blast (another mine's, a death's, a warhead)"},
 		&"by_fuse": {"get": func() -> int: return _cause(4), "doc": "Energy mines whose fuse ran out"},
+		&"went_out": {"get": func() -> int: return _sum(func(f: MineField) -> int: return f.went_out_count),
+				"doc": "Mines gone without a blast: guided ones whose time ran out, or the oldest of a full field"},
 		&"by_flight": {"get": func() -> int: return _cause(5), "doc": "Mines in flight that struck something or ran out of time"},
 		&"shot_down": {"get": func() -> int: return _sum(func(f: MineField) -> int: return f.shot_down_count),
 				"doc": "Mines in flight an interceptor shot down"},

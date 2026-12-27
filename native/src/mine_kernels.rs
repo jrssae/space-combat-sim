@@ -23,7 +23,7 @@ use crate::capital_gun_kernels::is_capital;
 use crate::intercept_kernels::{KIND_BOLT, KIND_MISSILE, first_touch};
 use crate::rows::{Bolts, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_RIGID, FLAG_SHELTERED, FLAG_TIER, Rows};
 use crate::surface::{into_body, nearest};
-use crate::v3::{add, dist_sq, dot, length, normalized, scale, sub};
+use crate::v3::{add, cross, dist_sq, dot, length, normalized, scale, sub};
 
 pub const PROX: u8 = 0;
 pub const ENERGY: u8 = 1;
@@ -78,7 +78,7 @@ pub struct Spec {
     pub speed_mps: f64,
     /// A guided mine homes on a hostile this near, m.
     pub home_m: f64,
-    /// Seconds after a laid mine arms before it goes off whatever is near (0: never).
+    /// Seconds after a laid mine arms before it ends whatever is near (0: never): a guided one goes out, the others go off.
     pub fuse_s: f64,
     /// Whether only a hostile capital sets it off.
     pub capitals_only: bool,
@@ -259,6 +259,11 @@ impl Mines {
         n
     }
 
+    /// Whether no slot is free for a new mine.
+    pub fn is_full(&self) -> bool {
+        self.limit.is_some_and(|n| self.len() >= n) && self.alive.iter().all(|&a| a)
+    }
+
     /// Lays a mine in the first free slot (or `at_slot`, when it is free) and returns the slot, or none when the table is
     /// full. `state` is `ARMED` for a placed proximity mine, `DORMANT` for a guided one just dropped; `vel` is its velocity. One
     /// a ship lays (`owner`) armed still waits until that ship is clear of it.
@@ -372,6 +377,8 @@ pub struct StepOut {
     pub spends: Vec<i64>,
     /// Mines an interceptor shot down: gone without a blast.
     pub downed: Vec<u32>,
+    /// Guided mines whose time ran out, and any taken out to make room for new ones: gone without a blast.
+    pub faded: Vec<u32>,
     /// Slots that moved (their draw is updated).
     pub moved: Vec<u32>,
     /// `(shot's bolt row, mine slot, hits the mine's row has left)`: a hostile shot that met a mine in flight, spent by the caller.
@@ -390,8 +397,14 @@ impl StepOut {
         self.steers.clear();
         self.spends.clear();
         self.downed.clear();
+        self.faded.clear();
         self.moved.clear();
         self.shot_hits.clear();
+    }
+
+    /// Whether mine `slot` goes off by this step.
+    pub fn goes_off(&self, slot: usize) -> bool {
+        self.fired.get(slot).is_some_and(|&f| f != 0)
     }
 }
 
@@ -528,7 +541,11 @@ pub fn step(mines: &mut Mines, specs: &[Spec; KINDS], w: &World, out: &mut StepO
             // Its fuse stands still, and runs from the start when the mine is made live.
             hold_fuse(mines, i, &specs[mines.kind[i] as usize], w.now_s);
         } else if mines.fuse_at[i] <= w.now_s {
-            flag(out, i, CAUSE_FUSE);
+            if mines.kind[i] != GUIDED {
+                flag(out, i, CAUSE_FUSE);
+            } else if !out.goes_off(i) {
+                out.faded.push(i as u32);
+            }
         }
     }
     for (i, &f) in out.fired.iter().enumerate() {
@@ -536,6 +553,17 @@ pub fn step(mines: &mut Mines, specs: &[Spec; KINDS], w: &World, out: &mut StepO
             out.dets.push((i as u32, f - 1));
         }
     }
+}
+
+/// The oldest mine at rest with no ship's hull within its radar range, so nobody sees it go: the one a full field takes out for a
+/// new one. `spared`: mines that may not go. None when every mine has company.
+pub fn oldest_alone(mines: &Mines, specs: &[Spec; KINDS], rows: &Rows, hull_rows: &[u32], origin: Vector3, spared: impl Fn(usize) -> bool) -> Option<usize> {
+    let mut by_age: Vec<usize> = (0..mines.len()).filter(|&i| mines.alive[i] && mines.state[i] != FLYING && !spared(i)).collect();
+    by_age.sort_by(|&a, &b| mines.born_s[a].total_cmp(&mines.born_s[b]).then(a.cmp(&b)));
+    by_age.into_iter().find(|&i| {
+        let (at, near_m) = (world_of(mines, origin, i), specs[mines.kind[i] as usize].radar_m);
+        !hull_rows.iter().any(|&r| can_trigger(rows.flags[r as usize]) && hull_gap(rows, r as usize, at, near_m) < near_m)
+    })
 }
 
 /// Notes which mines their layer's hull is clear of, by the kind's `clear_m`: once clear, for good. `row_of` gives a body's row
@@ -561,11 +589,6 @@ fn hold_fuse(mines: &mut Mines, i: usize, spec: &Spec, now_s: f64) {
     }
 }
 
-// The index of the bolt row with id `id`, among the owned rows (owned bolts hold negative ids, newest last).
-fn bolt_index(bolts: &Bolts, id: i64) -> Option<usize> {
-    (0..bolts.owned).rev().find(|&p| bolts.ids[p] == id)
-}
-
 // Every mine under its own power: its place and velocity are its bolt row's. An interceptor's last pulse took it down, or the row has
 // been dropped (it hit something, or its time ran out).
 fn follow_flights(mines: &mut Mines, w: &World, out: &mut StepOut) {
@@ -573,7 +596,7 @@ fn follow_flights(mines: &mut Mines, w: &World, out: &mut StepOut) {
         if !mines.alive[i] || mines.state[i] != FLYING {
             continue;
         }
-        let Some(p) = bolt_index(w.bolts, mines.bolt[i]) else {
+        let Some(p) = w.bolts.owned_row(mines.bolt[i]) else {
             // The row is gone: it struck a hull (the hit sweep spent it) or its life ran out; it goes off where it was.
             flag(out, i, CAUSE_FLIGHT);
             continue;
@@ -601,7 +624,7 @@ fn shots_on_flights(mines: &Mines, specs: &[Spec; KINDS], w: &World, out: &mut S
         if !(mines.alive[i] && mines.state[i] == FLYING) || out.downed.contains(&(i as u32)) {
             continue;
         }
-        if let Some(b) = bolt_index(bolts, mines.bolt[i]).filter(|&b| !bolts.spent[b]) {
+        if let Some(b) = bolts.owned_row(mines.bolt[i]).filter(|&b| !bolts.spent[b]) {
             flying.push((i, b, bolts.hits_left_of(b)));
         }
     }
@@ -699,7 +722,7 @@ fn steer_guided(mines: &mut Mines, specs: &[Spec; KINDS], w: &World, out: &mut S
             Some((gap, _)) if gap <= spec.trigger_m => flag(out, i, CAUSE_TRIGGER),
             Some((_, j)) => {
                 // Turns toward the hull no faster than its turn rate allows, at a steady speed.
-                let p = bolt_index(w.bolts, mines.bolt[i]);
+                let p = w.bolts.owned_row(mines.bolt[i]);
                 let now = p.map_or(Vector3::ZERO, |p| add(w.bolts.velocities[p], w.frame_velocity));
                 let want = normalized(sub(w.rows.positions[j], at));
                 let heading = turn_toward(normalized(now), want, spec.turn_rad_s * w.delta);
@@ -719,13 +742,22 @@ fn steer_guided(mines: &mut Mines, specs: &[Spec; KINDS], w: &World, out: &mut S
     }
 }
 
+// The cosine at which two headings are opposite to within rounding.
+const STRAIGHT_BACK: f64 = -1.0 + 1e-6;
+
 // `from` turned toward `to` by at most `max_rad` (unit vectors; `to` when `from` has no direction).
 fn turn_toward(from: Vector3, to: Vector3, max_rad: f64) -> Vector3 {
     let c = f64::from(dot(from, to)).clamp(-1.0, 1.0);
     if length(from) < 0.5 || libm::acos(c) <= max_rad {
         return to;
     }
-    // The in-plane blend that is `max_rad` off `from`; straight back (c = -1) turns about any axis, so it takes the plane's x.
+    if c <= STRAIGHT_BACK {
+        // The two span no plane to turn in: any way round will do, about an axis square to `from`.
+        let across = if from.x.abs() < 0.7 { Vector3::new(1.0, 0.0, 0.0) } else { Vector3::new(0.0, 1.0, 0.0) };
+        let side = normalized(cross(from, across));
+        return normalized(add(scale(from, libm::cos(max_rad) as f32), scale(side, libm::sin(max_rad) as f32)));
+    }
+    // The in-plane blend that is `max_rad` off `from`.
     let angle = libm::acos(c);
     let k = (max_rad / angle).clamp(0.0, 1.0);
     let sin_a = libm::sin(angle).max(1e-9);
@@ -821,7 +853,7 @@ pub fn radar(mines: &Mines, specs: &[Spec; KINDS], w: &World, from: Vector3, vie
             continue;
         }
         let at = if mines.state[i] == FLYING {
-            bolt_index(w.bolts, mines.bolt[i]).map_or(world_of(mines, w.origin, i), |p| w.bolts.positions[p])
+            w.bolts.owned_row(mines.bolt[i]).map_or(world_of(mines, w.origin, i), |p| w.bolts.positions[p])
         } else {
             world_of(mines, w.origin, i)
         };

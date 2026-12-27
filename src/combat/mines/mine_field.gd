@@ -88,6 +88,8 @@ var by_flight: int:
 	get:
 		return by_cause[5]
 var shot_down_count: int = 0
+## Mines gone without a blast: a guided one whose time ran out, or the oldest of a full field.
+var went_out_count: int = 0
 var mines_laid: int = 0
 var step_us: float = 0.0
 ## What the rows are, for the body registry.
@@ -353,6 +355,9 @@ func step_now(tick: int, now_s: float, delta: float) -> int:
 		_hide(slot)
 		shot_down_count += 1
 		shot_down.emit(slot)
+	for slot: int in (out[7] as PackedInt32Array):  # before those laid: one of them may take its place
+		_hide(slot)
+		went_out_count += 1
 	var laid_slots: PackedInt32Array = out[5]
 	var laid_kinds: PackedByteArray = out[6]
 	for k: int in laid_slots.size():

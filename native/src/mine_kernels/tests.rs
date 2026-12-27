@@ -111,6 +111,11 @@ impl Sim {
 
     // One tick of a sixtieth of a second with the field's node at the World's origin.
     fn tick(&mut self) {
+        self.tick_with(&specs());
+    }
+
+    // `tick`, the kinds' numbers being `specs`.
+    fn tick_with(&mut self, specs: &[Spec; KINDS]) {
         let h = hostile();
         let w = World {
             rows: &self.rows,
@@ -125,8 +130,8 @@ impl Sim {
             delta: 1.0 / 60.0,
         };
         let row_of = |body: i64| self.rows.body_ids.iter().position(|&b| b == body).map_or(-1, |r| r as i64);
-        clear_of_layers(&mut self.mines, &specs(), &self.rows, Vector3::ZERO, row_of);
-        step(&mut self.mines, &specs(), &w, &mut self.out);
+        clear_of_layers(&mut self.mines, specs, &self.rows, Vector3::ZERO, row_of);
+        step(&mut self.mines, specs, &w, &mut self.out);
         self.tick += 1;
         self.now_s += 1.0 / 60.0;
     }
@@ -595,4 +600,57 @@ fn a_ship_that_forgets_its_order_lays_live_mines_and_leaves_the_others_as_they_a
     s.mines.forget_safe(LAYER);
     assert_eq!(laid(&mut s, GUIDED, DORMANT), slot);
     assert!(!s.mines.safe[slot]);
+}
+
+#[test]
+fn a_laid_guided_mines_time_runs_out_without_a_blast_unless_a_hostile_comes_first() {
+    let spec = Spec { dormant_s: 1.0, fuse_s: 10.0, ..specs()[GUIDED as usize] };
+    let run = |hostile_at: Option<f64>| {
+        let mut s = layer_at(5000.0);
+        let slot = s.mines.lay(None, GUIDED, FRIEND, Vector3::ZERO, Vector3::ZERO, DORMANT, 0.0, &spec, LAYER).unwrap();
+        for _ in 0..60 * 20 {
+            if hostile_at.is_some_and(|at| s.now_s >= at) {
+                s.rows.faction_ix[0] = FOE;
+                s.rows.positions[0] = v(0.0, 0.0, 500.0);
+            }
+            s.tick_with(&[spec; KINDS]);
+            if !(s.out.faded.is_empty() && s.out.launches.is_empty() && s.out.dets.is_empty()) {
+                break;
+            }
+        }
+        (slot as u32, s)
+    };
+    let (slot, s) = run(None);
+    assert_eq!((s.out.faded.clone(), s.out.dets.len()), (vec![slot], 0));
+    assert!((s.now_s - 11.0).abs() < 0.1, "1 s asleep and 10 of life: {} s", s.now_s);
+    let (slot, s) = run(Some(8.0));
+    assert_eq!((s.out.launches[0].0, s.out.faded.len()), (slot, 0), "it still homes on what comes near in time");
+}
+
+#[test]
+fn a_full_field_gives_up_its_oldest_mine_that_nobody_is_near() {
+    let mut s = Sim::new(rows_of(&[(1, FRIEND, v(0.0, 0.0, 500.0), 10.0, LIVE)], None));
+    s.mines.limit = Some(4);
+    for (k, at) in [(3.0, 9000.0), (1.0, 0.0), (2.0, 5000.0), (2.0, 7000.0)] {
+        assert!(!s.mines.is_full());
+        s.mines.lay(None, ENERGY, FRIEND, v(0.0, 0.0, at), Vector3::ZERO, DORMANT, k, &specs()[ENERGY as usize], LAYER).unwrap();
+    }
+    assert!(s.mines.is_full());
+    let oldest = |s: &Sim, spared: &[usize]| oldest_alone(&s.mines, &specs(), &s.rows, &s.order, Vector3::ZERO, |i| spared.contains(&i));
+    assert_eq!(oldest(&s, &[]), Some(2), "the oldest has a ship 490 m off; the next two are of an age, so the lower slot");
+    assert_eq!(oldest(&s, &[2, 3]), Some(0));
+    assert_eq!(oldest(&s, &[0, 2, 3]), None, "one with company stays");
+}
+
+#[test]
+fn a_mine_facing_straight_away_from_its_target_turns_at_its_rate() {
+    for from in [v(0.0, 0.0, 1.0), v(1.0, 0.0, 0.0), normalized(v(0.3, -0.8, 0.5))] {
+        let mut now = from;
+        for step in 1..=10 {
+            now = turn_toward(now, scale(from, -1.0), 0.1);
+            let turned = libm::acos(f64::from(dot(from, now)).clamp(-1.0, 1.0));
+            assert!((turned - 0.1 * f64::from(step)).abs() < 1e-3, "{from:?}, step {step}: {turned} rad");
+            assert!((length(now) - 1.0).abs() < 1e-5);
+        }
+    }
 }
