@@ -210,7 +210,7 @@ class InheritanceTest(unittest.TestCase):
         self.assertEqual(_MOD.gd_parent("extends GutTest\n", by_class), "")
 
     def test_a_test_counts_what_its_base_class_names(self) -> None:
-        self.assertIn("tests/unit/test_brain_think_parity.gd", TestsForTest.lines_of("src/ai/behaviour_evade.gd"))
+        self.assertIn("tests/unit/test_brain_think_parity.gd", TestsForTest.lines_of("src/ai/ai_profile.gd"))
         self.assertIn("tests/integration/test_tier_handover.gd", TestsForTest.lines_of("src/game/ship_pool.gd"))
         self.assertIn("tests/integration/test_docking.gd", TestsForTest.lines_of("src/world/dock_autopilot.gd"))
 
