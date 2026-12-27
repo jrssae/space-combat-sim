@@ -325,7 +325,7 @@ func _spawn(type_text: StringName, ahead_m: float) -> ConsoleResult:
 	var parts: PackedStringArray = String(type_text).split(":", false, 1)
 	var type: StringName = StringName(parts[0]) if not parts.is_empty() else &""
 	if not ShipCatalog.is_capital(type):
-		return ConsoleResult.failure("capital spawn <%s> [ahead_m]" % "|".join(PackedStringArray(ShipCatalog.data().ids_where("role", "capital") + ShipCatalog.data().ids_where("role", "station"))))
+		return ConsoleResult.failure("capital spawn <%s> [ahead_m]" % "|".join(PackedStringArray(ShipCatalog.data().ids_where("role", "capital") + ShipCatalog.data().ids_where("role", "station") + ShipCatalog.data().ids_where("role", "platform"))))
 	var world: WorldFrame = flight.get_parent() as WorldFrame
 	var player: Combatant = AiPilotDriver.player
 	if world == null or player == null or not is_instance_valid(player.ship):

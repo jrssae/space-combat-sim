@@ -29,6 +29,10 @@ src/capital/capital_gun_pair.gd     CapitalGunPair (a CapitalRotor): the model t
   swing for the helm, and fires once its barrels' line meets the hull. `rest_tilt_deg` is how high it rests. The brain counts it as
   locked ahead, so the bow is kept on the target, but never pitches the bow for it (`MOUNT_HINGED`); on its pilot's trigger it lies on the
   point its ship's guns share ([§22.18](flown-capital.md)), or level. The Hyperion's roof cannons (`ea_hyperion_guns.py`): 4 degrees below level to 41 above.
+- **A ring round the hull.** Barrels that stand all round a hull on one turning ring are one mount with `meet_m` on its hardpoint, the nearest the
+  bolts may meet. The ring turns until its middle line is on the lead, and then every barrel's bolt flies to that point, no nearer than
+  `meet_m`, so that all of them hit something smaller than the ring. Nothing of its own ship blocks such a mount: the hull stands inside the ring,
+  and the build's test keeps every barrel clear of it at every bearing and tilt. The first is the Centauri blockade platform's.
 - **The neighbor rule.** `neighbor` names the pair beside it (`name`) and the rule the two share: only one of them at a time turns
   past abeam toward the other, which keeps `keep_off_deg` off its own way back; within `near_deg` of that way a pair is raised
   `near_tilt_deg` or more. The lay holds each pose to it every tick (`refresh`, `lay`), not only the picks; a pair waits beside the

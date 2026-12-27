@@ -34,6 +34,7 @@ var _step: Object = null
 var _out_slots := PackedInt32Array()  # the slot of each output row of the last step
 var _commands: Array = []  # the last tick's command arrays (scalars, vectors, flags), by flown row
 var _console: CapitalConsole = null
+var _platforms: PlatformConsole = null
 
 
 func _init() -> void:
@@ -60,6 +61,8 @@ static func of(world: Node) -> CapitalFlight:
 func _ready() -> void:
 	_console = CapitalConsole.new(self)
 	_console.register()
+	_platforms = PlatformConsole.new(self)
+	_platforms.register()
 
 
 func _exit_tree() -> void:

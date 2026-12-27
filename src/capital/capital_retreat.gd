@@ -80,7 +80,7 @@ func step(ships: Array[CapitalShip], core: Object, state_of: Callable, way_of: C
 	var now: float = SimClock.now()
 	var hurt: Array[CapitalShip] = []
 	for ship: CapitalShip in ships:
-		if ship.is_hulk() or JumpCapability.is_destroyed(ship):
+		if ship.is_hulk() or ship.post != null or JumpCapability.is_destroyed(ship):
 			forget(ship)
 			continue
 		var left: PackedFloat32Array = SinkingClock.margins(ship)

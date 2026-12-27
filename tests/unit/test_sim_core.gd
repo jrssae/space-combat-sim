@@ -173,7 +173,7 @@ const MINE_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::Vector3;", 
 ## kernels' rules; they import the row tables, the surfaces' and the brains' maths, the contact grid and the fighters'
 ## avoidance (for the rocks ahead), the guns' question whether a friend stands in a line, and each other only. The shell (`capital_brain_rows.rs`) is what GDScript reaches; the AI
 ## job (`brain_step.rs`) thinks them.
-const CAPITAL_BRAIN_FILES: Array[String] = ["res://native/src/capital_helm.rs", "res://native/src/capital_brain.rs",
+const CAPITAL_BRAIN_FILES: Array[String] = ["res://native/src/capital_helm.rs", "res://native/src/capital_helm/post.rs", "res://native/src/capital_brain.rs", "res://native/src/capital_brain/on_post.rs",
 		"res://native/src/capital_brain/attitude.rs", "res://native/src/capital_brain/targets.rs", "res://native/src/capital_brain/aim.rs",
 		"res://native/src/capital_brain/launch.rs", "res://native/src/capital_brain/rocks.rs", "res://native/src/capital_brain/apart.rs",
 		"res://native/src/capital_brain/clear_shot.rs", "res://native/src/capital_brain/stations.rs", "res://native/src/capital_brain/points.rs", "res://native/src/capital_brain/retreat.rs",

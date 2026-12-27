@@ -19,6 +19,7 @@ mod one_by_one;
 mod orders;
 mod piloted;
 mod racked;
+mod ring;
 mod saving;
 mod speeding;
 mod stations;

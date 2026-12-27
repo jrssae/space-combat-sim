@@ -80,7 +80,7 @@ func gate_of(ship: CapitalShip) -> Jumpgate:
 
 ## `ship` wants out by `via`: it calls, once, and those allies answer that can. Returns those it leaves together with, or null.
 func called(ship: CapitalShip, via: StringName) -> JumpParty:
-	if via != CapitalWithdraw.VIA_OWN_POINT and via != CapitalWithdraw.VIA_GATE or ship.civilian or _follows.has(ship) or not _speaks(ship):
+	if via != CapitalWithdraw.VIA_OWN_POINT and via != CapitalWithdraw.VIA_GATE or ship.civilian or ship.post != null or _follows.has(ship) or not _speaks(ship):
 		return _brains.party_of(ship)
 	var party: JumpParty = _brains.party_of(ship)
 	for call: Call in _calls:
@@ -218,7 +218,7 @@ func _ask(call: Call) -> void:
 
 # Whether `ship` is one that goes with `caller` if it can.
 func _answers(ship: CapitalShip, caller: CapitalShip) -> bool:
-	if ship == caller or not FleetGroup.is_in_play(ship) or ship.pilot != null or ship.civilian or CapitalData.fades(ship.type_id) \
+	if ship == caller or not FleetGroup.is_in_play(ship) or ship.pilot != null or ship.civilian or ship.post != null or CapitalData.fades(ship.type_id) \
 			or _follows.has(ship) or _brains.party_of(ship) != null or not _speaks(ship) \
 			or Factions.relation(ship.faction, caller.faction) != Factions.Relation.FRIENDLY \
 			or Factions.relation(ship.faction, Factions.people(caller.faction)) != Factions.Relation.FRIENDLY \

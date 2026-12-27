@@ -11,6 +11,7 @@ use crate::v3::{dot, length, normalized};
 
 mod breaking_off;
 mod hunting;
+mod on_post;
 mod stations;
 mod stealth;
 mod withdraw;

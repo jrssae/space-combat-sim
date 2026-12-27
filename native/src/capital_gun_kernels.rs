@@ -64,6 +64,8 @@ pub const CELL_CLEAR_M: f64 = 6.0;
 pub type GunBodies = [i64; 2];
 /// A gun that is part of its hull.
 pub const NO_BODY: GunBodies = [0; 2];
+/// In place of a housing: the gun stands round its ship's hull, so nothing of that ship is ever in its way.
+pub const ROUND_HULL: i64 = -1;
 
 /// One mount: its ship, where it sits in the ship's frame, the cone it covers, its weapon, and its state.
 #[derive(Clone, Debug, PartialEq)]
@@ -93,6 +95,9 @@ pub struct Mount {
     /// Locked ahead, its shots crossing on the ship's middle line at the target's range (`crossing_kernels`); none: they
     /// follow the barrel.
     pub crossing: Option<Crossing>,
+    /// Its barrels stand far apart round its hull: each bolt flies to where the target will be, crossing the others there but
+    /// no nearer than this, m; none: they all fly along the barrels.
+    pub meet_m: Option<f64>,
     /// Its barrels fire one after the other, each once a cycle; off: all of them together.
     pub in_turn: bool,
     /// How unevenly it fires with the rest of its battery (`rain`); a plain gun by default.
@@ -165,6 +170,7 @@ impl Mount {
             spread: false,
             capitals_only: false,
             crossing: None,
+            meet_m: None,
             in_turn: false,
             rain: Rain::default(),
             apart_s: 0.0,
@@ -541,9 +547,17 @@ fn fire_gun<F: Fn(i64) -> Option<usize>>(
     // Barrel `barrel`'s bolt: thrown off its line by the spread of tick `thrown`, or straight down it.
     let bolt = |m: &Mount, barrel: u32, thrown: Option<i64>| {
         let direction = thrown.map_or(a.axis, |t| tk::spread(a.axis, m.spec.spread_rad, m.lane_of(barrel), t));
-        let (start, velocity) = tk::shot(pivot, a.axis, direction, m.barrel_m, ship_velocity, m.spec.speed_mps);
         // A gun that turns: from its muzzle as its model, turned and tilted, holds it.
-        (if m.arc.is_some() { m.battery.muzzle_at(&frame, m.azimuth, m.elevation, barrel) } else { start }, velocity)
+        let muzzle = m.arc.is_some().then(|| m.battery.muzzle_at(&frame, m.azimuth, m.elevation, barrel));
+        let direction = match (m.meet_m, muzzle) {
+            (Some(nearest), Some(at)) => {
+                let meeting = f64::from(length(sub(a.lead_point, pivot))).max(nearest);
+                normalized(sub(add(pivot, scale(direction, meeting as f32)), at))
+            }
+            _ => direction,
+        };
+        let (start, velocity) = tk::shot(pivot, a.axis, direction, m.barrel_m, ship_velocity, m.spec.speed_mps);
+        (muzzle.unwrap_or(start), velocity)
     };
     let barrels = m.volley();
     // Neither the line it points along nor any bolt as it would be thrown may meet a friend.
@@ -684,9 +698,9 @@ fn into_clear_space<F: Fn(i64) -> Option<usize>>(world: &GunWorld<'_, F>, owner:
 
 /// Whether the line from `from` to `to` enters one of the ship's own hulls (its hull, rotating sections and other turning guns)
 /// from outside, or goes on into the space it keeps clear. `gun` is the firing mount's own bodies (`Mount::body`): they turn with the
-/// line, so they are never in the way.
+/// line, so they are never in the way (`ROUND_HULL`: nor is anything else of the ship).
 pub fn own_hull_blocks<F: Fn(i64) -> Option<usize>>(world: &GunWorld<'_, F>, owner: &Owner, gun: GunBodies, from: Vector3, to: Vector3) -> bool {
-    owner.bodies.iter().filter(|&&b| !gun.contains(&b)).any(|&b| enters_body(world.rows, b, (world.row_of)(b), from, to)) || into_clear_space(world, owner, from, to)
+    !gun.contains(&ROUND_HULL) && owner.bodies.iter().filter(|&&b| !gun.contains(&b)).any(|&b| enters_body(world.rows, b, (world.row_of)(b), from, to)) || into_clear_space(world, owner, from, to)
 }
 
 // Whether mount `m` of the ship at row `r` can hold body `target`: a live hostile ship or capital its ship perceives as

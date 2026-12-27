@@ -15,6 +15,9 @@ extends RefCounted
 ## An arc with no width (`from_deg` = `to_deg` = 0) is a **hinge**: the gun only tilts, and its ship's helm turns it onto a target. It
 ## counts as a fixed gun (`on_axis`), locked ahead for the brain and the pilot, and fires once its barrels' line meets the target.
 ##
+## A mount whose barrels stand far apart round the hull itself (a ring of guns) says `meet_m`: its bolts meet at the target, no nearer
+## than that, and nothing of its own ship is in their way.
+##
 ## A model whose barrels are of two kinds says which are whose: `interceptor_barrels`, and `beam_barrels` for a beam of its own
 ## (`BeamMounts`, `turret`). A turret that folds away (`folds`) rises in its model's `deploy_s`.
 
@@ -71,6 +74,7 @@ static func of_entry(entry: Dictionary) -> Dictionary:
 			"rest_tilt_deg": float(arc.get("rest_tilt_deg", 0.0)),
 			"floor_deg": low,
 			"neighbor": arc.get("neighbor", {}),
+			"meet_m": float(entry.get("meet_m", 0.0)),
 		},
 	}
 
@@ -109,6 +113,8 @@ static func join(rows: Object, mounts: Array[Dictionary], indices: Dictionary[St
 		for pair: CapitalGunPair in pairs:
 			if pair.mount == str(m["name"]) and not pair.turns_only:
 				rows.set_mount_body(index, pair.get_instance_id(), pair.housing.get_instance_id() if pair.housing != null else 0)
+		if m["arc"]["meet_m"] > 0.0:
+			rows.set_mount_meeting(index, m["arc"]["meet_m"])
 		turning.append(str(m["name"]))
 	return turning
 

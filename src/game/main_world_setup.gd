@@ -55,6 +55,7 @@ func read_scenario(path: String, player_ship: StringName, fleet_choice: Dictiona
 		_cast.spawns = scenario["spawns"]
 		_cast.capitals = scenario["capitals"]
 		_cast.fleets = scenario["fleets"]
+		_cast.platforms = scenario["platforms"]
 		services.scenario_routes = scenario["routes"]
 		_cast.wing_entries = scenario["wings"]
 		services.livery_choice = ShipSwapHost.offered_in(StringName(scenario["scenario_id"]),
@@ -308,6 +309,7 @@ func setup_perf() -> PerfProbe:
 	JumpCollapser.attach(world)  # the Shadows' shot into a jump point, and its `collapser` console is in every flight scene
 	MassDrivers.attach(world).seed_value = services.scenario_seed  # rocks thrown at planets, and its `driver` console is in every flight scene
 	_cast.spawn_capitals()
+	_cast.spawn_platforms()
 	services.fleets = FleetSpawner.attach(services)  # its `fleet` console is in every flight scene
 	for entry: Dictionary in _cast.fleets:
 		services.fleets.add(entry)

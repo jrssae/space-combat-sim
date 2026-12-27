@@ -28,6 +28,8 @@ var tier_held: bool = false
 var pads: CarrierDock = null
 ## What ties it to the World as a station; null for a ship.
 var mooring: Mooring = null
+## What keeps it at its place as a platform; null for every other hull.
+var post: CapitalPost = null
 
 
 func _init() -> void:

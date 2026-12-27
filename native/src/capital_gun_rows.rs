@@ -288,6 +288,16 @@ impl ScsCapitalGuns {
         }
     }
 
+    /// Mount `index`'s barrels stand round its ship's hull, far apart: their bolts meet at the target, no nearer than
+    /// `nearest_m`, and nothing of that ship is in their way.
+    #[func]
+    fn set_mount_meeting(&mut self, index: i64, nearest_m: f64) {
+        if let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)) {
+            m.meet_m = Some(nearest_m.max(1.0));
+            m.body[1] = ck::ROUND_HULL;
+        }
+    }
+
     /// The bodies that move with mount `index` (of its ship's bodies: what tilts, and a housing that only turns, 0 without one):
     /// they never block that mount's own line of fire.
     #[func]

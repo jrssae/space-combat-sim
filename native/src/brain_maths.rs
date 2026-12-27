@@ -266,10 +266,23 @@ pub fn seek(
     horizon_s: f64,
     all_axes: bool,
 ) -> Seek {
+    seek_down_to(velocity, v_des, basis, cap, horizon_s, all_axes, COAST_BELOW_MPS)
+}
+
+/// `seek` for a craft that coasts only below `coast_below` m/s.
+pub fn seek_down_to(
+    velocity: Vector3,
+    v_des: Vector3,
+    basis: &Basis,
+    cap: &Capability,
+    horizon_s: f64,
+    all_axes: bool,
+    coast_below: f64,
+) -> Seek {
     let mut out = Seek::default();
     let dv = sub(v_des, velocity);
     let dv_len = f64::from(length(dv));
-    if dv_len < COAST_BELOW_MPS {
+    if dv_len < coast_below {
         return out;
     }
     let dv_b = xform_inv(basis, dv);

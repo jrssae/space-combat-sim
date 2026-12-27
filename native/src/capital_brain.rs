@@ -50,6 +50,7 @@ pub mod bystanders;
 mod gaps;
 mod launch;
 pub mod points;
+pub mod on_post;
 pub mod retreat;
 pub mod rocks;
 pub mod stations;
@@ -557,6 +558,10 @@ pub fn think_all<F: Fn(i64) -> i64>(job: &mut CapitalJob, rows: &Rows, row_of: F
             continue;
         }
         let mut answer = think_one(job, k, rows, &row_of, r, origin, period as f64 / 60.0);
+        if job.entries[k].helm.post.is_some() {
+            job.answers.push(answer); // it goes nowhere, so nothing is in its way
+            continue;
+        }
         if let (Some(c), MODE_AUTO) = (answer.helm, job.entries[k].status.mode) {
             answer.helm = Some(apart::keep(job, k, rows, &row_of, r, answer.memory.state, c));
         }
@@ -626,6 +631,9 @@ fn think_one<F: Fn(i64) -> i64>(
     // No part to choose and no hull to lay the guns on without a lock.
     let locked = pick.filter(|p| stealth::locks(rows, r, p.row));
     memory.aim = locked.and_then(|p| p.aim);
+    if let Some(post) = &e.helm.post {
+        return on_post::think(job, e, post, rows, row_of, r, pick, memory, answer);
+    }
     let bow_at = locked.and_then(|p| p.bow);
     let position = rows.positions[r];
     let basis = rows.bases[r];

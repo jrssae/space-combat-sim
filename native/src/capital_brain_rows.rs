@@ -13,7 +13,9 @@ use crate::capital_brain::{
     Answer, BrainMount, BrainPoint, CapitalJob, CapitalSpec, Doctrine, EVENT_ORDER, EVENT_THREAT, EVENT_WITHDRAW, EXIT_AHEAD, EXIT_FOUND, EXIT_NONE,
     EXIT_UNKNOWN, Entry, MODE_AUTO, MODE_HELD, Memory, RunTuning, STATE_NAMES, Status, Tuning,
 };
+use crate::capital_helm::post::Post;
 use crate::capital_helm::{self as ch, Helm, HelmSpec};
+use crate::frame_rows::to_game;
 use crate::relations::Relations;
 use crate::sim_core::ScsSimCore;
 
@@ -116,7 +118,8 @@ impl ScsSimCore {
     /// The far capitals' helms (M10-T16): each low-attention tier row a capital's helm steers takes this tick's command from
     /// its helm, flown by the tier like a fighter's, and its brain keeps its beat. Called before the tier's step.
     pub(crate) fn capital_tier_helms(&mut self) {
-        let ScsSimCore { tier, capitals, .. } = self;
+        let rest = self.frame_rest().velocity;
+        let ScsSimCore { tier, capitals, frame, .. } = self;
         for i in 0..tier.len() {
             if !tier.helmed[i] || tier.hulk[i] {
                 continue;
@@ -135,6 +138,7 @@ impl ScsSimCore {
                 tier.alpha[i] = Vector3::ZERO;
                 continue;
             }
+            row.entry.helm.keep_post(&row.entry.spec.helm, tier.positions[i], to_game(frame.origin()), rest);
             let c = ch::command(&row.entry.spec.helm, &mut row.entry.helm, &tier.bases[i], tier.velocities[i]);
             tier.commands[i].cmd = [
                 c.main_left,
@@ -474,6 +478,28 @@ impl ScsSimCore {
         true
     }
 
+    /// Capital `body` keeps the place at universe `x, y, z`, lying as `basis` when it faces nothing (`capital_helm::post`): from now on it
+    /// goes nowhere else.
+    #[func]
+    fn capital_set_post(&mut self, body: i64, x: f64, y: f64, z: f64, basis: Basis) {
+        if let Some(i) = self.capitals.index_of(body) {
+            let helm = &mut self.capitals.rows[i].entry.helm;
+            let post = Post::new([x, y, z], &basis);
+            (helm.post, helm.heading, helm.up) = (Some(post), post.heading, post.up);
+        }
+    }
+
+    /// How far capital `body` is from its place, m; -1 for a hull that keeps none.
+    #[func]
+    fn capital_off_post_m(&self, body: i64) -> f64 {
+        let post = self.capitals.index_of(body).and_then(|i| self.capitals.rows[i].entry.helm.post);
+        let at = match self.tier.index_of(body) {
+            Some(i) => Some(self.tier.positions[i]),
+            None => usize::try_from(self.row_of_id(body)).ok().and_then(|r| self.rows.positions.get(r).copied()),
+        };
+        post.zip(at).map_or(-1.0, |(p, at)| f64::from(crate::v3::length(p.way(at, to_game(self.frame.origin())))))
+    }
+
     /// `body`'s brain steers again.
     #[func]
     fn capital_release(&mut self, body: i64) {
@@ -632,6 +658,7 @@ impl ScsSimCore {
         vectors.resize(n * CMD_VECTORS);
         flags.resize(n * CMD_FLAGS);
         velocities.resize(n);
+        let (rest, origin) = (self.frame_rest().velocity, to_game(self.frame.origin()));
         {
             let (sc, ve, fl, vel) =
                 (scalars.as_mut_slice(), vectors.as_mut_slice(), flags.as_mut_slice(), velocities.as_mut_slice());
@@ -644,6 +671,13 @@ impl ScsSimCore {
                 let row = &mut self.capitals.rows[i];
                 row.entry.age += 1;
                 row.entry.helm.expire(row.entry.age);
+                if row.entry.helm.post.is_some()
+                    && let Some(&at) = usize::try_from(self.row_of_id(b[k])).ok().and_then(|r| self.rows.positions.get(r))
+                {
+                    let row = &mut self.capitals.rows[i];
+                    row.entry.helm.keep_post(&row.entry.spec.helm, at, origin, rest);
+                }
+                let row = &mut self.capitals.rows[i];
                 vel[k] = row.entry.helm.velocity;
                 if row.drift {
                     fl[k * CMD_FLAGS + 2] = 0; // the assist would hold it still

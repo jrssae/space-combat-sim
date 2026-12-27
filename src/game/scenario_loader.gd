@@ -10,7 +10,7 @@ extends RefCounted
 ## value readers they share.
 const ROOT_KEYS: Array[StringName] = [&"scenario_id", &"title", &"description", &"system_id", &"player", &"props", &"jumpgates", &"pools",
 		&"loop", &"routes", &"spawns", &"wings", &"mission", &"cinematics", &"waves", &"asteroid_belts", &"minefields",
-		&"civilian_names", &"anchor", &"epoch", &"station", &"hud", &"capitals", &"fleets", &"relations", &"capital_orders"]
+		&"civilian_names", &"anchor", &"epoch", &"station", &"hud", &"capitals", &"fleets", &"platforms", &"relations", &"capital_orders"]
 const PLAYER_KEYS: Array[StringName] = [&"position", &"forward", &"velocity", &"home", &"type", &"faction", &"launch_bay", &"launch"]
 const LAUNCH_KEYS: Array[StringName] = [&"wing", &"door"]
 const STATION_KEYS: Array[StringName] = [&"cargo_ferry", &"reserve_traffic"]
@@ -179,6 +179,9 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 	var fleets: Variant = ScenarioFleets.read(root.get("fleets", []), system, source)
 	if fleets is String:
 		return _failure(fleets as String)
+	var platforms: Variant = PlatformMesh.read(root.get("platforms", []), system, source)
+	if platforms is String:
+		return _failure(platforms as String)
 
 	var relations_raw: Variant = root.get("relations", [])
 	if relations_raw is Array:
@@ -202,6 +205,7 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 	result["capital_orders"] = capital_orders
 	result["capitals"] = capitals
 	result["fleets"] = fleets
+	result["platforms"] = platforms
 	result["scenario_id"] = StringName(scenario_id as String)
 	result["title"] = root.get("title", "")
 	result["description"] = root.get("description", "")
@@ -428,7 +432,7 @@ static func _empty() -> Dictionary:
 			"loop": {"from_wave": 0, "add_per_loop": 1}, "routes": [] as Array[Route], "spawns": [] as Array[Dictionary],
 			"wings": [] as Array[Dictionary], "mission": {}, "cinematics": {}, "belts": [] as Array[Dictionary],
 			"minefields": [] as Array[Dictionary], "civilian_names": {}, "placeholders": {}, "station": {}, "hud": {}, "relations": [] as Array[Dictionary],
-			"capitals": [] as Array[Dictionary], "fleets": [] as Array[Dictionary], "capital_orders": {}}
+			"capitals": [] as Array[Dictionary], "fleets": [] as Array[Dictionary], "platforms": [] as Array[Dictionary], "capital_orders": {}}
 
 
 static func _failure(message: String) -> Dictionary:

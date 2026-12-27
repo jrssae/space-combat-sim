@@ -41,14 +41,24 @@ static func has_type(type: StringName) -> bool:
 	return data().is_pooled(type)
 
 
-## Whether `type` is a capital hull (`CapitalShip`), a station's too, which no pool builds.
+## Whether `type` is a capital hull (`CapitalShip`), a station's or a platform's too, which no pool builds.
 static func is_capital(type: StringName) -> bool:
-	return data().has(type) and (data().role(type) == &"capital" or is_station(type))
+	return data().has(type) and (data().role(type) == &"capital" or stays_put(type))
+
+
+## Whether `type` is a capital hull that goes nowhere: a station or a platform. No fleet, encounter or list of ships to fly has one.
+static func stays_put(type: StringName) -> bool:
+	return is_station(type) or is_platform(type)
 
 
 ## Whether `type` is a station built as a capital hull (`Mooring`).
 static func is_station(type: StringName) -> bool:
 	return data().has(type) and data().role(type) == &"station"
+
+
+## Whether `type` is an armed platform built as a capital hull (`CapitalPost`).
+static func is_platform(type: StringName) -> bool:
+	return data().has(type) and data().role(type) == &"platform"
 
 
 ## The spec of any hull in the catalogue, a capital's too, or null (with a warning) for an unknown one.

@@ -268,7 +268,7 @@ func set_faction(p_faction: StringName) -> void:
 ## Orders for the helm: the bow toward `heading` (World; zero holds the bow where it is) and `velocity` to hold (World
 ## frame), past any station or jump point in its way unless `close_in`. Its brain holds until `release_helm`. A disabled hull takes no orders.
 func set_course(heading: Vector3, velocity: Vector3, close_in: bool = false) -> void:
-	if is_hulk() or mooring != null:
+	if is_hulk() or mooring != null or post != null:
 		return
 	cruise_velocity = velocity
 	helm_orders = [heading, velocity, close_in]
@@ -501,6 +501,8 @@ func _join_brain() -> void:
 	if surfaces.core == null or not is_instance_valid(surfaces.core):
 		return
 	surfaces.core.capital_set_helm_velocity(get_instance_id(), cruise_velocity)
+	if post != null:
+		post.take(_world_signals)
 	if not helm_orders.is_empty():
 		surfaces.core.capital_set_course(get_instance_id(), helm_orders[0], helm_orders[1], helm_orders[2])
 

@@ -13,7 +13,8 @@ fn to_kernel(x: f64, y: f64, z: f64) -> V3 {
     [x, -z, y]
 }
 
-fn to_game(v: V3) -> [f64; 3] {
+/// A frame vector in the game's axes.
+pub(crate) fn to_game(v: V3) -> [f64; 3] {
     [v[0] + 0.0, v[2] + 0.0, 0.0 - v[1]] // never a negative zero: a frame at rest reads as plain zeros
 }
 

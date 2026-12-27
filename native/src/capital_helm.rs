@@ -21,6 +21,8 @@ use godot::builtin::{Basis, Vector3};
 use crate::brain_maths::{self, Capability, FlightCmd};
 use crate::v3::{UP, col_a, col_c, dot, length, length_squared, maxf, minf, neg, normalized, scale, sub, xform_inv};
 
+pub mod post;
+
 /// Mid-flip below this much velocity change left, m/s, the helm turns back; above `FLIP_ENTER_MPS` aft it starts a flip.
 /// It is where the mains go quiet (`seek` coasts below it): lower, a flip would end with the bow left on its burn for good.
 /// `FLIP_EXIT_T07_MPS` is the recorded helm's, kept for its parity probe.
@@ -62,9 +64,18 @@ pub struct Helm {
     /// level, until the helm's tick count passes `detour_until`.
     pub detour: Option<(Vector3, Vector3)>,
     pub detour_until: i64,
+    /// The place it keeps, for a hull that has one: its velocity is the way back there (`keep_post`).
+    pub post: Option<post::Post>,
 }
 
 impl Helm {
+    /// Takes the velocity that brings a hull on a post back to its place; any other hull's helm is left as it is.
+    pub fn keep_post(&mut self, spec: &HelmSpec, position: Vector3, origin: [f64; 3], rest: Vector3) {
+        if let Some(post) = self.post {
+            self.velocity = post.way_home(&spec.cap, position, origin, rest);
+        }
+    }
+
     /// Drops a detour its brain did not renew by tick `age` (a ship gone to the tier, a brain that stopped thinking).
     pub fn expire(&mut self, age: i64) {
         if self.detour.is_some() && age > self.detour_until {
@@ -105,7 +116,8 @@ pub fn command(spec: &HelmSpec, helm: &mut Helm, basis: &Basis, current: Vector3
     {
         cmd.rot.z = roll(spec, basis, up) as f32;
     }
-    let mut seek = brain_maths::seek(current, velocity, basis, &spec.cap, HORIZON_S, !helm.flipping);
+    let coast = if helm.post.is_some() { post::FINE_MPS } else { brain_maths::COAST_BELOW_MPS };
+    let mut seek = brain_maths::seek_down_to(current, velocity, basis, &spec.cap, HORIZON_S, !helm.flipping, coast);
     if !(spec.retros || spec.weak_retros && (helm.flipping || steady)) {
         seek.retro = 0.0;
     }

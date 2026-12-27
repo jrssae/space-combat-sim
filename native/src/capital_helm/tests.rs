@@ -4,6 +4,8 @@ use super::*;
 
 use crate::v3::{BACK, FORWARD, UP, col_b, col_c, dot, length, neg, normalized, scale, sub};
 
+mod post;
+
 // A 300 m test hull's helm: 2 m/s^2 mains, 0.1 m/s^2 RCS, 4 deg/s turns, 0.01 rad/s^2 torque.
 fn spec(retros: bool, gravitic: bool) -> HelmSpec {
     HelmSpec {

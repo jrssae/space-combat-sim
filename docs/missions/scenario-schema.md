@@ -33,6 +33,7 @@ key table are stale.
 | `waves` | list | `[]` | below |
 | `capitals` | list | `[]` | below |
 | `fleets` | list | `[]` | below |
+| `platforms` | list | `[]` | below |
 | `minefields` | list | `[]` | below |
 | `relations` | list | `[]` | below |
 | `pools` | obj | `{}` | ship type (or `random_civilian`) -> how many to build; spawns and waves draw from it, never over |
@@ -264,6 +265,21 @@ Whole fleets from `data/fleets/` ([fleets.md](fleets.md)).
 | `min_gap_m` | num | 0 | space between rocks |
 | `seed` | int | 1 | layout seed |
 | `lane_m` | num | 0 | clear lane along Z; 0 for none |
+
+### `platforms`
+
+Groups of armed platforms that hold their place (`PlatformMesh`, `CapitalPost`), at rest from the start; each platform covers its neighbors.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `type` | str | required | a platform of the catalogue (`centauri_blockade_platform`) |
+| `faction` | str | the type's | whose they are |
+| `name` | str | the type's | each gets a number after it |
+| `count` | int | 1 | 1-200 |
+| `shape` | str | `mesh` | `mesh` (a filled lump in three dimensions; four make a pyramid), `wall` (one layer across `forward`), `shell` (over a ball round `centre`), `ring`, `line` |
+| `spacing_m` | num | 750 | from one to the next, 150 or more |
+| `centre` | vec3 | zero | the group's middle |
+| `forward` | vec3 | `[0, 0, -1]` | the way they face with nothing to fight |
 
 ### `minefields`
 
