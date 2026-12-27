@@ -66,6 +66,7 @@ func test_the_player_in_a_starfury_docks_with_the_liners_own_shuttles_aboard_and
 			"the liner's own shuttles are aboard")
 	assert_eq([dock.ports.bay_count(), dock.free_berths()], [3, 1], "they keep their berths; the visitors' is free")
 	assert_true(main.ship.targeting.select_id(dock.bay_nav.targetable.get_instance_id()), "the bay can be selected")
+	assert_string_ends_with(dock.bay_nav.targetable.display_name, "SHUTTLE BAY")
 	await wait_physics_frames(2)
 	assert_eq(main.interactions.prompt_line(), "HOLD X / TAB / MOUSE 4: DOCK")
 	assert_eq(main.interactions.run_offered(), "", "the hold starts the docking")

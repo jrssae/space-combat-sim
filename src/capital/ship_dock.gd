@@ -148,7 +148,7 @@ func place_named(place_name: String, type: String) -> int:
 ## Why `place_named` found no place for a craft of `type`.
 func no_place_text(place_name: String, type: String) -> String:
 	if place_name.to_lower() == ShipDockPorts.BAY and ports.has_visitors_berth():
-		return BayMouthFit.refusal(type)
+		return BayMouthFit.refusal(type, options["bay_name"])
 	return "%s has no place '%s' for a %s (%s)" % [ship.targetable.display_name, place_name, type, ", ".join(ports.names)]
 
 
@@ -260,7 +260,7 @@ func refusal(craft: Ship, port: int = -1) -> String:
 func refusal_for(type: String, has_lock: bool, port: int = -1, local: Vector3 = Vector3.ZERO) -> String:
 	var no_lock: String = "a %s has no docking lock (it lands in bays)" % type
 	if not has_lock and ports.berth_for(type) < 0:
-		return BayMouthFit.refusal(type) if ports.has_visitors_berth() else no_lock
+		return BayMouthFit.refusal(type, options["bay_name"]) if ports.has_visitors_berth() else no_lock
 	var closed: String = closed_reason()
 	if not closed.is_empty():
 		return closed
@@ -268,7 +268,7 @@ func refusal_for(type: String, has_lock: bool, port: int = -1, local: Vector3 = 
 		return "no such collar"
 	if port >= 0 and not ports.takes(port, type, has_lock):
 		if ports.is_visitors(port):
-			return BayMouthFit.refusal(type)
+			return BayMouthFit.refusal(type, options["bay_name"])
 		return "%s takes %s" % [ports.names[port], ", ".join(ports.crafts[port])] if ports.is_berth(port) else "%s has no room for a %s" % [ports.names[port], type] if has_lock else no_lock
 	if collars.is_lost(port) if port >= 0 else rules.place_wanted(type, has_lock, local) < 0:
 		return collars.no_place_text(type, has_lock, port)

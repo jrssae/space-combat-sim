@@ -38,10 +38,10 @@ func fits(craft: String) -> bool:
 	return bool(of_craft(craft)["fits"])
 
 
-## What a craft that does not fit is told.
-static func refusal(craft: String) -> String:
+## What a craft that does not fit the bay called `place` is told.
+static func refusal(craft: String, place: String) -> String:
 	var hull_name: String = ShipCatalog.entry_text(StringName(craft), "name")
-	return "the %s is too big for the shuttle bay" % (hull_name if not hull_name.is_empty() else craft)
+	return "the %s is too big for the %s" % [hull_name if not hull_name.is_empty() else craft, place.to_lower()]
 
 
 ## What `measure` says of a craft (a catalogue type or an asset), kept after the first time.

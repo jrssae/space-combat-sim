@@ -1,8 +1,8 @@
 class_name ShipDockNav
 extends RefCounted
-## The places of a ship's dock the player targets and holds X on: its collars (`ShipDock.nav`) and its shuttle bay
-## (`bay_nav`), each a `NavPoint` of kind `dock` that runs the dock's player action. A dock that does not take every
-## side shows them to a player it would take and to nobody else (`show_to`): hidden, a point cannot be selected.
+## The places of a ship's dock the player targets and holds X on: its collars (`ShipDock.nav`) and its bay for visitors
+## (`bay_nav`, called by the hull's `bay_name`), each a `NavPoint` of kind `dock` that runs the dock's player action. A dock that
+## does not take every side shows them to a player it would take and to nobody else (`show_to`): hidden, a point cannot be selected.
 
 
 ## Adds `dock`'s nav points as its children: `action(place)` starts the player's docking (-1: the nearest free collar, `bay`:
@@ -15,7 +15,8 @@ static func add_points(dock: ShipDock, action: Callable) -> void:
 	if ports.collar_count() > 0:
 		dock.nav = _point(dock, "DOCKING COLLARS", "Docking collars", DockWires.COLLAR, middle, action.bind(-1))
 	if ports.bay_count() > 0:
-		dock.bay_nav = _point(dock, "SHUTTLE BAY", "Shuttle bay", DockWires.key(dock.ship.spec.asset_id, ports.bay_name()), ports.bay_at,
+		var called: String = dock.options["bay_name"]
+		dock.bay_nav = _point(dock, called.to_upper(), called, DockWires.key(dock.ship.spec.asset_id, ports.bay_name()), ports.bay_at,
 				action.bind(ShipDockPorts.BAY))
 
 

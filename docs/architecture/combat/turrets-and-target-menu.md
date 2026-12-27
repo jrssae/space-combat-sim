@@ -207,7 +207,8 @@ depth pass for `wire_silhouette.gdshader`: a line only where the solid meets spa
 directions, gaps under about 1.6 % of the view's height closed, and a hole the hull closes round filled in the ground colour, so
 neither a slot nor a ring's middle shows. A known contact keeps the full wireframe.
 
-**A place to dock.** The menu offers Babylon 5's docking bay and cargo bay, a hull's docking collars and its shuttle bay, each a
+**A place to dock.** The menu offers Babylon 5's docking bay and cargo bay, a hull's docking collars and its bay for visitors (`bay_name` in
+`ship_docks.json`: a shuttle bay, the Sharlin's a docking bay), each a
 `NavPoint` whose `wire` names its drawing (`DockWires.key`: the asset and the place). Every collar shows one asset, `docking_collar`.
 A bay shows the piece of the built hull round its mouth, cut with the asset (`tools/procgen/core/dock_mesh.py`, run by `build_one` for every
 hull whose hardpoints have `bays`, `cradles`, `main_docking_bay` or `cargo_bay`; not launch tubes): a box round the mouth's middle, 1.6

@@ -163,6 +163,9 @@ func test_the_player_docks_in_the_hall_and_leaves() -> void:
 	var dock: ShipDock = cap.dock
 	var join: Vector3 = dock.ports.lane_point(VISITOR, {}, 0.0, float(dock.options["join_out_m"]))
 	assert_eq(ShipDockRules.keep_out(dock.options, join).inside(join), -1, "its lane begins clear of the hull")
+	assert_string_ends_with(dock.bay_nav.targetable.display_name, "DOCKING BAY")
+	assert_eq(dock.bay_nav.class_text, "Docking bay")
+	assert_string_ends_with(dock.no_place_text(ShipDockPorts.BAY, "skylark_transport"), "too big for the docking bay")
 	assert_eq(main.ship_docks.start_player(dock, ShipDockPorts.BAY), "")
 	await _fly(cap, 400.0, func() -> bool: return main.ship_docks.undock_offered())
 	var visit: DockVisit = main.ship_docks.player_visit()

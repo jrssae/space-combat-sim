@@ -26,6 +26,7 @@ func test_a_hulls_options_lie_over_the_defaults() -> void:
 	var other: Dictionary = ShipDockRules.options(&"no_such_hull")
 	assert_eq((other["keep_out"] as Array).size(), 0)
 	assert_eq(float(other["gap_m"]), float(liner["gap_m"]))
+	assert_eq([liner["bay_name"], ShipDockRules.options(&"minbari_sharlin")["bay_name"]], ["Shuttle bay", "Docking bay"], "a hull may name its bay")
 
 
 func test_the_way_to_a_lane_goes_round_the_hull() -> void:
