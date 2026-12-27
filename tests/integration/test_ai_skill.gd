@@ -7,7 +7,7 @@ extends TestSteps
 
 const SPEED_UP: float = 4.0
 ## The hit-count lanes: this far to port of the player and this far above and below it, m.
-const LANE_X_M: float = -2000.0
+const LANE_X_M: float = -5000.0
 const LANE_UP_M: float = 4500.0
 
 var main: Main
