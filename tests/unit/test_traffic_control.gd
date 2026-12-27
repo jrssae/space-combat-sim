@@ -150,6 +150,21 @@ func test_no_caller_hands_a_ship_to_the_gate_but_its_traffic_control() -> void:
 	assert_eq(offenders, PackedStringArray(), "only the traffic control hands ships to a gate")
 
 
+func test_a_group_whose_leader_is_lost_has_another_until_one_went_through() -> void:
+	var control := TrafficControl.new(_Counting.new(), "test")
+	add_child_autofree(control)
+	var ships: Array[Node3D] = _ships(4)
+	var ticket: TrafficTicket = control.ask_departure(ships, Callable(), {}, "group")
+	control.cancel(ships[2])
+	assert_eq(ticket.leader, ships[0], "one of the others left")
+	control.cancel(ships[0])
+	assert_eq(ticket.leader, ships[1], "the next one leads")
+	ticket.through_s = 5.0  # it went through: the opening is held from then for the rest
+	control.drop_entry(ticket.entry_of(ships[1]))
+	assert_eq(ticket.leader, ships[1])
+	assert_eq(ticket.entries.size(), 1)
+
+
 func test_a_group_asked_over_a_tick_joins_one_ticket() -> void:
 	var control := TrafficControl.new(_Counting.new(), "test")
 	add_child_autofree(control)

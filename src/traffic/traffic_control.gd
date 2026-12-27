@@ -144,7 +144,7 @@ func drop_entry(entry: Dictionary) -> void:
 	entry.erase("order")
 	if ticket == null:
 		return
-	ticket.entries.erase(entry)
+	ticket.take_out(entry)
 	if ticket.is_empty():
 		tickets.erase(ticket)
 
@@ -159,9 +159,7 @@ static func ticket_of_entry(entry: Dictionary) -> TrafficTicket:
 func split(entry: Dictionary) -> TrafficTicket:
 	var from: TrafficTicket = ticket_of_entry(entry)
 	var ticket := TrafficTicket.new(from.kind, from.label)
-	from.entries.erase(entry)
-	if from.leader == entry["body"] and not from.entries.is_empty():
-		from.leader = from.entries[0]["body"]
+	from.take_out(entry)
 	ticket.leader = entry["body"]
 	ticket.entries.append(entry)
 	entry["ticket"] = weakref(ticket)

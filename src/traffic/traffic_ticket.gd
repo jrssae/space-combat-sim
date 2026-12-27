@@ -49,6 +49,17 @@ func entry_of(ship: Node) -> Dictionary:
 	return {}
 
 
+## `entry` leaves the group. When its leader does without having gone through, the next ship leads.
+func take_out(entry: Dictionary) -> void:
+	entries.erase(entry)
+	if through_s >= 0.0 or is_instance_valid(leader) and leader != entry["body"]:
+		return
+	for other: Dictionary in entries:
+		if is_instance_valid(other["body"]):
+			leader = other["body"]
+			return
+
+
 ## Whether nothing is left to pass.
 func is_empty() -> bool:
 	return entries.is_empty() and placers.is_empty()

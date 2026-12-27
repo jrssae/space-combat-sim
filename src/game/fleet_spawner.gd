@@ -470,7 +470,7 @@ func _step_gate(group: FleetGroup) -> void:
 	group.gate_asked = true
 	gate.traffic.ask_big_arrival(func() -> void:
 		group.gate_asked = false
-		if not is_instance_valid(ship) or not is_inside_tree():
+		if not is_instance_valid(ship) or not is_inside_tree() or not groups.has(group):
 			return
 		var at: Transform3D = gate.arrival_transform()
 		var way: Vector3 = _slot(group, index).origin - at.origin
@@ -491,7 +491,7 @@ func _ask_for_wing(group: FleetGroup, gate: Jumpgate, w: int) -> void:
 	var places: PackedVector3Array = FleetData.wing_places(group.fleet["wings"][w])
 	gate.traffic.ask_arrival(func() -> void:
 		group.gate_asked = false
-		if not is_inside_tree():
+		if not is_inside_tree() or not groups.has(group):  # taken back since it asked
 			return
 		var ships: Array[Combatant] = _craft.take(group, w, func(k: int) -> Transform3D:
 			var off: Vector3 = places[k] - middle

@@ -41,3 +41,12 @@ func test_a_fleet_taken_back_before_it_came_leaves_its_fighters_to_the_next() ->
 	for group: FleetGroup in two:
 		FleetRelease.take_back(spawner, group)
 
+
+func test_a_fleet_taken_back_while_its_wing_waits_at_the_gate_sends_nobody() -> void:
+	await _start(ScenarioLoader.FREE_FLIGHT_PATH)
+	var group: FleetGroup = _add(FLEET, FleetData.JUMP, AT)
+	spawner._ask_for_wing(group, main.services.gates.gate(), 0)
+	FleetRelease.take_back(spawner, group)
+	await _fly(25.0, func() -> bool: return not group.gate_asked)
+	assert_false(group.gate_asked, "its turn came")
+	assert_eq(main.ships.alive(&"raider_fighter").size(), 0)
