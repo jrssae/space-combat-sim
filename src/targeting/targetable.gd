@@ -27,7 +27,7 @@ enum RadarMark { SHIP, CIVILIAN, NAVIGATION, STATION }
 
 ## What the pilot reads ("NAV ALPHA"); the console selects targets by it.
 @export var display_name: String = ""
-## IFF (§14.9, `Factions`). Buoys are `neutral`; ships carry their own.
+## IFF (§14.9, `Factions`). Navigation marks are `Factions.NAVIGATION`; ships carry their own.
 @export var faction: StringName = &"neutral"
 ## The faction this ship broadcasts instead of its own while it is disguised (M10-T02): `&""` for none. Everyone but its own side
 ## reads it in place of `faction`, the HUD, the radar, the target lists and the AI alike, until `reveal` takes it off.

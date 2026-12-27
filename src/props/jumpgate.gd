@@ -332,6 +332,7 @@ func _sync_targetable() -> void:
 	marker.display_name = display_name
 	marker.kind = Targetable.Kind.PROP
 	marker.role = Targetable.Role.BEACON  # a navigation target, not a civilian ship (M7-T27)
+	marker.faction = Factions.NAVIGATION
 	marker.velocity = Vector3.ZERO
 	marker.broadcast_range_m = BROADCAST_RANGE_M
 

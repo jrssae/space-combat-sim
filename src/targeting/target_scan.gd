@@ -72,7 +72,7 @@ static func nearest_hostile(tree: SceneTree, body: RigidBody3D, ship_pos: Vector
 	var best_range: float = INF
 	for node: Node in tree.get_nodes_in_group(Targetable.GROUP):
 		var targetable := node as Targetable
-		if targetable == null or targetable.role == Targetable.Role.BEACON or body.is_ancestor_of(targetable) or not targetable.is_active():
+		if targetable == null or body.is_ancestor_of(targetable) or not targetable.is_active():
 			continue
 		var faction: StringName = targetable.faction_seen_by(own_faction)
 		if not hostile.has(faction):

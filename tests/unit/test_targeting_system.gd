@@ -319,9 +319,7 @@ func test_next_cycles_hostiles_first_nearest_first_then_the_rest() -> void:
 
 func test_a_buoy_is_nobodys_enemy_not_even_a_hunters() -> void:
 	system.own_faction = &"shadows"
-	var buoy: TargetInfo = _faction_info(1, Vector3(0.0, 0.0, -500.0), &"neutral")
-	buoy.role = Targetable.Role.BEACON
-	system.update([buoy, _faction_info(2, Vector3(0.0, 0.0, -2000.0), &"neutral")], Vector3.ZERO)
+	system.update([_faction_info(1, Vector3(0.0, 0.0, -500.0), Factions.NAVIGATION), _faction_info(2, Vector3(0.0, 0.0, -2000.0), Factions.NEUTRAL)], Vector3.ZERO)
 	system.select_next(Vector3.ZERO)
 	assert_eq(system.selected_id(), 2, "the farther freighter comes first")
 

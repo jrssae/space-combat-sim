@@ -162,6 +162,7 @@ func _sync_targetable() -> void:
 	marker.velocity = velocity
 	marker.broadcast_range_m = BROADCAST_RANGE_M
 	marker.role = Targetable.Role.BEACON
+	marker.faction = Factions.NAVIGATION
 
 
 ## Loads the textured mesh and the beacon hardpoint once for every buoy. Missing files only warn.

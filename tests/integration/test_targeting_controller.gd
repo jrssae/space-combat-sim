@@ -102,7 +102,9 @@ func test_the_five_scenario_buoys_are_neutral_candidates() -> void:
 	var names: Array[String] = []
 	for info: TargetInfo in candidates:
 		names.append(info.display_name)
-		assert_eq(info.faction, &"neutral", "%s is neutral" % info.display_name)
+		assert_eq(info.faction, Factions.NAVIGATION, "%s is a navigation mark" % info.display_name)
+		for side: StringName in Factions.table().ids():
+			assert_eq(Factions.relation(side, info.faction), Factions.Relation.NEUTRAL, "%s is nobody's enemy, not %s's" % [info.display_name, side])
 		var buoy: NavBuoy = buoys[info.display_name]
 		assert_eq(info.id, buoy.targetable.get_instance_id())
 		assert_almost_eq(info.position, buoy.global_position, Vector3.ONE * RANGE_TOL_M, "%s position" % info.display_name)
@@ -180,7 +182,7 @@ func test_readout_approaching_a_static_buoy_at_ten_metres_per_second() -> void:
 	assert_almost_eq(readout.closing_mps, 10.0, SPEED_TOL_MPS, "+10 m/s closing")
 	assert_almost_eq(readout.angle_off_deg, 0.0, 1e-3, "NAV ALPHA is on the nose")
 	assert_eq(readout.display_name, "NAV ALPHA")
-	assert_eq(readout.faction, &"neutral")
+	assert_eq(readout.faction, Factions.NAVIGATION)
 
 
 func test_the_drifting_buoy_has_a_closing_speed_at_a_static_ship() -> void:
@@ -369,7 +371,7 @@ func test_buoy_scene_structure_and_groups() -> void:
 	assert_true(alpha.targetable.is_in_group(Targetable.GROUP))
 	assert_false(alpha.targetable.is_in_group(WorldFrame.SHIFTABLE_GROUP), "moves with its parent, not on its own")
 	assert_eq(alpha.targetable.display_name, "NAV ALPHA")
-	assert_eq(alpha.targetable.faction, &"neutral")
+	assert_eq(alpha.targetable.faction, Factions.NAVIGATION)
 	assert_true(alpha.body is MeshInstance3D)
 	assert_true(alpha.beacon is MeshInstance3D)
 	var nodes: Array[Node] = alpha.find_children("*", "", true, false)

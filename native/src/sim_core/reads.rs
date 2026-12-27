@@ -256,8 +256,6 @@ impl ScsSimCore {
         } else {
             crate::rows::ROLE_COMBAT
         };
-        // A navigation marker is no ship of any side: not even a people that is hostile to all it does not know shoots at it.
-        let faction = if role == crate::rows::ROLE_NAV { StringName::default() } else { faction };
         let (name_id, key_id) = self.intern_name(&name);
         Attrs {
             role,

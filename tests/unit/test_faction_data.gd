@@ -53,6 +53,8 @@ func test_the_shadows_alone_hunt_and_so_are_hostile_to_ships_of_no_side() -> voi
 	assert_eq(_rel(SHADOWS, &"neutral"), Factions.Relation.HOSTILE)
 	assert_eq(_rel(&"neutral", SHADOWS), Factions.Relation.HOSTILE)
 	assert_eq(_rel(DRAKH, &"neutral"), Factions.Relation.NEUTRAL)
+	assert_false(_table.has(Factions.NAVIGATION))
+	assert_eq(_rel(SHADOWS, Factions.NAVIGATION), Factions.Relation.NEUTRAL, "buoys, gates and bays are nobody's enemy")
 
 
 # "Close" is within reach of the ship's own weapons, for every warship of a people that hunts.

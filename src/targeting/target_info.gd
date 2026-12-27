@@ -4,7 +4,7 @@ extends RefCounted
 ## from the live `Targetable`s, so nothing holds a stale world position across a `World.rebase()`.
 ##
 ## `position` and `velocity` are `World`-local (metres, m/s): candidates are within sensor range (25 km) of the ship,
-## where float32 is still millimetre-accurate. `faction` is the IFF seam (§14.9): `&"neutral"` for every M1 buoy;
+## where float32 is still millimetre-accurate. `faction` is the IFF seam (§14.9): `Factions.NAVIGATION` for every buoy;
 ## allies and enemies arrive with M2.
 
 ## Identity of the target for as long as it exists (the `Targetable` node's instance id). Never 0: 0 means "none".

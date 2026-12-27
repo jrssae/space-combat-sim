@@ -24,7 +24,7 @@ static func make(display_name: String, interaction: TargetInteraction, broadcast
 	var marker := Targetable.new()
 	marker.name = "Targetable"
 	marker.display_name = display_name
-	marker.faction = &"neutral"
+	marker.faction = Factions.NAVIGATION
 	marker.kind = Targetable.Kind.PROP
 	marker.role = Targetable.Role.BEACON
 	marker.interaction = interaction

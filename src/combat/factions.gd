@@ -17,6 +17,8 @@ extends RefCounted
 const EARTH_ALLIANCE: StringName = &"earth_alliance"
 const RAIDERS: StringName = &"raiders"
 const NEUTRAL: StringName = &"neutral"
+## What a navigation mark (a buoy, a jumpgate, a station's bay) reads as: no faction the file lists, so nobody's enemy, whatever hunts.
+const NAVIGATION: StringName = &"navigation"
 
 enum Relation { FRIENDLY, NEUTRAL, HOSTILE }
 

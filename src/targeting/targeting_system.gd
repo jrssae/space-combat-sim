@@ -104,7 +104,7 @@ func cycle_order(ship_pos: Vector3) -> Array[TargetInfo]:
 	var hostile: Array[TargetInfo] = []
 	var others: Array[TargetInfo] = []
 	for info: TargetInfo in in_range(ship_pos):
-		if info.role != Targetable.Role.BEACON and Factions.is_hostile(own_faction, info.faction):
+		if Factions.is_hostile(own_faction, info.faction):
 			hostile.append(info)
 		else:
 			others.append(info)
