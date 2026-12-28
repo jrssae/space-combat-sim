@@ -2,13 +2,15 @@ class_name ShipNames
 extends RefCounted
 ## The names a hull class's ships are given (M10-T21), read from `data/ships/names.json`: a list per catalogue type (the Omegas'
 ## Greek names) and a prefix per faction (`EAS`, never on a civilian hull), so a scenario, mission or console spawn names a capital the same way every
-## run. A type with no list of its own may draw from a pool (M10-T109): Earth's civilians, Earth's military and one per other faction,
+## run; a ship that comes in during play takes any free one (`free_name`). A type with no list of its own may draw from a pool (M10-T109): Earth's civilians, Earth's military and one per other faction,
 ## each ship taking a free name by a seeded hash. A type in neither has no names here; its caller keeps its own label.
 
 const FILE: String = "res://data/ships/names.json"
 
 ## How many times a full pool goes round, numbered, before it gives up.
 const MAX_ROUNDS: int = 9
+## The highest number `free_number` gives while a lower one is free.
+const MOST_NUMBER: int = 99
 
 static var _cache: Dictionary = {}
 
@@ -90,9 +92,12 @@ static func is_civilian(type: StringName) -> bool:
 	return catalogue.role(type) == &"civilian" or catalogue.is_civilian_capital(type)
 
 
-## A free name for a new ship of catalogue `type` flying for `faction`, from its pool (`pick_free`); "" when it draws from none.
+## A free name for a new ship of catalogue `type` flying for `faction`, from its class list or else its pool (`pick_free`); "" when
+## it has neither.
 static func free_name(type: StringName, faction: StringName, seed_value: int, taken: Dictionary) -> String:
-	return pick_free(pool_of(type), faction if not is_civilian(type) else &"", seed_value, taken)
+	var side: StringName = faction if not is_civilian(type) else &""
+	var listed: PackedStringArray = names_for(type)
+	return pick_free(pool_of(type), side, seed_value, taken) if listed.is_empty() else _free_of(listed, _prefix(data(), side), seed_value, taken)
 
 
 ## A name from `pool` that `taken` (bare names, as `names_in_play` gives) does not hold, for a ship flying for `faction`: the
@@ -103,7 +108,16 @@ static func pick_free(pool: StringName, faction: StringName, seed_value: int, ta
 	var names: PackedStringArray = pool_names(pool, source)
 	if names.is_empty():
 		return ""
-	var prefix: String = str((source["prefixes"] as Dictionary).get(Factions.people(faction), "")) if bool(source["pools"][pool]["prefix"]) else ""
+	return _free_of(names, _prefix(source, faction) if bool(source["pools"][pool]["prefix"]) else "", seed_value, taken)
+
+
+# What stands before the name of a warship of `faction`, "" for most.
+static func _prefix(source: Dictionary, faction: StringName) -> String:
+	return str((source["prefixes"] as Dictionary).get(Factions.people(faction), ""))
+
+
+# The `seed_value`th of `names` or the next that `taken` does not hold, behind `prefix`.
+static func _free_of(names: PackedStringArray, prefix: String, seed_value: int, taken: Dictionary) -> String:
 	var count: int = names.size()
 	var start: int = posmod(seed_value, count)
 	for round_number: int in range(1, MAX_ROUNDS + 1):
@@ -114,6 +128,16 @@ static func pick_free(pool: StringName, faction: StringName, seed_value: int, ta
 			if not taken.has(chosen):
 				return chosen if prefix.is_empty() else "%s %s" % [prefix, chosen]
 	return ""
+
+
+## `kind` with a number for a ship of a people that gives no names (the Vorlons, the Shadows): the `seed_value`th from 1 to
+## `MOST_NUMBER`, or the next that `taken` does not hold.
+static func free_number(kind: String, seed_value: int, taken: Dictionary) -> String:
+	for step: int in MOST_NUMBER:
+		var chosen: String = "%s %d" % [kind, posmod(seed_value + step, MOST_NUMBER) + 1]
+		if not taken.has(chosen):
+			return chosen
+	return "%s %d" % [kind, MOST_NUMBER + taken.size()]
 
 
 ## `display_name` without its faction's prefix ("EAS Sovereign" is Sovereign), for telling whether a name is in use.
@@ -151,7 +175,7 @@ static func pick(type: StringName, faction: StringName, index: int, lists: Dicti
 	var round_number: int = i / names.size() + 1
 	if round_number > 1:
 		chosen = "%s %d" % [chosen, round_number]
-	var prefix: String = str((source["prefixes"] as Dictionary).get(Factions.people(faction), "")) if not is_civilian(type) else ""
+	var prefix: String = _prefix(source, faction) if not is_civilian(type) else ""
 	return chosen if prefix.is_empty() else "%s %s" % [prefix, chosen]
 
 

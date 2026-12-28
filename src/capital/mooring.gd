@@ -8,6 +8,7 @@ extends Node
 ##   defense grid (`ScsSimCore.set_post`), so a side is a target from the first hit it lands on the station or on a friend in reach.
 ## - **Its berths** (`berths` in the loadout) are blocks of space no shot of its own crosses while a ship lies there or comes in to dock;
 ##   an empty one is free to fire through.
+## - **On the radar** one longer than `HULL_SHOWN_M` is its hull, and as far off as its nearest skin, as Babylon 5 is (`radar_hull`).
 ## - **Its turning sections** (`CapitalRotor`) turn as a ship's do; it has no flight step, so it turns them itself.
 ##
 ## Console: the `capital` command and provider count it among the capitals.
@@ -16,11 +17,16 @@ const NODE_NAME: String = "Mooring"
 ## Every moored hull in play.
 const GROUP: StringName = &"moored_hulls"
 
+## A station longer than this shows its hull on the radar, m; a smaller one would be no more than a dot there.
+const HULL_SHOWN_M: float = 500.0
+
 var ship: CapitalShip = null
 ## Its berths as the core's rows take them (`keep_clear.rs`): 12 numbers a block.
 var berths := PackedFloat64Array()
 ## How far its longest gun reaches, m.
 var reach_m: float = 0.0
+## Its hull for the player's radar, then each turning section (`radar_places`); null for a small one.
+var radar_hull: Object = null
 
 
 ## Ties `p_ship` down when its loadout says so; null for every other hull.
@@ -44,7 +50,25 @@ static func add_to(p_ship: CapitalShip) -> Mooring:
 	p_ship.targetable.station = true
 	p_ship.add_to_group(WorldFrame.ANCHORED_GROUP)
 	p_ship.add_child(made)
+	if p_ship.outline().get_longest_axis_size() > HULL_SHOWN_M:
+		made.radar_hull = NativeLib.instantiate(StationSurfaces.RADAR_CLASS)
+		made.radar_hull.add_piece(p_ship.surfaces.packed_volumes, p_ship.surfaces.packed_hulls)
+		for rotor: CapitalRotor in p_ship.rotors:
+			made.radar_hull.add_piece(rotor.packed_volumes, rotor.packed_hulls)
 	return made
+
+
+## Where the pieces of `radar_hull` are now, World frame.
+func radar_places() -> Array[Transform3D]:
+	var out: Array[Transform3D] = [ship.global_transform]
+	for rotor: CapitalRotor in ship.rotors:
+		out.append(rotor.global_transform)
+	return out
+
+
+## The point of its hull nearest to `from` (both World): where the player's instruments count the distance to it from.
+func nearest_hull(from: Vector3) -> Vector3:
+	return radar_hull.nearest(radar_places(), from) if radar_hull != null else ship.global_position
 
 
 ## The loadout's `berths` (`at`, `out`, `up`, `half_m` along, across and up) packed for the rows.

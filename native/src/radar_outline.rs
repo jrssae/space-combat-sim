@@ -12,6 +12,10 @@ type V = [f64; 3];
 
 /// A volume shorter than this every way is under a pixel or two on the display and is left out, m; so is one inside another.
 const LEAST_M: f64 = 150.0;
+/// ... or than this share of a smaller station's length, so that it keeps its shape.
+const LEAST_SHARE: f64 = 0.1;
+/// The most blocks of one piece that are drawn, the longest ones: it is done every frame.
+const MOST_BLOCKS: usize = 300;
 /// Past the linear 5 km the display bends straight edges: there a volume is cut into parts no longer than this, m.
 const PART_M: f64 = 1000.0;
 /// ... or than this share of how far off it is.
@@ -63,13 +67,30 @@ const CORNERS: [V; 8] = [
     [1.0, 1.0, 1.0],
 ];
 
+// The longest side of the box round `all`.
+fn length(all: &[Block]) -> f64 {
+    let side = |i: usize| {
+        let ends = all.iter().flat_map(|b| CORNERS.map(|c| b.at(c)[i])).fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), x| (lo.min(x), hi.max(x)));
+        ends.1 - ends.0
+    };
+    if all.is_empty() { 0.0 } else { side(0).max(side(1)).max(side(2)) }
+}
+
 /// The blocks of `s` worth drawing.
 pub fn blocks(s: &Surface) -> Vec<Block> {
-    let all: Vec<Block> = s.volumes.iter().map(Block::of).filter(|b| 2.0 * b.half.iter().copied().fold(0.0, f64::max) >= LEAST_M).collect();
-    (0..all.len())
+    let mut all: Vec<Block> = s.volumes.iter().map(Block::of).collect();
+    let least = LEAST_M.min(LEAST_SHARE * length(&all));
+    let longest = |b: &Block| b.half.iter().copied().fold(0.0, f64::max);
+    all.retain(|b| 2.0 * longest(b) >= least);
+    let mut kept: Vec<Block> = (0..all.len())
         .filter(|&i| !(0..all.len()).any(|j| j != i && all[i].within(&all[j]) && (j < i || !all[j].within(&all[i]))))
         .map(|i| all[i].clone())
-        .collect()
+        .collect();
+    if kept.len() > MOST_BLOCKS {
+        kept.sort_by(|a, b| longest(b).total_cmp(&longest(a)));
+        kept.truncate(MOST_BLOCKS);
+    }
+    kept
 }
 
 /// The outline: convex polygons on a unit radar (y down), one after another, `counts` points each.

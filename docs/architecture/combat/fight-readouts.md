@@ -36,6 +36,9 @@ native/src/stealth.rs              who hears an enemy warship, and from how near
     away what lies within the ring of things level with the ship at the hull's distance: the gap round the center is the way left to go.
   - It is dark inside with a bright edge, under the rings and the ships (`HudRadarPainter`). Past the sensors it is the hollow mark on the rim.
     A station without surfaces keeps the rectangle by its bounding radius.
+  - The other stations longer than 500 m (`Mooring.HULL_SHOWN_M`: the Centauri station, the Jastat, the Jadul) are drawn and measured the same
+    way, their turning sections too. A smaller one keeps its rectangle. Under 1.5 km its blocks count from a tenth of its length on;
+    at most 300 of a piece are drawn, the longest.
 - **Enemy warships keep their transponders off** (`Stealth.Level.QUIET`, `stealth::reach_to`). Past the sensors one is not there. Nearer it is
   an unknown contact until 7.5 km (`TargetCategories.CAPITAL_IDENT_M`, half as far again as a fighter), then known, and known for as long as it
   stays selected. No lock is needed to fire at it.
@@ -54,5 +57,5 @@ native/src/stealth.rs              who hears an enemy warship, and from how near
   shows no ON or OFF for them. A capital's beams go on and off as before ([§22.18](../capital-ships/flown-capital.md)).
 
 **Tests.** `test_ship_life` (the rule, the words), `test_capital_subsystem_targeting` (an Omega's reactor), `test_hud_text_overlap`; Rust
-`radar_outline::tests`, `radar_kernel::tests`, `test_station_radar` (the real station from 20 km to 0.5, every distance to it); Rust `stealth::tests`,
+`radar_outline::tests`, `radar_kernel::tests`, `test_station_radar` (the real station from 20 km to 0.5, every distance to it), `test_station_radar_moored` (the others); Rust `stealth::tests`,
 `test_quiet_capitals`; `test_beam_reach`, `test_flown_weapons`, `test_hud_layout` (the diamond); `test_lance_fire`, `test_vorlon_trigger`.

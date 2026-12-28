@@ -62,12 +62,10 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
   the maintainer's final confirmation.
 - **Design calls are the maintainer's.** The controller holds T03 and T04 with the maintainer; a later question about
   weapons, balance or the ancients goes back to the maintainer.
-- **Locks, hunk-only commits, native parity and no GDScript fallback:** as `CLAUDE.md` says.
+- **Locks, commits, native parity, when a row is `done`:** as `CLAUDE.md` says.
 - **Tests.** Each task runs the Python and GUT files it touched and its new tests; every push passes the local gate
   first (`docs/agent-workflow.md`, "Before a push (local CI)"), and the full suite runs again in T48. Test first for the
   pure classes.
-- **Done:** a row turns `done` only as `CLAUDE.md`'s "Milestone documents" says (merged, pushed, Done notes, the
-  maintainer's OK), never in the implementation commit.
 
 ## Task breakdown (ordered)
 
@@ -374,6 +372,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T325](m10/T325.md) | A | Every capital breaks up cleanly while it turns | T309 | Opus | in progress |
 | [T326](m10/T326.md) | A | A mission's objectives can be targeted | T317 | Sonnet | in progress |
 | [T327](m10/T327.md) | A | The Varn ship's guns in sequence, its turrets' health | T293 | Sonnet | in progress |
+| [T328](m10/T328.md) | A | Large stations on the radar, names of arriving ships | T301 | Opus | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
