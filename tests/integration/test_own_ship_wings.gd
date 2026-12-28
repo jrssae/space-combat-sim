@@ -192,7 +192,7 @@ func test_only_hulls_with_wings_show_them() -> void:
 	var with_wings: Dictionary[StringName, int] = {&"ea_omega": 4, &"ea_nova": 2, &"ea_hyperion": 1, &"ea_warlock": 2, &"minbari_sharlin": 3, &"isa_whitestar": 1,
 			&"narn_gquan": 4, &"ea_explorer": 2, &"drazi_stormfalcon": 2, &"isa_victory": 2, &"vorlon_heavy_cruiser": 1,
 			&"shadow_battlecrab": 1, &"shadow_battlecrab_1500": 2, &"shadow_battlecrab_2000": 3, &"drakh_carrier": 1,
-			&"raider_strike_carrier": 2}
+			&"raider_strike_carrier": 2, &"varn_exile": 1}
 	for type: StringName in FreeFlightShips.types():
 		if not ShipCatalog.is_capital(type):
 			continue
@@ -200,7 +200,7 @@ func test_only_hulls_with_wings_show_them() -> void:
 		await _ticks(3)
 		var own: CapitalShip = (main.ship as FlownCapital).capital
 		var ring: Array = main.own_ship.page({}).get("entries", [])
-		assert_eq(ring.any(func(e: Dictionary) -> bool: return e["label"] == "WINGS"), with_wings.has(type), str(type))
+		assert_eq(ring.any(func(e: Dictionary) -> bool: return e["label"] in ["WINGS", WingPage.PART]), with_wings.has(type), str(type))
 		assert_eq(CapitalStatus.wing_rows(WingPage.states(own)).size(), with_wings.get(type, 0), "%s: a row a wing" % type)
 		assert_eq(_exec("shipcmd wings form").ok, false, "none out, or none at all")
 	assert_push_error_count(0)
