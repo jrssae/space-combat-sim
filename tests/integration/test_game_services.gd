@@ -24,7 +24,7 @@ const PRIORITIES: Array[String] = [
 	"SpaceEnvironment|SpaceEnvironment|0|1001", "ThrustLog|ThrustLog|0|100", "World/CapitalBeams|CapitalBeams|195|0",
 	"World/CapitalBrains|CapitalBrains|-5|0", "World/CapitalFlight|CapitalFlight|-1|0",
 	"World/CapitalWrecks|CapitalWrecks|205|0", "World/FlightBatch|FlightBatch|-1|0", "World/FrameSample||-100|0",
-	"World/FrameStep||2000001|0", "World/JumpCollapser|JumpCollapser|-20|0", "World/PlanetImpact|PlanetImpact|205|0",
+	"World/FrameStep||2000001|0", "World/JumpCollapser|JumpCollapser|-20|0", "World/MassDrivers|MassDrivers|212|0", "World/PlanetImpact|PlanetImpact|205|0",
 	"World/PlayerShip/Targeting|TargetingController|100|0", "World/RebaseSettler||1000000|0",
 	"World/Ships/@/AiPilotDriver|AiPilotDriver|-10|0", "World/Ships/@/AiPilotDriver|AiPilotDriver|-10|0",
 	"World/Ships/PlayerShip/AiPilotDriver|AiPilotDriver|-10|0", "World/Ships/PlayerShip/Targeting|TargetingController|100|0",
@@ -44,7 +44,7 @@ const MAIN_CHILDREN: String = "SpaceEnvironment,World,Combat,RenderStatus,Hud,De
 ## The World's named children in tree order.
 const WORLD_CHILDREN: String = "CameraRig,Targets,Projectiles,Ships,Effects,Fx,Debris,Audio,SimCore,PlayerShip,FlightBatch," \
 		+ "MuzzleFlashPool,CapitalWrecks,CapitalGuns,VortexTransits,Station,DrumBody,TierDirector,CapitalFlight," \
-		+ "CapitalBeams,CapitalBrains,JumpCollapser,FleetSpawner,VortexKeepOuts,VortexWalls,TrafficCenter,RebaseSettler,FrameSample,FrameStep,PlanetImpact"
+		+ "CapitalBeams,CapitalBrains,JumpCollapser,MassDrivers,FleetSpawner,VortexKeepOuts,VortexWalls,TrafficCenter,RebaseSettler,FrameSample,FrameStep,PlanetImpact"
 
 var main: Main = null
 var holder: Node = null
