@@ -349,7 +349,7 @@ src/ai/tier_director.gd             a disabled capital demoted as a hulk row; ma
   its centre, kicked and tumbling. Sister chunks never collide. Ships meet chunks in Jolt only (no hits or
   ram damage); pilots avoid them. Past `chunks_max` the oldest wreck's are freed. A death in the low-attention tier leaves no bodies.
 - **What holds together.** Before its chunks are closed a hull's faces are dealt out again (`core/chunk_groups.py`): a part that
-  stands apart from its chunk goes to the one it touches most; one as large as the rest (an engine of a pair) is a fragment of its section; the `SHELLS` break in four. In `chunks[]`, `fragments` are the bodies a section leaves besides its first
+  stands apart from its chunk goes to the one it touches most; one as large as the rest (an engine of a pair) is a fragment of its section; the `SHELLS` break up. In `chunks[]`, `fragments` are the bodies a section leaves besides its first
   (`mesh`, `offset`, `share` of its mass), `shapes` the collision shapes a body takes, by section, and `rides` the body that carries a
   section loose inside another (it has no body or blast). `CapitalWreckPart` is one such body: a section's let go
   together, guns on the nearest.

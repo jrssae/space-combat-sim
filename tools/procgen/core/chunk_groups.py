@@ -7,7 +7,7 @@ were its hub's, and drifted off with the hub. So before its chunks are closed, e
 * a chunk is cut into its **islands**, the parts of it whose faces touch. The largest stays the chunk;
 * another as large (an engine of a pair) becomes a **fragment** of its own, which leaves with the section on its own motion;
 * a smaller one goes to the chunk of its piece it touches most, whatever section that is;
-* before all that the shell of a sphere (``SHELLS``) is broken into a few uneven fragments along ragged lines, and a hull whose outer
+* before all that a shell (``SHELLS``: a sphere, a station's corners) is broken into a few fragments along ragged lines, and a hull whose outer
   hull and inner one are different sections is torn across both (``core/chunk_tears.py``).
 
 Only + - * / and sqrt on arrays, and an integer hash: the same bits on every machine.
@@ -38,6 +38,7 @@ RAGGED_M = 24.0  # and the length along the axis over which it turns
 SHELLS: Mapping[str, Mapping[str, tuple[tuple[float, float], ...]]] = {
     "ea_asimov": {"habitat": ((10.0, 3.0), (-1.0, 10.0), (-10.0, -4.0), (2.0, -10.0))},
     "ea_mining_transport": {"sphere_fore": ((3.0, 10.0), (-6.0, -10.0)), "sphere_aft": ((10.0, 1.0), (-8.0, 7.0))},
+    "centauri_station": {name: ((0.0, 1.0), (0.0, -1.0)) for name in ("upper_fore", "upper_aft", "lower_fore", "lower_aft")},
 }
 """By asset and section: the lines its shell breaks along, each a direction from the axis (starboard, up), counterclockwise."""
 RIDES: Mapping[str, Mapping[str, str]] = {"ea_mining_transport": {"pins": "sphere_aft"}, "ea_asteroid_colony": {"face": "rock_middle"}}
