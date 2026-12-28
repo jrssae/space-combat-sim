@@ -152,7 +152,7 @@ func _on_mayday(marker: Targetable, call_id: StringName, speaker: StringName) ->
 	var objective := EventObjective.new(str(lines["mayday"]), func() -> Targetable: return watch.marker(), func(how: StringName) -> StringName:
 		if watch.fate() == FreeFlightEvent.LOST:
 			return ObjectiveBook.FAILED
-		return &"" if how == FreeFlightEvent.OVER else kept(how))  # neither saved nor lost when the time is up
+		return &"" if how == FreeFlightEvent.LOST else kept(how))  # what the event was about is lost, not this ship
 	objective.step = func() -> StringName:
 		var how: StringName = watch.step()
 		return &"" if how.is_empty() else kept(how)
@@ -193,10 +193,11 @@ func _is_foe(marker: Targetable) -> bool:
 # --- how one ends -------------------------------------------------------------------------------------------------------------
 
 
-## The end of one about a ship or a station that is to come through: failed when it was lost, "" when the console dropped the event.
+## The end of one about a ship or a station that is to come through: failed when it was lost, "" when the console dropped the event
+## or its time ran out: neither saved nor lost.
 static func kept(how: StringName) -> StringName:
 	match how:
-		FreeFlightEvent.CLEARED:
+		FreeFlightEvent.CLEARED, FreeFlightEvent.OVER:
 			return &""
 		FreeFlightEvent.LOST:
 			return ObjectiveBook.FAILED

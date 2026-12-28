@@ -198,6 +198,17 @@ func test_a_mayday_with_nothing_else_going_on_is_an_event_that_ends_when_the_shi
 	assert_string_starts_with(_status(), "OBJECTIVE COMPLETE: PROTECT ")
 
 
+func test_a_mayday_in_a_lost_event_is_not_failed_while_its_ship_lives() -> void:
+	await _start()
+	var civilian: Combatant = _civilian()
+	assert_true(_run("traffic raid 3").ok)
+	_calls_out(civilian)
+	await _fly(25.0, func() -> bool: return _texts().size() == 2)
+	var said: int = _objectives().notes.size()
+	_events().end(_events().now(), FreeFlightEvent.LOST)
+	assert_eq(_objectives().notes.slice(said).map(func(note: Dictionary) -> String: return note["text"]), ["OBJECTIVE FAILED: DEFEND BABYLON 5"])
+
+
 func test_a_mayday_whose_time_runs_out_ends_without_a_word() -> void:
 	await _start()
 	var civilian: Combatant = _civilian()
