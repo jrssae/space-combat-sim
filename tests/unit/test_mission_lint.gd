@@ -174,6 +174,23 @@ func test_a_typo_of_a_read_name_stays_an_error_beside_an_unreadable_spawn() -> v
 	assert_eq(lint.notes.size(), 0, "\n".join(lint.notes))
 
 
+func test_an_objective_that_leads_to_nothing_is_noted() -> void:
+	var path: String = "user://lint_leads.json"
+	var root: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/scenarios/civilian_escort.json"))
+	root["scenario_id"] = "lint_leads"
+	root["mission"]["objectives"].append({"id": "report", "text": "Report to Control"})
+	root["mission"]["objectives"].append({"id": "watch", "text": "Watch the belt", "subject": "NAV BETA"})
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(root, "\t"))
+	file.close()
+	var lint := MissionLint.new()
+	lint.run(path)
+	DirAccess.remove_absolute(path)
+	assert_eq(lint.problems, PackedStringArray(), "a note fails nothing")
+	assert_eq(lint.notes.size(), 1, "\n".join(lint.notes))
+	assert_string_contains("\n".join(lint.notes), "objective 'report' leads to nothing")
+
+
 func test_an_anchor_on_a_place_the_system_lacks_is_caught() -> void:
 	_expect(_lint("anchor"), "%s: anchor: place 'nowhere' is not a place of local in res://data/star_systems.json" % [
 			_at("anchor.json", "nowhere")])

@@ -167,27 +167,42 @@ func objectives() -> Array[Dictionary]:
 	return api.book.snapshot() if api != null else ([] as Array[Dictionary])
 
 
-## The mission's active objectives that name an actor in play or a fixed place, in the mission's order (`ObjectiveSource`).
+## What the mission's active objectives lead to, in the mission's order (`ObjectiveSource`): a row for each thing one was
+## given to lead to that is in play, else one for the first actor in play its triggers name, else their fixed place.
 func objective_targets() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if api == null or stage == null:
 		return out
 	for objective: Dictionary in api.book.active():
 		var subject: Dictionary = api.book.subject(objective["id"])
-		var entry: Dictionary = {"text": HudLayout.objective_text(objective)}
+		var rows: Array[Dictionary] = []
+		for name: String in subject["leads"] as PackedStringArray:
+			var row: Dictionary = _actor_row(name)
+			if not row.is_empty():
+				rows.append(row)
 		for actor: String in subject["actors"] as PackedStringArray:
-			var at: Variant = stage.local_position(actor)
-			if at != null:
-				var id: int = stage.target_id(actor)
-				entry.merge({"label": actor, "target_id": id, "point": null, "position": at,
-						"near": Targetable.near_point_of(id, services.ship.global_position, at)})
+			if not rows.is_empty():
 				break
-		if not entry.has("label") and subject["point"] != null:
+			var row: Dictionary = _actor_row(actor)
+			if not row.is_empty():
+				rows.append(row)
+		if rows.is_empty() and subject["point"] != null:
 			var point: UniversePos = subject["point"]
-			entry.merge({"label": String(objective["id"]), "target_id": 0, "point": point, "position": services.world.universe_to_local(point)})
-		if entry.has("label"):
-			out.append(entry)
+			rows.append({"label": String(objective["id"]), "target_id": 0, "point": point, "position": services.world.universe_to_local(point)})
+		for row: Dictionary in rows:
+			row["text"] = HudLayout.objective_text(objective)
+			out.append(row)
 	return out
+
+
+# The row of the actor `name` in play, or {}.
+func _actor_row(name: String) -> Dictionary:
+	var at: Variant = stage.local_position(name)
+	if at == null:
+		return {}
+	var id: int = stage.target_id(name)
+	return {"label": name, "target_id": id, "point": null, "position": at,
+			"near": Targetable.near_point_of(id, services.ship.global_position, at)}
 
 
 ## The mission's part of this frame's HUD: its waypoint (unless a route already marks one) and, once

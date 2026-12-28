@@ -110,6 +110,8 @@ func build_flight_view(scenario: Dictionary) -> void:
 	var ship: Ship = services.ship
 	if not (scenario.get("mission", {}) as Dictionary).is_empty():
 		services.mission = MissionRunner.create(services, scenario)
+	elif not str(scenario.get("enemy_objective", "")).is_empty():
+		EnemyObjective.create(services, str(scenario["enemy_objective"]))
 	services.follow_ship_with_camera()
 	# The World keeps its origin within `auto_rebase_distance_m` (5 km, main.tscn) of the player (§14.1).
 	world.focus = ship

@@ -26,6 +26,7 @@ Do not read the whole codebase. The guide is the contract; this skill only order
 2. Copy the nearest template (`escort/` or `defend_point/`) to its places and rename the id: the exact file map and the
    fields to change are in `authoring.md` "Start from a template".
 3. Edit the scenario, then the script (`m` verbs from `api.md`, helpers in `MissionKit`), then the dialog.
+   Give every objective something to lead to (`authoring.md`, "Every objective leads somewhere").
 4. Write `tests/integration/test_<id>.gd` as a `MissionTestCase` (the template's test is the model).
 5. Gate: `scripts/mission_check.sh --fast <id>` while iterating, then `scripts/mission_check.sh <id>` once, ending in PASS.
 

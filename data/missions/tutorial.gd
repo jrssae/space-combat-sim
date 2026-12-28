@@ -233,6 +233,7 @@ func step_jumpgate(m: MissionApi) -> void:
 		m.fly(INSTRUCTOR, [MissionKit.at(m, Vector3.ZERO).offset_to(hold)], LEAD_MPS * 4.0, true)
 	await m.say(&"instructor_gate_target")
 	await m.until(TriggerSpec.targeted(GATE))
+	m.objective_subject(&"qualify", [GATE])  # only now: picked as an objective, the gate would be a mark and no target
 	await m.say(&"instructor_gate_cue")
 	var near: TriggerProximity = TriggerSpec.proximity("player", GATE, GATE_NEAR_M)
 	near.place_at = m.gate_point(GATE_NEAR_M - 1000.0)
@@ -245,6 +246,7 @@ func step_jumpgate(m: MissionApi) -> void:
 	if out != null:
 		await m.until(TriggerSpec.near_point("player", out, GATE_OUT_RADIUS_M))
 	m.waypoint(null)
+	m.objective_subject(&"qualify", [INSTRUCTOR])
 	await m.say(&"instructor_gate_back")
 
 
@@ -257,6 +259,7 @@ func step_raid(m: MissionApi) -> void:
 	MissionKit.spawn_wave(m, RAIDER_GATE, names, Vector3.ZERO, Vector3.RIGHT, GATE_SPREAD_M)
 	m.objective_add(&"defend")
 	m.objective_add(&"flight")
+	m.when(TriggerSpec.destroyed([INSTRUCTOR]), func() -> void: m.objective_subject(&"qualify", [STATION]))
 	m.when(TriggerSpec.fact(&"dock_offers", m.fact(&"dock_offers") + 1.0), func() -> void: m.say(&"control_dock_offer"))
 	m.when(TriggerSpec.fact(&"repairs", m.fact(&"repairs") + 1.0), func() -> void: m.say(&"control_repaired"))
 	await m.say(&"control_alarm", true)

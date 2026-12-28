@@ -39,6 +39,7 @@ key table are stale.
 | `pools` | obj | `{}` | ship type (or `random_civilian`) -> how many to build; spawns and waves draw from it, never over |
 | `loop` | obj | none | below |
 | `mission` | obj | `{}` | below |
+| `enemy_objective` | str | none | only without a `mission`: an objective with these words that leads to the nearest enemy ship, done when none is left; it ends nothing |
 | `cinematics` | obj | `{}` | below |
 | `station` | obj | `{}` | below |
 | `hud` | obj | `{}` | below |
@@ -383,7 +384,7 @@ Triggers are `TriggerSpec` objects: `kind` plus the keys of that kind (word list
 | `text` | str | `""` | HUD text |
 | `primary` | bool | true | counts toward the result |
 | `active` | bool | false | shown from the start |
-| `subject` | str | none | an actor the objective is about |
+| `subject` | str or list | none | what it leads to in the target menu, a row for each name in play: ships, buoys, the gate, `BABYLON 5` |
 | `success` | obj | none | trigger |
 | `fail` | obj | none | trigger, checked first |
 

@@ -102,6 +102,11 @@ stage finds ships through a name map `ShipPool.acquired` keeps current, never a 
 - **HUD and menus.** The runner fills `GameServices.objectives` (`ObjectiveSource`), which the HUD's list, the target menu and the pause menu read (in free flight its events do), and sets `Hud.extra_input` to its `fill_hud_input`: the hull bars of
   `show_hull`, the mission's waypoint when no route marks one, and the result line. `Main.objectives()` gives the pause menu
   the whole book.
+- **What an objective leads to.** `MissionRunner.objective_targets` gives the target menu a row for each name of the
+  objective's `subject` (`m.objective_subject` changes it) that is in play; with none, one for the first actor in play its
+  triggers name, else their fixed place. The stage knows Babylon 5 by its name for this. A scenario with no mission script may
+  have one objective of its own, `enemy_objective` (`EnemyObjective`: the dogfight's), which leads to the nearest enemy, is done
+  when none is left and ends nothing.
 - **Game.** `GameFlow.kind_for` makes a scenario with a mission block a `mission` request. `Game.end_mission` moves the flow
   to `DEBRIEF` only for a run the flow started (a test's Main keeps the result through `GameFlow.keep_result`). In a mission the
   runner cancels the player's respawn, and the console's `respawn` is refused.

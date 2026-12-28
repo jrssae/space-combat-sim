@@ -65,6 +65,7 @@ func run(path: String) -> void:
 	_check_words()
 	_check_cinematics()
 	_check_actors()
+	_check_leads()
 	_check_anchor()
 
 
@@ -254,6 +255,7 @@ func _check_cinematics() -> void:
 # Every actor an objective's trigger or subject names is one a spawn, a prop, a jumpgate, a wing or the script can produce.
 func _check_actors() -> void:
 	var names: PackedStringArray = _start_actors()
+	names.append(Station.DISPLAY_NAME)  # the stage knows the station by it
 	for wave: Dictionary in _scenario.get("waves", []):
 		for spawn: Dictionary in wave.get("spawns", []):
 			names.append(String(spawn.get("name", "")))
@@ -265,9 +267,7 @@ func _check_actors() -> void:
 		patterns.append(RegEx.create_from_string("^%s \\d+$" % MissionScriptReader.escaped(String(wing["name"]))))
 	var system := StringName(str(_scenario.get("system_id", "local")))
 	for objective: Dictionary in _block.get("objectives", []):
-		var actors := PackedStringArray()
-		if objective.get("subject") is String:
-			actors.append(objective["subject"])
+		var actors: PackedStringArray = _subjects_of(objective)
 		for key: String in ["success", "fail"]:
 			var made: Dictionary = TriggerSpec.from_dict(objective[key], system) if objective.has(key) else {}
 			if bool(made.get("ok", false)):
@@ -283,6 +283,51 @@ func _check_actors() -> void:
 			else:
 				notes.append("%s:%d: actors: note: objective '%s' names '%s', which no name the lint reads produces; %s:%d spawns a name built in a way it cannot read, so the dry run checks this one" % [
 						_path.trim_prefix("res://"), at, objective.get("id", ""), actor, _script_path.trim_prefix("res://"), _reader.unread[0]])
+
+
+# An objective should lead to something the target menu can mark: a `subject`, an actor or a place in its triggers, or a
+# script's `m.objective_subject`. One with none is only a note, as it still shows in the lists.
+func _check_leads() -> void:
+	var given := PackedStringArray()
+	for found: RegExMatch in RegEx.create_from_string("\\bobjective_subject\\(").search_all(_reader.code):
+		var args: PackedInt32Array = _reader.args(found.get_end() - 1)
+		if not args.is_empty():
+			given.append_array(_reader.literals(args[0]))
+	var system := StringName(str(_scenario.get("system_id", "local")))
+	var declared := PackedStringArray()
+	var silent: Dictionary = {}  # id -> the file and line that names it
+	for objective: Dictionary in _block.get("objectives", []):
+		var id: String = str(objective.get("id", ""))
+		declared.append(id)
+		var leads: bool = not _subjects_of(objective).is_empty()
+		for key: String in ["success", "fail"]:
+			var made: Dictionary = TriggerSpec.from_dict(objective[key], system) if objective.has(key) else {}
+			if bool(made.get("ok", false)):
+				var trigger: Trigger = made["trigger"]
+				leads = leads or trigger.place() != null or Array(trigger.actors()).any(func(a: String) -> bool: return a != "player")
+		if not leads:
+			silent[id] = "%s:%d" % [_path.trim_prefix("res://"), _line_in(_text, "\"%s\"" % id)]
+	for found: RegExMatch in RegEx.create_from_string("\\bobjective_add\\(").search_all(_reader.code):
+		var args: PackedInt32Array = _reader.args(found.get_end() - 1)
+		if args.size() < 2:
+			continue  # shows a declared one
+		for id: String in _reader.literals(args[0]):
+			if not declared.has(id):
+				silent[id] = "%s:%d" % [_script_path.trim_prefix("res://"), _reader.line_of(found.get_start())]
+	for id: String in silent:
+		if not given.has(id):
+			notes.append("%s: actors: note: objective '%s' leads to nothing, so the target menu cannot mark it: give it a \"subject\" or call m.objective_subject" % [
+					silent[id], id])
+
+
+# The names an objective's `subject` gives: one, or a list.
+static func _subjects_of(objective: Dictionary) -> PackedStringArray:
+	var raw: Variant = objective.get("subject", [])
+	var out := PackedStringArray()
+	for name: Variant in (raw as Array if raw is Array else [raw]):
+		if name is String and not (name as String).is_empty():
+			out.append(name)
+	return out
 
 
 # A typo of a name the lint reads must stay an error even when another spawn is unreadable: only a name unlike every read

@@ -80,7 +80,7 @@ must reach the debrief in success with no error and no pool run dry. Your own te
   "order": 50,
   "closing_lines": {"player destroyed": "alpha_2_leader_down"},
   "objectives": [
-    {"id": "raiders", "text": "Destroy the raiders", "primary": true},
+    {"id": "raiders", "text": "Destroy the raiders", "primary": true, "subject": ["RAIDER 1", "RAIDER 2", "RAIDER 3"]},
     {"id": "home", "text": "Bring ALPHA 2 home", "primary": false,
       "fail": {"kind": "destroyed", "names": ["ALPHA 2"], "all": false}}
   ]
@@ -94,6 +94,13 @@ done`), any primary failed is a failure (`objective failed: <id>`), and the play
 with). An objective is hidden until `active: true` or
 `m.objective_add(id)`; its `success` and `fail` triggers (`fail` checked first) run on their own once shown, or the script
 calls `m.objective_complete` / `m.objective_fail`.
+
+**Every objective leads somewhere.** The target menu lists an active objective only when it can mark something for it. Name
+that in `subject`: an actor, or a list of them for one row each (`["{civilian}", "NAV BETA"]`), among the ships, the buoys, the
+gate and `BABYLON 5`. Without a `subject` it leads to the first actor in play its triggers name, else to their fixed place.
+`m.objective_subject(id, names)` changes it while the mission runs; give it once the named thing is the one to go to. A name
+that is not in play has no row, so a ship that comes later shows once it is there. The lint notes an objective that names
+nothing.
 
 ## The script
 

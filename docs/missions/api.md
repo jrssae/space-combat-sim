@@ -47,6 +47,7 @@ verb that takes sim time. `m.needs_station = false` lets Babylon 5 fall without 
 ### Objectives and HUD
 
 - `m.objective_add(id: StringName, text: String = "", primary: bool = true) -> bool`: Shows objective `id`: a declared one, or a new one when `text` is given.
+- `m.objective_subject(id: StringName, names: PackedStringArray) -> bool`: From now on objective `id` leads to what `names` says (ships, buoys, the gate, the station), each one in play a row of the target menu; an empty list goes back to what its triggers name.
 - `m.objective_complete(id: StringName) -> bool`: Completes objective `id`.
 - `m.objective_fail(id: StringName) -> bool`: Fails objective `id`.
 - `m.waypoint(target: Variant)`: Marks an actor with the HUD's waypoint (its name), or clears it (null or "").

@@ -12,7 +12,8 @@ func test_nav_beta_is_listed_with_the_escort_objective() -> void:
 	assert_true(run("mission goto depart").ok)
 	await _ticks(2)
 	assert_eq(api().objective_state(&"escort"), ObjectiveBook.ACTIVE)
-	assert_eq((api().book.subject(&"escort")["actors"] as PackedStringArray)[0], "NAV BETA", "the escort is about NAV BETA first")
+	assert_eq(api().book.subject(&"escort")["leads"], PackedStringArray([_civilian_name(), "NAV BETA"]),
+			"the escort leads to the ship and to NAV BETA")
 	var listed: Dictionary = {}
 	for entry: Dictionary in main.services.objectives.targets():
 		listed[String(entry["label"])] = entry

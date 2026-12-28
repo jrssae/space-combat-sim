@@ -495,7 +495,7 @@
     "id": "escort",
     "text": "Escort the {civilian} to NAV BETA",
     "primary": true,
-    "subject": "NAV BETA",
+    "subject": ["{civilian}", "NAV BETA"],
     "fail": {
      "kind": "destroyed",
      "name": "{civilian}"

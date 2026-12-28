@@ -87,6 +87,9 @@ func setup(services: GameServices, p_jumps: JumpPointPool) -> void:
 	facts.setup(services)
 	if player != null:
 		_actors["player"] = player
+	var station: Station = services.far_props.station if services.far_props != null else null
+	if station != null:
+		_actors[MissionWorld.key(Station.DISPLAY_NAME)] = station  # an objective may lead to it
 	for buoy: NavBuoy in services.buoys:
 		_actors[MissionWorld.key(buoy.display_name)] = buoy
 	if gates != null:
@@ -150,7 +153,7 @@ func refresh(snapshot: MissionWorld, names: PackedStringArray) -> void:
 ## says, so its tank is refilled and its assist starts afresh as well.
 func place(actor: String, at: UniversePos) -> void:
 	var node: Node3D = _node_of(MissionWorld.key(actor))
-	if node == null:
+	if node == null or node is Station:
 		return
 	if node == world.focus:
 		world.return_home()  # the player's mission places are measured on the home rail (M7-T71)
@@ -545,6 +548,8 @@ func _node_of(k: String) -> Node3D:
 		return c.ship
 	if thing is Jumpgate:
 		return thing as Jumpgate
+	if thing is Station:
+		return null if (thing as Station).is_destroyed() else thing as Station
 	if thing is NavBuoy:
 		var buoy := thing as NavBuoy
 		return buoy if buoy.is_inside_tree() and buoy.visible and not buoy.is_destroyed() else null

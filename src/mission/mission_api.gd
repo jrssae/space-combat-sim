@@ -96,6 +96,12 @@ func objective_add(id: StringName, text: String = "", primary: bool = true) -> b
 	return true
 
 
+## From now on objective `id` leads to what `names` says (ships, buoys, the gate, the station), each one in play a row of the
+## target menu; an empty list goes back to what its triggers name.
+func objective_subject(id: StringName, names: PackedStringArray) -> bool:
+	return _goals.lead(id, names)
+
+
 ## Completes objective `id`.
 func objective_complete(id: StringName) -> bool:
 	return _finish_objective(id, true)
