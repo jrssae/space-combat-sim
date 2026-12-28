@@ -58,7 +58,7 @@ DEFAULT_SECONDS = 300.0
 
 # The station takes one runner about 20 minutes whatever the count. Eight parts held until nine new capital hulls came at once, which left
 # every part at 26 minutes; the count grows with the hulls, so that every part stays under the aim of 22.
-PARTS = 13
+PARTS = 16
 JOBS = 4  # builds at once on a runner, as scripts/gen_assets.sh
 SPEEDUP = 3.5  # what four builds at once gain on a runner's four threads
 BUDGET_MB = 12000  # PROCGEN_MEM_MB in the workflows

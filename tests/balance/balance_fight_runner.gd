@@ -54,7 +54,7 @@ func _run() -> void:
 		get_tree().quit(1)
 		return
 	if not String(opts["table"]).is_empty():
-		_table(rows as Array[Dictionary])
+		BalanceTable.write(rows as Array[Dictionary], String(opts["table"]).split(",", false), String(opts["out"]))
 		get_tree().quit()
 		return
 	Settings.set_value(&"tier_radius_m", 60000.0)  # every ship a real body
@@ -582,52 +582,3 @@ func _close() -> void:
 	main.free()
 	ContactScan.invalidate()
 	await get_tree().physics_frame
-
-
-# --- the table -------------------------------------------------------------------------------------------------------------
-
-
-# The stored results: one CSV line a fight and seed, and one printed line a fight with its verdict.
-func _table(rows: Array[Dictionary]) -> void:
-	var by_id: Dictionary = {}
-	for path: String in String(opts["table"]).split(",", false):
-		for text: String in FileAccess.get_file_as_string(path).split("\n", false):
-			var one: Dictionary = JSON.parse_string(text)
-			(by_id.get_or_add(one["id"], {}) as Dictionary)[int(one["seed"])] = one  # a later file's run of a seed stands
-	var columns: PackedStringArray = ["id", "title", "seed", "winner"]
-	for key: StringName in BalanceFights.MEASURES:
-		columns.append(key)
-	columns.append("ships")
-	var csv: FileAccess = FileAccess.open(opts["out"], FileAccess.WRITE) if not String(opts["out"]).is_empty() else null
-	if csv != null:
-		csv.store_csv_line(columns)
-	for row_of: Dictionary in rows:
-		if row_of.has("waits"):
-			print("%s | %s | waits for %s" % [row_of["id"], row_of["title"], row_of["waits"]])
-			continue
-		var seeds: Dictionary = by_id.get(row_of["id"], {})
-		var keys: Array = seeds.keys()
-		keys.sort()
-		var results: Array[Dictionary] = []
-		for key: int in keys:
-			var one: Dictionary = seeds[key]
-			results.append(one)
-			if csv != null:
-				csv.store_csv_line(columns_of(one, row_of, columns))
-		var verdict: Dictionary = BalanceFights.judge(row_of.get("bar", {}), results)
-		print("%s | %s | %s | %s" % [row_of["id"], row_of["title"], "not flown" if results.is_empty() else "no bar" if (row_of.get("bar", {}) as Dictionary).is_empty()
-				else "pass" if verdict["met"] else "MISS", "" if results.is_empty() else "; ".join(verdict["checks"])])
-
-
-static func columns_of(one: Dictionary, row_of: Dictionary, columns: PackedStringArray) -> PackedStringArray:
-	var out: PackedStringArray = []
-	for column: String in columns:
-		match column:
-			"title":
-				out.append(row_of["title"])
-			"ships":
-				out.append("; ".join((one["ships"] as Array).map(func(s: Dictionary) -> String:
-					return "%s %s %s, %d %% hull, at %s s" % [s["side"], s["type"], s["how"], roundi(100.0 * float(s["hull"])), s["out_s"]])))
-			_:
-				out.append(str(one[column]))
-	return out
