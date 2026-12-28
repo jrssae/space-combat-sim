@@ -5,7 +5,7 @@ plan and the decisions are on the task's own page, the shape in `docs/design-ref
 
 | What | Where |
 |---|---|
-| Generator | `tools/procgen/assets/varn_exile.py` (`GENERATOR_VERSION` 1, no options of its own) |
+| Generator | `tools/procgen/assets/varn_exile.py` (`GENERATOR_VERSION` 2, no options of its own) |
 | The model in the ship frame, its shells closed, its corner guns moved out | `tools/procgen/parts/varn_exile_source.py`, on `core/shell_close.py` and `core/coplanar.py` |
 | Sections, pieces, guns, drives, collision | `tools/procgen/parts/varn_exile_hull.py` |
 | Shells unfolded onto the atlas | `tools/procgen/parts/varn_exile_charts.py` |
@@ -20,9 +20,9 @@ plan and the decisions are on the task's own page, the shape in `docs/design-ref
 | | |
 |---|---|
 | Length, span, height | 950.0, 928.1, 812.9 m |
-| Triangles (capital budget 100 000) | 44 488 |
-| Far mesh | 7 492 triangles, from 7 505 m: its own shells thinned, no skin round them |
-| Atlas | 4 096 px, 1.12 m a texel, 70 % filled |
+| Triangles (capital budget 100 000) | 39 208 |
+| Far mesh | 7 408 triangles, from 7 505 m: its own shells thinned, no skin round them |
+| Atlas | 4 096 px, 1.05 m a texel, 75 % filled |
 | Textures, high and low set | 56 and 16 MB |
 | Collision shapes | 152 |
 | Collision coverage | 0.973 at 8 m, 1.0 within 36 m |
@@ -35,6 +35,9 @@ The model is 872 shells, 564 of them open where they stand in another. Each is c
 plane are set apart. The starboard half is mirrored. A chart for every flat side would leave most of the atlas to the gutters, so each shell is unfolded
 like a paper model, its sides joined along their longest edges. The four corner guns' mounts stand 40 m farther ahead than the model's and their
 barrels are 42 m longer: measured on a show image, whose barrels are about 1.8 times as long.
+
+The model's window bars are left out: the windows are light on the atlas, a row of dashes 11 by 4.2 m, one every 18 m, along both flanks of each
+long hull. The far mesh wears the same maps.
 
 ### The three ships it is made of
 
@@ -68,4 +71,5 @@ barrels are 42 m longer: measured on a show image, whose barrels are about 1.8 t
 | blisters, bridge heads | #6F6E98 |
 | struts, rails, fittings | #262A62 (seen near-black: the star's warm gloss evens out the blue) |
 | hoods, guns | #5C7980, #466064 |
-| windows, bridge slots, drives | mint #9CF2DC; the drives are dimmer than the windows |
+| windows, bridge slots | mint #74E6CE, no stronger than the picture shows without burning it out to white |
+| drives | mint #9CF2DC, dim |

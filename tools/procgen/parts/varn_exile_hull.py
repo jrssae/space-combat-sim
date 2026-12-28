@@ -126,6 +126,8 @@ def soup_of(module: str) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray
     the middle line: both its halves are drawn."""
     soups, roles, charts, uvs, count = [], [], [], [], 0
     for e, whole in _part_of(module):
+        if e["kind"] == "windows":
+            continue  # the model's wide window bars: the rows are painted
         at = whole[..., :3]
         cross = np.cross(at[:, 1] - at[:, 0], at[:, 2] - at[:, 0])
         soup = whole[0.5 * np.sqrt((cross * cross).sum(axis=1)) > LEAST_M2]

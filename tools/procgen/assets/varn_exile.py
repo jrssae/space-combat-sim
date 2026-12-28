@@ -33,7 +33,7 @@ from ..parts import varn_exile_source as source
 from ..styles.varn_exile import exile_style, lights
 
 ASSET_ID = "varn_exile"
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 SHIP_CLASS = "capital"
 LENGTH_M = hull.LENGTH_M
 ATLAS_PX = 4096

@@ -17,7 +17,7 @@ from .brakiri import _lin
 from .capital import CapitalStyle, PanelMosaic
 
 MINT_SRGB, SOOT_SRGB = 0x9CF2DC, 0x2C2937
-WINDOW_STRENGTH, SLOT_STRENGTH = 2.6, 2.6
+WINDOW_SRGB, WINDOW_STRENGTH, SLOT_STRENGTH = 0x74E6CE, 1.1, 1.1  # stronger, the picture burns the mint out to white
 BALL_STRENGTH, CAGE_STRENGTH = 2.6, 0.7  # a soft drive: the show's ship has no bright stern
 SOOT_SHARE = 0.5
 MATTE = Sheen(coat=0.4)
@@ -38,7 +38,7 @@ def painted(role: str) -> tuple[float, float, float]:
 
 
 def lights() -> Lights:
-    return Lights(_lin(MINT_SRGB), WINDOW_STRENGTH, SLOT_STRENGTH, BALL_STRENGTH, CAGE_STRENGTH, _lin(SOOT_SRGB), SOOT_SHARE)
+    return Lights(_lin(MINT_SRGB), _lin(WINDOW_SRGB), WINDOW_STRENGTH, SLOT_STRENGTH, BALL_STRENGTH, CAGE_STRENGTH, _lin(SOOT_SRGB), SOOT_SHARE)
 
 
 def exile_style() -> CapitalStyle:

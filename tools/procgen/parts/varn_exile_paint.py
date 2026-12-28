@@ -1,7 +1,7 @@
 """What the exile ship wears, on the modules of ``parts/varn_exile_hull.py``: each shell's material by what it is, and the lights and
 soot laid over the plating, in the manner of the show's ship (nothing of its stills is copied; every pattern is drawn here):
 
-* pale mint window rows across the long hulls, and the same light in the slots of the bridge heads;
+* a long row of small mint windows along each flank of the long hulls, and the same light in the slots of the bridge heads;
 * a dim mint light in the eight drive cages, strongest on the ball in the middle of each;
 * soft soot over the hulls and tanks.
 
@@ -22,15 +22,15 @@ from .centauri_primus_marks import _noise
 
 Cover = Callable[[np.ndarray, np.ndarray], np.ndarray]
 ROLE_OF = {
-    "hull": "hull", "tank": "tank", "small_tank": "small_tank", "blister": "pale", "bridge_head": "pale", "windows": "steel", "fitting": "steel",
+    "hull": "hull", "tank": "tank", "small_tank": "small_tank", "blister": "pale", "bridge_head": "pale", "fitting": "steel",
     "hood": "hood", "barrel": "barrel", "gun_housing": "barrel", "light_barrel": "barrel", "drive_cage": "nozzle_rim", "drive_rod": "nozzle",
     "drive_ball": "nozzle_throat",
 }  # fmt: skip
 NEAR_M = 0.6  # a point this near a shell's box is on it
-# A window bar's lit end: panes along the ship and decks, the frame left dark round it, and between the panes (m).
-PANES, DECKS, FRAME_M, MULLION_M = 4, 2, 1.6, 0.45
+# A window: how long and how high it is, from one to the next, and how far the row stays from the ends of the flat flank (m).
+DASH_M, DASH_PITCH_M, ROW_END_M = (11.0, 4.2), 18.0, 14.0
 SOFT_M = 0.35
-DARK_BARS = 0.06  # the share of the window bars with no light
+DARK_WINDOWS = 0.06  # the share of the windows with no light
 SLOT_DEEP_M, SLOT_HALF_M = 13.0, 4.2  # the lit slot in a bridge head's front: how deep it runs, half its height
 
 
@@ -69,29 +69,35 @@ def _hash(k: int) -> float:
     return float(_noise(np.array([[k * 7.0, 3.0, 11.0]]), 1.0, 5)[0])
 
 
-def _panes(at: np.ndarray, low: float, high: float, count: int) -> np.ndarray:
-    """How deep a place lies in one of ``count`` panes between ``low`` and ``high`` (m); below zero on the frames."""
-    size = (high - low) / count
-    along = (at - low) / size
-    nearest = np.clip(np.floor(along), 0, count - 1) + 0.5
-    return 0.5 * (size - MULLION_M) - np.abs(along - nearest) * size
+@functools.lru_cache(maxsize=8)
+def flank(module: str) -> tuple[np.ndarray, np.ndarray]:
+    """The box of the module's long hull, and where along the ship the flat of its flanks begins and ends."""
+    ((_, soup),) = [(e, soup) for e, soup in source.shells() if (e["module"], e["kind"]) == (module, "hull")]
+    at = soup[..., :3]
+    cross = np.cross(at[:, 1] - at[:, 0], at[:, 2] - at[:, 0])
+    area = np.sqrt((cross * cross).sum(axis=1))
+    flat = at[(np.abs(cross[:, 0]) > 0.99 * area) & (area > 0.5 * area.max())]
+    return _boxes(module, "hull")[0], np.array([flat[..., 2].min(), flat[..., 2].max()])
+
+
+def window_row(module: str) -> tuple[np.ndarray, float]:
+    """Where along the ship the windows of the module's row have their middles, and how high the row lies."""
+    box, ends = flank(module)
+    count = int((ends[1] - ends[0] - 2.0 * ROW_END_M - DASH_M[0]) / DASH_PITCH_M) + 1
+    return 0.5 * (ends[0] + ends[1]) + DASH_PITCH_M * (np.arange(count) - 0.5 * (count - 1)), 0.5 * float(box[0, 1] + box[1, 1])
 
 
 def window_light(module: str) -> Cover:
-    """The two lit ends of each bar across the module's long hull."""
-    bars = _boxes(module, "windows")
+    """The window row on both flanks of the module's long hull."""
+    box, _ = flank(module)
+    along, high = window_row(module)
+    lit = np.array([_hash(k + int(along[0])) >= DARK_WINDOWS for k in range(len(along))])
 
     def cover(p: np.ndarray, n: np.ndarray) -> np.ndarray:
         p, n = _starboard(p, n)
-        out = np.zeros(len(p))
-        for k, box in enumerate(bars):
-            if _hash(k + int(box[0, 1])) < DARK_BARS:
-                continue
-            on = _inside(p, box) & (np.abs(n[:, 0]) > 0.7)
-            q = p[on]
-            deep = np.minimum(_panes(q[:, 2], box[0, 2] + FRAME_M, box[1, 2] - FRAME_M, PANES), _panes(q[:, 1], box[0, 1] + FRAME_M, box[1, 1] - FRAME_M, DECKS))
-            out[on] = _soft(deep)
-        return out
+        k = np.clip(np.rint((p[:, 2] - along[0]) / DASH_PITCH_M), 0, len(along) - 1).astype(int)
+        deep = np.minimum(0.5 * DASH_M[0] - np.abs(p[:, 2] - along[k]), 0.5 * DASH_M[1] - np.abs(p[:, 1] - high))
+        return _soft(deep) * (_inside(p, box) & (np.abs(n[:, 0]) > 0.9) & lit[k])
 
     return cover
 
@@ -159,9 +165,10 @@ def soot(share: float, seed: int = 3) -> Cover:
 
 @dataclass(frozen=True)
 class Lights:
-    """The lights' color (linear) and how strong each is, and the soot's color and share."""
+    """The drives' and the windows' color (linear) and how strong each light is, and the soot's color and share."""
 
     mint: Vec3
+    window_mint: Vec3
     window: float
     slot: float
     ball: float
@@ -176,13 +183,13 @@ def markings(modules: Sequence[str], lights: Lights) -> tuple[tuple[str, Marking
     for module in modules:
         own = [(None, 0.0, soot(lights.soot_share))]
         if module.endswith("_r"):
-            own += [(lights.mint, lights.window, window_light(module)), (lights.mint, lights.ball, ball_light(module)), (lights.mint, lights.cage, cage_light(module))]
+            own += [(lights.window_mint, lights.window, window_light(module)), (lights.mint, lights.ball, ball_light(module)), (lights.mint, lights.cage, cage_light(module))]
         if module.endswith("bridge"):
-            own.append((lights.mint, lights.slot, slot_light(module)))
+            own.append((lights.window_mint, lights.slot, slot_light(module)))
         for name in (module, module[:-1] + "l") if module.endswith("_r") else (module,):
             for colour, strength, cover in own:
                 out.append((name, Marking.paint(name, lights.soot, cover, placed=True) if colour is None else Marking.glow(name, colour, strength, cover)))
     return tuple(out)
 
 
-__all__ = ["ROLE_OF", "Lights", "ball_light", "cage_light", "markings", "role", "slot_light", "soot", "window_light"]
+__all__ = ["ROLE_OF", "Lights", "ball_light", "cage_light", "flank", "markings", "role", "slot_light", "soot", "window_light", "window_row"]

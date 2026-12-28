@@ -23,7 +23,7 @@ from tools.procgen.parts import capital as cp
 from tools.procgen.parts import varn_exile_hull as hull
 from tools.procgen.parts import varn_exile_paint as paint
 from tools.procgen.parts import varn_exile_source as source
-from tools.procgen.styles.varn_exile import exile_style, painted
+from tools.procgen.styles.varn_exile import exile_style, lights, painted
 from tools.procgen.tests import crossing_checks
 from tools.procgen.tests.budget_table import read_budgets
 from tools.procgen.tests.mesh_checks import assert_far_mesh_holds
@@ -178,19 +178,28 @@ class VarnExileLayout(unittest.TestCase):
         for name in ("steel", "hull_dark", "barrel"):
             self.assertLess(float(np.sum(style.material(name).albedo)), 0.8 * float(plates.sum()), f"{name} is darker than the hull")
 
-    def test_the_window_rows_and_the_drives_are_lit_alike_on_both_sides(self) -> None:
-        bars = paint._boxes("upper_hull_r", "windows")
-        self.assertGreaterEqual(len(bars), 11)
-        lit = []
-        for box in bars:
-            z, y = np.meshgrid(np.linspace(box[0, 2], box[1, 2], 41), np.linspace(box[0, 1], box[1, 1], 21))
-            wall = np.column_stack([np.full(z.size, box[1, 0]), y.ravel(), z.ravel()])
-            out = np.tile((1.0, 0.0, 0.0), (z.size, 1))
-            cover = paint.window_light("upper_hull_r")
+    def test_the_window_rows_are_long_and_lit_alike_on_both_sides(self) -> None:
+        for module in ("upper_hull_r", "upper_gun_r"):
+            box, ends = paint.flank(module)
+            along, high = paint.window_row(module)
+            self.assertGreater(along[-1] - along[0], 0.85 * (ends[1] - ends[0]), "the row runs along the whole flank")
+            self.assertGreaterEqual(len(along), 25)
+            cover = paint.window_light(module)
+            wall = np.array([[box[1, 0], high, z] for z in (*along, *(along[:-1] + 0.5 * paint.DASH_PITCH_M))])
+            out = np.tile((1.0, 0.0, 0.0), (len(wall), 1))
             light = cover(wall, out)
             np.testing.assert_array_equal(light, cover(wall * (-1.0, 1.0, 1.0), -out))
-            lit.append(float(light.mean()))
-        self.assertGreater(np.mean(np.array(lit) > 0.3), 0.8, "most windows are lit, their panes a third of the bar or more")
+            self.assertGreater(float(light[: len(along)].mean()), 0.8, "most windows are lit")
+            self.assertEqual(float(light[len(along) :].max()), 0.0, "and dark between")
+
+    def test_the_windows_are_mint_and_not_white(self) -> None:
+        own = lights()
+        seen = np.array(own.window_mint) * own.window
+        self.assertLess(seen[0], 0.35 * seen[1], "green well over red, so the picture does not burn it out to white")
+        self.assertLess(seen[2], seen[1])
+        self.assertLess(float(seen.max()), 1.0)
+
+    def test_the_drives_are_hottest_astern(self) -> None:
         middle, radius = paint._drive("upper_gun_r")
         ends = np.array([middle + (0.0, 0.0, radius), middle - (0.0, 0.0, radius), middle + (0.0, 0.0, 6.0 * radius)])
         glow = paint.ball_light("upper_gun_r")(ends, np.tile((0.0, 0.0, 1.0), (3, 1)))
