@@ -595,3 +595,11 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q623 | The White Star's, the Shadow scout's, and the Vorlon destroyer's last fireballs (2026-12-27, T310) | The same rule as all ships (Q617): 134 m, 100 m, and 50 m |
 | Q624 | Ships in Babylon 5's docking bay (2026-12-27, T316) | The darker of two settings: readable, and clear of the red wall |
 | Q625 | Where MORE stands on the target menu's first ring (2026-12-27, T311) | "put the selection in the **upper left quadrant**, so it's consistent with the 'More' placement in the sub menus". A lone people's section stands there too |
+| Q626 | The mouse wheel (2026-12-27, T324) | "remap the mouse wheel scroll to set different **camera positions**. scroll **up ends with 1st person** mode (or **close camera for capitol ships**), scroll **down scrolls through each option ending in furthest away** chase cam" |
+| Q627 | What the tender may grapple (2026-12-27, T323) | "only the **forward or rear hulls** around the rotating sections can be grappled", never a section that turns |
+| Q628 | The hold of X near a hull (2026-12-27, T323) | "**dock if the docking bay or docking port is targeted**. if the whole ship is targeted or a specific section that is not the docking bay or docking port is targeted, then **grapple**" |
+| Q629 | The grapple's sounds (2026-12-27, T323) | "a mechanical **servo activating a claw that has a grip**. and ungrapling has the **reverse** type of sound" |
+| Q630 | Stepping through targets by the wheel (2026-12-27, T324) | "drop it" |
+| Q631 | The grapple's sound (2026-12-27, T323) | "B but **take away the bell ring** sounds at the end": the big, slow servo with short, dull knocks |
+| Q632 | The tender's speed, and the ship it goes to (2026-12-27, T323) | 3 and 15 m/s are right **as relative speeds**: it must keep pace or catch up. "once the auto pilot engages for the grappling, the **target craft should stop moving around** so much to make it easier" |
+| Q633 | The bell sound taken out of the grapple (2026-12-27, T44, T156) | "**never use that bell sound** that was removed in anything ever again". A ship leaving a jump vortex has it today, "horrible and grating"; it goes when the sound task goes on, not now |

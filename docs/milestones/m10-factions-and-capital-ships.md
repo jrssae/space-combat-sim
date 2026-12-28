@@ -374,6 +374,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T321](m10/T321.md) | A | The sample turrets on Babylon 5 go | T150 | Opus | in progress |
 | [T322](m10/T322.md) | A | Calls for help say what is true | - | Opus | in progress |
 | [T323](m10/T323.md) | A | The tender's autopilot and grapple | T265 | Opus | in progress |
+| [T324](m10/T324.md) | A | The mouse wheel moves the camera | T212 | Sonnet | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
