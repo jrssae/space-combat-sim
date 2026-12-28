@@ -55,9 +55,9 @@ native/src/pilot_kernels.rs              ScsPilotKernels: binds the core's rows 
   - *It keeps to it.* The side (`round::Side`, in the brain) shifts by at most 15 degrees twice a second to follow a hull that turns,
     and is forgotten 4 s after the way is free.
   - *No faster than it can.* A ship that could not get aside in time at its speed slows toward the hull as it goes round, with every
-    engine that helps (`Side::tight`); then it keeps its side, and the way out below steps in only for a hull that swings. The filter
-    keeps it off the hulls by the way it turns onto, not by the way it still drifts (`pilot::avoid_on_course`). Past the hull its nose
-    stays on the burn back until it is on course.
+    engine that helps (`Side::tight`; its mains only once the nose is near the way they are to push); then it keeps its side, and the
+    way out below steps in only for a hull that swings. The filter keeps it off the hulls by the way it turns onto, not by the way it
+    still drifts (`pilot::avoid_on_course`). Past the hull its nose stays on the burn back until it is on course.
   - *With a berth* (civilians that run, a wing changing sides) everybody bound for the far side goes the same way round the long axis.
   - *Not for* a docking lane, a rammer, a wing keeping clear of its carrier (`sweep.rs`), a captain (§22.25), nor a far-off ship on the
     lean think unless it attacks. The player's hands are never on it. No guns are fired while going round.

@@ -89,6 +89,8 @@ const TIE: f64 = 0.01;
 const BETTER: f64 = 0.1;
 /// A way round is tight when it takes more than this share of the time there is.
 const TIGHT: f64 = 0.7;
+/// This share of its speed toward the hull more than its way has is none that needs every engine.
+const SLACK: f64 = 0.1;
 /// Another hull's side is kept unless some other is this much better.
 const MUCH_BETTER: f64 = 0.3;
 /// How fast a ship that keeps a berth goes round a hull at most, m/s, and how much faster for each meter it is farther off.
@@ -175,9 +177,12 @@ pub fn steer(tables: &[Seen], way: &Way, now_s: f64, side: &mut Side) -> Option<
         // No faster at the hull than leaves the time to get aside of it: a freighter brakes, a fighter hardly ever.
         let wish = sub(add(way.end_moves, at_speed(course, sub(hull_moves, way.end_moves), speed)), hull_moves);
         let goes = f64::from(length(wish));
-        let aside_s = way.aside_s(turn.reach * turn.sin, f64::from(dot(sub(way.velocity, hull_moves), out)));
+        let drift = sub(way.velocity, hull_moves);
+        let aside_s = way.aside_s(turn.reach * turn.sin, f64::from(dot(drift, out)));
         let most = turn.reach * turn.cos / aside_s.max(0.1);
-        let tight = turn.sin > 0.0 && TIGHT * most < goes * turn.cos;
+        // By the speed it still closes at, also in front of a wall where the way round leads no nearer.
+        let closes = (f64::from(dot(drift, ahead)) - SLACK * goes).max(goes * turn.cos);
+        let tight = turn.sin > 0.0 && TIGHT * most < closes;
         let shifted_s = if turn.angle.0 == 0.0 && known { side.shifted_s } else { now_s };
         *side = Side { hull: whole_id, out, at_s: now_s, shifted_s, tight };
         let wish = if turn.sin > 0.0 && most < goes * turn.cos {

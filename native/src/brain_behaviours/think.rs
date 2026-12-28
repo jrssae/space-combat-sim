@@ -9,7 +9,7 @@ use crate::relations;
 use crate::rows::{Bolts, Rows};
 use crate::stealth;
 use crate::surface;
-use crate::v3::{add, clampf, col_c, cross, distance, length, neg, scale, sub, xform};
+use crate::v3::{add, clampf, col_c, cross, distance, dot, length, neg, scale, sub, xform};
 
 use super::formation::Gunner;
 use super::idle;
@@ -27,6 +27,8 @@ use super::{
 const LOOK_S: f32 = 8.0;
 /// Going round a hull its nose is on the change of velocity until that is this small, then on its way, m/s.
 const FACE_DV_MPS: f64 = 15.0;
+/// The mains of a ship in a tight turn round a hull wait until its nose is this near the way they are to push (a cosine).
+const HOLD_MAINS_COS: f64 = std::f64::consts::FRAC_1_SQRT_2;
 
 impl Brain {
     /// One think (`AiPilotDriver.step` from the perception to the command): the lists picked from the rows as the driver
@@ -625,6 +627,13 @@ impl Brain {
                     out.fire = false;
                 }
                 steered = Some(avoided.v_des);
+            }
+        }
+        // One that hardly gets round a hull keeps its mains for when its nose is on the burn: before that they push it at the hull.
+        if self.side.tight(p.now_s) && !pulls_out {
+            let dv = sub(steered.unwrap_or(self.desired_velocity), p.velocity);
+            if f64::from(-dot(col_c(&p.basis), dv)) < HOLD_MAINS_COS * f64::from(length(dv)) {
+                (out.flight.main_left, out.flight.main_right) = (0.0, 0.0);
             }
         }
         // What avoidance cannot end by itself: a hull that swings round at the ship, or one it cannot stop short of.
