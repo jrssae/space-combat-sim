@@ -186,6 +186,7 @@ WEIGHTS: dict[str, float] = {
     "integration/test_jump_collapser_recharge.gd": 53,
     "integration/test_vorlon_trigger.gd": 53,
     "integration/test_ea_hyperion.gd": 52,
+    "integration/test_gun_pods.gd": 50,
     "integration/test_mission_skip.gd": 49,
     "integration/test_ship_physics.gd": 49,
     "integration/test_clear_shot.gd": 48,
@@ -324,6 +325,7 @@ WEIGHTS: dict[str, float] = {
     "unit/test_ferry_pod.gd": 20,
     "unit/test_tier_target_term.gd": 20,
     "integration/test_turrets_spare_bystanders.gd": 20,  # from a local run
+    "integration/test_own_gun_pods.gd": 20,
     "integration/test_encounters.gd": 19,
     "integration/test_manoeuvres_jolt.gd": 19,
     "integration/test_mine_field.gd": 19,

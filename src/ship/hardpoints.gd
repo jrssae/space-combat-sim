@@ -51,7 +51,8 @@ var screens: Dictionary = {}
 var target_dome: Dictionary = {}
 ## Defensive turrets (optional; M5-T21, D61), ship frame, in file order: `name` (String), `position` (Vector3: the mount's
 ## pivot), `up` (unit Vector3: its base's up), `arc_deg` (float: the cone round `up` the barrel may point into; 200 is a
-## hemisphere and 10 degrees below the base) and `barrel_m` (float: pivot to barrel tip). Empty when the file has none.
+## hemisphere and 10 degrees below the base) and `barrel_m` (float: pivot to barrel tip). A turret with a model of its own names it
+## (`rig`, an asset id) and the break-up chunk it stands on (`chunk`). Empty when the file has none.
 var turrets: Array[Dictionary] = []
 ## Cargo pod mounts (optional; M5-T16, D59: the Brakiri Bokmai's removable pods), ship frame, in file order: `name` (String),
 ## `position` (Vector3: where the pod model's origin sits), `up` and `forward` (unit Vector3s: its frame), `slide` (Vector3: the way
@@ -335,6 +336,9 @@ func _parse_turret(value: Variant) -> String:
 		"arc_deg": arc_deg,
 		"barrel_m": barrel_m,
 	})
+	for key: String in ["rig", "chunk"]:
+		if entry.has(key):
+			turrets[-1][key] = str(entry[key])
 	return ""
 
 

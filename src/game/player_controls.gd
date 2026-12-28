@@ -137,6 +137,7 @@ func step(delta: float) -> void:
 	if not tree.paused and services.player_alive:
 		services.combatant.apply_commands(pc.flight, pc.combat)
 	if not tree.paused:
+		turret_focus.standing_id = services.own_ship.standing_target() if services.own_ship != null else 0
 		turret_focus.step(services.combatant, pc.combat.fire and services.player_alive, SimCore.for_tree(tree))
 		services.welder.pull(pc.combat.fire)
 		if pc.combat.fire_pressed and services.player_alive:

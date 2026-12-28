@@ -16,11 +16,15 @@ signal shot_fired(at: Vector3)
 ## An interceptor battery's pulse met a projectile at `point` (World frame), M7-T07 and M7-T41; `color` is the projectile's.
 signal intercepted(point: Vector3, color: Color)
 
+## `grid_kind` of a ship's own interceptor battery (the core's `grid_kernels::MOUNT_SHIP_BATTERY`): it guards the ship it stands on.
+const SHIP_BATTERY: int = 5
 ## `take_only`'s id for a mount that may shoot at nothing.
 const ONLY_NOTHING: int = -1
 
 ## The entry's name in `hardpoints.json`.
 var mount_name: String = ""
+## The cargo pod it hides in, by its break-up chunk's name (`GunPods`); "" for any other.
+var pod: String = ""
 ## The base's up in the ship's frame, and the cone round it the barrel may point into, degrees (200: a hemisphere and 10
 ## degrees below the base).
 var up: Vector3 = Vector3.UP
@@ -39,7 +43,7 @@ var faction: StringName = Factions.NEUTRAL:
 ## hang from its visuals but bind to its frame or drum body (M7-T07).
 var host: Node3D = null
 ## 0 a ship's turret (M5-T21); 1 to 4 one of the station grid's kinds: twin turrets, heavy cannons, interceptors or rapid guns
-## (`StationGrid.Kind`, the core's `grid_kernels::MOUNT_*`).
+## (`StationGrid.Kind`, the core's `grid_kernels::MOUNT_*`); `SHIP_BATTERY` a ship's interceptors.
 var grid_kind: int = 0
 ## An interceptor battery's barrels (M7-T41): the trunnion in the yaw frame and each muzzle in the pitch frame, metres, fired in
 ## turn, each recharging `barrel_recharge_s`. Empty: one barrel `barrel_m` down the axis, from the trunnion when it stands up the
@@ -453,7 +457,7 @@ func _bind() -> void:
 	if _slot >= 0 and _sim == sim:
 		return
 	_unbind()
-	var slot_now: int = sim.turrets.register(self, _body.get_instance_id(), weapon, faction) if grid_kind == 0 \
+	var slot_now: int = sim.turrets.register(self, _body.get_instance_id(), weapon, faction) if grid_kind == 0 or grid_kind == SHIP_BATTERY \
 			else sim.turrets.register_grid(self, _body.get_instance_id(), weapon, faction, grid_kind)
 	if slot_now < 0:
 		return

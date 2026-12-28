@@ -34,14 +34,19 @@ func _init(p_sim: SimCore) -> void:
 
 
 ## Mounts `mount` on body `body_id` and returns its slot (-1 when the core refused it). The ship's own hit volumes go to
-## the core with its first mount and again whenever they change, so its hull blocks its turrets' fire (Q33).
+## the core with its first mount and again whenever they change, so its hull blocks its turrets' fire (Q33). A mount with a rig stows,
+## fires from its model's barrels, or is the ship's own interceptor battery (`TurretMount.SHIP_BATTERY`).
 func register(mount: TurretMount, body_id: int, weapon: WeaponSpec, faction: StringName) -> int:
 	if sim == null or sim.core == null or weapon == null:
 		return -1
-	var slot: int = int(sim.core.add_turret(body_id, mount.position, mount.up, mount.arc_deg, mount.barrel_m, faction,
+	var battery: bool = mount.grid_kind == TurretMount.SHIP_BATTERY
+	var add: StringName = &"add_ship_battery" if battery else &"add_turret"
+	var slot: int = int(sim.core.call(add, body_id, mount.position, mount.up, mount.arc_deg, mount.barrel_m, faction,
 			gun_of(weapon), weapon.bolt_color, BoltMesh.look_for(weapon)))
 	if slot < 0:
 		return -1
+	if mount.rig != null:
+		_bind_rig(slot, mount, StationGrid.Kind.INTERCEPTOR if battery else 0)
 	_mounts[slot] = mount
 	_body_of[slot] = body_id
 	_mounts_on[body_id] = _mounts_on.get(body_id, 0) + 1

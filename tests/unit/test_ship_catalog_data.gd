@@ -180,3 +180,17 @@ func test_the_asimov_is_a_civilian_capital() -> void:
 	assert_true(ShipCatalog.data().is_civilian_capital(&"ea_mining_transport"))
 	assert_true(ShipCatalog.data().is_civilian_capital(&"ea_earthforce_one"), "the president's ship is unarmed")
 	assert_false(ShipCatalog.data().is_civilian_capital(&"ea_omega"))
+
+
+## The bait ship is built and taken for a civilian, no random pick draws it, and the lists show it as its people's warship.
+func test_an_undercover_ship_is_a_civilian_in_play_and_military_in_the_lists() -> void:
+	var data: ShipCatalogData = ShipCatalog.data()
+	assert_true(data.is_undercover(&"saturn_4_bait"))
+	assert_eq(data.role(&"saturn_4_bait"), &"civilian")
+	assert_false(data.shows_as_civilian(&"saturn_4_bait"))
+	assert_true(data.shows_as_civilian(&"saturn_4_transport"))
+	assert_true(data.shows_as_civilian(&"ea_asimov"))
+	assert_false(data.shows_as_civilian(&"ea_omega"))
+	assert_does_not_have(data.civilian_pool(), &"saturn_4_bait")
+	assert_does_not_have(data.traffic_pool({&"saturn_4_bait": 1}), &"saturn_4_bait")
+	assert_eq(ShipNames.free_name(&"saturn_4_bait", Factions.EARTH_ALLIANCE, 1, {}), "EAS Jack-in-the-Box")

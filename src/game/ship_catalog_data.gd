@@ -31,6 +31,8 @@ extends RefCounted
 ##   only in such a hull, and a wing that holds one takes no other kind. Default false.
 ## - `civilian`: a capital-scale hull (role `capital`, so it keeps its sections, far mesh and helm) that is a civilian in play: the
 ##   HUD shows it as one, the comms menu offers no capital orders, it carries no fighter wings (M10 Q122: the Asimov). Default false.
+## - `undercover`: a warship dressed as a civilian (EAS Jack-in-the-Box): its role is `civilian`, so it is built, flown and taken for one, but
+##   the lists put it among its people's military ships and it carries their prefix. Default false.
 ## - `sounds`: what each part of the hull plays (M10-T123): its engine, guns, turrets, interceptors, launches, bay doors, death
 ##   and break-up, by sound name or `none`. Its slots and checks are in `HullSounds`; every hull's test is there too.
 ## Entry order matters: every list built from the file keeps it, and seeded picks index into those lists.
@@ -39,7 +41,7 @@ const ROLES: Array[String] = ["fighter", "civilian", "capital", "station", "plat
 const DOCKING: Array[String] = ["", "tunnel", "cargo_bay"]
 const LOOK_SHEETS: Array[String] = ["", "pool", "hull"]
 const REQUIRED: Array[String] = ["id", "spec", "asset", "faction", "role"]
-const OPTIONAL: Array[String] = ["ai_profile", "capital_class", "pooled", "name", "look_sheet", "docking", "callsign", "random_pool", "traffic_only", "finalized", "also_civilian", "wing", "civilian", "sounds"]
+const OPTIONAL: Array[String] = ["ai_profile", "capital_class", "pooled", "name", "look_sheet", "docking", "callsign", "random_pool", "traffic_only", "finalized", "also_civilian", "wing", "civilian", "undercover", "sounds"]
 
 ## Why the file was refused ("" when it is good); a refused file has no entries.
 var error: String = ""
@@ -163,6 +165,16 @@ func is_civilian_capital(id: StringName) -> bool:
 	return _by_id.has(id) and bool(_by_id[id].get("civilian", false))
 
 
+## Whether `id` is a warship dressed as a civilian (`undercover`).
+func is_undercover(id: StringName) -> bool:
+	return _by_id.has(id) and bool(_by_id[id].get("undercover", false))
+
+
+## Whether the lists of ships show `id` among its people's civilians.
+func shows_as_civilian(id: StringName) -> bool:
+	return is_civilian_capital(id) or role(id) == &"civilian" and not is_undercover(id)
+
+
 ## Whether `id` flies in a Starfury wing (`wing`, Q120).
 func in_wing(id: StringName) -> bool:
 	return _by_id.has(id) and bool(_by_id[id].get("wing", false))
@@ -255,6 +267,8 @@ func _add(raw: Variant) -> String:
 		return "finalized must be true or false"
 	if e.has("also_civilian") and not (e["also_civilian"] is bool):
 		return "also_civilian must be true or false"
+	if e.has("undercover") and not (e["undercover"] is bool):
+		return "undercover must be true or false"
 	if e.has("wing") and not (e["wing"] is bool):
 		return "wing must be true or false"
 	if e.has("sounds") and not (e["sounds"] is Dictionary):

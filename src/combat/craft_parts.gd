@@ -10,8 +10,8 @@ extends RefCounted
 ##
 ## The core is told which parts work whenever that changes, so raiders pick what to shoot at (`native/src/prey.rs`).
 
-## A part's points as shares of the hull's and how near it a shot must land, m, when the data has none.
-const DEFAULTS: Dictionary = {"engine_share": 0.25, "gun_share": 0.05, "reach_m": 15.0}
+## A part's points as shares of the hull's (a pod with guns inside is `GunPods`') and how near it a shot must land, m, when the data has none.
+const DEFAULTS: Dictionary = {"engine_share": 0.25, "gun_share": 0.05, "reach_m": 15.0, "pod_share": 0.2}
 ## A part reaches no farther than this share of the way from a nozzle to the craft's middle, so a small shuttle is not all drive.
 const INBOARD_SHARE: float = 0.75
 
@@ -32,18 +32,24 @@ var _hull_share: float = 0.5
 
 ## Gives `combatant` its parts; null, and nothing changed, for a craft with no main engine to shoot at.
 static func join(combatant: Combatant) -> CraftParts:
-	var layout: ThrusterLayout = combatant.ship.get_layout()
-	var nozzles := PackedVector3Array()
-	if layout != null:
-		for i: int in layout.nozzle_count():
-			if ThrusterLayout.is_main_group(layout.nozzle_groups[i]):
-				nozzles.append(layout.nozzle_positions[i])
+	var nozzles: PackedVector3Array = main_nozzles(combatant.ship)
 	if nozzles.is_empty():
 		return null
 	var made := CraftParts.new()
 	made._nozzles = nozzles
 	made._wire(combatant)
 	return made
+
+
+## Where `ship`'s main engines' nozzles are, in its frame.
+static func main_nozzles(ship: Ship) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var layout: ThrusterLayout = ship.get_layout()
+	if layout != null:
+		for i: int in layout.nozzle_count():
+			if ThrusterLayout.is_main_group(layout.nozzle_groups[i]):
+				out.append(layout.nozzle_positions[i])
+	return out
 
 
 ## Rule `key` (`DEFAULTS` lists them), the file's `section_damage.craft` value where it has one.
@@ -78,7 +84,7 @@ func restore() -> void:
 func _wire(combatant: Combatant) -> void:
 	_ship = combatant.ship
 	_hull = combatant.damageable
-	_turrets = combatant.turrets
+	_turrets = combatant.turrets.filter(func(m: TurretMount) -> bool: return m.pod.is_empty())  # a pod's guns go with it (`GunPods`)
 	for mount: TurretMount in _turrets:
 		_guns.append(mount.position)
 	var most: float = _hull.hull.max_hp
@@ -134,6 +140,11 @@ func _part_at(point: Vector3) -> int:
 			best_m = _guns[i].distance_to(at)
 			best = i
 	return best
+
+
+## Tells the core which parts work again, after it was told something else of this craft.
+func tell() -> void:
+	_tell()
 
 
 # The ship and the core know which parts work.

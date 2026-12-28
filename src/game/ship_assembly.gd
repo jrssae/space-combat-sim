@@ -133,6 +133,7 @@ static func _wire(combatant: Combatant, projectiles_parent: Node3D, console_owne
 	_mount_turrets(combatant)
 	if combatant.civilian and not combatant.is_player:
 		combatant.parts = CraftParts.join(combatant)
+	combatant.gun_pods = GunPods.join(combatant)
 	combatant.missiles = MissileRack.build_for(ship, not combatant.is_player)
 	if combatant.civilian and combatant.turrets.is_empty() and combatant.missiles == null and ship.get_muzzle_transforms().is_empty():
 		SimCore.set_harmless(ship.get_instance_id())
@@ -185,7 +186,9 @@ static func _mount_turrets(combatant: Combatant) -> void:
 		weapon = load(DEFAULT_TURRET_WEAPON) as WeaponSpec
 	var model: Dictionary = TurretMount.model_for(ship.spec.asset_id)
 	for entry: Dictionary in entries:
-		var mount := TurretMount.create(entry, weapon, combatant.faction)
-		mount.use_model(model)
+		var mount: TurretMount = GunPods.rigged(entry, combatant.faction)
+		if mount == null:
+			mount = TurretMount.create(entry, weapon, combatant.faction)
+			mount.use_model(model)
 		ship.add_child(mount)
 		combatant.turrets.append(mount)

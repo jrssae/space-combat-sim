@@ -52,9 +52,9 @@ static func rows(counted: PackedInt64Array, order: TurretOrders.Order, has_targe
 		var warns: bool = order == TurretOrders.Order.CEASE_FIRE or (order == TurretOrders.Order.MY_TARGET and not (has_target and locked))
 		var label: String = "TURRETS" if one_weapon.is_empty() else one_weapon
 		var state: String = _turrets_state(counted, order, has_target, locked, not one_weapon.is_empty())
-		out.append(_row(label, counted[Count.WORKING], counted[Count.TURRETS], state, warns))
+		out.append(row(label, counted[Count.WORKING], counted[Count.TURRETS], state, warns))
 	if counted[Count.INTERCEPTORS] > 0:
-		out.append(_row("INTERCEPTORS", counted[Count.INTERCEPTORS_WORKING], counted[Count.INTERCEPTORS], "ON", false))
+		out.append(row("INTERCEPTORS", counted[Count.INTERCEPTORS_WORKING], counted[Count.INTERCEPTORS], "ON", false))
 	out.append_array(wing_rows(wings))
 	if mines_laid(mines) > 0:
 		out.append(_mines_row(mines))
@@ -265,7 +265,7 @@ static func collapser_row(state: Dictionary) -> Dictionary:
 	return {"label": "COLLAPSER", "share": state["level"], "bar": HudLayout.LINE_COLOR, "state": text, "state_color": color, "down": false}
 
 
-static func _row(label: String, working: int, all: int, state: String, warns: bool) -> Dictionary:
+static func row(label: String, working: int, all: int, state: String, warns: bool) -> Dictionary:
 	var share: float = float(working) / float(all)
 	var down: bool = working == 0
 	return {"label": label, "share": share, "bar": HudLayout.hull_color(share), "state": DOWN if down else state,

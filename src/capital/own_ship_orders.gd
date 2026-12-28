@@ -4,12 +4,12 @@ extends Node
 ## (`CapitalPage`), and the selected station or ally as one more entry. Main's child; the turrets' orders are `TurretOrders`'.
 ## The wings' orders go to the hangar's (`CarrierWings`), from the menu or the wing keys, the jump point's to `OwnJumpPoint`, a fading ship's to `OwnFade`, the hold's to the ship's `CapitalPoses`. An order ends with another, a change of
 ## ship or a respawn, but the mines laid stay as they are. The HUD's top left shows what
-## the ship is doing (`CapitalStatus`), and a line confirms each order.
+## the ship is doing (`CapitalStatus`), and a line confirms each order. A freighter with guns in its pods is ordered here too (`OwnGunPods`).
 ##
 ## Console: command `shipcmd`, provider `own_ship`.
 
 const PROVIDER: StringName = &"own_ship"
-const SYSTEMS: Array[StringName] = [&"turrets", &"wings", &"mines", &"jump", &"fade", &"hold", &"status"]
+const SYSTEMS: Array[StringName] = [&"turrets", &"wings", &"mines", &"jump", &"fade", &"hold", &"pods", &"status"]
 const TURRET_WORDS: Dictionary[String, TurretOrders.Order] = {"target": TurretOrders.Order.MY_TARGET,
 		"cease": TurretOrders.Order.CEASE_FIRE, "will": TurretOrders.Order.AT_WILL}
 const MINE_WORDS: Dictionary[String, bool] = {"safe": true, "live": false}
@@ -31,6 +31,8 @@ var turrets: TurretOrders = TurretOrders.new()
 var jump: OwnJumpPoint = OwnJumpPoint.new()
 ## What a ship that knows no jump points does instead.
 var fade: OwnFade = OwnFade.new()
+## The orders of a freighter with guns in its cargo pods.
+var pods: OwnGunPods = OwnGunPods.new()
 
 ## Times the rows were read from the weapons (tests).
 var status_reads: int = 0
@@ -50,6 +52,9 @@ func _ready() -> void:
 	fade.services = services
 	fade.said.connect(_report)
 	add_child(fade)
+	pods.services = services
+	pods.said.connect(_say)
+	add_child(pods)
 	_register_console()
 
 
@@ -60,12 +65,23 @@ func _exit_tree() -> void:
 func _physics_process(delta: float) -> void:
 	_notice_left_s = maxf(_notice_left_s - delta, 0.0)
 	turrets.step(target())
+	pods.step()
 
 
 ## The capital the player flies, null in any other ship.
 func flown() -> CapitalShip:
 	var seat: FlownCapital = services.ship as FlownCapital if services != null and is_instance_valid(services.ship) else null
 	return seat.capital if seat != null and is_instance_valid(seat.capital) else null
+
+
+## Whether the ship flown is one the player orders here: a capital, or a freighter with guns in its pods.
+func has_orders() -> bool:
+	return flown() != null or pods.aboard() != null
+
+
+## The body the turrets of a freighter ordered on the player's target go for, 0 for none (`TurretFocus.standing_id`).
+func standing_target() -> int:
+	return pods.standing_target(target()) if pods.order() == TurretOrders.Order.MY_TARGET else 0
 
 
 ## Whether the ship's own jump or fade has its controls.
@@ -98,6 +114,11 @@ func target() -> Dictionary:
 ## page ({} for none). A hull with nothing of its own to order opens that page itself, or gives {} with none selected.
 func page(selected: Dictionary) -> Dictionary:
 	var ship: CapitalShip = flown()
+	if ship == null:
+		var own: Array[Dictionary] = pods.entries(_target_name())
+		if not selected.is_empty():
+			own.append(CapitalPage.guest(selected))
+		return {"title": "YOUR SHIP   %s" % FreeFlightShips.display_name(services.player_type()), "entries": own}
 	var entries: Array[Dictionary] = CapitalPage.systems(ship, turrets.order_of(ship), _target_name(), MineLayers.standing(ship),
 			WingPage.states(ship), _wing_target(), jump.state(), fade.state())
 	if entries.is_empty():
@@ -107,11 +128,11 @@ func page(selected: Dictionary) -> Dictionary:
 	return {"title": "YOUR SHIP   %s" % (services.ship as FlownCapital).ship_name, "entries": entries}
 
 
-## The HUD's rows for the capital flown (`CapitalStatus.rows`), none in any other ship.
+## The HUD's rows for the capital flown (`CapitalStatus.rows`) or the freighter with guns in its pods, none in any other ship.
 func hud_rows() -> Array[Dictionary]:
 	var ship: CapitalShip = flown()
 	if ship == null:
-		return []
+		return pods.rows(pods.aboard() != null and not target().is_empty())
 	var now_s: float = SimClock.now()
 	var gun: MainGun = MainGun.of(ship)
 	var fills: bool = gun != null and gun.hold > 0.0  # over sooner than the rows are read again
@@ -174,6 +195,9 @@ func notice_text() -> String:
 
 ## Carries out an entry's payload (`CapitalPage`).
 func run_payload(payload: String) -> void:
+	if OwnGunPods.is_payload(payload):
+		pods.run_payload(payload, _target_name())
+		return
 	var order: Dictionary = CapitalPage.read(payload)
 	match str(order.get("system", "")):
 		CapitalPage.TURRETS:
@@ -301,6 +325,7 @@ func forget() -> void:
 	_status_at_s = -INF
 	jump.cancel()
 	fade.cancel()
+	pods.forget()
 	if flown() != null:
 		turrets.forget(flown())
 		MineLayers.forget_safe(flown())
@@ -376,6 +401,7 @@ func _register_console() -> void:
 		&"fade": {"get": _fade_line, "doc": "How its fade stands: here, called (how many fighters are close), getting away, fading out, away or fading in"},
 		&"hold": {"get": func() -> String: return flown().poses.describe() if flown() != null and flown().poses != null and flown().poses.opens_by_order() else "none",
 				"doc": "Its hold, for a hull that opens one: closed, opening, open or closing, and what it waits for"},
+		&"pods": {"get": pods.describe, "doc": "A freighter's cargo pods with guns inside: shut, opening, open or shutting, and how many are left"},
 		&"jumps": {"get": func() -> int: return jump.jumps, "doc": "Jumps through its own point so far"},
 	}), self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"shipcmd",
@@ -386,10 +412,10 @@ func _register_console() -> void:
 			+ "mines safe (all it laid and lays: no trigger, no fuse), mines live; "
 			+ "jump open (calls the wings and allies, then its own point ahead of the bow, for 20 to 30 s, and in; again: at once; hold X or `autopilot abort` to stay), jump go (through it after all), jump close; "
 			+ "fade out (a Shadow ship: gets away and fades, waiting for none of its fighters, then comes back), fade stay; "
-			+ "hold open (the mining transport's, once it lies still), hold close; status (the HUD's rows)",
+			+ "hold open (the mining transport's, once it lies still), hold close; pods open (a freighter's cargo pods with guns inside), pods shut; status (the HUD's rows)",
 			[ConsoleArg.enum_required(&"system", SYSTEMS), ConsoleArg.string_optional(&"order", "").with_suggestions(
 					func() -> PackedStringArray: return PackedStringArray(TURRET_WORDS.keys() + MINE_WORDS.keys() + JUMP_WORDS.keys()
-							+ FADE_WORDS.keys() + HOLD_WORDS.keys() + CarrierWing.WORDS + [LAUNCH_WORD])),
+							+ FADE_WORDS.keys() + HOLD_WORDS.keys() + OwnGunPods.WORDS.keys() + CarrierWing.WORDS + [LAUNCH_WORD])),
 					ConsoleArg.string_optional(&"wing", "all")]),
 			_cmd, self)
 
@@ -420,16 +446,27 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 		return _cmd_own(&"fade", FADE_WORDS, word, order_fade)
 	if StringName(args[&"system"]) == &"hold":
 		return _cmd_own(&"hold", HOLD_WORDS, word, func(order: int) -> bool: return order_hold(flown(), order == CapitalPage.HOLD_OPEN))
+	if StringName(args[&"system"]) == &"pods":
+		return _cmd_pods(word)
 	if StringName(args[&"system"]) == &"wings":
 		return _cmd_wings(word, String(args[&"wing"]).strip_edges().to_lower())
 	if not TURRET_WORDS.has(word):
 		return ConsoleResult.failure("shipcmd turrets <%s>" % "|".join(PackedStringArray(TURRET_WORDS.keys())))
+	if pods.order_turrets(TURRET_WORDS[word], _target_name()):
+		return ConsoleResult.line("turrets: %s" % TurretOrders.NAMES[pods.order()])
 	if flown() == null:
 		return ConsoleResult.failure("you are not flying a capital")
 	if TurretOrders.weapons_of(flown()) == 0:
 		return ConsoleResult.failure("this ship has no turrets")
 	_order_turrets(flown(), TURRET_WORDS[word])
 	return ConsoleResult.line("turrets: %s" % TurretOrders.NAMES[turrets.order_of(flown())])
+
+
+func _cmd_pods(word: String) -> ConsoleResult:
+	if not OwnGunPods.WORDS.has(word):
+		return ConsoleResult.failure("shipcmd pods <%s>" % "|".join(PackedStringArray(OwnGunPods.WORDS.keys())))
+	var done: bool = pods.order_pods(OwnGunPods.WORDS[word] == OwnGunPods.OPEN)
+	return ConsoleResult.line(notice_text().to_lower()) if done else ConsoleResult.failure(notice_text().to_lower())
 
 
 func _cmd_mines(word: String) -> ConsoleResult:

@@ -41,7 +41,7 @@ func open() -> String:
 	# A flown capital's ring is its own ship's (Q207), the selected station or ally one entry of it. In any other ship that
 	# station's or ally's page comes first; otherwise the wing orders, DOCK only while a wingman has its home dock in range (M8-T06).
 	var first: Dictionary = _selected_page()
-	if services.own_ship != null and services.own_ship.flown() != null:
+	if services.own_ship != null and services.own_ship.has_orders():
 		first = services.own_ship.page(first)
 		if first.is_empty():
 			services.own_ship.say_nothing_to_order()
@@ -93,7 +93,7 @@ func _carry_out(picked: Dictionary) -> void:
 		services.station_commands.run_payload(picked["payload"] as String)  # Control answers; any pilot may ask
 	elif CapitalOrders.is_payload(picked.get("payload")) and services.capital_orders != null:
 		services.capital_orders.run_payload(picked["payload"] as String)  # its captain answers
-	elif CapitalPage.is_payload(picked.get("payload")) and services.own_ship != null and services.player_alive:
+	elif (CapitalPage.is_payload(picked.get("payload")) or OwnGunPods.is_payload(picked.get("payload"))) and services.own_ship != null and services.player_alive:
 		services.own_ship.run_payload(picked["payload"] as String)
 	elif picked.get("payload") is int and services.player_alive:
 		services.wings.give_order(picked["payload"] as AiContext.Order)

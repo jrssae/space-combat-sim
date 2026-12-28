@@ -43,6 +43,7 @@ const SHIPS: Array[Dictionary] = [
 	{"type": &"ea_mining_transport", "name": "Mining transport"},
 	{"type": &"starfury_aurora", "name": "Starfury"},
 	{"type": &"ea_thunderbolt", "name": "Thunderbolt"},
+	{"type": &"saturn_4_bait", "name": "EAS Jack-in-the-Box"},
 	{"type": &"ea_omega", "name": "Omega"},
 	{"type": &"ea_nova", "name": "Nova"},
 	{"type": &"ea_hyperion", "name": "Hyperion"},

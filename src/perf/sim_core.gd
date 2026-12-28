@@ -334,6 +334,14 @@ static func set_craft_parts(body_id: int, engines: PackedVector3Array, guns: Pac
 		sim.core.craft_set_parts(body_id, engines, guns, reach_m)
 
 
+## Craft `body_id` shows no parts any more: raiders take it for a ship that fights, not for prey to stop.
+static func clear_craft_parts(body_id: int) -> void:
+	_craft.erase(body_id)
+	var sim: SimCore = current()
+	if sim != null and sim.core != null:
+		sim.core.craft_clear_parts(body_id)
+
+
 ## Makes ship `body_id` broadcast `transponder` as its faction to every other side (M10-T02), or its own again with `&""`: the
 ## scan, the brains and the radar then take it for that faction.
 static func set_disguise(body_id: int, transponder: StringName) -> void:

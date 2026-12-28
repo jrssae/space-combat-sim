@@ -52,6 +52,7 @@
     "raider_fighter": {"distance_m": 48.9, "fills": 0.239, "hull_m": [34.7, 3.3, 16.0]},
     "raider_strike_carrier": {"distance_m": 519.1, "fills": 0.316, "hull_m": [224.2, 221.2, 293.2]},
     "saturn_3_freighter": {"distance_m": 129.5, "fills": 0.4, "hull_m": [94.9, 35.8, 96.8]},
+    "saturn_4_bait": {"distance_m": 196.0, "fills": 0.316, "hull_m": [106.2, 25.2, 158.5]},
     "saturn_4_tanker": {"distance_m": 194.5, "fills": 0.185, "held_by": "length", "hull_m": [50.5, 31.6, 158.5]},
     "saturn_4_transport": {"distance_m": 196.0, "fills": 0.316, "hull_m": [106.2, 25.2, 158.5]},
     "saturn_8_tanker": {"distance_m": 309.7, "fills": 0.144, "held_by": "length", "hull_m": [51.3, 31.3, 258.5]},

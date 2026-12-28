@@ -94,12 +94,20 @@ static func _pod_boxes(asset_id: String, dir: String, hardpoints: Hardpoints) ->
 	return out
 
 
-## The names of `freighter`'s cargo blocks (its pods or tanks), from its hardpoints.
+## The names of `freighter`'s cargo blocks (its pods or tanks), from its hardpoints; none on a hull that hides guns in them (`GunPods`).
 static func cargo_names(freighter: Node) -> PackedStringArray:
-	var out := PackedStringArray()
 	var hardpoints: Hardpoints = (freighter as Ship).get_hardpoints() if freighter is Ship and is_instance_valid(freighter) else null
-	if hardpoints == null:
-		return out
+	return PackedStringArray() if hardpoints == null or hides_guns(hardpoints) else block_names(hardpoints)
+
+
+## Whether a hull's cargo pods hold turrets: they are no cargo then, and stay on it.
+static func hides_guns(hardpoints: Hardpoints) -> bool:
+	return hardpoints.turrets.any(func(t: Dictionary) -> bool: return is_cargo(String(t.get("chunk", ""))))
+
+
+## The names of the pods or tanks a hull is built with, cargo or not.
+static func block_names(hardpoints: Hardpoints) -> PackedStringArray:
+	var out := PackedStringArray()
 	for entry: Dictionary in hardpoints.chunks:
 		var chunk_name: String = String(entry.get("name", ""))
 		if is_cargo(chunk_name) and entry.has("mesh"):
@@ -170,6 +178,18 @@ static func show_blocks(ship: Ship, on: PackedStringArray) -> void:
 	var all: PackedStringArray = cargo_names(ship)
 	if all.is_empty():
 		return  # no cargo hull, or one whose hardpoints are not read yet: it flies by its spec
+	_show_only(ship, all, on)
+
+
+## Draws a hull whose pods hide guns with those named in `on` alone: the others are shot off.
+static func show_gun_pods(ship: Ship, on: PackedStringArray) -> void:
+	for child: Node in ship.get_children():
+		if child is FreighterCargo and not (child as FreighterCargo).restored:
+			(child as FreighterCargo).restore()
+	_show_only(ship, block_names(ship.get_hardpoints()), on)
+
+
+static func _show_only(ship: Ship, all: PackedStringArray, on: PackedStringArray) -> void:
 	CargoHull.set_aboard(ship, on)
 	for block: String in all:
 		if not on.has(block):
@@ -371,7 +391,7 @@ func restore() -> void:
 			pods.set_count(_mounted(pods, on))
 			pods.set_drawn(true)
 		else:
-			CargoHull.set_aboard(ship, cargo_names(ship))  # the hull drawn whole weighs what it does full
+			CargoHull.set_aboard(ship, block_names(ship.get_hardpoints()))  # the hull drawn whole weighs what it does full
 	restored = true
 	queue_free()
 

@@ -314,6 +314,10 @@
     {"id": "vorlon_heavy_cruiser", "finalized": true, "spec": "res://assets/ships/vorlon_heavy_cruiser.tres", "asset": "vorlon_heavy_cruiser",
       "faction": "vorlons", "role": "capital", "capital_class": "capital", "pooled": false, "name": "Vorlon heavy cruiser",
       "sounds": {"engine": {"main": "none", "rcs": "none"}, "guns": {"ancient_lance": "none"},
-        "interceptors": {}, "launch": "none", "bay_doors": "none", "death": "explosion_capital", "breakup": "none"}}
+        "interceptors": {}, "launch": "none", "bay_doors": "none", "death": "explosion_capital", "breakup": "none"}},
+    {"id": "saturn_4_bait", "finalized": true, "spec": "res://assets/ships/saturn_4_bait.tres", "asset": "saturn_4_bait",
+      "faction": "earth_alliance", "role": "civilian", "undercover": true, "ai_profile": "civilian", "name": "Jack-in-the-Box",
+      "look_sheet": "pool", "callsign": "SATURN", "random_pool": false,
+      "sounds": {"engine": {"main": "main_burst", "rcs": "rcs_burst"}, "guns": {}, "turrets": "turret_fire", "death": "explosion"}}
   ]
 }

@@ -18,6 +18,8 @@ var driver: AiPilotDriver = null
 var turrets: Array[TurretMount] = []
 ## A civilian craft's drive and turrets as parts of their own, or null for any other ship.
 var parts: CraftParts = null
+## Its cargo pods with guns inside, or null for any other ship.
+var gun_pods: GunPods = null
 ## The missiles under its wings, or null for a hull that carries none.
 var missiles: MissileRack = null
 ## A civilian ship (M5-T21): other civilians' turrets defend it too.

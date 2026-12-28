@@ -63,7 +63,7 @@ func _problems(scenario: Dictionary, catalogue: ShipCatalogData) -> Array[String
 				bad.append("%s (%s) is off the %s row" % [hull["type"], hull["x"], faction])
 			if catalogue.is_also_civilian(hull["type"]):
 				seam.append(float(hull["back"]))
-			elif catalogue.text(hull["type"], "role") == "civilian" or catalogue.is_civilian_capital(hull["type"]):
+			elif catalogue.shows_as_civilian(hull["type"]):
 				civil.append(float(hull["back"]))
 			else:
 				military.append(float(hull["back"]))

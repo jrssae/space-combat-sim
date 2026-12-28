@@ -88,8 +88,7 @@ static func pool_names(pool: StringName, lists: Dictionary = {}) -> PackedString
 
 ## Whether ships of `type` are civilian: they carry no faction's prefix, whoever they fly for (a liner is no `EAS`).
 static func is_civilian(type: StringName) -> bool:
-	var catalogue: ShipCatalogData = ShipCatalog.data()
-	return catalogue.role(type) == &"civilian" or catalogue.is_civilian_capital(type)
+	return ShipCatalog.data().shows_as_civilian(type)
 
 
 ## A free name for a new ship of catalogue `type` flying for `faction`, from its class list or else its pool (`pick_free`); "" when

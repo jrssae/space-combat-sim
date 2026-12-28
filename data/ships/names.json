@@ -21,6 +21,7 @@
     "ea_nova": ["Schwarzkopf", "Einstein", "Bohr", "Curie", "Newton", "Galileo", "Kepler", "Copernicus", "Darwin", "Faraday", "Maxwell", "Planck", "Feynman", "Hawking", "Fermi", "Rutherford", "Tesla", "Pasteur", "Heisenberg", "Sagan"],
     "ea_warlock": ["Warlock", "Merlin", "Foxfire", "Titans", "Hexfire", "Stormcrow", "Blackthorn", "Moonfall", "Nightshade", "Spellfire", "Tempest", "Shadowflame", "Starweaver", "Runeblade", "Emberstorm", "Obsidian", "Darkstar", "Witchlight", "Stormveil", "Ironwood", "Starfall", "Dragonheart", "Nightfire", "Frostfire", "Soulforge", "Stormglass", "Netherwing", "Spellstorm", "Ravenfire", "Ashen Star", "Voidstar", "Moonshadow", "Starcloak", "Emberwake", "Hexwing", "Stormwraith", "Cinderfang", "Nightglass", "Ashfall", "Thornfire", "Moonreaver", "Shadowmere", "Duskbringer", "Runekeeper", "Black Comet", "Silver Hex", "Wild Hunt", "Grimwatch", "Veilpiercer"],
     "ea_earthforce_one": ["Earthforce One"],
+    "saturn_4_bait": ["Jack-in-the-Box"],
     "ea_asimov": ["Asimov", "Callisto", "Heinlein", "Clarke", "Bradbury", "Le Guin", "Herbert", "Verne", "Wells", "Butler", "Sturgeon", "Pohl", "Niven", "Dick", "Shelley", "Bester", "Simak", "Zelazny", "Cherryh", "Vonnegut", "Lem"]
   },
   "pools": {

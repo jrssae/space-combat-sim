@@ -82,6 +82,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `varn_exile_bridge` | exiles | capital (cruiser) | 950.0 x 681.0 x 411.7 | 24000 | none | no | no |
 | `vorlon_destroyer` | vorlons | capital (cruiser) | 100.0 x 64.6 x 64.6 | 30000 | none | yes | no |
 | `vorlon_heavy_cruiser` | vorlons | capital (capital) | 1528.5 x 461.0 x 302.3 | 120000 | none | yes | no |
+| `saturn_4_bait` | earth_alliance | civilian | 158.5 x 106.2 x 25.2 | 720 | turrets `saturn_bait_flank` | no | no |
 
 ## What other code reads from each entry
 
@@ -165,3 +166,4 @@ Starfury wing (Q120); the player leads a wing only in such a hull, and a wing th
 | `varn_exile_bridge` | `res://assets/ships/varn_exile_bridge.tres` | - | no | - | - | - | Exile warship, lower port ship | - | - |
 | `vorlon_destroyer` | `res://assets/ships/vorlon_destroyer.tres` | - | no | - | - | - | Vorlon transport | - | - |
 | `vorlon_heavy_cruiser` | `res://assets/ships/vorlon_heavy_cruiser.tres` | - | no | - | - | - | Vorlon heavy cruiser | - | - |
+| `saturn_4_bait` | `res://assets/ships/saturn_4_bait.tres` | civilian | yes | no | - | pool | Jack-in-the-Box | SATURN | - |
