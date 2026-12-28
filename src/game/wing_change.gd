@@ -46,8 +46,7 @@ static func follow(services: GameServices, old: Combatant, next: Combatant, was_
 	wings.player_wing_name = picked
 	if other and left != null:  # an empty one is dropped as the player leaves it
 		_defend(services, left)
-	# Coming back to the wing just left for a hull with none, its order stands.
-	_take(services, picked, next, other or left == null)
+	_take(services, picked, next)
 
 
 # `wing` flies under its own lead now: it patrols by the station and engages at will, or holds its place with no station.
@@ -76,8 +75,8 @@ static func _defend(services: GameServices, wing: Wing) -> void:
 
 
 # The player takes the lead of the wing called `picked`: of whatever of it is in space, else of an empty one that fills when
-# the wing launches. `form_up`: it came from another wing, so this one forms on it.
-static func _take(services: GameServices, picked: String, player: Combatant, form_up: bool) -> void:
+# the wing launches. What is in space forms up on the player.
+static func _take(services: GameServices, picked: String, player: Combatant) -> void:
 	var wings: WingDirector = services.wings
 	wings.player_flies_alone = false
 	var named: Array[Wing] = []
@@ -113,7 +112,7 @@ static func _take(services: GameServices, picked: String, player: Combatant, for
 			_move(wings, ship, wing, into)
 		wings.wings.erase(wing)
 	wings.take_lead(into, player)
-	if form_up and not flying.is_empty():
+	if not flying.is_empty():
 		into.order = AiContext.Order.FORM_ON_ME
 		wings.refresh(into)
 
@@ -161,7 +160,7 @@ static func make_way(services: GameServices, entry: HullEntry, pose: Transform3D
 	var flights: Array[Wing] = wings.flights_of(own.name) if own.flight > 0 else ([own] as Array[Wing])
 	var ships: Array[Combatant] = []
 	for wing: Wing in flights:
-		ships.append_array(_ships_of(wing).filter(func(c: Combatant) -> bool: return not wing.is_away(c)))
+		ships.append_array(_ships_of(wing).filter(func(c: Combatant) -> bool: return not wing.is_away(c) and not c.ship.is_tier_parked()))  # a parked body is not where it flies
 	if entry.touched(pose, velocity, ships).is_empty():
 		return
 	var station: Station = services.launches.station() if services.launches != null else null

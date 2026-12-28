@@ -156,7 +156,7 @@ func test_a_flight_handed_over_by_a_swap_engages_at_will() -> void:
 	assert_eq(main.ship_swap.swap_to(ShipCatalog.PLAYER_TYPE), "")
 	await _ticks(2)
 	assert_eq(wing.leader, main.combatant, "the Starfury retakes the flight")
-	assert_eq(wing.order, AiContext.Order.ENGAGE_AT_WILL, "with the order it has by then")
+	assert_eq(wing.order, AiContext.Order.FORM_ON_ME, "and it forms up on the player again")
 
 
 func test_a_flight_lost_while_in_the_shuttle_leaves_an_empty_alpha_that_fills() -> void:

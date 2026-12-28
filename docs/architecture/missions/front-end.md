@@ -137,7 +137,7 @@ setting whose schema entry has an `arg` can be set so, `SettingsSchema.from_args
   Choosing the ship already flying repaints it in place.
 - **Another wing in flight (M10-T315, `WingChange`).** A livery of another wing takes the player to that wing. The one left keeps
   its name, paint and callsigns: its first wingman leads it, engaging at will on a patrol ring round the docking bay's mouth
-  (`Wing.patrol`, which whoever leads it flies), or holding where it is with no station. The one picked forms on the player if it
+  (`Wing.patrol`, which whoever leads it flies), or holding where it is with no station. The one picked (also the one left for a hull with no wing) forms on the player if it
   is in space, its flights made one wing, a ship numbered 1 taking a free number; else the player leads it alone until it
   launches. A new hull never appears on a ship (`HullEntry`: its hit volumes, a margin and the ships' next second): a wing of
   the player's it would touch goes back to its Cobra arm, unharmed and ready to launch (with no such arm it moves clear), and

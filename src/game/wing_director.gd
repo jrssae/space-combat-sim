@@ -223,7 +223,7 @@ func _lead(wing: Wing, ship: Combatant) -> void:
 		WingFit.patrol(wing, pilot)
 	wing.leader = ship
 	WingFit.paint(wing, ship, 1 if wing.flight == 0 else WingFit.wing_number(wing, ship.display_name, wing.first_number), pool)
-	if old != null and old != ship and not old.is_player and old.damageable != null and old.damageable.is_active():
+	if old != null and old != ship and not old.is_player and _in_play(old):
 		WingFit.end_patrol(_pilot_of(old))
 		add_member(wing, old)
 
@@ -351,7 +351,7 @@ func hull_refusal(wing: Wing, ship: Combatant) -> String:
 ## would drop it).
 func add_member(wing: Wing, member: Combatant, slot: int = -1) -> int:
 	var pilot: AiPilot = _pilot_of(member)
-	if wing == null or pilot == null or member.damageable == null or not member.damageable.is_active():
+	if wing == null or pilot == null or not _in_play(member):
 		return -1
 	if not hull_refusal(wing, member).is_empty():
 		return -1

@@ -319,3 +319,38 @@ func test_a_left_wing_with_nobody_alive_is_not_sent_anywhere() -> void:
 			main.ships.release(ship)
 	await _swap(STARFURY, "beta")
 	assert_eq(main.wings.player_wing().name, "BETA")
+
+
+# The player leads `names` of `wing_name`, which form on it and take its orders.
+func _assert_mine(wing_name: String, names: PackedStringArray) -> void:
+	var wing: Wing = main.wings.player_wing()
+	assert_eq([wing.name, wing.leader, wing.callsign(0)], [wing_name, main.combatant, "%s 1" % wing_name])
+	assert_eq(_names(wing.members()), names, "their callsigns")
+	assert_eq(wing.order, AiContext.Order.FORM_ON_ME, "forming up")
+	assert_eq(main.wings.roster().size(), names.size(), "on the roster")
+	assert_eq(main.wings.hud_roster().size(), names.size(), "and on the HUD's")
+	for member: Combatant in wing.members():
+		assert_eq((member.driver.brain as AiPilot).context.leader_id, main.combatant.targetable.get_instance_id(), member.display_name)
+	assert_true(main.wings.give_order(AiContext.Order.ENGAGE_AT_WILL)["ok"], "the wing takes orders")
+	var said: Dictionary = main.wings.give_order(AiContext.Order.FORM_ON_ME)
+	assert_true(String(said["line"]).begins_with(wing_name), String(said["line"]))
+
+
+func test_wingmen_left_for_a_white_star_come_back_in_a_starfury_and_a_thunderbolt() -> void:
+	await _main()
+	main.wings.replenish()
+	var wing: Wing = main.wings.player_wing()
+	var spare: Combatant = wing.members()[2]
+	main.wings.leave(wing, spare)
+	main.ships.release(spare)
+	for member: Combatant in wing.members():
+		member.ship.global_position += main.ship.global_basis.x * 4000.0  # clear of the White Star
+	var names := PackedStringArray(["ALPHA 2", "ALPHA 3"])
+	await _swap(&"isa_whitestar")
+	assert_null(main.wings.player_wing())
+	var left: Wing = main.wings.wing_named("ALPHA")
+	left.leader.ship.park_for_tier()  # far off, its lead is flown by the low-attention tier
+	await _swap(STARFURY)
+	_assert_mine("ALPHA", names)
+	await _swap(THUNDERBOLT)
+	_assert_mine("ALPHA", names)
