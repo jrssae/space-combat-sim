@@ -153,6 +153,8 @@ var capital_marks: Array[Dictionary] = []
 var capital_marks_enabled: bool = false
 ## The hull bars under the damaged ships around, for a tender's pilot (`RepairMarks`).
 var repair_marks: Array[RepairMarks.Mark] = []
+## The ship at hand right below the crosshair, its `name` over its bar, while the usual ones are out of sight; null otherwise.
+var at_hand: RepairMarks.Mark = null
 
 ## The mission's objectives list (M5-T05), top right, right-aligned: the caption's baseline, then one line per active objective
 ## (`{text: String, pos: Vector2, primary: bool}`).

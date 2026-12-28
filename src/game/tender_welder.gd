@@ -3,6 +3,7 @@ extends Node
 ## The construction tender's welder, for the ship the player flies: while fire is held it mends the nearest hull within reach of its tool
 ## (`WeldWork`), with an arc there to see and hear (`WeldArc`). Five times a second it looks for the damaged ships around, for the HUD's
 ## bars (`RepairMarks`), a station's too, and has the nearest one that the computer flies wait for it. In any other hull it does nothing.
+## `grapple` flies the tender to the hull at hand and holds it there.
 ##
 ## Console: provider `welder`.
 
@@ -35,6 +36,8 @@ var mended: float = 0.0
 ## Whether it is burning, and whether it mends something.
 var burning: bool = false
 var mending: bool = false
+## The way to the hull and the hold on it.
+var grapple: TenderGrapple = TenderGrapple.new()
 
 var _pulled: bool = false
 var _tool: Variant = null
@@ -50,15 +53,20 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	grapple.services = services
+	grapple.welder = self
 	DebugConsole.registry.register_provider(&"welder", ConsoleVars.new({
 		&"state": {"get": state_text, "doc": "What the tender's welder does now: none (another hull), off, burning, mending"},
 		&"mended": {"get": func() -> float: return mended, "doc": "Hull points it brought back so far"},
+		&"grapple": {"get": grapple.state_text, "doc": "Its autopilot to a hull: none, approach, or grappled (it moves with the ship)"},
+		&"holds": {"get": func() -> String: return String(grapple.body.name) if is_instance_valid(grapple.body) else "", "doc": "The ship it flies to or holds"},
 		&"hurt": {"get": func() -> int: return needs.size(), "doc": "Damaged ships the HUD marks for it"},
 		&"waits": {"get": func() -> String: return String(_wait.ship.name) if _wait.ship != null else "", "doc": "The ship that lies still for it"},
 	}), self)
 
 
 func _exit_tree() -> void:
+	grapple.end()
 	_wait.release()
 	DebugConsole.registry.unregister_owner(self)
 
@@ -83,15 +91,19 @@ func _physics_process(delta: float) -> void:
 	if _tool == null:
 		_stand_down()
 		return
+	grapple.step(delta)
 	var tool_at: Vector3 = ship.global_transform * (_tool as Vector3)
 	_look_in_s -= delta
-	if _look_in_s <= 0.0:
+	var looks: bool = _look_in_s <= 0.0
+	if looks:
 		_look_in_s = LOOK_S
 		_look(ship)
 	work = _nearest(tool_at)
+	if looks:
+		grapple.look()
 	_wait.step(_patient(), _enemies, services)
 	burning = _pulled
-	var parts: CraftParts = _parts_of(work.ship) if work != null else null
+	var parts: CraftParts = parts_of(work.ship) if work != null else null
 	mending = burning and in_reach() and work.is_open(parts)
 	if mending:
 		mended += work.mend(delta, parts, SimCore.for_tree(get_tree()))
@@ -121,9 +133,13 @@ func readout() -> Dictionary:
 
 ## What the pilot can do with it now, "" for nothing worth a line.
 func prompt() -> String:
+	if not grapple.notice.is_empty():
+		return grapple.notice
+	if grapple.state == TenderGrapple.State.APPROACH:
+		return ""
 	if work == null or work.distance_m > LINE_M or mending:
 		return ""
-	var parts: CraftParts = _parts_of(work.ship)
+	var parts: CraftParts = parts_of(work.ship)
 	if not WeldWork.can_be_mended(work.ship, parts):
 		return "NOTHING TO WELD ON %s" % ("THE STATION" if work.ship is Station else "THIS SHIP") if in_reach() else ""
 	if work.is_turning():
@@ -133,9 +149,31 @@ func prompt() -> String:
 	return "HOLD %s: WELD" % BindingNames.of_action(InputAdapter.FIRE) if work.is_open(parts) else "NOTHING TO WELD HERE, GO TO A MARKED SECTION"
 
 
+## The ship at hand whose name and hull stand below the crosshair when it is too near for its own bar: `{id, name, share, healable, word,
+## open}`, or {} for none: a damaged one within the welder's line, or the one the grapple goes to or holds.
+func at_hand() -> Dictionary:
+	var body: Node3D = grapple.body if grapple.has_ship() else work.ship if work != null and work.distance_m <= LINE_M else null
+	if not is_instance_valid(body):
+		return {}
+	var open: bool = grapple.has_ship()
+	for need: Need in needs:
+		open = open or need.body == body and need.open
+	var marker: Targetable = (body as Station).targetable if body is Station else Targetable.of(body)
+	var life: ShipLife = ShipLife.of(body)
+	if not open or marker == null or life == null:
+		return {}
+	return {"id": marker.get_instance_id(), "name": marker.display_name, "share": life.share, "healable": life.healable,
+			"word": ShipLife.word_of(life.part), "open": true}
+
+
+## The ship that lies still for the tender, or null.
+func waiting_ship() -> Node3D:
+	return _wait.ship
+
+
 # The damaged ship the tool is nearest to that can be helped, and how far its hull is: `[body, m]`, or [] for none.
 func _patient() -> Array:
-	if work != null and work.ship is not Station and WeldWork.can_be_mended(work.ship, _parts_of(work.ship)):
+	if work != null and work.ship is not Station and WeldWork.can_be_mended(work.ship, parts_of(work.ship)):
 		return [work.ship, work.distance_m]
 	return []
 
@@ -176,7 +214,7 @@ func _look(ship: Ship) -> void:
 		need.marker_id = marker.get_instance_id()
 		need.box = (body as CapitalShip).outline() if body is CapitalShip else hull.ram_bounds
 		need.life = life
-		need.open = not hostile and WeldWork.can_be_mended(body, _parts_of(body))
+		need.open = not hostile and WeldWork.can_be_mended(body, parts_of(body))
 		if need.open and body is CapitalShip and range_m - hull.bounding_radius < SECTIONS_M:
 			need.sections = _open_sections(body as CapitalShip)
 		needs.append(need)
@@ -249,7 +287,8 @@ func _nearest(tool_at: Vector3) -> WeldWork:
 	return best
 
 
-func _parts_of(body: Node3D) -> CraftParts:
+## The small craft `body`'s parts, null for any other.
+func parts_of(body: Node3D) -> CraftParts:
 	var c: Combatant = services.ships.combatant_of(body) if body is Ship else null
 	return c.parts if c != null else null
 
@@ -259,6 +298,7 @@ static func _place(section: String) -> String:
 
 
 func _stand_down() -> void:
+	grapple.end()
 	needs = []
 	work = null
 	burning = false

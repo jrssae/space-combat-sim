@@ -7,6 +7,8 @@ data/ships/welder.json                 every number: which hulls carry one and w
 src/combat/weld_work.gd                WeldWork: the place nearest the tool, whether it can be mended, the points it gets back
 src/combat/weld_arc.gd                 WeldArc: what is seen and heard of it: arc, glare, light, spatter, sound
 src/game/tender_welder.gd              TenderWelder: runs it for the player's ship, finds the damaged ships; provider `welder`
+src/game/tender_grapple.gd             TenderGrapple: the autopilot to a hull and the hold on it
+src/combat/hull_way.gd                 HullWay: the way there, round the hull
 src/world/station_mend.gd              StationMend: which parts of Babylon 5 it can mend, and mending them
 src/game/patient_hold.gd               PatientHold: a damaged ship the computer flies lies still for it
 src/hud/repair_marks.gd                RepairMarks: the hull bars under damaged ships
@@ -43,6 +45,19 @@ native/src/damage_store/mending.rs     mending a hull or a section from outside
 - **Coming close is safe.** The tender's `ram_safe_dv_mps` is 4: touching a hull at under 4 m/s costs neither anything, and the brake stops it within reach from
   3 m/s.
 
-**Tests.** Rust `damage_store::tests::mending`; `test_weld_work`, `test_repair_marks`, `test_tender_welder` (in the world: pace, reach, an enemy, a
+- **The autopilot and the grapple** (`TenderGrapple`). Within 100 m of a hull with work on it a hold of X (`AutopilotAbort`, 1 s) reads
+  `AUTOPILOT TO THE HULL`; on the way it reads `ABORT`, and once the tender holds on, `RELEASE`. It comes before what the selected target offers (docking).
+  - *Where to.* The place under the tool if it wants work, else the shortest way to a damaged part (`HullWay`): straight there, or out of the hull's
+    outline, round it and in again square to the skin. The tool stops 3 m off. Never to a section that turns (Babylon 5's drum, an Omega's), whose rim
+    asks more than the tender's thrusters give, nor through what such a section sweeps.
+  - *How fast.* 3 m/s next to a hull, below the touch that is safe, up to 15 m/s where it can still slow down to that in time.
+  - *Holding on.* The tender is placed on the hull every tick and the two pass through each other, so the ship flies as if it were not there. The
+    trigger welds all the while. To mend another section the pilot lets go and starts again.
+  - *It ends by itself* when the ship is lost, jumps, docks or is taken away, when the player changes ship or something else takes the controls,
+    and on the way when nothing is left to weld or it comes no nearer for 12 s. The HUD says why for 4 s.
+- **The bar below the crosshair.** While the ship at hand is too near for its own bar and name to be on the window, they stand below the crosshair, in both
+  views (`RepairMarks`, `HudFrame.at_hand`); its other bar is then off.
+
+**Tests.** `test_tender_grapple` (there and back, a moving hull, round a capital, a turning section, the station), `test_repair_marks_at_hand`. Rust `damage_store::tests::mending`; `test_weld_work`, `test_repair_marks`, `test_tender_welder` (in the world: pace, reach, an enemy, a
 capital's section, a ship that waits, a nudge, the brake, who sees the bars); `test_sfx_combat.py` (the sound). Babylon 5:
 `test_tender_station` (every mount in reach, pace, lost parts, the drum), `test_station_damage`, `test_bot_crew`, Rust `surface::tests` (the skin).

@@ -87,8 +87,8 @@ func hold_s() -> float:
 
 # The selected target's interaction as offered, its reach aside.
 func _offered_anywhere() -> TargetInteraction:
-	if services == null or not services.player_alive or services.controls_locked():
-		return null
+	if services == null or not services.player_alive or services.controls_locked() or services.welder != null and services.welder.grapple.offered() != &"":
+		return null  # the hold is the tender's at a hull
 	var target: Targetable = selected()
 	if target == null or target.interaction == null or not target.interaction.is_offered():
 		return null

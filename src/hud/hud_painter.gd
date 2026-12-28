@@ -461,8 +461,11 @@ func _draw_capital_marks(f: HudFrame, s: float, w: float) -> void:
 
 # A capital's glyph: a hexagon `half` wide and tall each way from `c`, pointed at the sides.
 func _draw_repair_marks(f: HudFrame, s: float, w: float) -> void:
-	for mark: RepairMarks.Mark in f.repair_marks:
+	for mark: RepairMarks.Mark in (f.repair_marks + [f.at_hand] if f.at_hand != null else f.repair_marks):
 		_bar(mark.rect, mark.share, mark.color, w, mark.healable)
+		if not mark.name.is_empty():
+			_text(mark.name, Vector2(mark.rect.get_center().x, mark.rect.position.y - RepairMarks.HAND_NAME_UP_PX * s), 15.0 * s, mark.color,
+					HORIZONTAL_ALIGNMENT_CENTER)
 		if not mark.word.is_empty():
 			_text(mark.word, mark.rect.position + Vector2(mark.rect.size.x + 6.0 * s, mark.rect.size.y + 2.0 * s), 11.0 * s, mark.color)
 

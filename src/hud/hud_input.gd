@@ -109,6 +109,8 @@ var capital_rules: CapitalMarkerRules = null
 var minefields: Array[Dictionary] = []
 ## The damaged ships around, for a tender's pilot (`RepairMarks.gather`).
 var repairs: Array[Dictionary] = []
+## The ship a tender works at (`TenderWelder.at_hand`), {} for none.
+var at_hand: Dictionary = {}
 ## A tool in a gun's place (the welder): what stands over the charge bar, "" for none; the bar is `charge_fraction`.
 var tool_text: String = ""
 ## One line at the top centre (wave, raiders left, kills; on a route the instructor's `FOLLOW INSTRUCTOR — NAV 2/6 — NEXT: ROLL`);

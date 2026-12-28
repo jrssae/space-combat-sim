@@ -37,14 +37,9 @@ static func nearest_on(body: Node3D, tool: Vector3) -> WeldWork:
 	if body is Station:
 		return _on_station(body as Station, tool)
 	var cap := body as CapitalShip
-	var hulls: Array[Damageable] = [cap.damageable if cap != null else Damageable.of(body)]
-	for rotor: CapitalRotor in (cap.rotors if cap != null else [] as Array[CapitalRotor]):
-		hulls.append(rotor.hull)
 	var out := WeldWork.new()
 	out.ship = body
-	for hull: Damageable in hulls:
-		if hull == null:
-			continue
+	for hull: Damageable in hulls_of(body):
 		var on: Node3D = hull.body()
 		var local: Vector3 = on.global_transform.affine_inverse() * tool
 		for shape: HitShape in hull.shapes:
@@ -60,6 +55,15 @@ static func nearest_on(body: Node3D, tool: Vector3) -> WeldWork:
 		var rotor := out.piece as CapitalRotor
 		out.section = cap.sections.section_at(rotor.piece_name if rotor != null else CapitalSections.HULL, out.point)
 	return out
+
+
+## Every hull a ship's `body` has: its own and its rotors'.
+static func hulls_of(body: Node3D) -> Array[Damageable]:
+	var cap := body as CapitalShip
+	var out: Array[Damageable] = [cap.damageable if cap != null else Damageable.of(body)]
+	for rotor: CapitalRotor in (cap.rotors if cap != null else [] as Array[CapitalRotor]):
+		out.append(rotor.hull)
+	return out.filter(func(hull: Damageable) -> bool: return hull != null)
 
 
 # The station's hull is far too many shapes to look through here; the core does it.

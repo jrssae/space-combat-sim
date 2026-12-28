@@ -306,6 +306,7 @@ func _feed_tools(input: HudInput) -> void:
 	input.tool_text = now["text"]
 	input.charge_fraction = now["share"]
 	input.repairs = RepairMarks.gather(welder.needs)
+	input.at_hand = welder.at_hand()
 
 
 # The target's lock and what of its hull will heal, and the damage wireframes: the flown hull's, and the target's (an unidentified

@@ -20,10 +20,14 @@ const SHIP_DOCK: StringName = &"ship_dock"
 const CARGO: StringName = &"cargo"
 ## Not an abort but the same hold: the player's craft, mated on a ship's docking collar, leaves it (M10-T53).
 const UNDOCK: StringName = &"undock"
+## The construction tender's way to a hull it can mend and its hold on it (`TenderGrapple`): the hold starts the one, ends it, and lets go.
+const GRAPPLE: StringName = &"grapple"
+const APPROACH: StringName = &"approach"
+const RELEASE: StringName = &"release"
 const ACTIONS: Array[StringName] = [&"status", &"abort"]
 ## What the prompt asks for, after the buttons to hold.
 const LABEL: String = "ABORT"
-const LABEL_UNDOCK: String = "UNDOCK"
+const LABELS: Dictionary[StringName, String] = {UNDOCK: "UNDOCK", GRAPPLE: "AUTOPILOT TO THE HULL", RELEASE: "RELEASE"}
 
 ## The scene that knows the player.
 var services: GameServices = null
@@ -46,7 +50,7 @@ static func hold_s() -> float:
 
 ## The prompt for the buttons `buttons` (`BindingNames.of_action(InputAdapter.AUTOTRACK)`); `kind` is what the hold does.
 static func prompt_text(buttons: String, kind: StringName = &"") -> String:
-	return "HOLD %s: %s" % [buttons, LABEL_UNDOCK if kind == UNDOCK else LABEL]
+	return "HOLD %s: %s" % [buttons, LABELS.get(kind, LABEL)]
 
 
 func _ready() -> void:
@@ -76,7 +80,7 @@ func offered() -> StringName:
 		return SHIP_DOCK  # docking at a ship's collar, until it is mated (M10-T53)
 	if services.ship_docks != null and services.ship_docks.undock_offered():
 		return UNDOCK
-	return &""
+	return services.welder.grapple.offered() if services.welder != null else &""
 
 
 ## This tick's X (sampled while `offered`): the prompt and its bar shown, and a completed hold aborts. Returns whether it did.
@@ -121,9 +125,12 @@ func abort() -> String:
 			why = services.cargo_bay.abort()
 		UNDOCK:
 			why = services.ship_docks.undock_player()
+		GRAPPLE, APPROACH, RELEASE:
+			why = services.welder.grapple.take_hold()
 	if why.is_empty():
-		aborts += 1
-		last = kind
+		if kind != GRAPPLE:
+			aborts += 1
+			last = kind
 		if _prompt != null:
 			_prompt.text = ""
 			_prompt.progress = 0.0
@@ -133,7 +140,7 @@ func abort() -> String:
 func _register_console() -> void:
 	DebugConsole.registry.register_provider(&"autopilot", ConsoleVars.new({
 		&"offered": {"get": func() -> String: return String(offered()) if offered() != &"" else "none",
-				"doc": "Which autopilot a hold of X aborts now: gate, jump_point (a capital into its own), dock, cargo (a cargo visit, any stage), ship_dock, undock (mated on a ship's collar: the hold leaves it), or none (none flies, or it is past its point of no return)"},
+				"doc": "Which autopilot a hold of X aborts now: gate, jump_point (a capital into its own), dock, cargo (a cargo visit, any stage), ship_dock, undock (mated on a ship's collar: the hold leaves it), grapple (the tender near a hull it can mend: the hold starts its autopilot), approach (that autopilot), release (grappled: the hold lets go), or none (none flies, or it is past its point of no return)"},
 		&"hold_s": {"get": hold_s, "unit": "s", "doc": "How long X is held to abort (data/controls/autopilot_abort.json)"},
 		&"prompt": {"get": prompt_line, "doc": "The abort prompt on screen"},
 		&"progress": {"get": progress, "doc": "How far the abort's hold has run, 0..1 (the bar)"},

@@ -108,7 +108,7 @@ static func compute(input: HudInput) -> HudFrame:
 		f.items.append(HudSurface.ESCORT)
 	if not f.capital_marks.is_empty():
 		f.items.append(HudSurface.CAPITALS)  # on the window in both views: they line up with the world
-	if not f.repair_marks.is_empty():
+	if not f.repair_marks.is_empty() or f.at_hand != null:
 		f.items.append(HudSurface.REPAIRS)  # as well
 	HudStatusLayout.interact(input, f)
 	return f
