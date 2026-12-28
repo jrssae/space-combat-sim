@@ -121,7 +121,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T13](m10/T13.md) | D | Interceptors: the native kernel against bolts and missiles | T12 | Opus | done |
 | [T14](m10/T14.md) | D | Capital turrets and missiles on the native rows | T07, T03 | Opus | done |
 | [T15](m10/T15.md) | D | Mines and minefields: native rows, scenario placement, the falloff blast | T09, T02 | Sonnet | done |
-| [T16](m10/T16.md) | E | The `capital` brain and fighters' attacks on capitals; the capital helm moves into the native brain (Q70) | T12, T14 | Opus | done |
+| [T16](m10/T16.md) | E | The `capital` brain and fighters' attacks on capitals; the capital helm goes native (Q70) | T12, T14 | Opus | done |
 | [T17](m10/T17.md) | E | Carriers launch and recover | T07, T16 | Opus | in progress |
 | [T18](m10/T18.md) | E | HUD and targeting: subsystems in the target menu's second level and on the target box | T08 | Sonnet | done |
 | [T49](m10/T49.md) | E | The player at a capital's helm (Q15) | T16, T18, T19 | Opus | not needed (moved to M11) |
@@ -137,7 +137,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T28](m10/T28.md) | F | Minbari Sharlin-class warcruiser | T19, T06, T62 | Opus | done |
 | [T29](m10/T29.md) | F | Drazi Sunhawk | T19, T62 | Fable | done |
 | [T30](m10/T30.md) | F | Drazi Stormfalcon | T19, T62 | Fable | done |
-| [T31](m10/T31.md) | F | Brakiri Avioki cruiser (set `also_civilian`, park it once at its row's civilian/military seam, T92) | T19, T62 | Opus | done |
+| [T31](m10/T31.md) | F | Brakiri Avioki cruiser (set `also_civilian`, park it once at its row's seam, T92) | T19, T62 | Opus | done |
 | [T32](m10/T32.md) | F | Vree Xill | T19, T62 | Fable | done |
 | [T33](m10/T33.md) | F | ISA White Star | T19, T06, T62 | Fable | done |
 | [T34](m10/T34.md) | F | ISA Victory-class destroyer | T33 | Fable | done |
@@ -310,7 +310,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T257](m10/T257.md) | A | Loaded freighters fly by their loaded mass (Q478) | T247 | Opus | done |
 | [T258](m10/T258.md) | A | Launch tubes one by one, ammunition that runs out (Q486) | T243 | Opus | in progress |
 | [T259](m10/T259.md) | A | Wreck colors, the Explorer's name lamp, the Drazi hulls' textures (Q481, Q482, Q488) | T164, T239 | Opus | in progress |
-| [T260](m10/T260.md) | A | Collars lost, twelve fighters per battlecrab, the autopilot's notice (Q483, Q484, Q487) | T248, T250, T244 | Opus | in progress |
+| [T260](m10/T260.md) | A | Collars lost, twelve fighters per battlecrab, the autopilot's notice (Q483) | T248, T250, T244 | Opus | in progress |
 | [T261](m10/T261.md) | A | A slow ship begins its braking turn in time; no Saturn misses the gate | T257 | Opus | in progress |
 | [T262](m10/T262.md) | B | The menus, their type size, the hall behind them | T162 | Opus | not started |
 | [T263](m10/T263.md) | B | Cockpits one can see out of, the Starfury's fins | T129, T38 | Opus | not started |
@@ -376,6 +376,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T323](m10/T323.md) | A | The tender's autopilot and grapple | T265 | Opus | in progress |
 | [T324](m10/T324.md) | A | The mouse wheel moves the camera | T212 | Sonnet | in progress |
 | [T325](m10/T325.md) | A | Every capital breaks up cleanly while it turns | T309 | Opus | in progress |
+| [T326](m10/T326.md) | A | A mission's objectives can be targeted | T317 | Sonnet | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |

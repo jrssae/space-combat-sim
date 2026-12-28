@@ -609,3 +609,4 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q637 | Events without an objective (2026-12-28, T317) | None when nobody needs help: the raid on the player, `carrier_ambush`, `renegade_hunter` |
 | Q638 | SUPPORT where Control says keep clear (2026-12-28, T317) | Both stay, in `centauri_hunters` and `black_ship` |
 | Q639 | The events' time limits (2026-12-28, T318) | As built: 220 s to 10 minutes, sooner when an event is decided |
+| Q640 | Objectives in the missions (2026-12-28, T326) | "make sure the **objective targeting works for missions too**. i think only the civilian escort has an objective to highlight currently" |
