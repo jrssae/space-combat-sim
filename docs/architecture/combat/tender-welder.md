@@ -46,7 +46,8 @@ native/src/damage_store/mending.rs     mending a hull or a section from outside
   3 m/s.
 
 - **The autopilot and the grapple** (`TenderGrapple`). Within 100 m of a hull with work on it a hold of X (`AutopilotAbort`, 1 s) reads
-  `AUTOPILOT TO THE HULL`; on the way it reads `ABORT`, and once the tender holds on, `RELEASE`. It comes before what the selected target offers (docking).
+  `AUTOPILOT TO THE HULL`; on the way it reads `ABORT`, and once the tender holds on, `RELEASE`. With a docking bay or port
+  targeted the hold docks instead; with the whole ship, any other part of it, or nothing targeted it grapples.
   - *Where to.* The place under the tool if it wants work, else the shortest way to a damaged part (`HullWay`): straight there, or out of the hull's
     outline, round it and in again square to the skin. The tool stops 3 m off. Never to a section that turns (Babylon 5's drum, an Omega's), whose rim
     asks more than the tender's thrusters give, nor through what such a section sweeps.
@@ -58,6 +59,6 @@ native/src/damage_store/mending.rs     mending a hull or a section from outside
 - **The bar below the crosshair.** While the ship at hand is too near for its own bar and name to be on the window, they stand below the crosshair, in both
   views (`RepairMarks`, `HudFrame.at_hand`); its other bar is then off.
 
-**Tests.** `test_tender_grapple` (there and back, a moving hull, round a capital, a turning section, the station), `test_repair_marks_at_hand`. Rust `damage_store::tests::mending`; `test_weld_work`, `test_repair_marks`, `test_tender_welder` (in the world: pace, reach, an enemy, a
+**Tests.** `test_tender_grapple` (there and back, a targeted docking port, a moving hull, round a capital, a turning section, the station), `test_repair_marks_at_hand`. Rust `damage_store::tests::mending`; `test_weld_work`, `test_repair_marks`, `test_tender_welder` (in the world: pace, reach, an enemy, a
 capital's section, a ship that waits, a nudge, the brake, who sees the bars); `test_sfx_combat.py` (the sound). Babylon 5:
 `test_tender_station` (every mount in reach, pace, lost parts, the drum), `test_station_damage`, `test_bot_crew`, Rust `surface::tests` (the skin).

@@ -57,7 +57,7 @@ func offered() -> StringName:
 		return AutopilotAbort.APPROACH
 	if state == State.GRAPPLED:
 		return AutopilotAbort.RELEASE
-	return AutopilotAbort.GRAPPLE if _offered and not services.controls_locked() else &""
+	return AutopilotAbort.GRAPPLE if _offered and not _bay_is_targeted() and not services.controls_locked() else &""
 
 
 ## The hold of X. "" or why it did nothing.
@@ -150,6 +150,12 @@ func step_player(delta: float) -> FlightCommand:
 
 func state_text() -> String:
 	return ["none", "approach", "grappled"][state]
+
+
+# Whether the target is a docking bay or port: there the hold docks. At a whole ship or any other part of it, it grapples.
+func _bay_is_targeted() -> bool:
+	var target: Targetable = services.interactions.selected() if services.interactions != null else null
+	return target != null and target.interaction != null and target.interaction.kind == NavPoint.KIND_DOCK
 
 
 # Why it cannot go on, "" while it can.

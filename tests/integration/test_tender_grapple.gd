@@ -66,9 +66,9 @@ func _put_tool(body: RigidBody3D, out: Vector3, gap_m: float) -> void:
 	main.camera_rig.reset_physics_interpolation()
 
 
-func _hold_x() -> void:
+func _hold_x(for_s: float = AutopilotAbort.hold_s()) -> void:
 	source.hold(InputAdapter.AUTOTRACK)
-	await _ticks(ceili((AutopilotAbort.hold_s() + 0.1) * Engine.physics_ticks_per_second))
+	await _ticks(ceili((for_s + 0.1) * Engine.physics_ticks_per_second))
 	source.release(InputAdapter.AUTOTRACK)
 	await _ticks(2)
 
@@ -143,6 +143,31 @@ func test_nothing_is_offered_far_off_or_at_a_whole_ship_or_in_another_hull() -> 
 	assert_eq(main.ship_swap.swap_to(&"ea_shuttle"), "")
 	await _ticks(20)
 	assert_eq(_abort().offered(), &"")
+
+
+# The whole ship or a plain part of it targeted, the hold grapples; its docking port targeted, the hold docks.
+func test_the_hold_docks_when_the_docking_port_is_targeted() -> void:
+	var c: Combatant = await _patient(&"saturn_3_freighter", 8.0)
+	var part: NavPoint = NavPoint.make("PART", null, 0.0)
+	var docked: Array[int] = [0]
+	var act := TargetInteraction.new(NavPoint.KIND_DOCK, ShipDock.LABEL_DOCK, func() -> String: docked[0] += 1; return "", Callable(), 200.0)
+	var port: NavPoint = NavPoint.make("PORT", act, 200.0)
+	for point: NavPoint in [part, port]:
+		c.ship.add_child(point)
+	var targeting: TargetingController = main.ship.targeting
+	for target: Targetable in [Targetable.of(c.ship), part.targetable]:
+		assert_true(targeting.select_id(target.get_instance_id()))
+		await _ticks(20)
+		assert_eq(targeting.selected_id(), target.get_instance_id())
+		assert_eq(_abort().offered(), AutopilotAbort.GRAPPLE, target.display_name)
+		assert_null(main.services.interactions.offer(), target.display_name)
+	assert_true(targeting.select_id(port.targetable.get_instance_id()))
+	await _ticks(20)
+	assert_eq(_abort().offered(), &"")
+	assert_eq(main.services.interactions.offer(), act)
+	await _hold_x(main.services.interactions.hold_s())
+	assert_eq(docked[0], 1)
+	assert_eq(grapple.state_text(), "none")
 
 
 # `c` thrown sideways and turning for three seconds; `[its velocity, its spin]` then, from its own frame at the start.
