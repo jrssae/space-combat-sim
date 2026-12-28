@@ -1,7 +1,7 @@
 """The asteroid base's guns. Both forms carry their turrets where the print model has guns: two on the roof of the top tower and, on the
 military form, two on the face of the tower ahead, each pair a few meters apart from the model's so that they turn clear of each other. The
 model has none below, where the rock hides whoever comes from under it, so both forms have two more under the keel, on tall plinths that
-lift them clear of the rock round them.
+lift them clear of the rock round them and reach up through it to the shuttle bay's frame, which they break off with.
 
 * **military:** the Omega's turret (``ea_omega_turret.py``), its own parts at a little over a quarter of their size.
 * **colony:** the freighters' light turret (``turret.py``), the Saturn's and the Skylark's.
@@ -50,7 +50,7 @@ class Seat:
 
 ROOF = tuple(Seat(f"top_{word}", (10.0 + x, 68.35, -14.5), (0.0, 1.0, 0.0), (0.0, 0.0, -1.0), "command") for word, x in (("port", -6.3), ("starboard", 6.3)))
 FACE = tuple(Seat(f"fore_{word}", (10.0 + x, 24.6, -61.6), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0), "tower_fore") for word, x in (("port", -6.3), ("starboard", 6.3)))
-KEEL = tuple(Seat(f"keel_{word}", (x, -84.2, -14.0), (0.0, -1.0, 0.0), (0.0, 0.0, -1.0), "shuttle_bay", 7.5) for word, x in (("port", -19.0), ("starboard", 17.0)))
+KEEL = tuple(Seat(f"keel_{word}", (x, -84.2, -14.0), (0.0, -1.0, 0.0), (0.0, 0.0, -1.0), "shuttle_bay", 18.6) for word, x in (("port", -19.0), ("starboard", 17.0)))
 
 
 def seats(military: bool) -> tuple[Seat, ...]:
