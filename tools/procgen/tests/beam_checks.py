@@ -16,17 +16,20 @@ OFF_M = 1.0  # how far a muzzle may stand off the nearest face
 # starts off its skin on purpose: its mouth lies in a notch, and from the skin the body would block most of its swing. The Victory's start
 # in the middle of open barrels, whose rims stand round them, and so does the Warlock's upper cannon's. The Vorlon transport's starts in the
 # open, midway between its prongs' tips, and so does the heavy cruiser's, between its claws'. The Warlock's boom cannon starts inside its funnel, just clear of the slanted bottom a shot from on
-# it would touch.
-KNOWN_M = {"ea_hyperion": {"particle_r": 2.1, "particle_l": 2.1}, "ea_omega": {"beam_fore_r": 2.2, "beam_fore_l": 2.2},
+# it would touch. The Aegis's starts in the middle of its open barrel. The Jastat's lenses lie on the domes of its turrets, which are not
+# the hull's own faces.
+JASTAT_LENSES = tuple(f"laser_{blade}_{level}" for blade in ("ahead", "port", "starboard", "port_aft", "starboard_aft") for level in ("over", "under"))
+KNOWN_M = {"ea_aegis": {"cannon": 7.2}, "narn_jastat": dict.fromkeys(JASTAT_LENSES, 20.5), "ea_hyperion": {"particle_r": 2.1, "particle_l": 2.1}, "ea_omega": {"beam_fore_r": 2.2, "beam_fore_l": 2.2},
            "shadow_battlecrab": {"beam_a": 15.5}, "vorlon_destroyer": {"main_beam": 2.6}, "vorlon_heavy_cruiser": {"main_beam": 150.5}, "ea_warlock": {"cannon_boom": 1.8, "cannon_upper": 2.2},
            "isa_victory": {**{f"beam_{place}_{side}": 2.8 for place in ("slit", "low") for side in "rl"}, "big_gun": 2.6,
                            **{f"beam_stern_{place}_{side}": 1.7 for place in ("high", "low") for side in "rl"}}}
 
 
 def muzzles(points: Sequence[cp.Hardpoint]) -> Iterator[tuple[str, np.ndarray]]:
-    """Each tip a beam is drawn from: a mount's own, its twin's, and those of more barrels. A beam on a turret starts at the turret's barrel, not on the hull."""
+    """Each tip a beam is drawn from: a mount's own, its twin's, and those of more barrels. A beam on a turret, or one that rides turning guns, starts
+    at their barrel, not on the hull."""
     for h in points:
-        if h.kind == cp.BEAM and "turret" not in h.params:
+        if h.kind == cp.BEAM and "turret" not in h.params and "rides" not in h.params:
             yield h.name, h.position
             if "twin" in h.params:
                 yield f"{h.name} twin", np.asarray(h.params["twin"], dtype=float)

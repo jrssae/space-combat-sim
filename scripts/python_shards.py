@@ -134,7 +134,6 @@ WEIGHTS: dict[str, float] = {
     "test_textures": 18,
     "test_drazi_sky_serpent": 16,
     "test_ea_panama_recipe": 15,
-    "test_render_pieces": 15,
     "test_minbari_flyer_lock": 15,
     "test_asset_parts": 14,
     "test_tests_for": 14,
