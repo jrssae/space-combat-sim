@@ -136,8 +136,8 @@ func _add_swap(level: int, count: int, box: AABB, at: Transform3D, section: int,
 func _add_shown(from: Node, at: Transform3D, section: int, swap: int, hulls: FarHulls, apart: Array[Node] = []) -> void:
 	for child: Node in from.get_children():
 		var node := child as Node3D
-		if node == null or not node.visible or node.top_level or node is CollisionObject3D or node is HullMarkNode or node in apart:
-			continue
+		if node == null or not node.visible or node.top_level or node is CollisionObject3D or node is HullMarkNode or node is MassDriverLook or node in apart:
+			continue  # a mass driver's lamps and rock change by themselves, which a far row cannot show
 		var pose: Transform3D = at * node.transform
 		var drawn := node as GeometryInstance3D
 		var ends: float = drawn.visibility_range_end if drawn != null else 0.0
