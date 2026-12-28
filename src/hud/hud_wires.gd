@@ -196,7 +196,8 @@ static func far_mesh_of(body: Node) -> Mesh:
 	return MeshAssets.load_textured(ShipSpec.ASSET_ROOT.path_join(spec.asset_id), lod) if not lod.is_empty() else null
 
 
-## What names a body's hull: its asset (with its pod count), a capital's type, the station's name.
+## What names a body's hull: its asset (with its pod count), a capital's type (and what is left of one that came apart), the
+## station's name.
 static func hull_key_of(body: Node) -> String:
 	var ship := body as Ship
 	if ship != null and ship.spec != null:
@@ -206,7 +207,9 @@ static func hull_key_of(body: Node) -> String:
 			return "%s-%s" % [ship.spec.asset_id, ",".join(ship.boxes_off)]
 		return ship.spec.asset_id if count == 0 else "%s+%d pods" % [ship.spec.asset_id, count]
 	if body is CapitalShip:
-		return String((body as CapitalShip).type_id)
+		var cap := body as CapitalShip
+		var left: String = cap.hull_piece.wire_name() if cap.hull_piece != null else ""
+		return String(cap.type_id) if left.is_empty() else "%s/%s" % [cap.type_id, left]
 	if body is CapitalBody and (body as CapitalBody).spec != null:
 		return (body as CapitalBody).spec.asset_id
 	return String(body.name) if body != null else ""

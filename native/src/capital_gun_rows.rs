@@ -214,6 +214,40 @@ impl ScsCapitalGuns {
         }
     }
 
+    /// Mount `index`, a gun, takes turns with its ship's other such guns (`capital_gun_kernels::turns`).
+    #[func]
+    fn set_mount_turns(&mut self, index: i64) {
+        if let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)) {
+            m.takes_turns = !m.spec.launcher;
+        }
+    }
+
+    /// Ship `body`'s guns that take turns are linked, all firing together, or fire one after the other again.
+    #[func]
+    fn set_turns_linked(&mut self, body: i64, linked: bool) {
+        if let Some(o) = self.owners.iter_mut().find(|o| o.body == body) {
+            o.turn.linked = linked;
+        }
+    }
+
+    /// Mount `index` left with a piece of its ship (`away`), or is part of it: what its ship counts (`standing`).
+    #[func]
+    fn set_away(&mut self, index: i64, away: bool) {
+        if let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)) {
+            m.away = away;
+        }
+    }
+
+    /// Mount `index` is still loading what it fired where it was before: ready no sooner than `ready_at` (sim seconds).
+    #[func]
+    fn keep_reload(&mut self, index: i64, ready_at: f64) {
+        if let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i))
+            && ready_at.is_finite()
+        {
+            m.ready_at = m.ready_at.max(ready_at);
+        }
+    }
+
     /// Mount `index` turns through an arc to one side (`capital_gun_arcs`), its `axis` and `zero` given as the arc's own: up
     /// to `half_deg` each side of its middle and `max_elevation_deg` high, resting at `rest_deg`. Its neighbor (`neighbor`, -1
     /// none) lies at azimuth `toward_deg`; the two share the rule `keep_off_deg`, `near_deg`, `near_tilt_deg`.
@@ -470,7 +504,7 @@ impl ScsCapitalGuns {
     fn standing(&self, body: i64) -> PackedInt64Array {
         let order = self.owners.iter().find(|w| w.body == body).map_or(0, |o| o.order);
         let (mut guns, mut guards) = (Standing::default(), Standing::default());
-        for m in self.mounts.iter().filter(|m| m.owner == body && m.trigger.is_none() && m.house.is_none()) {
+        for m in self.mounts.iter().filter(|m| m.owner == body && m.trigger.is_none() && m.house.is_none() && !m.away) {
             let of = if m.spec.role == ck::ROLE_PD { &mut guards } else { &mut guns };
             of.count(m.works, m.target, order);
         }
@@ -587,6 +621,9 @@ impl ScsCapitalGuns {
             word(m.battery.next as u64);
             if let Some(f) = &m.fold {
                 word(f.up.to_bits());
+            }
+            if m.takes_turns {
+                word(m.turn_at.to_bits());
             }
         }
         let t = &self.guards.tally;

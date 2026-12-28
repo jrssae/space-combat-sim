@@ -5,6 +5,8 @@ extends RefCounted
 ## (`on_trigger.rs`): this says which mount is in which mode, cycles the modes the hull has, and hands the rows the trigger and
 ## the pilot's selected target once a tick.
 ##
+## - **In turn or linked:** guns its hull's loadout names `in_sequence` fire one after the other, evenly spaced; the weapon
+##   button links them, to fire together, before it goes on to the next mode.
 ## - **Guns:** a gun that cannot swing past `LOCKED_SWING_DEG`. All their shots, and the beams, go through one point on the bow's line, as far
 ##   ahead as the selected target is away, or fly parallel to the bow. One that its hull's loadout puts there though it turns (`on_trigger`:
 ##   the Shadow scout's) aims itself at the selected target, or the part picked, inside its cone and fires straight ahead otherwise.
@@ -33,6 +35,8 @@ const NAMES: Dictionary = {Mode.OWN: "none", Mode.GUNS: "guns", Mode.BEAMS: "bea
 ## The modes the hull has, in the order the weapon button cycles them; empty for an unarmed one.
 var modes: Array[Mode] = []
 var mode: Mode = Mode.OWN
+## The guns that take turns fire together.
+var linked: bool = false
 ## The trigger is held now, or in the beam mode: the beams are on.
 var held: bool = false
 ## The trigger went down in the big gun's mode and has stayed down since.
@@ -40,6 +44,7 @@ var _gun_pressed: bool = false
 # The pilot holds the shield up now.
 var _shielding: bool = false
 
+var _turns: bool = false  # some guns on the trigger take turns
 var _capital: CapitalShip = null
 var _names: Dictionary = {}  # Mode -> what the HUD calls it on this hull
 var _shown: Dictionary = {}  # Mode -> [its first weapon's spec, its mounts' middle in the ship's frame, its beams' reach, m]
@@ -76,6 +81,7 @@ func _init(capital: CapitalShip) -> void:
 	if modes.has(Mode.MISSILES) and by_mode[Mode.MISSILES].all(func(m: Dictionary) -> bool:
 			return (m["spec"] as WeaponSpec).warhead == WeaponSpec.WARHEAD_TORPEDO):
 		_names[Mode.MISSILES] = "torpedoes"
+	_turns = by_mode.get(Mode.GUNS, []).any(func(m: Dictionary) -> bool: return bool(m.get("in_sequence", false)))
 	if not modes.is_empty():
 		mode = modes[0]
 
@@ -106,10 +112,14 @@ static func mode_of_beam(m: Dictionary) -> Mode:
 	return Mode.BEAMS if (m["forward"] as Vector3).normalized().dot(Vector3.FORWARD) >= BEAM_AHEAD_COS else Mode.OWN
 
 
-## The next mode the hull has, round again after the last. Beams that are on go off.
+## The next mode the hull has, round again after the last; guns that take turns are linked first. Beams that are on go off.
 func cycle() -> void:
-	if modes.size() > 1:
+	if _turns and mode == Mode.GUNS and not linked:
 		switch_off()
+		linked = true
+	elif modes.size() > 1 or linked:
+		switch_off()
+		linked = false
 		mode = modes[(modes.find(mode) + 1) % modes.size()]
 
 
@@ -156,10 +166,12 @@ func beams_on() -> bool:
 ## (null: none) and `part` where the part picked there lies in its frame (zero: its middle).
 func pull(fire: bool, pressed: bool, target: Node3D, part: Vector3 = Vector3.ZERO) -> void:
 	var world: Node = _capital.get_parent()
-	var down: bool = fire or (pressed and mode == Mode.MISSILES)  # a click shorter than a tick is a round too
+	# A click shorter than a tick is a round too, and the next gun's turn.
+	var down: bool = fire or (pressed and (mode == Mode.MISSILES or mode == Mode.GUNS and _turns))
 	var pulled: int = mode if down and mode != Mode.COLLAPSER and mode != Mode.DRIVER else Mode.OWN  # those are no mounts of the rows
 	var guns: CapitalGuns = CapitalGuns.of(world)
 	if guns != null:
+		guns.set_linked(_capital, linked)
 		guns.pull_trigger(_capital, pulled, target, part)
 	var beams: CapitalBeams = CapitalBeams.of(world)
 	if beams != null:
@@ -183,12 +195,20 @@ func pull(fire: bool, pressed: bool, target: Node3D, part: Vector3 = Vector3.ZER
 
 ## What the HUD calls the mode chosen, "" for an unarmed hull.
 func mode_name() -> String:
+	if _turns and mode == Mode.GUNS:
+		return "linked" if linked else "alternating"
 	return str(_names.get(mode, ""))
 
 
-## Every mode the hull has, by name.
+## Every mode the hull has, by name, as the weapon button goes through them.
 func mode_names() -> PackedStringArray:
-	return PackedStringArray(modes.map(func(each: Mode) -> String: return str(_names[each])))
+	var out := PackedStringArray()
+	for each: Mode in modes:
+		if _turns and each == Mode.GUNS:
+			out.append_array(["alternating", "linked"])
+		else:
+			out.append(str(_names[each]))
+	return out
 
 
 ## The mode chosen's weapon, for the lead it needs; null for what needs none (a beam, a guided round, a mine, an unarmed hull).

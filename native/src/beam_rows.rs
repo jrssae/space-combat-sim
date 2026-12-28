@@ -388,6 +388,14 @@ impl ScsBeamRows {
             .collect();
     }
 
+    /// Emitter `index` left with a piece of its ship (`away`), or is part of it: what its ship counts (`standing`).
+    #[func]
+    fn set_away(&mut self, index: i64, away: bool) {
+        if let Some(b) = usize::try_from(index).ok().and_then(|i| self.beams.get_mut(i)) {
+            b.away = away;
+        }
+    }
+
     /// Whether emitter `index`'s mount works, and its ship's rate of fire (0 to 1).
     #[func]
     fn set_works(&mut self, index: i64, works: bool, rate: f64) {
@@ -434,7 +442,7 @@ impl ScsBeamRows {
     fn standing(&self, body: i64) -> PackedInt64Array {
         let order = self.owners.iter().find(|w| w.body == body).map_or(0, |o| o.order);
         let mut s = Standing::default();
-        for b in self.beams.iter().filter(|b| b.owner == body && b.trigger.is_none()) {
+        for b in self.beams.iter().filter(|b| b.owner == body && b.trigger.is_none() && !b.away) {
             s.count(b.works, b.target, order);
         }
         PackedInt64Array::from(&[s.all, s.working, s.engaged, s.on_order][..])

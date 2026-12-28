@@ -115,7 +115,7 @@ pub(super) fn step<F: Fn(i64) -> Option<usize>>(
         m.elevation = std::f64::consts::FRAC_PI_2;
     }
     // A burst once begun fires out, the trigger held or not.
-    if !(t.held || m.burst_fired > 0) || now_s + 1e-6 < m.ready_at {
+    if !(t.held || m.burst_fired > 0) || now_s + 1e-6 < m.due_at() {
         return;
     }
     let barrels = m.volley();
