@@ -38,7 +38,7 @@ Each hull's faction, role, references and launches are on its task's page, under
 In: the Goal, by the task table; console, settings and `info.md` kept current.
 
 Out:
-- The Thunderbolt's unlock: M11.
+- The Thunderbolt's unlock: M30.
 - M9.5's follow-ups (Q37).
 - Commanding fleets; boarding and salvaging hulks.
 - Story missions with the fleets (a milestone each); voiced lines (M103).
@@ -118,7 +118,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T16](m10/T16.md) | E | The `capital` brain and fighters' attacks on capitals; the capital helm goes native (Q70) | T12, T14 | Opus | done |
 | [T17](m10/T17.md) | E | Carriers launch and recover | T07, T16 | Opus | in progress |
 | [T18](m10/T18.md) | E | HUD and targeting: subsystems in the target menu's second level and on the target box | T08 | Sonnet | done |
-| [T49](m10/T49.md) | E | The player at a capital's helm (Q15) | T16, T18, T19 | Opus | not needed (moved to M11) |
+| [T49](m10/T49.md) | E | The player at a capital's helm (Q15) | T16, T18, T19 | Opus | not needed (T168, M52) |
 | [T19](m10/T19.md) | F | Raider strike carrier (Q25 to Q30) | - (early start) | Fable | done |
 | T20 | F | not needed: dropped (M8-T27, not from the show) | - | - | not needed |
 | [T21](m10/T21.md) | F | EA Omega-class destroyer | T19, T62 | Fable | done |

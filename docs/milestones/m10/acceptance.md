@@ -16,7 +16,7 @@ Milestone index: [m10-factions-and-capital-ships.md](../m10-factions-and-capital
 | AC10 | AI: capitals fight by their profile, carriers launch their fighters, fighters attack capitals and subsystems; T03's balance fights hold in seeded headless runs | A | |
 | AC11 | The special mechanics work as D12.11 says (tests per mechanic) | A | |
 | AC12 | HUD: a capital's subsystems in the target menu's second level and on the target box (M5's menu tests pass) | A | |
-| AC13 | Helm: moved to M11 (with T49, the player at a capital's helm) | - | moved to M11 |
+| AC13 | Helm: flown in free flight (T168); docking to take it is M52's | - | moved to M52 |
 | AC14 | Cost: the bench on real hulls (Q21) with M4's bars measured again; on the maintainer's GPU a fleet action of capitals of several factions in view: `renderer = forward_plus`, FPS, draw calls and VRAM recorded | A | |
 | AC15 | Docs and the suite: the architecture section, `docs/assets-capital.md`, a `docs/playtest.md` M10 section, the roadmap row, `info.md`; `scripts/run_tests.sh` green once, at the end | A | |
 | AC16 | (H) The maintainer flies it: each hull's look near and far, the beams and interceptors, a capital's break-up and blast, disabled hulks, the ancients' mechanics, the fleet sandbox | H | |
