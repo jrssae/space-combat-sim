@@ -37,6 +37,7 @@ impl ScsSimCore {
                 near: v[9] != 0.0,
                 folded: v[10] != 0.0,
                 stand: None,
+                axle: None,
                 swing: None,
             })
             .collect(),
@@ -62,6 +63,14 @@ impl ScsSimCore {
     ) {
         if let Some(r) = usize::try_from(index).ok().and_then(|i| self.rotors.of_mut(ship).get_mut(i)) {
             r.stand = Some((Stand { at, up, zero, trunnion, unrest, turns_only }, angles(aim)));
+        }
+    }
+
+    /// Piece `index` of capital `ship`, which stands on a turning gun, goes round by itself about `at` on that gun, at its own spin.
+    #[func]
+    fn capital_set_rotor_axle(&mut self, ship: i64, index: i64, at: Vector3) {
+        if let Some(r) = usize::try_from(index).ok().and_then(|i| self.rotors.of_mut(ship).get_mut(i)) {
+            r.axle = Some(at);
         }
     }
 

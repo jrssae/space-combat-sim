@@ -65,6 +65,9 @@ pub struct Rotor {
     pub folded: bool,
     /// A gun's stand and where it aims, azimuth and elevation; none for a rotating section.
     pub stand: Option<(Stand, [f64; 2])>,
+    /// Where on the gun it stands on it goes round by itself, about its `axis` at its spin (`CapitalGunCrest`), in that gun's frame; none:
+    /// it moves with the gun.
+    pub axle: Option<Vector3>,
     /// The poses of a part that opens and closes; none for one that spins.
     pub swing: Option<Swing>,
 }
@@ -85,7 +88,10 @@ impl Rotor {
     /// Where it stands on a hull at `hull`, turned as it is now.
     pub fn pose(&self, hull: &Pose) -> Pose {
         match &self.stand {
-            Some((stand, aim)) => compose(hull, &stand.held(*aim)),
+            Some((stand, aim)) => {
+                let gun = compose(hull, &stand.held(*aim));
+                self.axle.map_or(gun, |at| compose(&gun, &(turned(self.axis, self.turn), at)))
+            }
             None if self.swing.is_some_and(|swing| swing.slides) => {
                 compose(hull, &(Basis::IDENTITY, add(self.pivot, scale(self.axis, self.turn as f32))))
             }

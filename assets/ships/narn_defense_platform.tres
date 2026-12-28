@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="ShipSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" uid="uid://csixdcdy0fu46" path="res://src/ship/ship_spec.gd" id="1_ship_spec"]
+
+[resource]
+script = ExtResource("1_ship_spec")
+asset_id = "narn_defense_platform"
+mass = 6e+06
+inertia = Vector3(3.0e+09, 3.4e+09, 3.0e+09)
+pod_main_thrust = 7.5e+06
+pod_retro_thrust = 7.5e+06
+rcs_force_max = Vector3(1.5e+07, 1.5e+07, 0)
+rcs_torque_max = Vector3(1.571e+08, 1.78e+08, 1.571e+08)
+rate_max = Vector3(6, 6, 6)
+hull_max = 12000.0
+ram_safe_dv_mps = 1.0
+ram_lethal_dv_mps = 6.0
+has_cockpit_interior = false
+engine_glow_color = Color(1.8, 1, 1.4, 1)
+main_plumes = false
+dark_drive = true
+damage_layout = &""
+can_open_jump_point = false
+jump_hold_range_m = 0.0
+propulsion = &"gravitic"
+gravitic_fraction = 1.0
+gravitic_side_fraction = 1.0

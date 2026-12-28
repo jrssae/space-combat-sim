@@ -18,6 +18,8 @@ const READY_SHARE: f64 = 1.3;
 const POLE_COS: f32 = 0.95;
 /// A hull rolls for its launchers while its bow is further than this off its target (cosine).
 const ROLLS_COS: f32 = 0.94;
+/// A way with less of it level than this has no bearing to lean along.
+const LEVEL_LEAST: f32 = 0.05;
 
 /// The rest of the think of entry `e` at row `r`, which keeps `post`: `pick` is the warship it would fight.
 #[allow(clippy::too_many_arguments)]
@@ -41,7 +43,11 @@ pub(super) fn think<F: Fn(i64) -> i64>(
             (memory.target, memory.aim) = (rows.body_ids[j], None);
             Some(rows.positions[j])
         }
-        (None, Some(p)) => Some(place(rows, p.row, memory.aim)),
+        // One that only leans does so for the part its guns are laid on, which on a long ship lies far off its middle.
+        (None, Some(p)) => Some(match memory.aim.filter(|_| post.guns_tilt.is_some()) {
+            Some(part) => add(rows.positions[p.row], xform(&rows.bases[p.row], part)),
+            None => place(rows, p.row, memory.aim),
+        }),
         (None, None) => None,
     };
     memory.state = if to.is_some() { STATE_ENGAGE } else { STATE_IDLE };
@@ -57,8 +63,12 @@ pub(super) fn think<F: Fn(i64) -> i64>(
 }
 
 /// How the hull lies to face `to` (World, off its middle): its bow on it, its top as near its own as that leaves. One whose launchers turn
-/// about a line through it rolls instead, so that line stands square to the way it turns: its rounds bear before its bow does.
+/// about a line through it rolls instead, so that line stands square to the way it turns: its rounds bear before its bow does. One whose
+/// guns turn by themselves only leans.
 pub fn facing(post: &Post, basis: &Basis, to: Vector3) -> (Vector3, Vector3) {
+    if let Some(tilt) = post.guns_tilt {
+        return leaning(post, basis, attitude::unit_or(to, post.heading), tilt);
+    }
     let heading = attitude::unit_or(to, post.heading);
     if let Some(axis) = post.turns_about {
         return (heading, rolled(basis, axis, heading));
@@ -85,6 +95,25 @@ fn rolled(basis: &Basis, axis: Vector3, heading: Vector3) -> Vector3 {
     let across = cross(Vector3::new(0.0, 0.0, -1.0), axis); // the hull's own way square to both, at rest
     let there = cross(heading, along);
     normalized(add(scale(along, axis.y), scale(there, across.y)))
+}
+
+// How a hull leans for a target along unit `to`: as it was put, tipped toward it or away by what its guns' `tilt` does not reach.
+fn leaning(post: &Post, basis: &Basis, to: Vector3, tilt: f64) -> (Vector3, Vector3) {
+    let level = |v: Vector3| sub(v, scale(post.up, dot(v, post.up)));
+    let high = libm::asin(f64::from(dot(to, post.up)).clamp(-1.0, 1.0));
+    let lean = high - high.clamp(-tilt, tilt);
+    if lean == 0.0 {
+        return (post.heading, post.up);
+    }
+    // With the target straight over or under it, it goes on leaning the way it does.
+    let toward = [level(to), level(scale(col_b(basis), -high.signum() as f32))].into_iter().find(|v| length(*v) > LEVEL_LEAST);
+    let flat = attitude::unit_or(toward.unwrap_or(post.heading), post.heading);
+    let (s, c) = (libm::sin(lean) as f32, libm::cos(lean) as f32);
+    let tipped = |v: Vector3| {
+        let (a, b) = (dot(v, flat), dot(v, post.up));
+        normalized(add(v, add(scale(flat, a * c - b * s - a), scale(post.up, a * s + b * c - b))))
+    };
+    (tipped(post.heading), tipped(post.up))
 }
 
 // The hostile small craft nearest to row `r` within `reach_m`; the one it faces stays it until another is clearly nearer.

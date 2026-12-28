@@ -118,7 +118,7 @@ static func join(rows: Object, mounts: Array[Dictionary], indices: Dictionary[St
 			if bool(m.get("folds", false)):
 				rows.set_mount_fold(index, float(rig.get("deploy_s", 1.0)), _barrels(rig, "beam_barrels", muzzles)[0])
 		for pair: CapitalGunPair in pairs:
-			if pair.mount == str(m["name"]) and not pair.turns_only:
+			if pair.mount == str(m["name"]) and not pair.turns_only and not pair is CapitalGunCrest:
 				rows.set_mount_body(index, pair.get_instance_id(), pair.housing.get_instance_id() if pair.housing != null else 0)
 		if m["arc"]["meet_m"] > 0.0:
 			rows.set_mount_meeting(index, m["arc"]["meet_m"])

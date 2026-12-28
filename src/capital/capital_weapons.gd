@@ -77,7 +77,12 @@ func refresh(ship: CapitalShip) -> void:
 	var alive: bool = not ship.damageable.hull.destroyed and not _stunned.has(ship) and not VortexCover.hides(ship)
 	for k: int in _owners.size():
 		if _owners[k] == ship:
-			_rows.set_works(k, alive and not _holds(ship, k) and ship.mount_works(str(_mounts[k]["name"])), rate)
+			_rows.set_works(k, alive and not _holds(ship, k) and _stands(ship, k), rate)
+
+
+# Whether `ship`'s mount `index` is there and has power.
+func _stands(ship: CapitalShip, index: int) -> bool:
+	return ship.mount_works(str(_mounts[index]["name"]))
 
 
 # Whether `ship`'s mount `index` was told to hold its fire.

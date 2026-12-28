@@ -42,6 +42,7 @@
     "minbari_flyer": {"distance_m": 49.5, "fills": 0.265, "hull_m": [18.4, 8.2, 40.0]},
     "minbari_nial": {"distance_m": 17.7, "fills": 0.213, "held_by": "length", "hull_m": [7.4, 6.9, 16.0]},
     "minbari_sharlin": {"distance_m": 4024.9, "fills": 0.142, "held_by": "edge", "hull_m": [557.4, 1952.1, 1600.0]},
+    "narn_defense_platform": {"distance_m": 45.2, "fills": 0.356, "hull_m": [38.7, 41.3, 36.6]},
     "narn_frazi": {"distance_m": 23.5, "fills": 0.24, "hull_m": [11.0, 4.6, 22.0]},
     "narn_gquan": {"distance_m": 1388.9, "fills": 0.226, "held_by": "length", "hull_m": [754.3, 164.7, 1200.0]},
     "narn_jadul": {"distance_m": 3646.4, "fills": 0.4, "hull_m": [3096.3, 1858.0, 2717.7]},

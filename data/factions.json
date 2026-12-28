@@ -15,7 +15,7 @@
      "mine": "", "battle_mine": "", "marking": ""},
     {"id": "narn", "name": "Narn Regime",
      "style": "narn", "fighters": ["narn_frazi"],
-     "weapons": ["narn_heavy_laser", "narn_twin_particle", "narn_light_pulse", "frazi_gun"],
+     "weapons": ["narn_heavy_laser", "narn_twin_particle", "narn_tactical_missile", "narn_rocket", "narn_light_pulse", "frazi_gun"],
      "mine": "narn_mine", "battle_mine": "narn_energy_mine", "marking": ""},
     {"id": "centauri", "name": "Centauri Republic",
      "style": "centauri", "fighters": ["centauri_sentri"],

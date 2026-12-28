@@ -1,7 +1,5 @@
 // The capital turrets and launchers (M10-T14), beside the kernel and outside its engine-free guard (test builds only).
-use std::collections::HashMap;
-use std::sync::Arc;
-
+use std::{collections::HashMap, sync::Arc};
 use godot::builtin::Basis;
 
 use super::*;
@@ -15,6 +13,7 @@ mod civilians;
 mod friends;
 mod heavy_spread;
 mod hinged;
+mod house;
 mod one_by_one;
 mod orders;
 mod piloted;
@@ -161,6 +160,7 @@ impl Run {
         };
         let (mut shots, mut tally, mut scratch) = (Vec::new(), Tally::default(), Scratch::default());
         scratch.lane.begin(self.friendly_fire);
+        crate::gun_house::step(&mut self.mounts, &self.owners, &self.owner_of, &world, DT);
         step(&mut self.mounts, &mut self.owners, &self.owner_of, &world, self.now_s, DT, self.tick, &mut shots, &mut scratch, &mut tally);
         self.now_s += DT;
         self.tick += 1;

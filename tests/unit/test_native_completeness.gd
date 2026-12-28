@@ -48,6 +48,7 @@ const SHELLS: Dictionary[String, String] = {
 	"res://native/src/ram_sweep_rows.rs": "the ScsRamSweep class",
 	"res://native/src/rock_stream.rs": "the ScsRockStream class",
 	"res://native/src/static_rows.rs": "the ScsStaticRows class",
+	"res://native/src/gun_house_rows.rs": "the turning housings' part of the ScsCapitalGuns class",
 	"res://native/src/turret_fold_rows.rs": "the folding turrets' part of the ScsCapitalGuns class",
 	"res://native/src/weapon_maths.rs": "the ScsWeaponMaths class",
 	"res://native/src/sim_core.rs": "the ScsSimCore class: the row store, filled from the engine at the sync points",

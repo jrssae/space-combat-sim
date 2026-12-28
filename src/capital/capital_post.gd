@@ -3,7 +3,8 @@ extends Node
 ## What makes a hull of the capital framework a platform that holds its place: one whose loadout says `post`. It is built, hit, pushed and shot
 ## from as any `CapitalShip`, a real body with a helm, but it has no crew and goes nowhere: a ram or a blast pushes it off, and its thrusters
 ## bring it back to where it was put, lying as it was put (`native/src/capital_helm/post.rs`). Its brain only picks its target and turns the
-## whole hull onto it (`capital_brain/on_post.rs`). It never closes, runs, jumps, makes room, joins a fleet or takes an order.
+## whole hull onto it (`capital_brain/on_post.rs`); one whose guns turn all round by themselves only leans, for a target higher or lower
+## than its loadout's `post_leans_past_deg`. It never closes, runs, jumps, makes room, joins a fleet or takes an order.
 ##
 ## Console: `platform` (`PlatformConsole`); the `capital` command and provider count it among the capitals.
 
@@ -42,6 +43,9 @@ func take(world: WorldFrame) -> void:
 		var off: PackedFloat64Array = world.anchor_offset
 		core.capital_set_post(ship.get_instance_id(), place.x + off[0], place.y + off[1], place.z + off[2], lies)
 		core.capital_post_rolls(ship.get_instance_id(), CapitalGunArcs.launchers_turn_about(CapitalGunMounts.of_hardpoints(ship.hardpoints(), ship.type_id)))
+		var row: Dictionary = CapitalData.hull_entry(String(ship.type_id))
+		if row.has("post_leans_past_deg"):
+			core.capital_set_post_lean(ship.get_instance_id(), float(row["post_leans_past_deg"]))
 
 
 ## How far it is from its place now, m; -1 out of play.

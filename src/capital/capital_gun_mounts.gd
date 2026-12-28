@@ -15,6 +15,7 @@ extends RefCounted
 ##   120 deg for a missile and a fore 45 deg for a torpedo. One that turns has an arc, as a pair of guns does.
 ## - A **pair that turns through an arc** (`rig`, `rig_up` and `arc`, a gun's or an interceptor's; `CapitalGunArcs`) aims in the arc's
 ##   own frame: round its turning axis, azimuth 0 the arc's middle. One that `folds` lies on the hull until its ship fights.
+## - A launcher that **rides** on a housing (`rides`, `CapitalGunHouse`) lets its rounds go where that points them.
 ## - An **interceptor** battery (M10-T13, `interceptors_of`) covers the hemisphere over its base's `up` (its elevation range),
 ##   fires its barrels in turn at what comes at its ship or a friend, and never at a ship (role `pd`).
 
@@ -92,6 +93,9 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 			var tubes: Dictionary = (CapitalData.hull_entry(String(type_id)).get("tubes", {}) as Dictionary).get(weapon, {})
 			m["tubes"] = int(tubes.get("a_launcher", 0))
 			m["rounds_a_tube"] = int(tubes.get("rounds_a_tube", 0))
+		if entry.has("rides"):
+			m["rides"] = str(entry["rides"])
+			m["rides_rig"] = CapitalGunHouse.rig_of(hardpoints, m["rides"])
 		out.append(m)
 	return out
 

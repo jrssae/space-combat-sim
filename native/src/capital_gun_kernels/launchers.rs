@@ -6,7 +6,7 @@
 
 use godot::builtin::{Basis, Vector3};
 
-use super::{CELL_CLEAR_M, GunWorld, Mount, NO_BODY, Owner, Shot, enemy, friends::launch_waits, own_hull_blocks, target_velocity};
+use super::{CELL_CLEAR_M, GunWorld, Mount, NO_BODY, Owner, Shot, aim_point, enemy, friends::launch_waits, own_hull_blocks, target_velocity};
 use super::Missile;
 use crate::capital_targets::live_hull;
 use crate::friend_lane::FriendLane;
@@ -83,19 +83,25 @@ pub(super) fn launch<F: Fn(i64) -> Option<usize>>(
     if f64::from(length(sub(place(rows, j, owner.order_aim), pivot))) - span_m(rows, j) > m.spec.reach_m() {
         return; // held from a little further out, launched once in range
     }
+    let (cell, out) = (m.cell_way(basis), way_out(m, owner, world, r, basis, pivot, j));
+    if !m.on_rail(cell, out) {
+        return; // its housing still turns onto the target
+    }
     if launch_waits(m, lane, owner, world, r, basis, pivot, j) {
         m.hold_for_friend();
         return;
     }
     m.wait.fired();
-    let out = way_out(m, owner, world, r, basis, pivot, j);
-    release(m, i, mouth(m, basis, pivot), rows.velocities[r], m.cell_way(basis), out, rows.body_ids[j], now_s, shots);
+    release(m, i, mouth(m, basis, pivot), rows.velocities[r], cell, out, rows.body_ids[j], now_s, shots);
 }
 
 /// The way (World, unit) a round of launcher `m` at `pivot` would meet row `j`.
 fn toward<F: Fn(i64) -> Option<usize>>(m: &Mount, owner: &Owner, world: &GunWorld<'_, F>, r: usize, pivot: Vector3, j: usize) -> Vector3 {
     let rows = world.rows;
-    lead(world, (j, place(rows, j, owner.order_aim)), pivot, rows.velocities[r], &m.spec.pace(), 0.0, m.spec.lifetime_s)
+    // A housing is laid on the part of the ship it is sent at, so what flies straight from it goes there too.
+    let part = owner.order_aim.filter(|_| m.perch.is_some() && rows.body_ids[j] == owner.order);
+    let to = part.map_or_else(|| place(rows, j, owner.order_aim), |p| aim_point(rows, j, p));
+    lead(world, (j, to), pivot, rows.velocities[r], &m.spec.pace(), 0.0, m.spec.lifetime_s)
 }
 
 /// Where the next round of launcher `m` at `pivot` starts from (World): its pivot, or for one that turns the mouth of the tube whose turn it is.
@@ -120,7 +126,11 @@ pub(super) fn way_out<F: Fn(i64) -> Option<usize>>(
     j: usize,
 ) -> Vector3 {
     let cell = m.cell_way(basis);
-    let mut out = add(cell, toward(m, owner, world, r, pivot, j));
+    let toward = toward(m, owner, world, r, pivot, j);
+    if m.perch.is_some() {
+        return m.off_perch(cell, toward);
+    }
+    let mut out = add(cell, toward);
     if f64::from(dot(out, out)) < 1e-6 {
         out = cell;
     }

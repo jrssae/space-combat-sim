@@ -310,7 +310,8 @@ func _add_rotors(asset_id: String, root: String, shut: bool) -> void:
 
 # The guns that turn on a capital's mounts, drawn as the models the mounts name (`rig`), all turned as far outboard from their rest
 # and tilted as far as `pose` says (degrees).
-# The turning guns at a pose: "turn;tilt" for all, then any "mount=turn:tilt" for one mount by name.
+# The turning guns at a pose: "turn;tilt" for all, then any "mount=turn:tilt" for one mount by name; a part that goes
+# round by itself on one is named the same way ("crest=-20").
 func _add_guns(asset_id: String, root: String, pose: PackedStringArray) -> void:
 	var hp: Variant = JSON.parse_string(FileAccess.get_file_as_string(root.path_join(asset_id).path_join("hardpoints.json")))
 	if not hp is Dictionary:
@@ -321,7 +322,7 @@ func _add_guns(asset_id: String, root: String, pose: PackedStringArray) -> void:
 	for field: String in pose.slice(2):
 		var angles: PackedFloat64Array = field.get_slice("=", 1).split_floats(":", false)
 		own[field.get_slice("=", 0)] = Vector2(deg_to_rad(angles[0]), deg_to_rad(angles[1]) if angles.size() > 1 else 0.0)
-	for mount: Dictionary in (hp as Dictionary).get("weapons", []):
+	for mount: Dictionary in (hp as Dictionary).get("weapons", []) + (hp as Dictionary).get("gun_houses", []):
 		var turn: float = own.get(str(mount.get("name", "")), Vector2(all_turn, all_tilt)).x
 		var tilt: float = own.get(str(mount.get("name", "")), Vector2(all_turn, all_tilt)).y
 		var rig_id: String = str(mount.get("rig", ""))
@@ -347,11 +348,30 @@ func _add_guns(asset_id: String, root: String, pose: PackedStringArray) -> void:
 			else:
 				parent.add_child(holder)
 				holder.position = JsonFile.vec3(node["origin"])
-				holder.rotation.x = clampf(tilt, deg_to_rad(lowest), deg_to_rad(float(entry["max_elevation_deg"])))
+				if node.get("motion") is Dictionary and str((node["motion"] as Dictionary)["kind"]) == CapitalGunCrest.MOTION:
+					holder.rotation.y = own.get(str(node["name"]), Vector2.ZERO).x
+				else:
+					holder.rotation.x = clampf(tilt, deg_to_rad(lowest), deg_to_rad(float(entry["max_elevation_deg"])))
 			parents[str(node["name"])] = holder
-			var mesh := MeshInstance3D.new()
-			mesh.mesh = MeshAssets.section_mesh(ShipSpec.ASSET_ROOT.path_join(rig_id), entry.get("mesh", {}), str(node["file"]))
-			holder.add_child(mesh)
+			for at_rest: Vector3 in _places(entry, str(node["name"])):
+				var mesh := MeshInstance3D.new()
+				mesh.mesh = MeshAssets.section_mesh(ShipSpec.ASSET_ROOT.path_join(rig_id), entry.get("mesh", {}), str(node["file"]))
+				if at_rest != Vector3.ZERO:  # a round, on its place in the frame that tilts
+					parent.add_child(mesh)
+					mesh.position = at_rest
+				else:
+					holder.add_child(mesh)
+
+
+# Where a turning gun's model draws its cut `node`: once at its own place, or where each of the rounds it holds lies.
+func _places(entry: Dictionary, node: String) -> Array[Vector3]:
+	for lying: Dictionary in entry.get("rounds", []):
+		if str(lying["node"]) == node:
+			var out: Array[Vector3] = []
+			for at: Variant in lying["places"]:
+				out.append(JsonFile.vec3(at))
+			return out
+	return [Vector3.ZERO]
 
 
 # The model with its engines and lamps dark (M10-T68): its materials' glow off, to see what the glow hides.

@@ -11,6 +11,7 @@ use crate::capital_gun_arcs as arcs;
 use crate::capital_targets::{self, KIND_CAPITAL};
 use crate::crossing_kernels::{self as cross_k, Aimed, Crossing, Flown, PilotsCrossing};
 use crate::friend_lane::{FriendLane, Sides, WARY_TICKS, Wait, enters_body};
+use crate::gun_house::{House, Perch};
 use crate::intercept_kernels::Battery;
 use crate::keep_clear::{self, Block};
 use crate::on_trigger::{FireOrder, OnTrigger};
@@ -137,6 +138,9 @@ pub struct Mount {
     pub body: GunBodies,
     /// The shots it held for a friend in its line (`friend_lane`).
     pub wait: Wait,
+    /// A housing without a weapon of its own that turns with several on it, and a launcher's place on one (`gun_house`).
+    pub house: Option<House>,
+    pub perch: Option<Perch>,
 }
 
 impl Mount {
@@ -198,6 +202,8 @@ impl Mount {
             fold: None,
             body: NO_BODY,
             wait: Wait::default(),
+            house: None,
+            perch: None,
         }
     }
 
@@ -403,6 +409,9 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         note_saved(mounts, owners, owner_of, world, i, now_s, scratch);
         arcs::refresh(mounts, i);
         let m = &mut mounts[i];
+        if m.house.is_some() {
+            continue; // laid by `gun_house::step`
+        }
         if m.spec.role == ROLE_PD {
             if m.works && m.rate > 0.0 && world.owner_rows[owner_of[i] as usize] >= 0 {
                 arcs::idle(m, dt); // a battery on an arc turns to what it wants
@@ -459,20 +468,6 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             fire_gun(m, i, owner, world, r, &basis, pivot, j, now_s, dt, tick, shots, &mut scratch.lane, tally);
         }
     }
-}
-
-/// A burst its gun cannot carry on ends there and recharges from its start (Q76): its target lost, or its next shot held a
-/// whole spacing past due (the target out of its arc or its line).
-pub fn end_stalled_burst(m: &mut Mount, now_s: f64) {
-    if m.burst_fired == 0 {
-        return;
-    }
-    if m.target != 0 && now_s <= m.ready_at + m.spec.burst_spacing_s + 1e-6 {
-        return;
-    }
-    m.burst_fired = 0;
-    let next = m.burst_started_s + m.spec.cycle_s;
-    m.ready_at = m.ready_at.max(now_s + (next - now_s).max(0.0) / m.rate.max(1e-6));
 }
 
 // A gun's tick at its target (row `j`): the lead and the slew, then its gate, its own hull, and the shot of every barrel.
@@ -629,35 +624,6 @@ fn line_meets<F: Fn(i64) -> Option<usize>>(
         }
         None => segment_distance(from, to, rows.positions[j]) <= rows.radii[j] + gun.hit_radius,
     }
-}
-
-/// Ship `body` leaves: its mounts and its owner go, the rest keep their order. Its missiles in flight fly on, guided as before,
-/// naming no mount (`NO_MOUNT`); every other missile keeps naming its own mount.
-pub fn remove_owner(
-    mounts: &mut Vec<Mount>,
-    owners: &mut Vec<Owner>,
-    owner_of: &mut Vec<u32>,
-    missiles: &mut [Missile],
-    body: i64,
-) {
-    let Some(o) = owners.iter().position(|w| w.body == body) else {
-        return;
-    };
-    for missile in missiles.iter_mut() {
-        let k = missile.mount as usize;
-        if k >= mounts.len() {
-            continue;
-        }
-        missile.mount = if mounts[k].owner == body {
-            NO_MOUNT
-        } else {
-            (k - mounts[..k].iter().filter(|m| m.owner == body).count()) as u32
-        };
-    }
-    mounts.retain(|m| m.owner != body);
-    owners.remove(o);
-    owner_of.clear();
-    owner_of.extend(mounts.iter().map(|m| owners.iter().position(|w| w.body == m.owner).unwrap_or(0) as u32));
 }
 
 /// Whether row `j` is a capital to a gun: a capital or any hull bigger than a fighter.
@@ -987,11 +953,13 @@ pub mod racks;
 mod rain;
 mod saving;
 mod spec;
+mod upkeep;
 pub(crate) use launchers::{Speeding, leaving, publish_thrust, steer_missiles};
 pub(crate) use spec::{GunSpec, SpeedUp};
 pub(crate) use locked_ahead::{crossing_open, crossing_range};
 pub(crate) use rain::Rain;
 pub(crate) use saving::note_saved;
+pub(crate) use upkeep::{end_stalled_burst, remove_owner};
 
 #[cfg(test)]
 mod tests;

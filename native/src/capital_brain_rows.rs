@@ -498,6 +498,14 @@ impl ScsSimCore {
         }
     }
 
+    /// Capital `body`, on a post, has guns that turn all round by themselves and tilt `tilt_deg` up and down: its hull only leans for the rest.
+    #[func]
+    fn capital_set_post_lean(&mut self, body: i64, tilt_deg: f64) {
+        if let Some(post) = self.capitals.index_of(body).and_then(|i| self.capitals.rows[i].entry.helm.post.as_mut()) {
+            post.guns_tilt = Some(tilt_deg.clamp(0.0, 90.0).to_radians());
+        }
+    }
+
     /// How far capital `body` is from its place, m; -1 for a hull that keeps none.
     #[func]
     fn capital_off_post_m(&self, body: i64) -> f64 {

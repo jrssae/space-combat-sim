@@ -14,9 +14,10 @@ data/capitals/loadouts.json            a hull's `post`
 ```
 
 An armed platform is a hull of the capital framework, built, painted, hit, lit and broken up as any `CapitalShip`, that keeps a place in space.
-They are the Centauri blockade platform (`centauri_blockade_platform`, [its page](../../assets-capital/ships/centauri_blockade_platform.md)) and
-the Earth Alliance's Aegis (`ea_aegis`, [its page](../../assets-capital/ships/ea_aegis.md)). The Centauri one's guns reach 5 km, near the player
-and in the far, coarse simulation alike.
+There are the Centauri blockade platform (`centauri_blockade_platform`, [its page](../../assets-capital/ships/centauri_blockade_platform.md); its
+guns reach 5 km, near the player and in the far, coarse simulation alike), the Earth Alliance's Aegis (`ea_aegis`,
+[its page](../../assets-capital/ships/ea_aegis.md)) and the Narn defense platform (`narn_defense_platform`,
+[its page](../../assets-capital/ships/narn_defense_platform.md)).
 A station tied to the World's anchor is something else: [§22.35](moored-stations.md).
 
 - **The post.** With `"post": true` in its loadout entry, `CapitalAssembly` gives the hull a `CapitalPost`. The place where it enters play is
@@ -33,6 +34,9 @@ A station tied to the World's anchor is something else: [§22.35](moored-station
   far off the axis they begin. With all of them lost the reactor overheats: after that time (`SimClock`) it blows as if shot, wherever the ship
   is and whoever looks. A lost one is charred and vents gas, the body glows from the reactor outward, and the target display says
   `OVERHEATING 42 S` (`TargetInfo.warning`). A repair stops it. A hulk never starts one, and one that was counting goes dark but still blows.
+- **One that only leans.** A hull whose guns turn all round by themselves has `post_leans_past_deg` in its loadout entry: it lies as it was put while
+  its target is no more than that many degrees above or below its level, and tips by the rest, toward or away, never round. It leans for the part of a
+  ship its guns are laid on (`leaning` in `on_post.rs`). Give it a little less than its guns tilt.
 - **No crew.** It has no captain's voice, no escape pods, and no pilot: the catalogue's role `platform` (`ShipCatalog.is_platform`) keeps it out of
   fleets, encounters, and the ships to fly.
 - **Groups.** `PlatformMesh` lays a group at rest, each platform covering its neighbors. A scenario's `platforms[]`
@@ -41,7 +45,7 @@ A station tied to the World's anchor is something else: [§22.35](moored-station
 
   | Key | Type | Default | Meaning |
   |---|---|---|---|
-  | `type` | str | required | a platform of the catalogue (`centauri_blockade_platform`, `ea_aegis`) |
+  | `type` | str | required | a platform of the catalogue (`centauri_blockade_platform`, `ea_aegis`, `narn_defense_platform`) |
   | `faction` | str | the type's | whose they are |
   | `name` | str | the type's | each gets a number after it |
   | `count` | int | 1 | 1 to 200 |
@@ -51,7 +55,8 @@ A station tied to the World's anchor is something else: [§22.35](moored-station
   | `forward` | vec3 | `[0, 0, -1]` | the way they face with nothing to fight |
 
 - **Console.** `platform list`, `lay`, `push <m/s>` (off their places, to watch them come back), `overheat [name]` (starts the countdown), and `clear`; `state platform`. The `capital` command
-  works on a platform too. The scenarios `centauri_blockade` and `ea_aegis_post` are the sandboxes.
+  works on a platform too. The scenarios `centauri_blockade`, `ea_aegis_post` and `narn_defense` are the sandboxes.
 - **Add one.** Build the hull by `docs/howto-capital-ship.md`, give its loadout `"post": true` and its catalogue row the role `platform`, and enter
   its thrusters in `data/capitals/handling.json`.
-- **Tests.** Rust `capital_helm::tests::post`, `capital_brain::tests::on_post`; GUT `test_platform_mesh`, `test_platform_threads`, `test_centauri_blockade_platform`, `test_ea_aegis`.
+- **Tests.** Rust `capital_helm::tests::post`, `capital_brain::tests::on_post`; GUT `test_platform_mesh`, `test_centauri_blockade_platform`,
+  `test_ea_aegis`, `test_narn_defense_platform`, `test_platform_threads`, `test_narn_platform_threads`.

@@ -117,7 +117,7 @@ func join(ship: CapitalShip) -> void:
 				groups.append(m["turns"])
 			_rows.set_beam_turn(index, groups.find(m["turns"]), m["gap_s"])
 		if m.has("turret"):
-			_rows.set_beam_ride(index, m["turret"], OVERHEAD_DEG)
+			_rows.set_beam_ride(index, m["turret"], 0.0 if m.get("housed", false) else OVERHEAD_DEG)
 			if not _riding.has(ship):
 				_riding.append(ship)
 		if (m["spec"] as WeaponSpec).takes_all_power():

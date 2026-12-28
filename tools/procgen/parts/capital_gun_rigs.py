@@ -2,7 +2,8 @@
 asset of its own in the grid turrets' rig format, which the mount's ``rig`` names. The hull carries only what stands still.
 
 The manifest's ``collision`` holds a piece for what tilts with the barrels (:data:`TILTING`, in the pitch node's frame) and, for a gun
-with a housing that turns but does not tilt, one for that (:data:`TURNING`, in the yaw node's frame).
+with a housing that turns but does not tilt, one for that (:data:`TURNING`, in the yaw node's frame). What goes round on the gun by itself
+(a node whose motion is ``spin``) has its own piece about its own axis (:data:`SPINNING`).
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ from ..core.textured_mesh import TexturedPart, phase_steps, write_textured_mesh
 from ..styles import Style
 from . import grid_turret_kit as kit
 
-TILTING, TURNING = "pair", "carriage"  # the pieces of the model's collision
+TILTING, TURNING, SPINNING = "pair", "carriage", "spinning"  # the pieces of the model's collision
 
 
 def write_rig(ctx: BuildContext, rig: kit.Rig, style: Style, coat: Mapping[str, float], shapes: Mapping[str, Sequence[col.Shape]]) -> AssetOutputs:
@@ -48,4 +49,4 @@ def write_rig(ctx: BuildContext, rig: kit.Rig, style: Style, coat: Mapping[str, 
     return AssetOutputs(rig.asset_id, out_dir, manifest, (*files, *paths, write_manifest(out_dir, manifest)), ())
 
 
-__all__ = ["TILTING", "TURNING", "write_rig"]
+__all__ = ["SPINNING", "TILTING", "TURNING", "write_rig"]

@@ -245,7 +245,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
     }
     let mut pieces = Vec::new();
     for i in 0..mounts.len() {
-        if mounts[i].spec.role == ROLE_PD {
+        if mounts[i].spec.role == ROLE_PD || mounts[i].house.is_some() {
             continue;
         }
         ck::note_taken(mounts, owner_of, i, scratch);

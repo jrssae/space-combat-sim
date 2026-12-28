@@ -18,7 +18,7 @@ from . import docking_collar
 from . import ea_aegis, ea_asimov, ea_asteroid_base, ea_asteroid_colony, ea_earthforce_one, ea_explorer, ea_hyperion, ea_mining_transport, ea_nova, ea_omega, ea_shuttles, ea_survey_shuttle, ea_thunderbolt, ea_warlock, ea_work_ships
 from . import grid_heavy_cannon, grid_heavy_turret, grid_interceptor_turret, grid_rapid_gun, grid_small_turret
 from . import grid_interceptor_battery, isa_victory, isa_whitestar, jumpgate, planet, saturn_family, skylark_transport
-from . import maintenance_bot, minbari_flyer, minbari_nial, minbari_sharlin, narn_frazi, narn_gquan, narn_jadul, narn_jastat, narn_transport, nav_buoy, organic_test_hull
+from . import maintenance_bot, minbari_flyer, minbari_nial, minbari_sharlin, narn_defense_platform, narn_frazi, narn_gquan, narn_jadul, narn_jastat, narn_transport, nav_buoy, organic_test_hull
 from . import raider_fighter, raider_strike_carrier, shadow_battlecrab, shadow_fighter, shadow_scout
 from . import sfx_combat, sfx_ui, sfx_world, sky_default, space_mines
 from . import starfury_aurora, vorlon_destroyer, vorlon_fighter, vorlon_heavy_cruiser, vree_xill
@@ -96,6 +96,8 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "minbari_flyer": minbari_flyer.build,
     "minbari_nial": minbari_nial.build,
     "minbari_sharlin": minbari_sharlin.build,
+    "narn_defense_platform": narn_defense_platform.build,
+    "narn_defense_platform_guns": narn_defense_platform.build_guns,
     "narn_frazi": narn_frazi.build,
     "narn_gquan": narn_gquan.build,
     "narn_jadul": narn_jadul.build,
@@ -207,6 +209,6 @@ PEAK_MB: dict[str, int] = {
     "saturn_4_transport": 1700, "saturn_8_transport": 1700, "grid_heavy_cannon": 1700, "raider_fighter": 1700,
     "narn_transport": 1600, "saturn_3_freighter": 1600, "grid_interceptor_battery": 1500,
     "grid_heavy_turret": 1700, "grid_interceptor_turret": 1700, "grid_rapid_gun": 1700, "grid_small_turret": 1700,
-    "ea_aegis": 3000, "centauri_blockade_platform": 1500, "centauri_brezebel": 1400, "jumpgate": 1300, "ea_atmo_shuttle": 1300, "brakiri_bokmai": 1300,
+    "ea_aegis": 3000, "centauri_blockade_platform": 1500, "narn_defense_platform": 1500, "narn_defense_platform_guns": 1500, "centauri_brezebel": 1400, "jumpgate": 1300, "ea_atmo_shuttle": 1300, "brakiri_bokmai": 1300,
 }
 DEFAULT_PEAK_MB = 1300  # an asset not measured yet: about the lighter textured hulls

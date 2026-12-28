@@ -129,7 +129,7 @@ const CROSSING_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis,
 const CAPITAL_GUN_KERNEL_FILE: String = "res://native/src/capital_gun_kernels.rs"
 const CAPITAL_GUN_KERNEL_USER: String = "res://native/src/capital_gun_rows.rs"
 const CAPITAL_GUN_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::brain_maths::",
-		"use crate::capital_gun_arcs as arcs;", "use crate::crossing_kernels::", "use crate::friend_lane::", "use crate::intercept_kernels::", "use crate::on_trigger::", "use crate::rows::", "use crate::stealth;", "use crate::surface::", "use crate::turret_fold::", "use crate::turret_kernels::", "use crate::v3::", "use crate::weapon_kernels::", "use friends::", "use launchers::", "use locked_ahead::", "use crate::station_target::", "use crate::capital_targets::", "use crate::keep_clear::"]
+		"use crate::capital_gun_arcs as arcs;", "use crate::crossing_kernels::", "use crate::friend_lane::", "use crate::gun_house::", "use crate::intercept_kernels::", "use crate::on_trigger::", "use crate::rows::", "use crate::stealth;", "use crate::surface::", "use crate::turret_fold::", "use crate::turret_kernels::", "use crate::v3::", "use crate::weapon_kernels::", "use friends::", "use launchers::", "use locked_ahead::", "use upkeep::", "use crate::station_target::", "use crate::capital_targets::", "use crate::keep_clear::"]
 const LOCKED_AHEAD_FILE: String = "res://native/src/capital_gun_kernels/locked_ahead.rs"  # guns whose shots cross at the target's range
 const LOCKED_AHEAD_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use godot::builtin::Vector3;", "use crate::brain_maths::",
 		"use crate::crossing_kernels::", "use crate::friend_lane::", "use crate::rows::", "use crate::turret_kernels::", "use crate::v3::", "use super::{", "use crate::station_target::"]
@@ -139,14 +139,14 @@ const PILOTED_USE_ALLOWED: Array[String] = ["use crate::capital_targets::", "use
 ## Their part for the launchers and the guided rounds, and for the missiles a fighter carries under its wings.
 const RAIN_FILE: String = "res://native/src/capital_gun_kernels/rain.rs"  # guns that fire unevenly
 const RAIN_USE_ALLOWED: Array[String] = ["use super::Mount;", "use crate::turret_kernels::unit_hash;"]
-const LAUNCHER_FILES: Array[String] = ["res://native/src/capital_gun_kernels/aim_again.rs", "res://native/src/capital_gun_kernels/saving.rs", "res://native/src/capital_gun_kernels/launchers.rs", "res://native/src/capital_gun_kernels/racks.rs", "res://native/src/capital_gun_kernels/one_by_one.rs"]
+const LAUNCHER_FILES: Array[String] = ["res://native/src/capital_gun_kernels/aim_again.rs", "res://native/src/capital_gun_kernels/saving.rs", "res://native/src/capital_gun_kernels/launchers.rs", "res://native/src/capital_gun_kernels/racks.rs", "res://native/src/capital_gun_kernels/one_by_one.rs", "res://native/src/capital_gun_kernels/upkeep.rs"]
 const LAUNCHERS_USE_ALLOWED: Array[String] = ["use crate::capital_targets::", "use godot::builtin::{Basis, Vector3};", "use godot::builtin::Basis;", "use godot::builtin::Vector3;", "use crate::on_trigger::", "use crate::tier_fire::roll;", "use crate::stealth;", "use crate::round_pace::",
 		"use crate::friend_lane::", "use crate::rows::", "use crate::turret_kernels as tk;", "use crate::v3::", "use crate::weapon_kernels::", "use super::", "use crate::station_target::"]
 const ON_TRIGGER_FILE: String = "res://native/src/on_trigger.rs"
-## The guns that turn through an arc and the turrets that fold: held to the kernels' rules; they import the mounts and the turrets' maths.
-const CAPITAL_GUN_ARC_FILES: Array[String] = ["res://native/src/capital_gun_arcs.rs", "res://native/src/turret_fold.rs"]
+## The guns that turn through an arc, the turrets that fold, and the housings with several weapons on them: held to the kernels' rules; they import the mounts and the turrets' maths.
+const CAPITAL_GUN_ARC_FILES: Array[String] = ["res://native/src/capital_gun_arcs.rs", "res://native/src/turret_fold.rs", "res://native/src/gun_house.rs"]
 const CAPITAL_GUN_ARCS_USE_ALLOWED: Array[String] = ["use std::f64::consts::", "use godot::builtin::Vector3;", "use godot::builtin::{Basis, Vector3};", "use crate::v3::",
-		"use crate::capital_gun_arcs as arcs;", "use crate::capital_gun_kernels::", "use crate::intercept_kernels::", "use crate::turret_kernels"]
+		"use crate::capital_gun_arcs as arcs;", "use crate::capital_gun_kernels::", "use crate::intercept_kernels::", "use crate::turret_kernels", "use crate::capital_targets::", "use crate::station_target::", "use crate::weapon_kernels::"]
 ## The far capitals' fire (M10-T85): a far ship's mounts as seeded rolls, held to the kernels' rules; it imports the capital gun
 ## kernel, the row tables, the surfaces' maths, the tier's seeded roll, the turret kernels' cycle and the vector maths only. The
 ## shell (`capital_gun_rows.rs`) is what GDScript reaches.

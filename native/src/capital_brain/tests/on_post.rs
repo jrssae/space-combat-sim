@@ -2,6 +2,7 @@
 use super::*;
 use crate::capital_brain::on_post::facing;
 use crate::capital_helm::post::Post;
+use crate::v3::cross;
 
 const FIGHTER: u8 = 0;
 
@@ -35,6 +36,30 @@ fn it_leans_for_a_target_above_and_keeps_its_top_up() {
     assert!(dot(heading, up).abs() < 1e-5 && up.y > 0.7, "{up:?}");
     let (_, up) = facing(&post, &Basis::IDENTITY, v(10.0, 900.0, 0.0));
     assert_eq!(up, v(0.0, 1.0, 0.0), "straight above it leaves its roll alone");
+}
+
+#[test]
+fn with_guns_that_turn_by_themselves_it_only_leans_for_what_they_cannot_tilt_to() {
+    let tilt = 6f64.to_radians();
+    let post = Post { guns_tilt: Some(tilt), ..Post::new([0.0; 3], &Basis::IDENTITY) };
+    let level = (post.heading, post.up);
+    for low in [v(900.0, 0.0, 0.0), v(-700.0, 60.0, 300.0), v(0.0, -80.0, 900.0)] {
+        assert_eq!(facing(&post, &Basis::IDENTITY, low), level, "{low}: its guns reach that alone");
+    }
+    for to in [v(500.0, 400.0, 0.0), v(-300.0, -900.0, 200.0), v(20.0, 1500.0, 900.0), v(0.0, -400.0, -700.0)] {
+        let (heading, up) = facing(&post, &Basis::IDENTITY, to);
+        assert!(dot(heading, up).abs() < 1e-5 && (length(up) - 1.0).abs() < 1e-5);
+        let left = libm::asin(f64::from(dot(normalized(to), up)));
+        assert!((left.abs() - tilt).abs() < 1e-4, "{to}: the guns' tilt takes the rest, {left}");
+        let high = libm::asin(f64::from(normalized(to).y));
+        let tipped = libm::acos(f64::from(up.y));
+        assert!((tipped - (high.abs() - tilt)).abs() < 1e-3, "{to}: it tips no further than it must");
+    }
+    // Straight over it there is no bearing: it goes on the way it leans already.
+    let (_, first) = facing(&post, &Basis::IDENTITY, v(300.0, 900.0, 0.0));
+    let leant = Basis::from_cols(cross(first, v(0.0, 0.0, 1.0)), first, v(0.0, 0.0, 1.0));
+    let (_, up) = facing(&post, &leant, v(0.0, 900.0, 0.0));
+    assert!(dot(normalized(v(up.x, 0.0, up.z)), normalized(v(first.x, 0.0, first.z))) > 0.999, "{first:?} {up:?}");
 }
 
 #[test]

@@ -303,9 +303,10 @@ def hardpoint_lists(modules: Sequence[cp.Module], offset: np.ndarray) -> dict[st
     lettering, ``core/glyphs.py``) and, when the hull has any, ``doors`` (a bay's roll-up door), ``docking_ports`` (collars, in
     the small craft's form: ``position``, ``out``, ``up``), ``seats`` (the guns the model shows, M10-T68), ``cradles`` (the
     pads fighters dock on outside the hull, in the form ``CarrierCradles`` reads), ``emitters`` (whose beams meet at the spec's
-    ``meeting_point``) and ``jets`` (its maneuvering jets), in module order."""
+    ``meeting_point``), ``jets`` (its maneuvering jets) and ``gun_houses`` (what weapons that name it in ``rides`` turn with), in
+    module order."""
     out: dict[str, list[dict[str, Any]]] = {"weapons": [], "bays": [], "engines": [], "lights": [], "marks": [], "doors": [], "docking_ports": [],
-                                            "seats": [], "cradles": [], "emitters": [], "jets": []}
+                                            "seats": [], "cradles": [], "emitters": [], "jets": [], "gun_houses": []}
     for m in modules:
         for h in m.hardpoints:
             base = {"name": h.name, "section": m.section, "position": cv.r(h.position - offset)}
@@ -330,11 +331,13 @@ def hardpoint_lists(modules: Sequence[cp.Module], offset: np.ndarray) -> dict[st
                 reach = float(params.pop("approach_m"))
                 out["cradles"].append({**base, **params, "forward": cv.r(h.forward), "up": cv.r(h.up), "approach_from": cv.r(h.position + reach * h.up - offset),
                                        "approach": cv.r(-h.up), "release": cv.r(h.up)})
+            elif h.kind == cp.GUN_HOUSE:
+                out["gun_houses"].append({**base, "forward": cv.r(h.forward), "up": cv.r(h.up), **params})
             elif h.kind == cp.EMITTER:
                 out["emitters"].append({**base, "forward": cv.r(h.forward), "up": cv.r(h.up), **params})
             else:
                 out["lights"].append({**base, "direction": cv.r(h.forward), **params})
-    for optional in ("doors", "docking_ports", "seats", "cradles", "emitters", "jets"):
+    for optional in ("doors", "docking_ports", "seats", "cradles", "emitters", "jets", "gun_houses"):
         if not out[optional]:
             del out[optional]  # a hull without them writes what it always did
     return out

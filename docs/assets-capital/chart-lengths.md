@@ -29,6 +29,7 @@ this table wins. A built hull takes its length when it is next rebuilt; a hull n
 | Centauri Sentri | `centauri_sentri` | **15.45** | 15.45 | done (T38) |
 | Centauri blockade platform (not on the chart) | `centauri_blockade_platform` | **100** across its guns | 100.0 | the maintainer's size (Q569) |
 | EA Aegis platform (not on the chart) | `ea_aegis` | **400** over its heat exchangers | 400.0 | the maintainer's size (Q567) |
+| Narn defense platform (not on the chart) | `narn_defense_platform` | **100** across its crescent | 100.0 | the maintainer's size (Q561) |
 | Brakiri Avioki | `brakiri_avioki` | **1 000** | 1 000 | done |
 | Vorlon transport | `vorlon_destroyer` | **100** | 100.0 | T36: it is the Vorlon transport (Q215) |
 | Vorlon heavy cruiser | `vorlon_heavy_cruiser` | **1 528** | 1 528 | T60: the model's file calls it a dreadnought (Q49) |

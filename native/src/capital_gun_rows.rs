@@ -22,6 +22,7 @@ use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_TIER};
 use crate::capital_gun_kernels::{self as ck, GunWorld, Missile, Mount, Owner, Shot, Tally};
 use crate::capital_intercepts::{GuardView, Guards, Met, PulseShot};
 use crate::grid_kernels::{KIND_INTERCEPT, KIND_MISSILE};
+use crate::gun_house;
 use crate::intercept_kernels::Battery;
 use crate::missile_racks::{self, RackBay};
 use crate::on_trigger::{FireOrder, OnTrigger, Standing};
@@ -461,7 +462,7 @@ impl ScsCapitalGuns {
     fn standing(&self, body: i64) -> PackedInt64Array {
         let order = self.owners.iter().find(|w| w.body == body).map_or(0, |o| o.order);
         let (mut guns, mut guards) = (Standing::default(), Standing::default());
-        for m in self.mounts.iter().filter(|m| m.owner == body && m.trigger.is_none()) {
+        for m in self.mounts.iter().filter(|m| m.owner == body && m.trigger.is_none() && m.house.is_none()) {
             let of = if m.spec.role == ck::ROLE_PD { &mut guards } else { &mut guns };
             of.count(m.works, m.target, order);
         }
@@ -746,6 +747,7 @@ impl ScsCapitalGuns {
                 );
             }
             turret_fold::step(&mut self.mounts, &self.owners, &self.owner_of, &world, delta);
+            gun_house::step(&mut self.mounts, &self.owners, &self.owner_of, &world, delta);
             ck::steer_missiles(&mut self.missiles, &guard.bolts, &self.owners, &world, delta, &mut self.steers);
             ck::step(
                 &mut self.mounts,
@@ -795,6 +797,7 @@ impl ScsCapitalGuns {
                 ticks_per_s: (1.0 / delta).round().max(1.0) as i64,
                 seed: guard.tier_seed,
             };
+            gun_house::step(&mut self.mounts, &self.owners, &self.owner_of, &far_world, delta);
             self.scratch.lane.begin(false); // a far ship's rolls land on their target alone
             cf::step(
                 &mut self.far,

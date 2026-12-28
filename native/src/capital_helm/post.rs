@@ -20,11 +20,14 @@ pub struct Post {
     pub up: Vector3,
     /// The line through the hull (its own frame, unit) that its launchers turn round; none for a hull whose roll does not matter to its guns.
     pub turns_about: Option<Vector3>,
+    /// Its guns turn by themselves and tilt this far, rad: the hull never turns to face a target, it leans for one higher or lower than
+    /// that. None: it brings its bow onto the target.
+    pub guns_tilt: Option<f64>,
 }
 
 impl Post {
     pub fn new(at: [f64; 3], basis: &Basis) -> Post {
-        Post { at, heading: neg(col_c(basis)), up: col_b(basis), turns_about: None }
+        Post { at, heading: neg(col_c(basis)), up: col_b(basis), turns_about: None, guns_tilt: None }
     }
 
     /// The way from `position` to the place, the World's origin at `origin` in universe coordinates.

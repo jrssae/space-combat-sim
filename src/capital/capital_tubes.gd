@@ -54,6 +54,11 @@ func has(ship: CapitalShip) -> bool:
 	return _stocks.has(ship)
 
 
+## The weapon the numbers of `rounds` give at place `slot` for `ship`.
+func weapon_of(ship: CapitalShip, slot: int) -> String:
+	return _stocks[ship][slot]
+
+
 ## The names of `ship`'s launchers that have no round left.
 func dry(ship: CapitalShip) -> PackedStringArray:
 	var out := PackedStringArray()

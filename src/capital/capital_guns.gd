@@ -62,6 +62,7 @@ var _console: GunConsole = null
 var _intercept_console: InterceptConsole = null
 var _turning: Dictionary[CapitalShip, PackedStringArray] = {}  # the mounts of a ship that turn through an arc, in order
 var _folding: Dictionary[CapitalShip, PackedStringArray] = {}  # a ship's turrets that fold away, in order
+var _housed: Dictionary[CapitalShip, PackedInt32Array] = {}  # the ships with a housing, and the rounds shown in it
 var _intercepts_held: Dictionary = {}  # ship -> true: its interceptors told to hold
 var _pool: MuzzleFlashPool = null
 var _fx: FxPool = null
@@ -128,6 +129,7 @@ func join(ship: CapitalShip) -> void:
 		leave(ship)
 	var mounts: Array[Dictionary] = CapitalGunMounts.of_hardpoints(ship.hardpoints(), ship.type_id)
 	mounts.append_array(CapitalGunMounts.interceptors_of(ship.hardpoints(), ship.type_id))
+	mounts.append_array(CapitalGunHouse.mounts_of(ship.hardpoints()))
 	if mounts.is_empty():
 		return
 	_add_owner(ship)
@@ -157,6 +159,8 @@ func join(ship: CapitalShip) -> void:
 	var folding: PackedStringArray = CapitalGunMounts.folding(ship.hardpoints())
 	if not folding.is_empty():
 		_folding[ship] = folding
+	if CapitalGunHouse.join(_rows, mounts, indices):
+		_housed[ship] = PackedInt32Array()
 	_watch(ship)
 	BatteryFlare.add_to(ship, mounts)
 	tubes.put(ship, left)
@@ -169,13 +173,26 @@ func leave(ship: CapitalShip) -> void:
 	super(ship)
 	_turning.erase(ship)
 	_folding.erase(ship)
+	_housed.erase(ship)
 	_intercepts_held.erase(ship)
 	tubes.leave(ship)
 
 
 # The interceptors go by an order of their own (`hold_interceptors`).
 func _holds(ship: CapitalShip, index: int) -> bool:
+	if is_house(index):
+		return false  # the beams on it are free to fire
 	return _intercepts_held.has(ship) if is_interceptor(index) else super(ship, index)
+
+
+# A housing is no weapon that a hit takes out: it turns while its section stands.
+func _stands(ship: CapitalShip, index: int) -> bool:
+	return ship.damage.section_stands(str(_mounts[index]["section"])) if is_house(index) else super(ship, index)
+
+
+## Whether mount `index` is a housing without a weapon of its own (`CapitalGunHouse`).
+func is_house(index: int) -> bool:
+	return index >= 0 and index < _mounts.size() and str(_mounts[index]["kind"]) == CapitalGunHouse.KIND
 
 
 ## Whether mount `index` is an interceptor battery.
@@ -248,12 +265,12 @@ func readiness(ship: CapitalShip, mode: int) -> PackedFloat64Array:
 	return out
 
 
-## Where `ship`'s turrets that fold hold their beams now, for `ScsBeamRows.ride`; empty for a ship without.
+## Where `ship`'s turrets that fold and its housings hold their beams now, for `ScsBeamRows.ride`; empty for a ship without.
 func fold_lines(ship: CapitalShip) -> PackedFloat64Array:
-	return _rows.fold_lines(ship.get_instance_id()) if _rows != null and _folding.has(ship) else PackedFloat64Array()
+	return _rows.fold_lines(ship.get_instance_id()) if _rows != null and (_folding.has(ship) or _housed.has(ship)) else PackedFloat64Array()
 
 
-## The bodies the beams on `ship`'s folding turrets want, one a turret (0: none): the turrets lay them there between shots to stop.
+## The bodies the beams on `ship`'s folding turrets and housings want, one a line (0: none): those lay them there, a turret between shots to stop.
 func lead_folds(ship: CapitalShip, targets: PackedInt64Array) -> void:
 	if _rows != null:
 		_rows.lead_folds(ship.get_instance_id(), targets)
@@ -281,7 +298,7 @@ func missiles_in_flight() -> int:
 func mounts_of(ship: CapitalShip) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	for k: int in _owners.size():
-		if _owners[k] == ship and not is_interceptor(k):
+		if _owners[k] == ship and not is_interceptor(k) and not is_house(k):
 			out.append(k)
 	return out
 
@@ -365,6 +382,8 @@ func step_now(sim: SimCore, now_s: float, delta: float) -> void:
 		CapitalGunPair.aim_all(ship, _turning[ship], _rows.arc_poses(ship.get_instance_id()))
 		if _folding.has(ship):
 			CapitalGunPair.raise_all(ship, _folding[ship], fold_lines(ship))
+	for ship: CapitalShip in _housed:
+		_show_rounds(ship)
 	if out.size() < 5:
 		return
 	var fired: PackedInt32Array = out[0]
@@ -395,6 +414,16 @@ func step_now(sim: SimCore, now_s: float, delta: float) -> void:
 		far.take(_rows, out, _owners)
 	if out.size() >= 22:
 		racks.take(out)
+
+
+# The rounds `ship` fired are gone from its housing.
+func _show_rounds(ship: CapitalShip) -> void:
+	var left: PackedInt32Array = tubes.rounds(ship)
+	if left == _housed[ship]:
+		return
+	_housed[ship] = left
+	for slot: int in left.size():
+		CapitalGunPair.show_rounds(ship, tubes.weapon_of(ship, slot), left[slot])
 
 
 # Each pulse a battery fired: a blue-white flash at its muzzle and the battery's sound.
