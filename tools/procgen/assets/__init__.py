@@ -17,7 +17,7 @@ from . import drazi_stormfalcon
 from . import docking_collar
 from . import ea_aegis, ea_asimov, ea_asteroid_base, ea_asteroid_colony, ea_earthforce_one, ea_explorer, ea_hyperion, ea_mining_transport, ea_nova, ea_omega, ea_shuttles, ea_survey_shuttle, ea_thunderbolt, ea_warlock, ea_work_ships
 from . import grid_heavy_cannon, grid_heavy_turret, grid_interceptor_turret, grid_rapid_gun, grid_small_turret
-from . import grid_interceptor_battery, io_transfer_station, isa_victory, isa_whitestar, jumpgate, planet, saturn_family, skylark_transport
+from . import grid_interceptor_battery, io_transfer_station, isa_victory, isa_whitestar, jumpgate, planet, saturn_bait_turrets, saturn_family, skylark_transport
 from . import maintenance_bot, minbari_flyer, minbari_nial, minbari_sharlin, narn_defense_platform, narn_frazi, narn_gquan, narn_jadul, narn_jastat, narn_transport, nav_buoy, organic_test_hull
 from . import raider_fighter, raider_strike_carrier, shadow_battlecrab, shadow_fighter, shadow_scout
 from . import sfx_combat, sfx_ui, sfx_world, sky_default, space_mines
@@ -128,6 +128,7 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "vree_xill": vree_xill.build,
     "vorlon_heavy_cruiser": vorlon_heavy_cruiser.build,
     **saturn_family.BUILDERS,
+    **saturn_bait_turrets.BUILDERS,
     **planet.BUILDERS,
 }
 
@@ -209,7 +210,7 @@ PEAK_MB: dict[str, int] = {
     "raider_strike_carrier": 7400, "organic_test_hull": 4100, "epsilon_iii": 2300, "gamma_leporis_ii": 2300,
     "ea_thunderbolt": 2200, "starfury_aurora": 1900, "ea_shuttle": 1900, "capital_test_cruiser": 1800,
     "skylark_transport": 1800, "ea_construction_tender": 1700, "saturn_4_tanker": 1700, "saturn_8_tanker": 1700,
-    "saturn_4_transport": 1700, "saturn_8_transport": 1700, "grid_heavy_cannon": 1700, "raider_fighter": 1700,
+    "saturn_4_transport": 1700, "saturn_4_bait": 1700, "saturn_bait_pod_turret": 1700, "saturn_bait_interceptor": 1700, "saturn_8_transport": 1700, "grid_heavy_cannon": 1700, "raider_fighter": 1700,
     "narn_transport": 1600, "saturn_3_freighter": 1600, "grid_interceptor_battery": 1500,
     "grid_heavy_turret": 1700, "grid_interceptor_turret": 1700, "grid_rapid_gun": 1700, "grid_small_turret": 1700,
     "ea_aegis": 3000, "centauri_blockade_platform": 1500, "narn_defense_platform": 1500, "narn_defense_platform_guns": 1500, "centauri_brezebel": 1400, "jumpgate": 1300, "ea_atmo_shuttle": 1300, "brakiri_bokmai": 1300,

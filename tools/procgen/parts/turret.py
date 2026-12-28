@@ -8,6 +8,7 @@ the barrels along -Z at rest. ``write_turret`` turns it into the files a hull sh
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -147,15 +148,16 @@ def write_turret(
     style: Style,
     ctx: BuildContext,
     comments: tuple[str, ...] = (),
+    dress: Callable[[str, Mesh], Mesh] | None = None,
 ) -> tuple[list[Path], dict[str, Any]]:
     """Writes the turret's textured mesh (``<id>_turret.glb`` and its maps) and fallback OBJ in the turret's frame, the
     pivot at the origin; returns the files and the manifest ``turret`` entry. The turret takes its own panel size: a hull's
-    plating would be bigger than the whole turret."""
+    plating would be bigger than the whole turret. ``dress`` repaints a piece's faces, by its name."""
     from ..core import civilian as cv
 
     part = turret(spec, style)
     fine = replace(style, panel_size_m=spec.panel_size_m, panel_line_width_m=spec.panel_line_m)
     stem = f"{asset_id}_turret"
-    files, section = cv.write_model(out_dir, stem, [(name, mesh) for name, mesh, _ in turret_pieces(spec, style)], fine, ctx,
+    files, section = cv.write_model(out_dir, stem, [(name, dress(name, mesh) if dress else mesh) for name, mesh, _ in turret_pieces(spec, style)], fine, ctx,
                                     tuple(comments) + ("turret",))
     return files, cv.turret_entry(stem, part, spec.barrel_m, section)

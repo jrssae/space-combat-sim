@@ -1,10 +1,11 @@
-"""``saturn_family``: the Earth Alliance Saturn freighters, five hulls from one set of parts (docs/assets-civilian.md, Q16).
+"""``saturn_family``: the Earth Alliance Saturn freighters, six hulls from one set of parts (docs/assets-civilian.md, Q16).
 
 Every Saturn is one lead ship (antenna, command disc, forward truss with its drum frame, engine section; the same size on
 every variant) plus cargo. A cargo section is 100 m: a transport section (a banded hull cylinder with four pods on their
 arms) or a tank section (three banded tanks). The Saturn 4s carry one section, the Saturn 8s two with a junction
 between them, and the Saturn 3 three of the same pods in a stack behind its drum frame. Each variant record holds only
-the layout (which cargo, how many sections, turrets, lights); the length follows from the parts.
+the layout (which cargo, how many sections, turrets, lights); the length follows from the parts. The sixth, ``saturn_4_bait``, is
+the Saturn 4 transport with turret pods for boxes and bigger guns (``parts/saturn_bait.py``).
 
 The pod is the standard cargo box: one object, the same shape and the same painted texels on every Saturn and wherever it hangs
 (``core/standard_paint.py``). Each box and each lower tank is a chunk of its own, so it comes off (at the cargo bay or in a
@@ -43,12 +44,14 @@ from ..core.textured_mesh import TexturedPart, phase_steps
 from ..parts import Part, mass_centroid, total_mass
 from ..parts import layouts, saturn_bridge
 from ..parts import saturn as sp
+from ..parts import saturn_bait as bait
 from ..parts import saturn_lead as sl
 from ..parts.propulsion import pilot_tags
 from ..parts.saturn import CENTRE, RIGHT, Piece
 from ..parts.turret import TurretSpec, write_turret
 from ..styles import Style
 from ..styles.ea_civilian import EA_CIVILIAN
+from .saturn_bait_turrets import RIGS as BAIT_RIGS
 
 GENERATOR_VERSION = 4  # 2: textured meshes (M5-T27); 3: the manifest's collision pieces (M7-T03); 4: the standard cargo box, its rail the ship's
 ATLAS_PX = 4096  # Q129: the Saturns build to the cruiser class's atlas
@@ -71,17 +74,26 @@ TURRET_PAD_RADIUS = 1.6
 UP = (0.0, 1.0, 0.0)
 BANDS = ("band_light", "stripe", "band_light", "stripe", "band_light")
 TANK_MASS_KG = 6_000_000.0  # a loaded tank; informational, ShipSpec (T16) sets the flight mass
+CARGO_BOX, TURRET_POD = "cargo", "turrets"
+# The box each kind hangs on its rails: the standard cargo box, or the bait ship's turret pod of the same shape, in its own paint.
+BOXES: dict[str, Callable[[Style], list[Piece]]] = {CARGO_BOX: sp.transport_pod, TURRET_POD: lambda _style: bait.turret_pod()}
 LAYOUTS = layouts.saturn(sp.CYLINDER_RADIUS, sp.DOME_DEPTH, sp.CYLINDER_Z[1] - sp.CYLINDER_Z[0], sp.POD.length, sp.POD.band, sp.DISC_CENTRE_Z)
 
 
 @dataclass(frozen=True)
 class Mount:
-    """A turret mount (D61) in the authored frame; ``host`` is the chunk its pad belongs to (None: the disc's hub)."""
+    """A turret mount (D61) in the authored frame; ``host`` is the chunk its pad belongs to (None: the disc's hub). A mount with a
+    ``rig`` carries that model instead of the hull's own turret; it has a pad when it has a ``pad_radius``, and ``chunk`` is the
+    part of the ship it goes with."""
 
     name: str
     position: tuple[float, float, float]
     up: tuple[float, float, float]
     host: str | None
+    rig: str = ""
+    pad_radius: float | None = None
+    chunk: str = ""
+    arc_deg: float = TURRET_ARC_DEG
 
 
 # Q32 (supersedes Q19 for the command section): a turret on each flank of the command disc, on the rim's widest point,
@@ -113,6 +125,10 @@ class Variant:
     bands: tuple[str, ...] = BANDS
     engine_scale: float = 1.0  # the Saturn 3's slim engine (Q20)
     far_cells: int = 0  # the far mesh's grid along the hull, 0 for the length's (``far_mesh.grid_cells``)
+    box: str = CARGO_BOX  # what hangs on the rails (``BOXES``)
+    turret: TurretSpec = TURRET  # the hull's own turret model and its paint
+    turret_paint: Style = EA_CIVILIAN
+    turret_dress: Callable[[str, Mesh], Mesh] | None = None  # repaints its pieces' faces
 
     def section_start(self, k: int) -> float:
         """Where cargo section ``k`` (from 0) starts."""
@@ -133,6 +149,9 @@ class Variant:
         return self.engine_front_z + self.engine_length
 
 
+# The bait ship's guns on their rigs: the interceptor on the spine, its drum as wide as its turntable, and the eight pod turrets.
+BAIT_MOUNTS = (Mount("dorsal_aft", (0.0, 9.3, 124.4), UP, "hull", bait.INTERCEPTOR_ID, 3.9, "hull"),
+               *(Mount(m.name, m.position, m.up, None, bait.POD_TURRET_ID, None, m.chunk, 180.0) for m in bait.mounts(LEAD_FORE_M)))
 STACK_RIDGE_Z = sp.STACK_FRONT_Z + sp.POD.ridge_u  # the Saturn 3's highest point: the top pod's ridge, short side forward
 VARIANTS: dict[str, Variant] = {
     v.asset_id: v
@@ -164,6 +183,11 @@ VARIANTS: dict[str, Variant] = {
             LEAD_MOUNTS,
             (46.8, -5.46, 79.7), STACK_RIDGE_Z, (0.0, 27.8, 79.7), 36.0,
             engine_scale=sp.SLIM_ENGINE_SCALE, far_cells=288,  # its stacked pods hold the side view under 0.95 on the 192 and 384 grids
+        ),
+        Variant(
+            "saturn_4_bait", "transport", 1, 0.48, ("bow", "hull", "engine", "pod_1l", "pod_1r", "pod_2l", "pod_2r"),
+            (*LEAD_MOUNTS, *BAIT_MOUNTS), (53.4, -7.29, 74.3), 75.0, (0.0, 16.6, 99.4), 48.0,
+            box=TURRET_POD, turret=bait.FLANK_TURRET, turret_paint=bait.FLANK_PAINT, turret_dress=bait.omega_plates,
         ),
     )
 }
@@ -246,7 +270,7 @@ def cargo(v: Variant, style: Style) -> list[Piece]:
                 pieces += _place(sp.cargo_arm(style, z0, z1), hull, (0.0, 0.0, s0), f"{tag}{i + 1}")
             for i, (z0, _z1) in enumerate(sp.POD_Z):
                 at = (sp.POD_INBOARD_X, sp.POD_CENTRE_Y, s0 + z0)
-                pieces += _place(sp.transport_pod(style), _box_chunk(k, i), at, f"{tag}{i + 1}", side=RIGHT)
+                pieces += _place(BOXES[v.box](style), _box_chunk(k, i), at, f"{tag}{i + 1}", side=RIGHT)
                 pieces += _place([sp.pod_rail(style)], hull, at, f"{tag}{i + 1}", side=RIGHT)
         else:
             hull = _chunk_name("spine", k, n)
@@ -275,20 +299,22 @@ def turret_pads(v: Variant, pieces: Sequence[Piece], style: Style) -> list[Piece
     for m in v.mounts:
         if m.host is None or m.position[0] < 0.0:
             continue
+        radius = m.pad_radius or TURRET_PAD_RADIUS
         position, up = np.array(m.position), np.array(m.up)
         flank = abs(up[1]) < 0.5
         if flank:
             depth = _seat_depth(position, up, solids, rim=False) + FLANK_PAD_SINK_M
         else:
-            depth = _seat_depth(position, up, solids) + 0.3
-        mesh, solid = sp.turret_pad(m.position, m.up, depth, style, FLANK_PAD_RADIUS if flank else TURRET_PAD_RADIUS)
+            depth = _seat_depth(position, up, solids, radius=radius) + 0.3
+        mesh, solid = sp.turret_pad(m.position, m.up, depth, style, FLANK_PAD_RADIUS if flank else radius)
         side = RIGHT if m.position[0] > 0.0 else CENTRE
         name = f"pad_{m.name}"
         pads.append(Piece(Part(name, mesh, mass_kg=5_000.0, group=m.host), solid, side))
     return pads
 
 
-def _seat_depth(position: np.ndarray, up: np.ndarray, solids: Sequence[Any], rim: bool = True) -> float:
+def _seat_depth(position: np.ndarray, up: np.ndarray, solids: Sequence[Any], rim: bool = True,
+                radius: float = TURRET_PAD_RADIUS) -> float:
     """How far below a mount (along -up) the hull starts under every point of the pad's rim (``rim`` off: under its
     centre alone)."""
     side = np.array([1.0, 0.0, 0.0]) if abs(up[0]) < 0.9 else np.array([0.0, 0.0, 1.0])
@@ -298,7 +324,7 @@ def _seat_depth(position: np.ndarray, up: np.ndarray, solids: Sequence[Any], rim
     deepest = 0.0
     offsets = (np.zeros(3), side, -side, fwd, -fwd) if rim else (np.zeros(3),)
     for offset in offsets:
-        start = position + 0.9 * TURRET_PAD_RADIUS * offset
+        start = position + 0.9 * radius * offset
         for t in np.arange(0.0, 6.0, 0.02):
             p = (start - t * up)[None, :]
             if any(s.contains(p, 0.0)[0] for s in solids):
@@ -411,11 +437,11 @@ def box_centres(sampled: Sequence[Sampled], offset: np.ndarray) -> dict[str, np.
     return {group: place.rotation @ sp.POD.middle + place.origin - offset for group, place in places.items()}
 
 
-@functools.lru_cache(maxsize=1)
-def box_paint(atlas_px: int) -> StandardPaint:
-    """The standard cargo box's paint for a hull atlas of ``atlas_px``: the same for every Saturn, whatever its seed."""
+@functools.lru_cache(maxsize=len(BOXES))
+def box_paint(atlas_px: int, kind: str = CARGO_BOX) -> StandardPaint:
+    """A box's paint for a hull atlas of ``atlas_px``: the same for every Saturn that carries the kind, whatever its seed."""
     texel = BOX_TEXEL_M * ATLAS_PX / atlas_px
-    pieces = _place(sp.transport_pod(EA_CIVILIAN), "box")
+    pieces = _place(BOXES[kind](EA_CIVILIAN), "box")
     parts = [TexturedPart(p.part.mesh, phase_steps(p.name, False), (), p.name, seams=p.part.seams) for p in pieces]
     return standard_paint(parts, cv.at_texel(EA_CIVILIAN, texel), atlas_px, texel, DEFAULT_SEED, cv.DETAIL_LEVELS)
 
@@ -512,7 +538,9 @@ def hardpoints(v: Variant, everything: list[Piece], chunks: list[dict[str, Any]]
         for shape in part.collision:
             collision.append({**shape.to_json(offset=offset, digits=JSON_DIGITS), "name": f"{part.name}_{shape.name}" if shape.name else part.name})
     turrets = [
-        {"name": m.name, "position": _r(np.array(m.position) - offset), "up": _r(m.up), "arc_deg": TURRET_ARC_DEG, "barrel_m": TURRET.barrel_m}
+        {"name": m.name, "position": _r(np.array(m.position) - offset), "up": _r(m.up), "arc_deg": m.arc_deg,
+         "barrel_m": round(v.turret.barrel_m if not m.rig else BAIT_RIGS[m.rig]().barrel_m(), JSON_DIGITS),
+         **({"rig": m.rig, "chunk": m.chunk} if m.rig else {})}
         for m in v.mounts
     ]
     return {
@@ -570,13 +598,13 @@ def build_variant(asset_id: str, ctx: BuildContext) -> AssetOutputs:
              for h, s in zip(cv.hull_parts(sampled, offset), sampled, strict=True)]
     boxes = box_centres(sampled, offset)
     hull = cv.write_hull(out_dir, asset_id, parts, v.chunks, style, ctx, comments, low_shrink=LOW_SHRINK,
-                         standard=box_paint(int(ctx.option("atlas_px", ATLAS_PX))) if boxes else None, chunk_centres=boxes, backs=True)
+                         standard=box_paint(int(ctx.option("atlas_px", ATLAS_PX)), v.box) if boxes else None, chunk_centres=boxes, backs=True)
     atlas = [int(hull.mesh_section["atlas_px"])]
     files: list[Path] = list(hull.files)
     joints = chunk_joints(v)
     chunk_entries = [{**c, "joint": _r(joints[c["name"]] - offset)} for c in hull.chunks]
 
-    turret_files, turret_entry = write_turret(out_dir, asset_id, TURRET, style, ctx, comments)
+    turret_files, turret_entry = write_turret(out_dir, asset_id, v.turret, v.turret_paint, ctx, comments, v.turret_dress)
     files += turret_files
 
     hp = hardpoints(v, everything, chunk_entries, offset)

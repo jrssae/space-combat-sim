@@ -566,7 +566,7 @@ class SaturnFamilyTests(unittest.TestCase):
         return float(self.hp[asset_id]["length_m"])
 
     def test_the_five_ids_are_registered(self) -> None:
-        self.assertEqual(set(saturn.BUILDERS), set(DESIGN))
+        self.assertEqual(set(saturn.BUILDERS), {*DESIGN, "saturn_4_bait"})  # the bait ship: test_saturn_bait
         for asset_id in DESIGN:
             self.assertIs(ASSETS[asset_id], saturn.BUILDERS[asset_id])
 

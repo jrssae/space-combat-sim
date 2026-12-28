@@ -96,6 +96,7 @@ WEIGHTS: dict[str, float] = {
     "test_starfury_hardpoints": 80,  # alone; next to nothing in a shard with `test_starfury_aurora`, whose build it shares
     "test_cockpit_views": 75,
     "test_loose_pieces": 50,  # from a desktop, until it has run on CI
+    "test_saturn_bait": 50,  # from a desktop, until it has run on CI
     "test_far_mesh": 68,
     "test_skylark_recipe": 68,
     "test_vorlon_fighter": 61,

@@ -169,14 +169,15 @@ def _cells(length: float, cell: float) -> list[float]:
 def walls(
     loop: np.ndarray,
     ws: Sequence[float],
-    material: Callable[[int, int, int, float, float], Material],
+    material: Callable[[int, int, int, float, float], Material | None],
     breaks: Callable[[int, float], Sequence[float]] | None = None,
     inward: bool = False,
 ) -> Mesh:
     """The side walls of a convex counter-clockwise outline (local X/Y) swept along local Z through the stations ``ws``.
 
     Each wall is a grid of cells so paint can follow it: ``breaks(edge, length)`` gives the cuts along an edge (0 to 1)
-    and ``material(edge, i, j, t, w)`` paints cell ``i`` along the edge and ``j`` along Z (``t``, ``w`` its middle).
+    and ``material(edge, i, j, t, w)`` paints cell ``i`` along the edge and ``j`` along Z (``t``, ``w`` its middle); a cell it gives
+    no paint is left open.
     Walls face out of the outline, or into it with ``inward`` (a recess)."""
     loop = np.asarray(loop, dtype=float)
     verts: list[np.ndarray] = []
@@ -194,9 +195,11 @@ def walls(
             for j in range(nw - 1):
                 p00, p10 = start + i * nw + j, start + (i + 1) * nw + j
                 p11, p01 = p10 + 1, p00 + 1
+                m = material(e, i, j, 0.5 * (ts[i] + ts[i + 1]), 0.5 * (ws[j] + ws[j + 1]))
+                if m is None:
+                    continue
                 tris = [[p00, p10, p11], [p00, p11, p01]]
                 faces += [t[::-1] for t in tris] if inward else tris
-                m = material(e, i, j, 0.5 * (ts[i] + ts[i + 1]), 0.5 * (ws[j] + ws[j + 1]))
                 mats += [m, m]
     return _mesh(np.concatenate(verts), faces, mats)
 
@@ -428,9 +431,45 @@ def _pod_paint(spec: PodSpec, style: Style, body: np.ndarray) -> tuple[Callable,
     return breaks, paint
 
 
-def transport_pod(style: Style, spec: PodSpec = POD) -> list[Piece]:
+def _open_skin(openings: Sequence[Opening], body: np.ndarray, ws: Sequence[float], breaks: Callable, paint: Callable) -> tuple[Callable, Callable]:
+    """The pod body's cuts and paint with ``openings`` cut to their sides and left unpainted (so unbuilt). ``ws`` are the closed
+    body's stations: the paint keeps to its cells, whatever cuts the openings add."""
+    lengths = [float(np.linalg.norm(body[(e + 1) % 6] - body[e])) for e in range(6)]
+
+    def cuts(e: int, length: float) -> list[float]:
+        sides = [a / length for o in openings if o.edge == e for a in o.along]
+        return _around(breaks(e, length), sides, OPENING_CELL_M / length)
+
+    def cover(e: int, i: int, j: int, t: float, w: float) -> Material | None:
+        at = t * lengths[e]
+        hole = any(o.edge == e and o.along[0] < at < o.along[1] and o.w[0] < w < o.w[1] for o in openings)
+        return None if hole else paint(e, i, int(np.searchsorted(ws, w)) - 1, t, w)
+
+    return cuts, cover
+
+
+@dataclass(frozen=True)
+class Opening:
+    """A rectangle left open in a pod body's skin: the wall it is in (an edge of the outline), its span along that edge (meters from the
+    edge's start) and its span along the pod's length."""
+
+    edge: int
+    along: tuple[float, float]
+    w: tuple[float, float]
+
+
+OPENING_CELL_M = 0.5  # a cell line this near an opening's side is left out, so no sliver runs beside it
+
+
+def _around(lines: Sequence[float], sides: Sequence[float], margin: float) -> list[float]:
+    """``lines`` with an opening's ``sides`` among them and no other line (the ends aside) within ``margin`` of one."""
+    kept = [v for k, v in enumerate(lines) if k in (0, len(lines) - 1) or all(abs(v - at) > margin for at in sides)]
+    return sorted({*kept, *sides})
+
+
+def transport_pod(style: Style, spec: PodSpec = POD, openings: Sequence[Opening] = ()) -> list[Piece]:
     """The standard cargo box with its recessed, ribbed ends, in the pod frame (see :class:`PodSpec`): one shape and one paint on every
-    ship. The rail it hangs on is the ship's (:func:`pod_rail`)."""
+    ship. The rail it hangs on is the ship's (:func:`pod_rail`). ``openings`` are left out of its skin (the turret pods' doors)."""
     outer = spec.outline()
     body = inset_convex_polygon(outer, spec.band_step)
     recess = inset_convex_polygon(outer, spec.frame)
@@ -438,10 +477,14 @@ def transport_pod(style: Style, spec: PodSpec = POD) -> list[Piece]:
     panel, dark, back = style.material("hull_panel"), style.material("hull_dark"), style.material("interior")
     breaks, paint = _pod_paint(spec, style, body)
     n_cells = max(2, round((L - 2.0 * band) / 1.8))
+    ws = list(np.linspace(band, L - band, n_cells + 1))
+    if openings:
+        breaks, paint = _open_skin(openings, body, ws, breaks, paint)
+        ws = sorted({*ws, *(w for o in openings for w in o.w)})
     shell = [
         walls(outer, [0.0, band], lambda *_: panel),
         walls(outer, [L - band, L], lambda *_: panel),
-        walls(body, list(np.linspace(band, L - band, n_cells + 1)), paint, breaks),
+        walls(body, ws, paint, breaks),
         ring_face(outer, body, band, 1.0, panel),
         ring_face(outer, body, L - band, -1.0, panel),
         ring_face(outer, recess, 0.0, -1.0, dark),
