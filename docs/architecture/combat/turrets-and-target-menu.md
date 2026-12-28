@@ -118,12 +118,13 @@ point}` and closes. `TargetMenuDirector` (a node under `Main`) reads `TargetingC
 the tree, since a paused marker is not in play, then carries the pick out after it resumes. `Main` calls its `step` only
 while it is open, with `InputAdapter.sample_radial`'s command.
 
-**Sections (M10-T311, Q591, Q597).** Each category is a section, but for MILITARY, which has one per neutral people with an
+**Sections (M10-T311, Q591, Q597, Q618).** Each category is a section, but for MILITARY, which has one per neutral people with an
 identified warship or fighter in contact ("NARN MILITARY", `TargetCategories.sections`), after ALLIES in the faction table's
 order, all in one military color. A people is a listed faction other than `neutral` (`TargetCategories.is_people`); its
-civilian hulls and its stations stay CIVILIAN. Hostile ships are ENEMIES and friends ALLIES. When the sections pass eight,
-the first ring shows the six categories, the military sections there is room for and MORE ("N more", sections), which opens
-the list at the first one left out; back returns to the first ring.
+civilian hulls and its stations stay CIVILIAN. Hostile ships are ENEMIES and friends ALLIES. The six categories are always
+on the first ring, empty ones too. One people's military has its own slice after ALLIES; with two or more, none has, and MORE
+("N warships") stands there instead, so no other slice moves. It opens the list at the first military section, with a section
+for each people; back returns to the first ring.
 
 **The "more" list (M10-T163, Q176, Q177).** MORE opens `TargetMenu.list` (`TargetList`, pure) over the category's ring, drawn
 by `TargetListView` (layer 45) in the ring's place (`RadialMenuView.ring_hidden`; the focus pull stays): every candidate

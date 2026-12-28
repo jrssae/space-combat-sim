@@ -1,9 +1,10 @@
 class_name TargetMenu
 extends RadialMenuPages
 ## The target menu's pages on a `RadialMenu` (architecture §18.19, M5-T25), pure. Opened with the candidate list as it is at
-## that moment (the game is paused while it shows, so nothing in it goes stale): the first ring is the sections with their
-## counts, the six categories and a military one for each neutral people in contact (`TargetCategories.sections`; past eight
-## slices the military ones that do not fit are behind MORE, which opens the list at them), the second the nearest of one section (the launch base first in ALLIES) and "none" in the down slice; each ring has one slice per entry
+## that moment (the game is paused while it shows, so nothing in it goes stale): the first ring is the six categories with their
+## counts, empty ones too, and the military of a neutral people in contact (`TargetCategories.sections`); with two or more such
+## peoples MORE stands in that place and opens the list at them. The second is the nearest of one section (the launch base first
+## in ALLIES) and "none" in the down slice; each ring has one slice per entry
 ## (D90, M8-T24) and at most eight (Q176): seven contacts and NONE, or, when the category holds more, six, MORE and NONE. MORE
 ## opens `list` (`TargetList`): every contact grouped by category, nearest first, opened at the first contact the ring left
 ## out; back returns to the ring. `select` opens a category or the list, or returns what the pilot picked, for the owner to carry out:
@@ -44,9 +45,9 @@ var class_of: Callable = Callable()
 var list: TargetList = TargetList.new()
 
 var _counts: Dictionary = {}
-# The sections in order, and those of them on the first ring.
+# The sections in order, and the first of those behind the first ring's MORE (-1 while it has none).
 var _sections: Array[int] = []
-var _ringed: Array[int] = []
+var _behind_more: int = -1
 # The ring stack's depth with a subsystem ring on top, 0 while there is none.
 var _subsystem_depth: int = 0
 # The subsystem entries and the pick they belong to while a subsystem ring is open.
@@ -86,33 +87,31 @@ func open(candidates: Array[TargetInfo], own_position: Vector3, own_faction: Str
 	_objectives = objectives.slice(0, TargetCategories.LIST_GROUP_MAX)
 	category = -1
 	_sections = TargetCategories.sections(_counts)
-	_ringed = _ring_sections()
+	radial.open(HEADING, _first_ring(), Factions.HUD_LINE_COLOR)
+
+
+# The first ring's slices: a lone neutral people's military has its own, two or more share a MORE in that place, so the
+# categories stay where they are. MORE tells how many warships it holds.
+func _first_ring() -> Array[Dictionary]:
+	var military: Array[int] = []
+	var warships: int = 0
+	for section: int in _sections:
+		if section >= TargetCategories.MILITARY_SECTIONS:
+			military.append(section)
+			warships += count(section)
+	_behind_more = military[0] if military.size() > 1 else -1
 	var slots: Array[Dictionary] = []
-	for c: int in _ringed:
+	for c: int in _sections:
+		if _behind_more >= 0 and c >= TargetCategories.MILITARY_SECTIONS:
+			if c == _behind_more:
+				slots.append({"label": MORE_LABEL, "sub": "%d warships" % warships, "color": Factions.HUD_LINE_COLOR,
+						"payload": ACTION_MORE})
+			continue
 		var n: int = count(c)
 		slots.append({"label": TargetCategories.section_name(c),
 				"sub": "%d in range" % n if c == TargetCategories.Category.ENEMIES else str(n),
 				"color": TargetCategories.section_color(c), "payload": c})
-	if _ringed.size() < _sections.size():
-		slots.append({"label": MORE_LABEL, "sub": "%d more" % (_sections.size() - _ringed.size()), "color": Factions.HUD_LINE_COLOR,
-				"payload": ACTION_MORE})
-	radial.open(HEADING, slots, Factions.HUD_LINE_COLOR)
-
-
-# The sections the first ring shows: all when they fit, else the six categories, the military ones there is room for, and one
-# slice left for MORE.
-func _ring_sections() -> Array[int]:
-	if _sections.size() <= RING_SLICES:
-		return _sections.duplicate()
-	var room: int = RING_SLICES - 1 - TargetCategories.ORDER.size()
-	var out: Array[int] = []
-	for section: int in _sections:
-		if section >= TargetCategories.MILITARY_SECTIONS:
-			if room <= 0:
-				continue
-			room -= 1
-		out.append(section)
-	return out
+	return slots
 
 
 func close(reason: StringName = &"close") -> void:
@@ -185,8 +184,8 @@ func select() -> Dictionary:
 	if entry.is_empty():
 		return {}
 	if category < 0 and subsystem_level() == 0:
-		if entry["payload"] is StringName:  # MORE: the list, at the first section the ring left out
-			_open_list(_left_out())
+		if entry["payload"] is StringName:  # MORE: the list, at the first military section
+			_open_list(_behind_more)
 		else:
 			_open_category(int(entry["payload"]))
 		return {}
@@ -215,13 +214,6 @@ func _select_listed() -> Dictionary:
 
 
 # The first section the first ring has no slice for.
-func _left_out() -> int:
-	for section: int in _sections:
-		if not _ringed.has(section):
-			return section
-	return -1
-
-
 # Every contact by section, nearest first, and the objectives last; opened on section `at`'s first contact its ring left out.
 func _open_list(at: int) -> void:
 	var grouped: Dictionary = TargetCategories.grouped(_candidates, _own_position, _own_faction)
