@@ -366,14 +366,14 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T313](m10/T313.md) | A | The rest of the wing hangs in the launch bay | T140 | Sonnet | in progress |
 | [T314](m10/T314.md) | A | The Thunderbolt wears its wing's color | T50 | Sonnet | in progress |
 | [T315](m10/T315.md) | A | The wing on a change of livery or ship | T98 | Sonnet | in progress |
-| [T316](m10/T316.md) | A | Babylon 5's bay lights its ships | T140 | Sonnet | not started |
+| [T316](m10/T316.md) | A | Babylon 5's bay lights its ships | T140 | Sonnet | in progress |
 | [T317](m10/T317.md) | A | Free flight's events are objectives | T311, T245 | Opus | not started |
 | [T318](m10/T318.md) | A | Free flight has one event at a time | T317 | Opus | not started |
 | [T319](m10/T319.md) | A | Settings are saved by themselves | T212 | Opus | in progress |
 | [T320](m10/T320.md) | A | How far big ships can be targeted | T07 | Opus | in progress |
 | [T321](m10/T321.md) | A | The sample turrets on Babylon 5 go | T150 | Opus | in progress |
 | [T322](m10/T322.md) | A | Calls for help say what is true | - | Opus | in progress |
-| [T323](m10/T323.md) | A | The tender's autopilot and grapple | T265 | Opus | not started |
+| [T323](m10/T323.md) | A | The tender's autopilot and grapple | T265 | Opus | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
