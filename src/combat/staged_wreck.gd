@@ -101,6 +101,11 @@ func joint_velocity(chunk: int) -> Vector3:
 	return velocity + spin.cross(basis * _joints[chunk])
 
 
+## The same in the body frame.
+func outward(chunk: int) -> Vector3:
+	return _offsets[chunk].normalized() if _offsets[chunk].length_squared() > 1e-6 else basis.inverse() * plan.direction_hint[chunk]
+
+
 ## Direction a chunk's kick takes: away from the wreck's centre, or the plan's hint for a chunk sitting on it.
 func kick_direction(chunk: int) -> Vector3:
 	var r: Vector3 = basis * _offsets[chunk]

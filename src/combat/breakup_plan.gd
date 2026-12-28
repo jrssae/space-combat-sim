@@ -141,6 +141,18 @@ static func for_sections(centres: PackedVector3Array, kinds: PackedStringArray, 
 	return plan
 
 
+## Deals the drawn kicks out anew by how far each chunk stands from the ship's middle (`distances`): the further out the faster, so
+## nothing runs into what stands ahead of it.
+func deal_kicks_outward(distances: Array) -> void:
+	var nearest_first: Array = range(count)
+	nearest_first.sort_custom(func(a: int, b: int) -> bool: return distances[a] < distances[b] if distances[a] != distances[b] else a < b)
+	kick_mps.sort()
+	var dealt: PackedFloat64Array = kick_mps.duplicate()
+	for rank: int in count:
+		dealt[nearest_first[rank]] = kick_mps[rank]
+	kick_mps = dealt
+
+
 ## When the last chunk leaves, s.
 func span_s() -> float:
 	var out: float = 0.0

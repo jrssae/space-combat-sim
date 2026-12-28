@@ -21,9 +21,11 @@ var pictures: Array[Dictionary] = []
 ## Where its fires burn, in its own frame.
 var box := AABB()
 var mass_kg: float = 0.0
-## What it has beside its section's motion once loose, in the ship's body frame: the way it is kicked (zero: as its section is) and its
-## own tumble (zero for the section's first part, which has the plan's).
+## How it leaves (`CapitalParting`): the seconds after the death, the way it is kicked in the ship's body frame (zero: not at all) and how
+## fast, and its own tumble (World frame).
+var leaves_s: float = 0.0
 var way := Vector3.ZERO
+var kick_mps: float = 0.0
 var tumble := Vector3.ZERO
 
 
@@ -56,12 +58,16 @@ static func load_meshes(ship: CapitalShip) -> void:
 
 
 ## The shapes of `by_section` (each section's, in order) that a chunk entry or one of its fragments, `entry`, takes: those it names, or
-## all of its own section `section_name` for an entry that names none.
+## all of its own section `section_name` for an entry that names none. Besides those, the halves of the shapes a tear parted (`cut`).
 static func shapes_for(entry: Dictionary, section_name: String, by_section: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	for corners: Array in entry.get("cut", []):
+		var half := ConvexPolygonShape3D.new()
+		half.points = PackedVector3Array(corners.map(func(at: Array) -> Vector3: return JsonFile.vec3(at)))
+		out.append({"name": "torn", "shape": half, "transform": Transform3D.IDENTITY})
 	var named: Dictionary = entry.get("shapes", {})
 	if named.is_empty():
-		out.assign(by_section.get(section_name, []))
+		out.append_array(by_section.get(section_name, []))
 		return out
 	for from: String in named:
 		var all: Array = by_section.get(from, [])

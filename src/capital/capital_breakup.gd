@@ -106,7 +106,7 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 			part.drawn = Transform3D(width, width * at - at)
 			part.shapes = CapitalWreckPart.shapes_for(piece_entry, section_name, by_section)
 			part.mass_kg = mass_kg * float(piece_entry.get("share", 1.0))
-			part.box = b.boxes[part.section]
+			part.box = b.boxes[part.section] if part.mesh == null else part.drawn * part.mesh.get_aabb()
 			if pieces.size() > 1:
 				b._part_from_the_rest(part, k, turn * (box.get_center() - pivot))
 			if k == 0:
@@ -147,6 +147,7 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 		offsets.append(pose.origin)
 	b.wreck = StagedWreck.new(b.plan, offsets, offsets, xform, velocity, spin)
 	b.wreck.set_local_poses(b.poses)
+	CapitalParting.plan(b)
 	b.fire_next.resize(b.names.size())
 	b.fire_end.resize(b.names.size())
 	b.fire_next.fill(INF)
@@ -168,16 +169,14 @@ func held_at(part: CapitalWreckPart) -> Transform3D:
 	return wreck.pose() * part.pose
 
 
-## The velocity `part` lets go with: the wreck's at its place and its section's kick, outward or, of a section in several, apart too.
+## The velocity `part` lets go with: the wreck's at its place and its own kick.
 func release_velocity(part: CapitalWreckPart) -> Vector3:
-	if part.way == Vector3.ZERO:
-		return wreck.release_velocity(part.section)
-	return wreck.point_velocity(part.pose.origin) + wreck.basis * part.way * plan.kick_mps[part.section]
+	return wreck.point_velocity(part.pose.origin) + wreck.basis * part.way * part.kick_mps
 
 
 ## The spin `part` lets go with (World frame).
 func release_spin(part: CapitalWreckPart) -> Vector3:
-	return wreck.release_spin(part.section) if part.tumble == Vector3.ZERO else wreck.spin + part.tumble
+	return wreck.spin + part.tumble
 
 
 ## The blast section `index` sets off as it leaves, as large as it is drawn, or null for none.
@@ -226,7 +225,7 @@ func fires_due() -> Array:
 	for i: int in names.size():
 		while fire_next[i] <= wreck.age_s and fire_next[i] <= fire_end[i]:
 			var mine: Array[CapitalWreckPart] = parts_of(i)
-			var part: CapitalWreckPart = mine[_rng.randi_range(0, mine.size() - 1)] if mine.size() > 1 else null
+			var part: CapitalWreckPart = mine[_rng.randi_range(0, mine.size() - 1) if mine.size() > 1 else 0] if not mine.is_empty() else null
 			var box: AABB = part.box if part != null else boxes[i]
 			var local: Vector3 = box.position + box.size * Vector3(_rng.randf(), _rng.randf(), _rng.randf())
 			out.append([parts.find(part) if part != null else i, local])
@@ -246,11 +245,9 @@ func finished() -> bool:
 	return true
 
 
-# Part `k` of a section in several: its fires on what it is, and, of a section round `middle` (body frame), the way it is thrown (off the
+# Part `k` of a section in several, a section round `middle` (body frame), the way it is thrown (off the
 # ship's centre and off the others) and a tumble of its own, drawn from the ship's name and its place.
 func _part_from_the_rest(part: CapitalWreckPart, k: int, middle: Vector3) -> void:
-	if part.mesh != null:
-		part.box = part.drawn * part.mesh.get_aabb()
 	var out: Vector3 = part.pose.origin.normalized() + (part.pose.origin - middle).normalized()
 	part.way = out.normalized() if out.length_squared() > 1e-6 else Vector3.UP
 	if k == 0:

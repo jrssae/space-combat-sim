@@ -9,13 +9,14 @@ hull built before. Done twice it deals nothing out again and closes the same chu
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 from .chunk_groups import RIDES, SHELLS, Fragment, areas, deal_shapes, dealt_out, ride
+from .chunk_tears import TEARS, Tear
 from .chunk_walls import TORN_SURFACE, closing, wall_depth
 from .glb import GlbPrimitive, read_glb
 from .textured_mesh import write_hull_glb
@@ -75,15 +76,17 @@ def _skin(path: Path) -> list[GlbPrimitive]:
 def _deal(out_dir: Path, manifest: Mapping[str, Any], hardpoints: dict[str, Any]) -> None:
     """Writes the open skin of every fragment and says in ``hardpoints.chunks`` what each section leaves as. An entry's ``fragments`` are
     the bodies beside its own, each with its ``mesh`` and ``offset``; ``share`` is a body's share of the section's skin; ``shapes`` the
-    collision shapes it takes with it, by section, where they are not simply its section's; ``rides`` the body it is stuck in."""
+    collision shapes it takes with it, by section, where they are not simply its section's; ``rides`` the body it is stuck in; ``cut`` the
+    corners of the collision shapes it has a half of."""
     asset, chunks = str(hardpoints["asset_id"]), hardpoints["chunks"]
     by_name = {c["name"]: c for c in chunks}
     pivots = {r["piece"]: np.asarray(r["pivot"], dtype=float) for r in hardpoints.get("rotors", ())}
     boxes = {e["name"]: [_box(s, pivots.get(e.get("piece"), np.zeros(3))) for s in e["shapes"]] for e in manifest["collision"]["pieces"]}
     dealt: dict[str, list[Fragment]] = {}
+    tear = TEARS.get(asset)
     for piece in dict.fromkeys(c["piece"] for c in chunks):
         mine = {c["name"]: (_skin(out_dir / c["mesh"]), np.asarray(c["offset"], dtype=float)) for c in chunks if c["piece"] == piece}
-        fragments = dealt_out(mine, SHELLS.get(asset))
+        fragments = dealt_out(mine, SHELLS.get(asset), tear if tear is not None and tear.front in mine else None)
         deal_shapes(fragments, {name: boxes.get(name, []) for name in mine})
         for f in fragments:
             dealt.setdefault(f.section, []).append(f)
@@ -92,20 +95,40 @@ def _deal(out_dir: Path, manifest: Mapping[str, Any], hardpoints: dict[str, Any]
         dealt[name] = ride(whole, dealt[on])
         deal_shapes(dealt[name], {name: boxes.get(name, [])})
     moved = any(f.shapes.get(name, []) != list(range(len(boxes.get(name, [])))) for name, some in dealt.items() for f in some[:1])
+    cut = _cut_shapes(tear, manifest, dealt) if tear is not None else {}
     for name, some in dealt.items():
         chunk, whole_m2 = by_name[name], sum(float(areas(f.tris).sum()) for f in some)
         entries = []
         for k, f in enumerate(some):
             entry = {"mesh": chunk["mesh"] if k == 0 else f"{Path(chunk['mesh']).stem}_{k + 1}.glb",
-                     "offset": chunk["offset"] if len(some) == 1 else [round(float(v), 3) + 0.0 for v in f.middle],
+                     "offset": chunk["offset"] if len(some) == 1 and not (tear and name in tear.sections) else [round(float(v), 3) + 0.0 for v in f.middle],
                      **({"share": round(float(areas(f.tris).sum()) / whole_m2, 4)} if len(some) > 1 else {}),
                      **({"shapes": f.shapes} if moved else {}),
+                     **({"cut": cut[name]} if k == 0 and name in cut else {}),
                      **({"rides": {"section": f.rides[0], "fragment": f.rides[1]}} if f.rides else {})}  # fmt: skip
             write_hull_glb(out_dir / entry["mesh"], f.drawn_from(np.asarray(entry["offset"], dtype=float)), Path(entry["mesh"]).stem)
             entries.append(entry)
         chunk.update(entries[0])
         if entries[1:]:
             chunk["fragments"] = entries[1:]
+
+
+def _cut_shapes(tear: Tear, manifest: Mapping[str, Any], dealt: Mapping[str, Sequence[Fragment]]) -> dict[str, list[list[list[float]]]]:
+    """The halves of the collision shapes the tear parts, by the section that takes them; the whole ones are taken from their fragments."""
+    out: dict[str, list[list[list[float]]]] = {}
+    shapes = {e["name"]: e["shapes"] for e in manifest["collision"]["pieces"]}
+    for name in tear.outer:
+        for k, shape in enumerate(shapes[name]):
+            halves = tear.halves(shape)
+            if halves is None:
+                continue
+            for f in (f for some in dealt.values() for f in some):
+                f.shapes[name] = [i for i in f.shapes.get(name, []) if i != k]
+            for section, points in zip((tear.front, tear.rear), halves, strict=True):
+                out.setdefault(section, []).append(points)
+    for f in (f for some in dealt.values() for f in some):
+        f.shapes = {name: some for name, some in f.shapes.items() if some}
+    return out
 
 
 def _box(shape: Mapping[str, Any], pivot: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

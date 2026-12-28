@@ -11,6 +11,7 @@ import numpy as np
 
 from tools.procgen.core import chunk_groups as cg
 from tools.procgen.core import chunk_pieces
+from tools.procgen.core.chunk_tears import TEARS
 from tools.procgen.core.chunk_walls import TORN_SURFACE
 from tools.procgen.core.geometry import Material, Mesh, box
 from tools.procgen.core.glb import GlbPrimitive, read_glb
@@ -188,7 +189,10 @@ class BuiltHullTests(unittest.TestCase):
                 for section, entry in self.bodies(name):
                     for of, some in entry.get("shapes", {section: range(counts[section])}).items():
                         taken.setdefault(of, []).extend(some)
-                self.assertEqual({of: sorted(some) for of, some in taken.items()}, {of: list(range(n)) for of, n in counts.items() if n})
+                tear, shapes = TEARS.get(name), {e["name"]: e["shapes"] for e in manifest["collision"]["pieces"]}
+                halved = {(of, k) for of in tear.outer for k in range(counts[of]) if tear.halves(shapes[of][k])} if tear else set()
+                self.assertEqual({of: sorted(some) for of, some in taken.items()},
+                                 {of: [k for k in range(n) if (of, k) not in halved] for of, n in counts.items() if n})  # fmt: skip
 
     def test_the_spheres_break_in_four(self) -> None:
         for name, sections in (("ea_asimov", ["habitat"]), ("ea_mining_transport", ["sphere_fore", "sphere_aft"])):

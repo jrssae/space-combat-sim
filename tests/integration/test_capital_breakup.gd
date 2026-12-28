@@ -132,11 +132,8 @@ func test_a_magazine_blowing_plays_the_plan_outward_with_the_reactor_last() -> v
 	assert_eq(b.names[b.plan.order[b.plan.order.size() - 1]], "reactor", "the reactor goes last")
 	var bodies: Array = _wrecks().bodies_of(b)
 	assert_eq(bodies.size(), b.names.size(), "a chunk a section")
-	var held: int = 0
-	for chunk: Variant in bodies:
-		if chunk != null and (chunk as CapitalChunk).is_held():
-			held += 1
-	assert_eq(held, b.names.size() - 1, "the rest still held")
+	for i: int in bodies.size():
+		assert_eq((bodies[i] as CapitalChunk).is_held(), b.parts[i].leaves_s > 0.0, "%s: held until it may leave" % b.names[i])
 	var t0: float = SimClock.now()
 	await _fly(b.plan.span_s() + 1.0, func() -> bool: return b.wreck.finished())
 	assert_true(b.wreck.finished(), "every section let go")
