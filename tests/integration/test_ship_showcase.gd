@@ -178,7 +178,7 @@ func test_every_nose_points_ahead_and_stays_so_with_the_player_near() -> void:
 		for b: StringName in factions:
 			assert_false(Factions.is_hostile(a, b), "%s and %s are at peace in the line-up" % [a, b])
 	var goto_point := main.find_child("NavGoto", true, false) as NavGoto
-	for beacon: String in ["CENTAURI CIVILIAN", "RAIDERS MILITARY", "VREE MILITARY"]:
+	for beacon: String in ["CENTAURI CIVILIAN", "RAIDERS MILITARY", "VREE MILITARY", "STATIONS"]:
 		assert_eq(goto_point.go(beacon), "", beacon)
 		await _ticks(240)
 		for hull: Node3D in types:
@@ -224,3 +224,43 @@ func test_the_line_up_holds_still_and_nothing_fires_for_a_minute() -> void:
 			assert_eq(ship.hangar.sent, 0, "%s launches nothing" % cap.get_meta(&"line_up_type"))
 	gut.p("line-up of %d hulls: the worst drift in %.0f s is %.3f m, %d hits" % [before.size(), WATCH_S, worst, hits.size()])
 	assert_true(hits.is_empty(), "nothing fires in the line-up: %s" % [hits])
+
+
+## The stations' level above Babylon 5: the beacon that names it takes a `goto`, the rings turn there as anywhere, and no gun of
+## theirs has a side to fire at.
+func test_the_stations_level_is_a_goto_away_and_its_rings_turn() -> void:
+	if _skipped():
+		return
+	for type: String in ["narn_jadul", "io_transfer_station", "ea_asteroid_base"]:
+		if not FileAccess.file_exists("res://assets/generated/%s/manifest.json" % type):
+			pending("%s is not generated (scripts/gen_assets.sh)" % type)
+			return
+	var main: Main = await _line_up()
+	var goto_point := main.find_child("NavGoto", true, false) as NavGoto
+	assert_eq(goto_point.go("STATIONS"), "", "the beacon names the level")
+	_assert_looks_along_the_line(main)
+	var level: Array[CapitalShip] = []
+	for cap: CapitalBody in main.scenario_capitals:
+		if ShipCatalog.entry_text(cap.get_meta(&"line_up_type"), "role") in ["station", "platform"]:
+			level.append(cap as CapitalShip)
+	assert_eq(level.size(), 9, "six stations and three platforms")
+	var angles: Dictionary = {}
+	for hull: CapitalShip in level:
+		for rotor: CapitalRotor in hull.rotors:
+			if rotor.spin_rad_s != 0.0:  # a gun's housing waits for its target, and the asteroid's rock stands still
+				angles[rotor] = rotor.angle
+	assert_eq(angles.size(), 2, "the ring at Io and the blockade platform's ring of guns")
+	await _ticks(60)
+	for rotor: CapitalRotor in angles:
+		assert_ne(rotor.angle, float(angles[rotor]), "%s of %s turns" % [rotor.name, rotor.get_parent().name])
+	assert_eq(goto_point.go("STATIONS"), "", "again, the beacon turned meanwhile")
+	_assert_looks_along_the_line(main)
+	for hull: CapitalShip in level:
+		var mooring := hull.get_node_or_null(NodePath(Mooring.NODE_NAME)) as Mooring
+		if mooring != null:
+			assert_true(mooring.free_sides().is_empty(), "%s's guns are held" % hull.targetable.display_name)
+
+
+# A beacon turns on its mast; the player still ends ahead of it, the line of ships behind it in view.
+func _assert_looks_along_the_line(main: Main) -> void:
+	assert_gt((-main.ship.global_basis.z).dot(Vector3.BACK), 0.999, "facing down the line, whatever the beacon has turned")

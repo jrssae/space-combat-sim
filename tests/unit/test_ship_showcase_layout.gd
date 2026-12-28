@@ -4,7 +4,7 @@ extends GutTest
 ## the sides seen are the lit ones, facing the lineup with the mouth in view; every ship faces the station's front, its bow seen
 ## from the start; and every ship stands in the sun, out of the station's shadow and of every other ship's, for the rows
 ## and the ships of a group climb like stairs away from the sun. Reads JSON, the star system and the station's
-## manifest only.
+## manifest only. The stations' level above Babylon 5 has a test of its own (`test_ship_showcase_stations.gd`) and is left out here.
 
 const SCENARIO: String = "res://data/scenarios/ship_showcase.json"
 ## How far a row's first marker may sit from the mouth along the axis, m.
@@ -37,6 +37,9 @@ var _hull: Array[AABB] = []
 func before_all() -> void:
 	_data = JSON.parse_string(FileAccess.get_file_as_string(SCENARIO))
 	_station = _vec((_data["anchor"] as Dictionary)["at"])
+	_data["props"] = (_data["props"] as Array).filter(func(e: Dictionary) -> bool: return e["name"] != "STATIONS")
+	_data["capitals"] = (_data["capitals"] as Array).filter(func(e: Dictionary) -> bool:
+			return not ShipCatalog.entry_text(StringName(e["type"]), "role") in ["station", "platform"])
 	var manifest: Dictionary = MeshAssets.read_manifest(Station.ASSET_ID)
 	if manifest.is_empty():
 		return

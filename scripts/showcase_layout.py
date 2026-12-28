@@ -8,6 +8,10 @@ the rows, so each row is a step higher than the one on its sunny side, as is eac
 off. Which ship is in which row, and the order along it, is read
 from the file as it stands; a new ship needs only its row's rough x and a z after the ship it follows.
 
+The stations and the platforms (their role in the catalogue) stand on a level of their own above Babylon 5, whatever their people: in one line along
+its length, from the bow toward the tail, behind a beacon that names the level. The gaps there follow the sizes of the two beside them, and the level is
+as high as it takes that no shadow falls between it and the rows, or on Babylon 5. A new one needs only a z after the one it follows.
+
     python3 scripts/showcase_layout.py [--check]
 """
 
@@ -24,6 +28,7 @@ SCENARIO = ROOT / "data/scenarios/ship_showcase.json"
 CATALOGUE = ROOT / "data/ships/catalogue.json"
 ASSETS = ROOT / "assets/generated"
 
+STATION_ASSET = "babylon5_station_ref"  # Babylon 5, `Station.ASSET_ID`
 FRONT_Z = -14984.0  # level with the docking bay's mouth: every row's first beacon
 LAST_ROW_X = 11000.0  # the row nearest the station; the others stand sunward of it
 AFTER_BEACON_M = 400.0  # from a beacon to the first bow behind it
@@ -37,16 +42,23 @@ GROUP_CLEAR_M = 3.0  # the same between two small craft of a group
 SUN_SLOPES = (0.212, 0.219)  # how far aft the sun stands per meter across the rows, over the hours the line-up is lit (the test reads the star itself)
 AHEAD_M, SUNWARD_M = 2000.0, 3000.0  # the player's start, ahead of the mouth and sunward of the first row, from where all the steps are in view
 GROUP = re.compile(r"^(.*?) \d+$")
+LEVEL_ROLES = ("station", "platform")  # the catalogue's roles that stand on the level above Babylon 5
+LEVEL_BEACON = "STATIONS"
+LEVEL_CLEAR_M = 500.0  # between the level's lowest hull and the highest thing under it
+LEVEL_BEACON_SHARE = 0.5  # from the level's beacon to its first hull, as a share of that hull's size
+LEVEL_GAP_SHARE = 0.5  # between two hulls of the level, as a share of the bigger one's size
 PAIRS = ({"CARGO POD", "MAINTENANCE BOT"}, {"Kosh", "Ulkesh"})  # named apart, shown side by side
 
 
-def _boxes() -> dict[str, tuple[list[float], list[float]]]:
-    assets = {}
+def _boxes() -> tuple[dict[str, tuple[list[float], list[float]]], dict[str, str]]:
+    """Each asset's and each catalogue type's box, and each type's role."""
+    assets, roles = {}, {}
 
     def walk(node: object) -> None:
         if isinstance(node, dict):
             if "id" in node and "asset" in node:
                 assets[node["id"]] = node["asset"]
+                roles[node["id"]] = node.get("role", "")
             for value in node.values():
                 walk(value)
         elif isinstance(node, list):
@@ -59,7 +71,7 @@ def _boxes() -> dict[str, tuple[list[float], list[float]]]:
         manifest = json.loads(path.read_text())
         if "aabb_min" in manifest:
             out[path.parent.name] = (manifest["aabb_min"], manifest["aabb_max"])
-    return {**out, **{type_id: out[asset] for type_id, asset in assets.items() if asset in out}}
+    return {**out, **{type_id: out[asset] for type_id, asset in assets.items() if asset in out}}, roles
 
 
 def _gap(length_a: float, length_b: float) -> float:
@@ -92,6 +104,26 @@ def _step_up(rows: list[list[dict]], boxes: dict, place) -> None:  # noqa: ANN00
             stood.append((span, y + rise + high_y))
 
 
+def _lay_level(level: list[dict], under: list[dict], station: list[float], boxes: dict, place) -> None:  # noqa: ANN001
+    """The stations over Babylon 5 (its middle at `station`), in one line along its axis behind their beacon, above all of `under`."""
+    beacon = next(e for e in level if e["type"] == "nav_buoy")
+    hulls = sorted((e for e in level if e is not beacon), key=lambda e: place(e)[2])
+    size = lambda e: max(high - low for low, high in zip(*boxes[e["type"]]))  # noqa: E731
+    top = station[1] + boxes[STATION_ASSET][1][1]
+    for entry in under:
+        top = max(top, place(entry)[1] + (boxes[entry.get("asset", entry["type"])][1][1] if entry["type"] != "nav_buoy" else 0.0))
+    # The hulls hang level by their middles, the lowest of them clear of what is under the level.
+    middle = top + LEVEL_CLEAR_M + max(0.5 * (boxes[e["type"]][1][1] - boxes[e["type"]][0][1]) for e in hulls)
+    middle = 10.0 * math.ceil(middle / 10.0)
+    z = FRONT_Z
+    place(beacon)[:], beacon["forward"] = [station[0], middle, z], [0, 0, 1]
+    for index, entry in enumerate(hulls):
+        low, high = boxes[entry["type"]]
+        z += LEVEL_BEACON_SHARE * size(entry) if index == 0 else LEVEL_GAP_SHARE * max(size(entry), size(hulls[index - 1]))
+        place(entry)[:] = [station[0] - 0.5 * (low[0] + high[0]), middle - 0.5 * (low[1] + high[1]), z - low[2]]
+        z += high[2] - low[2]
+
+
 def _group_of(entry: dict) -> str:
     name = entry.get("name", entry.get("type"))
     for pair in PAIRS:
@@ -102,9 +134,11 @@ def _group_of(entry: dict) -> str:
 
 
 def layout(data: dict) -> dict:
-    boxes = _boxes()
+    boxes, roles = _boxes()
     place = lambda e: e["position"] if "position" in e else e["offset"]  # noqa: E731
-    entries = [*data["props"], *data["capitals"], *data["spawns"]]
+    everything = [*data["props"], *data["capitals"], *data["spawns"]]
+    level = [e for e in everything if roles.get(e["type"]) in LEVEL_ROLES or e.get("name") == LEVEL_BEACON]
+    entries = [e for e in everything if e not in level]
     beacons = [e for e in entries if e["type"] == "nav_buoy"]
     # A row is known by its first beacon; every other entry belongs to the nearest one.
     heads = sorted((e for e in beacons if abs(place(e)[2] - FRONT_Z) < 1.0), key=lambda e: place(e)[0])
@@ -155,11 +189,12 @@ def layout(data: dict) -> dict:
         for entry in rows[index]:
             place(entry)[0] = x + entry.pop("_x")
     _step_up(rows, boxes, place)
-    for entry in entries:
+    _lay_level(level, entries, data["anchor"]["at"], boxes, place)
+    for entry in everything:
         place(entry)[:] = [round(v) for v in place(entry)]
     start = [round(x - SUNWARD_M), round(FIRST_ROW_Y), round(FRONT_Z - AHEAD_M)]
     data["player"]["position"] = start
-    ships = [place(e) for e in [*data["capitals"], *data["spawns"]]]
+    ships = [place(e) for e in entries if e["type"] not in ("nav_buoy", "display_model")]  # the rows'
     ways = [_unit([at[axis] - start[axis] for axis in range(3)]) for at in ships]
     # Facing halfway between the two ships farthest apart in the view: every one is in it.
     edges = min(((a, b) for a in ways for b in ways), key=lambda pair: sum(p * q for p, q in zip(*pair)))

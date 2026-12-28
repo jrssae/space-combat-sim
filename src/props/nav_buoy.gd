@@ -80,6 +80,11 @@ static func create(p_display_name: String, p_velocity: Vector3 = Vector3.ZERO) -
 	return buoy
 
 
+## The way it was set facing, in the World, whatever its spin has turned it to: where `goto` stands the player off is read from this.
+func facing() -> Basis:
+	return (get_parent() as Node3D).global_basis * _base_basis if get_parent() is Node3D else _base_basis
+
+
 ## The fade layer's level at sim time `t`, 0..1: out at the start of the cycle and in half way through it. Pure.
 static func fade_level(t: float, phase_s: float = 0.0) -> float:
 	return 0.5 - 0.5 * cos(TAU * fposmod(t + phase_s, FADE_PERIOD_S) / FADE_PERIOD_S)
