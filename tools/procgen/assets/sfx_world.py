@@ -3,8 +3,8 @@ synthesised with NumPy. Mono 16-bit 48 kHz WAVs, each at the reference loudness 
 byte-identical files):
 
 * ``jump_in`` (1.6 s): a jump point opening (Q12; a placeholder until M6's jumpgate vortex). Noise rises through four bands
-  and a sine glides up three octaves for ``OPEN_S``, so the sound swells and brightens toward the moment the point opens;
-  there it bursts (a bright two-modulator FM chord that dulls as it fades, over a short falling thump) and dies away.
+  for ``OPEN_S``, so the sound swells and brightens toward the moment the point opens; there it bursts (a rush of noise that
+  dulls as it fades, over a short falling thump) and dies away. No tone rings in it: nothing here may sound like a bell.
 
 The manifest has ``kind`` ``audio`` and a ``sounds`` object (file, samples, sample rate, duration, peak level, loudness).
 """
@@ -19,7 +19,7 @@ from ..core import audio, loudness
 from ..core.context import AssetOutputs, BuildContext
 
 ASSET_ID = "sfx_world"
-GENERATOR_VERSION = 2
+GENERATOR_VERSION = 3
 JUMP_S = 1.6
 OPEN_S = 0.8  # when the point opens: the rise peaks and the burst starts
 RISER_BANDS_HZ = ((200.0, 800.0), (600.0, 2400.0), (1800.0, 7000.0), (4000.0, 14000.0))
@@ -36,15 +36,13 @@ def jump_in(rng: np.random.Generator) -> np.ndarray:
     where = np.clip(t / OPEN_S, 0.0, 1.0) * (len(bands) - 1)
     riser = sum(b * np.clip(1.0 - np.abs(where - i), 0.0, 1.0) for i, b in enumerate(bands))
     swell = np.where(t < OPEN_S, (t / OPEN_S) ** 2, np.exp(-after / 0.06))
-    glide = audio.sine(audio.phase_from_frequency(220.0 * 8.0 ** np.clip(t / OPEN_S, 0.0, 1.0)))
-    rise = (0.45 * riser + 0.5 * glide) * swell
-    # The opening: a bright chord that dulls as it fades, over a short thump.
-    index = 0.4 + 2.2 * np.exp(-after / 0.12)
-    chord = audio.fm(t, 1320.0, ((1980.0, index), (470.0, 0.5 * index))) * np.exp(-after / 0.28) * opened
+    rise = 0.6 * riser * swell
+    # The opening: a rush of noise that dulls as it fades, over a short thump. Nothing in it rings.
+    rush = sum(b * np.exp(-after / tau) for b, tau in zip(bands, (0.40, 0.30, 0.16, 0.08))) * opened
     thump = audio.sine(audio.phase_from_frequency(audio.sweep(after, 110.0, 45.0, 0.3))) * np.exp(-after / 0.12) * opened
     flash = audio.bandpass(audio.white_noise(rng, len(t)), 2000.0, 16000.0)
     flash = flash / max(float(np.sqrt(np.mean(flash**2))), 1e-12) * np.exp(-after / 0.05) * opened
-    return audio.fade(rise + 1.0 * chord + 0.6 * thump + 0.35 * flash, 0.01, 0.3)
+    return audio.fade(rise + 0.8 * rush + 0.6 * thump + 0.35 * flash, 0.01, 0.3)
 
 
 SOUNDS: dict[str, Callable[[np.random.Generator], np.ndarray]] = {
