@@ -27,6 +27,8 @@ const ATTACK_BEHAVIOURS: Array[String] = ["attack", "ram"]
 ## Shown in the hull's place for a contact that cannot be told apart.
 const NO_ID: String = "NO ID"
 const OBJECTIVE_SUBTITLE: String = "Mission objective"
+## The same for one of free flight's events.
+const EVENT_SUBTITLE: String = "Objective"
 const UNKNOWN_SUBTITLE: String = "No transponder"
 ## An unknown contact's outline (Q176): it swells in and out over `FADE_PERIOD_S`, at most `FADE_PEAK` opaque, and in about one
 ## `FLICKER_SLOT_S` in `FLICKER_ONE_IN` it flickers for `FLICKER_S`, toggling every `FLICKER_TOGGLE_S`.
@@ -135,7 +137,7 @@ static func objective(entry: Dictionary, own_position: Vector3, hull: String = "
 	out.target_id = int(entry.get("target_id", 0))
 	out.title = str(entry.get("label", "")).to_upper()
 	out.title_color = TargetCategories.COLORS[TargetCategories.Category.OBJECTIVES]
-	out.subtitle = OBJECTIVE_SUBTITLE
+	out.subtitle = EVENT_SUBTITLE if entry.get("event") == true else OBJECTIVE_SUBTITLE
 	out.hull_id = hull
 	out._fill({"text": str(entry.get("text", "")), "range": TargetMenu.objective_range(entry, own_position)})
 	return out

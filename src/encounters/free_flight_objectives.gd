@@ -17,9 +17,8 @@ const MOST: int = 3
 const MAYDAY_MOST_S: float = 240.0
 
 var events: FreeFlightEvents = null
-## What the HUD says of the last one that ended, and until when.
-var note: String = ""
-var note_until_s: float = -INF
+## What the HUD says of those that ended, one after the other, and until when: `{text, until_s}`.
+var notes: Array[Dictionary] = []
 var shown: int = 0
 
 var _check_in_s: float = 0.0
@@ -80,15 +79,17 @@ func targets() -> Array[Dictionary]:
 		if marker == null:
 			continue
 		var at: Vector3 = TierDirector.flying_position(marker.get_parent() as Node3D)
-		out.append({"text": objective.text(), "label": objective.ship_name, "target_id": objective.target_id, "point": null, "position": at,
+		out.append({"text": objective.text(), "label": objective.ship_name, "target_id": objective.target_id, "point": null, "position": at, "event": true,
 				"near": Targetable.near_point_of(objective.target_id, services.ship.global_position, at)})
 	return out
 
 
-## The HUD's line while the last one's end is news.
+## The HUD's line while an end is news.
 func fill_hud_input(input: HudInput) -> void:
-	if SimClock.now() < note_until_s:
-		input.status_line = note
+	while not notes.is_empty() and SimClock.now() >= float(notes[0]["until_s"]):
+		notes.pop_front()
+	if not notes.is_empty():
+		input.status_line = notes[0]["text"]
 
 
 ## Once a second: those the radio has asked for show once their ship is there, and the open ones may be settled.
@@ -210,8 +211,8 @@ func _on_ended(event: FreeFlightEvent) -> void:
 func _finish(objective: EventObjective, state: StringName) -> void:
 	objective.state = state if not state.is_empty() else ObjectiveBook.HIDDEN
 	if not state.is_empty():
-		note = str(lines[String(state)]).format({"text": objective.text()})
-		note_until_s = SimClock.now() + float(lines["ended_s"])
+		var from_s: float = maxf(SimClock.now(), float(notes[-1]["until_s"])) if not notes.is_empty() else SimClock.now()
+		notes.append({"text": str(lines[String(state)]).format({"text": objective.text()}), "until_s": from_s + float(lines["ended_s"])})
 	objective.asked = false
 	var waypoint: HudWaypoint = services.target_menu.waypoint if services.target_menu != null else null
 	if waypoint != null and int(waypoint.pick.get("target_id", 0)) == objective.target_id:

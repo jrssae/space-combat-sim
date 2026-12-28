@@ -182,7 +182,8 @@ func test_a_raid_on_the_station_and_a_mayday_in_it_are_two_objectives_the_neares
 	assert_eq(_status(), "OBJECTIVE FAILED: %s" % protect)
 	_events().end(_events().now(), FreeFlightEvent.WON)
 	assert_false(_has_one())
-	assert_eq(_status(), "OBJECTIVE COMPLETE: DEFEND BABYLON 5")
+	await _fly(6.0)
+	assert_eq(_status(), "OBJECTIVE COMPLETE: DEFEND BABYLON 5", "one line after the other")
 
 
 func test_a_mayday_with_nothing_else_going_on_is_an_event_that_ends_when_the_ship_is_left_alone() -> void:
