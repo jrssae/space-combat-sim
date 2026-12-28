@@ -36,11 +36,11 @@ def torn_metal(asset_id: str) -> bool:
 
 def _capitals() -> list[Mapping[str, Any]]:
     ships = json.loads(CATALOGUE.read_text(encoding="utf-8"))["ships"]
-    return [s for s in ships if s.get("role") in ("capital", "platform") and s.get("asset")]
+    return [s for s in ships if s.get("role") in ("capital", "station", "platform") and s.get("asset")]
 
 
 def hulls() -> list[str]:
-    """Every capital and platform of the catalogue whose chunks are closed, sorted."""
+    """Every capital, station, and platform of the catalogue whose chunks are closed, sorted."""
     return sorted({str(s["asset"]) for s in _capitals() if torn_metal(str(s["asset"]))})
 
 
