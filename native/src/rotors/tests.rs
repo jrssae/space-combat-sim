@@ -22,6 +22,7 @@ fn drum(body: i64) -> Rotor {
         folded: false,
         stand: None,
         swing: None,
+        axle: None,
     }
 }
 
@@ -127,6 +128,21 @@ fn guns_take_their_aims_in_order_past_the_drums_between_them() {
     assert_eq!(out.len(), 3);
     assert_eq!(all.of(1)[0].stand.unwrap().1, [0.1, 0.2]);
     assert_eq!(all.of(1)[2].stand.unwrap().1, [0.3, 0.4]);
+}
+
+#[test]
+fn a_piece_on_an_axle_goes_round_on_the_gun_that_carries_it() {
+    let stand = Stand { at: v(0.0, 5.0, 0.0), up: v(0.0, 1.0, 0.0), zero: v(0.0, 0.0, -1.0), trunnion: Vector3::ZERO, unrest: Basis::IDENTITY, turns_only: false };
+    let crest = |aim, turn| Rotor { axis: v(0.0, 1.0, 0.0), spin: 0.5, turn, stand: Some((stand, aim)), axle: Some(v(0.0, 2.0, -3.0)), ..drum(11) };
+    let hull = (Basis::IDENTITY, Vector3::ZERO);
+    let (basis, at) = crest([0.0, 0.0], TAU / 4.0).pose(&hull);
+    assert!(close(at, v(0.0, 7.0, -3.0), 1e-5) && close(scale(basis.col_c(), -1.0), v(-1.0, 0.0, 0.0), 1e-6), "{basis:?} {at:?}");
+    let (basis, at) = crest([TAU / 4.0, 0.0], TAU / 4.0).pose(&hull);
+    assert!(close(at, v(-3.0, 7.0, 0.0), 1e-5) && close(scale(basis.col_c(), -1.0), v(0.0, 0.0, 1.0), 1e-6), "the gun's turn and its own: {basis:?} {at:?}");
+    let mut all = of(1, vec![crest([0.0, 0.0], 0.0)]);
+    let mut out = Vec::new();
+    all.step(1, &STILL, &mut std::iter::empty(), None, 2000.0, 2.0, &mut out);
+    assert!((out[0].turn - 1.0).abs() < 1e-9, "it goes round at its own spin");
 }
 
 #[test]

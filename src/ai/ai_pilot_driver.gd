@@ -2,16 +2,16 @@ class_name AiPilotDriver
 extends AiDriverTick
 ## Runs a `PilotBrain` for one ship (architecture §15.3, §15.8, §16.3, §17.4). A child of the AI ship at
 ## `process_physics_priority` -10, so the ship uses this tick's command. Each think (every tick, or at the far rate: below) it
-## builds a fresh `Perception` (contacts and incoming fire from the shared `ContactScan`, broadcasts beyond 5 km, M3-T17), asks
-## the brain, filters the brain's desired velocity through
-## `AvoidanceMath` (D33) and hands the result to `Combatant.apply_commands`, the same call the player's input uses. With no
-## brain the ship keeps the commands it has.
+## asks the brain and hands the command to `Combatant.apply_commands`, the same call the player's input uses. An `AiPilot`
+## thinks in the native host (below). Any other brain (`IdleBrain`, a test's own) thinks in GDScript on a fresh `Perception`
+## from the shared `ContactScan`, and the driver filters its desired velocity through `AvoidanceMath` (D33). With no brain the
+## ship keeps the commands it has.
 ##
 ## What the driver sees (the perception, nearest-k, statics, the native kernels), the avoidance and the targeting rule are
 ## `DriverSenses`; what every driver shares in a tick (settings, the player, counts, think time) is the static base
 ## `AiDriverTick`. Whoever hit this ship stays in its contacts for `KEEP_ATTACKER_S` beyond the nearest k.
 ##
-## Targeting (`PilotBrain.wanted_target_id`): a brain that leaves it at `TARGET_NEAREST_HOSTILE` (every M2 brain) gets the
+## Targeting (`PilotBrain.wanted_target_id`): a brain that leaves it at `TARGET_NEAREST_HOSTILE` (`IdleBrain`) gets the
 ## nearest hostile, refreshed every `RETARGET_S`. Otherwise the driver follows the brain's target, or clears the selection
 ## for `TARGET_NONE`.
 ##
@@ -21,12 +21,11 @@ extends AiDriverTick
 ## every tick. A think is given the time since the last one. A new pilot or a hit wakes the ship for the next tick; anything
 ## else (a target lost, the line crossed) waits at most one far period. Avoidance runs with the think.
 ##
-## Native brains (M4-T17, §17.13): with the native host on (`NativeBrains.host`), an `AiPilot` thinks in one native call
+## Native brains (M4-T17, §17.13): an `AiPilot` thinks in one call to the native host (`NativeBrains.host`)
 ## over the core's rows: the driver hands it a perception without contact lists (the host picks them from the rows as the
 ## scan would) and takes the finished command, the dodge flags and the wanted target back; the avoidance ran inside. When
 ## the host declines (the ship has no row this tick, the rows moved under the scan) or there is no core, the ship flies its
-## last command until the next think. Only a brain the host cannot carry (not an `AiPilot` built from the default
-## behaviours) thinks in GDScript.
+## last command until the next think.
 ##
 ## Commands as rows (M4-T33): a native think in the tick's rows batch hands in only what the rows do not
 ## hold (the core reads the hull and the selection at the sync), and the host writes the command into the core, where the
@@ -226,7 +225,7 @@ func step(delta: float, batched: bool = false, may_host: bool = false) -> void:
 	var dt: float = _since_think_s  # one tick when it thinks every tick
 	var pc: PilotCommand = null
 	var pilot := brain as AiPilot
-	if pilot != null and pilot.native_capable():
+	if pilot != null:
 		var host: Object = _frame_host() if batched else NativeBrains.host(get_tree())
 		if host != null:
 			if batched and _step_rows(pilot, host, dt):
@@ -306,7 +305,7 @@ func _step_rows(pilot: AiPilot, host: Object, dt: float) -> bool:
 # with it. False when it cannot be hosted yet (no host, no batch, the slot not bound).
 func _try_host() -> bool:
 	var pilot := brain as AiPilot
-	if pilot == null or not pilot.native_capable():
+	if pilot == null:
 		return false
 	var host: Object = _frame_host()
 	var batch: BrainBatch = _frame_batch
@@ -436,8 +435,8 @@ func _pilot_avoiding(urgent: bool) -> bool:
 	return pilot.native_avoiding_urgent if urgent else pilot.native_avoiding
 
 
-# What a think ends with: the GDScript brain when no native command came (`pc` null), avoidance, the selection and the
-# command handed to the ship.
+# What a think ends with: the selection and the command handed to the ship. A brain that is no `AiPilot` thinks and avoids
+# here (`pc` null).
 func _act(pc: PilotCommand, pilot: AiPilot, dt: float, reset_clock: bool = true) -> void:
 	_avoid_from_pilot = false
 	if reset_clock:
@@ -470,11 +469,11 @@ func _start_lights(new_brain: PilotBrain) -> void:
 		combatant.ship.running_lights = not _hiding
 
 
-## A `Perception` of this tick.
+## A `Perception` of this tick, as a brain that thinks in GDScript reads it.
 func perceive() -> Perception:
 	if not _settings_read:
 		_read_settings()
-	var p: Perception = _senses.perceive(get_tree(), combatant, world, brain, Vector2i(_nearest_k, _nearest_static_k), _keeper)
+	var p: Perception = _senses.perceive(get_tree(), combatant, world, Vector2i(_nearest_k, _nearest_static_k), _keeper)
 	p.last_hit_s = last_hit_s
 	p.last_bolt_hit_s = last_bolt_hit_s
 	p.last_attacker_id = last_attacker_id
@@ -502,16 +501,18 @@ func _avoid(p: Perception, flight: FlightCommand) -> void:
 	avoiding_urgent = dodge == 2
 
 
-# What stays in the contacts beyond the nearest k: what the brain keeps, the selection and a recent attacker. Asked only
-# when the cut leaves something out (`ContactScan.nearest_for`).
+# What stays in the contacts beyond the nearest k: the target the brain wants, the selection and a recent attacker. Asked
+# only when the cut leaves something out (`ContactScan.nearest_for`); the native host has its own list for an `AiPilot`.
 func _keep_lists() -> Array:
-	var ids: PackedInt64Array = brain.keep_ids().duplicate() if brain != null else PackedInt64Array()
+	var ids := PackedInt64Array()
+	if brain != null and brain.wanted_target_id > 0:
+		ids.append(brain.wanted_target_id)
 	var targeting: TargetingController = combatant.ship.targeting
 	if targeting.system.has_selection():
 		ids.append(targeting.selected_id())
 	if last_attacker_id != 0 and SimClock.now() - last_hit_s <= KEEP_ATTACKER_S:
 		ids.append(last_attacker_id)
-	return [ids, brain.keep_names() if brain != null else PackedStringArray()]
+	return [ids, PackedStringArray()]
 
 
 func _on_hit_taken(info: HitInfo) -> void:
@@ -527,7 +528,8 @@ func _on_hits_landed(summary: HitSummary) -> void:
 func _note_hit(cause: StringName, shooter_id: int) -> void:
 	_woken = true  # a hit is answered on the next tick, far or near
 	last_hit_s = SimClock.now()
-	if cause == HitInfo.CAUSE_BOLT:
+	# A civilian runs from a warship's beam as from a bolt.
+	if cause == HitInfo.CAUSE_BOLT or (cause == HitInfo.CAUSE_BEAM and _is_civilian()):
 		last_bolt_hit_s = last_hit_s
 	if shooter_id != 0 and is_instance_id_valid(shooter_id):
 		var shooter := instance_from_id(shooter_id) as Node
@@ -539,6 +541,11 @@ func _note_hit(cause: StringName, shooter_id: int) -> void:
 			last_attacker_id = marker.get_instance_id()
 	if _hosted and is_instance_valid(_hosted_host):
 		_hosted_host.set_driver_hits(_hosted_slot, last_attacker_id, last_hit_s, last_bolt_hit_s)  # and wakes it
+
+
+func _is_civilian() -> bool:
+	var marker: Targetable = Targetable.of(combatant.ship) if combatant != null else null
+	return marker != null and marker.role == Targetable.Role.CIVILIAN
 
 
 # Whether a live player flies within `ai_think_near_m` of this ship.

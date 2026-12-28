@@ -1,10 +1,12 @@
-//! A capital ship's way round the stations and wrecks ahead (§22.25): a station is kilometers of hull that stays where it is, so at
+//! A capital ship's way round the stations, wrecks and jumpgates ahead (§22.25): a station is kilometers of hull that stays where it is, so at
 //! every think the course the helm is to fly is looked along for as far as the ship needs to turn off it, and one that comes too near
 //! a station's frame, its turning drum or its long parts is bent to the nearest straight line that passes with room.
 //!
 //! - **How far ahead.** The time it takes to turn its bow a quarter turn and slide past the station's girth on its mains, at
 //!   the speed it has; in a fight or on the way to an exit no further than it goes.
 //! - **Fields** of rocks a hull is too big to thread (`fields`) stand in its way as a station does, but for what lies inside one.
+//! - **The arms of a jumpgate** count as a station does. Only a ship on its way in through the mouth is let near them: its control flies it.
+//! - **Jump points** count from their announcement until they fold (`points`), for all but the ships that go through them.
 //! - **Wrecks** of capitals count too, led by their drift: they steer clear of nobody.
 //! - **Which side.** The clear line nearest its way, of those the one nearest how it already flies; it keeps that line until
 //!   its own way is clear again, so it never swings from side to side.
@@ -24,6 +26,7 @@ use godot::builtin::{Basis, Vector3};
 
 use super::attitude::{nose, unit_or};
 use super::fields::Placed;
+use super::points::Points;
 use super::clear_shot::{LIT_COS, SETTING_OFF, between, facing, push, turn_s};
 use super::rocks::{LEAN_MAX_RAD, bent_heading};
 use crate::brain_maths::lean_toward;
@@ -78,14 +81,24 @@ pub struct Course {
     pub previous: Option<Vector3>,
 }
 
+/// What stands in a ship's way beside the hulls of the rows: the asteroid fields it cannot thread, the jumpgates' arms, a row a gate,
+/// and the jump points.
+pub struct Fixed<'a> {
+    pub fields: &'a [Placed<'a>],
+    pub gates: &'a Rows,
+    pub points: &'a Points,
+    /// Whether the stations and wrecks count too: not for `past_points`.
+    pub hulls: bool,
+}
+
 /// The bow and velocity (rows' frame) that take the ship on row `r` (a hull of `spec`, its seeded tie `tie_hash`) past the
-/// stations and `fields` ahead of `course`, or none when its way is clear. `row_of` is the row of a body (-1 none).
+/// stations and what else is `fixed` ahead of `course`, or none when its way is clear. `row_of` is the row of a body (-1 none).
 pub fn detour<F: Fn(i64) -> i64>(
     spec: &HelmSpec,
     rows: &Rows,
     row_of: &F,
     r: usize,
-    fields: &[Placed],
+    fixed: &Fixed,
     course: &Course,
     tie_hash: i64,
 ) -> Option<(Vector3, Vector3)> {
@@ -96,7 +109,7 @@ pub fn detour<F: Fn(i64) -> i64>(
     if speed < MOVING_MPS {
         return None;
     }
-    let sky = Sky::around(spec, rows, row_of, r, fields, speed);
+    let sky = Sky::around(spec, rows, row_of, r, fixed, speed);
     if sky.hulls.is_empty() && sky.fields.is_empty() {
         return None;
     }
@@ -170,6 +183,12 @@ pub fn detour<F: Fn(i64) -> i64>(
     Some((leans, v))
 }
 
+/// `detour` past the jump points alone, for a ship told `heading` and `wish` whose captain minds the stations and wrecks itself.
+pub fn past_points(spec: &HelmSpec, rows: &Rows, r: usize, points: &Points, (heading, wish): (Vector3, Vector3), previous: Option<Vector3>, tie_hash: i64) -> Option<(Vector3, Vector3)> {
+    let fixed = Fixed { fields: &[], gates: &Rows::default(), points, hulls: false };
+    detour(spec, rows, &|_| -1, r, &fixed, &Course { heading, wish, to_go: f64::INFINITY, waits: false, previous }, tie_hash)
+}
+
 // The course of a ship with a station `open_m` along its way, the hull lying as `basis`, flying at `own`: none while it could stop
 // from there in the attitude it is told, else its bow on its way and no faster than its retros can stop.
 fn stops(spec: &HelmSpec, basis: &Basis, own: Vector3, course: &Course, open_m: f64) -> Option<(Vector3, Vector3)> {
@@ -222,9 +241,11 @@ fn quarter_turn_s(spec: &HelmSpec) -> f64 {
     FRAC_PI_2 / rate + rate / alpha
 }
 
-/// Whether a station or a wreck comes within `wide` of the straight way from `from` to `to`, m (the rows' places, now).
-pub fn on_way<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, from: Vector3, to: Vector3, wide: f64) -> bool {
+/// Whether a station, a wreck or an arm of one of `gates` comes within `wide` of the straight way from `from` to `to`, m (the rows'
+/// places, now).
+pub fn on_way<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, gates: &Rows, from: Vector3, to: Vector3, wide: f64) -> bool {
     (0..rows.positions.len()).any(|h| stands(rows, row_of, h) && enters(rows, h, from, to, wide).is_some())
+        || (0..gates.positions.len()).any(|g| enters(gates, g, from, to, wide).is_some())
 }
 
 // Whether row `h` is a hull that steers clear of nobody: a station's, or a capital's wreck.
@@ -241,11 +262,17 @@ fn stands<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, h: usize) -> bool {
     !rows.rigid[body] || rows.flags[body] & FLAG_HULK != 0
 }
 
-// The stations and wrecks a ship at `at` could meet: each hull's row and the room the ship keeps from it, and how far it looks, m.
-struct Sky<'a> {
+// A station, a wreck or a gate's arms: the rows it is in, its row, and the room the ship keeps from it, m.
+struct Hull<'a> {
     rows: &'a Rows,
+    row: usize,
+    room: f64,
+}
+
+// The stations, wrecks and gates a ship at `at` could meet, and how far it looks, m.
+struct Sky<'a> {
     at: Vector3,
-    hulls: Vec<(usize, f64)>,
+    hulls: Vec<Hull<'a>>,
     fields: Vec<(Placed<'a>, f64)>,
     far_m: f64,
     /// The room it wants, m, and whether it lies against a hull (`AGAINST`).
@@ -255,29 +282,35 @@ struct Sky<'a> {
     speed: f64,
 }
 
+impl Hull<'_> {
+    fn enters(&self, a: Vector3, b: Vector3, wide: f64) -> Option<f64> {
+        enters(self.rows, self.row, a, b, wide)
+    }
+}
+
 impl<'a> Sky<'a> {
-    fn around<F: Fn(i64) -> i64>(spec: &HelmSpec, rows: &'a Rows, row_of: &F, r: usize, fields: &[Placed<'a>], speed: f64) -> Self {
+    fn around<F: Fn(i64) -> i64>(spec: &HelmSpec, rows: &'a Rows, row_of: &F, r: usize, fixed: &Fixed<'a>, speed: f64) -> Self {
         let at = rows.positions[r];
-        let room = rows.radii[r] + PAD_M;
-        let mut sky = Sky { rows, at, hulls: Vec::new(), fields: Vec::new(), far_m: 0.0, room, against: false, speed };
-        for h in 0..rows.positions.len() {
-            if h == r || !stands(rows, row_of, h) {
-                continue;
-            }
+        let radius = rows.radii[r];
+        let room = radius + PAD_M;
+        let mut sky = Sky { at, hulls: Vec::new(), fields: Vec::new(), far_m: 0.0, room, against: false, speed };
+        let hulls = (0..rows.positions.len()).filter(|&h| fixed.hulls && h != r && stands(rows, row_of, h)).map(|h| (rows, h));
+        let gates = fixed.gates;
+        for (rows, h) in hulls.chain((0..gates.positions.len()).map(|g| (gates, g))).chain(fixed.points.of(rows.body_ids[r])) {
             let Some(surface) = rows.surface(h) else {
                 continue;
             };
-            let look_m = speed * look_ahead_s(spec, rows.radii[r], surface.girth);
+            let look_m = speed * look_ahead_s(spec, radius, surface.girth);
             if f64::from(length(sub(rows.positions[h], at))) > look_m + rows.radii[h] + room {
                 continue;
             }
             sky.far_m = maxf(sky.far_m, look_m);
-            let own_room = ROOMS.iter().map(|share| share * room).find(|&wide| sky.enters(h, at, at, wide * NEW_ROOM).is_none());
+            let own_room = ROOMS.iter().map(|share| share * room).find(|&wide| enters(rows, h, at, at, wide * NEW_ROOM).is_none());
             sky.against |= own_room.is_none_or(|own| own < AGAINST * room);
-            sky.hulls.push((h, own_room.unwrap_or(0.0)));
+            sky.hulls.push(Hull { rows, row: h, room: own_room.unwrap_or(0.0) });
         }
-        for field in fields {
-            let look_m = speed * look_ahead_s(spec, rows.radii[r], field.girth());
+        for field in fixed.fields {
+            let look_m = speed * look_ahead_s(spec, radius, field.girth());
             let off = field.outside_m(at);
             // One it stands in is behind it already: the way out is `fields`' to say.
             if off <= 0.0 || off > look_m + room {
@@ -300,16 +333,16 @@ impl<'a> Sky<'a> {
         let from = add(self.at, off);
         let to = add(from, scale(normalized(v), far_m as f32));
         let time_s = (far_m / self.speed) as f32;
-        let hulls = self.hulls.iter().fold(1.0, |least, &(h, room)| {
-            let led = if self.rows.rigid[h] { sub(to, scale(self.rows.velocities[h], time_s)) } else { to };
-            minf(least, self.enters(h, from, led, room * share).unwrap_or(1.0))
+        let hulls = self.hulls.iter().fold(1.0, |least, h| {
+            let led = if h.rows.rigid[h.row] { sub(to, scale(h.rows.velocities[h.row], time_s)) } else { to };
+            minf(least, h.enters(from, led, h.room * share).unwrap_or(1.0))
         });
         far_m * self.fields.iter().fold(hulls, |least, (f, room)| minf(least, f.enters(from, to, room * share).unwrap_or(1.0)))
     }
 
     // Whether a place lies nearer a station than its room.
     fn beside(&self, p: Vector3) -> bool {
-        self.hulls.iter().any(|&(h, room)| self.enters(h, p, p, room).is_some()) || self.fields.iter().any(|(f, room)| f.outside_m(p) < *room)
+        self.hulls.iter().any(|h| h.enters(p, p, h.room).is_some()) || self.fields.iter().any(|(f, room)| f.outside_m(p) < *room)
     }
 
     // The way past the nearest edge of the field ahead that lets it through, or none: a field is wide, and a line that is merely
@@ -331,15 +364,11 @@ impl<'a> Sky<'a> {
         let least = AGAINST * NEW_ROOM * self.room;
         let free = |line: &Vector3, far_m: f64| {
             let p = add(self.at, scale(*line, far_m as f32));
-            !self.hulls.iter().any(|&(h, _)| self.enters(h, p, p, least).is_some())
+            !self.hulls.iter().any(|h| h.enters(p, p, least).is_some())
         };
         let lines: Vec<Vector3> = CONES_DEG.iter().flat_map(|&cone| round(way, cone, tie_hash)).collect();
         let found = OFF_SHARES.iter().find_map(|share| lines.iter().find(|line| free(line, share * self.room)));
         found.copied().unwrap_or(scale(way, -1.0))
-    }
-
-    fn enters(&self, h: usize, a: Vector3, b: Vector3, wide: f64) -> Option<f64> {
-        enters(self.rows, h, a, b, wide)
     }
 
     // The direction nearest `way` with a clear line, cone by cone, of a cone's clear ones the one nearest how it flies; with none

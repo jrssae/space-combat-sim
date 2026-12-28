@@ -116,6 +116,11 @@ func contains(p_body: Vector3, inflate: float = 0.0) -> bool:
 	return p.x * p.x + p.z * p.z + (p.y - nearest_y) * (p.y - nearest_y) <= limit * limit
 
 
+## The way out of the shape at the body-frame point `p_body` just off it, of length 1; zero for a point inside it.
+func normal_at(p_body: Vector3) -> Vector3:
+	return (p_body - nearest_point(p_body)).normalized()
+
+
 ## The shape as the native blast batch reads it (`damage_store::blasts::Shape`, 30 numbers): capsule, the transform's basis rows
 ## and origin, its inverse's, the half extents, the radius, the half segment.
 func packed() -> PackedFloat64Array:

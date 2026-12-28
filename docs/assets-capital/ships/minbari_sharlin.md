@@ -7,9 +7,10 @@ The look is approved but for the strength of its blue highlight (Q290: 0.15 now,
 | What | Where |
 |---|---|
 | Generator: sections, slices, jump point | `tools/procgen/assets/minbari_sharlin.py` |
-| The model in the ship frame, cleaned, thinned, its two halls a side | `tools/procgen/parts/minbari_sharlin_source.py` |
-| The halls behind the hangar openings | `tools/procgen/parts/minbari_sharlin_halls.py` |
-| Regions, bays, collision | `tools/procgen/parts/minbari_sharlin_hull.py` |
+| The model in the ship frame, cleaned, thinned, the mouth cut in its bow plate | `tools/procgen/parts/minbari_sharlin_source.py` |
+| The docking bay: mouth, rim, hall, racks, its hardpoints | `tools/procgen/parts/minbari_sharlin_halls.py` |
+| Its door: the leaves, their ways, their mesh and maps | `tools/procgen/parts/minbari_sharlin_door.py` |
+| Regions, collision | `tools/procgen/parts/minbari_sharlin_hull.py` |
 | The unwrap | `tools/procgen/parts/minbari_sharlin_charts.py` |
 | Beams and the tractor's place | `tools/procgen/parts/minbari_sharlin_guns.py`; the sweep `tools/refview/minbari_sharlin_guns.py` |
 | The bow plate and the drive's walls, told from the shell | `tools/procgen/parts/minbari_sharlin_patches.py` |
@@ -25,10 +26,10 @@ The look is approved but for the strength of its blue highlight (Q290: 0.15 now,
 | | |
 |---|---|
 | Length, span, height | 1 600, 557.4, 1 952.1 m |
-| Triangles (capital budget 100 000) | 99 511 built: hull 96 766, halls 1 056, window panes 1 626, less a few slivers |
+| Triangles (capital budget 100 000) | 99 812 built: hull 97 418, hall and mouth 782, window panes 1 612 |
 | Atlas | 4 096 px, 87 cm a texel |
 | Textures, high and low set | 56 and 16 MB by the manifest |
-| Collision shapes | 332, at most 96 a section; covered 0.993 at 4 m. Of what a shot from outside meets, 98.6 % is within 15 m of the skin; 37 m at worst, at the lobes' open stern ends, which the collision shuts 4 m within each rim |
+| Collision shapes | 327, at most 96 a section; covered 0.996 at 4 m. Of what a shot from outside meets, 98.6 % is within 15 m of the skin; 37 m at worst, at the lobes' open stern ends, which the collision shuts 4 m within each rim |
 
 ### The open model
 
@@ -73,13 +74,13 @@ The three lobes a side are tubes round measured curves (`lobes.json`), which the
 
 ### Slices
 
-Three, cut at z 558 and 1 052: 39 179, 46 066 and 12 577 triangles, less the panes (faces a plane cuts count twice). No window field and no hangar is cut. The ship has no natural joint
+Three, cut at z 558 and 1 052: 42 068, 48 898 and 13 456 triangles (faces a plane cuts count twice). No window field is cut, nor the docking bay. The ship has no natural joint
 there: the planes cross the fins, vanes and stern bulbs, 909 faces at the aft plane.
 
 ### Sections
 
-Fourteen, each one break-up chunk: `bow`, `bridge` (the dish and its neck), `core`, `reactor`, `tail`, `dorsal`, and `bay`, `ventral`,
-`side_vane` and `aft_vane` on each side. The bow is plain structure with 14 % of the points: the ship fights bow-on, so its nose takes most
+Thirteen, each one break-up chunk: `bow`, `bridge` (the dish and its neck), `core`, `reactor`, `tail`, `dorsal`, `bay` (the docking bay and its rim,
+12 % of the points; all fifteen Nials are lost with it), and `ventral`, `side_vane` and `aft_vane` on each side. The bow is plain structure with 14 % of the points: the ship fights bow-on, so its nose takes most
 of an enemy's fire, and as the bridge it lost the ship its command after a minute.
 
 ### Drive
@@ -107,25 +108,38 @@ less 2 degrees (`arcs.json`). The bulbs' numbers are those of the measurements f
 
 `tractor` is a seat on the thin rod between the bow's two big bulbs (1d). Nothing uses it yet. No interceptors.
 
-### Hangars
+### The bay
 
-The two aftmost openings between the upper ribs, each side. Clear mouths face on and a run of 61 m from the lip to the back wall, 57 m of it clear before the inner door's frame:
+One docking bay for everything that comes and goes, in the flat plate low on the bow, between the four small prongs (`stalk_2`). The model
+has none and no scene shows it: it is drawn here (`minbari_sharlin_halls.py`). The rib openings are the model's own shallow pockets again.
 
-| Hall | Clear mouth, width by height | Room to spare round a Nial (16 m long, 7.4 m span) | Round a Flyer |
-|---|---|---|---|
-| `bay_aft` | 29 by 17 m | 4.0 m | 3.8 m |
-| `bay_fore` | 25 by 16.5 m | 4.0 m | 2.5 m |
+| Part | Size |
+|---|---|
+| Mouth | a hexagon 44 m wide between its points and 26 m high, 25 m wide at its flat top and floor; its rim 2.2 m broad and 1.6 m proud of the plate, with the plate's own slant |
+| Throat | as wide as the mouth, 16 m long, then 16 m in which it widens |
+| Hall | a hexagon 52 m wide and 26 m high, 164 m long from the jamb to the back wall |
+| Racks | four rows, in each two Nials over one another on both sides of the lane; the last place stays empty, so fifteen wait in sight |
+| Lane between the racks | 26.6 m wide: 4.1 m to spare on each side of a Flyer (18.4 m span) |
+| The Nials' lanes | four, 13 m apart side by side and 10.4 m over one another: 5.6 m between two Nials, 3.1 m to those in the racks, 4.4 m to the mouth |
+| Visitors' berth | behind the racks, for one craft up to 40 m long |
 
-The clear mouth is a box; the oval rim cuts its corners, so 92 % of it is open. The rooms to spare are measured to the rim itself.
-
-
-The model's own pockets are 12 to 40 m deep with a slanted floor. Each is carried on inboard: a throat from the pocket's rim to a framed door,
-and behind it a room with frames, deck strips, lockers and a shut inner door 84 m off the middle plane. The room lies wholly inside the clear
-box, because the framework puts just the faces in that box out of the sun's light; a wall half in it shows light and dark wedges.
+- **What made room for it.** The window block on the plate is left out between y -221 and -183.6 and has a flat end on both sides of the
+  mouth; small bars and panels that stood between are left out whole, and so is any window that would meet the rim (`paint.WINDOW_OFF_MOUTH_M`).
+  The four prongs end at the plate: their roots behind it stood in the hall. The model's upper two have open slits that a craft in the lane
+  would look through; a thin lining inside closes them (`lining()`). The plate's two skins are cut round the hall.
+- **Light.** Two steady lamps, one in the hall (`bay_fore_light`) and one in the throat, lines of light along the roof and the deck, and a lit
+  hexagon just inside the mouth, slanted to face ahead so that it shows from afar. The hall lies wholly inside its box (`halls.BOX_M`), because the framework puts just the faces in that box out of the sun's
+  light; the rim and the jamb lie before it, in the sun.
+- **Door.** Three leaves that lie 4.6 m behind the plate's face, lean as it does and wear its paint; each has a line of light along its leading edge, on both faces.
+  Every leaf is a wedge between two seams and slides along its neighbor's, so they stay edge to edge and the opening is a triangle on its side until it closes
+  to a point, its corners cut off by the mouth while it is bigger than that. Open they stand inside the plate, 2.5 m from its nearest side, and are not drawn. The way takes 2.4 s. A second design, six
+  leaves round a hexagon, is in the same code: `DOOR` in `assets/minbari_sharlin.py` names the one that is built, and the game reads the leaves, their
+  ways and their solids from `hardpoints.json` (`doors`). They are a small model of their own (`minbari_sharlin_door*`) on a 1 024 px map.
+- **Collision:** a slab outside each side of the throat, the flare and the hall and one behind it (`halls.walls`); the bow's own hulls keep off the mouth.
 
 ### Far mesh
 
-6 606 triangles, used from 12.6 km (13.5 m a pixel). Outline match 0.95. The shared thinning cannot reach its target on a hull with
+6 644 triangles, used from 12.6 km (13.5 m a pixel). Outline match 0.95. The shared thinning cannot reach its target on a hull with
 so many slots, and wore down the blades and stalks instead (up to 54 m), while the many small windows ran into white patches. So this hull asks for
 more (`FAR_CARE`, `far_mesh.FarCare`): its outermost points are held where they are, with one more every 32 m within 123 m of each
 (`held_points`), so no blade thins to a neck under its tip; and the paint is weighed by surface. Every tip stays within 3 m. The model's
@@ -135,8 +149,8 @@ Asimov asks for a back; theirs are made as before.
 
 ### Wireframe
 
-The skin's ribs, rings and teeth are a solid patch of lines at the HUD's size. The wire mesh (3 376 triangles) draws the big shapes alone: the
-lobes as smooth tubes along their measured curves, the blades and vanes as flat ribbons between their edges, a fin, a pod, the dish and
+The skin's ribs, rings and teeth are a solid patch of lines at the HUD's size. The wire mesh (3 610 triangles) draws the big shapes alone: the
+lobes as smooth tubes along their measured curves, the walls and the deck between them as one body with seven ribs, the blades and vanes as flat ribbons between their edges, a fin, a pod, the dish, the bay's rim and
 the rods each as the closed shape round it.
 
 ### Light and paint
@@ -175,27 +189,33 @@ its highlight. The far mesh carries the same entry. No other hull has one; the p
 
 | | Sharlin |
 |---|---|
-| Hull points | 58 000; its main beams' damage is taken 1.55 times (`damage_scale`) |
+| Hull points | 90 000; its main beams' damage is taken 2.1 times (`damage_scale`) |
 | Main beams (`minbari_neutron_cannon`, role `ac`) | 6 (4 ahead, 2 astern), each 150 (232 with the scale) every 8 s to 9 km, yellow-green |
 | Small beams (`minbari_fusion_cannon`, role `af`) | 13 (11 ahead, 2 astern), each 8 every 1.4 s to 3 km, turning 40 deg/s, purple-white |
 | Interceptors, electromagnetic pulse, missiles, mines | none |
-| Fighters | 15 Nials in three wings of five, out in about 20 s and home in about 50 |
+| Fighters | 15 Nials in three wings of five, the three out in about 40 s, one after another, and all home in about 100 |
 | Jump | its own point, 1 500 m ahead of the longest stalk; a 90 s recharge. The mouth is 3 904 m across, twice the ship's height. No jumpgate takes it: it stands taller than the gate's mouth |
 | Mass | 1.493e9 kg; its inertia is the build's estimate |
-| Drive | gravitic (`gravitic_fraction` 0.5): 4 m/s2 ahead, 2 back, 1.5 sideways and up (`data/capitals/handling.json`, Q320); it brakes with its bow held |
-| Turn build-up: pitch, yaw, roll; top rate; a 180 deg turn | 35, 22, 44 deg/s2; 27 deg/s; 8.4 s by its AI, 8.1 s by hand: 75 % of the raider carrier's |
+| Drive | gravitic (`gravitic_fraction` 0.5): 7 m/s2 ahead, 3.5 back, 2.6 sideways and up (`data/capitals/handling.json`); it brakes with its bow held |
+| Turn build-up: pitch, yaw, roll; top rate; a 180 deg turn | 10.1, 6.4, 12.5 deg/s2; 18 deg/s; 13.9 s by its AI |
 
 - **Targets:** the main beams take capitals first. The small ones keep to small craft: they do not follow the brain's order, take ships before
   capitals, and of the ships in reach one the fewest of the others hold, so they part among a squadron (`Beam::small_craft`,
   `docs/architecture/capital-ships/weapons.md`, "Aim and pick"). With nothing smaller in reach they take a capital.
 - **Flown:** the trigger fires the four main beams ahead; the two astern and the small ones fire by themselves.
-- **Bays:** a Nial leaves and lands through each of the four side openings. Minbari Flyers put down there too, and any craft that fits whose
-  side is not hostile (`data/capitals/ship_docks.json`), kept clear of the fins, vanes and pods by five boxes.
-  Craft coming home are taken in, and wait, 110 m out and more (`approach_m` in `capitals.json`), outside the widest blades.
+- **Bay:** everything goes through the one mouth ahead, one way at a time (`HangarTraffic`): Nials along four lanes, two by two, a visitor down
+  the middle alone. A Minbari Flyer puts down there, and any craft that fits whose side is not hostile (`data/capitals/ship_docks.json`), kept
+  clear of the ship by five boxes. A Nial is let go 125 m out, past the small prongs, and breaks off downward, away from the big bow
+  beams; those coming home wait ahead of and below the prongs and are taken in 200 m out (`capitals.json`).
+- **The bay's door** opens at once for a launch, for a visitor whose turn it is and for a Nial 1.5 km out, stays open while anyone uses the lane and shuts 10 s
+  after (`door_idle_s`). Shut it is hull (`docs/architecture/capital-ships/carrier-launch.md`, "A door that is hull").
+- **Beams and the bay** (`beam_lane_m`, `BayBeamLane`): the small prongs' beams, and others, can swing across the lane. While a craft flies in the 380 m
+  before the mouth, or is about to, a beam whose line would pass within 18 m of the lane holds its shot or goes off, a pilot's too, and takes
+  another target if it has one; nobody leaves or enters until none has burned there for a fifth of a second.
 - **Thin parts:** the blades and stalks have collision of their own, so a bolt hits them where they show and passes where they do not
   (`ON_THIN` and `PAST_TIPS` in the test).
 - **Balance, measured 2026-12-24, one start each** (asserted fights are M10-T90's): against one Omega it won 3 of 3 (in 33, 62 and 128 s, where
   the plan has 240 to 480), against two 2 of 3, against three 0 of 2. An Omega falls early, by its bridge (1 500 points). Twelve
   Starfuries lost 6 to 8 in ten minutes and left it 65 to 81 % of its hull.
 - **No engine light:** `main_plumes = false` in the ship's `.tres`, so nothing is drawn at its three places of push.
-- **Tests:** `tests/integration/test_minbari_sharlin.gd`; its turn in `test_warship_turns.gd`.
+- **Tests:** `tests/integration/test_minbari_sharlin.gd`, its bay in `test_sharlin_bay.gd`, the door in `test_sharlin_bay_door.gd` and `test_minbari_sharlin_door.py`; its turn in `test_warship_turns.gd`.

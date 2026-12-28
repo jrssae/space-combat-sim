@@ -91,8 +91,8 @@ var arrived: int = 0
 var departed: int = 0
 ## Departing ships that crossed the plane near the gate (within `LINE_UP_ZONE_M`) without being swallowed (tests).
 var missed: int = 0
-## Waiting ships placed a tick at most once the vortex is open (0: all at once). A battle's gate spreads a wave over a few
-## ticks so no single tick pays for all of it.
+## Waiting ships placed a tick at most once the vortex is open (0: all asked in the same instant, the next `GateTraffic.ARRIVAL_GAP_S` later).
+## A battle's gate spreads a wave over a few ticks so no single tick pays for all of it.
 var arrivals_per_tick: int = 0
 
 ## Out of action until then, s of the sim's time: its vortex was made to collapse (`JumpCollapser`).
@@ -131,6 +131,15 @@ func _init() -> void:
 	add_to_group(GROUP)
 	traffic = TrafficControl.new(GateTraffic.new(self))
 	add_child(traffic)
+
+
+# Its beacon sits in the middle of the mouth: pilots fly through it instead of keeping clear of it.
+func _enter_tree() -> void:
+	SimCore.set_navigation(get_instance_id(), true)
+
+
+func _exit_tree() -> void:
+	SimCore.set_navigation(get_instance_id(), false)
 
 
 func _ready() -> void:
@@ -251,11 +260,11 @@ func departures() -> Array[Dictionary]:
 
 ## Brings `body`, just placed at `arrival_transform(offset)` with its exit velocity, out of the open arrival vortex (M6-T22): it
 ## starts at the funnel's black ring, shrunk, and flies out to that place, growing to its whole size by the mouth (`always`: even
-## when too small on screen to see, as the player's own ship; `burst_s` > 0: out in that many seconds, as the player bursts out).
-func bring_through(body: RigidBody3D, always: bool = false, burst_s: float = 0.0) -> void:
+## when too small on screen to see, as the player's own ship; `glows`: the ring's flash behind it all the way, as the player's has).
+func bring_through(body: RigidBody3D, always: bool = false, glows: bool = false) -> void:
 	var transits: VortexTransits = VortexTransits.for_node(self)
 	if transits != null:
-		transits.begin_arrival(body, vortex, body.global_position, body.linear_velocity, always, burst_s)
+		transits.begin_arrival(body, vortex, body.global_position, body.linear_velocity, always, glows)
 
 
 ## Where the `k`-th ship of an arrival comes out, World-local: the arrival point plus `offset` in the gate's frame (x right, y up,
@@ -316,6 +325,15 @@ func through_mouth(ship: Node3D, on_through: Callable, swallow_s: float = 0.0) -
 	through.call(ship)
 
 
+## The arm the collision shape `shape_name` is part of ("arm_0" for "arm_0_fin_1"), or none.
+func arm_of(shape_name: String) -> String:
+	for arm: Variant in _shared_data.get("arms", []) as Array:
+		var named: String = str((arm as Dictionary).get("name", "")) if arm is Dictionary else ""
+		if not named.is_empty() and shape_name.begins_with(named + "_"):
+			return named
+	return ""
+
+
 func _sync_targetable() -> void:
 	var marker := get_node_or_null(^"Targetable") as Targetable
 	if marker == null:
@@ -323,6 +341,7 @@ func _sync_targetable() -> void:
 	marker.display_name = display_name
 	marker.kind = Targetable.Kind.PROP
 	marker.role = Targetable.Role.BEACON  # a navigation target, not a civilian ship (M7-T27)
+	marker.faction = Factions.NAVIGATION
 	marker.velocity = Vector3.ZERO
 	marker.broadcast_range_m = BROADCAST_RANGE_M
 
@@ -333,12 +352,12 @@ func _read_points(data: Dictionary) -> void:
 		radius_m = float((v as Dictionary).get("radius_m", DEFAULT_RADIUS_M))
 	var a: Variant = data.get("arrival")
 	if a is Dictionary:
-		arrival_point = _vec((a as Dictionary).get("position"), DEFAULT_ARRIVAL)
-		arrival_forward = _vec((a as Dictionary).get("forward"), Vector3.FORWARD).normalized()
+		arrival_point = JsonFile.vec3((a as Dictionary).get("position"), DEFAULT_ARRIVAL)
+		arrival_forward = JsonFile.vec3((a as Dictionary).get("forward"), Vector3.FORWARD).normalized()
 	var d: Variant = data.get("departure")
 	if d is Dictionary:
-		departure_point = _vec((d as Dictionary).get("position"), DEFAULT_DEPARTURE)
-		departure_forward = _vec((d as Dictionary).get("forward"), Vector3.BACK).normalized()
+		departure_point = JsonFile.vec3((d as Dictionary).get("position"), DEFAULT_DEPARTURE)
+		departure_forward = JsonFile.vec3((d as Dictionary).get("forward"), Vector3.BACK).normalized()
 		if not departure_forward.is_equal_approx(Vector3.BACK):
 			push_error("Jumpgate: %s has departures flying %s, not +Z; the gate's run-in assumes +Z"
 					% [HARDPOINTS_PATH, departure_forward])
@@ -354,7 +373,7 @@ func _build_activation(data: Dictionary, visuals: Node3D) -> void:
 	if lights is Array:
 		for e: Variant in lights as Array:
 			if e is Dictionary:
-				var p: Vector3 = _vec((e as Dictionary).get("position"), Vector3.ZERO)
+				var p: Vector3 = JsonFile.vec3((e as Dictionary).get("position"), Vector3.ZERO)
 				points.append(p)
 				colours.append(VortexParts.colour((e as Dictionary).get("colour"), Color(1.0, 0.66, 0.26)))
 				along.append(p.z)
@@ -401,7 +420,7 @@ func _tips(data: Dictionary) -> Array[Vector3]:
 	if emitters is Array:
 		for e: Variant in emitters as Array:
 			if e is Dictionary:
-				out.append(_vec((e as Dictionary).get("position"), Vector3.ZERO))
+				out.append(JsonFile.vec3((e as Dictionary).get("position"), Vector3.ZERO))
 	if out.is_empty():
 		for axis: Vector3 in [Vector3.UP, Vector3.LEFT, Vector3.DOWN, Vector3.RIGHT]:
 			var out_m: float = DEFAULT_ARM_RADIUS_M if is_zero_approx(axis.x) else DEFAULT_SIDE_RADIUS_M
@@ -438,17 +457,6 @@ static func _load_shared() -> void:
 	_shared_manifest = MeshAssets.read_manifest(ASSET_ID)
 	if _shared_mesh == null:
 		push_warning("Jumpgate: %s has no textured mesh (run scripts/gen_assets.sh, then import); the gate has no body" % ASSET_ID)
-	var file := FileAccess.open(HARDPOINTS_PATH, FileAccess.READ)
-	if file == null:
+	_shared_data = JsonFile.object_if_any(HARDPOINTS_PATH)
+	if _shared_data.is_empty():
 		push_warning("Jumpgate: no %s; the vortex and its points take the generator's defaults" % HARDPOINTS_PATH)
-		return
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	if parsed is Dictionary:
-		_shared_data = parsed
-
-
-static func _vec(raw: Variant, fallback: Vector3) -> Vector3:
-	if raw is Array and (raw as Array).size() == 3:
-		var a: Array = raw
-		return Vector3(float(a[0]), float(a[1]), float(a[2]))
-	return fallback

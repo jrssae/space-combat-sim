@@ -4,8 +4,10 @@ off. The hulls themselves: ``test_saturn_family``.
 
 from __future__ import annotations
 
+import json
 import re
 import unittest
+from pathlib import Path
 
 import numpy as np
 
@@ -17,6 +19,7 @@ from tools.procgen.core.sampling import sample_mesh
 from tools.procgen.parts import saturn as sp
 from tools.procgen.tests.test_saturn_family import DESIGN, build_once
 
+REPO = Path(__file__).resolve().parents[3]
 # How the box's own frame (outboard, up, along) is turned where it hangs: crosswise on the Saturn 3, along the others' flanks.
 CROSSWISE = np.array([[0.0, 0.0, -1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]])
 STARBOARD, PORT = np.eye(3), np.diag([-1.0, 1.0, -1.0])
@@ -31,6 +34,16 @@ BOX_M = (31.06, 17.22, 43.03)
 
 class SaturnCargoTests(unittest.TestCase):
     """One standard cargo box on every Saturn, and only the box or the tank comes off: its rail, arm or braces are the ship's."""
+
+    def test_a_box_weighs_in_the_game_what_it_weighs_in_the_model(self) -> None:
+        """``data/ships/cargo_weights.json`` is what a ship loses with each box: the box chunk's own share of the hull's mass."""
+        weights = json.loads((REPO / "data" / "ships" / "cargo_weights.json").read_text(encoding="utf-8"))
+        for asset_id, chunks in {**BOXES, **TANKS}.items():
+            kg: dict[str, float] = {}
+            for p in saturn.with_twins(saturn.assemble(saturn.VARIANTS[asset_id], saturn.EA_CIVILIAN)):
+                kg[p.group] = kg.get(p.group, 0.0) + p.part.mass_kg
+            for chunk in chunks:
+                self.assertAlmostEqual(kg[chunk], weights[asset_id], delta=1.0, msg=f"{asset_id} {chunk}")
 
     @staticmethod
     def parts(asset_id: str) -> dict[str, list[str]]:

@@ -305,6 +305,12 @@ static func relight(body: Node3D) -> void:
 		_current._parking.relight(_current.core(), body, FarHulls.of(_current.world))
 
 
+## Has the row of `ship`, if it is in the tier, fly with the mass the ship has now: its load changed.
+static func load_changed(ship: Ship) -> void:
+	if _current != null and is_instance_valid(_current) and _current.core() != null:
+		_current._parking.load_changed(_current.core(), ship)
+
+
 ## Fighters and capitals in the tier now.
 func tier_fighters() -> int:
 	return _parking.fighters()

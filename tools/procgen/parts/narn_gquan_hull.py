@@ -232,12 +232,13 @@ def bay_points(glow: Sequence[float]) -> list[cp.Hardpoint]:
 # The big plates are long triangles, and a chart that shape leaves most of its box in the atlas empty. So they are cut into cells (across
 # the ship, along it; m), and each cell is a chart of its own, turned to lie snug in its box: that halves the area of a texel.
 CELL_M = {"hull": (105.0, 80.0), "wing": (60.0, 110.0), "strut": (75.0, 400.0), "pod": (400.0, 75.0), "wing_pod": (400.0, 85.0), "tail": (400.0, 95.0)}
+WHOLE = (np.inf, np.inf)  # a part left in one piece
 CHART_TURNS = 24  # how many ways round a chart is tried in its box
 
 
-def _celled(entry: dict, soup: np.ndarray) -> np.ndarray:
-    """A big part's faces cut along the borders of its cells."""
-    for axis, cell in zip((0, 2), CELL_M.get(entry["name"], (np.inf, np.inf)), strict=True):
+def celled(soup: np.ndarray, cells: tuple[float, float]) -> np.ndarray:
+    """A big part's faces cut along the borders of its cells (across and along the ship, m)."""
+    for axis, cell in zip((0, 2), cells, strict=True):
         if not np.isfinite(cell):
             continue
         lo, hi = soup[..., axis].min(), soup[..., axis].max()
@@ -247,15 +248,15 @@ def _celled(entry: dict, soup: np.ndarray) -> np.ndarray:
     return soup
 
 
-def _charted(mesh: Mesh, name: str) -> Mesh:
+def charted(mesh: Mesh, cells: tuple[float, float]) -> Mesh:
     """A mesh with charts of its own: the packer's, parted by the cells of the part, each turned to fill its box best."""
-    cell = np.array(CELL_M.get(name, (np.inf, np.inf)))
+    cell = np.array(cells)
     middle = mesh.vertices[mesh.faces].mean(axis=1)[:, [0, 2]]
-    cells = np.where(np.isfinite(cell), np.floor(middle / np.where(np.isfinite(cell), cell, 1.0)), 0.0).astype(np.int64)
+    own = np.where(np.isfinite(cell), np.floor(middle / np.where(np.isfinite(cell), cell, 1.0)), 0.0).astype(np.int64)
     face_uv, face_chart, count = np.zeros((len(mesh.faces), 3, 2)), np.zeros(len(mesh.faces), dtype=np.int64), 0
     turn = 0.5 * np.pi * np.arange(CHART_TURNS) / CHART_TURNS
     for chart in charts_of(mesh):
-        _, group = np.unique(cells[chart.faces], axis=0, return_inverse=True)
+        _, group = np.unique(own[chart.faces], axis=0, return_inverse=True)
         for g in range(int(group.max()) + 1):
             mine = group.reshape(-1) == g
             uv = chart.uv_m[mine]
@@ -293,7 +294,7 @@ def regions() -> dict[str, tuple[str, list[tuple[dict, np.ndarray]]]]:
     """Every module's section and its shells."""
     out: dict[str, tuple[str, list[tuple[dict, np.ndarray]]]] = {}
     for entry, soup in source.drawn():
-        out.setdefault(key_of(entry), (entry["section"], []))[1].append((entry, _celled(entry, soup)))
+        out.setdefault(key_of(entry), (entry["section"], []))[1].append((entry, celled(soup, CELL_M.get(entry["name"], WHOLE))))
     return out
 
 
@@ -370,7 +371,7 @@ def modules(s: Style, points: Callable[[str], Sequence[cp.Hardpoint]], panes: di
         solid = solids(key, parts)
         if key.startswith("tube"):
             solid.append(more[0][1][..., :3])
-        mesh = _charted(mesh_of(soup, role, s), parts[0][0]["name"])
+        mesh = charted(mesh_of(soup, role, s), CELL_M.get(parts[0][0]["name"], WHOLE))
         shapes = tuple(h for k, p in enumerate(solid) if (h := _hull(f"{key}_{k}", p)) is not None)
         skin = cp.SKIN_FITTING if key.startswith(FITTINGS) else cp.SKIN_HULL
         covered = not key.startswith("fittings")
@@ -379,4 +380,4 @@ def modules(s: Style, points: Callable[[str], Sequence[cp.Hardpoint]], panes: di
 
 
 __all__ = ["ALONE", "BERTH_M", "BERTH_Z", "CAP_AT", "CAP_OUT_M", "CAP_Z", "ENGINES", "HALLS", "HALL_HALF_H", "HALL_HALF_W", "HALL_MOUTH_Z", "HALL_WALL_Z", "LANE_HALF_M", "LANE_UP_M", "LENGTH_M",
-           "PAINT", "THROAT_R", "THROAT_Z", "bay_points", "berths", "cap", "hall_fittings", "hull_shell", "key_of", "modules", "regions", "roles_of", "solids"]
+           "PAINT", "THROAT_R", "THROAT_Z", "bay_points", "berths", "cap", "celled", "charted", "hall_fittings", "hull_shell", "key_of", "modules", "regions", "roles_of", "solids"]

@@ -32,6 +32,15 @@ func test_renegades_never_take_orders() -> void:
 	assert_false(rule.takes_orders(EA, RENEGADES), "or the relations")
 
 
+func test_one_he_only_fights_beside_takes_no_orders_and_no_docking() -> void:
+	Factions.table().stand_apart(&"player_side", EA)
+	Factions.table().befriend(NARN)
+	assert_eq(Factions.relation(&"player_side", NARN), Factions.Relation.FRIENDLY)
+	assert_false(CapitalOrderRule.new().takes_orders(&"player_side", NARN))
+	assert_false(ShipDockRules.accepts({"accepts": ShipDockRules.ACCEPTS_ALLIED}, &"player_side", NARN))
+	assert_true(CapitalOrderRule.new().takes_orders(&"player_side", EA))
+
+
 func test_another_faction_follows_its_relation_to_the_player() -> void:
 	var rule := CapitalOrderRule.new()
 	Factions.table().set_relation(EA, NARN, Factions.Relation.FRIENDLY)

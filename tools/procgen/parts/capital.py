@@ -47,9 +47,10 @@ EMITTER = "emitter"  # one of the points whose beams meet before they go on as o
 # A small maneuvering jet: ``forward`` is the push it gives the ship; ``radius_m`` and ``throat`` as an engine's. The game burns it while the
 # ship turns that way (``src/capital/capital_jets.gd``); it adds no thrust of its own.
 JET = "jet"
+GUN_HOUSE = "gun_house"  # a housing without a weapon of its own that turns and tilts by its model (``rig``); the weapons that ride on it name it in ``rides``
 WEAPON_KINDS = (TURRET, BEAM, INTERCEPTOR, MISSILE, MINE)
 LAUNCH_KINDS = (BAY, TUBE)
-HARDPOINT_KINDS = (*WEAPON_KINDS, *LAUNCH_KINDS, ENGINE, LIGHT, MARK, DOOR, DOCK, SEAT, CRADLE, EMITTER, JET)
+HARDPOINT_KINDS = (*WEAPON_KINDS, *LAUNCH_KINDS, ENGINE, LIGHT, MARK, DOOR, DOCK, SEAT, CRADLE, EMITTER, JET, GUN_HOUSE)
 
 # Hardpoint parameters that are points in the module's frame: they move with it (a bay's mouth, its lift, a beam's second tip).
 POINT_PARAMS = ("exit", "elevator", "twin")
@@ -228,6 +229,6 @@ def mount_basis(up: Sequence[float], forward: Sequence[float]) -> np.ndarray:
     return np.stack([np.cross(y, z), y, z], axis=1)
 
 
-__all__ = ["AREAL_DENSITY_KG_M2", "BAY", "BEAM", "CENTRE", "ENGINE", "HARDPOINT_KINDS", "INTERCEPTOR", "LAUNCH_KINDS", "LIGHT", "LONE", "MARK", "MINE",
+__all__ = ["AREAL_DENSITY_KG_M2", "BAY", "BEAM", "CENTRE", "ENGINE", "GUN_HOUSE", "HARDPOINT_KINDS", "INTERCEPTOR", "LAUNCH_KINDS", "LIGHT", "LONE", "MARK", "MINE",
            "MISSILE", "POINT_PARAMS", "RIGHT", "SKINS", "SKIN_FITTING", "SKIN_HULL", "SKIN_NONE", "TUBE", "TURRET", "WEAPON_KINDS", "Hardpoint", "Module",
            "housing", "left_name", "module", "mount_basis", "port_name", "throat", "with_twins"]

@@ -149,7 +149,7 @@ class DrakhCarrierBuild(unittest.TestCase):
 
 
 class DrakhCarrierGloss(unittest.TestCase):
-    """The wet skin (no hull build): glossy scales with dull rims, on the back and the flanks, and a dull belly."""
+    """The wet skin (no hull build): glossy scales with dull rims, on the back, the flanks, and the belly."""
 
     def test_a_scale_is_glossy_in_its_middle_and_dull_at_its_rim(self) -> None:
         for normal, across in (((0.0, 1.0, 0.0), 0), ((1.0, 0.0, 0.0), 1)):
@@ -160,10 +160,17 @@ class DrakhCarrierGloss(unittest.TestCase):
             self.assertGreater(float((rims == 0.0).mean()), 0.6, "most of a scale is glossy")
             self.assertEqual(float(rims.max()), 1.0, "with a dull rim round it")
 
-    def test_the_belly_is_dull_and_the_back_is_not(self) -> None:
-        middle = np.array([[0.0, -300.0, 3000.0]])
-        self.assertAlmostEqual(float(paint.matte(middle, np.array([[0.0, -1.0, 0.0]]))[0]), 1.0)
-        self.assertAlmostEqual(float(paint.matte(-middle * [1.0, 1.0, -1.0], np.array([[0.0, 1.0, 0.0]]))[0]), 0.0)
+    def test_the_belly_wears_the_same_skin_as_the_back(self) -> None:
+        across, along = np.meshgrid(np.linspace(-450.0, 450.0, 61), np.linspace(2000.0, 4400.0, 161))
+        below = np.column_stack([across.ravel(), np.full(across.size, -300.0), along.ravel()])
+        down = np.tile((0.0, -1.0, 0.0), (len(below), 1))
+        for cover in (paint.scale_seams, paint.scale_shades, paint.scale_rims, paint.scale_wear):
+            np.testing.assert_array_equal(cover(below, down), cover(below, -down), err_msg=cover.__name__)
+        striped = (paint.bands(below, down).reshape(across.shape) > 0.5).mean(axis=0)
+        self.assertGreater(float(striped.min()), 0.2, "the dark bands cross the whole belly, none fades out in the middle")
+        flat = paint.recess_shade(below, down) == 0.0
+        self.assertTrue(flat.any())
+        self.assertEqual(float(paint.matte(below[flat], down[flat]).max()), 0.0, "between the recesses it is as glossy as the back")
         self.assertAlmostEqual(look.GLOSS + look.FINISH["matte"], look.ROUGHNESS)
 
 

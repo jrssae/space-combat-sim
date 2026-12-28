@@ -392,6 +392,7 @@ fn view_of<'a>(core: &'a Option<GdRef<'a, ScsSimCore>>, own: &'a Own, observer: 
                 bolt_velocities: &c.bolts.velocities,
                 bolt_faction: &c.bolts.faction_ix,
                 bolt_shooters: &c.bolts.shooters,
+                spared: None,
             }
         }
         None => View {
@@ -409,6 +410,7 @@ fn view_of<'a>(core: &'a Option<GdRef<'a, ScsSimCore>>, own: &'a Own, observer: 
             bolt_velocities: &own.bolt_velocities,
             bolt_faction: &own.bolt_faction,
             bolt_shooters: &own.bolt_shooters,
+            spared: None,
         },
     }
 }

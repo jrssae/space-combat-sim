@@ -113,3 +113,26 @@ func test_a_wreck_holds_turned_chunks_turned_and_moves_them_rigidly() -> void:
 	assert_eq(due, PackedInt32Array([1]), "the first goes at once")
 	wreck.advance(1.0)
 	assert_almost_eq(wreck.origin, xform.origin + Vector3(0.0, 0.0, -50.0), Vector3.ONE * 1e-6, "the wreck drifts on")
+
+
+func test_the_kicks_are_dealt_out_by_distance_the_furthest_out_the_fastest() -> void:
+	var plan: BreakupPlan = _plan(1)
+	var drawn: PackedFloat64Array = plan.kick_mps.duplicate()
+	var distances: Array = Array(CENTRES).map(func(at: Vector3) -> float: return at.length())
+	plan.deal_kicks_outward(distances)
+	for i: int in plan.count:
+		for k: int in plan.count:
+			if distances[i] > distances[k]:
+				assert_gte(plan.kick_mps[i], plan.kick_mps[k], "%d stands further out than %d" % [i, k])
+	var dealt: PackedFloat64Array = plan.kick_mps.duplicate()
+	dealt.sort()
+	drawn.sort()
+	assert_eq(dealt, drawn, "the same kicks")
+
+
+func test_a_box_runs_into_what_stands_in_its_way_only() -> void:
+	var box := AABB(Vector3.ZERO, Vector3.ONE * 10.0)
+	assert_true(CapitalParting.runs_into(box, Vector3.RIGHT, AABB(Vector3(50.0, 0.0, 0.0), Vector3.ONE * 10.0)), "ahead")
+	assert_false(CapitalParting.runs_into(box, Vector3.LEFT, AABB(Vector3(50.0, 0.0, 0.0), Vector3.ONE * 10.0)), "behind")
+	assert_false(CapitalParting.runs_into(box, Vector3.RIGHT, AABB(Vector3(50.0, 20.0, 0.0), Vector3.ONE * 10.0)), "beside")
+	assert_false(CapitalParting.runs_into(box, Vector3.UP, AABB(Vector3(9.0, 0.0, 0.0), Vector3.ONE * 10.0)), "it only touches")

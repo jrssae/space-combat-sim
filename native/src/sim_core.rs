@@ -55,6 +55,7 @@ struct Names {
     system: StringName,
     selected_id: StringName,
     broadcast_range_m: StringName,
+    anchored_group: StringName,
 }
 
 impl Names {
@@ -73,6 +74,7 @@ impl Names {
             system: StringName::from("system"),
             selected_id: StringName::from("_selected_id"),
             broadcast_range_m: StringName::from("broadcast_range_m"),
+            anchored_group: StringName::from("world_anchored"),
         }
     }
 }
@@ -104,6 +106,9 @@ struct Attrs {
     disabled: bool,
     // The faction index plus one its transponder broadcasts while the ship is disguised (M10-T02, `set_disguise`), else 0.
     disguise: u32,
+    // Tied to the World's anchor (`WorldFrame.ANCHORED_GROUP`: a buoy, the station, a gate; a navigation point on one) with no rigid
+    // body: its marker's velocity is against the anchor, and its row takes the anchor's own on top.
+    anchored: bool,
 }
 
 // One `Targetable` (or, for a body without one, one `Damageable`) of the tree, with the body it marks.
@@ -180,6 +185,8 @@ pub struct ScsSimCore {
     statics_current: bool,
     /// Every faction the core has seen, in first-sight order; rows carry an index into it.
     pub factions: Vec<StringName>,
+    /// How they regard each other; who works over several ticks keeps the table it began with.
+    pub(crate) relations: std::sync::Arc<crate::relations::Relations>,
     /// The scan's rows and the bolts, as of the last sync point.
     pub rows: Rows,
     pub bolts: Bolts,
@@ -304,6 +311,11 @@ pub struct ScsSimCore {
     pub(crate) sheltered: std::collections::HashSet<i64>,
     // The disabled ships by id (M10-T14, `set_disabled`): their rows take `FLAG_DISABLED`.
     pub(crate) disabled: std::collections::HashSet<i64>,
+    // The small civilian craft's live parts, shared with the AI job, and who the far tier's guns last shot at (`prey_rows.rs`).
+    pub(crate) crafts: Arc<crate::prey::Crafts>,
+    pub(crate) shots_at: crate::prey::ShotsAt,
+    // The jumpgates' bodies and their arms (`gate_rows.rs`).
+    pub(crate) gates: crate::gate_rows::Gates,
     // The ships broadcasting another faction's transponder, by body id (M10-T02, `set_disguise`): the faction index to show.
     pub(crate) disguised: std::collections::HashMap<i64, u32>,
     // The stealthy ships by body id with their levels (`set_stealth`), how near a warship and a fighter lock each level, and the

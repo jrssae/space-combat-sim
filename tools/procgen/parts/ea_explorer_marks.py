@@ -1,7 +1,8 @@
 """What is painted and lit on the Explorer, in the manner of the show's stills (nothing of them is copied; every pattern is drawn here):
 
 * **arc panels:** yellow and red stripes at 45 degrees, straight on one half of each panel and bent on the other, a black band round the
-  middle with the ship's name on the first pair, and a lamp's warm pool under each band;
+  middle with the ship's name on the first pair, and a lamp's warm pool under each band. A flood lamp stands out on an arm over each name
+  and lights it with the panel round it;
 * **bow hall:** the same stripes on its sides, thin ones over its floor and roof;
 * **fighter bays:** yellow and red checks on the walls, thin stripes on the roof, lane lines on the deck, dark toward the back;
 * **corner tanks:** three rings of red and white checks each;
@@ -23,12 +24,18 @@ import numpy as np
 
 from ..core.markings import Marking, Vec3
 from ..core.portable_math import hypot
+from ..styles import Style
 from . import capital as cp
 from . import capital_fittings as fittings
+from . import capital_lofts as lofts
+from . import capital_solids as cs
 from . import ea_explorer_hull as hull
 from . import ea_explorer_middle as middle
 from . import ea_explorer_source as source
+from .capital_hull import HullRoles
 from .centauri_primus_marks import _hash, _noise
+from .ea_hyperion_marks import FLOOD_LAMP, Flood
+from .ea_nova_marks import FLOOD_RGB, _linear
 
 Cover = Callable[[np.ndarray, np.ndarray], np.ndarray]
 SOFT_M = 0.35  # an edge fades over a texel or so of the finest paint
@@ -387,6 +394,21 @@ def _tips() -> list[tuple[np.ndarray, np.ndarray]]:
 
 PANEL_X = 341.6
 NAME_Z, NAME_HEIGHT_M, NAME_INK = 545.5, 27.0, (0.80, 0.80, 0.78)
+# The lamp over the name on an arm out of the panel: its pool lies on the name and on the stripes above and under the band.
+NAME_LAMP_Y, NAME_LAMP_OUT_M, NAME_LAMP_M, NAME_ARM_M = 36.0, 52.0, 6.0, 3.2
+NAME_FLOOD = Flood(
+    "flood_name", (PANEL_X + NAME_LAMP_OUT_M, NAME_LAMP_Y, NAME_Z), (PANEL_X, -12.0, NAME_Z), 74.0, 15.0, 340.0, FLOOD_RGB, 0.9, parts=("panels",), section="panels_r",
+    bracket=((PANEL_X - 5.0, NAME_LAMP_Y, NAME_Z - 0.5 * NAME_ARM_M), (PANEL_X + NAME_LAMP_OUT_M + 1.0, NAME_LAMP_Y + NAME_ARM_M, NAME_Z + 0.5 * NAME_ARM_M)),
+)  # fmt: skip
+ARM = HullRoles(side="steel", deck="steel", keel="steel", cap="steel")
+
+
+def lamps(s: Style) -> list[cp.Module]:
+    """The names' flood lamps on their arms (starboard; their port twins follow). Shots pass through them."""
+    f = NAME_FLOOD
+    light = fittings.lamp(f"{f.name}_r", "flood", FLOOD_LAMP, f.range_m, NAME_LAMP_M, f.strength).mounted(f.lamp, tuple(f.direction()))
+    arm = cs.box(f"{f.name}_arm_r", *f.bracket, s, ARM, skin=cp.SKIN_FITTING)
+    return [lofts.greeble(m).in_section(f.section).on_side(cp.RIGHT) for m in (light, arm)]
 
 
 def points_on(lights: Lights) -> Callable[[str], list[cp.Hardpoint]]:
@@ -405,7 +427,8 @@ def points_on(lights: Lights) -> Callable[[str], list[cp.Hardpoint]]:
             return hull.bay_points(lights.bay[0])
         if key.startswith("panels"):
             side = 1.0 if key.endswith("_r") else -1.0
-            return [fittings.hull_mark(f"mark_name{key[-2:]}", (side * (PANEL_X + 0.15), 0.0, NAME_Z), (side, 0.0, 0.0), hull.UP, NAME_HEIGHT_M, colour=NAME_INK, text="name", stretch=1.15)]
+            at, out = (side * (PANEL_X + 0.15), 0.0, NAME_Z), (side, 0.0, 0.0)
+            return [fittings.hull_mark(f"mark_name{key[-2:]}", at, out, hull.UP, NAME_HEIGHT_M, colour=NAME_INK, text="name", stretch=1.15, glow=NAME_FLOOD.glow(at, out, hull.UP, side))]
         if key == "fittings_bow":
             return [fittings.tip_light(f"lamp_tip_{k}", tip, way, *lights.tip) for k, (tip, way) in enumerate(_tips())]
         return []
@@ -478,9 +501,12 @@ def markings(trims: Trims, lights: Lights) -> tuple[tuple[str, Marking], ...]:
         paint(key, trims.dirt, dirt(34.0, 33), 0.35)
     out.append(("dome", Marking.glow("dome", *lights.dome, dome_windows)))
     out += [(key, Marking.glow(key, *lights.bay, bay_light)) for key in ("bays", "fittings_bays")]
+    f = NAME_FLOOD
+    for side, sx in (("r", 1.0), ("l", -1.0)):
+        out.append((f"panels_{side}", Marking.flood(f"panels_{side}", (sx * f.lamp[0], *f.lamp[1:]), tuple(f.direction(sx)), f.outer_deg, f.inner_deg, f.range_m, _linear(f.colour), f.strength)))
     color, strength = lights.flood
     out += [(key, Marking.flood(key, at, way, 58.0, 16.0, FLOOD_REACH_M, color, strength)) for key, at, way in _floods()]
     return tuple(out)
 
 
-__all__ = ["Lights", "NAME_Z", "PANEL_Z", "TANK_BANDS", "Trims", "bay_light", "dirt", "markings", "panel_band", "panel_red", "points_on", "specks", "tank_red"]
+__all__ = ["Lights", "NAME_FLOOD", "NAME_Z", "PANEL_Z", "TANK_BANDS", "Trims", "bay_light", "dirt", "lamps", "markings", "panel_band", "panel_red", "points_on", "specks", "tank_red"]

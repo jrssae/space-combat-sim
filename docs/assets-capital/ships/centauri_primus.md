@@ -2,7 +2,7 @@
 
 The Centauri Primus-class battlecruiser at **1 670 m** (Q188), drawn from its source model's own shape (the STL path,
 `docs/research/stl-as-the-model.md`), with eight twin turrets that turn all the way round (Q201, Q202). A capital by its budget class.
-The plain ship: the mass driver's shells are left out and kept apart for a second model. The plan and the decisions are in
+The plain ship: the mass driver's shells are left out, and drawn on [`centauri_primus_driver`](centauri_primus_driver.md). The plan and the decisions are in
 `docs/milestones/m10/T27.md`, the shape in `docs/design-references.md` ("Centauri Primus-class battlecruiser").
 
 | What | Where |
@@ -90,14 +90,14 @@ row of `ship_showcase`, behind the Vorchan II, and free flight offers it. Sounds
 
 | | Primus |
 |---|---|
-| Hull points | 30 000 |
-| Big turrets (`centauri_ion_cannon`, role `ac`) | 4, each 2 x 4 every 0.9 s to 4 km: 36 a second |
+| Hull points | 44 000 |
+| Big turrets (`centauri_ion_cannon`, role `ac`) | 4, each 2 x 8.8 every 0.9 s to 4 km: 78 a second; a bolt takes ten interceptor pulses, and scatters up to 2.2 degrees |
 | Small turrets (`centauri_light_particle`, role `af`) | 4, each 2 x 3 every 1.1 s to 3 km: 22 a second |
 | Beams, interceptors, fighters, mines | none |
 | Jump | its own point, 1 500 m ahead of the bow; a 90 s recharge. The mouth is 1 870 m across, twice the larger of its width and height (`VortexFit.for_ship`) |
 | Mass | 8.2e8 kg; its inertia is the build's estimate |
-| Drive | gravimetric (`gravitic`, `gravitic_fraction` 0.5): 4 m/s2 ahead, 2 back, 1.5 sideways and up (`data/capitals/handling.json`, Q320); it brakes with its bow held |
-| Turn build-up: pitch, yaw, roll; top rate; a 180 deg turn | 35, 22, 44 deg/s2; 27 deg/s; 8.4 s: 75 % of the raider carrier's |
+| Drive | gravimetric (`gravitic`, `gravitic_fraction` 0.5): 7 m/s2 ahead, 3.5 back, 2.6 sideways and up (`data/capitals/handling.json`); it brakes with its bow held |
+| Turn build-up: pitch, yaw, roll; top rate; a 180 deg turn | 9.8, 6.3, 12.3 deg/s2; 18 deg/s; 14.0 s |
 
 - **Targets:** every turret spreads (`spread_targets`): each takes a target no other holds, the big ones capitals first, the small ones
   fighters first, and shares one, evenly, only when none is free. None fires through its own hull or another turret. Ordered onto a

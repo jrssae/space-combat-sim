@@ -1,5 +1,5 @@
-// The body of the hull shaders with a sheen layer: `hull_organic.gdshader`, with BRUSHED defined `hull_brushed.gdshader`, and with OPENS
-// defined `hull_opening.gdshader`.
+// The body of the hull shaders with a sheen layer: `hull_organic.gdshader`, with BRUSHED defined `hull_brushed.gdshader`, with OPENS
+// defined `hull_opening.gdshader`, and with PRONGS defined `hull_prongs.gdshader`.
 #include "res://assets/shaders/hull_edge_on.gdshaderinc"
 
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -42,6 +42,19 @@ varying vec3 v_nrm;
 #include "res://assets/shaders/skin_opening.gdshaderinc"
 #endif
 
+#ifdef PRONGS
+// Where the prongs are (the surface's `prongs`, in the hull's frame): no farther than `half_m` from one of the two planes through the ship's
+// axis, and farther from the axis than `out_m`, which narrows by `narrows` per meter ahead of `from_z`. They come in from there to `whole_z`,
+// the upper one from `over_from_z` to `over_whole_z`: its pilot looks up along it, and past the crest of its bow it would end in an edge.
+uniform float prong_from_z = 0.0;
+uniform float prong_whole_z = -1.0;
+uniform float prong_over_from_z = 0.0;
+uniform float prong_over_whole_z = -1.0;
+uniform float prong_out_m = 0.0;
+uniform float prong_narrows = 0.0;
+uniform float prong_half_m = 0.0;
+#endif
+
 void vertex() {
 	v_pos = VERTEX + piece_offset;
 #ifdef OPENS
@@ -58,11 +71,6 @@ void vertex() {
 }
 
 void fragment() {
-#ifdef OPENS
-	if (v_from_opening < 0.0) {
-		discard;
-	}
-#endif
 	vec3 n_obj = normalize(v_nrm);
 	vec3 orm = texture(orm_map, UV).rgb;
 	vec3 paint = texture(albedo_map, UV).rgb;
@@ -86,6 +94,7 @@ void fragment() {
 	// The clear coat on painted skin only, as the hulls' other shaders have it.
 	float on_paint = (1.0 - smoothstep(0.62, 0.78, orm.b)) * clamp((0.85 - orm.g) / 0.35, 0.0, 1.0);
 	float edge_on = hull_edge_on(NORMAL, VIEW);
+	float afar = hull_afar(VERTEX, PROJECTION_MATRIX);
 	vec3 lit = texture(emissive_map, UV).rgb * emission_energy;
 	SheenSurface skin = SheenSurface(paint, orm.b, hull_edge_roughness(orm.g, edge_on), 0.5, lit, vec3(0.0),
 			sheen * coat * on_paint * (1.0 - edge_on), clamp(sheen_roughness + (orm.g - 0.5), 0.1, 1.0), 0.0);
@@ -111,11 +120,11 @@ void fragment() {
 	NORMAL = normalize(n + lean - n * dot(lean, n));
 	ALBEDO = skin.albedo;
 	AO = orm.r;
-	ROUGHNESS = max(skin.roughness, matte);
+	ROUGHNESS = hull_far_roughness(max(skin.roughness, matte), afar);
 	METALLIC = skin.metallic;
 	SPECULAR = skin.specular;
 	EMISSION = skin.emission - lit * (pattern_dims_glow * skin.ink);
-	CLEARCOAT = skin.coat * (1.0 - matte);
+	CLEARCOAT = skin.coat * (1.0 - matte) * (1.0 - afar);
 	CLEARCOAT_ROUGHNESS = skin.coat_roughness;
 	if (glint_fade > 0.0) {
 		// Both highlights as wide as the hull turns within one pixel, the coat dimmer by as much once it is at the widest the engine has
@@ -142,5 +151,20 @@ void fragment() {
 		TANGENT = cross(BINORMAL, NORMAL);
 		ANISOTROPY = brush_stretch * smoothstep(0.02, 0.25, turned);
 	}
+#endif
+#ifdef OPENS
+	// Last: the maps' mipmaps next to the edge are read from the pixels cut away here.
+	if (v_from_opening < 0.0) {
+		discard;
+	}
+#endif
+#ifdef PRONGS
+	vec2 off_axis = abs(v_pos.xy);
+	float ahead_m = prong_from_z - v_pos.z;
+	if (ahead_m <= 0.0 || min(off_axis.x, off_axis.y) > prong_half_m || max(off_axis.x, off_axis.y) < prong_out_m - prong_narrows * ahead_m) {
+		discard;
+	}
+	bool over = v_pos.y > off_axis.x;
+	ALPHA = over ? 1.0 - smoothstep(prong_over_whole_z, prong_over_from_z, v_pos.z) : smoothstep(0.0, prong_from_z - prong_whole_z, ahead_m);
 #endif
 }

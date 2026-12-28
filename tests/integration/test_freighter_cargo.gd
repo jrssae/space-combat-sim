@@ -132,6 +132,7 @@ func test_each_saturn_is_unloaded_by_the_cargo_pods_and_leaves() -> void:
 		assert_true(left, "%s: it left once the cargo pods were done" % hull)
 		if is_instance_valid(ship) and ship.visible:
 			assert_false(ship.hull.visible, "%s leaves without its pods" % hull)
+			assert_almost_eq(ship.mass, ship.spec.mass - int(PODS[hull]) * CargoWeights.box_kg(hull), 4.0, "%s: and without their weight" % hull)
 		_run("traffic clear")
 
 
@@ -149,6 +150,9 @@ func test_boxes_go_in_one_by_one_and_every_arm_stays_on_the_ship() -> void:
 	var first: PackedStringArray = cargo.job.delivered_names()
 	assert_true(first.size() <= 2 and first.has("pod_2l"), "the aft two first (%s)" % ", ".join(first))
 	assert_eq(cargo.blocks_on().size(), 4 - first.size(), "the others are not in yet")
+	var lifted: int = roundi((cargo.ship.spec.mass - cargo.ship.mass) / CargoWeights.box_kg(&"saturn_4_transport"))
+	assert_between(lifted, first.size(), 4, "lighter by each box off its hull")
+	assert_eq(cargo.ship.boxes_off.size(), lifted, "and smaller by the same boxes")
 	# Seen from near, so the freighter is drawn in full and not as a far dot.
 	var camera := Camera3D.new()
 	add_child_autofree(camera)

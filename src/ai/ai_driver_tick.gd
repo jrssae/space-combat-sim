@@ -87,8 +87,8 @@ static func add_rows_counts(near: int, far: int, declined: int, contacts: int, e
 	_contacts_max = maxi(_contacts_max, contacts)
 
 
-# A native pilot's think that did not happen (declined, or no core): the GDScript objects hold only a mirror, so this tick
-# is held, as a far-rate tick is, and the think waits for the next one.
+# A native pilot's think that did not happen (declined, or no core): this tick is held, as a far-rate tick is, and the
+# think waits for the next one.
 static func _hold_declined() -> void:
 	_roll_counts()
 	_thinks_fallback += 1

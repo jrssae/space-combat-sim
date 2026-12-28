@@ -1,0 +1,1457 @@
+{
+ "watch_fire": [
+  {
+   "by": "any",
+   "text": "{you}, watch your fire. You hit us."
+  },
+  {
+   "by": "any",
+   "text": "{you}, check your aim. That was our hull."
+  },
+  {
+   "by": "any",
+   "text": "{you}, you are hitting the wrong ship."
+  },
+  {
+   "by": "any",
+   "text": "{you}, your shots are landing on us. Adjust."
+  },
+  {
+   "by": "capital",
+   "text": "{you}, {ship}. You hit our hull. Clear your line of fire."
+  },
+  {
+   "by": "capital",
+   "text": "{you}, {ship}. We are taking your fire. Shift your aim."
+  },
+  {
+   "by": "capital",
+   "text": "{you}, {ship}. Your last burst hit us. Do not repeat it."
+  },
+  {
+   "by": "capital",
+   "text": "{you}, {ship}. Move off before you shoot again."
+  },
+  {
+   "by": "fighter",
+   "text": "{you}, I am not your target. Watch your fire."
+  },
+  {
+   "by": "fighter",
+   "text": "{you}, that was me you hit. Look before you shoot."
+  },
+  {
+   "by": "fighter",
+   "text": "{you}, hold your trigger. I am in your line of fire."
+  },
+  {
+   "by": "fighter",
+   "text": "{you}, you clipped me. Wait until I am clear."
+  },
+  {
+   "by": "civilian",
+   "text": "{you}, please watch your fire. We are a civilian ship."
+  },
+  {
+   "by": "civilian",
+   "if": "unarmed",
+   "text": "{you}, you hit us. We are unarmed traffic."
+  },
+  {
+   "by": "civilian",
+   "text": "{you}, you hit us. We are only passing through."
+  },
+  {
+   "by": "civilian",
+   "text": "{you}, we have a crew aboard. Aim somewhere else."
+  },
+  {
+   "by": "civilian",
+   "text": "{you}, that shot hit our hull. Please be careful."
+  },
+  {
+   "by": "earth_alliance",
+   "text": "{you}, watch your fire. You have friendly ships in front of you."
+  },
+  {
+   "by": "earth_alliance",
+   "text": "{you}, check your target. You just hit an EarthForce contact."
+  },
+  {
+   "by": "earth_alliance",
+   "text": "{you}, friendly hit. Confirm your target before you fire."
+  },
+  {
+   "by": "earth_alliance",
+   "text": "{you}, cease fire until your line is clear."
+  },
+  {
+   "by": "narn",
+   "text": "{you}, a Narn hull is not a practice target."
+  },
+  {
+   "by": "narn",
+   "text": "{you}, aim better. We will not absorb your mistakes."
+  },
+  {
+   "by": "narn",
+   "text": "{you}, you hit a Narn ship. Be glad we call it an accident."
+  },
+  {
+   "by": "narn",
+   "text": "{you}, control your guns, or stay away from ours."
+  },
+  {
+   "by": "centauri",
+   "text": "{you}, you hit a ship of the Republic. How careless."
+  },
+  {
+   "by": "centauri",
+   "text": "{you}, do learn to aim before you fly near us."
+  },
+  {
+   "by": "centauri",
+   "text": "{you}, we expect better manners and better aim."
+  },
+  {
+   "by": "centauri",
+   "text": "{you}, that paint was new. Watch your fire."
+  },
+  {
+   "by": "minbari",
+   "text": "{you}, your shot struck us. Take more care."
+  },
+  {
+   "by": "minbari",
+   "text": "{you}, calm your hand before you fire again."
+  },
+  {
+   "by": "minbari",
+   "text": "{you}, we believe that was an accident. See that it stays one."
+  },
+  {
+   "by": "minbari",
+   "text": "{you}, look twice, then fire once."
+  },
+  {
+   "by": "drazi",
+   "text": "{you}, you hit Drazi ship. Bad shooting."
+  },
+  {
+   "by": "drazi",
+   "text": "{you}, point guns other way."
+  },
+  {
+   "by": "drazi",
+   "text": "{you}, Drazi hull is strong. Drazi patience is not."
+  },
+  {
+   "by": "drazi",
+   "text": "{you}, shoot enemy, not us."
+  },
+  {
+   "by": "brakiri",
+   "text": "{you}, that hit will cost you. Watch your fire."
+  },
+  {
+   "by": "brakiri",
+   "text": "{you}, we have logged the damage. Please aim elsewhere."
+  },
+  {
+   "by": "brakiri",
+   "text": "{you}, we would rather not send you a bill. Check your aim."
+  },
+  {
+   "by": "brakiri",
+   "text": "{you}, stray fire is bad for business."
+  },
+  {
+   "by": "vree",
+   "text": "{you}, your fire has touched us. Correct it."
+  },
+  {
+   "by": "vree",
+   "text": "{you}, impact recorded. Change your aim."
+  },
+  {
+   "by": "vree",
+   "text": "{you}, we are not your target. Observe more closely."
+  },
+  {
+   "by": "vree",
+   "text": "{you}, your aim is in error."
+  },
+  {
+   "by": "isa",
+   "text": "{you}, Alliance ship here. Watch your fire."
+  },
+  {
+   "by": "isa",
+   "text": "{you}, you hit us. Check your targeting."
+  },
+  {
+   "by": "isa",
+   "text": "{you}, we are on nobody's target list. Keep it that way."
+  },
+  {
+   "by": "isa",
+   "text": "{you}, clear your line before you fire again."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. Watch your fire. You hit {ship}."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. Stray fire on {ship}. Check your aim."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. Your shots are hitting {ship}."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. Clear your line of fire. {ship} is behind your target."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. We have impacts on {ship}. They are yours."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. Cease fire and find a clear angle. You hit {ship}."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. Be careful where you shoot. That was {ship}."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. {ship} is not a target. Watch your fire."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. Move the fight away from {ship}."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. Another hit like that on {ship} goes in the log."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. Shift your fire. You are hitting {ship}."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. Mind your background. Your fire reached {ship}."
+  },
+  {
+   "by": "civilian",
+   "mood": "rude",
+   "text": "Hey! Watch where you're shooting, {you}!"
+  },
+  {
+   "by": "civilian",
+   "mood": "rude",
+   "text": "{you}, are your eyes painted on? You hit us!"
+  },
+  {
+   "by": "civilian",
+   "mood": "rude",
+   "text": "That's coming out of your pay, {you}!"
+  },
+  {
+   "by": "civilian",
+   "mood": "rude",
+   "text": "{you}, the enemy is over there! Over there!"
+  },
+  {
+   "by": "civilian",
+   "mood": "rude",
+   "text": "Do they give those guns to just anyone? You hit us, {you}!"
+  },
+  {
+   "by": "civilian",
+   "mood": "rude",
+   "text": "{you}, I just had this hull painted!"
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "text": "{you}, that hit us! Please be careful!"
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "text": "We're hit! Was that you, {you}? Please, not again!"
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "text": "{you}, we're right behind your target! Please don't shoot!"
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "text": "That was close! {you}, please, give us a moment to get away!"
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "if": "weak",
+   "text": "{you}, our hull won't take another one of those!"
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "text": "Please look before you fire, {you}. We have passengers!"
+  }
+ ],
+ "stay_out": [
+  {
+   "by": "any",
+   "text": "{you}, this fight is not yours. Stay out of it."
+  },
+  {
+   "by": "capital",
+   "text": "{you}, {ship}. We are engaged. Keep your distance."
+  },
+  {
+   "by": "capital",
+   "text": "{you}, {ship}. Do not interfere. Turn away now."
+  },
+  {
+   "by": "fighter",
+   "text": "{you}, stay out of this one."
+  },
+  {
+   "by": "fighter",
+   "text": "{you}, we are in a fight here. Go around."
+  },
+  {
+   "by": "earth_alliance",
+   "text": "{you}, EarthForce engagement in progress. Stay clear."
+  },
+  {
+   "by": "earth_alliance",
+   "text": "{you}, you are entering an active engagement. Turn back."
+  },
+  {
+   "by": "earth_alliance",
+   "text": "{you}, we have this in hand. Do not take part."
+  },
+  {
+   "by": "narn",
+   "text": "{you}, this is between us and them. Leave."
+  },
+  {
+   "by": "narn",
+   "text": "{you}, a Narn needs no help here. Keep out."
+  },
+  {
+   "by": "narn",
+   "text": "{you}, choose another place to fly."
+  },
+  {
+   "by": "centauri",
+   "text": "{you}, this is a private matter of the Republic. Move along."
+  },
+  {
+   "by": "centauri",
+   "text": "{you}, spectators keep their distance."
+  },
+  {
+   "by": "centauri",
+   "text": "{you}, do not put yourself between us and our enemy."
+  },
+  {
+   "by": "minbari",
+   "text": "{you}, this is not your battle. Withdraw."
+  },
+  {
+   "by": "minbari",
+   "text": "{you}, your presence serves no one here. Please leave."
+  },
+  {
+   "by": "minbari",
+   "text": "{you}, stand apart from this and you will be safe."
+  },
+  {
+   "by": "drazi",
+   "text": "{you}, Drazi fight. Not your fight."
+  },
+  {
+   "by": "drazi",
+   "text": "{you}, go away. We are busy."
+  },
+  {
+   "by": "drazi",
+   "text": "{you}, stay out or get hit."
+  },
+  {
+   "by": "brakiri",
+   "text": "{you}, this dispute does not concern you. Keep clear."
+  },
+  {
+   "by": "brakiri",
+   "text": "{you}, you have nothing to gain here. Turn around."
+  },
+  {
+   "by": "brakiri",
+   "text": "{you}, stay out of this. We cannot answer for your safety."
+  },
+  {
+   "by": "vree",
+   "text": "{you}, you are not part of this. Remain outside."
+  },
+  {
+   "by": "vree",
+   "text": "{you}, your approach is noted. Reverse it."
+  },
+  {
+   "by": "vree",
+   "text": "{you}, distance is advised."
+  },
+  {
+   "by": "isa",
+   "text": "{you}, Alliance ship in action. Keep clear."
+  },
+  {
+   "by": "isa",
+   "text": "{you}, stay out of this fight. We will handle it."
+  },
+  {
+   "by": "isa",
+   "text": "{you}, do not engage. Hold outside our range."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. {ship} is in a fight. Stay out of it."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. You are close to {ship}, and it is under fire. Turn away."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. Do not take a side near {ship}."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. Keep clear of {ship} until the shooting stops."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. {ship} will not call you. Stay away from it."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. That fight around {ship} is not ours. Keep out."
+  }
+ ],
+ "attack_warning": [
+  {
+   "by": "any",
+   "text": "{you}, you fired on us. Break off now, or we fire back."
+  },
+  {
+   "by": "capital",
+   "text": "{you}, {ship}. You have attacked us. Do it again and we return fire."
+  },
+  {
+   "by": "capital",
+   "text": "{you}, {ship}. Take us off your target list. This is your only warning."
+  },
+  {
+   "by": "fighter",
+   "text": "{you}, you are locked on me. Break off, or I shoot back."
+  },
+  {
+   "by": "fighter",
+   "text": "{you}, one more shot and I turn on you."
+  },
+  {
+   "by": "civilian",
+   "text": "{you}, why are you shooting at us? Stop, or we call for warships."
+  },
+  {
+   "by": "civilian",
+   "text": "{you}, cease fire. We are a civilian ship, and we are recording this."
+  },
+  {
+   "by": "earth_alliance",
+   "text": "{you}, you have fired on an EarthForce contact. Stand down."
+  },
+  {
+   "by": "earth_alliance",
+   "text": "{you}, cease fire. Next time we treat you as an enemy."
+  },
+  {
+   "by": "earth_alliance",
+   "text": "{you}, break off your attack. You will not be told twice."
+  },
+  {
+   "by": "narn",
+   "text": "{you}, you dare shoot at us? Once more, and you will answer for it."
+  },
+  {
+   "by": "narn",
+   "text": "{you}, a second shot will be your last."
+  },
+  {
+   "by": "narn",
+   "text": "{you}, turn away. Narn remember who attacks them."
+  },
+  {
+   "by": "centauri",
+   "text": "{you}, you have insulted the Republic. Do not do so again."
+  },
+  {
+   "by": "centauri",
+   "text": "{you}, stop this at once, or our gunners will stop you."
+  },
+  {
+   "by": "centauri",
+   "text": "{you}, we shall forgive one attack. We shall not forgive two."
+  },
+  {
+   "by": "minbari",
+   "text": "{you}, you have attacked us without cause. Do not continue."
+  },
+  {
+   "by": "minbari",
+   "text": "{you}, end this now. We will not ask again."
+  },
+  {
+   "by": "minbari",
+   "text": "{you}, we have held our fire. Hold yours."
+  },
+  {
+   "by": "drazi",
+   "text": "{you}, you attack Drazi? Stop, or we attack back."
+  },
+  {
+   "by": "drazi",
+   "text": "{you}, one warning. This was it."
+  },
+  {
+   "by": "drazi",
+   "text": "{you}, shoot again and we have a real fight."
+  },
+  {
+   "by": "brakiri",
+   "text": "{you}, stop firing. War with us is a bad investment."
+  },
+  {
+   "by": "brakiri",
+   "text": "{you}, you have damaged Brakiri property. Do it again and we respond."
+  },
+  {
+   "by": "brakiri",
+   "text": "{you}, break off now. We protect what is ours."
+  },
+  {
+   "by": "vree",
+   "text": "{you}, your attack is recorded. A second one will be answered."
+  },
+  {
+   "by": "vree",
+   "text": "{you}, cease. We are able to defend ourselves."
+  },
+  {
+   "by": "vree",
+   "text": "{you}, this was hostile. Do not repeat it."
+  },
+  {
+   "by": "isa",
+   "text": "{you}, you have attacked an Alliance ship. Break off."
+  },
+  {
+   "by": "isa",
+   "text": "{you}, cease fire at once. The next shot makes you our enemy."
+  },
+  {
+   "by": "isa",
+   "text": "{you}, stand down. We do not want to fight you."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. You fired on {ship}. Cease fire now."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. Take your guns off {ship}. You will not be warned again."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. That was an attack on {ship}. Break off."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. Fire on {ship} again and you are hostile."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. Stand down. You have {ship} targeted."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. Explain your fire on {ship}, and stop it."
+  },
+  {
+   "by": "civilian",
+   "mood": "rude",
+   "text": "{you}, try that again and we'll sue you!"
+  },
+  {
+   "by": "civilian",
+   "mood": "rude",
+   "text": "How dare you?! Do you know who I am?"
+  },
+  {
+   "by": "civilian",
+   "mood": "rude",
+   "text": "{you}, are you out of your mind? This is a civilian ship!"
+  },
+  {
+   "by": "civilian",
+   "mood": "rude",
+   "text": "You shoot like you fly, {you}. Badly. Now get lost!"
+  },
+  {
+   "by": "civilian",
+   "mood": "rude",
+   "text": "{you}, I have your number, and my lawyer has more money than you."
+  },
+  {
+   "by": "civilian",
+   "mood": "rude",
+   "text": "Who taught you to fly, {you}? I want a name, and I want it now!"
+  },
+  {
+   "by": "civilian",
+   "mood": "rude",
+   "text": "{you}, you are paying for that hull plate. All of it!"
+  },
+  {
+   "by": "civilian",
+   "mood": "rude",
+   "text": "Oh, very brave, {you}. Shooting at a ship with no guns."
+  },
+  {
+   "by": "civilian",
+   "mood": "rude",
+   "text": "{you}, do that once more and every warship in this sector hears about it."
+  },
+  {
+   "by": "civilian",
+   "mood": "rude",
+   "text": "I pay my taxes for this?! Hold your fire, you lunatic!"
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "text": "Please, {you}, don't shoot! We have families aboard!"
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "text": "{you}, stop! Stop! We're not armed!"
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "text": "What did we do? Please, {you}, just let us go."
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "text": "Don't shoot! We'll change course, any course you want!"
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "text": "Oh no. Oh no. {you}, please, we're only carrying cargo."
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "text": "{you}, take the cargo if you want it. Just don't fire again."
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "text": "We're hit! {you}, please stop, there are children on this ship!"
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "text": "Is this a mistake? Please say it's a mistake, {you}."
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "text": "{you}, we give up! Whatever this is, we give up!"
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "text": "My hands are shaking. Please, {you}, turn your guns away."
+  }
+ ],
+ "last_chance": [
+  {
+   "by": "any",
+   "text": "{you}, you keep hitting us. Once more and we fire back."
+  },
+  {
+   "by": "capital",
+   "text": "{you}, {ship}. Too many hits. The next one makes you hostile."
+  },
+  {
+   "by": "capital",
+   "text": "{you}, {ship}. Our gunners are tracking you. Do not hit us again."
+  },
+  {
+   "by": "fighter",
+   "text": "{you}, last time. Hit me again and I come after you."
+  },
+  {
+   "by": "fighter",
+   "text": "{you}, that is too many. Next one, I shoot back."
+  },
+  {
+   "by": "civilian",
+   "text": "{you}, please stop. If you hit us again we call for warships."
+  },
+  {
+   "by": "civilian",
+   "text": "{you}, that is no accident any more. One more and we report you."
+  },
+  {
+   "by": "earth_alliance",
+   "text": "{you}, final warning. Hit us again and you are hostile."
+  },
+  {
+   "by": "earth_alliance",
+   "text": "{you}, hold your fire completely. You are out of chances."
+  },
+  {
+   "by": "earth_alliance",
+   "text": "{you}, one more hit and we engage you."
+  },
+  {
+   "by": "narn",
+   "text": "{you}, one accident we believe. Not this many. Stop now."
+  },
+  {
+   "by": "narn",
+   "text": "{you}, our patience ends with your next shot."
+  },
+  {
+   "by": "narn",
+   "text": "{you}, hit us again, and we will call it war."
+  },
+  {
+   "by": "centauri",
+   "text": "{you}, clumsy or hostile? One more hit and we stop asking."
+  },
+  {
+   "by": "centauri",
+   "text": "{you}, this is the last time we look the other way."
+  },
+  {
+   "by": "centauri",
+   "text": "{you}, our guns are ready, and our patience is gone."
+  },
+  {
+   "by": "minbari",
+   "text": "{you}, we no longer believe in accidents. Cease fire."
+  },
+  {
+   "by": "minbari",
+   "text": "{you}, one more, and we must answer."
+  },
+  {
+   "by": "minbari",
+   "text": "{you}, stop now, while there is still peace between us."
+  },
+  {
+   "by": "drazi",
+   "text": "{you}, too many hits. Next one, Drazi hit back."
+  },
+  {
+   "by": "drazi",
+   "text": "{you}, last chance. Take guns off us."
+  },
+  {
+   "by": "drazi",
+   "text": "{you}, no more accidents. Last one was last one."
+  },
+  {
+   "by": "brakiri",
+   "text": "{you}, your credit with us is used up. Do not hit us again."
+  },
+  {
+   "by": "brakiri",
+   "text": "{you}, final notice. The next hit has consequences."
+  },
+  {
+   "by": "brakiri",
+   "text": "{you}, we have counted every hit. One more is too many."
+  },
+  {
+   "by": "vree",
+   "text": "{you}, the pattern is clear. One more impact and we respond."
+  },
+  {
+   "by": "vree",
+   "text": "{you}, your errors are too regular. Stop firing."
+  },
+  {
+   "by": "vree",
+   "text": "{you}, final notice. We are now targeting you."
+  },
+  {
+   "by": "isa",
+   "text": "{you}, final warning. Another hit makes you hostile to the Alliance."
+  },
+  {
+   "by": "isa",
+   "text": "{you}, hold your fire now. We will not take another hit."
+  },
+  {
+   "by": "isa",
+   "text": "{you}, you are one shot away from a fight with us."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. Final warning. Do not hit {ship} again."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. Weapons safe, now. One more hit on {ship} and you are hostile."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. We have run out of excuses for you. Stop hitting {ship}."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. Our gunners are tracking you. Not one more hit on {ship}."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. Last chance. Leave the area around {ship}."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. That is too many hits on {ship} for an accident. Cease fire."
+  },
+  {
+   "by": "civilian",
+   "mood": "rude",
+   "text": "That's it, {you}! One more and I call every warship I know!"
+  },
+  {
+   "by": "civilian",
+   "mood": "rude",
+   "text": "{you}, once is bad luck. This is you being an idiot. Last warning!"
+  },
+  {
+   "by": "civilian",
+   "mood": "rude",
+   "text": "I'm counting, {you}! One more hit and you're finished!"
+  },
+  {
+   "by": "civilian",
+   "mood": "rude",
+   "text": "{you}, hit us again and I'll see you in court, if the warships leave anything."
+  },
+  {
+   "by": "civilian",
+   "mood": "rude",
+   "text": "Are you doing this on purpose?! Once more, {you}, just once more!"
+  },
+  {
+   "by": "civilian",
+   "mood": "rude",
+   "text": "{you}, my hand is on the distress button. Go on, try me!"
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "text": "{you}, please, no more! If you hit us again, we have to call for help!"
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "text": "Why do you keep hitting us? Please, {you}, stop!"
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "if": "weak",
+   "text": "We can't take any more, {you}! One more and we send a Mayday!"
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "text": "{you}, I'm begging you. Stop shooting."
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "text": "This can't all be an accident. Please, {you}, leave us alone!"
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "if": "weak",
+   "text": "{you}, our hull is badly damaged! Please, not another hit!"
+  }
+ ],
+ "hostile": [
+  {
+   "by": "any",
+   "text": "{you} is hostile. All ships, open fire."
+  },
+  {
+   "by": "capital",
+   "text": "All ships, {ship}. {you} has attacked us. Engage."
+  },
+  {
+   "by": "capital",
+   "after": "warning",
+   "text": "{you}, {ship}. You were warned. Opening fire."
+  },
+  {
+   "by": "capital",
+   "text": "{you}, {ship}. You have fired on us. Returning fire."
+  },
+  {
+   "by": "fighter",
+   "text": "That does it. Engaging {you}."
+  },
+  {
+   "by": "fighter",
+   "text": "{you} is hostile. I am going after it."
+  },
+  {
+   "by": "civilian",
+   "text": "Mayday, {ship}. {you} is attacking us. Any warship, please help."
+  },
+  {
+   "by": "civilian",
+   "if": "moving",
+   "text": "Any warship, {ship}. We are under attack and running. Hurry."
+  },
+  {
+   "by": "civilian",
+   "text": "Mayday, {ship}. {you} has opened fire on us. Send help."
+  },
+  {
+   "by": "earth_alliance",
+   "text": "All EarthForce ships, {you} is hostile. Weapons free."
+  },
+  {
+   "by": "earth_alliance",
+   "text": "{you}, you chose this. Engaging."
+  },
+  {
+   "by": "earth_alliance",
+   "text": "All units, new hostile: {you}. Take it down."
+  },
+  {
+   "by": "narn",
+   "text": "{you} has drawn Narn blood. Destroy it."
+  },
+  {
+   "by": "narn",
+   "text": "All Narn ships, {you} is our enemy now."
+  },
+  {
+   "by": "narn",
+   "text": "{you}, you wanted a fight with the Narn. Here it is."
+  },
+  {
+   "by": "centauri",
+   "text": "All ships of the Republic, {you} is an enemy. Remove it."
+  },
+  {
+   "by": "centauri",
+   "text": "{you}, you have earned our full attention."
+  },
+  {
+   "by": "centauri",
+   "text": "{you} has gone too far. Fire at will."
+  },
+  {
+   "by": "minbari",
+   "text": "{you} has chosen battle. So be it."
+  },
+  {
+   "by": "minbari",
+   "text": "All ships, {you} is hostile. End this quickly."
+  },
+  {
+   "by": "minbari",
+   "text": "{you}, you leave us no other path."
+  },
+  {
+   "by": "drazi",
+   "text": "{you} is enemy. All Drazi, attack."
+  },
+  {
+   "by": "drazi",
+   "text": "Good. Now we fight {you}."
+  },
+  {
+   "by": "drazi",
+   "text": "{you}, talking is over."
+  },
+  {
+   "by": "brakiri",
+   "text": "All Brakiri ships, {you} is hostile. Protect our people."
+  },
+  {
+   "by": "brakiri",
+   "text": "{you}, our business is finished. Opening fire."
+  },
+  {
+   "by": "brakiri",
+   "text": "{you} is now a threat. Remove it."
+  },
+  {
+   "by": "vree",
+   "text": "{you} is hostile. Response begins."
+  },
+  {
+   "by": "vree",
+   "text": "{you}, you have been classed as an enemy."
+  },
+  {
+   "by": "vree",
+   "text": "All ships, {you} is a threat. Fire."
+  },
+  {
+   "by": "isa",
+   "text": "All Alliance ships, {you} is hostile. Engage."
+  },
+  {
+   "by": "isa",
+   "text": "{you}, you are now an enemy of the Alliance. Opening fire."
+  },
+  {
+   "by": "isa",
+   "text": "{you} has attacked us. All ships, stop it."
+  },
+  {
+   "by": "control",
+   "text": "All craft, Babylon Control. {you} is hostile after an attack on {ship}. Keep clear."
+  },
+  {
+   "by": "control",
+   "text": "All craft, Babylon Control. {you} has fired on {ship}. Expect return fire."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. {ship} is turning on you. You are on your own."
+  },
+  {
+   "by": "control",
+   "text": "All craft, Babylon Control. Stay away from {you}. It has attacked {ship}."
+  },
+  {
+   "by": "control",
+   "after": "warning",
+   "text": "{you}, Babylon Control. You were warned about {ship}."
+  },
+  {
+   "by": "control",
+   "text": "All craft, Babylon Control. {you} has turned its guns on {ship}. Stay well clear."
+  },
+  {
+   "by": "control",
+   "text": "All craft, Babylon Control. Fighting between {you} and {ship}. Clear the area."
+  },
+  {
+   "by": "civilian",
+   "mood": "rude",
+   "text": "Any warship, {ship}! Some maniac called {you} is shooting at us! Get rid of it!"
+  },
+  {
+   "by": "civilian",
+   "mood": "rude",
+   "text": "Mayday, {ship}! {you} has lost its mind! Shoot it down!"
+  },
+  {
+   "by": "civilian",
+   "mood": "rude",
+   "text": "I hope they catch you, {you}! Mayday, {ship} is under attack!"
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "text": "Mayday, mayday! {ship}! {you} is trying to kill us!"
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "text": "Somebody help us! {ship}, under attack by {you}!"
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "text": "It won't stop shooting! Any ship, this is {ship}, please hurry!"
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "if": "moving",
+   "text": "{ship}, Mayday! We're running, but we can't outrun it!"
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "text": "Please, anyone! {you} is coming after us! This is {ship}!"
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "text": "{ship} to any warship! We don't have long! Please!"
+  }
+ ],
+ "renegade": [
+  {
+   "by": "capital",
+   "text": "All EarthForce ships, {ship}. {you} has turned renegade. Engage."
+  },
+  {
+   "by": "capital",
+   "text": "{you}, {ship}. You are a renegade as of now. Opening fire."
+  },
+  {
+   "by": "capital",
+   "text": "{you}, {ship}. You fired on your own side. There is no way back."
+  },
+  {
+   "by": "capital",
+   "text": "All ships, {ship}. Renegade in the area: {you}. Weapons free."
+  },
+  {
+   "by": "capital",
+   "text": "{you}, {ship}. EarthForce no longer knows you. Prepare to be fired on."
+  },
+  {
+   "by": "capital",
+   "text": "All ships, {ship}. {you} is no longer one of ours. Stop it."
+  },
+  {
+   "by": "fighter",
+   "text": "{you} has gone renegade. Engaging."
+  },
+  {
+   "by": "fighter",
+   "text": "{you}, you shot at your own people. I am coming for you."
+  },
+  {
+   "by": "fighter",
+   "text": "All wings, {you} is a renegade. Attack."
+  },
+  {
+   "by": "fighter",
+   "text": "Renegade confirmed: {you}. Going in."
+  },
+  {
+   "by": "fighter",
+   "text": "{you}, you do not wear that uniform any more. Engaging."
+  },
+  {
+   "by": "fighter",
+   "text": "All fighters, new target: {you}, renegade."
+  },
+  {
+   "by": "civilian",
+   "text": "Mayday, {ship}. An EarthForce renegade is attacking us. {you}. Please help."
+  },
+  {
+   "by": "civilian",
+   "if": "moving",
+   "text": "Any EarthForce ship, {ship}. {you} has turned on us. We are running."
+  },
+  {
+   "by": "civilian",
+   "text": "Any EarthForce ship, {ship}. {you} has turned on us and is firing. Hurry."
+  },
+  {
+   "by": "civilian",
+   "text": "{ship} to all warships. {you} is a renegade. We need help now."
+  },
+  {
+   "by": "civilian",
+   "text": "Mayday, {ship}. {you} is shooting at Earth ships. Help us."
+  },
+  {
+   "by": "civilian",
+   "text": "Any warship, {ship}. We are hit. The renegade is {you}."
+  },
+  {
+   "by": "civilian",
+   "text": "{ship} to EarthForce. {you} is firing on civilians. Come quickly."
+  },
+  {
+   "by": "control",
+   "text": "All craft, Babylon Control. {you} is a renegade. Defense grid, open fire."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. You are a renegade. This station is closed to you."
+  },
+  {
+   "by": "control",
+   "text": "All wings, Babylon Control. Launch. The target is {you}, renegade."
+  },
+  {
+   "by": "control",
+   "text": "All craft, Babylon Control. {you} has attacked {ship} and is a renegade. Keep clear."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. Your docking rights are gone. We are opening fire."
+  },
+  {
+   "by": "control",
+   "text": "All EarthForce units, Babylon Control. {you} is a renegade. Stop it."
+  },
+  {
+   "by": "wingman",
+   "text": "{you}, what are you doing? Those are our own people. I am out."
+  },
+  {
+   "by": "wingman",
+   "text": "I will not follow you into this, {you}. Breaking off."
+  },
+  {
+   "by": "wingman",
+   "text": "{you}, you have gone renegade. This wing is done with you."
+  },
+  {
+   "by": "wingman",
+   "text": "That was one of ours, {you}. I am breaking formation."
+  },
+  {
+   "by": "wingman",
+   "text": "I did not sign up to shoot at Earth ships. Breaking off, {you}."
+  },
+  {
+   "by": "wingman",
+   "text": "{you}, stand down, or we have to stop you. Breaking off."
+  }
+ ],
+ "dock_refused": [
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. Docking refused. You are a renegade."
+  },
+  {
+   "by": "control",
+   "text": "Negative, {you}. The bays are closed to you."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. You will not dock here."
+  },
+  {
+   "by": "control",
+   "text": "Negative, {you}. No renegade comes aboard this station."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. Turn away. All bays are locked."
+  },
+  {
+   "by": "control",
+   "text": "Negative, {you}. The only thing we have for you is the defense grid."
+  }
+ ],
+ "under_fire": [
+  {
+   "by": "civilian",
+   "text": "Mayday, mayday, {ship}. We are under fire. Any ship, please help."
+  },
+  {
+   "by": "civilian",
+   "text": "{you}, {ship}. They are shooting at us. Please help us."
+  },
+  {
+   "by": "civilian",
+   "if": "unarmed",
+   "text": "Any ship in range, {ship}. We are unarmed and under attack."
+  },
+  {
+   "by": "civilian",
+   "text": "General distress call, {ship}. We are taking hits and need help now."
+  },
+  {
+   "by": "civilian",
+   "text": "{you}, we cannot fight them off. Get them away from us, please."
+  },
+  {
+   "by": "civilian",
+   "text": "Mayday, {ship}. Hull damage. We need an escort."
+  }
+ ],
+ "join_in": [
+  {
+   "by": "any",
+   "text": "{you}, join in or get clear."
+  },
+  {
+   "by": "capital",
+   "text": "{you}, {ship}. We are engaged. Join the attack or clear the area."
+  },
+  {
+   "by": "capital",
+   "text": "{you}, {ship}. We can use your guns. If not, move off."
+  },
+  {
+   "by": "fighter",
+   "text": "{you}, pick a target or get out of here."
+  },
+  {
+   "by": "fighter",
+   "text": "{you}, are you with us? Then shoot. If not, get clear."
+  },
+  {
+   "by": "earth_alliance",
+   "text": "{you}, EarthForce is engaged here. Join in or get clear."
+  },
+  {
+   "by": "earth_alliance",
+   "text": "{you}, weapons free if you are with us. Otherwise leave the area."
+  },
+  {
+   "by": "earth_alliance",
+   "text": "{you}, form up and fight, or stay out of our line of fire."
+  },
+  {
+   "by": "narn",
+   "text": "{you}, fight beside your people, or do not stand in our way."
+  },
+  {
+   "by": "narn",
+   "text": "{you}, there is enough enemy for you too. Join us or leave."
+  },
+  {
+   "by": "narn",
+   "text": "{you}, no Narn watches a fight. Choose."
+  },
+  {
+   "by": "centauri",
+   "text": "{you}, the Republic expects your guns. Join us or withdraw."
+  },
+  {
+   "by": "centauri",
+   "text": "{you}, do take part, or take yourself elsewhere."
+  },
+  {
+   "by": "centauri",
+   "text": "{you}, there is glory for you as well. If you do not want it, move."
+  },
+  {
+   "by": "minbari",
+   "text": "{you}, stand with us, or stand apart."
+  },
+  {
+   "by": "minbari",
+   "text": "{you}, your place is beside us. If not, withdraw."
+  },
+  {
+   "by": "minbari",
+   "text": "{you}, we would welcome your help. If you cannot give it, keep clear."
+  },
+  {
+   "by": "drazi",
+   "text": "{you}, fight with us or go home."
+  },
+  {
+   "by": "drazi",
+   "text": "{you}, good, more Drazi. Shoot them. Or move."
+  },
+  {
+   "by": "drazi",
+   "text": "{you}, no watching. Fight or leave."
+  },
+  {
+   "by": "brakiri",
+   "text": "{you}, we are defending our own. Join in or stay clear."
+  },
+  {
+   "by": "brakiri",
+   "text": "{you}, your help will be remembered. If you will not give it, keep your distance."
+  },
+  {
+   "by": "brakiri",
+   "text": "{you}, take a target or leave the area."
+  },
+  {
+   "by": "vree",
+   "text": "{you}, your weapons are useful here. Use them or withdraw."
+  },
+  {
+   "by": "vree",
+   "text": "{you}, join the action or increase your distance."
+  },
+  {
+   "by": "vree",
+   "text": "{you}, state your part in this by acting. Otherwise leave."
+  },
+  {
+   "by": "isa",
+   "text": "{you}, Alliance ship in action. Join us or keep clear."
+  },
+  {
+   "by": "isa",
+   "text": "{you}, we need you in this fight. If you cannot help, move off."
+  },
+  {
+   "by": "isa",
+   "text": "{you}, engage with us or hold outside our range."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. {ship} is under attack. Join the defense or get clear."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. We need every gun out there. If you are not fighting, move off."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. {ship} is in a fight. Help it or keep clear."
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. Weapons free on the attackers. Otherwise clear the area."
+  }
+ ],
+ "chased_off": [
+  {
+   "by": "raiders",
+   "text": "Back off. This one is ours, and we do not share."
+  },
+  {
+   "by": "raiders",
+   "text": "Find your own prey. The cargo here is taken."
+  },
+  {
+   "by": "raiders",
+   "text": "You are not getting a cut. Turn around."
+  },
+  {
+   "by": "raiders",
+   "text": "We saw it first. Get lost, or you are next."
+  }
+ ]
+}

@@ -37,6 +37,8 @@ func _hud_input(view: Vector2, cockpit: bool) -> HudInput:
 	input.altitude_body = "EPSILON III"
 	input.damage_layout = DamageZones.Layout.X_FIGHTER
 	input.damage_zones = PackedFloat32Array([0.0, 0.5, 0.0, 0.0, 1.0])
+	input.hull_fraction = 0.3
+	input.hull_part = "magazine"
 	input.fuel_unlimited = false
 	input.fuel_fraction = 0.6
 	input.fire_mode = "alternating"
@@ -60,6 +62,8 @@ func _target() -> TargetReadout:
 	target.range_m = 12345.0
 	target.closing_mps = -1234.0
 	target.hull_fraction = 0.5
+	target.hull_part = "magazine"
+	target.subsystem = {"key": "missiles", "label": "MISSILE BATTERIES", "part": "mount:launcher_12", "total": 12, "state": "damaged", "fraction": 0.5, "works": true}
 	target.faction = Factions.RAIDERS
 	target.damage_layout = DamageZones.Layout.DELTA
 	target.damage_zones = PackedFloat32Array([0.0, 1.0, 0.0])
@@ -112,6 +116,8 @@ func _clashes(boxes: Array[Dictionary], gauges: Dictionary, surface: HudSurface)
 			if a.intersects((boxes[j]["rect"] as Rect2).grow(-0.5)):
 				found.append("%s | %s" % [boxes[i]["text"], boxes[j]["text"]])
 		for name: String in gauges:
+			if name == "hull bar" and boxes[i]["text"] == "MAGAZINE" and (gauges[name] as Rect2).encloses(a):
+				continue  # the part that sets the bar is named inside it
 			if a.intersects((gauges[name] as Rect2).grow(-0.5)):
 				found.append("%s | %s" % [boxes[i]["text"], name])
 	return found
@@ -123,6 +129,18 @@ func test_the_chase_views_window_draws_nothing_over_anything() -> void:
 		var boxes: Array[Dictionary] = await _painted(frame, frame)
 		assert_gt(boxes.size(), 20, "the whole HUD was drawn at %s" % view)
 		assert_eq(_clashes(boxes, _gauges(frame), frame), PackedStringArray(), "chase view at %s" % view)
+
+
+# A flown capital's launch tubes at their longest, in place of the charge.
+func test_a_capitals_launch_tubes_draw_over_nothing() -> void:
+	for view: Vector2 in VIEWS:
+		var input: HudInput = _hud_input(view, false)
+		input.fire_mode = "torpedoes"
+		input.tubes = Vector3i(12, 12, 60)
+		var frame: HudFrame = HudLayout.compute(input)
+		var boxes: Array[Dictionary] = await _painted(frame, frame)
+		assert_true(boxes.any(func(box: Dictionary) -> bool: return str(box["text"]) == "TORPEDOES  12/12  60 LEFT"), "drawn at %s" % view)
+		assert_eq(_clashes(boxes, _gauges(frame), frame), PackedStringArray(), "at %s" % view)
 
 
 func test_the_cockpits_screens_draw_nothing_over_anything() -> void:
@@ -186,7 +204,7 @@ func _in_a_capital(view: Vector2) -> HudInput:
 	input.ship_rows.append_array(CapitalStatus.wing_rows(wings))
 	input.ship_rows.append({"label": "MINES 12", "share": 1.0, "bar": Factions.FRIENDLY_COLOR, "state": "12 LIVE, 12 ARMING",
 			"state_color": HudLayout.LINE_COLOR, "down": false})
-	input.ship_rows.append(CapitalStatus.jump_row({"open_s": 30.0, "hold_s": 30.0, "going": false, "crew": Vector2i(48, 48), "docking": false, "near_edge": false}))
+	input.ship_rows.append(CapitalStatus.jump_row({"open_s": 30.0, "hold_s": 30.0, "drive": 0.4, "going": false, "crew": Vector2i(48, 48), "docking": false, "near_edge": false}))
 	input.ship_rows.append(CapitalStatus.collapser_row({"verdict": CollapserAim.Verdict.TOO_FAR, "left_s": 0.0, "level": 1.0, "away_m": 100000.0}))
 	input.ack_line = "ALL LAUNCHED WINGS: ATTACKING SOVEREIGN OF THE SEAS"
 	return input
@@ -210,6 +228,19 @@ func test_a_capitals_rows_draw_over_nothing_and_leave_room_for_the_later_ones() 
 					if box["text"] == row.state or box["text"] == row.text:
 						for other: Rect2 in round_things:
 							assert_false(other.intersects(box["rect"]), "%s clear of the subtitles, the radar and the drift sphere" % box["text"])
+
+
+func test_the_fade_and_hold_rows_draw_over_nothing() -> void:
+	var fade: Dictionary = CapitalStatus.fade_row({"stage": OwnFade.Stage.LEAVING, "crew": Vector2i(48, 48), "phase": 0.0})
+	var hold: Dictionary = CapitalStatus.hold_row({"open": 0.0, "opens": true, "waits": CapitalPoses.MOVING})
+	for view: Vector2 in VIEWS:
+		var input: HudInput = _in_a_capital(view)
+		input.ship_rows.resize(input.ship_rows.size() - 2)
+		input.ship_rows.append_array([fade, hold])
+		var frame: HudFrame = HudLayout.compute(input)
+		var boxes: Array[Dictionary] = await _painted(frame, frame)
+		assert_eq(boxes.filter(func(b: Dictionary) -> bool: return b["text"] in [fade["state"], hold["state"]]).size(), 2, "both are drawn at %s" % view)
+		assert_eq(_clashes(boxes, _gauges(frame), frame), PackedStringArray(), "a ship that fades, with a hold, at %s" % view)
 
 
 func test_a_long_roster_tag_stops_short_of_the_charge_bar() -> void:

@@ -23,6 +23,20 @@ static func bay_hulls() -> Array[StringName]:
 	return _hulls(func(raw: Dictionary) -> bool: return raw.get("bays") is Array and not (raw["bays"] as Array).is_empty())
 
 
+## Every finished capital whose craft ride on pads outside the hull.
+static func pad_hulls() -> Array[StringName]:
+	return _with_cradles().filter(func(type: StringName) -> bool: return WarshipRacks.carried(type) == 0)
+
+
+## Every capital whose cradles are racks for warships.
+static func rack_hulls() -> Array[StringName]:
+	return _with_cradles().filter(func(type: StringName) -> bool: return WarshipRacks.carried(type) > 0)
+
+
+static func _with_cradles() -> Array[StringName]:
+	return _hulls(func(raw: Dictionary) -> bool: return raw.get("cradles") is Array and not (raw["cradles"] as Array).is_empty())
+
+
 static func _hulls(has: Callable) -> Array[StringName]:
 	var out: Array[StringName] = []
 	for type: StringName in ShipCatalog.types_where("role", "capital"):
@@ -135,6 +149,15 @@ func touches(cap: CapitalShip, craft: Ship) -> bool:
 				if found["collider"] == cap or cap.is_ancestor_of(found["collider"] as Node):
 					return true
 	return false
+
+
+## Hits section `section` of `cap` until it is lost.
+static func blow(cap: CapitalShip, section: String) -> void:
+	var s: CapitalSection = cap.damage.sections[section]
+	for i: int in 12:
+		if s.lost():
+			return
+		cap.damage.hit_part(section, s.max_hp + 1.0)
 
 
 ## How far `cap` has turned from `basis`, degrees.

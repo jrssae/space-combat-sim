@@ -25,6 +25,7 @@ var let_go: Callable = Callable()
 
 var _ships: Array[CapitalShip] = []  # with no open point yet
 var _ready: Dictionary = {}  # those whose brains have called them out
+var _turning: Dictionary = {}  # openers still coming round onto their way
 var _late: Dictionary = {}  # ship -> the openers it was too late for
 var _send: Callable  # func(ship, point, until_s): `ship` is to go in there, by then
 var _lose: Callable  # func(ship, point): it cannot be in time any more
@@ -205,10 +206,18 @@ func step(delta: float, rest: Vector3) -> bool:
 	_again_s -= STEP_S
 	if _again_s <= 0.0 and _again_s + STEP_S > 0.0:
 		_plans = true
+	for share: JumpShare in shares:
+		var turns_now: bool = not share.is_open() and share.lead.angular_velocity.length() > CapitalRetreat.STEADY_RAD_S
+		if not turns_now and _turning.erase(share.lead):
+			_plans = true  # its point lies elsewhere now: lanes anew, from where the others are to it
+		elif turns_now:
+			_turning[share.lead] = true
 	if _plans and not _ready.is_empty():
 		_plan(rest)
 	for share: JumpShare in shares:
-		if share.is_open() or share.lead.angular_velocity.length() <= CapitalRetreat.STEADY_RAD_S:
+		if _turning.has(share.lead):
+			share.keep_clear(_ready, rest)
+		else:
 			share.fly(_ready, rest)
 	return not (shares.is_empty() and _ships.is_empty())
 

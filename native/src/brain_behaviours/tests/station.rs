@@ -117,6 +117,20 @@ fn a_run_on_the_station_aims_at_its_weapon_mounts_first() {
 }
 
 #[test]
+fn a_run_on_one_station_never_aims_at_the_guns_of_another() {
+    // A second hull of the same side has the only gun, and the raider was sent at the first.
+    let at = Vector3::new(0.0, 900.0, 150.0);
+    let other = Vector3::new(0.0, 900.0, 60_000.0);
+    let mut bench = Bench::new(rows_with(&[(RAIDER, 1, at), (300, 0, other)], 500.0, 0.0));
+    bench.field.sub_points = vec![SubPoint { row: 2, slot: 4, local: Vector3::ZERO, target: 0 }];
+    let mut brain = raider_brain(&[KIND_ATTACK, KIND_IDLE]);
+    bench.think(&mut brain, 10.0, STATION, 9.5, 12);
+    assert_eq!(brain.wanted_target_id, STATION);
+    assert_eq!(aim_mount(&brain), -1, "no gun of its own: the nearest skin");
+    assert!(normalized(brain.desired_velocity).y < -0.99, "at the skin below: {:?}", brain.desired_velocity);
+}
+
+#[test]
 fn a_mount_on_the_turning_drum_is_led_with_its_skin_speed() {
     // A mount 50 m out on a hull spinning at 0.148 rad/s about +z moves at 7.4 m/s; the approach's wish carries it.
     let at = Vector3::new(0.0, 900.0, 0.0);
@@ -139,6 +153,20 @@ fn lane(points: &[[f64; 3]], holds: &[f64], faces: &[Vector3], spins: &[Vector3]
         faces: faces.to_vec(),
         spins: spins.to_vec(),
         ..Route::default()
+    }
+}
+
+#[test]
+fn a_ship_that_drifts_past_a_lanes_first_point_turns_its_nose_against_the_drift() {
+    let at = Vector3::new(0.0, 0.0, 20_000.0);
+    for (drift, turns) in [(0.0, false), (20.0, true)] {
+        let mut bench = Bench::new(rows_with(&[(RAIDER, 1, at)], 500.0, 0.0));
+        bench.rows.velocities[1] = Vector3::new(drift, 0.0, -20.0);
+        let mut brain = raider_brain(&[KIND_FOLLOW_PATH, KIND_IDLE]);
+        brain.ctx.route = Some(lane(&[[0.0, 0.0, 19_900.0]], &[0.0], &[Vector3::ZERO], &[Vector3::ZERO]));
+        let out = bench.think(&mut brain, 1.0, 0, NEVER, 12);
+        assert_eq!(out.flight.rot.y < -0.05, turns, "to the left of a point dead ahead, at a drift of {drift}: {:?}", out.flight.rot);
+        assert!(brain.desired_velocity.z < -39.0, "still flown at: {:?}", brain.desired_velocity);
     }
 }
 

@@ -2,7 +2,8 @@ class_name PauseMenu
 extends CanvasLayer
 ## The pause menu (architecture §18, D57, Q15): Start (the `pause` action) in flight opens a `MenuFrame` over the game with
 ## Resume, Restart, Settings (with Controls inside), Quit to menu and Quit to desktop (after a yes/no); in free flight also
-## Change ship (M10-T98). The world pauses while it is open; the menu itself keeps running.
+## Change ship (M10-T98) and the three encounter switches of the Free flight page: they say whether more encounters come, and
+## nothing in play leaves. The world pauses while it is open; the menu itself keeps running.
 ##
 ## `Main` hands it the pause action's edge (`on_pause_action`): it opens the menu, goes back one page, or at the root resumes.
 ## Esc is that same action, so the pages ignore the key themselves and one press never counts twice.
@@ -36,6 +37,8 @@ var skip_taken: Callable = Callable()
 ## why not. Unset: no such entry.
 var ship_source: Callable = Callable()
 var ship_taken: Callable = Callable()
+## Told when an encounter switch was turned on, in case encounters never ran in this flight. Unset: nothing more happens.
+var encounters_wanted: Callable = Callable()
 ## Called when Quit to desktop is confirmed. Unset: quits the game.
 var quit_game: Callable = Callable()
 
@@ -107,14 +110,18 @@ func on_pause_action() -> void:
 
 
 ## The list's entries: the fixed ones, with the mission's skip after Resume while it is offered and Change ship after Restart
-## in free flight.
+## and the encounter switches in free flight.
 func entries() -> Array[Dictionary]:
 	var out: Array[Dictionary] = ENTRIES.duplicate()
 	var label: String = String(skip_source.call()) if skip_source.is_valid() else ""
 	if not label.is_empty():
 		out.insert(1, {"id": &"skip", "text": label})
 	if not _flying().is_empty():
-		out.insert(_index_of(out, &"restart") + 1, {"id": &"change_ship", "text": "Change ship"})
+		var at: int = _index_of(out, &"restart") + 1
+		out.insert(at, {"id": &"change_ship", "text": "Change ship"})
+		for entry: Dictionary in FreeFlightSelect.SWITCHES:
+			at += 1
+			out.insert(at, {"id": entry["key"], "text": FreeFlightSelect.switch_text(entry["key"])})
 	return out
 
 
@@ -170,6 +177,20 @@ func _on_chosen(id: StringName) -> void:
 			confirm.setup_confirm("Quit to desktop?")
 			confirm.confirmed.connect(_quit_to_desktop)
 			_push(confirm)
+		_:
+			if not FreeFlightSelect.switch_text(id).is_empty():
+				_flip_encounters(id)
+
+
+# One of the encounter switches: the setting, its row, and the run's request, which the right panel reads and a restart repeats.
+func _flip_encounters(key: StringName) -> void:
+	Settings.change(key, not bool(Settings.get_value(key)))
+	(_frame.current_page() as ChoiceListScreen).button_of(key).text = FreeFlightSelect.switch_text(key)
+	if bool(Settings.get_value(key)) and encounters_wanted.is_valid():
+		encounters_wanted.call()
+	if game != null and not game.flow.request.is_empty():
+		game.flow.request["encounters"] = FreeFlightSelect.any_switch_on()
+	_frame.refresh_panel()
 
 
 # A ship chosen on the Change ship page: the swap happens behind the menu, which closes onto the new ship.

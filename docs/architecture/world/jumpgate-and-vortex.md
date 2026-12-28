@@ -116,7 +116,9 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   `depart_*`, picked per jump: gate-wide, the ship small, or (Q159, `depart_low`) riding low behind the ship, its hull 8% of
   the picture's height or more; from the arms' first glow 6.6 s before the mouth until the vortex is open 2 s before it, cut
   in and out on a new angle; when none keeps clear, the mouth keeps its usual timing), then on the way back `arrival_open` takes (one tagged `after` waits 1.5 s for
-  the blue vortex) and `arrival_out` takes from the moment the ship comes out of the ring until control returns. Each take is
+  the blue vortex) and `arrival_out` takes from the moment the ship comes out of the ring until control returns: those that ride with it, then, once it has been out of the
+  mouth 0.6 s, one tagged `slows` that stands still by the place where it comes to its cruise (the actor `slowed`), so the speed is seen to go (`test_coming_out_shots`). Of
+  those `GateShotSun` plays one that shows the hull's sunlit side, the sun out of the picture and nothing before the hull (`test_gate_sunlit_take`). Each take is
   picked at random per jump (seeded, the session's sim time in the seed), never the same twice in a row, never the last jump's
   opening, and only if its camera stays clear of the gate, the station and the planet along the predicted path and can see the ship
   (physics queries once per stage). Every take lasts 1 s or more and under 3 s, or under 5 s when marked `"feature": true` (the
@@ -124,9 +126,9 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   limit when the stage ends late). The beats are data (`data/jump/player_jump.json`, `GateJump`): the ship is swallowed from the mouth
   to the ring in 1.2 s (`VortexTransits` carries it at the speed that takes), the ring's flash shows 0.3 s, a hard cut to 0.75 s of
   black (hyperspace, M22, goes there), a hard cut to the arrival side, where the departure vortex is ended so the arrival opens at
-  once on the pylons' glow, and the ship bursts out of the ring in 1.0 s with the core glowing behind it in its one ring flash, held
+  once on the pylons' glow, and the ship bursts out of the ring at 300 m/s (§19.15; control returns once normal space has slowed it down) with the core glowing behind it in its one ring flash, held
   at its peak until the ship is out (`VortexTransits.flash`'s `hold_s`; never a train of flashes, M10-T159), its running
-  lights on and its mains glowing (`ThrusterVisuals.main_glow_floor`). No fades. During the shots the player's ship carries the
+  lights on and its mains glowing until it leaves the mouth (`ThrusterVisuals.main_glow_floor`). No fades. During the shots the player's ship carries the
   shared `CinematicKeyLight` (`src/camera/cinematic_key_light.gd`, `data/camera/key_light.json`: a key from the sun's side and a rim
   from behind; `attach(ship, to_sun)`, `update(to_sun)`, `detach()`), which other shot sequencers reuse. `stop_shots()` ends every
   take in one call. Console `gate shots <approach>,<mouth>[,<entry>]|arrive:<id>|auto` pins the opening takes for captures (the mouth's pins play after its forming take, Q156); provider `gate.shots`
@@ -150,11 +152,18 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   Fix (2026-11-20): each opening keeps the ships it brings through or takes away (`JumpVortex.spare`/`spares`): every arrival,
   seen or placed unseen, even one lingering in its mouth; fighters docked on the carrier that opened it; ships the gate opened its
   departure for. Its sweeps spare them.
+- **Deadly walls** (`VortexWalls`, one per World; the kernel is `native/src/vortex_walls.rs`). While a vortex stands, its wall destroys whoever flies through it, from inside or
+  outside, the player and computer pilots, at a gate and at a ship's own point (`HitInfo.CAUSE_VORTEX`). Every tick the core takes each ship's way since the last one, in the vortex's
+  frame, against the wall as it is drawn (`VortexShape.wall_m`), so no speed skips it; a wall that opens or folds over a ship does not count, nor a ship put elsewhere. A hull over 40 m
+  is followed at its bow and stern too. The mouth is open. Let off are a ship in its passage, one the jump's autopilot flies, and a computer pilot on its way in through its own vortex
+  (counted). A docked craft is out of play. Missiles and bolts pass. Provider `vortex_walls`; `test_vortex_walls`.
 - **AI keep-out (M8-T17, maintainer 2026-11-20).** From a vortex's announcement until it folds, every AI pilot but its spared ships
   treats a capsule round its axis (mouth to base, the mouth's larger semi-axis plus 300 m) as no-go: inside it leaves at once, coming
   in too fast it stops short, a wish through it is turned round it. Per think in the native brains (`keep_out.rs`, after the
   avoidance filter in `Brain::think`), the volumes in universe positions so a rebase never moves them; `VortexKeepOuts` sends them
-  (`ScsBrains.set_keep_outs`) only when a vortex opens, folds, spares a ship or drifts. Provider `keep_out`.
+  (`ScsBrains.set_keep_outs`) only when a vortex opens, folds, spares a ship or drifts. A ship that has come out keeps out of the funnel alone, up to the mouth's plane
+  and its rim (`volume_behind`, a volume with a flat end). A carrier launches nobody while a funnel carries it. Provider `keep_out`.
+  Captains go round the funnel as round a station ([§22.25](../capital-ships/stations.md)).
 - **The player's wing at a jump (M8-T17, maintainer 2026-11-20; `GateWingJump`).** Whatever their order (Q355) the
   wingmen form up, say so in one line, have that order again after the jump, and are spared by the departure vortex, sent in by the gate once the player is in the funnel, taken away in the black (a
   straggler within 4 km too) and burst out of the arrival beside the player. An order to fight given during the jump
@@ -193,7 +202,8 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   plane plus its swallow, so it is not flown into the forming vortex. A running arrival is not stopped for one, and the
   player's own arrival (coming back through the gate, in the black) is never held. A ship the gate
   flies in, and the player from its jump's start to its end, does not collide with the gate's own arms (a jump asked at speed
-  from the side flew the player into the far arm). A follower that cannot stop short of the mouth when its hold is called off
+  from the side flew the player into the far arm). The computer's pilots and captains steer round the arms all the same
+  ([pilot-kernels.md](../native-core/pilot-kernels.md), "The arms of a jumpgate"). A follower that cannot stop short of the mouth when its hold is called off
   goes through with the player. On respawn the player's wing drops any jump state and flies back to its slots round the player
   (`WingDirector.regroup`: no teleport).
 - **The gate's traffic control lines up departing AI ships (M8-T17; line-up M9.6-T14, Q10; M10-T115, T116).** Every gate
@@ -205,12 +215,13 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   liner; a fleeing carrier with its craft; a native capital withdrawing; the transit console's and the bench's ships. A
   group's opening is held at most `GateJump.FOLLOW_WINDOW_S` (20 s) past its leader's crossing (Q11): a member still out then
   goes through a later opening, or, asked with `on_stay` (a carrier's craft), is told `STAY` and let go. A group's ships
-  asked without a lane get their own (`GateTraffic.group_lane`: the first on the axis, the others 70 m apart on alternating
-  sides), so ships going through together never share a line. A ship asked through
+  asked without a lane get their own (`GateTraffic.group_lane`: the first on the axis, the others on alternating sides, 70 m apart or,
+  for wide hulls, as far as two of them need side by side), so ships going through together never share a line. A ship asked through
   is kept out of the low-attention tier until it is let go, and one the tier parked before it asked is brought back at once,
-  so a departure is never lost to parking (M9.6-T21's choice: tier-exempt rather than keeping the request). A ship that is a `Ship` with an AI pilot (fighters and civilians;
+  so a departure is never lost to parking. A ship that is a `Ship` with an AI pilot (fighters and civilians;
   capitals have their own helm, the player its autopilot) is told to line up once it is in front within `LINE_UP_ZONE_M`
-  (a follower paced to trail the player from anywhere), and from then on wherever it drifts: the control writes a lane
+  (a follower paced to trail the player from anywhere; one that flies across the axis too fast to straighten out,
+  `GateLineUp.straightens_out`, from as far out as it needs to stop), and from then on wherever it drifts: the control writes a lane
   order, `TrafficCenter` hands every order to the native brains, and the pilot flies it in the brains' job one tick behind,
   its own behaviours paused (`native/src/lane_run.rs`, the same maths the player's `GateAutopilot` calls through
   `ScsLaneRun`). `GateLineUp` lines it up onto its lane at a join point 1 200 m ahead of it and no nearer the mouth than 300 m,
@@ -218,7 +229,8 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   along its lane (`GateLineUp.flows_in`), no faster than it could still stop at that last join point
   (`GateLineUp.stop_speed_mps`, its turn counted). At that last join point beside its lane it latches onto the
   run-in at any sideways drift, and the run-in (`GateAutopilot.follow_axis`) brakes the drift: a sideways-speed cap there
-  left fast ships circling the point. The mouth guard, `GateLineUp.brakes_inside_mouth`, keeps a latch only while braking the
+  left fast ships circling the point. A ship that flies into the mouth and can no longer stop short of the plane latches as it is
+  (`goes_through`): the line-up would only turn a heavy hull's nose off the axis. The mouth guard, `GateLineUp.brakes_inside_mouth`, keeps a latch only while braking the
   drift (`GateLineUp.stop_m`: its RCS or retros while it turns, a quarter turn at the hull's turn rate, then its mains)
   leaves the ship inside the mouth's `fit`. The run-in reaches the plane no sooner than the vortex can take it, and creeps in
   and holds short of it (`GateAutopilot.WAIT_SHORT_M`) while the vortex is closing, or shut with the ship near enough to open
@@ -230,14 +242,19 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   to the mouth; everybody else waits clear of it (`GateLine`, asked by `GateTraffic`).
   - *The order.* A group is in line from when it has asked and one of its ships is within 6 km (its stopping distance on top); the
     player from when it asks. So a ship that asked from far off does not hold up those already here. Nobody is put ahead, but for a
-    ship that can no longer stop short of the plane while nobody has the way (`GateDepartureOrder.committed`, Q12).
+    ship that can no longer stop short of the plane, however far out, while nobody has the way (`GateDepartureOrder.committed`, Q12).
   - *The way.* The first in line is cleared (`has_way`) once the ship before is through and no hull is near its path, its turn onto the axis
     included, by the sizes of both hulls. Capitals, the player, civilians, and all who asked count as in the way; a fighter on its own pilot
-    does not. A group on its own helm is also not cleared into a vortex that is still open for the one before: it could not stop if that folds.
+    does not. A ship more than 3 km behind the
+    first of its group takes a turn of its own later. A group on its own helm is also not cleared into a vortex that is still open for the one before: it could not stop if that folds.
   - *Waiting.* Each ship has a place of its own, kept until it is cleared (`place_of`): beside the approach, at least 1.3 km off the axis and
     1.5 km in front of the plane, far enough from every other place, hull, and way in for both hulls' reach, and where possible reached
-    without meeting anybody. AI pilots fly there on their lane order (`lane_run::hold`, no faster than they can stop, their turn counted),
+    without meeting anybody (a small ship rather takes one of the 12 nearest and dodges). AI pilots fly there on their lane order (`lane_run::hold`: they stop there on their retros, or turn about for their mains as early as the hull's own
+    turn needs, whichever stops them, `stopping.rs`),
     capitals, liners, and fleeing carriers on their helm by the gate, the player's ship by `GatePlayerLine`.
+  - *Small ships keep off each other.* A ship on a lane order dodges the others as its own pilot would (`lane_run::keep_clear`, the same `avoid` kernel, big hulls left
+    out): on its way to its place, while it lines up, and on its run-in; only one paced to its leader keeps its line.
+    Two arrivals through one opening come out 4 s apart (`ARRIVAL_GAP_S`), all asked in the same instant (a raid) together, and the gate does not open for one while a civilian lies in front of it (`way_out_taken`, 2 minutes at most).
   - *Giving it up.* A ship that misses, or takes longer than 120 s and its distance at 30 m/s, goes to the back of the line, without the
     rest of its group, and round the outside of the arms.
   - *Big ships* keep a lane of their own, clear of the small ships' (`BigLane`, in the gate's frame): warships 2.4 km above the axis, liners 1.5 km below it (or
@@ -247,22 +264,21 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
     stands above or below the row. `on_leaving` tells the asker 25 s before it crosses the plane.
   - *Room round a hull* (`HullRoom`): a big ship that is told what to fly (by the gate, a fleet on its way to its places, one that passes, a liner) looks 60 s ahead over
     the civilians, the player, and other big ships within 7 km. It slows down for one ahead, slides off one alongside, and begins no turn that would sweep its bow or
-    stern through one. Civilians it would meet are told to fly out of its way and wait (`StandAside`, the control `clear way` in `atc`), but for those a gate or the
-    station flies already and those with an enemy near. A gathering fleet's own ships are left out (their ways are planned together), and a warship in a fight
-    flies by its brain and is not held by this.
+    stern through one. Civilians it would meet are told to get out of its way and wait (`StandAside`, the control `clear way` in `atc`), but for those a gate or the
+    station flies already and those with an enemy near. A wreck makes no room: it slides past one, across the wreck's keel. A gathering
+    fleet's own ships are left out (planned together), and so is a warship in a fight (its brain).
   - *The player* joins the line when the jump starts. The prompt line reads `GATE: HOLD, 2 AHEAD`, `GATE: HOLD, YOU ARE NEXT`, then
     `GATE: CLEARED TO JUMP`; from then on nobody overtakes it, and its way has no time limit (the jump has its own). It can give up while it
     waits; the skip is offered once it is cleared, not past the others. Nobody is cleared until it has come back out.
   - *The vortex stays open for a heavy ship that starts from rest.* One held short of the plane opens the vortex and then needs longer to
-    roll in than the lead allows; the gate keeps it open for that ship up to 40 s (`GateTraffic.OPEN_FOR_S`, `GateFacing.slow_from_rest`). It
-    folded before, and the ship crossed unswallowed.
+    roll in than the lead allows; the gate keeps it open for that ship up to 40 s (`GateTraffic.OPEN_FOR_S`, `GateFacing.slow_from_rest`).
 - **The jump facing (M9.6 Q14, maintainer 2026-12-12).** Every ship crosses the gate's plane with its jump-facing axis
   within 5 degrees of the gate's axis (`GateFacing.JUMP_FACING_DEG`): the nose, or the tail for a hull listed under
   `jump_facing.reverse` in `data/capitals/capitals.json` (the Vorlons go through tail first; `CapitalData.jump_reverse`,
   `GateFacing.jump_axis`). The run-in (`GateAutopilot.follow_axis`, the player's `run_in`, the gate's
   `GateLineUp.run_in_command`, the funnel) holds that axis on the gate's whatever it burns: the mains or retros push along
   the axis and the RCS slides the ship onto it, never faster sideways than the RCS alone can brake before the axis
-  (`GateFacing.lateral_pull`: a Saturn 8 pulled at 60 m/s overshot and drifted out of the mouth); it never flips onto the
+  (`GateFacing.lateral_pull`); it never flips onto the
   velocity error. The line-up flies every thruster (`all_axes`) and, in front of the gate with only a small change left,
   holds the jump axis on the gate's too, so a ship reaches its lane already facing through. A ship coming down the route
   already heading into the mouth latches as it is (`GateLineUp.heads_into_mouth`), and the mouth guard

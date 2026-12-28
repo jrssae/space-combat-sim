@@ -19,6 +19,9 @@ const LOST: String = "LOST"
 const QUIET: float = 0.6
 ## Between an order and its count.
 const GAP: String = "   "
+## What a hold ordered open waits for, by what `CapitalPoses.waits_for` names.
+const HOLD_WAITS: Dictionary[StringName, String] = {CapitalPoses.MOVING: "stop the ship", CapitalPoses.COMBAT: "the ship is in a fight",
+		CapitalPoses.DOCKING: "a craft docks", CapitalPoses.LEAVING: "the ship is leaving"}
 ## An open jump point's last seconds are drawn amber.
 const LAST_S: float = 15.0
 
@@ -36,12 +39,14 @@ static func counts(ship: CapitalShip) -> PackedInt64Array:
 
 
 ## The rows for `counts`, the turrets under `order` with a hostile selected or not (`has_target`), for `mines`
-## (`MineLayers.standing`), for `wings` (`WingPage.states`), for `jump` (`OwnJumpPoint.state`), for `main_gun` (`MainGun.state`) and for `collapser` (`CollapserAim.look`, or `JumpCollapser.recharge_state` in another weapon mode); `locked` false: the hostile is a
+## (`MineLayers.standing`), for `wings` (`WingPage.states`), for `jump` (`OwnJumpPoint.state`), for `main_gun` (`MainGun.state`) and for `collapser` (`CollapserAim.look`, or `JumpCollapser.recharge_state` in another weapon mode),
+## for `fade` (`OwnFade.state`), for `hold` (`CapitalPoses.hold_state`) and for `driver` (its mass driver, null without); `locked` false: the hostile is a
 ## stealthy ship this one has no lock on. `one_weapon` names the turrets when they are one gun (`TurretOrders.one_weapon`): it is
 ## engaged or not, and its bar is the share of its muzzles that work.
 static func rows(counted: PackedInt64Array, order: TurretOrders.Order, has_target: bool, mines: PackedInt64Array = MineLayers.NONE_LAID,
 		wings: Array[Dictionary] = [], jump: Dictionary = {}, locked: bool = true,
-		main_gun: Dictionary = {}, collapser: Dictionary = {}, one_weapon: String = "") -> Array[Dictionary]:
+		main_gun: Dictionary = {}, collapser: Dictionary = {}, one_weapon: String = "",
+		fade: Dictionary = {}, hold: Dictionary = {}, driver: MassDriver = null) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if counted[Count.TURRETS] > 0:
 		var warns: bool = order == TurretOrders.Order.CEASE_FIRE or (order == TurretOrders.Order.MY_TARGET and not (has_target and locked))
@@ -55,10 +60,16 @@ static func rows(counted: PackedInt64Array, order: TurretOrders.Order, has_targe
 		out.append(_mines_row(mines))
 	if float(jump.get("open_s", -1.0)) >= 0.0 or float(jump.get("drive_s", 0.0)) > 0.0 or bool(jump.get("called", false)):
 		out.append(jump_row(jump))
+	if int(fade.get("stage", OwnFade.Stage.HERE)) != OwnFade.Stage.HERE:
+		out.append(fade_row(fade))
+	if not hold.is_empty() and (bool(hold["ordered"]) or float(hold["open"]) > 0.0):
+		out.append(hold_row(hold))
 	if not main_gun.is_empty():
 		out.append(main_gun_row(main_gun))
 	if not collapser.is_empty():
 		out.append(collapser_row(collapser))
+	if driver != null:
+		out.append(driver_row(driver, SimClock.now()))
 	return out
 
 
@@ -112,13 +123,15 @@ static func _wing_row(state: Dictionary) -> Dictionary:
 
 static func _wing_state(state: Dictionary) -> String:
 	if not WingPage.is_out(state):
-		return "ABOARD"
+		return "JOINED" if bool(state.get("joined", false)) else "ABOARD"
 	var order: CarrierWing.Order = WingPage.order_of(state)
 	var target: String = str(state["target"]).to_upper()
 	if order == CarrierWing.Order.ATTACK and target.is_empty():
 		return "ATTACK" + GAP + "NONE: DEFENDS SHIP"
 	if order == CarrierWing.Order.ATTACK and _waits(state):
 		return "WAITS FOR %s" % target
+	if bool(state.get("blocked", false)):
+		return "HOLDING, LANE BLOCKED"
 	if int(state["launching"]) > 0:
 		return "LAUNCHING %d OF %d" % [state["out"], int(state["out"]) + int(state["launching"])]
 	match order:
@@ -151,13 +164,14 @@ static func _mines_row(mines: PackedInt64Array) -> Dictionary:
 			"state": "SAFE" if made_safe == laid else ", ".join(parts), "state_color": color, "down": false}
 
 
-## The jump point: called and who has formed up, how long it stays open and who has formed up, or the drive's recharge. Amber: the ship is about to leave its hold
+## The jump point: called and who has formed up, how long it stays open and who has formed up, or the drive's recharge. Its bar is the
+## drive's charge, which falls while a point is open. Amber: the ship is about to leave its hold
 ## range, or its time is nearly up.
 static func jump_row(jump: Dictionary) -> Dictionary:
 	var open_s: float = jump["open_s"]
 	var called: bool = jump.get("called", false)
 	if open_s < 0.0 and not called:
-		return {"label": "JUMP POINT", "share": jump["drive"], "bar": HudLayout.LINE_COLOR, "state": "DRIVE %.0f S" % ceilf(jump["drive_s"]),
+		return {"label": "JUMP POINT", "share": jump["drive"], "bar": HudLayout.LINE_COLOR, "state": "POINT STILL OPEN" if bool(jump.get("holding", false)) else "DRIVE %.0f S" % ceilf(jump["drive_s"]),
 				"state_color": Color(HudLayout.LINE_COLOR, QUIET), "down": false}
 	var crew: Vector2i = jump["crew"]
 	var state: String = "CALLED" if called else "OPEN %.0f S" % ceilf(open_s)
@@ -169,7 +183,29 @@ static func jump_row(jump: Dictionary) -> Dictionary:
 		state += GAP + ("%d COMING HOME" % crew.y if bool(jump["docking"]) else "%d OF %d FORMED" % [crew.x, crew.y])
 	var warns: bool = not bool(jump["going"]) and (bool(jump["near_edge"]) or open_s <= LAST_S and not called)
 	var color: Color = HudLayout.AMBER if warns else HudLayout.LINE_COLOR
-	return {"label": "JUMP POINT", "share": 1.0 if called else open_s / float(jump["hold_s"]), "bar": color, "state": state, "state_color": color, "down": false}
+	return {"label": "JUMP POINT", "share": 1.0 if called else float(jump["drive"]), "bar": color, "state": state, "state_color": color, "down": false}
+
+
+## The fade: called and who has formed up, or what the ship is at.
+static func fade_row(fade: Dictionary) -> Dictionary:
+	var stage: OwnFade.Stage = fade["stage"]
+	var crew: Vector2i = fade["crew"]
+	var state: String = OwnFade.STAGE_NAMES[stage].to_upper()
+	if crew.y > 0:
+		state += GAP + "%d OF %d FORMED" % [crew.x, crew.y]
+	return {"label": "FADE OUT", "share": fade["phase"], "bar": HudLayout.LINE_COLOR, "state": state, "state_color": HudLayout.LINE_COLOR, "down": false}
+
+
+## The hold: how far open it is; amber while the ship cannot fly for it, or while it waits to open.
+static func hold_row(hold: Dictionary) -> Dictionary:
+	var share: float = hold["open"]
+	var waits: String = HOLD_WAITS.get(hold["waits"], "")
+	var state: String = "%s %.0f%%" % ["OPENING" if bool(hold["opens"]) else "CLOSING", 100.0 * share]
+	if share >= 1.0 and bool(hold["opens"]):
+		state = "OPEN" + GAP + "CANNOT FLY"
+	elif share <= 0.0 and not waits.is_empty():
+		state = "WAITS" + GAP + waits.to_upper()
+	return {"label": "HOLD", "share": share, "bar": HudLayout.LINE_COLOR, "state": state, "state_color": HudLayout.AMBER, "down": false}
 
 
 ## The gun that takes all power: how ready it is; red while the ship has none after its shot.
@@ -234,3 +270,19 @@ static func _row(label: String, working: int, all: int, state: String, warns: bo
 	var down: bool = working == 0
 	return {"label": label, "share": share, "bar": HudLayout.hull_color(share), "state": DOWN if down else state,
 			"state_color": HudLayout.RED if down else HudLayout.AMBER if warns else HudLayout.LINE_COLOR, "down": down}
+
+
+## The mass driver: what it is ready to fire at and how far off that is, or why it does not fire (amber; red once it is shot off).
+static func driver_row(driver: MassDriver, now: float) -> Dictionary:
+	var text: String = driver.wait_text(now).to_upper()
+	var color: Color = HudLayout.AMBER
+	match driver.waits:
+		MassDriver.Wait.NONE:
+			text = "READY" + GAP + "%s %.0f KM" % [driver.ahead_name.to_upper(), driver.ahead_m / 1000.0]
+			color = HudLayout.LINE_COLOR
+		MassDriver.Wait.LOADS, MassDriver.Wait.RECOVERS:
+			color = Color(HudLayout.LINE_COLOR, QUIET)
+		MassDriver.Wait.SHOT_OFF, MassDriver.Wait.NO_POWER:
+			color = HudLayout.RED
+	var off: bool = driver.waits == MassDriver.Wait.SHOT_OFF
+	return {"label": "MASS DRIVER", "share": driver.readiness(now), "bar": color, "state": text, "state_color": color, "down": off}

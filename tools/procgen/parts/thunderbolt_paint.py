@@ -9,7 +9,7 @@ from typing import Any
 import numpy as np
 
 from ..core import livery as lv
-from ..core.color import capture_albedo, linear_to_srgb
+from ..core.color import linear_to_srgb
 from ..core.plating import value_noise
 from ..core.portable_math import hypot
 from ..core.textures import Marking
@@ -141,25 +141,19 @@ def stripe_color(first: lv.Vec3, second: lv.Vec3) -> lv.Vec3:
     return second if min(first) > PALE_LEVEL and max(first) - min(first) < PALE_SPREAD else first
 
 
-def _paint_of(shown: lv.Vec3) -> lv.Vec3:
-    """The paint (sRGB 0 to 255) that shows a color in the game's light."""
-    r, g, b = (int(round(c)) for c in shown)
-    return tuple(float(c) * 255.0 for c in linear_to_srgb(np.asarray(capture_albedo(r << 16 | g << 8 | b, 1.0))))
-
-
 def livery_scheme(offset: np.ndarray) -> lv.Scheme:
-    """The Thunderbolt's wings: each recolors the ship's own stripes in the color it is known by from its Starfuries, and none of their
-    patterns is used. The number stands on the back and small on the upper port wing, dark on the white. No wing, and the
-    player until one is chosen, is the show's red."""
+    """The Thunderbolt's wings: each recolors the ship's own stripes in the very color its Starfuries wear, and none of their patterns
+    is used. The number stands on the back and small on the upper port wing, dark on the white. In no wing the
+    stripes take the hull's own white and there is no number; the player flies the usual wing until one is chosen."""
     _, y, z = np.asarray(offset, dtype=float)
     dark = tuple(float(c) * 255.0 for c in linear_to_srgb(np.array(STENCIL)))
     numbers = ("dorsal", "wing")
 
     def livery(name: str, first: lv.Vec3, second: lv.Vec3) -> lv.Livery:
-        color = _paint_of(stripe_color(first, second))
+        color = stripe_color(first, second)
         return lv.Livery(name, color, color, STRIPE_PATTERN, dark, numbers)
 
-    red = tuple(float(c) * 255.0 for c in linear_to_srgb(np.array(STYLE.material("stripe").albedo)))
+    white = tuple(float(c) * 255.0 for c in linear_to_srgb(np.array(STYLE.material("hull").albedo)))
     top, back, fore = lv._zones("fuselage", "fittings", "strut_upper"), (1.0, 0.0, 0.0), (0.0, 0.0, -1.0)
     wing = lv._zones("strut_upper")
     fields = {"dorsal": lv.NumberField(top, (0.0, 1.5, 8.62 - z), back, fore, lv.UP, 0.62, 1.15),
@@ -169,7 +163,7 @@ def livery_scheme(offset: np.ndarray) -> lv.Scheme:
     return lv.Scheme(
         lv.ZONES, {lv.PLAIN_PATTERN: (), STRIPE_PATTERN: ()}, fields, markers,
         {name: livery(name, wing.primary, wing.secondary) for name, wing in lv.LIVERIES.items()},
-        lv.Livery("plain", red, red, lv.PLAIN_PATTERN, dark, numbers),
-        tuple((color, color, dark) for color in (_paint_of(stripe_color(first, second)) for first, second, _ in lv.FALLBACK_PALETTES)),
-        (STRIPE_PATTERN,), numbers, {"player": {"wing": "", "number": 1}},
+        lv.Livery("plain", white, white, STRIPE_PATTERN, dark, ()),
+        tuple((color, color, dark) for color in (stripe_color(first, second) for first, second, _ in lv.FALLBACK_PALETTES)),
+        (STRIPE_PATTERN,), numbers, {"player": {"wing": "alpha", "number": 1}},
     )  # fmt: skip

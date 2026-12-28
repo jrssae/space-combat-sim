@@ -1,7 +1,7 @@
 // The blast model's landing maths (M10-T76, Q70, D12.6): the falloff, the damage and the push a blast gives a hull, the nearest
 // point of a fighter's hit volumes, and which hulls a blast lands on once each. `BlastResolver` did this in GDScript a hull at a
 // time; the batch (`blast_batch.rs`) now lands every blast and its chain on the damage store, and this is its engine-free part.
-// Every step repeats GDScript's order of operations (`BlastSpec`, `HitShape.nearest_point`, `BlastResolver.nearest_on`), so the
+// Every step repeats GDScript's order of operations (`BlastSpec`, `HitShape.nearest_point`), so the
 // numbers are the bits GDScript gave.
 // A blast's numbers are tested as GDScript tests them, `not (x > 0.0)`, so NaN is nothing.
 #![allow(clippy::neg_cmp_op_on_partial_ord)]
@@ -9,21 +9,27 @@ use godot::builtin::{Basis, Vector3};
 
 use crate::v3::{add, affine_inverse_xform, clamp_cw, clampf, distance, length, maxf, minf, neg, scale, sub, xform};
 
-/// One blast: damage at the centre, radius, push impulse per square metre at the centre, and the push's cap (m/s).
+/// One blast: damage at the centre, how far it reaches, push impulse per square metre at the centre, the push's cap (m/s), and how
+/// far out it has its full strength (the skin of the hull that blew; 0: only at the centre).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Spec {
     pub d0: f64,
     pub radius: f64,
     pub impulse: f64,
     pub cap: f64,
+    pub core: f64,
 }
 
-/// The curve `(1 - (d/R)^2)^2`: 1 at the centre (or inside a hull), 0 at the radius and beyond.
-pub fn falloff(distance: f64, radius: f64) -> f64 {
+/// The curve `(1 - x^2)^2`, `x` the share of the way from `core` to `radius`: 1 as far as the core (or inside a hull), 0 at the
+/// radius and beyond.
+pub fn falloff(distance: f64, radius: f64, core: f64) -> f64 {
     if !(radius > 0.0) || !(distance < radius) {
         return 0.0;
     }
-    let x = maxf(distance, 0.0) / radius;
+    if distance <= core {
+        return 1.0;
+    }
+    let x = maxf(distance - core, 0.0) / (radius - core);
     let k = 1.0 - x * x;
     k * k
 }
@@ -31,7 +37,7 @@ pub fn falloff(distance: f64, radius: f64) -> f64 {
 impl Spec {
     /// Hull points a hull whose nearest hit volume is `distance` away takes.
     pub fn damage_at(&self, distance: f64) -> f64 {
-        self.d0 * falloff(distance, self.radius)
+        self.d0 * falloff(distance, self.radius, self.core)
     }
 
     /// The speed a hull of `mass` with a mean box face of `area` gains `distance` away, capped.
@@ -39,7 +45,7 @@ impl Spec {
         if !(mass > 0.0) {
             return 0.0;
         }
-        minf(self.impulse * falloff(distance, self.radius) * maxf(area, 0.0) / mass, self.cap)
+        minf(self.impulse * falloff(distance, self.radius, self.core) * maxf(area, 0.0) / mass, self.cap)
     }
 }
 

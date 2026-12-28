@@ -355,25 +355,48 @@ func test_the_context_lists_match_the_gdscript_refresh_on_seeded_contacts() -> v
 		p.position = own_pos
 		p.self_id = 0 if rng.randf() < 0.2 else 77
 		p.contacts = table.contacts
-		var ctx := AiContext.new()
-		ctx.leader_id = 0
+		var leader_id: int = 0
 		if not table.contacts.is_empty() and rng.randf() < 0.7:
-			ctx.leader_id = table.contacts[rng.randi_range(0, table.contacts.size() - 1)].id
-		ctx.refresh(p)
-		var lists: Array = kernels.context_lists(table.contact_rows, table.relations, own_pos, p.self_id, ctx.leader_id)
+			leader_id = table.contacts[rng.randi_range(0, table.contacts.size() - 1)].id
+		var lists: Array = kernels.context_lists(table.contact_rows, table.relations, own_pos, p.self_id, leader_id)
+		var split := ContextSplit.new(p, leader_id)
 		var hostiles: Array[Contact] = []
 		for i: int in lists[0] as PackedInt32Array:
 			hostiles.append(table.contacts[i])
 		var leader: Contact = table.contacts[lists[4]] if int(lists[4]) >= 0 else null
-		var same: bool = hostiles == ctx.hostiles and var_to_bytes(lists[1]) == var_to_bytes(ctx.hostile_offsets) \
-				and var_to_bytes(lists[2]) == var_to_bytes(ctx.hostile_ranges) and lists[3] == ctx.friendly_ids \
-				and leader == ctx.leader
+		var same: bool = hostiles == split.hostiles and var_to_bytes(lists[1]) == var_to_bytes(split.hostile_offsets) \
+				and var_to_bytes(lists[2]) == var_to_bytes(split.hostile_ranges) and lists[3] == split.friendly_ids \
+				and leader == split.leader
 		if not same:
-			differences.append("case %d: native %s, GDScript %s %s %s %s %s" % [case, lists, ctx.hostiles, ctx.hostile_offsets,
-					ctx.hostile_ranges, ctx.friendly_ids, ctx.leader])
-		led += 1 if ctx.leader != null else 0
+			differences.append("case %d: native %s, GDScript %s %s %s %s %s" % [case, lists, split.hostiles, split.hostile_offsets,
+					split.hostile_ranges, split.friendly_ids, split.leader])
+		led += 1 if split.leader != null else 0
 	assert_eq(differences.size(), 0, "the native lists are the GDScript lists: %s" % differences.slice(0, 3))
 	assert_gt(led, CASES / 10, "a leader is in sight in many cases (%d)" % led)
+
+
+## The split of a pilot's contacts the kernel's lists are held to: the hostile ships with their offsets and ranges, the
+## friendly ids (its own first) and its leader when in sight.
+class ContextSplit:
+	var hostiles: Array[Contact] = []
+	var hostile_offsets := PackedVector3Array()
+	var hostile_ranges := PackedFloat64Array()
+	var friendly_ids := PackedInt64Array()
+	var leader: Contact = null
+
+	func _init(p: Perception, leader_id: int) -> void:
+		if p.self_id != 0:
+			friendly_ids.append(p.self_id)
+		for c: Contact in p.contacts:
+			if c.relation == Factions.Relation.HOSTILE and c.is_ship:
+				hostiles.append(c)
+				var offset: Vector3 = c.position - p.position
+				hostile_offsets.append(offset)
+				hostile_ranges.append(offset.length())
+			elif c.relation == Factions.Relation.FRIENDLY:
+				friendly_ids.append(c.id)
+				if c.id == leader_id:
+					leader = c
 
 
 # --- bad input ---------------------------------------------------------------------------------------------------------

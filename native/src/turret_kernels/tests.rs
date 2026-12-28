@@ -1,6 +1,7 @@
 // The turret kernels' unit tests (M5-T21), beside the kernels and outside their engine-free guard (test builds only).
 use super::*;
 use super::own_hull::{VOLUME_LEN, segment_hits};
+use crate::relations::NEUTRAL;
 
 const DT: f64 = 1.0 / 60.0;
 
@@ -17,6 +18,7 @@ fn gun() -> Gun {
         elevation_rad_s: 45_f64.to_radians(),
         color: [1.0; 4],
         look: 0,
+        toughness: 1,
     }
 }
 
@@ -46,12 +48,13 @@ fn row_finder(rows: &Rows) -> impl Fn(i64) -> i64 + '_ {
 }
 
 // Factions: 0 the turret's people, 1 raiders (hostile), 2 a neutral people.
-fn table() -> Vec<u8> {
-    vec![
-        REL_FRIENDLY, REL_HOSTILE, REL_NEUTRAL, //
-        REL_HOSTILE, REL_FRIENDLY, REL_HOSTILE, //
-        REL_NEUTRAL, REL_HOSTILE, REL_FRIENDLY,
-    ]
+fn table() -> Relations {
+    let table = [
+        FRIENDLY, HOSTILE, NEUTRAL, //
+        HOSTILE, FRIENDLY, HOSTILE, //
+        NEUTRAL, HOSTILE, FRIENDLY,
+    ];
+    Relations::new(3, &table).expect("three factions")
 }
 
 fn mount(body: i64) -> PickMount {
@@ -83,13 +86,13 @@ fn a_turret_picks_only_attackers_of_its_ship() {
     let mut memory = Memory::default();
     let find = row_finder(&rows);
     let t = table();
-    assert_eq!(pick(&rows, &find, &mount(1), &memory, &t, 3, 0.0, &[]), 0, "a raider flying past is left alone");
+    assert_eq!(pick(&rows, &find, &mount(1), &memory, &t, 0.0, &[]), 0, "a raider flying past is left alone");
     memory.note(1, 2, 0.0, true);
-    assert_eq!(pick(&rows, &find, &mount(1), &memory, &t, 3, 1.0, &[]), 2, "the one that shot is picked, not the nearer one");
+    assert_eq!(pick(&rows, &find, &mount(1), &memory, &t, 1.0, &[]), 2, "the one that shot is picked, not the nearer one");
     memory.note(1, 3, 2.0, true);
-    assert_eq!(pick(&rows, &find, &mount(1), &memory, &t, 3, 3.0, &[]), 3, "the nearest of two attackers");
-    assert_eq!(pick(&rows, &find, &mount(1), &memory, &t, 3, 31.0, &[]), 3, "raider 2 forgotten after 30 s, 3 still remembered");
-    assert_eq!(pick(&rows, &find, &mount(1), &memory, &t, 3, 32.5, &[]), 0, "both forgotten");
+    assert_eq!(pick(&rows, &find, &mount(1), &memory, &t, 3.0, &[]), 3, "the nearest of two attackers");
+    assert_eq!(pick(&rows, &find, &mount(1), &memory, &t, 31.0, &[]), 3, "raider 2 forgotten after 30 s, 3 still remembered");
+    assert_eq!(pick(&rows, &find, &mount(1), &memory, &t, 32.5, &[]), 0, "both forgotten");
 }
 
 #[test]
@@ -105,16 +108,16 @@ fn a_turret_defends_a_civilian_or_ally_within_two_km_only() {
     let t = table();
     let mut memory = Memory::default();
     memory.note(4, 2, 0.0, false);
-    assert_eq!(pick(&rows, &find, &mount(1), &memory, &t, 3, 0.0, &[]), 2, "an ally 1.5 km away is defended");
+    assert_eq!(pick(&rows, &find, &mount(1), &memory, &t, 0.0, &[]), 2, "an ally 1.5 km away is defended");
     memory.clear();
     memory.note(5, 2, 0.0, true);
-    assert_eq!(pick(&rows, &find, &mount(1), &memory, &t, 3, 0.0, &[]), 2, "a neutral civilian 1.5 km away is defended");
+    assert_eq!(pick(&rows, &find, &mount(1), &memory, &t, 0.0, &[]), 2, "a neutral civilian 1.5 km away is defended");
     memory.clear();
     memory.note(5, 2, 0.0, false);
-    assert_eq!(pick(&rows, &find, &mount(1), &memory, &t, 3, 0.0, &[]), 0, "a neutral warship is not");
+    assert_eq!(pick(&rows, &find, &mount(1), &memory, &t, 0.0, &[]), 0, "a neutral warship is not");
     memory.clear();
     memory.note(6, 2, 0.0, true);
-    assert_eq!(pick(&rows, &find, &mount(1), &memory, &t, 3, 0.0, &[]), 0, "an ally 2.6 km away is too far");
+    assert_eq!(pick(&rows, &find, &mount(1), &memory, &t, 0.0, &[]), 0, "an ally 2.6 km away is too far");
 }
 
 #[test]
@@ -132,7 +135,7 @@ fn a_friendly_attacker_out_of_reach_or_dead_is_not_picked() {
     memory.note(1, 3, 0.0, true);
     rows.flags[3] = FLAG_RIGID;
     let find = row_finder(&rows);
-    assert_eq!(pick(&rows, &find, &mount(1), &memory, &t, 3, 0.0, &[]), 0, "friendly fire, out of reach and destroyed: none");
+    assert_eq!(pick(&rows, &find, &mount(1), &memory, &t, 0.0, &[]), 0, "friendly fire, out of reach and destroyed: none");
 }
 
 #[test]
@@ -146,9 +149,9 @@ fn an_attacker_without_a_lock_is_not_picked() {
     let t = table();
     let mut m = mount(1);
     m.reach_m = 2000.0;
-    assert_eq!(pick(&rows, &row_finder(&rows), &m, &memory, &t, 3, 0.0, &[]), 0, "1.4 km off");
+    assert_eq!(pick(&rows, &row_finder(&rows), &m, &memory, &t, 0.0, &[]), 0, "1.4 km off");
     rows.positions[1] = Vector3::new(0.0, 1100.0, 0.0);
-    assert_eq!(pick(&rows, &row_finder(&rows), &m, &memory, &t, 3, 0.0, &[]), 2);
+    assert_eq!(pick(&rows, &row_finder(&rows), &m, &memory, &t, 0.0, &[]), 2);
 }
 
 #[test]
@@ -162,10 +165,10 @@ fn a_target_inside_the_arc_comes_before_a_nearer_one_below_it() {
     let mut memory = Memory::default();
     memory.note(1, 2, 0.0, true);
     memory.note(1, 3, 0.0, true);
-    assert_eq!(pick(&rows, &find, &mount(1), &memory, &table(), 3, 0.0, &[]), 3);
+    assert_eq!(pick(&rows, &find, &mount(1), &memory, &table(), 0.0, &[]), 3);
     memory.clear();
     memory.note(1, 2, 0.0, true);
-    assert_eq!(pick(&rows, &find, &mount(1), &memory, &table(), 3, 0.0, &[]), 2, "below the arc, but the only one");
+    assert_eq!(pick(&rows, &find, &mount(1), &memory, &table(), 0.0, &[]), 2, "below the arc, but the only one");
 }
 
 #[test]
@@ -309,7 +312,7 @@ fn the_mounts_reuse_a_freed_slot_and_change_its_stamp() {
     assert_eq!(m.add(3, 9, 12, 0, Vector3::ZERO, Vector3::new(0.0, 1.0, 0.0), 200.0, 3.0, gun()), 0);
     let mut job = PickJob::default();
     m.live[1] = false;
-    job.take_from(&m, &Memory::default(), &table(), 3, &Hulls::default(), &Latch::default(), &[]);
+    job.take_from(&m, &Memory::default(), &Arc::new(table()), &Hulls::default(), &Latch::default(), &[]);
     assert_eq!(job.mounts.len(), 1, "only live mounts are picked for");
     assert_eq!((job.mounts[0].slot, job.mounts[0].stamp), (0, 9));
 }
@@ -323,7 +326,7 @@ fn the_pick_over_a_job_answers_every_live_mount_with_its_stamp() {
     let mut memory = Memory::default();
     memory.note(1, 2, 0.0, true);
     let mut job = PickJob::default();
-    job.take_from(&m, &memory, &table(), 3, &Hulls::default(), &Latch::default(), &[]);
+    job.take_from(&m, &memory, &Arc::new(table()), &Hulls::default(), &Latch::default(), &[]);
     pick_all(&rows, row_finder(&rows), 0.0, &mut job, &Grid::default());
     assert_eq!(
         job.picks,
@@ -393,10 +396,10 @@ fn a_turret_skips_an_attacker_its_own_hull_hides() {
     let t = table();
     let mut low = mount(1);
     low.min_elevation = -FRAC_PI_2; // a full sphere: only the hull hides the raider below
-    assert_eq!(pick(&rows, &find, &low, &memory, &t, 3, 1.0, &[]), 2, "with no hull the nearer one");
-    assert_eq!(pick(&rows, &find, &low, &memory, &t, 3, 1.0, &hull), 3, "the hull hides the one below");
+    assert_eq!(pick(&rows, &find, &low, &memory, &t, 1.0, &[]), 2, "with no hull the nearer one");
+    assert_eq!(pick(&rows, &find, &low, &memory, &t, 1.0, &hull), 3, "the hull hides the one below");
     memory.forget(3);
-    assert_eq!(pick(&rows, &find, &low, &memory, &t, 3, 1.0, &hull), 0, "and with nothing else, no target at all");
+    assert_eq!(pick(&rows, &find, &low, &memory, &t, 1.0, &hull), 0, "and with nothing else, no target at all");
 }
 
 #[test]
@@ -418,6 +421,11 @@ fn the_hull_table_unpacks_and_versions() {
     assert_eq!(v[0].half, [1.0, 2.0, 3.0]);
     assert!((v[1].reach - 7.0).abs() < 1e-9);
     assert!(h.of(8).is_empty());
+    h.remove(8);
+    assert_eq!(h.version, 1, "a body it does not hold changes nothing");
+    h.remove(7);
+    assert!(h.of(7).is_empty() && h.by_body.is_empty(), "gone with its last turret");
+    assert_eq!(h.version, 2, "and the job takes the table again");
 }
 
 #[test]
@@ -433,24 +441,24 @@ fn a_friend_that_fired_on_a_civilian_it_had_selected_is_answered_by_that_civilia
     let mut memory = Memory::default();
     // A friend's hit, as with friendly fire on: never answered.
     memory.note(1, 7, 0.0, true);
-    assert_eq!(pick(&rows, &find, &mount(1), &memory, &t, 3, 0.0, &[]), 0, "a friend is not a target");
+    assert_eq!(pick(&rows, &find, &mount(1), &memory, &t, 0.0, &[]), 0, "a friend is not a target");
     assert!(!memory.is_provoked(1, 7, 0.0));
     assert_eq!(memory.provoked_count(), 0);
     // It fired close with the civilian selected: the civilian's own turret answers.
     memory.note_provoked(1, 7, 1.0);
-    assert_eq!(pick(&rows, &find, &mount(1), &memory, &t, 3, 1.0, &[]), 7, "the provoked civilian's turret picks it");
+    assert_eq!(pick(&rows, &find, &mount(1), &memory, &t, 1.0, &[]), 7, "the provoked civilian's turret picks it");
     assert!(memory.is_provoked(1, 7, 1.0), "and its bolts may land on it");
     assert!(!memory.is_provoked(7, 1, 1.0), "not the other way round");
     assert!(!memory.is_provoked(8, 7, 1.0), "nor from anyone else");
     assert_eq!(memory.provoked_count(), 1);
     // A neighbour's turret does not join in against a friend.
-    assert_eq!(pick(&rows, &find, &mount(8), &memory, &t, 3, 1.0, &[]), 0, "the civilian beside it stays silent");
+    assert_eq!(pick(&rows, &find, &mount(8), &memory, &t, 1.0, &[]), 0, "the civilian beside it stays silent");
     // A later ordinary hit keeps the provocation; the memory's time ends it.
     memory.note(1, 7, 2.0, true);
     assert!(memory.is_provoked(1, 7, 2.0));
     memory.prune(2.0 + MEMORY_S + 1.0);
     assert_eq!(memory.provoked_count(), 0, "forgotten with the memory");
-    assert_eq!(pick(&rows, &find, &mount(1), &memory, &t, 3, 40.0, &[]), 0);
+    assert_eq!(pick(&rows, &find, &mount(1), &memory, &t, 40.0, &[]), 0);
 }
 
 #[test]
@@ -519,6 +527,7 @@ fn heavy_gun() -> Gun {
         elevation_rad_s: 12_f64.to_radians(),
         color: [1.0; 4],
         look: 0,
+        toughness: 1,
     }
 }
 

@@ -100,6 +100,7 @@ class FighterFiles:
     extra_files: dict[str, str] = field(default_factory=dict)  # more entries of the manifest's ``files`` (a cockpit's mesh)
     extra_paths: tuple[Path, ...] = ()  # and what the generator wrote for them
     sheen: dict[str, Any] | None = None  # the sheen layer its skin wears, near and far (``core/sheen.py``); the drive's light has none
+    prongs: dict[str, float] | None = None  # where a living hull's prongs are, which its pilot sees from within (``HullSheenMaterial.set_inside``)
     coat: dict[str, float] | None = None  # the share and the roughness of the hulls' clear coat it wears; the game's own when None
     far_mesh: bool = False  # a far mesh of its own (``civilian.add_far_mesh``), for a hull with many triangles
     far_care: FarCare = FarCare()  # and what it asks of it
@@ -157,6 +158,8 @@ def write_fighter(ctx: BuildContext, files: FighterFiles, placed: list[Placed], 
                 if not surface["blend"] and not surface["name"].startswith(DRIVE_SURFACE):
                     surface["sheen"] = files.sheen
                     surface["glint_fade"], surface["matte"] = GLINT_FADE, 0.0 if entry is mesh_entry else FAR_MATTE
+                    if files.prongs is not None and entry is mesh_entry:
+                        surface["prongs"] = files.prongs
     written.append(write_manifest(out_dir, manifest))
     return AssetOutputs(asset_id, out_dir, manifest, tuple(written), ())
 

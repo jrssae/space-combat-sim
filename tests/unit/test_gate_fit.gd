@@ -2,9 +2,10 @@ extends GutTest
 ## Whether a hull goes through a jumpgate (`GateFit`): the pure rule on made-up hulls, and every capital's own room in the gate's
 ## mouth, whose arms and lamps all stand outside it.
 
-const FLYABLE: Array[StringName] = [&"raider_strike_carrier", &"ea_omega", &"ea_nova", &"ea_hyperion", &"ea_warlock", &"ea_asimov", &"ea_mining_transport",
-	&"centauri_vorchan", &"centauri_vorchan_ii", &"centauri_primus", &"brakiri_avioki", &"isa_whitestar", &"narn_gquan", &"drakh_raider",
-	&"drazi_sunhawk", &"drazi_stormfalcon", &"drazi_warbird", &"vorlon_destroyer", &"vree_xill", &"vorlon_heavy_cruiser"]
+const FLYABLE: Array[StringName] = [&"raider_strike_carrier", &"ea_omega", &"ea_nova", &"ea_hyperion", &"ea_warlock", &"ea_asimov", &"ea_mining_transport", &"ea_earthforce_one",
+	&"centauri_vorchan", &"centauri_vorchan_ii", &"centauri_primus", &"centauri_primus_driver", &"brakiri_avioki", &"isa_whitestar", &"narn_gquan", &"drakh_raider",
+	&"drazi_sunhawk", &"drazi_stormfalcon", &"drazi_warbird", &"vorlon_destroyer", &"vree_xill", &"vorlon_heavy_cruiser",
+	&"varn_exile"]
 ## The player flies these too, and no gate takes them: they stand taller than its mouth and leave by their own points.
 const TOO_TALL: Array[StringName] = [&"minbari_sharlin", &"ea_explorer", &"isa_victory"]
 ## And these leave by neither: they fade.
@@ -108,7 +109,7 @@ func test_the_arms_and_lamps_stand_outside_the_rim() -> void:
 			for p: Vector3 in GateFit.corners(child as CollisionShape3D):
 				points.append(p)
 	for lamp: Dictionary in Jumpgate._shared_data["lights"]:
-		points.append(Jumpgate._vec(lamp["position"], Vector3.ZERO))
+		points.append(JsonFile.vec3(lamp["position"], Vector3.ZERO))
 	points.append_array(gate._tips(Jumpgate._shared_data))
 	var axes: Vector2 = gate.fit.semi_axes() - Vector2.ONE * 5.0
 	for p: Vector3 in points:

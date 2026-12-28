@@ -33,6 +33,8 @@ instance uniform float vortex_mouth = 0.0;
 // Opening (Q149): the starburst's rays shot forward along the walls, which form round them. x the rays' level on the walls, y how
 // far the funnel has filled in round them (0 the rays alone, 1 the open funnel), z their turn and w their seed, the starburst's.
 instance uniform vec4 vortex_rays = vec4(0.0, 1.0, 0.0, 0.0);
+// How solid it is drawn, 1 as ever: x its walls, y the band round its mouth. Less while its ship's pilot looks through it (`VortexVeil`).
+instance uniform vec2 vortex_veil = vec2(1.0);
 #include "res://src/props/jump_burst_rays.gdshaderinc"
 // Shot down: how the walls bend, tear into a net and burst. Nothing of it runs in any other opening.
 #include "res://src/props/vortex_wound.gdshaderinc"
@@ -236,15 +238,16 @@ void fragment() {
 		discard;
 	}
 	vec3 shown = (ray_tint * ray_a + c * brightness * body * (1.0 - ray_a)) / total;
+	float veil = mix(vortex_veil.x, vortex_veil.y, smoothstep(0.55, 0.75, r));
 #ifdef OVER_GATE
 	// Over the gate's own hull (stencil): drawn as it looks against empty space, over black, so no arm shows through the walls
 	// and none stands out of them (M8-T17).
 	// Torn open, they show through the gaps.
 	float cover = vortex_wound.x > 0.0 ? mix(1.0, total, smoothstep(0.0, 0.3, wound_age(v_flat))) : 1.0;
 	ALBEDO = shown * total / cover;
-	ALPHA = cover;
+	ALPHA = cover * veil;
 #else
 	ALBEDO = shown;
-	ALPHA = total;
+	ALPHA = total * veil;
 #endif
 }

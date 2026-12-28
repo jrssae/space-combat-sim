@@ -155,7 +155,7 @@ func test_the_project_map_is_a_valid_profile() -> void:
 	assert_eq(profile.descriptors_for(&"toggle_flight_assist"), PackedStringArray(["pad:button:11", "key:R"]))
 	assert_eq(profile.descriptors_for(&"autotrack"), PackedStringArray(["pad:button:2", "key:Tab", "mouse:8"]))
 	assert_eq(profile.descriptors_for(&"weapon_next"), PackedStringArray(["pad:button:12", "key:V", "mouse:9"]))
-	assert_eq(profile.descriptors_for(&"target_prev"), PackedStringArray(), "the wheel covers it: no event")
+	assert_eq(profile.descriptors_for(&"target_prev"), PackedStringArray(), "no default binding")
 	assert_almost_eq(float(profile.deadzones[&"main_right"]), 0.05, 1e-6)
 	assert_almost_eq(float(profile.deadzones[&"yaw_left"]), 0.15, 1e-6, "a stick")
 
@@ -421,7 +421,7 @@ func test_unbind_cannot_remove_the_last_pad_binding() -> void:
 func test_describe_action() -> void:
 	assert_eq(_default.describe_action(&"fire"), "fire: pad:button:0 mouse:1 (deadzone 0.50)")
 	assert_eq(_default.describe_action(&"main_left"), "main_left: pad:axis:4+ key:W (deadzone 0.05)")
-	assert_eq(_default.describe_action(&"target_prev"), "target_prev: (unbound) (deadzone 0.50)", "no event: the wheel steps back")
+	assert_eq(_default.describe_action(&"target_prev"), "target_prev: (unbound) (deadzone 0.50)", "no default binding")
 
 
 func test_same_bindings_ignores_names() -> void:

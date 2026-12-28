@@ -20,7 +20,7 @@ MOUNT_FOR_KIND = {
     "beam_pulsed": "beam", "beam_sustained": "beam",
     "missile": "missile", "torpedo": "missile",
     "interceptor": "interceptor",
-    "mine_energy": "mine", "mine_guided": "mine",
+    "mine_energy": "mine",
     "fighter_gun": "gun",  # a fighter's forward guns, one mount naming its muzzles (M10-T38 on)
 }  # fmt: skip
 

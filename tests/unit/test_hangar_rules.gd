@@ -20,6 +20,14 @@ func test_the_hulls_wings_are_data() -> void:
 	assert_eq(float(CapitalBrainSpec.tuning()[12]), 15000.0, "a carrier counts hostiles within 15 km (D12.10)")
 
 
+func test_a_bay_whose_berths_are_not_in_use_takes_nobody() -> void:
+	var bays: Dictionary = {"bays": [{"name": "bay_dock", "kind": "bay", "exit": [0.0, 0.0, -50.0], "forward": [0.0, 0.0, -1.0], "up": [0.0, 1.0, 0.0],
+			"mouth_m": [30.0, 20.0], "depth_m": 80.0, "craft": "ea_shuttle", "capacity": 1}]}
+	assert_true(bool(HangarRules.options(&"ea_asimov")["takes_craft"]), "every hull's do unless its data says otherwise")
+	assert_eq(BayBerths.of(bays, HangarRules.DEFAULTS).count(), 1)
+	assert_eq(BayBerths.of(bays, HangarRules.options(&"io_transfer_station")).count(), 0)
+
+
 func test_only_the_nova_has_a_prow_to_come_round() -> void:
 	assert_eq(float(HangarRules.options(&"ea_nova")["prow_m"]), 200.0)
 	for hull: StringName in [&"ea_omega", &"ea_hyperion", &"ea_asimov"]:

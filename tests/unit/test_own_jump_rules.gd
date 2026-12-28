@@ -40,7 +40,10 @@ func test_the_takes_keep_the_length_and_the_angle_rules_and_stay_off_the_hull() 
 				before = pose
 
 
-func test_the_funnel_is_not_drawn_for_a_camera_inside_or_right_behind_it() -> void:
-	assert_true(OwnJumpShots.is_veiled(Vector3(0.0, 400.0, 900.0), 620.0))
-	assert_false(OwnJumpShots.is_veiled(Vector3(0.0, 400.0, -10.0), 620.0), "out in front of the mouth")
-	assert_false(OwnJumpShots.is_veiled(Vector3(3000.0, 0.0, 900.0), 620.0), "seen from the side it hides nothing")
+func test_the_funnel_thins_for_a_camera_that_looks_through_it_and_never_goes() -> void:
+	assert_eq(VortexVeil.share(Vector3(0.0, 400.0, 900.0), 620.0), 1.0)
+	assert_eq(VortexVeil.share(Vector3(0.0, 400.0, -100.0), 620.0), 0.0, "out in front of the mouth")
+	assert_eq(VortexVeil.share(Vector3(3000.0, 0.0, 900.0), 620.0), 0.0, "seen from the side it hides nothing")
+	assert_between(VortexVeil.share(Vector3.ZERO, 620.0), 0.4, 0.6, "no jump as the camera comes out")
+	assert_between(JumpPassageRules.BEHIND_ALPHA, 0.15, 0.6, "still plain to see")
+	assert_gt(JumpPassageRules.RIM_ALPHA, JumpPassageRules.BEHIND_ALPHA)

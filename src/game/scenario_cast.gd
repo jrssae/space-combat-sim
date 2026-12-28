@@ -12,10 +12,11 @@ var instructor: Combatant = null
 var instructor_path: BehaviourFollowPath = null
 ## The capital hulls the scenario's `capitals[]` parked, each tagged with its catalogue type in meta `line_up_type`.
 var scenario_capitals: Array[CapitalBody] = []
-## The scenario's `spawns`, `capitals`, `fleets` and `wings` entries, as the loader read them.
+## The scenario's `spawns`, `capitals`, `fleets`, `platforms` and `wings` entries, as the loader read them.
 var spawns: Array[Dictionary] = []
 var capitals: Array[Dictionary] = []
 var fleets: Array[Dictionary] = []
+var platforms: Array[Dictionary] = []
 var wing_entries: Array[Dictionary] = []
 
 var _services: GameServices
@@ -32,6 +33,12 @@ func _init(services: GameServices) -> void:
 func spawn_ships() -> void:
 	for entry: Dictionary in spawns:
 		_place_spawn(entry)
+
+
+## Lays the scenario's groups of platforms, each hull at its post.
+func spawn_platforms() -> void:
+	for group: Dictionary in platforms:
+		PlatformMesh.spawn(_services.world, group["entry"], group["centre"])
 
 
 ## Parks the scenario's capital hulls at their places with the helm holding still (the ship line-up).
@@ -66,13 +73,17 @@ func spawn_capitals() -> void:
 			var complement: CarrierComplement = CarrierComplement.of(cap)
 			if complement != null:
 				complement.empty()
+			WarshipRacks.empty_of(cap)
 		elif cap.hangar != null:
 			var fighters: int = HangarRules.chance_fighters(type, hash([_services.scenario_seed, label, entry["offset"]])) \
 					if entry["fighters"] is String else int(entry["fighters"])
 			if fighters != FleetData.ALL_FIGHTERS:
 				cap.hangar.wings.keep_fighters(fighters)
+		WarshipRacks.allow(cap, int(entry.get("out_at_once", 0)))
 		cap.set_meta(&"line_up_type", type)
 		JumpCalls.tell(cap, entry.get("jump_call"))
+		cap.targetable.transponder_on = bool(entry.get("transponder", false))
+		cap.cutscene_death = bool(entry.get("cutscene_death", false))
 		scenario_capitals.append(cap)
 
 

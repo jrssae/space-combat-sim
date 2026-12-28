@@ -125,6 +125,7 @@ func unpark(cap: CapitalBody, faction: StringName, xform: Transform3D, velocity:
 	cap.set_course(Vector3.ZERO, velocity)  # the raid has the helm from here
 	cap.jump_drive.charge()  # the jump in is the one that empties it
 	cap.reset_physics_interpolation()
+	ShipPool.renew(cap.targetable)
 	var destruction: DestructionDirector = DestructionDirector.current()
 	if destruction != null:
 		destruction.watch_capital(cap)  # its death is drawn and takes it out of play

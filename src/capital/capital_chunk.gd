@@ -5,7 +5,7 @@ extends RigidBody3D
 ## (D12.5: one collision piece a section), as a rigid body of its section's share of the ship's mass. Held first, frozen and
 ## placed by its wreck each tick (`hold`), then loose on its own motion (`release`): zero damping, no gravity of Godot's, the
 ## frame's pull read once a second (`HeldPull`). It stays as wreckage that ships collide with (Jolt only: no hit volumes, no
-## ram damage, no rows in the core), until `CapitalWrecks` frees it.
+## ram damage, no rows in the core; the pilots keep off its boxes, `solids`), until `CapitalWrecks` frees it.
 ##
 ## Frames: the node's origin is the chunk's centroid (`hardpoints.json` `chunks[].offset`); its shapes are moved from their
 ## piece's frame into the chunk's, and its mesh is told where its piece's origin lies (`piece_offset`), so what its shaders lay
@@ -20,19 +20,20 @@ var ship_name: String = ""
 var mesh_instance: MeshInstance3D = null
 ## Its box (the section's, in the chunk's frame): where its fires burn.
 var box := AABB()
-## Its own copies of its glowing materials, dimmed as the hulk's were when it broke up (null: lit as built).
-var lights: CapitalHulkLights = null
 
-var _carried: Array[Node] = []  # the pieces of the hull that ride in it
+var _pictures: Array[MeshInstance3D] = []  # its own mesh and the pieces of the hull that ride in it
+var _powered: bool = false
 var _held: bool = true
 # Seconds until it is gone (INF: it stays as wreckage).
 var _gone_in: float = INF
 var _pull := HeldPull.new()
 
 
-## A held chunk of section `p_section`, as `part` has it, drawn with the ship's skin variant and on its collision layers.
-static func create(p_section: String, part: CapitalWreckPart, skin_variant: float, layer: int, mask: int) -> CapitalChunk:
+## A held chunk of section `p_section`, as `part` has it, drawn with the ship's skin variant and on its collision layers. A `powered`
+## one keeps its lights until its fire puts them out (`burn`).
+static func create(p_section: String, part: CapitalWreckPart, skin_variant: float, layer: int, mask: int, powered: bool = false) -> CapitalChunk:
 	var chunk := CapitalChunk.new()
+	chunk._powered = powered
 	chunk.name = "Chunk_%s" % p_section.to_pascal_case().validate_node_name()
 	chunk.section = p_section
 	chunk.mass = maxf(part.mass_kg, 1000.0)
@@ -67,6 +68,9 @@ func _add_picture(mesh: Mesh, at: Transform3D) -> MeshInstance3D:
 	node.mesh = mesh
 	node.transform = at
 	add_child(node)
+	_pictures.append(node)
+	if not _powered:
+		LightsOut.kill(node)  # nothing powers its windows, lamps, or drive any more
 	return node
 
 
@@ -74,8 +78,6 @@ func _add_picture(mesh: Mesh, at: Transform3D) -> MeshInstance3D:
 func _draw_as_hull(node: MeshInstance3D, skin_variant: float, piece_offset: Vector3) -> void:
 	HullSheenMaterial.set_variant(node, skin_variant)
 	node.set_instance_shader_parameter(PIECE_OFFSET, piece_offset)
-	if node != mesh_instance:
-		_carried.append(node)
 
 
 func _init() -> void:
@@ -98,16 +100,32 @@ func _physics_process(delta: float) -> void:
 		linear_velocity = _pull.kick(self, linear_velocity, delta)
 
 
-## Its glow at `level` of its strength (0 to 1): a hulk's chunks stay as dark as the hulk was; a level of 1 leaves it as built.
-func dim_lights(level: float) -> void:
-	if (mesh_instance == null and _carried.is_empty()) or (lights == null and level >= 1.0):
-		return
-	if lights == null:
-		var roots: Array[Node] = _carried.duplicate()
-		if mesh_instance != null:
-			roots.append(mesh_instance)
-		lights = CapitalHulkLights.collect(roots)
-	lights.apply(clampf(level, 0.0, 1.0))
+## `fire` as it burns in it `age_s` into the death: its holes and its failing lights (`HullBurn`). Loose, or with the lights gone, nothing
+## powers anything in it any more.
+func burn(fire: BreakupFire, age_s: float) -> void:
+	for node: MeshInstance3D in _pictures:
+		HullBurn.burn(node, fire.eaten(section, age_s), fire.lights_level(age_s), fire.rim, fire.spreads(section))
+		if _powered and (not _held or fire.lights_level(age_s) <= 0.0):
+			LightsOut.kill(node)
+	_powered = _powered and _held and fire.lights_level(age_s) > 0.0
+
+
+## The boxes round its collision shapes, in its own frame: what the pilots keep off.
+func solids() -> Array[HitShape]:
+	var out: Array[HitShape] = []
+	for node: Node in get_children():
+		var shape: Shape3D = (node as CollisionShape3D).shape if node is CollisionShape3D else null
+		if shape is ConvexPolygonShape3D:
+			var points: PackedVector3Array = (shape as ConvexPolygonShape3D).points
+			var bounds := AABB(points[0], Vector3.ZERO) if not points.is_empty() else AABB()
+			for p: Vector3 in points:
+				bounds = bounds.expand(p)
+			out.append(HitShape.make_box((node as CollisionShape3D).transform.translated_local(bounds.get_center()), bounds.size, node.name))
+		elif shape != null:
+			var volume: HitShape = HitShape.from_collision({"name": node.name, "shape": shape, "transform": (node as CollisionShape3D).transform})
+			if volume != null:
+				out.append(volume)
+	return out
 
 
 ## Whether its wreck still holds it.

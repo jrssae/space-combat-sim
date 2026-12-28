@@ -1,0 +1,76 @@
+class_name EncounterWatch
+extends RefCounted
+## When a raid or a patrol is over, looked at once a second by `FreeFlightEvents`: every ship it sent is destroyed, home, adrift, or
+## farther than `EncounterDirector.FLOWN_OFF_M` from what it came for, for `OUT_S`; or the civilian it was after is lost or safe.
+## A ship still on its carrier's cradles or on its way in has not come yet; when none has after `COME_S`, none will.
+
+## How long each kind may last, s.
+const MOST_S: Dictionary[StringName, float] = {FreeFlightEvent.RAID: 420.0, FreeFlightEvent.STATION_RAID: 600.0, FreeFlightEvent.PATROL: 300.0}
+const OUT_S: float = 10.0
+const COME_S: float = 180.0
+
+var _services: GameServices = null
+# Returns the event's ships still in play, `Array[Combatant]`.
+var _ships: Callable = Callable()
+# Returns where what it came for is, World-local.
+var _center: Callable = Callable()
+var _civilian: CivilianWatch = null
+var _station: Station = null
+var _since_s: float = 0.0
+var _seen: bool = false  # any of them in play, near or not
+var _came: bool = false
+var _out_since_s: float = -1.0
+
+
+## Of a raid on `civilian` or `station`, or with neither of ships that come to the place `center` returns.
+func _init(services: GameServices, ships: Callable, center: Callable, civilian: Combatant = null, station: Station = null) -> void:
+	_services = services
+	_ships = ships
+	_center = center
+	_civilian = CivilianWatch.new(services, civilian.targetable) if civilian != null else null
+	_station = station
+	_since_s = SimClock.now()
+
+
+## `e`, which `director` has just started, is free flight's event in progress now; it came for `station`, for civilian `target` or, with
+## neither, for the player.
+static func begin(director: EncounterDirector, e: EncounterEvent, station: Station, target: Combatant) -> void:
+	var services: GameServices = director.services
+	var center := func() -> Vector3:
+		if is_instance_valid(station):
+			return station.global_position
+		var about: Ship = target.ship if target != null and is_instance_valid(target.ship) else services.ship
+		return TierDirector.flying_position(about)
+	var watch := EncounterWatch.new(services, func() -> Array[Combatant]: return director.ships_of(e.index), center, target, station)
+	var kind: StringName = FreeFlightEvent.PATROL if e.kind == &"patrol" else (FreeFlightEvent.STATION_RAID if station != null else FreeFlightEvent.RAID)
+	var event: FreeFlightEvent = director.events.begin(kind, e.summary(), MOST_S[kind], func() -> StringName: return watch.step())
+	event.subject = station.targetable if station != null else (target.targetable if target != null else null)
+
+
+func step() -> StringName:
+	var fate: StringName = _civilian.fate() if _civilian != null else &""
+	if not fate.is_empty():
+		return fate
+	if _station != null and (not is_instance_valid(_station) or not _station.has_power()):
+		return FreeFlightEvent.LOST
+	var ships: Array[Combatant] = _ships.call()
+	var center: Vector3 = _center.call()
+	var active: bool = ships.any(func(c: Combatant) -> bool: return is_active(c, center))
+	var now_s: float = SimClock.now()
+	if active:
+		_came = true
+		_out_since_s = -1.0
+		return &""
+	_seen = _seen or not ships.is_empty()
+	var none_left: bool = _seen and ships.is_empty()  # shot down on their way
+	if not _came and not none_left and now_s - _since_s < COME_S:
+		return &""
+	if _out_since_s < 0.0:
+		_out_since_s = now_s
+	return FreeFlightEvent.WON if now_s - _out_since_s >= OUT_S else &""
+
+
+## Whether `c` still flies about what it came for.
+static func is_active(c: Combatant, center: Vector3) -> bool:
+	return is_instance_valid(c.ship) and (c.damageable.is_active() or c.ship.has_meta(TierDirector.TIER_META)) and not c.ship.adrift \
+			and not c.ship.has_meta(CarrierDock.DOCKED_META) and TierDirector.flying_position(c.ship).distance_to(center) <= EncounterDirector.FLOWN_OFF_M

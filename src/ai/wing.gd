@@ -47,6 +47,8 @@ var first_number: int = 1
 var press: bool = false
 ## A carrier's own wing (`CarrierWings`), under its carrier's orders and never the player's wing.
 var of_carrier: bool = false
+## The route whoever leads it flies while nobody gives it other orders (a wing sent to defend a place), or null.
+var patrol: Route = null
 
 # By slot - 1; null for an empty slot.
 var _by_slot: Array[Combatant] = []

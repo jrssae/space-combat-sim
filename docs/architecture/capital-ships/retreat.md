@@ -5,7 +5,7 @@
 ```
 src/capital/capital_retreat.gd              CapitalRetreat: when a captain gives a fight up (`step`), why its ship does not open its point yet (`refusal`)
 native/src/capital_brain/retreat.rs         the running: which way, the turn, the course into its own point; whether a ship is disarmed
-native/src/capital_brain/stations.rs        `on_way`: a station or a wreck on a straight way (`capital_way_taken`)
+native/src/capital_brain/stations.rs        `on_way`: a station, a wreck or a gate's arm on a straight way (`capital_way_taken`)
 src/props/jump_run.gd                       JumpRun: how long a drive holds its point, and the push that takes the ship through in that time
 src/props/carrier_jumps.gd                  applies the push, and shuts the point when the drive gives out
 src/capital/jump_party.gd                   JumpParty: a fleet sent away, shared out over as many points as it takes
@@ -18,21 +18,21 @@ A jump point kills whatever is in it (§19.10), and stands straight ahead of its
 - **Breaking off.** From 35 % (`hurt_share`) of the first thing it cannot lose (hull, bridge, a reactor, a magazine, fuel), a captain gives the fight up once the
   ship would be lost, at the rate it is being hurt, before it could turn, run and be through with `spare_s` to spare. Not when its target is
   being lost too, or would last less than `losing_by` (2.5) times as long, and not with nowhere to go. At 30 % hull it withdraws in any case (§22.10), and so
-  does a ship whose heavy weapons are all gone, way out or none.
-- **A Shadow ship has its own rule** ([§22.27](phase-transit.md)): it never breaks off early, opens nothing and does not run at `run_mps`. From 30 % hull on
-  `PhaseTransit` alone takes it away, and it fades.
+  does a ship whose weapons against big ships are all gone, those that serve against fighters too among them, way out or none.
+- **A Shadow ship has its own rule** ([§22.27](phase-transit.md)): it never breaks off early, opens nothing, waits for none of its fighters, and never runs at `run_mps`. From 30 % hull on
+  `PhaseTransit` alone takes it away, and it fades, its fighters with it.
 - **Running.** Away from every hostile warship within 20 km, the nearest counting most: the bow comes round to 60 degrees off straight away by
   the shortest turn, then follows the way the ship flies, at up to `run_mps` (150). With no hostile warship near it keeps the speed it has: its fighters may
   be docking. It still keeps off other capitals (§22.28) and goes round stations and wrecks (§22.25).
 - **Opening.** Asked twice a second, at the earliest `run_first_s` (20 s) after it wanted out (an ordered jump at once). It waits while: its bow is more
-  than 75 degrees off straight away; it turns; another capital, a station or a wreck lies where the funnel forms or on the way to it, 200 m of room
+  than 75 degrees off straight away; it turns; another capital, a station, a wreck or a gate's arm lies where the funnel forms or on the way to it, 200 m of room
   included; it would not be through in time with the engines it has left; or it slides past the mouth. `capbrain info` and `capital_brain.focus` name the
   reason (`CapitalBrains.refused`). A ship ordered out asks all of it too, so it may wait after its captain said
   "opening a jump point". With the mouth or the way taken and no hostile warship near, it turns to the nearest heading with room
   (`CapitalRetreat.open_heading`) and opens there; it would lie beside a station for good otherwise.
   **Asteroid fields** (`JumpFields`, Q390): no point opens with its mouth, funnel or the way through it within 200 m of a field's box (`StaticRows.field_boxes`). Leaving, a ship
-  turns on the spot to the nearest heading with room, and waits 25 s longer for those that go with it; in a field it flies out by the shortest way first. With an enemy near it runs, and turns only to a heading off its enemies; a raid's carrier that flees turns off a field too. Arriving (a fleet, a raid's carrier, a
-  mission's ship, a ship that comes back), the point and its ships are moved together the shortest way that is clear, two lengths of the ship ahead of the mouth included. A station or a wreck counts only inside the funnel's own shape (`_is_funnel_taken`),
+  turns on the spot to the nearest heading with room, and waits 25 s longer for those that go with it (they lie still within reach of its bow and stern while it turns, and get their lanes after it); in a field it flies out by the shortest way first. With an enemy near it runs, and turns only to a heading off its enemies; a raid's carrier that flees turns off a field too. Arriving (a fleet, a raid's carrier, a
+  mission's ship, a ship that comes back), the point and its ships are moved together the shortest way that is clear, two lengths of the ship ahead of the mouth included. A fleet's places go with its points where one lies in a field. A station or a wreck counts only inside the funnel's own shape (`_is_funnel_taken`),
   not beside the ship. A raid's carrier asks only for a clear mouth and way and enough time, wherever the enemy is.
 - **The limit.** A drive holds its own point 20 to 30 s once it is open (`jump_hold_s`, by hull, else by class). Then it closes, unless the
   bow is in the mouth and the middle will be within 3 s. A ship shut out flies on with the speed it has, whole, and looks for another way out.

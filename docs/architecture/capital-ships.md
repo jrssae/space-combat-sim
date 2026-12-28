@@ -37,9 +37,13 @@ or give an allied one orders.
 - [Healing](capital-ships/healing.md): §22.26, the hulls that heal, how far, and how a ship that withdrew comes back.
 - [Fading in and out](capital-ships/phase-transit.md): §22.27, how a Shadow ship comes and goes.
 - [Keeping apart](capital-ships/apart.md): §22.28.
+- [Civilians in a fight](capital-ships/bystanders.md): §22.34.
 - [Retreat and the jump run](capital-ships/retreat.md): §22.29.
 - [Where capitals aim](capital-ships/aim-points.md): §22.30.
 - [Parts with two poses, emitters whose beams meet](capital-ships/posed-parts.md): §22.31.
 - [A fighter's missiles](capital-ships/fighter-missiles.md): §22.32.
 - [The big gun, beams in turn and turrets that fold](capital-ships/big-gun-and-folding-turrets.md): §22.33.
+- [Stations built as capitals](capital-ships/moored-stations.md): §22.35, a hull tied to the anchor, its guns and berths.
+- [The mass driver](capital-ships/mass-driver.md): §22.36, a Primus throws rocks at planets.
+- [Platforms](capital-ships/platforms.md): §22.36, an armed hull that keeps its place in space, and laying a group of them.
 - [Design](capital-ships/design.md): D12.4 to D12.11, the plan the sections above build.

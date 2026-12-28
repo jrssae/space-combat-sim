@@ -296,8 +296,10 @@ func test_spawn_ally_ai_flies_the_ally_profile() -> void:
 
 func test_spawn_ally_rejects_nonsense_and_other_behaviours() -> void:
 	assert_false(_console("spawn ally banana").ok)
-	assert_false(_console("spawn ally attack 500").ok, "allies take idle or ai")
-	assert_false(_console("spawn ally patrol 500").ok)
+	for word: String in ["attack", "patrol", "aggro"]:
+		var refused: ConsoleResult = _console("spawn ally %s 500" % word)
+		assert_false(refused.ok, word)
+		assert_string_contains(refused.error, "an ally takes idle or ai, not %s" % word)
 	assert_false(_console("spawn ally idle 100 0 0 7").ok)
 	assert_false(_console("spawn ally idle soon").ok)
 	assert_eq(pool.alive().size(), 0)
@@ -327,7 +329,9 @@ func test_despawn_returns_allies_too() -> void:
 
 func test_the_selected_brain_is_per_provider() -> void:
 	_console("spawn ally ai 900")
-	_console("spawn raider attack 900")
+	_console("spawn raider ai 900")
+	for i: int in 3:  # their first think
+		await get_tree().physics_frame
 	var registry: ConsoleRegistry = DebugConsole.registry
 	player.ship.targeting.refresh()
 	assert_true(_console("set targeting.selected \"ALPHA 2\"").ok)

@@ -14,7 +14,7 @@ const DEFAULTS: Dictionary = {
 	"join_out_m": 220.0, "join_m": 12.0, "join_max_mps": 6.0, "nose_tol_deg": 6.0, "lane_mps": 14.0, "final_mps": 1.5,
 	"final_m": 25.0, "gap_m": 0.3, "capture_m": 0.6, "capture_mps": 2.5, "release_m": 90.0, "bay_release_m": 190.0, "approach_mps": 80.0,
 	"via_mps": 40.0, "clear_m": 30.0, "via_m": 55.0, "hold_max_mps": 2.0, "range_m": 3000.0, "timeout_s": 300.0, "brake_share": 0.5,
-	"keep_out": [], "accepts": ACCEPTS_ANY, "cast_off_mps": 30.0, "turn_max_dps": 0.5,
+	"keep_out": [], "accepts": ACCEPTS_ANY, "cast_off_mps": 30.0, "turn_max_dps": 0.5, "bay_name": "Shuttle bay",
 }
 
 static var _file: Dictionary = {}
@@ -35,9 +35,11 @@ static func options(hull_type: StringName) -> Dictionary:
 
 ## Whether a hull with these options takes a craft flying for `craft_faction` at a ship of `ship_faction`.
 static func accepts(opts: Dictionary, craft_faction: StringName, ship_faction: StringName) -> bool:
+	if craft_faction == Factions.table().side_apart() and Factions.is_hostile(craft_faction, ship_faction):
+		return false  # the player, once this side has turned on him
 	match String(opts.get("accepts", ACCEPTS_ANY)):
 		ACCEPTS_ALLIED:
-			return Factions.relation(craft_faction, ship_faction) == Factions.Relation.FRIENDLY
+			return Factions.relation(Factions.people(craft_faction), ship_faction) == Factions.Relation.FRIENDLY
 		ACCEPTS_NOT_HOSTILE:
 			return not Factions.is_hostile(craft_faction, ship_faction)
 	return true
@@ -110,7 +112,7 @@ static func _read() -> Dictionary:
 	_loaded = true
 	_file = {}
 	if FileAccess.file_exists(DATA_PATH):
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH))
+		var parsed: Variant = JsonFile.read(DATA_PATH)
 		if parsed is Dictionary:
 			_file = parsed
 		else:

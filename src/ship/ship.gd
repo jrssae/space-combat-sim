@@ -11,7 +11,7 @@ extends ShipBody
 ##
 ## It never reads `Input`: Main (or later an AI pilot) calls `set_flight_command` / `set_combat_command` every tick
 ## before this node's `_physics_process` (a parent processes before its children). Held values persist until the
-## next command; edges (`toggle_assist`, `target_next`, ...) act only in the first physics tick after they were set,
+## next command; edges (`toggle_assist`, `target_prev`, ...) act only in the first physics tick after they were set,
 ## so a command that is not refreshed never repeats them.
 ##
 ## Built from data in `_ready` (or again on a later `setup`): mass and inertia from the `ShipSpec`; centre of mass, collision
@@ -58,6 +58,8 @@ var _track_rate_w: Vector3 = Vector3.ZERO
 var _interior_visible: bool = false
 # Whether the ship is drawn as a far dot.
 var _far_dot: bool = false
+var _hull_volumes: Damageable = null  # its hull, looked up once; `bounding_radius` is read off it each time
+var hull_lookups: int = 0  ## how often it had to look that up (a readout for the tests)
 # The hull's meshes, livery and cabin lamp.
 var _looks: ShipLooks = ShipLooks.new()
 ## Inside a station (M7-T62: in the docking bay's black void): it flies on, but is unavailable to everyone else, off the radar and
@@ -173,7 +175,7 @@ func _physics_process(delta: float) -> void:
 		var fuel: FuelTank = get_fuel_tank()
 		var env_ff: Vector3 = env_accel if at_rest else env_accel - rest_a
 		_output = _model.compute(_flight, to_body * v_rel, to_body * angular_velocity, to_body * env_ff,
-				_assist_on and not hulk, delta, not fuel.is_empty())
+				_assist_on and not hulk, delta, batch_drive())
 		fuel.draw(_output.mass_flow_kg_s, delta)
 		# Inertia grows with speed: the same thrust gives less acceleration the faster the ship goes (SpeedGovernor).
 		var gain: float = SpeedGovernor.thrust_gain(v_rel.length(), spec.speed_limit_mps)
@@ -368,7 +370,7 @@ func batch_gather(batch: FlightBatch, row: int, frame: int, delta: float, fuel_u
 	_prepare_command(delta, global_basis.transposed())
 	_fuel.unlimited = fuel_unlimited
 	# The core adds the frame's residual itself (M6-T04, M6-T07): nothing else pulls, so the environment is packed as zero.
-	FlightBatch.pack_command(_flight, Vector3.ZERO, _assist_on and not hulk, not _fuel.is_empty(), scalars, vectors, flags, row)
+	FlightBatch.pack_command(_flight, Vector3.ZERO, _assist_on and not hulk, batch_drive(), scalars, vectors, flags, row)
 	if not _native_last:
 		# Onto the batch: it carries on from the assist state this node's model held.
 		if _model != null:
@@ -453,8 +455,10 @@ func is_far_dot() -> bool:
 
 ## The radius of a sphere that holds the hull, m (its hit volumes' bound, 10 m before the hull is built).
 func bounding_radius() -> float:
-	var damageable: Damageable = Damageable.of(self)
-	return damageable.bounding_radius if damageable != null and damageable.bounding_radius > 0.0 else 10.0
+	if not is_instance_valid(_hull_volumes) or _hull_volumes.get_parent() != self:
+		_hull_volumes = Damageable.of(self)
+		hull_lookups += 1
+	return _hull_volumes.bounding_radius if _hull_volumes != null and _hull_volumes.bounding_radius > 0.0 else 10.0
 
 
 ## The name other ships read on this one's targeting marker.
@@ -473,6 +477,7 @@ func _build() -> void:
 		_hardpoints = Hardpoints.new()
 		_layout = ThrusterLayout.new()
 		_model = null
+		_flown_spec = null
 		_output = FlightOutput.new()
 		_fuel = FuelTank.new()
 		return
@@ -488,6 +493,7 @@ func _build() -> void:
 		push_warning("Ship: %s; the ship cannot fly" % _layout.error)
 	else:
 		_model = FlightModel.new(spec, _layout)
+	_fly_by(spec, true)
 	if _hardpoints.valid:
 		center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 		center_of_mass = _hardpoints.center_of_mass
@@ -524,7 +530,7 @@ func _build_running_lights() -> void:
 func _take_combat_edges() -> bool:
 	var fresh: bool = _combat_fresh
 	_combat_fresh = false
-	if not fresh and (_combat.fire_pressed or _combat.fire_tapped or _combat.weapon_next or _combat.target_next or _combat.target_ahead or _combat.subsystem_next):
+	if not fresh and (_combat.fire_pressed or _combat.fire_tapped or _combat.weapon_next or _combat.target_prev or _combat.target_ahead or _combat.subsystem_next):
 		var held := CombatCommand.new()
 		held.fire = _combat.fire
 		held.fire_held = _combat.fire_held

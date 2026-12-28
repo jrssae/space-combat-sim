@@ -16,8 +16,8 @@ extends RefCounted
 ## One of its fighters is off on its own: out after the ship (`went`), or left behind.
 signal crossed(craft: Ship, went: bool)
 
-enum Stage { HERE, DOCKING, FORMING, COVERING, GOING, FOLLOWING }
-const STAGE_NAMES: Array[String] = ["here", "docking", "forming up", "covering", "closing up", "following"]
+enum Stage { HERE, DOCKING, FORMING, COVERING, GOING, FOLLOWING, FREE }
+const STAGE_NAMES: Array[String] = ["here", "docking", "forming up", "covering", "closing up", "following", "on its own"]
 
 ## Why it goes now (`verdict`); empty while it waits.
 const WAITS: StringName = &""
@@ -69,11 +69,13 @@ var _orders: Array[Dictionary] = []
 var _sent: Array = []  # ships on their way in after it
 var _told: Array[Combatant] = []  # told to follow, neither through nor left behind yet
 var _places: Dictionary = {}  # ship instance id -> its place astern
+var _pass: HullPass = null  # those told to follow, while they pass through the ship
 
 
 ## `crew_of` returns the fighters out (`Array[Combatant]`); by default a capital's hangar's and complement's.
 func _init(p_carrier: CapitalBody, crew_of: Callable = Callable()) -> void:
 	carrier = p_carrier
+	_pass = HullPass.new(p_carrier)
 	_crew_of = crew_of
 	var hangar: CapitalHangar = _hangar()
 	if hangar != null:
@@ -84,7 +86,7 @@ func _init(p_carrier: CapitalBody, crew_of: Callable = Callable()) -> void:
 static func hostiles_near(ship: CapitalShip) -> bool:
 	var complement: CarrierComplement = CarrierComplement.of(ship)
 	return (ship.hangar != null and ship.hangar.threat_fighters + ship.hangar.threat_warships > 0) \
-			or (complement != null and complement.threat > 0)
+			or (complement != null and complement.threat > 0) or WarshipRacks.has_threat(ship)
 
 
 ## The verdict by the numbers: `close` of `out` fighters are close enough, the last one needs `last_s`; the ship has `left_s` to
@@ -102,13 +104,10 @@ static func judge(close: int, out: int, last_s: float, left_s: float, exit_s: fl
 
 ## The fighters out and flying whose pilots take orders.
 func crew() -> Array[Combatant]:
-	var out: Array[Combatant] = []
 	var all: Array[Combatant] = _crew_of.call() if _crew_of.is_valid() else _own_crew()
-	for c: Combatant in all:
-		if c != null and is_instance_valid(c.ship) and c.ship.is_inside_tree() and c.ship.is_visible_in_tree() \
-				and not JumpCapability.is_destroyed(c.ship) and WingBriefing.pilot_of(c) != null:
-			out.append(c)
-	return out
+	return all.filter(func(c: Combatant) -> bool:
+		return c != null and is_instance_valid(c.ship) and c.ship.is_inside_tree() and c.ship.is_visible_in_tree() \
+				and not JumpCapability.is_destroyed(c.ship) and WingBriefing.pilot_of(c) != null)
 
 
 ## The fighters out now are the ones it leaves with, whoever's they are from here on.
@@ -161,14 +160,14 @@ func step() -> void:
 		_keep_told()
 
 
-## How many fighters are close enough to go with it (x), of how many out (y).
+## How many fighters are close enough to go with it (x), of how many out (y). A warship off its racks is close once it hangs there again.
 func count(within_m: float = CLOSE_M) -> Vector2i:
 	var out: Array[Combatant] = crew()
 	var in_wings: bool = stage == Stage.FORMING and _hangar() != null
 	var n: int = _hangar().wings.formed_up(within_m).x if in_wings else 0
 	for c: Combatant in out:
 		n += 1 if not (in_wings and _in_wings(c)) and c.ship.global_position.distance_to(_place_of(c)) <= within_m else 0
-	return Vector2i(n, out.size())
+	return Vector2i(n, out.size() + WarshipRacks.awaited(carrier))
 
 
 ## How long the last fighter needs to be with the ship, s.
@@ -230,6 +229,7 @@ func cancel(is_here: bool = false) -> void:
 	_orders.clear()
 	_places.clear()
 	_told.clear()
+	_pass.end_all()
 	stage = Stage.HERE
 
 
@@ -256,7 +256,7 @@ func follow_point(point: JumpVortex, jumps: CarrierJumps, crosses_in_s: float = 
 	_told = out.duplicate()
 	var lanes_of: PackedVector2Array = _lanes_in(out, frame, point.fit.mouth_radius_m)
 	for i: int in out.size():
-		out[i].ship.add_collision_exception_with(carrier)  # it goes down its funnel faster than one just launched gets out of its way
+		_pass.let_through(out[i].ship)  # it goes down its funnel faster than one just launched gets out of its way
 		var turn: float = turn_s(out[i].ship, frame.origin)
 		jumps.later(maxf(crosses_in_s, gone_s - fly_s(out[i].ship, frame.origin, _rest())) - turn, _follow_now.bind(out[i], lanes_of[i], point, jumps, shut_s, self))
 
@@ -271,30 +271,33 @@ func pending() -> Array[Combatant]:
 # `c`'s turn; `_held` keeps this alive until then.
 func _follow_now(c: Combatant, lane: Vector2, point: JumpVortex, jumps: CarrierJumps, shut_s: float, _held: CarrierLeave) -> void:
 	if not is_instance_valid(point) or not point.is_active() or not is_instance_valid(c) or c not in _told or c not in crew():
+		if c != null and is_instance_valid(c.ship):
+			_pass.end(c.ship)
 		return
 	var ship: Ship = c.ship
 	point.let_off(ship)  # its close kills none of them, in time or not
 	var frame: Transform3D = point.true_frame()
 	if _going([c], frame.origin, shut_s - SimClock.now()).is_empty():
 		point.unspare(ship)
+		_pass.end(ship)
 		return
 	_drawn_to(c, frame * Vector3(lane.x, lane.y, point.fit.depth_m))
 	BehaviourFollowPath.attach(WingBriefing.pilot_of(c), _way_in(point, lane, frame.affine_inverse() * ship.global_position))
-	jumps.send_through_point(ship, point, func(_body: Node3D) -> void: _through(ship),
+	jumps.send_through_point(ship, point, func(_body: Node3D) -> void: through(ship),
 			{"on_stay": func(_body: Node3D) -> void: _stays(ship), "until_s": shut_s})
 
 
 ## About how long `ship` takes to turn its nose to `at`, s (none for a small angle: it turns as it goes).
 static func turn_s(ship: Ship, at: Vector3) -> float:
 	var angle: float = (-ship.global_basis.z).angle_to(at - ship.global_position)
-	var able: ShipCapability = ShipCapability.from_spec(ship.spec, ship.get_layout())
+	var able: ShipCapability = ship.capability()
 	return 0.0 if angle < SMALL_RAD else angle / maxf(able.rate_max_rad.x, 0.1) + able.rate_max_rad.x / maxf(able.alpha_max_rad.x, 0.1)
 
 
 ## About how long `ship`, its nose on its way, takes to fly to `at` from the speed it has, s.
 static func fly_s(ship: Ship, at: Vector3, rest: Vector3) -> float:
 	var way: Vector3 = at - ship.global_position
-	var a_main: float = maxf(ShipCapability.from_spec(ship.spec, ship.get_layout()).a_main, 1.0)
+	var a_main: float = maxf(ship.capability().a_main, 1.0)
 	var v: float = maxf((ship.linear_velocity - rest).dot(way.normalized()), 0.0)
 	var top: float = maxf(Jumpgate.AI_RUN_IN_MPS, v)
 	var run_up_m: float = (top * top - v * v) / (2.0 * a_main)
@@ -340,8 +343,14 @@ func follow_gate(gate: Jumpgate, ticket: TrafficTicket) -> void:
 	for i: int in going.size():
 		ships.append(going[i].ship)
 		per_ship.append({"lane": lanes[i]})
-	gate.traffic.join(ticket, ships, func(body: Node3D) -> void: _through(body as Ship),
+	gate.traffic.join(ticket, ships, func(body: Node3D) -> void: through(body as Ship),
 			{"on_stay": func(body: Node3D) -> void: _stays(body as Ship), "per_ship": per_ship})
+
+
+## The ship fades out: those `near` it go along, the others stay now. Returns those that go, each to be put `through` with it.
+func fade(near: Array[Combatant]) -> Array[Combatant]:
+	_going(crew().filter(func(c: Combatant) -> bool: return not near.has(c)), Vector3.ZERO, -1.0)
+	return _going(near, Vector3.ZERO, INF)
 
 
 ## What the console shows of it.
@@ -486,10 +495,8 @@ func _leaves_bay(hangar: CapitalHangar, c: Combatant) -> bool:
 # `ship` is on its own again: it meets the others as anyone does.
 func _solid(ship: Ship) -> void:
 	_told = _told.filter(func(c: Combatant) -> bool: return is_instance_valid(c) and c.ship != ship)
-	for body: PhysicsBody3D in ship.get_collision_exceptions():
-		if body == carrier or body is Ship:
-			ship.remove_collision_exception_with(body)
-			body.remove_collision_exception_with(ship)
+	_pass.end(ship)
+	HullPass.clear(ship, func(body: PhysicsBody3D) -> bool: return body == carrier or body is Ship)
 
 
 func _lanes_in(going: Array[Combatant], frame: Transform3D, radius_m: float) -> PackedVector2Array:
@@ -500,7 +507,7 @@ func _lanes_in(going: Array[Combatant], frame: Transform3D, radius_m: float) -> 
 	return lanes(at, MOUTH_SHARE * radius_m)
 
 
-func _through(ship: Ship) -> void:
+func through(ship: Ship) -> void:
 	followed += 1
 	crossed.emit(ship, true)
 	_solid(ship)
@@ -545,7 +552,7 @@ func _only_fly(c: Combatant) -> void:
 func _drawn_to(c: Combatant, at: Vector3) -> void:
 	var ctx: AiContext = WingBriefing.pilot_of(c).context
 	ctx.leader_link_position = _world().to_universe(at)
-	ctx.leader_link_velocity = _rest()
+	ctx.leader_link_velocity = Vector3.ZERO  # the way out stands still
 	ctx.leash_m = 1.0
 
 
@@ -566,7 +573,7 @@ func _home() -> bool:
 	if hangar != null:
 		_keep_orders(hangar)
 	var bays_ready: bool = hangar == null or hangar.ready_to_jump()
-	return (complement == null or complement.ready_to_jump()) and bays_ready
+	return (complement == null or complement.ready_to_jump()) and (WarshipRacks.of(carrier) == null or WarshipRacks.of(carrier).ready_to_jump()) and bays_ready
 
 
 func _own_crew() -> Array[Combatant]:
@@ -590,5 +597,4 @@ func _world() -> WorldFrame:
 
 
 func _rest() -> Vector3:
-	var world: WorldFrame = _world()
-	return world.rest_velocity() if world != null else Vector3.ZERO
+	return _world().rest_velocity() if _world() != null else Vector3.ZERO

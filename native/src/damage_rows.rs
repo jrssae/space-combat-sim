@@ -278,6 +278,26 @@ impl ScsDamageStore {
         self.store.hulls.get(id).map_or(0.0, |h| h.healable())
     }
 
+    /// Hull `id` gets up to `amount` points back from outside: `[what it got, hp]`; empty for no such hull.
+    #[func]
+    fn hull_mend(&mut self, id: i64, amount: f64) -> PackedFloat64Array {
+        self.store.hulls.get_mut(id).map_or_else(PackedFloat64Array::new, |h| PackedFloat64Array::from([h.mend(amount), h.hp].as_slice()))
+    }
+
+    /// Ledger `id`, hull `hull` with it, gets `share` of section `section` back from outside, with the parts alive in it
+    /// (`damage_store::mending`): `[hull points regained, log...]`.
+    #[func]
+    fn capital_mend(&mut self, id: i64, hull: i64, section: i64, share: f64) -> PackedFloat64Array {
+        let gained = self.store.mend_capital(id, hull, section, share, &mut self.log);
+        self.answer(gained)
+    }
+
+    /// Whether `capital_mend` on section `section` still gets anything back.
+    #[func]
+    fn capital_mendable(&self, id: i64, section: i64) -> bool {
+        self.store.capitals.get(id).is_some_and(|c| c.mendable(section))
+    }
+
     /// Ledger `id`'s healing stands still while `on` (a Vorlon ship's shield is up), also when told before it heals.
     #[func]
     fn capital_pause_healing(&mut self, id: i64, on: bool) {
@@ -407,14 +427,6 @@ impl ScsDamageStore {
         }
     }
 
-    #[func]
-    fn sections_health(&self, id: i64) -> PackedFloat64Array {
-        self.store
-            .sections
-            .get(id)
-            .map_or_else(PackedFloat64Array::new, |s| PackedFloat64Array::from(s.health.as_slice()))
-    }
-
     /// Grid mounts: each one's body code, position (three numbers), radius, health and full health.
     #[func]
     fn mounts_add(
@@ -479,26 +491,12 @@ impl ScsDamageStore {
         PackedFloat64Array::from([f64::from(u8::from(was)), h].as_slice())
     }
 
-    /// The live mount on `body` whose radius holds `point`, the nearest; -1 for none.
-    #[func]
-    fn mounts_nearest(&self, id: i64, body: i64, point: Vector3) -> i64 {
-        self.store.mounts.get(id).map_or(-1, |m| m.nearest(body as i32, point))
-    }
-
     #[func]
     fn mounts_set(&mut self, id: i64, health: PackedFloat64Array, max_health: PackedFloat64Array) {
         if let Some(m) = self.store.mounts.get_mut(id).filter(|m| health.len() == m.health.len() && max_health.len() == m.health.len()) {
             m.health = health.as_slice().to_vec();
             m.max_health = max_health.as_slice().to_vec();
         }
-    }
-
-    #[func]
-    fn mounts_health(&self, id: i64) -> PackedFloat64Array {
-        self.store
-            .mounts
-            .get(id)
-            .map_or_else(PackedFloat64Array::new, |m| PackedFloat64Array::from(m.health.as_slice()))
     }
 
     /// A station's rules over sections `sections` and grid mounts `mounts` (-1: none): each section's kind (plain 0, bridge 1,
@@ -625,11 +623,6 @@ impl ScsDamageStore {
         self.blast_targets.remove(&id);
     }
 
-    #[func]
-    fn target_count(&self) -> i64 {
-        self.targets.len() as i64
-    }
-
     /// `Damageable` `id`'s landing as held: `[hull, summary, route, ledger, station body, volumes, layout, flags]`, empty
     /// for none (the tests').
     #[func]
@@ -670,6 +663,7 @@ impl ScsDamageStore {
             ("FLAG_DESTROYED", cap::FLAG_DESTROYED),
             ("BLOWN", cap::BLOWN),
             ("HEALED", cap::HEALED),
+            ("HULL_MAX", cap::HULL_MAX),
             ("ST_SEC_HEALTH", st::SEC_HEALTH),
             ("ST_SEC_LOST", st::SEC_LOST),
             ("ST_MOUNT_HEALTH", st::MOUNT_HEALTH),

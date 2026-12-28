@@ -5,6 +5,8 @@ extends RefCounted
 
 const ACTIONS: Array[StringName] = [&"status", &"on", &"off", &"next", &"force", &"clear"]
 const CAPITAL: StringName = &"capital"
+## What a forced raid may go for (`encounters force raid <this>`); left out, the draw says.
+const RAID_TARGETS: Array[StringName] = [&"player", &"civilian", &"station"]
 
 
 static func register(director: EncounterDirector) -> void:
@@ -64,11 +66,13 @@ static func _run(director: EncounterDirector, args: Dictionary) -> ConsoleResult
 			return ConsoleResult.line("encounters off; %d ship(s) in play fly on until released" % director.alive_count())
 		&"clear":
 			var ended: bool = director.capital != null and director.capital.clear()
+			director.events.clear()
 			return ConsoleResult.line("returned %d encounter ship(s) to their pools%s" % [director.release_all(),
 					", and the capital encounter is over" if ended else ""])
 		&"next", &"force":
 			if not director.on:
 				return ConsoleResult.failure("encounters are off (encounters on first)")
+			var during: String = FreeFlightEvents.note(director.services)
 			var kind: Variant = args.get(&"kind")
 			if action == &"force" and kind == null:
 				return ConsoleResult.failure("encounters force <%s>" % "|".join(PackedStringArray(EncounterPlan.KINDS)))
@@ -79,21 +83,24 @@ static func _run(director: EncounterDirector, args: Dictionary) -> ConsoleResult
 				return ConsoleResult.failure("all three switches are off (empty sky)")
 			if action == &"next" and director.waiting != null:
 				var held: EncounterEvent = director.waiting
-				if not director.start_scheduled(held):
+				if not director.start_scheduled(held, true):
 					return ConsoleResult.failure("%s still waits (%d of %d ships in play)" % [held.summary(),
 							director.alive_count(), director.cap()])
 				director.waiting = null
-				return ConsoleResult.line("started %s" % director.last_event.summary())
+				return ConsoleResult.line("started %s%s" % [director.last_event.summary(), during])
 			var e: EncounterEvent = director.take_forced(StringName(kind)) if action == &"force" else director.take_next()
+			if e.kind == &"raid" and RAID_TARGETS.has(StringName(str(args.get(&"id", "")))):
+				e.at_civilian = args[&"id"] == "civilian"
+				e.at_station = args[&"id"] == "station"
 			# `next` keeps the schedule's pace from now (another kind may stand in); `force` leaves the schedule alone.
-			if not (director.start_scheduled(e) if action == &"next" else director.start(e)):
+			if not (director.start_scheduled(e, true) if action == &"next" else director.start(e)):
 				if action == &"next":
 					director.waiting = e  # a scheduled event is not lost: it waits like one that came on time
 					return ConsoleResult.line("%s waits: %d of %d ships in play, or its pools are spent" % [e.summary(),
 							director.alive_count(), director.cap()])
 				return ConsoleResult.failure("%s does not fit: %d of %d ships in play, or its pools are spent" % [e.summary(),
 						director.alive_count(), director.cap()])
-			return ConsoleResult.line("started %s" % director.last_event.summary())
+			return ConsoleResult.line("started %s%s" % [director.last_event.summary(), during])
 	return ConsoleResult.line(_status(director))
 
 
@@ -109,8 +116,9 @@ static func _run_capital(director: EncounterDirector, action: StringName, id: St
 		return ConsoleResult.failure("encounters force capital <id>, or encounters status capital")
 	if not director.on:
 		return ConsoleResult.failure("encounters are off (encounters on first)")
+	var during: String = FreeFlightEvents.note(director.services)
 	var why: String = capital.force(StringName(id))
-	return ConsoleResult.line("started %s" % id) if why.is_empty() else ConsoleResult.failure(why)
+	return ConsoleResult.line("started %s%s" % [id, during]) if why.is_empty() else ConsoleResult.failure(why)
 
 
 static func _status(director: EncounterDirector) -> String:
@@ -124,6 +132,7 @@ static func _status(director: EncounterDirector) -> String:
 	if director.capital != null:
 		parts.append("capital: %s" % (str(director.capital.event["id"]) if not director.capital.event.is_empty()
 				else "next in %.0f s" % director.capital.due_in_s))
+	parts.append("in progress: %s" % (director.events.now().summary() if not director.events.is_free() else "none"))
 	if director.waiting != null:
 		parts.append("waiting: %s" % director.waiting.summary())
 	return "; ".join(parts)

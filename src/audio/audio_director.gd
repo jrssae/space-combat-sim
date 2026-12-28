@@ -9,8 +9,8 @@ extends Node3D
 ## guns (`gun_light`, `gun_medium`, `gun_railgun`, `gun_heavy` by `GunSounds`), the grid's light turrets (`grid_light_pulse`),
 ## the interceptors' pulse (`interceptor_fire`), hits (`hit_hull`), destruction (`explosion`; a capital's
 ## `explosion_capital` where its `death` slot names it; a mine's own `mine_detonate`, M7-T64), the player's hull below 25 %
-## (`warning_beep`, repeating) and a new selection (`target_blip`); a capital's launches, bay doors and break-up are
-## `CapitalSounds`'. `hit_hull`,
+## (`warning_beep`, repeating) and a new selection (`target_blip`); a capital's beams, missiles, mines, drive, launches, bay doors and
+## break-up are `CapitalSounds`'. `hit_hull`,
 ## `grid_light_pulse`, `mine_detonate`, `warning_beep`, `target_blip` and the squelches are ElevenLabs sounds (`docs/third-party.md`).
 ##
 ## Which of these a hull plays is its own choice (M10-T123): the `sounds` block of its catalogue entry (`HullSounds`), the
@@ -44,9 +44,9 @@ const UI_SOUND_DIR: String = "res://assets/generated/sfx_ui"
 const UI_SOUND_NAMES: Array[StringName] = [&"ui_move", &"ui_accept", &"ui_back", &"radio_open", &"radio_close"]
 const SOUND_NAMES: Array[StringName] = [&"pulse_fire", &"raider_fire", &"turret_fire", &"gun_light", &"gun_medium",
 		&"gun_railgun", &"gun_heavy", &"interceptor_fire", &"grid_light_pulse", &"hit_hull", &"explosion", &"explosion_capital",
-		&"mine_detonate", &"main_burst", &"rcs_burst", &"warning_beep", &"target_blip"]
-## The engine bursts, looped for as long as their thrusters fire.
-const LOOPS: Array[StringName] = [&"main_burst", &"rcs_burst"]
+		&"mine_detonate", &"main_burst", &"rcs_burst", &"weld_arc", &"claw_grip", &"claw_release", &"warning_beep", &"target_blip"]
+## Looped for as long as it goes on: the engine bursts while their thrusters fire, the welder while it burns.
+const LOOPS: Array[StringName] = [&"main_burst", &"rcs_burst", &"weld_arc"]
 const BUS: StringName = AudioBuses.SFX  ## the bus the 3D voices and the engines play on
 const VOICES: int = 16
 const VOICE_RANGE_M: float = 6000.0  ## a 3D voice is not heard beyond this
@@ -59,15 +59,12 @@ const CLUMP_S: float = 0.09  ## shots of a raining battery this close together a
 var player: Combatant = null
 
 var _streams: Dictionary = {}  # StringName -> AudioStreamWAV
-var _voices: Array[AudioStreamPlayer3D] = []
-var _voice_serial: Array[int] = []
-var _voice_level_db := PackedFloat32Array()  # each voice's level before a tail fade
-var _tails := ShotTails.new(VOICES)
-var _serial: int = 0
 var _ui_voices: Array[AudioStreamPlayer] = []
 var _warn_in_s: float = 0.0
 var _played: Dictionary = {}  # StringName -> times played (tests and the console)
 var _loops: Dictionary = {}  # StringName -> a looping copy of the stream
+## The pooled 3D voices.
+var voices: ShotVoices = null
 ## Engine-voice work of the last frame (tests, console): voices stepped and applied, and their ships checked and read.
 var engine_frame_work: int = 0
 ## Shots and capitals' event sounds that took a voice, and those skipped as out of earshot (work-count readouts, tests).
@@ -77,27 +74,19 @@ var _rains: Dictionary[String, bool] = {}  # by weapon: its battery rains in clu
 var _rain_heard: Dictionary[int, float] = {}  # by ship: when the last clump of its rain was heard
 var _engines := EngineAudio.new()
 var _capitals := CapitalSounds.new(self)
+var _voice_cap: int = EngineVoices.DEFAULT_CAP  # the engines' and the capitals' drives' together
+var _drives_granted: int = 0
 
 
 func _ready() -> void:
 	_ensure_buses()
 	apply_all_volumes()
-	_engines.set_cap(int(Settings.get_value(&"engine_voice_cap")))
+	_set_voice_cap(int(Settings.get_value(&"engine_voice_cap")))
 	_engines.sim_of = _sim
-	_engines.listener_at = _listener_position
+	_engines.listener_at = listener_position
 	Settings.changed.connect(_on_setting_changed)
 	_load_sounds()
-	for i: int in VOICES:
-		var voice := AudioStreamPlayer3D.new()
-		voice.name = "Voice%d" % i
-		voice.bus = BUS
-		voice.unit_size = SoundMix.UNIT_SIZE_M[&"shot"]
-		voice.max_distance = VOICE_RANGE_M
-		voice.add_to_group(WorldFrame.SHIFTABLE_GROUP)
-		add_child(voice)
-		_voices.append(voice)
-		_voice_serial.append(0)
-		_voice_level_db.append(0.0)
+	voices = ShotVoices.new(self, VOICES, BUS, VOICE_RANGE_M)
 	for i: int in UI_VOICES:
 		var ui := AudioStreamPlayer.new()
 		ui.name = "UiVoice%d" % i
@@ -119,6 +108,10 @@ func _ready() -> void:
 		&"master_peak_db": {"get": bus_peak_db.bind(AudioBuses.MASTER),
 				"doc": "Master bus peak now, dBFS (the limiter holds it under %.1f)" % SoundMix.LIMITER_CEILING_DB},
 		&"sfx_peak_db": {"get": bus_peak_db.bind(AudioBuses.SFX), "doc": "SFX bus peak now, dBFS (above 0: the limiter is working)"},
+		&"capital_weapon_voices": {"get": func() -> int: return _capitals.weapons.count(),
+				"doc": "Capitals' beams, missiles and mines heard now (at most %d)" % CapitalWeaponSounds.VOICES},
+		&"capital_drives": {"get": func() -> int: return _capitals.drives.granted(),
+				"doc": "Capitals whose drive has a voice now (out of settings.engine_voice_cap)"},
 		&"engine_rank_work": {"get": engine_allocate_work,
 				"doc": "Ships the last engine-voice re-rank walked (the ones in earshot, not all in play)"},
 	}), self)
@@ -129,17 +122,19 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	DebugConsole.registry.unregister_owner(self)
 	# A voice still sounding at quit would keep its stream alive past the scene ("resources still in use at exit").
-	for voice: AudioStreamPlayer3D in _voices:
-		voice.stop()
-		voice.stream = null
+	voices.stop_all()
 	for ui: AudioStreamPlayer in _ui_voices:
 		ui.stop()
 		ui.stream = null
 	_engines.stop_all()
+	_capitals.drives.stop_all()
 
 
 func _process(delta: float) -> void:
-	_update_tails(delta)
+	voices.update(delta)
+	_capitals.update(delta)
+	if _capitals.drives.granted() != _drives_granted:
+		_share_voices()
 	_engines.update(delta, player)
 	engine_frame_work = _engines.frame_work
 	_update_warning(delta)
@@ -168,10 +163,7 @@ func times_played(sound_name: StringName) -> int:
 
 ## 3D voices playing now.
 func voices_active() -> int:
-	var n: int = 0
-	for voice: AudioStreamPlayer3D in _voices:
-		n += 1 if voice.playing else 0
-	return n
+	return voices.active()
 
 
 ## A bus's peak level now (the louder channel), dBFS: the mix's headroom, read from the console and the tests.
@@ -188,37 +180,20 @@ func bus_peak_db(bus: StringName) -> float:
 func play(sound_name: StringName, at: Vector3, volume_db: float = 0.0, pitch: float = 1.0, owner: int = 0) -> AudioStreamPlayer3D:
 	if not _streams.has(sound_name):
 		return null
-	var index: int = _free_voice()
-	var voice: AudioStreamPlayer3D = _voices[index]
-	_serial += 1
-	_voice_serial[index] = _serial
-	voice.stream = _streams[sound_name]
-	voice.unit_size = SoundMix.voice_unit_size_m(sound_name)
-	voice.global_position = at
-	voice.reset_physics_interpolation()  # no blend from its last sound or a rebase
-	_voice_level_db[index] = SoundMix.level_db(sound_name) + volume_db
-	voice.volume_db = _voice_level_db[index]
-	voice.pitch_scale = pitch
-	voice.play()
-	_tails.claim(index, owner)
+	var voice: AudioStreamPlayer3D = voices.play(_streams[sound_name], at, SoundMix.level_db(sound_name) + volume_db,
+			SoundMix.voice_unit_size_m(sound_name), pitch, owner)
 	_played[sound_name] = times_played(sound_name) + 1
 	return voice
 
 
+## Whether `ship` is the one the player flies.
+func is_own(ship: CapitalShip) -> bool:
+	return player != null and is_instance_valid(player.ship) and player.ship.flown_body() == ship
+
+
 ## Voices fading out as a ship's cut-off shot (tests, console).
 func tails_fading() -> int:
-	return _tails.fading_count()
-
-
-# Lowers the cut-off shots' tails and stops those whose fade ended.
-func _update_tails(delta: float) -> void:
-	if _tails.fading_count() == 0:
-		return
-	for index: int in _tails.step(delta):
-		_voices[index].stop()
-	for index: int in VOICES:
-		if _tails.is_fading(index):
-			_voices[index].volume_db = _voice_level_db[index] + _tails.gain_db(index)
+	return voices.tails.fading_count()
 
 
 ## Plays a gun's shot like `play`, unless it is beyond `range_m` of the listener: a shot that far cannot be heard,
@@ -260,17 +235,6 @@ func _play_2d(sound_name: StringName, volume_db: float, bus: StringName) -> Audi
 	return ui
 
 
-# The first idle voice, else the one started longest ago.
-func _free_voice() -> int:
-	var oldest: int = 0
-	for i: int in _voices.size():
-		if not _voices[i].playing:
-			return i
-		if _voice_serial[i] < _voice_serial[oldest]:
-			oldest = i
-	return oldest
-
-
 func _load_sounds() -> void:
 	var names: Array[StringName] = SOUND_NAMES.duplicate()
 	for sound_name: StringName in HullSounds.named_sounds():  # a hull may name a library sound of its own
@@ -279,12 +243,12 @@ func _load_sounds() -> void:
 	_load_set(SOUND_DIR, names)
 	_load_set(UI_SOUND_DIR, UI_SOUND_NAMES)
 	for loop_name: StringName in LOOPS:
-		_loop(loop_name)
+		loop_of(loop_name)
 
 
-# A looping copy of `sound_name` for an engine voice (made once), null without the sound. The voices loop the whole file;
-# `play` keeps the plain stream, so a burst played by name ends.
-func _loop(sound_name: StringName) -> AudioStreamWAV:
+## A looping copy of `sound_name` for an engine voice (made once), null without the sound. The voices loop the whole file;
+## `play` keeps the plain stream, so a burst played by name ends.
+func loop_of(sound_name: StringName) -> AudioStreamWAV:
 	if _loops.has(sound_name):
 		return _loops[sound_name]
 	if not _streams.has(sound_name):
@@ -346,7 +310,19 @@ func _on_setting_changed(key: StringName, value: Variant) -> void:
 	if bus != &"":
 		apply_bus_volume(bus, float(value))
 	elif key == &"engine_voice_cap":
-		_engines.set_cap(int(value))
+		_set_voice_cap(int(value))
+
+
+func _set_voice_cap(value: int) -> void:
+	_voice_cap = value
+	_capitals.drives.voices = CapitalDrives.voices_for(value)
+	_share_voices()
+
+
+# The capitals' drives take their voices out of the engines' cap, so the mix never grows with them.
+func _share_voices() -> void:
+	_drives_granted = _capitals.drives.granted()
+	_engines.set_cap(_voice_cap - _drives_granted)
 
 
 # --- hooks -------------------------------------------------------------------------------------------------------------
@@ -423,10 +399,7 @@ func _on_turret_fired(at: Vector3, shot: StringName, mount_id: int) -> void:
 func watch_grid(grid: StationGrid) -> void:
 	if grid == null:
 		return
-	var heard: Array[TurretMount] = grid.mounts.duplicate()
-	if grid.showcase != null:
-		heard.append_array(grid.showcase.mounts)
-	for mount: TurretMount in heard:
+	for mount: TurretMount in grid.mounts:
 		var kind: StationGrid.Kind = mount.grid_kind as StationGrid.Kind
 		var args: Array = [StationGrid.SOUND_NAME[kind], StationGrid.SOUND_DB[kind], StationGrid.SOUND_PITCH[kind],
 				mount.get_instance_id()]
@@ -439,10 +412,11 @@ func watch_grid(grid: StationGrid) -> void:
 ## Gives the capitals' guns their sounds, as each hull names them (`HullSounds`): each bolt gun's shot by its weapon
 ## (`GunSounds` the library's, M10-T87; a ship is one voice, its next shot fading its last), and the interceptor batteries the
 ## grid battery's pulse at its pitch and level (M10-T13), at the muzzle for every pulse and at the meeting when a pulse takes
-## a shot.
+## a shot. What its launchers let go is `CapitalWeaponSounds`'.
 func watch_capital_guns(guns: CapitalGuns) -> void:
 	if guns == null:
 		return
+	_capitals.weapons.connect_guns(guns)
 	if not guns.shot_fired.is_connected(_on_capital_shot):
 		guns.shot_fired.connect(_on_capital_shot)
 	if not guns.pulse_fired.is_connected(_on_capital_pulse):
@@ -535,19 +509,22 @@ func reallocate_engines() -> void:
 
 # Gives a ship its voice nodes once its layout exists.
 func _add_engine_voices(combatant: Combatant) -> void:
+	if combatant.ship.flown_body() != combatant.ship:
+		return  # a capital's drive is `CapitalDrives`'
 	if not combatant.ship.is_node_ready():
 		combatant.ship.ready.connect(_add_engine_voices.bind(combatant), CONNECT_ONE_SHOT)  # its layout comes with its build
 		return
 	var hull: StringName = HullSounds.hull_of(combatant)
 	var loops: Dictionary = {}  # the slots `EngineAudio` fills, each with the hull's sound
 	for part: Array in [[&"main_burst", "main"], [&"rcs_burst", "rcs"]]:
-		var loop: AudioStreamWAV = _loop(HullSounds.engine(hull, part[1], part[0]))
+		var loop: AudioStreamWAV = loop_of(HullSounds.engine(hull, part[1], part[0]))
 		if loop != null:
 			loops[part[0]] = loop
 	_engines.add_voices(combatant, combatant == player, loops, BUS)
 
 
-func _listener_position() -> Vector3:
+## Where the game is heard from: the camera, else the player's ship.
+func listener_position() -> Vector3:
 	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
 	if camera != null:
 		return camera.global_position
@@ -561,7 +538,8 @@ func _sim() -> SimCore:
 func _update_warning(delta: float) -> void:
 	if player == null or not is_instance_valid(player.ship):
 		return
-	var fraction: float = player.damageable.hull.fraction()
+	var life: ShipLife = ShipLife.of(player.ship.flown_body())
+	var fraction: float = life.share if life != null else 1.0
 	if fraction >= WARNING_HULL or player.damageable.hull.destroyed:
 		_warn_in_s = 0.0
 		return

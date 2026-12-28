@@ -1,9 +1,10 @@
 class_name CapitalContacts
 extends RefCounted
 ## The capital ships the HUD may mark this frame (M8-T08): every capital targetable in play, a tier-parked one where its row flies,
-## as `{id, position, radius_m, label, faction, role, unknown}` (World-local; `id` is the targetable's, as the selection's). Capitals are few, so
+## as `{id, position, radius_m, label, faction, role, unknown, told_m}` (World-local; `id` is the targetable's, as the selection's). Capitals are few, so
 ## a walk of their own group is cheap; `CapitalMarksLayout` decides which get a marker. A hostile stealthy one is not there past
-## the sensors, and `unknown` (with no class to read) until it is near enough to tell or locked.
+## the sensors, and `unknown` (with no class to read) until it is near enough to tell or locked; `told_m` is
+## how near that is, 0 for a ship that keeps no secret.
 
 
 ## The capitals of `tree` within `max_range_m` of `own_body`, not its own.
@@ -30,8 +31,11 @@ static func gather(tree: SceneTree, own_body: Node3D, max_range_m: float,
 		if silent and range_m > sensor_range_m:
 			continue
 		var unknown: bool = silent and not TargetCategories.is_identified(range_m, heard_m)
+		var told_m: float = 0.0
+		if Stealth.level_of(body.get_instance_id()) != Stealth.Level.NONE:
+			told_m = TargetCategories.IDENT_RANGE_M if Stealth.hides(body.get_instance_id()) else TargetCategories.CAPITAL_IDENT_M
 		var hull: Damageable = Damageable.of(body)
 		out.append({"id": t.get_instance_id(), "position": at, "radius_m": hull.bounding_radius if hull != null else 0.0,
 				"label": TargetMenu.UNKNOWN_LABEL if unknown else t.class_label if not t.class_label.is_empty() else t.display_name,
-				"faction": t.faction, "role": t.role, "unknown": unknown})
+				"faction": t.faction, "role": t.role, "unknown": unknown, "told_m": told_m})
 	return out

@@ -203,7 +203,7 @@ func start_player() -> String:
 		return why
 	var s: Station = station()
 	_ship = services.ship
-	_capability = ShipCapability.from_spec(_ship.spec, _ship.get_layout())
+	_capability = _ship.capability()
 	_assist_was = _ship.assist_on
 	_ship.assist_on = true
 	visit = CargoVisit.new(not is_loaded(), hold_s())  # the ship's cargo state picks the work: a loaded ship unloads
@@ -474,9 +474,7 @@ func _turn(s: Station) -> Vector3:
 # The station's solids the docking autopilot flies round (`data/station/docking.json`'s `keep_out`).
 static func _keep_out_boxes() -> Array[AABB]:
 	if _boxes.is_empty():
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DockingDirector.DATA_PATH)) \
-				if FileAccess.file_exists(DockingDirector.DATA_PATH) else null
-		_boxes = DockKeepOut.boxes_from((parsed as Dictionary).get("keep_out") if parsed is Dictionary else null)
+		_boxes = DockKeepOut.boxes_from(JsonFile.object_if_any(DockingDirector.DATA_PATH).get("keep_out"))
 	return _boxes
 
 

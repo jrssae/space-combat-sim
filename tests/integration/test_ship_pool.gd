@@ -149,6 +149,16 @@ func test_a_reused_ship_shows_nothing_of_its_last_pilot() -> void:
 	assert_false(again.ship.hulk, "a live ship again, not the last pilot's hulk")
 
 
+func test_a_reused_ship_flies_for_its_own_people_again() -> void:
+	var first: Combatant = pool.acquire("RAIDER 1", UniversePos.new(0.0, 0.0, -100.0))
+	HangarCraft.give_faction(first, Factions.EARTH_ALLIANCE)
+	pool.release(first)
+	for k: int in POOL_SIZE:
+		var c: Combatant = pool.acquire("RAIDER %d" % (k + 2), UniversePos.new(0.0, 0.0, 200.0 * k))
+		var sides: Array[StringName] = [c.faction, c.targetable.faction, c.damageable.faction, c.cannon.faction, c.ship.targeting.system.own_faction]
+		assert_eq(sides.count(Factions.RAIDERS), 5, "%s: %s" % ["the one used before" if c == first else "another", sides])
+
+
 func test_release_parks_the_ship_again() -> void:
 	var raider: Combatant = pool.acquire("RAIDER 1", UniversePos.new(0.0, 0.0, -100.0), Basis.IDENTITY, Vector3(0.0, 0.0, -9.0))
 	pool.release(raider)
@@ -196,7 +206,7 @@ func test_a_rebase_moves_parked_and_active_ships_alike() -> void:
 func test_an_acquired_raider_is_targeted_and_hit_like_any_ship() -> void:
 	var raider: Combatant = pool.acquire("RAIDER 1", UniversePos.new(0.0, 0.0, -300.0))
 	var cmd := CombatCommand.new()
-	cmd.target_next = true
+	cmd.target_nearest = true
 	player.ship.targeting.refresh()
 	player.ship.targeting.apply(cmd)
 	assert_eq(player.ship.targeting.selected_name(), "RAIDER 1")
@@ -249,7 +259,7 @@ func test_despawn_all_and_target() -> void:
 	_console("spawn raider 80")
 	player.ship.targeting.refresh()
 	var cmd := CombatCommand.new()
-	cmd.target_next = true
+	cmd.target_nearest = true
 	player.ship.targeting.apply(cmd)
 	assert_true(_console("despawn target").ok)
 	assert_eq(pool.alive().size(), 1)
@@ -278,12 +288,12 @@ func test_next_name_reuses_the_lowest_free_number() -> void:
 
 
 func test_spawn_with_a_behaviour_gives_the_raider_that_brain() -> void:
-	for behaviour: String in ["idle", "patrol", "attack", "aggro"]:
+	for behaviour: String in ["idle", "ai"]:
 		pool.release(pool.alive()[0]) if not pool.alive().is_empty() else null
 		assert_true(_console("spawn raider %s 400" % behaviour).ok, behaviour)
 		var raider: Combatant = pool.alive()[0]
 		assert_not_null(raider.driver.brain, behaviour)
-		assert_eq(raider.driver.brain.describe()["behaviour"], behaviour)
+		assert_eq(raider.driver.brain is AiPilot, behaviour == "ai", behaviour)
 
 
 func test_spawn_without_a_behaviour_is_an_idle_raider_as_before() -> void:
@@ -295,34 +305,35 @@ func test_spawn_without_a_behaviour_is_an_idle_raider_as_before() -> void:
 
 func test_spawn_rejects_nonsense() -> void:
 	assert_false(_console("spawn raider banana").ok)
-	assert_false(_console("spawn raider attack 100 0 0 7").ok)
-	assert_false(_console("spawn raider attack soon").ok)
+	assert_false(_console("spawn raider ai 100 0 0 7").ok)
+	assert_false(_console("spawn raider ai soon").ok)
+	assert_eq(pool.alive().size(), 0)
+
+
+func test_spawn_names_the_words_that_work_for_one_that_is_gone() -> void:
+	for word: String in ["attack", "patrol", "aggro"]:
+		var refused: ConsoleResult = _console("spawn raider %s 400" % word)
+		assert_false(refused.ok, word)
+		assert_string_contains(refused.error, "a raider takes idle or ai, not %s" % word)
 	assert_eq(pool.alive().size(), 0)
 
 
 func test_selected_brain_describes_the_selected_raiders_state() -> void:
-	_console("spawn raider attack 900")
+	_console("spawn raider ai 900")
 	var registry: ConsoleRegistry = DebugConsole.registry
 	assert_eq(registry.format_path("raiders.selected_brain"), "raiders.selected_brain = none", "nothing selected")
 	assert_true(_console("set targeting.selected \"RAIDER 1\"").ok)
+	for i: int in 3:  # its first think
+		await get_tree().physics_frame
 	assert_string_contains(registry.format_path("raiders.selected_brain"), "behaviour: attack")
-	assert_string_contains(registry.format_path("raiders.selected_brain"), "state: approach")
+	assert_string_contains(registry.format_path("raiders.selected_brain"), "target: PLAYER")
 
 
 func test_a_released_raider_loses_its_brain() -> void:
-	_console("spawn raider attack 400")
+	_console("spawn raider ai 400")
 	var raider: Combatant = pool.alive()[0]
 	pool.release(raider)
 	assert_null(raider.driver.brain)
-
-
-func test_patrol_spawn_waypoints_are_around_the_spawn_point() -> void:
-	_console("spawn raider patrol 500")
-	var brain := pool.alive()[0].driver.brain as PatrolBrain
-	assert_eq(brain.waypoints.size(), 3)
-	var spawn_at: Vector3 = pool.alive()[0].ship.global_position
-	for waypoint: UniversePos in brain.waypoints:
-		assert_lt(world.universe_to_local(waypoint).distance_to(spawn_at), 1000.0)
 
 
 # A node the pools build once at load and only switch afterwards (D22): a pooled ship or a pooled break-up chunk.

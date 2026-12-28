@@ -87,6 +87,9 @@ func setup(services: GameServices, p_jumps: JumpPointPool) -> void:
 	facts.setup(services)
 	if player != null:
 		_actors["player"] = player
+	var station: Station = services.far_props.station if services.far_props != null else null
+	if station != null:
+		_actors[MissionWorld.key(Station.DISPLAY_NAME)] = station  # an objective may lead to it
 	for buoy: NavBuoy in services.buoys:
 		_actors[MissionWorld.key(buoy.display_name)] = buoy
 	if gates != null:
@@ -150,7 +153,7 @@ func refresh(snapshot: MissionWorld, names: PackedStringArray) -> void:
 ## says, so its tank is refilled and its assist starts afresh as well.
 func place(actor: String, at: UniversePos) -> void:
 	var node: Node3D = _node_of(MissionWorld.key(actor))
-	if node == null:
+	if node == null or node is Station:
 		return
 	if node == world.focus:
 		world.return_home()  # the player's mission places are measured on the home rail (M7-T71)
@@ -458,13 +461,36 @@ func local_position(actor: String) -> Variant:
 	return node.global_position if node != null else null
 
 
-## The ship `actor`'s hull, 0..1, for the HUD's bar (M7-T54); 0 once it is lost or out of play.
+## How far the ship `actor` is from being lost (`ShipLife`), 0..1, for the HUD's bar (M7-T54); 0 once it is lost or out of play.
 func hull_fraction(actor: String) -> float:
 	var k: String = MissionWorld.key(actor)
 	var c := _actors.get(k) as Combatant
 	if c == null or _node_of(k) == null:
 		return 0.0
-	return c.damageable.hull.fraction()
+	var life: ShipLife = ShipLife.of(c.ship.flown_body())
+	return life.share if life != null else 0.0
+
+
+## The hold of the mining ship `actor` (`CapitalPoses.hold_room`), its middle a place in the universe; {} for a ship with none.
+func hold_of(actor: String) -> Dictionary:
+	var node: Node3D = _node_of(MissionWorld.key(actor))
+	var cap := ((node as Ship).flown_body() if node is Ship else node) as CapitalShip
+	var room: Dictionary = cap.poses.hold_room() if cap != null and cap.poses != null else {}
+	if not room.is_empty():
+		room["at"] = cap.world.to_universe(room["at"])
+	return room
+
+
+## Whether the capital named `ship_name` dies as in a cutscene (`CapitalShip.cutscene_death`), a scenario's or a fleet's too, which are no
+## actors. False when none in play has the name.
+func set_cutscene_death(ship_name: String, on: bool) -> bool:
+	var found: bool = false
+	for node: Node in world.get_tree().get_nodes_in_group(CapitalShip.GROUP):
+		var cap := node as CapitalShip
+		if cap != null and not cap.damageable.hull.destroyed and MissionWorld.key(cap.targetable.display_name) == MissionWorld.key(ship_name):
+			cap.cutscene_death = on
+			found = true
+	return found
 
 
 ## The `Targetable` id of the actor `actor` (its radar contact), or 0 when it is not in play or has no marker (M5-T25).
@@ -495,6 +521,11 @@ func _carrier_left(k: String) -> bool:
 	return bool(_carrier_fates[k])
 
 
+# A stopped ship raiders have held too long is out of play, as a destroyed one is.
+func _left_to_raiders(body: Node) -> bool:
+	return _services != null and _services.stopped_ships != null and _services.stopped_ships.is_lost(body)
+
+
 # The node of a live actor (the ship's body or the buoy), or null when it is unknown, parked, destroyed or flying another name.
 # A fighter riding in on its carrier's cradle is live, though it is out of play until its launch (M8-T08).
 func _node_of(k: String) -> Node3D:
@@ -504,12 +535,12 @@ func _node_of(k: String) -> Node3D:
 	if thing is CapitalBody:
 		var cap := thing as CapitalBody
 		var in_play: bool = cap.is_inside_tree() and cap.visible and cap.process_mode != Node.PROCESS_MODE_DISABLED \
-				and not cap.damageable.hull.destroyed and not cap.is_hulk() and MissionWorld.key(cap.targetable.display_name) == k
+				and not cap.damageable.hull.destroyed and not cap.is_hulk() and not _left_to_raiders(cap) and MissionWorld.key(cap.targetable.display_name) == k
 		return cap if in_play and not _carrier_fates.has(k) else null
 	if thing is Combatant:
 		var c := thing as Combatant
 		var hidden: bool = not c.ship.visible or c.ship.process_mode == Node.PROCESS_MODE_DISABLED if c.ship != null else true
-		if c.ship == null or not c.ship.is_inside_tree() or c.damageable.hull.destroyed \
+		if c.ship == null or not c.ship.is_inside_tree() or c.damageable.hull.destroyed or _left_to_raiders(c.ship) \
 				or (hidden and not c.ship.has_meta(CarrierJumps.RIDING_META)):
 			return null
 		if c != player and MissionWorld.key(c.targetable.display_name) != k:
@@ -517,6 +548,8 @@ func _node_of(k: String) -> Node3D:
 		return c.ship
 	if thing is Jumpgate:
 		return thing as Jumpgate
+	if thing is Station:
+		return null if (thing as Station).is_destroyed() else thing as Station
 	if thing is NavBuoy:
 		var buoy := thing as NavBuoy
 		return buoy if buoy.is_inside_tree() and buoy.visible and not buoy.is_destroyed() else null

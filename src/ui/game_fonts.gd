@@ -58,7 +58,8 @@ static func body() -> Font:
 static func slanted_body() -> Font:
 	var out := FontVariation.new()
 	out.base_font = body()
-	out.variation_transform = Transform2D(Vector2(1.0, 0.0), Vector2(ITALIC_SLANT, 1.0), Vector2.ZERO)
+	# The engine reads the lean from the x axis' second number; on the other axis it would tip each letter's baseline instead.
+	out.variation_transform = Transform2D(Vector2(1.0, ITALIC_SLANT), Vector2(0.0, 1.0), Vector2.ZERO)
 	return out
 
 

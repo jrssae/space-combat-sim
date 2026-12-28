@@ -27,6 +27,8 @@ func setup(p_services: GameServices) -> void:
 	_jumps_before = services.gates.jump.completed if services.gates != null else 0
 	services.hits.hit_resolved.connect(_on_hit)
 	services.director.ship_destroyed.connect(_on_ship_destroyed)
+	if services.stopped_ships != null:
+		services.stopped_ships.ship_lost.connect(_on_ship_lost)
 	services.director.buoy_destroyed.connect(func(_buoy: NavBuoy, _info: HitInfo) -> void: counts[&"buoys_lost"] += 1)
 	services.director.capital_destroyed.connect(_on_capital_lost)
 	_carriers = CarrierJumps.attach(services.world)
@@ -68,10 +70,18 @@ func _on_hit(info: HitInfo) -> void:
 		counts[&"hostile_hits"] += 1
 
 
+# A civilian ship left stopped among raiders counts as a destroyed one.
+func _on_ship_lost(body: Node3D) -> void:
+	if body is Ship:
+		counts[&"civilians_lost"] += 1
+
+
 func _on_ship_destroyed(combatant: Combatant, _info: HitInfo) -> void:
 	if combatant == services.combatant:
 		return
 	if combatant.civilian:
+		if services.stopped_ships != null and services.stopped_ships.is_lost(combatant.ship):
+			return  # counted when raiders had held it too long
 		counts[&"civilians_lost"] += 1
 	elif services.ships.type_of(combatant) == ShipPool.ALLY_TYPE:
 		counts[&"starfuries_lost"] += 1

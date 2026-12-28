@@ -54,6 +54,17 @@ func test_beam_specs_warm_no_impact_flash() -> void:
 	assert_false(WeaponSpec.known_bolt_colors().has(beam.bolt_color), "a beam's colour is not a bolt's")
 
 
+func test_the_warlocks_bow_cannons_look_heavier_than_the_omegas_beams() -> void:
+	var bow: WeaponSpec = WeaponSpec.of_weapon(&"ea_particle_cannon_heavy")
+	var omega: WeaponSpec = WeaponSpec.of_weapon(&"ea_sweep_beam")
+	assert_gt(bow.beam_width_m, omega.beam_width_m)
+	assert_gt(bow.beam_least_px, BeamDraw.MIN_PX, "from afar too")
+	assert_gt(bow.bolt_color.get_luminance(), 2.0 * omega.bolt_color.get_luminance())
+	assert_true(bow.beam_strike_m > 0.0 and bow.beam_light_m > 0.0, "it glows where it strikes, and lights the hulls")
+	assert_between(bow.bolt_color.h * 360.0, 45.0, 60.0, "yellow, not orange")
+	assert_lt(omega.bolt_color.h * 360.0, 20.0, "and the Omega's red")
+
+
 func test_the_omegas_mounts_are_six_sustained_beams_with_hemisphere_arcs() -> void:
 	var hardpoints: Dictionary = {"weapons": [
 		{"name": "plasma_top_1", "kind": "turret", "weapon": "ea_plasma_heavy", "position": [0, 84, -450]},
@@ -72,7 +83,7 @@ func test_the_omegas_mounts_are_six_sustained_beams_with_hemisphere_arcs() -> vo
 	var packed: PackedFloat64Array = mounts[0]["packed"]
 	assert_eq(packed.size(), BeamMounts.SPEC_LEN)
 	assert_eq(packed[0], float(WeaponSpec.BEAM_SUSTAINED))
-	assert_eq(packed[2], 40.0, "the Omega's damage scale is 1")
+	assert_eq(packed[2], 100.0, "the Omega's damage scale is 1")
 	assert_eq(packed[3], 3.0)
 	assert_eq(packed[4], 12.0)
 	assert_eq(packed[6], 7000.0)

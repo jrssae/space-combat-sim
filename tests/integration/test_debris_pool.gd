@@ -82,6 +82,18 @@ func test_each_chunk_draws_its_own_textured_mesh_on_the_hulls_materials() -> voi
 # --- a break-up --------------------------------------------------------------------------------------------------
 
 
+func test_the_pieces_of_a_blown_up_craft_do_not_glow() -> void:
+	var lit: float = 0.0
+	for chunk: DebrisChunk in _burst():
+		var mesh: Mesh = chunk.mesh_instance.mesh
+		for i: int in mesh.get_surface_count():
+			for energy: Variant in CapitalHulkLights._energies(mesh.surface_get_material(i)).values():
+				lit += float(energy)
+			for energy: Variant in CapitalHulkLights._energies(chunk.mesh_instance.get_active_material(i)).values():
+				assert_eq(float(energy), 0.0, "%s, surface %d: engines and canopy too" % [chunk.chunk_name, i])
+	assert_gt(lit, 0.0, "its pieces had something to put out")
+
+
 func test_a_burst_takes_a_set_and_places_every_chunk_at_its_offset() -> void:
 	var launched: Array[DebrisChunk] = _burst()
 	assert_eq(launched.size(), 5)

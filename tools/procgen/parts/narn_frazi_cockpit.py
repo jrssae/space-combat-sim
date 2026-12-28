@@ -31,6 +31,11 @@ EDGE_IN_M, EDGE_OUT_M = 0.004, 0.013  # the lit line along each window's edge, t
 # The canopy's bar beside the front pane: the pane's edge and the side window's, from the top down.
 BAR_INNER = ((0.115, 0.30, -0.22), (0.26, -0.10, -0.91), (0.47, -0.71, -1.96))
 BAR_OUTER = ((0.24, 0.32, -0.05), (0.43, -0.17, -0.83), (0.67, -0.76, -1.82))
+# The corners of the faces that fill that bar, on the starboard side: they are left out, so space shows between its edges.
+BAR_FILL = ((0.05, 0.45, 0.10), (0.12, 0.34, -0.26), (0.26, -0.06, -0.92), (0.47, -0.67, -1.98), (0.50, -0.78, -2.13), (0.50, -0.85, -2.13),
+            (0.15, 0.43, -0.03), (0.24, 0.35, -0.07), (0.43, -0.13, -0.84), (0.67, -0.73, -1.83))  # fmt: skip
+BAR_CORNER_M = 0.015  # how near a face's corner is to one of those
+RAIL_M = 0.024  # the solid rail along each window's edge, under its lit line
 # The side console: its edge under the window and its inner edge, from ahead to behind the pilot; two flat panels.
 SILL = ((0.64, -0.75, -1.55), (1.055, -0.475, -0.50), (1.055, -0.475, 0.45))
 CONSOLE_FOOT = ((0.44, -0.9191, -1.45), (0.66, -0.80, -0.45), (0.66, -0.80, 0.45))
@@ -120,12 +125,19 @@ class _Panel:
 
 
 # --- the canopy from inside ----------------------------------------------------------------------------------------------------------
+def _fills_a_bar(tri: np.ndarray) -> bool:
+    """Whether a face of the canopy's shell, seen from the eye, lies between the edges of a bar beside the front pane."""
+    corners = tri * [1.0 if tri[:, 0].sum() > 0.0 else -1.0, 1.0, 1.0]
+    return bool((np.linalg.norm(corners[:, None] - np.array(BAR_FILL), axis=2).min(axis=1) < BAR_CORNER_M).all())
+
+
 def _frame(s: _Shell, eye: np.ndarray, style: Style) -> None:
-    """The canopy's and the cabin's shell from inside, and a thin lit line along the windows' edges."""
+    """The canopy's and the cabin's shell from inside but for the filling of the bars beside the front pane, and along the windows' edges a
+    rail with a thin lit line on it."""
     dark, edge = style.material("cockpit_dark"), style.material("cockpit_edge")
     pieces = {name: soup[..., :3] - eye for name, soup in source.drawn() if name in ("cockpit", "glass")}
     for tri in pieces["cockpit"]:
-        if tri[:, 2].min() < FRAME_AFT_Z and np.linalg.norm(np.cross(tri[1] - tri[0], tri[2] - tri[0])) > 1e-6:
+        if not _fills_a_bar(tri) and tri[:, 2].min() < FRAME_AFT_Z and np.linalg.norm(np.cross(tri[1] - tri[0], tri[2] - tri[0])) > 1e-6:
             s.poly(FRAME_SCALE * tri, dark)
     glass = pieces["glass"]
     uses: dict[tuple, list[tuple[np.ndarray, np.ndarray, np.ndarray]]] = {}
@@ -140,11 +152,12 @@ def _frame(s: _Shell, eye: np.ndarray, style: Style) -> None:
             continue
         out = unit(np.cross(np.cross(along, c - a), along))
         out = -out if float(out @ (c - a)) > 0.0 else out
-        s.poly([0.97 * (p + d * out) for p, d in ((a, EDGE_IN_M), (b, EDGE_IN_M), (b, EDGE_OUT_M), (a, EDGE_OUT_M))], edge)
+        for scale, near, far, paint in ((0.975, 0.0, RAIL_M, dark), (0.97, EDGE_IN_M, EDGE_OUT_M, edge)):
+            s.poly([scale * (p + d * out) for p, d in ((a, near), (b, near), (b, far), (a, far))], paint)
 
 
 def _bars(s: _Shell, style: Style) -> None:
-    """The green lattice on the bar either side of the front pane."""
+    """The green lattice of the bar either side of the front pane, with nothing behind it."""
     green = style.material("cockpit_lattice")
 
     def rail(points: Sequence[Sequence[float]], t: float) -> np.ndarray:
@@ -156,7 +169,7 @@ def _bars(s: _Shell, style: Style) -> None:
 
     normal = unit(np.cross(spot(0.9, 0.5) - spot(0.6, 0.5), spot(0.75, 0.9) - spot(0.75, 0.1)))
     normal = -normal if float(normal @ spot(0.75, 0.5)) > 0.0 else normal
-    stops = np.linspace(0.12, 0.97, 9)
+    stops = np.linspace(-0.12, 0.97, 11)  # from the roof, past the bar's upper end, to the dash
     for k, (t0, t1) in enumerate(zip(stops[:-1], stops[1:], strict=True)):
         x0, x1 = (0.22, 0.78) if k % 2 == 0 else (0.78, 0.22)
         w = 0.016

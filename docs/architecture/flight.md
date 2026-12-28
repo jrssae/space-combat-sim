@@ -43,6 +43,15 @@ thrust is -Z, forward) and a retro nozzle (exhaust -Z). RT drives both right mai
 right retros, LB both left retros. Nozzle positions `p_i` come from hardpoints relative to the body origin;
 `r_i = p_i - center_of_mass`. Nozzle groups: `R_MAIN, L_MAIN, R_RETRO, L_RETRO`.
 
+**A load.** `spec` below is `ShipBody.flown_spec()`: the type's own `ShipSpec`, or its copy with the mass and inertia the ship has with
+its cargo (`ShipSpec.loaded`, shared by every ship with that load). `ShipBody.set_load` is the one way in (`CargoPods` and
+`CargoHull` call it on every change): the body, the GDScript model, the native step's slot (`ScsFlightStep.set_load`), the ship's tier row
+(`tier_set_type`) and `ShipBody.capability()` follow. That `ShipCapability` is one object per ship, read again in place, so
+pilots, gates and docking plan with the acceleration the ship has now (the native brain's copy follows by its `changed` signal). The
+thrust stays, so a load costs acceleration. Never plan a ship's flight from `ship.spec.mass`.
+`data/ships/cargo_weights.json` has the weight of one box per hull, the model generator's own. A Bokmai's spec is the bare hull and its
+pods add to it; a Saturn's is the ship full, and each box or tank off it (`FreighterCargo`) takes its weight and inertia away.
+
 ```
 # inputs: c (FlightCommand), v_b, w_b (body frame), env_accel_b (body frame, ZERO in M1), assist_on, dt
 #         layout (ThrusterLayout), spec (ShipSpec); state: d_s (smoothed pod-yaw command, in FlightAssist)
@@ -83,7 +92,7 @@ elif assist_on:
     tau_des  = inertia * assist_gain_k * (w_target - w_b)          # diagonal inertia, per axis
     residual = tau_des - tau_pods
     overflow = residual - clamp(residual, -rcs_torque_max, rcs_torque_max)
-    if overflow.y != 0:            # more yaw is needed than RCS has: trim the groups fighting it (never raise any)
+    if overflow.y != 0 and trims:  # more yaw is needed than RCS has: trim the groups fighting it (never raise any)
         cause = groups g with sign(tau_g.y) == -sign(overflow.y)   # empty when the stick alone asks too much
         lam   = 1 if cause is empty else max(0, 1 - |overflow.y| / Σ_{g in cause} |tau_g.y|)
         level[g] *= lam for g in cause;  recompute F_pods, tau_pods;  residual = tau_des - tau_pods
@@ -112,14 +121,21 @@ mass_flow = (Σ |F_i| + |rcs_force|) / exhaust_velocity     # the Ship draws it 
 
 Reaction mass (M2-T14). `FuelTank` (pure) starts full at `fuel_capacity_kg`; the Ship calls `draw(mass_flow, dt)`
 after each `compute`. `settings.fuel_unlimited` (default true, the M1 decision) makes the tank read full and never
-draws it down. When a finite tank is empty the Ship passes `has_propellant = false` to `compute`: every pod nozzle and
+draws it down. When a finite tank is empty the Ship passes `Drive.DRY` to `compute`: every pod nozzle and
 the RCS translation force are cut to zero (`FlightOutput.propellant_empty`), whatever the mode or the brake asks.
 RCS torque is not reaction-mass limited (it was never in `mass_flow`), so an empty ship can still turn but not thrust.
+`Drive.THRUSTERS` is a ship whose main engines are shot out: its main nozzles are dark, the retros and the RCS work.
 The ship's `mass` stays constant as the tank empties; `reset_to` (respawn) refuels.
 
 The Ship also applies `apply_central_force(mass * World.environment_accel(position))` every tick (zero in M1).
 Gravity is an environmental force, not a flight-model concern; `env_accel_b` enters the model only as
 feed-forward for the brake (and later velocity-hold assists).
+
+Which ships are trimmed (`FlightModel.trims`): those with a side whose engines at full thrust turn the ship at least
+`FlightAssist.TRIM_LEAST_SHARE` (15 %) as hard as the RCS does. It is worked out once from the spec and the layout. Pods far out steer the ship, so
+the Starfury, the Thunderbolt and most fighters are trimmed. Engines close to the middle of a long hull barely turn it (0.4 % to 11 % on
+the capitals, about 2 % on the freighters): trimming them cost half the thrust, helped the turn by next to nothing, and
+the engines went dark and came back as each turn started and stopped. Those ships keep both sides burning.
 
 Why trim only yaw: with one command per side, a side's upper and lower pods fire equally, so their pitch torques
 cancel and axial nozzles produce no roll. A unit test asserts `|tau_pods.x|, |tau_pods.z| < 1e-6` for every
@@ -173,7 +189,7 @@ Expected test behaviour (verified headless): with F applied for n ticks from res
   Stick centred and sides even means "stop rotating". The flight computer knows the pods' torque
   exactly (from hardpoints) and treats it as feed-forward: it lets pod torque drive the turn-in, cancels the
   excess with RCS once the commanded rate is reached, and trims (only ever reduces) the side causing it when RCS
-  authority is not enough. The pilot's trigger and bumper levels are a ceiling, never exceeded. Translation is
+  authority is not enough, on ships whose engines steer them (§5.2). The pilot's trigger and bumper levels are a ceiling, never exceeded. Translation is
   untouched except by that trim and by the brake.
 - **Assist OFF**: raw Newtonian. Pods fire exactly as demanded and their r × F torque acts in full, so uneven
   triggers tank-steer the ship. The stick commands raw RCS torque. Nothing damps rotation. This is the

@@ -16,6 +16,8 @@ var damageable: Damageable = null
 var driver: AiPilotDriver = null
 ## The defensive turrets (M5-T21), one per `turrets[]` entry of the hull's hardpoints, built when the ship is ready.
 var turrets: Array[TurretMount] = []
+## A civilian craft's drive and turrets as parts of their own, or null for any other ship.
+var parts: CraftParts = null
 ## The missiles under its wings, or null for a hull that carries none.
 var missiles: MissileRack = null
 ## A civilian ship (M5-T21): other civilians' turrets defend it too.
@@ -44,9 +46,16 @@ func apply_commands(flight: FlightCommand, combat: CombatCommand) -> void:
 	cannon.set_combat_command(missiles.take(combat, cannon) if missiles != null else combat)
 
 
-## Its guns charged and ready, and a missile at every station: a repair in a dock, a respawn, a ship out of the pool.
-func rearm() -> void:
+## Its guns charged and ready. As a new ship (a respawn, one out of the pool) it has every missile and torpedo it was built for too; what a
+## dock brings is `MissileRack.docked`'s.
+func rearm(new_ship: bool = true) -> void:
 	if cannon != null:
 		cannon.reset_gate()
+	if not new_ship:
+		return
 	if missiles != null:
 		missiles.refill()
+	var flown := ship as FlownCapital
+	var guns: CapitalGuns = CapitalGuns.of(flown.capital.get_parent()) if flown != null else null
+	if guns != null:
+		guns.tubes.refill(flown.capital)

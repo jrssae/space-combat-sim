@@ -69,9 +69,6 @@ var _answer: BrainAnswer = null
 # The drivers the host steps (M4-T35), by their pilots' slots; the relation matrix as last built (the core's faction count,
 # the table and its revision).
 var _hosted: Dictionary[int, AiPilotDriver] = {}
-var _matrix_count: int = -1
-var _matrix_table: FactionTable = null
-var _matrix_revision: int = -1
 ## Hosted drivers the last flush stepped (a readout).
 var hosted_stepped: int = 0
 ## Wall-clock microseconds the last flush spent joining the previous tick's job (M4-T24; a readout).
@@ -323,18 +320,19 @@ func _apply_rows(launched: Launched, out: PackedFloat64Array, head: PackedInt64A
 	var queued: int = drivers.size()
 	while k + 1 < head.size():
 		var i: int = head[k]
-		var driver: AiPilotDriver = null
+		var held: Variant = null  # untyped: the ship may have been freed while the job ran
 		var brain: PilotBrain = null
 		if i < queued:
-			driver = drivers[i]
+			held = drivers[i]
 			brain = launched.brains[i]
 		elif i - queued < hosted_slots.size():
 			var slot: int = int(hosted_slots[i - queued])
-			driver = launched.hosted_drivers.get(slot)
+			held = launched.hosted_drivers.get(slot)
 			brain = launched.hosted_brains.get(slot)
 		k += 2
-		if driver == null or not is_instance_valid(driver):
+		if not is_instance_valid(held):
 			continue
+		var driver: AiPilotDriver = held
 		if brain == null or driver.brain != brain or not driver.is_inside_tree():
 			_count_stale()
 			continue
@@ -404,7 +402,7 @@ func _turrets_waiting() -> bool:
 	return sim != null and (sim.turret_count() > 0 or int(sim.core.capital_count()) > 0)
 
 
-# What the hosted drivers' step reads this tick (M4-T35): the frame, the contexts that changed, the relation matrix.
+# What the hosted drivers' step reads this tick (M4-T35): the frame, the contexts that changed, the relations.
 func _prepare_hosted() -> void:
 	var frame: Array = AiPilotDriver.driver_frame()
 	_host.set_driver_frame(get_physics_process_delta_time(), frame[0], frame[1], frame[2], frame[3], frame[4],
@@ -415,19 +413,8 @@ func _prepare_hosted() -> void:
 	var sim: SimCore = SimCore.for_tree(get_tree())
 	if sim == null:
 		return
-	var names: Array = sim.core.factions()
-	var table: FactionTable = Factions.table()
-	if names.size() == _matrix_count and table == _matrix_table and table.revision == _matrix_revision:
-		return
-	_matrix_count = names.size()
-	_matrix_table = table
-	_matrix_revision = table.revision
-	var matrix := PackedByteArray()
-	matrix.resize(names.size() * names.size())
-	for a: int in names.size():
-		for b: int in names.size():
-			matrix[a * names.size() + b] = Factions.relation(names[a], names[b])
-	_host.set_relation_matrix(matrix, names.size())
+	sim.refresh_relations()
+	_host.take_relations(sim.core)
 
 
 # A new tick's batch: what every ship in it shares.

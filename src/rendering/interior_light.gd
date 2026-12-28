@@ -26,6 +26,15 @@ static func set_inside(root: Node, inside: bool) -> void:
 		set_inside(child, inside)
 
 
+## Gives every mesh under `root` (and `root` itself) the docking bay's light for craft, or takes it away.
+static func set_bay_craft(root: Node, inside: bool) -> void:
+	if root is GeometryInstance3D:
+		var mesh := root as GeometryInstance3D
+		mesh.layers = (mesh.layers | LightRig.BAY_CRAFT_LAYER) if inside else (mesh.layers & ~LightRig.BAY_CRAFT_LAYER)
+	for child: Node in root.get_children():
+		set_bay_craft(child, inside)
+
+
 ## Whether any mesh under `root` is in the interior light.
 static func is_inside(root: Node) -> bool:
 	if root is GeometryInstance3D and ((root as GeometryInstance3D).layers & LightRig.INTERIOR_LAYER) != 0:

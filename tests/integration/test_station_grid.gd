@@ -198,6 +198,23 @@ func test_the_guns_never_fire_first_and_open_on_the_side_that_fired() -> void:
 	assert_eq(station.grid.free_sides().size(), 1, "a hit on the station itself frees it")
 
 
+func test_the_guns_leave_an_enemys_ship_without_a_gun_alone() -> void:
+	if not await _start():
+		return
+	var at: Vector3 = _at_mount("W1-Ts", 800.0)
+	var shuttle: Combatant = scene.ship(&"ea_shuttle", Factions.RAIDERS, "SHUTTLE", at, {}, 1, true)
+	scene.attach()
+	TurretMount.rebind_all()
+	await scene.grid_up(station)
+	station.grid.set_free(Factions.RAIDERS, true)
+	await _ticks(300)
+	assert_eq(_gun_shots(), 0, "weapons free, and nobody shoots at the shuttle")
+	shuttle.ship.global_position = at + Vector3(0.0, 60000.0, 0.0)
+	_raider(at)
+	await _ticks(300)
+	assert_gt(_gun_shots(), 0, "a fighter in the same place is shot at")
+
+
 func test_a_twin_turrets_two_guns_take_two_drones_at_different_bearings_each_on_its_own_beat() -> void:
 	if not await _start():
 		return

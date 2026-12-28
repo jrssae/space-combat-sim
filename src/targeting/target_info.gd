@@ -4,7 +4,7 @@ extends RefCounted
 ## from the live `Targetable`s, so nothing holds a stale world position across a `World.rebase()`.
 ##
 ## `position` and `velocity` are `World`-local (metres, m/s): candidates are within sensor range (25 km) of the ship,
-## where float32 is still millimetre-accurate. `faction` is the IFF seam (§14.9): `&"neutral"` for every M1 buoy;
+## where float32 is still millimetre-accurate. `faction` is the IFF seam (§14.9): `Factions.NAVIGATION` for every buoy;
 ## allies and enemies arrive with M2.
 
 ## Identity of the target for as long as it exists (the `Targetable` node's instance id). Never 0: 0 means "none".
@@ -14,8 +14,12 @@ var display_name: String = ""
 var faction: StringName = &"neutral"
 var position: Vector3 = Vector3.ZERO
 var velocity: Vector3 = Vector3.ZERO
-## Hull 0..1 of the target, or -1 when it has no hull (a buoy): the HUD's hull bar (M2-T08).
+## How far the target is from being lost, 0..1 (`ShipLife`: its hull's, for any ship without sections), or -1 when it has no hull:
+## the HUD's hull bar (M2-T08). `hull_part` is the kind of section that sets it, "" while the hull does.
 var hull_fraction: float = -1.0
+var hull_part: String = ""
+## What its hull warns whoever looks at it of, such as a reactor about to blow (`CapitalOverheat`); "" for nothing.
+var warning: String = ""
 ## Radius of a sphere around the target that holds it (its `Damageable`'s), metres; 0 when unknown. Sizes the HUD's target box.
 var bounding_radius: float = 0.0
 ## Damage by main component, 0..1 per zone of `damage_layout` (empty without zones): the HUD's target silhouette.
@@ -31,6 +35,11 @@ var role: int = 0
 var interaction_kind: StringName = &""
 ## A station (`Targetable.station`): the radar draws it as a rectangle.
 var station: bool = false
+## Gives the point of its hull nearest to a point (both World): a station's (`Station.nearest_hull`), whose middle is kilometers inside
+## it. Unset for everything else, whose distance is to `position`.
+var skin: Callable = Callable()
+## A civilian ship that cannot move (`StoppedShips.cannot_move`).
+var disabled: bool = false
 
 ## How many have been built in this process (M4-T02): a work count for tests and profiling, never gameplay.
 static var built_count: int = 0
@@ -47,6 +56,16 @@ func _init(p_id: int = 0, p_display_name: String = "", p_faction: StringName = &
 	velocity = p_velocity
 	hull_fraction = p_hull_fraction
 	bounding_radius = p_bounding_radius
+
+
+## Where the distance from `from` to it is counted to.
+func near_point(from: Vector3) -> Vector3:
+	return skin.call(from) if skin.is_valid() else position
+
+
+## The distance the pilot reads, m.
+func range_from(from: Vector3) -> float:
+	return TargetingSystem.range_between(from, near_point(from))
 
 
 func _to_string() -> String:

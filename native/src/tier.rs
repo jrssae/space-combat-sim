@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use godot::builtin::{Basis, Vector3};
 
-use crate::kernels::flight::{self, Body, Cmd, Rest};
+use crate::kernels::flight::{self, Body, Cmd, Drive, Rest};
 use crate::row_commands::{CommandMap, IdMap, RowCommand};
 use crate::rows::{FLAG_HULK, FLAG_HULL, FLAG_TIER, ROLE_CIVILIAN, ROLE_COMBAT, Rows};
 use crate::tier_draw::Own;
@@ -60,6 +60,8 @@ pub struct TierRows {
     pub assist_on: Vec<bool>,
     /// A hulk drifts: no force, no brain, never removed for being idle.
     pub hulk: Vec<bool>,
+    /// Its engines are shot out: no thrust, but its pilot and its guns are live (a hulk has neither).
+    pub adrift: Vec<bool>,
     /// A capital its own helm steers live (M10-T16): flown like a fighter, by its type's thrusters, on the command its
     /// helm writes into `commands` each tick, instead of the cruise law.
     pub helmed: Vec<bool>,
@@ -140,6 +142,7 @@ impl TierRows {
         self.pod_yaw.push(0.0);
         self.assist_on.push(true);
         self.hulk.push(false);
+        self.adrift.push(false);
         self.helmed.push(false);
         self.ordinal.push(ordinal);
         self.seen_seq.push(0);
@@ -182,6 +185,7 @@ impl TierRows {
         self.pod_yaw.swap_remove(at);
         self.assist_on.swap_remove(at);
         self.hulk.swap_remove(at);
+        self.adrift.swap_remove(at);
         self.helmed.swap_remove(at);
         self.ordinal.swap_remove(at);
         self.seen_seq.swap_remove(at);
@@ -408,7 +412,7 @@ fn beat(
         rest,
         t.assist_on[i],
         dt_beat,
-        true,
+        if t.adrift[i] { Drive::Thrusters } else { Drive::Full },
         scratch,
     );
     t.pod_yaw[i] = pod_yaw;

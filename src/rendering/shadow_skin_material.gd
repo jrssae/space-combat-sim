@@ -20,10 +20,10 @@ const KEY: String = "shadow_skin"
 const VEIN_GLOW: StringName = &"vein_glow"
 const PHASE: StringName = &"phase"
 const SHOT: StringName = &"shot"
+## Whose maps `HullMaps` keeps.
+const OWNER: StringName = &"ShadowSkinMaterial"
 const MAP_KEYS: Array[String] = ["normal", "orm"]
 
-## The materials made, with where their maps are, for `settings.texture_detail`.
-static var _made: Array[Dictionary] = []
 ## Each skin's fading twin, by the skin.
 static var _fading: Dictionary = {}
 ## Each skin's twin seen from within, by the skin.
@@ -45,22 +45,14 @@ static func make(dir: String, surface: Dictionary) -> ShaderMaterial:
 		material.set_shader_parameter(StringName(key), uniform_value(key, numbers[key]))
 	# The skin is laid out in the hull's authored frame; the mesh is drawn about its own middle.
 	var manifest: Dictionary = MeshAssets.read_manifest(dir.get_file(), dir.get_base_dir())
-	material.set_shader_parameter(&"skin_origin", _vec(manifest.get("centroid_offset", [0.0, 0.0, 0.0])))
-	apply_set(material, dir, surface)
-	_made.append({"material": material, "dir": dir, "surface": surface})
-	if not Settings.changed.is_connected(_on_setting_changed):
-		Settings.changed.connect(_on_setting_changed)
+	material.set_shader_parameter(&"skin_origin", JsonFile.vec3(manifest.get("centroid_offset", [0.0, 0.0, 0.0])))
+	HullMaps.keep(OWNER, material, dir, surface, apply_set)
 	return material
 
 
 ## Gives a material the maps of the texture set in use.
 static func apply_set(material: ShaderMaterial, dir: String, surface: Dictionary) -> void:
-	for key: String in MAP_KEYS:
-		var path: String = dir.path_join(MeshAssets.map_file(surface, key))
-		var texture: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path) else null
-		if texture == null:
-			push_warning("ShadowSkinMaterial: %s is missing or not imported" % path)
-		material.set_shader_parameter(StringName(key + "_map"), texture)
+	HullMaps.apply(OWNER, material, dir, surface, MAP_KEYS)
 
 
 ## How brightly the veins of the skin `node` draws glow, 0 (dark) to 1.
@@ -112,26 +104,12 @@ static func fading_twin(material: ShaderMaterial) -> ShaderMaterial:
 		var twin := material.duplicate() as ShaderMaterial
 		twin.shader = PHASE_SHADER
 		_fading[material] = twin
+		HullMaps.keep_copy(OWNER, twin, material)
 	return _fading[material]
-
-
-static func _on_setting_changed(key: StringName, _new: Variant) -> void:
-	if key != &"texture_detail":
-		return
-	for entry: Dictionary in _made:
-		var material := entry["material"] as ShaderMaterial
-		apply_set(material, String(entry["dir"]), entry["surface"] as Dictionary)
-		if _fading.has(material):
-			apply_set(_fading[material] as ShaderMaterial, String(entry["dir"]), entry["surface"] as Dictionary)
 
 
 ## A manifest number as its uniform takes it: a color or a place as a vector, a count (`_steps`) whole.
 static func uniform_value(key: String, value: Variant) -> Variant:
 	if value is Array:
-		return _vec(value)
+		return JsonFile.vec3(value)
 	return int(value) if key.ends_with("_steps") else float(value)
-
-
-static func _vec(value: Variant) -> Vector3:
-	var row: Array = value
-	return Vector3(float(row[0]), float(row[1]), float(row[2]))

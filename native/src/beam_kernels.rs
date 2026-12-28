@@ -6,11 +6,14 @@
 // reads this file): rows in, plain numbers out, no statics.
 use godot::builtin::{Basis, Vector3};
 
+use crate::capital_targets::{KIND_CAPITAL, KIND_SHIP, enemy, free_against, target_hull};
 use crate::crossing_kernels::{self as cross_k, Crossing, PilotsCrossing};
 use crate::friend_lane::{Asker, FriendLane, Sides, Wait, enters_body};
+use crate::keep_clear::{self, Block};
 use crate::on_trigger::{FireOrder, OnTrigger};
-use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Piece, Rows, Surface};
-use crate::station_target::{is_station, place, sent_at, span_m};
+use crate::relations::Relations;
+use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_SHELTERED, Piece, Rows, Surface};
+use crate::station_target::{is_station, place, span_m};
 use crate::stealth;
 use crate::surface::{into_body, sweep};
 use crate::v3::{add, cross, dist_sq, dot, length, normalized, scale, sub, xform, xform_inv};
@@ -27,8 +30,6 @@ pub const FIRING: u8 = 2;
 pub const COOLING: u8 = 3;
 
 /// The target kinds a beam takes (the core's entity kinds): ships and capitals.
-const KIND_SHIP: u8 = 0;
-const KIND_CAPITAL: u8 = 1;
 /// A fighter's line is measured against this share of its bounding sphere (hulls are thinner than their spheres; as
 /// the far fire's shot model).
 pub const SPHERE_FACTOR: f64 = 0.7;
@@ -232,6 +233,14 @@ pub struct Owner {
     pub fire: FireOrder,
     /// Where the beams on its pilot's trigger meet (`crossing_kernels::pilots`).
     pub pilots: PilotsCrossing,
+    /// The way in and out of its docking bay, for a ship whose beams can reach across it (`bay_lane`).
+    pub lane: Option<Lane>,
+    /// A station's people hold their fire until they are attacked (`grid_kernels::Latch`): the sides its weapons are free against now;
+    /// none for a ship, which fires at any hostile.
+    pub free: Option<Vec<u32>>,
+    /// The berths at its docks, and those of them a ship is in or docking at now, which no shot of its own may cross (`keep_clear`).
+    pub berths: Vec<Block>,
+    pub clear: Vec<Block>,
 }
 
 /// A beam landed this tick: the emitter, the hull (`Rows::hull_at`'s index: a row, or a far capital's rotating section), where,
@@ -261,21 +270,20 @@ pub struct BeamWorld<'a, F: Fn(i64) -> Option<usize>> {
     pub rows: &'a Rows,
     pub hull_rows: &'a [u32],
     pub owner_rows: &'a [i32],
-    pub hostile: &'a [bool],
-    pub factions: usize,
+    pub relations: &'a Relations,
     pub row_of: F,
 }
 
 impl<F: Fn(i64) -> Option<usize>> BeamWorld<'_, F> {
     // The same rows as the check for friends in the line reads them. A beam takes no time, so nobody moves while it flies.
     fn sides(&self) -> Sides<'_> {
-        Sides { rows: self.rows, hull_rows: self.hull_rows, hostile: self.hostile, factions: self.factions, rest: Vector3::ZERO }
+        Sides { rows: self.rows, hull_rows: self.hull_rows, relations: self.relations, rest: Vector3::ZERO }
     }
 }
 
 /// One tick of every emitter, in order: phases on by `dt`, targets kept or picked, beams turned and fired. Appends the
 /// hits and the lines to draw. A beam that fires by itself does not light, and one that is on goes off, while a friend is in its
-/// line (`lane`): one charged waits, one that went off keeps the rest of its time on. Those that burn a charge down: `burning`.
+/// line (`lane`) or a craft on its way in or out of its ship's own bay (`bay_lane`, a pilot's too): one charged waits, one that went off keeps the rest of its time on. Those that burn a charge down: `burning`.
 #[allow(clippy::too_many_arguments)]
 pub fn step<F: Fn(i64) -> Option<usize>>(
     beams: &mut [Beam],
@@ -288,6 +296,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
     draws: &mut Vec<BeamDraw>,
 ) {
     piloted::aim(beams, owners, owner_of, world, dt);
+    let drawn = draws.len();
     for i in 0..beams.len() {
         let (before, rest) = beams.split_at_mut(i);
         let Some((b, after)) = rest.split_first_mut() else {
@@ -399,7 +408,9 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             burning::by_itself(b, i, owner, world, &basis, from, dt, on_line && !blocked, hits, draws);
             continue;
         }
-        let own_hull = b.phase != COOLING && own_hull_along(b, owner, world, from, normalized(xform(&basis, b.aim)));
+        // A pilot's beam looks for no other target: it waits for the ship's own traffic as for its own hull.
+        let traffic = b.trigger.is_some() && bay_lane::is_shut(b, owner, b.aim);
+        let own_hull = b.phase != COOLING && (traffic || own_hull_along(b, owner, world, from, normalized(xform(&basis, b.aim))));
         match b.phase {
             COOLING => {
                 b.timer -= dt * b.rate;
@@ -493,6 +504,14 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             _ => b.phase = READY,
         }
     }
+    bay_lane::listen(beams, owners, owner_of, &draws[drawn..], dt);
+}
+
+// Whether the line from `from` along unit `dir` (World) goes into the space ship `owner` keeps clear.
+fn into_clear_space<F: Fn(i64) -> Option<usize>>(owner: &Owner, world: &BeamWorld<'_, F>, from: Vector3, dir: Vector3) -> bool {
+    let rows = world.rows;
+    !owner.clear.is_empty()
+        && (world.row_of)(owner.body).is_some_and(|r| keep_clear::crossed(&owner.clear, &rows.bases[r], rows.positions[r], from, add(from, dir)))
 }
 
 // Whether its own ship stands in the line of an emitter that can swing onto it, from `from` along unit `dir` (World).
@@ -500,7 +519,7 @@ fn own_hull_along<F: Fn(i64) -> Option<usize>>(b: &Beam, owner: &Owner, world: &
     b.past_own_hull && owner.bodies.iter().any(|&body| enters_body(world.rows, body, (world.row_of)(body), from, add(from, scale(dir, b.spec.range_m as f32))))
 }
 
-// Whether a friend is in emitter `b`'s line, short of where it stops.
+// Whether a friend is in emitter `b`'s line, short of where it stops, or its ship's own traffic is.
 fn friend_in_line<F: Fn(i64) -> Option<usize>>(
     b: &Beam,
     lane: &mut FriendLane,
@@ -510,9 +529,6 @@ fn friend_in_line<F: Fn(i64) -> Option<usize>>(
     basis: &Basis,
     from: Vector3,
 ) -> bool {
-    if !lane.on() {
-        return false;
-    }
     let target = (b.target != 0).then(|| (world.row_of)(b.target)).flatten();
     meets_friend(b, lane, owner, world, r, from, normalized(xform(basis, b.aim)), target)
 }
@@ -529,6 +545,10 @@ fn meets_friend<F: Fn(i64) -> Option<usize>>(
     dir: Vector3,
     target: Option<usize>,
 ) -> bool {
+    let shut = owner.lane.is_some() && bay_lane::is_shut(b, owner, xform_inv(&world.rows.bases[r], dir)) || into_clear_space(owner, world, from, dir);
+    if shut || !lane.on() {
+        return shut;
+    }
     let (rows, sides) = (world.rows, world.sides());
     let by = Asker { faction: rows.faction_ix[r], own: &owner.bodies, target };
     let mut within = |range_m: f64| lane.crosses(&sides, &by, from, add(from, scale(dir, range_m as f32)), 0.0);
@@ -578,7 +598,7 @@ fn hold<F: Fn(i64) -> Option<usize>>(
 // Emitter `b` turns back to the target it passed over once no friend is in that line; it forgets one it can no longer hold.
 fn come_back<F: Fn(i64) -> Option<usize>>(b: &mut Beam, lane: &mut FriendLane, owner: &Owner, world: &BeamWorld<'_, F>, r: usize, basis: &Basis, from: Vector3) {
     match (world.row_of)(b.passed).filter(|&j| takes(b, owner, world, r, basis, from, j)) {
-        Some(j) if lane.on() && meets_friend(b, lane, owner, world, r, from, unit_or_zero(sub(place(world.rows, j, owner.order_aim), from)), Some(j)) => {}
+        Some(j) if meets_friend(b, lane, owner, world, r, from, unit_or_zero(sub(place(world.rows, j, owner.order_aim), from)), Some(j)) => {}
         Some(_) => b.target = std::mem::take(&mut b.passed),
         None => b.passed = 0,
     }
@@ -726,10 +746,7 @@ fn sphere_entry(along: f64, off: f64, radius: f64) -> Option<f64> {
 
 // Whether a beam stops on row `j`: a hull in play or a tier row, not a mine, not sheltered in a station.
 fn can_block(rows: &Rows, j: usize) -> bool {
-    let flags = rows.flags[j];
-    flags & FLAG_SHELTERED == 0
-        && (flags & FLAG_TIER != 0 || flags & FLAG_HULL_ACTIVE != 0)
-        && !rows.is_mine[j]
+    rows.flags[j] & FLAG_SHELTERED == 0 && target_hull(rows, j, true)
 }
 
 // Whether emitter `b` of the ship at row `r` can hold body `target`: a live hostile ship or capital its ship perceives as
@@ -757,30 +774,8 @@ fn takes<F: Fn(i64) -> Option<usize>>(
     j: usize,
 ) -> bool {
     let rows = world.rows;
-    if j >= rows.positions.len()
-        || !can_block(rows, j)
-        || rows.flags[j] & FLAG_HULK != 0
-        || rows.is_static[j]
-    {
-        return false;
-    }
-    let kind = rows.kinds[j];
-    if (kind != KIND_SHIP && kind != KIND_CAPITAL && !sent_at(rows, j, owner.order, owner.order_aim)) || owner.bodies.contains(&rows.body_ids[j]) {
-        return false;
-    }
-    // Only a ship with a target marker is a target (its row's id is the marker's, not the body's): a hull-only piece, such
-    // as a capital's rotating section, is not, though it still stops a line.
-    if rows.ids[j] == rows.body_ids[j] {
-        return false;
-    }
-    if !hostile(
-        world,
-        rows.faction_ix[r],
-        rows.seen_ix(j, rows.faction_ix[r]),
-    ) {
-        return false;
-    }
-    if !stealth::locks(rows, r, j) {
+    // No beam is spent on a hulk; a gun takes one when it finds nothing better.
+    if !enemy(rows, world.relations, r, &owner.bodies, (owner.order, owner.order_aim), j, true) || !free_against(rows, owner.free.as_deref(), j) || rows.flags[j] & FLAG_HULK != 0 || !stealth::locks(rows, r, j) {
         return false;
     }
     let rel = sub(place(rows, j, owner.order_aim), from);
@@ -793,16 +788,7 @@ fn takes<F: Fn(i64) -> Option<usize>>(
         return f64::from(dot(unit_or_zero(middle), b.local_fwd)) >= b.arc_cos;
     }
     let off = f64::from(dot(normalized(xform_inv(basis, rel)), b.local_fwd));
-    d < 1e-6 || (off >= b.arc_cos && b.ride.is_none_or(|ride| off <= ride.over_cos) && !own_hull_along(b, owner, world, from, normalized(rel)))
-}
-
-fn hostile<F: Fn(i64) -> Option<usize>>(
-    world: &BeamWorld<'_, F>,
-    observer: u32,
-    seen: u32,
-) -> bool {
-    let (a, s, n) = (observer as usize, seen as usize, world.factions);
-    a < n && s < n && world.hostile[a * n + s]
+    d < 1e-6 || (off >= b.arc_cos && b.ride.is_none_or(|ride| off <= ride.over_cos) && !own_hull_along(b, owner, world, from, normalized(rel)) && !into_clear_space(owner, world, from, normalized(rel)))
 }
 
 // The target emitter `b` takes when it has none: its brain's order when that bears, else (on its staggered pick tick) the
@@ -981,9 +967,11 @@ pub fn turned(from: Vector3, to: Vector3, max_rad: f64) -> Vector3 {
     normalized(add(scale(from, k), scale(cross(axis, from), s)))
 }
 
+pub mod bay_lane;
 mod burning;
 pub mod hold;
 mod piloted;
+use bay_lane::Lane;
 use hold::Hold;
 
 #[cfg(test)]

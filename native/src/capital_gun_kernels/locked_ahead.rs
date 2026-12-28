@@ -6,7 +6,7 @@ use godot::builtin::{Basis, Vector3};
 
 use super::{GunWorld, Mount, Owner, Shot, Tally, aim_point, friends::waits, is_capital, line_meets, own_hull_blocks, target_velocity};
 use crate::brain_maths::solve;
-use crate::crossing_kernels::{self as cross_k, Crossing};
+use crate::crossing_kernels::Crossing;
 use crate::friend_lane::FriendLane;
 use crate::rows::Rows;
 use crate::station_target::{place, span_m};
@@ -18,7 +18,14 @@ impl Mount {
     /// another across the mount.
     pub fn set_crossing(&mut self, nearest_m: f64, apart_m: f64) {
         let apart = scale(cross(self.axis, self.zero), apart_m as f32);
-        self.crossing = Some(Crossing { nearest_m: nearest_m.max(0.0), apart });
+        self.crossing = Some(Crossing { nearest_m: nearest_m.max(0.0), apart, to_point: false });
+    }
+
+    /// The mount's crossing shots turn up and down too, onto the bow's own line.
+    pub fn cross_at_point(&mut self) {
+        if let Some(c) = &mut self.crossing {
+            c.to_point = true;
+        }
     }
 
     // Its barrels' muzzles' middle, in the ship's frame.
@@ -26,9 +33,9 @@ impl Mount {
         add(self.local_at, scale(self.axis, self.barrel_m as f32))
     }
 
-    /// The line barrel `k` of a crossing mount fires down from a ship at `origin` turned `basis` (`crossing_kernels::line`).
+    /// The line barrel `k` of a crossing mount fires down from a ship at `origin` turned `basis` (`Crossing::line`).
     pub(crate) fn crossing_line(&self, c: &Crossing, basis: &Basis, origin: Vector3, crossing_m: Option<f64>, k: u32) -> (Vector3, Vector3) {
-        cross_k::line(basis, origin, c.muzzle(self.tip(), k, self.spec.barrels), crossing_m)
+        c.line(basis, origin, c.muzzle(self.tip(), k, self.spec.barrels), crossing_m)
     }
 
     // The bolt of barrel `k` on tick `tick` of a ship at row `r`, where it leaves and how fast (World): thrown off that line by
@@ -45,8 +52,8 @@ impl Mount {
 pub(crate) fn crossing_range<F: Fn(i64) -> Option<usize>>(m: &Mount, c: &Crossing, world: &GunWorld<'_, F>, r: usize, j: usize) -> f64 {
     let rows = world.rows;
     let (basis, origin) = (&rows.bases[r], rows.positions[r]);
-    // Led from the middle plane beside the muzzle, so the guns of both sides cross at one point.
-    let from = add(origin, xform(basis, cross_k::middle(m.tip())));
+    // Led from beside the muzzle on the middle plane, or on the bow's line, so all the guns cross at one point.
+    let from = add(origin, xform(basis, c.beside(m.tip())));
     let lead = solve(
         from,
         rows.velocities[r],

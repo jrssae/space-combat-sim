@@ -18,6 +18,7 @@ src/capital/wing_page.gd          WingPage, the wings' rings and what the HUD an
 src/capital/turret_orders.gd      TurretOrders: the order each ship's turrets are under
 src/capital/capital_status.gd     CapitalStatus: the HUD's rows for the ship flown
 src/capital/own_jump_point.gd     OwnJumpPoint (OwnShipOrders' child): the ship's own jump point, opened, flown through or closed
+src/capital/own_fade.gd           OwnFade (OwnShipOrders' child): the same for a ship that fades instead
 src/capital/own_jump_course.gd    OwnJumpCourse: where it opens for a ship that drifts, and when its course leads in
 src/capital/own_jump_mark.gd      OwnJumpMark: that point as the pilot's selected target
 src/capital/own_jump_wing.gd      OwnJumpWing: the fighters that go along and come out with it
@@ -64,25 +65,29 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
 - **Launchers and mines.** A launcher on
   the trigger has no arc and no range (`capital_gun_kernels/launchers.rs`, `launch_piloted`): its round leaves clear of its own hull,
   comes about at its own turn rate onto a selected enemy, wherever that lies, and with none (or a friend) onto the bow. An AI's launchers
-  keep both. Launchers whose weapon has `apart_s` (the Drazi hawks' twelve racks) are one weapon: a press is one round from the next ready rack, however
-  long it is held, and a captain's leave that far apart (`capital_gun_kernels/one_by_one.rs`). A mine drop needs nobody; every mine drops astern. The HUD's charge bar shows the mode and how ready its mounts are; state provider
+  keep both. A ship's launchers of one weapon fire as one: a press is one round from the next loaded tube, however
+  long it is held, `press_apart_s` after the last at the soonest (quicker presses are kept), so quick ones empty every tube; tubes and stock are
+  [§22.7](weapons.md)'s. In this mode the HUD's bar says `MISSILES  3/4  37 LEFT` (tubes loaded, tubes standing, rounds left, `FlownWeapons.tubes`), `EMPTY` or
+  `TUBES LOST`, and fills up for the next tube. A mine drop needs nobody; every mine drops astern. The HUD's charge bar shows the mode and how ready its mounts are; state provider
   `flown_weapons`.
 - **The collapser** (Q427, every size of the battlecrab; [§19.16](../world/vortex-traffic.md) "Shot down from outside") is a mode of its own, no mount of the rows. The pilot selects a
   ship, never an opening. A press fires at the opening that ship is in or goes to (`CollapserAim.opening_of`): the point it was sent into, whoever opened it, its own, or the
   vortex of the gate whose line it stands in. Any ship will do, a friend's too, as for every weapon on the trigger; the rest is `JumpCollapser.fire_at`'s rules. While it is chosen the HUD row COLLAPSER reads READY with
   what it hits and how far off, or why not: NO TARGET, TARGET USES NO JUMP POINT, GATE NOT OPEN, ALREADY HIT, OUT OF REACH, CLOSES TOO SOON (a captain holds
   that shot too), CANNOT FIRE NOW, RECHARGES.
-- **Beams go on with a press and off with the next** (Q323, every ship a player flies). `CombatCommand.fire_pressed` is the press.
+- **The mass driver** (`Mode.DRIVER`) is a mode of its own too, no mount of the rows: a press begins a shot at the planet ahead ([§22.36](mass-driver.md)).
+- **Beams go on with a press and off with the next** (Q323, every capital a player flies). `CombatCommand.fire_pressed` is the press.
   Each beam on the trigger holds a `charge` in the rows (`beam_kernels/burning.rs`) and lights at once on any charge at all; empty,
   it goes off until a new press. A full charge does one cycle's damage, drawn as a steady beam, over **5 s, the longest any
   beam burns** (Q344, `BEAM_MAX_ON_S`; a quick emitter's over 5/6 of its cycle). Off it fills in the rest of the cycle, so no way of switching does more
   than holding the trigger did. A change of mode, `set_away`, a respawn, a lost mount and controls out of the pilot's hands
   (`CombatCommand.let_go`: a jump, a dock, a cinematic, a mission's lock) switch them off; a button held all through that is no press. The
-  pause menu only freezes them. The small craft's lances (Nial, Flyer) are switched in `PulseCannon`, for the player's cannon alone: they burn their
-  capacitor as before. The HUD's charge bar reads BEAMS ON or OFF (`HudFrame.charge_text`). An AI's beams have no trigger: the White Star's is held, the others run as before.
+  pause menu only freezes them. A small craft's lance fires one beam a press and is never switched
+  ([§15.17](../combat/fight-readouts.md)). The HUD's charge bar reads BEAMS ON or OFF (`HudFrame.charge_text`). An AI's beams have no trigger: the White Star's is held, the others run as before.
 - **Tap to fire, hold to shield** (Q442, Q443, Q444; every Vorlon ship a player flies, the light fighter too). The trigger is a `TapHold` in `InputAdapter`, with the
   time of the other tap-and-hold buttons (`target_hold_s`). It gives `CombatCommand.fire_tapped` (one tick, as the button comes up) and `fire_held` (from that time
-  on until it comes up). A hull whose beams meet (`FlownWeapons.taps()`), or a lance with a `beam_gather_width_m`, switches its beam on the tap in place of the press.
+  on until it comes up). A hull whose beams meet (`FlownWeapons.taps()`) switches its beam on the tap in place of the press; a lance with a
+  `beam_gather_width_m` fires its one shot on it.
   Held, the green beams stand and the shield with them (`FlownWeapons.hold_shield`, `PulseCannon.holds_gather`), a burning main beam goes off first, and letting go
   never fires. It costs no charge: the beam fills meanwhile. The hull does not heal. The HUD's charge line reads SHIELD UP (`HudInput.shield_up`). Controls out of the
   pilot's hands let the shield down. The computer's captains raise theirs as before ([§22.31](posed-parts.md)). Tests: `test_tap_hold`, `test_vorlon_trigger`.
@@ -140,15 +145,33 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
     a point its ship never enters. A skips the takes; fighters that would have made it come along.
   - *Behind it.* The view stays outside until the last fighter on its way is through or left, `HOLD_MOST_S` (30 s) at most. Then black, and the
     ship comes out where it went in, facing the other way, with those that followed (for now, Q207). Those left behind fly on, clear of
-    the mouth. The chase camera is then still in the funnel, which is not drawn for it until it is out (`OwnJumpShots.is_veiled`).
-    The drive charged on the way, so opening the point out empties it again.
+    the mouth. While the chase camera looks at the ship through the funnel, its walls are drawn thinner (`behind_alpha`), the band round
+    the mouth less so (`rim_alpha`); from anywhere else it is as solid as ever (`VortexVeil`, `JumpVortex.veil`; a gate's vortex too).
+    The drive charged on the way, so opening the point out drains it again.
+    The takes (`OwnJumpShots`) go by what the ship does: aimed at it down in the funnel, then, from 0.7 s before its stern leaves the mouth, a still one from the side that
+    holds the mouth and its whole way as normal space slows it, from the sunny side when there is time to choose; the last stands ahead of where it comes to its cruise. The hull is
+    never cut off (`test_coming_out_shots`).
   - *For a mission*: the signals `went_through` (in hyperspace) and `came_back`.
   - Console: `shipcmd jump open|go|close`, `own_ship.jump`, `own_ship.jumps`; the abort is `autopilot`'s, kind `jump_point`.
+- **Fading** (`OwnFade`; the fade itself and its rules are [§22.27](phase-transit.md)). FADE OUT stands where JUMP POINT does, on a hull that fades: the battlecrabs and the scout.
+  - *One press.* It waits for none of its fighters and calls none. (A hull whose `wait_s` is not 0 would call them first: FADE OUT CALLED, GO NOW, CALL IT OFF.)
+    The ship gets away: it fades once it moves away from the nearest enemy warship within 20 km at
+    35 m/s, at the latest after 25 s, and at once with none near. The pilot flies all that time, and the same press calls it off.
+  - *Fading* takes 3 s. Nothing stops it, nobody flies or fires the ship, and nothing can hit it once it is half faded. Fighters within 1 500 m fade with it and are aboard.
+  - *Back*, as by the own jump point: a moment of black, then it fades in where it went, facing the other way, at a carrier's speed (moved up when something stands there now).
+    Fighters farther off fly on and are still its own; lost ones grow again, one in five minutes, and its rows count them. There is no drive, so it may fade again at once.
+  - A respawn ends it at any moment. For a mission: the signals `went_through` and `came_back`. Console: `shipcmd fade out|stay`, `own_ship.fade`.
+- **The hold** of the mining transport ([§22.31](posed-parts.md)). HOLD is one press: open it, or close it. Fire does the same, one press
+  each way, and the HUD names it (`OwnShipOrders.hold_prompt`) while the ship lies still or the hold is open.
+  While the hold moves the chase camera swings to the ship's port side (`HoldView`, `CameraAside`), 3 s each way, and stands behind the ship again once it
+  stops. The pilot who steers, looks round or presses the view button has the view back at once, until the hold moves again. It opens once the ship lies still, no fight is on and no craft
+  docks, and the ship cannot fly or jump until it is shut again. Console: `shipcmd hold open|close`, `own_ship.hold`.
 - **On the HUD** (`CapitalStatus`), in the wing roster's place at the top left: TURRETS with a bar of what still works, the order, and how many of
   those working hold a target (at will, ENGAGED) or the selected one (on my target, BEARING), named MAIN WEAPON and just ENGAGED or not where they are one gun (`TurretOrders.one_weapon`: the Xill); INTERCEPTORS with its bar and ON;
   one row a wing: its fighters left, a bar of its full strength and what it does (ABOARD, LAUNCHING 5 OF 12, its order, FORMING UP 5 OF 8, RECALLED, LOST);
   MINES, once some are laid, with their number, a bar of the most it may have out, and how many are live, arming (not live yet) and safe;
   JUMP POINT, while one is open (the seconds left, fighters formed or coming home) or the drive charges (DRIVE and the seconds);
+  FADE OUT, while the ship fades or is about to; HOLD, amber, unless it is shut and stays so (WAITS and what for, OPENING, OPEN CANNOT FLY, CLOSING);
   COLLAPSER, while a battlecrab's shot into a jump point is the weapon chosen or recharges.
   Amber: a cease fire, an order on a target with no hostile selected or, for a wing, one out of its reach (WAITS FOR), safe mines, a jump point
   about to be lost (COLLAPSES IN, m) or in its last seconds. Red and DOWN: none works; red and LOST: a wing with none left. A hull has a row only for what it has, and
@@ -177,5 +200,5 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
 - **Its fighters** wait aboard for orders and fly as wings ([A carrier's wings](carrier-wings.md)): the hangar launches and recalls
   nothing by itself, but a badly hurt fighter comes home.
 - **Not offered:** the fighters of a hull that carries them on cradles (it has none aboard), docking.
-- **Tests.** `test_flown_capital`, `test_flown_weapons`, `test_collapser_mode`, `test_collapser_aim`, `test_own_ship_orders`, `test_own_ship_status`, `test_own_ship_mines`, `test_own_ship_wings`, `test_own_jump_point`, `test_own_jump_rules`, `test_wing_page`, `test_capital_page`, `test_capital_status`, `test_turret_order_threads`, `test_flown_gate`, `test_gate_fit`, `test_gate_hull_run`, `test_free_flight_all_ships`, `test_docking_bay_launch` (every start clear of the traffic),
+- **Tests.** `test_flown_capital`, `test_flown_weapons`, `test_collapser_mode`, `test_collapser_aim`, `test_own_ship_orders`, `test_own_fade`, `test_own_hold`, `test_own_ship_status`, `test_own_ship_mines`, `test_own_ship_wings`, `test_own_jump_point`, `test_own_jump_rules`, `test_wing_page`, `test_capital_page`, `test_capital_status`, `test_turret_order_threads`, `test_flown_gate`, `test_gate_fit`, `test_gate_hull_run`, `test_free_flight_all_ships`, `test_docking_bay_launch` (every start clear of the traffic),
   `capital_helm::tests`.

@@ -150,8 +150,7 @@ static func kind_for(scenario_id: StringName, scenario_text: Variant = null) -> 
 	var text: String = scenario_text if scenario_text is String else ""
 	if scenario_text == null and FileAccess.file_exists(scenario_path(scenario_id)):
 		text = FileAccess.get_file_as_string(scenario_path(scenario_id))
-	var json := JSON.new()
-	var root: Variant = json.data if not text.is_empty() and json.parse(text) == OK else null
+	var root: Variant = JsonFile.parse(text, String(scenario_id))["data"]
 	if root is Dictionary and (root as Dictionary).get("mission") is Dictionary \
 			and not ((root as Dictionary)["mission"] as Dictionary).is_empty():
 		return &"mission"

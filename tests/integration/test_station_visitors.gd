@@ -6,7 +6,7 @@ extends GutTest
 
 const SCENARIO: String = "res://data/scenarios/station_launch.json"
 const SPEED_UP: float = 8.0
-const VISITORS: Array[StringName] = [&"centauri_shuttle", &"minbari_flyer"]
+const VISITORS: Array[StringName] = [&"centauri_shuttle", &"minbari_flyer", &"ea_survey_shuttle"]
 
 var main: Main
 var station: Station

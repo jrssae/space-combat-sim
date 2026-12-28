@@ -372,4 +372,6 @@ func test_a_flyer_still_goes_to_a_hangar_where_no_collar_takes_it() -> void:
 	var ports: ShipDockPorts = ShipDockPorts.of(hull.raw)
 	ports.add_berths(hull.raw, BayBerths.of(hull.raw, HangarRules.options(&"minbari_sharlin")))
 	assert_false(ports.mates("minbari_flyer", true))
-	assert_true(ports.is_berth(ports.place_for("minbari_flyer", true, Vector3.ZERO, [false, false, false, false] as Array[bool])))
+	var taken: Array[bool] = []
+	taken.resize(ports.count())
+	assert_true(ports.is_berth(ports.place_for("minbari_flyer", true, Vector3.ZERO, taken)))

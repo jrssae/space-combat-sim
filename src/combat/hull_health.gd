@@ -67,6 +67,15 @@ func restore() -> void:
 	take(max_hp, false, false)
 
 
+## Puts up to `amount` points back (a repair from outside), never past the full hull; a dead hull stays dead. What it got.
+func mend(amount: float) -> float:
+	var out: PackedFloat64Array = DamageStore.store.hull_mend(id, amount)
+	if out.is_empty():
+		return 0.0
+	take(out[1], destroyed, false)
+	return out[0]
+
+
 ## The points it heals if nothing hits it again; 0 for a hull that does not heal by itself (`CapitalRecovery.join_craft`).
 func healable() -> float:
 	return float(DamageStore.store.hull_healable(id))

@@ -43,12 +43,12 @@ static func from_command(pc: PilotCommand) -> Dictionary:
 	var c: CombatCommand = pc.combat
 	_flag(out, c.fire, InputAdapter.FIRE)
 	_flag(out, c.weapon_next, InputAdapter.WEAPON_NEXT)
-	_flag(out, c.target_next or c.target_nearest, InputAdapter.TARGET_NEXT)
+	_flag(out, c.target_nearest, InputAdapter.TARGET_NEXT)
 	_flag(out, c.target_prev, InputAdapter.TARGET_PREV)
 	_flag(out, c.target_ahead, InputAdapter.TARGET_AHEAD)
 	_flag(out, c.subsystem_next, InputAdapter.SUBSYSTEM_NEXT)
 	var u: UiCommand = pc.ui
-	_flag(out, u.toggle_camera, InputAdapter.TOGGLE_CAMERA)
+	_flag(out, u.toggle_camera or u.camera_steps != 0, InputAdapter.TOGGLE_CAMERA)  # the wheel changes the view too
 	_flag(out, u.look_active, InputAdapter.CAMERA_LOOK)
 	_flag(out, u.reset, InputAdapter.RESET_SHIP)
 	_flag(out, u.pause, InputAdapter.PAUSE)

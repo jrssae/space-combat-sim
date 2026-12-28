@@ -23,6 +23,10 @@ extends Resource
 @export var bolt_radius_m: float = 0.05
 ## Tint of the bolt's impact flash and sparks (and, later, of its sound). HDR, like the bolt material.
 @export var bolt_color: Color = Color(0.9, 1.5, 3.0, 1.0)
+## Plasma: where such a bolt lands it throws the most and the hottest bits off the hull (`FxSpecs.hit_reach_m`).
+@export var plasma: bool = false
+## m: how far such a bolt throws its bits off a hull, which sets their number and size too; 0: by its damage.
+@export var spray_reach_m: float = 0.0
 ## m: where the muzzles' lines cross, measured ahead of the ship along its nose. 0 = the guns fire parallel (the Starfury).
 ## A raider's guns are spread over a 6 m width, so parallel bolts would miss a small target aimed at its centre: with a
 ## convergence range each muzzle aims at the point that far ahead, and the bolts hit the aim point at that range.
@@ -87,6 +91,8 @@ extends Resource
 @export var beam_charge_s: float = 0.0
 @export var beam_range_m: float = 0.0
 @export var beam_width_m: float = 3.0
+## The least width it is drawn on screen, px, however far off it is (0: `BeamDraw.MIN_PX`, every beam's).
+@export var beam_least_px: float = 0.0
 ## The bright core's own color, HDR; clear (alpha 0) for `bolt_color` whitened.
 @export var beam_core_color: Color = Color(0.0, 0.0, 0.0, 0.0)
 ## How wide the white flash where the beam leaves the ship is, m, shown as long as the beam (0: none).
@@ -103,8 +109,11 @@ extends Resource
 @export var beam_pulse_m: float = 0.0
 @export var beam_pulse_spacing_m: float = 0.0
 @export var beam_pulse_mps: float = 0.0
-## How wide the flash with sparks where such a beam strikes is, m (0: none).
+## How wide the flash with sparks where such a beam, or a pulsed one, strikes is, m (0: none).
 @export var beam_strike_m: float = 0.0
+## The light a beam throws on the hulls about both its ends while it is drawn (`BeamLights`): how far, m (0: none), and how strongly.
+@export var beam_light_m: float = 0.0
+@export var beam_light_energy: float = 0.0
 ## A pulse's flash at the muzzle, against a bolt's: 0 for none.
 @export var beam_flare: float = 0.0
 ## A gun that takes all of its ship's power (`MainGun`): after its shot the ship has none for this long, s. Its damage is the same from
@@ -127,9 +136,10 @@ extends Resource
 @export var speed_up_s: float = 0.0
 @export var launch_speed_mps: float = 0.0
 @export var launch_turn_rad_s: float = 0.0
-## The launchers of this weapon on one ship fire one after the other, a round every so many seconds and one a press of a pilot's trigger;
-## 0: each whenever it is ready.
+## The launchers of this weapon on one ship fire one after the other: a captain's a round every `launch_apart_s` seconds, a pilot's one a
+## press, no sooner than `press_apart_s` after the last. 0: each whenever it is ready.
 @export var launch_apart_s: float = 0.0
+@export var press_apart_s: float = 0.0
 
 
 ## Whether a fighter's cannon fires this weapon as beam pulses (M10-T58, Q122): each shot an instant lance `beam_range_m` long,

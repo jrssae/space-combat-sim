@@ -53,7 +53,7 @@ func requeue(entry: Dictionary) -> void:
 	if bool(entry["berth"]):
 		entry["passing"] = false
 		dock.tell_hangar(entry, false)
-		var fold: WingFoldNode = entry["fold"]
+		var fold: WingFoldNode = entry["fold"] if is_instance_valid(entry["fold"]) else null
 		if fold != null and is_instance_valid(fold):
 			fold.set_folded(false)
 	entry["berth"] = false
@@ -75,7 +75,7 @@ func wait(entry: Dictionary) -> void:
 func place_wanted(type: String, has_lock: bool, local: Vector3) -> int:
 	var by_lock: bool = dock.ports.mates(type, has_lock)
 	for i: int in dock.ports.count():
-		if not by_lock and dock.ports.is_visitors(i) and dock.ports.takes(i, type, has_lock):
+		if not by_lock and not dock.collars.is_lost(i) and dock.ports.is_visitors(i) and dock.ports.takes(i, type, has_lock):
 			return i
 	var shut: Array[bool] = []
 	for i: int in dock.ports.count():
@@ -85,7 +85,7 @@ func place_wanted(type: String, has_lock: bool, local: Vector3) -> int:
 
 ## The place waiting visit `entry` would wait for if it asked anew (`place_wanted`).
 func place_wanted_by(entry: Dictionary) -> int:
-	var craft: Ship = entry["craft"]
+	var craft: Ship = entry["craft"] if is_instance_valid(entry["craft"]) else null
 	if not is_instance_valid(craft):
 		return -1
 	return place_wanted(_type_of(craft), (entry["lock"] as Dictionary).has("position"),
@@ -166,7 +166,7 @@ func describe() -> PackedStringArray:
 # leaving or ended gives its ticket back.
 func _sync(control: TrafficControl) -> void:
 	for entry: Dictionary in dock.entries():
-		var craft: Ship = entry["craft"]
+		var craft: Ship = entry["craft"] if is_instance_valid(entry["craft"]) else null
 		var visit: DockVisit = entry["visit"]
 		var incoming: bool = visit.state == DockVisit.State.APPROACH or visit.state == DockVisit.State.LANE
 		var ticket: TrafficTicket = control.ticket_of(craft) if is_instance_valid(craft) else null

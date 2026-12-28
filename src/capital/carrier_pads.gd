@@ -131,8 +131,9 @@ func bring_out(ship: Ship, index: int, body: RigidBody3D) -> void:
 	ship.linear_velocity = body.linear_velocity
 
 
-## `ship` has docked: out of play, `at` its carrier for whoever asks how far away it is, its tier exemption kept for its next launch.
+## `ship` has docked: its missiles are hung again, and it is out of play, `at` its carrier for whoever asks how far away it is, its tier exemption kept for its next launch.
 static func put_away(ship: Ship, tier_exempt: bool, at: Vector3) -> void:
+	MissileRack.docked(ship)
 	ship.set_meta(CarrierDock.DOCKED_META, tier_exempt)
 	ship.visible = false
 	ship.process_mode = Node.PROCESS_MODE_DISABLED
@@ -167,16 +168,38 @@ static func frame_velocity(ship: Ship, body: RigidBody3D, wanted: Vector3, motio
 
 ## The command that brings a returning ship's velocity to `wanted` (World), its nose on the change or, near it, on `course`. `lead`
 ## goes on top: what the carrier's own thrust adds to that velocity meanwhile. More than its side thrust gives it flies nose first.
-static func steer(ship: Ship, capability: ShipCapability, wanted: Vector3, course: Vector3, lead: Vector3 = Vector3.ZERO) -> void:
+## One `lined` up on a bay's lane with its nose held on `course` pushes on every axis (backing into a bay it brakes on its mains), and so does
+## one that `dodges`.
+static func steer(ship: Ship, capability: ShipCapability, wanted: Vector3, course: Vector3, lead: Vector3 = Vector3.ZERO, dodges: bool = false,
+		lined: bool = false) -> void:
 	var cmd := FlightCommand.new()
 	var change: Vector3 = wanted - ship.linear_velocity
 	var nose: Vector3 = lead if lead.length() > LEAD_SHARE * capability.a_rcs.x * PilotSteering.HORIZON_S else course
-	if change.length() > FACE_DV_MPS:
+	var turns: bool = change.length() > FACE_DV_MPS
+	if turns:
 		nose = change + lead
 	if nose.length() > 1e-6:
 		cmd.rot = PilotSteering.face(ship.global_basis, nose, capability.rate_max_rad)
-	PilotSteering.apply_seek(cmd, PilotSteering.seek(ship.linear_velocity, wanted + lead, ship.global_basis, capability))
+	PilotSteering.apply_seek(cmd, PilotSteering.seek(ship.linear_velocity, wanted + lead, ship.global_basis, capability, PilotSteering.HORIZON_S,
+			dodges or (lined and not turns)))
 	ship.set_flight_command(cmd)
+
+
+## Puts craft `key` on `rows` in `phase` for cradle `index`, its point `rest` on the cradle's place: a pad's row, or a bay's with its way
+## out, run and lift.
+static func put_row(rows: ScsDockRows, cradles: CarrierCradles, key: int, phase: int, index: int, rest_at: Vector3) -> void:
+	if not cradles.is_bays():
+		rows.add(key, phase, cradles.positions[index], cradles.bases[index], cradles.approach_m[index], rest_at)
+		return
+	rows.add_bay(key, phase, cradles.positions[index], cradles.bases[index], cradles.out_axes[index], cradles.approach_m[index],
+			cradles.launch_m[index], cradles.lift_m[index], rest_at)
+	rows.set_prow(key, cradles.prow_m)
+	LaneBend.give(rows, key, cradles.bend_of(index))
+
+
+static func radius_of(ship: Ship) -> float:
+	var hull: Damageable = Damageable.of(ship)
+	return hull.bounding_radius if hull != null else DockLookout.CRAFT_RADIUS_M
 
 
 static func release_pilot(ship: Ship) -> void:
@@ -194,7 +217,7 @@ static func driver_of(ship: Node) -> AiPilotDriver:
 
 ## Whether the craft of a dock's hold `entry` is being drawn into a bay of `cradles` and has its nose past the mouth.
 static func is_in_hall(entry: Dictionary, cradles: CarrierCradles, body: RigidBody3D) -> bool:
-	var ship := entry["ship"] as Ship
+	var ship: Ship = entry["ship"] as Ship if is_instance_valid(entry["ship"]) else null
 	if bool(entry["flying"]) or not cradles.is_bays() or not is_instance_valid(ship):
 		return false
 	var index: int = entry["cradle"]

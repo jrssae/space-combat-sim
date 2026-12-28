@@ -44,7 +44,7 @@ static func turns_of(jets: Array, center: Vector3) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	var most := Vector3.ZERO
 	for jet: Dictionary in jets:
-		var arm: Vector3 = (_vec3(jet["position"]) - center).cross(_vec3(jet["thrust"]).normalized())
+		var arm: Vector3 = (JsonFile.vec3(jet["position"]) - center).cross(JsonFile.vec3(jet["thrust"]).normalized())
 		most = most.max(arm.abs())
 		out.append(arm)
 	for i: int in out.size():
@@ -101,7 +101,3 @@ func advance(delta: float) -> void:
 			_settled = false
 		_apply(i)
 	_upload()
-
-
-static func _vec3(raw: Array) -> Vector3:
-	return Vector3(float(raw[0]), float(raw[1]), float(raw[2]))

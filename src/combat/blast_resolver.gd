@@ -43,6 +43,8 @@ static var last_batches: int = 0
 
 static var _batch: Object = null
 static var _landing: bool = false
+# A blast keeps its shooter's disguise: it hurts whoever is near, so it tells nobody whose side the ship is on.
+static var _answers := BatchLanding.new(HitInfo.CAUSE_BLAST, BatchLanding.Shooter.KEEPS_DISGUISE)
 
 
 ## The native batch, made the first time it is asked for.
@@ -135,24 +137,6 @@ static func hit_log() -> Array[HitInfo]:
 	return out
 
 
-## Hull `damageable`'s nearest point to World point `at` and how far it is, `[distance, point]`, measured to its hit volumes
-## with its body at `xform` (World); `fallback` (`[distance, point]`) for a hull with none. The native batch measures the
-## same (`damage_store::blasts`); this is the tests' reference.
-static func nearest_on(damageable: Damageable, xform: Transform3D, at: Vector3, fallback: Array) -> Array:
-	if damageable.shapes.is_empty():
-		return fallback
-	var local: Vector3 = xform.affine_inverse() * at
-	var best_d: float = INF
-	var best: Vector3 = local
-	for shape: HitShape in damageable.shapes:
-		var p: Vector3 = shape.nearest_point(local)
-		var d: float = p.distance_to(local)
-		if d < best_d:
-			best_d = d
-			best = p
-	return [best_d, xform * best]
-
-
 ## The hull of instance `hull_id` when a blast (or a beam, M10-T12) can still hurt it: in play, or flying in the tier (a rotor: its
 ## capital); null otherwise.
 static func hurtable(hull_id: int) -> Damageable:
@@ -189,7 +173,7 @@ static func box_size(damageable: Damageable, body: Node3D) -> Vector3:
 
 
 static func _numbers(spec: BlastSpec) -> PackedFloat64Array:
-	return PackedFloat64Array([spec.d0, spec.radius_m, spec.impulse, spec.push_cap_mps])
+	return PackedFloat64Array([spec.d0, spec.radius_m, spec.impulse, spec.push_cap_mps, spec.core_m])
 
 
 # Runs the batch until every blast queued (and the chains they start) has landed, answering each batch's events in order.
@@ -197,31 +181,17 @@ static func _drive() -> void:
 	_landing = true
 	var started: int = Time.get_ticks_usec()  # a readout, never gameplay time
 	var sim: SimCore = SimCore.current()
-	var names: Array = []  # the core's factions, read once when a summary needs them
 	var batches: int = 0
+	_answers.begin()
 	while true:
 		var core: Object = sim.core if sim != null and sim.ensure_synced() else null
 		var got: Array = _batch.run(core, DebugConsole.flags.invulnerable)
 		batches += 1
 		_take_mines(got)
-		DamageStore.take_writes(got[1])
-		DamageStore.apply(got[2])
-		var cols: Array = got[3]
-		var targets: PackedInt64Array = cols[0]
-		if not targets.is_empty() and names.is_empty() and core != null:
-			names = core.factions()
-		for k: int in targets.size():
-			var hull: Damageable = instance_from_id(targets[k]) as Damageable if is_instance_id_valid(targets[k]) else null
-			if hull != null:
-				var summary: HitSummary = HitSummary.from_columns(cols, k, names)
-				summary.cause = HitInfo.CAUSE_BLAST
-				hull.land_summary(summary)
-		var kill: Dictionary = got[4]
-		if not kill.is_empty():
-			_announce_kill(kill)
-		var left: Dictionary = got[5]
+		_answers.answer(got, core, _info)
+		var left: Dictionary = got[BatchLanding.Answer.LEFT]
 		if not left.is_empty():
-			_land_one(left)
+			_land_left(left)
 		if bool(got[0]):
 			break
 	_landing = false
@@ -274,20 +244,10 @@ static func _info(hit: Dictionary) -> HitInfo:
 	return info
 
 
-# The blast hit that destroyed its hull: its `destroyed` (the destruction director sets off the dead hull's blast).
-static func _announce_kill(kill: Dictionary) -> void:
-	var hull: Damageable = instance_from_id(int(kill["target"])) as Damageable if is_instance_id_valid(int(kill["target"])) else null
-	if hull == null:
-		return
-	var info: HitInfo = _info(kill)
-	info.applied = float(kill["applied"])
-	hull.destroyed.emit(info)
-
-
-# A hit the batch left to GDScript (a hull it holds no landing for, a capital volume it cannot name): through its
-# `Damageable`, as every blast hit landed before the batch.
-static func _land_one(hit: Dictionary) -> void:
-	var hull: Damageable = instance_from_id(int(hit["target"])) as Damageable if is_instance_id_valid(int(hit["target"])) else null
+# A hit the batch left to GDScript (a hull it holds no landing for, a capital volume it cannot name): through its `Damageable`. Unlike a
+# beam's or a bolt's it hurts friend and foe, gives nobody away, and is no attack to answer.
+static func _land_left(hit: Dictionary) -> void:
+	var hull: Damageable = BatchLanding.hull_of(int(hit["target"]))
 	if hull == null:
 		return
 	hull.push_landing()  # the batch lands on it from now on

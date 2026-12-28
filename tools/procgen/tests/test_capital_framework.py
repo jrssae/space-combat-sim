@@ -140,6 +140,9 @@ class CapitalFrameworkTests(unittest.TestCase):
         self.assertTrue(any("in some time" in p for p in wrong(closed_deg=40.0)))
         self.assertTrue(any("180 degrees" in p for p in wrong(closed_deg=200.0, move_s=4.0)))
         self.assertTrue(any("spin or swing" in p for p in cap.problems(small_spec(pieces=(cap.PieceSpec(closed_deg=5.0, move_s=1.0),)))))
+        self.assertEqual(wrong(fixed=True), [], "one that stands still may break off by itself")
+        self.assertTrue(any("not both" in p for p in wrong(fixed=True, spin_rad_s=0.2)))
+        self.assertEqual(cap.PieceSpec("a", fixed=True).motion(), {"spin_rad_s": 0.0, "fixed": True})
         self.assertEqual(cap.PieceSpec("a", closed_deg=-40.0, move_s=4.0).motion(), {"spin_rad_s": 0.0, "swing": {"closed_deg": -40.0, "move_s": 4.0}})
         self.assertEqual(cap.PieceSpec("a", spin_rad_s=0.2).motion(), {"spin_rad_s": 0.2}, "a drum writes what it always did")
 
@@ -156,6 +159,15 @@ class CapitalFrameworkTests(unittest.TestCase):
         self.assertTrue(any("only a spin runs" in p for p in wrong(dict(closed_deg=40.0, move_s=4.0), runs)), "nothing opens")
         self.assertEqual(cap.PieceSpec("a", **opens).motion(), {"spin_rad_s": 0.0, "swing": {"open_m": -20.0, "move_s": 4.0}})
         self.assertEqual(cap.PieceSpec("a", **runs).motion(), {"spin_rad_s": 0.1, "runs_open": True})
+
+    def test_a_fixed_piece_stands_beside_the_hull_and_does_not_move(self) -> None:
+        def wrong(*pieces: cap.PieceSpec) -> list[str]:
+            return [p for p in cap.problems(small_spec(pieces=pieces)) if "fixed" in p or "'rock'" in p]
+
+        self.assertEqual(wrong(cap.PieceSpec(), cap.PieceSpec("rock", 512, fixed=True)), [])
+        self.assertTrue(wrong(cap.PieceSpec(), cap.PieceSpec("rock", 512)), "one that is not fixed must move")
+        self.assertTrue(wrong(cap.PieceSpec(), cap.PieceSpec("rock", 512, fixed=True, spin_rad_s=0.1)))
+        self.assertTrue(wrong(cap.PieceSpec(fixed=True)), "the hull is no such piece")
 
     def test_emitters_and_their_meeting_point_go_together_on_the_hull_that_stands_still(self) -> None:
         spec = small_spec()

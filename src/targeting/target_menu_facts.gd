@@ -20,8 +20,8 @@ static func is_locked(own_id: int, id: int) -> bool:
 	return Stealth.lock_state(own_id, id)[Stealth.Lock.LOCKED] != 0
 
 
-## `{asset_id}` or `{class}` (a station's bay: a place on the station, no hull of its own), with a ship's `cargo_pods`,
-## `cargo_mounts` and `attacking_you` (whether it has `own_marker` selected and is attacking).
+## `{asset_id}` or `{class, wire}` (a bay or a dock's collars: a place on a hull, and its wireframe's name; the station: its own
+## name), with a ship's `cargo_pods`, `cargo_mounts` and `attacking_you` (whether it has `own_marker` selected and is attacking).
 static func facts(id: int, own_marker: Targetable) -> Dictionary:
 	var body: Node = owner_of(id)
 	var ship := body as Ship
@@ -47,18 +47,18 @@ static func class_text(id: int) -> String:
 	var marker := instance_from_id(id) as Targetable if id != 0 and is_instance_id_valid(id) else null
 	if what.has("class"):
 		return String(what["class"])
-	if body is Station:
-		return STATION_CLASS
 	return marker.class_label.capitalize() if marker != null and not marker.class_label.is_empty() else ""
 
 
-## The hull's meshes in its own frame: a ship's hull and its mounted pods; a buoy's, the gate's or a display model's own mesh;
+## The hull's meshes in its own frame: a ship's hull and its mounted pods; a buoy's, the gate's or a display model's own mesh; a docking place's piece of its hull;
 ## anything else (a capital) as the HUD's target box draws it.
 static func parts(id: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var body: Node = owner_of(id)
 	var ship := body as Ship
-	if ship != null:
+	if ship != null and not ship.boxes_off.is_empty():
+		out = CargoHull.parts(ship)
+	elif ship != null:
 		if ship.hull_mesh() != null:
 			out.append({"mesh": ship.hull_mesh(), "transform": Transform3D.IDENTITY})
 			var pods: CargoPods = CargoPods.of(ship)
@@ -72,6 +72,8 @@ static func parts(id: int) -> Array[Dictionary]:
 		var shown: Mesh = (body as DisplayModel).preview_mesh()
 		if shown != null:
 			out.append({"mesh": shown, "transform": Transform3D.IDENTITY})
+	elif body is NavPoint:
+		out = DockWires.parts((body as NavPoint).wire)
 	elif body != null:
 		out = HudWires.parts_of(body)
 	return out
@@ -101,7 +103,9 @@ static func _what(body: Node) -> Dictionary:
 	if body is DisplayModel:
 		return {"asset_id": (body as DisplayModel).asset_id}
 	if body is NavPoint:
-		return {"class": (body as NavPoint).class_text}
+		return {"class": (body as NavPoint).class_text, "wire": (body as NavPoint).wire}
+	if body is Station:
+		return {"class": STATION_CLASS, "wire": HudWires.hull_key_of(body)}
 	return {}
 
 
@@ -113,4 +117,4 @@ static func _attacks(ship: Ship, own_marker: Targetable) -> bool:
 	if ship.targeting.selected_id() != own_marker.get_instance_id():
 		return false
 	var doing: Dictionary = driver.brain.describe()
-	return TargetPreviewModel.is_attacking(str(doing.get("behaviour", "")), str(doing.get("state", "")))
+	return TargetPreviewModel.is_attacking(str(doing.get("behaviour", "")))

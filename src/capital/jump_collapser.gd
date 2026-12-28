@@ -39,6 +39,8 @@ var kills: int = 0
 var fizzled: int = 0
 ## Ships that broke off before a collapse.
 var broke_off: int = 0
+## How often a glowing ship's meshes were looked up (a readout for the tests).
+var vein_looks: int = 0
 ## Where in the mouth the last ball went in, in the point's frame (a readout).
 var last_aim: Vector3 = Vector3.ZERO
 
@@ -46,6 +48,7 @@ var _shots: Array[CollapseShot] = []
 var _shot_at: Dictionary[int, int] = {}  # vortex -> the opening of it a ball was fired at
 # By ship, untyped: a typed dictionary cannot erase a key that was freed.
 var _glow: Dictionary = {}  # how brightly its veins glow
+var _veins: Dictionary = {}  # while they glow: [its meshes, the level they show]
 var _drives: Dictionary = {}  # its recharge (`JumpDrive`), from its first ball on
 var _turning: Dictionary = {}  # ships steered away until the collapse is over -> the shot
 var _look_in_s: float = 0.0
@@ -224,7 +227,7 @@ func _send_away(shot: CollapseShot, seconds: float) -> void:
 	var into: Transform3D = shot.vortex.true_frame().affine_inverse()
 	var rest: Vector3 = _rest()
 	for entry: Dictionary in _bound_for(shot.vortex):
-		var body := entry["body"] as RigidBody3D
+		var body: RigidBody3D = entry["body"] as RigidBody3D if is_instance_valid(entry["body"]) else null
 		if not is_instance_valid(body) or _is_players(body):
 			continue
 		var pose: Transform3D = _pose(body)
@@ -448,23 +451,54 @@ func _step_veins(delta: float) -> void:
 	for shot: CollapseShot in _shots:
 		if shot.stage == CollapseShot.Stage.CHARGE and is_instance_valid(shot.ship):
 			_glow[shot.ship] = shot.share()
+	_watch_meshes(not _glow.is_empty())
 	for ship: Variant in _glow.keys():
 		if not is_instance_valid(ship):
 			_glow.erase(ship)
+			_veins.erase(ship)
 			continue
 		var level: float = _glow[ship]
 		var cap := ship as CapitalShip
-		for node: Node in cap.find_children("*", "MeshInstance3D", true, false):
-			ShadowSkinMaterial.set_vein_glow(node as MeshInstance3D, level)
+		_show_veins(cap, level)
 		if level <= 0.0:
 			_glow.erase(ship)
+			_veins.erase(ship)
 		elif not _is_charging(cap):
 			_glow[ship] = maxf(level - delta / maxf(rule("vein_fade_s"), 1.0e-3), 0.0)
 
 
-## How brightly `ship`'s veins glow, 0 to 1.
-func glow_of(ship: CapitalShip) -> float:
-	return _glow.get(ship, 0.0)
+# Every mesh of `ship` shows its veins at `level`. Its meshes are looked up when it starts to glow and again after one came or went.
+func _show_veins(ship: CapitalShip, level: float) -> void:
+	if not _veins.has(ship) or not ship.is_inside_tree():
+		_veins[ship] = [ship.find_children("*", "MeshInstance3D", true, false), NAN]
+		vein_looks += 1
+	var shown: Array = _veins[ship]
+	if level == float(shown[1]):
+		return
+	shown[1] = level
+	for node: Variant in shown[0]:
+		if is_instance_valid(node):
+			ShadowSkinMaterial.set_vein_glow(node as MeshInstance3D, level)
+
+
+# Whether the tree tells of every mesh that comes or goes: only while some ship's veins glow.
+func _watch_meshes(on: bool) -> void:
+	var tree: SceneTree = get_tree()
+	if tree.node_added.is_connected(_on_node_moved) == on:
+		return
+	for told: Signal in [tree.node_added, tree.node_removed]:
+		if on:
+			told.connect(_on_node_moved)
+		else:
+			told.disconnect(_on_node_moved)
+
+
+func _on_node_moved(node: Node) -> void:
+	if not node is MeshInstance3D:
+		return
+	for ship: Variant in _veins.keys():
+		if is_instance_valid(ship) and (ship as Node).is_ancestor_of(node):
+			_veins.erase(ship)
 
 
 func _is_charging(ship: CapitalShip) -> bool:

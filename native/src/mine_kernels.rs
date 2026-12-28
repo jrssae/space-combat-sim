@@ -1,12 +1,13 @@
 // The mines (M10-T15, Q20, D12.9): what a mine does each tick over the core's rows, with no engine type in this file
 // (`test_sim_core` reads it and fails on one). A mine is a slot of the `Mines` table in its field's frame: offsets from the
-// field's node, which rides the anchor, so a mine at rest moves with the anchor and a rebase moves the node. Three kinds:
+// field's node, which rides the anchor, so a mine at rest moves with the anchor and a rebase moves the node. Two kinds:
 //
 // - **Proximity** (`PROX`): armed from the start in a minefield, goes off on a hull hostile to its layer within its trigger of
 //   the hull's surface.
 // - **Energy** (`ENERGY`): a ship drops it; it lies there with a wide trigger and a wide blast, and goes off by itself when its fuse
 //   runs out.
-// - **Guided** (`GUIDED`): dormant after it is laid, then homes on a hostile within range as a bolt row the interceptors can shoot.
+//
+// No mine moves under its own power: it lies where it was put, or drifts on with the velocity its ship had.
 //
 // A mine a ship laid is live only once its time is over and that ship's hull has been far enough away (`clear_of_layers`), and
 // not while its ship's crew has made it safe (`Mines::make_safe`): then only a touch, a shot or another blast sets it off.
@@ -20,25 +21,26 @@
 use godot::builtin::Vector3;
 
 use crate::capital_gun_kernels::is_capital;
-use crate::intercept_kernels::{KIND_BOLT, KIND_MISSILE, first_touch};
-use crate::rows::{Bolts, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_RIGID, FLAG_SHELTERED, FLAG_TIER, Rows};
+use crate::relations::Relations;
+use crate::rows::{FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_RIGID, FLAG_SHELTERED, FLAG_TIER, Rows};
 use crate::surface::{into_body, nearest};
-use crate::v3::{add, dist_sq, dot, length, normalized, scale, sub};
+use crate::v3::{add, dist_sq, length, scale, sub};
 
 pub const PROX: u8 = 0;
 pub const ENERGY: u8 = 1;
-pub const GUIDED: u8 = 2;
-pub const KINDS: usize = 3;
+pub const KINDS: usize = 2;
 
 /// Numbers a kind takes, in the order `Spec::from_slice` reads them.
-pub const SPEC_LEN: usize = 13;
+pub const SPEC_LEN: usize = 8;
+/// Floats a slot takes in a kind's picture: a `MultiMesh` transform, three rows of basis and origin.
+pub const DRAW_LEN: usize = 12;
+// A slot with no mine of the kind is drawn this small.
+const HIDDEN_SCALE: f32 = 1e-4;
 
 /// Not armed yet: its time is not over, or its layer's hull has not been far enough away. Nothing triggers it, a touch still does.
 pub const DORMANT: u8 = 0;
 /// Armed: its trigger works.
 pub const ARMED: u8 = 1;
-/// Under its own power as a bolt row: a guided mine homing.
-pub const FLYING: u8 = 2;
 
 /// What set a mine off, as the caller reports it.
 pub const CAUSE_TRIGGER: u8 = 0;
@@ -49,12 +51,10 @@ pub const CAUSE_SHOT: u8 = 2;
 #[allow(dead_code)]
 pub const CAUSE_BLAST: u8 = 3;
 pub const CAUSE_FUSE: u8 = 4;
-/// A flying mine that left its bolt row (it struck something, or its time ran out).
-pub const CAUSE_FLIGHT: u8 = 5;
 
 /// A hull this small or smaller is touched as a sphere; a bigger one by its hit volumes.
 pub const FIGHTER_RADIUS_MAX_M: f64 = 50.0;
-/// The trigger and acquisition checks of a mine run one tick in this many (a slot's turn is its index modulo this).
+/// The trigger check of a mine runs one tick in this many (a slot's turn is its index modulo this).
 pub const CHECK_TICKS: i64 = 3;
 /// A laid mine ignores the touch of its own layer's ship this long, s: the mount it leaves is on that hull.
 pub const OWN_GRACE_S: f64 = 6.0;
@@ -72,22 +72,12 @@ pub struct Spec {
     pub body_m: f64,
     /// Seconds after it is laid before the trigger works.
     pub arm_s: f64,
-    /// Seconds a guided mine lies dormant after it is laid (then it can home).
-    pub dormant_s: f64,
-    /// The speed it flies or homes at, m/s.
-    pub speed_mps: f64,
-    /// A guided mine homes on a hostile this near, m.
-    pub home_m: f64,
     /// Seconds after a laid mine arms before it goes off whatever is near (0: never).
     pub fuse_s: f64,
     /// Whether only a hostile capital sets it off.
     pub capitals_only: bool,
-    /// A guided mine's turn rate, rad/s.
-    pub turn_rad_s: f64,
     /// Its blast's radius, m (the chain: the mines this reaches go off with it).
     pub blast_m: f64,
-    /// Interceptor pulses a flying one takes.
-    pub toughness: u8,
     /// A hostile mine shows on the radar this close, m (own and friendly always).
     pub radar_m: f64,
     /// How far its layer's hull must have been before it arms, m.
@@ -104,16 +94,11 @@ impl Spec {
             trigger_m: s[0].max(0.0),
             body_m: s[1].max(0.0),
             arm_s: s[2].max(0.0),
-            dormant_s: s[3].max(0.0),
-            speed_mps: s[4].max(0.0),
-            home_m: s[5].max(0.0),
-            fuse_s: s[6].max(0.0),
-            capitals_only: s[7] != 0.0,
-            turn_rad_s: s[8].max(0.0),
-            blast_m: s[9].max(0.0),
-            toughness: s[10].clamp(1.0, 4.0) as u8,
-            radar_m: s[11].max(0.0),
-            clear_m: s[12].max(0.0),
+            fuse_s: s[3].max(0.0),
+            capitals_only: s[4] != 0.0,
+            blast_m: s[5].max(0.0),
+            radar_m: s[6].max(0.0),
+            clear_m: s[7].max(0.0),
         })
     }
 
@@ -122,14 +107,9 @@ impl Spec {
         trigger_m: 0.0,
         body_m: 3.0,
         arm_s: 0.0,
-        dormant_s: 0.0,
-        speed_mps: 0.0,
-        home_m: 0.0,
         fuse_s: 0.0,
         capitals_only: false,
-        turn_rad_s: 0.0,
         blast_m: 0.0,
-        toughness: 1,
         radar_m: 1000.0,
         clear_m: 0.0,
     };
@@ -141,7 +121,7 @@ pub struct Mines {
     pub alive: Vec<bool>,
     pub kind: Vec<u8>,
     pub state: Vec<u8>,
-    /// On the grid and never moving: a placed mine, or a guided one that stopped.
+    /// On the grid and never moving: a mine laid at rest.
     pub fixed: Vec<bool>,
     pub faction_ix: Vec<u32>,
     /// Offset from the field's node, in the node's frame (it rides the anchor), m.
@@ -150,19 +130,17 @@ pub struct Mines {
     pub vel: Vec<Vector3>,
     /// When it was laid, s.
     pub born_s: Vec<f64>,
-    /// When it arms (proximity) or wakes (guided), s.
+    /// When it arms, s.
     pub ready_at: Vec<f64>,
     /// When it goes off whatever is near, s (infinite for none).
     pub fuse_at: Vec<f64>,
     /// The body of the ship that laid it, 0 for a placed mine.
     pub owner: Vec<i64>,
-    /// The bolt row it flies as (negative owned id), 0 for none.
-    pub bolt: Vec<i64>,
     /// What its kind's blast damage is multiplied by (its layer's, 1 for a placed mine).
     pub blast_scale: Vec<f64>,
     /// Its layer's hull has been `clear_m` away once, or it has no layer to spare: true for good.
     pub clear: Vec<bool>,
-    /// Made safe: no trigger, no homing and no fuse.
+    /// Made safe: no trigger and no fuse.
     pub safe: Vec<bool>,
     /// The ships whose next mines are laid safe.
     safe_owners: Vec<i64>,
@@ -171,6 +149,8 @@ pub struct Mines {
     pub dirty: bool,
     /// The most slots there may be (a field's draw has that many instances); none: the table grows as needed.
     pub limit: Option<usize>,
+    /// By kind: a mine came or went since its picture was last filled.
+    redraw: [bool; KINDS],
 }
 
 impl Mines {
@@ -207,7 +187,6 @@ impl Mines {
         self.ready_at.push(0.0);
         self.fuse_at.push(f64::INFINITY);
         self.owner.push(0);
-        self.bolt.push(0);
         self.blast_scale.push(1.0);
         self.clear.push(true);
         self.safe.push(false);
@@ -239,9 +218,9 @@ impl Mines {
         self.safe_owners.contains(&owner)
     }
 
-    /// Whether mine `i` would go off by itself: armed, or homing, and not made safe.
+    /// Whether mine `i` would go off by itself: armed, and not made safe.
     pub fn is_live(&self, i: usize) -> bool {
-        !self.safe[i] && (self.state[i] == ARMED || (self.state[i] == FLYING && self.kind[i] == GUIDED))
+        !self.safe[i] && self.state[i] == ARMED
     }
 
     /// Ship `owner`'s mines in play: `(live, not live yet, made safe)`.
@@ -259,9 +238,14 @@ impl Mines {
         n
     }
 
+    /// Whether no slot is free for a new mine.
+    pub fn is_full(&self) -> bool {
+        self.limit.is_some_and(|n| self.len() >= n) && self.alive.iter().all(|&a| a)
+    }
+
     /// Lays a mine in the first free slot (or `at_slot`, when it is free) and returns the slot, or none when the table is
-    /// full. `state` is `ARMED` for a placed proximity mine, `DORMANT` for a guided one just dropped; `vel` is its velocity. One
-    /// a ship lays (`owner`) armed still waits until that ship is clear of it.
+    /// full. `state` is `ARMED` for a placed mine, `DORMANT` for one just dropped; `vel` is its velocity. One a ship lays
+    /// (`owner`) armed still waits until that ship is clear of it.
     pub fn lay(
         &mut self,
         at_slot: Option<usize>,
@@ -288,16 +272,12 @@ impl Mines {
         };
         let still = vel == Vector3::ZERO;
         let clear = owner == 0;
-        let waits_s = match state {
-            ARMED => 0.0,
-            _ if kind == GUIDED => spec.dormant_s,
-            _ => spec.arm_s,
-        };
+        let waits_s = if state == ARMED { 0.0 } else { spec.arm_s };
         let state = if state == ARMED && !clear { DORMANT } else { state };
         self.alive[slot] = true;
         self.kind[slot] = kind;
         self.state[slot] = state;
-        self.fixed[slot] = still && state != FLYING;
+        self.fixed[slot] = still;
         self.faction_ix[slot] = faction_ix;
         self.local[slot] = local;
         self.vel[slot] = vel;
@@ -305,15 +285,15 @@ impl Mines {
         self.ready_at[slot] = now_s + waits_s;
         self.fuse_at[slot] = f64::INFINITY;
         self.owner[slot] = owner;
-        self.bolt[slot] = 0;
         self.blast_scale[slot] = 1.0;
         self.clear[slot] = clear;
         self.safe[slot] = !clear && self.lays_safe(owner);
         self.dirty = true;
+        self.redraw[kind as usize] = true;
         Some(slot)
     }
 
-    /// Takes the mine out of play (it went off, or was shot down).
+    /// Takes the mine out of play (it went off, or made room for a new one).
     pub fn retire(&mut self, slot: usize) -> bool {
         if slot >= self.len() || !self.alive[slot] {
             return false;
@@ -323,7 +303,32 @@ impl Mines {
             self.dirty = true;
         }
         self.fixed[slot] = false;
-        self.bolt[slot] = 0;
+        self.redraw[self.kind[slot] as usize] = true;
+        true
+    }
+
+    /// Fills `out` with `kind`'s picture, `DRAW_LEN` floats a slot (one with no mine of the kind is hidden), each mine where it is
+    /// `fraction` of the way from the last tick's place to this one's, `tick_s` apart. False, and nothing filled, when the
+    /// picture it had still holds: none of them moves, and none came or went.
+    pub fn picture(&mut self, kind: u8, tick_s: f64, fraction: f64, out: &mut Vec<f32>) -> bool {
+        let shown = |m: &Mines, i: usize| m.alive[i] && m.kind[i] == kind;
+        let moves = (0..self.len()).any(|i| shown(self, i) && self.vel[i] != Vector3::ZERO);
+        if !moves && !self.redraw[kind as usize] {
+            return false;
+        }
+        self.redraw[kind as usize] = false;
+        out.clear();
+        out.resize(self.len() * DRAW_LEN, 0.0);
+        for (i, row) in out.chunks_exact_mut(DRAW_LEN).enumerate() {
+            let mut size = HIDDEN_SCALE;
+            if shown(self, i) {
+                size = 1.0;
+                // A drifting mine has taken this tick's step.
+                let at = add(self.local[i], scale(self.vel[i], ((fraction - 1.0) * tick_s) as f32));
+                (row[3], row[7], row[11]) = (at.x, at.y, at.z);
+            }
+            (row[0], row[5], row[10]) = (size, size, size);
+        }
         true
     }
 
@@ -344,12 +349,10 @@ impl Mines {
 /// What a step reads of the world, all of it from this tick's sync.
 pub struct World<'a> {
     pub rows: &'a Rows,
-    pub bolts: &'a Bolts,
     /// The hull rows (the sweep's order: near hulls, then tier rows).
     pub hull_rows: &'a [u32],
-    /// The relations table by the core's faction indices, `factions` square (true: hostile).
-    pub hostile: &'a [bool],
-    pub factions: usize,
+    /// How the factions regard each other, by the core's faction indices.
+    pub relations: &'a Relations,
     /// The field's node in the World frame.
     pub origin: Vector3,
     /// The local frame's velocity against its anchor (the mines drift with the anchor).
@@ -359,25 +362,10 @@ pub struct World<'a> {
     pub delta: f64,
 }
 
-/// What a step decided: the mines that go off (ascending, with their cause), the bolt rows to add, steer or spend, the mines
-/// that flew into the table's own fate (shot down), and the slots whose place changed this tick.
+/// What a step decided: the mines that go off (ascending, with their cause).
 #[derive(Default)]
 pub struct StepOut {
     pub dets: Vec<(u32, u8)>,
-    /// `(slot, position in the World, velocity in the World)`: a mine takes off as a bolt row of the shell's making.
-    pub launches: Vec<(u32, Vector3, Vector3)>,
-    /// `(bolt id, velocity in the World)`: a homing mine's new heading.
-    pub steers: Vec<(i64, Vector3)>,
-    /// Bolt rows to spend: a mine that arrived or lost its target.
-    pub spends: Vec<i64>,
-    /// Mines an interceptor shot down: gone without a blast.
-    pub downed: Vec<u32>,
-    /// Slots that moved (their draw is updated).
-    pub moved: Vec<u32>,
-    /// `(shot's bolt row, mine slot, hits the mine's row has left)`: a hostile shot that met a mine in flight, spent by the caller.
-    pub shot_hits: Vec<(u32, u32, u8)>,
-    /// Mine bolt rows this step (scratch for the shots' sweep).
-    mine_rows: Vec<bool>,
     fired: Vec<u8>,
     // The mines not on the grid this tick, so a hull's search does not walk every slot.
     mobile: Vec<u32>,
@@ -386,12 +374,11 @@ pub struct StepOut {
 impl StepOut {
     pub fn clear(&mut self) {
         self.dets.clear();
-        self.launches.clear();
-        self.steers.clear();
-        self.spends.clear();
-        self.downed.clear();
-        self.moved.clear();
-        self.shot_hits.clear();
+    }
+
+    /// Whether mine `slot` goes off by this step.
+    pub fn goes_off(&self, slot: usize) -> bool {
+        self.fired.get(slot).is_some_and(|&f| f != 0)
     }
 }
 
@@ -403,11 +390,6 @@ fn cell_of(v: f64) -> i32 {
 /// sheltered inside a station.
 pub fn can_trigger(flags: u32) -> bool {
     flags & FLAG_SHELTERED == 0 && (flags & FLAG_TIER != 0 || (flags & FLAG_RIGID != 0 && flags & FLAG_HULL_ACTIVE != 0))
-}
-
-fn is_hostile(w: &World, a: u32, b: u32) -> bool {
-    let (a, b) = (a as usize, b as usize);
-    a < w.factions && b < w.factions && w.hostile[a * w.factions + b]
 }
 
 fn wide(p: Vector3) -> [f64; 3] {
@@ -472,17 +454,17 @@ fn each_fixed_near(mines: &Mines, origin: Vector3, centre: Vector3, reach: f64, 
     }
 }
 
-// The mines in play that are not on the grid (flying ones excluded: their bolt row is their body), in slot order.
+// The mines in play that are not on the grid (they drift), in slot order.
 fn mobile_slots(mines: &Mines, out: &mut Vec<u32>) {
     out.clear();
     for i in 0..mines.len() {
-        if mines.alive[i] && !mines.fixed[i] && mines.state[i] != FLYING {
+        if mines.alive[i] && !mines.fixed[i] {
             out.push(i as u32);
         }
     }
 }
 
-// Calls `f` with every mine in play and not flying that a search round World point `centre` could reach: the grid's, then the
+// Calls `f` with every mine in play that a search round World point `centre` could reach: the grid's, then the
 // `mobile` ones.
 fn each_near(mines: &Mines, mobile: &[u32], origin: Vector3, centre: Vector3, reach: f64, mut f: impl FnMut(usize)) {
     each_fixed_near(mines, origin, centre, reach, &mut f);
@@ -501,9 +483,8 @@ fn flag(out: &mut StepOut, slot: usize, cause: u8) {
     }
 }
 
-/// One tick of the mines in `mines` (call after the interceptors have fired and before the bolts move): flights are followed
-/// and finished, mines wake and arm, homing mines are steered, the triggers and touches are checked over the hulls, fuses
-/// run out. Fills `out`; the caller goes off with `out.dets`, retiring each, and applies the bolt operations.
+/// One tick of the mines in `mines`: they drift and arm, the triggers and touches are checked over the hulls, fuses run out.
+/// Fills `out`; the caller goes off with `out.dets`, retiring each.
 pub fn step(mines: &mut Mines, specs: &[Spec; KINDS], w: &World, out: &mut StepOut) {
     out.clear();
     if mines.dirty {
@@ -512,10 +493,7 @@ pub fn step(mines: &mut Mines, specs: &[Spec; KINDS], w: &World, out: &mut StepO
     let n = mines.len();
     out.fired.clear();
     out.fired.resize(n, 0);
-    follow_flights(mines, w, out);
-    shots_on_flights(mines, specs, w, out);
-    wake_and_arm(mines, specs, w);
-    steer_guided(mines, specs, w, out);
+    drift_and_arm(mines, specs, w);
     let mut mobile = std::mem::take(&mut out.mobile);
     mobile_slots(mines, &mut mobile);
     triggers_and_touches(mines, &mobile, specs, w, out);
@@ -536,6 +514,17 @@ pub fn step(mines: &mut Mines, specs: &[Spec; KINDS], w: &World, out: &mut StepO
             out.dets.push((i as u32, f - 1));
         }
     }
+}
+
+/// The oldest mine with no ship's hull within its radar range, so nobody sees it go: the one a full field takes out for a
+/// new one. `spared`: mines that may not go. None when every mine has company.
+pub fn oldest_alone(mines: &Mines, specs: &[Spec; KINDS], rows: &Rows, hull_rows: &[u32], origin: Vector3, spared: impl Fn(usize) -> bool) -> Option<usize> {
+    let mut by_age: Vec<usize> = (0..mines.len()).filter(|&i| mines.alive[i] && !spared(i)).collect();
+    by_age.sort_by(|&a, &b| mines.born_s[a].total_cmp(&mines.born_s[b]).then(a.cmp(&b)));
+    by_age.into_iter().find(|&i| {
+        let (at, near_m) = (world_of(mines, origin, i), specs[mines.kind[i] as usize].radar_m);
+        !hull_rows.iter().any(|&r| can_trigger(rows.flags[r as usize]) && hull_gap(rows, r as usize, at, near_m) < near_m)
+    })
 }
 
 /// Notes which mines their layer's hull is clear of, by the kind's `clear_m`: once clear, for good. `row_of` gives a body's row
@@ -561,87 +550,11 @@ fn hold_fuse(mines: &mut Mines, i: usize, spec: &Spec, now_s: f64) {
     }
 }
 
-// The index of the bolt row with id `id`, among the owned rows (owned bolts hold negative ids, newest last).
-fn bolt_index(bolts: &Bolts, id: i64) -> Option<usize> {
-    (0..bolts.owned).rev().find(|&p| bolts.ids[p] == id)
-}
-
-// Every mine under its own power: its place and velocity are its bolt row's. An interceptor's last pulse took it down, or the row has
-// been dropped (it hit something, or its time ran out).
-fn follow_flights(mines: &mut Mines, w: &World, out: &mut StepOut) {
-    for i in 0..mines.len() {
-        if !mines.alive[i] || mines.state[i] != FLYING {
-            continue;
-        }
-        let Some(p) = bolt_index(w.bolts, mines.bolt[i]) else {
-            // The row is gone: it struck a hull (the hit sweep spent it) or its life ran out; it goes off where it was.
-            flag(out, i, CAUSE_FLIGHT);
-            continue;
-        };
-        if w.bolts.spent[p] {
-            // Pulses of an interceptor met it (the only thing that spends a row before this step): shot down.
-            out.downed.push(i as u32);
-            mines.bolt[i] = 0;
-            continue;
-        }
-        let at = sub(w.bolts.positions[p], w.origin);
-        mines.local[i] = at;
-        mines.vel[i] = add(w.bolts.velocities[p], w.frame_velocity);
-        out.moved.push(i as u32);
-    }
-}
-
-// The shots that met a mine in flight along their last move (the mine is a bolt row, so the player's and the fighters' guns can
-// stop it as the interceptors do): each hostile bolt or missile whose swept sphere touched a flying mine's body takes one of the
-// mine's hits, in row order; the mine at 0 is shot down. Never a beam, a pulse or another mine.
-fn shots_on_flights(mines: &Mines, specs: &[Spec; KINDS], w: &World, out: &mut StepOut) {
-    let bolts = w.bolts;
-    let mut flying: Vec<(usize, usize, u8)> = Vec::new();
-    for i in 0..mines.len() {
-        if !(mines.alive[i] && mines.state[i] == FLYING) || out.downed.contains(&(i as u32)) {
-            continue;
-        }
-        if let Some(b) = bolt_index(bolts, mines.bolt[i]).filter(|&b| !bolts.spent[b]) {
-            flying.push((i, b, bolts.hits_left_of(b)));
-        }
-    }
-    if flying.is_empty() {
-        return;
-    }
-    out.mine_rows.clear();
-    out.mine_rows.resize(bolts.ids.len(), false);
-    for &(_, b, _) in &flying {
-        out.mine_rows[b] = true;
-    }
-    for p in 0..bolts.ids.len() {
-        let kind = bolts.kinds[p];
-        if (kind != KIND_BOLT && kind != KIND_MISSILE) || bolts.spent[p] || out.mine_rows[p] {
-            continue;
-        }
-        let step = bolts.last_steps[p];
-        let from = sub(bolts.positions[p], step);
-        for entry in flying.iter_mut() {
-            let (i, b, left) = *entry;
-            if left == 0 || !is_hostile(w, bolts.faction_ix[p], mines.faction_ix[i]) {
-                continue;
-            }
-            let (mine_step, reach) = (bolts.last_steps[b], bolts.radii[p] + specs[mines.kind[i] as usize].body_m);
-            let mine_from = sub(bolts.positions[b], mine_step);
-            if first_touch(from, step, mine_from, mine_step, reach).is_some() {
-                entry.2 = left - 1;
-                out.shot_hits.push((p as u32, i as u32, left - 1));
-                break;
-            }
-        }
-    }
-}
-
-// A laid mine arms, or a dormant guided one wakes, when its time has come and its layer is clear of it, and its fuse is lit; a mine
-// that still drifts keeps its velocity, and a moving mine's place is advanced.
-fn wake_and_arm(mines: &mut Mines, specs: &[Spec; KINDS], w: &World) {
+// A drifting mine moves on, and a laid one arms, its fuse lit, when its time has come and its layer is clear of it.
+fn drift_and_arm(mines: &mut Mines, specs: &[Spec; KINDS], w: &World) {
     let dt = w.delta as f32;
     for i in 0..mines.len() {
-        if !mines.alive[i] || mines.state[i] == FLYING {
+        if !mines.alive[i] {
             continue;
         }
         if !mines.fixed[i] && mines.vel[i] != Vector3::ZERO {
@@ -653,84 +566,6 @@ fn wake_and_arm(mines: &mut Mines, specs: &[Spec; KINDS], w: &World) {
             mines.fuse_at[i] = if fuse_s > 0.0 { w.now_s + fuse_s } else { f64::INFINITY };
         }
     }
-}
-
-// Armed guided mines look for a hostile hull within their homing range (nearest first, the lower row on a tie) and take off
-// toward it as a bolt row; a homing mine keeps turning onto its nearest hostile and stops where it is when none is left. One made
-// safe looks for none.
-fn steer_guided(mines: &mut Mines, specs: &[Spec; KINDS], w: &World, out: &mut StepOut) {
-    let phase = w.tick.rem_euclid(CHECK_TICKS) as usize;
-    for i in 0..mines.len() {
-        if !mines.alive[i] || mines.kind[i] != GUIDED {
-            continue;
-        }
-        let spec = &specs[GUIDED as usize];
-        let flying = mines.state[i] == FLYING;
-        if !flying && (mines.state[i] != ARMED || i % CHECK_TICKS as usize != phase) {
-            continue;
-        }
-        let at = world_of(mines, w.origin, i);
-        let hulls: &[u32] = if mines.safe[i] { &[] } else { w.hull_rows };
-        let mut best: Option<(f64, usize)> = None;
-        for &r in hulls {
-            let j = r as usize;
-            if !can_trigger(w.rows.flags[j]) || !is_hostile(w, mines.faction_ix[i], w.rows.faction_ix[j]) {
-                continue;
-            }
-            let g = hull_gap(w.rows, j, at, spec.home_m);
-            if g < spec.home_m && best.is_none_or(|(d, _)| g < d) {
-                best = Some((g, j));
-            }
-        }
-        if !flying {
-            if let Some((_, j)) = best {
-                // Takes off toward the hull it found, at its homing speed (it is a bolt row from now on).
-                let heading = normalized(sub(w.rows.positions[j], at));
-                let v = scale(heading, spec.speed_mps as f32);
-                mines.state[i] = FLYING;
-                mines.fixed[i] = false;
-                mines.dirty = true;
-                mines.vel[i] = v;
-                out.launches.push((i as u32, at, sub(v, w.frame_velocity)));
-            }
-            continue;
-        }
-        match best {
-            Some((gap, _)) if gap <= spec.trigger_m => flag(out, i, CAUSE_TRIGGER),
-            Some((_, j)) => {
-                // Turns toward the hull no faster than its turn rate allows, at a steady speed.
-                let p = bolt_index(w.bolts, mines.bolt[i]);
-                let now = p.map_or(Vector3::ZERO, |p| add(w.bolts.velocities[p], w.frame_velocity));
-                let want = normalized(sub(w.rows.positions[j], at));
-                let heading = turn_toward(normalized(now), want, spec.turn_rad_s * w.delta);
-                let v = scale(heading, spec.speed_mps as f32);
-                out.steers.push((mines.bolt[i], sub(v, w.frame_velocity)));
-            }
-            None => {
-                // Nothing left to chase, or made safe: it stops here and waits.
-                out.spends.push(mines.bolt[i]);
-                mines.bolt[i] = 0;
-                mines.state[i] = ARMED;
-                mines.vel[i] = Vector3::ZERO;
-                mines.fixed[i] = true;
-                mines.dirty = true;
-            }
-        }
-    }
-}
-
-// `from` turned toward `to` by at most `max_rad` (unit vectors; `to` when `from` has no direction).
-fn turn_toward(from: Vector3, to: Vector3, max_rad: f64) -> Vector3 {
-    let c = f64::from(dot(from, to)).clamp(-1.0, 1.0);
-    if length(from) < 0.5 || libm::acos(c) <= max_rad {
-        return to;
-    }
-    // The in-plane blend that is `max_rad` off `from`; straight back (c = -1) turns about any axis, so it takes the plane's x.
-    let angle = libm::acos(c);
-    let k = (max_rad / angle).clamp(0.0, 1.0);
-    let sin_a = libm::sin(angle).max(1e-9);
-    let (a, b) = (libm::sin((1.0 - k) * angle) / sin_a, libm::sin(k * angle) / sin_a);
-    normalized(add(scale(from, a as f32), scale(to, b as f32)))
 }
 
 // Each hull of the tick against the mines near it: a hostile within a mine's trigger of its surface, or any hull whose body
@@ -782,7 +617,7 @@ fn triggers_and_touches(mines: &Mines, mobile: &[u32], specs: &[Spec; KINDS], w:
             if mines.state[i] != ARMED || mines.safe[i] || i % CHECK_TICKS as usize != phase {
                 return;
             }
-            if (spec.capitals_only && !capital) || !is_hostile(w, mines.faction_ix[i], faction) {
+            if (spec.capitals_only && !capital) || !w.relations.hostile(mines.faction_ix[i], faction) {
                 return;
             }
             let near = if radius <= FIGHTER_RADIUS_MAX_M {
@@ -797,7 +632,7 @@ fn triggers_and_touches(mines: &Mines, mobile: &[u32], specs: &[Spec; KINDS], w:
     }
 }
 
-/// The mines in play (flying ones excluded) whose body a blast of `radius_m` at World point `centre` reaches, ascending.
+/// The mines in play whose body a blast of `radius_m` at World point `centre` reaches, ascending.
 pub fn in_blast(mines: &Mines, specs: &[Spec; KINDS], origin: Vector3, centre: Vector3, radius_m: f64, out: &mut Vec<u32>) {
     let first = out.len();
     let reach = radius_m + specs.iter().map(|s| s.body_m).fold(0.0, f64::max);
@@ -813,20 +648,14 @@ pub fn in_blast(mines: &Mines, specs: &[Spec; KINDS], origin: Vector3, centre: V
 }
 
 /// The mines a viewer of faction `viewer` sees on its radar from World point `from`: every mine within `range_m` that is not
-/// hostile to it (its own and its friends', always) and every hostile one within its kind's radar range. Flying mines are
-/// listed too, at their bolt row's place. Appends slots to `out` in ascending order.
+/// hostile to it (its own and its friends', always) and every hostile one within its kind's radar range. Appends slots to `out` in ascending order.
 pub fn radar(mines: &Mines, specs: &[Spec; KINDS], w: &World, from: Vector3, viewer: u32, range_m: f64, out: &mut Vec<u32>) {
     for i in 0..mines.len() {
         if !mines.alive[i] {
             continue;
         }
-        let at = if mines.state[i] == FLYING {
-            bolt_index(w.bolts, mines.bolt[i]).map_or(world_of(mines, w.origin, i), |p| w.bolts.positions[p])
-        } else {
-            world_of(mines, w.origin, i)
-        };
-        let d = f64::from(length(sub(at, from)));
-        let own = !is_hostile(w, viewer, mines.faction_ix[i]);
+        let d = f64::from(length(sub(world_of(mines, w.origin, i), from)));
+        let own = !w.relations.hostile(viewer, mines.faction_ix[i]);
         let reach = if own { range_m } else { range_m.min(specs[mines.kind[i] as usize].radar_m) };
         if d <= reach {
             out.push(i as u32);

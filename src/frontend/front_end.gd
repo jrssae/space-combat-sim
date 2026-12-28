@@ -19,12 +19,10 @@ const DRIFT_YAW_RATE: float = 0.035  # rad/s: one sway in about three minutes
 const DRIFT_PITCH_DEG: float = 6.0
 const DRIFT_PITCH_RATE: float = 0.021
 
-## Where the "no gamepad" notice stands: inside the options panel's border at the window's bottom left, as wide as that panel's
-## share of the window, so it neither crosses the border nor climbs onto the controller diagram.
-const NOTICE_LEFT: float = 66.0
-const NOTICE_BOTTOM: float = 50.0
-const NOTICE_RIGHT_SHARE: float = 0.55
-const NOTICE_RIGHT: float = 18.0
+## The "no gamepad" notice stands along the window's bottom under the main menu's list, this far from the sides and the bottom. The
+## pages over the main menu need that room for their own text, so it does not show with them.
+const NOTICE_SIDE: float = 66.0
+const NOTICE_BOTTOM: float = 40.0
 
 const MAIN_ENTRIES: Array[Dictionary] = [
 	{"id": &"new_game", "text": "New game"},
@@ -50,6 +48,7 @@ var plate: ShaderPlate = null
 var _built: bool = false
 var _elapsed_s: float = 0.0
 var _joypad_notice: Label = null
+var _notice_strip: VBoxContainer = null
 
 @onready var _frame: MenuFrame = %Frame
 @onready var _camera: Camera3D = %Camera
@@ -104,6 +103,8 @@ func _exit_tree() -> void:
 
 func _process(delta: float) -> void:
 	_elapsed_s += delta
+	if _notice_strip != null:
+		_notice_strip.visible = _frame.depth() <= 1
 	if _backdrop.is_loaded():
 		_camera.transform = _backdrop.advance(delta)
 	else:
@@ -142,12 +143,15 @@ func _add_joypad_notice() -> void:
 	_joypad_notice.theme = _frame.theme
 	_joypad_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_joypad_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_joypad_notice.set_anchor_and_offset(SIDE_LEFT, 0.0, NOTICE_LEFT)
-	_joypad_notice.set_anchor_and_offset(SIDE_RIGHT, NOTICE_RIGHT_SHARE, -NOTICE_RIGHT)
-	_joypad_notice.set_anchor_and_offset(SIDE_TOP, 1.0, -NOTICE_BOTTOM)
-	_joypad_notice.set_anchor_and_offset(SIDE_BOTTOM, 1.0, -NOTICE_BOTTOM)
-	_joypad_notice.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	add_child(_joypad_notice)
+	_notice_strip = VBoxContainer.new()  # it gives the line its width before its height, whatever the window did before
+	_notice_strip.alignment = BoxContainer.ALIGNMENT_END
+	_notice_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_notice_strip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_notice_strip.offset_left = NOTICE_SIDE
+	_notice_strip.offset_right = -NOTICE_SIDE
+	_notice_strip.offset_bottom = -NOTICE_BOTTOM
+	_notice_strip.add_child(_joypad_notice)
+	add_child(_notice_strip)
 	joypads.changed.connect(_refresh_joypad_notice)
 	_refresh_joypad_notice()
 

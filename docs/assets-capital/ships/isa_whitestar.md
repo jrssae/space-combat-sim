@@ -104,8 +104,8 @@ Sounds are the other capitals' placeholders.
 
 | | White Star |
 |---|---|
-| Hull points | 25 000, healing by itself (`capitals.json`, `healing`) |
-| Neutron laser, on the middle line | the only beam, green: 361 (823 with `damage_scale` 2.28) every 6 s to 8 km |
+| Hull points | 19 500, healing by itself (`capitals.json`, `healing`) |
+| Neutron laser, on the middle line | the only beam, green: 361 (632 with `damage_scale` 1.75) every 6 s to 8 km |
 | Neutron cannons, two | pulse guns: each 8 twice a second to 5 km |
 | Fusion cannons, two pairs | each barrel 8 twice a second to 5 km, the two of a pod in turn: a shot every quarter second |
 | Interceptors, missiles, mines | none |
@@ -128,7 +128,6 @@ Sounds are the other capitals' placeholders.
 - **Docking:** the collar looks straight down from the belly (`ship_docks.json`: any side but a hostile one). The two locks close to 2 cm. The crew shuttle hangs on it nose
   down, the Minbari Flyer lies level under the belly, its nose to the bow. Before it turns, flies off or jumps, the ship casts its visitor off
   ([casting off](../../architecture/capital-ships/ship-docking.md)); unhurried, it keeps still until that is 140 m away, past the reach of the fins.
-- **Balance** is M10-T90's. Its damage scale was set for a hull of 8 000 points; with 25 000 it is worth about one Omega.
 - **Its two Nials** (16 m) stand nose to tail in the hall with 0.7 m between them, 1.1 m at the walls and over the deck and 1.7 m under the roof. The
   parking stands end about 0.5 m under their bellies. They leave one after the other down the middle (`lanes` 1 in `capitals.json`): side by side they touched.
 - **Tests:** `tests/integration/test_isa_whitestar.gd`, `test_whitestar_collar.gd`, `tools/procgen/tests/test_isa_whitestar.py`; its turn in `test_warship_turns.gd`.

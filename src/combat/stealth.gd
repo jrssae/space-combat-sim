@@ -3,10 +3,11 @@ extends RefCounted
 ## The stealthy ships: a hostile one is seen like any other, but a ship has the lock on it only from close by, and until then
 ## its broadcast stays silent. The hulls, the distances and the hold time are in the capitals' data file (`stealth`); the native core keeps the
 ## locks (`native/src/stealth.rs`), its weapons and brains ask them, and this is what the rest of the game asks. A big ship's lock is shared: one friend close enough gives
-## it to its whole side.
+## it to its whole side. Every other warship keeps only its transponder off for its enemies (`QUIET`): they may shoot at it as at any
+## ship, and tell what it is from `TargetCategories.CAPITAL_IDENT_M`.
 
-## A ship's level: none, a big ship's (its lock is shared), a small one's (each ship for itself).
-enum Level { NONE, SHARED, SMALL }
+## A ship's level: none, a big ship's (its lock is shared), a small one's (each ship for itself), and none but silent to its enemies.
+enum Level { NONE, SHARED, SMALL, QUIET }
 ## What a lock state holds, in order (`lock_state`).
 enum Lock { NEEDED, LOCKED, GIVER, I_GIVE }
 ## Whether a ship's stealth still hides it (`spotted`).
@@ -37,17 +38,34 @@ static func set_level(body_id: int, level: Level) -> void:
 		if not _levels.erase(body_id):
 			return
 	else:
+		if not _levels.has(body_id):
+			_forget_gone()
 		_levels[body_id] = level
 	var sim: SimCore = SimCore.current()
 	if sim != null and sim.core != null:
 		sim.core.set_stealth(body_id, level)
 
 
+# Drops the ships that were freed since.
+static func _forget_gone() -> void:
+	var core: Object = _core()
+	for body_id: int in _levels.keys():
+		if not is_instance_id_valid(body_id):
+			_levels.erase(body_id)
+			if core != null:
+				core.set_stealth(body_id, Level.NONE)
+
+
 static func level_of(body_id: int) -> Level:
 	return _levels.get(body_id, Level.NONE) as Level
 
 
-## Whether any ship is stealthy: most readers ask nothing more.
+## Whether body `body_id` is stealthy, so that a lock on it is needed.
+static func hides(body_id: int) -> bool:
+	return level_of(body_id) in [Level.SHARED, Level.SMALL]
+
+
+## Whether any ship is stealthy, or silent to its enemies: with none the readers ask nothing more.
 static func any() -> bool:
 	return not _levels.is_empty()
 
@@ -80,7 +98,7 @@ static func step(sim: SimCore) -> void:
 
 
 ## How far body `body_id`, whose broadcast reaches `reach_m`, is heard by ship `observer_id`: silent while it is stealthy and hostile
-## to it, and `NAMED_M` once the observer has the lock.
+## to it, and `NAMED_M` once the observer has the lock; a warship without stealth the same until the observer is near enough to tell it.
 static func reach_to(observer_id: int, body_id: int, reach_m: float) -> float:
 	if not _levels.has(body_id):
 		return reach_m
@@ -89,13 +107,14 @@ static func reach_to(observer_id: int, body_id: int, reach_m: float) -> float:
 	return heard if heard >= 0.0 else reach_m
 
 
-## The broadcasters ship `observer_id` does hear of those at `indices` of `body_ids`: no stealthy ship hostile to it.
+## The broadcasters ship `observer_id` does hear of those at `indices` of `body_ids`: no stealthy ship hostile to it. A silent warship
+## stays: a pilot asks this list only for its own wing and for the ship it was sent at, and its orders say where that one is.
 static func heard(indices: PackedInt32Array, body_ids: PackedInt64Array, observer_id: int) -> PackedInt32Array:
 	if _levels.is_empty():
 		return indices
 	var out := PackedInt32Array()
 	for i: int in indices:
-		if reach_to(observer_id, body_ids[i], INF) > NAMED_M:
+		if not hides(body_ids[i]) or reach_to(observer_id, body_ids[i], INF) > NAMED_M:
 			out.append(i)
 	return out
 

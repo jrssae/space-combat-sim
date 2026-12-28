@@ -6,6 +6,8 @@ extends CanvasLayer
 const LAYER: int = 95
 const SHOW_S: float = 4.0
 const TOP_MARGIN: float = 24.0
+## Its own size: it is seen in flight, where the menus' type size does not count.
+const TEXT_PX: int = 22
 
 var _left_s: float = 0.0
 var _label: Label = null
@@ -25,6 +27,7 @@ func _ready() -> void:
 	add_child(panel)
 	_label = Label.new()
 	_label.name = "Text"
+	_label.add_theme_font_size_override(&"font_size", TEXT_PX)
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(_label)
 	visible = false

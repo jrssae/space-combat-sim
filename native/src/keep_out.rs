@@ -14,14 +14,17 @@ pub const LOOK_AHEAD_S: f64 = 15.0;
 const SAMPLES: usize = 10;
 
 /// One volume: a capsule round the funnel's axis, from the mouth's centre `a` to the base's centre `b` (universe
-/// positions), `radius` round it, drifting at `velocity` (World-local, the frame's rest), with the ships it leaves alone
-/// (its opener and the ships it carries, by body instance id, sorted).
+/// positions), `radius` round it, or one that ends `flat` in the mouth's plane (for those that have come out: what lies before the
+/// mouth is theirs, but the flare's wall stands right up to the rim), with the ships it leaves alone (its opener and the ships it
+/// carries, by body instance id, sorted). It stands still against the World's rest, as the ships' speeds are read.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct KeepOut {
     pub a: [f64; 3],
     pub b: [f64; 3],
-    pub velocity: [f64; 3],
     pub radius: f64,
+    /// The radius of the funnel's mouth alone, m.
+    pub mouth: f64,
+    pub flat: bool,
     pub exempt: Vec<i64>,
 }
 
@@ -36,38 +39,41 @@ pub struct Ship {
     pub tie_hash: i64,
 }
 
-/// The volumes from GDScript's flat arrays: per volume `FLOATS` numbers (a, b, velocity, radius, how many exempt ids) and
+/// The volumes from GDScript's flat arrays: per volume `FLOATS` numbers (a, b, radius, how many exempt ids, 1 for a `flat` end,
+/// the mouth's own radius) and
 /// that many ids from `ids` in turn. Volumes that do not fit are dropped.
-pub const FLOATS: usize = 11;
+pub const FLOATS: usize = 10;
 
 pub fn unpack(floats: &[f64], ids: &[i64]) -> Vec<KeepOut> {
     let mut out = Vec::new();
     let mut next_id = 0usize;
     for f in floats.as_chunks::<FLOATS>().0 {
-        let count = if f[10] >= 0.0 { f[10] as usize } else { 0 };
+        let count = if f[7] >= 0.0 { f[7] as usize } else { 0 };
         let end = (next_id + count).min(ids.len());
         let mut exempt = ids[next_id..end].to_vec();
         next_id = end;
         exempt.sort_unstable();
-        if f[9].is_nan() || f[9] <= 0.0 {
+        if f[6].is_nan() || f[6] <= 0.0 {
             continue;
         }
         out.push(KeepOut {
             a: [f[0], f[1], f[2]],
             b: [f[3], f[4], f[5]],
-            velocity: [f[6], f[7], f[8]],
-            radius: f[9],
+            radius: f[6],
+            mouth: f[9],
+            flat: f[8] > 0.5,
             exempt,
         });
     }
     out
 }
 
-/// `wish` (World-local velocity) bent so the ship leaves, stays out of or passes round every volume that does not leave
+/// `wish` (a velocity against the World's rest) bent so the ship leaves, stays out of or passes round every volume that does not leave
 /// it alone; None when no volume asks anything. The bool says whether the turn is urgent (inside, or too fast to stop).
 pub fn steer(outs: &[KeepOut], origin: [f64; 3], ship: &Ship, wish: Vector3) -> Option<(Vector3, bool)> {
     let x = of(ship.position);
-    let mut w_abs = of(wish);
+    let mut w = of(wish);
+    let v = of(ship.velocity);
     let mut changed = false;
     let mut urgent = false;
     for k in outs {
@@ -76,11 +82,10 @@ pub fn steer(outs: &[KeepOut], origin: [f64; 3], ship: &Ship, wish: Vector3) -> 
         }
         let a = sub3(k.a, origin);
         let b = sub3(k.b, origin);
-        let vo = k.velocity;
-        let w = sub3(w_abs, vo);
-        let v = sub3(of(ship.velocity), vo);
         let r = k.radius + ship.radius;
-        let c = closest_on(a, b, x);
+        let before = if k.flat { before_mouth(a, b, k.radius, x) } else { None };
+        // How far round `c` it keeps: before a flat end that is the mouth's disc itself, not the axis.
+        let (c, r) = before.map_or((closest_on(a, b, x), r), |c| (c, ship.radius));
         let d = sub3(x, c);
         let dist = len3(d);
         let mut n = if dist > 1e-6 { mul3(d, 1.0 / dist) } else { tie(sub3(b, a), w, ship.tie_hash) };
@@ -108,15 +113,25 @@ pub fn steer(outs: &[KeepOut], origin: [f64; 3], ship: &Ship, wish: Vector3) -> 
                 }
                 (radial < 0.0 || gap < stop).then(|| add3(tangent, mul3(n, if gap < stop { radial.max(0.0) + 1.0 } else { 0.0 })))
             } else {
-                pass_round(a, b, x, w, r, ship.tie_hash)
+                let from = if k.flat { add3(a, mul3(unit(sub3(b, a)), k.radius)) } else { a };
+                pass_round(from, b, x, w, k.radius + ship.radius, ship.tie_hash)
             }
         };
         if let Some(nw) = bent {
-            w_abs = add3(nw, vo);
+            w = nw;
             changed = true;
         }
     }
-    changed.then(|| (to(w_abs), urgent))
+    changed.then(|| (to(w), urgent))
+}
+
+// The point of the mouth's disc nearest `x`, for a place before the mouth.
+fn before_mouth(a: [f64; 3], b: [f64; 3], radius: f64, x: [f64; 3]) -> Option<[f64; 3]> {
+    let u = unit(sub3(b, a));
+    let h = dot3(sub3(x, a), u);
+    let off = sub3(sub3(x, a), mul3(u, h));
+    let far = len3(off);
+    (h < 0.0).then(|| add3(a, mul3(off, if far > radius { radius / far } else { 1.0 })))
 }
 
 // A wish whose straight line passes through the capsule within the look-ahead, turned (at its speed) to miss it.
@@ -142,8 +157,8 @@ fn pass_round(a: [f64; 3], b: [f64; 3], x: [f64; 3], w: [f64; 3], r: f64, tie_ha
         return None;
     }
     // Sideways only: the turn keeps the speed and moves the line off the axis.
-    let unit = mul3(w, 1.0 / speed);
-    let perp = sub3(off, mul3(unit, dot3(off, unit)));
+    let along = mul3(w, 1.0 / speed);
+    let perp = sub3(off, mul3(along, dot3(off, along)));
     let perp_len = len3(perp);
     let side = if perp_len > 1e-3 { mul3(perp, 1.0 / perp_len) } else { tie(w, sub3(b, a), tie_hash) };
     let turned = add3(w, mul3(side, (r - perp_len) / t.max(0.5)));
@@ -173,6 +188,10 @@ fn closest_on(a: [f64; 3], b: [f64; 3], x: [f64; 3]) -> [f64; 3] {
     }
     let t = (dot3(sub3(x, a), ab) / l2).clamp(0.0, 1.0);
     add3(a, mul3(ab, t))
+}
+
+fn unit(v: [f64; 3]) -> [f64; 3] {
+    mul3(v, 1.0 / len3(v).max(1e-9))
 }
 
 fn of(v: Vector3) -> [f64; 3] {

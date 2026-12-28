@@ -2,15 +2,13 @@
 
 ## The pilot kernels (T16, N2).
 ```
-native/src/kernels/pilot.rs           avoid, fire_lane, context_lists: AvoidanceMath, FireLane and AiContext.refresh's split
+native/src/kernels/pilot.rs           avoid, fire_lane, context_lists: the avoidance filter, the fire lane, a pilot's hostiles, friends and leader
 native/src/pilot_kernels.rs              ScsPilotKernels: binds the core's rows (or rows loaded from arrays) and hands answers over
 ```
 
 - **What moved.** The three loops over a thinking ship's contacts: the avoidance filter over its contacts and statics,
-  the fire lane, and the hostile and friendly split of `AiContext.refresh`, each a kernel over the core's rows. The first
-  two answer the game through one native call per question; the GDScript stays the reference and answers whenever a
-  perception is not on the rows. The split (`context_lists`) is not called from GDScript: handing its five lists back
-  costs more than `AiContext.refresh`'s own loop, so it waits for T17's native brains.
+  the fire lane, and the split of its hostiles and friends, each a kernel over the core's rows. The native brains call all
+  three; GDScript asks only the avoidance, for a brain that thinks there (`IdleBrain`).
 - **How a ship reaches its rows.** A core scan's rows are the core's, in the same order, so the indices the scan picked a
   list from name the core rows of its contacts: `ContactScan.picked_rows` holds those of the latest list handed out. The
   driver puts them in the perception beside `contacts` and `statics` (`contact_rows`, `static_rows`), with the scan's
@@ -24,13 +22,12 @@ native/src/pilot_kernels.rs              ScsPilotKernels: binds the core's rows 
   that tick's remaining questions to the perception's own lists (the GDScript until M4-T42). In the game's tick order
   nothing changes the rows between -11 and the drivers' end. `ContactScan.pilot_kernels_on`, the test seam that paired
   the kernels alone against the GDScript, went in M4-T42.
-- **The facades.** `AvoidanceMath.filter_seen(p, radius, v_des, exempt_id, seed)` (the driver), `FireLane.clear_seen(p,
-  aim, range, target)` (the attack brain and the slash) ask the kernels over the core's rows when the perception is on
+- **The facades.** `AvoidanceMath.filter_seen(p, radius, v_des, exempt_id, seed)` (the driver) and, in the tests,
+  `FireLane.clear_seen(p, aim, range, target)` (`tests/fixtures/fire_lane.gd`) ask the kernels over the core's rows when the perception is on
   them; otherwise (M4-T42) the kernels read the perception's own lists loaded as rows (`PilotRows`: row i the i-th
   contact, with a faction of its own whose relation is the contact's). `AvoidanceMath.filter` and `FireLane.clear` take a
   plain list the same way. The GDScript loops they matched bit for bit went in M4-T42, their answers recorded first
-  (`pilot_kernels.json`, the facades case of `pilot_kernels_in_play.json`). `AiContext.refresh` stays its own GDScript
-  loop (faster than taking the kernel's arrays apart).
+  (`pilot_kernels.json`, the facades case of `pilot_kernels_in_play.json`).
 - **Bit for bit.** The kernels repeat the GDScript's arithmetic: 32-bit vectors, 64-bit scalars, a scalar rounded to 32
   bits before it scales a vector, division where the engine divides, the engine's `Basis(axis, angle)` for the tie's turn
   (`cosf` and `sinf`, as the engine calls them), and the tie angle in the engine's `deg_to_rad` form (`x * (PI / 180)`,
@@ -43,7 +40,32 @@ native/src/pilot_kernels.rs              ScsPilotKernels: binds the core's rows 
   The module is `kernels/pilot.rs`, under the same engine-free guard as the other kernels. The shell's
   `ScsPilotKernels.context_lists` shares one scratch per shell (one shell per scan), so T18 calls the kernel with a
   `Lists` per ship, never that method from several threads.
-- **What it costs.** Per call on a 13-contact perception: avoidance 1.35 us native against 4.0 in GDScript, a lane check
+- **Big hulls that move, turn and break up.** The filter alone takes a hull as it stands. Three things go with it:
+  - *A hull's pieces go with their ship.* A drum or a hold's gears has a row of its own with no velocity; `Rows::carried` names the
+    row of the ship it rides on, and `Rows::moves_at` gives that ship's velocity. One that goes round (`Surface::turns`) is kept off
+    as the ring it sweeps, near the player and far off, where its body in Jolt rests at the turn it was built with.
+  - *The way out* (`brain_behaviours/way_out.rs`, after the filter in `Brain::think`). About five times a second a ship's way is
+    followed 3 to 20 s on (the time it needs to turn its nose and move 150 m aside) against each big hull near it, as that turns.
+    It takes over in two cases only: the hull's turn makes the two meet clearly sooner than a still hull would, or the ship already
+    does all it can to stop and still meets it. Then it takes the way of 26 with the most room, thrusters at once and mains once the
+    nose is round. It waits until the last moment: while some way out would still be clear 0.6 s later the ship flies on, so an attack
+    run that breaks off by itself is left alone. A slow ship also sees big hulls sooner
+    (`SURFACE_SIGHT_MAX_M`). A way that would bring it within 15 m of another small ship near it in the next 5 s is no way out; only when no other
+    keeps off the hulls is one of those flown, for a hull is worse than a wingmate. The hull is followed by `hull_ahead.rs`, which the docks use too
+    ([§22.11](../capital-ships/carrier-launch.md)). A docking lane, a wing keeping clear of its carrier (`sweep.rs`) and a rammer's target are left out.
+  - *The pieces of a wreck* (`wreckage.rs`). `CapitalWrecks` names its chunks to the brains (`set_wrecks`) when a ship comes apart; each
+    launch reads where they are and their speeds against the World's rest into rows of their own, copied into the job, which only the
+    avoidance reads. From outside its ball a
+    piece is gone round as a rock is, inside it its boxes count.
+  - *The arms of a jumpgate* (`kernels/bars.rs`, `gate_rows.rs`). `GateArms` tells the core of every gate's body and its four arms, each the
+    box round the gate's own collision shapes named after it, whenever the gates in the World change. Each launch reads where the gates are into
+    rows of their own, one a gate, so a pilot farther than 2 km from a gate's bounds pays one distance. Nearer, an arm in its way is gone
+    round as a bar: aside by the way that passes it nearest, soon enough that it need not brake; close to it its skin counts as any
+    hull's. The way out knows the arms too. A ship on the traffic control's orders goes round them while it waits or lines up; on its
+    run-in through the mouth only when it dodges somebody. Captains go round them as round a station (§22.25).
+  - Only the native brains have the last three; the GDScript `idle` brain has the filter alone.
+- **What it costs.** A look for a way out near a hull of 80 boxes 7 to 18 us, one that has to choose a way up to 515 us, at most every 0.15 s
+  (`way_out_cost`, an ignored test); nothing far from big hulls. Per call on a 13-contact perception: avoidance 1.35 us native against 4.0 in GDScript, a lane check
   0.83 against 3.0, the context split 3.8 against 3.4 (its five result arrays cost more than the short loop, hence not
   called). No measurable change in the think stage (Cycle log, M4-T16): the per-ship plumbing costs about what the
   kernels save, and the brains and the scan queries are what a think pays for.

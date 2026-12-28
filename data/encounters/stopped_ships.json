@@ -1,0 +1,21 @@
+{
+  "_doc": "A civilian ship raiders have shot the engines out of. near_m: a raider this near keeps it from being free. lost_after_s: stopped this long with raiders near, it counts as lost, as a destroyed ship does. freed_after_s: this long with no raider near, its crew gets the drive going at engines_back of its points and it flies on. heard_m: how far off the player hears it call. lines: what it says as its engines stop; wreck_lines: what the crew of a wreck says, whose engines may be whole; under_way_lines: what it says once it flies on. {NAME} is filled in, one line is picked by the ship. Every line must be true of the ship that says it.",
+  "near_m": 5000,
+  "lost_after_s": 60,
+  "freed_after_s": 30,
+  "engines_back": 0.5,
+  "heard_m": 30000,
+  "lines": [
+    "MAYDAY, MAYDAY. THIS IS {NAME}. OUR ENGINES ARE DEAD, WE ARE ADRIFT",
+    "THIS IS {NAME}. OUR ENGINES ARE SHOT OUT. WE CANNOT MOVE",
+    "{NAME} TO ANYONE IN RANGE. NONE OF OUR ENGINES WILL START. WE NEED HELP OUT HERE"
+  ],
+  "wreck_lines": [
+    "MAYDAY, MAYDAY. THIS IS {NAME}. OUR SHIP IS DISABLED, WE ARE ADRIFT",
+    "{NAME} TO ANYONE IN RANGE. WE HAVE NO POWER AND CANNOT MOVE. WE NEED HELP OUT HERE"
+  ],
+  "under_way_lines": [
+    "THIS IS {NAME}. OUR ENGINES ARE RUNNING AGAIN. WE ARE UNDER WAY",
+    "{NAME} TO ALL SHIPS. WE HAVE ENGINES AGAIN AND ARE MOVING"
+  ]
+}

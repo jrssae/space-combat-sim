@@ -17,22 +17,29 @@ impl ScsCapitalGuns {
         }
     }
 
-    /// The bodies the beams on ship `body`'s folding turrets want, a turret each in mount order (0: none).
+    /// The bodies the beams on ship `body`'s folding turrets and turning housings want (0: none), in the order of `fold_lines`.
     #[func]
     fn lead_folds(&mut self, body: i64, targets: PackedInt64Array) {
-        for (m, &lead) in self.mounts.iter_mut().filter(|m| m.owner == body).filter_map(|m| m.fold.as_mut()).zip(targets.as_slice()) {
-            m.lead = lead;
+        let of = self.mounts.iter_mut().filter(|m| m.owner == body);
+        let leads = of.flat_map(|m| m.fold.as_mut().map(|f| &mut f.lead).into_iter().chain(m.house.iter_mut().flat_map(|h| h.leads.iter_mut())));
+        for (lead, &target) in leads.zip(targets.as_slice()) {
+            *lead = target;
         }
     }
 
-    /// Each folding turret of ship `body` in mount order: `[how far up it is, where its beam leaves (3), the way it points (3), ...]`,
-    /// in the ship's frame.
+    /// Each folding turret of ship `body` and each beam of its turning housings (`gun_house`, always up), in mount order: `[how far up it is,
+    /// where its beam leaves (3), the way it points (3), ...]`, in the ship's frame.
     #[func]
     fn fold_lines(&self, body: i64) -> PackedFloat64Array {
         let mut out = PackedFloat64Array::new();
-        for (m, fold) in self.mounts.iter().filter(|m| m.owner == body).filter_map(|m| m.fold.map(|f| (m, f))) {
-            let (at, way) = m.beam_line();
-            out.extend([fold.up, at.x.into(), at.y.into(), at.z.into(), way.x.into(), way.y.into(), way.z.into()]);
+        let mut line = |up: f64, (at, way): (Vector3, Vector3)| {
+            out.extend([up, at.x.into(), at.y.into(), at.z.into(), way.x.into(), way.y.into(), way.z.into()]);
+        };
+        for m in self.mounts.iter().filter(|m| m.owner == body) {
+            if let Some(fold) = m.fold {
+                line(fold.up, m.beam_line());
+            }
+            (0..).map_while(|k| m.house_line(k)).for_each(|l| line(1.0, l));
         }
         out
     }

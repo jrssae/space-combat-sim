@@ -89,7 +89,7 @@ The capital contract (`docs/assets-capital/shared.md`).
 
 | Weapon | Mounts |
 |---|---|
-| `ea_particle_cannon_heavy` | `cannon_upper`, `cannon_boom`: the two bow cannons, locked ahead; the boom's starts at its lens, deep in its funnel |
+| `ea_particle_cannon_heavy` | `cannon_upper`, `cannon_boom`: the two bow cannons, locked ahead; the boom's starts at its lens, deep in its funnel; drawn yellow, broader and brighter than the Omega's red beams, with a glow where they strike |
 | `ea_torpedo` | `torpedoes_r`, `torpedoes_l`: a pod a side, six tubes each |
 | `ea_railgun` | six big twin turrets (`railgun_t1` and the like) |
 | `ea_plasma_medium` | six big twin turrets (`plasma_t5` and the like) |
@@ -124,11 +124,11 @@ Eleven, each one break-up chunk: `cannons` (the boom and the upper bow cannon), 
 
 | | Warlock |
 |---|---|
-| Hull points | 45 000 |
+| Hull points | 53 000 |
 | Jump | its own point |
 | Mass | 5.5e8 kg; its inertia is the build's estimate |
-| Drive | reaction: 6 m/s2 ahead on six engines, a quarter of it back; sideways and up as its share of the raider carrier's (`data/capitals/handling.json`) |
-| Turning | 95 % of the raider carrier's |
+| Drive | reaction: 7 m/s2 ahead on six engines, half of it back; 2.2 sideways and up (`data/capitals/handling.json`) |
+| Turning | 18 deg/s, reached in 3.1 s; a half turn in 14.3 s |
 | Craft | 12 Starfuries in two wings of six, and two crew shuttles |
 | Names | its own 49 (`data/ships/names.json`), painted on an upper flank plate each side |
 

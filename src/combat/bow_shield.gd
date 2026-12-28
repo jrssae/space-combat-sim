@@ -2,8 +2,8 @@ class_name BowShield
 extends RefCounted
 ## The shield a Vorlon ship has ahead of it while its beams are on: it stops a share of the damage of every bolt and beam that comes from
 ## within an angle of the nose (`data/ships/bow_shields.json`), and the hull does not heal meanwhile. A shot raises it for a little longer
-## than the gun's cycle, so it stands for as long as the ship keeps firing; a pilot's own goes with the beams the trigger switches on and
-## off, or holds up without a shot (`PulseCannon.holds_gather`). Rams, blasts and everything else get through, and so does a shot from the side or astern.
+## than the gun's cycle, so it stands for as long as the ship keeps firing; a pilot's own goes with the beams of each shot,
+## or of the button held down without one (`PulseCannon.holds_gather`). Rams, blasts and everything else get through, and so does a shot from the side or astern.
 ##
 ## A capital's (`join_capital`) covers its turning parts too, and stands with the beams of its prongs (`CapitalGather`).
 ##
@@ -13,9 +13,6 @@ extends RefCounted
 const DATA_PATH: String = "res://data/ships/bow_shields.json"
 ## What it stops: guns.
 const STOPPED: Array[StringName] = [HitInfo.CAUSE_BOLT, HitInfo.CAUSE_BEAM]
-
-static var _data: Dictionary = {}
-static var _loaded: bool = false
 
 ## The share of a shot's damage it stops, 0..1.
 var share: float = 0.0
@@ -34,13 +31,7 @@ var _told: bool = false  # the batches know that it stands
 
 ## The shield of craft `asset` (`{share, half_angle_deg, hold_s}`), empty for one that has none.
 static func of_asset(asset: String) -> Dictionary:
-	if not _loaded:
-		_loaded = true
-		var text: String = FileAccess.get_file_as_string(DATA_PATH)
-		var parsed: Variant = JSON.parse_string(text) if not text.is_empty() else null
-		_data = parsed if parsed is Dictionary else {}
-	var found: Variant = _data.get(asset)
-	return (found as Dictionary).duplicate() if found is Dictionary else {}
+	return JsonFile.entry(DATA_PATH, asset)
 
 
 ## Gives `hull` its craft's shield, raised by `cannon`'s shots; null for a craft with none.
@@ -93,8 +84,8 @@ func drop() -> void:
 
 
 func is_up() -> bool:
-	if _cannon != null and is_instance_valid(_cannon) and _cannon.switches_beams():
-		return _cannon.beams_on() or _cannon.holds_gather()
+	if _cannon != null and is_instance_valid(_cannon) and _cannon.fires_by_press():
+		return _cannon.is_beam_lit() or _cannon.holds_gather()
 	return SimClock.now() < _until_s
 
 

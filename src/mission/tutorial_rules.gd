@@ -25,7 +25,7 @@ var carrier_raiders: int = 8
 
 ## The rules in `path`: `{ok: true, rules}` or `{ok: false, error}`.
 static func load_file(path: String = DEFAULT_PATH) -> Dictionary:
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var data: Variant = JsonFile.read(path)
 	if not (data is Dictionary):
 		return {"ok": false, "error": "%s: not a JSON object" % path}
 	return from_dict(data, path)

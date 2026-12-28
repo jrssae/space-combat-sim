@@ -94,6 +94,7 @@ func test_tubes_that_point_up_strike_a_ship_abreast_and_one_below() -> void:
 		var pair: Array[CapitalShip] = await _pair(place.x, place.y)
 		if pair.is_empty():
 			return
+		CapitalGuns.of(main.world).tubes.put(pair[0], PackedInt32Array([4]))  # one a tube, the last of them three pauses after the first
 		var blasts: Array = []
 		pair[1].damageable.hits_landed.connect(func(summary: HitSummary) -> void:
 			if summary.cause == HitInfo.CAUSE_BLAST and summary.attackers.has(pair[0].get_instance_id()):
@@ -101,7 +102,7 @@ func test_tubes_that_point_up_strike_a_ship_abreast_and_one_below() -> void:
 		Engine.physics_ticks_per_second = TICKS_PER_S * 4
 		Engine.time_scale = 4.0
 		var t0: float = SimClock.now()
-		while SimClock.now() - t0 < 17.0:
+		while SimClock.now() - t0 < 23.0:
 			await get_tree().physics_frame
 		Engine.time_scale = 1.0
 		Engine.physics_ticks_per_second = TICKS_PER_S

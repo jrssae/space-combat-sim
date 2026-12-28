@@ -132,6 +132,7 @@ fn a_volleys_second_barrel_follows_the_first_onto_the_same_shot() {
         elevation_rad_s: 0.0,
         color: [1.0; 4],
         look: 0,
+        toughness: 1,
     };
     let up = v(0.0, 1.0, 0.0);
     let forward = v(0.0, 0.0, -1.0);

@@ -14,7 +14,7 @@ src/world/docking_passage.gd     DockingPassage: the ships docking and their way
 src/world/docking_player_leg.gd  DockingPlayerLeg: the player's docking, the autopilot's flight to the lane
 src/world/docking_tuning.gd      DockingTuning: the numbers from `data/station/docking.json`
 src/world/docking_wing_clear.gd  DockingWingClear: the player's wing while the player docks
-src/world/docking_wingmen.gd     DockingWingmen: fighters docking under AI
+src/world/docking_wingmen.gd     DockingWingmen: fighters docking under AI, kept off their flight until they are at the lane
 src/world/dock_visit.gd          DockVisit (pure): one ship's visit as a state (approach, lane, inside, repair, relaunch, launching,
                                  undock: out by the docking bay, M10-T100)
 src/world/docking_bay_fit.gd     DockingBayFit (pure, M10-T100): the bay's size rule per hull and how each hull launches
@@ -49,16 +49,17 @@ data/scenarios/station_dock.json the player 1.2 km off the bay with two wingmen,
   by themselves below the threshold with their home in range; a flight's lead first hands the flight to its first wingman
   (`WingDirector.hand_lead`) and docks as one of its wingmen, so the flight flies on and its place is kept. *The evasion's
   leash:* `AiContext.leash_m` (the flights' cohesion distance, 2.5 km, for an AI flight's wingmen and a wing told to form
-  up; `ScsBrains.set_leash`) makes `BehaviourEvade` and the native `EvadeState` ride their jinks on a course back toward the
+  up; `ScsBrains.set_leash`) makes the evasion (`EvadeState`) ride its jinks on a course back toward the
   lead (its row, else the wing's link; the lead's velocity plus 150 m/s toward it) once the ship is past the leash, until it
   is within half of it, so a chaser is drawn into the wing's guns instead of dragging the wingman off. An evasion with a leash
-  also keeps off its wingmates (`FormationState::kept_apart`, `BehaviourFormation.keep_apart`): it jinks among its wing now,
-  where before it drifted off. With no leash the arithmetic is untouched (parity recordings unchanged; `test_brain_think_parity` flies the leashed twins).
+  also keeps off its wingmates (`FormationState::kept_apart`): it jinks among its wing now,
+  where before it drifted off. With no leash the arithmetic is untouched (parity recordings unchanged; `test_brain_think_parity` flies leashed pilots, `test_evade_leash` states the rule).
 - **Inside.** When the doors have shut the ship leaves play: hidden, no collision layers, `custom_integrator`, `clamped`,
-  `inside_station` (M7-T62), held at the lane's end against the station each tick, so a rebase moves it with the station. The
+  `inside_station` (M7-T62), held at the lane's end against the station each tick, so a rebase moves it with the station. It is let out only while no big ship
+  or wreck lies across its first 15 s (`DockingLane.is_way_out_open`). The
   repair clock is `DockRepair.time_s` of what it came in with (`base_s` + `hull_s` x hull missing + `rearm_s` x charge missing +
   `refuel_s` x reaction mass missing, at most `max_s`); when it ends the hull and its damage zones are restored, the cannon's
-  gate and capacitor reset and the tank filled. There are no missiles in the game yet: their reload joins here when they exist.
+  gate and capacitor reset and the tank filled. A fighter has its missiles again (`MissileRack.docked`).
 - **Relaunch.** The ship is given back its layers and handed to `LaunchDirector`: `launch_player(wing, door, false)` for the
   player (the launch's own camera, skip, hand-off and burn), `launch_ships` for a wingman; the arm in `relaunch`, else the next
   arm that is not launching, tried every `retry_s`; after `give_up_s` the ship is put off the bow at rest instead.

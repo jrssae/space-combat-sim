@@ -74,7 +74,7 @@ func test_wing_errors_name_the_json_path() -> void:
 			"case: spawns and wings: 1 ships of raider_fighter at load but pools.raider_fighter holds 0")
 	var wave: Dictionary = _minimal()
 	wave["pools"] = {"raider_fighter": 2}
-	wave["waves"] = [{"name": "W", "spawns": [{"type": "raider_fighter", "wing": "RED", "behaviour": {"type": "attack"}}]}]
+	wave["waves"] = [{"name": "W", "spawns": [{"type": "raider_fighter", "wing": "RED", "behaviour": {"type": "idle"}}]}]
 	_assert_fails(wave, "case: waves[0].spawns[0].wing needs an \"ai\" behaviour")
 
 

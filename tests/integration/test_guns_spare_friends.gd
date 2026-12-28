@@ -28,9 +28,10 @@ func _capital(world: WorldFrame, type: StringName, faction: StringName, at: Vect
 	return cap
 
 
-# Shots an Omega fires in 10 s at a hostile one ahead of it, friendly fighters standing in a wall across every line between the
-# two; and its waits.
-func _behind_a_wall(friendly_fire: bool) -> Dictionary:
+# Shots a warship (an Omega) fires in 10 s at a hostile one ahead of it, craft (friendly fighters) standing in a wall across every line between
+# the two; and its waits.
+func _behind_a_wall(friendly_fire: bool, craft: StringName = &"starfury_ally", of: StringName = Factions.EARTH_ALLIANCE, type: StringName = &"ea_omega",
+		side: StringName = Factions.EARTH_ALLIANCE) -> Dictionary:
 	Settings.set_value(&"friendly_fire", friendly_fire)
 	Factions.reset()
 	SimClock.reset()
@@ -39,7 +40,7 @@ func _behind_a_wall(friendly_fire: bool) -> Dictionary:
 	var resolver := HitResolver.new()
 	resolver.name = "HitResolver"
 	made.add_child(resolver)
-	var cap: CapitalShip = _capital(world, &"ea_omega", Factions.EARTH_ALLIANCE, Vector3.ZERO, Basis.IDENTITY)
+	var cap: CapitalShip = _capital(world, type, side, Vector3.ZERO, Basis.IDENTITY)
 	cap.set_course(Vector3.FORWARD, Vector3.ZERO)
 	var foe: CapitalShip = _capital(world, &"ea_hyperion", Factions.RAIDERS, Vector3(0.0, 0.0, -3200.0), Basis.IDENTITY)
 	foe.set_course(Vector3.FORWARD, Vector3.ZERO)
@@ -49,8 +50,8 @@ func _behind_a_wall(friendly_fire: bool) -> Dictionary:
 	var spared: Dictionary = {}
 	for x: int in range(-4, 5):
 		for y: int in range(-4, 5):
-			var c: Combatant = ShipAssembly.build(ShipCatalog.spec_for(&"starfury_ally"), world, world.get_node("Projectiles") as Node3D, {
-				ShipAssembly.OPT_FACTION: Factions.EARTH_ALLIANCE, ShipAssembly.OPT_DISPLAY_NAME: "W%d%d" % [x, y], ShipAssembly.OPT_LEAN: true})
+			var c: Combatant = ShipAssembly.build(ShipCatalog.spec_for(craft), world, world.get_node("Projectiles") as Node3D, {
+				ShipAssembly.OPT_FACTION: of, ShipAssembly.OPT_CIVILIAN: ShipCatalog.is_civilian(craft), ShipAssembly.OPT_DISPLAY_NAME: "W%d%d" % [x, y], ShipAssembly.OPT_LEAN: true})
 			world.spawn(c.ship, world.to_universe(Vector3(WALL_M * x, WALL_M * y, -1700.0)))
 			wall.append(c.ship)
 			spared[c.ship.get_instance_id()] = true
@@ -61,7 +62,7 @@ func _behind_a_wall(friendly_fire: bool) -> Dictionary:
 	for t: int in 600:
 		await get_tree().physics_frame
 	var out: Dictionary = {"shots": CapitalGuns.of(world).shots, "friends": hits[0], "waits": CapitalGuns.of(world).friend_waits(cap),
-			"beams": CapitalBeams.of(world).friend_waits(cap), "beam_hits": CapitalBeams.of(world).hits}
+			"beams": CapitalBeams.of(world).friend_waits(cap), "beam_hits": CapitalBeams.of(world).landing.hits}
 	for ship: Ship in wall:
 		ship.queue_free()
 	for t: int in 300:
@@ -79,6 +80,27 @@ func test_no_shot_goes_through_a_wall_of_friends_until_it_is_gone() -> void:
 	assert_gt((on["waits"] as PackedInt64Array)[0], 0, "its guns held")
 	assert_gt((on["beams"] as PackedInt64Array)[0], 0, "and its beams")
 	assert_gt(int(on["after"]), 10, "they fire once the line is clear")
+
+
+func test_guns_beams_and_launchers_spare_civilians_of_no_side_as_they_do_friends() -> void:
+	for of: StringName in [&"neutral", &"narn", Factions.EARTH_ALLIANCE]:
+		var went: Dictionary = await _behind_a_wall(true, &"ea_shuttle", of)
+		gut.p("a wall of shuttles, %s: %s" % [of, went])
+		assert_eq(went["friends"], 0, "no %s shuttle is hit" % of)
+		assert_gt((went["waits"] as PackedInt64Array)[0], 0, "its guns held")
+		assert_gt((went["beams"] as PackedInt64Array)[0], 0, "and its beams")
+		assert_gt(int(went["after"]), 10, "they fire once the line is clear")
+
+
+func test_a_people_that_hunts_holds_no_fire_for_a_civilian_but_for_its_own_side() -> void:
+	var through: Dictionary = await _behind_a_wall(true, &"ea_shuttle", &"neutral", &"shadow_battlecrab", &"shadows")
+	gut.p("a battlecrab behind neutral shuttles: %s" % through)
+	assert_eq((through["beams"] as PackedInt64Array)[0], 0, "no beam waits")
+	assert_gt(int(through["beam_hits"]), 0)
+	var own: Dictionary = await _behind_a_wall(true, &"ea_shuttle", &"drakh", &"shadow_battlecrab", &"shadows")
+	gut.p("behind Drakh ones: %s" % own)
+	assert_eq(own["friends"], 0)
+	assert_gt((own["beams"] as PackedInt64Array)[0], 0)
 
 
 # An Omega's shots and hits on friends in 10 s with a friendly Omega across the way to its foe, `aside_m` up from the line's middle.
@@ -156,7 +178,7 @@ func test_the_same_shots_are_held_with_one_thread_and_six_and_threaded_or_delaye
 		assert_eq(first, -1, "every mount alike each tick (first at %d)" % first)
 
 
-# Two carriers bow to bow across the seeded battle, each with a wing beside it.
+# Two carriers bow to bow across the seeded battle, each with a wing beside it, and a friend of one between them.
 func _battle(threads: int, step: StringName) -> Dictionary:
 	Settings.set_value(&"perf_threads", threads)
 	Settings.set_value(&"sim_step", step)
@@ -175,6 +197,9 @@ func _battle(threads: int, step: StringName) -> Dictionary:
 		cap.hangar.stock_from_loadout()
 		cap.hangar.prepare_pool()
 		caps.append(cap)
+	# A cruiser of the first one's side lies across its line, so its guns have to wait whatever the fighters do.
+	var across: CapitalShip = _capital(world, &"ea_hyperion", Factions.EARTH_ALLIANCE, centre + Vector3(0.0, 0.0, 400.0), Basis(Vector3.UP, 0.5 * PI))
+	across.set_course(-across.global_basis.z, Vector3.ZERO)
 	var guns: CapitalGuns = CapitalGuns.of(world)
 	var digests := PackedInt64Array()
 	for t: int in TICKS:

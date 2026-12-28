@@ -105,3 +105,43 @@ fn a_line_meets_the_hull_or_goes_by() {
     assert!(line_meets(&rows, 0, from, v(0.0, -1.0, 0.0), 900.0).is_none(), "out of reach");
     assert!(line_meets(&rows, 0, from, v(0.0, 1.0, 0.0), 3000.0).is_none());
 }
+
+#[test]
+fn a_station_with_a_vital_part_is_attacked_at_its_outer_end_from_every_side() {
+    let mut rows = rows();
+    let mut surface = rows.surface(0).expect("it has a hull").clone();
+    surface.vital = Some(v(0.0, 0.0, 1700.0));
+    rows.surfaces = Some(Arc::new(HashMap::from([(STATION, Arc::new(surface))])));
+    let guns = [gun(0, 900.0, SHIP)];
+    for from in [v(1000.0, 0.0, 6000.0), v(6000.0, 0.0, 0.0), v(1000.0, 0.0, -6000.0)] {
+        for hit in [false, true] {
+            let at = aim(&rows, 0, from, SHIP, None, hit, &guns).expect("its end");
+            assert!(distance(at, v(0.0, 0.0, 2000.0)) < 0.5, "from {from:?}: {at:?}");
+        }
+    }
+}
+
+#[test]
+fn a_vital_part_whose_middle_lies_off_the_hull_is_attacked_at_the_end_nearest_it() {
+    let mut rows = rows();
+    let mut surface = rows.surface(0).expect("it has a hull").clone();
+    surface.vital = Some(v(0.0, 400.0, 1700.0)); // over the deck: a part's box is wider than its hull
+    rows.surfaces = Some(Arc::new(HashMap::from([(STATION, Arc::new(surface))])));
+    let at = aim(&rows, 0, v(1000.0, 0.0, -6000.0), SHIP, None, false, &[]).expect("a point on it");
+    assert!((at.y - 50.0).abs() < 0.5 && at.z > 1699.0, "{at:?}");
+}
+
+#[test]
+fn it_aims_at_the_hull_itself_and_not_at_the_box_round_it() {
+    let mut rows = rows();
+    let mut surface = rows.surface(0).expect("it has a hull").clone();
+    // The deck is a wedge: its box keeps its corners, its hull runs to a point ahead (-z).
+    let wedge = [-100.0, -50.0, 2000.0, 100.0, -50.0, 2000.0, 0.0, -50.0, -2000.0, -100.0, 50.0, 2000.0, 100.0, 50.0, 2000.0, 0.0, 50.0, -2000.0];
+    let flat: Vec<f64> = [0.0, 6.0].into_iter().chain(wedge).collect();
+    crate::surface::add_hulls(&mut surface, &flat);
+    rows.surfaces = Some(Arc::new(HashMap::from([(STATION, Arc::new(surface))])));
+    // Off the corner the box has and the hull has not, and above it.
+    let at = aim(&rows, 0, v(1000.0 + 600.0, 1050.0, -1900.0), SHIP, None, false, &[]).expect("the skin");
+    assert!((at.y - 50.0).abs() < 0.1, "on the deck: {at:?}");
+    assert!(f64::from(at.x) <= (f64::from(at.z) + 2000.0) / 40.0 + 0.1, "within the wedge: {at:?}");
+}

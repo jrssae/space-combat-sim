@@ -35,9 +35,24 @@ static func half_height(bounds: AABB, elevation_deg: float = ELEVATION_DEG) -> f
 
 ## The height of an orthographic view of `aspect` (width / height) that holds the box through the turn. Never zero.
 static func view_height(bounds: AABB, aspect: float, elevation_deg: float = ELEVATION_DEG, fill: float = FILL) -> float:
-	var tall: float = 2.0 * half_height(bounds, elevation_deg)
-	var wide: float = 2.0 * half_width(bounds) / maxf(aspect, 0.01)
-	return maxf(maxf(tall, wide) / maxf(fill, 0.01), 0.01)
+	return height_of(Vector2(half_width(bounds), half_height(bounds, elevation_deg)), aspect, fill)
+
+
+## The same for a hull whose own reach over the turn is known (`reach_of`), half its width and half its height.
+static func height_of(reach: Vector2, aspect: float, fill: float = FILL) -> float:
+	return maxf(maxf(2.0 * reach.y, 2.0 * reach.x / maxf(aspect, 0.01)) / maxf(fill, 0.01), 0.01)
+
+
+## How far `points` (in the hull's frame) reach across and up the view over a whole turn about `center`: tighter than the box, whose
+## corners most hulls leave empty.
+static func reach_of(points: PackedVector3Array, center: Vector3, elevation_deg: float = ELEVATION_DEG) -> Vector2:
+	var e: float = deg_to_rad(elevation_deg)
+	var out := Vector2.ZERO
+	for point: Vector3 in points:
+		var p: Vector3 = point - center
+		var r: float = Vector2(p.x, p.z).length()
+		out = Vector2(maxf(out.x, r), maxf(out.y, absf(p.y) * cos(e) + r * sin(e)))
+	return out
 
 
 ## A sphere about the box's centre that holds it: the camera stands off by it and the depth range spans it.

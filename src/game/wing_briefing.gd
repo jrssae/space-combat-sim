@@ -20,7 +20,7 @@ static func brief(wing: Wing, alive: bool, detached: bool, order: AiContext.Orde
 		target_id = ship.targeting.selected_id()
 		if world != null:
 			link = world.to_universe(ship.global_position)
-		link_velocity = ship.linear_velocity
+		link_velocity = WorldFrame.against_rest(world, ship.linear_velocity)
 	var ids := PackedInt64Array()
 	if wing.leader != null and wing.leader.targetable != null and alive:
 		ids.append(wing.leader.targetable.get_instance_id())

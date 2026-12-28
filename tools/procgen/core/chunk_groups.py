@@ -7,20 +7,25 @@ were its hub's, and drifted off with the hub. So before its chunks are closed, e
 * a chunk is cut into its **islands**, the parts of it whose faces touch. The largest stays the chunk;
 * another as large (an engine of a pair) becomes a **fragment** of its own, which leaves with the section on its own motion;
 * a smaller one goes to the chunk of its piece it touches most, whatever section that is;
-* before all that the shell of a sphere (``SHELLS``) is broken into a few uneven fragments along ragged lines.
+* before all that a shell (``SHELLS``: a sphere, a station's corners) is broken into a few fragments along ragged lines, and a hull whose outer
+  hull and inner one are different sections is torn across both (``core/chunk_tears.py``).
 
 Only + - * / and sqrt on arrays, and an integer hash: the same bits on every machine.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from .chunk_openings import WELD_M, Skin, dot, groups
 from .glb import GlbPrimitive
+
+if TYPE_CHECKING:
+    from .chunk_tears import Tear
 
 TOUCH_M = 2.0  # faces that pass through neighboring cells this wide touch
 AS_LARGE = 0.8  # an island at least this share of its chunk's largest is a fragment, not a loose part
@@ -33,9 +38,10 @@ RAGGED_M = 24.0  # and the length along the axis over which it turns
 SHELLS: Mapping[str, Mapping[str, tuple[tuple[float, float], ...]]] = {
     "ea_asimov": {"habitat": ((10.0, 3.0), (-1.0, 10.0), (-10.0, -4.0), (2.0, -10.0))},
     "ea_mining_transport": {"sphere_fore": ((3.0, 10.0), (-6.0, -10.0)), "sphere_aft": ((10.0, 1.0), (-8.0, 7.0))},
+    "centauri_station": {name: ((0.0, 1.0), (0.0, -1.0)) for name in ("upper_fore", "upper_aft", "lower_fore", "lower_aft")},
 }
 """By asset and section: the lines its shell breaks along, each a direction from the axis (starboard, up), counterclockwise."""
-RIDES: Mapping[str, Mapping[str, str]] = {"ea_mining_transport": {"pins": "sphere_aft"}}
+RIDES: Mapping[str, Mapping[str, str]] = {"ea_mining_transport": {"pins": "sphere_aft"}, "ea_asteroid_colony": {"face": "rock_middle"}}
 """Sections that hang together by another section's hull only: each island stays in the nearest fragment of that one."""
 
 _STEPS = [(x, y, z) for x in (0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1) if (x, y, z) > (0, 0, 0)]  # half of a cell's neighbors
@@ -188,8 +194,8 @@ class Contacts:
         return sorted(((int(n), int(p) // many, int(p) % many) for p, n in zip(pair, much, strict=True)), key=lambda c: (-c[0], c[1], c[2]))
 
 
-def _wander(z: np.ndarray, salt: int) -> np.ndarray:
-    """A ragged line's distance from a straight one, from -1 to 1, along the axis."""
+def wander(z: np.ndarray, salt: int, turn_m: float = RAGGED_M) -> np.ndarray:
+    """A ragged line's distance from a straight one, from -1 to 1, along it; it turns every ``turn_m``."""
 
     def chance(k: np.ndarray) -> np.ndarray:
         h = ((k * 73856093) ^ (salt * 2654435761)) & 0xFFFFFFFF
@@ -198,8 +204,8 @@ def _wander(z: np.ndarray, salt: int) -> np.ndarray:
             h = h ^ (h >> 13)
         return (h & 0xFFFFFF) / float(0x800000) - 1.0
 
-    step = np.floor(z / RAGGED_M)
-    share = z / RAGGED_M - step
+    step = np.floor(z / turn_m)
+    share = z / turn_m - step
     k = step.astype(np.int64)
     return chance(k) * (1.0 - share) + chance(k + 1) * share
 
@@ -208,7 +214,7 @@ def _breaks(points: np.ndarray, lines: Sequence[tuple[float, float]]) -> list[tu
     """Per break how far each point lies past it, counterclockwise, and how far out along it."""
     out = []
     for k, (u, v) in enumerate(lines):
-        t = RAGGED * _wander(points[:, 2], k + 1)
+        t = RAGGED * wander(points[:, 2], k + 1)
         a, b = u - t * v, v + t * u
         size = np.sqrt(a * a + b * b)
         out.append(((a * points[:, 1] - b * points[:, 0]) / size, (a * points[:, 0] + b * points[:, 1]) / size))
@@ -226,9 +232,10 @@ def sector_of(points: np.ndarray, lines: Sequence[tuple[float, float]]) -> np.nd
     return out
 
 
-def _halved(p: GlbPrimitive, cut: np.ndarray, lines: Sequence[tuple[float, float]]) -> tuple[GlbPrimitive, np.ndarray]:
-    """``p`` with the long edges of its triangles ``cut`` halved wherever a break passes them, until they are short; and which of the new
-    triangles come of those. An edge's two triangles halve it alike, so no gap opens."""
+def halved(p: GlbPrimitive, cut: np.ndarray, breaks: Callable[[np.ndarray], list[tuple[np.ndarray, np.ndarray]]]) -> tuple[GlbPrimitive, np.ndarray]:
+    """``p`` with the long edges of its triangles ``cut`` halved wherever one of the ``breaks`` passes them, until they are short; and which of
+    the new triangles come of those. An edge's two triangles halve it alike, so no gap opens. ``breaks`` gives per break how far a point lies
+    past it, and how far out along it (a break has no part before 0)."""
     keep = p.indices.reshape(-1, 3)[~cut]
     faces = p.indices.reshape(-1, 3)[cut]
     rows = np.concatenate([a.astype(float) for a in (p.positions, p.normals, p.uv, p.colors) if a is not None], axis=1)
@@ -239,7 +246,7 @@ def _halved(p: GlbPrimitive, cut: np.ndarray, lines: Sequence[tuple[float, float
         for e in range(3):
             one, two = at[faces[:, e]], at[faces[:, (e + 1) % 3]]
             half = 0.5 * np.sqrt(dot(two - one, two - one))
-            for across, out_along in _breaks(0.5 * (one + two), lines):
+            for across, out_along in breaks(0.5 * (one + two)):
                 split[:, e] |= (half > 0.5 * FINE_M) & (np.abs(across) < half) & (out_along > -half)
         done.append(faces[~split.any(axis=1)])
         faces, split = faces[split.any(axis=1)], split[split.any(axis=1)]
@@ -284,7 +291,7 @@ def broken(primitives: Sequence[GlbPrimitive], lines: Sequence[tuple[float, floa
     for p in primitives:
         mine = slice(first, first + len(p.indices) // 3)
         first = mine.stop
-        made, cut = _halved(p, ~whole[mine], lines)
+        made, cut = halved(p, ~whole[mine], lambda at: _breaks(at, lines))
         part = np.zeros(len(cut), dtype=np.int64)
         part[~cut] = home[mine][whole[mine]]
         part[cut] = sector_of(_corners([made])[cut].mean(axis=1), lines)
@@ -293,7 +300,7 @@ def broken(primitives: Sequence[GlbPrimitive], lines: Sequence[tuple[float, floa
     return out, np.concatenate(dealt)
 
 
-def _picked(p: GlbPrimitive, mask: np.ndarray) -> GlbPrimitive:
+def picked(p: GlbPrimitive, mask: np.ndarray) -> GlbPrimitive:
     """The triangles ``mask`` of ``p``, with the corners they use."""
     used, indices = np.unique(p.indices.reshape(-1, 3)[mask], return_inverse=True)
     return replace(p, positions=p.positions[used], normals=p.normals[used], uv=p.uv[used], indices=indices.reshape(-1),
@@ -377,13 +384,21 @@ def _homes(tris: np.ndarray, part: np.ndarray, section: np.ndarray) -> tuple[np.
 
 
 def dealt_out(chunks: Mapping[str, tuple[Sequence[GlbPrimitive], np.ndarray]],
-              shells: Mapping[str, tuple[tuple[float, float], ...]] | None = None) -> list[Fragment]:
+              shells: Mapping[str, tuple[tuple[float, float], ...]] | None = None, tear: Tear | None = None) -> list[Fragment]:
     """The fragments of one render piece, each section's largest first. ``chunks``: by section its open skin and where that one's origin lies in
-    the body frame, which is on its axis if it is one of the ``shells``."""
-    sections, surfaces, part, section, parts = list(chunks), [], [], [], 0
+    the body frame, which is on its axis if it is one of the ``shells``. The sections of ``tear`` are dealt out anew among themselves."""
+    sections, surfaces, part, section = list(chunks), [], [], []
+    torn = [sections.index(name) for name in tear.sections] if tear is not None else []  # their parts come first, in this order
+    parts = len(torn)
     for k, name in enumerate(sections):
         some = [p for p in chunks[name][0] if len(p.indices)]
         lines = (shells or {}).get(name)
+        if tear is not None and name in tear.sections:
+            some, goes = tear.apart(name, some, np.asarray(chunks[name][1], dtype=float))
+            surfaces += [Placed(p, np.asarray(chunks[name][1], dtype=float), name) for p in some]
+            part.append(goes)
+            section.append(np.array(torn)[goes])
+            continue
         if lines:
             some, share = broken(some, lines)
         else:
@@ -403,7 +418,7 @@ def _taken(surfaces: Sequence[Placed], mask: np.ndarray) -> list[Placed]:
         mine = mask[first:first + len(p)]
         first += len(p)
         if mine.any():
-            out.append(p if mine.all() else replace(p, surface=_picked(p.surface, mine)))
+            out.append(p if mine.all() else replace(p, surface=picked(p.surface, mine)))
     return out
 
 

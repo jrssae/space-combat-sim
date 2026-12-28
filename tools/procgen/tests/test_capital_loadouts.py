@@ -14,7 +14,11 @@ ROOT = Path(__file__).resolve().parents[3]
 LOADOUTS = ROOT / "data" / "capitals" / "loadouts.json"
 CATALOGUE = ROOT / "data" / "ships" / "catalogue.json"
 JUMPS = ("own", "gate", "shimmer", "none")
-MINES = (None, "energy", "guided")  # Q53: only the G'Quan and the Vorchans lay mines in battle
+MINES = (None, "energy")  # only the G'Quan lays mines in battle
+
+
+# The warships that carry warships: the Drakh carrier on its racks, and the exile warship, which comes apart into three.
+WARSHIPS_ABOARD = {("drakh_carrier", "drakh_raider"), ("varn_exile", "varn_exile_corner"), ("varn_exile", "varn_exile_bridge")}
 
 
 class LoadoutTests(unittest.TestCase):
@@ -51,8 +55,9 @@ class LoadoutTests(unittest.TestCase):
                 if craft == "starfury_ally":  # the catalogue's pooled Starfury, no loadout row of its own
                     continue
                 self.assertIn(craft, self.hulls, f"{hid} launches {craft}")
-                allowed = ("fighter", "small_craft", *(["cruiser"] if (hid, craft) == ("drakh_carrier", "drakh_raider") else []))
-                self.assertIn(self.hulls[craft]["class"], allowed, f"{hid} launches {craft}")
+                if (hid, craft) in WARSHIPS_ABOARD:
+                    continue
+                self.assertIn(self.hulls[craft]["class"], ("fighter", "small_craft"), f"{hid} launches {craft}")
 
     def test_a_hulls_own_weapon_damage_names_a_weapon_it_carries(self) -> None:
         for hid, hull in self.hulls.items():
@@ -63,7 +68,7 @@ class LoadoutTests(unittest.TestCase):
 
     def test_the_vorchans_guns_and_the_iis_every_weapon_and_hull_at_one_point_eight(self) -> None:
         small, big = self.hulls["centauri_vorchan"], self.hulls["centauri_vorchan_ii"]
-        self.assertEqual(small["weapons"], {"centauri_plasma_accelerator": 2, "centauri_light_particle": 6, "centauri_guided_mine": 1})
+        self.assertEqual(small["weapons"], {"centauri_plasma_accelerator": 2, "centauri_light_particle": 6})
         self.assertEqual(big["weapons"], small["weapons"])
         self.assertNotIn("weapon_damage", small)
         self.assertEqual(self.weapons["centauri_plasma_accelerator"]["burst"], 4)
@@ -84,8 +89,8 @@ class LoadoutTests(unittest.TestCase):
 
     def test_the_hulls_that_ask_to_fight_bow_on(self) -> None:
         asked = {hid: hull["fights_bow_on"] for hid, hull in self.hulls.items() if "fights_bow_on" in hull}
-        self.assertEqual(asked, {"ea_omega": True, "centauri_primus": True, "isa_whitestar": True, "isa_victory": True, "narn_gquan": True, "drakh_raider": True, "drazi_sunhawk": True,
-                                 "drazi_stormfalcon": True, "drazi_warbird": True})
+        self.assertEqual(asked, {"ea_omega": True, "centauri_primus": True, "centauri_primus_driver": True, "isa_whitestar": True, "isa_victory": True, "narn_gquan": True, "drakh_raider": True, "drazi_sunhawk": True,
+                                 "drazi_stormfalcon": True, "drazi_warbird": True, "varn_exile": True, "varn_exile_corner": True, "varn_exile_bridge": True})
 
     def test_the_white_star_alone_holds_its_beam(self) -> None:
         held = {hid: hull["held_beams"] for hid, hull in self.hulls.items() if "held_beams" in hull}
@@ -107,7 +112,14 @@ class LoadoutTests(unittest.TestCase):
         self.assertEqual(primus["weapons"], {"centauri_ion_cannon": 4, "centauri_light_particle": 4})
         self.assertEqual(primus["spread_targets"], list(primus["weapons"]))
         self.assertEqual([self.weapons[wid]["role"] for wid in primus["weapons"]], ["ac", "af"], "the big capitals first, the small fighters first")
-        self.assertEqual((primus["hull"], primus["jump"], primus["interceptors"], primus["launches"]), (30000, "own", {}, {}))
+        self.assertEqual((primus["hull"], primus["jump"], primus["interceptors"], primus["launches"]), (44000, "own", {}, {}))
+
+    def test_the_primus_with_the_mass_driver_is_a_primus_less_two_small_turrets(self) -> None:
+        plain, driver = self.hulls["centauri_primus"], self.hulls["centauri_primus_driver"]
+        self.assertEqual(driver["weapons"], {"centauri_ion_cannon": 4, "centauri_light_particle": 2})
+        self.assertEqual(driver["hull"], plain["hull"] + 3000, "the driver brings its own points")
+        for key in ("jump", "interceptors", "launches", "spread_targets", "fights_bow_on"):
+            self.assertEqual(driver[key], plain[key], key)
 
     def test_the_sharlin_has_beams_alone_big_ones_for_capitals_and_small_ones_for_fighters(self) -> None:
         sharlin = self.hulls["minbari_sharlin"]
@@ -136,13 +148,13 @@ class LoadoutTests(unittest.TestCase):
         self.assertEqual((falcon["interceptors"], falcon["launches"], falcon["jump"]), ({"drazi_interceptor": 1}, {"drazi_sky_serpent": 13}, "own"))
         self.assertEqual((falcon["damage_scale"], falcon["weapon_damage"]), (2.0, {"drazi_heavy_particle": 13.125}))
 
-    def test_the_warbird_has_the_sunhawks_guns_at_four_fifths_of_their_damage(self) -> None:
+    def test_the_warbird_has_the_sunhawks_guns_and_is_the_stronger_ship(self) -> None:
         hawk, bird = self.hulls["drazi_sunhawk"], self.hulls["drazi_warbird"]
         self.assertEqual((bird["weapons"], bird["class"], bird["jump"], bird["launches"]), (hawk["weapons"], hawk["class"], hawk["jump"], {}))
-        for weapon in bird["weapons"]:
-            hers = hawk.get("weapon_damage", {}).get(weapon, self.data["weapons"][weapon]["damage"])
-            self.assertAlmostEqual(bird["weapon_damage"][weapon] / hers, 0.8, places=6, msg=weapon)
-        self.assertEqual(bird["hull"], 4500)
+        for weapon in ("drazi_particle_beam", "drazi_plasma_medium"):
+            hers = hawk.get("weapon_damage", {}).get(weapon, self.data["weapons"][weapon]["damage"]) * hawk.get("damage_scale", 1.0)
+            self.assertGreater(bird["weapon_damage"][weapon] * bird.get("damage_scale", 1.0), hers, weapon)
+        self.assertGreater(bird["hull"], hawk["hull"])
 
     def _of_one_beam(self, hid: str, wid: str) -> tuple[float, float]:
         """What one of a hull's beams does to a capital: hull points a shot, and a second with its recharge counted."""
@@ -160,10 +172,11 @@ class LoadoutTests(unittest.TestCase):
         # The White Star's one beam is its two joined, and recharges four times as fast: by the second it does more.
         self.assertGreater(a_second, self._of_one_beam("minbari_sharlin", "minbari_neutron_cannon")[1], "a second")
 
-    def test_the_victorys_big_gun_destroys_every_hull_but_the_two_mightiest(self) -> None:
+    def test_the_victorys_big_gun_destroys_every_hull_but_the_mightiest(self) -> None:
         gun = self.weapons["isa_main_gun"]
         self.assertEqual((self.hulls["isa_victory"]["weapons"]["isa_main_gun"], gun["blackout_s"], gun["hold_s"], gun["range_m"]), (1, 60.0, 0.6, 12000))
-        self.assertEqual({hid for hid, hull in self.hulls.items() if hull["hull"] > gun["damage"]}, {"shadow_battlecrab_2000", "vorlon_heavy_cruiser"})
+        ships = {hid: hull for hid, hull in self.hulls.items() if "moored" not in hull}  # a station is no ship: it outlasts one shot
+        self.assertEqual({hid for hid, hull in ships.items() if hull["hull"] > gun["damage"]}, {"vorlon_heavy_cruiser"})
         self.assertEqual([wid for wid, weapon in self.weapons.items() if "blackout_s" in weapon], ["isa_main_gun"])
 
     def test_a_victory_turret_has_a_beam_and_two_interceptor_barrels(self) -> None:
@@ -176,7 +189,7 @@ class LoadoutTests(unittest.TestCase):
         warlock = self.hulls["ea_warlock"]
         self.assertEqual(warlock["weapons"], {"ea_particle_cannon_heavy": 2, "ea_torpedo": 2, "ea_railgun": 6, "ea_plasma_medium": 6, "ea_particle_cannon_light": 12},
                          "two bow cannons, a torpedo pod a side, twelve big turrets and twelve small cannons")
-        self.assertEqual((warlock["interceptors"], warlock["jump"], warlock["hull"]), ({"ea_interceptor": 12}, "own", 45000))
+        self.assertEqual((warlock["interceptors"], warlock["jump"], warlock["hull"]), ({"ea_interceptor": 12}, "own", 53000))
         self.assertEqual(warlock["launches"], {"starfury_ally": 12, "ea_shuttle": 2}, "twelve fighters from the bow bay and a shuttle a flank bay")
         light = self.weapons["ea_particle_cannon_light"]
         self.assertEqual((light["kind"], light["role"]), ("bolt_light", "af"), "the small cannons take fighters first")
@@ -184,7 +197,7 @@ class LoadoutTests(unittest.TestCase):
     def test_every_catalogued_capital_has_an_entry(self) -> None:
         ships = json.loads(CATALOGUE.read_text())["ships"]
         for ship in ships:
-            if ship.get("role") == "capital":
+            if ship.get("role") in ("capital", "station", "platform"):
                 self.assertIn(ship["id"], self.hulls, ship["id"])
 
     def test_the_maintainers_answers_hold(self) -> None:
@@ -203,7 +216,7 @@ class LoadoutTests(unittest.TestCase):
         self.assertNotIn("ea_sweep_beam_nova", self.weapons)
         self.assertEqual(self.weapons["ea_pulse_cannon_fixed"]["kind"], "bolt_fixed")
         self.assertEqual(h["ea_panama"]["weapons"], {})
-        self.assertEqual({k for k, v in h.items() if v["lays_mines"]}, {"narn_gquan", "centauri_vorchan", "centauri_vorchan_ii"})
+        self.assertEqual({k for k, v in h.items() if v["lays_mines"]}, {"narn_gquan"})
         self.assertNotIn("pierce", self.data["traits"])
         self.assertNotIn("trait", self.weapons["centauri_ion_cannon"])
 

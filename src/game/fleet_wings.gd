@@ -11,30 +11,43 @@ const WING_META: StringName = &"fleet_wing"
 
 var services: GameServices = null
 
-var _reserved: Dictionary[StringName, int] = {}  # craft type -> ships promised to fleets not here yet
+var _promised: Dictionary[FleetGroup, Dictionary] = {}  # its wings still to come, by number -> true: each has its ships promised
 
 
 func _init(p_services: GameServices) -> void:
 	services = p_services
 
 
-## Builds the pool's ships for the group's wings and cradles now, on top of what other waiting fleets were promised.
+## Has the pool hold ships for the group's wings and cradles from now on, beside what others hold.
 func reserve(group: FleetGroup) -> void:
-	for wing: Dictionary in group.fleet["wings"]:
-		_reserved[wing["type"]] = _reserved.get(wing["type"], 0) + int(wing["count"])
+	_promised[group] = {}
+	for w: int in (group.fleet["wings"] as Array).size():
+		_promised[group][w] = true
 	for ship: CapitalShip in group.capitals:
 		var complement: CarrierComplement = CarrierComplement.of(ship)
 		if complement != null and complement.enabled:
-			var type: StringName = FleetData.fighter_of(ship.type_id)
-			_reserved[type] = _reserved.get(type, 0) + FleetData.cradles(ship.type_id)
-	for type: StringName in _reserved:
-		services.ensure_free(type, _reserved[type])
+			services.ships.hold_for(complement)
+		if WarshipRacks.of(ship) != null:
+			WarshipRacks.of(ship).prepare()
+	services.ships.hold_for(self)
+	services.ships.ready_for_holders()
 
 
-## The ships promised to `group`, which never came, are free for others.
+## The wings still to come need a ship of the pool each (`ShipPool.hold_for`).
+func craft_held() -> Dictionary[StringName, int]:
+	var out: Dictionary[StringName, int] = {}
+	for group: FleetGroup in _promised:
+		for w: int in _promised[group]:
+			var wing: Dictionary = group.fleet["wings"][w]
+			out[wing["type"]] = out.get(wing["type"], 0) + int(wing["count"])
+	return out
+
+
+## What `group` was promised and has not taken is free for others.
 func forgo(group: FleetGroup) -> void:
-	for wing: Dictionary in group.fleet["wings"]:
-		_reserved[wing["type"]] = maxi(_reserved.get(wing["type"], 0) - int(wing["count"]), 0)
+	_promised.erase(group)
+	for ship: CapitalShip in group.hulls():
+		services.ships.let_go_of(CarrierComplement.of(ship))
 
 
 ## The `w`th wing's ships out of the pool, each where `where` puts the `k`th, for the group's side.
@@ -51,7 +64,7 @@ func take(group: FleetGroup, w: int, where: Callable, velocity: Vector3) -> Arra
 		var at: UniversePos = services.world.to_universe(xform.origin)
 		var made: Dictionary = BrainFactory.from_behaviour({"type": "ai", "profile": ShipCatalog.entry_text(type, "ai_profile")}, at,
 				hash([label, services.scenario_seed]))
-		var c: Combatant = ships.acquire(label, at, xform.basis, velocity, made["brain"] as PilotBrain, type) if bool(made["ok"]) else null
+		var c: Combatant = ships.acquire(label, at, xform.basis, velocity, made["brain"] as PilotBrain, type, self) if bool(made["ok"]) else null
 		if c == null:
 			push_warning("FleetSpawner: no %s for %s (%s)" % [type, group.label, made["error"] if not bool(made["ok"]) else "pool empty"])
 			continue
@@ -60,7 +73,10 @@ func take(group: FleetGroup, w: int, where: Callable, velocity: Vector3) -> Arra
 			_stay_with(group, made["brain"] as AiPilot, FleetData.wing_places(wing)[k])
 		out.append(c)
 		group.craft[c] = c.driver.brain
-	_reserved[type] = maxi(_reserved.get(type, 0) - int(wing["count"]), 0)
+	if _promised.has(group):
+		_promised[group].erase(w)
+		if _promised[group].is_empty():
+			_promised.erase(group)
 	return out
 
 
@@ -119,10 +135,10 @@ func send_out(group: FleetGroup) -> void:
 		var pilot: AiPilot = WingBriefing.pilot_of(c)
 		if group.sent.has(c) or pilot == null:
 			continue
+		stay_real(c.ship)  # first: a far one's body stands where it was parked, too far off for any point
 		var way: Array = group.party.way_for(c, rest) if group.party != null else []
 		if way.is_empty() and (gate == null or group.party != null and group.party.opens_more()):
 			continue
-		stay_real(c.ship)
 		pilot.context.objective_name = ""
 		pilot.context.guard_name = ""
 		if not way.is_empty() and not (way[0] as JumpShare).is_open():

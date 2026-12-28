@@ -1,0 +1,6 @@
+{"scenario_id": "mass_driver_showcase", "title": "Mass driver", "description": "You fly a Primus with a mass driver 4,000 km above Epsilon III, beside a small asteroid field. Hold the trigger with the planet ahead, watch the rock fall, and stay near the field to pull in the next one. Nothing fights here.", "system_id": "local",
+ "anchor": {"body": "epsilon_iii", "altitude_m": 4000000, "phase_deg": 262}, "epoch": 540148,
+ "player": {"type": "centauri_primus_driver", "faction": "centauri", "home": "none", "position": [0, 0, 0], "forward": [0, 0, -1]},
+ "asteroid_belts": [
+   {"centre": [5200, -500, -3000], "size": [6000, 1500, 6000], "count": 90, "radius_m": [10, 120], "seed": 296,
+    "min_gap_m": 200}]}

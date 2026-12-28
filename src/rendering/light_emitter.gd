@@ -32,6 +32,8 @@ var offset: Vector3 = Vector3.ZERO
 ## A lamp inside a closed space (a capital's bay, M10-T72): it lights only what is on `LightRig.INTERIOR_LAYER`, so it never shines
 ## through the hull's walls onto the hull or a ship outside.
 var interior_only: bool = false
+## A lamp for the craft in a bay alone: it lights only what is on `LightRig.BAY_CRAFT_LAYER`, never the bay round them.
+var craft_only: bool = false
 ## How strongly it glints off what it lights, as `Light3D.light_specular`; a soft lamp (0) leaves no hot spot on a wall beside it.
 var specular: float = DEFAULT_SPECULAR
 

@@ -20,12 +20,19 @@ const DETAILS: Dictionary[Order, String] = {
 	Order.DEFEND: "Attacks hostiles near the ship and comes back",
 	Order.RECALL: "Comes home and docks",
 }
+## The words for a ship's own pieces (`JoinedPieces`), which leave its hull and join it again rather than launch and dock.
+const PART: String = "SEPARATE"
+const PIECES: String = "LOWER SHIPS"
+const JOIN: String = "JOIN AGAIN"
 
 
 ## How `ship`'s wings stand, one for each that has or had fighters: `CarrierWings.state` with its `index`, the `full` strength and,
 ## under FORM UP, how many have `formed` up. Empty for a ship with no wings to order.
 static func states(ship: CapitalShip) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	var racks: WarshipRacks = WarshipRacks.of(ship)
+	if racks != null and racks.left() + racks.lost > 0:
+		out.append(racks.state())
 	if ship == null or ship.hangar == null:
 		return out
 	var wings: CarrierWings = ship.hangar.wings
@@ -39,6 +46,23 @@ static func states(ship: CapitalShip) -> Array[Dictionary]:
 			state["formed"] = wings.formed_of(w)
 		out.append(state)
 	return out
+
+
+## Gives `ship`'s wing `index` `order`: `{ok, line}`.
+static func give(ship: CapitalShip, index: int, order: Order) -> Dictionary:
+	var racks: WarshipRacks = WarshipRacks.of(ship)
+	return racks.give(order) if racks != null else ship.hangar.wings.give(index, order)
+
+
+## Launches what `ship`'s wing `index` has ready aboard. Returns how many.
+static func launch(ship: CapitalShip, index: int) -> int:
+	var racks: WarshipRacks = WarshipRacks.of(ship)
+	return racks.launch() if racks != null else ship.hangar.wings.launch(index)
+
+
+## Whether these are the pieces of a ship that comes apart.
+static func is_pieces(of: Array[Dictionary]) -> bool:
+	return of.size() == 1 and bool(of[0].get("joined", false))
 
 
 ## Whether a wing has fighters out or on their way out.
@@ -60,6 +84,9 @@ static func entry(ship: CapitalShip, wings: Array[Dictionary], target: String) -
 	var left: Array[Dictionary] = wings.filter(func(w: Dictionary) -> bool: return not is_lost(w))
 	if left.is_empty():
 		return {}
+	if is_pieces(left):
+		return {"label": PIECES if is_out(left[0]) else PART, "sub": _doing(left[0]), "detail": "The ship comes apart, and joins again",
+				"page": orders(ship, left[0]["index"], left, target)}
 	if wings.size() == 1:
 		return {"label": "WINGS", "sub": _doing(left[0]), "detail": "Orders for your fighters", "page": orders(ship, left[0]["index"], left, target)}
 	return {"label": "WINGS", "sub": _out_line(left), "detail": "Orders for your fighters",
@@ -89,20 +116,25 @@ static func label_of(state: Dictionary) -> String:
 ## The page of orders for wing `index` (ALL: all of them), standing as `of`: `{title, entries}`. With any out the orders go to those, with
 ## LAUNCH while fighters aboard are ready, a wing's own that docked before the others too; with none out each order launches.
 static func orders(ship: CapitalShip, index: int, of: Array[Dictionary], target: String) -> Dictionary:
-	var title: String = all_name(of) if index == ALL else "%s WING" % str(of[0]["callsign"]).to_upper()
+	var title: String = PIECES if is_pieces(of) else all_name(of) if index == ALL else "%s WING" % str(of[0]["callsign"]).to_upper()
 	var out: Array[Dictionary] = of.filter(is_out)
 	var entries: Array[Dictionary] = []
 	if out.is_empty():
 		for order: Order in LAUNCH_RING:
-			entries.append(_order_entry(ship, index, order, "launch", target))
-		return {"title": "LAUNCH %s" % title, "entries": entries}
+			entries.append(_order_entry(ship, index, order, "part" if is_pieces(of) else "launch", target))
+		return {"title": PART if is_pieces(of) else "LAUNCH %s" % title, "entries": entries}
 	for order: Order in OUT_RING:
 		var now: bool = out.all(func(w: Dictionary) -> bool: return order_of(w) == order)
 		entries.append(_order_entry(ship, index, order, "now" if now else "", target))
+		if order == Order.RECALL and is_pieces(of):
+			entries[-1].merge({"label": JOIN, "detail": "They come back and are part of the ship again"}, true)
 	var ready: int = 0
 	for w: Dictionary in of:
 		ready += int(w["ready"])
-	if ready > 0:
+	if ready > 0 and is_pieces(of):
+		entries.append({"label": PART, "sub": "%d joined" % ready, "detail": "The other one leaves the ship too",
+				"payload": CapitalPage.payload(ship, CapitalPage.WINGS, LAUNCH, index)})
+	elif ready > 0:
 		entries.append({"label": "LAUNCH", "sub": "%d aboard" % ready, "detail": "They launch to join their wing" if index != ALL else "They launch to defend the ship",
 				"payload": CapitalPage.payload(ship, CapitalPage.WINGS, LAUNCH, index)})
 	return {"title": title, "entries": entries}
@@ -123,9 +155,14 @@ static func _out_line(left: Array[Dictionary]) -> String:
 
 # What a wing is doing, for the line under its name.
 static func _doing(state: Dictionary) -> String:
+	var pieces: bool = bool(state.get("joined", false))
 	if not is_out(state):
-		return "aboard"
-	return "launching" if int(state["launching"]) > 0 else NAMES[order_of(state)].to_lower()
+		return "joined" if pieces else "aboard"
+	if bool(state.get("blocked", false)):
+		return "holding, lane blocked"
+	if int(state["launching"]) > 0:
+		return "parting" if pieces else "launching"
+	return JOIN.to_lower() if pieces and order_of(state) == Order.RECALL else NAMES[order_of(state)].to_lower()
 
 
 # `entries` on one ring, those past its last place but one on rings of their own behind MORE.

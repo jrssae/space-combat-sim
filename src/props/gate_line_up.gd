@@ -52,12 +52,37 @@ static func _a_turning(capability: ShipCapability) -> float:
 
 
 ## Whether a ship the gate flies latches onto the run-in now: lined up on its `lane` (or `was_latched`), or already heading
-## into the mouth (`heads_into_mouth`), and able to brake its sideways drift inside `mouth` (the gate's fit). Gate-local, the
-## velocity against the gate's rest.
+## into the mouth (`heads_into_mouth`), and able to brake its sideways drift inside `mouth` (the gate's fit); or bound to go through as
+## it flies (`goes_through`). Gate-local, the velocity against the gate's rest.
 static func latched(was_latched: bool, local: Vector3, local_velocity: Vector3, lane: Vector2, mouth: VortexFit,
 		capability: ShipCapability) -> bool:
 	return (was_latched or lined_up_on_lane(local, local_velocity, lane) or heads_into_mouth(local, local_velocity, lane, mouth)) \
-			and brakes_inside_mouth(mouth, local, local_velocity, capability)
+			and brakes_inside_mouth(mouth, local, local_velocity, capability) \
+			or goes_through(local, local_velocity, mouth, capability)
+
+
+## Whether a ship at `local` moving at `local_velocity` (gate-local) flies into `mouth` (`_course_into`) and can no longer stop short of
+## the plane: the run-in takes it as it is, however far off its lane, and brings it nearer on the way.
+static func goes_through(local: Vector3, local_velocity: Vector3, mouth: VortexFit, capability: ShipCapability) -> bool:
+	return _course_into(local, local_velocity, mouth) and GateDepartureOrder.cannot_stop(-local.z, local_velocity.z, capability)
+
+
+## Whether a ship at `local` moving at `local_velocity` (gate-local) toward the plane has its drift across the axis off by its thrusters
+## alone before it gets there.
+static func straightens_out(local: Vector3, local_velocity: Vector3, capability: ShipCapability) -> bool:
+	return local_velocity.z * Vector2(local_velocity.x, local_velocity.y).length() <= -local.z * _a_side(capability)
+
+
+# Whether a ship in front of the gate flies within `GateAutopilot.LINED_UP_DEG` of the axis and meets the plane inside `mouth`.
+static func _course_into(local: Vector3, local_velocity: Vector3, mouth: VortexFit) -> bool:
+	var speed: float = local_velocity.length()
+	return local.z < 0.0 and speed > 1.0 and local_velocity.z >= speed * cos(deg_to_rad(GateAutopilot.LINED_UP_DEG)) \
+			and mouth.contains(_at_plane(local, local_velocity))
+
+
+# Where a ship on this course crosses the plane.
+static func _at_plane(local: Vector3, local_velocity: Vector3) -> Vector2:
+	return Vector2(local.x, local.y) + Vector2(local_velocity.x, local_velocity.y) * (-local.z / local_velocity.z)
 
 
 ## Whether a ship at `local` moving at `local_velocity` (gate-local) in front of the gate is already heading into the mouth on
@@ -66,11 +91,8 @@ static func latched(was_latched: bool, local: Vector3, local_velocity: Vector3, 
 ## route this way cannot stop or turn round in the zone, and the line-up, flying its nose onto the velocity error, would only
 ## turn it away from the axis.
 static func heads_into_mouth(local: Vector3, local_velocity: Vector3, lane: Vector2, mouth: VortexFit) -> bool:
-	var speed: float = local_velocity.length()
-	if local.z >= 0.0 or speed <= 1.0 or local_velocity.z < speed * cos(deg_to_rad(GateAutopilot.LINED_UP_DEG)):
-		return false
-	var at_plane := Vector2(local.x, local.y) + Vector2(local_velocity.x, local_velocity.y) * (-local.z / local_velocity.z)
-	return mouth.contains(at_plane) and at_plane.distance_to(lane) <= GateAutopilot.LINED_UP_RADIUS_M
+	return _course_into(local, local_velocity, mouth) \
+			and _at_plane(local, local_velocity).distance_to(lane) <= GateAutopilot.LINED_UP_RADIUS_M
 
 
 ## Whether a departing ship is lined up on its lane: as the run-in wants it (`GateAutopilot.lined_up`), or at the last join

@@ -132,14 +132,15 @@ void fragment() {
 	float rough = clamp(orm.g + band_rough * band, 0.02, 1.0);
 	rough = max(rough, mix(rough, grazing_rough, 1.0 - smoothstep(0.15, 0.6, dot(n, VIEW))));
 	float edge_on = hull_edge_on(NORMAL, VIEW);
+	float afar = hull_afar(VERTEX, PROJECTION_MATRIX);
 	NORMAL = n;
 	ALBEDO = paint;
 	AO = orm.r;
-	ROUGHNESS = hull_edge_roughness(rough, edge_on);
+	ROUGHNESS = hull_far_roughness(hull_edge_roughness(rough, edge_on), afar);
 	METALLIC = orm.b;
 	SPECULAR = specular;
 	EMISSION = texture(emissive_map, UV).rgb * emission_energy;
 	// The clear coat over the whole skin, as the standard hull material has it, so the far mesh and this one shine alike.
-	CLEARCOAT = sheen * (1.0 - edge_on);
+	CLEARCOAT = sheen * (1.0 - edge_on) * (1.0 - afar);
 	CLEARCOAT_ROUGHNESS = sheen_roughness;
 }

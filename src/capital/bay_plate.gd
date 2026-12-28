@@ -7,6 +7,8 @@ extends RefCounted
 var file: String = ""
 ## The point it turns about, in the hull's frame.
 var joint: Vector3 = Vector3.ZERO
+## The corners of its solid where it lies shut, in the hull's frame; empty for a plate that stops nothing.
+var hull: PackedVector3Array = []
 # Its way: the shares of the opening, and at each how far it has moved, m, and how far its aft end has tipped down, rad.
 var _shares: PackedFloat32Array = []
 var _moves: PackedVector3Array = []
@@ -19,10 +21,12 @@ static func all_of(door: Dictionary) -> Array[BayPlate]:
 	for entry: Dictionary in door.get("plates", []):
 		var plate := BayPlate.new()
 		plate.file = str(entry["file"])
-		plate.joint = _vec(entry["joint"])
+		plate.joint = JsonFile.vec3(entry["joint"])
+		for corner: Array in entry.get("hull", []):
+			plate.hull.append(JsonFile.vec3(corner))
 		for step: Array in entry["way"]:
 			plate._shares.append(float(step[0]))
-			plate._moves.append(_vec(step[1]))
+			plate._moves.append(JsonFile.vec3(step[1]))
 			plate._tips.append(deg_to_rad(float(step[2])))
 		out.append(plate)
 	return out
@@ -36,7 +40,3 @@ func pose(share: float) -> Transform3D:
 	var move: Vector3 = _moves[k - 1].lerp(_moves[k], part)
 	var basis := Basis(Vector3.RIGHT, lerpf(_tips[k - 1], _tips[k], part))
 	return Transform3D(basis, joint + move - basis * joint)
-
-
-static func _vec(v: Array) -> Vector3:
-	return Vector3(float(v[0]), float(v[1]), float(v[2]))

@@ -7,7 +7,8 @@
 
 use godot::builtin::{Basis, Vector3};
 
-use super::{Aimed, Flown, GunWorld, Mount, Owner, Rows, Shot, aim_point, cross_k, hostile, launchers::launch_piloted, own_hull_blocks, target_velocity};
+use super::{Aimed, Flown, GunWorld, Mount, Owner, Rows, Shot, aim_point, cross_k, launchers::launch_piloted, own_hull_blocks, target_velocity};
+use crate::capital_targets::hostile;
 use crate::on_trigger::OnTrigger;
 use crate::stealth;
 use crate::turret_kernels as tk;
@@ -50,7 +51,7 @@ pub(super) fn aim<F: Fn(i64) -> Option<usize>>(mounts: &[Mount], owners: &mut [O
 // The row of the body `target` its pilot has selected, if a barrel may be laid on it: never its own, nor a hostile one that hides.
 fn selected<F: Fn(i64) -> Option<usize>>(target: i64, owner: &Owner, world: &GunWorld<'_, F>, r: usize) -> Option<usize> {
     let j = (target != 0 && !owner.bodies.contains(&target)).then(|| (world.row_of)(target)).flatten()?;
-    (stealth::locks(world.rows, r, j) || !hostile(world, r, j)).then_some(j)
+    (stealth::locks(world.rows, r, j) || !hostile(world.rows, world.relations, r, j)).then_some(j)
 }
 
 /// The way (ship's frame, unit) a shot of mount `m` on ship row `r` leaves its muzzle `local` (ship's frame): through the point its
@@ -94,7 +95,7 @@ pub(super) fn step<F: Fn(i64) -> Option<usize>>(
     m.target = if chosen.is_some() { t.target } else { 0 };
     m.aim_local = if m.aims_on_trigger() { Vector3::new(t.part[0], t.part[1], t.part[2]) } else { Vector3::ZERO };
     if m.spec.launcher {
-        if t.held && !t.spent {
+        if m.asked(now_s) {
             launch_piloted(m, i, owner, world, r, basis, pivot, chosen, now_s, shots);
         }
         return;

@@ -17,13 +17,14 @@ const SPEC_LEN: int = 8
 ## with `crossing_m` for one locked ahead (`CapitalGunMounts.crosses_ahead`): its arc is nothing and it holds targets in a fixed
 ## gun's wider cone, `pick_half_deg`. `holds`: the hull's loadout lists its weapon in `held_beams`; `swings`: in `swinging_beams`. Beams of one ship that fire in turn carry `turns`,
 ## their group, and `gap_s`, the least time between two of them; the barrel of a turret that folds away carries `turret`, its place among
-## those (`CapitalGunMounts.folding`). A mount whose weapon has no beam spec is left out with a warning.
+## those (`CapitalGunMounts.folding`), and a beam that rides on a housing (`CapitalGunHouse`) its own after them, with `housed`. A mount whose weapon has no beam spec is left out with a warning.
 static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var weapons: Variant = hardpoints.get("weapons", [])
 	if not (weapons is Array):
 		return out
 	var folding: PackedStringArray = CapitalGunMounts.folding(hardpoints)
+	var housed: PackedStringArray = CapitalGunHouse.beams_of(hardpoints)
 	for raw: Variant in weapons:
 		var entry: Dictionary = raw if raw is Dictionary else {}
 		if str(entry.get("kind", "")) != "beam":
@@ -39,8 +40,8 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 			"name": str(entry.get("name", "")),
 			"weapon": weapon,
 			"section": str(entry.get("section", "")),
-			"position": _vec3(entry.get("position"), Vector3.ZERO),
-			"forward": _vec3(entry.get("forward"), Vector3.FORWARD),
+			"position": JsonFile.vec3(entry.get("position"), Vector3.ZERO),
+			"forward": JsonFile.vec3(entry.get("forward"), Vector3.FORWARD),
 			"arc_half_deg": arc,
 			"pick_half_deg": CapitalGunMounts.FIXED_PICK_MARGIN_DEG if locked else arc,
 			"spec": spec,
@@ -49,11 +50,11 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 			"swings": CapitalData.hull_lists(String(type_id), "swinging_beams", weapon),
 		}
 		if entry.has("twin"):
-			m["twin"] = _vec3(entry["twin"], m["position"]) - (m["position"] as Vector3)
+			m["twin"] = JsonFile.vec3(entry["twin"], m["position"]) - (m["position"] as Vector3)
 		if entry.get("more_tips") is Array:
 			var ways := PackedVector3Array()
 			for tip: Variant in entry["more_tips"]:
-				ways.append(_vec3(tip, m["position"]) - (m["position"] as Vector3))
+				ways.append(JsonFile.vec3(tip, m["position"]) - (m["position"] as Vector3))
 			m["more_tips"] = ways
 		if locked:
 			m["crossing_m"] = float(entry["nearest_crossing_m"])
@@ -61,6 +62,9 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 			m["turns"] = str(entry["turns"])
 		if folding.has(str(entry.get("turret", ""))):
 			m["turret"] = folding.find(str(entry["turret"]))
+		if housed.has(m["name"]):
+			m["turret"] = folding.size() + housed.find(m["name"])
+			m["housed"] = true
 		out.append(m)
 	_share_cycles(out)
 	return out
@@ -87,9 +91,9 @@ static func arc_half_deg(entry: Dictionary, weapon: String) -> float:
 
 
 ## Whether `m` (an entry of `of_hardpoints`) swings back past its own ship (more than a hemisphere): its arc says nothing of the hull in
-## its way, so the core looks for it along each line.
+## its way, so the core looks for it along each line. A housing's beams never point at their own hull: it cannot tilt that low.
 static func swings_past_own_hull(m: Dictionary) -> bool:
-	return float(m["arc_half_deg"]) > DEFAULT_ARC_HALF_DEG
+	return not m.get("housed", false) and float(m["arc_half_deg"]) > DEFAULT_ARC_HALF_DEG
 
 
 ## What hull `type_id` multiplies weapon `spec`'s damage by: its own damage for that weapon (`weapon_damage`) over the weapon's,
@@ -106,9 +110,3 @@ static func damage_scale(type_id: StringName, spec: WeaponSpec) -> float:
 static func packed(spec: WeaponSpec, scale: float) -> PackedFloat64Array:
 	return PackedFloat64Array([spec.beam_kind, spec.damage * maxi(spec.burst_shots, 1) * scale, spec.beam_dps * scale,
 			spec.beam_on_s, spec.shot_interval_s, spec.beam_charge_s, spec.beam_range_m, spec.turret_traverse_deg_s])
-
-
-static func _vec3(raw: Variant, fallback: Vector3) -> Vector3:
-	if raw is Array and (raw as Array).size() == 3:
-		return Vector3(float(raw[0]), float(raw[1]), float(raw[2]))
-	return fallback

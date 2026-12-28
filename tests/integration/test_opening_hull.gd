@@ -14,6 +14,14 @@ var tw: TierWorld
 var _saved: Dictionary = {}
 
 
+func before_all() -> void:
+	PosedHull.forget_meshes()
+
+
+func after_all() -> void:
+	PosedHull.forget_meshes()
+
+
 func before_each() -> void:
 	_saved = TierWorld.save_settings()
 	Factions.reset()

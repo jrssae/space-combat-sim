@@ -1,0 +1,11 @@
+[gd_resource type="QuadMesh" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/fx_scrap.gdshader" id="1_shader"]
+
+[sub_resource type="ShaderMaterial" id="Material_bit"]
+shader = ExtResource("1_shader")
+
+
+[resource]
+material = SubResource("Material_bit")
+size = Vector2(2, 2)

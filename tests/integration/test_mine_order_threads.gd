@@ -1,13 +1,14 @@
 extends GutTest
-## Mines that arm at a safe distance and take their ship's order, with threads (architecture §17.13): a Vorchan across the seeded
-## battle drops its mines on a warship astern, which go live once it is clear of them, are made safe while they hunt and live
+## Mines that arm at a safe distance and take their ship's order, with threads (architecture §17.13): a G'Quan across the seeded
+## battle drops its mines before a warship that chases it, which go live once it is clear of them, are made safe and live
 ## again: every mine alike each tick with one thread and six, and with the AI job threaded and delayed.
 
 const TICKS: int = 780
 const SAFE_AT: int = 420
 const LIVE_AT: int = 600
-## The mines' dormancy here, s: past it only the distance holds them back.
-const WAKES_S: float = 0.5
+## How long the mines take to arm here, s, and how far their ship must have been, m: past the one only the other holds them back.
+const ARMS_S: float = 0.5
+const CLEAR_M: float = 90.0
 
 var _backup: Dictionary = {}
 
@@ -33,7 +34,7 @@ func after_each() -> void:
 func test_the_mines_go_the_same_with_one_thread_and_six_and_threaded_or_delayed() -> void:
 	var one: Dictionary = await _battle(1, &"threaded")
 	assert_gt(int(one["laid"]), 0, "it laid")
-	assert_gt(int(one["live_at"]), int(WAKES_S * 60.0) + int(one["laid_at"]) + 30, "the distance held them back after their time was over")
+	assert_gt(int(one["live_at"]), int(ARMS_S * 60.0) + int(one["laid_at"]) + 30, "the distance held them back after their time was over")
 	assert_gt(int(one["made_safe"]), 0, "some were made safe")
 	for other: Array in [[6, &"threaded"], [6, &"delayed"]]:
 		var run: Dictionary = await _battle(other[0], other[1])
@@ -52,12 +53,15 @@ func _battle(threads: int, step: StringName) -> Dictionary:
 	var fight: Dictionary = await SeededBattle.start(self)
 	var world: WorldFrame = fight["world"]
 	var centre: Vector3 = (fight["ships"] as Array[Combatant])[0].ship.global_position
-	var layer: CapitalShip = _capital(world, &"centauri_vorchan", Factions.EARTH_ALLIANCE, centre + Vector3(0.0, 0.0, -600.0))
-	_capital(world, &"ea_omega", Factions.RAIDERS, centre + Vector3(0.0, 0.0, 1100.0))
+	var layer: CapitalShip = _capital(world, &"narn_gquan", Factions.EARTH_ALLIANCE, centre + Vector3(0.0, 0.0, -600.0))
+	var chaser: CapitalShip = _capital(world, &"ea_omega", Factions.RAIDERS, centre + Vector3(0.0, 0.0, 1100.0))
+	chaser.linear_velocity = Vector3(0.0, 0.0, -30.0)
+	chaser.set_course(Vector3.FORWARD, chaser.linear_velocity)
 	var field: MineField = MineField.battle(world)
-	var numbers: PackedFloat64Array = MineKinds.numbers(MineKinds.GUIDED)
-	numbers[3] = WAKES_S
-	field.rows.set_spec(MineKinds.GUIDED, numbers)
+	var numbers: PackedFloat64Array = MineKinds.numbers(MineKinds.ENERGY)
+	numbers[2] = ARMS_S
+	numbers[7] = CLEAR_M
+	field.rows.set_spec(MineKinds.ENERGY, numbers)
 	var events: Array = []
 	var out: Dictionary = {"digests": [], "events": events, "laid_at": -1, "live_at": -1, "made_safe": 0}
 	field.detonated.connect(func(slot: int, _kind: int, _at: Vector3) -> void: events.append([out["digests"].size(), slot]))

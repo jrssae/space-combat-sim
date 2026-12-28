@@ -90,8 +90,9 @@ static func _run(traffic: StationTraffic, args: Dictionary) -> ConsoleResult:
 					"holds off the docking sphere" if near else "is coming through the gate to its spot off the docking sphere"))
 		&"raid":
 			var n: int = int(arg) if arg.is_valid_int() else StationRaids.DEFAULT_RAID
+			var during: String = FreeFlightEvents.note(traffic.services)
 			why = traffic.raid(n)
-			return _answer(why, "%d raiders sent at the station%s" % [clampi(n, 1, StationRaids.MAX_RAID),
+			return _answer(why, "%d raiders sent at the station%s%s" % [clampi(n, 1, StationRaids.MAX_RAID), during,
 					"" if traffic.scramble_wings.is_empty() else "; defenders: %s" % ", ".join(traffic.scramble_wings)])
 		&"scramble":
 			why = traffic.scramble(arg) if not arg.is_empty() else "traffic scramble <%s>" % "|".join(LaunchDirector.WINGS)

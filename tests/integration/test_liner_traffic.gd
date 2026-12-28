@@ -178,3 +178,59 @@ func test_the_schedule_brings_visits_through_the_gate_and_times_the_next_from_th
 	traffic.set_shelter(true)
 	await _until(func() -> bool: return false, 30.0)
 	assert_eq(liners.visits_started, 2, "no liner comes while the civilians shelter")
+
+
+func test_a_shuttle_whose_liner_has_lost_its_bay_leaves_as_a_civilian_and_the_liner_flies_on() -> void:
+	if not await _start():
+		pending("the station or the jumpgate is not generated")
+		return
+	assert_true(_run("traffic liner near 600").ok)
+	var visit: LinerVisit = liners.visits[0]
+	var s: Dictionary = visit.shuttles[0]
+	assert_true(await _until(func() -> bool: return s["leg"] == LinerVisit.TO_STATION, 60.0), "the first shuttle is out")
+	visit.stay_s = visit.held_s  # no second trip, and nobody after it
+	var craft: Ship = (s["combatant"] as Combatant).ship
+	var entry: Dictionary = s["entry"]
+	main.traffic.send_away(entry)
+	assert_eq(s["leg"], LinerVisit.HOME, "on its way back to its liner")
+	DockCase.blow(visit.ship, visit.ship.hangar.cradles.sections[0])
+	assert_false(visit.ship.is_hulk())
+	assert_true(await _until(func() -> bool: return s["leg"] == LinerVisit.LOST, 5.0), "it has no liner to go to any more")
+	assert_eq([entry["state"], entry.has("liner")], [&"leave", false], "it leaves as any civilian")
+	assert_true(craft.visible and not craft.clamped)
+	assert_true(await _until(func() -> bool: return visit.phase == LinerVisit.OUTBOUND, 60.0), "the liner does not wait for it")
+
+
+func test_a_lost_liners_wreck_keeps_its_spot_and_goes_when_the_player_is_far() -> void:
+	if not await _start():
+		pending("the station or the jumpgate is not generated")
+		return
+	assert_true(_run("traffic liner near 600").ok)
+	var visit: LinerVisit = liners.visits[0]
+	var wreck: CapitalShip = visit.ship
+	wreck.scuttle()
+	assert_true(await _until(func() -> bool: return liners.visits.is_empty(), 5.0), "its visit is over")
+	assert_true(_run("traffic liner near 600").ok)
+	assert_ne(liners.visits[0].slot, visit.slot, "the next one takes the other spot")
+	assert_gt(liners.visits[0].ship.global_position.distance_to(wreck.global_position), 1000.0)
+	await _until(func() -> bool: return false, 3.0)
+	assert_true(is_instance_valid(wreck) and wreck.visible, "the wreck stays while the player is near")
+	main.ship.reset_to(Transform3D(main.ship.global_basis, wreck.global_position + Vector3(0.0, FleetRelease.HULK_FAR_M + 3000.0, 0.0)))
+	var id: int = wreck.get_instance_id()
+	await _until(func() -> bool: return not is_instance_id_valid(id), FleetRelease.FREE_AFTER_S + 5.0)
+	assert_false(is_instance_valid(wreck), "then it is freed")
+
+
+func test_a_visit_ended_by_the_console_is_followed_by_the_next() -> void:
+	if not await _start():
+		pending("the station or the jumpgate is not generated")
+		return
+	var traffic: StationTraffic = main.traffic
+	traffic.lane_ships = 0
+	traffic.auto_forced = true
+	traffic.auto = true
+	liners.schedule = LinerSchedule.from_data({"first_s": [1, 1], "gap_s": [20, 20], "stay_s": [0, 0], "pair_share": 0.0}, 5, 21)
+	assert_true(await _until(func() -> bool: return not liners.visits.is_empty(), 5.0), "a scheduled visit began")
+	assert_eq(liners.next_at_s, INF, "timed again when it is over")
+	liners.clear()
+	assert_between(liners.next_at_s, traffic.elapsed_s, traffic.elapsed_s + 21.0, "the next is timed")

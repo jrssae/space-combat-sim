@@ -60,6 +60,7 @@ src/capital/capital_propulsion.gd  CapitalPropulsion, pure: the engines as the s
 src/capital/capital_sections.gd    CapitalSections, pure: the collision pieces as sections per body; a point named by its section
 src/capital/capital_damage.gd      CapitalDamage, pure: damage by section (T08, D12.5): states, mounts, engines, bays, power
 src/capital/capital_section.gd     CapitalSection, pure: one section's points, state and what it holds
+src/capital/gun_section.gd         GunSection, pure: the one section with nearly all of a hull's main guns, and how tough it is
 src/capital/capital_mount.gd       CapitalMount, pure: one weapon mount's own points and reach
 src/capital/capital_recovery.gd    CapitalRecovery (World child, priority 212): which ships heal, the steps, the shock (D12.11, §22.26)
 src/capital/recovery_console.gd    the `recovery` provider and command
@@ -75,8 +76,8 @@ src/capital/capital_lights.gd      CapitalLights: the switch of its outside ligh
 - **The body.** `CapitalShip.create(type, faction, name, velocity)` reads the catalogue entry (`role: capital`, its
   `capital_class`), the `ShipSpec` and the manifest: mass and inertia from the spec, the centre of mass from the hardpoints, no
   damping (`DAMP_MODE_REPLACE`), the hull piece's sections as `CollisionShape3D`s on the one body (Jolt's compound), drawn as
-  the hull piece (`RenderPiece`). `Targetable` of kind capital, heard as far as its class broadcasts (`CapitalData`,
-  Q51: cruiser 200 km, capital 500 km, dreadnought 1 000 km); its hull points are its sections' (T08, below).
+  the hull piece (`RenderPiece`). `Targetable` of kind capital, heard as far as it broadcasts by its friends ([§15.17](../combat/fight-readouts.md); `CapitalData`,
+  a warship 100 km, a civilian hull 25 km); its hull points are its sections' (T08, below).
 - **Flight.** The hardpoints' `engines[]` become the step's mains with a stand-in retro at each main's place, pointing the other
   way (`CapitalPropulsion.layout`; an engine on the centre line counts on both sides). A `reaction` spec flies as written: its
   `pod_retro_thrust` is its retros (0: none, and the helm flips it: it turns toward the change, burns, turns back; under 3 m/s it
@@ -104,7 +105,9 @@ src/capital/capital_lights.gd      CapitalLights: the switch of its outside ligh
   volume the core's sweep entered first (`hit_bolts` returns it per pair, T08; `HitInfo.volume`), a ram's by its point
   (`CapitalSections.section_at`); `section_hit` says which.
 - **Damage by what is hit (T08, D12.5, Q53; T65, Q72).** No armour: each section holds its `hull_share` of the hull's points,
-  times its kind's `section_toughness` (T90: a bridge and a fuel section five times), so the sections' points add up to more than the hull's
+  times its kind's `section_toughness` (`capitals.json`: a bridge 30 times, a magazine 6, a reactor and a fuel section 5). The one section that holds nearly
+  all of a hull's main guns, its strongest weapon against big ships, holds at least `main_guns.toughness` (5) times its share (`GunSection`; its test
+  names the six hulls). So the sections' points add up to more than the hull's
   and only a section's own share left says how it stands; and the `Damageable`'s `hit_router` (the hull's and each rotor's) sends every hit to `CapitalDamage`. Only the part hit takes
   it: a live weapon mount within reach (10 m, or its barrel's length), an engine's nozzle or a bay's mouth (`CapitalPart`, their
   own points: `mount_hit_points`, `engine_hit_points`, `bay_hit_points`), or the bridge or reactor section itself, takes the full
@@ -140,7 +143,7 @@ src/capital/capital_lights.gd      CapitalLights: the switch of its outside ligh
 - **Tests.** `test_capital_propulsion`, `test_capital_helm`, `test_capital_sections` (unit); `test_capital_ship` (the main
   scene: the body and damping, both drives flown natively, a flip, a rebase, the tier hand-over, a ram on the bow, a held point,
   the console); Rust `rotors::tests` and `test_capital_rotor_parity`, `test_rotor_core`;
-  `test_beam_focus` (unit) and `test_capital_poses` (the test cruiser with its ring given two poses, `posed_hull.gd`); `test_capital_damage` (unit, per section kind; and on the Omega: bolts named by the swept volume, engines and
+  `test_beam_focus` (unit) and `test_capital_poses` (the test cruiser with its ring given two poses, `posed_hull.gd`); `test_gun_section` (unit: which hulls' gun section is tougher); `test_capital_damage` (unit, per section kind; and on the Omega: bolts named by the swept volume, engines and
   reactor lost, a drifting hulk, the magazine blowing, the console).
   Healing and shock: Rust `damage_store::tests::healing`, `capital_brain::tests::withdraw`; GUT `test_capital_healing` (the rule on
   the store and its copies, the data), `test_capital_recovery` (in the world: near and far, the limit, a retreat that holds, the
@@ -166,8 +169,7 @@ src/rendering/hull_sheen_material.gd                    HullSheenMaterial
 - **Bodies are fields.** An organic hull's body is a signed distance field melted from parts, meshed once (watertight by
   construction, deterministic) and thinned to its class's triangles; limbs are swept directly. It then goes through T05's
   framework unchanged: `organic.sectioned` cuts the one mesh into a module per damage section, so sections, chunks,
-  collision per section and hardpoints are the capital contract's (§22.1). No generic model builder (Q40): a hull is still a
-  hand-written generator, now with organic parts.
+  collision per section and hardpoints are the capital contract's (§22.1). A hull is still a hand-written generator (Q40).
 - **One skin across the cuts.** `Mesh` may carry its builder's normals (`vertex_normal`, the field's); the sections share
   their cut's vertices and normals, so the hull draws seamless (Q46) and only shows a cut when a section breaks away.
 - **Collision** stays M7's convex pieces (§20.7): fitted per body part, with points inside the body, cut further only where
@@ -177,15 +179,14 @@ src/rendering/hull_sheen_material.gd                    HullSheenMaterial
   spherical-harmonic coefficients, a mottling or cell pattern in the hull's own space, ridges and liquid pools, a glow). Its
   numbers are a style's (`core/sheen.Sheen`), one uniform each. `MeshAssets.paint_material` picks the material, so every
   loader (ships, pieces, chunks) gets it; `settings.texture_detail` and `settings.hull_sheen` work as on any hull.
-- **Time in the shader is a visual only.** The Vorlons' swelling mottling and the Shadows' rippling pools read the shader's
-  `TIME`; nothing in gameplay does.
+- **Time in the shader is a visual only:** the Vorlons' swelling mottling and the Shadows' rippling pools.
 - **A second colouring per ship** (the red-based Vorlons, a fifth of them): an instance uniform (`skin_variant`) on the
   ship's drawn pieces, chosen by `HullSheenMaterial.variant_for` from a seeded hash of the ship's own name, never a shared
-  generator, so it is the same in every run and with any thread count. `CapitalShip.skin_variant` holds it; chunks and
+  generator. `CapitalShip.skin_variant` holds it; chunks and
   pooled fighters take it too.
 - **Looks per hull.** Vorlon and Shadow are one sheen each; the hexagonal hulls (Minbari, Interstellar Alliance) share a
   sheen and differ by a colour set a hull (`HexColours`, handed by the hull task). The contract, the numbers and the looks
-  are in `docs/assets-capital.md` ("Organic hulls and the sheen layer"). Tests: `test_sdf`, `test_organic_parts`,
+  are in `docs/assets-capital.md`. Tests: `test_sdf`, `test_organic_parts`,
   `test_sheen`, `test_organic_test_hull` (Python); `test_organic_test_hull_asset.gd`.
 
 ### §22.4 The blast model (D12.6; T09)
@@ -202,37 +203,38 @@ src/combat/blast_table.gd     BlastTable: the rows of data/capitals/capitals.jso
 src/combat/blast_resolver.gd  BlastResolver: queues blasts, drives the batch, answers its events (kills, mines), readouts
 ```
 
+- **One number for its size** (Q589, Q596, Q617). A blast's fireball `F` (`BlastSpec.fireball_m`) is how large it is drawn
+  (`drawn_radius_m`) and sets how far it hurts: `R = reach x F`, 1.2 for a death or a
+  section, 1 for mines and warheads. `F` is 25 m for a fighter, half the longest side for
+  any other hull (a capital's reactor), 0.72 of the box's half diagonal (at least the row's) for any other section, and never
+  more than the station's own 1,050 m
+  (`BlastTable.hull_death`, `sized_for`, `blasts.fireball`). `test_blast_reach` holds it in play.
 - **One curve for every explosion.** A blast has a centre damage `d0`, a radius `R` and an impulse `I0`. A hull whose
   nearest hit volume lies `d` from the centre takes `d0 x f(d)` and gains `dv = I0 x f(d) x A / m` away from the centre (`A`
-  the mean face area of its box, `m` its mass; capped at 50 m/s), with `f(d) = (1 - (d/R)^2)^2`: 1 at the centre or inside
-  the hull, 0 at the radius and beyond, smooth at the rim. A blast's energy, what the far flashes read, is `5e6 J x d0`;
-  `ExplosionLod.FLASH_S_PER_CBRT_J` was refitted so a Starfury's flash lasts as long as before.
+  the mean face area of its box, `m` its mass; capped at 50 m/s), with `f(d) = (1 - x^2)^2`, `x` the share
+  of the way from the dying hull's skin (`core_m`) to `R`: 1 as far as the skin, 0 at the radius and beyond, smooth at the rim. A blast's energy, what the far flashes read, is `5e6 J x d0`.
 - **The table** (T03, Q53; `docs/assets-capital.md`, "Sections, mounts and blasts") is `blasts` in
   `data/capitals/capitals.json`: `sources` (the deaths of raiders, fighters, heavy fighters, small craft and civilians;
-  missiles, torpedoes, the three mines), and `sections`, a `[d0, R]` per explosive kind (magazine, fuel, reactor) and an
+  missiles, torpedoes, the two mines), and `sections`, a `[d0, F]` per explosive kind (magazine, fuel, reactor) and an
   impulse per blast class (cruiser, capital, dreadnought, and the ancients). A capital's class is its
   side's own row (`factions`: Shadows and Vorlons), else its loadout's class (`data/capitals/loadouts.json`), else its
   catalogue class (`classes` maps destroyer and carrier to capital, the strike carrier to cruiser). A pooled hull's death is
   `hulls` (the raider, the Thunderbolt as a heavy fighter), else a small craft's when the loadouts say so, else `by_role`; a
-  hull in `cargo` (the Saturn tankers: fuel) is scaled by `cargo_scale`. The manifests' `sections[].blast_energy_j` is no
-  longer read.
-- **A capital's blast scales with its size and its power** (maintainer, after T09). The class rows are the blasts of a
+  hull in `cargo` (the Saturn tankers: fuel) hurts and pushes more by `cargo_scale`.
+- **A capital's blast scales with its size and its power.** The class rows are the blasts of a
   reference hull (cruiser: the test cruiser, 20000 hull points; capital: the Omega, 30000; dreadnought: 45000). A hull's death
   is its class row times `k = (hull / reference)^2 x damage_scale^0.5` (`hull` and `damage_scale`, the power ladder of Q54, from
-  `data/capitals/loadouts.json`), its radius and impulse times `sqrt(k)` (`blasts.scaling`; `BlastTable.hull_scale`). A faction row (the ancients) is not scaled, and fighter, small
+  `data/capitals/loadouts.json`), its impulse and its sections' rows' `F` times `sqrt(k)` (`blasts.scaling`; `BlastTable.hull_scale`). A faction row (the ancients) is not scaled, and fighter, small
   craft and civilian rows, the Thunderbolt's heavy-fighter row and the tankers' fuel multipliers stay as they are. Reactor blasts
-  that result (a launched raider dies within the "kills a raider" range; a Starfury, 300 hull points, within its own):
+  that result:
 
-  | hull | hull pts | power | k | d0 | radius | kills a raider to | kills a Starfury to |
-  |---|---|---|---|---|---|---|---|
-  | raider_strike_carrier | 10000 | 1.0 | 0.25 | 450 | 500 m | 400 m | 210 m |
-  | capital_test_cruiser | 20000 | 1.0 | 1.0 | 1800 | 1000 m | 900 m | 770 m |
-  | ea_hyperion | 17000 | 0.71 | 0.27 | 1220 | 1300 m | 1150 m | 920 m |
-  | ea_omega | 30000 | 1.0 | 1.0 | 4500 | 2500 m | 2350 m | 2150 m |
-  | ea_nova | 45000 | 1.0 | 1.0 | 7500 | 3500 m | 3340 m | 3130 m |
-  | ea_warlock (for scale) | 45000 | 1.48 | 1.22 | 9120 | 3860 m | 3700 m | 3490 m |
+  | hull | hull pts | power | k | d0 | fireball | hurts to |
+  |---|---|---|---|---|---|---|
+  | raider_strike_carrier | 11000 | 1.0 | 0.30 | 545 | 147 m | 176 m |
+  | ea_omega | 30000 | 1.0 | 1.0 | 4500 | 857 m | 1029 m |
+  | ea_nova | 37000 | 1.0 | 0.68 | 5070 | 728 m | 873 m |
+  | ea_warlock | 53000 | 2.6 | 2.24 | 16780 | 996 m | 1196 m |
 
-  Civilians keep `civilian_death` (400 at the centre, 300 m; the tankers 600 at 375 m).
 - **Who blows.** Every death through `DestructionDirector`: a pooled hull's (and the player's) from where its explosion
   starts; a capital's with the row of the section that blew (its first reactor's for a console kill), from that
   section's centre. A missile's warhead (`HitResolver`) blasts where it struck, on top of the
@@ -320,55 +322,55 @@ src/ai/tier_director.gd             a disabled capital demoted as a hulk row; ma
 - **Console.** `capital disable` (shuts the focused ship's reactors down), `capital scuttle`, `capital hulks`; provider fields `hulk` and
   `hulks` (`info.md`).
 - **Tests.** `test_hulk_stages` (unit: the stages, the wind-down, the lights, the roster, the ancients' flag); `test_capital_hulks` (the
-  main scene, on the Omega); `test_hulk_threads` (1 vs 6 threads beside the seeded battle); `test_capital_damage` (the reactor's loss
-  winds down before it drifts); Rust `tier::tests` (a capital hulk row drifts and falls, its cruise ignored).
-- **Known gaps.** Fighters have no sections, so nothing disables one yet (a `Ship.hulk` row and promotion exist since M4). A near
+  main scene, on the Omega); `test_hulk_threads` (1 vs 6 threads); `test_capital_damage` (the reactor's loss
+  winds down before it drifts); Rust `tier::tests` (a hulk row drifts and falls).
+- **Known gaps.** Fighters have no sections, so nothing disables one yet. A near
   hulk's body row carries no `FLAG_HULK` (only tier rows do), so a near brain still sees it as a ship. A hulk demoted mid-wind-down
   skips the rest of its few seconds of thrust.
 
 ### §22.13 Staged break-up (D12.8; T11)
 
-A `CapitalShip`'s death is a plan played over seconds, not one blast.
-
-- **The plan.** `CapitalBreakup.from_ship` reads the dying ship once: its sections (kind, box, state), each section's break-up
-  chunk (`hardpoints.json` `chunks[]`: offset, piece; a rotor's chunk turned as the rotor stopped) and collision piece, and its
-  class's row of `breakup` in `data/capitals/capitals.json`. `BreakupPlan.for_sections` (seeded from the ship's name and
+- **The plan,** played over seconds. `CapitalBreakup.from_ship` reads the dying ship once: its sections, each one's break-up chunk (`hardpoints.json`
+  `chunks[]`; a rotor's turned as the rotor stopped) and collision piece, and its class's row of `breakup` in `capitals.json`. `BreakupPlan.for_sections` (seeded from the ship's name and
   type) orders the sections: the one that blew first (else the one the killing hit named or landed nearest, else the reactor),
-  the rest outward from it nearest first, each `step_s` after the last, the reactors last after `reactor_after_s`. Each section blows as
-  it goes: an explosive kind with its `blasts.sections` row, any other with the class's `structure` row
-  (`BlastTable.capital_section`, scaled to the hull as the death is), a section that already blew with none. `one_blast` (the
-  ancients) makes the death one blast, the reactor's row, and the rest come apart silently. `breakup.no_pieces`
-  hulls leave no chunks. `StagedWreck` holds what has not gone yet on the ship's last motion.
+  the rest nearest first, each `step_s` after the last, the reactors last after `reactor_after_s`. Each blows as it goes:
+  an explosive kind with its `blasts.sections` row, any other with the class's `structure` row (`BlastTable.capital_section`), one that
+  already blew with none. `one_blast` (the
+  ancients) makes the death one blast, the reactor's row. The sides of
+  `breakup.no_pieces` (the Shadows and the Vorlons, their fighters too) leave no chunks. `StagedWreck` holds what has not gone yet on the ship's last motion.
 - **Playing it.** `CapitalWrecks` (a `World` child, physics priority 205: after the hit resolver, before the rams) advances
   every plan each tick. A section that lets go releases its `CapitalChunk`, sets off its blast through `BlastResolver` (a D12.6
   blast in the native batch, like any other) and draws it at its level of detail (`DestructionDirector.draw_explosion`; the
-  fireball is the section's size, at least `fireball_share` of the blast's reach). Loose chunks burn for `fire_s`: small
-  pooled fireballs at seeded points on their box, drawn only. The first step runs inside the death itself, so its
-  blast lands in that tick and its `HitInfo` carries it (`set_blast`).
+  fireball is the blast's own, or the section's size with no blast). Loose chunks burn for `fire_s`: small
+  pooled fireballs, drawn only. The first step runs inside the death itself: its
+  `HitInfo` carries that blast (`set_blast`).
 - **Chunks.** A `CapitalChunk` is a `RigidBody3D` of its section's share of the ship's mass, drawing its chunk's mesh on its
-  piece's maps with its section's collision shapes, zero damping, the frame's pull read once a second. Held frozen (placed by the wreck each tick) until its step, then
-  loose on the wreck's motion at its centre, a kick outward and its own tumble. Sister chunks never collide. Ships bounce off
-  chunks through Jolt only: no hit volumes, no ram damage. They stay as wreckage; past `chunks_max` the
-  oldest wreck's are freed. A death in the low-attention tier plays its blasts with no bodies.
-- **What holds together.** A section is a list of modules, and some touch only a neighbor, so before its chunks are closed a hull's
-  faces are dealt out again (`core/chunk_groups.py`): a part that stands apart from its chunk goes to the one it touches most; one as
-  large as the rest (an engine of a pair) is a fragment of its section; the shells in `SHELLS` (the Asimov's band, the mining
-  transport's sphere) break in four along ragged lines. In `chunks[]`, `fragments` are the bodies a section leaves besides its first
+  piece's maps with its section's collision shapes, zero damping, the frame's pull once a second. Once it may leave it flies on the wreck's motion at
+  its centre, kicked and tumbling. Sister chunks never collide. Ships meet chunks in Jolt only (no hits or
+  ram damage); pilots avoid them. Past `chunks_max` the oldest wreck's are freed. A death in the low-attention tier leaves no bodies.
+- **What holds together.** Before its chunks are closed a hull's faces are dealt out again (`core/chunk_groups.py`): a part that
+  stands apart from its chunk goes to the one it touches most; one as large as the rest (an engine of a pair) is a fragment of its section; the `SHELLS` break up. In `chunks[]`, `fragments` are the bodies a section leaves besides its first
   (`mesh`, `offset`, `share` of its mass), `shapes` the collision shapes a body takes, by section, and `rides` the body that carries a
-  section loose inside another, which then has no body or blast. `CapitalWreckPart` is one such body: a section's let go
-  together, thrown apart, each with its own tumble.
-- **A chunk's inside.** `core/chunk_walls.py` closes what the cut left open, so a chunk shows from every side: behind each large
-  open sheet of the skin an inner wall, 2 m in on a hull of 1000 m or more, 1 m at 500 m and less (less in a thin part); along each
-  opening a rim with a jagged lip; a plate over a narrow opening; and a back on a small sheet. Only what an eye outside can see gets
-  any (`core/chunk_openings.py`, 74 directions), so a hull's pieces stay under 1.5 times their skin's triangles; no face lies in the
-  skin's plane. It is one surface, `torn`, drawn by `TornMetalMaterial`: gray, or in the hull's tint (`breakup.torn_tints`). Every
-  capital gets it but the ancients (`chunk_pieces.torn_metal`): the Shadow ships leave no wreckage, the Vorlon transport's pieces stay
-  living skin. The bake does both; `python3 -m tools.procgen pieces <hull>... | all` does them on built hulls, with the same files. `test_chunk_walls.py` checks every built hull.
-- **Cost.** 2 to 3 ms a death, a wreck's tick a few microseconds; the meshes load at spawn, once a type. Nine capitals dying at once
-  among 24 fighters: 38 to 44 ms in that tick.
+  section loose inside another (it has no body or blast). `CapitalWreckPart` is one such body: a section's let go
+  together, guns on the nearest.
+- **A forward hull that tears** (`core/chunk_tears.py`, `TEARS`) is dealt out by where it breaks: the outer hull tears
+  across into a front (`bow`) and a rear half (`bridge`, with the hull inside), its bottom (`fuel`) drops (the Primus has none). `cut` in `chunks[]` halves the collision shapes the tear goes through.
+- **Parting.** `CapitalParting` keeps pieces out of each other: the furthest out gets the fastest kick, harder on a turning wreck
+  (`turning_s`); a body (not its blast) waits for the faster ones in its way; its ends swing at most `breakup.tip_mps`; one open
+  to one side leaves by its row of `breakup.ways`. A turning wreck carries its pieces round while they slide out, flung on by the
+  turn and slowing it, and frees each once clear of all.
+- **A chunk's inside.** `core/chunk_walls.py` closes what the cut left open: behind each large open sheet of the skin an
+  inner wall, 2 m in on a hull of 1000 m or more, 1 m at 500 m and less (less in a thin part); along each opening a rim with a jagged
+  lip; a plate over a narrow one. Only what shows gets any (`core/chunk_openings.py`), at most 1.5 times
+  the skin's triangles in all. One surface, `torn`, drawn by `TornMetalMaterial`: gray, or in the hull's tint (`breakup.torn_tints`). Not
+  for the ancients (`chunk_pieces.torn_metal`), which leave no wreckage. The bake does both; `python3 -m tools.procgen pieces <hull>... | all`
+  closes built hulls again, but a new deal (`TEARS`, `SHELLS`) needs a build. `test_chunk_walls.py` checks every built hull.
+- **Cost.** 2 to 3 ms a death, a wreck's tick a few microseconds; nine capitals at once 38 to 44 ms.
+- **Fire that eats through (special deaths only).** A hull with a row in `breakup.burns` (only Earthforce One) burns before it comes apart (`BreakupFire`):
+  holes with glowing rims open in each section at its own time and grow on in the loose chunk. The row gives the order, the fire's color, the
+  flames, the sprays (`DestructionDirector.draw_spray`), when the lights fail, and smaller fireballs (its last is any ship's). `HullBurn` puts the burning
+  materials on a chunk.
 - **Console.** `wrecks [list|clear]`, provider `breakups` (`info.md`).
-- **Tests.** `tests/unit/test_capital_breakup_plan.gd` (the plan), `tests/integration/test_capital_breakup.gd` (it played in the main
-  scene), `test_breakup_threads.gd` (1 vs 6 threads), `test_blast_landing_parity.gd` (a slow frame changes nothing).
-- **Test pacing.** A test that scripts events one awaited physics frame at a time holds `physics_max_steps_per_frame` at 1, or after
-  a slow frame two ticks pass between its steps. The capital guns' and interceptors' seeded spread is hashed on sim-time ticks
+- **Tests.** `tests/unit/test_capital_breakup_plan.gd` (the plan), `tests/integration/test_capital_breakup.gd` (played), `test_breakup_threads.gd`, `test_blast_landing_parity.gd` (a slow frame).
+- **Test pacing.** A test that awaits physics frames one by one holds `physics_max_steps_per_frame` at 1, or two ticks may pass between. The capital guns' and interceptors' seeded spread is hashed on sim-time ticks
   (`now_s / delta`), not the core's sync count, which also holds the ticks a scene ran before its clock started.

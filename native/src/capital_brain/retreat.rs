@@ -4,13 +4,13 @@
 //! - **Away.** Each hostile warship within `NEAR_M` counts by how near it is; away is from all of them together.
 //! - **The slide.** Under way, off its enemies, the bow follows the way the ship flies.
 //! - **The turn** ends `OFF_AWAY_RAD` short of straight away: a long hull turns slowly, and that is far enough round to open its point.
-//! - **Beaten or disarmed.** A ship whose heavy weapons are all gone breaks off too, and runs even with no way out.
+//! - **Beaten or disarmed.** A ship whose weapons against big ships are all gone breaks off too, and runs even with no way out.
 //!
 //! Engine-free (the guard in test_sim_core reads this file): plain rows and numbers in, plain numbers out. No randomness.
 use godot::builtin::{Basis, Vector3};
 
 use super::attitude::{nose, unit_or};
-use super::{CapitalJob, CapitalSpec, Course, ROLE_AC, ignored, is_warship_row};
+use super::{CapitalJob, CapitalSpec, Course, ROLE_AC, ROLE_DUAL, ignored, is_warship_row};
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, Rows};
 use crate::v3::{add, col_a, cross, dot, length, length_squared, rotated, scale, sub};
 
@@ -77,8 +77,9 @@ fn turned(bow: Vector3, way: Vector3, side: Vector3) -> Vector3 {
     rotated(way, unit_or(axis, Vector3::UP), OFF_AWAY_RAD as f32)
 }
 
-/// Whether `spec` was built with weapons against capitals and has none left that works.
+/// Whether `spec` was built with weapons against capitals, those that serve against fighters too among them, and has none left that
+/// works and has something to fire.
 pub fn disarmed(spec: &CapitalSpec) -> bool {
-    let mut heavy = spec.mounts.iter().filter(|m| m.role == ROLE_AC && m.dps > 0.0).peekable();
-    heavy.peek().is_some() && heavy.all(|m| !m.works)
+    let mut heavy = spec.mounts.iter().filter(|m| (m.role == ROLE_AC || m.role == ROLE_DUAL) && m.dps > 0.0).peekable();
+    heavy.peek().is_some() && heavy.all(|m| !m.works || m.dry)
 }

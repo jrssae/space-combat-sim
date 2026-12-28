@@ -2,6 +2,7 @@
 // the main-thread step (aim, fire gate, shot as an owned bolt row) and the picks handed over at the AI job's join. Every
 // engine type stays here; the maths is `turret_kernels`, engine-free.
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 use std::time::Instant;
 
 use godot::prelude::*;
@@ -10,12 +11,14 @@ use crate::grid_kernels::{
     self as gk, Latch, MOUNT_HEAVY, MOUNT_INTERCEPTOR, MOUNT_LIGHT, MOUNT_RAPID, MOUNT_TURRET,
 };
 use crate::intercept_kernels::{self as ik, Battery, Incoming, PulseBook, PulseHit, PulseScratch};
+use crate::relations::Relations;
 use crate::sim_core::{KIND_BOLT, ScsSimCore};
 use crate::v3::{add, scale};
 use crate::turret_kernels::{
-    self as tk, Gun, Memory, Mounts, PickJob, REL_NEUTRAL, own_hull::Hulls, rig,
+    self as tk, Gun, Memory, Mounts, PickJob, own_hull::Hulls, rig,
 };
 
+mod friends;
 mod interceptors;
 mod rig_api;
 
@@ -23,15 +26,14 @@ mod rig_api;
 /// (m), range (m), spread (deg), traverse rate (deg/s), elevation rate (deg/s).
 pub const GUN_LEN: usize = 9;
 
-/// The turrets' state in the core: the mounts, who attacked whom, which ships are civilians, the relations the pick
-/// reads, and the readouts.
+/// The turrets' state in the core: the mounts, who attacked whom, which ships are civilians, the relations as their last
+/// step (or the locks', or a question about a fight) found them, and the readouts.
 #[derive(Default)]
 pub struct TurretState {
     pub mounts: Mounts,
     pub memory: Memory,
     pub(crate) civilians: HashSet<i64>,
-    pub(crate) relations: Vec<u8>,
-    pub(crate) stride: usize,
+    pub(crate) relations: Arc<Relations>,
     next_id: i64,
     next_stamp: u32,
     shots_total: i64,
@@ -46,6 +48,8 @@ pub struct TurretState {
     blocked_total: i64,
     /// The station grid's weapons-free latch (M7-T07, D75): set on the main thread, read by the pick from the job's copy.
     pub latch: Latch,
+    /// The stations whose guns are capital mounts, with how far they reach, m: the latch is theirs too.
+    pub posts: Vec<(i64, f64)>,
     // The grid's readouts: shots by the light and heavy guns, projectiles shot down (and of them missiles), shots the
     // station's hull blocked.
     grid_light_shots: i64,
@@ -76,6 +80,7 @@ pub struct TurretState {
     focus: HashMap<i64, i64>,
     // What each slot aimed at in the latest step, its pick or the focus (a readout; 0 for nothing).
     aimed: Vec<i64>,
+    friends: friends::Friends,
 }
 
 /// What the batteries did in a tick (M7-T41): the pulses fired (slot, muzzle, bolt id, barrel) and the projectiles they met (slot of
@@ -106,7 +111,7 @@ impl ScsSimCore {
     pub(crate) fn turret_snapshot_into(&mut self, job: &mut PickJob) {
         let bodies = self.sorted_surface_bodies();
         let t = &self.turrets;
-        job.take_from(&t.mounts, &t.memory, &t.relations, t.stride, &t.hulls, &t.latch, &bodies);
+        job.take_from(&t.mounts, &t.memory, &t.relations, &t.hulls, &t.latch, &bodies);
         self.turrets.surface_bodies = bodies;
     }
 
@@ -235,6 +240,16 @@ impl ScsSimCore {
     #[func]
     fn grid_is_off(&self, grid: StringName) -> bool {
         self.factions.iter().position(|f| *f == grid).is_some_and(|g| self.turrets.latch.is_off(g as u32))
+    }
+
+    /// Station `body_id` fires its own capital mounts, which reach `reach_m` (0: it does no longer). They hold their fire as a grid's do,
+    /// by the same latch: until a hostile hits the station, or a friend within that reach.
+    #[func]
+    fn set_post(&mut self, body_id: i64, reach_m: f64) {
+        self.turrets.posts.retain(|&(body, _)| body != body_id);
+        if reach_m > 0.0 {
+            self.turrets.posts.push((body_id, reach_m));
+        }
     }
 
     /// Covering fire (M8-T34): the guns of `grid` people take hostiles within `radius_m` of body `body_id` first, latched or not;
@@ -425,6 +440,7 @@ impl ScsSimCore {
             elevation_rad_s: g[8].to_radians(),
             color: [color.r, color.g, color.b, color.a],
             look: u8::try_from(look).unwrap_or(crate::rows::LOOK_NONE),
+            toughness: 1,
         };
         let faction_ix = self.faction_index(faction);
         let stamp = self.turrets.new_stamp();
@@ -510,33 +526,10 @@ impl ScsSimCore {
         self.touch(body_id);
     }
 
-    /// The relations the pick reads: `matrix[a * count + b]` is how the core's faction `a` regards `b` (`Factions.Relation`:
-    /// 0 friendly, 1 neutral, 2 hostile).
+    /// The turrets, the stealth locks and the questions about fights go by the core's relations as they are now.
     #[func]
-    fn set_turret_relations(&mut self, count: i64, matrix: PackedByteArray) -> bool {
-        let n = usize::try_from(count).unwrap_or(0);
-        if matrix.len() != n * n {
-            godot_error!(
-                "ScsSimCore.set_turret_relations: {} entries for {n} factions",
-                matrix.len()
-            );
-            return false;
-        }
-        self.turrets.stride = n;
-        self.turrets.relations = matrix.as_slice().to_vec();
-        true
-    }
-
-    /// How many factions the core knows now (the turrets' relations must cover them all).
-    #[func]
-    fn faction_count(&self) -> i64 {
-        self.factions.len() as i64
-    }
-
-    /// How many factions the turrets' relations cover.
-    #[func]
-    fn turret_relations_count(&self) -> i64 {
-        self.turrets.stride as i64
+    fn turrets_take_relations(&mut self) {
+        self.turrets.relations = Arc::clone(&self.relations);
     }
 
     /// The player holds the trigger on `target_id` (a body) from ship `body_id` (M10-T100): each of the ship's turrets that can
@@ -613,6 +606,7 @@ impl ScsSimCore {
         let mut ids: Vec<i64> = Vec::new();
         self.turrets.memory.prune(now_s);
         self.turrets.provoked_now_s = now_s;
+        self.turrets.friends.begin();
         let tick = self.clock_tick();
         let mut surface_rows = std::mem::take(&mut self.turrets.surface_rows);
         self.grid_surface_rows(&mut surface_rows);
@@ -741,6 +735,14 @@ impl ScsSimCore {
                 }
                 continue;
             }
+            if !grid && (focus == 0 || target != focus) {
+                let shot = |way| tk::shot(at.pivot, a.axis, way, m.barrel_m[s], ship_velocity, gun.muzzle_speed);
+                let (start, straight) = shot(a.axis);
+                let bolts = [straight, shot(tk::spread(a.axis, gun.spread_rad, m.id[s], tick)).1];
+                if self.turret_waits(own, tr, a.range_m, start, &bolts, &gun) {
+                    continue;
+                }
+            }
             if let Some(r) = &mut m.rig[s] {
                 r.charge_from = charge_from;
                 if !r.pull(m.ready_at[s], now_s) {
@@ -803,6 +805,9 @@ impl ScsSimCore {
                     gun.look,
                     now_s + gun.lifetime_s,
                 );
+                if gun.toughness > 1 {
+                    self.bolts.set_hits_left(self.bolts.owned - 1, gun.toughness); // the bolt just added
+                }
                 slots.push(s as i32);
                 starts.push(start);
                 ids.push(id);
@@ -842,7 +847,7 @@ impl ScsSimCore {
 
     /// `note_attackers` for `(victim, shooter)` pairs in order (M10-T75: the beams' batch, natively).
     pub(crate) fn note_attacker_pairs(&mut self, pairs: &[(i64, i64)], now_s: f64) {
-        if self.turrets.mounts.count() == 0 {
+        if self.turrets.mounts.count() == 0 && self.turrets.posts.is_empty() {
             return;
         }
         for &(victim, shooter) in pairs {
@@ -903,6 +908,12 @@ impl ScsSimCore {
     #[func]
     fn set_turret_hull(&mut self, body_id: i64, volumes: PackedFloat64Array) {
         self.turrets.hulls.set(body_id, volumes.as_slice());
+    }
+
+    /// Body `body_id`'s last mount is gone: its volumes with it.
+    #[func]
+    fn remove_turret_hull(&mut self, body_id: i64) {
+        self.turrets.hulls.remove(body_id);
     }
 
     /// How many hit volumes body `body_id` has given its turrets.
@@ -972,18 +983,15 @@ impl ScsSimCore {
         }
         h as i64
     }
-
-    /// `turret_kernels::relation` over the table set now (tests).
-    #[func]
-    fn turret_relation(&self, a: i64, b: i64) -> i64 {
-        let (Ok(a), Ok(b)) = (u32::try_from(a), u32::try_from(b)) else {
-            return i64::from(REL_NEUTRAL);
-        };
-        i64::from(tk::relation(&self.turrets.relations, self.turrets.stride, a, b))
-    }
 }
 
 impl ScsSimCore {
+    /// The sides the station on row `row` is weapons free against; none for a ship, which needs no leave.
+    pub(crate) fn station_free_sides(&self, row: i64) -> Option<Vec<u32>> {
+        let r = usize::try_from(row).ok().filter(|&r| r < self.rows.positions.len() && crate::station_target::is_station(&self.rows, r))?;
+        Some(self.turrets.latch.sides_free(self.rows.faction_ix[r]))
+    }
+
     fn mount_slot(&self, slot: i64) -> Option<usize> {
         usize::try_from(slot)
             .ok()

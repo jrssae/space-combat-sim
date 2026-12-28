@@ -1,6 +1,6 @@
 class_name CameraRig
 extends Node3D
-## Owns the cockpit, chase and cinematic cameras and the mode between them (architecture §3, §8, §18 D55).
+## Owns the cockpit, chase and cinematic cameras and the mode between them (architecture §3, §8, §18 D55). Wheel: `CameraPlaces`.
 ##
 ## - `CockpitPivot` is glued to the ship's `CockpitAnchor` by a `RemoteTransform3D` that `setup` adds under it. The
 ##   `CockpitCamera` sits under the pivot and only carries the free-look rotation (set every rendered frame).
@@ -49,8 +49,6 @@ signal shot_finished(shot_id: StringName)
 ## How fast the drawn look angles close on the goal, per second (exponential).
 const SHOWN_LOOK_RATE_PER_S: float = 30.0
 const MODE_CHOICES: Array[StringName] = [&"cockpit", &"chase"]
-## The rear end of a big hull `ChasePlaces` does not know fills no more of the chase view than this, at the normal distance.
-const STERN_FILLS_DEG: float = 35.0
 ## The chase camera's distance by the `chase_distance` setting, as a share of the hull's own.
 const CHASE_DISTANCES: Dictionary[StringName, float] = {&"nearer": 0.75, &"normal": 1.0, &"farther": 1.5}
 ## How far ahead of a fighter the chase camera looks, m.
@@ -68,16 +66,15 @@ var mode: Mode:
 	get = get_mode, set = set_mode
 
 var _mode: Mode = Mode.CHASE
-## The ship's own chase place, look-ahead and outline, before the rule for its distance and the `chase_distance` setting.
-var _chase_offset: Vector3 = chase_config.offset_local
-var _look_ahead_m: float = chase_config.look_ahead_m
-var _outline: AABB = AABB()
-## How far out the camera stands at the normal setting, m; 0 when only the outline tells.
-var _distance_m: float = 0.0
+## The ship's own chase place and how far out the camera stands from it.
+var _places: CameraPlaces = CameraPlaces.new(chase_config)
+# The distance setting's next change is the wheel's: the camera glides there.
+var _glides: bool = false
 ## Free look (`CameraLook`): the goal updated each physics tick, and the angles actually shown, eased toward it every frame.
 var _look: CameraLook = CameraLook.new()
 ## Free look under an autopilot (M10-T110).
 var autopilot_look: AutopilotLook = AutopilotLook.new()
+var _aside: CameraAside = CameraAside.new()
 var _shown_yaw: float = 0.0
 var _shown_pitch: float = 0.0
 var _target: Node3D = null
@@ -94,7 +91,7 @@ var _shot_time_s: float = 0.0
 var _shot_prev_time_s: float = 0.0
 var _return_mode: Mode = Mode.CHASE
 # Whether the hull followed has a cockpit view, and whether the player had it on when a hull without one was taken.
-var _has_cockpit: bool = true
+var has_cockpit: bool = true
 var _cockpit_waits: bool = false
 # The pause backdrop (null when not running), its loop time, phase in [0, 1) and seconds since it started (for the blend in).
 var _backdrop: PauseOrbitPath = null
@@ -181,7 +178,8 @@ func setup(target: Node3D, cockpit_anchor: Node3D, chase_offset_local: Vector3, 
 		return
 	_target = target
 	_set_interior_visible = set_interior_visible
-	_chase_offset = chase_offset_local
+	_places.offset = chase_offset_local
+	_aside.reset()
 	_apply_chase_distance()
 
 	if _remote != null and is_instance_valid(_remote):
@@ -207,17 +205,17 @@ func setup(target: Node3D, cockpit_anchor: Node3D, chase_offset_local: Vector3, 
 ## Fits the views to the hull followed: `cockpit` false (a capital) keeps the chase view, so asking for the cockpit does nothing
 ## until a hull with one is followed, which gives back the view the player had; the chase camera looks `look_ahead_m` ahead of it,
 ## from `distance_m` out along its own line (`ChasePlaces`) or, when that is 0, from far enough back for its `outline` (ship-local;
-## empty for none) to fill no more of the view than `STERN_FILLS_DEG`.
+## empty for none) to fill no more of the view than `CameraPlaces.STERN_FILLS_DEG`.
 func fit_hull(cockpit: bool, look_ahead_m: float, outline: AABB = AABB(), distance_m: float = 0.0) -> void:
-	_look_ahead_m = look_ahead_m
-	_outline = outline
-	_distance_m = distance_m
+	_places.look_ahead_m = look_ahead_m
+	_places.outline = outline
+	_places.distance_m = distance_m
 	_apply_chase_distance()
-	if cockpit != _has_cockpit:
+	if cockpit != has_cockpit:
 		if not cockpit:
 			_cockpit_waits = chosen_mode() == Mode.COCKPIT
 			set_mode(Mode.CHASE)
-		_has_cockpit = cockpit
+		has_cockpit = cockpit
 		if cockpit and _cockpit_waits:
 			set_mode(Mode.COCKPIT)
 	snap_chase()
@@ -260,6 +258,11 @@ func free_look() -> void:
 	_look_held = false
 
 
+## Swings the chase view to the ship's side, or back behind it (`CameraAside`); `hurried` when the pilot wants the view.
+func set_aside(on: bool, hurried: bool = false) -> void:
+	_aside.turn(on and not _look_held, hurried)
+
+
 ## The look angles the view is easing toward, degrees (yaw right, pitch up).
 func look_goal() -> Vector2:
 	return Vector2(_look.yaw_deg, _look.pitch_deg)
@@ -269,6 +272,14 @@ func look_goal() -> Vector2:
 func toggle() -> void:
 	var current: Mode = _return_mode if (_shot != null or _backdrop != null) else _mode
 	set_mode(Mode.CHASE if current == Mode.COCKPIT else Mode.COCKPIT)
+
+
+## The chase view from `distance` (kept as the setting): the camera glides there; from the cockpit it is there at once.
+func show_chase_at(distance: StringName) -> void:
+	_glides = _mode == Mode.CHASE
+	Settings.change(&"chase_distance", distance)
+	_glides = false
+	set_mode(Mode.CHASE)
 
 
 ## The view the player has chosen: the active mode, or the one a shot or the pause backdrop will give back.
@@ -282,7 +293,7 @@ func get_mode() -> Mode:
 
 ## The cinematic mode comes only with a shot (`play_shot`); while one plays, any other mode is the one to go back to.
 func set_mode(new_mode: Mode) -> void:
-	if new_mode == Mode.COCKPIT and not _has_cockpit:
+	if new_mode == Mode.COCKPIT and not has_cockpit:
 		return
 	if new_mode == Mode.CINEMATIC and _shot == null:
 		push_warning("CameraRig: the cinematic camera needs a shot (play_shot)")
@@ -316,7 +327,7 @@ func active_camera() -> Camera3D:
 func start_backdrop(loop_s: float, hull_radius_m: float) -> bool:
 	if _backdrop != null or _shot != null or not _has_target():
 		return false
-	_backdrop = PauseOrbitPath.create(_chase_offset.length(), hull_radius_m)
+	_backdrop = PauseOrbitPath.create(_places.offset.length(), hull_radius_m)
 	_backdrop_loop_s = maxf(loop_s, 1.0)
 	_backdrop_age_s = 0.0
 	var view: Camera3D = active_camera()
@@ -466,6 +477,7 @@ func update_cinematic(fraction: float) -> void:
 ## Puts the chase camera on the ship's pose for this frame. `_process` calls it every frame; public so tests (and a
 ## paused-time tool) can step it with a chosen `delta`, which only matters with smoothing on. Does nothing before `setup`.
 func update_chase(delta: float) -> void:
+	_places.advance(delta)
 	if not _has_target():
 		return
 	# The interpolated pose is what the renderer shows for the ship (physics interpolation is on), so the camera is
@@ -474,8 +486,9 @@ func update_chase(delta: float) -> void:
 			_target.get_global_transform_interpolated(), delta, chase_config, _chase_look_basis())
 
 
-## Puts the chase camera exactly on its goal pose with no smoothing. For after the ship is teleported (respawn).
+## Puts the chase camera exactly on its goal pose with no smoothing and no glide. For after the ship is teleported (respawn).
 func snap_chase() -> void:
+	_places.finish()
 	if not _has_target():
 		return
 	chase_camera.global_transform = ChaseCameraMath.target_pose(_target.get_global_transform_interpolated(),
@@ -530,15 +543,17 @@ func _ease_shown_look(delta: float) -> void:
 	var k: float = 1.0 - exp(-SHOWN_LOOK_RATE_PER_S * maxf(delta, 0.0))
 	_shown_yaw = _look.yaw_toward(_shown_yaw, _look.yaw_deg, k)
 	_shown_pitch = lerpf(_shown_pitch, _look.pitch_deg, k)
+	_aside.step(delta)
 
 
 func _shown_basis() -> Basis:
 	return Basis(Vector3.UP, -deg_to_rad(_shown_yaw)) * Basis(Vector3.RIGHT, deg_to_rad(_shown_pitch))
 
 
-# The chase camera orbits the ship by the look angles; the cockpit camera turns in place (`_process`).
+# The chase camera orbits the ship by the look angles and the swing aside; the cockpit camera turns in place (`_process`).
 func _chase_look_basis() -> Basis:
-	return _shown_basis()
+	var aside: Vector2 = _aside.angles()
+	return Basis(Vector3.UP, -deg_to_rad(_shown_yaw + aside.x)) * Basis(Vector3.RIGHT, deg_to_rad(_shown_pitch + aside.y))
 
 
 # Only the camera that should be current is made so: clearing the other would let Godot pick a replacement.
@@ -567,20 +582,16 @@ func _apply_smoothing_setting() -> void:
 	chase_config.smoothing_s = float(Settings.get_value(&"camera_chase_smoothing_s"))
 
 
-# The hull's own camera place and the point it looks at, moved out or in together, so the view keeps its angle: to the distance that
-# shows the hull as large as any other, then nearer or farther by the setting.
-func _apply_chase_distance() -> void:
-	var share: float = CHASE_DISTANCES.get(StringName(str(Settings.get_value(&"chase_distance"))), 1.0)
-	share *= _distance_m / _chase_offset.length() if _distance_m > 0.0 and not _chase_offset.is_zero_approx() \
-			else ChaseCameraMath.stern_share(_chase_offset, _outline, deg_to_rad(STERN_FILLS_DEG))
-	chase_config.offset_local = _chase_offset * share
-	chase_config.look_ahead_m = _look_ahead_m * share
+# The chase camera's distance by the setting, on the hull followed (`CameraPlaces`).
+func _apply_chase_distance(glide: bool = false) -> void:
+	_places.apply(CHASE_DISTANCES.get(StringName(str(Settings.get_value(&"chase_distance"))), 1.0), glide)
 
 
 func _on_setting_changed(key: StringName, _value: Variant) -> void:
 	if key == &"chase_distance":
-		_apply_chase_distance()
-		snap_chase()
+		_apply_chase_distance(_glides)
+		if not _glides:  # from the options or the console: at once
+			snap_chase()
 		return
 	if key == &"camera_chase_smoothing_s":
 		_apply_smoothing_setting()

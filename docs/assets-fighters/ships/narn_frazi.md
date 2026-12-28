@@ -27,7 +27,8 @@ carries 24 ([narn_gquan.md](../../assets-capital/ships/narn_gquan.md)). It fits 
   smears, runs and fine lines). An orange mark of three broken strokes sits on the upper half of each fin's outer face (`FIN_MARK`, traced
   from the second still). The red light falls on the fins' inner faces only. Guns, housings, tanks and engine boxes in gunmetal, the nozzles
   dark at rest (Q252). No livery. `clean_edges` keeps slivers of the model's long faces from smearing paint across an edge.
-- **Cockpit.** The view goes out through the model's own panes. Black frame, brown-red consoles, ribbed red strips, lamp banks, key rows and
+- **Cockpit.** The view goes out through the model's own panes, and between the edges of the bars beside the front one: the faces that fill
+  those (`BAR_FILL`) are left out, their lit edges and the green lattice stay. Black frame, brown-red consoles, ribbed red strips, lamp banks, key rows and
   the red sign behind the seat, after the show's cabin; the uniform three screens on the dash. Plates, bezels and keys are modeled, and each
   corner of the mesh carries its share of light (`parts/cabin_light.py`: how much of its sky is open within 9 cm, times the lamp over the
   pilot, the windows and the strips), written as vertex colors that `cockpit_shade.gdshader` lays over paint and glow; `MeshMaterials`
@@ -77,7 +78,7 @@ carries 24 ([narn_gquan.md](../../assets-capital/ships/narn_gquan.md)). It fits 
   Starfuries 4 ahead, 1 behind, 1 level, 5.5 to 4.2, 65 %; against Sentris 6 against 6, 5 ahead, 1 level (one fight decided for
   the Frazis, none for the Sentris), 5.7 to 2.7, 67 %, and 4 against 4, 3 ahead, 4.0 to 1.3, 75 %. Damage barely moves the
   Sentri matchup: the Frazis land about twice the Sentris' hits, so the gap is in aim and fire time, not damage, and 10 is not
-  enough for balance there (a hull, rate or pilot change is the next lever, the maintainer's call).
+  enough for balance there. The hull was the next lever: 420 in place of 360, for a fair share of fights against Sentris.
 - **The tier's term** (`tier_hit_scale` 3.3, kept at damage 10: full fidelity 3 of 6 Frazi wins, 606 hits against 639; tier at 3.3 also 3 of 6, 363 against 360; 2.8 gives 1 of 6, 3.8 gives 1, 4.3 gives 5. Originally, fitted as M7-T16 refit the raider's, §17.14): six Frazis against six allied
   Starfuries 1.8 km apart, both on their own pilots, 60 s at 20 km from the player (`TierWorld`), the tier against full
   fidelity on fit seeds 101 to 106 (the fairness and fight tests use 1 to 3), the Starfury at its 2.3. Full fidelity: the

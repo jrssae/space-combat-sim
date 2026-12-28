@@ -8,11 +8,15 @@
 use godot::builtin::{Basis, Vector3};
 
 use crate::capital_gun_arcs as arcs;
+use crate::capital_targets::{self, KIND_CAPITAL};
 use crate::crossing_kernels::{self as cross_k, Aimed, Crossing, Flown, PilotsCrossing};
 use crate::friend_lane::{FriendLane, Sides, WARY_TICKS, Wait, enters_body};
+use crate::gun_house::{House, Perch};
 use crate::intercept_kernels::Battery;
+use crate::keep_clear::{self, Block};
 use crate::on_trigger::{FireOrder, OnTrigger};
-use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Piece, Rows};
+use crate::relations::Relations;
+use crate::rows::{FLAG_DISABLED, FLAG_HULK, Piece, Rows};
 use crate::station_target::{is_station, place, sent_at, span_m};
 use crate::stealth;
 use crate::surface::{enters_from_outside, into_body};
@@ -26,6 +30,7 @@ use locked_ahead::{fire_crossing, hidden, segment_distance};
 /// A weapon's role (`loadouts.json`): anti-fighter, dual, anti-capital, and point defence (an interceptor battery, M10-T13: it
 /// never fires at a ship; `capital_intercepts` steps it).
 pub const ROLE_AF: u8 = 0;
+#[cfg(test)] // a rank treats every other role as this one
 pub const ROLE_DUAL: u8 = 1;
 pub const ROLE_AC: u8 = 2;
 pub const ROLE_PD: u8 = 3;
@@ -34,9 +39,6 @@ pub const WARHEAD_NONE: u8 = 0;
 pub const WARHEAD_MISSILE: u8 = 1;
 pub const WARHEAD_TORPEDO: u8 = 2;
 
-/// The core's entity kinds a gun takes: ships and capitals.
-const KIND_SHIP: u8 = 0;
-const KIND_CAPITAL: u8 = 1;
 /// Hulls up to this radius are fighters to a gun's pick; anything larger (and every capital) is a capital (as the grid's).
 pub const FIGHTER_RADIUS_MAX_M: f64 = 50.0;
 /// A mount looks for a target this many ticks apart, staggered by its index (as the beams do); one holding a target looks
@@ -63,6 +65,8 @@ pub const CELL_CLEAR_M: f64 = 6.0;
 pub type GunBodies = [i64; 2];
 /// A gun that is part of its hull.
 pub const NO_BODY: GunBodies = [0; 2];
+/// In place of a housing: the gun stands round its ship's hull, so nothing of that ship is ever in its way.
+pub const ROUND_HULL: i64 = -1;
 
 /// One mount: its ship, where it sits in the ship's frame, the cone it covers, its weapon, and its state.
 #[derive(Clone, Debug, PartialEq)]
@@ -92,12 +96,17 @@ pub struct Mount {
     /// Locked ahead, its shots crossing on the ship's middle line at the target's range (`crossing_kernels`); none: they
     /// follow the barrel.
     pub crossing: Option<Crossing>,
+    /// Its barrels stand far apart round its hull: each bolt flies to where the target will be, crossing the others there but
+    /// no nearer than this, m; none: they all fly along the barrels.
+    pub meet_m: Option<f64>,
     /// Its barrels fire one after the other, each once a cycle; off: all of them together.
     pub in_turn: bool,
     /// How unevenly it fires with the rest of its battery (`rain`); a plain gun by default.
     pub rain: Rain,
     /// A launcher that takes turns with its ship's others (`one_by_one`): how long after one of theirs its round may leave, s; 0: at any time.
     pub apart_s: f64,
+    /// A launcher's tubes, each reloading by itself; none: it reloads as one.
+    pub tubes: Option<one_by_one::Tubes>,
     /// On its pilot's trigger (`on_trigger`); none: it picks and fires by itself.
     pub trigger: Option<OnTrigger>,
     pub barrel_m: f64,
@@ -129,6 +138,9 @@ pub struct Mount {
     pub body: GunBodies,
     /// The shots it held for a friend in its line (`friend_lane`).
     pub wait: Wait,
+    /// A housing without a weapon of its own that turns with several on it, and a launcher's place on one (`gun_house`).
+    pub house: Option<House>,
+    pub perch: Option<Perch>,
 }
 
 impl Mount {
@@ -162,9 +174,11 @@ impl Mount {
             spread: false,
             capitals_only: false,
             crossing: None,
+            meet_m: None,
             in_turn: false,
             rain: Rain::default(),
             apart_s: 0.0,
+            tubes: None,
             trigger: None,
             barrel_m: barrel_m.max(0.0),
             spec,
@@ -188,6 +202,8 @@ impl Mount {
             fold: None,
             body: NO_BODY,
             wait: Wait::default(),
+            house: None,
+            perch: None,
         }
     }
 
@@ -251,6 +267,15 @@ pub struct Owner {
     pub fire: FireOrder,
     /// Where the guns on its pilot's trigger have their shots meet (`crossing_kernels::pilots`).
     pub pilots: PilotsCrossing,
+    /// What its launchers' tubes load from, one a weapon, and whether one ran dry since its shell last asked.
+    pub magazines: Vec<one_by_one::Magazine>,
+    pub ran_dry: bool,
+    /// A station's people hold their fire until they are attacked (`grid_kernels::Latch`): the sides its weapons are free against now;
+    /// none for a ship, which fires at any hostile.
+    pub free: Option<Vec<u32>>,
+    /// The berths at its docks, and those of them a ship is in or docking at now, which no shot of its own may cross (`keep_clear`).
+    pub berths: Vec<Block>,
+    pub clear: Vec<Block>,
 }
 
 impl Owner {
@@ -310,8 +335,7 @@ pub struct GunWorld<'a, F: Fn(i64) -> Option<usize>> {
     pub rows: &'a Rows,
     pub hull_rows: &'a [u32],
     pub owner_rows: &'a [i32],
-    pub hostile: &'a [bool],
-    pub factions: usize,
+    pub relations: &'a Relations,
     pub row_of: F,
     pub rest: Vector3,
     pub tier_targets: bool,
@@ -320,7 +344,7 @@ pub struct GunWorld<'a, F: Fn(i64) -> Option<usize>> {
 impl<F: Fn(i64) -> Option<usize>> GunWorld<'_, F> {
     /// The same rows as the check for friends in the line reads them.
     pub fn sides(&self) -> Sides<'_> {
-        Sides { rows: self.rows, hull_rows: self.hull_rows, hostile: self.hostile, factions: self.factions, rest: self.rest }
+        Sides { rows: self.rows, hull_rows: self.hull_rows, relations: self.relations, rest: self.rest }
     }
 }
 
@@ -331,6 +355,8 @@ pub struct Scratch {
     points: Vec<(f32, usize, Vector3)>,
     /// The targets the other spreading guns of the picking mount's ship hold (`note_taken`).
     taken: Vec<i64>,
+    /// The fighters the picking launcher leaves alone (`saving`).
+    saved: saving::Saved,
     /// The check for friends in the line, off until its shell turns it on for the tick (`FriendLane::begin`).
     pub lane: FriendLane,
 }
@@ -380,8 +406,12 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
     piloted::aim(mounts, owners, owner_of, world, dt);
     for i in 0..mounts.len() {
         note_taken(mounts, owner_of, i, scratch);
+        note_saved(mounts, owners, owner_of, world, i, now_s, scratch);
         arcs::refresh(mounts, i);
         let m = &mut mounts[i];
+        if m.house.is_some() {
+            continue; // laid by `gun_house::step`
+        }
         if m.spec.role == ROLE_PD {
             if m.works && m.rate > 0.0 && world.owner_rows[owner_of[i] as usize] >= 0 {
                 arcs::idle(m, dt); // a battery on an arc turns to what it wants
@@ -395,9 +425,8 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         let Some(r) = usize::try_from(world.owner_rows[o]).ok() else {
             continue; // out of the rows this tick (parked, pooled, in the tier): it holds its state
         };
-        if !m.works || m.rate <= 0.0 {
-            m.target = 0;
-            m.burst_fired = 0;
+        if !m.works || m.rate <= 0.0 || owner.is_dry(m) {
+            m.rest();
             continue;
         }
         let basis = world.rows.bases[r];
@@ -405,7 +434,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         let pivot = add(origin, xform(&basis, m.local_at));
         if let Some(t) = m.trigger {
             piloted::step(m, t, i, owner, world, r, &basis, pivot, now_s, dt, tick, shots);
-            one_by_one::note(mounts, i, shots, now_s);
+            one_by_one::note(mounts, &mut owners[o], i, shots, now_s);
             continue;
         }
         m.keep_uneven(now_s, dt);
@@ -414,7 +443,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         }
         if m.pick_wait > 0 {
             m.pick_wait -= 1;
-        } else if let Some((target, aim_local)) = choose(m, owner, world, r, &basis, pivot, scratch, tally) {
+        } else if let Some((target, aim_local)) = aim_again::pick(m, owner, world, r, &basis, pivot, scratch, tally) {
             m.target = target;
             m.aim_local = aim_local;
             tally.picks += 1;
@@ -430,8 +459,8 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         m.wait.tick();
         if m.spec.launcher {
             if !owner.holds_fire(m) {
-                launch(m, i, owner, world, r, &basis, pivot, j, now_s, shots, &mut scratch.lane);
-                one_by_one::note(mounts, i, shots, now_s);
+                launch(m, i, owner, world, r, &basis, pivot, j, now_s, dt, shots, &mut scratch.lane);
+                one_by_one::note(mounts, &mut owners[o], i, shots, now_s);
             }
         } else if let Some(c) = m.crossing {
             fire_crossing(m, &c, i, owner, world, r, j, now_s, tick, shots, &mut scratch.lane, tally);
@@ -439,20 +468,6 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             fire_gun(m, i, owner, world, r, &basis, pivot, j, now_s, dt, tick, shots, &mut scratch.lane, tally);
         }
     }
-}
-
-/// A burst its gun cannot carry on ends there and recharges from its start (Q76): its target lost, or its next shot held a
-/// whole spacing past due (the target out of its arc or its line).
-pub fn end_stalled_burst(m: &mut Mount, now_s: f64) {
-    if m.burst_fired == 0 {
-        return;
-    }
-    if m.target != 0 && now_s <= m.ready_at + m.spec.burst_spacing_s + 1e-6 {
-        return;
-    }
-    m.burst_fired = 0;
-    let next = m.burst_started_s + m.spec.cycle_s;
-    m.ready_at = m.ready_at.max(now_s + (next - now_s).max(0.0) / m.rate.max(1e-6));
 }
 
 // A gun's tick at its target (row `j`): the lead and the slew, then its gate, its own hull, and the shot of every barrel.
@@ -527,9 +542,17 @@ fn fire_gun<F: Fn(i64) -> Option<usize>>(
     // Barrel `barrel`'s bolt: thrown off its line by the spread of tick `thrown`, or straight down it.
     let bolt = |m: &Mount, barrel: u32, thrown: Option<i64>| {
         let direction = thrown.map_or(a.axis, |t| tk::spread(a.axis, m.spec.spread_rad, m.lane_of(barrel), t));
-        let (start, velocity) = tk::shot(pivot, a.axis, direction, m.barrel_m, ship_velocity, m.spec.speed_mps);
         // A gun that turns: from its muzzle as its model, turned and tilted, holds it.
-        (if m.arc.is_some() { m.battery.muzzle_at(&frame, m.azimuth, m.elevation, barrel) } else { start }, velocity)
+        let muzzle = m.arc.is_some().then(|| m.battery.muzzle_at(&frame, m.azimuth, m.elevation, barrel));
+        let direction = match (m.meet_m, muzzle) {
+            (Some(nearest), Some(at)) => {
+                let meeting = f64::from(length(sub(a.lead_point, pivot))).max(nearest);
+                normalized(sub(add(pivot, scale(direction, meeting as f32)), at))
+            }
+            _ => direction,
+        };
+        let (start, velocity) = tk::shot(pivot, a.axis, direction, m.barrel_m, ship_velocity, m.spec.speed_mps);
+        (muzzle.unwrap_or(start), velocity)
     };
     let barrels = m.volley();
     // Neither the line it points along nor any bolt as it would be thrown may meet a friend.
@@ -603,35 +626,6 @@ fn line_meets<F: Fn(i64) -> Option<usize>>(
     }
 }
 
-/// Ship `body` leaves: its mounts and its owner go, the rest keep their order. Its missiles in flight fly on, guided as before,
-/// naming no mount (`NO_MOUNT`); every other missile keeps naming its own mount.
-pub fn remove_owner(
-    mounts: &mut Vec<Mount>,
-    owners: &mut Vec<Owner>,
-    owner_of: &mut Vec<u32>,
-    missiles: &mut [Missile],
-    body: i64,
-) {
-    let Some(o) = owners.iter().position(|w| w.body == body) else {
-        return;
-    };
-    for missile in missiles.iter_mut() {
-        let k = missile.mount as usize;
-        if k >= mounts.len() {
-            continue;
-        }
-        missile.mount = if mounts[k].owner == body {
-            NO_MOUNT
-        } else {
-            (k - mounts[..k].iter().filter(|m| m.owner == body).count()) as u32
-        };
-    }
-    mounts.retain(|m| m.owner != body);
-    owners.remove(o);
-    owner_of.clear();
-    owner_of.extend(mounts.iter().map(|m| owners.iter().position(|w| w.body == m.owner).unwrap_or(0) as u32));
-}
-
 /// Whether row `j` is a capital to a gun: a capital or any hull bigger than a fighter.
 pub fn is_capital(rows: &Rows, j: usize) -> bool {
     rows.kinds.get(j).copied() == Some(KIND_CAPITAL) || rows.radii[j] > FIGHTER_RADIUS_MAX_M
@@ -655,17 +649,6 @@ pub(crate) fn aim_allowance(rows: &Rows, j: usize) -> f64 {
     }
 }
 
-/// Whether row `j` is a hull in play: active (not a tier row) and not a mine.
-pub fn live_hull(rows: &Rows, j: usize) -> bool {
-    let flags = rows.flags[j];
-    flags & FLAG_HULL_ACTIVE != 0 && flags & FLAG_TIER == 0 && !rows.is_mine[j]
-}
-
-/// Whether row `j` is a hull a gun may take: one in play, or with `tier` also a far (tier) row (M10-T85).
-pub fn target_hull(rows: &Rows, j: usize, tier: bool) -> bool {
-    live_hull(rows, j) || (tier && rows.flags[j] & FLAG_TIER != 0 && !rows.is_mine[j])
-}
-
 // Where a mount's line of fire starts for the own-hull test: a turret's just over its base (a hinged gun's over its hinge), a fixed
 // gun's at its muzzle (its bolt starts there, so the pod around its barrel never hides the target). `up` is the mount's axis in World.
 pub(crate) fn line_from(m: &Mount, pivot: Vector3, up: Vector3) -> Vector3 {
@@ -673,10 +656,17 @@ pub(crate) fn line_from(m: &Mount, pivot: Vector3, up: Vector3) -> Vector3 {
     add(pivot, scale(up, lift as f32))
 }
 
+// Whether a shot of ship `owner` from `from` toward `to` goes into the space it keeps clear.
+fn into_clear_space<F: Fn(i64) -> Option<usize>>(world: &GunWorld<'_, F>, owner: &Owner, from: Vector3, to: Vector3) -> bool {
+    let rows = world.rows;
+    !owner.clear.is_empty() && (world.row_of)(owner.body).is_some_and(|r| keep_clear::crossed(&owner.clear, &rows.bases[r], rows.positions[r], from, to))
+}
+
 /// Whether the line from `from` to `to` enters one of the ship's own hulls (its hull, rotating sections and other turning guns)
-/// from outside. `gun` is the firing mount's own bodies (`Mount::body`): they turn with the line, so they are never in the way.
+/// from outside, or goes on into the space it keeps clear. `gun` is the firing mount's own bodies (`Mount::body`): they turn with the
+/// line, so they are never in the way (`ROUND_HULL`: nor is anything else of the ship).
 pub fn own_hull_blocks<F: Fn(i64) -> Option<usize>>(world: &GunWorld<'_, F>, owner: &Owner, gun: GunBodies, from: Vector3, to: Vector3) -> bool {
-    owner.bodies.iter().filter(|&&b| !gun.contains(&b)).any(|&b| enters_body(world.rows, b, (world.row_of)(b), from, to))
+    !gun.contains(&ROUND_HULL) && owner.bodies.iter().filter(|&&b| !gun.contains(&b)).any(|&b| enters_body(world.rows, b, (world.row_of)(b), from, to)) || into_clear_space(world, owner, from, to)
 }
 
 // Whether mount `m` of the ship at row `r` can hold body `target`: a live hostile ship or capital its ship perceives as
@@ -695,28 +685,10 @@ pub(crate) fn bears<F: Fn(i64) -> Option<usize>>(
     (world.row_of)(target).is_some_and(|j| takes(m, owner, world, r, basis, pivot, j, reach))
 }
 
-// Whether row `j` is a live ship or capital that the ship at row `r` perceives as hostile, or a hostile station its orders send it at.
+// Whether row `j` is a live ship or capital that the ship at row `r` perceives as hostile; a station, or one it `spares`, only by its orders.
 fn enemy<F: Fn(i64) -> Option<usize>>(owner: &Owner, world: &GunWorld<'_, F>, r: usize, j: usize) -> bool {
-    let rows = world.rows;
-    if j >= rows.positions.len() || !target_hull(rows, j, world.tier_targets) || rows.flags[j] & FLAG_SHELTERED != 0 || rows.is_static[j] {
-        return false;
-    }
-    let kind = rows.kinds[j];
-    if (kind != KIND_SHIP && kind != KIND_CAPITAL && !owner.attacks_station(rows, j)) || owner.bodies.contains(&rows.body_ids[j]) {
-        return false;
-    }
-    // Only a ship with a target marker is a target (its row's id is the marker's): a capital's rotating section is not.
-    if rows.ids[j] == rows.body_ids[j] {
-        return false;
-    }
-    hostile(world, r, j)
-}
-
-// Whether the ship at row `r` takes row `j` for a hostile one.
-fn hostile<F: Fn(i64) -> Option<usize>>(world: &GunWorld<'_, F>, r: usize, j: usize) -> bool {
-    let observer = world.rows.faction_ix[r];
-    let (a, s, n) = (observer as usize, world.rows.seen_ix(j, observer) as usize, world.factions);
-    a < n && s < n && world.hostile[a * n + s]
+    capital_targets::enemy(world.rows, world.relations, r, &owner.bodies, (owner.order, owner.order_aim), j, world.tier_targets)
+        && capital_targets::free_against(world.rows, owner.free.as_deref(), j)
 }
 
 // Whether row `j` is a target for mount `m` (see `bears`). A torpedo (an anti-capital launcher) takes capitals only.
@@ -737,17 +709,17 @@ fn takes<F: Fn(i64) -> Option<usize>>(
     }
     let rel = sub(place(rows, j, owner.order_aim), pivot);
     let d = f64::from(length(rel));
-    if d - span_m(rows, j) > m.spec.reach_m() * reach {
+    if d - span_m(rows, j) > m.spec.reach_m() * reach || m.spec.launcher && into_clear_space(world, owner, pivot, add(pivot, rel)) {
         return false;
     }
     if let Some(arc) = &m.arc {
         let frame = tk::frame(basis, Vector3::ZERO, Vector3::ZERO, m.axis, m.zero);
-        let slack = aim_allowance(rows, j) / d.max(1e-6) + if m.fixed { arcs::HELM_RAD } else { 0.0 };
+        let slack = aim_allowance(rows, j) / d.max(1e-6) + arc.launch + if m.fixed { arcs::HELM_RAD } else { 0.0 };
         return d < 1e-6 || arc.bears(&frame, scale(rel, (1.0 / d) as f32), m.min_elevation, slack);
     }
-    if m.crossing.is_some() {
+    if let Some(c) = &m.crossing {
         // The helm aims it, so its cone stands round the ship's middle line and a pair either side holds the same targets.
-        let rel = add(rel, xform(basis, sub(m.local_at, cross_k::middle(m.local_at))));
+        let rel = add(rel, xform(basis, sub(m.local_at, c.beside(m.local_at))));
         return in_cone(m, basis, rel, f64::from(length(rel)).max(1e-6));
     }
     d < 1e-6 || in_cone(m, basis, rel, d)
@@ -775,8 +747,7 @@ fn rank(m: &Mount, rows: &Rows, j: usize, any_class: bool, taken: &[i64]) -> u8 
     let off_class = match m.spec.role {
         ROLE_AF => capital,
         ROLE_AC => !capital,
-        ROLE_DUAL => false,
-        _ => false,
+        _ => false, // a gun for both has no off class
     };
     let disabled = rows.flags[j] & (FLAG_DISABLED | FLAG_HULK) != 0;
     let shared = m.spread && taken.contains(&rows.body_ids[j]);
@@ -791,7 +762,7 @@ fn rank(m: &Mount, rows: &Rows, j: usize, any_class: bool, taken: &[i64]) -> u8 
 // (`FireOrder::on_target`) is every gun's too, an anti-fighter one's while no fighter is in its reach. None: it keeps what it holds
 // (or nothing) and looks again `PICK_EVERY` ticks later, `HIDDEN_WAIT` when its own hull hid every candidate and it holds nothing.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn choose<F: Fn(i64) -> Option<usize>>(
+fn choose<F: Fn(i64) -> Option<usize>>(
     m: &mut Mount,
     owner: &Owner,
     world: &GunWorld<'_, F>,
@@ -801,7 +772,7 @@ pub(crate) fn choose<F: Fn(i64) -> Option<usize>>(
     scratch: &mut Scratch,
     tally: &mut Tally,
 ) -> Option<(i64, Vector3)> {
-    let Scratch { ranked, points, taken, lane } = scratch;
+    let Scratch { ranked, points, taken, saved, lane } = scratch;
     let rows = world.rows;
     let from = line_from(m, pivot, normalized(xform(basis, m.axis)));
     m.pick_wait = PICK_EVERY - 1;
@@ -813,6 +784,7 @@ pub(crate) fn choose<F: Fn(i64) -> Option<usize>>(
             let j = h as usize;
             !is_capital(rows, j)
                 && rows.flags[j] & (FLAG_DISABLED | FLAG_HULK) == 0
+                && !saved.holds(rows, j)
                 && takes(m, owner, world, r, basis, pivot, j, PICK_REACH)
                 && visible_point(m, world, owner, basis, from, j, points).is_some()
         })
@@ -863,7 +835,7 @@ pub(crate) fn choose<F: Fn(i64) -> Option<usize>>(
     ranked.clear();
     for (k, &h) in world.hull_rows.iter().enumerate() {
         let j = h as usize;
-        if !takes(m, owner, world, r, basis, pivot, j, PICK_REACH) {
+        if saved.holds(rows, j) || !takes(m, owner, world, r, basis, pivot, j, PICK_REACH) {
             continue;
         }
         let class = rank_of(j);
@@ -898,10 +870,9 @@ pub(crate) fn choose<F: Fn(i64) -> Option<usize>>(
     None
 }
 
-// Where on row `j`, in its body frame, mount `m` at `from` (its ship's basis `own_basis`) can see past its own hull: the centre
-// when it shows (always, for a launcher), else for a big hull the first that shows of the `AIM_POINTS_TRIED` surface volume
-// centres lying highest over the mount's base; none when its own hull hides them, but the centre for a gun with no swing whose
-// barrel looks out past its own hull (a keel gun under the bow's tip). `points` is scratch.
+// Where on row `j`, in its body frame, mount `m` at `from` can see past its own hull (`own_basis`): the centre when it shows (always, for a
+// launcher), else for a big hull the first that shows of the `AIM_POINTS_TRIED` surface volumes lying highest over the mount's base; none when
+// it hides them all, but the centre for a gun with no swing whose barrel looks out past its own hull (a keel gun under the bow's tip).
 fn visible_point<F: Fn(i64) -> Option<usize>>(
     m: &Mount,
     world: &GunWorld<'_, F>,
@@ -972,6 +943,7 @@ fn unit_or(v: Vector3, fallback: Vector3) -> Vector3 {
     }
 }
 
+pub(crate) mod aim_again;
 mod friends;
 mod launchers;
 pub(crate) mod one_by_one;
@@ -979,11 +951,15 @@ mod locked_ahead;
 pub(crate) mod piloted;
 pub mod racks;
 mod rain;
+mod saving;
 mod spec;
+mod upkeep;
 pub(crate) use launchers::{Speeding, leaving, publish_thrust, steer_missiles};
 pub(crate) use spec::{GunSpec, SpeedUp};
 pub(crate) use locked_ahead::{crossing_open, crossing_range};
 pub(crate) use rain::Rain;
+pub(crate) use saving::note_saved;
+pub(crate) use upkeep::{end_stalled_burst, remove_owner};
 
 #[cfg(test)]
 mod tests;

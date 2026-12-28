@@ -116,13 +116,13 @@ capitals' sounds; its beams have none yet. How its weapons work:
 | Hull points | 75 000; its beams do 1.56 times their listed damage (`damage_scale`), all but the big gun |
 | Main beams (`isa_fusion_beam`, role `ac`) | 8: 4 ahead, crossing at the target's range, and 4 astern that swing 10 degrees. Each 250 a second for 5 s (1 950 a shot with the scale) every 24 s to 12 km, green; each four fire in turn, one every 6 s. A White Star's one beam does 823 a shot and 137 a second, a Sharlin's 232 and 29, one of these 1 950 and 81 |
 | Turrets | 15, folded until a fight: a beam (`isa_turret_beam`, role `af`: 8 every 1.4 s to 3 km, yellow) and two interceptor barrels (`isa_interceptor`), which have the aim first |
-| Big gun (`isa_main_gun`) | 100 000 to the whole hull it strikes, to 12 km, after a charge of 4 s; then 60 s without power. Its pilot holds the trigger 0.6 s to set it off, and cannot call it back. Only the 2 000 m battlecrab (140 000) and the Vorlon heavy cruiser (120 000) outlive it |
+| Big gun (`isa_main_gun`) | 100 000 to the whole hull it strikes, to 12 km, after a charge of 4 s; then 60 s without power. Its pilot holds the trigger 0.6 s to set it off, and cannot call it back. Only the Vorlon heavy cruiser (120 000) outlives it |
 | Missiles, mines | none |
 | Craft | 12 Starfuries in two wings of six and 2 Kestrels; any craft that fits whose side is not hostile may put down (`data/capitals/ship_docks.json`) |
 | Jump | its own point, 3 500 m ahead of the bow; it stands taller than a jumpgate's mouth |
 | Mass | 2.84e9 kg and its inertia: the build's estimate. It turns about its real middle, 209 m under the middle of its box (`CapitalSpec.mass_off_axis`), which its engines push through |
 | Drive | gravitic (`gravitic_fraction` 0.5): 8 m/s2 ahead, 4 back, 1.7 sideways and up (`data/capitals/handling.json`) |
-| Turn build-up: pitch, yaw, roll; top rate; a half turn | 39.7, 25.2, 49.4 deg/s2; 30.6 deg/s; about 7 s |
+| Turn build-up: pitch, yaw, roll; top rate; a half turn | 5.7, 3.6, 7.1 deg/s2; 14 deg/s; 18.1 s |
 
 - **Its AI** keeps the bow on its target (`fights_bow_on`), for the four beams there.
 - **Flown:** the trigger has two modes, the four beams ahead and the big gun; the rear beams and the turrets fire by themselves.

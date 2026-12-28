@@ -40,11 +40,11 @@ const STARFURY_TACTICS_PATH: String = "res://assets/ai/starfury_tactics.tres"
 ## and `balanced`.
 @export var skill: float = AiTemperament.REGULAR
 @export var aggression: float = AiTemperament.BALANCED
-## m/s: the pilot's travelling speed (retreat flies at this plus `BehaviourRetreat.EXTRA_MPS`).
+## m/s: the pilot's travelling speed (retreat flies 50 m/s faster).
 @export var cruise_mps: float = 100.0
 ## Degrees: the amplitude of the seeded, slowly wandering offset on the attack's lead (0 = a perfect shot).
 @export var aim_error_deg: float = 0.0
-## The attack's gun-run numbers (`AttackBrain`).
+## The attack's gun-run numbers.
 @export var tactics: RaiderTactics = null
 ## False: the trigger is never pulled, whatever the behaviour (the instructor).
 @export var fires: bool = true

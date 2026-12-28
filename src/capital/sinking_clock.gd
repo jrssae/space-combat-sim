@@ -16,20 +16,15 @@ func _init(window_s: float = WINDOW_S) -> void:
 	_window_s = window_s
 
 
-## What `carrier` has left of all it cannot lose, as shares: its hull down to a hulk's, and a capital's bridge, reactors,
-## magazines and fuel.
+## What `carrier` has left of all it cannot lose, as shares: a capital's `ShipLife.ways_of_ship`, else its hull.
 static func margins(carrier: CapitalBody) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	var ship := carrier as CapitalShip
 	if ship == null or ship.damage == null:
 		out.append(carrier.damageable.hull.fraction())
 		return out
-	out.append(ship.damage.hull_fraction() - CapitalData.section_rule("hulk_below"))
-	for section: CapitalSection in ship.damage.sections.values():
-		if section.kind == CapitalSection.REACTOR:
-			out.append(section.fraction() - CapitalData.section_rule("reactor_shutdown_at"))
-		elif section.kind == CapitalSection.BRIDGE or section.explosive():
-			out.append(section.fraction())
+	for way: ShipLife.Way in ShipLife.ways_of_ship(ship.damage):
+		out.append(way.points() - way.over_at)
 	return out
 
 

@@ -215,7 +215,7 @@ func far_visuals() -> Array[Node3D]:
 
 func _ready() -> void:
 	add_to_group(TargetCategories.LAUNCH_BASES)  # the fighters it launches name it home; the target menu pins it in ALLIES
-	surfaces.register(get_tree(), get_instance_id(), drum_body, spin.rate_rad_s if spinning else 0.0)
+	surfaces.register(get_tree(), get_instance_id(), drum_body, spin.rate_rad_s if spinning else 0.0, damage.bridge_box() if damage != null else null)
 	var destruction: DestructionDirector = DestructionDirector.current()
 	if destruction != null:
 		destruction.watch_station(self)  # its death blast, and a mission that needs it fails (M10-T65)
@@ -309,6 +309,25 @@ func set_spinning(on: bool) -> void:
 	spinning = on
 	if drum_body != null:
 		surfaces.set_drum_rate(drum_body.get_instance_id(), spin.rate_rad_s if on else 0.0)
+
+
+## How fast the turn of a station's drum carries its skin at `at` (World), zero for any other `body`.
+static func drum_turn_at(body: Node3D, at: Vector3) -> Vector3:
+	var marker := body.get_meta(Targetable.SPEAKS_FOR) as Node if body != null and body.has_meta(Targetable.SPEAKS_FOR) else null
+	var station := marker.get_parent() as Station if marker != null else null
+	if station == null or station.drum_body != body or not station.spinning:
+		return Vector3.ZERO
+	return (body.global_basis.z * station.spin.rate_rad_s).cross(at - body.global_position)
+
+
+## Where the pieces of `surfaces.radar_hull` are now, World frame.
+func radar_places() -> Array[Transform3D]:
+	return [global_transform, drum_body.global_transform]
+
+
+## The point of its hull nearest to `from` (both World): where the player's instruments count the distance to it from.
+func nearest_hull(from: Vector3) -> Vector3:
+	return surfaces.radar_hull.nearest(radar_places(), from) if surfaces != null and surfaces.radar_hull != null else global_position
 
 
 ## A point given in `body`'s frame (`drum` or `frame`, as the hardpoints name them), in the World now.
@@ -446,6 +465,7 @@ func _build_nav_points() -> void:
 			BROADCAST_RANGE_M)
 	docking_bay.position = (dock.get("main_docking_bay_mouth", Vector3.ZERO) as Vector3) + drum_origin
 	docking_bay.class_text = "Docking bay"
+	docking_bay.wire = DockWires.key(asset_id, "main_docking_bay")
 	docking_bay.home_id = home_id
 	add_child(docking_bay)
 	# The cargo bay's mouth: its entry brought forward to the front of its clear room (the entry lies deep inside, at the back).
@@ -458,13 +478,15 @@ func _build_nav_points() -> void:
 			BROADCAST_RANGE_M)
 	cargo_bay.position = entry
 	cargo_bay.class_text = "Cargo bay"
+	cargo_bay.wire = DockWires.key(asset_id, "cargo_bay")
 	add_child(cargo_bay)
 
 
 # Its damage by what is hit (M10-T65): the sections and the grid's mounts under one hull, which both pieces share.
 func _build_damage() -> void:
 	var rules: Dictionary = CapitalData.station_rules(DAMAGE_ID)
-	damage = StationDamage.make(sections, grid.health if grid != null else null, rules.get("section_kinds", {}) as Dictionary)
+	damage = StationDamage.make(sections, grid.health if grid != null else null, rules.get("section_kinds", {}) as Dictionary,
+			rules.get("section_toughness", {}) as Dictionary)
 	if grid != null:
 		damage.mount_out = grid.knock_out
 	damage.disabled.connect(_on_disabled)
@@ -483,17 +505,16 @@ func _build_damage() -> void:
 			drum_hull.hits_landed.connect(hits.landed)
 
 
-## Its death blast and where it goes off (World frame), `[BlastSpec, Vector3]`: the table's row for its class and kind
-## (`station_damage`), from its reactor section's centre (the section that blew, else the reactor, else the station's centre).
+## Its death blast and where it goes off (World frame), `[BlastSpec, Vector3]`: the section that blew, else its reactor, else its centre.
 func death_blast() -> Array:
-	var rule: Array = CapitalData.station_rules(DAMAGE_ID).get("blast", ["dreadnought", CapitalSection.REACTOR]) as Array
-	var spec: BlastSpec = BlastTable.section(StringName(str(rule[0])), str(rule[1]))
+	var spec: BlastSpec = BlastTable.station_death()
 	var index: int = sections.index_of(damage.blown) if damage != null and not damage.blown.is_empty() else -1
 	if index < 0 and damage != null:
 		index = damage.kinds.find(CapitalSection.REACTOR)
 	var centre: Vector3 = global_position
 	if index >= 0:
 		var box: AABB = sections.sections[index]["aabb"]
+		spec = spec.sized(spec.fireball_m, (box.size.x + box.size.y + box.size.z) / 6.0) if spec != null else null
 		centre = to_world(box.get_center(), String(sections.sections[index]["body"]))
 	return [spec, centre]
 
@@ -532,6 +553,7 @@ func _set_power(on: bool) -> void:
 		station_lights.set_shown(on)
 	var lamps: Array[LightEmitter] = []
 	if bay_lights != null:
+		bay_lights.powered = on
 		lamps.append_array(bay_lights.emitters)
 	if grid_lights != null:
 		lamps.append_array(grid_lights.emitters)

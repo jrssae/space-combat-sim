@@ -5,13 +5,15 @@ extends RefCounted
 ## (`capitals.json`, `carrier_launch`: its `defaults` under a hull's own entry).
 
 const DEFAULTS: Dictionary = {
+	"takes_craft": true,  # false: its bays are lit and their doors work, but nothing docks or launches there
 	"wings": [12],  # fighters launched at a time, first wing first
+	"wave": 0,  # or waves of this many, as many as its loadout's fighters fill (0: by `wings`)
 	"next_wing_threat": 1.5,  # the next wing goes once the threat is this many times what the last one met
 	"warship_weight": 6.0,  # a hostile warship counts as this many fighters
 	"next_wing_losses": 0.25,  # or once the wings out have lost this share of their fighters
 	"calm_s": 30.0,  # no hostile within reach this long: everyone comes home
 	"fighter_return_hull": 0.2,  # a fighter under this share of its hull comes home alone
-	"wait_s": 90.0,  # before a jump it waits this long for its craft, then leaves the rest
+	"wait_s": 90.0,  # before a jump it waits this long for its craft, then leaves the rest (0: it calls none and waits for none)
 	"launch_gap_s": 0.8,  # between two craft leaving one bay
 	"lanes": 3,  # craft side by side at the back of a big hall
 	"elevator_abreast": 3,  # craft side by side on a lift
@@ -22,10 +24,17 @@ const DEFAULTS: Dictionary = {
 	"clear_m": 40.0,  # a launch lets go this far past the mouth
 	"straight_m": 0.0,  # from there straight on this far, out from under what the hull reaches over its mouth
 	"run_out_m": 300.0,  # and flies on this far, out of the lane, before its pilot takes it
+	"beam_lane_m": 0.0,  # how far before its bay the ship's own beams keep out of a craft's way (0: none reaches there)
+	"beam_lane_wide_m": 18.0,  # and how far to each side of the lane
 	"wing_reach_m": 4000.0,  # a wing keeps this near the hull (0: no limit),
 	"ordered_reach_m": 10000.0,  # one sent at a target this near (0: no limit)
 	"reach_margin_m": 500.0,  # and one that was farther counts as back this much inside
+	"home_per_lane": 0,  # no more than this many craft fly home to one lane, or out of it, at a time; the rest are called later (0: no limit)
 	"door_lead_m": 1500.0,  # a door opens for a returning craft this far out
+	"door_idle_s": 3.0,  # and shuts this long after its bay was last used
+	"out_at_once": 4,  # a carrier of warships has no more than this many of them out
+	"regrow_s": 0.0,  # a lost fighter grows again after this long, one at a time (0: never)
+	"relief_s": 30.0,  # and sends another for a lost one after this long
 }
 
 
@@ -39,11 +48,24 @@ static func options(hull_type: StringName) -> Dictionary:
 			for key: Variant in layer:
 				out[key] = layer[key]
 	var wings: Array = []
+	var wave: int = int(out["wave"])
+	if wave > 0:
+		out["wings"] = range(0, carried(hull_type), wave).map(func(from: int) -> int: return mini(wave, carried(hull_type) - from))
+	out["skin_stock"] = carried(hull_type) if out.has("skin_craft") else 0
 	for n: Variant in out["wings"] if out["wings"] is Array else [out["wings"]]:
 		if int(n) > 0:
 			wings.append(int(n))
 	out["wings"] = wings
 	return out
+
+
+## How many fighters a hull's loadout has.
+static func carried(hull_type: StringName) -> int:
+	var launches: Dictionary = CapitalData.hull_entry(String(hull_type)).get("launches", {}) as Dictionary
+	var n: int = 0
+	for type: Variant in launches:
+		n += int(launches[type]) if HangarCraft.is_fighter(StringName(str(type))) else 0
+	return n
 
 
 ## How far from the hull a wing goes (x) and how near it is back (y) by hangar `options`, `ordered` at a target or not; zero
@@ -117,7 +139,7 @@ static func chance_fighters(hull_type: StringName, key: int) -> int:
 ## `default`), round again with a number after a full turn.
 static func callsign(faction: StringName, k: int) -> String:
 	var table: Dictionary = CapitalData.table("carrier_launch").get("callsigns", {}) as Dictionary
-	var names: Array = table.get(String(faction), table.get("default", ["Wing"])) as Array
+	var names: Array = table.get(String(Factions.people(faction)), table.get("default", ["Wing"])) as Array
 	if names.is_empty():
 		names = ["Wing"]
 	var base: String = str(names[k % names.size()])

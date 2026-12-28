@@ -5,10 +5,11 @@ extends RefCounted
 
 
 ## Takes a craft of `type` from `pool` for cradle `index` of `carrier_ship` (`body` is its node), placed on that cradle, or null when the pool,
-## the world or a brain cannot be had. `sent` seeds the names; `callsign_wing` picks a fighter's callsign.
-static func acquire(pool: ShipPool, world: WorldFrame, carrier_ship: CapitalShip, body: RigidBody3D, cradles: CarrierCradles,
+## the world or a brain cannot be had. `holder` holds the craft aboard (`ShipPool.hold_for`), `sent` seeds the names and `callsign_wing` picks a
+## fighter's callsign.
+static func acquire(pool: ShipPool, holder: Object, world: WorldFrame, carrier_ship: CapitalShip, body: RigidBody3D, cradles: CarrierCradles,
 		index: int, type: StringName, sent: int, callsign_wing: int) -> Combatant:
-	if pool == null or world == null or pool.free_count(type) <= 0:
+	if pool == null or world == null or pool.parked_count(type) <= 0:
 		return null
 	var at: UniversePos = world.to_universe(body.global_transform * cradles.positions[index])
 	var fighter: bool = is_fighter(type)
@@ -20,7 +21,7 @@ static func acquire(pool: ShipPool, world: WorldFrame, carrier_ship: CapitalShip
 	if not bool(made.get("ok", false)):
 		return null
 	var combatant: Combatant = pool.acquire(label, at, body.global_basis * cradles.bases[index], body.linear_velocity,
-			made["brain"] as PilotBrain, type)
+			made["brain"] as PilotBrain, type, holder)
 	if combatant != null and combatant.faction != carrier_ship.faction:
 		give_faction(combatant, carrier_ship.faction)
 	# A crew shuttle wears its ship's colours, its number kept by its cradle across trips.

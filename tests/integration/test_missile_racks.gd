@@ -1,7 +1,7 @@
 extends GutTest
 ## The Thunderbolt's missiles in the real main scene: one more choice of the player's weapon switch, each hanging under the wing until it
-## is fired at the selected target; the HUD counts them; empty racks are passed by; a repair in the dock hangs them all back; a capital's
-## interceptors shoot them down. The kernel's own rules are `capital_gun_kernels/tests/racked.rs`; brains': `test_missile_rack_threads`.
+## is fired at the selected target; the HUD counts them; empty racks are passed by; a repair in the dock hangs them all back; a
+## capital's interceptors shoot them down. The kernel's own rules are `capital_gun_kernels/tests/racked.rs`; brains': `test_missile_rack_threads`.
 
 const TYPE: StringName = &"ea_thunderbolt"
 const ROUNDS: int = 6

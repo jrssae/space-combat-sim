@@ -1,8 +1,8 @@
 extends GutTest
 ## FireLane (M3-T05, the AI half of AC3, architecture §16 D31): a friendly within its radius plus 5 m of the bolt path,
 ## short of the target, closes the lane; with friendly fire on, so does any other ship that is not hostile. The target
-## itself, hostiles, contacts behind the shooter or beyond the target, and props never do. `AttackBrain` holds the trigger
-## only with a clear lane, in both settings.
+## itself, hostiles, contacts behind the shooter or beyond the target, and props never do. `FireLane` is the reference the
+## recorded kernel cases were made with; a native pilot holds the trigger only with a clear lane, in both settings.
 
 const DT: float = 1.0 / 60.0
 const RANGE_M: float = 800.0
@@ -76,41 +76,40 @@ func test_a_zero_aim_direction_or_range_does_not_fail() -> void:
 	assert_true(FireLane.clear(Vector3.ZERO, Vector3.FORWARD, 0.0, lane, TARGET_ID), "no range, no lane")
 
 
-# --- AttackBrain ----------------------------------------------------------------------------------------------------
+# --- the native pilot -----------------------------------------------------------------------------------------------
 
 
-func _capability() -> ShipCapability:
+## Whether an attacker with its nose on a hostile at rest 800 m dead ahead, at the near closing speed, fires.
+func _fires(others: Array[Contact], friendly_fire: bool) -> bool:
+	var profile := AiProfile.new()
+	profile.tactics = load(BrainFactory.DEFAULT_TACTICS_PATH) as RaiderTactics
+	profile.slashing = false
+	profile.aim_error_deg = 0.0
+	var pilot := AiPilot.new(profile, 5, [BehaviourAttack.new()])
 	var cap := ShipCapability.new()
 	cap.a_main = 25.0
 	cap.a_retro = 7.5
 	cap.a_rcs = Vector2(8.0, 8.0)
 	cap.rate_max_rad = Vector3(1.0, 0.8, 1.5)
-	return cap
-
-
-## A raider at the origin, nose on a stationary hostile 800 m dead ahead at the near closing speed: it fires (M2).
-func _perception(contacts: Array[Contact], friendly_fire: bool) -> Perception:
-	var tactics := load(BrainFactory.DEFAULT_TACTICS_PATH) as RaiderTactics
 	var p := Perception.new()
-	p.velocity = Vector3(0.0, 0.0, -tactics.closing_near_mps)
-	p.capability = _capability()
-	p.target = TargetInfo.new(TARGET_ID, "DRONE", Factions.EARTH_ALLIANCE, Vector3(0.0, 0.0, -RANGE_M))
-	p.target_hostile = true
-	p.contacts = contacts
+	p.velocity = Vector3(0.0, 0.0, -profile.tactics.closing_near_mps)
+	p.capability = cap
+	p.contacts = others + ([_contact(Vector3(0.0, 0.0, -RANGE_M), Factions.Relation.HOSTILE, 3.0, true, TARGET_ID)] as Array[Contact])
 	p.friendly_fire = friendly_fire
-	return p
+	var fires: bool = NativeThink.new().think(pilot, p, DT).combat.fire
+	assert_eq(pilot.wanted_target_id, TARGET_ID)
+	assert_eq(pilot.describe()["firing"], fires)
+	return fires
 
 
-func test_the_attack_brain_holds_fire_while_a_friendly_is_in_its_lane_in_both_settings() -> void:
-	var tactics := load(BrainFactory.DEFAULT_TACTICS_PATH) as RaiderTactics
-	var target := _contact(Vector3(0.0, 0.0, -RANGE_M), Factions.Relation.HOSTILE, 3.0, true, TARGET_ID)
-	var clear_lane: Array[Contact] = [target]
-	var blocked_lane: Array[Contact] = [target, _contact(Vector3(2.0, 0.0, -300.0), Factions.Relation.FRIENDLY)]
+func test_a_pilot_holds_fire_while_a_friendly_is_in_its_lane_in_both_settings() -> void:
 	for ff: bool in [false, true]:
-		var brain := AttackBrain.new(tactics, 5)
-		assert_true(brain.think(_perception(clear_lane, ff), DT).combat.fire, "a clear lane: it fires (friendly fire %s)" % ff)
-		var held := AttackBrain.new(tactics, 5)
-		var cmd: PilotCommand = held.think(_perception(blocked_lane, ff), DT)
-		assert_false(cmd.combat.fire, "a friendly in the lane: no fire (friendly fire %s)" % ff)
-		assert_false(held.firing)
-		assert_almost_eq(held.lead_error_deg, 0.0, 1e-3, "even with the nose on the lead")
+		assert_true(_fires([], ff), "a clear lane: it fires (friendly fire %s)" % ff)
+		assert_false(_fires([_contact(Vector3(2.0, 0.0, -300.0), Factions.Relation.FRIENDLY)], ff),
+				"a friendly in the lane: no fire (friendly fire %s)" % ff)
+
+
+func test_a_pilot_minds_a_neutral_ship_in_its_lane_only_with_friendly_fire_on() -> void:
+	var neutral: Array[Contact] = [_contact(Vector3(2.0, 0.0, -300.0), Factions.Relation.NEUTRAL)]
+	assert_true(_fires(neutral, false))
+	assert_false(_fires(neutral, true))

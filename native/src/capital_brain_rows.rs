@@ -7,27 +7,33 @@ use std::sync::Arc;
 use godot::prelude::*;
 
 use crate::brain_maths::Capability;
+use crate::capital_brain::bystanders::line::{Line, holds_bow};
 use crate::capital_brain::fields::Field;
 use crate::capital_brain::{
     Answer, BrainMount, BrainPoint, CapitalJob, CapitalSpec, Doctrine, EVENT_ORDER, EVENT_THREAT, EVENT_WITHDRAW, EXIT_AHEAD, EXIT_FOUND, EXIT_NONE,
     EXIT_UNKNOWN, Entry, MODE_AUTO, MODE_HELD, Memory, RunTuning, STATE_NAMES, Status, Tuning,
 };
+use crate::capital_helm::post::Post;
 use crate::capital_helm::{self as ch, Helm, HelmSpec};
+use crate::frame_rows::to_game;
+use crate::relations::Relations;
 use crate::sim_core::ScsSimCore;
 
 /// Numbers per mount in `capital_add`'s `mounts`: place (3), axis (3), cone half angle (deg), dps, range (m), shape, role,
-/// works; per part in `points`: place (3), kind, works, half extents (3).
+/// works (`MOUNT_DRY`: it stands with no round left); per part in `points`: place (3), kind, works, half extents (3).
 pub const MOUNT_LEN: usize = 12;
+const MOUNT_DRY: f64 = 2.0;
 pub const POINT_LEN: usize = 8;
 /// `capital_add`'s `helm`: gravitic, retros (`RETROS_*`, 0 for none), a_main, a_retro, a_rcs x and y, rate max (3), alpha max (3); `brain`: hull
-/// points, class value, threat and value weights, cripple, carrier, fights bow-on.
+/// points, class value, threat and value weights, cripple, carrier, fights bow-on, civilian, how close it attacks any craft, m.
 pub const HELM_LEN: usize = 12;
-pub const BRAIN_LEN: usize = 7;
+pub const BRAIN_LEN: usize = 9;
 /// The helm's retros: a brake of their own, or only a weak push beside turning about (`HelmSpec::weak_retros`).
 const RETROS_FULL: f64 = 1.0;
 const RETROS_WEAK: f64 = 2.0;
-/// `capital_set_tuning`'s numbers, in `Tuning`'s field order, the fighters' runs (`RunTuning`) last.
-pub const TUNING_LEN: usize = 22;
+/// `capital_set_tuning`'s numbers, in `Tuning`'s field order, the fighters' runs (`RunTuning`) and the raiders' numbers (`prey::Tuning`, the way
+/// astern in degrees) last.
+pub const TUNING_LEN: usize = 29;
 /// Numbers per field in `set_rock_fields`: its middle off its rock (3), its x, y and z axes (9), half sizes (3), the space between rocks and
 /// their size (m).
 pub const FIELD_LEN: usize = 17;
@@ -53,8 +59,7 @@ struct Row {
 pub struct CapitalTable {
     rows: Vec<Row>,
     tuning: Tuning,
-    relations: Vec<u8>,
-    stride: usize,
+    relations: Arc<Relations>,
     fields: Vec<Field>,
     next_stamp: u32,
     answers_applied: i64,
@@ -89,6 +94,9 @@ impl CapitalTable {
             if let Some((_, v)) = r.entry.helm.detour.as_mut() {
                 *v = crate::v3::sub(*v, dv);
             }
+            if let Some(line) = r.entry.status.line.as_mut() {
+                line.told = crate::v3::sub(line.told, dv);
+            }
         }
     }
 }
@@ -99,8 +107,7 @@ impl ScsSimCore {
         let t = &self.capitals;
         job.entries.clear();
         job.entries.extend(t.rows.iter().map(|r| r.entry.clone()));
-        job.relations.clone_from(&t.relations);
-        job.stride = t.stride;
+        job.relations = Arc::clone(&t.relations);
         job.fields.clone_from(&t.fields);
         job.tuning = t.tuning;
         job.rest = self.frame_rest().velocity;
@@ -111,7 +118,8 @@ impl ScsSimCore {
     /// The far capitals' helms (M10-T16): each low-attention tier row a capital's helm steers takes this tick's command from
     /// its helm, flown by the tier like a fighter's, and its brain keeps its beat. Called before the tier's step.
     pub(crate) fn capital_tier_helms(&mut self) {
-        let ScsSimCore { tier, capitals, .. } = self;
+        let rest = self.frame_rest().velocity;
+        let ScsSimCore { tier, capitals, frame, .. } = self;
         for i in 0..tier.len() {
             if !tier.helmed[i] || tier.hulk[i] {
                 continue;
@@ -130,6 +138,7 @@ impl ScsSimCore {
                 tier.alpha[i] = Vector3::ZERO;
                 continue;
             }
+            row.entry.helm.keep_post(&row.entry.spec.helm, tier.positions[i], to_game(frame.origin()), rest);
             let c = ch::command(&row.entry.spec.helm, &mut row.entry.helm, &tier.bases[i], tier.velocities[i]);
             tier.commands[i].cmd = [
                 c.main_left,
@@ -172,7 +181,10 @@ fn apply(row: &mut Row, a: &Answer) {
     if row.entry.memory.bearings.is_empty() {
         row.entry.memory.bearings = bearings;
     }
-    row.entry.helm.steady = row.entry.status.mode == MODE_AUTO && a.helm.is_some_and(|c| c.steady);
+    // In a line its orders say.
+    if row.entry.status.line.is_none() {
+        row.entry.helm.steady = row.entry.status.mode == MODE_AUTO && a.helm.is_some_and(|c| c.steady);
+    }
     if row.entry.status.mode == MODE_AUTO
         && let Some(course) = a.helm
     {
@@ -258,21 +270,23 @@ impl ScsSimCore {
                 replan_s: n[20],
                 regroup_m: n[21],
             },
+            raiders: crate::prey::Tuning {
+                fire_from_m: n[22],
+                hold_m: n[23],
+                open_m: n[24],
+                replan_s: n[25],
+                shot_at_s: n[26],
+                astern_cos: libm::cos(n[27].to_radians()),
+                part_m: n[28],
+            },
         };
         true
     }
 
-    /// The brains' relations, row-major by the core's faction indices (1 hostile, 2 friendly, 0 neutral), `count` square.
+    /// The brains go by the core's relations as they are now.
     #[func]
-    fn capital_set_hostility(&mut self, count: i64, matrix: PackedByteArray) -> bool {
-        let n = usize::try_from(count).unwrap_or(0);
-        if matrix.len() != n * n {
-            godot_error!("ScsSimCore.capital_set_hostility: {} entries for {n} factions", matrix.len());
-            return false;
-        }
-        self.capitals.stride = n;
-        self.capitals.relations = matrix.as_slice().to_vec();
-        true
+    fn capitals_take_relations(&mut self) {
+        self.capitals.relations = Arc::clone(&self.relations);
     }
 
     /// Capital `body` joins (again: its spec is replaced, its memory and helm kept): its helm (`HELM_LEN`), its worth and
@@ -316,6 +330,8 @@ impl ScsSimCore {
             },
             carrier: b[5] != 0.0,
             bow_on: b[6] != 0.0,
+            civilian: b[7] != 0.0,
+            hunts_m: b[8],
             mounts: m
                 .as_chunks::<MOUNT_LEN>()
                 .0
@@ -330,6 +346,7 @@ impl ScsSimCore {
                     kind: c[9] as u8,
                     role: c[10] as u8,
                     works: c[11] != 0.0,
+                    dry: c[11] == MOUNT_DRY,
                 })
                 .collect(),
             points: p
@@ -404,6 +421,7 @@ impl ScsSimCore {
             let row = &mut self.capitals.rows[i];
             row.entry.status.mode = MODE_HELD;
             row.entry.status.close_in = close_in;
+            row.entry.status.line = None;
             row.entry.helm.steady = false;
             row.entry.helm.up = Vector3::ZERO;
             row.entry.helm.heading = if crate::v3::length_squared(heading) > 1e-12 {
@@ -413,6 +431,27 @@ impl ScsSimCore {
             };
             row.entry.helm.velocity = velocity;
         }
+    }
+
+    /// `body` flies its course in line `line` (any id, one for the fleet that runs in): the first ship of the line looks out for the
+    /// civilians in the way of all (`capital_line_way`). `told` is the velocity it is to fly when nobody is (World frame); its course has the
+    /// line's way in it already. `brakes`: it slows down for its enemy, and may turn about to. Told again with every `capital_set_course`.
+    #[func]
+    fn capital_set_line(&mut self, body: i64, line: i64, told: Vector3, brakes: bool) {
+        if let Some(i) = self.capitals.index_of(body) {
+            let entry = &mut self.capitals.rows[i].entry;
+            entry.status.line = Some(Line { id: line, told, brakes });
+            entry.helm.steady = holds_bow(crate::v3::sub(entry.helm.velocity, told), entry.helm.heading, brakes);
+        }
+    }
+
+    /// What every ship of line `line` adds to the velocity it is told, to keep the line clear of civilians (World axes, m/s); zero with
+    /// nobody in the way.
+    #[func]
+    fn capital_line_way(&self, line: i64) -> Vector3 {
+        let of_it = |r: &&Row| r.entry.status.line.is_some_and(|l| l.id == line);
+        let ways = self.capitals.rows.iter().filter(of_it).filter_map(|r| r.entry.memory.gives_way);
+        ways.map(|way| way.by()).next().unwrap_or(Vector3::ZERO)
     }
 
     /// The helm's velocity alone, its heading and mode kept (a ship back from the tier with its cruise).
@@ -439,11 +478,51 @@ impl ScsSimCore {
         true
     }
 
+    /// Capital `body` keeps the place at universe `x, y, z`, lying as `basis` when it faces nothing (`capital_helm::post`): from now on it
+    /// goes nowhere else.
+    #[func]
+    fn capital_set_post(&mut self, body: i64, x: f64, y: f64, z: f64, basis: Basis) {
+        if let Some(i) = self.capitals.index_of(body) {
+            let helm = &mut self.capitals.rows[i].entry.helm;
+            let post = Post::new([x, y, z], &basis);
+            (helm.post, helm.heading, helm.up) = (Some(post), post.heading, post.up);
+        }
+    }
+
+    /// Capital `body`, on a post, rolls to bring the launchers that turn about `axis` (its own frame) to bear as it comes round
+    /// (`capital_brain::on_post`).
+    #[func]
+    fn capital_post_rolls(&mut self, body: i64, axis: Vector3) {
+        if let Some(post) = self.capitals.index_of(body).and_then(|i| self.capitals.rows[i].entry.helm.post.as_mut()) {
+            post.turns_about = (axis.length() > 0.5).then(|| axis.normalized());
+        }
+    }
+
+    /// Capital `body`, on a post, has guns that turn all round by themselves and tilt `tilt_deg` up and down: its hull only leans for the rest.
+    #[func]
+    fn capital_set_post_lean(&mut self, body: i64, tilt_deg: f64) {
+        if let Some(post) = self.capitals.index_of(body).and_then(|i| self.capitals.rows[i].entry.helm.post.as_mut()) {
+            post.guns_tilt = Some(tilt_deg.clamp(0.0, 90.0).to_radians());
+        }
+    }
+
+    /// How far capital `body` is from its place, m; -1 for a hull that keeps none.
+    #[func]
+    fn capital_off_post_m(&self, body: i64) -> f64 {
+        let post = self.capitals.index_of(body).and_then(|i| self.capitals.rows[i].entry.helm.post);
+        let at = match self.tier.index_of(body) {
+            Some(i) => Some(self.tier.positions[i]),
+            None => usize::try_from(self.row_of_id(body)).ok().and_then(|r| self.rows.positions.get(r).copied()),
+        };
+        post.zip(at).map_or(-1.0, |(p, at)| f64::from(crate::v3::length(p.way(at, to_game(self.frame.origin())))))
+    }
+
     /// `body`'s brain steers again.
     #[func]
     fn capital_release(&mut self, body: i64) {
         if let Some(i) = self.capitals.index_of(body) {
-            self.capitals.rows[i].entry.status.mode = MODE_AUTO;
+            let status = &mut self.capitals.rows[i].entry.status;
+            (status.mode, status.line) = (MODE_AUTO, None);
         }
     }
 
@@ -467,6 +546,18 @@ impl ScsSimCore {
             let entry = &mut self.capitals.rows[i].entry;
             entry.memory.leaving = false;
             entry.status.break_off = false;
+            entry.stamp = stamp;
+        }
+    }
+
+    /// Capital `body` forgets the course from before its fight: it was told to rest where it is, and does so again after its next one. An
+    /// answer thought before is dropped.
+    #[func]
+    fn capital_forget_course(&mut self, body: i64) {
+        let stamp = self.capitals.new_stamp();
+        if let Some(i) = self.capitals.index_of(body) {
+            let entry = &mut self.capitals.rows[i].entry;
+            entry.memory.cruise = None;
             entry.stamp = stamp;
         }
     }
@@ -525,7 +616,7 @@ impl ScsSimCore {
         }
     }
 
-    /// Which of `body`'s mounts and points still work, one byte each in `capital_add`'s order.
+    /// Which of `body`'s mounts and points still work, one byte each in `capital_add`'s order (a mount: 2 for one with no round left).
     #[func]
     fn capital_set_works(&mut self, body: i64, mounts: PackedByteArray, points: PackedByteArray) {
         let Some(i) = self.capitals.index_of(body) else {
@@ -534,6 +625,7 @@ impl ScsSimCore {
         let spec = Arc::make_mut(&mut self.capitals.rows[i].entry.spec);
         for (m, &w) in spec.mounts.iter_mut().zip(mounts.as_slice()) {
             m.works = w != 0;
+            m.dry = f64::from(w) == MOUNT_DRY;
         }
         for (p, &w) in spec.points.iter_mut().zip(points.as_slice()) {
             p.works = w != 0;
@@ -561,10 +653,10 @@ impl ScsSimCore {
         }
     }
 
-    /// Whether a station or a capital's wreck comes within `wide` of the straight way from `from` to `to`, m (World).
+    /// Whether a station, a capital's wreck or a jumpgate's arm comes within `wide` of the straight way from `from` to `to`, m (World).
     #[func]
     fn capital_way_taken(&self, from: Vector3, to: Vector3, wide: f64) -> bool {
-        crate::capital_brain::stations::on_way(&self.rows, &|b| self.row_for_kernel(b), from, to, wide)
+        crate::capital_brain::stations::on_way(&self.rows, &|b| self.row_for_kernel(b), &self.gates.rows(), from, to, wide)
     }
 
     /// This tick's helm commands for `bodies`, `states` holding each ship's basis columns and velocity (4 vectors, World):
@@ -583,6 +675,7 @@ impl ScsSimCore {
         vectors.resize(n * CMD_VECTORS);
         flags.resize(n * CMD_FLAGS);
         velocities.resize(n);
+        let (rest, origin) = (self.frame_rest().velocity, to_game(self.frame.origin()));
         {
             let (sc, ve, fl, vel) =
                 (scalars.as_mut_slice(), vectors.as_mut_slice(), flags.as_mut_slice(), velocities.as_mut_slice());
@@ -595,6 +688,13 @@ impl ScsSimCore {
                 let row = &mut self.capitals.rows[i];
                 row.entry.age += 1;
                 row.entry.helm.expire(row.entry.age);
+                if row.entry.helm.post.is_some()
+                    && let Some(&at) = usize::try_from(self.row_of_id(b[k])).ok().and_then(|r| self.rows.positions.get(r))
+                {
+                    let row = &mut self.capitals.rows[i];
+                    row.entry.helm.keep_post(&row.entry.spec.helm, at, origin, rest);
+                }
+                let row = &mut self.capitals.rows[i];
                 vel[k] = row.entry.helm.velocity;
                 if row.drift {
                     fl[k * CMD_FLAGS + 2] = 0; // the assist would hold it still

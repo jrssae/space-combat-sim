@@ -266,6 +266,7 @@ fn rocks_near(rows: &Rows, grid: &Grid, query: &mut Query, r: usize, range: f64,
         bolt_velocities: &[],
         bolt_faction: &[],
         bolt_shooters: &[],
+        spared: None,
     };
     let mut work = Work { grid, query };
     contact::statics_into(&view, &mut work, &[], rows.body_ids[r], rows.positions[r], most, range, out);

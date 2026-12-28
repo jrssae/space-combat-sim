@@ -10,7 +10,7 @@ const ROOM_M: Dictionary = {
 	"raider_fighter": 3.8, "ea_shuttle": 8.0, "ea_atmo_shuttle": 2.6, "minbari_flyer": 7.9, "centauri_shuttle": 2.9,
 	"ea_construction_tender": 11.5,
 }
-const TOO_BIG: Array[String] = ["skylark_transport", "narn_transport", "centauri_brezebel", "saturn_3_freighter"]
+const TOO_BIG: Array[String] = ["skylark_transport", "narn_transport", "centauri_brezebel", "saturn_3_freighter", "ea_survey_shuttle"]
 
 
 func _fit() -> BayMouthFit:

@@ -3,16 +3,17 @@
 
 use godot::prelude::*;
 
-use crate::stealth::{self, Relations};
+use crate::stealth;
 
 use super::ScsSimCore;
 
 #[godot_api(secondary)]
 impl ScsSimCore {
-    /// Gives a ship its stealth (0 none, 1 a big ship's, whose lock a side shares, 2 a small one's), from the next sync on.
+    /// Gives a ship its stealth (0 none, 1 a big ship's, whose lock a side shares, 2 a small one's, 3 none, but
+    /// silent to its enemies), from the next sync on.
     #[func]
     pub fn set_stealth(&mut self, body_id: i64, level: i64) {
-        if (1..=2).contains(&level) {
+        if (1..=3).contains(&level) {
             self.stealthy.insert(body_id, level as u8);
         } else {
             self.stealthy.remove(&body_id);
@@ -40,8 +41,7 @@ impl ScsSimCore {
     #[func]
     fn step_locks(&mut self, hold_ticks: i64) -> i64 {
         let tick = self.clock_tick();
-        let relations = Relations { table: &self.turrets.relations, stride: self.turrets.stride };
-        self.shared_locks.step(&mut self.rows, relations, tick, hold_ticks);
+        self.shared_locks.step(&mut self.rows, &self.turrets.relations, tick, hold_ticks);
         self.rows.stealth.locks.len() as i64
     }
 
@@ -51,7 +51,7 @@ impl ScsSimCore {
     #[func]
     fn lock_state(&self, own_body: i64, target_id: i64) -> PackedInt64Array {
         let state = match (self.stealth_row(own_body), self.target_row(target_id)) {
-            (Some(r), Some(j)) => stealth::state(&self.rows, self.relations(), r, j),
+            (Some(r), Some(j)) => stealth::state(&self.rows, &self.turrets.relations, r, j),
             _ => stealth::LockState { locked: true, ..Default::default() },
         };
         PackedInt64Array::from([i64::from(state.needed), i64::from(state.locked), state.giver, i64::from(state.i_give)])
@@ -60,7 +60,7 @@ impl ScsSimCore {
     /// Whether ship `body_id`'s stealth still hides it: 0 it has none, 1 hidden, 2 an enemy has the lock on it.
     #[func]
     fn spotted(&self, body_id: i64) -> i64 {
-        self.stealth_row(body_id).map_or(0, |j| stealth::spotted(&self.rows, self.relations(), j))
+        self.stealth_row(body_id).map_or(0, |j| stealth::spotted(&self.rows, &self.turrets.relations, j))
     }
 
     /// Whether the broadcast of the target with marker `target_id` reaches ship `own_body` where it is: never a hostile stealthy
@@ -88,7 +88,7 @@ impl ScsSimCore {
     /// Stealthy ships known, in play or parked.
     #[func]
     fn stealthy_count(&self) -> i64 {
-        self.stealthy.len() as i64
+        self.stealthy.values().filter(|&&level| level != stealth::QUIET).count() as i64
     }
 
     /// Row `row`'s stealth level as the rows carry it now (0 for none or no such row).
@@ -125,16 +125,12 @@ impl ScsSimCore {
 
     // How far row `j`'s broadcast reaches the ship of row `r`.
     pub(super) fn reach_to(&self, r: Option<usize>, j: usize) -> f64 {
-        stealth::reach_to(&self.rows, self.relations(), r, j)
+        stealth::reach_to(&self.rows, &self.turrets.relations, r, j)
     }
 
     // Whether row `j` is a stealthy ship hostile to row `r` that it has no lock on, so nothing of it aims there.
     pub(crate) fn hides(&self, r: usize, j: usize) -> bool {
-        stealth::hides(&self.rows, self.relations(), r, j)
-    }
-
-    fn relations(&self) -> Relations<'_> {
-        Relations { table: &self.turrets.relations, stride: self.turrets.stride }
+        stealth::hides(&self.rows, &self.turrets.relations, r, j)
     }
 
     fn stealth_row(&self, body_id: i64) -> Option<usize> {

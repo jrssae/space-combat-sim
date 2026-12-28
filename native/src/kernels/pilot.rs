@@ -7,7 +7,9 @@ use std::f64::consts::PI;
 
 use godot::builtin::Vector3;
 
+use crate::relations::{FRIENDLY, HOSTILE, NEUTRAL};
 use crate::rows::Rows;
+use crate::station_target::is_station;
 use crate::surface;
 use crate::v3::{
     FORWARD, RIGHT, UP, add, clampf, cross, div_s, dot, length, length_squared, limit_length, maxf,
@@ -26,11 +28,6 @@ const URGENT_SETTLE_S: f64 = 1.0;
 const MIN_TIME_S: f64 = 0.25;
 // `FireLane.CLEARANCE_M`.
 pub const CLEARANCE_M: f64 = 5.0;
-
-/// `Factions.Relation` values, as the relation rows hold them (one per faction of the core's table).
-pub const FRIENDLY: u8 = 0;
-pub const NEUTRAL: u8 = 1;
-pub const HOSTILE: u8 = 2;
 
 /// The thinking ship as avoidance sees it: its pose, size, what it can do, and its tie-break (`hash(seed)`, passed in
 /// so the kernel holds no hash of its own).
@@ -62,6 +59,8 @@ pub struct Lists {
     pub hostiles: Vec<i32>,
     pub offsets: Vec<Vector3>,
     pub ranges: Vec<f64>,
+    /// The hostile ships it leaves alone, in none of the lists above: only a civilian runs from them.
+    pub spared: Vec<i32>,
     pub friendly_ids: Vec<i64>,
     pub leader: i32,
 }
@@ -78,6 +77,17 @@ pub fn avoid(
 ) -> Avoided {
     avoid_keeping_off(rows, ship, contacts, statics, exempt_id, &[], v_des)
 }
+
+/// What stops the ship and what moves it aside, m/s2, and how long before a meeting it is urgent, s: the time its nose takes round.
+pub(super) fn stops_and_sides(ship: &Ship) -> (f64, f64, f64) {
+    let turn_rate = maxf(minf(ship.rate_max_x, ship.rate_max_y), 0.01);
+    (maxf(ship.a_retro, 0.01), maxf(minf(ship.a_rcs_x, ship.a_rcs_y), 0.01), 0.5 * PI / turn_rate + URGENT_SETTLE_S)
+}
+
+/// A station no wider than this, m from its middle, is gone round by the way out from its middle.
+const COMPACT_M: f64 = 500.0;
+/// The share of the wish's speed that goes into that way out.
+const ROUND_SHARE: f64 = 0.5;
 
 /// How near a friendly ship a wingman keeps when nothing closes, m (twice a Starfury's keep-off).
 pub const KEEP_OFF_FRIEND_M: f64 = 50.0;
@@ -105,19 +115,23 @@ pub fn avoid_keeping_off(
     let mut walls: [(Vector3, f32, Vector3, f32); 6] = [(Vector3::ZERO, 0.0, Vector3::ZERO, 0.0); 6];
     let mut wall_count = 0;
     let mut hull_seen = false;
-    let a_stop = maxf(ship.a_retro, 0.01);
-    let turn_rate = maxf(minf(ship.rate_max_x, ship.rate_max_y), 0.01);
-    let urgent_s = 0.5 * PI / turn_rate + URGENT_SETTLE_S;
-    let a_side = maxf(minf(ship.a_rcs_x, ship.a_rcs_y), 0.01);
+    // A compact station's pieces: the dodges they ask for, and whether the wish leads into one of them. Then those dodges, one from each
+    // side of it, would hold the ship in front of it for good: it goes out from the station's middle instead.
+    let mut station_dodge = Vector3::ZERO;
+    let mut round: Option<usize> = None;
+    let mut beside_station = false;
+    let (a_stop, a_side, urgent_s) = stops_and_sides(ship);
     let listed = contacts
         .iter()
         .filter_map(|&r| row(rows, r))
         .filter(|&j| (exempt_id == 0 || rows.ids[j] != exempt_id) && !rows.is_nav(j))
         .chain(statics.iter().filter_map(|&r| row(rows, r)));
     for j in listed {
-        let c_velocity = rows.velocities[j];
+        let c_velocity = rows.moves_at(j);
         if let Some(surface) = rows.surface(j) {
             hull_seen = true;
+            let whole = rows.mover(j);
+            let compact = is_station(rows, whole) && rows.radii[whole] <= COMPACT_M;
             // A big hull: each of its volumes near enough to matter is a threat at its nearest point, so a
             // ship goes round the station's skin, not its 4 km bounding sphere, and keeps off a tunnel's walls.
             let reach = ship.radius + MARGIN_M;
@@ -139,9 +153,13 @@ pub fn avoid_keeping_off(
                     wall_count += 1;
                 }
             }
+            if compact {
+                beside_station |= nearest_skin.is_some_and(|(_, d)| d < reach);
+                round = round.or((ahead.1 > 0.0).then_some(whole));
+            }
             pull_out = pull_out || pull;
             urgent = urgent || pull;
-            dodge = add(dodge, sub(slid, v_des));
+            let mut asked = sub(slid, v_des);
             let w = sub(slid, c_velocity);
             let speed = f64::from(length(w));
             let relative = f64::from(length(sub(ship.velocity, c_velocity)));
@@ -154,16 +172,21 @@ pub fn avoid_keeping_off(
             let within = reach + speed * horizon;
             let mut meet = |near: Vector3, _: f64| {
                 if let Some((push, hurry)) =
-                    threat(ship, near, c_velocity, 0.0, true, slid, a_stop, a_side, urgent_s)
+                    threat(ship, near, c_velocity, 0.0, early_s(ship.radius + MARGIN_M, a_side), slid, a_stop, urgent_s)
                 {
-                    dodge = add(dodge, push);
+                    asked = add(asked, push);
                     urgent = urgent || hurry;
                 }
             };
-            if surface.spin_rad_s != 0.0 {
+            if surface.sweeps() {
                 surface::near_swept(rows, j, ship.position, within, 2.0 * reach, &mut meet);
             } else {
                 surface::near_volumes(rows, j, ship.position, within, &mut meet);
+            }
+            if compact {
+                station_dodge = add(station_dodge, asked);
+            } else {
+                dodge = add(dodge, asked);
             }
             continue;
         }
@@ -172,10 +195,9 @@ pub fn avoid_keeping_off(
             rows.positions[j],
             c_velocity,
             rows.radii[j],
-            rows.is_static[j] || rows.is_civilian(j),
+            if rows.is_static[j] || rows.is_civilian(j) { early_s(ship.radius + rows.radii[j] + MARGIN_M, a_side) } else { 0.0 },
             v_des,
             a_stop,
-            a_side,
             urgent_s,
         ) else {
             continue;
@@ -183,6 +205,10 @@ pub fn avoid_keeping_off(
         dodge = add(dodge, push);
         urgent = urgent || hurry;
     }
+    if let Some(whole) = round.filter(|_| !beside_station) {
+        station_dodge = way_round(rows, whole, ship, v_des);
+    }
+    dodge = add(dodge, station_dodge);
     // Between two hulls (the drum under the spine) one's dodge must not lead into the other: what is left of a way
     // in to each is taken out of the sum, twice round so the second does not undo the first.
     // The nearest hull has the last word.
@@ -236,6 +262,16 @@ pub fn avoid_keeping_off(
         urgent,
         pull_out,
     }
+}
+
+// The way round the station at row `whole` for a ship whose wish `v_des` leads into it: out from its middle, across the wish.
+fn way_round(rows: &Rows, whole: usize, ship: &Ship, v_des: Vector3) -> Vector3 {
+    let w = sub(v_des, rows.moves_at(whole));
+    let ahead = normalized(w);
+    let off = sub(ship.position, rows.positions[whole]);
+    let across = sub(off, scale(ahead, dot(off, ahead)));
+    let out = if f64::from(length(across)) > TIE_M { normalized(across) } else { tie_direction(ahead, ship.tie_hash) };
+    scale(out, (ROUND_SHARE * f64::from(length(w))) as f32)
 }
 
 /// Whether a ship at `position` moving at `velocity` must not let its wish close on a body at `c_position` moving at
@@ -308,7 +344,7 @@ fn skin_points(
             nearest = Some((near, d));
         }
     };
-    if rows.surface(j).is_some_and(|s| s.spin_rad_s != 0.0) {
+    if rows.surface(j).is_some_and(|s| s.sweeps()) {
         surface::near_swept(rows, j, ship.position, look, 2.0 * reach, &mut consider);
     } else {
         surface::near_volumes(rows, j, ship.position, look, &mut consider);
@@ -430,18 +466,22 @@ fn slide_along(
     )
 }
 
+// A rock, a mine or a big hull is seen early enough to go round: at least the time a sideways burn takes to clear its `reach`, s.
+pub(super) fn early_s(reach: f64, a_side: f64) -> f64 {
+    (2.0 * reach / a_side).sqrt() + URGENT_SETTLE_S
+}
+
 // One threat's dodge for `AvoidanceMath.filter` and whether it is urgent: a body at `c_position` moving at `c_velocity`
-// with `c_radius`; `early` sees it soon enough to go round (a rock, a mine, a big hull).
+// with `c_radius`, seen `early_s` ahead at least.
 #[allow(clippy::too_many_arguments)]
-fn threat(
+pub(super) fn threat(
     ship: &Ship,
     c_position: Vector3,
     c_velocity: Vector3,
     c_radius: f64,
-    early: bool,
+    early_s: f64,
     v_des: Vector3,
     a_stop: f64,
-    a_side: f64,
     urgent_s: f64,
 ) -> Option<(Vector3, bool)> {
     let reach = ship.radius + c_radius + MARGIN_M;
@@ -468,12 +508,7 @@ fn threat(
     }
     let speed = speed_sq.sqrt();
     let relative = f64::from(length(sub(ship.velocity, c_velocity)));
-    let mut horizon = maxf(HORIZON_MIN_S, maxf(speed, relative) / a_stop);
-    // A rock, a mine or a big hull is seen early enough to go round: at least the time a sideways
-    // burn takes to clear its reach.
-    if early {
-        horizon = maxf(horizon, (2.0 * reach / a_side).sqrt() + URGENT_SETTLE_S);
-    }
+    let horizon = maxf(maxf(HORIZON_MIN_S, maxf(speed, relative) / a_stop), early_s);
     if t_star > horizon {
         return None;
     }
@@ -536,7 +571,8 @@ pub fn fire_lane(
 }
 
 /// `AiContext.refresh`'s split of the rows `contacts` into `out`: hostile ships with their offsets and ranges from
-/// `position`, the friendly ids after `self_id` (when not 0), and the place of the friendly whose id is `leader_id`.
+/// `position`, the friendly ids after `self_id` (when not 0), and the place of the friendly whose id is `leader_id`. The hostile
+/// rows it `spares` are kept apart.
 pub fn context_lists(
     rows: &Rows,
     relations: &[u8],
@@ -545,11 +581,13 @@ pub fn context_lists(
     position: Vector3,
     self_id: i64,
     leader_id: i64,
+    spares: impl Fn(usize) -> bool,
     out: &mut Lists,
 ) {
     out.hostiles.clear();
     out.offsets.clear();
     out.ranges.clear();
+    out.spared.clear();
     out.friendly_ids.clear();
     out.leader = -1;
     if self_id != 0 {
@@ -561,7 +599,9 @@ pub fn context_lists(
         };
         match relation(rows, relations, observer, j) {
             HOSTILE => {
-                if rows.rigid[j] {
+                if rows.rigid[j] && spares(j) {
+                    out.spared.push(k as i32);
+                } else if rows.rigid[j] {
                     let offset = sub(rows.positions[j], position);
                     out.hostiles.push(k as i32);
                     out.offsets.push(offset);

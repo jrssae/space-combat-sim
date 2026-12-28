@@ -16,65 +16,59 @@ func test_idle_and_hold() -> void:
 	assert_true(((_make({"type": "idle", "hold": true})["brain"]) as IdleBrain).hold)
 
 
-func test_attack_gets_the_default_tactics_and_the_seed() -> void:
-	var made: Dictionary = _make({"type": "attack"})
-	assert_true(made["brain"] is AttackBrain)
-	var brain: AttackBrain = made["brain"]
-	assert_eq(brain.tactics.closing_far_mps, 120.0)
-	var again: AttackBrain = _make({"type": "attack"})["brain"]
-	assert_eq(brain._side, again._side, "same seed, same side")
-
-
 func test_patrol_waypoints_are_offsets_from_the_anchor() -> void:
-	var made: Dictionary = _make({"type": "patrol", "waypoints": [[0, 0, -500], [300, 50, -900]], "cruise_mps": 60})
+	var made: Dictionary = _make({"type": "ai", "profile": "raider",
+			"patrol": {"waypoints": [[0, 0, -500], [300, 50, -900]], "cruise_mps": 60}})
 	assert_true(made["ok"], made["error"])
-	var brain: PatrolBrain = made["brain"]
-	assert_eq(brain.cruise_mps, 60.0)
-	assert_eq(brain.waypoints.size(), 2)
-	assert_eq(brain.waypoints[0].z, -3500.0)
-	assert_eq(brain.waypoints[1].x, 1300.0)
-	assert_eq(brain.waypoints[1].y, 250.0)
-	assert_eq(brain.waypoints[0].system_id, anchor.system_id)
-
-
-func test_aggro_wraps_patrol_and_attack() -> void:
-	var made: Dictionary = _make({"type": "aggro", "waypoints": [[0, 0, -100], [100, 0, -100]], "aggro_range_m": 900})
-	assert_true(made["ok"], made["error"])
-	var brain: AggroBrain = made["brain"]
-	assert_eq(brain.aggro_range_m, 900.0)
-	assert_not_null(brain.patrol)
-	assert_not_null(brain.attack)
-
-
-func test_defaults_for_cruise_and_aggro_range() -> void:
-	var patrol: PatrolBrain = _make({"type": "patrol", "waypoints": [[0, 0, -1], [0, 0, -2]]})["brain"]
-	assert_eq(patrol.cruise_mps, BrainFactory.DEFAULT_CRUISE_MPS)
-	var aggro: AggroBrain = _make({"type": "aggro", "waypoints": [[0, 0, -1], [0, 0, -2]]})["brain"]
-	assert_eq(aggro.aggro_range_m, BrainFactory.DEFAULT_AGGRO_RANGE_M)
+	var route: Route = (made["brain"] as AiPilot).context.route
+	assert_eq(route.cruise_mps, 60.0)
+	assert_eq(route.count(), 2)
+	assert_eq(route.waypoint(0).position.z, -3500.0)
+	assert_eq(route.waypoint(1).position.x, 1300.0)
+	assert_eq(route.waypoint(1).position.y, 250.0)
+	assert_eq(route.waypoint(0).position.system_id, anchor.system_id)
 
 
 func test_errors_name_the_offending_key() -> void:
 	var cases: Array[Array] = [
 		["x", "behaviour must be an object"],
-		[{"type": "dance"}, "behaviour.type must be one of"],
+		[{"type": "dance"}, "behaviour.type must be one of idle, ai, got 'dance'"],
 		[{}, "behaviour.type"],
-		[{"type": "patrol"}, "behaviour.waypoints must be an array of at least two"],
-		[{"type": "patrol", "waypoints": [[0, 0, 0]]}, "behaviour.waypoints must be an array of at least two"],
-		[{"type": "patrol", "waypoints": [[0, 0, 0], [1, 2]]}, "behaviour.waypoints[1] must be [x, y, z]"],
-		[{"type": "patrol", "waypoints": [[0, 0, 0], [1, "a", 3]]}, "behaviour.waypoints[1] must hold numbers"],
-		[{"type": "patrol", "waypoints": [[0, 0, 0], [1, 2, 3]], "cruise_mps": 0}, "behaviour.cruise_mps"],
-		[{"type": "aggro", "waypoints": [[0, 0, 0], [1, 2, 3]], "aggro_range_m": -5}, "behaviour.aggro_range_m"],
+		[_patrol({}), "behaviour.patrol.waypoints must be an array of at least two"],
+		[_patrol({"waypoints": [[0, 0, 0]]}), "behaviour.patrol.waypoints must be an array of at least two"],
+		[_patrol({"waypoints": [[0, 0, 0], [1, 2]]}), "behaviour.patrol.waypoints[1] must be [x, y, z]"],
+		[_patrol({"waypoints": [[0, 0, 0], [1, "a", 3]]}), "behaviour.patrol.waypoints[1] must be [x, y, z] (numbers)"],
+		[_patrol({"waypoints": [[0, 0, 0], [1, 2, 3]], "cruise_mps": 0}), "behaviour.patrol.cruise_mps"],
 	]
 	for case: Array in cases:
-		var made: Dictionary = _make(case[0])
-		assert_false(made["ok"], "case %s should fail" % str(case[0]))
-		assert_string_contains(String(made["error"]), String(case[1]))
-		assert_null(made["brain"])
+		_assert_fails(case[0], case[1])
+
+
+func _patrol(block: Dictionary) -> Dictionary:
+	return {"type": "ai", "profile": "raider", "patrol": block}
+
+
+func _assert_fails(data: Variant, error: String) -> void:
+	var made: Dictionary = _make(data)
+	assert_false(made["ok"], "case %s should fail" % str(data))
+	assert_string_contains(String(made["error"]), error)
+	assert_null(made["brain"])
+
+
+func test_a_retired_type_says_what_to_write_instead() -> void:
+	for type: String in ["attack", "patrol", "aggro"]:
+		assert_true(BrainFactory.RETIRED_BEHAVIOURS.has(StringName(type)))
+		var full: Dictionary = {"type": type, "waypoints": [[0, 0, -1], [0, 0, -2]], "aggro_range_m": 900}
+		for data: Dictionary in [{"type": type}, full] as Array[Dictionary]:
+			_assert_fails(data, "behaviour.type '%s' is gone: use an ai behaviour" % type)
+			_assert_fails(data, "(types: idle, ai)")
 
 
 func test_every_behaviour_name_builds() -> void:
 	for behaviour: StringName in BrainFactory.BEHAVIOURS:
-		var data: Dictionary = {"type": String(behaviour), "waypoints": [[0, 0, -1], [0, 0, -2]], "profile": "raider"}
+		var data: Dictionary = {"type": String(behaviour)}
+		if behaviour == &"ai":
+			data["profile"] = "raider"
 		assert_true(_make(data)["ok"], String(behaviour))
 
 
@@ -87,16 +81,32 @@ func test_ai_builds_a_pilot_with_the_named_profile_and_orders() -> void:
 	var covering: AiPilot = _make({"type": "ai", "profile": "raider", "orders": "cover"})["brain"]
 	assert_eq(covering.context.order, AiContext.Order.COVER_ME)
 	assert_eq(covering.base_profile, AiProfile.load_named(&"raider"))
-	assert_true((covering.behaviour(&"attack") as BehaviourAttack).brain.tactics == covering.profile.tactics,
-			"the attack flies the profile's tactics")
+	assert_eq(covering.profile.tactics.closing_far_mps, covering.base_profile.tactics.closing_far_mps)
 
 
 func test_ai_with_the_same_seed_makes_the_same_aim() -> void:
-	var a: BehaviourAttack = (_make({"type": "ai", "profile": "raider"})["brain"] as AiPilot).behaviour(&"attack")
-	var b: BehaviourAttack = (_make({"type": "ai", "profile": "raider"})["brain"] as AiPilot).behaviour(&"attack")
-	var c: BehaviourAttack = (BrainFactory.from_behaviour({"type": "ai", "profile": "raider"}, anchor, 8)["brain"] as AiPilot).behaviour(&"attack")
-	assert_eq(a.aim_offset_at(4.2), b.aim_offset_at(4.2))
-	assert_ne(a.aim_offset_at(4.2), c.aim_offset_at(4.2))
+	assert_eq(_aim(7), _aim(7))
+	assert_ne(_aim(7), _aim(8))
+
+
+# How a raider seeded with `seed_value` turns with a hostile at rest dead ahead: only its aim error turns it.
+func _aim(seed_value: int) -> Vector3:
+	var pilot: AiPilot = BrainFactory.from_behaviour({"type": "ai", "profile": "raider"}, anchor, seed_value)["brain"]
+	var target := Contact.new()
+	target.id = 5
+	target.relation = Factions.Relation.HOSTILE
+	target.position = Vector3(0.0, 0.0, -1000.0)
+	target.is_ship = true
+	target.bounding_radius = 8.0
+	var p := Perception.new()
+	p.capability = ShipCapability.new()
+	p.capability.a_main = 25.0
+	p.capability.rate_max_rad = Vector3.ONE
+	p.contacts = [target]
+	p.velocity = Vector3(0.0, 0.0, -pilot.profile.tactics.closing_near_mps)
+	var cmd: PilotCommand = NativeThink.new().think(pilot, p, 1.0 / 60.0)
+	assert_eq(pilot.wanted_target_id, 5)
+	return cmd.flight.rot
 
 
 func test_ai_errors_name_the_offending_key() -> void:

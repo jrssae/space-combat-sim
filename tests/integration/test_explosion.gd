@@ -62,6 +62,20 @@ func test_the_shader_gets_its_age_per_instance() -> void:
 	assert_eq(float(material.get_shader_parameter(&"duration")), ExplosionPool.FIREBALL_S)
 
 
+func test_a_colored_flame_lights_far_in_its_color_and_its_slot_forgets_it() -> void:
+	var burning: int = pool.spawn(RADIUS, Vector3.ZERO, Vector3.ZERO, false, 0, Vector3.ZERO, ExplosionPool.Look.FIRE, Color(1.0, 0.4, 0.6))
+	var light: LightEmitter = pool.emitter_of(burning)
+	assert_gt(light.color.r, light.color.b, "its color, paler")
+	assert_gt(light.color.b, light.color.g)
+	assert_gt(light.omni_range, 4.0 * RADIUS)
+	pool.advance(ExplosionPool.FIREBALL_S + 0.1)
+	for i: int in ExplosionPool.CAPACITY:
+		pool.spawn(RADIUS, Vector3.ZERO, Vector3.ZERO)
+	assert_eq(light.color, ExplosionPool.LIGHT_COLOR, "the next blast in the slot has a blast's light")
+	assert_eq(light.attenuation, 1.0)
+	assert_almost_eq(light.omni_range, 4.0 * RADIUS, 1e-6)
+
+
 func test_it_drifts_with_the_ships_velocity() -> void:
 	var moved: int = pool.spawn(RADIUS, Vector3(10.0, 0.0, -20.0), Vector3(5.0, 0.0, 0.0))
 	pool.step(0.5)
@@ -125,16 +139,39 @@ func test_the_sparks_start_where_it_blew_and_fly_on_with_its_velocity() -> void:
 	var in_world: ExplosionPool = ExplosionPool.attach(effects)
 	in_world.fx = fx
 	in_world.spawn(RADIUS, Vector3(10.0, 0.0, -20.0), Vector3(100.0, 0.0, 0.0))
-	assert_eq(fx.busy_count(), 3, "one burst of each effect")
+	assert_eq(fx.busy_count(), 2, "its streaks and its gas, no long sparks and no embers")
 	fx._process(0.0)
 	var thrown: int = 0
-	for effect: int in [FxSpecs.EXPLOSION_SPARKS, FxSpecs.EXPLOSION_FRAGMENTS, FxSpecs.EXPLOSION_GAS]:
+	for effect: int in [FxSpecs.burst_for(RADIUS), FxSpecs.EXPLOSION_GAS]:
 		for emitter: GPUParticles3D in fx.emitters_of(effect):
 			if emitter.visible:
 				thrown += 1
 				assert_almost_eq(emitter.global_position, Vector3(100.0, 0.0, 0.0), Vector3.ONE * 1e-3,
 						"%s: started where it blew" % emitter.name)
-	assert_eq(thrown, 3)
+	assert_eq(thrown, 2)
+
+
+func test_each_look_throws_its_own_bursts_in_the_blasts_size() -> void:
+	var world := WorldFrame.new()
+	add_child_autofree(world)
+	var fx := FxPool.new()
+	world.add_child(fx)
+	var in_world: ExplosionPool = ExplosionPool.attach(world)
+	in_world.fx = fx
+	var gas: int = FxSpecs.EXPLOSION_GAS
+	var old: Array = [FxSpecs.EXPLOSION_SPARKS, FxSpecs.EXPLOSION_FRAGMENTS, gas]
+	for case: Array in [[ExplosionPool.Look.BATTLE, 8.0, [gas, FxSpecs.BURST_SMALL]], [ExplosionPool.Look.BATTLE, 40.0, [gas, FxSpecs.BURST_MEDIUM]],
+			[ExplosionPool.Look.BATTLE, 90.0, [gas, FxSpecs.BURST_LARGE]], [ExplosionPool.Look.FIRE, 12.0, old],
+			[ExplosionPool.Look.CUTSCENE, 90.0, old + [FxSpecs.SPRAY_LARGE, FxSpecs.SPRAY_SCRAPS]]]:
+		in_world.spawn(case[1], Vector3.ZERO, Vector3.ZERO, false, 0, Vector3.RIGHT, case[0])
+		var thrown: Array = range(FxSpecs.COUNT).filter(func(effect: int) -> bool: return fx.busy_count(effect) > 0)
+		var expected: Array = case[2].duplicate()
+		expected.sort()
+		assert_eq(thrown, expected, "look %d, %.0f m" % [case[0], case[1]])
+		if case[0] == ExplosionPool.Look.CUTSCENE:
+			assert_almost_eq(fx.busy_emitters(FxSpecs.SPRAY_LARGE)[0].global_basis.y.normalized(), Vector3.RIGHT, Vector3.ONE * 1e-4, "out of the hull")
+		for _i: int in 800:
+			fx._process(1.0 / 60.0)
 
 
 func test_the_reduced_effect_has_no_light_and_only_the_gas() -> void:

@@ -129,9 +129,8 @@ func test_its_lance_leaves_the_point_where_four_beams_meet() -> void:
 	assert_true(craft.damageable.bow_shield.is_up(), "and its shield stands with them")
 	draw._process(1.0)
 	assert_eq(draw.lance_count(), 0, "the lance is a pulse")
-	assert_eq(draw.gather_lines(craft.ship).size(), 4, "its beams stand until the next")
-	craft.cannon.set_combat_command(cmd)
-	assert_true(draw.gather_lines(craft.ship).is_empty(), "the trigger ends them")
+	assert_true(draw.gather_lines(craft.ship).is_empty(), "and its beams go with it")
+	SimClock.advance(1.0)
 	assert_false(craft.damageable.bow_shield.is_up())
 
 

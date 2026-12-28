@@ -132,11 +132,8 @@ func test_a_magazine_blowing_plays_the_plan_outward_with_the_reactor_last() -> v
 	assert_eq(b.names[b.plan.order[b.plan.order.size() - 1]], "reactor", "the reactor goes last")
 	var bodies: Array = _wrecks().bodies_of(b)
 	assert_eq(bodies.size(), b.names.size(), "a chunk a section")
-	var held: int = 0
-	for chunk: Variant in bodies:
-		if chunk != null and (chunk as CapitalChunk).is_held():
-			held += 1
-	assert_eq(held, b.names.size() - 1, "the rest still held")
+	for i: int in bodies.size():
+		assert_eq((bodies[i] as CapitalChunk).is_held(), b.parts[i].leaves_s > 0.0, "%s: held until it may leave" % b.names[i])
 	var t0: float = SimClock.now()
 	await _fly(b.plan.span_s() + 1.0, func() -> bool: return b.wreck.finished())
 	assert_true(b.wreck.finished(), "every section let go")
@@ -154,8 +151,8 @@ func test_its_secondary_blasts_hurt_what_is_near_later() -> void:
 	if cap == null:
 		return
 	await wait_physics_frames(3)
-	# A raider 1.2 km off the stern: past the magazine's reach, inside the reactor's.
-	var stern: Vector3 = cap.global_transform * Vector3(0.0, 0.0, cap.half_extents().z + 1200.0)
+	# A raider 400 m off the stern: past the magazine's reach, inside the reactor's.
+	var stern: Vector3 = cap.global_transform * Vector3(0.0, 0.0, cap.half_extents().z + 400.0)
 	var raider: Combatant = _raider_at(stern)
 	await wait_physics_frames(2)
 	_blow(cap, "magazine")
@@ -197,6 +194,49 @@ func test_the_chunks_fly_apart_on_their_own_motion_with_collision_and_stay() -> 
 	for i: int in range(1, chunks.size()):
 		apart += 1 if chunks[i].global_position.distance_to(chunks[0].global_position) > start[i] + 1.0 else 0
 	assert_gt(apart, chunks.size() / 2, "they drift apart")
+
+
+func test_the_pieces_keep_their_way_when_the_world_frame_takes_a_speed() -> void:
+	var cap: CapitalShip = _spawn(&"ea_omega", "EAS Agamemnon", 6000.0)
+	if cap == null:
+		return
+	await wait_physics_frames(3)
+	_blow(cap, "fuel")
+	var b: CapitalBreakup = _playing_of("EAS Agamemnon")
+	main.world.auto_boost_speed_mps = 0.0
+	await _fly(b.plan.span_s() * 0.5)
+	var held: int = _chunks_of(b).filter(func(c: CapitalChunk) -> bool: return c.is_held()).size()
+	assert_between(held, 1, _chunks_of(b).size() - 1, "some are loose, some still held")
+	for dv: Vector3 in [Vector3(900.0, -200.0, 500.0), Vector3(-300.0, 0.0, 800.0)]:
+		await get_tree().process_frame  # after a tick: there the held wreck and the bodies are of the same instant
+		var from_s: float = SimClock.now()
+		var loose: Array[CapitalChunk] = _chunks_of(b).filter(func(c: CapitalChunk) -> bool: return not c.is_held())
+		var from: Array[PackedFloat64Array] = [_way(b.wreck.origin, b.wreck.velocity)]
+		for chunk: CapitalChunk in loose:
+			from.append(_way(chunk.global_position, chunk.linear_velocity))
+		main.world.boost(dv)
+		await wait_physics_frames(30)
+		await get_tree().process_frame
+		var seconds: float = SimClock.now() - from_s
+		var now: Array[PackedFloat64Array] = [_way(b.wreck.origin, b.wreck.velocity)]
+		for chunk: CapitalChunk in loose:
+			now.append(_way(chunk.global_position, chunk.linear_velocity))
+		var off_m: float = 0.0
+		for k: int in from.size():
+			for axis: int in 3:
+				off_m = maxf(off_m, absf(now[k][axis] - from[k][axis] - from[k][axis + 3] * seconds))
+		assert_lt(off_m, 1.0, "the wreck and its %d loose pieces fly on as before" % loose.size())
+		for chunk: CapitalChunk in _chunks_of(b):
+			if chunk.is_held():
+				var part: CapitalWreckPart = b.parts[_wrecks().bodies_of(b).find(chunk)]
+				assert_almost_eq(chunk.global_position, b.held_at(part).origin, Vector3.ONE * 0.5, "%s is still on the wreck" % chunk.section)
+
+
+# Where something at `at` that flies at `velocity` (both of the World) is against the anchor and how fast it goes there.
+func _way(at: Vector3, velocity: Vector3) -> PackedFloat64Array:
+	var u: UniversePos = main.world.to_universe(at)
+	var frame: PackedFloat64Array = main.world.origin_velocity
+	return PackedFloat64Array([u.x, u.y, u.z, velocity.x + frame[0], velocity.y + frame[1], velocity.z + frame[2]])
 
 
 func test_a_death_in_the_tier_plays_its_blasts_with_no_bodies() -> void:
@@ -301,41 +341,57 @@ func test_a_chunk_cut_open_has_an_inside_of_torn_metal() -> void:
 	assert_eq(torn, 1, "one surface of torn metal")
 
 
-func test_a_hulks_chunks_stay_as_dark_as_the_hulk_and_a_live_ships_stay_lit() -> void:
-	var hulk: CapitalShip = _spawn(&"ea_omega", "EAS Agamemnon", 6000.0)
-	var live: CapitalShip = _spawn(&"ea_omega", "EAS Achilles", 9000.0)
-	if hulk == null or live == null:
-		return
-	await wait_physics_frames(3)
-	assert_true(_run("capital focus %s" % String(hulk.name)).ok)
-	assert_true(_run("capital disable").ok)
-	hulk.settle_as_hulk()
-	assert_eq(hulk.hulk_stages.lights_level(), 0.0, "its lights are out")
-	hulk.damageable.kill()
-	_blow(live, "fuel")
-	var dark: CapitalBreakup = _playing_of("EAS Agamemnon")
-	var lit: CapitalBreakup = _playing_of("EAS Achilles")
-	assert_not_null(dark)
-	assert_not_null(lit)
-	if dark == null or lit == null:
-		return
-	assert_eq(dark.lights_level, 0.0)
-	var dimmed: int = 0
-	for chunk: CapitalChunk in _chunks_of(dark):
-		if chunk.mesh_instance == null:
-			continue
-		assert_not_null(chunk.lights, "%s takes the hulk's dimmed state" % chunk.section)
-		if chunk.lights != null:
-			assert_eq(chunk.lights.level, 0.0)
-			dimmed += chunk.lights.count()
-		assert_eq(_glow(chunk.mesh_instance), 0.0, "%s: no glow left" % chunk.section)
-	assert_gt(dimmed, 0, "the hulk's chunks had glowing surfaces to put out")
-	var glowing: float = 0.0
-	for chunk: CapitalChunk in _chunks_of(lit):
-		assert_null(chunk.lights, "%s: a live ship's chunk keeps the shared materials" % chunk.section)
-		if chunk.mesh_instance != null:
-			glowing += _glow(chunk.mesh_instance)
-	assert_gt(glowing, 0.0, "a live ship's chunks glow as built, the hulk's copies left the shared materials alone")
+func test_no_shadow_or_vorlon_hull_leaves_debris_and_every_other_hull_does() -> void:
+	for type: StringName in ShipCatalog.types():
+		var ancient: bool = ShipCatalog.faction_for(type) in [&"shadows", &"vorlons"]
+		assert_eq(CapitalData.leaves_pieces(type), not ancient, String(type))
+	for type: StringName in [&"vorlon_heavy_cruiser", &"vorlon_destroyer"]:
+		var ship: CapitalShip = _spawn(type, "Lost %s" % type, 9000.0)
+		if ship == null:
+			return
+		await wait_physics_frames(2)
+		ship.damageable.kill()
+		var lost: CapitalBreakup = _playing_of("Lost %s" % type)
+		assert_not_null(lost)
+		if lost == null:
+			return
+		await _fly(lost.plan.span_s() + 1.5)
+		assert_eq(main.world.find_children("*", "CapitalChunk", true, false).size(), 0, "%s: nothing is left of it" % type)
+
+
+func test_a_blown_up_ships_chunks_are_dark_and_its_sisters_stay_lit() -> void:
+	# Hulls whose lights are of different kinds: windows and floods, an organic hull's, a skin's lit drive faces.
+	for type: StringName in [&"ea_omega", &"minbari_sharlin", &"drakh_carrier"]:
+		var ship: CapitalShip = _spawn(type, "Lost %s" % type, 6000.0)
+		var sister: CapitalShip = _spawn(type, "Sister %s" % type, 60000.0)
+		if ship == null or sister == null:
+			return
+		await wait_physics_frames(2)
+		var before: float = _glow_under(sister.hull_piece)
+		assert_gt(_glow_under(ship.hull_piece), 0.0, "%s is lit while it lives" % type)
+		ship.damageable.kill()
+		var lost: CapitalBreakup = _playing_of("Lost %s" % type)
+		assert_not_null(lost)
+		if lost == null:
+			return
+		var could: float = 0.0
+		for chunk: CapitalChunk in _chunks_of(lost):
+			assert_eq(_glow_under(chunk), 0.0, "%s %s: no glow left" % [type, chunk.section])
+			for node: Node in chunk.find_children("*", "MeshInstance3D", true, false):
+				for i: int in (node as MeshInstance3D).mesh.get_surface_count():
+					for energy: Variant in CapitalHulkLights._energies((node as MeshInstance3D).mesh.surface_get_material(i)).values():
+						could += float(energy)
+		assert_gt(could, 0.0, "%s: its chunks had glowing surfaces to put out" % type)
+		assert_eq(_glow_under(sister.hull_piece), before, "%s: the sister's materials are left alone" % type)
+
+
+# The glow of every mesh under `root`.
+func _glow_under(root: Node) -> float:
+	var sum: float = 0.0
+	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+		if (node as MeshInstance3D).mesh != null:
+			sum += _glow(node as MeshInstance3D)
+	return sum
 
 
 func test_a_band_chunk_lays_out_its_bars_in_its_pieces_frame() -> void:
@@ -459,11 +515,19 @@ func test_what_moved_to_a_neighbor_flies_with_it() -> void:
 		all += _shape_count(cap, section)
 	for pair: CapitalGunPair in cap.gun_pairs:
 		all += (pair.remains()["shapes"] as Array).size()
-	assert_eq(shapes, all, "every shape is on one chunk")
 	var chunk_shapes: Dictionary = {}
+	var halves: int = 0
 	for raw: Dictionary in cap.hardpoints()["chunks"]:
 		chunk_shapes[raw["name"]] = raw["shapes"]
+		halves += (raw.get("cut", []) as Array).size()
+	assert_gt(halves, 0, "the tear goes through some")
+	assert_eq(shapes, all + halves / 2, "every shape is on one chunk, one the tear parts by half on two")
 	assert_true((chunk_shapes["bow"] as Dictionary).has("bridge"), "the bow takes the plates of the bridge that stand on it")
+
+
+func test_the_wrecks_of_five_colored_hulls_are_tinted() -> void:
+	for id: String in ["minbari_sharlin", "isa_whitestar", "brakiri_avioki", "narn_gquan", "drakh_carrier"]:
+		assert_ne(TornMetalMaterial.of(id), TornMetalMaterial.shared(), id + ": its own metal, not the gray")
 
 
 func test_a_hulls_torn_metal_has_its_own_tint() -> void:
@@ -504,3 +568,22 @@ static func _distances(chunks: Array[CapitalChunk]) -> Array[float]:
 
 static func _vec(row: Variant) -> Vector3:
 	return Vector3(float(row[0]), float(row[1]), float(row[2])) if row is Array and (row as Array).size() == 3 else Vector3.ZERO
+
+
+func test_a_ship_that_dies_turning_lets_every_piece_go_in_the_end() -> void:
+	var cap: CapitalShip = _spawn(&"raider_strike_carrier", "Turning test", 6000.0)
+	if cap == null:
+		return
+	await wait_physics_frames(3)
+	cap.angular_velocity = Vector3(0.0, deg_to_rad(18.0), 0.0)
+	cap.damageable.kill()
+	var b: CapitalBreakup = _playing_of("Turning test")
+	var turned: float = b.wreck.spin.length()
+	assert_almost_eq(rad_to_deg(turned), 18.0, 1.0, "it turns as the ship did")
+	await _fly(b.plan.span_s() + 1.0)
+	assert_true(_chunks_of(b).any(func(chunk: CapitalChunk) -> bool: return chunk.is_held()), "carried round after its last blast")
+	await _fly(60.0, func() -> bool: return not _wrecks().playing().has(b))
+	assert_false(_wrecks().playing().has(b), "it ends")
+	for chunk: CapitalChunk in _chunks_of(b):
+		assert_false(chunk.is_held(), "%s flies free" % chunk.section)
+	assert_lt(b.wreck.spin.length(), 0.8 * turned, "the wreck turns slower with its pieces further out")

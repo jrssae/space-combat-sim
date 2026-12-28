@@ -257,8 +257,10 @@ func test_a_shadow_ship_that_loses_a_section_drifts_and_holds_its_fire_for_eight
 	var bow: Vector3 = -main.ship.global_basis.z
 	for cap: CapitalShip in caps:
 		cap.set_course(bow.rotated(main.ship.global_basis.y, 1.0), rest + bow * 40.0)
+	CapitalGuns.of(main.world).hold(other, true)  # a missile that hits would push the one that drifts
 	await _fly(2.0)  # still coming about
 	assert_true(_is_far(far) and not _is_far(near))
+	CapitalGuns.of(main.world).hold(other, false)
 	for cap: CapitalShip in caps:
 		cap.damageable.invulnerable = false
 		_hit(cap, "engine_r", 1e4)
@@ -266,6 +268,7 @@ func test_a_shadow_ship_that_loses_a_section_drifts_and_holds_its_fire_for_eight
 	assert_eq(_recovery().shock_left_s(near), 8.0)
 	assert_false(other.in_shock, "only the Shadows'")
 	assert_gt(_armed(other), 0)
+	CapitalGuns.of(main.world).hold(other, true)
 	await _ticks(2)
 	var before: Dictionary = {}
 	for cap: CapitalShip in caps:

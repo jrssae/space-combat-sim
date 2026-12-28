@@ -27,7 +27,7 @@ func test_a_flown_omega_turns_hard_over_and_back_among_its_wings() -> void:
 # The helm hard over by `key` for a half turn.
 func _swing(key: StringName) -> void:
 	var input := main.input_source as FakeInputSource
-	for t: int in 390:
+	for t: int in 690:
 		input.hold(key)
 		await get_tree().physics_frame
 	input.release_all()

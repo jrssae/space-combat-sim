@@ -3,7 +3,7 @@
 
 use godot::builtin::{Basis, Vector3};
 
-use super::{CELL_CLEAR_M, GunWorld, Mount, Owner, aim_point, is_capital, launchers::way_out, target_velocity};
+use super::{CELL_CLEAR_M, GunWorld, Mount, Owner, aim_point, is_capital, launchers::{mouth, way_out}, target_velocity};
 use crate::brain_maths::solve;
 use crate::friend_lane::{Asker, FriendLane, PAST_M};
 use crate::round_pace::Pace;
@@ -60,7 +60,7 @@ pub(super) fn launch_waits<F: Fn(i64) -> Option<usize>>(
     }
     let (rows, spec) = (world.rows, &m.spec);
     let out = way_out(m, owner, world, r, basis, pivot, j);
-    let from = add(pivot, scale(out, (CELL_CLEAR_M + m.barrel_m) as f32));
+    let from = add(mouth(m, basis, pivot), scale(out, (CELL_CLEAR_M + m.barrel_m) as f32));
     let to = place(rows, j, owner.order_aim);
     let gap = f64::from(length(sub(to, from)));
     // It ends at a big hull's near side.

@@ -17,8 +17,6 @@ var poses: Array[Transform3D] = []
 var parts: Array[CapitalWreckPart] = []
 ## The ship's skin variant its chunks are drawn with.
 var skin_variant: float = 0.0
-## The ship's lights as it died, 0 to 1 (a hulk's dimmed or out, or switched off): its chunks keep them so.
-var lights_level: float = 1.0
 ## Who it was: catalogue type, class and side (the blasts' rows), name (readouts).
 var type_id: StringName = &""
 var capital_class: StringName = &""
@@ -26,8 +24,14 @@ var faction: StringName = &""
 var label: String = ""
 ## Whether its sections fly on as wreckage; false for a hull that is blown to nothing (`CapitalData.leaves_pieces`).
 var leaves_pieces: bool = true
+## How much its blasts throw (`look_of`).
+var look: ExplosionPool.Look = ExplosionPool.Look.BATTLE
+## The ship's length, width and height, m: its last fireball is sized by the longest.
+var hull_size: Vector3 = Vector3.ZERO
 ## Its class's `breakup` row.
 var numbers: Dictionary = {}
+## The fire that eats through its sections before they go (`breakup.burns`); null for a hull that only comes apart.
+var fire: BreakupFire = null
 ## The first blast (the death's own): set off at once, it goes on the killing hit's event.
 var first_spec: BlastSpec = null
 var first_at: Vector3 = Vector3.ZERO
@@ -38,6 +42,8 @@ var fire_next := PackedFloat64Array()
 var fire_end := PackedFloat64Array()
 ## Blasts set off so far.
 var blasts: int = 0
+## When its sliding pieces last looked about them (`CapitalParting.step`), s after the death.
+var looked_s: float = -1.0
 
 var _rng := RandomNumberGenerator.new()
 
@@ -53,11 +59,16 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 	b.faction = ship.faction
 	b.label = ship.targetable.display_name if ship.targetable != null else String(ship.name)
 	b.skin_variant = ship.skin_variant
-	b.lights_level = ship.lights.level() if ship.hulk_stages != null else 1.0
 	var cls: StringName = BlastTable.capital_class(ship.type_id, ship.capital_class, ship.faction)
 	var classes: Dictionary = CapitalData.table("breakup").get("classes", {})
 	b.numbers = classes.get(String(cls), classes.get(String(BlastTable.DEFAULT_CLASS), {}))
+	var seed_value: int = hash([b.label, String(b.type_id)])
+	b.fire = BreakupFire.of(ship.type_id, seed_value)
+	if b.fire != null:
+		b.numbers = b.numbers.merged(b.fire.numbers, true)
 	b.leaves_pieces = CapitalData.leaves_pieces(ship.type_id)
+	b.look = look_of(ship)
+	b.hull_size = 2.0 * ship.half_extents()
 	var chunk_by_name: Dictionary = {}
 	for raw: Variant in ship.hardpoints().get("chunks", []):
 		if raw is Dictionary:
@@ -68,6 +79,8 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 	var by_section: Dictionary = {}  # each section's collision shapes, in its piece's frame, as narrow as the ship wore them
 	var riding: Array[Array] = []  # [part, the section that carries it, its fragment]
 	var further: Array[CapitalWreckPart] = []
+	var torn: Array[CapitalWreckPart] = []  # the parts of the sections a tear runs through
+	var over: Array[Array] = []  # [a gun's remains, the parts of its section, whether a tear runs through that]
 	for entry: Dictionary in ship.sections.pieces:
 		by_section[str(entry["name"])] = _worn_shapes(entry.get("shapes", []), rotors.get(str(entry.get("piece", CapitalSections.HULL))))
 	var centres := PackedVector3Array()
@@ -78,7 +91,7 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 		var chunk: Dictionary = chunk_by_name.get(section_name, {})
 		var piece: String = str(entry.get("piece", CapitalSections.HULL))
 		var box: AABB = section.box if section != null else AABB()
-		var offset: Vector3 = _vec3(chunk.get("offset")) if not chunk.is_empty() else box.get_center()
+		var offset: Vector3 = JsonFile.vec3(chunk.get("offset")) if not chunk.is_empty() else box.get_center()
 		var pivot := Vector3.ZERO
 		var width := Basis.IDENTITY
 		var turn := Transform3D.IDENTITY  # the piece's frame in the body's: a rotor at its pivot, turned as it stopped
@@ -92,37 +105,47 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 		b.boxes.append(AABB(box.position - offset, box.size))
 		var mass_kg: float = ship.mass * float((ship.sections.by_name.get(section_name, {}) as Dictionary).get("hull_share", 0.0))
 		var pieces: Array[Dictionary] = CapitalWreckPart.entries_of(chunk)
+		var whole: bool = pieces.size() == 1 and not chunk.has("cut")
+		var own: Array[CapitalWreckPart] = []
 		for k: int in pieces.size():
 			var piece_entry: Dictionary = pieces[k]
 			var part := CapitalWreckPart.new()
 			part.section = b.names.size() - 1
-			var at: Vector3 = (_vec3(piece_entry["offset"]) if k > 0 else offset) - pivot  # its place in the piece's frame
+			var at: Vector3 = (JsonFile.vec3(piece_entry["offset"]) if k > 0 else offset) - pivot  # its place in the piece's frame
 			part.pose = turn * Transform3D(Basis.IDENTITY, at)
 			part.to_part = Transform3D(Basis.IDENTITY, -at)
 			part.mesh = ship.chunk_mesh(section_name, k) if not chunk.is_empty() else null
 			part.drawn = Transform3D(width, width * at - at)
 			part.shapes = CapitalWreckPart.shapes_for(piece_entry, section_name, by_section)
 			part.mass_kg = mass_kg * float(piece_entry.get("share", 1.0))
-			part.box = b.boxes[part.section]
+			part.box = b.boxes[part.section] if part.mesh == null else part.drawn * part.mesh.get_aabb()
 			if pieces.size() > 1:
 				b._part_from_the_rest(part, k, turn * (box.get_center() - pivot))
+			own.append(part)
 			if k == 0:
 				b.poses.append(part.pose)
 				for pair: CapitalGunPair in ship.gun_pairs:
-					if pair.section == section_name:
+					if pair.section == section_name and whole:
 						_put_on(part, pair.remains())
+					elif pair.section == section_name:
+						over.append([pair.remains(), own, chunk.has("cut")])
 			if chunk.has("rides"):
 				var on: Dictionary = piece_entry.get("rides", chunk["rides"])
 				riding.append([part, str(on.get("section", "")), int(on.get("fragment", 0))])
 			elif k > 0:
 				further.append(part)
 			if k == 0:
-				b.parts.append(null if chunk.has("rides") or part.is_empty() else part)
+				var gone: bool = rotor != null and rotor.is_off  # it came off before the ship died
+				b.parts.append(null if chunk.has("rides") or part.is_empty() or gone else part)
+		if chunk.has("cut"):
+			torn.append_array(own)
 		centres.append(box.get_center())
 		spent.append(1 if section != null and section.state == CapitalSection.State.DESTROYED else 0)
 	if b.names.is_empty():
 		return null
 	b.parts.append_array(further)
+	for gun: Array in over:
+		_put_on(_under(gun[0], gun[1], torn if gun[2] else [] as Array[CapitalWreckPart]), gun[0])
 	b.carried_by.resize(b.names.size())
 	b.carried_by.fill(-1)
 	for rider: Array in riding:
@@ -130,12 +153,14 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 		if not on.is_empty():
 			on[clampi(rider[2], 0, on.size() - 1)].carry(rider[0])
 			b.carried_by[(rider[0] as CapitalWreckPart).section] = on[0].section
-	var seed_value: int = hash([b.label, String(b.type_id)])
 	b._rng.seed = seed_value
 	var first: int = b._first(ship, info, xform)
 	if b.carried_by[first] >= 0:
 		first = b.carried_by[first]
 	b.plan = BreakupPlan.for_sections(centres, b.kinds, first, spent, b.numbers, seed_value)
+	var times: PackedFloat64Array = b.fire.times(b.names) if b.fire != null else PackedFloat64Array()
+	if not times.is_empty():
+		b.plan.retime(times)
 	for i: int in b.names.size():
 		if b.carried_by[i] >= 0:
 			b.plan.blast_kind[i] = ""
@@ -144,6 +169,7 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 		offsets.append(pose.origin)
 	b.wreck = StagedWreck.new(b.plan, offsets, offsets, xform, velocity, spin)
 	b.wreck.set_local_poses(b.poses)
+	CapitalParting.plan(b)
 	b.fire_next.resize(b.names.size())
 	b.fire_end.resize(b.names.size())
 	b.fire_next.fill(INF)
@@ -160,27 +186,27 @@ func parts_of(index: int) -> Array[CapitalWreckPart]:
 	return out
 
 
-## Where `part` is held on the wreck now, World-local.
+## Where the wreck carries `part` now, on its place or sliding out of it, World-local.
 func held_at(part: CapitalWreckPart) -> Transform3D:
-	return wreck.pose() * part.pose
+	return wreck.pose() * part.place()
 
 
-## The velocity `part` lets go with: the wreck's at its place and its section's kick, outward or, of a section in several, apart too.
+## The velocity `part` flies free with: the wreck's at its place and its own on its way out.
 func release_velocity(part: CapitalWreckPart) -> Vector3:
-	if part.way == Vector3.ZERO:
-		return wreck.release_velocity(part.section)
-	return wreck.point_velocity(part.pose.origin) + wreck.basis * part.way * plan.kick_mps[part.section]
+	return wreck.point_velocity(part.place().origin) + wreck.basis * part.way * maxf(part.out_mps, 0.0)
 
 
 ## The spin `part` lets go with (World frame).
 func release_spin(part: CapitalWreckPart) -> Vector3:
-	return wreck.release_spin(part.section) if part.tumble == Vector3.ZERO else wreck.spin + part.tumble
+	return wreck.spin + part.tumble
 
 
-## The blast section `index` sets off as it leaves, or null for none.
+## The blast section `index` sets off as it leaves, as large as it is drawn, or null for none.
 func blast_of(index: int) -> BlastSpec:
 	var kind: String = plan.blast_kind[index]
-	return BlastTable.capital_section(type_id, capital_class, faction, kind) if kind != "" else null
+	if kind == "":
+		return null
+	return BlastTable.sized_for(BlastTable.capital_section(type_id, capital_class, faction, kind), kind, hull_size, boxes[index].size, _per_box())
 
 
 ## Where section `index`'s blast goes off now: its box's centre on its chunk's place in the wreck (World-local).
@@ -188,11 +214,28 @@ func blast_point(index: int) -> Vector3:
 	return wreck.chunk_transform(index) * boxes[index].get_center()
 
 
-## Section `index`'s fireball radius for a blast of `spec`: its part's size, at least a share of the blast's reach.
-func fireball_radius(index: int, spec: BlastSpec) -> float:
-	var by_box: float = 0.5 * boxes[index].size.length() * float(CapitalData.table("breakup").get("fireball_per_box", 0.6))
-	var by_blast: float = (spec.radius_m if spec != null else 0.0) * float(CapitalData.table("breakup").get("fireball_share", 0.12))
-	return maxf(by_box, by_blast)
+## How much the blasts of `cap`'s death throw: a cutscene's full spray when its class's data or a mission asks for it.
+static func look_of(cap: CapitalBody) -> ExplosionPool.Look:
+	var ship := cap as CapitalShip
+	var asked: bool = ship != null and (ship.cutscene_death or CapitalData.cutscene_death(ship.type_id))
+	return ExplosionPool.Look.CUTSCENE if asked else ExplosionPool.Look.BATTLE
+
+
+## The way out of the ship at section `index`'s blast (World frame), for its spray of bits; zero for one at the ship's middle.
+func way_out(index: int) -> Vector3:
+	var local: Vector3 = poses[index] * boxes[index].get_center()
+	return wreck.basis * local.normalized() if local.length() > 0.25 * boxes[index].size.length() else Vector3.ZERO
+
+
+## What section `index`'s explosion is drawn with (`BlastSpec.drawn_radius_m`): its blast's own, or its part's size with no blast.
+func drawn_radius(index: int, spec: BlastSpec) -> float:
+	return spec.drawn_radius_m() if spec != null else BlastTable.section_fireball_m(boxes[index].size, _per_box()) / ExplosionPool.FIREBALL_FINAL_SCALE
+
+
+# How large its sections' fireballs are by their boxes: its fire's own number, which lets the holes show, else 0 for the table's.
+func _per_box() -> float:
+	return float(numbers.get("fireball_per_box", 0.0))
+
 
 
 ## Section `index` is loose: its fires start now and burn for its plan's `fire_s`.
@@ -204,13 +247,23 @@ func light_fires(index: int) -> void:
 	fire_end[index] = wreck.age_s + burn
 
 
+## How far the fire has eaten through section `index` by now, 0 to 1: nothing for a hull with no `fire`.
+func burnt(index: int) -> float:
+	return fire.eaten(names[index], wreck.age_s) if fire != null else 0.0
+
+
+## The color of its flames: a fire's own, else a blast's (white).
+func flame() -> Color:
+	return fire.flame if fire != null else Color.WHITE
+
+
 ## The fires due by now: indices of `parts`, each with a point in that part's frame; the next ones are drawn from the seed.
 func fires_due() -> Array:
 	var out: Array = []
 	for i: int in names.size():
 		while fire_next[i] <= wreck.age_s and fire_next[i] <= fire_end[i]:
 			var mine: Array[CapitalWreckPart] = parts_of(i)
-			var part: CapitalWreckPart = mine[_rng.randi_range(0, mine.size() - 1)] if mine.size() > 1 else null
+			var part: CapitalWreckPart = mine[_rng.randi_range(0, mine.size() - 1) if mine.size() > 1 else 0] if not mine.is_empty() else null
 			var box: AABB = part.box if part != null else boxes[i]
 			var local: Vector3 = box.position + box.size * Vector3(_rng.randf(), _rng.randf(), _rng.randf())
 			out.append([parts.find(part) if part != null else i, local])
@@ -222,7 +275,7 @@ func fires_due() -> Array:
 
 ## Whether nothing is left to play: every section gone and every fire out.
 func finished() -> bool:
-	if not wreck.finished():
+	if not wreck.finished() or (fire != null and not fire.finished(wreck.age_s)):
 		return false
 	for t: float in fire_next:
 		if t < INF:
@@ -230,11 +283,9 @@ func finished() -> bool:
 	return true
 
 
-# Part `k` of a section in several: its fires on what it is, and, of a section round `middle` (body frame), the way it is thrown (off the
+# Part `k` of a section in several, a section round `middle` (body frame), the way it is thrown (off the
 # ship's centre and off the others) and a tumble of its own, drawn from the ship's name and its place.
 func _part_from_the_rest(part: CapitalWreckPart, k: int, middle: Vector3) -> void:
-	if part.mesh != null:
-		part.box = part.drawn * part.mesh.get_aabb()
 	var out: Vector3 = part.pose.origin.normalized() + (part.pose.origin - middle).normalized()
 	part.way = out.normalized() if out.length_squared() > 1e-6 else Vector3.UP
 	if k == 0:
@@ -244,6 +295,22 @@ func _part_from_the_rest(part: CapitalWreckPart, k: int, middle: Vector3) -> voi
 	var axis := Vector3(rng.randfn(), rng.randfn(), rng.randfn())
 	axis = axis.normalized() if axis.length_squared() > 1e-9 else Vector3.UP
 	part.tumble = axis * deg_to_rad(rng.randf_range(0.3, 1.0) * float(numbers.get("spin_deg_s", 0.0)))
+
+
+# The part a turning gun of a section in several pieces stood on: the nearest of its `own`, or of the `others` if one of those is nearer.
+static func _under(remains: Dictionary, own: Array[CapitalWreckPart], others: Array[CapitalWreckPart]) -> CapitalWreckPart:
+	var best: CapitalWreckPart = own[0]
+	if (remains["meshes"] as Array).is_empty():
+		return best
+	var at: Vector3 = ((remains["meshes"] as Array)[0]["transform"] as Transform3D).origin
+	var least: float = INF
+	for part: CapitalWreckPart in own + others:
+		var local: Vector3 = part.to_part * at
+		var off: float = local.distance_to(local.clamp(part.box.position, part.box.end))
+		if off < least:
+			best = part
+			least = off
+	return best
 
 
 # A turning gun's remains (`CapitalGunPair.remains`, in the body's frame) on the part it stood on.
@@ -303,9 +370,3 @@ func _first(ship: CapitalShip, info: HitInfo, xform: Transform3D) -> int:
 static func _box_distance(box: AABB, p: Vector3) -> float:
 	var q: Vector3 = p.clamp(box.position, box.end)
 	return q.distance_to(p)
-
-
-static func _vec3(value: Variant) -> Vector3:
-	if value is Array and (value as Array).size() == 3:
-		return Vector3(float(value[0]), float(value[1]), float(value[2]))
-	return value if value is Vector3 else Vector3.ZERO

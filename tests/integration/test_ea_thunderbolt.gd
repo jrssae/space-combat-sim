@@ -69,7 +69,7 @@ func test_it_imports_as_a_textured_mesh_that_takes_wing_liveries() -> void:
 	assert_eq(int(instance.get_instance_shader_parameter(&"livery_number")), 7, "a wing's number rides on the instance")
 
 
-func test_a_wing_recolors_the_ships_own_stripes_and_the_player_flies_the_red() -> void:
+func test_a_wing_recolors_the_ships_own_stripes_and_in_no_wing_they_are_gone() -> void:
 	if _skipped():
 		return
 	var section: Dictionary = MeshAssets.livery_section(ASSET_ID)
@@ -80,7 +80,13 @@ func test_a_wing_recolors_the_ships_own_stripes_and_the_player_flies_the_red() -
 	for pattern: String in section["patterns"]:
 		assert_true((section["patterns"][pattern] as Array).is_empty(), "%s paints no band over the hull" % pattern)
 	var mine: Livery = Livery.player(section)
-	assert_eq([mine.pattern_index, mine.number_text()], [0, "01"], "the red as built, with a number")
+	assert_eq([mine.wing, mine.number_text()], ["alpha", "01"], "the player flies the usual wing")
+	assert_gt(mine.pattern_index, 0)
+	var alone: Livery = FreeFlightLivery.paint(&"ea_thunderbolt", FreeFlightLivery.UNAFFILIATED)
+	assert_gt(alone.pattern_index, 0, "in no wing the stripes are painted over")
+	assert_eq(alone.number_text(), "", "with no number")
+	assert_lt(maxf(alone.primary.r, maxf(alone.primary.g, alone.primary.b)) - minf(alone.primary.r, minf(alone.primary.g, alone.primary.b)), 0.1,
+		"in the hull's white")
 	assert_eq(Livery.for_wing("", 0, section).number_text(), "", "an unnamed ship has none")
 	for wing: String in ["alpha", "beta", "delta", "zeta", "kilo"]:
 		assert_gt(Livery.for_wing(wing, 2, section).pattern_index, 0, "%s puts its color on the stripes" % wing)

@@ -11,7 +11,7 @@ use crate::rows::{FLAG_HULK, FLAG_HULL, FLAG_RIGID, FLAG_TIER};
 use crate::sim_core::{KIND_BOLT, ScsSimCore};
 use crate::station_target;
 use crate::tier_fire;
-use crate::v3::{add, length, normalized, scale};
+use crate::v3::{add, length, normalized, scale, xform};
 
 // How long a lance's row may stay when no hit resolver retires it, s (the resolver retires it in the tick it is laid).
 const LANCE_ROW_S: f64 = 0.05;
@@ -479,6 +479,9 @@ impl ScsCannons {
         if fired.is_empty() {
             return;
         }
+        if let Some(j) = target {
+            core.note_shot_at(core.rows.body_ids[j], cannon.body_id, now_s);
+        }
         let ordinal = core
             .tier
             .index_of(cannon.body_id)
@@ -501,46 +504,55 @@ impl ScsCannons {
                 }
                 continue;
             }
+            // The point it aims at: a part of its target its pilot goes for, else the target's middle.
+            let part = (rc.part_m > 0.0).then(|| add(core.rows.positions[j], xform(&core.rows.bases[j], rc.part_at)));
+            let aim_at = part.unwrap_or(core.rows.positions[j]);
             let excess = tier_fire::gate_excess_m(
                 core.rows.positions[r],
                 core.rows.velocities[r],
                 forward,
-                core.rows.positions[j],
+                aim_at,
                 core.rows.velocities[j],
                 cannon.muzzle_speed,
                 rc.cone_rad,
                 rc.miss_m,
             );
-            let range = f64::from(crate::v3::distance(
-                core.rows.positions[r],
-                core.rows.positions[j],
-            ));
+            let range = f64::from(crate::v3::distance(core.rows.positions[r], aim_at));
             // A wide flat hull presents less than its sphere: the target's own term, when it is a tier row.
             let presented = core
                 .tier
                 .index_of(core.rows.body_ids[j])
                 .map_or(1.0, |i| core.tier.target_scales[i]);
-            let chance = tier_fire::hit_chance(
-                range,
-                core.rows.radii[j] * presented,
-                cannon.hit_radius,
-                cannon.muzzle_speed,
-                tier_fire::closing_speed(
-                    core.rows.positions[r],
-                    core.rows.velocities[r],
-                    core.rows.positions[j],
-                    core.rows.velocities[j],
-                ),
-                rc.aim_error_rad,
-                rc.miss_m,
-                cannon.muzzle_speed * cannon.lifetime_s,
-                excess,
+            let closing = tier_fire::closing_speed(
+                core.rows.positions[r],
+                core.rows.velocities[r],
+                aim_at,
+                core.rows.velocities[j],
             );
-            if tier_fire::roll(core.tier_seed, tick, ordinal, m as i64)
-                < chance * cannon.tier_scale
-            {
+            let chance = |radius_m: f64| {
+                tier_fire::hit_chance(
+                    range,
+                    radius_m,
+                    cannon.hit_radius,
+                    cannon.muzzle_speed,
+                    closing,
+                    rc.aim_error_rad,
+                    rc.miss_m,
+                    cannon.muzzle_speed * cannon.lifetime_s,
+                    excess,
+                ) * cannon.tier_scale
+            };
+            let hull_m = core.rows.radii[j] * presented;
+            let drawn = tier_fire::roll(core.tier_seed, tick, ordinal, m as i64);
+            // One draw says it all: on the part, else past it on the hull round it, else a miss.
+            let at = match part {
+                Some(at) if drawn < chance(rc.part_m) => Some(at),
+                Some(_) => (drawn < chance(hull_m.min(rc.part_m * tier_fire::ROUND_PART))).then_some(core.rows.positions[j]),
+                None => (drawn < chance(hull_m)).then_some(core.rows.positions[j]),
+            };
+            if let Some(at) = at {
                 core.tier_hits_total += 1;
-                let (body, at) = (core.rows.body_ids[j], core.rows.positions[j]);
+                let body = core.rows.body_ids[j];
                 core.tier_hits.push(body, cannon.body_id, cannon.damage, at);
             }
         }

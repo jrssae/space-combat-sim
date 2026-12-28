@@ -40,13 +40,17 @@ the petals' hinges, the eye and the beams' ends, `styles/vorlon_fighter.py` its 
 - **The pilot's eye** is at (0, 2.1, 2.2) in the hardpoints frame, above the axis, so the ball of light where the beams meet lies 4.4 degrees below the
   aim point. There is no cockpit mesh: the pilot looks out through the skin (Q280, Q352; `hull_organic_inside.gdshader`,
   `HullSheenMaterial.set_inside`), which is clear within 25 degrees of the aim point; from 40 degrees its blotches are a veil 10 % opaque.
+  The four tendrils stand solid round the aim point in the paint they wear outside (`hull_prongs.gdshader`, a second pass over the clear skin);
+  they come in from 6 to 12 m ahead of the hull's middle, where they leave the lobes,
+  the upper one farther ahead, short of the crest of its bow, which the pilot sees from below. The manifest's `prongs` says where they are
+  (`PRONGS` in `parts/vorlon_fighter.py`).
 - **Death.** It bursts at once (no staged break-up, which is the Starfury chunks' own), `heavy_fighter_death`; its chunks are `hull` and the four petals.
 - **Collision.** 48 boxes; between the tendrils and between the petals it is open.
 - **Budget (a fighter).** 38 838 triangles of 40 000; one 2 048 px atlas with a 4 096 px normal map, 29.3 MB of 32, the low set 7.3 MB of 10.
   **Far mesh:** 1 200 triangles from 284 m, held by `assert_far_mesh_holds`.
 - **Mass and inertia** from the skin that shows at the Starfury's areal density: 172.5 t, (14 302 000, 14 301 700, 10 937 300) kg m2.
 - **Flight** (set by hand, nothing measured from the show): 36 m/s2 ahead and astern, 18 m/s2 sideways, 1.73, 1.73, 3.45 rad/s2, 66, 66, 99 deg/s;
-  gravitic. Hull 400. `tier_hit_scale` 2.8 is the Nial's, not fitted for this ship.
+  gravitic. Hull 600. `tier_hit_scale` 2.8 is the Nial's, not fitted for this ship.
 - **Pilot.** `vorlon_fighter`: the allied Starfury pilot's skill, a little more aggressive, breaks off below 15 % hull.
 - **Tests.** `tools/procgen/tests/test_vorlon_fighter.py`; `tests/unit/test_vorlon_fighter.gd`, `test_vorlon_fighter_look.gd`, `test_bow_shield.gd`, `test_wing_fold.gd`;
   `tests/integration/test_vorlon_fighter_in_flight.gd`; the fight in `test_faction_fights.gd` (`vorlon_fight.json`, four a side).

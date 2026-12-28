@@ -342,6 +342,7 @@ impl ScsSimCore {
         {
             self.rows.surfaces = Some(Arc::clone(&self.surfaces));
         }
+        self.rows.mark_carried(|body| self.row_of_id.get(&body).copied());
     }
 
     fn close_tick(&mut self) {

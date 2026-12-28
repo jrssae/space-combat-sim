@@ -32,14 +32,14 @@
 
 The skin looks wet (`parts/drakh_carrier_paint.py`, `FINISHES`; `styles/drakh_carrier.py`, `GLOSS`, `FINISH`): each hexagon scale (72 m) is
 glossy, roughness 0.36 to 0.48 from scale to scale, with a rim 7 m wide that is up to 0.30 duller. So the scales show inside the star's
-highlight and hardly outside it. The belly, the hollows, the drive faces and the fittings are dull (0.9). Only the roughness map
+highlight and hardly outside it. The hollows, the recesses, the drive faces and the fittings are dull (0.9). Only the roughness map
 carries this; the paint has no highlight in it.
 
 ## Guns
 
 One steady blue-green beam from the snout, as strong as six (Q264, Q287), and twelve pulse guns in six pods; no light guns.
 
-- **Beam.** `drakh_beam`: sustained, 150 a second for 4 s of every 8, 8 km, 60 m wide as drawn, swinging 30 degrees off the bow.
+- **Beam.** `drakh_beam`: sustained, 90 a second for 4 s of every 8, 8 km, 60 m wide as drawn, swinging 30 degrees off the bow.
   Its mouth sees a clear cone of 34 degrees, and no pod can come ahead of it.
 - **Pods.** `drakh_pulse`, two barrels a pod. Each pod turns as a whole about the line its neck comes in along (up for the bow and
   upper stern pods, off the ship's side for the lower stern pods, which sit on the ends of side arms) and its two barrels tilt on
@@ -58,13 +58,14 @@ Free of the hull over 99 % (bow), 99.7 % (upper stern) and 89 % (lower stern, wh
 ## Fighters
 
 Forty Drakh raiders (Q264, Q318; `drakh_raider`, 200 x 102 x 97 m), one a recess: cradle `cradle_<row>_<column>` holds its raider
-nose to the bow and 8 degrees nose down, its middle 55 m under the skin; it drops straight down and comes back from 260 m below.
+nose to the bow and 8 degrees nose down, its middle 55 m under the skin; it drops straight down and comes back from 260 m below. Four are out at once unless a fleet or scenario says otherwise (`out_at_once`); the others
+hang in sight, each its far mesh ([carriers launch and recover](../../architecture/capital-ships/carrier-launch.md) "Warships on racks").
 
 ## Game data
 
-- `assets/ships/drakh_carrier.tres`: 4.85e9 kg, hull 50 000, gravitic drive with no plume (the arms' inner faces are its `drive` surface,
+- `assets/ships/drakh_carrier.tres`: 4.85e9 kg, hull 24 000, gravitic drive with no plume (the arms' inner faces are its `drive` surface,
   painted as at full thrust; coasting shows 0.085 of it). `data/capitals/handling.json` gives
-  it 3 m/s² ahead and at most 25.2 degrees a second; few ships turn more slowly: the Asimov liner and the Vorlon heavy cruiser (the Explorer has the same share). It opens its own jump points and fits no gate (Q67).
+  it 3 m/s² ahead and at most 6 degrees a second, which it takes 6 s to reach: half a turn lasts 38 s. Only the Explorer is as cumbersome. It opens its own jump points and fits no gate (Q67).
 - `data/capitals/loadouts.json`: 1 `drakh_beam`, 6 `drakh_pulse` (two barrels each), 40 `drakh_raider`.
 - Damage sections: bow (bridge, 0.26), belly (hangar, 0.30), stern (reactor, 0.20), arm_r and arm_l (engine, 0.12 each).
 

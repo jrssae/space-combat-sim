@@ -37,9 +37,9 @@ func register() -> void:
 				"doc": "Wall-clock cost of the last tick's native gun step, us (a readout)"},
 		&"kernel_us": {"get": func() -> float: return guns.kernel_us, "type": TYPE_FLOAT,
 				"doc": "Wall-clock cost of the last tick's gun kernels alone, us (a readout)"},
-		&"far_hits": {"get": func() -> int: return guns.far.hits, "type": TYPE_INT,
+		&"far_hits": {"get": func() -> int: return guns.far.landing.hits, "type": TYPE_INT,
 				"doc": "Hits far capitals' rolls landed since the last reset (M10-T85)"},
-		&"far_damage": {"get": func() -> float: return guns.far.damage_landed, "type": TYPE_FLOAT,
+		&"far_damage": {"get": func() -> float: return guns.far.landing.damage_landed, "type": TYPE_FLOAT,
 				"doc": "Hull points those far hits carried since the last reset"},
 		&"far_rolls": {"get": func() -> int: return int(guns.far_readouts()[0]), "type": TYPE_INT,
 				"doc": "Far ships' rolls (one a ship a second) since the rows were made"},
@@ -52,7 +52,7 @@ func register() -> void:
 		&"friend_waits": {"get": func() -> String: return waits_line(guns.friend_waits(_focused())),
 				"doc": "How long the focused capital's guns and launchers held for a friend in their line"},
 		&"focus": {"get": func() -> String: return "; ".join(_describe(_focused())),
-				"doc": "The focused capital's mounts: weapon, target, shots, working"},
+				"doc": "The focused capital's launch tubes and rounds left, and its mounts: weapon, target, shots, working"},
 	}), guns)
 	DebugConsole.registry.register_command(ConsoleCommand.new(COMMAND,
 			"Capital guns and launchers (M10-T14): info, fire [player|selection|<capital name>] (a test shot from the focused "
@@ -104,6 +104,9 @@ func _describe(ship: CapitalShip) -> PackedStringArray:
 		return lines
 	if guns.is_held(ship):
 		lines.append("%s holds its fire" % ship.targetable.display_name)
+	if guns.tubes.has(ship):
+		var tubes: Vector3i = guns.tubes.of(ship)
+		lines.append("%d of %d launch tubes loaded, %d rounds left" % [tubes.x, tubes.y, tubes.z])
 	for k: int in guns.mounts_of(ship):
 		var s: Dictionary = guns.state(k)
 		var m: Dictionary = s["mount"]

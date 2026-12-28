@@ -271,7 +271,8 @@ fn avoidance_goes_round_the_skin_not_the_bounding_sphere() {
 
 #[test]
 fn the_fire_lane_is_blocked_by_a_friendly_big_hulls_volumes_only() {
-    use crate::kernels::pilot::{FRIENDLY, fire_lane};
+    use crate::kernels::pilot::fire_lane;
+    use crate::relations::FRIENDLY;
     let rows = row_with(tunnel(), Vector3::ZERO, Basis::IDENTITY);
     let relations = [FRIENDLY];
     // Down the tunnel: clear.
@@ -562,6 +563,22 @@ fn fin() -> Surface {
 }
 
 #[test]
+fn a_sharp_edge_grown_by_a_ships_room_reaches_no_further_than_that_room() {
+    // A blade 1 km long that comes to an edge at z = 0: moved out face by face it would reach 40 times the room past that edge.
+    let blade = vec![
+        -50.0, 0.0, 0.0, 50.0, 0.0, 0.0, -50.0, -25.0, 1000.0, 50.0, -25.0, 1000.0, -50.0, 25.0, 1000.0, 50.0, 25.0, 1000.0,
+    ];
+    let mut s = from_packed(&packed_box([0.0, 0.0, 500.0], [50.0, 25.0, 500.0]), 0.0);
+    let mut flat = vec![0.0, 6.0];
+    flat.extend(blade);
+    add_hulls(&mut s, &flat);
+    let room = 300.0;
+    assert!(sweep(&s, [0.0, 0.0, -2000.0], [0.0, 0.0, -400.0], room).is_none(), "400 m before the edge its way is free");
+    let (t, _) = sweep(&s, [0.0, 0.0, -2000.0], [0.0, 0.0, 0.0], room).expect("the edge stands in its way");
+    assert!((2000.0 * t - 1700.0).abs() < 1e-6, "it gets to its room from the edge: {}", 2000.0 * t);
+}
+
+#[test]
 fn a_way_that_meets_a_thin_plates_face_is_found_though_its_nearest_point_is_an_edge() {
     use crate::v3::dot;
     let rows = row_with(fin(), Vector3::ZERO, Basis::IDENTITY);
@@ -635,4 +652,114 @@ fn a_bolt_across_two_sections_meeting_at_a_cut_names_the_one_it_meets_first() {
     assert_eq!(k, 0, "square on the cut, where both start at once: the earlier listed");
     let (_, k) = sweep(&s, [100.0, 0.0, 30.0], [-100.0, 0.0, 30.0], 0.0).unwrap();
     assert_eq!(k, 1, "across the stern alone");
+}
+
+#[test]
+fn a_tool_finds_the_skin_of_a_hull_and_not_its_box() {
+    // A ramp from 0 at x 0 up to 10 at x 40, in a box of its full height.
+    let mut s = from_packed(&packed_box([20.0, 5.0, 0.0], [20.0, 5.0, 10.0]), 0.0);
+    let ramp = [
+        0.0, 0.0, -10.0, 40.0, 0.0, -10.0, 40.0, 10.0, -10.0, 0.0, 0.0, 10.0, 40.0, 0.0, 10.0, 40.0, 10.0, 10.0,
+    ];
+    let mut flat = vec![0.0, 6.0];
+    flat.extend(ramp);
+    add_hulls(&mut s, &flat);
+    let over = [8.0, 9.0, 0.0];
+    assert_eq!(nearest(&s, over).unwrap().0, 0.0, "inside the box");
+    let slope = (17.0_f64).sqrt(); // the face's normal is (-1, 4) of this length
+    let (d, p) = nearest_skin(&s, over).unwrap();
+    assert!((d - (4.0 * 9.0 - 8.0) / slope).abs() < 1e-6, "{d}");
+    assert!((p[1] - p[0] / 4.0).abs() < 1e-6, "on the slope: {p:?}");
+    // Past the corner at the top, and past an edge: the corner and the edge themselves.
+    let (d, p) = nearest_skin(&s, [43.0, 14.0, 10.0]).unwrap();
+    assert!((d - 5.0).abs() < 1e-3 && len3(sub3(p, [40.0, 10.0, 10.0])) < 1e-3, "{d} {p:?}");
+    let (d, _) = nearest_skin(&s, [43.0, 14.0, 22.0]).unwrap();
+    assert!((d - 13.0).abs() < 1e-3, "{d}");
+    // Inside, the point itself; a volume without a hull goes by its shape.
+    assert_eq!(nearest_skin(&s, [30.0, 1.0, 0.0]).unwrap(), (0.0, [30.0, 1.0, 0.0]));
+    let mut two = packed_box([20.0, 5.0, 0.0], [20.0, 5.0, 10.0]);
+    two.extend(packed_box([8.0, 12.0, 0.0], [1.0, 1.0, 1.0]));
+    let mut s = from_packed(&two, 0.0);
+    add_hulls(&mut s, &flat);
+    assert_eq!(nearest_skin(&s, over).unwrap(), (2.0, [8.0, 11.0, 0.0]), "the nearer of the two");
+}
+
+#[test]
+fn the_nearest_point_of_a_hull_is_right_all_round_it() {
+    // A lump of a dozen points on a ball: from every side the answer is in the hull, and no corner or point between two is nearer.
+    let points: Vec<[f64; 3]> = (0..12)
+        .map(|i| {
+            let (a, h) = (f64::from(i) * 2.399963, 1.0 - (f64::from(i) + 0.5) / 6.0);
+            let r = (1.0 - h * h).sqrt();
+            [40.0 * r * a.cos(), 25.0 * h, 60.0 * r * a.sin()]
+        })
+        .collect();
+    let planes = hull_planes(&points);
+    for i in 0..500 {
+        let (a, h) = (f64::from(i) * 2.399963, 1.0 - (f64::from(i) + 0.5) / 250.0);
+        let (r, far) = ((1.0 - h * h).sqrt(), 70.0 + f64::from(i % 7) * 40.0);
+        let q = [far * r * a.cos(), far * h, far * r * a.sin()];
+        let face = (0..planes.len())
+            .max_by(|&x, &y| {
+                let off = |k: usize| dot3([planes[k][0], planes[k][1], planes[k][2]], q) - planes[k][3];
+                off(x).total_cmp(&off(y))
+            })
+            .unwrap();
+        let p = nearest_in_hull(&planes, face, q);
+        assert!(planes.iter().all(|n| dot3([n[0], n[1], n[2]], p) - n[3] < 1e-5), "in the hull from {q:?}");
+        // The nearest point of a convex body: nothing of it lies on the near side of the plane through that point facing `q`.
+        let to = sub3(q, p);
+        for corner in &points {
+            assert!(dot3(to, sub3(*corner, p)) < 1e-3 * len3(to), "nothing of it is nearer from {q:?}");
+        }
+    }
+}
+
+// A door in a hull: its leaves are the last volumes, told anew as they move and gone once it is open.
+#[test]
+fn a_door_told_anew_stops_a_bolt_where_it_stands_and_leaves_the_hull_as_it_was() {
+    let mut s = tunnel();
+    let hull = s.volumes.len();
+    let (girth, reach) = (s.girth, s.reach);
+    let through = |s: &Surface, x: f64| sweep(s, [x, 0.0, 300.0], [x, 0.0, -300.0], 0.0);
+    assert!(through(&s, 0.0).is_none(), "no door yet");
+    // Two leaves across the mouth, the second one a hull thinner than its box.
+    let mut door = packed_box([-23.5, 0.0, 99.0], [23.5, 17.0, 1.0]);
+    door.extend(packed_box([23.5, 0.0, 99.0], [23.5, 17.0, 1.0]));
+    let mut wedge = vec![1.0, 8.0];
+    for x in [0.0, 47.0] {
+        for y in [-17.0, 17.0] {
+            for z in [98.0, 98.5] {
+                wedge.extend([x, y, z]);
+            }
+        }
+    }
+    set_tail(&mut s, hull, &door, &wedge);
+    assert_eq!(s.volumes.len(), hull + 2);
+    let (t, k) = through(&s, -10.0).expect("shut");
+    assert_eq!((k, (300.0 - 600.0 * t).round()), (hull, 100.0));
+    let (t, k) = through(&s, 10.0).expect("shut");
+    assert_eq!((k, 300.0 - 600.0 * t), (hull + 1, 98.5), "on the hull's face, not its box's");
+    assert_eq!(nearest(&s, [0.0, 0.0, 120.0]).map(|(d, _, _)| d.round()), Some(20.0), "a pilot reads it as hull");
+    // Drawn half aside: free between the leaves.
+    set_tail(&mut s, hull, &packed_box([-35.0, 0.0, 99.0], [12.0, 17.0, 1.0]), &[]);
+    assert_eq!(s.volumes.len(), hull + 1);
+    assert!(through(&s, 0.0).is_none() && through(&s, -30.0).is_some());
+    set_tail(&mut s, hull, &[], &[]);
+    assert_eq!((s.volumes.len(), s.hulls.len(), s.girth, s.reach), (hull, hull, girth, reach));
+    assert!(through(&s, -30.0).is_none(), "open");
+    set_tail(&mut s, 99, &door, &[]);
+    assert_eq!(s.volumes.len(), hull + 2, "a number past the end adds at the end");
+}
+
+#[test]
+fn the_way_out_of_a_volume_points_from_its_skin_and_is_none_inside() {
+    let s = from_packed(&packed_box([10.0, 0.0, 0.0], [2.0, 3.0, 4.0]), 0.0);
+    let top = outward(&s.volumes[0], [11.0, 3.5, -1.0]).unwrap();
+    assert!((top[0].abs() + (top[1] - 1.0).abs() + top[2].abs()) < 1e-9, "off the top face: {top:?}");
+    assert!(outward(&s.volumes[0], [10.5, 1.0, 0.0]).is_none(), "a point inside has none");
+    let c = from_packed(&packed_capsule([0.0, 0.0, 0.0], 5.0, 2.0), 0.0);
+    let side = outward(&c.volumes[0], [3.0, 1.0, 3.0]).unwrap();
+    let k = std::f64::consts::FRAC_1_SQRT_2;
+    assert!(((side[0] - k).abs() + side[1].abs() + (side[2] - k).abs()) < 1e-9, "round the capsule: {side:?}");
 }

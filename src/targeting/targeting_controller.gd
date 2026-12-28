@@ -1,7 +1,7 @@
 class_name TargetingController
 extends Node
 ## The ship's targeting computer (architecture §3, §6.3): a thin node around the pure `TargetingSystem`. Every
-## physics tick it drops a selection that left its reach or play; `apply(cmd)` handles the `target_next` / `target_ahead`
+## physics tick it drops a selection that left its reach or play; `apply(cmd)` handles the `target_nearest` / `target_ahead`
 ## edges. The player's controller (`keeps_candidates`) also rebuilds its whole candidate list from group `targetable` every
 ## tick, for the HUD and the radar; other ships build theirs only when asked (M4-T02). Lists are built from the live nodes,
 ## so nothing survives a `World.rebase()` stale.
@@ -93,11 +93,6 @@ func setup(body: RigidBody3D, register_console: bool = false) -> void:
 	_bind()
 
 
-## Whether the core runs this controller's selection check now (M4-T35).
-func on_core() -> bool:
-	return _sim != null
-
-
 ## Sets the sensor range (`TargetingSystem.sensor_range_m`) and tells the core's check, which took the range when it bound.
 func set_sensor_range_m(value: float) -> void:
 	system.sensor_range_m = value
@@ -150,13 +145,13 @@ func refresh() -> void:
 	_emit_if_changed(before)
 
 
-## Applies this tick's combat command: `target_next` / `target_prev` cycle by range, `target_ahead` picks the target nearest the
+## Applies this tick's combat command: `target_prev` steps back through the targets, `target_ahead` picks the one nearest the
 ## nose, `target_nearest` toggles between the nearest and the 2nd nearest enemy (M5-T25). All act on candidates gathered
 ## now, so it does not matter whether the caller runs before this node.
 func apply(cmd: CombatCommand) -> void:
 	if cmd != null and cmd.subsystem_next and _has_body():
 		cycle_subsystem()
-	if cmd == null or not (cmd.target_next or cmd.target_prev or cmd.target_ahead or cmd.target_nearest) or not _has_body():
+	if cmd == null or not (cmd.target_prev or cmd.target_ahead or cmd.target_nearest) or not _has_body():
 		return
 	var before: int = system.selected_id()
 	_gather()
@@ -165,8 +160,6 @@ func apply(cmd: CombatCommand) -> void:
 		var pick: int = TargetCategories.tap_pick(system.in_range(at), at, system.own_faction, system.selected_id())
 		if pick != TargetingSystem.NO_TARGET:
 			system.select_id(pick, at)
-	if cmd.target_next:
-		system.select_next(_ship_position())
 	if cmd.target_prev:
 		system.select_prev(_ship_position())
 	if cmd.target_ahead:

@@ -54,16 +54,16 @@ has 4 146 triangles and takes over 9.5 km out, where the outline matches to 0.96
 
 | | G'Quan |
 |---|---|
-| Hull points | 30 000 |
+| Hull points | 33 000 |
 | Heavy laser, two | locked ahead; they meet on the middle line at the target's range, no nearer than 769 m ahead of the muzzles |
-| Twin particle cannon, two | one a wingtip pod, locked ahead |
+| Twin particle cannon, two | one a wingtip pod, locked ahead; two shots a second each; a bolt takes two interceptor pulses |
 | Energy mines, two racks | dropped astern from the tips of the tails, one each every 20 s |
 | Interceptors, turrets | none: the model's six light turrets are left out (Q225) |
 | Fighters | 24 Frazi, 12 a hall |
 | Jump | its own point |
 | Mass | 5.75e8 kg; its inertia is the build's estimate |
-| Drive | reaction: it flips to brake; 4 m/s2 ahead |
-| Turns | 0.85 of the raider carrier's rates (`data/capitals/handling.json`; Q325) |
+| Drive | reaction: it flips to brake; 9 m/s2 ahead, 3.8 to the side |
+| Turns | at up to 26 deg/s, a half turn in 10.3 s (`data/capitals/handling.json`) |
 
 - **Every gun is locked ahead** and **`fights_bow_on` is set** (`loadouts.json`), as for the Omega.
 - **How many Frazi:** a spawn's `fighters` says (`docs/missions/scenario-schema.md`): a number, or `"chance"` for one of the loadout's

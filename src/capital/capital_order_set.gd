@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## - **Attack**: a gun, beam or missile mount in its hardpoints (interceptors and mines do not count), and not a civilian.
 ## - **Launch wing** and **recall**: a hangar whose bays take a fighter of its loadout's launches (a liner's shuttles are no
-##   wing), and not a civilian.
+##   wing), or racks its warships hang on (`WarshipRacks`), and not a civilian.
 ## - **Escort**: something to screen the player with (guns or a wing), and not a civilian.
 ## - **Hold position** and **sitrep**: every capital (its helm and its captain).
 ## - **Jump out**: a hull that opens its own jump point (`ShipSpec.can_open_jump_point`; not the Nova or the Asimov), or that fades out
@@ -52,8 +52,10 @@ static func is_armed(hardpoints: Dictionary) -> bool:
 	return false
 
 
-## Whether `cap`'s hangar takes a fighter its loadout launches.
+## Whether `cap`'s hangar takes a fighter its loadout launches, or warships hang on its racks.
 static func carries_fighters(cap: CapitalShip) -> bool:
+	if WarshipRacks.of(cap) != null:
+		return true
 	if cap.hangar == null:
 		return false
 	var launches: Variant = CapitalData.hull_entry(String(cap.type_id)).get("launches", {})

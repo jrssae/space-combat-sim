@@ -62,12 +62,14 @@ func _assert_flies_alone(type: StringName) -> void:
 	assert_false(get_tree().paused, "and it did not pause the game")
 
 
-# The comms menu refuses for want of a wing. Only a capital with turrets or a jump point of its own opens it, on its own
-# ship's orders (Q207), and no wing order is among them.
+# The comms menu refuses for want of a wing. Only a capital with turrets, a jump point of its own, a fade or a hold opens it, on
+# its own ship's orders (Q207), and no wing order is among them.
 func _assert_no_wing_orders_on_the_menu(type: StringName) -> void:
 	var refused: String = main.comms.open()
 	var capital: CapitalShip = main.own_ship.flown()
-	if capital == null or (TurretOrders.weapons_of(capital) == 0 and not capital.can_open_jump_point()):
+	var orders: bool = capital != null and (TurretOrders.weapons_of(capital) > 0 or capital.can_open_jump_point()
+			or CapitalData.fades(capital.type_id) or (capital.poses != null and capital.poses.opens_by_order()))
+	if not orders:
 		assert_string_contains(refused, "no wing", "%s: the comms menu has no wing orders" % type)
 		return
 	assert_eq(refused, "", "%s: its own orders" % type)
@@ -154,7 +156,7 @@ func test_a_flight_handed_over_by_a_swap_engages_at_will() -> void:
 	assert_eq(main.ship_swap.swap_to(ShipCatalog.PLAYER_TYPE), "")
 	await _ticks(2)
 	assert_eq(wing.leader, main.combatant, "the Starfury retakes the flight")
-	assert_eq(wing.order, AiContext.Order.ENGAGE_AT_WILL, "with the order it has by then")
+	assert_eq(wing.order, AiContext.Order.FORM_ON_ME, "and it forms up on the player again")
 
 
 func test_a_flight_lost_while_in_the_shuttle_leaves_an_empty_alpha_that_fills() -> void:

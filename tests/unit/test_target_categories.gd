@@ -1,5 +1,5 @@
 extends GutTest
-## TargetCategories, pure (M5-T25): identification, the six categories, nearest-eight ordering and the target button's tap, on
+## TargetCategories, pure (M5-T25): identification, the categories, nearest-eight ordering and the target button's tap, on
 ## hand-built cases and on seeded sets of 500 checked against an independent sort.
 
 const C := TargetCategories.Category
@@ -37,7 +37,7 @@ func _seeded(rng_seed: int, centre: Vector3) -> Array[TargetInfo]:
 		elif kind == 8:
 			out.append(_info(i + 1, at, Factions.NEUTRAL, Targetable.Role.BEACON, 1.0e6))
 		else:
-			out.append(_info(i + 1, at, &"narn"))
+			out.append(_info(i + 1, at, [&"narn", &"centauri"][i % 2]))  # warships of two neutral peoples
 	return out
 
 
@@ -49,9 +49,17 @@ func _expected(info: TargetInfo, own: Vector3) -> C:
 		return C.NAVIGATION
 	if info.faction == Factions.RAIDERS:
 		return C.ENEMIES
-	if info.role == Targetable.Role.CIVILIAN or info.faction != OWN:
+	if info.role == Targetable.Role.CIVILIAN:
 		return C.CIVILIAN
-	return C.ALLIES
+	return C.ALLIES if info.faction == OWN else C.MILITARY
+
+
+# The section: the category, or for a warship of a neutral people that people's own.
+func _expected_section(info: TargetInfo, own: Vector3) -> int:
+	var category: C = _expected(info, own)
+	if category != C.MILITARY:
+		return category
+	return TargetCategories.MILITARY_SECTIONS + Factions.table().ids().find(info.faction)
 
 
 func _ids(list: Array[TargetInfo]) -> Array[int]:
@@ -81,7 +89,7 @@ func test_each_kind_of_contact_falls_in_its_category() -> void:
 	assert_eq(TargetCategories.category_of(_info(1, far, OWN, Targetable.Role.CIVILIAN, 15000.0), own, OWN), C.CIVILIAN,
 			"a civilian of the pilot's own people is a civilian, not an ally")
 	assert_eq(TargetCategories.category_of(_info(1, far, &"narn", Targetable.Role.CIVILIAN, 15000.0), own, OWN), C.CIVILIAN)
-	assert_eq(TargetCategories.category_of(_info(1, near, &"narn"), own, OWN), C.CIVILIAN, "a neutral people's ship is not an ally")
+	assert_eq(TargetCategories.category_of(_info(1, near, &"narn"), own, OWN), C.MILITARY, "a neutral people's warship is military")
 	assert_eq(TargetCategories.category_of(_info(1, far, Factions.NEUTRAL, Targetable.Role.BEACON, 1.0e6), own, OWN), C.NAVIGATION)
 	assert_eq(TargetCategories.category_of(_info(1, near, Factions.RAIDERS, Targetable.Role.CIVILIAN, 15000.0), own, OWN), C.ENEMIES,
 			"a hostile civilian is an enemy first")
@@ -94,21 +102,24 @@ func test_five_hundred_candidates_sort_into_categories_nearest_first() -> void:
 		var candidates: Array[TargetInfo] = _seeded(rng_seed, own)
 		var sorted: Dictionary = TargetCategories.sort_all(candidates, own, OWN)
 		var total: int = 0
-		for category: C in TargetCategories.ORDER:
-			var expected: Array[TargetInfo] = candidates.filter(func(info: TargetInfo) -> bool: return _expected(info, own) == category)
+		var sections: Array[int] = TargetCategories.sections(sorted)
+		assert_eq(sections.size(), TargetCategories.ORDER.size() + 2, "seed %d: the six fixed sections and two militaries" % rng_seed)
+		for section: int in sections:
+			var expected: Array[TargetInfo] = candidates.filter(
+					func(info: TargetInfo) -> bool: return _expected_section(info, own) == section)
 			expected.sort_custom(func(a: TargetInfo, b: TargetInfo) -> bool:
 				var ra: float = TargetingSystem.range_between(own, a.position)
 				var rb: float = TargetingSystem.range_between(own, b.position)
 				return ra < rb or (ra == rb and a.id < b.id))
-			var got: Array[TargetInfo] = sorted[category]
-			assert_eq(_ids(got), _ids(expected), "seed %d, %s" % [rng_seed, TargetCategories.NAMES[category]])
-			assert_eq(_ids(TargetCategories.nearest(candidates, category, own, OWN)), _ids(expected).slice(0, TargetCategories.RING_SIZE),
-					"seed %d, %s: the nearest eight" % [rng_seed, TargetCategories.NAMES[category]])
+			var got: Array[TargetInfo] = sorted[section]
+			assert_eq(_ids(got), _ids(expected), "seed %d, %s" % [rng_seed, TargetCategories.section_name(section)])
+			assert_eq(_ids(TargetCategories.nearest(candidates, section, own, OWN)), _ids(expected).slice(0, TargetCategories.RING_SIZE),
+					"seed %d, %s: the nearest eight" % [rng_seed, TargetCategories.section_name(section)])
 			total += got.size()
 		var summary: Dictionary = TargetCategories.summarise(candidates, own, OWN)
-		for category: C in TargetCategories.ORDER:
-			assert_eq(int(summary["counts"][category]), (sorted[category] as Array).size(), "seed %d: the one-pass count" % rng_seed)
-		assert_eq(total, 500, "seed %d: every candidate is in exactly one category" % rng_seed)
+		for section: int in sections:
+			assert_eq(int(summary["counts"][section]), (sorted[section] as Array).size(), "seed %d: the one-pass count" % rng_seed)
+		assert_eq(total, 500, "seed %d: every candidate is in exactly one section" % rng_seed)
 		assert_eq((sorted[C.OBJECTIVES] as Array).size(), 0, "objectives come from the mission, not the candidates")
 		assert_gt((sorted[C.ENEMIES] as Array).size(), TargetCategories.RING_SIZE, "seed %d: enough enemies to cut to eight" % rng_seed)
 		assert_gt((sorted[C.UNKNOWN] as Array).size(), TargetCategories.RING_SIZE)

@@ -12,9 +12,10 @@ func test_nav_beta_is_listed_with_the_escort_objective() -> void:
 	assert_true(run("mission goto depart").ok)
 	await _ticks(2)
 	assert_eq(api().objective_state(&"escort"), ObjectiveBook.ACTIVE)
-	assert_eq((api().book.subject(&"escort")["actors"] as PackedStringArray)[0], "NAV BETA", "the escort is about NAV BETA first")
+	assert_eq(api().book.subject(&"escort")["leads"], PackedStringArray([_civilian_name(), "NAV BETA"]),
+			"the escort leads to the ship and to NAV BETA")
 	var listed: Dictionary = {}
-	for entry: Dictionary in main.target_menu._objectives():
+	for entry: Dictionary in main.services.objectives.targets():
 		listed[String(entry["label"])] = entry
 	assert_true(listed.has("NAV BETA"), "the target menu's objectives list NAV BETA from the hand-over: %s" % str(listed.keys()))
 	assert_ne(int((listed.get("NAV BETA", {}) as Dictionary).get("target_id", 0)), 0, "as the buoy itself, to pick for a waypoint")
@@ -176,7 +177,7 @@ func test_destroying_a_carrier_is_the_optional_objective() -> void:
 	assert_eq(api().objective_state(&"carrier"), ObjectiveBook.ACTIVE)
 	# Its death blast (a modest one, scaled to the strike carrier) takes the raiders near it; those out of its reach
 	# fight on, and the blast is small enough that some always are.
-	var blast: BlastSpec = BlastTable.capital_death((carrier_run.carrier as CapitalShip).type_id, carrier_run.carrier.carrier_class(), carrier_run.carrier.faction, "reactor")
+	var blast: BlastSpec = DestructionDirector.capital_blast(carrier_run.carrier, carrier_run.carrier.global_transform)[0]
 	# A raider is only 60 points: a launched wave still hovering within 100 m of its carrier dies with it, so the carrier
 	# is killed once the raiders have headed for the civilian and most are clear of the blast.
 	var clear_m: float = blast.radius_m + 100.0
@@ -302,6 +303,31 @@ func test_losing_the_civilian_fails_it_with_controls_last_line() -> void:
 	assert_string_contains(api().dialog.current.text, _civilian_name())
 	await wait_for("the debrief", func() -> bool: return debrief() != null, 600)
 	assert_eq(_objective_states()["escort"], "failed")
+
+
+func test_a_civilian_left_stopped_among_raiders_is_lost_as_a_destroyed_one_is() -> void:
+	DebugConsole.flags.invulnerable = true
+	await _fly()
+	assert_true(run("mission goto wave_one").ok)
+	await _ticks(2)
+	var rule: StoppedShips = main.services.stopped_ships
+	rule.rules["near_m"] = 1.0e6  # the wave is on its way: near enough
+	rule.rules["lost_after_s"] = 3.0
+	var civilian: Combatant = _civilian()
+	civilian.parts.engine_hp = 1.0
+	var stern: Vector3 = Vector3.ZERO
+	for i: int in civilian.ship.get_layout().nozzle_count():
+		if ThrusterLayout.is_main_group(civilian.ship.get_layout().nozzle_groups[i]):
+			stern = civilian.ship.get_layout().nozzle_positions[i]
+	civilian.damageable.apply_hit(HitInfo.new(0, 0, Factions.RAIDERS, 6.0, civilian.ship.global_transform * stern))
+	assert_true(civilian.ship.adrift)
+	await _ticks(60)
+	assert_false(api().has_ended(), "there is time to free it")
+	await wait_for("the end", func() -> bool: return api().has_ended(), 300)
+	assert_eq(api().result["reason"], "objective failed: escort")
+	assert_eq(api().dialog.current.id, &"control_civilian_lost")
+	assert_false(civilian.damageable.hull.destroyed)
+	assert_eq(api().fact(&"civilians_lost"), 1.0)
 
 
 func test_losing_the_player_fails_it_with_alpha_twos_last_line() -> void:

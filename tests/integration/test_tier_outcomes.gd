@@ -17,7 +17,8 @@ extends TestSteps
 ##   seeds); the tier's win share
 ##   (the side with the larger share of its hull left after 30 s) within one seed in three of full fidelity's, the spread the
 ##   sweep showed between neighbouring counts; each seed's hits within a factor of two.
-## - A cruiser (a Hyperion) against 12 invulnerable fighters, 30 s: their hull loss (damage over hull) within 15 %.
+## - A cruiser (a Hyperion) against 12 invulnerable fighters, 30 s, seeds 11 to 18: their mean hull loss (damage over hull) within
+##   15 %. One seed's loss swings by a third either way, more than the bound.
 ## - Far missiles: a cruiser launching at a hostile Omega with interceptors, 180 s (it launches slowly): the share shot down within 15 %.
 ## Real pooled ships, drivers, Jolt, the hit resolver and the core, on the threaded step (M4-T37 ended Q54's both-schedules rule).
 ## The duel runs in the gate (a slow file); the even fight, the cruiser and the far missiles are balance tests (GUT_BALANCE=1,
@@ -27,6 +28,7 @@ const SCHEDULES: Array[StringName] = [&"threaded"]  # M4-T37: the inline step an
 const SEEDS: Array[int] = [1, 2, 3]
 const FIGHT_TICKS: int = 1800
 const MISSILE_TICKS: int = 10800
+const CRUISER_SEEDS: Array[int] = [11, 12, 13, 14, 15, 16, 17, 18]
 const DUEL_SHOTS: int = 1000
 ## The engagements a duel samples, whatever the shot count: Q76's two-cannon Starfury fires twice the bolts, so 1 000 shots
 ## came in half the rounds, and the to-hit rate of two rounds swings more than the model's 10 % (seeds from 50 000 hold).
@@ -276,21 +278,26 @@ func test_a_cruiser_against_twelve_fighters_in_the_tier_hurts_them_as_at_full_fi
 	if BalanceTests.skip(self):  # a fairness judgement on held-out seeds (GUT_BALANCE=1, scripts/run_tests.sh --balance)
 		return
 	for schedule: StringName in SCHEDULES:
-		var full: Dictionary = await _cruiser_fight(false, schedule)
-		var tier: Dictionary = await _cruiser_fight(true, schedule)
-		gut.p("%s cruiser: full fidelity %s; the tier %s" % [schedule, full, tier])
-		assert_true(bool(tier["capital_tiered"]), "%s: the cruiser fought as a tier row" % schedule)
-		assert_gt(float(full["loss"]), 0.0, "%s: the cruiser hurt the fighters at full fidelity" % schedule)
-		assert_lte(absf(float(tier["loss"]) - float(full["loss"])), FIGHT_TOLERANCE * float(full["loss"]),
-				"%s: the fighters' hull loss within 15 %% (%.3f against %.3f)" % [schedule, float(tier["loss"]), float(full["loss"])])
+		var loss_full: float = 0.0
+		var loss_tier: float = 0.0
+		for seed_value: int in CRUISER_SEEDS:
+			var full: Dictionary = await _cruiser_fight(false, schedule, seed_value)
+			var tier: Dictionary = await _cruiser_fight(true, schedule, seed_value)
+			gut.p("%s cruiser, seed %d: full fidelity %s; the tier %s" % [schedule, seed_value, full, tier])
+			assert_true(bool(tier["capital_tiered"]), "%s seed %d: the cruiser fought as a tier row" % [schedule, seed_value])
+			loss_full += float(full["loss"]) / CRUISER_SEEDS.size()
+			loss_tier += float(tier["loss"]) / CRUISER_SEEDS.size()
+		assert_gt(loss_full, 0.0, "%s: the cruiser hurt the fighters at full fidelity" % schedule)
+		assert_lte(absf(loss_tier - loss_full), FIGHT_TOLERANCE * loss_full,
+				"%s: the fighters' mean hull loss within 15 %% (%.3f against %.3f)" % [schedule, loss_tier, loss_full])
 
 
-func _cruiser_fight(tier_on: bool, schedule: StringName) -> Dictionary:
+func _cruiser_fight(tier_on: bool, schedule: StringName, seed_value: int) -> Dictionary:
 	await _world(12, 0, tier_on, schedule)
 	var cap: CapitalShip = w.cruiser(Factions.EARTH_ALLIANCE, "CRUISER", FIGHT_AT, Vector3(0.0, 0.0, -30.0))
 	cap.damageable.invulnerable = true
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 11
+	rng.seed = seed_value
 	var raiders: Array[Combatant] = []
 	var hull: float = 0.0
 	for i: int in 12:

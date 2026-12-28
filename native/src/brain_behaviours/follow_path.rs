@@ -310,6 +310,14 @@ impl PathState {
             let stop = (2.0 * a_slow * maxf(d - 0.5 * Self::arrival_m(route), 0.0)).sqrt();
             speed = minf(speed, maxf(stop, CREEP_MPS));
         }
+        let face = route.faces.get(self.index).copied().unwrap_or(Vector3::ZERO);
+        let fixed = f64::from(length_squared(face)) > 1e-12;
+        // A lane's first point has no leg to be steered along. The nose goes on the change of velocity: kept on the point, a freighter
+        // that drifts past it circles it for good, as its thrusters are too weak to stop the drift.
+        if self.index == 0 && !fixed && route.holds[0] <= 0.0 && Self::lane_spin(route, 0).is_none() {
+            RetreatState::burn(cmd, p, ship, scale(toward, speed as f32), toward, wish);
+            return;
+        }
         let mut along = toward;
         let mut v_des = scale(toward, speed as f32);
         if self.index > 0 {
@@ -330,11 +338,10 @@ impl PathState {
                 v_des = add(scale(along, (speed * ahead) as f32), pull);
             }
         }
-        let face = route.faces.get(self.index).copied().unwrap_or(Vector3::ZERO);
-        let nose = if f64::from(length_squared(face)) > 1e-12 { face } else { along };
+        let nose = if fixed { face } else { along };
         // A nose the lane fixes is brought round before the leg is flown (a freighter turns, then backs in): no way
         // made beyond a quarter turn off, all of it within `ALIGNED_COS`.
-        if f64::from(length_squared(face)) > 1e-12 {
+        if fixed {
             const ALIGNED_COS: f64 = 0.9;
             let cos = f64::from(dot(p.forward, normalized(face)));
             v_des = scale(v_des, clampf(cos / ALIGNED_COS, 0.0, 1.0) as f32);

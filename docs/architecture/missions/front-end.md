@@ -63,13 +63,14 @@ and pause menu (§18.6, §18.27, §18.28, §18.34), the debrief (§18.7), the se
 
 Commands: `retry` (T09: in the debrief, play the same mission again, same scenario and seed, through the loading screen; refused anywhere else); `menu` (back to the front end); `play <scenario_id> [seed] [ship]` (any `data/scenarios/*.json`, through the loading screen
 as the menu does; seed 0 by default, encounters off). Setting: `skip_front_end` (bool, false). Command line: `--scenario=<id>`
-(goes straight to Main with that scenario for the session). T05: `mission [status|skip|goto <step>|objectives|journal]`, registered only while a mission runs (elsewhere `mission` is an unknown command); a bad action, `goto` without a step or with an unknown or past one, and a step given to anything but `goto` are refused. T43: `targetmenu highlight <entry>` points at an entry of the open ring without picking it. T25 and T46: `targetmenu` and `commsmenu` (`open|pick <entry>|highlight <entry>|back|close`); T42: `pausemenu [on|off]`; T17: `encounters` (§18.12).
+(goes straight to Main with that scenario for the session), `--menu-text-size=<px>` (the setting `menu_text_size` for the session; any
+setting whose schema entry has an `arg` can be set so, `SettingsSchema.from_args`). T05: `mission [status|skip|goto <step>|objectives|journal]`, registered only while a mission runs (elsewhere `mission` is an unknown command); a bad action, `goto` without a step or with an unknown or past one, and a step given to anything but `goto` are refused. T43: `targetmenu highlight <entry>` points at an entry of the open ring without picking it. T25 and T46: `targetmenu` and `commsmenu` (`open|pick <entry>|highlight <entry>|back|close`); T42: `pausemenu [on|off]`; T17: `encounters` (§18.12).
 
 `info.md` at the repository root is the full list of commands and providers, held to the game by
 `tests/integration/test_console_command_list.gd`; the keys above are the ones a script is likely to read. M5's settings:
 `skip_front_end`, `encounters`, `encounter_interval_s`, `encounter_max_ships` (§18.12), `master_volume`, `sfx_volume`,
 `ui_volume`, `comms_volume`, `engine_voice_cap` (§18.31, §18.32), `target_hold_s`, `target_menu_blur` (§18.19, §18.21),
-`pause_backdrop`, `pause_backdrop_loop_s` (§18.27), `hull_sheen`, `ambient_level` (§18.14) and `texture_detail` (§18.30). M10's: `capital_shadows` ([rendering](../rendering.md)).
+`menu_text_size` (§18.31), `pause_backdrop`, `pause_backdrop_loop_s` (§18.27), `hull_sheen`, `ambient_level` (§18.14) and `texture_detail` (§18.30). M10's: `capital_shadows` ([rendering](../rendering.md)).
 
 ### §18.6 Front end and pause menu as built (T02)
 
@@ -107,14 +108,18 @@ as the menu does; seed 0 by default, encounters off). Setting: `skip_front_end` 
 - **Ship choice (M10-T98, Q116, Q122).** The Free flight page's first row, `Ship: <name>`, opens the ship list
   (`ShipListScreen`): every ship in `FreeFlightShips.SHIPS` (a new ship is one line there; every finished capital too, [§22.18](../capital-ships/flown-capital.md)) under its faction's name, the factions
   in the line-up's order, civilians before military (`ShipListModel`, pure); up/down and the wheel walk it, LB/RB and PageUp/PageDown jump a
-  page, Home/End go to the ends, A chooses, B keeps the old ship. A choice is kept in `free_flight_ship` (a saved id not in the
+  page (with Shift the keys scroll the ship's text), Home/End go to the ends, A chooses, B keeps the old ship. A choice is kept in `free_flight_ship` (a saved id not in the
   list flies the Starfury). The right panel (`ShipWireView.panel_content`) is the ship's name, its turning `ShipWireView` (the
-  target menu's `WirePreview`, so the same turn; an `ObjectivesPanel` line with a `view`) and the page's text: the chosen ship on
-  the Free flight page, the highlighted one in the list. The list also says what the ship is and, slanted, how it flies: `ShipDescriptions`
+  target menu's `WirePreview`, so the same turn; an `ObjectivesPanel` line with a `view`; it takes the panel's width and up to half the page's height, as much as the
+  text leaves, and is framed by the hull's own reach over the turn, `WireFraming.reach_of`) and the page's text: the chosen ship on
+  the Free flight page, the highlighted one in the list. The list also says what the ship is and, slanted, how it flies, each with room above and below it
+  (a line's `pad`): `ShipDescriptions`
   reads the reviewed texts from `data/ships/descriptions.json`, one entry a type. A text is in-universe only, has no line break in it,
   and sets a list of items with a comma before the last. The request carries
   the hull (`make_request(..., ship)`, `Main.player_ship` over the scenario's `player.type`); respawns reset that hull. In free
-  flight only (`ShipSwapHost.offered_in`), the pause menu adds Change ship after Restart: the same `ShipListScreen`, opened on the
+  flight only (`ShipSwapHost.offered_in`), the pause menu adds after Restart Change ship and then the Free flight page's three encounter
+  switches (the same settings; what is in play stays, only later encounters follow them, and turning one on starts the director of a
+  flight that began with all off). Change ship is the same `ShipListScreen`, opened on the
   ship flying. Choosing a ship there (`ShipSwapHost.swap_to`, console `changeship`) keeps the setting and the request's ship (so Restart
   flies it), takes the old hull out of the tree and frees it, builds the new one through `GameServices.build_player` at the same pose,
   velocity and spin with a full hull, and turns the camera, HUD screens, World focus, flight reference, wing lead, destruction
@@ -122,15 +127,25 @@ as the menu does; seed 0 by default, encounters off). Setting: `skip_front_end` 
   running tick. Refused while dead or while an autopilot or launch holds the controls. Provider `ship_choice`.
 - **Livery choice (M10-T107, Q126, Q311).** In both ship lists left and right (arrow keys, D-pad, left stick, or a click on the panel's
   arrows; `ShipListScreen.LIVERY_STEPS`) go through the highlighted ship's liveries, round at the ends. A ship has the choice when
-  its manifest's `mesh.livery` names more than one (`FreeFlightLivery.choices`): the wings of a Starfury or a Thunderbolt, the homes
-  of the crew shuttle after its standard paint. The panel then shows `ShipLiveryView`: the painted hull from above
+  its manifest's `mesh.livery` names more than one (`FreeFlightLivery.choices`): the wings of a Starfury or a Thunderbolt, for those two also
+  `unaffiliated` (the plain paint; the player flies alone), and the homes of the crew shuttle after its standard paint. The panel then shows `ShipLiveryView`: the painted hull from above
   (`ShipPaintView`, a world of its own, one frame a change) left of the wireframe, the livery's name, and CHANGE LIVERY with its
   controls. A pick belongs to the page until its ship is chosen, so going back drops it; then `free_flight_liveries` keeps it, one
   for each hull, and an unknown one falls back to the hull's usual. The player's number stays 1. `GameServices.livery_choice`
   (free flight only) lets `build_player` paint the ship; the fleet sandbox's list and every mission have no choice. On a fighter
-  the livery is the wing: `WingDirector.player_wing_name` names it, a change in flight renames it (`rename_player_wing`: callsigns,
-  lost places, paint, and the visit of a wingman on its way to dock), and its Cobra arm launches the player (`launch_arm`).
+  the livery is the wing: `WingDirector.player_wing_name` names it, and its Cobra arm launches the player (`launch_arm`).
   Choosing the ship already flying repaints it in place.
+- **Another wing in flight (M10-T315, `WingChange`).** A livery of another wing takes the player to that wing. The one left keeps
+  its name, paint and callsigns: its first wingman leads it, engaging at will on a patrol ring round the docking bay's mouth
+  (`Wing.patrol`, which whoever leads it flies), or holding where it is with no station. The one picked (also the one left for a hull with no wing) forms on the player if it
+  is in space, its flights made one wing, a ship numbered 1 taking a free number; else the player leads it alone until it
+  launches. `unaffiliated` leaves the wing the same way and joins none: no wingmen, no parked wing, the usual Cobra arm. A wing
+  that left a renegade player takes them back in no ship. A new hull never appears on a ship (`HullEntry`: its hit volumes, a margin and the ships' next second): a wing of
+  the player's it would touch goes back to its Cobra arm, unharmed and ready to launch (with no such arm it moves clear), and
+  past any other ship the new hull starts at the nearest place with room.
+- **The wing in the launch bay (M10-T313).** In free flight a lone launch from a Cobra arm leaves the arm's other carriages holding
+  the rest of the wing (`LaunchRackWing`): the player's type and paint, numbered 2 to 12, unlit. They are meshes only (no ship, no
+  target), stay when the player leaves, are redrawn after a change of ship or livery, and go when real fighters launch from that arm.
 - **Loading.** Leaving the loading screen mid-load collects the threaded request; a failed load is collected too. `Game` refuses a scene
   it cannot build instead of failing on a null.
 - **Sky.** The front end's camera has the rig's far plane (50 km): the sky sphere is 20 km across and a default far plane clips the stars.
@@ -209,9 +224,11 @@ deadzones, and the hold times. A test fails when a menu entry falls in no group.
 
 ```
 SettingsSchema        every entry has a category; `menu: false` hides debug and tuning switches (test: no entry without one)
-SettingsMenuModel     pure: a toggle, slider or option list per entry, unsaved rows marked `*`
+SettingsMenuModel     pure: a toggle, slider or option list per entry
                       `unit` follows a number (`0.35 s`); `exp` lets the slider and the D-pad's steps grow with the value
-SettingsScreen        Apply, Revert, Defaults, Back -> Settings.save, revert, reset; the entry's description on the right
+SettingsScreen        Back at the left, Reset settings to defaults at the right (asks first; up from the first row is Back);
+                      the entry's description on the right. A menu's change is written by itself: Settings.change, flush
+MenuText              the menus' type size: `menu_text_size` is the body text's, STEPS every other variation's distance from it
 ControlsModel         pure: the profile list (built-in and saved) and each action's bindings (InputAdapter.ACTIONS only)
 BindingCapture        pure: the next pad button, stick direction, key or mouse button is the binding; B, Esc or 6 s cancels
 ControlsScreen        one mapping page (`device` pad or keys): profile picker, add | replace | unbind, save as; every refusal from ControlProfiles shown with its reason
@@ -220,6 +237,17 @@ default_bus_layout    Master -> SFX, UI, Comms; AudioBuses applies master_volume
 
 - **One page per group.** T45 (§18.28) opens a `SettingsScreen` per group instead of one long page; the model and the
   screen are unchanged.
+- **Type size.** `MenuText` writes the setting into the menus' one theme (`src/frontend/theme.tres`), so it is live on every page; menu
+  text takes a theme variation, never a size of its own, and the HUD never uses this theme. Text is never set
+  smaller than the setting to make it fit. `test_menu_text_size.gd` walks every page at the smallest, default and largest size in 1280x720 and
+  1920x1080: a new page goes in its walk.
+- **A long text scrolls.** What the right panel has no room for, with its growing view (`fit_height`) at its smallest, scrolls in its own
+  area (`ObjectivesPanel`); the heading, the headline and the views (the wireframe, the painted hull with its livery line) stand
+  still above it. `MenuFrame` scrolls it by the pad's right stick, the wheel anywhere over the panel, and Page Up and Page Down,
+  which reach the frame only when the page has no use for them: the ship list turns its own pages with them, so there it is Shift
+  with them (`MenuScreen.text_keys` names the keys in the hint; Shift works on every page). A thin bar in the box's margin, which
+  can be dragged, and the hint show only while there is more. Another entry or page starts at the top; a livery step does not
+  move it. Tests: `test_menu_text_scroll`.
 - **Two mapping pages, one profile.** The controller's page has the layout row and the diagram; each page lists every action with
   its own side's bindings and binds only that side's presses (the other side's gets a hint, its held B or Esc still cancels). A
   profile holds both sides, so choosing or saving one on either page concerns both; the right panel says so. The four actions the
@@ -233,7 +261,7 @@ default_bus_layout    Master -> SFX, UI, Comms; AudioBuses applies master_volume
 ### §18.32 The sound pass as built (T18, T19, T28, D60)
 
 ```
-tools/procgen/assets/sfx_combat.py   pulse_fire, raider_fire, turret_fire, explosion, explosion_capital, main_burst, rcs_burst (and the ElevenLabs picks, below)
+tools/procgen/assets/sfx_combat.py   pulse_fire, raider_fire, turret_fire, explosion, explosion_capital, main_burst, rcs_burst, weld_arc, claw_grip, claw_release (and the ElevenLabs picks, below)
 tools/procgen/core/audio.py          fm, hold_and_cut, hold_and_release, shaped_periodic_noise
 src/audio/engine_voices.gd           EngineVoices, pure: which pod and jet cluster sounds, the cap, the envelopes
 native/src/voice_kernels.rs, voice_rows.rs   ScsSimCore.ships_near(centre, radius): rigid ships near a point, nearest first
@@ -269,6 +297,17 @@ native/src/voice_kernels.rs, voice_rows.rs   ScsSimCore.ships_near(centre, radiu
   sound plays that there and `breakup` from the second on. It hears a capital from `DestructionDirector.capital_watched`.
   Launches and doors are culled as shots are (3 km) and a hangar's or door's next sound fades its last; a blast is heard to
   6 km and rings out. Every hull's three slots are still `none`, which is silent.
+- **Capitals' weapons and drives (M10-T44).** `CapitalSounds` owns both; each hull names them in its `sounds` block (`guns`, `engine.main`),
+  and every slot is still `none`, which is silent.
+  - `CapitalWeaponSounds`: a beam from its start to its end (`CapitalBeams.events`, a `BeamEvents`: a ship's emitters of a weapon are one beam,
+    a blink under 0.15 s is no end), a missile or torpedo as it leaves (`CapitalGuns.missile_launched`), a mine as it is laid
+    (`MineLayers.dropped`), a salvo as one sound. A beam's sound goes along with its ship; one that outlasts its file repeats the file's
+    middle, one cut early fades in 0.12 s. Within 3 km, at most 5 of the 16 pooled voices: a nearer one takes the farthest's, the player's
+    own ship always gets one. No other sound steals these voices (`ShotVoices.keep`).
+  - `CapitalDrives`: one looping voice a ship in the middle of its engines, following the flight step's thrust: the player's own ship, then the
+    nearest within 3 km, at most 4, taken out of `engine_voice_cap`. Re-ranked four times a second over the ships that name a drive.
+  - The unit sizes are `SoundMix`'s `capital_weapon` and `capital_drive`; the player's own capital is heard at its level from the chase
+    camera, which stands far off a big hull. Readouts: `state audio`, `capital_weapon_voices` and `capital_drives`.
 - **Culling (T37)** is §18.26.
 - **One loudness reference and the mix (M8-T12).** Every generated sound is written at -20 LUFS (BS.1770 K-weighting, 50 ms
   blocks every 12.5 ms, gated at -70 LUFS and 10 LU under; a loop read circularly), never above -1 dBFS:
@@ -291,13 +330,14 @@ MenuScreen.compact    the frame sizes every box to what the page shows: the star
 MenuFrame             _apply_compact_layout / _apply_filled_layout; COMPACT_WIDTH (options box), COMPACT_RIGHT_WIDTH;
                       _sync_visibility(): a compact page shows no empty right panel, detail line or message
 PadDiagram.set_min_width  the compact pause list's pad box is docked to the lower left corner (the margins' distance), the diagram
-                      at its drawn size, shrinking in a small window so it never meets the options box; the objectives box sits
-                      top aligned right of the left column and narrows down to 160 px
+                      at its drawn size, shrinking in a small window so it never meets the options box, and gone where its legend
+                      could not be read (COMPACT_PAD_MIN_WIDTH); the objectives box sits top aligned right of the left
+                      column and narrows down to 180 px
 ConfirmScreen         "Quit to desktop?" with No (first, focused) and Yes; B and No step back, Yes emits `confirmed`
-PauseMenu             Resume | Restart | Settings | Quit to menu | Quit to desktop; `quit_game` Callable (unset: AppQuit.request())
+PauseMenu             Resume | Restart | (free flight: Change ship, three encounter switches) | Settings | Quit to menu | Quit to desktop; `quit_game` Callable (unset: AppQuit.request())
 ```
 
 A compact page's description (New game's briefing or scene text, Free flight's note) sits in the right box (`MenuScreen.wide_right`: it takes
-all the width from the 24 px gap to the right margin), top aligned beside the options box, as tall as its text; a longer text stops at the window's height and scrolls (`ObjectivesPanel.set_fit_content(fit,
+all the width from the 24 px gap to the right margin), top aligned beside the options box, as tall as its text; a longer text stops at the window's height and scrolls there (`ObjectivesPanel.set_fit_content(fit,
 max_height)`). `MenuFrame.detail_text()` still returns the page's own text for tests and the console. The options list is as tall as its buttons (its scroll container stops scrolling) unless the window cannot hold it. The UI is
 not scaled with the window (no stretch mode), so at 4K a compact menu is small at the top left, as every menu already was.

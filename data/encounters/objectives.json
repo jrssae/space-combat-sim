@@ -1,0 +1,7 @@
+{"_doc": "Free flight's events as objectives (src/encounters/free_flight_objectives.gd): the words of those that a capital encounter's own data does not say, and the HUD's line when one ends.",
+ "station_raid": "Defend {ship}",
+ "station_raid_call": "All craft: raiders inbound on Babylon 5. We need support.",
+ "mayday": "Protect {ship}",
+ "done": "OBJECTIVE COMPLETE: {text}",
+ "failed": "OBJECTIVE FAILED: {text}",
+ "ended_s": 6.0}

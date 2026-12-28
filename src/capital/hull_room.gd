@@ -4,7 +4,8 @@ extends RefCounted
 ## smaller in its way: `course` takes the course it is to fly and gives the one that is safe now. It slows down for a ship ahead,
 ## slides away from one alongside, and begins no turn that would sweep its bow or stern through one: it holds its bow and turns once there is room.
 ##
-## Civilians it finds in its way are told to stand aside (`StandAside`). Fighters look after themselves, except the player.
+## Civilians it finds in its way are told to stand aside (`StandAside`), but for its enemies'. Fighters look after themselves, except the player.
+## A wreck never makes room, so it makes its own: it slides past one ahead, over the wreck's narrow side, and off one that bars its turn.
 ##
 ## Looked at every `LOOK_S`, over the civilians, the player and the other big ships near it, for the few ships that are told what to fly.
 
@@ -34,7 +35,7 @@ var slowed_to_mps: float = INF
 
 var _able: ShipCapability = null
 var _looked_s: float = -INF
-var _near: Array[Dictionary] = []  # {body, at, moves, radius, civilian}
+var _near: Array[Dictionary] = []  # {body, at, moves, radius, civilian, wreck (its keel, World; zero for a ship that flies)}
 
 
 func _init(p_ship: CapitalShip) -> void:
@@ -66,6 +67,7 @@ func course(heading: Vector3, velocity: Vector3, rest: Vector3) -> Array[Vector3
 	var speed: float = maxf(wanted.length(), moving.length())
 	var along: Vector3 = wanted.normalized() if wanted.length() > 1.0 else moving.normalized()
 	var slide := Vector3.ZERO
+	var round_it := Vector3.ZERO
 	for other: Dictionary in _near:
 		var off: Vector3 = other["at"] - at
 		var drift: Vector3 = (other["moves"] as Vector3) - rest
@@ -77,17 +79,30 @@ func course(heading: Vector3, velocity: Vector3, rest: Vector3) -> Array[Vector3
 			if ahead > 0.0:
 				var free: float = maxf((off + drift * met_s).dot(along) - _reach_along(bow, along, half.z, across) - float(other["radius"]) - ROOM_M, 0.0)
 				slowed_to_mps = minf(slowed_to_mps, sqrt(2.0 * BRAKE_SHARE * _able.a_retro * free))
-			if met_s < LOOK_S:
+				if other["wreck"] != Vector3.ZERO:
+					round_it = _past(TierDirector.flying_position(other["body"]) - at, along, other["wreck"])
+			if met_s < LOOK_S and other["wreck"] == Vector3.ZERO:
 				slide -= off.slide(bow).normalized() * SLIDE_MPS
 			if met_s < ASIDE_S and other["civilian"]:
 				StandAside.ask(other["body"], ship, room)
 		if turns and _swept(off, drift - moving, swept, half.z + room, room, turn_s):
 			turn_waits = true
+			if other["wreck"] != Vector3.ZERO and round_it == Vector3.ZERO:
+				round_it = _past(TierDirector.flying_position(other["body"]) - at, bow, other["wreck"])
 			if other["civilian"]:
 				StandAside.ask(other["body"], ship, half.z + room)
 	if wanted.length() > slowed_to_mps:
 		wanted = along * slowed_to_mps
-	return [bow if turn_waits else heading, rest + wanted + slide]
+	return [bow if turn_waits else heading, rest + wanted + slide + round_it * SLIDE_MPS]
+
+
+# The way (unit) past a wreck `off` of here whose keel lies along `keel`, for a ship that goes `along`: across both, on the side it is on.
+static func _past(off: Vector3, along: Vector3, keel: Vector3) -> Vector3:
+	var beside: Vector3 = -off.slide(along)
+	var over: Vector3 = along.cross(keel)
+	if over.length() < 0.3:  # end on: whichever side is nearer
+		over = beside if beside.length() > 1.0 else along.cross(Vector3.UP if absf(along.y) < 0.9 else Vector3.RIGHT)
+	return over.normalized() * (-1.0 if over.dot(beside) < 0.0 else 1.0)
 
 
 ## The direction nearest its bow (World, unit) in which nobody is or comes for `long_m`, `beside_m` to each side: where it may open a jump
@@ -164,20 +179,21 @@ func _look() -> void:
 			var player: bool = Jumpgate.pilot_of(c.ship) == null
 			if c.ship.flown_body() != c.ship or not player and not ShipCatalog.is_civilian(pool.type_of(c)) or transits != null and transits.is_passing(c.ship):
 				continue
-			_add(c.ship, at, c.damageable.bounding_radius, not player)
+			_add(c.ship, at, c.damageable.bounding_radius, not player and not Factions.is_hostile(ship.faction, c.faction))
 	for node: Node in ship.get_tree().get_nodes_in_group(CapitalShip.GROUP):
 		var other := node as CapitalShip
-		if other == null or other == ship or mates.has(other) or not FleetGroup.is_in_play(other) or transits != null and transits.is_passing(other):
+		if other == null or other == ship or mates.has(other) and not other.is_hulk() or not FleetGroup.is_in_the_way(other) or transits != null and transits.is_passing(other):
 			continue
 		# A long hull counts as three balls along its keel.
 		var half: Vector3 = other.half_extents()
-		var keel: Vector3 = TierDirector.flying_basis(other).z.normalized() * maxf(half.z - Vector2(half.x, half.y).length(), 0.0)
+		var along: Vector3 = TierDirector.flying_basis(other).z.normalized()
+		var keel: Vector3 = along * maxf(half.z - Vector2(half.x, half.y).length(), 0.0)
 		for part: float in [-1.0, 0.0, 1.0]:
-			_add(other, at, Vector2(half.x, half.y).length(), false, keel * part)
+			_add(other, at, Vector2(half.x, half.y).length(), false, keel * part, along if other.is_hulk() else Vector3.ZERO)
 
 
-func _add(body: RigidBody3D, at: Vector3, radius: float, civilian: bool, from_middle: Vector3 = Vector3.ZERO) -> void:
+func _add(body: RigidBody3D, at: Vector3, radius: float, civilian: bool, from_middle: Vector3 = Vector3.ZERO, wreck: Vector3 = Vector3.ZERO) -> void:
 	var there: Vector3 = TierDirector.flying_position(body) + from_middle
 	if there.distance_to(at) < NEAR_M + ship.half_extents().z:
-		_near.append({"body": body, "at": there, "moves": TierDirector.flying_velocity(body), "radius": radius, "civilian": civilian})
+		_near.append({"body": body, "at": there, "moves": TierDirector.flying_velocity(body), "radius": radius, "civilian": civilian, "wreck": wreck})
 

@@ -21,7 +21,8 @@ CRAFT = {"ea_shuttle": (9.0, 7.0), "ea_atmo_shuttle": (5.0, 2.0), "ea_constructi
          "ea_panama": (6.0, 3.5),  # the Panama at 20 m tall (M10-T71)
          # The shuttle folded (Q99); since T97 its wings are the reference's, which rise to the tips and fold 1.2 m taller than
          # the first build's flat ones (4.2 and 2.1 m). The Flyer as it flies.
-         "centauri_shuttle": (4.0, 2.0), "minbari_flyer": (10.5, 8.5)}
+         "centauri_shuttle": (4.0, 2.0), "minbari_flyer": (10.5, 8.5),
+         "ea_survey_shuttle": (5.5, 3.5)}  # its poles and wires pulled in; the pipes along its roof come nearest
 # Craft that enter with their wings folded up by their `wing_folds.json` angle.
 FOLDED = ("centauri_shuttle",)
 OFFSETS = [(dx, dy) for dx in (-2.0, 0.0, 2.0) for dy in (-2.0, 0.0, 2.0)]
@@ -49,9 +50,15 @@ def fold_deg(craft: str) -> float:
     return float(json.loads(FOLDS.read_text(encoding="utf-8"))[craft]["fold_deg"])
 
 
-def box_shadows(path: Path, fold: float = 0.0) -> list[np.ndarray]:
+def slides(craft: str) -> dict[str, float]:
+    """How far up (m) each chunk of a craft slides for a bay."""
+    parts = json.loads(FOLDS.read_text(encoding="utf-8")).get(craft, {}).get("parts", {})
+    return {name: float(part["slide"][1]) for name, part in parts.items() if "slide" in part}
+
+
+def box_shadows(path: Path, fold: float = 0.0, slid: dict[str, float] | None = None) -> list[np.ndarray]:
     """Each collision box seen from ahead: its eight corners projected on x, y (the swept hull's outline pieces). ``fold``
-    turns the wings' boxes up about their root joints by that many degrees (`WingFold.wing_turn`)."""
+    turns the wings' boxes up about their root joints by that many degrees (`WingFold.wing_turn`), ``slid`` moves the named chunks' up."""
     shadows = []
     data = json.loads(path.read_text())
     joints = {c["name"]: np.array(c["joint"][:2]) for c in data.get("chunks", []) if c["name"].startswith("wing_") and "joint" in c}
@@ -61,6 +68,7 @@ def box_shadows(path: Path, fold: float = 0.0) -> list[np.ndarray]:
             half = np.array(c["size"]) / 2.0
             corners = [np.array(c["position"]) + basis @ (half * np.array(s)) for s in itertools.product((-1, 1), repeat=3)]
             seen = np.array(corners)[:, :2]
+            seen = seen + [0.0, next((up for name, up in (slid or {}).items() if c["name"].startswith(name)), 0.0)]
             wing = next((j for name, j in joints.items() if c["name"].startswith(name)), None) if fold else None
             if wing is not None:
                 a = np.radians(fold) * (1.0 if wing[0] >= 0.0 else -1.0)
@@ -133,7 +141,7 @@ class TestEaCraftThroughTheMainBay(unittest.TestCase):
             path = ROOT / craft / "hardpoints.json"
             if not path.exists():
                 self.skipTest(f"{craft} is not built")
-            shadows = box_shadows(path, fold_deg(craft) if craft in FOLDED else 0.0)
+            shadows = box_shadows(path, fold_deg(craft) if craft in FOLDED else 0.0, slides(craft))
             level, _ = clearance(shadows, outline)
             self.assertGreaterEqual(level, centred, f"{craft} flown level and centred")
             worst = min(clearance(shadows, outline, dx, dy, roll)[0] for (dx, dy), roll in itertools.product(OFFSETS, ROLLS_DEG))

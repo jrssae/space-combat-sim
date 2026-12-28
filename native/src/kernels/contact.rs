@@ -1,5 +1,6 @@
 //! The contact scan's queries over one tick's rows (`ScsContactField`).
 use std::cmp::Ordering;
+use std::collections::HashSet;
 
 use godot::builtin::Vector3;
 
@@ -31,6 +32,8 @@ pub struct View<'a> {
     pub bolt_velocities: &'a [Vector3],
     pub bolt_faction: &'a [u32],
     pub bolt_shooters: &'a [i64],
+    /// The bodies the asking ship leaves alone (`Rows::spared_by`): none of them is its nearest hostile.
+    pub spared: Option<&'a HashSet<i64>>,
 }
 
 impl View<'_> {
@@ -203,7 +206,7 @@ fn rank_nearest(
     for &(d_sq, i) in in_range {
         let j = i as usize;
         let is_hostile =
-            view.is_ship[j] && hostile.is_some_and(|row| flagged(row, view.seen_faction(j)));
+            view.is_ship[j] && hostile.is_some_and(|row| flagged(row, view.seen_faction(j))) && !view.spared.is_some_and(|s| s.contains(&view.body_ids[j]));
         if is_hostile && nearest_hostile.is_none_or(|(best, _)| d_sq < best) {
             nearest_hostile = Some((d_sq, i));
         }
@@ -464,6 +467,16 @@ pub fn incoming_near(
         .iter()
         .filter(|&&i| incoming_one(view, i as usize, hostile, own_body_id, at, velocity))
         .count() as i64
+}
+
+/// The shooter (a body id) of the earliest bolt `incoming_near` counted, a hit or a near miss to come; 0 for none.
+/// `candidates` are the ones it left.
+pub fn incoming_from(view: &View, hostile: &[bool], own_body_id: i64, at: Vector3, velocity: Vector3, candidates: &[u32]) -> i64 {
+    candidates
+        .iter()
+        .filter(|&&i| view.bolt_shooters[i as usize] != 0 && incoming_one(view, i as usize, hostile, own_body_id, at, velocity))
+        .min()
+        .map_or(0, |&i| view.bolt_shooters[i as usize])
 }
 
 // Fills `in_range` with the bodies near `at` that `accept` takes by squared distance, but not `own_body_id` and never

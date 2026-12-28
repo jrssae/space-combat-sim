@@ -68,6 +68,9 @@ var batched: bool = true:
 var _hardpoints: Hardpoints = Hardpoints.new()
 var _layout: ThrusterLayout = ThrusterLayout.new()
 var _model: FlightModel = null
+# What the ship flies by: `spec`, or its copy with the load aboard (`set_load`); and what it can do so loaded, once asked for.
+var _flown_spec: ShipSpec = null
+var _able: ShipCapability = null
 var _output: FlightOutput = FlightOutput.new()
 var _fuel: FuelTank = FuelTank.new()
 var _flight: FlightCommand = FlightCommand.new()
@@ -75,6 +78,8 @@ var _flight_fresh: bool = false
 var _combat: CombatCommand = CombatCommand.new()
 var _combat_fresh: bool = false
 var _muzzles: Array[Node3D] = []
+## The cargo boxes that are off the hull, by name (`CargoHull` sets them); a hull as built has them all.
+var boxes_off := PackedStringArray()
 # The hit volumes' shapes in Jolt.
 var _hit_volumes: ShipHitVolumes = ShipHitVolumes.new()
 var _applied_force: Vector3 = Vector3.ZERO
@@ -96,6 +101,8 @@ var _row_command: bool = false
 ## A disabled hulk: its assist is off for good; `set_hulk` clears its command and the tier director takes its pilot, so it
 ## coasts on its last motion until something commands it again. The pool clears it on reuse.
 var hulk: bool = false
+## Its main engines are shot out (`CraftParts`), whoever flies it: it has its retros and its RCS left, and its crew brakes it with them.
+var adrift: bool = false
 ## Held in a Cobra bay's launch clamp: the clamp, not the ship, moves it, so its plumes, RCS puffs and engine sounds stay cold
 ## whatever its flight model asks for (`get_flight_output` reports idle). The launch clears it at the ejection.
 var clamped: bool = false:
@@ -271,6 +278,38 @@ func applied_force() -> Vector3:
 	return _applied_force
 
 
+## The ship's whole mass (kg) and inertia with what it carries, from now on: the body, both flight paths and `capability` follow.
+func set_load(total_kg: float, total_inertia: Vector3) -> void:
+	mass = total_kg
+	inertia = total_inertia
+	_fly_by(spec.loaded(total_kg, total_inertia))
+
+
+## `spec` with the mass and inertia the ship has now: what every plan of its flight reads.
+func flown_spec() -> ShipSpec:
+	return _flown_spec if _flown_spec != null else spec
+
+
+## What the ship can do with the load it has now. One object per ship, read again when the load changes: hold it, never change it.
+func capability() -> ShipCapability:
+	if _able == null:
+		_able = ShipCapability.from_spec(flown_spec(), _layout)
+	return _able
+
+
+# Flies by `flown` from now on; a build gives its model the spec itself.
+func _fly_by(flown: ShipSpec, built: bool = false) -> void:
+	if flown == _flown_spec and not built:
+		return
+	_flown_spec = flown
+	if _model != null:
+		_model.set_load(flown)
+	if _batch != null and is_instance_valid(_batch) and not built:
+		_batch.load_changed(self)
+	if _able != null:
+		_able.read(flown, _layout)
+
+
 ## Which path flew the last physics tick: `native` (the flight batch) or `gdscript` (the ship's own model).
 func flight_path() -> StringName:
 	return &"native" if _in_batch_row() else &"gdscript"
@@ -303,9 +342,20 @@ func batch_assist_flag() -> bool:
 	return _assist_on and not hulk
 
 
-## Whether the tank holds reaction mass.
-func batch_has_propellant() -> bool:
-	return not _fuel.is_empty()
+## What of its drive can fire: nothing on an empty tank, all but the main engines once those are shot out.
+func batch_drive(fuel_unlimited: bool = false) -> FlightModel.Drive:
+	if _fuel.is_empty() and not fuel_unlimited:
+		return FlightModel.Drive.DRY
+	return FlightModel.Drive.THRUSTERS if adrift else FlightModel.Drive.FULL
+
+
+## Its engines are out (true) or run again.
+func set_adrift(on: bool) -> void:
+	if on == adrift:
+		return
+	adrift = on
+	if _batch != null and is_instance_valid(_batch):
+		_batch.flags_changed(self)
 
 
 ## The batch flies this ship from its row from now on: it owns the ship's tick and carries the assist state on.
@@ -471,6 +521,11 @@ func turn_collision(prefix: String, turn: Transform3D) -> void:
 	_hit_volumes.turn(self, _hardpoints, lean, prefix, turn)
 
 
+## Takes the hit volumes at `off` (their places in the hardpoints' list) out of the body, and puts every other one in.
+func take_off_volumes(off: PackedInt32Array) -> void:
+	_hit_volumes.set_off(self, off)
+
+
 # §5.4: no gravity, no damping on the body *and* REPLACE so the project defaults are not combined in, never asleep
 # (a coasting ship must keep coasting), no CCD. Set here as well as in the scene so an edited scene cannot break it.
 # Contacts are reported for the ram damage.
@@ -514,6 +569,7 @@ func _strip_for_lean() -> void:
 # Freed at once rather than queued: a rebuild must not leave the old shapes in the body for the rest of the frame.
 func _clear_built() -> void:
 	_hit_volumes.clear(self)
+	boxes_off = PackedStringArray()
 	for marker: Node3D in _muzzles:
 		marker.get_parent().remove_child(marker)
 		marker.free()

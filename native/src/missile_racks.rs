@@ -117,7 +117,8 @@ impl RackBay {
         self.shots.len() as i64
     }
 
-    /// Appends this tick's launches: their ships, where the rounds start, the bodies they fly at (0 none), how many each has left.
+    /// Appends this tick's launches: their ships, where the rounds start, the bodies they fly at (0 none), how many each has left,
+    /// the rounds' bolt ids.
     pub(crate) fn report(&self, out: &mut VarArray) {
         let rack = |s: &Shot| &self.racks[s.mount as usize];
         let ships: Vec<i64> = self.shots.iter().map(|s| rack(s).mount.owner).collect();
@@ -127,7 +128,9 @@ impl RackBay {
         out.push(&PackedInt64Array::from(ships.as_slice()).to_variant());
         out.push(&PackedVector3Array::from(starts.as_slice()).to_variant());
         out.push(&PackedInt64Array::from(targets.as_slice()).to_variant());
+        let rounds: Vec<i64> = self.shots.iter().map(|s| rack(s).latest).collect();
         out.push(&PackedInt32Array::from(left.as_slice()).to_variant());
+        out.push(&PackedInt64Array::from(rounds.as_slice()).to_variant());
     }
 
     /// Feeds what the racks hold to a digest.
@@ -185,25 +188,11 @@ impl ScsCapitalGuns {
         }
     }
 
-    /// Ship `body`'s brain launches by itself, or not (its pilot holds them).
-    #[func]
-    fn set_rack_by_itself(&mut self, body: i64, on: bool) {
-        if let Some(rack) = self.bay.of(body) {
-            rack.by_itself = on;
-        }
-    }
-
     /// `[rounds left, the sim time the next may leave]` of ship `body`; empty when it has no rack.
     #[func]
     fn rack_state(&self, body: i64) -> PackedFloat64Array {
         self.bay.racks.iter().find(|rack| rack.mount.owner == body).map_or_else(PackedFloat64Array::new, |rack| {
             PackedFloat64Array::from(&[rack.left as f64, rack.mount.ready_at][..])
         })
-    }
-
-    /// How many ships have racks.
-    #[func]
-    fn rack_count(&self) -> i64 {
-        self.bay.racks.len() as i64
     }
 }

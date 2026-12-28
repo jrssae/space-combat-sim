@@ -1,6 +1,9 @@
 extends Node
 ## Settings autoload: schema-driven typed values (architecture §6.4).
-## `set_value` applies immediately and marks the key unsaved; only `save()` writes `config_path`.
+## `set_value` applies immediately, for this run: the key stays unsaved until `save()` writes every value to `config_path`.
+## What the player picks in a menu is kept with no button for it: `change` applies the value and writes that key alone `KEEP_DELAY_S`
+## later (a slider's drag is one write), or at the latest when the page or the game is left (`flush`). A value the console or the
+## command line set for the run is never written along with it.
 ## Pad calibration (`[pads]`, trigger rest per GUID) is data owned by the input layer, not a schema key.
 ## A test run never reads or writes the player's saved file (M7-T47): it starts from the schema's defaults, so the
 ## suite's results do not depend on what the player last saved.
@@ -9,6 +12,8 @@ signal changed(key: StringName, value: Variant)
 
 const DEFAULT_CONFIG_PATH := "user://settings.cfg"
 const DEFAULT_JOY_MAPPINGS_PATH := "user://gamecontrollerdb.txt"
+## A change made in a menu is written this long after the last one, s.
+const KEEP_DELAY_S: float = 0.5
 const _SECTION := "settings"
 const _PADS_SECTION := "pads"
 ## Set by a test run so the Godot processes it starts keep the player's settings out too.
@@ -32,6 +37,9 @@ var validators: Dictionary = {}
 
 var _values: Dictionary = {}
 var _unsaved: Dictionary = {}
+var _on_disk: Dictionary = {}  # key -> the value the file holds (the default where it holds none)
+var _to_keep: Dictionary[StringName, bool] = {}  # changed in a menu, not written yet
+var _keep_in_s: float = 0.0
 var _pad_trigger_rest: Dictionary = {}
 var _last_error: String = ""
 
@@ -53,8 +61,29 @@ static func is_test_run(args: PackedStringArray, env_value: String) -> bool:
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_process(false)
 	revert()
+	apply_args(OS.get_cmdline_user_args())
 	_apply_joy_mappings()
+
+
+func _process(delta: float) -> void:
+	_keep_in_s -= delta
+	if _keep_in_s <= 0.0:
+		flush()
+
+
+func _exit_tree() -> void:
+	flush()
+
+
+## Sets what the command line's options ask for (`SettingsSchema.from_args`), for this run: unsaved, as a console `set` is.
+func apply_args(args: PackedStringArray) -> void:
+	var asked: Dictionary[StringName, String] = schema.from_args(args)
+	for key: StringName in asked:
+		if set_from_text(key, asked[key]) != OK:
+			push_error("Settings: %s=%s: %s" % [schema.get_entry(key)["arg"], asked[key], get_last_error()])
 
 
 func get_value(key: StringName) -> Variant:
@@ -76,6 +105,44 @@ func set_value(key: StringName, value: Variant) -> Error:
 	_last_error = ""
 	_store(key, result["value"], true)
 	return OK
+
+
+## `set_value` for a change the player makes in a menu: it is written to the file by itself.
+func change(key: StringName, value: Variant) -> Error:
+	var err: Error = set_value(key, value)
+	if err == OK:
+		_keep(key)
+	return err
+
+
+## `reset` for a menu: the default is written to the file by itself.
+func change_to_default(key: StringName) -> Error:
+	var err: Error = reset(key)
+	if err == OK:
+		_keep(key)
+	return err
+
+
+func _keep(key: StringName) -> void:
+	_to_keep[key] = true
+	_keep_in_s = KEEP_DELAY_S
+	set_process(true)
+
+
+## Writes the menu changes that still wait, and nothing else that is unsaved.
+func flush() -> Error:
+	set_process(false)
+	if _to_keep.is_empty():
+		return OK
+	var values: Dictionary = _on_disk.duplicate()
+	for key: StringName in _to_keep:
+		values[key] = _values[key]
+	var err: Error = _write(values)
+	if err == OK:
+		for key: StringName in _to_keep:
+			_unsaved.erase(key)
+		_to_keep.clear()  # else the next flush tries again
+	return err
 
 
 ## Like `set_value`, but from text (console, config files): "on", "0.2", "cockpit".
@@ -116,20 +183,28 @@ func keys() -> Array[StringName]:
 
 ## Writes `config_path`; in a test run pointed at the player's file it keeps the values in memory and writes nothing.
 func save() -> Error:
-	if _is_player_file(config_path):
-		_unsaved.clear()
-		return OK
-	var cfg := ConfigFile.new()
-	for key: StringName in schema.keys():
-		cfg.set_value(_SECTION, String(key), _to_config(key, _values[key]))
-	for guid: String in _pad_trigger_rest.keys():
-		cfg.set_value(_PADS_SECTION, guid, _pad_trigger_rest[guid])
-	var err: Error = cfg.save(config_path)
+	var err: Error = _write(_values)
 	if err == OK:
 		_unsaved.clear()
-	else:
-		_last_error = "could not write %s (%s)" % [config_path, error_string(err)]
+		_to_keep.clear()
+		set_process(false)
 	return err
+
+
+# Writes `values`, one for every key, with the pads' calibration; nothing in a test run pointed at the player's file.
+func _write(values: Dictionary) -> Error:
+	if not _is_player_file(config_path):
+		var cfg := ConfigFile.new()
+		for key: StringName in schema.keys():
+			cfg.set_value(_SECTION, String(key), _to_config(key, values[key]))
+		for guid: String in _pad_trigger_rest.keys():
+			cfg.set_value(_PADS_SECTION, guid, _pad_trigger_rest[guid])
+		var err: Error = cfg.save(config_path)
+		if err != OK:
+			_last_error = "could not write %s (%s)" % [config_path, error_string(err)]
+			return err
+	_on_disk = values.duplicate()
+	return OK
 
 
 ## Reload from disk (defaults for anything missing or invalid). Drops unsaved changes.
@@ -163,6 +238,9 @@ func revert() -> Error:
 		else:
 			push_warning("Settings: could not read %s (%s); using defaults" % [config_path, error_string(err)])
 	_unsaved.clear()
+	_to_keep.clear()
+	set_process(false)
+	_on_disk = loaded.duplicate()
 	_pad_trigger_rest = pads
 	for key: StringName in schema.keys():
 		_store(key, loaded[key], false)
@@ -196,6 +274,7 @@ func _is_player_file(path: String) -> bool:
 func _load_defaults() -> void:
 	for key: StringName in schema.keys():
 		_values[key] = schema.get_default(key)
+	_on_disk = _values.duplicate()
 
 
 func _store(key: StringName, value: Variant, mark_unsaved: bool) -> void:

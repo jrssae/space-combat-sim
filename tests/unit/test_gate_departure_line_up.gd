@@ -271,3 +271,33 @@ func test_a_ship_heading_into_the_mouth_on_its_lane_latches_as_it_is() -> void:
 	assert_false(GateLineUp.heads_into_mouth(at, Vector3(-60.0, 0.0, 118.5), Vector2.ZERO, _mouth()), "more than 15 degrees off")
 	assert_false(GateLineUp.heads_into_mouth(Vector3(664.0, 0.0, 50.0), v, Vector2.ZERO, _mouth()), "behind the plane")
 	assert_true(GateLineUp.latched(false, at, v, Vector2.ZERO, _mouth(), _cap(4.0, 3.0, 5.0)), "it latches far out")
+
+
+func test_a_ship_that_cannot_stop_short_of_the_mouth_it_flies_into_latches_off_its_lane() -> void:
+	# A Saturn 4 tanker 290 m aside and drifting on across: it meets the plane 880 m out, inside the mouth.
+	var at := Vector3(-290.0, 0.0, -3728.0)
+	var v := Vector3(-18.0, 0.0, 116.0)
+	var tanker := _cap(2.0, 0.136, 0.33)
+	assert_false(GateLineUp.heads_into_mouth(at, v, Vector2.ZERO, _mouth()), "far off its lane")
+	assert_true(GateLineUp.latched(false, at, v, Vector2.ZERO, _mouth(), tanker), "it goes through whatever it does: nose on the axis")
+	assert_false(GateLineUp.latched(false, at, v, Vector2.ZERO, _mouth(), _cap()), "a fighter there stops and lines up")
+	assert_false(GateLineUp.latched(false, at, Vector3(-30.0, 0.0, 116.0), Vector2.ZERO, _mouth(), tanker), "its course passes the mouth")
+	assert_false(GateLineUp.latched(false, at, v * 0.1, Vector2.ZERO, _mouth(), tanker), "slow enough to stop: it lines up")
+
+
+func test_a_ship_straightens_out_on_its_way_in_when_its_thrusters_have_the_time() -> void:
+	var tanker := _cap(1.04, 0.0157, 0.17)
+	var at := Vector3(816.0, 0.0, -8786.0)
+	assert_true(GateLineUp.straightens_out(at, Vector3(-17.0, 0.0, 66.0), tanker), "down the run at its own cruise")
+	assert_false(GateLineUp.straightens_out(at, Vector3(-29.0, 0.0, 116.0), tanker), "at the others' cruise")
+	assert_true(GateLineUp.straightens_out(at, Vector3(-29.0, 0.0, 116.0), _cap()), "a fighter at that one")
+
+
+func test_a_hull_turns_in_onto_the_axis_no_faster_than_its_side_thrusters_take() -> void:
+	# The run meets the gate's axis at 14 degrees: a quarter of the speed is across it.
+	var tanker: float = TrafficPlaces.turn_in_mps(_cap(1.04, 0.0157, 0.17), 0.25, 6500.0)
+	assert_almost_eq(tanker, 66.5, 0.1, "a Saturn 8 tanker")
+	var across: float = 0.25 * tanker
+	assert_almost_eq(across / 0.17 * tanker, 6500.0, 1.0, "its way across is off by the end of the room")
+	assert_gt(TrafficPlaces.turn_in_mps(_cap(5.0, 0.72, 2.3), 0.25, 6500.0), TrafficPlaces.TRANSIT_CRUISE_MPS, "a Skylark is not held up")
+	assert_gt(TrafficPlaces.turn_in_mps(_cap(1.04, 0.0157, 0.17), 0.0, 6500.0), TrafficPlaces.TRANSIT_CRUISE_MPS, "nor one with no turn to make")

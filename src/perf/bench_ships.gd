@@ -202,7 +202,7 @@ func _launch_due(now_s: float) -> void:
 		for i: int in fresh.size():
 			_next_launch[fresh[i]] = now_s + LAUNCH_PERIOD_S * float(i + 1) / float(fresh.size() + 1)
 	for cap: CapitalShip in _carriers:
-		if is_instance_valid(cap) and cap.can_process() and now_s >= float(_next_launch[cap]):  # one parked in the tier waits
+		if is_instance_valid(cap) and cap.can_process() and now_s >= float(_next_launch[cap]) and not VortexTransits.carries(_services.world, cap):  # one parked, or in a funnel, waits
 			_next_launch[cap] = float(_next_launch[cap]) + LAUNCH_PERIOD_S
 			launches += 1 if launch_from(cap) else 0
 
@@ -286,6 +286,7 @@ static func empty_hangar(cap: CapitalShip) -> void:
 	var complement: CarrierComplement = CarrierComplement.of(cap)
 	if complement != null:
 		complement.empty()
+	WarshipRacks.empty_of(cap)
 
 
 # The bench's pool of jump points, made once with room for the largest wave.

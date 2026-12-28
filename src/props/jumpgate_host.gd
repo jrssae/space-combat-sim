@@ -2,19 +2,15 @@ class_name JumpgateHost
 extends Node
 ## The flight scene's jumpgates and the player's jump (M6-T14, D69): places the scenario's `jumpgate` props from the star-system
 ## data, offers the jump when the gate is targeted within `GateJumpPrompt.RANGE_M`, and carries out `GateJump`'s events: the
-## controls held, `GateAutopilot` flying, the departure and arrival shots (`CinematicShot`): whatever view was on, an outside shot
-## of the ship flying into the funnel, shrinking down to the black ring and vanishing in its white flash, a fade to black, then
-## the blue arrival opening, the ring's flash and the ship growing as it flies out of the funnel (M6-T22); the ship hidden while
+## controls held, `GateAutopilot` flying, the departure and arrival shots (`CinematicShot`), whatever view was on; the ship hidden while
 ## away and brought back out of the ring by the gate's arrival. A thin adapter: the rules are in `GateJump`, `GateJumpPrompt`,
 ## `GateAutopilot` and `VortexTiming`.
-##
 ## Console: commands `gate`, `vortex` (`JumpgateConsole`) and `transit` (`TransitConsole`); the camera takes are `JumpgateCamera`'s.
 
 const NODE_NAME: StringName = &"JumpgateHost"
 ## Q3: the gate is about 50 km from the station on its orbit; used only when the star-system data cannot say.
 const FALLBACK_DISTANCE_M: float = 50000.0
-## Where the hidden ship waits while away: behind the gate on its axis, out of every path.
-const PARK_BEHIND_M: float = 3000.0
+const PARK_BEHIND_M: float = 3000.0  # where the hidden ship waits while away: behind the gate on its axis, out of every path
 ## The abort, and its prompt with it, ends this long before the ship reaches the mouth (Q152, Q154), s.
 const ABORT_QUIET_S: float = 1.0
 ## Lit layer of the flash and the fade: over the HUD and the letterbox (39), under the console.
@@ -55,6 +51,8 @@ var _console: JumpgateConsole = null
 var wing_jump: GateWingJump = GateWingJump.new()
 ## The jump's camera takes and key lights.
 var camera: JumpgateCamera = JumpgateCamera.new(jump, wing_jump, ship_capability)
+# Thins the gate's vortex while the pilot looks at the ship through it.
+var _veil := VortexVeil.new()
 var _hold_cut: bool = false  # the hold's first take was cut at the ring flash itself
 ## The jump's camera takes: short, picked from the pools per jump, cut on the predicted arrival.
 var shots: GateShotDirector:
@@ -102,6 +100,7 @@ func _exit_tree() -> void:
 
 
 func _process(_delta: float) -> void:
+	_veil.update(services.camera_rig.active_camera() if services != null and services.camera_rig != null else null)
 	var flash: float = jump.flash_level
 	var black: float = maxf(jump.black_level, cover)
 	_fade.visible = flash > 0.0 or black > 0.0
@@ -296,8 +295,7 @@ func abort_offered() -> bool:
 		return false
 	if jump.state != GateJump.State.LINE_UP and jump.state != GateJump.State.RUN_IN:
 		return false
-	var transits: VortexTransits = VortexTransits.of(services.world)
-	return (transits == null or not transits.is_passing(services.ship.flown_body())) and not _past_abort_point()
+	return not VortexTransits.carries(services.world, services.ship.flown_body()) and not _past_abort_point()
 
 
 # Whether the ship is in its last `ABORT_QUIET_S` before its center reaches the mouth's plane, closing on it (Q152, Q154: there it
@@ -345,16 +343,20 @@ func cancel_jump(why: String = "cancelled") -> void:
 func step_player(delta: float) -> FlightCommand:
 	if not jump.is_active() or jump_gate == null:
 		return null
-	if not GatePlayerLine.why_off(jump_gate, services.ship.flown_body(), jump.state).is_empty():
-		cancel_jump(GatePlayerLine.why_off(jump_gate, services.ship.flown_body(), jump.state))
-		return null
 	var ship: Ship = services.ship
 	var body: RigidBody3D = ship.flown_body()
+	var why_off: String = GatePlayerLine.why_off(jump_gate, body, jump.state)
+	if not why_off.is_empty():
+		cancel_jump(why_off)
+		return null
 	var center: Vector3 = _center()
 	var local: Vector3 = jump_gate.local_of(center)
 	var closing_mps: float = (ship.linear_velocity - services.world.rest_velocity()).dot(jump_gate.global_basis * jump_gate.departure_forward)
 	jump.hold_wanted = _hold_wanted()
 	jump.waiting = GatePlayerLine.holds(jump_gate, body)
+	jump.carried = VortexTransits.carries(services.world, body)
+	if jump.autopilot_on():
+		VortexWalls.let_pass(services.world, body)
 	if jump.for_hull:
 		_read_hull(local)
 	var events: PackedStringArray = jump.step(delta, local, jump_gate.departure_point, services.player_alive, _went_through, _placed,
@@ -373,15 +375,13 @@ func step_player(delta: float) -> FlightCommand:
 			var transits: VortexTransits = VortexTransits.of(services.world)
 			# With no transits the ship is already out: no wait for it to emerge.
 			var emerge_s: float = transits.emerges_in_s(body) if transits != null else 0.0
-			if transits == null or emerge_s <= JumpgateCamera.SHOT_LEAD_S or not transits.is_passing(body):
+			if emerge_s <= JumpgateCamera.SHOT_LEAD_S or not VortexTransits.carries(services.world, body):
 				# The way out's takes start just before the ship comes out, to catch the white core, and end as control returns.
-				var out_s: float = (emerge_s if emerge_s < INF else 0.0) + GateJump.way_out_s(jump_gate.arrival_velocity().length(),
-						jump.clear_m, jump.clear_s)
-				shots.on_placed(camera.play, out_s)
+				var out_s: float = JumpPassageRules.way_out_s(jump_gate.vortex.fit.depth_m, jump.clear_m - GateJump.CLEAR_M)
+				shots.on_placed(camera.play, out_s + (emerge_s if emerge_s < INF else 0.0))
 	if not jump.is_active():
 		return null
-	var transits_now: VortexTransits = VortexTransits.of(services.world)
-	if not jump.autopilot_on() or transits_now != null and transits_now.is_passing(body):
+	if not jump.autopilot_on() or VortexTransits.carries(services.world, body):
 		return FlightCommand.new()  # in the funnel the gate carries it
 	var capability: ShipCapability = ship_capability()
 	var velocity: Vector3 = ship.linear_velocity - services.world.anchored_velocity()  # against the gate's rest
@@ -407,8 +407,7 @@ func _read_hull(local: Vector3) -> void:
 	jump.hull_settled = GateHullRun.settled(local, to_gate * (ship.linear_velocity - services.world.anchored_velocity()),
 			to_gate * ship.global_basis, ship.angular_velocity.length(), ship_capability(), ship.bow_reach_m(),
 			GateFacing.reverse(ship.flown_body())) and not jump.waiting
-	var transits: VortexTransits = VortexTransits.of(services.world)
-	jump.went_past = local.z > PASSED_M and not _went_through and (transits == null or not transits.is_passing(ship.flown_body()))
+	jump.went_past = local.z > PASSED_M and not _went_through and not VortexTransits.carries(services.world, ship.flown_body())
 
 
 # The capital's line-up and run-in (`GateHullRun`), its middle at `local`, `velocity` against the gate's rest.
@@ -481,6 +480,7 @@ func _handle(events: PackedStringArray) -> void:
 			GateJump.EV_ARRIVED:
 				pass  # the arrival shot is already framing the way out
 			GateJump.EV_DONE, GateJump.EV_ABORT:
+				_veil.see_past(jump_gate.vortex if ev == String(GateJump.EV_DONE) else null)
 				_finish()
 
 
@@ -519,9 +519,9 @@ func _place_player() -> void:
 	ship.reset_to(arrival_pose())
 	body.linear_velocity = jump_gate.arrival_velocity() + services.world.rest_velocity()
 	ship.reset_physics_interpolation()
-	jump_gate.bring_through(body, true, GateJump.BURST_OUT_S)
+	jump_gate.bring_through(body, true, true)
 	wing_jump.bring_out()
-	# Lit as it comes out, so it reads against the vortex (M8-T29): running lights on, the mains glowing while it coasts.
+	# Lit as it comes out, so it reads against the vortex (M8-T29): running lights on, the mains glowing till it is out.
 	_lights_before = ship.running_lights
 	ship.running_lights = true
 	var plumes: ThrusterVisuals = ThrusterVisuals.of(ship)
@@ -597,4 +597,4 @@ func _origin_to_local(offset: PackedFloat64Array) -> Vector3:
 # A mission's lock or a cinematic of its own holds the controls: no jump is offered then.
 func _others_hold_controls() -> bool:
 	var held: bool = services.mission != null and services.mission.api != null and services.mission.api.controls_locked
-	return held or services.camera_rig.is_playing_shot() or (services.own_ship != null and services.own_ship.jump.locks_controls())
+	return held or services.camera_rig.is_playing_shot() or (services.own_ship != null and services.own_ship.locks_controls())

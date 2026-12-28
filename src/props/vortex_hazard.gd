@@ -11,9 +11,9 @@ extends RefCounted
 ## A ship this far outside the funnel's wall still counts as in it (its own hull reaches in), as a share of its radius.
 const HULL_SHARE: float = 1.0
 ## What the HUD says to a pilot sitting in a vortex about to form.
-const WARNING: String = "JUMP POINT OPENING — CLEAR THE MOUTH"
+const WARNING: String = "JUMP POINT OPENING, KEEP CLEAR"
 ## And to one near a point that is about to collapse, or on its way into it.
-const COLLAPSING: String = "JUMP POINT COLLAPSING — BREAK OFF"
+const COLLAPSING: String = "JUMP POINT COLLAPSING, BREAK OFF"
 ## The bodies that can be caught: ships of every kind.
 const MASK: int = CollisionLayers.PLAYER | CollisionLayers.FIGHTER | CollisionLayers.CAPITAL
 

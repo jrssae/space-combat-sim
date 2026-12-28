@@ -12,9 +12,10 @@ extends RefCounted
 ## the ship's middle is; a capital, long enough for its bow or stern to stand where the funnel is much narrower, or past its base,
 ## is held to what fits whole (`VortexHull`).
 ##
-## Arriving, a ship starts at the ring (its offset across the mouth shrunk by the ring's share) and flies straight out to its
-## place in the mouth; departing, it flies down until its nose touches the base. Ship-made points are shallow (1.6 mouth radii),
-## so the passage takes at least `MIN_TRANSIT_S` whatever the ship's speed, and at most `MAX_TRANSIT_S` for a ship at rest.
+## Arriving, a ship starts at the ring (its offset across the mouth shrunk by the ring's share) and bursts straight out to its
+## place in the mouth (`JumpPassageRules`). Departing, it is drawn in to the axis on its way down, wherever in the mouth it went in, until
+## its nose touches the base in the middle of the ring; ships abreast close up round the middle. That passage takes at least
+## `MIN_TRANSIT_S` whatever the ship's speed, and at most `MAX_TRANSIT_S` for a ship at rest.
 
 ## The funnel's well, as the shader shapes it (`jump_vortex.gdshader`'s `well`): depth share = gaussian of the radius share.
 const WELL: float = 0.55
@@ -22,8 +23,7 @@ const WELL: float = 0.55
 const RING_SHARE: float = 0.24
 ## A ship takes at most this share of the funnel's width at its depth.
 const MARGIN: float = 0.8
-## The passage between the ring and the mouth takes this long at least (a ship-made point's funnel unfolds in 2.5 s), and this
-## long at most (a ship arriving at rest still comes out; a gate's 1 200 m at its 200 m/s arrival speed).
+## The way down from the mouth to the ring takes this long at least, and this long at most.
 const MIN_TRANSIT_S: float = 2.5
 const MAX_TRANSIT_S: float = 6.0
 ## An arriving ship comes out of the ring this far into its vortex's opening (after its opener's lead-in): the opening flash has
@@ -102,7 +102,36 @@ static func clamp_lateral(fit: VortexFit, lateral: Vector2, radius_m: float = 0.
 	return lateral / reach if reach > 1.0 else lateral
 
 
-## The speed through the funnel over `path_m` for a ship whose own speed is `own_mps`: its own, held between the shortest and the
+## A departing ship is on the axis from this share of its way down.
+const CENTERED_BY: float = 0.9
+## It keeps within this share of the funnel's width, and moves aside no faster than this many times its speed down the funnel.
+const WALL_SHARE: float = 0.92
+const ASIDE_MOST: float = 2.5
+## The room two ships side by side in the funnel keep between their middles, a multiple of what their hulls need.
+const APART: float = 1.15
+
+
+## Where across the funnel a ship that went in at `lateral` belongs at `depth_m`, its passage ending at `end_m`: drawn in to the axis,
+## never past the wall.
+static func drawn_in(fit: VortexFit, lateral: Vector2, depth_m: float, end_m: float) -> Vector2:
+	var off: Vector2 = lateral * (1.0 - smoothstep(0.0, CENTERED_BY * maxf(end_m, 1.0), depth_m))
+	var most: float = WALL_SHARE * maxf(radius_share_at(depth_m / fit.depth_m), RING_SHARE)
+	var reach: float = (off / fit.semi_axes()).length()
+	return off * most / reach if reach > most else off
+
+
+## How far the first of two ships at `off` and `other` gives way (the second as far the other way) for them to be `need_m` apart;
+## `side` says which way when they are on one spot.
+static func pushed_apart(off: Vector2, other: Vector2, need_m: float, side: Vector2) -> Vector2:
+	var gap: Vector2 = off - other
+	var short_m: float = need_m - gap.length()
+	if short_m <= 0.0:
+		return Vector2.ZERO
+	var way: Vector2 = gap if gap.length() > 1e-3 else (side if side.length() > 1e-3 else Vector2.RIGHT)
+	return way.normalized() * 0.5 * short_m
+
+
+## The speed down the funnel over `path_m` for a ship whose own speed is `own_mps`: its own, held between the shortest and the
 ## longest passage.
 static func transit_speed(path_m: float, own_mps: float) -> float:
 	return clampf(own_mps, path_m / MAX_TRANSIT_S, path_m / MIN_TRANSIT_S)

@@ -37,6 +37,8 @@ WEIGHTS: dict[str, float] = {
     "test_saturn_family": 832,
     "test_ea_omega_build": 602,
     "test_ea_mining_transport": 537,
+    "test_ea_asteroid_base": 240,  # from a local run
+    "test_ea_earthforce_one": 100,
     "test_minbari_sharlin": 483,
     "test_station_ref_flicker": 460,
     "test_saturn_cargo": 331,
@@ -49,6 +51,7 @@ WEIGHTS: dict[str, float] = {
     "test_ea_shuttles": 261,
     "test_brakiri_bokmai": 252,
     "test_ea_omega_looks": 246,
+    "test_narn_jastat": 240,  # from a desktop, until it has run on CI
     "test_skylark_transport": 231,
     "test_isa_victory": 230,
     "test_ea_nova": 223,
@@ -63,10 +66,16 @@ WEIGHTS: dict[str, float] = {
     "test_ea_warlock": 185,
     "test_starfury_aurora": 183,
     "test_centauri_minbari_craft": 175,
+    "test_centauri_station": 500,  # from a desktop, until it has run on CI
     "test_vree_xill": 150,  # from a desktop, until it has run on CI
     "test_drazi_stormfalcon": 144,
     "test_organic_test_hull": 141,
     "test_isa_whitestar": 134,
+    "test_narn_jadul": 400,  # from a desktop, until it has run on CI
+    "test_centauri_primus_driver": 145,  # from a desktop, until it has run on CI
+    "test_centauri_blockade_platform": 120,  # from a desktop, until it has run on CI
+    "test_ea_aegis": 150,  # from a desktop, until it has run on CI
+    "test_narn_defense_platform": 125,  # from a desktop, until it has run on CI
     "test_centauri_primus": 132,
     "test_narn_gquan": 126,
     "test_drazi_warbird": 125,
@@ -74,15 +83,19 @@ WEIGHTS: dict[str, float] = {
     "test_narn_transport": 118,
     "test_ea_hyperion": 97,
     "test_brakiri_avioki": 96,
+    "test_varn_exile": 96,  # from a local run
     "test_ea_cockpits": 95,
     "test_minbari_nial": 94,
     "test_minbari_sharlin_layout": 94,
+    "test_io_transfer_station": 250,  # from a desktop, until it has run on CI
+    "test_minbari_sharlin_door": 65,  # from a local run
     "test_drazi_sunhawk": 85,
     "test_station_ref_points": 84,
     "test_ea_hyperion_flicker": 83,
     "test_ea_work_ships": 82,
     "test_starfury_hardpoints": 80,  # alone; next to nothing in a shard with `test_starfury_aurora`, whose build it shares
     "test_cockpit_views": 75,
+    "test_loose_pieces": 50,  # from a desktop, until it has run on CI
     "test_far_mesh": 68,
     "test_skylark_recipe": 68,
     "test_vorlon_fighter": 61,
@@ -91,10 +104,12 @@ WEIGHTS: dict[str, float] = {
     "test_shadow_scout": 60,  # estimated, until it has run on CI
     "test_ea_thunderbolt_far": 56,
     "test_centauri_sentri": 51,
+    "test_centauri_primus_driver_layout": 60,  # from a desktop, until it has run on CI
     "test_centauri_primus_layout": 48,
     "test_wait_scripts": 47,
     "test_ea_atmo_shuttle_recipe": 45,
     "test_ea_thunderbolt": 44,
+    "test_ea_survey_shuttle": 44,
     "test_asteroids": 43,
     "test_seams": 43,
     "test_narn_frazi": 38,
@@ -119,7 +134,6 @@ WEIGHTS: dict[str, float] = {
     "test_textures": 18,
     "test_drazi_sky_serpent": 16,
     "test_ea_panama_recipe": 15,
-    "test_render_pieces": 15,
     "test_minbari_flyer_lock": 15,
     "test_asset_parts": 14,
     "test_tests_for": 14,

@@ -35,6 +35,7 @@ static func come_in(ship: CapitalShip, point: JumpVortex) -> void:
 	if ship.hangar != null:
 		ship.hangar.wings.restock()
 		ship.hangar.form_to_jump(true)
+	WarshipRacks.hold_launches(ship, true)
 	var complement: CarrierComplement = CarrierComplement.of(ship)
 	if complement == null:
 		return
@@ -50,6 +51,7 @@ static func let_launch(ship: CapitalShip) -> void:
 		ship.hangar.wings.lent = false
 		ship.hangar.form_to_jump(false)
 		ship.hangar.on_threat(ship.hangar.threat_fighters, ship.hangar.threat_warships)  # it looks at once: the count may be as it was
+	WarshipRacks.hold_launches(ship, false)
 	var complement: CarrierComplement = CarrierComplement.of(ship)
 	if complement != null:
 		complement.jumping = false

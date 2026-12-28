@@ -226,8 +226,8 @@ models get sliced.
 A gun or beam that faces straight ahead, aimed by the ship's helm and more than 1 m off the middle line, must have its shots cross
 at the target's range (`docs/architecture/capital-ships/weapons.md` §22.7, "Locked ahead"):
 
-1. In the hull's mounts, wrap the hardpoint: `crossing.locked_ahead(cp.Hardpoint(...))` (`tools/procgen/core/crossing.py`). It
-   takes the swing away and writes `crosses_ahead`.
+1. In its mounts: `crossing.locked_ahead(cp.Hardpoint(...))` (`tools/procgen/core/crossing.py`). It
+   ends the swing and writes `crosses_ahead`. High and low guns: `at_point=True`.
 2. Build. The framework sweeps the shots against the drawn hull and writes `nearest_crossing_m`; nothing in the game names the hull.
    A shot that touches the hull even straight ahead stops the build: move the muzzle clear.
 3. Hold it in the hull's test with `crossing_checks.check(...)`, and add the hull to `tests/integration/test_capital_crossing.gd`.
@@ -358,7 +358,7 @@ ran only at the end, and each found work that a geometry round had to redo.
   component list, the spec, and the show stills (sheen too), at matched angles. It blocks only on what a player would notice or
   what breaks a rule; anything else goes in its notes.
 - **The overseer checks the reference itself** before relaying a sheet.
-- **One sheet per round to the maintainer**, every open item on it.
+- **One sheet per round to the maintainer**, all open items on it.
 - **Two agents at a time** (one builder, one reviewer). When the maintainer orders steps, the next agent waits for
   the first to finish.
 
@@ -368,7 +368,7 @@ Before the maintainer's final look: run `hull_gates.flicker_scan` on LOD0, LOD1 
 `open_walls` on a sliced hull's cuts; fix every hit (`coplanar.separate_pieces`, `set_back`, `PieceSpec.walls_inside`)
 and report the counts at 0. Keep a guard test (`test_ea_hyperion_flicker.py`); run it after every fix.
 
-**Then sparkles:** `scripts/sparkle_probe.sh <out> <id>` (pitfalls page).
+**Then** `scripts/sparkle_probe.sh <out> <id>` and `flash_probe.sh` (pitfalls).
 
 **Then the open skin check (required):** `python3 -m tools.procgen.core.open_skin <id>` on the built asset must list no place, near
 or far (there, none two pixels wide from where it comes in). The game draws one side of a face, so an overhang without an underside is
@@ -395,7 +395,7 @@ these requirements (Q123):
 - **Spawn:** a capital is too big for any bay, so free flight starts with it near Babylon 5's docking sphere, facing the
   docking bay (Q122). Check the spawn is clear of the station and the lanes.
 - **Camera:** run `scripts/chase_views.py` (lock `read`; it writes `data/camera/chase_places.json`); the HUD and the YOU panel show this hull.
-- **Flight:** `data/capitals/handling.json` has its row (Q320), written by `scripts/capital_handling.py`.
+- **Flight:** `data/capitals/handling.json` has its row; `scripts/capital_handling.py` writes the spec.
 - **Retros:** a reaction hull with none gets a tenth of its mains' push in `pod_retro_thrust` (Q195), which AI ships use too.
 - **Weapons:** what is locked ahead fires on the trigger, a mode at a time (guns, beams, missiles, mines); what turns by itself fires
   on its own (Q195). Add the hull to the tables of `test_flown_weapons`.

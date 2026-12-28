@@ -421,3 +421,29 @@ three tests.
 the Omega has four such guns (`ea_plasma_heavy`, 10 s and 40 → 5 s and 20). More bolts fly, so more hit and the interceptors shoot more down. What moved
 (old → new): 1 226, 331, 1 490, 3 654, 88, 425, 6 → 1 327, 448, 1 742, 3 403, 88, 515, 6. With that one gun as it was, the same code passes against the
 old recording (1 232, 342, 1 474, 3 404, 88, 401, 6). Recorded with M10-T45's command above.
+
+**`weapon_rows_battle` was recorded again for two rules of flight and fire**, told apart by flying the same battle on both sides of each commit. A big
+ship that turns keeps the engines on both sides burning, so the Omegas stand otherwise when their beams fire (old → new): 1 341, 458, 1 801, 2 709,
+175, 444, 6 → 1 401, 470, 1 754, 2 240, 175, 419, 6. Captains save missiles and torpedoes for big ships: → 1 431, 367, 1 677, 2 240, 138, 483, 13.
+The same numbers on a second run. Then the guns that aim at a part of a big ship began to look again on each beat as
+both ships turn, and the last balance numbers went in: → 1 449, 385, 1 664, 2 240, 138, 498, 13. `beam_landing` was recorded with it.
+
+**`flight_parity_fight` was recorded again for the reused craft that starts in no wing** (`WingDirector._on_somebody_new`): the bench
+takes the sandbox's own ships out of play and in again within one tick, and three of its Starfuries used to stay on ALPHA's slots,
+covering the player instead of fighting. At the commit that brought the rule, the code without it still gave the old recording. Hits 136 → 173 after 10 s and 327 → 381 after
+30 s, rams 1 and 1 as before. Every other recording matched as it was.
+
+**`brain_think.json` holds the GDScript pilot's thinks**, taken just before the GDScript behaviors went, at the commit that
+adds the file: `test_brain_think_parity` flew a GDScript twin beside every native brain, 240 ticks a scenario, and stored what
+the twins did. Per pilot it keeps how many thinks each behavior had in control and a digest of every 40 thinks (the flight and
+combat command, the wanted target, the dodge, the wish and the scores), so a difference names the pilot and the second it
+began in. The native brains gave the same bits in the run that recorded it. To record from the twins again, check out that
+commit; on a later one a recorder run stores the native thinks, so do it only on purpose and say so in the commit.
+
+**The GDScript pilots gone**: `pilot_kernels_in_play.json` lost its `fight_without_kernels` entry, the seeded fight of eight
+GDScript attack brains, with the test that flew it (there is no such brain to fly). Its `facades` entry and every other
+recording are byte for byte as they were.
+
+**A blast reaches no farther than a fifth past its fireball** (Q589, Q596): `blast_landing.json` recorded again from the native
+batch. At the old spacing only 29 blasts were left, so the scene stands closer: the fighter group stacked 16 m apart, the mine line
+from 0.7 km off Omega B. What moved (old → new): blasts 142 → 139, hits 139 → 100, events 131 → 128; every case run again.

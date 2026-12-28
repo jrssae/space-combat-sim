@@ -260,7 +260,7 @@ The first real capital hull, built ahead of M10's framework (M10-T05, T07) and m
   nodes, the far swap and the native helm and brain as any capital (`docs/architecture/capital-ships.md`). `CarrierPool.HULLS`
   names the hull a raid's class is built from. Its numbers are a `ShipSpec` (`assets/ships/raider_strike_carrier.tres`: mass,
   thrust, turn rate and torque, hull points, `can_open_jump_point`): a reaction drive with weak retros, so it turns about to
-  brake, 4 m/s2 ahead and 2 m/s2 aside. A 180-degree turn takes 6.7 s from rest to rest. It has no weapons. Raid and mission code read `CapitalBody` (`pads`, `set_course`, `course_heading`,
+  brake, 14 m/s2 ahead and 7 m/s2 aside. A 180-degree turn takes 6.7 s from rest to rest. It has no weapons. Raid and mission code read `CapitalBody` (`pads`, `set_course`, `course_heading`,
   `carrier_class`, `enter_play`, `stow`), never the hull's class. A carrier left a hulk is a kill: its raid ends
   (`CarrierJumps.carrier_disabled`), the wreck stays until it is shot apart.
 - **Docking** (`CarrierDock`, a child of the carrier; `CarrierCradles` is the bookkeeping, `CarrierPads` the pads). A docked fighter is a pooled ship

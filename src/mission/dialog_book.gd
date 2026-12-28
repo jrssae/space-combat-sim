@@ -40,6 +40,8 @@ class Line extends RefCounted:
 	var text: String = ""
 	var voice: StringName = &""
 	var hold_s: float = DialogBook.MIN_HOLD_S
+	## Who said it, when that is not to follow the book: a speaker made at run time may be another ship by the time the line is shown.
+	var by: Speaker = null
 
 	func _init(p_id: StringName = &"", p_speaker: StringName = &"", p_text: String = "", p_voice: StringName = &"",
 			p_hold_s: float = -1.0) -> void:
@@ -65,12 +67,12 @@ static func hold_for(text: String) -> float:
 ## `{"ok": bool, "book": DialogBook or null, "error": String}` for the dialog file at `lines_path` over the speakers file.
 static func load_file(lines_path: String, speakers_path: String = SPEAKERS_PATH) -> Dictionary:
 	var made := DialogBook.new()
-	var speakers: Dictionary = _read_json(speakers_path)
+	var speakers: Dictionary = JsonFile.load_checked(speakers_path)
 	var problem: String = String(speakers["error"])
 	if problem.is_empty():
 		problem = made.add_speakers(speakers["data"], speakers_path)
 	if problem.is_empty():
-		var lines: Dictionary = _read_json(lines_path)
+		var lines: Dictionary = JsonFile.load_checked(lines_path)
 		problem = String(lines["error"])
 		if problem.is_empty():
 			problem = made.add_lines(lines["data"], lines_path)
@@ -189,7 +191,13 @@ func speaker(id: StringName) -> Speaker:
 
 ## Who says `spoken` (null only for a line built by hand).
 func speaker_of(spoken: Line) -> Speaker:
-	return speaker(spoken.speaker)
+	return spoken.by if spoken.by != null else speaker(spoken.speaker)
+
+
+## Speaker `id` is gone, or about to be added again as another.
+func forget_speaker(id: StringName) -> void:
+	_speakers.erase(id)
+	_speaker_order.erase(id)
 
 
 func speaker_ids() -> Array[StringName]:
@@ -197,17 +205,6 @@ func speaker_ids() -> Array[StringName]:
 
 
 # --- internals -------------------------------------------------------------------------------------------------------------
-
-
-# `{"data": parsed JSON, "error": ""}` or an error naming the file.
-static func _read_json(path: String) -> Dictionary:
-	if not FileAccess.file_exists(path):
-		return {"data": null, "error": "%s: no such file" % path}
-	var parser := JSON.new()
-	var problem: Error = parser.parse(FileAccess.get_file_as_string(path))
-	if problem != OK:
-		return {"data": null, "error": "%s: not valid JSON (line %d: %s)" % [path, parser.get_error_line(), parser.get_error_message()]}
-	return {"data": parser.data, "error": ""}
 
 
 # The array under `key` of a file's object, or an error string.

@@ -48,7 +48,7 @@ The civilian shuttle hardpoint contract has no turrets and uses docking_ports.
 | `pods[]` main | `l`, `r`: the throats, (-11.7 and 11.5, -0.175, 175.0), radius 1.55 |
 | `pods[]` retro | the fore body's face, (±4.0, -0.175, 21.6) |
 | `rcs[]` | four round the fore body, four round the hold's after end (8) |
-| `cockpit_camera`, `nav_lights.cabin` | in the bow spine, (-15.0, 0, 9.5) |
+| `cockpit_camera`, `nav_lights.cabin` | on the bridge in the bow spine, (-10.08, 2.27, 5.73) as built ("The bridge" below) |
 | `nav_lights` port and starboard, top | the port band and the starboard edge amidships (not mirror images); the upper tube's crown |
 | `docking_ports[]` | `port_lock` at (-22.4, -0.175, 142.7), out to port: the plate on the port side aft |
 | Collision | per hull section a tall port box, boxes stepping down to starboard and a slab lying in the roof and one in the keel; boxes for the fittings, a capsule and a box per engine |
@@ -133,9 +133,19 @@ Eight planes read the reference CLOSED (each shell's gaps filled): the two bells
   is for hulls whose texel runs to decimetres.
 
 **Kept:** the ShipSpec, the loadout (185 points, unarmed), the catalogue entry (121.6 x 30.3 x 19.9 m), the four chunks, the cargo
-lock on the port plate (`port_lock`), the Babylon 5 bay fit, free flight, the eye in the bow spine's nose.
+lock on the port plate (`port_lock`), the Babylon 5 bay fit, free flight.
 
 Sheets: `references/screenshots/M10-T97 civilian rebuild/ea_panama/`.
+
+## The bridge
+
+`cockpit_interior.obj`: the bridge the Earth civilians of 60 m and more share (`tools/procgen/parts/ea_bridge.py`), with this hull's windows in
+`parts/panama_bridge.py`.
+- **Where:** in the bow spine, behind the upright face that stands recessed over the tapered nose, close under the roof. A big pane ahead and a
+  second to starboard, the grid screen in the upper starboard corner.
+- **The view:** over the nose. The two ribs that slant down from that face to the nose's tip are the window's own bars: inside, the mullion stands for them.
+- **From outside nothing changes.** The face and the ribs wear the paint they had under `eac_canopy_*` names, which the cockpit view leaves out.
+- `tools/procgen/tests/test_ea_cockpits.py` holds the bridge against the hull.
 
 ```
 .venv/bin/python3 -I tools/refview/ea_panama_measure.py

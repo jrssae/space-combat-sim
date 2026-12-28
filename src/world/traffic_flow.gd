@@ -249,6 +249,9 @@ func join_outbound(type: StringName, along: float, extra: Dictionary) -> Combata
 	var c: Combatant = _ships.take(type, route, at, Basis.looking_at(heading, Vector3.UP),
 			_services.world.rest_velocity() + heading * TrafficPlaces.TRANSIT_CRUISE_MPS, &"undock", &"leave", extra)
 	if c != null:
+		# As fast as it can take the turn onto the gate's axis with the load it came with.
+		route.cruise_mps = TrafficPlaces.outbound_mps(_ships.station(), gate, at, c.ship.capability())
+		c.ship.linear_velocity = _services.world.rest_velocity() + heading * route.cruise_mps
 		_ships.watch_departure(_ships.own[_ships.own.size() - 1], gate)
 	return c
 

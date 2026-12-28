@@ -74,6 +74,15 @@ func test_a_craft_may_name_the_parts_that_move() -> void:
 	assert_true((volumes[0]["transform"] as Transform3D).origin.is_equal_approx(Vector3(0.0, 6.0, 10.0)), "the spread ones are kept")
 
 
+func test_a_part_may_slide_instead_of_turning() -> void:
+	var fold: Dictionary = {"parts": {"pole": {"slide": [0, 4, 0]}}}
+	var pole: Dictionary = {"name": "pole", "joint": [3, -1, 10], "offset": [3, -3, 10]}
+	assert_true(WingFold.has_parts([pole], fold))
+	assert_true(WingFold.piece_transform(pole, 0.5, fold).is_equal_approx(Transform3D(Basis.IDENTITY, Vector3(3.0, -1.0, 10.0))), "half way up")
+	assert_true(WingFold.piece_transform(pole, 1.0, fold).is_equal_approx(Transform3D(Basis.IDENTITY, Vector3(3.0, 1.0, 10.0))), "all the way, not turned")
+	assert_true(WingFold.piece_transform(pole, 2.0, fold).origin.is_equal_approx(Vector3(3.0, 1.0, 10.0)), "and no farther")
+
+
 func test_a_far_mesh_folds_by_the_volume_each_vertex_lies_in() -> void:
 	var fold: Dictionary = {"parts": {"petal": {"axis": [1, 0, 0], "deg": 90.0}}}
 	var chunks: Array = [{"name": "petal", "joint": [0, 2, 10], "offset": [0, 6, 10]}, {"name": "hull", "joint": [0, 0, 0]}]

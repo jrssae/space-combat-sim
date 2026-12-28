@@ -31,7 +31,6 @@ const RUN_END_M: float = TrafficPlaces.RUN_END_M
 const RUN_SIDE_M: float = TrafficPlaces.RUN_SIDE_M
 const ENTRY_OUT_M: float = TrafficPlaces.ENTRY_OUT_M
 const QUEUE_SPACING_M: float = TrafficPlaces.QUEUE_SPACING_M
-const GATE_CLEAR_M: float = TrafficPlaces.GATE_CLEAR_M
 const DOCK_VIEW_OUT_M: float = TrafficPlaces.DOCK_VIEW_OUT_M
 const FOLD_IN_M: float = TrafficBay.FOLD_IN_M
 const FOLD_OUT_M: float = TrafficBay.FOLD_OUT_M
@@ -508,7 +507,7 @@ func _leave(entry: Dictionary, away: Vector3 = Vector3.ZERO) -> void:
 	var gate: Jumpgate = _ships.gate()
 	if gate != null:
 		BehaviourFollowPath.attach(brain as AiPilot, TrafficPlaces.departure_route(station(), gate, services.world,
-				c.ship.global_position))
+				c.ship.global_position, c.ship.capability()))
 		_ships.watch_departure(entry, gate)
 		return
 	var route := Route.new()
@@ -532,7 +531,7 @@ func _docked(i: int) -> void:
 
 
 func _load_data() -> void:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH)) if FileAccess.file_exists(DATA_PATH) else null
+	var parsed: Variant = JsonFile.read_if_any(DATA_PATH)
 	if not (parsed is Dictionary):
 		push_warning("StationTraffic: %s is missing or not a JSON object; no traffic by itself" % DATA_PATH)
 		return

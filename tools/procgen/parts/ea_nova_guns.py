@@ -5,7 +5,7 @@ Nine places a side, in three kinds:
 
 * **fixed** (the armour, the flank wing): two guns side by side, part of the hull, firing straight ahead;
 * **swivel** (the fore, the mid and the aft brackets): a base on the bracket, and on it a pair that turns through the half circle away from the
-  ship and tilts up to 45 degrees away from the base. The fore pairs are guns resting ahead, the mid ones interceptors resting ahead,
+  ship and tilts from a degree below level to 45 degrees away from the base. The fore pairs are guns resting ahead, the mid ones interceptors resting ahead,
   the aft ones guns resting astern;
 * **hangar** (the hangar block's stubs): two barrels one over the other in an open frame, hinged on two upright pins at its back, that
   turn level through the half circle away from the ship.
@@ -55,6 +55,8 @@ HANGAR_PAIR_M, HINGE_Z, HINGE_OUT_M, FRAME_HALF_M = 18.6, 113.7, 18.1, 24.3
 PULSE, SWIVEL, INTERCEPTOR = "ea_pulse_cannon_fixed", "ea_pulse_cannon_swivel", "ea_interceptor_pod"
 FIXED, TURNS, HINGED = "fixed", "swivel", "hangar"
 SWIVEL_RIG, INTERCEPTOR_RIG, HANGAR_RIG = "ea_nova_swivel_pair", "ea_nova_interceptor_pair", "ea_nova_hangar_pair"
+# How far below level a swivel gun pair may dip at any bearing: half a degree more and its housings would touch the ring they turn on.
+SWIVEL_DIP_DEG = 1.0
 # How far below level an interceptor pair may dip by its bearing from dead ahead round outboard, straight lines between the points:
 # swept against the hull, its base and the pair beside it with 1 m to spare. Ahead the hangar block is in the way, astern the aft base.
 DIP_DEG = 10.0
@@ -193,12 +195,12 @@ def _gun(name: str, x: float, s: Style, end: float, mast: float, foot: float = 0
 
 def _tilt_of(place: Place) -> list[float]:
     """The least and most a turning place tilts away from its base."""
-    return [0.0, 0.0] if place.kind == HINGED else [-DIP_DEG if place.weapon == INTERCEPTOR else 0.0, TILT_DEG]
+    return [0.0, 0.0] if place.kind == HINGED else [-DIP_DEG if place.weapon == INTERCEPTOR else -SWIVEL_DIP_DEG, TILT_DEG]
 
 
 def arc_of(place: Place) -> dict | None:
     """The way a turning place may point, beyond what today's ``traverse_deg`` and ``elevation_deg`` say: the half circle outboard from
-    dead ahead (0) to dead astern (180), the tilt away from the base (an interceptor's from below level, by its bearing), the neighbor it
+    dead ahead (0) to dead astern (180), the tilt away from the base (from below level, an interceptor's by its bearing), the neighbor it
     shares the air with. None for a fixed one."""
     if place.kind == FIXED:
         return None

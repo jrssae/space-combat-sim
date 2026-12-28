@@ -13,11 +13,14 @@ mod constants;
 mod contact_field;
 mod flight_step;
 mod hit_sweep;
+mod hull_ahead;
+mod keep_clear;
 mod keep_out;
 mod kernels;
 mod native_probe;
 mod pilot_kernels;
 mod ram_phase;
+mod relations;
 mod row_commands;
 mod rows;
 mod sim_core;
@@ -25,6 +28,7 @@ mod threads;
 mod v3;
 mod weapon_kernels;
 mod weapon_maths;
+mod wreckage;
 
 // M9-T04: the kernels' maths give the bits recorded on Linux, on every platform.
 #[cfg(test)]
@@ -76,6 +80,8 @@ mod tier_fire;
 
 // M5-T21: the defensive turrets, engine-free kernels and the core's shell around them.
 mod grid_kernels;
+mod gun_house;
+mod gun_house_rows;
 mod turret_fold;
 mod turret_fold_rows;
 mod turret_kernels;
@@ -89,6 +95,9 @@ mod voice_rows;
 // M4-T23: the player's radar sphere, an engine-free kernel, and its shell.
 mod radar_kernel;
 mod radar_plot;
+// A station's outline on it, an engine-free kernel and its shell.
+mod radar_hull;
+mod radar_outline;
 
 // M6-T02: the ephemeris and the gravity on test particles, engine-free kernels (wired in by M6-T04).
 mod ephemeris;
@@ -116,11 +125,17 @@ mod rock_stream;
 mod solid_point;
 // A station as a target: where its attackers aim, an engine-free kernel their brains and guns share.
 mod station_target;
+// What raiders prey on and who shoots at them, an engine-free kernel their brains, the far tier's guns and the core share.
+mod prey;
+mod prey_rows;
 mod surface;
 mod surface_rows;
+// The jumpgates' arms, as the pilots and captains steer round them.
+mod gate_rows;
 // M10-T19: a carrier's docking, an engine-free kernel and its rows for GDScript.
 mod dock_kernels;
 mod dock_rows;
+mod dock_watch;
 
 // The lock on stealthy ships, an engine-free kernel; the core's methods around it are in `sim_core/stealth.rs`.
 mod stealth;
@@ -130,6 +145,8 @@ mod fights;
 // M10-T115: the lane run into a jump gate's mouth, an engine-free kernel the brains' job flies and its calls for GDScript.
 mod lane_run;
 mod lane_run_rows;
+// How a ship comes to rest at a point ahead, its turn about counted, an engine-free kernel.
+mod stopping;
 
 // M10-T09: the blast model's reach, an engine-free kernel and its shell on the core.
 mod blast_kernels;
@@ -139,13 +156,19 @@ mod blast_rows;
 mod beam_kernels;
 mod beam_rows;
 
+// Batches of hits landed on the damage store, and the answer GDScript reads of one: beams, far fire, blasts.
+mod landing_batch;
+
 // M10-T14: the capital turrets and missile launchers, an engine-free kernel and its rows for GDScript.
 // M10-T85: far capitals fire as seeded rolls on the tier rows, stepped by the capital guns' shell.
 mod capital_far_fire;
+mod capital_far_rows;
 mod capital_gun_arcs;
 mod capital_gun_kernels;
 mod capital_gun_rows;
 mod capital_gun_uneven_rows;
+mod capital_targets;
+mod capital_tube_rows;
 mod round_pace;
 // Guns and beams locked ahead whose shots cross at the target's range, shared by the kernels above.
 mod crossing_kernels;
@@ -170,3 +193,7 @@ mod blast_batch;
 // M10-T68: the ram resolver's swept test shape by shape, an engine-free kernel with a tree per hull, and its shell.
 mod ram_sweep;
 mod ram_sweep_rows;
+
+// Ships that fly through a jump vortex's wall: an engine-free kernel and its shell.
+mod vortex_wall_rows;
+mod vortex_walls;

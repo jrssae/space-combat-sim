@@ -27,6 +27,8 @@ const ATTACK_BEHAVIOURS: Array[String] = ["attack", "ram"]
 ## Shown in the hull's place for a contact that cannot be told apart.
 const NO_ID: String = "NO ID"
 const OBJECTIVE_SUBTITLE: String = "Mission objective"
+## The same for one of free flight's events.
+const EVENT_SUBTITLE: String = "Objective"
 const UNKNOWN_SUBTITLE: String = "No transponder"
 ## An unknown contact's outline (Q176): it swells in and out over `FADE_PERIOD_S`, at most `FADE_PEAK` opaque, and in about one
 ## `FLICKER_SLOT_S` in `FLICKER_ONE_IN` it flickers for `FLICKER_S`, toggling every `FLICKER_TOGGLE_S`.
@@ -43,7 +45,7 @@ var target_id: int = 0
 var title: String = ""
 var title_color: Color = Factions.HUD_LINE_COLOR
 var subtitle: String = ""
-## The asset whose hull the panel draws; "" draws `placeholder` instead (or nothing).
+## The asset whose hull the panel draws, or a docking place's wireframe (`DockWires.key`); "" draws `placeholder` instead (or nothing).
 var hull_id: String = ""
 var placeholder: String = ""
 ## One line over the drawing, "" for none.
@@ -59,10 +61,10 @@ static func closing_text(closing_mps: float) -> String:
 	return "%+.0f m/s" % (0.0 if absf(closing_mps) < 0.5 else closing_mps)
 
 
-## Whether a pilot doing `behaviour` (in `state`) is attacking the target it has selected. A ship that merely has the pilot
+## Whether a pilot doing `behaviour` is attacking the target it has selected. A ship that merely has the pilot
 ## selected (an idle one, one running away) is not.
-static func is_attacking(behaviour: String, state: String = "") -> bool:
-	return ATTACK_BEHAVIOURS.has(behaviour) or (behaviour == "aggro" and state.begins_with("attack"))
+static func is_attacking(behaviour: String) -> bool:
+	return ATTACK_BEHAVIOURS.has(behaviour)
 
 
 ## What the pilot reads for each hull (its asset id): the ship catalogue's `name`s and the props'. An unlisted one reads as its id.
@@ -87,9 +89,9 @@ static func none(p_title: String = "", p_subtitle: String = "") -> TargetPreview
 
 
 ## A ship or a beacon from the menu's list, seen by a pilot of `own_faction` at `own_position` moving at `own_velocity`.
-## `facts` is what the list does not carry: `asset_id` (the hull), `class` (what it is when it has no hull of its own: a station's
-## bay, M7-T27), `cargo_pods` and `cargo_mounts` (a hull with pod mounts), `attacking_you`, and `locked`, false for a stealthy enemy
-## the pilot has no lock on. A contact too far to identify shows only that last one.
+## `facts` is what the list does not carry: `asset_id` (the hull), `class` and `wire` (what it is and its wireframe when it has
+## no hull of its own: a docking place), `cargo_pods` and `cargo_mounts` (a hull with pod mounts), `attacking_you`, and `locked`,
+## false for a stealthy enemy the pilot has no lock on. A contact too far to identify shows only that last one.
 static func contact(info: TargetInfo, own_position: Vector3, own_velocity: Vector3, own_faction: StringName,
 		facts: Dictionary = {}) -> TargetPreviewModel:
 	var out := TargetPreviewModel.new()
@@ -113,27 +115,33 @@ static func contact(info: TargetInfo, own_position: Vector3, own_velocity: Vecto
 		var what: String = class_text(asset_id) if not asset_id.is_empty() else String(facts.get("class", ""))
 		out.subtitle = " · ".join(PackedStringArray([what, Factions.table().display_name(info.faction)])) \
 				if not what.is_empty() else Factions.table().display_name(info.faction)
-		out.hull_id = asset_id
+		out.hull_id = drawn(facts)
 		if out.kind == Kind.SHIP and bool(facts.get("attacking_you", false)):
 			out.flag = FLAG_ATTACKING
-	var values: Dictionary = {"hull": info.hull_fraction, "range": readout.range_m, "closing": readout.closing_mps,
+		if not info.warning.is_empty():
+			out.flag = info.warning
+	var values: Dictionary = {"hull": info.hull_fraction, "hull_part": info.hull_part, "range": readout.range_m, "closing": readout.closing_mps,
 			"locked": bool(facts.get("locked", true)), "cargo_pods": int(facts.get("cargo_pods", -1)), "cargo_mounts": int(facts.get("cargo_mounts", 0))}
 	out._fill(values)
 	return out
 
 
-## One of the mission's objectives as the menu lists them (`{text, label, target_id, position}`); `asset_id` is its actor's
-## hull when it names one in play.
-static func objective(entry: Dictionary, own_position: Vector3, asset_id: String = "") -> TargetPreviewModel:
+## What the panel draws for a contact with these `facts`: its hull, or its docking place's wireframe.
+static func drawn(facts: Dictionary) -> String:
+	return String(facts.get("asset_id", facts.get("wire", "")))
+
+
+## One of the mission's objectives as the menu lists them (`{text, label, target_id, position}`); `hull` is what
+## its actor is drawn by (`drawn`) when it names one in play.
+static func objective(entry: Dictionary, own_position: Vector3, hull: String = "") -> TargetPreviewModel:
 	var out := TargetPreviewModel.new()
 	out.kind = Kind.OBJECTIVE
 	out.target_id = int(entry.get("target_id", 0))
 	out.title = str(entry.get("label", "")).to_upper()
 	out.title_color = TargetCategories.COLORS[TargetCategories.Category.OBJECTIVES]
-	out.subtitle = OBJECTIVE_SUBTITLE
-	out.hull_id = asset_id
-	var at: Vector3 = entry.get("position", own_position)
-	out._fill({"text": str(entry.get("text", "")), "range": TargetingSystem.range_between(own_position, at)})
+	out.subtitle = EVENT_SUBTITLE if entry.get("event") == true else OBJECTIVE_SUBTITLE
+	out.hull_id = hull
+	out._fill({"text": str(entry.get("text", "")), "range": TargetMenu.objective_range(entry, own_position)})
 	return out
 
 
@@ -185,7 +193,8 @@ static func _row(field: StringName, values: Dictionary) -> Dictionary:
 			if fraction < 0.0:
 				return {}
 			fraction = clampf(fraction, 0.0, 1.0)
-			return {"field": field, "label": "HULL", "value": "%d %%" % roundi(fraction * 100.0), "bar": fraction,
+			var word: String = ShipLife.word_of(str(values.get("hull_part", "")))
+			return {"field": field, "label": word if not word.is_empty() else "HULL", "value": "%d %%" % roundi(fraction * 100.0), "bar": fraction,
 					"color": HudLayout.hull_color(fraction)}
 		&"range":
 			return {"field": field, "label": "RANGE", "value": TargetMenu.range_text(float(values.get("range", 0.0)))}

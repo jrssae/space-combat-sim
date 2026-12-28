@@ -345,7 +345,7 @@ func test_the_shipped_test_scenarios_are_every_scenario_but_the_missions_and_fre
 	var listed: Array[StringName] = page.option_ids()
 	listed.sort()
 	assert_eq(listed, expected)
-	for id: StringName in [&"belt_showcase", &"combat_sandbox", &"dogfight", &"instructor_route", &"liner_dock", &"ship_showcase",
+	for id: StringName in [&"belt_showcase", &"combat_sandbox", &"dogfight", &"instructor_route", &"liner_dock", &"mass_driver_showcase", &"ship_showcase",
 			&"station_dock", &"station_launch", &"station_showcase"]:
 		assert_has(listed, id)
 	page.button_of(FleetSandbox.SCENARIO).pressed.emit()

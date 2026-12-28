@@ -123,9 +123,37 @@ func test_it_spawns_from_its_catalog_entry_dark_and_lights_its_three_engines_und
 		assert_almost_eq(plumes.glow_level(i), 1.0, 0.01, "engine %d burns" % i)
 
 
+func test_each_twin_cannon_fires_twice_a_second_for_a_captain() -> void:
+	var cap: CapitalShip = _spawn(GQUAN, NARN, 2000.0, 0.0, 0.0, true)
+	var enemy: CapitalShip = _target(&"ea_nova", 5000.0, 0.0, 90.0)
+	if cap == null or enemy == null:
+		return
+	await _fly(60.0, func() -> bool: return _cannon_shots(cap).min() > 0)
+	var before: Array[int] = _cannon_shots(cap)
+	var t0: float = SimClock.now()
+	await _fly(12.0)
+	var after: Array[int] = _cannon_shots(cap)
+	assert_eq(after.size(), 2, "a twin cannon a wingtip")
+	for k: int in after.size():
+		var a_minute: float = 60.0 * (after[k] - before[k]) / (SimClock.now() - t0)
+		gut.p("cannon %d: %.0f shots a minute" % [k, a_minute])
+		assert_almost_eq(a_minute, 120.0, 8.0, "cannon %d" % k)
+	var spec: WeaponSpec = WeaponSpec.of_weapon(StringName(CANNON))
+	assert_almost_eq(spec.barrels * spec.damage / spec.shot_interval_s, 32.0, 1e-6, "its damage a second is what the balance gave it")
+
+
+# The shots each of `cap`'s cannons has fired.
+func _cannon_shots(cap: CapitalShip) -> Array[int]:
+	var out: Array[int] = []
+	for k: int in _guns().mounts_of(cap):
+		if str(_guns().state(k)["mount"]["weapon"]) == CANNON:
+			out.append(int(_guns().state(k)["shots"]))
+	return out
+
+
 func test_it_turns_its_bow_to_a_warship_and_strikes_it_with_lasers_and_cannons() -> void:
 	var cap: CapitalShip = _spawn(GQUAN, NARN, 2000.0, 0.0, 60.0, true)
-	var enemy: CapitalShip = _target(&"ea_nova", 5500.0, 0.0, 90.0)  # inside the cannons' 4 km, not only the lasers' 8
+	var enemy: CapitalShip = _target(&"ea_nova", 9000.0, 0.0, 90.0)  # it closes through its mines' reach (4 km and more) to its cannons' (4 km)
 	if cap == null or enemy == null:
 		return
 	enemy.damageable.invulnerable = false

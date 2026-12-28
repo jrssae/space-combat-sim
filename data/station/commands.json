@@ -1,10 +1,11 @@
 {
-  "_doc": "Babylon 5's commands from the comms menu (M8-T34): how near the player covering fire reaches, how far the sitrep counts raiders, and what Control answers. {WING}, {WINGS}, {SECTIONS}, {RAIDERS}, {KM}, {GRID}, {MOUNT} and {SECTION} are filled in. under_attack, mount_lost and section_lost come unasked.",
+  "_doc": "Babylon 5's commands from the comms menu (M8-T34): how near the player covering fire reaches, how far the sitrep counts raiders, and what Control answers. {WING}, {WINGS}, {SECTIONS}, {RAIDERS}, {KM}, {GRID}, {MOUNT} and {SECTION} are filled in. under_attack, mount_lost and section_lost come unasked, and so does launch_hold, when a big ship or a wreck lies across a launching wing's way out.",
   "cover_radius_m": 2000,
   "raider_scan_km": 30,
   "lines": {
     "launch": "{WING} Wing, cleared to launch.",
     "launch_all": "{WINGS}, cleared to launch.",
+    "launch_hold": "{WING} Wing, hold. Your launch lane is blocked.",
     "launch_flying": "Negative. {WING} Wing is already out.",
     "launch_bay": "{WING} Wing is in the bay. Launching now.",
     "launch_none": "Negative. All wings are already out.",

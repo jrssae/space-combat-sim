@@ -6,13 +6,11 @@ extends MenuScreen
 ## of its own (Controls: the two mapping pages) lists them first, as rows that open them.
 ##
 ## The pad: D-pad up and down walk the rows, left and right change the value in the row, A flips a switch, opens an option
-## list and confirms in it, and presses Apply, Revert and Defaults at the top; B goes back. A change applies at once, so a
-## volume is heard while it moves, but it stays unsaved (marked `*`) until Apply writes the settings file. Revert drops the
-## unsaved changes. Defaults puts every listed setting back to its default (unsaved until Apply). Leaving with B keeps unsaved
-## changes for the session; the console's `save` or Apply writes them later.
+## list and confirms in it, and presses Back at the top left or the reset at the top right; B goes back. A change applies at once, so
+## a volume is heard while it moves, and is written to the settings file by itself (`Settings.change`). The reset asks first, then
+## puts every setting listed here back to its default.
 
 const SettingsScript := preload("res://src/autoload/settings.gd")
-const UNSAVED_MARK: String = " *"
 const NAME_MIN_WIDTH: float = 150.0
 const SLIDER_WIDTH: float = 190.0
 const VALUE_WIDTH: float = 96.0
@@ -20,11 +18,13 @@ const CHOICE_WIDTH: float = 190.0
 ## A heading under other rows is this tall, its text at the bottom, so it stands clear of the row above it.
 const HEADING_HEIGHT: float = 48.0
 const ACTIONS: Array[Dictionary] = [
-	{"id": &"apply", "text": "Apply", "help": "Write the settings to the settings file, so they are kept next time."},
-	{"id": &"revert", "text": "Revert", "help": "Drop the changes made since the last Apply and go back to the saved settings."},
-	{"id": &"defaults", "text": "Defaults", "help": "Put every setting on this page back to its default. Apply keeps them."},
-	{"id": &"back", "text": "Back", "help": "Leave this page. Changes not yet applied stay for this session."},
+	{"id": &"back", "text": "Back", "help": "Leave this page. Every change is saved as you make it."},
+	{"id": &"defaults", "text": "Reset settings to defaults", "help": "Put every setting on this page back to its default. It asks first."},
 ]
+## The button of the bar one press up from the first row, and one down from the last.
+const ENTRY_ACTION: StringName = &"back"
+## At least this much lies between Back and the reset, so neither is pressed for the other.
+const BAR_GAP: float = 96.0
 
 ## The settings to edit: the `Settings` autoload, unless a test hands in a scratch one before the page is shown.
 var settings: SettingsScript = null
@@ -62,6 +62,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if settings != null and settings.changed.is_connected(_on_setting_changed):
 		settings.changed.disconnect(_on_setting_changed)
+		settings.flush()
 
 
 # Titles the page and narrows the model to the group's categories.
@@ -109,7 +110,7 @@ func status() -> String:
 	return _status.text if _status != null else ""
 
 
-## The row's name as shown, with the mark when it is unsaved.
+## The row's name as shown.
 func row_text(key: StringName) -> String:
 	return (_names[key] as Label).text if _names.has(key) else ""
 
@@ -130,7 +131,7 @@ func info() -> Dictionary:
 	return _help.get(holder, {})
 
 
-## The first row takes the focus, so the pad's first press already acts on it; Apply is one press up.
+## The first row takes the focus, so the pad's first press already acts on it; Back is one press up.
 func focus_first() -> void:
 	var rows: Array[Control] = _rows()
 	var first: Control = rows[0] if not rows.is_empty() else null
@@ -140,7 +141,7 @@ func focus_first() -> void:
 		super.focus_first()
 
 
-## Back from a page opened over this one, which may have saved or changed a setting: the values and marks are read again.
+## Back from a page opened over this one, which may have changed a setting: the values are read again.
 func restore_focus() -> void:
 	if settings != null:
 		refresh_all()
@@ -154,6 +155,11 @@ func _build() -> void:
 	var bar := HBoxContainer.new()
 	add_child(bar)
 	for entry: Dictionary in ACTIONS:
+		if bar.get_child_count() > 0:
+			var gap := Control.new()
+			gap.custom_minimum_size.x = BAR_GAP
+			gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			bar.add_child(gap)
 		_add_action(bar, entry)
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -192,13 +198,14 @@ func _add_heading(text: String) -> void:
 func _add_action(bar: HBoxContainer, entry: Dictionary) -> void:
 	var button := Button.new()
 	button.text = String(entry["text"])
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var id: StringName = entry["id"]
 	button.pressed.connect(func() -> void:
 		sound_requested.emit(SOUND_ACCEPT)
 		_run_action(id))
 	button.focus_entered.connect(_on_option_focused.bind(button))
 	bar.add_child(button)
+	if id == &"back":
+		BackArrow.put_on(button)
 	_actions[id] = button
 	_help[button] = _panel(String(entry["text"]), String(entry["help"]))
 
@@ -287,9 +294,9 @@ func _link_focus() -> void:
 	link_rows()
 
 
-## The first button of the bar, then every listed row.
+## The bar's Back, then every listed row.
 func focus_column() -> Array[Control]:
-	var out: Array[Control] = [_bar()[0]]
+	var out: Array[Control] = [_actions[ENTRY_ACTION]]
 	out.append_array(_rows())
 	return out
 
@@ -303,11 +310,12 @@ func _rows() -> Array[Control]:
 	return out
 
 
-## The bar's other buttons leave it as its first does.
+## The bar's other button leaves it as Back does.
 func focus_alike() -> Dictionary:
 	var out: Dictionary = {}
-	for button: Button in _bar().slice(1):
-		out[button] = 0
+	for button: Button in _bar():
+		if button != _actions[ENTRY_ACTION]:
+			out[button] = 0
 	return out
 
 
@@ -321,7 +329,7 @@ func _bar() -> Array[Button]:
 # --- Changing --------------------------------------------------------------------------------------------------------
 
 
-## Puts every row (and the marks) on what `Settings` holds now.
+## Puts every row on what `Settings` holds now.
 func refresh_all() -> void:
 	for key: StringName in _controls:
 		_refresh(key)
@@ -343,8 +351,7 @@ func _refresh(key: StringName) -> void:
 	elif control is OptionButton:
 		(control as OptionButton).select(settings.schema.get_choices(key).find(StringName(value)))
 	_refreshing = false
-	var label: String = settings.schema.label_of(key)
-	(_names[key] as Label).text = label + (UNSAVED_MARK if settings.is_unsaved(key) else "")
+	(_names[key] as Label).text = settings.schema.label_of(key)
 
 
 # One D-pad press on a row.
@@ -357,9 +364,9 @@ func _nudge(key: StringName, direction: int) -> void:
 	_commit(key, next)
 
 
-# Every change the player makes goes through here: Settings checks it, applies it and marks it unsaved.
+# Every change the player makes goes through here: Settings checks it, applies it and keeps it.
 func _commit(key: StringName, value: Variant) -> void:
-	if settings.set_value(key, value) != OK:
+	if settings.change(key, value) != OK:
 		_set_status(settings.get_last_error())
 	else:
 		_set_status("")
@@ -381,43 +388,39 @@ func _on_control_input(event: InputEvent, key: StringName) -> void:
 
 func _on_setting_changed(key: StringName, _value: Variant) -> void:
 	_refresh(key)
-	if _status != null and _status.text.is_empty():
-		_set_status("")
 
 
 func _run_action(id: StringName) -> void:
 	match id:
-		&"apply":
-			var err: Error = settings.save()
-			_set_status("Saved." if err == OK else settings.get_last_error(), true)
-			_refresh_marks()
-		&"revert":
-			settings.revert()
-			refresh_all()
-			_set_status("Back to the saved settings.", true)
 		&"defaults":
-			for key: StringName in listed_keys():
-				settings.reset(key)
-				for other: StringName in settings.schema.reset_with(key):
-					settings.reset(other)
-			refresh_all()
-			_set_status("Defaults restored. Apply keeps them.", true)
+			_ask_reset()
 		&"back":
 			back_requested.emit()
 
 
-func _refresh_marks() -> void:
-	for key: StringName in _controls:
-		_refresh(key)
+# The reset is written at once and nothing brings the old values back, so it asks first; the question starts on No.
+func _ask_reset() -> void:
+	var confirm := ConfirmScreen.new()
+	confirm.setup_confirm("Reset %s to defaults?" % ("these settings" if group.is_empty() else "the %s settings" % title))
+	confirm.confirmed.connect(func() -> void:
+		confirm.back_requested.emit()
+		_reset_listed())
+	push_requested.emit(confirm)
 
 
-# The line under the buttons: what an action just did, else a reminder while there is something unsaved.
-func _set_status(text: String, keep: bool = false) -> void:
-	if _status == null:
-		return
-	if text.is_empty() and not keep and settings != null and settings.has_unsaved():
-		text = "Unsaved changes: Apply keeps them."
-	_status.text = text
+func _reset_listed() -> void:
+	for key: StringName in listed_keys():
+		settings.change_to_default(key)
+		for other: StringName in settings.schema.reset_with(key):
+			settings.change_to_default(other)
+	refresh_all()
+	_set_status("Settings are back to their defaults.")
+
+
+# The line under the buttons: what the reset just did, or why a value was refused.
+func _set_status(text: String) -> void:
+	if _status != null:
+		_status.text = text
 
 
 # A value from a slider with the float noise taken off, as a whole number for an int setting.

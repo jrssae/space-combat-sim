@@ -1,7 +1,7 @@
 extends GutTest
 ## Hostile vessels attack Babylon 5, in the free-flight game: an Omega and a raider wing with no orders choose the station
-## by themselves, near the player and as far rows of the low-attention tier, and once the defense grid has hit them shoot at a gun
-## that fires at them. Ships come first: a raider keeps to a freighter, an Omega to a warship that fights it. An ally's and a
+## by themselves, near the player and as far rows of the low-attention tier. The Omega goes for the command section, and a raider the defense
+## grid has hit for a gun that fires at it. Ships come first: a raider keeps to a freighter, an Omega to a warship that fights it. An ally's and a
 ## neutral's guns stay silent, and the station never fires first.
 
 const SPEED_UP: float = 8.0
@@ -148,16 +148,6 @@ func _guns_on(body: int) -> Array[int]:
 	return out
 
 
-# The mount whose place in the station's frame lies nearest `at`, and how far off it is, m.
-func _mount_at(at: Vector3) -> Array:
-	var best: Array = ["", INF]
-	for k: int in station.grid.health.count():
-		var d: float = station.grid.health.positions[k].distance_to(at)
-		if d < float(best[1]):
-			best = [station.grid.health.names[k], d]
-	return best
-
-
 # The most a mount has lost, by name and points.
 func _worn() -> Array:
 	var best: Array = ["", 0.0]
@@ -185,19 +175,17 @@ func _omega_attacks(away_m: float, far: bool) -> void:
 	assert_eq(before[0], 0, "the station did not fire first")
 	var hit_s: float = await _until(60.0, func() -> bool: return _core().attacker_pairs().has(id) and _told_of(omega))
 	assert_gt(hit_s, -1.0, "the grid answers and hits it")
-	var aimed: Array = ["", INF]
+	var bridge: AABB = station.damage.bridge_box()
 	var aim_s: float = await _until(20.0, func() -> bool:
 		var order: Array = _order(omega)
-		if order[1] == null:
-			return false
-		aimed.assign(_mount_at(order[1]))
-		return float(aimed[1]) < 5.0 and _guns_on(id).has(station.grid.health.index_of(aimed[0])))
-	assert_gt(aim_s, -1.0, "then it aims at a gun that fires at it (%s)" % str(aimed))
-	var worn_s: float = await _until(60.0, func() -> bool: return float(_worn()[1]) > 0.0)
-	assert_gt(worn_s, -1.0, "and hits one")
+		return order[1] != null and bridge.has_point(order[1]))
+	assert_gt(aim_s, -1.0, "it aims at the command section at the front (%s)" % str(_order(omega)[1]))
+	var command: int = station.sections.index_of("command")
+	var worn_s: float = await _until(120.0, func() -> bool: return station.sections.health[command] < station.sections.max_health[command])
+	assert_gt(worn_s, -1.0, "and hits it")
 	await _until(60.0, func() -> bool: return false)
-	gut.p("%s Omega: first hit after %.1f s, the grid's after %.1f s more, aims at %s after %.1f s, a mount worn after %.1f s; 60 s on %s, out %s, hull %.0f of %.0f, %.0f m off" % [
-			"far" if far else "near", hurt_s, hit_s, str(aimed), aim_s, worn_s, str(_worn()), str(_out()), station.damage.hull_hp,
+	gut.p("%s Omega: first hit after %.1f s, the grid's after %.1f s more, aims at the command section after %.1f s, hits it after %.1f s; 60 s on %s, out %s, hull %.0f of %.0f, %.0f m off" % [
+			"far" if far else "near", hurt_s, hit_s, aim_s, worn_s, str(_worn()), str(_out()), station.damage.hull_hp,
 			station.damage.hull_max, _core().surface_distance(station.get_instance_id(), TierDirector.flying_position(omega))])
 
 
@@ -218,11 +206,11 @@ func _out() -> Array:
 	return names
 
 
-func test_a_hostile_omega_attacks_the_station_and_then_a_gun_that_hit_it() -> void:
+func test_a_hostile_omega_attacks_the_station_at_its_command_section() -> void:
 	await _omega_attacks(PLAYER_NEAR_M, false)
 
 
-func test_a_far_omega_attacks_the_station_and_then_a_gun_that_hit_it() -> void:
+func test_a_far_omega_attacks_the_station_at_its_command_section() -> void:
 	await _omega_attacks(PLAYER_FAR_M, true)
 
 

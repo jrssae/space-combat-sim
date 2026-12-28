@@ -9,14 +9,17 @@ const SATURN: StringName = &"saturn_3_freighter"
 ## The capitals whose death is heard, each with its sound.
 const CAPITAL_DEATHS: Dictionary[StringName, StringName] = {&"raider_strike_carrier": &"explosion_capital",
 		&"centauri_vorchan": &"explosion_capital", &"centauri_vorchan_ii": &"explosion_capital",
-		&"centauri_primus": &"explosion_capital", &"minbari_sharlin": &"explosion_capital", &"isa_whitestar": &"explosion_capital",
+		&"centauri_primus": &"explosion_capital", &"centauri_primus_driver": &"explosion_capital", &"minbari_sharlin": &"explosion_capital", &"isa_whitestar": &"explosion_capital",
 		&"isa_victory": &"explosion_capital", &"brakiri_avioki": &"explosion_capital",
-		&"narn_gquan": &"explosion_capital", &"ea_explorer": &"explosion_capital",
-		&"drakh_raider": &"explosion_capital", &"drazi_sunhawk": &"explosion_capital",
+		&"narn_gquan": &"explosion_capital", &"narn_jadul": &"explosion_capital", &"narn_jastat": &"explosion_capital", &"ea_asteroid_base": &"explosion_capital", &"ea_asteroid_colony": &"explosion_capital",
+		&"io_transfer_station": &"explosion_capital", &"drakh_raider": &"explosion_capital", &"drazi_sunhawk": &"explosion_capital",
+		&"ea_explorer": &"explosion_capital",
 		&"drazi_stormfalcon": &"explosion_capital", &"drazi_warbird": &"explosion_capital", &"vree_xill": &"explosion_capital",
 		&"shadow_battlecrab": &"explosion_capital", &"shadow_battlecrab_1500": &"explosion_capital",
 		&"shadow_battlecrab_2000": &"explosion_capital", &"shadow_scout": &"explosion_capital", &"drakh_carrier": &"explosion_capital",
-		&"vorlon_destroyer": &"explosion_capital", &"vorlon_heavy_cruiser": &"explosion_capital"}
+		&"vorlon_destroyer": &"explosion_capital", &"vorlon_heavy_cruiser": &"explosion_capital",
+		&"varn_exile": &"explosion_capital", &"varn_exile_corner": &"explosion_capital", &"varn_exile_bridge": &"explosion_capital",
+		&"centauri_blockade_platform": &"explosion_capital", &"ea_aegis": &"explosion_capital", &"narn_defense_platform": &"explosion_capital"}
 
 
 func after_each() -> void:
@@ -105,10 +108,21 @@ func test_a_part_no_event_plays_stays_none_until_its_hook_is_written() -> void:
 		assert_true(_has_line(HullSounds.problems(block, HullSounds.parts_of(OMEGA), known), "missing sound no_such_sound"), slot)
 	var engine: Dictionary = _block(OMEGA)
 	engine["engine"]["main"] = "main_burst"
-	assert_true(_has_line(HullSounds.problems(engine, HullSounds.parts_of(OMEGA), known), "engine.main: no event plays it yet"))
+	assert_eq(HullSounds.problems(engine, HullSounds.parts_of(OMEGA), known), PackedStringArray(), "its drive has its hook")
+	engine["engine"]["rcs"] = "rcs_burst"
+	assert_true(_has_line(HullSounds.problems(engine, HullSounds.parts_of(OMEGA), known), "engine.rcs: no event plays it yet"))
+	for hull: StringName in ShipCatalog.data().ids():  # every weapon a capital has can name a sound: beams, launchers, mines
+		if ShipCatalog.data().role(hull) != &"capital":
+			continue
+		var armed: Dictionary = _block(hull)
+		for weapon: String in armed["guns"]:
+			armed["guns"][weapon] = "gun_heavy"
+		assert_eq(HullSounds.problems(armed, HullSounds.parts_of(hull), known), PackedStringArray(), "%s's weapons have their hooks" % hull)
+	var unknown: Dictionary = HullSounds.parts_of(OMEGA)
+	unknown["guns"]["ea_sweep_beam"] = false
 	var beam: Dictionary = _block(OMEGA)
 	beam["guns"]["ea_sweep_beam"] = "gun_heavy"
-	assert_true(_has_line(HullSounds.problems(beam, HullSounds.parts_of(OMEGA), known), "guns.ea_sweep_beam: no event plays"))
+	assert_true(_has_line(HullSounds.problems(beam, unknown, known), "guns.ea_sweep_beam: no event plays"))
 	var death: Dictionary = _block(OMEGA)
 	death["death"] = "explosion"
 	assert_eq(HullSounds.problems(death, HullSounds.parts_of(OMEGA), known), PackedStringArray(), "a capital's death is heard")

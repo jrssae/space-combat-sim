@@ -23,6 +23,8 @@ const HANG_GUARD_TURNS: float = 3.0
 ## (0.1) and the slowest turner, a Saturn 8 tanker (0.02, with the weakest RCS).
 const SIDE_ON_HULLS: Array[StringName] = [&"starfury_ally", &"ea_shuttle", &"skylark_transport", &"saturn_4_transport",
 		&"saturn_8_tanker"]
+## Freighters flown side-on again with half of their boxes and with none: lighter than their spec, so quicker.
+const LIGHT_HULLS: Array[StringName] = [&"saturn_3_freighter", &"saturn_4_transport", &"saturn_8_tanker"]
 ## The heavy hulls' side-on crossing speeds, m/s; every other hull crosses at `CRUISE_MPS`.
 const HEAVY_MPS: Dictionary = {&"saturn_3_freighter": 40.0, &"saturn_4_transport": 35.0, &"saturn_4_tanker": 30.0,
 		&"saturn_8_transport": 18.0, &"saturn_8_tanker": 14.0, &"skylark_transport": 55.0, &"narn_transport": 55.0,
@@ -75,10 +77,23 @@ static func hang_guard_s(capability: ShipCapability) -> float:
 
 
 func test_a_hull_of_each_turn_rate_goes_through_from_beside_the_mouth() -> void:
+	await _side_on(SIDE_ON_HULLS)
+
+
+func test_a_freighter_goes_through_with_half_its_boxes() -> void:
+	await _side_on(LIGHT_HULLS, 0.5)
+
+
+func test_a_freighter_goes_through_with_none_of_its_boxes() -> void:
+	await _side_on(LIGHT_HULLS, 0.0)
+
+
+# Each hull of `types` from beside the lane, one after the other, a cargo vessel with this `share` of its boxes on.
+func _side_on(types: Array[StringName], share: float = 1.0) -> void:
 	var gate: Jumpgate = await _launch()
 	if gate == null:
 		return
-	for type: StringName in SIDE_ON_HULLS:
+	for type: StringName in types:
 		var at: UniversePos = main.world.to_universe(gate.global_transform * START)
 		var made: Dictionary = BrainFactory.from_behaviour(ShipCatalog.civilian_behaviour(type), at, hash([type, 0]))
 		if main.ships.free_count(type) < 1:
@@ -89,7 +104,12 @@ func test_a_hull_of_each_turn_rate_goes_through_from_beside_the_mouth() -> void:
 			continue
 		c.damageable.invulnerable = true
 		var ship: Ship = c.ship
-		var capability: ShipCapability = ShipCapability.from_spec(ship.spec, ship.get_layout())
+		if share < 1.0:
+			var boxes: PackedStringArray = StationCall.blocks_on(ship)
+			StationCall.record_blocks(ship, boxes.slice(0, floori(boxes.size() * share)))
+			StationCall.show(ship)
+			assert_lt(ship.mass, ship.spec.mass, "%s is lighter" % type)
+		var capability: ShipCapability = ship.capability()
 		var start_velocity := Vector3(-float(HEAVY_MPS.get(type, CRUISE_MPS)), 0.0, 0.0)
 		var heading: Vector3 = gate.global_basis * start_velocity.normalized()
 		ship.reset_to(Transform3D(Basis.looking_at(heading, gate.global_basis.y), gate.global_transform * START))
@@ -107,7 +127,7 @@ func test_a_hull_of_each_turn_rate_goes_through_from_beside_the_mouth() -> void:
 			t += 1.0 / 60.0
 		var crossed: Array = meter.get("crossings")
 		var at_plane: Dictionary = crossed.back() if crossed.size() > crossings else {}
-		gut.p("%s side-on at the plane: %s" % [type, at_plane])
+		gut.p("%s side-on at the plane, %.0f t: %s" % [type, ship.mass / 1000.0, at_plane])
 		assert_lte(float(at_plane.get("deg", INF)), GateFacing.JUMP_FACING_DEG, "%s's jump axis on the gate's at the plane" % type)
 		gut.p("%s (mains %.1f, RCS %.1f m/s^2, turns %.2f rad/s, crossing at %.0f m/s): through in %.1f s" % [type,
 				capability.a_main, minf(capability.a_rcs.x, capability.a_rcs.y), minf(capability.rate_max_rad.x,

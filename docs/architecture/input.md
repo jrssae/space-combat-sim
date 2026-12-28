@@ -43,13 +43,14 @@ fresh A (the left mouse button) skips the leg as it skips a shot (`ControlLock.a
 docking bay's way to the lane and in (into the bay) or out past the mouth (to the hand-over), the gate's line-up and run-in
 (straight through: `GateJump.skip_through`, the black, then the arrival) and the cargo visit's way to the hold point (put there,
 the pods start). Start still opens the pause menu there; the A that skipped fires nothing until released. Docking at a ship and a
-launch's burn have no such skip. While any of them flies the ship the top of the screen says so (`AutopilotNotice`, its own layer
-over the shots): `AUTOPILOT ENGAGED: CONTROL IN 7 S`, then `YOU HAVE CONTROL`. The seconds are the autopilot's own plan run ahead
+launch's burn have no such skip. While any of them flies the ship and the player looks through the cockpit or the chase camera, the
+top of the screen says so (`AutopilotNotice`, its own layer): `AUTOPILOT ENGAGED: CONTROL IN 7 S`, then `YOU HAVE CONTROL`. A filmed
+shot shows none of it; the view after it has the time that is left, or hears then that control is back. The seconds are the autopilot's own plan run ahead
 (`LaunchForecast`, `DockAutopilot.lane_time_s`), so they are there on the ways out (a Cobra bay, the docking bay, a
 ship's collar or berth) and left out where the end is not known (the ways in, the gate, the cargo lane). An autopilot's own lines never
 repeat it. The debug overlay is F3
 only. The mouse flies (its speed, smoothed over a few ticks, is the pitch and yaw rate command, scaled by `settings.mouse_sensitivity`),
-mouse 1 fires, mouse 2 is the tap-or-hold target button, the wheel steps through the targets, the middle button is free look.
+mouse 1 fires, mouse 2 is the tap-or-hold target button, the wheel moves the camera (below), the middle button is free look.
 The mouse is captured while flying and freed by holding Alt, the console, the pause or a lost window focus
 (`GodotInputSource.mouse_free` then reads it as idle).
 
@@ -59,11 +60,20 @@ keys, US positions. Pods are by position: Q / E drive the left / right main pod 
 both. R / F strafe up / down, Z / C strafe left / right, Caps Lock / G roll left / right, X brake (hold), Shift auto-track
 (toggle), Space fire, V fire mode, T flight assist, B the tap-or-hold target button (as mouse 2: tap next, hold nearest the nose), Tab camera. The
 housekeeping keys stay where they were (Esc, Backspace, N and Print, F3). There are no keys for pitch, yaw, `target_prev`
-or `target_ahead`: the mouse flies, the wheel steps targets both ways, and a hold of B or mouse 2 is target-ahead. Mouse 4 / 5
+or `target_ahead`: the mouse flies, and a hold of B or mouse 2 is target-ahead. Mouse 4 / 5
 (the side buttons, `mouse:8` / `mouse:9`) are auto-track and fire mode. Ctrl, Alt (frees the mouse), the number row (keys 1-4
 are the wing orders of M3-T07) and ` (console) are not bound to flight. Caps Lock is read as a held key by polling
 `Input.is_physical_key_pressed(KEY_CAPSLOCK)` like any other; a desktop that delivers it as a toggle would need Ctrl instead.
 Saved user profiles in `user://controls/` keep the keys they were saved with; `controls use default` loads layout B.
+
+**The wheel: the camera's places.** In flight a notch moves the camera one place (`UiCommand.camera_steps`,
+`CameraPlaces.step`). The places in order are the cockpit, then the chase camera nearer, normal and farther (the values of
+`chase_distance`). Up goes one place in and stops at the cockpit, or at the nearest chase camera on a hull with no cockpit view;
+down goes one place out and stops at the farthest. Several notches in one tick count one by one. The pick is kept for the next
+flight: a chase place sets `chase_distance`, and on a hull with a cockpit view the pick also sets `camera_default`. Between chase
+distances the camera glides (`CameraPlaces.GLIDE_S`, 0.3 s); into and out of the cockpit is a change of view, as with G. During a
+filmed shot the wheel does nothing. In menus, lists and the target menu it steps rows. It does not step through targets.
+For `PlayerActions` a notch is `toggle_camera`, so the tutorial's view lesson passes by the wheel too, and its hints name it.
 
 **Left-hand remap (M10-T104, maintainer Q125).** The default keyboard is now:
 
@@ -97,7 +107,7 @@ Revised after the M1 play test on the maintainer's generic pad: yaw and roll swa
 yaw, the D-pad was roll), and because that pad has no stick clicks, `target_ahead` moved onto a D-pad Up hold
 (R3 still works where it exists). Revised again after the M3 play test (M3-T15, Q15): the right stick flies all three
 axes by direction (pitch on up/down, yaw on left/right, roll on the diagonals), B cycles targets (tap next, hold
-previous, as the mouse wheel), D-pad Up toggles assist and D-pad Left / Right are left free; the pad has no
+previous), D-pad Up toggles assist and D-pad Left / Right are left free; the pad has no
 `target_ahead` (keyboard B, a Mouse 2 hold or the console give it). A saved profile with the old default pad layout
 is moved onto the new one when it loads (its keys and mouse kept; `ControlProfile.PAD_LAYOUT_BEFORE_T15`); one with
 its own pad bindings is left alone, with a warning. D-pad Left became the running lights (M3-T27, Q27), with key 5, the free key beside the
@@ -122,9 +132,9 @@ use for the standard layout; any pad SDL3 recognises, generic XInput clones incl
 | `strafe_left` / `strafe_right` | Left stick X `JOY_AXIS_LEFT_X` (axis 0, -/+) | A / D | analog pair | radial 0.15 | linear |
 | `strafe_down` / `strafe_up` | Left stick Y `JOY_AXIS_LEFT_Y` (axis 1, +/-) | Ctrl / Space | analog pair | radial 0.15 | linear |
 | `radial_up` / `radial_down` / `radial_left` / `radial_right` | **Left** stick `JOY_AXIS_LEFT_Y` / `JOY_AXIS_LEFT_X` (axes 1 and 0, M7-T37; the right stick is not read) | arrow keys | analog, a radial menu's pointer; read only while one is open, outside the control profiles | radial 0.15 | linear |
-| `target_cycle` | B `JOY_BUTTON_B` (1) | none | tap or hold: a tap gives `target_next` on release; a hold of 0.35 s gives `target_prev` once | - | - |
-| `target_next` | none (pad B, `target_cycle`) | T, mouse 2 | tap or hold: a tap gives `target_next` on release; a hold of 0.35 s gives `target_ahead` once | - | - |
-| `target_prev` | none (the wheel steps both ways) | none | edge | - | - |
+| `target_cycle` | B `JOY_BUTTON_B` (1) | none | tap or hold: a tap targets the nearest enemy (`target_nearest`) on release; a hold of 0.35 s opens the target menu | - | - |
+| `target_next` | none (pad B, `target_cycle`) | T, mouse 2 | tap or hold, as `target_cycle` | - | - |
+| `target_prev` | none | none | edge (bindable: the previous target) | - | - |
 | `weapon_next` | D-pad `JOY_BUTTON_DPAD_DOWN` (12) | V, mouse 5 | edge | - | - |
 | `target_ahead` | none | none (the B / mouse 2 hold) | edge | - | - |
 | `fire` | A `JOY_BUTTON_A` (0) | mouse 1 | hold | - | - |
@@ -157,10 +167,10 @@ Notes:
   `Input.is_action_pressed`. That is what lets it mask keyboard and mouse per device class while the console is
   open: `Input` action state would still report keys typed into the prompt.
 - Tap or hold (in `InputAdapter`): two buttons, on separate timers. Pad B (`target_cycle`) and keyboard B / Mouse 2
-  (`target_next`): a press released before `Settings.target_hold_s` (default 0.35 s, counted in physics ticks) gives
-  `target_next` on the release tick; a press still held when it crosses the threshold gives its hold action once, on
-  that tick (`target_prev` for pad B, `target_ahead` for keyboard B and Mouse 2), and its release gives nothing, so a
-  hold never also cycles and never repeats. A tap therefore acts on release, which costs nothing when cycling targets.
+  (`target_next`): a press released before `Settings.target_hold_s` (default 0.35 s, counted in physics ticks) targets
+  the nearest enemy (`target_nearest`) on the release tick; a press still held when it crosses the threshold opens the
+  target menu once, on that tick, and its release gives nothing, so a hold never also taps and never repeats. A tap
+  therefore acts on release, which costs nothing when picking a target.
   A console open/close (`resync_edges`) or `reset()` drops a press in progress on either. Many generic pads have no
   stick clicks (the maintainer's has neither R3 nor L3), so nothing needed to fly sits on them: R3 is the brake (also
   X on the keyboard) and the overlay toggle is F3.
@@ -204,7 +214,7 @@ main_right={
 
 **Which pads the game sees (M8-T22).** The `Joypads` autoload reports the connected gamepads; it is diagnostics and never feeds
 flight. `JoypadReport` (pure) holds the pads and the last events and words the log, the toast (`JoypadToast`), the front end's
-"no gamepad" notice and the `joypads` command; `JoypadDevices` is the seam over `Input` that tests replace, and in a test run no
+"no gamepad" notice (under the main menu's list) and the `joypads` command; `JoypadDevices` is the seam over `Input` that tests replace, and in a test run no
 hardware is read. In the menus `PadPresses` (pure) follows the joypad events `MenuFrame._input` receives and `PadDiagram` lights
 those parts, so a player sees which button is which.
 
@@ -234,11 +244,13 @@ var face_dir_b: Vector3 # body frame (+X right, +Y up, -Z forward), any length, 
 class_name CombatCommand extends RefCounted   # weapons + targeting; written by the player or an AI
 var fire: bool          # held
 var weapon_next: bool   # edge
-var target_next: bool   # edge (a pad B, keyboard B or Mouse 2 tap, on release)
-var target_ahead: bool  # edge (keyboard B or Mouse 2 held for target_hold_s)
+var target_nearest: bool # edge (a tap of the target button, on release)
+var target_prev: bool   # edge
+var target_ahead: bool  # edge
 
 class_name UiCommand extends RefCounted       # player-only
 var toggle_camera: bool # edges, all of them
+var camera_steps: int   # the wheel's notches this tick (+ out, - in)
 var reset: bool
 var pause: bool
 var toggle_overlay: bool
@@ -267,8 +279,8 @@ set it directly.
   for hyperspace's gates), so it can be cycled to, selected and read out from there. Ranges are taken from this tick's
   World-local positions in 64-bit; the rebase keeps the World origin near the player, so they equal the universe distances
   to float32 rounding at that range (6 cm at 900 km, 64 m at 1e9 m).
-  - `select_next(ship_pos)`: candidates in range sorted by range; picks the one after the current, wrapping to
-    the nearest; with no selection, the nearest.
+  - `cycle_order(ship_pos)`: candidates in range, hostile ones first, each group nearest first; `select_prev` steps
+    back through it, wrapping.
   - `select_ahead(ship_pos, forward)`: smallest angle between `forward` and the direction to the target, forward
     hemisphere only (< 90°), ties to the nearer; if none, the selection is unchanged.
   - `readout(ship_pos, ship_vel) -> TargetReadout`: `range_m`, `closing_mps = -(v_t - v_s)·(p_t - p_s) / range`
@@ -396,7 +408,7 @@ unsaved, emits `changed(key, value)`), `reset(key)`, `save()`, `revert()`. Nothi
 | `assist_default` | bool | true | |
 | `fuel_unlimited` | bool | true | M2-T14: reaction mass is never drawn down and the fuel gauge stays full; off = finite tank |
 | `camera_default` | enum | `chase` | `chase`, `cockpit` |
-| `chase_distance` | enum | `normal` | `nearer` (0.75), `normal`, `farther` (1.5 times the ship's own distance): the chase camera in every ship, at once, at the same angle |
+| `chase_distance` | enum | `normal` | `nearer` (0.75), `normal`, `farther` (1.5 times the ship's own distance): the chase camera in every ship, at once, at the same angle; the mouse wheel picks it too, with a glide |
 | `camera_chase_smoothing_s` | float | 0.0 | 0.0-0.5 (0 = rigid chase camera) |
 | `show_overlay` | bool | true | |
 | `show_fps` | bool | false | |

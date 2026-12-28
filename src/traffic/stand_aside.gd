@@ -92,7 +92,7 @@ func _ask(body: Node3D, big: CapitalShip, clear_m: float) -> void:
 	var world: WorldFrame = GateTraffic.world_of(big)
 	var rest: Vector3 = world.rest_velocity()
 	entry["order"] = LaneOrder.hold(world, place(small.global_position, small.linear_velocity - rest, TierDirector.flying_position(big),
-			_way_of(big, rest), clear_m + SPARE_M), -small.global_basis.z, rest)
+			_way_of(big, rest), clear_m + SPARE_M), -small.global_basis.z)
 	entry["instruction"] = TrafficControl.HOLD
 
 

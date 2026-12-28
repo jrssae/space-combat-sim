@@ -70,11 +70,11 @@ func _cannon(weapon: WeaponSpec, own_gate: bool) -> PulseCannon:
 	return cannon
 
 
-# The trigger held; a pilot's beams are switched on, again whenever they have gone off.
+# The trigger held, a pilot's pressed anew each tick: one beam a press.
 func _hold_trigger(cannon: PulseCannon) -> void:
 	var cmd := CombatCommand.new()
 	cmd.fire = true
-	cmd.fire_pressed = not cannon.beams_on()
+	cmd.fire_pressed = true
 	cannon.set_combat_command(cmd)
 
 
@@ -221,13 +221,13 @@ func test_it_fires_at_the_bolts_rate_and_drains_the_capacitor_alike() -> void:
 
 
 # `ticks` of the player's cannon, the first of them with `cmd`, the rest with nothing pressed; the shots fired.
-func _step(cannon: PulseCannon, cmd: CombatCommand, ticks: int) -> int:
+func _step(cannon: PulseCannon, cmd: CombatCommand, ticks: int, again: bool = false) -> int:
 	var shots: Array[int] = [0]
 	var count := func(_muzzle: int, _at: Vector3) -> void: shots[0] += 1
 	cannon.shot_fired.connect(count)
 	for i: int in ticks:
 		SimClock.advance(DT)
-		cannon.set_combat_command(cmd if i == 0 else CombatCommand.new())
+		cannon.set_combat_command(cmd if i == 0 or again else CombatCommand.new())
 		cannon.step(SimClock.now())
 		resolver.resolve(DT)
 	cannon.shot_fired.disconnect(count)
@@ -241,33 +241,41 @@ func _press() -> CombatCommand:
 	return cmd
 
 
-func test_the_players_beams_go_on_with_a_press_and_off_with_the_next_or_when_empty() -> void:
+func test_a_press_fires_one_beam_however_long_the_button_is_held() -> void:
 	var cannon: PulseCannon = _cannon(_weapon(), true)
-	var draw: BeamDraw = BeamDraw.attach(world)
-	assert_true(cannon.switches_beams())
-	assert_between(_step(cannon, _press(), 60), 9, 11, "on, with the button let go")
-	assert_eq(draw.lance_count(), 2, "one line from each muzzle")
-	draw._process(0.05)
-	assert_eq(draw.lines_shown().size() + draw.lance_count(), 2)
-	assert_eq(_step(cannon, _press(), 60), 0, "off")
-	assert_eq(draw.lance_count(), 0, "and dark at once")
-	cannon.set_charge_fraction(0.3)
-	assert_gt(_step(cannon, _press(), 600), 0, "on again far from full")
-	assert_false(cannon.beams_on(), "empty: off by itself")
-	assert_almost_eq(cannon.charge_fraction(), 1.0, 0.001, "it stays off and fills up")
+	assert_true(cannon.fires_by_press())
+	assert_eq(_step(cannon, _press(), 60), 1, "one, with the button let go")
+	assert_false(cannon.is_beam_lit(), "and it is over by itself")
+	var held := CombatCommand.new()
+	held.fire = true
+	held.fire_held = true
+	assert_eq(_step(cannon, _press(), 1), 1)
+	assert_true(cannon.is_beam_lit())
+	assert_eq(_step(cannon, held, 60, true), 0, "held down it fires no more")
+	assert_eq(_step(cannon, _press(), 60), 1, "the next press, the next beam")
+	cannon.set_mode(PulseCannonGate.Mode.LINKED)
+	assert_eq(_step(cannon, _press(), 60), 2, "linked: one from each muzzle")
+
+
+func test_a_press_a_moment_early_counts_and_one_without_charge_is_lost() -> void:
+	var cannon: PulseCannon = _cannon(_weapon(1.0), true)
+	assert_eq(_step(cannon, _press(), 55), 1)
+	assert_eq(_step(cannon, _press(), 20), 1, "pressed 0.08 s early, it leaves when the gun is ready")
+	assert_eq(_step(cannon, _press(), 80), 0, "pressed long before that, it does not")
 	cannon.set_charge_fraction(0.0)
-	assert_eq(_step(cannon, _press(), 60), 0, "nothing to fire")
+	assert_eq(_step(cannon, _press(), 300), 0, "nothing to fire, and none follows once it has filled up")
 
 
-func test_a_change_of_mode_and_a_lock_on_the_controls_switch_the_players_beams_off() -> void:
-	var cannon: PulseCannon = _cannon(_weapon(), true)
+func test_a_change_of_mode_and_a_lock_on_the_controls_forget_the_press() -> void:
+	var cannon: PulseCannon = _cannon(_weapon(1.0), true)
 	var cycle := CombatCommand.new()
 	cycle.weapon_next = true
 	for cmd: CombatCommand in [cycle, CombatCommand.let_go()]:
-		_step(cannon, _press(), 3)
-		assert_true(cannon.beams_on())
-		assert_eq(_step(cannon, cmd, 30), 0)
-		assert_false(cannon.beams_on())
+		cannon.set_mode(PulseCannonGate.Mode.ALTERNATING)
+		cannon.reset_gate()
+		assert_eq(_step(cannon, _press(), 55), 1)
+		assert_eq(_step(cannon, _press(), 1), 0, "waiting for the gun")
+		assert_eq(_step(cannon, cmd, 60), 0)
 
 
 # The whole chain with the real ship, pilot and tactics: the Nial closes from 3 km, never fires from beyond its reach, and

@@ -124,16 +124,17 @@ in the file and not built.
 A `CapitalShip` on the capital framework (`docs/architecture.md` §19.18; `docs/architecture/capital-ships.md`), spec
 `assets/ships/raider_strike_carrier.tres`:
 
-- **Flight:** the baseline every capital's handling is measured against (Q320, `data/capitals/handling.json`). 111 000 t, 4 m/s2
-  from its one main engine (on the center line, so the flight step counts it on both sides), weak retros of 0.4 m/s2 (it turns about
-  to brake), 2 m/s2 of side thrust, 36 degrees a second at all times. A 180-degree turn takes 6.7 s from rest to rest, no more than
-  0.2 degrees past its heading. 10 000 hull points; it opens its own jump point.
+- **Flight:** the baseline every capital's handling is measured against (`data/capitals/handling.json`). 111 000 t, 14 m/s2
+  from its one main engine (on the center line, so the flight step counts it on both sides), weak retros of 1.4 m/s2 (it turns about
+  to brake), 7 m/s2 of side thrust, 36 degrees a second at all times. A 180-degree turn takes 6.7 s from rest to rest, no more than
+  0.2 degrees past its heading. 11 000 hull points; it opens its own jump point.
 - **Damage:** the ten sections above, a hulk once it is disabled (a kill for a raid and a mission; the wreck
   stays), then the break-up by chunk. Only a raid's hulk is counted (`capitals_destroyed`): a carrier a mission places
   counts, as any capital, once it is destroyed. A lost section loses its cradles and kills the fighters clamped on it.
 - **Cradles** (`CarrierDock` as `ship.pads`): a docked raider is out of play and drawn on its pad; a launch pushes it
   straight out, a recall draws it in from `approach_from`. In a raid `CarrierJumps` brings six; outside one the carrier
-  carries 18 and launches 6 to 18 at a hostile within its brain's reach (`CarrierComplement`).
+  carries 18 and launches 6 to 18 at a hostile within its brain's reach (`CarrierComplement`). Flown by the player, the
+  18 are two wings of nine on the player's orders, launched from and recalled to the same racks (`HangarRacks`).
 - **Bay:** a Brezebel or a shuttle docks inside on the bay's traffic control, of the carrier's own side or one friendly
   to it only (`"accepts": "allied"` in `data/capitals/ship_docks.json`, Q162): any other craft is refused, the player
   too, who then sees no "SHUTTLE BAY" nav point; a craft the console sends flies for the carrier. `CarrierBayDoors`

@@ -17,6 +17,7 @@ use crate::keep_out;
 use crate::rows::{Bolts, Rows};
 use crate::sim_core::ScsSimCore;
 use crate::threads::{StepThread, Threads};
+use crate::wreckage::Wreckage;
 
 // The host's parts, one module each: the slots, the step job, the hosted drivers, the debug readers and the test maths.
 mod slots;
@@ -24,6 +25,7 @@ mod job;
 mod hosted;
 mod describe;
 mod parity;
+pub(crate) use self::parity::capability_of;
 
 // `BodyKind` values of the rows that are obstacles (src/ai/body_kind.gd).
 pub const KIND_MINE: u8 = 4;
@@ -96,10 +98,6 @@ struct HostedView {
     dt: f64,
     attack_target: i64,
     out: Vec<f64>,
-    steps: i64,
-    since_think_s: f64,
-    woken: bool,
-    near: bool,
 }
 
 /// The AI pilots' native brains over the core's rows (or rows loaded from arrays, for the tests).
@@ -107,7 +105,7 @@ struct HostedView {
 #[class(base=RefCounted, init)]
 pub struct ScsBrains {
     base: Base<RefCounted>,
-    core: Option<Gd<ScsSimCore>>,
+    pub(crate) core: Option<Gd<ScsSimCore>>,
     own: Rows,
     own_names: Vec<GString>,
     own_bolts: Bolts,
@@ -139,6 +137,8 @@ pub struct ScsBrains {
     handed_over: bool,
     // The jump vortices' no-go volumes (M8-T17), set per event by `VortexKeepOuts`, copied into each launch.
     keep_outs: Vec<keep_out::KeepOut>,
+    // The pieces of broken-up big ships, set by `CapitalWrecks` when some come or go, read where they are at each launch.
+    pub(crate) wreckage: Wreckage,
     // What the traffic control told its ships (M10-T115), set by `LaneOrders` each tick, copied into each launch.
     lanes: Vec<crate::lane_run::Order>,
     // The stations whose alert is raised (M10-T160, Q178): each one's body id and radius, m, set by `StationAlert` at

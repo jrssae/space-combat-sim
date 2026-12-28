@@ -3,8 +3,8 @@ extends GutTest
 ## spec after Q30's shared engine, rarely beats two raiders (0 to 2 of 10 seeds) and three raiders never. Since M7-T55 it
 ## flees tail-on and a chaser sits in its turrets' blind spot astern (Q33), so it survives by reaching shelter, not by
 ## fighting; the maintainer accepted that band (2026-11-16). A fight runs
-## until the Saturn is destroyed or no raider is left fighting (each destroyed or more than 5 km off), capped at 600 s of
-## sim time; the Saturn wins when it is alive at the end. Seeded and headless through the native core, as
+## until the Saturn is destroyed or adrift (raiders stop a ship, they do not destroy it) or no raider is left fighting (each
+## destroyed or more than 5 km off), capped at 600 s of sim time; the Saturn wins when it still flies at the end. Seeded and headless through the native core, as
 ## `test_turret_defense`; a balance file (about a hundred fights), so behind `GUT_BALANCE`. `TURRET_BALANCE_ONLY=<type>[:<raiders>]`
 ## runs one variant (and one raid size) while tuning.
 
@@ -112,11 +112,14 @@ func _fight(type: StringName, raiders: int, seed_value: int) -> Dictionary:
 		if saturn.damageable.hull.destroyed:
 			end = "destroyed"
 			break
+		if StoppedShips.cannot_move(saturn.ship):
+			end = "adrift"
+			break
 		if raider_ships.all(func(r: Combatant) -> bool: return _out_of_fight(r, saturn)):
 			end = "raiders gone"
 			break
 	_restore_speed()
-	var f: Dictionary = {"won": not saturn.damageable.hull.destroyed, "end": end, "time_s": SimClock.now() - t0,
+	var f: Dictionary = {"won": end != "destroyed" and end != "adrift", "end": end, "time_s": SimClock.now() - t0,
 			"hull": saturn.damageable.hull.fraction(),
 			"raiders": raider_ships.map(func(r: Combatant) -> String:
 				return "dead" if r.damageable.hull.destroyed else ("left %.0f%%" % (100.0 * r.damageable.hull.fraction())

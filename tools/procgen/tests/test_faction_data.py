@@ -12,16 +12,16 @@ LOADOUTS = json.loads((ROOT / "data" / "capitals" / "loadouts.json").read_text()
 CATALOGUE = json.loads((ROOT / "data" / "ships" / "catalogue.json").read_text())
 
 # The paint families procgen knows (styles/*.py); a faction's `style` is one of them or "" (neutral).
-STYLES = {"earthforce", "raider", "narn", "centauri", "minbari", "drazi", "brakiri", "vree", "isa", "shadow", "vorlon", "drakh"}
+STYLES = {"earthforce", "raider", "narn", "centauri", "minbari", "drazi", "brakiri", "vree", "isa", "shadow", "vorlon", "drakh", "exile"}
 # The renegades fly the alliance's hulls and guns.
 HULLS_OF = {"renegades": "earth_alliance"}
 
 
 class FactionDataTests(unittest.TestCase):
-    def test_the_fourteen_factions_are_listed_once(self) -> None:
+    def test_the_fifteen_factions_are_listed_once(self) -> None:
         ids = [f["id"] for f in FACTIONS["factions"]]
-        self.assertEqual(len(ids), 14)
-        self.assertEqual(len(set(ids)), 14)
+        self.assertEqual(len(ids), 15)
+        self.assertEqual(len(set(ids)), 15)
 
     def test_every_relation_names_listed_factions_once(self) -> None:
         ids = {f["id"] for f in FACTIONS["factions"]}
@@ -42,7 +42,7 @@ class FactionDataTests(unittest.TestCase):
                 self.assertEqual(LOADOUTS["hulls"][hull]["class"], "fighter", hull)
             for weapon in f.get("weapons", []):
                 self.assertEqual(LOADOUTS["weapons"][weapon]["faction"], owner, f"{f['id']}: {weapon}")
-            for key, kinds in (("mine", {"mine_prox"}), ("battle_mine", {"mine_energy", "mine_guided"})):
+            for key, kinds in (("mine", {"mine_prox"}), ("battle_mine", {"mine_energy"})):
                 if f.get(key):
                     spec = LOADOUTS["weapons"][f[key]]
                     self.assertEqual(spec["faction"], owner, f["id"])

@@ -146,6 +146,8 @@ func test_a_shadow_vessel_fades_in() -> void:
 	await _fly(40.0, func() -> bool: return PhaseTransit.of(main.world).stage_of(vessel.capitals[0]) < 0)
 	assert_eq(PhaseTransit.of(main.world).stage_of(vessel.capitals[0]), -1, "whole")
 	assert_eq(vessel.points_opened, 0)
+	var hangar: CapitalHangar = vessel.capitals[0].hangar
+	assert_eq(hangar.fighters_aboard() + hangar.queued_count() + hangar.out_count(), 6, "with its six fighters")
 
 
 func test_a_switch_that_is_off_keeps_its_events_away() -> void:
@@ -154,6 +156,19 @@ func test_a_switch_that_is_off_keeps_its_events_away() -> void:
 	Settings.set_value(&"encounters_enemy", false)
 	for each: Dictionary in _capital()._open_events():
 		assert_ne(each["switch"], &"raid")
+	Settings.set_value(&"encounters_enemy", was)
+
+
+func test_built_events_switched_off_make_way_for_those_still_on() -> void:
+	await _start()
+	var capital: CapitalEncounters = _capital()
+	var was: bool = Settings.get_value(&"encounters_enemy")
+	for built: Dictionary in capital._built:
+		built["event"] = (built["event"] as Dictionary).merged({"switch": &"raid"}, true)
+	Settings.set_value(&"encounters_enemy", false)
+	assert_false(capital._open_events().is_empty(), "other kinds are still on")
+	capital._start_any()
+	assert_true(capital._built.any(func(b: Dictionary) -> bool: return b["event"]["switch"] != &"raid"), "one of those is built")
 	Settings.set_value(&"encounters_enemy", was)
 
 

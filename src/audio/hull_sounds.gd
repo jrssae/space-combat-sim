@@ -10,19 +10,24 @@ extends RefCounted
 ## - `guns`: weapon id -> sound, one row per loadout weapon and the ship's fixed gun (`ShipSpec.weapon`, when it has muzzles).
 ## - `turrets`: a hull whose hardpoints list turrets; `interceptors`: weapon id -> sound, a capital's batteries.
 ## - `launch`, `bay_doors`, `breakup` (capitals; `CapitalSounds` plays them) and `death` (every hull).
-## Some parts have no event that plays them yet (`CAPITAL_UNWIRED`, the beams' and launchers' kinds): those stay `none` until
-## their hook is written, and `problems` says so. A hull with no block (a loadout hull not built yet) plays the library's sound
-## for each part, as every hull did before the blocks. Pure but for `hull_of`, `parts_of` and `named_sounds`.
+## - `mass_driver`: `{"charge", "shot", "load"}`, for a capital with one alone (`MassDrivers`): the lamps' run, the rock leaving, the next coming in.
+## A capital's `guns` are its beams, missiles, torpedoes and mines too (`CapitalWeaponSounds`), and its `engine.main` its drive
+## (`CapitalDrives`). Its jets (`engine.rcs`) have no event that plays them yet: they stay `none`, and `problems` says so.
+## A hull with no block (a loadout hull not built yet) plays the library's sound for each part, as every hull did before the
+## blocks. Pure but for `hull_of`, `parts_of` and `named_sounds`.
 
 const NONE: String = "none"
 const SHIP_SLOTS: Array[String] = ["engine", "guns", "turrets", "death"]
 const CAPITAL_SLOTS: Array[String] = ["engine", "guns", "interceptors", "launch", "bay_doors", "death", "breakup"]
 const ENGINE_PARTS: Array[String] = ["main", "rcs"]
-## Capital slots no event plays yet: `none` until `AudioDirector` gets their hook.
-const CAPITAL_UNWIRED: Array[String] = ["engine"]
-## The weapon kinds whose shots `AudioDirector` hears on a capital (`CapitalGuns.shot_fired`); beams, missiles, torpedoes and
-## mines have no hook yet.
-const WIRED_GUN_KINDS: Array[String] = ["bolt_light", "bolt_medium", "bolt_fixed", "bolt_heavy"]
+const DRIVER_SLOT: String = "mass_driver"
+const DRIVER_PARTS: Array[String] = ["charge", "shot", "load"]
+## The parts of a capital's engine no event plays yet: `none` until they get their hook.
+const CAPITAL_UNWIRED: Array[String] = ["rcs"]
+## The weapon kinds that are heard on a capital: its bolts (`CapitalGuns.shot_fired`), its beams (`BeamEvents`), what its launchers
+## fire (`CapitalGuns.missile_launched`) and the mines it lays (`MineLayers.dropped`).
+const WIRED_GUN_KINDS: Array[String] = ["bolt_light", "bolt_medium", "bolt_fixed", "bolt_heavy", "beam_pulsed", "beam_sustained",
+		"missile", "torpedo", "mine_energy"]
 
 
 ## The catalogue type of `combatant`'s hull, &"" when its spec is none of the catalogue's.
@@ -47,6 +52,11 @@ static func engine(hull: StringName, part: String, fallback: StringName) -> Stri
 		return fallback
 	var engines: Variant = block.get("engine", {})
 	return _name((engines as Dictionary).get(part, NONE)) if engines is Dictionary else &""
+
+
+## The sound of `part` (`DRIVER_PARTS`) of `hull`'s mass driver, &"" for none.
+static func driver(hull: StringName, part: String) -> StringName:
+	return _keyed(hull, DRIVER_SLOT, part, &"")
 
 
 ## The shot weapon `weapon` plays on `hull`, &"" for none; the library's (`GunSounds`) for a hull with no block.
@@ -75,7 +85,7 @@ static func named_sounds() -> Array[StringName]:
 ## guns are its loadout's weapons and, for a ship with muzzles, its fixed gun; `wired` is whether an event plays its shot.
 static func parts_of(hull: StringName) -> Dictionary:
 	var catalog: ShipCatalogData = ShipCatalog.data()
-	var role: String = String(catalog.role(hull))
+	var role: String = "capital" if ShipCatalog.is_capital(hull) else String(catalog.role(hull))
 	var loadout: Dictionary = CapitalData.hull_entry(String(hull))
 	var guns: Dictionary = {}
 	for weapon: String in (loadout.get("weapons", {}) as Dictionary):
@@ -91,7 +101,8 @@ static func parts_of(hull: StringName) -> Dictionary:
 	var interceptors: Array[String] = []
 	for weapon: String in (loadout.get("interceptors", {}) as Dictionary):
 		interceptors.append(weapon)
-	return {"role": role, "guns": guns, "turrets": turrets, "interceptors": interceptors}
+	var throws: bool = role == "capital" and not MassDriver.block_of(_hardpoints(catalog.text(hull, "asset"))).is_empty()
+	return {"role": role, "guns": guns, "turrets": turrets, "interceptors": interceptors, DRIVER_SLOT: throws}
 
 
 ## What is wrong with `block` for a hull with `parts` (`parts_of`), each a line; `known` the sound names that exist.
@@ -100,7 +111,9 @@ static func problems(block: Dictionary, parts: Dictionary, known: Array[StringNa
 	if block.is_empty():
 		return PackedStringArray(["no sounds block"])
 	var capital: bool = parts.get("role", "") == "capital"
-	var slots: Array[String] = CAPITAL_SLOTS if capital else SHIP_SLOTS
+	var slots: Array[String] = (CAPITAL_SLOTS if capital else SHIP_SLOTS).duplicate()
+	if bool(parts.get(DRIVER_SLOT, false)):
+		slots.append(DRIVER_SLOT)
 	for key: Variant in block:
 		if key == "jump":
 			out.append("jump is no hull's slot: the vortex plays one jump_in for every hull")
@@ -120,7 +133,7 @@ static func problems(block: Dictionary, parts: Dictionary, known: Array[StringNa
 			out.append("engine must name main and rcs")
 		else:
 			for part: String in ENGINE_PARTS:
-				_check(out, "engine.%s" % part, (engines as Dictionary).get(part), known, capital)
+				_check(out, "engine.%s" % part, (engines as Dictionary).get(part), known, capital and CAPITAL_UNWIRED.has(part))
 	var guns: Dictionary = parts.get("guns", {})
 	_check_keyed(out, "guns", block.get("guns", {}), guns.keys(), known)
 	var gun_rows: Dictionary = block.get("guns") if block.get("guns") is Dictionary else {}
@@ -129,9 +142,11 @@ static func problems(block: Dictionary, parts: Dictionary, known: Array[StringNa
 			out.append("guns.%s: no event plays this weapon yet; wire its hook before naming a sound" % weapon)
 	if capital:
 		_check_keyed(out, "interceptors", block.get("interceptors", {}), parts.get("interceptors", []), known)
+	if slots.has(DRIVER_SLOT):
+		_check_keyed(out, DRIVER_SLOT, block.get(DRIVER_SLOT, {}), DRIVER_PARTS, known)
 	for slot: String in ["turrets", "launch", "bay_doors", "death", "breakup"]:
 		if block.has(slot) and slots.has(slot):
-			_check(out, slot, block[slot], known, capital and CAPITAL_UNWIRED.has(slot))
+			_check(out, slot, block[slot], known, false)
 	return out
 
 
@@ -188,6 +203,4 @@ static func _check_keyed(out: PackedStringArray, slot: String, rows: Variant, ke
 
 
 static func _hardpoints(asset: String) -> Dictionary:
-	var path: String = ShipSpec.ASSET_ROOT.path_join(asset).path_join("hardpoints.json")
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
-	return parsed if parsed is Dictionary else {}
+	return JsonFile.object_if_any(ShipSpec.ASSET_ROOT.path_join(asset).path_join("hardpoints.json"))

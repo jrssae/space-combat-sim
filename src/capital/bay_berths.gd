@@ -34,16 +34,69 @@ const BACK_GAP_M: float = 15.0
 const VISITOR: String = "visitor"
 
 
-## The cradles of every bay in `hardpoints` that takes craft, by `options` (`HangarRules.options`).
+## The cradles of every bay in `hardpoints` that takes craft, by `options` (`HangarRules.options`); none when they say it takes none.
 static func of(hardpoints: Dictionary, options: Dictionary) -> CarrierCradles:
 	var out := CarrierCradles.new()
-	for raw: Variant in hardpoints.get("bays", []) if hardpoints.get("bays") is Array else []:
+	if not bool(options.get("takes_craft", true)):
+		return out
+	for raw: Variant in SkinBays.with_bays(hardpoints, options):
 		var bay: Dictionary = raw if raw is Dictionary else {}
 		if str(bay.get("kind", "")) != "bay" or not bay.has("exit") or str(bay.get("craft", "")).is_empty():
 			continue
 		for lane: Dictionary in lanes_of(bay, options):
 			_add(out, bay, lane, options)
 	return out
+
+
+## Adds the racks of `hardpoints` `cradles` to a hangar's `cradles`: each ring of them is a bay with one lane a rack, straight out from the
+## hull, where the one craft it holds waits in sight.
+static func add_racks(cradles: CarrierCradles, hardpoints: Dictionary, options: Dictionary) -> void:
+	var on_ring: Dictionary[String, int] = {}
+	for rack: Dictionary in racks_of(hardpoints):
+		var ring: String = rack_bay(rack)
+		on_ring[ring] = int(on_ring.get(ring, 0)) + 1
+	for rack: Dictionary in racks_of(hardpoints):
+		var up: Vector3 = JsonFile.vec3(rack.get("up"), Vector3.UP).normalized()
+		var at: Vector3 = JsonFile.vec3(rack["position"], Vector3.ZERO)
+		var index: int = cradles.count()
+		_add(cradles, {"name": rack_bay(rack), "section": rack.get("section", ""), "up": rack.get("up"), "capacity": on_ring[rack_bay(rack)],
+				"craft": rack["craft"]}, {"at": at, "lift_m": 0.0, "run_in_m": 0.0, "out": up, "stands": [[0.0, 0.0, 0.0]]}, options)
+		cradles.names[index] = str(rack.get("name", cradles.names[index]))
+		cradles.bases[index] = Hardpoints.look_basis(JsonFile.vec3(rack.get("forward"), Vector3.FORWARD), up)  # it leaves sideways, nose ahead
+		cradles.approach_m[index] = JsonFile.vec3(rack.get("approach_from"), at + up * CarrierCradles.DEFAULT_APPROACH_M).distance_to(at)
+		cradles.outside[index] = true
+
+
+## The racks of a hull that carry a craft each.
+static func racks_of(hardpoints: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for raw: Variant in hardpoints.get("cradles", []):
+		if raw is Dictionary and (raw as Dictionary).has("position") and not str((raw as Dictionary).get("craft", "")).is_empty():
+			out.append(raw)
+	return out
+
+
+## The bay a rack belongs to: its ring's.
+static func rack_bay(rack: Dictionary) -> String:
+	return "rack_%s" % str(rack.get("ring", rack.get("section", "")))
+
+
+## The section each ring of racks stands on, by its bay's name.
+static func rack_sections(hardpoints: Dictionary) -> Dictionary[String, String]:
+	var out: Dictionary[String, String] = {}
+	for rack: Dictionary in racks_of(hardpoints):
+		out[rack_bay(rack)] = str(rack.get("section", ""))
+	return out
+
+
+## How many craft of `type` the bays it leaves by hold together, by the same two.
+static func capacity_for(hardpoints: Dictionary, options: Dictionary, type: StringName) -> int:
+	var room: int = 0
+	for raw: Variant in SkinBays.with_bays(hardpoints, options):
+		var bay: Dictionary = raw
+		if launched_by(bay).has(String(type)):
+			room += maxi(int(bay.get("capacity", 1)), 1)
+	return room
 
 
 ## The craft types a bay takes: its `craft`, any its `poses` name (the Hyperion's shuttle bay takes the Kestrel too) and its
@@ -86,18 +139,18 @@ static func are_middles(bay: Dictionary) -> bool:
 ## The middle of a bay's mouth in the hull's frame (its `exit` lies a sixth of the mouth's height under it).
 static func middle_of_mouth(bay: Dictionary) -> Vector3:
 	var mouth: Array = bay.get("mouth_m", [0.0, 0.0]) as Array
-	return _vec(bay.get("exit"), Vector3.ZERO) + _vec(bay.get("up"), Vector3.UP) * (float(mouth[1]) / 6.0)
+	return JsonFile.vec3(bay.get("exit"), Vector3.ZERO) + JsonFile.vec3(bay.get("up"), Vector3.UP) * (float(mouth[1]) / 6.0)
 
 
 ## A bay's lanes in the hull's frame: `{at, lift_m, run_in_m}` each (the floor point, the lift's drop, the way from it to
 ## the mouth along `forward`); a fanned berth also has `out` (its own way out), `craft` (the one type it takes) and `visitor`.
 static func lanes_of(bay: Dictionary, options: Dictionary) -> Array[Dictionary]:
-	var forward: Vector3 = _vec(bay.get("forward"), Vector3.FORWARD).normalized()
-	var up: Vector3 = _vec(bay.get("up"), Vector3.UP).normalized()
+	var forward: Vector3 = JsonFile.vec3(bay.get("forward"), Vector3.FORWARD).normalized()
+	var up: Vector3 = JsonFile.vec3(bay.get("up"), Vector3.UP).normalized()
 	var right: Vector3 = forward.cross(up).normalized()
 	var mouth: Array = bay.get("mouth_m", [20.0, 10.0]) as Array
 	var depth: float = float(bay.get("depth_m", 20.0))
-	var floor_at: Vector3 = _vec(bay.get("exit"), Vector3.ZERO) - up * (float(mouth[1]) / 3.0)
+	var floor_at: Vector3 = JsonFile.vec3(bay.get("exit"), Vector3.ZERO) - up * (float(mouth[1]) / 3.0)
 	if bay.get("berth_fan_deg") is Array:
 		return _fan(bay, floor_at, forward, right)
 	if are_middles(bay):
@@ -112,7 +165,7 @@ static func lanes_of(bay: Dictionary, options: Dictionary) -> Array[Dictionary]:
 		count = mini(maxi(int(options.get("elevator_abreast", 3)), 1), capacity)
 		rows = clampi(int(options.get("elevator_rows", 1)), 1, maxi(capacity / count, 1))
 		row_gap = float(options.get("elevator_row_gap_m", 14.0))
-		run_in = (_vec(bay.get("exit"), Vector3.ZERO) - _vec(bay.get("elevator"), Vector3.ZERO)).dot(forward)
+		run_in = (JsonFile.vec3(bay.get("exit"), Vector3.ZERO) - JsonFile.vec3(bay.get("elevator"), Vector3.ZERO)).dot(forward)
 	elif bay.has("berths"):
 		count = mini(maxi(int(bay["berths"]), 1), capacity)
 	elif capacity > 1:
@@ -163,8 +216,8 @@ static func _nth(values: Variant, k: int, fallback: float) -> float:
 
 
 static func _add(out: CarrierCradles, bay: Dictionary, lane: Dictionary, options: Dictionary) -> void:
-	var forward: Vector3 = lane.get("out", _vec(bay.get("forward"), Vector3.FORWARD).normalized())
-	var up: Vector3 = _vec(bay.get("up"), Vector3.UP).normalized()
+	var forward: Vector3 = lane.get("out", JsonFile.vec3(bay.get("forward"), Vector3.FORWARD).normalized())
+	var up: Vector3 = JsonFile.vec3(bay.get("up"), Vector3.UP).normalized()
 	var bay_name: String = str(bay.get("name", "bay"))
 	var lane_index: int = out.bays.count(bay_name)
 	var run_in: float = float(lane["run_in_m"])
@@ -174,6 +227,8 @@ static func _add(out: CarrierCradles, bay: Dictionary, lane: Dictionary, options
 	out.approach_m.append(run_in + float(options.get("approach_m", HangarRules.DEFAULTS["approach_m"])))
 	out.prow_m = float(options.get("prow_m", HangarRules.DEFAULTS["prow_m"]))
 	out.states.append(CarrierCradles.State.FREE)
+	out.sections.append(str(bay.get("section", "")))
+	out.capacities.append(maxi(int(bay.get("capacity", 1)), 1))
 	out.out_axes.append(forward)
 	out.run_in_m.append(run_in)
 	out.launch_m.append(run_in + float(options.get("clear_m", HangarRules.DEFAULTS["clear_m"])))
@@ -184,9 +239,10 @@ static func _add(out: CarrierCradles, bay: Dictionary, lane: Dictionary, options
 	out.alone.append(bool(lane.get("alone", false)))
 	var stands := PackedVector3Array()
 	for offset: Variant in lane.get("stands", []):
-		stands.append(_vec(offset, Vector3.ZERO))
+		stands.append(JsonFile.vec3(offset, Vector3.ZERO))
 	out.stands.append(stands)
 	out.on_deck.append(run_in < 0.0)
+	out.outside.append(false)
 	out.bays.append(bay_name)
 	out.lanes.append(lane_index)
 	if bool(lane.get("visitor", false)):
@@ -195,9 +251,3 @@ static func _add(out: CarrierCradles, bay: Dictionary, lane: Dictionary, options
 		out.crafts.append(PackedStringArray([lane["craft"]]) if not str(lane.get("craft", "")).is_empty() else crafts_of(bay))
 	out.launching.append(launched_by(bay))
 	out.recovering.append(recovered_by(bay))
-
-
-static func _vec(value: Variant, fallback: Vector3) -> Vector3:
-	if value is Array and (value as Array).size() == 3:
-		return Vector3(float(value[0]), float(value[1]), float(value[2]))
-	return fallback

@@ -157,7 +157,7 @@ func test_a_hull_may_wear_its_own_share_of_the_sheen() -> void:
 	assert_almost_eq(float(paint.get_shader_parameter(&"sheen")), 0.1, 1e-6, "live")
 	var plain := MeshAssets._surface_material("res://", {"name": "hull"}, {}, true) as ShaderMaterial
 	assert_almost_eq(float(plain.get_shader_parameter(&"sheen")), 0.2, 1e-6, "a hull that names none wears all of it")
-	assert_almost_eq(float(plain.get_shader_parameter(&"sheen_roughness")), MeshAssets.SHEEN_ROUGHNESS, 1e-6)
+	assert_almost_eq(float(plain.get_shader_parameter(&"sheen_roughness")), HullCoat.SHEEN_ROUGHNESS, 1e-6)
 	Settings.set_value(&"hull_sheen", before)
 
 
@@ -185,3 +185,38 @@ func test_a_big_hulls_detail_tile_is_laid_in_its_own_space() -> void:
 	broken["world_detail"]["albedo"] = "missing.png"
 	assert_false(MeshAssets.textured_material(dir, broken).detail_enabled, "a missing tile leaves the layer off")
 
+
+func test_a_manifest_is_parsed_once_and_nobody_can_change_it() -> void:
+	MeshAssets.clear_manifests()
+	var before: int = MeshAssets.manifests_parsed
+	var first: Dictionary = MeshAssets.read_manifest(STARFURY)
+	assert_false(first.is_empty(), GEN_ASSETS_HINT)
+	assert_same(MeshAssets.read_manifest(STARFURY), first, "everybody gets the same one")
+	assert_eq(MeshAssets.manifests_parsed, before + 1)
+	assert_true(first.is_read_only())
+	assert_true((first["mesh"] as Dictionary).is_read_only(), "all through")
+	assert_true(((first["mesh"] as Dictionary)["surfaces"] as Array).is_read_only())
+	assert_true((((first["mesh"] as Dictionary)["surfaces"] as Array)[0] as Dictionary).is_read_only())
+	var own: Dictionary = first.duplicate(true)
+	(own["mesh"] as Dictionary)["surfaces"] = []
+	assert_false(((first["mesh"] as Dictionary)["surfaces"] as Array).is_empty(), "a copy is the caller's own")
+	MeshAssets.clear_manifests()
+	assert_eq(MeshAssets.read_manifest(STARFURY), first, "read anew after a clear")
+	assert_eq(MeshAssets.manifests_parsed, before + 2)
+
+
+func test_a_manifest_written_anew_is_read_after_a_clear() -> void:
+	var root: String = "user://test_manifests"
+	var dir: String = root.path_join("hull")
+	DirAccess.make_dir_recursive_absolute(dir)
+	assert_eq(MeshAssets.read_manifest("hull", root), {}, "a missing one is not remembered as missing")
+	for length: float in [10.0, 20.0]:
+		var file := FileAccess.open(dir.path_join("manifest.json"), FileAccess.WRITE)
+		file.store_string(JSON.stringify({"length_m": length}))
+		file.close()
+		MeshAssets.clear_manifests()
+		assert_eq(float(MeshAssets.read_manifest("hull", root)["length_m"]), length)
+	MeshAssets.clear_manifests()
+	DirAccess.remove_absolute(dir.path_join("manifest.json"))
+	DirAccess.remove_absolute(dir)
+	DirAccess.remove_absolute(root)

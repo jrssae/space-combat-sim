@@ -1,0 +1,121 @@
+extends RaidCase
+## Raiders steal, they do not destroy: a wing shoots out the engines of a freighter, a liner or a mining transport and leaves it
+## adrift with most of its hull, near and far alike, and whoever shoots at a raider is dealt with first.
+
+## How long a stopped ship is watched: the bolts on their way land, and none come after.
+const AFTER_S: float = 6.0
+const LEFT_ALONE_S: float = 10.0
+
+
+func test_an_armed_freighter_is_left_adrift_near_and_far() -> void:
+	for far: bool in [false, true]:
+		await _check_stopped(&"saturn_3_freighter", 3, far, 60.0)
+
+
+func test_an_unarmed_shuttle_is_left_adrift_near_and_far() -> void:
+	for far: bool in [false, true]:
+		await _check_stopped(&"ea_shuttle", 3, far, 60.0)
+
+
+func test_a_big_freighter_that_shoots_back_is_left_adrift_near_and_far() -> void:
+	for far: bool in [false, true]:
+		await _check_stopped(&"saturn_8_transport", 4, far, 90.0)
+
+
+func test_a_liner_is_left_adrift_near() -> void:
+	await _check_stopped(&"ea_asimov", 6, false, 180.0)
+
+
+func test_a_liner_is_left_adrift_far() -> void:
+	await _check_stopped(&"ea_asimov", 6, true, 180.0)
+
+
+func test_a_mining_transport_is_left_adrift() -> void:
+	await _check_stopped(&"ea_mining_transport", 6, false, 300.0)
+
+
+# A wing of `raiders` stops a ship of `type` within `within_s`, and leaves it alone with most of its hull.
+func _check_stopped(type: StringName, raiders: int, far: bool, within_s: float) -> void:
+	var what: String = "%s %s" % [type, "far" if far else "near"]
+	_open(raiders, 0, far)
+	var at := Vector3(0.0, 0.0, -FAR_M if far else -8000.0)
+	var prey: RigidBody3D = _prey(type, at)
+	_wing(raiders, at)
+	_fast()
+	var took_s: float = await _until(func() -> bool: return _hull(prey).destroyed or StoppedShips.cannot_move(prey), within_s)
+	assert_gt(took_s, 0.0, "%s is stopped" % what)
+	assert_false(_hull(prey).destroyed, "%s: and not destroyed" % what)
+	assert_eq(prey.has_meta(TierDirector.TIER_META), far, "%s: it flew where it should" % what)
+	await _seconds(AFTER_S)
+	var left: float = _hull(prey).hp
+	assert_gt(_hull(prey).fraction(), 0.5, "%s keeps most of its hull" % what)
+	var before: Vector3 = _velocity(prey)
+	await _seconds(LEFT_ALONE_S)
+	if type != &"saturn_8_transport":  # its turrets still shoot, so it is still shot at
+		assert_eq(_hull(prey).hp, left, "%s is left alone" % what)
+	if prey is CapitalShip:
+		assert_almost_eq(_velocity(prey), before, Vector3.ONE * 0.5, "%s drifts" % what)
+	else:
+		assert_lt(_velocity(prey).length(), maxf(before.length() - 1.0, 1.0), "%s brakes on its thrusters" % what)
+	gut.p("%s: stopped after %.0f s, hull %.0f %%" % [what, took_s, 100.0 * _hull(prey).fraction()])
+
+
+static func _velocity(body: RigidBody3D) -> Vector3:
+	var pose: Array = TierDirector.row_pose(body)
+	return pose[1] if not pose.is_empty() else body.linear_velocity
+
+
+func test_a_raider_under_fire_turns_on_the_shooter_and_goes_back_when_the_fire_stops() -> void:
+	for far: bool in [false, true]:
+		var what: String = "far" if far else "near"
+		_open(1, 1, far)
+		var at := Vector3(0.0, 0.0, -FAR_M if far else -8000.0)
+		_prey(&"ea_asimov", at)
+		var raider: Combatant = _wing(1, at)[0]
+		raider.damageable.invulnerable = true
+		var escort: Combatant = tw.fighter(ShipPool.ALLY_TYPE, "ESCORT", at + Vector3(1500.0, 600.0, -2600.0), 5)
+		escort.driver.brain = null  # it only has to be there: the shots below are its
+		await _seconds(2.0)
+		assert_eq(_target_of(raider), "PREY", "%s: the liner's engines, whoever flies beside it" % what)
+		for i: int in 2:
+			raider.damageable.apply_hit(HitInfo.new(raider.damageable.get_instance_id(), escort.ship.get_instance_id(),
+					escort.faction, 1.0, raider.ship.global_position))
+			await _seconds(0.5)
+		var turned_s: float = await _until(func() -> bool: return _target_of(raider) == "ESCORT", 8.0)
+		assert_gt(turned_s, 0.0, "%s: who shoots at it comes first, after its jink" % what)
+		await _seconds(2.0)
+		assert_eq(_target_of(raider), "ESCORT", "%s: and stays so for a few seconds" % what)
+		var back_s: float = await _until(func() -> bool: return _target_of(raider) == "PREY", 6.0)
+		assert_gt(back_s, 0.0, "%s: back to the engines once the fire is over" % what)
+
+
+func test_the_same_raid_on_one_thread_and_six_and_on_both_schedules() -> void:
+	for far: bool in [false, true]:
+		var seen: Dictionary = {}
+		for step: StringName in [&"threaded", &"delayed"]:
+			for threads: int in [1, 6]:
+				Settings.set_value(&"sim_step", step)
+				Settings.set_value(&"perf_threads", threads)
+				await get_tree().physics_frame  # every world starts on the same side of a tick
+				_open(3, 0, far)
+				var at := Vector3(0.0, 0.0, -FAR_M if far else -8000.0)
+				var prey: RigidBody3D = _prey(&"saturn_3_freighter", at)
+				var raiders: Array[Combatant] = _wing(3, at)
+				for tick: int in 60 * 28:
+					await get_tree().physics_frame
+				var told := PackedStringArray([str(_hull(prey).hp), str((prey as Ship).adrift)])
+				for body: RigidBody3D in [prey] + raiders.map(func(c: Combatant) -> RigidBody3D: return c.ship):
+					told.append(str(TierDirector.flying_position(body)))
+				seen["%s %d" % [step, threads]] = " ".join(told)
+		assert_lt(float(str(seen["threaded 1"]).get_slice(" ", 0)), 640.0, "the raid had begun")
+		for key: String in seen:
+			assert_eq(seen[key], seen["threaded 1"], "%s, %s" % ["far" if far else "near", key])
+
+
+func test_a_raiders_hull_carries_nothing_that_would_blow_a_ship_up() -> void:
+	_open(1)
+	var raider: Combatant = _wing(1, Vector3(0.0, 0.0, -8000.0))[0]
+	assert_null(raider.missiles, "a raider has guns only")
+	assert_false(raider.ship.spec.weapon.has_beam_pulses(), "that fire bolts")
+	var carrier: CapitalShip = tw.cruiser(Factions.RAIDERS, "CARRIER", Vector3(0.0, 0.0, -9000.0), Vector3.ZERO, &"raider_strike_carrier")
+	assert_eq((carrier.hardpoints().get("weapons", []) as Array).size(), 0, "its carrier has its fighters and no weapon")

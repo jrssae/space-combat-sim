@@ -10,7 +10,8 @@ extends RefCounted
 ## value readers they share.
 const ROOT_KEYS: Array[StringName] = [&"scenario_id", &"title", &"description", &"system_id", &"player", &"props", &"jumpgates", &"pools",
 		&"loop", &"routes", &"spawns", &"wings", &"mission", &"cinematics", &"waves", &"asteroid_belts", &"minefields",
-		&"civilian_names", &"anchor", &"epoch", &"station", &"hud", &"capitals", &"fleets", &"relations", &"capital_orders"]
+		&"civilian_names", &"anchor", &"epoch", &"station", &"hud", &"capitals", &"fleets", &"platforms", &"relations", &"capital_orders",
+		&"enemy_objective"]
 const PLAYER_KEYS: Array[StringName] = [&"position", &"forward", &"velocity", &"home", &"type", &"faction", &"launch_bay", &"launch"]
 const LAUNCH_KEYS: Array[StringName] = [&"wing", &"door"]
 const STATION_KEYS: Array[StringName] = [&"cargo_ferry", &"reserve_traffic"]
@@ -48,10 +49,10 @@ static func load(path: String) -> Dictionary:
 
 ## Validates scenario JSON text; `source` names it in error messages.
 static func parse(text: String, source: String = "scenario") -> Dictionary:
-	var json := JSON.new()
-	if json.parse(text) != OK:
-		return _failure("%s: invalid JSON at line %d: %s" % [source, json.get_error_line(), json.get_error_message()])
-	return from_data(json.data, source)
+	var read: Dictionary = JsonFile.parse(text, source)
+	if not read["error"].is_empty():
+		return _failure(read["error"])
+	return from_data(read["data"], source)
 
 
 ## Validates already parsed JSON data.
@@ -65,7 +66,7 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 	var scenario_id: Variant = root.get("scenario_id")
 	if not (scenario_id is String) or (scenario_id as String).is_empty():
 		return _failure("%s: scenario_id must be a non-empty string" % source)
-	for text_key: String in ["title", "description"]:
+	for text_key: String in ["title", "description", "enemy_objective"]:
 		if not (root.get(text_key, "") is String):
 			return _failure("%s: %s must be a string" % [source, text_key])
 	var system_id: Variant = root.get("system_id", "local")
@@ -83,7 +84,7 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 	if not (player_dict.get("home", "") is String):
 		return _failure("%s: player.home must be a dock's id (\"babylon5\") or \"none\"" % source)
 	var player_type: Variant = player_dict.get("type", String(ShipCatalog.PLAYER_TYPE))
-	if not (player_type is String) or not ScenarioValues.is_ship_type(StringName(player_type as String)):
+	if not (player_type is String) or not (ScenarioValues.is_ship_type(StringName(player_type as String)) or ShipCatalog.is_capital(StringName(player_type as String))):
 		return _failure("%s: player.type must be a ship type of the catalogue" % source)
 	var player_faction: Variant = player_dict.get("faction", String(Factions.EARTH_ALLIANCE))
 	if not (player_faction is String) or not Factions.is_known(StringName(player_faction as String)):
@@ -135,6 +136,8 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 	var mission: Variant = _mission(root.get("mission", {}), system, source)
 	if mission is String:
 		return _failure(mission as String)
+	if root.get("enemy_objective", "") != "" and not (mission as Dictionary).is_empty():
+		return _failure("%s: enemy_objective is for a scenario without a mission (a mission declares its objectives)" % source)
 	var cinematics: Variant = root.get("cinematics", {})
 	if not (cinematics is Dictionary):
 		return _failure("%s: cinematics must be an object (shot id -> shot)" % source)
@@ -179,6 +182,9 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 	var fleets: Variant = ScenarioFleets.read(root.get("fleets", []), system, source)
 	if fleets is String:
 		return _failure(fleets as String)
+	var platforms: Variant = PlatformMesh.read(root.get("platforms", []), system, source)
+	if platforms is String:
+		return _failure(platforms as String)
 
 	var relations_raw: Variant = root.get("relations", [])
 	if relations_raw is Array:
@@ -202,6 +208,7 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 	result["capital_orders"] = capital_orders
 	result["capitals"] = capitals
 	result["fleets"] = fleets
+	result["platforms"] = platforms
 	result["scenario_id"] = StringName(scenario_id as String)
 	result["title"] = root.get("title", "")
 	result["description"] = root.get("description", "")
@@ -219,6 +226,7 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 	result["spawns"] = spawns
 	result["wings"] = wings
 	result["mission"] = mission
+	result["enemy_objective"] = root.get("enemy_objective", "")
 	result["cinematics"] = cinematics
 	result["belts"] = belts
 	result["minefields"] = minefields
@@ -426,9 +434,9 @@ static func _empty() -> Dictionary:
 					"velocity": Vector3.ZERO, "launch_bay": "", "home": &"", "faction": Factions.EARTH_ALLIANCE},
 			"props": [] as Array[Dictionary], "jumpgates": [] as Array[Dictionary], "pools": {}, "waves": [] as Array[Dictionary],
 			"loop": {"from_wave": 0, "add_per_loop": 1}, "routes": [] as Array[Route], "spawns": [] as Array[Dictionary],
-			"wings": [] as Array[Dictionary], "mission": {}, "cinematics": {}, "belts": [] as Array[Dictionary],
+			"wings": [] as Array[Dictionary], "mission": {}, "cinematics": {}, "belts": [] as Array[Dictionary], "enemy_objective": "",
 			"minefields": [] as Array[Dictionary], "civilian_names": {}, "placeholders": {}, "station": {}, "hud": {}, "relations": [] as Array[Dictionary],
-			"capitals": [] as Array[Dictionary], "fleets": [] as Array[Dictionary], "capital_orders": {}}
+			"capitals": [] as Array[Dictionary], "fleets": [] as Array[Dictionary], "platforms": [] as Array[Dictionary], "capital_orders": {}}
 
 
 static func _failure(message: String) -> Dictionary:

@@ -110,3 +110,40 @@ func test_restore_makes_it_whole_with_power() -> void:
 	assert_true(d.has_power())
 	assert_eq(d.hull_hp, d.hull_max)
 	assert_eq(d.sections.health[0], 1000.0)
+
+
+func test_a_vital_part_is_aimed_at_where_its_hull_stands_not_in_the_middle_of_its_box() -> void:
+	var d: StationDamage = _model()
+	assert_eq(d.bridge_box(), AABB(Vector3(0.0, -20.0, -20.0), Vector3(100.0, 40.0, 40.0)))
+	var boom := HitShape.new()  # near the top of the box, the rest of it empty
+	boom.half_extents = Vector3(30.0, 2.0, 2.0)
+	boom.transform.origin = Vector3(60.0, 16.0, 0.0)
+	var knob := HitShape.new()
+	knob.half_extents = Vector3(1.0, 1.0, 1.0)
+	knob.transform.origin = Vector3(5.0, 16.0, 0.0)
+	var elsewhere := HitShape.new()
+	elsewhere.half_extents = Vector3(50.0, 50.0, 50.0)
+	elsewhere.transform.origin = Vector3(300.0, 0.0, 0.0)
+	var packed: PackedFloat64Array = StationSurfaces.pack_volumes([boom, knob, elsewhere] as Array[HitShape])
+	var middle: Vector3 = StationSurfaces.middle_in(packed, d.bridge_box())
+	assert_almost_eq(middle, Vector3(59.5, 16.0, 0.0), Vector3.ONE * 0.1)
+	assert_null(StationSurfaces.middle_in(packed, AABB(Vector3(0.0, 100.0, 0.0), Vector3.ONE)), "no hull there")
+
+
+func test_the_hull_is_mended_up_to_what_its_parts_still_miss() -> void:
+	var d: StationDamage = _model()
+	d.hit("frame", Vector3(110.0, 0.0, 0.0), 400.0)
+	d.hit("frame", Vector3(150.0, 15.0, 0.0), 100.0)
+	d.hit("frame", Vector3(50.0, 0.0, 0.0), 200.0)
+	assert_almost_eq(d.hull_hp, 3000.0 - 400.0 - 50.0 - 100.0, 1e-6)
+	assert_almost_eq(d.mend_top(), d.hull_hp, 1e-6, "nothing to gain while the parts miss it")
+	assert_eq(d.mend_hull(100.0), 0.0)
+	d.sections.repair(1, 400.0)
+	assert_almost_eq(d.mend_hull(300.0), 300.0, 1e-6)
+	assert_almost_eq(d.mend_hull(300.0), 100.0, 1e-6, "the cargo section's points and no more")
+	assert_almost_eq(d.hit("frame", Vector3(110.0, 0.0, 0.0), 10.0), 10.0, 1e-6)
+	assert_almost_eq(d.hull_hp, 2840.0, 1e-6, "the store has the mended points")
+	d.hit_section(0, 5000.0)
+	assert_true(d.is_disabled)
+	d.sections.repair(1, 10.0)
+	assert_eq(d.mend_hull(10.0), 0.0, "a hulk gets nothing")

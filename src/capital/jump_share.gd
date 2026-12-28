@@ -253,20 +253,31 @@ func went_in(ship: CapitalShip, rest: Vector3) -> void:
 func fly(ready: Dictionary, rest: Vector3) -> void:
 	var open_s: float = JumpRun.PASSABLE_S + SPARE_S + waits_s() - (point.age_s if is_open() else 0.0)
 	var in_front_s: float = open_s
+	var last_s: float = maxf(latest_s() + waits_s(), open_s)
 	for ship: CapitalShip in lanes:
 		var v: Vector3 = frame().basis.inverse() * (ship.linear_velocity - rest)
 		var able: ShipCapability = ShipCapability.from_spec(ship.flight_spec, ship.layout)
-		var cross_s: float = maxf(open_s, _to_lane_s(ship, lanes[ship], v, able))
+		# Not on its lane yet by the end it goes in all the same: planned any later it would hold back its engines until it is too late.
+		var cross_s: float = minf(maxf(open_s, _to_lane_s(ship, lanes[ship], v, able)), last_s)
 		if after_s[ship] > 0.0:
-			cross_s = maxf(cross_s, in_front_s + after_s[ship])
+			cross_s = clampf(in_front_s + after_s[ship], cross_s, last_s)
 		else:
 			in_front_s = maxf(in_front_s, cross_s)
 		if ready.has(ship):
-			_steer(ship, able, v, maxf(cross_s, 1.0), rest)
+			_steer(ship, able, v, maxf(cross_s, 1.0), open_s, rest)
 
 
-# `v`: its velocity in the point's frame; it is to cross in `cross_s`.
-func _steer(ship: CapitalShip, able: ShipCapability, v: Vector3, cross_s: float, rest: Vector3) -> void:
+## The opener still turns onto its way: those of the others that are `ready` and that its bow or stern could reach lie still meanwhile.
+func keep_clear(ready: Dictionary, rest: Vector3) -> void:
+	for ship: CapitalShip in lanes:
+		var reach_m: float = 0.5 * (ship.length_m() + lead.length_m()) + FleetLanes.GAP_M
+		if ready.has(ship) and ship.global_position.distance_to(lead.global_position) < reach_m:
+			ship.set_course(-ship.global_basis.z, rest)
+
+
+# `v`: its velocity in the point's frame; it is to cross in `cross_s`, its bow not at the mouth before the funnel is open in `open_s`: that
+# takes it by its bow, and lets one that came too early fly past.
+func _steer(ship: CapitalShip, able: ShipCapability, v: Vector3, cross_s: float, open_s: float, rest: Vector3) -> void:
 	var into: Transform3D = frame()
 	var at: Vector3 = _in_frame(ship)
 	var off: Vector2 = lanes[ship] - Vector2(at.x, at.y)
@@ -277,7 +288,10 @@ func _steer(ship: CapitalShip, able: ShipCapability, v: Vector3, cross_s: float,
 	if off.length() > REST_M and Vector2(v.x, v.y).dot(off.normalized()) > 0.9 * wanted.length():
 		aside -= off.normalized() * brakes  # it is on its way to rest already
 	aside = aside.limit_length(_aside(able, true) / THRUST_SHARE)
-	var along: float = clampf(2.0 * (-at.z - v.z * cross_s) / (cross_s * cross_s), 0.0, able.a_main)  # none turns about to brake
+	var push: float = 2.0 * (-at.z - v.z * cross_s) / (cross_s * cross_s)
+	if open_s > 0.0:
+		push = minf(push, 2.0 * (-at.z - ship.half_extents().z - v.z * open_s) / (open_s * open_s))
+	var along: float = clampf(push, 0.0, able.a_main)  # none turns about to brake
 	var side_m: float = minf(able.a_rcs.x, able.a_rcs.y)
 	var most: float = minf(sin(deg_to_rad(TILT_DEG)), 0.8 * (off.length() + FleetLanes.LEAST_GAP_M) / ship.half_extents().z)
 	var tilt: float = asin(clampf((aside.length() - side_m) / able.a_main, 0.0, most))

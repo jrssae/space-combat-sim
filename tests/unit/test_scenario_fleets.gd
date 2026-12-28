@@ -61,6 +61,24 @@ func test_a_fleet_and_a_capital_may_say_whether_they_call_their_jumps(says: Vari
 	_refused({"capitals": [capital.merged({"jump_call": "yes"}, true)]}, "jump_call must be true or false")
 
 
+func test_a_scenarios_capital_may_die_as_in_a_cutscene() -> void:
+	var capital: Dictionary = {"type": "ea_hyperion", "offset": [0, 0, -5000]}
+	assert_false(_load({"capitals": [capital]})["capitals"][0]["cutscene_death"])
+	assert_true(_load({"capitals": [capital.merged({"cutscene_death": true})]})["capitals"][0]["cutscene_death"])
+	_refused({"capitals": [capital.merged({"cutscene_death": 1})]}, "cutscene_death must be true or false")
+
+
+func test_a_mission_may_keep_an_enemys_transponder_on() -> void:
+	var fleet: Dictionary = {"fleet": "ea_line", "at": [0, 0, 0]}
+	var capital: Dictionary = {"type": "ea_hyperion", "offset": [0, 0, -5000]}
+	var result: Dictionary = _load({"fleets": [fleet], "capitals": [capital]})
+	assert_eq([result["fleets"][0]["transponder"], result["capitals"][0]["transponder"]], [false, false])
+	result = _load({"fleets": [fleet.merged({"transponder": true})], "capitals": [capital.merged({"transponder": true})]})
+	assert_eq([result["fleets"][0]["transponder"], result["capitals"][0]["transponder"]], [true, true])
+	_refused({"fleets": [fleet.merged({"transponder": 1})]}, "fleets[0].transponder must be true or false")
+	_refused({"capitals": [capital.merged({"transponder": "yes"})]}, "transponder must be true or false")
+
+
 func test_a_capital_and_the_player_fly_another_flag() -> void:
 	var capital: Dictionary = {"type": "ea_hyperion", "offset": [0, 0, -5000], "forward": [0, 0, 1], "faction": "renegades"}
 	var result: Dictionary = _load({"capitals": [capital], "player": {"position": [0, 0, 0], "forward": [0, 0, -1], "faction": "minbari"}})

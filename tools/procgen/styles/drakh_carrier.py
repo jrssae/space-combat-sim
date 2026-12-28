@@ -1,10 +1,10 @@
-"""The Drakh carrier's colors: bronze-brown skin under dark wavy bands, an orange-brown belly, teal light on the arms' inner
+"""The Drakh carrier's colors: bronze-brown skin under dark wavy bands, above and below alike, teal light on the arms' inner
 faces, small white windows (Q264).
 
 Read off the pictures of the ship in the untracked ``references/`` (nothing of them is copied), as sRGB seen; ``PAINT_GAIN``
 turns a color seen into the paint that shows it in the game's light. The skin's browns, its black and the teal are the Drakh
-raider's (``styles/drakh_raider.py``), so the two read as one fleet. Half organic (Q47): the big scales' seams and the belly's
-plates stand for its panels, and the small scales are the near tile's hexagons.
+raider's (``styles/drakh_raider.py``), so the two read as one fleet. Half organic (Q47): the big scales' seams stand for
+its panels, and the small scales are the near tile's hexagons.
 """
 
 from __future__ import annotations
@@ -29,8 +29,6 @@ PAINTS = {
     "band": 0x4A3A20,  # its shade: the wavy bands
     "band_core": 0x35291D,
     "seam": 0x15110C,  # its black
-    "belly": 0x9A5A22,  # its orange: the belly the raiders hang under
-    "plate": 0x7C5236,  # its red-brown: the darker of the belly's plates
     "fitting": 0x6E5030,  # necks and mast
     "barrel": 0x35291D,
     "lamp": 0x24423E,  # the drive's faces unlit
@@ -42,7 +40,7 @@ PAINTS = {
 TEAL, WHITE = 0x44EAD2, 0xD8FFF2
 DRIVE_REST, DRIVE_FULL = 0.22, 2.6
 LIGHTS = {"drive": (TEAL, DRIVE_FULL), "window": (WHITE, 1.3), "mouth": (TEAL, 0.12)}
-# The skin is wet: a scale is glossy (``GLOSS``), its rim, the belly and the hollows are dull, so the scales show inside the star's
+# The skin is wet: a scale is glossy (``GLOSS``), its rim and the hollows are dull, so the scales show inside the star's
 # highlight and nowhere else. ``FINISH`` is what each cover of the paint module adds to the skin's roughness.
 ROUGHNESS, METALLIC = 0.9, 0.05  # the necks', the pods' and every other fitting's
 GLOSS = 0.36
@@ -85,7 +83,7 @@ def drakh_carrier() -> CapitalStyle:
     skin = lambda role, color, rough=ROUGHNESS, metal=METALLIC: Material(f"{PREFIX}_{role}", paint[color], paneled=True, metallic=metal, roughness=rough)  # noqa: E731
     dark = Material(f"{PREFIX}_bore", paint["hollow"], metallic=0.0, roughness=1.0)
     materials = {
-        "hull": skin("skin", "hull", GLOSS), "drive": replace(skin("drive_skin", "hull", GLOSS), drive=True), "hull_panel": skin("belly", "belly"), "hull_dark": skin("fitting", "fitting"), "stripe": skin("band", "band"),
+        "hull": skin("skin", "hull", GLOSS), "drive": replace(skin("drive_skin", "hull", GLOSS), drive=True), "hull_panel": skin("panel", "scale"), "hull_dark": skin("fitting", "fitting"), "stripe": skin("band", "band"),
         "hazard": skin("scale", "scale"), "hazard_dark": skin("band_core", "band_core"), "barrel": skin("barrel", "barrel", 0.5, 0.4),
         "canopy_glass": skin("lamp", "lamp", 0.35), "canopy_frame": skin("frame", "fitting"), "nozzle": skin("nozzle", "barrel"), "nozzle_throat": dark,
         "bore": dark, "interior": dark, "rcs": skin("rcs", "barrel"),

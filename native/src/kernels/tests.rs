@@ -305,13 +305,37 @@ fn flight_body() -> flight::Body {
         ],
         nozzle_exhausts: vec![main, main, retro, retro],
         torque_axes: [Vector3::ZERO; flight::GROUPS],
+        trims: true,
+    }
+}
+
+// A turn under full thrust shuts a side down only where its engines turn the ship; a long hull's burn on.
+#[test]
+fn a_side_is_trimmed_only_where_its_engines_turn_the_ship() {
+    let cmd = flight::Cmd {
+        brake: false,
+        levels: [1.0, 1.0, 0.0, 0.0],
+        rot: Vector3::new(0.0, 1.0, 0.0),
+        ..brake()
+    };
+    for (arm, trimmed) in [(4.0, true), (0.01, false)] {
+        let mut body = flight_body();
+        body.torque_axes = [arm, -arm, -arm, arm].map(|y| Vector3::new(0.0, y, 0.0));
+        body.trims = flight::trims(&body.spec, &body.torque_axes);
+        assert_eq!(body.trims, trimmed, "arm {arm}");
+        let mut pod_yaw = 0.0;
+        let out = flight::compute(&body, &mut pod_yaw, &cmd, Vector3::ZERO, Vector3::ZERO, Vector3::ZERO, true, 1.0 / 60.0,
+            flight::Drive::Full);
+        assert_eq!(out.levels[0] < 1.0, trimmed, "arm {arm}");
+        assert_eq!(out.levels[1], 1.0, "the side that helps the turn burns on");
+        assert_eq!(out.trim > 0.0, trimmed);
     }
 }
 
 fn fly_once(cmd: &flight::Cmd, v: Vector3, env: Vector3, rest: flight::Rest) -> flight::Applied {
     let mut pod_yaw = 0.0;
     let mut forces = Vec::new();
-    flight::tick(&flight_body(), &mut pod_yaw, cmd, &Basis::IDENTITY, v, Vector3::ZERO, env, rest, true, 1.0 / 60.0, true,
+    flight::tick(&flight_body(), &mut pod_yaw, cmd, &Basis::IDENTITY, v, Vector3::ZERO, env, rest, true, 1.0 / 60.0, flight::Drive::Full,
         &mut forces)
 }
 
@@ -631,4 +655,63 @@ fn the_hit_sweep_takes_the_tiers_drums_after_its_rows() {
     super::sweep::hull_spheres(&rows, &[1, 0], 0.1, &mut mids, &mut reach);
     assert_eq!(mids, [Vector3::new(900.0, 0.0, 0.0), Vector3::ZERO, Vector3::new(5000.0, 5.0, 0.0)]);
     assert_eq!(reach, [20.0, 10.0, 45.0]);
+}
+
+// A station of 5 by 5 blocks, each `half` m to a side, in one row, and how a ship sent through it at 120 m/s fares: how near it came
+// to the skin and whether it is past it after a minute.
+fn past_a_station(half: f64, start: (f32, f32)) -> (f64, bool) {
+    use crate::rows::{FLAG_HULL_ACTIVE, ROLE_SURFACE};
+    use crate::v3::{add, length, normalized, scale, sub};
+    let block = |i: i32, k: i32| {
+        let at = [f64::from(i) * 2.0 * half, f64::from(k) * 2.0 * half];
+        vec![0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, at[0], at[1], 0.0, half, half, 2.0 * half]
+    };
+    let packed: Vec<f64> = (-2..=2).flat_map(|i| (-2..=2).flat_map(move |k| block(i, k))).collect();
+    let surface = crate::surface::from_packed(&packed, 0.0);
+    let rows = Rows {
+        body_ids: vec![1],
+        ids: vec![1],
+        positions: vec![Vector3::ZERO],
+        velocities: vec![Vector3::ZERO],
+        bases: vec![Basis::IDENTITY],
+        radii: vec![surface.reach],
+        rigid: vec![false],
+        is_static: vec![false],
+        flags: vec![FLAG_HULL_ACTIVE],
+        kinds: vec![6],
+        roles: vec![ROLE_SURFACE],
+        surfaces: Some(std::sync::Arc::new([(1, std::sync::Arc::new(surface))].into_iter().collect())),
+        ..Rows::default()
+    };
+    let (mut p, mut v) = (Vector3::new(start.0, start.1, -900.0), Vector3::new(0.0, 0.0, 120.0));
+    let (goal, mut nearest, dt) = (Vector3::new(0.0, 0.0, 6000.0), f64::INFINITY, 1.0 / 60.0_f32);
+    for _ in 0..3600 {
+        let ship = super::pilot::Ship {
+            position: p,
+            velocity: v,
+            radius: 10.0,
+            a_retro: 30.0,
+            rate_max_x: 1.0,
+            rate_max_y: 1.0,
+            a_rcs_x: 15.0,
+            a_rcs_y: 15.0,
+            tie_hash: 12345,
+        };
+        let wish = super::pilot::avoid(&rows, &ship, &[0], &[], 0, scale(normalized(sub(goal, p)), 120.0)).v_des;
+        let dv = sub(wish, v);
+        let most = 20.0 * dt / length(dv).max(1e-6);
+        v = add(v, scale(dv, most.min(2.0 * dt)));
+        p = add(p, scale(v, dt));
+        nearest = nearest.min(crate::surface::nearest_of_row(&rows, 0, p).map_or(f64::INFINITY, |(_, d)| d));
+    }
+    (nearest, p.z > 200.0)
+}
+
+#[test]
+fn a_ship_goes_round_a_compact_station_from_any_line_through_it() {
+    for start in [(0.0, 0.0), (60.0, 0.0), (0.0, -50.0), (-40.0, 40.0), (80.0, 30.0)] {
+        let (nearest, past) = past_a_station(18.0, start);
+        assert!(past, "from {start:?} it hangs before the station");
+        assert!(nearest > 20.0, "from {start:?} it came within {nearest:.0} m");
+    }
 }

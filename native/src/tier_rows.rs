@@ -249,6 +249,7 @@ impl ScsSimCore {
         };
         if self.turrets.civilians.contains(&body_id) {
             self.tier.roles[at] = crate::rows::ROLE_CIVILIAN;  // a civilian stays one in the tier (M5-T16)
+            self.tier.adrift[at] = self.crafts.get(&body_id).is_some_and(|c| c.engines.is_empty());
         } else if kind == KIND_CAPITAL && self.surfaces.contains_key(&body_id) {
             self.tier.roles[at] = crate::rows::ROLE_SURFACE; // its hull stays its surface, so far hits name a section (M10-T85)
         }
@@ -297,6 +298,22 @@ impl ScsSimCore {
         true
     }
 
+    /// Flies a fighter's tier row as type `type_ix` from now on (its ship's load changed while it is parked). False when the
+    /// body is not in the tier or the type is not registered.
+    #[func]
+    fn tier_set_type(&mut self, body_id: i64, type_ix: i64) -> bool {
+        let Some(i) = self.tier.index_of(body_id) else {
+            return false;
+        };
+        match u32::try_from(type_ix) {
+            Ok(ix) if self.tier.kinds[i] == KIND_FIGHTER && (ix as usize) < self.tier_types.len() => {
+                self.tier.type_ix[i] = ix;
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// A tier row's control: a capital's cruise velocity, a fighter's held command (`CMD_LEN` numbers and the trigger, as
     /// `row_command` gives them; empty for none), its assist state and whether its assist is on.
     #[func]
@@ -336,17 +353,6 @@ impl ScsSimCore {
             self.tier.alpha[i] = Vector3::ZERO;
             self.tier.speed_limit[i] = 0.0;
         }
-        true
-    }
-
-    /// Adds `dv` to body `body_id`'s tier row velocity (M10-T09: a blast's push on a hull flying in the tier). False when it
-    /// is not in the tier.
-    #[func]
-    fn tier_add_velocity(&mut self, body_id: i64, dv: Vector3) -> bool {
-        let Some(i) = self.tier.index_of(body_id) else {
-            return false;
-        };
-        self.tier.velocities[i] += dv;
         true
     }
 

@@ -149,12 +149,14 @@
    {
     "id": "qualify",
     "text": "Fly the qualification check",
-    "primary": true
+    "primary": true,
+    "subject": "INSTRUCTOR"
    },
    {
     "id": "defend",
     "text": "Defend Babylon 5 and the ships in the area",
-    "primary": true
+    "primary": true,
+    "subject": "BABYLON 5"
    },
    {
     "id": "flight",
@@ -173,6 +175,7 @@
     "id": "carrier",
     "text": "Destroy the raider carrier before its jump drive recharges",
     "primary": false,
+    "subject": "RAIDER CARRIER",
     "success": {
      "kind": "fact",
      "fact": "capitals_destroyed",

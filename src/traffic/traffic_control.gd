@@ -144,7 +144,7 @@ func drop_entry(entry: Dictionary) -> void:
 	entry.erase("order")
 	if ticket == null:
 		return
-	ticket.entries.erase(entry)
+	ticket.take_out(entry)
 	if ticket.is_empty():
 		tickets.erase(ticket)
 
@@ -155,11 +155,11 @@ static func ticket_of_entry(entry: Dictionary) -> TrafficTicket:
 	return ref.get_ref() as TrafficTicket if ref != null else null
 
 
-## Takes `entry` out of its group into a ticket of its own, the last asked, its ship's orders kept (it missed its turn).
+## Takes `entry` out of its group into a ticket of its own, the last asked, its ship's orders kept (it missed its turn, or is far behind).
 func split(entry: Dictionary) -> TrafficTicket:
 	var from: TrafficTicket = ticket_of_entry(entry)
 	var ticket := TrafficTicket.new(from.kind, from.label)
-	from.entries.erase(entry)
+	from.take_out(entry)
 	ticket.leader = entry["body"]
 	ticket.entries.append(entry)
 	entry["ticket"] = weakref(ticket)

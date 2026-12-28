@@ -225,6 +225,7 @@ func _launch(size: int, raiders: int, seed_value: int) -> void:
 	Engine.physics_ticks_per_second = roundi(60.0 * SPEED_UP)
 	Engine.time_scale = SPEED_UP
 	Engine.max_physics_steps_per_frame = maxi(_steps_backup, roundi(SPEED_UP))
+	add_child_autofree(JoltPace.new())  # many Jolt steps a frame: let the worker pool keep up
 
 
 # Notes every ram `c` takes from another ship of the wing.

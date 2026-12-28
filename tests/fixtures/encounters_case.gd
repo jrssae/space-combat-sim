@@ -33,11 +33,11 @@ func after_each() -> void:
 	get_tree().paused = false
 
 
-func _make_main(encounters_on: bool, pools_path: String = SMALL) -> Main:
+func _make_main(encounters_on: bool, pools_path: String = SMALL, seed_value: int = SEED) -> Main:
 	var m := (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
 	m.input_source = FakeInputSource.new()
 	m.scenario_path = ScenarioLoader.FREE_FLIGHT_PATH
-	m.scenario_seed = SEED
+	m.scenario_seed = seed_value
 	m.encounters = encounters_on
 	m.encounter_pools_path = pools_path
 	add_child_autofree(m)
@@ -57,10 +57,10 @@ func _range_from_player(c: Combatant) -> float:
 	return c.ship.global_position.distance_to(main.ship.global_position)
 
 
-# Flies `seconds` of sim time at `SPEED_UP`, stopping early when `done` says so.
-func _fly(seconds: float, done: Callable = Callable()) -> void:
-	Engine.physics_ticks_per_second = roundi(60.0 * SPEED_UP)
-	Engine.time_scale = SPEED_UP
+# Flies `seconds` of sim time at `speed_up`, stopping early when `done` says so.
+func _fly(seconds: float, done: Callable = Callable(), speed_up: float = SPEED_UP) -> void:
+	Engine.physics_ticks_per_second = roundi(60.0 * speed_up)
+	Engine.time_scale = speed_up
 	var t0: float = SimClock.now()
 	while SimClock.now() - t0 < seconds:
 		await get_tree().physics_frame

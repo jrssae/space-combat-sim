@@ -58,13 +58,14 @@ func ready_at(ship_id: int) -> float:
 	return state[1] if state.size() == 2 else -INF
 
 
-## The step's launches (`ScsCapitalGuns.step`'s last four entries): each rack shows one round less, and a disguised ship that fired on
+## The step's launches (`ScsCapitalGuns.step`'s last five entries): each rack shows one round less, and a disguised ship that fired on
 ## its transponder's side is found out.
 func take(out: Array) -> void:
 	var ships: PackedInt64Array = out[17]
 	var starts: PackedVector3Array = out[18]
 	var targets: PackedInt64Array = out[19]
 	var left: PackedInt32Array = out[20]
+	var rounds: PackedInt64Array = out[21]
 	launched += ships.size()
 	for k: int in ships.size():
 		var rack: MissileRack = _racks.get(ships[k])
@@ -72,4 +73,5 @@ func take(out: Array) -> void:
 			continue
 		if SimCore.is_disguised(ships[k]):
 			Transponder.note_shot_at(ships[k], targets[k])
+		rack.latest_round = rounds[k]
 		rack.on_launched(starts[k], left[k])

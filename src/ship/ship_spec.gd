@@ -121,11 +121,29 @@ const ASSET_ROOT: String = "res://assets/generated"
 ## so the ship does not look for it or warn about it).
 @export var has_cockpit_interior: bool = true
 ## Whether the chase camera's own place backs off until the stern fills no more of the view than a capital's
-## (`CameraRig.STERN_FILLS_DEG`), before `scripts/chase_views.py` evens the ships out: for a small ship so wide that it hides what
+## (`CameraPlaces.STERN_FILLS_DEG`), before `scripts/chase_views.py` evens the ships out: for a small ship so wide that it hides what
 ## is ahead.
 @export var chase_by_outline: bool = false
 ## The color of the lamp that lights the cabin in the first-person view (`settings.cockpit_light_energy` scales it).
 @export var cabin_lamp_color: Color = NavLights.CABIN_LAMP_COLOR
+
+
+## This type with a load aboard, one copy per load, so every ship that carries the same shares it (and the tier's one type).
+var _loaded: Dictionary[Array, ShipSpec] = {}
+
+
+## This type as a ship flies it with `total_kg` and `total_inertia` in all, its load counted: itself with nothing aboard, else a
+## copy that differs in those two alone. The thrust stays, so a load costs acceleration.
+func loaded(total_kg: float, total_inertia: Vector3) -> ShipSpec:
+	if total_kg == mass and total_inertia == inertia:
+		return self
+	var key: Array = [total_kg, total_inertia]
+	if not _loaded.has(key):
+		var copy: ShipSpec = duplicate()
+		copy.mass = total_kg
+		copy.inertia = total_inertia
+		_loaded[key] = copy
+	return _loaded[key]
 
 
 ## Where this ship's generated hardpoints live.

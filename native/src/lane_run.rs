@@ -8,6 +8,9 @@
 use godot::builtin::{Basis, Vector3};
 
 use crate::brain_maths::{self, Capability, FlightCmd};
+use crate::kernels::{bars, pilot};
+use crate::rows::Rows;
+use crate::stopping;
 use crate::v3::{
     add, col_c, cross, deg_to_rad, div_s, dot, length, length_squared, limit_length, neg, normalized, scale, sub, xform,
     xform_inv, BACK,
@@ -39,6 +42,8 @@ pub const PLAN_MARGIN: f64 = 0.7;
 pub const MIN_DECEL: f64 = 0.01;
 /// A held ship turns to its facing once it is this near its waiting point, m.
 pub const HOLD_FACE_M: f64 = 200.0;
+/// A ship on an order keeps clear of the ships within this, m.
+pub const SIGHT_M: f64 = 4000.0;
 
 /// A 2D point or offset in the gate's plane, as GDScript's `Vector2`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -292,9 +297,32 @@ pub fn follow_axis(
     cap: &Capability,
     reverse: bool,
 ) -> FlightCmd {
+    follow_axis_clear(position, velocity, basis, centre, axis, up, speed, cap, reverse, |wish| wish)
+}
+
+// `follow_axis` with its wish passed through `clear`. While somebody is in the way it is not pulled back onto the axis: the pull would
+// lead it across in front of them.
+#[allow(clippy::too_many_arguments)]
+fn follow_axis_clear(
+    position: Vector3,
+    velocity: Vector3,
+    basis: &Basis,
+    centre: Vector3,
+    axis: Vector3,
+    up: Vector3,
+    speed: f64,
+    cap: &Capability,
+    reverse: bool,
+    mut clear: impl FnMut(Vector3) -> Vector3,
+) -> FlightCmd {
     let rel = sub(position, centre);
     let lateral = sub(rel, scale(axis, dot(rel, axis)));
-    let v_des = add(scale(axis, speed as f32), lateral_pull(lateral, Some(cap)));
+    let onward = scale(axis, speed as f32);
+    let wish = add(onward, lateral_pull(lateral, Some(cap)));
+    let mut v_des = clear(wish);
+    if v_des != wish {
+        v_des = clear(onward);
+    }
     let mut cmd = FlightCmd {
         rot: brain_maths::face(basis, nose_for(axis, reverse), cap.rate_max, brain_maths::K_FACE),
         ..FlightCmd::default()
@@ -352,16 +380,31 @@ pub struct Lane {
 /// same frame) with `velocity` against the gate's rest: the run-in once latched (`GateLineUp.run_in_command`), else the
 /// line-up toward its join point (`GateLineUp.command`).
 pub fn lane_command(l: &Lane, local: Vector3, position: Vector3, centre: Vector3, velocity: Vector3, basis: &Basis, cap: &Capability) -> FlightCmd {
+    lane_command_clear(l, local, position, centre, velocity, basis, cap, |wish| wish)
+}
+
+// `lane_command` with its wish passed through `clear`.
+#[allow(clippy::too_many_arguments)]
+fn lane_command_clear(
+    l: &Lane,
+    local: Vector3,
+    position: Vector3,
+    centre: Vector3,
+    velocity: Vector3,
+    basis: &Basis,
+    cap: &Capability,
+    mut clear: impl FnMut(Vector3) -> Vector3,
+) -> FlightCmd {
     let axis = normalized(xform(&l.gate_basis, BACK));
     if l.latched {
-        return gate_run_in(l, centre, axis, local, position, basis, velocity, cap);
+        return gate_run_in_clear(l, centre, axis, local, position, basis, velocity, cap, clear);
     }
     let facing = if local.z < 0.0 { nose_for(axis, l.reverse) } else { Vector3::ZERO };
     let v_des = xform(
         &l.gate_basis,
         line_up_velocity(local, xform_inv(&l.gate_basis, velocity), l.lane, l.speed_mps, &l.mouth, cap),
     );
-    fly_at(velocity, v_des, basis, cap, true, facing)
+    fly_at(velocity, clear(v_des), basis, cap, true, facing)
 }
 
 /// `GateLineUp.run_in_command`.
@@ -375,6 +418,22 @@ pub fn gate_run_in(
     basis: &Basis,
     velocity: Vector3,
     cap: &Capability,
+) -> FlightCmd {
+    gate_run_in_clear(l, centre, axis, local, position, basis, velocity, cap, |wish| wish)
+}
+
+// `gate_run_in` with its wish passed through `clear`.
+#[allow(clippy::too_many_arguments)]
+fn gate_run_in_clear(
+    l: &Lane,
+    centre: Vector3,
+    axis: Vector3,
+    local: Vector3,
+    position: Vector3,
+    basis: &Basis,
+    velocity: Vector3,
+    cap: &Capability,
+    clear: impl FnMut(Vector3) -> Vector3,
 ) -> FlightCmd {
     let unit = normalized(axis);
     let to_plane = -f64::from(local.z);
@@ -390,22 +449,72 @@ pub fn gate_run_in(
         let lateral = f64::from(length(sub(rel, scale(unit, dot(rel, unit)))));
         speed = speed.min(onto_lane_cap_mps(to_plane, lateral, cap));
     }
-    follow_axis(position, velocity, basis, centre, unit, Vector3::ZERO, speed, cap, l.reverse)
+    follow_axis_clear(position, velocity, basis, centre, unit, Vector3::ZERO, speed, cap, l.reverse, clear)
 }
 
 /// A held ship: to its waiting point `at`, no faster than it can stop there, its turn counted (others wait beside it), then turned
 /// to `facing` (zero: whatever way it lies).
 pub fn hold(position: Vector3, velocity: Vector3, basis: &Basis, at: Vector3, facing: Vector3, cap: &Capability) -> FlightCmd {
+    hold_clear(position, velocity, basis, at, facing, cap, |wish| wish)
+}
+
+// `hold` with its wish passed through `clear`.
+fn hold_clear(
+    position: Vector3,
+    velocity: Vector3,
+    basis: &Basis,
+    at: Vector3,
+    facing: Vector3,
+    cap: &Capability,
+    mut clear: impl FnMut(Vector3) -> Vector3,
+) -> FlightCmd {
     let to = sub(at, position);
     let dist = f64::from(length(to));
-    let speed = APPROACH_MPS.min(stop_speed_mps(dist, cap) * PLAN_MARGIN);
+    let mut speed = APPROACH_MPS.min(stop_speed_mps(dist, cap) * PLAN_MARGIN);
+    let braking = braking_nose(velocity, basis, to, cap);
+    if let Braking::About(mps) = braking {
+        speed = speed.min(mps);
+    }
     let v_des = if dist > 1e-3 { scale(div_s(to, dist as f32), speed as f32) } else { Vector3::ZERO };
+    let v_des = clear(v_des);
     let mut cmd = fly(velocity, v_des, basis, cap, v_des, true);
-    let near = dist <= HOLD_FACE_M;
+    match braking {
+        Braking::About(_) => cmd.rot = brain_maths::face(basis, neg(velocity), cap.rate_max, brain_maths::K_FACE),
+        Braking::NoseFirst => cmd.rot = brain_maths::face(basis, to, cap.rate_max, brain_maths::K_FACE),
+        Braking::Free => {}
+    }
+    let near = dist <= HOLD_FACE_M && !matches!(braking, Braking::About(_));
     if near && length_squared(facing) > 1e-12 && f64::from(length(sub(Vector3::ZERO, velocity))) <= FACE_DV_MPS {
         cmd.rot = brain_maths::face(basis, facing, cap.rate_max, brain_maths::K_FACE);
     }
     cmd
+}
+
+// How a ship on its way to a point it is to stop at holds its nose (`stopping`).
+enum Braking {
+    // Its tail on the way, no faster than this, m/s.
+    About(f64),
+    // On the way: turning about would only take it farther.
+    NoseFirst,
+    // Wherever the change of velocity it wants asks for.
+    Free,
+}
+
+// `to`: from the ship to its point. One that does not fly toward it yet is free.
+fn braking_nose(velocity: Vector3, basis: &Basis, to: Vector3, cap: &Capability) -> Braking {
+    let (mps, room) = (f64::from(length(velocity)), f64::from(length(to)));
+    if mps < 1.0 || f64::from(dot(velocity, to)) < std::f64::consts::FRAC_1_SQRT_2 * mps * room {
+        return Braking::Free;
+    }
+    let off_course = angle_between(neg(col_c(basis)), velocity);
+    let (nose_first, about) = stopping::ways_to_stop_m(cap, mps, off_course);
+    if stopping::brakes_about(cap, room, mps, off_course) {
+        Braking::About(stopping::about_mps(cap, room, off_course))
+    } else if nose_first <= about {
+        Braking::NoseFirst
+    } else {
+        Braking::Free
+    }
 }
 
 /// What the traffic control told one AI ship (`TrafficControl`, packed by `LaneOrders`): hold at a waiting point, or run
@@ -416,8 +525,6 @@ pub struct Order {
     pub run: bool,
     /// The gate's origin, universe.
     pub gate_origin: [f64; 3],
-    /// The frame's rest velocity the gate moves with.
-    pub rest: Vector3,
     pub lane: Lane,
     /// A held ship's waiting point, universe, and the way it turns there.
     pub hold_at: [f64; 3],
@@ -425,13 +532,13 @@ pub struct Order {
 }
 
 /// Numbers per packed order (`LaneOrders.FLOATS`).
-pub const ORDER_FLOATS: usize = 29;
+pub const ORDER_FLOATS: usize = 26;
 const FLAG_HOLD_SHORT: u32 = 1;
 const FLAG_PACED: u32 = 2;
 const FLAG_REVERSE: u32 = 4;
 const FLAG_LATCHED: u32 = 8;
 
-/// The orders from their packed numbers and body ids: mode, gate origin (3), gate basis columns (9), rest velocity (3),
+/// The orders from their packed numbers and body ids: mode, gate origin (3), gate basis columns (9),
 /// mouth semi-axes (2), lane (2), speed, open-in seconds (negative: shut), flags, waiting point (3), facing (3).
 pub fn unpack(floats: &[f64], ids: &[i64]) -> Vec<Order> {
     let mut out = Vec::with_capacity(ids.len());
@@ -440,25 +547,24 @@ pub fn unpack(floats: &[f64], ids: &[i64]) -> Vec<Order> {
             break;
         };
         let v = |i: usize| Vector3::new(f[i] as f32, f[i + 1] as f32, f[i + 2] as f32);
-        let flags = f[22] as u32;
+        let flags = f[19] as u32;
         out.push(Order {
             body_id,
             run: f[0] != 0.0,
             gate_origin: [f[1], f[2], f[3]],
-            rest: v(13),
             lane: Lane {
                 gate_basis: Basis::from_cols(v(4), v(7), v(10)),
-                mouth: Mouth { semi: V2::new(f[16] as f32, f[17] as f32) },
-                lane: V2::new(f[18] as f32, f[19] as f32),
-                speed_mps: f[20],
-                open_in_s: if f[21] < 0.0 { f64::INFINITY } else { f[21] },
+                mouth: Mouth { semi: V2::new(f[13] as f32, f[14] as f32) },
+                lane: V2::new(f[15] as f32, f[16] as f32),
+                speed_mps: f[17],
+                open_in_s: if f[18] < 0.0 { f64::INFINITY } else { f[18] },
                 hold_short: flags & FLAG_HOLD_SHORT != 0,
                 paced: flags & FLAG_PACED != 0,
                 reverse: flags & FLAG_REVERSE != 0,
                 latched: flags & FLAG_LATCHED != 0,
             },
-            hold_at: [f[23], f[24], f[25]],
-            facing: v(26),
+            hold_at: [f[20], f[21], f[22]],
+            facing: v(23),
         });
     }
     out
@@ -473,17 +579,53 @@ fn world_of(universe: [f64; 3], origin: [f64; 3]) -> Vector3 {
 }
 
 /// The command `order` gives a ship at `position` (World, the frame whose universe origin is `origin`) moving at
-/// `velocity` (World) with `basis`.
-pub fn order_command(order: &Order, origin: [f64; 3], position: Vector3, velocity: Vector3, basis: &Basis, cap: &Capability) -> FlightCmd {
-    let rel_velocity = sub(velocity, order.rest);
+/// `velocity` with `basis`; every speed here is against the World's rest, where the gate stands. `clear` keeps the velocity it wants
+/// off the other ships (`keep_clear`); one paced to its leader keeps its line. `off_arms` keeps it off the gates' arms
+/// (`keep_off_arms`), but on its run-in: the lane leads between them, and only one that dodges somebody there may come at one.
+#[allow(clippy::too_many_arguments)]
+pub fn order_command(
+    order: &Order,
+    origin: [f64; 3],
+    position: Vector3,
+    velocity: Vector3,
+    basis: &Basis,
+    cap: &Capability,
+    mut clear: impl FnMut(Vector3) -> Vector3,
+    off_arms: impl Fn(Vector3) -> Vector3,
+) -> FlightCmd {
+    let runs_in = order.run && order.lane.latched;
+    let alone = order.run && order.lane.paced;
+    let round = |wish: Vector3| {
+        let kept = if alone { wish } else { clear(wish) };
+        if !runs_in || kept != wish { off_arms(kept) } else { kept }
+    };
     if !order.run {
-        return hold(position, rel_velocity, basis, world_of(order.hold_at, origin), order.facing, cap);
+        return hold_clear(position, velocity, basis, world_of(order.hold_at, origin), order.facing, cap, round);
     }
     let gate = world_of(order.gate_origin, origin);
     let l = &order.lane;
     let local = xform_inv(&l.gate_basis, sub(position, gate));
     let centre = add(gate, xform(&l.gate_basis, Vector3::new(l.lane.x, l.lane.y, 0.0)));
-    lane_command(l, local, position, centre, rel_velocity, basis, cap)
+    lane_command_clear(l, local, position, centre, velocity, basis, cap, round)
+}
+
+/// `wish` (World) of the ship at row `own` turned aside for any of the `ships` in its way, as its pilot would by itself. The big
+/// hulls are left to the control, whose lanes and places keep clear of them.
+pub fn keep_clear(rows: &Rows, ships: &[u32], own: usize, ship: &pilot::Ship, near: &mut Vec<i32>, wish: Vector3) -> Vector3 {
+    near.clear();
+    near.extend(ships.iter().filter(|&&r| {
+        let j = r as usize;
+        j != own && rows.surface(j).is_none() && f64::from(length(sub(rows.positions[j], ship.position))) <= SIGHT_M
+    }).map(|&r| r as i32));
+    pilot::avoid(rows, ship, near, &[], 0, wish).v_des
+}
+
+/// `wish` (World) of a ship on an order turned aside for the arms of the `gates` near it.
+pub fn keep_off_arms(gates: &Rows, ship: &pilot::Ship, wish: Vector3) -> Vector3 {
+    (0..gates.ids.len()).fold(wish, |wish, j| {
+        let far = f64::from(length(sub(gates.positions[j], ship.position))) - gates.radii[j] > SIGHT_M;
+        if far { wish } else { bars::avoid_bars(gates, ship, &[j as i32], wish).v_des }
+    })
 }
 
 #[cfg(test)]

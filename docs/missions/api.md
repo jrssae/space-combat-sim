@@ -47,6 +47,7 @@ verb that takes sim time. `m.needs_station = false` lets Babylon 5 fall without 
 ### Objectives and HUD
 
 - `m.objective_add(id: StringName, text: String = "", primary: bool = true) -> bool`: Shows objective `id`: a declared one, or a new one when `text` is given.
+- `m.objective_subject(id: StringName, names: PackedStringArray) -> bool`: From now on objective `id` leads to what `names` says (ships, buoys, the gate, the station), each one in play a row of the target menu; an empty list goes back to what its triggers name.
 - `m.objective_complete(id: StringName) -> bool`: Completes objective `id`.
 - `m.objective_fail(id: StringName) -> bool`: Fails objective `id`.
 - `m.waypoint(target: Variant)`: Marks an actor with the HUD's waypoint (its name), or clears it (null or "").
@@ -67,6 +68,8 @@ verb that takes sim time. `m.needs_station = false` lets Babylon 5 fall without 
 ### Capitals
 
 - `m.set_capital_orders(faction: StringName, takes: bool)`: Whether `faction`'s capitals take the player's orders from the comms menu, over the scenario's word and its relation to the player.
+- `m.set_cutscene_death(ship_name: String, on: bool = true) -> bool`: Has the capital `ship_name` die as in a cutscene, its blasts throwing the full spray of glowing bits and scraps, or (`on` false) as in any battle.
+- `m.set_player_standing(counts: bool)`: Whether the player's hits on ships that are not his enemies count against him, as in free flight: warnings, then their side hostile to him (`PlayerStanding`).
 
 ### Queries
 
@@ -75,6 +78,7 @@ verb that takes sim time. `m.needs_station = false` lets Babylon 5 fall without 
 - `m.objective_state(id: StringName) -> StringName`: The state of objective `id`: `hidden`, `active`, `done` or `failed` (`&""` for an id with no objective).
 - `m.filled(text: String) -> String`: `text` with the scenario's placeholders filled in ("{civilian}" becomes the drawn ship's name).
 - `m.fact(fact_name: StringName) -> float`: A number the game counts about the run (`MissionFacts.NAMES`), as of the last tick.
+- `m.hold_of(ship_name: String) -> Dictionary`: The hold of the mining ship `ship_name`: `{open (0 shut to 1), ordered, at (UniversePos), radius_m, way_in_m}`, a ball about `at` that is clear while it stands open and the widest rock that gets in; {} for a ship with none or out of play.
 - `m.player_target() -> String`: The name of the player's selected target ("" for none, or without a stage).
 - `m.noted(key: StringName, fallback: Variant = null) -> Variant`: Reads back a fact `note` kept, or `fallback` when there is none.
 

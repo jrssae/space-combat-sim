@@ -17,6 +17,8 @@ extends RefCounted
 const EARTH_ALLIANCE: StringName = &"earth_alliance"
 const RAIDERS: StringName = &"raiders"
 const NEUTRAL: StringName = &"neutral"
+## What a navigation mark (a buoy, a jumpgate, a station's bay) reads as: no faction the file lists, so nobody's enemy, whatever hunts.
+const NAVIGATION: StringName = &"navigation"
 
 enum Relation { FRIENDLY, NEUTRAL, HOSTILE }
 
@@ -27,9 +29,11 @@ const TABLE_PATH: String = "res://data/factions.json"
 ## `TargetCategories.COLORS` alone; these are its values, not a choice by relation.
 const HOSTILE_COLOR: Color = Color(1.0, 0.35, 0.25)
 const FRIENDLY_COLOR: Color = Color(0.45, 0.7, 1.0)
-## A civilian hull that is not hostile, or another people's ship (M7-T56): the role, not the faction, says what it is, so an
-## Earth Alliance freighter is not drawn as an ally.
+## A civilian hull that is not hostile (M7-T56): the role, not the faction, says what it is, so an Earth Alliance freighter is
+## not drawn as an ally. Also a neutral of no people, and a neutral station.
 const CIVILIAN_COLOR: Color = Color(1.0, 0.72, 0.3)
+## A neutral people's warships and fighters, one color for every people: apart from the civilians' and from friend and foe.
+const MILITARY_COLOR: Color = Color(0.82, 0.52, 1.0)
 ## A contact too far to identify (M5-T25): no faction colour until it is within `TargetCategories.IDENT_RANGE_M` or broadcasts.
 const UNIDENTIFIED_COLOR: Color = Color(0.73, 0.73, 0.73)
 ## The HUD's own line work (boresight, gauges, radar sphere): green, independent of any faction.
@@ -57,6 +61,12 @@ static func is_hostile(a: StringName, b: StringName) -> bool:
 ## other id is "unknown" and `relation` treats it as neutral.
 static func is_known(faction: StringName) -> bool:
 	return table().has(faction)
+
+
+## The people a side comes from (`FactionTable.people`): the faction itself but for the player's own side once somebody has
+## turned on him. Data kept per people (names, callsigns, doctrine, deaths) is read by it.
+static func people(faction: StringName) -> StringName:
+	return table().people(faction)
 
 
 ## The active table, loading `TABLE_PATH` on first use. A file that does not validate warns and leaves the built-in M2 rule.

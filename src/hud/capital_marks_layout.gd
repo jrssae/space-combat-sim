@@ -1,7 +1,8 @@
 class_name CapitalMarksLayout
 extends RefCounted
 ## Far capital ships' HUD markers (M8-T08), pure: a capital kilometres out is a few dark pixels, so the HUD shows a capital glyph
-## with its class and range where it is, or an edge arrow when it is off screen, until its hull is big enough to read. One
+## with its class and range where it is, or an edge arrow when it is off screen, until its hull is big enough to read. A
+## hostile one that keeps its transponder off is marked whatever its size until its class has been read (`_untold`). One
 ## marker per capital, the nearest few only, and nothing at all while the rules are off; none for the selected target or the waypoint, whose own marks already name them
 ## (M8-T33's one label per spot).
 
@@ -26,9 +27,10 @@ static func compute(input: HudInput, f: HudFrame) -> void:
 		var range_m: float = input.own_position.distance_to(at)
 		if range_m > rules.max_range_m:
 			continue
-		if radius_px(input, float(c["radius_m"]), input.camera_transform.origin.distance_to(at)) >= rules.hide_above_px:
+		var px: float = radius_px(input, float(c["radius_m"]), input.camera_transform.origin.distance_to(at))
+		if px >= rules.hide_above_px and not (relation == Factions.Relation.HOSTILE and _untold(c, range_m, rules)):
 			continue  # big enough to read: its hull speaks for itself, on screen or once the pilot turns to it
-		var color: Color = TargetCategories.color_for(relation, int(c.get("role", Targetable.Role.SHIP)))
+		var color: Color = TargetCategories.color_for(relation, int(c.get("role", Targetable.Role.SHIP)), c["faction"])
 		if bool(c.get("unknown", false)):
 			color = TargetCategories.COLORS[TargetCategories.Category.UNKNOWN]
 		var mark := {"label": String(c["label"]), "range_m": range_m, "color": color,
@@ -46,6 +48,11 @@ static func compute(input: HudInput, f: HudFrame) -> void:
 		marks.append(mark)
 	marks.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["range_m"]) < float(b["range_m"]))
 	f.capital_marks = marks.slice(0, rules.max_markers)
+
+
+# Whether the pilot does not know yet what the ship is, or has only just come near enough to be told.
+static func _untold(c: Dictionary, range_m: float, rules: CapitalMarkerRules) -> bool:
+	return bool(c.get("unknown", false)) or range_m > rules.class_until * float(c.get("told_m", 0.0)) and float(c.get("told_m", 0.0)) > 0.0
 
 
 ## How big a hull of `radius_m` is `distance_m` from the camera, px of a 1080 px window, wherever it is in the view.

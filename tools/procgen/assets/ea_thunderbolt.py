@@ -64,10 +64,10 @@ JSON_DIGITS = 5
 CHASE_ANCHOR = (0.0, 4.2, 18.0)  # behind and above the centroid; frames the 12 m span at 70 degrees
 POD_SIDES = (("ur", "right"), ("lr", "right"), ("ul", "left"), ("ll", "left"))
 CHUNK_ORDER = ("cabin",) + tuple(f"arm_{pod}" for pod, _ in POD_SIDES)
-ARM_PARTS = ("wing", "pod", "tail")
+ARM_PARTS = ("wing", "pod", "tail", "shaft")
 # The livery zone each kind of part is painted as (``core/livery.py``): the Starfury's, so a wing's livery fits both.
 PART_ZONES = {"fuselage": "fuselage", "canopy": "fuselage", "chin": "fuselage", "trunk": "fuselage", "lettering": "fuselage", "fittings": "fittings",
-              "sensor": "gun_mount", "gun": "gun_mount", "pod": "pod", "tail": "claw"}
+              "sensor": "gun_mount", "gun": "gun_mount", "pod": "pod", "tail": "claw", "shaft": "claw", "pylons": "fittings"}
 NAV_LIGHT_CLEARANCE_M = 0.12
 NAV_LAMP_HEIGHT_M = 2.5
 NAV_LAMP_RANGE_M = 6.0
@@ -92,7 +92,9 @@ def build_parts(style: Style, ctx: BuildContext, spacing: float) -> list[Placed]
     for part in hull.body_parts(style):
         part = part.renamed(part.name, group="cabin").with_seams(surface.get(part.name, layouts.EMPTY))
         out.append(Placed(part, sampled(part).symmetrized("x") if part.name != "lettering" else None))
+    # Neither sampled nor weighed, so the ship's middle, its mass and every hardpoint stay where they were without them.
     out.append(Placed(hull.sensor(style).renamed("sensor", group="cabin"), None))
+    out.append(Placed(hull.pylons(style).renamed("pylons", group="cabin"), None))
     out.append(Placed(Part("cockpit_interior", thunderbolt_cockpit.interior(hull.EYE, style), group="cabin"), None, hull=False))
     for level in ("u", "l"):
         right = []
@@ -101,6 +103,8 @@ def build_parts(style: Style, ctx: BuildContext, spacing: float) -> list[Placed]
             right.append(Placed(part, sampled(part)))
         out += right
         out += [Placed(p.part.mirrored("x").renamed(p.part.name[:-1] + "l"), p.samples.mirrored("x")) for p in right]
+        shaft = hull.shaft(level, style)
+        out += [Placed(shaft, None), Placed(shaft.mirrored("x").renamed(f"shaft_{level}l"), None)]
     return out
 
 

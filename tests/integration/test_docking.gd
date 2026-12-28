@@ -305,7 +305,7 @@ func test_a_station_that_loses_power_aborts_every_docking_at_once() -> void:
 	assert_true(_run("dock player").ok)
 	await _ticks(30)
 	assert_true(main.controls_locked())
-	station.damage_section(station.sections.index_of("command"), StationSections.SECTION_HEALTH)
+	station.damage_section(station.sections.index_of("command"), station.sections.max_health[station.sections.index_of("command")])
 	assert_false(station.has_power())
 	await _ticks(2)
 	assert_null(main.docking.player_visit(), "the docking is aborted")
@@ -336,7 +336,7 @@ func test_a_station_that_loses_power_aborts_every_docking_at_once() -> void:
 	if not inside:
 		return
 	assert_false(two.ship.visible)
-	station.damage_section(station.sections.index_of("reactor"), StationSections.SECTION_HEALTH * 0.91)
+	station.damage_section(station.sections.index_of("reactor"), station.sections.max_health[station.sections.index_of("reactor")] * 0.91)
 	assert_false(station.has_power(), "the reactor at 9 %: no power")
 	assert_false(station.is_destroyed())
 	await _ticks(2)
@@ -364,7 +364,7 @@ func test_a_civilian_on_its_way_in_turns_away_when_the_station_loses_power() -> 
 	var civilian: Combatant = main.traffic.last_ship()
 	assert_true(await _until(func() -> bool: return main.traffic.state_of(civilian) == &"lane", 60.0), "the civilian has the lane")
 	var along: float = _on_lane(civilian.ship).x
-	station.damage_section(station.sections.index_of("command"), StationSections.SECTION_HEALTH)
+	station.damage_section(station.sections.index_of("command"), station.sections.max_health[station.sections.index_of("command")])
 	await _ticks(2)
 	assert_eq(main.traffic.state_of(civilian), &"leave", "it gives up and leaves (Q78)")
 	assert_false(main.traffic.bay_busy(), "the bay is nobody's")

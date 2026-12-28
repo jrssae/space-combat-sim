@@ -43,14 +43,14 @@ kept only 0.78 to 0.90 of its outline.
 ## Paint
 
 - Neutral gray plates; yellow panels striped in brick red (76 m a pair, straight on one half of each panel and bent on the other) under a black band
-  that carries the name; red and white checks on the tanks, red and yellow ones in the bays, stripes in the hall; a gray dome.
+  that carries the name, in the light of a flood lamp 52 m out on an arm over it (`ea_explorer_marks.NAME_FLOOD`; `shared.md`, `marks[]`); red and white checks on the tanks, red and yellow ones in the bays, stripes in the hall; a gray dome.
 - **Shine** (`ea_explorer_finish.py`, roughness and metal only, never a color). The bare structure is sooty worn metal in 13 to 16 m patches, dull beside
   polished; panels, hall and bays are mottled paint with small chips; the checked rings are a glossier enamel. It is a marking of kind `refinish`,
   which sets its part's roughness and metal in the ORM map.
 - **Glint** (`GLINT` in the style, a surface key other ships leave out): `specular` is the material's specular, 0.5 where not named;
   `grazing_rough` is the roughness a face takes on edge-on, so no plate flares white against a low sun; for the same reason the hull
   has no clear coat (`COAT`). The far meshes take `specular` only.
-- **Lights.** The dome's bands and windows, the bays' lamps and windows, a warm lamp under each panel's band, white points on eight antenna tips.
+- **Lights.** The dome's bands and windows, the bays' lamps and windows, a warm lamp under each panel's band, the name's lamp on each flank, white points on eight antenna tips.
 - **Engines.** The nozzles are dark and unlit: the game draws eight orange plumes by the thrust. Coasting shows neither plume nor glow;
   `engine_idle_glow` stays 0 and can be set (Q252, [engine light](../engine-light.md)).
 
@@ -60,7 +60,7 @@ kept only 0.78 to 0.90 of its outline.
 |---|---|
 | Hull points | 60 000 |
 | Weapons | none, and no interceptors (Q236). Its defense is 24 Starfuries, twelve in each bay |
-| Handling (`handling.json`) | 3 m/s2 ahead on eight mains, 1.5 back, 1.4 sideways, 25 deg/s |
+| Handling (`handling.json`) | 3 m/s2 ahead on eight mains, 1.5 back, 1.4 sideways, 6 deg/s, reached in 5.5 s: a half turn in 37 s |
 | Mass | 7.6e9 kg; its inertia is a solid box's |
 | Jump | its own point, opening one ship length ahead |
 

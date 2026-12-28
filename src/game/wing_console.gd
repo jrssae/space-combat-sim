@@ -78,7 +78,7 @@ static func _value_words() -> PackedStringArray:
 static func _run(director: WingDirector, args: Dictionary) -> ConsoleResult:
 	var wing: Wing = director.player_wing()
 	if wing == null:
-		return ConsoleResult.failure("you fly alone: only a Starfury or a Thunderbolt leads a wing" if director.player_flies_alone
+		return ConsoleResult.failure("you fly alone: only a Starfury or a Thunderbolt in a wing leads one" if director.player_flies_alone
 				else "there is no wing in this scenario")
 	var what: Variant = args.get(&"what")
 	var value: Variant = args.get(&"value")

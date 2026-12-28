@@ -73,8 +73,8 @@ func _break_up(threads: int) -> Array:
 		assert_true(DebugConsole.registry.execute("spawn raider idle 900")[0].ok)
 		var alive: Array[Combatant] = main.ships.alive(ShipPool.DEFAULT_TYPE)
 		var c: Combatant = alive[alive.size() - 1]
-		var along: float = rng.randf_range(-900.0, 900.0)
-		var off := Vector3(rng.randf_range(-400.0, 400.0), rng.randf_range(-400.0, 400.0), along)
+		var along: float = rng.randf_range(-700.0, 700.0)  # close in: a section's blast hurts little farther than its fireball
+		var off := Vector3(rng.randf_range(-120.0, 120.0), rng.randf_range(-120.0, 120.0), along)
 		c.ship.global_transform = Transform3D(basis, centre + basis * off)
 		c.ship.linear_velocity = rest
 		c.ship.angular_velocity = Vector3.ZERO

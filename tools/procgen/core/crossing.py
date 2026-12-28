@@ -6,7 +6,10 @@ plane (x = 0) at the target's range; nothing on the model moves. The hull's own 
 the build sweeps every such shot against the drawn hull (:func:`fill`) and writes the ship's nearest safe crossing on the
 mounts as ``nearest_crossing_m``, the distance ahead of the body frame's origin along the bow.
 
-The hardpoint keys: ``crosses_ahead`` (true: the mount opts in) and ``nearest_crossing_m``.
+A hull whose guns stand high over and far under its middle has them cross at a point (``locked_ahead(h, at_point=True)``): each shot
+turns straight toward the bow's own line, up or down too, since level shots would pass over and under the target.
+
+The hardpoint keys: ``crosses_ahead`` (true: the mount opts in), ``crosses_at_point`` and ``nearest_crossing_m``.
 """
 
 from __future__ import annotations
@@ -23,7 +26,7 @@ import numpy as np
 
 from ..parts import capital as cp
 
-OPT_IN, NEAREST = "crosses_ahead", "nearest_crossing_m"
+OPT_IN, AT_POINT, NEAREST = "crosses_ahead", "crosses_at_point", "nearest_crossing_m"
 WEAPONS_DIR = Path(__file__).resolve().parents[3] / "assets" / "weapons"
 LOCKED_SWING_DEG = 5.0  # a mount that swings less than this is aimed by the ship's helm
 AHEAD_COS = math.cos(math.radians(5.0))  # and faces ahead when its axis is this near the bow
@@ -33,14 +36,15 @@ MUZZLE_CLEAR_M = 0.5  # the sweep starts this far ahead of the muzzle: the barre
 EXEMPT = {("ea_hyperion", "ea_plasma_heavy"): "its two roof cannons stand 9 m off the middle line and lay their own tilt; a crossing gun has none"}
 
 
-def locked_ahead(h: cp.Hardpoint) -> cp.Hardpoint:
-    """The mount locked straight ahead, its shots crossing at the target's range, whatever its weapon does on other mounts."""
+def locked_ahead(h: cp.Hardpoint, at_point: bool = False) -> cp.Hardpoint:
+    """The mount locked straight ahead, its shots crossing at the target's range (``at_point``: on the bow's own line), whatever its
+    weapon does on other mounts."""
     if h.kind not in (cp.TURRET, cp.BEAM):
         raise ValueError(f"{h.name!r}: only a gun or a beam crosses ahead, not a {h.kind}")
     if h.forward[2] > -1.0 + 1e-9:
         raise ValueError(f"{h.name!r}: a mount that crosses ahead faces straight ahead")
     still = {"arc_deg": 0.0} if h.kind == cp.BEAM else {"traverse_deg": 0.0, "elevation_deg": [0.0, 0.0]}
-    return dataclasses.replace(h, params={**h.params, **still, OPT_IN: True})
+    return dataclasses.replace(h, params={**h.params, **still, OPT_IN: True, **({AT_POINT: True} if at_point else {})})
 
 
 @functools.lru_cache(maxsize=None)
@@ -98,10 +102,26 @@ def spun(triangles: np.ndarray, pivot: Sequence[float], axis: Sequence[float]) -
     return np.stack([reach, triangles[..., 2].min(axis=1), triangles[..., 2].max(axis=1)], axis=1)
 
 
-def widest_turn(muzzle: np.ndarray, radius: float, spread: float, triangles: np.ndarray, rotors: Iterable[tuple[np.ndarray, Sequence[float]]] = ()) -> float:
+def clear_m(mount: Mapping[str, Any]) -> float:
+    """How far ahead of a mount's muzzle the sweep starts (m): a beam's lens may lie slanted in the hull, its own face up to half
+    its width ahead of its middle."""
+    return max(MUZZLE_CLEAR_M, 0.5 * float(mount.get("aperture_m", 0.0))) if mount["kind"] == cp.BEAM else MUZZLE_CLEAR_M
+
+
+def leveled(muzzle: np.ndarray, triangles: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The hull rolled about the bow's line until ``muzzle`` lies level with it, to starboard: a shot toward that line then turns side to
+    side only, as :func:`widest_turn` sweeps it."""
+    out = math.hypot(float(muzzle[0]), float(muzzle[1]))
+    c, s = float(muzzle[0]) / out, float(muzzle[1]) / out
+    roll = np.array([[c, s, 0.0], [-s, c, 0.0], [0.0, 0.0, 1.0]])
+    return np.array([out, 0.0, float(muzzle[2])]), triangles @ roll.T
+
+
+def widest_turn(muzzle: np.ndarray, radius: float, spread: float, triangles: np.ndarray, rotors: Iterable[tuple[np.ndarray, Sequence[float]]] = (),
+                clear: float = MUZZLE_CLEAR_M) -> float:
     """How far (rad) a shot from ``muzzle`` may turn from straight ahead toward the middle plane, every smaller turn clear of
-    ``triangles`` and of each rotor (:func:`spun`'s outline and its pivot) by the shot's radius and spread; negative when even
-    straight ahead touches."""
+    ``triangles`` and of each rotor (:func:`spun`'s outline and its pivot) by the shot's radius and spread, from ``clear`` m ahead of the
+    muzzle on; negative when even straight ahead touches."""
     inward = -1.0 if muzzle[0] > 0.0 else 1.0
     grow = math.tan(spread)
 
@@ -110,18 +130,18 @@ def widest_turn(muzzle: np.ndarray, radius: float, spread: float, triangles: np.
         return np.stack([inward * q[..., 0], q[..., 1], -q[..., 2]], axis=-1)  # inward, up, ahead
 
     t = local(triangles)
-    near = (t[..., 2].max(axis=1) > MUZZLE_CLEAR_M)
+    near = (t[..., 2].max(axis=1) > clear)
     t = t[near]
     band = radius + grow * np.maximum(t[..., 2], 0.0).max(axis=1)
     t = t[(t[..., 1].min(axis=1) <= band) & (t[..., 1].max(axis=1) >= -band)]
     points, ring = t.reshape(-1, 3), np.repeat(np.arange(len(t)), 3)
-    for side in (lambda p: p[:, 2] - MUZZLE_CLEAR_M, lambda p: radius + grow * p[:, 2] - p[:, 1], lambda p: radius + grow * p[:, 2] + p[:, 1]):
+    for side in (lambda p: p[:, 2] - clear, lambda p: radius + grow * p[:, 2] - p[:, 1], lambda p: radius + grow * p[:, 2] + p[:, 1]):
         points, ring = _clipped(points, ring, side(points))
     turns = [_first_touch(points[:, 0], points[:, 2], ring, radius, spread)]
     for outline, pivot in rotors:
         ahead = np.stack([muzzle[2] - outline[:, 2], muzzle[2] - outline[:, 1]], axis=1)  # each ring's near and far end
-        kept = ahead[:, 1] > MUZZLE_CLEAR_M
-        ahead, reach = np.maximum(ahead[kept], MUZZLE_CLEAR_M), outline[kept, 0]
+        kept = ahead[:, 1] > clear
+        ahead, reach = np.maximum(ahead[kept], clear), outline[kept, 0]
         low = np.maximum(abs(float(muzzle[1] - pivot[1])) - radius - grow * ahead[:, 1], 0.0)
         met = reach > low
         half, ahead = np.sqrt(np.maximum(reach[met] ** 2 - low[met] ** 2, 0.0)), ahead[met]
@@ -155,9 +175,13 @@ def _first_touch(u: np.ndarray, w: np.ndarray, ring: np.ndarray, radius: float, 
 def nearest_crossing(mount: Mapping[str, Any], triangles: np.ndarray, rotors: Sequence[tuple[np.ndarray, Sequence[float]]] = ()) -> float:
     """How near ahead of the body frame's origin (m) a mount's shots may cross the middle plane without touching the hull."""
     radius, spread = shot_width(str(mount["weapon"]))
-    out = 0.0
+    if mount.get(AT_POINT) and rotors:
+        raise ValueError(f"{mount['name']!r}: shots that cross at a point past a rotating piece have no sweep here yet")
+    out, hull = 0.0, triangles
     for m in muzzles(mount):
-        turn = widest_turn(m, radius, spread, triangles, rotors)
+        if mount.get(AT_POINT):
+            m, triangles = leveled(m, hull)
+        turn = widest_turn(m, radius, spread, triangles, rotors, clear_m(mount))
         if turn <= 0.0:
             raise ValueError(f"{mount['name']!r}: its shot touches its own hull straight ahead")
         out = max(out, -float(m[2]) + abs(float(m[0])) / math.tan(turn))
@@ -192,4 +216,4 @@ def not_crossing(hull_id: str, weapons: Iterable[Mapping[str, Any]]) -> list[str
     return out
 
 
-__all__ = ["EXEMPT", "NEAREST", "OPT_IN", "fill", "locked_ahead", "muzzles", "nearest_crossing", "not_crossing", "shot_width", "spun", "widest_turn"]
+__all__ = ["AT_POINT", "EXEMPT", "NEAREST", "OPT_IN", "clear_m", "fill", "leveled", "locked_ahead", "muzzles", "nearest_crossing", "not_crossing", "shot_width", "spun", "widest_turn"]

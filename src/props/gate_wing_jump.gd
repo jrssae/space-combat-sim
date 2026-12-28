@@ -142,7 +142,7 @@ func _send_wing(eta_s: float, player: RigidBody3D, on_player_through: Callable) 
 ## its speed against `rest` counted, at most `Jumpgate.AI_RUN_IN_MPS`).
 static func run_s(ship: Ship, mouth: Vector3, rest: Vector3) -> float:
 	var d: float = ship.global_position.distance_to(mouth)
-	var a_main: float = ShipCapability.from_spec(ship.spec, ship.get_layout()).a_main if ship.spec != null else 0.0
+	var a_main: float = ship.capability().a_main if ship.spec != null else 0.0
 	var speed: float = minf(Jumpgate.AI_RUN_IN_MPS, sqrt((ship.linear_velocity - rest).length_squared() + a_main * d))
 	return d / maxf(speed, 1.0)
 
@@ -272,7 +272,7 @@ func _committed(member: Combatant, frame: Transform3D) -> bool:
 	var closing: float = (member.ship.linear_velocity - services.world.rest_velocity()).dot(frame.basis.z.normalized())
 	if closing <= 0.0 or member.ship.spec == null:
 		return false
-	var brake: float = maxf(ShipCapability.from_spec(member.ship.spec, member.ship.get_layout()).a_retro, 1.0)
+	var brake: float = maxf(member.ship.capability().a_retro, 1.0)
 	return closing * closing / (2.0 * brake) >= -local.z - IN_THE_MOUTH_M
 
 
@@ -300,7 +300,7 @@ func bring_out() -> void:
 		var side: float = -1.0 if k % 2 == 0 else 1.0
 		var offset := Vector3(side * ARRIVAL_SPREAD_M * float(floori(k / 2.0) + 1), 0.0, 0.0)
 		_restore(member, gate.arrival_transform(offset), gate.arrival_velocity() + services.world.rest_velocity())
-		gate.bring_through(member.ship, true, GateJump.BURST_OUT_S)
+		gate.bring_through(member.ship, true, true)
 		carried += 1
 		k += 1
 	away.clear()

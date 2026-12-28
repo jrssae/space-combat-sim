@@ -25,6 +25,8 @@ extends Node3D
 const VISIBILITY_HALF_M: float = 220.0
 const HANDLE_SLOT_MASK: int = 0xFFFF
 const BURST_DISTANCE_M: float = 40.0
+const SAMPLE_BLAST_M: float = 8.0
+const STRIKE_COLOR: StringName = &"strike_color"
 
 const _IDLE: int = 0
 const _PENDING: int = 1
@@ -47,6 +49,8 @@ var _stop_emitting_s: PackedFloat32Array = PackedFloat32Array()
 var _busy_s: PackedFloat32Array = PackedFloat32Array()
 var _emitting: PackedByteArray = PackedByteArray()
 var _busy_count: int = 0
+var _every_way: Array[Material] = []  # by effect: a spray's material with no direction and with one (null: it has one only)
+var _fans: Array[Material] = []
 var _built: bool = false
 
 
@@ -100,6 +104,8 @@ func build() -> void:
 	_busy_s.resize(total)
 	for effect: int in FxSpecs.COUNT:
 		var spec: Dictionary = FxSpecs.spec(effect)
+		_every_way.append(load(String(spec["material"])) as Material)
+		_fans.append(load(String(spec["fan"])) as Material if spec.has("fan") else null)
 		for i: int in int(spec["emitters"]):
 			_effect_of[_first[effect] + i] = effect
 			_nodes.append(_make_emitter("%s%d" % [String(spec["name"]).to_pascal_case(), i], spec))
@@ -108,16 +114,20 @@ func build() -> void:
 
 ## Starts a burst of `effect` at global `position`, its cone pointing along `direction`, flying on at `velocity` (the
 ## source's, m/s). `duration_s` is how long a vent keeps emitting. Returns a handle for `stop`, or 0 when nothing was thrown
-## (density 0).
-func burst(effect: int, position: Vector3, direction: Vector3, velocity: Vector3, duration_s: float = 0.0) -> int:
+## (density 0). `size` scales the whole burst, its speeds, its reach and its particles (a spray's blast radius, m), and `share`
+## is how many of its particles it throws. A spray with no `direction` goes every way.
+func burst(effect: int, position: Vector3, direction: Vector3, velocity: Vector3, duration_s: float = 0.0, size: float = 1.0,
+		share: float = 1.0) -> int:
 	var amount: int = FxSpecs.amount_for(effect, density)
 	if amount <= 0:
 		return 0
 	var slot: int = _claim(effect)
 	var node: GPUParticles3D = _nodes[slot]
 	ShiftableRegistry.set_out(node, WorldFrame.PARKED_META, false)
-	node.global_transform = Transform3D(FxSpecs.basis_facing(direction), position)
-	node.amount_ratio = FxSpecs.ratio_for(effect, density)
+	node.global_transform = Transform3D(FxSpecs.basis_facing(direction) * size, position)
+	node.amount_ratio = FxSpecs.ratio_for(effect, density) * clampf(share, 0.0, 1.0)
+	if _fans[effect] != null:
+		node.process_material = _every_way[effect] if direction == Vector3.ZERO else _fans[effect]
 	_velocity[slot] = velocity
 	_age_s[slot] = 0.0
 	_stop_emitting_s[slot] = duration_s if FxSpecs.spec(effect)["continuous"] else 0.0
@@ -135,6 +145,13 @@ func tint(handle: int, color: Color) -> void:
 	if slot < 0 or not bool(FxSpecs.spec(_effect_of[slot]).get("tinted", false)):
 		return
 	(_nodes[slot].process_material as ParticleProcessMaterial).color = color
+
+
+## Gives the strike `handle` the color its bits start in, `color` (they cool to orange from there).
+func heat(handle: int, color: Color) -> void:
+	var slot: int = _slot_of(handle)
+	if slot >= 0:
+		_nodes[slot].set_instance_shader_parameter(STRIKE_COLOR, Vector4(color.r, color.g, color.b, 1.0))
 
 
 ## Ends a vent early: no new particles, and the emitter is free once the ones in flight die. A handle from a burst that has since
@@ -301,7 +318,7 @@ func _make_emitter(node_name: String, spec: Dictionary) -> GPUParticles3D:
 	p.amount = int(spec["amount"])
 	p.lifetime = float(spec["lifetime_s"])
 	p.one_shot = not bool(spec["continuous"])
-	p.explosiveness = 0.0 if bool(spec["continuous"]) else 1.0
+	p.explosiveness = 0.0 if bool(spec["continuous"]) else float(spec.get("explosiveness", 1.0))
 	p.fixed_fps = 0
 	p.emitting = false
 	p.visible = false
@@ -327,6 +344,7 @@ func _cmd_fxburst(args: Dictionary) -> ConsoleResult:
 		if FxSpecs.spec(i)["name"] == String(args[&"effect"]):
 			effect = i
 	var forward: Vector3 = -camera.global_basis.z
+	var size: float = SAMPLE_BLAST_M if effect >= FxSpecs.SPRAY_SMALL else 1.0  # the sprays are in blast radii or reaches
 	var handle: int = burst(effect, camera.global_position + forward * BURST_DISTANCE_M, -forward, Vector3.ZERO,
-			FxSpecs.DEBRIS_MIN_S)
+			FxSpecs.DEBRIS_MIN_S, size)
 	return ConsoleResult.line("%s burst%s" % [args[&"effect"], "" if handle != 0 else " (density 0: nothing thrown)"])

@@ -8,6 +8,7 @@ use godot::builtin::Basis;
 
 use super::*;
 use crate::capital_gun_kernels::{GunSpec, Missile, WARHEAD_MISSILE};
+use crate::relations::{self, HOSTILE};
 use crate::rows::{FLAG_DISGUISE_SHIFT, FLAG_HULL_ACTIVE, FLAG_RIGID, LOOK_NONE, ROLE_COMBAT, ROLE_SURFACE, Surface};
 use crate::surface::from_packed;
 use crate::v3::{add, scale};
@@ -34,21 +35,14 @@ fn hull() -> Surface {
 }
 
 // Faction 0 and 1 hostile; 0 and 2 friendly (and each to itself); 3 neutral to all.
-fn hostile_table() -> Vec<bool> {
-    let mut t = vec![false; N * N];
-    t[1] = true;
-    t[N] = true;
-    t
-}
-
-fn friendly_table() -> Vec<bool> {
-    let mut t = vec![false; N * N];
+fn relations() -> Relations {
+    let mut t = vec![relations::NEUTRAL; N * N];
     for a in 0..N {
-        t[a * N + a] = true;
+        t[a * N + a] = FRIENDLY;
     }
-    t[2] = true;
-    t[2 * N] = true;
-    t
+    (t[1], t[N]) = (HOSTILE, HOSTILE);
+    (t[2], t[2 * N]) = (FRIENDLY, FRIENDLY);
+    Relations::new(N, &t).expect("four factions")
 }
 
 fn world_rows(friend_at: Vector3) -> Rows {
@@ -173,8 +167,8 @@ impl Sim {
     fn tick(&mut self) {
         let shooter_rows: Vec<i32> =
             self.bolts.shooters.iter().map(|&s| self.row(s).map_or(-1, |r| r as i32)).collect();
-        let (hostile, friendly) = (hostile_table(), friendly_table());
-        self.guards.meet(&self.mounts, &mut self.bolts, &self.rows, &shooter_rows, &hostile, N, &self.missiles, &mut self.mets);
+        let relations = relations();
+        self.guards.meet(&self.mounts, &mut self.bolts, &self.rows, &shooter_rows, &relations, &self.missiles, &mut self.mets);
         let rows = &self.rows;
         let owner_rows: Vec<i32> = self.owners.iter().map(|o| rows.body_ids.iter().position(|&b| b == o.body).map_or(-1, |r| r as i32)).collect();
         let hull_rows: Vec<u32> = (0..rows.body_ids.len() as u32).collect();
@@ -182,13 +176,12 @@ impl Sim {
             rows,
             hull_rows: &hull_rows,
             owner_rows: &owner_rows,
-            hostile: &hostile,
-            factions: N,
+            relations: &relations,
             row_of: |id: i64| rows.body_ids.iter().position(|&b| b == id),
             rest: Vector3::ZERO,
             tier_targets: false,
         };
-        let view = GuardView { friendly: &friendly, shooter_rows: &shooter_rows };
+        let view = GuardView { relations: &relations, shooter_rows: &shooter_rows };
         let mut fired = Vec::new();
         self.guards.step(
             &mut self.mounts, &self.owners, &self.owner_of, &world, &view, &self.bolts, &self.missiles, self.now_s, DT,
@@ -321,6 +314,21 @@ fn toughness_takes_that_many_pulses() {
     assert!(torpedo.spent(t));
     assert_eq!(torpedo.guards.tally.met, 3, "three for a torpedo");
     assert_eq!(torpedo.guards.tally.down[usize::from(SHOT_TORPEDO)], 1);
+}
+
+#[test]
+fn a_very_tough_shot_is_kept_under_fire_until_it_is_down() {
+    // The battery does not wait for its first pulses to land before it sends the rest: more than four are on their way at once.
+    let mut sim = Sim::new(battery_spec(0.05, 4, 0.0));
+    let shot = sim.shoot(FIGHTER, ik::KIND_BOLT, v(0.0, 1450.0, 0.0), v(0.0, -400.0, 0.0), 12);
+    let mut most = 0;
+    for _ in 0..200 {
+        sim.run(1);
+        most = most.max(sim.pulses_at(shot) - sim.guards.tally.met as usize);
+    }
+    assert!(sim.spent(shot));
+    assert_eq!(sim.guards.tally.met, 12, "twelve pulses, no fewer");
+    assert!(most > 4, "{most} in flight at once");
 }
 
 #[test]

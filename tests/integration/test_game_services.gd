@@ -21,10 +21,10 @@ const PRIORITIES: Array[String] = [
 	"PerfProbe/PerfEnd||2000000|0", "PerfProbe/PerfMark0||-11|0", "PerfProbe/PerfMark1||-8|0", "PerfProbe/PerfMark2||99|0",
 	"PerfProbe/PerfMark3||101|0", "PerfProbe/PerfMark4||211|0", "SpaceEnvironment/PostEffects|PostEffects|0|1002",
 	"SpaceEnvironment/ScaledSpace|ScaledSpace|0|1000", "SpaceEnvironment/SkyFollower|SkyFollower|1000|1000",
-	"SpaceEnvironment|SpaceEnvironment|0|1001", "World/CapitalBeams|CapitalBeams|195|0",
+	"SpaceEnvironment|SpaceEnvironment|0|1001", "ThrustLog|ThrustLog|0|100", "World/CapitalBeams|CapitalBeams|195|0",
 	"World/CapitalBrains|CapitalBrains|-5|0", "World/CapitalFlight|CapitalFlight|-1|0",
 	"World/CapitalWrecks|CapitalWrecks|205|0", "World/FlightBatch|FlightBatch|-1|0", "World/FrameSample||-100|0",
-	"World/FrameStep||2000001|0", "World/JumpCollapser|JumpCollapser|-20|0", "World/PlanetImpact|PlanetImpact|205|0",
+	"World/FrameStep||2000001|0", "World/JumpCollapser|JumpCollapser|-20|0", "World/MassDrivers|MassDrivers|212|0", "World/PlanetImpact|PlanetImpact|205|0",
 	"World/PlayerShip/Targeting|TargetingController|100|0", "World/RebaseSettler||1000000|0",
 	"World/Ships/@/AiPilotDriver|AiPilotDriver|-10|0", "World/Ships/@/AiPilotDriver|AiPilotDriver|-10|0",
 	"World/Ships/PlayerShip/AiPilotDriver|AiPilotDriver|-10|0", "World/Ships/PlayerShip/Targeting|TargetingController|100|0",
@@ -32,19 +32,19 @@ const PRIORITIES: Array[String] = [
 	"World/SimCore/BrainBatch|BrainBatch|-9|0", "World/SimCore|SimCore|-11|0", "World/SimCore/SimCoreOut||2000000|0",
 	"World/SimCore/SimCoreStep||1|0", "World/SimCore/SimCoreTargeting||100|0",
 	"World/Station/FarProp|FarProp|0|1000", "World/Station|Station|-50|0", "World/Targets/Jumpgate/FarProp|FarProp|0|1000",
-	"World/TierDirector|TierDirector|-12|0", "World/VortexKeepOuts|VortexKeepOuts|-100|0",
+	"World/TierDirector|TierDirector|-12|0", "World/VortexKeepOuts|VortexKeepOuts|-100|0", "World/VortexWalls|VortexWalls|-10|0",
 	"World/Targets/Jumpgate/TrafficControl|TrafficControl|-110|0", "World/TrafficCenter|TrafficCenter|-105|0",
 	"StationTraffic/TrafficControl|TrafficControl|-110|0",
 ]
 ## Main's children in tree order (equal priorities tick in it), as the set-up phases add them.
-const MAIN_CHILDREN: String = "SpaceEnvironment,World,Combat,RenderStatus,Hud,DebugOverlay,PipelineWatch,StarSystemHost," \
-		+ "JumpgateHost,Interactions,CargoBay,FarPropHost,LaunchDirector,StationTraffic,AutopilotAbort,AutopilotNotice,DockingDirector,ShipDocks," \
-		+ "StationCommands,CapitalOrders,OwnShipOrders,TourDirector,FlightReference,Letterbox,ShipSwapHost,PauseMenu,PerfProbe,BenchRunner," \
+const MAIN_CHILDREN: String = "SpaceEnvironment,World,Combat,RenderStatus,Hud,DebugOverlay,PipelineWatch,ThrustLog,StarSystemHost," \
+		+ "JumpgateHost,Interactions,CargoBay,FarPropHost,LaunchDirector,LaunchRackWing,StationTraffic,AutopilotAbort,AutopilotNotice,DockingDirector,ShipDocks," \
+		+ "StationCommands,StoppedShips,CapitalOrders,PlayerStanding,OwnShipOrders,TenderWelder,TourDirector,FlightReference,Letterbox,ShipSwapHost,PauseMenu,PerfProbe,BenchRunner," \
 		+ "LookScene,StationScene,EncounterDirector,CommsMenu,TargetMenu,NavGoto,ShaderWarmup"
 ## The World's named children in tree order.
 const WORLD_CHILDREN: String = "CameraRig,Targets,Projectiles,Ships,Effects,Fx,Debris,Audio,SimCore,PlayerShip,FlightBatch," \
 		+ "MuzzleFlashPool,CapitalWrecks,CapitalGuns,VortexTransits,Station,DrumBody,TierDirector,CapitalFlight," \
-		+ "CapitalBeams,CapitalBrains,JumpCollapser,FleetSpawner,VortexKeepOuts,TrafficCenter,RebaseSettler,FrameSample,FrameStep,PlanetImpact"
+		+ "CapitalBeams,CapitalBrains,JumpCollapser,MassDrivers,FleetSpawner,VortexKeepOuts,VortexWalls,TrafficCenter,RebaseSettler,FrameSample,FrameStep,PlanetImpact"
 
 var main: Main = null
 var holder: Node = null

@@ -147,3 +147,12 @@ func test_an_actions_panel_gives_the_exact_bindings_and_the_names() -> void:
 	for line: Dictionary in panel["lines"]:
 		texts.append(String(line["text"]))
 	assert_has(texts, "fire: pad:button:0 key:Space (deadzone 0.50)")
+
+
+func test_the_camera_names_the_wheel_on_the_keyboard_and_mouse_page() -> void:
+	var profile := ControlProfile.new()
+	assert_eq(ControlsModel.row_text(profile, InputAdapter.TOGGLE_CAMERA, ControlsModel.KEYS), "Camera: Mouse wheel", "it needs no binding")
+	assert_eq(ControlsModel.row_text(profile, InputAdapter.TOGGLE_CAMERA, ControlsModel.PAD), "Camera: (unbound)")
+	var lines: Array = ControlsModel.action_panel(profile, InputAdapter.TOGGLE_CAMERA)["lines"]
+	assert_eq(str((lines[-1] as Dictionary)["text"]), ControlsModel.WHEEL_HELP)
+	assert_string_contains(ControlsModel.WHEEL_HELP, "cockpit, chase nearer, normal, farther")

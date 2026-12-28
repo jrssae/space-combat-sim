@@ -36,6 +36,8 @@ func register() -> void:
 		&"followed": {"get": func() -> int: return brains.craft_followed, "type": TYPE_INT,
 				"doc": "Craft that went out of a fight after their carrier, by its point or gate"},
 		&"leaving": {"get": _leaving_text, "doc": "The focused carrier leaving: its fighters docking or forming up, how many are close enough, how long it has to live"},
+		&"growing_s": {"get": func() -> float: return _focused().growth.next_in_s() if _focused() != null else -1.0, "unit": "s",
+				"doc": "Seconds until the focused carrier has grown its next lost fighter (a battlecrab); -1: none on its way"},
 		&"refused": {"get": func() -> int: return _sum(func(h: CapitalHangar) -> int: return h.refused), "type": TYPE_INT,
 				"doc": "Launches refused (no power, a lost bay, no pooled ship)"},
 		&"tick_us": {"get": func() -> float: return _mean_tick_us(), "unit": "us",
@@ -45,6 +47,8 @@ func register() -> void:
 				"doc": "The focused carrier's wings: fighters left, out and launching, and the order each flies under"},
 		&"farthest_m": {"get": func() -> float: return _focused().wings.farthest_m() if _focused() != null else 0.0, "unit": "m",
 				"doc": "The focused carrier's farthest fighter out, from its hull"},
+		&"racks": {"get": func() -> String: return _focused_racks().describe() if _focused_racks() != null else "",
+				"doc": "The focused carrier's warships on racks: how many hang, are out, drop, come home, went, came back and were lost"},
 		&"formed_up": {"get": _formed_text, "doc": "The focused carrier's fighters in their places beside it, of those out"},
 	}), brains)
 	DebugConsole.registry.register_command(ConsoleCommand.new(COMMAND,
@@ -61,6 +65,9 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 		var lines := PackedStringArray()
 		for h: CapitalHangar in _hangars():
 			lines.append(_describe(h)[0])
+		for ship: CapitalShip in brains.ships():
+			if is_instance_valid(ship) and WarshipRacks.of(ship) != null:
+				lines.append("%s: %s" % [ship.targetable.display_name, WarshipRacks.of(ship).describe()])
 		return ConsoleResult.success(lines)
 	if action == &"fold":
 		var craft := BeamConsole.target_named(brains.get_parent(), what) as Ship
@@ -69,6 +76,10 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 			return ConsoleResult.failure("hangar fold <ship name>: no such shuttle, or its wings do not fold")
 		fold.set_folded(fold.is_spread())
 		return ConsoleResult.line("%s: wings %s" % [BeamConsole.name_of(craft), "folding" if fold.is_spread() else "spreading"])
+	var racks: WarshipRacks = _focused_racks()
+	if racks != null:
+		var named: String = str(args[&"target"]) if args[&"target"] != null else ""
+		return RackConsole.run(racks, action, what, how.to_lower(), Targetable.of(BeamConsole.target_named(brains.get_parent(), named)) if not named.is_empty() else null)
 	var h: CapitalHangar = _focused()
 	if h == null:
 		return ConsoleResult.failure("hangar: no carrier (capital spawn ea_nova)")
@@ -133,6 +144,12 @@ func _hangars() -> Array[CapitalHangar]:
 		if is_instance_valid(ship) and ship.hangar != null:
 			out.append(ship.hangar)
 	return out
+
+
+# The racks of the ship the `capital` command looks at, null when that one has none.
+func _focused_racks() -> WarshipRacks:
+	var flight: CapitalFlight = CapitalFlight.of(brains.get_parent())
+	return WarshipRacks.of(flight.focused()) if flight != null else null
 
 
 func _focused() -> CapitalHangar:
@@ -208,11 +225,13 @@ func _describe(h: CapitalHangar) -> PackedStringArray:
 			h.ship.targetable.display_name, _aboard(h), h.stock, h.out_count(), h.queued_count(), h.wings_out, h.wing_fighters,
 			h.wing_losses, h.threat_fighters, h.threat_warships, ", launching" if h.is_launching() else "",
 			", recalling" if h.recalling else "", ", jumping (%.0f s)" % h.waited_s if h.jumping else ""])
+	if h.beam_lane != null:
+		lines.append("the lane before its bay is %s its own beams" % ("shut to" if h.beam_lane.is_shut() else "open to"))
 	for bay: String in h.bay_names():
 		var door: BayDoorNode = h.door_of(bay)
 		var lift: BayElevator = h.lift_of(bay)
-		lines.append("  %s: %s%s" % [bay, "door %.0f %% open" % (door.amount * 100.0) if door != null else "no door",
-				", lift %s" % lift.state_name() if lift != null else ""])
+		lines.append("  %s: %s%s%s%s" % [bay, "lost, " if h.ship.damage.bay_lost(bay) else "", "door %.0f %% open" % (door.amount * 100.0) if door != null else "no door",
+				", lift %s" % lift.state_name() if lift != null else "", ", launches wait: its lane is blocked" if h.lookout.blocked.has(bay) else ""])
 	for line: String in _wing_lines(h):
 		lines.append("  " + line)
 	return lines

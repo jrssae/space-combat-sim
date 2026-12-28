@@ -127,6 +127,21 @@ func test_the_grid_stands_down_until_a_raider_comes_within_40_km_and_stows_at_th
 	assert_true(_stowed(grid))
 
 
+func test_an_enemys_ship_without_a_gun_neither_raises_nor_holds_the_alert() -> void:
+	if not await _start():
+		return
+	var alert: StationAlert = station.grid.alert
+	scene.ship(&"ea_shuttle", Factions.RAIDERS, "SHUTTLE", Vector3(0.0, 2000.0, -20000.0), {}, 1, true)
+	await _seconds(3.0)
+	assert_eq([alert.alerted, alert.hostiles, alert.hostiles_within(30000.0)], [false, 0, 0], "an unarmed ship is no threat")
+	var raider: Combatant = scene.ship(RAIDER, Factions.RAIDERS, "RAIDER", Vector3(0.0, 2000.0, -30000.0))
+	assert_true(await _until(func() -> bool: return alert.alerted, 2.5), "one with a gun is")
+	assert_eq(alert.hostiles, 1)
+	raider.ship.global_position = Vector3(0.0, 2000.0, -60000.0)
+	assert_true(await _until(func() -> bool: return not alert.alerted, CargoRaidWatch.RESUME_S + 5.0),
+			"the all clear does not wait for the shuttle")
+
+
 func test_a_grid_switched_off_stays_down_through_an_alert() -> void:
 	if not await _start():
 		return

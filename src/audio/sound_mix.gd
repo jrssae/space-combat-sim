@@ -26,6 +26,9 @@ const LEVEL_DB: Dictionary[StringName, float] = {
 	&"interceptor_fire": 1.0,  # -19: the interceptor batteries (the grid varies it)
 	&"hit_hull": 1.0,  # -19
 	&"rcs_burst": -1.0,  # -21: a ship's jets, under the pods
+	&"weld_arc": -2.0,  # -22: the player's own welder, for minutes on end
+	&"claw_grip": 1.0,  # -19: the player's own tender takes hold of a hull, and lets go
+	&"claw_release": 1.0,  # -19
 	&"warning_beep": 6.0,  # -14: hull low, must cut through a fight
 	&"target_blip": 1.0,  # -19
 	&"ui_move": 0.0,  # -20: a patter while the focus moves
@@ -43,8 +46,13 @@ const UNIT_SIZE_M: Dictionary[StringName, float] = {
 	&"capital_blast": 180.0,
 	&"pod": 25.0,
 	&"rcs": 15.0,
+	&"weld": 8.0,
 	&"jump_in": 120.0,
+	&"capital_weapon": 120.0,  # a capital's beam, missile, torpedo or mine; the player's own ship's from its chase camera
+	&"capital_drive": 120.0,  # a capital's engines at the least: a bigger hull is heard from farther
 }
+## A capital's drive plays at its level this share of the hull's radius away.
+const DRIVE_PER_RADIUS: float = 0.35
 
 ## The pooled sounds that carry farther than a shot, each with its kind in `UNIT_SIZE_M`.
 const VOICE_KIND: Dictionary[StringName, StringName] = {&"explosion_capital": &"capital_blast"}
@@ -56,6 +64,15 @@ const LIMITER_CEILING_DB: float = -0.5
 ## A sound's level against the reference; 0 for a sound the table does not list.
 static func level_db(sound: StringName) -> float:
 	return LEVEL_DB.get(sound, 0.0)
+
+
+## The unit size of `kind` (`UNIT_SIZE_M`) on `ship`: a drive's grows with its hull, and the player's `own` ship is heard at its level from
+## the chase camera, which stands a long way off a big hull.
+static func capital_unit_size_m(kind: StringName, ship: CapitalShip, own: bool) -> float:
+	var size: float = UNIT_SIZE_M[kind]
+	if own and ship.pilot != null:
+		return maxf(size, ship.pilot.get_chase_offset().length())
+	return maxf(size, DRIVE_PER_RADIUS * ship.damageable.bounding_radius) if kind == &"capital_drive" else size
 
 
 ## The unit size a pooled voice plays `sound` at: a shot's, but for the sounds of `VOICE_KIND`.

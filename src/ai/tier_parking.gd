@@ -67,7 +67,7 @@ func demote_ship(sim: SimCore, c: Combatant, world: WorldFrame, ships: ShipPool)
 		return false
 	if ship.tier_exempt or _waits_for_host(c):
 		return false
-	var type_ix: int = type_of(sim.core, ship.spec, ship.get_layout())
+	var type_ix: int = type_of(sim.core, ship.flown_spec(), ship.get_layout())
 	if type_ix < 0:
 		return false
 	var body_id: int = ship.get_instance_id()
@@ -108,6 +108,12 @@ func relight(core: Object, body: Node3D, hulls: FarHulls) -> void:
 		_draw_ship(core, body as Ship, hulls)
 	elif _tiered_capitals.has(body.get_instance_id()):
 		hulls.take_capital(core, body as CapitalBody, (body as CapitalBody).is_hulk())
+
+
+## Has `ship`'s row, if it has one, fly with the mass the ship has now.
+func load_changed(core: Object, ship: Ship) -> void:
+	if _tiered_ships.has(ship.get_instance_id()):
+		core.tier_set_type(ship.get_instance_id(), type_of(core, ship.flown_spec(), ship.get_layout()))
 
 
 ## Parks capital `cap` as a tier row. False when it cannot go now (hidden, exempt, the core refused).
@@ -283,4 +289,4 @@ func _make_hulk(c: Combatant) -> void:
 # A native AI pilot the host does not step yet would never think in the tier: it stays in Jolt until it is hosted.
 func _waits_for_host(c: Combatant) -> bool:
 	var pilot := c.driver.brain as AiPilot if c.driver != null else null
-	return pilot != null and pilot.native_capable() and not c.driver.is_hosted()
+	return pilot != null and not c.driver.is_hosted()

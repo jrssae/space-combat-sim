@@ -535,7 +535,15 @@ func _flying(run: CarrierRun) -> Array[Ship]:
 # Whether a ship or capital hostile to `faction` is within `reach_m` of `cap`: one that can give chase, a station is no fight.
 func _foes_about(cap: CapitalBody, faction: StringName, reach_m: float) -> bool:
 	return ContactScan.shared(tree).contacts_for(cap.get_instance_id(), cap.global_position, faction, reach_m).any(
-			func(c: Contact) -> bool: return c.relation == Factions.Relation.HOSTILE and (c.is_ship or c.kind == BodyKind.CAPITAL))
+			func(c: Contact) -> bool: return _is_foe(c, faction) and (c.is_ship or c.kind == BodyKind.CAPITAL))
+
+
+# Whether a ship of `faction` minds `contact`: a hostile one, but for one without a gun that it leaves alone.
+static func _is_foe(contact: Contact, faction: StringName) -> bool:
+	if contact.relation != Factions.Relation.HOSTILE:
+		return false
+	var marker := instance_from_id(contact.id) as Targetable
+	return marker == null or not SimCore.spares(faction, marker.get_parent().get_instance_id())
 
 
 # Where the nearest ship or capital hostile to `faction` within `reach_m` of `cap` is (World), or null. It asks the pilots'
@@ -545,7 +553,7 @@ func _nearest_enemy(cap: CapitalBody, faction: StringName, reach_m: float) -> Va
 	var best_d: float = reach_m * reach_m
 	var scan: ContactScan = ContactScan.shared(tree)
 	for contact: Contact in scan.contacts_for(cap.get_instance_id(), cap.global_position, faction, reach_m):
-		if contact.relation != Factions.Relation.HOSTILE or (contact.kind != BodyKind.SHIP and contact.kind != BodyKind.CAPITAL):
+		if not _is_foe(contact, faction) or (contact.kind != BodyKind.SHIP and contact.kind != BodyKind.CAPITAL):
 			continue
 		var d: float = contact.position.distance_squared_to(cap.global_position)
 		if d < best_d:

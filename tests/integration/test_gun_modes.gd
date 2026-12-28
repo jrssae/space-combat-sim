@@ -64,10 +64,13 @@ func test_only_a_craft_with_several_guns_has_linked_and_alternating_fire() -> vo
 	assert_eq(seen.size(), ONE_GUN.size(), "the craft with one gun: %s" % [seen])
 
 
-func test_the_weapon_key_leaves_a_single_beam_burning() -> void:
+func test_the_weapon_key_takes_no_press_from_a_craft_with_one_beam() -> void:
 	await _fly(&"vorlon_fighter")
-	main.cannon._switch_beams(true)
+	var cmd := CombatCommand.new()
+	cmd.fire_tapped = true
+	main.cannon.set_combat_command(cmd)
+	assert_true(main.cannon.is_beam_lit())
 	var cycle := CombatCommand.new()
 	cycle.weapon_next = true
 	main.cannon.set_combat_command(cycle)
-	assert_true(main.cannon.beams_on(), "no other mode to go to")
+	assert_true(main.cannon.is_beam_lit(), "no other mode to go to")

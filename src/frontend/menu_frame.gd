@@ -8,7 +8,8 @@ extends Control
 ## nothing from a running mission: `bindings_source` for the diagram, `objectives_source` and `request_source` for the right
 ## panel. A page can put its own content on the right (`MenuScreen.info`), as the mission list does with a briefing.
 ## Held directions repeat (`MenuRepeat`), and a wheel notch over the options steps the rows as the D-pad does; the walk wraps
-## at both ends (`MenuScreen.link_rows`, Q177).
+## at both ends (`MenuScreen.link_rows`, Q177). A text too long for the right panel scrolls by the pad's right stick, the wheel over
+## the panel, and Page Up and Page Down, or with Shift where the page has a use of its own for them (`MenuScreen.text_keys`).
 
 const SettingsScript := preload("res://src/autoload/settings.gd")
 const SOUND_BACK: StringName = &"ui_back"
@@ -17,17 +18,23 @@ const SLIM_WIDTH: float = 680.0
 ## A compact page (M7-T31) sizes every box to what it shows. The options box is never narrower than this, so a page's text wraps
 ## at a readable width, and the right panel is this wide.
 const COMPACT_WIDTH: float = 520.0
+const COMPACT_MAX_SHARE: float = 0.6  # of a narrow window: the right panel needs the rest
 const COMPACT_RIGHT_WIDTH: float = 440.0
 ## What a compact page's options list leaves the rest of the window: the margins, the title and the box's padding.
 const COMPACT_CHROME: float = 300.0
-## The smallest the compact pad diagram shrinks to, the right panel's narrowest, and the sizes of what sits between the boxes:
+## The smallest the compact pad diagram shrinks to (where the window leaves it less, its legend could not be read and it does not
+## show), the right panel's narrowest, and the sizes of what sits between the boxes:
 ## the gap between the columns, between the options and pad boxes, and a panel's padding (the theme's content margins).
-const COMPACT_PAD_MIN_WIDTH: float = 240.0
-const COMPACT_RIGHT_MIN_WIDTH: float = 160.0
+const COMPACT_PAD_MIN_WIDTH: float = 460.0
+const COMPACT_RIGHT_MIN_WIDTH: float = 180.0
 const COLUMN_GAP: float = 24.0
 const BOX_GAP: float = 16.0
 const PANEL_PAD_X: float = 36.0
 const PANEL_PAD_Y: float = 28.0
+
+## The right stick held full scrolls the right panel's text this fast, px/s, and a wheel notch by this many lines.
+const TEXT_SCROLL_SPEED: float = 900.0
+const TEXT_NOTCH_LINES: float = 3.0
 
 ## The root page asked to go back: the pause menu resumes, the front end ignores it.
 signal closed
@@ -48,6 +55,7 @@ var _presses: PadPresses = PadPresses.new()
 ## Held up/down/left/right keep moving the highlight (M10-T98).
 var _repeat: MenuRepeat = MenuRepeat.new()
 var _injecting: bool = false
+var _text_stick: Dictionary[int, float] = {}  # pad -> how far its right stick is pushed down (up: negative), past the deadzone
 
 @onready var _title: Label = %Title
 @onready var _host: VBoxContainer = %Host
@@ -70,7 +78,10 @@ func _ready() -> void:
 	var joypads: Node = get_node_or_null(^"/root/Joypads")
 	if joypads != null:
 		joypads.connect(&"changed", _forget_presses)  # a pad that goes away never sends its releases
+	MenuText.follow()
+	_detail.theme_type_variation = &"Detail"
 	resized.connect(_apply_layout)
+	_options_panel.minimum_size_changed.connect(_apply_compact_again, CONNECT_DEFERRED)
 	visibility_changed.connect(_repeat.clear)
 	process_mode = Node.PROCESS_MODE_ALWAYS  # menus keep working while the pause menu holds the tree
 	refresh()
@@ -85,6 +96,9 @@ func _input(event: InputEvent) -> void:
 		_pad.set_pressed(_presses.widgets())
 	if _injecting:
 		return
+	if _scroll_text(event):
+		get_viewport().set_input_as_handled()
+		return
 	var notch: StringName = _wheel_step(event)
 	if not notch.is_empty():
 		get_viewport().set_input_as_handled()  # the list scrolls with the focus, not on its own
@@ -93,14 +107,54 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+# The keys come here after the page, which may have a use for them.
+func _unhandled_input(event: InputEvent) -> void:
+	if _pages.is_empty() or not is_visible_in_tree() or not _objectives.can_scroll() or not _focus_in_frame():
+		return
+	for by: int in [-1, 1]:
+		if event is InputEventKey and event.is_action_pressed(&"ui_page_up" if by < 0 else &"ui_page_down", true):
+			_objectives.scroll_page(by)
+			get_viewport().set_input_as_handled()
+
+
+# The right panel's text by the right stick, which is followed here and moves it in `_process`, and by the wheel over the
+# panel. True for a wheel notch it took.
+func _scroll_text(event: InputEvent) -> bool:
+	var motion := event as InputEventJoypadMotion
+	if motion != null and motion.axis == JOY_AXIS_RIGHT_Y:
+		var deadzone: float = float(Settings.get_value(&"stick_deadzone"))
+		var pushed: float = clampf((absf(motion.axis_value) - deadzone) / (1.0 - deadzone), 0.0, 1.0)
+		_text_stick[motion.device] = signf(motion.axis_value) * pushed
+	var button := event as InputEventMouseButton
+	if button == null or not button.pressed or not button.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		return false
+	if not _objectives.can_scroll() or not _right_panel.is_visible_in_tree() or not _focus_in_frame() or _popup_open() \
+			or not current_page().takes_wheel():
+		return false
+	var local := _right_panel.make_input_local(button) as InputEventMouseButton
+	if not Rect2(Vector2.ZERO, _right_panel.size).has_point(local.position):
+		return false
+	_objectives.scroll_lines(-TEXT_NOTCH_LINES if button.button_index == MOUSE_BUTTON_WHEEL_UP else TEXT_NOTCH_LINES)
+	return true
+
+
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_THEME_CHANGED and is_node_ready():
+		_apply_layout.call_deferred()  # the type size changed: what fits did too
+		_pad.queue_redraw()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		_repeat.clear()  # a release that happens in another window never arrives
+		_text_stick.clear()
 
 
 func _process(delta: float) -> void:
 	if _pages.is_empty() or not is_visible_in_tree():
 		return
+	if not current_page().takes_wheel():
+		_text_stick.clear()  # a page waiting for a press swallows the stick's release
+	if _focus_in_frame():
+		for pad: int in _text_stick:
+			_objectives.scroll_by(_text_stick[pad] * TEXT_SCROLL_SPEED * delta)
 	var direction: StringName = _repeat.active()
 	for i: int in _repeat.advance(delta):
 		if not _focus_in_frame():
@@ -195,6 +249,7 @@ func go_back() -> bool:
 	_drop(_pages.pop_back())
 	var below: MenuScreen = _pages.back()
 	below.visible = true
+	_objectives.scroll_to_top()
 	_title.text = below.title
 	_lit_actions.clear()
 	_apply_layout()
@@ -258,6 +313,7 @@ func refresh_legend() -> void:
 
 func refresh_panel() -> void:
 	if _objectives != null:
+		_objectives.scroll_keys = current_page().text_keys() if current_page() != null else ObjectivesPanel.PAGE_KEYS
 		_objectives.show_content(right_content())
 	if _detail != null:
 		_detail.text = detail_text()
@@ -308,6 +364,7 @@ func _show_page(page: MenuScreen) -> void:
 		next.cancel_ignores_keys = page.cancel_ignores_keys  # the pause menu's Esc is one edge, whatever the depth
 		push_screen(next))
 	_lit_actions.clear()
+	_objectives.scroll_to_top()
 	_host.add_child(page)
 	_title.text = page.title
 	_apply_layout()
@@ -325,12 +382,17 @@ func _apply_layout() -> void:
 	var pad_on: bool = page == null or page.show_pad
 	var right_on: bool = page == null or page.show_right
 	_pad_panel.visible = pad_on
-	_detail.add_theme_font_size_override(&"font_size", 16)
 	if page != null and page.compact:
 		_apply_compact_layout(pad_on, right_on)
 	else:
 		_apply_filled_layout(right_on)
 	_sync_visibility()
+
+
+# A compact page's boxes share the window by the options box's height, which is known once its title and rows have their widths.
+func _apply_compact_again() -> void:
+	if current_page() != null and current_page().compact:
+		_apply_layout()
 
 
 func _apply_filled_layout(right_on: bool) -> void:
@@ -356,7 +418,8 @@ func _apply_compact_layout(pad_on: bool, right_on: bool) -> void:
 	_left.custom_minimum_size.x = 0.0
 	_options_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_options_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_options_panel.custom_minimum_size.x = COMPACT_WIDTH
+	var options_width: float = COMPACT_WIDTH if size.x <= 0.0 else minf(COMPACT_WIDTH, size.x * COMPACT_MAX_SHARE)
+	_options_panel.custom_minimum_size.x = options_width
 	# The options list is as tall as its buttons unless the window cannot hold them, then it scrolls as before.
 	var list_h: float = _host.get_combined_minimum_size().y
 	var room: float = maxf(size.y - COMPACT_CHROME, 0.0)
@@ -372,12 +435,14 @@ func _apply_compact_layout(pad_on: bool, right_on: bool) -> void:
 		var edges_x: float = _margin.get_theme_constant(&"margin_left") + _margin.get_theme_constant(&"margin_right")
 		var room_x: float = size.x - edges_x - PANEL_PAD_X - (COMPACT_RIGHT_MIN_WIDTH + COLUMN_GAP if right_on else 0.0)
 		var room_y: float = size.y - edges_y - _options_panel.get_combined_minimum_size().y - BOX_GAP - PANEL_PAD_Y
-		pad_width = clampf(minf(room_x, room_y * PadDiagram.DESIGN.x / PadDiagram.DESIGN.y), COMPACT_PAD_MIN_WIDTH, PadDiagram.DESIGN.x)
+		pad_width = minf(minf(room_x, room_y * PadDiagram.DESIGN.x / PadDiagram.DESIGN.y), PadDiagram.DESIGN.x)
 		if size.x <= 0.0 or size.y <= 0.0:
 			pad_width = PadDiagram.DESIGN.x
-	_pad.set_min_width(pad_width)
+		pad_on = pad_width >= COMPACT_PAD_MIN_WIDTH
+		_pad_panel.visible = pad_on
+	_pad.set_min_width(pad_width if pad_on else 0.0)
 	# The right panel sits beside the left column and gives way, down to a narrow strip, in a narrow window.
-	var left_width: float = maxf(COMPACT_WIDTH, pad_width + PANEL_PAD_X if pad_on else 0.0)
+	var left_width: float = maxf(options_width, pad_width + PANEL_PAD_X if pad_on else 0.0)
 	var edges_w: float = _margin.get_theme_constant(&"margin_left") + _margin.get_theme_constant(&"margin_right")
 	var right_width: float = COMPACT_RIGHT_WIDTH if size.x <= 0.0 else clampf(size.x - edges_w - COLUMN_GAP - left_width,
 			COMPACT_RIGHT_MIN_WIDTH, COMPACT_RIGHT_WIDTH)
@@ -414,6 +479,7 @@ func _drop(page: MenuScreen) -> void:
 func _forget_presses() -> void:
 	_presses.clear()
 	_repeat.clear()
+	_text_stick.clear()
 	if _pad != null:
 		_pad.set_pressed([])
 

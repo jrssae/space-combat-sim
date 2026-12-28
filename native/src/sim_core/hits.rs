@@ -24,14 +24,6 @@ impl ScsSimCore {
         self.columns_of(&self.hull_rows)
     }
 
-    /// `hull_columns` for the hit sweep's hulls: the hull rows, then the low-attention tier rows, then the tier's rotating
-    /// sections, so the hit resolver's indices match `ScsHitSweep.pairs_core`'s.
-    #[func]
-    fn sweep_columns(&self) -> VarArray {
-        let swept: Vec<u32> = (0..self.swept_count()).filter_map(|k| self.swept(k)).collect();
-        self.columns_of(&swept)
-    }
-
     // The columns of `list`'s hulls (`Rows::hull_at`'s indices), in its order (see `hull_columns`).
     fn columns_of(&self, list: &[u32]) -> VarArray {
         let r = &self.rows;
@@ -122,7 +114,7 @@ impl ScsSimCore {
 
     /// The hit resolver's bolts for one tick (L2): only the bolts with a live pair, in launch order, and what the
     /// narrow phase reads of them and of the hulls they pair with. `hull_keys` (`bolt * hulls + hull`, ascending, the
-    /// hulls in `sweep_columns`' order, as `pairs_core` gives them) lose the pairs of spent bolts and of a bolt with its own
+    /// hulls in the sweep's order (`swept`), as `pairs_core` gives them) lose the pairs of spent bolts and of a bolt with its own
     /// shooter's hull or one of its rotating sections (a capital's missiles leave through its drum); `rock_keys` (`bolt * rock_count + rock`) lose those of spent bolts. Returns `[index, id, start, end,
     /// radius, shooter, faction, damage, color, hull_first, hull_next, rock_first, rock_next, hull_slots, rock_keys, beams,
     /// beam_ids, owned, bolt_count, hull_body_ids, hull_ids, hull_positions, hull_velocities, hull_bases, hull_total]`: one
@@ -265,6 +257,31 @@ impl ScsSimCore {
         out.push(&PackedFloat64Array::from(kept_t.as_slice()).to_variant());
         out.push(&PackedInt32Array::from(kept_volume.as_slice()).to_variant());
         out
+    }
+
+    /// Bolt `index`'s kind and the renderer's look it is drawn with, as `kind + 256 x look`: what its hit throws off a hull.
+    #[func]
+    fn bolt_kind_look(&self, index: i64) -> i64 {
+        let b = &self.bolts;
+        let Some(i) = usize::try_from(index).ok().filter(|&i| i < b.kinds.len()) else {
+            return i64::from(KIND_BEAM) + 256 * i64::from(crate::rows::LOOK_NONE);
+        };
+        i64::from(b.kinds[i]) + 256 * i64::from(b.looks[i])
+    }
+
+    /// The way out of volume `volume` of body `body_id`'s surface at `at` (body frame, just off it), of length 1; zero
+    /// without that surface or for a point inside it.
+    #[func]
+    fn surface_normal(&self, body_id: i64, volume: i64, at: Vector3) -> Vector3 {
+        let q = [f64::from(at.x), f64::from(at.y), f64::from(at.z)];
+        let Some(v) = self
+            .surfaces
+            .get(&body_id)
+            .and_then(|s| usize::try_from(volume).ok().and_then(|k| s.volumes.get(k)))
+        else {
+            return Vector3::ZERO;
+        };
+        crate::surface::outward(v, q).map_or(Vector3::ZERO, |out| Vector3::new(out[0] as f32, out[1] as f32, out[2] as f32))
     }
 
     /// The bolts as the scan's `incoming_fire` arrays: `[positions, velocities, factions, shooters]`.

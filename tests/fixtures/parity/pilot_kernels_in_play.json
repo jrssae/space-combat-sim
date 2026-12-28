@@ -1920,9 +1920,5 @@
       false,
       false
     ]
-  ],
-  "fight_without_kernels": {
-    "lines": "43deae300d3c9de6e1f39617b0a1fd4375ab3137016edb22a59e50cad5fa10aa",
-    "count": 192.0
-  }
+  ]
 }

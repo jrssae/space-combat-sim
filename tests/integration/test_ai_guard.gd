@@ -89,9 +89,10 @@ func test_a_guard_on_a_ships_slot_engages_whoever_attacks_that_ship() -> void:
 	var guarded: Combatant = main.ships.acquire("ALPHA 6", at, Basis.IDENTITY, Vector3.ZERO, made["brain"] as PilotBrain, ShipPool.ALLY_TYPE)
 	var guard: Combatant = _guard("ALPHA 7", at.plus_local(Vector3(0.0, 0.0, 200.0)),
 			{"ship": "ALPHA 6", "offset": [0, 0, 200], "radius_m": 1000})
-	# An attack raider 2.5 km out: outside the 1 km radius, with the guarded ship (the nearest hostile to it) selected.
+	# A raider 2.5 km out: outside the 1 km radius, with the guarded ship (the nearest hostile to it) selected.
+	var hunting: Dictionary = BrainFactory.from_behaviour({"type": "ai", "profile": "raider"}, at, 3)
 	var raider: Combatant = main.ships.acquire("RAIDER 8", at.plus_local(Vector3(0.0, 0.0, -2500.0)), Basis.IDENTITY,
-			Vector3.ZERO, AttackBrain.new(load(BrainFactory.DEFAULT_TACTICS_PATH) as RaiderTactics, 3), ShipPool.DEFAULT_TYPE)
+			Vector3.ZERO, hunting["brain"] as PilotBrain, ShipPool.DEFAULT_TYPE)
 	Engine.time_scale = SPEED_UP
 	var t0: float = SimClock.now()
 	var engaged_at_m: float = -1.0
@@ -103,4 +104,4 @@ func test_a_guard_on_a_ships_slot_engages_whoever_attacks_that_ship() -> void:
 	Engine.time_scale = 1.0
 	gut.p("guarded ship: the guard engaged its attacker %.0f m from it" % engaged_at_m)
 	assert_gt(engaged_at_m, 1000.0, "outside the radius, because it attacks the guarded ship")
-	assert_eq((guard.driver.brain as AiPilot).current.target_id(), raider.targetable.get_instance_id())
+	assert_eq((guard.driver.brain as AiPilot).wanted_target_id, raider.targetable.get_instance_id())

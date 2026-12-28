@@ -153,7 +153,7 @@ class Packed:
         return out
 
 
-def _try_pack(charts: list[Chart], texel_m: float, atlas_px: int, gutter_px: int, top_px: int = 0) -> Packed | None:
+def _try_pack(charts: list[Chart], texel_m: float, atlas_px: int, gutter_px: int, top_px: int = 0, fill_rows: bool = False) -> Packed | None:
     sizes = []
     for chart in charts:
         w, h = (int(math.ceil(s / texel_m)) + 1 for s in chart.size_m)
@@ -164,31 +164,38 @@ def _try_pack(charts: list[Chart], texel_m: float, atlas_px: int, gutter_px: int
     order = sorted(range(len(charts)), key=lambda i: (-sizes[i][1], -sizes[i][0], i))
     placements: list[Placement | None] = [None] * len(charts)
     x, y, row_h = 0, top_px, 0
+    rows: list[list[int]] = []  # each finished row's used width and top
     inner_area = 0
     for i in order:
         w, h, rotated = sizes[i]
         full_w, full_h = w + 2 * gutter_px, h + 2 * gutter_px
         if full_w > atlas_px or full_h > atlas_px:
             return None
+        inner_area += w * h
+        room = next((row for row in rows if row[0] + full_w <= atlas_px), None) if fill_rows else None
+        if room is not None:  # the charts come tallest first, so every earlier row is high enough
+            placements[i] = Placement(charts[i], (room[0] + gutter_px, room[1] + gutter_px), rotated)
+            room[0] += full_w
+            continue
         if x + full_w > atlas_px:
+            rows.append([x, y])
             x, y, row_h = 0, y + row_h, 0
         if y + full_h > atlas_px:
             return None
         placements[i] = Placement(charts[i], (x + gutter_px, y + gutter_px), rotated)
         x += full_w
         row_h = max(row_h, full_h)
-        inner_area += w * h
     return Packed(atlas_px, texel_m, gutter_px, [p for p in placements if p is not None], inner_area / float(atlas_px * atlas_px))
 
 
-def pack(charts: list[Chart], texel_m: float, atlas_px: int, gutter_px: int = 2, top_px: int = 0) -> Packed:
+def pack(charts: list[Chart], texel_m: float, atlas_px: int, gutter_px: int = 2, top_px: int = 0, fill_rows: bool = False) -> Packed:
     """Shelf-pack ``charts`` into one square atlas at ``texel_m`` a texel, or the smallest coarser texel that fits; the first
-    ``top_px`` rows are left free."""
+    ``top_px`` rows are left free. With ``fill_rows`` a chart goes to the first row with room for it, which packs tighter."""
     if texel_m <= 0.0 or atlas_px <= 0:
         raise ValueError("texel_m and atlas_px must be positive")
     size = texel_m
     for _ in range(MAX_ATTEMPTS):
-        packed = _try_pack(charts, size, atlas_px, gutter_px, top_px)
+        packed = _try_pack(charts, size, atlas_px, gutter_px, top_px, fill_rows)
         if packed is not None:
             return packed
         size *= GROW

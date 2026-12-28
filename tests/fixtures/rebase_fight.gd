@@ -17,7 +17,7 @@ extends RefCounted
 ## - no hit landed along a jump: each bolt hit lies on its bolt's path that tick and on its target's hull, each ram on the
 ##   hull it hurt;
 ## - every rebase moved the chase camera with the player (to 1 mm), and every frame it kept its offset from the ship (to 1 cm);
-## - every frame the HUD's reference range is the 64-bit universe distance to `Main.reference_point()`;
+## - every frame the HUD's reference range is the 64-bit universe distance to `Main.reference_point()`, a station's to its nearest hull;
 ## - in the first frame after a rebase every visible, physics-interpolated node of World (and the cockpit camera's pivot) is
 ##   drawn at its tick pose, to `SNAP_TOL_M`, with none left blending across the jump (silent voices are not checked);
 ## - after every rebase, each object under World is in `world_shiftable` or below a shiftable node, every `top_level` node is
@@ -480,7 +480,11 @@ class Watch extends Node:
 		var frame: HudFrame = main.hud.frame
 		if not main.hud.visible or frame == null or not frame.reference_valid or not main.player_alive:
 			return
-		var expected: float = world.to_universe(main.ship.global_position).distance_to(main.reference_point())
+		var expected: float = main.reference_point().distance_to(world.to_universe(main.ship.global_position))
+		var station: Station = main.services.far_props.station if main.services.far_props != null else null
+		if station != null and main.flight_reference.frame.id == station.home_id:
+			var own: Vector3 = station.global_position + main.reference_point().offset_to(world.to_universe(main.ship.global_position))
+			expected = own.distance_to(station.nearest_hull(own))
 		var error: float = absf(frame.reference_range_m - expected)
 		fight.worst_hud_m = maxf(fight.worst_hud_m, error)
 		if error > HUD_TOL_M + 1e-6 * expected:

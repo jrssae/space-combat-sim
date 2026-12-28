@@ -12,17 +12,16 @@ extends RefCounted
 ## Child order, which the rest relies on: the hull's collision shapes, `Hull` (its marks and doors inside it), the bay
 ## interiors, the hangar, `Targetable`, `Damageable`, the docking collars, the cradles (`cradles`: `CarrierDock`) and what
 ## holds the doors open for them; then each rotor's pivot and body, each turning gun pair's, and the engines'
-## plumes (`CapitalPlumes`) and the light that follows its beam's charge (`BeamChargeLight`).
+## plumes (`CapitalPlumes`), the light that follows its beam's charge (`BeamChargeLight`), a station's `Mooring` and a platform's `CapitalPost`.
 
 
 ## Fills `ship` from `loaded` (its catalogue spec); false, with a warning, when its asset is missing or broken.
 static func build(ship: CapitalShip, loaded: ShipSpec, display_name: String) -> bool:
 	ship._manifest = loaded.manifest()
 	ship.sections = CapitalSections.from_manifest(ship._manifest)
-	var text: String = FileAccess.get_file_as_string(loaded.hardpoints_path())
-	var parsed: Variant = JSON.parse_string(text) if not text.is_empty() else null
-	ship._hardpoints = parsed if parsed is Dictionary else {}
-	ship.layout = CapitalPropulsion.layout(ship._hardpoints, false, CapitalPropulsion.is_gravitic(loaded))
+	ship._hardpoints = JsonFile.object_if_any(loaded.hardpoints_path())
+	CapitalData.drop_lost_weapons(ship._hardpoints)
+	ship.layout = CapitalPropulsion.layout(ship._hardpoints, CapitalPropulsion.is_lopsided(ship._hardpoints), CapitalPropulsion.is_gravitic(loaded))
 	ship.drive.full_layout = ship.layout
 	var pieces: Dictionary = ship._manifest.get("pieces", {}) if ship._manifest.get("pieces") is Dictionary else {}
 	if not ship.sections.valid or not ship.layout.valid or not pieces.has(CapitalSections.HULL):
@@ -62,6 +61,9 @@ static func build(ship: CapitalShip, loaded: ShipSpec, display_name: String) -> 
 	CapitalJets.add_to(ship)
 	BeamChargeLight.add_to(ship)
 	BellPaint.wear(ship)
+	ship.mooring = Mooring.add_to(ship)
+	ship.post = CapitalPost.add_to(ship)
+	CapitalOverheat.add_to(ship)
 	return true
 
 
@@ -93,12 +95,13 @@ static func _build_hull(ship: CapitalShip, entry: Dictionary, display_name: Stri
 		ship.hull_piece.add_child(fittings)
 	ship.hull_piece.hide_when_far()  # its marks, doors and bays go with the full mesh past the swap
 	_add_bay_interiors(ship)
-	ship.tip_lights = CapitalTipLights.make(ship._hardpoints)
+	ship.tip_lights = CapitalTipLights.make(ship._hardpoints, ship.sections)
 	if ship.tip_lights != null:
 		ship.add_child(ship.tip_lights)  # on the ship, so they still show on its far mesh
 	ship.hangar = CapitalHangar.make(ship)
 	if ship.hangar != null:
 		ship.add_child(ship.hangar)
+		ship.section_changed.connect(ship.hangar.on_section_changed)
 	ship.targetable = Targetable.new()
 	ship.targetable.name = "Targetable"
 	ship.targetable.display_name = display_name
@@ -106,7 +109,9 @@ static func _build_hull(ship: CapitalShip, entry: Dictionary, display_name: Stri
 	ship.targetable.kind = Targetable.Kind.CAPITAL
 	if ship.civilian:
 		ship.targetable.role = Targetable.Role.CIVILIAN
-	ship.targetable.broadcast_range_m = CapitalData.broadcast_range_m(ship.capital_class)
+		if not CapitalOrderSet.is_armed(ship.hardpoints()):
+			SimCore.set_harmless(ship.get_instance_id())
+	ship.targetable.broadcast_range_m = CapitalData.broadcast_range_m(ship.civilian)
 	ship.add_child(ship.targetable)
 	ship.targetable.disguise_as(Factions.table().transponder(ship.faction))  # capitals broadcast it too
 	ship.targetable.set_stealth(Stealth.level_for(ship.type_id))
@@ -131,6 +136,10 @@ static func _build_hull(ship: CapitalShip, entry: Dictionary, display_name: Stri
 # The cradles its fighters ride outside the hull (the raiders' strike carrier), and the doors held open while they fly.
 static func _add_pads(ship: CapitalShip) -> void:
 	var raw: Variant = ship._hardpoints.get("cradles")
+	var racks: WarshipRacks = WarshipRacks.make(ship, raw if raw is Array else [])
+	if racks != null:
+		ship.add_child(racks)
+		return
 	var cradles: CarrierCradles = CarrierCradles.from_hardpoints(raw if raw is Array else [])
 	if cradles.count() == 0:
 		return
@@ -157,6 +166,10 @@ static func _add_doors(ship: CapitalShip) -> void:
 		ship.hull_piece.add_child(node)
 		if node.glow != null:
 			ship.hull_piece.add_child(node.glow)
+		if node is PlateDoorNode:
+			(node as PlateDoorNode).solid = BayLeaves.make(ship, node, door)
+			if (node as PlateDoorNode).solid != null:
+				ship.surfaces.doors.append((node as PlateDoorNode).solid)
 
 
 # The bays' halls, out of the sun's light: a ship flying into one goes into the interior light, and an open bay's lamp
@@ -205,6 +218,9 @@ static func _build_rotor(ship: CapitalShip, piece_name: String, entry: Dictionar
 	if rotor.runs_open:
 		InteriorLight.set_inside(rotor.picture, true)  # it runs in the hold, lit by the lamps there and not by the sun
 	rotor.visual_pivot.add_child(rotor.picture)
+	rotor.tip_lights = CapitalTipLights.make(ship._hardpoints, ship.sections, piece_name, rotor.pivot)
+	if rotor.tip_lights != null:
+		rotor.visual_pivot.add_child(rotor.tip_lights)
 	ship.add_child(rotor)
 	ship.rotors.append(rotor)
 

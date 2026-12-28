@@ -9,11 +9,13 @@ Part of [World and long-term architecture](../world.md): civilian ships in the g
 data/factions.json               + narn, centauri, brakiri (hostile to raiders, neutral to everyone else; Q24)
 assets/ships/<civilian>.tres     a ShipSpec per hull: mass and inertia from its hardpoints, heavy and slow, no cannon
 src/game/ship_catalog.gd         the nine types, each its people's faction; civilian_types, is_civilian (the role), read from data/ships/catalogue.json (M10-T61)
-src/ship/cargo_pods.gd           CargoPods: the Bokmai's 0-3 pods (mass, inertia, Jolt shapes, hit volumes, far dot, debris)
+src/ship/cargo_pods.gd           CargoPods: the Bokmai's 0-3 pods (mass and inertia it is flown by, Jolt shapes, hit volumes, far dot, debris)
+src/ship/cargo_hull.gd           CargoHull: which boxes are on a Saturn; its weight, shapes, hit volumes, wireframe and wreck follow box by box
+src/ship/cargo_weights.gd        CargoWeights: one box's weight per hull (data/ships/cargo_weights.json), and a Saturn's mass by the boxes on it
 native/src/rows.rs               the role column (ROLE_COMBAT, ROLE_CIVILIAN), fed from SimCore.set_civilian, kept in the tier
 native/src/civilian.rs           the civilian flight: kin, shelter, group, alarm; engine-free, tests in civilian/tests.rs
 native/src/brain_behaviours.rs   the retreat runs the civilian flight for a civilian row; Field marks the fleeing civilians
-data/scenarios/ship_showcase.json   the ship line-up beside Babylon 5 (M10-T64): every finalized hull parked and held still, a row per faction (alphabetical, civilians then military, T92), placed by scripts/showcase_layout.py
+data/scenarios/ship_showcase.json   the ship line-up beside Babylon 5 (M10-T64): every finalized hull parked and held still, a row per faction (alphabetical, civilians then military, T92), placed by scripts/showcase_layout.py; the rows climb away from the sun so no ship shades another; the stations and armed platforms hang in one line above Babylon 5, behind the beacon `STATIONS`; and all its factions are at peace (a parked fighter turns to a hostile hull)
 tests/fixtures/civilian_row.json     the old civilian showcase (civilians parked, they flee a raider) kept for test_civilian_ships.gd
 tests/integration/test_civilian_flight.gd, test_civilian_ships.gd, test_turret_balance.gd (GUT_SLOW)
 ```
@@ -26,7 +28,8 @@ tests/integration/test_civilian_flight.gd, test_civilian_ships.gd, test_turret_b
 - **The flight (`civilian.rs`, in the AI job).** The retreat keeps M3's rule for every other ship and for a civilian with
   nobody to run to (bit for bit). A civilian that sees a hostile in range runs to the nearest ship of its own faction among
   its contacts, of any kind: to a warship's far side from the nearest threat (a standoff of three radii of the larger hull,
-  at least 150 m, slowing over 10 s and matching the warship there), or to a freighter (swinging off the threat's side; once
+  at least 150 m, slowing over 10 s and matching the warship there; behind a capital three of its own radii beyond the circle the
+  capital's ends turn in), or to a freighter (swinging off the threat's side; once
   together, on away); with its people's other fleeing civilians it closes up (a pull toward their centre beyond a group's
   gap, half the run's speed at most). Panic (Q25): before its pass the job marks, from every brain's last think, which
   civilian rows are fleeing (retreat or evade) and which are alarmed (fleeing a threat they see, or dodging fire); a
@@ -40,7 +43,7 @@ tests/integration/test_civilian_flight.gd, test_civilian_ships.gd, test_turret_b
   alone changed its velocity by a few m/s in half a minute. A civilian now turns its nose onto the change of velocity and
   uses every thruster while it turns (`RetreatState::burn`). (2) It ran only while a hostile was within 3 km, so a raider
   swinging out for its next pass sent it back onto its route; it now keeps running `PANIC_HOLD_S` after a hostile was last
-  within 3 km or a hostile bolt last hit it, while a hostile is in sight. Within a station's raised alert (M10-T160, Q178:
+  within 3 km or a hostile bolt or beam last hit it, while a hostile is in sight. Within a station's raised alert (M10-T160, Q178:
   `StationAlert`, 40 km) a civilian that fled keeps running or sheltering until the station's all clear instead: the alert's
   stations and radii reach the brains through `set_station_alerts`, the job puts them on their rows (`Field.alert_zones`),
   and with no threat or alarm in sight the held civilian runs as from the last threat it saw (`RetreatState.last_threat_u`)
@@ -50,7 +53,9 @@ tests/integration/test_civilian_flight.gd, test_civilian_ships.gd, test_turret_b
   (4) Babylon 5 was no shelter (its rows are big hulls, not ships). A station of the civilian's own people, or a neutral
   port, within `STATION_SIGHT_M` (20 km) of its skin is now a shelter beside its warships and freighters, nearest by skin
   (Babylon 5 is a neutral port, the maintainer's decision of 2026-11-16: it shelters every civilian, Earth Alliance, Narn,
-  Centauri or Brakiri, its own people's ships and stations staying shelters too; `Station` marks both its surfaces with
+  Centauri or Brakiri, its own people's armed warships and stations staying shelters too, a capital within the same 20 km of its skin.
+  Only a station's hull and its turning sections count as a station (`civilian::of_station`): a liner, or a capital with no gun left,
+  is company as a freighter is, beside which it flees on, and a wreck or a disabled hull is nothing to it; `Station` marks both its surfaces with
   `ScsSimCore.set_surface_owner`, which sets `Surface.port` and `Surface.named_by`, the drum going by the station's name in
   the `ai` readout's `goal`): the civilian
   runs (round the hull, `detour`) to a point `STATION_STANDOFF_M` (1.5 km) off the skin on the far side from the threat,
@@ -110,6 +115,19 @@ tests/integration/test_civilian_flight.gd, test_civilian_ships.gd, test_turret_b
   three-raider seed 3 kills them all after about 725 taken, so 700 and below wins none against two and 725 and above wins one
   against three. The turrets finish a 15 % raider in every seed of `test_turret_defense`.
 
+- **Stopped ships (Q464, Q465).** Raiders shoot a ship's engines out and leave it (`docs/architecture/capital-ships/brain.md` "Raiders' runs").
+  - **A small craft's parts (`CraftParts`).** A Saturn, a shuttle or an Imperial freighter is one hull, so every civilian the player does not fly gets a drive (`section_damage.craft.engine_share`, 0.25 of its
+    hull points) and points for each turret (`gun_share`, 0.05). They work as a big ship's do: a bolt within `reach_m` (15 m, less on a small shuttle: `CraftParts.INBOARD_SHARE`) of a nozzle or a turret takes it from the part, and the hull takes the part's
+    share of it. A dead drive leaves the craft adrift (`ShipBody.adrift`: no main engines, `FlightModel.Drive.THRUSTERS`), a dead turret is quiet; a dead part shields the hull still. Beams and missiles do not look for parts.
+  - **Its crew stops it.** With only its retros and side thrusters left the pilot does nothing but brake (`idle::brake_on_thrusters`): bow on its way, for the retros push hardest, and aside of a
+    rock or hull ahead while it still moves. Real thrust, so a loaded freighter takes longer than a shuttle. On a dock's or gate's lane (`Route.add_lane`) it follows the lane instead. A liner or a mining transport drifts on: its thrusters
+    alone would need minutes.
+  - **What the player sees.** Its bracket says DISABLED, and it says so once on the comms (`StoppedShips`, lines in `data/encounters/stopped_ships.json`, from within `heard_m`):
+    engines out, or a wreck, whichever it is, and once more when its engines run again.
+  - **What it counts as.** `StoppedShips` is the one place for the rule: a civilian that has not been able to move for `lost_after_s` (60 s) with a raider within `near_m` (5 km) is lost, to
+    `MissionFacts.civilians_lost` and to a mission's `destroyed` trigger, as a destroyed one is. With none near for `freed_after_s` (30 s) its crew brings the drive back to `engines_back` (half) and it
+    flies on. Console: `status stopped`.
+
 ### §18.12 Free-flight encounters as built (T17, D58, Q3, Q9, Q12)
 
 ```
@@ -117,13 +135,26 @@ src/encounters/encounter_plan.gd       RefCounted, pure: the schedule and each e
 src/encounters/encounter_event.gd      RefCounted, pure: one event's kind, ships, offsets, velocities, routes, pods
 src/encounters/encounter_director.gd   node under Main (pausable): pools, starts, the cap, releases; `encounter_placer.gd` places a ship, `encounter_pools.gd` reads the pools file
 src/encounters/encounter_console.gd    command and provider `encounters`
+src/encounters/free_flight_events.gd   the one owner of the event in progress (`free_flight_event.gd`); `encounter_watch.gd` says when a raid or a patrol is over
+src/encounters/free_flight_objectives.gd  its objectives (`event_objective.gd`, `capital_event_objective.gd`); `civilian_watch.gd` says when a civilian is lost or safe
 src/encounters/capital_encounters.gd   warships in free flight, on a clock of their own (docs/missions/fleets.md "Capital encounters"); `capital_event_data.gd`, `capital_event_spot.gd`
 data/encounters/free_flight.json       the pools built when encounters turn on, and the kinds' weights
 tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/fixtures/encounters/small.json
 ```
 
+- **One event at a time** (Q605). A raid, a patrol, a capital encounter, or a raid on the station starts only while `FreeFlightEvents` has none in
+  progress; one that comes due meanwhile is dropped. The wait for the next begins when the event is over: its raiders are beaten, gone,
+  or adrift; the ship it was about is safe or lost; or its time is up (raid 7 minutes, raid on the station 10, patrol 5, a capital
+  encounter its `stay_s` and 3 minutes for a fleet that never comes). Then one is drawn, a capital encounter that is due first. Civilian traffic is
+  no event and goes on. The console may force one during another, and says so.
+- **Events as objectives** (Q604, `FreeFlightObjectives`). A civilian's call for help ("PROTECT <ship>"), a raid on Babylon 5 ("DEFEND BABYLON 5",
+  with a call from Control), and each capital encounter whose data has an `objective` show as a mission's objectives do: the target menu, the
+  HUD's list, and the pause menu read one `ObjectiveSource` (`GameServices.objectives`), which the mission or free flight fills. One
+  comes with its radio call, the nearest first, at most three; when it ends the HUD's status line says `OBJECTIVE COMPLETE` or `FAILED`
+  for 6 s. None is for a side hostile to the player or to a friend of his. A call for help with no event in progress is an event of its own,
+  over when the ship is lost, safe, or unhurt for 30 s, at most 4 minutes, and then without a word.
 - **Plan.** Event `i` is due `interval * (1 + 0.5 * (2u - 1))` of encounter time (sim seconds with encounters on) after event
-  `i - 1` started (event 0: after encounters turn on), so gaps run from half to one and a half intervals (60-180 s at the default
+  `i - 1` started, or was over when it was an event that others wait for (event 0: after encounters turn on), so gaps run from half to one and a half intervals (60-180 s at the default
   120) whatever held an event back (M7-T56: an absolute slot let one held event bunch the next ones up behind it). Its kind (weights raid 0.4, patrol 0.25, traffic 0.35
   from the pools file), sizes, directions (within 30 degrees of the horizontal plane), ranges and hulls are each `hash([seed, i,
   salt])`: an event never depends on what was drawn before it. Raids: 2-6 raiders around one jump point 6-12 km from their target,
@@ -134,8 +165,9 @@ tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/f
 - **Director.** A Main whose scenario has `data/encounters/<scenario_id>.json` (free flight) gets one, off. `Main.encounters` (set
   by `Game.finish_loading` from the request) turns it on at load, behind the loading screen; anything else stays off until
   `encounters on`, which builds the pools then (a hitch, a debug path; D58 had it refuse). Pools are grown with
-  `Main.ensure_pool`, their debris sets prepared and every pooled ship watched by the `DestructionDirector` (ships built after
-  load were not). Ships come from the existing paths: `ShipPool.acquire`, `BrainFactory` (`raider` with the target as
+  `Main.ensure_pool`. Whoever has the pool build a ship (this, a hangar, a carrier's complement, a ship that grows its fighters), it
+  tells so (`ShipPool.built`), and `GameServices.look_after_pool` has it heard, broken up and watched, once. One taken out of the pool
+  flies for its type's own people until its new owner says otherwise, whoever it flew for last. Ships come from the existing paths: `ShipPool.acquire`, `BrainFactory` (`raider` with the target as
   objective; `ally_starfury` engaging; `civilian`), a `Route` (`pace` none, no loop; a patrol's yields to attacks) through
   `BehaviourFollowPath`, raiders through the director's own `JumpPointPool` (4 points, built with the director; M6-T19 replaced `JumpArrivalPool`). Encounter
   civilians broadcast 15 km (a transponder) so a raid sent from 6-12 km finds them; the range is cleared when they leave.
@@ -165,7 +197,7 @@ tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/f
   so the schedule is untouched; `next` takes the next scheduled event now (another kind standing in, or waiting when none
   fits) and times the one after from it.
 - **Settings.** `encounters_civilian`, `encounters_allied`, `encounters_enemy` (bools, true; M8-T28: neutral ships and the station's
-  run, allied patrols, raids; the Free flight page keeps the player's toggles there, any combination works, all off is an empty sky;
+  run, allied patrols, raids; the Free flight page and free flight's pause menu keep the player's toggles there, any combination works, all off is an empty sky;
   an old saved `encounters` loads into all three via `SettingsSchema.SPLIT`), `encounter_interval_s` (120, read when encounters first turn on), `encounter_max_ships` (24). The front end gives each
   free flight it starts a fresh seed (`FrontEnd.session_seed`); Restart keeps it.
 

@@ -15,7 +15,6 @@ extends Node3D
 ## The bolt is a teardrop (`BoltShape`, M7-T52) with its head along the node's -Z axis, and `launch` points -Z along the velocity.
 ## Its tail is drawn no longer than the bolt has flown, so it never reaches back behind the muzzle.
 ##
-## Guided and one-tick kinds (M4-T12): a projectile with `steering` asks it for its velocity every tick (a missile), and
 ## `fire_beam` makes a beam whose segment is its one tick of flight; the hit resolver retires a beam after sweeping it.
 ##
 ## `configure(weapon)` (the cannon calls it before `launch`) takes the lifetime and the bolt's look from a
@@ -63,13 +62,12 @@ var damage: float = 0.0
 var hit_radius_m: float = 0.25
 ## What this projectile is, one of `KINDS`.
 var kind: StringName = KIND_BOLT
-## Steers a guided projectile (M4-T12): `func(projectile: Projectile, delta: float) -> Vector3`, the velocity for this tick,
-## called before it moves. Empty for a bolt, which flies straight.
-var steering: Callable = Callable()
-## The object behind `steering`, held here because a Callable does not keep a RefCounted alive.
-var guidance: RefCounted = null
 ## Impact flash tint.
 var color: Color = Color(0.9, 1.5, 3.0, 1.0)
+## Plasma (`WeaponSpec.plasma`): its hit throws the most and the hottest bits.
+var plasma: bool = false
+## How far its hit throws its bits, m (`WeaponSpec.spray_reach_m`; 0: by its damage).
+var spray_reach_m: float = 0.0
 ## World-frame displacement of the latest physics tick (velocity × delta); zero until the first tick. A displacement,
 ## not a position, so a `World.rebase()` cannot stale it.
 var last_step: Vector3 = Vector3.ZERO
@@ -102,9 +100,6 @@ func _physics_process(delta: float) -> void:
 		return
 	if _laid_beam:
 		return  # its segment was laid when it fired; the hit resolver retires it
-	if steering.is_valid():
-		velocity = steering.call(self, delta)
-		_face(velocity)
 	velocity = _pull.kick(self, velocity, delta)
 	last_step = velocity * delta
 	global_position += last_step
@@ -146,6 +141,8 @@ func configure(weapon: WeaponSpec) -> void:
 	damage = weapon.damage
 	hit_radius_m = weapon.hit_radius_m
 	color = weapon.bolt_color
+	plasma = weapon.plasma
+	spray_reach_m = weapon.spray_reach_m
 	_bolt.mesh = bolt_mesh(weapon.bolt_length_m, weapon.bolt_radius_m, weapon.bolt_material)
 	_tail_m = BoltShape.tail_length(weapon.bolt_length_m, weapon.bolt_radius_m)
 	_apply_size()

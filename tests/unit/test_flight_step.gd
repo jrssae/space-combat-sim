@@ -125,10 +125,13 @@ static func _check(misses: Dictionary, worst: Dictionary, field: String, native:
 
 
 # The differential run for one ship type: returns the mismatch counts per field (empty when every sample matched).
-func _differential(spec_path: String, fixture: String, seed: int) -> Dictionary:
+# With `load_kg` the ship takes that load on after both sides know it.
+func _differential(spec_path: String, fixture: String, seed: int, load_kg: float = 0.0) -> Dictionary:
 	var loaded: Array = _load(spec_path, fixture)
-	var spec: ShipSpec = loaded[0]
-	var layout: ThrusterLayout = loaded[1]
+	return _differential_of(loaded[0], loaded[1], seed, load_kg)
+
+
+func _differential_of(spec: ShipSpec, layout: ThrusterLayout, seed: int, load_kg: float = 0.0) -> Dictionary:
 	assert_true(layout.valid, layout.error)
 	var model := FlightModel.new(spec, layout)
 	var step: Object = _step()
@@ -138,6 +141,10 @@ func _differential(spec_path: String, fixture: String, seed: int) -> Dictionary:
 	assert_gte(slot, 0, "a compute-only slot registers")
 	if slot < 0:
 		return {"no slot": 1}
+	if load_kg > 0.0:
+		spec = spec.loaded(spec.mass + load_kg, spec.inertia * 1.3)
+		model.set_load(spec)
+		step.set_load(slot, spec.mass, spec.inertia)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var scalars := PackedFloat64Array()
@@ -158,7 +165,7 @@ func _differential(spec_path: String, fixture: String, seed: int) -> Dictionary:
 		var w: Vector3 = Vector3(rng.randfn(0.0, 1.0), rng.randfn(0.0, 1.0), rng.randfn(0.0, 1.0)) if rng.randf() < 0.8 else Vector3.ZERO
 		var env: Vector3 = Vector3(rng.randfn(0.0, 0.02), rng.randfn(0.0, 0.02), rng.randfn(0.0, 0.02)) if rng.randf() < 0.3 else Vector3.ZERO
 		var assist_on: bool = rng.randf() < 0.8
-		var has_propellant: bool = rng.randf() < 0.9
+		var drive := [FlightModel.Drive.FULL, FlightModel.Drive.DRY, FlightModel.Drive.THRUSTERS][maxi(rng.randi() % 10 - 7, 0)] as FlightModel.Drive
 		var dt: float = DT
 		if rng.randf() < 0.05:
 			dt = 0.0
@@ -168,10 +175,10 @@ func _differential(spec_path: String, fixture: String, seed: int) -> Dictionary:
 		step.set_assist_state(slot, model.assist.pod_yaw_smoothed)
 		# The reference, body frame in, exactly as the ship node does it.
 		var to_body: Basis = b.transposed()
-		var out: FlightOutput = model.compute(cmd, to_body * v, to_body * w, to_body * env, assist_on, dt, has_propellant)
+		var out: FlightOutput = model.compute(cmd, to_body * v, to_body * w, to_body * env, assist_on, dt, drive)
 		var forces: Dictionary = _ship_forces(spec, out, b, v, env, assist_on)
 		# The native row.
-		FlightBatch.pack_command(cmd, env, assist_on, has_propellant, scalars, vectors, flags, 0)
+		FlightBatch.pack_command(cmd, env, assist_on, drive, scalars, vectors, flags, 0)
 		# GDScript's `b.x` is the first column, so a row gathers one component of each column.
 		states[0] = Vector3(b.x.x, b.y.x, b.z.x)
 		states[1] = Vector3(b.x.y, b.y.y, b.z.y)
@@ -223,6 +230,21 @@ func test_starfury_matches_the_model_bit_for_bit_over_ten_thousand_samples() -> 
 func test_raider_matches_the_model_bit_for_bit_over_ten_thousand_samples() -> void:
 	var misses: Dictionary = _differential(RAIDER_SPEC, RAIDER_FIXTURE, 2)
 	assert_eq(misses, {}, "every field equal on every sample (the listing above names any that differ)")
+
+
+## A big ship, whose engines are never trimmed for a turn.
+func test_an_omega_matches_the_model_bit_for_bit_over_ten_thousand_samples() -> void:
+	var engines: Array = [{"name": "right", "position": [49.3, 47.9, 888.0]}, {"name": "left", "position": [-49.3, 47.9, 888.0]}]
+	var misses: Dictionary = _differential_of(load("res://assets/ships/ea_omega.tres") as ShipSpec, CapitalPropulsion.layout({"engines": engines}), 4)
+	assert_eq(misses, {}, "every field equal on every sample (the listing above names any that differ)")
+
+
+func test_a_ship_that_takes_on_a_load_matches_the_model_bit_for_bit() -> void:
+	var misses: Dictionary = _differential(RAIDER_SPEC, RAIDER_FIXTURE, 3, 21000.0)
+	assert_eq(misses, {}, "every field equal on every sample with the load aboard")
+	assert_eq((load(RAIDER_SPEC) as ShipSpec).loaded(1.0, Vector3.ONE).mass, 1.0)
+	var spec: ShipSpec = load(RAIDER_SPEC)
+	assert_same(spec.loaded(spec.mass, spec.inertia), spec, "with nothing aboard a ship is flown by its spec itself")
 
 
 func test_assist_state_is_per_slot_and_reset_clears_it() -> void:

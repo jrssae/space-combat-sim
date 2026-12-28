@@ -15,6 +15,9 @@ var relations: Array[Factions.Relation] = [Factions.Relation.HOSTILE]
 var max_range_m: float = 30000.0
 ## The marker hides once the hull's bounding radius is this big on screen, px at 1080p.
 var hide_above_px: float = 14.0
+## A hostile one that keeps its transponder off is marked at any size while it is unknown, and then with its class until it is nearer
+## than this share of the distance it can be told from.
+var class_until: float = 0.67
 ## At most this many markers, the nearest first.
 var max_markers: int = 4
 ## Off-screen capitals get an edge arrow.
@@ -42,6 +45,7 @@ func with_enabled(on: bool) -> CapitalMarkerRules:
 	copy.relations = relations.duplicate()
 	copy.max_range_m = max_range_m
 	copy.hide_above_px = hide_above_px
+	copy.class_until = class_until
 	copy.max_markers = max_markers
 	copy.edge_arrows = edge_arrows
 	return copy
@@ -50,8 +54,7 @@ func with_enabled(on: bool) -> CapitalMarkerRules:
 ## Rules from `path`; the defaults above for anything it does not give.
 static func from_file(path: String) -> CapitalMarkerRules:
 	var rules := CapitalMarkerRules.new()
-	var file := FileAccess.open(path, FileAccess.READ)
-	var parsed: Variant = JSON.parse_string(file.get_as_text()) if file != null else null
+	var parsed: Variant = JsonFile.read_if_any(path)
 	if not parsed is Dictionary:
 		push_warning("CapitalMarkerRules: cannot read %s; defaults are used" % path)
 		return rules
@@ -65,6 +68,7 @@ static func from_file(path: String) -> CapitalMarkerRules:
 	rules.enabled = bool(data.get("enabled", rules.enabled))
 	rules.max_range_m = float(data.get("max_range_m", rules.max_range_m))
 	rules.hide_above_px = float(data.get("hide_above_px", rules.hide_above_px))
+	rules.class_until = float(data.get("class_until", rules.class_until))
 	rules.max_markers = int(data.get("max_markers", rules.max_markers))
 	rules.edge_arrows = bool(data.get("edge_arrows", rules.edge_arrows))
 	return rules

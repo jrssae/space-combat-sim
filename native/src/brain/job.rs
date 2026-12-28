@@ -6,6 +6,7 @@ use std::time::Instant;
 use godot::prelude::*;
 
 use crate::brain_step::{self, EVENTS_HEAD, Job, Params};
+use crate::rows::Rows;
 use crate::threads::{Runner, StepThread};
 
 use super::{BATCH_FLOATS, BATCH_INTS, Handover, ROWS_FLOATS, ROWS_INTS, ScsBrains};
@@ -58,7 +59,6 @@ impl ScsBrains {
             friendly_fire,
             [origin_x, origin_y, origin_z],
             version,
-            false,
         ) {
             return PackedFloat64Array::new();
         }
@@ -137,6 +137,7 @@ impl ScsBrains {
             rows_version,
             from_rows: false,
             keep_outs: self.keep_outs.clone(),
+            wrecks: self.wreck_rows(),
             lanes: self.lanes.clone(),
             station_alerts: self.station_alerts.clone(),
         };
@@ -208,6 +209,7 @@ impl ScsBrains {
             rows_version,
             from_rows: true,
             keep_outs: self.keep_outs.clone(),
+            wrecks: self.wreck_rows(),
             lanes: self.lanes.clone(),
             station_alerts: self.station_alerts.clone(),
         };
@@ -321,10 +323,8 @@ impl ScsBrains {
 }
 
 impl ScsBrains {
-    // The launch itself: the frame's readers' views taken, the rows copied into the spare snapshot, the brains and the
-    // batch handed to the job, which runs on the step's thread when asked (else here, its result kept for the join).
-    // An inline wrapper's launch (`think`): the batch filled as `launch_batch` or
-    // `launch_rows` fill it and run at once, its result kept apart from any scheduled job's.
+    // An inline wrapper's launch (`think`): the batch filled as `launch_batch` fills it and run at once, its result kept apart
+    // from any scheduled job's.
     #[allow(clippy::too_many_arguments)]
     fn launch_inline(
         &mut self,
@@ -335,36 +335,20 @@ impl ScsBrains {
         friendly_fire: bool,
         origin: [f64; 3],
         rows_version: i64,
-        rows: bool,
     ) -> bool {
         self.inline_launch = true;
-        let ok = if rows {
-            self.launch_rows(
-                ints,
-                floats,
-                relations,
-                now_s,
-                friendly_fire,
-                origin[0],
-                origin[1],
-                origin[2],
-                rows_version,
-                false,
-            )
-        } else {
-            self.launch_batch(
-                ints,
-                floats,
-                relations,
-                now_s,
-                friendly_fire,
-                origin[0],
-                origin[1],
-                origin[2],
-                rows_version,
-                false,
-            )
-        };
+        let ok = self.launch_batch(
+            ints,
+            floats,
+            relations,
+            now_s,
+            friendly_fire,
+            origin[0],
+            origin[1],
+            origin[2],
+            rows_version,
+            false,
+        );
         self.inline_launch = false;
         ok
     }
@@ -376,6 +360,14 @@ impl ScsBrains {
         self.inline_out.take().unwrap_or_default()
     }
 
+    /// The pieces of wrecks as they are now, for a job.
+    pub(crate) fn wreck_rows(&self) -> Rows {
+        let rest = self.core.as_ref().map_or(Vector3::ZERO, |core| core.bind().frame_rest().velocity);
+        self.wreckage.rows(rest)
+    }
+
+    // The launch itself: the frame's readers' views taken, the rows copied into the spare snapshot, the brains and the
+    // batch handed to the job, which runs on the step's thread when asked (else here, its result kept for the join).
     fn launch(&mut self, params: Params, threaded: bool, scheduled: bool) {
         if self.step_pending() {
             self.early_joins += 1;

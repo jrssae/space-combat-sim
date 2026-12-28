@@ -9,16 +9,20 @@
 use godot::prelude::*;
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
-use crate::beam_rows::ScsBeamRows;
 use crate::capital_far_fire::{self as cf, Clock, Far, FarHit, FarShot};
 use crate::capital_gun_arcs as arcs;
 use crate::damage_rows::ScsDamageStore;
-use crate::damage_store::landing::{self as dl, Ctx, LandHit, LandOut};
+use crate::damage_store::landing::{Ctx, LandHit};
+use crate::keep_clear;
+use crate::landing_batch::LandingBatch;
+use crate::relations::Relations;
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_TIER};
 use crate::capital_gun_kernels::{self as ck, GunWorld, Missile, Mount, Owner, Shot, Tally};
 use crate::capital_intercepts::{GuardView, Guards, Met, PulseShot};
 use crate::grid_kernels::{KIND_INTERCEPT, KIND_MISSILE};
+use crate::gun_house;
 use crate::intercept_kernels::Battery;
 use crate::missile_racks::{self, RackBay};
 use crate::on_trigger::{FireOrder, OnTrigger, Standing};
@@ -28,23 +32,22 @@ use crate::v3::{add, normalized, xform};
 
 /// Numbers a weapon packs into for `add_mount`: launcher, role (3: an interceptor battery), damage, barrels, burst shots,
 /// burst spacing (s), cycle (s), speed (m/s), range (m), lifetime (s), hit radius (m), spread (deg), traverse (deg/s),
-/// elevation (deg/s), nav gain, turn (rad/s), warhead, look, toughness (the pulses one of its shots takes, Q81).
+/// elevation (deg/s), nav gain, turn (rad/s), warhead, look, toughness (the pulses one of its shots takes, Q81), and for a round
+/// that speeds up its launch speed (m/s), how long until full speed (s, 0: none) and its turn at launch (rad/s).
 pub(crate) const SPEC_LEN: usize = 22;
 
 /// Every capital's gun turrets and launchers as rows with no node, stepped once a tick over the core's rows. Never calls
-/// the engine or `Factions`: the caller passes the hostility table (by the core's faction indices).
+/// the engine or `Factions`: the core holds the relations.
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct ScsCapitalGuns {
     base: Base<RefCounted>,
     core: Option<Gd<ScsSimCore>>,
     pub(crate) mounts: Vec<Mount>,
-    owner_of: Vec<u32>,
-    owners: Vec<Owner>,
+    pub(crate) owner_of: Vec<u32>,
+    pub(crate) owners: Vec<Owner>,
     missiles: Vec<Missile>,
-    hostile: Vec<bool>,
-    friendly: Vec<bool>,
-    factions: usize,
+    relations: Arc<Relations>,
     guards: Guards,
     next_id: i64,
     // Per-step scratch, kept between ticks.
@@ -61,21 +64,16 @@ pub struct ScsCapitalGuns {
     last_us: f64,
     kernel_us: f64,
     friendly_fire: bool,
-    // The far fire (M10-T85): its state, the tick's hits and the mounts that fired, each owner's far row, the relations
-    // (1 hostile, 2 friendly), each warhead's blast at its centre, the store the hits land on, the batch's buffers.
-    far: Far,
+    // The far fire (M10-T85): its state, the tick's hits and the mounts that fired, each owner's far row, each warhead's blast at
+    // its centre, the store the hits land on, the batch's buffers.
+    pub(crate) far: Far,
     far_hits: Vec<FarHit>,
     far_shots: Vec<FarShot>,
     far_rows: Vec<i32>,
-    relation: Vec<u8>,
     warheads: [f64; 3],
     store: Option<Gd<ScsDamageStore>>,
-    land_hits: Vec<LandHit>,
-    land_out: LandOut,
+    landing: LandingBatch,
     far_us: f64,
-    land_us: f64,
-    log_on: bool,
-    hit_log: Vec<dl::Landed>,
     /// The fighters' missile racks (`missile_racks`).
     pub(crate) bay: RackBay,
 }
@@ -92,21 +90,6 @@ impl ScsCapitalGuns {
     #[func]
     fn attach_core(&mut self, core: Gd<ScsSimCore>) -> bool {
         self.core = Some(core);
-        true
-    }
-
-    /// The relations table, row-major by the core's faction indices (1 hostile, 2 friendly, 0 neutral): `count` factions square.
-    #[func]
-    fn set_hostility(&mut self, count: i64, matrix: PackedByteArray) -> bool {
-        let n = usize::try_from(count).unwrap_or(0);
-        if matrix.len() != n * n {
-            godot_error!("ScsCapitalGuns.set_hostility: {} entries for {n} factions", matrix.len());
-            return false;
-        }
-        self.factions = n;
-        self.hostile = matrix.as_slice().iter().map(|&b| b == 1).collect();
-        self.friendly = matrix.as_slice().iter().map(|&b| b == 2).collect();
-        self.relation = matrix.as_slice().to_vec();
         true
     }
 
@@ -133,12 +116,6 @@ impl ScsCapitalGuns {
         }
     }
 
-    /// How many factions the core knows now (the hostility table must cover them all).
-    #[func]
-    fn faction_count(&self) -> i64 {
-        self.core.as_ref().map_or(0, |c| c.bind().factions.len() as i64)
-    }
-
     /// Ship `body` and its own bodies (hull and rotating sections), which never block or take its fire. Again: they change.
     #[func]
     fn add_owner(&mut self, body: i64, bodies: PackedInt64Array) {
@@ -147,6 +124,21 @@ impl ScsCapitalGuns {
             Some(o) => o.bodies = list,
             None => self.owners.push(Owner { body, bodies: list, ..Owner::default() }),
         }
+    }
+
+    /// The berths of ship `body` (`add_owner` first), which it keeps free of its own fire while a ship is in one or docking:
+    /// `keep_clear::BLOCK_LEN` numbers each; empty: none.
+    #[func]
+    fn set_berths(&mut self, body: i64, blocks: PackedFloat64Array) {
+        if let Some(o) = self.owners.iter_mut().find(|o| o.body == body) {
+            o.berths = keep_clear::unpack(blocks.as_slice());
+        }
+    }
+
+    /// How many berths of ship `body` are closed to its fire now.
+    #[func]
+    fn closed_berths(&self, body: i64) -> i64 {
+        self.owners.iter().find(|o| o.body == body).map_or(0, |o| o.clear.len() as i64)
     }
 
     /// One mount of ship `owner` (`add_owner` first): where it sits in the ship's frame, the cone it covers (`half_deg` round
@@ -271,6 +263,16 @@ impl ScsCapitalGuns {
         }
     }
 
+    /// Mount `index`, a launcher on an arc, lets a round go at a target up to `launch_deg` off its tubes' way.
+    #[func]
+    fn set_mount_launch(&mut self, index: i64, launch_deg: f64) {
+        if let Some(arc) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)).and_then(|m| m.arc.as_mut())
+            && launch_deg.is_finite()
+        {
+            arc.launch = launch_deg.to_radians().clamp(0.0, std::f64::consts::PI);
+        }
+    }
+
     /// How low mount `index`, which has an arc, may tilt by where it points: `[azimuth, elevation, ...]` in deg, in the arc's frame.
     #[func]
     fn set_mount_floor(&mut self, index: i64, points_deg: PackedFloat64Array) {
@@ -294,6 +296,16 @@ impl ScsCapitalGuns {
             && !muzzles.is_empty()
         {
             m.battery = Battery::with(trunnion, muzzles.as_slice(), m.spec.cycle_s * muzzles.len() as f64);
+        }
+    }
+
+    /// Mount `index`'s barrels stand round its ship's hull, far apart: their bolts meet at the target, no nearer than
+    /// `nearest_m`, and nothing of that ship is in their way.
+    #[func]
+    fn set_mount_meeting(&mut self, index: i64, nearest_m: f64) {
+        if let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)) {
+            m.meet_m = Some(nearest_m.max(1.0));
+            m.body[1] = ck::ROUND_HULL;
         }
     }
 
@@ -324,6 +336,14 @@ impl ScsCapitalGuns {
     fn set_mount_crossing(&mut self, index: i64, nearest_m: f64, apart_m: f64) {
         if let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)) {
             m.set_crossing(nearest_m, apart_m);
+        }
+    }
+
+    /// Mount `index`'s crossing shots turn up and down too, so they meet on the bow's own line.
+    #[func]
+    fn set_mount_crossing_at_point(&mut self, index: i64) {
+        if let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)) {
+            m.cross_at_point();
         }
     }
 
@@ -378,8 +398,7 @@ impl ScsCapitalGuns {
             rows: &guard.rows,
             hull_rows: &guard.sweep_rows,
             owner_rows: &[],
-            hostile: &[],
-            factions: 0,
+            relations: &self.relations,
             row_of,
             rest: guard.frame_rest().velocity,
             tier_targets: true,
@@ -451,7 +470,7 @@ impl ScsCapitalGuns {
     fn standing(&self, body: i64) -> PackedInt64Array {
         let order = self.owners.iter().find(|w| w.body == body).map_or(0, |o| o.order);
         let (mut guns, mut guards) = (Standing::default(), Standing::default());
-        for m in self.mounts.iter().filter(|m| m.owner == body && m.trigger.is_none()) {
+        for m in self.mounts.iter().filter(|m| m.owner == body && m.trigger.is_none() && m.house.is_none()) {
             let of = if m.spec.role == ck::ROLE_PD { &mut guards } else { &mut guns };
             of.count(m.works, m.target, order);
         }
@@ -470,7 +489,7 @@ impl ScsCapitalGuns {
     fn ready_now(&mut self, body: i64) -> i64 {
         let mut n = 0;
         for m in self.mounts.iter_mut().filter(|m| m.owner == body) {
-            m.ready_at = f64::NEG_INFINITY;
+            m.load();
             m.burst_fired = 0;
             m.pick_wait = 0;
             m.target = 0;
@@ -582,66 +601,23 @@ impl ScsCapitalGuns {
         h.0 as i64
     }
 
-    /// Lands the last step's far hits from `start` on the damage store in one batch (M10-T85), with the friendly fire setting
-    /// and god mode as they are, at sim time `now_s`: until the end, or a hit that raises an event GDScript must answer first.
-    /// Returns what `ScsBeamRows.land` does: `[next hit, coalesced writes, events, summaries, the kill (a dictionary with the
-    /// hit's `mount`; empty for none), shooters revealed, the hit GDScript must land itself (-1 for none), hits landed, damage
-    /// landed]`.
+    /// Lands the last step's far hits from `start` on the damage store in one batch (M10-T85) at sim time `now_s`, with the friendly
+    /// fire setting and god mode as they are: `LandingBatch::land`'s answer.
     #[func]
     fn land_far(&mut self, start: i64, now_s: f64, friendly_fire: bool, god_mode: bool) -> VarArray {
         let started = std::time::Instant::now();
-        let mut out = VarArray::new();
-        let (Some(core), Some(mut store)) = (self.core.clone(), self.store.clone()) else {
-            return out;
+        let (Some(mut core), Some(mut store)) = (self.core.clone(), self.store.clone()) else {
+            return VarArray::new();
         };
         let start = usize::try_from(start).unwrap_or(0).min(self.far_hits.len());
         self.gather(&core, &store, start);
-        let next = {
-            let mut guard = store.bind_mut();
-            let s = &mut *guard;
-            let ctx = Ctx {
-                blast: false,
-                friendly_fire,
-                god_mode,
-                relation: &self.relation,
-                factions: self.factions,
-            };
-            start + dl::land(&mut s.store, &s.targets, &self.land_hits, 0, &ctx, &mut self.land_out)
-        };
-        let o = &self.land_out;
-        if !o.attackers.is_empty() {
-            core.clone().bind_mut().note_attacker_pairs(&o.attackers, now_s);
-        }
-        if self.log_on {
-            self.hit_log.extend_from_slice(&o.landed);
-        }
-        let mut kill = VarDictionary::new();
-        if let Some((k, applied, section)) = o.kill {
-            let h = &self.land_hits[k];
-            kill.set("mount", i64::from(self.far_hits[start + k].mount));
-            kill.set("target", h.target);
-            kill.set("body", h.body);
-            kill.set("shooter", h.shooter);
-            kill.set("damage", h.damage);
-            kill.set("applied", applied);
-            kill.set("point", h.point);
-            kill.set("volume", i64::from(h.volume));
-            kill.set("section", i64::from(section));
-        }
-        out.push(&(next as i64).to_variant());
-        out.push(&PackedFloat64Array::from(o.sync.as_slice()).to_variant());
-        out.push(&PackedFloat64Array::from(o.events.as_slice()).to_variant());
-        out.push(&ScsBeamRows::summary_columns(&o.summaries).to_variant());
-        out.push(&kill.to_variant());
-        out.push(&PackedInt64Array::from(o.reveals.as_slice()).to_variant());
-        out.push(&o.deferred.map_or(-1, |d| (start + d) as i64).to_variant());
-        out.push(&i64::from(o.hits).to_variant());
-        out.push(&o.damage.to_variant());
-        self.land_us += started.elapsed().as_secs_f64() * 1e6;
+        let ctx = Ctx { blast: false, friendly_fire, god_mode, relations: &self.relations };
+        let out = self.landing.land(&mut core, &mut store, start, now_s, &ctx);
+        self.landing.us += started.elapsed().as_secs_f64() * 1e6;
         out
     }
 
-    /// Far hit `index` of the last step, for GDScript to land itself when the batch cannot: `[mount, hull (Damageable), body,
+    /// Far hit `index` of the last step, for a kill or a hit the batch leaves to GDScript: `[mount, hull (Damageable), body,
     /// point, surface volume, damage, shooter body]`; empty when none.
     #[func]
     fn far_hit(&self, index: i64) -> VarArray {
@@ -682,28 +658,19 @@ impl ScsCapitalGuns {
 
     #[func]
     fn far_land_us(&self) -> f64 {
-        self.land_us
+        self.landing.us
     }
 
     /// Keeps every far hit the batch lands (tests), or stops and clears.
     #[func]
     fn set_far_log(&mut self, on: bool) {
-        self.log_on = on;
-        self.hit_log.clear();
+        self.landing.log.switch(on);
     }
 
     /// The far hits landed since `set_far_log`: `[Damageables, bodies, shooters, damage, points removed, points]`.
     #[func]
     fn far_log(&self) -> VarArray {
-        let l = &self.hit_log;
-        let mut out = VarArray::new();
-        out.push(&PackedInt64Array::from(l.iter().map(|h| h.target).collect::<Vec<_>>().as_slice()).to_variant());
-        out.push(&PackedInt64Array::from(l.iter().map(|h| h.body).collect::<Vec<_>>().as_slice()).to_variant());
-        out.push(&PackedInt64Array::from(l.iter().map(|h| h.shooter).collect::<Vec<_>>().as_slice()).to_variant());
-        out.push(&PackedFloat64Array::from(l.iter().map(|h| h.damage).collect::<Vec<_>>().as_slice()).to_variant());
-        out.push(&PackedFloat64Array::from(l.iter().map(|h| h.applied).collect::<Vec<_>>().as_slice()).to_variant());
-        out.push(&PackedVector3Array::from(l.iter().map(|h| h.point).collect::<Vec<_>>().as_slice()).to_variant());
-        out
+        self.landing.log.columns()
     }
 
     /// One tick at sim time `now_s` (from `SimCore.step_now`, after the sync and before the bolts move): the interceptors' pulses
@@ -722,6 +689,7 @@ impl ScsCapitalGuns {
         let Some(mut core) = self.core.clone() else {
             return out;
         };
+        self.relations = Arc::clone(&core.bind().relations);
         let live = delta.is_finite() && delta > 0.0;
         // Each bolt's shooter's row, for what the guarding ship perceives of it (Q55): only while there are batteries.
         let guarding = !self.guards.book.pulses.is_empty() || self.mounts.iter().any(|m| m.spec.role == ck::ROLE_PD);
@@ -739,8 +707,7 @@ impl ScsCapitalGuns {
                 &mut c.bolts,
                 &c.rows,
                 &self.shooter_rows,
-                &self.hostile,
-                self.factions,
+                &self.relations,
                 &self.missiles,
                 &mut self.mets,
             );
@@ -750,16 +717,20 @@ impl ScsCapitalGuns {
         let guard = core.bind();
         self.owner_rows.clear();
         let rows = &guard.rows;
-        // A ship fires from a live rigid body in play, not from a tier row (the far fire is the tier's).
-        self.owner_rows.extend(self.owners.iter().map(|o| {
-            crate::turret_kernels::firing_row(rows, guard.row_for_kernel(o.body)).map_or(-1, |r| r as i32)
+        // A ship fires from a live rigid body in play, not from a tier row (the far fire is the tier's); a station from where it lies,
+        // against the sides that attacked it.
+        self.owner_rows.extend(self.owners.iter_mut().map(|o| {
+            let row = guard.row_for_kernel(o.body);
+            o.free = guard.station_free_sides(row);
+            keep_clear::close_taken(&o.berths, rows, usize::try_from(row).unwrap_or(usize::MAX), guard.anchored_velocity(), o.free.as_deref(), &mut o.clear);
+            let fires = if o.free.is_some() { crate::grid_kernels::firing_row(rows, row) } else { crate::turret_kernels::firing_row(rows, row) };
+            fires.map_or(-1, |r| r as i32)
         }));
         let world = GunWorld {
             rows,
             hull_rows: &guard.sweep_rows,
             owner_rows: &self.owner_rows,
-            hostile: &self.hostile,
-            factions: self.factions,
+            relations: &self.relations,
             row_of: |id: i64| usize::try_from(guard.row_for_kernel(id)).ok(),
             rest: guard.frame_rest().velocity,
             tier_targets: true,
@@ -768,7 +739,7 @@ impl ScsCapitalGuns {
         self.scratch.lane.begin(self.friendly_fire);
         if live {
             if guarding {
-                let view = GuardView { friendly: &self.friendly, shooter_rows: &self.shooter_rows };
+                let view = GuardView { relations: &self.relations, shooter_rows: &self.shooter_rows };
                 self.guards.step(
                     &mut self.mounts,
                     &self.owners,
@@ -784,6 +755,7 @@ impl ScsCapitalGuns {
                 );
             }
             turret_fold::step(&mut self.mounts, &self.owners, &self.owner_of, &world, delta);
+            gun_house::step(&mut self.mounts, &self.owners, &self.owner_of, &world, delta);
             ck::steer_missiles(&mut self.missiles, &guard.bolts, &self.owners, &world, delta, &mut self.steers);
             ck::step(
                 &mut self.mounts,
@@ -806,7 +778,7 @@ impl ScsCapitalGuns {
         let far_started = std::time::Instant::now();
         self.far_hits.clear();
         self.far_shots.clear();
-        self.land_us = 0.0;
+        self.landing.us = 0.0;
         self.far_rows.clear();
         self.far_rows.extend(self.owners.iter().map(|o| {
             let r = guard.row_for_kernel(o.body);
@@ -822,8 +794,7 @@ impl ScsCapitalGuns {
                 rows,
                 hull_rows: &guard.sweep_rows,
                 owner_rows: &self.far_rows,
-                hostile: &self.hostile,
-                factions: self.factions,
+                relations: &self.relations,
                 row_of: |id: i64| usize::try_from(guard.row_for_kernel(id)).ok(),
                 rest: guard.frame_rest().velocity,
                 tier_targets: true,
@@ -834,11 +805,12 @@ impl ScsCapitalGuns {
                 ticks_per_s: (1.0 / delta).round().max(1.0) as i64,
                 seed: guard.tier_seed,
             };
+            gun_house::step(&mut self.mounts, &self.owners, &self.owner_of, &far_world, delta);
             self.scratch.lane.begin(false); // a far ship's rolls land on their target alone
             cf::step(
                 &mut self.far,
                 &mut self.mounts,
-                &self.owners,
+                &mut self.owners,
                 &self.owner_of,
                 &far_world,
                 &clock,
@@ -972,7 +944,7 @@ impl ScsCapitalGuns {
     // The far hits from `start` as the batch takes them: each one's target, shooter and their factions, the shooter's disguise,
     // and the point in the hit body's frame (from its row, which a far body has instead of a node in play).
     fn gather(&mut self, core: &Gd<ScsSimCore>, store: &Gd<ScsDamageStore>, start: usize) {
-        self.land_hits.clear();
+        self.landing.hits.clear();
         let core = core.bind();
         let store = store.bind();
         let index_of: HashMap<&StringName, u32> = core.factions.iter().enumerate().map(|(i, f)| (f, i as u32)).collect();
@@ -981,7 +953,7 @@ impl ScsCapitalGuns {
                 .ok()
                 .and_then(|r| core.rows.faction_ix.get(r).copied())
                 .unwrap_or(u32::MAX);
-            self.land_hits.push(LandHit {
+            self.landing.hits.push(LandHit {
                 target: h.hull,
                 body: h.body,
                 shooter: h.shooter,

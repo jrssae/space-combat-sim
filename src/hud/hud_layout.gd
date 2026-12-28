@@ -91,6 +91,7 @@ static func compute(input: HudInput) -> HudFrame:
 	_waypoint(input, f)
 	CapitalMarksLayout.compute(input, f)
 	MineMarks.compute(input, f)
+	RepairMarks.compute(input, f)
 	HudStatusLayout.wing(input, f)
 	HudStatusLayout.objectives(input, f)
 	HudStatusLayout.escorts(input, f)
@@ -107,6 +108,8 @@ static func compute(input: HudInput) -> HudFrame:
 		f.items.append(HudSurface.ESCORT)
 	if not f.capital_marks.is_empty():
 		f.items.append(HudSurface.CAPITALS)  # on the window in both views: they line up with the world
+	if not f.repair_marks.is_empty() or f.at_hand != null:
+		f.items.append(HudSurface.REPAIRS)  # as well
 	HudStatusLayout.interact(input, f)
 	return f
 
@@ -226,15 +229,21 @@ static func _target(input: HudInput, f: HudFrame) -> void:
 	f.target_present = true
 	f.target_name = t.display_name
 	f.target_iff = "" if t.role == Targetable.Role.BEACON else Factions.table().display_name(t.faction).to_upper()
+	if t.disabled:
+		f.target_iff += "  DISABLED"
+	if not t.warning.is_empty():
+		f.target_iff += "  " + t.warning
 	f.target_range_m = t.range_m
 	f.target_closing_mps = t.closing_mps
 	f.target_locked = t.is_locked()
 	f.target_lock_note = "  ".join(Array([HudLockNote.ARC[input.gun_bears], input.target_lock_note]).filter(func(part: String) -> bool: return not part.is_empty())) \
 			if f.target_locked else ""
 	f.target_hull = t.hull_fraction
+	f.target_hull_word = ShipLife.word_of(t.hull_part)
+	f.target_hull_word_color = hull_color(t.hull_fraction)
 	f.target_healable = clampf(input.target_healable, 0.0, 1.0)
 	f.target_relation = Factions.relation(input.faction, t.faction)
-	f.target_color = TargetCategories.color_for(f.target_relation, t.role)  # its category's: a civilian is not an ally (M7-T56)
+	f.target_color = TargetCategories.color_for(f.target_relation, t.role, t.faction, t.station)  # its category's: a civilian is not an ally (M7-T56)
 	if t.role == Targetable.Role.BEACON:
 		f.target_nav = true
 	if input.target_unknown:
@@ -242,6 +251,7 @@ static func _target(input: HudInput, f: HudFrame) -> void:
 		f.target_name = TargetMenu.UNKNOWN_LABEL
 		f.target_iff = ""
 		f.target_hull = -1.0
+		f.target_hull_word = ""
 		f.target_relation = Factions.Relation.NEUTRAL
 		f.target_color = TargetCategories.COLORS[TargetCategories.Category.UNKNOWN]
 		f.target_nav = false
@@ -262,6 +272,13 @@ static func _target(input: HudInput, f: HudFrame) -> void:
 		_subsystem(input, f, t)
 	if not input.armed:
 		return  # no gun to lead with
+	if input.is_beam:
+		# Nothing to lead: the diamond stands on the target itself, or the part picked, while the beam reaches it.
+		var there: Dictionary = project(input, t.aim_position())
+		if input.beam_reaches and bool(there["in_front"]):
+			f.lead_pos = there["pos"]
+			f.lead_visible = on_screen(input, f.lead_pos)
+		return
 	# The lead: where the bolt meets the target (a picked subsystem's point), from the mean muzzle position, hidden when there is no solution in range.
 	var lead: Dictionary = InterceptMath.solve(input.muzzle_position, input.own_velocity, t.aim_position(), t.velocity,
 			input.weapon_speed_mps, input.weapon_lifetime_s)
@@ -327,7 +344,7 @@ static func _waypoint(input: HudInput, f: HudFrame) -> void:
 		return
 	f.waypoint_present = true
 	f.waypoint_label = input.waypoint_label
-	f.waypoint_range_m = input.own_position.distance_to(input.waypoint_position)
+	f.waypoint_range_m = input.own_position.distance_to(input.waypoint_near if input.waypoint_near.is_finite() else input.waypoint_position)
 	var shown: Dictionary = project(input, input.waypoint_position)
 	if bool(shown["in_front"]) and on_screen(input, shown["pos"]):
 		f.waypoint_on_screen = true
@@ -345,6 +362,7 @@ static func _waypoint(input: HudInput, f: HudFrame) -> void:
 static func _gauges(input: HudInput, f: HudFrame) -> void:
 	f.hull_fraction = clampf(input.hull_fraction, 0.0, 1.0)
 	f.hull_color = hull_color(f.hull_fraction)
+	f.hull_word = ShipLife.word_of(input.hull_part)
 	f.hull_healable = clampf(input.hull_healable, 0.0, 1.0)
 	f.god = input.god
 	f.own_stealth = HudLockNote.OWN[input.own_spotted]
@@ -355,14 +373,18 @@ static func _gauges(input: HudInput, f: HudFrame) -> void:
 	f.own_zones = input.damage_zones
 	f.own_wire = input.own_wire
 	f.charge_fraction = clampf(input.charge_fraction, 0.0, 1.0)
-	f.armed = input.armed
+	f.armed = input.armed or not input.tool_text.is_empty()
 	f.fire_mode = input.fire_mode
 	f.charge_text = ("CHARGE  %s %s" % [input.fire_mode, input.beams if input.gun_bears < 0 else HudLockNote.ARC[input.gun_bears]]).strip_edges().to_upper()
 	if input.shield_up:  # no longer than the bar under it
 		f.charge_text = "%s  SHIELD UP" % (("%s ON" % input.fire_mode).to_upper() if input.beams.to_lower() == "on" else "CHARGE")
+	if input.tubes.z >= 0:
+		f.charge_text = tubes_text(input.fire_mode, input.tubes)
 	if input.missiles_left >= 0:  # how many are left shows in every mode; while they are chosen the bar is the next one's
 		f.charge_text = "MISSILES  %d" % input.missiles_left if input.missiles_chosen \
 				else "%s  MSL %d" % [f.charge_text, input.missiles_left]
+	if not input.tool_text.is_empty():
+		f.charge_text = input.tool_text
 	var w: float = input.viewport_size.x
 	var h: float = input.viewport_size.y
 	var s: float = f.scale
@@ -384,6 +406,12 @@ static func _gauges(input: HudInput, f: HudFrame) -> void:
 	f.running_lights_pos = f.charge_rect.position + Vector2(0.0, -28.0 * s)
 	var outline := Vector2(150.0, 112.0) * s
 	f.own_silhouette_rect = Rect2(Vector2(margin, h - 104.0 * s - outline.y - 24.0 * s), outline)
+
+
+## What the charge bar says of a capital's launch tubes (`HudInput.tubes`): `MISSILES  3/4  37 LEFT`.
+static func tubes_text(mode: String, tubes: Vector3i) -> String:
+	var said: String = "EMPTY" if tubes.z == 0 else "TUBES LOST" if tubes.y == 0 else "%d/%d  %d LEFT" % [tubes.x, tubes.y, tubes.z]
+	return "%s  %s" % [mode.to_upper(), said]
 
 
 # --- targeting grid --------------------------------------------------------------------------------------------------

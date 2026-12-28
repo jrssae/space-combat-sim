@@ -52,6 +52,7 @@ theme_override_constants/separation = 10
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"Title"
+autowrap_mode = 3
 
 [node name="Scroll" type="ScrollContainer" parent="Margin/Columns/Left/OptionsPanel/Box"]
 unique_name_in_owner = true

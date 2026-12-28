@@ -5,6 +5,7 @@ use super::station::{self as st, GridMounts, Station, StationSections};
 use super::{DamageStore, Hull, Log, LOG_WIDTH};
 
 mod healing;
+mod mending;
 
 const RULES: Rules = Rules {
     subsystem_hull_share: 0.5,
@@ -89,6 +90,18 @@ fn a_plain_hit_lowers_its_section_and_the_total_and_marks_it_damaged() {
     assert_eq!(c.sections[0].hp, 1600.0);
     assert_eq!(c.sections[0].state, cap::DAMAGED);
     assert_eq!(codes(&log), vec![cap::SEC_HP, cap::SECTION_CHANGED, cap::HULL_HP]);
+}
+
+#[test]
+fn a_ship_that_came_apart_is_a_hulk_by_the_hull_it_has_left() {
+    let mut c = ship();
+    let mut log = Log::default();
+    c.set(cap::HULL_MAX, 0, 0, 4_000.0);
+    c.set(cap::HULL_HP, 0, 0, 700.0);
+    c.hit(0, Vector3::new(0.0, 0.0, 0.0), 200.0, &mut log);
+    assert!(!c.disabled, "500 of 4000 is more than a tenth");
+    c.hit(0, Vector3::new(0.0, 0.0, 0.0), 200.0, &mut log);
+    assert!(c.disabled, "300 is not");
 }
 
 #[test]
@@ -219,23 +232,25 @@ fn the_store_hands_out_slots_again_once_freed() {
 
 mod landing_tests {
     use std::collections::HashMap;
+    use std::sync::LazyLock;
 
     use godot::builtin::Vector3;
 
     use super::super::landing::{self as dl, Ctx, LandHit, LandOut, Target};
     use super::super::{DamageStore, Hull};
     use super::ship;
+    use crate::relations::{FRIENDLY, HOSTILE, Relations};
 
     // Two factions: 0 and 1 hostile, each friendly to itself.
-    const RELATION: [u8; 4] = [2, 1, 1, 2];
+    static AT_WAR: LazyLock<Relations> =
+        LazyLock::new(|| Relations::new(2, &[FRIENDLY, HOSTILE, HOSTILE, FRIENDLY]).expect("two factions"));
 
     fn ctx() -> Ctx<'static> {
         Ctx {
             blast: false,
             friendly_fire: false,
             god_mode: false,
-            relation: &RELATION,
-            factions: 2,
+            relations: &AT_WAR,
         }
     }
 

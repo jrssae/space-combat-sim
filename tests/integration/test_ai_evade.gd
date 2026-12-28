@@ -1,5 +1,5 @@
 extends GutTest
-## AC9, evade (M3-T06, architecture §16 D34): an M2 attack raider (`AttackBrain`, a fixed seed) starts 2 km behind a Starfury
+## AC9, evade (M3-T06, architecture §16 D34): a raider on the standard gun run (a fixed seed) starts 2 km behind a Starfury
 ## flown by an `AiPilot` that cannot fight back (attack weight 0) and does not retreat. The same seeded setup is flown twice,
 ## with evade weight 0 (the Starfury only holds position) and 1 (it jinks). Evading must cut the raider's hits on it at least
 ## in half. Real ships in Jolt, real drivers (avoidance included) and the real `HitResolver`; sim time sped up with
@@ -40,6 +40,15 @@ func _profile(evade_weight: float) -> AiProfile:
 	return profile
 
 
+## A pilot that does nothing but the standard gun run, with a steady aim.
+func _gun_run(seed_value: int) -> AiPilot:
+	var profile := AiProfile.new()
+	profile.tactics = load(BrainFactory.DEFAULT_TACTICS_PATH) as RaiderTactics
+	profile.slashing = false
+	profile.aim_error_deg = 0.0
+	return AiPilot.new(profile, seed_value, [BehaviourAttack.new()])
+
+
 ## A Starfury flown by an `AiPilot` with this evade weight at `at`, nose -Z, and an attack raider 2 km behind it.
 ## Returns the counters the ticker fills in.
 func _setup(world: WorldFrame, projectiles: Node3D, resolver: HitResolver, at: Vector3, evade_weight: float,
@@ -59,7 +68,7 @@ func _setup(world: WorldFrame, projectiles: Node3D, resolver: HitResolver, at: V
 		ShipAssembly.OPT_AI: true,
 	})
 	world.spawn(raider.ship, world.to_universe(at + Vector3(0.0, 0.0, 2000.0)), Basis.IDENTITY)  # behind, nose on it
-	raider.driver.brain = AttackBrain.new(load(BrainFactory.DEFAULT_TACTICS_PATH) as RaiderTactics, RAIDER_SEED)
+	raider.driver.brain = _gun_run(RAIDER_SEED)
 	var pilot := AiPilot.new(_profile(evade_weight), PILOT_SEED)
 	evader.driver.brain = pilot
 	var run: Dictionary = {"hits": 0, "evade_ticks": 0, "max_jinks": 0, "raider_fire_ticks": 0, "pilot": pilot,
@@ -76,7 +85,7 @@ func _count(run: Dictionary) -> void:
 	if pilot.current != null and pilot.current.id == &"evade":
 		run["evade_ticks"] = int(run["evade_ticks"]) + 1
 		run["max_jinks"] = maxi(int(run["max_jinks"]), (pilot.current as BehaviourEvade).jinks)
-	if (run["raider"] as AttackBrain).firing:
+	if ((run["raider"] as AiPilot).behaviour(&"attack") as BehaviourAttack).firing:
 		run["raider_fire_ticks"] = int(run["raider_fire_ticks"]) + 1
 
 

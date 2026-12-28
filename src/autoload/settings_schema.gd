@@ -24,7 +24,7 @@ const GROUPS: Array[Dictionary] = [
 	{"id": &"camera_hud", "title": "Camera & HUD", "categories": [&"camera", &"hud"],
 		"help": "The default view, the camera feel and what the HUD shows."},
 	{"id": &"video", "title": "Video", "categories": [&"graphics"],
-		"help": "Rendering quality and effects."},
+		"help": "The menus' text size, rendering quality and effects."},
 	{"id": &"audio", "title": "Audio", "categories": [&"audio"],
 		"help": "Volumes and voices."},
 ]
@@ -33,7 +33,7 @@ const GROUPS: Array[Dictionary] = [
 ## press moves a number), `percent: true` (a number the menu shows in per cent, 1 as 100 %), `exp: true` (the slider's travel and
 ## the D-pad's steps grow with the value, for a range of many times its default; `min` is a multiple of `step`, above 0), `unit`
 ## (shown after a number, such as `s`) and `reset_with` (a console-only entry the page's Defaults puts back together with the
-## entry named).
+## entry named). `arg` names the command-line option (after `--`) that sets the entry for one run: `<arg>=<value>`.
 
 const ENTRIES: Dictionary = {
 	&"pad_layout": {"type": TYPE_ENUM, "default": &"auto", "choices": [&"auto", &"xbox360", &"xbox_one", &"switch", &"playstation", &"generic"],
@@ -99,18 +99,21 @@ const ENTRIES: Dictionary = {
 	&"ram_damage": {"type": TYPE_BOOL, "default": true,
 		"category": &"game", "label": "Ram damage",
 		"doc": "Collisions hurt by the velocity change they cause (rams); off = ships still bounce but take no damage"},
-	&"chase_distance": {"type": TYPE_ENUM, "default": &"normal", "choices": [&"nearer", &"normal", &"farther"],
-		"category": &"game", "label": "Chase camera distance",
-		"doc": "How far behind the ship the chase camera sits, in every ship"},
 	&"camera_default": {"type": TYPE_ENUM, "default": &"chase", "choices": [&"chase", &"cockpit"],
 		"category": &"camera", "label": "Camera at start",
 		"doc": "Camera mode at spawn"},
+	&"chase_distance": {"type": TYPE_ENUM, "default": &"normal", "choices": [&"nearer", &"normal", &"farther"],
+		"category": &"camera", "label": "Chase camera distance",
+		"doc": "How far behind the ship the chase camera sits, in every ship"},
 	&"pause_backdrop": {"type": TYPE_BOOL, "default": true,
 		"category": &"camera", "label": "Pause menu camera move",
 		"doc": "A slow figure-8 camera around your ship behind the pause menu; off = the frozen frame (M5-T42)"},
 	&"pause_backdrop_loop_s": {"type": TYPE_FLOAT, "default": 30.0, "min": 10.0, "max": 120.0,
 		"category": &"camera", "label": "Pause camera loop time", "step": 5.0, "unit": "s",
 		"doc": "Seconds one loop of the pause menu's camera move takes (M5-T42)"},
+	&"menu_text_size": {"type": TYPE_INT, "default": 24, "min": 18, "max": 30,
+		"category": &"graphics", "label": "Menu text size", "step": 1, "arg": "--menu-text-size",
+		"doc": "Font size in pixels of the menus' text; titles, headings and small lines grow and shrink with it. The HUD keeps its size. On the command line, for one run: -- --menu-text-size=28; live"},
 	&"particle_density": {"type": TYPE_FLOAT, "default": 1.0, "min": 0.0, "max": 1.0,
 		"category": &"graphics", "label": "Spark and debris density", "step": 0.05, "percent": true,
 		"doc": "How much of each spark and debris burst is thrown, 0 (none) to 1 (full); 0 costs nothing per frame (M3-T23)"},
@@ -157,9 +160,10 @@ const ENTRIES: Dictionary = {
 		"category": &"hud", "label": "Debug overlay", "menu": false,
 		"doc": "Show the debug overlay"},
 	&"scenario": {"type": TYPE_ENUM, "default": &"combat_sandbox", "choices": [&"combat_sandbox", &"free_flight", &"instructor_route", &"dogfight",
-			&"ship_showcase", &"belt_showcase", &"station_launch", &"station_showcase", &"liner_dock"],
+			&"ship_showcase", &"belt_showcase", &"station_launch", &"station_showcase", &"liner_dock",
+			&"mass_driver_showcase"],
 		"category": &"game", "label": "Scenario", "menu": false,
-		"doc": "The scenario the game loads: the wave sandbox, free flight with the nav buoys, the instructor's route, the dogfight, the nine civilian hulls parked in view (M5-T16), the escort-sized asteroid belt ahead (M5-T29), a launch from Babylon 5's Cobra bay Alpha 3 with your wing (M7-T08), or that launch into the station's showcase with its traffic and the exterior tour (M7-T12)"},
+		"doc": "The scenario the game loads: the wave sandbox, free flight with the nav buoys, the instructor's route, the dogfight, the nine civilian hulls parked in view (M5-T16), the escort-sized asteroid belt ahead (M5-T29), a launch from Babylon 5's Cobra bay Alpha 3 with your wing (M7-T08), or that launch into the station's showcase with its traffic and the exterior tour (M7-T12), or a Primus with a mass driver beside an asteroid field over Epsilon III"},
 	&"skip_front_end": {"type": TYPE_BOOL, "default": false,
 		"category": &"game", "label": "Skip the front end", "menu": false,
 		"doc": "Start straight in the scenario setting, without the front end (headless, console-script and --scenario= runs always do)"},
@@ -420,6 +424,17 @@ func get_default(key: StringName) -> Variant:
 
 func get_choices(key: StringName) -> Array:
 	return get_entry(key).get("choices", [])
+
+
+## The settings the command-line options in `args` ask for: key -> the text given.
+func from_args(args: PackedStringArray) -> Dictionary[StringName, String]:
+	var out: Dictionary[StringName, String] = {}
+	for key: StringName in ENTRIES.keys():
+		var option: String = String(get_entry(key).get("arg", ""))
+		for arg: String in args:
+			if not option.is_empty() and arg.begins_with(option + "="):
+				out[key] = arg.trim_prefix(option + "=")
+	return out
 
 
 ## Human-readable type/range, e.g. "float 0.0..0.3" or "enum chase|cockpit".

@@ -67,6 +67,13 @@ impl Hulls {
         self.version += 1;
     }
 
+    /// Forgets body `body`'s volumes: it has no turret left.
+    pub fn remove(&mut self, body: i64) {
+        if self.by_body.remove(&body).is_some() {
+            self.version += 1;
+        }
+    }
+
     /// Body `body`'s volumes (none when it has not been given any).
     pub fn of(&self, body: i64) -> &[Volume] {
         HashMap::get(&self.by_body, &body).map_or(&[], |v| v.as_slice())

@@ -148,7 +148,7 @@ func place_named(place_name: String, type: String) -> int:
 ## Why `place_named` found no place for a craft of `type`.
 func no_place_text(place_name: String, type: String) -> String:
 	if place_name.to_lower() == ShipDockPorts.BAY and ports.has_visitors_berth():
-		return BayMouthFit.refusal(type)
+		return BayMouthFit.refusal(type, options["bay_name"])
 	return "%s has no place '%s' for a %s (%s)" % [ship.targetable.display_name, place_name, type, ", ".join(ports.names)]
 
 
@@ -260,7 +260,7 @@ func refusal(craft: Ship, port: int = -1) -> String:
 func refusal_for(type: String, has_lock: bool, port: int = -1, local: Vector3 = Vector3.ZERO) -> String:
 	var no_lock: String = "a %s has no docking lock (it lands in bays)" % type
 	if not has_lock and ports.berth_for(type) < 0:
-		return BayMouthFit.refusal(type) if ports.has_visitors_berth() else no_lock
+		return BayMouthFit.refusal(type, options["bay_name"]) if ports.has_visitors_berth() else no_lock
 	var closed: String = closed_reason()
 	if not closed.is_empty():
 		return closed
@@ -268,10 +268,10 @@ func refusal_for(type: String, has_lock: bool, port: int = -1, local: Vector3 = 
 		return "no such collar"
 	if port >= 0 and not ports.takes(port, type, has_lock):
 		if ports.is_visitors(port):
-			return BayMouthFit.refusal(type)
+			return BayMouthFit.refusal(type, options["bay_name"])
 		return "%s takes %s" % [ports.names[port], ", ".join(ports.crafts[port])] if ports.is_berth(port) else "%s has no room for a %s" % [ports.names[port], type] if has_lock else no_lock
 	if collars.is_lost(port) if port >= 0 else rules.place_wanted(type, has_lock, local) < 0:
-		return collars.lost_text() if port >= 0 or ports.mates(type, has_lock) else "%s has no place for a %s" % [ship.targetable.display_name, type]
+		return collars.no_place_text(type, has_lock, port)
 	return ""  # a place that is taken now is waited for (`BerthTraffic`)
 
 
@@ -300,8 +300,8 @@ func start(craft: Ship, port: int = -1, is_player: bool = false, why: StringName
 		index = rules.place_wanted(craft.spec.asset_id, has_lock, local)
 	var entry: Dictionary = {
 		"visit": DockVisit.new(_label(craft), is_player, why), "craft": craft, "port": index, "lock": lock,
-		"mate": Transform3D.IDENTITY, "capability": ShipCapability.from_spec(craft.spec, craft.get_layout()),
-		"cautious": ShipDockRules.cautious(ShipCapability.from_spec(craft.spec, craft.get_layout()), options),
+		"mate": Transform3D.IDENTITY, "capability": craft.capability(),
+		"cautious": ShipDockRules.cautious(ShipCapability.from_spec(craft.flown_spec(), craft.get_layout()), options),
 		"way": null, "driver": _driver_of(craft), "tier_exempt": craft.tier_exempt, "assist": craft.assist_on,
 		"excepted": false, "waiting": false, "named": port >= 0,
 		"berth": false, "fold": null, "passing": false, "turned_back": false,
@@ -348,6 +348,7 @@ func cancel(craft: Ship, reason: String = "cancelled") -> String:
 func _call_off(entry: Dictionary, reason: String) -> void:
 	if bool(entry["berth"]) and bool(entry["excepted"]):
 		entry["turned_back"] = true
+		entry["why"] = reason
 		(entry["visit"] as DockVisit).enter(DockVisit.State.LAUNCHING)
 	else:
 		_end(entry, reason)
@@ -380,7 +381,7 @@ func _physics_process(delta: float) -> void:
 # One visit's tick: its state moves on from what the craft does, and an AI craft gets its command.
 func _step(entry: Dictionary, delta: float, closed: String) -> void:
 	var visit: DockVisit = entry["visit"]
-	var craft: Ship = entry["craft"]
+	var craft: Ship = entry["craft"] if is_instance_valid(entry["craft"]) else null
 	if not is_instance_valid(craft) or not craft.is_inside_tree() or not craft.is_visible_in_tree() or JumpCapability.is_destroyed(craft):
 		_end(entry, "the craft is lost")
 		return
@@ -428,7 +429,7 @@ func _step(entry: Dictionary, delta: float, closed: String) -> void:
 				_drop(entry)
 				if turned_back:
 					given_up += 1
-					gave_up.emit(craft, "cancelled")
+					gave_up.emit(craft, str(entry.get("why", "cancelled")))
 				else:
 					undockings += 1
 					undocked.emit(craft, port)
@@ -469,7 +470,7 @@ func _command(entry: Dictionary) -> FlightCommand:
 		DockVisit.State.LAUNCHING:
 			if entry.has("getaway"):
 				return (entry["getaway"] as DockGetaway).command(collars.leave_mps(entry), capability)
-			entry["leaving"] = not bool(entry["berth"]) or _cleared(entry)
+			entry["leaving"] = (not bool(entry["berth"]) or _cleared(entry)) and collars.is_way_open(entry, craft.global_position, out)
 			return DockAutopilot.lane(craft.global_position, velocity, craft.global_basis, on_lane, out,
 					collars.leave_mps(entry) if bool(entry["leaving"]) else 0.0, capability,
 					PilotSteering.align_roll(craft.global_basis, lies.y, capability.rate_max_rad), nose)
@@ -482,11 +483,11 @@ func _cleared(entry: Dictionary) -> bool:
 	var bay: String = ports.bays[int(entry["port"])]
 	if not bool(entry["passing"]):
 		var hangar: CapitalHangar = CapitalHangar.of(ship)
-		if not rules.mouth_free(entry) or (hangar != null and hangar.held_back()):
+		if not rules.mouth_free(entry) or (hangar != null and (hangar.held_back() or not hangar.beams_clear())):
 			return false
 		entry["passing"] = true
 		tell_hangar(entry, true)
-	var fold: WingFoldNode = entry["fold"]
+	var fold: WingFoldNode = entry["fold"] if is_instance_valid(entry["fold"]) else null
 	if fold != null and is_instance_valid(fold):
 		fold.set_folded(true)
 	var door: BayDoorNode = ship.bay_doors.get(bay) as BayDoorNode
@@ -502,14 +503,14 @@ func tell_hangar(entry: Dictionary, here: bool) -> void:
 
 # The craft is on the collar from now on: held there, moving with the ship.
 func _mate(entry: Dictionary) -> void:
-	var visit: DockVisit = entry["visit"]
 	var craft: Ship = entry["craft"]
-	visit.enter(DockVisit.State.INSIDE)
+	(entry["visit"] as DockVisit).enter(DockVisit.State.INSIDE)
 	if bool(entry["berth"]):
 		entry["passing"] = false
 		tell_hangar(entry, true)  # in its berth: the mouth is free and the door shuts behind it
 	set_excepted(entry, true)
 	dockings += 1
+	MissileRack.docked(craft)
 	craft.set_flight_command(FlightCommand.new())
 	_hold(craft, ship.global_transform * (entry["mate"] as Transform3D))
 	docked.emit(craft, int(entry["port"]))
@@ -525,7 +526,7 @@ func _hold(craft: Ship, mated: Transform3D) -> void:
 # Ends a visit that did not run its course: the craft is let go where it is.
 func _end(entry: Dictionary, reason: String) -> void:
 	var visit: DockVisit = entry["visit"]
-	var craft: Ship = entry["craft"]
+	var craft: Ship = entry["craft"] if is_instance_valid(entry["craft"]) else null
 	var was_mated: bool = visit.state == DockVisit.State.INSIDE or visit.state == DockVisit.State.LAUNCHING
 	visit.cancel(reason)
 	_drop(entry)
@@ -537,11 +538,11 @@ func _end(entry: Dictionary, reason: String) -> void:
 # The dock's hold on the craft ends: its pilot, its own tier rule and its collisions with the ship are as before.
 func _drop(entry: Dictionary) -> void:
 	_entries.erase(entry)
-	var craft: Ship = entry["craft"]
+	var craft: Ship = entry["craft"] if is_instance_valid(entry["craft"]) else null
 	if bool(entry["berth"]):
 		entry["passing"] = false
 		tell_hangar(entry, false)
-		var fold: WingFoldNode = entry["fold"]
+		var fold: WingFoldNode = entry["fold"] if is_instance_valid(entry["fold"]) else null
 		if fold != null and is_instance_valid(fold):
 			fold.set_folded(false)  # clear of the bay, or never in it: the wings spread
 	if is_instance_valid(craft):
@@ -550,7 +551,7 @@ func _drop(entry: Dictionary) -> void:
 		var visit: DockVisit = entry["visit"]
 		if visit.is_player:
 			craft.assist_on = bool(entry["assist"])
-		var driver: AiPilotDriver = entry["driver"]
+		var driver: AiPilotDriver = entry["driver"] if is_instance_valid(entry["driver"]) else null
 		if driver != null and is_instance_valid(driver) and not visit.is_player:
 			driver.in_passage = false
 
@@ -560,7 +561,7 @@ func set_excepted(entry: Dictionary, on: bool) -> void:
 	if bool(entry["excepted"]) == on:
 		return
 	entry["excepted"] = on
-	var craft: Ship = entry["craft"]
+	var craft: Ship = entry["craft"] if is_instance_valid(entry["craft"]) else null
 	if not is_instance_valid(craft) or not is_instance_valid(ship):
 		return
 	if on:

@@ -275,6 +275,21 @@ func test_the_lead_reticle_sits_on_the_projected_intercept_point() -> void:
 	assert_false(HudLayout.compute(input).lead_visible, "a hull without guns leads nothing")
 
 
+func test_a_beams_diamond_stands_on_the_target_or_the_part_picked_while_it_reaches() -> void:
+	var input: HudInput = _hud_input()
+	input.is_beam = true
+	input.beam_reaches = true
+	input.weapon_speed_mps = 0.0
+	input.target = _target(Vector3(60.0, 20.0, -900.0), Vector3(-400.0, 0.0, 10.0))
+	assert_almost_eq(HudLayout.compute(input).lead_pos, HudLayout.project(input, input.target.position)["pos"], Vector2.ONE * TOL)
+	input.target.aim_offset = Vector3(0.0, 0.0, -200.0)
+	var f: HudFrame = HudLayout.compute(input)
+	assert_true(f.lead_visible)
+	assert_almost_eq(f.lead_pos, HudLayout.project(input, Vector3(60.0, 20.0, -1100.0))["pos"], Vector2.ONE * TOL, "the part")
+	input.beam_reaches = false
+	assert_false(HudLayout.compute(input).lead_visible, "out of reach")
+
+
 func test_the_lead_hides_without_a_solution_or_beyond_the_bolts_range() -> void:
 	var input: HudInput = _hud_input()
 	input.weapon_speed_mps = 400.0
@@ -331,6 +346,12 @@ func test_gauges_follow_the_input() -> void:
 	assert_eq(HudLayout.compute(input).charge_text, "CHARGE  GUNS IN ARC")
 	input.gun_bears = 0
 	assert_eq(HudLayout.compute(input).charge_text, "CHARGE  GUNS OUT OF ARC")
+	input.gun_bears = -1
+	input.fire_mode = "missiles"
+	for said: Array in [[Vector3i(3, 4, 37), "MISSILES  3/4  37 LEFT"], [Vector3i(0, 4, 0), "MISSILES  EMPTY"],
+			[Vector3i(0, 0, 12), "MISSILES  TUBES LOST"]]:
+		input.tubes = said[0]
+		assert_eq(HudLayout.compute(input).charge_text, said[1])
 
 
 func test_unlimited_fuel_reads_full_with_the_infinity_flag() -> void:

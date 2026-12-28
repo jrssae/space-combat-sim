@@ -91,6 +91,7 @@ res://tests/unit/test_target_categories.gd
 res://tests/unit/test_target_menu.gd
 res://tests/integration/test_target_menu.gd
 res://tests/unit/test_target_list.gd
+res://tests/unit/test_military_sections.gd
 res://tests/integration/test_target_list.gd
 res://tests/unit/test_feature_edges.gd
 res://tests/unit/test_wire_framing.gd
@@ -100,7 +101,7 @@ res://tests/integration/test_hud.gd
 # AI and wings
 res://tests/unit/test_ai_pilot_selection.gd
 res://tests/unit/test_ai_pilot_reaction.gd
-res://tests/unit/test_attack_brain_states.gd
+res://tests/unit/test_attack_run.gd
 res://tests/unit/test_avoidance_math.gd
 res://tests/unit/test_fire_lane.gd
 res://tests/unit/test_pilot_steering.gd
@@ -184,6 +185,7 @@ res://tests/integration/test_every_mission.gd
 # Waves and encounters
 res://tests/unit/test_wave_plan.gd
 res://tests/unit/test_encounter_plan.gd
+res://tests/unit/test_free_flight_events.gd
 # Game flow, menus, main scene
 res://tests/unit/test_game_flow.gd
 res://tests/integration/test_boot_routing.gd

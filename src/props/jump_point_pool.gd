@@ -210,10 +210,12 @@ func _drive_ready(opener: Node3D) -> bool:
 
 
 # Opening a point empties the opener's drive.
-func _fire_drive(opener: Node3D) -> void:
+# It drains until the point has closed (`JumpVortex.drive`) or it can hold it no longer.
+func _fire_drive(opener: Node3D, point: JumpVortex) -> void:
 	var drive: JumpDrive = JumpCapability.drive_of(opener)
 	if drive != null:
-		drive.fire(SimClock.now())
+		drive.fire(SimClock.now(), point.timing.open_at_s - point.age_s + JumpRun.hold_most_s(opener))
+		point.drive = drive
 
 
 # A point to open: the next free one after the last taken, else the oldest open one, taken back.
@@ -251,7 +253,7 @@ func _open(point: JumpVortex, xform: Transform3D, direction: JumpVortex.Directio
 	if opener != null:
 		point.hold_by(opener, JumpCapability.hold_range_of(opener))
 		point.waits_for_opener = by_rule
-		_fire_drive(opener)
+		_fire_drive(opener, point)
 
 
 ## Ends every opening at once, with no close and no collapse, and lets the ships in their funnels go whole (a run's end).

@@ -45,7 +45,7 @@ scripts/input_latency.gd         the input latency probe: a pad press on the fak
   `row_commands` less the bodies something else commanded since the launch (`release_command` records them) -> the
   events to the drivers that joined the previous tick (the ship's first command from its row, a changed trigger, a target
   to select, a rammer or route follower to read) -> the hits, liveness, wakes and newly hosted drivers that arrived
-  meanwhile applied -> the contexts, the frame and the relation matrix pushed -> the snapshot taken and this tick's job
+  meanwhile applied -> the contexts, the frame and the relations pushed -> the snapshot taken and this tick's job
   launched. A scheduled job's result (its output, events, hosted slots and commands) is parked at its join, early or
   not, until `join_step` hands it over, so a single `think` while the job is out loses nothing.
   Each launched driver is stamped with the pilot flying its ship at the launch (and each hosted slot with its driver and
@@ -57,7 +57,7 @@ scripts/input_latency.gd         the input latency probe: a pad press on the fak
   zero.
 - **While the brains are away.** `set_driver_hits`, `set_driver_live`, `wake_driver` and `host_driver` queue and apply at
   the join (which is when today's hits reach the next think too). The hosted readers (`slot_output`, `slot_think_count`,
-  `driver_dt`, `slot_attack_target`, `driver_state`, `hosted_count`) read a view taken at the launch until `join_step`
+  `driver_dt`, `slot_attack_target`, `hosted_count`) read a view taken at the launch until `join_step`
   hands the job over, whatever an early join brought back, so no reader sees a think before the tick that applies it.
   `describe`, `path_visited` and `path_results` (the HUD roster reads `describe` every frame) answer from a per-slot cache
   refreshed at every launch for the slots asked since the last one; a slot not asked before joins the job early. Anything

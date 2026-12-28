@@ -84,7 +84,8 @@ class PieceSpec:
     """A render piece: its atlas, and for a rotating one its pivot (authored frame, on its axis), axis and spin. A part with two poses
     has a swing in place of a spin, done in ``move_s`` seconds: modeled open, it closes round its axis by ``closed_deg``; modeled closed, it
     opens by sliding ``open_m`` along its axis. One that turns may draw in as it closes, to ``closed_width`` of what it measures along its
-    axis (a Vorlon petal, wide when open). A piece that ``runs_open`` spins only while its ship stands open."""
+    axis (a Vorlon petal, wide when open). A piece that ``runs_open`` spins only while its ship stands open. A ``fixed`` one never moves:
+    it is apart for an atlas of its own, and so it can break off a ship that flies on."""
 
     name: str = HULL_PIECE
     atlas_px: int = 2048
@@ -96,9 +97,12 @@ class PieceSpec:
     closed_width: float = 1.0
     open_m: float = 0.0
     runs_open: bool = False
+    fixed: bool = False
     high_quality_color: bool = False  # its color and glow maps imported with the better compression: dark grays and dim light keep an even hue
     high_quality_finish: bool = False  # and its roughness and metal: on a coarse atlas the edge between skin and paint shows no blocks
+    fine_color: bool = False  # the full set's color map alone in the better compression, counted in the budget: no blotches of false color up close
     band_shrink: int = 1  # its crease band map this many times smaller than its atlas (1 or 2; M10-T68, Q121)
+    normal_shrink: int = 1  # its normal map this many times smaller than its atlas: a hull whose shape is all in its faces has next to nothing in it
     # An enormous piece is drawn in render sections, each its own LOD chain (docs/howto-capital-ship.md, "Slicing an enormous
     # hull"): their names bow to stern, and the cut planes between them as authored z (one fewer, ascending).
     slices: tuple[str, ...] = ()
@@ -113,7 +117,7 @@ class PieceSpec:
         way = {"closed_deg": float(self.closed_deg)} if self.closed_deg != 0.0 else {"open_m": float(self.open_m)}
         narrow = {"closed_width": float(self.closed_width)} if self.closed_width != 1.0 else {}
         swing = {"swing": {**way, **narrow, "move_s": float(self.move_s)}} if self.swings else {}
-        return {"spin_rad_s": float(self.spin_rad_s), **swing, **({"runs_open": True} if self.runs_open else {})}
+        return {"spin_rad_s": float(self.spin_rad_s), **swing, **({"runs_open": True} if self.runs_open else {}), **({"fixed": True} if self.fixed else {})}
 
     @property
     def swings(self) -> bool:
@@ -166,9 +170,13 @@ class CapitalSpec:
     markings: tuple[tuple[str, Marking], ...] = ()  # painted or lit decals baked into the hull's maps, by the module they belong to
     indoors: Mapping[str, Callable[[np.ndarray], np.ndarray]] = dataclasses.field(default_factory=dict)  # by piece: which points (authored frame) lie in a hold the sun never lights, beside the bays' halls
     piece_surface: Mapping[str, Mapping[str, Any]] = dataclasses.field(default_factory=dict)  # more keys for one piece's opaque surface entries
+    # By piece: a finer mesh (authored frame) whose shape its normal map carries, and how far each of that mesh's vertices reaches, m.
+    fine_meshes: Mapping[str, tuple[Mesh, float]] = dataclasses.field(default_factory=dict)
+    piece_tiles: Mapping[str, Any] = dataclasses.field(default_factory=dict)  # by piece: a near tile of its own in place of the skin's (``name``, ``px``, ``tile_m``, ``maps(seed)``)
     far_care: far_mesh.FarCare = far_mesh.FarCare()  # what its far meshes are cut with
     far_levels: tuple[far_levels.FarLevel, ...] = far_levels.STANDARD  # the lighter meshes that stand in for it, nearest first
     mass_off_axis: bool = False  # its mass lies well above or below y = 0: the ship turns about where that is, not about the axis
+    shells: Callable[[], np.ndarray] | None = None  # every closed solid's triangles (authored frame), for a hull whose modules leave out faces shut inside others
     origin: tuple[float, float] | None = None  # the body origin's (y, z), kept through a change of what is visible; None: the visible surface's centroid
 
 
@@ -195,6 +203,8 @@ def problems(spec: CapitalSpec) -> list[str]:
     pieces = {p.name: p for p in spec.pieces}
     if len(pieces) != len(spec.pieces) or HULL_PIECE not in pieces:
         out.append(f"pieces must have unique names and include {HULL_PIECE!r}")
+    if any(p.normal_shrink != 1 for p in spec.pieces[1:]):
+        out.append("only the first piece may take a smaller normal map: the budget counts no other")
     if len(set(names)) != len(names):
         out.append("section names must be unique")
     for s in sections:
@@ -234,10 +244,9 @@ def problems(spec: CapitalSpec) -> list[str]:
     if engines and abs(thrust - 1.0) > SHARE_TOLERANCE:
         out.append(f"the engines' thrust shares add up to {thrust:.6f}, not 1")
     for p in spec.pieces:
-        if p.name != HULL_PIECE and (p.spin_rad_s == 0.0) != p.swings or p.closed_deg != 0.0 and p.open_m != 0.0:
-            out.append(f"piece {p.name!r}: a piece beside the hull moves, and needs a spin or a closed pose, not both")
-        if p.name == HULL_PIECE and (p.spin_rad_s != 0.0 or p.swings):
-            out.append("the hull piece does not spin or swing")
+        ways = (p.spin_rad_s != 0.0) + (p.closed_deg != 0.0) + (p.open_m != 0.0) + p.fixed
+        if ways != (p.name != HULL_PIECE):
+            out.append(f"piece {p.name!r}: a piece beside the hull needs a spin, a closed pose or a slide, not both, or is fixed; the hull does not spin or swing")
         if abs(p.closed_deg) > 180.0 or (p.swings and p.move_s <= 0.0):
             out.append(f"piece {p.name!r}: it closes by up to 180 degrees either way, in some time")
         if not 0.1 <= p.closed_width <= 1.0 or (p.closed_width != 1.0 and p.closed_deg == 0.0):
@@ -294,9 +303,10 @@ def hardpoint_lists(modules: Sequence[cp.Module], offset: np.ndarray) -> dict[st
     lettering, ``core/glyphs.py``) and, when the hull has any, ``doors`` (a bay's roll-up door), ``docking_ports`` (collars, in
     the small craft's form: ``position``, ``out``, ``up``), ``seats`` (the guns the model shows, M10-T68), ``cradles`` (the
     pads fighters dock on outside the hull, in the form ``CarrierCradles`` reads), ``emitters`` (whose beams meet at the spec's
-    ``meeting_point``) and ``jets`` (its maneuvering jets), in module order."""
+    ``meeting_point``), ``jets`` (its maneuvering jets) and ``gun_houses`` (what weapons that name it in ``rides`` turn with), in
+    module order."""
     out: dict[str, list[dict[str, Any]]] = {"weapons": [], "bays": [], "engines": [], "lights": [], "marks": [], "doors": [], "docking_ports": [],
-                                            "seats": [], "cradles": [], "emitters": [], "jets": []}
+                                            "seats": [], "cradles": [], "emitters": [], "jets": [], "gun_houses": []}
     for m in modules:
         for h in m.hardpoints:
             base = {"name": h.name, "section": m.section, "position": cv.r(h.position - offset)}
@@ -321,11 +331,13 @@ def hardpoint_lists(modules: Sequence[cp.Module], offset: np.ndarray) -> dict[st
                 reach = float(params.pop("approach_m"))
                 out["cradles"].append({**base, **params, "forward": cv.r(h.forward), "up": cv.r(h.up), "approach_from": cv.r(h.position + reach * h.up - offset),
                                        "approach": cv.r(-h.up), "release": cv.r(h.up)})
+            elif h.kind == cp.GUN_HOUSE:
+                out["gun_houses"].append({**base, "forward": cv.r(h.forward), "up": cv.r(h.up), **params})
             elif h.kind == cp.EMITTER:
                 out["emitters"].append({**base, "forward": cv.r(h.forward), "up": cv.r(h.up), **params})
             else:
                 out["lights"].append({**base, "direction": cv.r(h.forward), **params})
-    for optional in ("doors", "docking_ports", "seats", "cradles", "emitters", "jets"):
+    for optional in ("doors", "docking_ports", "seats", "cradles", "emitters", "jets", "gun_houses"):
         if not out[optional]:
             del out[optional]  # a hull without them writes what it always did
     return out
@@ -367,20 +379,23 @@ def _write_detail(out_dir: Path, spec: CapitalSpec, seed: int, px: int) -> tuple
     maps = spec.style.skin.detail_tile(px, seed)
     if maps is None:
         return [], {}
+    return _write_tile(out_dir, f"{spec.asset_id}_detail", maps, getattr(spec.style.skin, "tile", None), float(spec.style.skin.tile_m), px)
+
+
+def _write_tile(out_dir: Path, stem: str, maps: Mapping[str, np.ndarray], tile: Any, tile_m: float, px: int) -> tuple[list[Path], dict[str, Any]]:
     files: list[Path] = []
     names: dict[str, Any] = {}
     for key in DETAIL_KEYS:
-        name = f"{spec.asset_id}_detail_{key}.png"
+        name = f"{stem}_{key}.png"
         png = write_png(out_dir / name, maps[key])
         sidecar = Path(str(png) + ".import")
         sidecar.write_text(import_sidecar(key), encoding="utf-8", newline="\n")
         files += [png, sidecar]
         names[key] = name
     # A tile made to turn is turned cell by cell in the game; one that darkens by a known mean has it baked into the far maps.
-    tile = getattr(spec.style.skin, "tile", None)
     turns = {"turns": True} if getattr(tile, "turnable", False) else {}
     mean = {"mean": round(float(tile.mean()), 4)} if callable(getattr(tile, "mean", None)) else {}
-    return files, {**names, "tile_m": float(spec.style.skin.tile_m), "px": int(px), **turns, **mean}
+    return files, {**names, "tile_m": tile_m, "px": int(px), **turns, **mean}
 
 
 def _joint(section: Section, shapes: Sequence[col.Shape], centre: np.ndarray) -> np.ndarray:
@@ -421,11 +436,12 @@ def _set_crossings(weapons: list[dict[str, Any]], pieces: Sequence[_Piece], offs
 
 def build(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
     """Generate the capital hull into ``ctx.out_dir``. Options: ``spacing`` (m, the surface samples'), ``atlas_px`` (every
-    piece's atlas, for small test builds), ``detail_px`` (the shared tile), ``far_mesh`` (false: no far meshes),
+    piece's atlas, for small test builds), ``detail_px`` (the shared tile), ``far_mesh`` (false: no far meshes), ``torn_metal`` (false: the chunks stay
+    open and ungrouped, for a test build that does not look at them),
     ``cover_spacing`` (m: the skin samples the collision's cover is measured on are thinned to this, for a hull whose skin
     has millions of them; default the surface samples' own)."""
     outputs = _build_ship(spec, ctx)
-    if chunk_pieces.torn_metal(spec.asset_id):
+    if ctx.option("torn_metal", True) and chunk_pieces.torn_metal(spec.asset_id):
         out_dir, known = Path(ctx.out_dir), set(outputs.files)
         chunk_pieces.redo(out_dir)
         made = [out_dir / f"{name}{end}" for name in chunk_pieces.files(json.loads((out_dir / HARDPOINTS_NAME).read_text(encoding="utf-8"))["chunks"])
@@ -474,6 +490,10 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
 
     detail_files, detail = _write_detail(out_dir, spec, ctx.seed, int(ctx.option("detail_px", spec.detail_px)))
     files: list[Path] = list(detail_files)
+    own_tiles: dict[str, dict[str, Any]] = {}
+    for tile in {t.name: t for t in spec.piece_tiles.values()}.values():
+        tile_files, own_tiles[tile.name] = _write_tile(out_dir, f"{spec.asset_id}_{tile.name}", tile.maps(ctx.seed), tile, float(tile.tile_m), int(tile.px))
+        files += tile_files
     pieces: list[_Piece] = []
     chunks: list[dict[str, Any]] = []
     shapes = section_shapes(modules, sections, spec.collision)
@@ -489,17 +509,25 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
         piece_ctx = dataclasses.replace(ctx, options={"atlas_px": p.atlas_px, **ctx.options})
         style = spec.style.style if p.band_shrink == 1 else dataclasses.replace(
             spec.style.style, extra={**spec.style.style.extra, "crease_band_map_shrink": p.band_shrink})
+        fine = None
+        if p.name in spec.fine_meshes:
+            shape, reach_m = spec.fine_meshes[p.name]
+            fine = shape.transformed(np.eye(3), tuple(-piece.frame))
+            style = dataclasses.replace(style, extra={**style.extra, "fine_reach_m": reach_m})
         cuts = cuts_from_planes(p.slices, [z - float(piece.frame[2]) for z in p.slice_z]) if p.slices else ()
         own = [h for section, h in halls if by_name[section].piece == p.name]
-        solid = _solid([m for m in modules if by_name[m.section].piece == p.name], piece.frame) if p.walls_inside else None
+        solid = None
+        if p.walls_inside:
+            solid = solid_of(spec.shells() - piece.frame) if spec.shells is not None else _solid([m for m in modules if by_name[m.section].piece == p.name], piece.frame)
         piece.hull = cv.write_hull(out_dir, piece.stem, cv.hull_parts(mine, piece.frame, marks), piece.sections, style, piece_ctx, comments,
-                                   low_shrink=LOW_SHRINK, high_quality_color=p.high_quality_color, high_quality_finish=p.high_quality_finish, interior=_hall_faces(own, piece.frame, spec.indoors.get(p.name)), sections=cuts,
-                                   open_volume=_hall_space(own, piece.frame), solid=solid, backs=p.backs)
+                                   low_shrink=LOW_SHRINK, high_quality_color=p.high_quality_color, high_quality_finish=p.high_quality_finish, fine_color=p.fine_color, normal_shrink=p.normal_shrink, interior=_hall_faces(own, piece.frame, spec.indoors.get(p.name)), sections=cuts,
+                                   open_volume=_hall_space(own, piece.frame), solid=solid, backs=p.backs, fine_mesh=fine)
+        near = own_tiles[spec.piece_tiles[p.name].name] if p.name in spec.piece_tiles else detail
         files += piece.hull.files
         for surface in piece.hull.mesh_section["surfaces"]:
             if not surface["blend"]:
-                if detail:
-                    surface["world_detail"] = dict(detail)
+                if near:
+                    surface["world_detail"] = dict(near)
                 surface.update(spec.style.surface)
                 surface.update(spec.piece_surface.get(p.name, {}))
         at = piece.frame - offset  # the piece's origin in the body frame
@@ -612,6 +640,9 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
     atlases, tile_px = [int(p.hull.mesh_section["atlas_px"]) for p in pieces], int(detail.get("px", 0))
     bands = [int(p.hull.mesh_section["atlas_px"]) // p.spec.band_shrink for p in pieces
              if any(s.get("band") for s in p.hull.mesh_section.get("surfaces", []))]
+    normal_px = atlases[0] // spec.pieces[0].normal_shrink if spec.pieces[0].normal_shrink > 1 else 0
+    fine = [px for px, p in zip(atlases, pieces, strict=True) if p.spec.fine_color]
+    more_tiles = [t["px"] for t in own_tiles.values()]
     manifest = build_manifest(
         asset_id=spec.asset_id,
         generator_version=spec.generator_version,
@@ -628,8 +659,8 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
             "chunks": [c["name"] for c in chunks],
             "surface_spacing_m": spacing,
             "dimensions_m": {"length": hp["length_m"], "span": hp["span_m"], "height": hp["height_m"]},
-            "budget": {"class": spec.ship_class, "triangles": triangles, "texture_mb": round(texture_mb(atlases, tile_px, band_px=bands), 2),
-                       "texture_mb_low": round(low_set_mb(atlases, tile_px, band_px=bands), 2)},
+            "budget": {"class": spec.ship_class, "triangles": triangles, "texture_mb": round(texture_mb(atlases, tile_px, normal_px, bands, fine, more_tiles), 2),
+                       "texture_mb_low": round(low_set_mb(atlases, tile_px, normal_px, bands, fine, more_tiles), 2)},
             "skin": spec.style.skin.name,
             **({"notes": list(spec.notes)} if spec.notes else {}),
             "far": far_section(at_rest, np.concatenate(faces)),

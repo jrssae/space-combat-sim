@@ -30,8 +30,9 @@ class Entry extends RefCounted:
 	var state: StringName = ObjectiveBook.HIDDEN
 	var success: Trigger = null
 	var fail: Trigger = null
-	## An actor the objective is about first of all (a place to reach), ahead of its triggers' own; "" for none.
-	var subject: String = ""
+	## What the objective leads to, by name: each one in play is a row of the target menu. None: the first of its triggers'
+	## actors in play, else their place.
+	var leads := PackedStringArray()
 
 
 ## Adds the scenario's `mission.objectives[]`: `{id, text?, primary? (true), active? (false), subject?, success?, fail?}`, the triggers in
@@ -66,13 +67,13 @@ func declare(entries: Variant, system: StringName = &"local") -> String:
 		var active: Variant = d.get("active", false)
 		if typeof(active) != TYPE_BOOL:
 			return "%s.active must be true or false" % where
-		var about: Variant = d.get("subject", "")
-		if not (about is String):
-			return "%s.subject must be an actor's name" % where
+		var leads: Variant = _names(d.get("subject", []))
+		if leads == null:
+			return "%s.subject must be an actor's name, or a list of names" % where
 		var entry := Entry.new()
 		entry.id = key
 		entry.text = text as String
-		entry.subject = (about as String).strip_edges()
+		entry.leads = leads
 		entry.primary = primary as bool
 		entry.state = ACTIVE if active else HIDDEN
 		for slot: String in ["success", "fail"]:
@@ -193,17 +194,27 @@ func active() -> Array[Dictionary]:
 	return out
 
 
-## What the active objective `id` is about (M5-T25, the target menu's objectives): `{actors: PackedStringArray, point:
-## UniversePos or null}`, from its own `subject` (M8-T08: the escort's NAV BETA), its success trigger and then its fail
-## trigger. The actors are in that order, the player left out; `point` is the first fixed place a trigger names. Both empty
-## for an objective that names neither.
+## Changes what `id` leads to, from now on; an empty list goes back to what its triggers name. False when there is no such
+## objective.
+func set_subject(id: StringName, names: PackedStringArray) -> bool:
+	var entry: Entry = _find(id)
+	if entry == null:
+		return false
+	entry.leads = _names(Array(names))
+	error = ""
+	return true
+
+
+## What objective `id` is about (the target menu's objectives): `{leads, actors: PackedStringArray, point: UniversePos or
+## null}`. `leads` are the names it was given to lead to; `actors` are those of its success trigger and then its fail trigger,
+## the player left out, and `point` the first fixed place a trigger names. All empty for an objective that names nothing.
 func subject(id: StringName) -> Dictionary:
+	var leads := PackedStringArray()
 	var actors := PackedStringArray()
 	var point: UniversePos = null
 	var entry: Entry = _by_id.get(id)
 	if entry != null:
-		if not entry.subject.is_empty():
-			actors.append(entry.subject)
+		leads = entry.leads.duplicate()
 		for trigger: Trigger in [entry.success, entry.fail]:
 			if trigger == null:
 				continue
@@ -212,7 +223,19 @@ func subject(id: StringName) -> Dictionary:
 			for actor: String in trigger.actors():
 				if MissionWorld.key(actor) != "player" and not actors.has(actor):
 					actors.append(actor)
-	return {"actors": actors, "point": point}
+	return {"leads": leads, "actors": actors, "point": point}
+
+
+# A name or a list of names, trimmed; null for anything else or an empty name in a list.
+static func _names(raw: Variant) -> Variant:
+	var listed: Array = [raw] if raw is String else (raw as Array if raw is Array else [null])
+	var out := PackedStringArray()
+	for name: Variant in listed:
+		if not (name is String) or ((name as String).strip_edges().is_empty() and not raw is String):
+			return null
+		if not (name as String).strip_edges().is_empty():
+			out.append((name as String).strip_edges())
+	return out
 
 
 ## Every primary objective is done (and there is at least one).

@@ -21,11 +21,11 @@ const ENTRY_OUT_M: float = 3000.0
 const ENTRY_HOLD_S: float = 1.0
 ## Arrivals for the docking bay queue at their own points along its axis, this far apart, and take the lane one at a time.
 const QUEUE_SPACING_M: float = 700.0
-## Arrivals turn off this far out from the gate on their own side.
-const GATE_CLEAR_M: float = 3000.0
-## The run's last stretch follows the gate's axis from this far out. A departure from farther off turns in there on its own
-## side and closes on the axis gently down to the gate's departure point: it reaches the line-up with little drift across the
-## axis and little way to go across it, which a heavy hull's RCS could not brake or cover in time.
+## The run's last stretch follows the gate's axis from this far out. An arrival makes for its own side there: it comes out at 200 m/s,
+## and one told to be on its side nearer in flew past, turned round and came back into the next one out of the gate. A departure
+## from farther off turns in there on its own side and closes on the axis gently down to the gate's departure point: it reaches
+## the line-up with little drift across the axis and little way to go across it, which a heavy hull's RCS could not brake or
+## cover in time.
 const AXIS_RUN_M: float = 8000.0
 ## An undocking ship waits in the void behind the inner doors at most this long for them to open, seconds.
 const UNDOCK_WAIT_S: float = 600.0
@@ -61,29 +61,44 @@ static func transit_route(s: Station, gate: Jumpgate, world: WorldFrame, lane: A
 	transit.lane = true
 	transit.cruise_mps = TRANSIT_CRUISE_MPS
 	if from_gate and gate != null:
-		transit.add_lane(world.to_universe(gate_side(s, gate, 1.0)))
+		transit.add_lane(world.to_universe(axis_point(s, gate, 1.0, AXIS_RUN_M)))
 	transit.add_lane(world.to_universe(xform * ((lane[0]["at"] as Vector3) - inward * out_m)), ENTRY_HOLD_S)
 	return transit
 
 
-## The way out through the gate: onto the departures' side of the gate's axis `AXIS_RUN_M` out first, unless `from` (World)
-## is already nearer the gate than that, then the gate's own departure route.
-static func departure_route(s: Station, gate: Jumpgate, world: WorldFrame, from: Vector3 = Vector3.INF) -> Route:
+## The way out through the gate for a ship of `capability` at `from` (World): onto the departures' side of the gate's axis `AXIS_RUN_M`
+## out first, unless it is already nearer the gate than that, then the gate's own departure route, at `outbound_mps`.
+static func departure_route(s: Station, gate: Jumpgate, world: WorldFrame, from: Vector3, capability: ShipCapability = null) -> Route:
 	var through: Route = gate.departure_route(world, TRANSIT_CRUISE_MPS)
 	var route := Route.new()
 	route.name = through.name
 	route.pace = Route.PACE_NONE
-	route.cruise_mps = TRANSIT_CRUISE_MPS
-	if not from.is_finite() or (from - gate.global_position).dot(_toward(s, gate)) > AXIS_RUN_M:
+	route.cruise_mps = outbound_mps(s, gate, from, capability) if capability != null else TRANSIT_CRUISE_MPS
+	if _turns_in(s, gate, from):
 		route.add(world.to_universe(axis_point(s, gate, -1.0, AXIS_RUN_M)))
 	for i: int in through.count():
 		route.add(through.waypoint(i).position)
 	return route
 
 
-## A point `GATE_CLEAR_M` from the gate toward the station, on the arrivals' (`side` 1) or the departures' (-1) side of the run.
-static func gate_side(s: Station, gate: Jumpgate, side: float) -> Vector3:
-	return axis_point(s, gate, side, GATE_CLEAR_M)
+## The speed a ship of `capability` at `from` (World) leaves through the gate at: the traffic's cruise, but slow enough to turn onto the
+## gate's axis on the way in (`turn_in_mps`). At the others' cruise a heavy freighter drifts on across the axis and past the mouth.
+static func outbound_mps(s: Station, gate: Jumpgate, from: Vector3, capability: ShipCapability) -> float:
+	if not _turns_in(s, gate, from):
+		return TRANSIT_CRUISE_MPS  # it comes in beside the axis already
+	var way: Vector3 = (axis_point(s, gate, -1.0, AXIS_RUN_M) - from).normalized()
+	return minf(TRANSIT_CRUISE_MPS, turn_in_mps(capability, way.cross(_toward(s, gate)).length(), AXIS_RUN_M - gate.departure_point.length()))
+
+
+## The fastest a ship of `capability` flies whose side thrusters take its way across an axis off it (`across`, as a share of its speed)
+## before it has gone `room_m` along the axis.
+static func turn_in_mps(capability: ShipCapability, across: float, room_m: float) -> float:
+	return sqrt(minf(capability.a_rcs.x, capability.a_rcs.y) * room_m / maxf(across, 0.001))
+
+
+# Whether a ship at `from` is so far out that it turns in onto the gate's axis on its way.
+static func _turns_in(s: Station, gate: Jumpgate, from: Vector3) -> bool:
+	return (from - gate.global_position).dot(_toward(s, gate)) > AXIS_RUN_M
 
 
 ## A point `out_m` from the gate toward the station, on the arrivals' (`side` 1) or the departures' (-1) side of the axis.

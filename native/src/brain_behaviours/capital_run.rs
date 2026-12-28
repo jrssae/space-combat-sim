@@ -3,6 +3,8 @@
 // interceptors, the engines, the bays), firing from 1 500 m down to 400 m; breaks off across the nearest beam's arc; opens to
 // 3 km; and sets up again. A squadron that lost half its ships (`capital_abort`) regroups 5 km off instead. The gun run
 // itself is the attack's own (`AttackBrainState`), held to the run's ranges.
+use std::f64::consts::TAU;
+
 use godot::builtin::Vector3;
 
 use crate::brain_maths::{self, FlightCmd, Pcg, hash_seed};
@@ -11,13 +13,14 @@ use crate::capital_brain::{
     BrainMount, CapitalSpec, MOUNT_BEAM, MOUNT_LAUNCHER, POINT_BAY, POINT_ENGINE, ROLE_AC, ROLE_AF, ROLE_DUAL, ROLE_PD,
     RunTuning,
 };
+use crate::prey;
 use crate::surface;
-use crate::v3::{add, cross, dist_sq, dot, length, normalized, scale, sub, xform, xform_inv};
+use crate::v3::{add, clampf, cross, dist_sq, dot, length, minf, normalized, scale, sub, xform, xform_inv};
 
 use super::Ship;
 use super::attack_brain::AttackBrainState;
-use super::steer::{Wish, detour, seek_velocity};
-use super::tick::Tick;
+use super::steer::{Wish, detour, lane_clear, seek_velocity};
+use super::tick::{Prey, Tick};
 
 /// The legs of a run (`LEG_NAMES`).
 pub const LEG_SETUP: u8 = 0;
@@ -48,9 +51,18 @@ fn coverage_weight(m: &BrainMount) -> f64 {
 // The set-up point is reached within this, m; the run turns in from up to this far off the planned line, rad (cos).
 const SETUP_REACHED_M: f64 = 500.0;
 const ON_LINE_COS: f32 = 0.9;
+// Dead astern, in a hull's own frame.
+const ASTERN: Vector3 = Vector3::new(0.0, 0.0, 1.0);
+// A raider closing on its prey keeps to a speed it can stop from on this share of its retros, and backs off at most this fast, m/s.
+const HOLD_BRAKE_SHARE: f64 = 0.7;
+const HOLD_BACK_MPS: f64 = 20.0;
 // The share of the arcs' weight a way round costs, and of a random tie-break per run, so a squadron spreads its runs.
 const TRAVEL_COST: f64 = 0.15;
 const JITTER: f64 = 0.1;
+// How far past the edge of a gun's clear side a raider comes round to, as a cosine.
+const GUN_ROOM_COS: f64 = 0.15;
+// How fast a raider slides aside while another is in its line of fire, m/s.
+const ASIDE_MPS: f64 = 15.0;
 // The slowest a set-up or regroup closes on its point, m/s, and over how long it meets the distance, s.
 const SETUP_MIN_MPS: f64 = 20.0;
 const ARRIVE_S: f64 = 3.0;
@@ -71,6 +83,8 @@ pub struct CapitalRun {
     pub goal: Vector3,
     pub firing: bool,
     pub last_range_m: f64,
+    /// A raider's run that closes on its prey no faster than it can stop: nothing for the avoidance to do about that hull.
+    pub holds_off: bool,
 }
 
 impl CapitalRun {
@@ -89,6 +103,7 @@ impl CapitalRun {
             goal: Vector3::ZERO,
             firing: false,
             last_range_m: f64::INFINITY,
+            holds_off: false,
         }
     }
 
@@ -216,6 +231,106 @@ impl CapitalRun {
         cmd.rot = brain_maths::face(&p.basis, face, ship.capability.rate_max, brain_maths::K_FACE);
         seek_velocity(cmd, p, &ship.capability, v_des, false, wish);
         false
+    }
+
+    /// One think of a raider's run on `prey` at row `t` (its marker `target_id`): at the engine nearest it, from astern where
+    /// the hull is not in the way, or with `guns` at the nearest gun, from that gun's side of the hull. It comes round to where
+    /// the shot is clear, closes in and stays there, firing; whether the trigger is held.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn stop(
+        &mut self,
+        tick: &Tick,
+        ship: &Ship,
+        gun: &mut AttackBrainState,
+        prey: &Prey,
+        guns: bool,
+        t: usize,
+        target_id: i64,
+        dt: f64,
+        cmd: &mut FlightCmd,
+        wish: &mut Wish,
+    ) -> bool {
+        if target_id != self.target_id {
+            self.restart(target_id);
+        }
+        self.plan_s += dt;
+        self.holds_off = false;
+        let (n, p, rows) = (&tick.raiders, &tick.p, tick.rows);
+        let (centre, basis) = (rows.positions[t], rows.bases[t]);
+        let at_local = xform_inv(&basis, sub(p.position, centre));
+        let gunner = if guns { prey.gun(at_local) } else { None };
+        let part = gunner.or_else(|| prey.engine(at_local)).unwrap_or(Vector3::ZERO);
+        let (side, side_cos) = gunner.map_or((ASTERN, n.astern_cos), |g| (prey::side_of(g), prey::GUN_CLEAR_COS));
+        self.aim_local = Some(part);
+        let aim_point = add(centre, xform(&basis, part));
+        let from_part = sub(at_local, part);
+        let gap = f64::from(length(from_part));
+        self.last_range_m = gap;
+        let v_point = tick.velocity_at(t, aim_point);
+        let bearing = if gap > 1e-3 { normalized(from_part) } else { side };
+        if f64::from(dot(bearing, side)) < side_cos {
+            if self.leg != LEG_SETUP || self.plan_s >= n.replan_s {
+                self.enter(LEG_SETUP);
+                self.plan_s = 0.0;
+                self.dir_local = if gunner.is_some() {
+                    prey::turned(bearing, side, side_cos + GUN_ROOM_COS)
+                } else {
+                    self.way_in(bearing, side, n.astern_cos)
+                };
+            }
+            self.firing = false;
+            let out = clampf(gap, n.hold_m, n.open_m);
+            self.goal = add(aim_point, scale(xform(&basis, self.dir_local), out as f32));
+            let d = f64::from(length(sub(self.goal, p.position)));
+            self.fly_to(tick, ship, self.goal, v_point, d, gun.tactics.closing_far_mps, cmd, wish);
+            return false;
+        }
+        if self.leg != LEG_INBOUND || gun.state != AttackBrainState::APPROACH {
+            self.enter(LEG_INBOUND);
+            gun.restart();
+        }
+        let held = gun.tactics;
+        gun.tactics.fire_range_m = n.fire_from_m;
+        gun.tactics.fire_miss_m = prey::gate_m(held.fire_miss_m, prey.part_m());
+        gun.tactics.near_range_m = f64::INFINITY;
+        let room = gap - n.hold_m;
+        let stops_from = (2.0 * HOLD_BRAKE_SHARE * ship.capability.a_retro * room.abs()).sqrt();
+        gun.tactics.closing_near_mps = if room > 0.0 { minf(stops_from, held.closing_far_mps) } else { -minf(stops_from, HOLD_BACK_MPS) };
+        self.holds_off = gap > 0.5 * n.hold_m;
+        gun.tactics.break_range_m = 0.0;
+        gun.tactics.max_time_on_target_s = f64::INFINITY;
+        self.goal = aim_point;
+        self.firing = gun.engage(tick, ship, target_id, aim_point, v_point, 0.0, dt, cmd, wish);
+        gun.tactics = held;
+        if !self.firing && gap < n.fire_from_m && !lane_clear(tick, gap, target_id) {
+            let aside = scale(self.aside(bearing), ASIDE_MPS as f32);
+            seek_velocity(cmd, &tick.p, &ship.capability, add(wish.velocity, aside), true, wish);
+        }
+        self.firing
+    }
+
+    // Across `line`, to this pilot's own side of it, so two that block each other's line of fire part.
+    pub(super) fn aside(&self, line: Vector3) -> Vector3 {
+        let helper = if line.y.abs() < 0.95 { Vector3::new(0.0, 1.0, 0.0) } else { Vector3::new(1.0, 0.0, 0.0) };
+        let right = normalized(cross(line, helper));
+        let turn = TAU * f64::from(Pcg::seeded(hash_seed(self.seed, "aside")).randf());
+        add(scale(right, libm::cos(turn) as f32), scale(cross(right, line), libm::sin(turn) as f32))
+    }
+
+    // The way in to a part from `bearing` (the hull's frame, from the part): the least way round to within `side_cos` of `side`, a
+    // seeded share apart, so a wing comes in from several sides.
+    fn way_in(&mut self, bearing: Vector3, side: Vector3, side_cos: f64) -> Vector3 {
+        let mut best: Option<(f64, Vector3)> = None;
+        for d in DIRECTIONS {
+            if f64::from(dot(d, side)) < side_cos {
+                continue;
+            }
+            let cost = TRAVEL_COST * 0.5 * (1.0 - f64::from(dot(d, bearing))) + JITTER * f64::from(self.rng.randf());
+            if best.is_none_or(|(c, _)| cost < c) {
+                best = Some((cost, d));
+            }
+        }
+        best.map_or(side, |(_, d)| d)
     }
 
     fn enter(&mut self, leg: u8) {

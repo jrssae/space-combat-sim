@@ -134,7 +134,7 @@ func test_an_explosion_appears_at_the_raider_and_drifts_with_its_velocity() -> v
 	assert_eq(explosions.size(), 1)
 	assert_eq(explosions[0].velocity(), Vector3(12.0, 0.0, -35.0))
 	assert_almost_eq(explosions[0].position(), position, Vector3.ONE * 1e-3)
-	assert_almost_eq(explosions[0].radius_m, raider.damageable.bounding_radius, 1e-5)
+	assert_almost_eq(explosions[0].radius_m * ExplosionPool.FIREBALL_FINAL_SCALE, 25.0, 1e-4, "a fighter's fireball")
 	explosions[0].pool.advance(ExplosionPool.FIREBALL_S + 0.01)
 	assert_false(explosions[0].alive(), "its slot is free again")
 
@@ -159,6 +159,18 @@ func test_a_chunk_set_leaves_the_pool_and_flies_with_the_ship_then_returns() -> 
 		for chunk: DebrisChunk in active:
 			chunk.advance(DT)
 	assert_eq(main.debris.free_set_count(RAIDER_ASSET), 2, "and the set is back")
+
+
+func test_a_shadow_or_vorlon_fighter_leaves_no_debris() -> void:
+	for type: StringName in [&"vorlon_fighter", &"shadow_fighter"]:
+		main.ships.make_free(type, 1)
+		var at: Vector3 = main.ship.global_position - main.ship.global_basis.z * 200.0
+		var fighter: Combatant = main.ships.acquire("Lost %s" % type, main.world.to_universe(at), Basis.IDENTITY, Vector3.ZERO, null, type)
+		assert_not_null(fighter)
+		if fighter == null:
+			return
+		fighter.damageable.kill()
+		assert_eq([main.debris.active_chunk_count(), main.debris.mesh_chunks_in_flight()], [0, 0], "%s: no chunk, no shard" % type)
 
 
 func test_with_both_sets_busy_a_third_break_up_uses_mesh_chunks() -> void:

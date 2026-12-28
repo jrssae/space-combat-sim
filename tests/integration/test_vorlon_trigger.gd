@@ -86,7 +86,7 @@ func _seat() -> FlownCapital:
 
 
 func _burns() -> bool:
-	return _seat().weapons.beams_on() if _seat() != null else main.cannon.beams_on()
+	return _seat().weapons.beams_on() if _seat() != null else main.cannon.is_beam_lit()
 
 
 func _charge() -> float:
@@ -117,11 +117,11 @@ func _shot(toward: Vector3) -> float:
 	return info.damage
 
 
-const TYPES: Array = [[&"vorlon_destroyer", false], [&"vorlon_destroyer", true], [&"vorlon_heavy_cruiser", false], [&"vorlon_heavy_cruiser", true],
-		[&"vorlon_fighter", false], [&"vorlon_fighter", true]]
+const WARSHIPS: Array = [[&"vorlon_destroyer", false], [&"vorlon_destroyer", true], [&"vorlon_heavy_cruiser", false], [&"vorlon_heavy_cruiser", true]]
+const FIGHTER: Array = [[&"vorlon_fighter", false], [&"vorlon_fighter", true]]
 
 
-func test_a_tap_fires_as_the_button_comes_up_and_the_next_puts_it_off(p: Array = use_parameters(TYPES)) -> void:
+func test_a_tap_fires_as_the_button_comes_up_and_the_next_puts_it_off(p: Array = use_parameters(WARSHIPS)) -> void:
 	await _fly(p[0], p[1])
 	assert_false(_burns())
 	assert_eq(_green_beams(), 0, "nothing stands before a shot")
@@ -137,7 +137,27 @@ func test_a_tap_fires_as_the_button_comes_up_and_the_next_puts_it_off(p: Array =
 	assert_false(_burns(), "and the next tap puts it off")
 
 
-func test_a_held_button_holds_the_shield_up_without_a_shot_or_any_charge(p: Array = use_parameters(TYPES)) -> void:
+func test_a_tap_of_the_fighters_is_one_shot_with_its_shield_and_no_other_follows(p: Array = use_parameters(FIGHTER)) -> void:
+	await _fly(p[0], p[1])
+	var shots: Array[int] = [0]
+	main.cannon.shot_fired.connect(func(_muzzle: int, _at: Vector3) -> void: shots[0] += 1)
+	await _tap()
+	assert_eq([shots[0], _burns(), _green_beams()], [1, true, 4])
+	assert_lt(_shot(Vector3.FORWARD), 60.0, "the shield stands with it")
+	await _ticks(240)  # past the gun's 3 s
+	assert_eq([shots[0], _burns(), _green_beams()], [1, false, 0], "over by itself")
+	assert_eq(_shot(Vector3.FORWARD), 100.0)
+	await _tap()
+	assert_eq(shots[0], 2)
+	_fire(true)
+	await _ticks(HOLD_TICKS)
+	assert_eq([_burns(), _green_beams()], [false, 4], "held: the shield, and no shot")
+	_fire(false)
+	await _ticks(3)
+	assert_eq([shots[0], _green_beams()], [2, 0])
+
+
+func test_a_held_button_holds_the_shield_up_without_a_shot_or_any_charge(p: Array = use_parameters(WARSHIPS + FIGHTER)) -> void:
 	await _fly(p[0], p[1])
 	var shots: Array[int] = [0]
 	if _seat() == null:
@@ -164,7 +184,7 @@ func test_a_held_button_holds_the_shield_up_without_a_shot_or_any_charge(p: Arra
 	assert_lt(CapitalBeams.of(main.world).lines_last if CapitalBeams.of(main.world) != null else 0, 1)
 
 
-func test_a_hold_while_the_main_beam_burns_puts_it_off_first(p: Array = use_parameters(TYPES)) -> void:
+func test_a_hold_while_the_main_beam_burns_puts_it_off_first(p: Array = use_parameters(WARSHIPS)) -> void:
 	await _fly(p[0], p[1])
 	await _tap()
 	await _ticks(60)
@@ -225,9 +245,9 @@ func test_an_enemy_near_raises_nothing_by_itself() -> void:
 	assert_eq(_green_beams(), 0)
 
 
-## On any other ship a press is a press: the beams go on as the button goes down, however long it stays there.
-func test_another_ships_beams_go_on_with_the_press(type: StringName = use_parameters([&"minbari_sharlin", &"minbari_nial"])) -> void:
-	await _fly(type)
+## On any other warship a press is a press: the beams go on as the button goes down, however long it stays there.
+func test_another_ships_beams_go_on_with_the_press() -> void:
+	await _fly(&"minbari_sharlin")
 	_fire(true)
 	await _ticks(3)
 	assert_true(_burns())

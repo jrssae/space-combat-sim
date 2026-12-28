@@ -4,7 +4,7 @@ extends MenuScreen
 ## entry: every ship under its faction's name (`ShipListModel`), the highlighted one turning in the right panel. Up and down
 ## (d-pad, left stick, arrow keys, the mouse wheel) walk the list and wrap at the ends, LB/RB and PageUp/PageDown jump a page
 ## (stopping at an end before wrapping), Home and End go to the ends; the list scrolls to keep the highlight and its faction's
-## name in view. A (Enter, a click) emits `chosen`; B (Esc) goes back and chooses nothing. What a choice means is the host's:
+## name in view. Those keys with Shift scroll the ship's text (`MenuFrame`). A (Enter, a click) emits `chosen`; B (Esc) goes back and chooses nothing. What a choice means is the host's:
 ## the Free flight page keeps it, the pause menu swaps the ship in place.
 ##
 ## Where the host offers liveries, left and right (D-pad, left stick, arrow keys, the panel's two arrows) go through the
@@ -149,9 +149,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	super._unhandled_input(event)
 
 
+func text_keys() -> String:
+	return "Shift + Page Up and Page Down"
+
+
 ## Which jump `event` asks for, or &"" for none.
 static func jump_for(event: InputEvent) -> StringName:
-	if not event.is_pressed():
+	if not event.is_pressed() or (event is InputEventKey and (event as InputEventKey).shift_pressed):
 		return &""
 	var pad := event as InputEventJoypadButton
 	for entry: Dictionary in JUMPS:

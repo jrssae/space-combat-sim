@@ -2,7 +2,7 @@ class_name CapitalData
 extends RefCounted
 ## The capital ships' tuning (M8-T08, D83), read once from `data/capitals/capitals.json`: how long each class's jump drive
 ## needs after a jump before it can open another point, each faction's carrier doctrine (when its fighters go home and
-## when the carrier flees; `CarrierTactics.DEFAULTS` lists the keys), how far each class is heard (M10-T07, Q51), and how its
+## when the carrier flees; `CarrierTactics.DEFAULTS` lists the keys), how far a big ship is heard, and how its
 ## sections and mounts take damage (M10-T08, D12.5), the blasts' table (M10-T09, D12.6, `BlastTable`) and how a disabled hull
 ## winds down and which ships never leave one (M10-T10, D12.7). Pure apart from the reads.
 
@@ -43,13 +43,13 @@ static func jump_hold_s(type_id: StringName, cls: StringName) -> float:
 	return maxf(float(held.get(String(type_id), held.get(String(cls), held.get("default", DEFAULT_JUMP_HOLD_S)))), 1.0)
 
 
-## How far a capital of `cls` is heard, by every side, m (M10-T07, Q51): the file's `broadcast_range_m` for the class, or its
-## `capital` value for a class it does not name (destroyers, carriers).
-static func broadcast_range_m(cls: StringName) -> float:
+## How far a big ship is heard, m: the file's `broadcast_range_m` for a `civilian` hull or a warship (`capital`). A people that is
+## no friend of a warship's hears it no farther than its sensors see (`Stealth.reach_to`).
+static func broadcast_range_m(civilian: bool) -> float:
 	var table: Variant = _read().get("broadcast_range_m")
 	if not (table is Dictionary):
 		return 0.0
-	var value: Variant = (table as Dictionary).get(String(cls), (table as Dictionary).get("capital"))
+	var value: Variant = (table as Dictionary).get("civilian" if civilian else "capital")
 	return maxf(float(value), 0.0) if value is float or value is int else 0.0
 
 
@@ -79,9 +79,15 @@ static func never_hulk(faction: StringName, type_id: StringName) -> bool:
 	return (factions is Array and (factions as Array).has(String(faction))) or (hulls is Array and (hulls as Array).has(String(type_id)))
 
 
-## Whether hull `type_id` leaves wreckage when it blows up; one of `breakup.no_pieces` is blown to nothing.
+## Whether hull `type_id` (of the catalogue) leaves wreckage when it blows up. A hull built by one of the sides of
+## `breakup.no_pieces`, whoever flies it, is blown to nothing.
 static func leaves_pieces(type_id: StringName) -> bool:
-	return not (table("breakup").get("no_pieces", []) as Array).has(String(type_id))
+	return not (table("breakup").get("no_pieces", []) as Array).has(String(ShipCatalog.data().faction(type_id)))
+
+
+## Whether hull `type_id` dies as in a cutscene, with the full spray of bits and scraps (`breakup.cutscene`).
+static func cutscene_death(type_id: StringName) -> bool:
+	return (table("breakup").get("cutscene", []) as Array).has(String(type_id))
 
 
 ## How hull `type_id` heals (`healing`): `{rate, quiet_s, limit_share}`, the rate a share of its full hull a second;
@@ -107,8 +113,8 @@ static func jump_reverse(type_id: StringName) -> bool:
 	return reverse is Array and (reverse as Array).has(String(type_id))
 
 
-## Station `id`'s damage rules (M10-T65, `station_damage`): `section_kinds` (section name -> `bridge` or `reactor`) and `blast`
-## ([class row, section kind]); empty when the file names none.
+## Station `id`'s damage rules (M10-T65, `station_damage`): `section_kinds` (section name -> `bridge` or `reactor`),
+## `section_toughness` (kind -> times the points) and `blast` ([class row, section kind]); empty when the file names none.
 static func station_rules(id: String) -> Dictionary:
 	var table: Variant = _read().get("station_damage")
 	var rules: Variant = (table as Dictionary).get(id) if table is Dictionary else null
@@ -163,6 +169,17 @@ static func weapon_entry(id: String) -> Dictionary:
 	return entry if entry is Dictionary else {}
 
 
+## Takes the mounts out of a built hull's `hardpoints` whose weapon the loadouts do not have: an asset built before its hull
+## lost a weapon shows none there and nothing of it can be hit, picked or fired.
+static func drop_lost_weapons(hardpoints: Dictionary) -> void:
+	var mounts: Variant = hardpoints.get("weapons")
+	if not (mounts is Array):
+		return
+	hardpoints["weapons"] = (mounts as Array).filter(func(mount: Variant) -> bool:
+		var weapon: Variant = (mount as Dictionary).get("weapon") if mount is Dictionary else null
+		return not (weapon is String) or (weapon as String).is_empty() or not weapon_entry(weapon).is_empty())
+
+
 ## What the pilots read for a weapon whose mounts are the muzzles of one gun (the Xill's rim), "" for one that is a gun a mount.
 static func one_weapon(id: String) -> String:
 	return str(weapon_entry(id).get("one_weapon", ""))
@@ -205,6 +222,12 @@ static func uses_gates(hull_id: StringName) -> bool:
 	return bool(hull_entry(String(hull_id)).get("uses_gates", true))
 
 
+## How near a craft has to be to hull `hull_id` flying for `faction` for its captain to attack it though it fights nobody, civilians too, m
+## (its loadout's `hunts_m`); 0 for a people that does not hunt (`FactionTable.hunts`).
+static func hunts_m(hull_id: StringName, faction: StringName) -> float:
+	return float(hull_entry(String(hull_id)).get("hunts_m", 0.0)) if Factions.table().hunts(faction) else 0.0
+
+
 ## Whether hull `hull_id` comes and goes by fading (its loadout's `jump` is `shimmer`): no jump point, no gate (`PhaseTransit`).
 static func fades(hull_id: StringName) -> bool:
 	return str(hull_entry(String(hull_id)).get("jump", "")) == "shimmer"
@@ -228,8 +251,7 @@ static func _read_loadouts() -> void:
 	_weapons_loaded = true
 	_weapons = {}
 	_hulls = {}
-	var file := FileAccess.open(LOADOUTS_PATH, FileAccess.READ)
-	var parsed: Variant = JSON.parse_string(file.get_as_text()) if file != null else null
+	var parsed: Variant = JsonFile.read_if_any(LOADOUTS_PATH)
 	if parsed is Dictionary and (parsed as Dictionary).get("weapons") is Dictionary:
 		_weapons = (parsed as Dictionary)["weapons"]
 	if parsed is Dictionary and (parsed as Dictionary).get("hulls") is Dictionary:
@@ -240,8 +262,7 @@ static func _read() -> Dictionary:
 	if not _loaded:
 		_loaded = true
 		_data = {}
-		var file := FileAccess.open(PATH, FileAccess.READ)
-		var parsed: Variant = JSON.parse_string(file.get_as_text()) if file != null else null
+		var parsed: Variant = JsonFile.read_if_any(PATH)
 		if parsed is Dictionary:
 			_data = parsed
 		else:

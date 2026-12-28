@@ -3,7 +3,7 @@ extends GutTest
 ## bay and cargo bay and the jumpgate are navigation targets (not civilian), the cargo bay offers a Starfury no hold (only cargo
 ## vessels load there since M10-T101: `test_cargo_bay`; the docking bay's hold docks the ship since M8-T06: `test_docking`),
 ## a tap still toggles auto-track, and the HUD shows the navigation look, the prompt and the bar. The selection moves from a
-## bay to the other bay and to the gate by every path a pilot has (the target menu, the console, the wheel, the nose; the
+## bay to the other bay and to the gate by every path a pilot has (the target menu, the console, the previous-target key, the nose; the
 ## target button's tap takes an enemy); the gate's hold beyond 2 km answers "out of range". The jump itself is flown in
 ## `test_jumpgate_in_play`.
 
@@ -156,21 +156,23 @@ func test_the_target_menu_moves_the_selection_from_a_bay_to_the_other_bay_and_th
 		await _ticks(2)
 
 
-func test_the_console_the_wheel_and_the_nose_move_the_selection_between_them() -> void:
+func test_the_console_the_step_back_and_the_nose_move_the_selection_between_them() -> void:
 	await _start()
 	await _target(station.docking_bay.targetable)
 	assert_true(_run("set targeting.selected \"%s\"" % Station.CARGO_BAY_NAME).ok)
 	assert_eq(_selected(), Station.CARGO_BAY_NAME, "the console")
 	await _ticks(2)
 	assert_eq(_selected(), Station.CARGO_BAY_NAME, "and nothing forces it back")
-	# The mouse wheel cycles every target by range: both bays and the gate come round.
+	# The previous target, a key a pilot may bind, walks every target by range: both bays and the gate come round.
 	var seen: Dictionary = {}
 	for i: int in main.ship.targeting.candidates().size() + 1:
-		source.push_wheel(1)
+		source.hold(InputAdapter.TARGET_PREV)
 		await _ticks(2)
+		source.release(InputAdapter.TARGET_PREV)
+		await _ticks(1)
 		seen[_selected()] = true
 	for wanted: String in [Station.DOCKING_BAY_NAME, Station.CARGO_BAY_NAME, "JUMPGATE"]:
-		assert_true(seen.has(wanted), "the wheel reaches %s (%s)" % [wanted, ", ".join(seen.keys())])
+		assert_true(seen.has(wanted), "the step back reaches %s (%s)" % [wanted, ", ".join(seen.keys())])
 	# The nose: the target nearest it.
 	var cargo: Vector3 = station.cargo_bay.global_position
 	main.ship.reset_to(Transform3D(Basis.looking_at(cargo - main.ship.global_position, station.global_basis.y),

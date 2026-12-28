@@ -1,10 +1,13 @@
 //! The hosted drivers: the pilots whose whole step runs here, what reaches them while the brains are away, and what
 //! the frame's readers see of them meanwhile.
 
+use std::sync::Arc;
+
 use godot::prelude::*;
 
 use crate::brain_step::{DriverFrame, Hosted, Work};
 use crate::keep_out;
+use crate::sim_core::ScsSimCore;
 
 use super::{HostedView, Pending, ScsBrains};
 
@@ -114,8 +117,8 @@ impl ScsBrains {
     }
 
     /// The jump vortices' no-go volumes, as `VortexKeepOuts` sends them when one is announced, changes or folds:
-    /// `keep_out::FLOATS` numbers a volume (mouth and base centres as universe positions, the frame's rest velocity, the
-    /// radius, how many ships it leaves alone) and those ships' body ids from `ids` in turn. Every launch after reads them.
+    /// `keep_out::FLOATS` numbers a volume (mouth and base centres as universe positions, the radius,
+    /// how many ships it leaves alone, 1 for one flat at the mouth, the mouth's own radius) and those ships' body ids from `ids` in turn. Every launch after reads them.
     #[func]
     fn set_keep_outs(&mut self, floats: PackedFloat64Array, ids: PackedInt64Array) {
         self.keep_outs = keep_out::unpack(floats.as_slice(), ids.as_slice());
@@ -138,11 +141,6 @@ impl ScsBrains {
     }
 
     #[func]
-    fn station_alert_count(&self) -> i64 {
-        self.station_alerts.len() as i64
-    }
-
-    #[func]
     fn lane_order_count(&self) -> i64 {
         self.lanes.len() as i64
     }
@@ -152,13 +150,10 @@ impl ScsBrains {
         self.keep_outs.len() as i64
     }
 
-    /// The relation matrix over the core's factions, a row per faction of `stride` entries (`Factions.Relation` values),
-    /// what a hosted ship's think reads as its relation row.
+    /// The hosted ships' thinks go by `core`'s relations as they are now.
     #[func]
-    fn set_relation_matrix(&mut self, matrix: PackedByteArray, stride: i64) {
-        let work = self.work();
-        work.matrix = matrix.as_slice().to_vec();
-        work.stride = usize::try_from(stride).unwrap_or(0);
+    fn take_relations(&mut self, core: Gd<ScsSimCore>) {
+        self.work().relations = Arc::clone(&core.bind().relations);
     }
 
     #[func]
@@ -199,22 +194,6 @@ impl ScsBrains {
     #[func]
     fn slot_attack_target(&self, slot: i64) -> i64 {
         self.view(slot, |v| v.attack_target).unwrap_or(0)
-    }
-
-    /// A hosted driver's think rate state, `[steps, since_think_s, woken, near]` (the console and tests).
-    #[func]
-    fn driver_state(&self, slot: i64) -> PackedFloat64Array {
-        self.view(slot, |v| {
-            PackedFloat64Array::from(
-                &[
-                    v.steps as f64,
-                    v.since_think_s,
-                    f64::from(u8::from(v.woken)),
-                    f64::from(u8::from(v.near)),
-                ][..],
-            )
-        })
-        .unwrap_or_default()
     }
 
     /// The last handed-over job's low-attention tier thinks, and their summed time in microseconds (the
@@ -341,10 +320,6 @@ impl ScsBrains {
                     dt: h.dt,
                     attack_target: h.attack_target,
                     out: h.out.clone(),
-                    steps: h.steps,
-                    since_think_s: h.since_think_s,
-                    woken: h.woken,
-                    near: h.near,
                 })
             }),
             _ => self.mirror.iter().find(|v| v.slot == slot).map(read),
@@ -375,10 +350,6 @@ impl ScsBrains {
             v.attack_target = h.attack_target;
             v.out.clear();
             v.out.extend_from_slice(&h.out);
-            v.steps = h.steps;
-            v.since_think_s = h.since_think_s;
-            v.woken = h.woken;
-            v.near = h.near;
         }
     }
 }

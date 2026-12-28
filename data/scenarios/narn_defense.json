@@ -1,0 +1,9 @@
+{"scenario_id": "narn_defense", "title": "Narn defense", "description": "Three Narn defense platforms hold a lane in open space. A Centauri Primus and a Vorchan come to clear it; watch, or fly in yourself.", "system_id": "local",
+ "anchor": {"place": "babylon5", "at": [24000, -12000, 58000]}, "epoch": 540148,
+ "player": {"position": [900, 250, 1500], "forward": [-0.4, -0.1, -0.9], "faction": "earth_alliance", "home": "none"},
+ "relations": [{"a": "narn", "b": "centauri", "relation": "hostile"}, {"a": "earth_alliance", "b": "centauri", "relation": "neutral"}, {"a": "earth_alliance", "b": "narn", "relation": "neutral"}],
+ "platforms": [
+   {"type": "narn_defense_platform", "faction": "narn", "name": "PLATFORM", "count": 3, "shape": "mesh", "spacing_m": 900, "centre": [0, 0, 0], "forward": [0, 0, -1]}],
+ "capitals": [
+   {"type": "centauri_primus", "faction": "centauri", "name": "PRIMUS", "offset": [600, 0, -5200], "forward": [0, 0, 1]},
+   {"type": "centauri_vorchan", "faction": "centauri", "name": "VORCHAN", "offset": [-900, 200, -4400], "forward": [0, 0, 1]}]}

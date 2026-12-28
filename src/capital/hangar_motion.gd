@@ -14,6 +14,9 @@ const STEADY_MPS2: float = 4.0
 const STEADY_S: float = 0.5
 ## A turn counts as what it will be this much later at the rate it grows now, s, for the craft the hull carries round.
 const FORESEEN_S: float = 0.5
+## A turn that starts slowly moves the bay of a long hull aside at once all the same: from this much at the approach point, m/s2 (a
+## Starfury's whole side thrust), no craft at the mouth can follow it.
+const ASIDE_MPS2: float = 15.0
 const SPARE_S: float = 0.1
 ## A change of velocity harder than this is no thrust but the World changing its frame, m/s2.
 const FRAME_JUMP_MPS2: float = 100.0
@@ -65,9 +68,10 @@ func step(body: RigidBody3D, delta: float, rows: ScsDockRows) -> void:
 	elif _steady_s >= STEADY_S:
 		swinging = false
 	var rate: float = body.angular_velocity.length()
-	var soon: float = rate + maxf(rate - _last_rate, 0.0) / delta * FORESEEN_S
+	var growth: float = maxf(rate - _last_rate, 0.0) / delta
+	var soon: float = rate + growth * FORESEEN_S
 	_last_rate = rate
-	sweeping = swinging or soon * soon * _reach_m > SWING_MPS2
+	sweeping = swinging or soon * soon * _reach_m > SWING_MPS2 or growth * _reach_m > ASIDE_MPS2
 	steadied = swung and not swinging
 	_spare_in_s = _spare_in_s - delta if sweeping else 0.0
 	spare_now = sweeping and _spare_in_s <= 0.0

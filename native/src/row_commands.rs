@@ -4,6 +4,7 @@
 // when anything else commands it.
 use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hasher};
+use std::sync::Arc;
 
 use godot::prelude::*;
 
@@ -66,6 +67,9 @@ pub struct RowCommand {
     pub miss_m: f64,
     /// The widest angle off the lead its fire gate allows, rad (the gate also holds the nose within `miss_m` of it).
     pub cone_rad: f64,
+    /// The part of its target it aims at, in the target's frame, and how near it a shot must land to hit it (0: the target's middle).
+    pub part_at: Vector3,
+    pub part_m: f64,
     /// Grows with every think written, so the tier flies a new command at once rather than at its next beat.
     pub seq: u32,
 }
@@ -94,7 +98,8 @@ impl ScsSimCore {
     pub(crate) fn snapshot_into(&mut self, snapshot: &mut Snapshot, own_releases: bool) {
         snapshot.rows.clone_from(&self.rows);
         snapshot.bolts.clone_from(&self.bolts);
-        // The brains read every speed against the World's rest (M6-T08, D67): the one place they are fed.
+        // The brains read every speed against the World's rest (M6-T08, D67); the pieces of wrecks, no rows of
+        // the core, come with it taken off (`Wreckage::rows`).
         let rest = self.frame_rest().velocity;
         if rest != Vector3::ZERO {
             take_rest(&mut snapshot.rows, &mut snapshot.bolts, rest);
@@ -105,6 +110,10 @@ impl ScsSimCore {
         snapshot.rows_version = self.rows_version_now();
         self.turret_snapshot_into(&mut snapshot.turrets);
         self.capital_snapshot_into(&mut snapshot.capitals);
+        snapshot.gates = Arc::new(self.gates.rows());
+        snapshot.capitals.gates = Arc::clone(&snapshot.gates);
+        snapshot.crafts = self.crafts.clone();
+        snapshot.shots_at.clone_from(&self.shots_at);
         if own_releases {
             self.released.clear();
         }
@@ -178,20 +187,23 @@ impl ScsSimCore {
     }
 }
 
-// `BodyKind.MISSILE`: a missile's marker carries its local velocity, as a body does.
-const KIND_MISSILE: u8 = 3;
+/// A body's `velocity` in the World's frame as the brains read every speed: against the World's `rest`. Whatever hands the brains a
+/// speed read from the engine takes it through here (GDScript's twin: `WorldFrame.against_rest`).
+pub(crate) fn against_rest(velocity: Vector3, rest: Vector3) -> Vector3 {
+    crate::v3::sub(velocity, rest)
+}
 
-/// The brains' copy of the rows with `rest` taken off every velocity that is a local one (bodies, tier rows, missiles and
-/// bolts), so a speed the brains read is a speed against the World's anchor (M6-T08, D67). Rocks, mines and props keep
-/// their own motion against the anchor, which is what their rows hold already.
+/// The brains' copy of the rows with `rest` taken off every velocity, so a speed the brains read is a speed against the
+/// World's anchor (M6-T08, D67). Two kinds of row hold no local velocity and keep their zero: a rock or mine (no handle), which
+/// rests against the anchor, and a ship's turning part, which has its ship's motion (`Rows::moves_at`).
 pub(crate) fn take_rest(rows: &mut crate::rows::Rows, bolts: &mut crate::rows::Bolts, rest: Vector3) {
-    use crate::rows::{FLAG_RIGID, FLAG_TIER};
     for j in 0..rows.velocities.len() {
-        if rows.flags[j] & (FLAG_RIGID | FLAG_TIER) != 0 || rows.kinds[j] == KIND_MISSILE {
-            rows.velocities[j] = crate::v3::sub(rows.velocities[j], rest);
+        let ship = rows.mover(j);
+        if rows.handles[j] != 0 && (ship == j || !rows.rigid[ship]) {
+            rows.velocities[j] = against_rest(rows.velocities[j], rest);
         }
     }
     for v in &mut bolts.velocities {
-        *v = crate::v3::sub(*v, rest);
+        *v = against_rest(*v, rest);
     }
 }

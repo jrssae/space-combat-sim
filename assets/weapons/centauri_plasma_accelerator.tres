@@ -14,6 +14,7 @@ bolt_material = ExtResource("2_bolt")
 bolt_length_m = 30.0
 bolt_radius_m = 1.3
 bolt_color = Color(3.0, 1.0, 0.25, 1)
+plasma = true
 capacitor_cost_per_shot = 0.0
 turret_range_m = 7000.0
 turret_spread_deg = 0.05

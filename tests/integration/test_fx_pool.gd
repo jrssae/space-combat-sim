@@ -73,19 +73,30 @@ func test_every_process_material_has_zero_gravity_and_zero_damping() -> void:
 	# AC32 and the damping guard (architecture 5.4): particles keep the speed they were thrown at.
 	for effect: int in FxSpecs.COUNT:
 		for emitter: GPUParticles3D in pool.emitters_of(effect):
-			var material := emitter.process_material as ParticleProcessMaterial
-			assert_not_null(material, "%s has a ParticleProcessMaterial" % emitter.name)
-			assert_eq(material.gravity, Vector3.ZERO, "%s: no gravity" % emitter.name)
-			assert_eq(material.damping_min, 0.0, "%s: no damping" % emitter.name)
-			assert_eq(material.damping_max, 0.0, "%s: no damping" % emitter.name)
+			_check_free_flight(emitter.process_material as ParticleProcessMaterial, emitter.name)
+		if FxSpecs.spec(effect).has("fan"):
+			_check_free_flight(load(FxSpecs.spec(effect)["fan"]) as ParticleProcessMaterial, "%s's fan" % FxSpecs.spec(effect)["name"])
+
+
+func _check_free_flight(material: ParticleProcessMaterial, who: String) -> void:
+	assert_not_null(material, "%s has a ParticleProcessMaterial" % who)
+	assert_eq(material.gravity, Vector3.ZERO, "%s: no gravity" % who)
+	assert_eq(material.damping_min, 0.0, "%s: no damping" % who)
+	assert_eq(material.damping_max, 0.0, "%s: no damping" % who)
 
 
 func test_the_particle_meshes_are_unshaded_additive_and_emissive() -> void:
 	for effect: int in FxSpecs.COUNT:
 		var mesh: Mesh = pool.emitters_of(effect)[0].draw_pass_1
-		var material := mesh.surface_get_material(0) as StandardMaterial3D if mesh.get_surface_count() > 0 else null
-		if material == null:
-			material = mesh.get("material") as StandardMaterial3D
+		var skin: Material = mesh.surface_get_material(0) if mesh.get_surface_count() > 0 else null
+		if skin == null:
+			skin = mesh.get("material") as Material
+		if skin is ShaderMaterial:  # the sprays' bits and scraps
+			var code: String = (skin as ShaderMaterial).shader.code
+			assert_true(code.contains("unshaded"), "%s: unshaded" % FxSpecs.spec(effect)["name"])
+			assert_true(code.contains("blend_add") or code.contains("blend_premul_alpha"), "%s: additive" % FxSpecs.spec(effect)["name"])
+			continue
+		var material := skin as StandardMaterial3D
 		assert_not_null(material, "%s mesh has a material" % FxSpecs.spec(effect)["name"])
 		if material != null:
 			assert_eq(material.shading_mode, BaseMaterial3D.SHADING_MODE_UNSHADED)
@@ -261,41 +272,134 @@ func test_the_pool_registers_its_console_entries() -> void:
 # --- wiring: hits ---------------------------------------------------------------------------------------------------
 
 
-func test_a_bolt_hit_throws_sparks_off_the_hull_at_the_hulls_velocity() -> void:
-	var projectiles := Node3D.new()
-	projectiles.name = "Projectiles"
-	world.add_child(projectiles)
-	var resolver := HitResolver.new()
-	add_child_autofree(resolver)
-	resolver.set_physics_process(false)
-	resolver.fx = pool
+# One shot of `weapon` (a bolt or a beam) from +Z onto a drone 100 m down -Z that flies at `drone_velocity`: the hit.
+func _shoot_a_drone(resolver: HitResolver, weapon: WeaponSpec, kind: StringName, drone_velocity: Vector3) -> HitInfo:
+	var projectiles := world.get_node_or_null(^"Projectiles") as Node3D
+	if projectiles == null:
+		projectiles = Node3D.new()
+		projectiles.name = "Projectiles"
+		world.add_child(projectiles)
 	var drone := (load(DRONE_SCENE) as PackedScene).instantiate() as TargetDrone
 	drone.faction = Factions.RAIDERS
 	drone.set_physics_process(false)
 	world.spawn(drone, world.to_universe(Vector3(0.0, 0.0, -100.0)))
-	drone.linear_velocity = Vector3(0.0, 3.0, 0.0)
+	drone.linear_velocity = drone_velocity
 	var bolt := (load(Projectile.SCENE_PATH) as PackedScene).instantiate() as Projectile
 	projectiles.add_child(bolt)
-	var weapon := WeaponSpec.new()
-	weapon.damage = 10.0
 	bolt.configure(weapon)
 	bolt.faction = Factions.EARTH_ALLIANCE
-	bolt.launch(Vector3(0.0, 0.0, -50.0), Vector3(0.0, 0.0, -400.0), SimClock.now())
+	if kind == Projectile.KIND_BEAM:
+		bolt.fire_beam(Vector3(0.0, 0.0, -50.0), Vector3(0.0, 0.0, -150.0), SimClock.now())
+	else:
+		bolt.launch(Vector3(0.0, 0.0, -50.0), Vector3(0.0, 0.0, -400.0), SimClock.now())
 	bolt.set_physics_process(false)
-	bolt._physics_process(DT)
 	var hits: Array[HitInfo] = []
-	resolver.hit_resolved.connect(func(info: HitInfo) -> void: hits.append(info))
+	var note: Callable = func(info: HitInfo) -> void: hits.append(info)
+	resolver.hit_resolved.connect(note)
 	for i: int in 30:
-		bolt._physics_process(DT) if not bolt.is_spent() else null
+		if kind != Projectile.KIND_BEAM and not bolt.is_spent():
+			bolt._physics_process(DT)
 		resolver.resolve(DT)
 		if not hits.is_empty():
 			break
-	assert_eq(hits.size(), 1, "the bolt hit the drone")
-	assert_eq(pool.busy_count(FxSpecs.HIT), 1, "and threw one burst of hit sparks")
-	var busy: GPUParticles3D = pool.busy_emitters(FxSpecs.HIT)[0]
-	assert_almost_eq(busy.global_position, hits[0].point, Vector3.ONE * 1e-3, "at the hit")
-	# The bolt came down -Z onto the +Z face, so the sparks leave toward +Z.
-	assert_gt(busy.global_basis.y.dot(Vector3(0, 0, 1)), 0.5, "back off the hull, toward the shooter")
+	resolver.hit_resolved.disconnect(note)
+	assert_eq(hits.size(), 1, "the shot hit the drone")
+	drone.free()
+	return hits[0] if not hits.is_empty() else null
+
+
+func _resolver() -> HitResolver:
+	var resolver := HitResolver.new()
+	add_child_autofree(resolver)
+	resolver.set_physics_process(false)
+	resolver.fx = pool
+	return resolver
+
+
+func _weapon(damage: float, plasma: bool = false, reach_m: float = 0.0) -> WeaponSpec:
+	var weapon := WeaponSpec.new()
+	weapon.damage = damage
+	weapon.plasma = plasma
+	weapon.spray_reach_m = reach_m
+	return weapon
+
+
+func test_a_bolt_sprays_off_the_hull_at_the_hulls_velocity_and_throws_no_old_sparks() -> void:
+	var resolver: HitResolver = _resolver()
+	var info: HitInfo = _shoot_a_drone(resolver, _weapon(10.0), Projectile.KIND_BOLT, Vector3(0.0, 3.0, 0.0))
+	assert_eq(pool.busy_count(FxSpecs.STRIKE_LIGHT), 1, "one spray")
+	assert_eq(pool.busy_count(), 1, "and nothing else")
+	var busy: GPUParticles3D = pool.busy_emitters(FxSpecs.STRIKE_LIGHT)[0]
+	assert_almost_eq(busy.global_position, info.point, Vector3.ONE * 1e-3, "at the hit")
+	# The bolt came down -Z onto the +Z face, so the bits leave toward +Z.
+	assert_gt(busy.global_basis.y.normalized().dot(Vector3(0, 0, 1)), 0.99, "along the skin's way out")
+	assert_almost_eq(pool.velocity_of(resolver.last_strike), Vector3(0.0, 3.0, 0.0), Vector3.ONE * 1e-4, "with the hull")
+
+
+func test_a_hit_too_far_to_see_takes_no_emitter() -> void:
+	var camera := Camera3D.new()
+	world.add_child(camera)
+	camera.make_current()
+	var resolver: HitResolver = _resolver()
+	camera.position = Vector3(0.0, 0.0, 200.0)
+	_shoot_a_drone(resolver, _weapon(10.0), Projectile.KIND_BOLT, Vector3.ZERO)
+	assert_eq(pool.busy_count(), 1, "seen from 300 m")
+	camera.position = Vector3(0.0, 0.0, 9000.0)
+	_shoot_a_drone(resolver, _weapon(10.0), Projectile.KIND_BOLT, Vector3.ZERO)
+	assert_eq(pool.busy_count(), 1, "not from 9 km")
+	_shoot_a_drone(resolver, _weapon(250.0, true), Projectile.KIND_BOLT, Vector3.ZERO)
+	assert_eq(pool.busy_count(), 2, "but a capital's plasma is")
+
+
+func test_a_beam_keeps_its_sparks_and_does_not_spray() -> void:
+	_shoot_a_drone(_resolver(), _weapon(10.0), Projectile.KIND_BEAM, Vector3.ZERO)
+	assert_eq(pool.busy_count(FxSpecs.HIT), 1, "the mirrored sparks")
+	assert_eq(pool.busy_count(), 1, "and nothing else")
+
+
+func test_a_stronger_bolt_throws_more_plasma_the_most_and_a_weapon_may_set_its_own() -> void:
+	var resolver: HitResolver = _resolver()
+	var thrown: Array[float] = []
+	var reach: Array[float] = []
+	for weapon: WeaponSpec in [_weapon(5.0), _weapon(12.0), _weapon(60.0), _weapon(60.0, true), _weapon(5.0, true, 30.0)]:
+		_shoot_a_drone(resolver, weapon, Projectile.KIND_BOLT, Vector3.ZERO)
+		var emitter: GPUParticles3D = pool.emitter_of(resolver.last_strike)
+		thrown.append(emitter.amount * emitter.amount_ratio)
+		reach.append(emitter.global_basis.get_scale().x)
+	for i: int in range(1, 4):
+		assert_gt(thrown[i], thrown[i - 1], "more bits: %s" % [thrown])
+		assert_gt(reach[i], reach[i - 1], "thrown farther: %s" % [reach])
+	assert_almost_eq(reach[4], 30.0, 1e-3, "its own reach, whatever its damage")
+	assert_almost_eq(thrown[4], thrown[3], 1e-3, "a full burst")
+
+
+func test_a_storm_of_hits_and_blasts_reuses_the_pool_and_adds_no_node() -> void:
+	var before: int = _particle_nodes(world)
+	var explosions: ExplosionPool = ExplosionPool.attach(world)
+	explosions.fx = pool
+	var nodes: int = _count_nodes(world)
+	for i: int in 600:
+		var reach: float = FxSpecs.hit_reach_m(float(i % 90), i % 7 == 0)
+		pool.burst(FxSpecs.strike_for(reach), Vector3(i, 0.0, 0.0), Vector3.UP, Vector3.ZERO, 0.0, reach, FxSpecs.strike_share(reach, i % 7 == 0))
+		if i % 4 == 0:
+			explosions.spawn(float(4 + i % 300), Vector3.ZERO, Vector3(i, 50.0, 0.0), false, 0, Vector3.UP,
+					ExplosionPool.Look.CUTSCENE if i % 8 == 0 else ExplosionPool.Look.BATTLE)
+		if i % 10 == 0:
+			pool._process(DT)
+	assert_eq(_particle_nodes(world), before, "no emitter made")
+	assert_eq(_count_nodes(world), nodes, "no node at all")
+	assert_eq(pool.busy_count(FxSpecs.STRIKE_LIGHT), int(FxSpecs.spec(FxSpecs.STRIKE_LIGHT)["emitters"]), "every one in use")
+	assert_gt(pool.reused, 0, "the oldest gave way")
+	for _i: int in 700:
+		pool._process(DT)
+	assert_eq(pool.busy_count(), 0, "and all are free again in the end")
+
+
+func _count_nodes(node: Node) -> int:
+	var n: int = 1
+	for child: Node in node.get_children():
+		n += _count_nodes(child)
+	return n
 
 
 func test_hits_without_a_pool_still_resolve() -> void:

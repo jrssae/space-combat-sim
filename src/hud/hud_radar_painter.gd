@@ -6,6 +6,8 @@ extends RefCounted
 const LINE_COLOR: Color = HudLayout.LINE_COLOR
 ## Sides of the backings' discs.
 const DOT_SEGMENTS: int = 16
+## How bright the inside of a station's hull is against its edge.
+const HULL_SHADE: float = 0.3
 
 static var _dot_mesh: ArrayMesh = null
 
@@ -97,6 +99,8 @@ func paint_radar(f: HudFrame, surface: HudSurface, s: float, w: float) -> void:
 		return
 	var k: float = r / HudLayout.RADAR_RADIUS_UNITS  # the same radar on every surface, only larger
 	var dim := Color(LINE_COLOR.r, LINE_COLOR.g, LINE_COLOR.b, 0.7 if surface.radar_labels else 0.35)
+	for outline: Dictionary in f.radar_plot.outlines:
+		_station(outline, f.radar_plot.colors[int(outline["index"])], c, r, w)
 	# The sphere: its outline, the equatorial ring and the forward-up meridian, all in the ship's frame.
 	_canvas.draw_arc(c, r, 0.0, TAU, 48, dim, w * 0.75)
 	_ring(c, r, dim, w * 0.75, 0)
@@ -138,6 +142,17 @@ func paint_radar(f: HudFrame, surface: HudSurface, s: float, w: float) -> void:
 	if wp >= 0 and wp < plot.point_units.size():
 		for bracket: PackedVector2Array in RadarMarks.waypoint_brackets(to_screen * plot.point_units[wp], 8.0 * k):
 			_canvas.draw_polyline(bracket, LINE_COLOR, w * 0.75)
+
+
+# A station's hull under everything else: its shape in the category's color, bright at the edge alone and dark inside, so the rings,
+# the ships near it and the point of it nearest to us read over it.
+func _station(outline: Dictionary, color: Color, c: Vector2, r: float, w: float) -> void:
+	for layer: Array in [[w, color], [0.0, Color(color.r * HULL_SHADE, color.g * HULL_SHADE, color.b * HULL_SHADE)]]:
+		var made: Array = ClassDB.class_call_static(StationSurfaces.RADAR_CLASS, &"triangles", outline["points"], outline["counts"], c, r, layer[0])
+		var points: PackedVector2Array = made[0]
+		if (made[1] as PackedInt32Array).is_empty():
+			return
+		RenderingServer.canvas_item_add_triangle_array(_canvas.get_canvas_item(), made[1], points, PackedColorArray([layer[1]]))
 
 
 # A filled unit circle, a backing.

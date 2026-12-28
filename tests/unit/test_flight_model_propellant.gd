@@ -1,5 +1,5 @@
 extends GutTest
-## FlightModel with an empty tank (architecture §5.2, M2-T14): `has_propellant = false` cuts every pod nozzle and every
+## FlightModel with an empty tank (architecture §5.2, M2-T14): `Drive.DRY` cuts every pod nozzle and every
 ## RCS translation force to zero through the flag alone, in every mode, while attitude control (RCS torque) keeps
 ## working; with propellant (the default) nothing changes. Expected values come from the ShipSpec and the hardpoints
 ## fixture.
@@ -33,7 +33,7 @@ func _full_demand() -> FlightCommand:
 
 func _run(cmd: FlightCommand, assist_on: bool, has_propellant: bool, v_b: Vector3 = Vector3.ZERO,
 		w_b: Vector3 = Vector3.ZERO) -> FlightOutput:
-	return model.compute(cmd, v_b, w_b, Vector3.ZERO, assist_on, DT, has_propellant)
+	return model.compute(cmd, v_b, w_b, Vector3.ZERO, assist_on, DT, FlightModel.Drive.FULL if has_propellant else FlightModel.Drive.DRY)
 
 
 func _assert_no_thrust(out: FlightOutput, label: String) -> void:
@@ -146,3 +146,15 @@ func test_random_commands_never_thrust_without_propellant() -> void:
 		assert_eq(out.mass_flow_kg_s, 0.0, "case %d" % i)
 		if out.force_b != Vector3.ZERO:
 			return  # one failure is enough to report
+
+
+func test_with_its_main_engines_shot_out_it_has_its_retros_and_its_side_thrusters() -> void:
+	var out: FlightOutput = model.compute(_full_demand(), Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, true, DT, FlightModel.Drive.THRUSTERS)
+	assert_eq(out.main_levels.count(0.0), out.main_levels.size(), "the main engines are dark")
+	assert_gt(out.pod_force_b.z, 0.0, "the retros push back")
+	assert_ne(out.rcs_force_b, Vector3.ZERO)
+	assert_false(out.propellant_empty)
+	var backwards := FlightCommand.new()
+	backwards.brake = true
+	out = model.compute(backwards, Vector3(0.0, 0.0, 20.0), Vector3.ZERO, Vector3.ZERO, true, DT, FlightModel.Drive.THRUSTERS)
+	assert_eq(out.pod_force_b, Vector3.ZERO, "nothing is left to stop it with its stern first")

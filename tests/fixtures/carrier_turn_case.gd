@@ -18,7 +18,7 @@ static func man(cap: CapitalShip, wings: int) -> void:
 	for k: int in mini(wings, sizes.size()):
 		h._wings_gone.append(k)
 		for type: StringName in HangarCraft.next_fighters(h.stock, int(sizes[k])):
-			var c: Combatant = HangarCraft.acquire(ShipPool.for_tree(h.get_tree()), WorldFrame.of(cap), cap, h.carrier(), h.cradles, 0, type, h.sent, k)
+			var c: Combatant = HangarCraft.acquire(ShipPool.for_tree(h.get_tree()), h, WorldFrame.of(cap), cap, h.carrier(), h.cradles, 0, type, h.sent, k)
 			c.ship.tier_exempt = true
 			h.stock[type] = int(h.stock[type]) - 1
 			h.sent += 1

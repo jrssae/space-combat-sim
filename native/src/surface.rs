@@ -76,6 +76,8 @@ pub fn from_packed(packed: &[f64], spin_rad_s: f64) -> Surface {
         reach: volumes.iter().map(|v| len3(v.centre) + v.reach).fold(0.0, f64::max),
         port: false,
         named_by: 0,
+        turns: false,
+        vital: None,
         volumes,
         hulls: Vec::new(),
         spin_rad_s: if spin_rad_s.is_finite() {
@@ -152,7 +154,7 @@ fn swept_ring_of_hull(points: &[V], planes: &[[f64; 4]]) -> [f64; 4] {
             near = near.min(origin_to_segment([a[0], a[1]], [b[0], b[1]]));
         }
     }
-    if hull_entry([0.0, 0.0, z_lo - 1.0], [0.0, 0.0, z_hi + 1.0], planes, 0.0).is_some() {
+    if hull_entry([0.0, 0.0, z_lo - 1.0], [0.0, 0.0, z_hi + 1.0], planes, 0.0, (0.0, 1.0)).is_some() {
         near = 0.0;
     }
     [near, far, z_lo, z_hi]
@@ -265,7 +267,7 @@ fn way_out(volumes: &[SurfaceVolume], r: f64, z: f64, grow: f64) -> Option<Way> 
 #[cfg(test)]
 pub fn nearest_to_avoid(rows: &Rows, j: usize, p: Vector3, gap: f64) -> Option<(Vector3, f64)> {
     let s = rows.surface(j)?;
-    if s.spin_rad_s == 0.0 {
+    if !s.sweeps() {
         return nearest_of_row(rows, j, p);
     }
     let mut best: Option<(Vector3, f64)> = None;
@@ -304,6 +306,21 @@ pub fn add_hulls(s: &mut Surface, flat: &[f64]) {
         }
         s.girth = s.volumes.iter().map(|v| v.swept[1]).fold(0.0, f64::max);
     }
+}
+
+/// Replaces `s`'s volumes from number `from` on with `packed` ones and their `flat` hulls (numbered from the first of these), the
+/// rest untouched: a hull's door as it stands now, nothing once it is open.
+pub fn set_tail(s: &mut Surface, from: usize, packed: &[f64], flat: &[f64]) {
+    let mut tail = from_packed(packed, 0.0);
+    add_hulls(&mut tail, flat);
+    s.hulls.resize(s.volumes.len(), Vec::new());
+    s.volumes.truncate(from);
+    s.hulls.truncate(from);
+    s.volumes.append(&mut tail.volumes);
+    tail.hulls.resize(s.volumes.len() - s.hulls.len(), Vec::new());
+    s.hulls.append(&mut tail.hulls);
+    s.girth = s.volumes.iter().map(|v| v.swept[1]).fold(0.0, f64::max);
+    s.reach = s.volumes.iter().map(|v| len3(v.centre) + v.reach).fold(0.0, f64::max);
 }
 
 /// The face planes of the convex hull of `points` (`[nx, ny, nz, d]`, unit normals pointing out): every plane through three
@@ -360,11 +377,10 @@ fn cross3(a: V, b: V) -> V {
     ]
 }
 
-// Where the body-frame segment from `a` to `b` first enters the convex hull of `planes` grown by `inflate` on every face, or
-// none; 0 when `a` is inside (Cyrus-Beck).
-fn hull_entry(a: V, b: V, planes: &[[f64; 4]], inflate: f64) -> Option<f64> {
+// Where the body-frame segment from `a` to `b`, looked at from `t0` to `t1` along it, first enters the convex hull of `planes` grown by
+// `inflate` on every face, or none; `t0` when it is inside there (Cyrus-Beck).
+fn hull_entry(a: V, b: V, planes: &[[f64; 4]], inflate: f64, (mut t0, mut t1): (f64, f64)) -> Option<f64> {
     let d = sub3(b, a);
-    let (mut t0, mut t1) = (0.0_f64, 1.0_f64);
     for p in planes {
         let n = [p[0], p[1], p[2]];
         let dist = dot3(n, a) - (p[3] + inflate);
@@ -455,6 +471,13 @@ pub fn nearest_on(v: &SurfaceVolume, q: V) -> (f64, V) {
     (len3(sub3(l, near)), to_body(v, near))
 }
 
+/// The way out of volume `v` at body-frame point `q` just off it, of length 1; none for a point inside it.
+pub fn outward(v: &SurfaceVolume, q: V) -> Option<V> {
+    let out = sub3(q, nearest_on(v, q).1);
+    let off = len3(out);
+    (off > 1e-9).then(|| scale3(out, 1.0 / off))
+}
+
 /// The surface's nearest point to body-frame point `q`: its distance, the point and the volume, or none for an empty
 /// surface. Ties go to the earlier volume.
 pub fn nearest(s: &Surface, q: V) -> Option<(f64, V, usize)> {
@@ -474,6 +497,124 @@ pub fn nearest(s: &Surface, q: V) -> Option<(f64, V, usize)> {
     best
 }
 
+/// As `nearest`, on the convex hulls themselves where a volume has one: its box can stand tens of meters off the skin. For a tool that
+/// has to touch it; everything else goes by the volumes. A point inside a hull is its own nearest, at 0.
+pub fn nearest_skin(s: &Surface, q: V) -> Option<(f64, V)> {
+    // The volumes from the nearest on: none past the best hull so far can hold a nearer one.
+    let mut order: Vec<(f64, usize, V)> = Vec::with_capacity(s.volumes.len());
+    for (k, v) in s.volumes.iter().enumerate() {
+        let (d, p) = nearest_on(v, q);
+        order.push((d, k, p));
+    }
+    order.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    let mut best: Option<(f64, V)> = None;
+    for (d, k, p) in order {
+        if best.is_some_and(|(b, _)| d - BOX_SLACK_M >= b) {
+            break;
+        }
+        let (d, p) = match s.hulls.get(k).filter(|planes| !planes.is_empty()) {
+            Some(planes) => {
+                // The face it is farthest out of: the hull is no nearer than that.
+                let (face, out) = planes
+                    .iter()
+                    .map(|n| dot3([n[0], n[1], n[2]], q) - n[3])
+                    .enumerate()
+                    .fold((0, f64::NEG_INFINITY), |a, b| if b.1 > a.1 { b } else { a });
+                if best.is_some_and(|(b, _)| out >= b) {
+                    continue;
+                }
+                let p = nearest_in_hull(planes, face, q);
+                (len3(sub3(p, q)), p)
+            }
+            None => (d, p),
+        };
+        if best.is_none_or(|(b, _)| d < b) {
+            best = Some((d, p));
+        }
+    }
+    best
+}
+
+// A hull may stand this far out of the volume fitted to it, m.
+const BOX_SLACK_M: f64 = 2.0;
+
+// The point of the convex hull of `planes` nearest `q`, which is farthest out of plane `face`. It lies on one plane, on two (an edge) or on
+// three (a corner): the plane the answer so far is farthest out of joins those, and the few of them that hold it are found anew. Each
+// round is farther from `q` than the last, so it ends; the count is only a guard.
+fn nearest_in_hull(planes: &[[f64; 4]], face: usize, q: V) -> V {
+    let off = |k: usize, p: V| dot3([planes[k][0], planes[k][1], planes[k][2]], p) - planes[k][3];
+    let mut p = q;
+    let mut held: Vec<usize> = Vec::with_capacity(4);
+    let mut next = face;
+    for _ in 0..64 {
+        if off(next, p) <= 1e-7 || held.contains(&next) {
+            break;
+        }
+        held.push(next);
+        let Some((at, by)) = held_by(planes, &held, q) else {
+            break;
+        };
+        p = at;
+        held = by;
+        next = (0..planes.len()).fold(next, |a, b| if off(b, p) > off(a, p) { b } else { a });
+    }
+    p
+}
+
+// The point nearest `q` inside the up to four planes `of`, and which of them it lies on; none when no choice of them holds it.
+fn held_by(planes: &[[f64; 4]], of: &[usize], q: V) -> Option<(V, Vec<usize>)> {
+    let normal = |k: usize| [planes[k][0], planes[k][1], planes[k][2]];
+    for size in 1..=3_u32 {
+        for pick in (1_u32..1 << of.len()).filter(|m| m.count_ones() == size) {
+            let on: Vec<usize> = (0..of.len()).filter(|i| pick & (1 << i) != 0).map(|i| of[i]).collect();
+            // How far to go in along each normal so that all of `on` are met.
+            let mut m = [[0.0_f64; 4]; 3];
+            for (r, &i) in on.iter().enumerate() {
+                for (c, &j) in on.iter().enumerate() {
+                    m[r][c] = dot3(normal(i), normal(j));
+                }
+                m[r][3] = dot3(normal(i), q) - planes[i][3];
+            }
+            let Some(way) = solve(&mut m, on.len()) else {
+                continue;
+            };
+            if way[..on.len()].iter().any(|w| *w < 0.0) {
+                continue;
+            }
+            let p = on.iter().zip(way).fold(q, |p, (&k, w)| add3(p, scale3(normal(k), -w)));
+            if of.iter().all(|&k| dot3(normal(k), p) - planes[k][3] <= 1e-7) {
+                return Some((p, on));
+            }
+        }
+    }
+    None
+}
+
+// Solves `n` (at most 3) linear equations, the right side in column 3; none when they do not have one answer.
+fn solve(m: &mut [[f64; 4]; 3], n: usize) -> Option<[f64; 3]> {
+    for c in 0..n {
+        let top = (c..n).fold(c, |a, b| if m[b][c].abs() > m[a][c].abs() { b } else { a });
+        if m[top][c].abs() < 1e-9 {
+            return None;
+        }
+        m.swap(c, top);
+        for r in 0..n {
+            if r != c {
+                let f = m[r][c] / m[c][c];
+                let from = m[c];
+                for k in [0, 1, 2, 3] {
+                    m[r][k] -= f * from[k];
+                }
+            }
+        }
+    }
+    let mut out = [0.0; 3];
+    for (k, o) in out.iter_mut().enumerate().take(n) {
+        *o = m[k][3] / m[k][k];
+    }
+    Some(out)
+}
+
 // The distance from point `p` to the segment from `a` to `b`.
 fn segment_point_distance(a: V, b: V, p: V) -> f64 {
     let ab = sub3(b, a);
@@ -489,6 +630,11 @@ fn segment_point_distance(a: V, b: V, p: V) -> f64 {
 // Where along the segment from `a` to `b` (0..1) it first enters the box of half extents `half` about the origin, or
 // none; 0 when `a` is inside (the slab test, as `SweepMath.segment_box`).
 pub fn box_entry(a: V, b: V, half: V) -> Option<f64> {
+    box_span(a, b, half).map(|(t0, _)| t0)
+}
+
+// The part of that segment inside the box: where it enters and where it leaves, or none.
+fn box_span(a: V, b: V, half: V) -> Option<(f64, f64)> {
     let (mut t0, mut t1) = (0.0_f64, 1.0_f64);
     for k in 0..3 {
         let d = b[k] - a[k];
@@ -508,7 +654,7 @@ pub fn box_entry(a: V, b: V, half: V) -> Option<f64> {
             return None;
         }
     }
-    Some(t0)
+    Some((t0, t1))
 }
 
 // The smallest root in 0..1 of |a + t (b - a) - c|^2 = r^2, or none.
@@ -565,6 +711,17 @@ fn capsule_entry(a: V, b: V, h: f64, r: f64) -> Option<f64> {
     best
 }
 
+// Where the segment first enters the hull `planes` of volume `v` grown by `inflate`: moved out face by face a sharp edge would reach
+// many times that, so the grown hull ends where its grown box does.
+fn grown_hull_entry(v: &SurfaceVolume, planes: &[[f64; 4]], a: V, b: V, inflate: f64) -> Option<f64> {
+    let span = if inflate > 0.0 {
+        box_span(local(v, a), local(v, b), v.half.map(|h| h + inflate))?
+    } else {
+        (0.0, 1.0)
+    };
+    hull_entry(a, b, planes, inflate, span)
+}
+
 /// Where the body-frame segment from `a` to `b` first enters one of the surface's volumes grown by `inflate` (a box on
 /// each half extent, a capsule on its radius, a hull on each face): the fraction along it (0 when `a` starts inside one) and that volume, or
 /// none. Ties go to the earlier volume.
@@ -586,7 +743,7 @@ pub fn sweep(s: &Surface, a: V, b: V, inflate: f64) -> Option<(f64, usize)> {
             continue;
         }
         if let Some(planes) = s.hulls.get(k).filter(|p| !p.is_empty()) {
-            if let Some(t) = hull_entry(a, b, planes, inflate)
+            if let Some(t) = grown_hull_entry(v, planes, a, b, inflate)
                 && best.is_none_or(|(b, _)| t < b)
             {
                 best = Some((t, k));
@@ -625,7 +782,7 @@ pub fn enters_from_outside(s: &Surface, a: V, b: V) -> bool {
             continue;
         }
         let t = if let Some(planes) = s.hulls.get(k).filter(|p| !p.is_empty()) {
-            hull_entry(a, b, planes, 0.0)
+            hull_entry(a, b, planes, 0.0, (0.0, 1.0))
         } else {
             let (la, lb) = (local(v, a), local(v, b));
             if v.capsule {
@@ -724,7 +881,7 @@ pub fn path_entry(rows: &Rows, j: usize, p: Vector3, v: Vector3, horizon_s: f64,
     let d = scale3(into_body(basis, Vector3::ZERO, v), horizon_s);
     let mut best: Option<(f64, V)> = None;
     for v in &s.volumes {
-        let hit = if s.spin_rad_s != 0.0 {
+        let hit = if s.sweeps() {
             ring_entry(v.swept, a, d, inflate)
         } else if segment_point_distance(a, add3(a, d), v.centre) > v.reach + inflate * 1.8 {
             None

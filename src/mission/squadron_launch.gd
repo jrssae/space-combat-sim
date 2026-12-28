@@ -44,7 +44,7 @@ static func load_settings(path: String = DEFAULT_PATH) -> Dictionary:
 	var made: Dictionary = LaunchProfile.load_file(path)
 	if not bool(made["ok"]):
 		return made
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var data: Variant = JsonFile.read(path)
 	var raw: Dictionary = data if data is Dictionary else {}
 	var form: Dictionary = raw.get("form_up", {}) if raw.get("form_up") is Dictionary else {}
 	var out: Dictionary = {"ok": true, "profile": made["profile"],

@@ -1,6 +1,6 @@
 """The Sharlin's wire mesh (``core/wire_mesh.py``): its big shapes alone, for the skin's ribs, rings, teeth and pipes are a solid patch of
 lines at the HUD's size. The blades, vanes and tail are flat ribbons between their edges; the six lobes are smooth tubes along their measured middle
-lines; a toothed fin, a pod and the rods at the bow are each the closed shape round them."""
+lines, with the hull's walls and deck between them as one ribbed body; a toothed fin, a pod and the rods at the bow are each the closed shape round them."""
 
 from __future__ import annotations
 
@@ -16,10 +16,12 @@ BLADES = {"dorsal_blade": 1, "ventral_blade_r": 1, "ventral_blade_l": 1, "tail":
 CUTS = 9
 THICK_M = 6.0
 # The parts drawn as the closed shape round them, with this many corners at most.
-CLOSED = ("dorsal_fin", "ventral_fin_r", "ventral_fin_l", "pod_r", "pod_l", "dish", "bow", "stalk_1", "stalk_2", "stalk_4", "stalk_8_r", "stalk_8_l")
+CLOSED = ("dorsal_fin", "ventral_fin_r", "ventral_fin_l", "pod_r", "pod_l", "dish", "bow", "mouth", "stalk_1", "stalk_2", "stalk_4", "stalk_8_r", "stalk_8_l")
 CORNERS = 12
 SIDES = 24  # of a lobe's tube: too many for its long edges to be drawn
 RINGS = 9
+BODY_Z = (360.0, 940.0)  # where all six lobes run beside each other
+RIBS = 7
 
 
 def _tube(rows: np.ndarray, side: float) -> tuple[np.ndarray, np.ndarray]:
@@ -41,6 +43,31 @@ def _tube(rows: np.ndarray, side: float) -> tuple[np.ndarray, np.ndarray]:
         f += [(fore, n, k), (aft, last + k, last + n)]
     faces = np.array(f)
     return v, faces if side > 0.0 else faces[:, ::-1]
+
+
+def _body(lobes: dict[str, np.ndarray]) -> tuple[np.ndarray, np.ndarray]:
+    """What the lobes stand on: the deck between the upper two, and each side's walls, which draw in between one lobe and the next. A wall
+    across it at every rib gives that rib's edges three faces, so they are drawn (``FeatureEdges``)."""
+    z = np.linspace(*BODY_Z, RIBS)
+    upper, middle, lower = (np.stack([np.interp(z, lobes[name][:, 0], lobes[name][:, k]) for k in (1, 2, 3)], axis=-1) for name in ("upper", "middle", "lower"))
+    between = lambda a, b, x, y: np.stack([a[:, 0] + x * (b[:, 0] - a[:, 0]), a[:, 1] + y * (b[:, 1] - a[:, 1])], axis=-1)  # noqa: E731
+    side = np.stack([upper[:, :2] + upper[:, 2:] * (0.0, 0.35), between(upper, middle, 0.12, 0.55), middle[:, :2],
+                     between(middle, lower, 0.72, 0.4), between(middle, lower, 0.98, 0.75), lower[:, :2]], axis=1)  # fmt: skip
+    outline = np.concatenate([side, side[:, ::-1] * (-1.0, 1.0)], axis=1)  # clockwise from ahead's right: down to starboard, up to port
+    n = outline.shape[1]
+    v = np.concatenate([outline, np.repeat(z[:, None, None], n, axis=1)], axis=-1).reshape(-1, 3)
+    f = []
+    for r in range(RIBS):
+        a = r * n
+        for k in range(n // 2 - 1):  # the wall across: a strip from side to side
+            i, j, p, q = a + k, a + k + 1, a + n - 1 - k, a + n - 2 - k
+            across = [(i, j, q), (i, q, p)]
+            f += [t[::-1] for t in across] if r == 0 else across
+        if r < RIBS - 1:
+            for k in range(n):
+                i, j = a + k, a + (k + 1) % n
+                f += [(i, i + n, j + n), (i, j + n, j)]
+    return v, np.array(f)
 
 
 def _blade(faces: np.ndarray, along: int) -> tuple[np.ndarray, np.ndarray]:
@@ -77,7 +104,9 @@ def mesh() -> tuple[np.ndarray, np.ndarray]:
     """``(vertices, faces)`` in the ship's frame."""
     drawn = {name: faces[..., :3] for name, faces in source.drawn().items()}
     lobes = json.loads((source.DATA / "lobes.json").read_text(encoding="utf-8"))["lobes"]
-    parts = [_tube(np.array(rows, dtype=float), side) for rows in lobes.values() for side in (1.0, -1.0)]
+    lobes = {name: np.array(rows, dtype=float) for name, rows in lobes.items()}
+    parts = [_tube(rows, side) for rows in lobes.values() for side in (1.0, -1.0)]
+    parts.append(_body(lobes))
     parts += [_blade(drawn[name], along) for name, along in BLADES.items()]
     parts += [_closed(drawn[name]) for name in CLOSED]
     starts = np.cumsum([0, *(len(v) for v, _ in parts)])

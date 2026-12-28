@@ -17,7 +17,7 @@ func before_each() -> void:
 	_clean()
 	settings = SettingsScript.new()
 	settings.config_path = SCRATCH
-	autofree(settings)
+	add_child_autofree(settings)
 	frame = FrameScene.instantiate() as MenuFrame
 	add_child_autofree(frame)
 	var home := ChoiceListScreen.new()
@@ -70,13 +70,11 @@ func test_each_type_gets_its_control() -> void:
 	assert_true(screen.control_of(&"camera_default") is OptionButton)
 
 
-func test_the_pad_changes_a_value_and_it_is_unsaved_until_apply() -> void:
+func test_the_pad_changes_a_value() -> void:
 	await _focus(&"master_volume")
 	assert_eq(screen.focused_key(), &"master_volume")
 	await _pad(&"ui_left")
 	assert_almost_eq(float(settings.get_value(&"master_volume")), 0.95, 1e-4)
-	assert_true(settings.is_unsaved(&"master_volume"))
-	assert_true(screen.row_text(&"master_volume").ends_with("*"), "the row is marked")
 	assert_eq(screen.value_text(&"master_volume"), "95%")
 	await _pad(&"ui_right")
 	await _pad(&"ui_right")
@@ -91,38 +89,71 @@ func test_a_flips_a_switch() -> void:
 	assert_eq(screen.value_text(&"invert_y"), "On" if not before else "Off")
 
 
-func test_apply_writes_the_file_and_clears_the_marks() -> void:
-	settings.set_value(&"sfx_volume", 0.3)
-	screen.refresh_all()
-	assert_true(screen.row_text(&"sfx_volume").ends_with("*"))
-	screen.action_button(&"apply").pressed.emit()
-	assert_false(settings.has_unsaved())
-	assert_false(screen.row_text(&"sfx_volume").ends_with("*"))
+func test_the_bar_has_back_on_the_left_and_the_reset_well_away_on_every_page() -> void:
+	for group: StringName in [&"", &"gameplay", &"controls", &"camera_hud", &"video", &"audio"]:
+		var page: SettingsScreen = MenuScreens.settings_screen(group) as SettingsScreen
+		page.settings = settings
+		frame.push_screen(page)
+		await wait_process_frames(2)
+		var names: Array[String] = []
+		var back: Button = page.action_button(&"back")
+		var reset: Button = page.action_button(&"defaults")
+		for child: Node in back.get_parent().get_children():
+			if child is Button:
+				names.append((child as Button).text)
+		assert_eq(names, ["Back", "Reset settings to defaults"] as Array[String], "%s" % page.title)
+		assert_not_null(back.icon, "an arrow stands before the word")
+		assert_null(reset.icon)
+		assert_gte(reset.global_position.x - back.get_global_rect().end.x, SettingsScreen.BAR_GAP, "neither is pressed for the other")
+		page.action_button(&"back").pressed.emit()
+		assert_eq(frame.current_page(), screen, "Back leaves %s" % page.title)
+
+
+func test_a_change_is_in_the_file_by_itself() -> void:
+	await _focus(&"sfx_volume")
+	settings.set_value(&"comms_volume", 0.2)  # as the console does, for this run
+	await _pad(&"ui_left")
+	assert_false(FileAccess.file_exists(SCRATCH), "a drag is one write, a moment after its last step")
+	await wait_seconds(SettingsScreen.SettingsScript.KEEP_DELAY_S + 0.2)
+	assert_almost_eq(_in_file("sfx_volume"), 0.75, 1e-4)
+	assert_almost_eq(_in_file("comms_volume"), float(settings.schema.get_default(&"comms_volume")), 1e-4, "the console's is not")
+
+
+func test_leaving_the_page_writes_the_last_change_at_once() -> void:
+	await _focus(&"sfx_volume")
+	await _pad(&"ui_left")
+	screen.action_button(&"back").pressed.emit()
+	await wait_process_frames(3)
+	assert_almost_eq(_in_file("sfx_volume"), 0.75, 1e-4)
+
+
+func _in_file(key: String) -> float:
 	var cfg := ConfigFile.new()
-	assert_eq(cfg.load(SCRATCH), OK)
-	assert_almost_eq(float(cfg.get_value("settings", "sfx_volume")), 0.3, 1e-4, "persisted through Settings.save")
+	return float(cfg.get_value("settings", key)) if cfg.load(SCRATCH) == OK else NAN
 
 
-func test_revert_returns_to_the_saved_values() -> void:
-	settings.set_value(&"comms_volume", 0.2)
-	settings.save()
-	settings.set_value(&"comms_volume", 0.9)
-	settings.set_value(&"invert_y", true)
-	screen.refresh_all()
-	screen.action_button(&"revert").pressed.emit()
-	assert_almost_eq(float(settings.get_value(&"comms_volume")), 0.2, 1e-4)
-	assert_false(bool(settings.get_value(&"invert_y")))
-	assert_eq(screen.value_text(&"comms_volume"), "20%")
-	assert_false(settings.has_unsaved())
-
-
-func test_defaults_reset_every_listed_setting() -> void:
+func test_the_reset_asks_first_and_puts_every_listed_setting_back() -> void:
 	settings.set_value(&"ui_volume", 0.1)
 	settings.set_value(&"stick_deadzone", 0.2)
-	screen.refresh_all()
 	screen.action_button(&"defaults").pressed.emit()
+	await wait_process_frames(2)
+	assert_true(frame.current_page() is ConfirmScreen, "it asks")
+	assert_eq((frame.current_page().focused_option() as Button).text, "No")
+	frame.go_back()
+	await wait_process_frames(2)
+	assert_almost_eq(float(settings.get_value(&"ui_volume")), 0.1, 1e-4, "No changes nothing")
+	await _reset(screen)
+	assert_eq(frame.current_page(), screen, "back on the page")
 	for key: StringName in screen.listed_keys():
 		assert_eq(settings.get_value(key), settings.schema.get_default(key), "%s is its default" % key)
+	assert_ne(screen.status(), "", "it says so")
+
+
+func _reset(page: SettingsScreen) -> void:
+	page.action_button(&"defaults").pressed.emit()
+	await wait_process_frames(2)
+	(frame.current_page() as ConfirmScreen).confirmed.emit()
+	await wait_process_frames(2)
 
 
 func test_a_console_change_shows_on_the_open_page() -> void:
@@ -135,7 +166,7 @@ func test_up_from_the_first_row_reaches_the_buttons_and_back_leaves() -> void:
 	await wait_process_frames(1)
 	assert_eq(screen.focused_key(), screen.listed_keys()[0])
 	await _pad(&"ui_up")
-	assert_eq(screen.focused_option(), screen.action_button(&"apply"))
+	assert_eq(screen.focused_option(), screen.action_button(&"back"))
 	var depth: int = frame.depth()
 	await _pad(&"ui_cancel")
 	assert_eq(frame.depth(), depth - 1, "B goes back")
@@ -254,7 +285,7 @@ func test_every_row_of_the_controls_page_answers_to_the_pad_and_to_the_keyboard(
 			await _tap(device["left"])
 			assert_almost_eq(float(settings.get_value(key)), float(before), 1e-6, "%s: left puts %s back" % [device["name"], key])
 			await _tap(device["down"])
-		assert_eq(page.focused_option(), page.action_button(&"apply"), "%s: past the last row are the buttons" % device["name"])
+		assert_eq(page.focused_option(), page.action_button(&"back"), "%s: past the last row are the buttons" % device["name"])
 		await _tap(device["back"])
 
 
@@ -304,19 +335,6 @@ func test_defaults_also_puts_back_a_free_look_tuned_apart_by_an_older_file() -> 
 	settings.set_value(&"mouse_look_ratio", 3.0)
 	settings.set_value(&"mouse_sensitivity", 2.0)
 	var page: SettingsScreen = await _open_controls()
-	page.action_button(&"defaults").pressed.emit()
+	await _reset(page)
 	assert_eq(settings.get_value(&"mouse_sensitivity"), 1.0)
 	assert_eq(settings.get_value(&"mouse_look_ratio"), 1.0)
-
-
-func test_a_save_made_on_a_mapping_page_clears_the_marks_on_the_way_back() -> void:
-	var page: SettingsScreen = await _open_controls()
-	settings.set_value(&"invert_look_y", true)
-	assert_true(page.row_text(&"invert_look_y").ends_with("*"))
-	page.page_button(ControlsModel.PAD).pressed.emit()
-	await wait_process_frames(2)
-	settings.save()  # as choosing a profile there does
-	frame.go_back()
-	await wait_process_frames(2)
-	assert_false(page.row_text(&"invert_look_y").ends_with("*"))
-	assert_eq(page.status(), "")

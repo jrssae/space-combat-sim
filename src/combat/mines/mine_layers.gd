@@ -1,11 +1,14 @@
 class_name MineLayers
 extends Node
-## The capitals that lay mines in battle (M10-T15, Q20): the G'Quan's energy mines and the Vorchan's guided ones, all dropped astern.
+## The capitals that lay mines in battle (M10-T15, Q20): the G'Quan's energy mines, dropped astern.
 ## A ship's `mine` mounts (its hardpoints' `weapons[]` of kind `mine`, whose weapon id names the kind in `loadouts.json`) become
 ## layers of the battle's `MineField`; the core decides when and what each lays (`mine_layers.rs`: a hostile the ship perceives
 ## in range, a cycle, a cap of mines in play); a mine leaves the ship slowly and lies there. This node only joins a ship's
 ## mounts to the rows and pushes whether each still works (a lost section, a hulk, a wreck). A child of `World`, made when the
 ## first ship with a mine mount joins.
+
+## A mine left `ship_id` at `at` (World); `weapon` is the mount's.
+signal dropped(at: Vector3, weapon: String, ship_id: int)
 
 const NODE_NAME: StringName = &"MineLayers"
 
@@ -41,7 +44,7 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 			push_warning("MineLayers: %s's mount %s names %s, which is not a mine laid in battle" % [type_id, entry.get("name", ""), weapon])
 			continue
 		out.append({"name": str(entry.get("name", "")), "weapon": weapon, "kind": kind, "section": str(entry.get("section", "")),
-				"position": _vec3(entry.get("position"), Vector3.ZERO), "forward": _vec3(entry.get("forward"), Vector3.FORWARD),
+				"position": JsonFile.vec3(entry.get("position"), Vector3.ZERO), "forward": JsonFile.vec3(entry.get("forward"), Vector3.FORWARD),
 				"blast_scale": CapitalData.weapon_damage_ratio(String(type_id), weapon)})
 	return out
 
@@ -116,7 +119,7 @@ static func standing(ship: CapitalShip) -> PackedInt64Array:
 	return rows.standing(ship.get_instance_id()) if rows != null else NONE_LAID
 
 
-## Every mine `ship` laid, however far off, is safe (no trigger, no homing, no fuse) or live again, and those it lays from now on.
+## Every mine `ship` laid, however far off, is safe (no trigger, no fuse) or live again, and those it lays from now on.
 ## A touch, a shot or another blast still sets a safe one off.
 static func make_safe(ship: CapitalShip, safe: bool) -> void:
 	var rows: Object = _rows_of(ship)
@@ -145,6 +148,8 @@ static func _rows_of(ship: CapitalShip) -> Object:
 func _join(ship: CapitalShip, mounts: Array[Dictionary], world: WorldFrame) -> void:
 	if _field == null or not is_instance_valid(_field):
 		_field = MineField.battle(world)
+		if not _field.dropped.is_connected(_on_dropped):
+			_field.dropped.connect(_on_dropped)
 	if _field.rows == null:
 		return
 	if _ships.has(ship):
@@ -156,7 +161,8 @@ func _join(ship: CapitalShip, mounts: Array[Dictionary], world: WorldFrame) -> v
 			_field.rows.set_layer_blast_scale(index, float(m["blast_scale"]))
 			if ship.pilot != null:
 				_field.rows.set_layer_trigger(index, FlownWeapons.Mode.MINES)
-			made.append({"index": index, "name": m["name"], "cycle_s": float(MineKinds.laying(int(m["kind"]))[2])})
+			made.append({"index": index, "name": m["name"], "weapon": m["weapon"], "kind": m["kind"],
+					"cycle_s": float(MineKinds.laying(int(m["kind"]))[2])})
 	if made.is_empty():
 		return
 	_ships.append(ship)
@@ -170,7 +176,9 @@ func _join(ship: CapitalShip, mounts: Array[Dictionary], world: WorldFrame) -> v
 	refresh(ship)
 
 
-static func _vec3(raw: Variant, fallback: Vector3) -> Vector3:
-	if raw is Array and (raw as Array).size() == 3:
-		return Vector3(float(raw[0]), float(raw[1]), float(raw[2]))
-	return fallback
+func _on_dropped(at: Vector3, kind: int, owner_id: int) -> void:
+	var ship: CapitalShip = CapitalShip.of_body(owner_id)
+	for layer: Dictionary in _layers.get(ship, []):
+		if int(layer["kind"]) == kind:
+			dropped.emit(at, layer["weapon"], owner_id)
+			return

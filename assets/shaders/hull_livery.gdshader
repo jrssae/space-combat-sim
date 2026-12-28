@@ -166,7 +166,12 @@ void fragment() {
 		vec3 clean = recolors_stripe ? mix(hull_paint, stripe_paint, base.a) : hull_paint;
 		float wear = clamp(dot(base.rgb, vec3(1.0)) / max(dot(clean, vec3(1.0)), 1e-4), 0.0, 1.4);
 		if (recolors_stripe) {
-			float striped = livery_pattern > 0 ? base.a : 0.0;
+			float striped = base.a;
+			// Filtering leaves some of the built paint where the mask is soft; its hue tells how much is there, so no seam stays.
+			vec3 hue = (stripe_paint - hull_paint) - dot(stripe_paint - hull_paint, vec3(1.0 / 3.0));
+			vec3 seen = base.rgb / max(wear, 0.05) - hull_paint;
+			float left = dot(seen - dot(seen, vec3(1.0 / 3.0)), hue) / max(dot(hue, hue), 1e-6);
+			striped = clamp(max(striped, left * smoothstep(0.0, 0.1, base.a)), 0.0, 1.0) * (livery_pattern > 0 ? 1.0 : 0.0);
 			base = vec4(max(base.rgb + (livery_primary.rgb - stripe_paint) * wear * striped, vec3(0.0)), 1.0);
 		}
 		// `paint` is premultiplied by `coverage`; the albedo's alpha keeps it off chips, markings and unpainted materials.
@@ -177,13 +182,14 @@ void fragment() {
 	vec3 orm = texture(orm_map, UV).rgb;
 	AO = orm.r;
 	float edge_on = hull_edge_on(NORMAL, VIEW);
-	ROUGHNESS = hull_edge_roughness(orm.g, edge_on);
+	float afar = hull_afar(VERTEX, PROJECTION_MATRIX);
+	ROUGHNESS = hull_far_roughness(hull_edge_roughness(orm.g, edge_on), afar);
 	METALLIC = orm.b;
 	SPECULAR = 0.35;  // matte paint (Q34: less gloss)
 	// The clear coat is on the paint only, and as worn as the paint under it (M7-T17): none on bare metal, duller on grime and
 	// wear, its sharpness following each plate's roughness, so it never lies over the hull as one even plastic shell.
 	float on_paint = (1.0 - smoothstep(0.62, 0.78, orm.b)) * clamp((0.85 - orm.g) / 0.35, 0.0, 1.0);
-	CLEARCOAT = sheen * on_paint * (1.0 - edge_on);
+	CLEARCOAT = sheen * on_paint * (1.0 - edge_on) * (1.0 - afar);
 	CLEARCOAT_ROUGHNESS = clamp(sheen_roughness + (orm.g - 0.5), 0.1, 1.0);
 	EMISSION = texture(emissive_map, UV).rgb * emission_energy;
 }

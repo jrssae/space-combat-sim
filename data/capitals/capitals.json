@@ -17,8 +17,10 @@
   "dreadnought": 30.0,
   "raider_strike_carrier": 20.0,
   "ea_hyperion": 25.0,
+  "varn_exile": 25.0,
   "brakiri_avioki": 26.0,
   "centauri_primus": 28.0,
+  "centauri_primus_driver": 28.0,
   "ea_omega": 30.0,
   "minbari_sharlin": 30.0
  },
@@ -33,9 +35,8 @@
   "window_s": 30.0
  },
  "broadcast_range_m": {
-  "cruiser": 200000.0,
-  "capital": 500000.0,
-  "dreadnought": 1000000.0
+  "civilian": 25000.0,
+  "capital": 100000.0
  },
  "carrier_doctrine": {
   "raiders": {
@@ -57,13 +58,18 @@
   }
  },
  "carrier_launch": {
-  "_doc": "M10-T17 (D12.10, Q53, Q71, Q73): a capital carrier's hangar (CapitalHangar, HangarRules). Its craft are its loadout's launches (data/capitals/loadouts.json) in its bays (hardpoints.json). wings: the fighters it launches at a time, first wing first; the first goes when a hostile comes within capital_brain.launch_m, the next when the threat grows to next_wing_threat times what the last wing met (a warship counting warship_weight fighters) or the wings out have lost next_wing_losses of their fighters. Recovery (as the raider carrier's, Q25 to Q30): every craft is called home once no hostile has been within reach for calm_s, a fighter alone under fighter_return_hull of its hull, and all of them before a jump, the jump waiting up to wait_s before it leaves the rest. launch_gap_s: between two craft leaving one bay; lanes: craft side by side at the back of a hall with no lift; elevator_abreast and elevator_rows: craft side by side and rows of them a lift carries a trip, elevator_row_gap_m apart; approach_m: how far outside a mouth a returning craft is taken in; prow_m: how far the hull reaches past the approach point beside a bay (the Nova's split bow), which a craft called in from beside it flies out past first; clear_m: how far past the mouth a launch is pushed; straight_m: how far it then flies straight on, where the hull reaches out over the mouth (the Warlock's upper cannon); run_out_m: how far it flies on from there, out of the lane, before its pilot takes it; door_lead_m: a door opens for a returning craft this far out. wing_reach_m: a wing keeps this near the hull, ordered_reach_m: one sent at a target (it waits beside the ship for one farther off), reach_margin_m: this much inside the limit a fighter that was past it is back; 0 for no limit, a hull whose fighters must go farther has it in its own entry. The Asimov's shuttles are taken in ahead of its nose and let go clear of its collar's teeth (its bay lies at the bottom of the bowl in its forward face); the Sharlin's Nials wait and come in from outside its widest blades. The G'Quan's are let go with their tails just clear of the mouth: they break off there, up from the upper hall and down from the lower one, away from its two lasers (break_up of the hardpoints' bays, BayHolds), and it takes them in ahead of the lasers' tubes. The Stormfalcon's Sky Serpents leave its one bay under the bow the same way: clear of the lower blisters' guns they break off downward, and come home from ahead of and below the bow. The Victory's lanes run out along its deck, dip with the chin and pass under the forward pod (lane of its bay, LaneBend): its craft are let go and taken in where they are clear of all of that. callsigns: per faction, the wings' callsigns in turn (Livery reads 'Delta 3').",
-  "defaults": {"wings": [12], "next_wing_threat": 1.5, "warship_weight": 6.0, "next_wing_losses": 0.25, "calm_s": 30.0, "fighter_return_hull": 0.2, "wait_s": 90.0, "launch_gap_s": 0.8, "lanes": 3, "elevator_abreast": 3, "elevator_rows": 2, "elevator_row_gap_m": 14.0, "approach_m": 60.0, "clear_m": 40.0, "straight_m": 0.0, "run_out_m": 300.0, "door_lead_m": 1500.0, "wing_reach_m": 4000.0, "ordered_reach_m": 10000.0, "reach_margin_m": 500.0},
-  "hulls": {"ea_omega": {"wings": [8, 8, 8, 8]}, "ea_nova": {"wings": [12, 12], "prow_m": 200.0}, "ea_hyperion": {"wings": [6]}, "ea_warlock": {"wings": [6, 6], "straight_m": 380.0}, "minbari_sharlin": {"wings": [5, 5, 5], "approach_m": 110.0}, "isa_whitestar": {"wings": [2], "lanes": 1, "approach_m": 200.0, "clear_m": 115.0}, "narn_gquan": {"wings": [6, 6, 6, 6], "approach_m": 200.0, "clear_m": 12.0}, "ea_explorer": {"wings": [12, 12], "approach_m": 250.0, "clear_m": 90.0}, "drazi_stormfalcon": {"wings": [7, 6], "approach_m": 220.0, "clear_m": 60.0}, "isa_victory": {"wings": [6, 6], "approach_m": 600.0, "clear_m": 600.0}, "ea_asimov": {"approach_m": 250.0, "clear_m": 90.0}},
+  "_doc": "M10-T17 (D12.10, Q53, Q71, Q73): a capital carrier's hangar (CapitalHangar, HangarRules). Its craft are its loadout's launches (data/capitals/loadouts.json) in its bays (hardpoints.json). wings: the fighters it launches at a time, first wing first; the first goes when a hostile comes within capital_brain.launch_m, the next when the threat grows to next_wing_threat times what the last wing met (a warship counting warship_weight fighters) or the wings out have lost next_wing_losses of their fighters. Recovery (as the raider carrier's, Q25 to Q30): every craft is called home once no hostile has been within reach for calm_s, a fighter alone under fighter_return_hull of its hull, and all of them before a jump, the jump waiting up to wait_s before it leaves the rest. takes_craft: false for a hull whose bay is lit and whose doors work, but where nothing docks or launches yet; launch_gap_s: between two craft leaving one bay; lanes: craft side by side at the back of a hall with no lift; elevator_abreast and elevator_rows: craft side by side and rows of them a lift carries a trip, elevator_row_gap_m apart; approach_m: how far outside a mouth a returning craft is taken in; prow_m: how far the hull reaches past the approach point beside a bay (the Nova's split bow), which a craft called in from beside it flies out past first; clear_m: how far past the mouth a launch is pushed; straight_m: how far it then flies straight on, where the hull reaches out over the mouth (the Warlock's upper cannon); run_out_m: how far it flies on from there, out of the lane, before its pilot takes it; door_lead_m: a door opens for a returning craft this far out; door_idle_s: and shuts this long after its bay was last used. wing_reach_m: a wing keeps this near the hull, ordered_reach_m: one sent at a target (it waits beside the ship for one farther off), reach_margin_m: this much inside the limit a fighter that was past it is back; 0 for no limit, a hull whose fighters must go farther has it in its own entry. The Asimov's shuttles are taken in ahead of its nose and let go clear of its collar's teeth (its bay lies at the bottom of the bowl in its forward face); the Sharlin's Nials are let go ahead of the four small prongs round its bay and break off downward there, away from its big bow beams, and wait and come home below them, and its beams keep out of their way. beam_lane_m: so far before the bay, and beam_lane_wide_m to each side, the ship's own beams hold their fire while a craft flies there or is about to, and none flies while one burns there (BayBeamLane). The G'Quan's are let go with their tails just clear of the mouth: they break off there, up from the upper hall and down from the lower one, away from its two lasers (break_up of the hardpoints' bays, BayHolds), and it takes them in ahead of the lasers' tubes. The Stormfalcon's Sky Serpents leave its one bay under the bow the same way: clear of the lower blisters' guns they break off downward, and come home from ahead of and below the bow. The Victory's lanes run out along its deck, dip with the chin and pass under the forward pod (lane of its bay, LaneBend): its craft are let go and taken in where they are clear of all of that. The battlecrab has no bay: its skin_craft pass out through the skin at the marks fighter_exit of its hardpoints, from skin_run_m inside it (SkinBays), its loadout's number shared out among them, and are taken in from below the tips of its legs, home_per_lane of them at a time each way (0, the default, is no limit), so its waves never meet; its second wave follows the first as long as there is any enemy (next_wing_threat near 0). wave: waves of this many, as many as the loadout's fighters fill, instead of wings; the battlecrab's count is thus its loadout's alone. With wait_s 0 a ship calls none of its craft and waits for none as it leaves (LeaveAtOnce); regrow_s: it grows a lost fighter again after this long, one at a time (FighterGrowth; 0, the default, never). The Drakh carrier's craft are warships on racks (WarshipRacks): out_at_once is the most it has out (a fleet's or a scenario's capital line may say its own), relief_s how long after a loss the next goes, clear_m how far each drops before its captain has it. The exiles' warship comes apart into the pieces its hull is made of (JoinedPieces): its captain has them part once in a fight, against parts_against hostile warships or one more than flank_deg off its bow, with more than parts_above of its hull. The raiders' strike carrier has a raider on each of its 18 racks (the hardpoints' cradles): flown by the player they are two wings of its hangar (HangarRacks), else its captain launches them (CarrierComplement). callsigns: per faction, the wings' callsigns in turn (Livery reads 'Delta 3').",
+  "defaults": {"wings": [12], "next_wing_threat": 1.5, "warship_weight": 6.0, "next_wing_losses": 0.25, "calm_s": 30.0, "fighter_return_hull": 0.2, "wait_s": 90.0, "launch_gap_s": 0.8, "lanes": 3, "elevator_abreast": 3, "elevator_rows": 2, "elevator_row_gap_m": 14.0, "approach_m": 60.0, "clear_m": 40.0, "straight_m": 0.0, "run_out_m": 300.0, "door_lead_m": 1500.0, "door_idle_s": 3.0, "wing_reach_m": 4000.0, "ordered_reach_m": 10000.0, "reach_margin_m": 500.0},
+  "hulls": {"ea_omega": {"wings": [8, 8, 8, 8]}, "ea_nova": {"wings": [12, 12], "prow_m": 200.0}, "ea_hyperion": {"wings": [6]}, "ea_warlock": {"wings": [6, 6], "straight_m": 380.0}, "minbari_sharlin": {"wings": [5, 5, 5], "approach_m": 200.0, "prow_m": 130.0, "clear_m": 125.0, "beam_lane_m": 380.0, "door_idle_s": 10.0}, "isa_whitestar": {"wings": [2], "lanes": 1, "approach_m": 200.0, "clear_m": 115.0}, "narn_gquan": {"wings": [6, 6, 6, 6], "approach_m": 200.0, "clear_m": 12.0}, "ea_explorer": {"wings": [12, 12], "approach_m": 250.0, "clear_m": 90.0}, "drazi_stormfalcon": {"wings": [7, 6], "approach_m": 220.0, "clear_m": 60.0}, "isa_victory": {"wings": [6, 6], "approach_m": 600.0, "clear_m": 600.0}, "raider_strike_carrier": {"wings": [9, 9]},
+   "ea_asimov": {"approach_m": 250.0, "clear_m": 90.0}, "io_transfer_station": {"takes_craft": false}, "drakh_carrier": {"out_at_once": 4, "relief_s": 30.0, "launch_gap_s": 2.0, "clear_m": 150.0},
+   "varn_exile": {"out_at_once": 2, "launch_gap_s": 0.5, "clear_m": 450.0, "parts_against": 2, "parts_above": 0.4, "flank_deg": 60.0},
+   "shadow_battlecrab": {"wave": 6, "next_wing_threat": 0.01, "wait_s": 0.0, "regrow_s": 300.0, "skin_craft": "shadow_fighter", "skin_run_m": 28.0, "home_per_lane": 1, "approach_m": 160.0},
+   "shadow_battlecrab_1500": {"wave": 6, "next_wing_threat": 0.01, "wait_s": 0.0, "regrow_s": 300.0, "skin_craft": "shadow_fighter", "skin_run_m": 28.0, "home_per_lane": 1, "approach_m": 220.0},
+   "shadow_battlecrab_2000": {"wave": 6, "next_wing_threat": 0.01, "wait_s": 0.0, "regrow_s": 300.0, "skin_craft": "shadow_fighter", "skin_run_m": 28.0, "home_per_lane": 1, "approach_m": 290.0}},
   "callsigns": {"earth_alliance": ["Delta", "Echo", "Foxtrot", "Gamma", "Kilo", "Lima"], "renegades": ["Raven", "Viper", "Cobra", "Hawk"], "default": ["Red", "Blue", "Green", "Gold"]}
  },
  "section_damage": {
-  "_doc": "M10-T08 (D12.5, Q53), M10-T65 (Q72): how a capital or a station takes damage. Only the part a shot hits takes it: a subsystem (a weapon mount, an engine or a bay within reach of the hit, the bridge or reactor section) takes the full damage and the hull's total subsystem_hull_share of it (no section takes any); any other hit lowers the section it lands in and the hull's total; a lost section's hits go to the total. A magazine, fuel or reactor section at 0 blows the ship up, a hulk or not; the bridge at 0, a reactor at or below reactor_shutdown_at of its points (Q78) or the hull below hulk_below of its points makes a hulk (no power). power_stage_at and power_stage_level: below this share of its points a reactor gives this share of power; mount_reach_m: a hit this close to a live mount (or within its barrel's length), an engine's nozzle (plus its radius) or a bay's mouth (plus half its diagonal) lands on it; engine_hit_points and bay_hit_points: an engine's and a bay's own points (placeholders).",
+  "_doc": "M10-T08 (D12.5, Q53), M10-T65 (Q72): how a capital or a station takes damage. Only the part a shot hits takes it: a subsystem (a weapon mount, an engine or a bay within reach of the hit, the bridge or reactor section) takes the full damage and the hull's total subsystem_hull_share of it (no section takes any); any other hit lowers the section it lands in and the hull's total; a lost section's hits go to the total. A magazine, fuel or reactor section at 0 blows the ship up, a hulk or not; the bridge at 0, a reactor at or below reactor_shutdown_at of its points (Q78) or the hull below hulk_below of its points makes a hulk (no power). power_stage_at and power_stage_level: below this share of its points a reactor gives this share of power; mount_reach_m: a hit this close to a live mount (or within its barrel's length), an engine's nozzle (plus its radius) or a bay's mouth (plus half its diagonal) lands on it; engine_hit_points and bay_hit_points: an engine's and a bay's own points (placeholders). section_toughness: how many times its share of the hull's points a section of that kind holds; main_guns (GunSection): a section with at least the share held of the hull's main guns (its strongest weapon against big ships) holds toughness times its share, whatever its kind, unless its kind holds more; the hull's total stays the same. craft: a small civilian craft's drive and each of its turrets as shares of its hull's points, and how near one a shot must land to hit it, m; the hull share is the same.",
   "subsystem_hull_share": 0.5,
   "hulk_below": 0.1,
   "reactor_shutdown_at": 0.1,
@@ -72,15 +78,18 @@
   "mount_reach_m": 10.0,
   "engine_hit_points": 1500.0,
   "bay_hit_points": 1500.0,
-  "section_toughness": {"bridge": 5.0, "fuel": 5.0}
+  "section_toughness": {"bridge": 30, "fuel": 5, "magazine": 6, "reactor": 5},
+  "main_guns": {"held": 0.9, "toughness": 5},
+  "craft": {"engine_share": 0.25, "gun_share": 0.05, "reach_m": 15.0}
  },
  "station_damage": {
-  "_doc": "M10-T65 (Q72): a station takes damage by the capitals' rules (section_damage) on its own sections (StationSections, 5 000 points each) and grid mounts; its hull's total is its sections' points together. section_kinds: the sections that are its bridge and reactor (the rest are hull); blast: the class row and section kind of its death blast (blasts.sections, unscaled). Babylon 5 is always destructible: losing it fails the mission.",
+  "_doc": "M10-T65 (Q72): a station takes damage by the capitals' rules (section_damage) on its own sections (StationSections, 5 000 points each) and grid mounts; its hull's total is its sections' points together. section_kinds: the sections that are its bridge and reactor (the rest are hull); section_toughness: how many times the others' points a section of that kind holds, the hull's total unchanged; blast: the class row and section kind of its death blast (blasts.sections, unscaled). Babylon 5 is always destructible: losing it fails the mission.",
   "babylon5": {
    "section_kinds": {
     "command": "bridge",
     "reactor": "reactor"
    },
+   "section_toughness": {"bridge": 6.5, "reactor": 8.0},
    "blast": ["dreadnought", "reactor"]
   }
  },
@@ -120,7 +129,7 @@
  },
  "main_gun": {
   "_doc": "The gun that takes all of its ship's power (MainGun): an AI captain fires it only at a capital with least_hull hull points left.",
-  "least_hull": 40000.0
+  "least_hull": 36000.0
  },
  "stealth": {
   "_doc": "D12.11 (Q298): the Minbari hulls no one hostile can lock from far away (Stealth, native/src/stealth.rs). hulls: 1 a big ship, whose lock one friend close enough gives its whole side; 2 a small one, each ship for itself. ranges_m: by level, how near a warship and a fighter must come to lock it. hold_s: how long a side keeps a shared lock once no one of it has it. missile_home_m: a missile in flight without a lock homes again this close. close_share: a computer-flown capital closes to this share of its lock distance.",
@@ -135,18 +144,41 @@
   }
  },
  "phase_transit": {
-  "_doc": "How a hull whose loadout says jump: shimmer comes and goes (PhaseTransit): it fades, with no jump point. It leaves once it moves away from the nearest hostile capital at away_mps, at the latest retreat_most_s after it began; the fade takes out_s (in_s to arrive), down to gone_phase, where it leaves play. Below covered_phase nothing hits or finds it; it fires only while whole.",
-  "away_mps": 40.0,
+  "_doc": "How a hull whose loadout says jump: shimmer comes and goes (PhaseTransit): it fades, with no jump point. It leaves once it moves away from the nearest hostile capital at away_mps, at the latest retreat_most_s after it began; the fade takes out_s (in_s to arrive), down to gone_phase, where it leaves play. Below covered_phase nothing hits or finds it; it fires only while whole. Its fighters within fighters_near_m of it as the fade begins fade with it. The types in fighters, left without a ship, fade alone once no enemy that can fight has been within alone_foe_m for alone_calm_s (PhaseFighters).",
+  "away_mps": 35.0,
   "retreat_most_s": 25.0,
   "out_s": 3.0,
   "in_s": 3.0,
   "covered_phase": 0.5,
-  "gone_phase": 0.15
+  "gone_phase": 0.15,
+  "fighters": ["shadow_fighter"],
+  "fighters_near_m": 1500.0,
+  "alone_foe_m": 10000.0,
+  "alone_calm_s": 10.0
  },
  "poses": {
-  "_doc": "A capital's parts with two poses (CapitalPoses): open, and closed while it fights or a craft docks with it. calm_s: how long after the last sign of a fight they open again, s. still_mps: a ship that flies closed (a mining ship) opens, when ordered to, once it is slower than this, m/s.",
+  "_doc": "A capital's parts with two poses (CapitalPoses): open, and closed while it fights or a craft docks with it. calm_s: how long after the last sign of a fight they open again, s. still_mps: a ship that flies closed (a mining ship) opens, when ordered to, once it is slower than this, m/s. holds: the room in such a hold for what it takes in while it stands open: a ball about center (body frame, m) of radius_m that touches nothing, and way_in_m, the widest rock that comes in between the pins.",
   "calm_s": 10.0,
-  "still_mps": 2.0
+  "still_mps": 2.0,
+  "holds": {"ea_mining_transport": {"center": [0.0, -2.24, -112.8], "radius_m": 90.0, "way_in_m": 75.0}}
+ },
+ "mass_driver": {
+  "_doc": "The Primus's mass driver (MassDrivers, MassDriverRules). The lamps on its drums run round five times, lamp_turns_s each, and are all lit from all_lit_s; the rock leaves at fires_s, and cycle_s after the lamps began the next shot may. It leaves at muzzle_mps and speeds up by accel_mps2 all the way. It fires at a planet or moon the bow's line meets at least edge_deg inside its rim and within reach_m, off by up to spread_deg. No friend or neutral may be within clear_m of the line over clear_ahead_m. An empty cradle fills from an asteroid field alone: the ship is in one inside the field's box or within field_near_m of it, and a rock takes load_s to come in. A rock is drawn itself up to dot_from_m away, a point of light beyond.",
+  "lamp_turns_s": [1.4, 1.0, 0.7, 0.5, 0.4],
+  "all_lit_s": 3.7,
+  "fires_s": 4.0,
+  "cycle_s": 20.0,
+  "load_s": 15.0,
+  "muzzle_mps": 600.0,
+  "accel_mps2": 3000.0,
+  "reach_m": 30000000.0,
+  "edge_deg": 1.5,
+  "spread_deg": 1.0,
+  "clear_m": 100.0,
+  "clear_ahead_m": 20000.0,
+  "field_near_m": 3000.0,
+  "rock_kg": 190000000.0,
+  "dot_from_m": 45000.0
  },
  "jump_collapser": {
   "_doc": "The ball of energy the big Shadow hulls fire into an enemy's jump point or gate vortex (JumpCollapser): fired within range_m of the mouth, after charge_s of growing, at speed_mps; the ship needs recharge_s from the moment the ball leaves it before it can fire again; the vortex collapses fuse_s after the hit, and a gate is out of action for gate_out_s. What it destroys is thrown outward at throw_mps. The skin's veins fade over vein_fade_s once the ball is away. ball_radius_m: its bright core.",
@@ -181,8 +213,7 @@
    "torpedo": 1200.0,
    "interceptor": 400.0,
    "mine_prox": 1200.0,
-   "mine_energy": 1200.0,
-   "mine_guided": 1200.0
+   "mine_energy": 1200.0
   },
   "by_mount_kind": {
    "turret": 800.0,
@@ -193,131 +224,133 @@
   }
  },
  "blasts": {
-  "_doc": "M10-T09 (D12.6, Q18, Q53; docs/assets-capital.md 'Sections, mounts and blasts'): every explosion is a falloff blast, damage d0 x f(d) and push dv = impulse x f(d) x A / m (A the mean face area of the hull's box, capped at push_cap_mps), f(d) = (1 - (d/R)^2)^2 with d measured to the hull's nearest hit volume. sources: d0 (hull points at the centre), radius_m, impulse (N s/m^2) by source. sections: per blast class, [d0, radius_m] by explosive section kind and one impulse; a capital's death is the blast of the section that blew (its reactor's without one). classes: a capital class with no row of its own -> the row it takes; factions: a side whose capitals take a row of their own (the ancients: T04's placeholder). scaling: a capital's death is its class row times (hull points / reference_hull of its class)^size_exp x damage_scale^power_exp (hull and damage_scale from loadouts.json), so the rows are the reference hulls' own blasts; radius and impulse take that factor^radius_exp; a faction row (the ancients) is not scaled. A pooled hull's death: hulls (asset id -> source) first, else small_craft_death for a hull the loadouts class as small craft, else by_role from the catalogue's role; cargo (asset id -> kind) scales it by cargo_scale (placeholders until the maintainer sets them). flash_j_per_d0: a blast's energy for the far flashes.",
+  "_doc": "M10-T09 (D12.6, Q18, Q53; docs/assets-capital.md 'Sections, mounts and blasts'): every explosion is a falloff blast, damage d0 x f(d) and push dv = impulse x f(d) x A / m (A the mean face area of the hull's box, capped at push_cap_mps), f(d) = (1 - x^2)^2, x the share of the way from the skin of the hull that blew (full strength as far as that) to the reach R, d measured to the hull's nearest hit volume. One number is how large a blast is drawn and how far it hurts: its fireball's radius, m, and R is fireball.reach times that (a row's own reach first: the warheads and mines are drawn at their reach). sources: d0 (hull points at the centre), fireball_m, impulse (N s/m^2) by source; with by_hull the fireball is fireball.per_hull times the longest side of the hull that dies instead. sections: per blast class, [d0, fireball_m] by section kind and one impulse. A capital's reactor has a fireball of fireball.per_hull times the hull's longest side (its row's number serves a blast with no hull, and the station); no hull's or section's is larger than the station's own (station_damage); any other section's is fireball.per_box times its box's half diagonal, at least its row's; a capital's death is the blast of the section that blew (its reactor's without one). classes: a capital class with no row of its own -> the row it takes; factions: a side whose capitals take a row of their own (the ancients: T04's placeholder). scaling: a capital's death is its class row times (hull points / reference_hull of its class)^size_exp x damage_scale^power_exp (hull and damage_scale from loadouts.json), so the rows are the reference hulls' own blasts; fireball (but a reactor's) and impulse take that factor^radius_exp; a faction row (the ancients) is not scaled. A pooled hull's death: hulls (asset id -> source) first, else small_craft_death for a hull the loadouts class as small craft, else by_role from the catalogue's role; cargo (asset id -> kind) scales its damage and push by cargo_scale (placeholders until the maintainer sets them). flash_j_per_d0: a blast's energy for the far flashes.",
   "flash_j_per_d0": 5000000.0,
   "push_cap_mps": 50.0,
+  "fireball": {"reach": 1.2, "per_hull": 0.5, "per_box": 0.72},
   "sources": {
    "raider_death": {
     "d0": 40.0,
-    "radius_m": 80.0,
+    "fireball_m": 25.0,
     "impulse": 1500.0
    },
    "fighter_death": {
     "d0": 60.0,
-    "radius_m": 100.0,
+    "fireball_m": 25.0,
     "impulse": 2000.0
    },
    "heavy_fighter_death": {
     "d0": 78.0,
-    "radius_m": 100.0,
+    "fireball_m": 25.0,
     "impulse": 2000.0
    },
    "small_craft_death": {
     "d0": 100.0,
-    "radius_m": 150.0,
+    "fireball_m": 30.0,
+    "by_hull": true,
     "impulse": 2500.0
    },
    "civilian_death": {
     "d0": 400.0,
-    "radius_m": 300.0,
+    "fireball_m": 100.0,
+    "by_hull": true,
     "impulse": 3000.0
    },
    "missile": {
     "d0": 20.0,
-    "radius_m": 20.0,
+    "fireball_m": 20.0,
+    "reach": 1.0,
     "impulse": 500.0
    },
    "torpedo": {
     "d0": 100.0,
-    "radius_m": 60.0,
+    "fireball_m": 60.0,
+    "reach": 1.0,
     "impulse": 1500.0
    },
    "mine_prox": {
     "d0": 300.0,
-    "radius_m": 120.0,
+    "fireball_m": 120.0,
+    "reach": 1.0,
     "impulse": 2000.0
    },
    "mine_energy": {
     "d0": 250.0,
-    "radius_m": 300.0,
+    "fireball_m": 300.0,
+    "reach": 1.0,
     "impulse": 4000.0
-   },
-   "mine_guided": {
-    "d0": 400.0,
-    "radius_m": 60.0,
-    "impulse": 1500.0
    }
   },
   "sections": {
    "cruiser": {
     "magazine": [
      900.0,
-     400.0
+     57.6
     ],
     "fuel": [
      600.0,
-     500.0
+     72.0
     ],
     "reactor": [
      1800.0,
-     1000.0
+     150.0
     ],
     "structure": [
      200.0,
-     250.0
+     36.0
     ],
     "impulse": 6000.0
    },
    "capital": {
     "magazine": [
      1800.0,
-     600.0
+     86.4
     ],
     "fuel": [
      1200.0,
-     800.0
+     115.2
     ],
     "reactor": [
      4500.0,
-     2500.0
+     857.15
     ],
     "structure": [
      400.0,
-     400.0
+     57.6
     ],
     "impulse": 10000.0
    },
    "dreadnought": {
     "magazine": [
      2400.0,
-     800.0
+     115.2
     ],
     "fuel": [
      1800.0,
-     1000.0
+     144.0
     ],
     "reactor": [
      7500.0,
-     3500.0
+     1050.0
     ],
     "structure": [
      550.0,
-     500.0
+     72.0
     ],
     "impulse": 12000.0
    },
    "ancients": {
     "magazine": [
      9000.0,
-     3000.0
+     432.0
     ],
     "fuel": [
      9000.0,
-     3000.0
+     432.0
     ],
     "reactor": [
      9000.0,
-     3000.0
+     432.0
     ],
     "impulse": 12000.0
    }
@@ -359,28 +392,73 @@
   "cargo_scale": {
    "fuel": {
     "d0": 1.5,
-    "radius_m": 1.25,
     "impulse": 1.25
    }
   }
  },
  "breakup": {
-  "_doc": "M10-T11 (D12.8): a capital's death is a staged break-up (BreakupPlan.for_sections, CapitalWrecks). The section that blew goes first (else the one the killing hit landed on, else one drawn from the seed); the others follow outward from it, nearest first, each step_s after the last, and the reactors last, reactor_after_s after the rest. Each section comes apart as its chunk on its own motion, kicked outward at kick_mps and tumbling at up to spin_deg_s, and blows as it goes: an explosive section (magazine, fuel, reactor) with its blasts.sections row, any other with that row's structure (a section that already blew, none). A chunk burns for fire_s (fire_radius_m fireballs every fire_every_s, drawn only, no damage). The fireball of a step is fireball_per_box times its section's box radius, at least fireball_share of its blast's radius. one_blast: the death is one blast, the reactor's row, and the rest come apart with none (the ancients, who explode rather than break up). classes: by blast class (blasts.classes and blasts.factions map a hull to one). Chunks stay as drifting wreckage with collision (no hit volumes); past chunks_max the oldest wreck's go. no_pieces: hulls that are blown to nothing; each section is gone vanish_s after its blast, inside the fireball. torn_tints: by asset, the color (sRGB) of the burnt metal inside its pieces, its paint's hue (bare rough metal shows far darker than paint of the same color); its soot and torn edges follow from it (TornMetalMaterial), and a hull not listed is gray. Placeholders until the maintainer sets them.",
+  "_doc": "M10-T11 (D12.8): a capital's death is a staged break-up (BreakupPlan.for_sections, CapitalWrecks). The section that blew goes first (else the one the killing hit landed on, else one drawn from the seed); the others follow outward from it, nearest first, each step_s after the last, and the reactors last, reactor_after_s after the rest. Each section comes apart as its chunk on its own motion, kicked outward at kick_mps and tumbling at up to spin_deg_s, and blows as it goes: an explosive section (magazine, fuel, reactor) with its blasts.sections row, any other with that row's structure (a section that already blew, none). A chunk burns for fire_s (fire_radius_m fireballs every fire_every_s, drawn only, no damage). The fireball of a step is its blast's (blasts.fireball); a section with no blast is drawn by its box alone. one_blast: the death is one blast, the reactor's row, and the rest come apart with none (the ancients, who explode rather than break up). classes: by blast class (blasts.classes and blasts.factions map a hull to one). Chunks stay as drifting wreckage with collision (no hit volumes); past chunks_max the oldest wreck's go. ways: by hull and section, the way (body frame, -z the bow) a section is thrown that is open to one side only, as many times as fast as that is long (or a list of them for a section in several pieces: each takes the one that points most to its own side); zeros, it lies where it is until what stands round it is gone; any other goes straight out from the ship's middle. tip_mps: the ends of a tumbling piece swing no faster, so a long one turns slowly (CapitalParting). turning_s: a wreck that turns as it dies throws its pieces 1 + turning_s x its rad/s times as hard, turning_most times at most, or they would swing through each other. burns: by hull, for special deaths only (BreakupFire): a fire that eats through its sections before they go. sections: each one's opens_s, when holes open in it, goes_s, when it lets go (this order stands in place of the rule above when every section has it), how much is gone by then (held) and loose_s later (most), and where the fire starts (from, the ship's frame) and how far it spreads (reach_m). rim: the holes' glowing edges; flame: its fireballs (linear). lights_out_s: from when to when the ship's lights fail. flames: fireballs drawn from from_s to to_s, one about every every_s, in the box low to high. sprays: glowing bits thrown at at_s from at along way. numbers stand over its class's (and fireball_per_box over blasts.fireball.per_box: small balls, so the holes show; the last one stays the ship's). no_pieces: the sides whose ships, fighters too, are blown to nothing; a capital's section is gone vanish_s after its blast, inside the fireball. cutscene: hulls whose blasts throw the full spray of bits and scraps; every other ship's a plain burst. torn_tints: by asset, the color (sRGB) of the burnt metal inside its pieces, its paint's hue (bare rough metal shows far darker than paint of the same color); its soot and torn edges follow from it (TornMetalMaterial), and a hull not listed is gray. Placeholders until the maintainer sets them.",
   "classes": {
    "cruiser": {"step_s": [0.4, 0.9], "reactor_after_s": 1.2, "kick_mps": [2.0, 6.0], "spin_deg_s": 3.0, "fire_s": [3.0, 6.0], "fire_every_s": [0.8, 1.8], "fire_radius_m": 12.0},
    "capital": {"step_s": [0.5, 1.1], "reactor_after_s": 1.6, "kick_mps": [1.5, 5.0], "spin_deg_s": 2.0, "fire_s": [4.0, 8.0], "fire_every_s": [0.8, 1.8], "fire_radius_m": 18.0},
    "dreadnought": {"step_s": [0.6, 1.3], "reactor_after_s": 2.0, "kick_mps": [1.0, 4.0], "spin_deg_s": 1.5, "fire_s": [5.0, 10.0], "fire_every_s": [0.8, 1.8], "fire_radius_m": 24.0},
    "ancients": {"step_s": [0.1, 0.25], "reactor_after_s": 0.3, "kick_mps": [8.0, 20.0], "spin_deg_s": 10.0, "fire_s": [0.0, 0.0], "fire_every_s": [1.0, 1.0], "fire_radius_m": 0.0, "one_blast": true}
   },
-  "fireball_per_box": 0.6,
-  "fireball_share": 0.12,
   "chunks_max": 96,
-  "no_pieces": ["shadow_battlecrab", "shadow_battlecrab_1500", "shadow_battlecrab_2000", "shadow_scout"],
+  "burns": {"ea_earthforce_one": {"rim": [1.0, 0.5, 0.66], "flame": [1.0, 0.45, 0.68], "lights_out_s": [2.4, 4.0],
+   "sections": {
+    "column_top": {"opens_s": 0.2, "goes_s": 6.2, "held": 0.6, "most": 0.97, "loose_s": 1.6, "from": [0, 31, 170], "reach_m": 190},
+    "column_port": {"opens_s": -0.8, "goes_s": 5.6, "held": 0.6, "most": 0.97, "loose_s": 1.6, "from": [-31, 0, 170], "reach_m": 190},
+    "column_low": {"opens_s": -1.2, "goes_s": 6.6, "held": 0.6, "most": 0.97, "loose_s": 1.6, "from": [0, -31, 150], "reach_m": 190},
+    "column_starboard": {"opens_s": -0.8, "goes_s": 5.9, "held": 0.6, "most": 0.97, "loose_s": 1.6, "from": [31, 0, 170], "reach_m": 190},
+    "wing_top": {"opens_s": 2.2, "goes_s": 8.3, "held": 0.55, "most": 0.9, "loose_s": 2.5, "from": [0, 45, 45], "reach_m": 170},
+    "wing_port": {"opens_s": 1.6, "goes_s": 7.5, "held": 0.55, "most": 0.9, "loose_s": 2.5, "from": [-45, 0, 45], "reach_m": 170},
+    "wing_low": {"opens_s": 2.6, "goes_s": 8.0, "held": 0.55, "most": 0.9, "loose_s": 2.5, "from": [0, -45, 45], "reach_m": 170},
+    "wing_starboard": {"opens_s": 1.9, "goes_s": 7.8, "held": 0.55, "most": 0.9, "loose_s": 2.5, "from": [45, 0, 45], "reach_m": 170},
+    "back_disc": {"opens_s": 3.6, "goes_s": 7.2, "held": 0.5, "most": 0.9, "loose_s": 2.0, "from": [0, 0, -40], "reach_m": 85},
+    "forward_body": {"opens_s": 6.4, "goes_s": 9.0, "held": 0.4, "most": 0.85, "loose_s": 2.5, "from": [0, 3, -95], "reach_m": 95},
+    "saucer": {"opens_s": 5.2, "goes_s": 9.4, "held": 0.5, "most": 0.95, "loose_s": 2.0, "from": [0, 0, -85], "reach_m": 130}},
+   "flames": [
+    {"from_s": 0.0, "to_s": 3.4, "every_s": 0.08, "radius_m": [12, 24], "low": [-40, -40, 120], "high": [40, 40, 205]},
+    {"from_s": 0.0, "to_s": 6.6, "every_s": 0.07, "radius_m": [8, 15], "low": [-12, -12, 35], "high": [10, 10, 190]},
+    {"from_s": 3.2, "to_s": 7.0, "every_s": 0.09, "radius_m": [8, 15], "low": [-10, -10, -25], "high": [10, 10, 90]},
+    {"from_s": 3.4, "to_s": 5.6, "every_s": 0.3, "radius_m": [6, 14], "low": [-70, -70, -32], "high": [70, 70, -20]},
+    {"from_s": 5.6, "to_s": 8.4, "every_s": 0.05, "radius_m": [9, 18], "low": [-95, -90, -40], "high": [95, 90, 15]},
+    {"from_s": 5.8, "to_s": 9.4, "every_s": 0.1, "radius_m": [6, 13], "low": [-22, -22, -98], "high": [22, 22, -80]}],
+   "sprays": [
+    {"at_s": 3.5, "at": [-30, -20, -24], "way": [-0.6, -0.3, 0.7]},
+    {"at_s": 5.8, "at": [-75, 30, -50], "way": [-0.6, 0.4, 0.7]},
+    {"at_s": 5.95, "at": [70, -45, -50], "way": [0.6, -0.4, 0.7]},
+    {"at_s": 6.2, "at": [-75, 30, -50], "way": [-0.6, 0.4, 0.7]},
+    {"at_s": 6.35, "at": [70, -45, -50], "way": [0.6, -0.4, 0.7]},
+    {"at_s": 6.5, "at": [0, 0, -88], "way": [0.1, 0.1, -1.0]},
+    {"at_s": 6.6, "at": [-75, 30, -50], "way": [-0.6, 0.4, 0.7]},
+    {"at_s": 6.75, "at": [70, -45, -50], "way": [0.6, -0.4, 0.7]},
+    {"at_s": 7.0, "at": [-75, 30, -50], "way": [-0.6, 0.4, 0.7]},
+    {"at_s": 7.1, "at": [10, 5, -88], "way": [-0.1, 0.2, -1.0]},
+    {"at_s": 7.15, "at": [70, -45, -50], "way": [0.6, -0.4, 0.7]},
+    {"at_s": 7.4, "at": [-75, 30, -50], "way": [-0.6, 0.4, 0.7]},
+    {"at_s": 7.55, "at": [70, -45, -50], "way": [0.6, -0.4, 0.7]}],
+   "numbers": {"fireball_per_box": 0.336, "kick_mps": [1.5, 4.0], "spin_deg_s": 4.0, "fire_s": [2.0, 3.5], "fire_every_s": [0.3, 0.7]}}},
+  "no_pieces": ["shadows", "vorlons"],
+  "cutscene": ["ea_earthforce_one"],
   "vanish_s": 0.3,
-  "torn_tints": {"minbari_sharlin": [0.12, 0.19, 0.46]}
+  "tip_mps": 0.3, "turning_s": 100.0, "turning_most": 7.0,
+  "ways": {"ea_omega": {"bow": [0, 0.3, -1], "fuel": [0, -1, 0], "engine_r": [1, 0, 1], "engine_l": [-1, 0, 1]}, "ea_nova": {"bow": [0, 0.3, -1], "fuel": [0, -1, 0]},
+   "ea_hyperion": {"hangar_r": [1, 0, 0], "hangar_l": [-1, 0, 0], "truss": [0, 0, 0], "fuel_r": [1, 0, 0], "fuel_l": [-1, 0, 0]}, "ea_asimov": {"bridge": [0, 0, -2], "reactor": [0, 0, 0], "engine_r": [0, 0, 1], "engine_l": [0, 0, 1], "sphere_aft": [0, 0, 0]},
+   "ea_explorer": {"hangar": [0, 0, -1], "fuel_r": [0, 0, -1], "fuel_l": [0, 0, -1], "engine_r": [0, 0, 1], "engine_l": [0, 0, 1]},
+   "ea_mining_transport": {"gear_sun": [0, 0, 0], "gear_ring": [0, 0, 0], "gear_1": [0, 0, 0], "gear_2": [0, 0, 0], "gear_3": [0, 0, 0]},
+   "capital_test_cruiser": {"bridge": [0, 0, -2], "habitat": [0, 0, 0], "fuel": [0, -1, 0]}, "raider_strike_carrier": {"fuel": [0, -1, 0], "spine": [0, -1, 0], "engine": [0, 1, 0.3]},
+   "centauri_primus": {"bridge": [0, 0, -2], "bay": [0, 0, -1], "prong_r": [0, 0, -1], "prong_l": [0, 0, -1], "engine_r": [0, 0, 1], "engine_l": [0, 0, 1], "reactor": [0, 0, 0], "core": [0, 0, 0]},
+   "minbari_sharlin": {"bay": [0, 0, 0]}, "isa_whitestar": {"bridge": [0, 1, -1]}, "isa_victory": {"bridge": [0, 0, -2]},
+   "drazi_sunhawk": {"bridge": [0, 0, -1], "nose": [0, 0, -2]}, "drazi_warbird": {"bridge": [0, 0, -1], "nose": [0, 0, -2]}, "drazi_stormfalcon": {"spine": [0, 0, -2]},
+   "vree_xill": {"battery": [0, 0, 0], "reactor": [0, 0, 0]}, "drakh_raider": {"stern": [0, -1, 0], "core": [0, 0, 0]}, "centauri_vorchan_ii": {"reactor": [0, 0, 1]}, "brakiri_avioki": {"reactor": [0, 0, 1], "ring": [0, 0, 0]}, "narn_jadul": {"core": [0, 0, 0], "collar": [0, 0, 0], "city_in_ahead": [0, -1, 0], "city_in_right": [0, -1, 0], "city_in_left": [0, -1, 0]}, "centauri_primus_driver": {"bridge": [0, 0, 0], "bay": [0, 0, 0], "prong_r": [0, 0, -1], "prong_l": [0, 0, -1], "engine_r": [0, 0, 1], "engine_l": [0, 0, 1], "reactor": [0, 0, 0], "core": [0, 0, 0], "driver": [0, -1, 0]}, "centauri_blockade_platform": {"cap": [1, 0, 0], "stern": [-1, 0, 0], "body": [0, -1, 0]}, "io_transfer_station": {"control": [0, 1, 0], "hub_fore": [0, 0, 0]}, "ea_asteroid_colony": {"command": [0, 0, 0], "rock_crown": [0, 0, 0], "tower_aft": [0, 1, 0]}, "ea_asteroid_base": {"command": [0, 0, 0], "rock_crown": [0, 0, 0], "tower_fore": [0, 0, 0], "tower_aft": [0, 1, 0]}, "centauri_station": {"reactor": [0, 0, 0], "belt": [0, 0, 0], "bridge": [0, 0, 0], "lower_masts": [0, 0, 0], "upper_fore": [[0.6, 0, -0.8], [-0.6, 0, -0.8]], "upper_aft": [[0.6, 0, 0.8], [-0.6, 0, 0.8]], "lower_fore": [[0.6, 0, -0.8], [-0.6, 0, -0.8]], "lower_aft": [[0.6, 0, 0.8], [-0.6, 0, 0.8]]}},
+  "torn_tints": {"minbari_sharlin": [0.12, 0.19, 0.46], "isa_whitestar": [0.187, 0.148, 0.334], "brakiri_avioki": [0.117, 0.188, 0.151],
+   "narn_gquan": [0.227, 0.155, 0.152], "drakh_carrier": [0.236, 0.166, 0.09], "centauri_blockade_platform": [0.17, 0.14, 0.2],
+   "narn_defense_platform": [0.227, 0.155, 0.152], "ea_aegis": [0.2, 0.19, 0.18]}
  },
  "capital_brain": {
-  "_doc": "M10-T16 (D12.10): the capital brain's numbers. think_hz thinks a second, staggered; engage_share of the main weapon's range is held; approach_mps and arrive_s pace closing and opening; leave_mps is the pace to a way out, one its fighters keep up with round the turns before it; sensor_m is how far it looks; an escort screens screen_min_m to screen_max_m off its charge; it withdraws under withdraw_hull of its hull or withdraw_reactor of its reactor (or with every main engine lost); outgunned_ratio of the target's dps over its own sends its heavy weapons at the mounts bearing on it; keep_bonus and attitude_margin hold a target and an attitude against near ties. launch_m (M10-T17): a carrier counts the hostiles within this for its hangar and holds its course while launching. clear_shot_wait_s and clear_shot_most_m: with a friendly capital or station in its line that long it moves to a place with a clear one, at most that far (0: never). class_value: a class's worth as a target. doctrine: per faction, threat_w and value_w are the exponents of threat and value in threat x value / time_to_kill, cripple aims at a withdrawing target's engines (default for any faction not listed). fighter_runs: the fighters' attack runs on a capital (fire_from_m to fire_to_m at a subsystem, open to open_m, re-plan every replan_s, regroup at regroup_m after the squadron loses abort_share).",
+  "_doc": "M10-T16 (D12.10): the capital brain's numbers. think_hz thinks a second, staggered; engage_share of the main weapon's range is held; approach_mps and arrive_s pace closing and opening; leave_mps is the pace to a way out, one its fighters keep up with round the turns before it; sensor_m is how far it looks; an escort screens screen_min_m to screen_max_m off its charge; it withdraws under withdraw_hull of its hull or withdraw_reactor of its reactor (or with every main engine lost); outgunned_ratio of the target's dps over its own sends its heavy weapons at the mounts bearing on it; keep_bonus and attitude_margin hold a target and an attitude against near ties. launch_m (M10-T17): a carrier counts the hostiles within this for its hangar and holds its course while launching. clear_shot_wait_s and clear_shot_most_m: with a friendly capital or station in its line that long it moves to a place with a clear one, at most that far (0: never). class_value: a class's worth as a target. doctrine: per faction, threat_w and value_w are the exponents of threat and value in threat x value / time_to_kill, cripple aims at a withdrawing target's engines (default for any faction not listed). fighter_runs: the fighters' attack runs on a capital (fire_from_m to fire_to_m at a subsystem, open to open_m, re-plan every replan_s, regroup at regroup_m after the squadron loses abort_share). raiders: how raiders stop a civilian ship: they come round to open_m from an engine, within astern_deg of dead astern, or from a gun, on its side of the hull, no farther than they are, planning again every replan_s, then shoot from fire_from_m in and stay hold_m off; shot_at_s after the last shot that came at them they go back to the engines; part_m is how near a big ship's engine or mount a shot must land.",
   "think_hz": 5.0,
   "engage_share": 0.7,
   "approach_mps": 80.0,
@@ -404,7 +482,8 @@
    "carrier": 2.0,
    "capital": 2.0,
    "dreadnought": 4.0,
-   "strike_carrier": 1.0
+   "strike_carrier": 1.0,
+   "platform": 0.25
   },
   "doctrine": {
    "default": {
@@ -440,6 +519,15 @@
    "replan_s": 2.0,
    "regroup_m": 5000.0,
    "abort_share": 0.5
+  },
+  "raiders": {
+   "fire_from_m": 550.0,
+   "hold_m": 400.0,
+   "open_m": 800.0,
+   "replan_s": 2.0,
+   "shot_at_s": 5.0,
+   "astern_deg": 45.0,
+   "part_m": 20.0
   }
  }
 }

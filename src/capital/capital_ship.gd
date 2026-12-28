@@ -52,6 +52,7 @@ const REST_POINT_META: StringName = &"capital_rest_point"
 ## The catalogue type it was built from and its capital class (`capital_class` there: what its broadcast and drive read).
 var type_id: StringName = &""
 var capital_class: StringName = &""
+var cutscene_death: bool = false  # set by a mission: it dies with the full spray (`CapitalBreakup.look_of`)
 var civilian: bool = false  # a liner: shown as a civilian, takes no orders, flies no wings (Q122)
 ## The sections as its collision knows them, the engines as nozzles and the spec the flight step flies (its helm is native).
 var sections: CapitalSections = null
@@ -113,7 +114,7 @@ var _hardpoints: Dictionary = {}
 var _half: Vector3 = Vector3.ZERO
 var _hull_shapes: int = 0
 var _world_signals: WorldFrame = null
-var _orders: Array = []  # [heading, velocity, close_in] given before its helm joined the core
+var helm_orders: Array = []  ## its helm's orders from outside, [heading, velocity, close_in]; [] while its brain steers
 var _door_holders: Dictionary = {}  # bay -> who holds its door open (a set of names)
 var _tier_type: int = -1  # its thrusters as the tier flies them, for `_tier_type_core` and `_tier_type_spec`
 var _tier_type_core: Object = null
@@ -126,7 +127,7 @@ var _tier_type_spec: ShipSpec = null
 static func create(type: StringName, p_faction: StringName, display_name: String, velocity: Vector3,
 		spec_override: ShipSpec = null) -> CapitalShip:
 	var catalog: ShipCatalogData = ShipCatalog.data()
-	var loaded: ShipSpec = load(catalog.spec_path(type)) as ShipSpec if catalog.has(type) and catalog.role(type) == &"capital" else null
+	var loaded: ShipSpec = load(catalog.spec_path(type)) as ShipSpec if ShipCatalog.is_capital(type) else null
 	if loaded != null and spec_override != null:
 		loaded = spec_override
 	if loaded == null:
@@ -187,12 +188,16 @@ func enter_play() -> void:
 		return
 	_register_surfaces()
 	if _world_signals != null:
-		_join_brain()
-		CapitalFlight.attach(_world_signals).join(self)
+		if mooring == null:  # a station has neither
+			_join_brain()
+			CapitalFlight.attach(_world_signals).join(self)
 		CapitalBeams.attach(_world_signals).join(self)  # its beam emitters on the native rows (M10-T12)
 		CapitalGuns.attach(_world_signals).join(self)  # its guns and launchers on the native rows (M10-T14)
 		MineLayers.join_ship(self, _world_signals)  # its mine mounts, laid by the core (M10-T15)
+		MassDrivers.join_ship(self, _world_signals)
 		CapitalRecovery.attach(_world_signals).join(self)  # it heals, or goes into shock, if its kind does
+		if mooring != null:
+			mooring.join(_world_signals)
 	var destruction: DestructionDirector = DestructionDirector.current()
 	if destruction != null:
 		destruction.watch_capital(self)  # its death is drawn and takes it out of play (M10-T21)
@@ -202,7 +207,7 @@ func enter_play() -> void:
 func stow() -> void:
 	leave_play()
 	_leave_tables()
-	_orders = []
+	helm_orders = []
 	_door_holders.clear()
 	for door: Variant in bay_doors.values():
 		(door as BayDoorNode).snap(false)
@@ -216,9 +221,8 @@ func stow() -> void:
 # Off the core's helm, brain, flight and weapon rows, its surface with them.
 func _leave_tables() -> void:
 	if _world_signals != null and is_instance_valid(_world_signals):
-		var tables: Array[Node] = [CapitalRecovery.of(_world_signals), CapitalFlight.of(_world_signals), CapitalBrains.of(_world_signals),
-				CapitalBeams.of(_world_signals), CapitalGuns.of(_world_signals), MineLayers.of(_world_signals)]
-		for table: Node in tables:
+		for table: Node in [CapitalRecovery.of(_world_signals), CapitalFlight.of(_world_signals), CapitalBrains.of(_world_signals),
+				CapitalBeams.of(_world_signals), CapitalGuns.of(_world_signals), MineLayers.of(_world_signals), MassDrivers.of(_world_signals)]:
 			if table != null:
 				table.call(&"leave", self)
 	surfaces.clear(get_instance_id(), rotors)
@@ -262,18 +266,18 @@ func set_faction(p_faction: StringName) -> void:
 
 
 ## Orders for the helm: the bow toward `heading` (World; zero holds the bow where it is) and `velocity` to hold (World
-## frame), past any station in its way unless `close_in`. Its brain holds until `release_helm`. A disabled hull takes no orders.
+## frame), past any station or jump point in its way unless `close_in`. Its brain holds until `release_helm`. A disabled hull takes no orders.
 func set_course(heading: Vector3, velocity: Vector3, close_in: bool = false) -> void:
-	if is_hulk():
+	if is_hulk() or mooring != null or post != null:
 		return
 	cruise_velocity = velocity
-	_orders = [heading, velocity, close_in]
+	helm_orders = [heading, velocity, close_in]
 	if surfaces.core != null and is_instance_valid(surfaces.core):
 		surfaces.core.capital_set_course(get_instance_id(), heading, velocity, close_in)
 
 
 func course_heading() -> Vector3:
-	return _orders[0] if not _orders.is_empty() else Vector3.ZERO
+	return helm_orders[0] if not helm_orders.is_empty() else Vector3.ZERO
 
 
 func carrier_class() -> StringName:
@@ -282,7 +286,7 @@ func carrier_class() -> StringName:
 
 ## Its brain steers the helm again (after `set_course`'s orders).
 func release_helm() -> void:
-	_orders = []
+	helm_orders = []
 	if surfaces.core != null and is_instance_valid(surfaces.core):
 		surfaces.core.capital_release(get_instance_id())
 
@@ -307,11 +311,6 @@ func tier_type(core: Object) -> int:
 		_tier_type_core = core
 		_tier_type_spec = flight_spec
 	return _tier_type
-
-
-## Whether its helm is mid-flip (a reaction hull with no retros turned to burn against its motion).
-func helm_flipping() -> bool:
-	return bool(helm_state().get("flipping", false))
 
 
 ## The command a disabled hull flies this tick: its helm's `asked`, shaped by the stage it has reached (`HulkStages.shape`);
@@ -419,7 +418,6 @@ func chunk_mesh(chunk_name: String, fragment: int = 0) -> Mesh:
 
 
 ## Whether weapon mount `mount` can fire, and bay `bay` launch (M10-T08: alive, its section standing, the ship fighting).
-## Its hardpoints as generated (`hardpoints.json`): weapons, bays, engines, ... Shared and read-only to the caller.
 func hardpoints() -> Dictionary:
 	return _hardpoints
 
@@ -503,8 +501,10 @@ func _join_brain() -> void:
 	if surfaces.core == null or not is_instance_valid(surfaces.core):
 		return
 	surfaces.core.capital_set_helm_velocity(get_instance_id(), cruise_velocity)
-	if not _orders.is_empty():
-		surfaces.core.capital_set_course(get_instance_id(), _orders[0], _orders[1], _orders[2])
+	if post != null:
+		post.take(_world_signals)
+	if not helm_orders.is_empty():
+		surfaces.core.capital_set_course(get_instance_id(), helm_orders[0], helm_orders[1], helm_orders[2])
 
 
 # The sections' hit volumes to the native core, as the body's surface and each rotor's (named by this hull).
@@ -513,6 +513,7 @@ func _register_surfaces() -> void:
 	if sim == null or sim.core == null:
 		return
 	surfaces.register(sim.core, get_instance_id(), name, rotors, damageable, damage)
+	surfaces.lay_doors(self)
 
 
 # A hit or ram on the hull or a rotor (which says which) is named by the section it landed in.

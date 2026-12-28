@@ -330,7 +330,8 @@ fn a_sheltered_row_is_out_of_the_brains_lists() {
 // but its own side, until its flags drop the disguise.
 #[test]
 fn a_disguised_row_is_seen_as_its_transponder_except_by_its_own_side() {
-    use crate::kernels::pilot::{FRIENDLY, HOSTILE, context_lists};
+    use crate::kernels::pilot::context_lists;
+    use crate::relations::{FRIENDLY, HOSTILE};
     let mut rows = rows_with(&[1, 2, 3]);
     rows.faction_ix = vec![0, 1, 2];
     rows.flags = vec![FLAG_RIGID; 3];
@@ -345,12 +346,12 @@ fn a_disguised_row_is_seen_as_its_transponder_except_by_its_own_side() {
     let renegade = [HOSTILE, FRIENDLY, HOSTILE];
     let contacts = [1, 2];
     let mut out = crate::kernels::pilot::Lists::default();
-    context_lists(&rows, &ea, 0, &contacts, Vector3::ZERO, 0, 0, &mut out);
+    context_lists(&rows, &ea, 0, &contacts, Vector3::ZERO, 0, 0, |_| false, &mut out);
     assert_eq!(out.hostiles, vec![1], "the Earth Alliance ship fights only the raider while the renegade hides");
-    context_lists(&rows, &renegade, 1, &[0, 2], Vector3::ZERO, 0, 0, &mut out);
+    context_lists(&rows, &renegade, 1, &[0, 2], Vector3::ZERO, 0, 0, |_| false, &mut out);
     assert_eq!(out.hostiles, vec![0, 1], "the renegade fights both as ever");
     rows.flags[1] = FLAG_RIGID; // revealed
-    context_lists(&rows, &ea, 0, &contacts, Vector3::ZERO, 0, 0, &mut out);
+    context_lists(&rows, &ea, 0, &contacts, Vector3::ZERO, 0, 0, |_| false, &mut out);
     assert_eq!(out.hostiles, vec![0, 1], "once it has fired the Earth Alliance ship sees it for what it is");
 }
 
@@ -381,6 +382,7 @@ fn the_nearest_hostile_pick_is_fooled_by_a_transponder() {
             bolt_velocities: &[],
             bolt_faction: &[],
             bolt_shooters: &[],
+            spared: None,
         };
         let mut query = Query::default();
         // k = 1 keeps only the nearest body besides the nearest hostile, so the hostile pick is what survives the cut.
@@ -429,4 +431,21 @@ fn a_far_part_is_a_hull_past_the_rows() {
     assert_eq!(rows.far_pieces().map(|(k, p)| (k, p.body)).collect::<Vec<_>>(), [(2, 77)], "one with no surface is met by nothing");
     rows.boost(Vector3::ONE);
     assert_eq!(rows.far_parts[0].velocity, Vector3::ZERO, "it flies in the frame its ship does");
+}
+
+#[test]
+fn the_brains_read_every_moving_row_against_the_anchor() {
+    let mut rows = rows_with(&[7, 8, 9, 10]);
+    let rest = Vector3::new(0.0, 0.0, 3000.0);
+    let own = Vector3::new(2.0, 0.0, -40.0);
+    rows.velocities.fill(own + rest);
+    rows.rigid[0] = true; // a ship
+    rows.rigid[1] = false; // a buoy
+    rows.handles[2] = 0; // a rock, at rest against the anchor
+    rows.velocities[2] = Vector3::ZERO;
+    rows.rigid[3] = false; // the ship's turning part, with no motion of its own
+    rows.velocities[3] = Vector3::ZERO;
+    rows.carried = vec![(3, 0)];
+    crate::row_commands::take_rest(&mut rows, &mut Bolts::default(), rest);
+    assert_eq!(rows.velocities, vec![own, own, Vector3::ZERO, Vector3::ZERO]);
 }

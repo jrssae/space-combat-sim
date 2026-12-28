@@ -14,29 +14,36 @@ const ARROW_SIZE: Vector2 = Vector2(38.0, 34.0)
 var wire: ShipWireView = null
 var paint: ShipPaintView = null
 
+var _views: HBoxContainer = null
 var _painted: VBoxContainer = null
 var _name: Label = null
 var _instruction: HBoxContainer = null
+var _help: PanelContainer = null
 var _controls: Label = null
 
 
 func _init() -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var views := HBoxContainer.new()
-	add_child(views)
+	_views = HBoxContainer.new()
+	add_child(_views)
 	_painted = VBoxContainer.new()
 	_painted.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	views.add_child(_painted)
+	_views.add_child(_painted)
 	paint = ShipPaintView.new()
 	_painted.add_child(paint)
 	_name = Label.new()
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_painted.add_child(_name)
 	wire = ShipWireView.new()
-	views.add_child(wire)
+	_views.add_child(wire)
+	_help = PanelContainer.new()
+	_help.add_theme_stylebox_override(&"panel", ObjectivesPanel.spacing(Vector2(ObjectivesPanel.TEXT_PAD, ObjectivesPanel.TEXT_PAD)))
+	add_child(_help)
+	var help := VBoxContainer.new()
+	_help.add_child(help)
 	_instruction = HBoxContainer.new()
-	add_child(_instruction)
+	help.add_child(_instruction)
 	_instruction.add_child(_arrow(-1))
 	_instruction.add_child(_arrow(1))
 	var words := Label.new()
@@ -46,8 +53,8 @@ func _init() -> void:
 	_controls = Label.new()
 	_controls.text = CONTROLS
 	_controls.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_controls.add_theme_font_size_override(&"font_size", ObjectivesPanel.COMPACT_FONT_SIZE)
-	add_child(_controls)
+	_controls.theme_type_variation = ObjectivesPanel.COMPACT_VARIATION
+	help.add_child(_controls)
 	show_ship(&"", "")
 
 
@@ -55,12 +62,17 @@ func _init() -> void:
 func show_ship(type: StringName, key: String) -> void:
 	var choice: bool = not key.is_empty()
 	_painted.visible = choice
-	_instruction.visible = choice
-	_controls.visible = choice
+	_help.visible = choice
+	wire.tall = choice
 	_name.text = FreeFlightLivery.display_name(type, key)
 	paint.show_livery(type, FreeFlightLivery.paint(type, key))
 	if wire.type != type:
 		wire.show_type(type)
+
+
+## The most height the panel has for these views: the pictures get what the lines under them leave.
+func fit_height(room: float) -> void:
+	wire.fit_height(room - (get_combined_minimum_size().y - _views.get_combined_minimum_size().y))
 
 
 ## The livery's name as shown, "" for a ship with no choice.
@@ -70,7 +82,7 @@ func livery_name() -> String:
 
 ## Whether the line that says how to change the livery shows.
 func instructs() -> bool:
-	return _instruction.visible
+	return _help.visible
 
 
 ## The arrow that steps `by` (-1 left, 1 right).

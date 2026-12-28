@@ -3,21 +3,24 @@ use godot::builtin::Vector3;
 
 use crate::brain_maths::{self, FlightCmd};
 use crate::keep_out;
-use crate::kernels::{contact, pilot};
+use crate::kernels::{bars, contact, pilot};
+use crate::prey::Shooter;
+use crate::relations;
 use crate::rows::{Bolts, Rows};
 use crate::stealth;
 use crate::surface;
-use crate::v3::{add, col_c, cross, distance, length, neg, scale, sub, xform};
+use crate::v3::{add, clampf, col_c, cross, distance, length, neg, scale, sub, xform};
 
 use super::formation::Gunner;
 use super::idle;
 use super::reach;
-use super::steer::{Wish, detour, first_named, keep, seek_velocity, strayed};
+use super::steer::{Wish, detour_run, first_named, keep, seek_velocity, strayed};
 use super::tick::{Derived, Percept, Tick};
+use super::way_out;
 use super::{
     Brain, CLOSE_FIRE_M, Field, Inputs, KEEP_ATTACKER_S, KIND_ATTACK, KIND_EVADE, KIND_FOLLOW_PATH, KIND_FORMATION,
     KIND_GUARD, KIND_RALLY, KIND_RAM, KIND_RETREAT, ORDER_ATTACK_MY_TARGET, ORDER_HOLD_POSITION, Output, SENSOR_RANGE_M,
-    SURFACE_SIGHT_M, Scratch, TARGET_NONE, URGENT_SEEK_HORIZON_S, holds_fire,
+    SURFACE_SIGHT_M, SURFACE_SIGHT_MAX_M, Scratch, TARGET_NONE, URGENT_SEEK_HORIZON_S, holds_fire,
 };
 
 impl Brain {
@@ -71,12 +74,13 @@ impl Brain {
             bolt_velocities: &bolts.velocities,
             bolt_faction: &bolts.faction_ix,
             bolt_shooters: &bolts.shooters,
+            spared: rows.spared_by(own_row),
         };
         scratch.hostile_row.clear();
         scratch.friendly_row.clear();
         for &r in inputs.relations {
-            scratch.hostile_row.push(r == pilot::HOSTILE);
-            scratch.friendly_row.push(r == pilot::FRIENDLY);
+            scratch.hostile_row.push(r == relations::HOSTILE);
+            scratch.friendly_row.push(r == relations::FRIENDLY);
         }
         contact::nearest_among(
             &view,
@@ -148,17 +152,25 @@ impl Brain {
         }
         // A big hull near enough to matter is a contact however crowded the cut was: its skin always reaches
         // avoidance, the fire lane and the attack.
+        // One a fast ship sees from farther off is for its way out alone (`far_hulls`).
+        let way_out_m = f64::from(length(p.velocity)) * way_out::ahead_s(&self.ship.capability);
+        let sight_m = clampf(way_out_m, SURFACE_SIGHT_M, SURFACE_SIGHT_MAX_M);
+        scratch.far_hulls.clear();
         for &r in &field.surface_rows {
             let (j, i) = (r as usize, r as i32);
             if rows.body_ids[j] == inputs.own_body_id || scratch.contacts.contains(&i) {
                 continue;
             }
-            if f64::from(distance(rows.positions[j], p.position)) - rows.radii[j] > SURFACE_SIGHT_M {
+            if f64::from(distance(rows.positions[j], p.position)) - rows.radii[j] > sight_m {
                 continue;
             }
-            if surface::nearest_of_row(rows, j, p.position).is_some_and(|(_, d)| d <= SURFACE_SIGHT_M) {
-                let at = scratch.contacts.partition_point(|&x| x < i);
-                scratch.contacts.insert(at, i);
+            match surface::nearest_of_row(rows, j, p.position) {
+                Some((_, d)) if d <= SURFACE_SIGHT_M => {
+                    let at = scratch.contacts.partition_point(|&x| x < i);
+                    scratch.contacts.insert(at, i);
+                }
+                Some((_, d)) if d <= sight_m => scratch.far_hulls.push(i),
+                _ => {}
             }
         }
         if inputs.lean {
@@ -193,6 +205,37 @@ impl Brain {
                 reach_max,
                 &mut scratch.bolt_candidates,
             )
+        };
+        // A raider remembers who shoots at it, a miss that comes close as well as a hit; far out no bolt is seen coming, and the
+        // rolled shots say it.
+        let shot_at_by = if field.raiders_ix == Some(view.observer) {
+            let memory_s = field.raiders.shot_at_s;
+            let hit_s = self.answers_hit_s(rows, inputs);
+            if inputs.now_s - hit_s <= memory_s {
+                self.shooter.note(inputs.last_attacker_id, hit_s, memory_s);
+            }
+            let (body, at_s) = if inputs.lean {
+                let me = &inputs.own_body_id;
+                field.shots_at.get(me).copied().unwrap_or((0, f64::NEG_INFINITY))
+            } else if p.incoming_fire > 0 {
+                (contact::incoming_from(&view, &scratch.hostile_row, inputs.own_body_id, p.position, p.velocity, &scratch.bolt_candidates), inputs.now_s)
+            } else {
+                (0, f64::NEG_INFINITY)
+            };
+            if inputs.now_s - at_s <= memory_s
+                && let Some(j) = rows.body_ids.iter().position(|&b| b == body && b != 0)
+            {
+                self.shooter.note(rows.ids[j], at_s, memory_s);
+            }
+            if self.shooter.id != 0 && rows.row_of_id(self.shooter.id) < 0 {
+                self.shooter = Shooter::default();
+            }
+            if self.current_kind() == i32::from(KIND_EVADE) {
+                self.shooter.wait(inputs.now_s, memory_s);
+            }
+            self.shooter.live(inputs.now_s, memory_s)
+        } else {
+            0
         };
         contact::broadcasts_among(
             &view,
@@ -229,10 +272,10 @@ impl Brain {
             );
             if let Some(&r) = scratch.contacts.iter().find(|&&r| rows.body_ids[r as usize] == shooter && shooter != 0) {
                 let j = r as usize;
-                let relation = inputs.relations.get(rows.seen_ix(j, rows.faction_ix[own_row]) as usize).copied().unwrap_or(pilot::NEUTRAL);
+                let relation = inputs.relations.get(rows.seen_ix(j, rows.faction_ix[own_row]) as usize).copied().unwrap_or(relations::NEUTRAL);
                 // A hostile's fire is M5's business (the threat list); this is for everyone else's. A big hull's (the
                 // station's grid) is aimed past its traffic, not at it.
-                if relation != pilot::HOSTILE && rows.surface(j).is_none() {
+                if relation != relations::HOSTILE && rows.surface(j).is_none() {
                     self.retreat.scare(shooter, p.now_s);
                     if rows.target_ids[j] == rows.ids[own_row] {
                         self.provoked_by = shooter;
@@ -249,6 +292,7 @@ impl Brain {
             p.position,
             inputs.self_id,
             self.ctx.leader_id,
+            |j| rows.spares(own_row, j) && !self.ctx.is_sent_at(rows, j),
             &mut scratch.lists,
         );
         let mut tick = Tick::new(
@@ -271,6 +315,11 @@ impl Brain {
             },
             &self.ctx,
         );
+        // With no hauler about, raiders pick among those they fight as every pilot does.
+        self.at_prey = (0..tick.lists.hostiles.len()).any(|h| tick.prey(tick.hostile_row(h)).is_some());
+        if self.at_prey {
+            tick.shot_at_by = shot_at_by;
+        }
         let mut d = tick.d;
         if scratch.lists.leader >= 0 {
             d.leader = scratch.contacts[scratch.lists.leader as usize];
@@ -322,7 +371,7 @@ impl Brain {
         // A carrier's wing sent at a target flies to it from any range, as a pilot does to its objective.
         if self.ctx.carrier_wing && self.ctx.order == ORDER_ATTACK_MY_TARGET && d.objective < 0 {
             let sent_at = tick.far_row(self.ctx.leader_target_id);
-            if sent_at >= 0 && tick.relation(sent_at as usize) == pilot::HOSTILE {
+            if sent_at >= 0 && tick.relation(sent_at as usize) == relations::HOSTILE {
                 d.objective = sent_at;
                 d.objective_range_m = f64::from(distance(rows.positions[sent_at as usize], p.position));
             }
@@ -389,7 +438,7 @@ impl Brain {
             // A run whose straight way lies through a big hull flies round the hull instead.
             if kind == KIND_ATTACK
                 && let Some(goal) = self.attack.goal
-                && let Some(round) = detour(&tick, &self.ship, goal, self.profile.tactics.closing_far_mps)
+                && let Some(round) = detour_run(&tick, &self.ship, goal, self.profile.tactics.closing_far_mps, self.attack.goal_break_m)
             {
                 let dv = sub(round, tick.p.velocity);
                 let nose = if f64::from(length(dv)) > 1.0 { dv } else { round };
@@ -425,14 +474,50 @@ impl Brain {
             out.fire = fire;
         }
         self.ram.remember_pick(&tick, &self.ctx);
+        // With its main engines shot out a crew does nothing but stop, whatever it was about; a dock's or gate's lane still leads it.
+        let brakes = tick.is_adrift()
+            && !(self.current_kind() == i32::from(KIND_FOLLOW_PATH) && self.ctx.route.as_ref().is_some_and(|r| r.precise));
+        if brakes {
+            out.flight = FlightCmd::default();
+            self.has_desired_velocity = false;
+        }
         // `AiPilotDriver._avoid`: the brain's wish through the avoidance filter, re-sought when it changed.
         // Flying round a hull is avoiding it, whether or not the filter below changes anything more.
         self.avoiding = detouring;
         self.avoiding_urgent = false;
         let mut steered: Option<Vector3> = None;
+        let mut pulls_out = false;
+        // A docking lane leads through a big hull's openings (a tunnel, a bay's mouth): the lane is trusted against
+        // the hulls, and only ships and rocks are dodged on it. Not the way back to it after a flee.
+        let on_lane = self.current_kind() == i32::from(KIND_FOLLOW_PATH)
+            && self.ctx.route.as_ref().is_some_and(|r| r.precise && !self.path.rejoins(&tick, r));
+        // One clear of its carrier's turn has reckoned with the hull as it swings; avoidance sees it as if it stood still.
+        let past_hulls = on_lane || (self.current_kind() == i32::from(KIND_FORMATION) && self.formation.sweep.on);
+        // A raider that holds its range off its prey has reckoned with that hull, its drum and doors included: neither avoidance nor the
+        // way out below sees them.
+        let held_off = if !inputs.lean && self.current_kind() == i32::from(KIND_ATTACK) && self.attack.holds_off() {
+            usize::try_from(rows.row_of_id(self.wanted_target_id)).ok().map(|j| rows.body_ids[j])
+        } else {
+            None
+        };
+        if let Some(prey) = held_off {
+            scratch.lane_contacts.clear();
+            scratch.lane_contacts.extend(scratch.contacts.iter().copied().filter(|&r| !rows.is_part_of(r as usize, prey)));
+        }
+        // Far from a gate one distance is all its arms cost a think.
+        scratch.near_gates.clear();
+        if !inputs.lean {
+            let gates = inputs.gates;
+            scratch.near_gates.extend((0..gates.ids.len()).filter(|&j| {
+                f64::from(distance(gates.positions[j], p.position)) - gates.radii[j] <= SURFACE_SIGHT_M
+            }).map(|j| j as i32));
+        }
         if !inputs.lean
             && !out.flight.brake
-            && !(scratch.contacts.is_empty() && scratch.statics.is_empty())
+            && !(scratch.contacts.is_empty()
+                && scratch.statics.is_empty()
+                && inputs.wrecks.ids.is_empty()
+                && scratch.near_gates.is_empty())
         {
             let wish = if self.has_desired_velocity {
                 self.desired_velocity
@@ -440,12 +525,6 @@ impl Brain {
                 p.velocity
             };
             let cap = &self.ship.capability;
-            // A docking lane leads through a big hull's openings (a tunnel, a bay's mouth): the lane is trusted against
-            // the hulls, and only ships and rocks are dodged on it. Not the way back to it after a flee.
-            let on_lane = self.current_kind() == i32::from(KIND_FOLLOW_PATH)
-                && self.ctx.route.as_ref().is_some_and(|r| r.precise && !self.path.rejoins(&tick, r));
-            // One clear of its carrier's turn has reckoned with the hull as it swings; avoidance sees it as if it stood still.
-            let past_hulls = on_lane || (self.current_kind() == i32::from(KIND_FORMATION) && self.formation.sweep.on);
             if past_hulls {
                 scratch.lane_contacts.clear();
                 scratch.lane_contacts.extend(
@@ -461,28 +540,49 @@ impl Brain {
                     j != own_row
                         && rows.rigid[j]
                         && rows.surface(j).is_none()
-                        && relation(j) == Some(pilot::FRIENDLY)
+                        && relation(j) == Some(relations::FRIENDLY)
                 }));
             }
-            let avoided = pilot::avoid_keeping_off(
+            let ship = pilot::Ship {
+                position: p.position,
+                velocity: p.velocity,
+                radius: self.ship.radius,
+                a_retro: cap.a_retro,
+                rate_max_x: f64::from(cap.rate_max.x),
+                rate_max_y: f64::from(cap.rate_max.y),
+                a_rcs_x: cap.a_rcs_x,
+                a_rcs_y: cap.a_rcs_y,
+                tie_hash: self.ship.tie_hash,
+            };
+            // The pieces of a wreck and the arms of a gate first: the living hulls have the last word.
+            scratch.wreck_pieces.clear();
+            let pieces = inputs.wrecks.ids.len() / 2;
+            scratch.wreck_pieces.extend((0..pieces).filter_map(|j| {
+                let off_m = f64::from(distance(inputs.wrecks.positions[j], p.position)) - inputs.wrecks.radii[j];
+                let round = off_m > self.ship.radius + pilot::MARGIN_M;
+                (off_m <= SURFACE_SIGHT_M).then_some(if round { j + pieces } else { j } as i32)
+            }));
+            let mut past = pilot::avoid(inputs.wrecks, &ship, &scratch.wreck_pieces, &[], 0, wish);
+            if !scratch.near_gates.is_empty() {
+                let round = bars::avoid_bars(inputs.gates, &ship, &scratch.near_gates, past.v_des);
+                past = pilot::Avoided {
+                    v_des: round.v_des,
+                    urgent: past.urgent || round.urgent,
+                    pull_out: past.pull_out || round.pull_out,
+                };
+            }
+            let mut avoided = pilot::avoid_keeping_off(
                 rows,
-                &pilot::Ship {
-                    position: p.position,
-                    velocity: p.velocity,
-                    radius: self.ship.radius,
-                    a_retro: cap.a_retro,
-                    rate_max_x: f64::from(cap.rate_max.x),
-                    rate_max_y: f64::from(cap.rate_max.y),
-                    a_rcs_x: cap.a_rcs_x,
-                    a_rcs_y: cap.a_rcs_y,
-                    tie_hash: self.ship.tie_hash,
-                },
-                if past_hulls { &scratch.lane_contacts } else { &scratch.contacts },
+                &ship,
+                if past_hulls || held_off.is_some() { &scratch.lane_contacts } else { &scratch.contacts },
                 &scratch.statics,
                 self.avoid_exempt_id,
                 &scratch.friend_rows,
-                wish,
+                past.v_des,
             );
+            avoided.urgent |= past.urgent;
+            avoided.pull_out |= past.pull_out;
+            pulls_out = avoided.pull_out;
             if avoided.v_des != wish || avoided.pull_out {
                 self.avoiding = true;
                 self.avoiding_urgent = avoided.urgent;
@@ -513,6 +613,49 @@ impl Brain {
                 steered = Some(avoided.v_des);
             }
         }
+        // What avoidance cannot end by itself: a hull that swings round at the ship, or one it cannot stop short of.
+        if !inputs.lean {
+            if past_hulls {
+                scratch.far_hulls.clear();
+            } else {
+                scratch.far_hulls.extend(if held_off.is_some() { &scratch.lane_contacts } else { &scratch.contacts });
+                scratch.far_hulls.sort_unstable();
+            }
+            let hulls: &[i32] = &scratch.far_hulls;
+            let holds = out.flight.brake;
+            let wish = way_out::Wish {
+                velocity: steered.unwrap_or(match (holds, self.has_desired_velocity) {
+                    (true, _) => Vector3::ZERO,
+                    (false, true) => self.desired_velocity,
+                    (false, false) => p.velocity,
+                }),
+                all_out: pulls_out || holds,
+                alone: false,
+                home: None,
+            };
+            let around = way_out::Around {
+                rows,
+                own_row,
+                hulls,
+                craft: &scratch.contacts,
+                others: &[inputs.wrecks, inputs.gates],
+                exempt_id: self.avoid_exempt_id,
+            };
+            let body = way_out::Body { now_s: p.now_s, position: p.position, basis: p.basis, velocity: p.velocity };
+            if let Some(out_v) = self.way_out.steer(&around, &body, &self.ship, &wish) {
+                let cap = &self.ship.capability;
+                self.avoiding = true;
+                self.avoiding_urgent = true;
+                out.flight.brake = false;
+                out.flight.rot = brain_maths::face(&p.basis, sub(out_v, p.velocity), cap.rate_max, brain_maths::K_FACE);
+                brain_maths::apply_seek(
+                    &mut out.flight,
+                    &brain_maths::seek(p.velocity, out_v, &p.basis, cap, URGENT_SEEK_HORIZON_S, true),
+                );
+                out.fire = false;
+                steered = Some(out_v);
+            }
+        }
         // A jump vortex announced or open kills what it forms or closes on: every wish keeps out of its volume.
         if !inputs.keep_outs.is_empty() {
             let cap = &self.ship.capability;
@@ -532,6 +675,7 @@ impl Brain {
             if let Some((v_des, urgent)) = keep_out::steer(inputs.keep_outs, inputs.origin, &ship, wish) {
                 self.avoiding = true;
                 self.avoiding_urgent |= urgent;
+                steered = Some(v_des);
                 out.flight.brake = false;
                 let horizon = if urgent { URGENT_SEEK_HORIZON_S } else { brain_maths::HORIZON_S };
                 brain_maths::apply_seek(&mut out.flight, &brain_maths::seek(p.velocity, v_des, &p.basis, cap, horizon, true));
@@ -543,7 +687,22 @@ impl Brain {
                 }
             }
         }
+        if brakes {
+            let aside = steered.map_or(Vector3::ZERO, |v| sub(v, p.velocity));
+            out.flight = idle::brake_on_thrusters(&p, &self.ship, aside);
+        }
         out
+    }
+
+    // When its last attacker last shot at it: a civilian it only bumped into did not.
+    fn answers_hit_s(&self, rows: &Rows, inputs: &Inputs) -> f64 {
+        let bumped = usize::try_from(rows.row_of_id(inputs.last_attacker_id)).is_ok_and(|j| rows.is_civilian(j));
+        if bumped { inputs.last_bolt_hit_s } else { inputs.last_hit_s }
+    }
+
+    /// The part of its target it aims at (the target's frame) and how near a shot must land to hit it: a raider's, on its prey.
+    pub fn part_aimed_at(&self) -> (Vector3, f64) {
+        if self.current_kind() == i32::from(KIND_ATTACK) { self.attack.part.unwrap_or_default() } else { Default::default() }
     }
 
     // Whether what it aims at is a hostile stealthy ship it has no lock on: it flies at it and holds its fire.
@@ -553,6 +712,6 @@ impl Brain {
         }
         let shown = |j: usize| relations.get(rows.seen_ix(j, rows.faction_ix[own_row]) as usize);
         let target = usize::try_from(rows.row_of_id(self.wanted_target_id)).ok();
-        target.is_some_and(|j| shown(j) == Some(&pilot::HOSTILE) && !stealth::locks(rows, own_row, j))
+        target.is_some_and(|j| shown(j) == Some(&relations::HOSTILE) && !stealth::locks(rows, own_row, j))
     }
 }

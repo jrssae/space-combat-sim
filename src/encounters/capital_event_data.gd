@@ -5,12 +5,16 @@ extends RefCounted
 ## the smaller encounters' schedule (`EncounterPlan`) is the same with and without them.
 ##
 ## The file: `first_s` and `gap_s` ([least, most]: the wait for the first event, and from one's end to the next), and `events`, each
-## `{id, name, switch, weight, call, calls, stay_s, near_m, apart_m, feud, sides}`:
+## `{id, name, switch, weight, call, calls, objective, stay_s, near_m, apart_m, feud, sides}`:
 ## - `switch`: the free flight switch it follows (`raid` enemy encounters, `patrol` allied patrols, `traffic` civilian traffic).
 ## - `call`: what Babylon Control tells everyone as it begins; `{km}` is how far off it is.
 ## - `calls`: what is said later, each `{on, side, after_s, by, near, text}`: `after_s` after `on` (`ONS`, `CapitalEventStory`) by `control` or by
 ##   `side0`'s or `side1`'s captain. `{ship}` and `{other}` are the two sides' first ships. With `near`, only when the player has been near by then,
 ##   or (`false`) has not.
+## - `objective`: the player's part, for one in which sides fight or a ship asks for help; none for ships that only pass, stand by or trade:
+##   `{text, side, on, of, until}`. `text` is what it says, `{ship}` the first ship of side `side` (0, 1, or `friend`: whichever side is the
+##   player's friend or kin). It appears with the event's first call `on` (`ONS`) of side `of`, by default `call`. With `until` `near` it is
+##   done when he is there, else when that side comes through.
 ## - `stay_s`: how long it lasts at most, before whoever is left leaves. `near_m`: the player is near within this of the first side.
 ## - `feud`: the two sides are at war as long as it lasts, whatever they are otherwise.
 ## - `sides`: one fleet, or two that fight each other `apart_m` apart: `{fleet, faction, arrive, does, after_s, share}`. `fleet` is a
@@ -22,11 +26,12 @@ extends RefCounted
 ##   player is near) and `beacon_m` (how far off it is heard).
 
 const KEYS: Array[StringName] = [&"_doc", &"first_s", &"gap_s", &"events"]
-const EVENT_KEYS: Array[StringName] = [&"id", &"name", &"switch", &"weight", &"call", &"calls", &"stay_s", &"near_m", &"apart_m",
+const EVENT_KEYS: Array[StringName] = [&"id", &"name", &"switch", &"weight", &"call", &"calls", &"objective", &"stay_s", &"near_m", &"apart_m",
 		&"feud", &"sides"]
 const SIDE_KEYS: Array[StringName] = [&"fleet", &"faction", &"arrive", &"does", &"after_s", &"share", &"joins", &"hull", &"drive_s", &"clear_m",
 		&"poses_as", &"beacon_m"]
 const CALL_KEYS: Array[StringName] = [&"on", &"side", &"after_s", &"by", &"near", &"text"]
+const OBJECTIVE_KEYS: Array[StringName] = [&"text", &"side", &"on", &"of", &"until"]
 const FIGHT: StringName = &"fight"
 const PASS: StringName = &"pass"
 const STAND: StringName = &"stand"
@@ -52,10 +57,10 @@ enum Salt { GAP, EVENT, RANGE, AZIMUTH, ELEVATION, SIDE, SHARE = 50 }
 
 ## The checked file at `path`: `{first_s, gap_s, events}` (the waits as `Vector2`), or an error string.
 static func load_file(path: String) -> Variant:
-	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(path)) != OK:
-		return "%s: invalid JSON at line %d: %s" % [path, json.get_error_line(), json.get_error_message()]
-	return read(json.data, path)
+	var file: Dictionary = JsonFile.load_checked(path)
+	if not file["error"].is_empty():
+		return file["error"]
+	return read(file["data"], path)
 
 
 static func read(raw: Variant, source: String = "capital encounters") -> Variant:
@@ -165,10 +170,13 @@ static func _event(raw: Variant, where: String) -> Variant:
 		if call is String:
 			return call
 		calls.append(call)
+	var objective: Variant = _objective(entry.get("objective", {}), sides.size(), "%s.objective" % where)
+	if objective is String:
+		return objective
 	var near_m: Variant = entry.get("near_m", NEAR_M)
 	if not ScenarioValues.is_number(near_m) or float(near_m) <= 0.0:
 		return "%s.near_m must be a number above 0" % where
-	return {"id": StringName(entry["id"] as String), "name": entry["name"], "calls": calls, "near_m": float(near_m), "feud": entry.get("feud") == true, "switch": StringName(entry["switch"] as String),
+	return {"id": StringName(entry["id"] as String), "name": entry["name"], "calls": calls, "objective": objective, "near_m": float(near_m), "feud": entry.get("feud") == true, "switch": StringName(entry["switch"] as String),
 			"weight": float(entry["weight"]), "call": entry.get("call", ""), "stay_s": float(entry["stay_s"]), "apart_m": float(apart),
 			"sides": sides}
 
@@ -208,6 +216,33 @@ static func _side(raw: Variant, event: StringName, where: String) -> Variant:
 			"share": minf(float(entry.get("share", 1.0)), 1.0), "joins": joins, "poses_as": poses_as,
 			"hull": clampf(float(entry.get("hull", 1.0)), 0.15, 1.0), "drive_s": float(entry.get("drive_s", 0.0)),
 			"clear_m": float(entry.get("clear_m", 0.0)), "beacon_m": float(entry.get("beacon_m", 0.0))}
+
+
+static func _objective(raw: Variant, sides: int, where: String) -> Variant:
+	if not raw is Dictionary:
+		return "%s must be an object" % where
+	var entry: Dictionary = raw
+	if entry.is_empty():
+		return {}
+	var stray: String = KeyCheck.problem(entry, OBJECTIVE_KEYS, where)
+	if not stray.is_empty():
+		return stray
+	if not entry.get("text") is String or (entry["text"] as String).is_empty():
+		return "%s.text must be a line of text" % where
+	var side: Variant = entry.get("side", 0)
+	var friend: bool = side is String and StringName(side as String) == CapitalEventObjective.FRIEND
+	if not friend and (not ScenarioValues.is_number(side) or int(side) < 0 or int(side) >= sides):
+		return "%s.side must be one of its sides or '%s'" % [where, CapitalEventObjective.FRIEND]
+	var on := StringName(str(entry.get("on", "start")))
+	if not ONS.has(on):
+		return "%s.on must be one of %s" % [where, ", ".join(PackedStringArray(ONS))]
+	var of: Variant = entry.get("of", 0)
+	if not ScenarioValues.is_number(of) or int(of) < 0 or int(of) >= sides:
+		return "%s.of must be one of its sides" % where
+	var until := StringName(str(entry.get("until", "")))
+	if until != &"" and until != NEAR:
+		return "%s.until must be 'near' or left out" % where
+	return {"text": entry["text"], "side": CapitalEventObjective.FRIEND if friend else int(side), "on": on, "of": int(of), "until": until}
 
 
 static func _call(raw: Variant, sides: int, where: String) -> Variant:

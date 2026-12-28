@@ -110,7 +110,7 @@ V             fire mode                                          5       running
 Mouse         pitch and yaw: how fast you move it is how fast you turn (stop the mouse and the turn stops)
 Alt (hold)    frees the mouse: the cursor appears, the ship ignores it and clicks do not fire; Alt + drag moves the window
 Mouse 1       fire (the only fire key: Space ascends)            Mouse 2     tap: nearest enemy, hold: the target menu
-Wheel         previous / next target                             Middle button (hold)  free look, as L3
+Wheel         up / down: the camera a place in / out             Middle button (hold)  free look, as L3
 Mouse 4       auto-track (toggle)                                Mouse 5     fire mode (the side buttons, if your mouse has them)
 Tab or Mouse 4 held 2 s   the pad's X hold (M7-T27): acts on the targeted gate or bay, the bar across the top; a tap toggles auto-track
 Arrows / Enter / Backspace  point, pick and back in the target and comms menus (the mouse points and clicks too)
@@ -120,8 +120,9 @@ Backspace     respawn                                 Esc         pause (also fr
 
 No flight key sits right of G and B: pitch and yaw are the mouse (or the pad). Q/E and Z/C bank: full roll with half as much pitch
 (`InputAdapter.BANK_PITCH`), so the nose climbs or dives through the roll; Q and E together climb without rolling. The single-pod
-keys are gone. Previous target and "nearest the nose" have no keys of their own since M5 (the wheel cycles; `bind target_ahead key:H`
-gives the second one back). F opens the comms menu, and keys 1-4 are the wing orders and 5 the running lights. Caps Lock, Shift and B
+keys are gone. Previous target and "nearest the nose" have no keys of their own since M5 (`bind target_prev key:J` and
+`bind target_ahead key:H` give them keys). The wheel's places are the cockpit, then the chase camera nearer, normal and farther;
+the one picked is kept for the next flight. F opens the comms menu, and keys 1-4 are the wing orders and 5 the running lights. Caps Lock, Shift and B
 are free. Your own saved control profiles keep the keys they had (a new banked-roll key is left off where your profile already uses
 it); `controls use default` in the console loads the new layout, `controls use m1_classic` the old keyboard.
 
@@ -186,12 +187,12 @@ camera cockpit             set camera            set weapons.mode linked
 set settings.fuel_unlimited off   finite fuel    set ship.fuel_kg 0 / refuel   empty / refill the tank
 set weapons.charge 0       empty the capacitor   get ship.fuel_fraction / weapons.charge   the HUD gauges
 state render               renderer and frame    set targeting.selected "NAV BRAVO"
-spawn raider attack 1500   an attacking raider 1.5 km ahead (idle|patrol|attack|aggro; despawn all removes)
+spawn raider ai 1500       an attacking raider 1.5 km ahead (idle|ai; despawn all removes)
 spawn raider 40 35 20      an idle raider 40 m ahead, nose to you, yaw 35 / pitch 20
 kill target                destroy the selected raider (kill all / kill player too; god on does not stop it)
 damage 50 / heal           hit or restore your hull (god on blocks the damage)
 running_lights off         your lights, and your wing's (on|off, alone it toggles)
-spawn raider aggro 3000    a raider that patrols dark and lights up when it attacks you (lights=on|off on any spawn)
+spawn raider ai 3000 lights=off   a raider that comes dark and lights up with its first shot (lights=on|off on any spawn)
 ```
 
 ### Control profiles
@@ -328,7 +329,7 @@ work that is not merged yet.
 
 **2. Babylon 5 and the gate (Free flight, Starfury; 25 minutes)**
 
-5. Launch, then look back: the bay doors do not flicker. The notice counts down to your controls.
+5. Launch, then look back: the bay doors do not flicker. No notice over the filmed shots; after them it says you have control.
 6. The radar: friends blue circles, enemies red diamonds, others amber, the station a rectangle that grows as you come near.
 7. Hold the target button and step through the menus with the stick and with the wheel. It wraps round and never sticks.
 8. Jump through the gate and back. You go through the middle, come out fast and slow down by yourself; the pictures of the jump look right.
@@ -340,7 +341,7 @@ work that is not merged yet.
 
 11. EarthForce line against the renegades, you in a Thunderbolt: beams, interceptors and turrets read well near and far. Fire the six missiles.
 12. Pick a warship, hold the target button, pick its engines, then its reactor. The marker sits on them and your shots tell.
-13. Stay until one breaks up: stages, blasts, pieces with thick torn edges. Keep off: the blast kills a fighter within 2 km. Another drifts dark instead.
+13. Stay until one breaks up: stages, blasts, pieces with thick torn edges. Keep out of the last fireball: it kills a fighter, and hurts a fifth past its edge. Another drifts dark instead.
 14. EarthForce picket as the enemy: the minefield is announced, and it hurts.
 15. Watch a beaten Omega on either side: it turns away, runs, calls its fighters home, opens its own jump point and leaves with them.
 
@@ -356,7 +357,7 @@ work that is not merged yet.
 19. Omega: turn, stop, fire each weapon mode. Comms menu, Your ship: turret orders, launch and recall a wing, open your own jump point, fly through.
     *Later: turning by size.*
 20. Victory: the big gun, then a minute without power. White Star: hold its beam on a target.
-21. Vorchan and G'Quan: lay mines. The G'Quan drops hers astern.
+21. G'Quan: lay mines; they drop astern. The Vorchan has guns only.
 22. Battlecrab: hold and swing the beam; shoot into an enemy's jump point with the collapser mode.
 23. Vorlon heavy cruiser: a tap fires, a hold shields.
 24. The camera sits right on each. Every ship fills about the same share of the screen.
@@ -411,7 +412,7 @@ work that is not merged yet.
 
 - [ ] **(H) The list:** Free flight, Ship, Starfury: the right panel shows the painted fighter from above beside the turning
       wireframe, `Alpha wing` under it, and a large CHANGE LIVERY. Left and right (arrow keys, D-pad, left stick, or a click on the two
-      arrows) go through Alpha, Beta, Delta, and Zeta. The Thunderbolt has the same wings after its own red (Standard) and remembers its
+      arrows) go through Alpha, Beta, Delta, and Zeta. The Thunderbolt has the same wings, both have Unaffiliated (gray, no number, no wingmen), and the Thunderbolt remembers its
       own; the EA crew shuttle has Standard, Babylon 5, Asimov, and Hyperion; the Omega shows no such line. Back drops a pick, A keeps it.
 - [ ] **(H) Flying it:** start as Beta: you leave from Beta's Cobra bay, your wingmen are `BETA 2` to `BETA 4` in Beta's paint, and third
       person shows your ship in it with number 01. Change ship in the pause menu to the Starfury in Zeta: the same ship is repainted

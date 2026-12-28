@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="ShipSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" uid="uid://csixdcdy0fu46" path="res://src/ship/ship_spec.gd" id="1_ship_spec"]
+
+[resource]
+script = ExtResource("1_ship_spec")
+asset_id = "varn_exile/bridge"
+mass = 6.6729e+08
+inertia = Vector3(1.0679e+13, 2.6917e+13, 2.8457e+13)
+pod_main_thrust = 1.335e+09
+pod_retro_thrust = 1.335e+08
+rcs_force_max = Vector3(2.803e+09, 2.803e+09, 0)
+rcs_torque_max = Vector3(3.243e+12, 5.192e+12, 1.077e+13)
+rate_max = Vector3(24, 24, 24)
+hull_max = 24000.0
+ram_safe_dv_mps = 1.0
+ram_lethal_dv_mps = 6.0
+has_cockpit_interior = false
+engine_glow_color = Color(0.7, 1.8, 1.45, 1)
+main_plumes = false
+engine_idle_glow = 0.2
+damage_layout = &""
+can_open_jump_point = false
+jump_hold_range_m = 0.0
+propulsion = &"reaction"
+gravitic_fraction = 0.0

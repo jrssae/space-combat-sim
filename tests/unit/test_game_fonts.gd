@@ -89,17 +89,51 @@ func test_the_menus_theme_keeps_its_sizes_and_takes_the_fonts() -> void:
 	var frame := Control.new()
 	frame.theme = FrontEndTheme
 	add_child_autofree(frame)
-	var sizes: Dictionary = {&"Title": 34, &"Headline": 24, &"Heading": 18, &"Instruction": 28}
+	var sizes: Dictionary = {&"Title": 36, &"Headline": 26, &"Heading": 20, &"Instruction": 30, &"Small": 20, &"Detail": 18}
 	for variation: StringName in sizes:
 		var label := Label.new()
 		label.theme_type_variation = variation
 		frame.add_child(label)
-		assert_eq(label.get_theme_font(&"font").resource_path, GameFonts.TITLE_PATH, "%s under the menus' theme" % variation)
+		var wanted: String = GameFonts.TITLE_PATH if GameFonts.TITLE_VARIATIONS.has(variation) else GameFonts.BODY_PATH
+		assert_eq(label.get_theme_font(&"font").resource_path, wanted, "%s under the menus' theme" % variation)
 		assert_eq(label.get_theme_font_size(&"font_size"), int(sizes[variation]))
 	var body := Label.new()
 	frame.add_child(body)
 	assert_eq(body.get_theme_font(&"font").resource_path, GameFonts.BODY_PATH)
-	assert_eq(body.get_theme_font_size(&"font_size"), 22)
+	assert_eq(body.get_theme_font_size(&"font_size"), 24)
+
+
+func test_the_slanted_body_leans_to_the_right_on_a_level_baseline() -> void:
+	var upright: Array[Vector2] = _stem_ends(GameFonts.body())
+	var slanted: Array[Vector2] = _stem_ends(GameFonts.slanted_body())
+	assert_almost_eq(upright[0].x, upright[1].x, 1.5, "the body's l stands straight")
+	var lean: float = (slanted[0].x - slanted[1].x) / (slanted[1].y - slanted[0].y)
+	assert_almost_eq(lean, GameFonts.ITALIC_SLANT, 0.05, "its slanted l has its top to the right of its foot")
+	var widths := Vector2(GameFonts.body().get_char_size("H".unicode_at(0), 64).y, GameFonts.slanted_body().get_char_size("H".unicode_at(0), 64).y)
+	assert_almost_eq(widths.x, widths.y, 1.0, "as tall as the upright one")
+
+
+# The middle of an l's ink near its top and near its foot, in its glyph's picture (px).
+static func _stem_ends(font: Font) -> Array[Vector2]:
+	const PX: int = 128
+	var server: TextServer = TextServerManager.get_primary_interface()
+	var rid: RID = font.get_rids()[0]
+	var at := Vector2i(PX, 0)
+	var glyph: int = server.font_get_glyph_index(rid, PX, "l".unicode_at(0), 0)
+	server.font_render_glyph(rid, at, glyph)
+	var picture: Image = server.font_get_texture_image(rid, at, server.font_get_glyph_texture_idx(rid, at, glyph))
+	var box := Rect2i(server.font_get_glyph_uv_rect(rid, at, glyph))
+	var rows: Array[Vector2] = []
+	for y: int in range(box.position.y, box.end.y):
+		var sum: float = 0.0
+		var ink: float = 0.0
+		for x: int in range(box.position.x, box.end.x):
+			var a: float = picture.get_pixel(x, y).a
+			sum += a * x
+			ink += a
+		if ink > 1.0:
+			rows.append(Vector2(sum / ink, y))
+	return [rows[rows.size() / 5], rows[rows.size() * 4 / 5]]
 
 
 # --- digit slots --------------------------------------------------------------------------------------------------------

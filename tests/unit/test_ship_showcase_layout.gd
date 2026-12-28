@@ -2,15 +2,16 @@ extends GutTest
 ## The ship showcase's layout against Babylon 5: the rows run along the station's axis on its sunlit side, each starting level
 ## with the docking bay's mouth and running toward the tail; the player starts ahead of the mouth and sunward of every row, so
 ## the sides seen are the lit ones, facing the lineup with the mouth in view; every ship faces the station's front, its bow seen
-## from the start; and every ship stands in the sun, out of the station's shadow. Reads JSON, the star system and the station's
-## manifest only.
+## from the start; and every ship stands in the sun, out of the station's shadow and of every other ship's, for the rows
+## and the ships of a group climb like stairs away from the sun. Reads JSON, the star system and the station's
+## manifest only. The stations' level above Babylon 5 has a test of its own (`test_ship_showcase_stations.gd`) and is left out here.
 
 const SCENARIO: String = "res://data/scenarios/ship_showcase.json"
 ## How far a row's first marker may sit from the mouth along the axis, m.
 const LEVEL_M: float = 5.0
 ## The player's start: this far ahead of the mouth and this far beyond the sunward-most row, within the tolerance, m.
-const AHEAD_M: float = 1000.0
-const BEYOND_ROWS_M: float = 2000.0
+const AHEAD_M: float = 2000.0
+const BEYOND_ROWS_M: float = 3000.0
 const START_TOLERANCE_M: float = 50.0
 ## The lineup's middle within this cone of the start's forward, and every ship and the mouth within the wider one (cosines).
 const AIM_COS: float = 0.95
@@ -23,6 +24,9 @@ const ROW_GAP_MIN_M: float = 290.0
 const LINE_M: float = 2.0
 ## How long after the epoch the lineup must stay in the sun (a long fly-past), s.
 const LIT_FOR_S: float = 4.0 * 3600.0
+## How far a shadow is followed, and how far off its row's level a ship of a group may stand, m.
+const SHADOW_REACH_M: float = 40000.0
+const GROUP_RISE_M: float = 40.0
 
 var _data: Dictionary = {}
 var _station: Vector3 = Vector3.ZERO
@@ -33,6 +37,9 @@ var _hull: Array[AABB] = []
 func before_all() -> void:
 	_data = JSON.parse_string(FileAccess.get_file_as_string(SCENARIO))
 	_station = _vec((_data["anchor"] as Dictionary)["at"])
+	_data["props"] = (_data["props"] as Array).filter(func(e: Dictionary) -> bool: return e["name"] != "STATIONS")
+	_data["capitals"] = (_data["capitals"] as Array).filter(func(e: Dictionary) -> bool:
+			return not ShipCatalog.entry_text(StringName(e["type"]), "role") in ["station", "platform"])
 	var manifest: Dictionary = MeshAssets.read_manifest(Station.ASSET_ID)
 	if manifest.is_empty():
 		return
@@ -62,7 +69,7 @@ func test_each_row_starts_level_with_the_docking_bay_mouth_and_runs_toward_the_t
 	for spawn: Dictionary in _data["spawns"]:
 		assert_eq(String(spawn.get("anchor", "player")), "origin", "%s is placed from the origin" % spawn["name"])
 		_add(rows, String(spawn["name"]), _vec(spawn["offset"]), false)
-	assert_eq(rows.size(), 12, "a row per faction")
+	assert_eq(rows.size(), 13, "a row per faction")
 	for row: int in rows:
 		var entries: Array = rows[row]
 		var markers: Array = entries.filter(func(e: Dictionary) -> bool: return e["marker"])
@@ -82,7 +89,7 @@ func test_beacons_and_ships_stand_on_their_row_s_line_with_even_gaps() -> void:
 	if not _ready_or_pending():
 		return
 	var lines: Array[float] = _row_lines()
-	assert_eq(lines.size(), 12, "one line a faction: its beacons stand on it")
+	assert_eq(lines.size(), 13, "one line a faction: its beacons stand on it")
 	var last_edge: float = -INF
 	for row: int in lines.size():
 		var beacons: Array[float] = []
@@ -167,6 +174,44 @@ func test_every_ship_stands_in_the_sun() -> void:
 	assert_eq(dark.size(), 0, "not in the sun: %s" % "; ".join(dark))
 
 
+func test_no_ship_throws_its_shadow_on_another() -> void:
+	if not _ready_or_pending():
+		return
+	var hulls: Array[Dictionary] = _hull_boxes()
+	assert_gt(hulls.size(), 70, "the whole line-up is measured")
+	var shaded := PackedStringArray()
+	for time_s: float in [0.0, 0.5 * LIT_FOR_S, LIT_FOR_S]:
+		var to_star: Vector3 = _to_star(time_s)
+		for sunny: Dictionary in hulls:
+			for other: Dictionary in hulls:
+				# Seen from `other`, `sunny` is in the way when the box of all their differences meets the line to the sun.
+				var a: AABB = sunny["box"]
+				var b: AABB = other["box"]
+				var between := AABB(a.position - b.end, a.size + b.size)
+				if sunny != other and between.intersects_segment(Vector3.ZERO, to_star * SHADOW_REACH_M) != null:
+					shaded.append("%s on %s" % [sunny["name"], other["name"]])
+	assert_eq(shaded.size(), 0, "no shadow falls on a ship: %s" % "; ".join(shaded))
+
+
+func test_the_rows_climb_like_stairs_and_the_beacons_with_them() -> void:
+	var lines: Array[float] = _row_lines()
+	var last: float = -INF
+	for row: int in lines.size():
+		var level: float = NAN
+		for prop: Dictionary in _data["props"]:
+			if prop["type"] == "nav_buoy" and is_equal_approx(_vec(prop["position"]).x, lines[row]):
+				var y: float = _vec(prop["position"]).y
+				assert_true(is_nan(level) or is_equal_approx(level, y), "%s level with its row's first beacon" % prop["name"])
+				level = y
+		for key: String in ["capitals", "spawns"]:
+			for ship: Dictionary in _data[key]:
+				var at: Vector3 = _vec(ship["offset"])
+				if _row_of(at.x) == row:
+					assert_almost_eq(at.y, level, GROUP_RISE_M, "%s level with its beacon" % ship.get("name", ship["type"]))
+		assert_gt(level, last, "row %d stands higher than the one on its sunny side" % row)
+		last = level
+
+
 func _ready_or_pending() -> bool:
 	if _hull.is_empty():
 		pending("the station is not generated")
@@ -225,6 +270,23 @@ func _boxes_of(row: int) -> Array[AABB]:
 		else:
 			groups.append(box)
 	return groups
+
+
+# Every parked hull's box in the scenario's frame, with its name.
+func _hull_boxes() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for key: String in ["props", "capitals", "spawns"]:
+		for entry: Dictionary in _data[key]:
+			if entry["type"] == "nav_buoy":
+				continue
+			var asset: String = String(entry.get("asset", ShipCatalog.entry_text(StringName(entry["type"]), "asset")))
+			var manifest: Dictionary = MeshAssets.read_manifest(asset)
+			if manifest.is_empty():
+				continue
+			var low: Vector3 = _vec(manifest["aabb_min"])
+			var at: Vector3 = _vec(entry.get("offset", entry.get("position")))
+			out.append({"name": entry.get("name", entry["type"]), "box": AABB(at + low, _vec(manifest["aabb_max"]) - low)})
+	return out
 
 
 # Every ship's place in the station's frame.

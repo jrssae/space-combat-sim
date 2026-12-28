@@ -72,6 +72,22 @@ func test_revert_drops_unsaved_changes() -> void:
 	assert_false(settings.has_unsaved())
 
 
+func test_a_menu_change_is_written_alone() -> void:
+	settings.set_value(&"invert_y", true)  # the console's, for this run
+	assert_eq(settings.change(&"target_hold_s", 0.5), OK)
+	assert_eq(settings.flush(), OK)
+	assert_false(settings.is_unsaved(&"target_hold_s"))
+	assert_true(settings.is_unsaved(&"invert_y"), "not written along")
+	assert_eq(settings.revert(), OK)
+	assert_almost_eq(float(settings.get_value(&"target_hold_s")), 0.5, 1e-9)
+	assert_eq(settings.get_value(&"invert_y"), false)
+	settings.change_to_default(&"target_hold_s")
+	settings.flush()
+	settings.revert()
+	assert_almost_eq(float(settings.get_value(&"target_hold_s")), 0.35, 1e-9)
+	assert_eq(settings.change(&"target_hold_s", 99.0), ERR_INVALID_PARAMETER)
+
+
 func test_reset_restores_default_for_session() -> void:
 	settings.set_value(&"target_hold_s", 0.5)
 	settings.save()
@@ -84,6 +100,19 @@ func test_set_from_text() -> void:
 	assert_eq(settings.set_from_text(&"show_fps", "on"), OK)
 	assert_eq(settings.get_value(&"show_fps"), true)
 	assert_eq(settings.set_from_text(&"stick_deadzone", "0.9"), ERR_INVALID_PARAMETER)
+
+
+func test_a_command_line_option_sets_its_setting_for_the_run() -> void:
+	settings.apply_args(PackedStringArray(["--menu", "--menu-text-size=28", "--other=3"]))
+	assert_eq(settings.get_value(&"menu_text_size"), 28)
+	assert_true(settings.is_unsaved(&"menu_text_size"), "for this run: nothing is written")
+	assert_false(FileAccess.file_exists(CONFIG_PATH))
+
+
+func test_a_command_line_option_out_of_range_is_refused() -> void:
+	settings.apply_args(PackedStringArray(["--menu-text-size=99"]))
+	assert_push_error("--menu-text-size=99")
+	assert_eq(settings.get_value(&"menu_text_size"), 24)
 
 
 func test_a_removed_key_in_an_old_file_is_ignored_and_dropped_on_save() -> void:

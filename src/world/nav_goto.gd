@@ -188,7 +188,7 @@ func _stand_off(place: Dictionary) -> Array:
 		KIND_GATE:
 			return [node.global_transform * Vector3(0.0, 0.0, -GATE_OFF_M), node.global_position, services.world.anchored_velocity()]
 	var buoy: NavBuoy = node as NavBuoy
-	return [buoy.global_position + buoy.global_basis.z * NAV_OFF_M, buoy.global_position, buoy.targetable.get_target_velocity()]
+	return [buoy.global_position + buoy.facing().z * NAV_OFF_M, buoy.global_position, buoy.targetable.get_target_velocity()]
 
 
 # Puts the player at `at` facing `look`, riding with `velocity`, and the wing around it in formation.

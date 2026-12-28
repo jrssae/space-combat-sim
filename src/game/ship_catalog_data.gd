@@ -6,7 +6,9 @@ extends RefCounted
 ## Each entry of `ships[]`:
 ## - `id`: the type scenarios, recordings and saved careers name. Never rename one.
 ## - `spec`: the `ShipSpec` resource; `asset`: its generated asset (the spec's `asset_id`, kept here so lookups by asset need no load).
-## - `faction`: whose side the type flies for by default; `role`: `fighter`, `civilian` or `capital` (with its `capital_class`).
+## - `faction`: whose side the type flies for by default; `role`: `fighter`, `civilian`, `capital` (with its `capital_class`),
+##   `station` (the same, for a hull of the capital framework that stays where it is, `Mooring`) or `platform` (for one that holds its place,
+##   `CapitalPost`): no fleet, encounter or list of ships to fly has either.
 ## - `ai_profile`: the `AiProfile` that flies it by default ("" for the player's own type).
 ## - `pooled`: `ShipPool` builds it by type (default true); false for a hull that comes another way (a capital, built by
 ##   `CapitalShip.create`).
@@ -33,7 +35,7 @@ extends RefCounted
 ##   and break-up, by sound name or `none`. Its slots and checks are in `HullSounds`; every hull's test is there too.
 ## Entry order matters: every list built from the file keeps it, and seeded picks index into those lists.
 
-const ROLES: Array[String] = ["fighter", "civilian", "capital"]
+const ROLES: Array[String] = ["fighter", "civilian", "capital", "station", "platform"]
 const DOCKING: Array[String] = ["", "tunnel", "cargo_bay"]
 const LOOK_SHEETS: Array[String] = ["", "pool", "hull"]
 const REQUIRED: Array[String] = ["id", "spec", "asset", "faction", "role"]
@@ -59,7 +61,11 @@ static func load_file(path: String) -> ShipCatalogData:
 ## The catalogue in `text`; `source` names it in errors.
 static func parse(text: String, source: String) -> ShipCatalogData:
 	var out := ShipCatalogData.new()
-	var parsed: Variant = JSON.parse_string(text)
+	var read: Dictionary = JsonFile.parse(text, source)
+	if not read["error"].is_empty():
+		out.error = read["error"]
+		return out
+	var parsed: Variant = read["data"]
 	if not (parsed is Dictionary):
 		out.error = "%s: not a JSON object" % source
 		return out
@@ -231,8 +237,8 @@ func _add(raw: Variant) -> String:
 		return "%s is listed twice" % id
 	if not ROLES.has(e["role"]):
 		return "role must be one of %s" % [ROLES]
-	if e["role"] == "capital" and str(e.get("capital_class", "")).is_empty():
-		return "a capital needs its capital_class"
+	if e["role"] in ["capital", "station", "platform"] and str(e.get("capital_class", "")).is_empty():
+		return "a %s needs its capital_class" % e["role"]
 	if e.has("civilian") and not (e["civilian"] is bool):
 		return "civilian must be true or false"
 	if not DOCKING.has(str(e.get("docking", ""))):

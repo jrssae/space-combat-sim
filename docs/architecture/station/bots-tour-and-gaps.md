@@ -21,8 +21,10 @@ data/station/bot_points.json     the crew's tunables, roads, patrol areas and wo
   return mirrors its way out, so a bot called home turns where it is. The drum is boarded from under it, the bot's turn rate
   ramped to the drum's.
 - **Battle (T35).** Fighting near the station (the `BotAlert` log) sends one bot per damaged area, most urgent first (a knocked-out
-  mount or a lost section before a worn one); each adds 10 HP/s (`Station.repair_section`, `StationGrid.repair_some`), backing off
-  while hits land within 100 m.
+  mount or a lost section before a worn one); each adds 10 HP/s (`StationMend.put_back`), backing off
+  while hits land within 100 m. The hull's total rises with the work by what the part's hits took from it, never past full; what
+  hits on a lost section took from the total alone comes back last, worked off at the first structure section. A hulk's total stays.
+  A part that a tender welds is left to it ([§15.18](../combat/tender-welder.md)).
 - **Cargo pods (T33, T34).** The 6 m craft (`cargo_pod_craft`, built to its STL at the 90% rule) with arms posed from three numbers;
   they launch from the cargo bay's back wall and carry every freighter's cargo (§20.4) and heed the crew's alarm.
 - **The bot (T36)** is rebuilt to its reference sheet's top, side and front silhouettes (90% overlap).
@@ -79,13 +81,13 @@ data/station/bot_points.json     the crew's tunables, roads, patrol areas and wo
   (`test_motion_blur_upscaled_gpu`).
 - **Defaults (T47).** Friendly fire and motion blur on; tests never read the player's settings (§7.5, §12, D31).
 - **The bench (T48, T50, T59, T64, T65).** Generated asteroids; the battle flies on after a run with its capitals, rocks and mines,
-  every capital and pooled ship then mortal; `Main.ensure_pool` prepares debris and watches every ship it builds, so a bench fighter
+  every capital and pooled ship then mortal; every ship the pool builds is watched, its debris prepared (`GameServices.look_after_pool`), so a bench fighter
   that dies leaves play; mines can be shot and set off by touch, laid in small chained groups (§17.11).
 - **Bolts (T51 to T53).** Teardrops whose tail grows out of the muzzle (§7.1, §7.6); the heavy pulse's 40 m cap (§20.3).
   `MultiMeshUpload` clears Godot's multimesh interpolation before every upload of the batched draws that interpolate their own
   instances (bolts, plumes, muzzle flashes, far dots, flashes and hulls, door and airlock leaves, the mine stand-in), so no
   interpolation warning prints (`test_multimesh_upload`).
-- **The civilian escort (T54).** A later wave waits for the one before it to be down, a 30 s breather and the civilian's progress
+- **The civilian escort (T54).** A later wave waits for the one before it to be down, a breather (150 s before the second, 120 s before the third) and the civilian's progress
   mark; holding X (Shift, Mouse 4) for 2 s skips the opening to `MissionScript.opening_until()` with a `SkipPrompt` layer above the
   letterbox and the HUD, and runs no target interaction; `MissionApi.show_hull(name)` puts a ship's hull bar under the objectives
   (`test_civilian_escort`, `test_mission_sequencer`, `test_hud_layout`).

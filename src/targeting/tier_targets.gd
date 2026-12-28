@@ -55,10 +55,14 @@ static func info_of(tree: SceneTree, target_id: int) -> TargetInfo:
 	return found.info(0) if found.size() > 0 else null
 
 
-## Row `k` as a `TargetInfo` (no damage zones: a row keeps only its hull's fraction).
+## Row `k` as a `TargetInfo` (no damage zones: a row keeps only its hull's fraction; a capital's sections stay on its own ledger).
 func info(k: int) -> TargetInfo:
 	var out := TargetInfo.new(ids[k], names[k], factions[k], positions[k], velocities[k], hulls[k], radii[k])
 	out.broadcast_range_m = reach[k]
+	var body: Node = instance_from_id(bodies[k]) as Node if is_instance_id_valid(bodies[k]) else null
+	out.disabled = body != null and StoppedShips.cannot_move(body)
+	if body is CapitalShip:
+		Targetable.note_life(out, body)
 	return out
 
 

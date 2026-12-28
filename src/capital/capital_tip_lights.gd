@@ -5,7 +5,7 @@ extends MultiMeshInstance3D
 ## screen and dims with distance instead (`RunningLightDimming`), so it stays steady near and far. Each has a wider, faint one round it, its glow. One draw call a ship, no
 ## light and no work per frame. They go out with a disabled ship's other lights, and with the ship's switch (`set_dark`). A light marked
 ## `drive` is part of the nearest engine's (the Primus's bright hearts): it is drawn at that engine's level (`set_engine_levels`), rests
-## with the drive, and the switch leaves it on.
+## with the drive, and the switch leaves it on. One marked `blink` goes slowly on and off, all in step; the shader does it.
 
 const ROLE: String = "tip"
 const MARKER_SHADER: Shader = preload("res://assets/shaders/station_light_marker.gdshader")
@@ -23,7 +23,7 @@ static var _quad: QuadMesh = null
 
 ## Each point's place, m, in the ship's frame.
 var places: PackedVector3Array = PackedVector3Array()
-## Each point's color as built (linear) and, in the alpha, its radius, m.
+## Each point's color as built (linear) and, in the alpha, its radius, m: negative for one that blinks, as the shader reads it.
 var tints: PackedColorArray = PackedColorArray()
 ## The share of their strength they burn at, 0 to 1.
 var level: float = 1.0
@@ -37,9 +37,12 @@ var rest: float = 1.0
 var _engine_levels := PackedFloat64Array()
 
 
-## The tip lights in `hardpoints` (body frame), or null when it lists none.
-static func make(hardpoints: Dictionary) -> CapitalTipLights:
+## The tip lights in `hardpoints` (body frame), or null when it lists none. With `sections`, only those on `piece` of the ship; `origin` is
+## the place of the node they hang on: a turning piece's pivot, so that its lights turn with it.
+static func make(hardpoints: Dictionary, sections: CapitalSections = null, piece: String = CapitalSections.HULL, origin: Vector3 = Vector3.ZERO) -> CapitalTipLights:
 	var tips: Array[Dictionary] = tips_of(hardpoints)
+	if sections != null:
+		tips = tips.filter(func(tip: Dictionary) -> bool: return sections.piece_of(str(tip.get("section", ""))) == piece)
 	if tips.is_empty():
 		return null
 	var made := CapitalTipLights.new()
@@ -55,11 +58,11 @@ static func make(hardpoints: Dictionary) -> CapitalTipLights:
 	for i: int in tips.size():
 		var at: Array = tips[i]["position"]
 		var c: Array = tips[i]["colour"]
-		made.places.append(Vector3(float(at[0]), float(at[1]), float(at[2])))
+		made.places.append(Vector3(float(at[0]), float(at[1]), float(at[2])) - origin)
 		for k: int in [i, i + tips.size()]:
 			MultiMeshUpload.set_instance_transform(points, k, Transform3D(Basis.IDENTITY, made.places[i]))
-		made.tints.append(Color(float(c[0]), float(c[1]), float(c[2]), float(tips[i]["radius_m"])))
-		made.engines.append(_nearest_engine(hardpoints, made.places[i]) if bool(tips[i].get("drive", false)) else -1)
+		made.tints.append(Color(float(c[0]), float(c[1]), float(c[2]), float(tips[i]["radius_m"]) * (-1.0 if bool(tips[i].get("blink", false)) else 1.0)))
+		made.engines.append(_nearest_engine(hardpoints, made.places[i] + origin) if bool(tips[i].get("drive", false)) else -1)
 	made.multimesh = points
 	made.set_level(1.0)
 	return made
@@ -163,7 +166,7 @@ func _drawn_at(index: int, engine_levels: PackedFloat64Array) -> Color:
 ## How far off point `tint` (its light as drawn, its radius in the alpha) still lights a pixel, m, in a view of no zoom (a projection of 1):
 ## the marker shader's own rule for what it drops, its floor `MIN_RADIUS_PX` on 1 080 lines.
 static func seen_m(tint: Color) -> float:
-	return tint.a * 540.0 / MIN_RADIUS_PX * sqrt(GAIN * maxf(tint.r, maxf(tint.g, tint.b)) / RunningLightDimming.CULL_PEAK)
+	return absf(tint.a) * 540.0 / MIN_RADIUS_PX * sqrt(GAIN * maxf(tint.r, maxf(tint.g, tint.b)) / RunningLightDimming.CULL_PEAK)
 
 
 ## The quad and the material every light point is drawn with.

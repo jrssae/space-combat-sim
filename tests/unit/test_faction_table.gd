@@ -40,7 +40,7 @@ func test_the_shipped_file_validates() -> void:
 	assert_true(result["ok"], result["error"])
 	assert_eq(result["error"], "")
 	var table: FactionTable = result["table"]
-	assert_eq(table.ids().size(), 14, "D12.3's fourteen factions")
+	assert_eq(table.ids().size(), 15, "D12.3's fourteen factions and the exiles")
 	for id: StringName in [EA, RA, NE, &"narn", &"centauri", &"brakiri", &"renegades", &"shadows", &"vorlons", &"drakh"]:
 		assert_true(table.has(id), String(id))
 	assert_eq(table.display_name(EA), "Earth Alliance")
@@ -118,6 +118,26 @@ func test_an_unlisted_pair_is_the_files_default() -> void:
 		assert_eq(int(table.relation(NE, RA)), expected, "neutral vs raiders with default " + default_name)
 		assert_eq(table.relation(EA, RA), Factions.Relation.HOSTILE, "a listed pair beats the default")
 		assert_eq(int(table.default_relation()), expected)
+
+
+func test_a_faction_that_hunts_is_hostile_to_whoever_it_has_no_listed_relation_with() -> void:
+	var doc: Dictionary = _doc()
+	doc["factions"][1]["hunts"] = true
+	doc["factions"].append({"id": "drakh", "name": "Drakh"})
+	doc["relations"].append({"a": "raiders", "b": "drakh", "relation": "friendly"})
+	var table: FactionTable = _table_from(doc)
+	assert_true(table.hunts(RA))
+	assert_false(table.hunts(EA) or table.hunts(NE) or table.hunts(&"pirates"))
+	assert_eq(table.relation(RA, NE), Factions.Relation.HOSTILE)
+	assert_eq(table.relation(NE, RA), Factions.Relation.HOSTILE, "both ways")
+	assert_eq(table.relation(RA, &"drakh"), Factions.Relation.FRIENDLY, "a listed pair comes first")
+	assert_eq(table.relation(RA, RA), Factions.Relation.FRIENDLY)
+	assert_eq(table.relation(RA, &"pirates"), Factions.Relation.NEUTRAL, "an unknown id")
+	assert_eq(table.relation(EA, NE), Factions.Relation.NEUTRAL, "others as before")
+	table.set_relation(NE, RA, Factions.Relation.NEUTRAL)
+	assert_eq(table.relation(RA, NE), Factions.Relation.NEUTRAL, "a mission may say otherwise")
+	doc["factions"][1]["hunts"] = 1
+	_assert_error(doc, "factions[1].hunts must be true or false")
 
 
 func test_an_unknown_id_is_neutral_to_everything_but_itself_whatever_the_default() -> void:

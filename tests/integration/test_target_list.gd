@@ -2,7 +2,8 @@ extends TestSteps
 ## The target menu's "more" list on the real main scene (architecture §18.19, Q176, Q177): a ring never has more than eight
 ## slices; MORE opens the list in the ring's place at the first contact the ring left out; the pad, the keyboard and the mouse
 ## each step, page, jump groups, go back and pick (keyboard parity); rows wrap; the preview follows the list with the hull's
-## state in it, and frames each hull for its own size on the ring and in the list.
+## state in it, and frames each hull for its own size on the ring and in the list. Neutral peoples' ships stand in their own
+## sections, all of which the pad and the keyboard reach, past eight slices through the first ring's MORE.
 
 const DT: float = 1.0 / 60.0
 const OMEGA: StringName = &"ea_omega"
@@ -269,6 +270,83 @@ func test_each_hull_is_framed_for_its_own_size_on_the_ring_and_in_the_list() -> 
 		_framed(wire, "list: %s" % name)
 		await get_tree().process_frame
 		_framed(wire, "list: %s, a frame later" % name)
+
+
+# A ship of `type` from the pool, parked `range_m` ahead and `side_m` aside.
+func _parked(type: StringName, label: String, range_m: float, side_m: float) -> Combatant:
+	main.ships.prepare(type, 1)
+	var at: UniversePos = main.world.to_universe(main.ship.global_position).plus_local(Vector3(side_m, 0.0, -range_m))
+	var out: Combatant = main.ships.acquire(label, at, Basis.IDENTITY, Vector3.ZERO, IdleBrain.new(), type)
+	out.damageable.invulnerable = true
+	return out
+
+
+func _warship(type: StringName, faction: StringName, label: String, range_m: float, side_m: float) -> void:
+	var cap: CapitalShip = CapitalShip.create(type, faction, label, main.world.rest_velocity())
+	assert_not_null(cap, "%s is generated (scripts/gen_assets.sh)" % type)
+	if cap != null:
+		main.world.spawn(cap, main.world.to_universe(main.ship.global_position + Vector3(side_m, 0.0, -range_m)), Basis.IDENTITY)
+
+
+func test_neutral_peoples_sections_are_all_reached_by_the_pad_and_the_keyboard() -> void:
+	_warship(&"narn_gquan", &"narn", "NRN G'TOK", 2500.0, -900.0)
+	_parked(&"narn_frazi", "FRAZI 1", 900.0, 200.0)
+	_parked(&"narn_transport", "NARN HAULER", 1100.0, -200.0)
+	await _ticks(3)
+	await _hold_open()
+	var ring: PackedStringArray = _read("target_menu.entries")
+	assert_eq(ring, PackedStringArray(["enemies", "allies", "civilian", "unknown", "navigation", "objectives",
+			"narn military"]), "one neutral people: its own slice")
+	await _press(InputAdapter.RADIAL_ENTRIES[6], true)
+	assert_eq(_read("target_menu.page"), "narn military", "key 7")
+	var narn: PackedStringArray = _read("target_menu.entries")  # the G'Quan's own wing may be out by now
+	assert_true(narn.has("frazi 1") and narn.has("nrn g'tok"), "its warship and fighter: %s" % [narn])
+	assert_false(narn.has("narn hauler"), "a freighter is a civilian")
+	assert_true(main.target_menu.preview.is_showing())
+	assert_eq(main.target_menu.preview.model.title_color, Factions.MILITARY_COLOR)
+	await _press(InputAdapter.RADIAL_SELECT)
+	assert_eq(main.ship.targeting.selected_name(), "FRAZI 1")
+	# Two more peoples: MORE takes the military slice's place and opens the list at the first of them.
+	_warship(&"centauri_primus", &"centauri", "PRIMUS VALERIUS", 3000.0, 900.0)
+	_warship(&"minbari_sharlin", &"minbari", "SHARLIN ONE", 3500.0, 0.0)
+	await _ticks(3)
+	for from_keyboard: bool in [false, true]:
+		var way: String = "keyboard" if from_keyboard else "pad"
+		await _hold_open()
+		ring = _read("target_menu.entries")
+		assert_eq(ring, PackedStringArray(["enemies", "allies", "civilian", "unknown", "navigation", "objectives", "more"]), way)
+		source.hold(InputAdapter.RADIAL_UP, 1.0, from_keyboard)
+		source.hold(InputAdapter.RADIAL_LEFT, 1.0, from_keyboard)
+		await _ticks(2)
+		assert_eq(_read("target_menu.highlight"), "MORE", way)
+		await _press(InputAdapter.RADIAL_SELECT, from_keyboard)
+		source.release(InputAdapter.RADIAL_UP)
+		source.release(InputAdapter.RADIAL_LEFT)
+		await _ticks(2)
+		assert_eq(_read("target_menu.page"), "list", way)
+		assert_eq(_highlight(), "FRAZI 1", "%s: the first military section" % way)
+		assert_eq(main.target_menu.preview.model.title, "FRAZI 1", "%s: the preview follows the list from the first ring" % way)
+		await _press(InputAdapter.RADIAL_RIGHT, from_keyboard)
+		assert_eq(_highlight(), "PRIMUS VALERIUS", "%s: the next people" % way)
+		await _press(InputAdapter.RADIAL_RIGHT, from_keyboard)
+		assert_eq(_highlight(), "SHARLIN ONE", "%s: and the next" % way)
+		await _press(InputAdapter.RADIAL_LEFT, from_keyboard)
+		await _press(InputAdapter.RADIAL_LEFT, from_keyboard)
+		assert_eq(_highlight(), "FRAZI 1", "%s: and back" % way)
+		await _press(InputAdapter.RADIAL_BACK, from_keyboard)
+		assert_eq(_read("target_menu.page"), "categories", "%s: back to the first ring" % way)
+		assert_false(main.target_menu.preview.is_showing())
+		assert_eq(main.target_menu.view.hint, TargetMenuDirector.HINT_ROOT)
+		# Into the list again, to the last military section, and pick its capital: its subsystem ring, then the ship.
+		await _press(InputAdapter.RADIAL_ENTRIES[6], true) if from_keyboard else await _press(InputAdapter.RADIAL_SELECT)
+		await _press(InputAdapter.RADIAL_RIGHT, from_keyboard)
+		await _press(InputAdapter.RADIAL_RIGHT, from_keyboard)
+		await _press(InputAdapter.RADIAL_SELECT, from_keyboard)
+		assert_eq(_read("target_menu.page"), "subsystems", way)
+		assert_eq(main.target_menu.view.hint, TargetMenuDirector.HINT_SUBSYSTEM, way)
+		await _press(InputAdapter.RADIAL_SELECT, from_keyboard)
+		assert_false(main.target_menu.is_open(), way)
+		assert_eq(main.ship.targeting.selected_name(), "SHARLIN ONE", way)
 
 
 # The wireframe as shown now: the hull's own parts, the camera framed for their size (not the last hull's), turned from the start.

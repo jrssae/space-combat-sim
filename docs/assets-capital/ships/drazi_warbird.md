@@ -29,7 +29,8 @@ stern, so most of its code is shared: `parts/drazi_hawk_{source,hull}.py` serve 
 
 ## Budgets
 
-51 156 triangles (class 60 000) in one 4096 px atlas (0.153 m a texel), 66.7 MB of textures (26.7 MB in the low set), over the class's 56 and 16 MB: the crease band map takes 10.7 MB of either set. The far mesh has 1 800
+51 156 triangles (class 60 000) in one 4096 px atlas (0.153 m a texel), 53.3 MB of textures (14.7 MB in the low set;
+class 56 and 16), its maps sized as the [Sunhawk](drazi_sunhawk.md)'s. The far mesh has 1 800
 triangles and takes over 2.8 km out. 143 collision shapes in 12 sections; they cover 99.0 % of the skin.
 
 ## Paint
@@ -53,18 +54,18 @@ triangles and takes over 2.8 km out. 143 collision shapes in 12 sections; they c
 
 | | Warbird |
 |---|---|
-| Hull points | 4 500 |
+| Hull points | 8 000 |
 | Beam | three barrels, one shot: 64 every 8 s, drawn from each (`more_tips`) |
 | Plasma | four guns locked ahead, 5.2 a second each |
-| Missiles | twelve racks, 5.36 a missile every 12 s, one after the other a second apart, and one a press for a pilot |
-| Handling (`handling.json`) | the Sunhawk's: 1.1 of the raider carrier's turning, 6 m/s2 ahead |
+| Missiles | twelve racks, 5.36 a missile every 12 s, one after the other a second apart, and one a press for a pilot, five rounds a rack |
+| Handling (`handling.json`) | the Sunhawk's: 40 deg/s, a half turn in 6.4 s; 14 m/s2 ahead |
 | Mass | 6.78e7 kg; its inertia is the build's estimate |
 | Drive | gravitic, no plume; six maneuvering jets with plumes |
 | Jump | none of its own; it fits a jumpgate |
 
-- **Damage** is 80 % of the Sunhawk's, gun by gun (Q262); a test holds the two together.
+- **Damage:** its beam takes 1.2 times the Sunhawk's, its plasma cannons slightly more, its missiles 80 %: it scores 65 to the Sunhawk's 40.
 - **`fights_bow_on`** is set: its beam and its plasma guns are locked ahead.
-- **Balance** is M10-T90's. The beam and the missiles have no sounds yet, as the Sunhawk's.
+- The beam and the missiles have no sounds yet, as the Sunhawk's.
 - **Tests:** `tools/procgen/tests/test_drazi_warbird.py`, `tests/integration/test_drazi_warbird.gd`; both share what they ask with the Sunhawk's.
 
 ## Checks

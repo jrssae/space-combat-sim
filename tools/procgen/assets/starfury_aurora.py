@@ -90,7 +90,7 @@ OBJ_NAME = "starfury_aurora.obj"
 MESH_NAME = "starfury_aurora.glb"
 # The textured mesh (M4-T30a): a 2 048 px atlas at about a centimetre a texel (the packer grows the texel until the hull fits).
 ATLAS_PX = 2048
-TEXEL_M = 0.011
+TEXEL_M = 0.01105
 LAYOUTS = layouts.starfury()  # the drawn surface by part (M7-T15)
 DETAIL_LEVELS = {"low": MAJOR}  # the second texture set, major seams only, for `settings.texture_detail`
 PAINTABLE = ("ef_hull", "ef_hull_panel", "ef_canopy_shell")  # what a wing's livery may paint over (M4-T30b)
@@ -280,7 +280,7 @@ def build_parts(
     pod = pod.with_seams(LAYOUTS["pod"]).translated(pod_c).renamed("pod_ur", group="cross")
     strut = fury_strut(spec.strut, style).renamed("strut_ur", group="cross").with_seams(LAYOUTS["strut_ur"])
     lower = fury_strut(spec.lower_strut, style).renamed("strut_lr", group="cross").with_seams(LAYOUTS["strut_lr"])
-    claw = bare_metal(fury_claw(spec.claw, style), style).with_seams(LAYOUTS["claw"]).translated(pod_c).renamed("claw_ur", group="cross")
+    claw = bare_metal(fury_claw(spec.claw, spec.pod, style), style).with_seams(LAYOUTS["claw"]).translated(pod_c).renamed("claw_ur", group="cross")
     s_pod = sample(pod.mesh, "pod")
     # The bells' outer walls and the knuckle cones' bases are inside the shell; the bells' inner
     # walls (facing the axis, near it) are what shows through the exits and stay.
@@ -676,6 +676,7 @@ def build(ctx: BuildContext) -> AssetOutputs:
         grid=False,
         detail_levels=DETAIL_LEVELS,
         backs=True,
+        fill_rows=True,
     )
     if render_triangles > 0:
         mesh_entry["render_triangles"] = render_triangles

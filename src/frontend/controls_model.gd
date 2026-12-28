@@ -10,6 +10,9 @@ const SUGGESTED_NAME: String = "my_controls"
 ## The actions the mouse's movement does by itself, with nothing to bind (the right stick's side of `InputAdapter.sample`).
 const MOUSE_MOTION: Array[StringName] = [InputAdapter.PITCH_DOWN, InputAdapter.PITCH_UP, InputAdapter.YAW_LEFT, InputAdapter.YAW_RIGHT]
 const MOUSE_MOTION_TEXT: String = "Mouse movement"
+## The camera's row names the wheel too, which needs no binding: it moves the camera a place per notch.
+const MOUSE_WHEEL_TEXT: String = "Mouse wheel"
+const WHEEL_HELP: String = "Mouse wheel: up moves the camera a place in, down a place out (cockpit, chase nearer, normal, farther)."
 const _STICK_SIDES: Dictionary = {"0-": "left", "0+": "right", "1-": "up", "1+": "down",
 		"2-": "left", "2+": "right", "3-": "up", "3+": "down"}
 const _MOUSE_NAMES: Dictionary = {1: "left", 2: "right", 3: "middle", 8: "side 1", 9: "side 2"}
@@ -64,6 +67,8 @@ static func row_text(profile: ControlProfile, action: StringName, device: String
 	var names := PackedStringArray()
 	if device == KEYS and MOUSE_MOTION.has(action):
 		names.append(MOUSE_MOTION_TEXT)
+	if device == KEYS and action == InputAdapter.TOGGLE_CAMERA:
+		names.append(MOUSE_WHEEL_TEXT)
 	for descriptor: String in descriptors_on(profile, action, device):
 		names.append(binding_text(descriptor))
 	return "%s: %s" % [action_title(action), ", ".join(names) if not names.is_empty() else "(unbound)"]
@@ -121,4 +126,6 @@ static func action_panel(profile: ControlProfile, action: StringName) -> Diction
 	var lines: Array[String] = [profile.describe_action(action)]
 	for descriptor: String in profile.descriptors_for(action):
 		lines.append("%s  (%s)" % [binding_text(descriptor), descriptor])
+	if action == InputAdapter.TOGGLE_CAMERA:
+		lines.append(WHEEL_HELP)
 	return panel(action_title(action).to_upper(), lines)

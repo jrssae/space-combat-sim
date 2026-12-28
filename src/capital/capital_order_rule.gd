@@ -6,10 +6,10 @@ extends RefCounted
 ## 1. Renegades never take orders from the player: a faction that broadcasts another's transponder (`FactionTable.transponder`,
 ##    the Earthforce renegades). Asked of the faction the player sees, a disguised renegade passes for its disguise and shows its
 ##    orders; asked of its true faction, it does not carry them out (Q101, `CapitalOrders.complies`).
-## 2. Earth Alliance capitals always comply.
+## 2. Nobody who has turned on the player himself does (`PlayerStanding`); otherwise Earth Alliance capitals always comply.
 ## 3. Any other faction by the mission's word when it gave one (`MissionApi.set_capital_orders`), else the scenario's
-##    (`per_faction`, its `capital_orders`), else by its relation to the player: an ally takes orders, a neutral or hostile one
-##    does not.
+##    (`per_faction`, its `capital_orders`), else by its relation to the player's people: an ally takes orders, a neutral or hostile one
+##    does not, nor one he only fights beside (`PlayerStanding.ally`).
 
 ## The scenario's word per faction: faction id -> whether its capitals take the player's orders.
 var per_faction: Dictionary[StringName, bool] = {}
@@ -20,13 +20,15 @@ var per_faction: Dictionary[StringName, bool] = {}
 func takes_orders(player: StringName, capital: StringName, mission: Dictionary = {}) -> bool:
 	if is_renegade(capital):
 		return false
+	if player == Factions.table().side_apart() and Factions.is_hostile(player, capital):
+		return false
 	if capital == Factions.EARTH_ALLIANCE:
 		return true
 	if mission.has(capital):
 		return bool(mission[capital])
 	if per_faction.has(capital):
 		return per_faction[capital]
-	return Factions.relation(player, capital) == Factions.Relation.FRIENDLY
+	return Factions.relation(Factions.people(player), capital) == Factions.Relation.FRIENDLY
 
 
 ## Sets whether `faction`'s capitals take the player's orders, over its relation; renegades and the Earth Alliance keep their

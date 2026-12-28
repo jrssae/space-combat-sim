@@ -86,12 +86,10 @@ func test_a_gravitic_hull_pushes_a_fraction_of_its_forward_thrust_along_every_ot
 	assert_true(CapitalPropulsion.has_retros(spec), "it never needs to flip")
 
 
-func test_broadcast_range_by_class_from_the_data() -> void:
+func test_broadcast_range_of_warships_and_civilian_hulls_from_the_data() -> void:
 	CapitalData.reload()
-	assert_almost_eq(CapitalData.broadcast_range_m(&"cruiser"), 2.0e5, 1e-3, "cruisers 200 km (Q51)")
-	assert_almost_eq(CapitalData.broadcast_range_m(&"capital"), 5.0e5, 1e-3, "capitals 500 km")
-	assert_almost_eq(CapitalData.broadcast_range_m(&"dreadnought"), 1.0e6, 1e-3, "dreadnoughts 1 000 km")
-	assert_almost_eq(CapitalData.broadcast_range_m(&"destroyer"), 5.0e5, 1e-3, "a class the file does not name is a capital")
+	assert_almost_eq(CapitalData.broadcast_range_m(false), 1.0e5, 1e-3, "warships 100 km, as an allied fighter")
+	assert_almost_eq(CapitalData.broadcast_range_m(true), 25000.0, 1e-3, "civilian hulls as far as the sensors see")
 
 
 func test_a_refit_keeps_the_power_it_was_made_with() -> void:

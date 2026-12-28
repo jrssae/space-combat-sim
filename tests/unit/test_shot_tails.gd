@@ -50,3 +50,14 @@ func test_rapid_fire_holds_at_most_two_voices_per_ship() -> void:
 		tails.step(0.125)
 		voice = (voice + 1) % 16
 		assert_lte(tails.fading_count(), 1, "shot %d" % shot)
+
+
+func test_a_sound_can_be_let_go_over_its_own_time() -> void:
+	var tails := ShotTails.new(2)
+	tails.claim(0, 7)
+	assert_eq(tails.release(8, 0.2), -1, "nothing of that owner plays")
+	assert_eq(tails.release(7, 0.2), 0)
+	assert_eq(tails.step(0.1).size(), 0)
+	assert_almost_eq(tails.gain_db(0), linear_to_db(0.5), 0.01, "halfway: half the amplitude")
+	assert_eq(tails.step(0.11), PackedInt32Array([0]))
+	assert_eq(tails.release(7, 0.2), -1, "once only")

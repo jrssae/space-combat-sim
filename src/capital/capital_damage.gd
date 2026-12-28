@@ -2,7 +2,7 @@ class_name CapitalDamage
 extends RefCounted
 ## A capital ship's damage by what a shot hits (M10-T08, D12.5, Q53; M10-T65, Q72). Pure: the manifest's sections and the
 ## hardpoints in, states and what still works out. No armour: each section holds its share of the hull's points, a
-## bridge and a fuel section several times that (`section_toughness`): shares and points left are each section's own.
+## bridge, a fuel section and the one with the main guns (`GunSection`) several times that: shares and points left are each section's own.
 ##
 ## - Only the part a shot hits takes its damage. A subsystem (a weapon mount, an engine, a bay within reach of the hit, or the
 ##   bridge or reactor section itself) takes the full damage and the ship's total `subsystem_hull_share` of it (no section
@@ -42,7 +42,10 @@ var own_drive: bool = false
 var engine_sections: Dictionary[String, String] = {}
 var bay_sections: Dictionary[String, String] = {}
 ## The ship's total hull points, which every hit lowers by its hull share (the `HullHealth` takes the same).
-var hull_max: float = 1.0
+var hull_max: float = 1.0:
+	set(value):
+		hull_max = value
+		_push(DamageStore.HULL_MAX, value)
 var hull_hp: float = 1.0:
 	set(value):
 		hull_hp = value
@@ -72,16 +75,19 @@ var _section_list: Array[CapitalSection] = []
 var _mount_list: Array[CapitalMount] = []
 var _engine_list: Array[CapitalPart] = []
 var _bay_list: Array[CapitalPart] = []
+var _skin_exits: Dictionary[String, String] = {}  # the ways out through the skin (`SkinBays`) and the rings of racks (`BayBerths`) -> their sections
 var _slots: Dictionary = {}  # "mount:<name>", "engine:<name>", "bay:<name>" or a section's name -> [list, slot]
 
 
 ## The damage model of a hull of `p_hull_max` points from its `sections` (`CapitalSections`) and `hardpoints`.
 static func build(p_sections: CapitalSections, hardpoints: Dictionary, p_hull_max: float) -> CapitalDamage:
-	return from_entries(p_sections.by_name, hardpoints, p_hull_max, CapitalData.section_toughness())
+	return from_entries(p_sections.by_name, hardpoints, p_hull_max, CapitalData.section_toughness(), GunSection.of(hardpoints))
 
 
-## The same from section entries by name (`kind`, `piece`, `hull_share`, `aabb_min`, `aabb_max`): a station's too.
-static func from_entries(entries: Dictionary, hardpoints: Dictionary, p_hull_max: float, toughness: Dictionary = {}) -> CapitalDamage:
+## The same from section entries by name (`kind`, `piece`, `hull_share`, `aabb_min`, `aabb_max`): a station's too. A kind in
+## `toughness` holds that many times its share, section `guns_in` at least `GunSection.toughness()` times.
+static func from_entries(entries: Dictionary, hardpoints: Dictionary, p_hull_max: float, toughness: Dictionary = {},
+		guns_in: String = "") -> CapitalDamage:
 	var out := CapitalDamage.new()
 	for key: String in CapitalData.SECTION_DEFAULTS:
 		out._rules[key] = CapitalData.section_rule(key)
@@ -93,10 +99,13 @@ static func from_entries(entries: Dictionary, hardpoints: Dictionary, p_hull_max
 		s.name = name
 		s.kind = str(raw.get("kind", "structure"))
 		s.piece = str(raw.get("piece", CapitalSections.HULL))
-		s.max_hp = maxf(out.hull_max * float(raw.get("hull_share", 0.0)) * float(toughness.get(s.kind, 1.0)), HullHealth.MIN_MAX_HP)
+		var times: float = float(toughness.get(s.kind, 1.0))
+		if name == guns_in:
+			times = maxf(times, GunSection.toughness())
+		s.max_hp = maxf(out.hull_max * float(raw.get("hull_share", 0.0)) * times, HullHealth.MIN_MAX_HP)
 		s.hp = s.max_hp
-		var lo: Vector3 = _vec3(raw.get("aabb_min"))
-		s.box = AABB(lo, _vec3(raw.get("aabb_max")) - lo).abs()
+		var lo: Vector3 = JsonFile.vec3(raw.get("aabb_min"))
+		s.box = AABB(lo, JsonFile.vec3(raw.get("aabb_max")) - lo).abs()
 		out.sections[name] = s
 		out._order.append(name)
 	var reach: float = out._rules["mount_reach_m"]
@@ -113,6 +122,8 @@ static func from_entries(entries: Dictionary, hardpoints: Dictionary, p_hull_max
 			out.bay_sections[bay.name] = bay.section
 			if out.sections.has(bay.section):
 				out.sections[bay.section].bays.append(bay.name)
+	out._skin_exits = SkinBays.sections_of(hardpoints)
+	out._skin_exits.merge(BayBerths.rack_sections(hardpoints))
 	for raw: Variant in hardpoints.get("engines", []):
 		if raw is Dictionary:
 			var engine: CapitalPart = CapitalPart.engine(raw, out._rules["engine_hit_points"], reach)
@@ -162,6 +173,20 @@ func hit_mount(mount_name: String, damage: float) -> float:
 	return hit_part("mount:" + mount_name, damage)
 
 
+## Puts `share` of section `section`'s points back from outside, with the parts alive in it and the hull `hull` (the ship's own copy of
+## its total); what is lost stays lost (`damage_store/mending.rs`). The hull points regained.
+func mend(section: String, share: float, hull: HullHealth) -> float:
+	var gained: float = replay(DamageStore.store.capital_mend(ledger, hull.id, section_slot(section), share))
+	if gained > 0.0:
+		hull.take(hull_hp, hull.destroyed, false)
+	return gained
+
+
+## Whether `mend` on section `section` still gets anything back.
+func mendable(section: String) -> bool:
+	return bool(DamageStore.store.capital_mendable(ledger, section_slot(section)))
+
+
 ## The mount, engine or bay a key names (`mount:<name>`, `engine:<name>`, `bay:<name>`), or null.
 func part_of(key: String) -> Object:
 	var at: int = key.find(":")
@@ -184,21 +209,6 @@ func nearest(point: Vector3) -> CapitalSection:
 	var best_d: float = INF
 	for name: String in _order:
 		var s: CapitalSection = sections[name]
-		var d: float = s.distance_to(point)
-		if d < best_d:
-			best_d = d
-			best = s
-	return best
-
-
-## The live section nearest `point` (body frame at rest), not `except`; null when every section is lost.
-func nearest_live(point: Vector3, except: CapitalSection) -> CapitalSection:
-	var best: CapitalSection = null
-	var best_d: float = INF
-	for name: String in _order:
-		var s: CapitalSection = sections[name]
-		if s == except or s.lost():
-			continue
 		var d: float = s.distance_to(point)
 		if d < best_d:
 			best_d = d
@@ -234,6 +244,11 @@ func reactor_shut_down() -> bool:
 	return false
 
 
+## The share of its points at which a section of this kind, or the hull (""), ends the ship.
+func lost_at(kind: String) -> float:
+	return float(_rules["hulk_below"]) if kind.is_empty() else float(_rules["reactor_shutdown_at"]) if kind == CapitalSection.REACTOR else 0.0
+
+
 ## Whether it has power at all: neither a hulk nor destroyed.
 func has_power() -> bool:
 	return not is_disabled and not is_destroyed
@@ -259,6 +274,16 @@ func engine_share() -> float:
 		if engine_works(engine):
 			live += engine_shares[engine]
 	return live / total if total > 0.0 else (1.0 if own_drive else 0.0)
+
+
+## The crew gets the lost engines that still hang on the hull going again, at `share` of their points.
+func mend_engines(share: float) -> void:
+	for engine: String in engines:
+		var part: CapitalPart = engines[engine]
+		if not part.alive and not _section_lost(part.section):
+			part.hp = share * part.max_hp
+			part.alive = true
+	drive_changed.emit()
 
 
 ## The share of full thrust it can give now: the live engines' share at the power it has; 0 disabled or destroyed.
@@ -302,8 +327,16 @@ func section_stands(section: String) -> bool:
 
 ## Whether bay `bay` can launch or take a ship in: alive, its section standing, the ship powered.
 func bay_works(bay: String) -> bool:
+	if _skin_exits.has(bay):
+		return section_stands(_skin_exits[bay])
 	var p: CapitalPart = bays.get(bay)
 	return p != null and p.alive and has_power() and not _section_lost(p.section)
+
+
+## Whether bay `bay` is gone, shot off or with its section, whatever power the ship has.
+func bay_lost(bay: String) -> bool:
+	var p: CapitalPart = bays.get(bay)
+	return p != null and (not p.alive or _section_lost(p.section))
 
 
 ## The mounts, engines and bays that work now, in hardpoint order.
@@ -531,7 +564,3 @@ func _push(code: int, value: float) -> void:
 func _section_lost(name: String) -> bool:
 	var s: CapitalSection = sections.get(name)
 	return s != null and s.lost()
-
-
-static func _vec3(raw: Variant) -> Vector3:
-	return Vector3(float(raw[0]), float(raw[1]), float(raw[2])) if raw is Array and (raw as Array).size() == 3 else Vector3.ZERO

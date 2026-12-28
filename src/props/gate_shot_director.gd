@@ -10,17 +10,16 @@ extends RefCounted
 ## twice in a row, the run-in opening on each legal opener in turn and never on one of the last two jumps' (Q137), and only takes whose camera stays clear of the gate, the station and the
 ## planets and can see the ship, and never on nearly the angle on screen (`CutAngle`, maintainer 2026-12-03: that rule gives
 ## way only when no take of the slice keeps it; the arrival side's first take is a new place and exempt). `stop` ends
-## everything in one call (a skip or an abort). Scene glue for `JumpgateHost`: the physics queries run on the main thread, a
-## few hundred per stage.
+## everything in one call (a skip or an abort). Scene glue for `JumpgateHost`: some hundred physics queries a stage, main thread.
 
 ## From the mouth to the ring (the jump's swallow, `GateJump.SWALLOW_S`).
 static var FUNNEL_S: float = GateJump.SWALLOW_S
 ## The ship bursts out about this long after the arrival is asked for: the arms' lead-in (the pylons' glow, from the cut), the
 ## blue flash and the start of the unfolding (measured at the gate: the way-out takes may start about 4.5 s after the cut).
 const OPEN_S: float = 4.5
-## The way out until control returns: a second through the funnel, then 500 m on at 200 m/s (or 3 s). The host gives the real
-## one (`on_placed`); this is for a caller that does not.
-const OUT_S: float = 3.5
+## The way out until control returns, for a caller that does not give the real one (`on_placed`), as the host does: a gate's funnel, then
+## the slowing down.
+static var OUT_S: float = 4.0 + JumpPassageRules.SLOW_S
 ## A take before the entry gives way this long before it; a cut this soon after it still counts as the entry's.
 const ENTRY_LEAD_S: float = 0.2
 const ENTRY_LATE_S: float = 0.5
@@ -125,8 +124,9 @@ func begin(ctx: Dictionary, play: Callable) -> String:
 
 
 ## Starts the way back out's takes while the blue vortex opens. `ctx`: `gate`, `ship`, `gate_actor`, `space`, `planet`,
-## `seed_extra` as in `begin`, and `arrival_pose` (Transform3D, where the gate places the ship) and `arrival_velocity` (World, the
-## speed it comes out at). Returns the opening take's id.
+## `seed_extra` as in `begin`, and `arrival_pose` (Transform3D, where the gate places the ship), `clear_m` (from there until its stern is out
+## of the mouth), `slowed_pose` (Transform3D, where it has slowed down), `half_m` (its hull's half extents) and `to_sun` (World). Returns
+## the opening take's id.
 func begin_arrival(ctx: Dictionary, play: Callable) -> String:
 	_ctx = ctx
 	_clear.clear()
@@ -298,7 +298,7 @@ func _cut(play: Callable) -> void:
 	elif slot == GateShotPool.ARRIVAL_OPEN:
 		kind = GateShotPool.AFTER if clock_s >= OPEN_LATE_S else GateShotPool.BEFORE  # a take tagged `after` waits for the blue
 	elif slot == GateShotPool.ARRIVAL_OUT:
-		kind = GateShotPool.BEFORE if clock_s < 0.5 else GateShotPool.AFTER  # a take tagged `before` opens the burst, its core white
+		kind = GateShotPool.way_out_slice(clock_s, stage_end - clock_s)
 	var used := PackedStringArray()
 	var previous: String = ""
 	for take: Dictionary in played:
@@ -331,6 +331,8 @@ func _cut(play: Callable) -> void:
 	if forming:
 		_forming_due = false
 		id = _forming_take
+	if id.is_empty() and kind == GateShotPool.SLOWS:  # the last of the speed goes, seen on the ship's sunlit side
+		id = GateShotSun.pick(_rng, pool, _ctx, stage_end - clock_s, previous, _fresh_angle_test(), _usable)
 	if id.is_empty():
 		id = pool.next(_rng, slot, used, previous, avoid, _pick_test(slot, kind), kind)
 	if id.is_empty():

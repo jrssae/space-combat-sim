@@ -3,6 +3,7 @@
 // pass instead of a GDScript loop. Engine-free: plain columns in, plain columns out; `radar_plot.rs` is its shell.
 use godot::builtin::{Basis, Color, Vector2, Vector3};
 
+use crate::relations::{FRIENDLY, HOSTILE};
 use crate::v3::{length_squared, xform_inv};
 
 /// `RadarModel`'s constants.
@@ -22,17 +23,15 @@ pub const CATEGORY_ALLY: u8 = 1;
 pub const CATEGORY_CIVILIAN: u8 = 2;
 pub const CATEGORY_UNKNOWN: u8 = 3;
 pub const CATEGORY_NAVIGATION: u8 = 4;
+pub const CATEGORY_MILITARY: u8 = 5;
 /// Entries a palette needs: one colour per category above.
-pub const CATEGORIES: usize = 5;
+pub const CATEGORIES: usize = 6;
 
 /// What a contact is beside its faction (`Targetable.RadarMark`): a ship (0), a civilian hull, a navigation target or a station.
+pub const MARK_SHIP: u8 = 0;
 pub const MARK_CIVILIAN: u8 = 1;
 pub const MARK_NAVIGATION: u8 = 2;
 pub const MARK_STATION: u8 = 3;
-
-/// `Factions.Relation` as the plot reads it.
-pub const RELATION_FRIENDLY: u8 = 0;
-pub const RELATION_HOSTILE: u8 = 2;
 
 /// A mark's shape (`RadarMarks`), in the order the painter draws them, so a station's rectangle lies under the ships and an
 /// enemy's diamond on top.
@@ -48,16 +47,26 @@ pub const SHAPES: usize = 6;
 /// rectangle spans half the display's width at most, so the ships around it still read.
 pub const STATION_CAP: f32 = 0.25;
 
+/// Beside `crate::relations`' three: a neutral that is one of the peoples (`TargetCategories.RADAR_NEUTRAL_PEOPLE`), whose ships
+/// that are no civilians are its military.
+pub const RELATION_PEOPLE: u8 = 3;
+
+/// The extent of a station whose hull is drawn by itself (`radar_outline`).
+pub const BY_HULL: f64 = -1.0;
+
 /// A contact's category, in the target menu's order of tests (`TargetCategories._category_for`): too far to identify is
-/// unknown, then a navigation target, a hostile, a civilian hull or another people's ship, and a friend.
+/// unknown, then a navigation target, a hostile, a neutral people's military ship, a civilian hull or another neutral, and a
+/// friend.
 pub fn category(unknown: bool, mark: u8, relation: u8) -> u8 {
     if unknown {
         CATEGORY_UNKNOWN
     } else if mark == MARK_NAVIGATION {
         CATEGORY_NAVIGATION
-    } else if relation == RELATION_HOSTILE {
+    } else if relation == HOSTILE {
         CATEGORY_ENEMY
-    } else if mark == MARK_CIVILIAN || relation != RELATION_FRIENDLY {
+    } else if mark == MARK_SHIP && relation == RELATION_PEOPLE {
+        CATEGORY_MILITARY
+    } else if mark == MARK_CIVILIAN || relation != FRIENDLY {
         CATEGORY_CIVILIAN
     } else {
         CATEGORY_ALLY
@@ -71,7 +80,7 @@ pub fn shape(category: u8, mark: u8) -> u8 {
         CATEGORY_NAVIGATION => SHAPE_PLUS,
         _ if mark == MARK_STATION => SHAPE_STATION,
         CATEGORY_ENEMY => SHAPE_DIAMOND,
-        CATEGORY_CIVILIAN => SHAPE_TRIANGLE,
+        CATEGORY_CIVILIAN | CATEGORY_MILITARY => SHAPE_TRIANGLE,
         _ => SHAPE_CIRCLE,
     }
 }
@@ -150,8 +159,11 @@ pub fn extent_on_radar(range_m: f64, extent_m: f64) -> f64 {
 
 /// The scale of a mark whose body spans `extent_unit` of a unit radar (`extent_on_radar`), on a radar of `radius_px`, for a
 /// mark mesh `half_width` wide at scale 1: the body's real size on the display, never below `dot_radius` (every mark's size)
-/// nor past `STATION_CAP` of the radius.
+/// nor past `STATION_CAP` of the radius. One whose hull is drawn (`BY_HULL`) marks only the nearest point: no wider than a ship's.
 pub fn mark_scale(extent_unit: f32, radius_px: f32, dot_radius: f32, half_width: f32) -> f32 {
+    if extent_unit < 0.0 && half_width > 0.0 {
+        return dot_radius / half_width;
+    }
     if extent_unit <= 0.0 || half_width <= 0.0 {
         return dot_radius;
     }
@@ -287,7 +299,7 @@ pub fn plot(
         out.shapes.push(shape);
         // A station's rectangle grows with its real size on the display; on the rim it stays a mark.
         let extent = if shape == SHAPE_STATION && ranges[i] <= MAX_RANGE_M {
-            extent_on_radar(ranges[i], contacts.extents[i]) as f32
+            if contacts.extents[i] < 0.0 { BY_HULL as f32 } else { extent_on_radar(ranges[i], contacts.extents[i]) as f32 }
         } else {
             0.0
         };

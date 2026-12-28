@@ -349,7 +349,7 @@ func test_the_console_lists_mounts_holds_and_fires_a_test_shot() -> void:
 	assert_true(_run("capital focus %s" % String(omega.name)).ok)
 	var info: ConsoleResult = _run("gun")
 	assert_true(info.ok, info.error)
-	assert_eq(info.lines.size(), 20, "one line a mount")
+	assert_eq(info.lines.size(), 21, "one line a mount and one for the launch tubes")
 	assert_true(_run("gun hold").ok)
 	var before: Dictionary = _shots(omega)
 	await _fly(4.0)

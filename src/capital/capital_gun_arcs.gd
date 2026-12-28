@@ -5,7 +5,8 @@ extends RefCounted
 ## the model that moves, `rig_up` its turning axis, `arc`). This reads the arc into the frame the native rows aim it in
 ## (`capital_gun_arcs.rs`): the axis up, azimuth 0 the arc's middle. Pure but for `join`.
 ##
-## `arc`: `from_deg` to `to_deg` round the axis, measured from dead ahead toward the side away from the ship; `rest_deg` where it
+## `arc`: `from_deg` to `to_deg` round the axis, measured from dead ahead (from `forward` for a gun on a face that looks dead ahead
+## or astern) toward the side away from the ship; `rest_deg` where it
 ## rests; `tilt_deg` the least and most it lifts from the plane it turns in; `floor_deg`, for a gun its own hull lets dip less at some
 ## bearings, `[bearing, lowest tilt]` points with straight lines between them; and `neighbor`, the pair beside it (`name`): of the two
 ## only one at a time turns past abeam toward the other, which keeps `keep_off_deg` off its own way back, and within `near_deg` of
@@ -13,6 +14,12 @@ extends RefCounted
 ##
 ## An arc with no width (`from_deg` = `to_deg` = 0) is a **hinge**: the gun only tilts, and its ship's helm turns it onto a target. It
 ## counts as a fixed gun (`on_axis`), locked ahead for the brain and the pilot, and fires once its barrels' line meets the target.
+##
+## A mount whose barrels stand far apart round the hull itself (a ring of guns) says `meet_m`: its bolts meet at the target, no nearer
+## than that, and nothing of its own ship is in their way.
+##
+## A launcher that turns (a pod of tubes) says `launch_deg`: how far off its tubes a target may lie for a round to leave. It turns first, as
+## near as it can, at the arc's `turn_deg_s`, and each round starts at the mouth of the tube whose turn it is (`pitch_muzzles`).
 ##
 ## A model whose barrels are of two kinds says which are whose: `interceptor_barrels`, and `beam_barrels` for a beam of its own
 ## (`BeamMounts`, `turret`). A turret that folds away (`folds`) rises in its model's `deploy_s`.
@@ -35,9 +42,13 @@ static func of_entry(entry: Dictionary) -> Dictionary:
 	if not has_arc(entry):
 		return {}
 	var arc: Dictionary = entry["arc"]
-	var up: Vector3 = vec3(entry["rig_up"], Vector3.UP).normalized()
-	var ahead: Vector3 = Vector3.FORWARD.slide(up).normalized()
-	var at: Vector3 = vec3(entry.get("position"), Vector3.ZERO).slide(up).slide(ahead)
+	var up: Vector3 = JsonFile.vec3(entry["rig_up"], Vector3.UP).normalized()
+	var ahead: Vector3 = Vector3.FORWARD.slide(up)
+	if ahead.length() < 1e-3:  # it stands on a face that looks dead ahead or astern: its bearings count from where its barrels rest
+		ahead = JsonFile.vec3(entry.get("forward"), Vector3.UP).slide(up)
+	ahead = ahead.normalized()
+	var launch: float = float(arc.get("launch_deg", 0.0))
+	var at: Vector3 = JsonFile.vec3(entry.get("position"), Vector3.ZERO).slide(up).slide(ahead)
 	var out: Vector3 = at.normalized() if at.length() > 1e-3 else ahead.cross(up)
 	var from: float = deg_to_rad(float(arc.get("from_deg", 0.0)))
 	var to: float = deg_to_rad(float(arc.get("to_deg", 180.0)))
@@ -56,8 +67,8 @@ static func of_entry(entry: Dictionary) -> Dictionary:
 		"half_deg": 90.0 - float(tilt[0]),
 		"pick_half_deg": 90.0 - float(tilt[0]),
 		"on_axis": hinge,
-		"cone_axis": middle if hinge else up if full else (middle * cos(mid_tilt) + up * sin(mid_tilt)).normalized(),
-		"cone_half_deg": 0.0 if hinge else 90.0 - float(tilt[0]) if full \
+		"cone_axis": middle if hinge or launch > 0.0 else up if full else (middle * cos(mid_tilt) + up * sin(mid_tilt)).normalized(),
+		"cone_half_deg": 0.0 if hinge else launch if launch > 0.0 else 90.0 - float(tilt[0]) if full \
 				else minf(CONE_HALF_LEVEL_DEG + float(tilt[1]) - float(tilt[0]), CONE_HALF_MAX_DEG),
 		"arc": {
 			"half_deg": rad_to_deg(0.5 * absf(to - from)),
@@ -67,6 +78,8 @@ static func of_entry(entry: Dictionary) -> Dictionary:
 			"rest_tilt_deg": float(arc.get("rest_tilt_deg", 0.0)),
 			"floor_deg": low,
 			"neighbor": arc.get("neighbor", {}),
+			"meet_m": float(entry.get("meet_m", 0.0)),
+			"launch_deg": launch,
 		},
 	}
 
@@ -92,21 +105,33 @@ static func join(rows: Object, mounts: Array[Dictionary], indices: Dictionary[St
 				float(beside.get("keep_off_deg", 0.0)), float(beside.get("near_deg", 0.0)), float(beside.get("near_tilt_deg", 0.0)))
 		if float(arc["rest_tilt_deg"]) != 0.0:
 			rows.set_mount_rest_tilt(index, arc["rest_tilt_deg"])
+		if float(arc["launch_deg"]) > 0.0:
+			rows.set_mount_launch(index, arc["launch_deg"])
 		if not (arc["floor_deg"] as PackedFloat64Array).is_empty():
 			rows.set_mount_floor(index, arc["floor_deg"])
 		var rig: Dictionary = TurretRig.entry_of(str(m.get("rig", "")))
 		if not rig.is_empty():
 			var muzzles := PackedVector3Array()
 			for raw: Variant in rig.get("pitch_muzzles", []):
-				muzzles.append(vec3(raw, Vector3.ZERO))
-			rows.set_mount_barrels(index, vec3(rig.get("trunnion"), Vector3.ZERO), _barrels(rig, "%s_barrels" % m["kind"], muzzles))
+				muzzles.append(JsonFile.vec3(raw, Vector3.ZERO))
+			rows.set_mount_barrels(index, JsonFile.vec3(rig.get("trunnion"), Vector3.ZERO), _barrels(rig, "%s_barrels" % m["kind"], muzzles))
 			if bool(m.get("folds", false)):
 				rows.set_mount_fold(index, float(rig.get("deploy_s", 1.0)), _barrels(rig, "beam_barrels", muzzles)[0])
 		for pair: CapitalGunPair in pairs:
-			if pair.mount == str(m["name"]) and not pair.turns_only:
+			if pair.mount == str(m["name"]) and not pair.turns_only and not pair is CapitalGunCrest:
 				rows.set_mount_body(index, pair.get_instance_id(), pair.housing.get_instance_id() if pair.housing != null else 0)
+		if m["arc"]["meet_m"] > 0.0:
+			rows.set_mount_meeting(index, m["arc"]["meet_m"])
 		turning.append(str(m["name"]))
 	return turning
+
+
+## The line through a ship (its own frame) that its launchers turn about, from its `mounts`; zero without one.
+static func launchers_turn_about(mounts: Array[Dictionary]) -> Vector3:
+	for m: Dictionary in mounts:
+		if m.has("arc") and str(m["kind"]) == "missile":
+			return m["axis"]
+	return Vector3.ZERO
 
 
 # The muzzles of `rig` its list `whose` names; all of them when it has no such list.
@@ -125,10 +150,6 @@ static func azimuth(up: Vector3, zero: Vector3, toward: Vector3) -> float:
 ## The pose of a mount turned to `p_azimuth` round `up` from `zero`, in the ship's frame: -z along the barrels laid level.
 static func turned(up: Vector3, zero: Vector3, p_azimuth: float) -> Basis:
 	return Basis.looking_at(zero * cos(p_azimuth) + up.cross(zero) * sin(p_azimuth), up)
-
-
-static func vec3(raw: Variant, fallback: Vector3) -> Vector3:
-	return Vector3(float(raw[0]), float(raw[1]), float(raw[2])) if raw is Array and (raw as Array).size() == 3 else fallback
 
 
 static func _round(ahead: Vector3, out: Vector3, angle: float) -> Vector3:

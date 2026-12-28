@@ -24,10 +24,12 @@
 // A bay's lane may bend once (`lane.rs`, `Row::bend`: the Victory's, which dips over its chin and under its bow): a launch and a
 // capture follow it, turning with it, and everything out past the approach point goes by the way it has there. A fighter may also stand
 // beside its lane (`Row::stand`): LIFT then brings it over into the lane before its launch, and LOWER back once it is drawn in.
+// What lies across a lane is looked for in `ahead.rs`.
 use godot::builtin::{Basis, Vector3};
 
 use crate::v3::{add, col_b, col_c, cross, dot, length, neg, normalized, scale, sub, xform, xform_inv};
 
+pub mod ahead;
 pub mod lane;
 use lane::Bend;
 
@@ -118,6 +120,15 @@ pub const PAD_LANE_ROOM_M: f32 = 22.0;
 pub const PAD_LANE_M: f32 = 12.0;
 pub const LANE_AHEAD_S: f32 = 3.0;
 pub const SIDESTEP_MPS: f32 = 40.0;
+/// A fighter flying home keeps its place behind another that flies the same way within this of its own way, m, at least this fast, m/s: it
+/// closes on the place this far behind it, m, no faster than this share of its side thrust can shed (its nose is seldom on its way).
+pub const IN_LINE_M: f32 = 25.0;
+pub const IN_LINE_MPS: f32 = 10.0;
+pub const LINE_GAP_M: f32 = 60.0;
+pub const LINE_SHARE: f32 = 0.8;
+/// Out of the lanes it closes on no other craft within this, m, faster than it can shed before the two are this far apart, m.
+pub const APART_SIGHT_M: f32 = 120.0;
+pub const APART_M: f32 = 20.0;
 
 /// The carrier this tick, World frame: its origin, axes, velocity and spin.
 #[derive(Clone, Copy)]
@@ -169,6 +180,8 @@ pub struct Row {
     pub bend: Option<Bend>,
     /// Where the fighter stands while it is not flying, from its place in the lane, the carrier's frame, m (zero: in the lane).
     pub stand: Vector3,
+    /// Something big lies across its way out: a launch not yet in its lane's hall waits there, one past the mouth is let go.
+    pub barred: bool,
 }
 
 /// What the row asks for this tick. LAUNCH and CAPTURE: the fighter's pose and velocity (World). RETURN: the velocity to
@@ -206,6 +219,7 @@ impl Row {
             prow_m: 0.0,
             bend: None,
             stand: Vector3::ZERO,
+            barred: false,
         }
     }
 
@@ -456,6 +470,37 @@ pub fn sidestep(p: Vector3, v: Vector3, others: &[(Vector3, Vector3)], room_m: f
     if most > SIDESTEP_MPS { scale(out, SIDESTEP_MPS / most) } else { out }
 }
 
+/// `wanted`, the velocity `row` asks its fighter at `p` (World) to hold on its way to `aim`, slowed for those of `others` (place, velocity)
+/// that fly ahead of it on that way, so that the line coming home never closes up on one that slows down. In a bay's lanes, which lie close
+/// side by side, that is the one right ahead; before a pad they only step aside.
+pub fn in_line(row: &Row, carrier: &Carrier, p: Vector3, wanted: Vector3, aim: Vector3, brake_mps2: f32, others: &[(Vector3, Vector3)]) -> Vector3 {
+    let offset = sub(p, carrier.position);
+    let round = if carrier.swinging { Vector3::ZERO } else { cross(carrier.spin, offset) };
+    let frame = add(carrier.velocity, round);
+    let own = sub(wanted, frame);
+    let mps = length(own);
+    let lane = in_lane(row, xform_inv(&carrier.basis, offset));
+    if row.phase != PHASE_RETURN || mps <= IN_LINE_MPS || (lane && !row.bay) {
+        return wanted;
+    }
+    let way = scale(own, 1.0 / mps);
+    let brake = LINE_SHARE * if row.side_mps2 > 0.0 { row.side_mps2 } else { brake_mps2 };
+    let far = length(sub(aim, p));
+    let mut most = mps;
+    for &(q, w) in others {
+        let r = sub(q, p);
+        let ahead = dot(r, way);
+        if ahead <= 0.0 || ahead > far || dot(r, r) - ahead * ahead > IN_LINE_M * IN_LINE_M {
+            continue;
+        }
+        let its = dot(sub(w, frame), way);
+        if its >= IN_LINE_MPS {
+            most = most.min(its + (2.0 * brake * (ahead - LINE_GAP_M).max(0.0)).sqrt());
+        }
+    }
+    if most < mps { add(frame, scale(way, most)) } else { wanted }
+}
+
 /// `wanted`, the velocity `row` asks its fighter at `p` (World, moving with `v`) to hold, with its step aside from the carrier's `others`.
 pub fn keep_off(row: &Row, carrier: &Carrier, p: Vector3, v: Vector3, wanted: Vector3, others: &[(Vector3, Vector3)]) -> Vector3 {
     let lane = in_lane(row, xform_inv(&carrier.basis, sub(p, carrier.position)));
@@ -465,7 +510,31 @@ pub fn keep_off(row: &Row, carrier: &Carrier, p: Vector3, v: Vector3, wanted: Ve
         (false, true) => (ROOM_M, AHEAD_S),
         (false, false) => (PAD_ROOM_M, AHEAD_S),
     };
+    let wanted = if lane || !carrier.swinging { wanted } else { slowed_apart(row, carrier, p, wanted, others) };
     add(wanted, sidestep(p, v, others, room_m, ahead_s))
+}
+
+// `wanted`, the velocity `row` asks its fighter at `p` (World) to hold, slowed on its way for each of the `others` (place, velocity) it would
+// close on faster than its side thrust can shed. It never leaves that way for them: its own carrier may lie beside it.
+fn slowed_apart(row: &Row, carrier: &Carrier, p: Vector3, wanted: Vector3, others: &[(Vector3, Vector3)]) -> Vector3 {
+    let round = if carrier.swinging { Vector3::ZERO } else { cross(carrier.spin, sub(p, carrier.position)) };
+    let frame = add(carrier.velocity, round);
+    let own = sub(wanted, frame);
+    let mut share = 1.0_f32;
+    for &(q, w) in others {
+        let r = sub(q, p);
+        let far = length(r);
+        if row.side_mps2 <= 0.0 || !(1.0..APART_SIGHT_M).contains(&far) {
+            continue;
+        }
+        let to = scale(r, 1.0 / far);
+        let closes = dot(own, to);
+        if closes > 0.0 {
+            let most = (2.0 * LINE_SHARE * row.side_mps2 * (far - APART_M).max(0.0)).sqrt();
+            share = share.min(((most + dot(sub(w, frame), to)) / closes).clamp(0.0, 1.0));
+        }
+    }
+    if share < 1.0 { add(frame, scale(own, share)) } else { wanted }
 }
 
 /// One tick of one row. `position` and `velocity` are the fighter's (World); `brake_mps2` is what it can brake with;
@@ -484,7 +553,7 @@ pub fn step_row(row: &mut Row, carrier: &Carrier, position: Vector3, velocity: V
             let slope = (6.0 * t * (1.0 - t) / LIFT_S) as f32;
             let slope = if row.phase == PHASE_LIFT { slope } else { -slope };
             let climb = add(scale(xform(&carrier.basis, col_b(&row.cradle_basis)), slope * row.lift_m), scale(xform(&carrier.basis, row.stand), -slope));
-            let done = row.age_s >= LIFT_S;
+            let done = row.age_s >= LIFT_S && !(row.phase == PHASE_LIFT && row.barred);
             let event = match (done, row.phase) {
                 (true, PHASE_LIFT) if row.lift_m > 0.0 => EVENT_LIFTED,
                 (true, PHASE_LIFT) => EVENT_NONE,
@@ -578,7 +647,7 @@ pub fn step_row(row: &mut Row, carrier: &Carrier, position: Vector3, velocity: V
             let back = neg(way);
             let right = normalized(cross(col_b(&attitude), back));
             Out {
-                event: if (!straight && f64::from(run) >= row.run_out_m) || row.age_s >= longest_s { EVENT_RELEASED } else { EVENT_NONE },
+                event: if row.barred || (!straight && f64::from(run) >= row.run_out_m) || row.age_s >= longest_s { EVENT_RELEASED } else { EVENT_NONE },
                 position,
                 basis: Basis::from_cols(right, cross(back, right), back),
                 velocity: add(if carrier.swinging { carrier.velocity } else { ride(offset) }, scale(way, RUN_OUT_MPS as f32)),

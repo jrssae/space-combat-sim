@@ -5,13 +5,13 @@ extends GutTest
 ## three abreast do not touch; its skin rests dark; it heals and goes into shock; it leaves by no gate and no jump point; and when it dies nothing of it is left.
 
 const CRABS: Array[StringName] = [&"shadow_battlecrab", &"shadow_battlecrab_1500", &"shadow_battlecrab_2000"]
-const HULLS: Array[float] = [80000.0, 95000.0, 140000.0]
+const HULLS: Array[float] = [52000.0, 61000.0, 79000.0]
 const CRAB: StringName = &"shadow_battlecrab"
 const SHADOWS: StringName = &"shadows"
 const SLICER: String = "ancient_slicer"
-## What each is to do ahead, m/s2, and aside, up and back as a share of what the raider carrier does aside.
+## What each is to do ahead, m/s2, and aside, up, and back.
 const AHEAD_MPS2: Array[float] = [24.0, 22.0, 20.0]
-const ASIDE_SHARE: Array[float] = [6.0, 5.5, 5.0]
+const ASIDE_MPS2: Array[float] = [12.0, 11.0, 10.0]
 const SPEED_UP: float = 4.0
 
 var main: Main
@@ -132,7 +132,7 @@ func test_each_size_spawns_from_its_catalog_entry_with_two_beams_alone_and_shows
 		assert_true(CapitalGunMounts.of_hardpoints(cap.hardpoints(), CRABS[i]).is_empty(), "no turrets")
 		assert_true(CapitalGunMounts.interceptors_of(cap.hardpoints(), CRABS[i]).is_empty(), "no interceptors")
 		assert_true(MineLayers.of_hardpoints(cap.hardpoints(), CRABS[i]).is_empty(), "no mines")
-		assert_eq(int((CapitalData.hull_entry(String(CRABS[i]))["launches"] as Dictionary)["shadow_fighter"]), 6)
+		assert_eq(int((CapitalData.hull_entry(String(CRABS[i]))["launches"] as Dictionary)["shadow_fighter"]), [6, 12, 18][i])
 		assert_eq(Stealth.level_for(CRABS[i]), 0, "no stealth")
 		assert_false(CapitalData.healing_rule(CRABS[i]).is_empty(), "it heals")
 		assert_false(CapitalData.uses_gates(CRABS[i]))
@@ -151,7 +151,6 @@ func test_each_size_spawns_from_its_catalog_entry_with_two_beams_alone_and_shows
 
 
 func test_with_no_engine_each_is_its_own_drive_and_keeps_its_bow() -> void:
-	var like: float = await _carrier_slide()
 	for i: int in CRABS.size():
 		var cap: CapitalShip = _spawn(CRABS[i], SHADOWS, Vector3(0.0, 0.0, -5000.0))
 		if cap == null:
@@ -159,36 +158,15 @@ func test_with_no_engine_each_is_its_own_drive_and_keeps_its_bow() -> void:
 		assert_true(CapitalPropulsion.is_engineless(cap.hardpoints()))
 		assert_eq(cap.damage.engine_share(), 1.0, "no engine to lose")
 		var bow: Vector3 = -cap.global_basis.z
-		var aside: float = ASIDE_SHARE[i] * like
+		var aside: float = ASIDE_MPS2[i]
 		for leg: Array in [[bow, AHEAD_MPS2[i], "ahead"], [-bow, aside, "back"], [cap.global_basis.x, aside, "aside"], [cap.global_basis.y, aside, "up"]]:
 			var push: float = await _push(cap, leg[0])
-			gut.p("%s %s: %.2f m/s2 flown (the raider carrier aside %.2f)" % [CRABS[i], leg[2], push, like])
+			gut.p("%s %s: %.2f m/s2 flown" % [CRABS[i], leg[2], push])
 			assert_almost_eq(push, float(leg[1]), 0.05 * float(leg[1]), "%s: %.2f m/s2 %s" % [CRABS[i], push, leg[2]])
 			assert_gt((-cap.global_basis.z).dot(bow), 0.999, "it did not turn about: a gravitic drive")
 		assert_true(CapitalFlight.of(main.world).flown.has(cap), "the native step flew it")
 		cap.queue_free()
 		await wait_physics_frames(2)
-
-
-# What the raider carrier does aside with its bow held, m/s2: flown by a pilot's hand, as its own helm would turn it onto the way.
-func _carrier_slide() -> float:
-	assert_eq(main.ship_swap.swap_to(&"raider_strike_carrier"), "", "the carrier swaps in")
-	await wait_physics_frames(3)
-	var cap: CapitalShip = (main.ship as FlownCapital).capital
-	var rest: Vector3 = main.world.rest_velocity()
-	cap.linear_velocity = rest
-	var side: Vector3 = cap.global_basis.x
-	main.services.debug_strafe = Vector2(1.0, 0.0)
-	await _fly(1.0)
-	var t0: float = SimClock.now()
-	var was: float = (cap.linear_velocity - rest).dot(side)
-	await _fly(5.0)
-	var push: float = ((cap.linear_velocity - rest).dot(side) - was) / (SimClock.now() - t0)
-	main.services.debug_strafe = Vector2.ZERO
-	assert_gt(cap.global_basis.x.dot(side), 0.999, "its bow held")
-	assert_eq(main.ship_swap.swap_to(ShipCatalog.PLAYER_TYPE), "")
-	await wait_physics_frames(3)
-	return push
 
 
 # How hard `cap` really pushes along `way`, its bow held, once its drive has spun up, m/s2.
@@ -302,9 +280,13 @@ func test_three_abreast_fight_one_enemy_without_touching() -> void:
 	if _target(Vector3(900.0, 2500.0, -14000.0)) == null:
 		return
 	var bumps: Array[String] = []
+	var burned: Array[String] = []
 	for ship: CapitalShip in fleet:
 		ship.contact_monitor = true
 		ship.body_entered.connect(func(other: Node) -> void: bumps.append("%s on %s" % [ship.name, other.name]))
+		ship.section_hit.connect(func(section: String, info: HitInfo) -> void:
+			if fleet.any(func(friend: CapitalShip) -> bool: return friend.get_instance_id() == info.shooter_id):
+				burned.append("%s of %s: %.0f" % [section, ship.name, info.damage]))
 	var nearest: Array[float] = [INF]
 	await _fly(150.0, func() -> bool:
 		for i: int in fleet.size():
@@ -313,5 +295,4 @@ func test_three_abreast_fight_one_enemy_without_touching() -> void:
 		return false, 8.0)
 	gut.p("three abreast for 150 s: never nearer than %.0f m" % nearest[0])
 	assert_true(bumps.is_empty(), "none touched another: %s" % [bumps])
-	for ship: CapitalShip in fleet:
-		assert_eq(ship.damageable.hull.hp, ship.damageable.hull.max_hp, "nor did a friend's beam strike it")
+	assert_true(burned.is_empty(), "nor did a friend's beam strike one: %s" % [burned.slice(0, 5)])

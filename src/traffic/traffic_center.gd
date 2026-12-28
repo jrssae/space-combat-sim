@@ -2,7 +2,8 @@ class_name TrafficCenter
 extends Node
 ## The traffic controls' one link to the native brains and the console: every physics tick it gathers the orders
 ## each control's ships fly (`TrafficControl`, an entry's `order`) and hands them to the brains in one call, and it owns the
-## `atc` command and provider (`TrafficControlConsole`). One per World (or per tree outside one), made on first use.
+## `atc` command and provider (`TrafficControlConsole`). It also tells the core of the gates themselves (`GateArms`), which each have a
+## control, so every gate has a center. One per World (or per tree outside one), made on first use.
 
 const NODE_NAME: StringName = &"TrafficCenter"
 const PROVIDER: StringName = &"atc"
@@ -12,6 +13,8 @@ const PRIORITY: int = -105
 ## Orders sent the last time, and how many times they were sent (readouts).
 var orders: int = 0
 var sends: int = 0
+## The gates' arms as the core knows them.
+var arms := GateArms.new()
 
 var _host: Object = null
 
@@ -60,12 +63,14 @@ func _exit_tree() -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	var sim: SimCore = SimCore.for_tree(get_tree())
+	arms.tell(get_tree(), sim.core if sim != null else null)
 	var floats := PackedFloat64Array()
 	var ids := PackedInt64Array()
 	for control: TrafficControl in controls(get_tree()):
 		for entry: Dictionary in control.departures():
 			var order: PackedFloat64Array = entry.get("order", PackedFloat64Array())
-			var body := entry.get("body") as Node
+			var body: Node = entry.get("body") as Node if is_instance_valid(entry.get("body")) else null
 			if order.size() == LaneOrder.FLOATS and is_instance_valid(body):
 				floats.append_array(order)
 				ids.append(body.get_instance_id())

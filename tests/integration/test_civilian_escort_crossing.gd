@@ -87,8 +87,9 @@ func test_a_fought_run_ends_each_wave_at_three_left_before_the_next_comes() -> v
 					if names.find(c.display_name) >= 0 and names.find(c.display_name) < kills:
 						c.damageable.kill()
 				fought[w] = now
-			if fought[w] >= 0.0 and _alive(names) == 0:
+			if _alive(names) == 0:  # the wing may be done before the pace is
 				cleared[w] = now
+				fought[w] = fought[w] if fought[w] >= 0.0 else now
 	Engine.time_scale = scale_backup
 	Engine.physics_ticks_per_second = rate_backup
 	var end_s: float = api().time_s()

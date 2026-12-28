@@ -8,7 +8,7 @@ static func register(controller: TargetingController) -> void:
 		&"selected": {"get": func() -> String: return _selected(controller),
 				"set": func(value: Variant) -> String: return _set_selected(controller, value), "type": TYPE_STRING,
 				"choices": func() -> PackedStringArray: return _choices(controller), "doc": "Selected target by display name, or none"},
-		&"range_m": {"get": func() -> Variant: return _range(controller), "unit": "m", "doc": "Range to the selected target"},
+		&"range_m": {"get": func() -> Variant: return _range(controller), "unit": "m", "doc": "Range to the selected target; a station's nearest hull"},
 		&"faction": {"get": func() -> Variant: return _faction(controller), "doc": "The selected target's transponder: the faction id it shows, or none"},
 		&"true_faction": {"get": func() -> Variant: return _true_faction(controller), "doc": "The selected target's real faction id (a disguised renegade shows another), or none"},
 		&"revealed": {"get": func() -> Variant: return _revealed(controller), "type": TYPE_BOOL,

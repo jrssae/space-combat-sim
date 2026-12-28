@@ -51,7 +51,7 @@ func test_a_menu_drains_the_mouse_and_the_wheel() -> void:
 	adapter.sample_menu(source, DT)
 	var cmd: PilotCommand = adapter.sample(source, DT)
 	assert_eq(cmd.flight.rot, Vector3.ZERO, "the mouse moved behind the menu does not turn the ship afterwards")
-	assert_false(cmd.combat.target_next, "nor does the wheel step a target")
+	assert_eq(cmd.ui.camera_steps, 0, "nor does the wheel move the camera")
 
 
 # --- The comms menu: D-pad Right opens it, and the radial menu owns the pad until it closes ---------------------------------
@@ -200,7 +200,8 @@ func test_nothing_else_is_read_behind_a_radial_menu() -> void:
 	var ui: UiCommand = adapter.sample_radial(source, DT)
 	assert_false(ui.reset or ui.toggle_camera or ui.toggle_running_lights or ui.comms_open or ui.wing_attack or ui.target_menu_open)
 	assert_false(adapter.autotrack_on, "X takes no part in the menu")
-	assert_false(adapter.last.combat.fire or adapter.last.combat.target_next, "the last command holds no flight or combat input")
+	assert_false(adapter.last.combat.fire or adapter.last.combat.target_nearest, "the last command holds no flight or combat input")
+	assert_eq(adapter.last.ui.camera_steps, 0, "the menu's wheel does not move the camera")
 	# The menu closes with all of it still down: nothing fires, taps or steps, then or on the release.
 	adapter.end_radial(source)
 	for _i: int in 40:
@@ -208,7 +209,8 @@ func test_nothing_else_is_read_behind_a_radial_menu() -> void:
 		assert_false(held.combat.fire or held.combat.fire_pressed, "the button that selected is also fire: held over, it does not shoot")
 		assert_false(held.ui.reset or held.ui.toggle_camera or held.ui.toggle_running_lights or held.ui.comms_open or held.ui.wing_attack)
 		assert_false(held.flight.toggle_assist or held.combat.weapon_next or held.flight.autotrack)
-		assert_false(held.combat.target_nearest or held.ui.target_menu_open or held.combat.target_next, "no tap, no reopening, no wheel step")
+		assert_false(held.combat.target_nearest or held.ui.target_menu_open, "no tap, no reopening")
+		assert_eq(held.ui.camera_steps, 0, "no wheel step")
 	source.release_all()
 	var released: PilotCommand = adapter.sample(source, DT)
 	assert_false(released.combat.target_nearest or released.combat.fire)

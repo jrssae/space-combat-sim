@@ -68,7 +68,7 @@ func test_it_may_wear_its_own_share_of_the_sheen() -> void:
 	assert_almost_eq(float(matte.get_shader_parameter(&"sheen_roughness")), 0.7, 1e-6, "a softer highlight")
 	var plain := MeshAssets._surface_material("res://missing", _surface({"edge_band": BAND}), {}, true) as ShaderMaterial
 	assert_almost_eq(float(plain.get_shader_parameter(&"sheen")), 0.4, 1e-6, "a hull that names none wears all of it")
-	assert_almost_eq(float(plain.get_shader_parameter(&"sheen_roughness")), MeshAssets.SHEEN_ROUGHNESS, 1e-6)
+	assert_almost_eq(float(plain.get_shader_parameter(&"sheen_roughness")), HullCoat.SHEEN_ROUGHNESS, 1e-6)
 	Settings.set_value(&"hull_sheen", before)
 
 

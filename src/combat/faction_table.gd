@@ -6,7 +6,7 @@ extends RefCounted
 ## File shape:
 ##
 ##     {"factions":  [{"id": "earth_alliance", "name": "Earth Alliance", "style": "earthforce", "fighters": [...],
-##                     "weapons": [...], "mine": "ea_mine", "battle_mine": "", "marking": "", "bell_paint": [], "transponder": ""}, ...],
+##                     "weapons": [...], "mine": "ea_mine", "battle_mine": "", "marking": "", "bell_paint": [], "transponder": "", "hunts": false}, ...],
 ##      "relations": [{"a": "earth_alliance", "b": "raiders", "relation": "hostile"}, ...],
 ##      "default":   "neutral"}
 ##
@@ -14,13 +14,15 @@ extends RefCounted
 ## procgen paint family), `fighters` (hull ids), `weapons` (weapon ids of `data/capitals/loadouts.json`), `mine` (the
 ## minefield mine's weapon id) and `battle_mine` (a hull's in-battle mine), `marking` (the livery row its ships wear, "" for
 ## the hull's own paint), `bell_paint` (the sRGB paint on its big ships' engine bells, `BellPaint`), `transponder` (the faction
-## id its ships broadcast until they fire, "" for their own, M10-T02). An absent key is "" or [].
+## id its ships broadcast until they fire, "" for their own, M10-T02), `hunts` (its ships attack every craft near them that is not on
+## their side, civilians too). An absent key is "", [] or false.
 ##
 ## Rule, checked in this order (M2's rule with the data behind it):
 ## 1. Same faction id -> FRIENDLY, always (this includes two identical unknown ids).
 ## 2. Either id is not listed under `factions` -> NEUTRAL.
 ## 3. The pair is listed under `relations` -> that relation. Pairs are symmetric: `a`/`b` order does not matter.
-## 4. Otherwise -> `default`.
+## 4. Either one `hunts` -> HOSTILE.
+## 5. Otherwise -> `default`.
 ##
 ## `from_dict` validates everything and returns path-qualified errors (`relations[0].relation must be one of ...`);
 ## a broken file never produces a table, so a caller that keeps its current table is unchanged by a bad load.
@@ -35,7 +37,7 @@ var _names: Dictionary = {}
 # id -> {other id -> relation (int)}, symmetric: both directions are stored so a lookup allocates nothing.
 var _matrix: Dictionary = {}
 # id -> {"style": String, "fighters": Array[StringName], "weapons": Array[StringName], "mine", "battle_mine", "marking": String,
-# "bell_paint": Color (alpha 0: none), "transponder": String}.
+# "bell_paint": Color (alpha 0: none), "transponder": String, "hunts": bool}.
 var _profiles: Dictionary = {}
 # The listed pairs in the order they were set: {"a": StringName, "b": StringName, "relation": int}.
 var _pairs: Array[Dictionary] = []
@@ -43,6 +45,12 @@ var _default: int = Factions.Relation.NEUTRAL
 ## Grows whenever a faction or a relation is added or changed, so a copy of the table (the native weapon rows', M4-T20)
 ## knows to build itself again.
 var revision: int = 0
+# A side that stands apart from its own people (`stand_apart`): its id, the faction it comes from, and the factions it fights or
+# is an ally of beyond that faction's relations. "" for none.
+var _apart: StringName = &""
+var _apart_from: StringName = &""
+var _apart_foes: Dictionary = {}
+var _apart_friends: Dictionary = {}
 
 
 ## The M2 rule as a table: `earth_alliance`, `raiders` and `neutral`, the one hostile pair, default neutral. What
@@ -66,10 +74,10 @@ static func load_file(path: String) -> Dictionary:
 
 ## Validates faction JSON text; `source` names it in error messages.
 static func parse(text: String, source: String = "factions") -> Dictionary:
-	var json := JSON.new()
-	if json.parse(text) != OK:
-		return _failure("%s: invalid JSON at line %d: %s" % [source, json.get_error_line(), json.get_error_message()])
-	var result: Dictionary = from_dict(json.data)
+	var read: Dictionary = JsonFile.parse(text, source)
+	if not read["error"].is_empty():
+		return _failure(read["error"])
+	var result: Dictionary = from_dict(read["data"])
 	if not result["ok"]:
 		result["error"] = "%s: %s" % [source, result["error"]]
 	return result
@@ -171,15 +179,20 @@ static func relation_name(rel: int) -> StringName:
 func relation(a: StringName, b: StringName) -> Factions.Relation:
 	if a == b:
 		return Factions.Relation.FRIENDLY
+	if not _apart.is_empty() and (a == _apart or b == _apart):
+		var other: StringName = b if a == _apart else a
+		if _apart_foes.has(other):
+			return Factions.Relation.HOSTILE
+		return Factions.Relation.FRIENDLY if _apart_friends.has(other) else relation(_apart_from, other)
 	if not _names.has(a) or not _names.has(b):
 		return Factions.Relation.NEUTRAL
 	var row: Dictionary = _matrix[a]
-	return int(row.get(b, _default)) as Factions.Relation
+	return int(row.get(b, Factions.Relation.HOSTILE if hunts(a) or hunts(b) else _default)) as Factions.Relation
 
 
 ## True when `id` is listed under `factions`.
 func has(id: StringName) -> bool:
-	return _names.has(id)
+	return _names.has(id) or (id == _apart and not _apart.is_empty())
 
 
 ## Every listed faction id, in file order.
@@ -192,7 +205,79 @@ func ids() -> Array[StringName]:
 
 ## The listed name of a faction; an unlisted id is its own name.
 func display_name(id: StringName) -> String:
-	return _names.get(id, String(id))
+	return _names.get(people(id), String(id))
+
+
+## The people a side comes from: `id` itself but for a side that stands apart. What names, paint and doctrine are read by.
+func people(id: StringName) -> StringName:
+	return _apart_from if id == _apart and not _apart.is_empty() else id
+
+
+## Makes `side` a faction of its own that comes from `from`: friendly to it, and with its relations and profile, until
+## `turn_on` sets others against it. One side at a time; `ids` leaves it out. "" or why not.
+func stand_apart(side: StringName, from: StringName) -> String:
+	if side.is_empty() or _names.has(side):
+		return "'%s' cannot stand apart" % side
+	if not _names.has(from):
+		return "unknown faction '%s'" % from
+	revision += 1
+	_apart = side
+	_apart_from = from
+	_apart_foes = {}
+	_apart_friends = {}
+	return ""
+
+
+## Sets listed faction `other` against the side that stands apart, or (`on` false) back to its people's relation. "" or why not.
+func turn_on(other: StringName, on: bool = true) -> String:
+	if _apart.is_empty():
+		return "no side stands apart"
+	if not _names.has(other):
+		return "unknown faction '%s'" % other
+	if on != _apart_foes.has(other):
+		revision += 1
+		if on:
+			_apart_foes[other] = true
+		else:
+			_apart_foes.erase(other)
+	return ""
+
+
+## Makes listed faction `other` an ally of the side that stands apart, unless it has turned on it, or (`on` false) puts it back to
+## its people's relation. "" or why not.
+func befriend(other: StringName, on: bool = true) -> String:
+	if _apart.is_empty():
+		return "no side stands apart"
+	if not _names.has(other):
+		return "unknown faction '%s'" % other
+	if on != _apart_friends.has(other):
+		revision += 1
+		if on:
+			_apart_friends[other] = true
+		else:
+			_apart_friends.erase(other)
+	return ""
+
+
+## No side stands apart any more.
+func stand_together() -> void:
+	if not _apart.is_empty():
+		revision += 1
+		_apart = &""
+		_apart_from = &""
+		_apart_foes = {}
+		_apart_friends = {}
+
+
+## The side that stands apart, "" for none, and the factions set against it.
+func side_apart() -> StringName:
+	return _apart
+
+
+func foes_apart() -> Array[StringName]:
+	var out: Array[StringName] = []
+	out.assign(_apart_foes.keys())
+	return out
 
 
 ## Checks a scenario's `relations[]` (`{a, b, relation}`, the same shape as the file's, and `open`: both sides broadcast who they
@@ -267,13 +352,23 @@ func transponder(id: StringName) -> StringName:
 	return StringName(_profile_of(id)["transponder"])
 
 
+## Whether the ships of faction `id` attack every craft near them that is not on their side, civilians too (the Shadows).
+func hunts(id: StringName) -> bool:
+	return _profiles.has(id) and bool(_profiles[id]["hunts"])
+
+
+## Whether the ships of faction `id` pick civilians without guns as targets by themselves: raiders, and a people that hunts.
+func preys_on_civilians(id: StringName) -> bool:
+	return id == Factions.RAIDERS or hunts(id)
+
+
 ## Ships of faction `id` made from now on broadcast who they are: no transponder of another's.
 func fly_own_colors(id: StringName) -> void:
 	if has(id):
 		_profiles[id]["transponder"] = ""
 
 
-## The relation of a known pair that `relations` does not list.
+## The relation of a known pair that `relations` does not list, when neither hunts.
 func default_relation() -> Factions.Relation:
 	return _default as Factions.Relation
 
@@ -299,10 +394,12 @@ func set_relation(a: StringName, b: StringName, rel: Factions.Relation) -> Strin
 
 
 func _profile_of(id: StringName) -> Dictionary:
+	if id == _apart and not _apart.is_empty():
+		return _profile_of(_apart_from)
 	if _profiles.has(id):
 		return _profiles[id]
 	var none: Array[StringName] = []
-	return {"style": "", "fighters": none, "weapons": none, "mine": "", "battle_mine": "", "marking": "", "bell_paint": Color(0.0, 0.0, 0.0, 0.0), "transponder": ""}
+	return {"style": "", "fighters": none, "weapons": none, "mine": "", "battle_mine": "", "marking": "", "bell_paint": Color(0.0, 0.0, 0.0, 0.0), "transponder": "", "hunts": false}
 
 
 # The optional profile keys of one `factions[]` entry, or the path-qualified error.
@@ -313,6 +410,9 @@ static func _profile(entry: Dictionary, path: String) -> Variant:
 		if not (text is String) or ((text as String) != "" and id_regex().search(text as String) == null):
 			return "%s.%s must be \"\" or match %s, got %s" % [path, key, ID_PATTERN, JSON.stringify(text)]
 		out[key] = text
+	if not entry.get("hunts", false) is bool:
+		return "%s.hunts must be true or false, got %s" % [path, JSON.stringify(entry["hunts"])]
+	out["hunts"] = bool(entry.get("hunts", false))
 	var paint: Variant = entry.get("bell_paint", [])
 	if not (paint is Array) or ((paint as Array).size() != 0 and (paint as Array).size() != 3):
 		return "%s.bell_paint must be [] or [r, g, b], got %s" % [path, JSON.stringify(paint)]

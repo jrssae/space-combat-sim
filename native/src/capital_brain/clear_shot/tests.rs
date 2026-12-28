@@ -8,6 +8,7 @@ use crate::brain_maths::Capability;
 use crate::capital_brain::{BrainMount, BrainPoint, Doctrine, Entry, MODE_HELD, POINT_SECTION, ROLE_AC, STATE_ENGAGE, Status, think_all};
 use crate::capital_helm::{Helm, command};
 use crate::kernels::contact::{Grid, sorted_cells_into};
+use crate::relations::{FRIENDLY, HOSTILE, Relations};
 use crate::rows::{FLAG_RIGID, ROLE_SURFACE};
 use crate::surface::from_packed;
 
@@ -31,6 +32,7 @@ pub(in crate::capital_brain) fn ship(body: i64, bow_on: bool) -> CapitalSpec {
         kind: 0,
         role: ROLE_AC,
         works: true,
+        dry: false,
     };
     let guns = if bow_on {
         vec![BrainMount { cos_half: 1.0, ..gun(v(0.0, 0.0, -180.0), v(0.0, 0.0, -1.0)) }]
@@ -57,6 +59,8 @@ pub(in crate::capital_brain) fn ship(body: i64, bow_on: bool) -> CapitalSpec {
         doctrine: Doctrine::default(),
         carrier: false,
         bow_on,
+        civilian: false,
+        hunts_m: 0.0,
         mounts: guns,
         points: vec![BrainPoint { at: ZERO, aim: ZERO, kind: POINT_SECTION, works: true, half: v(30.0, 30.0, 200.0) }],
         solid: false,
@@ -115,7 +119,7 @@ impl Sky {
                 ..Default::default()
             })
             .collect();
-        Sky { rows, job: CapitalJob { entries, relations: vec![2, 1, 1, 2], stride: 2, friendly_fire: true, ..Default::default() }, helms: false }
+        Sky { rows, job: CapitalJob { entries, relations: Arc::new(Relations::new(2, &[FRIENDLY, HOSTILE, HOSTILE, FRIENDLY]).expect("two sides at war")), friendly_fire: true, ..Default::default() }, helms: false }
     }
 
     // A rock of `radius` at `at`.

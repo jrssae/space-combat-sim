@@ -6,11 +6,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..parts.cockpit import CockpitSpec, LowerWindowSpec
+from ..parts.cockpit import CockpitSpec, LowerWindowSpec, UpperWindowSpec
 from ..parts.framed_canopy import CanopyLine, FramedCanopySpec
 from ..parts.hull import WedgeFuselageSpec, WedgeStation
 from ..parts.starfury import (
     BladeSpec,
+    ClawMountSpec,
     FittingsSpec,
     FuryClawSpec,
     FuryGunSpec,
@@ -18,7 +19,6 @@ from ..parts.starfury import (
     FuryStrutSpec,
     KnuckleSpec,
     PlateStation,
-    ThrusterBlockSpec,
 )
 
 # The ship's physics, pinned: the body frame's origin (the offset subtracted from the authored positions), the centre of mass's
@@ -92,8 +92,9 @@ STARFURY_FUSELAGE = WedgeFuselageSpec(
     mass_kg=16_000.0,
 )
 # The first-person interior and its screens; the hull's own window stays as it was for the view from outside.
-# Its lower windows' struts run along the canopy's bars either side of the middle pane below, so inside and outside show the same panes.
-STARFURY_COCKPIT = CockpitSpec(floor_y=-1.15, lower=LowerWindowSpec())
+# Its lower windows' struts run along the canopy's bars either side of the middle pane below, so inside and outside show the same panes. The
+# ones over the pilot reach as high as those below reach down: past that stands the leading edge of the ship's own deck.
+STARFURY_COCKPIT = CockpitSpec(floor_y=-1.15, lower=LowerWindowSpec(), upper=UpperWindowSpec())
 STARFURY_GUNS = FuryGunSpec()
 STARFURY_FITTINGS = FittingsSpec()
 # The upper pods' envelope in the rendered frame, for what holds a racked Starfury by them (the Cobra hall's launch carriages):
@@ -214,12 +215,11 @@ STARFURY_CLAW = FuryClawSpec(
             (3.45, ((-1.5, -0.77), (-1.47, -0.8))),
         ), thickness=0.08),
     ),
-    blocks=(
-        # Plain bracket blocks at the rear clamp ring: the jets leave the pods' own nozzles.
-        ThrusterBlockSpec((1.15, -0.55, 1.4), (0.3, 0.3, 0.36)),
-        ThrusterBlockSpec((0.8, 1.0, 1.4), (0.3, 0.3, 0.36)),
-        ThrusterBlockSpec((-1.2, 0.2, 1.4), (0.3, 0.3, 0.36)),
-        ThrusterBlockSpec((-0.55, -0.95, 1.4), (0.3, 0.3, 0.36)),
+    mounts=(
+        # The model holds each blade by a slanting arm between two ribs on the rear housing: a long one outboard, a short one inboard.
+        ClawMountSpec(23.5, rib_z=(1.42, 2.58), arm_z=(1.52, 1.97), head_z=(1.74, 1.97), head_r=(1.55, 1.612)),
+        ClawMountSpec(205.0, rib_z=(1.46, 2.15), arm_z=(1.5, 1.86), head_z=(1.62, 1.86), head_r=(1.13, 1.23), rib_height=0.07,
+                      arm_width=0.16, head_width=0.3),
     ),
     collision_blades=3,
     mass_kg=1_000.0,

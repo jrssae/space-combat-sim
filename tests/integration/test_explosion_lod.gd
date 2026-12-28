@@ -7,7 +7,11 @@ extends TestSteps
 var main: Main
 
 
+var _tier_backup: float = 10000.0
+
+
 func before_each() -> void:
+	_tier_backup = float(Settings.get_value(&"tier_radius_m"))
 	get_tree().paused = false
 	DebugConsole.flags.invulnerable = false
 	main = (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
@@ -18,6 +22,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	Settings.set_value(&"tier_radius_m", _tier_backup)
 	DebugConsole.flags.invulnerable = false
 
 
@@ -49,12 +54,9 @@ func _level(radius: float, at: Vector3) -> ExplosionLod.Level:
 	return ExplosionLod.level(radius, _camera_distance(at), ExplosionLod.picture_lines(get_viewport()), get_viewport().get_camera_3d().fov)
 
 
-# A raider placed `distance_m` ahead, with its radius known before it is spawned (the pool's raiders are all alike).
+# What a raider's death is drawn with.
 func _raider_radius() -> float:
-	var probe: Combatant = _raider(100.0)
-	var r: float = probe.damageable.bounding_radius
-	main.ships.release(probe)
-	return r
+	return BlastTable.hull_death("raider_fighter").drawn_radius_m()
 
 
 func test_a_near_death_is_the_full_explosion_as_before() -> void:
@@ -67,7 +69,7 @@ func test_a_near_death_is_the_full_explosion_as_before() -> void:
 	assert_false(made[0].reduced, "the full effect")
 	assert_eq(_flash_count(), 0, "no far flash")
 	assert_gt(main.debris.active_chunk_count(), debris_before, "and its debris")
-	assert_gt(main.fx.busy_count(FxSpecs.EXPLOSION_SPARKS), 0, "and its sparks")
+	assert_eq(main.fx.busy_count(FxSpecs.BURST_SMALL), 1, "and its streaks")
 
 
 func test_a_death_between_is_a_reduced_explosion_with_no_light_and_no_debris() -> void:
@@ -81,17 +83,17 @@ func test_a_death_between_is_a_reduced_explosion_with_no_light_and_no_debris() -
 	assert_eq(made.size(), 1)
 	assert_true(made[0].reduced, "the reduced effect")
 	assert_false(made[0].lit(), "no light")
-	assert_eq(main.fx.busy_count(FxSpecs.EXPLOSION_SPARKS), 0, "no sparks")
-	assert_eq(main.fx.busy_count(FxSpecs.EXPLOSION_FRAGMENTS), 0, "no fragments")
+	assert_eq(main.fx.busy_count(FxSpecs.BURST_SMALL), 0, "no streaks")
 	assert_eq(main.debris.active_chunk_count(), debris_before, "no debris")
 
 
 func test_a_far_death_is_a_point_flash_that_costs_no_node_and_no_particle() -> void:
+	Settings.set_value(&"tier_radius_m", 40000.0)  # it dies on its body, past where the tier would take it
 	var r: float = _raider_radius()
-	# Just past the flash's switch: a raider's fireball is 2 px at nearly 8 km, and at 10 km its body leaves for the tier.
+	# Just past the flash's switch: a raider's fireball is 2 px at nearly 10 km.
 	var raider: Combatant = _raider(1.15 * _switch_m(r, ExplosionLod.REDUCED_PX))
 	await _ticks(2)
-	assert_false(raider.ship.is_tier_parked(), "(within 10 km: still on its body)")
+	assert_false(raider.ship.is_tier_parked(), "(still on its body)")
 	assert_eq(_level(r, raider.ship.global_position), ExplosionLod.Level.FAR, "(past the flash's switch)")
 	var nodes_before: int = main.effects.get_child_count()
 	var busy_before: int = main.fx.busy_count()
@@ -133,7 +135,8 @@ func test_a_far_capitals_death_flashes_leaves_play_and_keeps_its_blast_on_the_ev
 	main.director.capital_destroyed.connect(func(_c: CapitalBody, info: HitInfo) -> void: events.append(info))
 	assert_true(cap.damageable.kill())
 	assert_eq(events.size(), 1, "the death is an event")
-	var death: BlastSpec = BlastTable.spec(&"capital_reactor")
+	var death: BlastSpec = DestructionDirector.capital_blast(cap, cap.global_transform)[0]
+	assert_almost_eq(death.fireball_m, cap.half_extents().z, 0.01, "half its length")
 	assert_almost_eq(events[0].blast_energy_j, death.energy_j(), 1.0, "its blast energy on it (an Omega's reactor)")
 	assert_eq(events[0].blast_radius_m, death.radius_m)
 	assert_false(cap.visible or cap.can_process(), "the capital left play")
@@ -148,7 +151,7 @@ func test_a_far_capitals_death_flashes_leaves_play_and_keeps_its_blast_on_the_ev
 
 func test_a_capital_past_its_switch_dies_as_a_far_flash() -> void:
 	var cap: CapitalShip = TierWorld.place_capital(main.world, &"ea_hyperion", Factions.RAIDERS, "CRUISER", Vector3(0.0, 0.0, -14000.0))
-	var far_m: float = 1.3 * _switch_m(cap.half_extents().length(), ExplosionLod.REDUCED_PX)
+	var far_m: float = 1.3 * _switch_m((DestructionDirector.capital_blast(cap, cap.global_transform)[0] as BlastSpec).drawn_radius_m(), ExplosionLod.REDUCED_PX)
 	cap.global_position = Vector3(0.0, 0.0, -far_m)
 	cap.reset_physics_interpolation()
 	await _ticks(4)

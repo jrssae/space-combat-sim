@@ -4,11 +4,14 @@ use std::collections::HashMap;
 
 use super::*;
 use crate::capital_helm::{Helm, HelmSpec};
+use crate::relations::FRIENDLY;
 use crate::rows::{FLAG_HULL_ACTIVE, FLAG_RIGID, ROLE_SURFACE, Surface};
 use crate::surface::from_packed;
 use crate::v3::{dot, length, normalized};
 
 mod breaking_off;
+mod hunting;
+mod on_post;
 mod stations;
 mod stealth;
 mod withdraw;
@@ -69,6 +72,7 @@ fn mount(at: Vector3, axis: Vector3, half_deg: f32, dps: f64, range_m: f64, kind
         kind,
         role,
         works: true,
+        dry: false,
     }
 }
 
@@ -102,6 +106,8 @@ fn spec(body: i64, mounts: Vec<BrainMount>) -> CapitalSpec {
         doctrine: Doctrine::default(),
         carrier: false,
         bow_on: false,
+        civilian: false,
+        hunts_m: 0.0,
         mounts,
         points: parts(),
         solid: false,
@@ -145,9 +151,10 @@ fn entry(spec: CapitalSpec, ordinal: i64) -> Entry {
 fn job(entries: Vec<Entry>) -> CapitalJob {
     CapitalJob {
         fields: Vec::new(),
+        gates: Default::default(),
+        points: Default::default(),
         entries,
-        relations: vec![2, 1, 1, 2],
-        stride: 2,
+        relations: Arc::new(Relations::new(2, &[FRIENDLY, HOSTILE, HOSTILE, FRIENDLY]).expect("two sides at war")),
         tuning: Tuning::default(),
         rest: Vector3::ZERO,
         answers: Vec::new(),

@@ -13,6 +13,7 @@ from tools.procgen.core import capital as cap
 from tools.procgen.core import loadout, shell_close
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import low_set_mb, over_budget, texture_mb
+from tools.procgen.core.image import read_png
 from tools.procgen.tests import beam_checks
 from tools.procgen.tests.build_cache import shared_build
 from tools.procgen.tests.mesh_checks import assert_far_mesh_holds
@@ -81,8 +82,25 @@ class HawkBuildChecks:
     def test_inside_the_cruiser_budget_with_a_far_mesh_that_holds(self) -> None:
         budget = self.manifest["budget"]
         self.assertEqual(budget["class"], "cruiser")
-        self.assertEqual(over_budget("cruiser", budget["triangles"], texture_mb([self.asset.ATLAS_PX], 1024), low_set_mb([self.asset.ATLAS_PX], 1024)), [])
+        px, drawn = self.asset.ATLAS_PX, self.mesh["map_px"]
+        sizes = ((px, 1024), (drawn["albedo"], TEST_OPTIONS["detail_px"]))
+        want = [count([p], tile, p // 2, [p // 2], [p]) for p, tile in sizes for count in (texture_mb, low_set_mb)]
+        self.assertEqual(over_budget("cruiser", budget["triangles"], *want[:2]), [], "at the size the game's build has")
+        self.assertEqual((budget["texture_mb"], budget["texture_mb_low"]), tuple(round(mb, 2) for mb in want[2:]), "and this small build counts its maps the same way")
         assert_far_mesh_holds(self, self.dir, self.mesh, self.hp["length_m"])
+
+    def test_the_maps_are_small_where_they_hold_little_and_the_color_is_clean(self) -> None:
+        name, px = self.asset.ASSET_ID, TEST_OPTIONS["atlas_px"]
+        for key, high, low in (("albedo", 1, 2), ("orm", 1, 2), ("emissive", 1, 2), ("normal", 2, 4)):
+            self.assertEqual([read_png(self.dir / f"{name}_{key}{end}.png").shape[0] for end in ("", "_low")], [px // high, px // low], key)
+        self.assertEqual(read_png(self.dir / f"{name}_band.png").shape[0], px // 2)
+        fine = {p.name for p in self.dir.glob("*.png.import") if "compress/high_quality=true" in p.read_text(encoding="utf-8")}
+        self.assertEqual(fine, {f"{name}_albedo.png.import"}, "the full set's color alone")
+
+    def test_an_option_builds_every_map_at_full_size(self) -> None:
+        (lean,), (full,) = self.asset.spec().pieces, self.asset.spec(full_maps=True).pieces
+        self.assertEqual((lean.normal_shrink, lean.band_shrink, lean.fine_color), (2, 2, True))
+        self.assertEqual((full.normal_shrink, full.band_shrink, full.fine_color, full.atlas_px), (1, 1, False, lean.atlas_px))
 
 
 class HawkLayoutChecks:

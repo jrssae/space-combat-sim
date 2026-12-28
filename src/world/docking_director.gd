@@ -189,6 +189,8 @@ func notice_text() -> String:
 func player_refusal() -> String:
 	if services == null or not services.player_alive:
 		return "the player's ship is lost"
+	if _hostile_to_player():
+		return "%s is hostile to the player" % Station.DISPLAY_NAME
 	if not passage.player_entry().is_empty():
 		return "docking is under way (%s)" % player_visit().state_name()
 	if services.launches != null and services.launches.locks_controls():
@@ -247,10 +249,17 @@ func order_available() -> bool:
 func start_player(why: StringName = DockVisit.WHY_HOLD) -> String:
 	var refused: String = player_refusal()
 	if not refused.is_empty():
+		if _hostile_to_player():
+			services.standing.refuse_dock()
 		return refused
 	player_leg.begin(why)
 	_say("%s: CLEARED TO DOCK" % Station.DOCKING_BAY_NAME)
 	return ""
+
+
+# Babylon 5 has turned on him (`PlayerStanding`).
+func _hostile_to_player() -> bool:
+	return services.standing != null and services.standing.station_hostile()
 
 
 ## Free flight's start in a hull that launches from the docking bay (M10-T100, Q122): the ship begins inside, in the void, and

@@ -13,13 +13,12 @@ fn rack(ordinal: i64, by_itself: bool) -> Rack {
 // One tick of the racks of a fighter at the origin (row 0) that has row 1 in mind.
 fn tick(racks: &mut [Rack], rows: &Rows, bolts: &Bolts, tick: i64, friendly_fire: bool) -> Vec<Shot> {
     let hull_rows: Vec<u32> = (0..rows.body_ids.len() as u32).collect();
-    let hostile = table();
+    let relations = table();
     let world = GunWorld {
         rows,
         hull_rows: &hull_rows,
         owner_rows: &[],
-        hostile: &hostile,
-        factions: 3,
+        relations: &relations,
         row_of: |id: i64| rows.body_ids.iter().position(|&b| b == id),
         rest: Vector3::ZERO,
         tier_targets: true,
@@ -104,6 +103,17 @@ fn a_brains_ship_holds_when_the_target_is_near_far_behind_no_enemy_or_past_a_fri
     );
     assert!(launches(3, &between, minutes, true).is_empty(), "a friend in the line");
     assert!(!launches(3, &between, minutes, false).is_empty(), "who is safe with friendly fire off");
+}
+
+#[test]
+fn whom_its_missiles_fly_at_is_its_pilots_business() {
+    // A freighter without a gun: the pilot was sent at it, or the player pulled the trigger with it selected.
+    let mut rows = ahead(2000.0);
+    rows.prey.harmless = Arc::new([2].into());
+    assert!(!launches(3, &rows, 60 * 60 * 3, false).is_empty());
+    let mut racks = [rack(0, false)];
+    racks[0].pulled = Some(2);
+    assert_eq!(tick(&mut racks, &rows, &Bolts::default(), 0, false)[0].target, 2);
 }
 
 #[test]

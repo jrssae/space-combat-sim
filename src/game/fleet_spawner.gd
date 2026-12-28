@@ -79,6 +79,7 @@ func add(entry: Dictionary) -> FleetGroup:
 		var ship: CapitalShip = _build(line, group, i)
 		if ship != null:
 			JumpCalls.tell(ship, entry.get("jump_call"))
+			ship.targetable.transponder_on = bool(entry.get("transponder", false))
 			group.capitals.append(ship)
 			group.types.append(line["type"])
 			group.places.append(line["offset"])
@@ -214,6 +215,7 @@ func _build(line: Dictionary, group: FleetGroup, index: int) -> CapitalShip:
 	var fighters: int = line["fighters"]
 	if fighters != FleetData.ALL_FIGHTERS:
 		_trim(ship, fighters)
+	WarshipRacks.allow(ship, int(line.get("out_at_once", 0)))
 	return ship
 
 
@@ -241,6 +243,8 @@ static func _trim(ship: CapitalShip, fighters: int) -> void:
 		complement.empty()
 	if ship.hangar != null:
 		ship.hangar.wings.keep_fighters(fighters)
+	if fighters == 0:
+		WarshipRacks.empty_of(ship)
 
 
 # How the group really comes in: what was asked, or the next way its ships and the scene allow.
@@ -364,6 +368,7 @@ func keep_aboard(ship: CapitalShip, keep: bool) -> void:
 	var complement: CarrierComplement = CarrierComplement.of(ship)
 	if complement != null:
 		complement.jumping = keep
+	WarshipRacks.hold_launches(ship, keep)
 
 
 # While its ships come out: their clamped fighters are spared with them, and each ship out of its funnel may launch.
@@ -380,7 +385,8 @@ func _step_arrival(group: FleetGroup) -> void:
 					if ship.pads.is_docked(c.ship):
 						for point: JumpVortex in group.points:
 							point.spare(c.ship)
-		elif ship.hangar != null and not ship.hangar.auto or CarrierComplement.of(ship) != null and CarrierComplement.of(ship).jumping:
+		elif ship.hangar != null and not ship.hangar.auto or CarrierComplement.of(ship) != null and CarrierComplement.of(ship).jumping \
+				or WarshipRacks.is_held(ship):
 			keep_aboard(ship, false)
 	if group.arrive == FleetData.GATE or not group.gate_queue.is_empty() or group.gate_asked:
 		_step_gate(group)
@@ -396,6 +402,7 @@ func _step_spread(group: FleetGroup, look: bool) -> void:
 	if not group.there_s.is_empty():
 		return
 	if group.gather.is_empty():
+		group.courses.clear()
 		group.state = FleetGroup.State.HERE
 
 
@@ -414,6 +421,10 @@ func _step_courses(group: FleetGroup) -> void:
 		var capital := ship as CapitalShip
 		if VortexTransits.attach(_world()).is_passing(capital):
 			capital.set_course(-capital.global_basis.z, capital.linear_velocity)
+		elif group.closing != null:  # until the whole fleet is out and runs in
+			group.closing.comes_out(capital)
+			var ahead: Vector3 = group.courses[capital][0]
+			capital.set_course(ahead, _rest() + group.closing.velocity_of(capital, ahead, group.closing.speed_mps))
 		else:
 			capital.set_course(group.courses[capital][0], group.courses[capital][1] + _rest())
 			group.courses.erase(ship)
@@ -459,7 +470,7 @@ func _step_gate(group: FleetGroup) -> void:
 	group.gate_asked = true
 	gate.traffic.ask_big_arrival(func() -> void:
 		group.gate_asked = false
-		if not is_instance_valid(ship) or not is_inside_tree():
+		if not is_instance_valid(ship) or not is_inside_tree() or not groups.has(group):
 			return
 		var at: Transform3D = gate.arrival_transform()
 		var way: Vector3 = _slot(group, index).origin - at.origin
@@ -480,7 +491,7 @@ func _ask_for_wing(group: FleetGroup, gate: Jumpgate, w: int) -> void:
 	var places: PackedVector3Array = FleetData.wing_places(group.fleet["wings"][w])
 	gate.traffic.ask_arrival(func() -> void:
 		group.gate_asked = false
-		if not is_inside_tree():
+		if not is_inside_tree() or not groups.has(group):  # taken back since it asked
 			return
 		var ships: Array[Combatant] = _craft.take(group, w, func(k: int) -> Transform3D:
 			var off: Vector3 = places[k] - middle

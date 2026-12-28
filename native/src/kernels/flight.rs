@@ -10,6 +10,9 @@ use crate::v3::{
 pub const GROUPS: usize = 4;
 // `FlightAssist.FACE_DECEL_FRACTION`.
 pub const FACE_DECEL_FRACTION: f64 = 0.5;
+// `FlightAssist.TRIM_LEAST_SHARE`: a side is trimmed for a turn only when its engines at full turn the ship at least this much of what
+// its thrusters do.
+pub const TRIM_LEAST_SHARE: f64 = 0.15;
 
 /// A ship's type and nozzles, as `register` snapshots them: what the maths reads.
 pub struct Body {
@@ -20,6 +23,7 @@ pub struct Body {
     pub torque_axes: [Vector3; GROUPS],
     pub main_total: f64,
     pub retro_total: f64,
+    pub trims: bool,
 }
 
 /// What a ship's speed is read against (D67): its reference's velocity in the local frame and that reference's own
@@ -53,6 +57,26 @@ pub struct Applied {
     pub out_scalars: [f64; 12],
 }
 
+/// What of a ship's drive can fire, as `FlightModel.Drive` counts it: nothing without reaction mass, or all but the main engines
+/// once those are shot out.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Drive {
+    Dry,
+    #[default]
+    Full,
+    Thrusters,
+}
+
+impl Drive {
+    pub fn of(code: u8) -> Self {
+        match code {
+            0 => Drive::Dry,
+            2 => Drive::Thrusters,
+            _ => Drive::Full,
+        }
+    }
+}
+
 /// One tick for one ship: the model in the body frame, then the ship's force application in the world frame
 /// (`Ship._physics_process`), with the pod-yaw assist state carried in `pod_yaw` and the nozzle forces (force, world
 /// position) written into `nozzle_forces`, the caller's buffer. `env_w` is the pull the ship feels; `rest` is what its
@@ -69,7 +93,7 @@ pub fn tick(
     rest: Rest,
     assist_on: bool,
     dt: f64,
-    has_propellant: bool,
+    drive: Drive,
     nozzle_forces: &mut Vec<(Vector3, Vector3)>,
 ) -> Applied {
     // Speed against the reference; the brake's feed-forward is the pull less what the reference itself falls with.
@@ -88,7 +112,7 @@ pub fn tick(
         env_b,
         assist_on,
         dt,
-        has_propellant,
+        drive,
     );
     let spec = &body.spec;
     // The ship's part: the governor's gain on every thrust, the forces at the nozzles, the assist's speed cap and the
@@ -155,7 +179,7 @@ pub fn tick(
             f64::from(u8::from(out.braking)),
             f64::from(u8::from(out.facing)),
             f64::from(u8::from(out.tracking)),
-            f64::from(u8::from(!has_propellant)),
+            f64::from(u8::from(drive == Drive::Dry)),
         ],
     }
 }
@@ -221,7 +245,7 @@ pub fn compute(
     env_b: Vector3,
     assist_on: bool,
     dt: f64,
-    has_propellant: bool,
+    drive: Drive,
 ) -> ModelOut {
     let spec = &body.spec;
     // 1. Pilot demand per nozzle group and RCS translation.
@@ -257,9 +281,14 @@ pub fn compute(
         );
     }
     // 2b. No reaction mass: nothing that burns it can fire.
-    if !has_propellant {
-        levels = [0.0; GROUPS];
-        rcs_force = Vector3::ZERO;
+    match drive {
+        Drive::Full => {}
+        // Its main engines are shot out: the retros and the RCS are what it has left.
+        Drive::Thrusters => (levels[0], levels[1]) = (0.0, 0.0),
+        Drive::Dry => {
+            levels = [0.0; GROUPS];
+            rcs_force = Vector3::ZERO;
+        }
     }
     // 3. Pod torque about the centre of mass at the demanded levels.
     let mut group_torque_y = [0.0f64; GROUPS];
@@ -314,7 +343,7 @@ pub fn compute(
             residual,
             clamp_cw(residual, neg(spec.rcs_torque_max), spec.rcs_torque_max),
         );
-        if overflow.y != 0.0 {
+        if overflow.y != 0.0 && body.trims {
             let overflow_y = f64::from(overflow.y);
             lam = yaw_trim_factor(overflow_y, &group_torque_y);
             if lam < 1.0 {
@@ -510,6 +539,13 @@ fn yaw_trim_factor(overflow_y: f64, group_torque_y: &[f64; GROUPS]) -> f64 {
         return 1.0;
     }
     maxf(0.0, 1.0 - overflow_y.abs() / cause_total)
+}
+
+/// `FlightModel.trims`: whether shutting a side of this ship down helps a turn enough to do it. Where the engines barely turn the hull, it
+/// only costs the thrust, and the engines blink as the turn starts and stops.
+pub fn trims(spec: &Spec, torque_axes: &[Vector3; GROUPS]) -> bool {
+    let least = TRIM_LEAST_SHARE * f64::from(spec.rcs_torque_max.y);
+    (0..GROUPS).any(|g| f64::from(torque_axes[g].y).abs() * group_thrust(spec, g) >= least)
 }
 
 fn is_trim_cause(torque_y: f64, overflow_y: f64) -> bool {

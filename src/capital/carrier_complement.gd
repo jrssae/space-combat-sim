@@ -43,6 +43,7 @@ var _type: StringName = &""
 var _least: int = 0
 var _filled: bool = false
 var _away: int = 0  # its fighters that left play with it: on their cradles again once it is back
+var _taking: int = 0  # coming aboard now
 var _label: String = ""  # the ship's name when its fighters came aboard: what its numbers are drawn from
 var _crew: Array[Combatant] = []  # every fighter it brought aboard and has not lost
 var _lost: Dictionary = {}  # combatant -> its destroyed callback
@@ -67,6 +68,26 @@ static func of(ship: Node) -> CarrierComplement:
 	return ship.get_node_or_null(NodePath(NODE_NAME)) as CarrierComplement if ship != null else null
 
 
+## Whether its first fighters are still to come aboard.
+func is_expected() -> bool:
+	return enabled and not _filled
+
+
+func type() -> StringName:
+	return _type
+
+
+## Those still to come aboard need a ship of the pool each (`ShipPool.hold_for`): at first one for every cradle, later those that left play
+## with it. The ones on its cradles are ships already.
+func craft_held() -> Dictionary[StringName, int]:
+	return {_type: _taking + (places() if is_expected() else _away)}
+
+
+## How many fighters it has a cradle for.
+func places() -> int:
+	return _ship.pads.cradles.count()
+
+
 ## How many fighters the ship called `ship_name` launches on its `sortie`-th fight: from `least` to `cradles`, the same for
 ## the same name and sortie whatever else runs. Pure.
 static func launch_count(ship_name: String, sortie_index: int, least: int, cradles: int) -> int:
@@ -74,11 +95,22 @@ static func launch_count(ship_name: String, sortie_index: int, least: int, cradl
 	return low + posmod(hash([ship_name, "complement", sortie_index]), cradles - low + 1)
 
 
+## The brain's count of hostiles within `ship`'s reach changed, for the craft on its cradles or its racks.
+static func heard(ship: Node, fighters: int, warships: int) -> void:
+	var complement: CarrierComplement = of(ship)
+	if complement != null:
+		complement.on_threat(fighters, warships)
+	elif WarshipRacks.of(ship) != null:
+		WarshipRacks.of(ship).on_threat(fighters, warships)
+
+
 ## `ship` leaves play (it jumped out, it was taken away): the fighters clamped on it go with it.
 static func gone_with(ship: Node) -> void:
 	var complement: CarrierComplement = of(ship)
 	if complement != null:
 		complement._away += complement.stow_clamped()
+	elif WarshipRacks.of(ship) != null:
+		WarshipRacks.of(ship).part(true)
 
 
 ## What the console shows of it.
@@ -93,6 +125,21 @@ func empty() -> void:
 	enabled = false
 	_away = 0
 	stow_clamped()
+
+
+## The carrier leaves the game: its fighters go back to their pool, clamped, in its dock's hands or flying, and it knows none of them any more.
+func stand_down() -> void:
+	empty()
+	var pool: ShipPool = ShipPool.for_tree(get_tree()) if is_inside_tree() else null
+	if pool == null:
+		return
+	pool.let_go_of(self)
+	if not _crew.is_empty():
+		_ship.pads.reset()
+	for c: Combatant in _crew.duplicate():
+		_drop(c)
+		if is_instance_valid(c.ship) and c.ship.is_inside_tree():
+			pool.release(c)
 
 
 ## Its clamped fighters leave play with the ship (it jumped out, it was taken away): back to their pool. Returns how many.
@@ -160,6 +207,7 @@ func hand_over(c: Combatant) -> bool:
 
 ## `ship` is on its way out and launches nobody more (`on`), or stays: it launches by its rules again.
 static func hold_launches(ship: Node, on: bool) -> void:
+	WarshipRacks.hold_launches(ship, on, true)
 	var complement: CarrierComplement = of(ship)
 	if complement == null:
 		return
@@ -244,10 +292,13 @@ func _man(count: int) -> void:
 	var pool: ShipPool = ShipPool.for_tree(get_tree())
 	var world: WorldFrame = WorldFrame.of(_ship)
 	var pads: CarrierDock = _ship.pads
-	pool.prepare(_type, maxi(count - pool.free_count(_type), 0))
+	pool.hold_for(self)
+	_taking = count
+	pool.ready_for_holders()
+	_taking = 0
 	for k: int in count:
 		var index: int = pads.cradles.first_in(CarrierCradles.State.FREE)
-		var c: Combatant = HangarCraft.acquire(pool, world, _ship, _ship, pads.cradles, index, _type, k, 0) if index >= 0 else null
+		var c: Combatant = HangarCraft.acquire(pool, self, world, _ship, _ship, pads.cradles, index, _type, k, 0) if index >= 0 else null
 		if c == null:
 			break
 		c.ship.tier_exempt = true  # its carrier's while out, as a hangar's: parked in the tier, hidden, it would read as gone
@@ -257,7 +308,7 @@ func _man(count: int) -> void:
 		_crew.append(c)
 		var pilot: AiPilot = WingBriefing.pilot_of(c)
 		if pilot != null and pilot.behaviour(&"formation") == null:
-			pilot.add_behaviour(BehaviourFormation.new(pilot.profile))
+			pilot.add_behaviour(AiBehaviour.new(&"formation"))
 		_lost[c] = _on_lost.bind(c)
 		c.damageable.destroyed.connect(_lost[c] as Callable)
 

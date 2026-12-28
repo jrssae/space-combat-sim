@@ -189,24 +189,23 @@ func test_clearing_also_ends_on_time_once_out_of_the_mouth() -> void:
 			"never longer than the timeout")
 
 
-# The way out the camera plans for (`way_out_s`) is the one the jump runs: from the ring, the burst to the mouth, then on until
-# `CLEAR_M` in front of it or `CLEAR_S` past it, at any speed the ship comes out at.
-func test_the_way_out_lasts_as_long_as_way_out_s_says() -> void:
-	assert_almost_eq(GateJump.way_out_s(200.0), GateJump.BURST_OUT_S + GateJump.CLEAR_M / 200.0, 1e-4, "500 m at 200 m/s")
-	assert_almost_eq(GateJump.way_out_s(100.0), GateJump.BURST_OUT_S + GateJump.CLEAR_S, 1e-4, "slower: the time limit first")
-	for speed: float in [80.0, 200.0, 400.0]:
-		var jump := GateJump.new()
-		jump.start()
-		jump.state = GateJump.State.CLEARING
-		var t: float = 0.0
-		var done_at: float = -1.0
-		while t < 10.0 and done_at < 0.0:
-			t += DT
-			# In the funnel from its ring at 1 200 m to the mouth in the burst's time, then on out of the mouth.
-			var z: float = 1200.0 * (1.0 - t / GateJump.BURST_OUT_S) if t < GateJump.BURST_OUT_S else -speed * (t - GateJump.BURST_OUT_S)
-			if jump.step(DT, Vector3(0.0, 0.0, z), DEPARTURE, true, false, false, 0.0).has(GateJump.EV_DONE):
-				done_at = t
-		assert_almost_eq(done_at, GateJump.way_out_s(speed), 2.0 * DT, "at %.0f m/s control returns when planned" % speed)
+# The controls come back once the arrival lets go of the ship, as long after the ring as the camera plans for.
+func test_control_returns_once_the_ship_has_slowed_down() -> void:
+	var planned_s: float = JumpPassageRules.way_out_s(1200.0, 10.0)
+	var jump := GateJump.new()
+	jump.start()
+	jump.state = GateJump.State.CLEARING
+	var t: float = 0.0
+	var z: float = 1200.0
+	var done_at: float = -1.0
+	while t < 20.0 and done_at < 0.0:
+		t += DT
+		var clear_s: float = t - (planned_s - JumpPassageRules.SLOW_S)
+		z -= JumpPassageRules.leaving_velocity(Vector3.FORWARD, Vector3.FORWARD * JumpPassageRules.SETTLE_MPS, clear_s).length() * DT
+		jump.carried = t < planned_s
+		if jump.step(DT, Vector3(0.0, 0.0, z), DEPARTURE, true, false, false, 0.0).has(GateJump.EV_DONE):
+			done_at = t
+	assert_almost_eq(done_at, planned_s, 2.0 * DT)
 
 
 func test_the_jump_ends_early_when_it_must() -> void:
@@ -231,7 +230,6 @@ func test_the_ring_flash_cuts_to_a_moment_of_black_then_straight_to_the_arrival(
 	assert_almost_eq(GateJump.RING_HOLD_S, 0.3, 1e-6, "data/jump/player_jump.json")
 	assert_between(GateJump.AWAY_S, 0.5, 1.0, "the black between the entry and the return")
 	assert_between(GateJump.SWALLOW_S, 1.0, 1.5, "swallowed within a second or so of the mouth")
-	assert_almost_eq(GateJump.BURST_OUT_S, 1.0, 1e-6)
 	for t: float in [0.0, 0.2, 0.29]:
 		assert_eq(GateJump.screen_at(GateJump.State.FLASH, t), Vector2.ZERO, "the ring's flash is in the shot, not on the screen")
 	for t: float in [0.0, 0.4, 0.74]:

@@ -106,6 +106,9 @@ static func parts_of(body: Node) -> Array[Dictionary]:
 			out.append({"mesh": mesh, "transform": inverse * at})
 	if not out.is_empty():
 		return out
+	out = CargoHull.parts(body as Ship) if body is Ship else out
+	if not out.is_empty():
+		return out
 	var far: Mesh = far_mesh_of(body)
 	if far != null:
 		out.append({"mesh": far, "transform": Transform3D.IDENTITY})
@@ -199,6 +202,8 @@ static func hull_key_of(body: Node) -> String:
 	if ship != null and ship.spec != null:
 		var pods: CargoPods = CargoPods.of(ship)
 		var count: int = pods.count if pods != null else 0
+		if not ship.boxes_off.is_empty():
+			return "%s-%s" % [ship.spec.asset_id, ",".join(ship.boxes_off)]
 		return ship.spec.asset_id if count == 0 else "%s+%d pods" % [ship.spec.asset_id, count]
 	if body is CapitalShip:
 		return String((body as CapitalShip).type_id)

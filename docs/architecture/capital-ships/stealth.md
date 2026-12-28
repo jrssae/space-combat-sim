@@ -27,12 +27,14 @@ data/capitals/capitals.json      `stealth`: hulls, distances, hold time
   side that calls it a friend and is hostile to the target as well; a neutral friend gives nothing. The giver stays the giver while it still
   has the target in range; then the nearest takes over, ties to the lower body id. With no one left the side keeps the lock for `hold_s`, counted in
   sim ticks from the last look, with no giver. The target gone, disabled or parked, it ends that tick.
-- **The relations** are the turrets' table; the step brings it up to date, since a battle without turrets has no one else to.
+- **The relations** are the turrets' hold of the core's table; the step brings it up to date, since a battle without turrets has no one else to.
 - **Silent.** To a ship hostile to it, a stealthy ship broadcasts nothing (`reach_to`: 0), and once that ship has the lock just enough to name it (1 m, so
   never past the sensors). That covers the radar, an AI ship's selection, the brains' broadcasts (native and `ContactScan.broadcasts_for`), the
   target lists and picks (`TargetScan`, `TierTargets`, `Targetable.broadcast_to`), the choice of a part and the far marks
-  (`CapitalContacts`): past the sensors such a ship is not there; nearer it is an unknown contact until 5 km or a lock. Friends and neutrals
-  hear it as ever.
+  (`CapitalContacts`): past the sensors such a ship is not there; nearer it is an unknown contact until 5 km or a lock.
+  Every other enemy warship is silent by the same code (`QUIET`) with no lock needed, and is told from 7.5 km ([§15.17](../combat/fight-readouts.md)); so is a
+  disabled stealthy one. Friends
+  hear it as ever, a people that is neither no farther than the sensors see (`STRANGER_M`).
 - **Readouts for the HUD.** `Stealth.lock_state(own body, target marker)`: needed, locked, the giver's body (the ship's own, a friend's, 0 while the lock only
   lasts out its time), and whether a friend has it only through this ship: a warship, fighter or station in play within 20 km of the target (`USED_M`) that is
   not near enough for a lock of its own. `Stealth.spotted(body)`: no stealth, hidden, spotted.

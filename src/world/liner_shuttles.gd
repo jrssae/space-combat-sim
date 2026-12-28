@@ -150,7 +150,6 @@ func step(visit: LinerVisit, s: Dictionary, dt: float, services: GameServices, s
 		LinerVisit.ABOARD:
 			# No trip starts once the stay is over, while Control shelters the civilians or the station takes nobody.
 			if float(s["wait_s"]) <= 0.0 and visit.held_s < visit.stay_s and not sheltering and lanes_ready.call():
-				services.ensure_free(s["type"], 1)
 				if visit.ship.hangar.launch(s["type"], 1) > 0:
 					s["leg"] = LinerVisit.LAUNCHING
 					s["wait_s"] = LAUNCH_LIMIT_S
@@ -173,6 +172,17 @@ func step(visit: LinerVisit, s: Dictionary, dt: float, services: GameServices, s
 					and visit.ship.hangar.recall(c.ship, s["type"]):
 				c.targetable.broadcast_range_m = 0.0
 				s["leg"] = LinerVisit.BERTHING
+
+
+## The traffic entry of shuttle `s`, flying home to a liner that has lost the bay for it: from here on it is a civilian like any other,
+## and the liner no longer waits for it. Empty for every other shuttle.
+func strand(visit: LinerVisit, s: Dictionary) -> Dictionary:
+	if s["leg"] != LinerVisit.HOME or not flies(s) or visit.ship.hangar.takes_home(s["type"]):
+		return {}
+	var entry: Dictionary = s["entry"]
+	entry.erase("liner")
+	_close(s)
+	return entry
 
 
 # The hangar let a craft go ahead of the bay: it gets a civilian pilot and joins the docking bay's queue, as a civilian on its
@@ -233,6 +243,11 @@ func _on_gave_up(craft: Ship, visit: LinerVisit) -> void:
 
 func _lose(s: Dictionary) -> void:
 	_forget.call(s["entry"])
+	_close(s)
+
+
+# The visit has done with shuttle `s`.
+func _close(s: Dictionary) -> void:
 	s["leg"] = LinerVisit.LOST
 	s["combatant"] = null
 	s["brain"] = null

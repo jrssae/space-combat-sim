@@ -285,6 +285,18 @@ Read [15.15 Seams M2 leaves for later](architecture/combat/as-built-and-later.md
 
 Read [15.16 Post-M2 additions](architecture/combat/as-built-and-later.md) — section 15.16.
 
+### 15.17 What the HUD tells you in a fight
+
+Read [15.17 What the HUD tells you in a fight](architecture/combat/fight-readouts.md) — section 15.17.
+
+### 15.18 The tender's welder
+
+Read [15.18 The tender's welder](architecture/combat/tender-welder.md) — section 15.18.
+
+### 15.19 The player's standing
+
+Read [15.19 The player's standing](architecture/combat/as-built-and-later.md) — section 15.19.
+
 ### 16. AI pilots and wingmen (M3)
 
 Read [16. AI pilots and wingmen (M3)](architecture/ai.md) — section 16.
@@ -839,6 +851,18 @@ Read [22.32 Missiles under a fighter's wings (Q256, Q257)](architecture/capital-
 ### 22.33 The big gun, beams in turn and turrets that fold
 
 Read [22.33 The big gun, beams in turn and turrets that fold](architecture/capital-ships/big-gun-and-folding-turrets.md) — section 22.33.
+
+### 22.34 A fighting captain keeps clear of civilians
+
+Read [22.34 A fighting captain keeps clear of civilians](architecture/capital-ships/bystanders.md) — section 22.34.
+
+### 22.35 A station on the capital framework
+
+Read [22.35 A station on the capital framework](architecture/capital-ships/moored-stations.md) — section 22.35.
+
+### 22.36 A platform on the capital framework
+
+Read [22.36 A platform on the capital framework](architecture/capital-ships/platforms.md) — section 22.36.
 
 ### 23. Platforms: Windows and other Linux distributions (M9)
 

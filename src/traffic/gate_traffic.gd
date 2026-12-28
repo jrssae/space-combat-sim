@@ -28,8 +28,16 @@ const HELM_MPS: float = 60.0
 ## A vortex opened for a heavy ship at rest just short of it is kept open for that ship at most this long, s: it must not fold ahead
 ## of it.
 const OPEN_FOR_S: float = 40.0
+## Two arrivals through one opening come out this far apart, s: both come out at the same point, along the same line.
+const ARRIVAL_GAP_S: float = 4.0
+## A group's lanes lie within this share of the mouth's half width.
+const MOUTH_SHARE: float = 0.7
 ## A capital in line on its way in says that it leaves this long before it crosses the plane, s.
 const LEAVING_S: float = 25.0
+## A ship this near the plane, m, and slower than this, m/s, while the vortex still opens waits this far short of the plane, m.
+const CREEP_M: float = 30.0
+const CREEP_MPS: float = 10.0
+const CREEP_SHORT_M: float = 10.0
 
 var gate: Jumpgate = null
 ## Who goes next among the departures, and where the others wait.
@@ -39,7 +47,9 @@ var _arrival_tick: int = -1  # the physics tick `_arrived_this_tick` counts in
 var _arrived_this_tick: int = 0
 var _big_opening: int = -1  # the vortex's opening a big ship came out of
 var _used_opening: int = -1  # and the one anybody did
-var _rooms: Dictionary[CapitalShip, HullRoom] = {}  # what keeps each big ship it flies off the small ones
+var _came_out_s: float = -INF  # when the last arrival was placed
+var _came_out_asked_s: float = -INF  # and when it had asked
+var _rooms: Dictionary[Variant, HullRoom] = {}  # what keeps each big ship it flies off the small ones; one lost is a freed key
 
 
 func _init(p_gate: Jumpgate) -> void:
@@ -65,17 +75,28 @@ func asked(control: TrafficControl, ticket: TrafficTicket) -> void:
 		if ticket.kind == TrafficTicket.DEPART and not entry.has("z") and body != null and body.is_inside_tree():
 			entry["z"] = gate.to_local(body.global_position).z  # which side of the plane it starts on
 		if ticket.kind == TrafficTicket.DEPART and not entry.has("lane"):
-			entry["lane"] = group_lane(ticket.entries.find(entry))
+			entry["lane"] = group_lane(ticket.entries.find(entry), lane_spacing_m(ticket))
 	if ticket.kind == TrafficTicket.ARRIVE:
 		_order.arrival_wins = _order.arrival_wins or ticket.wins
 		step_arrivals(control)
 
 
-## The lane across the mouth of a group's `k`-th ship asked without one: the first on the axis, the others
-## `GateWingJump.LANE_SPACING_M` apart, alternating sides, so ships going through together never share a line.
-static func group_lane(k: int) -> Vector2:
+## The lane across the mouth of a group's `k`-th ship asked without one: the first on the axis, the others `spacing_m` apart,
+## alternating sides, so ships going through together never share a line.
+static func group_lane(k: int, spacing_m: float = GateWingJump.LANE_SPACING_M) -> Vector2:
 	var step: int = (k + 1) / 2
-	return Vector2(float(step) * GateWingJump.LANE_SPACING_M * (1.0 if k % 2 == 1 else -1.0), 0.0)
+	return Vector2(float(step) * spacing_m * (1.0 if k % 2 == 1 else -1.0), 0.0)
+
+
+## How far apart the lanes of `ticket`'s ships lie, m: room for its widest two side by side, as far as the mouth is wide enough.
+func lane_spacing_m(ticket: TrafficTicket) -> float:
+	var widest: float = 0.0
+	for entry: Dictionary in ticket.entries:
+		if entry["body"] is Ship:
+			widest = maxf(widest, GateLine.reach_m(entry["body"]))
+	var outermost: float = maxf(float(ticket.entries.size() / 2), 1.0)
+	var room: float = (gate.fit.semi_axes().x * MOUTH_SHARE - widest) / outermost
+	return maxf(minf(2.0 * widest + GateLine.SPARE_M, room), GateWingJump.LANE_SPACING_M)
 
 
 ## Whether an arrival has the gate now (asked for, or its vortex running): every departure holds back for it, but one asked for
@@ -93,8 +114,9 @@ func _departure_first(control: TrafficControl) -> bool:
 	return _order.departure_first(gate, control.departures()) or line.helm_running()
 
 
-## Arrivals: once the blue vortex is open every waiting call places its ship (`Jumpgate.arrivals_per_tick` at most a tick);
-## until then it opens when no departure goes first.
+## Arrivals: once the blue vortex is open the waiting calls place their ships, those asked in the same instant (a raid) together, the
+## others `ARRIVAL_GAP_S` apart (`Jumpgate.arrivals_per_tick` a tick at a gate that has it); until then it opens when no departure
+## goes first.
 func step_arrivals(control: TrafficControl) -> void:
 	var pending: Array[TrafficTicket] = control.arrivals()
 	if pending.is_empty() or gate.vortex == null:
@@ -110,6 +132,13 @@ func step_arrivals(control: TrafficControl) -> void:
 		var waiting: Array[Callable] = []
 		if _big_opening == gate.vortex.openings:
 			return  # a big ship comes out alone: the next opening is for the others
+		if gate.arrivals_per_tick == 0:
+			var won: int = pending.find_custom(func(ticket: TrafficTicket) -> bool: return ticket.wins)
+			var next: TrafficTicket = pending[maxi(won, 0)]
+			if won < 0 and next.way_out.is_empty() and next.asked_s != _came_out_asked_s and SimClock.now() - _came_out_s < ARRIVAL_GAP_S:
+				gate.vortex.extend(ARRIVAL_GAP_S)  # the last one flies clear first
+				return
+			pending = pending.filter(func(ticket: TrafficTicket) -> bool: return ticket.asked_s == next.asked_s)
 		if not pending[0].way_out.is_empty():
 			if _used_opening == gate.vortex.openings:
 				return
@@ -124,6 +153,8 @@ func step_arrivals(control: TrafficControl) -> void:
 				control.release(ticket)
 		if not waiting.is_empty():
 			_used_opening = gate.vortex.openings
+			_came_out_s = SimClock.now()
+			_came_out_asked_s = pending[0].asked_s
 		_order.arrival_wins = _order.arrival_wins and control.pending_arrivals() > 0
 		_arrived_this_tick += waiting.size()
 		for place: Callable in waiting:
@@ -138,13 +169,16 @@ func step_arrivals(control: TrafficControl) -> void:
 
 
 func let_go(_control: TrafficControl, entry: Dictionary) -> void:
+	var body: Variant = entry.get("body")
+	_rooms.erase(body)
+	if not is_instance_valid(body):
+		entry.erase("order")
+		return
 	_release_flown(entry)
-	var helm := entry.get("body") as CapitalShip if is_instance_valid(entry.get("body")) else null
+	var helm := body as CapitalShip
 	if helm != null and entry.has("cruise_mps") and not entry.get("through", false):
 		helm.release_helm()  # let go short of the mouth: its brain steers again (one through keeps its course down the funnel)
-	_rooms.erase(helm)
-	var body: Variant = entry.get("body")
-	if is_instance_valid(body) and entry.has("tier_was"):
+	if entry.has("tier_was"):
 		(body as Node).set("tier_exempt", bool(entry["tier_was"]))
 
 
@@ -167,8 +201,8 @@ func _step_departures(control: TrafficControl) -> void:
 	line.step(control, first)
 	var axis: Vector3 = (gate.global_basis * gate.departure_forward).normalized()
 	for entry: Dictionary in entries:
-		var ship := entry["body"] as Node3D
-		if not is_instance_valid(ship) or not ship.is_inside_tree() or not ship.is_visible_in_tree():
+		var ship := entry["body"] as Node3D if is_instance_valid(entry["body"]) else null
+		if ship == null or not ship.is_inside_tree() or not ship.is_visible_in_tree():
 			control.drop_entry(entry)
 			continue
 		if gate.vortex.is_active() and gate.vortex.direction == JumpVortex.Direction.DEPARTURE:
@@ -208,7 +242,7 @@ func _step_departures(control: TrafficControl) -> void:
 		if local.z < 0.0:
 			entry.erase("behind")
 		# Lined up near the gate, or from anywhere once paced to trail its group's leader (the player's wing).
-		if local.z < 0.0 and (local.length() <= Jumpgate.LINE_UP_ZONE_M or paced) or entry.has("behind") or entry.has("driver"):
+		if local.z < 0.0 and (local.length() <= _line_up_from_m(entry, ship, local) or paced) or entry.has("behind") or entry.has("driver"):
 			_line_up(entry, ship, local)
 		else:
 			entry.erase("order")
@@ -263,6 +297,20 @@ func _hold_for_groups(control: TrafficControl) -> void:
 		v.extend(Jumpgate.DEPARTURE_KEEP_S)
 
 
+# How far from the gate the line-up takes `ship` over, m: the gate's zone, but as far out as it needs to come to rest at the departure
+# point when it flies too fast across the axis to straighten out on its way in (`GateLineUp.straightens_out`). Taken over later, a heavy
+# one would still be on its old way when it crosses the plane. The traffic's run brings its ships in slow enough and they keep their speed.
+func _line_up_from_m(entry: Dictionary, ship: Node3D, local: Vector3) -> float:
+	var body := ship as Ship
+	var capability: ShipCapability = entry.get("stop_capability")
+	if body == null or capability == null:
+		return Jumpgate.LINE_UP_ZONE_M
+	var moving: Vector3 = body.linear_velocity - _rest()
+	if GateLineUp.straightens_out(local, gate.global_basis.inverse() * moving, capability):
+		return Jumpgate.LINE_UP_ZONE_M
+	return maxf(Jumpgate.LINE_UP_ZONE_M, GateLineUp.stop_m(moving.length(), capability) + gate.departure_point.length())
+
+
 # A departing AI ship in front of the gate lines up on its lane and runs in, flown by its own pilot from the order: the line-up
 # toward its join point, then latched onto the run-in at the run-in's speed as far as its mains can take it, held short while
 # the vortex cannot take it. The player's own jump has its own autopilot (`GateAutopilot` through `JumpgateHost`).
@@ -272,7 +320,7 @@ func _line_up(entry: Dictionary, ship: Node3D, local: Vector3) -> void:
 	if body == null or body.spec == null or driver == null:
 		return
 	if not entry.has("capability"):
-		entry["capability"] = ShipCapability.from_spec(body.spec, body.get_layout())
+		entry["capability"] = body.capability()
 		entry["driver"] = driver
 		if gate.collision_body != null:
 			body.add_collision_exception_with(gate.collision_body)  # on its lane: never against the gate's own arms
@@ -283,14 +331,18 @@ func _line_up(entry: Dictionary, ship: Node3D, local: Vector3) -> void:
 	var at_mouth: float = float(entry.get("at_mouth_s", -1.0))
 	if at_mouth >= 0.0:  # paced to cross the mouth on time
 		speed = clampf(local.length() / maxf(at_mouth - SimClock.now(), 0.25), Jumpgate.PACED_MIN_MPS, Jumpgate.PACED_MAX_MPS)
+	var opens_s: float = gate.vortex.open_in_s(JumpVortex.Direction.DEPARTURE)
+	if at_mouth < 0.0 and local.z < 0.0 and local.z > -CREEP_M and opens_s > 0.0 and opens_s < INF \
+			and velocity.dot(gate.global_basis.z.normalized()) < CREEP_MPS:
+		speed = minf(speed, maxf(-local.z - CREEP_SHORT_M, 0.0) / opens_s)  # one that crept up here would drift across too soon
 	var lane: Vector2 = entry.get("lane", Vector2.ZERO)
 	var lined: bool = local.z < 0.0 and GateLineUp.latched(bool(entry.get("lined_up", false)), local,
 			gate.global_basis.inverse() * velocity, lane, gate.fit, capability)
 	entry["lined_up"] = lined
 	# Held short while the vortex cannot take it (closing, or shut with the ship near and not yet in line to open it).
 	var hold_short: bool = gate.vortex.is_active() or local.length() <= Jumpgate.DEPARTURE_OPEN_M and not entry.get("ready", false)
-	entry["order"] = LaneOrder.run(world_of(gate), gate, lane, speed, gate.vortex.open_in_s(JumpVortex.Direction.DEPARTURE),
-			hold_short, at_mouth >= 0.0, GateFacing.reverse(body), lined, rest)
+	entry["order"] = LaneOrder.run(world_of(gate), gate, lane, speed, opens_s,
+			hold_short, at_mouth >= 0.0, GateFacing.reverse(body), lined)
 	if entry.get("instruction", &"") != TrafficControl.CLEARED or not lined:
 		entry["instruction"] = TrafficControl.LINE_UP
 
@@ -371,7 +423,7 @@ func flies(ship: Node) -> bool:
 # A departing ship that was lining up is let go: its pilot flies it again.
 func _release_flown(entry: Dictionary) -> void:
 	entry.erase("order")
-	var ship := entry.get("body") as PhysicsBody3D
+	var ship: PhysicsBody3D = entry.get("body") as PhysicsBody3D if is_instance_valid(entry.get("body")) else null
 	if ship != null and is_instance_valid(ship) and gate.collision_body != null and entry.has("driver"):
 		ship.remove_collision_exception_with(gate.collision_body)
 
@@ -414,7 +466,7 @@ func _hold_back(control: TrafficControl, entry: Dictionary, ship: Node3D) -> voi
 	var place: Vector3 = line.place_of(control, entry)
 	if pilot:
 		var at: Vector3 = gate.global_transform * round_to(local, place)
-		entry["order"] = LaneOrder.hold(world_of(gate), at, (gate.global_basis * gate.departure_forward).normalized(), _rest())
+		entry["order"] = LaneOrder.hold(world_of(gate), at, (gate.global_basis * gate.departure_forward).normalized())
 	elif helm != null and local.distance_to(place) <= HELM_THERE_M:
 		_set_course(helm, Vector3.ZERO, _rest())
 	elif helm != null:

@@ -1,8 +1,8 @@
 class_name ShipDockNav
 extends RefCounted
-## The places of a ship's dock the player targets and holds X on: its collars (`ShipDock.nav`) and its shuttle bay
-## (`bay_nav`), each a `NavPoint` of kind `dock` that runs the dock's player action. A dock that does not take every
-## side shows them to a player it would take and to nobody else (`show_to`): hidden, a point cannot be selected.
+## The places of a ship's dock the player targets and holds X on: its collars (`ShipDock.nav`) and its bay for visitors
+## (`bay_nav`, called by the hull's `bay_name`), each a `NavPoint` of kind `dock` that runs the dock's player action. A dock that
+## does not take every side shows them to a player it would take and to nobody else (`show_to`): hidden, a point cannot be selected.
 
 
 ## Adds `dock`'s nav points as its children: `action(place)` starts the player's docking (-1: the nearest free collar, `bay`:
@@ -13,19 +13,21 @@ static func add_points(dock: ShipDock, action: Callable) -> void:
 	for i: int in ports.collar_count():
 		middle += (ports.positions[i] + ports.outs[i] * 20.0) / float(ports.collar_count())
 	if ports.collar_count() > 0:
-		dock.nav = _point(dock, "DOCKING COLLARS", "Docking collars", middle, action.bind(-1))
+		dock.nav = _point(dock, "DOCKING COLLARS", "Docking collars", DockWires.COLLAR, middle, action.bind(-1))
 	if ports.bay_count() > 0:
-		dock.bay_nav = _point(dock, "SHUTTLE BAY", "Shuttle bay", ports.bay_at,
+		var called: String = dock.options["bay_name"]
+		dock.bay_nav = _point(dock, called.to_upper(), called, DockWires.key(dock.ship.spec.asset_id, ports.bay_name()), ports.bay_at,
 				action.bind(ShipDockPorts.BAY))
 
 
 # A place of the dock the player can target and hold X on.
-static func _point(dock: ShipDock, title: String, class_text: String, at: Vector3, action: Callable) -> NavPoint:
+static func _point(dock: ShipDock, title: String, class_text: String, wire: String, at: Vector3, action: Callable) -> NavPoint:
 	var ship: CapitalShip = dock.ship
 	var act := TargetInteraction.new(NavPoint.KIND_DOCK, ShipDock.LABEL_DOCK, action, Callable(), float(dock.options["range_m"]))
 	var point: NavPoint = NavPoint.make("%s %s" % [ship.targetable.display_name, title], act,
-			CapitalData.broadcast_range_m(ship.capital_class))
+			ship.targetable.broadcast_range_m)
 	point.class_text = class_text
+	point.wire = wire
 	point.home_id = StringName(ship.targetable.display_name)
 	point.position = at
 	point.visible = String(dock.options["accepts"]) == ShipDockRules.ACCEPTS_ANY  # hidden until it knows the player's side

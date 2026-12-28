@@ -1,5 +1,5 @@
 {
- "_doc": "Docking at a ship (M10-T53, Q84): a small craft with a docking port of its own (docking_ports in its hardpoints.json: the crew shuttle's stern hatch) mates with a collar of a capital hull (docking_ports in the hull's hardpoints.json), flown by M8-T06's docking autopilot (ShipDock, ShipDockRules). `defaults` hold for every hull, a hull's own entry under `hulls` overrides them. Lengths in metres, speeds in m/s, times in seconds; boxes in the hull's body frame (-z forward). join_out_m: the lane begins this far out of the collar on its axis; join_m, join_max_mps: a craft this near that point and this slow turns onto the lane; nose_tol_deg: it moves down the lane only once its nose (away from the collar: it backs in) and roll are within this; lane_mps, final_mps, final_m: its speed down the lane and over the last metres; gap_m: the space left between the two locks when mated; capture_m, capture_mps: within this of the mated place and this slow it is taken and held; release_m: an undocking craft is let go this far out; bay_release_m: the same for a craft leaving a berth (clear of the bay, the collars and craft mated on them); approach_mps, via_mps, clear_m, via_m: the way round the hull's keep_out boxes, as the station's; brake_share: the share of its mains the approach plans its braking with (a heavy shuttle turns slowly before it brakes, and the lane's start lies between it and the hull); hold_max_mps: no docking while the hull moves faster than this against the place's rest (Q84: it holds station); range_m: how near the player must be for HOLD X: DOCK; timeout_s: a craft not mated by then gives up. accepts: who may dock, `any` (every craft, whatever its side), `not_hostile` (every craft but one of a side hostile to the ship's) or `allied` (only craft of the ship's own side or of a side friendly to it); its nav points are hidden from a player it refuses. cast_off_mps, turn_max_dps: a ship with collars that gets under way, turns faster than turn_max_dps or opens a jump point sends the craft at them off at cast_off_mps; it keeps still until they are let go, but not in a fight (DockCollars).",
+ "_doc": "Docking at a ship (M10-T53, Q84): a small craft with a docking port of its own (docking_ports in its hardpoints.json: the crew shuttle's stern hatch) mates with a collar of a capital hull (docking_ports in the hull's hardpoints.json), flown by M8-T06's docking autopilot (ShipDock, ShipDockRules). `defaults` hold for every hull, a hull's own entry under `hulls` overrides them. Lengths in metres, speeds in m/s, times in seconds; boxes in the hull's body frame (-z forward). join_out_m: the lane begins this far out of the collar on its axis; join_m, join_max_mps: a craft this near that point and this slow turns onto the lane; nose_tol_deg: it moves down the lane only once its nose (away from the collar: it backs in) and roll are within this; lane_mps, final_mps, final_m: its speed down the lane and over the last metres; gap_m: the space left between the two locks when mated; capture_m, capture_mps: within this of the mated place and this slow it is taken and held; release_m: an undocking craft is let go this far out; bay_release_m: the same for a craft leaving a berth (clear of the bay, the collars and craft mated on them); approach_mps, via_mps, clear_m, via_m: the way round the hull's keep_out boxes, as the station's; brake_share: the share of its mains the approach plans its braking with (a heavy shuttle turns slowly before it brakes, and the lane's start lies between it and the hull); hold_max_mps: no docking while the hull moves faster than this against the place's rest (Q84: it holds station); range_m: how near the player must be for HOLD X: DOCK; timeout_s: a craft not mated by then gives up. accepts: who may dock, `any` (every craft, whatever its side), `not_hostile` (every craft but one of a side hostile to the ship's) or `allied` (only craft of the ship's own side or of a side friendly to it); its nav points are hidden from a player it refuses. bay_name: what the target menu calls the bay that takes visitors. cast_off_mps, turn_max_dps: a ship with collars that gets under way, turns faster than turn_max_dps or opens a jump point sends the craft at them off at cast_off_mps; it keeps still until they are let go, but not in a fight (DockCollars).",
  "defaults": {
   "join_out_m": 220.0,
   "join_m": 12.0,
@@ -24,7 +24,8 @@
   "keep_out": [],
   "accepts": "any",
   "cast_off_mps": 30.0,
-  "turn_max_dps": 0.5
+  "turn_max_dps": 0.5,
+  "bay_name": "Shuttle bay"
  },
  "hulls": {
   "raider_strike_carrier": {
@@ -42,11 +43,25 @@
     {"name": "stern", "min": [-210, -150, 34], "max": [210, 150, 830]}
    ]
   },
-  "minbari_sharlin": {
-   "_doc": "A Flyer's berth in each of its four hangars, whose mouths look abeam between the upper ribs: a craft joins its lane and is let go clear of the lobes and the ventral blades. The lobes with the ribs, the bow, the blades above and below, and the stern.",
+  "centauri_primus_driver": {
+   "_doc": "Its two berths lie between the prongs, whose tips stand 500 m ahead of the bay's mouth: a craft joins its lane and is let go ahead of them. The prongs with the gap between, the body with its wings and turrets, the stern with its fins, and the mass driver under the bow.",
+   "join_out_m": 740.0,
+   "bay_release_m": 740.0,
    "accepts": "not_hostile",
-   "join_out_m": 300.0,
-   "bay_release_m": 300.0,
+   "keep_out": [
+    {"name": "prongs", "min": [-142, -30, -841], "max": [142, 30, -444]},
+    {"name": "body", "min": [-468, -110, -444], "max": [468, 110, 419]},
+    {"name": "stern", "min": [-210, -150, 34], "max": [210, 150, 830]},
+    {"name": "driver", "min": [-150, -145, -580], "max": [150, 0, -60]}
+   ]
+  },
+  "minbari_sharlin": {
+   "_doc": "A visitors' berth at the back of its one docking bay, whose mouth looks ahead from the bow plate, between the four small prongs: a craft joins the lane, and is let go, ahead of the foremost prong. The lobes with the ribs, the bow, the blades above and below, and the stern.",
+   "accepts": "not_hostile",
+   "bay_name": "Docking bay",
+   "join_out_m": 540.0,
+   "lane_mps": 24.0,
+   "bay_release_m": 540.0,
    "keep_out": [
     {"name": "lobes", "min": [-256, -275, -500], "max": [256, 320, 545]},
     {"name": "bow", "min": [-81, -202, -792], "max": [81, 410, -254]},

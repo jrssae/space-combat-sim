@@ -33,8 +33,7 @@ static func unit(parts: Array) -> float:
 ## The jumpgate's arms from its hardpoints, else the generator's defaults.
 static func read_gate_arms(path: String = GATE_HARDPOINTS) -> Array[Dictionary]:
 	var arms: Array[Dictionary] = []
-	var file := FileAccess.open(path, FileAccess.READ) if FileAccess.file_exists(path) else null
-	var parsed: Variant = JSON.parse_string(file.get_as_text()) if file != null else null
+	var parsed: Variant = JsonFile.read_if_any(path)
 	if parsed is Dictionary and (parsed as Dictionary).get("arms") is Array:
 		for a: Variant in (parsed as Dictionary)["arms"] as Array:
 			var f: Array = (a as Dictionary).get("front", [0, 0, 0])
@@ -189,7 +188,7 @@ func _road_way(spot: Vector3, via: PackedVector3Array) -> PackedVector3Array:
 
 # Out past the bow toward the gate: straight on when it lies ahead, else round the station's side first.
 func _departure(area: Dictionary) -> PackedVector3Array:
-	var depart: Vector3 = BotData._vec3(area.get("depart", [0, 339, -4800]))
+	var depart: Vector3 = JsonFile.vec3(area.get("depart", [0, 339, -4800]))
 	var out := PackedVector3Array([depart])
 	var toward: Vector3 = (frames.gate.origin - depart).normalized()
 	if toward.z > -0.5:

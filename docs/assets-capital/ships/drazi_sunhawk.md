@@ -26,7 +26,9 @@ pods 0.04 each. No bay, cradle, port, jump point or bridge view (Q237, Q253).
 ## The import
 
 `core/shell_close.py` closes the open ends of the model's shells with the corners they have, `core/decimate.py` thins the dense ones to 48 100
-triangles (class 60 000), a starboard pod or wing is mirrored to port. One 4096 px atlas, 66.7 MB of textures (26.7 MB in the low set), over the class's 56 and 16 MB: the crease band map takes 10.7 MB of either set; walls inside where a
+triangles (class 60 000), a starboard pod or wing is mirrored to port. One 4096 px atlas, 53.3 MB of textures (14.7 MB in the low set; class 56 and 16): the shape is all in the faces, so
+the normal map is all but empty and goes at half size, as the crease band's distances do, and the full set's color map has the better compression
+(`hull_piece` in `tools/procgen/assets/drazi_sunhawk.py`, the Warbird's too). `--option full_maps=true` builds every map at 4096 px, 66.7 and 26.7 MB. Walls inside where a
 section breaks off. Collision covers 99.1 % of the skin.
 
 ## Paint
@@ -47,12 +49,12 @@ section breaks off. Collision covers 99.1 % of the skin.
 
 | | Sunhawk |
 |---|---|
-| Hull points | 4 000 |
+| Hull points | 5 000 |
 | Beam | three barrels, one shot: 80 every 8 s, drawn from each (`more_tips`) |
 | Plasma | four guns locked ahead, 6.5 a second each |
-| Missiles | twelve racks, 6.7 a missile every 12 s, one after the other a second apart (`apart_s`), and one a press for a pilot: together what the planned two launchers of 40 did |
+| Missiles | twelve racks, 6.7 a missile every 12 s, one after the other a second apart (`apart_s`), and one a press for a pilot, five rounds a rack: together what the planned two launchers of 40 did |
 | Mass | 6.78e7 kg, the Warbird's; its inertia is the build's estimate |
-| Handling (`handling.json`) | 1.1 of the raider carrier's turning, 6 m/s2 ahead |
+| Handling (`handling.json`) | 40 deg/s, a half turn in 6.4 s; 14 m/s2 ahead, 7 back, 5.1 to the side |
 | Drive | gravitic, no plume; six maneuvering jets with plumes ([engine light](../engine-light.md), "Maneuvering jets") |
 | Jump | none of its own; it fits a jumpgate |
 

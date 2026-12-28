@@ -65,6 +65,7 @@ func waited_ms() -> int:
 
 ## Leaves the game with the exit code `code`.
 func request(code: int = 0) -> void:
+	Settings.flush()
 	if headless:
 		quit_tree.call(code)
 		return

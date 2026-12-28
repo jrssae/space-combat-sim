@@ -117,7 +117,7 @@ func test_a_wing_leaves_by_the_bow_comes_home_by_both_flanks_and_leaves_again() 
 		assert_eq(bays, ["bay_side_l", "bay_side_r"], "round %d: by both flanks, none by the bow" % round)
 		for bay: String in home:
 			assert_eq((home[bay] as Dictionary).size(), 3, "half of them by %s" % bay)
-		await _fly(CapitalHangar.DOOR_IDLE_S + 6.0)
+		await _fly(float(HangarRules.DEFAULTS["door_idle_s"]) + 6.0)
 		for bay: String in h.bay_names():
 			assert_almost_eq(h.door_of(bay).amount, 0.0, 1e-3, "%s is shut again" % bay)
 	assert_true(together[0], "craft came in on both sides at once")

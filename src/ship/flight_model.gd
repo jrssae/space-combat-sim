@@ -18,6 +18,10 @@ extends RefCounted
 ## - `FlightCommand.face_dir_b` is already a body-frame direction (no `AXIS_SIGN`): while braking, the attitude
 ##   controller turns the nose (-Z) onto it about an axis in the body XY plane, so with no roll.
 
+## What of the drive can fire: nothing without reaction mass, or all but the main engines once those are shot out. The native
+## step counts it the same (`flight::Drive`).
+enum Drive { DRY, FULL, THRUSTERS }
+
 ## Pilot axes (pitch up, yaw right, roll right) to body axes (+X, +Y, +Z) for rotations.
 const AXIS_SIGN: Vector3 = Vector3(1.0, -1.0, -1.0)
 
@@ -29,6 +33,7 @@ var assist: FlightAssist
 var _main_total: float = 0.0
 var _retro_total: float = 0.0
 var _group_counts: PackedInt32Array = [0, 0, 0, 0]
+var _trims: bool = true
 
 
 func _init(p_spec: ShipSpec, p_layout: ThrusterLayout) -> void:
@@ -39,6 +44,13 @@ func _init(p_spec: ShipSpec, p_layout: ThrusterLayout) -> void:
 		_group_counts[group] += 1
 	_main_total = spec.pod_main_thrust * (_group_counts[ThrusterLayout.Group.R_MAIN] + _group_counts[ThrusterLayout.Group.L_MAIN])
 	_retro_total = spec.pod_retro_thrust * (_group_counts[ThrusterLayout.Group.R_RETRO] + _group_counts[ThrusterLayout.Group.L_RETRO])
+	_trims = trims()
+
+
+## Flies by `p_spec` from now on, the same type with another load (`ShipSpec.loaded`): the nozzles and the assist state stay.
+func set_load(p_spec: ShipSpec) -> void:
+	spec = p_spec
+	assist.spec = p_spec
 
 
 ## Clears the assist's smoothed pod-yaw command. The Ship calls this when assist is toggled and on `reset_to`.
@@ -56,17 +68,27 @@ func retro_total() -> float:
 	return _retro_total
 
 
+## Whether shutting a side of this ship down helps a turn enough to do it. Where the engines barely turn the hull (a big ship, a
+## freighter), it only costs the thrust, and the engines blink as the turn starts and stops.
+func trims() -> bool:
+	var least: float = FlightAssist.TRIM_LEAST_SHARE * spec.rcs_torque_max.y
+	for group: int in ThrusterLayout.GROUP_COUNT:
+		if absf(layout.torque_axis(group).y) * _group_thrust(group) >= least:
+			return true
+	return false
+
+
 ## One tick of §5.2. `v_b`, `w_b` are the body-frame linear and angular velocity; `env_accel_b` is the
 ## environment's acceleration in the body frame (gravity hook, zero in M1), used only as brake feed-forward;
-## `dt` drives the pod-yaw smoothing when assist is on. `has_propellant` is false when the `FuelTank` is empty: no
+## `dt` drives the pod-yaw smoothing when assist is on. `drive` is `DRY` when the `FuelTank` is empty: no
 ## pod nozzle and no RCS translation can fire, so the output carries zero force (`propellant_empty` is set). Attitude
 ## control (RCS torque) stays, because `mass_flow` never counted it, so an empty ship can still turn but not thrust.
 func compute(cmd: FlightCommand, v_b: Vector3, w_b: Vector3, env_accel_b: Vector3, assist_on: bool, dt: float,
-		has_propellant: bool = true) -> FlightOutput:
+		drive: Drive = Drive.FULL) -> FlightOutput:
 	var out := FlightOutput.new()
 	out.assist_on = assist_on
 	out.braking = cmd.brake
-	out.propellant_empty = not has_propellant
+	out.propellant_empty = drive == Drive.DRY
 
 	# 1. Pilot demand per nozzle group and RCS translation.
 	var levels: PackedFloat64Array = [cmd.main_right, cmd.main_left, cmd.retro_right, cmd.retro_left]
@@ -87,9 +109,12 @@ func compute(cmd: FlightCommand, v_b: Vector3, w_b: Vector3, env_accel_b: Vector
 
 	# 2b. No reaction mass: nothing that burns it can fire. Cutting the demand here, before the pod torque, means the
 	# rotation logic below sees the pods dead (no feed-forward, nothing to trim) and RCS torque supplies all of it.
-	if not has_propellant:
+	if drive == Drive.DRY:
 		levels.fill(0.0)
 		rcs_force = Vector3.ZERO
+	elif drive == Drive.THRUSTERS:
+		levels[ThrusterLayout.Group.R_MAIN] = 0.0
+		levels[ThrusterLayout.Group.L_MAIN] = 0.0
 
 	# 3. Pod torque about the centre of mass at the demanded levels: physics, not a yaw term.
 	var group_torque_y: PackedFloat64Array = [0.0, 0.0, 0.0, 0.0]
@@ -130,7 +155,7 @@ func compute(cmd: FlightCommand, v_b: Vector3, w_b: Vector3, env_accel_b: Vector
 		var tau_des: Vector3 = assist.rate_torque(w_target, w_b)
 		var residual: Vector3 = tau_des - tau_pods
 		var overflow: Vector3 = residual - residual.clamp(-spec.rcs_torque_max, spec.rcs_torque_max)
-		if overflow.y != 0.0:
+		if overflow.y != 0.0 and _trims:
 			lam = assist.yaw_trim_factor(overflow.y, group_torque_y)
 			if lam < 1.0:
 				for group: int in ThrusterLayout.GROUP_COUNT:

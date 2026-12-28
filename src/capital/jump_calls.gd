@@ -80,7 +80,7 @@ func gate_of(ship: CapitalShip) -> Jumpgate:
 
 ## `ship` wants out by `via`: it calls, once, and those allies answer that can. Returns those it leaves together with, or null.
 func called(ship: CapitalShip, via: StringName) -> JumpParty:
-	if via != CapitalWithdraw.VIA_OWN_POINT and via != CapitalWithdraw.VIA_GATE or ship.civilian or _follows.has(ship) or not _speaks(ship):
+	if via != CapitalWithdraw.VIA_OWN_POINT and via != CapitalWithdraw.VIA_GATE or ship.civilian or ship.post != null or _follows.has(ship) or not _speaks(ship):
 		return _brains.party_of(ship)
 	var party: JumpParty = _brains.party_of(ship)
 	for call: Call in _calls:
@@ -190,6 +190,16 @@ func step(delta: float) -> void:
 			_ask(call)
 
 
+## `ships`, which are `caller`'s own, are to go with it, enemies near or not: those that can are seated before it opens its point.
+func bring(caller: CapitalShip, ships: Array[CapitalShip]) -> void:
+	for ship: CapitalShip in ships:
+		tell(ship, true)
+		strand(ship)
+	for call: Call in _calls.duplicate():
+		if call.caller == caller:
+			_ask(call)
+
+
 ## The calls that stand and who follows, for the console.
 func describe() -> String:
 	var parts: PackedStringArray = []
@@ -218,9 +228,10 @@ func _ask(call: Call) -> void:
 
 # Whether `ship` is one that goes with `caller` if it can.
 func _answers(ship: CapitalShip, caller: CapitalShip) -> bool:
-	if ship == caller or not FleetGroup.is_in_play(ship) or ship.pilot != null or ship.civilian or CapitalData.fades(ship.type_id) \
+	if ship == caller or not FleetGroup.is_in_play(ship) or ship.pilot != null or ship.civilian or ship.post != null or CapitalData.fades(ship.type_id) \
 			or _follows.has(ship) or _brains.party_of(ship) != null or not _speaks(ship) \
 			or Factions.relation(ship.faction, caller.faction) != Factions.Relation.FRIENDLY \
+			or Factions.relation(ship.faction, Factions.people(caller.faction)) != Factions.Relation.FRIENDLY \
 			or TierDirector.flying_position(ship).distance_to(TierDirector.flying_position(caller)) > NEAR_M:
 		return false
 	var jumps: CarrierJumps = CarrierJumps.attach(ship.get_parent())
@@ -255,19 +266,19 @@ func _speaks(ship: CapitalShip) -> bool:
 	return bool(ship.get_meta(META, by_default))
 
 
-## Whether an enemy fighter or warship, as `ship` sees it, is within `NEAR_M` of it.
+## Whether an enemy fighter or warship, as `ship` sees it, is within `NEAR_M` of it; not one without a gun that it leaves alone.
 static func enemy_near(ship: CapitalShip) -> bool:
 	var at: Vector3 = TierDirector.flying_position(ship)
 	var pool: ShipPool = ShipPool.for_tree(ship.get_tree())
 	if pool != null:
 		for c: Combatant in pool.alive():
 			if is_instance_valid(c.ship) and Factions.is_hostile(ship.faction, c.targetable.faction_seen_by(ship.faction)) \
-					and TierDirector.flying_position(c.ship).distance_to(at) <= NEAR_M:
+					and TierDirector.flying_position(c.ship).distance_to(at) <= NEAR_M and not SimCore.spares(ship.faction, c.ship.get_instance_id()):
 				return true
 	for node: Node in ship.get_tree().get_nodes_in_group(CapitalShip.GROUP):
 		var other := node as CapitalShip
 		if other != null and other != ship and FleetGroup.is_in_play(other) and Factions.is_hostile(ship.faction, other.targetable.faction_seen_by(ship.faction)) \
-				and TierDirector.flying_position(other).distance_to(at) <= NEAR_M:
+				and TierDirector.flying_position(other).distance_to(at) <= NEAR_M and not SimCore.spares(ship.faction, other.get_instance_id()):
 			return true
 	return false
 
@@ -275,6 +286,9 @@ static func enemy_near(ship: CapitalShip) -> bool:
 # Whether a fighter of `ship`'s is out and too far off to follow it.
 static func _has_craft_far(ship: CapitalShip) -> bool:
 	var at: Vector3 = TierDirector.flying_position(ship)
+	var racks: WarshipRacks = WarshipRacks.of(ship)
+	if racks != null and racks.craft_out().any(func(hull: CapitalShip) -> bool: return hull.global_position.distance_to(at) > CRAFT_M):
+		return true
 	var out: Array[Combatant] = []
 	if ship.hangar != null:
 		for entry: Dictionary in ship.hangar.craft_out():

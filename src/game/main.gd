@@ -286,6 +286,7 @@ func _begin_build() -> void:
 	pipeline_watch = PipelineWatch.new()
 	pipeline_watch.name = "PipelineWatch"
 	add_child(pipeline_watch)
+	add_child(ThrustLog.new(services))
 	_controls.setup_input()
 
 
@@ -305,6 +306,7 @@ func _finish_ready() -> void:
 func _exit_tree() -> void:
 	DebugConsole.registry.unregister_owner(self)
 	Factions.end_overrides(services.scene_id)  # the scenario's relations end with it
+	MeshAssets.clear_manifests()
 
 
 # The shader warm-up when asked for (M9-T22); the pipelines and frames of play are counted from here.
@@ -394,6 +396,7 @@ func resolved_scenario_path() -> String:
 ## Back to the scenario start, at rest, with a full hull (Back / Backspace / `respawn`, and the respawn after a death).
 func respawn() -> void:
 	world.return_home()  # the start is measured on the home rail (M7-T71)
+	services.welder.grapple.end()  # first: it gives the pilot's flight assist back
 	ship.process_mode = Node.PROCESS_MODE_INHERIT
 	ship.visible = true
 	ship.reset_to(Transform3D(services.spawn_basis, world.universe_to_local(services.spawn_position)))
@@ -428,9 +431,9 @@ func respawn() -> void:
 		services.start_with_hull_launch()
 
 
-## Every objective of the running mission (`ObjectiveBook.snapshot`), empty outside one: the pause menu's objectives source.
+## Every objective of the running mission or of free flight's event (`ObjectiveSource`): the pause menu's objectives source.
 func objectives() -> Array[Dictionary]:
-	return mission.objectives() if mission != null else ([] as Array[Dictionary])
+	return services.objectives.snapshot()
 
 
 func _on_player_destroyed(_info: HitInfo) -> void:

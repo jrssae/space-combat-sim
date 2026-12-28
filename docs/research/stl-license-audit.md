@@ -20,12 +20,13 @@ Rule applied: CC0, CC BY, CC BY-SA, CC BY-NC and CC BY-NC-SA allow it, with cred
 
 ## The table
 
-Counts (2026-12-25): 68 files yes, 0 no, 2 unknown; the two are old comparison files, never drawn in the game.
+Counts (2026-12-27): 69 files yes, 0 no, 2 unknown; the two are old comparison files, never drawn in the game.
 
 
 | file | hull | size | source page | author | license | redistributable | notes |
 |---|---|---|---|---|---|---|---|
 | `Brakiri_Avioki_cruiser.stl` | brakiri_avioki | capital | thing:4266853 "Brakiri Avioki v3" (title match) | Badhaircut55 | CC BY-NC-SA 4.0 [W 2025-11-06] | yes | Matched by title. Built from the model itself since M10-T31 |
+| `Varn_exile_RuHarus_Full.STL` | varn_exile | capital | thing:4359903 | Badhaircut55 | CC BY-NC-SA 4.0 | yes | Built from the model itself since M10-T293 |
 | `Brakiri_Bokmai_transport_80m.STL` | brakiri_bokmai | civilian | thing:4289918 | Badhaircut55 | CC BY-NC-SA 4.0 [R] | yes | Measured table already credited |
 | `Brakiri_Falkosi_fighter.STL` | brakiri_falkosi | fighter | thing:4289955 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
 | `Centari_Sentri_Fighter.stl` | centauri_sentri | fighter | thing:4163809 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | Built from the model itself since M10-T38 |
@@ -78,8 +79,9 @@ Counts (2026-12-25): 68 files yes, 0 no, 2 unknown; the two are old comparison f
 | `Minbari_Sharlin_cruiser_1600m.stl` | minbari_sharlin | capital | thing:3784126 | Canison | CC BY | yes | Settled; row in `docs/third-party.md` |
 | `Narn_Fighter 16.8m.stl` | narn_frazi | fighter | thing:4238801 "Narn Frazi V2" | Badhaircut55 | CC BY-NC-SA 4.0 [R] (maintainer, Q146) | yes | The page credits upstream models (B5 X3 mod, a Celestia model, Hard Light); see Caveats |
 | `Narn Gquon battlecruiser 1400m.stl` | narn_gquan | capital | thing:4364092 | Badhaircut55 | CC BY-NC-SA | yes | Settled; row in `docs/third-party.md` |
-| `Narn_Jadul_station.stl` | (Narn Jadul station, planned M45) | station | thing:4333199 | Badhaircut55 | CC BY (the maintainer, 2026-12-25) | yes |  |
-| `Narn_jastat_station.stl` | (Narn Jastat station, planned M42) | station | thing:4376111 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-25) | yes | NC and SA |
+| `Io_Transfer_Point.stl` | io_transfer_station | station | thing:6750609 | JH1984 | CC BY-NC (the maintainer, 2026-12-27) | yes | Settled; row in `docs/third-party.md`; in Git LFS |
+| `Narn_Jadul_station.stl` | narn_jadul | station | thing:4333199 | Badhaircut55 | CC BY (the maintainer, 2026-12-25) | yes | Settled; row in `docs/third-party.md`; in Git LFS |
+| `Narn_jastat_station.stl` | narn_jastat | station | thing:4376111 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-25) | yes | NC and SA. Settled; row in `docs/third-party.md`; in Git LFS |
 | `Narn_Transport.stl` | narn_transport | civilian | thing:4238805 | Badhaircut55 | CC BY-NC-SA 4.0 [R] | yes |  |
 | `Rader_strike_carrier.stl` | raider_strike_carrier | capital | thing:4262544 | Badhaircut55 (T148) | CC BY-NC-SA 4.0 [R] | yes | Already in git under LFS |
 | `Raider_Fighter_16m.stl` | raider_fighter | fighter | thing:4134929 | Badhaircut55 | CC BY-NC-SA 4.0 [R] | yes |  |
@@ -93,8 +95,8 @@ Counts (2026-12-25): 68 files yes, 0 no, 2 unknown; the two are old comparison f
 | `Vorlon_Light_Fighter (pedals open).stl` | vorlon_fighter | fighter | thing:4238775 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
 | `Vree_Xill_cruiser_500m.stl` | vree_xill | capital | thing:4287694 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
 | `Varn_exile_RuHarus_Full.STL` | (Varn exile ship, a later mission) | capital | thing:4359903 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-25) | yes | NC and SA |
-| `EA_Earth_force_one.stl` | (Earthforce One, a later mission) | capital | thing:4341517 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-25) | yes | NC and SA |
-| `EA_Sky_dancer_shuttle.stl` | (Skydancer survey shuttle, a later mission) | civilian | thing:4381122 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-25) | yes | NC and SA |
+| `EA_Earth_force_one.stl` | ea_earthforce_one | capital | thing:4341517 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-25) | yes | NC and SA |
+| `EA_Sky_dancer_shuttle.stl` | ea_survey_shuttle | civilian | thing:4381122 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-25) | yes | NC and SA |
 
 ## Hulls that could move to the STL path
 
@@ -106,7 +108,7 @@ Redistributable and serving a game hull, by size class. Triangle counts and budg
   `saturn_8_tanker`, `skylark_transport`, `narn_transport`, `minbari_flyer`, `centauri_shuttle`, `ea_shuttle`, `ea_atmo_shuttle`,
   `centauri_brezebel`, `brakiri_bokmai`, `ea_panama`.
 - **Capital:** `ea_hyperion`, `ea_nova` (both files), `ea_omega` (four kit parts); `raider_strike_carrier`, `centauri_vorchan`,
-  `brakiri_avioki` and `ea_asimov` are already on it.
+  `brakiri_avioki`, `ea_asimov`, and `ea_earthforce_one` are already on it.
 - **Station and prop:** `jumpgate`.
 
 ## Hulls that must stay procedural
@@ -122,7 +124,7 @@ No license could be read at the first audit, so the rebuild path stayed (32 file
   `drazi_stormfalcon`, `drazi_sunhawk`, `ea_explorer`, `ea_warlock`, `isa_victory` and `isa_whitestar` (page possible), `minbari_sharlin`,
   `narn_gquan`, `shadow_battlecrab` (page possible; that page is BY-SA 4.0), `vorlon_destroyer` (three files; page possible),
   `vorlon_heavy_cruiser`, `vree_xill`.
-- **Station:** `centauri_station`, the EA asteroid base, the Narn Jadul and Jastat stations (none built yet), the old
+- **Station:** `centauri_station`, the EA asteroid base, the Narn Jadul and Jastat stations (none built yet), `io_transfer_station`, the old
   `EA Babylon 5 Station.stl` (comparison only; the game's station is the CC0 model).
 
 The maintainer can settle the seven files with a candidate page by reading its license on the live Thingiverse page: the

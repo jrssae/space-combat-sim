@@ -39,8 +39,8 @@ Silhouettes 0.988, 0.991, 0.980 (top, side, front); the lowest section 0.968. 56
 
 | | Drakh raider |
 |---|---|
-| Hull points | 7 000, healing by itself at half the organic rate (`capitals.json`, `healing`) |
-| Weapon | one teal beam ahead: 80 a second for 3 s in every 6 s (40 a second over the cycle, the balance table's), to 5 km |
+| Hull points | 12 000, healing by itself at half the organic rate (`capitals.json`, `healing`) |
+| Weapon | one teal beam ahead: 128 a second for 3 s in every 6 s (64 a second over the cycle), to 5 km |
 | Handling (`handling.json`) | nine tenths of the White Star's: 27 m/s2 ahead, 13.5 back and sideways, 54 deg/s (roll 81) |
 | Mass | 1.18e7 kg; its inertia is the build's estimate |
 | Drive | gravitic, no plume |

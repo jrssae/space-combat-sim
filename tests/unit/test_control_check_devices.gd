@@ -6,7 +6,7 @@ extends GutTest
 
 const DT: float = 1.0 / 60.0
 const MAX_TICKS: int = 420
-## What the default layout gives no way to do on a device: nothing since M8-T05 dropped `target_prev` (the wheel only) and
+## What the default layout gives no way to do on a device: nothing since M8-T05 dropped `target_prev` and
 ## `target_ahead` (bound to nothing) from the checks (D79 beat 8: not taught).
 const NO_PAD_WAY: Array[StringName] = []
 const NO_KEYS_WAY: Array[StringName] = []
@@ -55,7 +55,7 @@ class StandIn:
 			state["assist"] = not bool(state["assist"])
 		state["tracking"] = f.autotrack
 		var c: CombatCommand = pc.combat
-		if c.target_next or c.target_nearest:
+		if c.target_nearest:
 			state["target"] = int(state["target"]) + 1
 		if c.target_prev:
 			state["target"] = int(state["target"]) - 1
@@ -64,6 +64,8 @@ class StandIn:
 		var u: UiCommand = pc.ui
 		if u.toggle_camera:
 			state["camera"] = "cockpit" if state["camera"] == "chase" else "chase"
+		if u.camera_steps != 0:
+			state["camera"] = "chase" if u.camera_steps > 0 else "cockpit"
 		var looking: bool = u.look_active and (u.look_stick.length() > 0.2 or u.look_mouse_px.length() > 0.0)
 		state["look_deg"] = minf(float(state["look_deg"]) + 60.0 * dt, 60.0) if looking else 0.0
 		if u.toggle_running_lights:
@@ -204,7 +206,7 @@ func _bindings(check: ControlCheck, pad: bool) -> Array[InputEvent]:
 
 
 # What the check's hint names beside its bindings (`pad_extra`, `keys_extra`), done on the device each tick.
-func _do_extra(check: ControlCheck, pad: bool, first_tick: bool) -> bool:
+func _do_extra(check: ControlCheck, pad: bool) -> bool:
 	var extra: String = check.pad_extra if pad else check.keys_extra
 	match extra:
 		"R STICK DIAGONAL":
@@ -214,12 +216,10 @@ func _do_extra(check: ControlCheck, pad: bool, first_tick: bool) -> bool:
 			_axis(JOY_AXIS_RIGHT_X, 1.0)
 		"MOUSE":
 			source.add_mouse_motion(Vector2(30.0, 30.0))
-		"MOUSE WHEEL UP":
-			if first_tick:
-				source.add_wheel(-1)
 		"MOUSE WHEEL DOWN":
-			if first_tick:
-				source.add_wheel(1)
+			source.add_wheel(1)
+		"MOUSE WHEEL UP":
+			source.add_wheel(-1)
 		_:
 			return false
 	return true
@@ -266,7 +266,7 @@ func _run(check: ControlCheck, pad: bool, press: bool = true) -> String:
 			elif tick == tap_ticks:
 				for event: InputEvent in bindings:
 					_set_binding(event, false)
-			if (extra_only or check.held) and _do_extra(check, pad, tick == 0):
+			if (extra_only or check.held) and _do_extra(check, pad):
 				did_something = true
 			if not did_something:
 				return "no way"
@@ -292,6 +292,19 @@ func test_every_check_passes_on_the_keyboard_and_mouse() -> void:
 		var outcome: String = _run(book.make(id), false)
 		_release_everything()
 		assert_eq(outcome, "no way" if NO_KEYS_WAY.has(id) else "passed", "%s on the keyboard and mouse" % id)
+
+
+# The wheel alone, with no key pressed: down reaches the chase view, up the cockpit.
+func test_the_wheel_alone_passes_the_view_checks() -> void:
+	for id: StringName in [&"camera_to_chase", &"camera_to_cockpit"]:
+		var check: ControlCheck = book.make(id)
+		var adapter := InputAdapter.new()
+		var ship: StandIn = _stand_in(check)
+		check.begin(ship.sample(adapter.sample(source, DT)))
+		source.add_wheel(1 if check.keys_extra.ends_with("DOWN") else -1)
+		var pc: PilotCommand = adapter.sample(source, DT)
+		ship.fly(pc, DT)
+		assert_true(check.observe(ship.sample(pc), DT), String(id))
 
 
 ## M8-T33: the source knows which device the pilot used last, so a comms line names a control as that device binds it.

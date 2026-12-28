@@ -37,6 +37,8 @@ var packed_hulls := PackedFloat64Array()
 var visual_pivot: Node3D = null
 ## What draws it, on that pivot.
 var picture: RenderPiece = null
+## The small lights on it, which turn with it; null for a piece without.
+var tip_lights: CapitalTipLights = null
 ## Whether its body moves in Jolt now (near the player); when not, its collision is parked on the hull.
 var moving: bool = true
 ## The farthest its skin reaches from the pivot, m (for the distance to the player).
@@ -44,6 +46,10 @@ var reach_m: float = 0.0
 
 ## The size its ship has in a jump vortex's funnel, 1 outside one (`shrink`).
 var size: float = 1.0
+## It is part of the hull that never moves on it and can come off whole (`come_off`): the Primus's mass driver.
+var fixed: bool = false
+## It came off: neither drawn nor hit until `come_off(false)`.
+var is_off: bool = false
 
 # Its shapes' parked copies: shape owners on the capital, at the rest turn, enabled only while parked.
 var _parked_owners := PackedInt32Array()
@@ -54,11 +60,12 @@ func setup(cap: CapitalShip, p_name: String, entry: Dictionary, shapes: Array[Di
 	name = "Rotor_%s" % p_name.to_pascal_case()
 	capital = cap
 	piece_name = p_name
-	pivot = _vec3(entry.get("pivot", [0.0, 0.0, 0.0]))
-	var raw_axis: Vector3 = _vec3(entry.get("axis", [0.0, 0.0, 1.0]))
+	pivot = JsonFile.vec3(entry.get("pivot", [0.0, 0.0, 0.0]))
+	var raw_axis: Vector3 = JsonFile.vec3(entry.get("axis", [0.0, 0.0, 1.0]))
 	axis = raw_axis.normalized() if raw_axis.length() > 1e-6 else Vector3.BACK
 	built_spin_rad_s = float(entry.get("spin_rad_s", 0.0))
 	runs_open = bool(entry.get("runs_open", false))
+	fixed = bool(entry.get("fixed", false))
 	spin_rad_s = 0.0 if runs_open else built_spin_rad_s
 	top_level = true
 	sync_to_physics = false  # the script places it each tick: Jolt moves it there with the speed that takes
@@ -111,21 +118,31 @@ func pose_for(hull_xform: Transform3D, turn: float) -> Transform3D:
 ## at World pose `pose`, where Jolt's step takes the hull; Jolt sweeps it there only while it moves.
 func take(turn: float, near: bool, pose: Transform3D) -> void:
 	angle = turn
-	if size != 1.0 or not is_inside_tree():
+	if is_folded() or not is_inside_tree():
 		return
 	if near != moving:
 		_set_moving(near)
 	global_transform = pose
 
 
-## Whether its ship is shrunk in a jump vortex, its body out of play.
+## Whether its body is out of play: its ship is shrunk in a jump vortex, or it came off.
 func is_folded() -> bool:
-	return size != 1.0
+	return size != 1.0 or is_off
 
 
-## Whether it turns by itself, so far away it is drawn at its own turn (a gun is drawn as its mount aims it).
+## Whether far away it is drawn at its own turn: one that turns by itself, or stands fixed (a gun is drawn as its mount aims it).
 func turns() -> bool:
-	return built_spin_rad_s != 0.0
+	return built_spin_rad_s != 0.0 or fixed
+
+
+## It comes off its ship (`off`), its picture and its body with it, or is put back.
+func come_off(off: bool) -> void:
+	if off == is_off:
+		return
+	var folded: bool = is_folded()
+	is_off = off
+	visual_pivot.visible = not off
+	_fold(folded)
 
 
 ## Every place a point `p` of its frame can be while it turns, in the ship's frame; empty for one that goes all the way round.
@@ -179,6 +196,11 @@ func shrink(factor: float) -> void:
 	var folded: bool = is_folded()
 	size = factor
 	draw_turn(1.0)
+	_fold(folded)
+
+
+# Takes its body out of play, for Jolt and for the core, or back in, when that is not as it was (`folded`).
+func _fold(folded: bool) -> void:
 	if is_folded() == folded:
 		return
 	if capital.surfaces.core != null:
@@ -226,9 +248,3 @@ func _park_shapes() -> void:
 			capital.shape_owner_set_transform(owner_id, rest * (node as CollisionShape3D).transform)
 			capital.shape_owner_set_disabled(owner_id, true)
 			_parked_owners.append(owner_id)
-
-
-static func _vec3(value: Variant) -> Vector3:
-	if value is Array and (value as Array).size() == 3:
-		return Vector3(float(value[0]), float(value[1]), float(value[2]))
-	return Vector3.ZERO

@@ -54,6 +54,7 @@ var _mesh_node: MeshInstance3D = null
 var _far_ids: PackedInt64Array = []  # the far levels' nodes, for when they are gone before the piece
 var _dir: String = ""
 var _mesh_entry: Dictionary = {}
+var _worn: Array = []  # what it is to be drawn with in place of its own: the folder and the mesh entry
 ## Each section's mesh node, by name.
 var _section_nodes: Dictionary = {}
 ## The mesh nodes of the sections' interior faces, by section name (only the sections that have any).
@@ -98,6 +99,41 @@ func set_skin_variant(variant: float) -> void:
 		HullSheenMaterial.set_variant(node, variant)
 	for node: MeshInstance3D in far_nodes:
 		HullSheenMaterial.set_variant(node, variant)
+
+
+## Draws the piece with the meshes of `mesh_entry`, files under `dir`, in place of its own from the next frame on: a hull some of which is
+## gone (`PartedHull`). What it wears stays as it is, its surfaces being the same. For a piece drawn whole.
+func wear(dir: String, mesh_entry: Dictionary) -> void:
+	if _mesh_node == null:
+		return
+	_worn = [dir, mesh_entry]
+	if is_inside_tree() and not get_tree().process_frame.is_connected(_put_on_worn):
+		get_tree().process_frame.connect(_put_on_worn, CONNECT_ONE_SHOT)
+
+
+## The piece is drawn with its own meshes again.
+func wear_own() -> void:
+	wear(_dir, _mesh_entry)
+
+
+# What hides behind a far level is let go of for a frame: the engine does not find it there while the level's mesh is new.
+func _put_on_worn() -> void:
+	for child: Node in get_children():
+		if child is Node3D and child != _shadow_copy:
+			(child as Node3D).visibility_parent = NodePath("")
+	var lods: Array[Dictionary] = FarMeshRange.levels_of(_worn[1])
+	for k: int in mini(far_nodes.size(), lods.size()):
+		far_nodes[k].mesh = MeshAssets.load_textured(_worn[0], lods[k])
+	_mesh_node.mesh = MeshAssets.load_textured(_worn[0], _worn[1])
+	if _shadow_copy != null and far_node.mesh != null:
+		_shadow_copy.set_base(far_node.mesh.get_rid())
+	get_tree().process_frame.connect(_hide_again, CONNECT_ONE_SHOT)
+
+
+func _hide_again() -> void:
+	for k: int in far_nodes.size() - 1:
+		far_nodes[k].visibility_parent = far_nodes[k].get_path_to(far_nodes[k + 1])
+	hide_when_far()
 
 
 ## Has the hull's own skin stand open that far, 0 to 1, to starboard (x) and to port (y): a skin that can open (`SkinDoorNode`). The far mesh keeps

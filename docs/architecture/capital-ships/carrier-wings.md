@@ -76,14 +76,14 @@ native/src/brain_behaviours/   the pilots' side: `Context.carrier_wing` in think
   - **What the hull carries counts as hull** (`carrier_spare.gd`). A hull that swings passes through the fighters standing off beside it, its turrets
     and other turning parts too (bodies of their own); so do the craft in its dock's hands (drawn in, launched, on a lift), which ride round with it at up to 100 m/s. No fighter could get out of
     their way: 0.2 s into its turn an Omega moves its lanes sideways at 60 m/s, 20 m from one another. It begins with a turn that is about to be too
-    fast (`HangarMotion.sweeping`, the growing spin half a second on: an Omega's bow reaches a
+    fast (`HangarMotion.sweeping`: the growing spin half a second on, or a mouth pushed aside harder than a Starfury can follow, 15 m/s²: an Omega's bow reaches a
     fighter at its mouth before the turn counts as a swing) and ends for each craft once it is docked or let go.
   - **In only from before the lane** (`BayHolds.before`). After half a turn everybody is on the other side of the hull from their bay. A fighter is
     cleared in at its place to wait, or near its approach point on that side of the hull; until then it flies round to its place at a distance
     from the hull that is its own, so the two sides pass one outside the other. When a swing ends those still out get these distances anew, from the
     nearest on (`HangarBays._after_swing`): a last one never takes the wide way it was given among many.
-  - **A limit:** half a turn takes a bay to the other side, and a fighter needs some 35 s round the hull. A carrier that makes one every 32 s or
-    faster without end keeps some outside until it stops.
+  - **A limit:** half a turn takes a bay to the other side, and a fighter needs some 25 s of steady hull to come round it. A carrier that is steady for less between its
+    turns without end keeps some outside until it stops.
   - **Pads are dealt again** (`HangarTraffic.nearest_pads`) once the hull has steadied: each flies to the nearest, nobody across the hull. On
     their way they keep 60 m from one another (a raider fighter is 35 m across), 22 m on their own lane, and fly round at distances of their own.
 - **Told not to touch, never a ram.** The ram resolver's swept test, which decides above some 60 m/s between two fighters, heeds collision
@@ -177,7 +177,7 @@ brain's.
 Q210, Q212. With `friendly_fire` on, no capital's gun, beam or launcher that fires by itself fires a shot that would meet a friendly craft,
 capital or station (`native/src/friend_lane.rs`): an AI's, and the turrets of the player's own ship. What the player fires by hand is never held.
 
-- **The rule** is the pilots' own (`FireLane`): any ship its side does not hold hostile, as the capital perceives it, is spared, by
+- **The rule** is the pilots' own (`kernels/pilot.rs`, `fire_lane`): any ship its side does not hold hostile, as the capital perceives it, is spared, a civilian of no side too (a people that `hunts` holds those hostile and spares only its friends), by
   its bounding sphere, 5 m of clearance and the bolt's radius. The craft is led over the bolt's flight, with room to swerve at
   30 m/s2 meanwhile. One past a small target counts for 300 m more, where a miss would soon reach it; a big hull stops the bolt, and
   a beam's line runs to where it stops.
@@ -190,6 +190,10 @@ capital or station (`native/src/friend_lane.rs`): an AI's, and the turrets of th
   ahead just wait. A burst that cannot go on ends as it does for any other reason (§22.7).
 - **Beams.** One about to charge holds or takes another target; one charged waits; a sustained one goes off while a craft is in it
   and is on again when the line is clear, with the time it had left.
+- **The ship's own bay.** Where beams can swing across the way in and out (the Sharlin: `beam_lane_m` of its `carrier_launch` entry), a straight lane
+  before the mouth is shut to every beam of the ship, a pilot's too and with friendly fire off, while a craft flies in it or is about to
+  (`BayBeamLane`, `beam_kernels::bay_lane`): one whose line crosses it waits as for a friend. The hangar and the dock in turn let nobody through until
+  no beam has burned there for 0.2 s. Traffic goes first, so neither waits long.
 - **Launchers** hold while a friend, where it is now, stands on the round's way out as it turns or on the line from there to the target (a round
   that speeds up on a wide bend, asked piece by piece along it). They
   take another target as a gun does.
@@ -199,5 +203,6 @@ capital or station (`native/src/friend_lane.rs`): an AI's, and the turrets of th
 - **Cost.** A side's friends are listed once a tick, on the first shot that asks, and each question walks that list.
 - **Console.** Providers `capital_guns` and `beams`, key `friend_waits`.
 - **Tests.** Rust `friend_lane/tests.rs`, `capital_gun_kernels/tests/friends.rs`, and in the beams' own; GUT
-  `test_guns_spare_friends` (a parked wing, a capital across the line and beside it, friendly fire off, 1 and 6 threads, threaded and delayed); `test_carrier_guns_measure`
-  and `test_fleet_guns_measure` (balance) report the hits, the damage and the time held.
+  `test_guns_spare_friends` (a parked wing, a wall of shuttles of no side, of another people and of its own, the Shadows', a capital across the
+  line and beside it, friendly fire off, 1 and 6 threads, threaded and delayed). By hand,
+  `scripts/measure_friend_fire.gd -- carrier|fleet` reports the hits, the damage and the time held.

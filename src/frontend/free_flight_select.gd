@@ -44,10 +44,19 @@ func setup_free_flight() -> void:
 
 ## Whether any switch is on: the request's `encounters` flag, which tells the scene to start its director.
 func any_on() -> bool:
+	return any_switch_on()
+
+
+static func any_switch_on() -> bool:
+	return SWITCHES.any(func(entry: Dictionary) -> bool: return bool(Settings.get_value(entry["key"])))
+
+
+## A switch's row as it reads now ("Civilian traffic: on"); "" for a setting that is not one of them.
+static func switch_text(key: StringName) -> String:
 	for entry: Dictionary in SWITCHES:
-		if bool(Settings.get_value(entry["key"])):
-			return true
-	return false
+		if entry["key"] == key:
+			return "%s: %s" % [entry["label"], "on" if bool(Settings.get_value(key)) else "off"]
+	return ""
 
 
 ## The ship the request carries.
@@ -70,7 +79,7 @@ func open_ship_list() -> ShipListScreen:
 ## Makes `type` the ship to fly: kept in the setting, shown in the row and the panel.
 func choose(type: StringName) -> void:
 	ship = FreeFlightShips.resolve(type)
-	Settings.set_value(FreeFlightShips.SETTING, String(ship))
+	Settings.change(FreeFlightShips.SETTING, String(ship))
 	if _ship_row != null:
 		_ship_row.text = _ship_text()
 	if view != null:
@@ -93,11 +102,9 @@ func _ship_text() -> String:
 
 
 func _toggle(key: StringName) -> void:
-	Settings.set_value(key, not bool(Settings.get_value(key)))
+	Settings.change(key, not bool(Settings.get_value(key)))
 	_refresh(key)
 
 
 func _refresh(key: StringName) -> void:
-	for entry: Dictionary in SWITCHES:
-		if entry["key"] == key:
-			(_buttons[key] as Button).text = "%s: %s" % [entry["label"], "on" if bool(Settings.get_value(key)) else "off"]
+	(_buttons[key] as Button).text = switch_text(key)

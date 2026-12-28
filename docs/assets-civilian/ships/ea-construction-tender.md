@@ -1,6 +1,7 @@
 # EA construction tender (ea_construction_tender)
 
-Generator: tools/procgen/assets/ea_work_ships.py, with ship-specific parts and the shared civilian build_craft pipeline. Both work ships are unarmed (Q49, Q53).
+Generator: tools/procgen/assets/ea_work_ships.py, with ship-specific parts and the shared civilian build_craft pipeline. Both work ships are unarmed (Q49, Q53). Its fire
+button is a welder that repairs ships ([§15.18](../../architecture/combat/tender-welder.md)); the tool is the tip of the upper grab arm, (0, 0.79, -5.0) in the body frame.
 
 ## Design and build
 

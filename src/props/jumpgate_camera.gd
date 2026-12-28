@@ -194,16 +194,29 @@ func shot_context(arrival_s: float) -> Dictionary:
 	}
 
 
-# What the way back's takes read: where the gate places the ship and how fast it comes out, and what a camera must
-# keep clear of.
+# What the way back's takes read: where the gate places the ship, how it comes out, its hull and the sun, and what a camera keeps clear of.
 func arrival_context() -> Dictionary:
+	var body: RigidBody3D = services.ship.flown_body()
 	return {
 		"gate": jump_gate, "ship": services.ship, "gate_actor": _gate_key(),
-		"arrival_pose": arrival_pose.call(), "arrival_velocity": jump_gate.arrival_velocity(),
+		"arrival_pose": arrival_pose.call(), "clear_m": jump_gate.vortex.fit.depth_m + _half_length_m(),
+		"slowed_pose": slowed_pose(),
+		"half_m": (body as CapitalShip).half_extents() if body is CapitalShip else Vector3.ONE * services.ship.bounding_radius(),
+		"to_sun": services.space_environment.key_star.global_basis.z if services.space_environment != null else Vector3.ZERO,
 		"space": services.world.get_world_3d().direct_space_state,
 		"planet": services.flight_reference.body_near(jump_gate.global_position) if services.flight_reference != null else null,
 		"seed_extra": roundi(SimClock.now() * 10.0),
 	}
+
+
+# Where the player's ship has slowed down after it came out of the gate: normal space takes its speed from the mouth on.
+func slowed_pose() -> Transform3D:
+	var frame: Transform3D = jump_gate.vortex.true_frame()
+	return frame * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -_half_length_m() - JumpPassageRules.slow_m()))
+
+
+func _half_length_m() -> float:
+	return _jump.clear_m - GateJump.CLEAR_M
 
 
 # When the run-in starting now brings the ship to the mouth: from its distance to the mouth's plane and its speed along the axis,
@@ -312,8 +325,11 @@ func actor_pose(actor: String) -> Variant:
 		if services.ship.visible or _player_pose == null:
 			_player_pose = services.ship.get_global_transform_interpolated()
 		return _player_pose  # gone through the ring, the shot holds where it last saw the ship
-	if jump_gate != null and is_instance_valid(jump_gate) and actor == _gate_key():
-		return jump_gate.global_transform
+	if jump_gate != null and is_instance_valid(jump_gate):
+		if actor == _gate_key():
+			return jump_gate.global_transform
+		if actor == GateShotPool.SLOWED_ACTOR:
+			return slowed_pose()
 	return null
 
 

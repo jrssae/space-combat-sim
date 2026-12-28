@@ -24,8 +24,13 @@ var reach := PackedFloat64Array()
 ## Each contact's `Targetable.RadarMark` : a ship, a civilian hull (its role, not its faction, M7-T56), a navigation
 ## target or a station.
 var marks := PackedByteArray()
-## Each contact's extent, m: a station's bounding radius, so its rectangle takes its real size on the radar; 0 for the rest.
+## Each contact's extent, m: a station's bounding radius, so its rectangle takes its real size on the radar; 0 for the rest, and
+## `BY_HULL` for a station drawn by its hull, whose position is then the nearest point of it.
 var extents := PackedFloat64Array()
+## The stations drawn by their hulls: contact id -> [its `ScsRadarHull`, where that one's pieces are now].
+var hulls: Dictionary[int, Array] = {}
+
+const BY_HULL: float = -1.0
 
 
 func size() -> int:
@@ -51,7 +56,7 @@ static func gather(tree: SceneTree, own_body: Node3D, sensor_range_m: float) -> 
 	out.marks = rows[4]  # the core knows a civilian ship (1, `RadarMark.CIVILIAN`)
 	out.faction_names.assign(sim.core.factions())
 	out.extents.resize(out.ids.size())
-	_add_marks(out)
+	_add_marks(out, own_body.global_position)
 	_add_mines(out, own_body, sensor_range_m)
 	return out
 
@@ -86,8 +91,8 @@ static func _mark_of(info: TargetInfo) -> int:
 
 
 # The marks the core's rows do not carry (`Targetable.radar_marks`: the stations, the navigation targets, the civilian liners),
-# each found among the contacts natively: a few dozen finds over the frame's contacts. A station brings its extent too.
-static func _add_marks(out: RadarContacts) -> void:
+# each found among the contacts natively: a few dozen finds over the frame's contacts. A station brings its hull too, or its extent.
+static func _add_marks(out: RadarContacts, own_position: Vector3 = Vector3.ZERO) -> void:
 	if out.extents.size() != out.ids.size():
 		out.extents.resize(out.ids.size())
 	var listed: Dictionary = Targetable.radar_marks()
@@ -96,9 +101,16 @@ static func _add_marks(out: RadarContacts) -> void:
 		if k < 0:
 			continue
 		out.marks[k] = listed[id]
-		var station := instance_from_id(id) as Targetable
-		if listed[id] == Targetable.RadarMark.STATION and station != null:
-			out.extents[k] = station.get_bounding_radius()
+		var marker := instance_from_id(id) as Targetable
+		if listed[id] != Targetable.RadarMark.STATION or marker == null:
+			continue
+		var station := marker.get_parent() as Station
+		if station == null or station.surfaces.radar_hull == null:
+			out.extents[k] = marker.get_bounding_radius()
+			continue
+		out.hulls[id] = [station.surfaces.radar_hull, station.radar_places()]
+		out.extents[k] = BY_HULL
+		out.positions[k] = station.nearest_hull(own_position)
 
 
 # The mines of every field the ship's side may see (M10-T15, Q20): its own and its friends' always, a hostile one only within 1 km

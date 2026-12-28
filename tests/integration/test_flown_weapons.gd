@@ -3,14 +3,14 @@ extends TestSteps
 ## button cycles the modes the hull has; what turns by itself fires on its own; the selected target sets where shots cross.
 
 const MODES: Dictionary = {
-	&"raider_strike_carrier": [], &"ea_asimov": [], &"ea_mining_transport": [], &"ea_explorer": [],
+	&"raider_strike_carrier": [], &"ea_asimov": [], &"ea_mining_transport": [], &"ea_earthforce_one": [], &"ea_explorer": [],
 	&"ea_omega": ["guns", "beams", "missiles"],
 	&"ea_nova": ["guns"],
 	&"ea_hyperion": ["guns", "beams", "torpedoes"],
 	&"ea_warlock": ["beams", "torpedoes"],
-	&"centauri_vorchan": ["guns", "mines"],
-	&"centauri_vorchan_ii": ["guns", "mines"],
-	&"brakiri_avioki": ["guns"], &"centauri_primus": [], &"minbari_sharlin": ["beams"],
+	&"centauri_vorchan": ["guns"],
+	&"centauri_vorchan_ii": ["guns"],
+	&"brakiri_avioki": ["guns"], &"centauri_primus": [], &"centauri_primus_driver": ["mass driver"], &"minbari_sharlin": ["beams"],
 	&"isa_whitestar": ["guns", "beams"], &"isa_victory": ["beams", "big gun"],
 	&"narn_gquan": ["guns", "beams", "mines"], &"drakh_raider": ["beams"],
 	&"drazi_sunhawk": ["guns", "beams", "missiles"],
@@ -19,6 +19,7 @@ const MODES: Dictionary = {
 	&"shadow_battlecrab": ["beams", "collapser"], &"shadow_battlecrab_1500": ["beams", "collapser"],
 	&"shadow_battlecrab_2000": ["beams", "collapser"], &"shadow_scout": ["guns"],
 	&"drakh_carrier": ["beams"], &"vorlon_destroyer": ["beams"], &"vorlon_heavy_cruiser": ["beams"],
+	&"varn_exile": ["guns"],
 }
 ## How many mounts each mode has on each hull; the rest fire on their own.
 const ON_TRIGGER: Dictionary = {
@@ -29,6 +30,7 @@ const ON_TRIGGER: Dictionary = {
 	&"centauri_vorchan": {FlownWeapons.Mode.GUNS: 2, FlownWeapons.Mode.OWN: 6},
 	&"centauri_vorchan_ii": {FlownWeapons.Mode.GUNS: 2, FlownWeapons.Mode.OWN: 6},
 	&"brakiri_avioki": {FlownWeapons.Mode.GUNS: 4, FlownWeapons.Mode.OWN: 4}, &"centauri_primus": {FlownWeapons.Mode.OWN: 8},
+	&"centauri_primus_driver": {FlownWeapons.Mode.OWN: 6},
 	&"minbari_sharlin": {FlownWeapons.Mode.BEAMS: 4, FlownWeapons.Mode.OWN: 15},
 	&"isa_whitestar": {FlownWeapons.Mode.GUNS: 4, FlownWeapons.Mode.BEAMS: 1},
 	&"narn_gquan": {FlownWeapons.Mode.GUNS: 2, FlownWeapons.Mode.BEAMS: 2},
@@ -43,6 +45,7 @@ const ON_TRIGGER: Dictionary = {
 	&"shadow_scout": {FlownWeapons.Mode.GUNS: 1},
 	&"drakh_carrier": {FlownWeapons.Mode.BEAMS: 1, FlownWeapons.Mode.OWN: 6}, &"vorlon_destroyer": {FlownWeapons.Mode.BEAMS: 1},
 	&"vorlon_heavy_cruiser": {FlownWeapons.Mode.BEAMS: 1},
+	&"varn_exile": {FlownWeapons.Mode.GUNS: 4, FlownWeapons.Mode.OWN: 8},
 }
 
 var main: Main = null
@@ -214,17 +217,53 @@ func test_a_press_switches_the_beams_on_and_the_next_off(p: StringName = use_par
 	assert_eq(beams.lines_last, 0)
 
 
-## The small craft with beams, on the same button.
-func test_a_fighters_beams_switch_too(p: StringName = use_parameters([&"minbari_nial", &"minbari_flyer"])) -> void:
+## The small craft with beams: a press is one beam, with nothing to switch off.
+func test_a_fighters_press_fires_one_beam(p: StringName = use_parameters([&"minbari_nial", &"minbari_flyer"])) -> void:
 	await _main(p)
-	assert_eq(main._build_hud_input().beams, "off")
+	var shots: Array[int] = [0]
+	main.cannon.shot_fired.connect(func(_muzzle: int, _at: Vector3) -> void: shots[0] += 1)
+	assert_eq(main._build_hud_input().beams, "", "neither on nor off")
 	await _tap_fire()
-	assert_true(main.cannon.beams_on())
-	assert_eq(main._build_hud_input().beams, "on")
 	await _ticks(30)
-	assert_lt(main.cannon.charge_fraction(), 0.95, "it burns with the button let go")
-	await _tap_fire()
-	assert_eq(main._build_hud_input().beams, "off")
+	assert_eq(shots[0], 1)
+	_source().hold(InputAdapter.FIRE)
+	await _ticks(60)
+	assert_eq(shots[0], 2, "held for a second: one more")
+	_source().release(InputAdapter.FIRE)
+	main.queue_free()
+	await _ticks(2)
+
+
+## The diamond stands on what the chosen beam reaches, and on nothing else: the target, led by nothing, and off it past the beam's end.
+func test_the_diamond_shows_what_the_chosen_beam_reaches(p: Array = use_parameters([
+		[&"ea_omega", 7000.0], [&"minbari_nial", 1500.0], [&"vorlon_fighter", 1500.0]])) -> void:
+	var seat: FlownCapital = await _main(p[0])
+	if seat != null:
+		await _next_mode()
+		assert_eq([seat.weapons.mode_name(), seat.weapons.beam_reach_m()], ["beams", p[1]])
+	assert_true(_exec("spawn raider 500").ok)
+	await _ticks(2)
+	var raider: Combatant = main.ships.alive(ShipPool.DEFAULT_TYPE)[0]
+	var ahead := func(share: float) -> void: raider.ship.reset_to(
+			main.ship.flown_body().global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -share * float(p[1]))))
+	ahead.call(0.8)
+	raider.ship.linear_velocity += main.ship.global_basis.x * 80.0
+	await _ticks(2)
+	assert_true(main.ship.targeting.select_id(raider.targetable.get_instance_id()))
+	await _ticks(1)
+	var input: HudInput = main._build_hud_input()
+	assert_eq([input.is_beam, input.beam_reaches], [true, true], "in reach")
+	var f: HudFrame = HudLayout.compute(input)
+	assert_true(f.lead_visible)
+	assert_almost_eq(f.lead_pos, HudLayout.project(input, input.target.position)["pos"] as Vector2, Vector2.ONE * 0.01, "on the target, not ahead of it")
+	ahead.call(1.2)
+	await _ticks(1)
+	input = main._build_hud_input()
+	assert_false(input.beam_reaches, "past its end")
+	assert_false(HudLayout.compute(input).lead_visible)
+	if seat != null:
+		await _next_mode()
+		assert_false(main._build_hud_input().is_beam, "a missile is no beam")
 	main.queue_free()
 	await _ticks(2)
 
@@ -377,18 +416,19 @@ func _sight(seat: FlownCapital) -> Vector3:
 	return seat.capital.global_transform.affine_inverse() * seat.weapons.sight_point()
 
 
-## The trigger alone fires the launchers: with nothing selected both of the Omega's, one in each side, send their rounds ahead.
+## The trigger alone fires the launchers: with nothing selected two presses send a round ahead from each of the Omega's, one in each side.
 func test_missiles_fly_ahead_with_nothing_selected() -> void:
 	var seat: FlownCapital = await _main(&"ea_omega")
 	await _next_mode()
 	await _next_mode()
 	assert_eq(seat.weapons.mode_name(), "missiles")
 	assert_eq(seat.targeting.selected_id(), 0)
-	main.debug_fire = true
+	await _tap_fire()
+	await _tap_fire()
+	assert_lt(seat.weapons.readiness(), 1.0, "the pause between two")
 	await _ticks(20)
-	main.debug_fire = false
 	assert_eq(_guns().missiles_launched, 2, "one from each side")
-	assert_lt(seat.weapons.readiness(), 1.0, "then they reload")
+	assert_eq(seat.weapons.tubes(), Vector3i(2, 4, 38))
 	await _ticks(100)
 	var rounds: PackedVector3Array = _rounds(seat)
 	assert_eq(rounds.size(), 2)
@@ -409,9 +449,9 @@ func test_missiles_steer_for_the_selected_enemy_astern() -> void:
 	raider.ship.set_physics_process(false)
 	await _ticks(2)
 	assert_true(seat.targeting.select_id(raider.targetable.get_instance_id()))
-	main.debug_fire = true
+	await _tap_fire()
+	await _tap_fire()
 	await _ticks(20)
-	main.debug_fire = false
 	assert_eq(_guns().missiles_launched, 2, "away, though it lies astern of both launchers")
 	await _ticks(60)
 	var before: PackedVector3Array = _rounds(seat)
@@ -433,11 +473,11 @@ func test_torpedoes_fire_with_nothing_selected() -> void:
 	main.debug_fire = true
 	await _ticks(20)
 	main.debug_fire = false
-	assert_gt(_guns().missiles_launched, 0)
+	assert_eq(_guns().missiles_launched, 1, "one a press, however long it is held")
 
 
-func test_mines_drop_astern_on_the_trigger(type: StringName = use_parameters([&"centauri_vorchan", &"narn_gquan"])) -> void:
-	var seat: FlownCapital = await _main(type)
+func test_mines_drop_astern_on_the_trigger() -> void:
+	var seat: FlownCapital = await _main(&"narn_gquan")
 	while seat.weapons.mode_name() != "mines":
 		await _next_mode()
 	var field: MineField = MineField.battle(main.world)

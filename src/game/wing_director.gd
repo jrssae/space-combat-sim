@@ -33,8 +33,8 @@ extends Node
 ##
 ## Wing hulls (M10 Q120): which hulls fly together is `WingFit`'s (`hull_refusal`). The player in any other hull flies alone
 ## (`player_flies_alone`): it leads no wing and `player_wing` is null, so no wingman, order, roster or replenish reaches it.
-## A change of ship in flight hands the player's wing to its first wingman (`release_player`, as a lead that docks does) and
-## takes it back in a wing hull (`retake_player`).
+## A change of ship or livery in flight hands the player's wing to its first wingman (`release_player`, as a lead that docks
+## does), and the player takes the lead of a wing again (`WingChange`).
 ##
 ## Flights of three (M8-T19, D85): a squadron split into flights is several wings of one name (`WingFlights`).
 ##
@@ -68,7 +68,7 @@ var flight_rules: FlightRules = FlightRules.shared()
 ## A squadron's most ships at once, by lowered name: what its losses on a capital ship count from (M10-T16).
 var _squadron_peak: Dictionary = {}
 var _abort_share: float = -1.0
-# The wing the player left for a hull with no wing (`release_player`), taken back by `retake_player`.
+# The wing the player left for a hull with no wing (`release_player`), for `take_left_wing`.
 var _left_wing: Wing = null
 
 
@@ -87,6 +87,16 @@ func _exit_tree() -> void:
 func setup(p_world: WorldFrame, p_pool: ShipPool = null) -> void:
 	world = p_world
 	pool = p_pool
+	if pool != null and not pool.acquired.is_connected(_on_somebody_new):
+		pool.acquired.connect(_on_somebody_new)
+
+
+# A ship of the pool starts its next life in no wing, also when it left play and came back within one tick.
+func _on_somebody_new(c: Combatant) -> void:
+	for wing: Wing in wings:
+		wing.remove_member(c)
+		if wing.leader == c:
+			wing.leader = null
 
 
 ## A new wing led by `leader` (empty, COVER ME, finger-four).
@@ -209,11 +219,19 @@ func _lead(wing: Wing, ship: Combatant) -> void:
 		pilot.context.clear_wing()
 		WingFit.give_rally(pilot)
 		if wing.flight > 0 and pilot.behaviour(&"formation") == null:
-			pilot.add_behaviour(BehaviourFormation.new(pilot.profile))  # a flight's lead forms on its squadron's (M8-T19)
+			pilot.add_behaviour(AiBehaviour.new(&"formation"))  # a flight's lead forms on its squadron's (M8-T19)
+		WingFit.patrol(wing, pilot)
 	wing.leader = ship
 	WingFit.paint(wing, ship, 1 if wing.flight == 0 else WingFit.wing_number(wing, ship.display_name, wing.first_number), pool)
-	if old != null and old != ship and not old.is_player and old.damageable != null and old.damageable.is_active():
+	if old != null and old != ship and not old.is_player and _in_play(old):
+		WingFit.end_patrol(_pilot_of(old))
 		add_member(wing, old)
+
+
+## Makes `ship` lead `wing` and briefs it: the old lead, still flying, takes a slot.
+func take_lead(wing: Wing, ship: Combatant) -> void:
+	_lead(wing, ship)
+	refresh(wing)
 
 
 ## Makes `wing`, which the player leads, the player's own flight (M8-T19, D85): it keeps only a flight's slots, so only those
@@ -307,37 +325,25 @@ func release_player(player: Combatant) -> void:
 		_left_wing = wing
 
 
-## The player is back in a wing hull (Q120): it leads the wing it left if that still flies, else a new empty one that fills
-## as the player's wing always does. Returns the player's wing.
-func retake_player(player: Combatant) -> Wing:
-	player_flies_alone = false
+## The wing the player left for a hull with no wing, if it still flies, for it to take back or send elsewhere; the director
+## forgets it.
+func take_left_wing() -> Wing:
 	var wing: Wing = _left_wing if _left_wing != null and wings.has(_left_wing) else null
 	_left_wing = null
-	if wing == null:
-		wing = create_wing(player_wing_name, player)
-		wing.home = player.home
-		return wing
-	_lead(wing, player)  # its AI lead, if still flying, takes a slot again
-	refresh(wing)
 	return wing
 
 
-## Calls the player's wing `wing_name` from now on, and with it every flight of its squadron: callsigns and paint follow. Returns the
-## callsigns that changed, old -> new.
-func rename_player_wing(wing_name: String) -> Dictionary:
-	player_wing_name = wing_name
-	var wing: Wing = player_wing()
-	if wing == null or wing.leader == null or not wing.leader.is_player or wing.name == wing_name:
-		return {}
-	var renamed: Dictionary = {}
-	for each: Wing in (flights_of(wing.name) if wing.flight > 0 else ([wing] as Array[Wing])):
-		renamed.merge(WingReplenish.rename(each, wing_name, pool))
-	return renamed
+## The wing the player left does not take him back.
+func forget_left_wing() -> void:
+	_left_wing = null
 
 
-## Forwards to `WingFit.hull_refusal`.
+## Why `ship` may not fly in `wing`, or "": its hull does not fit (`WingFit.hull_refusal`), or it is hostile to the wing's leader.
 func hull_refusal(wing: Wing, ship: Combatant) -> String:
-	return WingFit.hull_refusal(wing, ship, pool, player_flies_alone)
+	var unfit: String = WingFit.hull_refusal(wing, ship, pool, player_flies_alone)
+	if unfit.is_empty() and wing != null and wing.leader != null and ship != null and Factions.is_hostile(wing.leader.faction, ship.faction):
+		return "it is hostile to its leader"
+	return unfit
 
 
 ## Puts a ship in play into `slot` of `wing` (-1: the one `Wing.fill_order` picks) and briefs its pilot. Returns the slot, or -1 when the
@@ -345,7 +351,7 @@ func hull_refusal(wing: Wing, ship: Combatant) -> String:
 ## would drop it).
 func add_member(wing: Wing, member: Combatant, slot: int = -1) -> int:
 	var pilot: AiPilot = _pilot_of(member)
-	if wing == null or pilot == null or member.damageable == null or not member.damageable.is_active():
+	if wing == null or pilot == null or not _in_play(member):
 		return -1
 	if not hull_refusal(wing, member).is_empty():
 		return -1
@@ -354,7 +360,7 @@ func add_member(wing: Wing, member: Combatant, slot: int = -1) -> int:
 		return -1
 	WingFit.paint(wing, member, WingFit.wing_number(wing, member.display_name, at + wing.first_number), pool)
 	if pilot.behaviour(&"formation") == null:
-		pilot.add_behaviour(BehaviourFormation.new(pilot.profile))
+		pilot.add_behaviour(AiBehaviour.new(&"formation"))
 	WingFit.give_rally(pilot)
 	refresh(wing)
 	return at
@@ -483,7 +489,6 @@ func _physics_process(delta: float) -> void:
 		refresh(wing)
 
 
-## Drops the members that are down and briefs the others (see the class notes). Runs every tick; public for the tests.
 ## The player is back after its death (M8-T17; maintainer, 2026-11-20: they fly back, no teleport): its wing drops whatever it
 ## was doing for the player (a jump's break-off) and is briefed under its order again, so its wingmen fly back to their slots
 ## round the respawned player as formation flies them (far off at the profile's cruise plus `FormationState`'s far extra,
@@ -495,6 +500,7 @@ func regroup(wing: Wing) -> void:
 	refresh(wing)
 
 
+## Drops the members that are down and briefs the others (see the class notes). Runs every tick; public for the tests.
 func refresh(wing: Wing) -> void:
 	var shot_down: bool = false
 	for member: Combatant in wing.members():

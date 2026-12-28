@@ -1,8 +1,8 @@
 extends GutTest
 ## The console command list (CLAUDE.md, M5-T24): `info.md` names every command and state provider the game registers, and
 ## nothing the game does not. The scenes that register different things are booted one after another (free flight in a fighter and
-## in a capital, the combat sandbox, a mission, the instructor's route, the front end) and the console's registry is read after
-## each; the autoloads' own entries are there throughout. A task that adds a command or a provider without listing it fails here.
+## in a capital, the combat sandbox, the dogfight, a mission, the instructor's route, the front end) and the console's registry is
+## read after each; the autoloads' own entries are there throughout. A task that adds a command or a provider without listing it fails here.
 ## M6-T18 folded `test_info_md` (the sandbox's entries) into this file.
 
 const INFO_PATH: String = "res://info.md"
@@ -13,6 +13,7 @@ const PROVIDERS_HEADING: String = "## State providers"
 const UNBOOTABLE_WHERE_PREFIX: String = "benchmark"
 const MISSION_PATH: String = "res://tests/fixtures/missions/test_mission.json"
 const ROUTE_PATH: String = "res://data/scenarios/instructor_route.json"
+const DOGFIGHT_PATH: String = "res://data/scenarios/dogfight.json"
 const CAPITAL: StringName = &"ea_omega"
 const ARMED_FIGHTER: StringName = &"ea_thunderbolt"
 const SETTLE_TICKS: int = 4
@@ -43,6 +44,7 @@ func _collect() -> void:
 	await _in_flight("free flight in a capital", ScenarioLoader.FREE_FLIGHT_PATH, CAPITAL)
 	await _in_flight("free flight in a fighter with missiles", ScenarioLoader.FREE_FLIGHT_PATH, ARMED_FIGHTER)
 	await _in_flight("sandbox", ScenarioLoader.SANDBOX_PATH)  # AI ships, so the AI and the flight batch register theirs
+	await _in_flight("dogfight", DOGFIGHT_PATH)  # its objective without a mission
 	await _in_flight("mission", MISSION_PATH)
 	await _in_flight("instructor route", ROUTE_PATH)
 	await _in_front_end()

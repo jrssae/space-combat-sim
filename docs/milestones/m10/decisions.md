@@ -610,3 +610,4 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q638 | SUPPORT where Control says keep clear (2026-12-28, T317) | Both stay, in `centauri_hunters` and `black_ship` |
 | Q639 | The events' time limits (2026-12-28, T318) | As built: 220 s to 10 minutes, sooner when an event is decided |
 | Q640 | Objectives in the missions (2026-12-28, T326) | "make sure the **objective targeting works for missions too**. i think only the civilian escort has an objective to highlight currently" |
+| Q641 | Release 0.5.2 (2026-12-28, T48) | Work in progress on `main`, before M10's sounds (T44, T156): "**cut the release without my approval**. any fixes will go in the next release". A council of Opus 5.5 and Opus 5.6 read the new code first |

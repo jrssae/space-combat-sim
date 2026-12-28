@@ -10,6 +10,10 @@ var packed_hulls := PackedFloat64Array()
 ## Per body: each surface volume's section, as the core holds them.
 var volume_sections: Dictionary[String, PackedStringArray] = {}
 var core: Object = null
+## The doors whose leaves are hull while they are not open: the last volumes, after the sections'.
+var doors: Array[BayLeaves] = []
+
+var _hull_count: int = 0  # the hull's own volumes, before the doors'; known once it has a door
 
 
 ## Gives the sections' hit volumes to `sim_core` as the body's surface and each rotor's, with how the rotors turn, and sets how
@@ -21,7 +25,8 @@ func register(sim_core: Object, body_id: int, ship_name: String, rotors: Array[C
 	core.set_surface_owner(body_id, 0, false)
 	_check_volume_count(CapitalSections.HULL, body_id, ship_name)
 	for rotor: CapitalRotor in rotors:
-		# No spin in the core: a ram on the rotor takes the rotor's own motion (the hull's) instead of its skin's turn alone.
+		# No spin in the core: a ram on the rotor takes the rotor's own motion (the hull's) instead of its skin's turn alone. The
+		# pilots learn from the rotors' rows that it goes round (`Surface::turns`).
 		core.set_surface(rotor.get_instance_id(), rotor.packed_volumes, rotor.packed_hulls, 0.0)
 		core.set_surface_owner(rotor.get_instance_id(), body_id, false)
 		_check_volume_count(rotor.piece_name, rotor.get_instance_id(), ship_name)
@@ -29,10 +34,35 @@ func register(sim_core: Object, body_id: int, ship_name: String, rotors: Array[C
 	_set_landing(damageable, damage, rotors)
 
 
+## Puts `ship`'s doors into its hull as they stand now: their leaves are the last volumes of its surface, each hit as its bay's section.
+## Doors that stand open are not there.
+func lay_doors(ship: CapitalShip) -> void:
+	if doors.is_empty() or core == null or not is_instance_valid(core):
+		return
+	var shapes: Array[Dictionary] = []
+	var volumes: Array[HitShape] = []
+	var names := PackedStringArray()
+	for door: BayLeaves in doors:
+		door.follow(ship.damage, ship.damageable)
+		for leaf: HitShape in door.volumes():
+			volumes.append(leaf)
+			names.append(door.section)
+		shapes.append_array(door.shapes())
+	if _hull_count == 0:
+		_hull_count = ship.sections.volume_sections(CapitalSections.HULL).size()
+	core.set_surface_tail(ship.get_instance_id(), _hull_count, Station.pack_volumes(volumes), Station.pack_hulls(shapes, volumes))
+	var had: PackedStringArray = volume_sections.get(CapitalSections.HULL, PackedStringArray())
+	if not had.is_empty() and had.slice(_hull_count, _hull_count + names.size()) != names:  # leaves that are gone may stay named
+		volume_sections[CapitalSections.HULL] = had.slice(0, _hull_count) + names
+		_set_landing(ship.damageable, ship.damage, ship.rotors)
+
+
 ## Takes the body's surfaces (and each rotor's) out of the core and forgets it; the rotors keep the turn they had there.
 func clear(body_id: int, rotors: Array[CapitalRotor]) -> void:
 	if core != null and is_instance_valid(core):
 		core.clear_surface(body_id)
+		var names: PackedStringArray = volume_sections.get(CapitalSections.HULL, PackedStringArray())
+		volume_sections[CapitalSections.HULL] = names.slice(0, _hull_count) if _hull_count > 0 else names
 		CapitalRotorRows.take_turns(core, body_id, rotors)
 		core.capital_clear_rotors(body_id)
 		for rotor: CapitalRotor in rotors:

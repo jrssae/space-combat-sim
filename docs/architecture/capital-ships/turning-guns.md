@@ -10,11 +10,15 @@ native/src/capital_gun_arcs.rs      the arc's limits, the lay inside it, the nei
                                     test_sim_core's guard; Rust tests in capital_gun_arcs/tests.rs
 native/src/capital_gun_rows.rs      + set_mount_arc, set_mount_rest_tilt, set_mount_barrels, set_mount_body; arc_poses, the angles the models show
 src/capital/capital_gun_arcs.gd     CapitalGunArcs: a hardpoint's `arc` read into the rows' frame, and joined to the rows
+native/src/gun_house.rs             a housing with several weapons on it: its aim, its beams' lines, its launchers' places; gun_house_rows.rs the shell
+src/capital/capital_gun_house.gd    CapitalGunHouse: a hull's `gun_houses` read and joined to the rows
+src/capital/capital_gun_crest.gd    CapitalGunCrest: what goes round by itself on a turning gun, a body and a picture of its own
 src/capital/capital_gun_pair.gd     CapitalGunPair (a CapitalRotor): the model that turns, its body and hit surface, posed from the rows
 ```
 
 - **The data.** A mount stands on a base or a hinge and turns to one side of its ship when its hardpoint has `rig` (the asset that
-  moves), `rig_up` (its turning axis) and `arc`: `from_deg` to `to_deg`, from dead ahead round to the side away from the ship;
+  moves), `rig_up` (its turning axis) and `arc`: `from_deg` to `to_deg`, from dead ahead round to the side away from the ship
+  (from its `forward` when the axis itself looks dead ahead or astern);
   `rest_deg`; `tilt_deg`, the least and most it lifts from the plane it turns in: below 0 it dips toward its base, as far as its own
   hull allows, and still rests level (a hinge has 0 and 0 and takes only what its level line meets); optionally `floor_deg`, where the
   hull allows less at some bearings than at others: up to 12 `[bearing, lowest tilt]` points from dead ahead round, straight lines
@@ -28,6 +32,26 @@ src/capital/capital_gun_pair.gd     CapitalGunPair (a CapitalRotor): the model t
   swing for the helm, and fires once its barrels' line meets the hull. `rest_tilt_deg` is how high it rests. The brain counts it as
   locked ahead, so the bow is kept on the target, but never pitches the bow for it (`MOUNT_HINGED`); on its pilot's trigger it lies on the
   point its ship's guns share ([§22.18](flown-capital.md)), or level. The Hyperion's roof cannons (`ea_hyperion_guns.py`): 4 degrees below level to 41 above.
+- **A ring round the hull.** Barrels that stand all round a hull on one turning ring are one mount with `meet_m` on its hardpoint, the nearest the
+  bolts may meet. The ring turns until its middle line is on the lead, and then every barrel's bolt flies to that point, no nearer than
+  `meet_m`, so that all of them hit something smaller than the ring. Nothing of its own ship blocks such a mount: the hull stands inside the ring,
+  and the build's test keeps every barrel clear of it at every bearing and tilt. The first is the Centauri blockade platform's.
+- **A launcher that turns.** A `missile` mount may have an `arc` too, with `launch_deg`: how far off its tubes' line a target may lie for a round to
+  leave, and `turn_deg_s`, how fast it turns. It turns first, by the shorter way and as near as its arc lets it, and a round leaves only once
+  the tubes are laid, each from the mouth of the tube whose turn it is (`pitch_muzzles`). A pilot's trigger and the far tier's fire turn it as well.
+  Its cone for picking is `launch_deg` past every way it can turn. The first are the Aegis's pods (`ea_aegis_guns.py`), all the way round on their studs.
+- **An axis along the ship.** With `rig_up` dead ahead there is no "dead ahead round": bearings count from the mount's own `forward`.
+- **A housing with several weapons.** The hardpoints' `gun_houses` (kind `gun_house`) name a turning mount without a weapon of its own: `rig`, `rig_up`,
+  `arc`, `turn_dps`, `lift_dps`. A beam or a launcher whose entry says `rides: <its name>` goes with it. It lies on what its beams burn or want, else on
+  its ship's target, else on what a launcher on it holds, and goes back to rest with none.
+  - Its beams leave the model's muzzles and meet at the target, as a folding turret's do ([§22.33](big-gun-and-folding-turrets.md), `ScsBeamRows.ride`).
+  - The model's `rounds` say where each round of a launcher lies and which way it points. A round that steers leaves straight out of its cell, astern too, and
+    comes about by its launch turn; one that does not waits until its cell points within 12 degrees of the lead and flies straight there. The picture
+    shows the rounds that are left.
+  - A part of the model with the motion `spin` goes round about its own upright axis on the housing, with the shapes of the `spinning` piece. It hits, rams, and
+    breaks off as a rotating section does, and pushes nothing.
+  - A hit on any of it counts for the housing's section, and the housing turns while that stands. Near and far ships take the same step. A
+    far one's crescent is drawn at the turn it had last. The first is the Narn defense platform's.
 - **The neighbor rule.** `neighbor` names the pair beside it (`name`) and the rule the two share: only one of them at a time turns
   past abeam toward the other, which keeps `keep_off_deg` off its own way back; within `near_deg` of that way a pair is raised
   `near_tilt_deg` or more. The lay holds each pose to it every tick (`refresh`, `lay`), not only the picks; a pair waits beside the
@@ -42,7 +66,8 @@ src/capital/capital_gun_pair.gd     CapitalGunPair (a CapitalRotor): the model t
   `collision`, a hit surface of its own (hits are its section's), and the picture. `CapitalGuns` hands it the rows' angles after each step.
   A housing that turns but never tilts (the rig's `carriage` piece) is a second such body beside it, with no picture (`turns_only`).
   Neither blocks its own mount's line of fire (`Mount::body`), but both block the others'. When the hull breaks up it goes with its
-  section's chunk. The hull's far mesh does not have the pairs.
+  section's chunk. The hull's far mesh does not have the pairs: each is drawn beside it until its length spans 0.005 rad, or the rig's own
+  `seen_rad` for a model as big as a part of the hull, such as the Aegis's pods.
 - **Far and the brain.** The far tier's rolls (§22.14) take the same arc and neighbor rule. The brain weighs such a mount by a cone round
   the arc's middle, an approximation.
 - **Known gap.** No shot meets the turning guns of a ship in the far tier: it passes them and meets the hull behind. The rolls keep no
@@ -50,11 +75,11 @@ src/capital/capital_gun_pair.gd     CapitalGunPair (a CapitalRotor): the model t
   Hyperion a pose a pair a tick. A far hull's own sections still take the hit.
 - **Building a model.** `tools/procgen/parts/capital_gun_rigs.py` writes a rig with its `pair` piece (what tilts) and, for a gun whose
   housing turns but does not tilt, a `carriage` piece in the yaw node's frame.
-- **The Nova** (`tools/procgen/parts/ea_nova_guns.py`): 8 swivel pairs on the fore and aft brackets, 180 degrees outboard and 0 to 45 of tilt; 4 interceptor
+- **The Nova** (`tools/procgen/parts/ea_nova_guns.py`): 8 swivel pairs on the fore and aft brackets, 180 degrees outboard and 1 below level to 45 of tilt; 4 interceptor
   pairs, the same but down to 10 below level (`floor_deg`: less ahead and astern), so that two level Novas meet each other's bolts; and
   2 hangar pairs, 180 degrees and level. An interceptor pair cannot meet a shot coming in steeper than its tilt.
-- **Tests.** Rust `capital_gun_arcs::tests`; `capital_gun_kernels::tests::hinged`; GUT `test_ea_hyperion` (the hinge), `test_capital_gun_pairs` (arc, tilt, neighbor, body, fire, wreck),
-  `test_capital_gun_pair_threads` (two Novas, 1 against 6 threads, the cost), `test_capital_gun_mounts`, `test_capital_interceptors`;
+- **Tests.** Rust `capital_gun_arcs::tests`; `capital_gun_kernels::tests::house`; `capital_gun_kernels::tests::hinged`; `capital_gun_kernels::tests::pods` (launchers that turn); GUT `test_ea_hyperion` (the hinge), `test_capital_gun_pairs` (arc, tilt, neighbor, body, fire, wreck),
+  `test_capital_gun_pair_threads` (two Novas, 1 against 6 threads, the cost), `test_capital_gun_mounts`, `test_capital_interceptors`, `test_narn_defense_platform` (the housing);
   Python `test_ea_nova` (the arcs, the shapes, no pose reaching a crossing line).
 
 #### Add one to a hull

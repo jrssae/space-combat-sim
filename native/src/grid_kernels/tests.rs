@@ -7,7 +7,8 @@ use std::sync::Arc;
 use super::*;
 use crate::kernels::contact::sorted_cells_into;
 use crate::rows::{FLAG_HULL_ACTIVE, FLAG_RIGID, ROLE_SURFACE, Surface};
-use crate::turret_kernels::{PICK_REACH, REL_NEUTRAL};
+use crate::relations::NEUTRAL;
+use crate::turret_kernels::PICK_REACH;
 
 mod capitals;
 
@@ -16,14 +17,15 @@ const KIND_BEAM: u8 = 8;
 // Factions: 0 the station's people, 1 raiders (hostile), 2 a second hostile people, 3 neutral.
 const STRIDE: usize = 4;
 
-fn table() -> Vec<u8> {
-    let (f, n, h) = (REL_FRIENDLY, REL_NEUTRAL, REL_HOSTILE);
-    vec![
+fn table() -> Arc<Relations> {
+    let (f, n, h) = (FRIENDLY, NEUTRAL, HOSTILE);
+    let table = [
         f, h, h, n, //
         h, f, h, h, //
         h, h, f, h, //
         n, h, h, f,
-    ]
+    ];
+    Arc::new(Relations::new(STRIDE, &table).expect("four factions"))
 }
 
 // The station: one box 100 m across and 1 000 m long about its origin, spinning at `spin` about +z.
@@ -110,7 +112,6 @@ fn pick_with(rows: &Rows, m: &PickMount, latch: &Latch) -> i64 {
     let relations = table();
     let mut ctx = PickCtx {
         relations: &relations,
-        stride: STRIDE,
         latch,
         surface_rows: &surface_rows,
         grid: &grid,
@@ -163,16 +164,13 @@ fn a_knocked_out_mount_is_left_out_of_the_pick_and_shows_as_a_dead_point() {
     }
     m.out[1] = true;
     let mut job = tk::PickJob::default();
-    job.take_from(&m, &tk::Memory::default(), &table(), STRIDE, &tk::own_hull::Hulls::default(), &free_against(&[1]), &[STATION]);
+    job.take_from(&m, &tk::Memory::default(), &table(), &tk::own_hull::Hulls::default(), &free_against(&[1]), &[STATION]);
     let slots: Vec<u32> = job.mounts.iter().map(|p| p.slot).collect();
     assert_eq!(slots, vec![0], "the knocked-out heavy and the interceptor (main thread) are not picked for");
     let mut points = Vec::new();
     mount_points(&rows, &finder(&rows), &m, &mut points);
     assert_eq!(points.iter().map(|p| (p.slot, p.alive)).collect::<Vec<_>>(), vec![(0, true), (1, false), (2, true)]);
     assert!((points[0].at - Vector3::new(0.0, 52.0, 0.0)).length() < 1e-4, "at the mount's pivot on its body");
-    m.aside[2] = true;
-    mount_points(&rows, &finder(&rows), &m, &mut points);
-    assert_eq!(points.iter().map(|p| p.slot).collect::<Vec<_>>(), vec![0, 1], "a mount set aside is no point to aim at");
 }
 
 #[test]
@@ -240,6 +238,18 @@ fn the_latch_sets_once_per_side_and_holds_again() {
 }
 
 #[test]
+fn the_sides_a_people_is_free_against_stay_while_one_stations_grid_is_off() {
+    let mut latch = Latch::default();
+    latch.set(0, 1);
+    latch.set(2, 1);
+    latch.set(0, 3);
+    assert_eq!(latch.sides_free(0), vec![1, 3]);
+    assert!(latch.sides_free(1).is_empty());
+    latch.set_off(0, true);
+    assert_eq!(latch.sides_free(0), vec![1, 3], "their other stations fight on");
+}
+
+#[test]
 fn a_hit_frees_the_grid_on_the_station_or_a_friend_near_a_gun_only() {
     let rows = rows_with(
         &[
@@ -252,11 +262,11 @@ fn a_hit_frees_the_grid_on_the_station_or_a_friend_near_a_gun_only() {
     );
     let rel = table();
     let near = |p: Vector3| f64::from(p.length()) <= 3000.0;
-    assert!(hit_frees(&rows, 0, 1, 0, &rel, STRIDE, near), "the station hit by a raider");
-    assert!(hit_frees(&rows, 2, 1, 0, &rel, STRIDE, near), "a friend near a gun");
-    assert!(!hit_frees(&rows, 3, 1, 0, &rel, STRIDE, near), "a friend far off");
-    assert!(!hit_frees(&rows, 4, 1, 0, &rel, STRIDE, near), "a neutral is no friend");
-    assert!(!hit_frees(&rows, 0, 3, 0, &rel, STRIDE, near), "a neutral's shot does not free it");
+    assert!(hit_frees(&rows, 0, 1, 0, &rel, near), "the station hit by a raider");
+    assert!(hit_frees(&rows, 2, 1, 0, &rel, near), "a friend near a gun");
+    assert!(!hit_frees(&rows, 3, 1, 0, &rel, near), "a friend far off");
+    assert!(!hit_frees(&rows, 4, 1, 0, &rel, near), "a neutral is no friend");
+    assert!(!hit_frees(&rows, 0, 3, 0, &rel, near), "a neutral's shot does not free it");
 }
 
 // Bolts by `(kind, faction, at, velocity)`, each living 5 s.
@@ -294,7 +304,7 @@ fn an_interceptor_sees_only_hostile_shots_whose_path_meets_the_hull() {
     let mut out = Vec::new();
     let pivot = Vector3::new(0.0, 52.0, 0.0);
     let mut times = vec![NOT_SWEPT; bolts.ids.len()];
-    incoming(&rows, &[0], &bolts, 0, &table(), STRIDE, pivot, 1500.0, 0.0, &mut times, &mut out);
+    incoming(&rows, &[0], &bolts, 0, &table(), pivot, 1500.0, 0.0, &mut times, &mut out);
     let seen: Vec<u32> = out.iter().map(|c| c.bolt).collect();
     assert_eq!(seen, vec![0, 6]);
     assert!((out[0].hit_in_s - 750.0 / 350.0).abs() < 1e-3, "it meets the roof at y 50 ({})", out[0].hit_in_s);
@@ -313,13 +323,13 @@ fn the_batteries_sweep_each_bolt_against_the_hull_once_a_tick() {
     let mut times = vec![NOT_SWEPT; bolts.ids.len()];
     let (mut first, mut second) = (Vec::new(), Vec::new());
     let (top, side) = (Vector3::new(0.0, 52.0, 0.0), Vector3::new(52.0, 0.0, 0.0));
-    incoming(&rows, &[0], &bolts, 0, &table(), STRIDE, top, 1500.0, 0.0, &mut times, &mut first);
+    incoming(&rows, &[0], &bolts, 0, &table(), top, 1500.0, 0.0, &mut times, &mut first);
     assert_eq!(times[0], time_to_hull(&rows, &[0], &bolts, 0, 0.0).unwrap(), "kept as swept");
     assert!(times[1].is_nan() && times[2] == f64::INFINITY, "{times:?}");
     // A second battery reads the kept times: the same list as a fresh sweep gives.
-    incoming(&rows, &[0], &bolts, 0, &table(), STRIDE, side, 1500.0, 0.0, &mut times, &mut second);
+    incoming(&rows, &[0], &bolts, 0, &table(), side, 1500.0, 0.0, &mut times, &mut second);
     let mut fresh = Vec::new();
-    incoming(&rows, &[0], &bolts, 0, &table(), STRIDE, side, 1500.0, 0.0, &mut vec![NOT_SWEPT; 3], &mut fresh);
+    incoming(&rows, &[0], &bolts, 0, &table(), side, 1500.0, 0.0, &mut vec![NOT_SWEPT; 3], &mut fresh);
     assert_eq!(second, fresh);
     assert_eq!(first, second);
 }
@@ -340,7 +350,7 @@ fn a_battery_takes_only_a_projectile_inside_its_arc_that_the_hull_does_not_hide(
     ]);
     let mut times = vec![NOT_SWEPT; bolts.ids.len()];
     let mut list = Vec::new();
-    incoming(&rows, &[0], &bolts, 0, &table(), STRIDE, f.pivot, 1500.0, 0.0, &mut times, &mut list);
+    incoming(&rows, &[0], &bolts, 0, &table(), f.pivot, 1500.0, 0.0, &mut times, &mut list);
     assert_eq!(list.iter().map(|c| c.bolt).collect::<Vec<_>>(), vec![0, 1, 2], "all three come at the hull");
     assert!(list[0].hit_in_s < list[1].hit_in_s && list[1].hit_in_s < list[2].hit_in_s, "{list:?}");
     let from = tk::own_hull::line_start(&f);
@@ -366,8 +376,8 @@ fn an_interceptor_takes_a_missile_first_then_the_bolt_that_hits_soonest() {
 #[test]
 fn a_beam_is_never_interceptable() {
     let bolts = bolts_of(&[(KIND_BEAM, 1, Vector3::ZERO, Vector3::ZERO), (KIND_BOLT, 1, Vector3::ZERO, Vector3::ZERO)]);
-    assert!(!interceptable(&bolts, 0, 0, &table(), STRIDE));
-    assert!(interceptable(&bolts, 1, 0, &table(), STRIDE));
+    assert!(!interceptable(&bolts, 0, 0, &table()));
+    assert!(interceptable(&bolts, 1, 0, &table()));
 }
 
 #[test]
@@ -468,7 +478,7 @@ fn a_pulse_takes_the_first_hostile_projectile_it_meets_and_only_that() {
     ]);
     let mut scratch = PulseScratch::default();
     let mut hits = Vec::new();
-    pulse_hits(&bolts, &table(), STRIDE, &mut scratch, &mut hits);
+    pulse_hits(&bolts, &table(), &mut scratch, &mut hits);
     assert_eq!(hits.len(), 1, "{hits:?}");
     assert_eq!((hits[0].pulse, hits[0].target), (0, 4), "the missile it reached first");
     // A second pulse on the same path the same tick takes the next one; a spent pulse takes nothing.
@@ -478,14 +488,14 @@ fn a_pulse_takes_the_first_hostile_projectile_it_meets_and_only_that() {
         (KIND_BOLT, 1, v(20.0, 0.0, 0.0), v(-16.0, 0.0, 0.0), 0.3),
         (KIND_MISSILE, 1, v(14.0, 1.0, 0.0), v(-5.0, 0.0, 0.0), 2.0),
     ]);
-    pulse_hits(&two, &table(), STRIDE, &mut scratch, &mut hits);
+    pulse_hits(&two, &table(), &mut scratch, &mut hits);
     assert_eq!(hits.iter().map(|h| (h.pulse, h.target)).collect::<Vec<_>>(), vec![(0, 3), (1, 2)], "one projectile, one pulse");
     two.spent[0] = true;
-    pulse_hits(&two, &table(), STRIDE, &mut scratch, &mut hits);
+    pulse_hits(&two, &table(), &mut scratch, &mut hits);
     assert_eq!(hits.iter().map(|h| (h.pulse, h.target)).collect::<Vec<_>>(), vec![(1, 3)], "a spent pulse is gone");
     // No pulse in flight: nothing to do.
     let none = moving_bolts(&[(KIND_BOLT, 1, v(0.0, 0.0, 0.0), v(1.0, 0.0, 0.0), 0.3)]);
-    pulse_hits(&none, &table(), STRIDE, &mut scratch, &mut hits);
+    pulse_hits(&none, &table(), &mut scratch, &mut hits);
     assert!(hits.is_empty());
 }
 
@@ -501,7 +511,7 @@ fn a_pulse_does_not_meet_another_pulse_or_its_own_side() {
     ]);
     let mut scratch = PulseScratch::default();
     let mut hits = Vec::new();
-    pulse_hits(&bolts, &table(), STRIDE, &mut scratch, &mut hits);
+    pulse_hits(&bolts, &table(), &mut scratch, &mut hits);
     assert_eq!(hits.iter().map(|h| (h.pulse, h.target)).collect::<Vec<_>>(), vec![(1, 2)], "{hits:?}");
 }
 
@@ -777,6 +787,28 @@ fn a_gun_that_turns_only_so_far_takes_what_it_can_lay_on_first() {
 }
 
 #[test]
+fn the_guns_leave_an_enemys_ship_without_a_gun_alone_unless_told() {
+    let unarmed = (1, 1, Vector3::new(0.0, 400.0, 0.0), false);
+    let armed = (2, 1, Vector3::new(0.0, 900.0, 0.0), false);
+    let mut rows = rows_with(&[unarmed, armed, (10, 0, Vector3::new(0.0, 500.0, 0.0), false)], 0.0);
+    let free = free_against(&[1]);
+    assert_eq!(pick_with(&rows, &gun(MOUNT_LIGHT, 3000.0), &free), 1, "with a gun it is a target like any other");
+    rows.prey.harmless = Arc::new([1].into());
+    let mut covering = Latch::default();
+    covering.set_cover(0, 10, 2000.0);
+    for kind in [MOUNT_LIGHT, MOUNT_HEAVY, MOUNT_RAPID] {
+        assert_eq!(pick_with(&rows, &gun(kind, 3000.0), &free), 2, "the one behind it");
+        assert_eq!(pick_with(&rows, &gun(kind, 3000.0), &covering), 2, "under covering fire too");
+        let told = PickMount { only: 1, ..gun(kind, 3000.0) };
+        assert_eq!(pick_with(&rows, &told, &free), 1, "told, it fires at it");
+    }
+    rows.faction_ix[2] = 0;
+    assert_eq!(pick_with(&rows, &gun(MOUNT_LIGHT, 3000.0), &free), 0, "nobody else: it holds");
+    rows.prey.hunters = vec![true];
+    assert_eq!(pick_with(&rows, &gun(MOUNT_LIGHT, 3000.0), &free), 1, "a raiders' station goes for it");
+}
+
+#[test]
 fn a_gun_told_its_one_target_takes_it_alone_whatever_the_latch_says() {
     let near = (1, 1, Vector3::new(0.0, 400.0, 0.0), false);
     let far = (2, 1, Vector3::new(0.0, 900.0, 0.0), false);
@@ -819,7 +851,7 @@ fn the_pick_gives_a_split_twins_guns_two_targets_and_leaves_the_second_out_of_th
     m.kind[lead] = MOUNT_LIGHT;
     assert!(m.pair(lead, other));
     let mut job = tk::PickJob::default();
-    job.take_from(&m, &tk::Memory::default(), &table(), STRIDE, &tk::own_hull::Hulls::default(), &free_against(&[1]), &[STATION]);
+    job.take_from(&m, &tk::Memory::default(), &table(), &tk::own_hull::Hulls::default(), &free_against(&[1]), &[STATION]);
     tk::pick_all(&rows, finder(&rows), 0.0, &mut job, &grid_of(&rows));
     let target = |slot: usize| job.picks.iter().find(|p| p.slot == slot as u32).map(|p| p.target);
     assert_eq!((target(lead), target(other)), (Some(1), Some(2)), "the lead the nearer, the second the other");

@@ -246,7 +246,7 @@ func _hurt_side(k: int) -> void:
 	_hurt[k] = true
 	for ship: CapitalShip in _groups[k].live_capitals():
 		if float(side["drive_s"]) > 0.0 and ship.jump_drive != null:
-			ship.jump_drive.fired_at_s = SimClock.now() + float(side["drive_s"]) - ship.jump_drive.recharge_s
+			ship.jump_drive.spend(SimClock.now(), float(side["drive_s"]))
 		if ship.damage == null or float(side["hull"]) >= 1.0:
 			continue
 		var engines: Array = ship.damage.engines.keys()
@@ -271,3 +271,4 @@ func _pose(k: int) -> void:
 	for ship: CapitalShip in _groups[k].live_capitals():
 		if float(side["beacon_m"]) > 0.0:
 			ship.targetable.broadcast_range_m = float(side["beacon_m"])
+			ship.targetable.transponder_on = true

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import functools
 import itertools
+from typing import NamedTuple
 
 import numpy as np
 
@@ -23,13 +24,20 @@ DEEP_M, DEEP_SHADE = 46.0, 0.72
 OPEN = (0.34, 0.86)  # as open as a corner between two pipes, and as a pipe's back
 
 
-@functools.lru_cache(maxsize=1)
-def _filled() -> np.ndarray:
-    """Which voxels a face of the ship passes through."""
-    shape = np.round((HI - LO) / VOXEL_M).astype(int)
+class Grid(NamedTuple):
+    """How far it is free round every voxel of a box: the box's low corner, the directions, and along each the free way as a share of the
+    reach (a byte)."""
+
+    lo: np.ndarray
+    ways: np.ndarray
+    free: np.ndarray
+
+
+def _filled(tris: np.ndarray, lo: np.ndarray, hi: np.ndarray) -> np.ndarray:
+    """Which voxels of the box a face passes through."""
+    shape = np.round((hi - lo) / VOXEL_M).astype(int)
     out = np.zeros(shape, dtype=bool)
-    tris = np.concatenate([p[..., :3] for _, parts in hull.regions().values() for _, p in parts])
-    tris = tris[(tris.max(axis=1) > LO).all(axis=1) & (tris.min(axis=1) < HI).all(axis=1)]
+    tris = tris[(tris.max(axis=1) > lo).all(axis=1) & (tris.min(axis=1) < hi).all(axis=1)]
     a, u, v = tris[:, 0], tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]
     longest = np.sqrt(np.maximum((u * u).sum(axis=1), np.maximum((v * v).sum(axis=1), ((u - v) ** 2).sum(axis=1))))
     steps = np.maximum(np.ceil(longest / (0.6 * VOXEL_M)).astype(int), 1)
@@ -39,16 +47,15 @@ def _filled() -> np.ndarray:
         i, j = i[i + j <= n] / n, j[i + j <= n] / n
         for some in np.array_split(mine, len(mine) * len(i) // 2_000_000 + 1):
             p = (a[some][:, None] + i[None, :, None] * u[some][:, None] + j[None, :, None] * v[some][:, None]).reshape(-1, 3)
-            k = np.floor((p - LO) / VOXEL_M).astype(int)
+            k = np.floor((p - lo) / VOXEL_M).astype(int)
             k = k[((k >= 0) & (k < shape)).all(axis=1)]
             out[k[:, 0], k[:, 1], k[:, 2]] = True
     return out
 
 
-@functools.lru_cache(maxsize=1)
-def _free() -> tuple[np.ndarray, np.ndarray]:
-    """The directions, and from every voxel how far it is free along each, as a share of the reach (a byte)."""
-    filled = _filled()
+def grid_of(tris: np.ndarray, lo: np.ndarray, hi: np.ndarray) -> Grid:
+    """The free ways in a box among faces (``(k, 3, 3)``)."""
+    filled = _filled(tris, lo, hi)
     ways = np.array([w for w in itertools.product((-1, 0, 1), repeat=3) if any(w)])
     lengths = np.sqrt((ways * ways).sum(axis=1)) * VOXEL_M
     out = np.empty((len(ways), *filled.shape), dtype=np.uint8)
@@ -60,14 +67,19 @@ def _free() -> tuple[np.ndarray, np.ndarray]:
         for _ in range(count):
             free[here] = np.minimum(free[here], np.where(filled[here], 0, free[there] + 1))
         out[k] = np.round(free * (255.0 / count))
-    return ways / np.sqrt((ways * ways).sum(axis=1, keepdims=True)), out
+    return Grid(lo, ways / np.sqrt((ways * ways).sum(axis=1, keepdims=True)), out)
 
 
-def openness(p: np.ndarray, n: np.ndarray) -> np.ndarray:
-    """How much of the half sky over each point's face is free, 0 to 1; outside the grid all of it."""
-    ways, free = _free()
+@functools.lru_cache(maxsize=1)
+def _trenches() -> Grid:
+    return grid_of(np.concatenate([p[..., :3] for _, parts in hull.regions().values() for _, p in parts]), LO, HI)
+
+
+def openness(p: np.ndarray, n: np.ndarray, grid: Grid | None = None) -> np.ndarray:
+    """How much of the half sky over each point's face is free, 0 to 1; outside the grid all of it. Without a grid: in the G'Quan's trenches."""
+    lo, ways, free = grid or _trenches()
     out = np.ones(len(p))
-    at = (p + OFF_M * n - LO) / VOXEL_M - 0.5
+    at = (p + OFF_M * n - lo) / VOXEL_M - 0.5
     inside = np.flatnonzero(((at > 0.0) & (at < np.array(free.shape[1:]) - 1.001)).all(axis=1))
     for some in np.array_split(inside, len(inside) // 400_000 + 1):
         k = np.floor(at[some]).astype(int)
@@ -103,4 +115,4 @@ def shade(p: np.ndarray, n: np.ndarray) -> np.ndarray:
     return 1.0 - (1.0 - DEEP_SHADE * t * (2.0 - t)) * (0.04 + 0.96 * corner * np.sqrt(corner))
 
 
-__all__ = ["EDGE", "depth", "openness", "shade"]
+__all__ = ["EDGE", "Grid", "OPEN", "depth", "grid_of", "openness", "shade"]

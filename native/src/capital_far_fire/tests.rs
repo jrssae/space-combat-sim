@@ -5,7 +5,8 @@ use std::sync::Arc;
 use godot::builtin::Basis;
 
 use super::*;
-use crate::capital_gun_kernels::{GunSpec, ROLE_AC, ROLE_DUAL, WARHEAD_MISSILE, WARHEAD_NONE};
+use crate::capital_gun_kernels::{GunSpec, ROLE_AC, ROLE_AF, ROLE_DUAL, WARHEAD_MISSILE, WARHEAD_NONE};
+use crate::relations::{FRIENDLY, HOSTILE, Relations};
 use crate::rows::{FLAG_DISGUISE_SHIFT, FLAG_TIER, ROLE_COMBAT, ROLE_SURFACE, Surface};
 use crate::surface::from_packed;
 
@@ -83,8 +84,8 @@ fn gun(role: u8) -> GunSpec {
 }
 
 // Factions 0 and 1 hostile to each other, 2 friendly to everyone.
-fn table() -> Vec<bool> {
-    vec![false, true, false, true, false, false, false, false, false]
+fn table() -> Relations {
+    Relations::new(3, &[FRIENDLY, HOSTILE, FRIENDLY, HOSTILE, FRIENDLY, FRIENDLY, FRIENDLY, FRIENDLY, FRIENDLY]).expect("three factions")
 }
 
 struct Run {
@@ -93,7 +94,7 @@ struct Run {
     owners: Vec<Owner>,
     owner_of: Vec<u32>,
     owner_rows: Vec<i32>,
-    hostile: Vec<bool>,
+    relations: Relations,
     far: Far,
     tick: i64,
     hits: Vec<FarHit>,
@@ -114,7 +115,7 @@ impl Run {
             owners: vec![Owner { body: 1, bodies: vec![1], ..Owner::default() }, Owner { body: 2, bodies: vec![2], ..Owner::default() }],
             owner_of: vec![0],
             owner_rows: vec![0, 1],
-            hostile: table(),
+            relations: table(),
             far: Far::default(),
             tick: 0,
             hits: Vec::new(),
@@ -129,8 +130,7 @@ impl Run {
             rows,
             hull_rows: &hull_rows,
             owner_rows: &self.owner_rows,
-            hostile: &self.hostile,
-            factions: 3,
+            relations: &self.relations,
             row_of: |id: i64| rows.body_ids.iter().position(|&b| b == id),
             rest: Vector3::ZERO,
             tier_targets: true,
@@ -140,7 +140,7 @@ impl Run {
         step(
             &mut self.far,
             &mut self.mounts,
-            &self.owners,
+            &mut self.owners,
             &self.owner_of,
             &world,
             &clock,
@@ -190,8 +190,7 @@ fn a_line_meets_a_rotating_piece_standing_before_the_hull() {
         rows: &rows,
         hull_rows: &[],
         owner_rows: &[],
-        hostile: &[],
-        factions: 0,
+        relations: &Relations::default(),
         row_of: |body: i64| rows.body_ids.iter().position(|&b| b == body),
         rest: Vector3::ZERO,
         tier_targets: true,
@@ -219,8 +218,7 @@ fn a_line_meets_the_drum_of_a_far_hull_that_has_no_row() {
         rows: &rows,
         hull_rows: &[],
         owner_rows: &[],
-        hostile: &[],
-        factions: 0,
+        relations: &Relations::default(),
         row_of: |body: i64| rows.body_ids.iter().position(|&b| b == body),
         rest: Vector3::ZERO,
         tier_targets: true,
@@ -321,15 +319,18 @@ fn the_brains_order_takes_the_heavy_weapons() {
 #[test]
 fn the_targets_batteries_take_their_share() {
     let mut run = Run::duel(gun(ROLE_DUAL), (200.0, KIND_CAPITAL, 0));
-    let mut pd = Mount::new(2, 9, v(0.0, 10.0, 0.0), v(0.0, 1.0, 0.0), v(0.0, 0.0, -1.0), 100f64.to_radians(), false, 1.0, GunSpec { role: ROLE_PD, ..gun(ROLE_PD) });
+    // On its bow, where nothing of its own hull hides the shots.
+    let mut pd = Mount::new(2, 9, v(0.0, 10.0, 205.0), v(0.0, 1.0, 0.0), v(0.0, 0.0, -1.0), 100f64.to_radians(), false, 1.0, GunSpec { cycle_s: 0.25, range_m: 1500.0, ..gun(ROLE_PD) });
     pd.works = true;
     run.mounts.push(pd);
     run.owner_of.push(1);
-    run.run(120, 7);
+    run.run(600, 7);
     let landed = run.hits.len() as f64;
     let down = run.far.tally.bolts_down as f64;
     let share = down / (down + landed);
-    assert!((share - PD_SHARE).abs() < 0.08, "{down} of {} taken", down + landed);
+    let expected = take_chance(1500.0 / 0.25, 1800.0, 1);
+    assert!((share - expected).abs() < 0.08, "{down} of {} taken, {expected} expected", down + landed);
+    assert!(take_chance(6000.0, 1800.0, 2) < expected && take_chance(6000.0, 350.0, 1) > expected, "a tough shot gets by, a slow one less");
     // With its battery lost, nothing is taken.
     run.mounts[1].works = false;
     let before = run.far.tally.bolts_down;
@@ -426,4 +427,130 @@ fn a_far_ship_under_a_cease_fire_ends_its_burst_and_fires_no_more() {
     run.run(20, 7);
     assert!(run.mounts[0].shots - fired < 3, "the rest of a burst at most");
     assert_eq!((run.mounts[0].burst_fired, run.mounts[0].target), (0, 2), "still laid on its target");
+}
+
+// Flies the target round ship 1's turret at 1 km, `rate` rad/s, for `seconds`.
+fn orbit(run: &mut Run, rate: f64, seconds: i64) {
+    for k in 0..seconds * TPS {
+        let (s, c) = (rate * k as f64 / TPS as f64).sin_cos();
+        run.rows.positions[1] = v((1000.0 * s) as f32, 10.0, (-1000.0 * c) as f32);
+        run.rows.velocities[1] = v((1000.0 * rate * c) as f32, 0.0, (1000.0 * rate * s) as f32);
+        run.tick(7);
+    }
+}
+
+#[test]
+fn a_far_turret_too_slow_for_a_crossing_fighter_does_not_fire_at_it() {
+    let mut slow = Run::duel(GunSpec { traverse_rad_s: 0.1, ..gun(ROLE_DUAL) }, (12.0, KIND_SHIP, 0));
+    orbit(&mut slow, 0.2, 25);
+    assert_eq!(slow.mounts[0].shots, 0, "it trails behind the fighter as it would near");
+    let mut quick = Run::duel(gun(ROLE_DUAL), (12.0, KIND_SHIP, 0));
+    orbit(&mut quick, 0.2, 25);
+    assert!((21..=27).contains(&quick.mounts[0].shots), "one that keeps up fires its full cycles ({})", quick.mounts[0].shots);
+}
+
+#[test]
+fn a_far_turret_turns_to_a_new_target_before_it_fires() {
+    let mut run = Run::duel(GunSpec { traverse_rad_s: 0.2, ..gun(ROLE_DUAL) }, (200.0, KIND_CAPITAL, 0));
+    run.rows.positions[1] = v(2000.0, 0.0, 0.0); // a quarter turn away: 7.9 s
+    run.run(7, 7);
+    assert_eq!(run.mounts[0].shots, 0, "still turning");
+    assert!(run.mounts[0].azimuth.abs() > 1.0, "and on its way");
+    run.run(4, 7);
+    assert!((1..=4).contains(&run.mounts[0].shots), "{} shots once laid", run.mounts[0].shots);
+}
+
+#[test]
+fn only_batteries_that_bear_on_the_shot_take_it() {
+    let battery = |axis: Vector3, zero: Vector3| {
+        let mut pd = Mount::new(2, 9, v(0.0, 0.0, 0.0), axis, zero, 80f64.to_radians(), false, 1.0, GunSpec { cycle_s: 0.25, range_m: 1500.0, ..gun(ROLE_PD) });
+        pd.works = true;
+        pd
+    };
+    let run_with = |batteries: Vec<Mount>| {
+        let mut run = Run::duel(gun(ROLE_DUAL), (200.0, KIND_CAPITAL, 0));
+        for m in batteries {
+            run.mounts.push(m);
+            run.owner_of.push(1);
+        }
+        run.run(120, 7);
+        run.far.tally.bolts_down
+    };
+    // The shots come from +z: a battery that looks at -z never sees them.
+    let away = || battery(v(0.0, 0.0, -1.0), v(0.0, 1.0, 0.0));
+    let toward = || battery(v(0.0, 0.0, 1.0), v(0.0, 1.0, 0.0));
+    assert_eq!(run_with(vec![away(), away()]), 0, "none bears");
+    let one = run_with(vec![toward()]);
+    let both = run_with(vec![toward(), toward()]);
+    assert!(one > 0 && both > one, "{one} by one, {both} by two");
+}
+
+#[test]
+fn a_far_ships_tubes_launch_in_turn_reload_by_themselves_and_run_dry() {
+    use crate::capital_gun_kernels::one_by_one::{Magazine, Tubes};
+    let missile = GunSpec { launcher: true, warhead: 1, burst_shots: 1, cycle_s: 12.0, speed_mps: 350.0, range_m: 6000.0, lifetime_s: 20.0, ..gun(ROLE_AC) };
+    let mut run = Run::duel(missile, (300.0, KIND_CAPITAL, 0));
+    let mut second = run.mounts[0].clone();
+    second.id = 2;
+    run.mounts.push(second);
+    run.owner_of.push(0);
+    for m in &mut run.mounts {
+        (m.apart_s, m.tubes) = (1.0, Some(Tubes::new(2, 0)));
+    }
+    run.owners[0].magazines = vec![Magazine { left: 10, full: 10 }];
+    let left = |run: &Run| run.owners[0].magazines[0].left;
+    run.run(10, 7);
+    assert_eq!((left(&run), run.far.tally.rounds), (6, 4), "its four tubes once in 10 s");
+    run.run(7, 7);
+    assert_eq!(left(&run), 2, "and once more when they are loaded");
+    run.run(60, 7);
+    assert_eq!((left(&run), run.far.tally.rounds, run.owners[0].ran_dry), (0, 10, true), "then what is left, and no more");
+}
+
+#[test]
+fn a_far_captain_keeps_its_rounds_for_a_capital_in_the_fight() {
+    let spec = GunSpec { launcher: true, burst_shots: 1, speed_mps: 350.0, range_m: 6000.0, lifetime_s: 20.0, cycle_s: 12.0, warhead: WARHEAD_MISSILE, ..gun(ROLE_AF) };
+    let mut run = Run::duel(spec, (8.0, KIND_SHIP, 0));
+    run.run(5, 7);
+    assert_eq!(run.shots.len(), 1, "a fighter alone gets one");
+    let mut run = Run::duel(spec, (8.0, KIND_SHIP, 0));
+    run.rows = rows_of(&[
+        (1, Vector3::ZERO, 200.0, KIND_CAPITAL, 0, FLAG_TIER),
+        (2, v(0.0, 0.0, -2000.0), 8.0, KIND_SHIP, 1, FLAG_TIER),
+        (3, v(0.0, 300.0, -9000.0), 200.0, KIND_CAPITAL, 1, FLAG_TIER),
+    ]);
+    run.run(30, 7);
+    assert!(run.shots.is_empty(), "none while a warship is about");
+}
+
+#[test]
+fn a_rebase_with_a_far_round_in_flight_changes_nothing_of_its_landing() {
+    let spec = GunSpec { launcher: true, burst_shots: 1, speed_mps: 350.0, range_m: 6000.0, lifetime_s: 20.0, cycle_s: 12.0, warhead: WARHEAD_MISSILE, ..gun(ROLE_DUAL) };
+    let landed = |moved: Vector3| {
+        let mut run = Run::duel(spec.clone(), (200.0, KIND_CAPITAL, 0));
+        run.run(2, 7);
+        for at in run.rows.positions.iter_mut() {
+            *at = add(*at, moved);
+        }
+        run.far.shift(moved);
+        run.run(5, 7);
+        assert_eq!(run.hits.len(), 1);
+        run.hits[0].local
+    };
+    let (still, after) = (landed(Vector3::ZERO), landed(v(-9000.0, 0.0, -16000.0)));
+    assert!(length(sub(after, still)) < 0.1, "the same place on its hull: {still:?}, {after:?}");
+}
+
+#[test]
+fn a_far_warship_leaves_an_enemys_freighter_without_guns_alone() {
+    let spec = GunSpec { lifetime_s: 5.0, ..gun(ROLE_DUAL) };
+    let beside_one = |hunters: Vec<bool>| {
+        let mut run = Run::duel(spec, (60.0, KIND_SHIP, 0));
+        run.rows.prey.harmless = std::sync::Arc::new([run.rows.body_ids[1]].into());
+        run.rows.prey.hunters = hunters;
+        run.run(20, 7);
+        run.shots.len() + run.hits.len()
+    };
+    assert_eq!(beside_one(vec![]), 0);
+    assert!(beside_one(vec![true]) > 0, "raiders go after it");
 }

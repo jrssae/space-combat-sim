@@ -62,7 +62,7 @@ func test_a_fighter_cannot_open_a_point_and_a_capital_holds_its_own() -> void:
 	assert_not_null(point, "a cruiser can")
 	assert_true(point.held)
 	assert_eq(point.opener, cap)
-	assert_almost_eq(point.hold_range_m, 600.0, 1e-3, "twice the cruiser's 300 m")
+	assert_almost_eq(point.hold_range_m, 600.0 + JumpVortex.flown_on_m(cap), 1e-3, "twice the cruiser's 300 m, and the way it needs to slow down")
 	await _frames(5)
 	assert_true(point.held and point.is_active(), "it holds while its opener is near")
 	assert_eq(pool.collapses, 0)
@@ -75,12 +75,12 @@ func test_a_point_collapses_when_its_opener_flies_out_of_range_killing_the_ship_
 	await _frames(3)
 	assert_true(transits.is_passing(raider.ship), "the raider is in the funnel")
 	var mouth: Vector3 = point.true_frame().origin
-	cap.global_position = mouth + Vector3(0.0, 0.0, -590.0)  # just inside 600 m
+	cap.global_position = mouth + Vector3(0.0, 0.0, -590.0 - JumpVortex.flown_on_m(cap))  # just inside its range
 	await _frames(2)
 	assert_eq(pool.collapses, 0, "within its range it holds")
-	cap.global_position = mouth + Vector3(0.0, 0.0, -650.0)
+	cap.global_position = mouth + Vector3(0.0, 0.0, -650.0 - JumpVortex.flown_on_m(cap))
 	await _frames(2)
-	assert_eq(pool.collapses, 1, "past twice its length from the mouth the point collapses")
+	assert_eq(pool.collapses, 1, "past its range from the mouth the point collapses")
 	assert_eq(pool.last_collapse, JumpCapability.OUT_OF_RANGE)
 	assert_eq(point.phase_name(), "end_flash", "the closing flash at once")
 	assert_true(raider.damageable.hull.destroyed, "the ship in its funnel is destroyed")
@@ -105,12 +105,13 @@ func test_a_point_collapses_when_its_opener_is_destroyed() -> void:
 
 
 func test_a_capital_opens_no_second_point_until_its_drive_has_recharged() -> void:
-	# M8-T08, D83: the jump in empties the drive; the pool refuses another point until the class's recharge has passed.
+	# The jump in drains the drive; the pool refuses another point until it is full again, and it recharges only once the point has closed.
 	var first: JumpVortex = pool.open_for(world.to_universe(cap.global_position), Vector3.FORWARD, cap.widest_m(),
 			JumpVortex.Direction.ARRIVAL, false, cap)
 	assert_not_null(first)
-	assert_false(JumpCapability.drive_ready(cap, SimClock.now()), "opening a point empties its drive")
-	assert_almost_eq(JumpCapability.recharge_left_s(cap, SimClock.now()), CapitalData.jump_recharge_s(&"cruiser"), 0.1)
+	assert_false(JumpCapability.drive_ready(cap, SimClock.now()), "opening a point drains its drive")
+	assert_true(cap.jump_drive.is_holding())
+	assert_almost_eq(cap.jump_drive.level(SimClock.now()), 1.0 - JumpPassageRules.OPEN_COST, 0.01)
 	var xform := Transform3D(Basis.looking_at(Vector3.BACK, Vector3.UP), Vector3(0.0, 0.0, -400.0))
 	var fit := VortexFit.new(60.0, 96.0)
 	assert_null(pool.open_with(xform, fit, JumpVortex.Direction.DEPARTURE, VortexTiming.DEFAULT_HOLD_S, cap),
@@ -120,6 +121,9 @@ func test_a_capital_opens_no_second_point_until_its_drive_has_recharged() -> voi
 	assert_eq(pool.refused_charging, 2)
 	assert_eq(pool.refused, 0, "not for want of a drive")
 	assert_eq(pool.open_count(), 1)
+	first.stop()
+	assert_false(cap.jump_drive.is_holding(), "closed, it recharges from what is left")
+	assert_almost_eq(JumpCapability.recharge_left_s(cap, SimClock.now()), JumpPassageRules.OPEN_COST * CapitalData.jump_recharge_s(&"cruiser"), 0.5)
 	cap.jump_drive.fire(SimClock.now() - cap.jump_drive.recharge_s - 1.0)  # as if its recharge had passed a second ago
 	assert_not_null(pool.open_with(xform, fit, JumpVortex.Direction.DEPARTURE, VortexTiming.DEFAULT_HOLD_S, cap),
 			"recharged, it opens its point out")
@@ -134,8 +138,9 @@ func test_an_opener_leaving_through_its_own_point_holds_it_briefly_then_it_colla
 	var point: JumpVortex = pool.open_with(xform, VortexFit.for_ship(cap.widest_m(), cap.length_m()),
 			JumpVortex.Direction.DEPARTURE, VortexTiming.DEFAULT_HOLD_S, cap)
 	assert_not_null(point)
-	while not point.is_passable_for(JumpVortex.Direction.DEPARTURE):
+	while point.is_active() and not point.is_passable_for(JumpVortex.Direction.DEPARTURE):
 		await _frames(1)
+	assert_false(cap.damageable.hull.destroyed, "its bow in its own forming point, the opener lives")
 	cap.global_position = point.true_frame().origin + Vector3(0.0, 0.0, -1.0)
 	cap.linear_velocity = Vector3(0.0, 0.0, -150.0)
 	var through: Array[Node3D] = []
@@ -177,19 +182,20 @@ func test_the_point_a_ship_leaves_by_shuts_eight_seconds_after_it_is_through() -
 	assert_almost_eq(SimClock.now() - point.opener_through_at_s, VortexTiming.POINT_AFTER_S, 0.1, "however soon that was")
 
 
-func test_a_slow_ships_arrival_point_waits_for_its_stern_and_eight_seconds_more() -> void:
+func test_an_arrival_point_outlasts_its_ships_way_out_and_folds() -> void:
 	cap.linear_velocity = Vector3(0.0, 0.0, -9.0)
 	var point: JumpVortex = pool.open_for(world.to_universe(cap.global_position), Vector3.FORWARD, cap.widest_m(),
 			JumpVortex.Direction.ARRIVAL, false, cap)
 	assert_true(transits.begin_arrival(cap, point, cap.global_position, cap.linear_velocity))
 	var clear_at: float = -1.0
-	while not point.is_open_for(JumpVortex.Direction.ARRIVAL):
+	while point.is_active() and not point.is_open_for(JumpVortex.Direction.ARRIVAL):
 		await _frames(1)
 	var open_at: float = SimClock.now()
 	while point.is_open_for(JumpVortex.Direction.ARRIVAL) and SimClock.now() - open_at < 60.0:
 		if clear_at < 0.0 and (point.true_frame().affine_inverse() * cap.global_position).z < -0.5 * cap.length_m():
 			clear_at = SimClock.now()
 		await _frames(1)
-	assert_gt(clear_at - open_at, VortexTiming.POINT_HOLD_S - VortexTiming.POINT_AFTER_S, "a slow one: its length counts here")
-	assert_almost_eq(SimClock.now() - clear_at, VortexTiming.POINT_AFTER_S, 0.1)
-	assert_eq(pool.collapses, 0, "it folds, it does not collapse")
+	assert_gt(clear_at, 0.0, "its stern came out")
+	assert_gte(SimClock.now() - clear_at, VortexTiming.POINT_AFTER_S, "it stands a while behind its ship")
+	assert_almost_eq(SimClock.now() - open_at, VortexTiming.POINT_HOLD_S, 0.2)
+	assert_eq(pool.collapses, 0, "it folds, it does not collapse, though the ship has flown on")

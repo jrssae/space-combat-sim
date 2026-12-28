@@ -23,10 +23,10 @@ One folder per area; a class is one file with the same name in snake case.
 | `src/mission/` | The mission framework: runner, script API, triggers, dialog, launches, control checks | `MissionRunner`, `MissionApi`, `MissionScript`, `MissionStage`, `Trigger*`, `LaunchDirector`, `DialogQueue` |
 | `src/encounters/` | Free-flight encounters | `EncounterDirector`, `EncounterPlan` |
 | `src/targeting/` | Target selection, the target menu, capital subsystems | `TargetingController`, `TargetingSystem`, `Targetable`, `TargetMenuDirector` |
-| `src/hud/` | The combat HUD, radar, comms and radial menus, pause menu, letterbox | `Hud`, `HudLayout`, `HudPainter`, `RadarModel`, `CommsMenuDirector`, `PauseMenu`, `Letterbox` |
+| `src/hud/` | The combat HUD, radar, comms and radial menus, pause menu, letterbox | `Hud`, `HudLayout`, `HudPainter`, `RadarModel`, `RadialMenuDirector`, `CommsMenuDirector`, `PauseMenu`, `Letterbox` |
 | `src/camera/` | The camera rig, cinematic shots and their sequencer, the station tour | `CameraRig`, `ChaseCameraMath`, `CinematicShot`, `ShotSequencer`, `TourDirector` |
 | `src/input/` | Pad and keyboard to commands; control profiles | `InputAdapter`, `InputSource`, `GodotInputSource`, `FlightCommand`, `CombatCommand`, `UiCommand`, `PilotCommand`, `ControlProfile` |
-| `src/rendering/` | Meshes from manifests, lights, LODs and far drawing, post effects, the per-frame passes | `MeshAssets`, `LightRig`, `LightPicker`, `LodSwitcher`, `FarProp`, `FramePasses`, `PostEffects`, `RenderStatus`, `ShaderWarmup` |
+| `src/rendering/` | Meshes from manifests, lights, LODs and far drawing, post effects, the per-frame passes | `MeshAssets`, `HullMaps`, `LightRig`, `LightPicker`, `LodSwitcher`, `FarProp`, `FramePasses`, `PostEffects`, `RenderStatus`, `ShaderWarmup` |
 | `src/environment/` | Sky, stars, planets and sun in scaled space | `SpaceEnvironment`, `StarField`, `SkyFollower`, `ScaledSpace`, `PlanetLook` |
 | `src/audio/` | Buses, engine voices, gun sounds, capitals' event sounds | `AudioDirector`, `EngineVoices`, `GunSounds`, `CapitalSounds` |
 | `src/frontend/` | Boot, the menus, the loading screen, the debrief | `Boot`, `FrontEnd`, `MenuFrame`, `LoadingScreen`, `SettingsScreen`, `ControlsScreen` |
@@ -123,8 +123,8 @@ Main (Node3D, main.gd)              process_mode ALWAYS (set in _ready), so Star
 `Main._ready` (`src/game/main.gd`) runs named set-up phases (`_bind_scene_nodes` to `_finish_ready`; the middle ones are in `MainWorldSetup` and `MainHostSetup`) that fill the `GameServices`
 (`src/game/game_services.gd`) Main made with itself: they load the scenario (`ScenarioLoader.load`), build the player and pools, then
 add `PipelineWatch`, then its hosts and directors as its own children in this order: `StarSystemHost`, `JumpgateHost`, `InteractionHost`,
-`CargoBayHost`, `FarPropHost`, `LaunchDirector`, `StationTraffic`, `AutopilotAbort`, `DockingDirector`, `ShipDocks`,
-`StationCommands`, `CapitalOrders`, `TourDirector`, the `MissionRunner` (when the scenario has a mission), `FlightReference`,
+`CargoBayHost`, `FarPropHost`, `LaunchDirector`, `LaunchRackWing`, `StationTraffic`, `AutopilotAbort`, `DockingDirector`, `ShipDocks`,
+`StationCommands`, `StoppedShips`, `CapitalOrders`, `TourDirector`, the `MissionRunner` (when the scenario has a mission), `FlightReference`,
 `Letterbox`, `ShipSwapHost`, `PauseMenu`, then (from `MainWorldSetup.setup_perf`) `PerfProbe`, `BenchRunner`, `LookScene`, `StationScene`, the `EncounterDirector` (when the scenario has a pool file), `CommsMenuDirector`, `TargetMenuDirector`, `NavGoto`, `ShaderWarmup`.
 `MainWorldSetup.setup_perf` also attaches the tier and capital nodes under `World`. A host declares
 `var services: GameServices`; Main sets it before `add_child`, and factories take `services` first (`MissionRunner.create(services, scenario)`). Never add a `Main` field
@@ -164,7 +164,7 @@ and `Main` before `World`'s children. Jolt steps after the last node.
 | 1 | `SimCore/SimCoreStep` | cannon gates and owned bolts | `src/perf/sim_core.gd:52` |
 | 50 | `FreighterCargo` | a Saturn's cargo pods | `src/props/freighter_cargo.gd:19` |
 | 100 | `TargetingController`, `SimCore/SimCoreTargeting` | target selection | `src/targeting/targeting_controller.gd:33` |
-| 195 | `CapitalBeams` | beams, before the hits | `src/capital/capital_beams.gd:18` |
+| 195 | `CapitalBeams` | beams, before the hits | `src/capital/capital_beams.gd:16` |
 | 200 | `HitResolver` | the hit sweep | `src/combat/hit_resolver.gd:32` |
 | 205 | `CapitalWrecks`, `PlanetImpact` | capital break-ups; a ship that hits a planet | `src/capital/capital_wrecks.gd:21`, `src/world/planet_impact.gd:10` |
 | 210 | `RamResolver` | collisions | `src/combat/ram_resolver.gd:55` |

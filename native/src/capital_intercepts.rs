@@ -10,8 +10,10 @@ use std::collections::{HashMap, HashSet};
 use godot::builtin::Vector3;
 
 use crate::capital_gun_arcs as arcs;
-use crate::capital_gun_kernels::{GunWorld, Missile, Mount, Owner, ROLE_PD, WARHEAD_TORPEDO, live_hull, own_hull_blocks};
+use crate::capital_gun_kernels::{GunWorld, Missile, Mount, Owner, ROLE_PD, WARHEAD_TORPEDO, own_hull_blocks};
+use crate::capital_targets::live_hull;
 use crate::intercept_kernels::{self as ik, Incoming, KIND_MISSILE, PulseBook, PulseHit, PulseScratch};
+use crate::relations::{FRIENDLY, Relations};
 use crate::round_pace::{lead_on, time_for};
 use crate::rows::{Bolts, Rows};
 use crate::sweep_cells::CellGrid;
@@ -86,10 +88,9 @@ pub struct ShipTally {
     pub downed: i64,
 }
 
-/// What the guarded sides read beside the gun world: who is friendly to whom (the core's faction indices, `factions` square,
-/// as `GunWorld::hostile`) and, per bolt row, its shooter's row (-1: not in the rows) for the perceived faction.
+/// What the guarded sides read beside the gun world: how the factions regard each other and, per bolt row, its shooter's row (-1: not in the rows) for the perceived faction.
 pub struct GuardView<'a> {
-    pub friendly: &'a [bool],
+    pub relations: &'a Relations,
     pub shooter_rows: &'a [i32],
 }
 
@@ -132,14 +133,13 @@ pub struct Guards {
 
 /// Whether bolt `q` is hostile to a ship of faction `observer` as it perceives the shooter (Q55): the shooter's broadcast
 /// faction while it is disguised, its own otherwise, and the bolt's faction when the shooter is not in the rows.
-pub fn hostile_to(rows: &Rows, bolts: &Bolts, shooter_rows: &[i32], hostile: &[bool], n: usize, observer: u32, q: usize) -> bool {
+pub fn hostile_to(rows: &Rows, bolts: &Bolts, shooter_rows: &[i32], relations: &Relations, observer: u32, q: usize) -> bool {
     let seen = shooter_rows
         .get(q)
         .and_then(|&r| usize::try_from(r).ok())
         .filter(|&r| r < rows.flags.len())
         .map_or(bolts.faction_ix[q], |r| rows.seen_ix(r, observer));
-    let (a, s) = (observer as usize, seen as usize);
-    a < n && s < n && hostile[a * n + s]
+    relations.hostile(observer, seen)
 }
 
 impl Guards {
@@ -167,8 +167,7 @@ impl Guards {
         bolts: &mut Bolts,
         rows: &Rows,
         shooter_rows: &[i32],
-        hostile: &[bool],
-        factions: usize,
+        relations: &Relations,
         missiles: &[Missile],
         out: &mut Vec<Met>,
     ) {
@@ -182,7 +181,7 @@ impl Guards {
             ik::pulse_hits_by(
                 b,
                 |p| book.owns(b.ids[p]),
-                |p, q| hostile_to(rows, b, shooter_rows, hostile, factions, b.faction_ix[p], q),
+                |p, q| hostile_to(rows, b, shooter_rows, relations, b.faction_ix[p], q),
                 &mut self.scratch,
                 &mut self.hits,
             );
@@ -290,7 +289,7 @@ impl Guards {
                 self.candidates.iter().copied(),
                 frame.pivot,
                 m.spec.range_m,
-                |p| hostile_to(rows, bolts, view.shooter_rows, world.hostile, world.factions, observer, p),
+                |p| hostile_to(rows, bolts, view.shooter_rows, world.relations, observer, p),
                 |p| side_time(s, rows, bolts, guided, &world.row_of, p, now_s).0,
                 &mut self.incoming,
             );
@@ -424,7 +423,6 @@ impl Guards {
         let k = self.sides_used;
         self.sides_used += 1;
         let rows = world.rows;
-        let n = world.factions;
         let s = &mut self.sides[k];
         s.faction = faction;
         s.guarded.clear();
@@ -436,9 +434,7 @@ impl Guards {
             if j >= rows.body_ids.len() || rows.surface(j).is_none() || !live_hull(rows, j) {
                 continue;
             }
-            let seen = rows.seen_ix(j, faction) as usize;
-            let a = faction as usize;
-            if seen == a || (a < n && seen < n && view.friendly.get(a * n + seen).copied().unwrap_or(false)) {
+            if view.relations.of(faction, rows.seen_ix(j, faction)) == FRIENDLY {
                 s.guarded.push(j);
                 s.bounds.push(rows.surface(j).map_or(f64::INFINITY, ik::hull_bound));
                 s.is_guarded[j] = true;

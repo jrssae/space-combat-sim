@@ -33,6 +33,7 @@ func apply(pc: PilotCommand, held: bool, shot_playing: bool, leg_skippable: bool
 	if shot_playing:
 		pc.ui.pause = false  # Start skips the shot rather than opening the pause menu
 		pc.ui.toggle_camera = false
+		pc.ui.camera_steps = 0
 	if _hold_fire:
 		if fire_down:
 			pc.combat.fire = false

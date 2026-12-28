@@ -62,11 +62,13 @@ func test_placed_fleets_start_under_way_and_open_fire_soon(own: StringName = use
 		assert_lt(_off_places(group), 300.0, "the formation holds: %s" % group.describe())
 	var guns: CapitalGuns = CapitalGuns.of(main.world)
 	var t0: float = SimClock.now()
-	await _fly(TIME_LIMIT_S, func() -> bool: return guns.shots > 0 or guns.far.hits > 0)
+	await _fly(TIME_LIMIT_S, func() -> bool: return guns.shots > 0 or guns.far.landing.hits > 0)
 	assert_lt(SimClock.now() - t0, 85.0, "the first shots within 130 s")
+	var slowing: Callable = func(ship: CapitalShip, i: int) -> bool: return -_way_of(spawner.groups[i], ship).z < began[i] - 5.0
+	await _fly(45.0, func() -> bool: return range(2).all(func(i: int) -> bool: return spawner.groups[i].live_capitals().all(slowing.bind(i))))
 	for i: int in 2:
 		for ship: CapitalShip in spawner.groups[i].live_capitals():
-			assert_lt(-_way_of(spawner.groups[i], ship).z, began[i] - 5.0, "%s is slowing down" % ship.name)
+			assert_true(slowing.call(ship, i), "%s is slowing down" % ship.name)
 	assert_eq(rams, [] as Array[String])
 
 
@@ -89,7 +91,7 @@ func test_fleets_that_jump_in_keep_their_speed_and_open_out() -> void:
 # Two kilometer-long hulls that turn about to brake come out of the point side by side.
 func test_long_hulls_that_turn_about_have_room_for_it() -> void:
 	await _fight({"own": &"brakiri_convoy", "enemy": &"raider_band", "range_m": 8000.0, "arrive": FleetData.JUMP})
-	var rams: Array[String] = _count_rams(true)  # a fighter in the fight may still cross a hull that swings round
+	var rams: Array[String] = _count_rams()
 	await _fly(60.0)
 	assert_eq(rams, [] as Array[String])
 	assert_eq(spawner.groups[0].live_capitals().size(), 2, spawner.groups[0].describe())

@@ -99,16 +99,16 @@ capitals' placeholders: `gun_heavy`, `gun_medium`, `explosion_capital`.
 | | Avioki |
 |---|---|
 | Hull points | 19 000 |
-| Heavy pulse lasers (`capitals_only`) | 4, fixed straight ahead, each a burst of 3 x 20.5 every 5 s: 49.2 a second |
+| Heavy pulse lasers (`capitals_only`) | 4, fixed straight ahead, each a burst of 3 x 37.5 every 5 s: 90 a second |
 | Light pulse lasers (`spread_targets`, role `af`) | 4, 15 deg each way round their outward-leaning axes, each 6 every 0.6 s: 40 a second |
 | Interceptors, fighters, mines | none |
 | Jump | its own point, 1 000 m ahead of the bow |
 | Mass, inertia | 4.27e8 kg (the manifest's), a solid box's |
-| Ahead, braking on its weak retros, sideways and up | 4.0, 0.4, 2.0 m/s2 |
-| Turn build-up: pitch, yaw, roll | 46.7, 29.6, 58.2 deg/s2 |
-| Top turn rate; a 180 deg turn (yaw) | 36 deg/s; 6.7 s from rest to rest |
+| Ahead, braking on its weak retros, sideways and up | 9.0, 0.9, 4.5 m/s2 |
+| Turn build-up: pitch, yaw, roll | 18.4, 11.7, 22.9 deg/s2 |
+| Top turn rate; a 180 deg turn (yaw) | 26 deg/s; 10.0 s from rest to rest |
 
-- **Handling:** the raider carrier's (Q320, `data/capitals/handling.json`), its bow never past the heading
+- **Handling:** by its size, as the Hyperion and the G'Quan (`data/capitals/handling.json`), its bow never past the heading
   (`tests/integration/test_warship_turns.gd`). Its retros are too
   weak to stop on, so an AI turns about to brake.
 - **The heavy lines:** the pods hold the guns 648 m apart and 116 and 131 m below the middle. The helm turns the bow onto the

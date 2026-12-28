@@ -51,6 +51,15 @@ class Sweep(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "straight ahead"):
             crossing.nearest_crossing(gun(), wall)
 
+    def test_a_beam_thicker_than_its_slanted_lens_is_deep_is_clear_of_the_lens_alone(self) -> None:
+        # A lens 12 m wide lies slanted: its upper edge stands 4.5 m ahead of its middle, 2 m over the line of a beam 9 m thick.
+        beam = {**gun("beam"), "kind": cp.BEAM, "weapon": "ea_particle_cannon_heavy", "aperture_m": 12.0}
+        self.assertEqual(crossing.clear_m(beam), 6.0)
+        self.assertEqual(crossing.clear_m(gun(aperture_m=12.0)), crossing.MUZZLE_CLEAR_M, "a gun's barrel has no lens")
+        crossing.nearest_crossing(beam, plate(90.0, 110.0, -4.5, 2.0, 6.0))
+        with self.assertRaisesRegex(ValueError, "straight ahead"):
+            crossing.nearest_crossing(beam, plate(90.0, 110.0, -7.0, 2.0, 6.0))
+
     def test_a_rotating_piece_counts_at_every_angle(self) -> None:
         # A bar that stands upright at rest reaches the guns' height only when it lies level.
         bar = plate(-1.0, 1.0, -200.0, 10.0, 60.0)
@@ -119,6 +128,20 @@ class OptIn(unittest.TestCase):
         self.assertAlmostEqual(radius, 0.8)
         self.assertAlmostEqual(math.degrees(spread), 1.5)
         self.assertGreater(crossing.shot_width("ea_sweep_beam")[0], 0.0)
+
+
+class CrossingAtAPoint(unittest.TestCase):
+    def test_a_gun_high_on_a_corner_is_swept_along_its_slanted_line(self) -> None:
+        corner = {**gun(), "position": [60.0, 80.0, 0.0], "barrel_m": 0.0, crossing.AT_POINT: True}
+        # A plate 200 m ahead round the slanted line's own place there, 40 m short of the bow's line, and the same plate level with the gun.
+        slanted, level = (plate(30.0, 40.0, -200.0, half, 5.0) + np.array([0.0, up, 0.0]) for half, up in ((2.0, 24.0), (2.0, 80.0)))
+        self.assertGreater(crossing.nearest_crossing(corner, slanted + np.array([-12.0, 0.0, 0.0])), 300.0, "in its way")
+        self.assertLess(crossing.nearest_crossing(corner, level), 1.0, "it turns down, away from this one")
+
+    def test_the_mount_says_so(self) -> None:
+        h = cp.Hardpoint("a", cp.TURRET, (1.0, 2.0, 3.0), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0), {"weapon": "ea_plasma_heavy"})
+        self.assertTrue(crossing.locked_ahead(h, at_point=True).params[crossing.AT_POINT])
+        self.assertNotIn(crossing.AT_POINT, crossing.locked_ahead(h).params)
 
 
 if __name__ == "__main__":

@@ -1,8 +1,7 @@
 // The hulls that lay mines in battle (M10-T15, Q20): a layer is a mount on a ship that drops mines for what it
 // perceives as an enemy. Every mine is dropped: it leaves the ship slowly along its mount's forward, astern, and lies there. The
-// Vorchan drops guided mines while a hostile is on its tail; the G'Quan drops energy mines before a warship that chases it, or
-// whose way leads past the mine. Engine-free (`test_sim_core` reads this file); the decision is a pure function of the rows and the
-// layer's own state, so every thread count lays the same mines.
+// G'Quan drops energy mines before a warship that chases it, or whose way leads past the mine. Engine-free (`test_sim_core` reads
+// this file); the decision is a pure function of the rows and the layer's own state, so every thread count lays the same mines.
 // Hostility here is what the ship PERCEIVES (a disguise fools it, Q55), unlike the mines' own triggers, which read true factions.
 #![allow(clippy::too_many_arguments)]
 
@@ -11,6 +10,7 @@ use godot::builtin::Vector3;
 use crate::capital_gun_kernels::is_capital;
 use crate::mine_kernels::{self as mk, KINDS, Mines, Spec};
 use crate::on_trigger::OnTrigger;
+use crate::relations::Relations;
 use crate::rows::{FLAG_DISABLED, FLAG_HULL_ACTIVE, FLAG_TIER, Rows};
 use crate::v3::{add, col_a, dot, length, normalized, scale, sub, xform};
 
@@ -38,7 +38,7 @@ pub struct Layer {
     pub max_in_play: u32,
     /// The cone a target must lie in about `forward`, as the cosine of its half angle.
     pub cone_cos: f64,
-    /// Its mines are for warships, dropped before one that comes near the mine within this long, s; 0: for any hostile astern.
+    /// Its mines are for warships, dropped before one that comes near the mine within this long, s.
     pub path_s: f64,
     /// The speed a dropped mine leaves the ship at, along `forward`, m/s.
     pub drop_mps: f64,
@@ -69,15 +69,9 @@ pub struct View<'a> {
     pub hull_rows: &'a [u32],
     /// Each layer's owner's row (-1: gone from the rows).
     pub owner_rows: &'a [i32],
-    pub hostile: &'a [bool],
-    pub factions: usize,
+    pub relations: &'a Relations,
     pub frame_velocity: Vector3,
     pub now_s: f64,
-}
-
-fn hostile(v: &View, a: u32, b: u32) -> bool {
-    let (a, b) = (a as usize, b as usize);
-    a < v.factions && b < v.factions && v.hostile[a * v.factions + b]
 }
 
 /// Whether row `j` is a ship that can lay: a hull in play, with its brain and power.
@@ -141,7 +135,7 @@ fn drop_mines(
     let called = layer.trigger.is_some()
         || v.hull_rows.iter().any(|&r| {
             let j = r as usize;
-            j != row && mk::can_trigger(v.rows.flags[j]) && hostile(v, observer, v.rows.seen_ix(j, observer)) && calls(layer, spec, v, j, from, axis, leaves)
+            j != row && mk::can_trigger(v.rows.flags[j]) && v.relations.hostile(observer, v.rows.seen_ix(j, observer)) && calls(layer, spec, v, j, from, axis, leaves)
         });
     if !called {
         return;
@@ -163,20 +157,12 @@ fn drop_mines(
     }
 }
 
-// Whether the hostile hull at row `j` calls for a mine that leaves `from` at `leaves` (against the anchor's rest): any hull in range in
-// the cone astern, or, for mines meant for warships (`path_s`), a warship that will come by once the mine is live, and is astern now or
-// passes within the mine's trigger before `path_s` is over.
+// Whether the hostile hull at row `j` calls for a mine that leaves `from` at `leaves` (against the anchor's rest): a warship in range that
+// will come by once the mine is live, and is astern now or passes within the mine's trigger before the layer's `path_s` is over.
 fn calls(layer: &Layer, spec: &Spec, v: &View, j: usize, from: Vector3, axis: Vector3, leaves: Vector3) -> bool {
     let to = sub(v.rows.positions[j], from);
     let away_m = f64::from(length(to));
-    if away_m < layer.range_min_m || away_m > layer.range_m {
-        return false;
-    }
-    let astern = in_cone(layer, from, axis, v.rows.positions[j]);
-    if layer.path_s <= 0.0 {
-        return astern;
-    }
-    if !is_capital(v.rows, j) {
+    if away_m < layer.range_min_m || away_m > layer.range_m || !is_capital(v.rows, j) {
         return false;
     }
     let moves = sub(add(v.rows.velocities[j], v.frame_velocity), leaves);
@@ -184,6 +170,7 @@ fn calls(layer: &Layer, spec: &Spec, v: &View, j: usize, from: Vector3, axis: Ve
     if closing <= 0.0 {
         return false;
     }
+    let astern = in_cone(layer, from, axis, v.rows.positions[j]);
     let nearest_s = closing / f64::from(dot(moves, moves));
     let live_s = spec.arm_s.max(spec.clear_m / layer.drop_mps.max(1.0)); // its ship has to be clear of it too
     let passes_m = f64::from(length(add(to, scale(moves, nearest_s as f32)))) - v.rows.radii[j];

@@ -214,10 +214,26 @@ func test_an_objectives_subject_is_its_triggers_actors_and_place() -> void:
 	assert_eq(book.error, "", "asking is not a refused call")
 
 
-func test_an_objectives_own_subject_comes_before_its_triggers_actors() -> void:
-	# M8-T08: the escort is about NAV BETA first, then the civilian its fail trigger names.
+func test_an_objective_leads_to_the_names_it_is_given_which_may_change() -> void:
+	assert_eq(book.declare([{"id": "one", "subject": " NAV BETA "}, {"id": "two", "subject": ["ESCORT", "NAV BETA"]},
+			{"id": "none"}]), "")
+	assert_eq(book.subject(&"one")["leads"], PackedStringArray(["NAV BETA"]))
+	assert_eq(book.subject(&"two")["leads"], PackedStringArray(["ESCORT", "NAV BETA"]))
+	assert_eq(book.subject(&"none")["leads"], PackedStringArray())
+	assert_true(book.set_subject(&"one", PackedStringArray(["JUMPGATE"])))
+	assert_eq(book.subject(&"one")["leads"], PackedStringArray(["JUMPGATE"]))
+	assert_true(book.set_subject(&"one", PackedStringArray()))
+	assert_eq(book.subject(&"one")["leads"], PackedStringArray(), "back to what its triggers name")
+	assert_false(book.set_subject(&"nothing", PackedStringArray()))
+	assert_eq(book.error, "no objective 'nothing'")
+	for bad: Variant in [3, ["ESCORT", ""], ["ESCORT", 3]]:
+		assert_string_contains(ObjectiveBook.new().declare([{"id": "bad", "subject": bad}]), "subject must be", str(bad))
+
+
+func test_an_objectives_subject_is_kept_apart_from_its_triggers_actors() -> void:
+	# What the objective was given to lead to comes first in the menu; the triggers' actors stand in when none of it is in play.
 	var book := ObjectiveBook.new()
 	assert_eq(book.declare([{"id": "escort", "text": "Escort the SATURN 4 to NAV BETA", "active": true, "subject": "NAV BETA",
 			"fail": {"kind": "destroyed", "name": "SATURN 4"}}]), "")
-	assert_eq(book.subject(&"escort")["actors"], PackedStringArray(["NAV BETA", "SATURN 4"]))
-	assert_ne(ObjectiveBook.new().declare([{"id": "x", "subject": 3}]), "", "a subject is a name")
+	assert_eq(book.subject(&"escort")["leads"], PackedStringArray(["NAV BETA"]))
+	assert_eq(book.subject(&"escort")["actors"], PackedStringArray(["SATURN 4"]))

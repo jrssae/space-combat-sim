@@ -1,10 +1,10 @@
 extends GutTest
 ## The Warlock-class destroyer (1 992 m) in the real main scene, on its generated assets: it spawns from its catalog entry with the
 ## approved gun plan on the model's 36 turrets, its two bow cannons and its two torpedo pods, carries twelve Starfuries, flies on its
-## six plume engines at 6 m/s2 and opens its own jump point.
+## six plume engines at 7 m/s2 and opens its own jump point.
 
 const WARLOCK: StringName = &"ea_warlock"
-const AHEAD_MPS2: float = 6.0
+const AHEAD_MPS2: float = 7.0
 const SPEED_UP: float = 4.0
 
 var main: Main
@@ -111,7 +111,7 @@ func test_it_spawns_from_its_catalog_entry_with_the_gun_plan_on_the_models_turre
 	assert_gt(floors, 12, "and most of them have hull beside them their barrels stay over")
 
 
-func test_it_pushes_ahead_at_six_meters_a_second_squared() -> void:
+func test_it_pushes_ahead_at_seven_meters_a_second_squared() -> void:
 	var cap: CapitalShip = _spawn(6000.0)
 	if cap == null:
 		return
@@ -128,3 +128,21 @@ func test_it_pushes_ahead_at_six_meters_a_second_squared() -> void:
 	var push: float = (at.back().y - a.y) / (at.back().x - a.x)
 	assert_almost_eq(push, AHEAD_MPS2, 0.05 * AHEAD_MPS2, "%.2f m/s2 ahead" % push)
 	assert_true(CapitalFlight.of(main.world).flown.has(cap), "the native step flew it")
+
+
+func test_a_shot_of_its_bow_cannons_glows_where_it_strikes_and_lights_the_hulls() -> void:
+	var cap: CapitalShip = _spawn(2000.0)
+	var enemy: CapitalShip = CapitalShip.create(&"ea_nova", Factions.RAIDERS, "Target", main.world.rest_velocity())
+	if cap == null or enemy == null:
+		return
+	var nose: Basis = main.ship.global_basis
+	main.world.spawn(enemy, main.world.to_universe(main.ship.global_position - nose.z * 6000.0), nose.rotated(nose.y, 0.5 * PI))
+	enemy.set_course(-enemy.global_basis.z, main.world.rest_velocity())
+	enemy.damageable.invulnerable = true
+	CapitalGuns.of(main.world).hold(enemy, true)
+	var draw: BeamDraw = BeamDraw.of(main.world)
+	var shown: Array[Vector3i] = [Vector3i.ZERO]  # the most of a frame: tubes, strikes, lights
+	await _fly(30.0, func() -> bool:
+		shown[0] = shown[0].max(Vector3i(draw.pulsed_shown, draw.strikes_shown, draw._lights.lit))
+		return shown[0].y >= 2)
+	assert_eq(shown[0], Vector3i(4, 2, 4), "two beams, each with its glow on the target and a light at both its ends")

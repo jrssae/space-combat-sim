@@ -29,6 +29,7 @@ static func blocks() -> Array[Dictionary]:
 		_block("wings", ScenarioWings.WING_KEYS),
 		_block("capitals", ScenarioWings.CAPITAL_KEYS),
 		_block("fleets", ScenarioFleets.KEYS),
+		_block("platforms", PlatformMesh.ENTRY_KEYS),
 		_block("asteroid_belts", ScenarioPlaces.BELT_KEYS),
 		_block("minefields", MineFieldPlan.ENTRY_KEYS + MineFieldPlan.MISSION_KEYS),
 		_block("station", ScenarioLoader.STATION_KEYS),
@@ -130,7 +131,7 @@ static func _words(label: String, words: Array) -> Dictionary:
 
 static func _speaker_ids() -> Array:
 	var out: Array = []
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DialogBook.SPEAKERS_PATH))
+	var parsed: Variant = JsonFile.read(DialogBook.SPEAKERS_PATH)
 	if parsed is Dictionary:
 		for entry: Variant in (parsed as Dictionary).get("speakers", []):
 			out.append(str((entry as Dictionary).get("id", "")))

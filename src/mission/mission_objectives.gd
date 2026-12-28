@@ -42,6 +42,17 @@ func finish(id: StringName, done: bool) -> bool:
 	return true
 
 
+## Changes what objective `id` leads to (`ObjectiveBook.set_subject`). Returns whether it did.
+func lead(id: StringName, names: PackedStringArray) -> bool:
+	if _ended.call():
+		return false
+	if not _book.set_subject(id, names):
+		push_error("Mission: objective_subject: %s" % _book.error)
+		return false
+	_journal.append("objective_subject %s %s" % [id, ", ".join(names)])
+	return true
+
+
 ## Evaluates the objectives' triggers on the snapshot and notes each objective whose state changed.
 func evaluate() -> void:
 	for id: StringName in _book.evaluate(_world):

@@ -5,9 +5,12 @@ use std::sync::Arc;
 use godot::builtin::Basis;
 
 use super::*;
-use crate::rows::{FLAG_DISABLED, FLAG_DISGUISE_SHIFT, FLAG_RIGID, FarPart, ROLE_COMBAT, ROLE_SURFACE, Surface};
+use crate::relations::{FRIENDLY, HOSTILE};
+use crate::rows::{FLAG_DISABLED, FLAG_DISGUISE_SHIFT, FLAG_HULL_ACTIVE, FLAG_RIGID, FLAG_TIER, FarPart, ROLE_COMBAT, ROLE_SURFACE, Surface};
 use crate::surface::from_packed;
 
+mod bay_lane;
+mod civilians;
 mod holding;
 mod stations;
 mod stealth;
@@ -96,8 +99,8 @@ fn sustained() -> BeamSpec {
 }
 
 // Factions 0 and 1 hostile to each other, 2 friendly to everyone.
-fn table() -> Vec<bool> {
-    vec![false, true, false, true, false, false, false, false, false]
+fn table() -> Relations {
+    Relations::new(3, &[FRIENDLY, HOSTILE, FRIENDLY, HOSTILE, FRIENDLY, FRIENDLY, FRIENDLY, FRIENDLY, FRIENDLY]).expect("three factions")
 }
 
 struct Run {
@@ -105,7 +108,7 @@ struct Run {
     beams: Vec<Beam>,
     owners: Vec<Owner>,
     owner_of: Vec<u32>,
-    hostile: Vec<bool>,
+    relations: Relations,
     lane: FriendLane,
 }
 
@@ -129,7 +132,7 @@ impl Run {
                 ..Owner::default()
             }],
             owner_of: vec![0],
-            hostile: table(),
+            relations: table(),
             lane: FriendLane::default(),
         }
     }
@@ -153,8 +156,7 @@ impl Run {
             rows,
             hull_rows: &order,
             owner_rows: &owner_rows,
-            hostile: &self.hostile,
-            factions: 3,
+            relations: &self.relations,
             row_of: |id: i64| rows.body_ids.iter().position(|&b| b == id),
         };
         let (mut hits, mut draws) = (Vec::new(), Vec::new());
@@ -175,6 +177,20 @@ impl Run {
 }
 
 const SHOOTER: (i64, Vector3, f64, u8, u32, u32) = (1, Vector3::ZERO, 50.0, 1, 0, LIVE);
+
+#[test]
+fn a_stations_beam_waits_for_the_latch_and_never_crosses_a_berth() {
+    let scene = |free: Option<Vec<u32>>, clear: &[f64]| {
+        let mut run = Run::new(rows_of(&[SHOOTER, (7, v(0.0, 0.0, -3000.0), 210.0, 1, 1, LIVE)], Some(hull())), pulsed());
+        run.owners[0].free = free;
+        run.owners[0].clear = crate::keep_clear::unpack(clear);
+        run.steps(60).0.len()
+    };
+    assert_eq!(scene(Some(vec![1]), &[]), 1);
+    assert_eq!(scene(Some(vec![]), &[]), 0, "nobody attacked it");
+    let shots = |x: f64| scene(None, &[x, 0.0, -1000.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0, 600.0, 100.0, 100.0]);
+    assert_eq!((shots(0.0), shots(900.0)), (0, 1), "a berth in between, then one beside the line");
+}
 
 #[test]
 fn a_pulse_charges_then_lands_once_on_a_hull_ahead_and_cools_for_its_cycle() {
@@ -540,7 +556,7 @@ fn crossing_pair(target: Vector3, spec: BeamSpec) -> Run {
         .iter()
         .map(|&x| {
             let mut b = Beam::new(1, v(x, 5.0, -10.0), v(0.0, 0.0, -1.0), 25f64.to_radians(), spec);
-            b.crossing = Some(Crossing { nearest_m: 500.0, apart: Vector3::ZERO });
+            b.crossing = Some(Crossing { nearest_m: 500.0, apart: Vector3::ZERO, to_point: false });
             b
         })
         .collect();
@@ -691,7 +707,7 @@ fn a_beam_on_the_trigger_whose_own_hull_stands_before_the_point_stays_parallel()
         let mut run = Run::new(rows, pulsed());
         (run.owners[0].body, run.owners[0].bodies) = (7, vec![7]);
         let mut beam = Beam::new(7, v(0.0, 30.0, 0.0), v(0.0, 0.0, -1.0), 25f64.to_radians(), pulsed());
-        beam.crossing = Some(Crossing { nearest_m: 500.0, apart: Vector3::ZERO });
+        beam.crossing = Some(Crossing { nearest_m: 500.0, apart: Vector3::ZERO, to_point: false });
         beam.trigger = Some(OnTrigger { mode: 2, held: true, target: 2, ..OnTrigger::default() });
         run.beams[0] = beam;
         run.steps(60);
@@ -975,8 +991,7 @@ fn a_locked_beam_lies_on_its_far_target_when_its_line_meets_only_the_drum() {
         rows: &rows,
         hull_rows: &order,
         owner_rows: &[0],
-        hostile: &table(),
-        factions: 3,
+        relations: &table(),
         row_of: |id: i64| rows.body_ids.iter().position(|&b| b == id),
     };
     let ahead = v(0.0, 0.0, -1.0);

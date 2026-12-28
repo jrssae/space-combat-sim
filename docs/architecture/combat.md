@@ -14,7 +14,7 @@ only lists what is new. Task ids below are M2 tasks.
 | D22 | No pooled entity enters or leaves the tree during play. Raiders, allies and debris chunks are built at scenario load and switched by visibility (M4-T31: the reason is node churn, not a renderer) | A spawn mid-fight builds nodes, a body and its shapes and reads hardpoints, so it would hitch; a visibility change costs next to nothing. The M2 renderer re-merged all of its data on every register, which made this rule; it outlived that renderer |
 | D23 | Damage model: hull points only. No shields (Starfuries and Delta-Vs have none), no subsystems, no collision damage. Bolt damage comes from `WeaponSpec`, hull from `ShipSpec`. `debug.invulnerable` zeroes damage on `Damageable`s with `respects_god_mode` (the player) | Smallest model that gives kills and deaths. Subsystems are M10, ram damage M3 |
 | D24 | Destruction = a code-generated explosion (shader, particles, light: meshes) + break-up into the asset's generated `chunks` (pooled chunks, one-shot chunks once the pool is used up; each draws its textured mesh, cut from the hull on the hull's maps, M4-T30d). Debris drifts and spins kinematically, no collisions | Reuses the hull's own look, causes no node churn, stays procedural |
-| D25 | Factions: `earth_alliance`, `raiders`, `neutral`, with a fixed rule in `Factions` (M3 turns it into data). Bolts hit only hostiles and never their shooter. `target_next` cycles hostiles first (nearest first), then the rest | Enough IFF for one enemy faction. Hostile-first cycling needs no new button, and the maintainer's pad has none free |
+| D25 | Factions: `earth_alliance`, `raiders`, `neutral`, with a fixed rule in `Factions` (M3 turns it into data). Bolts hit only hostiles and never their shooter. Target cycling walks hostiles first (nearest first), then the rest | Enough IFF for one enemy faction. Hostile-first cycling needs no new button, and the maintainer's pad has none free |
 | D26 | The HUD is its own CanvasLayer drawn from a pure `HudLayout` that projects with the camera's matrices (tested against `Camera3D.unproject_position`) | Layout is unit-testable; the debug overlay stays a debug tool |
 | D27 | Only the player's components register console providers (`ship`, `targeting`, `weapons`, `hull`) and `assist`. Other ships appear in aggregate providers (`raiders`) | The registry replaces entries by name, so per-ship registration would overwrite the player's entries and drop them when that ship is freed |
 | D28 | Control profiles: named binding sets in `user://controls/<name>.cfg`, applied to `InputMap` at run time; `default` is the `project.godot` map and cannot be overwritten | `GodotInputSource` already reads `InputMap` events on every poll, so switching needs no input-layer change |
@@ -33,7 +33,7 @@ src/combat/damageable.gd          Node component, group "damageable": HullHealth
 src/combat/hit_resolver.gd        Node: per-tick swept hits, damage, impact flashes
 src/combat/hit_rocks.gd, hit_console.gd, ram_rocks.gd   the rocks' and mines' grid for the sweeps; console `combat`, `damage`, `heal`, `transponder`
 src/combat/impact_flash.gd        short additive flash, one pooled node on the hit ship at the hit point (sparks: FxPool; §17.21)
-src/combat/explosion_pool.gd       every explosion, pooled (M10-T11, L10): fixed slots, two multimeshes (fireball and flash shaders), a light emitter a slot; sparks from the FxPool
+src/combat/explosion_pool.gd       every explosion, pooled (M10-T11, L10): fixed slots, three multimeshes (fireball, flash and glow shaders), a light emitter a slot; sparks from the FxPool
 src/combat/explosion_fireball.gdshader
 src/combat/debris_chunk.gd        one chunk: its textured mesh (the OBJ for an entry without one)
 src/combat/debris_pool.gd         Node: pooled chunk sets, one-shot chunks and generic shards; drift, spin, shrink-out
@@ -42,7 +42,7 @@ src/weapons/weapon_spec.gd        Resource: muzzle speed, shot interval, damage,
 src/ai/pilot_brain.gd             RefCounted base: think(Perception, dt) -> PilotCommand; M3's AiPilot extends it
 src/ai/perception.gd              RefCounted: one tick's snapshot for a brain
 src/ai/pilot_steering.gd          RefCounted, pure: face a direction, seek a velocity -> FlightCommand fields
-src/ai/{idle,patrol,attack,aggro}_brain.gd, src/ai/brain_factory.gd   M2 behaviours; scenario dict -> brain
+src/ai/idle_brain.gd, src/ai/brain_factory.gd   the idle target; scenario dict -> brain
 src/ai/raider_tactics.gd          Resource: attack thresholds (ranges, cone, speeds, timings); assets/ai/raider_tactics.tres
 src/ai/ai_pilot_driver.gd         Node under an AI ship (physics priority -10): Perception -> brain -> Combatant; extends `ai_driver_tick.gd` (shared
                                   statics), perception, avoidance and targeting in `driver_senses.gd`
@@ -166,7 +166,7 @@ player ship + selected target + active camera -> HudLayout (InterceptMath) -> Hu
   that raises an event (a section's state, a part lost, the drive, a hulk, a blast, a kill, a reveal) ends the batch: GDScript
   takes the writes, replays its events, emits the summaries and the kill's `destroyed` (a `HitInfo` as before), and the next
   batch lands the rest, so a death blast lands before the next beam hit as it did. A hull with no landing, or a capital volume
-  with no section, is left to GDScript (`CapitalBeams._land_one`, the old path; `deferred` counts them, 0 in the recordings).
+  with no section, is left to GDScript (`deferred` counts them, 0 in the recordings). `BatchLanding` answers every batch.
   Tests read the beams' native hit log (`CapitalBeams.set_hit_log`, `hit_log`). Cost: see §22.6. Blasts land on the same
   batch code (`landing::land_more` with `Ctx.blast`: friend or foe alike, no attacker memory, no reveal) from the blast batch,
   §22.4 (M10-T76); `push_landing` also tells the store what a blast needs (`target_blast`: the key a capital's pieces share, the
@@ -201,10 +201,10 @@ hit point (World-local) = t0 + v_t * dt * t + B * (a + t * (b - a))
   `process_mode = PROCESS_MODE_DISABLED` (`CollisionObject3D.disable_mode` REMOVE takes the body out of the space).
   `acquire(name, at: UniversePos, basis, velocity, brain)` enables the ship first, then sets the pose from
   `World.universe_to_local(at)`, the velocities and a full hull, and calls `reset_physics_interpolation()`.
-  `release` parks it again. The M2 raider pool holds 6.
+  `release` parks it again. On `built`, `GameServices.look_after_pool` has each heard, broken up and watched.
+- Carriers share it; a held ship (`hold_for`) is not free: capital-ships/carrier-launch.md, "The pool".
 - `DebrisPool` holds 2 chunk sets per chunked asset type (one break-up's worth each); a third simultaneous
-  break-up gets one-shot chunks (a Starfury's chunks are held as a staged wreck for about a second first, §15.7). Pools stay
-  small: parked nodes still cost memory.
+  break-up gets one-shot chunks (a Starfury's chunks are held as a staged wreck for about a second first, §15.7).
 
 ### §15.7 Destruction
 
@@ -220,19 +220,19 @@ raiders re-target the player; maintainer decision).
 
 **Pooled explosions (M10-T11, roadmap L10).** Every explosion (a death, a mine, a missile's or torpedo's warhead, a capital's
 break-up blasts) is a slot of the world's `ExplosionPool` (`World/Effects/ExplosionPool`, made on first use): 64 slots, drawn
-by two `MultiMeshInstance3D`s that share one sphere and one `explosion_fireball.gdshader` material (age and noise seed in each
-instance's custom data) and one quad and one `explosion_flash.gdshader` material (a camera-facing additive glow). An explosion
-builds no node, mesh or material: two draw calls for any number. Each slot owns one `LightEmitter`, made once, in the rig's
+by three `MultiMeshInstance3D`s that share one sphere and one `explosion_fireball.gdshader` material (age and noise seed in each
+instance's custom data) one quad, and the `explosion_flash.gdshader` and `explosion_glow.gdshader` materials. An explosion
+builds no node, mesh or material: three draw calls for any number. Each slot owns one `LightEmitter`, made once, in the rig's
 competition for the light's 0.25 s. The physics tick moves the slots (drift and pull), `_process` ages them and draws them a
 tick behind between their last two places, as interpolated nodes are. A slot is free again at 1.5 s, when the fireball is
-gone (the sparks, fragments and gas are the `FxPool`'s and live on). With all 64 busy, the oldest gives its slot to the new
+gone (its bits and gas, §16.5, live on). With all 64 busy, the oldest gives its slot to the new
 one (`stolen`). The reduced effect is a slot with no light and the gas shell only. Mines keep their cap of 12 live
 explosions, counted by the pool's tag.
 
 **A Starfury dies where it was hit (M3-T28, Q28).** For a ship with the X-fighter damage layout (the player, the allies,
 the instructor) the director takes the killing `HitInfo.point` (`World`-local), puts it in the ship's frame with the
 transform it read before the ship left play, and `DamageZones.zone_for` names the part: the cabin or one of the four
-arms, which are the five chunks. The main explosion (same size, light and sound as before) starts at that chunk's
+arms, which are the five chunks. The main explosion (its blast's fireball, light and sound) starts at that chunk's
 `joint` (`hardpoints.json` `chunks[].joint`, `docs/assets-starfury.md`) and `DestructionDirector.last_blast_position`
 carries the place to `AudioDirector`. A console `kill` has no point: the blast is at the ship's centre and the order
 is drawn from the seed alone. A ram is a hit with its contact point. Raiders, buoys and shards break up as before.
@@ -261,16 +261,16 @@ by the same offset the shiftable chunks were just shifted by; nothing moves rela
   spawner.
 - `Perception` (built fresh every tick, so it is rebase-safe): sim time, own pose, velocity, angular velocity, hull
   fraction, `ShipSpec`, weapon muzzle speed and lifetime, `frame_origin: UniversePos` (brains keep waypoints as
-  `UniversePos` and convert them every tick), the selected target as `TargetInfo` and whether it is hostile.
+  `UniversePos` and convert them every tick).
 - `PilotSteering` (pure): `face(dir)` -> `rot` (a P loop on the body-frame angle error that commands rates through
   the assist, gain well below `assist_gain_k`, signs via `FlightModel.AXIS_SIGN`); `seek(v_des)` -> mains when
   aligned with the velocity error, retros when it points aft, RCS strafe for the lateral rest.
-- M2 brains: `IdleBrain` (coast, or hold with the brake), `PatrolBrain` (waypoint loop at a cruise speed, slowing
-  for arrival), `AttackBrain` (approach -> aim at the `InterceptMath` lead -> fire inside a cone and range -> break
-  off -> extend -> re-attack), `AggroBrain` (patrol until a hostile comes within range or it takes damage, then
-  attack). `BrainFactory` builds them from scenario `behaviour` dicts.
-- `AiPilotDriver` keeps its ship's `TargetingController` on the nearest hostile (`select_next`, hostile first).
-  M3 adds `AiPilot extends PilotBrain` (utility selection, evade, formation, wingmen) behind the same interface.
+- Two brains: `IdleBrain` (coast, or hold with the brake), a target that thinks in GDScript, and `AiPilot` (utility
+  selection, attack, evade, formation, patrol), which thinks in the native core
+  ([native-brains.md](native-core/native-brains.md)). `BrainFactory` builds them from scenario `behaviour` dicts (`idle`, `ai`).
+  The M2 types `attack`, `patrol` and `aggro` are gone: a scenario that names one fails its check with what to write instead.
+- `AiPilotDriver` keeps the ship's `TargetingController` on what its brain wants, or on the nearest hostile
+  (`select_nearest_hostile`) for a brain that leaves the choice to it.
 
 ### §15.9 HUD
 
@@ -284,18 +284,19 @@ range), own hull bar with a `GOD` tag, and one status line (wave, raiders left, 
 Radar (`RadarModel`): inside 25 km as before; a broadcast contact beyond it (M3-T17) sits on the rim in its true direction
 as the hollow outline of its mark (`Dot.rim`). Navigation targets' waypoint mark and the hold-X bar across the top: §20.5 (M7-T27).
 
-Contact categories (M10-T128). Every contact mark on the HUD shows what it is by its category, the target menu's (§18.19):
-ally, enemy, civilian (a civilian hull or another people's ship), navigation (buoys, the jumpgate, the bays' mouths) or
-unknown (beyond 5 km and silent). The category alone picks the colour, read from `TargetCategories.COLORS` by the radar, the
-target box, the preview's title, the far capitals' marks (§15.9, M8-T08) and a speaker's callsign, so no hull type has a colour
-of its own. On the radar the category also picks the shape (`RadarMarks`): ally a filled circle, enemy a diamond, civilian a
-triangle, navigation a plus, unknown an X; a station (`Targetable.station`, Babylon 5) is a wide rectangle in its relation's
-colour, at least the size of the other marks and growing as the player closes in to its bounding radius at the display's scale
-(`radar_kernel::extent_on_radar`, `mark_scale`), its half-width capped at a quarter of the radar's radius. The selected contact is its shape at 1.4x with a ring; the waypoint's contact gets a square bracket pair in the HUD's
-green. The native plot (`radar_kernel::category`, `shape`) works them out from how the viewer regards each faction and each
-contact's `Targetable.RadarMark`: the core's rows carry a civilian ship's, and `Targetable.radar_marks()` lists the rest (the
-stations, the navigation targets, a civilian capital such as the Asimov, whose row is a big hull's). One multimesh per shape
-draws the plain marks and one the hollow ones, a station's first and an enemy's last.
+Contact categories (M10-T128). Every contact mark on the HUD shows what it is by its category, the target menu's
+(§18.19): ally, enemy, civilian, military (neutral peoples' warships), navigation (buoys, the jumpgate, bay mouths) or
+unknown (silent, and beyond 5 km, a warship 7.5). The category alone picks the color, read from
+`TargetCategories.COLORS` by the radar, the target box, the preview's title, the far capitals' marks (§15.9, M8-T08) and
+a speaker's callsign, so no hull type has a colour of its own. On the radar the category also picks the shape
+(`RadarMarks`): ally a filled circle, enemy a diamond, civilian and military triangles, navigation a plus, unknown an X;
+a station (`Targetable.station`, Babylon 5) is a wide rectangle in its relation's colour, on the nearest point of its
+hull, which is drawn round it as it lies ([§15.17](combat/fight-readouts.md)). The selected contact is its shape at 1.4x
+with a ring; the waypoint's contact gets a square bracket pair in the HUD's green. The native plot
+(`radar_kernel::category`, `shape`) works them out from how the viewer regards each faction and each contact's
+`Targetable.RadarMark`: the core's rows carry a civilian ship's, and `Targetable.radar_marks()` lists the rest (the
+stations, the navigation targets, a civilian capital such as the Asimov, whose row is a big hull's). One multimesh per
+shape draws the plain marks and one the hollow ones, a station's first and an enemy's last.
 `settings.show_hud` toggles it; while it shows, the debug overlay hides its own bracket. While the overlay shows, the wing roster sits below its text (M3-T29).
 
 Console screens (M3-T29, Q29). In the cockpit camera of a ship with `screens` hardpoints the instruments leave the window. `HudSurface` is one surface the HUD draws on: what it lists (`items`) and
@@ -385,7 +386,7 @@ with bad entries, still makes the profile invalid. The built-in data profiles ar
 | Command | Owner | Does |
 |---|---|---|
 | `damage <amount> [player\|target]` / `heal [player\|target\|all]` | HitResolver | a hit with no shooter (god mode applies) / restore hull |
-| `spawn raider [idle\|patrol\|attack\|aggro] [distance_m] [yaw_deg] [pitch_deg]` | WaveDirector | take a raider from the pool ahead of the player, named `RAIDER <n>`, nose toward the player turned by yaw/pitch (screenshot turntables) |
+| `spawn raider [idle\|ai] [distance_m] [yaw_deg] [pitch_deg]` | WaveDirector | take a raider from the pool ahead of the player, named `RAIDER <n>`, nose toward the player turned by yaw/pitch (screenshot turntables) |
 | `despawn [target\|all]` | ShipPool | return raiders to the pool without effects (screenshots, tests) |
 | `kill [target\|all\|player]` | DestructionDirector | destroy now, bypassing god mode |
 | `wave [start\|next\|stop\|restart] [index]` | WaveDirector | drive the wave plan |
@@ -410,5 +411,6 @@ reaches its waypoints, attack hits a drone), a three-wave run, the console smoke
 ### Pages
 
 - This page: §15 to §15.14.
-- [As built, seams and later additions](combat/as-built-and-later.md): §15.14b to §15.16.
+- [As built, seams and later additions](combat/as-built-and-later.md): §15.14b to §15.16, §15.19.
 - [Turrets, the target menu and the radial menus](combat/turrets-and-target-menu.md): §18.10, §18.19 to §18.22.
+- [HUD in a fight](combat/fight-readouts.md): §15.17. [Welder](combat/tender-welder.md): §15.18.

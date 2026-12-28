@@ -78,10 +78,17 @@ var passing: int = 0
 var opener: Node3D = null
 ## Whether an opener holds this opening (an opener freed meanwhile still counts, and collapses it).
 var held: bool = false
+## The opener's jump drive, drained by this opening until it has closed; null for a point no drive holds.
+var drive: JumpDrive = null
 ## How far from the mouth the opener may be, m.
 var hold_range_m: float = 0.0
 ## Kept open until its opener is wholly out of it and `VortexTiming.POINT_AFTER_S` more, whatever its hold (a ship's own point).
 var waits_for_opener: bool = false
+## Every ship coming out of it keeps its speed until it is this far past the mouth, m: the longest one's stern is out then, so ships in
+## rows keep their distance as they slow down.
+var run_out_m: float = 0.0
+## The one speed at which they come out (`JumpPassageRules.exit_mps`), set as the first does, m/s; 0 before.
+var exit_mps: float = 0.0
 ## How long it may stay open at most, s (INF: as long as it is kept open); the next opening clears it.
 var limit_s: float = INF
 ## Sim time until which it is held for the ships that leave with its opener (`JumpShare`), its opener through or not (-1: none).
@@ -130,19 +137,19 @@ var _active: bool = false
 var _formed: bool = false  # this opening has formed (its ships swept)
 var _close_swept: bool = false  # and closed (swept again)
 var _spared: Dictionary = {}  # instance id -> true: the ships this opening brings through or takes away
+var _out: Dictionary = {}  # and those of them that have come out and slowed down
 var _let_off: Dictionary = {}  # and those too late for it: they keep clear, but its close does not kill them
 ## How long this opening held its lead-in for AI pilots leaving its funnel (M8-T17; at most `VortexTiming.CLEAR_WAIT_S`).
 var clear_waited_s: float = 0.0
+## How far it is thinned for a pilot who looks at the ship through it, 0..1 (`VortexVeil`; the next opening clears it).
+var veil: float = 0.0
 ## Bumped whenever the spared ships change, so `VortexKeepOuts` sends its volumes again.
 var spared_version: int = 0
 var _materials: Array[ShaderMaterial] = []  # by direction, shared with every vortex of these colours
 var _colours: Dictionary = DEFAULT_COLOURS.duplicate()
 var _rig: LightRig = null
 var _sounded: bool = false
-var _coarse: bool = false
-var _lod_a: Vector4 = Vector4(-1.0, -1.0, -1.0, -1.0)
-var _lod_b: Vector4 = Vector4(-1.0, -1.0, -1.0, -1.0)
-var _mouth_pinned: bool = false
+var _drawing := VortexDrawing.new()
 var _throat: float = 0.24
 var _closing_flash: ShaderMaterial = null  # the opener's round flash as it closes, shared like the starburst's
 
@@ -227,10 +234,19 @@ func _ready() -> void:
 func _make_keep_outs() -> void:
 	if is_inside_tree():
 		VortexKeepOuts.wake(self)
+		VortexWalls.wake(self)
 
 
 func _exit_tree() -> void:
 	_leave_rig()
+	_let_drive_go()
+
+
+# The point has closed: its opener's drive holds it no longer and recharges.
+func _let_drive_go() -> void:
+	if drive != null:
+		drive.close(SimClock.now())
+		drive = null
 
 
 func open_at(xform: Transform3D, p_fit: VortexFit, p_direction: Direction, hold_s: float = VortexTiming.DEFAULT_HOLD_S,
@@ -259,6 +275,9 @@ func open(p_direction: Direction, hold_s: float = VortexTiming.DEFAULT_HOLD_S, l
 	held = false
 	hold_range_m = 0.0
 	waits_for_opener = false
+	run_out_m = 0.0
+	exit_mps = 0.0
+	veil = 0.0
 	limit_s = INF
 	fleet_until_s = -1.0
 	opener_through_at_s = -1.0
@@ -272,6 +291,7 @@ func open(p_direction: Direction, hold_s: float = VortexTiming.DEFAULT_HOLD_S, l
 	_close_swept = false
 	clear_waited_s = 0.0
 	_spared.clear()
+	_out.clear()
 	_let_off.clear()
 	spared_version += 1
 	_sounded = false
@@ -285,6 +305,7 @@ func open(p_direction: Direction, hold_s: float = VortexTiming.DEFAULT_HOLD_S, l
 	if not driven:
 		update_visuals()
 	VortexKeepOuts.wake(self)  # AI pilots keep clear from now until it folds (M8-T17)
+	VortexWalls.wake(self)
 	return true
 
 
@@ -306,13 +327,19 @@ func collapse(reason: StringName) -> void:
 		update_visuals()
 
 
-## Holds this opening by `ship`, `range_m` from its mouth at most (cleared by the next opening).
+## Holds this opening by `ship`, `range_m` from its mouth at most (cleared by the next opening). One that comes out of it may be further off by
+## the way it flies while its drive can hold the point, so a ship that just flies on does not break its own point.
 func hold_by(ship: Node3D, range_m: float) -> void:
 	opener = ship
 	held = ship != null
-	hold_range_m = range_m
+	hold_range_m = range_m + (flown_on_m(ship) if direction == Direction.ARRIVAL and ship != null else 0.0)
 	opener_through_at_s = -1.0
 	craft_until_s = -1.0
+
+
+## How far past the mouth `ship` gets out of its own point before its drive gives out, m.
+static func flown_on_m(ship: Node3D) -> float:
+	return JumpPassageRules.slow_m() + JumpPassageRules.SETTLE_MPS * JumpRun.hold_most_s(ship)
 
 
 ## How much longer it takes ships in behind its opener, s: its hold, or `VortexTiming.POINT_AFTER_S` after its opener went through
@@ -331,6 +358,7 @@ func left_s() -> float:
 ## Ends the opening at once, with no close (a pool taking its oldest point back).
 func stop() -> void:
 	_active = false
+	_let_drive_go()
 	_leave_rig()
 	_hide_all()
 	_sync_processing()
@@ -347,6 +375,28 @@ func spare(body: Node) -> void:
 	if body != null and not _spared.has(body.get_instance_id()):
 		_spared[body.get_instance_id()] = true
 		spared_version += 1
+
+
+## `body` has come out of it and flies on by itself: nothing spares it from the walls any more, and its pilot keeps out of the funnel.
+func came_out(body: Node) -> void:
+	if body != null and not _out.has(body.get_instance_id()):
+		_out[body.get_instance_id()] = true
+		spared_version += 1
+
+
+## Whether any ship has.
+func has_let_out() -> bool:
+	return not _out.is_empty()
+
+
+## Whether `body` still has its passage through this opening before it.
+func awaits(body: Node) -> bool:
+	return spares(body) and not _out.has(body.get_instance_id())
+
+
+## Whether its walls stand: unfolded at least in part, not folded, collapsed or shot down.
+func stands() -> bool:
+	return _active and collapse_reason == &"" and timing.phase(age_s) < VortexTiming.Phase.END_FLASH and timing.growth(age_s) > 0.0
 
 
 ## No longer spares `body` (a wingman that was to follow through and now keeps clear instead).
@@ -367,11 +417,14 @@ func sweep_close_now() -> void:
 		close_kills += VortexHazard.sweep(self)
 
 
-## The body ids this opening leaves alone (its opener among them), for the AI's keep-out.
-func spared_ids() -> PackedInt64Array:
+## The body ids this opening leaves alone (its opener among them), for the AI's keep-out; `inside`: those that may be in its funnel,
+## without the ones that have come out.
+func spared_ids(inside: bool = false) -> PackedInt64Array:
 	var out := PackedInt64Array(_spared.keys())
 	if is_instance_valid(opener) and not _spared.has(opener.get_instance_id()):
 		out.append(opener.get_instance_id())
+	if inside:
+		return PackedInt64Array(Array(out).filter(func(id: int) -> bool: return not _out.has(id)))
 	return out
 
 
@@ -456,6 +509,8 @@ func advance(delta: float) -> void:
 	if not _formed and now != VortexTiming.Phase.ACTIVATE:
 		_formed = true
 		form_kills += VortexHazard.sweep(self)
+	if now >= VortexTiming.Phase.END_FLASH:
+		_let_drive_go()
 	if _formed and not _close_swept and now >= VortexTiming.Phase.END_FLASH:
 		_close_swept = true
 		close_kills += VortexHazard.sweep(self)
@@ -483,58 +538,8 @@ func update_visuals() -> void:
 ## `update_visuals` for a camera at `camera_position` with `px_per_unit` (`VortexLod.px_per_unit`; 0 for full detail); a pool
 ## works these out once for all its points.
 func update_visuals_for(camera_position: Vector3, px_per_unit: float) -> void:
-	if not _active:
-		return
-	var grown: float = timing.growth(age_s)
-	funnel.visible = grown > 0.0
-	var now: VortexShape = shape()
-	var opening: bool = now.opening
-	var depth_m: float = now.depth_m
-	# Its eye is a share of what has unfolded, the full eye once open.
-	var eye: float = lerpf(eye_share * now.shown, _throat, smoothstep(0.5, 1.0, grown))
-	funnel.scale = Vector3(fit.mouth_half_width_m, fit.mouth_radius_m, depth_m)
-	var xform: Transform3D = global_transform if is_inside_tree() else transform
-	var to_camera: Vector3 = camera_position - xform.origin
-	var axis: Vector3 = xform.basis.z.normalized()
-	# Seen from its base (M6-T22): a camera inside the funnel, following a ship down it, looks at the base from in front.
-	var from_base: Vector3 = camera_position - xform * Vector3(0.0, 0.0, depth_m)
-	var facing: float = (from_base + axis * 1e-3).normalized().dot(axis)
-	# The base glows from the side and behind, and fades to black looking down the funnel from in front.
-	funnel.set_instance_shader_parameter(&"vortex_state", Vector4(now.shown, smoothstep(-0.45, -0.05, facing), SimClock.now(), eye))
-	# A camera deep down the funnel sees its walls lit to the base rather than the dark throat filling the picture.
-	var cam_local: Vector3 = xform.affine_inverse() * camera_position
-	var inside: float = 1.0 - smoothstep(0.8, 1.0, Vector2(cam_local.x / fit.mouth_half_width_m, cam_local.y / fit.mouth_radius_m).length())
-	funnel.set_instance_shader_parameter(&"vortex_near", smoothstep(0.45, 0.85, cam_local.z / maxf(now.full_m, 1.0)) * inside)
-	if opening != _mouth_pinned:
-		_mouth_pinned = opening
-		funnel.set_instance_shader_parameter(&"vortex_mouth", 1.0 if opening else 0.0)
-	if px_per_unit > 0.0:
-		var scale_m: float = maxf(fit.mouth_half_width_m, fit.mouth_radius_m) * xform.basis.y.length()
-		radius_px = VortexLod.projected_radius_px(scale_m, to_camera.length(), px_per_unit)
-	else:
-		radius_px = VortexLod.MAX_PX
-	_set_detail()
-	var flash_level: float = timing.flash(age_s)
-	# It opens on the starburst (Q149) and closes on its opener's round flash.
-	var shown_material: ShaderMaterial = VortexParts.burst_material() if opening else _closing_flash
-	if flash_quad.material_override != shown_material:
-		flash_quad.material_override = shown_material
-	flash_quad.visible = flash_level > 0.0
-	if opening:
-		burst.draw(self, flash_level, depth_m, cam_local)
-	else:
-		burst.clear_walls(funnel)
-		flash_quad.position = Vector3(0.0, 0.0, depth_m)
-		flash_quad.scale = Vector3.ONE * fit.mouth_radius_m * flash_size * maxf(flash_level, 1e-3)
-		flash_quad.set_instance_shader_parameter(&"level", flash_level)
-	emitter.energy = LIGHT_PEAK_ENERGY * maxf(flash_level * (0.5 if opening else 1.0), grown * 0.5)
-	# The closing flash's lens flare, when it is large enough on screen to earn one; the brightest flash in view gets it. The
-	# opening starburst has none: its own haze is its glow. Nor has a burst.
-	if not opening and flash_level > 0.0 and is_inside_tree() and timing.ruin(age_s) == 0.0:
-		var near: float = FlashFlare.by_size(radius_px, FLARE_FROM_PX, FLARE_FULL_PX)
-		if near > 0.0:
-			FlashFlare.offer(xform * flash_quad.position, centre_colour, flare_level * flash_level * near)
-	ruin.draw(self)
+	if _active:
+		_drawing.draw(self, camera_position, px_per_unit, _throat, _closing_flash)
 
 
 ## The layers' weights the funnel draws now (`VortexLod.LAYER_NAMES` order): from its size on screen, or the forced level.
@@ -544,27 +549,9 @@ func detail() -> PackedFloat32Array:
 	return VortexLod.weights(radius_px)
 
 
-# Hands the funnel its layers' weights and mesh, only when they change.
-func _set_detail() -> void:
-	var w: PackedFloat32Array = detail()
-	lod_level = VortexLod.level(radius_px) if forced_level < 0 else forced_level
-	var a := Vector4(w[0], w[1], w[2], w[3])
-	var b := Vector4(w[4], w[5], 0.0, 0.0)
-	if a != _lod_a:
-		_lod_a = a
-		funnel.set_instance_shader_parameter(&"vortex_lod_a", a)
-	if b != _lod_b:
-		_lod_b = b
-		funnel.set_instance_shader_parameter(&"vortex_lod_b", b)
-	var coarse: bool = VortexLod.coarse_mesh(radius_px, _coarse) and forced_level < 0
-	if coarse != _coarse:
-		_coarse = coarse
-		funnel.mesh = VortexParts.coarse_funnel_mesh() if coarse else VortexParts.funnel_mesh()
-
-
 ## Whether the funnel draws its coarse mesh now.
 func is_coarse() -> bool:
-	return _coarse
+	return _drawing.coarse
 
 
 ## The funnel's shared material for `colours` (as `DEFAULT_COLOURS`) going `p_direction`.

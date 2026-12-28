@@ -22,6 +22,9 @@ func build_station_hosts(scenario: Dictionary) -> void:
 	services.launches = launches
 	launches.services = services
 	root.add_child(launches)
+	var rack_wing := LaunchRackWing.new()
+	rack_wing.services = services
+	root.add_child(rack_wing)
 	var traffic := StationTraffic.new()
 	services.traffic = traffic
 	traffic.services = services
@@ -43,14 +46,26 @@ func build_station_hosts(scenario: Dictionary) -> void:
 	services.station_commands = StationCommands.new()
 	services.station_commands.services = services
 	root.add_child(services.station_commands)
+	services.stopped_ships = StoppedShips.new()
+	services.stopped_ships.services = services
+	root.add_child(services.stopped_ships)
 	var capital_orders := CapitalOrders.new()
 	services.capital_orders = capital_orders
 	capital_orders.services = services
 	capital_orders.rule.per_faction.assign(scenario.get("capital_orders", {}))
 	root.add_child(capital_orders)
+	services.standing = PlayerStanding.new()
+	services.standing.services = services
+	services.standing.on = ShipSwapHost.offered_in(StringName(scenario.get("scenario_id", "")),
+			not (scenario.get("mission", {}) as Dictionary).is_empty())
+	root.add_child(services.standing)
 	services.own_ship = OwnShipOrders.new()
 	services.own_ship.services = services
 	root.add_child(services.own_ship)
+	services.welder = TenderWelder.new()
+	services.welder.services = services
+	services.welder.process_mode = Node.PROCESS_MODE_PAUSABLE  # a paused ship is not in play: it would lose the one at hand
+	root.add_child(services.welder)
 	if bool((scenario.get("station", {}) as Dictionary).get("reserve_traffic", false)):
 		traffic.reserve_pools()  # the raids' and wings' ships are built now, not in the middle of a fight
 	_warm_flashes()
@@ -95,6 +110,8 @@ func build_flight_view(scenario: Dictionary) -> void:
 	var ship: Ship = services.ship
 	if not (scenario.get("mission", {}) as Dictionary).is_empty():
 		services.mission = MissionRunner.create(services, scenario)
+	elif not str(scenario.get("enemy_objective", "")).is_empty():
+		EnemyObjective.create(services, str(scenario["enemy_objective"]))
 	services.follow_ship_with_camera()
 	# The World keeps its origin within `auto_rebase_distance_m` (5 km, main.tscn) of the player (§14.1).
 	world.focus = ship
@@ -137,6 +154,10 @@ func build_pause_menu(scenario: Dictionary, objectives: Callable) -> void:
 	root.add_child(ship_swap)
 	pause_menu.ship_source = ship_swap.offered_type
 	pause_menu.ship_taken = ship_swap.swap_to
+	pause_menu.encounters_wanted = func() -> void:
+		var director: EncounterDirector = services.encounter_director
+		if director != null and not director.on:
+			director.enable()  # the flight began with every switch off
 	# The button that closed the menu may still be down: it must not also tap a target or toggle something.
 	pause_menu.resumed.connect(func() -> void: services.adapter.resync_edges(services.input_source))
 	pause_menu.opened.connect(_feed.start_pause_backdrop)

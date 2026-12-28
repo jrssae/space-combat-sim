@@ -12,6 +12,7 @@ native/src/station_target.rs               a station as a target: the point on i
 native/src/capital_brain/aim.rs            the part to aim at: a vital spot in arc with a clear line, else the nearest standing part
 native/src/capital_brain/attitude.rs       the attitude that bears the most mount dps, and the heading and top that take it
 native/src/capital_brain/steady.rs         in gun range: how fast it may close, and when it holds its bow and brakes on its thrusters
+native/src/capital_brain/bystanders.rs     clear of civilians in a fight, its bow and stern too (bystanders.md)
 native/src/capital_brain_rows.rs           ScsSimCore's shell: the table, the helm every tick, the launch's copy, the join's answers
 native/src/brain_behaviours/capital_run.rs a fighter's attack runs on a capital (set up, inbound, break, open, regroup)
 src/capital/capital_brains.gd              CapitalBrains (World child, priority -5): ships join, works and status pushed, orders handed on
@@ -34,10 +35,12 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   the row helmed (`capital_tier_helm`); each tick, before the tier's step, its helm's command is worked out from the row's
   pose (`capital_tier_helms`) and the tier flies it through the flight kernel as it flies a fighter's row; its brain keeps its beat on its row. Back in play, `cruise_velocity` takes the helm's course
   (`test_capital_far_fleet`: about 0.9 us a tick a capital, 1 and 6 threads byte for byte).
-- **Handling, one table** (Q320). `data/capitals/handling.json` says how every capital, the Panama and the Skylark turn, slide and pull ahead: the raider carrier's
-  numbers, each hull's share of its turning and side thrust, and its push ahead in m/s2, as flown. `scripts/capital_handling.py` writes them
+- **Handling, one table.** `data/capitals/handling.json` says how every capital, the Panama and the Skylark turn, slide and pull ahead, by size: a hull's
+  length, top turn rate, and push ahead and aside in m/s2, as flown. The longer the hull, the longer it takes to its full rate and to lose it: the raider
+  carrier's time (1.2 s) by the root of their lengths, 6 s for the Drakh carrier. The White Star, Shadow and Vorlon ships and the Drakh raider have
+  their own numbers or a share of the carrier's. `scripts/capital_handling.py` writes them
   into the specs as newtons for their mass and inertia (`--check` compares; a Python test runs it), and `test_capital_handling` flies every
-  built hull against the table. How a hull brakes stays its own: its retros' share of the mains, or its `gravitic_fraction`. The computer's captains close and open the
+  built hull against the table. How a hull brakes stays its own, its retros' share of the mains or its `gravitic_fraction`, unless its row names its `brake`. The computer's captains close and open the
   range at `approach_mps`, 80 m/s, and fly to a way out at `leave_mps`, 40: faster, their fighters swing wide of the mouth and miss it.
 - **The brain.** It thinks in the AI job (`brain_step::think_capitals`, after the fighters' pass) on the job's frozen rows, at 5 Hz:
   each capital on its own beat (its age in flown ticks plus its place at joining, never the core's clock), once a tick at most. Its
@@ -50,14 +53,15 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   1.15 x the hold (1.3 once engaged), bow on at `approach_mps`; **engage** at `engage_share` (0.7) of the main weapon's range, nearer to a stealthy ship it needs its own lock on ([§22.24](stealth.md)) (the
   range whose guns and beams give the most dps, launchers and anti-fighter guns left out: the Omega's pulse cannons, 4 km), the
   range met over `arrive_s`, in the attitude below, opening out at `leave_mps` at most (two that go by each other's speed, one
-  backing off and one after it, would speed up without end); **idle** with no target: the course it had before the fight, taken up again.
+  backing off and one after it, would speed up without end); **idle** with no target: the course it had before the fight, taken up again
+  (after the player's "hold" it has none, and rests where it was held: `capital_forget_course`).
 - **In gun range it keeps its bow on its fight** (`steady.rs`, Q386). A hull whose thrusters push back weakly (`weak_retros`: a tenth of its mains) used to turn
   right round to brake. Now it closes no faster than those thrusters stop it at the range it fights from (`pace`): it comes on at full speed, turns about once
   before its guns reach, and is round again when they do. With its target in reach its course is `steady` and the helm never flips; a detour round rocks,
   fields and stations, orders and a withdrawal turn as before. Two cases still turn it about: a hull in its way that the thrusters cannot stop it
   short of, and a foe that stops dead in a chase, which it would run far past; it then finishes braking before it comes round. A foe that comes at it is
   no such case.
-- **Targets** (`targets.rs`). Hostile warships (capitals and stations' own hulls, as the ship perceives them) within `sensor_m`
+- **Targets** (`targets.rs`). Hostile warships (capitals, but no harmless liner ([§22.34](bystanders.md)), and stations' own hulls, as the ship perceives them) within `sensor_m`
   (30 km): `(threat + 1)^threat_w x value^value_w / time_to_kill`, the time to kill its hull points at its own dps plus the time
   to close to its main range; a disabled hull at 5 %, the held target 1.25 x. No capital in reach: no order, and the guns pick
   their own (fighters too, Q77). The **aim** (Q17, `aim.rs`; the maintainer, 2026-11-25): the first available vital spot, else
@@ -70,9 +74,16 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   What is handed on is solid hull in that part ([§22.30](aim-points.md)). The
   anti-capital and dual mounts take the order (`CapitalGuns.set_order_id`), the heavy ones at the aim when their own hull does not
   hide it; the beams sweep at it (`CapitalBeams.set_order_id`). Orders are handed on per change (`capital_take_changes`).
+- **Peoples that hunt** (`hunts` in `data/factions.json`: the Shadows and the Drakh) hold everybody hostile they are not listed otherwise with, craft of no side too, and
+  attack any craft near them. A warship, or a station that fights, is the target first; with none, or only a wreck, it is the nearest other craft within the hull's
+  `hunts_m` (`loadouts.json`: the reach of its own weapons: 8 km for the battlecrabs and the Drakh carrier, 5 km for the Drakh raider, 4 km for the scout), kept 1.25 x. The ship goes for it at no more than its own approach
+  speed, launches its fighters at it, and a free-flight event does not call it away while it has one (within the event's `stay_s`). Their fighters take any hostile in sensor range as all do.
 - **A station** (`station_target.rs`, Q437). Babylon 5 is one of the targets above, weighed by the distance to its skin; it comes
   after any warship whose fire hit the ship lately (`CapitalJob.struck_by`, the turrets' 30 s memory). The attacker fights a
-  point on it, never its middle: the skin nearest the ship (kept until another is 300 m nearer), and once the grid has **hit** it
+  point on it, never its middle: the outer end of its vital part, Babylon 5's command section at the bow (`station_target::vital`, the bridge's box in
+  `StationDamage.bridge_box`). It comes round to within 3 degrees of straight out from it before it stops (`station_target::front`), and stays there up to 6.
+  A station without such a part is fought at the skin nearest the ship (a point of its hull itself, not of the boxes round its pieces;
+  kept until another is 300 m nearer), and once the grid has **hit** it
   the nearest grid gun that holds it as its target and shows past the station's own hull, until that gun is knocked out or
   hidden. The point is the ship's `aim`: course, range, attitude, bow, screen and clear lanes all read it through `place`, and
   every weapon (turrets, guns ahead, launchers, beams, the far tier) fires at it. Turrets take a station only on their
@@ -96,7 +107,11 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   of sight away from the nearest working beam; opens to `open_m`; sets up again. A squadron (its flights, or the wing alone)
   that has lost `abort_share` (half) of the most ships it had (`WingDirector.capital_abort_of`) regroups `regroup_m` (5 km) off
   with its fire held, unless its scenario wing says `press` (B10). **Raiders never attack warships** (D12.10): a raider's attack
-  passes over a capital with a brain, and over one firing at it.
+  passes over a warship with a brain, and over one firing at it. Stations are fought as ever (Q437).
+- **Raiders' runs** (Q464, Q465; `prey.rs`, `capital_run.rs::stop`, `capital_brain.raiders`). A civilian, liner or freighter, gets no pass through its middle: the raider comes round to within
+  `astern_deg` (45) of dead astern, or to the side the gun that shoots at it sits on, closes at a speed its own retros can stop from, and holds `hold_m` (400 m) off, firing from `fire_from_m` (550 m: from farther off the bolts fall beside the engine of a ship that is gaining speed)
+  at one engine after another, or a gun it goes round to at the distance it is at. Another raider in its line of fire makes it slide aside: a far one keeps clear of nobody. A raider comes in with its bolts alone. A line of fire that would cross the hull holds the fire (`is_clear`, `part_m`). The prey, its drum and doors included, is out of the avoidance filter
+  while the raider holds off it. A civilian without an engine to lose is never "stopped".
 - **Withdraw** (`CapitalWithdraw`, per event). Its own departure point when it can open one, its drive is charged and `CapitalRetreat.refusal` finds the way
   clear (booked with `CarrierJumps.send_through_point`), else a friendly ship's open departure point within 20 km that it can be through in time, else the nearest jumpgate
   its hull fits (`GateFit`), asked of its traffic control; the brain flies for the far end of the point. Through the gate the control

@@ -34,6 +34,7 @@ from tools.procgen.parts import narn_frazi_hull as hull
 from tools.procgen.parts import narn_frazi_source as source
 from tools.procgen.styles.narn import NARN
 from tools.procgen.styles.narn_frazi import CHEVRON, LINE, PALE, STREAK
+from tools.procgen.tests.cabin_view import first_hit
 from tools.procgen.tests.mesh_checks import assert_far_mesh_holds
 from tools.refview import compare, sections
 
@@ -310,6 +311,23 @@ class FraziTests(unittest.TestCase):
                 self.assertFalse((ahead & beside).any(), "nothing in its way")
 
     # --- the cockpit -----------------------------------------------------------------------------------------
+    def test_space_shows_between_the_edges_and_the_lattice_of_the_bars(self) -> None:
+        mesh = cockpit.interior(hull.EYE, fz.STYLE).translated(-np.array(hull.EYE))
+        names = [mesh.materials[k].name.rpartition("_")[2] for k in mesh.face_material]
+        inner, outer = np.array(cockpit.BAR_INNER), np.array(cockpit.BAR_OUTER)
+        rays = []
+        for along in np.linspace(0.35, 1.35, 41):  # down the bar as far as the dash
+            k, t = int(along), along % 1.0
+            for across in np.linspace(-0.08, 1.08, 47):
+                a, b = ((1.0 - t) * edge[k] + t * edge[k + 1] for edge in (inner, outer))
+                rays.append((1.0 - across) * a + across * b)
+        for side in (1.0, -1.0):
+            ways = np.array(rays) * [side, 1.0, 1.0]
+            far, which = first_hit(mesh.vertices[mesh.faces], ways / np.linalg.norm(ways, axis=1, keepdims=True))
+            met = {names[k] for k in which[np.isfinite(far)]}
+            self.assertGreater(float(np.isinf(far).mean()), 0.35, "clear between them")
+            self.assertLessEqual({"lattice", "edge"}, met, "and both are still there")
+
     def test_the_cockpit_wears_its_light_and_shows_the_screens(self) -> None:
         self.assertEqual(set(self.hp["screens"]), {"octagon", "left", "right"})
         rows = [line.split() for line in (self.dir_a / "cockpit_interior.obj").read_text(encoding="utf-8").splitlines() if line.startswith("v ")]

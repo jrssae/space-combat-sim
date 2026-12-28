@@ -2,14 +2,16 @@ class_name CapitalWrecks
 extends Node3D
 ## Plays every capital's staged break-up (M10-T11, D12.8; architecture §22.4): a `CapitalBreakup` each, from the death on.
 ## Every physics tick its wreck moves on, the held sections are placed on it, and each section whose time has come lets go:
-## its `CapitalChunk` (several, for a section that breaks in fragments) flies on its own motion (the wreck's at its centre, a kick outward, its own tumble), its blast is set off
+## its `CapitalChunk` (several, for a section that breaks in fragments) flies on its own motion once nothing stands in its way
+## (`CapitalParting`: the wreck's at its centre, a kick outward, its own tumble), its blast is set off
 ## through `BlastResolver` (a D12.6 blast in the native batch, in the plan's order: hurting and pushing what is near, setting
 ## off mines and the deaths it causes) and drawn at its level of detail (an explosion from the pool, or a far flash with its
 ## energy), and its fires start. A death in the low-attention tier plays its blasts on the wreck's motion with no bodies.
 ##
 ## The chunks stay as wreckage; past `breakup.chunks_max` (`data/capitals/capitals.json`) the oldest wreck's are freed. A
 ## child of `World` at its origin (`attach`); its chunks are shiftable bodies, and the wrecks move with a rebase and keep
-## their universe velocity through a boost.
+## their universe velocity through a boost. The native brains are told of them when a ship comes apart (`_tell_pilots`): every
+## pilot keeps off the pieces.
 ##
 ## Console: `wrecks [clear]` lists the break-ups or frees every wreck's chunks; provider `breakups` (`info.md`).
 
@@ -90,6 +92,7 @@ func start(b: CapitalBreakup, with_bodies: bool) -> void:
 	if with_bodies:
 		_bodies[b] = _build(b)
 		_trim()
+		_tell_pilots()
 	_playing.append(b)
 	play(b, 0.0)
 
@@ -98,17 +101,41 @@ func start(b: CapitalBreakup, with_bodies: bool) -> void:
 func play(b: CapitalBreakup, delta: float) -> void:
 	var due: PackedInt32Array = b.wreck.advance(delta, WorldFrame.of(self))
 	var bodies: Array = _bodies.get(b, [])
+	if not bodies.is_empty():
+		CapitalParting.step(b, delta)
 	for i: int in bodies.size():
-		if is_instance_valid(bodies[i]) and not b.wreck.is_released(b.parts[i].section):  # one let go may be gone already
-			(bodies[i] as CapitalChunk).hold(b.held_at(b.parts[i]))
+		if is_instance_valid(bodies[i]) and (bodies[i] as CapitalChunk).is_held():  # one let go may be gone already
+			var chunk: CapitalChunk = bodies[i]
+			chunk.hold(b.held_at(b.parts[i]))
+			if b.parts[i].free:
+				chunk.release(b.release_velocity(b.parts[i]), b.release_spin(b.parts[i]))
+				if not b.leaves_pieces:
+					chunk.vanish_in(float(CapitalData.table("breakup").get("vanish_s", 0.0)))
 	for i: int in due:
-		_let_go(b, i, bodies)
+		_let_go(b, i)
+	if b.fire != null:
+		_burn(b, bodies)
 	for fire: Array in b.fires_due():
 		_fire(b, int(fire[0]), fire[1] as Vector3, bodies)
-	if b.finished():
+	if b.finished() and not bodies.any(func(body: Variant) -> bool: return is_instance_valid(body) and (body as CapitalChunk).is_held()):
 		_playing.erase(b)
 		if not b.leaves_pieces:
 			_bodies.erase(b)
+
+
+## Takes `chunks` that came off a ship still in play, called `label`, as wreckage in the world: held where they are until released.
+func take_loose(label: String, chunks: Array[CapitalChunk]) -> void:
+	var b := CapitalBreakup.new()
+	b.label = label
+	for chunk: CapitalChunk in chunks:
+		add_child(chunk)
+		chunk.reset_physics_interpolation()
+		for other: CapitalChunk in chunks:
+			if other != chunk:
+				chunk.add_collision_exception_with(other)
+	_bodies[b] = chunks
+	_trim()
+	_tell_pilots()
 
 
 ## The break-ups still playing.
@@ -148,25 +175,18 @@ func clear_round(at: Vector3, reach_m: float) -> void:
 				break
 
 
-# Section `index` lets go: its chunks fly, its blast goes off, its fires start. One that rides on another went, or goes, with that one.
-func _let_go(b: CapitalBreakup, index: int, bodies: Array) -> void:
+# Section `index` lets go: its blast goes off, its fires start. One that rides on another went, or goes, with that one.
+func _let_go(b: CapitalBreakup, index: int) -> void:
 	if b.carried_by[index] >= 0:
 		return
 	last = "%s %s at %.1f s" % [b.label, b.names[index], b.wreck.age_s]
-	for i: int in bodies.size():
-		if not is_instance_valid(bodies[i]) or b.parts[i].section != index:
-			continue
-		var chunk: CapitalChunk = bodies[i]
-		chunk.hold(b.held_at(b.parts[i]))
-		chunk.release(b.release_velocity(b.parts[i]), b.release_spin(b.parts[i]))
-		if not b.leaves_pieces:
-			chunk.vanish_in(float(CapitalData.table("breakup").get("vanish_s", 0.0)))
 	b.light_fires(index)
 	var spec: BlastSpec = b.blast_of(index)
 	var at: Vector3 = b.blast_point(index)
 	var velocity: Vector3 = b.wreck.point_velocity(b.wreck.offset_of(index))
 	if director != null and is_instance_valid(director):
-		director.draw_explosion(b.fireball_radius(index, spec), at, velocity, spec.energy_j() if spec != null else 0.0)
+		director.draw_explosion(b.drawn_radius(index, spec), at, velocity, spec.energy_j() if spec != null else 0.0, true,
+				b.way_out(index), b.look, b.flame())
 	if spec == null:
 		return
 	if b.blasts == 0:
@@ -178,6 +198,23 @@ func _let_go(b: CapitalBreakup, index: int, bodies: Array) -> void:
 	BlastResolver.set_off(spec, at, b.faction)
 
 
+# The fire of a death that has one, as far as it is now: the holes in the sections, the flames round them, the sprays of bits.
+func _burn(b: CapitalBreakup, bodies: Array) -> void:
+	for chunk: Variant in bodies:
+		if is_instance_valid(chunk):
+			(chunk as CapitalChunk).burn(b.fire, b.wreck.age_s)
+	var flames: Array[Dictionary] = b.fire.flames_due(b.wreck.age_s)
+	var sprays: Array[Dictionary] = b.fire.sprays_due(b.wreck.age_s)
+	if director == null or not is_instance_valid(director) or bodies.is_empty():
+		return
+	for f: Dictionary in flames:
+		if director.draw_explosion(f["radius_m"], b.wreck.pose() * (f["at"] as Vector3), b.wreck.point_velocity(f["at"]), 0.0, false, Vector3.ZERO,
+				ExplosionPool.Look.FIRE, b.fire.flame):
+			fires += 1
+	for s: Dictionary in sprays:
+		director.draw_spray(b.wreck.pose() * (s["at"] as Vector3), b.wreck.basis * (s["way"] as Vector3), b.wreck.point_velocity(s["at"]))
+
+
 # A fire on chunk `index` at `local` (its frame): drawn only, where its body is (or its place on the wreck).
 func _fire(b: CapitalBreakup, index: int, local: Vector3, bodies: Array) -> void:
 	if director == null or not is_instance_valid(director):
@@ -187,7 +224,7 @@ func _fire(b: CapitalBreakup, index: int, local: Vector3, bodies: Array) -> void
 		return  # a wreck with no bodies (in the tier, or freed) burns unseen
 	var at: Vector3 = chunk.global_transform * local
 	var velocity: Vector3 = chunk.linear_velocity + chunk.angular_velocity.cross(at - chunk.global_position)
-	if director.draw_explosion(float(b.numbers.get("fire_radius_m", 0.0)), at, velocity, 0.0, false):
+	if director.draw_explosion(float(b.numbers.get("fire_radius_m", 0.0)), at, velocity, 0.0, false, Vector3.ZERO, ExplosionPool.Look.FIRE, b.flame()):
 		fires += 1
 
 
@@ -201,9 +238,8 @@ func _build(b: CapitalBreakup) -> Array:
 		if part == null:
 			out.append(null)
 			continue
-		var chunk: CapitalChunk = CapitalChunk.create(b.names[part.section], part, b.skin_variant, layer, mask)
+		var chunk: CapitalChunk = CapitalChunk.create(b.names[part.section], part, b.skin_variant, layer, mask, b.fire != null)
 		chunk.ship_name = b.label
-		chunk.dim_lights(b.lights_level)
 		chunk.transform = b.held_at(part)
 		add_child(chunk)
 		chunk.reset_physics_interpolation()
@@ -213,6 +249,24 @@ func _build(b: CapitalBreakup) -> Array:
 		made.append(chunk)
 		out.append(chunk)
 	return out
+
+
+# Names every chunk to the native brains, which read where each is from then on; one that is freed they forget by themselves.
+func _tell_pilots() -> void:
+	var host: Object = NativeBrains.host(get_tree())
+	if host == null:
+		return
+	var bodies: Array[RigidBody3D] = []
+	var counts := PackedInt32Array()
+	var solids: Array[HitShape] = []
+	for list: Array in _bodies.values():
+		for chunk: Variant in list:
+			if chunk != null and is_instance_valid(chunk):
+				var own: Array[HitShape] = (chunk as CapitalChunk).solids()
+				bodies.append(chunk)
+				counts.append(own.size())
+				solids.append_array(own)
+	host.set_wrecks(bodies, counts, Station.pack_volumes(solids))
 
 
 # Frees the oldest wrecks' chunks while there are more than the table allows.

@@ -25,7 +25,9 @@ style is `styles/ea_mining_transport.py`, its wear `parts/ea_mining_transport_we
 - The hold is on the interior layer (`CapitalSpec.indoors`): the sun does not light it through the shell. Three work lamps (role `hold`) light
   it, the gears and the rock while it stands open; 24 fixtures on each rim are their picture.
 - A rock 180 m across lies clear of the gears and the face; the pins stand 40 m apart or more, except in pairs.
-- In play: `CapitalPoses.order_open`, console `capital parts open` ([posed parts](../../architecture/capital-ships/posed-parts.md)).
+  `poses.holds` in `capitals.json` gives missions that room (a ball of 90 m radius) and the widest rock that comes in between the pins, 75 m;
+  a mission's rocks are at most 60 m.
+- In play: `CapitalPoses.order_open`, its pilot's fire button or HOLD in the comms menu, console `capital parts open` ([posed parts](../../architecture/capital-ships/posed-parts.md)).
 
 ## Bow to stern
 
@@ -77,4 +79,4 @@ picks the strength: `HEAVY` (built, Q450) or `MEDIUM`.
 ## In the game
 
 `assets/ships/ea_mining_transport.tres`, catalogue `ea_mining_transport` (class `cruiser`, civilian, `random_pool` false): 9 000 hull points, no jump
-engine, turns 0.8 of the raider carrier's, 3 m/s2 ahead (`data/capitals/handling.json`). Named from the Earth civilian list without a prefix.
+engine, turns at up to 20 deg/s, 5 m/s2 ahead (`data/capitals/handling.json`). Named from the Earth civilian list without a prefix.

@@ -122,7 +122,7 @@ impl Capital {
     }
 
     // The share of a section's points its hull regains: the bridge and the reactor cost it only a part of theirs.
-    fn hull_share(&self, si: usize) -> f64 {
+    pub(super) fn hull_share(&self, si: usize) -> f64 {
         if self.sections[si].is_subsystem() { self.rules.subsystem_hull_share } else { 1.0 }
     }
 

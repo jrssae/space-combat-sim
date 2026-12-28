@@ -2,7 +2,7 @@ class_name BotRepairAreas
 extends RefCounted
 ## What the maintenance crew can repair (M7-T35): the station's damage sections (T06) and then its grid mounts (T07), one area
 ## each, in that order. It says which are damaged, which first (a knocked-out mount or a lost section before a worn one) and where
-## a bot works on each, and hands a bot's work to whoever owns the health (`Station.repair_section`, `StationGrid.repair_some`).
+## a bot works on each, and hands a bot's work to whoever owns the health (`StationMend.put_back`, which also raises the hull's total).
 ## Pure: the health objects are T06's and T07's own, the side effects go through two callables.
 
 var sections: StationSections = null
@@ -16,6 +16,14 @@ var mount_points: Array[Dictionary] = []
 ## `repair_section.call(index, amount)` and `repair_mount.call(index, amount)`; by default straight on the health objects.
 var repair_section: Callable
 var repair_mount: Callable
+## Whether the hull's total misses points that no part misses, and the section a bot works them off at (-1 for none).
+var hull_is_left: Callable
+var hull_area: int = -1
+## How long the bots stay off a part after the last work a tender did on it, s.
+const TENDER_KEEPS_S: float = 3.0
+
+var _tenders: int = -1  # the area a tender works on, and how long it is still its own
+var _tenders_s: float = 0.0
 
 
 static func make(p_sections: StationSections, p_mounts: GridMountHealth, p_mount_points: Array[Dictionary]) -> BotRepairAreas:
@@ -28,6 +36,22 @@ static func make(p_sections: StationSections, p_mounts: GridMountHealth, p_mount
 		if p_mounts != null:
 			p_mounts.heal(i, amount)
 	return made
+
+
+## A tender works on `area` now: no bot is sent to it, and one there stands back until the tender is done.
+func leave_to_tender(area: int) -> void:
+	_tenders = area
+	_tenders_s = TENDER_KEEPS_S
+
+
+func is_tenders(area: int) -> bool:
+	return area >= 0 and area == _tenders
+
+
+func step(delta: float) -> void:
+	_tenders_s -= delta
+	if _tenders_s <= 0.0:
+		_tenders = -1
 
 
 func section_count() -> int:
@@ -51,14 +75,14 @@ func name_of(area: int) -> String:
 func is_damaged(area: int) -> bool:
 	if is_mount(area):
 		return not mounts.is_whole(area - section_count())
-	return not sections.is_whole(area)
+	return not sections.is_whole(area) or (area == hull_area and hull_is_left.is_valid() and bool(hull_is_left.call()))
 
 
-## 0 for a mount knocked out or a section lost, 1 for one only worn.
+## 0 for a mount knocked out or a section lost, 1 for one only worn, 2 for a whole section where only the hull's total misses points.
 func urgency(area: int) -> int:
 	if is_mount(area):
 		return 0 if mounts.is_out(area - section_count()) else 1
-	return 0 if sections.is_lost(area) else 1
+	return 0 if sections.is_lost(area) else 2 if sections.is_whole(area) else 1
 
 
 ## Health now and full, `[health, max]`.
@@ -71,16 +95,11 @@ func health_of(area: int) -> Vector2:
 
 ## The damaged areas, the most urgent first, then in order.
 func damaged() -> PackedInt32Array:
-	var first := PackedInt32Array()
-	var then := PackedInt32Array()
+	var by_urgency: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
 	for a: int in count():
 		if is_damaged(a):
-			if urgency(a) == 0:
-				first.append(a)
-			else:
-				then.append(a)
-	first.append_array(then)
-	return first
+			by_urgency[urgency(a)].append(a)
+	return by_urgency[0] + by_urgency[1] + by_urgency[2]
 
 
 ## Adds `amount` of health to `area`; true when it is whole now.

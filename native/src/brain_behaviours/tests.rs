@@ -6,21 +6,27 @@ use godot::builtin::{Basis, Vector3};
 
 use super::*;
 use crate::kernels::contact::{Grid, Query, Work, sorted_cells_into};
+use crate::relations;
 use crate::rows::{Bolts, FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_RIGID, ROLE_SURFACE, Rows, Surface};
 use crate::surface;
 
+mod big_hull;
 mod carrier_wing;
 mod civilians;
 mod flight;
+mod gates;
 mod hearing;
+mod prey;
 mod shelter_runs;
 mod station;
+mod unarmed;
+mod way_out;
 mod wing;
 
 const STATION: i64 = 100;
 const RAIDER: i64 = 200;
 // Factions: 0 the station's people, 1 raiders.
-const RAIDER_SEES: [u8; 2] = [pilot::HOSTILE, pilot::FRIENDLY];
+const RAIDER_SEES: [u8; 2] = [relations::HOSTILE, relations::FRIENDLY];
 
 // The station: one box 100 m across and `2 * half_z` long about its origin, spinning at `spin` about +z.
 fn hull(half_z: f64, spin: f64) -> Surface {
@@ -139,6 +145,9 @@ struct Bench {
     query: Query,
     scratch: Scratch,
     keep: Vec<i64>,
+    wrecks: Rows,
+    gates: Rows,
+    hull_fraction: f64,
 }
 
 impl Bench {
@@ -148,7 +157,7 @@ impl Bench {
         sorted_cells_into(&rows.positions, grid.cell_m, &mut grid.cells);
         let mut field = Field::default();
         field.build(&rows, &bolts, grid.cell_m);
-        Bench { rows, bolts, grid, field, query: Query::default(), scratch: Scratch::default(), keep: Vec::new() }
+        Bench { rows, bolts, grid, field, query: Query::default(), scratch: Scratch::default(), keep: Vec::new(), wrecks: Rows::default(), gates: Rows::default(), hull_fraction: 1.0 }
     }
 
     // One think of `brain` (the row whose id is `RAIDER`) at `now_s`, hit last by `attacker` at `hit_s`, seeing `k` nearest.
@@ -164,7 +173,7 @@ impl Bench {
             own_body_id: RAIDER,
             now_s,
             dt: 1.0 / 60.0,
-            hull_fraction: 1.0,
+            hull_fraction: self.hull_fraction,
             self_id: RAIDER,
             selected_id: 0,
             last_hit_s: hit_s,
@@ -176,6 +185,8 @@ impl Bench {
             static_k: 8,
             lean: false,
             keep_outs: &[],
+            wrecks: &self.wrecks,
+            gates: &self.gates,
         };
         brain.think(
             &self.rows,

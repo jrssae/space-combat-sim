@@ -13,7 +13,8 @@ fn to_kernel(x: f64, y: f64, z: f64) -> V3 {
     [x, -z, y]
 }
 
-fn to_game(v: V3) -> [f64; 3] {
+/// A frame vector in the game's axes.
+pub(crate) fn to_game(v: V3) -> [f64; 3] {
     [v[0] + 0.0, v[2] + 0.0, 0.0 - v[1]] // never a negative zero: a frame at rest reads as plain zeros
 }
 
@@ -63,6 +64,12 @@ impl ScsSimCore {
             return Rest::ZERO;
         }
         Rest { velocity: game_vector([-v[0], -v[1], -v[2]]), accel: game_vector([-a[0], -a[1], -a[2]]) }
+    }
+
+    /// The velocity in the local frame of what is tied to the World's anchor (`WorldFrame.anchored_velocity`): the anchor's,
+    /// or that of the rail it was laid out on while the frame falls with something else.
+    pub(crate) fn anchored_velocity(&self) -> Vector3 {
+        self.frame.home_velocity().map_or_else(|| self.frame_rest().velocity, game_vector)
     }
 
     /// The body a mover at `local` (World coordinates) has hit this tick, if any (M6-T08).
@@ -120,6 +127,13 @@ impl ScsSimCore {
     #[func]
     fn frame_set_origin_velocity(&mut self, x: f64, y: f64, z: f64) {
         self.frame.set_origin_velocity(to_kernel(x, y, z));
+    }
+
+    /// How fast the rail the world was laid out on moves in the local frame, m/s (game axes), while the frame falls with
+    /// something else: what is tied to the anchor rides it. Given each tick; dropped when the frame takes an anchor.
+    #[func]
+    fn frame_set_home_velocity(&mut self, x: f64, y: f64, z: f64) {
+        self.frame.set_home_velocity(to_kernel(x, y, z));
     }
 
     /// The tick's gravity sample at sim time `time_s`; true when anything near the local space pulls.
@@ -231,12 +245,6 @@ impl ScsSimCore {
         self.frame.set_impact_radii(radii.as_slice().to_vec());
     }
 
-    /// The body index a mover at `local` (World coordinates) has hit this tick, or -1.
-    #[func]
-    fn frame_body_at(&self, local: Vector3) -> i64 {
-        self.frame_inside_body(local).map_or(-1, |i| i as i64)
-    }
-
     /// The ships and capitals among the rows (tier rows included) that hit a body this tick (M6-T08, D67): `[body id, body
     /// index, ...]`. Empty while the frame is quiet.
     #[func]
@@ -266,16 +274,6 @@ impl ScsSimCore {
             Anchor::Rail { .. } => "rail",
             Anchor::Particle { .. } => "orbit",
         })
-    }
-
-    /// The ephemeris index of the anchor's place, or of the body its particle circles; -1 for none.
-    #[func]
-    fn frame_anchor_index(&self) -> i64 {
-        match self.frame.anchor() {
-            Anchor::None => -1,
-            Anchor::Rail { place } => place as i64,
-            Anchor::Particle { home, .. } => home as i64,
-        }
     }
 
     /// The anchor's own pull at the last sample, m/s^2 (game axes).

@@ -1,0 +1,14 @@
+{
+ "_doc": "The construction tender's welder (WeldWork, TenderWelder). tools: per hull that has one, the point of its tool, body frame, m. reach_m: how near a hull must be to that point. small_radius_m: a one-piece hull with no larger a radius counts as small craft. small_s, large_s: how long a small craft and a larger one-piece hull (a freighter) take from nothing to whole, s; section_s: a capital's section, or a station's; mount_s: a turret of a station's grid. seen_m: how far off damaged ships get a hull bar. wait_m, wait_release_m: a damaged ship that the computer flies stops once the tender is this near its hull, and goes on once it is this far. fight_m: not with an enemy of the tender's side this near.",
+ "tools": {"ea_construction_tender": [0.0, 0.79, -5.0]},
+ "reach_m": 5.0,
+ "small_radius_m": 24.0,
+ "small_s": 20.0,
+ "large_s": 120.0,
+ "section_s": 180.0,
+ "mount_s": 20.0,
+ "seen_m": 10000.0,
+ "wait_m": 400.0,
+ "wait_release_m": 600.0,
+ "fight_m": 6000.0
+}

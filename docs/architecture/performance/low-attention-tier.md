@@ -29,7 +29,8 @@ src/capital/capital_body.gd      park_for_tier, unpark_from_tier: any capital; i
   cruise velocity, the command a fighter flies when the brains hold none for it, the assist's smoothed pod-yaw state, the hulk
   flag, a stagger ordinal and what the last beat left to apply (acceleration, angular acceleration, the speed ceiling). A
   fighter type is the flight kernel's `Body` (T10's maths: the same spec, nozzles and torque axes `ScsFlightStep` flies) plus the
-  centre of mass its nozzles turn it about; the director registers each `ShipSpec` once (`FlightBatch.type_arrays`).
+  centre of mass its nozzles turn it about; the director registers each `ShipSpec` once (`FlightBatch.type_arrays`),
+  a loaded hull's `flown_spec` as a type of its own (`tier_set_type` when a load changes out there).
 - **The integrator.** Inside every `sync_in`, before the bodies are read, the core steps the tier for the current tick, so a
   tier row in the scan leads the body rows by one tick's motion (a demotion shows two ticks' motion in one scan step, a
   promotion the same pose twice; the steps per tick stay exact, and `test_tier_handover` checks the scan stays within that
@@ -122,7 +123,7 @@ native/src/tier_fire.rs          the fighter shot's chance, the seeded roll, the
 native/src/brain_step.rs         a hosted driver handed to the tier thinks on the tier's beat in the AI step's job
 native/src/cannons.rs            a tier ship's parked cannon fires through its own gate in a pass of its own; each shot a roll
 native/src/capital_far_fire.rs   a far capital's guns, launchers and interceptors as rolls (T85, section 22.14)
-native/src/sim_core/hits.rs      the hit sweep's rows: the hull rows, then the tier rows (sweep_rows), then the far drums (sweep_columns)
+native/src/sim_core/hits.rs      the hit sweep's rows: the hull rows, then the tier rows (sweep_rows), then the far drums (swept)
 src/ai/tier_director.gd          hands a fighter's driver to the tier, lands the rolled hits, keeps a row's hull, the costs
 src/combat/destruction_director.gd   a tier death where its row flew; every death's blast on its killing hit
 ```
@@ -184,10 +185,13 @@ src/combat/destruction_director.gd   a tier death where its row flew; every deat
   (a `HitInfo` of cause bolt with the shooter's faction), so the hull, `hit_taken`, `damaged`, `destroyed`, the score, the
   wing's losses, the pool's release and the respawns all run as for a near hit; a kill parks its ship before the sync.
 - **Hits on a tier row.** The hit sweep tests the tier rows after the hull rows (`sweep_rows`; the resolver reads
-  `sweep_columns`, the ram resolver keeps `hull_columns`): a near ship's bolt lands on a tier ship's hit shapes at its row's
+  `hit_bolts`, the ram resolver keeps `hull_columns`): a near ship's bolt lands on a tier ship's hit shapes at its row's
   pose and hurts its `Damageable` (no flash on a parked node). The ram phase, the strike target, the mines' blasts and the
   near turrets keep to the hull rows (a tier ship is not rammed, struck or turret-targeted by near ships). The director
   watches each tiered body's `damaged` and writes its hull to the row, which the brains read.
+- **A shot at a part of a ship** (raiders at a civilian's drive or guns, `prey.rs`). One roll: inside the part's disc it lands on the part,
+  inside 1.15 times that (`tier_fire::ROUND_PART`) on the hull round it, else it misses; the hit is landed at the part, so `CraftParts` and `CapitalDamage` take it as they take a near bolt. A miss is noted as a shot at the target, as a near miss is. A ship that cannot
+  move is `adrift` on its row: it flies on its retros and side thrusters alone, as near.
 - **A far capital's fire** is `CapitalGuns`' far part (section 22.14, `capital_far_fire.rs`): once a second its mounts' shots at each
   target are rolled, its rounds count in flight until they would arrive, and `FarCapitalFire` lands what strikes. A ship that goes
   back to its pool takes the rounds on their way to it with it (`TierDirector.forget`), so none lands on who flies it next.
@@ -296,14 +300,14 @@ src/targeting/tier_targets.gd    TierTargets: tier ships as targets, by marker i
   touch; a row still overlapping after them stays where the last pass put it. `cleared` counts them. A release or a death in
   the tier removes the row with `tier_remove` (no clearance, not a promotion).
 - **The explosion level of detail** (fix round 1: from pixels, not fixed radii). The level follows the fireball's final radius
-  (1.2 bounding radii) on the current 3D picture (`ExplosionLod.picture_lines`: the window's lines times the 3D scale, 1 080
+  (its blast's, `BlastSpec.fireball_m`) on the current 3D picture (`ExplosionLod.picture_lines`: the window's lines times the 3D scale, 1 080
   headless): the full `Explosion` while it is 8 px or more, a reduced one (no light, the gas shell only, no debris) down to
   2 px, then a point flash in `FarFlashes` with no node and no particle. The flash starts as big as the fireball and as bright
   as the explosion's glow (2.4 / 1.7 / 1.0), so at the switch it delivers the reduced effect's light; it shrinks to its 1 px
   floor at twice the switch distance and then keeps the pixel and dims with the square of its real size (the inverse square of
   distance) until it delivers under a quarter of its peak, at four times the switch distance. Its length grows with the cube
-  root of the blast's energy. At 1 080 lines and 70 degrees: a fighter (9.3 m) full to 1.1 km, reduced to 4.3 km, its flash
-  reading to 17 km; a destroyer (307 m) 36, 142 and 570 km; a carrier (614 m) 71, 284 and 1 140 km; at 2 160 lines all twice
+  root of the blast's energy. At 1 080 lines and 70 degrees: a fighter (25 m) full to 2.4 km, reduced to 9.6 km, its flash
+  reading to 39 km; an Omega (857 m) 83, 330 and 1 320 km; at 2 160 lines all twice
   as far. The first build switched at 250 and 800 bounding radii and sized the flash from the energy alone (3 m for a raider,
   48 m for a carrier), so the flash took over already under its own visibility bar. A tier death flashes where the row flew. A
   capital's death (`DestructionDirector.watch_capital`) is drawn the same way, takes the capital out of play and out

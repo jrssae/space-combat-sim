@@ -272,7 +272,7 @@ pub(super) fn outcome_dict(result: &brain_maths::Outcome) -> VarDictionary {
 }
 
 // `ShipCapability` as the tests pack it: a_main, a_retro, a_rcs x and y, the rate maxima, the angular acceleration maxima.
-pub(super) fn capability_of(cap: &PackedFloat64Array) -> Capability {
+pub(crate) fn capability_of(cap: &PackedFloat64Array) -> Capability {
     let c = cap.as_slice();
     if c.len() < 10 {
         return Capability::default();

@@ -55,6 +55,8 @@ const STEP_PRIORITY: int = 1
 static var _current: SimCore = null
 # The civilian ships by body id (M5-T21): every core is told, so the turrets defend them.
 static var _civilians: Dictionary[int, bool] = {}
+# The civilians without a gun (`set_harmless`), given again to each core that attaches.
+static var _harmless: Dictionary[int, bool] = {}
 # The navigation markers' bodies (M7-T27, `set_navigation`), given again to each core that attaches.
 static var _nav_bodies: Dictionary[int, bool] = {}
 # The ships sheltered inside a station (M7-T62, `set_sheltered`), given again to each core that attaches.
@@ -64,6 +66,8 @@ static var _disabled: Dictionary[int, bool] = {}
 # The ships broadcasting another faction's transponder (M10-T02, `Targetable.disguise_as`): body id -> the faction it shows,
 # given again to each core that attaches.
 static var _disguised: Dictionary[int, StringName] = {}
+# The civilian craft's parts that work (`set_craft_parts`), given again to each core that attaches: body id -> the call's rest.
+static var _craft: Dictionary[int, Array] = {}
 ## Warnings that bodies were asked about in a tree with no world (said once a run).
 static var no_world_warnings: int = 0
 
@@ -73,6 +77,10 @@ var _bolt_sync: Object = null  # the bolt reader (M4-T34), made on first use
 var _tick_open: bool = false  # a sync_in since the last sync_out: the next sync_in closes the tick's count, as the core's does
 var _refused_a_world: bool = false  # a second world was refused while this core was live (said once)
 var _bolt_mesh: BoltMesh = null
+# What the core's relations were built from (`refresh_relations`).
+var _relations_count: int = -1
+var _relations_table: FactionTable = null
+var _relations_revision: int = -1
 
 
 ## Runs `sync_out` last in every physics tick (an internal child, so World's children stay its world objects).
@@ -146,6 +154,11 @@ func _ready() -> void:
 			core.set_civilian(body_id, true)
 		else:
 			_civilians.erase(body_id)  # a ship freed with an earlier scene (code review 2026-11-12: the set only grew)
+	for body_id: int in _harmless.keys():
+		if is_instance_id_valid(body_id):
+			core.set_harmless(body_id, true)
+		else:
+			_harmless.erase(body_id)
 	for body_id: int in _nav_bodies.keys():
 		if is_instance_id_valid(body_id):
 			core.set_navigation(body_id, true)
@@ -166,6 +179,12 @@ func _ready() -> void:
 			core.set_disguise(body_id, _disguised[body_id])
 		else:
 			_disguised.erase(body_id)
+	for body_id: int in _craft.keys():
+		if is_instance_id_valid(body_id):
+			core.callv(&"craft_set_parts", [body_id] + _craft[body_id])
+		else:
+			_craft.erase(body_id)
+	core.capital_set_tuning(CapitalBrainSpec.tuning())  # the raiders' numbers among them, with no capital in play as well
 	Stealth.attach(core)
 	TurretMount.rebind_all()
 
@@ -228,8 +247,6 @@ static func current() -> SimCore:
 	return _current if _current != null and is_instance_valid(_current) else null
 
 
-## A ship's selection changed (`TargetingController` says so on every change): the latest core notes it for its selection
-## column and its selection check (M4-T35).
 ## A body moved by script after the tick's first sync (a nav buoy's drift): its row is read again before the late systems.
 static func touch_moved(body: Node) -> void:
 	var sim: SimCore = current()
@@ -237,6 +254,8 @@ static func touch_moved(body: Node) -> void:
 		sim.touch(body)
 
 
+## A ship's selection changed (`TargetingController` says so on every change): the latest core notes it for its selection
+## column and its selection check (M4-T35).
 static func note_selection_changed(body_id: int, selected_id: int) -> void:
 	if _current != null and is_instance_valid(_current) and _current.core != null:
 		_current.core.note_selection(body_id, selected_id)
@@ -251,6 +270,24 @@ static func set_civilian(body_id: int, on: bool) -> void:
 	var sim: SimCore = current()
 	if sim != null and sim.core != null:
 		sim.core.set_civilian(body_id, on)
+
+
+## Marks body `body_id` as a civilian without a gun, small or a liner: its enemies leave it alone (`Rows::spares`), but for raiders and a people that hunts.
+static func set_harmless(body_id: int) -> void:
+	_harmless[body_id] = true
+	var sim: SimCore = current()
+	if sim != null and sim.core != null:
+		sim.core.set_harmless(body_id, true)
+
+
+## Whether body `body_id` is a civilian without a gun.
+static func is_harmless(body_id: int) -> bool:
+	return _harmless.has(body_id)
+
+
+## Whether the ships and guns of `faction` leave body `body_id` alone by themselves: `Rows::spares`, for whoever counts the enemies about.
+static func spares(faction: StringName, body_id: int) -> bool:
+	return _harmless.has(body_id) and not Factions.table().preys_on_civilians(faction)
 
 
 ## Marks body `body_id` as a navigation marker (M7-T27, `NavPoint`): a place the player targets, which avoidance flies through.
@@ -286,6 +323,15 @@ static func set_disabled(body_id: int, on: bool) -> void:
 	var sim: SimCore = current()
 	if sim != null and sim.core != null:
 		sim.core.set_disabled(body_id, on)
+
+
+## Civilian craft `body_id`'s engines and guns that still work, in its frame, and how near one a shot must land to hit it, m: what
+## raiders aim at. With no engine left it is adrift, near and far.
+static func set_craft_parts(body_id: int, engines: PackedVector3Array, guns: PackedVector3Array, reach_m: float) -> void:
+	_craft[body_id] = [engines, guns, reach_m]
+	var sim: SimCore = current()
+	if sim != null and sim.core != null:
+		sim.core.craft_set_parts(body_id, engines, guns, reach_m)
 
 
 ## Makes ship `body_id` broadcast `transponder` as its faction to every other side (M10-T02), or its own again with `&""`: the
@@ -374,7 +420,7 @@ func step_now(delta: float) -> void:
 	turrets.step(now_s, delta)
 	if capital_guns != null and is_instance_valid(capital_guns):
 		capital_guns.step_now(self, now_s, delta)
-	MineField.step_all(now_s, delta)  # after the interceptors' pulses met the mines in flight (M10-T15)
+	MineField.step_all(now_s, delta)
 	var fired: int = Time.get_ticks_usec()
 	cannon_us = fired - started
 	expired_last_tick = int(core.step_bolts(now_s, delta))
@@ -395,6 +441,28 @@ func check_selections_now() -> void:
 		if controller != null and is_instance_valid(controller):
 			controller.clear_selection()
 			selection_clears_last_tick += 1
+
+
+## Builds the core's one relations table again when it knows a new faction, another faction table is active or the active one changed
+## a relation. Whoever steps kernels that read it calls this first.
+func refresh_relations() -> void:
+	var count_now: int = int(core.faction_count())
+	var table: FactionTable = Factions.table()
+	if count_now == _relations_count and table == _relations_table and table.revision == _relations_revision:
+		return
+	_relations_count = count_now
+	_relations_table = table
+	_relations_revision = table.revision
+	var names: Array = core.factions()
+	var matrix := PackedByteArray()
+	matrix.resize(count_now * count_now)
+	var hunters := PackedByteArray()
+	for a: int in count_now:
+		hunters.append(1 if table.preys_on_civilians(names[a]) else 0)
+		for b: int in count_now:
+			matrix[a * count_now + b] = Factions.relation(names[a], names[b])
+	core.set_relations(count_now, matrix)
+	core.set_civilian_hunters(hunters)
 
 
 ## Closes the tick (the `SimCoreOut` node does it at 2 000 000).

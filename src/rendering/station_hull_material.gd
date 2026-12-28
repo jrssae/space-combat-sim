@@ -6,12 +6,11 @@ extends RefCounted
 ## all its plating), so its hull still takes the station's floods. `lacquer: true`: the ORM map's red holds the paint's lacquer.
 
 const SHADER: Shader = preload("res://assets/shaders/station_hull.gdshader")
+## Whose maps `HullMaps` keeps.
+const OWNER: StringName = &"StationHullMaterial"
 ## The atlas maps a set replaces, and the tiles' maps (the shader's `<key>_map`); the panel tile is the same in both sets.
 const ATLAS_KEYS: Array[String] = ["albedo", "normal", "orm"]
 const TILE_KEYS: Array[String] = ["fine_colour", "fine_normal", "panel_colour", "panel_normal"]
-
-## The materials made, with where their maps are, for `settings.texture_detail`.
-static var _made: Array[Dictionary] = []
 
 
 ## Whether a surface entry asks for this material.
@@ -31,24 +30,22 @@ static func make(dir: String, surface: Dictionary) -> ShaderMaterial:
 	material.set_shader_parameter(&"lacquered", bool(detail.get("lacquer", false)))
 	var emissive_file: String = String(surface.get("emissive", ""))
 	if not emissive_file.is_empty():
-		material.set_shader_parameter(&"emissive_map", _texture(dir.path_join(emissive_file)))
+		material.set_shader_parameter(&"emissive_map", MeshAssets.map_at(dir.path_join(emissive_file)))
 	material.set_shader_parameter(&"emission_energy", float(surface.get("emissive_strength", 1.0)))
-	apply_set(material, dir, surface)
-	_made.append({"material": material, "dir": dir, "surface": surface})
-	if not Settings.changed.is_connected(_on_setting_changed):
-		Settings.changed.connect(_on_setting_changed)
+	HullMaps.keep(OWNER, material, dir, surface, apply_set)
 	return material
 
 
 ## A copy of one of these materials for one hull section (M7-T18: each section carries its own floods), kept on the texture set in
 ## use as the original is. A material that is not one of these is returned as it is.
 static func copy_of(material: ShaderMaterial) -> ShaderMaterial:
-	for entry: Dictionary in _made:
-		if entry["material"] == material:
-			var copy := material.duplicate() as ShaderMaterial
-			_made.append({"material": copy, "dir": entry["dir"], "surface": entry["surface"]})
-			return copy
-	return material
+	var copy := material.duplicate() as ShaderMaterial
+	return copy if HullMaps.keep_copy(OWNER, copy, material) else material
+
+
+## The materials the texture set is swapped on now (a readout for the tests).
+static func live_count() -> int:
+	return HullMaps.kept_count(OWNER)
 
 
 ## The file of one of the material's maps in the set `settings.texture_detail` picks: the atlas's from the surface's `detail`, the
@@ -65,21 +62,4 @@ static func map_file(surface: Dictionary, key: String) -> String:
 ## Gives a material the maps of the texture set in use.
 static func apply_set(material: ShaderMaterial, dir: String, surface: Dictionary) -> void:
 	for key: String in ATLAS_KEYS + TILE_KEYS:
-		var file: String = map_file(surface, key)
-		var texture: Texture2D = _texture(dir.path_join(file)) if not file.is_empty() else null
-		if texture == null and not file.is_empty():
-			push_warning("StationHullMaterial: %s is missing or not imported" % dir.path_join(file))
-		material.set_shader_parameter(StringName(key + "_map"), texture)
-
-
-static func _on_setting_changed(key: StringName, _value: Variant) -> void:
-	if key != &"texture_detail":
-		return
-	for entry: Dictionary in _made:
-		apply_set(entry["material"] as ShaderMaterial, String(entry["dir"]), entry["surface"] as Dictionary)
-
-
-static func _texture(path: String) -> Texture2D:
-	if not ResourceLoader.exists(path):
-		return null
-	return load(path) as Texture2D
+		HullMaps.bind(OWNER, material, dir, key, map_file(surface, key))

@@ -1,112 +1,109 @@
 class_name HangarCamera
 extends RefCounted
 ## The front end's camera in the reference station's Cobra hall (Q182, Q183): one slow loop with no cut. It walks the catwalk at
-## eye height from the hall's fore end until past the last fighter, looking aft down the row at the racked Starfuries' noses;
-## turns to that fighter's back and descends beside it, turning to the engines of the fighter fore of it; passes under the last
-## fighter's belly looking down, then crosses under the gap between the two looking up at those engines, to the floor; walks
-## the floor back to the fore end, looking fore past the fighters' tails; and climbs across in front of the first fighter's nose,
-## keeping it in view, to where the catwalk walk began.
+## eye height from the hall's fore end until past the last fighter, looking aft and in at the racked Starfuries' noses; descends
+## beside that last fighter and crosses under its nose behind the last bay door, turning round it so that it stays in the frame;
+## walks the floor back to the fore end on the bare metal between the bay doors' caution stripes and the wall, looking fore and in at
+## the fighters' tails; and climbs across in front of the first fighter's nose, keeping it in view, to where the catwalk walk began.
 ##
 ## The path is a list of key poses (time, place, heading and pitch) joined by a closed cubic: speed and turn rate never jump,
-## at the loop's seam either. The racks stay on the frame's right, clear of the menu column on the left. The pans' keys come
-## from a search over heading and pitch along their paths: the racks out of the column, the turn rate capped, the watched
-## fighter as near the frame's right third as that allows; under the last fighter's belly only a look down keeps the racks out.
-## Pure, so the path is tested without the hall.
+## at the loop's seam either. The Starfury nearest the camera is never behind the menu's column on the frame's left, in a window
+## of 1280 px (where the column takes 44 % of the width) or wider: it is in the clear part, or has left by the right edge, and
+## then the next one is in the clear part. So the camera turns left as it goes round a fighter. The pans' keys come from a search
+## over heading and pitch along their paths, with the turn rate capped. Pure, so the path is tested without the hall.
 ##
 ## The frame is `HangarBackdrop`'s: x across the hall, y up from the doors' plane, z along it with the fighters' noses toward -z.
 
 enum Leg { CATWALK, PAN_DOWN, FLOOR, PAN_UP }
 
 const LEG_NAMES: Array[String] = ["catwalk", "pan down", "floor", "pan up"]
-## The catwalk along the +x wall (its deck 6 m above the doors' plane) and the floor's lane on the -x side, about 4 m in from
-## the canisters and consoles by the wall: where the camera walks, at a walker's eye height.
+## The catwalk along the +x wall (its deck 6 m above the doors' plane) and the floor's lane on the -x side, midway between the bay
+## doors' caution stripes (they end 11.8 m from the hall's middle) and the canisters and consoles by the wall: where the camera
+## walks. On the floor it is 1.8 m (6 ft) up.
 const CATWALK := Vector2(14.3, 7.6)
-const FLOOR := Vector2(-10.6, 2.0)
-## Where each walk looks: ahead along the hall by `LOOK_AHEAD_M`, toward these x and heights (so the row runs from the frame's
-## right edge toward its middle, never into the menu's column on the left).
-const LOOK_AHEAD_M: float = 30.0
-const CATWALK_LOOK := Vector2(6.0, 7.0)
-const FLOOR_LOOK := Vector2(-13.0, 4.5)
+const FLOOR := Vector2(-12.9, 2.3)
+## Where each walk looks: along the hall, turned in toward the row by this much, at this pitch (deg). Any further in and the racks'
+## far end would run into the menu's column.
+const CATWALK_LOOK := Vector2(28.0, -2.0)
+const FLOOR_LOOK := Vector2(28.0, 10.0)
+## Toward its end a walk turns with the last fighter it passes, which stays this far right of the frame's middle, deg: enough that
+## its near wing clears the menu's column.
+const CATWALK_WATCHED_OFF_DEG: float = 34.0
+const FLOOR_WATCHED_OFF_DEG: float = 24.0
 ## Walking speed, how long each walk takes to reach it and to stop, and how often a walk sets a key.
 const WALK_SPEED: float = 1.3
 const WALK_RAMP_S: float = 8.0
 const WALK_KEY_S: float = 4.0
 ## Where the walks begin and end: the catwalk walk from this far in from the hall's fore end to this far past the last
-## fighter's hang point; the floor walk to this far in from the fore end.
-const CATWALK_FORE_M: float = 6.5
+## fighter's hang point; the floor walk from this far fore of it to this far in from the fore end.
+const CATWALK_FORE_M: float = 9.0
 const PAST_LAST_M: float = 4.0
+const FLOOR_FROM_LAST_M: float = 9.0
 const FLOOR_FORE_M: float = 8.5
-## The Starfury's reach fore and aft of its hang point (`starfury_aurora`'s bounds): the gap between the last two fighters is
-## where the pan down crosses under the row.
-const FURY_NOSE_M: float = 4.41
-const FURY_TAIL_M: float = 5.42
-## The pans' key poses after the leg's start: seconds after the previous key, x, y, z from a reference (the last fighter's hang
-## point, the gap before it, or the hall's fore end), heading (deg, 0 looks fore, 90 toward -x) and pitch (deg, up positive).
-## The pan down holds the catwalk's height past the last fighter's tail, turns to its back, descends beside it turning to the
-## engines of the fighter fore of it, looks down under its belly, and crosses under the gap looking up at those engines; the
-## pan up turns through +x onto the first fighter's nose and keeps it right of the middle across the hall to the catwalk.
+## The pans' key poses after the leg's start, `PAN_KEY_S` apart: x, y, z from a reference (the last fighter's hang point, or the
+## hall's fore end), heading (deg, 0 looks fore, 90 toward -x) and pitch (deg, up positive).
+## The pan down sinks beside the last fighter to the floor by the wall, then crosses the hall over the metal aft of the last bay
+## door, close under that fighter's nose. It turns left round it, from one flank past its nose to the other and on to the row, so the
+## fighter leaves by the frame's right edge and not through the menu; the pan up turns through +x onto the first fighter's nose and
+## keeps it in view across the hall to the catwalk.
+const PAN_KEY_S: float = 2.0
 const DOWN_KEYS: Array[Array] = [
-	[3.0, 14.2, 7.58, &"last", 4.27, 146.0, -2.0],
-	[3.0, 13.96, 7.51, &"last", 4.86, 128.0, -2.0],
-	[3.0, 13.62, 7.37, &"last", 5.39, 111.5, -2.0],
-	[3.0, 13.2, 7.14, &"last", 5.6, 108.5, -2.0],
-	[3.0, 12.64, 6.81, &"last", 5.61, 108.5, -2.0],
-	[3.0, 12.13, 6.37, &"last", 5.53, 102.5, 2.0],
-	[3.0, 11.83, 5.78, &"last", 5.44, 84.5, 2.0],
-	[3.0, 11.71, 5.0, &"last", 5.29, 71.0, 4.0],
-	[3.0, 11.6, 4.2, &"last", 5.1, 74.0, 8.0],
-	[3.0, 11.43, 3.4, &"last", 5.02, 74.0, 2.0],
-	[1.5, 11.35, 3.0, &"last", 4.95, 77.0, -4.0],
-	[1.5, 11.26, 2.63, &"last", 4.75, 81.5, -10.0],
-	[1.5, 11.17, 2.3, &"last", 4.33, 89.0, -12.0],
-	[1.5, 11.11, 2.01, &"last", 3.63, 89.0, -18.0],
-	[1.5, 11.03, 1.79, &"last", 2.67, 87.5, -24.0],
-	[1.5, 10.9, 1.62, &"last", 1.5, 86.0, -30.0],
-	[1.5, 10.71, 1.56, &"last", -0.04, 77.0, -32.0],
-	[1.5, 10.45, 1.58, &"last", -1.86, 68.0, -32.0],
-	[1.5, 10.05, 1.6, &"gap", 4.33, 59.0, -32.0],
-	[1.5, 9.52, 1.62, &"gap", 2.69, 54.5, -30.0],
-	[1.5, 8.85, 1.64, &"gap", 1.31, 56.0, -28.0],
-	[1.5, 8.02, 1.67, &"gap", 0.51, 57.5, -24.0],
-	[1.5, 7.02, 1.71, &"gap", 0.2, 57.5, -18.0],
-	[1.5, 6.0, 1.75, &"gap", 0.07, 56.0, -12.0],
-	[1.5, 5.0, 1.79, &"gap", -0.03, 54.5, -6.0],
-	[1.5, 4.0, 1.83, &"gap", -0.05, 51.5, 0.0],
-	[1.5, 2.99, 1.87, &"gap", -0.04, 50.0, 6.0],
-	[1.5, 2.0, 1.9, &"gap", -0.03, 48.5, 12.0],
-	[1.5, 1.02, 1.93, &"gap", -0.04, 47.0, 18.0],
-	[3.0, -0.94, 1.97, &"gap", -0.03, 41.0, 30.0],
-	[3.0, -2.8, 2.0, &"gap", -0.03, 33.5, 42.0],
-	[3.0, -4.59, 2.01, &"gap", -0.01, 21.5, 50.0],
-	[3.0, -6.25, 2.0, &"gap", -0.02, 0.5, 46.0],
-	[3.0, -7.73, 2.0, &"gap", -0.11, -17.5, 38.0],
-	[3.0, -9.02, 2.0, &"gap", -0.29, -19.0, 28.0],
-	[3.0, -9.87, 2.0, &"gap", -0.65, -22.0, 16.0],
-	[3.0, -10.39, 2.0, &"gap", -1.23, -16.0, 4.0],
+	[14.17, 7.58, 4.31, 104.5, 0.2],
+	[13.77, 7.51, 5.25, 100.2, 2.9],
+	[12.75, 7.05, 5.88, 97.8, 6.0],
+	[12.00, 5.93, 5.85, 97.8, 9.1],
+	[11.96, 4.68, 5.53, 100.7, 11.8],
+	[12.59, 3.65, 4.94, 106.4, 14.5],
+	[12.63, 2.83, 3.87, 114.5, 17.9],
+	[12.61, 2.41, 2.59, 123.8, 22.7],
+	[12.69, 2.25, 1.24, 133.1, 28.2],
+	[12.66, 2.17, -0.11, 141.8, 33.4],
+	[12.34, 2.11, -1.42, 150.2, 37.2],
+	[11.78, 2.10, -2.66, 159.2, 39.7],
+	[10.97, 2.10, -3.73, 169.2, 41.1],
+	[9.77, 2.08, -4.36, 180.3, 41.8],
+	[8.44, 2.08, -4.60, 192.0, 42.0],
+	[7.08, 2.09, -4.61, 204.0, 42.0],
+	[5.73, 2.10, -4.57, 216.0, 42.0],
+	[4.37, 2.10, -4.57, 227.9, 41.9],
+	[3.01, 2.10, -4.57, 239.6, 41.1],
+	[1.66, 2.10, -4.57, 250.4, 38.9],
+	[0.30, 2.10, -4.57, 259.9, 35.9],
+	[-1.06, 2.10, -4.57, 266.8, 32.4],
+	[-2.41, 2.10, -4.57, 270.6, 28.8],
+	[-3.77, 2.10, -4.57, 271.8, 25.2],
+	[-5.13, 2.10, -4.57, 272.3, 21.6],
+	[-6.49, 2.10, -4.57, 273.8, 18.4],
+	[-7.84, 2.11, -4.55, 277.6, 16.5],
+	[-9.20, 2.13, -4.50, 285.2, 16.0],
+	[-10.55, 2.17, -4.50, 296.1, 16.0],
+	[-11.90, 2.23, -4.60, 308.3, 16.0],
+	[-12.68, 2.28, -5.63, 320.2, 16.0],
+	[-12.88, 2.30, -6.83, 330.1, 16.0],
+	[-12.91, 2.30, -7.78, 336.3, 16.0],
+	[-12.90, 2.30, -8.46, 338.0, 15.8],
+	[-12.90, 2.30, -8.86, 336.2, 14.2],
 ]
-## Seconds from the pan down's last key to the floor walk, and where on z (from the gap) that walk starts.
-const DOWN_TO_FLOOR_S: float = 3.5
-const FLOOR_FROM_GAP_M: float = -1.6
 const UP_KEYS: Array[Array] = [
-	[3.0, -10.61, 2.02, &"fore", 8.18, -13.5, 4.0],
-	[3.0, -10.55, 2.09, &"fore", 7.44, -31.5, 4.0],
-	[3.0, -10.26, 2.21, &"fore", 6.57, -49.5, 4.0],
-	[3.0, -9.6, 2.4, &"fore", 5.9, -67.5, 4.0],
-	[3.0, -8.38, 2.68, &"fore", 5.5, -85.5, 4.0],
-	[3.0, -6.66, 3.05, &"fore", 5.23, -103.5, 4.0],
-	[3.0, -4.68, 3.46, &"fore", 5.05, -120.0, 6.0],
-	[3.0, -2.53, 3.89, &"fore", 4.93, -138.0, 6.0],
-	[3.0, -0.06, 4.38, &"fore", 4.91, -156.0, 6.0],
-	[3.0, 2.46, 4.87, &"fore", 4.95, -166.5, 6.0],
-	[3.0, 4.72, 5.36, &"fore", 5.03, -175.5, 2.0],
-	[3.0, 6.84, 5.88, &"fore", 5.14, -184.5, 0.0],
-	[3.0, 8.8, 6.38, &"fore", 5.3, -190.5, -2.0],
-	[3.0, 10.5, 6.8, &"fore", 5.5, -196.5, -4.0],
-	[3.0, 12.08, 7.15, &"fore", 5.83, -201.0, -4.0],
-	[3.0, 13.46, 7.43, &"fore", 6.22, -202.5, -6.0],
+	[-12.85, 2.31, 8.05, -115.9, 8.0],
+	[-12.51, 2.36, 6.77, -120.5, 8.0],
+	[-11.00, 2.53, 5.84, -125.7, 8.0],
+	[-9.24, 2.78, 5.56, -131.2, 8.0],
+	[-7.46, 3.08, 5.43, -136.8, 8.0],
+	[-5.68, 3.39, 5.35, -142.4, 8.0],
+	[-3.91, 3.72, 5.30, -147.7, 8.0],
+	[-2.13, 4.06, 5.25, -152.7, 8.0],
+	[-0.36, 4.42, 5.22, -157.0, 8.0],
+	[1.41, 4.79, 5.20, -161.0, 8.0],
+	[3.17, 5.16, 5.19, -165.1, 8.0],
+	[4.94, 5.55, 5.19, -169.3, 8.0],
+	[6.69, 5.98, 5.21, -173.5, 7.9],
+	[8.43, 6.46, 5.24, -177.9, 7.6],
+	[10.17, 6.94, 5.31, -182.6, 6.6],
+	[11.92, 7.36, 5.60, -188.0, 4.9],
+	[13.55, 7.60, 6.45, -194.1, 2.6],
+	[14.22, 7.61, 7.95, -200.9, -0.4],
 ]
-## Seconds from the pan up's last key back to the catwalk walk's start.
-const UP_TO_CATWALK_S: float = 4.0
 
 ## The racked fighters' hang points, fore to aft (the second wave's between the first's).
 var hang: Array[Vector3] = []
@@ -177,37 +174,34 @@ func _plan() -> void:
 	_places.clear()
 	_angles.clear()
 	_leg_starts.clear()
-	var last: Vector3 = hang[-1]
-	var refs: Dictionary = {
-		&"last": last.z,
-		&"gap": 0.5 * (hang[-2].z + FURY_TAIL_M + last.z - FURY_NOSE_M),
-		&"fore": hall_z.x,
-	}
+	var last: float = hang[-1].z
+	var fore: float = hall_z.x
 	var t: float = 0.0
 	_leg_starts.append(t)
-	t = _walk(CATWALK, CATWALK_LOOK, hall_z.x + CATWALK_FORE_M, last.z + PAST_LAST_M, t)
+	t = _walk(CATWALK, CATWALK_LOOK, fore + CATWALK_FORE_M, last + PAST_LAST_M, last, CATWALK_WATCHED_OFF_DEG, t)
 	_leg_starts.append(t)
-	t = _keys(DOWN_KEYS, refs, t) + DOWN_TO_FLOOR_S
+	t = _pan(DOWN_KEYS, last, t)
 	_leg_starts.append(t)
-	t = _walk(FLOOR, FLOOR_LOOK, float(refs[&"gap"]) + FLOOR_FROM_GAP_M, hall_z.x + FLOOR_FORE_M, t)
+	t = _walk(FLOOR, FLOOR_LOOK, last - FLOOR_FROM_LAST_M, fore + FLOOR_FORE_M, hang[0].z, FLOOR_WATCHED_OFF_DEG, t)
 	_leg_starts.append(t)
-	_period = _keys(UP_KEYS, refs, t) + UP_TO_CATWALK_S
+	_period = _pan(UP_KEYS, fore, t)
 	for k: int in range(1, _angles.size()):
 		_angles[k] = _near(_angles[k], _angles[k - 1])
 
 
 # A walk along `lane` from `z0` to `z1`, starting at `t`: keys every `WALK_KEY_S` on a ramp up to the walking speed and down to
-# rest, each looking `LOOK_AHEAD_M` along the hall toward `look`. The time its last key is set.
-func _walk(lane: Vector2, look: Vector2, z0: float, z1: float, t: float) -> float:
-	var length: float = absf(z1 - z0)
-	var duration: float = length / WALK_SPEED + WALK_RAMP_S
+# rest, each looking along the hall and in toward the row by `look`, or further where the fighter at `watched_z`, the last it
+# passes, would come nearer the frame's middle than `off_deg`. The time its last key is set.
+func _walk(lane: Vector2, look: Vector2, z0: float, z1: float, watched_z: float, off_deg: float, t: float) -> float:
+	var ahead: float = signf(z1 - z0)
+	var duration: float = absf(z1 - z0) / WALK_SPEED + WALK_RAMP_S
 	var steps: int = maxi(roundi(duration / WALK_KEY_S), 1)
-	var ahead: float = signf(z1 - z0) * LOOK_AHEAD_M
 	for k: int in steps + 1:
 		var u: float = duration * k / steps
-		var z: float = z0 + signf(z1 - z0) * _travelled(u, duration)
-		var place := Vector3(lane.x, lane.y, z)
-		_add(t + u, place, _heading(place, Vector3(look.x, look.y, z + ahead)))
+		var z: float = z0 + ahead * _travelled(u, duration)
+		var inward: float = maxf(deg_to_rad(look.x), atan2(absf(lane.x), ahead * (watched_z - z)) - deg_to_rad(off_deg))
+		var toward := Vector2(-signf(lane.x) * sin(inward), ahead * cos(inward))  # x and z
+		_add(t + u, Vector3(lane.x, lane.y, z), Vector2(atan2(-toward.x, -toward.y), deg_to_rad(look.y)))
 	return t + duration
 
 
@@ -221,25 +215,18 @@ static func _travelled(u: float, duration: float) -> float:
 	return WALK_SPEED * (u - 0.5 * WALK_RAMP_S)
 
 
-# A pan's keys after `t`, their z from `refs`; the time its last key is set.
-func _keys(keys: Array[Array], refs: Dictionary, t: float) -> float:
+# A pan's keys after `t`, their z from `from_z`; the time the next leg starts.
+func _pan(keys: Array[Array], from_z: float, t: float) -> float:
 	for key: Array in keys:
-		t += float(key[0])
-		var place := Vector3(float(key[1]), float(key[2]), float(refs[key[3]]) + float(key[4]))
-		_add(t, place, Vector2(deg_to_rad(float(key[5])), deg_to_rad(float(key[6]))))
-	return t
+		t += PAN_KEY_S
+		_add(t, Vector3(float(key[0]), float(key[1]), from_z + float(key[2])), Vector2(deg_to_rad(float(key[3])), deg_to_rad(float(key[4]))))
+	return t + PAN_KEY_S
 
 
 func _add(t: float, place: Vector3, angles: Vector2) -> void:
 	_times.append(t)
 	_places.append(place)
 	_angles.append(angles)
-
-
-# Heading and pitch looking from `from` at `to`.
-static func _heading(from: Vector3, to: Vector3) -> Vector2:
-	var d: Vector3 = (to - from).normalized()
-	return Vector2(atan2(-d.x, -d.z), asin(d.y))
 
 
 # `angles` with its heading moved by whole turns to lie within half a turn of `near`'s.

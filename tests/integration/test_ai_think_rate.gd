@@ -24,7 +24,6 @@ class CountingBrain extends PilotBrain:
 	var last_dt: float = 0.0
 	var last_contacts: Array[Contact] = []
 	var thrust: float = 0.0
-	var keep: PackedInt64Array = PackedInt64Array()
 
 	func think(p: Perception, dt: float) -> PilotCommand:
 		thinks += 1
@@ -35,9 +34,6 @@ class CountingBrain extends PilotBrain:
 		cmd.flight.main_left = thrust
 		cmd.flight.main_right = thrust
 		return cmd
-
-	func keep_ids() -> PackedInt64Array:
-		return keep
 
 
 ## Records the work counts of every tick, after the drivers.
@@ -227,16 +223,14 @@ func test_a_hit_wakes_a_far_ship_within_one_period() -> void:
 	assert_eq(brain.thinks, at_hit + 1, "the next tick thinks, not two ticks later")
 
 
-func test_the_brains_target_and_the_attacker_stay_in_the_nearest_k_set() -> void:
+func test_the_latest_attacker_stays_in_the_nearest_k_set() -> void:
 	Settings.set_value(&"ai_nearest_k", 8)
 	var brain := CountingBrain.new()
 	var own: Combatant = _raider("OWN", Vector3(0.0, 0.0, -500.0), brain)
 	for i: int in 16:
 		_raider("CROWD %d" % i, Vector3(float(i % 4) * 60.0 - 90.0, float(i / 4) * 60.0 - 90.0, -700.0), IdleBrain.new(),
 				Factions.EARTH_ALLIANCE)
-	var target: Combatant = _raider("FAR TARGET", Vector3(0.0, 0.0, -4400.0), IdleBrain.new(), Factions.EARTH_ALLIANCE)
 	var attacker: Combatant = _raider("FAR SHOOTER", Vector3(0.0, 4000.0, -500.0), IdleBrain.new(), Factions.EARTH_ALLIANCE)
-	brain.keep = PackedInt64Array([target.targetable.get_instance_id()])
 	own.driver.last_attacker_id = attacker.targetable.get_instance_id()
 	own.driver.last_hit_s = SimClock.now()
 	ContactScan.invalidate()
@@ -245,8 +239,7 @@ func test_the_brains_target_and_the_attacker_stay_in_the_nearest_k_set() -> void
 	for c: Contact in p.contacts:
 		ids.append(c.id)
 	assert_lte(p.contacts.size(), 8 + 2)
-	assert_has(ids, target.targetable.get_instance_id(), "the brain's target is kept though 4.4 km out")
-	assert_has(ids, attacker.targetable.get_instance_id(), "and the latest attacker")
+	assert_has(ids, attacker.targetable.get_instance_id(), "the latest attacker is kept though 4 km out")
 
 
 func test_with_both_settings_off_every_ship_thinks_every_tick_against_every_contact() -> void:

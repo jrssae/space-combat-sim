@@ -350,8 +350,8 @@ func _launch(path_of: Variant, speed: float, up: Vector3, ghost: bool, mode: Str
 				Formation.slot_point(start, heading, basis.y, _slots[i]), {"type": "ai", "profile": "ally_starfury"}, 80 + i,
 				false, basis)
 		var pilot: AiPilot = c.driver.brain as AiPilot
-		pilot.add_behaviour(BehaviourFormation.new(pilot.profile))  # as `WingDirector.add_member` briefs a wingman
-		pilot.add_behaviour(BehaviourRally.new(pilot.profile))
+		pilot.add_behaviour(AiBehaviour.new(&"formation"))  # as `WingDirector.add_member` briefs a wingman
+		pilot.add_behaviour(AiBehaviour.new(&"rally"))
 		var callsign: String = c.display_name
 		c.damageable.hit_taken.connect(func(info: HitInfo) -> void:
 			if info != null and info.cause == HitInfo.CAUSE_RAM:

@@ -103,7 +103,7 @@ func test_its_teal_beam_burns_steadily_while_pulses_travel_along_it() -> void:
 	assert_eq(seen, {"flash": true, "strike": true})
 	assert_gt(ticks.size(), 150, "it lands on every tick")
 	assert_almost_eq(ticks.min(), ticks.max(), 1e-6, "the same on each: a pulse adds nothing")
-	assert_almost_eq(ticks.max(), spec.beam_dps / 60.0, 1e-6)
+	assert_almost_eq(ticks.max(), spec.beam_dps * BeamMounts.damage_scale(RAIDER, spec) / 60.0, 1e-6)
 	assert_eq(beams.beams_of(cap).size(), 1)
 
 

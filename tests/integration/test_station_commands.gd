@@ -217,7 +217,7 @@ func test_sitrep_reports_sections_wings_raiders_and_the_grid() -> void:
 	assert_eq(said[2], "Raiders within 30 kilometers: 0.")
 	assert_true(said[3].begins_with("Defense grid: online"), said[3])
 	var section: String = str(station.sections.sections[0]["name"])
-	station.sections.damage(0, StationSections.SECTION_HEALTH * 0.5)
+	station.sections.damage(0, station.sections.max_health[0] * 0.5)
 	assert_true(_run("spawn raider idle").ok)
 	await get_tree().physics_frame  # the raider into the core's rows, where the station's alert counts it
 	_run("stationcmd grid off")

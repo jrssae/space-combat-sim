@@ -259,9 +259,9 @@ func test_a_bolt_lands_on_the_real_shape_and_lowers_only_its_section() -> void:
 	assert_almost_eq(hit.point.distance_to(target_point as Vector3), 0.0, 2.0, "where the hull is")
 	for i: int in station.sections.count():
 		if i == command:
-			assert_almost_eq(station.sections.health[i], StationSections.SECTION_HEALTH - 6.0, 1e-6, "the command section took it")
+			assert_almost_eq(station.sections.health[i], station.sections.max_health[i] - 6.0, 1e-6, "the command section took it")
 		else:
-			assert_eq(station.sections.health[i], StationSections.SECTION_HEALTH, "%s untouched" % station.sections.sections[i]["name"])
+			assert_eq(station.sections.health[i], station.sections.max_health[i], "%s untouched" % station.sections.sections[i]["name"])
 	assert_almost_eq(station.hull.hp, station.damage.hull_max - 3.0, 1e-6, "the command section is its bridge: the hull takes half (Q72)")
 	assert_eq(station.drum_hull.hull, station.frame_hull.hull, "one hull for both pieces")
 	# The target box shows the sections: the player targets the station.
@@ -303,7 +303,7 @@ func test_the_command_section_lost_leaves_a_dark_hulk_and_the_reactor_lost_destr
 	var lost_station: Array[Station] = []
 	main.director.station_destroyed.connect(func(s: Station) -> void: lost_station.append(s))
 	var command: int = station.sections.index_of("command")
-	station.damage_section(command, StationSections.SECTION_HEALTH)
+	station.damage_section(command, station.sections.max_health[command])
 	assert_true(station.damage.is_disabled, "the bridge at 0: a hulk (Q72)")
 	assert_false(station.has_power())
 	assert_false(station.grid.is_on(), "no power: its grid is off")
@@ -314,16 +314,16 @@ func test_the_command_section_lost_leaves_a_dark_hulk_and_the_reactor_lost_destr
 	station.heal()
 	assert_true(station.has_power() and station.grid.is_on() and station.station_lights.shown, "whole again with power")
 	var reactor: int = station.sections.index_of("reactor")
-	station.damage_section(reactor, StationSections.SECTION_HEALTH * 0.85)
+	station.damage_section(reactor, station.sections.max_health[reactor] * 0.85)
 	assert_true(station.has_power(), "the reactor at 15 %: still powered")
-	station.damage_section(reactor, StationSections.SECTION_HEALTH * 0.06)
+	station.damage_section(reactor, station.sections.max_health[reactor] * 0.06)
 	assert_true(station.damage.is_disabled, "the reactor at 9 % shuts it down into a hulk (Q78)")
 	assert_false(station.grid.is_on(), "its grid is off")
 	assert_false(station.station_lights.shown, "its lights are out")
 	assert_string_contains(main.launches.launch_wing("alpha"), "no power", "nothing launches")
 	assert_true(lost_station.is_empty(), "a hulk, not destroyed")
 	DebugConsole.flags.invulnerable = true  # the player rides out the reactor's blast
-	station.damage_section(reactor, StationSections.SECTION_HEALTH)
+	station.damage_section(reactor, station.sections.max_health[reactor])
 	assert_true(station.is_destroyed(), "the hulk's reactor at 0 destroys it: no mission flag protects it")
 	assert_eq(lost_station, [station] as Array[Station], "its blast is drawn once")
 	assert_eq(station.hull.hp, 0.0)
@@ -340,7 +340,8 @@ func test_the_ai_hears_the_station_out_to_about_1000_km() -> void:
 		await _ticks(2)
 		ContactScan.invalidate()
 		var heard := PackedStringArray()
-		for contact: Contact in raider.driver.perceive().broadcasts:
+		for contact: Contact in ContactScan.shared_broadcasts().broadcasts_for(raider.ship.get_instance_id(),
+				raider.ship.global_position, raider.faction):
 			heard.append(contact.name)
 		if bool(row[1]):
 			assert_has(heard, Station.DISPLAY_NAME, "a raider %.0f km out hears the station" % (float(row[0]) / 1000.0))

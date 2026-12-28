@@ -43,7 +43,7 @@ func test_every_capital_gun_and_launcher_in_the_loadouts_has_a_spec_with_its_num
 		assert_eq(spec.barrels, int(row.get("barrels", 1)), id)
 		assert_eq(spec.barrels_in_turn, bool(row.get("barrels_in_turn", false)), id)
 		assert_eq(spec.shot_spacing_s(), float(row["cycle_s"]) / (float(row["barrels"]) if row.has("barrels_in_turn") else 1.0), id)
-		assert_eq(spec.launch_apart_s, float(row.get("apart_s", 0.0)), id)
+		assert_eq([spec.launch_apart_s, spec.press_apart_s], [float(row.get("apart_s", 0.0)), float(row.get("press_apart_s", 0.0))], id)
 		assert_eq([spec.uneven, spec.uneven_clumps], [float(row.get("uneven", 0.0)), int(row.get("uneven_clumps", 0))], id)
 		assert_eq(spec.burst_shots, int(row.get("burst", 1)), id)
 		assert_eq(spec.weapon_trait, StringName(str(row.get("trait", ""))), id)
@@ -55,7 +55,7 @@ func test_every_capital_gun_and_launcher_in_the_loadouts_has_a_spec_with_its_num
 					[float(row.get("speed_up_s", 0.0)), float(row.get("launch_mps", 0.0)), float(row.get("launch_turn_rad_s", 0.0))], id)
 			if row.has("speed_up_s"):
 				assert_eq([spec.missile_turn_rad_s, spec.lifetime_s], [float(row["turn_rad_s"]), float(row["flight_s"])], id)
-	assert_eq(count, 29, "every capital gun and launcher kind of every faction")
+	assert_eq(count, 35, "every capital gun and launcher kind of every faction")
 
 
 func test_no_push_trait_and_the_brakiri_carry_pulse_lasers_and_interceptors_only() -> void:
@@ -104,6 +104,19 @@ func test_the_omegas_turrets_and_launchers() -> void:
 			assert_gt(float(m["barrel_m"]), 0.0)
 	crossing.sort()
 	assert_eq(crossing, ["pulse_bow_l", "pulse_bow_r"], "the bow pods' own guns, the only ones locked ahead")
+
+
+## Every hull with missile or torpedo launchers says how many tubes each has and how many rounds a tube it brings.
+func test_every_launcher_has_its_tubes_and_rounds() -> void:
+	var carried: Dictionary = {}
+	for id: String in _loadouts()["hulls"]:
+		for m: Dictionary in CapitalGunMounts.of_hardpoints(_hardpoints(id), StringName(id)):
+			if m["kind"] == "missile":
+				var sum: Vector2i = carried.get(id, Vector2i.ZERO)
+				carried[id] = sum + Vector2i(m["tubes"], int(m["tubes"]) * int(m["rounds_a_tube"]))
+				assert_gt(int(m["rounds_a_tube"]), 0, id)
+	assert_eq(carried, {"ea_omega": Vector2i(4, 40), "ea_hyperion": Vector2i(4, 40), "ea_warlock": Vector2i(4, 40), "ea_aegis": Vector2i(4, 40),
+			"drazi_sunhawk": Vector2i(12, 60), "drazi_warbird": Vector2i(12, 60), "narn_defense_platform": Vector2i(26, 26)})
 
 
 func test_the_novas_four_fixed_pulse_cannons_fire_ahead_and_ten_swivel() -> void:
@@ -235,3 +248,24 @@ func test_a_mount_naming_no_gun_spec_is_left_out() -> void:
 	var hp: Dictionary = {"weapons": [{"name": "x", "kind": "turret", "weapon": "no_such_gun", "position": [0, 0, 0]},
 			{"name": "y", "kind": "missile", "weapon": "ea_pulse_medium", "position": [0, 0, 0]}]}
 	assert_eq(CapitalGunMounts.of_hardpoints(hp, &"capital_test_cruiser").size(), 0, "an unknown weapon, and a gun named as a launcher")
+
+
+func test_a_turret_on_a_face_that_looks_dead_ahead_counts_its_bearings_from_where_it_rests() -> void:
+	var turning: Dictionary = CapitalGunArcs.of_entry({"rig_up": [0, 0, -1], "forward": [0, 1, 0], "position": [4, 20, -60],
+			"arc": {"side": "round", "from_deg": -180.0, "to_deg": 180.0, "rest_deg": 0.0, "tilt_deg": [-5.0, 80.0]}})
+	assert_almost_eq((turning["arc"]["rest"] as Vector3), Vector3.UP, Vector3.ONE * 1e-5)
+	assert_eq(turning["cone_axis"], Vector3.FORWARD, "everything over the face it stands on")
+	assert_almost_eq(-CapitalGunArcs.turned(turning["axis"], turning["zero"], deg_to_rad(turning["arc"]["rest_deg"])).z, Vector3.UP, Vector3.ONE * 1e-5)
+
+
+func test_a_pod_of_tubes_turns_all_the_way_round_its_stud() -> void:
+	var mounts: Array[Dictionary] = CapitalGunMounts.of_hardpoints(_hardpoints("ea_aegis"), &"ea_aegis")
+	var pods: Array[Dictionary] = mounts.filter(func(m: Dictionary) -> bool: return str(m["kind"]) == "missile")
+	assert_eq(pods.size(), 2)
+	for pod: Dictionary in pods:
+		assert_almost_eq(absf((pod["axis"] as Vector3).x), 1.0, 1e-6, "about its stud, straight out to the side")
+		assert_eq([(pod["arc"] as Dictionary)["launch_deg"], (pod["arc"] as Dictionary)["half_deg"]], [60.0, 180.0])
+	assert_almost_eq(absf(CapitalGunArcs.launchers_turn_about(mounts).x), 1.0, 1e-6)
+	for m: Dictionary in mounts:
+		if str(m["name"]) == "plasma_1":
+			assert_almost_eq((m["axis"] as Vector3).distance_to(Vector3.FORWARD), 0.0, 1e-6, "a turret on the shoulder turns about the way the ship looks")

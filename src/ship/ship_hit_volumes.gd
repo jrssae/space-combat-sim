@@ -27,6 +27,14 @@ func build(body: RigidBody3D, hardpoints: Hardpoints, lean: bool) -> void:
 		nodes.append(node)
 
 
+## Switches the volumes at `off` (their places in the hardpoints' list) off, and every other one on.
+func set_off(body: RigidBody3D, off: PackedInt32Array) -> void:
+	for i: int in nodes.size():
+		nodes[i].disabled = off.has(i)
+	for i: int in shape_owners.size():
+		body.shape_owner_set_disabled(shape_owners[i], off.has(i))
+
+
 ## Freed at once rather than queued: a rebuild must not leave the old shapes in the body for the rest of the frame.
 func clear(body: RigidBody3D) -> void:
 	for node: Node in nodes:

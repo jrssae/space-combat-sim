@@ -220,6 +220,8 @@ func test_its_craft_still_out_follow_it_through_the_gate_within_the_window() -> 
 	cap.reset_physics_interpolation()
 	# Three far enough back to be still on their way home as it crosses, near enough to follow; the other three stay 50 km off.
 	_put_behind(run, cap.global_transform, [4600.0, 4750.0, 4900.0])
+	for k: int in [3, 4, 5]:  # high above, where no station lies on their way home
+		(run.fighters[k] as Ship).reset_to(Transform3D(cap.global_basis, cap.global_position + Vector3(300.0 * k, 50000.0, 0.0)))
 	assert_true(_run("carrier recall").ok)
 	await _fly(150.0, func() -> bool: return carriers.gate_departures > 0)
 	assert_eq(carriers.gate_departures, 1, "the carrier through the gate's vortex")

@@ -30,6 +30,11 @@ signal hits_landed(summary: HitSummary)
 
 const GROUP: StringName = &"damageable"
 
+## Who hears of every hit landed by the ship `watched_id` (0: nobody), after its damage is taken: `PlayerStanding`, for the player's.
+## `func(hull: Damageable, applied: float, cause: StringName, shot: int)`, a summary's points shared among its attackers.
+static var watcher: Callable = Callable()
+static var watched_id: int = 0
+
 var faction: StringName = Factions.NEUTRAL:
 	set(value):
 		faction = value
@@ -162,6 +167,10 @@ func land_summary(summary: HitSummary) -> void:
 			for k: int in at.size():
 				zones.record_zone(at[k], amounts[k])
 	hits_landed.emit(summary)
+	if watched_id != 0 and watcher.is_valid():
+		var attackers: PackedInt64Array = summary.attackers
+		if attackers.has(watched_id):
+			watcher.call(self, summary.applied / float(attackers.size()), summary.cause, 0)
 
 
 ## The Damageable among `owner`'s children, or null.
@@ -300,6 +309,8 @@ func apply_hit(info: HitInfo) -> void:
 		damaged.emit(info, applied)
 	if killed:
 		destroyed.emit(info)
+	if watched_id != 0 and info.shooter_id == watched_id and watcher.is_valid():
+		watcher.call(self, applied, info.cause, info.shot)
 
 
 ## A full, intact hull again (respawn, pool re-use, console `heal`): the hull points and the damage zones.

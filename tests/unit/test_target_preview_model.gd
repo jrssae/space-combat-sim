@@ -60,11 +60,9 @@ func test_the_attacker_flag_is_for_an_identified_ship_only() -> void:
 
 
 func test_only_a_pilot_on_the_attack_counts_as_attacking() -> void:
-	assert_true(TargetPreviewModel.is_attacking("attack", "pursue"))
+	assert_true(TargetPreviewModel.is_attacking("attack"))
 	assert_true(TargetPreviewModel.is_attacking("ram"))
-	assert_true(TargetPreviewModel.is_attacking("aggro", "attack: pursue"))
-	assert_false(TargetPreviewModel.is_attacking("aggro", "patrol: waypoint 1 of 3"))
-	for other: String in ["idle", "evade", "retreat", "formation", "patrol", "none", ""]:
+	for other: String in ["idle", "evade", "retreat", "formation", "follow_path", "none", ""]:
 		assert_false(TargetPreviewModel.is_attacking(other), other)
 
 
@@ -105,13 +103,16 @@ func test_a_buoy_shows_its_kind_and_no_hull_bar() -> void:
 
 
 func test_a_bay_and_the_gate_name_what_they_are() -> void:
-	# M7-T27: a bay has no hull, so its class comes from the facts; the gate is its own asset.
+	# A bay is a place on a hull: its class and its wireframe come from the facts; the gate is its own asset.
 	var bay: TargetInfo = _info("BABYLON 5 DOCKING BAY", Factions.NEUTRAL, Vector3(0, 0, -1500), Vector3.ZERO, -1.0,
 			Targetable.Role.BEACON, 1.0e6)
-	var model: TargetPreviewModel = TargetPreviewModel.contact(bay, OWN, OWN_VELOCITY, EA, {"class": "Docking bay"})
+	var model: TargetPreviewModel = TargetPreviewModel.contact(bay, OWN, OWN_VELOCITY, EA, {"class": "Docking bay", "wire": "babylon5_station_ref:main_docking_bay"})
 	assert_eq(model.kind, TargetPreviewModel.Kind.BEACON)
 	assert_eq(model.subtitle, "Docking bay · Neutral")
-	assert_eq(model.hull_id, "", "nothing to draw")
+	assert_eq(model.hull_id, "babylon5_station_ref:main_docking_bay", "its own piece of the station")
+	assert_eq(TargetPreviewModel.contact(bay, OWN, OWN_VELOCITY, EA, {"class": "Docking bay"}).hull_id, "", "nothing to draw without one")
+	var ordered: TargetPreviewModel = TargetPreviewModel.objective({"label": "dock"}, OWN, TargetPreviewModel.drawn({"class": "Docking bay", "wire": "a:b"}))
+	assert_eq(ordered.hull_id, "a:b", "an objective to dock draws the place too")
 	var gate: TargetInfo = _info("JUMPGATE", Factions.NEUTRAL, Vector3(0, 0, -50000), Vector3.ZERO, -1.0, Targetable.Role.BEACON, 1.0e6)
 	model = TargetPreviewModel.contact(gate, OWN, OWN_VELOCITY, EA, {"asset_id": "jumpgate"})
 	assert_eq(model.subtitle, "Jumpgate · Neutral")

@@ -104,6 +104,28 @@ class VorlonFighterTests(unittest.TestCase):
         inside = [p.part.mesh.materials[k].name for p in self.placed if p.part.name in PETALS for k in np.unique(p.part.mesh.face_material)]
         self.assertEqual(inside.count("vf_petal_inside"), 4, "each petal is blue on its inner side")
 
+    def test_the_prongs_its_pilot_sees_are_the_tendrils_and_nothing_else(self) -> None:
+        found = [s["prongs"] for s in self.manifest["mesh"]["surfaces"] if "prongs" in s]
+        self.assertEqual(len(found), 1, "on the skin, not on the drive")
+        where = found[0]
+        self.assertNotIn("prongs", self.manifest["mesh"].get("far", {}))
+
+        def shown(p: np.ndarray) -> np.ndarray:
+            off, ahead = np.abs(p[:, :2]), where["from_z"] - p[:, 2]
+            return (ahead > 0.0) & (off.min(axis=1) <= where["half_m"]) & (off.max(axis=1) >= where["out_m"] - where["narrows"] * ahead)
+
+        for p in self.placed:
+            at = p.samples.positions
+            if p.part.name == "tendril_top":  # it has faded where its underside is highest, past which the pilot would see its end
+                under = at[(at[:, 2] < where["from_z"]) & (p.samples.normals[:, 1] < -0.5)]
+                self.assertLess(where["over_from_z"], float(under[under[:, 1].argmax(), 2]) + 0.5)
+                self.assertLess(where["over_whole_z"], where["over_from_z"])
+            if p.part.name.startswith("tendril_"):
+                self.assertTrue(shown(at[at[:, 2] < where["whole_z"]]).all(), p.part.name)
+            else:  # where the lobes end a hand's breadth of their skin may count, before the prongs have come in
+                strays = at[shown(at)]
+                self.assertTrue((strays[:, 2] > where["from_z"] - 0.5).all(), p.part.name)
+
     def test_invalid_options_are_refused(self) -> None:
         with self.assertRaisesRegex(ValueError, "spacing"):
             vf.build(BuildContext(self.dir_a / "bad", seed=42, options={**SMALL, "spacing": 0.0}))

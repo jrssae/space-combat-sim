@@ -23,6 +23,7 @@ from tools.procgen.core.livery import ZONES
 from tools.procgen.core.obj import read_obj
 from tools.procgen.parts import thunderbolt_cockpit, thunderbolt_missile, thunderbolt_source
 from tools.procgen.parts import thunderbolt_hull as hull
+from tools.procgen.tests.cabin_view import first_hit
 
 REPO = Path(__file__).resolve().parents[3]
 MISSING = bolt.missing()
@@ -212,9 +213,9 @@ class ThunderboltTests(unittest.TestCase):
     def test_every_hull_part_is_in_one_chunk_and_carries_a_layout_where_one_is_drawn(self) -> None:
         names = [p.part.name for p in self.placed if p.hull]
         self.assertEqual(len(names), len(set(names)))
-        self.assertEqual(sum(bolt.chunk_of(n) != "cabin" for n in names), 12)  # a wing, a pod and a tail per arm
+        self.assertEqual(sum(bolt.chunk_of(n) != "cabin" for n in names), 16)  # a wing, a pod, its shaft and a tail per arm
         for p in self.placed:
-            if p.part.name.split("_")[0] not in ("gun", "fittings", "sensor", "cockpit", "lettering"):
+            if p.part.name.split("_")[0] not in ("gun", "fittings", "sensor", "cockpit", "lettering", "pylons", "shaft"):
                 self.assertTrue(p.part.seams, p.part.name)
 
     # --- hardpoints ------------------------------------------------------------------------------------------
@@ -302,6 +303,26 @@ class ThunderboltTests(unittest.TestCase):
             self.assertIn(r["pod"], PODS)
             self.assertTrue(r["tags"] and set(r["tags"]) <= PILOT_TERMS, r)
             self.assertAlmostEqual(float(np.linalg.norm(r["exhaust"])), 1.0, places=5)
+
+    def test_the_pilot_sees_straight_up_and_back_over_the_shoulder_to_the_ships_own_top_wings(self) -> None:
+        eye = np.array(self.hp["cockpit_camera"]["position"])
+        interior = thunderbolt_cockpit.interior(eye, bolt.STYLE)
+        cabin = interior.vertices[interior.faces] - eye
+
+        def look(yaw_deg: float, pitch_deg: float) -> np.ndarray:
+            yaw, pitch = np.radians(yaw_deg), np.radians(pitch_deg)
+            return np.array([np.sin(yaw) * np.cos(pitch), np.sin(pitch), -np.cos(yaw) * np.cos(pitch)])
+
+        up = np.array([look(yaw, pitch) for pitch in (75.0, 82.0, 90.0) for yaw in (0.0, 180.0)] + [look(180.0, 40.0)])
+        self.assertTrue(np.isinf(first_hit(cabin, up)[0]).all(), "nothing overhead, nor behind the hoop")
+        view = bolt.cockpit_view_mesh(self.placed, self.offset, bolt.STYLE)
+        drawn = np.array(["canopy" not in m.name for m in view.materials])[view.face_material]
+        hull_seen = view.vertices[view.faces[drawn]] - eye
+        for side in (1.0, -1.0):
+            rays = np.array([look(side * yaw, pitch) for yaw in np.arange(105.0, 165.0, 2.5) for pitch in np.arange(6.0, 26.0, 2.0)])
+            wall, ship = first_hit(cabin, rays)[0], first_hit(hull_seen, rays)[0]
+            on_wing = np.isinf(wall) & (ship > 2.0) & np.isfinite(ship)
+            self.assertGreater(int(on_wing.sum()), 15, "the upper wing on this side")
 
     def test_the_eye_is_under_the_glass_and_the_lights_are_on_their_sides(self) -> None:
         offset = np.asarray(self.offset)

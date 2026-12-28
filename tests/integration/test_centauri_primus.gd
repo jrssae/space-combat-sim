@@ -10,9 +10,9 @@ const CENTAURI: StringName = &"centauri"
 const BIG: String = "turret_big"
 const SMALL: String = "turret_small"
 ## What it is to do ahead, back and sideways, m/s2.
-const AHEAD_MPS2: float = 4.0
-const BACK_MPS2: float = 2.0
-const ASIDE_MPS2: float = 1.5
+const AHEAD_MPS2: float = 7.0
+const BACK_MPS2: float = 3.5
+const ASIDE_MPS2: float = 2.62
 ## How far off its lane, and off its heading, a craft may be between the prongs: the build test sweeps both craft in at this much.
 const OFF_LANE_M: float = 0.75
 const OFF_HEADING_DEG: float = 2.0
@@ -472,7 +472,7 @@ func _blow(cap: CapitalShip, section: String) -> void:
 	for i: int in 12:
 		if s.lost() or cap.damageable.hull.destroyed:
 			return
-		assert_true(DebugConsole.registry.execute("capital damage %s %.0f" % [section, s.max_hp + 1.0])[0].ok)
+		assert_true(DebugConsole.registry.execute("capital damage %s %.0f" % [section, s.hp + 1.0])[0].ok)
 	assert_true(s.lost(), "%s is lost" % section)
 
 
@@ -485,6 +485,9 @@ func test_it_dies_by_its_plan_its_reactor_lost_and_its_chunks_carry_the_turrets(
 	main.director.capital_destroyed.connect(func(c: CapitalBody, _info: HitInfo) -> void: destroyed.append(c))
 	for section: String in cap.damage.sections:
 		assert_not_null(cap.chunk_mesh(section), "a break-up chunk for %s" % section)
+	var core: CapitalSection = cap.damage.sections["core"]
+	assert_gt(core.max_hp, cap.damage.hull_max, "with all the main guns its core holds more than the whole ship")
+	core.hp = 0.1 * cap.damage.hull_max  # so nearly shot through already
 	_blow(cap, "core")
 	await wait_physics_frames(2)
 	assert_false(cap.damageable.hull.destroyed, "it lives on without its core")
@@ -499,5 +502,6 @@ func test_it_dies_by_its_plan_its_reactor_lost_and_its_chunks_carry_the_turrets(
 	assert_false(CapitalFlight.of(main.world).flown.has(cap), "out of the flight step")
 	var pictures: Dictionary[String, int] = {}
 	for chunk: CapitalChunk in main.world.find_children("*", "CapitalChunk", true, false):
-		pictures[chunk.section] = chunk.find_children("*", "MeshInstance3D", true, false).size()
-	assert_eq(pictures.get("bridge", 0), 1 + 4 * 2, "the chunk and its four small turrets, each what turns and what tilts: %s" % [pictures])
+		pictures[chunk.section] = pictures.get(chunk.section, 0) + chunk.find_children("*", "MeshInstance3D", true, false).size()
+	assert_eq(pictures.get("bay", 0), 1 + 4 * 2, "the block of the bridge that stays with the bay carries the four small turrets, each what turns and what tilts: %s" % [pictures])
+	assert_eq(pictures.get("bridge", 0), 4, "and its horns break off in four pieces, with no gun")

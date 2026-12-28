@@ -5,13 +5,14 @@ The hull is ``parts/minbari_sharlin_hull.py``: a fan model's own faces (under Gi
 bands and windows are ``parts/minbari_sharlin_paint.py``'s, its beams' seats ``parts/minbari_sharlin_guns.py``'s:
 
 * 6 main beams, 13 small ones and a place for a tractor beam, all on bulbs that do not turn: each beam swings within its arc;
-* 4 hangar openings, two a side in the upper ribs, where Nials go out and Flyers put down as well.
+* one docking bay, its hexagonal mouth in the bow plate between the four small prongs, for the ship's Nials and every visitor, with a door
+  of leaves (``parts/minbari_sharlin_door.py``).
 
 The drive is gravitic: no nozzle, no thrust to see and no glow from it anywhere, the lobes' open stern ends included. Its three places
 (``hull.DRIVE``) only say where the push comes from.
 
 Sections: bow (its plate and the stalks round it), which takes the fire of a ship it fights bow-on, bridge (the dish and its neck, over
-the bow), core and reactor (the fore and the aft half of the lobes), a hangar each side, tail, dorsal fin, and a ventral fin, a side
+the bow), core and reactor (the fore and the aft half of the lobes), the docking bay, tail, dorsal fin, and a ventral fin, a side
 vane and an aft vane each side.
 
 Options: ``spacing``, ``atlas_px``, ``detail_px``, ``far_mesh`` (``core/capital.build``).
@@ -33,7 +34,9 @@ from ..core.context import AssetOutputs, BuildContext
 from ..core.manifest import validate_manifest, write_manifest
 from ..core.textures import Marking
 from ..parts import capital as cp
+from ..parts import minbari_sharlin_door as door
 from ..parts import minbari_sharlin_guns as guns
+from ..parts import minbari_sharlin_halls as halls
 from ..parts import minbari_sharlin_hull as hull
 from ..parts import minbari_sharlin_paint as paint
 from ..parts import minbari_sharlin_source as source
@@ -46,6 +49,7 @@ GENERATOR_VERSION = 1
 SHIP_CLASS = "capital"
 LENGTH_M = source.LENGTH_M
 ATLAS_PX = 4096
+DOOR = "triangle"  # of ``door.DESIGNS``
 FAR_CARE = far_mesh.FarCare(hold_tips=True, by_area=True, prepare=far_backing.with_backs)  # else the blades end in stumps and the windows run into white patches
 BLAST_J = 5.0e6 * 4500.0  # the reactor's: 5e6 J a point of D0
 SECTIONS = (
@@ -55,7 +59,7 @@ SECTIONS = (
     cap.Section("reactor", "reactor", 0.18, BLAST_J),
     cap.Section("tail", "engine", 0.05),
     cap.Section("dorsal", "structure", 0.07),
-    cap.Section("bay_r", "hangar", 0.06),
+    cap.Section("bay", "hangar", 0.12),
     cap.Section("ventral_r", "structure", 0.04),
     cap.Section("side_vane_r", "structure", 0.02),
     cap.Section("aft_vane_r", "engine", 0.02),
@@ -64,7 +68,7 @@ SECTIONS = (
 JUMP_POINT = cap.JumpPoint(ahead_m=1500.0)
 CHASE_ANCHOR = (0.0, 1800.0, 3600.0)  # high enough to see a target dead ahead over the dorsal fin's tip, and far enough back for the whole ship
 BRIDGE = (0.0, -190.0, 272.0)  # before the bow plate's window field, under the stalks
-# Cut clear of every window field (z 566 to 790) and hangar (794 to 916): ahead of both, and astern of the lobes' ends (1 015).
+# Cut clear of every window field (z 566 to 790) and of the docking bay's hall (it ends at 482): ahead of both, and astern of the lobes' ends (1 015).
 HULL_SLICES = ("fore", "midship", "stern")
 HULL_SLICE_Z = (558.0, 1052.0)
 PIECES = (cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, slices=HULL_SLICES, slice_z=HULL_SLICE_Z, walls_inside=True, backs=True),)
@@ -73,8 +77,8 @@ COVER_TOLERANCE_M, COVER_REACH_M = 4.0, 16.0
 
 
 def _points(key: str) -> list[cp.Hardpoint]:
-    """Every hardpoint a module carries: its beams, the drive's push and the hangars' openings."""
-    return [*guns.points_on(key), *hull.drive_points(key), *(hull.bay_points(key[-2:]) if key.startswith("hall") else ())]
+    """Every hardpoint a module carries: its beams, the drive's push and the docking bay's mouth."""
+    return [*guns.points_on(key), *hull.drive_points(key), *(halls.points() if key == "hall" else ())]
 
 
 @functools.lru_cache(maxsize=1)
@@ -135,6 +139,7 @@ def build(ctx: BuildContext) -> AssetOutputs:
     files = wire_mesh.add_wire(Path(ctx.out_dir), outputs.manifest, cap.HULL_PIECE, *wire.mesh())
     if ctx.option("far_mesh", True):
         files += far_mesh.add_far_meshes(ctx.out_dir, outputs.manifest, SHIP_CLASS, care=FAR_CARE)
+    files += door.add_door(Path(ctx.out_dir), outputs.manifest, ctx.seed, DOOR)
     validate_manifest(outputs.manifest)
     write_manifest(ctx.out_dir, outputs.manifest)
     return dataclasses.replace(outputs, files=(*outputs.files, *files))

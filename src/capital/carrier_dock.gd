@@ -74,6 +74,8 @@ var held_in_bay: Dictionary = {}
 ## The launches waiting and the craft coming home, in their turn (`HangarTraffic`); a child of the dock.
 var traffic: TrafficControl = null
 var rules: HangarTraffic = null
+## The big hulls and wrecks across its lanes.
+var lookout: DockLookout = null
 var _shell_m: float = -1.0  # the radius a craft flying home keeps from the carrier, m (native rows; found once)
 
 var _rows: ScsDockRows = ScsDockRows.new()
@@ -86,6 +88,7 @@ var _since_launch_s: float = INF
 func _init() -> void:
 	rules = HangarTraffic.new(self)
 	traffic = TrafficControl.new(rules)
+	lookout = DockLookout.new(self, _rows)
 	add_child(traffic)
 
 
@@ -166,8 +169,8 @@ func dock_now(ship: Ship) -> bool:
 ## traffic control. Returns how many this call sent on their way.
 func launch_all(limit: int = -1) -> int:
 	var entries: Array[Dictionary] = []
-	if not has_power():
-		return 0
+	if not has_power() or VortexCover.hides(get_parent()) or VortexTransits.carries(WorldFrame.of(self), get_parent()):
+		return 0  # in a funnel its walls would kill them
 	for i: int in cradles.count():
 		if cradles.states[i] == CarrierCradles.State.DOCKED and not rules.pad_queued(i) and entries.size() != limit:
 			var ship: Ship = _pads.on_cradle[i]
@@ -179,18 +182,18 @@ func launch_all(limit: int = -1) -> int:
 
 
 ## Launches every docked fighter in the same tick, none waiting its turn (M8-T08: a carrier under attack that cannot jump
-## away): one group sent at once, launches still waiting with it. Returns how many left their cradles.
+## away): one group sent at once, launches still waiting with it; a pad whose lane is blocked waits its turn. Returns how many left.
 func scramble() -> int:
 	var sent: int = 0
 	rules.clear()
 	if not has_power():
 		return 0
 	for i: int in cradles.count():
-		if cradles.states[i] != CarrierCradles.State.DOCKED:
+		if cradles.states[i] != CarrierCradles.State.DOCKED or not lookout.is_clear(i):
 			continue
 		_launch(i)
 		sent += 1 if cradles.states[i] == CarrierCradles.State.BUSY else 0
-	set_physics_process(not _held.is_empty())
+	launch_all()
 	return sent
 
 
@@ -254,8 +257,16 @@ func take_from(index: int) -> Ship:
 
 ## The cradle `ship` is launching from or coming back to, -1 when the dock does not hold it.
 func cradle_of(ship: Ship) -> int:
-	var entry: Dictionary = _held.get(ship.get_instance_id(), {}) if ship != null else {}
-	return int(entry.get("cradle", -1))
+	return int(hold_of(ship).get("cradle", -1))
+
+
+## The dock's hold on `ship` (`held_entries`), {} when it has none.
+func hold_of(ship: Ship) -> Dictionary:
+	return _held.get(ship.get_instance_id(), {}) if ship != null else {}
+
+
+func held_entry(key: int) -> Dictionary:
+	return _held.get(key, {})
 
 
 ## The holds of the ships under the dock's control, each `{ship, cradle, returning, flying}` (its traffic rules read them).
@@ -287,7 +298,8 @@ func abandon(dark: bool = false) -> Array[Ship]:
 	for key: int in _held.keys():
 		var entry: Dictionary = _held[key]
 		if bool(entry["returning"]) and not (dark and CarrierPads.is_in_hall(entry, cradles, carrier())):
-			out.append(entry["ship"] as Ship)
+			if is_instance_valid(entry["ship"]):
+				out.append(entry["ship"] as Ship)
 			_let_go(key, true)
 	return out
 
@@ -323,24 +335,26 @@ func on_section_changed(section: String, state: int) -> void:
 
 func _physics_process(delta: float) -> void:
 	_since_launch_s += delta
-	var queue: Array[Dictionary] = []
-	if not cradles.is_bays():
-		queue = rules.queue_of("")  # a pad's launches; a hangar's bays pump their own
+	# A pad's launches; a hangar's bays pump their own.
+	var queue: Array[Dictionary] = rules.queue_of("") if not cradles.is_bays() else ([] as Array[Dictionary])
 	if not queue.is_empty() and not has_power():
 		rules.clear()  # dark: its docked fighters stay clamped
 	elif not queue.is_empty() and _since_launch_s >= launch_gap_s and rules.pad_may_launch():
-		rules.launched(queue[0])
-		_launch(int(queue[0]["cradle"]))
+		var next: Dictionary = lookout.next_pad(queue)
+		if not next.is_empty():
+			rules.launched(next)
+			_launch(int(next["cradle"]))
+		else:
+			_since_launch_s = launch_gap_s - DockLookout.LOOK_S
 	_motion.step(carrier(), delta, _rows)
 	if _motion.steadied:
 		_after_swing()
 	if _motion.spare_now:
 		CarrierSpare.apart(_held, carrier())
-	if not _held.is_empty():  # every row is a held ship's
-		if native_bodies:
-			_step_bodies(delta)
-		else:
-			_step_rows(delta)
+	if not _held.is_empty() and native_bodies:  # every row is a held ship's
+		_step_bodies(delta)
+	elif not _held.is_empty():
+		_step_rows(delta)
 	set_physics_process((not cradles.is_bays() and rules.queued_count() > 0) or not _held.is_empty())
 
 
@@ -373,19 +387,21 @@ func _step_rows(delta: float) -> void:
 	if out.size() < 6:
 		return
 	var events: PackedInt32Array = out[0]
-	var at: PackedVector3Array = out[1]
 	var vel: PackedVector3Array = out[2]
+	var noses := PackedVector3Array()
+	for back: Vector3 in out[5]:
+		noses.append(-back)
+	lookout.fly_home(delta, keys, vel, noses, _motion)
 	for i: int in keys.size():
 		var key: int = keys[i]
 		var entry: Dictionary = _held[key]
 		var ship: Ship = entry["ship"]
-		var basis := Basis(out[3][i], out[4][i], out[5][i])
 		if bool(entry["flying"]):
-			CarrierPads.steer(ship, entry["capability"], CarrierPads.frame_velocity(ship, body, vel[i], _motion), -basis.z, _motion.lead())
 			if events[i] == EVENT_AT_APPROACH:
 				_approach_event(key, entry, body)
 			continue
-		ship.global_transform = Transform3D(basis, at[i])
+		var basis := Basis(out[3][i], out[4][i], out[5][i])
+		ship.global_transform = Transform3D(basis, out[1][i])
 		ship.linear_velocity = vel[i]
 		ship.angular_velocity = body.angular_velocity
 		_placed_event(key, events[i])
@@ -404,14 +420,7 @@ func _step_bodies(delta: float) -> void:
 	var out: Array = _rows.step_bodies(delta, body.get_rid(), _shell_m)
 	if out.size() < 4:
 		return
-	var keys: PackedInt64Array = out[1]
-	var vel: PackedVector3Array = out[2]
-	var noses: PackedVector3Array = out[3]
-	for i: int in keys.size():
-		var entry: Dictionary = _held.get(keys[i], {})
-		var ship: Ship = entry.get("ship") as Ship
-		if is_instance_valid(ship):
-			CarrierPads.steer(ship, entry["capability"], CarrierPads.frame_velocity(ship, body, vel[i], _motion), noses[i], _motion.lead())
+	lookout.fly_home(delta, out[1], out[2], out[3], _motion)
 	var pairs: PackedInt64Array = out[0]
 	for k: int in range(0, pairs.size(), 2):
 		var key: int = pairs[k]
@@ -428,7 +437,7 @@ func _step_bodies(delta: float) -> void:
 ## native rows do not look at the ships).
 func drop_gone_rows() -> void:
 	for key: int in _held.keys():
-		var gone: Ship = _held[key].get("ship") as Ship
+		var gone: Ship = _held[key].get("ship") as Ship if is_instance_valid(_held[key].get("ship")) else null
 		if not is_instance_valid(gone) or not gone.is_inside_tree() or not gone.is_visible_in_tree() or JumpCapability.is_destroyed(gone):
 			_let_go(key, true)
 
@@ -470,7 +479,7 @@ func _may_capture(ship: Ship, entry: Dictionary) -> bool:
 	var index: int = int(entry["cradle"])
 	if cradles.is_bays() and cradles.states[index] != CarrierCradles.State.FREE:
 		return false
-	if not cradles.is_bays() and not rules.pad_clear(index):
+	if bool(entry.get("barred", false)) or (not cradles.is_bays() and not rules.pad_clear(index)):
 		return false
 	if capture_gate.is_valid() and not bool(capture_gate.call(ship, index)):
 		return false
@@ -482,18 +491,16 @@ func _may_capture(ship: Ship, entry: Dictionary) -> bool:
 # Keeps the count of held craft per bay (bays only).
 func _count_in_bay(index: int, change: int) -> void:
 	if cradles.is_bays():
-		var bay: String = cradles.bays[index]
-		held_in_bay[bay] = int(held_in_bay.get(bay, 0)) + change
+		held_in_bay[cradles.bays[index]] = int(held_in_bay.get(cradles.bays[index], 0)) + change
 
 
 ## Gives up cradle `index`'s claim for `ship` without letting the craft go (a lift's lane, free for the next trip once its
 ## craft is up on the floor).
 func free_lane(ship: Ship) -> void:
-	var entry: Dictionary = _held.get(ship.get_instance_id(), {}) if ship != null else {}
-	if entry.is_empty() or not bool(entry.get("owns", true)):
-		return
-	entry["owns"] = false
-	cradles.set_state(int(entry["cradle"]), CarrierCradles.State.FREE)
+	var entry: Dictionary = hold_of(ship)
+	if not entry.is_empty() and bool(entry.get("owns", true)):
+		entry["owns"] = false
+		cradles.set_state(int(entry["cradle"]), CarrierCradles.State.FREE)
 
 
 # Brings the fighter on cradle `index` back into play there and starts its launch.
@@ -511,25 +518,19 @@ func _launch(index: int) -> void:
 	ship.add_collision_exception_with(body)
 	cradles.set_state(index, CarrierCradles.State.BUSY)
 	_held[ship.get_instance_id()] = {"ship": ship, "cradle": index, "returning": false, "flying": false,
-			"capability": ShipCapability.from_spec(ship.spec, ship.get_layout()), "tier_exempt": tier_exempt}
+			"capability": ship.capability(), "tier_exempt": tier_exempt}
 	_add_row(ship, PHASE_LAUNCH, index)
 
 
-# Puts `ship` on the rows in `phase` for cradle `index`: a pad's row, or a bay's with its way out, run and lift.
+# Puts `ship` on the rows in `phase` for cradle `index`.
 func _add_row(ship: Ship, phase: int, index: int) -> void:
 	var key: int = ship.get_instance_id()
-	if not cradles.is_bays():
-		_rows.add(key, phase, cradles.positions[index], cradles.bases[index], cradles.approach_m[index], _pads.rest)
-		if phase == PHASE_RETURN:
-			_rows.set_further(key, BayHolds.further_round(returning_count() - 1))
-	else:
-		_rows.add_bay(key, phase, cradles.positions[index], cradles.bases[index], cradles.out_axes[index], cradles.approach_m[index],
-				cradles.launch_m[index], cradles.lift_m[index], rest_of(ship, index))
-		_rows.set_prow(key, cradles.prow_m)
-		LaneBend.give(_rows, key, cradles.bend_of(index))
-	if native_bodies:
-		var able := _held[key]["capability"] as ShipCapability
-		_rows.set_body(key, ship.get_rid(), CarrierPads.brake_mps2(able), minf(able.a_rcs.x, able.a_rcs.y))
+	CarrierPads.put_row(_rows, cradles, key, phase, index, rest_of(ship, index))
+	if phase == PHASE_RETURN and not cradles.is_bays():
+		_rows.set_further(key, BayHolds.further_round(returning_count() - 1))
+	var able := _held[key]["capability"] as ShipCapability
+	_rows.set_body(key, ship.get_rid(), CarrierPads.brake_mps2(able), minf(able.a_rcs.x, able.a_rcs.y))
+	_rows.set_pilot(key, PilotWire.native_capability(able), CarrierPads.radius_of(ship))
 
 
 # Takes `ship`'s pilot out of the loop and keeps cradle `index` for it (a bay's lane only once it is drawn in).
@@ -543,7 +544,7 @@ func _hold(ship: Ship, index: int, returning: bool) -> void:
 		if driver.combatant != null:
 			driver.combatant.apply_commands(FlightCommand.new(), CombatCommand.new())
 	_held[ship.get_instance_id()] = {"ship": ship, "cradle": index, "returning": returning, "flying": returning, "owns": owns,
-			"capability": ShipCapability.from_spec(ship.spec, ship.get_layout()), "tier_exempt": ship.tier_exempt}
+			"capability": ship.capability(), "tier_exempt": ship.tier_exempt}
 	_count_in_bay(index, 1)
 	ship.tier_exempt = true
 
@@ -572,12 +573,11 @@ func _let_go(key: int, failed: bool) -> void:
 	_count_in_bay(int(entry["cradle"]), -1)
 	if bool(entry.get("owns", true)):
 		cradles.set_state(int(entry["cradle"]), CarrierCradles.State.FREE)
-	var ship: Ship = entry["ship"] as Ship
+	var ship: Ship = entry["ship"] as Ship if is_instance_valid(entry["ship"]) else null
 	if not is_instance_valid(ship):
 		return
-	var body: RigidBody3D = carrier()
-	if body != null:
-		ship.remove_collision_exception_with(body)
+	if carrier() != null:
+		ship.remove_collision_exception_with(carrier())
 	CarrierSpare.together(ship, entry, _held)
 	ship.tier_exempt = bool(entry["tier_exempt"])
 	CarrierPads.release_pilot(ship)

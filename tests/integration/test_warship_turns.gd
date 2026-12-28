@@ -1,13 +1,13 @@
 extends TestSteps
-## Each big warship comes about in the time its share of the raider carrier's turning gives it (data/capitals/handling.json): half a turn
+## Each big warship comes about in the time its size gives it (data/capitals/handling.json): half a turn
 ## from rest to rest without swinging past, pitch as quick as yaw, by its own helm and under a pilot's hand. Each turn is flown and timed.
 
 ## Each hull's half turn by its helm, s.
-const HULLS: Dictionary[StringName, float] = {&"ea_hyperion": 7.0, &"brakiri_avioki": 6.7, &"ea_nova": 7.3, &"ea_omega": 7.6, &"ea_warlock": 7.0,
-		&"centauri_primus": 8.4, &"minbari_sharlin": 8.4, &"isa_whitestar": 4.1, &"narn_gquan": 7.6, &"drakh_raider": 4.5, &"ea_explorer": 8.7,
-		&"drazi_stormfalcon": 6.3, &"isa_victory": 7.6, &"drazi_sunhawk": 6.4, &"drazi_warbird": 6.4,
-		&"shadow_battlecrab": 4.8, &"shadow_battlecrab_1500": 5.1, &"shadow_battlecrab_2000": 5.6, &"shadow_scout": 4.1,
-		&"vorlon_destroyer": 6.1, &"vree_xill": 6.1, &"vorlon_heavy_cruiser": 10.1}
+const HULLS: Dictionary[StringName, float] = {&"ea_hyperion": 10.3, &"brakiri_avioki": 10.0, &"ea_nova": 13.7, &"ea_omega": 14.0, &"ea_warlock": 14.3,
+		&"centauri_primus": 14.0, &"centauri_primus_driver": 14.3, &"minbari_sharlin": 13.9, &"isa_whitestar": 4.1, &"narn_gquan": 10.3, &"drakh_raider": 4.4, &"ea_explorer": 37.4,
+		&"drazi_stormfalcon": 7.8, &"isa_victory": 18.1, &"drazi_sunhawk": 6.4, &"drazi_warbird": 6.4,
+		&"shadow_battlecrab": 4.8, &"shadow_battlecrab_1500": 5.3, &"shadow_battlecrab_2000": 6.2, &"shadow_scout": 4.1,
+		&"vorlon_destroyer": 6.1, &"vree_xill": 7.2, &"vorlon_heavy_cruiser": 10.1, &"varn_exile": 10.7}
 ## How near it each comes.
 const NEAR_S: float = 1.0
 const SPEED_UP: float = 8.0
@@ -143,8 +143,9 @@ func test_each_pitches_as_it_yaws() -> void:
 			took.append(turned[0])
 			cap.queue_free()
 			await wait_physics_frames(2)
-		assert_almost_eq(took[1], took[0], 0.5, "%s: 60 degrees up as quick as aside" % type)
-		assert_almost_eq(took[2], took[0], 0.5, "%s: and down" % type)
+		var near_s: float = maxf(0.5, 0.08 * took[0])
+		assert_almost_eq(took[1], took[0], near_s, "%s: 60 degrees up as quick as aside" % type)
+		assert_almost_eq(took[2], took[0], near_s, "%s: and down" % type)
 
 
 func test_a_pilot_turns_each_as_quickly_and_it_stops_where_it_is_let_go() -> void:

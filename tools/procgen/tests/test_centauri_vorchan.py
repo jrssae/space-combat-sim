@@ -1,6 +1,6 @@
 """``centauri_vorchan`` (304 m) and ``centauri_vorchan_ii`` (608 m): one hull at two sizes on the capital framework, drawn with its source
 model's own faces (under Git LFS; docs/assets-capital/ships/centauri_vorchan.md). Files, size, the sections, the guns on the model's
-own seats, the mines' drop, the engines, collision coverage, the keel gun's free line past the beak, the class budget, the low set and
+own seats, the engines, collision coverage, the keel gun's free line past the beak, the class budget, the low set and
 the far mesh, the outline against the source model, no flicker, bleed or loose part, and the larger ship as the smaller one twice as big.
 
 The expected numbers are typed in from the docs page. Only the Vorchan is built: the Vorchan II's modules are held against its.
@@ -118,11 +118,8 @@ class VorchanBuildTests(unittest.TestCase):
         for asset_id in (vo.ASSET_ID, vo.ASSET_ID_II):  # the larger ship's mounts are the smaller one's, by its own test
             self.assertEqual(loadout.problems(self.hp, loadout.read(), asset_id), [])
 
-    def test_the_mines_drop_aft_from_the_tail_between_the_engines(self) -> None:
-        self.assertEqual(sorted({w["kind"] for w in self.hp["weapons"]}), ["mine", "turret"], "no missiles: the model has no launcher")
-        (mine,) = [w for w in self.hp["weapons"] if w["kind"] == "mine"]
-        self.assertEqual((mine["weapon"], mine["section"], mine["forward"]), ("centauri_guided_mine", "engine", [0.0, 0.0, 1.0]))
-        np.testing.assert_allclose(self.authored(mine["position"]), [0.0, 0.0, LENGTH], atol=1e-3)
+    def test_guns_are_all_it_carries(self) -> None:
+        self.assertEqual({w["kind"] for w in self.hp["weapons"]}, {"turret"}, "no mount in its blunt tail, and no launcher")
 
     def test_two_engines_in_the_stern_and_the_lights(self) -> None:
         engines = self.hp["engines"]

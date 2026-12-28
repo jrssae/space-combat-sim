@@ -1,6 +1,6 @@
 extends GutTest
 ## RamMath (M3-T04, architecture §16 D32): severity from a ship's own velocity change, the momentum split for swept hits, the
-## velocity change a contact caused, the tunnelling-speed rule and the core radius. The swept test itself is ConvexSweep's.
+## velocity change a contact caused, the tunnelling-speed rule and the core radius. The swept test itself is `ScsRamSweep`'s.
 
 const EPS: float = 1e-6
 const DT: float = 1.0 / 60.0

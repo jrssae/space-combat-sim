@@ -74,17 +74,23 @@ static func live_layout(hardpoints: Dictionary, live: PackedStringArray) -> Dict
 	var kept: Array = []
 	var built_nozzles: int = 0
 	var engines: Variant = hardpoints.get("engines")
+	var lopsided: bool = is_lopsided(hardpoints)
 	for raw: Variant in (engines as Array) if engines is Array else []:
 		if raw is Dictionary and live.has(str((raw as Dictionary).get("name", ""))):
 			kept.append(raw)
 			var at: Array = (raw as Dictionary).get("position", [0.0, 0.0, 0.0])
-			built_nozzles += 2 if float(at[0]) == 0.0 else 1
+			built_nozzles += 2 if lopsided or float(at[0]) == 0.0 else 1
 	var subset: Dictionary = {"engines": kept, "center_of_mass": hardpoints.get("center_of_mass", [0.0, 0.0, 0.0])}
 	var out: ThrusterLayout = layout(subset)
 	if not out.valid and not kept.is_empty():
 		out = layout(subset, true)
 	var nozzles: int = main_count(out) if out.valid else 0
 	return {"layout": out, "nozzle_scale": float(built_nozzles) / float(nozzles) if nozzles > 0 else 0.0}
+
+
+## Whether a hull as built has every engine on one side of its middle: each is then listed on both, as two nozzles.
+static func is_lopsided(hardpoints: Dictionary) -> bool:
+	return not is_engineless(hardpoints) and not layout(hardpoints).valid and layout(hardpoints, true).valid
 
 
 ## Whether a hull's hardpoints name no engine.

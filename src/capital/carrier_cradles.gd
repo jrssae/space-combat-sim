@@ -24,6 +24,8 @@ var approach_m: PackedFloat32Array = PackedFloat32Array()
 var states: PackedInt32Array = PackedInt32Array()
 ## The damage section each cradle stands on ("" when the hull names none): lost with it.
 var sections: PackedStringArray = PackedStringArray()
+## How many craft the whole bay of each cradle holds (bays only).
+var capacities: PackedInt32Array = PackedInt32Array()
 ## Bay cradles only (empty for a cradle carrier): the way out and in, the run in from the mouth, the launch's run and the lift's
 ## drop, m, and per cradle its
 ## bay, its lane in that bay and the craft types it takes.
@@ -50,6 +52,8 @@ var alone: Array[bool] = []
 var stands: Array[PackedVector3Array] = []
 ## Whether a cradle lies on the open deck ahead of its bay's door, which its craft need not wait for.
 var on_deck: Array[bool] = []
+## Whether a cradle is a rack out on the hull, its craft in the sun, rather than a place in a hall (`BayBerths.add_racks`).
+var outside: Array[bool] = []
 ## How far the hull reaches past the approach points beside the bays, m (`HangarRules`).
 var prow_m: float = 0.0
 
@@ -62,13 +66,13 @@ static func from_hardpoints(entries: Array) -> CarrierCradles:
 		if not (raw is Dictionary):
 			continue
 		var entry: Dictionary = raw
-		var at: Variant = _vec3(entry.get("position"))
+		var at: Variant = JsonFile.vec3_or_null(entry.get("position"))
 		if at == null:
 			continue
-		var up: Variant = _vec3(entry.get("up"))
-		var forward: Variant = _vec3(entry.get("forward"))
+		var up: Variant = JsonFile.vec3_or_null(entry.get("up"))
+		var forward: Variant = JsonFile.vec3_or_null(entry.get("forward"))
 		var basis: Basis = Hardpoints.look_basis(forward if forward != null else Vector3.FORWARD, up if up != null else Vector3.UP)
-		var from: Variant = _vec3(entry.get("approach_from"))
+		var from: Variant = JsonFile.vec3_or_null(entry.get("approach_from"))
 		out.names.append(String(entry.get("name", "cradle_%d" % out.names.size())))
 		out.positions.append(at)
 		out.bases.append(basis)
@@ -92,14 +96,19 @@ func takes(index: int, type: StringName) -> bool:
 	return not is_bays() or crafts[index].has(String(type))
 
 
-## Whether a craft of `type` leaves by cradle `index`.
+## Whether a craft of `type` leaves by cradle `index`; none does by a lost one.
 func launches(index: int, type: StringName) -> bool:
+	return states[index] != State.LOST and sends(index, type)
+
+
+## Whether cradle `index` is one a craft of `type` leaves by, lost or not.
+func sends(index: int, type: StringName) -> bool:
 	return takes(index, type) and (index >= launching.size() or launching[index].has(String(type)))
 
 
-## Whether a craft of `type` comes home to cradle `index`.
+## Whether a craft of `type` comes home to cradle `index`; none does to a lost one.
 func recovers(index: int, type: StringName) -> bool:
-	return takes(index, type) and (index >= recovering.size() or recovering[index].has(String(type)))
+	return states[index] != State.LOST and takes(index, type) and (index >= recovering.size() or recovering[index].has(String(type)))
 
 
 func count_in(state: State) -> int:
@@ -216,9 +225,3 @@ func meets(index: int, bounds: AABB, gap_m: float) -> Vector3:
 static func rest_point(bounds: AABB, gap_m: float) -> Vector3:
 	var centre: Vector3 = bounds.get_center()
 	return Vector3(centre.x, bounds.position.y - gap_m, centre.z)
-
-
-static func _vec3(value: Variant) -> Variant:
-	if value is Array and (value as Array).size() == 3:
-		return Vector3(float(value[0]), float(value[1]), float(value[2]))
-	return null

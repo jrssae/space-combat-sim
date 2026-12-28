@@ -11,8 +11,8 @@ Where each block is read (`src/game/`): `ScenarioLoader` (root, player, station,
 (`mission.objectives`); `CinematicShot` (`cinematics`); `DialogBook` (the dialog files); `CapitalOrderRule`
 (`capital_orders`); `FactionTable.overrides_from` (`relations`).
 
-The word lists below come from the code (`scripts/gen_scenario_schema.sh` rewrites them;
-`test_scenario_schema_doc.gd` fails while they or a key table are stale).
+`scripts/gen_scenario_schema.sh` writes the word lists below from the code; `test_scenario_schema_doc.gd` fails while they or a
+key table are stale.
 
 ## Blocks
 
@@ -21,29 +21,31 @@ The word lists below come from the code (`scripts/gen_scenario_schema.sh` rewrit
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `scenario_id` | str | required | the scenario's id |
-| `title` | str | the id made readable | the name in the Test scenarios list (a scenario with no `mission` block; a mission's title is in its block) |
-| `description` | str | none | free text for the maintainer; the Test scenarios list shows it beside the name |
+| `title` | str | the id made readable | the name in the Test scenarios list (a mission's title is in its block) |
+| `description` | str | none | free text, shown beside the name in the Test scenarios list |
 | `system_id` | str | `local` | the star system the positions are in |
 | `player` | obj | required | the player's start |
-| `props` | list | `[]` | blocks below |
-| `jumpgates` | list | `[]` | blocks below |
-| `routes` | list | `[]` | blocks below |
-| `spawns` | list | `[]` | blocks below |
-| `wings` | list | `[]` | blocks below |
-| `waves` | list | `[]` | blocks below |
-| `capitals` | list | `[]` | blocks below |
-| `fleets` | list | `[]` | blocks below |
-| `minefields` | list | `[]` | blocks below |
-| `relations` | list | `[]` | blocks below |
+| `props` | list | `[]` | below |
+| `jumpgates` | list | `[]` | below |
+| `routes` | list | `[]` | below |
+| `spawns` | list | `[]` | below |
+| `wings` | list | `[]` | below |
+| `waves` | list | `[]` | below |
+| `capitals` | list | `[]` | below |
+| `fleets` | list | `[]` | below |
+| `platforms` | list | `[]` | below |
+| `minefields` | list | `[]` | below |
+| `relations` | list | `[]` | below |
 | `pools` | obj | `{}` | ship type (or `random_civilian`) -> how many to build; spawns and waves draw from it, never over |
-| `loop` | obj | none | block below |
-| `mission` | obj | `{}` | blocks below |
-| `cinematics` | obj | `{}` | blocks below |
-| `station` | obj | `{}` | blocks below |
-| `hud` | obj | `{}` | blocks below |
-| `civilian_names` | obj | `{}` | blocks below |
-| `capital_orders` | obj | `{}` | blocks below |
-| `asteroid_belts` | list | `[]` | block below |
+| `loop` | obj | none | below |
+| `mission` | obj | `{}` | below |
+| `enemy_objective` | str | none | only without a `mission`: an objective with these words that leads to the nearest enemy ship, done when none is left; it ends nothing |
+| `cinematics` | obj | `{}` | below |
+| `station` | obj | `{}` | below |
+| `hud` | obj | `{}` | below |
+| `civilian_names` | obj | `{}` | below |
+| `capital_orders` | obj | `{}` | below |
+| `asteroid_belts` | list | `[]` | below |
 | `anchor` | obj, num or `seeded` | station rail, 0 | where and when, below |
 | `epoch` | obj, num or `seeded` | station rail, 0 | where and when, below |
 
@@ -55,7 +57,7 @@ The word lists below come from the code (`scripts/gen_scenario_schema.sh` rewrit
 | `forward` | vec3 | `[0, 0, -1]` | heading, not zero |
 | `velocity` | vec3 | zero | start velocity |
 | `home` | str | none | the dock the player belongs to (`babylon5`, `none`) |
-| `type` | str | the Starfury | the hull the player flies |
+| `type` | str | the Starfury | the hull the player flies, a capital too |
 | `faction` | str | `earth_alliance` | the player's side |
 | `launch_bay` | str | none | start on that Cobra bay's rack (`cobra_bay_<wing>_<door>`) |
 | `launch` | obj | none | the same as `{wing, door}` |
@@ -164,16 +166,13 @@ Which keys apply depends on `type`. Relative points are metres from the spawn's 
 |---|---|---|---|
 | `type` | str | required | a behaviour type |
 | `hold` | bool | false | `idle`: keeps station |
-| `waypoints` | list | required | `patrol`, `aggro`: vec3 points |
-| `cruise_mps` | num | 80 | `patrol`, `aggro` speed |
-| `aggro_range_m` | num | 1500 | `aggro` trips at this range |
 | `profile` | str | required | `ai`: an AI profile |
 | `orders` | str | `engage` | `ai`: its order |
 | `skill` | str or num | the profile's | rank or 0-1 |
 | `aggression` | str or num | the profile's | level or 0-1 |
 | `objective` | str | none | a target's name |
-| `guard` | obj | none | block below |
-| `patrol` | obj | none | block below |
+| `guard` | obj | none | below |
+| `patrol` | obj | none | below |
 | `running_lights` | str | `off` on patrol, else `on` | `on` or `off` |
 
 ### `behaviour.patrol`
@@ -229,10 +228,13 @@ Capital ships parked at load, held still.
 | `faction` | str | its hull's | its side |
 | `offset` | vec3 | zero | from the origin |
 | `forward` | vec3 | `[0, 0, -1]` | heading, not zero |
-| `hangar` | bool | true | carries the craft in its `data/capitals/loadouts.json` `launches` row and sends them in wings once a threat comes within reach (an Omega 32 Starfuries; the catalogue's "carries fighters" column counts cradles, not bays); `false` parks it empty. A shuttle logs a harmless "no muzzles" warning |
+| `hangar` | bool | true | carries the craft in its `data/capitals/loadouts.json` `launches` row and sends wings once a threat is in reach; `false` parks it empty. A shuttle logs a harmless "no muzzles" warning |
 | `fighters` | int or str | all | fighters aboard; `chance`: from its `chance_fighters` |
+| `out_at_once` | int | its hull's (4) | Drakh carrier only: most raiders out |
 | `helm` | str | `hold` | a helm |
 | `jump_call` | bool | not in missions | calls and answers jumps |
+| `transponder` | bool | false | its enemies know the ship from the start |
+| `cutscene_death` | bool | false | it dies as in a cutscene, with the full spray of bits and scraps (`m.set_cutscene_death`) |
 
 ### `fleets`
 
@@ -247,8 +249,9 @@ Whole fleets from `data/fleets/` ([fleets.md](fleets.md)).
 | `arrive` | str | `placed` | how it comes in |
 | `at_s` | num | 0 | when, s after the start |
 | `helm` | str | `free` | its warships' helm |
-| `closing` | bool | false | under way to the enemy at once, or straight out of its jump point ([fleets.md](fleets.md) "Under way"); a fleet that takes the gate ignores it |
+| `closing` | bool | false | under way to the enemy at once, or straight out of its jump point ([fleets.md](fleets.md) "Under way"); not by the gate |
 | `jump_call` | bool | not in missions | as a capital's |
+| `transponder` | bool | false | as a capital's |
 | `mines` | bool | true | a `placed` fleet has laid its file's minefields |
 | `anchor` | str | `origin` | `m.spawn_fleet` only: `origin` or `player`, what `at` is from |
 
@@ -263,6 +266,21 @@ Whole fleets from `data/fleets/` ([fleets.md](fleets.md)).
 | `min_gap_m` | num | 0 | space between rocks |
 | `seed` | int | 1 | layout seed |
 | `lane_m` | num | 0 | clear lane along Z; 0 for none |
+
+### `platforms`
+
+Armed platforms that hold a post: [platforms](../architecture/capital-ships/platforms.md).
+
+| Key | Default |
+|---|---|
+| `type` | required |
+| `faction` | the type's |
+| `name` | the type's |
+| `count` | 1 |
+| `shape` | `mesh` |
+| `spacing_m` | 750 |
+| `centre` | zero |
+| `forward` | `[0, 0, -1]` |
 
 ### `minefields`
 
@@ -366,7 +384,7 @@ Triggers are `TriggerSpec` objects: `kind` plus the keys of that kind (word list
 | `text` | str | `""` | HUD text |
 | `primary` | bool | true | counts toward the result |
 | `active` | bool | false | shown from the start |
-| `subject` | str | none | an actor the objective is about |
+| `subject` | str or list | none | what it leads to in the target menu, a row for each name in play: ships, buoys, the gate, `BABYLON 5` |
 | `success` | obj | none | trigger |
 | `fail` | obj | none | trigger, checked first |
 
@@ -441,11 +459,11 @@ Exactly one of `actor` or `origin`.
 <!-- generated:words -->
 - Formations (`wings[].formation`): `finger_four`, `wedge`, `line_abreast`
 - Orders (`wings[].order`, `behaviour.orders`): `engage`, `attack`, `form`, `cover`, `form_hold`, `hold`
-- Behaviour types (`behaviour.type`): `idle`, `patrol`, `attack`, `aggro`, `ai`
+- Behaviour types (`behaviour.type`): `idle`, `ai`
 - AI profiles (`behaviour.profile`): `ally_starfury`, `raider`, `instructor`, `civilian`, `training_drone`, `civilian_armed`, `narn_fighter`, `centauri_fighter`, `minbari_fighter`, `drazi_fighter`, `brakiri_fighter`, `vorlon_fighter`, `shadow_fighter`
 - Skill ranks (`behaviour.skill`, `waves[].skill`; or a number 0-1): `rookie`, `regular`, `veteran`, `ace`
 - Aggression levels (`behaviour.aggression`, `waves[].aggression`; or a number 0-1): `passive`, `cautious`, `balanced`, `aggressive`, `reckless`
-- Factions (`player.faction`, `wings[].faction`, `capitals[].faction`, `fleets[].faction`, `relations[].a` and `b`, `minefields[].faction`): `earth_alliance`, `renegades`, `raiders`, `narn`, `centauri`, `minbari`, `drazi`, `brakiri`, `vree`, `isa`, `shadows`, `vorlons`, `drakh`, `neutral`
+- Factions (`player.faction`, `wings[].faction`, `capitals[].faction`, `fleets[].faction`, `relations[].a` and `b`, `minefields[].faction`): `earth_alliance`, `renegades`, `raiders`, `narn`, `centauri`, `minbari`, `drazi`, `brakiri`, `vree`, `isa`, `shadows`, `vorlons`, `drakh`, `exiles`, `neutral`
 - Relations (`relations[].relation`): `friendly`, `neutral`, `hostile`
 - Spawn anchors (`spawns[].anchor`): `player`, `origin`
 - Prop types (`props[].type`): `nav_buoy`, `display_model`
@@ -456,7 +474,7 @@ Exactly one of `actor` or `origin`.
 - Route paces (`routes[].pace`): `player`, `none`
 - Waypoint demos (`routes[].waypoints[].demo`): `roll`, `flip_and_burn`, `strafe_box`, `pod_turn`, `all_stop`
 - Mine patterns (`minefields[].pattern`): `box`, `sphere`, `shell`, `ring`, `line`, `points`
-- Mine kinds (`minefields[].kind`): `mine_prox`, `mine_energy`, `mine_guided`
+- Mine kinds (`minefields[].kind`): `mine_prox`, `mine_energy`
 - Arrivals (`m.spawn` in a mission script): `none`, `jump`, `gate`
 - Arrival vias (`m.spawn`; none is the ship's own point): `gate`, `carrier`
 - Mission facts (`fact` trigger): `gate_jumps`, `hostile_hits`, `starfuries_lost`, `civilians_lost`, `buoys_lost`, `capitals_destroyed`, `capitals_in_play`, `dock_offers`, `repairs`, `tour_stops`, `player_hull`, `auto_track`, `cockpit_view`, `gate_offer`

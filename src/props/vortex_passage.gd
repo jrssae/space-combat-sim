@@ -15,11 +15,21 @@ var bounding_radius_m: float = 0.0
 var hull: VortexHull = null
 ## A departure ends this deep at the latest: a hull shrunk to the ring would touch the base there, m.
 var end_m: float = INF
-## Arriving: its offset across the mouth (the vortex's x and y, m), the velocity it leaves the funnel with (against the frame's
-## rest), and whether it has come out of the ring yet (it waits through its vortex's opening flash).
+## Its offset across the mouth (the vortex's x and y, m), where it goes in or comes out. Arriving: the velocity it flies on with once it
+## is clear (against the frame's rest), and whether it has come out of the ring yet (it waits through its vortex's opening flash).
 var lateral: Vector2 = Vector2.ZERO
+## Departing: where across the funnel it belongs after this tick and would belong with nobody beside it, and how deep it is then, m;
+## whether anybody ever was beside it.
+var across: Vector2 = Vector2.ZERO
+var middle: Vector2 = Vector2.ZERO
+var next_m: float = 0.0
+var abreast: bool = false
 var exit_velocity_rel: Vector3 = Vector3.ZERO
 var emerged: bool = false
+## Arriving: from its middle to its stern, m; its way out (World, unit) and how long its stern has been out of the mouth, s (-1: not yet).
+var half_length_m: float = 0.0
+var out: Vector3 = Vector3.ZERO
+var clear_s: float = -1.0
 ## One of a fleet's hulls beside the opener, `lateral` across the mouth: flown straight down the funnel it would meet the flaring wall, so
 ## it closes on the axis as it shrinks.
 var closes_in: bool = false
@@ -32,9 +42,10 @@ var stern_first: bool = false
 var flashed: bool = false
 ## Its speed through the funnel, m/s, and the longest its passage may take before it is ended anyway, s.
 var speed_mps: float = 0.0
-## A passage flown in this many seconds whatever the ship's speed (the player's swallow into and burst out of a gate, M8-T29); 0:
-## its own pace.
+## A departure flown in this many seconds whatever the ship's speed (0: its own pace); whether an arrival's flash holds behind it all the
+## way to the mouth.
 var burst_s: float = 0.0
+var glows: bool = false
 var limit_s: float = 20.0
 ## Departing: called with the body once its nose touches the base.
 var on_through: Callable = Callable()
@@ -54,6 +65,19 @@ func drawn_at(local: Vector3, delta: float) -> Vector3:
 	return local + Vector3(0.0, 0.0, speed_mps * delta) if hull != null and kind == Kind.DEPARTURE else local
 
 
+## Whether `other`, departing too, goes down the same funnel so level with it that they need room for each other.
+func is_beside(other: VortexPassage) -> bool:
+	return other.vortex == vortex and absf(other.next_m - next_m) <= bounding_radius_m * scaler.scale + other.bounding_radius_m * other.scaler.scale
+
+
+## The room it and `other`, beside it, need between their middles, m; flat hulls whose lanes lie closer than they are across keep to
+## those lanes.
+func room_beside(other: VortexPassage) -> float:
+	var room_m: float = VortexTransit.APART * (lateral_radius_m * scaler.scale + other.lateral_radius_m * other.scaler.scale)
+	var lanes_m: float = lateral.distance_to(other.lateral)
+	return minf(room_m, lanes_m * scaler.scale) if hull != null and other.hull != null and lanes_m > 1.0 else room_m
+
+
 ## Takes its ship over until `let_go`: out of the low-attention tier's reach, an AI pilot's hands off it. `waits`: it is not there yet for
 ## anybody (`VortexCover`), until it comes out of the ring.
 func take_hold(waits: bool) -> void:
@@ -68,6 +92,8 @@ func take_hold(waits: bool) -> void:
 		driver.in_passage = true
 		if driver.combatant != null:
 			driver.combatant.apply_commands(FlightCommand.new(), CombatCommand.new())
+	if kind == Kind.ARRIVAL and body is Ship:
+		(body as Ship).set_flight_command(FlightCommand.new())  # what its pilot asked for last burns no more
 	if waits:
 		VortexCover.hide(body)
 
@@ -82,7 +108,7 @@ func let_go() -> void:
 
 ## Whether its ship is out of play: gone, back in its pool, parked or destroyed, or its vortex is.
 func is_over() -> bool:
-	if not is_instance_valid(body) or not body.is_inside_tree() or not body.is_visible_in_tree() or not is_instance_valid(vortex):
+	if not is_instance_valid(body) or not body.is_inside_tree() or not body.is_visible_in_tree() or not is_instance_valid(vortex) and clear_s < 0.0:
 		return true
 	var damageable: Damageable = Damageable.of(body)
 	return damageable != null and damageable.hull != null and damageable.hull.destroyed

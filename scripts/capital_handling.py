@@ -2,8 +2,10 @@
 """Writes the capitals' handling from its one table, data/capitals/handling.json, into their specs, assets/ships/<id>.tres.
 
 The table says how fast a hull turns, how quickly it gets there, and what its thrusters and mains give it, in degrees and meters
-a second; a spec holds newtons and newton meters, which follow from its mass and inertia. How a hull brakes is its own: a reaction
-hull keeps its retros' share of the mains, a gravitic one its `gravitic_fraction`. A row whose ship has no spec yet is passed over.
+a second; a spec holds newtons and newton meters, which follow from its mass and inertia. A longer hull takes longer to its full turn
+rate, and to lose it: the raider carrier's time by the root of their lengths. How a hull brakes is its own: a reaction hull keeps its
+retros' share of the mains, a gravitic one its `gravitic_fraction`, unless its row names its `brake`. A row whose ship has no spec yet
+is passed over.
 
 Usage: scripts/capital_handling.py           write the specs
        scripts/capital_handling.py --check   exit 1 and name every value that differs from the table
@@ -25,15 +27,22 @@ TOLERANCE = 1e-3
 
 
 def handling(table: dict, ship: str) -> dict:
-    """`ship`'s handling as plain numbers: its own row's, or its share of the baseline's."""
+    """`ship`'s handling as plain numbers: its own row's, its share of the baseline's, or its rate built up as its length asks."""
     row, base = table["ships"][ship], table["baseline"]
     share = float(row.get("share", 1.0))
+    rate = row.get("rate_dps", [r * share for r in base["rate_dps"]])
+    turn = row.get("turn_dps2", [t * share for t in base["turn_dps2"]])
+    if "length_m" in row:
+        slower = math.sqrt(row["length_m"] / base["length_m"])
+        rate = [float(row["rate_dps"])] * 3
+        turn = [t * (r / b) / slower for t, r, b in zip(base["turn_dps2"], rate, base["rate_dps"])]
     return {
-        "rate_dps": row.get("rate_dps", [r * share for r in base["rate_dps"]]),
-        "turn_dps2": row.get("turn_dps2", [t * share for t in base["turn_dps2"]]),
+        "rate_dps": rate,
+        "turn_dps2": turn,
         "side_mps2": row.get("side_mps2", base["side_mps2"] * share),
         "ahead_mps2": float(row["ahead_mps2"]),
         "nozzles": row.get("nozzles"),
+        "brake": row.get("brake"),
     }
 
 
@@ -54,10 +63,14 @@ def wanted(text: str, h: dict) -> dict[str, list[float]]:
         "rate_max": h["rate_dps"],
     }
     if 'propulsion = &"gravitic"' in text:
-        out["pod_retro_thrust"] = [main * _read(text, "gravitic_fraction")[0]]
+        brake = h["brake"] if h["brake"] is not None else _read(text, "gravitic_fraction")[0]
+        out["gravitic_fraction"] = [brake]
+        out["pod_retro_thrust"] = [main * brake]
         out["gravitic_side_fraction"] = [h["side_mps2"] / h["ahead_mps2"]]
     else:
-        share = round(_read(text, "pod_retro_thrust")[0] / _read(text, "pod_main_thrust")[0], 3)
+        share = h["brake"]
+        if share is None:
+            share = round(_read(text, "pod_retro_thrust")[0] / _read(text, "pod_main_thrust")[0], 3)
         out["pod_retro_thrust"] = [main * share]
     return out
 

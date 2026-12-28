@@ -103,7 +103,7 @@ func _process(_delta: float) -> void:
 
 
 func _load_data() -> void:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH)) if FileAccess.file_exists(DATA_PATH) else null
+	var parsed: Variant = JsonFile.read_if_any(DATA_PATH)
 	if not (parsed is Dictionary):
 		push_warning("StationAirlock: %s is missing or not a JSON object; default timing" % DATA_PATH)
 		return

@@ -42,13 +42,10 @@ const TAKES_PER_STOP: int = 3
 
 
 static func load_file(path: String = DEFAULT_PATH) -> Dictionary:
-	var text: String = FileAccess.get_file_as_string(path)
-	if text.is_empty():
-		return {"ok": false, "error": "%s: cannot read (%s)" % [path, error_string(FileAccess.get_open_error())]}
-	var json := JSON.new()
-	if json.parse(text) != OK:
-		return {"ok": false, "error": "%s: line %d: %s" % [path, json.get_error_line(), json.get_error_message()]}
-	return from_dict(json.data, path)
+	var file: Dictionary = JsonFile.load_checked(path)
+	if not file["error"].is_empty():
+		return {"ok": false, "error": file["error"]}
+	return from_dict(file["data"], path)
 
 
 static func from_dict(data: Variant, source: String = "tour") -> Dictionary:

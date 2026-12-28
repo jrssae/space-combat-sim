@@ -167,9 +167,10 @@ def _occlusion(atlas: Atlas, seed: int) -> np.ndarray:
     return np.where(norm > 0.0, blurred / np.maximum(norm, 1e-9), 1.0)
 
 
-def _fine_normals(atlas: Atlas, du: np.ndarray, dv: np.ndarray) -> np.ndarray | None:
+def _fine_normals(atlas: Atlas, du: np.ndarray, dv: np.ndarray, reach_m: float = 0.0) -> np.ndarray | None:
     """For a coarse render mesh: the fine mesh's smooth normal near each texel, in the texel's tangent frame (u right, -v up),
-    so the normal map carries the shape the coarse mesh lost; None when the atlas has no fine mesh."""
+    so the normal map carries the shape the coarse mesh lost; None when the atlas has no fine mesh. ``reach_m`` is how far a fine
+    vertex reaches, for a mesh whose vertices stand farther apart than a fighter's (0: ``TRANSFER_RADIUS_M``)."""
     fine = atlas.fine_mesh
     if fine is None or fine.vertex_count == 0:
         return None
@@ -180,7 +181,9 @@ def _fine_normals(atlas: Atlas, du: np.ndarray, dv: np.ndarray) -> np.ndarray | 
     rows, cols = np.nonzero(b.filled)
     q_pos, q_nrm = b.position[rows, cols], unit(b.normal[rows, cols])
     v_pos, v_nrm = fine.vertices, unit(fine.vertex_normals())
-    cell = TRANSFER_RADIUS_M
+    cell = reach_m or TRANSFER_RADIUS_M
+    # Over a far reach the nearest vertex must not win alone, or the map shows a patch round each: the weights fall off softly to zero.
+    soft = (0.25 * cell) ** 2 if reach_m else 1e-4
     v_cell = np.floor(v_pos / cell).astype(np.int64)
     base = np.minimum(v_cell.min(axis=0), np.floor(q_pos.min(axis=0) / cell).astype(np.int64)) - 1
     span = np.maximum(v_cell.max(axis=0), np.floor(q_pos.max(axis=0) / cell).astype(np.int64)) - base + 2
@@ -212,7 +215,9 @@ def _fine_normals(atlas: Atlas, du: np.ndarray, dv: np.ndarray) -> np.ndarray | 
             d2 = np.einsum("ij,ij->i", v_pos[v_index] - qp[q_index], v_pos[v_index] - qp[q_index])
             agree = np.einsum("ij,ij->i", v_nrm[v_index], qn[q_index])
             keep = (d2 < cell * cell) & (agree > 0.3)  # the same side of a thin plate
-            w = 1.0 / (d2[keep] + 1e-4)
+            w = 1.0 / (d2[keep] + soft)
+            if reach_m:
+                w *= (1.0 - d2[keep] / (cell * cell)) ** 2
             np.add.at(acc, q_index[keep], v_nrm[v_index[keep]] * w[:, None])
             np.add.at(acc_w, q_index[keep], w)
         total[start : start + chunk] = acc
@@ -299,7 +304,7 @@ def _normal_map(atlas: Atlas, style: Style, platings: Sequence[Plating], scale: 
             drawn = layout.evaluate(position[sel], normal[sel], *seam_size(atlas.texel_m))
             strip_h[sel] += np.where(paneled_table[material[sel]], drawn.height, 0.0)
         height[rr] = strip_h
-    fine = _fine_normals(atlas, du, dv)
+    fine = _fine_normals(atlas, du, dv, float(style.extra.get("fine_reach_m", 0.0)))
     del du, dv
     out = np.empty((big, big, 3), dtype=np.uint8)
     # In strips of rows, so the float intermediates (the gradients, the stacked and normalised vectors) stay small at 8 192 px.

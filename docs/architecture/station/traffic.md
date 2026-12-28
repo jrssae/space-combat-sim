@@ -107,8 +107,7 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
     the keep-off and `SLIDE_BAND_M`, or by the keep-off inside that band) closes on it no faster than the ship could still
     stop short of it (the urgent turn, then the retros); along the face it is left alone. A wing whose leader flies into the
     station holds off instead of following it in and leaving avoidance to pull it out.
-  The GDScript reference (`BehaviourFormation`, `AvoidanceMath.filter_seen(keep_friends)`, `ScsPilotKernels.avoid_keeping_off`)
-  flies the same away from big hulls (`test_brain_think_parity`); no parity recording holds a formation, so none moved.
+  Away from big hulls the wing flies as recorded from the GDScript pilots (`test_brain_think_parity`).
 - **Raid targeting (maintainer).** `AttackState.score`: with a hostile big hull among the contacts, the last attacker
   inside `KEEP_ATTACKER_S` gets `ATTACK_W_ANSWER` (1.0, above every other term); when that attacker is the hull itself (the
   grid's guns; the drum's shots name the station through `Targetable.SPEAKS_FOR`) the hull is the target though no rigid
@@ -145,7 +144,8 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
   (M7-T61: a lane's hold that asks for a turn keeps the roll; the brake stopped it, and the Narn transport's 46 m span, left
   25 degrees askew, met the doorway's edge), and lets go once wholly out; a freighter in the hold at the bay has its cargo carried (`FreighterCargo`, `freighter_unloading` or
   `freighter_loading`) and, when the bots are done, flies its lane's last leg (a new lane from where it holds); a lane that
-  ended leaves through the gate (`Jumpgate.departure_route`, asking the gate's traffic control as a group of one, M10-T116)
+  ended leaves through the gate (`TrafficPlaces.departure_route`: at 120 m/s, a heavy hull no faster than its side thrusters turn it onto the
+  gate's axis from, `outbound_mps`, 67 m/s for a Saturn 8 tanker; asking the gate's traffic control as a group of one, M10-T116)
   or 12 km straight on, then the ship is released (`undocked`, `freighter_left`). `raid(n, scramble)` acquires raiders with the
   station as objective, out of the gate when there is one (the raid one arrival, out of one opening). **The run (M7-T56)**
   runs while the `EncounterDirector` is on with `station_run` (or `traffic auto
@@ -153,14 +153,16 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
   point to the gate when it starts (arriving and leaving by turns), then one more (through the gate to the docking bay or a
   Saturn to the cargo bay, or undocking) whenever one has docked or left, at least `lane_spacing_s` (40 s) apart, one freighter
   at the bay at a time, no undocking while a ship is in the bay's void or tunnel. Arrivals keep 600 m to one side of the run's
-  line and departures to the other (`RUN_SIDE_M`; out of and into the gate 3 km off it on their own side), so they never meet
-  head on; an arrival flies in on a lane-style route (kept to its legs) that slows into an entry point 3 km out on its lane's
+  line and departures to the other (`RUN_SIDE_M`; on their own side from 8 km off the gate, `AXIS_RUN_M`, since a ship that comes out at 200 m/s cannot
+  get there sooner), so they never meet head on; an arrival flies in on a lane-style route (kept to its legs) that slows into an entry point 3 km out on its lane's
   axis before the lane takes over (before M7-T56 a ship from the gate crossed the axis at 120 m/s, overshot the lane's first
   point and rammed the drum beside the mouth, every time). The docking bay takes one ship at a time: arrivals wait at their own
   points along its axis (700 m apart, one past every docking ship still on its way in) and take the lane only when no ship is on
   it, in the tunnel or in the void, docking or undocking. A ship sent on after a lane gets a new route
   that starts at its first waypoint (`BehaviourFollowPath.attach` resets on a different route, `AiPilot` restarts the native
   slot): before M7-T56 a departing ship took its lane's end for its departure route's and was let go 5 km out.
+  A lane's first point has no leg to be steered along: a ship flies at it with its nose on the change of velocity (as a civilian back from a
+  flee does), so a freighter stops its drift with its main engines and does not circle the point.
 - **Liners (M10-T53, Q85; `LinerTraffic`, numbers in `data/station/traffic.json` `liner`).** An Asimov liner's call is a
   `LinerVisit` (liner_visit.gd) that `StationTraffic` steps with its own ships: phases `gate`, `inbound`, `holding`, `outbound`.
   - **The liner** is a `CapitalShip` built when the gate's arrival vortex is open (asked of the gate's traffic control,
@@ -174,7 +176,8 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
     leaving, the gate's traffic control flies it from 10 km out and through. While the control
     holds it (an arrival has the gate and it can still stop) it holds short: stopped on the axis, or where it is off it
     (M10-T116); one the vortex did not take is let go 1.5 km past it. A pair comes out of the gate one at a time (3 km apart) and
-    leaves 8 km apart, and no liner comes out while another flies out toward the gate (the two ways share its axis).
+    leaves 8 km apart, and no liner comes out while another flies out toward the gate (the two ways share its axis). A lost liner's
+    wreck stays until the player is 20 km off (`FleetRelease.drop_far_hulks`); the next liner takes the other spot.
   - **The shuttles** are the hangar's own two (`CapitalHangar`, its `auto` off: `launch`, `recall`). Let go ahead of the bay
     a craft gets a `civilian` pilot (`AiPilotDriver.brain`) and joins the docking bay's queue as any docking ship
     (`StationTraffic.adopt_docking`: a waiting point, the lane in its turn, fighters first). Behind the shut inner doors it is
@@ -191,8 +194,8 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
     (`MAX_AT_ONCE`, the console included), each with its own spot and name (`data/ships/names.json`, so liveries and bar
     counts vary); a stay is 15 to 30 min at the spot.
   - A liner disabled or destroyed ends its visit where it is, and its shuttles out leave through the gate as civilians.
-    A liner is placed with its hangar empty and stocked on its first look, each launch taking a free shuttle from the pool
-    (`Main.ensure_free`): a hangar placed stocked builds its craft into the pool anew, two more ships every visit.
+    A liner comes with its shuttles aboard; the pool's ships that stand by for them (`ShipPool.hold_for`, as any carrier's) serve the
+    next visit once it is gone.
     Cost: `LinerTraffic`'s own tick is 3 to 6 us with a liner in play (`traffic.liner_mean_us`), nothing with none; the
     liner and its shuttles fly on the native rows as any capital and pooled ship.
   - Console: `traffic liner [near|show] [stay_s]`; state in `traffic.liners`. Tests: `tests/unit/test_liner_schedule.gd`,

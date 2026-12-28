@@ -299,3 +299,36 @@ static func _obj_triangles(path: String, words: Array) -> int:
 		elif counting and line.begins_with("f "):
 			n += line.strip_edges().split(" ", false).size() - 3
 	return n
+
+
+func test_an_aim_the_model_shows_is_not_written_again() -> void:
+	var mount := TurretMount.create({"name": "dorsal"}, null, Factions.NEUTRAL)
+	autofree(mount)
+	mount.turn_to(0.5, 0.25)
+	assert_almost_eq(mount.yaw.rotation.y, 0.5, 1e-6)
+	mount.yaw.rotation = Vector3(0.0, 1.0, 0.0)  # by hand, only to see whether it is written
+	mount.turn_to(0.5, 0.25)
+	assert_almost_eq(mount.yaw.rotation.y, 1.0, 1e-6, "the same aim: nothing written")
+	mount.turn_to(0.5, 0.3)
+	assert_almost_eq(mount.yaw.rotation.y, 0.5, 1e-6, "the barrels alone moved: both are written")
+	assert_almost_eq(mount.pitch.rotation.x, 0.3, 1e-6)
+	for change: Callable in [func() -> void: mount.set_model(Node3D.new()), func() -> void: mount.rig = TurretRig.new()]:
+		mount.yaw.rotation = Vector3.ZERO
+		change.call()
+		mount.turn_to(0.5, 0.3)
+		assert_almost_eq(mount.yaw.rotation.y, 0.5, 1e-6, "a new model takes the aim whatever the last one showed")
+
+
+func test_a_rigs_other_heads_are_not_turned_to_the_aim_they_show() -> void:
+	var rig := TurretRig.new()
+	for k: int in 2:
+		rig._yaws.append(autofree(Node3D.new()))
+		rig._pitches.append(autofree(Node3D.new()))
+	rig.turn(0.5, 0.25)
+	assert_almost_eq(rig._yaws[1].rotation.y, 0.5, 1e-6)
+	assert_eq(rig._yaws[0].rotation, Vector3.ZERO, "the first head is the mount's")
+	rig._yaws[1].rotation = Vector3.ZERO  # only to see whether it is written
+	rig.turn(0.5, 0.25)
+	assert_eq(rig._yaws[1].rotation, Vector3.ZERO, "the same aim: nothing written")
+	rig.turn(0.6, 0.25)
+	assert_almost_eq(rig._yaws[1].rotation.y, 0.6, 1e-6)

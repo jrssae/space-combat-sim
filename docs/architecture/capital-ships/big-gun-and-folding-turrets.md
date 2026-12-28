@@ -30,7 +30,7 @@ native/src/beam_kernels.rs         Beam.turn (fires in turn), Beam.ride (a turre
   - **After the shot** the ship is in shock for `blackout_s` ([§22.2](framework-hulls-damage.md)): no thrust, no weapon. `MainGun` puts out its
     lights and its engines' glow, and brings them back over the last 3 s. A repair ends it early. Disabled in the dark a ship stays dark, and so do
     the pieces of one destroyed in it: a hulk's lights die from what was lit then (`CapitalLights.power`, `HulkStages.start`).
-  - **An AI captain** fires it only at a capital with `main_gun.least_hull` points left (`capitals.json`; 40 000), and never while its ship
+  - **An AI captain** fires it only at a capital with `main_gun.least_hull` points left (`capitals.json`; 36 000), and never while its ship
     withdraws (`MainGun.worth_it`): a minute without power would keep it there. It gives a charge up when its target is gone or it turns to
     leave. The brain leaves the gun out of what the ship can do (`CapitalBrainSpec.mounts`), so a ship in the far tier never fires it.
   - **Flown** it is a weapon mode of its own, "big gun", the last of them; the hull's other beams on the trigger burn their charge down

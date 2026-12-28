@@ -17,6 +17,8 @@ var event: Dictionary = {}
 var near: bool = false
 ## How it ended, "" while it goes on.
 var outcome: StringName = &""
+## The player's part in it, which one of the calls asks for; null for none.
+var objective: EventObjective = null
 
 var _by: CommsOrders = null  # whose comms panel shows it
 var _groups: Array[FleetGroup] = []
@@ -113,6 +115,8 @@ func _name(side: int) -> String:
 
 
 func _say(call: Dictionary) -> void:
+	var wanted: Dictionary = event["objective"]
+	var asks: bool = objective != null and objective.asked_by.is_empty() and call["on"] == wanted["on"] and call["side"] == wanted["of"]
 	var by: StringName = call["by"]
 	if by != &"control":
 		var side: int = 1 if by == &"side1" else 0
@@ -121,4 +125,7 @@ func _say(call: Dictionary) -> void:
 		by = StringName("captain_%d_%s" % [_groups[side].get_instance_id(), colors])
 		_by._ensure_speaker(by, "Captain of the %s" % label, label, colors)
 	var far: float = near_m(0)
-	_by._say(SPOKEN, by, str(call["text"]).format({"ship": _name(0), "other": _name(1), "km": maxi(roundi(far / 1000.0), 1) if far < INF else 0}))
+	var text: String = str(call["text"]).format({"ship": _name(0), "other": _name(1), "km": maxi(roundi(far / 1000.0), 1) if far < INF else 0})
+	if asks:
+		objective.asked_by = text
+	_by._say(SPOKEN, by, text)

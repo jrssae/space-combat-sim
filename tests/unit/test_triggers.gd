@@ -307,6 +307,13 @@ func test_player_actions_come_from_the_ticks_command() -> void:
 		assert_false(actions.has(name), String(name))
 
 
+func test_a_wheel_notch_either_way_is_the_camera_action() -> void:
+	for steps: int in [1, -1]:
+		var pc := PilotCommand.new()
+		pc.ui.camera_steps = steps
+		assert_eq(PlayerActions.from_command(pc).keys(), [InputAdapter.TOGGLE_CAMERA], "%+d" % steps)
+
+
 func test_a_light_touch_is_not_an_action() -> void:
 	var pc := PilotCommand.new()
 	pc.flight.rot = Vector3(0.2, 0.0, 0.0)

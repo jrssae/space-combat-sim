@@ -15,9 +15,11 @@ const EXPECTED: Dictionary = {
 	&"ea_asimov": [&"hold", &"sitrep"],
 	&"ea_explorer": [&"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 	&"ea_mining_transport": [&"hold", &"sitrep"],
+	&"ea_earthforce_one": [&"hold", &"sitrep"],
 	&"centauri_vorchan": [&"attack", &"escort", &"hold", &"sitrep"],
 	&"centauri_vorchan_ii": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
 	&"centauri_primus": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
+	&"centauri_primus_driver": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
 	&"minbari_sharlin": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 	&"isa_victory": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 	&"isa_whitestar": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
@@ -28,11 +30,14 @@ const EXPECTED: Dictionary = {
 	&"drazi_warbird": [&"attack", &"escort", &"hold", &"sitrep"],
 	&"vree_xill": [&"attack", &"escort", &"hold", &"sitrep"],
 	&"brakiri_avioki": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
-	&"shadow_battlecrab": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
-	&"shadow_battlecrab_1500": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
-	&"shadow_battlecrab_2000": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
+	&"shadow_battlecrab": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
+	&"shadow_battlecrab_1500": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
+	&"shadow_battlecrab_2000": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 	&"shadow_scout": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
-	&"drakh_carrier": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],  # its raiders hang on cradles, no hangar
+	&"drakh_carrier": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],  # its raiders hang on racks, no hangar
+	&"varn_exile": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],  # it comes apart and joins again
+	&"varn_exile_corner": [&"attack", &"escort", &"hold", &"sitrep"],
+	&"varn_exile_bridge": [&"attack", &"escort", &"hold", &"sitrep"],
 	&"vorlon_destroyer": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
 	&"vorlon_heavy_cruiser": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 }

@@ -131,6 +131,21 @@ func test_a_heavy_cannon_fires_bursts_of_three_then_waits_out_its_cycle() -> voi
 	assert_eq(int(station.grid.readouts()[1]), shot_times.size(), "counted as heavy shots")
 
 
+func test_its_pulse_takes_two_interceptor_pulses() -> void:
+	if not await _start():
+		return
+	_heavy_alone(_from_heavy(1500.0, 0.0, 20.0))
+	for i: int in _lowering_ticks(20.0) + 60 * 12:
+		await get_tree().physics_frame
+		if not shot_times.is_empty():
+			break
+	# The core numbers its bolts downward from -1, and this is the only gun that fires.
+	var takes: int = 0
+	for id: int in range(1, 20):
+		takes = maxi(takes, scene.sim.bolt_hits(-id))
+	assert_eq(takes, 2, "a heavy bolt")
+
+
 func test_a_cycle_is_three_shots_of_300_every_9_25_s() -> void:
 	# Q157 kept the bursts and their damage; Q163 cut the wait after a burst by a quarter (a 9.25 s cycle).
 	assert_eq(WEAPON.burst_shots, 3)

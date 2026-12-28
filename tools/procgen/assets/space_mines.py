@@ -1,12 +1,11 @@
-"""``space_mines``: the three mine kinds' meshes (M10-T15, Q20, docs/assets-capital.md "Mines").
+"""``space_mines``: the two mine kinds' meshes (M10-T15, Q20, docs/assets-capital.md "Mines").
 
 One small textured mesh per kind, drawn by a MultiMesh in the game (a field of hundreds is a draw call a kind):
 
 * ``mine_prox``: a dark red ball, 2.4 m across, with eight spikes and a blinking-red eye band round its waist.
-* ``mine_energy``: a squat pod, 5 m long, a glowing amber ring round its middle and four short fins; what a G'Quan launches.
-* ``mine_guided``: a slim body, 3.6 m long, a nose cone, four tail fins and a cold blue motor ring; what a Vorchan drops.
+* ``mine_energy``: a squat pod, 5 m long, a glowing amber ring round its middle and four short fins; what a G'Quan drops.
 
-Composition only, like ``nav_buoy``: ``core.geometry`` lathes, one textured mesh per kind (``core.textured_mesh``), the three
+Composition only, like ``nav_buoy``: ``core.geometry`` lathes, one textured mesh per kind (``core.textured_mesh``), the two
 kinds' ``mesh`` sections in the manifest's ``mines``. The game falls back on a plain sphere when this is not generated.
 """
 
@@ -26,7 +25,7 @@ from ..styles.earthforce import EARTHFORCE
 
 ASSET_ID = "space_mines"
 GENERATOR_VERSION = 1
-KINDS: tuple[str, ...] = ("mine_prox", "mine_energy", "mine_guided")
+KINDS: tuple[str, ...] = ("mine_prox", "mine_energy")
 ATLAS_PX = 256
 TEXEL_M = 0.02
 SEGMENTS = 14
@@ -37,7 +36,6 @@ PLATE = Material("mine_plate", (0.07, 0.07, 0.075), paneled=True, metallic=0.7, 
 SPIKE = Material("mine_spike", (0.05, 0.05, 0.05), metallic=0.8, roughness=0.4)
 EYE = Material("mine_eye", (0.25, 0.02, 0.01), emissive=(1.0, 0.1, 0.05), emissive_strength=4.0)
 AMBER = Material("mine_amber", (0.3, 0.14, 0.02), emissive=(1.0, 0.6, 0.15), emissive_strength=4.0)
-MOTOR = Material("mine_motor", (0.04, 0.12, 0.25), emissive=(0.25, 0.6, 1.0), emissive_strength=4.0)
 
 
 def _ball(radius: float, material: Material) -> Mesh:
@@ -99,16 +97,7 @@ def energy() -> list[TexturedPart]:
             TexturedPart(ring, (0, 0, 0), (), "ring")]
 
 
-def guided() -> list[TexturedPart]:
-    body = lathe([(-1.8, 0.0), (-1.1, 0.5), (-0.4, 0.62), (1.4, 0.62), (1.8, 0.45)], SEGMENTS, BODY, creases=(2, 3))
-    tail = lathe([(1.4, 0.0), (1.4, 0.45), (1.9, 0.5), (1.9, 0.0)], SEGMENTS, MOTOR, creases=(1, 2))
-    fins = Mesh.concatenate(_around_z(_slab(1.2, 0.8, PLATE).translated((0.0, 0.6, 1.0)), 4))
-    return [TexturedPart(body, phase_steps("body", False), (), "body"),
-            TexturedPart(fins, phase_steps("fins", False), (), "fins"),
-            TexturedPart(tail, (0, 0, 0), (), "motor")]
-
-
-BUILDERS = {"mine_prox": prox, "mine_energy": energy, "mine_guided": guided}
+BUILDERS = {"mine_prox": prox, "mine_energy": energy}
 
 
 def _r(v: Any) -> list[float]:
@@ -116,7 +105,7 @@ def _r(v: Any) -> list[float]:
 
 
 def build(ctx: BuildContext) -> AssetOutputs:
-    """Generate the three meshes into ``ctx.out_dir``."""
+    """Generate the meshes into ``ctx.out_dir``."""
     out_dir = ctx.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
     files: list[Path] = []

@@ -31,6 +31,7 @@ const ROSTER: StringName = &"roster"
 const OBJECTIVES: StringName = &"objectives"
 ## Far capitals' markers (M8-T08): on the window in both views, only while there are any, so it is not in `ALL_ITEMS`.
 const CAPITALS: StringName = &"capitals"
+const REPAIRS: StringName = &"repairs"
 ## The interaction hold's progress bar across the top (M7-T27): on the window in both views, only while a hold runs, so it is not in
 ## `ALL_ITEMS`.
 const INTERACT: StringName = &"interact"

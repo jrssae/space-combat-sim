@@ -4,7 +4,8 @@ extends CommsOrders
 ## pools file's `capital` names (`CapitalEventData`). A child of the `EncounterDirector`, running while it is on, on a clock of its own:
 ## the smaller encounters come as they would without it.
 ##
-## One at a time, and the wait for the next runs from the end of the last. An event whose free flight switch is off does not come; one
+## One at a time, and only while nothing else is in progress in free flight (`FreeFlightEvents`, which it tells when one begins and when it is
+## decided); the wait for the next runs from the end of the last. An event whose free flight switch is off does not come; one
 ## that finds no clear place (`CapitalEventSpot`) gives way to another that is built, else it waits.
 ##
 ## Building a warship takes a moment, so the next few events' fleets are built behind the loading screen (`FleetSpawner`, waiting out of
@@ -22,12 +23,18 @@ const SPEAKER: StringName = &"control"
 ## Events built ahead.
 const BUILT_AHEAD: int = 3
 const CHECK_S: float = 1.0
+## With no clear place for an event that is due, it looks again this much later, s.
+const AGAIN_S: float = 48.0
 ## A beaten side leaves the field to the other this long before that goes too, s.
 const QUIET_S: float = 60.0
 ## Whoever has not found a way out by then is let go once the player is this far off, s and m.
 const LEAVING_S: float = 300.0
 const FAR_M: float = 20000.0
-## Wrecks kept, the newest, while the player is within `FAR_M` of them.
+## A fleet that has not come by this long after its event's time never will; ships still here this long after it was over are stuck: both are let
+## go wherever the player is, so that nothing holds back the events after them, s.
+const ARRIVE_MOST_S: float = 180.0
+const LEAVING_MOST_S: float = 900.0
+## Wrecks kept, the newest, while the player is near them (`FleetRelease.drop_far_hulks`).
 const MAX_HULKS: int = 2
 ## Warships keep this far from the station, those of its enemies much farther, and from the gate, other warships and a planet, m.
 const STATION_CLEAR_M: float = 5000.0
@@ -73,6 +80,9 @@ var pool_before: Dictionary[StringName, int] = {}
 var story: CapitalEventStory = null
 ## Milliseconds the last fleets took to build.
 var build_ms: int = 0
+
+## The event in play as free flight's one event in progress.
+var current: FreeFlightEvent = null
 
 var _built: Array[Dictionary] = []  # {event, index, sides, groups}, in the order they were drawn
 var _sides: Array[Dictionary] = []
@@ -124,7 +134,7 @@ func prepare() -> void:
 		for ship: Combatant in services.ships.all_ships():
 			var type: StringName = services.ships.type_of(ship)
 			pool_before[type] = pool_before.get(type, 0) + 1
-	while _built.size() < BUILT_AHEAD and _built.size() < _open_events().size():
+	while _built_open() < mini(BUILT_AHEAD, _open_events().size()):
 		if not _build_next():
 			return
 
@@ -154,15 +164,20 @@ func _physics_process(delta: float) -> void:
 	_drop_hulks()
 	match phase:
 		Phase.WAITING:
-			if director.on and due_in_s <= 0.0 and not _start_any():
-				due_in_s = CapitalEventSpot.TRIES  # nowhere is clear now: it looks again when the player has flown on
+			if director.on and is_due() and director.is_quiet() and not _start_any():
+				due_in_s = AGAIN_S  # nowhere is clear now: it looks again when the player has flown on
 		Phase.PLAYING:
 			_step_play()
 		Phase.LEAVING:
 			_step_leaving()
 
 
-## Starts event `id` now, whatever its time (the console's). "" or why not.
+## Whether the next one is due: it comes as soon as nothing else is in progress.
+func is_due() -> bool:
+	return phase == Phase.WAITING and due_in_s <= 0.0
+
+
+## Starts event `id` now, whatever its time and whatever else is in progress (the console's). "" or why not.
 func force(id: StringName) -> String:
 	if phase != Phase.WAITING:
 		return "%s is still in play" % event["id"]
@@ -222,9 +237,14 @@ func _start_any() -> bool:
 	for i: int in _built.size():
 		if director.kind_on(_built[i]["event"]["switch"]) and _start(i):
 			return true
-	if _built.is_empty():
+	if _built_open() == 0:
 		_build_next()
 	return false
+
+
+# How many of the built events may come now: one whose switch went off since waits until it is on again.
+func _built_open() -> int:
+	return _built.filter(func(b: Dictionary) -> bool: return director.kind_on(b["event"]["switch"])).size()
 
 
 func _start(i: int) -> bool:
@@ -248,6 +268,14 @@ func _start(i: int) -> bool:
 			here += 1
 	_turn_to(Phase.PLAYING)
 	_quiet_s = 0.0
+	var most_s: float = float(event["stay_s"]) + ARRIVE_MOST_S + 5.0 * CHECK_S  # its own clock ends it first
+	current = director.events.begin(FreeFlightEvent.CAPITAL, String(last_id), most_s,
+			func() -> StringName: return story.outcome if story != null else FreeFlightEvent.GONE)
+	if not groups[0].hulls().is_empty():
+		current.subject = groups[0].hulls()[0].targetable
+	story.objective = CapitalEventObjective.of(services, event, groups, story)
+	if story.objective != null:
+		current.objectives.append(story.objective)
 	_call(places)
 	story.tell(&"start")
 	return true
@@ -339,7 +367,7 @@ func _places_before_gate(sides: Array[Dictionary], player_at: Vector3, view: Vec
 	return places if CapitalEventSpot.is_clear(places, player_at, others) else ([] as Array[Dictionary])
 
 
-# What the sides stay clear of: the station (its enemies far more), the gate, the small ships' lanes between them and every warship in play.
+# What the sides stay clear of: the station (its enemies far more), the gate, the small ships' lanes between them and every warship there, wrecks too.
 func _keep_off(sides: Array[Dictionary]) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var station: Station = services.far_props.station if services.far_props != null else null
@@ -356,7 +384,7 @@ func _keep_off(sides: Array[Dictionary]) -> Array[Dictionary]:
 		if station != null:
 			out.append({"at": gate.global_position, "to": station.global_position, "m": LANES_CLEAR_M, "gate": true})
 	for ship: CapitalShip in CapitalFlight.attach(services.world).ships():
-		if FleetGroup.is_in_play(ship):
+		if FleetGroup.is_in_the_way(ship):
 			out.append({"at": TierDirector.flying_position(ship), "m": SHIP_CLEAR_M})
 	return out
 
@@ -376,20 +404,42 @@ func _step_play() -> void:
 	if story.near and not was_near:
 		_near()
 	_acts.step()
-	if not _due().all(func(g: FleetGroup) -> bool: return g.state == FleetGroup.State.HERE):
-		return
 	var how: StringName = story.ending()
 	if not how.is_empty():
-		story.end(how)
-	elif _phase_s >= float(event["stay_s"]) or _acts.cleared and _quiet_s >= PART_S:
-		story.end(CapitalEventStory.OVER if story.near or event["near_m"] >= CapitalEventSpot.FAR_M else CapitalEventStory.IGNORED)
-	_quiet_s = _quiet_s + CHECK_S if not story.outcome.is_empty() or _acts.cleared else 0.0
+		_decided(how)  # with one side lost it is over, though the other may be on its way still
+	if not _due().all(func(g: FleetGroup) -> bool: return g.state == FleetGroup.State.HERE):
+		if _phase_s >= float(event["stay_s"]) + ARRIVE_MOST_S:
+			_end()
+		return
+	if how.is_empty() and (_phase_s >= float(event["stay_s"]) or _acts.cleared and _quiet_s >= PART_S):
+		_decided(CapitalEventStory.OVER if story.near or event["near_m"] >= CapitalEventSpot.FAR_M else CapitalEventStory.IGNORED)
+	_quiet_s = _quiet_s + CHECK_S if (not story.outcome.is_empty() or _acts.cleared) and not _hunts_on() else 0.0
 	if (_phase_s >= float(event["stay_s"]) or _quiet_s >= (PART_S if _acts.cleared else QUIET_S)) and _acts.ready_to_leave():
 		for group: FleetGroup in _due():
 			FleetSpawner.attach(services).leave(group)
 		_turn_to(Phase.LEAVING)
 	elif _all_far():
 		_end()
+
+
+# It has ended `how` (the first time that is known counts); what is left of it may be about for a while yet.
+func _decided(how: StringName) -> void:
+	story.end(how)
+	director.events.end(current, story.outcome)
+
+
+# Whether a ship of a people that hunts still has a craft close by to go for: it leaves after that.
+func _hunts_on() -> bool:
+	var brains: CapitalBrains = CapitalBrains.of(services.world)
+	for group: FleetGroup in _due():
+		for ship: CapitalShip in group.live_capitals():
+			if brains == null or CapitalData.hunts_m(ship.type_id, ship.faction) <= 0.0:
+				continue
+			var target: int = int(brains.brain_state(ship).get("target", 0))
+			var other: CapitalShip = CapitalShip.of_body(target)
+			if target != 0 and (other == null or not other.is_hulk()):
+				return true
+	return false
 
 
 # The fleets of the event that were called in: one that joins when the player is near may never be.
@@ -409,6 +459,7 @@ func _near() -> void:
 		if not places.is_empty():
 			_call_in(k, places[0])
 			_phase_s = 0.0  # the event is only beginning
+			current.most_s += current.age_s()
 
 
 func _step_leaving() -> void:
@@ -417,13 +468,14 @@ func _step_leaving() -> void:
 	_acts.wait_to_leave()
 	var transits: VortexTransits = VortexTransits.of(services.world)
 	if _due().all(func(g: FleetGroup) -> bool: return FleetRelease.is_gone(g, transits)) or _all_far() \
-			or _phase_s > LEAVING_S and _nearest_m() > FAR_M:
+			or _phase_s > LEAVING_S and _nearest_m() > FAR_M or _phase_s > LEAVING_MOST_S:
 		_end()
 
 
 # Everything of the event is freed but its wrecks, and the wait for the next begins.
 func _end() -> void:
 	var spawner: FleetSpawner = FleetSpawner.attach(services)
+	director.events.end(current, story.outcome if not story.outcome.is_empty() else FreeFlightEvent.GONE)
 	_feud(false)
 	for group: FleetGroup in groups:
 		_hulks.append_array(FleetRelease.hulks(group))
@@ -431,6 +483,7 @@ func _end() -> void:
 	groups = []
 	_sides = []
 	story = null
+	current = null
 	_acts = null
 	event = {}
 	due_in_s = CapitalEventData.wait_s(data, director.seed_value, begun)
@@ -442,6 +495,7 @@ func _end() -> void:
 func clear() -> bool:
 	if phase == Phase.WAITING:
 		return false
+	director.events.end(current, FreeFlightEvent.CLEARED)
 	_end()
 	return true
 
@@ -464,15 +518,9 @@ func _nearest_m() -> float:
 
 
 func _drop_hulks() -> void:
-	for i: int in range(_hulks.size() - 1, -1, -1):
-		var hulk: Variant = _hulks[i]
-		if not is_instance_valid(hulk) or JumpCapability.is_destroyed(hulk as Node):
-			_hulks.remove_at(i)
-		elif (hulk as CapitalShip).global_position.distance_to(services.ship.global_position) > FAR_M:
-			FleetRelease.free_ship(hulk as CapitalShip, services.ships)
-			_hulks.remove_at(i)
+	FleetRelease.drop_far_hulks(_hulks, services)
 	while _hulks.size() > MAX_HULKS and _hulks[0].global_position.distance_to(services.ship.global_position) > CapitalEventSpot.PLAYER_CLEAR_M:
-		FleetRelease.free_ship(_hulks.pop_front(), services.ships)
+		FleetRelease.free_ship(_hulks.pop_front())
 
 
 # Control tells everyone what the station sees.
@@ -483,4 +531,7 @@ func _call(places: Array[Dictionary]) -> void:
 	var middle := Vector3.ZERO
 	for place: Dictionary in places:
 		middle += (place["at"] as Vector3) / float(places.size())
-	_say(&"capital_encounter", SPEAKER, text.format({"km": roundi(middle.distance_to(services.ship.global_position) / 1000.0)}))
+	text = text.format({"km": roundi(middle.distance_to(services.ship.global_position) / 1000.0)})
+	if story.objective != null and event["objective"]["on"] == &"start":
+		story.objective.asked_by = text
+	_say(&"capital_encounter", SPEAKER, text)

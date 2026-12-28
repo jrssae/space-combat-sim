@@ -51,7 +51,8 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
 - **Aim at a big hull** (`aim_on`): the step aims at the skin the line to its middle meets first (`far_aim`, as the far
   capitals' guns), so the range is its near side's, and opens the gate only when the barrel's miss is within `aim_allowance`
   (a tenth of the hull's radius), not its bounding sphere: a long hull is thin. A capital's own interceptors stop the guns'
-  pulses like any other's, so a low Omega takes far fewer hits than one passing over the cannon.
+  pulses like any other's, so a low Omega takes far fewer hits than one passing over the cannon. The heavy cannon's bolt takes two interceptor
+  pulses to stop, as a capital's heavy bolts do (`WeaponSpec.toughness`, `set_turret_toughness`).
 - **The batteries** (main thread, in `step_turrets` after the guns): per battery, the core's bolt rows that are missiles or
   pulse bolts (never beams or mines), not spent, of a side hostile to it, within its reach, whose straight path over their
   life (at most 6 s), relative to each big hull, meets a surface (`time_to_hull`, swept once per bolt a tick and shared by
@@ -122,7 +123,7 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
   skip the slot, so it neither picks nor fires; its model goes dark (every mesh but the lens glows); `mount_knocked_out` fires once. Only
   `StationGrid.repair(name | "all")` (a mission, or `grid repair`) brings it back (`mount_repaired`). The wear is per hit, so
   it is GDScript; the per-tick skip is native, and `turret_digest` hashes the flag.
-- **Deployable turrets and the showcase (M10-T150).** A turret whose model carries a rig (`TurretRig`, the manifest's
+- **Deployable turrets (M10-T150).** A turret whose model carries a rig (`TurretRig`, the manifest's
   `turret.rig`; [the models](../../assets-station/defense-grid-turrets.md)) keeps that rig's state in the core
   (`turret_kernels::rig`, the calls in `turret_rows/rig_api.rs`; a mount without one is the plain turret it was, and
   `turret_digest` hashes rig state only where it is in use, so old recordings stand):
@@ -140,24 +141,19 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
   - `set_turret_rest(slot, deg)` (`Rig::rest_elevation`): barrels that rest that high over the base (never under the arc's
     floor); they come out to it and turn back to it before they stow. Unset, the rest is level, as before.
 
-  `StationGridShowcase` (`data/station/grid_showcase.json`) stands one of each on the reference Babylon 5's deck aft of the
-  bow tower: four grid mounts beside the station's 17, set `aside` (`set_turret_aside`: no point in `grid_points`; no health, no
-  lights) and stowed at the start. They answer to `grid showcase` alone. Each holds `Mounts::only` (`set_turret_only`: 0 the
-  grid's rules; a body's id for a gun or a shooter's id for an interceptor, taken whatever the latch says; negative, nothing)
-  at nothing until the showcase gives a target: a drone no hit harms, a raider, or missiles. Every pass the interceptor is
-  called out for brings a salvo of missiles, since it shoots only at incoming fire. The station's own mounts stand down
-  meanwhile (`stand_down`). Rates (`assets/weapons/grid_*.tres`): each of the small turret's two guns its left pair, then its
-  right, a pair every 0.5 s on its own beat (4 bolts a second a gun, 8 a casemate, Q169); the rapid gun one barrel every 1/6 s; the interceptor one barrel every 0.25 s after a 0.1 s
-  lens glow; the heavy gun three shots 0.35 s apart, each after a 0.3 s glow in the bore, a burst every 9.25 s.
-  `test_station_grid_showcase`, `turret_kernels/rig/tests.rs`.
+  `TurretMount.take_only` (`Mounts::only`, `set_turret_only`) gives a mount the one thing it may shoot at: 0 the grid's rules; a
+  body's id for a gun or a shooter's id for an interceptor, taken whatever the latch says; negative, nothing. Rates
+  (`assets/weapons/grid_*.tres`): each of the small turret's two guns its left pair, then its right, a pair every 0.5 s on its own
+  beat (4 bolts a second a gun, 8 a casemate, Q169); the rapid gun one barrel every 1/6 s; the interceptor one barrel every
+  0.25 s after a 0.1 s lens glow; the heavy gun three shots 0.35 s apart, each after a 0.3 s glow in the bore, a burst every
+  9.25 s. `test_station_grid_turrets`, `turret_kernels/rig/tests.rs`.
 - **Split twins (Q168, Q169).** A twin casemate's two heads are two guns: `TurretRows.register_grid` gives a rig with more
   than one head (the interceptor aside) a core slot a head, each bound to its own head, and pairs them (`set_turret_pair`). The
   lead picks first; the second (`Mounts::follows`) pays `SHARE_PENALTY` for the lead's target while another is in reach, so
   two raiders get a gun each and one raider gets both. Each gun aims and fires on its own beat: its left pair, then its right,
   every 0.5 s. One `TurretMount` holds both slots (`twin_slot`): one casemate, one door, one health, one raid aim point (the
-  second gun is left out of `grid_points`); the second gun's barrels count 4 to 7 so the flash shows on its own head. The
-  showcase's `pair` target puts two drones before the small turret. `test_station_grid`, `test_station_grid_showcase`,
-  `grid_kernels/tests.rs`.
+  second gun is left out of `grid_points`); the second gun's barrels count 4 to 7 so the flash shows on its own head.
+  `test_station_grid`, `test_station_grid_turrets`, `grid_kernels/tests.rs`.
 - **The layout (Q164, M10-T150).** `data/station/grid_mounts.json`, read by `StationHardpoints.use_grid_layout` (the station's
   manifest no longer names grid mounts): one line a mount, `kind`, `body`, `position`, `up` (the base's lean) and `forward` (the
   way its bay looks, resting level) or `rest` (where its barrels rest). 17 mounts on the frame, every one in a bay
@@ -172,7 +168,8 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
   raised, Control has it on (`StationGrid.set_on`) and the station has power (`set_powered`); otherwise it stows and holds all
   fire, interceptors included. `StationAlert` looks once a second of sim time for a ship the station takes for hostile within
   `threat_radius_km` (40) of its centre: the fighters in Jolt from the core's rows (`ships_near`), the capitals in play and the
-  far tier's rows; hulks and the showcase's targets never count. A hostile raises it at once; `CargoRaidWatch.RESUME_S` (10 s)
+  far tier's rows; hulks and ships without a gun
+  ([§22.34](../capital-ships/bystanders.md)) never count. A hostile raises it at once; `CargoRaidWatch.RESUME_S` (10 s)
   after the last one has gone the all clear stows the grid again, as the cargo pods resume. `StationGrid.is_on` is Control's
   switch with power, `is_up` whether the grid is up now. Control's sitrep counts raiders with the same check
   (`StationAlert.hostiles_within`, its own 30 km) and says `ONLINE, STANDING BY` while the grid waits for the alert. The station
@@ -202,7 +199,7 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
 - **Navigation targets.** `Targetable.Role.BEACON` is every navigation target: the nav buoys, the jumpgate (`Jumpgate`
   sets it) and the station's two bays. `TargetCategories` puts them under NAVIGATION before any faction rule, so a gate or a
   bay is never CIVILIAN or ALLIES. The bays are `NavPoint`s (a `Node3D` with a navigation `Targetable`: neutral, kind PROP,
-  heard as far as the station's beacon, the anchor's rest velocity as its own) that `Station` puts at the main docking bay's
+  heard as far as the station's beacon, at rest against the World's anchor) that `Station` puts at the main docking bay's
   mouth (on the drum's axis, plus its pivot, so the turn never moves it) and the cargo bay's entry: `BABYLON 5 DOCKING BAY`,
   `BABYLON 5 CARGO BAY`. A bay is a place, not a thing: `NavPoint` tells the core (`SimCore.set_navigation`, native
   `ROLE_NAV`), and avoidance skips those rows, so a docking ship flies its lane through the mouth (the radar, targeting and
@@ -232,7 +229,7 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
 - **Picking one.** `TargetInfo.interaction_kind` carries the interaction's kind. In the target menu's NAVIGATION ring an entry
   that offers an interaction is a target pick (`ACTION_TARGET`), a plain nav buoy still the waypoint (M5-T25), and the ring
   lists the places that offer an interaction first, then the nearest buoys (`TargetCategories._priority`), so a crowd of
-  buoys never pushes the gate 50 km out off its five slices. The wheel, target ahead and the console reach them as any target;
+  buoys never pushes the gate 50 km out off its five slices. Target ahead and the console reach them as any target;
   the target button's tap stays the nearest enemy.
   The menu's preview names what each is: the gate reads `Jumpgate` and draws its own wireframe, a bay reads `Docking bay` or
   `Cargo bay` (`NavPoint.class_text`, the `class` fact) with no hull of its own to draw.

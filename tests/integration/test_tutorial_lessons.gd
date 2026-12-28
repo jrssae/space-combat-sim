@@ -131,6 +131,23 @@ func test_the_view_lesson_asks_for_the_view_the_pilot_is_not_in_and_needs_the_ch
 		assert_eq(main.camera_rig.mode == CameraRig.Mode.COCKPIT, start_in_cockpit, "back in the view the pilot chose")
 
 
+func test_the_view_lesson_is_flown_with_the_wheel() -> void:
+	await _fly()
+	await goto(&"flight_checks")
+	if main.camera_rig.mode != CameraRig.Mode.COCKPIT:
+		await _press(InputAdapter.TOGGLE_CAMERA)
+	await goto(&"camera_lights")
+	await _await_check(&"camera_to_chase", 1200)
+	assert_string_contains(main.mission.hint.buttons, "MOUSE WHEEL DOWN")
+	source.push_wheel(1)
+	await _await_check(&"camera_to_cockpit", 600)
+	assert_eq(main.camera_rig.mode, CameraRig.Mode.CHASE, "a notch down left the cockpit")
+	assert_string_contains(main.mission.hint.buttons, "MOUSE WHEEL UP")
+	source.push_wheel(-1)
+	await wait_for("the look lesson", func() -> bool: return _check_open(&"free_look"), 600)
+	assert_eq(main.camera_rig.mode, CameraRig.Mode.COCKPIT, "and a notch up went back in")
+
+
 # --- the gate ---------------------------------------------------------------------------------------------------------------
 
 

@@ -46,7 +46,6 @@ var _point_keys: Dictionary = {}  # ship -> PackedStringArray
 var _links: Dictionary = {}  # ship -> [[signal, callable], ...]
 var _via: Dictionary = {}  # ship -> how it is withdrawing
 var _friendly: Dictionary = {}  # ship -> the friendly ship's point it flies to
-var _hostility := NativeHostility.new()
 var _tuned_core: Object = null
 var _pool: JumpPointPool = null
 var _console: CapitalBrainConsole = null
@@ -214,15 +213,15 @@ func _physics_process(delta: float) -> void:
 			var warships: int = (changes[5] as PackedInt32Array)[i]
 			if ship.hangar != null:
 				ship.hangar.on_threat(fighters, warships)
-			var complement: CarrierComplement = CarrierComplement.of(ship)
-			if complement != null:
-				complement.on_threat(fighters, warships)
+			CarrierComplement.heard(ship, fighters, warships)
 
 
 ## `ship` wants out (its brain asked, or the console): the exit is booked and its place handed to the brain, or none (it
 ## fights on). A carrier's fighters are called up first, and it goes when their `CarrierLeave` says so; at once when it was
 ## `under_way` already and lost its exit.
 func withdraw(ship: CapitalShip, core: Object, under_way: bool = false) -> void:
+	if WarshipRacks.takes_home(ship):
+		return
 	_drive_due.erase(ship)
 	_runs_since.get_or_add(ship, SimClock.now())
 	in_play.keep(ship)
@@ -405,7 +404,7 @@ func _is_ordered_out(ship: CapitalShip) -> bool:
 ## (`CarrierLeave`: how many are close enough, `go`, `follow_point`), the same one until it has left or is called off.
 func call_up(ship: CapitalShip) -> CarrierLeave:
 	if not _leaves.has(ship):
-		_leaves[ship] = CarrierLeave.new(ship)
+		_leaves[ship] = LeaveAtOnce.of(ship)
 		(_leaves[ship] as CarrierLeave).crossed.connect(_on_crossed.bind(ship))
 	var leave: CarrierLeave = _leaves[ship]
 	leave.call_up(CarrierLeave.hostiles_near(ship))
@@ -573,7 +572,8 @@ func _charge_of(ship: CapitalShip) -> int:
 func _tune(core: Object) -> void:
 	var sim: SimCore = SimCore.for_tree(get_tree())
 	if sim != null:
-		_hostility.refresh_with(int(sim.core.factions().size()), core.capital_set_hostility, sim)
+		sim.refresh_relations()
+		core.capitals_take_relations()
 	if _tuned_core == core:
 		return
 	_tuned_core = core

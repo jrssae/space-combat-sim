@@ -15,7 +15,7 @@ Q ids are per milestone (Q8 of M9.5 is not Q8 of M5); each milestone's answers a
 - [M9.6](decisions/q-m9-6.md): 14 questions, from `docs/milestones/m9.6-godot-4-8.md`
 - [M10](decisions/q-m10.md): 200 questions, from `docs/milestones/m10/decisions.md`
 - [M10, page 2](decisions/q-m10-2.md): 200 questions, from `docs/milestones/m10/decisions.md`
-- [M10, page 3](decisions/q-m10-3.md): 198 questions, from `docs/milestones/m10/decisions.md`
+- [M10, page 3](decisions/q-m10-3.md): 199 questions, from `docs/milestones/m10/decisions.md`
 - [M13.5](decisions/q-m13-5.md): 7 questions, from `docs/milestones/m13.5-fit-and-finish.md`
 
 ## Decisions
@@ -62,7 +62,7 @@ Q ids are per milestone (Q8 of M9.5 is not Q8 of M5); each milestone's answers a
 - **D39** (M3) Broadcasts (M3-T17, Q21): `Targetable.broadcast_range_m` lets a contact be heard beyond the sensors. Targeting and the radar use it directly [architecture/ai.md](../architecture/ai.md#161-decisions)
 - **D40** (M3) Hit reaction, guard, wings in scenarios (M3-T10, Q11) [architecture/ai.md](../architecture/ai.md#161-decisions)
 - **D41** (M3) Skill and aggressiveness (M3-T13, Q12): `AiTemperament` scales a copy of the pilot's `AiProfile` ... [architecture/ai.md](../architecture/ai.md#161-decisions)
-- **D42** (M3) Slashing pass (M3-T18, Q19): each attack run is, by a seeded roll, `AttackSlash` (an offset firing pass, a turn and burn, a chase at 500 m) [architecture/ai.md](../architecture/ai.md#161-decisions)
+- **D42** (M3) Slashing pass (M3-T18, Q19): each attack run is, by a seeded roll, `SlashState` (an offset firing pass, a turn and burn, a chase at 500 m) [architecture/ai.md](../architecture/ai.md#161-decisions)
 - **D43** (M3) Retired by M4-T31. M3-T19 gave every ship a chain of point-cloud levels picked by projected size [architecture/ai.md](../architecture/ai.md#161-decisions)
 - **D44** (M3) Retired by M4-T31. M3-T20 sized the old renderer's sort buffers from a visible budget [architecture/ai.md](../architecture/ai.md#161-decisions)
 - **D45** (M4) Retired by M4-T31. M3-T24 gave the player's Starfury a finer point-cloud level for close range; its textured mesh (a 4 096 px normal map, M4-T30b) [architecture/ai.md](../architecture/ai.md#161-decisions)
@@ -118,7 +118,7 @@ Q ids are per milestone (Q8 of M9.5 is not Q8 of M5); each milestone's answers a
 - **D9.9** (M9) macOS is a development and play platform (Q9), and from Q13 a release platform for Apple Silicon. Apple Silicon [milestones/m9-windows-build.md](../milestones/m9-windows-build.md#decisions)
 - **D12.1** (M10) Capital assets. One generator per hull in `tools/procgen/assets/` (for example `ea_omega.py`), on a shared capital parts library in [architecture/assets.md](../architecture/assets.md#d121-capital-assets)
 - **D12.2** (M10) Organic hulls and sheen. `tools/procgen/core/sdf.py` (signed distance fields, smooth unions, metaballs, spline-swept bodies, noise displacement) [architecture/assets.md](../architecture/assets.md#d122-organic-hulls-and-sheen)
-- **D12.3** (M10) Factions as data. `data/factions.json` grows to `earth_alliance`, `renegades`, `raiders`, `narn`, `centauri`, `minbari`, `drazi`, [architecture/ai.md](../architecture/ai.md#d123-factions-as-data)
+- **D12.3** (M10) Factions as data. Raiders steal, they do not destroy (Q464, Q465; `prey.rs`, the `capital_brain.raiders` numbers in `data/capitals/capitals.json`). [architecture/ai.md](../architecture/ai.md#d123-factions-as-data)
 - **D12.4** (M10) Capital ships in the game. A capital-scale `ShipSpec` (mass, inertia, thrust from the engine hardpoints, slow turn rates, `can_open_jump_point`, [architecture/capital-ships/design.md](../architecture/capital-ships/design.md#d124-capital-ships-in-the-game)
 - **D12.5** (M10) Sections and subsystems. A hit lands on the section its hit volume belongs to (M4's `DamageZones`, M7's section damage). A section lost takes [architecture/capital-ships/design.md](../architecture/capital-ships/design.md#d125-sections-and-subsystems)
 - **D12.6** (M10) The blast model. One native kernel for every blast: mines, missiles, torpedoes, explosive sections and every ship's death. A blast has an [architecture/capital-ships/design.md](../architecture/capital-ships/design.md#d126-the-blast-model)

@@ -37,7 +37,7 @@ func set_on(p_on: bool) -> void:
 	TierDirector.relight(_ship)
 
 
-## The share of their strength the hull's lights burn at now, 0 to 1: what a break-up's pieces keep.
+## The share of their strength the hull's lights burn at now, 0 to 1.
 func level() -> float:
 	return (power() if _ship.hulk_stages.is_live() else _ship.hulk_stages.lights_level()) if on else 0.0
 
@@ -109,13 +109,21 @@ func _dress() -> void:
 
 # The lamps that are no surface: the masts' and the halls'.
 func _shine() -> void:
-	if _ship.tip_lights != null:
-		_ship.tip_lights.set_dark(not on)
-		_ship.tip_lights.set_level(_level)
+	for tips: CapitalTipLights in _tips():
+		tips.set_dark(not on)
+		tips.set_level(_level)
 	if _ship.bay_lamps != null:
 		_ship.bay_lamps.set_level(_level, halls_lit())
 	for door: Variant in _ship.bay_doors.values():
 		(door as BayDoorNode).set_power(_level)
+
+
+# The lights at the tips on its hull and on its turning pieces.
+func _tips() -> Array[CapitalTipLights]:
+	var out: Array[CapitalTipLights] = [_ship.tip_lights]
+	for rotor: CapitalRotor in _ship.rotors:
+		out.append(rotor.tip_lights)
+	return out.filter(func(tips: CapitalTipLights) -> bool: return tips != null)
 
 
 func _roots() -> Array[Node]:

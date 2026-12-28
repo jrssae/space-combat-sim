@@ -1,7 +1,7 @@
 extends TestSteps
 ## M2-T02 (AC2): more than one ship can exist. The player and AI ships are built by `ShipAssembly` and commanded by
 ## `Combatant.apply_commands`; only the player's components register console entries, and freeing the others leaves them
-## alone; `target_next` cycles hostiles first; inactive targetables are never candidates.
+## alone; the target order puts hostiles first; inactive targetables are never candidates.
 
 const SPEC_PATH: String = "res://assets/ships/starfury_aurora.tres"
 const GEN_ASSETS_HINT: String = "run scripts/gen_assets.sh, then scripts/run_tests.sh (it imports first)"
@@ -177,20 +177,20 @@ func test_freeing_the_player_removes_its_entries() -> void:
 # --- targeting -------------------------------------------------------------------------------------------------
 
 
-func _next(combatant: Combatant) -> void:
+func _prev(combatant: Combatant) -> void:
 	var cmd := CombatCommand.new()
-	cmd.target_next = true
+	cmd.target_prev = true
 	combatant.ship.targeting.apply(cmd)
 
 
-func test_target_next_selects_hostiles_first_nearest_first_then_neutrals() -> void:
+func test_target_prev_walks_the_neutrals_then_the_hostiles_farthest_first() -> void:
 	var targeting: TargetingController = player.ship.targeting
 	var order: PackedStringArray = PackedStringArray()
 	for i: int in 4:
-		_next(player)
+		_prev(player)
 		order.append(targeting.selected_name())
-	assert_eq(order, PackedStringArray(["RAIDER 1", "RAIDER 2", "NAV TEST", "RAIDER 1"]),
-			"the buoy is nearest, but hostiles come first; then it wraps")
+	assert_eq(order, PackedStringArray(["NAV TEST", "RAIDER 2", "RAIDER 1", "NAV TEST"]),
+			"the buoy is nearest, but hostiles come first in the order walked back; then it wraps")
 
 
 func test_a_ship_never_targets_itself_and_raiders_target_the_player() -> void:
@@ -200,7 +200,7 @@ func test_a_ship_never_targets_itself_and_raiders_target_the_player() -> void:
 		names.append(info.display_name)
 	assert_false(names.has("RAIDER 1"), "not itself")
 	assert_true(names.has("PLAYER"), "the player is a Targetable now")
-	_next(near_raider)
+	assert_true(near_raider.ship.targeting.select_nearest_hostile())
 	assert_eq(near_raider.ship.targeting.selected_name(), "PLAYER", "the hostile before the nearer buoy")
 
 
@@ -220,12 +220,12 @@ func test_an_inactive_targetable_is_never_a_candidate() -> void:
 	for info: TargetInfo in player.ship.targeting.candidates():
 		names.append(info.display_name)
 	assert_false(names.has("RAIDER 1"))
-	_next(player)
+	assert_true(player.ship.targeting.select_nearest_hostile())
 	assert_eq(player.ship.targeting.selected_name(), "RAIDER 2")
 
 
 func test_a_selection_that_turns_inactive_clears_and_says_so() -> void:
-	_next(player)
+	assert_true(player.ship.targeting.select_nearest_hostile())
 	assert_eq(player.ship.targeting.selected_name(), "RAIDER 1")
 	var seen: Array[int] = []
 	player.ship.targeting.target_changed.connect(func(id: int) -> void: seen.append(id))
@@ -236,7 +236,7 @@ func test_a_selection_that_turns_inactive_clears_and_says_so() -> void:
 	near_raider.ship.visible = true
 	player.ship.targeting.refresh()
 	assert_false(player.ship.targeting.system.has_selection(), "it does not come back by itself")
-	_next(player)
+	assert_true(player.ship.targeting.select_nearest_hostile())
 	assert_eq(player.ship.targeting.selected_name(), "RAIDER 1")
 
 

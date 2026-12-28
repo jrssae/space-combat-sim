@@ -9,6 +9,7 @@ the two agree by construction. Frame: the eye's position plus Godot axes (-Z for
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -55,6 +56,20 @@ class LowerWindowSpec:
 
 
 @dataclass(frozen=True)
+class UpperWindowSpec:
+    """The windows over the pilot's head: the ceiling is open from the bar across the top back to ``aft_deg`` over the nose, and the V's
+    struts run on through the opening."""
+
+    aft_deg: float = 65.0
+    half_width: float = 0.42  # metres; the ceiling closes the rest to the walls
+    rim: float = 0.035  # how far the opening's frame stands up from the ceiling
+    bar_height: float = 0.014  # the bar's, over its under face: thin, so little stands between the windows ahead and these
+
+    def edge_z(self, ceiling_y: float) -> float:
+        return -ceiling_y / math.tan(math.radians(self.aft_deg))
+
+
+@dataclass(frozen=True)
 class CockpitSpec:
     """Where the interior's edges fall on a 1080p screen, and how far the shell stands from the eye. The defaults are the Starfury's."""
 
@@ -86,6 +101,7 @@ class CockpitSpec:
     pillar_d: float = 0.22
     tub_x: float = 0.50
     lower: LowerWindowSpec | None = None  # None: a closed floor below the dash
+    upper: UpperWindowSpec | None = None  # None: a closed ceiling behind the bar
 
     def opening_half_px(self, y: float) -> float:
         return self.opening_px_at_horizon + self.opening_px_per_y * y
@@ -259,7 +275,10 @@ def _landing(spec: CockpitSpec, at_horizon: float, per_y: float, rim: list[np.nd
     raise ValueError("this strut edge misses the octagon")
 
 
-def _strut(s: _Shell, spec: CockpitSpec, style: Style) -> None:
+Rails = dict[str, tuple[np.ndarray, np.ndarray]]
+
+
+def strut_rails(spec: CockpitSpec) -> Rails:
     """One strut's rails run from the octagon's rim up past the ceiling, leaning back over the pilot. The red face is what the eye sees of the
     opening's jamb, with its cable runs; the dark trim beyond it is the part that faces the pilot. The feet tuck just under the bezel."""
     console = _console_plane(spec)
@@ -280,11 +299,24 @@ def _strut(s: _Shell, spec: CockpitSpec, style: Style) -> None:
     }
     back_foot = rails["outer"][0] * 1.08  # further along the same ray, so the eye never sees it
     rails["back"] = (back_foot, _at(spec, spec.strut_outer_px(high) - 6.0, high, 0.46))
+    return rails
 
+
+def _strut(s: _Shell, spec: CockpitSpec, style: Style) -> None:
+    rails = strut_rails(spec)
     _dress_strut(s, rails, style)
+    if spec.upper is not None:
+        # On along the same lines until the ceiling behind the opening hides each rail's end.
+        steep = math.tan(math.radians(spec.upper.aft_deg + 4.0))
+
+        def beyond(foot: np.ndarray, end: np.ndarray) -> np.ndarray:
+            way = end - foot
+            return end + way * float((-steep * end[2] - end[1]) / (way[1] + steep * way[2]))
+
+        _dress_strut(s, {name: (end, beyond(foot, end)) for name, (foot, end) in rails.items()}, style)
 
 
-def _dress_strut(s: _Shell, rails: dict[str, tuple[np.ndarray, np.ndarray]], style: Style) -> None:
+def _dress_strut(s: _Shell, rails: Rails, style: Style) -> None:
     """A strut's faces between its four rails (each from foot to far end), with its lip, panels, cable runs and plates."""
     red, dim = style.material("cockpit_red"), style.material("cockpit_red_dim")
     dark, metal = style.material("cockpit_dark"), style.material("cockpit_metal")
@@ -496,11 +528,25 @@ def _shell_walls(s: _Shell, spec: CockpitSpec, style: Style) -> None:
     w, c, f, a = spec.wall_x, spec.ceiling_y, spec.floor_y, spec.aft
     bar_near, bar_far = 0.288, 0.298
     bar_low = spec.bar_y_px * bar_far / spec.focal_px
-    bar_high = 0.31
+    bar_high = 0.31 if spec.upper is None else bar_low + spec.upper.bar_height
     z_front = -bar_near  # meets the bar's face: run on under the bar, it shares the bar's under face's plane and flickers
-    s.poly([np.array([-w, c, z_front]), np.array([w, c, z_front]), np.array([w, c, a]), np.array([-w, c, a])], dark)
+
+    def ceiling(x0: float, x1: float, z0: float, z1: float) -> list[np.ndarray]:
+        return [np.array([x0, c, z0]), np.array([x1, c, z0]), np.array([x1, c, z1]), np.array([x0, c, z1])]
+
+    plate_z = -0.24
+    if spec.upper is None:
+        s.poly(ceiling(-w, w, z_front, a), dark)
+    else:
+        half, edge, rim = spec.upper.half_width, spec.upper.edge_z(c), np.array([0.0, spec.upper.rim, 0.0])
+        s.poly(ceiling(-w, w, edge, a), dark)
+        s.both(ceiling(half, w, z_front, edge), dark)
+        fore, aft = np.array([half, c, z_front]), np.array([half, c, edge])
+        s.both([fore, aft, aft + rim, fore + rim], metal)
+        plate_z = edge + 0.02
+        s.poly([p - np.array([0.0, 0.003, 0.0]) for p in ceiling(-half, half, edge, edge + 0.012)], metal)
     for x0, x1 in ((0.10, 0.42), (0.50, 0.68)):
-        s.both([np.array([x0, c - 0.004, -0.24]), np.array([x1, c - 0.004, -0.24]), np.array([x1, c - 0.004, 0.14]), np.array([x0, c - 0.004, 0.14])], metal)
+        s.both([np.array([x0, c - 0.004, plate_z]), np.array([x1, c - 0.004, plate_z]), np.array([x1, c - 0.004, 0.14]), np.array([x0, c - 0.004, 0.14])], metal)
     # The bar across the top: its under face and the face toward the pilot.
     s.poly([np.array([-w, bar_low, -bar_far]), np.array([w, bar_low, -bar_far]), np.array([w, bar_low, -bar_near]), np.array([-w, bar_low, -bar_near])], dark)
     s.poly([np.array([-w, bar_low, -bar_near]), np.array([w, bar_low, -bar_near]), np.array([w, bar_high, -bar_near]), np.array([-w, bar_high, -bar_near])], dark)
@@ -517,11 +563,13 @@ def _shell_walls(s: _Shell, spec: CockpitSpec, style: Style) -> None:
         s.both([np.array([x0, y1, plate]), np.array([x1, y1, plate]), np.array([x1, y0, plate]), np.array([x0, y0, plate])], metal)
 
 
-def cockpit_interior(spec: CockpitSpec, eye: tuple[float, float, float] | np.ndarray, style: Style) -> Mesh:
-    """The interior mesh at ``eye``: hard edges (no shared vertices), mirrored in x but for the indicator row."""
+def cockpit_interior(spec: CockpitSpec, eye: tuple[float, float, float] | np.ndarray, style: Style,
+                     shell: Callable[[_Shell, CockpitSpec, Style], None] = _shell_walls) -> Mesh:
+    """The interior mesh at ``eye``: hard edges (no shared vertices), mirrored in x but for the indicator row. ``shell`` builds what
+    stands over and behind the pilot."""
     s = _Shell()
     _strut(s, spec, style)
     _console(s, spec, style)
     _sills(s, spec, style)
-    _shell_walls(s, spec, style)
+    shell(s, spec, style)
     return s.mesh().translated(np.asarray(eye, dtype=float))

@@ -7,7 +7,7 @@ extends GutTest
 const TICKS: int = 240
 const SETTINGS: Array[StringName] = [&"perf_threads", &"sim_step", &"perf_step_threads"]
 ## The packed order (`native/src/lane_run.rs`, `ORDER_FLOATS`).
-const FLOATS: int = 29
+const FLOATS: int = 26
 
 var _saved: Dictionary = {}
 
@@ -41,19 +41,19 @@ static func _order(run: bool, gate_at: UniversePos, gate_basis: Basis, at: Unive
 		out[4 + 3 * k] = cols[k].x
 		out[5 + 3 * k] = cols[k].y
 		out[6 + 3 * k] = cols[k].z
-	out[16] = 1198.0  # the mouth's semi-axes, m
-	out[17] = 753.9
-	out[18] = 120.0  # the lane, x and y
-	out[19] = -40.0
-	out[20] = 250.0  # the run-in's speed
-	out[21] = -1.0  # the vortex shut
-	out[22] = 1.0  # held short
-	out[23] = at.x
-	out[24] = at.y
-	out[25] = at.z
-	out[26] = facing.x
-	out[27] = facing.y
-	out[28] = facing.z
+	out[13] = 1198.0  # the mouth's semi-axes, m
+	out[14] = 753.9
+	out[15] = 120.0  # the lane, x and y
+	out[16] = -40.0
+	out[17] = 250.0  # the run-in's speed
+	out[18] = -1.0  # the vortex shut
+	out[19] = 1.0  # held short
+	out[20] = at.x
+	out[21] = at.y
+	out[22] = at.z
+	out[23] = facing.x
+	out[24] = facing.y
+	out[25] = facing.z
 	return out
 
 

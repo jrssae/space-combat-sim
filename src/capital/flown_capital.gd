@@ -35,7 +35,7 @@ var _put_spin: Vector3 = Vector3.ZERO
 
 ## Whether `type` is a capital with its generated files.
 static func is_built(type: StringName) -> bool:
-	return ShipCatalog.is_capital(type) and not MeshAssets.read_manifest(ShipCatalog.entry_text(type, "asset")).is_empty()
+	return ShipCatalog.is_capital(type) and not ShipCatalog.stays_put(type) and not MeshAssets.read_manifest(ShipCatalog.entry_text(type, "asset")).is_empty()
 
 
 ## The player's ship of capital `type`, not yet in the world, or null when the type is no generated capital.
@@ -82,13 +82,13 @@ static func build(type: StringName, p_world: WorldFrame, faction: StringName, di
 	return c
 
 
-# The hangar's fighters wait for the pilot's orders and attack what it has selected; the cradles carry none.
+# The hangar's fighters, those on racks outside too, wait for the pilot's orders and attack what it has selected.
 static func _order_fighters(cap: CapitalShip, seat: FlownCapital) -> void:
+	HangarRacks.take(cap)
 	if cap.hangar != null:
 		cap.hangar.wings.fly_by_order(seat.hostile_target_id)
-	var complement: CarrierComplement = CarrierComplement.of(cap)
-	if complement != null:
-		complement.enabled = false
+	if WarshipRacks.of(cap) != null:
+		WarshipRacks.of(cap).fly_by_order(seat.hostile_target_id)
 
 
 # The console's god mode covers the hull and its rotating sections, as it does the player's fighter.
@@ -149,6 +149,9 @@ func _register_weapons() -> void:
 		&"shield": {"get": weapons.shield_up, "doc": "The pilot holds the green beams up, and the shield with them"},
 		&"bears": {"get": weapons.bears, "doc": "A gun that aims itself has the target in its cone: 1 yes, 0 no, -1 no such gun or no target"},
 		&"ready": {"get": weapons.readiness, "doc": "How ready the mode's weapons are, 0 to 1 (the beams' charge)"},
+		&"tubes_loaded": {"get": func() -> int: return weapons.tubes().x, "doc": "Launch tubes loaded now (-1: the hull has none)"},
+		&"tubes": {"get": func() -> int: return weapons.tubes().y, "doc": "Launch tubes that still stand (-1: the hull has none)"},
+		&"rounds_left": {"get": func() -> int: return weapons.tubes().z, "doc": "Missiles or torpedoes left, those in the tubes too (-1: no tubes)"},
 	}), self)
 
 
@@ -247,17 +250,22 @@ func reset_to(xform: Transform3D) -> void:
 
 ## Whether nothing solid but small craft (the station, another capital, a rock) stands where the hull is, a tenth to spare.
 func has_room() -> bool:
-	var query := PhysicsShapeQueryParameters3D.new()
-	var box := BoxShape3D.new()
-	box.size = 2.2 * capital.half_extents()
-	query.shape = box
-	query.transform = capital.global_transform
-	query.collision_mask = CollisionLayers.PLAYER | CollisionLayers.CAPITAL | CollisionLayers.ROCK
 	var own: Array[RID] = []
 	for body: PhysicsBody3D in own_bodies():
 		own.append(body.get_rid())
-	query.exclude = own
-	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+	return room_at(get_world_3d().direct_space_state, capital.global_transform, capital.half_extents(), own)
+
+
+## `has_room` for a hull of half size `half` that would stand at `at`.
+static func room_at(space: PhysicsDirectSpaceState3D, at: Transform3D, half: Vector3, exclude: Array[RID] = []) -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = 2.2 * half
+	query.shape = box
+	query.transform = at
+	query.collision_mask = CollisionLayers.PLAYER | CollisionLayers.CAPITAL | CollisionLayers.ROCK
+	query.exclude = exclude
+	return space.intersect_shape(query, 1).is_empty()
 
 
 # Destroyed and out of play: off every table it was still on, whole, and into play again.
@@ -270,6 +278,8 @@ func _bring_back(xform: Transform3D) -> void:
 	capital.enter_play()
 	if capital.hangar != null:
 		capital.hangar.stock_from_loadout()
+	if WarshipRacks.of(capital) != null:
+		WarshipRacks.of(capital).restock()
 
 
 func _copy_pose() -> void:

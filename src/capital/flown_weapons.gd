@@ -14,12 +14,13 @@ extends RefCounted
 ##   down holds the beams between its prongs up in place of the shot, and the shield with them (`hold_shield`).
 ## - **The big gun** (`MainGun`), last of them: the one that leaves the ship without power is never next to the first mode by accident. A
 ##   press held for its `hold_s` sets it off; a trigger already down when the mode comes round is no press.
-## - **Missiles** (and torpedoes): the trigger alone fires them. They steer for the selected enemy wherever it lies, and with none
+## - **Missiles** (and torpedoes): the trigger alone fires them, one a press, from the next loaded tube (`CapitalTubes`). They steer for the selected enemy wherever it lies, and with none
 ##   they fly ahead along the bow, from a launcher in the ship's side too.
 ## - **Mines:** a drop each time the layer is ready.
 ## - **The collapser** (`JumpCollapser`): a press fires it at the opening the selected ship goes out by (`CollapserAim`).
+## - **The mass driver** (`MassDrivers`): the trigger, pressed or held, begins a shot at the planet or moon the bow points at.
 
-enum Mode { OWN = 0, GUNS = 1, BEAMS = 2, MISSILES = 3, MINES = 4, MAIN_GUN = 5, COLLAPSER = 6 }
+enum Mode { OWN = 0, GUNS = 1, BEAMS = 2, MISSILES = 3, MINES = 4, MAIN_GUN = 5, COLLAPSER = 6, DRIVER = 7 }
 
 ## A gun that swings this far or less, degrees, is aimed by turning the ship: the Hyperion's bow guns (3), not the Vorchan's
 ## wing guns (30) or the Avioki's light ones (15).
@@ -27,7 +28,7 @@ const LOCKED_SWING_DEG: float = 5.0
 ## The least cosine between a beam emitter's facing and the bow for it to be on the trigger (45 degrees).
 const BEAM_AHEAD_COS: float = 0.7071
 const NAMES: Dictionary = {Mode.OWN: "none", Mode.GUNS: "guns", Mode.BEAMS: "beams", Mode.MISSILES: "missiles", Mode.MINES: "mines",
-		Mode.MAIN_GUN: "big gun", Mode.COLLAPSER: "collapser"}
+		Mode.MAIN_GUN: "big gun", Mode.COLLAPSER: "collapser", Mode.DRIVER: "mass driver"}
 
 ## The modes the hull has, in the order the weapon button cycles them; empty for an unarmed one.
 var modes: Array[Mode] = []
@@ -41,7 +42,7 @@ var _shielding: bool = false
 
 var _capital: CapitalShip = null
 var _names: Dictionary = {}  # Mode -> what the HUD calls it on this hull
-var _shown: Dictionary = {}  # Mode -> [its first weapon's spec, its mounts' middle in the ship's frame]
+var _shown: Dictionary = {}  # Mode -> [its first weapon's spec, its mounts' middle in the ship's frame, its beams' reach, m]
 
 
 func _init(capital: CapitalShip) -> void:
@@ -56,15 +57,21 @@ func _init(capital: CapitalShip) -> void:
 		_note(by_mode, Mode.MINES, m)
 	if JumpCollapser.muzzle_of(capital) != Vector3.ZERO:
 		_note(by_mode, Mode.COLLAPSER, {"position": JumpCollapser.muzzle_of(capital)})
-	for each: Mode in [Mode.GUNS, Mode.BEAMS, Mode.MISSILES, Mode.MINES, Mode.COLLAPSER, Mode.MAIN_GUN]:
+	var driver: Dictionary = MassDriver.block_of(hardpoints)
+	if not driver.is_empty():
+		_note(by_mode, Mode.DRIVER, {"position": JsonFile.vec3(driver["cradle"])})
+	for each: Mode in [Mode.GUNS, Mode.BEAMS, Mode.MISSILES, Mode.MINES, Mode.DRIVER, Mode.COLLAPSER, Mode.MAIN_GUN]:
 		if not by_mode.has(each):
 			continue
 		var mounts: Array = by_mode[each]
 		var middle := Vector3.ZERO
+		var reach_m: float = 0.0
 		for m: Dictionary in mounts:
 			middle += m["position"] as Vector3
+			if each == Mode.BEAMS or each == Mode.MAIN_GUN:
+				reach_m = maxf(reach_m, (m["spec"] as WeaponSpec).beam_range_m)
 		modes.append(each)
-		_shown[each] = [(mounts[0] as Dictionary).get("spec"), middle / float(mounts.size())]
+		_shown[each] = [(mounts[0] as Dictionary).get("spec"), middle / float(mounts.size()), reach_m]
 		_names[each] = NAMES[each]
 	if modes.has(Mode.MISSILES) and by_mode[Mode.MISSILES].all(func(m: Dictionary) -> bool:
 			return (m["spec"] as WeaponSpec).warhead == WeaponSpec.WARHEAD_TORPEDO):
@@ -149,7 +156,8 @@ func beams_on() -> bool:
 ## (null: none) and `part` where the part picked there lies in its frame (zero: its middle).
 func pull(fire: bool, pressed: bool, target: Node3D, part: Vector3 = Vector3.ZERO) -> void:
 	var world: Node = _capital.get_parent()
-	var pulled: int = mode if fire and mode != Mode.COLLAPSER else Mode.OWN  # that one is no mount of the rows
+	var down: bool = fire or (pressed and mode == Mode.MISSILES)  # a click shorter than a tick is a round too
+	var pulled: int = mode if down and mode != Mode.COLLAPSER and mode != Mode.DRIVER else Mode.OWN  # those are no mounts of the rows
 	var guns: CapitalGuns = CapitalGuns.of(world)
 	if guns != null:
 		guns.pull_trigger(_capital, pulled, target, part)
@@ -168,6 +176,8 @@ func pull(fire: bool, pressed: bool, target: Node3D, part: Vector3 = Vector3.ZER
 		layers.pull_trigger(_capital, pulled)
 	if pressed and mode == Mode.COLLAPSER and JumpCollapser.of(world) != null:
 		CollapserAim.fire(JumpCollapser.of(world), _capital, target)
+	if mode == Mode.DRIVER and (fire or pressed) and MassDrivers.of(world) != null:
+		MassDrivers.of(world).trigger(_capital)
 	held = beams_on() if mode == Mode.BEAMS else fire and mode != Mode.OWN
 
 
@@ -184,6 +194,11 @@ func mode_names() -> PackedStringArray:
 ## The mode chosen's weapon, for the lead it needs; null for what needs none (a beam, a guided round, a mine, an unarmed hull).
 func lead_spec() -> WeaponSpec:
 	return _shown[mode][0] as WeaponSpec if mode == Mode.GUNS else null
+
+
+## How far the beams of the mode chosen reach, m: the farthest of them; 0 for a mode without.
+func beam_reach_m() -> float:
+	return _shown[mode][2] as float if _shown.has(mode) else 0.0
 
 
 ## Whether a gun of the mode chosen that aims itself has the selected target inside its cone: 1 yes, 0 no, -1 there is no such gun or
@@ -231,12 +246,21 @@ func sight_point() -> Vector3:
 	return _capital.global_transform * (line[0] + line[1] * maxf(along_m, 0.0))
 
 
+## The hull's launch tubes: how many are loaded, how many still stand and the rounds left (`CapitalTubes.of`); all -1 for a hull without.
+func tubes() -> Vector3i:
+	var guns: CapitalGuns = CapitalGuns.of(_capital.get_parent())
+	return guns.tubes.of(_capital) if guns != null and guns.tubes.has(_capital) else -Vector3i.ONE
+
+
 ## How ready the mode chosen is, 0 to 1 (for the beams: their charge): the mean over its mounts that work, 0 with none left.
 func readiness() -> float:
 	var world: Node = _capital.get_parent()
 	if mode == Mode.COLLAPSER:
 		var collapser: JumpCollapser = JumpCollapser.of(world)
 		return float(collapser.recharge_state(_capital).get("level", 1.0)) if collapser != null else 0.0
+	if mode == Mode.DRIVER:
+		var driver: MassDriver = driver_state()
+		return driver.readiness(SimClock.now()) if driver != null else 0.0
 	var ready := PackedFloat64Array()
 	match mode:
 		Mode.GUNS, Mode.MISSILES:
@@ -255,6 +279,12 @@ func readiness() -> float:
 	for share: float in ready:
 		sum += share
 	return sum / float(ready.size()) if not ready.is_empty() else 0.0
+
+
+## The hull's mass driver as it stands, null for a hull without.
+func driver_state() -> MassDriver:
+	var drivers: MassDrivers = MassDrivers.of(_capital.get_parent())
+	return drivers.driver_of(_capital) if drivers != null else null
 
 
 ## A weapon's readiness, 0 to 1, that may fire again at `ready_at` (sim seconds) after a cycle of `cycle_s`.

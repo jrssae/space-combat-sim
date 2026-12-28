@@ -214,7 +214,8 @@ class CockpitInteriorTests(unittest.TestCase):
         azimuth = np.degrees(np.arctan2(np.abs(misses[:, 0]), -misses[:, 2]))
         elevation = np.degrees(np.arctan2(misses[:, 1], np.hypot(misses[:, 0], misses[:, 2])))
         self.assertLess(float(azimuth.max()), cockpit.PANE_AFT_DEG, "nothing open aft of the side panes")
-        self.assertLess(float(elevation.max()), 37.5, "nothing open above the top bar")
+        self.assertLess(float(elevation.max()), 67.0, "nothing open above the overhead window")
+        self.assertGreater(float(elevation.max()), 63.0, "as far up as down")
         # Below the dash only the lower windows are open: ahead of the posts beside the pilot, and above the bar.
         self.assertGreater(float(elevation.min()), -67.0, "nothing open below the bar")
         below = elevation < -40.0

@@ -5,6 +5,7 @@ use std::sync::Arc;
 use super::*;
 use crate::capital_brain::{CapitalSpec, EXIT_AHEAD, EXIT_UNKNOWN, STATE_WITHDRAW};
 use crate::capital_brain::clear_shot::tests::{SHIP, Sky as Space, ship};
+use crate::keep_out::KeepOut;
 use crate::rows::Surfaces;
 use crate::surface::from_packed;
 
@@ -49,7 +50,7 @@ fn gap(sky: &Space) -> f64 {
 // The detour of the ship at row 0 on `course`.
 fn asked(sky: &Space, course: &Course) -> Option<(Vector3, Vector3)> {
     let row = |body: i64| sky.rows.body_ids.iter().position(|&b| b == body).map_or(-1, |r| r as i64);
-    detour(&sky.job.entries[0].spec.helm, &sky.rows, &row, 0, &[], course, 7)
+    detour(&sky.job.entries[0].spec.helm, &sky.rows, &row, 0, &Fixed { fields: &[], gates: &sky.job.gates, points: &sky.job.points, hulls: true }, course, 7)
 }
 
 fn along(wish: Vector3, to_go: f64) -> Course {
@@ -238,7 +239,7 @@ fn a_station_or_a_wreck_on_a_straight_way_is_seen_and_a_ship_is_not() {
     let mut sky = cruising(ship(1, true), NEAR);
     let taken = |sky: &Space, to: Vector3, wide: f64| {
         let row = |body: i64| sky.rows.body_ids.iter().position(|&b| b == body).map_or(-1, |r| r as i64);
-        on_way(&sky.rows, &row, sky.at(1), to, wide)
+        on_way(&sky.rows, &row, &sky.job.gates, sky.at(1), to, wide)
     };
     // The station's face is at -8500 m, its side 500 m off the way.
     assert!(taken(&sky, v(0.0, 0.0, -8600.0), 100.0));
@@ -264,4 +265,123 @@ fn a_ship_running_into_its_own_point_is_not_led_off_it() {
         assert_eq!(e.memory.state, STATE_WITHDRAW);
         assert_eq!(e.helm.detour.is_none(), exit == EXIT_AHEAD, "exit {exit}: {:?}", e.helm.detour);
     }
+}
+
+// How near a sphere of the ship's half width comes to an arm of the gate, m.
+fn arm_gap(sky: &Space) -> f64 {
+    crate::surface::nearest_of_row(&sky.job.gates, 0, sky.rows.positions[0]).map_or(f64::INFINITY, |(_, d)| d)
+}
+
+#[test]
+fn a_captain_goes_round_the_arms_of_a_gate_and_not_on_its_way_in_through_the_mouth() {
+    use crate::gate_rows::tests::{HALF_LONG, gate};
+    // Across the top arm, and end on at it.
+    for (named, spec) in [("quick", ship(1, true)), ("slow", slow(1))] {
+        for at in [v(-HALF_LONG as f32, -800.0, -9000.0), v(0.0, 800.0, -9000.0)] {
+            let mut sky = cruising(spec.clone(), ZERO);
+            sky.rows.positions[1] = v(0.0, 90_000.0, 0.0);
+            sky.job.gates = Arc::new(gate(at));
+            let mut least = f64::INFINITY;
+            for _ in 0..400 {
+                sky.fly(1.0);
+                least = least.min(arm_gap(&sky));
+            }
+            assert!(least > 150.0, "{named}, the gate at {at:?}: {least:.0} m from an arm");
+            assert!(sky.at(1).z < -12000.0, "{named}, the gate at {at:?}: past it: {:?}", sky.at(1));
+        }
+    }
+    // Its control flies it down the middle: told to close in, it holds its line.
+    let mut sky = cruising(ship(1, true), ZERO);
+    sky.rows.positions[1] = v(0.0, 90_000.0, 0.0);
+    sky.job.gates = Arc::new(gate(v(0.0, 0.0, -9000.0)));
+    let status = &mut sky.job.entries[0].status;
+    (status.mode, status.close_in) = (crate::capital_brain::MODE_HELD, true);
+    sky.fly(200.0);
+    assert!(sky.at(1).z < -11000.0 && f64::from(sky.at(1).x.hypot(sky.at(1).y)) < 1.0, "straight through: {:?}", sky.at(1));
+}
+
+#[test]
+fn a_way_through_the_arms_of_a_gate_is_taken_and_one_through_its_mouth_is_not() {
+    use crate::gate_rows::tests::gate;
+    let sky = cruising(ship(1, true), ZERO);
+    let gates = gate(v(20_000.0, 0.0, 0.0));
+    let taken = |from: Vector3, to: Vector3, wide: f64| on_way(&sky.rows, &|_| -1, &gates, from, to, wide);
+    assert!(taken(v(18_000.0, 800.0, 600.0), v(22_000.0, 800.0, 600.0), 10.0));
+    assert!(!taken(v(20_000.0, 0.0, -3000.0), v(20_000.0, 0.0, 3000.0), 500.0));
+}
+
+// --- jump points ---------------------------------------------------------------------------------------------------------
+
+const MOUTH_M: f64 = 1239.0;
+const DEEP_M: f64 = 1983.0;
+
+// A big ship's point whose mouth, `ahead` m along -z and `aside` off it, opens toward the origin; body 9 opened it.
+fn point(ahead: f64, aside: f64, exempt: &[i64]) -> Points {
+    let k = KeepOut { a: [aside, 0.0, -ahead], b: [aside, 0.0, -ahead - DEEP_M], radius: MOUTH_M + 300.0, mouth: MOUTH_M, flat: false, exempt: exempt.to_vec() };
+    Points::place(&[k], [0.0; 3])
+}
+
+// A warship that flies 120 m/s along -z after one that gains speed, so its captain wants 250.
+fn chaser(points: Points) -> Space {
+    let mut spec = ship(1, true);
+    (spec.helm.cap.a_main, spec.helm.cap.a_retro) = (9.0, 5.0);
+    let mut sky = Space::new(&[(1, ZERO, 0, SHIP)], &[spec]);
+    sky.helms = true;
+    sky.rows.velocities[0] = v(0.0, 0.0, -120.0);
+    (sky.job.entries[0].helm.heading, sky.job.entries[0].helm.velocity) = (v(0.0, 0.0, -1.0), v(0.0, 0.0, -250.0));
+    sky.job.points = points;
+    sky
+}
+
+// How far the ship at row 0 is outside the funnel of `point(ahead, aside, _)` itself, m.
+fn off_funnel(sky: &Space, ahead: f64, aside: f64) -> f64 {
+    let at = sky.rows.positions[0];
+    let (deep, off) = (-f64::from(at.z) - ahead, libm::hypot(f64::from(at.x) - aside, f64::from(at.y)));
+    let along = (-deep).max(deep - DEEP_M).max(0.0);
+    let wall = if deep < 0.45 * DEEP_M { MOUTH_M } else { 0.48 * MOUTH_M };
+    libm::hypot(along, (off - wall).max(0.0))
+}
+
+#[test]
+fn a_ship_that_chases_another_to_its_jump_point_keeps_out_of_the_funnel() {
+    for (ahead, aside) in [(4000.0, 0.0), (5000.0, 0.0), (4500.0, 900.0), (4000.0, -1700.0)] {
+        let mut sky = chaser(point(ahead, aside, &[9]));
+        let mut least = f64::INFINITY;
+        for _ in 0..(35 * 4) {
+            sky.fly(0.25);
+            least = least.min(off_funnel(&sky, ahead, aside));
+        }
+        assert!(least > sky.rows.radii[0], "from {ahead} m, {aside} m aside: {least:.0} m from the funnel");
+        // The point folds, and it takes up its course again.
+        sky.job.points = Points::default();
+        sky.fly(90.0);
+        assert!(sky.rows.velocities[0].z < -240.0 && sky.job.entries[0].helm.detour.is_none(), "{:?}", sky.rows.velocities[0]);
+    }
+}
+
+#[test]
+fn a_ship_that_goes_through_a_jump_point_flies_straight_in() {
+    let mut sky = chaser(point(4000.0, 0.0, &[1, 9]));
+    sky.fly(20.0);
+    assert!(sky.job.entries[0].helm.detour.is_none());
+    assert!(sky.at(1).x.abs() < 1.0 && sky.at(1).z < -3000.0, "{:?}", sky.at(1));
+}
+
+#[test]
+fn a_ship_beside_or_past_a_jump_point_flies_on() {
+    for (ahead, aside) in [(4000.0, 2200.0), (-2600.0, 0.0)] {
+        let mut sky = chaser(point(ahead, aside, &[9]));
+        sky.fly(10.0);
+        assert!(sky.job.entries[0].helm.detour.is_none(), "{ahead} m ahead, {aside} m aside");
+    }
+}
+
+#[test]
+fn a_move_for_a_clear_shot_minds_the_jump_points_alone() {
+    let mut sky = cruising(ship(1, true), NEAR);
+    let course = along(v(0.0, 0.0, -CRUISE), f64::INFINITY);
+    let moves = |sky: &Space| past_points(&sky.job.entries[0].spec.helm, &sky.rows, 0, &sky.job.points, (course.heading, course.wish), None, 7);
+    assert!(asked(&sky, &course).is_some() && moves(&sky).is_none(), "it goes round the station by itself");
+    sky.job.points = point(7500.0, 0.0, &[9]);
+    assert!(moves(&sky).is_some());
 }

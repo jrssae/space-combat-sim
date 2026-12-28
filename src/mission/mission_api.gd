@@ -96,6 +96,12 @@ func objective_add(id: StringName, text: String = "", primary: bool = true) -> b
 	return true
 
 
+## From now on objective `id` leads to what `names` says (ships, buoys, the gate, the station), each one in play a row of the
+## target menu; an empty list goes back to what its triggers name.
+func objective_subject(id: StringName, names: PackedStringArray) -> bool:
+	return _goals.lead(id, names)
+
+
 ## Completes objective `id`.
 func objective_complete(id: StringName) -> bool:
 	return _finish_objective(id, true)
@@ -212,6 +218,12 @@ func gather(names: Array, at: UniversePos, spacing_m: float = 150.0) -> void:
 	_verbs.gather(names, at, spacing_m, _seq.skipping)
 
 
+## The hold of the mining ship `ship_name`: `{open (0 shut to 1), ordered, at (UniversePos), radius_m, way_in_m}`, a ball about `at` that
+## is clear while it stands open and the widest rock that gets in; {} for a ship with none or out of play.
+func hold_of(ship_name: String) -> Dictionary:
+	return stage.hold_of(ship_name) if stage != null else {}
+
+
 ## A number the game counts about the run (`MissionFacts.NAMES`), as of the last tick.
 func fact(fact_name: StringName) -> float:
 	return world.fact(fact_name)
@@ -291,6 +303,24 @@ func set_capital_orders(faction: StringName, takes: bool) -> void:
 		return
 	capital_orders[faction] = takes
 	journal.append("set_capital_orders %s %s" % [faction, "on" if takes else "off"])
+
+
+## Has the capital `ship_name` die as in a cutscene, its blasts throwing the full spray of glowing bits and scraps, or (`on` false)
+## as in any battle. False when it is not in play.
+func set_cutscene_death(ship_name: String, on: bool = true) -> bool:
+	if has_ended():
+		return false
+	journal.append("set_cutscene_death %s %s" % [ship_name, "on" if on else "off"])
+	return stage != null and stage.set_cutscene_death(ship_name, on)
+
+
+## Whether the player's hits on ships that are not his enemies count against him, as in free flight: warnings, then their side hostile to
+## him (`PlayerStanding`). Off in a mission until it asks.
+func set_player_standing(counts: bool) -> void:
+	if has_ended():
+		return
+	player_standing = counts
+	journal.append("set_player_standing %s" % ("on" if counts else "off"))
 
 
 ## Holds or frees the player's controls: while held, `Main` zeroes their flight and combat commands and the ship flies on.

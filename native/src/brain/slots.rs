@@ -121,6 +121,15 @@ impl ScsBrains {
         }
     }
 
+    /// What the bound ship can do from now on: its load changed. What the brain has in mind stays.
+    #[func]
+    fn set_capability(&mut self, slot: i64, cap: PackedFloat64Array) {
+        let capability = capability_of(&cap);
+        if let Some(b) = self.brain_mut(slot) {
+            b.ship.capability = capability;
+        }
+    }
+
     /// The wing's view (`WingDirector.refresh` writes it every tick): the order, the leader and its target, the engage
     /// radius, the slot, the wingmates' ids, and the link to a leader out of sight (`link_valid` with its universe
     /// position in three doubles and its velocity).
@@ -362,14 +371,6 @@ impl ScsBrains {
     fn clear_route(&mut self, slot: i64) {
         if let Some(b) = self.brain_mut(slot) {
             b.ctx.route = None;
-        }
-    }
-
-    /// `BehaviourRam.commit` from outside (the tests call it on the GDScript object; the facade mirrors it).
-    #[func]
-    fn ram_commit(&mut self, slot: i64, target_id: i64) {
-        if let Some(b) = self.brain_mut(slot) {
-            b.ram_commit(target_id);
         }
     }
 

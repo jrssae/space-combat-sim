@@ -3,7 +3,7 @@
 // that fires once a cycle. Engine-free, as `beam_kernels`.
 use godot::builtin::{Basis, Vector3};
 
-use super::{Beam, BeamDraw, BeamHit, BeamWorld, FIRING, Owner, READY, TIMER_EPS, fire, own_hull_along};
+use super::{Beam, BeamDraw, BeamHit, BeamWorld, FIRING, Owner, READY, TIMER_EPS, fire, bay_lane, own_hull_along};
 use crate::v3::{normalized, xform};
 
 /// How long a beam that holds burns on past its target before it goes off, s: the gaps of an open hull that swings through its line do
@@ -11,8 +11,8 @@ use crate::v3::{normalized, xform};
 const GAP_S: f64 = 0.25;
 
 /// One tick of an emitter on its pilot's trigger: switched on it burns its charge down, each tick on the first hull under its line, and
-/// at the end of it goes off until it is switched on again; off, it fills up. It goes dark, its charge kept, while its own ship is in
-/// its line.
+/// at the end of it goes off until it is switched on again; off, it fills up. It goes dark, its charge kept, while its own ship or a
+/// craft on its way in or out of its bay is in its line.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn by_trigger<F: Fn(i64) -> Option<usize>>(
     b: &mut Beam,
@@ -31,7 +31,7 @@ pub(super) fn by_trigger<F: Fn(i64) -> Option<usize>>(
         return;
     }
     b.phase = FIRING;
-    if own_hull_along(b, owner, world, from, normalized(xform(basis, b.aim))) {
+    if own_hull_along(b, owner, world, from, normalized(xform(basis, b.aim))) || bay_lane::is_shut(b, owner, b.aim) {
         return;
     }
     if burn(b, i, owner, world, basis, from, dt, hits, draws) {

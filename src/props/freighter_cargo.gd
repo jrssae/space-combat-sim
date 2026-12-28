@@ -11,8 +11,8 @@ extends Node3D
 ## A hull with removable pods (`CargoPods`, the Bokmai) keeps its hull drawn: its pods are the blocks, each sliding off its spindle
 ## before the cargo pods take it (M10-T97, Q131), and its look and mass follow `CargoPods.set_count` when the work is done.
 ##
-## Ambient: the pods have no body, target or row, and the freighter's mass and hit volumes stay as they were. A few nodes for a
-## few minutes, so this is GDScript (`CLAUDE.md`'s split). Runs after the cargo pods each tick, so a block and its pods move together.
+## Ambient: the pods have no body, target or row, and the freighter's mass and hit volumes follow the blocks on it, one by one
+## (`CargoHull`, `CargoPods`). A few nodes for a few minutes, so this is GDScript (`CLAUDE.md`'s split). Runs after the cargo pods each tick, so a block and its pods move together.
 
 const NODE_NAME: String = "FreighterCargo"
 ## After the cargo pods' fleet in the physics tick.
@@ -148,6 +148,7 @@ static func attach_blocks(freighter: Ship, on: PackedStringArray, p_loading: boo
 		pods.set_drawn(false)
 	else:
 		freighter.hull.visible = false
+		CargoHull.set_aboard(freighter, on)
 	return cargo
 
 
@@ -167,6 +168,9 @@ static func show_blocks(ship: Ship, on: PackedStringArray) -> void:
 		pods.set_count(_mounted(pods, on))
 		return
 	var all: PackedStringArray = cargo_names(ship)
+	if all.is_empty():
+		return  # no cargo hull, or one whose hardpoints are not read yet: it flies by its spec
+	CargoHull.set_aboard(ship, on)
 	for block: String in all:
 		if not on.has(block):
 			attach_blocks(ship, on, true)
@@ -315,7 +319,9 @@ func _place(pod: FerryPod) -> void:
 	var entry: Dictionary = _pods[pod.trip.pod_name]
 	var node: MeshInstance3D = entry["node"]
 	var aboard: bool = pod.aboard()
-	entry["aboard"] = aboard
+	if aboard != bool(entry["aboard"]):
+		entry["aboard"] = aboard
+		_follow_blocks()
 	if aboard:
 		if node.get_parent() != self:
 			node.reparent(self, false)
@@ -364,6 +370,8 @@ func restore() -> void:
 					on.append(block)
 			pods.set_count(_mounted(pods, on))
 			pods.set_drawn(true)
+		else:
+			CargoHull.set_aboard(ship, cargo_names(ship))  # the hull drawn whole weighs what it does full
 	restored = true
 	queue_free()
 
@@ -376,6 +384,19 @@ static func _mounted(pods: CargoPods, on: PackedStringArray) -> int:
 			break
 		n += 1
 	return n
+
+
+# The ship is lighter and smaller by every block lifted off it, and has it all back with every one set on it.
+func _follow_blocks() -> void:
+	var on := PackedStringArray()
+	for block: String in _pods:
+		if bool(_pods[block]["aboard"]):
+			on.append(block)
+	var pods: CargoPods = CargoPods.of(ship)
+	if pods == null:
+		CargoHull.set_aboard(ship, on)
+	elif pods.count != _mounted(pods, on):
+		pods.set_count(_mounted(pods, on))
 
 
 # Takes the crew off the fleet, or (`send_home`, the job done) lets those still out fly home first.

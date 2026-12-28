@@ -14,6 +14,7 @@
 //!   withdraw does.
 //! - **A station** (`station_target`) is a target like any warship, but fought from off the point aimed at on its skin; one whose guns
 //!   have hit the ship, at one of those guns. A warship that hit it comes before it.
+//! - **Civilians** (`bystanders`): a captain that steers itself does not run into them, nor swing its bow or stern into them.
 //! - **Rocks** (`rocks`, Q148): whatever course the helm is to fly, the brain's or the caller's, is bent round the rocks
 //!   ahead into a detour the helm flies until the next think.
 //! - **Asteroid fields** (`fields`): it goes in and through; one too dense for its hull it goes round whole, and to its edge when it is
@@ -31,8 +32,10 @@ use godot::builtin::{Basis, Vector3};
 use crate::brain_maths::hash_int;
 use crate::capital_helm::{Helm, HelmSpec};
 use crate::kernels::contact::{Grid, Query};
+use crate::prey;
+use crate::relations::{HOSTILE, Relations};
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_SHELTERED, Rows, seen_ix};
-use crate::station_target::place;
+use crate::station_target::{self, place};
 use crate::stealth;
 use crate::turret_kernels::AimPoint;
 use crate::v3::{add, clampf, dist_sq, distance, div_s, dot, length, maxf, minf, normalized, scale, sub};
@@ -43,14 +46,23 @@ pub mod attitude;
 pub mod clear_shot;
 pub mod fields;
 mod bends;
+pub mod bystanders;
 mod gaps;
 mod launch;
+pub mod on_post;
+pub mod points;
 pub mod retreat;
 pub mod rocks;
 pub mod stations;
 pub mod steady;
 mod targets;
 
+/// A capital fights a hull's vital part from out before it: it comes round to within `FRONT_RAD` of straight out, and stays there up to
+/// `FRONT_KEEP_RAD` (3 and 6 degrees: a wider way in lets it settle under the edge of the hull, out of the guns' sight).
+const FRONT_RAD: f64 = 0.052_359_9;
+const FRONT_KEEP_RAD: f64 = 0.104_719_8;
+/// Coming round it goes on until it is this share of its stand-off out, so it fights from as far as one that came straight on.
+const FRONT_NEAR: f64 = 0.9;
 /// The brain's states (`STATE_NAMES`).
 pub const STATE_IDLE: u8 = 0;
 pub const STATE_APPROACH: u8 = 1;
@@ -134,12 +146,15 @@ pub struct BrainMount {
     pub kind: u8,
     pub role: u8,
     pub works: bool,
+    /// A launcher that stands with no round left: no weapon any more, though still a part to shoot at.
+    pub dry: bool,
 }
 
 impl BrainMount {
-    /// Whether it counts against a capital: anything but an interceptor, and only while it works.
+    /// Whether it counts against a capital: anything but an interceptor, and only while it works and has
+    /// something to fire.
     pub fn fights(&self) -> bool {
-        self.works && self.role != ROLE_PD && self.dps > 0.0
+        self.works && !self.dry && self.role != ROLE_PD && self.dps > 0.0
     }
 }
 
@@ -208,6 +223,8 @@ pub struct Tuning {
     pub apart_m: f64,
     /// The fighters' attack runs on a capital (`RunTuning`).
     pub runs: RunTuning,
+    /// The raiders' numbers.
+    pub raiders: prey::Tuning,
 }
 
 impl Tuning {
@@ -216,6 +233,17 @@ impl Tuning {
     /// and nowhere else.
     pub fn stand_range_m(&self, spec: &CapitalSpec, rows: &Rows, r: usize, j: usize) -> f64 {
         minf(self.gun_stand_m(spec), stealth::stand_off_m(rows, r, j))
+    }
+
+    /// Where the capital of row `r` is bound for in its fight with row `j`, aimed at `aim`, and how far off that it stops: off the
+    /// point it aims at; round to the front of a hull with a vital part first, where a ship that `engages` already has more room.
+    pub fn bound_for(&self, spec: &CapitalSpec, rows: &Rows, r: usize, j: usize, aim: Option<Vector3>, engages: bool) -> (Vector3, f64) {
+        let stand_m = self.stand_range_m(spec, rows, r, j);
+        let (off_rad, near_m) = if engages { (FRONT_KEEP_RAD, 0.0) } else { (FRONT_RAD, FRONT_NEAR * stand_m) };
+        match station_target::front(rows, j, rows.positions[r], stand_m, near_m, off_rad) {
+            Some(at) => (at, 0.0),
+            None => (place(rows, j, aim), stand_m),
+        }
     }
 
     /// How far off a target that needs no lock of its own it wants to fight, m.
@@ -269,6 +297,7 @@ impl Default for Tuning {
             clear_shot_most_m: 9000.0,
             apart_m: 150.0,
             runs: RunTuning::default(),
+            raiders: prey::Tuning::default(),
         }
     }
 }
@@ -286,6 +315,10 @@ pub struct CapitalSpec {
     pub carrier: bool,
     /// It fights bow-on while a weapon locked dead ahead still works (`attitude::bow_on`), whatever bears more elsewhere.
     pub bow_on: bool,
+    /// A liner or a hauler: raiders prey on it, while they leave every other capital alone.
+    pub civilian: bool,
+    /// Its people hunt: it attacks every craft not on its side within this, m, civilians too, and minds none of them (0: it does not).
+    pub hunts_m: f64,
     pub mounts: Vec<BrainMount>,
     pub points: Vec<BrainPoint>,
     /// Its very middle lies in thick solid hull: a good place to lay a line on.
@@ -342,6 +375,8 @@ pub struct Status {
     /// Its captain breaks off: it will not live through this fight (`CapitalRetreat`). A ship that runs does it at `run_mps`.
     pub break_off: bool,
     pub run_mps: f64,
+    /// Its place in a fleet that runs in as a line, on orders.
+    pub line: Option<bystanders::line::Line>,
 }
 
 impl Default for Status {
@@ -361,6 +396,7 @@ impl Default for Status {
             ordered_out: false,
             break_off: false,
             run_mps: 150.0,
+            line: None,
         }
     }
 }
@@ -388,6 +424,8 @@ pub struct Memory {
     /// A carrier's hostile fighters and warships within its launch reach at its last think (M10-T17).
     pub threat_fighters: u32,
     pub threat_warships: u32,
+    /// The course its last think took to keep clear of a civilian (`bystanders`).
+    pub gives_way: Option<bystanders::GivesWay>,
     /// Its line of fire, blocked or clear, and the move it makes for a clear one.
     pub clear: clear_shot::ClearShot,
 }
@@ -428,7 +466,7 @@ pub struct Entry {
 }
 
 /// A think's answer: what the join writes back to the entry whose stamp it still is.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Answer {
     pub body: i64,
     pub stamp: u32,
@@ -447,13 +485,12 @@ pub struct Answer {
 }
 
 /// The brains' part of a job (M10-T16): every capital as the launch found it, the relations by the core's faction indices
-/// (1 hostile, 2 friendly, 0 neutral; `stride` square), the World's rest velocity the job's rows had taken off, and the
+/// (`Relations`: 0 friendly, 1 neutral, 2 hostile), the World's rest velocity the job's rows had taken off, and the
 /// answers.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Default)]
 pub struct CapitalJob {
     pub entries: Vec<Entry>,
-    pub relations: Vec<u8>,
-    pub stride: usize,
+    pub relations: Arc<Relations>,
     pub tuning: Tuning,
     pub rest: Vector3,
     pub answers: Vec<Answer>,
@@ -463,6 +500,9 @@ pub struct CapitalJob {
     pub friendly_fire: bool,
     /// The asteroid fields, whole.
     pub fields: Vec<fields::Field>,
+    /// The jumpgates' arms, a row a gate, and the jump points that stand or form.
+    pub gates: Arc<Rows>,
+    pub points: points::Points,
     /// The stations' working guns, and who was hit by whom lately (victim, attacker): where an attacked station is fired at.
     pub guns: Vec<AimPoint>,
     pub struck_by: Vec<(i64, i64)>,
@@ -483,9 +523,7 @@ impl CapitalJob {
 
     // Whether an observer of faction `own` sees row `j` as hostile.
     fn hostile(&self, rows: &Rows, own: u32, j: usize) -> bool {
-        let seen = seen_ix(rows.flags[j], rows.faction_ix[j], own);
-        let (o, s) = (own as usize, seen as usize);
-        o < self.stride && s < self.stride && self.relations[o * self.stride + s] == 1
+        self.relations.of(own, seen_ix(rows.flags[j], rows.faction_ix[j], own)) == HOSTILE
     }
 }
 
@@ -513,17 +551,27 @@ pub fn think_all<F: Fn(i64) -> i64>(job: &mut CapitalJob, rows: &Rows, row_of: F
         if (e.age + e.ordinal).rem_euclid(period) != 0 || (e.memory.thinks > 0 && e.memory.thought_at == e.age) {
             continue;
         }
-        let Ok(r) = usize::try_from(row_of(e.spec.body)) else {
+        let Some(r) = usize::try_from(row_of(e.spec.body)).ok().filter(|r| *r < rows.positions.len()) else {
             continue; // out of the rows (parked, pooled, a tier row): it keeps its last answer
         };
-        if r >= rows.positions.len() {
+        let mut answer = think_one(job, k, rows, &row_of, r, origin, period as f64 / 60.0);
+        if job.entries[k].helm.post.is_some() {
+            job.answers.push(answer); // it goes nowhere, so nothing is in its way
             continue;
         }
-        let mut answer = think_one(job, k, rows, &row_of, r, origin, period as f64 / 60.0);
         if let (Some(c), MODE_AUTO) = (answer.helm, job.entries[k].status.mode) {
             answer.helm = Some(apart::keep(job, k, rows, &row_of, r, answer.memory.state, c));
         }
         steer_clear(job, k, rows, &row_of, grid, &mut query, r, origin, period, &mut answer);
+        if let Some(course) = off_bystanders(job, k, rows, &row_of, r, &mut answer) {
+            answer.helm = Some(apart::keep(job, k, rows, &row_of, r, answer.memory.state, course));
+            answer.detour = None;
+            steer_clear(job, k, rows, &row_of, grid, &mut query, r, origin, period, &mut answer);
+            if answer.detour.is_some() {
+                off_bystanders(job, k, rows, &row_of, r, &mut answer);
+            }
+        }
+        answer.memory.gives_way = answer.memory.gives_way.or_else(|| bystanders::line::keep_clear(job, k, rows, &row_of));
         job.answers.push(answer);
     }
 }
@@ -543,18 +591,12 @@ fn think_one<F: Fn(i64) -> i64>(
     let t = &job.tuning;
     let mut memory = e.memory.clone();
     memory.thinks += 1;
+    memory.gives_way = None;
     memory.thought_at = e.age;
     let mut answer = Answer {
         body: spec.body,
         stamp: e.stamp,
-        memory: Memory::default(),
-        helm: None,
-        detour: None,
-        detour_until: 0,
-        order: 0,
-        order_aim: None,
-        ordered: false,
-        events: 0,
+        ..Answer::default()
     };
     // A hulk thinks nothing and gives no orders: its weapons are dead and its helm is gone (D12.7).
     if rows.flags[r] & (FLAG_DISABLED | FLAG_HULK) != 0 || rows.hull_fraction[r] == 0.0 {
@@ -579,6 +621,9 @@ fn think_one<F: Fn(i64) -> i64>(
     // No part to choose and no hull to lay the guns on without a lock.
     let locked = pick.filter(|p| stealth::locks(rows, r, p.row));
     memory.aim = locked.and_then(|p| p.aim);
+    if let Some(post) = &e.helm.post {
+        return on_post::think(job, e, post, rows, row_of, r, pick, memory, answer);
+    }
     let bow_at = locked.and_then(|p| p.bow);
     let position = rows.positions[r];
     let basis = rows.bases[r];
@@ -596,8 +641,9 @@ fn think_one<F: Fn(i64) -> i64>(
     } else if e.status.charge != 0 && usize::try_from(row_of(e.status.charge)).is_ok_and(|c| is_afloat(rows, c)) {
         STATE_SCREEN
     } else if let Some(p) = pick {
-        let hold = t.stand_range_m(spec, rows, r, p.row);
-        let near = if e.memory.state == STATE_ENGAGE { 1.3 } else { 1.15 };
+        let engages = e.memory.state == STATE_ENGAGE;
+        let (_, hold) = t.bound_for(spec, rows, r, p.row, memory.aim, engages);
+        let near = if engages { 1.3 } else { 1.15 };
         if p.range_m > hold * near {
             STATE_APPROACH
         } else {
@@ -659,11 +705,10 @@ fn think_one<F: Fn(i64) -> i64>(
         STATE_SCREEN => Some(screen_course(job, k, rows, row_of, r, target_row, memory.aim, bow_at, &basis, t)),
         STATE_APPROACH | STATE_ENGAGE => {
             let j = target_row.unwrap_or(r);
-            let at = place(rows, j, memory.aim);
+            let (at, hold) = t.bound_for(spec, rows, r, j, memory.aim, memory.state == STATE_ENGAGE);
             let way = sub(at, position);
             let d = f64::from(length(way)).max(1e-3);
             let dir = div_s(way, d as f32);
-            let hold = t.stand_range_m(spec, rows, r, j);
             let closing = if memory.state == STATE_APPROACH {
                 t.approach_mps
             } else {
@@ -675,7 +720,7 @@ fn think_one<F: Fn(i64) -> i64>(
             let closing = minf(closing, steady::pace(&spec.helm, t.approach_mps, d, hold, steady::guns_m(spec, hold), brake));
             let steady = shot.is_none_or(|m| m.bow.is_none()) && steady::holds(job, k, rows, row_of, r, j, at);
             // A move for a clear shot goes round what stands in its line rather than closing on it.
-            let (base, closing, across) = shot.map_or((rows.velocities[j], closing, Vector3::ZERO), |m| (m.base, m.closing, m.velocity));
+            let (base, closing, across) = shot.map_or((targets::drift(rows, j, t), closing, Vector3::ZERO), |m| (m.base, m.closing, m.velocity));
             let mut wanted = add(base, add(scale(dir, closing as f32), across));
             // Opening out from one that comes after it stays at a walk: each going by the other's speed, both would gain speed for ever.
             let away = -f64::from(dot(wanted, dir));
@@ -700,6 +745,33 @@ fn think_one<F: Fn(i64) -> i64>(
     answer.events |= threat_events(&e.memory, &memory);
     answer.memory = memory;
     answer
+}
+
+// The course a captain that steers itself takes instead of `answer`'s to keep clear of the civilians near it, or none when that keeps
+// clear of them. A detour is changed in place. Running into its own point it goes straight on.
+fn off_bystanders<F: Fn(i64) -> i64>(job: &CapitalJob, k: usize, rows: &Rows, row_of: &F, r: usize, answer: &mut Answer) -> Option<Course> {
+    let e = &job.entries[k];
+    let dead = rows.flags[r] & (FLAG_DISABLED | FLAG_HULK) != 0 || rows.hull_fraction[r] == 0.0;
+    if dead || e.status.mode != MODE_AUTO || answer.memory.state == STATE_WITHDRAW && e.status.exit == EXIT_AHEAD {
+        return None;
+    }
+    let target = answer.memory.target;
+    let clear = |told: &Course, on_line: bool| bystanders::keep_clear(job, k, rows, row_of, r, target, told, on_line);
+    if let Some(detour) = answer.detour {
+        if let Some((course, way)) = clear(&detour, true) {
+            (answer.detour, answer.memory.gives_way) = (Some(course), Some(way));
+        }
+        return None;
+    }
+    // With no fight it flies on as its helm holds it.
+    let told = answer.helm.unwrap_or(Course { heading: e.helm.heading, velocity: e.helm.velocity, up: e.helm.up, steady: e.helm.steady });
+    let (course, way) = clear(&told, false)?;
+    answer.memory.gives_way = Some(way);
+    if answer.memory.state == STATE_IDLE {
+        // It takes that course up again once nobody is in its way.
+        answer.memory.cruise = Some((told.heading, sub(told.velocity, job.rest)));
+    }
+    Some(course)
 }
 
 // The answer's detour: the course the helm will fly after the join (the think's own when its brain steers, else the one it
@@ -729,7 +801,7 @@ fn steer_clear<F: Fn(i64) -> i64>(
     let wish = sub(velocity, job.rest);
     let previous = e.helm.detour.map(|(_, v)| sub(v, job.rest));
     let tie = hash_int(e.ordinal);
-    // A move for a clear shot looks at its own way, and while its guns are held it is that move's to say where it goes.
+    // A move for a clear shot looks at its own way but for the jump points, and while its guns are held it is that move's to say where it goes.
     // The way through its own point was clear as it opened, and the point is held for seconds only: nothing beyond turns it off.
     let runs_in = own && answer.memory.state == STATE_WITHDRAW && e.status.exit == EXIT_AHEAD;
     let bound = !(runs_in || e.status.mode == MODE_HELD && e.status.close_in);
@@ -737,12 +809,12 @@ fn steer_clear<F: Fn(i64) -> i64>(
         fields::close(&job.fields, rows, r).into_iter().partition(|f| fields::too_dense(&e.spec.helm, rows, r, f.field));
     let looks_m = rocks::gap_range_m(&e.spec.helm, rows, r);
     let mut among = fields::stands_in(&near, rows.positions[r], 0.0) || fields::stands_in(&open, rows.positions[r], looks_m);
-    if !bound {
-        near.clear();
-    }
+    near.retain(|_| bound);
     let mut left_m = f64::INFINITY;
-    let past = if !bound || answer.memory.clear.left_m > 0.0 {
+    let past = if !bound {
         None
+    } else if answer.memory.clear.left_m > 0.0 {
+        stations::past_points(&e.spec.helm, rows, r, &job.points, (heading, wish), previous, tie)
     } else {
         let waits = answer.memory.clear.held > 0 || answer.memory.clear.looked > 0;
         let to_go = if own { goes_m(job, e, rows, row_of, r, origin, &answer.memory, wish) } else { f64::INFINITY };
@@ -756,7 +828,7 @@ fn steer_clear<F: Fn(i64) -> i64>(
             among |= close && near.len() < count;
         }
         let (bow, v, to_go) = course;
-        let round = stations::detour(&e.spec.helm, rows, row_of, r, &near, &stations::Course { heading: bow, wish: v, to_go, waits, previous }, tie);
+        let round = stations::detour(&e.spec.helm, rows, row_of, r, &stations::Fixed { fields: &near, gates: &job.gates, points: &job.points, hulls: true }, &stations::Course { heading: bow, wish: v, to_go, waits, previous }, tie);
         left_m = if round.is_none() { to_go } else { f64::INFINITY };
         round.or_else(|| (v != wish).then_some((bow, v)))
     };
@@ -783,9 +855,9 @@ fn goal_of<F: Fn(i64) -> i64>(
     match memory.state {
         STATE_APPROACH | STATE_ENGAGE => {
             let j = row(memory.target)?;
-            let target_at = place(rows, j, memory.aim);
+            let (target_at, stand_m) = job.tuning.bound_for(&e.spec, rows, r, j, memory.aim, memory.state == STATE_ENGAGE);
             let back = attitude::unit_or(sub(at, target_at), Vector3::ZERO);
-            let from = add(target_at, scale(back, job.tuning.stand_range_m(&e.spec, rows, r, j) as f32));
+            let from = add(target_at, scale(back, stand_m as f32));
             Some(fields::Goal { at: from, base: rows.velocities[j], must: false })
         }
         STATE_SCREEN => {
@@ -825,7 +897,7 @@ fn goes_m<F: Fn(i64) -> i64>(
     let at = rows.positions[r];
     let (goal, stand_m) = match memory.state {
         STATE_APPROACH | STATE_ENGAGE => match usize::try_from(row_of(memory.target)).ok().filter(|&j| j < rows.positions.len()) {
-            Some(j) => (place(rows, j, memory.aim), job.tuning.stand_range_m(&e.spec, rows, r, j)),
+            Some(j) => job.tuning.bound_for(&e.spec, rows, r, j, memory.aim, memory.state == STATE_ENGAGE),
             None => return f64::INFINITY,
         },
         STATE_WITHDRAW if e.status.exit == EXIT_FOUND => (place_of(e.status.exit_at, origin), 0.0),

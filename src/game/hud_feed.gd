@@ -109,6 +109,11 @@ func _feed_flown_weapons(input: HudInput, weapons: FlownWeapons) -> void:
 	if weapons.mode == FlownWeapons.Mode.BEAMS:
 		input.guns_ready = ready > 0.0  # beams burn on any charge
 		input.beams = "on" if weapons.beams_on() else "off"
+	if weapons.mode == FlownWeapons.Mode.MISSILES:
+		input.tubes = weapons.tubes()
+	if weapons.mode == FlownWeapons.Mode.DRIVER:
+		var driver: MassDriver = weapons.driver_state()
+		input.guns_ready = driver != null and driver.waits == MassDriver.Wait.NONE
 	input.shield_up = weapons.shield_up()
 	input.gun_bears = weapons.bears()
 	input.muzzle_position = weapons.muzzle_center()
@@ -181,6 +186,9 @@ func build_hud_input() -> HudInput:
 	input.has_reference = true
 	input.reference_position = world.universe_to_local(reference_point())  # with this frame's origin: it follows every rebase
 	if flight_reference != null and flight_reference.frame.is_set():
+		var station: Station = services.far_props.station if services.far_props != null else null
+		if station != null and is_instance_valid(station) and flight_reference.frame.id == station.home_id:
+			input.reference_position = station.nearest_hull(input.own_position)  # how far off its skin is, not its middle
 		input.reference_velocity = flight_reference.frame.rest_velocity
 		input.reference_name = flight_reference.frame.label
 	else:
@@ -202,8 +210,11 @@ func build_hud_input() -> HudInput:
 	input.weapon_speed_mps = cannon.weapon.aim_speed_mps()
 	input.weapon_lifetime_s = cannon.weapon.aim_lifetime_s()
 	input.faction = combatant.faction
-	input.hull_fraction = combatant.damageable.hull.fraction()
-	input.hull_healable = healable_share(ship.flown_body())
+	var life: ShipLife = ShipLife.of(ship.flown_body())
+	if life != null:
+		input.hull_fraction = life.share
+		input.hull_part = life.part
+		input.hull_healable = life.healable
 	input.own_spotted = Stealth.spotted(ship.flown_body().get_instance_id())
 	input.damage_layout = combatant.damageable.zones.layout
 	input.damage_zones = combatant.damageable.zone_severities()
@@ -214,8 +225,6 @@ func build_hud_input() -> HudInput:
 	input.charge_fraction = cannon.charge_fraction()
 	input.armed = player_armed()
 	input.fire_mode = cannon.mode_name()
-	if cannon.switches_beams():
-		input.beams = "on" if cannon.beams_on() else "off"
 	input.shield_up = combatant.damageable.bow_shield != null and combatant.damageable.bow_shield.is_up()
 	input.has_sight_point = cannon.swings()
 	input.sight_point = cannon.sight_point()
@@ -228,11 +237,18 @@ func build_hud_input() -> HudInput:
 			input.charge_fraction = missiles.readiness()
 			input.guns_ready = input.charge_fraction >= 1.0
 			input.weapon_speed_mps = 0.0  # a guided round needs no lead
+	var beam_reach_m: float = cannon.weapon.beam_range_m if cannon.weapon.is_lance() and not input.missiles_chosen else 0.0
 	if ship is FlownCapital:
 		_feed_flown_weapons(input, (ship as FlownCapital).weapons)
+		beam_reach_m = (ship as FlownCapital).weapons.beam_reach_m()
 	input.target = ship.targeting.selected_readout()
 	input.target_unknown = input.target != null and not ship.targeting.selection_identified
 	_feed_target(input, ship)
+	input.is_beam = beam_reach_m > 0.0
+	if input.is_beam and input.target != null:
+		var aimed := instance_from_id(input.target.id) as Targetable
+		input.beam_reaches = BeamReach.strikes(input.muzzle_position, input.target.aim_position(), beam_reach_m,
+				aimed.get_parent() as Node3D if aimed != null else null, input.target.position)
 	# The radar's contacts straight from the targetables: the candidate list is built only when something cycles it.
 	input.radar_contacts = RadarContacts.gather(tree, ship.flown_body(), ship.targeting.system.sensor_range_m)
 	input.selected_id = ship.targeting.selected_id()
@@ -242,10 +258,14 @@ func build_hud_input() -> HudInput:
 		input.capitals = CapitalContacts.gather(tree, ship.flown_body(), capital_rules.max_range_m,
 				ship.targeting.system.sensor_range_m)
 	input.minefields = MineMarks.gather(ship.global_position, combatant.faction)
+	_feed_tools(input)
 	input.status_line = status_line
+	if status_line.is_empty() and services.standing != null:
+		input.status_line = services.standing.hud_line()
 	var cargo_bay: CargoBayHost = services.cargo_bay
 	if not cargo_bay.visit_line().is_empty():
 		input.status_line = cargo_bay.visit_line()  # a cargo visit's stage and the pods' time left, above the abort's prompt
+	input.objectives = services.objectives.active()
 	input.roster = services.wings.hud_roster()
 	input.roster_color = Factions.FRIENDLY_COLOR
 	input.ship_rows = services.own_ship.hud_rows()
@@ -259,6 +279,8 @@ func build_hud_input() -> HudInput:
 	if not services.own_ship.power_text().is_empty():
 		input.ack_line = services.own_ship.power_text()  # the ship's one big gun: what it costs, and how long that lasts
 	input.prompt_line = services.interactions.prompt_line()
+	if input.prompt_line.is_empty():
+		input.prompt_line = services.welder.prompt() if services.welder.is_carried() else services.own_ship.hold_prompt()
 	var mines: String = MineMarks.warning(input.radar_contacts, combatant.faction, ship.global_position)
 	if not mines.is_empty():
 		input.ack_line = mines
@@ -279,13 +301,16 @@ func build_hud_input() -> HudInput:
 	return input
 
 
-## The share of `body`'s whole hull that will heal by itself, 0..1.
-static func healable_share(body: Node) -> float:
-	var damageable: Damageable = Damageable.of(body)
-	if damageable == null or damageable.hull.max_hp <= 0.0:
-		return 0.0
-	var cap := body as CapitalShip
-	return (cap.damage.healable() if cap != null and cap.damage != null else damageable.hull.healable()) / damageable.hull.max_hp
+# A tender's welder in a gun's place, and the ships that want it.
+func _feed_tools(input: HudInput) -> void:
+	var welder: TenderWelder = _services.welder
+	if not welder.is_carried():
+		return
+	var now: Dictionary = welder.readout()
+	input.tool_text = now["text"]
+	input.charge_fraction = now["share"]
+	input.repairs = RepairMarks.gather(welder.needs)
+	input.at_hand = welder.at_hand()
 
 
 # The target's lock and what of its hull will heal, and the damage wireframes: the flown hull's, and the target's (an unidentified
@@ -297,7 +322,8 @@ func _feed_target(input: HudInput, ship: Ship) -> void:
 	if input.target != null:
 		input.target.lock = _lock_note.shown(input.target.id, input.target.lock, SimClock.now())
 		input.target_lock_note = HudLockNote.giver_text(input.target.lock, ship.flown_body().get_instance_id())
-		input.target_healable = healable_share(body) if not input.target_unknown else 0.0
+		var life: ShipLife = ShipLife.of(body) if not input.target_unknown else null
+		input.target_healable = life.healable if life != null else 0.0
 	var wires: HudWires = _services.hud.wires if _services.hud != null else null
 	if wires == null:
 		return

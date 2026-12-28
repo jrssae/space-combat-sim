@@ -43,7 +43,7 @@ func bring_out(point: JumpVortex, ahead_m: float, velocity: Vector3) -> void:
 	for ship: CapitalShip in away:
 		_place(ship, point, ahead_m, velocity)
 		ship.set_course(-point.true_frame().basis.z, velocity)
-		transits.begin_arrival(ship, point, ship.global_position, velocity, true, 0.0, _lanes[ship].z)
+		transits.begin_arrival(ship, point, ship.global_position, velocity, true, false, _lanes[ship].z)
 		CarrierReturn.come_in(ship, point)
 		_arriving.append(ship)
 	away.clear()

@@ -58,10 +58,9 @@ func test_camera_toggle_flips_current_and_cockpit_interior() -> void:
 	assert_false(main.ship.is_cockpit_interior_visible())
 
 
-func test_the_wheel_selects_the_nearest_buoy() -> void:
-	source.push_wheel(1)
+func test_a_selected_buoy_is_on_the_snapshot() -> void:
+	assert_true(main.ship.targeting.select_by_name("NAV ALPHA"))
 	await _ticks(2)
-	assert_eq(main.ship.targeting.selected_name(), "NAV ALPHA")
 	var snap: Dictionary = main.snapshot()
 	assert_eq(snap["target_name"], "NAV ALPHA")
 	assert_almost_eq(float(snap["target_range_m"]), 500.0, 5.0)

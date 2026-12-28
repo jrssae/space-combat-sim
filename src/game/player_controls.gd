@@ -8,6 +8,8 @@ extends RefCounted
 var control_lock: ControlLock = ControlLock.new()
 ## The player's trigger over the turrets of a turreted hull.
 var turret_focus: TurretFocus = TurretFocus.new()
+## The view of a mining ship's hold while it moves.
+var hold_view: HoldView = HoldView.new()
 
 var _services: GameServices
 var _respawn: Callable
@@ -77,6 +79,7 @@ func step(delta: float) -> void:
 		return
 	if services.comms.is_open():
 		services.comms.step(adapter.sample_radial(input_source, delta))
+		hold_view.step(camera_rig, services.own_ship.flown() if services.player_alive else null, PilotCommand.new())  # the menu's stick steers nothing
 		return
 	# On a target that offers an interaction (a gate within reach, a station bay) a long hold of X runs it.
 	# A mission's opening is skipped the same way, with a hold of X.
@@ -85,7 +88,7 @@ func step(delta: float) -> void:
 	var abortable: StringName = services.autopilot_abort.offered()
 	adapter.interaction_offered = opening or abortable != &"" or services.interactions.offer() != null
 	adapter.hold.hold_s = AutopilotAbort.hold_s() if abortable != &"" else services.interactions.hold_s()
-	adapter.taps_blocked = services.controls_locked()
+	adapter.taps_blocked = services.controls_locked() or services.welder.grapple.has_ship()
 	# While an autopilot flies the ship the right stick and the mouse look around, and L3 or R3 put the view back.
 	var look_point: Variant = services.autopilot_look_point() if not tree.paused else null
 	adapter.autopilot_look = look_point != null
@@ -112,7 +115,7 @@ func step(delta: float) -> void:
 		services.interactions.run_offered()
 	var autopilot: FlightCommand = services.gates.step_player(delta) if not tree.paused else null
 	if autopilot == null and not tree.paused:
-		autopilot = services.own_ship.jump.step_player(delta)  # or a capital into its own jump point
+		autopilot = services.own_ship.step_player(delta)  # or a capital into its own jump point, or as it fades
 	if autopilot == null and not tree.paused:
 		autopilot = services.docking.step_player(delta)  # the docking autopilot flies the ship into the bay
 	if autopilot == null and not tree.paused:
@@ -121,6 +124,10 @@ func step(delta: float) -> void:
 		autopilot = services.cargo_bay.step_player(delta)  # or backs a cargo vessel in at the cargo bay
 	if autopilot == null and not tree.paused:
 		autopilot = services.launches.step_player(delta)  # a launched fighter's engines light as it clears the arm
+	if autopilot == null and not tree.paused:
+		autopilot = services.welder.grapple.step_player(delta)  # or the tender to a hull, and rests on it
+	if not tree.paused:
+		hold_view.step(camera_rig, services.own_ship.flown() if services.player_alive else null, pc)
 	if autopilot != null:
 		pc.flight = autopilot
 	_apply_debug_holds(pc, delta)
@@ -131,6 +138,9 @@ func step(delta: float) -> void:
 		services.combatant.apply_commands(pc.flight, pc.combat)
 	if not tree.paused:
 		turret_focus.step(services.combatant, pc.combat.fire and services.player_alive, SimCore.for_tree(tree))
+		services.welder.pull(pc.combat.fire)
+		if pc.combat.fire_pressed and services.player_alive:
+			services.own_ship.fire_hold()
 	if look_point != null:
 		camera_rig.set_autopilot_look(delta, look_point, pc.ui.look_stick, pc.ui.look_mouse_px, pc.ui.look_reset)
 	elif not tree.paused:
@@ -186,8 +196,8 @@ func _target_for_autotrack() -> bool:
 	return ship.targeting.system.has_selection() or ship.targeting.select_nearest_hostile()
 
 
-## The mouse flies the ship and works the targets (architecture §6.1): its motion and wheel go to the input source, which
-## hands them to the adapter once per physics tick.
+## The mouse flies the ship (architecture §6.1): its motion, and the wheel that moves the camera, go to the input source,
+## which hands them to the adapter once per physics tick.
 func input(event: InputEvent) -> void:
 	var source := _services.input_source as GodotInputSource
 	if source == null:
@@ -209,6 +219,8 @@ func handle_ui(ui: UiCommand) -> void:
 		services.pause_menu.on_pause_action()
 	if ui.toggle_camera:
 		services.camera_rig.toggle()
+	if ui.camera_steps != 0:
+		CameraPlaces.step(services.camera_rig, ui.camera_steps)
 	if ui.reset and services.mission == null:  # no respawn in a mission
 		_respawn.call()
 	if ui.toggle_overlay:

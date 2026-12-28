@@ -57,6 +57,9 @@ var _moving: Array[Dictionary] = []
 var _shared: Dictionary[String, Node3D] = {}
 var _glows: Array[MeshInstance3D] = []
 var _glow_material: StandardMaterial3D = null
+# The aim the heads `turn` moves show (NAN: none yet).
+var _shown_azimuth: float = NAN
+var _shown_elevation: float = NAN
 
 
 ## The manifest's `turret` entry of `asset_id` when it is a rig, else empty.
@@ -94,8 +97,12 @@ func pose(p_deploy: float, p_charge: float, p_next: int = 0) -> void:
 		_show_charge()
 
 
-## Turns every head but the mount's own to an azimuth and elevation (rad); `TurretMount.turn_to` turns the first.
+## Turns every head but the mount's own to an azimuth and elevation (rad), unless they show it already; `TurretMount.turn_to` turns the first.
 func turn(azimuth: float, elevation: float) -> void:
+	if azimuth == _shown_azimuth and elevation == _shown_elevation:
+		return
+	_shown_azimuth = azimuth
+	_shown_elevation = elevation
 	for k: int in range(1, _yaws.size()):
 		_yaws[k].rotation = Vector3(0.0, azimuth, 0.0)
 		_pitches[k].rotation = Vector3(elevation, 0.0, 0.0)
@@ -134,24 +141,24 @@ static func move(target: Node3D, at: Vector3, motion: Dictionary, p_deploy: floa
 	var share: float = share_of(motion, p_deploy)
 	match String(motion.get("kind", "")):
 		"slide":
-			target.position = at + _vec3(motion.get("from")).lerp(_vec3(motion.get("to")), share)
+			target.position = at + JsonFile.vec3(motion.get("from")).lerp(JsonFile.vec3(motion.get("to")), share)
 		"hinge":
 			var degrees: float = lerpf(float(motion.get("from_deg", 0.0)), float(motion.get("to_deg", 0.0)), share)
-			target.basis = Basis(_vec3(motion.get("axis")).normalized(), deg_to_rad(degrees))
+			target.basis = Basis(JsonFile.vec3(motion.get("axis")).normalized(), deg_to_rad(degrees))
 		"scale":
-			target.scale = _vec3(motion.get("from")).lerp(_vec3(motion.get("to")), share)
+			target.scale = JsonFile.vec3(motion.get("from")).lerp(JsonFile.vec3(motion.get("to")), share)
 
 
 func _read(entry: Dictionary) -> void:
 	for h: Variant in entry.get("heads", []):
-		heads.append(_vec3(h))
+		heads.append(JsonFile.vec3(h))
 	if heads.is_empty():
 		heads.append(Vector3.ZERO)
-	trunnion = _vec3(entry.get("trunnion"))
+	trunnion = JsonFile.vec3(entry.get("trunnion"))
 	for m: Variant in entry.get("pitch_muzzles", []):
-		muzzles.append(_vec3(m))
+		muzzles.append(JsonFile.vec3(m))
 	for l: Variant in entry.get("lenses", []):
-		lenses.append(_vec3(l))
+		lenses.append(JsonFile.vec3(l))
 	volley = maxi(int(entry.get("volley", 1)), 1)
 	muzzle_radius_m = float(entry.get("muzzle_radius_m", muzzle_radius_m))
 	deploy_s = float(entry.get("deploy_s", deploy_s))
@@ -185,7 +192,7 @@ func _build(mount: TurretMount, entry: Dictionary) -> void:
 				if holder.get_parent() != null:
 					holder.get_parent().remove_child(holder)
 				parent.add_child(holder)
-			var at: Vector3 = heads[head] if node_name == YAW else _vec3(item.get("origin"))
+			var at: Vector3 = heads[head] if node_name == YAW else JsonFile.vec3(item.get("origin"))
 			holder.position = at
 			var mesh: Mesh = MeshAssets.section_mesh(dir, entry.get("mesh", {}), String(item.get("file", "")))
 			if mesh != null:
@@ -256,8 +263,3 @@ func glows_now(lens: int) -> bool:
 	if lenses.size() != muzzles.size() or muzzles.is_empty():
 		return true
 	return posmod(lens - next_barrel, muzzles.size()) < maxi(volley, 1)
-
-
-static func _vec3(v: Variant) -> Vector3:
-	var a: Array = v if v is Array else []
-	return Vector3(float(a[0]), float(a[1]), float(a[2])) if a.size() >= 3 else Vector3.ZERO

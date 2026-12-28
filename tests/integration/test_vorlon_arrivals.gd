@@ -4,7 +4,7 @@ extends TestSteps
 ## ship leaves the funnel with the speed it was given either way.
 
 const VORLONS: Array[StringName] = [&"vorlon_destroyer", &"vorlon_heavy_cruiser"]
-const EXIT_MPS: float = 80.0
+const EXIT_MPS: float = 60.0
 
 var tw: TierWorld
 var _saved: Dictionary = {}
@@ -39,7 +39,7 @@ func _come_out(ship: CapitalShip, fighting: bool = false) -> PackedFloat64Array:
 	pool.prepare(1)
 	var transits: VortexTransits = VortexTransits.attach(tw.world)
 	var point: JumpVortex = pool.open_for(tw.world.to_universe(ship.global_position), Vector3.FORWARD, ship.widest_m(), JumpVortex.Direction.ARRIVAL, false, ship)
-	assert_true(transits.begin_arrival(ship, point, ship.global_position, tw.world.rest_velocity() + Vector3.FORWARD * EXIT_MPS, true, 0.0, 0.0, fighting))
+	assert_true(transits.begin_arrival(ship, point, ship.global_position, tw.world.rest_velocity() + Vector3.FORWARD * EXIT_MPS, true, false, 0.0, fighting))
 	var nose := func() -> float: return (-ship.global_basis.z).dot(Vector3.FORWARD)
 	var out := PackedFloat64Array([nose.call()])
 	for _i: int in 3000:

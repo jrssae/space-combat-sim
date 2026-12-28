@@ -8,7 +8,7 @@ use godot::prelude::*;
 
 use std::sync::Mutex;
 
-use crate::kernels::flight::{self, Applied, Body, Cmd, Rest, Spec};
+use crate::kernels::flight::{self, Applied, Body, Cmd, Drive, Rest, Spec};
 use crate::rows::FLAG_RIGID;
 use crate::sim_core::ScsSimCore;
 use crate::threads::{self, Pass, Threads};
@@ -18,7 +18,7 @@ use crate::v3::{sub, xform_inv};
 pub const CMD_SCALARS: usize = 4;
 /// Per ship per tick: strafe (x, y, 0), rot, track_dir_b, track_rate_b, face_dir_b, env_accel (world frame).
 pub const CMD_VECTORS: usize = 6;
-/// Per ship per tick: brake, autotrack, assist_on, has_propellant.
+/// Per ship per tick: brake, autotrack, assist_on, and the drive (`flight::Drive`).
 pub const CMD_FLAGS: usize = 4;
 /// Per ship, when the caller supplies the state instead of the physics server: basis rows 0 to 2, linear velocity,
 /// angular velocity (world frame).
@@ -38,11 +38,11 @@ struct Slot {
     body: Body,
     pod_yaw_smoothed: f64,
     // Row flight (M5-T31): a ship whose native pilot commands it from the core's row flies with no GDScript gather; its
-    // body, and the assist and propellant flags GDScript sets when they change.
+    // body, and the assist and drive flags GDScript sets when they change.
     body_id: i64,
     row_mode: bool,
     assist_on: bool,
-    has_propellant: bool,
+    drive: Drive,
     // What the ship's speed is read against when it is not the World's rest (M6-T08): the player's reference.
     rest: Option<Rest>,
 }
@@ -55,7 +55,7 @@ struct Item {
     env_w: Vector3,
     rest: Rest,
     assist_on: bool,
-    has_propellant: bool,
+    drive: Drive,
     basis: Basis,
     v_w: Vector3,
     w_w: Vector3,
@@ -87,7 +87,7 @@ fn fly(slot: &Slot, item: &mut Item, dt: f64) {
         item.rest,
         item.assist_on,
         dt,
-        item.has_propellant,
+        item.drive,
         &mut item.forces,
     ));
     item.pod_yaw = pod_yaw;
@@ -166,7 +166,7 @@ impl ScsFlightStep {
             body_id: 0,
             row_mode: false,
             assist_on: true,
-            has_propellant: true,
+            drive: Drive::Full,
             rest: None,
         };
         if let Some(free) = self.slots.iter().position(Option::is_none) {
@@ -209,16 +209,26 @@ impl ScsFlightStep {
         }
     }
 
+    /// The mass (kg) and body-frame inertia the ship of `slot` has from now on, its load counted; its thrust, its nozzles and
+    /// the assist state stay.
+    #[func]
+    fn set_load(&mut self, slot: i64, mass: f64, inertia: Vector3) {
+        if let Some(s) = self.slot_mut(slot) {
+            s.body.spec.mass = mass;
+            s.body.spec.inertia = inertia;
+        }
+    }
+
     /// Row flight (M5-T31): with `on`, the ship of `slot` (body `body_id`) flies its native pilot's row command with no
     /// gathered command whenever the core has that command and a row for the body; `assist_on` (the assist and not a
-    /// hulk) and `has_propellant` stand in for the gathered flags until set again. Off, it is flown only when gathered.
+    /// hulk) and `drive` (`flight::Drive`) stand in for the gathered flags until set again. Off, it is flown only when gathered.
     #[func]
-    fn set_row_flight(&mut self, slot: i64, body_id: i64, on: bool, assist_on: bool, has_propellant: bool) {
+    fn set_row_flight(&mut self, slot: i64, body_id: i64, on: bool, assist_on: bool, drive: i64) {
         if let Some(s) = self.slot_mut(slot) {
             s.body_id = body_id;
             s.row_mode = on;
             s.assist_on = assist_on;
-            s.has_propellant = has_propellant;
+            s.drive = Drive::of(drive as u8);
         }
     }
 
@@ -449,7 +459,7 @@ impl ScsFlightStep {
             }
             item.env_w = vc[i * CMD_VECTORS + 5];
             item.assist_on = fl[i * CMD_FLAGS + 2] != 0;
-            item.has_propellant = fl[i * CMD_FLAGS + 3] != 0;
+            item.drive = Drive::of(fl[i * CMD_FLAGS + 3]);
             item.applied = None;
             let slot = self.slots[item.slot].as_ref().expect("checked above");
             item.pod_yaw = slot.pod_yaw_smoothed;
@@ -549,7 +559,7 @@ impl ScsFlightStep {
                 };
                 rc.apply_to(&mut cmd);
                 item.assist_on = slot.assist_on;
-                item.has_propellant = slot.has_propellant;
+                item.drive = slot.drive;
                 item.rest = slot.rest.unwrap_or(world_rest);
                 item.applied = None;
                 item.pod_yaw = slot.pod_yaw_smoothed;
@@ -772,13 +782,15 @@ pub(crate) fn body_from_arrays(
         counts[g] += 1;
     }
     let axes = torque_axes.as_slice();
+    let axes = [axes[0], axes[1], axes[2], axes[3]];
     Some(Body {
+        trims: flight::trims(&spec, &axes),
         main_total: spec.pod_main_thrust * (counts[0] + counts[1]) as f64,
         retro_total: spec.pod_retro_thrust * (counts[2] + counts[3]) as f64,
         spec,
         nozzle_groups: groups,
         nozzle_positions: nozzle_positions.as_slice().to_vec(),
         nozzle_exhausts: nozzle_exhausts.as_slice().to_vec(),
-        torque_axes: [axes[0], axes[1], axes[2], axes[3]],
+        torque_axes: axes,
     })
 }

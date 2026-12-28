@@ -27,7 +27,7 @@ enum RadarMark { SHIP, CIVILIAN, NAVIGATION, STATION }
 
 ## What the pilot reads ("NAV ALPHA"); the console selects targets by it.
 @export var display_name: String = ""
-## IFF (§14.9, `Factions`). Buoys are `neutral`; ships carry their own.
+## IFF (§14.9, `Factions`). Navigation marks are `Factions.NAVIGATION`; ships carry their own.
 @export var faction: StringName = &"neutral"
 ## The faction this ship broadcasts instead of its own while it is disguised (M10-T02): `&""` for none. Everyone but its own side
 ## reads it in place of `faction`, the HUD, the radar, the target lists and the AI alike, until `reveal` takes it off.
@@ -57,6 +57,11 @@ var interaction: TargetInteraction = null
 		_sync_broadcaster()
 		if is_inside_tree():
 			ContactScan.touch(get_parent())  # the core keeps the reach with the body's other attributes
+## A warship is silent to its enemies until they are near enough to tell what it is, unless a mission keeps its transponder on.
+var transponder_on: bool = false:
+	set(value):
+		transponder_on = value
+		set_stealth(_stealth)
 ## World-frame velocity of the marked object, m/s, for owners that move kinematically (a drifting buoy keeps it
 ## current). Ignored when the parent is a RigidBody3D: its `linear_velocity` is the truth.
 var velocity: Vector3 = Vector3.ZERO
@@ -64,6 +69,9 @@ var velocity: Vector3 = Vector3.ZERO
 
 ## Lookups of an owner's hull so far (M4-T34): a work count for tests and profiling, never gameplay.
 static var hull_lookups: int = 0
+
+# The stealth it was given last (`set_stealth`).
+var _stealth: Stealth.Level = Stealth.Level.NONE
 
 static var _broadcasters: Array[Targetable] = []
 # The radar marks the native core's rows do not carry, by marker id: navigation targets, stations and civilian hulls that are
@@ -150,7 +158,8 @@ func is_active() -> bool:
 	return parent != null and parent.can_process() and not (parent is Ship and (parent as Ship).inside_station) and not VortexCover.hides(parent)
 
 
-## Hull 0..1 of the owner (its `Damageable` sibling), or -1 when it has none (a buoy).
+## The hull points left of the owner, 0..1 (its `Damageable` sibling), or -1 when it has none (a buoy). What the pilot reads is
+## `ShipLife`.
 func get_hull_fraction() -> float:
 	var damageable: Damageable = _owner_hull()
 	return damageable.hull.fraction() if damageable != null else -1.0
@@ -164,11 +173,12 @@ func get_bounding_radius() -> float:
 
 func get_target_velocity() -> Vector3:
 	var body := get_parent() as RigidBody3D
-	if body != null:
+	if body != null and not body.is_in_group(WorldFrame.ANCHORED_GROUP):
 		return body.linear_velocity
-	# A marker on something tied to the World's anchor (a buoy, a gate) holds its own motion against the anchor (M6-T08).
+	# A marker on something tied to the World's anchor (a buoy, a gate, a navigation point) holds its own motion against the
+	# anchor (M6-T08).
 	var owner_node: Node = get_parent()
-	if owner_node != null and owner_node.is_in_group(WorldFrame.ANCHORED_GROUP):
+	if owner_node != null and (owner_node is NavPoint or owner_node.is_in_group(WorldFrame.ANCHORED_GROUP)):
 		var world: WorldFrame = WorldFrame.of(owner_node)
 		if world != null:
 			return velocity + world.anchored_velocity()
@@ -200,14 +210,19 @@ func faction_seen_by(observer: StringName) -> StringName:
 	return Transponder.seen_faction(faction, transponder, observer)
 
 
-## Gives this ship stealth of `level` (`Stealth`), or takes it away.
+## Gives this ship stealth of `level` (`Stealth`), or takes it away: a warship without any is still silent to its enemies.
 func set_stealth(level: Stealth.Level) -> void:
+	_stealth = level
 	var body: Node = get_parent()
-	if body != null:
-		Stealth.set_level(body.get_instance_id(), level)
+	if body == null:
+		return
+	if level == Stealth.Level.NONE and kind == Kind.CAPITAL and role != Role.CIVILIAN and not transponder_on:
+		level = Stealth.Level.QUIET
+	Stealth.set_level(body.get_instance_id(), level)
 
 
-## How far ship `observer_id` (its body) hears this one, m: its broadcast range, but a hostile stealthy ship is silent until locked.
+## How far ship `observer_id` (its body) hears this one, m: its broadcast range, but a hostile stealthy ship is silent until locked, and
+## any other hostile warship until it is near (`Stealth.reach_to`).
 func broadcast_to(observer_id: int) -> float:
 	if not Stealth.any() or get_parent() == null:
 		return broadcast_range_m
@@ -233,11 +248,33 @@ func to_target_info() -> TargetInfo:
 	info.broadcast_range_m = broadcast_range_m
 	info.role = role
 	info.station = station
+	if station and get_parent() is Station:
+		info.skin = (get_parent() as Station).nearest_hull
+	info.disabled = StoppedShips.cannot_move(get_parent())
 	info.interaction_kind = interaction.kind if interaction != null else &""
 	if damageable != null:
+		var parent: Node = get_parent()
+		if parent is CapitalShip or parent is Station:
+			note_life(info, parent)
 		info.damage_layout = damageable.zones.layout
 		info.damage_zones = damageable.zone_severities()
 	return info
+
+
+## Where the distance from `from` to the target with this id is counted to: the nearest hull of a station, else `at`, where it is.
+static func near_point_of(id: int, from: Vector3, at: Vector3) -> Vector3:
+	var marker := instance_from_id(id) as Targetable if id != 0 and is_instance_id_valid(id) else null
+	var its_station := marker.get_parent() as Station if marker != null and marker.station else null
+	return its_station.nearest_hull(from) if its_station != null else at
+
+
+## Puts how near `ship`, one with sections, is to being lost on `info`, and what its hull warns of.
+static func note_life(info: TargetInfo, ship: Node) -> void:
+	var life: ShipLife = ShipLife.of(ship)
+	if life != null:
+		info.hull_fraction = life.share
+		info.hull_part = life.part
+	info.warning = CapitalOverheat.warning_of(ship)
 
 
 # The owner's hull (`Damageable.of(parent)`), found once while in the tree: the player's candidate list asks for it for

@@ -4,7 +4,8 @@ use std::f64::consts::TAU;
 use godot::builtin::Vector3;
 
 use crate::brain_maths::{self, FlightCmd, Pcg, Temperament, hash_seed};
-use crate::kernels::pilot;
+use crate::relations;
+use crate::rows::Rows;
 use crate::station_target::is_station;
 use crate::surface;
 use crate::v3::{
@@ -13,7 +14,7 @@ use crate::v3::{
 
 use super::attack_brain::AttackBrainState;
 use super::attack_slash::SlashState;
-use super::capital_run::{CapitalRun, KIND_CAPITAL};
+use super::capital_run::{CapitalRun, KIND_CAPITAL, LEG_INBOUND};
 use super::steer::{Wish, may_attack, seek_velocity};
 use super::tick::Tick;
 use super::{
@@ -33,6 +34,9 @@ const ATTACK_W_COVER: f64 = 1.0;
 const ATTACK_W_GROUP: f64 = 0.5;
 // A plain wing's wingman leaves its lead's target to the lead while it has another in reach: the wing spreads its fire.
 const ATTACK_W_SPREAD: f64 = 0.5;
+// What a raider goes for first, whatever else speaks for a target: who shoots at it, then a hauler that can still move, then the rest.
+const RAIDER_FIRST: f64 = 200.0;
+const RAIDER_PREY: f64 = 100.0;
 const ATTACK_CLOSING_FULL_MPS: f64 = 200.0;
 const ATTACK_SCORE_BASE: f64 = 0.3;
 const ATTACK_SCORE_SPAN: f64 = 0.5;
@@ -56,6 +60,8 @@ pub(super) struct AttackState {
     aim_answers: bool,
     // Where this think's run is headed (the target, or the point of a big hull it aims at); none without a target.
     pub(super) goal: Option<Vector3>,
+    // How far before `goal` a run on a hull breaks off, m; 0 for anything else.
+    pub(super) goal_break_m: f64,
     time_s: f64,
     pub(super) transit: bool,
     pub(super) passive: bool,
@@ -71,6 +77,8 @@ pub(super) struct AttackState {
     // The runs on a capital ship, when that is the target.
     run: CapitalRun,
     on_capital: bool,
+    // The part of its prey a raider aims at (the prey's frame) and how near it a shot must land.
+    pub(super) part: Option<(Vector3, f64)>,
 }
 
 impl AttackState {
@@ -85,6 +93,7 @@ impl AttackState {
             aim_slot: -1,
             aim_answers: false,
             goal: None,
+            goal_break_m: 0.0,
             time_s: 0.0,
             transit: false,
             passive: false,
@@ -99,6 +108,7 @@ impl AttackState {
             slash: SlashState::new(profile.tactics),
             run: CapitalRun::new(seed),
             on_capital: false,
+            part: None,
         };
         s.reset();
         s
@@ -204,7 +214,7 @@ impl AttackState {
             if !at_will && !may_attack(tick, ctx, h) {
                 continue;
             }
-            if tick.raider_shuns(row) {
+            if tick.raider_shuns(row) || leaves_adrift(tick, row) {
                 continue;
             }
             let los = tick.lists.offsets[h];
@@ -243,11 +253,12 @@ impl AttackState {
                     value += ATTACK_W_GROUP;
                 }
             }
-            let rank = if spread_from > 0 && id == spread_from {
-                value - ATTACK_W_SPREAD
-            } else {
-                value
-            };
+            let rank = raider_rank(tick, row)
+                + if spread_from > 0 && id == spread_from {
+                    value - ATTACK_W_SPREAD
+                } else {
+                    value
+                };
             if rank > best_rank {
                 best_rank = rank;
                 best = value;
@@ -260,7 +271,7 @@ impl AttackState {
             && at_will
             && let Ok(j) = usize::try_from(tick.rows.row_of_id(answer))
             && tick.rows.surface(j).is_some()
-            && tick.relation(j) == pilot::HOSTILE
+            && tick.relation(j) == relations::HOSTILE
             && !tick.raider_shuns(j)
             && tick.contacts.contains(&(j as i32))
         {
@@ -269,8 +280,8 @@ impl AttackState {
             let value = ATTACK_W_ANSWER
                 + ATTACK_W_NEAR * clampf(1.0 - d * ATTACK_INV_SENSOR_RANGE, 0.0, 1.0)
                 + if answer == keep_id { ATTACK_KEEP_BONUS } else { 0.0 };
-            if value > best_rank {
-                best_rank = value;
+            let rank = raider_rank(tick, j) + value;
+            if rank > best_rank {
                 best = value;
                 self.target = j as i32;
                 self.target_id = answer;
@@ -286,7 +297,7 @@ impl AttackState {
             best = ATTACK_W_NEAR * clampf(1.0 - d * ATTACK_INV_SENSOR_RANGE, 0.0, 1.0);
         }
         if self.target < 0 {
-            if tick.d.objective >= 0 && !stands_down(ctx.order) && !ctx.strayed && !self.passive {
+            if tick.d.objective >= 0 && !leaves_adrift(tick, tick.d.objective as usize) && !stands_down(ctx.order) && !ctx.strayed && !self.passive {
                 self.target = tick.d.objective;
                 self.target_id = tick.rows.ids[tick.d.objective as usize];
                 self.target_is_objective = true;
@@ -319,6 +330,7 @@ impl AttackState {
         self.transit = false;
         self.goal = None;
         self.on_capital = false;
+        self.part = None;
         if self.target < 0 {
             self.brain.firing = false;
             return false;
@@ -364,6 +376,17 @@ impl AttackState {
         self.brain.aim_offset_rad = aim;
         self.slash.aim_offset_rad = aim;
         let t = self.target as usize;
+        // A raider's prey, big or small, is stopped and not destroyed: runs at one of its engines, or at its guns while it shoots.
+        if let Some(prey) = tick.prey(t) {
+            self.uses_slash = false;
+            self.on_capital = true;
+            let guns = tick.shot_at_by == self.target_id;
+            let firing = self.run.stop(tick, ship, &mut self.brain, &prey, guns, t, self.target_id, dt, cmd, wish);
+            self.brain.firing = firing;
+            self.goal = Some(self.run.goal);
+            self.part = self.run.aim_local.map(|at| (at, prey.part_m()));
+            return firing;
+        }
         // A capital ship is taken by attack runs on its subsystems, set up where its arcs cover least (D12.10).
         if on_hull
             && tick.rows.kinds[t] == KIND_CAPITAL
@@ -387,6 +410,7 @@ impl AttackState {
             );
             self.brain.firing = firing;
             self.goal = Some(self.run.goal);
+            self.goal_break_m = if self.run.leg == LEG_INBOUND { runs.fire_to_m } else { 0.0 };
             return firing;
         }
         // A run on a big hull goes for one of its weapon mounts, else its nearest skin: a point, flown as a gun run
@@ -403,6 +427,7 @@ impl AttackState {
             )
         };
         self.goal = Some(target_position);
+        self.goal_break_m = if on_hull { self.brain.tactics.break_range_m } else { 0.0 };
         if self.uses_slash {
             self.slash.engage(
                 tick,
@@ -440,21 +465,23 @@ impl AttackState {
 
     // Where a run on big hull `t` aims and the row that point rides on: the mount it aimed at last while that
     // still works (once the hull's guns hit the ship, the nearest that has it as its target), else the nearest
-    // working mount on a hostile hull (the weapon systems first), else the hull's nearest
+    // working mount of that hull and its turning sections (the weapon systems first), else the hull's nearest
     // skin. Equal distances go to the lower slot.
     fn hull_aim(&mut self, tick: &Tick, t: usize) -> (Vector3, usize) {
         let from = tick.p.position;
+        let hull = whole_hull(tick.rows, t);
+        let ours = |sp: &&SubPoint| {
+            let j = sp.row as usize;
+            j < tick.rows.ids.len() && whole_hull(tick.rows, j) == hull && tick.relation(j) == relations::HOSTILE
+        };
         let mut best: Option<(f32, Vector3, usize, u32)> = None;
         let fires_on_us = |sp: &SubPoint| sp.target != 0 && sp.target == tick.rows.body_ids[tick.own_row];
         let hit = tick.p.last_attacker_id == self.target_id && tick.p.now_s - tick.p.last_hit_s <= HIT_BY_GUNS_S;
         let turns = hit
             && !self.aim_answers
-            && tick.points.iter().any(|sp| (sp.row as usize) < tick.rows.ids.len() && tick.relation(sp.row as usize) == pilot::HOSTILE && fires_on_us(sp));
-        for sp in tick.points {
+            && tick.points.iter().filter(ours).any(fires_on_us);
+        for sp in tick.points.iter().filter(ours) {
             let j = sp.row as usize;
-            if j >= tick.rows.ids.len() || tick.relation(j) != pilot::HOSTILE {
-                continue;
-            }
             if turns && !fires_on_us(sp) {
                 continue;
             }
@@ -538,6 +565,11 @@ impl AttackState {
         (out[0], out[1])
     }
 
+    // Whether it holds its range off a raider's prey (`CapitalRun::holds_off`).
+    pub(super) fn holds_off(&self) -> bool {
+        self.part.is_some() && self.run.holds_off
+    }
+
     pub(super) fn describe(&self, d: &mut Describe) {
         if self.target < 0 && self.target_id == 0 {
             d.state = "no target".to_string();
@@ -585,13 +617,38 @@ impl AttackState {
     }
 }
 
+// Whether a raider leaves row `j` alone: a hauler that cannot move any more, unless it shoots at it. Whom a pilot's people spare is
+// another matter (`Rows::spares`): those are not among its hostiles.
+fn leaves_adrift(tick: &Tick, j: usize) -> bool {
+    tick.prey(j).is_some_and(|p| p.is_stopped()) && tick.rows.ids[j] != tick.shot_at_by
+}
+
+// How far up row `j` stands in a raider's order; 0 for any other pilot.
+fn raider_rank(tick: &Tick, j: usize) -> f64 {
+    if tick.shot_at_by != 0 && tick.rows.ids[j] == tick.shot_at_by {
+        RAIDER_FIRST
+    } else if tick.prey(j).is_some() {
+        RAIDER_PREY
+    } else {
+        0.0
+    }
+}
+
+// The body of the hull row `j` belongs to: its own, or for a turning section the one it goes by.
+fn whole_hull(rows: &Rows, j: usize) -> i64 {
+    match rows.surface(j) {
+        Some(s) if s.named_by != 0 => s.named_by,
+        _ => rows.body_ids[j],
+    }
+}
+
 // The hostile station whose skin is nearest the ship within its sensors' reach, and how far off that is: what a pilot free to
 // attack goes for with no ship to fight and nowhere it is sent.
 fn station_near(tick: &Tick) -> Option<(usize, f64)> {
     let at = tick.p.position;
     let near = |&h: &u32| {
         let j = h as usize;
-        let hostile = tick.relation(j) == pilot::HOSTILE && is_station(tick.rows, j) && tick.rows.hull_fraction[j] != 0.0;
+        let hostile = tick.relation(j) == relations::HOSTILE && is_station(tick.rows, j) && tick.rows.hull_fraction[j] != 0.0;
         if !hostile || f64::from(distance(tick.rows.positions[j], at)) - tick.rows.radii[j] > SENSOR_RANGE_M {
             return None;
         }

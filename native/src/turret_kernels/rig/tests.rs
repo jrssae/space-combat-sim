@@ -1,5 +1,6 @@
 // The rig's unit tests: the deployment, the limits, the volleys and the charge, beside the kernels.
 use std::f64::consts::{FRAC_PI_2, PI};
+use std::sync::Arc;
 
 use godot::builtin::Vector3;
 
@@ -38,6 +39,7 @@ fn gun() -> Gun {
         elevation_rad_s: 45_f64.to_radians(),
         color: [1.0; 4],
         look: 0,
+        toughness: 1,
     }
 }
 
@@ -167,7 +169,7 @@ fn a_mount_not_out_holds_no_target_and_is_not_picked_for() {
     assert_eq!((m.target[stowed], m.burst_fired[stowed]), (0, 0));
     assert_eq!(m.elevation[stowed], FRAC_PI_2, "it shows its parked pose");
     let mut job = PickJob::default();
-    job.take_from(&m, &Memory::default(), &[], 0, &Hulls::default(), &Latch::default(), &[]);
+    job.take_from(&m, &Memory::default(), &Arc::default(), &Hulls::default(), &Latch::default(), &[]);
     assert_eq!(job.mounts.iter().map(|p| p.slot).collect::<Vec<_>>(), vec![plain as u32], "only the mount that is out picks");
     assert_eq!(job.points.len(), 0, "ship turrets are no aim points");
     m.rig_mut(stowed).want = true;
@@ -175,7 +177,7 @@ fn a_mount_not_out_holds_no_target_and_is_not_picked_for() {
         m.deploy_tick(stowed, DT);
     }
     assert!(m.ready(stowed));
-    job.take_from(&m, &Memory::default(), &[], 0, &Hulls::default(), &Latch::default(), &[]);
+    job.take_from(&m, &Memory::default(), &Arc::default(), &Hulls::default(), &Latch::default(), &[]);
     assert_eq!(job.mounts.len(), 2);
     assert!(job.mounts.iter().all(|p| p.limits.is_none()), "a mount that only stows has no limits");
 }

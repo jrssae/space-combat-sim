@@ -110,6 +110,30 @@ func test_a_gate_asks_its_control_for_every_ship() -> void:
 	assert_true(lines[0].begins_with("JUMPGATE"), "the console names the place: %s" % lines[0])
 
 
+func test_a_ship_lost_in_line_is_dropped_before_anything_asks_where_it_is() -> void:
+	var gate: Jumpgate = Jumpgate.create("JUMPGATE")
+	add_child_autofree(gate)
+	await get_tree().physics_frame
+	var ships: Array[Node3D] = []
+	for i: int in 3:
+		var ship := RigidBody3D.new()
+		add_child_autofree(ship)
+		ship.global_position = gate.global_transform * Vector3(80.0 * i, 0.0, -900.0)
+		ships.append(ship)
+	gate.traffic.ask_departure([ships[0], ships[1]] as Array[Node3D], func(_s: Node3D) -> void: pass, {}, "wing")
+	gate.traffic.ask_departure([ships[2]] as Array[Node3D], func(_s: Node3D) -> void: pass)
+	await wait_physics_frames(3)
+	var line: GateLine = (gate.traffic.rules as GateTraffic).line
+	assert_true(line.has_way(gate.traffic.entry_of(ships[0])), "the first group has the way")
+	assert_eq(gate.departing(), 3)
+	ships[0].free()
+	ships[2].free()
+	assert_false(line.helm_running())
+	await wait_physics_frames(3)
+	assert_eq(gate.departing(), 1, "both lost ones are out of the line")
+	assert_not_null(gate.traffic.ticket_of(ships[1]), "and the one left goes on")
+
+
 func test_no_caller_hands_a_ship_to_the_gate_but_its_traffic_control() -> void:
 	# Every gate user asks the gate's traffic control: the gate has no way in of its own, and only its rules hand a ship to
 	# its mouth.
@@ -124,6 +148,21 @@ func test_no_caller_hands_a_ship_to_the_gate_but_its_traffic_control() -> void:
 			if hands:
 				offenders.append("%s:%d" % [path, i + 1])
 	assert_eq(offenders, PackedStringArray(), "only the traffic control hands ships to a gate")
+
+
+func test_a_group_whose_leader_is_lost_has_another_until_one_went_through() -> void:
+	var control := TrafficControl.new(_Counting.new(), "test")
+	add_child_autofree(control)
+	var ships: Array[Node3D] = _ships(4)
+	var ticket: TrafficTicket = control.ask_departure(ships, Callable(), {}, "group")
+	control.cancel(ships[2])
+	assert_eq(ticket.leader, ships[0], "one of the others left")
+	control.cancel(ships[0])
+	assert_eq(ticket.leader, ships[1], "the next one leads")
+	ticket.through_s = 5.0  # it went through: the opening is held from then for the rest
+	control.drop_entry(ticket.entry_of(ships[1]))
+	assert_eq(ticket.leader, ships[1])
+	assert_eq(ticket.entries.size(), 1)
 
 
 func test_a_group_asked_over_a_tick_joins_one_ticket() -> void:
@@ -151,3 +190,18 @@ func _scripts_under(dir: String) -> PackedStringArray:
 	for sub: String in DirAccess.get_directories_at(dir):
 		out.append_array(_scripts_under(dir.path_join(sub)))
 	return out
+
+
+func test_a_capital_lost_in_line_leaves_nothing_behind() -> void:
+	var rules := GateTraffic.new(Jumpgate.new())
+	autofree(rules.gate)
+	var lost := CapitalShip.new()
+	var here: CapitalShip = autofree(CapitalShip.new())
+	for ship: CapitalShip in [lost, here]:
+		rules._rooms[ship] = HullRoom.new(ship)
+	var entry: Dictionary = {"body": lost}
+	lost.free()
+	rules.let_go(null, entry)
+	assert_eq(rules._rooms.size(), 1, "the lost ship's room goes with it")
+	rules.let_go(null, {"body": here})
+	assert_eq(rules._rooms.size(), 0, "as that of a ship let go does")

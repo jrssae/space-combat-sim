@@ -64,7 +64,7 @@ most in one; they cover 99.8 % of the skin.
 
 | | Stormfalcon |
 |---|---|
-| Hull points | 16 000 |
+| Hull points | 20 000 |
 | Solar cannon | a beam of 3 s every 25 s, 300 a second, locked ahead |
 | Heavy particle gun, four | locked ahead, 52.5 a shot |
 | Plasma gun, four | locked ahead, at twice the weapon's damage |

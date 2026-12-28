@@ -11,9 +11,9 @@ const SHIPS_DIR: String = "res://assets/ships/"
 ## cruiser, Q51; M10-T21: the Omega, Q49; M10-T22: the Hyperion; the Vorchan II, Q185; the Avioki, Q187; the Primus, Q49; the Sharlin, Q222; the White Star, Q226; the G'Quan, Q225; the Stormfalcon; the Drakh carrier, Q67; the Warlock and the Vorlon transport, Q49).
 ## The Nova, the Asimov and the Vorchan use gates (Q171, Q185).
 const JUMP_CAPABLE: PackedStringArray = ["raider_strike_carrier.tres", "capital_test_cruiser.tres", "ea_omega.tres",
-		"ea_hyperion.tres", "centauri_vorchan_ii.tres", "centauri_primus.tres", "brakiri_avioki.tres",
+		"ea_hyperion.tres", "centauri_vorchan_ii.tres", "centauri_primus.tres", "centauri_primus_driver.tres", "brakiri_avioki.tres",
 		"minbari_sharlin.tres", "isa_whitestar.tres", "narn_gquan.tres", "ea_explorer.tres", "drazi_stormfalcon.tres", "isa_victory.tres", "drakh_carrier.tres", "ea_warlock.tres",
-		"vorlon_destroyer.tres", "vorlon_heavy_cruiser.tres"]
+		"vorlon_destroyer.tres", "vorlon_heavy_cruiser.tres", "varn_exile.tres"]
 
 
 func test_no_designed_fighter_or_civilian_hull_can_open_a_jump_point() -> void:
@@ -90,6 +90,35 @@ func test_a_drive_needs_its_recharge_after_a_jump() -> void:
 	drive.charge()
 	assert_true(drive.is_ready(400.0), "charged at once (a ship fresh from its pool, the console)")
 	assert_true(JumpDrive.new().is_ready(0.0) and JumpDrive.new(-5.0).recharge_s == 0.0, "no recharge: always ready")
+
+
+func test_a_ship_that_comes_in_with_its_drive_spent_waits_the_rest_of_the_recharge() -> void:
+	var drive := JumpDrive.new(240.0)
+	drive.spend(100.0, 75.0)
+	assert_false(drive.is_ready(100.0))
+	assert_almost_eq(drive.left_s(100.0), 75.0, 1e-3)
+	assert_true(drive.is_ready(175.1), "ready when the time it came in with has passed")
+
+
+func test_a_drive_pays_for_the_opening_and_drains_while_it_holds_the_point() -> void:
+	var drive := JumpDrive.new(200.0)
+	drive.fire(10.0, 40.0)
+	assert_almost_eq(drive.level(10.0), 1.0 - JumpPassageRules.OPEN_COST, 1e-6, "the opening takes its part at once")
+	assert_almost_eq(drive.level(30.0), 0.5 * (1.0 - JumpPassageRules.OPEN_COST), 1e-6, "half the hold, half of the rest")
+	assert_almost_eq(drive.level(50.0), 0.0, 1e-6, "empty at the end of its hold")
+	assert_almost_eq(drive.level(500.0), 0.0, 1e-6, "and no recharge while the point stands")
+	assert_true(drive.is_holding())
+	assert_false(drive.is_ready(500.0))
+	drive.close(500.0)
+	assert_almost_eq(drive.left_s(500.0), 200.0, 1e-6, "from empty, the whole recharge")
+	assert_true(drive.is_ready(700.0))
+	drive.fire(1000.0, 40.0)
+	drive.close(1010.0)
+	assert_almost_eq(drive.level(1010.0), 0.3, 1e-6, "closed early it keeps what is left")
+	assert_almost_eq(drive.left_s(1010.0), 140.0, 1e-6)
+	drive.close(1100.0)
+	assert_almost_eq(drive.level(1080.0), 0.65, 1e-6, "closing twice changes nothing")
+	assert_true(drive.is_ready(1150.1))
 
 
 func test_a_capital_has_its_classes_drive() -> void:

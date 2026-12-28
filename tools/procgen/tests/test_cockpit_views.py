@@ -28,15 +28,16 @@ ROOT = REPO / "assets" / "generated"
 SHIPS_GD = REPO / "src" / "game" / "free_flight_ships.gd"
 CATALOGUE = REPO / "data" / "ships" / "catalogue.json"
 MATERIALS_GD = REPO / "src" / "rendering" / "mesh_materials.gd"
-# A civilian as big as a liner (capital ships get no cockpit, Q253), and living ships whose pilot sees out through their own skin.
-NO_CABIN = {"ea_panama", "vorlon_fighter", "shadow_fighter"}
+# Capital ships get no cockpit (by their role); these are living ships whose pilot sees out through their own skin.
+NO_CABIN = {"vorlon_fighter", "shadow_fighter"}
 # Ships whose cabin is still being built; one that has its cabin is checked whether or not it stands here, so its line can just go.
 AWAITED = {
     "drazi_sky_serpent",
 }
 SPECS = {"raider_fighter": "raider_delta_v"}  # the ships whose spec has a name of its own
 RING_LAYOUT = {"minbari_nial", "minbari_flyer"}  # their screens are set into the ring of a round window
-OPEN_ABOVE = {"brakiri_falkosi"}  # one large pane from the dash to over the pilot's head
+OPEN_ABOVE = {"brakiri_falkosi", "ea_thunderbolt"}  # glass from the dash to over the pilot's head
+GLASSHOUSES = {"ea_thunderbolt"}  # glazed overhead and behind the pilot too
 # Faults of a look that is agreed, left until it changes, by words of their text; a line that is no longer true fails, so it goes with its fault.
 KNOWN = {
     # A sliver of the wing's root through the side sill.
@@ -133,7 +134,7 @@ def faults(ship: str) -> dict[str, list[str]]:
     """What is wrong with a ship's cabin, by the list's points."""
     view = cabin(ship)
     return {
-        "eye": cabin_view.eye_faults(view),
+        "eye": cabin_view.eye_faults(view, ship in GLASSHOUSES),
         "windows": cabin_view.window_faults(view, ship in OPEN_ABOVE),
         "dash": cabin_view.dash_faults(view, cabin_view.RING if ship in RING_LAYOUT else cabin_view.ROW),
         "glow": cabin_view.glow_faults(view, brightness(ship)),

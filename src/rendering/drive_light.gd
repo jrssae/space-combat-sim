@@ -14,6 +14,8 @@ extends RefCounted
 const SURFACE: String = "drive"
 const SHADER: Shader = preload("res://assets/shaders/hull_drive.gdshader")
 const LEVELS: StringName = &"drive_levels"
+## The levels of the engines past the fourth, on a hull that has them.
+const LEVELS_MORE: StringName = &"drive_levels_more"
 const OFFSET: StringName = &"drive_offset"
 const REST: StringName = &"rest"
 ## What a light that follows the ship's beam says of itself, in the manifest and on its material.
@@ -24,7 +26,7 @@ const VARIANT_LIGHT: StringName = &"variant_light"
 const VARIANT: StringName = &"drive_variant"
 const BEAM: String = "beam"
 ## The engines one hull can have: the shader's table.
-const MAX_ENGINES: int = 4
+const MAX_ENGINES: int = 8
 
 # Each material's twin with no light, for the pieces of a broken-up hull.
 static var _dark: Dictionary[Material, Material] = {}
@@ -32,6 +34,8 @@ static var _lit: Dictionary[Material, Material] = {}  # and back
 
 ## The levels last shown, engine by engine; negative before the first.
 var levels: Vector4 = -Vector4.ONE
+## The same of the fifth engine to the eighth; stays negative on a hull with no more than four.
+var levels_more: Vector4 = -Vector4.ONE
 
 var _nodes: Array[GeometryInstance3D] = []
 
@@ -126,7 +130,7 @@ func join(node: MeshInstance3D, offset: Vector3) -> void:
 		return
 	node.set_instance_shader_parameter(OFFSET, offset)
 	if levels.x >= 0.0:
-		node.set_instance_shader_parameter(LEVELS, levels)
+		_show_on(node)
 	_nodes.append(node)
 
 
@@ -134,11 +138,28 @@ func join(node: MeshInstance3D, offset: Vector3) -> void:
 ## Every level a ship shows goes through here, so a factor on all of its outside lights is multiplied in at this place.
 func show_levels(now: PackedFloat64Array) -> void:
 	var next := Vector4.ZERO
+	var more: Vector4 = Vector4.ZERO if now.size() > 4 else -Vector4.ONE
 	for i: int in mini(now.size(), MAX_ENGINES):
-		next[i] = clampf(now[i], 0.0, 1.0)
-	if next == levels:
+		if i < 4:
+			next[i] = clampf(now[i], 0.0, 1.0)
+		else:
+			more[i - 4] = clampf(now[i], 0.0, 1.0)
+	if next == levels and more == levels_more:
 		return
 	levels = next
+	levels_more = more
 	for node: GeometryInstance3D in _nodes:
 		if is_instance_valid(node):
-			node.set_instance_shader_parameter(LEVELS, levels)
+			_show_on(node)
+
+
+func _show_on(node: GeometryInstance3D) -> void:
+	node.set_instance_shader_parameter(LEVELS, levels)
+	if levels_more.x >= 0.0:
+		node.set_instance_shader_parameter(LEVELS_MORE, levels_more)
+
+
+## Engine `i`'s level as `node` shows it; -1 where nobody set it.
+static func shown_on(node: GeometryInstance3D, i: int) -> float:
+	var shown: Variant = node.get_instance_shader_parameter(LEVELS if i < 4 else LEVELS_MORE)
+	return (shown as Vector4)[i % 4] if shown is Vector4 else -1.0

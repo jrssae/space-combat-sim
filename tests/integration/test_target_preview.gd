@@ -267,8 +267,22 @@ func test_a_buoy_shows_its_wireframe_and_no_hull_bar() -> void:
 	assert_eq(preview.model.subtitle, TargetMenuDirector.NONE_CLEARS_WAYPOINT)
 
 
-# M7-T27: the station's bays and the gate are navigation targets the pilot targets; the preview names what each is, and draws
-# the gate's own wireframe (a bay is a place on the station, with no hull of its own to draw).
+# The station's bays and the gate are navigation targets; the preview names what each is and draws its wireframe: the gate's own,
+# and of a bay the piece of the station round its mouth.
+func test_the_station_shows_its_wireframe_in_the_menu() -> void:
+	await _ticks(2)
+	_run("targetmenu open")
+	_run("targetmenu pick allies")
+	assert_true(_run("targetmenu highlight \"babylon 5\"").ok)
+	assert_eq(_read("target_preview.entity"), "BABYLON 5")
+	assert_eq(_read("target_preview.hull"), String(main.far_props.station.name), "the station's own hull is drawn")
+	assert_true(_read("target_preview.rendering"))
+	assert_string_contains(main.target_menu.preview.model.subtitle, TargetMenuFacts.STATION_CLASS)
+	await _built()
+	assert_gt(_read("target_preview.edges"), 100, "with its lines")
+	_run("targetmenu close")
+
+
 func test_a_bay_and_the_gate_show_what_they_are() -> void:
 	await _ticks(3)
 	_run("targetmenu open")
@@ -279,15 +293,43 @@ func test_a_bay_and_the_gate_show_what_they_are() -> void:
 		assert_eq(preview.model.kind, TargetPreviewModel.Kind.BEACON)
 		assert_eq(preview.model.title, "BABYLON 5 DOCKING BAY")
 		assert_true(preview.model.subtitle.begins_with("Docking bay"), preview.model.subtitle)
-		assert_eq(_read("target_preview.hull"), "none", "no hull of its own")
+		assert_eq(_read("target_preview.hull"), "babylon5_station_ref:main_docking_bay")
+		assert_true(preview.wire.has_hull(), "the station's piece round the bay")
+		await _built()
+		var bay_lines: int = preview.wire.edge_count
+		assert_gt(bay_lines, 100, "its lines")
 		assert_not_null(preview.model.row(&"range"))
 		assert_true(_run("targetmenu highlight \"babylon 5 cargo bay\"").ok)
 		assert_true(preview.model.subtitle.begins_with("Cargo bay"), preview.model.subtitle)
+		await _built()
+		assert_gt(preview.wire.edge_count, 30)
+		assert_ne(preview.wire.edge_count, bay_lines, "the cargo bay's own, not the dock's")
 	assert_true(_run("targetmenu highlight jumpgate").ok)
 	assert_eq(preview.model.kind, TargetPreviewModel.Kind.BEACON)
 	assert_true(preview.model.subtitle.begins_with("Jumpgate"), preview.model.subtitle)
 	assert_eq(_read("target_preview.hull"), "jumpgate", "the gate's own wireframe")
 	assert_null(preview.model.row(&"hull"), "no hull bar")
+
+
+# A liner's two docks: the one collar every hull shows, and the piece of its own hull round its shuttle bay.
+func test_a_ships_docks_show_the_collar_and_its_own_bay() -> void:
+	await _boot("res://tests/fixtures/docking/liner_empty_bay.json")
+	await _ticks(3)
+	var dock: ShipDock = (main.scenario_capitals[0] as CapitalShip).dock if not main.scenario_capitals.is_empty() else null
+	assert_not_null(dock, "the scene's liner is generated (scripts/gen_assets.sh)")
+	if dock == null:
+		return
+	_run("targetmenu open")
+	_run("targetmenu pick navigation")
+	var preview: TargetPreview = main.target_menu.preview
+	for shown: Array in [[dock.nav, DockWires.COLLAR], [dock.bay_nav, "ea_asimov:bay_shuttle"]]:
+		assert_true(_run("targetmenu highlight \"%s\"" % (shown[0] as NavPoint).targetable.display_name.to_lower()).ok)
+		assert_eq(_read("target_preview.hull"), shown[1])
+		assert_true(preview.wire.has_hull())
+		await _built()
+		assert_gt(preview.wire.edge_count, 100, str(shown[1]))
+	_run("targetmenu close")
+	assert_false(preview.wire.has_hull(), "nothing is kept drawn while the menu is shut")
 
 
 func test_an_objective_shows_its_text_and_its_actors_wireframe() -> void:
@@ -311,7 +353,7 @@ func test_an_objective_shows_its_text_and_its_actors_wireframe() -> void:
 
 func test_a_raider_after_the_pilot_is_flagged() -> void:
 	main.combatant.damageable.invulnerable = true
-	var hunter: Combatant = _raider("RAIDER 1", 900.0, AttackBrain.new())
+	var hunter: Combatant = _raider("RAIDER 1", 900.0, AiPilot.new(AiProfile.load_named(&"raider"), 1))
 	var idler: Combatant = _raider("RAIDER 2", 1900.0)
 	await _ticks(40)
 	assert_eq(hunter.ship.targeting.selected_id(), main.combatant.targetable.get_instance_id(), "the hunter is on the pilot")

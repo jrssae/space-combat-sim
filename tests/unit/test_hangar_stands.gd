@@ -81,12 +81,11 @@ func test_a_lost_lane_takes_only_its_own_craft_along() -> void:
 	assert_true(bays.stands.visible, "the other lane's craft are still seen")
 	assert_eq([bays.stands.full_at(0), bays.stands.full_at(1)], [0, 2])
 	assert_eq(bays.stands.get_children().filter(func(n: Node) -> bool: return (n as Node3D).visible).size(), 2, "only the lost lane's are gone")
-	bays.stands.take(1)
-	bays.match_stands()
-	assert_eq([bays.stands.full_at(0), bays.stands.full_at(1)], [0, 2], "the rest of the stock comes to the lane that is left")
+	assert_eq(bays.stock, {FURY: 2}, "and no longer counted")
 	cradles.mend()
+	bays.stock = {FURY: 4}
 	bays.match_stands()
-	assert_eq(bays.stands.count(), 4, "whole again, both are used")
+	assert_eq(bays.stands.count(), 4, "whole again and stocked, both lanes are used")
 
 
 func test_the_light_under_the_roof_ahead_of_the_door_is_the_halls() -> void:

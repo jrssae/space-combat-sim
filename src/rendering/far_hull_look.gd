@@ -76,13 +76,13 @@ static func of_capital(ship: CapitalShip, p_glow: FarHullBatch.Glow, hulls: FarH
 			look._sections.append(i)
 			for child: Node in turning.visual_pivot.get_children():
 				look._add_piece(child as RenderPiece, look._sections.size() - 1, turning.pivot.length(), hulls)
+			look._add_lights(turning.tip_lights, look._sections.size() - 1, hulls)
 	look._add_shown(ship, Transform3D.IDENTITY, -1, -1, hulls, apart)
 	if look._parts.is_empty():
 		return null
 	for k: int in ship.gun_pairs.size():
 		look._add_guns(ship.gun_pairs[k], k, hulls)
-	if ship.tip_lights != null and p_glow != FarHullBatch.Glow.DEAD:
-		look._add_lights(ship.tip_lights, hulls)
+	look._add_lights(ship.tip_lights, -1, hulls)
 	return look
 
 
@@ -136,8 +136,8 @@ func _add_swap(level: int, count: int, box: AABB, at: Transform3D, section: int,
 func _add_shown(from: Node, at: Transform3D, section: int, swap: int, hulls: FarHulls, apart: Array[Node] = []) -> void:
 	for child: Node in from.get_children():
 		var node := child as Node3D
-		if node == null or not node.visible or node.top_level or node is CollisionObject3D or node is HullMarkNode or node in apart:
-			continue
+		if node == null or not node.visible or node.top_level or node is CollisionObject3D or node is HullMarkNode or node is MassDriverLook or node in apart:
+			continue  # a mass driver's lamps and rock change by themselves, which a far row cannot show
 		var pose: Transform3D = at * node.transform
 		var drawn := node as GeometryInstance3D
 		var ends: float = drawn.visibility_range_end if drawn != null else 0.0
@@ -162,8 +162,11 @@ func _add_guns(pair: CapitalGunPair, index: int, hulls: FarHulls) -> void:
 		_add(hulls.batch_of(FarHullBatch.of_node(part, part.mesh, glow)), part.mesh.get_aabb(), pair.place_of(part), -1, -1, 0, held, part.visibility_range_end)
 
 
-# The lights at the masts, each to where it is too faint to light a pixel: nearer in a wide view than in a narrow one.
-func _add_lights(lights: CapitalTipLights, hulls: FarHulls) -> void:
+# The lights at the masts, each to where it is too faint to light a pixel: nearer in a wide view than in a narrow one. `section` is
+# the turning piece they are on, -1 for the hull; `lights` may be null.
+func _add_lights(lights: CapitalTipLights, section: int, hulls: FarHulls) -> void:
+	if lights == null or glow == FarHullBatch.Glow.DEAD:
+		return
 	var batch: int = hulls.batch_of(FarHullBatch.of_node(lights, lights.multimesh.mesh, FarHullBatch.Glow.LIT))
 	var places: PackedVector3Array = lights.point_places()
 	var tints: PackedColorArray = lights.resting_tints()
@@ -171,7 +174,7 @@ func _add_lights(lights: CapitalTipLights, hulls: FarHulls) -> void:
 		if tints[i].get_luminance() <= 0.0:
 			continue  # switched off
 		_add(batch, AABB(-Vector3.ONE * CapitalTipLights.CULL_MARGIN_M, Vector3.ONE * 2.0 * CapitalTipLights.CULL_MARGIN_M),
-				Transform3D(Basis.IDENTITY, places[i]), -1, -1, 0, -1, -CapitalTipLights.seen_m(tints[i]), tints[i])
+				Transform3D(Basis.IDENTITY, places[i]), section, -1, 0, -1, -CapitalTipLights.seen_m(tints[i]), tints[i])
 
 
 static func _is_seen(ends_m: float) -> bool:

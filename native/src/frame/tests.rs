@@ -375,3 +375,20 @@ fn the_origin_pull_is_zero_while_riding_and_the_anchors_fall_off_it() {
     frame.sample(DT);
     assert!(frame.origin_pull()[0] > 0.0, "2 km farther out the tide pulls the origin outward");
 }
+
+#[test]
+fn the_home_rail_keeps_its_own_velocity_through_boosts_and_a_new_anchor_drops_it() {
+    let (system, _, place) = epsilon();
+    let mut frame = Frame::default();
+    frame.set_system(system, gravity::A_MIN_DEFAULT);
+    assert!(frame.anchor_on_rail(place));
+    assert_eq!(frame.home_velocity(), None, "on the rail itself nothing has a velocity of its own");
+    frame.set_home_velocity([10.0, 0.0, -5.0]);
+    frame.boost([4.0, 1.0, 0.0]);
+    assert_eq!(frame.home_velocity(), Some([6.0, -1.0, -5.0]), "a rebase takes its share off it as off every ship");
+    let dv = frame.boost_to_anchor(DT);
+    let home = frame.home_velocity().expect("still away from the rail");
+    assert!(length(sub(home, sub([6.0, -1.0, -5.0], dv))) < 1.0e-12, "{home:?}");
+    assert!(frame.anchor_on_rail(place));
+    assert_eq!(frame.home_velocity(), None);
+}

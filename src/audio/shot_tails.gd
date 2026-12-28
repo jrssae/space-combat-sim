@@ -10,11 +10,13 @@ const SILENT_DB: float = -60.0
 
 var _owner: PackedInt64Array  # per voice: the ship whose shot it plays, 0 for any other sound
 var _left: PackedFloat32Array  # per voice: fade time left, 0 when not fading
+var _length: PackedFloat32Array  # per voice: how long its fade takes in all
 
 
 func _init(voices: int) -> void:
 	_owner.resize(voices)
 	_left.resize(voices)
+	_length.resize(voices)
 
 
 ## A voice starts a new sound for `owner` (0: no ship). Returns the voice now fading as that ship's old tail, or -1.
@@ -25,8 +27,17 @@ func claim(voice: int, owner: int) -> int:
 		return -1
 	for i: int in _owner.size():
 		if i != voice and _owner[i] == owner:
-			_owner[i] = 0
-			_left[i] = FADE_S
+			_fade(i, FADE_S)
+			return i
+	return -1
+
+
+## `owner`'s sound stops before its end (a beam that went off early): its voice fades out over `fade_s`. Returns the voice, or -1 when it
+## has none.
+func release(owner: int, fade_s: float) -> int:
+	for i: int in _owner.size():
+		if owner != 0 and _owner[i] == owner:
+			_fade(i, fade_s)
 			return i
 	return -1
 
@@ -39,7 +50,7 @@ func is_fading(voice: int) -> bool:
 func gain_db(voice: int) -> float:
 	if _left[voice] <= 0.0:
 		return 0.0
-	return maxf(linear_to_db(_left[voice] / FADE_S), SILENT_DB)
+	return maxf(linear_to_db(_left[voice] / _length[voice]), SILENT_DB)
 
 
 ## Advances the fades. Returns the voices whose fade ended this step (to stop).
@@ -51,6 +62,12 @@ func step(delta: float) -> PackedInt32Array:
 			if _left[i] == 0.0:
 				ended.append(i)
 	return ended
+
+
+func _fade(voice: int, fade_s: float) -> void:
+	_owner[voice] = 0
+	_left[voice] = fade_s
+	_length[voice] = fade_s
 
 
 ## Voices fading now (tests, console).

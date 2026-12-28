@@ -73,13 +73,33 @@ func test_a_fleet_told_twice_to_leave_leaves_once_with_all_it_has(times: int = u
 	assert_eq(group.live_craft().size(), 0, "its loose wing went too")
 
 
+# Far from the player a craft's body stands where it was parked. Asked from there it found no time to go in, turned for the gate behind
+# it, and met the warship that ran in.
+func test_the_wing_ahead_of_a_far_warship_goes_in_with_it() -> void:
+	await _begin(true)
+	var group: FleetGroup = _add({"capitals": [{"type": "ea_omega", "offset": [0, 0, 0], "fighters": 0}],
+			"wings": [{"type": "starfury_ally", "count": 4, "offset": [0, 300, -1300]}]}, FleetData.PLACED, AT + Vector3(60000.0, 0.0, 0.0))
+	var ahead: Vector3 = -group.capitals[0].global_basis.z
+	group.capitals[0].set_course(ahead, main.world.rest_velocity() + ahead * 200.0)
+	await _fly(80.0)
+	var wing: Array[Combatant] = group.live_craft()
+	assert_true(wing.all(func(c: Combatant) -> bool: return c.ship.has_meta(TierDirector.TIER_META)), "far rows")
+	assert_eq(spawner.leave(group), "")
+	await _fly(150.0, func() -> bool: return brains.gone >= 1)
+	assert_eq(brains.gone, 1, group.describe())
+	await _fly(10.0)
+	assert_eq(wing.filter(func(c: Combatant) -> bool: return c.damageable.hull.destroyed or c.damageable.hull.fraction() < 1.0).size(), 0, "none was rammed")
+	assert_eq(group.live_craft().size(), 0, "and all went")
+	assert_eq(wing.filter(func(c: Combatant) -> bool: return main.gates.gate().traffic.ticket_of(c.ship) != null).size(), 0, "none by the gate")
+
+
 func test_a_far_ship_that_is_taken_away_is_out_of_the_fight_at_once() -> void:
 	await _begin()
 	var ship: CapitalShip = _ship(NOVA, Vector3(60000.0, 0.0, 0.0))
 	await _fly(6.0, func() -> bool: return ship.is_tier_parked())
 	assert_true(ship.is_tier_parked(), "a far row")
 	assert_true(brains.ships().has(ship))
-	FleetRelease.free_ship(ship, main.ships)
+	FleetRelease.free_ship(ship)
 	await _fly(1.0)
 	assert_false(brains.ships().has(ship), "off the brains")
 	assert_false(ship.is_tier_parked(), "off the tier")

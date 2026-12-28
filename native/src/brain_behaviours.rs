@@ -14,6 +14,7 @@ use crate::brain_maths::{self, Capability, FlightCmd, Temperament, hash_seed};
 use crate::capital_brain::{CapitalSpec, RunTuning};
 use crate::keep_out::KeepOut;
 use crate::kernels::{contact, pilot};
+use crate::prey;
 use crate::rows::{Bolts, Rows};
 use crate::v3::{clampf, length};
 
@@ -35,6 +36,7 @@ mod steer;
 mod sweep;
 mod think;
 mod tick;
+pub mod way_out;
 
 use self::attack::AttackState;
 use self::evade::EvadeState;
@@ -86,6 +88,8 @@ const TARGET_NONE: i64 = -1;
 /// A big hull whose skin is within this of a ship is one of its contacts whatever the nearest-k cut kept (M7-T10): far
 /// enough to see it coming at any speed a fighter flies near it.
 pub const SURFACE_SIGHT_M: f64 = 2000.0;
+/// One that needs longer to get out of a hull's way sees it that much sooner, up to this, m.
+pub const SURFACE_SIGHT_MAX_M: f64 = 6000.0;
 /// Fire passing within this of a civilian's hull (its radius added) frightens it (M7-T29).
 pub const CLOSE_FIRE_M: f64 = 15.0;
 
@@ -185,6 +189,10 @@ pub struct Inputs<'a> {
     pub lean: bool,
     /// The jump vortices' no-go volumes this tick (M8-T17): every think keeps out of them, but those that leave it alone.
     pub keep_outs: &'a [KeepOut],
+    /// The pieces of broken-up big ships, as rows of their own that nothing but the avoidance reads.
+    pub wrecks: &'a Rows,
+    /// The arms of the jumpgates, a row a gate, for the avoidance alone too.
+    pub gates: &'a Rows,
 }
 
 /// The per-ship scratch a think fills: the picked lists and the context's split (owned by the caller, reused).
@@ -197,6 +205,10 @@ pub struct Scratch {
     pub bolt_candidates: Vec<u32>,
     named: Vec<u32>,
     lane_contacts: Vec<i32>,
+    /// The big hulls beyond the contacts that a fast ship may not stop short of: for its way out alone.
+    far_hulls: Vec<i32>,
+    wreck_pieces: Vec<i32>,
+    near_gates: Vec<i32>,
     friend_rows: Vec<i32>,
     hostile_row: Vec<bool>,
     friendly_row: Vec<bool>,
@@ -233,6 +245,10 @@ pub struct Field {
     pub raiders_ix: Option<u32>,
     /// The stations whose alert is raised (M10-T160, Q178): each one's centre and radius, m. Filled by the job before any think.
     pub alert_zones: Vec<(Vector3, f64)>,
+    /// What raiders prey on, by body: the small civilian craft's live parts; who the far tier's guns last shot at; the numbers.
+    pub crafts: Arc<prey::Crafts>,
+    pub shots_at: prey::ShotsAt,
+    pub raiders: prey::Tuning,
 }
 
 /// A weapon mount on a big hull as an attacker sees it (M7-T10): its hull's row, its slot, its place in the hull's frame and the
@@ -455,6 +471,15 @@ impl Context {
         }
     }
 
+    /// Whether the pilot's orders name row `j`: its leader's target under ATTACK MY TARGET, or its objective.
+    fn is_sent_at(&self, rows: &Rows, j: usize) -> bool {
+        let named = || {
+            let wanted = rows.name_id(&self.objective_key);
+            !self.objective_key.is_empty() && wanted != 0 && rows.name_ids[j] == wanted
+        };
+        (self.order == ORDER_ATTACK_MY_TARGET && self.leader_target_id != 0 && rows.ids[j] == self.leader_target_id) || named()
+    }
+
     /// `AiContext.clear_wing`.
     pub fn clear_wing(&mut self) {
         self.order = ORDER_ENGAGE_AT_WILL;
@@ -522,6 +547,10 @@ pub struct Brain {
     pub contacts_seen: i64,
     /// The body whose close fire, with this civilian selected, the last think saw (0 none): the job tells the turrets.
     pub provoked_by: i64,
+    /// A raider's: the ship it stops first, the one that shoots at it.
+    shooter: prey::Shooter,
+    /// A raider's: a hauler was in sight at its last think.
+    at_prey: bool,
     ram: RamState,
     retreat: RetreatState,
     evade: EvadeState,
@@ -530,6 +559,7 @@ pub struct Brain {
     formation: FormationState,
     rally: RallyState,
     path: PathState,
+    way_out: way_out::WayOut,
 }
 
 /// What one think gives back: the command and the mirrored state.
@@ -572,6 +602,8 @@ impl Brain {
             avoiding_urgent: false,
             contacts_seen: 0,
             provoked_by: 0,
+            shooter: prey::Shooter::default(),
+            at_prey: false,
             ram: RamState::new(hash_seed(seed, "ram")),
             retreat: RetreatState::new(&profile),
             evade: EvadeState::new(hash_seed(seed, "evade")),
@@ -580,6 +612,7 @@ impl Brain {
             formation: FormationState::new(&profile),
             rally: RallyState::new(&profile),
             path: PathState::default(),
+            way_out: way_out::WayOut::default(),
         };
         for &kind in kinds {
             brain.add_behaviour(kind);
@@ -645,6 +678,8 @@ impl Brain {
             *v = 0.0;
         }
         self.wanted_target_id = TARGET_NONE;
+        self.shooter = prey::Shooter::default();
+        self.at_prey = false;
         self.ram.reset();
         self.retreat.reset();
         self.evade.reset();
@@ -653,6 +688,7 @@ impl Brain {
         self.formation.reset();
         self.rally.reset();
         self.path.reset();
+        self.way_out = way_out::WayOut::default();
     }
 
     /// The place of `kind` among the behaviours, or -1.
@@ -669,12 +705,6 @@ impl Brain {
         } else {
             i32::from(self.behaviours[self.current as usize])
         }
-    }
-
-    /// `BehaviourRam.commit` from outside (a test seam the facade mirrors).
-    pub fn ram_commit(&mut self, target_id: i64) {
-        self.ram.committed = true;
-        self.ram.target_id_value = target_id;
     }
 
     /// What the last think left of a civilian's flight (M5-T16): fleeing (running from a threat or an alarm, or dodging
@@ -723,6 +753,9 @@ impl Brain {
         }
         if self.wanted_target_id > 0 {
             out.push(self.wanted_target_id);
+        }
+        if self.at_prey && self.shooter.id > 0 {
+            out.push(self.shooter.id);
         }
     }
 

@@ -54,7 +54,7 @@ player's ship; that history is in the M3 and M4 milestone files.
 | fittings (`starfury.fury_fittings`) | per side a thruster block on the flank under the deck's cheek with two forward ports; a pointed teardrop fairing (r 0.4, 3.1 m) along the lower flank; a wedge fairing filling the corner between the upper flank and the deck | block z = -4.1 .. -3.1, teardrop tip z = -3.6 | 0 (no collision) |
 | struts x4 (`starfury.fury_strut`) | a deck plate (0.32-0.46 m thick, chamfered edges) from the centre line out to the pod: a notch over the canopy, cheeks to z = -4.27, a 55 deg then 33 deg swept leading edge, a tooth in the trailing edge at x = 2-2.8; a brace plate climbing from the fuselage's shoulder (upper arms) or lower flank (lower arms); from x = 2.9 the two are one beam with a 22 cm slot along both edges, ladder rungs every 0.3 m and a dark slot floor; six 0.3 m hazard bands behind the leading edge | x = 0 .. 4.95 (into the pod), about 23 deg above/below horizontal | 1 500 kg each |
 | pods x4 (`starfury.fury_pod`) | 5.64 m lathe: a 0.41 m ring face (light ring, recessed dark disc, retro bell 0.1 / 0.19 m), widening to r 0.615, a groove, the long body widening to r 0.93, a second groove, the rear housing tapering to a 0.565 m face round the main bell (0.3 / 0.43 m, 0.55 m); two rings of eight clamps, eight rails on the rear housing; at the knuckle (1 m ahead of the centre) the two side nozzles, one up (down on the lower pods) and one outboard, each a flared column to a dark-mouthed 0.3 m cap 1.44 m from the axis; collision capsule r 0.928 | centres (+-5.53, +-2.295, 0.25) | 5 000 kg each |
-| claws x4 (`starfury.fury_claw`) | the outboard pincer: a plate bent along its length over the pod's outboard flank (top band and side), splitting at 3 m into an upper and a lower prong that reach 4.65 m behind the pod centre; the inboard blade, bent the same way under the strut, splitting into two short prongs; four plain bracket blocks at the rear clamp ring | pod frame, mirrored with the pod | 1 000 kg each |
+| claws x4 (`starfury.fury_claw`) | the outboard pincer: a plate bent along its length over the pod's outboard flank (top band and side), splitting at 3 m into an upper and a lower prong that reach 4.65 m behind the pod centre; the inboard blade, bent the same way under the strut, splitting into two short prongs; each blade on a mount like the reference's: two ribs along the pod, an arm slanting out from between them and a head plate under the blade, so no part of the ship stands free (`test_loose_pieces.py`) | pod frame, mirrored with the pod | 1 000 kg each |
 
 Overall: 9.83 m long (the keel box's prow to the claw tips), 15.39 m across the claws, 7.47 m tall: the reference's
 9.85 x 15.37 x 7.46 m. 48 000 kg (part masses sum to `ShipSpec.mass`; `mass_kg` is informational, `ShipSpec` stays
@@ -77,6 +77,7 @@ vertical FOV the camera's focal length is 703.7 px.
 |---|---|---|
 | V opening, half width off the nose | 11.2 deg at the octagon's top edge (row 706), 15.9 deg at the horizon, 29.3 deg under the top bar | `test_starfury_aurora.py`, `test_cockpit.py` |
 | Opening's lower and upper edge | -13.3 deg (the octagon's bezel, no console above it), +36.7 deg (the bar, 15 px) | both |
+| Overhead windows, seen looking up | from the bar back to 65 deg up, as far as the view down reaches; the V's struts run on through them, the ship's own deck shows in their outer corners. The hull is plated there from outside: `CockpitSpec.upper` is an opening from inside only | `test_cockpit.py` |
 | Clear box round the crosshair | +-60 px | both |
 | Struts, inner to outer edge | 178 px at the top of the frame, 123 px at the horizon, 106 px at row 700, 100 px where the inner edge lands on the octagon's cut corner | `test_cockpit.py` |
 | Side panes | from the strut's outer edge out past the frame, down to the housing's top (row 713 to 736) and, outside the screens, to the sill | `test_cockpit.py` |
@@ -84,7 +85,7 @@ vertical FOV the camera's focal length is 703.7 px.
 | Lower windows, seen looking down | from the dash's lower edge (39 deg down) to a bar at 65 deg, where the hull's guns begin; two struts in a narrow V between them, the middle pane being the canopy's lower middle one and the side panes its lower side ones, the struts over the canopy's own bars; just under the dash, down to 51 deg, the pilot looks past where the nose cap stands outside; no screen, lamp or marker | `test_cockpit.py` |
 | Screens (facing, size) | octagon 0.375 x 0.285 m on the console's plane, tilted 24 deg; side screens 0.42 x 0.305 m, tilted 6 deg and yawed 2 deg, nearly square to the view so text stays upright | `test_cockpit.py` |
 
-Nothing of the interior lies in the V, and no direction outside the V, the side panes and the lower windows misses it, so free look (135 deg sideways, 80 deg up and down) finds a bulkhead
+Nothing of the interior lies in the V, and no direction outside the V, the side panes, the overhead and the lower windows misses it, so free look (135 deg sideways, 80 deg up and down) finds a bulkhead
 everywhere else. The canopy follows the reference model (outlines ahead of the deck overlap it 0.95 from ahead, 0.99 from the side and from above); its lower panes end at y = -1.03, where this
 hull's lower deck begins, 0.35 m above the model's. The shell stays inside the hull's own faces: the hull mesh is drawn in the cockpit view too, with its canopy (glass, frames, plated sides and their lining: every surface named `canopy`) cleared, and
 `test_the_hull_never_stands_inside_the_interior` holds the rest of it outside. The interior
@@ -171,7 +172,7 @@ Schema (all vectors `[x, y, z]`, numbers rounded to 5 decimals), unchanged from 
 - Collision: `basis` columns are the primitive's local axes (a proper rotation). 14 primitives: the fuselage and
   gun-mount boxes; four pod capsules (r 0.928, height 6.0 m: the hemispherical caps reach past the flat end faces so
   they still wrap them; the side nozzles stand out of them); four strut boxes along the beam from the brace's root to
-  the pod, wrapping deck and brace; four claw boxes along the outboard pincer (the inboard blade and the blocks hug
+  the pod, wrapping deck and brace; four claw boxes along the outboard pincer (the inboard blade and the mounts hug
   the pod). The fittings have none (they hug the fuselage's box).
 
 ## The textured mesh (M4-T30a, T30b)
@@ -232,7 +233,7 @@ bare. Both texture sets (high and low) carry it. Generator version 11.
 | `ef_hull_panel` | the panel strips, grooves and slot walls | 0.40 | 0.55 |
 | `ef_hull_dark` | dark edges, slot floors, caps, the rear panel | 0.60 | 0.45 |
 | `ef_bare` (new) | the claws' blades, the pods' rear housings (pod frame z > 1.2: the rear groove, clamp ring, rails, housing) | 0.80 | 0.30 |
-| `ef_bare_trim` (new) | the claws' bracket blocks, the rear clamps and rails | 0.75 | 0.32 |
+| `ef_bare_trim` (new) | the claws' mounts, the rear clamps and rails | 0.75 | 0.32 |
 | `ef_canopy_frame` | the canopy's bars, nose cap and collar (trim) | 0.75 | 0.30 |
 | `ef_canopy_lining` | the inside of those sides, seen through the panes; cleared likewise | 0 | 0.70 |
 | `ef_canopy_shell` | the cabin's plated sides behind the canopy, in the hull's paint and its wing livery; cleared in the cockpit view with the rest of the canopy | 0.45 | 0.48 |

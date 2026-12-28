@@ -1,5 +1,5 @@
 {
- "_doc": "M10-T03 (Q53; damage_scale per hull from Q54 multiplies every anti-capital weapon of that hull): weapon kinds and numbers, and each hull's loadout, class, hull points, interceptors, launches and in-battle mines. Hull tasks build their manifests' weapon mounts to these counts; T12 to T16 read the numbers (each weapon becomes a WeaponSpec .tres in assets/weapons/). Numbers are T03's starting points; T16 tunes damage and hull points against the balance fights (docs/assets-capital.md, 'Weapons and loadouts (T03)'). damage: per bolt, shot or warhead (hull points); cycle_s: s from one shot's or burst's start to the next (a sustained beam's whole cycle); burst: shots a burst (Q76: the EA pulse cannons fire 3 over about 1 s, then recharge 2 s); beams: beam_dps while on for beam_on_s; barrels fire together each cycle, or one after the other, each once a cycle, with barrels_in_turn; a guided round that speeds up (optional): launch_mps, its speed as it leaves, speed_up_s, how long until speed_mps, launch_turn_rad_s, how fast it turns at launch, falling to turn_rad_s at full speed, and flight_s, its life; apart_s (a launcher's, optional): the ship's launchers of that weapon fire one after the other, a round every so many seconds, and one a press of a player's trigger. one_weapon (optional): the weapon's mounts are the muzzles of one gun, shown to the pilots as one weapon of this name. weapon_damage (a hull's, optional): what one bolt, shot or mine of that weapon does from this hull instead of the weapon's own damage (the Vorchan II's every weapon does 1.8 times the Vorchan's). spread_targets and capitals_only (a hull's, optional): weapons whose mounts on this hull take a target no other such mount of the ship holds before a shared one (fighters still before capitals for an anti-fighter gun), and weapons that never fire at a fighter. on_trigger (a hull's, optional): weapons that turn by themselves yet wait for the trigger of a player who flies this hull; an AI's ship fires them as any other. blackout_s (a weapon's, optional): after its shot the ship has no power this long, its damage is the same from every hull and the whole hull struck takes it. hold_s (with blackout_s): how long a pilot holds the trigger to set it off. fights_bow_on (a hull's, optional): its AI turns its bow to its target in a fight and holds it there while a weapon locked dead ahead still works, whatever bears more elsewhere. held_beams (a hull's, optional): its beam weapons that an AI holds on its target as a player can, until the charge (one cycle's damage over 5 s) is used up or the target leaves the line, instead of firing once a cycle. swinging_beams (a hull's, optional): its beam weapons that, on a player's trigger, swing to the selected target itself inside the mount's own arc, instead of firing through the one point ahead that all of a flown ship's shots share (every battlecrab's and every Vorlon ship's). uses_gates (a hull's, optional): false for one that never goes through a jumpgate, whatever its size. chance_fighters (a hull's, optional): how many fighters one met by chance has aboard, one of these by the ship's own seeded hash (HangarRules.chance_fighters); a spawn's data may also give a number. launches: catalogue ids (starfury_ally stands in for the Thunderbolt until M11).",
+ "_doc": "M10-T03 (Q53; damage_scale per hull from Q54 multiplies every anti-capital weapon of that hull): weapon kinds and numbers, and each hull's loadout, class, hull points, interceptors, launches and in-battle mines. Hull tasks build their manifests' weapon mounts to these counts; T12 to T16 read the numbers (each weapon becomes a WeaponSpec .tres in assets/weapons/). Numbers are T03's starting points; T16 tunes damage and hull points against the balance fights (docs/assets-capital.md, 'Weapons and loadouts (T03)'). blast_hull: the hull points a hull's own explosion is sized by, where not its hull. damage: per bolt, shot or warhead (hull points); cycle_s: s from one shot's or burst's start to the next (a sustained beam's whole cycle); burst: shots a burst (Q76: the EA pulse cannons fire 3 over about 1 s, then recharge 2 s); beams: beam_dps while on for beam_on_s; barrels fire together each cycle, or one after the other, each once a cycle, with barrels_in_turn; a guided round that speeds up (optional): launch_mps, its speed as it leaves, speed_up_s, how long until speed_mps, launch_turn_rad_s, how fast it turns at launch, falling to turn_rad_s at full speed, and flight_s, its life; apart_s (a launcher's, optional): the ship's launchers of that weapon fire one after the other, a round every so many seconds, and one a press of a player's trigger, no sooner than press_apart_s after the last (presses in between are kept). tubes (a hull's, one entry a guided weapon): a_launcher, the tubes of each of its launchers, each reloading by itself in the weapon's cycle_s from the moment it fired, and rounds_a_tube, the rounds the ship carries for each tube as it is built, in one stock for the weapon that nothing fills again in the same mission. one_weapon (optional): the weapon's mounts are the muzzles of one gun, shown to the pilots as one weapon of this name. weapon_damage (a hull's, optional): what one bolt, shot or mine of that weapon does from this hull instead of the weapon's own damage (the Vorchan II's every weapon does 1.8 times the Vorchan's). spread_targets and capitals_only (a hull's, optional): weapons whose mounts on this hull take a target no other such mount of the ship holds before a shared one (fighters still before capitals for an anti-fighter gun), and weapons that never fire at a fighter. on_trigger (a hull's, optional): weapons that turn by themselves yet wait for the trigger of a player who flies this hull; an AI's ship fires them as any other. blackout_s (a weapon's, optional): after its shot the ship has no power this long, its damage is the same from every hull and the whole hull struck takes it. hold_s (with blackout_s): how long a pilot holds the trigger to set it off. fights_bow_on (a hull's, optional): its AI turns its bow to its target in a fight and holds it there while a weapon locked dead ahead still works, whatever bears more elsewhere. held_beams (a hull's, optional): its beam weapons that an AI holds on its target as a player can, until the charge (one cycle's damage over 5 s) is used up or the target leaves the line, instead of firing once a cycle. swinging_beams (a hull's, optional): its beam weapons that, on a player's trigger, swing to the selected target itself inside the mount's own arc, instead of firing through the one point ahead that all of a flown ship's shots share (every battlecrab's and every Vorlon ship's). hunts_m (a hull's, optional): how near a craft of anybody not on its side has to be, m, for its AI captain to attack it when its people hunt (data/factions.json, hunts): the reach of its own weapons. uses_gates (a hull's, optional): false for one that never goes through a jumpgate, whatever its size. chance_fighters (a hull's, optional): how many fighters one met by chance has aboard, one of these by the ship's own seeded hash (HangarRules.chance_fighters); a spawn's data may also give a number. post (a hull's, optional): true for an armed platform, which keeps the place where it enters play, comes back to it when it is pushed off, and only turns onto its targets (CapitalPost). post_leans_past_deg (with post): its guns turn all the way round by themselves, so the hull never turns: it only leans, for a target this much higher or lower than level. launches: catalogue ids (starfury_ally stands in for the Thunderbolt until M11).",
  "kinds": [
   "bolt_light",
   "bolt_medium",
@@ -12,7 +12,6 @@
   "interceptor",
   "mine_prox",
   "mine_energy",
-  "mine_guided",
   "fighter_gun"
  ],
  "traits": [
@@ -35,11 +34,20 @@
    "speed_mps": 1500,
    "range_m": 3000
   },
+  "civil_turret_light": {
+   "kind": "bolt_light",
+   "faction": "earth_alliance",
+   "role": "af",
+   "damage": 6,
+   "cycle_s": 2.4,
+   "speed_mps": 900,
+   "range_m": 1500
+  },
   "ea_pulse_medium": {
    "kind": "bolt_medium",
    "faction": "earth_alliance",
    "role": "dual",
-   "damage": 30,
+   "damage": 4,
    "cycle_s": 3.0,
    "burst": 3,
    "speed_mps": 1800,
@@ -78,7 +86,7 @@
    "kind": "bolt_fixed",
    "faction": "earth_alliance",
    "role": "dual",
-   "damage": 12,
+   "damage": 5,
    "cycle_s": 3.0,
    "burst": 3,
    "barrels": 2,
@@ -89,7 +97,7 @@
    "kind": "bolt_medium",
    "faction": "earth_alliance",
    "role": "dual",
-   "damage": 9,
+   "damage": 3.75,
    "cycle_s": 3.0,
    "burst": 3,
    "barrels": 2,
@@ -122,7 +130,7 @@
    "role": "ac",
    "damage": 0,
    "cycle_s": 12.0,
-   "beam_dps": 40,
+   "beam_dps": 100,
    "beam_on_s": 3.0,
    "range_m": 7000
   },
@@ -147,7 +155,7 @@
    "kind": "beam_pulsed",
    "faction": "earth_alliance",
    "role": "ac",
-   "damage": 150,
+   "damage": 260,
    "cycle_s": 8.0,
    "range_m": 8000,
    "arc_deg": 20
@@ -167,6 +175,8 @@
    "role": "af",
    "damage": 40,
    "cycle_s": 12.0,
+   "apart_s": 1.0,
+   "press_apart_s": 0.25,
    "speed_mps": 350,
    "range_m": 6000,
    "toughness": 1
@@ -177,6 +187,8 @@
    "role": "ac",
    "damage": 150,
    "cycle_s": 20.0,
+   "apart_s": 2.0,
+   "press_apart_s": 0.25,
    "speed_mps": 250,
    "launch_mps": 50,
    "speed_up_s": 6.0,
@@ -211,13 +223,44 @@
    "damage": 300,
    "cycle_s": 0.0
   },
+  "narn_tactical_missile": {
+   "kind": "missile",
+   "faction": "narn",
+   "role": "dual",
+   "damage": 213,
+   "cycle_s": 600.0,
+   "apart_s": 3.0,
+   "press_apart_s": 0.25,
+   "speed_mps": 250,
+   "launch_mps": 50,
+   "speed_up_s": 6.0,
+   "turn_rad_s": 0.15,
+   "launch_turn_rad_s": 1.2,
+   "flight_s": 43.0,
+   "range_m": 6000,
+   "toughness": 2
+  },
+  "narn_rocket": {
+   "kind": "missile",
+   "faction": "narn",
+   "role": "dual",
+   "damage": 156,
+   "cycle_s": 600.0,
+   "apart_s": 1.5,
+   "press_apart_s": 0.25,
+   "speed_mps": 500,
+   "turn_rad_s": 0.0,
+   "flight_s": 8.0,
+   "range_m": 3000,
+   "toughness": 1
+  },
   "narn_heavy_laser": {
    "kind": "beam_sustained",
    "faction": "narn",
    "role": "ac",
    "damage": 0,
    "cycle_s": 12.0,
-   "beam_dps": 117,
+   "beam_dps": 135,
    "beam_on_s": 4.0,
    "range_m": 8000
   },
@@ -225,18 +268,19 @@
    "kind": "bolt_medium",
    "faction": "narn",
    "role": "dual",
-   "damage": 4,
-   "cycle_s": 1.0,
+   "damage": 8,
+   "cycle_s": 0.5,
    "barrels": 2,
    "speed_mps": 1800,
-   "range_m": 4000
+   "range_m": 4000,
+   "toughness": 2
   },
   "narn_light_pulse": {
    "kind": "bolt_light",
    "faction": "narn",
    "role": "af",
-   "damage": 3,
-   "cycle_s": 1.2,
+   "damage": 1.5,
+   "cycle_s": 0.6,
    "speed_mps": 1500,
    "range_m": 3000
   },
@@ -280,11 +324,12 @@
    "kind": "bolt_medium",
    "faction": "centauri",
    "role": "ac",
-   "damage": 4,
+   "damage": 8.8,
    "cycle_s": 0.9,
    "barrels": 2,
    "speed_mps": 1800,
-   "range_m": 4000
+   "range_m": 4000,
+   "toughness": 10
   },
   "centauri_light_particle": {
    "kind": "bolt_light",
@@ -296,6 +341,16 @@
    "speed_mps": 1500,
    "range_m": 3000
   },
+  "centauri_platform_pulse": {
+   "kind": "bolt_medium",
+   "faction": "centauri",
+   "role": "ac",
+   "damage": 5,
+   "cycle_s": 0.45,
+   "barrels": 4,
+   "speed_mps": 1800,
+   "range_m": 5000
+  },
   "centauri_missile": {
    "kind": "missile",
    "faction": "centauri",
@@ -304,14 +359,6 @@
    "cycle_s": 12.0,
    "speed_mps": 350,
    "range_m": 6000,
-   "toughness": 1
-  },
-  "centauri_guided_mine": {
-   "kind": "mine_guided",
-   "faction": "centauri",
-   "role": "area",
-   "damage": 400,
-   "cycle_s": 30.0,
    "toughness": 1
   },
   "centauri_mine": {
@@ -350,7 +397,7 @@
    "kind": "bolt_medium",
    "faction": "drazi",
    "role": "dual",
-   "damage": 6.5,
+   "damage": 5,
    "cycle_s": 1.0,
    "speed_mps": 1800,
    "range_m": 4000
@@ -380,9 +427,10 @@
    "kind": "missile",
    "faction": "drazi",
    "role": "af",
-   "damage": 40,
+   "damage": 20,
    "cycle_s": 12.0,
    "apart_s": 1.0,
+   "press_apart_s": 0.25,
    "speed_mps": 350,
    "range_m": 6000,
    "toughness": 1
@@ -407,7 +455,7 @@
    "kind": "bolt_heavy",
    "faction": "brakiri",
    "role": "ac",
-   "damage": 20.5,
+   "damage": 37.5,
    "cycle_s": 5.0,
    "burst": 3,
    "speed_mps": 2000,
@@ -443,10 +491,10 @@
    "kind": "bolt_medium",
    "faction": "vree",
    "role": "ac",
-   "damage": 1.5,
+   "damage": 3,
    "cycle_s": 0.2,
    "speed_mps": 2500,
-   "range_m": 3000,
+   "range_m": 5500,
    "uneven": 1.0,
    "uneven_clumps": 5,
    "one_weapon": "MAIN WEAPON"
@@ -679,7 +727,7 @@
    "kind": "fighter_gun",
    "faction": "shadows",
    "role": "fighter",
-   "damage": 107,
+   "damage": 120,
    "cycle_s": 1.5,
    "tres": "res://assets/weapons/shadow_fighter_ball.tres"
   },
@@ -687,9 +735,27 @@
    "kind": "fighter_gun",
    "faction": "vorlons",
    "role": "fighter",
-   "damage": 120,
+   "damage": 150,
    "cycle_s": 3.0,
    "tres": "res://assets/weapons/vorlon_fighter_lance.tres"
+  },
+  "exile_plasma": {
+   "kind": "bolt_heavy",
+   "faction": "exiles",
+   "role": "ac",
+   "damage": 250,
+   "cycle_s": 5.0,
+   "speed_mps": 1200,
+   "range_m": 6000
+  },
+  "exile_light_gun": {
+   "kind": "bolt_light",
+   "faction": "exiles",
+   "role": "af",
+   "damage": 30,
+   "cycle_s": 0.5,
+   "speed_mps": 2500,
+   "range_m": 4000
   }
  },
  "hulls": {
@@ -704,6 +770,12 @@
     "ea_sweep_beam": 6,
     "ea_pulse_medium": 14,
     "ea_missile": 2
+   },
+   "tubes": {
+    "ea_missile": {
+     "a_launcher": 2,
+     "rounds_a_tube": 10
+    }
    },
    "interceptors": {
     "ea_interceptor": 6
@@ -726,6 +798,12 @@
     "ea_pulse_light": 4,
     "ea_torpedo": 4
    },
+   "tubes": {
+    "ea_torpedo": {
+     "a_launcher": 1,
+     "rounds_a_tube": 10
+    }
+   },
    "interceptors": {
     "ea_interceptor": 2
    },
@@ -737,7 +815,7 @@
   "ea_nova": {
    "task": "T23",
    "class": "dreadnought",
-   "hull": 45000,
+   "hull": 37000,
    "jump": "gate",
    "weapons": {
     "ea_pulse_cannon_fixed": 4,
@@ -754,8 +832,8 @@
   "ea_warlock": {
    "task": "T24",
    "class": "dreadnought",
-   "hull": 45000,
-   "damage_scale": 1.48,
+   "hull": 53000,
+   "damage_scale": 2.6,
    "jump": "own",
    "weapons": {
     "ea_particle_cannon_heavy": 2,
@@ -763,6 +841,12 @@
     "ea_railgun": 6,
     "ea_plasma_medium": 6,
     "ea_particle_cannon_light": 12
+   },
+   "tubes": {
+    "ea_torpedo": {
+     "a_launcher": 2,
+     "rounds_a_tube": 10
+    }
    },
    "interceptors": {
     "ea_interceptor": 12
@@ -776,7 +860,7 @@
   "narn_gquan": {
    "task": "T25",
    "class": "capital",
-   "hull": 30000,
+   "hull": 33000,
    "damage_scale": 0.71,
    "jump": "own",
    "weapons": {
@@ -795,47 +879,88 @@
    "fights_bow_on": true,
    "lays_mines": "energy"
   },
+  "narn_jadul": {
+   "task": "T289",
+   "class": "capital",
+   "hull": 160000,
+   "damage_scale": 3.0,
+   "jump": "none",
+   "weapons": {
+    "narn_heavy_laser": 12,
+    "narn_twin_particle": 12
+   },
+   "interceptors": {},
+   "launches": {},
+   "lays_mines": null,
+   "moored": true,
+   "berths": [
+    {"at": [0.0, -10.0, -2300.0], "out": [0.0, 0.0, -1.0], "up": [0.0, 1.0, 0.0], "half_m": [632.0, 400.0, 120.0]},
+    {"at": [1991.9, -10.0, 1150.0], "out": [0.866025, 0.0, 0.5], "up": [0.0, 1.0, 0.0], "half_m": [632.0, 400.0, 120.0]},
+    {"at": [-1991.9, -10.0, 1150.0], "out": [-0.866025, 0.0, 0.5], "up": [0.0, 1.0, 0.0], "half_m": [632.0, 400.0, 120.0]}
+   ]
+  },
+  "narn_jastat": {
+   "task": "T290",
+   "class": "capital",
+   "hull": 70000,
+   "damage_scale": 1.8,
+   "jump": "none",
+   "weapons": {
+    "narn_heavy_laser": 10,
+    "narn_twin_particle": 10
+   },
+   "interceptors": {},
+   "launches": {},
+   "lays_mines": null,
+   "moored": true,
+   "berths": [
+    {"at": [-170.5, 0.0, -234.6], "out": [-0.587785, 0.0, -0.809017], "up": [0.0, 1.0, 0.0], "half_m": [100.0, 40.0, 40.0]},
+    {"at": [-275.8, 0.0, 89.6], "out": [-0.951057, 0.0, 0.309017], "up": [0.0, 1.0, 0.0], "half_m": [100.0, 40.0, 40.0]},
+    {"at": [-0.0, 0.0, 290.0], "out": [-0.000000, 0.0, 1.000000], "up": [0.0, 1.0, 0.0], "half_m": [100.0, 40.0, 40.0]},
+    {"at": [275.8, 0.0, 89.6], "out": [0.951057, 0.0, 0.309017], "up": [0.0, 1.0, 0.0], "half_m": [100.0, 40.0, 40.0]},
+    {"at": [170.5, 0.0, -234.6], "out": [0.587785, 0.0, -0.809017], "up": [0.0, 1.0, 0.0], "half_m": [100.0, 40.0, 40.0]}
+   ]
+  },
   "centauri_vorchan": {
    "task": "T26",
    "class": "cruiser",
-   "hull": 7000,
+   "hull": 9000,
+   "damage_scale": 0.55,
    "jump": "gate",
    "weapons": {
     "centauri_plasma_accelerator": 2,
-    "centauri_light_particle": 6,
-    "centauri_guided_mine": 1
+    "centauri_light_particle": 6
    },
    "interceptors": {},
    "launches": {},
    "spread_targets": ["centauri_light_particle"],
    "capitals_only": ["centauri_plasma_accelerator"],
-   "lays_mines": "guided"
+   "lays_mines": null
   },
   "centauri_vorchan_ii": {
    "task": "T26",
    "class": "cruiser",
-   "hull": 12600,
+   "hull": 16200,
+   "damage_scale": 0.55,
    "jump": "own",
    "weapons": {
     "centauri_plasma_accelerator": 2,
-    "centauri_light_particle": 6,
-    "centauri_guided_mine": 1
+    "centauri_light_particle": 6
    },
    "weapon_damage": {
     "centauri_plasma_accelerator": 180,
-    "centauri_light_particle": 5.4,
-    "centauri_guided_mine": 720
+    "centauri_light_particle": 5.4
    },
    "interceptors": {},
    "launches": {},
    "spread_targets": ["centauri_light_particle"],
    "capitals_only": ["centauri_plasma_accelerator"],
-   "lays_mines": "guided"
+   "lays_mines": null
   },
   "centauri_primus": {
    "task": "T27",
    "class": "capital",
-   "hull": 30000,
+   "hull": 44000,
    "jump": "own",
    "fights_bow_on": true,
    "weapons": {
@@ -847,11 +972,84 @@
    "spread_targets": ["centauri_ion_cannon", "centauri_light_particle"],
    "lays_mines": null
   },
+  "centauri_primus_driver": {
+   "task": "T296",
+   "class": "capital",
+   "hull": 47000,
+   "jump": "own",
+   "fights_bow_on": true,
+   "weapons": {
+    "centauri_ion_cannon": 4,
+    "centauri_light_particle": 2
+   },
+   "interceptors": {},
+   "launches": {},
+   "spread_targets": ["centauri_ion_cannon", "centauri_light_particle"],
+   "lays_mines": null
+  },
+  "centauri_blockade_platform": {
+   "task": "T304",
+   "class": "cruiser",
+   "hull": 2100,
+   "jump": "none",
+   "post": true,
+   "weapons": {
+    "centauri_platform_pulse": 1
+   },
+   "interceptors": {},
+   "launches": {},
+   "lays_mines": null
+  },
+  "ea_aegis": {
+   "task": "T302",
+   "class": "cruiser",
+   "hull": 10000,
+   "damage_scale": 2.6,
+   "jump": "none",
+   "post": true,
+   "weapons": {
+    "ea_particle_cannon_heavy": 1,
+    "ea_torpedo": 2,
+    "ea_plasma_medium": 3
+   },
+   "tubes": {
+    "ea_torpedo": {
+     "a_launcher": 2,
+     "rounds_a_tube": 10
+    }
+   },
+   "heat_exchangers": {"sections": ["exchanger_1", "exchanger_2", "exchanger_3"], "explodes_after_s": 60, "from_m": 47.0},
+   "interceptors": {},
+   "launches": {},
+   "lays_mines": null
+  },
+  "narn_defense_platform": {
+   "task": "T303",
+   "class": "cruiser",
+   "hull": 12000,
+   "damage_scale": 0.71,
+   "jump": "none",
+   "post": true,
+   "post_leans_past_deg": 6,
+   "weapons": {
+    "narn_heavy_laser": 2,
+    "narn_tactical_missile": 1,
+    "narn_rocket": 1
+   },
+   "tubes": {
+    "narn_tactical_missile": {"a_launcher": 16, "rounds_a_tube": 1},
+    "narn_rocket": {"a_launcher": 10, "rounds_a_tube": 1}
+   },
+   "capitals_only": ["narn_rocket"],
+   "interceptors": {},
+   "launches": {},
+   "lays_mines": null
+  },
   "minbari_sharlin": {
    "task": "T28",
    "class": "capital",
-   "hull": 58000,
-   "damage_scale": 1.55,
+   "hull": 90000,
+   "damage_scale": 2.1,
    "jump": "own",
    "weapons": {
     "minbari_neutron_cannon": 6,
@@ -866,7 +1064,7 @@
   "drazi_sunhawk": {
    "task": "T29",
    "class": "cruiser",
-   "hull": 4000,
+   "hull": 5000,
    "jump": "gate",
    "weapon_damage": {
     "drazi_missile": 6.7
@@ -877,6 +1075,12 @@
     "drazi_plasma_medium": 4,
     "drazi_missile": 12
    },
+   "tubes": {
+    "drazi_missile": {
+     "a_launcher": 1,
+     "rounds_a_tube": 5
+    }
+   },
    "interceptors": {},
    "launches": {},
    "lays_mines": null
@@ -884,7 +1088,8 @@
   "drazi_warbird": {
    "task": "T59",
    "class": "cruiser",
-   "hull": 4500,
+   "hull": 8000,
+   "damage_scale": 1.5,
    "jump": "gate",
    "weapon_damage": {
     "drazi_particle_beam": 64,
@@ -897,6 +1102,12 @@
     "drazi_plasma_medium": 4,
     "drazi_missile": 12
    },
+   "tubes": {
+    "drazi_missile": {
+     "a_launcher": 1,
+     "rounds_a_tube": 5
+    }
+   },
    "interceptors": {},
    "launches": {},
    "lays_mines": null
@@ -904,7 +1115,7 @@
   "drazi_stormfalcon": {
    "task": "T30",
    "class": "capital",
-   "hull": 16000,
+   "hull": 20000,
    "jump": "own",
    "damage_scale": 2.0,
    "weapon_damage": {
@@ -942,7 +1153,7 @@
   "vree_xill": {
    "task": "T32",
    "class": "cruiser",
-   "hull": 6000,
+   "hull": 21500,
    "jump": "gate",
    "weapons": {
     "vree_antimatter": 15
@@ -954,8 +1165,8 @@
   "isa_whitestar": {
    "task": "T33",
    "class": "cruiser",
-   "hull": 25000,
-   "damage_scale": 2.28,
+   "hull": 19500,
+   "damage_scale": 1.75,
    "jump": "own",
    "fights_bow_on": true,
    "held_beams": ["isa_neutron_laser"],
@@ -994,11 +1205,12 @@
   "shadow_battlecrab": {
    "task": "T35",
    "class": "capital",
-   "hull": 80000,
-   "damage_scale": 1.2,
+   "hull": 52000,
+   "damage_scale": 0.66,
    "jump": "shimmer",
    "swinging_beams": ["ancient_slicer"],
    "uses_gates": false,
+   "hunts_m": 8000,
    "weapons": {
     "ancient_slicer": 2
    },
@@ -1011,34 +1223,36 @@
   "shadow_battlecrab_1500": {
    "task": "T35",
    "class": "capital",
-   "hull": 95000,
-   "damage_scale": 1.4,
+   "hull": 61000,
+   "damage_scale": 0.75,
    "jump": "shimmer",
    "swinging_beams": ["ancient_slicer"],
    "uses_gates": false,
+   "hunts_m": 8000,
    "weapons": {
     "ancient_slicer": 2
    },
    "interceptors": {},
    "launches": {
-    "shadow_fighter": 6
+    "shadow_fighter": 12
    },
    "lays_mines": null
   },
   "shadow_battlecrab_2000": {
    "task": "T35",
    "class": "capital",
-   "hull": 140000,
-   "damage_scale": 1.6,
+   "hull": 79000,
+   "damage_scale": 0.8,
    "jump": "shimmer",
    "swinging_beams": ["ancient_slicer"],
    "uses_gates": false,
+   "hunts_m": 8000,
    "weapons": {
     "ancient_slicer": 2
    },
    "interceptors": {},
    "launches": {
-    "shadow_fighter": 6
+    "shadow_fighter": 18
    },
    "lays_mines": null
   },
@@ -1049,6 +1263,7 @@
    "damage_scale": 1.93,
    "jump": "shimmer",
    "uses_gates": false,
+   "hunts_m": 4000,
    "weapons": {
     "shadow_scout_bolt": 1
    },
@@ -1090,10 +1305,11 @@
   "drakh_carrier": {
    "task": "T37",
    "class": "dreadnought",
-   "hull": 50000,
-   "damage_scale": 1.52,
+   "hull": 24000,
+   "damage_scale": 0.6,
    "jump": "own",
    "uses_gates": false,
+   "hunts_m": 8000,
    "weapons": {
     "drakh_beam": 1,
     "drakh_pulse": 6
@@ -1102,6 +1318,58 @@
    "launches": {
     "drakh_raider": 40
    },
+   "lays_mines": null
+  },
+  "varn_exile": {
+   "task": "T293",
+   "class": "capital",
+   "hull": 80000,
+   "blast_hull": 40000,
+   "jump": "own",
+   "weapons": {
+    "exile_plasma": 4,
+    "exile_light_gun": 8
+   },
+   "interceptors": {},
+   "launches": {
+    "varn_exile_corner": 1,
+    "varn_exile_bridge": 1
+   },
+   "spread_targets": ["exile_light_gun"],
+   "capitals_only": ["exile_plasma"],
+   "fights_bow_on": true,
+   "lays_mines": null
+  },
+  "varn_exile_corner": {
+   "task": "T293",
+   "class": "capital",
+   "hull": 16000,
+   "jump": "none",
+   "weapons": {
+    "exile_plasma": 1,
+    "exile_light_gun": 2
+   },
+   "interceptors": {},
+   "launches": {},
+   "spread_targets": ["exile_light_gun"],
+   "capitals_only": ["exile_plasma"],
+   "fights_bow_on": true,
+   "lays_mines": null
+  },
+  "varn_exile_bridge": {
+   "task": "T293",
+   "class": "capital",
+   "hull": 24000,
+   "jump": "none",
+   "weapons": {
+    "exile_plasma": 1,
+    "exile_light_gun": 2
+   },
+   "interceptors": {},
+   "launches": {},
+   "spread_targets": ["exile_light_gun"],
+   "capitals_only": ["exile_plasma"],
+   "fights_bow_on": true,
    "lays_mines": null
   },
   "ea_explorer": {
@@ -1130,8 +1398,66 @@
    },
    "lays_mines": null
   },
+  "centauri_station": {
+   "task": "T291",
+   "class": "cruiser",
+   "hull": 30000,
+   "jump": "none",
+   "weapons": {},
+   "interceptors": {},
+   "launches": {},
+   "lays_mines": null,
+   "moored": true
+  },
+  "io_transfer_station": {
+   "task": "T298",
+   "class": "capital",
+   "hull": 10000,
+   "jump": "none",
+   "weapons": {},
+   "interceptors": {},
+   "launches": {},
+   "lays_mines": null,
+   "moored": true
+  },
   "ea_mining_transport": {
    "task": "T56",
+   "class": "capital",
+   "hull": 9000,
+   "jump": "gate",
+   "weapons": {},
+   "interceptors": {},
+   "launches": {},
+   "lays_mines": null
+  },
+  "ea_asteroid_base": {
+   "task": "T292",
+   "class": "cruiser",
+   "hull": 14000,
+   "jump": "none",
+   "moored": true,
+   "weapons": {
+    "ea_pulse_medium": 6
+   },
+   "interceptors": {},
+   "launches": {},
+   "lays_mines": null
+  },
+  "ea_asteroid_colony": {
+   "task": "T292",
+   "class": "cruiser",
+   "hull": 7000,
+   "jump": "none",
+   "moored": true,
+   "weapons": {
+    "civil_turret_light": 4
+   },
+   "interceptors": {},
+   "launches": {},
+   "lays_mines": null
+  },
+  "ea_earthforce_one": {
+   "task": "T294",
    "class": "capital",
    "hull": 9000,
    "jump": "gate",
@@ -1143,7 +1469,7 @@
   "raider_strike_carrier": {
    "task": "T19",
    "class": "cruiser",
-   "hull": 10000,
+   "hull": 11000,
    "jump": "own",
    "weapons": {},
    "interceptors": {},
@@ -1202,6 +1528,16 @@
    "launches": {},
    "lays_mines": null
   },
+  "ea_survey_shuttle": {
+   "task": "T295",
+   "class": "small_craft",
+   "hull": 400,
+   "jump": "gate",
+   "weapons": {},
+   "interceptors": {},
+   "launches": {},
+   "lays_mines": null
+  },
   "centauri_shuttle": {
    "task": "T58",
    "class": "small_craft",
@@ -1251,7 +1587,7 @@
   "ea_thunderbolt": {
    "task": "T50",
    "class": "fighter",
-   "hull": 360,
+   "hull": 330,
    "jump": "none",
    "weapons": {
     "thunderbolt_guns": 1,
@@ -1264,7 +1600,7 @@
   "narn_frazi": {
    "task": "T38",
    "class": "fighter",
-   "hull": 320,
+   "hull": 420,
    "jump": "none",
    "weapons": {
     "frazi_gun": 1
@@ -1324,10 +1660,11 @@
   "drakh_raider": {
    "task": "T40",
    "class": "cruiser",
-   "hull": 7000,
-   "damage_scale": 1.0,
+   "hull": 12000,
+   "damage_scale": 1.6,
    "jump": "none",
    "fights_bow_on": true,
+   "hunts_m": 5000,
    "weapons": {
     "drakh_raider_beam": 1
    },
@@ -1350,7 +1687,7 @@
   "vorlon_fighter": {
    "task": "T42",
    "class": "fighter",
-   "hull": 400,
+   "hull": 600,
    "jump": "none",
    "weapons": {
     "vorlon_fighter_lance": 1

@@ -99,9 +99,9 @@ mesh is in its own frame and the shader finds the bars from the piece's (a per-n
 ### In the game
 
 `assets/ships/ea_asimov.tres`, catalogue `ea_asimov` (class `cruiser`, `random_pool` false, not finalized until the look is
-approved): 2.4e8 kg (the skin's area at 260 kg/m2, the Omega's rule), inertia a solid box of that mass, 4 m/s2 on its four
-mains (120 m/s, the traffic's cruise, in 30 s), retros at half a main, 1.2 m/s2 sideways and up, 21.4 deg/s, a half turn in 10.1 s
-(59.5 % of the raider carrier's, `data/capitals/handling.json`, Q414), 9 000 hull points (T03), no jump engine. `capital spawn ea_asimov` names it from the list.
+approved): 2.4e8 kg (the skin's area at 260 kg/m2, the Omega's rule), inertia a solid box of that mass, 5 m/s2 on its four
+mains (120 m/s, the traffic's cruise, in 24 s), retros at half a main, 1.5 m/s2 sideways and up, 20 deg/s, a half turn in 11.5 s
+(`data/capitals/handling.json`), 9 000 hull points (T03), no jump engine. `capital spawn ea_asimov` names it from the list.
 
 **Stage 2, the docking collars (Q84).** Four collars stand on the tips of the collar's lower teeth, at 34.5 and 70.5 degrees
 below the horizontal each side (`parts/ea_asimov.docking_collars`, `COLLAR_TEETH_DEG`): a lock 2.6 m in radius with a lit rim,

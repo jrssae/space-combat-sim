@@ -23,8 +23,7 @@ native/src/surface_rows.rs       ScsSimCore.set_surface / set_surface_owner / cl
   its visuals for the far field (`FarPropHost.dress_station`; the bodies never shrink). The node is shiftable and anchored, so
   rebases and an off-anchor frame's drift move it with the anchor (D65). The bench's
   `station_scene` and the look tools draw its model alone (`StationPieces`).
-- **Model.** The station is built from one asset, `Station.ASSET_ID` (`babylon5_station_ref`, about 20.5 km; the 8 km generated
-  station and its scaled copy were removed in M10-T141). It is converted from Chris Kuhn's CC0 model in `assets/source/babylon5_classic/`: the one binary source in git (Git LFS,
+- **Model.** The station is built from one asset, `Station.ASSET_ID` (`babylon5_station_ref`, about 20.5 km). It is converted from Chris Kuhn's CC0 model in `assets/source/babylon5_classic/`: the one binary source in git (Git LFS,
   `.gdignore`d, so Godot neither imports nor exports it). CI's asset builds fetch it through `.github/actions/lfs-source`.
 - **Bodies.** The manifest's `collision.pieces` become two `AnimatableBody3D`s (`sync_to_physics` off) on the rock layer: the frame
   never moves in the station's frame; the drum is set each tick at priority -50 (after the frame's sample, before the core's sync)
@@ -49,7 +48,7 @@ native/src/surface_rows.rs       ScsSimCore.set_surface / set_surface_owner / cl
     fire lane tests the segment against the volumes; the brains' skin range to a surface is the distance to its nearest volume.
     Every other row's arithmetic is unchanged (parity recordings green); the surfaces travel with the rows into the AI job.
 - **Damage (Q5).** A hit's point in its piece's frame picks the damage section whose box holds it (`StationSections.section_at`);
-  the section's health falls (`StationSections.SECTION_HEALTH`, 5 000 each since T07's fix round, first 20 000), the `DamageZones` layout `STATION` shows each section's
+  the section's health falls (`StationSections.SECTION_HEALTH`, 5 000 each), the `DamageZones` layout `STATION` shows each section's
   own share and the HUD's damage wireframe colours each section's lines by it (`Station.section_boxes`, M10-T78); `Station.section_lost` fires once per section. Only the
   repair crew (`Station.repair_section`, §20.9) and `station heal` give health back.
 - **Babylon 5's damage (M10-T65, Q72).** The capitals' rules on the station (`StationDamage`, pure): both pieces' `Damageable`s
@@ -65,7 +64,7 @@ native/src/surface_rows.rs       ScsSimCore.set_surface / set_surface_owner / cl
   `data/capitals/capitals.json` `station_damage`.
 - **Marker.** `BABYLON 5`, `earth_alliance`, kind `PROP`, broadcasting to 1 000 km (the AI hears it, M3-T17).
 - **Cost.** Jolt's physics stage with a fighter in the tunnel, along the spine and along the drum: +11 to +31 us a tick on a quiet
-  machine (one and six core threads), +43 to +91 us under load (`test_station_jolt_cost`, slow); T05's 192 shapes a piece stand.
+  machine (one and six core threads), +43 to +91 us under load (`test_station_jolt_cost`, slow).
 
 ### §20.2 Cobra-bay launches (D76, T08)
 
@@ -174,10 +173,11 @@ data/scenarios/station_launch.json  the player on Alpha 3 with three wingmen
 - **Hold under the spine.** An ejection starts only when the arm (`cobra_arm.arms[].angle_deg` plus the drum's turn) stays out of every
   `launch_clearance` sector for the whole ejection, checked every 0.5 degrees of its sweep; otherwise the fighter holds, nose out, and
   the rest of the wave goes on in order (on one arm they come clear together and ripple out `stagger_min_s` apart). A skip under the
-  spine waits on the rack, door open, and goes the tick the arm is clear. So no fighter is let go inside a blocked sector.
-  The fighter's way out is held to the same sectors (M7-T12's finding): let go at the drum's surface velocity it flies straight on while
+  spine waits on the rack, door open, and goes the tick the arm is clear.
+  The fighter's way out is held to the same sectors: let go at the drum's surface velocity it flies straight on while
   the drum turns beneath it, so a drop (and a skip) also waits until its first 5 s of flight, sampled every 0.1 s from the release
   point, stay out of every sector out to the release radius plus `clear_distance_m` (`LaunchFit.flight_clear`).
+  It waits as well while its first 8 s would meet a big ship or a wreck (`LaunchCarry.is_way_out_open`); Control says so once.
 - **The hand-off state** is the release point turned with the drum, nose out, moving at the drum's surface velocity there (`w x r`) plus
   the rail's speed along `release_direction`, spinning with the drum; in the World, plus the station's place and
   `WorldFrame.rest_velocity()`. A played launch and a skipped one end in the same state against the drum (`last_handoff`).
@@ -339,11 +339,14 @@ src/rendering/piece_sections.gd            PieceSections (pure): sections and pr
   bay: seven lamps in the light rig's seven omni slots (warm white over the row, red by the walls), a faint fill, the ambient
   capped (`SpaceEnvironment.hold_ambient`, given back when the menu goes); the blue and green panel lights dimmed on the
   backdrop's own material copy, the station in play keeping the shared one.
-- `HangarCamera` (pure): one slow loop, no cuts, about 7.6 minutes. The catwalk past the last fighter; its back, a descent
-  turning to the next fighter's engines, a look down under the last one's belly (the only view there keeping the racks out
-  of the menu's column), those engines held across the gap; the floor walk; a climb in front of the first fighter's nose,
-  kept right of the middle. Keys (the pans' from a search over heading and pitch) joined by a closed cubic: place, speed
-  and turn rate meet at the seam, turns under about 7.5 deg/s, no fighter within 3 m, the racks out of the column (tested
-  on each Starfury's body and arm halves). Console `backdrop [time_s]`, provider `backdrop`.
+- `HangarCamera` (pure): one slow loop, no cuts, about 7 minutes. The catwalk past the last fighter, looking 28 degrees in at the
+  row; a descent beside that fighter; across the hall over the metal aft of the last bay door, close under its nose, the camera
+  turning left round it and on to the row; the walk back 1.8 m up, on the metal between the doors'
+  caution stripes and the wall, never over a door; a climb in front of the first fighter's nose. Toward its end a walk turns with
+  the last fighter it passes. Keys (the pans' from a search over heading and pitch) joined by a closed cubic: place, speed and turn
+  rate meet at the seam, turns under 6 deg/s, no fighter within 3 m, and a Starfury within 30 m always well in the frame's clear
+  part. The Starfury nearest the camera is never behind the menu's column (568 px, so 30 % of a full HD window and 44 % of a
+  1280 px one): a turn to the left takes it out by the frame's right edge. Those farther off may (tested on each
+  Starfury's body and arm halves, for both windows). Console `backdrop [time_s]`, provider `backdrop`.
 - Without the generated station the front end keeps M5's sky drift. Tests: `test_hangar_camera`, `test_hangar_backdrop`,
   `test_front_end`, `test_environment`.

@@ -95,6 +95,24 @@ class ParallelFailureTests(unittest.TestCase):
             self.assertTrue((self.out / name / "manifest.json").is_file(), name)
         self.assertNotIn("alpha failed", err)
 
+    def test_a_pool_that_breaks_as_a_build_is_handed_in_builds_every_asset(self) -> None:
+        # A worker can die after the last look at the running builds, and then the pool refuses the next one.
+        handed: list[str] = []
+
+        class Breaks(cli.ProcessPoolExecutor):
+            def submit(self, fn, *args, **kwargs):  # type: ignore[no-untyped-def]
+                handed.append(args[0])
+                if len(handed) == 3:
+                    raise cli.BrokenProcessPool("a worker died")
+                return super().submit(fn, *args, **kwargs)
+
+        names = ("alpha", "bravo", "charlie", "delta")
+        with mock.patch.dict(ASSETS, {i: make_fake([], i) for i in names}, clear=True), mock.patch.object(cli, "ProcessPoolExecutor", Breaks):
+            code, out, err = run("build", "all", "--out", str(self.out), "--jobs", "2")
+        self.assertEqual(code, 0, err)
+        for name in names:
+            self.assertIn(f"built {name}", out)
+        self.assertEqual(handed.count("charlie"), 2, "the refused one is handed in again")
 
     def test_an_asset_that_builds_alone_waits_for_the_pool(self) -> None:
         # M7-T04: the station's bake needs the memory to itself, so it starts only once every pooled build has finished.

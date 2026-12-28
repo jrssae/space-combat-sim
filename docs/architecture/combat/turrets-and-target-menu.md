@@ -42,6 +42,9 @@ M4-T20's weapon kernels (since then cut to the aim maths, M10-T45) rather than i
   bolt inherits the ship's velocity) and slews at the weapon's traverse and elevation rates. The gate opens when the lead is
   solvable and inside the arc, the target within range, the gun ready, and the barrel's miss at the lead point no wider than
   the bolt's spread there plus the target's radius.
+- **Who is in the way** (`turret_rows/friends.rs`). A ship's turret holds a shot that would meet anybody its side does not hold hostile, a civilian of no side too, by the
+  warships' rule ([§22.21](../capital-ships/carrier-wings.md)): it stays on its attacker and fires on the first clear tick. Not with friendly fire off, nor at the target its
+  pilot gives it. `turret_friend_waits` counts the ticks held; `test_turrets_spare_bystanders`.
 - **Strength (Q14; retuned by Q31 to Q33 in T16, §18.11: 6 damage every 2.4 s, 0.5 degree spread, the Saturns'
   hulls per variant; M7-T16: 0.4 degree spread for the raider's new hull; T90 in M10: 0.9 degrees).** As T21 built it: the light turret: 900 m/s, one shot every 3.0 s, 4.5 damage, 2 s life, 1.5 km range, 0.8 degree spread,
   50 and 40 degrees a second. Few, harder shots: two hits finish a raider at 15 %, but a full raider takes fourteen, so two
@@ -75,8 +78,7 @@ M4-T20's weapon kernels (since then cut to the aim maths, M10-T45) rather than i
 
 **The target buttons.** A tap (`CombatCommand.target_nearest`) toggles between the nearest and the 2nd nearest enemy
 (`TargetCategories.tap_pick`, unknown contacts standing in when no enemy is identified). A hold of `settings.target_hold_s`
-gives `UiCommand.target_menu_open`. `target_ahead` and `target_prev` stay actions without a default binding; the wheel
-still cycles every target.
+gives `UiCommand.target_menu_open`. `target_ahead` and `target_prev` stay actions without a default binding.
 
 **The radial framework** (shared with T46's comms menu):
 
@@ -105,7 +107,7 @@ a radial menu is open (maintainer, 2026-11-19): `sample_radial` reads the comms 
 notches (`radial_wheel`). The consoles' `pick`/`highlight <n>` take the
 index in page order.
 
-**The target menu.** `TargetMenu` (pure) builds the pages from one candidate list: the six categories with counts, then
+**The target menu.** `TargetMenu` (pure) builds the pages from one candidate list: the sections with counts, then
 the nearest of one and NONE: at most eight slices (Q176), so seven contacts and NONE, or, when the category holds more, the
 nearest six, MORE (last in page order, its second line "N more") and NONE. The launch base heads ALLIES while it is a candidate: the node in
 `TargetCategories.LAUNCH_BASES` (a station; later a carrier) whose `home_id` is the player's home (the scenario's `player.home`,
@@ -115,13 +117,21 @@ point}` and closes. `TargetMenuDirector` (a node under `Main`) reads `TargetingC
 the tree, since a paused marker is not in play, then carries the pick out after it resumes. `Main` calls its `step` only
 while it is open, with `InputAdapter.sample_radial`'s command.
 
+**Sections (M10-T311, Q591, Q597, Q618, Q625).** Each category is a section, but for MILITARY, which has one per neutral people with an
+identified warship or fighter in contact ("NARN MILITARY", `TargetCategories.sections`), after ALLIES in the faction table's
+order, all in one military color. A people is a listed faction other than `neutral` (`TargetCategories.is_people`); its
+civilian hulls and its stations stay CIVILIAN. Hostile ships are ENEMIES and friends ALLIES. The six categories are always
+on the first ring, empty ones too. One people's military has its own slice, the last one, in the upper left
+where every ring has its MORE; with two or more, none has, and MORE ("N warships") stands there instead.
+It opens the list at the first military section, with a section for each people; back returns to the first ring.
+
 **The "more" list (M10-T163, Q176, Q177).** MORE opens `TargetMenu.list` (`TargetList`, pure) over the category's ring, drawn
 by `TargetListView` (layer 45) in the ring's place (`RadialMenuView.ring_hidden`; the focus pull stays): every candidate
-(`TargetCategories.grouped`: one pass, one native sort a category, at most `LIST_GROUP_MAX` 99 a group) under its group's
+(`TargetCategories.grouped`: one pass, one native sort a section, at most `LIST_GROUP_MAX` 99 a group) under its section's
 header and count, groups in the first ring's order and empty ones left out, the objectives last; each group nearest first by
 range alone (the launch base's pin is the ring's only). A row is name, class (`TargetMenuFacts.class_text`; never for an
 unknown contact; an objective's actor) and range; no hull column, the hull's state is the preview's. The list opens at the
-category's first contact its ring left out. The stick or arrows step a row (held: again after 0.4 s, then every 0.08 s) and,
+section's first contact its ring left out. The stick or arrows step a row (held: again after 0.4 s, then every 0.08 s) and,
 left or right, a group (`ListDriver`; a lean held over from the ring counts only once let go); LB/RB or Page Up/Page Down page
 (the window less two rows); the mouse's travel steps a row every 40 px and the wheel a row a notch; A, Enter or Mouse 1 picks
 and closes (a capital opens its subsystem ring, whose back returns to the list); B, Backspace or Mouse 2 returns to the ring;
@@ -137,7 +147,8 @@ re-seeds every other edge each tick; `end_radial` re-seeds them once more and ho
 is let go (the stick must be back inside the deadzone; strafe keys are never held over). The right stick is not the menu's: flight is
 paused behind it and the stick flies again the tick the menu closes. The `radial_*` actions are in `project.godot` and outside the control profiles, as the menu kit's `ui_*` are.
 
-**Identification.** `TargetCategories.is_identified`: within 5 km, or a broadcast range above 0. An unidentified contact is
+**Identification.** `TargetCategories.is_identified`: within 5 km, or a broadcast range above 0 (an enemy warship's from 7.5 km,
+[§15.17](fight-readouts.md)). An unidentified contact is
 grey on the radar (`radar_kernel::plot` flags it from `ident_range_m`; `known_id` exempts a selection already identified),
 sits under Unknown, and reads `UNKNOWN` as the target (`HudInput.target_unknown`). `TargetingController.selection_identified`
 latches for the player's selection until it changes. `Targetable.role` (ship, civilian, beacon) feeds the categories.
@@ -203,6 +214,18 @@ depth pass for `wire_silhouette.gdshader`: a line only where the solid meets spa
 directions, gaps under about 1.6 % of the view's height closed, and a hole the hull closes round filled in the ground colour, so
 neither a slot nor a ring's middle shows. A known contact keeps the full wireframe.
 
+**A place to dock.** The menu offers Babylon 5's docking bay and cargo bay, a hull's docking collars and its bay for visitors (`bay_name` in
+`ship_docks.json`: a shuttle bay, the Sharlin's a docking bay), each a
+`NavPoint` whose `wire` names its drawing (`DockWires.key`: the asset and the place). Every collar shows one asset, `docking_collar`.
+A bay shows the piece of the built hull round its mouth, cut with the asset (`tools/procgen/core/dock_mesh.py`, run by `build_one` for every
+hull whose hardpoints have `bays`, `cradles`, `main_docking_bay` or `cargo_bay`; not launch tubes): a box round the mouth's middle, 1.6
+mouths each way but on a ship at least 5 % of the hull's radius, and only 0.4 mouths deep for the station's dock, whose decks would fill
+its mouth. Small bits, and parts whose box stays farther than 60 % of the box's reach from the mouth, are dropped. The piece is of the full
+mesh, because a far mesh closes the mouths. Places of one kind on a hull (the same mouth and depth) share a file. `docks.json` beside the
+manifest names each place's file, so the menu never parses a big hull's manifest. `python3 -m tools.procgen docks <ids|all>` adds them to
+hulls already built. `test_dock_wires` walks every hull and the station and fails on a place without one. Showing a place the first time
+loads its file in 1 to 3 ms; its lines are found a slice a frame, as a hull's.
+
 **Edges are found once per mesh and kept for the session** (`WirePreview._edges`, by the mesh's instance id). The search is
 GDScript, about 1 microsecond a triangle: 53 ms for the largest hull in one go. That is several frames, so `WirePreview`
 gives it 2 ms a frame (`FeatureEdgeJob`); the outline shows at once and the creases appear when the search ends (4 frames
@@ -217,12 +240,13 @@ id, the pod count, whether its pilot is attacking the player) go to `TargetPrevi
 |---|---|---|---|---|
 | ship | name, IFF colour | class · faction | hull bar and percent, range, closing speed, cargo pods (a hull with pod mounts) | wireframe |
 | beacon | name | `Nav buoy` · faction | range, closing speed | wireframe |
+| dock | the hull's name and the place | `Docking bay`, `Cargo bay`, `Docking collars` or `Shuttle bay` · faction | range, closing speed | the place's wireframe |
 | objective | its actor or id | `Mission objective` | its text, range | its actor's wireframe, or a diamond for a bare place |
 | unknown | `UNKNOWN`, grey | `No transponder` | range, closing speed | its outline fading in and out (Q176), else `NO ID` |
 | none | `NONE`, grey | what picking it clears | | nothing |
 
 `ATTACKING YOU` shows over the drawing when the ship's pilot has the player selected and its brain describes an attack
-(`attack`, `ram`, or `aggro` in its attack state); a ship that only has the player selected does not count. An unknown
+(`attack` or `ram`); a ship that only has the player selected does not count. An unknown
 contact gets none of its facts and no hull bar; its outline (Q176) swells in and out over 3.6 s from nothing to 0.85 opaque,
 and in about one 1.2 s slot in three flickers for 0.2 s (`TargetPreviewModel.fade_alpha`: the time it has shown and a
 hash of its id, no shared random state). A capital is drawn from the parts the HUD's target box draws (`HudWires.parts_of`,

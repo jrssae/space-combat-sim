@@ -3,6 +3,7 @@
 // file): the job owns everything it touches (the brains, the hosted drivers' state, the rows' copy, the commands' copy)
 // and hands it all back when it is done, so nothing here can reach the engine or race the main thread.
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::sync::Mutex;
 use std::thread::ThreadId;
 use std::time::Instant;
@@ -14,8 +15,11 @@ use crate::capital_brain::{self, CapitalJob};
 use crate::keep_out::KeepOut;
 use crate::lane_run;
 use crate::kernels::contact::{self, Grid, Query, Work as QueryWork};
+use crate::kernels::pilot;
+use crate::relations::Relations;
 use crate::row_commands::{CMD_LEN, EVENT_ENTER, EVENT_FIRE, EVENT_SELECT, EVENT_SETTLE};
 use crate::row_commands::{CommandMap, IdMap, IdSet, RowCommand};
+use crate::prey;
 use crate::rows::{Bolts, FLAG_HULK, FLAG_TIER, Rows};
 use crate::station_target;
 use crate::threads::{Pass, Runner};
@@ -133,6 +137,8 @@ struct Shared<'a> {
     static_k: i64,
     fault: i64,
     keep_outs: &'a [KeepOut],
+    wrecks: &'a Rows,
+    gates: &'a Rows,
     lanes: &'a [lane_run::Order],
 }
 
@@ -153,12 +159,11 @@ pub struct Work {
     pub batch_out: Vec<f64>,
     // The last batch's counts and events (M4-T33).
     pub events: Vec<i64>,
-    // The drivers the host steps (M4-T35), the tick's frame, the relation matrix over the core's factions (a row per
-    // faction, `stride` wide), the batch's relations with the matrix behind them, and the last job's hosted items' slots.
+    // The drivers the host steps (M4-T35), the tick's frame, how the core's factions regard each
+    // other, the batch's relations with that table behind them, and the last job's hosted items' slots.
     pub hosted: Vec<Hosted>,
     pub frame: DriverFrame,
-    pub matrix: Vec<u8>,
-    pub stride: usize,
+    pub relations: Arc<Relations>,
     pub rel_scratch: Vec<u8>,
     pub hosted_slots: Vec<i64>,
     // Each queued hosted item's place in `hosted`, so the settle finds its driver without a search (code review 2026-11-12).
@@ -184,6 +189,11 @@ pub struct Snapshot {
     pub turrets: PickJob,
     /// The capital ships' brains (M10-T16): every capital as the launch found it, and their answers.
     pub capitals: CapitalJob,
+    /// The small civilian craft's parts and who the far tier's guns last shot at (`prey.rs`), as the launch found them.
+    pub crafts: std::sync::Arc<prey::Crafts>,
+    pub shots_at: prey::ShotsAt,
+    /// The jumpgates' arms where the launch found them, a row a gate (`gate_rows.rs`).
+    pub gates: std::sync::Arc<Rows>,
 }
 
 impl Snapshot {
@@ -207,6 +217,8 @@ pub struct Params {
     pub from_rows: bool,
     /// The jump vortices' no-go volumes as the launch found them (M8-T17).
     pub keep_outs: Vec<KeepOut>,
+    /// The pieces of broken-up big ships where the launch found them.
+    pub wrecks: Rows,
     /// The traffic control's orders as the launch found them (M10-T115).
     pub lanes: Vec<lane_run::Order>,
     /// The stations whose alert is raised as the launch found them (M10-T160): body id and radius, m.
@@ -290,13 +302,13 @@ fn run_body(
     }
     work.tier_thinks = 0;
     work.tier_think_ns = 0;
-    // The relations every item indexes: the batch's rows, then (on the rows path) the matrix the hosted items use.
+    // The relations every item indexes: the batch's rows, then (on the rows path) the table the hosted items use.
     let mut rel = std::mem::take(&mut work.rel_scratch);
     rel.clear();
     rel.extend_from_slice(&params.rel);
     let total = if params.from_rows {
         let total = queue_hosted(work, snapshot, params.n, params.rel.len(), &params.lanes);
-        rel.extend_from_slice(&work.matrix);
+        rel.extend_from_slice(work.relations.table());
         total
     } else {
         params.n
@@ -305,7 +317,7 @@ fn run_body(
     work.rel_scratch = rel;
     pick_turrets(snapshot, &work.grid, params.now_s);
     snapshot.capitals.friendly_fire = params.friendly_fire;
-    think_capitals(snapshot, params.origin, &work.grid, params.now_s);
+    think_capitals(snapshot, &params.keep_outs, params.origin, &work.grid, params.now_s);
     if params.from_rows {
         write_commands(work, snapshot, total);
         settle_hosted(work, params.n, total);
@@ -341,7 +353,7 @@ fn pick_turrets(snapshot: &mut Snapshot, grid: &Grid, now_s: f64) {
 
 // The capital ships' thinks on the frozen rows (M10-T16): decisions, so they ride in the job beside the fighters'.
 // The rows' broad phase `grid` finds the rocks ahead of each.
-fn think_capitals(snapshot: &mut Snapshot, origin: [f64; 3], grid: &Grid, now_s: f64) {
+fn think_capitals(snapshot: &mut Snapshot, keep_outs: &[KeepOut], origin: [f64; 3], grid: &Grid, now_s: f64) {
     let Snapshot {
         rows,
         body_rows,
@@ -365,6 +377,7 @@ fn think_capitals(snapshot: &mut Snapshot, origin: [f64; 3], grid: &Grid, now_s:
     capitals.guns.clone_from(&turrets.points);
     capitals.struck_by.clear();
     capitals.struck_by.extend(station_target::hits_at(&turrets.memory, now_s));
+    capitals.points = capital_brain::points::Points::place(keep_outs, origin);
     capital_brain::think_all(capitals, rows, row_of, origin, grid);
     capitals.think_ns = started.elapsed().as_nanos() as u64;
 }
@@ -391,6 +404,9 @@ fn run_batch(work: &mut Work, snap: &Snapshot, runner: &Runner, n: usize, rel: &
     work.field.capitals.sort_by_key(|e| e.0);
     work.field.runs = snap.capitals.tuning.runs;
     work.field.raiders_ix = snap.capitals.raiders_ix;
+    work.field.raiders = snap.capitals.tuning.raiders;
+    work.field.crafts = snap.crafts.clone();
+    work.field.shots_at.clone_from(&snap.shots_at);
     // The raised station alerts on their stations' rows (M10-T160, Q178), for the civilians that wait for the all clear.
     work.field.alert_zones.clear();
     for &(body, radius_m) in &p.station_alerts {
@@ -440,6 +456,8 @@ fn run_batch(work: &mut Work, snap: &Snapshot, runner: &Runner, n: usize, rel: &
         static_k: work.static_k,
         fault: work.fault,
         keep_outs: &p.keep_outs,
+        wrecks: &p.wrecks,
+        gates: &snap.gates,
         lanes: &p.lanes,
     };
     // The rows moved between the drivers' scan and the launch (a resync or a rebase): every think is declined and each
@@ -505,6 +523,8 @@ fn think_item(shared: &Shared, item: &mut Item, worker: &mut Worker) {
         static_k: shared.static_k,
         lean: item.tier,
         keep_outs: shared.keep_outs,
+        wrecks: shared.wrecks,
+        gates: shared.gates,
     };
     let Worker {
         query,
@@ -516,15 +536,24 @@ fn think_item(shared: &Shared, item: &mut Item, worker: &mut Worker) {
     // its brain does not think meanwhile (as in a vortex's funnel), so it decides afresh once it is let go.
     let order = shared.lanes.iter().find(|o| o.body_id == brain.ship.own_body_id);
     let mut result = if let Some(order) = order {
+        let (rows, cap) = (shared.rows, &brain.ship.capability);
+        let ship = pilot::Ship {
+            position: rows.positions[own_row],
+            velocity: rows.velocities[own_row],
+            radius: brain.ship.radius,
+            a_retro: cap.a_retro,
+            rate_max_x: f64::from(cap.rate_max.x),
+            rate_max_y: f64::from(cap.rate_max.y),
+            a_rcs_x: cap.a_rcs_x,
+            a_rcs_y: cap.a_rcs_y,
+            tie_hash: brain.ship.tie_hash,
+        };
+        let clear =
+            |wish: Vector3| lane_run::keep_clear(rows, &shared.field.ship_rows, own_row, &ship, &mut scratch.contacts, wish);
         brain_behaviours::Output {
-            flight: lane_run::order_command(
-                order,
-                shared.origin,
-                shared.rows.positions[own_row],
-                shared.rows.velocities[own_row],
-                &shared.rows.bases[own_row],
-                &brain.ship.capability,
-            ),
+            flight: lane_run::order_command(order, shared.origin, ship.position, ship.velocity, &rows.bases[own_row], cap, clear, |wish| {
+                lane_run::keep_off_arms(shared.gates, &ship, wish)
+            }),
             fire: false,
         }
     } else {
@@ -690,8 +719,9 @@ pub fn note_aim(commands: &mut CommandMap, body_id: i64, brain: &Brain) {
     if let Some(rc) = commands.get_mut(&body_id) {
         rc.target = brain.wanted_target_id;
         rc.aim_error_rad = brain.profile.aim_error_deg.to_radians();
-        rc.miss_m = brain.profile.tactics.fire_miss_m;
         rc.cone_rad = brain.profile.tactics.fire_cone_deg.to_radians();
+        (rc.part_at, rc.part_m) = brain.part_aimed_at();
+        rc.miss_m = prey::gate_m(brain.profile.tactics.fire_miss_m, rc.part_m);
         rc.seq = rc.seq.wrapping_add(1);
     }
 }
@@ -755,8 +785,8 @@ fn queue_hosted(work: &mut Work, snap: &Snapshot, n: usize, rel_len: usize, lane
         item.slot = h.slot;
         item.brain = Some(brain);
         item.relations = (
-            rel_len + fix * work.stride,
-            rel_len + (fix + 1) * work.stride,
+            rel_len + fix * work.relations.count(),
+            rel_len + (fix + 1) * work.relations.count(),
         );
         item.selected_id = 0;
         item.last_attacker_id = h.attacker_id;

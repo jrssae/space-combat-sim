@@ -86,7 +86,7 @@ func test_a_nova_launches_a_wing_up_its_lift_and_out_of_its_bay() -> void:
 	var lift: BayElevator = h.lift_of("bay_fore")
 	assert_not_null(lift, "the forward bay's hidden lift")
 	var bay: Dictionary = (nova.hardpoints()["bays"] as Array)[0]
-	var exit: Vector3 = BayBerths._vec(bay["exit"], Vector3.ZERO)
+	var exit: Vector3 = JsonFile.vec3(bay["exit"], Vector3.ZERO)
 	var releases: Array[Dictionary] = []
 	h.launched.connect(func(craft: Ship) -> void:
 		var local: Transform3D = nova.global_transform.affine_inverse() * craft.global_transform
@@ -158,7 +158,7 @@ func test_the_hyperion_opens_a_door_only_for_its_own_craft_and_shuts_it_after() 
 	assert_eq(opened.size(), 1, "one door opened, its own bay's: %s" % [opened.keys()])
 	var used: String = opened.keys()[0] if not opened.is_empty() else ""
 	assert_true(used.begins_with("bay_fury"), "a Starfury bay")
-	await _fly(CapitalHangar.DOOR_IDLE_S + BayDoors.ROLL_SECONDS + 2.0)
+	await _fly(float(HangarRules.DEFAULTS["door_idle_s"]) + BayDoors.ROLL_SECONDS + 2.0)
 	assert_almost_eq(h.door_of(used).amount, 0.0, 1e-3, "shut again once its craft was clear")
 	# Home again: the same bay's door opens for it, it docks, the door shuts and it is aboard.
 	assert_eq(h.recall_all(), 1)
@@ -234,7 +234,7 @@ func test_a_threat_launches_the_first_wing_losses_the_second_and_calm_brings_the
 	var rams: PackedStringArray = []
 	RamResolver.current().ram_resolved.connect(func(info: HitInfo) -> void:
 		var other := instance_from_id(info.shooter_id) as Node
-		if other == nova or not JumpCapability.is_destroyed(other):  # a wreck of the three below may still drift there
+		if other == nova or not JumpCapability.is_destroyed(other):  # one of the three below may be hit as it is lost
 			rams.append("%s <- %s" % [HitResolver.name_of(info.target_id), HitResolver.name_of(info.shooter_id)]))
 	var states: Dictionary = {}
 	await _fly(80.0, func() -> bool:

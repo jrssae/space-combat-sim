@@ -16,7 +16,7 @@ extends Node
 ##   discrete step could miss the hit or push one through the other, or whose layers do not pair in Jolt at all (none today,
 ##   M4-T14); or a prop without a physics body, a nav buoy, at any
 ##   speed): shape by shape, each of one body's hit volumes is swept, relative to the other body over the coming step, against
-##   each of the other's (`ConvexSweep`'s test, run in the native core since M10-T68, `ScsRamSweep`). Two ships ram when a
+##   each of the other's (in the native core, `ScsRamSweep`). Two ships ram when a
 ##   point of either is at least `RamMath.RAM_DEPTH_M` (0.3 m) deep inside the other: a pass 0.3 m clear is never a ram,
 ##   and shallower clips are Jolt's. A prop rams at any touch, since nothing else would notice it. Each side's Δv is the momentum split of a perfectly inelastic hit, `|v_rel| × m_other /
 ##   (m_self + m_other)`, through the same curve: at 600 m/s closing two Starfuries change by 300 m/s each and both are
@@ -278,13 +278,10 @@ func _hull(i: int) -> Dictionary:
 
 
 # A hull as the swept test and the ram maths take it. A rigid body is read before Jolt's step and moves through the tick;
-# a prop has moved itself already. A prop tied to the World's anchor moves with it too (M6-T08): its row holds only its own
-# motion against the anchor.
+# a prop has moved itself already.
 func _hull_from(body_id: int, hull_id: int, rigid: bool, position: Vector3, velocity: Vector3, basis: Basis) -> Dictionary:
 	var damageable := instance_from_id(hull_id) as Damageable
 	var node := instance_from_id(body_id) as Node3D
-	if not rigid and world != null and node != null and node.is_in_group(WorldFrame.ANCHORED_GROUP):
-		velocity += world.anchored_velocity()
 	return {
 		"damageable": damageable,
 		"body": node,
@@ -465,6 +462,39 @@ func _resolve_rocks(sim: SimCore, delta: float) -> void:
 		var hit: Dictionary = _sweep_pair(ship, rock, false)
 		if not hit.is_empty() and tracker.swept_meeting(ship["id"], rock["id"]):
 			_ram_swept(RamMath.head_on(ship, rock, hit["point"]), rock, hit["point"], KIND_PROP)
+
+
+## Rams every ship that `rock` (as `RamRocks.rock` makes one, but with a motion of its own) meets on its way this tick, `spared` ones left
+## out. Returns the hulls it hit. For a rock that a mass driver threw: it is in no table, so its owner asks for each tick's step, after the
+## resolver's own tick.
+func strike_with(rock: Dictionary, reach_m: float, spared: PackedInt64Array, delta: float) -> Array[Damageable]:
+	var out: Array[Damageable] = []
+	var sim: SimCore = SimCore.for_tree(get_tree()) if enabled else null  # its rows are this tick's: the resolver read them just now
+	if sim == null or sim.core.hull_count() == 0:
+		return out
+	_delta = delta
+	var hulls: Array = sim.core.hull_columns()
+	var bodies: PackedInt64Array = hulls[0]
+	var nodes: PackedInt64Array = hulls[1]
+	var positions: PackedVector3Array = hulls[3]
+	var velocities: PackedVector3Array = hulls[4]
+	var radii: Array = Array(hulls[5])
+	var bases: PackedVector3Array = hulls[6]
+	var from: Vector3 = rock["start"]
+	var to: Vector3 = rock["end"]
+	for i: int in hulls[7] as PackedInt32Array:
+		var near: Vector3 = Geometry3D.get_closest_point_to_segment(positions[i], from, to)
+		if near.distance_to(positions[i]) > float(radii[i]) + reach_m + velocities[i].length() * delta or spared.has(bodies[i]):
+			continue
+		var hull := instance_from_id(nodes[i]) as Damageable
+		if hull == null or hull.hull.destroyed:
+			continue
+		var ship: Dictionary = _hull_from(bodies[i], nodes[i], true, positions[i], velocities[i], Basis(bases[i * 3], bases[i * 3 + 1], bases[i * 3 + 2]))
+		var hit: Dictionary = _sweep_pair(ship, rock, false)
+		if not hit.is_empty():
+			_ram_swept(ship, rock, hit["point"], KIND_PROP)
+			out.append(hull)
+	return out
 
 
 ## `ship` as it meets the sphere `rock` at `point`, its velocity cut to the part into the rock (`RamMath.head_on`).

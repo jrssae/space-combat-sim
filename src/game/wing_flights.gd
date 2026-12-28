@@ -92,4 +92,4 @@ static func brief_flight_lead(wings: Array[Wing], wing: Wing, ctx: AiContext, ru
 	ctx.has_slot = true
 	ctx.slot_offset = spread.offset(wing.flight - first)
 	ctx.leader_link_position = world.to_universe(lead.ship.global_position) if world != null else null
-	ctx.leader_link_velocity = lead.ship.linear_velocity
+	ctx.leader_link_velocity = WorldFrame.against_rest(world, lead.ship.linear_velocity)

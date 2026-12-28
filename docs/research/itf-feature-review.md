@@ -97,7 +97,7 @@ M22 already plans currents, beacons and lock. ITF has a first working version to
 | Jump requests and docking clearance | one traffic control (M10-T115, in progress) |
 | Carrier launches, ready room | carrier hangars (M10-T17, in progress), Cobra bay launches (M7) |
 | Capital flip-and-burn | `src/capital/capital_propulsion.gd` |
-| NPCs hold fire when something is in the way | `src/ai/fire_lane.gd` |
+| NPCs hold fire when something is in the way | `native/src/kernels/pilot.rs` |
 | A collapsing jump point destroys ships | M10 D12 (M6-T23's rule) |
 | Nebula sky, star system at true scale | M6 |
 

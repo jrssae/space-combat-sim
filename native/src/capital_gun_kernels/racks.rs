@@ -117,6 +117,8 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         };
         let basis = world.rows.bases[r];
         rack.mount.local_at = rack.stations[rack.stations.len() - rack.left];
+        // Whom to fly at is the pilot's to say: a round leaves for a ship its people would spare too.
+        rack.owner.order = pulled.or(wanted[i].map(|j| world.rows.body_ids[j])).unwrap_or(0);
         let pivot = add(world.rows.positions[r], xform(&basis, rack.mount.local_at));
         let mark = match pulled {
             Some(body) => (world.row_of)(body),

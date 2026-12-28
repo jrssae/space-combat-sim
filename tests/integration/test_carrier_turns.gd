@@ -8,7 +8,7 @@ const WAYS: Array[StringName] = [&"yaw_right", &"yaw_left", &"pitch_up", &"pitch
 
 # Each way round with every wing out.
 func _all_ways(type: StringName, fighters: int) -> void:
-	var end: Dictionary = await CarrierTurnCase.fly(self, type, WAYS.map(func(way: StringName) -> Array: return [way, ALL]), 11.0)
+	var end: Dictionary = await CarrierTurnCase.fly(self, type, WAYS.map(func(way: StringName) -> Array: return [way, ALL]), 17.0)
 	assert_eq(end["out"], [fighters, fighters, fighters, fighters], "every wing is out")
 	for k: int in WAYS.size():
 		assert_almost_eq(float(end["turned"][k]), PI, 0.05, "%s %s: half round" % [type, WAYS[k]])

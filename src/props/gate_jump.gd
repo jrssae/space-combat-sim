@@ -9,8 +9,8 @@ extends RefCounted
 ## black ring, swallowed within about a second of the mouth: the ring's white flash, then a hard cut, M8-T29), `AWAY` (a moment
 ## of black; hyperspace goes here),
 ## `HOLD` (M8-T17: only while following wingmen are still on their way in: the vortex is held open for them, the camera outside on
-## the gate, no black; then the black as usual), `ARRIVING` (the arrival side opens on the gate's pylon glow; the gate brings the ship out of its ring, bursting out within about
-## a second), `CLEARING` (the ship flies on clear of the mouth), then `IDLE` with the controls
+## the gate, no black; then the black as usual), `ARRIVING` (the arrival side opens on the gate's pylon glow; the gate brings the ship out of its ring, bursting
+## out), `CLEARING` (the ship flies out of the funnel, clear of the mouth, and loses its speed there), then `IDLE` with the controls
 ## back. Losing the ship, or a stage that takes too long, ends it early (`ended_why`). The screen shows no flash of its own: the
 ## flash is the ring's, in the world.
 
@@ -52,9 +52,8 @@ static var AWAY_S: float = _timing("black_s", 0.75)
 ## No fades: the cuts are hard.
 const FADE_OUT_S: float = 0.0
 const FADE_IN_S: float = 0.0
-## The ship goes from the mouth's plane to the ring in this long, and comes back out of the ring to the mouth in this long.
+## The ship goes from the mouth's plane to the ring in this long, and bursts back out as every ship does (`JumpPassageRules`).
 static var SWALLOW_S: float = _timing("swallow_s", 1.2)
-static var BURST_OUT_S: float = _timing("burst_out_s", 1.0)
 ## Coming back out the main engines glow at least this much (0..1), so the ship reads against the vortex.
 static var ENGINE_GLOW_FLOOR: float = _timing("engine_glow_floor", 0.35)
 ## Following wingmen count when their run to the mouth ends within this of the player's; the hold never runs
@@ -103,6 +102,8 @@ var for_hull: bool = false
 var waiting: bool = false
 var hull_settled: bool = false
 var went_past: bool = false
+## Set by the host before each step: the arrival still carries the ship, out of its funnel or slowing down before it.
+var carried: bool = false
 
 var _out_s: float = 0.0  # seconds since the ship left the mouth, while clearing
 
@@ -199,7 +200,8 @@ func step(dt: float, local: Vector3, departure: Vector3, alive: bool, went_throu
 				return _abort("the arrival did not open in %.0f s" % ARRIVING_TIMEOUT_S)
 		State.CLEARING:
 			_out_s = _out_s + dt if local.z < arrival_z else 0.0
-			if local.z <= arrival_z - clear_m or _out_s >= clear_s or state_s >= CLEARING_TIMEOUT_S:
+			var is_clear: bool = not carried and (local.z <= arrival_z - clear_m or _out_s >= clear_s)
+			if is_clear or state_s >= CLEARING_TIMEOUT_S:
 				_enter(State.IDLE)
 				completed += 1
 				out.append(EV_DONE)
@@ -210,12 +212,6 @@ func step(dt: float, local: Vector3, departure: Vector3, alive: bool, went_throu
 static func _at_departure(local: Vector3, departure: Vector3, closing_mps: float) -> bool:
 	return local.distance_to(departure) <= LINE_UP_DONE_M and closing_mps >= -LINE_UP_RECEDE_MAX_MPS \
 			and closing_mps <= RUN_IN_ENTRY_MAX_MPS
-
-
-## From the ship coming out of the arrival's ring until control returns, s: the burst to the mouth, then on to `p_clear_m` in
-## front of it at `speed_mps`, or `p_clear_s`, whichever is first.
-static func way_out_s(speed_mps: float, p_clear_m: float = CLEAR_M, p_clear_s: float = CLEAR_S) -> float:
-	return BURST_OUT_S + minf(p_clear_s, p_clear_m / maxf(speed_mps, 1.0))
 
 
 ## Ends a jump under way now (the console, a scene change). Returns the abort event, or nothing when none runs.
@@ -279,6 +275,6 @@ func _abort(why: String) -> PackedStringArray:
 
 
 static func _timing(key: String, fallback: float) -> float:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(TIMING_PATH))
+	var parsed: Variant = JsonFile.read(TIMING_PATH)
 	var value: Variant = (parsed as Dictionary).get(key) if parsed is Dictionary else null
 	return float(value) if (value is float or value is int) and float(value) >= 0.0 else fallback

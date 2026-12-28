@@ -3,7 +3,7 @@ extends TestSteps
 ## also those laid later and however far off; the HUD's row counts them; a safe one still goes off when touched; the console gives
 ## the same; a respawn leaves the mines as they are.
 
-const VORCHAN: StringName = &"centauri_vorchan_ii"
+const GQUAN: StringName = &"narn_gquan"
 
 var main: Main = null
 var source: FakeInputSource = null
@@ -39,11 +39,11 @@ func _start(ship: StringName) -> void:
 	field = MineField.battle(main.world)
 
 
-# A second of dormancy, so a mine is live once its ship is clear of it.
-func _wakes_after(seconds: float) -> void:
-	var numbers: PackedFloat64Array = MineKinds.numbers(MineKinds.GUIDED)
-	numbers[3] = seconds
-	field.rows.set_spec(MineKinds.GUIDED, numbers)
+# Arms in `seconds`, so a mine is live once its ship is clear of it.
+func _arms_after(seconds: float) -> void:
+	var numbers: PackedFloat64Array = MineKinds.numbers(MineKinds.ENERGY)
+	numbers[2] = seconds
+	field.rows.set_spec(MineKinds.ENERGY, numbers)
 
 
 func _press(action: StringName) -> void:
@@ -63,7 +63,7 @@ func _drop() -> void:
 		if field.mines_laid > before:
 			break
 	main.debug_fire = false
-	assert_eq(field.mines_laid - before, 4, "a drop of four")
+	assert_eq(field.mines_laid - before, 2, "one from each tail")
 	await _ticks(int(OwnShipOrders.STATUS_EVERY_S * 60.0) + 1)  # the HUD has read them
 
 
@@ -98,7 +98,7 @@ func _put(raider: Combatant, slot: int, metres: float) -> void:
 
 
 func test_a_ship_in_shock_lays_no_mines() -> void:
-	await _start(VORCHAN)
+	await _start(GQUAN)
 	(main.ship as FlownCapital).weapons.mode = FlownWeapons.Mode.MINES
 	CapitalRecovery.of(main.world).shock(own, 1.0)
 	main.debug_fire = true
@@ -106,52 +106,52 @@ func test_a_ship_in_shock_lays_no_mines() -> void:
 	assert_eq(field.mines_laid, 0, "nothing in shock")
 	await _ticks(60)
 	main.debug_fire = false
-	assert_eq(field.mines_laid, 4, "its first drop once it is over")
+	assert_eq(field.mines_laid, 2, "its first drop once it is over")
 
 
 func test_one_press_makes_every_mine_safe_and_the_next_makes_them_live() -> void:
-	await _start(VORCHAN)
+	await _start(GQUAN)
 	await _press(InputAdapter.COMMS_MENU)
-	assert_eq(main.comms._console_entries(), PackedStringArray(["turrets", "jump point", "mines"]))
-	assert_eq(main.comms.menu.radial.slots()[2]["sub"], "none laid")
+	assert_eq(main.comms._console_entries(), PackedStringArray(["jump point", "mines"]))
+	assert_eq(main.comms.menu.radial.slots()[1]["sub"], "none laid")
 	await _press(InputAdapter.RADIAL_BACK)
 	assert_eq(_row(), {}, "no row before the first is laid")
 	await _drop()
-	assert_eq([_row()["label"], _row()["state"]], ["MINES 4", "4 ARMING"])
-	assert_almost_eq(float(_row()["share"]), 4.0 / 12.0, 0.001, "of the twelve it may have out")
+	assert_eq([_row()["label"], _row()["state"]], ["MINES 2", "2 ARMING"])
+	assert_almost_eq(float(_row()["share"]), 2.0 / 6.0, 0.001, "of the six it may have out")
 	assert_eq(_row()["state_color"], HudLayout.LINE_COLOR)
 	await _press(InputAdapter.COMMS_MENU)
-	assert_eq(main.comms.menu.radial.slots()[2]["sub"], "make 4 safe")
-	await _press(InputAdapter.RADIAL_ENTRIES[2])
+	assert_eq(main.comms.menu.radial.slots()[1]["sub"], "make 2 safe")
+	await _press(InputAdapter.RADIAL_ENTRIES[1])
 	assert_false(main.comms.is_open(), "sent with the second press")
-	assert_eq(main._build_hud_input().ack_line, "MINES: 4 MADE SAFE")
+	assert_eq(main._build_hud_input().ack_line, "MINES: 2 MADE SAFE")
 	assert_eq([_row()["state"], _row()["bar"], _row()["state_color"]], ["SAFE", HudLayout.AMBER, HudLayout.AMBER])
 	await _press(InputAdapter.COMMS_MENU)
-	assert_eq(main.comms.menu.radial.slots()[2]["sub"], "make 4 live")
-	await _press(InputAdapter.RADIAL_ENTRIES[2])
-	assert_eq(main._build_hud_input().ack_line, "MINES: 4 MADE LIVE")
-	assert_eq(_row()["state"], "4 ARMING", "their time is not over yet")
+	assert_eq(main.comms.menu.radial.slots()[1]["sub"], "make 2 live")
+	await _press(InputAdapter.RADIAL_ENTRIES[1])
+	assert_eq(main._build_hud_input().ack_line, "MINES: 2 MADE LIVE")
+	assert_eq(_row()["state"], "2 ARMING", "their time is not over yet")
 	assert_push_error_count(0)
 
 
 func test_a_safe_mine_lets_a_raider_by_and_a_touch_sets_it_off() -> void:
-	await _start(VORCHAN)
-	_wakes_after(1.0)
+	await _start(GQUAN)
+	_arms_after(1.0)
 	assert_true(_exec("shipcmd mines safe").ok)
 	assert_string_contains(_exec("state own_ship").text(), "lays them safe")
 	assert_eq(main._build_hud_input().ack_line, "MINES: THOSE YOU LAY WILL BE SAFE")
 	await _drop()
 	assert_eq(_row()["state"], "SAFE", "laid after the order")
 	await _ticks(60 * 20)
-	assert_eq(MineLayers.standing(own), PackedInt64Array([0, 0, 4, 12, 1]))
+	assert_eq(MineLayers.standing(own), PackedInt64Array([0, 0, 2, 6, 1]))
 	var slot: int = 0
 	var raider: Combatant = await _raider_by(slot, 25.0)
 	await _ticks(60)
-	assert_eq([field.total_set_off(), field.alive_count()], [0, 4], "20 m off: neither set off nor chased")
+	assert_eq([field.total_set_off(), field.alive_count()], [0, 2], "20 m off: not set off")
 	_put(raider, slot, 0.0)
 	await _ticks(3)
 	assert_eq(field.by_touch, 1, "flown into, it goes off")
-	assert_eq([field.by_blast, field.alive_count()], [3, 0], "and its blast sets off the three beside it")
+	assert_eq([field.by_blast, field.alive_count()], [1, 0], "and its blast sets off the one beside it")
 	main.ships.release(raider)
 	# Another drop, made live again from far off.
 	await _drop()
@@ -159,33 +159,35 @@ func test_a_safe_mine_lets_a_raider_by_and_a_touch_sets_it_off() -> void:
 	main.ship.reset_to(Transform3D(own.basis, own.position + Vector3(0.0, 60000.0, 0.0)))
 	await _ticks(3)
 	assert_true(_exec("shipcmd mines live").ok)
-	assert_eq(MineLayers.standing(own).slice(0, 3), PackedInt64Array([4, 0, 0]), "60 km away")
-	assert_eq(_row()["state"], "4 LIVE")
+	assert_eq(MineLayers.standing(own).slice(0, 3), PackedInt64Array([2, 0, 0]), "60 km away")
+	assert_eq(_row()["state"], "2 LIVE")
 
 
-func test_the_raider_a_live_mine_lets_near_is_hunted() -> void:
-	await _start(VORCHAN)
-	_wakes_after(1.0)
+func test_a_live_mine_goes_off_on_a_raider_near_it() -> void:
+	await _start(GQUAN)
+	_arms_after(1.0)
 	await _drop()
-	await _ticks(60 * 12)
-	assert_eq(MineLayers.standing(own)[MineLayers.Standing.LIVE], 4, "a second over and clear of the ship")
+	assert_eq(MineLayers.standing(own)[MineLayers.Standing.LIVE], 0, "its ship is beside them")
+	main.ship.reset_to(Transform3D(own.basis, own.position + Vector3(0.0, 5000.0, 0.0)))
+	await _ticks(70)
+	assert_eq(MineLayers.standing(own)[MineLayers.Standing.LIVE], 2, "a second over and clear of the ship")
 	await _raider_by(0, 25.0)
 	await _ticks(60)
 	assert_gt(field.by_trigger, 0)
 
 
 func test_a_respawn_leaves_the_mines_as_they_are_and_lays_live_ones() -> void:
-	await _start(VORCHAN)
+	await _start(GQUAN)
 	assert_true(_exec("shipcmd mines safe").ok)
 	await _drop()
 	main.respawn()
 	await _ticks(2)
-	assert_eq(MineLayers.standing(own), PackedInt64Array([0, 0, 4, 12, 0]), "its mines are still safe, those to come are live")
-	assert_eq(_entry()["sub"], "make 4 live")
+	assert_eq(MineLayers.standing(own), PackedInt64Array([0, 0, 2, 6, 0]), "its mines are still safe, those to come are live")
+	assert_eq(_entry()["sub"], "make 2 live")
 	await _drop()
-	assert_eq(_row()["state"], "4 ARMING, 4 SAFE")
+	assert_eq(_row()["state"], "2 ARMING, 2 SAFE")
 	assert_eq(_row()["state_color"], HudLayout.AMBER)
-	assert_eq(_entry()["sub"], "make 8 safe")
+	assert_eq(_entry()["sub"], "make 4 safe")
 
 
 func test_only_a_hull_that_lays_mines_takes_the_order() -> void:
@@ -195,7 +197,7 @@ func test_only_a_hull_that_lays_mines_takes_the_order() -> void:
 	assert_false(said.ok)
 	assert_string_contains(said.text(), "lays no mines")
 	assert_string_contains(_exec("state own_ship.mines").text(), "none")
-	assert_eq(main.ship_swap.swap_to(VORCHAN), "")
+	assert_eq(main.ship_swap.swap_to(GQUAN), "")
 	await _ticks(3)
 	own = (main.ship as FlownCapital).capital
 	assert_false(_exec("shipcmd mines often").ok)

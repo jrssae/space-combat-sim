@@ -103,11 +103,6 @@ impl ScsEphemeris {
         index >= 0 && self.system.set_influence_radius(index as usize, radius)
     }
 
-    #[func]
-    fn body_count(&self) -> i64 {
-        self.system.len() as i64
-    }
-
     /// Period of the orbit a body or place rides, seconds; 0 for the root.
     #[func]
     fn period_s(&self, index: i64) -> f64 {

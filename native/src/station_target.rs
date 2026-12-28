@@ -1,14 +1,15 @@
 //! A station as a target: kilometers of hull that neither moves nor turns away. Whoever attacks one fights the point it aims at
-//! there, not a middle deep inside the hull. That point is the skin nearest the attacker; once the station's guns have hit it, one
-//! of the guns that hold it as their target, until that gun is out or hidden behind the station's own hull.
+//! there, not a middle deep inside the hull. That point is the outer end of the part whose loss ends the fight, when the station
+//! names one: its attackers fly round to it. Else it is the skin nearest the attacker; once the station's guns have hit it, one of
+//! the guns that hold it as their target, until that gun is out or hidden behind the station's own hull.
 //!
 //! Engine-free (the guard in test_sim_core reads this file): plain rows and numbers in, plain numbers out. No randomness.
 use godot::builtin::Vector3;
 
 use crate::rows::Rows;
-use crate::surface::{into_body, nearest, sweep};
+use crate::surface::{into_body, nearest, nearest_skin, sweep};
 use crate::turret_kernels::{AimPoint, Memory};
-use crate::v3::{add, dist_sq, distance, scale, xform};
+use crate::v3::{add, dist_sq, distance, dot, length, normalized, scale, sub, xform};
 
 /// `BodyKind`'s ships and capitals: they fly, a station does not.
 const KIND_CAPITAL: u8 = 1;
@@ -42,16 +43,51 @@ pub fn sent_at(rows: &Rows, j: usize, order: i64, aim: Option<Vector3>) -> bool 
     order != 0 && order == rows.body_ids[j] && aim.is_some() && is_station(rows, j)
 }
 
-/// The point of row `j`'s skin nearest World point `from`, in its frame, and how far off it is; none without a surface.
+/// The point of row `j`'s skin nearest World point `from`, in its frame, and how far off it is; none without a surface. It lies on
+/// the hull itself: the corner of the box round a slanted piece can stand so far off it that every shot at it goes by.
 pub fn skin(rows: &Rows, j: usize, from: Vector3) -> Option<(Vector3, f64)> {
-    let (d, q, _) = nearest(rows.surface(j)?, into_body(&rows.bases[j], rows.positions[j], from))?;
+    let (d, q) = nearest_skin(rows.surface(j)?, into_body(&rows.bases[j], rows.positions[j], from))?;
     Some((Vector3::new(q[0] as f32, q[1] as f32, q[2] as f32), d))
 }
 
-/// Where the ship `me` at `from` aims on the station of row `j` (its frame): with `hit` (the station's guns hit it lately) one of
+/// The outer end of the vital part of row `j`'s hull, on its skin (its frame): where a line from outside, parallel to the one from
+/// the hull's middle through that part's, meets the hull. The line goes through the part's middle, or through the skin nearest it
+/// when that misses the hull (a part's box is wider than its hull). None for a hull that names no such part.
+pub fn vital(rows: &Rows, j: usize) -> Option<Vector3> {
+    let surface = rows.surface(j)?;
+    let middle = surface.vital?;
+    let out = scale(normalized(middle), (2.0 * surface.reach) as f32);
+    let wide = |p: Vector3| [f64::from(p.x), f64::from(p.y), f64::from(p.z)];
+    let end = |through: Vector3| {
+        let far = add(through, out);
+        let (t, _) = sweep(surface, wide(far), wide(through), 0.0)?;
+        Some(add(far, scale(out, -t as f32)))
+    };
+    end(middle).or_else(|| {
+        let (_, q, _) = nearest(surface, wide(middle))?;
+        let near = Vector3::new(q[0] as f32, q[1] as f32, q[2] as f32);
+        Some(end(near).unwrap_or(near))
+    })
+}
+
+/// Where a ship at `from` that fights from `stand_m` off comes round to before it fights the vital part of row `j`'s hull: straight out
+/// from that part's outer end (World). None for a hull without one, and once the ship lies out before it, within `off_rad` and no
+/// nearer than `near_m`.
+pub fn front(rows: &Rows, j: usize, from: Vector3, stand_m: f64, near_m: f64, off_rad: f64) -> Option<Vector3> {
+    let end = add(rows.positions[j], xform(&rows.bases[j], vital(rows, j)?));
+    let out = normalized(xform(&rows.bases[j], rows.surface(j)?.vital?));
+    let way = sub(from, end);
+    let there = f64::from(dot(normalized(way), out)) >= libm::cos(off_rad) && f64::from(length(way)) >= near_m;
+    (!there).then(|| add(end, scale(out, stand_m as f32)))
+}
+
+/// Where the ship `me` at `from` aims on the station of row `j` (its frame): its `vital` part; without one, with `hit` (the station's guns hit it lately) one of
 /// its working `guns` that holds the ship as its target, else the skin nearest the ship. `was`, what it aimed at before, is kept
 /// while it serves.
 pub fn aim(rows: &Rows, j: usize, from: Vector3, me: i64, was: Option<Vector3>, hit: bool, guns: &[AimPoint]) -> Option<Vector3> {
+    if let Some(at) = vital(rows, j) {
+        return Some(at);
+    }
     let of_it = || guns.iter().filter(|g| hit && g.body == rows.body_ids[j]);
     if let Some(at) = was.filter(|&at| of_it().any(|g| g.local == at) && shows(rows, j, from, at)) {
         return Some(at);

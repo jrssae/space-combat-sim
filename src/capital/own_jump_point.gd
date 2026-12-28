@@ -63,7 +63,7 @@ var _pool: JumpPointPool = null
 var _shots: OwnJumpShots = null
 var _leave: CarrierLeave = null
 var _call_s: float = 0.0
-var _field_said: String = ""  # the last word on an asteroid field that keeps a called point shut
+var _field_said: String = ""  # the last word on what keeps a called point shut
 var _running: bool = false  # the autopilot is past its line-up
 var _crosses_s: float = 0.0  # when the ship should cross the mouth, s into PASSING
 var _assist_before: bool = true
@@ -94,7 +94,7 @@ func _process(_delta: float) -> void:
 
 ## How the jump point of the ship flown stands, {} for a hull that opens none: `open_s` (how long it still waits, -1 with none open),
 ## `called` (it waits to open), `going`, `crew` (fighters close enough, fighters out), `allies` (warships that come along), `docking`, `edge_m` (how far the ship may still drift) and `near_edge`,
-## `hold_s` (how long its drive holds it), `drive_s` and `drive` (its recharge: seconds left and share), `recharge_s`.
+## `hold_s` (how long its drive holds it), `drive_s` and `drive` (its charge: seconds of recharge it lacks, and share), `holding` (it drains, a point open), `recharge_s`.
 func state() -> Dictionary:
 	var own: CapitalShip = _flown()
 	if own == null or not own.can_open_jump_point():
@@ -102,7 +102,7 @@ func state() -> Dictionary:
 	var now_s: float = SimClock.now()
 	var out: Dictionary = {"open_s": -1.0, "called": stage == Stage.CALLED, "going": stage > Stage.OPEN, "crew": Vector2i.ZERO, "allies": call.allies(), "docking": false, "edge_m": INF,
 			"near_edge": false, "hold_s": JumpRun.hold_most_s(own),
-			"drive_s": own.jump_drive.left_s(now_s), "drive": own.jump_drive.level(now_s), "recharge_s": own.jump_drive.recharge_s}
+			"drive_s": own.jump_drive.left_s(now_s), "drive": own.jump_drive.level(now_s), "holding": own.jump_drive.is_holding(), "recharge_s": own.jump_drive.recharge_s}
 	if stage == Stage.SHUT:
 		return out
 	out["open_s"] = open_left_s() if point != null else -1.0
@@ -132,7 +132,6 @@ func locks_controls() -> bool:
 
 # --- the pilot's orders ------------------------------------------------------------------------------------------------
 
-
 ## Calls the jump and, with nobody to wait for or asked again, opens the point, selects it and starts the way in. "" or why not.
 func open() -> String:
 	var own: CapitalShip = _flown()
@@ -155,14 +154,15 @@ func open() -> String:
 		_enter(Stage.CALLED)
 		if call.is_waiting():
 			return ""
-	return _open_now()
+	_field_said = _open_now()
+	return _field_said
 
 
 # The point opens ahead of the bow, and the ship goes in with those that were called.
 func _open_now() -> String:
-	var why: String = JumpFields.refusal(ship, OwnJumpCourse.mouth_of(ship, services.world.rest_velocity()))
+	var why: String = OwnJumpCourse.make_ready(ship, services.world.rest_velocity())
 	if not why.is_empty():
-		return why  # called still: it opens as soon as there is room
+		return why  # called still: it opens as soon as there is room and the craft at its collars are clear
 	point = _pool.open_with(OwnJumpCourse.mouth_of(ship, services.world.rest_velocity()), OwnJumpCourse.fit_of(ship), JumpVortex.Direction.DEPARTURE, JumpPointPool.BY_RULE, ship)
 	if point == null:
 		_end()
@@ -274,6 +274,8 @@ func step_player(delta: float) -> FlightCommand:
 		_lost()
 		return null
 	stage_s += delta
+	if locks_controls():
+		VortexWalls.let_pass(services.world, ship)
 	if stage == Stage.CALLED:
 		_step_call(delta)
 		return null
@@ -287,11 +289,11 @@ func step_player(delta: float) -> FlightCommand:
 		Stage.GOING:
 			return _fly_in(delta)
 		Stage.PASSING:
-			if not _is_passing() and stage_s > _crosses_s + MISSED_S:
+			if not VortexTransits.carries(services.world, ship) and stage_s > _crosses_s + MISSED_S:
 				said.emit("jump point: missed")
 				_shut()
 				return null
-			return FlightCommand.new() if _is_passing() else _run_in()
+			return FlightCommand.new() if VortexTransits.carries(services.world, ship) else _run_in()
 		Stage.HOLD:
 			var waits: bool = _leave != null and not _leave.pending().is_empty() and point.is_active() and stage_s < HOLD_MOST_S
 			waits = waits or call.is_pending() and stage_s < HOLD_MOST_S
@@ -301,7 +303,7 @@ func step_player(delta: float) -> FlightCommand:
 			if stage_s >= GateJump.AWAY_S:
 				_come_back()
 		Stage.ARRIVING:
-			if not _is_passing() or stage_s > ARRIVING_MOST_S:
+			if not VortexTransits.carries(services.world, ship) or stage_s > ARRIVING_MOST_S:
 				_arrived()
 				return null
 	return FlightCommand.new() if locks_controls() else null
@@ -425,6 +427,8 @@ func _on_through(_body: Node3D) -> void:
 func _through() -> void:
 	if ship.hangar != null:
 		ship.hangar.take_in_held()
+	if WarshipRacks.of(ship) != null:
+		WarshipRacks.of(ship).part(true)
 	var seat: Ship = services.ship
 	seat.reset_to(Transform3D(seat.global_basis, point.true_frame() * Vector3(0.0, 0.0, JumpgateHost.PARK_BEHIND_M)))
 	seat.set_away(true)
@@ -451,7 +455,7 @@ func _come_back() -> void:
 	services.gates.cover = 0.0
 	var ahead_m: float = 0.5 * ship.widest_m()
 	var xform := Transform3D(Basis.looking_at(-at.basis.z, at.basis.y), at * Vector3(0.0, 0.0, -ahead_m))
-	var velocity: Vector3 = world.rest_velocity() - at.basis.z.normalized() * CarrierJumps.CARRIER_SPEED_MPS
+	var velocity: Vector3 = world.rest_velocity() - at.basis.z.normalized() * JumpPassageRules.SETTLE_MPS
 	seat.set_away(false)
 	seat.reset_to(xform)
 	ship.linear_velocity = velocity
@@ -467,7 +471,7 @@ func _come_back() -> void:
 	wing.bring_out(point, velocity)
 	call.escort.bring_out(point, ahead_m, velocity)
 	_enter(Stage.ARRIVING)
-	_shots.way_out(point, ship.length_m())
+	_shots.way_out(point, ship)
 
 
 func _arrived() -> void:
@@ -548,7 +552,7 @@ func _watch() -> void:
 # The fighters out come: home, or beside the ship with hostiles near.
 func _call_crew() -> void:
 	var brains: CapitalBrains = CapitalBrains.of(services.world)
-	if ship.hangar == null or brains == null:
+	if (ship.hangar == null and WarshipRacks.of(ship) == null) or brains == null:
 		return
 	_leave = brains.call_up(ship)
 	_leave.comes_back = true
@@ -565,11 +569,6 @@ func _take_controls() -> void:
 
 func _give_controls() -> void:
 	services.ship.assist_on = _assist_before
-
-
-func _is_passing() -> bool:
-	var transits: VortexTransits = VortexTransits.of(services.world)
-	return transits != null and transits.is_passing(ship)
 
 
 # The ship's middle and its velocity in the point's frame: the way in is +Z, the mouth at 0.

@@ -6,7 +6,8 @@ extends RefCounted
 ## stop); its number then says when its turn comes, so a ship that asked from far off does not hold up those already here. The first
 ## in line gets the way (`has_way`) once nothing is in it: the ship before is through and no hull on the path. It
 ## keeps it until it is through, gives it up, misses the mouth or takes longer than `_limit_s`; the last two go to the back of the
-## line (`to_back`). A ship that can no longer stop short of the plane is let go first (Q12), as long as nobody has the way.
+## line (`to_back`), and its ships still far out take a later turn. A ship that can no longer stop short of the plane is let go
+## first (Q12), as long as nobody has the way.
 ##
 ## Each waiting ship has a place of its own (`place_of`) beside the approach, spaced by the hulls: whoever gets the way flies from
 ## its place to the axis and in without meeting another's. All points are in the gate's frame.
@@ -28,6 +29,10 @@ const CAPITAL_SPARE_M: float = 200.0
 const NEAREST_M: float = 1500.0
 const STEP_M: float = 100.0
 const PLACES: int = 200
+## A small ship takes one of this many places nearest to the gate, even if it crosses another small one's way there.
+const NEAR_PLACES: int = 12
+## A ship of a group this much farther out than its first takes a turn of its own, m.
+const STRAGGLE_M: float = 3000.0
 ## The way is a group's for this long and as long again as its farthest ship takes to the plane at `SLOW_MPS`, s and m/s.
 const TURN_S: float = 120.0
 const SLOW_MPS: float = 30.0
@@ -37,6 +42,9 @@ const LOOK_S: float = 0.2
 const CLEAR_OUT_S: float = 120.0
 ## Nobody comes out while a big ship is on the axis this near the gate, m; one within `COMMIT_M` that has the way in keeps it when an arrival asks.
 const OUT_M: float = 3000.0
+## Nor while a civilian lies on the axis this near the gate, m, unless it flies out ahead at this speed, m/s.
+const SMALL_OUT_M: float = 2500.0
+const OUT_MPS: float = 80.0
 const COMMIT_M: float = 6500.0
 
 var gate: Jumpgate = null
@@ -51,6 +59,12 @@ var _limit_at_s: float = INF
 var _back_by_s: float = -INF
 var _looked: Dictionary = {}  # ticket id -> [when, blocked]
 var _clearing_since_s: float = -1.0
+# The last look at the arrivals' way out: when, for which arrival, and whether something was in it.
+var _way_out_at_s: float = -INF
+var _way_out_for: int = -1
+var _way_out_taken: bool = false
+## How often the way out was looked at (a readout for the tests).
+var way_out_looks: int = 0
 
 
 func _init(p_gate: Jumpgate) -> void:
@@ -96,22 +110,36 @@ func step(control: TrafficControl, arrival: bool) -> void:
 	if gate.vortex.is_active() and _own_helm(turn):
 		return  # it could not stop short of one that folds; an AI ship holds short of it
 	given = true
+	_leave_stragglers(control)
 	_limit_at_s = now + _limit_s(turn)
+
+
+# The ships of the group whose turn it is that are far behind its first take a turn of their own: at full speed from far out they would run
+# into those that start from their places. Not the player's own wing, nor one that stays when it comes too late.
+func _leave_stragglers(control: TrafficControl) -> void:
+	var out_m := func(entry: Dictionary) -> float:
+		var body := entry["body"] as Node3D if is_instance_valid(entry["body"]) else null
+		return gate.local_of(body.global_position).length() if body != null and body.is_inside_tree() else INF
+	var first_m: float = turn.entries.map(out_m).min()
+	for entry: Dictionary in turn.entries.duplicate():
+		if float(out_m.call(entry)) > first_m + STRAGGLE_M and not entry.has("on_stay") and not entry.get("player", false) \
+				and float(entry.get("at_mouth_s", -1.0)) < 0.0:
+			control.split(entry)
 
 
 ## Whether an arrival waits for the group that has the way: the player, once cleared, or a capital already coming down to the axis, which
 ## cannot leave it at once.
 func helm_running() -> bool:
 	return given and turn != null and turn.entries.any(func(entry: Dictionary) -> bool:
-		var body := entry["body"] as Node3D
+		var body := entry["body"] as Node3D if is_instance_valid(entry["body"]) else null
 		return entry.get("player", false) or body is CapitalBody and body.is_inside_tree() \
 				and gate.local_of(body.global_position).length() <= COMMIT_M)
 
 
 ## Whether an arrival still waits, `CLEAR_OUT_S` at most, for its way out: for a waiting capital to leave the axis it comes out along, for a big
-## ship still on the axis before the gate, and a big one for the small ships on its own way.
+## ship still on the axis before the gate, for a civilian that lies in front of it, and a big one for the small ships on its own way.
 func way_out_taken(control: TrafficControl) -> bool:
-	if not _is_way_out_taken(control):
+	if not _way_out_seen_taken(control):
 		_clearing_since_s = -1.0
 		return false
 	if _clearing_since_s < 0.0:
@@ -119,14 +147,30 @@ func way_out_taken(control: TrafficControl) -> bool:
 	return SimClock.now() - _clearing_since_s < CLEAR_OUT_S
 
 
+# `_is_way_out_taken`, looked at every `LOOK_S` for one arrival. A clear way is looked at again when the gate could open on the answer, so
+# nobody comes out on an old look.
+func _way_out_seen_taken(control: TrafficControl) -> bool:
+	var arrivals: Array[TrafficTicket] = control.arrivals()
+	var first: int = arrivals[0].id if not arrivals.is_empty() else 0
+	var age_s: float = SimClock.now() - _way_out_at_s
+	var cannot_open: bool = gate.vortex.is_active() or gate.is_shut()
+	if first != _way_out_for or age_s < 0.0 or age_s >= LOOK_S or not (_way_out_taken or cannot_open):
+		_way_out_at_s = SimClock.now()
+		_way_out_for = first
+		_way_out_taken = _is_way_out_taken(control)
+		way_out_looks += 1
+	return _way_out_taken
+
+
 func _is_way_out_taken(control: TrafficControl) -> bool:
 	var arrivals: Array[TrafficTicket] = control.arrivals()
 	var big: TrafficTicket = arrivals[0] if not arrivals.is_empty() and not arrivals[0].way_out.is_empty() else null
 	var transits: VortexTransits = VortexTransits.for_node(gate)
+	var in_vortex: Array = transits.bodies_in(gate.vortex) if transits != null and gate.vortex != null else []
 	for body: Node3D in _hulls():
 		if transits != null and transits.is_passing(body):
-			if body is CapitalBody and transits.bodies_in(gate.vortex).has(body):
-				return true  # one in another's vortex or jump point is no concern of this gate
+			if body is CapitalBody and in_vortex.has(body):
+				return true
 			continue
 		var local: Vector3 = gate.local_of(body.global_position)
 		var pilot: bool = Jumpgate.pilot_of(body) != null
@@ -134,6 +178,9 @@ func _is_way_out_taken(control: TrafficControl) -> bool:
 			var ticket: TrafficTicket = control.ticket_of(body)
 			if ticket != null and ticket.kind == TrafficTicket.DEPART and ticket.line_no > 0 or body is CapitalBody and local.z > -OUT_M:
 				return true
+		if pilot and local.z < 0.0 and local.z > -SMALL_OUT_M and Vector2(local.x, local.y).length() < reach_m(body) + 2.0 * SPARE_M \
+				and _is_civilian(body) and _outward_mps(body) < OUT_MPS:
+			return true
 		if big != null and body is Ship and _off_path(big.way_out, local) < big.reach_m + reach_m(body) + ROOM_M:
 			return true
 	return false
@@ -181,9 +228,11 @@ func place_of(control: TrafficControl, entry: Dictionary) -> Vector3:
 			others.append([its.get("place", goes), reach_m(other), _wide(other), there, its.is_empty() or its.has("place")])
 	var row: Array[Vector3] = _capital_places(body, local) if _wide(body) else _row_places(local)
 	entry["place"] = row[row.size() - 1]
-	for on_the_way: bool in [true, false]:  # one nobody is met on the way to, if there is one
-		for at: Vector3 in row:
-			if _fits(at, body, others) and (not on_the_way or _reached_clear(local, at, body, others)):
+	var big: Array[Array] = others.filter(func(other: Array) -> bool: return other[2])
+	# One nobody is met on the way to, if there is one near; small ships fly round each other, but not round a capital.
+	for want: Array in [[row if _wide(body) else row.slice(0, NEAR_PLACES), others], [row, big], [row, []]]:
+		for at: Vector3 in want[0]:
+			if _fits(at, body, others) and _reached_clear(local, at, body, want[1]):
 				entry["place"] = at
 				return at
 	return entry["place"]
@@ -230,8 +279,8 @@ func _number(control: TrafficControl) -> void:
 
 
 func _near(entry: Dictionary) -> bool:
-	var body := entry["body"] as Node3D
-	if not is_instance_valid(body) or not body.is_inside_tree():
+	var body := entry["body"] as Node3D if is_instance_valid(entry["body"]) else null
+	if body == null or not body.is_inside_tree():
 		return false
 	if entry.has("driver") or entry.has("place") or entry.get("player", false) or float(entry.get("at_mouth_s", -1.0)) >= 0.0:
 		return true
@@ -357,8 +406,18 @@ func _counts(body: Node3D) -> bool:
 		return true
 	if ship.flown_body() != ship:
 		return false  # the seat of a capital the player flies: the capital counts
-	return Jumpgate.pilot_of(ship) == null or not gate.traffic.entry_of(ship).is_empty() \
-			or ship.spec != null and ShipCatalog.is_civilian(StringName(ship.spec.asset_id))
+	return Jumpgate.pilot_of(ship) == null or not gate.traffic.entry_of(ship).is_empty() or _is_civilian(ship)
+
+
+static func _is_civilian(body: Node3D) -> bool:
+	var ship := body as Ship
+	return ship != null and ship.spec != null and ShipCatalog.is_civilian(StringName(ship.spec.asset_id))
+
+
+# How fast `body` flies away from the gate's front, m/s.
+func _outward_mps(body: Node3D) -> float:
+	var velocity: Variant = body.get("linear_velocity")
+	return ((velocity as Vector3) - _rest()).dot((gate.global_basis * gate.arrival_forward).normalized()) if velocity is Vector3 else 0.0
 
 
 # --- the places ----------------------------------------------------------------------------------------------------
@@ -410,7 +469,7 @@ static func _fits(at: Vector3, body: Node3D, others: Array[Array]) -> bool:
 
 
 # Whether `body` flies from `local` to `at` without meeting any of the others on their way to their places.
-static func _reached_clear(local: Vector3, at: Vector3, body: Node3D, others: Array[Array]) -> bool:
+static func _reached_clear(local: Vector3, at: Vector3, body: Node3D, others: Array) -> bool:
 	for other: Array in others:
 		var near: PackedVector3Array = Geometry3D.get_closest_points_between_segments(local, at, other[3], other[0])
 		if near[0].distance_to(near[1]) < _need_m(body, other):

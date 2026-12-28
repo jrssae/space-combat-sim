@@ -35,8 +35,8 @@ func _read(emitters: Variant, meeting: Variant, hull: CapitalSections) -> String
 	for raw: Variant in emitters:
 		var entry: Dictionary = raw if raw is Dictionary else {}
 		var name: String = str(entry.get("name", ""))
-		var at: Vector3 = _vec3(entry.get("position"))
-		var forward: Vector3 = _vec3(entry.get("forward"))
+		var at: Vector3 = JsonFile.vec3(entry.get("position"), Vector3.INF)
+		var forward: Vector3 = JsonFile.vec3(entry.get("forward"), Vector3.INF)
 		if name.is_empty() or names.has(name):
 			return "hardpoints emitters need a name each (%s)" % name
 		if not at.is_finite() or not forward.is_finite() or forward.is_zero_approx():
@@ -51,7 +51,7 @@ func _read(emitters: Variant, meeting: Variant, hull: CapitalSections) -> String
 		forwards.append(forward.normalized())
 	var point: Dictionary = meeting if meeting is Dictionary else {}
 	meeting_name = str(point.get("name", ""))
-	meeting_point = _vec3(point.get("position"))
+	meeting_point = JsonFile.vec3(point.get("position"), Vector3.INF)
 	if meeting_name.is_empty() or names.has(meeting_name) or not meeting_point.is_finite():
 		return "hardpoints meeting_point needs a name of its own and a position [x, y, z]"
 	return "hardpoints meeting_point stands on an emitter" if _is_taken(meeting_point) else ""
@@ -62,10 +62,3 @@ func _is_taken(at: Vector3) -> bool:
 		if other.distance_to(at) < APART_M:
 			return true
 	return false
-
-
-# A point of three finite numbers, else one that is not finite.
-static func _vec3(raw: Variant) -> Vector3:
-	if not raw is Array or (raw as Array).size() != 3 or not (raw as Array).all(func(v: Variant) -> bool: return v is float or v is int):
-		return Vector3.INF
-	return Vector3(float(raw[0]), float(raw[1]), float(raw[2]))

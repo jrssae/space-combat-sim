@@ -36,6 +36,14 @@ func strength(wing: String) -> int:
 	return n
 
 
+## A launched ship now goes by `now` instead of `was`: it still counts for its wing.
+func renamed(was: String, now: String) -> void:
+	for sent: Array in _wing_ships.values():
+		for entry: Dictionary in sent:
+			if entry["name"] == was:
+				entry["name"] = now
+
+
 ## The wing called `wing_name` when the player leads it, or null: its launched ships fly as the player's wingmen.
 func led_by_player(wing_name: String) -> Wing:
 	var wing: Wing = services.wings.wing_named(wing_name) if services.wings != null else null

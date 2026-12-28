@@ -44,6 +44,9 @@ func read_scenario(path: String, player_ship: StringName, fleet_choice: Dictiona
 		services.start_velocity = player["velocity"]
 		services.player_home = player.get("home", &"")
 		services.player_hull = player.get("type", ShipCatalog.PLAYER_TYPE)
+		if ShipCatalog.is_capital(services.player_hull) and not FlownCapital.is_built(services.player_hull):
+			push_warning("Main: the %s is not generated (scripts/gen_assets.sh, then import); you fly a Starfury" % services.player_hull)
+			services.player_hull = ShipCatalog.PLAYER_TYPE
 		services.player_faction = player.get("faction", Factions.EARTH_ALLIANCE)
 		services.system_id = scenario["system_id"]
 		# Every position the scenario places is in its own system, the World's origin too.
@@ -52,6 +55,7 @@ func read_scenario(path: String, player_ship: StringName, fleet_choice: Dictiona
 		_cast.spawns = scenario["spawns"]
 		_cast.capitals = scenario["capitals"]
 		_cast.fleets = scenario["fleets"]
+		_cast.platforms = scenario["platforms"]
 		services.scenario_routes = scenario["routes"]
 		_cast.wing_entries = scenario["wings"]
 		services.livery_choice = ShipSwapHost.offered_in(StringName(scenario["scenario_id"]),
@@ -68,9 +72,10 @@ func build_player_and_wing() -> void:
 	var wings: WingDirector = _services.wings
 	var ships: ShipPool = _services.ships
 	# The player leads wing ALPHA (architecture §16), in free flight the wing whose livery they picked; members join later. Only in a
-	# Starfury or a Thunderbolt: any other hull flies alone, with no wingmen.
+	# Starfury or a Thunderbolt: any other hull flies alone, with no wingmen, and so does one painted for no wing.
 	wings.setup(_services.world, ships)
-	wings.player_flies_alone = not ShipCatalog.is_wing_hull(_services.player_hull)
+	wings.player_flies_alone = not ShipCatalog.is_wing_hull(_services.player_hull) \
+			or _services.livery_choice and FreeFlightLivery.unaffiliated(_services.player_hull)
 	var picked_wing: String = FreeFlightLivery.wing_name(_services.player_hull) if _services.livery_choice else ""
 	if not picked_wing.is_empty():
 		wings.player_wing_name = picked_wing
@@ -90,18 +95,18 @@ func _spawn_ship() -> void:
 	services.adopt_player(built, services.player_hull)
 
 
-## The parked ships and their break-up chunks. Returns the raiders' pool size, which turns the waves on.
+## The parked ships (their break-up chunks: `GameServices.look_after_pool`) and the player's chunks. Returns the raiders' pool
+## size, which turns the waves on.
 func fill_pools(scenario: Dictionary) -> int:
 	var ships: ShipPool = _services.ships
 	var debris: DebrisPool = _services.debris
 	var pool_count: int = _pool_count(scenario, ShipPool.DEFAULT_TYPE, _services.raider_pool_size)
 	if pool_count > 0:
 		ships.prepare(ShipPool.DEFAULT_TYPE, pool_count)
-		debris.prepare(ShipPool.DEFAULT_TYPE)
 	var ally_count: int = _pool_count(scenario, ShipPool.ALLY_TYPE, _services.ally_pool_size)
 	if ally_count > 0:
 		ships.prepare(ShipPool.ALLY_TYPE, ally_count)
-	# The Starfury's break-up chunks serve the allies and the player (the player can die in any scenario).
+	# The player can die in any scenario.
 	debris.prepare(ShipCatalog.PLAYER_TYPE)
 	if _services.player_hull != ShipCatalog.PLAYER_TYPE:
 		debris.prepare(_services.player_hull)
@@ -116,14 +121,13 @@ static func _pool_count(scenario: Dictionary, type: StringName, override_count: 
 	return int((scenario.get("pools", {}) as Dictionary).get(type, 0))
 
 
-# The scenario's pools of every other type (the civilians) and their break-up chunks.
+# The scenario's pools of every other type (the civilians).
 func _prepare_other_pools(scenario: Dictionary) -> void:
 	var pools: Dictionary = scenario.get("pools", {})
 	for type: StringName in pools:
 		if type == ShipPool.DEFAULT_TYPE or type == ShipPool.ALLY_TYPE or int(pools[type]) <= 0:
 			continue
 		_services.ships.prepare(type, int(pools[type]))
-		_services.debris.prepare(type)
 
 
 ## The HUD's input, deaths and respawns, sparks, sounds and the waves. Main's death handler, respawn and signal come in.
@@ -145,6 +149,7 @@ func wire_combat(scenario: Dictionary, pool_count: int, auto_start: bool, on_pla
 	director.player_destroyed.connect(on_player_destroyed)
 	director.respawn_due.connect(respawn)
 	_wire_audio()
+	services.look_after_pool()
 	waves.status_sink = func(line: String) -> void: feed.status_line = line
 	waves.wings = services.wings
 	waves.setup(services.world, services.ships, services.combatant, scenario if pool_count > 0 else {}, director, auto_start)
@@ -153,14 +158,12 @@ func wire_combat(scenario: Dictionary, pool_count: int, auto_start: bool, on_pla
 	waves.wave_started.connect(services.wings.on_wave_started)
 
 
-# Gun sounds and engine hums for every ship, and the combat events (hits, explosions, warnings).
+# Gun sounds and engine hums for the player's ship, and the combat events (hits, explosions, warnings).
 func _wire_audio() -> void:
 	var audio: AudioDirector = _services.audio
 	audio.connect_combat(_services.hits, _services.director, _services.combatant)
 	audio.watch_capital_guns(CapitalGuns.attach(_services.world))  # the capitals' interceptor pulses
 	audio.watch_ship(_services.combatant)
-	for pooled: Combatant in _services.ships.all_ships():
-		audio.watch_ship(pooled)
 
 
 ## The star system and the World's anchor, the gates, interactions, cargo bay and far props, and what the scenario places;
@@ -304,7 +307,9 @@ func setup_perf() -> PerfProbe:
 	CapitalGuns.attach(world)  # their guns and launchers fire here, and its `gun` console is in every flight scene
 	CapitalBrains.attach(world).calls.by_default = not _is_mission  # their brains think here, and its `capbrain` console is in every flight scene
 	JumpCollapser.attach(world)  # the Shadows' shot into a jump point, and its `collapser` console is in every flight scene
+	MassDrivers.attach(world).seed_value = services.scenario_seed  # rocks thrown at planets, and its `driver` console is in every flight scene
 	_cast.spawn_capitals()
+	_cast.spawn_platforms()
 	services.fleets = FleetSpawner.attach(services)  # its `fleet` console is in every flight scene
 	for entry: Dictionary in _cast.fleets:
 		services.fleets.add(entry)

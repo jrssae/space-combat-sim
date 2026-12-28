@@ -81,13 +81,18 @@ func paint(f: HudFrame, surface: HudSurface) -> void:
 		_draw_waypoint(f, s, w)
 	if items.has(HudSurface.CAPITALS):
 		_draw_capital_marks(f, s, w)
+	if items.has(HudSurface.REPAIRS):
+		_draw_repair_marks(f, s, w)
 	if items.has(HudSurface.GRID):
 		_draw_grid(surface, f, s, w)
 	if items.has(HudSurface.SPEED):
 		_draw_speed(f, surface, s)
 	if items.has(HudSurface.HULL_BAR):
-		var caption: String = "HULL" + ("  GOD" if f.god else "")
+		var inside: bool = surface.bar_percent  # a screen's bar is tall enough to hold the part's name, and what runs above it is not wide enough
+		var caption: String = "  ".join(Array(["HULL", "" if inside else f.hull_word, "GOD" if f.god else ""]).filter(func(part: String) -> bool: return not part.is_empty()))
 		_captioned_bar(surface, surface.hull_rect, f.hull_fraction, f.hull_color, caption, s, w, f.hull_healable)
+		if inside and not f.hull_word.is_empty():
+			_text(f.hull_word, surface.hull_rect.position + Vector2(8.0 * s, surface.hull_rect.size.y * 0.5 + 6.0 * s), 14.0 * s, Color.WHITE)
 		_draw_own_stealth(f, surface, caption, s)
 	if items.has(HudSurface.FUEL_BAR) and not f.fuel_unlimited:
 		_bar(surface.fuel_rect, f.fuel_fraction, LINE_COLOR, w)
@@ -325,8 +330,10 @@ func _draw_target_marks(f: HudFrame, s: float, w: float, labelled: bool) -> void
 				_text(above, Vector2(box.position.x, box.position.y - 8.0 * s), 13.0 * s, color)  # the transponder's answer, and who gives the lock
 			_text(label, Vector2(box.position.x, bottom + 20.0 * s), 15.0 * s, color)
 			if f.target_hull >= 0.0:
-				_bar(Rect2(Vector2(box.position.x, bottom + 27.0 * s), Vector2(maxf(box.size.x, 60.0 * s), 6.0 * s)), f.target_hull, color, w,
-						f.target_healable)
+				var bar := Rect2(Vector2(box.position.x, bottom + 27.0 * s), Vector2(maxf(box.size.x, 60.0 * s), 6.0 * s))
+				_bar(bar, f.target_hull, color, w, f.target_healable)
+				if not f.target_hull_word.is_empty():
+					_text(f.target_hull_word, bar.end + Vector2(6.0, 1.0) * s, 11.0 * s, f.target_hull_word_color)
 			if not f.subsystem_line.is_empty():
 				_text(f.subsystem_line, Vector2(box.position.x, bottom + 46.0 * s), 13.0 * s, f.subsystem_color)
 			if f.cue_present:
@@ -381,9 +388,13 @@ func _draw_target_panel(f: HudFrame, surface: HudSurface, s: float, w: float) ->
 			LINE_COLOR, surface.target_text_width)
 	if f.target_hull >= 0.0:
 		_bar(surface.target_bar_rect, f.target_hull, f.target_color, w, f.target_healable)
+	var under := Vector2(surface.target_bar_rect.position.x, surface.target_bar_rect.end.y + 18.0 * s)
+	var room: float = surface.target_text_width
+	if not f.target_hull_word.is_empty():  # what sets the bar, right of the picked part's line
+		_text(f.target_hull_word, under + Vector2(room, 0.0), 12.0 * s, f.target_hull_word_color, HORIZONTAL_ALIGNMENT_RIGHT)
+		room -= GameFonts.line_width(_font, f.target_hull_word + "  ", text_px(12.0 * s))
 	if not f.subsystem_line.is_empty():
-		_fitted(f.subsystem_line, Vector2(surface.target_bar_rect.position.x, surface.target_bar_rect.end.y + 18.0 * s), 14.0 * s,
-				f.subsystem_color, surface.target_text_width)
+		_fitted(f.subsystem_line, under, 14.0 * s, f.subsystem_color, room)
 
 
 # The approach cue's bar (M8-T18): filled to the stopping distance, a tick at the room left; braking is due when the fill meets
@@ -449,6 +460,16 @@ func _draw_capital_marks(f: HudFrame, s: float, w: float) -> void:
 
 
 # A capital's glyph: a hexagon `half` wide and tall each way from `c`, pointed at the sides.
+func _draw_repair_marks(f: HudFrame, s: float, w: float) -> void:
+	for mark: RepairMarks.Mark in (f.repair_marks + [f.at_hand] if f.at_hand != null else f.repair_marks):
+		_bar(mark.rect, mark.share, mark.color, w, mark.healable)
+		if not mark.name.is_empty():
+			_text(mark.name, Vector2(mark.rect.get_center().x, mark.rect.position.y - RepairMarks.HAND_NAME_UP_PX * s), 15.0 * s, mark.color,
+					HORIZONTAL_ALIGNMENT_CENTER)
+		if not mark.word.is_empty():
+			_text(mark.word, mark.rect.position + Vector2(mark.rect.size.x + 6.0 * s, mark.rect.size.y + 2.0 * s), 11.0 * s, mark.color)
+
+
 func _capital_glyph(c: Vector2, half: Vector2, color: Color, w: float) -> void:
 	var inset: float = half.x - half.y
 	_canvas.draw_polyline(PackedVector2Array([c + Vector2(-half.x, 0.0), c + Vector2(-inset, -half.y), c + Vector2(inset, -half.y),

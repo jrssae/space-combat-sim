@@ -23,8 +23,8 @@ static func data() -> Dictionary:
 
 ## The lists in `text`, with anything malformed dropped (a broken file names nothing rather than failing a spawn).
 static func parse(text: String) -> Dictionary:
-	var json := JSON.new()
-	var raw: Dictionary = json.data if json.parse(text) == OK and json.data is Dictionary else {}
+	var read: Variant = JsonFile.parse(text, FILE)["data"]
+	var raw: Dictionary = read if read is Dictionary else {}
 	var prefixes: Dictionary = {}
 	if raw.get("prefixes") is Dictionary:
 		for faction: Variant in raw["prefixes"]:
@@ -103,7 +103,7 @@ static func pick_free(pool: StringName, faction: StringName, seed_value: int, ta
 	var names: PackedStringArray = pool_names(pool, source)
 	if names.is_empty():
 		return ""
-	var prefix: String = str((source["prefixes"] as Dictionary).get(faction, "")) if bool(source["pools"][pool]["prefix"]) else ""
+	var prefix: String = str((source["prefixes"] as Dictionary).get(Factions.people(faction), "")) if bool(source["pools"][pool]["prefix"]) else ""
 	var count: int = names.size()
 	var start: int = posmod(seed_value, count)
 	for round_number: int in range(1, MAX_ROUNDS + 1):
@@ -151,7 +151,7 @@ static func pick(type: StringName, faction: StringName, index: int, lists: Dicti
 	var round_number: int = i / names.size() + 1
 	if round_number > 1:
 		chosen = "%s %d" % [chosen, round_number]
-	var prefix: String = str((source["prefixes"] as Dictionary).get(faction, "")) if not is_civilian(type) else ""
+	var prefix: String = str((source["prefixes"] as Dictionary).get(Factions.people(faction), "")) if not is_civilian(type) else ""
 	return chosen if prefix.is_empty() else "%s %s" % [prefix, chosen]
 
 

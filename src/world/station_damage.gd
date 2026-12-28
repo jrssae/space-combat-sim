@@ -55,8 +55,10 @@ var _shutdown_at: float = 0.1
 
 
 ## The rules over `p_sections` and `p_mounts` (null: no grid), the sections named in `section_kinds` (name -> kind) being the
-## station's bridge and reactor. The hull's total is the sections' points together.
-static func make(p_sections: StationSections, p_mounts: GridMountHealth, section_kinds: Dictionary) -> StationDamage:
+## station's bridge and reactor. The hull's total is the sections' points together, before a kind in `toughness` (kind -> times)
+## holds more than its share.
+static func make(p_sections: StationSections, p_mounts: GridMountHealth, section_kinds: Dictionary,
+		toughness: Dictionary = {}) -> StationDamage:
 	var out := StationDamage.new()
 	out.sections = p_sections
 	out.mounts = p_mounts
@@ -67,6 +69,7 @@ static func make(p_sections: StationSections, p_mounts: GridMountHealth, section
 	for i: int in p_sections.count():
 		out.kinds.append(str(section_kinds.get(String(p_sections.sections[i]["name"]), "structure")))
 		total += p_sections.max_health[i]
+		p_sections.toughen(i, float(toughness.get(out.kinds[i], 1.0)))
 	out.hull_max = maxf(total, HullHealth.MIN_MAX_HP)
 	out.hull_hp = out.hull_max
 	var codes := PackedInt32Array()
@@ -98,6 +101,48 @@ func hit_section(index: int, damage: float) -> float:
 	if is_destroyed or not (damage > 0.0) or index < 0 or index >= sections.count():
 		return 0.0
 	return replay(DamageStore.store.station_hit_section(ledger, index, damage))
+
+
+## Its bridge section's box in the frame's axes; null when it has none there.
+func bridge_box() -> Variant:
+	var i: int = kinds.find(BRIDGE)
+	if i < 0 or sections.sections[i]["body"] != StationHardpoints.FRAME:
+		return null
+	return sections.sections[i]["aabb"]
+
+
+## `CapitalDamage.lost_at`, for a station.
+func lost_at(kind: String) -> float:
+	return _hulk_below if kind.is_empty() else _shutdown_at if kind == REACTOR else 0.0
+
+
+## How much of a point of section `index` is the hull's: half for the command and the reactor, as its hits take.
+func hull_worth(index: int) -> float:
+	return _share if is_subsystem(index) else 1.0
+
+
+## The same for a grid mount's points.
+func mount_worth() -> float:
+	return _share
+
+
+## The hull points it can be brought back to now: a full hull, less what its sections and mounts still miss.
+func mend_top() -> float:
+	var top: float = hull_max
+	for i: int in sections.count():
+		top -= (sections.max_health[i] - sections.health[i]) * hull_worth(i)
+	for i: int in (mounts.count() if mounts != null else 0):
+		top -= (mounts.max_health[i] - mounts.health[i]) * _share
+	return top
+
+
+## Puts up to `points` back on the hull, never past `mend_top`. What it got.
+func mend_hull(points: float) -> float:
+	var gained: float = maxf(minf(points, mend_top() - hull_hp), 0.0)
+	if gained > 0.0 and has_power():
+		hull_hp += gained
+		return gained
+	return 0.0
 
 
 func has_power() -> bool:

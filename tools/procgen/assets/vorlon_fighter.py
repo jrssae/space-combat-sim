@@ -142,7 +142,8 @@ def build(ctx: BuildContext) -> AssetOutputs:
     if reason := missing():
         raise FileNotFoundError(f"{ASSET_ID}: {reason}")
     placed, offset = centre(build_parts(ctx, spacing))
-    files = FighterFiles(ASSET_ID, GENERATOR_VERSION, STYLE, CHUNK_ORDER, chunk_of, TEXEL_M, far_mesh=True, sheen=SHEEN.to_json())
+    files = FighterFiles(ASSET_ID, GENERATOR_VERSION, STYLE, CHUNK_ORDER, chunk_of, TEXEL_M, far_mesh=True, sheen=SHEEN.to_json(),
+                         prongs=fighter.prongs(offset))
     return write_fighter(ctx, files, placed, offset, textured_parts(placed, offset), lambda chunks: hardpoints(placed, offset, spacing, chunks))
 
 

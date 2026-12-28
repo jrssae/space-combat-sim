@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_weapon_spec")
 shot_interval_s = 8.0
-damage = 150.0
-bolt_color = Color(3.0, 1.1, 0.35, 1)
+damage = 260.0
+bolt_color = Color(9.0, 7.2, 0.7, 1)
 capacitor_cost_per_shot = 0.0
 turret_range_m = 8000.0
 turret_spread_deg = 0.0
@@ -18,4 +18,11 @@ beam_dps = 0.0
 beam_on_s = 0.0
 beam_charge_s = 0.5
 beam_range_m = 8000.0
-beam_width_m = 3.0
+beam_width_m = 9.0
+beam_least_px = 6.0
+beam_core_color = Color(12.0, 10.8, 6.5, 1)
+beam_flash_m = 70.0
+beam_flash_color = Color(3.0, 2.4, 0.4, 1)
+beam_strike_m = 240.0
+beam_light_m = 800.0
+beam_light_energy = 240.0

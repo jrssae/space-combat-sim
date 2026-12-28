@@ -8,6 +8,9 @@ extends RefCounted
 ## itself, and keeps room to spare. A hull that turns about to brake (no retros worth the name) does it in one burn, begun so that it
 ## ends its way level with the others.
 ##
+## It keeps clear of civilians on the way, all its ships slower or aside by the same (`capital_brain/bystanders/line.rs`), and tells those in
+## its way to stand aside (`HullRoom`). A people that hunts minds only its friends'.
+##
 ## Out of a jump point it runs in at once and opens out from its lanes to its places on the way (`open_out`), no faster than the
 ## hull with the weakest side thrusters can stop again: most have next to none.
 
@@ -24,6 +27,9 @@ const TURN_SHARE: float = 0.7
 const HURT_SHARE: float = 0.6
 ## The run ends this many fighting ranges off the enemy: the brains need the rest to come to a stop in.
 const STAND_RANGES: float = 1.3
+## A hull's helm makes a change of speed good in about this long (`capital_helm.rs`, `HORIZON_S`), s: told a falling speed, it follows
+## that much late, so it is told what it should fly then.
+const HELM_S: float = 4.0
 ## The brains take the helm once the enemy too comes on no faster than this many times `end_mps()`: a brain matches its target's speed.
 const SLOW_ENOUGH: float = 1.5
 ## An enemy further off the bow than this (cosine) is not one it runs in on.
@@ -40,7 +46,12 @@ var _hulls: Dictionary[Variant, PackedFloat64Array] = {}  # ship (`Variant`: it 
 var _stand_m: float = 0.0
 var _opens: Dictionary[CapitalShip, Vector3] = {}  # ship -> the velocity it moves out to its place with at first, World
 var _opens_s: float = 0.0  # how long that takes to die away, s
-var _opens_from_s: float = -1.0
+var _opens_at_s: Dictionary[CapitalShip, float] = {}  # ship -> when it was out of its funnel and that began to die away
+var _runs_from_s: float = -1.0  # since when the whole fleet is out and runs in
+var _line: int = 0  # its id in the core, from its first step on
+var _aside: Vector3 = Vector3.ZERO  # what every ship's velocity is changed by now to keep clear of civilians, World
+var _stepped_s: float = 0.0
+var _rooms: Dictionary[CapitalShip, HullRoom] = {}
 var _clear_s: float = 0.0  # how long until a hull that turns about has room to swing round, s
 
 
@@ -105,8 +116,8 @@ func choose(group: FleetGroup, groups: Array[FleetGroup], world: WorldFrame) -> 
 	speed_mps = start_mps(_hulls.values(), float(enemy["range_m"]) - _stand_m, _clear_s) if not enemy.is_empty() else COAST_MPS
 
 
-## Every ship's way from its lane to its place, against the lead's (World, m), flown while the fleet runs in: all start at once and
-## come to rest there together, so none crosses another's way. A hull that turns about to brake only goes to the side: ahead or
+## Every ship's way from its lane to its place, against the lead's (World, m), flown while the fleet runs in: each starts as its
+## funnel slows it down (`comes_out`) and takes as long as the others, so none of a row crosses another's way. A hull that turns about to brake only goes to the side: ahead or
 ## astern it keeps the place it came out with.
 func open_out(ways: Dictionary[CapitalShip, Vector3]) -> void:
 	_opens_s = 1.0
@@ -115,8 +126,9 @@ func open_out(ways: Dictionary[CapitalShip, Vector3]) -> void:
 			ways[ship] = ways[ship].slide(ship.global_basis.z.normalized())
 		if _hulls.has(ship):
 			_opens_s = maxf(_opens_s, open_s(_hulls[ship], ship.global_basis.inverse() * ways[ship]))
+	# The funnel has given a ship this much to the side by the time it lets go: three quarters of it on average while normal space slowed it.
 	for ship: CapitalShip in ways:
-		_opens[ship] = 2.0 * ways[ship] / _opens_s
+		_opens[ship] = 2.0 * ways[ship] / (_opens_s + 1.5 * JumpPassageRules.SLOW_S)
 	_clear_s = 0.0
 	var ships: Array[CapitalShip] = ways.keys()
 	for i: int in ships.size():
@@ -124,6 +136,12 @@ func open_out(ways: Dictionary[CapitalShip, Vector3]) -> void:
 			if _swings(ships[i]) or _swings(ships[j]):
 				_clear_s = maxf(_clear_s, apart_s(ships[i].global_position - ships[j].global_position, ways[ships[i]] - ways[ships[j]],
 						ships[i].half_extents().z + ships[j].half_extents().z, _opens_s))
+
+
+## `ship` is out of its funnel and flies by itself: from now on it slows down on its way to its place.
+func comes_out(ship: CapitalShip) -> void:
+	if not _opens_at_s.has(ship):
+		_opens_at_s[ship] = SimClock.now()
 
 
 func _swings(ship: CapitalShip) -> bool:
@@ -150,7 +168,7 @@ static func open_s(numbers: PackedFloat64Array, way: Vector3) -> float:
 
 ## What `ship` flies now at `mps` ahead, against the World's rest: on its way out to its place, that much to the side.
 func velocity_of(ship: CapitalShip, ahead: Vector3, mps: float) -> Vector3:
-	var left: float = 1.0 - (SimClock.now() - _opens_from_s) / _opens_s if _opens_from_s >= 0.0 and _opens_s > 0.0 else 1.0
+	var left: float = 1.0 - (SimClock.now() + HELM_S - _opens_at_s[ship]) / _opens_s if _opens_at_s.has(ship) and _opens_s > 0.0 else 1.0
 	return ahead * mps + _opens.get(ship, Vector3.ZERO) * clampf(left, 0.0, 1.0)
 
 
@@ -167,20 +185,52 @@ func step(group: FleetGroup, groups: Array[FleetGroup], world: WorldFrame) -> bo
 	var brake: float = longest_brake_m(hulls, speed_mps)
 	if room_m <= 0.0:
 		return true
-	if _opens_from_s < 0.0:
-		_opens_from_s = SimClock.now()
+	if _runs_from_s < 0.0:
+		_runs_from_s = SimClock.now()
 	var theirs: FleetClosing = enemy["closing"]
 	var their_brake: float = longest_brake_m(theirs._hulls.values() if theirs != null else hulls, float(enemy["closing_mps"]))
-	if brakes_s < 0.0 and brake + their_brake >= room_m and SimClock.now() - _opens_from_s >= _clear_s:
+	if brakes_s < 0.0 and brake + their_brake >= room_m and SimClock.now() - _runs_from_s >= _clear_s:
 		brakes_s = SimClock.now()
 	var gone_s: float = SimClock.now() - brakes_s if brakes_s >= 0.0 else 0.0
 	if brakes_s >= 0.0 and gone_s >= brake_s(brake) and float(enemy["closing_mps"]) <= SLOW_ENOUGH * end_mps():
 		return true
 	var ahead: Vector3 = group.basis * Vector3.FORWARD
+	if not hulls.is_empty():
+		_go_aside(ahead, hulls)
 	for ship: CapitalShip in _hulls:
 		var mps: float = wanted_mps(_hulls[ship], brake, gone_s) if brakes_s >= 0.0 else speed_mps
-		ship.set_course(ahead, world.rest_velocity() + velocity_of(ship, ahead, mps))
+		_steer(ship, ahead, world.rest_velocity(), velocity_of(ship, ahead, mps))
 	return false
+
+
+# The way of the whole line past the civilians before it, as its first ship's think found it, taken up no quicker than its weakest hull can.
+func _go_aside(ahead: Vector3, hulls: Array[PackedFloat64Array]) -> void:
+	var core: Object = (_hulls.keys()[0] as CapitalShip).surfaces.core
+	var way: Vector3 = core.capital_line_way(_line) if _line != 0 and is_instance_valid(core) else Vector3.ZERO
+	var dt: float = SimClock.now() - _stepped_s if _stepped_s > 0.0 else 0.0
+	_stepped_s = SimClock.now()
+	var slows: float = INF
+	var slides: float = INF
+	for n: PackedFloat64Array in hulls:
+		slows = minf(slows, n[3]) if n[3] > 0.0 else slows
+		slides = minf(slides, minf(n[4], n[5]))
+	var along: float = move_toward(_aside.dot(ahead), way.dot(ahead), slows * dt)
+	_aside = ahead * along + _aside.slide(ahead).move_toward(way.slide(ahead), slides * dt)
+	if _line == 0:
+		_line = (_hulls.keys()[0] as CapitalShip).get_instance_id()
+
+
+# `ship` flies `told` (against the World's rest) in the line, changed as the line's way past civilians wants it.
+func _steer(ship: CapitalShip, ahead: Vector3, rest: Vector3, told: Vector3) -> void:
+	var flies: Vector3 = told + _aside
+	flies -= ahead * minf(flies.dot(ahead), 0.0)  # it slows down for its enemy meanwhile: never backward
+	ship.set_course(ahead, rest + flies)
+	if is_instance_valid(ship.surfaces.core):
+		ship.surfaces.core.capital_set_line(ship.get_instance_id(), _line, rest + told, brakes_s >= 0.0)
+	if not _rooms.has(ship):
+		_rooms[ship] = HullRoom.new(ship)
+		_rooms[ship].mates.assign(_hulls.keys())
+	_rooms[ship].course(ahead, rest + flies, rest)  # for whom it tells to stand aside: its course is the line's
 
 
 ## The helm numbers of the ships still in the line: a wreck is out of it, and one hurt too badly gives its brain the helm.

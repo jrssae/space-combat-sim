@@ -1,6 +1,6 @@
 // The core's row tables (M4-T15, docs/architecture.md 17.13): plain data, the only thing the kernels import from the
 // crate. Nothing here can reach the engine: the columns are value types and the methods clear them.
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use godot::builtin::{Basis, Vector3};
@@ -76,6 +76,18 @@ pub struct Surface {
     pub port: bool,
     /// The body whose row names this hull (M7-T55: the drum is Babylon 5's), 0 for its own row's name.
     pub named_by: i64,
+    /// A piece that goes round its own z on a moving ship: its row's pose has the turn already, so `spin_rad_s` stays 0.
+    pub turns: bool,
+    /// The middle of the part whose loss ends the fight (a station's command section), in its body's frame: what a ship sent at
+    /// this hull aims at. None: whatever lies nearest.
+    pub vital: Option<Vector3>,
+}
+
+impl Surface {
+    /// Whether a ship keeps off the rings its volumes sweep, not off the volumes where they are this tick.
+    pub fn sweeps(&self) -> bool {
+        self.turns || self.spin_rad_s != 0.0
+    }
 }
 
 /// The lock a side holds together on a big stealthy ship (`stealth.rs`): the ship's body, the faction index that has the lock, and
@@ -97,6 +109,14 @@ pub struct Stealth {
     pub locks: Vec<Lock>,
     pub home_m: f64,
     pub close_share: f64,
+}
+
+/// Who goes after harmless ships (`Rows::spares`): by faction index, whether its ships do (raiders, a people that hunts), and the
+/// bodies of the civilians without a gun, freighters and liners.
+#[derive(Clone, Debug, Default)]
+pub struct Prey {
+    pub hunters: Vec<bool>,
+    pub harmless: Arc<HashSet<i64>>,
 }
 
 /// A rotating section of a capital in the low-attention tier, where it stands this tick: its body, that body's hull, its pose and
@@ -175,6 +195,10 @@ pub struct Rows {
     pub surfaces: Option<Arc<Surfaces>>,
     // The ships' stealth and the locks on them, filled by body id once the rows are built, so a block of rows brings none.
     pub stealth: Stealth,
+    // Which ships are harmless and who goes after them all the same; `clear` keeps it.
+    pub prey: Prey,
+    // The big hulls' pieces with a row of their own (a drum, a hold's gears) by row, each with the row of the ship that carries it.
+    pub carried: Vec<(u32, u32)>,
     // The rows by marker id, sorted by id, rebuilt with the rows (M4-T17): a kernel finds a contact by its id in a binary
     // search instead of a scan.
     pub id_rows: Vec<(i64, u32)>,
@@ -306,6 +330,8 @@ impl Clone for Rows {
             roles,
             surfaces,
             stealth,
+            prey,
+            carried,
             id_rows,
             node_count,
             tier_rows,
@@ -334,6 +360,8 @@ impl Clone for Rows {
         self.roles.clone_from(roles);
         self.surfaces.clone_from(surfaces);
         self.stealth.clone_from(stealth);
+        self.prey.clone_from(prey);
+        self.carried.clone_from(carried);
         self.id_rows.clone_from(id_rows);
         self.node_count = *node_count;
         self.tier_rows = *tier_rows;
@@ -438,6 +466,7 @@ impl Rows {
         self.roles.clear();
         self.stealth.levels.clear();
         self.stealth.locks.clear();
+        self.carried.clear();
         self.id_rows.clear();
         self.node_count = 0;
         self.tier_rows = 0;
@@ -527,6 +556,19 @@ impl Rows {
         self.role(r) == ROLE_CIVILIAN
     }
 
+    /// The bodies the ship or station on row `r` leaves alone when it looks for a target by itself: the harmless ships; none when its
+    /// people go after those.
+    pub fn spared_by(&self, r: usize) -> Option<&HashSet<i64>> {
+        let hunts = self.prey.hunters.get(self.faction_ix[r] as usize).copied().unwrap_or(false);
+        (!hunts).then_some(self.prey.harmless.as_ref())
+    }
+
+    /// Whether the ship or station on row `r` leaves row `j` alone when it looks for a target by itself (`spared_by`). An order counts
+    /// all the same: that is the caller's to ask.
+    pub fn spares(&self, r: usize, j: usize) -> bool {
+        self.spared_by(r).is_some_and(|harmless| harmless.contains(&self.body_ids[j]))
+    }
+
     /// Whether row `r` is a ship sheltered inside a station (M7-T62): out of every other ship's sight, aim and fire.
     pub fn is_sheltered(&self, r: usize) -> bool {
         self.flags.get(r).is_some_and(|f| f & FLAG_SHELTERED != 0)
@@ -606,6 +648,60 @@ impl Rows {
     /// drum, the station's), so a ship's own shots pass through its own pieces.
     pub fn is_part_of(&self, index: usize, owner: i64) -> bool {
         self.body_ids.get(index) == Some(&owner) || self.surface_at(index).is_some_and(|s| s.named_by != 0 && s.named_by == owner)
+    }
+
+    /// Finds the ship each big hull's piece rides on (`carried`), once the rows and surfaces stand; `row_of` gives a body's row.
+    pub fn mark_carried(&mut self, row_of: impl Fn(i64) -> Option<u32>) {
+        let mut carried = std::mem::take(&mut self.carried);
+        carried.clear();
+        for j in 0..self.roles.len() {
+            let owner = self.surface(j).map_or(0, |s| s.named_by);
+            if owner != 0
+                && let Some(k) = row_of(owner)
+            {
+                carried.push((j as u32, k));
+            }
+        }
+        self.carried = carried;
+    }
+
+    /// The row whose motion row `j` has: the ship a drum rides on, else its own.
+    pub fn mover(&self, j: usize) -> usize {
+        self.carried.binary_search_by_key(&(j as u32), |e| e.0).map_or(j, |k| self.carried[k].1 as usize)
+    }
+
+    /// How fast row `j` moves: a big hull's piece has no motion of its own and goes with its ship.
+    pub fn moves_at(&self, j: usize) -> Vector3 {
+        self.velocities[self.mover(j)]
+    }
+
+    /// Adds a row for a big thing at rest that nothing but steering reads: body `id` with a surface, as it lies, reaching `radius`.
+    pub fn add_still(&mut self, id: i64, basis: Basis, at: Vector3, radius: f64) {
+        self.body_ids.push(id);
+        self.ids.push(id);
+        self.positions.push(at);
+        self.bases.push(basis);
+        self.velocities.push(Vector3::ZERO);
+        self.angular.push(Vector3::ZERO);
+        self.radii.push(radius);
+        self.rigid.push(false);
+        self.is_static.push(false);
+        self.roles.push(ROLE_SURFACE);
+    }
+
+    /// Adds every row again as the ball round it, a thing at rest or adrift with no surface: from outside its ball a piece of a wreck is
+    /// gone round as a rock is, and only inside it its surface counts.
+    pub fn add_balls(&mut self) {
+        let n = self.ids.len();
+        self.body_ids.extend_from_within(..);
+        self.ids.extend_from_within(..);
+        self.positions.extend_from_within(..);
+        self.velocities.extend_from_within(..);
+        self.bases.extend_from_within(..);
+        self.angular.extend_from_within(..);
+        self.radii.extend_from_within(..);
+        self.is_static.resize(2 * n, true);
+        self.roles.resize(2 * n, 0);
     }
 
     /// The row whose marker id is `id`, or -1.

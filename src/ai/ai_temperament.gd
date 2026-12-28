@@ -13,9 +13,9 @@ extends RefCounted
 ## - weights: attack up, evade and retreat down, kept within 0..1;
 ## - retreat threshold times `retreat_threshold_factor` (passive 2.5x, aggressive 0.5x, reckless never);
 ## - engage and break-off ranges times `press_factor` (passive 1.4x to reckless 0.6x: closer with aggression);
-## - slashing pass (M3-T18, maintainer 2026-11-01): `slash_chance` is the share of attack runs flown as `AttackSlash`
+## - slashing pass (M3-T18, maintainer 2026-11-01): `slash_chance` is the share of attack runs flown as a slashing pass
 ##   (unless `AiProfile.slashing` is off): a rookie always, falling with skill to 0.5 for an ace, the rest standard gun runs.
-##   `close_pass_chance` is the share flown at `AttackSlash.CLOSE_PASS_OFFSET_M` (100 m) instead of 200 m: 0 up to
+##   `close_pass_chance` is the share flown 100 m past the target instead of 200 m: 0 up to
 ##   `balanced`, 0.25 at `aggressive`, 1 at `reckless`, whatever the skill;
 ## - `awareness` (M3-T18) scales evade's score for threats other than the ship it is attacking: a rookie notices them
 ##   less (0.4), an ace more (1.2);

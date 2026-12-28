@@ -53,10 +53,22 @@ static func paint(wing: Wing, member: Combatant, number: int, pool: ShipPool) ->
 		member.ship.set_livery(Livery.for_wing(wing.name, number, section).with_faction(Factions.table(), member.faction, section))
 
 
-## A wing's AI ships rally on an engaged wingmate when they have nothing to attack (`BehaviourRally`).
+## A wing's AI ships rally on an engaged wingmate when they have nothing to attack (the rally behaviour).
 static func give_rally(pilot: AiPilot) -> void:
 	if pilot.behaviour(&"rally") == null:
-		pilot.add_behaviour(BehaviourRally.new(pilot.profile))
+		pilot.add_behaviour(AiBehaviour.new(&"rally"))
+
+
+## Whoever leads a wing that has a patrol flies it.
+static func patrol(wing: Wing, pilot: AiPilot) -> void:
+	if wing.patrol != null and pilot != null:
+		BehaviourFollowPath.attach(pilot, wing.patrol)
+
+
+## A ship no longer leading a patrol leaves the route.
+static func end_patrol(pilot: AiPilot) -> void:
+	if pilot != null and pilot.context.route != null:
+		pilot.context.route = null
 
 
 ## The number in `callsign` when it is one of `wing`'s own (`ALPHA 3` in ALPHA: 3), else `otherwise`.

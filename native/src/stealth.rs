@@ -1,22 +1,29 @@
 //! The lock on stealthy ships: a hostile stealthy ship is seen as any other, but a ship has the lock on it (its aim, its
 //! missiles, the target's name) only from close by, or through a friend that is close enough. The rows carry each ship's
-//! level and the locks its enemies' sides hold together; this says who has one and keeps the shared ones.
+//! level and the locks its enemies' sides hold together; this says who has one and keeps the shared ones. A warship without
+//! stealth only keeps its transponder off for its enemies (`QUIET`): no lock is needed, but they have to come near to name it.
 use godot::builtin::Vector3;
 
 use crate::rows::{
     FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Lock, ROLE_NAV, ROLE_SURFACE, Rows,
 };
-use crate::turret_kernels::{REL_FRIENDLY, REL_HOSTILE, relation};
+use crate::relations::{FRIENDLY, HOSTILE, Relations};
 
 /// A ship's stealth: none, a big ship's (one friend's lock serves its whole side), a small ship's (each for itself).
 pub const NONE: u8 = 0;
 pub const SHARED: u8 = 1;
 pub const SMALL: u8 = 2;
+/// No stealth, but a warship whose enemies hear no transponder of it.
+pub const QUIET: u8 = 3;
 
 /// Every this many ticks the shared locks are worked out again.
 pub const PASS_TICKS: i64 = 15;
 /// How far a hostile stealthy ship is heard once it is locked, m: enough to name it, never past the sensors.
 pub const NAMED_M: f64 = 1.0;
+/// How far a warship is heard by a people that is no friend of its own, m: as far as the sensors see.
+pub const STRANGER_M: f64 = 25_000.0;
+/// How near a ship must be to tell what a hostile warship is, m: half as far again as for a fighter.
+pub const CAPITAL_IDENT_M: f64 = 7500.0;
 /// A hull with a radius above this looks from a warship's distance, a smaller one from a fighter's, m.
 const BIG_RADIUS_M: f64 = 50.0;
 /// A friend this near a ship can use the lock on it, m: as near as counts for a fight (`CapitalComeback.FIGHT_M`).
@@ -24,31 +31,28 @@ const USED_M: f64 = 20_000.0;
 const KIND_CAPITAL: u8 = 1;
 const KIND_MISSILE: u8 = 3;
 
-/// How the core's factions regard each other, as the turrets hold it (`relation`).
-#[derive(Clone, Copy)]
-pub struct Relations<'a> {
-    pub table: &'a [u8],
-    pub stride: usize,
+// Whether faction `side` takes row `j` for an enemy, by the faction the ship shows it.
+fn is_foe(rows: &Rows, relations: &Relations, side: u32, j: usize) -> bool {
+    relations.of(side, rows.seen_ix(j, side)) == HOSTILE
 }
 
-impl Relations<'_> {
-    fn of(&self, a: u32, b: u32) -> u8 {
-        relation(self.table, self.stride, a, b)
-    }
-
-    // Whether faction `side` takes row `j` for an enemy, by the faction the ship shows it.
-    fn hostile(&self, rows: &Rows, side: u32, j: usize) -> bool {
-        self.of(side, rows.seen_ix(j, side)) == REL_HOSTILE
-    }
+// Whether faction `side` takes row `j` for a friend's or its own, by the faction the ship shows it.
+fn is_friend(rows: &Rows, relations: &Relations, side: u32, j: usize) -> bool {
+    relations.of(side, rows.seen_ix(j, side)) == FRIENDLY
 }
 
 /// Row `j`'s stealth now: a disabled ship or a hulk has none left.
 pub fn level(rows: &Rows, j: usize) -> u8 {
     match rows.stealth.levels.get(j) {
-        None | Some(&NONE) => NONE,
+        None | Some(&NONE | &QUIET) => NONE,
         Some(_) if rows.flags[j] & (FLAG_DISABLED | FLAG_HULK) != 0 => NONE,
         Some(&level) => level,
     }
+}
+
+// Whether row `j` is a warship that keeps its transponder off for its enemies, one that lost its stealth too.
+fn is_quiet(rows: &Rows, j: usize) -> bool {
+    matches!(rows.stealth.levels.get(j), Some(&QUIET | &SHARED)) && level(rows, j) == NONE && !rows.is_civilian(j)
 }
 
 /// Whether row `r` has the lock on row `j`: always on a ship without stealth; else from its own distance, or because its
@@ -63,8 +67,8 @@ pub fn locks(rows: &Rows, r: usize, j: usize) -> bool {
 
 /// Whether row `r` is kept from aiming at row `j`: a stealthy ship hostile to it that it has no lock on. For who asks without having
 /// tested for an enemy, such as a pilot who may select a friend.
-pub fn hides(rows: &Rows, relations: Relations, r: usize, j: usize) -> bool {
-    level(rows, j) != NONE && relations.hostile(rows, rows.faction_ix[r], j) && !locks(rows, r, j)
+pub fn hides(rows: &Rows, relations: &Relations, r: usize, j: usize) -> bool {
+    level(rows, j) != NONE && is_foe(rows, relations, rows.faction_ix[r], j) && !locks(rows, r, j)
 }
 
 /// Whether a round of side `side` at `at` homes on row `j`: while the ship that fired it (`shooter`, if it still flies) or its
@@ -91,11 +95,19 @@ pub fn stand_off_m(rows: &Rows, r: usize, j: usize) -> f64 {
 }
 
 /// How far row `j`'s broadcast reaches the ship of row `r` (none for an observer without a row), m: a hostile stealthy ship is
-/// silent, and only named once it is locked.
-pub fn reach_to(rows: &Rows, relations: Relations, r: Option<usize>, j: usize) -> f64 {
+/// silent, and only named once it is locked; any other hostile warship once it is within `CAPITAL_IDENT_M`. A warship that is
+/// neither a friend's nor hostile is heard no farther than `STRANGER_M`.
+pub fn reach_to(rows: &Rows, relations: &Relations, r: Option<usize>, j: usize) -> f64 {
     match r {
-        Some(r) if level(rows, j) != NONE && relations.hostile(rows, rows.faction_ix[r], j) => {
+        Some(r) if is_quiet(rows, j) && is_foe(rows, relations, rows.faction_ix[r], j) => {
+            let near = distance_sq(wide(rows.positions[r]), wide(rows.positions[j])) <= CAPITAL_IDENT_M * CAPITAL_IDENT_M;
+            if near { NAMED_M } else { 0.0 }
+        }
+        Some(r) if level(rows, j) != NONE && is_foe(rows, relations, rows.faction_ix[r], j) => {
             if locks(rows, r, j) { NAMED_M } else { 0.0 }
+        }
+        Some(r) if (is_quiet(rows, j) || level(rows, j) != NONE) && !is_friend(rows, relations, rows.faction_ix[r], j) => {
+            rows.reach[j].min(STRANGER_M)
         }
         _ => rows.reach[j],
     }
@@ -113,9 +125,9 @@ pub struct LockState {
 }
 
 /// The lock of row `r` on row `j` (`LockState`); a friend's or a neutral's ship takes none.
-pub fn state(rows: &Rows, relations: Relations, r: usize, j: usize) -> LockState {
+pub fn state(rows: &Rows, relations: &Relations, r: usize, j: usize) -> LockState {
     let level = level(rows, j);
-    if level == NONE || !relations.hostile(rows, rows.faction_ix[r], j) {
+    if level == NONE || !is_foe(rows, relations, rows.faction_ix[r], j) {
         return LockState { needed: false, locked: true, giver: 0, i_give: false };
     }
     let own = rows.body_ids[r];
@@ -142,7 +154,7 @@ fn uses(rows: &Rows, a: usize, giver: i64, j: usize, side: u32) -> bool {
 }
 
 /// Whether row `j`'s stealth still hides it: 0 it has none, 1 hidden, 2 an enemy has the lock on it.
-pub fn spotted(rows: &Rows, relations: Relations, j: usize) -> i64 {
+pub fn spotted(rows: &Rows, relations: &Relations, j: usize) -> i64 {
     let level = level(rows, j);
     if level == NONE {
         return 0;
@@ -150,7 +162,7 @@ pub fn spotted(rows: &Rows, relations: Relations, j: usize) -> i64 {
     let target = rows.body_ids[j];
     let seen = rows.stealth.locks.iter().any(|lock| lock.target == target)
         || (0..rows.body_ids.len()).any(|r| {
-            within(rows, r, j, level) && is_watching(rows, r) && relations.hostile(rows, rows.faction_ix[r], j)
+            within(rows, r, j, level) && is_watching(rows, r) && is_foe(rows, relations, rows.faction_ix[r], j)
         });
     if seen { 2 } else { 1 }
 }
@@ -183,7 +195,7 @@ struct Watcher {
 impl Locks {
     /// One tick: a lock whose ship is gone, disabled or out of its time ends, every `PASS_TICKS` ticks each side's locks are
     /// worked out again, and the rows take what is held. A side keeps a lock no one of it has any more for `hold_ticks`.
-    pub fn step(&mut self, rows: &mut Rows, relations: Relations, tick: i64, hold_ticks: i64) {
+    pub fn step(&mut self, rows: &mut Rows, relations: &Relations, tick: i64, hold_ticks: i64) {
         self.targets.clear();
         for j in 0..rows.stealth.levels.len() {
             if level(rows, j) == SHARED {
@@ -206,7 +218,7 @@ impl Locks {
     // Finds who has each stealthy ship in range, and gives every side hostile to it the lock of the nearest of its own and its
     // friends' ships; the ship a side has it from stays the one while it still sees the target. Only a ship itself hostile to
     // the target gives anything.
-    fn share(&mut self, rows: &Rows, relations: Relations, tick: i64) {
+    fn share(&mut self, rows: &Rows, relations: &Relations, tick: i64) {
         self.watchers.clear();
         if self.targets.is_empty() {
             return;
@@ -229,8 +241,8 @@ impl Locks {
                 }
                 continue;
             }
-            for side in 0..relations.stride as u32 {
-                if relations.hostile(rows, side, j) {
+            for side in 0..relations.count() as u32 {
+                if is_foe(rows, relations, side, j) {
                     self.give(relations, target, side, tick);
                 }
             }
@@ -238,14 +250,14 @@ impl Locks {
     }
 
     // Lists the ships that have row `j` in range and are hostile to it, and the nearest of each faction.
-    fn look_at(&mut self, rows: &Rows, relations: Relations, j: usize) {
+    fn look_at(&mut self, rows: &Rows, relations: &Relations, j: usize) {
         let at = wide(rows.positions[j]);
         self.near.clear();
         self.best.clear();
-        self.best.resize(relations.stride, None);
+        self.best.resize(relations.count(), None);
         for w in &self.watchers {
             let d = distance_sq(w.position, at);
-            if d > w.range_sq || !relations.hostile(rows, w.faction, j) {
+            if d > w.range_sq || !is_foe(rows, relations, w.faction, j) {
                 continue;
             }
             self.near.push((w.body, w.faction));
@@ -256,8 +268,8 @@ impl Locks {
     }
 
     // Brings `side`'s lock on `target` up to date from the ships now in range.
-    fn give(&mut self, relations: Relations, target: i64, side: u32, tick: i64) {
-        let helps = |faction: u32| faction == side || relations.of(side, faction) == REL_FRIENDLY;
+    fn give(&mut self, relations: &Relations, target: i64, side: u32, tick: i64) {
+        let helps = |faction: u32| faction == side || relations.of(side, faction) == FRIENDLY;
         let found = self.held.binary_search_by_key(&(target, side), |h| (h.lock.target, h.lock.faction));
         if let Ok(at) = found {
             let giver = self.held[at].lock.giver;

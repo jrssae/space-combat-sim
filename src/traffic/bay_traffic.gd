@@ -116,7 +116,7 @@ func _sync_fighters(control: TrafficControl) -> void:
 			continue
 		for entry: Dictionary in ticket.entries.duplicate():
 			var visit: DockVisit = entry["visit"]
-			var body := entry["body"] as Node
+			var body: Node = entry["body"] as Node if is_instance_valid(entry["body"]) else null
 			if visit.state == DockVisit.State.CANCELLED or not is_instance_valid(body):
 				ticket.entries.erase(entry)  # called off or lost: out of its group
 				continue

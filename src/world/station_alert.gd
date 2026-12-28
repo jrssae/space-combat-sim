@@ -7,7 +7,8 @@ extends Node
 ##
 ## Polled every `POLL_S` of sim time, never per tick: the ships in Jolt from the core's rows (`SimCore.ships_near`), the far
 ## tier's ships from its rows (`TierTargets`), and the capitals in play. A ship counts when the station takes it for hostile
-## (a disguised raider broadcasting a friendly transponder does not) and it is no hulk. The showcase's own targets never count.
+## (a disguised raider broadcasting a friendly transponder does not) and it is no hulk. A ship without a gun never
+## counts: the station leaves it alone (`SimCore.spares`).
 ##
 ## Civilians wait for it too (Q178): every poll sends the raised alerts to the native brains (`set_station_alerts`), and a
 ## civilian within one that has fled keeps running or sheltering until its all clear, not its own.
@@ -135,14 +136,15 @@ func hostiles_within(reach_m: float) -> int:
 			n += 1
 	var far: TierTargets = TierTargets.gather(get_tree(), at, 0, reach_m)
 	for k: int in far.size():
-		if far.hulls[k] > 0.0 and far.positions[k].distance_to(at) <= reach_m and Factions.is_hostile(faction, far.factions[k]):
+		if far.hulls[k] > 0.0 and far.positions[k].distance_to(at) <= reach_m and Factions.is_hostile(faction, far.factions[k]) \
+				and not SimCore.spares(faction, far.bodies[k]):
 			n += 1
 	return n
 
 
 ## Reads `threat_radius_km` from `path`; a missing file or key keeps the default.
 func load_data(path: String) -> void:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	var parsed: Variant = JsonFile.read_if_any(path)
 	if not (parsed is Dictionary):
 		push_warning("StationAlert: %s is missing or not a JSON object; the defaults hold" % path)
 		return
@@ -150,13 +152,11 @@ func load_data(path: String) -> void:
 	threat_radius_m = maxf(float(data.get("threat_radius_km", threat_radius_m / 1000.0)), 0.0) * 1000.0
 
 
-# Whether `body`, seen through `targetable`, is a live hostile in play that is not one of the showcase's targets.
+# Whether `body`, seen through `targetable`, is a live hostile in play.
 func _counts(body: Node3D, targetable: Targetable) -> bool:
 	if targetable == null or not body.visible or body.process_mode == Node.PROCESS_MODE_DISABLED:
 		return false
-	if station.grid != null and station.grid.showcase != null and station.grid.showcase.owns(body):
-		return false
-	return Factions.is_hostile(faction, targetable.faction_seen_by(faction))
+	return Factions.is_hostile(faction, targetable.faction_seen_by(faction)) and not SimCore.spares(faction, body.get_instance_id())
 
 
 func text() -> String:

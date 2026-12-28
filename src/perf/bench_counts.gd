@@ -136,8 +136,8 @@ func weapons() -> Dictionary:
 		out["far_hits"] = far[3]
 	var beams: CapitalBeams = CapitalBeams.of(_services.world)
 	if beams != null:
-		out["beam_hits"] = beams.hits
-		out["beam_damage"] = beams.damage_landed
+		out["beam_hits"] = beams.landing.hits
+		out["beam_damage"] = beams.landing.damage_landed
 	var parts: Dictionary = {}
 	for k: int in PARTS.size():
 		parts[PARTS[k]] = _part_us[k] / float(maxi(_ticks, 1))

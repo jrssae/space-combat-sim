@@ -16,11 +16,11 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from ..core.geometry import Material, Mesh, basis_from_z, box, lathe, loft, unit
+from ..core.geometry import Material, Mesh, box, lathe, loft, unit
 from ..core.portable_math import hypot
 from ..styles import Style
 from . import Anchor, Collision, Part
-from .propulsion import NozzleSpec, RcsSpec, nozzle, rcs_nozzle
+from .propulsion import NozzleSpec, nozzle
 from .weapons import BarrelSpec, gun_barrel
 
 Profile = tuple[tuple[float, float], ...]
@@ -404,36 +404,70 @@ class BladeSpec:
 
 
 @dataclass(frozen=True)
-class ThrusterBlockSpec:
-    """An axis-aligned bracket box (pod frame) joining a claw root to the pod; each face named in
-    ``nozzles`` (``px``, ``nx``, ``py``, ``ny``) carries an RCS cone."""
+class ClawMountSpec:
+    """What holds a claw's blade to the pod (pod frame), standing out along ``roll_deg`` (degrees from +X towards +Y): two ribs along
+    the housing, an arm between them that slants aft on its way out, and the head plate the blade is bolted to. ``head_r`` is how far
+    from the pod's axis the plate's outer face stands at its two ends: just inside the blade, so the two are one piece."""
 
-    center: tuple[float, float, float]
-    size: tuple[float, float, float]
-    nozzles: tuple[str, ...] = ()
-
-
-_FACE_AXES = {"px": (0, 1.0), "nx": (0, -1.0), "py": (1, 1.0), "ny": (1, -1.0)}
+    roll_deg: float
+    rib_z: tuple[float, float]
+    arm_z: tuple[float, float]
+    head_z: tuple[float, float]
+    head_r: tuple[float, float]
+    rib_deg: float = 9.0  # each rib's angle off the arm
+    rib_height: float = 0.13
+    rib_width: float = 0.09
+    arm_width: float = 0.2
+    head_width: float = 0.44
+    head_thickness: float = 0.12
 
 
 @dataclass(frozen=True)
 class FuryClawSpec:
-    """The claw behind one pod: ``blades`` (the outboard pincer first) and the thruster blocks."""
+    """The claw behind one pod: ``blades`` (the outboard pincer first) and the mounts that hold them."""
 
     blades: tuple[BladeSpec, ...]
-    blocks: tuple[ThrusterBlockSpec, ...] = ()
-    rcs: RcsSpec = RcsSpec(base_r=0.07, exit_r=0.1, length=0.09, segments=14)
+    mounts: tuple[ClawMountSpec, ...] = ()
     collision_blades: int = 1  # the collision box wraps this many leading blades (the pincer)
     mass_kg: float = 1_000.0
 
 
-def fury_claw(spec: FuryClawSpec, style: Style) -> Part:
-    """Blades (``hull``, dark end caps), bracket blocks (``hull_panel``) and RCS cones. Anchors
-    ``rcs_<face>``. One box collision primitive along the leading ``collision_blades`` blades
-    (their root to their tip)."""
-    hull, dark, panel = style.material("hull"), style.material("hull_dark"), style.material("hull_panel")
+SUNK_M = 0.05  # how deep a mount's feet stand in the pod's skin
+
+
+def _claw_mount(spec: ClawMountSpec, pod: FuryPodSpec, style: Style) -> Mesh:
+    hull, panel = style.material("hull"), style.material("hull_panel")
+
+    def beam(roll_deg: float, width: float, side: Sequence[tuple[float, float]], material: Material) -> Mesh:
+        """A flat-sided piece ``width`` across: its outline as (z, distance from the pod's axis), seen from the side."""
+        a = math.radians(roll_deg)
+        out, across = np.array([math.cos(a), math.sin(a), 0.0]), np.array([-math.sin(a), math.cos(a), 0.0])
+        outline = np.array([r * out + np.array([0.0, 0.0, z]) for z, r in side])
+        return closed_loft([outline - 0.5 * width * across, outline + 0.5 * width * across], material)
+
+    def skin(z: float) -> float:
+        return float(pod.radius_at(z)) - SUNK_M
+
+    (z0, z1), rise = spec.rib_z, SUNK_M + spec.rib_height
+    ramp = 1.5 * spec.rib_height  # the ribs' ends run down to the skin
+    rib = [(z0, skin(z0)), (z1, skin(z1)), (z1 - ramp, skin(z1 - ramp) + rise), (z0 + 0.5 * ramp, skin(z0 + 0.5 * ramp) + rise)]
+    (h0, h1), (r0, r1) = spec.head_z, spec.head_r
+    under = 0.5 * spec.head_thickness
+    arm = [(spec.arm_z[0], skin(spec.arm_z[0])), (spec.arm_z[1], skin(spec.arm_z[1])), (h1 - 0.02, r1 - under), (h0 + 0.02, r0 - under)]
+    head = [(h0, r0 - spec.head_thickness), (h1, r1 - spec.head_thickness), (h1, r1), (h0, r0)]
+    return Mesh.concatenate([
+        beam(spec.roll_deg - spec.rib_deg, spec.rib_width, rib, hull),
+        beam(spec.roll_deg + spec.rib_deg, spec.rib_width, rib, hull),
+        beam(spec.roll_deg, spec.arm_width, arm, panel),
+        beam(spec.roll_deg, spec.head_width, head, panel),
+    ])
+
+
+def fury_claw(spec: FuryClawSpec, pod: FuryPodSpec, style: Style) -> Part:
+    """Blades (``hull``, dark end caps) and the mounts that hold them to ``pod``. One box collision primitive along the leading
+    ``collision_blades`` blades (their root to their tip)."""
+    hull, dark = style.material("hull"), style.material("hull_dark")
     meshes: list[Mesh] = []
-    anchors: dict[str, Anchor] = {}
     for blade in spec.blades:
         rings = blade.rings()
         n = len(rings[0])
@@ -441,17 +475,7 @@ def fury_claw(spec: FuryClawSpec, style: Style) -> Part:
         edges[n // 2 - 1] = dark  # the blade's far edge
         edges[n - 1] = dark  # and its near edge
         meshes.append(section_loft(rings, edges, dark, strip_caps=True))
-    for block in spec.blocks:
-        c = np.array(block.center, dtype=float)
-        meshes.append(box(block.size, panel, center=c))
-        for face in block.nozzles:
-            axis, sign = _FACE_AXES[face]
-            direction = np.zeros(3)
-            direction[axis] = sign
-            base = c + direction * (0.5 * block.size[axis] - 0.01)
-            cone = rcs_nozzle(spec.rcs, style).transformed(basis_from_z(direction), base)
-            meshes.append(cone.mesh)
-            anchors[f"rcs_{face}"] = cone.anchor("exit")
+    meshes += [_claw_mount(mount, pod, style) for mount in spec.mounts]
     mesh = Mesh.concatenate(meshes)
     collision = []
     if spec.blades:
@@ -466,7 +490,7 @@ def fury_claw(spec: FuryClawSpec, style: Style) -> Part:
         lo, hi = local.min(axis=0), local.max(axis=0)
         centre = 0.5 * (root + tip) + basis @ (0.5 * (lo + hi))
         collision.append(Collision("box", centre, basis, size=hi - lo, name="claw"))
-    return Part("claw", mesh, anchors, collision, spec.mass_kg)
+    return Part("claw", mesh, {}, collision, spec.mass_kg)
 
 
 # --- the strut --------------------------------------------------------------------------------

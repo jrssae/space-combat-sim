@@ -148,7 +148,7 @@ func test_the_right_panel_has_every_part_of_the_debrief() -> void:
 
 func test_the_debrief_lines_are_set_small_enough_for_a_long_list() -> void:
 	var screen: DebriefScreen = await _screen(_result())
-	var labels: Array[Node] = screen.frame().objectives_panel().find_children("*", "Label", true, false)
+	var labels: Array[Node] = screen.frame().objectives_panel().scroll_container().find_children("*", "Label", true, false)
 	var last: Label = labels.back() as Label
 	assert_eq(last.text, "Shots: 40 fired, 10 hit (25%)")
 	assert_lt(last.get_theme_font_size(&"font_size"), screen.frame().get_theme_font_size(&"font_size", &"Label"),

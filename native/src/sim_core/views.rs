@@ -1,7 +1,10 @@
 //! What the core's readers see of the rows: counts, lookups, positions, and the snapshots the scan and the selection take.
 
+use std::sync::Arc;
+
 use godot::prelude::*;
 
+use crate::relations::Relations;
 use crate::row_commands::{IdMap, IdSet};
 use crate::rows::FLAG_TIER;
 use crate::threads::Threads;
@@ -52,10 +55,28 @@ impl ScsSimCore {
         self.bolts.ids.len() as i64
     }
 
-    /// Every faction the core has seen, in the order rows and hostility rows index it.
+    /// Every faction the core has seen, in the order the rows, the relations, and hostility rows index it.
     #[func]
     fn factions(&self) -> Array<StringName> {
         self.factions.iter().cloned().collect()
+    }
+
+    /// How many factions the core knows now (the relations must cover them all).
+    #[func]
+    fn faction_count(&self) -> i64 {
+        self.factions.len() as i64
+    }
+
+    /// How the core's factions regard each other: `matrix[a * count + b]` is what faction `a` takes `b` for (`Factions.Relation`). Every
+    /// kernel goes by it from its next step on.
+    #[func]
+    fn set_relations(&mut self, count: i64, matrix: PackedByteArray) -> bool {
+        let Some(relations) = usize::try_from(count).ok().and_then(|n| Relations::new(n, matrix.as_slice())) else {
+            godot_error!("ScsSimCore.set_relations: {} entries for {count} factions", matrix.len());
+            return false;
+        };
+        self.relations = Arc::new(relations);
+        true
     }
 
     /// The handle of the row body `body_id` has now, or 0.

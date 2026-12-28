@@ -65,16 +65,16 @@ while the cockpit interior is shown.
 `LightRig.SHADOW_CASTER_LAYER` beside their own layer, the star's `shadow_caster_mask` is that layer, four cascades reach 20 km.
 Small craft cast none (500 of them in four cascades is the cost the light budget avoids) and are shaded by the rest. What stands
 inside a station's halls and bays is on `LightRig.INTERIOR_LAYER`, which the star's light leaves out, since a shadow map over
-8 km cannot keep the sun out of a 40 m hall: lamps, glow and ambient light it. The omni slots cast no shadow and light every
-layer. Before, nothing cast a shadow, and the sun glinted off a station's night side and shone into its bays. So the rule
-"no light casts shadows" holds for every light but the key star, and for every caster but the station and
-the capitals. Cost on the RX 6950 XT, the station at 1 km: 0.49 to 0.59 ms GPU a frame, 55 to 184 draw calls; M7-T13
-measures it under load. Each section of the station casts through a lighter twin (`ShadowLod`; [far-meshes](capital-ships/far-meshes.md)). A ship inside a hall or a bay is on the interior layer while it is there (`InteriorLight`: on its
+8 km cannot keep the sun out of a 40 m hall: lamps, glow and ambient light it. The omni slots light every
+layer. Only the key star casts shadows, and only the station and the capitals cast them. Cost on the RX 6950 XT, the station at 1 km: 0.49 to 0.59 ms GPU a frame, 55 to 184 draw calls.
+Each section of the station casts through a lighter twin (`ShadowLod`; [far-meshes](capital-ships/far-meshes.md)). A ship inside a hall or a bay is on the interior layer while it is there (`InteriorLight`: on its
 rack and rail by `LaunchDirector`, in the main docking bay's mouth and void and the cargo bay by `InteriorZones`' trigger volumes).
+A ship in the main docking bay is on `LightRig.BAY_CRAFT_LAYER` too, which the star also leaves out: the bay's red craft lamps
+(`BayLights.craft_lamps`, emitters lit only while a craft is near, fading toward the mouth) light that layer alone.
 
-**Capital ships' own shadows (M10-T202).** `settings.capital_shadows` (Video page, default `near`, live; `off` for a slow card) lets capitals into the
+**Capital ships' own shadows (M10-T202).** `settings.capital_shadows` (Video page, default `near`, live; `off` for slow cards) lets capitals into the
 key star's shadow map, and nothing changes on the light: `CapitalShadows` has their hulls cast and puts them on the casters' layer.
-`near`: the capitals in the scene, as drawn (sections, rotating pieces, gun pairs, the far mesh; while the far mesh fades in, it and the full hull both cast, one shape over the other). `all`: those
+`near`: the capitals in the scene, as drawn (sections, rotating pieces, gun pairs, the far mesh; while it fades in, it and the full hull both cast). `all`: those
 and the far capitals' batches in `FarHulls`, known by the hull mesh they draw (a far hulk of several materials draws a dark copy, which casts none). `far_mesh`: the cheap form, every capital by its far mesh alone; near, a
 copy that is never drawn casts it, so expect shade that does not match the hull. `craft`: `all` and the small craft in the scene, for the
 price. Bays, doors, marks, windows, glow and lights never cast. `get lights.capital_shadows` counts what casts now;
@@ -121,7 +121,7 @@ The cabin glow stays on with the lights off. Outside it is the canopy glass's ow
 `cabin` emitter is red too, and dim; it stays in the rig only while the cockpit interior is shown.
 
 The dark rule: `BrainFactory` sets `PilotBrain.flies_dark` from a behaviour's `"running_lights": "on" | "off"`, by default off for a ship on patrol
-(`patrol`, `aggro`, `ai` with a `patrol` route) and on for every other. `AiPilotDriver` sets the ship's lights when it is given a brain, so a
+(`ai` with a `patrol` route) and on for every other. `AiPilotDriver` sets the ship's lights when it is given a brain, so a
 pool ship starts as its new pilot wants, and turns them on in the tick of its first shot (Q27). Once a ship fires it has stopped hiding for the rest of that life, so it does not flicker as it breaks
 off and comes back. In `combat_sandbox` the PATROL wave's five raiders start dark, by data. The player's toggle is a `UiCommand` edge (`Main`) or
 `running_lights [on|off]`; `WingDirector` copies the player's state to its wing each tick, and a respawn puts them back on.
@@ -204,7 +204,7 @@ it softens thin moving things. With the 3D scaled down in a larger window (1 080
 TAA cost more than FXAA and SMAA: without a screen-space pass Godot composites the glow during the tonemap at the window's size.
 
 **Sparkles on distant hulls.** `SparkleGuardEffect` (`settings.sparkle_guard`, on by default) takes the blinking single pixels off far
-hulls; how and at what cost is in §17.22.
+hulls; `hull_afar` calms white flashes: §17.22.
 
 **Motion vectors (TAA, and T40's FSR 2.2).** Godot writes velocity only for opaque meshes. Measured with `VelocityProbeEffect`
 (a diagnostic compositor effect that reads the velocity buffer back, used by `test_motion_vectors_gpu`):

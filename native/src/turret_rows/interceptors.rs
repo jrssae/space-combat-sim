@@ -1,11 +1,15 @@
 //! The station grid's interceptor batteries in the core's turret step: the big hulls they guard, the pulses they fire at
 //! incoming missiles and bolts, the pulses that meet their targets, and the latch a landed hit sets.
+use std::sync::Arc;
+
 use godot::prelude::*;
 
 use crate::grid_kernels::{self as gk, KIND_INTERCEPT, KIND_MISSILE, MOUNT_INTERCEPTOR, MOUNT_TURRET};
 use crate::intercept_kernels as ik;
+use crate::relations::HOSTILE;
 use crate::sim_core::ScsSimCore;
 use crate::turret_kernels::{self as tk, Mounts};
+use crate::v3::dist_sq;
 
 use super::Interceptions;
 
@@ -67,9 +71,8 @@ impl ScsSimCore {
         let mut hull_times = std::mem::take(&mut self.turrets.hull_times);
         hull_times.clear();
         hull_times.resize(self.bolts.ids.len(), ik::NOT_SWEPT);
-        let relations = std::mem::take(&mut self.turrets.relations);
+        let relations = Arc::clone(&self.turrets.relations);
         let mut book = std::mem::take(&mut self.turrets.book);
-        let stride = self.turrets.stride;
         // New pulses join the rows after the loop: adding a row moves the rows the loop indexes.
         let mut fired: Vec<(usize, ik::Fired)> = Vec::new();
         // The hulls the batteries guard, by the people they fire for (one, but for a second side's station).
@@ -92,7 +95,7 @@ impl ScsSimCore {
             let g = m.faction_ix[s];
             if guarded_for != Some(g) {
                 guarded_for = Some(g);
-                gk::guarded_rows(&self.rows, surface_rows, g, &relations, stride, &mut guarded);
+                gk::guarded_rows(&self.rows, surface_rows, g, &relations, &mut guarded);
                 hull_times.fill(ik::NOT_SWEPT);
             }
             gk::incoming(
@@ -101,7 +104,6 @@ impl ScsSimCore {
                 &self.bolts,
                 g,
                 &relations,
-                stride,
                 f.pivot,
                 m.gun[s].range_m,
                 now_s,
@@ -197,7 +199,6 @@ impl ScsSimCore {
             out.shot_ids.push(id);
             out.shot_barrels.push(shot.barrel as i32);
         }
-        self.turrets.relations = relations;
         self.turrets.book = book;
         self.turrets.incoming = incoming;
         self.turrets.taken = taken;
@@ -216,7 +217,7 @@ impl ScsSimCore {
             ik::pulse_hits_by(
                 b,
                 |p| t.book.owns(b.ids[p]),
-                |p, q| tk::relation(&t.relations, t.stride, b.faction_ix[p], b.faction_ix[q]) == tk::REL_HOSTILE,
+                |p, q| t.relations.of(b.faction_ix[p], b.faction_ix[q]) == HOSTILE,
                 &mut scratch,
                 &mut hits,
             );
@@ -246,7 +247,7 @@ impl ScsSimCore {
     // within a grid gun's range of its mount (D75).
     pub(super) fn latch_on_hit(&mut self, victim: i64, shooter: i64) {
         let t = &self.turrets;
-        if !t.mounts.kind.iter().zip(&t.mounts.taken).any(|(&k, &u)| u && k != MOUNT_TURRET) {
+        if t.posts.is_empty() && !t.mounts.kind.iter().zip(&t.mounts.taken).any(|(&k, &u)| u && k != MOUNT_TURRET) {
             return;
         }
         let (Ok(v), Ok(a)) = (
@@ -266,7 +267,17 @@ impl ScsSimCore {
                 continue;
             }
             let near = |p: Vector3| self.near_grid_gun(g, p);
-            if gk::hit_frees(&self.rows, v, enemy, g, &t.relations, t.stride, near) {
+            if gk::hit_frees(&self.rows, v, enemy, g, &t.relations, near) {
+                set.push(g);
+            }
+        }
+        for &(body, reach_m) in &t.posts {
+            let Some(own) = gk::firing_row(&self.rows, self.row_for_kernel(body)) else {
+                continue;
+            };
+            let g = self.rows.faction_ix[own];
+            let near = |p: Vector3| f64::from(dist_sq(p, self.rows.positions[own])) <= reach_m * reach_m;
+            if !set.contains(&g) && !t.latch.is_free(g, enemy) && gk::hit_frees(&self.rows, v, enemy, g, &t.relations, near) {
                 set.push(g);
             }
         }
@@ -287,7 +298,7 @@ impl ScsSimCore {
             };
             let pivot = crate::v3::add(crate::v3::xform(&self.rows.bases[own], m.local[s]), self.rows.positions[own]);
             let range = m.gun[s].range_m;
-            f64::from(crate::v3::dist_sq(pivot, p)) <= range * range
+            f64::from(dist_sq(pivot, p)) <= range * range
         })
     }
 }

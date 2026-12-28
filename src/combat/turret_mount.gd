@@ -50,8 +50,6 @@ var barrel_recharge_s: float = 0.0
 ## How long a rigged mount charges before each shot, s (its lenses glow), and whether it starts out or stowed.
 var charge_s: float = 0.0
 var starts_deployed: bool = true
-## Set aside: put up to be looked at, so attackers are not shown it as a point to aim at.
-var aside: bool = false
 ## The one thing this mount may shoot at (`take_only`): 0 for whatever the grid's rules allow.
 var only_id: int = 0
 ## The barrel of `muzzles_m` the latest shot left (-1 for a gun's), set before `shot_fired`.
@@ -63,7 +61,10 @@ var forward: Vector3 = Vector3.ZERO
 ## level (or on the arc's floor).
 var rest_elevation_deg: float = 0.0
 ## The moving parts of a turret that stows (`TurretRig`), null for a plain turret.
-var rig: TurretRig = null
+var rig: TurretRig = null:
+	set(value):
+		rig = value
+		_shown_azimuth = NAN
 ## Knocked out (a grid mount whose health is gone, M7-T07): the core neither picks nor fires for it, and its model goes dark.
 var knocked_out: bool = false:
 	set(value):
@@ -93,6 +94,9 @@ var _slot: int = -1
 # A split twin's second gun (a rig with two heads): its own slot in the core, which aims and picks apart from the first and
 # shares this mount's casemate, doors and health. -1 for every other mount.
 var _twin_slot: int = -1
+# The aim the model shows (NAN: none yet, so the next one is written whatever it is).
+var _shown_azimuth: float = NAN
+var _shown_elevation: float = NAN
 
 
 ## A mount from one `Hardpoints.turrets` entry, firing `p_weapon` for `p_faction`.
@@ -168,6 +172,7 @@ func _notification(what: int) -> void:
 
 ## Puts a model on the mount: `base` turns with the azimuth, `barrel` (optional) lifts with the elevation too.
 func set_model(base: Node3D, barrel: Node3D = null) -> void:
+	_shown_azimuth = NAN
 	if base != null:
 		yaw.add_child(base)
 	if barrel != null:
@@ -222,7 +227,7 @@ static func model_for(asset_id: String) -> Dictionary:
 static func pitch_muzzles(asset_id: String) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for m: Variant in (MeshAssets.read_manifest(asset_id).get("turret", {}) as Dictionary).get("pitch_muzzles", []):
-		out.append(_vec3(m))
+		out.append(JsonFile.vec3(m))
 	return out
 
 
@@ -235,7 +240,7 @@ static func barrel_reach(asset_id: String, fallback: float) -> float:
 static func _parts_model(asset_id: String, entry: Dictionary) -> Dictionary:
 	var dir: String = ShipSpec.ASSET_ROOT.path_join(asset_id)
 	var files: Dictionary = entry["parts"]
-	var model: Dictionary = {"trunnion": _vec3(entry.get("trunnion", [0.0, 0.0, 0.0]))}
+	var model: Dictionary = {"trunnion": JsonFile.vec3(entry.get("trunnion", [0.0, 0.0, 0.0]))}
 	for pair: Array in [["pedestal", "base"], ["yaw", "yaw"], ["pitch", "pitch"]]:
 		var mesh: Mesh = MeshAssets.section_mesh(dir, entry.get("mesh", {}), String(files.get(pair[1], "")))
 		if mesh == null:
@@ -251,10 +256,10 @@ static func _split_model(asset_id: String, entry: Dictionary) -> Dictionary:
 	if not (entry.get("mesh", {}) as Dictionary).is_empty():
 		mesh = MeshAssets.load_textured(ShipSpec.ASSET_ROOT.path_join(asset_id), entry["mesh"])
 	if mesh != null:
-		var trunnion: Vector3 = _vec3(entry.get("trunnion", [0.0, 0.0, 0.0]))
+		var trunnion: Vector3 = JsonFile.vec3(entry.get("trunnion", [0.0, 0.0, 0.0]))
 		var muzzles: Array[Vector3] = []
 		for m: Variant in entry.get("muzzles", []):
-			muzzles.append(_vec3(m))
+			muzzles.append(JsonFile.vec3(m))
 		var parts: Array[ArrayMesh] = split_barrels(mesh, muzzles, trunnion)
 		model = {"base": parts[0], "barrel": parts[1], "trunnion": trunnion}
 	return model
@@ -317,11 +322,6 @@ static func _barrel_shaped(a: Vector3, b: Vector3, c: Vector3) -> bool:
 	return n.length_squared() > 1e-12 and absf(n.normalized().z) < 0.2
 
 
-static func _vec3(v: Variant) -> Vector3:
-	var a: Array = v if v is Array else []
-	return Vector3(float(a[0]), float(a[1]), float(a[2])) if a.size() >= 3 else Vector3.ZERO
-
-
 # A knocked-out mount's model is dark (burnt), its own look when repaired.
 func _show_knocked_out() -> void:
 	var look: Material = _burnt() if knocked_out else null
@@ -339,7 +339,6 @@ func _show_knocked_out() -> void:
 				mesh.material_override = look
 
 
-
 static func _burnt() -> StandardMaterial3D:
 	if _burnt_material == null:
 		_burnt_material = StandardMaterial3D.new()
@@ -348,10 +347,14 @@ static func _burnt() -> StandardMaterial3D:
 	return _burnt_material
 
 
-## Turns the model to an azimuth and elevation (rad), as the core's row holds them (the frame pass calls it).
+## Turns the model to an azimuth and elevation (rad), as the core's row holds them (the frame pass calls it). An aim it shows already is
+## not written again.
 func turn_to(azimuth: float, elevation: float) -> void:
-	yaw.rotation = Vector3(0.0, azimuth, 0.0)
-	pitch.rotation = Vector3(elevation, 0.0, 0.0)
+	if azimuth != _shown_azimuth or elevation != _shown_elevation:
+		_shown_azimuth = azimuth
+		_shown_elevation = elevation
+		yaw.rotation = Vector3(0.0, azimuth, 0.0)
+		pitch.rotation = Vector3(elevation, 0.0, 0.0)
 	if rig != null and _twin_slot < 0:
 		rig.turn(azimuth, elevation)
 

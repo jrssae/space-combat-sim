@@ -19,6 +19,7 @@ and a mission's `m.spawn_fleet` all bring in the same files; free flight's capit
 | `capitals[].type` | a warship or freighter of the ship catalog |
 | `capitals[].offset` | its place in the fleet, m; the fleet faces -z |
 | `capitals[].fighters` | how many fighters it carries; left out (or -1), all its hull takes |
+| `capitals[].out_at_once` | only for a carrier of warships (the Drakh carrier): how many of them may be out at once, 1 to all; left out, its hull's own number (4) |
 | `wings[].type`, `count`, `offset` | fighters already flying, and the place of their leader |
 | `minefields[]` | minefields it has laid: a scenario's `minefields` entry without `faction`, in the fleet's frame |
 
@@ -54,6 +55,7 @@ still until its brains have worked up speed, which takes minutes from afar. Its 
 them at the same speed. That speed is what both sides can take off again before the fighting range, in three quarters of the way
 there: 20 to 45 m/s from 8 km, about 70 from 15 km and 85 to 100 from 25 km. They slow down together, a hull with no strong
 retros in one burn turned about, and near the fighting range the brains take the helm (with `"helm": "hold"` the ships stop there).
+Civilians in their way they pass at a distance, the whole line slowing or going aside together ([§22.34](../architecture/capital-ships/bystanders.md)).
 Out of a jump point a fleet runs in at that speed at once and opens out from its lanes to its places on the way. With no enemy in
 the scene it flies on at 60 m/s. A fleet that comes through the gate gathers at its places first.
 
@@ -84,8 +86,8 @@ by, a carrier hunts the player, two sides fight each other, or one of the storie
 (`capital`), and a new encounter is a new entry of its `events`. `src/encounters/capital_event_data.gd` says what each key means and
 checks them.
 
-- **When.** The first after 4 to 6 minutes, then 7 to 13 minutes from the end of the last, drawn from the session's seed. One at a time.
-  Each follows one of the page's three switches. The smaller encounters keep their own schedule.
+- **When.** The first after 4 to 6 minutes, then 7 to 13 minutes from the end of the last, drawn from the session's seed. One at a time,
+  and never while a raid or a patrol is in progress (`FreeFlightEvents`). Each follows one of the page's three switches.
 - **Where** (`CapitalEventSpot`). 12 to 18 km from the player, up to 26 km when nothing nearer is clear. Enemies of EarthForce start at
   least 20 km from Babylon 5, others clear of its hull by 5 km; all keep 5 km from the gate, unless they come through it, and none
   comes near a planet. Strangers who fight each other keep 20 km from Babylon 5 too, and nobody's way crosses the small ships' lanes between the
@@ -111,6 +113,10 @@ starts, a side is there, the player is near, or it ends (`CapitalEventStory`: wo
 
 When it is over, a ship that opens its own jump point first turns to where nobody is in the way (`HullRoom.clear_way`), and one that can only leave through the
 gate waits for its fighters facing it.
+
+**The player's part.** An encounter in which sides fight, or a ship asks for help, has an `objective` (`{text, side, on, of, until}`): "Support {ship}",
+"Escort {ship}". It shows in the target menu, the HUD's list, and the pause menu with the radio call it names (`on`, the event's `call` by default),
+and is done or failed as the encounter ends for that `side`. Ships that only pass, stand by, or trade have none.
 
 **What is said.** One thought a call, to somebody: `All craft: ...` from Control, `Babylon Control, <ship>. ...` to it. Whole kilometers. No jokes.
 

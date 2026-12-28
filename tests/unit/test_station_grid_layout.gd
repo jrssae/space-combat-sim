@@ -120,5 +120,5 @@ func test_another_station_or_a_broken_file_has_no_mounts() -> void:
 	file.close()
 	assert_string_contains(hp.use_grid_layout("s", path), "drum or frame")
 	assert_true(hp.grid_mounts.is_empty(), "a broken file gives no half grid")
-	assert_string_contains(hp.use_grid_layout("s", "user://nowhere.json"), "missing")
+	assert_string_contains(hp.use_grid_layout("s", "user://nowhere.json"), "cannot open")
 	DirAccess.remove_absolute(path)

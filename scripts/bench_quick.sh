@@ -34,7 +34,6 @@ RUN_COST="${QUICK_COST:-1}"
 COST_FILES=(
     res://tests/integration/test_station_jolt_cost.gd
     res://tests/integration/test_mine_cost.gd
-    res://tests/integration/test_ai_think_time.gd
 )
 CPUS="${BENCH_CPUS-0-11}"
 OUT="reports/perf/${LABEL}"

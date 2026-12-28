@@ -11,7 +11,7 @@ file on 2026-12-14 (T127). The other §22 pages say how each part was built. D12
   the sections) flown through the native flight step; a `RigidBody3D` with zero damping (`DAMP_MODE_REPLACE`), forces
   re-applied every tick; compound collision from the manifest; rotating sections as `AnimatableBody3D` (the Omega's drum).
 - Hit volumes per section in the native core, so the hit sweep, the rams and the turrets' line of fire see the real
-  shape; `Targetable` kind `CAPITAL`, broadcast range by class; the low-attention tier carries capitals and hulks as rows.
+  shape; `Targetable` kind `CAPITAL`, a broadcast range; the low-attention tier carries capitals and hulks as rows.
 - Jump capability per class (Q22).
 - Propulsion per hull (Q51): `reaction` hulls brake on retros where they have them, else flip and burn; `gravitic` hulls push
   along any axis at a fraction of their forward thrust and never flip. Broadcast range by class (Q51).
@@ -70,7 +70,7 @@ Settled in T03 (Q53). Kinds, numbers, every hull's loadout, mines and the balanc
 - **Kinds, each one native row kind:** light, medium, heavy and fixed bolts (M5's turret rows, §18.10, new mount kinds);
   pulsed beams (one tick, first hull on the line) and sustained beams (each tick for a few seconds, sweeping) as beam
   rows with no node per shot, drawn in one batch per kind (M4-T20 measured about 20 us a beam through a `Projectile`);
-  missiles and torpedoes on M4-T20's guidance path; interceptors (the grid battery, §20.3); three mine kinds (Q20).
+  missiles and torpedoes on M4-T20's guidance path; interceptors (the grid battery, §20.3); two mine kinds (Q20).
   Each faction's show weapons are `WeaponSpec`s of these kinds with their own numbers and at most one trait: `kinetic`
   (an interceptor needs 2 pulses) or `push`. The Shadow and Vorlon beams are placeholders until T04.
 - **No armour.** Fighter numbers stay as M5 left them. Hull points from 4 000 (Sunhawk) through 30 000 (Omega) to
@@ -78,8 +78,8 @@ Settled in T03 (Q53). Kinds, numbers, every hull's loadout, mines and the balanc
 - **Interceptors** (Q9) on the Omega 8, Warlock 8, Nova 6, Hyperion 2, Victory 10, Stormfalcon 1 at half
   rate: 4 pulses a second, 1.5 km reach, hostile shots that will meet their hull or a covered friend's; a pulse stops a
   bolt or missile, 2 a heavy or kinetic bolt, 3 a torpedo; never beams, blasts or rams. They fire first.
-- **Mines:** `mine_prox` in scenario minefields for every younger faction; in battle only the G'Quan's energy mines
-  and the Vorchan's guided mines, both dropped astern. Radar shows a hostile mine within 1 km.
+- **Mines:** `mine_prox` in scenario minefields for every younger faction; in battle only the G'Quan's energy mines,
+  dropped astern. Radar shows a hostile mine within 1 km.
 - Every kind's per-tick work is in the native core, threads identical, parity recordings green. M4's stand-ins
   and their counters (L11) are gone (T45).
 
@@ -105,7 +105,7 @@ Settled in T03 (Q16, Q17, Q53).
 - **Fighters' attack runs:** approach along the direction least covered by the target's arcs (beams weighed most),
   re-planned every 2 s; fire from 1 500 to 400 m at a subsystem (mounts covering the approach, interceptors, engines,
   bays; torpedo craft the reactor), break off across the nearest beam arc, open to 3 km, repeat; abort at half the
-  squadron lost, regroup at 5 km. Raiders never attack warships.
+  squadron lost, regroup at 5 km. Raiders never attack warships; what they do to a civilian is in [brain.md](brain.md) "Raiders' runs".
 - **Carriers** launch their faction's fighters (Q53's counts) from their bays and tubes through the ship pool, replacing
   M4's stand-in launches; M7's launch sequence for AI ships is reused where it fits. Recovery into their bays as the raider carrier's (Q73, T17).
 

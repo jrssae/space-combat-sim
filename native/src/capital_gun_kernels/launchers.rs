@@ -6,8 +6,9 @@
 
 use godot::builtin::{Basis, Vector3};
 
-use super::{CELL_CLEAR_M, GunWorld, Mount, NO_BODY, Owner, Shot, enemy, friends::launch_waits, live_hull, own_hull_blocks, target_velocity};
+use super::{CELL_CLEAR_M, GunWorld, Mount, NO_BODY, Owner, Shot, aim_point, enemy, friends::launch_waits, own_hull_blocks, target_velocity};
 use super::Missile;
+use crate::capital_targets::live_hull;
 use crate::friend_lane::FriendLane;
 use crate::round_pace::Pace;
 use crate::rows::{Bolts, FLAG_SHELTERED, Rows, Thrust};
@@ -57,7 +58,8 @@ fn bow_of(basis: &Basis) -> Vector3 {
     normalized(xform(basis, Vector3::new(0.0, 0.0, -1.0)))
 }
 
-// A launcher's tick at its target (row `j`): when ready and no friend stands in the way, a salvo of its barrels' missiles.
+// A launcher's tick at its target (row `j`): when ready and no friend stands in the way, a salvo of its barrels' missiles. One on an
+// arc turns its tubes onto the target first.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn launch<F: Fn(i64) -> Option<usize>>(
     m: &mut Mount,
@@ -69,23 +71,46 @@ pub(super) fn launch<F: Fn(i64) -> Option<usize>>(
     pivot: Vector3,
     j: usize,
     now_s: f64,
+    dt: f64,
     shots: &mut Vec<Shot>,
     lane: &mut FriendLane,
 ) {
-    if now_s + 1e-6 < m.ready_at {
+    let rows = world.rows;
+    let laid = m.arc.is_none() || m.turn_tubes(basis, toward(m, owner, world, r, pivot, j), dt);
+    if !laid || now_s + 1e-6 < m.ready_at {
         return;
     }
-    let rows = world.rows;
     if f64::from(length(sub(place(rows, j, owner.order_aim), pivot))) - span_m(rows, j) > m.spec.reach_m() {
         return; // held from a little further out, launched once in range
+    }
+    let (cell, out) = (m.cell_way(basis), way_out(m, owner, world, r, basis, pivot, j));
+    if !m.on_rail(cell, out) {
+        return; // its housing still turns onto the target
     }
     if launch_waits(m, lane, owner, world, r, basis, pivot, j) {
         m.hold_for_friend();
         return;
     }
     m.wait.fired();
-    let out = way_out(m, owner, world, r, basis, pivot, j);
-    release(m, i, pivot, rows.velocities[r], normalized(xform(basis, m.axis)), out, rows.body_ids[j], now_s, shots);
+    release(m, i, mouth(m, basis, pivot), rows.velocities[r], cell, out, rows.body_ids[j], now_s, shots);
+}
+
+/// The way (World, unit) a round of launcher `m` at `pivot` would meet row `j`.
+fn toward<F: Fn(i64) -> Option<usize>>(m: &Mount, owner: &Owner, world: &GunWorld<'_, F>, r: usize, pivot: Vector3, j: usize) -> Vector3 {
+    let rows = world.rows;
+    // A housing is laid on the part of the ship it is sent at, so what flies straight from it goes there too.
+    let part = owner.order_aim.filter(|_| m.perch.is_some() && rows.body_ids[j] == owner.order);
+    let to = part.map_or_else(|| place(rows, j, owner.order_aim), |p| aim_point(rows, j, p));
+    lead(world, (j, to), pivot, rows.velocities[r], &m.spec.pace(), 0.0, m.spec.lifetime_s)
+}
+
+/// Where the next round of launcher `m` at `pivot` starts from (World): its pivot, or for one that turns the mouth of the tube whose turn it is.
+pub(super) fn mouth(m: &Mount, basis: &Basis, pivot: Vector3) -> Vector3 {
+    if m.arc.is_none() {
+        return pivot;
+    }
+    let next = m.shots.rem_euclid(m.battery.count as i64) as u32;
+    m.battery.muzzle_at(&m.frame_at(basis, pivot), m.azimuth, m.elevation, next)
 }
 
 /// The way (World, unit) a round of launcher `m` at `pivot` leaves for row `j`: between its cell's own axis and the target's lead,
@@ -100,9 +125,11 @@ pub(super) fn way_out<F: Fn(i64) -> Option<usize>>(
     pivot: Vector3,
     j: usize,
 ) -> Vector3 {
-    let rows = world.rows;
-    let toward = lead(world, (j, place(rows, j, owner.order_aim)), pivot, rows.velocities[r], &m.spec.pace(), 0.0, m.spec.lifetime_s);
-    let cell = normalized(xform(basis, m.axis));
+    let cell = m.cell_way(basis);
+    let toward = toward(m, owner, world, r, pivot, j);
+    if m.perch.is_some() {
+        return m.off_perch(cell, toward);
+    }
     let mut out = add(cell, toward);
     if f64::from(dot(out, out)) < 1e-6 {
         out = cell;
@@ -110,12 +137,12 @@ pub(super) fn way_out<F: Fn(i64) -> Option<usize>>(
     normalized(out)
 }
 
-// Fires launcher `m` along `out` (World, unit; its cell's own axis is `cell`) at body `target`, 0 none.
+// Fires launcher `m` from `from` along `out` (World, unit; its cell's own axis is `cell`) at body `target`, 0 none.
 #[allow(clippy::too_many_arguments)]
 fn release(
     m: &mut Mount,
     i: usize,
-    pivot: Vector3,
+    from: Vector3,
     ship_velocity: Vector3,
     cell: Vector3,
     out: Vector3,
@@ -123,22 +150,24 @@ fn release(
     now_s: f64,
     shots: &mut Vec<Shot>,
 ) {
-    let next = tk::next_ready(
-        m.spec.cycle_s,
-        m.spec.burst_shots,
-        m.spec.burst_spacing_s,
-        &mut m.burst_fired,
-        &mut m.burst_started_s,
-        now_s,
-    );
-    m.ready_at = now_s + (next - now_s) / m.rate;
+    if !m.fire_tube(now_s) {
+        let next = tk::next_ready(
+            m.spec.cycle_s,
+            m.spec.burst_shots,
+            m.spec.burst_spacing_s,
+            &mut m.burst_fired,
+            &mut m.burst_started_s,
+            now_s,
+        );
+        m.ready_at = now_s + (next - now_s) / m.rate;
+    }
     m.shots += 1;
     let side = normalized(cross(cell, out));
     for barrel in 0..m.spec.barrels.max(1) {
         // A salvo's rounds leave side by side across the launcher, a cell apart.
         let offset = (f64::from(barrel) - 0.5 * f64::from(m.spec.barrels.max(1) - 1)) * CELL_CLEAR_M;
         let start = add(
-            add(pivot, scale(out, (CELL_CLEAR_M + m.barrel_m) as f32)),
+            add(from, scale(out, (CELL_CLEAR_M + m.barrel_m) as f32)),
             scale(side, offset as f32),
         );
         shots.push(Shot {
@@ -172,13 +201,14 @@ pub(super) fn launch_piloted<F: Fn(i64) -> Option<usize>>(
     let mark = selected.filter(|&j| enemy(owner, world, r, j));
     let ship_velocity = rows.velocities[r];
     let way = mark.filter(|&j| stealth::locks(rows, r, j)).map_or(bow_of(basis), |j| lead(world, (j, rows.positions[j]), pivot, ship_velocity, &m.spec.pace(), 0.0, m.spec.lifetime_s));
-    let cell = normalized(xform(basis, m.axis));
+    let cell = m.cell_way(basis);
     let mut out = turned_toward(cell, way, LEAVE_MAX_RAD.min(0.5 * f64::from(angle_to(cell, way))));
-    let clear = add(pivot, scale(cell, CELL_CLEAR_M as f32));
+    let from = mouth(m, basis, pivot);
+    let clear = add(from, scale(cell, CELL_CLEAR_M as f32));
     if own_hull_blocks(world, owner, NO_BODY, clear, add(clear, scale(out, 2.0 * rows.radii[r] as f32))) {
         out = cell;
     }
-    release(m, i, pivot, ship_velocity, cell, out, mark.map_or(0, |j| rows.body_ids[j]), now_s, shots);
+    release(m, i, from, ship_velocity, cell, out, mark.map_or(0, |j| rows.body_ids[j]), now_s, shots);
 }
 
 // Where a round at `at`, fired by body `shooter`, flies for on row `j` (World): on a station where its ship attacks it, else the skin

@@ -137,6 +137,21 @@ func test_a_launch_inside_the_blocked_sector_holds_and_drops_on_leaving_it() -> 
 	assert_false(_hardpoints().launch_blocked(float(release["arm"])))
 
 
+func test_a_launch_with_something_big_in_its_way_holds_until_that_is_gone() -> void:
+	var seq := LaunchSequence.create(_hardpoints(), "alpha", _ids(2), _profile(), 4, _drum_for(200.0), SPIN)
+	var gone: Array[bool] = [false]
+	seq.way_open = func(_bay: Dictionary, _lead_s: float) -> bool: return gone[0]
+	var log: Array[Dictionary] = _run(seq, RELEASE_AT_S + 5.0)
+	assert_false(_first(log, "hold", "F1").is_empty(), "held when its drop was due")
+	assert_true(_first(log, "drop", "F1").is_empty())
+	seq.skip("F2")
+	assert_eq(seq.fighter("F2")["phase"], LaunchSequence.Phase.HELD, "a skip does not let it go into that either")
+	gone[0] = true
+	log = _run(seq, 5.0)
+	assert_false(_first(log, "release", "F1").is_empty(), "both go once it is gone")
+	assert_false(_first(log, "release", "F2").is_empty())
+
+
 func test_a_drop_that_would_end_inside_the_sector_waits() -> void:
 	# The arm is clear when the drop is due, but would turn into the sector before the release.
 	var due_arm: float = 57.0 - 3.0  # 6.4 degrees of turn in a 0.75 s ejection

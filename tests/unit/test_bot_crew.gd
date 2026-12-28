@@ -215,3 +215,31 @@ func test_a_repair_bot_backs_off_while_hits_land_close_and_goes_back_after() -> 
 	assert_lt(sections.health[spine] - before, 25.0, "and no work while away")
 	_run(20.0, false)
 	assert_true(crew.motions[bot].at_work(), "back at work once the hits stop")
+
+
+func test_a_part_a_tender_works_on_is_left_to_it() -> void:
+	crew.peace_on = false
+	var spine: int = sections.index_of("spine")
+	sections.damage(spine, 2000.0)
+	for i: int in 30:
+		areas.leave_to_tender(spine)
+		_run(1.0, false)
+	assert_eq(crew.repair_out(), 0, "no bot is sent there")
+	_run(BotRepairAreas.TENDER_KEEPS_S + 1.0, false)
+	assert_eq(crew.repair_out(), 1, "one goes once the tender is done")
+	var bot: int = crew.repair_bot[spine]
+	for i: int in 600:
+		_run(1.0, false)
+		if crew.motions[bot].at_work():
+			break
+	assert_true(crew.motions[bot].at_work())
+	areas.leave_to_tender(spine)
+	_run(1.0, false)
+	var before: float = sections.health[spine]
+	for i: int in 5:
+		areas.leave_to_tender(spine)
+		_run(1.0, false)
+	assert_eq(sections.health[spine], before, "the bot there stands back")
+	sections.repair(spine, 5000.0)
+	_run(BotRepairAreas.TENDER_KEEPS_S + 30.0, false)
+	assert_true(crew.motions[bot].homeward() or crew.motions[bot].is_docked(), "whole by the tender's work: it flies home")

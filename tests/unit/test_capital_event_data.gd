@@ -91,5 +91,10 @@ func test_wrong_events_are_refused() -> void:
 	_refused(_event({}, {"poses_as": "nobody"}), "poses_as")
 	_refused(_event({}, {"fleet": "ea_line"}), "small craft")
 	_refused(_event({}, {"fleet": "centauri_squadron"}), "4 capitals")
+	for wrong: Dictionary in [{"side": 0}, {"text": "Support {ship}", "side": 5}, {"text": "Support {ship}", "on": "never"},
+			{"text": "Support {ship}", "until": "won"}, {"text": "Support {ship}", "sides": 0}]:
+		var event: Dictionary = _event()
+		event["objective"] = wrong
+		assert_string_contains(str(CapitalEventData.read({"first_s": [1, 2], "gap_s": [1, 2], "events": [event]})), "objective")
 	assert_string_contains(str(CapitalEventData.read({"first_s": [5, 2], "gap_s": [1, 2], "events": [_event()]})), "first_s")
 	assert_string_contains(str(CapitalEventData.read({"first_s": [1, 2], "gap_s": [1, 2], "events": [_event(), _event()]})), "two events")

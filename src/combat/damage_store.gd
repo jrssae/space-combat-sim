@@ -26,6 +26,7 @@ const FLAG_DISABLED: int = 11
 const FLAG_DESTROYED: int = 12
 const BLOWN: int = 13
 const HEALED: int = 14
+const HULL_MAX: int = 15
 ## A station's:
 const ST_SEC_HEALTH: int = 21
 const ST_SEC_LOST: int = 22

@@ -27,7 +27,7 @@ echo "== P1 raider turntable (AC15)"
 run "${PRE}; god on; camera cockpit; spawn raider idle 30 0 0; wait 30; screenshot reports/m2/p1_front.png; despawn all; spawn raider idle 30 90 0; wait 30; screenshot reports/m2/p1_side.png; despawn all; spawn raider idle 30 0 90; wait 30; screenshot reports/m2/p1_top.png; despawn all; spawn raider idle 30 35 20; wait 30; screenshot reports/m2/p1_three_quarter.png"
 
 echo "== P2 HUD (AC10, AC17)"
-run "${PRE}; god on; spawn raider patrol 1500; wait 60; set targeting.selected \"RAIDER 1\"; wait 30; screenshot reports/m2/p2_chase.png; camera cockpit; wait 10; screenshot reports/m2/p2_cockpit.png; spawn raider idle 800 0 0; set targeting.selected \"RAIDER 2\"; wait 10; screenshot reports/m2/p2_box.png"
+run "${PRE}; god on; spawn raider ai 1500; wait 60; set targeting.selected \"RAIDER 1\"; wait 30; screenshot reports/m2/p2_chase.png; camera cockpit; wait 10; screenshot reports/m2/p2_cockpit.png; spawn raider idle 800 0 0; set targeting.selected \"RAIDER 2\"; wait 10; screenshot reports/m2/p2_box.png"
 
 echo "== P3 destruction (AC16)"
 run "${PRE}; god on; camera cockpit; spawn raider idle 120 30 0; wait 10; set targeting.selected \"RAIDER 1\"; timescale 0.1; kill target; wait 4; screenshot reports/m2/p3_flash.png; wait 20; screenshot reports/m2/p3_fireball.png; timescale 1; wait 90; screenshot reports/m2/p3_debris.png"

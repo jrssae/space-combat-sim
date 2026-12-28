@@ -181,11 +181,15 @@ func test_the_sharlin_and_its_wings_leave() -> void:
 	await _leaves("minbari_guard", FleetData.load_fleet(&"minbari_guard"), 1)
 
 
-# The two Hyperions, and the raiders' two carriers side by side, stand too far apart to go in together in time; elsewhere the largest
-# takes everybody.
-func test_a_fleet_with_several_large_ships_leaves(p: Array = use_parameters([[&"ea_line", 1], [&"ea_picket", 2], [&"centauri_squadron", 1],
-		[&"raider_band", 2], [&"brakiri_convoy", 1]])) -> void:
+# The largest ship's point takes everybody.
+func test_a_fleet_with_several_large_ships_leaves(p: Array = use_parameters([[&"ea_line", 1], [&"ea_picket", 1], [&"centauri_squadron", 1],
+		[&"raider_band", 1], [&"brakiri_convoy", 1]])) -> void:
 	await _leaves(String(p[0]), FleetData.load_fleet(p[0]), p[1])
+
+
+func test_two_ships_too_far_apart_to_go_in_together_open_a_point_each() -> void:
+	await _leaves("two far apart", {"capitals": [{"type": "ea_hyperion", "offset": [0, 0, 0], "fighters": 0},
+			{"type": "ea_hyperion", "offset": [6000, 0, 0], "fighters": 0}]}, 2)
 
 
 func test_a_ship_too_far_off_is_not_waited_for() -> void:
@@ -196,13 +200,16 @@ func test_a_ship_too_far_off_is_not_waited_for() -> void:
 func test_with_its_opener_lost_a_fleet_goes_to_another_point() -> void:
 	await _begin(1)
 	var group: FleetGroup = _add({"capitals": [{"type": "ea_omega", "offset": [0, 0, 0], "fighters": 0},
-			{"type": "ea_nova", "offset": [900, 500, 500], "fighters": 0}, {"type": "ea_hyperion", "offset": [1800, 0, 400], "fighters": 0}]}, FleetData.PLACED, AT)
+			{"type": "ea_nova", "offset": [900, 0, 1800], "fighters": 0}, {"type": "ea_hyperion", "offset": [1800, 0, 400], "fighters": 0}]}, FleetData.PLACED, AT)
 	await _fly(3.0)
 	_watch(group)
 	var brains: CapitalBrains = CapitalBrains.of(main.world)
 	spawner.leave(group)
 	await _fly(60.0, func() -> bool: return brains.withdrawing_via(group.capitals[0]) == CapitalWithdraw.VIA_OWN_POINT)
 	await _fly(4.5)
+	# The Omega's magazine goes up seconds later: near as they fly, the blast would take the others' engines.
+	group.capitals[1].damageable.invulnerable = true
+	group.capitals[2].damageable.invulnerable = true
 	DebugConsole.flags.invulnerable = false
 	group.capitals[0].damageable.kill(HitInfo.CAUSE_VORTEX)
 	DebugConsole.flags.invulnerable = true

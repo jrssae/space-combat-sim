@@ -43,13 +43,18 @@ var guns_ready: bool = true
 var muzzle_position: Vector3 = Vector3.ZERO
 var weapon_speed_mps: float = 1000.0
 var weapon_lifetime_s: float = 4.0
+## The weapon chosen is a beam, which needs no lead, and it reaches the target, or the part picked on it, now.
+var is_beam: bool = false
+var beam_reaches: bool = false
 ## Where the shots of guns locked ahead cross now (World), for the sight to stand there; without one it stands on the nose axis.
 var has_sight_point: bool = false
 var sight_point: Vector3 = Vector3.ZERO
 var faction: StringName = Factions.EARTH_ALLIANCE
 
-## Gauges, 0..1 (fuel is 1 and `fuel_unlimited` true while the tank is never drawn down).
+## Gauges, 0..1 (fuel is 1 and `fuel_unlimited` true while the tank is never drawn down). The hull bar is how far the ship is from
+## being lost (`ShipLife`), and `hull_part` the kind of section that sets it, "" while the hull does.
 var hull_fraction: float = 1.0
+var hull_part: String = ""
 ## The share of the hull that will heal by itself, on top of `hull_fraction` (0: nothing).
 var hull_healable: float = 0.0
 ## Whether the player's own stealth, if the ship has any, still hides it.
@@ -75,6 +80,9 @@ var beams: String = ""
 var shield_up: bool = false
 ## Whether the gun that aims itself has the target inside its cone: 1 yes, 0 no, -1 nothing to say.
 var gun_bears: int = -1
+## A flown capital's launch tubes while its weapon mode is on them: how many are loaded, how many still stand, the rounds left. All -1:
+## nothing to say.
+var tubes: Vector3i = -Vector3i.ONE
 ## Missiles still under the ship's wings, -1 for a hull that carries none.
 var missiles_left: int = -1
 ## The weapon switch is on them: the charge bar is the next one's.
@@ -99,6 +107,12 @@ var capitals: Array[Dictionary] = []
 var capital_rules: CapitalMarkerRules = null
 ## The minefields of the pilot's own side near them (`MineMarks.gather`).
 var minefields: Array[Dictionary] = []
+## The damaged ships around, for a tender's pilot (`RepairMarks.gather`).
+var repairs: Array[Dictionary] = []
+## The ship a tender works at (`TenderWelder.at_hand`), {} for none.
+var at_hand: Dictionary = {}
+## A tool in a gun's place (the welder): what stands over the charge bar, "" for none; the bar is `charge_fraction`.
+var tool_text: String = ""
 ## One line at the top centre (wave, raiders left, kills; on a route the instructor's `FOLLOW INSTRUCTOR — NAV 2/6 — NEXT: ROLL`);
 ## empty until something feeds it.
 var status_line: String = ""
@@ -120,13 +134,15 @@ var interact_progress: float = 0.0
 var has_waypoint: bool = false
 var waypoint_position: Vector3 = Vector3.ZERO
 var waypoint_label: String = ""
+## Where the distance to the waypoint is counted to: a station's nearest hull (`Targetable.near_point_of`); `INF` for the waypoint itself.
+var waypoint_near: Vector3 = Vector3.INF
 ## The radar contact the waypoint sits on (a beacon's or an actor's `Targetable` id; 0 for a bare place): its radar entry is
 ## highlighted (M5-T25).
 var waypoint_id: int = 0
 ## Which script set the waypoint above and when ("" for none): it changes whenever the script sets one anew, so the later of
 ## it and the pilot's own pick can win (`HudWaypoint`).
 var waypoint_key: String = ""
-## The running mission's active objectives (M5-T05), `ObjectiveBook.active()`: `{id, text, primary, state}`; empty outside a
+## The active objectives (`ObjectiveSource.active()`), a mission's or free flight's events': `{id, text, primary, state}`; empty outside a
 ## mission.
 var objectives: Array[Dictionary] = []
 ## The ships the mission has the player protect (M7-T54: the escorted civilian), each `{name, hull}` (hull 0..1, 0 once lost):

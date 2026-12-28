@@ -28,9 +28,20 @@ impl ScsSimCore {
         if let Some(had) = self.surfaces.get(&body_id) {
             made.port = had.port;
             made.named_by = had.named_by;
+            made.turns = had.turns;
+            made.vital = had.vital;
         }
         Arc::make_mut(&mut self.surfaces).insert(body_id, Arc::new(made));
         self.touch(body_id);
+    }
+
+    /// Replaces the volumes of body `body_id`'s surface from number `from` on (`surface::set_tail`; `packed` and `hulls` as
+    /// `set_surface` takes them): the leaves of a door in the hull, told anew as they move. No-op without a surface.
+    #[func]
+    fn set_surface_tail(&mut self, body_id: i64, from: i64, packed: PackedFloat64Array, hulls: PackedFloat64Array) {
+        if let Some(held) = Arc::make_mut(&mut self.surfaces).get_mut(&body_id) {
+            surface::set_tail(Arc::make_mut(held), from.max(0) as usize, packed.as_slice(), hulls.as_slice());
+        }
     }
 
     /// Says whose hull body `body_id`'s surface is (M7-T55): `named_by` the body whose row's name it goes by (0: its own),
@@ -41,6 +52,14 @@ impl ScsSimCore {
             let held = Arc::make_mut(held);
             held.named_by = named_by;
             held.port = port;
+        }
+    }
+
+    /// Names the middle of the part of body `body_id`'s hull whose loss ends the fight, body frame. No-op without a surface.
+    #[func]
+    fn set_surface_vital(&mut self, body_id: i64, at: Vector3) {
+        if let Some(held) = Arc::make_mut(&mut self.surfaces).get_mut(&body_id) {
+            Arc::make_mut(held).vital = Some(at);
         }
     }
 

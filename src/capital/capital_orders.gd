@@ -26,6 +26,9 @@ const PROVIDER: StringName = &"capital_orders"
 const PAYLOAD_PREFIX: String = "capital:"
 const COMMANDS: Array[StringName] = [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep", &"allow"]
 const LAUNCH_ALL: String = "all"
+## What the captain of a ship made of several says instead (`JoinedPieces`).
+const PIECE_LINES: Dictionary[String, String] = {"launch": "part", "launch_out": "part_out", "launch_none": "part_refused", "launch_refused": "part_refused",
+		"no_bay": "part_refused"}
 ## The native brain's part kinds (`capital_brain::PART_*`) by `CapitalSubsystems` kind.
 const PARTS: Dictionary = {"bridge": 1, "reactor": 2, "engines": 3, "bays": 4, "turrets": 5, "beams": 6, "missiles": 7}
 
@@ -45,7 +48,10 @@ static func page(orders: Array[StringName], wings: Array[Dictionary], attack_sub
 	var out: Array[Dictionary] = []
 	if orders.has(&"attack"):
 		out.append({"label": "ATTACK", "sub": attack_sub, "payload": PAYLOAD_PREFIX + "attack"})
-	if orders.has(&"launch"):
+	var pieces: bool = wings.size() == 1 and bool(wings[0].get("joined", false))
+	if orders.has(&"launch") and pieces:
+		out.append({"label": WingPage.PART, "sub": "out" if bool(wings[0]["out"]) else "", "payload": "%slaunch:%s" % [PAYLOAD_PREFIX, LAUNCH_ALL]})
+	elif orders.has(&"launch"):
 		var ring: Array[Dictionary] = []
 		for k: int in wings.size():
 			ring.append({"label": str(wings[k]["callsign"]).to_upper(), "sub": "out" if bool(wings[k]["out"]) else "aboard",
@@ -53,7 +59,7 @@ static func page(orders: Array[StringName], wings: Array[Dictionary], attack_sub
 		ring.append({"label": LAUNCH_ALL.to_upper(), "sub": "every wing", "payload": "%slaunch:%s" % [PAYLOAD_PREFIX, LAUNCH_ALL]})
 		out.append({"label": "LAUNCH WING", "sub": "", "page": {"title": "LAUNCH WING", "entries": ring}})
 	if orders.has(&"recall"):
-		out.append({"label": "RECALL", "sub": "fighters", "payload": PAYLOAD_PREFIX + "recall"})
+		out.append({"label": WingPage.JOIN if pieces else "RECALL", "sub": "" if pieces else "fighters", "payload": PAYLOAD_PREFIX + "recall"})
 	if orders.has(&"escort"):
 		out.append({"label": "ESCORT", "sub": "me", "payload": PAYLOAD_PREFIX + "escort"})
 	if orders.has(&"hold"):
@@ -91,8 +97,8 @@ func _physics_process(delta: float) -> void:
 
 ## Whether `cap` shows the player its orders (Q100), judged by the faction the player sees: a disguised renegade passes (Q101).
 func takes_orders(cap: CapitalShip) -> bool:
-	if cap == null or cap.civilian or services == null or services.combatant == null:
-		return false  # a civilian liner has no captain to command (Q122)
+	if cap == null or cap.civilian or cap.post != null or services == null or services.combatant == null:
+		return false  # a civilian liner has no captain to command (Q122), a platform none at all
 	return rule.takes_orders(services.combatant.faction, cap.targetable.faction_seen_by(services.combatant.faction), _mission_word())
 
 
@@ -143,7 +149,10 @@ func current_page() -> Array[Dictionary]:
 	var orders: Array[StringName] = CapitalOrderSet.of_ship(cap)
 	var wings: Array[Dictionary] = []
 	if orders.has(&"launch"):
-		for k: int in cap.hangar.wing_count():
+		var racks: WarshipRacks = WarshipRacks.of(cap)
+		if racks != null:
+			wings.append({"callsign": racks.callsign(), "out": racks.out_count() > 0, "joined": racks is JoinedPieces})
+		for k: int in cap.hangar.wing_count() if cap.hangar != null else 0:
 			wings.append({"callsign": HangarRules.callsign(cap.faction, k), "out": cap.hangar.wing_is_out(k)})
 	return page(orders, wings, "my target")
 
@@ -205,6 +214,8 @@ func run(command: StringName, arg: String = "") -> Dictionary:
 			&"hold":
 				_clear_orders(cap)
 				cap.set_course(Vector3.ZERO, services.world.rest_velocity())
+				if _core() != null:
+					_core().capital_forget_course(cap.get_instance_id())  # it rests here after its next fight too
 				said.append(_text("hold"))
 			&"jump":
 				ok = _jump(cap, said)
@@ -236,12 +247,12 @@ func _pretend(cap: CapitalShip, command: StringName, arg: String, said: PackedSt
 			said.append(_text(String(command)))
 		&"launch":
 			if arg == LAUNCH_ALL:
-				said.append(_text("launch_all", {"WINGS": "all wings"}))
+				said.append(_text("part" if WarshipRacks.of(cap) is JoinedPieces else "launch_all", {"WINGS": "all wings"}))
 			else:
 				var k: int = _wing_index(cap, arg)
 				said.append(_text("launch", {"WING": HangarRules.callsign(cap.faction, k).capitalize() if k >= 0 else arg.capitalize()}))
 		&"recall":
-			said.append(_text("recall", {"SHIP": cap.targetable.display_name}))
+			said.append(_text("join" if WarshipRacks.of(cap) is JoinedPieces else "recall", {"SHIP": cap.targetable.display_name}))
 		&"jump":
 			said.append(_text("jump"))
 		&"sitrep":
@@ -253,7 +264,12 @@ func _pretend(cap: CapitalShip, command: StringName, arg: String, said: PackedSt
 
 # One wing by its number or callsign, or every wing still aboard; the hangar decides for itself again.
 func _launch(cap: CapitalShip, wing: String, said: PackedStringArray) -> bool:
+	if WarshipRacks.of(cap) != null:
+		return _racks_launch(cap, WarshipRacks.of(cap), wing, said)
 	var hangar: CapitalHangar = cap.hangar
+	if not hangar.has_fighter_bay():
+		said.append(_text("no_bay"))
+		return false
 	hangar.launch_held = false
 	if wing == LAUNCH_ALL:
 		var went := PackedStringArray()
@@ -263,7 +279,8 @@ func _launch(cap: CapitalShip, wing: String, said: PackedStringArray) -> bool:
 		if went.is_empty():
 			said.append(_text("launch_none"))
 			return false
-		said.append(_text("launch_all", {"WINGS": ", ".join(went) + (" Wings" if went.size() > 1 else " Wing")}))
+		var wings: String = ", ".join(went) + (" Wings" if went.size() > 1 else " Wing")
+		said.append(_text("launch_hold" if hangar.lanes_blocked() else "launch_all", {"WINGS": wings}))
 		return true
 	var k: int = _wing_index(cap, wing)
 	var label: String = HangarRules.callsign(cap.faction, k).capitalize() if k >= 0 else wing.capitalize()
@@ -276,18 +293,35 @@ func _launch(cap: CapitalShip, wing: String, said: PackedStringArray) -> bool:
 	if hangar.launch_wing(k) == 0:
 		said.append(_text("launch_none" if hangar.fighters_aboard() == 0 else "launch_refused", {"WING": label}))
 		return false
-	said.append(_text("launch", {"WING": label}))
+	said.append(_text("launch_hold" if hangar.lanes_blocked() else "launch", {"WING": label, "WINGS": label + " Wing"}))
 	return true
+
+
+# The warships on a ship's racks: one wing, as many of it as may be out at once.
+func _racks_launch(cap: CapitalShip, racks: WarshipRacks, wing: String, said: PackedStringArray) -> bool:
+	var label: Dictionary = {"WING": racks.callsign().capitalize()}
+	var known: bool = wing == LAUNCH_ALL or _wing_index(cap, wing) == 0
+	var line: String = "no_bay" if not racks.has_racks() else "launch_none" if racks.aboard() == 0 else "launch_refused" if not known \
+			else "launch_out" if racks.out_count() + racks.waiting_count() >= racks.out_most else "launch" if racks.launch() > 0 else "launch_refused"
+	said.append(_text(PIECE_LINES.get(line, line) if racks is JoinedPieces else line, label if known else {"WING": wing.capitalize()}))
+	return line == "launch"
 
 
 # Every craft out comes home, and the hangar launches nothing of its own until a new threat comes or it is told to.
 func _recall(cap: CapitalShip, said: PackedStringArray) -> bool:
 	var hangar: CapitalHangar = cap.hangar
-	if hangar.out_count() == 0:
-		said.append(_text("recall_none"))
+	var racks: WarshipRacks = WarshipRacks.of(cap)
+	if (racks.out_count() if racks != null else hangar.out_count()) == 0:
+		said.append(_text("join_none" if racks is JoinedPieces else "recall_none"))
 		return false
-	hangar.recall_and_hold()
-	said.append(_text("recall", {"SHIP": cap.targetable.display_name}))
+	if not racks.has_racks() if racks != null else hangar.homeward_count() == 0:
+		said.append(_text("no_bay"))
+		return false
+	if racks != null:
+		racks.recall_and_hold()
+	else:
+		hangar.recall_and_hold()
+	said.append(_text("join" if racks is JoinedPieces else "recall", {"SHIP": cap.targetable.display_name}))
 	return true
 
 
@@ -302,7 +336,7 @@ func _jump(cap: CapitalShip, said: PackedStringArray) -> bool:
 		core.capital_set_exit(cap.get_instance_id(), 0, 0.0, 0.0, 0.0)  # a fresh exit search
 	_set_orders(cap, 0, 0, false, true)
 	var going: String = "jump_fade" if CapitalData.fades(cap.type_id) else "jump"
-	said.append(_text("jump_wait" if cap.hangar != null and cap.hangar.out_count() > 0 else going))
+	said.append(_text("jump_wait" if cap.hangar != null and cap.hangar.homeward_count() > 0 or WarshipRacks.awaited(cap) > 0 and not WarshipRacks.of(cap) is JoinedPieces else going))
 	return true
 
 
@@ -314,6 +348,9 @@ func _sitrep(cap: CapitalShip, said: PackedStringArray) -> void:
 			lost.append("%s %d/%d" % [str(entry["name"]).to_lower(), entry["live"], entry["total"]])
 	said.append(_text("sitrep_hull", {"HULL": roundi(hull * 100.0),
 			"SYSTEMS": (", " + ", ".join(lost)) if not lost.is_empty() else ", all systems working"}))
+	if WarshipRacks.of(cap) != null:
+		var racks: WarshipRacks = WarshipRacks.of(cap)
+		said.append(_text("sitrep_wings", {"WINGS": "%s (%d %s)" % [racks.callsign().capitalize(), racks.out_count(), "ships" if racks is JoinedPieces else "craft"] if racks.out_count() > 0 else "none"}))
 	if cap.hangar != null:
 		var out := PackedStringArray()
 		for k: int in cap.hangar.wing_count():
@@ -325,20 +362,20 @@ func _sitrep(cap: CapitalShip, said: PackedStringArray) -> void:
 	said.append(_text("sitrep_threats", {"FIGHTERS": near.x, "WARSHIPS": near.y, "KM": roundi(threat_scan_km)}))
 
 
-## Hostile fighters (x) and warships (y) within `threat_scan_km` of `cap`, as it sees them.
+## Hostile fighters (x) and warships (y) within `threat_scan_km` of `cap`, as it sees them; none without a gun that it leaves alone.
 func threats_near(cap: CapitalShip) -> Vector2i:
 	var reach: float = threat_scan_km * 1000.0
 	var near := Vector2i.ZERO
 	if services.ships != null:
 		for c: Combatant in services.ships.alive():
 			if is_instance_valid(c.ship) and Factions.is_hostile(cap.faction, c.targetable.faction_seen_by(cap.faction)) \
-					and c.ship.global_position.distance_to(cap.global_position) <= reach:
+					and c.ship.global_position.distance_to(cap.global_position) <= reach and not SimCore.spares(cap.faction, c.ship.get_instance_id()):
 				near.x += 1
 	for node: Node in get_tree().get_nodes_in_group(CapitalShip.GROUP):
 		var other := node as CapitalShip
 		if other != null and other != cap and not other.is_hulk() and other.targetable != null \
 				and Factions.is_hostile(cap.faction, other.targetable.faction_seen_by(cap.faction)) \
-				and other.global_position.distance_to(cap.global_position) <= reach:
+				and other.global_position.distance_to(cap.global_position) <= reach and not SimCore.spares(cap.faction, other.get_instance_id()):
 			near.y += 1
 	return near
 
@@ -389,6 +426,8 @@ func _follow_escorts() -> void:
 
 
 func _wing_index(cap: CapitalShip, wing: String) -> int:
+	if WarshipRacks.of(cap) != null:
+		return 0 if wing == "0" or wing == WarshipRacks.of(cap).callsign().to_lower() else -1
 	if wing.is_valid_int():
 		var k: int = wing.to_int()
 		return k if k >= 0 and k < cap.hangar.wing_count() else -1

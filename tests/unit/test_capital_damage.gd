@@ -178,15 +178,16 @@ func test_a_magazine_or_fuel_section_blows_at_zero() -> void:
 
 func test_the_reactor_is_a_subsystem_that_cuts_power_in_a_stage_and_explodes_at_zero() -> void:
 	var m: CapitalDamage = _model()
-	assert_almost_eq(m.hit("reactor", _at(5), 700.0), 350.0, 1e-6, "the reactor in full, the hull half")
-	assert_eq(m.sections["reactor"].hp, 800.0)
-	assert_eq(m.power(), 1.0, "above half its 1 500 points")
-	m.hit("reactor", _at(5), 100.0)
+	var all: float = m.sections["reactor"].max_hp
+	assert_almost_eq(m.hit("reactor", _at(5), 0.46 * all), 0.23 * all, 1e-6, "the reactor in full, the hull half")
+	assert_almost_eq(m.sections["reactor"].hp, 0.54 * all, 1e-6)
+	assert_eq(m.power(), 1.0, "above half its points")
+	m.hit("reactor", _at(5), 0.07 * all)
 	assert_almost_eq(m.power(), 0.5, 1e-6, "a stage down below half")
 	assert_almost_eq(m.thrust_fraction(), 0.5, 1e-6)
 	assert_eq(_drive, 1, "the drive is refitted")
-	m.hit("reactor", _at(5), 700.0)
-	assert_true(m.is_destroyed, "from 700 to 0 in one hit it explodes, with no hulk first")
+	m.hit("reactor", _at(5), 0.47 * all + 1.0)
+	assert_true(m.is_destroyed, "from nearly half to 0 in one hit it explodes, with no hulk first")
 	assert_eq(m.blown, "reactor")
 	assert_eq(m.sections["reactor"].state, CapitalSection.State.DESTROYED)
 	assert_eq(_disabled, 0, "never a hulk on the way")
@@ -194,11 +195,12 @@ func test_the_reactor_is_a_subsystem_that_cuts_power_in_a_stage_and_explodes_at_
 
 func test_the_reactor_at_a_tenth_shuts_the_ship_down_and_at_zero_still_blows_it() -> void:
 	var m: CapitalDamage = _model()
-	m.hit("reactor", _at(5), 1340.0)
-	assert_false(m.is_disabled, "160 of 1 500 points: still above a tenth")
+	var all: float = m.sections["reactor"].max_hp
+	m.hit("reactor", _at(5), 0.89 * all)
+	assert_false(m.is_disabled, "still above a tenth")
 	assert_false(m.reactor_shut_down())
-	m.hit("reactor", _at(5), 15.0)
-	assert_true(m.reactor_shut_down(), "145 of 1 500: at or below a tenth (Q78)")
+	m.hit("reactor", _at(5), 0.02 * all)
+	assert_true(m.reactor_shut_down(), "below a tenth (Q78)")
 	assert_true(m.is_disabled, "it powers down into a hulk")
 	assert_eq(_disabled, 1)
 	assert_false(m.has_power())
@@ -206,9 +208,9 @@ func test_the_reactor_at_a_tenth_shuts_the_ship_down_and_at_zero_still_blows_it(
 	assert_eq(m.live_bays().size(), 0, "nothing launches or docks")
 	assert_true(m.has_bridge(), "with its bridge standing")
 	assert_false(m.is_destroyed)
-	m.hit("reactor", _at(5), 100.0)
+	m.hit("reactor", _at(5), 0.05 * all)
 	assert_eq(_disabled, 1, "once")
-	m.hit("reactor", _at(5), 45.0)
+	m.hit("reactor", _at(5), 0.04 * all + 1.0)
 	assert_true(m.is_destroyed, "the hulk's reactor at 0 still blows it")
 	assert_eq(_blew, ["reactor"] as Array[String])
 
@@ -266,7 +268,7 @@ func test_scuttling_leaves_a_hulk_whole() -> void:
 func test_restore_makes_it_whole() -> void:
 	var m: CapitalDamage = _model()
 	m.hit_part("engine:eng_l", 5000.0)
-	m.hit("magazine", _at(2), 5000.0)
+	m.hit("magazine", _at(2), m.sections["magazine"].max_hp + 1.0)
 	assert_true(m.is_destroyed)
 	m.restore()
 	assert_false(m.is_destroyed)

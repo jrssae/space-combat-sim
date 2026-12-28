@@ -12,6 +12,11 @@ const BRUSHED: Shader = preload("res://assets/shaders/hull_brushed.gdshader")
 const OPENS: Shader = preload("res://assets/shaders/hull_opening.gdshader")
 ## The same skin seen from within, for a pilot who looks out through it (`set_inside`).
 const INSIDE_SHADER: Shader = preload("res://assets/shaders/hull_organic_inside.gdshader")
+## And over it, solid as from outside, the prongs such a pilot sees ahead (a surface with `prongs`: where they are).
+const PRONGS: Shader = preload("res://assets/shaders/hull_prongs.gdshader")
+const PRONG_KEYS: Array[String] = ["from_z", "whole_z", "over_from_z", "over_whole_z", "out_m", "narrows", "half_m"]
+## Whose maps `HullMaps` keeps.
+const OWNER: StringName = &"HullSheenMaterial"
 const MAP_KEYS: Array[String] = ["albedo", "normal", "orm", "emissive"]
 ## The layer's numbers by kind; each is a uniform of the same name (`hull_sheen_layer.gdshaderinc`).
 const SCALARS: Array[String] = ["iri_strength", "iri_base", "iri_power", "iri_view", "iri_metal", "iri_wave", "iri_wave_s",
@@ -22,6 +27,8 @@ const SCALARS: Array[String] = ["iri_strength", "iri_base", "iri_power", "iri_vi
 const COLOURS: Array[String] = ["pattern_tint", "liquid_tint", "glow_colour", "variant_tint", "variant_glow"]
 ## What a surface entry says of its own gloss beside the style's sheen; each is a uniform of the same name.
 const GLOSS: Array[String] = ["glint_fade", "matte", "pattern_dims_glow", "skin_metal"]
+## The meta of a skin with prongs: where its maps are and its surface entry.
+const PRONGS_META: StringName = &"prongs"
 ## The colours by direction: nine spherical-harmonic coefficients each.
 const HARMONICS: Array[String] = ["iri_sh", "variant_sh"]
 const SH_COUNT: int = 9
@@ -34,8 +41,6 @@ const PIECE_PARAMETER: StringName = &"piece_offset"
 ## The instance uniform that says how far the skin is open to starboard and to port, 0 to 1.
 const OPENING_PARAMETER: StringName = &"opening_share"
 
-## The materials made, with where their maps are, for `settings.texture_detail`.
-static var _made: Array[Dictionary] = []
 # The `mesh` entry of each asset whose ships differ in color, empty for any other; read once per asset.
 static var _varied: Dictionary[String, Dictionary] = {}
 ## Each skin's twin seen from within, by the skin.
@@ -57,22 +62,11 @@ static func make(dir: String, surface: Dictionary) -> ShaderMaterial:
 	material.set_shader_parameter(&"emission_energy", float(surface.get("emissive_strength", 1.0)))
 	for key: String in GLOSS:
 		material.set_shader_parameter(StringName(key), float(surface.get(key, 0.0)))
-	var detail: Dictionary = surface.get("world_detail", {})
-	var tile_m: float = float(detail.get("tile_m", 0.0))
-	if tile_m > 0.0:
-		var albedo: Texture2D = _texture(dir.path_join(String(detail.get("albedo", ""))))
-		var normal: Texture2D = _texture(dir.path_join(String(detail.get("normal", ""))))
-		if albedo != null and normal != null:
-			material.set_shader_parameter(&"detail_albedo_map", albedo)
-			material.set_shader_parameter(&"detail_normal_map", normal)
-			material.set_shader_parameter(&"detail_tile_m", tile_m)
-		else:
-			push_warning("HullSheenMaterial: the detail tile of %s is missing or not imported" % dir)
+	HullMaps.apply_tile(OWNER, material, dir, surface)
 	apply_sheen(material, surface["sheen"] as Dictionary)
-	apply_set(material, dir, surface)
-	_made.append({"material": material, "dir": dir, "surface": surface})
-	if not Settings.changed.is_connected(_on_setting_changed):
-		Settings.changed.connect(_on_setting_changed)
+	HullMaps.keep(OWNER, material, dir, surface, apply_set)
+	if surface.has("prongs"):
+		material.set_meta(PRONGS_META, {"dir": dir, "surface": surface})
 	return material
 
 
@@ -159,35 +153,35 @@ static func set_inside(node: MeshInstance3D) -> bool:
 ## The skin `material` as seen from within; made once.
 static func inside_twin(material: ShaderMaterial) -> ShaderMaterial:
 	if not _inside.has(material):
-		var twin := ShaderMaterial.new()
-		twin.shader = INSIDE_SHADER
-		for uniform: Dictionary in INSIDE_SHADER.get_shader_uniform_list():
-			var key := StringName(String(uniform["name"]))
-			var value: Variant = material.get_shader_parameter(key)
-			if value != null:
-				twin.set_shader_parameter(key, value)
-		_inside[material] = twin
+		_inside[material] = _twin(material, INSIDE_SHADER)
+		if material.has_meta(PRONGS_META):
+			_inside[material].next_pass = _prong_twin(material)
 	return _inside[material]
+
+
+# A copy of `material` that draws with another shader.
+static func _twin(material: ShaderMaterial, shader: Shader) -> ShaderMaterial:
+	var twin := ShaderMaterial.new()
+	twin.shader = shader
+	for uniform: Dictionary in shader.get_shader_uniform_list():
+		var key := StringName(String(uniform["name"]))
+		var value: Variant = material.get_shader_parameter(key)
+		if value != null:
+			twin.set_shader_parameter(key, value)
+	return twin
+
+
+# The skin as its prongs wear it for the pilot, its maps swapped with the others'.
+static func _prong_twin(material: ShaderMaterial) -> ShaderMaterial:
+	var twin: ShaderMaterial = _twin(material, PRONGS)
+	var made: Dictionary = material.get_meta(PRONGS_META)
+	var prongs: Dictionary = (made["surface"] as Dictionary)["prongs"]
+	for key: String in PRONG_KEYS:
+		twin.set_shader_parameter(StringName("prong_" + key), float(prongs[key]))
+	HullMaps.keep(OWNER, twin, String(made["dir"]), made["surface"] as Dictionary, apply_set)
+	return twin
 
 
 ## Gives a material the maps of the texture set in use.
 static func apply_set(material: ShaderMaterial, dir: String, surface: Dictionary) -> void:
-	for key: String in MAP_KEYS:
-		var file: String = MeshAssets.map_file(surface, key)
-		var texture: Texture2D = _texture(dir.path_join(file)) if not file.is_empty() else null
-		if texture == null and not file.is_empty():
-			push_warning("HullSheenMaterial: %s is missing or not imported" % dir.path_join(file))
-		material.set_shader_parameter(StringName(key + "_map"), texture)
-
-
-static func _on_setting_changed(key: StringName, _value: Variant) -> void:
-	if key != &"texture_detail":
-		return
-	for entry: Dictionary in _made:
-		apply_set(entry["material"] as ShaderMaterial, String(entry["dir"]), entry["surface"] as Dictionary)
-
-
-static func _texture(path: String) -> Texture2D:
-	if not ResourceLoader.exists(path):
-		return null
-	return load(path) as Texture2D
+	HullMaps.apply(OWNER, material, dir, surface, MAP_KEYS)

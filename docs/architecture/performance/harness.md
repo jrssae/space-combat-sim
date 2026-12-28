@@ -148,8 +148,8 @@ scripts/bench_quick.sh      the quick check: ramps furball and spread until 30 F
   the contacts within 5 km (`ContactScan.nearest_for`, a partial selection over the scan's packed positions, back in scan
   order, so with k or fewer in range it is `contacts_for`'s list). When the cut leaves anything out, the nearest hostile
   ship joins them (a crowd of friends must not hide the fight: without it some furball ships idled), and so do the contacts
-  the brain keeps: its wanted target (`PilotBrain.keep_ids`; an `AiPilot` adds its wingmates, leader, the leader's target, its
-  attack target and the route's pace ship, and keeps its objective and guarded ship by name), the ship's selection and whoever
+  the brain keeps: an `AiPilot`'s wingmates, leader, the leader's target, its attack target
+  and the route's pace ship, its objective and guarded ship by name (`Brain::keep_ids`), the ship's selection and whoever
   hit it in the last `KEEP_ATTACKER_S` (10 s). The kept lists are built only then (`AiPilotDriver._keep_lists`, called by the
   scan), so a ship that sees k or fewer pays nothing for them, and until more than k are in range the scan only gathers, like
   `contacts_for`, so where nothing is cut nearest-k costs what the full list did. Behaviours, the avoidance filter and the fire lane all read

@@ -38,8 +38,10 @@ func test_the_drakh_raiders_weapon_alone_has_pulses() -> void:
 		if spec.has_beam_pulses():
 			with_pulses.append(path)
 		else:
-			assert_eq([spec.beam_pulse_m, spec.beam_pulse_spacing_m, spec.beam_pulse_mps, spec.beam_strike_m], [0.0, 0.0, 0.0, 0.0], path)
-			assert_eq(spec.beam_flash_color.a > 0.0, spec.beam_gather_width_m > 0.0, "%s: the usual flash, but for the ball where gathering beams meet" % path)
+			assert_eq([spec.beam_pulse_m, spec.beam_pulse_spacing_m, spec.beam_pulse_mps], [0.0, 0.0, 0.0], path)
+			assert_true(spec.beam_strike_m == 0.0 or spec.beam_kind == WeaponSpec.BEAM_PULSED, "%s: a steady beam has no strike to draw" % path)
+			assert_true(spec.beam_flash_color.a > 0.0 or spec.beam_gather_width_m <= 0.0, "%s: the ball where gathering beams meet has its own color" % path)
+			assert_true(spec.beam_flash_m > 0.0 or spec.beam_flash_color.a <= 0.0, "%s: a flash's color, and no flash" % path)
 	assert_eq(with_pulses, [RAIDER] as Array[String])
 
 
@@ -71,3 +73,62 @@ func test_a_line_with_pulses_is_drawn_apart_from_the_steady_ones() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	assert_eq([_draw.sustained_shown, _draw.pulsing_shown, _draw.strikes_shown], [0, 0, 0])
+
+
+func test_a_pulse_that_struck_flashes_there_once_and_fades() -> void:
+	var line := BeamDraw.Line.new(Vector3.ZERO, Vector3(0.0, 0.0, -500.0), Color(2.0, 1.0, 0.5), 3.0)
+	line.strike_m = 80.0
+	_draw.add_line(line)
+	_draw._process(0.1)
+	assert_eq([_draw.pulsed_shown, _draw.strikes_shown], [2, 1], "the pulse and its strike")
+	var early: PackedFloat32Array = _draw._strikes.multimesh.buffer
+	_draw._process(0.2)
+	var late: PackedFloat32Array = _draw._strikes.multimesh.buffer
+	assert_eq([early[3], early[7], early[11]], [0.0, 0.0, -500.0], "where it struck")
+	assert_lt(late[15], early[15], "it fades with its pulse")
+	assert_between(late[16], early[16] + 0.01, 0.99, "it sinks, and no second one comes")
+	_draw._process(0.2)
+	assert_eq([_draw.pulsed_shown, _draw.strikes_shown], [0, 0])
+
+
+func test_a_pulsed_weapon_held_on_as_a_steady_line_strikes_too_and_keeps_throwing_sparks() -> void:
+	var line := BeamDraw.Line.new(Vector3.ZERO, Vector3(0.0, 0.0, -500.0), Color(2.0, 1.0, 0.5), 3.0)
+	line.strike_m = 80.0
+	line.on_s = 1.25 * BeamDraw.STEADY_STRIKE_S
+	_draw.set_lines([line])
+	_draw._process(0.0)
+	assert_eq([_draw.sustained_shown, _draw.strikes_shown], [2, 1], "the line and its strike")
+	assert_between(_draw._strikes.multimesh.buffer[16], 1.25, 1.35, "one flare over, the second begun")
+
+
+func test_a_far_beam_is_drawn_no_thinner_than_its_weapon_says() -> void:
+	var camera := Camera3D.new()
+	add_child_autofree(camera)
+	camera.make_current()
+	var thin := BeamDraw.Line.new(Vector3(-100.0, 0.0, -5000.0), Vector3(100.0, 0.0, -5000.0), Color.RED, 3.0)
+	var broad := BeamDraw.Line.new(Vector3(-100.0, 0.0, -5000.0), Vector3(100.0, 0.0, -5000.0), Color.RED, 3.0)
+	broad.least_px = 2.0 * BeamDraw.MIN_PX
+	_draw.set_lines([thin, broad] as Array[BeamDraw.Line])
+	_draw._process(0.016)
+	var buffer: PackedFloat32Array = _draw._sustained.multimesh.buffer
+	var across := func(k: int) -> float: return Vector3(buffer[16 * k], buffer[16 * k + 4], buffer[16 * k + 8]).length()
+	assert_gt(across.call(0), 3.0, "wider than it is, to be seen from 5 km")
+	assert_almost_eq(across.call(2), 2.0 * across.call(0), 1e-3)
+
+
+func test_nothing_to_draw_writes_nothing() -> void:
+	var line: BeamDraw.Line = _line(3000.0, 1.0, false, false)
+	_draw.set_lines([line] as Array[BeamDraw.Line])
+	_draw._process(0.016)
+	assert_eq(_draw._sustained.multimesh.visible_instance_count, 2)
+	_draw.set_lines([] as Array[BeamDraw.Line])
+	_draw._process(0.016)
+	assert_eq(_draw._sustained.multimesh.visible_instance_count, 0, "the frame after the last beam hides it")
+	assert_eq(_draw.sustained_shown, 0)
+	_draw._sustained.multimesh.visible_instance_count = 1  # only to see whether it is written
+	_draw._process(0.016)
+	assert_eq(_draw._sustained.multimesh.visible_instance_count, 1, "an empty frame after an empty one writes nothing")
+	_draw.add_pulse(Vector3.ZERO, Vector3(0.0, 0.0, -100.0), Color.WHITE, 1.0)
+	_draw._process(0.016)
+	assert_eq(_draw._pulsed.multimesh.visible_instance_count, 2, "the next shot is drawn at once")
+	assert_eq(_draw._sustained.multimesh.visible_instance_count, 0)

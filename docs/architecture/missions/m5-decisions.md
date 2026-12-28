@@ -102,7 +102,7 @@ tests/unit/test_belt_layout.gd, tests/integration/test_asteroid_belt.gd, data/sc
 src/hud/feature_edges.gd, feature_edge_job.gd, wire_framing.gd, target_preview_layout.gd, src/targeting/target_preview_model.gd   pure (T43)
 src/hud/wire_preview.gd, target_preview.gd, assets/shaders/wire_solid|wire_lines|wire_outline.gdshader   the preview's viewport and panel (T43)
 tests/unit/test_feature_edges.gd, test_wire_framing.gd, test_target_preview_model.gd, tests/integration/test_target_preview.gd   (T43)
-src/hud/radial_menu.gd, radial_layout.gd, radial_menu_view.gd   the radial framework (T25)
+src/hud/radial_menu.gd, radial_layout.gd, radial_menu_view.gd, radial_menu_pages.gd, radial_menu_director.gd   the radial framework (T25)
 src/targeting/target_menu.gd, target_categories.gd, target_menu_director.gd, src/hud/hud_waypoint.gd   the target menu (T25)
 tests/unit/test_radial_menu.gd, test_target_menu.gd, test_target_categories.gd, tests/integration/test_target_menu.gd   (T25)
 src/hud/focus_pull.gd, focus_pull_view.gd, assets/shaders/focus_pull.gdshader, tests/unit/test_focus_pull.gd   (T44)

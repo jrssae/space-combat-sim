@@ -74,8 +74,8 @@ func step(healers: Array[CapitalShip]) -> void:
 	_let_launch()
 	var brains: CapitalBrains = CapitalBrains.of(_recovery.get_parent())
 	for ship: CapitalShip in healers:
-		if not _away.has(ship) and ship.is_visible_in_tree() and brains != null and fit(ship) \
-				and bool(brains.brain_state(ship).get("leaving", false)) and not fight_of(ship).is_empty() and brains.stay(ship):
+		if not _away.has(ship) and ship.is_visible_in_tree() and brains != null \
+				and bool(brains.brain_state(ship).get("leaving", false)) and fit(ship) and not fight_of(ship).is_empty() and brains.stay(ship):
 			turned_back += 1
 	_follow()
 	for ship: Variant in _away.keys():
@@ -96,8 +96,12 @@ func _follow() -> void:
 	var transits: VortexTransits = VortexTransits.of(_recovery.get_parent())
 	for ship: Variant in _after.keys():
 		var leader: Variant = _after[ship]
-		if not is_instance_valid(ship) or not is_instance_valid(leader) or JumpCapability.is_destroyed(leader as Node):
+		if not is_instance_valid(ship) or JumpCapability.is_destroyed(ship as Node):
 			_after.erase(ship)
+			continue
+		if not is_instance_valid(leader) or JumpCapability.is_destroyed(leader as Node):
+			_after.erase(ship)
+			_away[ship as CapitalShip] = true  # nobody to come out behind: it comes back by itself
 			continue
 		var ahead := leader as CapitalShip
 		if not ahead.is_visible_in_tree() or transits != null and transits.is_passing(ahead):
@@ -116,7 +120,7 @@ static func fit(ship: CapitalShip) -> bool:
 		return false  # its bridge, say, is as bad as when its captain broke off
 	var status: Array = CapitalBrainSpec.status(ship)
 	var least: float = float(CapitalData.table("capital_brain").get("withdraw_reactor", 0.5))
-	return float(status[0]) >= least and (int(status[1]) > 0 or int(status[2]) == 0)
+	return float(status[0]) >= least and (int(status[1]) > 0 or int(status[2]) == 0) and not CapitalBrainSpec.is_disarmed(ship)
 
 
 ## Where `ship`'s side still fights: an ally's place and its nearest enemy's, World; empty when nowhere.
@@ -146,18 +150,20 @@ func _return(ship: CapitalShip, fight: PackedVector3Array) -> bool:
 	if place == null:
 		return false
 	var up: Vector3 = Vector3.UP if absf(ahead.dot(Vector3.UP)) < 0.99 else Vector3.BACK
-	var velocity: Vector3 = world.rest_velocity() + ahead * CarrierJumps.CARRIER_SPEED_MPS
+	var velocity: Vector3 = world.rest_velocity() + ahead * JumpPassageRules.SETTLE_MPS
 	var brains: CapitalBrains = CapitalBrains.of(world)
 	if brains != null:
 		brains.stay(ship)  # while it is out of play: nothing it had booked binds it any more
 	into_play(ship, Transform3D(Basis.looking_at(ahead, up), place as Vector3), velocity)
 	if fades:
+		CarrierReturn.come_in(ship, null)
+		CarrierReturn.let_launch(ship)  # its bays wait until it is whole
 		PhaseTransit.attach(world).arrive(ship)
 		return true
 	var point: JumpVortex = _points(world).open_for(world.to_universe(place as Vector3), ahead, ship.widest_m(),
 			JumpVortex.Direction.ARRIVAL, false, ship)
 	if point != null:
-		VortexTransits.attach(world).begin_arrival(ship, point, ship.global_position, velocity, false, 0.0, 0.0, not fight.is_empty())
+		VortexTransits.attach(world).begin_arrival(ship, point, ship.global_position, velocity, false, false, 0.0, not fight.is_empty())
 	CarrierReturn.come_in(ship, point)
 	_arriving.append(ship)
 	return true

@@ -58,8 +58,10 @@ var target_closing_mps: float = 0.0
 var target_locked: bool = true
 ## Who gives the lock on a stealthy target ("" when that is only the pilot, or it takes none).
 var target_lock_note: String = ""
-## 0..1, or -1 without a hull (no bar).
+## 0..1, or -1 without a hull (no bar); and the word for the part that sets it ("" while the hull does), in its color.
 var target_hull: float = -1.0
+var target_hull_word: String = ""
+var target_hull_word_color: Color = Factions.HUD_LINE_COLOR
 ## The share of its hull that will heal, drawn pale past the bar's fill.
 var target_healable: float = 0.0
 ## A navigation target (a nav buoy, a gate, a station bay; M7-T27): drawn as a diamond in the navigation colour, not brackets.
@@ -89,6 +91,8 @@ var lead_tof_s: float = 0.0
 
 ## Bottom-edge gauges.
 var hull_fraction: float = 1.0
+## The part that sets the hull bar, "" while the hull does.
+var hull_word: String = ""
 var hull_color: Color = Factions.HUD_LINE_COLOR
 var hull_healable: float = 0.0
 var god: bool = false
@@ -147,6 +151,10 @@ var waypoint_radar_index: int = -1
 var capital_marks: Array[Dictionary] = []
 ## Whether the markers are switched on (off: `capital_marks` holds no capital).
 var capital_marks_enabled: bool = false
+## The hull bars under the damaged ships around, for a tender's pilot (`RepairMarks`).
+var repair_marks: Array[RepairMarks.Mark] = []
+## The ship at hand right below the crosshair, its `name` over its bar, while the usual ones are out of sight; null otherwise.
+var at_hand: RepairMarks.Mark = null
 
 ## The mission's objectives list (M5-T05), top right, right-aligned: the caption's baseline, then one line per active objective
 ## (`{text: String, pos: Vector2, primary: bool}`).

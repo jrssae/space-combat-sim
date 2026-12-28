@@ -3,6 +3,7 @@
 // The freighters at the offsets that rammed Babylon 5 (150 m nearer and farther) arrive slowly enough to stop and go round
 // the hull on their way back, never touching it.
 use super::*;
+use crate::relations;
 use crate::rows::ROLE_CIVILIAN;
 use crate::v3::{AXIS_SIGN, add, length, mul_cw, normalized, scale, xform};
 
@@ -186,7 +187,7 @@ impl Run {
 fn civilian_think_every(bench: &mut Bench, brain: &mut Brain, row: usize, now_s: f64, dt: f64) -> Output {
     let id = brain.ship.own_body_id;
     let inputs = Inputs {
-        relations: &[pilot::FRIENDLY, pilot::HOSTILE],
+        relations: &[relations::FRIENDLY, relations::HOSTILE],
         own_body_id: id,
         now_s,
         dt,
@@ -202,6 +203,8 @@ fn civilian_think_every(bench: &mut Bench, brain: &mut Brain, row: usize, now_s:
         static_k: 8,
         lean: false,
         keep_outs: &[],
+        wrecks: &Rows::default(),
+        gates: &Rows::default(),
     };
     brain.think(
         &bench.rows,
