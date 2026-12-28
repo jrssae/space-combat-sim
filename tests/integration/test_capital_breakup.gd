@@ -568,3 +568,22 @@ static func _distances(chunks: Array[CapitalChunk]) -> Array[float]:
 
 static func _vec(row: Variant) -> Vector3:
 	return Vector3(float(row[0]), float(row[1]), float(row[2])) if row is Array and (row as Array).size() == 3 else Vector3.ZERO
+
+
+func test_a_ship_that_dies_turning_lets_every_piece_go_in_the_end() -> void:
+	var cap: CapitalShip = _spawn(&"raider_strike_carrier", "Turning test", 6000.0)
+	if cap == null:
+		return
+	await wait_physics_frames(3)
+	cap.angular_velocity = Vector3(0.0, deg_to_rad(18.0), 0.0)
+	cap.damageable.kill()
+	var b: CapitalBreakup = _playing_of("Turning test")
+	var turned: float = b.wreck.spin.length()
+	assert_almost_eq(rad_to_deg(turned), 18.0, 1.0, "it turns as the ship did")
+	await _fly(b.plan.span_s() + 1.0)
+	assert_true(_chunks_of(b).any(func(chunk: CapitalChunk) -> bool: return chunk.is_held()), "carried round after its last blast")
+	await _fly(60.0, func() -> bool: return not _wrecks().playing().has(b))
+	assert_false(_wrecks().playing().has(b), "it ends")
+	for chunk: CapitalChunk in _chunks_of(b):
+		assert_false(chunk.is_held(), "%s flies free" % chunk.section)
+	assert_lt(b.wreck.spin.length(), 0.8 * turned, "the wreck turns slower with its pieces further out")

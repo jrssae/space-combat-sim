@@ -21,12 +21,30 @@ var pictures: Array[Dictionary] = []
 ## Where its fires burn, in its own frame.
 var box := AABB()
 var mass_kg: float = 0.0
-## How it leaves (`CapitalParting`): the seconds after the death, the way it is kicked in the ship's body frame (zero: not at all) and how
-## fast, and its own tumble (World frame).
+## How it leaves (`CapitalParting`): the seconds after the death it starts, the way it is kicked in the ship's body frame (zero: not at
+## all) and how fast, and its own tumble (World frame), once it flies free.
 var leaves_s: float = 0.0
 var way := Vector3.ZERO
 var kick_mps: float = 0.0
 var tumble := Vector3.ZERO
+## Until it is clear of its neighbors the wreck carries it round, sliding out: how far and how fast it goes (negative: not yet), whether it
+## waits behind another, and how the wreck's turning flings it on: its acceleration at 1 rad/s is `flung_m` plus `flung_share` of `out_m`.
+var free: bool = false
+var free_at_s: float = 0.0
+## Where its middle was and how fast it went as it flew free, against the wreck's (World axes).
+var free_from := Vector3.ZERO
+var free_mps := Vector3.ZERO
+var wreck_box := AABB()  # its box at rest, in the wreck's body frame
+var out_m: float = 0.0
+var out_mps: float = -1.0
+var waits: bool = false
+var flung_share: float = 0.0
+var flung_m: float = 0.0
+
+
+## Its place in the wreck's body frame, while the wreck carries it.
+func place() -> Transform3D:
+	return Transform3D(pose.basis, pose.origin + way * out_m)
 
 
 ## Whether there is anything to it.

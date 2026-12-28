@@ -101,11 +101,13 @@ func start(b: CapitalBreakup, with_bodies: bool) -> void:
 func play(b: CapitalBreakup, delta: float) -> void:
 	var due: PackedInt32Array = b.wreck.advance(delta, WorldFrame.of(self))
 	var bodies: Array = _bodies.get(b, [])
+	if not bodies.is_empty():
+		CapitalParting.step(b, delta)
 	for i: int in bodies.size():
 		if is_instance_valid(bodies[i]) and (bodies[i] as CapitalChunk).is_held():  # one let go may be gone already
 			var chunk: CapitalChunk = bodies[i]
 			chunk.hold(b.held_at(b.parts[i]))
-			if b.wreck.age_s >= b.parts[i].leaves_s:
+			if b.parts[i].free:
 				chunk.release(b.release_velocity(b.parts[i]), b.release_spin(b.parts[i]))
 				if not b.leaves_pieces:
 					chunk.vanish_in(float(CapitalData.table("breakup").get("vanish_s", 0.0)))
@@ -115,7 +117,7 @@ func play(b: CapitalBreakup, delta: float) -> void:
 		_burn(b, bodies)
 	for fire: Array in b.fires_due():
 		_fire(b, int(fire[0]), fire[1] as Vector3, bodies)
-	if b.finished():
+	if b.finished() and not bodies.any(func(body: Variant) -> bool: return is_instance_valid(body) and (body as CapitalChunk).is_held()):
 		_playing.erase(b)
 		if not b.leaves_pieces:
 			_bodies.erase(b)
