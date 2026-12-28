@@ -356,12 +356,12 @@ A `CapitalShip`'s death is a plan played over seconds, not one blast.
   stands apart from its chunk goes to the one it touches most; one as large as the rest (an engine of a pair) is a fragment of its section; the shells in `SHELLS` break in four along ragged lines. In `chunks[]`, `fragments` are the bodies a section leaves besides its first
   (`mesh`, `offset`, `share` of its mass), `shapes` the collision shapes a body takes, by section, and `rides` the body that carries a
   section loose inside another (it has no body or blast). `CapitalWreckPart` is one such body: a section's let go
-  together, each tumbling.
+  together, each spinning.
 - **A forward hull that tears** (`core/chunk_tears.py`, `TEARS`: Omega, Nova) is dealt out by where it breaks: the outer hull tears
   across into a front (`bow`) and a rear half (`bridge`, with the hull inside), its bottom drops away (`fuel`). `cut` in `chunks[]` halves the collision shapes the tear goes through.
-- **Parting.** `CapitalParting` keeps pieces from passing through each other: the furthest out gets the fastest kick; a body (not its
+- **Parting.** `CapitalParting` keeps pieces out of each other: the furthest out gets the fastest kick; a body (not its
   blast) waits for the faster ones in its way; its ends swing at most at `breakup.tip_mps`; a section open to one side only leaves by
-  its row of `breakup.ways`, which a new capital that fails `test_capital_parting.gd` needs.
+  its row of `breakup.ways`, which a new capital failing `test_capital_parting.gd` needs.
 - **A chunk's inside.** `core/chunk_walls.py` closes what the cut left open: behind each large open sheet of the skin an
   inner wall, 2 m in on a hull of 1000 m or more, 1 m at 500 m and less (less in a thin part); along each opening a rim with a jagged
   lip; a plate over a narrow opening; a back on a small sheet. Only what shows gets any (`core/chunk_openings.py`), at most 1.5 times
