@@ -15,9 +15,8 @@ const TORN_SHARE: float = 0.1
 const TURNING_SHARE: float = 0.22
 ## The three pieces of the forward hulls that tear in their own way (`core/chunk_tears.py`).
 const FORWARD: Array[String] = ["bow", "bridge", "fuel"]
-## Whose pieces still leave through each other, each waiting for a cut: the Primus' bridge grips its bay, and the station's quarters wrap
-## the drum round its masts.
-const DUE: Array[StringName] = [&"centauri_primus", &"centauri_station"]
+## Whose pieces still leave through each other. Its quarters wrap the drum round the masts, so no way out is clear: they need a cut.
+const DUE: Array[StringName] = [&"centauri_station"]
 
 
 class Piece:

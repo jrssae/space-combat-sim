@@ -2,7 +2,8 @@
 holds together"). Its damage sections are those two and the tanks below, so cut by section the inner hull slid out through the outer one.
 
 It comes apart in three instead, each leaving with the section it is named by: the **bottom** drops away along the ragged ``seam``, and what is
-above tears **across** into a front and a rear half. The inner hull stays whole, with the rear half.
+above tears **across** into a front and a rear half. The inner hull stays whole, with the rear half. A hull with no such bottom only
+tears across.
 
 Only + - * / and sqrt on arrays, and an integer hash: the same bits on every machine.
 """
@@ -21,6 +22,7 @@ from .glb import GlbPrimitive
 
 RAGGED_M, TURN_M = 6.0, 15.0  # how far a tear wanders to each side of its line, and the length over which it turns
 SHAPE_CUT_M = 10.0  # a collision shape that reaches at least this far to both sides of the tear is cut there
+NO_SEAM_Y = -1.0e6  # the seam of a hull with no bottom that drops away
 
 
 Box = tuple[tuple[float, float], tuple[float, float]]  # x from and to, y from and to
@@ -46,7 +48,7 @@ class Tear:
 
     front: str  # the section the front half leaves with, and those of the rear half and the bottom
     rear: str
-    bottom: str
+    bottom: str  # none ("") for a hull that only tears across
     outer: tuple[str, ...]  # the sections that tear; the others of the three go whole, with the part of their name
     seam_y: float
     across_z: float
@@ -56,7 +58,7 @@ class Tear:
     @property
     def sections(self) -> tuple[str, ...]:
         """The sections that come out of it: the front half's, the rear half's, the bottom's, and the one that keeps the stumps."""
-        return (self.front, self.rear, self.bottom, *((self.stumps.section,) if self.stumps else ()))
+        return (self.front, self.rear, *((self.bottom,) if self.bottom else ()), *((self.stumps.section,) if self.stumps else ()))
 
     def _past(self, at: np.ndarray, strut: bool = False) -> list[np.ndarray]:
         """How far each point lies above the seam and behind the tear across; of a ``strut``, behind the tear and behind where it breaks off."""
@@ -125,6 +127,8 @@ TEARS: Mapping[str, Tear] = {
     # The launch bay's tube is the inner hull; the armor, the decks between its sides, and the struts that hold it to the tube the outer one.
     "ea_nova": Tear("bow", "bridge", "fuel", ("bow", "bridge"), -24.0, -359.0, ((-37.0, 37.0), (-17.0, 22.0)),
                     Stumps("spine_fore", ((-63.0, 63.0), (-15.0, 17.0)), -331.0)),
+    # The bridge's two horns grip the bay's sides and break off ahead of the block that joins them round the bay, which stays with it.
+    "centauri_primus": Tear("bridge", "bay", "", ("bridge",), NO_SEAM_Y, -232.0, ((0.0, 0.0), (0.0, 0.0))),
 }
 
 __all__ = ["TEARS", "Stumps", "Tear"]

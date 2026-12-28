@@ -104,13 +104,20 @@ def _deal(out_dir: Path, manifest: Mapping[str, Any], hardpoints: dict[str, Any]
                      "offset": chunk["offset"] if len(some) == 1 and not (tear and name in tear.sections) else [round(float(v), 3) + 0.0 for v in f.middle],
                      **({"share": round(float(areas(f.tris).sum()) / whole_m2, 4)} if len(some) > 1 else {}),
                      **({"shapes": f.shapes} if moved else {}),
-                     **({"cut": cut[name]} if k == 0 and name in cut else {}),
+                     **({"cut": mine} if (mine := _nearest(cut.get(name, []), some, k)) else {}),
                      **({"rides": {"section": f.rides[0], "fragment": f.rides[1]}} if f.rides else {})}  # fmt: skip
             write_hull_glb(out_dir / entry["mesh"], f.drawn_from(np.asarray(entry["offset"], dtype=float)), Path(entry["mesh"]).stem)
             entries.append(entry)
         chunk.update(entries[0])
         if entries[1:]:
             chunk["fragments"] = entries[1:]
+
+
+def _nearest(halves: Sequence[list[list[float]]], some: Sequence[Fragment], k: int) -> list[list[list[float]]]:
+    """Those of ``halves`` that go with fragment ``k`` of ``some``: the one whose middle is nearest theirs."""
+    middles = np.asarray([f.middle for f in some], dtype=float)
+    at = [np.asarray(half, dtype=float).mean(axis=0) for half in halves]
+    return [half for half, middle in zip(halves, at, strict=True) if int(((middles - middle) ** 2).sum(axis=1).argmin()) == k]
 
 
 def _cut_shapes(tear: Tear, manifest: Mapping[str, Any], dealt: Mapping[str, Sequence[Fragment]]) -> dict[str, list[list[list[float]]]]:
