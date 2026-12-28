@@ -93,7 +93,7 @@ func test_every_ships_last_fireball_is_half_its_longest_side_and_none_is_larger_
 		var size := Vector3(float(dims["span"]), float(dims["height"]), float(dims["length"]))
 		var longest: float = size[size.max_axis_index()]
 		var last: BlastSpec = BlastTable.hull_death(asset, 10.0)
-		if role == "capital":
+		if role in ["capital", "station", "platform"]:
 			var row: BlastSpec = BlastTable.capital_death(type, StringName(ShipCatalog.entry_text(type, "capital_class")), ShipCatalog.faction_for(type), "reactor")
 			last = BlastTable.sized_for(row, "reactor", size, 0.2 * size)
 		var want: float = 25.0 if role == "fighter" else minf(0.5 * longest, most.fireball_m)

@@ -27,6 +27,8 @@ func test_every_bay_and_cradle_of_every_hull_has_a_wireframe() -> void:
 				_check(asset, str(bay["name"]))
 				walked[asset] = true
 		for cradle: Dictionary in hardpoints.get("cradles", []):
+			if cradle.get("joined", false):
+				continue  # a ship that is part of the hull until it comes apart, not a place to dock at
 			_check(asset, str(cradle["name"]))
 			walked[asset] = true
 	if walked.is_empty():
