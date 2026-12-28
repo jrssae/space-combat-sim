@@ -23,8 +23,8 @@ const CAPITALS: Array[StringName] = [&"ea_omega", &"ea_nova", &"ea_hyperion", &"
 		&"drazi_sunhawk", &"drazi_stormfalcon", &"drazi_warbird",
 		&"minbari_sharlin", &"isa_whitestar", &"isa_victory", &"narn_gquan", &"shadow_battlecrab", &"shadow_battlecrab_1500", &"shadow_battlecrab_2000", &"shadow_scout",
 		&"drakh_carrier", &"vorlon_destroyer", &"vorlon_heavy_cruiser", &"vree_xill", &"varn_exile"]
-## Capitals the catalogue has for tests only.
-const NOT_FINISHED: Array[StringName] = [&"capital_test_cruiser"]
+## Capitals nobody picks: one for tests only, and the lower two ships the exiles' warship is made of.
+const NOT_FINISHED: Array[StringName] = [&"capital_test_cruiser", &"varn_exile_corner", &"varn_exile_bridge"]
 
 
 ## The Starfury, every fighter, every civilian and every finished capital, in the order the ship list shows them; the Starfury
@@ -56,7 +56,7 @@ func test_every_finished_capital_in_the_catalogue_is_offered() -> void:
 	assert_eq(capitals.size(), CAPITALS.size(), "no capital left out")
 	for type: StringName in NOT_FINISHED:
 		assert_true(ShipCatalog.is_capital(type), "%s is still in the catalogue" % type)
-		assert_false(FreeFlightShips.has(type), "%s is for tests" % type)
+		assert_false(FreeFlightShips.has(type), "%s is no ship of its own to pick" % type)
 
 
 ## Every civilian hull in the catalogue is offered.

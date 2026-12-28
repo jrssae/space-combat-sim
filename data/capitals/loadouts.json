@@ -1330,6 +1330,41 @@
     "exile_light_gun": 8
    },
    "interceptors": {},
+   "launches": {
+    "varn_exile_corner": 1,
+    "varn_exile_bridge": 1
+   },
+   "spread_targets": ["exile_light_gun"],
+   "capitals_only": ["exile_plasma"],
+   "fights_bow_on": true,
+   "lays_mines": null
+  },
+  "varn_exile_corner": {
+   "task": "T293",
+   "class": "capital",
+   "hull": 5600,
+   "jump": "none",
+   "weapons": {
+    "exile_plasma": 1,
+    "exile_light_gun": 2
+   },
+   "interceptors": {},
+   "launches": {},
+   "spread_targets": ["exile_light_gun"],
+   "capitals_only": ["exile_plasma"],
+   "fights_bow_on": true,
+   "lays_mines": null
+  },
+  "varn_exile_bridge": {
+   "task": "T293",
+   "class": "capital",
+   "hull": 8400,
+   "jump": "none",
+   "weapons": {
+    "exile_plasma": 1,
+    "exile_light_gun": 2
+   },
+   "interceptors": {},
    "launches": {},
    "spread_targets": ["exile_light_gun"],
    "capitals_only": ["exile_plasma"],

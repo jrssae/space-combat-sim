@@ -5,6 +5,8 @@
   "raider_strike_carrier": {"length_m": 297, "rate_dps": 36.0, "ahead_mps2": 14.0, "side_mps2": 7.0, "nozzles": 2},
   "brakiri_avioki": {"length_m": 1000, "rate_dps": 26.0, "ahead_mps2": 9.0, "side_mps2": 4.5, "nozzles": 2},
   "varn_exile": {"length_m": 950, "rate_dps": 24.0, "ahead_mps2": 8.0, "side_mps2": 4.2, "nozzles": 8},
+  "varn_exile_corner": {"length_m": 950, "rate_dps": 24.0, "ahead_mps2": 8.0, "side_mps2": 4.2, "nozzles": 2},
+  "varn_exile_bridge": {"length_m": 950, "rate_dps": 24.0, "ahead_mps2": 8.0, "side_mps2": 4.2, "nozzles": 4},
   "centauri_vorchan": {"length_m": 304, "rate_dps": 40.0, "ahead_mps2": 14.0, "side_mps2": 7.7, "nozzles": 2},
   "ea_hyperion": {"length_m": 1188, "rate_dps": 26.0, "ahead_mps2": 9.0, "side_mps2": 4.27, "nozzles": 4},
   "ea_nova": {"length_m": 1455, "rate_dps": 18.0, "ahead_mps2": 7.0, "side_mps2": 3.15, "nozzles": 4, "brake": 0.5},

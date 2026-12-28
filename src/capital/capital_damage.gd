@@ -42,7 +42,10 @@ var own_drive: bool = false
 var engine_sections: Dictionary[String, String] = {}
 var bay_sections: Dictionary[String, String] = {}
 ## The ship's total hull points, which every hit lowers by its hull share (the `HullHealth` takes the same).
-var hull_max: float = 1.0
+var hull_max: float = 1.0:
+	set(value):
+		hull_max = value
+		_push(DamageStore.HULL_MAX, value)
 var hull_hp: float = 1.0:
 	set(value):
 		hull_hp = value

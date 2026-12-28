@@ -75,6 +75,8 @@ def places(hardpoints: Mapping[str, Any]) -> Iterator[Place]:
         yield Place(str(bay["name"]), _triple(middle), _triple(_vec(bay["forward"])), _triple(_vec(bay["up"])),
                     0.5 * (max(width, height) + max(bay.get("aperture_m") or (width, height))), ("bay", width, height, bay.get("depth_m")))
     for cradle in hardpoints.get("cradles") or []:
+        if cradle.get("joined"):
+            continue  # a ship that is part of the hull until it comes apart, not a place to dock at
         recess = cradle.get("recess_m")
         yield Place(str(cradle["name"]), _triple(_vec(cradle["position"])), _triple(-_vec(cradle["approach"])), _triple(_vec(cradle["forward"])),
                     float(max(recess)) if recess else CRADLE_M, ("cradle", cradle.get("craft"), *(recess or ())))

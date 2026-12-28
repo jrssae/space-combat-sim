@@ -27,6 +27,9 @@ src/capital/warship_racks.gd        WarshipRacks: a carrier whose craft are wars
 src/capital/rack_flights.gd         RackFlights: their drop, their way home, their places under the keel; the native docking rows fly them
 src/capital/rack_hulls.gd           RackHulls: the small pool of real hulls that go out; rack_look.gd (RackLook) draws those that hang
 src/capital/rack_console.gd         RackConsole: the `hangar` command on such a carrier
+src/capital/joined_pieces.gd        JoinedPieces (extends WarshipRacks): a ship that comes apart into warships and joins again (the exiles')
+src/capital/parted_hull.gd          PartedHull: what the ship is without them: its mesh, shapes, mass, guns, drives; piece_hulls.gd (PieceHulls): the ships they are
+src/capital/piece_shares.gd         PieceShares, pure: whose hull points a hit on the joined ship took
 native/src/dock_kernels.rs          the docking rows (T19's), with bay rows: a run out of the mouth, the lift up, the wait, down
 native/src/dock_kernels/ahead.rs    whether a hull or a wreck lies in a launch's way out or a returning craft's way in; native/src/dock_watch.rs its shell
 src/capital/dock_lookout.gd         DockLookout: the launches that wait for a clear lane, the craft coming home steered clear
@@ -165,6 +168,18 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   - **Decisions and orders** are the cradle carrier's: any threat within `launch_m` launches, `calm_s` calls home, a badly hurt one comes home by
     itself, a withdraw or a jump waits up to `wait_s`. All that are out are one wing for the pilot's and the allied captain's orders.
   - **A lost section** takes those that hang on it and those just dropping; whoever is on the way to it gets another rack or is turned away.
+- **A ship of three** (`JoinedPieces`). The exiles' warship is an upper half and two lower ships, each a capital with an asset, a row and a loadout of its own.
+  The whole's `cradles` say so: `joined`, the `craft`, its `sections`, its place, mass and `hull_share`; its `parted` meshes are the ship without one or both.
+  - **Joined they are the ship**: one body, one bar, one captain. Parted, `PartedHull` takes their sections, shapes, guns, drives, mass and drawing off it, and
+    `PieceHulls` puts the same ones into play as warships that fly off sideways to `clear_m` and fight. They are a wing with a wing's orders.
+  - **Damage goes along**, both ways, and nothing is healed. Sections, guns and drives go over as they are. The hull is one pool while joined: what it lost is shared out by
+    where the hits fell (`PieceShares`). The most the ship can have stays the whole ship's, so its bar shows what is missing. A piece destroyed or
+    disabled stays gone until the whole ship is repaired. One without a drive, or whose own bridge is gone, or with hardly any hull left cannot leave.
+  - **The captain** parts the ship once a fight, against `parts_against` (2) hostile warships or stations or one more than `flank_deg` (60) off the bow, with more than
+    `parts_above` (0.4) of the hull left (`carrier_launch.hulls.varn_exile`). After `calm_s` they join again. A pilot does both from the comms menu.
+  - **A jump.** Only the upper one opens a point. In peace they join first. With hostiles near they close up for 25 s at most and go through its point as its guests
+    (`JumpCalls.bring`); a flown ship takes them along at once and they come out beside it.
+  - **The upper one lost**, the others fight on, each by itself, and join nobody.
 - **Power** (Q72, Q78). No power (a hulk), a lost bay or a dead carrier launches nothing; a recall is refused and a craft on its
   way back is let go (T19's rule), but one with its nose in a bay's hall already finishes docking; doors without power stay where they are. Craft aboard die with the carrier (Q28).
 - **A bay's section is lost** (`BayLoss`). Each bay stands on the `section` its hardpoint names. With it go the craft standing there
@@ -182,6 +197,6 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   hall's back and mid-hall, shared lanes, the lift's states, a scenario's `hangar`), `test_wing_fold`, `test_carrier_launch` (wings,
   lift, doors, a fold, threat and calm, the jump's wait, a hulk), `test_carrier_traffic` (three carriers get every craft home
   through a launch, no ram), `test_hangar_motion`, `test_hangar_recall` with `_omega` (slow), `_orders` and `_threads` (all recalled at once and sent out again, three rounds, at rest,
-  on the mains and through hard turns), `test_strike_carrier_recall`, `test_hangar_section_loss` with `test_bay_loss` (a lost section on every kind of hangar), `test_warship_racks` with `_threads`, `test_own_ship_racks` (warships on racks), `test_bay_holds` and `test_carrier_launch_threads` (a Nova and an Omega launching through the seeded battle, 1 and 6 threads
+  on the mains and through hard turns), `test_strike_carrier_recall`, `test_hangar_section_loss` with `test_bay_loss` (a lost section on every kind of hangar), `test_warship_racks` with `_threads`, `test_own_ship_racks` (warships on racks), `test_piece_shares`, `test_joined_pieces` with `_threads`, `test_own_joined_pieces` (a ship of three), `test_bay_holds` and `test_carrier_launch_threads` (a Nova and an Omega launching through the seeded battle, 1 and 6 threads
   byte for byte).
 - **Known gaps.** A craft flying home is steered in GDScript (`CarrierPads.steer`). The Nova's lift is drawn over the hall's floor, not cut into it; craft aboard are not drawn.

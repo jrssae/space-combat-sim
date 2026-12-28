@@ -24,6 +24,9 @@ func begin(ship: CapitalShip, leave: CarrierLeave, brains: CapitalBrains) -> voi
 	if _brains != null:
 		escort.begin(ship, _brains)
 		_brains.calls.called(ship, CapitalWithdraw.VIA_OWN_POINT)
+		var pieces := WarshipRacks.of(ship) as JoinedPieces
+		if pieces != null:
+			pieces.follow_out()  # an enemy near them or not
 
 
 ## Whether someone is still on the way who will be waited for.

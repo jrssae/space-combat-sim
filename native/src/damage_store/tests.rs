@@ -93,6 +93,18 @@ fn a_plain_hit_lowers_its_section_and_the_total_and_marks_it_damaged() {
 }
 
 #[test]
+fn a_ship_that_came_apart_is_a_hulk_by_the_hull_it_has_left() {
+    let mut c = ship();
+    let mut log = Log::default();
+    c.set(cap::HULL_MAX, 0, 0, 4_000.0);
+    c.set(cap::HULL_HP, 0, 0, 700.0);
+    c.hit(0, Vector3::new(0.0, 0.0, 0.0), 200.0, &mut log);
+    assert!(!c.disabled, "500 of 4000 is more than a tenth");
+    c.hit(0, Vector3::new(0.0, 0.0, 0.0), 200.0, &mut log);
+    assert!(c.disabled, "300 is not");
+}
+
+#[test]
 fn an_unknown_section_takes_the_hit_on_the_nearest() {
     let mut c = ship();
     let mut log = Log::default();

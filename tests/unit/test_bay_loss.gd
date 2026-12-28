@@ -16,9 +16,18 @@ static func _cradles(type: StringName) -> CarrierCradles:
 func test_every_bay_and_pad_stands_on_a_section_its_hull_has() -> void:
 	var said := PackedStringArray()
 	for type: StringName in DockCase.bay_hulls() + DockCase.pad_hulls() + DockCase.rack_hulls():
+		var raw: Array = _raw(type, "hardpoints").get("cradles", [])
 		var names: Array = (_raw(type, "manifest")["sections"] as Array).map(func(s: Dictionary) -> String: return s["name"])
-		var pads: CarrierCradles = CarrierCradles.from_hardpoints(_raw(type, "hardpoints").get("cradles", []))
+		var pads: CarrierCradles = CarrierCradles.from_hardpoints(raw)
 		var found: Dictionary[String, int] = {}
+		if raw.any(func(c: Dictionary) -> bool: return c.get("joined", false)):  # a ship of several: each piece is sections, and stands on none
+			for piece: Dictionary in raw:
+				assert_gt((piece["sections"] as Array).size(), 0, "%s" % type)
+				for section: String in piece["sections"]:
+					assert_has(names, section, "%s" % type)
+					found[section] = int(found.get(section, 0)) + 1
+			assert_eq(found.values().max(), 1, "%s: no section is in two pieces" % type)
+			continue
 		for cradles: CarrierCradles in [_cradles(type), pads]:
 			assert_eq(cradles.sections.size(), cradles.count(), "%s: one for each" % type)
 			for section: String in cradles.sections:

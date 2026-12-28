@@ -26,6 +26,9 @@ const PROVIDER: StringName = &"capital_orders"
 const PAYLOAD_PREFIX: String = "capital:"
 const COMMANDS: Array[StringName] = [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep", &"allow"]
 const LAUNCH_ALL: String = "all"
+## What the captain of a ship made of several says instead (`JoinedPieces`).
+const PIECE_LINES: Dictionary[String, String] = {"launch": "part", "launch_out": "part_out", "launch_none": "part_refused", "launch_refused": "part_refused",
+		"no_bay": "part_refused"}
 ## The native brain's part kinds (`capital_brain::PART_*`) by `CapitalSubsystems` kind.
 const PARTS: Dictionary = {"bridge": 1, "reactor": 2, "engines": 3, "bays": 4, "turrets": 5, "beams": 6, "missiles": 7}
 
@@ -45,7 +48,10 @@ static func page(orders: Array[StringName], wings: Array[Dictionary], attack_sub
 	var out: Array[Dictionary] = []
 	if orders.has(&"attack"):
 		out.append({"label": "ATTACK", "sub": attack_sub, "payload": PAYLOAD_PREFIX + "attack"})
-	if orders.has(&"launch"):
+	var pieces: bool = wings.size() == 1 and bool(wings[0].get("joined", false))
+	if orders.has(&"launch") and pieces:
+		out.append({"label": WingPage.PART, "sub": "out" if bool(wings[0]["out"]) else "", "payload": "%slaunch:%s" % [PAYLOAD_PREFIX, LAUNCH_ALL]})
+	elif orders.has(&"launch"):
 		var ring: Array[Dictionary] = []
 		for k: int in wings.size():
 			ring.append({"label": str(wings[k]["callsign"]).to_upper(), "sub": "out" if bool(wings[k]["out"]) else "aboard",
@@ -53,7 +59,7 @@ static func page(orders: Array[StringName], wings: Array[Dictionary], attack_sub
 		ring.append({"label": LAUNCH_ALL.to_upper(), "sub": "every wing", "payload": "%slaunch:%s" % [PAYLOAD_PREFIX, LAUNCH_ALL]})
 		out.append({"label": "LAUNCH WING", "sub": "", "page": {"title": "LAUNCH WING", "entries": ring}})
 	if orders.has(&"recall"):
-		out.append({"label": "RECALL", "sub": "fighters", "payload": PAYLOAD_PREFIX + "recall"})
+		out.append({"label": WingPage.JOIN if pieces else "RECALL", "sub": "" if pieces else "fighters", "payload": PAYLOAD_PREFIX + "recall"})
 	if orders.has(&"escort"):
 		out.append({"label": "ESCORT", "sub": "me", "payload": PAYLOAD_PREFIX + "escort"})
 	if orders.has(&"hold"):
@@ -145,7 +151,7 @@ func current_page() -> Array[Dictionary]:
 	if orders.has(&"launch"):
 		var racks: WarshipRacks = WarshipRacks.of(cap)
 		if racks != null:
-			wings.append({"callsign": racks.callsign(), "out": racks.out_count() > 0})
+			wings.append({"callsign": racks.callsign(), "out": racks.out_count() > 0, "joined": racks is JoinedPieces})
 		for k: int in cap.hangar.wing_count() if cap.hangar != null else 0:
 			wings.append({"callsign": HangarRules.callsign(cap.faction, k), "out": cap.hangar.wing_is_out(k)})
 	return page(orders, wings, "my target")
@@ -241,12 +247,12 @@ func _pretend(cap: CapitalShip, command: StringName, arg: String, said: PackedSt
 			said.append(_text(String(command)))
 		&"launch":
 			if arg == LAUNCH_ALL:
-				said.append(_text("launch_all", {"WINGS": "all wings"}))
+				said.append(_text("part" if WarshipRacks.of(cap) is JoinedPieces else "launch_all", {"WINGS": "all wings"}))
 			else:
 				var k: int = _wing_index(cap, arg)
 				said.append(_text("launch", {"WING": HangarRules.callsign(cap.faction, k).capitalize() if k >= 0 else arg.capitalize()}))
 		&"recall":
-			said.append(_text("recall", {"SHIP": cap.targetable.display_name}))
+			said.append(_text("join" if WarshipRacks.of(cap) is JoinedPieces else "recall", {"SHIP": cap.targetable.display_name}))
 		&"jump":
 			said.append(_text("jump"))
 		&"sitrep":
@@ -297,7 +303,7 @@ func _racks_launch(cap: CapitalShip, racks: WarshipRacks, wing: String, said: Pa
 	var known: bool = wing == LAUNCH_ALL or _wing_index(cap, wing) == 0
 	var line: String = "no_bay" if not racks.has_racks() else "launch_none" if racks.aboard() == 0 else "launch_refused" if not known \
 			else "launch_out" if racks.out_count() + racks.waiting_count() >= racks.out_most else "launch" if racks.launch() > 0 else "launch_refused"
-	said.append(_text(line, label if known else {"WING": wing.capitalize()}))
+	said.append(_text(PIECE_LINES.get(line, line) if racks is JoinedPieces else line, label if known else {"WING": wing.capitalize()}))
 	return line == "launch"
 
 
@@ -306,7 +312,7 @@ func _recall(cap: CapitalShip, said: PackedStringArray) -> bool:
 	var hangar: CapitalHangar = cap.hangar
 	var racks: WarshipRacks = WarshipRacks.of(cap)
 	if (racks.out_count() if racks != null else hangar.out_count()) == 0:
-		said.append(_text("recall_none"))
+		said.append(_text("join_none" if racks is JoinedPieces else "recall_none"))
 		return false
 	if not racks.has_racks() if racks != null else hangar.homeward_count() == 0:
 		said.append(_text("no_bay"))
@@ -315,7 +321,7 @@ func _recall(cap: CapitalShip, said: PackedStringArray) -> bool:
 		racks.recall_and_hold()
 	else:
 		hangar.recall_and_hold()
-	said.append(_text("recall", {"SHIP": cap.targetable.display_name}))
+	said.append(_text("join" if racks is JoinedPieces else "recall", {"SHIP": cap.targetable.display_name}))
 	return true
 
 
@@ -330,7 +336,7 @@ func _jump(cap: CapitalShip, said: PackedStringArray) -> bool:
 		core.capital_set_exit(cap.get_instance_id(), 0, 0.0, 0.0, 0.0)  # a fresh exit search
 	_set_orders(cap, 0, 0, false, true)
 	var going: String = "jump_fade" if CapitalData.fades(cap.type_id) else "jump"
-	said.append(_text("jump_wait" if cap.hangar != null and cap.hangar.homeward_count() > 0 or WarshipRacks.awaited(cap) > 0 else going))
+	said.append(_text("jump_wait" if cap.hangar != null and cap.hangar.homeward_count() > 0 or WarshipRacks.awaited(cap) > 0 and not WarshipRacks.of(cap) is JoinedPieces else going))
 	return true
 
 
@@ -344,7 +350,7 @@ func _sitrep(cap: CapitalShip, said: PackedStringArray) -> void:
 			"SYSTEMS": (", " + ", ".join(lost)) if not lost.is_empty() else ", all systems working"}))
 	if WarshipRacks.of(cap) != null:
 		var racks: WarshipRacks = WarshipRacks.of(cap)
-		said.append(_text("sitrep_wings", {"WINGS": "%s (%d craft)" % [racks.callsign().capitalize(), racks.out_count()] if racks.out_count() > 0 else "none"}))
+		said.append(_text("sitrep_wings", {"WINGS": "%s (%d %s)" % [racks.callsign().capitalize(), racks.out_count(), "ships" if racks is JoinedPieces else "craft"] if racks.out_count() > 0 else "none"}))
 	if cap.hangar != null:
 		var out := PackedStringArray()
 		for k: int in cap.hangar.wing_count():

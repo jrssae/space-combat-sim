@@ -58,10 +58,22 @@ static func of(body: Node) -> ShipLife:
 
 static func ways_of_ship(damage: CapitalDamage) -> Array[Way]:
 	var out: Array[Way] = [Way.new("", damage.hull_hp, damage.hull_max, damage.lost_at(""))]
+	var bridge: CapitalSection = _last_bridge(damage)
 	for section: CapitalSection in damage.sections.values():
+		if section.kind == CapitalSection.BRIDGE and section != bridge:
+			continue
 		if section.is_subsystem() or section.explosive():
 			var worth: float = CapitalData.section_rule("subsystem_hull_share") if section.is_subsystem() else 1.0
 			out.append(Way.new(section.kind, section.hp, section.max_hp, damage.lost_at(section.kind), worth))
+	return out
+
+
+# The bridge that would have to go last: a ship with several has control while one of them stands.
+static func _last_bridge(damage: CapitalDamage) -> CapitalSection:
+	var out: CapitalSection = null
+	for section: CapitalSection in damage.sections.values():
+		if section.kind == CapitalSection.BRIDGE and (out == null or section.fraction() > out.fraction()):
+			out = section
 	return out
 
 

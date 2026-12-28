@@ -190,6 +190,16 @@ func step(delta: float) -> void:
 			_ask(call)
 
 
+## `ships`, which are `caller`'s own, are to go with it, enemies near or not: those that can are seated before it opens its point.
+func bring(caller: CapitalShip, ships: Array[CapitalShip]) -> void:
+	for ship: CapitalShip in ships:
+		tell(ship, true)
+		strand(ship)
+	for call: Call in _calls.duplicate():
+		if call.caller == caller:
+			_ask(call)
+
+
 ## The calls that stand and who follows, for the console.
 func describe() -> String:
 	var parts: PackedStringArray = []

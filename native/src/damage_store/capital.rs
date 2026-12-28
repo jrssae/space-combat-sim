@@ -46,6 +46,8 @@ pub const FLAG_DESTROYED: u8 = 12;
 pub const BLOWN: u8 = 13;
 /// The points a healing ship has healed so far (a write, `healing`).
 pub const HEALED: u8 = 14;
+/// A direct write: the hull's points when whole, for a ship that comes apart into several and joins again.
+pub const HULL_MAX: u8 = 15;
 
 /// The rules' numbers (`section_damage`).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -284,6 +286,7 @@ impl Capital {
                 self.hull_hp = value;
                 self.hull_low = self.hull_low.min(value);
             }
+            HULL_MAX => self.hull_max = value,
             FLAG_DISABLED => self.disabled = value != 0.0,
             FLAG_DESTROYED => self.destroyed = value != 0.0,
             BLOWN => self.blown = value as i32,

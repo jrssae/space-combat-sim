@@ -123,7 +123,7 @@ static func _wing_row(state: Dictionary) -> Dictionary:
 
 static func _wing_state(state: Dictionary) -> String:
 	if not WingPage.is_out(state):
-		return "ABOARD"
+		return "JOINED" if bool(state.get("joined", false)) else "ABOARD"
 	var order: CarrierWing.Order = WingPage.order_of(state)
 	var target: String = str(state["target"]).to_upper()
 	if order == CarrierWing.Order.ATTACK and target.is_empty():

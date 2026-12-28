@@ -21,7 +21,7 @@ static func build(ship: CapitalShip, loaded: ShipSpec, display_name: String) -> 
 	ship.sections = CapitalSections.from_manifest(ship._manifest)
 	ship._hardpoints = JsonFile.object_if_any(loaded.hardpoints_path())
 	CapitalData.drop_lost_weapons(ship._hardpoints)
-	ship.layout = CapitalPropulsion.layout(ship._hardpoints, false, CapitalPropulsion.is_gravitic(loaded))
+	ship.layout = CapitalPropulsion.layout(ship._hardpoints, CapitalPropulsion.is_lopsided(ship._hardpoints), CapitalPropulsion.is_gravitic(loaded))
 	ship.drive.full_layout = ship.layout
 	var pieces: Dictionary = ship._manifest.get("pieces", {}) if ship._manifest.get("pieces") is Dictionary else {}
 	if not ship.sections.valid or not ship.layout.valid or not pieces.has(CapitalSections.HULL):

@@ -10,10 +10,11 @@ plan and the decisions are on the task's own page, the shape in `docs/design-ref
 | Sections, pieces, guns, drives, collision | `tools/procgen/parts/varn_exile_hull.py` |
 | Shells unfolded onto the atlas | `tools/procgen/parts/varn_exile_charts.py` |
 | Windows, bridge slots, drive cages, soot | `tools/procgen/parts/varn_exile_paint.py` |
+| The three ships cut from the whole | `tools/procgen/parts/varn_exile_split.py` |
 | Colors and finish | `tools/procgen/styles/varn_exile.py` |
 | Measured table and its script | `tools/procgen/parts/varn_exile_data/shells.json`, `tools/refview/varn_exile_measure.py` |
 | Source model (Git LFS; credit in `docs/third-party.md`) | `assets/source/varn_exile/Varn_exile_RuHarus_Full.stl` |
-| Tests | `tools/procgen/tests/test_varn_exile.py`, `tests/integration/test_varn_exile.gd` |
+| Tests | `tools/procgen/tests/test_varn_exile.py`, `tests/integration/test_varn_exile.gd`, `test_joined_pieces.gd` |
 
 ### Measurements
 
@@ -41,7 +42,10 @@ long hull. The far mesh wears the same maps.
 
 ### The three ships it is made of
 
-`varn_exile_hull.PIECES`. No section and no shell lies in two of them. Today they fly as one ship.
+`varn_exile_hull.PIECES`. No section and no shell lies in two of them. They fly as one ship and come apart in a fight (`JoinedPieces`,
+`docs/architecture/capital-ships/carrier-launch.md`). `tools/procgen/parts/varn_exile_split.py` cuts them from the finished ship: `corner/` and `bridge/` are capitals of
+their own (`varn_exile_corner`, `varn_exile_bridge`), `parted/` holds the ship without one or both, and all wear the whole ship's maps. The ship's
+`cradles` give each one's place, mass and share.
 
 | Piece | Sections | Hull share | Plasma guns | Light guns | Drives |
 |---|---|---|---|---|---|

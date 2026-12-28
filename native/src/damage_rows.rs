@@ -663,6 +663,7 @@ impl ScsDamageStore {
             ("FLAG_DESTROYED", cap::FLAG_DESTROYED),
             ("BLOWN", cap::BLOWN),
             ("HEALED", cap::HEALED),
+            ("HULL_MAX", cap::HULL_MAX),
             ("ST_SEC_HEALTH", st::SEC_HEALTH),
             ("ST_SEC_LOST", st::SEC_LOST),
             ("ST_MOUNT_HEALTH", st::MOUNT_HEALTH),

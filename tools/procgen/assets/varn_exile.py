@@ -30,6 +30,7 @@ from ..parts import capital_fittings as fittings
 from ..parts import varn_exile_hull as hull
 from ..parts import varn_exile_paint as paint
 from ..parts import varn_exile_source as source
+from ..parts.varn_exile_split import split
 from ..styles.varn_exile import exile_style, lights
 
 ASSET_ID = "varn_exile"
@@ -138,7 +139,8 @@ def build(ctx: BuildContext) -> AssetOutputs:
         for key in FINE_MAPS:
             if path.name in (f"{ASSET_ID}_{key}.png.import", f"{ASSET_ID}_{key}_low.png.import"):
                 path.write_text(import_sidecar(key, high_quality=True), encoding="utf-8", newline="\n")
-    return out
+    # The ships it comes apart into are cut from the finished files; a small test build without far meshes has none.
+    return dataclasses.replace(out, files=(*out.files, *split(out.out_dir))) if ctx.option("far_mesh", True) else out
 
 
 __all__ = ["ASSET_ID", "GENERATOR_VERSION", "LENGTH_M", "SECTIONS", "SHIP_CLASS", "bridge", "build", "light_modules", "missing", "modules", "spec"]

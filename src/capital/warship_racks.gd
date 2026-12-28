@@ -75,7 +75,7 @@ static func make(ship: CapitalShip, raw: Array) -> WarshipRacks:
 	var type := StringName(str((raw[0] as Dictionary).get("craft", ""))) if not raw.is_empty() and raw[0] is Dictionary else &""
 	if not ShipCatalog.is_capital(type):
 		return null
-	var made := WarshipRacks.new()
+	var made: WarshipRacks = JoinedPieces.new() if (raw[0] as Dictionary).get("joined", false) else WarshipRacks.new()
 	made.name = NODE_NAME
 	made._ship = ship
 	made._type = type
@@ -91,10 +91,10 @@ static func of(ship: Node) -> WarshipRacks:
 ## Whether a capital of `type` carries warships on racks, and how many.
 static func carried(type: StringName) -> int:
 	var launches: Dictionary = CapitalData.hull_entry(String(type)).get("launches", {}) as Dictionary
+	var n: int = 0
 	for craft: Variant in launches:
-		if ShipCatalog.is_capital(StringName(str(craft))):
-			return int(launches[craft])
-	return 0
+		n += int(launches[craft]) if ShipCatalog.is_capital(StringName(str(craft))) else 0
+	return n
 
 
 # --- what others ask of any ship, with racks or without ------------------------------------------------------------------

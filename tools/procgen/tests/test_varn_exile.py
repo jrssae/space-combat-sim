@@ -19,10 +19,12 @@ from tools.procgen.core import collision as col
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import low_set_mb, over_budget, texture_mb
 from tools.procgen.core.context import BuildContext
+from tools.procgen.core.glb import read_glb
 from tools.procgen.parts import capital as cp
 from tools.procgen.parts import varn_exile_hull as hull
 from tools.procgen.parts import varn_exile_paint as paint
 from tools.procgen.parts import varn_exile_source as source
+from tools.procgen.parts import varn_exile_split as split
 from tools.procgen.styles.varn_exile import exile_style, lights, painted
 from tools.procgen.tests import crossing_checks
 from tools.procgen.tests.budget_table import read_budgets
@@ -86,6 +88,45 @@ class VarnExileBuild(unittest.TestCase):
             guns = [w["weapon"] for w in self.hp["weapons"] if w["section"] in own]
             self.assertEqual((guns.count(hull.PLASMA), guns.count(hull.LIGHT)), (plasma, light), piece)
             self.assertEqual(sum(e["section"] in own for e in self.hp["engines"]), drives, piece)
+
+    def test_the_lower_two_are_ships_of_their_own_cut_from_the_whole(self) -> None:
+        cradles = {c["name"]: c for c in self.hp["cradles"]}
+        self.assertEqual(tuple(cradles), split.LOWER)
+        drawn = {m: self._triangles(self.dir / f"varn_exile{m}.glb") for m in ("", "_far")}
+        for name, cradle in cradles.items():
+            folder = self.dir / name
+            manifest, points = manifest_io.read_manifest(folder), json.loads((folder / "hardpoints.json").read_text(encoding="utf-8"))
+            self.assertEqual((cradle["craft"], cradle["joined"], tuple(cradle["sections"])), (f"varn_exile_{name}", True, hull.PIECES[name]))
+            self.assertAlmostEqual(cradle["hull_share"], PIECE_SHARES[name], places=9)
+            self.assertEqual([v % 16.0 for v in cradle["position"]], [0.0] * 3, "whole tiles of the plating off the ship's own middle")
+            self.assertEqual([s["name"] for s in manifest["sections"]], [s for s in SECTIONS if s in hull.PIECES[name]])
+            self.assertAlmostEqual(sum(s["hull_share"] for s in manifest["sections"]), 1.0, places=6)
+            whole = {w["name"]: w for w in self.hp["weapons"]}
+            for gun in points["weapons"]:
+                np.testing.assert_allclose(np.add(gun["position"], cradle["position"]), whole[gun["name"]]["position"], atol=0.001)
+            self.assertNotIn("jump_point", points, "only the upper one opens a jump point")
+            box = [np.add(manifest[k], cradle["position"]) for k in ("aabb_min", "aabb_max")]
+            for entry in manifest["collision"]["pieces"]:
+                self.assertTrue((np.add(entry["aabb_min"], cradle["position"]) >= box[0] - 40.0).all() and (np.add(entry["aabb_max"], cradle["position"]) <= box[1] + 40.0).all())
+            for surface in manifest["mesh"]["surfaces"]:
+                self.assertTrue((folder / surface["albedo"]).resolve().is_file(), "it wears the whole ship's maps")
+        parted = json.loads((self.dir / split.PARTED / "manifest.json").read_text(encoding="utf-8"))["pieces"]
+        self.assertEqual(set(parted), {"upper", "upper_corner", "upper_bridge"})
+        for far, total in drawn.items():
+            count = {n: self._triangles(self.dir / n / f"varn_exile_{n}{far}.glb") for n in split.LOWER}
+            left = {n: self._triangles(self.dir / split.PARTED / f"varn_exile_{n}{far}.glb") for n in parted}
+            self.assertEqual(left["upper"] + sum(count.values()), total, "every face is on one of the three")
+            self.assertEqual({n: left[f"upper_{n}"] - left["upper"] for n in split.LOWER}, count)
+
+    def test_the_three_weigh_what_the_ship_weighs(self) -> None:
+        cradles = self.hp["cradles"]
+        self.assertTrue(all(0.1 < c["mass_kg"] / self.hp["mass_kg"] < 0.4 for c in cradles))
+        left = np.array(self.hp["inertia_estimate_kg_m2"]) - np.sum([c["inertia_kg_m2"] for c in cradles], axis=0)
+        self.assertTrue((left > 0.2 * np.array(self.hp["inertia_estimate_kg_m2"])).all(), "what is left still has turning of its own")
+
+    @staticmethod
+    def _triangles(path: Path) -> int:
+        return sum(len(p.indices) // 3 for p in read_glb(path).primitives)
 
     def test_the_plasma_guns_stand_at_the_corners_and_the_light_guns_in_the_hoods(self) -> None:
         plasma = [w for w in self.hp["weapons"] if w["weapon"] == hull.PLASMA]
