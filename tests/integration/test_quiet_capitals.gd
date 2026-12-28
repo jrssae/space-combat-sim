@@ -83,7 +83,7 @@ func test_an_enemy_warship_is_unknown_until_seven_and_a_half_kilometers() -> voi
 	var cap: CapitalShip = _capital(Factions.RAIDERS, 30.0 * KM)
 	var id: int = cap.targetable.get_instance_id()
 	await _ticks(3)
-	assert_gt(cap.targetable.broadcast_range_m, 100.0 * KM)
+	assert_gt(cap.targetable.broadcast_range_m, 40.0 * KM, "its broadcast would reach")
 	assert_eq([_on_radar(cap), _mark(cap), _hears(cap)], [-1, {}, false], "past the sensors it is not there")
 	assert_false(main.ship.targeting.select_id(id))
 	await _put(cap, 9.0 * KM)
@@ -132,14 +132,19 @@ func test_a_far_row_goes_by_the_same_rule() -> void:
 
 func test_friends_neutrals_and_what_a_mission_keeps_on_are_heard_as_ever() -> void:
 	var ally: CapitalShip = _capital(Factions.EARTH_ALLIANCE, 30.0 * KM, OMEGA)
-	var neutral: CapitalShip = _capital(&"narn", 31.0 * KM, &"narn_gquan")
+	var neutral: CapitalShip = _capital(&"narn", 23.0 * KM, &"narn_gquan")
 	var told: CapitalShip = _capital(Factions.RAIDERS, 32.0 * KM)
 	told.targetable.transponder_on = true
-	var liner: CapitalShip = _capital(Factions.RAIDERS, 34.0 * KM, &"ea_asimov")
+	var liner: CapitalShip = _capital(Factions.RAIDERS, 20.0 * KM, &"ea_asimov")
 	await _ticks(3)
 	for cap: CapitalShip in [ally, neutral, told, liner]:
 		assert_true(_hears(cap), String(cap.type_id))
 		assert_false(bool(_mark(cap).get("unknown", true)), String(cap.type_id))
+	await _put(neutral, 31.0 * KM)
+	await _put(liner, 34.0 * KM)
+	assert_false(_hears(neutral), "a stranger's warship past the sensors")
+	assert_false(_hears(liner), "a civilian hull past them")
+	await _put(neutral, 23.0 * KM)
 	told.targetable.transponder_on = false
 	Factions.apply_overrides([{"a": &"narn", "b": Factions.EARTH_ALLIANCE, "relation": Factions.Relation.HOSTILE}] as Array[Dictionary])
 	await _ticks(3)

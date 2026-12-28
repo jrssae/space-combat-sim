@@ -151,7 +151,7 @@ func test_the_sharlin_is_seen_but_silent_until_it_is_locked_and_then_it_is_named
 	var sharlin: CapitalShip = _capital(SHARLIN, MINBARI, "SHARLIN", _at(9.0 * KM))
 	var id: int = sharlin.targetable.get_instance_id()
 	await _ticks(17)
-	assert_gt(sharlin.targetable.broadcast_range_m, 100.0 * KM, "a destroyer broadcasts far")
+	assert_gt(sharlin.targetable.broadcast_range_m, 40.0 * KM, "a destroyer broadcasts far")
 	assert_false(core.hears(main.ship.get_instance_id(), id))
 	var radar: RadarContacts = RadarContacts.gather(get_tree(), main.ship, 25.0 * KM)
 	assert_true(radar.ids.has(id), "it is on the radar")
@@ -173,7 +173,7 @@ func test_the_sharlin_is_seen_but_silent_until_it_is_locked_and_then_it_is_named
 	assert_true(scout.ship.is_inside_tree())
 
 
-func test_past_the_sensors_a_hostile_sharlin_is_not_there_and_a_neutral_one_is() -> void:
+func test_past_the_sensors_a_sharlin_is_not_there_and_a_neutral_one_nearer_is_named() -> void:
 	var sharlin: CapitalShip = _capital(SHARLIN, MINBARI, "SHARLIN", _at(30.0 * KM))
 	var id: int = sharlin.targetable.get_instance_id()
 	await _ticks(17)
@@ -190,10 +190,18 @@ func test_past_the_sensors_a_hostile_sharlin_is_not_there_and_a_neutral_one_is()
 	Factions.apply_overrides([{"a": MINBARI, "b": Factions.EARTH_ALLIANCE, "relation": Factions.Relation.NEUTRAL}] as Array[Dictionary])
 	await _ticks(17)
 	assert_eq(_state(main.ship, sharlin.targetable)[Stealth.Lock.NEEDED], 0, "a neutral's ship takes no lock")
+	assert_false(core.hears(main.ship.get_instance_id(), id), "a stranger's is heard no farther than the sensors see")
+	assert_false(main.ship.targeting.select_id(id))
+	Settings.set_value(&"tier_radius_m", 200.0 * KM)
+	await _ticks(17)
+	await _put(sharlin, _at(24.0 * KM), 17)
 	assert_true(core.hears(main.ship.get_instance_id(), id))
 	assert_true(_heard_by_ai(id))
 	assert_eq(_mark(id)["label"], sharlin.targetable.class_label if not sharlin.targetable.class_label.is_empty() else "SHARLIN")
 	assert_true(main.ship.targeting.select_id(id))
+	Settings.set_value(&"tier_radius_m", 5.0 * KM)
+	await _ticks(17)
+	assert_true(sharlin.is_tier_parked())
 	assert_gt(TierTargets.gather(get_tree(), main.ship.global_position, main.ship.get_instance_id(), 25.0 * KM).ids.find(id), -1)
 
 

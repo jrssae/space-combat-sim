@@ -99,7 +99,7 @@ func test_it_spawns_named_and_wears_its_name() -> void:
 	assert_eq(cap.targetable.display_name, "EAS Hyperion", "the show's ship first")
 	assert_eq(cap.faction, Factions.EARTH_ALLIANCE)
 	assert_eq(cap.capital_class, &"destroyer", "a destroyer's drive recharge and a capital's broadcast (T03)")
-	assert_almost_eq(cap.targetable.broadcast_range_m, 5.0e5, 1e-3, "heard as a capital, 500 km out (Q51)")
+	assert_almost_eq(cap.targetable.broadcast_range_m, 1.0e5, 1e-3, "a warship is heard 100 km out")
 	assert_almost_eq(cap.jump_drive.recharge_s, 90.0, 1e-6)
 	assert_eq(cap.spec.hull_max, 17000.0, "the loadout's hull points (T03, Q53)")
 	assert_true(cap.can_open_jump_point(), "it opens its own points (Q49)")

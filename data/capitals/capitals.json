@@ -33,9 +33,8 @@
   "window_s": 30.0
  },
  "broadcast_range_m": {
-  "cruiser": 200000.0,
-  "capital": 500000.0,
-  "dreadnought": 1000000.0
+  "civilian": 25000.0,
+  "capital": 100000.0
  },
  "carrier_doctrine": {
   "raiders": {

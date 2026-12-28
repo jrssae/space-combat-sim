@@ -268,7 +268,7 @@ pieces within 2 cm, facing the same way, overlapping): 481 pairs before, mostly 
 
 ### In the game
 
-`assets/ships/ea_omega.tres`, catalogue `ea_omega`, capital class `destroyer` (heard 500 km out, a 90 s jump recharge):
+`assets/ships/ea_omega.tres`, catalogue `ea_omega`, capital class `destroyer` (heard 100 km out, a 90 s jump recharge):
 1.05e9 kg, 7 m/s2 on its four mains with stand-in retros at half a main (reaction, Q51: no flip), turns at 18 degrees a
 second, a half turn in 14.0 s (`data/capitals/handling.json`), 30 000 hull points, opens its own jump points. `CapitalShip` builds it; the drum is a `CapitalRotor`
 (an `AnimatableBody3D`, as the station's drum) whose hits are named `drum_hub`, `hangar_r` or `hangar_l`. Destroyed, it leaves

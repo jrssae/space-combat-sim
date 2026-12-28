@@ -11,7 +11,7 @@ file on 2026-12-14 (T127). The other §22 pages say how each part was built. D12
   the sections) flown through the native flight step; a `RigidBody3D` with zero damping (`DAMP_MODE_REPLACE`), forces
   re-applied every tick; compound collision from the manifest; rotating sections as `AnimatableBody3D` (the Omega's drum).
 - Hit volumes per section in the native core, so the hit sweep, the rams and the turrets' line of fire see the real
-  shape; `Targetable` kind `CAPITAL`, broadcast range by class; the low-attention tier carries capitals and hulks as rows.
+  shape; `Targetable` kind `CAPITAL`, a broadcast range; the low-attention tier carries capitals and hulks as rows.
 - Jump capability per class (Q22).
 - Propulsion per hull (Q51): `reaction` hulls brake on retros where they have them, else flip and burn; `gravitic` hulls push
   along any axis at a fraction of their forward thrust and never flip. Broadcast range by class (Q51).

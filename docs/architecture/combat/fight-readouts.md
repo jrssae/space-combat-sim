@@ -39,8 +39,9 @@ native/src/stealth.rs              who hears an enemy warship, and from how near
 - **Enemy warships keep their transponders off** (`Stealth.Level.QUIET`, `stealth::reach_to`). Past the sensors one is not there. Nearer it is
   an unknown contact until 7.5 km (`TargetCategories.CAPITAL_IDENT_M`, half as far again as a fighter), then known, and known for as long as it
   stays selected. No lock is needed to fire at it.
-  - It is heard by all but its enemies, as those see its faction: a disguised renegade is heard until it gives itself away. Civilian hulls and
-    stations keep theirs on. A Minbari ship with stealth goes by its own rule ([§22.24](../capital-ships/stealth.md)).
+  - Its friends hear it 100 km out, a people that is neither its friend nor its enemy as far as the sensors see, 25 km
+    (`stealth::STRANGER_M`), each by the faction it shows: a disguised renegade is heard until it gives itself away. Civilian hulls
+    (25 km) and stations keep theirs on. A Minbari ship with stealth goes by its own rule ([§22.24](../capital-ships/stealth.md)).
   - The one answer (`Targetable.broadcast_to`, the core's `reach_to`) serves the radar, the target's box, name, bar and wireframe, the menu
     and its parts, the far marks, and what a computer's pilot may select. A pilot sent at a named ship still finds it: its order says where.
   - **A mission may keep one on:** `"transponder": true` on a `capitals` or `fleets` line, `Targetable.transponder_on` in code. A free flight

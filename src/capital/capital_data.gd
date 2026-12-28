@@ -2,7 +2,7 @@ class_name CapitalData
 extends RefCounted
 ## The capital ships' tuning (M8-T08, D83), read once from `data/capitals/capitals.json`: how long each class's jump drive
 ## needs after a jump before it can open another point, each faction's carrier doctrine (when its fighters go home and
-## when the carrier flees; `CarrierTactics.DEFAULTS` lists the keys), how far each class is heard (M10-T07, Q51), and how its
+## when the carrier flees; `CarrierTactics.DEFAULTS` lists the keys), how far a big ship is heard, and how its
 ## sections and mounts take damage (M10-T08, D12.5), the blasts' table (M10-T09, D12.6, `BlastTable`) and how a disabled hull
 ## winds down and which ships never leave one (M10-T10, D12.7). Pure apart from the reads.
 
@@ -43,13 +43,13 @@ static func jump_hold_s(type_id: StringName, cls: StringName) -> float:
 	return maxf(float(held.get(String(type_id), held.get(String(cls), held.get("default", DEFAULT_JUMP_HOLD_S)))), 1.0)
 
 
-## How far a capital of `cls` is heard, by every side, m (M10-T07, Q51): the file's `broadcast_range_m` for the class, or its
-## `capital` value for a class it does not name (destroyers, carriers).
-static func broadcast_range_m(cls: StringName) -> float:
+## How far a big ship is heard, m: the file's `broadcast_range_m` for a `civilian` hull or a warship (`capital`). A people that is
+## no friend of a warship's hears it no farther than its sensors see (`Stealth.reach_to`).
+static func broadcast_range_m(civilian: bool) -> float:
 	var table: Variant = _read().get("broadcast_range_m")
 	if not (table is Dictionary):
 		return 0.0
-	var value: Variant = (table as Dictionary).get(String(cls), (table as Dictionary).get("capital"))
+	var value: Variant = (table as Dictionary).get("civilian" if civilian else "capital")
 	return maxf(float(value), 0.0) if value is float or value is int else 0.0
 
 

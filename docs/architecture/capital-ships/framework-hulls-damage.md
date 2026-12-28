@@ -76,8 +76,8 @@ src/capital/capital_lights.gd      CapitalLights: the switch of its outside ligh
 - **The body.** `CapitalShip.create(type, faction, name, velocity)` reads the catalogue entry (`role: capital`, its
   `capital_class`), the `ShipSpec` and the manifest: mass and inertia from the spec, the centre of mass from the hardpoints, no
   damping (`DAMP_MODE_REPLACE`), the hull piece's sections as `CollisionShape3D`s on the one body (Jolt's compound), drawn as
-  the hull piece (`RenderPiece`). `Targetable` of kind capital, heard as far as its class broadcasts by all but its enemies ([§15.17](../combat/fight-readouts.md); `CapitalData`,
-  Q51: cruiser 200 km, capital 500 km, dreadnought 1 000 km); its hull points are its sections' (T08, below).
+  the hull piece (`RenderPiece`). `Targetable` of kind capital, heard as far as it broadcasts by its friends ([§15.17](../combat/fight-readouts.md); `CapitalData`,
+  a warship 100 km, a civilian hull 25 km); its hull points are its sections' (T08, below).
 - **Flight.** The hardpoints' `engines[]` become the step's mains with a stand-in retro at each main's place, pointing the other
   way (`CapitalPropulsion.layout`; an engine on the centre line counts on both sides). A `reaction` spec flies as written: its
   `pod_retro_thrust` is its retros (0: none, and the helm flips it: it turns toward the change, burns, turns back; under 3 m/s it

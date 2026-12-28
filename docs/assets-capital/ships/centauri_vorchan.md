@@ -98,7 +98,7 @@ light loses most of itself there (the default is SMAA). The Primus's battle lase
 
 ### In the game
 
-`assets/ships/centauri_vorchan.tres` and `centauri_vorchan_ii.tres`, catalog ids the same, capital class `cruiser` (heard 200 km
+`assets/ships/centauri_vorchan.tres` and `centauri_vorchan_ii.tres`, catalog ids the same, capital class `cruiser` (heard 100 km
 out), `centauri` doctrine. Names come from the Centauri list.
 
 | | Vorchan | Vorchan II |

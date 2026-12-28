@@ -220,7 +220,7 @@ fn a_neutral_friend_a_wreck_and_a_sheltered_ship_give_nothing() {
     f.tick(0);
     assert!(!locks(&f.rows, omega, sharlin), "a friend that is no enemy of the ship tells no one");
     assert!(!f.state(near, sharlin).needed, "and needs no lock itself");
-    assert_eq!(f.reach(near, sharlin), 500_000.0, "it hears the ship as ever");
+    assert_eq!(f.reach(near, sharlin), STRANGER_M, "it hears the ship as far as its sensors see");
     f.rows.faction_ix[near] = EA;
     for gone in [FLAG_HULK, FLAG_DISABLED, FLAG_SHELTERED] {
         f.rows.flags[near] = FLAG_HULL_ACTIVE | gone;
@@ -316,7 +316,7 @@ fn a_hostile_warship_is_silent_until_it_is_near_enough_to_tell_and_needs_no_lock
     let onlooker = f.ship(WARSHIP, ONLOOKER, 9000.0, NONE);
     let kin = f.ship(WARSHIP, MINBARI, 90_000.0, NONE);
     assert_eq!(f.reach(pilot, carrier), 0.0);
-    assert_eq!([f.reach(onlooker, carrier), f.reach(kin, carrier)], [500_000.0; 2], "all but its enemies hear it");
+    assert_eq!([f.reach(onlooker, carrier), f.reach(kin, carrier)], [STRANGER_M, 500_000.0], "all but its enemies hear it");
     assert!(locks(&f.rows, pilot, carrier) && !hides(&f.rows, &f.table, pilot, carrier));
     assert_eq!((level(&f.rows, carrier), f.spotted(carrier)), (NONE, 0), "it has no stealth");
     f.put(pilot, 7500.0);
@@ -325,6 +325,35 @@ fn a_hostile_warship_is_silent_until_it_is_near_enough_to_tell_and_needs_no_lock
     f.rows.roles.resize(f.rows.body_ids.len(), ROLE_COMBAT);
     f.rows.roles[carrier] = ROLE_CIVILIAN;
     assert_eq!(f.reach(pilot, carrier), 500_000.0, "a civilian hull keeps its transponder on");
+}
+
+#[test]
+fn a_friend_hears_a_warship_as_far_as_it_broadcasts_and_a_stranger_as_far_as_the_sensors_see() {
+    let mut f = Fleet::new();
+    let quiet = f.ship(WARSHIP, EA, 0.0, QUIET);
+    let stealthy = f.ship(WARSHIP, EA, 0.0, SHARED);
+    let open = f.ship(WARSHIP, EA, 0.0, NONE);
+    let kin = f.ship(FIGHTER, EA, 90_000.0, NONE);
+    let ally = f.ship(FIGHTER, ONLOOKER, 90_000.0, NONE);
+    let stranger = f.ship(FIGHTER, MINBARI, 90_000.0, NONE);
+    f.table = {
+        let mut t = vec![NEUTRAL; SIDES * SIDES];
+        for (a, b) in [(EA, EA), (EA, ONLOOKER), (ONLOOKER, EA)] {
+            t[a as usize * SIDES + b as usize] = FRIENDLY;
+        }
+        Relations::new(SIDES, &t).expect("four factions")
+    };
+    for warship in [quiet, stealthy] {
+        assert_eq!([f.reach(kin, warship), f.reach(ally, warship)], [500_000.0; 2], "its own side and a friend");
+        assert_eq!(f.reach(stranger, warship), STRANGER_M, "a stranger");
+    }
+    assert_eq!(f.reach(stranger, open), 500_000.0, "one told to keep its transponder on is heard by all");
+    f.rows.reach[quiet] = 9000.0;
+    assert_eq!(f.reach(stranger, quiet), 9000.0, "never farther than it broadcasts");
+    f.rows.roles.resize(f.rows.body_ids.len(), ROLE_COMBAT);
+    f.rows.roles[quiet] = ROLE_CIVILIAN;
+    f.rows.reach[quiet] = 25_000.0;
+    assert_eq!(f.reach(stranger, quiet), 25_000.0, "a civilian hull by its own broadcast");
 }
 
 #[test]

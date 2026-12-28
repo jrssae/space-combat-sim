@@ -94,7 +94,7 @@ func test_the_body_is_built_from_its_spec_and_manifest_with_no_damping() -> void
 	assert_eq(cap.angular_damp_mode, RigidBody3D.DAMP_MODE_REPLACE)
 	assert_eq(cap.gravity_scale, 0.0)
 	assert_eq(cap.targetable.kind, Targetable.Kind.CAPITAL)
-	assert_almost_eq(cap.targetable.broadcast_range_m, 2.0e5, 1e-3, "a cruiser is heard 200 km out (Q51)")
+	assert_almost_eq(cap.targetable.broadcast_range_m, 1.0e5, 1e-3, "a warship is heard 100 km out")
 	assert_eq(cap.capital_class, &"cruiser")
 	var manifest: Dictionary = MeshAssets.read_manifest("capital_test_cruiser")
 	var hull_shapes: int = 0

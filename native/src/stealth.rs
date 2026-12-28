@@ -20,6 +20,8 @@ pub const QUIET: u8 = 3;
 pub const PASS_TICKS: i64 = 15;
 /// How far a hostile stealthy ship is heard once it is locked, m: enough to name it, never past the sensors.
 pub const NAMED_M: f64 = 1.0;
+/// How far a warship is heard by a people that is no friend of its own, m: as far as the sensors see.
+pub const STRANGER_M: f64 = 25_000.0;
 /// How near a ship must be to tell what a hostile warship is, m: half as far again as for a fighter.
 pub const CAPITAL_IDENT_M: f64 = 7500.0;
 /// A hull with a radius above this looks from a warship's distance, a smaller one from a fighter's, m.
@@ -32,6 +34,11 @@ const KIND_MISSILE: u8 = 3;
 // Whether faction `side` takes row `j` for an enemy, by the faction the ship shows it.
 fn is_foe(rows: &Rows, relations: &Relations, side: u32, j: usize) -> bool {
     relations.of(side, rows.seen_ix(j, side)) == HOSTILE
+}
+
+// Whether faction `side` takes row `j` for a friend's or its own, by the faction the ship shows it.
+fn is_friend(rows: &Rows, relations: &Relations, side: u32, j: usize) -> bool {
+    relations.of(side, rows.seen_ix(j, side)) == FRIENDLY
 }
 
 /// Row `j`'s stealth now: a disabled ship or a hulk has none left.
@@ -88,7 +95,8 @@ pub fn stand_off_m(rows: &Rows, r: usize, j: usize) -> f64 {
 }
 
 /// How far row `j`'s broadcast reaches the ship of row `r` (none for an observer without a row), m: a hostile stealthy ship is
-/// silent, and only named once it is locked; any other hostile warship once it is within `CAPITAL_IDENT_M`.
+/// silent, and only named once it is locked; any other hostile warship once it is within `CAPITAL_IDENT_M`. A warship that is
+/// neither a friend's nor hostile is heard no farther than `STRANGER_M`.
 pub fn reach_to(rows: &Rows, relations: &Relations, r: Option<usize>, j: usize) -> f64 {
     match r {
         Some(r) if is_quiet(rows, j) && is_foe(rows, relations, rows.faction_ix[r], j) => {
@@ -97,6 +105,9 @@ pub fn reach_to(rows: &Rows, relations: &Relations, r: Option<usize>, j: usize) 
         }
         Some(r) if level(rows, j) != NONE && is_foe(rows, relations, rows.faction_ix[r], j) => {
             if locks(rows, r, j) { NAMED_M } else { 0.0 }
+        }
+        Some(r) if (is_quiet(rows, j) || level(rows, j) != NONE) && !is_friend(rows, relations, rows.faction_ix[r], j) => {
+            rows.reach[j].min(STRANGER_M)
         }
         _ => rows.reach[j],
     }

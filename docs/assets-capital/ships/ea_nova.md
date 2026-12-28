@@ -113,7 +113,7 @@ checked at 1 455 m.
 
 ### In the game
 
-`assets/ships/ea_nova.tres`, catalogue `ea_nova`, capital class `dreadnought` (heard 1 000 km out, Q51; gates and other ships' points
+`assets/ships/ea_nova.tres`, catalogue `ea_nova`, capital class `dreadnought` (heard 100 km out; gates and other ships' points
 only, Q171), 45 000 hull points (T90). `CapitalShip` builds it; destroyed, it leaves play through the destruction director.
 `capital spawn ea_nova` names it from the list (`EAS Schwarzkopf`, `EAS Nimitz`, ...).
 

@@ -25,7 +25,7 @@ static func _point(dock: ShipDock, title: String, class_text: String, wire: Stri
 	var ship: CapitalShip = dock.ship
 	var act := TargetInteraction.new(NavPoint.KIND_DOCK, ShipDock.LABEL_DOCK, action, Callable(), float(dock.options["range_m"]))
 	var point: NavPoint = NavPoint.make("%s %s" % [ship.targetable.display_name, title], act,
-			CapitalData.broadcast_range_m(ship.capital_class))
+			ship.targetable.broadcast_range_m)
 	point.class_text = class_text
 	point.wire = wire
 	point.home_id = StringName(ship.targetable.display_name)

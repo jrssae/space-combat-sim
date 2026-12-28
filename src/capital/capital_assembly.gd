@@ -108,7 +108,7 @@ static func _build_hull(ship: CapitalShip, entry: Dictionary, display_name: Stri
 		ship.targetable.role = Targetable.Role.CIVILIAN
 		if not CapitalOrderSet.is_armed(ship.hardpoints()):
 			SimCore.set_harmless(ship.get_instance_id())
-	ship.targetable.broadcast_range_m = CapitalData.broadcast_range_m(ship.capital_class)
+	ship.targetable.broadcast_range_m = CapitalData.broadcast_range_m(ship.civilian)
 	ship.add_child(ship.targetable)
 	ship.targetable.disguise_as(Factions.table().transponder(ship.faction))  # capitals broadcast it too
 	ship.targetable.set_stealth(Stealth.level_for(ship.type_id))
