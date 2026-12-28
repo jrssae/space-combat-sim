@@ -72,8 +72,9 @@ func test_hud_colors_are_distinct_and_line_work_stays_green() -> void:
 	assert_ne(colors[0], colors[2])
 	assert_ne(colors[1], colors[2])
 	assert_eq(Factions.HUD_LINE_COLOR, Color(0.55, 1.0, 0.6))
-	for color: Color in TargetCategories.COLORS.values():
-		assert_ne(color, Factions.HUD_LINE_COLOR, "category colours never reuse the HUD line green")
+	for category: TargetCategories.Category in TargetCategories.COLORS:
+		if category != TargetCategories.Category.OBJECTIVES:  # they are the HUD's own green
+			assert_ne(TargetCategories.COLORS[category], Factions.HUD_LINE_COLOR, "no ship's category reuses the HUD line green")
 
 
 func test_hud_color_through_the_relation_query() -> void:
