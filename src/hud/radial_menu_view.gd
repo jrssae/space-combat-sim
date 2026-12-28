@@ -127,6 +127,8 @@ func paint(canvas: Control) -> void:
 		var middle: Vector2 = RadialLayout.label_pos(at, RadialLayout.label_radius(size), i, count)
 		var sub: String = str(slot.get("sub", ""))
 		var label: String = str(slot.get("label", ""))
+		middle.x = at.x + inside_rim(size, middle - at, minf(font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
+				text_size(font, label, LABEL_PX * s, room)).x, room))
 		_centred(canvas, font, label, middle + Vector2(0.0, (-2.0 if not sub.is_empty() else 8.0) * s), LABEL_PX * s, color, room)
 		if not sub.is_empty():
 			_centred(canvas, font, sub, middle + Vector2(0.0, 22.0 * s), SUB_PX * s, Color(color.r, color.g, color.b, 0.85), room)
@@ -161,6 +163,14 @@ static func text_size(font: Font, text: String, px: float, room: float) -> int:
 ## How wide a label or its second line may be on a ring of `count` in a window of `size`: its slice where the labels stand.
 static func label_room(size: Vector2, count: int) -> float:
 	return 2.0 * RadialLayout.label_radius(size) * sin(PI / float(maxi(count, 2))) * 0.92
+
+
+## Where a label `width` wide, meant to stand on `middle` from the ring's center, is centered across: farther in when it would reach past
+## the rim beside it.
+static func inside_rim(size: Vector2, middle: Vector2, width: float) -> float:
+	var outer: float = RadialLayout.outer_radius(size)
+	var most: float = maxf(sqrt(maxf(outer ** 2 - middle.y ** 2, 0.0)) - width * 0.5 - outer * 0.03, 0.0)
+	return clampf(middle.x, -most, most)
 
 
 # One line centred on `middle`, shrunk and then cut to fit `room`, with a shadow so it reads over a bright view.

@@ -40,7 +40,7 @@ const NAMES: Dictionary = {Category.ENEMIES: "ENEMIES", Category.ALLIES: "ALLIES
 const COLORS: Dictionary = {Category.ENEMIES: Factions.HOSTILE_COLOR, Category.ALLIES: Factions.FRIENDLY_COLOR,
 		Category.CIVILIAN: Factions.CIVILIAN_COLOR, Category.UNKNOWN: Factions.UNIDENTIFIED_COLOR,
 		Category.NAVIGATION: Color(0.33, 0.9, 0.9), Category.MILITARY: Factions.MILITARY_COLOR,
-		Category.OBJECTIVES: Color(1.0, 0.85, 0.29)}
+		Category.OBJECTIVES: Factions.HUD_LINE_COLOR}  # as the HUD's list and the waypoint's mark
 ## The categories a contact on the radar can be, in `Category` order (`radar_kernel::CATEGORY_*`).
 const RADAR_CATEGORIES: int = 6
 ## How the radar's kernel is told a neutral people from the other neutrals, after `Factions.Relation`'s three

@@ -218,3 +218,16 @@ func test_the_console_drops_them_without_a_word() -> void:
 	assert_true(_run("encounters clear").ok)
 	assert_false(_has_one())
 	assert_false(_status().begins_with("OBJECTIVE"))
+
+
+func test_objectives_are_green_as_the_hud_and_their_labels_stay_inside_the_ring() -> void:
+	assert_eq(TargetCategories.COLORS[TargetCategories.Category.OBJECTIVES], Factions.HUD_LINE_COLOR)
+	var size := Vector2(1920.0, 1080.0)
+	var outer: float = RadialLayout.outer_radius(size)
+	for count: int in range(2, 9):
+		var width: float = RadialMenuView.label_room(size, count) * 0.8
+		for i: int in count:
+			var middle: Vector2 = RadialLayout.label_pos(Vector2.ZERO, RadialLayout.label_radius(size), i, count)
+			var x: float = RadialMenuView.inside_rim(size, middle, width)
+			assert_lt(Vector2(absf(x) + width * 0.5, middle.y).length(), outer, "%d of %d" % [i, count])
+	assert_eq(RadialMenuView.inside_rim(size, Vector2(170.0, 98.0), 40.0), 170.0, "a short one stays in the middle of its slice")
