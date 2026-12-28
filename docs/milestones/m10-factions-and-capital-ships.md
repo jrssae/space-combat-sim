@@ -21,8 +21,7 @@ The Q table is in [m10/decisions.md](m10/decisions.md); a new answer goes there,
 
 ## The hulls
 
-The references are the maintainer's STL files and images in `references/` (gitignored; never traced
-or reused). Names follow the show (EA is Earth Alliance, ISA the Interstellar Alliance); T01 confirms each
+The references are the maintainer's STL files and images in `references/` (gitignored). Names follow the show (EA is Earth Alliance, ISA the Interstellar Alliance); T01 confirms each
 identification, its length (Q4) and the fighters it launches.
 
 Each hull's faction, role, references and launches are on its task's page, under "Hull".
@@ -41,8 +40,7 @@ In: the Goal, by the task table; console, settings and `info.md` kept current.
 Out:
 - The Thunderbolt's unlock: M11.
 - M9.5's follow-ups (Q37).
-- Commanding fleets.
-- Boarding and salvaging hulks.
+- Commanding fleets; boarding and salvaging hulks.
 - Story missions with the fleets (a milestone each); voiced lines (M103).
 
 ## Design
