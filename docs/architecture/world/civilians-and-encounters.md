@@ -135,13 +135,19 @@ src/encounters/encounter_plan.gd       RefCounted, pure: the schedule and each e
 src/encounters/encounter_event.gd      RefCounted, pure: one event's kind, ships, offsets, velocities, routes, pods
 src/encounters/encounter_director.gd   node under Main (pausable): pools, starts, the cap, releases; `encounter_placer.gd` places a ship, `encounter_pools.gd` reads the pools file
 src/encounters/encounter_console.gd    command and provider `encounters`
+src/encounters/free_flight_events.gd   the one owner of the event in progress (`free_flight_event.gd`); `encounter_watch.gd` says when a raid or a patrol is over
 src/encounters/capital_encounters.gd   warships in free flight, on a clock of their own (docs/missions/fleets.md "Capital encounters"); `capital_event_data.gd`, `capital_event_spot.gd`
 data/encounters/free_flight.json       the pools built when encounters turn on, and the kinds' weights
 tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/fixtures/encounters/small.json
 ```
 
+- **One event at a time** (Q605). A raid, a patrol, a capital encounter, or a raid on the station starts only while `FreeFlightEvents` has none in
+  progress; one that comes due meanwhile is dropped. The wait for the next begins when the event is over: its raiders are beaten, gone,
+  or adrift; the ship it was about is safe or lost; or its time is up (raid 7 minutes, raid on the station 10, patrol 5, a capital
+  encounter its `stay_s` and 3 minutes for a fleet that never comes). Then one is drawn, a capital encounter that is due first. Civilian traffic is
+  no event and goes on. The console may force one during another, and says so.
 - **Plan.** Event `i` is due `interval * (1 + 0.5 * (2u - 1))` of encounter time (sim seconds with encounters on) after event
-  `i - 1` started (event 0: after encounters turn on), so gaps run from half to one and a half intervals (60-180 s at the default
+  `i - 1` started, or was over when it was an event that others wait for (event 0: after encounters turn on), so gaps run from half to one and a half intervals (60-180 s at the default
   120) whatever held an event back (M7-T56: an absolute slot let one held event bunch the next ones up behind it). Its kind (weights raid 0.4, patrol 0.25, traffic 0.35
   from the pools file), sizes, directions (within 30 degrees of the horizontal plane), ranges and hulls are each `hash([seed, i,
   salt])`: an event never depends on what was drawn before it. Raids: 2-6 raiders around one jump point 6-12 km from their target,

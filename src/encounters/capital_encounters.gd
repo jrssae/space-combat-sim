@@ -4,7 +4,8 @@ extends CommsOrders
 ## pools file's `capital` names (`CapitalEventData`). A child of the `EncounterDirector`, running while it is on, on a clock of its own:
 ## the smaller encounters come as they would without it.
 ##
-## One at a time, and the wait for the next runs from the end of the last. An event whose free flight switch is off does not come; one
+## One at a time, and only while nothing else is in progress in free flight (`FreeFlightEvents`, which it tells when one begins and when it is
+## decided); the wait for the next runs from the end of the last. An event whose free flight switch is off does not come; one
 ## that finds no clear place (`CapitalEventSpot`) gives way to another that is built, else it waits.
 ##
 ## Building a warship takes a moment, so the next few events' fleets are built behind the loading screen (`FleetSpawner`, waiting out of
@@ -29,6 +30,10 @@ const QUIET_S: float = 60.0
 ## Whoever has not found a way out by then is let go once the player is this far off, s and m.
 const LEAVING_S: float = 300.0
 const FAR_M: float = 20000.0
+## A fleet that has not come by this long after its event's time never will; ships still here this long after it was over are stuck: both are let
+## go wherever the player is, so that nothing holds back the events after them, s.
+const ARRIVE_MOST_S: float = 180.0
+const LEAVING_MOST_S: float = 900.0
 ## Wrecks kept, the newest, while the player is near them (`FleetRelease.drop_far_hulks`).
 const MAX_HULKS: int = 2
 ## Warships keep this far from the station, those of its enemies much farther, and from the gate, other warships and a planet, m.
@@ -75,6 +80,9 @@ var pool_before: Dictionary[StringName, int] = {}
 var story: CapitalEventStory = null
 ## Milliseconds the last fleets took to build.
 var build_ms: int = 0
+
+## The event in play as free flight's one event in progress.
+var current: FreeFlightEvent = null
 
 var _built: Array[Dictionary] = []  # {event, index, sides, groups}, in the order they were drawn
 var _sides: Array[Dictionary] = []
@@ -156,7 +164,7 @@ func _physics_process(delta: float) -> void:
 	_drop_hulks()
 	match phase:
 		Phase.WAITING:
-			if director.on and due_in_s <= 0.0 and not _start_any():
+			if director.on and is_due() and director.is_quiet() and not _start_any():
 				due_in_s = AGAIN_S  # nowhere is clear now: it looks again when the player has flown on
 		Phase.PLAYING:
 			_step_play()
@@ -164,7 +172,12 @@ func _physics_process(delta: float) -> void:
 			_step_leaving()
 
 
-## Starts event `id` now, whatever its time (the console's). "" or why not.
+## Whether the next one is due: it comes as soon as nothing else is in progress.
+func is_due() -> bool:
+	return phase == Phase.WAITING and due_in_s <= 0.0
+
+
+## Starts event `id` now, whatever its time and whatever else is in progress (the console's). "" or why not.
 func force(id: StringName) -> String:
 	if phase != Phase.WAITING:
 		return "%s is still in play" % event["id"]
@@ -255,6 +268,10 @@ func _start(i: int) -> bool:
 			here += 1
 	_turn_to(Phase.PLAYING)
 	_quiet_s = 0.0
+	current = director.events.begin(FreeFlightEvent.CAPITAL, String(last_id), float(event["stay_s"]) + ARRIVE_MOST_S,
+			func() -> StringName: return story.outcome if story != null else FreeFlightEvent.GONE)
+	if not groups[0].hulls().is_empty():
+		current.subject = groups[0].hulls()[0].targetable
 	_call(places)
 	story.tell(&"start")
 	return true
@@ -384,12 +401,14 @@ func _step_play() -> void:
 		_near()
 	_acts.step()
 	if not _due().all(func(g: FleetGroup) -> bool: return g.state == FleetGroup.State.HERE):
+		if _phase_s >= float(event["stay_s"]) + ARRIVE_MOST_S:
+			_end()
 		return
 	var how: StringName = story.ending()
 	if not how.is_empty():
-		story.end(how)
+		_decided(how)
 	elif _phase_s >= float(event["stay_s"]) or _acts.cleared and _quiet_s >= PART_S:
-		story.end(CapitalEventStory.OVER if story.near or event["near_m"] >= CapitalEventSpot.FAR_M else CapitalEventStory.IGNORED)
+		_decided(CapitalEventStory.OVER if story.near or event["near_m"] >= CapitalEventSpot.FAR_M else CapitalEventStory.IGNORED)
 	_quiet_s = _quiet_s + CHECK_S if (not story.outcome.is_empty() or _acts.cleared) and not _hunts_on() else 0.0
 	if (_phase_s >= float(event["stay_s"]) or _quiet_s >= (PART_S if _acts.cleared else QUIET_S)) and _acts.ready_to_leave():
 		for group: FleetGroup in _due():
@@ -397,6 +416,12 @@ func _step_play() -> void:
 		_turn_to(Phase.LEAVING)
 	elif _all_far():
 		_end()
+
+
+# It has ended `how` (the first time that is known counts); what is left of it may be about for a while yet.
+func _decided(how: StringName) -> void:
+	story.end(how)
+	director.events.end(current, story.outcome)
 
 
 # Whether a ship of a people that hunts still has a craft close by to go for: it leaves after that.
@@ -430,6 +455,7 @@ func _near() -> void:
 		if not places.is_empty():
 			_call_in(k, places[0])
 			_phase_s = 0.0  # the event is only beginning
+			current.most_s += current.age_s()
 
 
 func _step_leaving() -> void:
@@ -438,13 +464,14 @@ func _step_leaving() -> void:
 	_acts.wait_to_leave()
 	var transits: VortexTransits = VortexTransits.of(services.world)
 	if _due().all(func(g: FleetGroup) -> bool: return FleetRelease.is_gone(g, transits)) or _all_far() \
-			or _phase_s > LEAVING_S and _nearest_m() > FAR_M:
+			or _phase_s > LEAVING_S and _nearest_m() > FAR_M or _phase_s > LEAVING_MOST_S:
 		_end()
 
 
 # Everything of the event is freed but its wrecks, and the wait for the next begins.
 func _end() -> void:
 	var spawner: FleetSpawner = FleetSpawner.attach(services)
+	director.events.end(current, story.outcome if not story.outcome.is_empty() else FreeFlightEvent.GONE)
 	_feud(false)
 	for group: FleetGroup in groups:
 		_hulks.append_array(FleetRelease.hulks(group))
@@ -452,6 +479,7 @@ func _end() -> void:
 	groups = []
 	_sides = []
 	story = null
+	current = null
 	_acts = null
 	event = {}
 	due_in_s = CapitalEventData.wait_s(data, director.seed_value, begun)
@@ -463,6 +491,7 @@ func _end() -> void:
 func clear() -> bool:
 	if phase == Phase.WAITING:
 		return false
+	director.events.end(current, FreeFlightEvent.CLEARED)
 	_end()
 	return true
 

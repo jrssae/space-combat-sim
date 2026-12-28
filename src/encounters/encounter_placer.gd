@@ -18,6 +18,11 @@ const CIVILIAN_CALLSIGN: String = "CIVILIAN"
 const RAIDER_AI: Dictionary = {"type": "ai", "profile": "raider"}
 const STATION_RAIDER_AI: Dictionary = {"type": "ai", "profile": "raider", "orders": "attack", "objective": Station.DISPLAY_NAME}
 const ALLY_AI: Dictionary = {"type": "ai", "profile": "ally_starfury", "orders": "engage"}
+## Any other event placed near the station comes out at least this far beyond its hull's box.
+const STATION_CLEAR_M: float = 2000.0
+## It is moved out in steps of this much, and never farther than the most, metres.
+const CLEAR_PUSH_STEP_M: float = 250.0
+const CLEAR_PUSH_MAX_M: float = 30000.0
 
 ## The session seed, the director's jump points and its raids' carrier options: the director sets them before it places.
 var seed_value: int = 0
@@ -193,3 +198,30 @@ func _route(e: EncounterEvent, k: int, anchor: UniversePos) -> Route:
 	for point: Vector3 in e.routes[k]:
 		route.add(anchor.plus_local(point))
 	return route
+
+
+## Moves an event that would come out in or beside the station's hull straight out from the station, in steps, until each ship
+## starts `STATION_CLEAR_M` beyond the hull's box (a raid at a player near a 20 km station could otherwise drop its carrier on it).
+func clear_of_station(e: EncounterEvent, anchor: UniversePos) -> void:
+	var station: Station = _services.far_props.station if _services.far_props != null else null
+	if station == null or e.positions.is_empty():
+		return
+	var box := AABB(-station.half_extent, station.half_extent * 2.0).grow(STATION_CLEAR_M)
+	var into: Basis = station.global_basis.inverse()
+	var from: Vector3 = _services.world.universe_to_local(anchor) - station.global_position
+	var middle := Vector3.ZERO
+	for p: Vector3 in e.positions:
+		middle += p / float(e.positions.size())
+	var out: Vector3 = (from + middle).normalized()
+	var push: float = 0.0
+	while push < CLEAR_PUSH_MAX_M and _any_in(box, into, e.positions, from + out * push):
+		push += CLEAR_PUSH_STEP_M
+	for k: int in e.positions.size():
+		e.positions[k] += out * push
+
+
+static func _any_in(box: AABB, into: Basis, positions: PackedVector3Array, shift: Vector3) -> bool:
+	for p: Vector3 in positions:
+		if box.has_point(into * (p + shift)):
+			return true
+	return false

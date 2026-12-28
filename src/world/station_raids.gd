@@ -1,7 +1,8 @@
 class_name StationRaids
 extends RefCounted
 ## Raids on the station (`StationTraffic`): raiders with the station as their objective (they aim at the grid's mounts,
-## native), and the wings named in the data scrambled against them from the Cobra bays.
+## native), and the wings named in the data scrambled against them from the Cobra bays. Only the console and a mission send one here; free
+## flight's own come from the `EncounterDirector`.
 
 const RAIDER_AI: Dictionary = {"type": "ai", "profile": "raider", "orders": "attack"}
 ## Without a gate a raid starts this far off the bow, above it (station frame).
@@ -41,6 +42,7 @@ func raid(count: int = DEFAULT_RAID, scramble_defenders: bool = true) -> String:
 	var placed: int = 0
 	var services: GameServices = _services
 	var own: Array[Dictionary] = _ships.own
+	var sent: Array[Dictionary] = []
 	var raiders: Array[Callable] = []  # through the gate the raid comes as one group, out of one opening
 	for k: int in count:
 		var made: Dictionary = BrainFactory.from_behaviour(behaviour, services.world.to_universe(s.global_position),
@@ -58,22 +60,41 @@ func raid(count: int = DEFAULT_RAID, scramble_defenders: bool = true) -> String:
 						gate.arrival_velocity() + services.world.rest_velocity(), brain, ShipPool.DEFAULT_TYPE)
 				if c != null:
 					gate.bring_through(c.ship)
-					own.append({"combatant": c, "brain": brain, "kind": &"raid", "state": &"raid", "cargo": null}))
+					sent.append({"combatant": c, "brain": brain, "kind": &"raid", "state": &"raid", "cargo": null})
+					own.append(sent[-1]))
 		else:
 			var at: Vector3 = s.global_transform * (RAID_FROM + offset)
 			var toward: Vector3 = (s.global_position - at).normalized()
 			var c: Combatant = services.ships.acquire(services.ships.next_name(), services.world.to_universe(at),
 					Basis.looking_at(toward, Vector3.UP), services.world.rest_velocity() + toward * RAID_SPEED_MPS, brain, ShipPool.DEFAULT_TYPE)
 			if c != null:
-				own.append({"combatant": c, "brain": brain, "kind": &"raid", "state": &"raid", "cargo": null})
+				sent.append({"combatant": c, "brain": brain, "kind": &"raid", "state": &"raid", "cargo": null})
+				own.append(sent[-1])
 	if not raiders.is_empty():
 		gate.traffic.ask_arrivals(raiders, false, "station raid %d" % (raids + 1))
 	if placed == 0:
 		return "no raider is free in the ship pool"
 	raids += 1
+	_begin(s, sent, placed)
 	if scramble_defenders:
 		scramble_for_raid()
 	return ""
+
+
+# In free flight a raid is the event in progress, so nothing else starts until it is over (`FreeFlightEvents`).
+func _begin(station: Station, sent: Array[Dictionary], count: int) -> void:
+	var events: FreeFlightEvents = FreeFlightEvents.of(_services)
+	if events == null:
+		return
+	var ships := func() -> Array[Combatant]:
+		var out: Array[Combatant] = []
+		for entry: Dictionary in sent:
+			if TrafficShips.still_ours(entry):
+				out.append(entry["combatant"])
+		return out
+	var watch := EncounterWatch.new(_services, ships, func() -> Vector3: return station.global_position)
+	events.begin(FreeFlightEvent.STATION_RAID, "%d raiders" % count, EncounterWatch.MOST_S[FreeFlightEvent.STATION_RAID],
+			func() -> StringName: return watch.step()).subject = station.targetable
 
 
 ## Builds, at load, the ships the station's raids and wings take from the pools, so none is built in the middle of a fight: the

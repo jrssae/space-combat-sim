@@ -86,8 +86,8 @@ by, a carrier hunts the player, two sides fight each other, or one of the storie
 (`capital`), and a new encounter is a new entry of its `events`. `src/encounters/capital_event_data.gd` says what each key means and
 checks them.
 
-- **When.** The first after 4 to 6 minutes, then 7 to 13 minutes from the end of the last, drawn from the session's seed. One at a time.
-  Each follows one of the page's three switches. The smaller encounters keep their own schedule.
+- **When.** The first after 4 to 6 minutes, then 7 to 13 minutes from the end of the last, drawn from the session's seed. One at a time,
+  and never while a raid or a patrol is in progress (`FreeFlightEvents`). Each follows one of the page's three switches.
 - **Where** (`CapitalEventSpot`). 12 to 18 km from the player, up to 26 km when nothing nearer is clear. Enemies of EarthForce start at
   least 20 km from Babylon 5, others clear of its hull by 5 km; all keep 5 km from the gate, unless they come through it, and none
   comes near a planet. Strangers who fight each other keep 20 km from Babylon 5 too, and nobody's way crosses the small ships' lanes between the

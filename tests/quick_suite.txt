@@ -185,6 +185,7 @@ res://tests/integration/test_every_mission.gd
 # Waves and encounters
 res://tests/unit/test_wave_plan.gd
 res://tests/unit/test_encounter_plan.gd
+res://tests/unit/test_free_flight_events.gd
 # Game flow, menus, main scene
 res://tests/unit/test_game_flow.gd
 res://tests/integration/test_boot_routing.gd
