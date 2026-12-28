@@ -30,6 +30,15 @@ def centroid_hz(samples: np.ndarray) -> float:
     return float(np.sum(freqs * mag) / max(float(np.sum(mag)), 1e-12))
 
 
+def ringing(samples: np.ndarray) -> float:
+    """How far the strongest tone above 300 Hz stands over the typical level near it, in a stretch of sound (1 is none at all)."""
+    mag = np.abs(np.fft.rfft(samples * np.hanning(len(samples))))
+    freqs = np.fft.rfftfreq(len(samples), 1.0 / SR)
+    edges = 300.0 * 2.0 ** np.arange(0.0, 5.5, 0.5)
+    octaves = [mag[(freqs >= lo) & (freqs < hi)] for lo, hi in zip(edges, edges[1:])]
+    return max(float(np.max(o) / np.median(o)) for o in octaves)
+
+
 def rms(samples: np.ndarray) -> float:
     return float(np.sqrt(np.mean(samples**2)))
 
@@ -104,6 +113,10 @@ class SfxWorldTests(unittest.TestCase):
         self.assertGreater(rms(burst), 4.0 * rms(tail), "the burst dies away")
         loudest = int(np.argmax(np.abs(self.jump)))
         self.assertGreater(loudest, open_at - SR // 20, "its peak is at the opening, not before")
+
+    def test_nothing_in_it_rings_like_a_bell(self) -> None:
+        after = self.jump[int((sfx_world.OPEN_S + 0.05) * SR) : int((sfx_world.OPEN_S + 0.6) * SR)]
+        self.assertLess(ringing(after), 8.0, "no tone stands out of the noise as the point's burst fades")
 
 
 if __name__ == "__main__":
