@@ -156,7 +156,7 @@ func _add_lamps() -> void:
 	points.mesh = CapitalTipLights.shared_quad()
 	points.instance_count = 2 * count
 	for i: int in 2 * count:
-		points.set_instance_transform(i, Transform3D(Basis.IDENTITY, driver.lamps[i % count] + driver.lamps_out[i % count] * (0.0 if i < count else 1.5)))
+		MultiMeshUpload.set_instance_transform(points, i, Transform3D(Basis.IDENTITY, driver.lamps[i % count] + driver.lamps_out[i % count] * (0.0 if i < count else 1.5)))
 	_lamps = MultiMeshInstance3D.new()
 	_lamps.name = "Lamps"
 	_lamps.multimesh = points
@@ -195,7 +195,7 @@ func _add_flash() -> void:
 		one.use_custom_data = true
 		one.mesh = quad
 		one.instance_count = 1
-		one.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * size_m), Vector3.ZERO))
+		MultiMeshUpload.set_instance_transform(one, 0, Transform3D(Basis.from_scale(Vector3.ONE * size_m), Vector3.ZERO))
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = one
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -33,7 +33,7 @@ static func make(stumps: Array[Transform3D], long_m: float) -> HeatVents:
 	made.multimesh.mesh = cone
 	made.multimesh.instance_count = stumps.size()
 	for k: int in stumps.size():
-		made.multimesh.set_instance_transform(k, stumps[k] * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.5 * long_m, 0.0)))
+		MultiMeshUpload.set_instance_transform(made.multimesh, k, stumps[k] * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.5 * long_m, 0.0)))
 		made.multimesh.set_instance_custom_data(k, Color(0.0, float(k), 0.0))
 	made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	made.visible = false

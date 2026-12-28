@@ -105,7 +105,7 @@ func dress(mesh: Mesh, material: Material, lies: Basis) -> void:
 	one.use_custom_data = true
 	one.mesh = CapitalTipLights.shared_quad()
 	one.instance_count = 1
-	one.set_instance_transform(0, Transform3D.IDENTITY)
+	MultiMeshUpload.set_instance_transform(one, 0, Transform3D.IDENTITY)
 	_glow.multimesh = one
 	add_child(_glow)
 
