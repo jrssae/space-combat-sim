@@ -19,7 +19,7 @@ hull, its paint, lights, bay and body frame are the Primus's own; this page has 
 | Textures, high and low set | 71 and 28 MB by the manifest |
 | Collision | covered 1.0 at 1.5 m, within reach 1.0 at 9 m; at most 64 shapes a section |
 | Mass | 8.8e8 kg, 7 % over the Primus |
-| Hull points | 45 000: the Primus's 42 000 and the driver's 3 000 |
+| Hull points | 47 000: the Primus's 44 000 and the driver's 3 000 |
 | Strength score | 80 (the Primus 90) |
 
 - **The driver** is a piece of its own that never moves (`PieceSpec.fixed`) and a section, `driver`. Shot off, both go.

@@ -957,7 +957,7 @@
   "centauri_primus_driver": {
    "task": "T296",
    "class": "capital",
-   "hull": 45000,
+   "hull": 47000,
    "jump": "own",
    "fights_bow_on": true,
    "weapons": {
