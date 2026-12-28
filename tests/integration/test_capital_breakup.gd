@@ -515,10 +515,13 @@ func test_what_moved_to_a_neighbor_flies_with_it() -> void:
 		all += _shape_count(cap, section)
 	for pair: CapitalGunPair in cap.gun_pairs:
 		all += (pair.remains()["shapes"] as Array).size()
-	assert_eq(shapes, all, "every shape is on one chunk")
 	var chunk_shapes: Dictionary = {}
+	var halves: int = 0
 	for raw: Dictionary in cap.hardpoints()["chunks"]:
 		chunk_shapes[raw["name"]] = raw["shapes"]
+		halves += (raw.get("cut", []) as Array).size()
+	assert_gt(halves, 0, "the tear goes through some")
+	assert_eq(shapes, all + halves / 2, "every shape is on one chunk, one the tear parts by half on two")
 	assert_true((chunk_shapes["bow"] as Dictionary).has("bridge"), "the bow takes the plates of the bridge that stand on it")
 
 
