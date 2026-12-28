@@ -75,6 +75,25 @@ func test_a_ship_left_alone_gets_under_way_again() -> void:
 		_close()
 
 
+func test_the_call_says_only_what_is_true_of_the_ship() -> void:
+	for type: StringName in [&"saturn_3_freighter", &"ea_asimov"]:
+		var prey: RigidBody3D = _stopped(type, 9000.0)
+		_look(1.0)
+		assert_string_contains(rule.last_line, "ENGINES", "%s: its engines are out" % type)
+		_look(float(rule.rules["freed_after_s"]))
+		assert_false(StoppedShips.cannot_move(prey))
+		assert_has((rule.rules["under_way_lines"] as Array).map(func(line: String) -> String: return line.format({"NAME": "PREY"})),
+				rule.last_line, "%s: under way again, it says so" % type)
+		_close()
+	_stopped(&"saturn_3_freighter", 9000.0)
+	var wreck: CapitalShip = _prey(&"ea_asimov", Vector3(3000.0, 0.0, -8000.0)) as CapitalShip
+	wreck.damage.is_disabled = true
+	assert_true(wreck.is_hulk() and wreck.damage.engine_share() > 0.0, "a wreck with its engines whole")
+	_look(1.0)
+	assert_false(rule.last_line.contains("ENGINES"), "it claims no lost engine: %s" % rule.last_line)
+	_close()
+
+
 func test_a_ship_is_new_after_the_pool() -> void:
 	var prey: RigidBody3D = _stopped(&"saturn_3_freighter", 1000.0)
 	_look(90.0)

@@ -54,7 +54,12 @@
   },
   {
    "by": "civilian",
+   "if": "unarmed",
    "text": "{you}, you hit us. We are unarmed traffic."
+  },
+  {
+   "by": "civilian",
+   "text": "{you}, you hit us. We are only passing through."
   },
   {
    "by": "civilian",
@@ -293,6 +298,7 @@
   {
    "by": "civilian",
    "mood": "frightened",
+   "if": "weak",
    "text": "{you}, our hull won't take another one of those!"
   },
   {
@@ -885,6 +891,7 @@
   {
    "by": "civilian",
    "mood": "frightened",
+   "if": "weak",
    "text": "We can't take any more, {you}! One more and we send a Mayday!"
   },
   {
@@ -900,7 +907,8 @@
   {
    "by": "civilian",
    "mood": "frightened",
-   "text": "{you}, we're losing air! Please, not another hit!"
+   "if": "weak",
+   "text": "{you}, our hull is badly damaged! Please, not another hit!"
   }
  ],
  "hostile": [
@@ -935,7 +943,12 @@
   },
   {
    "by": "civilian",
+   "if": "moving",
    "text": "Any warship, {ship}. We are under attack and running. Hurry."
+  },
+  {
+   "by": "civilian",
+   "text": "Mayday, {ship}. {you} has opened fire on us. Send help."
   },
   {
    "by": "earth_alliance",
@@ -1095,6 +1108,7 @@
   {
    "by": "civilian",
    "mood": "frightened",
+   "if": "moving",
    "text": "{ship}, Mayday! We're running, but we can't outrun it!"
   },
   {
@@ -1163,7 +1177,12 @@
   },
   {
    "by": "civilian",
+   "if": "moving",
    "text": "Any EarthForce ship, {ship}. {you} has turned on us. We are running."
+  },
+  {
+   "by": "civilian",
+   "text": "Any EarthForce ship, {ship}. {you} has turned on us and is firing. Hurry."
   },
   {
    "by": "civilian",
@@ -1267,6 +1286,7 @@
   },
   {
    "by": "civilian",
+   "if": "unarmed",
    "text": "Any ship in range, {ship}. We are unarmed and under attack."
   },
   {

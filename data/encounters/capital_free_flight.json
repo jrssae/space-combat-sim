@@ -134,7 +134,7 @@
   {"id": "false_distress", "name": "Distress call that is a trap", "switch": "raid", "weight": 2, "stay_s": 300, "near_m": 3500,
    "call": "All craft: distress call from a freighter, {km} kilometers from you. Nearest craft, please assist.",
    "calls": [
-    {"on": "start", "after_s": 9, "by": "side0", "text": "Mayday, mayday. Freighter {ship}. Engines are dead and we are losing air."},
+    {"on": "start", "after_s": 9, "by": "side0", "text": "Mayday, mayday. Freighter {ship}. We are stopped out here and need help."},
     {"on": "start", "after_s": 110, "by": "side0", "near": false, "text": "Mayday. Freighter {ship}. Is anyone coming?"},
     {"on": "near", "after_s": 1, "text": "The freighter is a decoy. Raider carrier jumping in. Break off or fight."},
     {"on": "won", "after_s": 5, "text": "All craft: raiders near the false distress call are beaten."},

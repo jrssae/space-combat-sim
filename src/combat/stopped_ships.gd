@@ -1,8 +1,8 @@
 class_name StoppedShips
 extends CommsOrders
 ## What becomes of a civilian ship whose engines raiders have shot out: the one place for that rule. It says so once on the
-## comms and shows as disabled. With raiders near it for `lost_after_s` it counts as lost, in missions as a destroyed ship
-## does; with none near for `freed_after_s` it is free and its crew gets the drive going again, weaker. A ship once
+## comms, by what is true of it (its engines out, or a wreck), and shows as disabled. With raiders near it for `lost_after_s` it counts as lost, in missions as a destroyed ship
+## does; with none near for `freed_after_s` it is free and its crew gets the drive going again, weaker, which it says too. A ship once
 ## counted lost stays so for that flight. Near and far ships alike. Main's child; the numbers and lines are data.
 ##
 ## Console: provider `stopped`.
@@ -90,9 +90,11 @@ func check(elapsed_s: float) -> void:
 	for c: Combatant in stopped:
 		if _held(c.ship, c.display_name, c.faction, raiders, elapsed_s):
 			c.parts.mend_engines(rules["engines_back"])
+			_call(c.ship, c.display_name, c.faction, "under_way_lines")
 	for cap: CapitalShip in liners:
 		if _held(cap, cap.targetable.display_name, cap.faction, raiders, elapsed_s) and not cap.is_hulk():
 			cap.damage.mend_engines(rules["engines_back"])
+			_call(cap, cap.targetable.display_name, cap.faction, "under_way_lines")
 
 
 # A capital destroyed or taken away is no ship of this flight any more. A small craft's body stays in the pool, and is new when it
@@ -124,7 +126,7 @@ func _held(body: Node3D, ship_name: String, faction: StringName, raiders: Packed
 	var at: Vector3 = TierDirector.flying_position(body)
 	if not entry.said:
 		entry.said = true
-		_call(id, at, ship_name, faction)
+		_call(body, ship_name, faction, "wreck_lines" if body is CapitalShip and (body as CapitalShip).is_hulk() else "lines")
 	var near_sq: float = float(rules["near_m"]) ** 2
 	for raider: Vector3 in raiders:
 		if raider.distance_squared_to(at) <= near_sq:
@@ -140,13 +142,13 @@ func _held(body: Node3D, ship_name: String, faction: StringName, raiders: Packed
 	return not entry.stopped
 
 
-# The ship says it is adrift, when the player is near enough to hear.
-func _call(id: int, at: Vector3, ship_name: String, faction: StringName) -> void:
+# The ship says one of `lines` (their key in the file), when the player is near enough to hear.
+func _call(body: Node3D, ship_name: String, faction: StringName, lines: String) -> void:
 	if services.ship == null or not is_instance_valid(services.ship) \
-			or services.ship.global_position.distance_to(at) > float(rules["heard_m"]):
+			or services.ship.global_position.distance_to(TierDirector.flying_position(body)) > float(rules["heard_m"]):
 		return
-	var said: Array = rules["lines"]
-	var speaker: StringName = _speaker_of(id)
+	var said: Array = rules[lines]
+	var speaker: StringName = _speaker_of(body.get_instance_id())
 	_ensure_speaker(speaker, ship_name, ship_name.to_upper(), faction)
 	_say(&"ship_stopped", speaker, str(said[posmod(hash(ship_name), said.size())]).format({"NAME": ship_name.to_upper()}))
 

@@ -25,8 +25,28 @@ func test_everybody_has_enough_lines() -> void:
 		assert_gte(calls.pool("renegade", craft).size(), 6, "renegade by a %s" % craft)
 	assert_gte(calls.pool("dock_refused", StandingCalls.CONTROL).size(), 6)
 	assert_eq(calls.pool("join_in", StandingCalls.CONTROL).size(), 4)
-	assert_eq(calls.pool("under_fire", "civilian", "narn").size(), 6)
+	assert_eq(calls.pool("under_fire", "civilian", "narn", "", false, PackedStringArray(StandingCalls.FACTS)).size(), 6)
 	assert_eq(calls.pool("chased_off", "fighter", "raiders").size(), 4)
+
+
+func test_no_crew_claims_what_is_not_true_of_its_ship() -> void:
+	var asked: Dictionary[String, int] = {}
+	for case: String in calls.cases():
+		for entry: Dictionary in calls._cases[case]:
+			if not entry.has("if"):
+				continue
+			var fact: String = entry["if"]
+			assert_has(StandingCalls.FACTS, fact)
+			asked[fact] = asked.get(fact, 0) + 1
+			var mood: String = entry.get("mood", "")
+			var others := PackedStringArray(StandingCalls.FACTS.filter(func(each: String) -> bool: return each != fact))
+			assert_does_not_have(Array(calls.pool(case, entry["by"], "", mood, true, others)), entry["text"])
+			assert_has(Array(calls.pool(case, entry["by"], "", mood, true, PackedStringArray([fact]))), entry["text"])
+	assert_eq(asked.size(), StandingCalls.FACTS.size(), "every fact has a line that asks for it")
+	for word: String in ["unarmed", "running", "won't take", "can't take", "badly"]:
+		for case: String in calls.cases():
+			for entry: Dictionary in calls._cases[case]:
+				assert_true(entry.has("if") or not String(entry["text"]).contains(word), "%s: %s" % [case, entry["text"]])
 
 
 func test_a_civilian_under_fire_tells_nobody_to_stay_back() -> void:
@@ -36,13 +56,14 @@ func test_a_civilian_under_fire_tells_nobody_to_stay_back() -> void:
 
 func test_a_civilian_ship_keeps_to_one_mood() -> void:
 	var moods: Dictionary = {}
+	var facts := PackedStringArray(StandingCalls.FACTS)
 	for ship: String in ["Tal Vara", "Lethki", "Starlight", "Pulsar", "Timov", "Trader 1", "Trader 2", "Sunburst"]:
 		var mood: String = StandingCalls.mood_of(ship, 7)
 		moods[mood] = true
 		assert_eq(StandingCalls.mood_of(ship, 7), mood)
 		for case: String in ["attack_warning", "watch_fire", "last_chance", "hostile"]:
-			var plain: int = calls.pool(case, "civilian", "narn").size()
-			var lines: PackedStringArray = calls.pool(case, "civilian", "narn", mood)
+			var plain: int = calls.pool(case, "civilian", "narn", "", false, facts).size()
+			var lines: PackedStringArray = calls.pool(case, "civilian", "narn", mood, false, facts)
 			assert_gte(lines.size(), plain + 3, "%s: its own lines beside the plain ones" % case)
 			for entry: Dictionary in calls._cases[case]:
 				if entry.has("mood"):

@@ -62,7 +62,8 @@ hostile. It is one node per flight (`GameServices.standing`), on in free flight,
   nothing against him: his hits, accidents and its calls for help are forgotten.
 - **Fights that are not his** are `StandingFights`' (pure): once a fight, one call from each side. It asks by sides (`SideShips`): a relation once for two
   sides, and the first pair in reach is a fight, so the look does not grow with the square of the ships. The lines are `data/standing_calls.json`. One that says
-  he was warned (`"after": "warning"`) only comes once he has heard a warning of that side, or about that ship.
+  he was warned (`"after": "warning"`) only comes once he has heard a warning of that side, or about that ship. One with an `if` (`StandingCalls.FACTS`)
+  only comes while that is true of the ship that says it: it has no gun, its hull is low, it can still move.
 - **Fights of his kin**, the people of the ship he flies: they tell him to join in or get clear, against enemies he shares too, Babylon 5 among them
   for Earth. His first hit on the selected enemy makes him their `ally` (`FactionTable.befriend`: friendly to `player_side`) while the fight goes on, and
   that enemy hostile with no warning. Orders, docks and jumps go by his own people (`Factions.people`). Raiders chase him off; Vorlons, Shadows

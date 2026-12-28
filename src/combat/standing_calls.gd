@@ -4,11 +4,15 @@ extends RefCounted
 ## people or Babylon 5's control. A speaker draws from everything that fits it; the last few lines of a case never come again at once.
 ## A civilian ship is rude or frightened (`mood_of`): it draws from the lines of its `mood` and from those that have none.
 ## A line that says he was warned (`"after": "warning"`) is only said once he has heard a warning of that side, or about that ship.
+## A line with an `if` is only said while that is true of the ship that says it (`FACTS`), so no crew claims damage it does not have.
 
 const PATH: String = "res://data/standing_calls.json"
 const ANYONE: String = "any"
 const CONTROL: String = "control"
 const WINGMAN: String = "wingman"
+## What a line's `if` may ask of the ship: it has no gun, its hull is below `WEAK_BELOW`, it can still move.
+const FACTS: Array[String] = ["unarmed", "weak", "moving"]
+const WEAK_BELOW: float = 0.35
 const MOODS: Array[String] = ["rude", "frightened"]
 ## A case's lines that must pass before one is said again, where the speaker has more than that.
 const REST: int = 4
@@ -40,11 +44,14 @@ static func mood_of(ship_name: String, seed_value: int) -> String:
 
 
 ## The lines a `craft` ("capital", "fighter", "civilian", "wingman", "control") of `people` has for `case`; control's are its own alone.
-## `warned`: he has heard them warn him.
-func pool(case: String, craft: String, people: String = "", mood: String = "", warned: bool = false) -> PackedStringArray:
+## `warned`: he has heard them warn him; `facts`: what is true of the ship (`FACTS`).
+func pool(case: String, craft: String, people: String = "", mood: String = "", warned: bool = false,
+		facts: PackedStringArray = PackedStringArray()) -> PackedStringArray:
 	var out := PackedStringArray()
 	for entry: Dictionary in _cases.get(case, []):
 		if (entry.has("mood") and str(entry["mood"]) != mood) or (entry.has("after") and not warned):
+			continue
+		if entry.has("if") and not facts.has(str(entry["if"])):
 			continue
 		var by: String = str(entry["by"])
 		if by == craft or (craft != CONTROL and craft != WINGMAN and (by == ANYONE or by == people)):
@@ -58,12 +65,13 @@ func has_voice(people: String, case: String = "hostile") -> bool:
 
 
 ## The next line, filled with `fill`'s words; "" when nobody has one. `seed_value` makes the choice.
-func next(case: String, craft: String, people: String, fill: Dictionary, seed_value: int, mood: String = "") -> String:
+func next(case: String, craft: String, people: String, fill: Dictionary, seed_value: int, mood: String = "",
+		facts: PackedStringArray = PackedStringArray()) -> String:
 	var speaks_for := PackedStringArray([str(fill.get("ship", "")).trim_prefix("the ")])
 	if not people.is_empty() and people != String(Factions.NEUTRAL):  # ships of no side do not speak for each other
 		speaks_for.append(people)
 	var warned: bool = Array(speaks_for).any(func(who: String) -> bool: return _warned.has(who))
-	var lines: PackedStringArray = pool(case, craft, people, mood, warned)
+	var lines: PackedStringArray = pool(case, craft, people, mood, warned, facts)
 	if lines.is_empty():
 		return ""
 	_said += 1

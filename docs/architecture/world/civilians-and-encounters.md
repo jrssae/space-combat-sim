@@ -122,7 +122,8 @@ tests/integration/test_civilian_flight.gd, test_civilian_ships.gd, test_turret_b
   - **Its crew stops it.** With only its retros and side thrusters left the pilot does nothing but brake (`idle::brake_on_thrusters`): bow on its way, for the retros push hardest, and aside of a
     rock or hull ahead while it still moves. Real thrust, so a loaded freighter takes longer than a shuttle. On a dock's or gate's lane (`Route.add_lane`) it follows the lane instead. A liner or a mining transport drifts on: its thrusters
     alone would need minutes.
-  - **What the player sees.** Its bracket says DISABLED, and it says so once on the comms (`StoppedShips`, lines in `data/encounters/stopped_ships.json`, from within `heard_m`).
+  - **What the player sees.** Its bracket says DISABLED, and it says so once on the comms (`StoppedShips`, lines in `data/encounters/stopped_ships.json`, from within `heard_m`):
+    engines out, or a wreck, whichever it is, and once more when its engines run again.
   - **What it counts as.** `StoppedShips` is the one place for the rule: a civilian that has not been able to move for `lost_after_s` (60 s) with a raider within `near_m` (5 km) is lost, to
     `MissionFacts.civilians_lost` and to a mission's `destroyed` trigger, as a destroyed one is. With none near for `freed_after_s` (30 s) its crew brings the drive back to `engines_back` (half) and it
     flies on. Console: `status stopped`.

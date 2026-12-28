@@ -280,6 +280,11 @@ static func set_harmless(body_id: int) -> void:
 		sim.core.set_harmless(body_id, true)
 
 
+## Whether body `body_id` is a civilian without a gun.
+static func is_harmless(body_id: int) -> bool:
+	return _harmless.has(body_id)
+
+
 ## Whether the ships and guns of `faction` leave body `body_id` alone by themselves: `Rows::spares`, for whoever counts the enemies about.
 static func spares(faction: StringName, body_id: int) -> bool:
 	return _harmless.has(body_id) and not Factions.table().preys_on_civilians(faction)

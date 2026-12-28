@@ -137,6 +137,19 @@ func in_hearing(struck_s: Dictionary[int, float], since_s: float) -> Array[Stand
 	return heard
 
 
+## What is true of the ship of `marker` of what a radio line may claim (`StandingCalls.FACTS`).
+static func facts_of(marker: Targetable) -> PackedStringArray:
+	var out := PackedStringArray()
+	var body: Node = marker.get_parent()
+	if SimCore.is_harmless(body.get_instance_id()):
+		out.append("unarmed")
+	if marker.get_hull_fraction() < StandingCalls.WEAK_BELOW:
+		out.append("weak")
+	if not StoppedShips.cannot_move(body):
+		out.append("moving")
+	return out
+
+
 ## How far his weapons reach, m.
 static func reach_of(ship: Ship) -> float:
 	var out: float = 0.0

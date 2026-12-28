@@ -564,7 +564,7 @@ func _say_as(case: String, craft: String, marker: Targetable, urgent: bool) -> b
 	var side: StringName = marker.faction_seen_by(own_side())
 	var id := StringName("standing_%s" % marker.display_name.to_snake_case())
 	_ensure_speaker(id, marker.display_name, marker.display_name.to_upper(), Factions.people(side))
-	return _put(case, id, craft, String(side), marker.display_name, urgent)
+	return _put(case, id, craft, String(side), marker.display_name, urgent, StandingScene.facts_of(marker))
 
 
 # Control names every ship and people with a "the", but not Babylon 5.
@@ -574,14 +574,14 @@ func _control_says(case: String, ship: String, urgent: bool) -> bool:
 
 
 # An urgent call takes the place of the warnings said before it; a warning waits its turn, or is left unsaid when enough of them do.
-func _put(case: String, speaker: StringName, craft: String, people: String, ship: String, urgent: bool) -> bool:
+func _put(case: String, speaker: StringName, craft: String, people: String, ship: String, urgent: bool, facts := PackedStringArray()) -> bool:
 	var mine: int = queue.waiting_with(CALL_PREFIX)
 	if urgent:
 		queue.drop_waiting(CALL_PREFIX)
 	elif mine >= MOST_WAITING:
 		return false
 	var mood: String = StandingCalls.mood_of(ship, services.scenario_seed) if craft == CRAFT_CIVILIAN else ""
-	var text: String = calls.next(case, craft, people, {"you": _his_ship(), "ship": ship}, services.scenario_seed, mood)
+	var text: String = calls.next(case, craft, people, {"you": _his_ship(), "ship": ship}, services.scenario_seed, mood, facts)
 	if text.is_empty():
 		return false
 	given += 1
