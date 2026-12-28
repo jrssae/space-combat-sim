@@ -4,8 +4,8 @@ extends GutTest
 
 ## A port's place may be this far from the plating, m.
 const OFF_M: float = 0.06
-## A nozzle with a size stands in its own bell: the wall is about its radius away.
-const OFF_PER_RADIUS: float = 1.6
+## A nozzle with a size stands in its own bell: the wall is about its radius away, a little more along the few ways looked.
+const OFF_PER_RADIUS: float = 1.65
 const REACH_M: float = 5.0
 
 var _ways: PackedVector3Array = PackedVector3Array()

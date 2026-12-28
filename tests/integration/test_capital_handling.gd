@@ -21,7 +21,8 @@ const PUSH_FROM_S: float = 3.0
 const PUSH_TO_S: float = 10.0
 const FAR_MPS: float = 600.0
 ## The hulls stand in rows this wide, all within the radius where a ship flies in full, m.
-const COLUMNS: int = 5
+const COLUMNS: int = 6
+const APART_M: float = 6000.0
 const NEAR_M: float = 30000.0
 ## A stop is told from this speed (`approach_mps`), m/s, and is done below `STOPPED_MPS` with the bow back on the course it had.
 const STOP_FROM_MPS: float = 80.0
@@ -63,7 +64,7 @@ func before_each() -> void:
 		var cap: CapitalShip = CapitalShip.create(StringName(id), Factions.EARTH_ALLIANCE, "Test %d" % i, main.world.rest_velocity())
 		assert_not_null(cap, "%s is generated (scripts/gen_assets.sh)" % id)
 		if cap != null:
-			var at := Vector3(8000.0 * (i % COLUMNS - (COLUMNS - 1) / 2.0), 9000.0 + 3000.0 * floorf(i / float(COLUMNS)), 0.0)
+			var at := Vector3(APART_M * (i % COLUMNS - (COLUMNS - 1) / 2.0), 9000.0 + 3000.0 * floorf(i / float(COLUMNS)), 0.0)
 			assert_lt(at.length(), NEAR_M - 1000.0, "%s flies in full" % id)
 			main.world.spawn(cap, main.world.to_universe(main.ship.global_position + at), Basis.IDENTITY)
 			ships.append(cap)
