@@ -66,7 +66,7 @@ func test_each_row_starts_level_with_the_docking_bay_mouth_and_runs_toward_the_t
 	for spawn: Dictionary in _data["spawns"]:
 		assert_eq(String(spawn.get("anchor", "player")), "origin", "%s is placed from the origin" % spawn["name"])
 		_add(rows, String(spawn["name"]), _vec(spawn["offset"]), false)
-	assert_eq(rows.size(), 12, "a row per faction")
+	assert_eq(rows.size(), 13, "a row per faction")
 	for row: int in rows:
 		var entries: Array = rows[row]
 		var markers: Array = entries.filter(func(e: Dictionary) -> bool: return e["marker"])
@@ -86,7 +86,7 @@ func test_beacons_and_ships_stand_on_their_row_s_line_with_even_gaps() -> void:
 	if not _ready_or_pending():
 		return
 	var lines: Array[float] = _row_lines()
-	assert_eq(lines.size(), 12, "one line a faction: its beacons stand on it")
+	assert_eq(lines.size(), 13, "one line a faction: its beacons stand on it")
 	var last_edge: float = -INF
 	for row: int in lines.size():
 		var beacons: Array[float] = []

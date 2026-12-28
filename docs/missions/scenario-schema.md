@@ -462,7 +462,7 @@ Exactly one of `actor` or `origin`.
 - AI profiles (`behaviour.profile`): `ally_starfury`, `raider`, `instructor`, `civilian`, `training_drone`, `civilian_armed`, `narn_fighter`, `centauri_fighter`, `minbari_fighter`, `drazi_fighter`, `brakiri_fighter`, `vorlon_fighter`, `shadow_fighter`
 - Skill ranks (`behaviour.skill`, `waves[].skill`; or a number 0-1): `rookie`, `regular`, `veteran`, `ace`
 - Aggression levels (`behaviour.aggression`, `waves[].aggression`; or a number 0-1): `passive`, `cautious`, `balanced`, `aggressive`, `reckless`
-- Factions (`player.faction`, `wings[].faction`, `capitals[].faction`, `fleets[].faction`, `relations[].a` and `b`, `minefields[].faction`): `earth_alliance`, `renegades`, `raiders`, `narn`, `centauri`, `minbari`, `drazi`, `brakiri`, `vree`, `isa`, `shadows`, `vorlons`, `drakh`, `neutral`
+- Factions (`player.faction`, `wings[].faction`, `capitals[].faction`, `fleets[].faction`, `relations[].a` and `b`, `minefields[].faction`): `earth_alliance`, `renegades`, `raiders`, `narn`, `centauri`, `minbari`, `drazi`, `brakiri`, `vree`, `isa`, `shadows`, `vorlons`, `drakh`, `exiles`, `neutral`
 - Relations (`relations[].relation`): `friendly`, `neutral`, `hostile`
 - Spawn anchors (`spawns[].anchor`): `player`, `origin`
 - Prop types (`props[].type`): `nav_buoy`, `display_model`

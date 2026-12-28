@@ -160,9 +160,15 @@ def layout(data: dict) -> dict:
     start = [round(x - SUNWARD_M), round(FIRST_ROW_Y), round(FRONT_Z - AHEAD_M)]
     data["player"]["position"] = start
     ships = [place(e) for e in [*data["capitals"], *data["spawns"]]]
-    ahead = [sum(at[axis] for at in ships) / len(ships) - start[axis] for axis in range(3)]  # facing the line-up's middle
-    data["player"]["forward"] = [round(v / math.hypot(*ahead), 2) for v in ahead]
+    ways = [_unit([at[axis] - start[axis] for axis in range(3)]) for at in ships]
+    # Facing halfway between the two ships farthest apart in the view: every one is in it.
+    edges = min(((a, b) for a in ways for b in ways), key=lambda pair: sum(p * q for p, q in zip(*pair)))
+    data["player"]["forward"] = [round(v, 2) for v in _unit([p + q for p, q in zip(*edges)])]
     return data
+
+
+def _unit(way: list[float]) -> list[float]:
+    return [v / math.hypot(*way) for v in way]
 
 
 def write(data: dict) -> str:
