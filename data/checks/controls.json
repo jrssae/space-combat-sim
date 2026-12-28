@@ -47,7 +47,7 @@
 			"kind": "state", "when": [{"field": "target_menus", "op": "increased"}, {"field": "target", "op": "set"}],
 			"hint_line": "check_target_menu"},
 		{"id": "target_next", "label": "NEXT TARGET", "actions": ["target_cycle", "target_next"], "press": "tap",
-			"events": ["target_next"], "keys_extra": "MOUSE WHEEL DOWN",
+			"events": ["target_next"],
 			"kind": "state", "when": [{"field": "target", "op": "changed"}, {"field": "target", "op": "set"}],
 			"hint_line": "check_target_next"},
 		{"id": "fire_linked", "label": "SWITCH THE GUNS TO LINKED FIRE", "actions": ["weapon_next"],

@@ -100,10 +100,10 @@ func test_use_produces_no_phantom_edges() -> void:
 
 func test_a_tap_or_hold_in_progress_is_dropped_by_a_switch() -> void:
 	_button(JOY_BUTTON_B, true)  # pad B: target_cycle under the default
-	assert_false(adapter.sample(source, DT).combat.target_next)
+	assert_false(adapter.sample(source, DT).combat.target_nearest)
 	assert_true(_run("controls use m1_classic").ok)
 	_button(JOY_BUTTON_B, false)
-	assert_false(adapter.sample(source, DT).combat.target_next, "the press began under the old profile")
+	assert_false(adapter.sample(source, DT).combat.target_nearest, "the press began under the old profile")
 
 
 func test_applied_signal() -> void:

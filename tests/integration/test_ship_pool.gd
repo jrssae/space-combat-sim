@@ -206,7 +206,7 @@ func test_a_rebase_moves_parked_and_active_ships_alike() -> void:
 func test_an_acquired_raider_is_targeted_and_hit_like_any_ship() -> void:
 	var raider: Combatant = pool.acquire("RAIDER 1", UniversePos.new(0.0, 0.0, -300.0))
 	var cmd := CombatCommand.new()
-	cmd.target_next = true
+	cmd.target_nearest = true
 	player.ship.targeting.refresh()
 	player.ship.targeting.apply(cmd)
 	assert_eq(player.ship.targeting.selected_name(), "RAIDER 1")
@@ -259,7 +259,7 @@ func test_despawn_all_and_target() -> void:
 	_console("spawn raider 80")
 	player.ship.targeting.refresh()
 	var cmd := CombatCommand.new()
-	cmd.target_next = true
+	cmd.target_nearest = true
 	player.ship.targeting.apply(cmd)
 	assert_true(_console("despawn target").ok)
 	assert_eq(pool.alive().size(), 1)

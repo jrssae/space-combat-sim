@@ -229,7 +229,7 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
 - **Picking one.** `TargetInfo.interaction_kind` carries the interaction's kind. In the target menu's NAVIGATION ring an entry
   that offers an interaction is a target pick (`ACTION_TARGET`), a plain nav buoy still the waypoint (M5-T25), and the ring
   lists the places that offer an interaction first, then the nearest buoys (`TargetCategories._priority`), so a crowd of
-  buoys never pushes the gate 50 km out off its five slices. The wheel, target ahead and the console reach them as any target;
+  buoys never pushes the gate 50 km out off its five slices. Target ahead and the console reach them as any target;
   the target button's tap stays the nearest enemy.
   The menu's preview names what each is: the gate reads `Jumpgate` and draws its own wireframe, a bay reads `Docking bay` or
   `Cargo bay` (`NavPoint.class_text`, the `class` fact) with no hull of its own to draw.

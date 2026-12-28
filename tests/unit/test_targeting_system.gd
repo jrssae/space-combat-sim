@@ -40,67 +40,70 @@ func _ids_by_range(candidates: Array[TargetInfo], ship_pos: Vector3) -> Array[in
 	return ids
 
 
-# --- select_next -------------------------------------------------------------------------------------------------
+# --- the order and select_prev -----------------------------------------------------------------------------------
 
 
-func test_next_without_selection_picks_the_nearest() -> void:
+func _order(ship_pos: Vector3) -> Array[int]:
+	var ids: Array[int] = []
+	for info: TargetInfo in system.cycle_order(ship_pos):
+		ids.append(info.id)
+	return ids
+
+
+func test_prev_without_selection_picks_the_last() -> void:
 	var candidates: Array[TargetInfo] = _five()
 	system.update(candidates, Vector3.ZERO)
 	assert_false(system.has_selection())
-	assert_true(system.select_next(Vector3.ZERO), "selection changed")
-	assert_eq(system.selected_id(), _ids_by_range(candidates, Vector3.ZERO)[0])
+	assert_true(system.select_prev(Vector3.ZERO), "selection changed")
+	assert_eq(system.selected_id(), _ids_by_range(candidates, Vector3.ZERO)[-1])
 
 
-func test_next_cycles_by_range_and_wraps() -> void:
+func test_prev_walks_back_by_range_and_wraps() -> void:
 	var candidates: Array[TargetInfo] = _five()
 	var expected: Array[int] = _ids_by_range(candidates, Vector3.ZERO)
+	expected.reverse()
 	system.update(candidates, Vector3.ZERO)
 	var seen: Array[int] = []
 	for i: int in expected.size() + 2:
-		system.select_next(Vector3.ZERO)
+		system.select_prev(Vector3.ZERO)
 		seen.append(system.selected_id())
 	var wrapped: Array[int] = expected.duplicate()
 	wrapped.append(expected[0])
 	wrapped.append(expected[1])
-	assert_eq(seen, wrapped, "range order, then back to the nearest")
+	assert_eq(seen, wrapped, "from the farthest inward, then round again")
 
 
-func test_next_order_follows_the_ship_not_the_list() -> void:
+func test_the_order_follows_the_ship_not_the_list() -> void:
 	var candidates: Array[TargetInfo] = _five()
 	var ship := Vector3(4500.0, 0.0, 0.0)  # now id 50 is nearest
 	system.update(candidates, ship)
-	system.select_next(ship)
-	assert_eq(system.selected_id(), 50)
-	system.select_next(ship)
-	assert_eq(system.selected_id(), _ids_by_range(candidates, ship)[1])
+	assert_eq(_order(ship), _ids_by_range(candidates, ship))
+	assert_eq(_order(ship)[0], 50)
 
 
-func test_next_skips_targets_beyond_sensor_range() -> void:
+func test_the_order_skips_targets_beyond_sensor_range() -> void:
 	var far := _info(99, Vector3(0.0, 0.0, -(TargetingSystem.SENSOR_RANGE_M + 1.0)))
 	var near := _info(1, Vector3(0.0, 0.0, -100.0))
 	var candidates: Array[TargetInfo] = [far, near]
 	system.update(candidates, Vector3.ZERO)
 	assert_eq(system.in_range(Vector3.ZERO).size(), 1)
-	system.select_next(Vector3.ZERO)
+	system.select_prev(Vector3.ZERO)
 	assert_eq(system.selected_id(), 1)
-	assert_false(system.select_next(Vector3.ZERO), "one selectable target: next wraps to itself")
+	assert_false(system.select_prev(Vector3.ZERO), "one selectable target: it wraps to itself")
 	assert_eq(system.selected_id(), 1)
 
 
-func test_next_with_no_candidates_changes_nothing() -> void:
+func test_prev_with_no_candidates_changes_nothing() -> void:
 	var none: Array[TargetInfo] = []
 	system.update(none, Vector3.ZERO)
-	assert_false(system.select_next(Vector3.ZERO))
+	assert_false(system.select_prev(Vector3.ZERO))
 	assert_eq(system.selected_id(), TargetingSystem.NO_TARGET)
 
 
 func test_equal_ranges_order_by_id() -> void:
 	var candidates: Array[TargetInfo] = [_info(7, Vector3(100.0, 0.0, 0.0)), _info(3, Vector3(-100.0, 0.0, 0.0))]
 	system.update(candidates, Vector3.ZERO)
-	system.select_next(Vector3.ZERO)
-	assert_eq(system.selected_id(), 3)
-	system.select_next(Vector3.ZERO)
-	assert_eq(system.selected_id(), 7)
+	assert_eq(_order(Vector3.ZERO), [3, 7] as Array[int])
 
 
 # --- select_ahead ------------------------------------------------------------------------------------------------
@@ -135,7 +138,7 @@ func test_ahead_ignores_the_rear_hemisphere_and_keeps_the_selection_when_nothing
 	system.update(candidates, Vector3.ZERO)
 	assert_false(system.select_ahead(Vector3.ZERO, Vector3.FORWARD), "nothing ahead, nothing selected")
 	assert_false(system.has_selection())
-	system.select_next(Vector3.ZERO)
+	system.select_id(3, Vector3.ZERO)
 	var before: int = system.selected_id()
 	assert_false(system.select_ahead(Vector3.ZERO, Vector3.FORWARD))
 	assert_eq(system.selected_id(), before, "selection unchanged")
@@ -178,7 +181,7 @@ func test_readout_range_and_closing_speed_approaching_a_static_target() -> void:
 	var line_of_sight: Vector3 = (target.position - ship).normalized()
 	var candidates: Array[TargetInfo] = [target]
 	system.update(candidates, ship)
-	system.select_next(ship)
+	system.select_id(1, ship)
 	var readout: TargetReadout = system.readout(ship, line_of_sight * 10.0, line_of_sight)
 	assert_not_null(readout)
 	assert_almost_eq(readout.range_m, 1300.0, RANGE_TOL_M)
@@ -241,7 +244,7 @@ func test_selection_clears_beyond_sensor_range() -> void:
 	var target := _info(1, Vector3(0.0, 0.0, -1000.0))
 	var candidates: Array[TargetInfo] = [target]
 	system.update(candidates, Vector3.ZERO)
-	system.select_next(Vector3.ZERO)
+	system.select_id(1, Vector3.ZERO)
 	assert_eq(system.selected_id(), 1)
 	var edge := Vector3(0.0, 0.0, -1000.0 + TargetingSystem.SENSOR_RANGE_M)  # exactly at sensor range: kept
 	assert_false(system.update(candidates, edge))
@@ -253,7 +256,7 @@ func test_selection_clears_beyond_sensor_range() -> void:
 func test_selection_clears_when_the_target_leaves_the_list() -> void:
 	var candidates: Array[TargetInfo] = _five()
 	system.update(candidates, Vector3.ZERO)
-	system.select_next(Vector3.ZERO)
+	system.select_id(candidates[2].id, Vector3.ZERO)
 	var selected: int = system.selected_id()
 	var rest: Array[TargetInfo] = []
 	for info: TargetInfo in candidates:
@@ -267,7 +270,7 @@ func test_selection_clears_when_the_target_leaves_the_list() -> void:
 func test_selection_survives_updates_with_moved_targets() -> void:
 	var candidates: Array[TargetInfo] = _five()
 	system.update(candidates, Vector3.ZERO)
-	system.select_next(Vector3.ZERO)
+	system.select_id(_ids_by_range(candidates, Vector3.ZERO)[0], Vector3.ZERO)
 	var moved: Array[TargetInfo] = []
 	for info: TargetInfo in candidates:
 		moved.append(_info(info.id, info.position + Vector3(1.0, 2.0, 3.0)))
@@ -300,7 +303,7 @@ func _faction_info(id: int, position: Vector3, faction: StringName) -> TargetInf
 	return TargetInfo.new(id, "T%d" % id, faction, position, Vector3.ZERO)
 
 
-func test_next_cycles_hostiles_first_nearest_first_then_the_rest() -> void:
+func test_the_order_is_hostiles_first_nearest_first_then_the_rest() -> void:
 	system.own_faction = Factions.EARTH_ALLIANCE
 	var candidates: Array[TargetInfo] = [
 		_faction_info(1, Vector3(0.0, 0.0, -500.0), Factions.NEUTRAL),
@@ -310,30 +313,25 @@ func test_next_cycles_hostiles_first_nearest_first_then_the_rest() -> void:
 		_faction_info(5, Vector3(0.0, 0.0, -3000.0), Factions.EARTH_ALLIANCE),
 	]
 	system.update(candidates, Vector3.ZERO)
+	assert_eq(_order(Vector3.ZERO), [3, 2, 1, 4, 5] as Array[int], "raiders by range, then neutral and friendly by range")
 	var visited: Array[int] = []
 	for i: int in 6:
-		system.select_next(Vector3.ZERO)
+		system.select_prev(Vector3.ZERO)
 		visited.append(system.selected_id())
-	assert_eq(visited, [3, 2, 1, 4, 5, 3], "raiders by range, then neutral and friendly by range, then it wraps")
+	assert_eq(visited, [5, 4, 1, 2, 3, 5] as Array[int], "walked back, then it wraps")
 
 
 func test_a_buoy_is_nobodys_enemy_not_even_a_hunters() -> void:
 	system.own_faction = &"shadows"
 	system.update([_faction_info(1, Vector3(0.0, 0.0, -500.0), Factions.NAVIGATION), _faction_info(2, Vector3(0.0, 0.0, -2000.0), Factions.NEUTRAL)], Vector3.ZERO)
-	system.select_next(Vector3.ZERO)
-	assert_eq(system.selected_id(), 2, "the farther freighter comes first")
+	assert_eq(_order(Vector3.ZERO)[0], 2, "the farther freighter comes first")
 
 
-func test_next_is_plain_nearest_first_when_nothing_is_hostile() -> void:
+func test_the_order_is_plain_nearest_first_when_nothing_is_hostile() -> void:
 	system.own_faction = Factions.EARTH_ALLIANCE
 	var candidates: Array[TargetInfo] = _five()  # all neutral
 	system.update(candidates, Vector3.ZERO)
-	var expected: Array[int] = _ids_by_range(candidates, Vector3.ZERO)
-	var visited: Array[int] = []
-	for i: int in 5:
-		system.select_next(Vector3.ZERO)
-		visited.append(system.selected_id())
-	assert_eq(visited, expected, "the M1 order")
+	assert_eq(_order(Vector3.ZERO), _ids_by_range(candidates, Vector3.ZERO), "the M1 order")
 
 
 func test_a_neutral_system_treats_nothing_as_hostile() -> void:
@@ -342,8 +340,7 @@ func test_a_neutral_system_treats_nothing_as_hostile() -> void:
 		_faction_info(2, Vector3(0.0, 0.0, -4000.0), Factions.RAIDERS),
 	]
 	system.update(candidates, Vector3.ZERO)
-	system.select_next(Vector3.ZERO)
-	assert_eq(system.selected_id(), 1, "nearest, as the default own faction is neutral")
+	assert_eq(_order(Vector3.ZERO)[0], 1, "nearest, as the default own faction is neutral")
 
 
 func test_raiders_prefer_the_alliance_ship_over_a_nearer_buoy() -> void:
@@ -353,8 +350,7 @@ func test_raiders_prefer_the_alliance_ship_over_a_nearer_buoy() -> void:
 		_faction_info(2, Vector3(0.0, 0.0, -3000.0), Factions.EARTH_ALLIANCE),
 	]
 	system.update(candidates, Vector3.ZERO)
-	system.select_next(Vector3.ZERO)
-	assert_eq(system.selected_id(), 2)
+	assert_eq(_order(Vector3.ZERO)[0], 2)
 
 
 func test_select_ahead_ignores_faction() -> void:

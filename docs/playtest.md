@@ -110,7 +110,7 @@ V             fire mode                                          5       running
 Mouse         pitch and yaw: how fast you move it is how fast you turn (stop the mouse and the turn stops)
 Alt (hold)    frees the mouse: the cursor appears, the ship ignores it and clicks do not fire; Alt + drag moves the window
 Mouse 1       fire (the only fire key: Space ascends)            Mouse 2     tap: nearest enemy, hold: the target menu
-Wheel         previous / next target                             Middle button (hold)  free look, as L3
+Wheel         up / down: the camera a place in / out             Middle button (hold)  free look, as L3
 Mouse 4       auto-track (toggle)                                Mouse 5     fire mode (the side buttons, if your mouse has them)
 Tab or Mouse 4 held 2 s   the pad's X hold (M7-T27): acts on the targeted gate or bay, the bar across the top; a tap toggles auto-track
 Arrows / Enter / Backspace  point, pick and back in the target and comms menus (the mouse points and clicks too)
@@ -120,8 +120,9 @@ Backspace     respawn                                 Esc         pause (also fr
 
 No flight key sits right of G and B: pitch and yaw are the mouse (or the pad). Q/E and Z/C bank: full roll with half as much pitch
 (`InputAdapter.BANK_PITCH`), so the nose climbs or dives through the roll; Q and E together climb without rolling. The single-pod
-keys are gone. Previous target and "nearest the nose" have no keys of their own since M5 (the wheel cycles; `bind target_ahead key:H`
-gives the second one back). F opens the comms menu, and keys 1-4 are the wing orders and 5 the running lights. Caps Lock, Shift and B
+keys are gone. Previous target and "nearest the nose" have no keys of their own since M5 (`bind target_prev key:J` and
+`bind target_ahead key:H` give them keys). The wheel's places are the cockpit, then the chase camera nearer, normal and farther;
+the one picked is kept for the next flight. F opens the comms menu, and keys 1-4 are the wing orders and 5 the running lights. Caps Lock, Shift and B
 are free. Your own saved control profiles keep the keys they had (a new banked-roll key is left off where your profile already uses
 it); `controls use default` in the console loads the new layout, `controls use m1_classic` the old keyboard.
 

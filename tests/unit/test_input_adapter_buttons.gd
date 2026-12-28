@@ -32,7 +32,7 @@ func _press_for(ticks: int, dt: float = DT) -> Dictionary:
 			next_ticks.append(i)
 		if cmd.ui.target_menu_open:
 			ahead_ticks.append(i)
-		old = old or cmd.combat.target_next or cmd.combat.target_ahead or cmd.combat.target_prev
+		old = old or cmd.combat.target_ahead or cmd.combat.target_prev
 	return {"next": next_ticks, "ahead": ahead_ticks, "old": old}
 
 
@@ -81,7 +81,7 @@ func test_the_target_ahead_key_targets_ahead_on_the_press() -> void:
 	source.hold(InputAdapter.TARGET_AHEAD)
 	var cmd: PilotCommand = adapter.sample(source, DT)
 	assert_true(cmd.combat.target_ahead)
-	assert_false(cmd.combat.target_next)
+	assert_false(cmd.combat.target_nearest)
 
 
 func test_console_transition_drops_a_press_in_progress() -> void:
@@ -301,17 +301,13 @@ func test_a_button_held_as_the_autopilot_takes_over_does_not_reset() -> void:
 	assert_false(adapter.last.ui.look_reset)
 
 
-func test_the_wheel_cycles_targets() -> void:
-	source.push_wheel(1)
-	var cmd: PilotCommand = adapter.sample(source, DT)
-	assert_true(cmd.combat.target_next, "wheel toward the user = next")
-	assert_false(cmd.combat.target_prev)
-	source.push_wheel(-1)
-	cmd = adapter.sample(source, DT)
-	assert_true(cmd.combat.target_prev, "wheel away = previous")
-	assert_false(cmd.combat.target_next)
-	cmd = adapter.sample(source, DT)
-	assert_false(cmd.combat.target_prev, "one notch, one step")
+func test_the_wheel_moves_the_camera_and_picks_no_target() -> void:
+	for notches: int in [1, -1, 3, -2]:  # toward the user is out; several in one tick all count
+		source.push_wheel(notches)
+		var cmd: PilotCommand = adapter.sample(source, DT)
+		assert_eq(cmd.ui.camera_steps, notches, "%d notches" % notches)
+		assert_false(cmd.combat.target_prev or cmd.combat.target_nearest or cmd.combat.target_ahead, "%d: no target" % notches)
+		assert_eq(adapter.sample(source, DT).ui.camera_steps, 0, "read once")
 
 
 # --- pad B: tap the nearest enemy, hold the target menu ---------------------------------------------------------------
@@ -327,7 +323,7 @@ func _press_cycle_for(ticks: int) -> Dictionary:
 		var cmd: PilotCommand = adapter.sample(source, DT)
 		seen["tap"] += int(cmd.combat.target_nearest)
 		seen["menu"] += int(cmd.ui.target_menu_open)
-		seen["old"] += int(cmd.combat.target_next) + int(cmd.combat.target_prev) + int(cmd.combat.target_ahead)
+		seen["old"] += int(cmd.combat.target_prev) + int(cmd.combat.target_ahead)
 	return seen
 
 

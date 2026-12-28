@@ -2,16 +2,16 @@ class_name TargetingSystem
 extends RefCounted
 ## Target selection and the target readout (architecture §6.3), pure: no scene tree, no Input, no clock. The
 ## player's `TargetingController` feeds it a fresh candidate list every physics tick (an AI ship's only when it picks a
-## target, §17.2) and calls the selectors on the `target_next` / `target_ahead` edges; an AI pilot can drive one the
+## target, §17.2) and calls the selectors on the `target_prev` / `target_ahead` edges; an AI pilot can drive one the
 ## same way.
 ##
 ## Rules:
 ## - Only candidates within reach can be selected: `sensor_range_m` (25 km) of the ship, or the candidate's own
 ##   `broadcast_range_m` when that is farther (M3-T17: buoys 1 000 km, allies 100 km, `INF` everywhere).
-## - `select_next`: candidates in range, hostile ones to `own_faction` first (`Factions.is_hostile`), then the rest,
-##   each group sorted by range (ties by id); picks the one after the current selection, wrapping to the first; with
-##   no selection, the first. With no hostile in range this is plain nearest-first, as in M1.
-## - `select_prev`: the same order walked backwards.
+## - `cycle_order`: candidates in range, hostile ones to `own_faction` first (`Factions.is_hostile`), then the rest, each
+##   group sorted by range (ties by id). With no hostile in range this is plain nearest-first, as in M1.
+## - `select_prev`: that order walked backwards: the one before the current selection, wrapping to the last; with no
+##   selection, the last.
 ## - `select_ahead`: the smallest angle between the ship's forward axis and the line of sight, forward hemisphere
 ##   only (< 90 deg); ties go to the nearer. If no candidate is ahead, the selection is unchanged.
 ## - The selection clears when its target leaves the candidate list or its reach (`update`).
@@ -29,7 +29,7 @@ const ANGLE_TIE_RAD: float = 1e-6
 const NO_TARGET: int = 0
 
 var sensor_range_m: float = SENSOR_RANGE_M
-## The faction of the ship this system serves; `select_next` puts targets hostile to it first (M2-T02).
+## The faction of the ship this system serves; `cycle_order` puts targets hostile to it first (M2-T02).
 var own_faction: StringName = Factions.NEUTRAL
 
 var _candidates: Array[TargetInfo] = []
@@ -99,7 +99,7 @@ func selected() -> TargetInfo:
 	return _find(_selected_id) if has_selection() else null
 
 
-## The order `select_next` walks: hostile targets first, then the others, each nearest first.
+## The order targets are stepped through: hostile targets first, then the others, each nearest first.
 func cycle_order(ship_pos: Vector3) -> Array[TargetInfo]:
 	var hostile: Array[TargetInfo] = []
 	var others: Array[TargetInfo] = []
@@ -111,22 +111,8 @@ func cycle_order(ship_pos: Vector3) -> Array[TargetInfo]:
 	return hostile + others
 
 
-## `target_next`. Returns true if the selection changed.
-func select_next(ship_pos: Vector3) -> bool:
-	var ordered: Array[TargetInfo] = cycle_order(ship_pos)
-	if ordered.is_empty():
-		return false
-	var index: int = -1
-	for i: int in ordered.size():
-		if ordered[i].id == _selected_id:
-			index = i
-			break
-	# No selection (index -1) gives the first; the last wraps to the first.
-	return _select(ordered[(index + 1) % ordered.size()].id)
-
-
-## `target_prev`: the same walk backwards (the mouse wheel). With no selection it picks the last one. Returns true if the
-## selection changed.
+## `target_prev`: `cycle_order` walked backwards. With no selection it picks the last one. Returns true if the selection
+## changed.
 func select_prev(ship_pos: Vector3) -> bool:
 	var ordered: Array[TargetInfo] = cycle_order(ship_pos)
 	if ordered.is_empty():

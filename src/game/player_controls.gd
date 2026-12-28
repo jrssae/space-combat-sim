@@ -196,8 +196,8 @@ func _target_for_autotrack() -> bool:
 	return ship.targeting.system.has_selection() or ship.targeting.select_nearest_hostile()
 
 
-## The mouse flies the ship and works the targets (architecture §6.1): its motion and wheel go to the input source, which
-## hands them to the adapter once per physics tick.
+## The mouse flies the ship (architecture §6.1): its motion, and the wheel that moves the camera, go to the input source,
+## which hands them to the adapter once per physics tick.
 func input(event: InputEvent) -> void:
 	var source := _services.input_source as GodotInputSource
 	if source == null:
@@ -219,6 +219,8 @@ func handle_ui(ui: UiCommand) -> void:
 		services.pause_menu.on_pause_action()
 	if ui.toggle_camera:
 		services.camera_rig.toggle()
+	if ui.camera_steps != 0:
+		CameraPlaces.step(services.camera_rig, ui.camera_steps)
 	if ui.reset and services.mission == null:  # no respawn in a mission
 		_respawn.call()
 	if ui.toggle_overlay:

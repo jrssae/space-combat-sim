@@ -3,6 +3,8 @@ extends RefCounted
 ## Player-only requests for one tick, all edges (architecture §6.2). AI pilots never produce these.
 
 var toggle_camera: bool = false
+## The mouse wheel's notches this tick, each moving the camera a place: + out (rolled toward the user), - in.
+var camera_steps: int = 0
 var reset: bool = false
 var pause: bool = false
 var toggle_overlay: bool = false
@@ -57,7 +59,7 @@ var look_reset: bool = false
 
 func to_dict() -> Dictionary:
 	return {
-		"toggle_camera": toggle_camera, "reset": reset, "pause": pause,
+		"toggle_camera": toggle_camera, "camera_steps": camera_steps, "reset": reset, "pause": pause,
 		"toggle_overlay": toggle_overlay, "screenshot": screenshot,
 		"wing_attack": wing_attack, "wing_form": wing_form, "wing_engage": wing_engage, "wing_cover": wing_cover,
 		"wing_dock": wing_dock, "wing_form_hold": wing_form_hold, "wing_hold": wing_hold,

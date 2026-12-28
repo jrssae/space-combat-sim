@@ -11,7 +11,7 @@ extends ShipBody
 ##
 ## It never reads `Input`: Main (or later an AI pilot) calls `set_flight_command` / `set_combat_command` every tick
 ## before this node's `_physics_process` (a parent processes before its children). Held values persist until the
-## next command; edges (`toggle_assist`, `target_next`, ...) act only in the first physics tick after they were set,
+## next command; edges (`toggle_assist`, `target_prev`, ...) act only in the first physics tick after they were set,
 ## so a command that is not refreshed never repeats them.
 ##
 ## Built from data in `_ready` (or again on a later `setup`): mass and inertia from the `ShipSpec`; centre of mass, collision
@@ -530,7 +530,7 @@ func _build_running_lights() -> void:
 func _take_combat_edges() -> bool:
 	var fresh: bool = _combat_fresh
 	_combat_fresh = false
-	if not fresh and (_combat.fire_pressed or _combat.fire_tapped or _combat.weapon_next or _combat.target_next or _combat.target_ahead or _combat.subsystem_next):
+	if not fresh and (_combat.fire_pressed or _combat.fire_tapped or _combat.weapon_next or _combat.target_prev or _combat.target_ahead or _combat.subsystem_next):
 		var held := CombatCommand.new()
 		held.fire = _combat.fire
 		held.fire_held = _combat.fire_held

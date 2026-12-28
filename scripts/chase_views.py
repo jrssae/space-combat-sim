@@ -37,7 +37,7 @@ LEAST, MOST = 0.24, 0.40
 BEHIND_LENGTHS = 0.65
 # The hull's top stays this share of the view's height under the crosshair, and its foot this far above the picture's edge.
 CLEAR, FOOT = 0.01, 0.03
-STERN_FILLS_DEG = 35.0  # CameraRig.STERN_FILLS_DEG
+STERN_FILLS_DEG = 35.0  # CameraPlaces.STERN_FILLS_DEG
 LOOK_AHEAD_M, LOOK_AHEAD_PER_OFFSET = 40.0, 40.0 / 9.0  # CameraRig, FlownCapital
 FOV_DEG, WIDTH, HEIGHT = 70.0, 960, 540  # the chase camera's upright field of view, and the picture measured
 FOCAL = 0.5 * HEIGHT / math.tan(math.radians(0.5 * FOV_DEG))

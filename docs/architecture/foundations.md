@@ -104,7 +104,7 @@ src/
   camera/chase_camera_math.gd RefCounted, pure: rigid chase pose, optional orientation lag (unit-tested)
   camera/chase_camera_config.gd Resource: chase offset, look-ahead and the optional smoothing time constant
   input/flight_command.gd     RefCounted: per-side pod demand, strafe, rotation, brake, assist toggle, face dir
-  input/combat_command.gd     RefCounted: fire (held), weapon_next / target_next / target_ahead (edges)
+  input/combat_command.gd     RefCounted: fire (held), weapon_next / target_prev / target_ahead (edges)
   input/ui_command.gd         RefCounted: camera, reset, pause, debug toggles (edges)
   input/pilot_command.gd      RefCounted: {flight, combat, ui}; what InputAdapter.sample() returns
   input/input_source.gd       abstract: get_vector, get_trigger, is_pressed, pad info

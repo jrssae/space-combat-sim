@@ -291,7 +291,7 @@ func test_a_controller_that_asks_chooses_as_one_that_keeps_its_list() -> void:
 				a = keeps.select_nearest_hostile()
 				b = asks.select_nearest_hostile()
 			2, 3, 4:
-				cmd.target_next = op == 2
+				cmd.target_nearest = op == 2
 				cmd.target_prev = op == 3
 				cmd.target_ahead = op == 4
 				keeps.apply(cmd)

@@ -40,7 +40,7 @@ const KEYBOARD_ONLY: Array[StringName] = [
 
 # The left-hand keyboard (architecture §6.1; layout B of M3-T01, remapped by M10-T104, Q125): every flight key under the left
 # hand, because the right hand flies the mouse. action -> physical keys in event order (an action not listed has none). The
-# mouse flies pitch and yaw, so those have no keys; target_prev is the wheel and target_ahead has no key. Q/E and Z/C roll while
+# mouse flies pitch and yaw, so those have no keys; target_prev and target_ahead have no key. Q/E and Z/C roll while
 # climbing and diving; the plain roll actions have no key. Keys 1-4 give the wing orders (M3-T07). Alt, the rest of the number
 # row and ` are unbound (Alt frees the mouse, ` is the console).
 const KEYS_B: Dictionary = {
@@ -154,7 +154,7 @@ func test_only_standard_sdl_indices_and_any_device() -> void:
 
 
 func test_every_action_is_reachable_from_somewhere() -> void:
-	# The mouse wheel covers target_prev and the target menu target_ahead; the right stick's diagonals and the banked-roll keys
+	# The target menu covers target_prev and target_ahead; the right stick's diagonals and the banked-roll keys
 	# cover the plain roll actions (M10-T104). Pitch and yaw keep their pad bindings and the mouse's motion.
 	var eventless: Array[StringName] = [&"target_ahead", &"target_prev", &"roll_left", &"roll_right"]
 	for action: StringName in InputAdapter.ACTIONS:

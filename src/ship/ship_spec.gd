@@ -121,7 +121,7 @@ const ASSET_ROOT: String = "res://assets/generated"
 ## so the ship does not look for it or warn about it).
 @export var has_cockpit_interior: bool = true
 ## Whether the chase camera's own place backs off until the stern fills no more of the view than a capital's
-## (`CameraRig.STERN_FILLS_DEG`), before `scripts/chase_views.py` evens the ships out: for a small ship so wide that it hides what
+## (`CameraPlaces.STERN_FILLS_DEG`), before `scripts/chase_views.py` evens the ships out: for a small ship so wide that it hides what
 ## is ahead.
 @export var chase_by_outline: bool = false
 ## The color of the lamp that lights the cabin in the first-person view (`settings.cockpit_light_energy` scales it).

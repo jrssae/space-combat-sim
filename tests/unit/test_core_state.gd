@@ -251,10 +251,10 @@ func test_the_batch_switches_its_ships_own_tick_off_and_back() -> void:
 	assert_false(batch.stepped(a.ship), "and the batch no longer flies it")
 	# The combat edges a batch-owned ship is handed still reach its targeting.
 	var cmd := CombatCommand.new()
-	cmd.target_next = true
+	cmd.target_prev = true
 	b.ship.set_combat_command(cmd)
 	await get_tree().physics_frame
-	assert_eq(b.ship.targeting.selected_id(), a.targetable.get_instance_id(), "target_next selected the other ship through the batch's gather")
+	assert_eq(b.ship.targeting.selected_id(), a.targetable.get_instance_id(), "target_prev selected the other ship through the batch's gather")
 	(made[0] as SubViewport).queue_free()
 	await get_tree().physics_frame
 

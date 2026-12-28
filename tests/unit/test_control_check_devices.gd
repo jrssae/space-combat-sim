@@ -6,7 +6,7 @@ extends GutTest
 
 const DT: float = 1.0 / 60.0
 const MAX_TICKS: int = 420
-## What the default layout gives no way to do on a device: nothing since M8-T05 dropped `target_prev` (the wheel only) and
+## What the default layout gives no way to do on a device: nothing since M8-T05 dropped `target_prev` and
 ## `target_ahead` (bound to nothing) from the checks (D79 beat 8: not taught).
 const NO_PAD_WAY: Array[StringName] = []
 const NO_KEYS_WAY: Array[StringName] = []
@@ -55,7 +55,7 @@ class StandIn:
 			state["assist"] = not bool(state["assist"])
 		state["tracking"] = f.autotrack
 		var c: CombatCommand = pc.combat
-		if c.target_next or c.target_nearest:
+		if c.target_nearest:
 			state["target"] = int(state["target"]) + 1
 		if c.target_prev:
 			state["target"] = int(state["target"]) - 1
@@ -204,7 +204,7 @@ func _bindings(check: ControlCheck, pad: bool) -> Array[InputEvent]:
 
 
 # What the check's hint names beside its bindings (`pad_extra`, `keys_extra`), done on the device each tick.
-func _do_extra(check: ControlCheck, pad: bool, first_tick: bool) -> bool:
+func _do_extra(check: ControlCheck, pad: bool) -> bool:
 	var extra: String = check.pad_extra if pad else check.keys_extra
 	match extra:
 		"R STICK DIAGONAL":
@@ -214,12 +214,6 @@ func _do_extra(check: ControlCheck, pad: bool, first_tick: bool) -> bool:
 			_axis(JOY_AXIS_RIGHT_X, 1.0)
 		"MOUSE":
 			source.add_mouse_motion(Vector2(30.0, 30.0))
-		"MOUSE WHEEL UP":
-			if first_tick:
-				source.add_wheel(-1)
-		"MOUSE WHEEL DOWN":
-			if first_tick:
-				source.add_wheel(1)
 		_:
 			return false
 	return true
@@ -266,7 +260,7 @@ func _run(check: ControlCheck, pad: bool, press: bool = true) -> String:
 			elif tick == tap_ticks:
 				for event: InputEvent in bindings:
 					_set_binding(event, false)
-			if (extra_only or check.held) and _do_extra(check, pad, tick == 0):
+			if (extra_only or check.held) and _do_extra(check, pad):
 				did_something = true
 			if not did_something:
 				return "no way"

@@ -212,7 +212,7 @@ func test_only_the_players_hull_is_in_the_console() -> void:
 func test_damage_and_heal_on_the_selected_target() -> void:
 	player.ship.targeting.refresh()
 	var cmd := CombatCommand.new()
-	cmd.target_next = true
+	cmd.target_nearest = true
 	player.ship.targeting.apply(cmd)
 	assert_eq(player.ship.targeting.selected_name(), "RAIDER")
 	assert_true(_console("damage 40 target").ok)

@@ -312,22 +312,22 @@ func test_combat_edges_reach_targeting_once_and_fire_is_held() -> void:
 	world.spawn(bravo, world.to_universe(Vector3(0.0, 0.0, -900.0)))
 	assert_eq(ship.targeting.selected_id(), TargetingSystem.NO_TARGET)
 	var cmd := CombatCommand.new()
-	cmd.target_next = true
+	cmd.target_prev = true
 	cmd.fire = true
 	await get_tree().physics_frame
 	ship.set_combat_command(cmd)
 	assert_eq(ship.get_combat_command(), cmd)
 	await get_tree().physics_frame
-	assert_eq(ship.targeting.selected_name(), "NAV ALPHA", "target_next selected the nearest buoy")
+	assert_eq(ship.targeting.selected_name(), "NAV BRAVO", "target_prev from none selected the last, the farther buoy")
 	for i: int in 3:
 		await get_tree().physics_frame
-	assert_eq(ship.targeting.selected_name(), "NAV ALPHA", "a stale command does not cycle again")
-	assert_false(ship.get_combat_command().target_next, "edges cleared once seen")
+	assert_eq(ship.targeting.selected_name(), "NAV BRAVO", "a stale command does not cycle again")
+	assert_false(ship.get_combat_command().target_prev, "edges cleared once seen")
 	assert_true(ship.get_combat_command().fire, "fire stays held")
 	ship.set_combat_command(cmd)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	assert_eq(ship.targeting.selected_name(), "NAV BRAVO", "a new edge cycles")
+	assert_eq(ship.targeting.selected_name(), "NAV ALPHA", "a new edge cycles")
 
 
 func test_camera_rig_wiring_shows_the_interior_only_in_the_cockpit() -> void:

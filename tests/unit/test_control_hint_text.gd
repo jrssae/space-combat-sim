@@ -80,9 +80,9 @@ func test_an_unbound_check_says_so_and_counts_as_not_bound() -> void:
 	var ahead: ControlCheck = _check({"actions": ["target_ahead"], "label": "TARGET AHEAD"})
 	assert_false(ControlHintText.is_bound(ahead), "the default layout binds nothing to it")
 	assert_eq(ControlHintText.line(ahead), "NOT BOUND: TARGET AHEAD")
-	var prev: ControlCheck = _check({"actions": ["target_prev"], "keys_extra": "MOUSE WHEEL UP"})
-	assert_true(ControlHintText.is_bound(prev), "the wheel does it")
-	assert_eq(ControlHintText.bindings(prev), "MOUSE WHEEL UP")
+	var prev: ControlCheck = _check({"actions": ["target_prev"], "keys_extra": "MOUSE"})
+	assert_true(ControlHintText.is_bound(prev), "what needs no binding does it")
+	assert_eq(ControlHintText.bindings(prev), "MOUSE")
 
 
 func test_injected_events_stand_in_for_the_input_map() -> void:
@@ -115,7 +115,7 @@ func test_the_tutorials_hints_name_the_left_hand_keys() -> void:
 		&"camera_to_chase": "Y / G",
 		&"autotrack": "TAP X / TAB / MOUSE 4",
 		&"interact": "HOLD X / TAB / MOUSE 4",
-		&"target_next": "TAP B / T or MOUSE WHEEL DOWN / RMB",
+		&"target_next": "TAP B / T / RMB",
 		&"target_menu": "HOLD B / T / RMB",
 		&"wing_form": "D-PAD RIGHT / F or 2",
 	}

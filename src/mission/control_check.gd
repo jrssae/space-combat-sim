@@ -16,8 +16,8 @@ extends RefCounted
 ##
 ## `events` are the command events the check needs (`ControlCheckSample.event_names`; default: its `actions`), `need` says
 ## whether all of them or any one. `actions` are the `InputMap` actions whose live bindings the hint shows, `press` how they
-## are pressed there (press, hold, tap), and `pad_extra` / `keys_extra` name what no action binds (the mouse's motion, the
-## wheel, the stick's diagonals).
+## are pressed there (press, hold, tap), and `pad_extra` / `keys_extra` name what no action binds (the mouse's motion,
+## the stick's diagonals).
 
 const VELOCITY: StringName = &"velocity"
 const ROTATION: StringName = &"rotation"

@@ -28,5 +28,5 @@ func step(rig: CameraRig, ship: CapitalShip, pc: PilotCommand) -> void:
 
 static func _wants_view(pc: PilotCommand) -> bool:
 	var f: FlightCommand = pc.flight
-	return pc.ui.look_active or pc.ui.look_reset or pc.ui.toggle_camera or f.brake or f.rot.length() > STEERED or f.strafe.length() > STEERED \
+	return pc.ui.look_active or pc.ui.look_reset or pc.ui.toggle_camera or pc.ui.camera_steps != 0 or f.brake or f.rot.length() > STEERED or f.strafe.length() > STEERED \
 			or maxf(maxf(f.main_left, f.main_right), maxf(f.retro_left, f.retro_right)) > STEERED

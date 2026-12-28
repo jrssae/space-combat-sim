@@ -9,9 +9,9 @@ extends RefCounted
 ## diving, M10-T104) add to it. The target buttons (B on the pad, `target_cycle`; T on the keyboard and Mouse 2,
 ## `target_next`) are tap = the nearest enemy, or the 2nd nearest when the nearest is selected
 ## (`CombatCommand.target_nearest`), hold = open the target menu (`UiCommand.target_menu_open`, M5-T25). The fire button is given
-## as held, as its press, and as a tap or a hold too (`CombatCommand.fire_tapped`, `fire_held`), on every device. The mouse wheel still
-## cycles every target. D-pad Up toggles flight assist. The mouse is pitch (Y) and yaw (X): its speed, smoothed over a few
-## ticks, is the rate command. Holding
+## as held, as its press, and as a tap or a hold too (`CombatCommand.fire_tapped`, `fire_held`), on every device. The mouse wheel
+## moves the camera a place per notch (`UiCommand.camera_steps`). D-pad Up toggles flight assist. The mouse is pitch (Y) and
+## yaw (X): its speed, smoothed over a few ticks, is the rate command. Holding
 ## `camera_look` (L3, the middle mouse button) sends the right stick and the mouse to the camera instead
 ## (`UiCommand.look_*`); the ship ignores them. While an autopilot flies the ship (`autopilot_look`, set by `Main`; M10-T110)
 ## they go to the camera with no button held, and a press of L3 or R3 (the middle mouse button or X) is `UiCommand.look_reset`,
@@ -286,13 +286,12 @@ func sample(source: InputSource, dt: float) -> PilotCommand:
 		var press: Vector2i = _step_tap_hold(source, button, dt)
 		cmd.combat.target_nearest = cmd.combat.target_nearest or press.x == 1
 		cmd.ui.target_menu_open = cmd.ui.target_menu_open or press.y == 1
-	var wheel: int = source.take_wheel_steps()
-	cmd.combat.target_next = wheel > 0
-	cmd.combat.target_prev = edges[TARGET_PREV] or wheel < 0
+	cmd.combat.target_prev = edges[TARGET_PREV]
 	cmd.combat.target_ahead = edges[TARGET_AHEAD]
 	cmd.combat.subsystem_next = edges[SUBSYSTEM_NEXT] or hold.cycled  # key 9, or a long press of X
 
 	cmd.ui.toggle_camera = edges[TOGGLE_CAMERA]
+	cmd.ui.camera_steps = source.take_wheel_steps()
 	cmd.ui.reset = edges[RESET_SHIP]
 	cmd.ui.pause = edges[PAUSE]
 	cmd.ui.toggle_overlay = edges[TOGGLE_OVERLAY]

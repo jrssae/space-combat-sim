@@ -1,6 +1,6 @@
 extends GutTest
 ## TargetingController with live nav buoys spawned from the real scenario through `World.spawn()` (architecture
-## §6.3, §9.3, AC8): the five buoys are neutral candidates, `target_next` cycles by range and wraps, `target_ahead`
+## §6.3, §9.3, AC8): the five buoys are neutral candidates, `target_prev` walks back by range and wraps, `target_ahead`
 ## picks the buoy nearest the nose, the readout matches the geometry, the selection clears beyond sensor range and
 ## survives a rebase, and the `targeting` console provider reads and writes the selection. Also the NavBuoy scene
 ## itself: one shared textured mesh (checked against the manifest, AC4), beacon, spin, drift, no collision.
@@ -56,9 +56,9 @@ func _make_ship() -> RigidBody3D:
 	return ship
 
 
-func _next() -> CombatCommand:
+func _prev() -> CombatCommand:
 	var cmd := CombatCommand.new()
-	cmd.target_next = true
+	cmd.target_prev = true
 	return cmd
 
 
@@ -114,15 +114,15 @@ func test_the_five_scenario_buoys_are_neutral_candidates() -> void:
 	assert_null(controller.selected_readout())
 
 
-func test_target_next_cycles_by_range_and_wraps() -> void:
+func test_target_prev_walks_back_by_range_and_wraps() -> void:
 	watch_signals(controller)
-	var order: Array[String] = _names_by_range()
-	assert_eq(order[0], "NAV ALPHA", "precondition: NAV ALPHA is the nearest buoy")
-	var expected: Array[String] = order.duplicate()
-	expected.append(order[0])  # wraps to the nearest
+	var expected: Array[String] = _names_by_range()
+	expected.reverse()
+	assert_eq(expected[-1], "NAV ALPHA", "precondition: NAV ALPHA is the nearest buoy")
+	expected.append(expected[0])  # wraps to the farthest
 	var seen: Array[String] = []
 	for i: int in expected.size():
-		controller.apply(_next())
+		controller.apply(_prev())
 		seen.append(controller.selected_name())
 		assert_signal_emitted_with_parameters(controller, "target_changed", [_id_of(seen[i])], i)
 	assert_eq(seen, expected)
@@ -152,7 +152,7 @@ func test_target_ahead_picks_the_buoy_nearest_the_nose() -> void:
 
 
 func test_target_ahead_with_nothing_ahead_keeps_the_selection() -> void:
-	controller.apply(_next())
+	controller.apply(_prev())
 	var before: int = controller.selected_id()
 	# A heading with every buoy behind the beam (checked below rather than trusted).
 	var away := Vector3(-0.6, -0.3, 0.74).normalized()
@@ -170,7 +170,7 @@ func test_target_ahead_with_nothing_ahead_keeps_the_selection() -> void:
 
 func test_readout_approaching_a_static_buoy_at_ten_metres_per_second() -> void:
 	var alpha: NavBuoy = buoys["NAV ALPHA"]
-	controller.apply(_next())
+	assert_true(controller.select_by_name("NAV ALPHA"))
 	assert_eq(controller.selected_name(), "NAV ALPHA")
 	body.linear_velocity = (alpha.global_position - body.global_position).normalized() * 10.0
 	for i: int in 5:
@@ -200,7 +200,7 @@ func test_the_drifting_buoy_has_a_closing_speed_at_a_static_ship() -> void:
 
 
 func test_selection_clears_beyond_sensor_range() -> void:
-	controller.apply(_next())
+	assert_true(controller.select_by_name("NAV ALPHA"))
 	var alpha: NavBuoy = buoys["NAV ALPHA"]
 	watch_signals(controller)
 	# Buoys broadcast (M3-T17): past the sensors a buoy stays within reach up to its own broadcast range.
@@ -217,7 +217,7 @@ func test_selection_clears_beyond_sensor_range() -> void:
 
 
 func test_selection_clears_when_the_target_is_freed() -> void:
-	controller.apply(_next())
+	assert_true(controller.select_by_name("NAV ALPHA"))
 	(buoys["NAV ALPHA"] as NavBuoy).free()
 	assert_null(controller.selected_readout(), "no readout of a freed target")
 	await get_tree().physics_frame
@@ -249,7 +249,7 @@ func test_targetables_under_the_ship_are_not_candidates() -> void:
 func test_without_a_body_nothing_happens() -> void:
 	var idle := TargetingController.new()
 	add_child_autofree(idle)
-	idle.apply(_next())
+	idle.apply(_prev())
 	assert_eq(idle.selected_id(), TargetingSystem.NO_TARGET)
 	assert_null(idle.selected_readout())
 	assert_eq(idle.candidates().size(), 0)
@@ -416,7 +416,7 @@ func test_a_tap_toggles_the_two_nearest_enemies_and_never_takes_a_buoy() -> void
 		controller.apply(_tap())
 		picked.append(controller.selected_name())
 	assert_eq(picked, ["FIRST", "SECOND", "FIRST", "SECOND", "FIRST"] as Array[String])
-	controller.apply(_next())
+	controller.apply(_prev())
 	controller.apply(_tap())
 	assert_eq(controller.selected_name(), "FIRST", "from any other target a tap goes to the nearest enemy")
 

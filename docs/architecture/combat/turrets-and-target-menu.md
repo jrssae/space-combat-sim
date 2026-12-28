@@ -78,8 +78,7 @@ M4-T20's weapon kernels (since then cut to the aim maths, M10-T45) rather than i
 
 **The target buttons.** A tap (`CombatCommand.target_nearest`) toggles between the nearest and the 2nd nearest enemy
 (`TargetCategories.tap_pick`, unknown contacts standing in when no enemy is identified). A hold of `settings.target_hold_s`
-gives `UiCommand.target_menu_open`. `target_ahead` and `target_prev` stay actions without a default binding; the wheel
-still cycles every target.
+gives `UiCommand.target_menu_open`. `target_ahead` and `target_prev` stay actions without a default binding.
 
 **The radial framework** (shared with T46's comms menu):
 
