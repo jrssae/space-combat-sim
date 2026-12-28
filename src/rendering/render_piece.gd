@@ -55,6 +55,7 @@ var _far_ids: PackedInt64Array = []  # the far levels' nodes, for when they are 
 var _dir: String = ""
 var _mesh_entry: Dictionary = {}
 var _worn: Array = []  # what it is to be drawn with in place of its own: the folder and the mesh entry
+var _wire: Array = []  # the same for the damage wireframe, where it is drawn from another mesh than the piece's far one
 ## Each section's mesh node, by name.
 var _section_nodes: Dictionary = {}
 ## The mesh nodes of the sections' interior faces, by section name (only the sections that have any).
@@ -230,10 +231,30 @@ func hide_when_far() -> void:
 			(child as Node3D).visibility_parent = (child as Node3D).get_path_to(far_nodes[0])
 
 
+## Draws the damage wireframe from the meshes of `mesh_entry`, files under `dir`, whatever the piece is drawn with: a ship some of
+## which flies by itself shows what it still has, what it lost in its place.
+func wire_from(dir: String, mesh_entry: Dictionary) -> void:
+	_wire = [dir, mesh_entry]
+
+
+## The wireframe is drawn from the piece's own meshes again, all of it.
+func wire_from_own() -> void:
+	wire_from(_dir, _mesh_entry)
+
+
+## Names the mesh the wireframe is drawn from in place of the piece's own, "" for its own.
+func wire_name() -> String:
+	return "" if _wire.is_empty() or _wire[1] == _mesh_entry else String((_wire[1] as Dictionary).get("file", "")).get_basename()
+
+
 ## The mesh the HUD's damage wireframe is drawn from: the piece's own wire mesh, which a few hulls have, else the far mesh (a
 ## capital's or Babylon 5's, a rotating piece's too), else the whole piece's mesh, which a piece drawn in sections loads once on
 ## first ask; null for none.
 func wire_mesh() -> Mesh:
+	if not _wire.is_empty():
+		var lods: Array[Dictionary] = FarMeshRange.levels_of(_wire[1])
+		var made: Mesh = OutlineAssets.wire_mesh(_wire[0], _wire[1])
+		return made if made != null else MeshAssets.load_textured(_wire[0], lods.back() if not lods.is_empty() else _wire[1])
 	var own: Mesh = OutlineAssets.wire_mesh(_dir, _mesh_entry)
 	if own != null:
 		return own

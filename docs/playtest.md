@@ -279,7 +279,7 @@ M10 (`docs/architecture.md` §19.18, `docs/assets-capital.md`). Its look sheet i
 ## Making a release (M9-T17)
 
 A pushed tag `v<version>` runs `.github/workflows/release.yml`: it builds and smokes the Linux tarball, the Linux AppImage and the
-Windows zip and attaches them with `SHA256SUMS` to a **draft** release on GitHub. Nothing is public until you publish the draft.
+Windows zip and installer and attaches them with `SHA256SUMS` to a **draft** release on GitHub. Nothing is public until you publish the draft.
 
 1. **Bump the version:** set `config/version="X.Y.Z"` in `project.godot` (it names the files and the Windows `.exe`) and commit.
 2. **Push** the commit (on `main`) and wait for CI to pass.
@@ -294,8 +294,8 @@ Windows zip and attaches them with `SHA256SUMS` to a **draft** release on GitHub
    the draft and adds its line to `SHA256SUMS`. With `--reuse` it uploads the DMG already in `build/macos/` (one you built
    from the tag's code) after the same checks. Run it after the workflow: a re-run of `release.yml` rewrites `SHA256SUMS`
    without the DMG's line, so run this again after one.
-7. **Review the draft** under Releases: the tarball, the AppImage, the zip, the DMG and `SHA256SUMS` are attached; download them,
-   run `sha256sum --check SHA256SUMS`, start each game once, and edit the notes.
+7. **Review the draft** under Releases: the tarball, the AppImage, the zip, the installer, the DMG and `SHA256SUMS` are attached;
+   download them, run `sha256sum --check SHA256SUMS`, start each game once, and edit the notes.
 8. **Publish** the release.
 
 If a run fails for a passing reason, delete the draft if one was made and use "Re-run failed jobs". If the code needs a fix,
@@ -311,6 +311,13 @@ The AppImage (M9-T18) is made from the same export: `scripts/build_appimage.sh` 
 `APPIMAGE_EXTRACT_AND_RUN=1 ./B5-Space-Combat-Sim-<version>-x86_64.AppImage`, which unpacks a 2.7 GB copy under `$TMPDIR` (or
 `/tmp`) once and reuses it; delete that `appimage_extracted_*` folder afterwards. `scripts/distro_smoke.sh <box|host> --appimage`
 runs it in the distroboxes and on the host (results in `docs/research-notes.md`).
+
+The Windows installer (`…-windows-x86_64-setup.exe`) is made from the zip's export by `scripts/build_windows_installer.sh`, in
+the release workflow only, which also installs it, smokes the installed game, installs over it and removes it
+(`scripts/installer_smoke.sh`). To check by hand on a Windows machine: run it (unsigned, so SmartScreen warns: "More info",
+"Run anyway"), start the game from the Start menu, run a newer installer over it, then remove it under Settings, Apps,
+Installed apps. Saves and settings in `%APPDATA%\Godot\app_userdata\space-combat-sim` stay. Bumping Inno Setup:
+`scripts/setup_innosetup.sh`.
 
 ## M10 acceptance checklist (M10-T48)
 

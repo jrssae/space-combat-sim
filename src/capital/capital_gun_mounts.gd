@@ -90,6 +90,7 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 		m["spread"] = CapitalData.hull_lists(String(type_id), "spread_targets", weapon)
 		m["capitals_only"] = CapitalData.hull_lists(String(type_id), "capitals_only", weapon)
 		m["on_trigger"] = CapitalData.hull_lists(String(type_id), "on_trigger", weapon)
+		m["in_sequence"] = CapitalData.hull_lists(String(type_id), "in_sequence", weapon)
 		if kind == "missile":
 			var tubes: Dictionary = (CapitalData.hull_entry(String(type_id)).get("tubes", {}) as Dictionary).get(weapon, {})
 			m["tubes"] = int(tubes.get("a_launcher", 0))

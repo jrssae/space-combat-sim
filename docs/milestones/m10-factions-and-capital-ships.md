@@ -373,8 +373,8 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T326](m10/T326.md) | A | A mission's objectives can be targeted | T317 | Sonnet | in progress |
 | [T327](m10/T327.md) | A | The Varn ship's guns in sequence, its turrets' health | T293 | Sonnet | in progress |
 | [T328](m10/T328.md) | A | Stations' radar outline, new arrivals' names | T301 | Opus | in progress |
-| [T329](m10/T329.md) | A | A Windows installer | - | Sonnet | not started |
-| [T330](m10/T330.md) | F | The bait ship | T150 | Opus | not started |
+| [T329](m10/T329.md) | A | A Windows installer | - | Sonnet | in progress |
+| [T330](m10/T330.md) | F | The bait ship | T150 | Opus | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |

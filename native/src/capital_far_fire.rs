@@ -244,7 +244,10 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         return;
     }
     let mut pieces = Vec::new();
-    for i in 0..mounts.len() {
+    ck::turns::gate(mounts, owners, owner_of);
+    ck::turns::order(mounts, &mut scratch.turn_order);
+    for k in 0..mounts.len() {
+        let i = scratch.turn_order[k];
         if mounts[i].spec.role == ROLE_PD || mounts[i].house.is_some() {
             continue;
         }
@@ -266,6 +269,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         if shots.last().is_some_and(|s| s.mount as usize == i) {
             let left_s = mounts[i].tubes.as_ref().map_or(mounts[i].ready_at - mounts[i].spec.cycle_s / mounts[i].rate, |t| t.fired_at);
             ck::one_by_one::take_turns(mounts, i, left_s);
+            ck::turns::fired(mounts, &mut owners[o], i, left_s);
         }
     }
 }
@@ -389,7 +393,7 @@ fn roll_mount<'a, F: Fn(i64) -> Option<usize>>(
         return;
     }
     // The shots its cycle gives since the last roll: none it was already owed before, so a long wait fires no burst.
-    let mut t = if m.ready_at.is_finite() { m.ready_at.max(laid_s) } else { laid_s };
+    let mut t = if m.ready_at.is_finite() { m.ready_at.max(laid_s) } else { laid_s }.max(m.turn_at);
     let mut n: u32 = 0;
     while t <= now_s + 1e-9 && n < MOST_SHOTS && !owners[o].holds_fire(m) && !owners[o].is_dry(m) {
         n += 1;

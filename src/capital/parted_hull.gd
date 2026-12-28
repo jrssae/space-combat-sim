@@ -4,7 +4,8 @@ extends RefCounted
 ## ship. Its skin is drawn without them, nothing of them can be hit or run into, their guns and drives are not its own, and it flies with
 ## the mass, the turning and the drive that are left, so it handles as the whole ship did.
 ##
-## Its hull points: a piece that flies by itself has taken its own along; one that is lost still counts, so the display shows what is gone.
+## A piece that flies by itself has taken its hull points, its sections, guns and drives along: the ship lists none of them, so they
+## count in no share and nobody locks them. One that is lost still counts as destroyed, so the display shows what is gone.
 
 const PARTED_DIR: String = "parted"
 const REST: String = "upper"
@@ -101,9 +102,9 @@ func fit(gone: PackedInt32Array, lost: PackedInt32Array) -> void:
 		for node: CollisionShape3D in _shapes[section]:
 			node.disabled = without.has(section)
 	_fit_surface()
-	_fit_damage(without)
+	_fit_damage(gone, lost)
 	_fit_flight(gone, lost)
-	_draw(gone)
+	_draw(gone, lost)
 	_ship._refit_drive()
 	for table: Node in [CapitalBeams.of(_ship.get_parent()), CapitalGuns.of(_ship.get_parent())]:
 		if table != null:
@@ -140,12 +141,21 @@ func _fit_surface() -> void:
 		surfaces.register(surfaces.core, _ship.get_instance_id(), _ship.name, _ship.rotors, _ship.damageable, _ship.damage)
 
 
-# What is not there counts as lost to whoever asks for a gun, a drive or a section, and as no loss of the drive's.
-func _fit_damage(without: PackedStringArray) -> void:
+# What is not there is destroyed to the store, so nothing hits or mends it, and counts as no loss of the drive's. What flies by
+# itself is away as well: no part of this ship.
+func _fit_damage(gone: PackedInt32Array, lost: PackedInt32Array) -> void:
 	var damage: CapitalDamage = _ship.damage
+	var without := PackedStringArray()
+	var away := PackedStringArray()
+	for index: int in gone:
+		without.append_array(sections[index])
+		if not lost.has(index):
+			away.append_array(sections[index])
+	damage.set_away(away)
 	for section: String in without:
-		damage.sections[section].hp = 0.0
-		damage.sections[section].state = CapitalSection.State.DESTROYED
+		var part: CapitalSection = damage.any_section(section)
+		part.hp = 0.0
+		part.state = CapitalSection.State.DESTROYED
 	damage.engine_shares.clear()
 	for engine: String in _whole_engine_shares:
 		if not without.has(damage.engine_sections[engine]):
@@ -198,11 +208,24 @@ static func _about(at: Vector3) -> Vector3:
 	return Vector3(at.y * at.y + at.z * at.z, at.x * at.x + at.z * at.z, at.x * at.x + at.y * at.y)
 
 
-func _draw(gone: PackedInt32Array) -> void:
-	var key: String = REST
-	for index: int in names.size():
-		key += "" if gone.has(index) else "_" + names[index]
+# The skin is drawn without what is gone; the wireframe without what flies by itself, so what was lost shows red in its place.
+func _draw(gone: PackedInt32Array, lost: PackedInt32Array) -> void:
+	var skin: String = _skin_without(gone)
 	if gone.is_empty():
 		_ship.hull_piece.wear_own()
-	elif _looks.has(key):
-		_ship.hull_piece.wear(_ship._dir.path_join(PARTED_DIR), (_looks[key] as Dictionary)["mesh"])
+	elif _looks.has(skin):
+		_ship.hull_piece.wear(_ship._dir.path_join(PARTED_DIR), (_looks[skin] as Dictionary)["mesh"])
+	var away := PackedInt32Array(Array(gone).filter(func(index: int) -> bool: return not lost.has(index)))
+	skin = _skin_without(away)
+	if away.is_empty():
+		_ship.hull_piece.wire_from_own()
+	elif _looks.has(skin):
+		_ship.hull_piece.wire_from(_ship._dir.path_join(PARTED_DIR), (_looks[skin] as Dictionary)["mesh"])
+
+
+# The name of the skin of the hull without the pieces in `without`: what is left of it.
+func _skin_without(without: PackedInt32Array) -> String:
+	var key: String = REST
+	for index: int in names.size():
+		key += "" if without.has(index) else "_" + names[index]
+	return key

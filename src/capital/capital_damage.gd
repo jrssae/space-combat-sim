@@ -15,6 +15,9 @@ extends RefCounted
 ##
 ## `CapitalShip` routes its hits here and acts on the signals; the weapons, bays, helm and HUD read the state.
 ##
+## A ship that comes apart (`PartedHull`) lists only what it has: what flies by itself is away (`set_away`), in no list
+## here and in no share, and `any_section` and its like still reach it to hand its damage over.
+##
 ## The points and states live in the native damage store (M10-T75, Q94, `DamageStore`), which applies these rules; this holds
 ## the ship's read-only copy, replayed from each call's log, and raises the signals where the log says.
 
@@ -70,6 +73,7 @@ var healed: float = 0.0
 
 var _rules: Dictionary = {}
 var _order := PackedStringArray()  # the sections in manifest order (ties go to the earlier)
+var _away := PackedStringArray()  # the sections that are not part of the ship now
 # The store's lists, in its order: the sections, mounts, engines and bays, and each name's place.
 var _section_list: Array[CapitalSection] = []
 var _mount_list: Array[CapitalMount] = []
@@ -163,7 +167,7 @@ func hit_part(key: String, damage: float) -> float:
 	if is_destroyed or not (damage > 0.0):
 		return 0.0
 	var at: Array = _slots.get(key, [])
-	if at.is_empty():
+	if at.is_empty() or _is_away(key):
 		return 0.0
 	return replay(DamageStore.store.capital_hit_part(ledger, int(at[0]), int(at[1]), damage))
 
@@ -203,12 +207,47 @@ func part_of(key: String) -> Object:
 	return null
 
 
+## Takes the sections in `away`, with their mounts, engines and bays, out of every list here, and puts the others back.
+## Their points and states stay as they are.
+func set_away(away: PackedStringArray) -> void:
+	if away == _away:
+		return
+	_away = away.duplicate()
+	for list: Array in [[sections, _section_list], [mounts, _mount_list], [engines, _engine_list], [bays, _bay_list]]:
+		var here: Dictionary = list[0]
+		here.clear()
+		for part: Object in list[1]:
+			var name: String = part.get(&"name")
+			if not _away.has(name if part is CapitalSection else String(part.get(&"section"))):
+				here[name] = part
+
+
+## A section, mount or engine by name, away or not; null for a name it does not hold.
+func any_section(name: String) -> CapitalSection:
+	var slot: int = section_slot(name)
+	return _section_list[slot] if slot >= 0 else null
+
+
+func any_mount(name: String) -> CapitalMount:
+	var at: Array = _slots.get("mount:" + name, [])
+	return _mount_list[int(at[1])] if not at.is_empty() else null
+
+
+func any_engine(name: String) -> CapitalPart:
+	var at: Array = _slots.get("engine:" + name, [])
+	return _engine_list[int(at[1])] if not at.is_empty() else null
+
+
+## Whether weapon mount `mount_name` is on a part that flies by itself: neither this ship's nor lost to it.
+func is_away_mount(mount_name: String) -> bool:
+	return not mounts.has(mount_name) and _slots.has("mount:" + mount_name)
+
+
 ## The section nearest `point` (body frame at rest), whatever its state; null with no sections.
 func nearest(point: Vector3) -> CapitalSection:
 	var best: CapitalSection = null
 	var best_d: float = INF
-	for name: String in _order:
-		var s: CapitalSection = sections[name]
+	for s: CapitalSection in sections.values():
 		var d: float = s.distance_to(point)
 		if d < best_d:
 			best_d = d
@@ -223,8 +262,7 @@ func power() -> float:
 		return 0.0
 	var total: float = 0.0
 	var count: int = 0
-	for name: String in _order:
-		var s: CapitalSection = sections[name]
+	for s: CapitalSection in sections.values():
 		if s.kind != CapitalSection.REACTOR:
 			continue
 		count += 1
@@ -237,8 +275,7 @@ func power() -> float:
 ## Whether a reactor still standing is at or below `reactor_shutdown_at` of its points (Q78): it powers the ship down.
 func reactor_shut_down() -> bool:
 	var at: float = float(_rules["reactor_shutdown_at"])
-	for name: String in _order:
-		var s: CapitalSection = sections[name]
+	for s: CapitalSection in sections.values():
 		if s.kind == CapitalSection.REACTOR and not s.lost() and s.fraction() <= at:
 			return true
 	return false
@@ -294,8 +331,7 @@ func thrust_fraction() -> float:
 ## Whether its bridge stands (a hull with no bridge section always has control).
 func has_bridge() -> bool:
 	var any: bool = false
-	for name: String in _order:
-		var s: CapitalSection = sections[name]
+	for s: CapitalSection in sections.values():
 		if s.kind == CapitalSection.BRIDGE:
 			any = true
 			if not s.lost():
@@ -341,27 +377,15 @@ func bay_lost(bay: String) -> bool:
 
 ## The mounts, engines and bays that work now, in hardpoint order.
 func live_mounts() -> PackedStringArray:
-	var out := PackedStringArray()
-	for name: String in mounts:
-		if mount_works(name):
-			out.append(name)
-	return out
+	return PackedStringArray(mounts.keys().filter(mount_works))
 
 
 func live_engines() -> PackedStringArray:
-	var out := PackedStringArray()
-	for name: String in engines:
-		if engine_works(name):
-			out.append(name)
-	return out
+	return PackedStringArray(engines.keys().filter(engine_works))
 
 
 func live_bays() -> PackedStringArray:
-	var out := PackedStringArray()
-	for name: String in bays:
-		if bay_works(name):
-			out.append(name)
-	return out
+	return PackedStringArray(bays.keys().filter(bay_works))
 
 
 ## Every section, part and the ship's state whole again.
@@ -369,14 +393,11 @@ func restore() -> void:
 	DamageStore.store.capital_restore(ledger)
 	var was: bool = DamageStore.quiet
 	DamageStore.quiet = true
-	for name: String in sections:
-		sections[name].restore()
-	for name: String in mounts:
-		mounts[name].restore()
-	for name: String in engines:
-		engines[name].restore()
-	for name: String in bays:
-		bays[name].restore()
+	for s: CapitalSection in _section_list:
+		s.restore()
+	for list: Array in [_mount_list, _engine_list, _bay_list]:
+		for p: Object in list:
+			p.call(&"restore")
 	hull_hp = hull_max
 	is_disabled = false
 	is_destroyed = false
@@ -388,8 +409,8 @@ func restore() -> void:
 ## One line per section for the console: name, kind, state and points left; then the hull's total.
 func describe() -> PackedStringArray:
 	var out := PackedStringArray()
-	for name: String in _order:
-		var s: CapitalSection = sections[name]
+	for s: CapitalSection in sections.values():
+		var name: String = s.name
 		out.append("%s (%s) %s %.0f/%.0f" % [name, s.kind, CapitalSection.state_name(s.state), s.hp, s.max_hp])
 	out.append("hull %.0f/%.0f" % [hull_hp, hull_max])
 	return out
@@ -561,6 +582,17 @@ func _push(code: int, value: float) -> void:
 		DamageStore.store.capital_set(ledger, code, 0, 0, value)
 
 
+# Whether key `mount:<name>`, `engine:<name>`, `bay:<name>` or a section's name is on a part that is away.
+func _is_away(key: String) -> bool:
+	if _away.is_empty():
+		return false
+	var part: Object = part_of(key) if key.contains(":") else sections.get(key)
+	return part == null
+
+
+# Lost to whatever stood in it: destroyed, or not part of the ship.
 func _section_lost(name: String) -> bool:
+	if _away.has(name):
+		return true
 	var s: CapitalSection = sections.get(name)
 	return s != null and s.lost()

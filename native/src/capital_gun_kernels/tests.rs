@@ -24,6 +24,7 @@ mod saving;
 mod speeding;
 mod stations;
 mod stealth;
+mod turns;
 mod uneven;
 
 const LIVE: u32 = FLAG_RIGID | FLAG_HULL_ACTIVE;

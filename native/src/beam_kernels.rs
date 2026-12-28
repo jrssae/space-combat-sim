@@ -126,6 +126,8 @@ pub struct Beam {
     pub works: bool,
     /// Its ship's rate of fire, 0 to 1 (half on last orders with the bridge lost).
     pub rate: f64,
+    /// It left with a piece of its ship that flies by itself: its ship does not count it.
+    pub away: bool,
     pub phase: u8,
     /// Seconds left in the phase.
     pub timer: f64,
@@ -194,6 +196,7 @@ impl Beam {
             whole: false,
             hold: Hold::default(),
             works: true,
+            away: false,
             rate: 1.0,
             phase: READY,
             timer: 0.0,
