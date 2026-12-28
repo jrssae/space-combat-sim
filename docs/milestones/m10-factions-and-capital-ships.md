@@ -349,13 +349,13 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T302](m10/T302.md) | A | The EA Aegis defense platform | T62 | Opus | in progress |
 | [T303](m10/T303.md) | A | The Narn defense platform | T289 | Opus | in progress |
 | [T304](m10/T304.md) | A | The Centauri blockade platform | T302 | Opus | in progress |
-| [T305](m10/T305.md) | A | Pilots fly round big hulls and stations | T201, T292 | Opus | in progress |
-| [T306](m10/T306.md) | B | The Drakh carrier's belly wears the hull's skin | T37 | Opus | in progress |
+| [T305](m10/T305.md) | A | Pilots fly round big hulls | T201, T292 | Opus | in progress |
+| [T306](m10/T306.md) | B | The Drakh carrier's belly | T37 | Opus | in progress |
 | [T307](m10/T307.md) | A | Babylon 5's wireframe in the target menu | T274 | Opus | in progress |
 | [T308](m10/T308.md) | A | A destroyed ship's pieces are dark | T11 | Opus | in progress |
-| [T309](m10/T309.md) | A | The Omega's and the Nova's forward hulls tear rightly | T192 | Opus | in progress |
+| [T309](m10/T309.md) | A | The Omega's and the Nova's forward break-up | T192 | Opus | in progress |
 | [T310](m10/T310.md) | A | An explosion hurts no farther than its fireball | T299 | Opus | in progress |
-| [T311](m10/T311.md) | A | Other peoples' warships have their own target list | T163 | Sonnet | in progress |
+| [T311](m10/T311.md) | A | Other peoples' warships' own target list | T163 | Sonnet | in progress |
 | [T312](m10/T312.md) | A | The Sharlin's wireframe has a body | T28 | Opus | in progress |
 | [T313](m10/T313.md) | A | The rest of the wing hangs in the launch bay | T140 | Sonnet | in progress |
 | [T314](m10/T314.md) | A | The Thunderbolt wears its wing's color | T50 | Sonnet | in progress |
@@ -369,11 +369,12 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T322](m10/T322.md) | A | Calls for help say what is true | - | Opus | in progress |
 | [T323](m10/T323.md) | A | The tender's autopilot and grapple | T265 | Opus | in progress |
 | [T324](m10/T324.md) | A | The mouse wheel moves the camera | T212 | Sonnet | in progress |
-| [T325](m10/T325.md) | A | Capitals break up cleanly in a turn | T309 | Opus | in progress |
+| [T325](m10/T325.md) | A | Clean break-ups in a turn | T309 | Opus | in progress |
 | [T326](m10/T326.md) | A | A mission's objectives can be targeted | T317 | Sonnet | in progress |
 | [T327](m10/T327.md) | A | The Varn ship's guns in sequence, its turrets' health | T293 | Sonnet | in progress |
-| [T328](m10/T328.md) | A | Large stations on the radar, names of arrivals | T301 | Opus | in progress |
+| [T328](m10/T328.md) | A | Stations' radar outline, new arrivals' names | T301 | Opus | in progress |
 | [T329](m10/T329.md) | A | A Windows installer | - | Sonnet | not started |
+| [T330](m10/T330.md) | F | The bait ship | T150 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
