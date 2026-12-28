@@ -2,7 +2,7 @@
 //! limits, its barrels and volleys, how tough its shots are, its charge, the one target it may be told to take, and the poses its model shows.
 use godot::prelude::*;
 
-use crate::grid_kernels::MOUNT_INTERCEPTOR;
+use crate::grid_kernels::is_battery;
 use crate::intercept_kernels as ik;
 use crate::sim_core::ScsSimCore;
 
@@ -122,7 +122,7 @@ impl ScsSimCore {
         let Some(s) = self.mount_slot(slot) else {
             return false;
         };
-        if self.turrets.mounts.kind[s] == MOUNT_INTERCEPTOR {
+        if is_battery(self.turrets.mounts.kind[s]) {
             return false;
         }
         let r = self.turrets.mounts.rig_mut(s);
@@ -138,7 +138,7 @@ impl ScsSimCore {
         let Some(s) = self.mount_slot(slot) else {
             return false;
         };
-        if self.turrets.mounts.kind[s] != MOUNT_INTERCEPTOR {
+        if !is_battery(self.turrets.mounts.kind[s]) {
             return false;
         }
         self.turrets.mounts.rig_mut(s).volley = usize::try_from(volley).unwrap_or(1).clamp(1, ik::MAX_BARRELS);

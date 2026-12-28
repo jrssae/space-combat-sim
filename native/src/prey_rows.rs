@@ -34,6 +34,12 @@ impl ScsSimCore {
         Arc::make_mut(&mut self.crafts).insert(body_id, craft);
     }
 
+    /// Body `body_id` is no craft with parts any more: raiders take it for what else it is.
+    #[func]
+    fn craft_clear_parts(&mut self, body_id: i64) {
+        Arc::make_mut(&mut self.crafts).remove(&body_id);
+    }
+
     /// Craft `body_id`'s live engines and guns, as `[engines, guns]` counts; empty for a body that is none.
     #[func]
     fn craft_parts(&self, body_id: i64) -> PackedInt64Array {

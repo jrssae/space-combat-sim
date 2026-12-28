@@ -10,7 +10,7 @@ use crate::v3::{add, cross, dot, normalized, scale, sub};
 
 /// The most heads a mount turns as one (the twin turret's two) and the most barrels a head carries.
 pub const MAX_HEADS: usize = 2;
-pub const MAX_MUZZLES: usize = 4;
+pub const MAX_MUZZLES: usize = 8;
 /// A stowing mount slews to its rest at least this fast, rad/s, whatever its gun's own rate.
 pub const STOW_SLEW_RAD_S: f64 = 1.2;
 // How near its rest a mount must be before it may fold away, rad.

@@ -8,7 +8,7 @@ use std::time::Instant;
 use godot::prelude::*;
 
 use crate::grid_kernels::{
-    self as gk, Latch, MOUNT_HEAVY, MOUNT_INTERCEPTOR, MOUNT_LIGHT, MOUNT_RAPID, MOUNT_TURRET,
+    self as gk, Latch, MOUNT_HEAVY, MOUNT_LIGHT, MOUNT_RAPID, MOUNT_TURRET,
 };
 use crate::intercept_kernels::{self as ik, Battery, Incoming, PulseBook, PulseHit, PulseScratch};
 use crate::relations::Relations;
@@ -18,9 +18,11 @@ use crate::turret_kernels::{
     self as tk, Gun, Memory, Mounts, PickJob, own_hull::Hulls, rig,
 };
 
+mod digest;
 mod friends;
 mod interceptors;
 mod rig_api;
+mod ship_orders;
 
 /// How many numbers `add_turret`'s gun takes: muzzle speed (m/s), shot interval (s), lifetime (s), damage, hit radius
 /// (m), range (m), spread (deg), traverse rate (deg/s), elevation rate (deg/s).
@@ -81,6 +83,7 @@ pub struct TurretState {
     // What each slot aimed at in the latest step, its pick or the focus (a readout; 0 for nothing).
     aimed: Vec<i64>,
     friends: friends::Friends,
+    orders: ship_orders::ShipOrders,
 }
 
 /// What the batteries did in a tick (M7-T41): the pulses fired (slot, muzzle, bolt id, barrel) and the projectiles they met (slot of
@@ -112,6 +115,7 @@ impl ScsSimCore {
         let bodies = self.sorted_surface_bodies();
         let t = &self.turrets;
         job.take_from(&t.mounts, &t.memory, &t.relations, &t.hulls, &t.latch, &bodies);
+        t.orders.hunting_into(&mut job.hunting);
         self.turrets.surface_bodies = bodies;
     }
 
@@ -215,7 +219,7 @@ impl ScsSimCore {
         self.turrets.latch.hold(g, e);
         let t = &mut self.turrets;
         for s in 0..t.mounts.taken.len() {
-            if t.mounts.taken[s] && t.mounts.kind[s] != MOUNT_TURRET && t.mounts.faction_ix[s] == g {
+            if t.mounts.taken[s] && gk::is_grid(t.mounts.kind[s]) && t.mounts.faction_ix[s] == g {
                 t.mounts.target[s] = 0;
             }
         }
@@ -230,7 +234,7 @@ impl ScsSimCore {
         if off {
             let t = &mut self.turrets;
             for s in 0..t.mounts.taken.len() {
-                if t.mounts.taken[s] && t.mounts.kind[s] != MOUNT_TURRET && t.mounts.faction_ix[s] == g {
+                if t.mounts.taken[s] && gk::is_grid(t.mounts.kind[s]) && t.mounts.faction_ix[s] == g {
                     t.mounts.target[s] = 0;
                 }
             }
@@ -307,7 +311,7 @@ impl ScsSimCore {
         let Some(s) = self.mount_slot(slot) else {
             return false;
         };
-        if self.turrets.mounts.kind[s] != MOUNT_INTERCEPTOR {
+        if !gk::is_battery(self.turrets.mounts.kind[s]) {
             return false;
         }
         self.turrets.batteries[s] = Some(Battery::with(trunnion, muzzles.as_slice(), recharge_s));
@@ -321,7 +325,7 @@ impl ScsSimCore {
         let Some(s) = self.mount_slot(slot) else {
             return false;
         };
-        if self.turrets.mounts.kind[s] == MOUNT_INTERCEPTOR {
+        if gk::is_battery(self.turrets.mounts.kind[s]) {
             return false;
         }
         self.turrets.mounts.lift_m[s] = lift_m.max(0.0);
@@ -335,7 +339,7 @@ impl ScsSimCore {
         let Some(s) = self.mount_slot(slot) else {
             return false;
         };
-        if self.turrets.mounts.kind[s] == MOUNT_INTERCEPTOR {
+        if gk::is_battery(self.turrets.mounts.kind[s]) {
             return false;
         }
         let m = &mut self.turrets.mounts;
@@ -455,7 +459,7 @@ impl ScsSimCore {
         if batteries.len() <= slot {
             batteries.resize(slot + 1, None);
         }
-        batteries[slot] = (kind == MOUNT_INTERCEPTOR).then(|| Battery::single(barrel_m.max(0.0), gun.interval_s));
+        batteries[slot] = gk::is_battery(kind).then(|| Battery::single(barrel_m.max(0.0), gun.interval_s));
         slot as i64
     }
 }
@@ -623,7 +627,7 @@ impl ScsSimCore {
             }
         }
         for s in 0..m.taken.len() {
-            if !m.taken[s] || !m.live[s] || m.out[s] || m.kind[s] == MOUNT_INTERCEPTOR {
+            if !m.taken[s] || !m.live[s] || m.out[s] || gk::is_battery(m.kind[s]) {
                 continue;
             }
             // A charge lasts only while the gate stays open: dropped here, taken up again at the trigger.
@@ -632,7 +636,7 @@ impl ScsSimCore {
                 continue;
             }
             let body = m.body[s];
-            let grid = m.kind[s] != MOUNT_TURRET;
+            let grid = gk::is_grid(m.kind[s]);
             let focus = if focusing && !grid { self.turrets.focus.get(&body).copied().unwrap_or(0) } else { 0 };
             if m.target[s] == 0 && focus == 0 {
                 continue;
@@ -711,6 +715,9 @@ impl ScsSimCore {
             };
             m.azimuth[s] = a.azimuth;
             m.elevation[s] = a.elevation;
+            if !grid && target != focus && self.turrets.orders.holds(body) {
+                continue;  // it tracks and holds its fire
+            }
             // A gun that charges opens its gate a charge early, and fires through the trigger below.
             let opens_at = match m.rig[s] {
                 Some(r) if r.charge_s > 0.0 => m.ready_at[s] - r.charge_s,
@@ -920,68 +927,6 @@ impl ScsSimCore {
     #[func]
     fn turret_hull_count(&self, body_id: i64) -> i64 {
         self.turrets.hulls.of(body_id).len() as i64
-    }
-
-    /// A hash of every mount's aim, target, gate and shots and of the memory, for comparing runs byte for byte (ships by
-    /// their rows, which a seeded run lays out alike, not by instance ids, which differ from run to run).
-    #[func]
-    fn turret_digest(&self) -> i64 {
-        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-        let mut word = |w: u64| {
-            for b in w.to_le_bytes() {
-                h ^= u64::from(b);
-                h = h.wrapping_mul(0x0000_0100_0000_01b3);
-            }
-        };
-        let m = &self.turrets.mounts;
-        for s in 0..m.taken.len() {
-            if !m.taken[s] {
-                word(0);
-                continue;
-            }
-            word(m.azimuth[s].to_bits());
-            word(m.elevation[s].to_bits());
-            word(self.row_of_id(m.target[s]) as u64);
-            word(m.ready_at[s].to_bits());
-            word(m.shots[s] as u64);
-            word(u64::from(m.out[s]));
-            // Only a burst in progress adds words (M7-T43), so every digest without one is as it was.
-            if m.burst_fired[s] > 0 {
-                word(u64::from(m.burst_fired[s]));
-                word(m.burst_started_s[s].to_bits());
-            }
-            // Only a battery adds words (M7-T41), so every digest without one is as it was.
-            if let Some(Some(b)) = self.turrets.batteries.get(s) {
-                word(b.next as u64);
-                for r in &b.ready_at[..b.count] {
-                    word(r.to_bits());
-                }
-            }
-            // Only a mount with a rig adds words, so every digest without one is as it was.
-            if let Some(r) = &m.rig[s] {
-                word(r.deploy.to_bits());
-                word(u64::from(r.want));
-                word(r.next as u64);
-                word(r.charge_from.to_bits());
-            }
-            // And only a mount told its one target, likewise.
-            if m.only[s] != 0 {
-                word(m.only[s] as u64);
-            }
-        }
-        let mem = &self.turrets.memory;
-        for k in 0..mem.len() {
-            word(self.row_of_id(mem.victim[k]) as u64);
-            word(self.row_of_id(mem.attacker[k]) as u64);
-            word(mem.until_s[k].to_bits());
-            if mem.provoked[k] {
-                word(1); // only a provoked pair adds a word, so every digest without one is as it was
-            }
-        }
-        for &(g, e) in &self.turrets.latch.pairs {
-            word(u64::from(g) << 32 | u64::from(e));
-        }
-        h as i64
     }
 }
 

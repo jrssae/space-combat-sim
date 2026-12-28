@@ -117,18 +117,60 @@ pub fn segment_hits(a: [f64; 3], b: [f64; 3], v: &Volume) -> bool {
         segment_segment_distance(la, lb, [0.0, -h, 0.0], [0.0, h, 0.0]) <= r
     } else {
         let inside = (0..3).all(|k| la[k].abs() <= v.half[k]);
-        !inside && segment_crosses_box(la, lb, v.half)
+        !inside && segment_crosses_box(la, lb, v.half).is_some()
     }
 }
 
-// The slab test: whether the segment from `a` to `b` meets the axis-aligned box of half extents `half` about the origin.
-fn segment_crosses_box(a: [f64; 3], b: [f64; 3], half: [f64; 3]) -> bool {
+/// The share of its way from `from` to `to` (World frame) at which a shot of radius `radius` first meets the ship at `origin` turned by
+/// `basis`, whose hull is `volumes`: 0 for one inside it already, none for one that passes. On a capsule it is good to a few meters,
+/// enough to tell which shot comes first.
+pub fn first_hit(basis: &Basis, origin: Vector3, from: Vector3, to: Vector3, radius: f64, volumes: &[Volume]) -> Option<f64> {
+    let a = to_frame(basis, origin, from);
+    let b = to_frame(basis, origin, to);
+    let mut first: Option<f64> = None;
+    for v in volumes {
+        let o = [f64::from(v.origin.x), f64::from(v.origin.y), f64::from(v.origin.z)];
+        if segment_point_distance(a, b, o) > v.reach + 2.0 * radius {
+            continue;
+        }
+        let (la, lb) = (to_local(v, a), to_local(v, b));
+        let met = if v.capsule {
+            capsule_entry(la, lb, v.half[0], v.half[1] + radius)
+        } else {
+            segment_crosses_box(la, lb, v.half.map(|h| h + radius))
+        };
+        if let Some(t) = met
+            && first.is_none_or(|f| t < f)
+        {
+            first = Some(t);
+        }
+    }
+    first
+}
+
+// Where the segment from `a` to `b` meets the capsule of half segment `h` and radius `r` along y: its nearest point to the middle less the
+// half chord through a ball that wide.
+fn capsule_entry(a: [f64; 3], b: [f64; 3], h: f64, r: f64) -> Option<f64> {
+    if segment_segment_distance(a, b, [0.0, -h, 0.0], [0.0, h, 0.0]) > r {
+        return None;
+    }
+    let ab = sub3(b, a);
+    let len_sq = dot3(ab, ab);
+    if len_sq < 1e-12 {
+        return Some(0.0);
+    }
+    Some((-dot3(a, ab) / len_sq - r / len_sq.sqrt()).clamp(0.0, 1.0))
+}
+
+// The slab test: the share of the segment from `a` to `b` at which it meets the axis-aligned box of half extents `half` about the origin,
+// 0 from inside it, none when it passes.
+fn segment_crosses_box(a: [f64; 3], b: [f64; 3], half: [f64; 3]) -> Option<f64> {
     let (mut t0, mut t1) = (0.0_f64, 1.0_f64);
     for k in 0..3 {
         let d = b[k] - a[k];
         if d.abs() < 1e-12 {
             if a[k].abs() > half[k] {
-                return false;
+                return None;
             }
             continue;
         }
@@ -139,10 +181,10 @@ fn segment_crosses_box(a: [f64; 3], b: [f64; 3], half: [f64; 3]) -> bool {
         t0 = t0.max(near);
         t1 = t1.min(far);
         if t0 > t1 {
-            return false;
+            return None;
         }
     }
-    true
+    Some(t0)
 }
 
 // The least distance between segments `p0 p1` and `q0 q1`.

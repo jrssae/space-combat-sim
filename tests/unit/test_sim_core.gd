@@ -67,10 +67,10 @@ const ROWS_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin::{Basi
 ## and shot, held to the kernels' rules; they import the row tables, the vector maths and the brains' intercept maths.
 const TURRET_KERNEL_FILE: String = "res://native/src/turret_kernels.rs"
 const TURRET_KERNEL_FILES: Array[String] = [TURRET_KERNEL_FILE, "res://native/src/turret_kernels/own_hull.rs",
-		"res://native/src/turret_kernels/rig.rs", "res://native/src/turret_kernels/twins.rs"]
+		"res://native/src/turret_kernels/rig.rs", "res://native/src/turret_kernels/twins.rs", "res://native/src/turret_kernels/hunt.rs"]
 const TURRET_KERNEL_USERS: Array[String] = ["res://native/src/turret_rows.rs", "res://native/src/brain_step.rs"]
 const TURRET_KERNEL_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin::{Basis, Vector3};",
-		"use godot::builtin::Vector3;", "use crate::rows::", "use crate::stealth;", "use crate::v3::", "use crate::brain_maths::", "use crate::grid_kernels::",
+		"use godot::builtin::Vector3;", "use crate::rows::", "use crate::stealth;", "use crate::v3::", "use crate::brain_maths::", "use crate::grid_kernels::", "use crate::intercept_kernels::", "use crate::round_pace::",
 		"use crate::kernels::contact::", "use super::", "use self::"]
 ## The station grid's kinds (M7-T07): the guns' pick, the latch and the interceptors, held to the kernels' rules.
 const GRID_KERNEL_FILE: String = "res://native/src/grid_kernels.rs"

@@ -48,6 +48,19 @@ pub const MOUNT_HEAVY: u8 = 2;
 pub const MOUNT_INTERCEPTOR: u8 = 3;
 /// A rapid-fire gun: a fast, light gun that takes fighters first, as the light pulse turrets do.
 pub const MOUNT_RAPID: u8 = 4;
+/// A ship's own interceptor battery: it guards the hull it stands on and heeds no grid.
+pub const MOUNT_SHIP_BATTERY: u8 = 5;
+
+/// Whether a mount of `kind` is one of a station grid's, under its latch.
+pub fn is_grid(kind: u8) -> bool {
+    kind != MOUNT_TURRET && kind != MOUNT_SHIP_BATTERY
+}
+
+/// Whether a mount of `kind` is an interceptor battery, a grid's or a ship's.
+pub fn is_battery(kind: u8) -> bool {
+    kind == MOUNT_INTERCEPTOR || kind == MOUNT_SHIP_BATTERY
+}
+
 /// Hulls up to this radius are fighters to the grid; anything larger (and every capital) is a capital, m.
 pub const FIGHTER_RADIUS_MAX_M: f64 = 50.0;
 /// `BodyKind` values and projectile kinds as the core packs them (`sim_core::KIND_NAMES`); the shots and pulses are the shared
@@ -233,6 +246,28 @@ pub struct PickCtx<'a> {
     pub found: &'a mut Vec<i32>,
 }
 
+/// The rows of the ships within `reach_m` of `pivot` but body `own`, through the brains' broad phase, in `found`.
+pub fn find_near(rows: &Rows, grid: &Grid, query: &mut Query, own: i64, pivot: Vector3, reach_m: f64, found: &mut Vec<i32>) {
+    let view = View {
+        body_ids: &rows.body_ids,
+        positions: &rows.positions,
+        body_faction: &rows.faction_ix,
+        body_flags: &[],
+        observer: u32::MAX,
+        is_ship: &rows.rigid,
+        reach: &rows.reach,
+        is_static: &rows.is_static,
+        is_mine: &rows.is_mine,
+        radii: &rows.radii,
+        bolt_positions: &[],
+        bolt_velocities: &[],
+        bolt_faction: &[],
+        bolt_shooters: &[],
+        spared: None,
+    };
+    contact::contacts_into(&view, &mut contact::Work { grid, query }, own, pivot, reach_m, found);
+}
+
 /// A grid gun's target (a body id, 0 for none): the nearest hostile of a side the grid is weapons free against within its
 /// reach, looked up through the broad phase. A light pulse turret takes fighters first and a capital only when no fighter is
 /// in reach; a heavy cannon the other way round.
@@ -265,28 +300,7 @@ pub fn pick<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, m: &PickMount, ctx: &mut
     let from = add(pivot, scale(up, m.line_lift_m as f32));
     // A mount that turns only so far: its rest direction in the World, to tell what it can lay its barrels on.
     let limits = m.limits.map(|l| (l, normalized(xform(basis, l.forward))));
-    let view = View {
-        body_ids: &rows.body_ids,
-        positions: &rows.positions,
-        body_faction: &rows.faction_ix,
-        body_flags: &[],
-        observer: u32::MAX,
-        is_ship: &rows.rigid,
-        reach: &rows.reach,
-        is_static: &rows.is_static,
-        is_mine: &rows.is_mine,
-        radii: &rows.radii,
-        bolt_positions: &[],
-        bolt_velocities: &[],
-        bolt_faction: &[],
-        bolt_shooters: &[],
-        spared: None,
-    };
-    let mut work = contact::Work {
-        grid: ctx.grid,
-        query: ctx.query,
-    };
-    contact::contacts_into(&view, &mut work, m.body, pivot, m.reach_m, ctx.found);
+    find_near(rows, ctx.grid, ctx.query, m.body, pivot, m.reach_m, ctx.found);
     let reach_sq = m.reach_m * m.reach_m;
     let mut best = 0;
     let mut best_score = f64::INFINITY;
@@ -352,7 +366,7 @@ pub fn pick<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, m: &PickMount, ctx: &mut
 pub fn mount_points<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, mounts: &tk::Mounts, out: &mut Vec<MountPoint>) {
     out.clear();
     for s in 0..mounts.taken.len() {
-        if !mounts.taken[s] || mounts.kind[s] == MOUNT_TURRET || mounts.follows[s] {
+        if !mounts.taken[s] || !is_grid(mounts.kind[s]) || mounts.follows[s] {
             continue;
         }
         let row = firing_row(rows, row_of(mounts.body[s]));

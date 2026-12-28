@@ -67,6 +67,12 @@ pub fn first_hull_hit(rows: &Rows, guarded: &[usize], bolts: &Bolts, p: usize, n
     first_hull_hit_within(rows, guarded, &[], bolts, p, now_s)
 }
 
+/// How far ahead shot `p`'s path is followed, s: its life, at most `INTERCEPT_HORIZON_S`.
+pub fn horizon_s(bolts: &Bolts, p: usize, now_s: f64) -> f64 {
+    let life = bolts.expires_at[p] - now_s;
+    if life.is_finite() && life > 0.0 { life.min(INTERCEPT_HORIZON_S) } else { INTERCEPT_HORIZON_S }
+}
+
 /// How far a big hull's volumes reach from its row's origin, m: a path that passes further off cannot meet it.
 pub fn hull_bound(s: &Surface) -> f64 {
     s.volumes.iter().fold(0.0, |far, v| {
@@ -85,8 +91,7 @@ pub fn first_hull_hit_within(
     p: usize,
     now_s: f64,
 ) -> Option<(f64, usize)> {
-    let life = bolts.expires_at[p] - now_s;
-    let horizon = if life.is_finite() && life > 0.0 { life.min(INTERCEPT_HORIZON_S) } else { INTERCEPT_HORIZON_S };
+    let horizon = horizon_s(bolts, p, now_s);
     let start = bolts.positions[p];
     let velocity = mean_velocity(bolts, p, horizon);
     let mut best: Option<(f64, usize)> = None;

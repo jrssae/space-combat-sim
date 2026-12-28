@@ -13,13 +13,14 @@ use std::sync::Arc;
 use godot::builtin::{Basis, Vector3};
 
 use crate::brain_maths::solve;
-use crate::grid_kernels::{self, Latch, MOUNT_INTERCEPTOR, MOUNT_TURRET};
+use crate::grid_kernels::{self, Latch, MOUNT_TURRET, is_battery, is_grid};
 use crate::kernels::contact::{Grid, Query};
 use crate::relations::{FRIENDLY, HOSTILE, Relations};
 use crate::rows::{FLAG_HULL_ACTIVE, FLAG_RIGID, FLAG_TIER, Rows};
 use crate::stealth;
 use crate::v3::{add, cross, dist_sq, dot, normalized, scale, sub, xform};
 
+pub mod hunt;
 pub mod own_hull;
 pub mod rig;
 mod twins;
@@ -457,6 +458,8 @@ pub struct PickJob {
     /// The job's answer beside the picks (M7-T29): civilians fired on by a ship that had them selected, as (victim body,
     /// shooter body), in the batch's order; noted in the memory on the main thread at the join.
     pub provoked: Vec<(i64, i64)>,
+    /// The ships whose turrets go for any hostile in reach, not only for those that attacked (`hunt`).
+    pub hunting: Vec<i64>,
 }
 
 /// A working grid mount as the launch found it: its slot, its hull's body, its pivot in that hull's frame, and the body it holds as
@@ -485,14 +488,14 @@ impl PickJob {
         }
         self.points.clear();
         for s in 0..mounts.taken.len() {
-            if mounts.taken[s] && mounts.live[s] && !mounts.out[s] && mounts.kind[s] != MOUNT_TURRET && !mounts.follows[s] {
+            if mounts.taken[s] && mounts.live[s] && !mounts.out[s] && is_grid(mounts.kind[s]) && !mounts.follows[s] {
                 self.points.push(AimPoint { slot: s as u32, body: mounts.body[s], local: mounts.local[s], target: mounts.target[s] });
             }
         }
         self.mounts.clear();
         for s in 0..mounts.taken.len() {
             // An interceptor's choice is made on the main thread, where it shoots the same tick.
-            if !mounts.taken[s] || !mounts.live[s] || mounts.out[s] || mounts.kind[s] == MOUNT_INTERCEPTOR {
+            if !mounts.taken[s] || !mounts.live[s] || mounts.out[s] || is_battery(mounts.kind[s]) {
                 continue;
             }
             // A stowed mount picks nothing: it is given its target once it is out.
@@ -551,6 +554,7 @@ pub fn pick_all<F: Fn(i64) -> i64>(rows: &Rows, row_of: F, now_s: f64, job: &mut
         query,
         found,
         surface_rows,
+        hunting,
         ..
     } = job;
     picks.clear();
@@ -558,7 +562,11 @@ pub fn pick_all<F: Fn(i64) -> i64>(rows: &Rows, row_of: F, now_s: f64, job: &mut
     for m in twins::leads_first(mounts) {
         let m = &twins::told_lead(m, picks);
         let target = if m.kind == MOUNT_TURRET {
-            pick(rows, &row_of, m, memory, relations, now_s, hulls.of(m.body))
+            let own_hull = hulls.of(m.body);
+            match pick(rows, &row_of, m, memory, relations, now_s, own_hull) {
+                0 if hunting.contains(&m.body) => hunt::pick(rows, &row_of, m, relations, own_hull, grid, query, found),
+                found => found,
+            }
         } else {
             let mut ctx = grid_kernels::PickCtx {
                 relations,

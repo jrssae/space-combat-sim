@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use godot::prelude::*;
 
-use crate::grid_kernels::{self as gk, KIND_INTERCEPT, KIND_MISSILE, MOUNT_INTERCEPTOR, MOUNT_TURRET};
+use crate::grid_kernels::{self as gk, KIND_INTERCEPT, KIND_MISSILE, MOUNT_SHIP_BATTERY};
 use crate::intercept_kernels as ik;
 use crate::relations::HOSTILE;
 use crate::sim_core::ScsSimCore;
@@ -51,7 +51,7 @@ impl ScsSimCore {
         tick: i64,
     ) -> Interceptions {
         let mut out = Interceptions::default();
-        if !m.kind.contains(&MOUNT_INTERCEPTOR) {
+        if !m.kind.iter().any(|&k| gk::is_battery(k)) {
             return out;
         }
         if self.bolts.ids.is_empty() {
@@ -59,7 +59,7 @@ impl ScsSimCore {
             return out;
         }
         self.meet_pulses(&mut out);
-        if surface_rows.is_empty() {
+        if surface_rows.is_empty() && !m.kind.contains(&MOUNT_SHIP_BATTERY) {
             drop_charges(m);
             return out;
         }
@@ -78,14 +78,16 @@ impl ScsSimCore {
         // The hulls the batteries guard, by the people they fire for (one, but for a second side's station).
         let (mut guarded, mut guarded_for) = (Vec::new(), None);
         for s in 0..m.taken.len() {
-            if !m.taken[s] || !m.live[s] || m.out[s] || m.kind[s] != MOUNT_INTERCEPTOR {
+            if !m.taken[s] || !m.live[s] || m.out[s] || !gk::is_battery(m.kind[s]) {
                 continue;
             }
             // A charge lasts only while there is a shot to take: dropped here, taken up again at the trigger.
             let charge_from = m.rig[s].as_mut().map_or(f64::NAN, |r| std::mem::replace(&mut r.charge_from, f64::NAN));
+            // A ship's own battery guards that ship alone and heeds no grid's latch.
+            let of_ship = m.kind[s] == MOUNT_SHIP_BATTERY;
             // A battery told its one shooter fires at that shooter's projectiles alone, whatever the latch says.
             let only = m.only[s];
-            if !m.ready(s) || only < 0 || (only == 0 && self.turrets.latch.is_off(m.faction_ix[s])) {
+            if !m.ready(s) || only < 0 || (only == 0 && !of_ship && self.turrets.latch.is_off(m.faction_ix[s])) {
                 continue;
             }
             let Some(own) = gk::firing_row(&self.rows, self.row_for_kernel(m.body[s])) else {
@@ -93,26 +95,31 @@ impl ScsSimCore {
             };
             let f = tk::frame(&self.rows.bases[own], self.rows.positions[own], m.local[s], m.up[s], m.forward[s]);
             let g = m.faction_ix[s];
-            if guarded_for != Some(g) {
-                guarded_for = Some(g);
-                gk::guarded_rows(&self.rows, surface_rows, g, &relations, &mut guarded);
-                hull_times.fill(ik::NOT_SWEPT);
+            let own_hull = self.turrets.hulls.of(m.body[s]);
+            if of_ship {
+                tk::hunt::incoming(&self.rows, own, own_hull, &self.bolts, g, &relations, f.pivot, m.gun[s].range_m, now_s, &mut incoming);
+            } else {
+                if guarded_for != Some(g) {
+                    guarded_for = Some(g);
+                    gk::guarded_rows(&self.rows, surface_rows, g, &relations, &mut guarded);
+                    hull_times.fill(ik::NOT_SWEPT);
+                }
+                gk::incoming(
+                    &self.rows,
+                    &guarded,
+                    &self.bolts,
+                    g,
+                    &relations,
+                    f.pivot,
+                    m.gun[s].range_m,
+                    now_s,
+                    &mut hull_times,
+                    &mut incoming,
+                );
             }
-            gk::incoming(
-                &self.rows,
-                &guarded,
-                &self.bolts,
-                g,
-                &relations,
-                f.pivot,
-                m.gun[s].range_m,
-                now_s,
-                &mut hull_times,
-                &mut incoming,
-            );
             if only > 0 {
                 incoming.retain(|c| self.bolts.shooters[c.bolt as usize] == only);
-            } else {
+            } else if !of_ship {
                 for c in &incoming {
                     self.turrets.latch.set(g, self.bolts.faction_ix[c.bolt as usize]);
                 }
@@ -138,7 +145,13 @@ impl ScsSimCore {
                 gun: &gun,
                 lane: m.id[s].wrapping_mul(1 << 20).wrapping_add(m.shots[s]),
             };
-            let line_clear = |from, to| !gk::line_blocked(rows, surface_rows, 0, from, to);
+            let line_clear = |from, to| {
+                !(if of_ship {
+                    tk::own_hull::line_blocked(&rows.bases[own], rows.positions[own], from, to, own_hull)
+                } else {
+                    gk::line_blocked(rows, surface_rows, 0, from, to)
+                })
+            };
             let shot = if charges {
                 // A battery that charges does so for a shot it will take: the charge begins with one in hand that will still
                 // be coming when the charge is full, and one with nothing left to take is dropped. It fires once charged and
@@ -247,7 +260,7 @@ impl ScsSimCore {
     // within a grid gun's range of its mount (D75).
     pub(super) fn latch_on_hit(&mut self, victim: i64, shooter: i64) {
         let t = &self.turrets;
-        if t.posts.is_empty() && !t.mounts.kind.iter().zip(&t.mounts.taken).any(|(&k, &u)| u && k != MOUNT_TURRET) {
+        if t.posts.is_empty() && !t.mounts.kind.iter().zip(&t.mounts.taken).any(|(&k, &u)| u && gk::is_grid(k)) {
             return;
         }
         let (Ok(v), Ok(a)) = (
@@ -259,7 +272,7 @@ impl ScsSimCore {
         let enemy = self.rows.faction_ix[a];
         let mut set: Vec<u32> = Vec::new();
         for s in 0..t.mounts.taken.len() {
-            if !t.mounts.taken[s] || t.mounts.kind[s] == MOUNT_TURRET {
+            if !t.mounts.taken[s] || !gk::is_grid(t.mounts.kind[s]) {
                 continue;
             }
             let g = t.mounts.faction_ix[s];
@@ -290,7 +303,7 @@ impl ScsSimCore {
     fn near_grid_gun(&self, g: u32, p: Vector3) -> bool {
         let m = &self.turrets.mounts;
         (0..m.taken.len()).any(|s| {
-            if !m.taken[s] || m.kind[s] == MOUNT_TURRET || m.faction_ix[s] != g {
+            if !m.taken[s] || !gk::is_grid(m.kind[s]) || m.faction_ix[s] != g {
                 return false;
             }
             let Some(own) = gk::firing_row(&self.rows, self.row_for_kernel(m.body[s])) else {
@@ -306,7 +319,7 @@ impl ScsSimCore {
 // Ends every charging battery's charge under way: nothing is left for it to take.
 fn drop_charges(m: &mut Mounts) {
     for s in 0..m.taken.len() {
-        if m.kind[s] == MOUNT_INTERCEPTOR && let Some(r) = m.rig[s].as_mut() {
+        if gk::is_battery(m.kind[s]) && let Some(r) = m.rig[s].as_mut() {
             r.charge_from = f64::NAN;
         }
     }
