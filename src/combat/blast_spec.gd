@@ -20,8 +20,6 @@ var source: StringName = &""
 var d0: float = 0.0
 ## The fireball's radius at its largest, m: the one number its size and its reach come from.
 var fireball_m: float = 0.0
-## Set for a row whose fireball follows the hull that blows: so many of its bounding radii (0: `fireball_m` as it is).
-var fireball_per_radius: float = 0.0
 ## How far the blast hurts, in fireballs, and so in metres.
 var reach: float = 1.0
 var radius_m: float:
@@ -83,18 +81,17 @@ func drawn_radius_m() -> float:
 func scaled(d0_scale: float, fireball_scale: float, impulse_scale: float) -> BlastSpec:
 	var out: BlastSpec = make(source, d0 * d0_scale, fireball_m * fireball_scale, impulse * impulse_scale, reach)
 	out.core_m = core_m
-	out.fireball_per_radius = fireball_per_radius * fireball_scale
 	out.flash_j_per_d0 = flash_j_per_d0
 	out.push_cap_mps = push_cap_mps
 	return out
 
 
 ## A copy with a fireball of `p_fireball_m`, set off inside a hull whose skin is `skin_m` from the centre: at full strength as far as
-## that, so a smaller reach takes nothing from what the blast does right beside the hull. The core stays inside the fireball.
+## that, so a smaller reach takes nothing from what the blast does right beside the hull. The core ends at the fireball's edge at most.
 func sized(p_fireball_m: float, skin_m: float) -> BlastSpec:
 	var out: BlastSpec = scaled(1.0, 1.0, 1.0)
 	out.fireball_m = maxf(p_fireball_m, 0.0)
-	out.core_m = clampf(skin_m, 0.0, out.drawn_radius_m())
+	out.core_m = clampf(skin_m, 0.0, out.fireball_m)
 	return out
 
 

@@ -34,7 +34,7 @@ func test_a_blast_is_at_full_strength_as_far_as_the_skin_of_the_hull_that_blew()
 	assert_eq(BlastSpec.falloff(60.0, 60.0, 20.0), 0.0)
 	var starfury: BlastSpec = BlastTable.hull_death("starfury_aurora", 9.3)
 	assert_eq(starfury.damage_at(9.3), 60.0, "a smaller reach takes nothing from it beside the ship")
-	assert_lt(BlastTable.hull_death("vorlon_fighter", 26.0).core_m, 25.0, "a hull larger than its fireball: the core stays inside")
+	assert_eq(BlastTable.hull_death("vorlon_fighter", 26.0).core_m, 25.0, "a hull larger than its fireball: the core ends at its edge")
 
 
 func test_damage_push_and_energy_follow_the_row() -> void:
@@ -66,8 +66,6 @@ func test_the_sizes_of_the_last_fireballs() -> void:
 		var b: BlastSpec = BlastTable.hull_death(asset, 10.0)
 		assert_eq(b.fireball_m, 25.0, "%s: a fighter's fireball" % asset)
 		assert_almost_eq(b.radius_m, 30.0, 1e-9, "%s: and its reach" % asset)
-	assert_almost_eq(BlastTable.hull_death("ea_shuttle", 20.0).fireball_m, 24.0, 1e-9, "a shuttle's by its own size")
-	assert_almost_eq(BlastTable.hull_death("saturn_4_tanker", 80.0).fireball_m, 120.0, 1e-9, "a tanker's too, larger for its fuel")
 	var omega_size := Vector3(272.46, 619.58, 1714.3)
 	var row: BlastSpec = BlastTable.capital_death(&"ea_omega", &"destroyer", Factions.EARTH_ALLIANCE, "reactor")
 	var omega: BlastSpec = BlastTable.sized_for(row, "reactor", omega_size, Vector3(200.0, 200.0, 300.0))
@@ -78,6 +76,34 @@ func test_the_sizes_of_the_last_fireballs() -> void:
 	assert_almost_eq(small.fireball_m, 57.6, 1e-9, "a small section keeps its row's fireball")
 	var large: BlastSpec = BlastTable.sized_for(BlastTable.section(&"capital", "structure"), "structure", omega_size, Vector3(200.0, 100.0, 200.0))
 	assert_almost_eq(large.fireball_m, 0.72 * 150.0, 1e-9, "a large one's is its own size")
+
+
+func test_every_ships_last_fireball_is_half_its_longest_side_and_none_is_larger_than_the_stations() -> void:
+	var most: BlastSpec = BlastTable.station_death()
+	assert_eq(most.fireball_m, 1050.0, "Babylon 5's own")
+	assert_almost_eq(most.radius_m, 1260.0, 1e-6)
+	var capped := PackedStringArray()
+	for type: StringName in ShipCatalog.data().ids():
+		var asset: String = ShipCatalog.entry_text(type, "asset")
+		var role: String = ShipCatalog.entry_text(type, "role")
+		var dims: Dictionary = MeshAssets.read_manifest(asset).get("dimensions_m", {})
+		if dims.is_empty():
+			pending("%s has no generated asset" % type)
+			continue
+		var size := Vector3(float(dims["span"]), float(dims["height"]), float(dims["length"]))
+		var longest: float = size[size.max_axis_index()]
+		var last: BlastSpec = BlastTable.hull_death(asset, 10.0)
+		if role == "capital":
+			var row: BlastSpec = BlastTable.capital_death(type, StringName(ShipCatalog.entry_text(type, "capital_class")), ShipCatalog.faction_for(type), "reactor")
+			last = BlastTable.sized_for(row, "reactor", size, 0.2 * size)
+		var want: float = 25.0 if role == "fighter" else minf(0.5 * longest, most.fireball_m)
+		assert_almost_eq(last.fireball_m, want, 0.01 * want, "%s, %.0f m at its longest" % [type, longest])
+		assert_almost_eq(last.radius_m, 1.2 * last.fireball_m, 1e-3, "%s hurts a fifth farther" % type)
+		if 0.5 * longest > most.fireball_m:
+			capped.append(String(type))
+	assert_true(capped.has("drakh_carrier") and capped.has("ea_explorer"), "held to the station's: %s" % ", ".join(capped))
+	var huge: BlastSpec = BlastTable.sized_for(BlastTable.spec(&"capital_structure"), "structure", Vector3.ONE * 9000.0, Vector3.ONE * 3000.0)
+	assert_eq(huge.fireball_m, most.fireball_m, "and so is a section's")
 
 
 func test_a_starfurys_far_flash_lasts_as_long_as_before() -> void:
@@ -150,7 +176,7 @@ func test_a_pooled_hulls_death_is_sized_by_its_role_and_its_cargo() -> void:
 	assert_eq(BlastTable.hull_death("saturn_3_freighter").source, &"civilian_death", "the catalogue's role")
 	var tanker: BlastSpec = BlastTable.hull_death("saturn_4_tanker")
 	assert_eq(tanker.source, &"civilian_death+fuel", "a tanker carries fuel")
-	assert_eq([tanker.d0, tanker.fireball_m, tanker.impulse], [600.0, 125.0, 3750.0])
+	assert_eq([tanker.d0, tanker.impulse], [600.0, 3750.0])
 	assert_eq(BlastTable.spec(&"civilian_death").d0, 400.0, "the shared row is untouched")
 	assert_eq(BlastTable.hull_death("no_such_hull").source, &"fighter_death", "the default")
 

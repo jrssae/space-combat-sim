@@ -205,10 +205,11 @@ src/combat/blast_table.gd     BlastTable: the rows of data/capitals/capitals.jso
 src/combat/blast_resolver.gd  BlastResolver: queues blasts, drives the batch, answers its events (kills, mines), readouts
 ```
 
-- **One number for its size** (Q589, Q596). A blast's fireball `F` (`BlastSpec.fireball_m`) is how large it is drawn
-  (`drawn_radius_m` for `ExplosionPool` and the level of detail) and sets how far it hurts: `R = reach x F`, 1.2 for a death or a
-  section, 1 for mines and warheads. `F` is 25 m for a fighter, 1.2 bounding radii for a shuttle or freighter, half the longest
-  side for a capital's reactor, 0.72 of the box's half diagonal (at least the row's) for any other section
+- **One number for its size** (Q589, Q596, Q617). A blast's fireball `F` (`BlastSpec.fireball_m`) is how large it is drawn
+  (`drawn_radius_m`) and sets how far it hurts: `R = reach x F`, 1.2 for a death or a
+  section, 1 for mines and warheads. `F` is 25 m for a fighter, half the longest side for
+  any other hull (a capital's reactor), 0.72 of the box's half diagonal (at least the row's) for any other section, and never
+  more than the station's own 1,050 m
   (`BlastTable.hull_death`, `sized_for`, `blasts.fireball`). `test_blast_reach` holds it in play.
 - **One curve for every explosion.** A blast has a centre damage `d0`, a radius `R` and an impulse `I0`. A hull whose
   nearest hit volume lies `d` from the centre takes `d0 x f(d)` and gains `dv = I0 x f(d) x A / m` away from the centre (`A`
@@ -221,8 +222,8 @@ src/combat/blast_resolver.gd  BlastResolver: queues blasts, drives the batch, an
   side's own row (`factions`: Shadows and Vorlons), else its loadout's class (`data/capitals/loadouts.json`), else its
   catalogue class (`classes` maps destroyer and carrier to capital, the strike carrier to cruiser). A pooled hull's death is
   `hulls` (the raider, the Thunderbolt as a heavy fighter), else a small craft's when the loadouts say so, else `by_role`; a
-  hull in `cargo` (the Saturn tankers: fuel) is scaled by `cargo_scale`.
-- **A capital's blast scales with its size and its power** . The class rows are the blasts of a
+  hull in `cargo` (the Saturn tankers: fuel) hurts and pushes more by `cargo_scale`.
+- **A capital's blast scales with its size and its power.** The class rows are the blasts of a
   reference hull (cruiser: the test cruiser, 20000 hull points; capital: the Omega, 30000; dreadnought: 45000). A hull's death
   is its class row times `k = (hull / reference)^2 x damage_scale^0.5` (`hull` and `damage_scale`, the power ladder of Q54, from
   `data/capitals/loadouts.json`), its impulse and its sections' rows' `F` times `sqrt(k)` (`blasts.scaling`; `BlastTable.hull_scale`). A faction row (the ancients) is not scaled, and fighter, small

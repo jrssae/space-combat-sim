@@ -1,10 +1,12 @@
 extends TestSteps
 ## No explosion in play hurts where it is not seen: for the deaths of fighters, shuttles, freighters, capitals and the station,
 ## for mines and for warheads, the reach of the blast that lands is held against the fireball that is drawn for it, and it is
-## the fireball's edge or at most a fifth farther. A capital's last fireball is half the ship's length.
+## the fireball's edge or at most a fifth farther. A ship's last fireball is half its longest side,
+## and none is larger than the station's.
 
 const MOST_PAST: float = 1.2
-const CAPITALS: Array[StringName] = [&"ea_omega", &"minbari_sharlin", &"narn_gquan", &"raider_strike_carrier", &"shadow_battlecrab"]
+const CAPITALS: Array[StringName] = [&"ea_omega", &"minbari_sharlin", &"narn_gquan", &"raider_strike_carrier", &"shadow_battlecrab",
+		&"drakh_carrier"]
 
 var main: Main
 var _tier_backup: float = 10000.0
@@ -70,6 +72,9 @@ func test_a_pooled_hulls_death_hurts_no_farther_than_it_is_drawn() -> void:
 		if c.ship.spec.asset_id in ["raider_fighter", "starfury_aurora"]:
 			assert_almost_eq(deaths[0].blast_radius_m, 30.0, 0.01, "a fighter's hurts to 30 m")
 			assert_almost_eq(_newest_fireball_m(), 25.0, 0.01, "under a fireball of 25 m")
+		else:
+			var size: Vector3 = ChaseCameraMath.outline(MeshAssets.read_manifest(c.ship.spec.asset_id)).size
+			assert_almost_eq(_newest_fireball_m(), 0.5 * size[size.max_axis_index()], 0.01, "%s: half its longest side" % type)
 
 
 func test_every_blast_of_a_capitals_break_up_hurts_no_farther_than_it_is_drawn() -> void:
@@ -96,7 +101,7 @@ func test_every_blast_of_a_capitals_break_up_hurts_no_farther_than_it_is_drawn()
 		var largest: float = 0.0
 		for spec: BlastSpec in seen:
 			largest = maxf(largest, spec.fireball_m)
-		assert_almost_eq(largest, 0.5 * size[size.max_axis_index()], 0.1, "%s: its reactor's is half the ship's length" % type)
+		assert_almost_eq(largest, minf(0.5 * size[size.max_axis_index()], 1050.0), 0.1, "%s: its reactor's is half the ship's length, at most the station's" % type)
 		wrecks.clear()
 		ExplosionPool.of(main.effects).clear()
 

@@ -659,29 +659,29 @@ Habitat sections take their share as built.
 **Mount hit points** (no armour): light 300, medium 800, heavy or fixed 2 000, beam emitter 2 500, launcher or silo
 1 200, interceptor battery 400.
 
-**Blasts** (D12.6, Q596). A blast hurts to `R`, 1.2 of its drawn fireball `F` (mines, missiles 1).
+**Blasts** (D12.6, Q617). A blast hurts to `R`, 1.2 of its drawn fireball `F` (mines, missiles 1); `F` is at most 1 050 m, the station's.
 `f(d) = (1 - x^2)^2`, `x` from 0 at the dying hull's skin to 1 at `R`, `d` to the nearest hit volume. The damage `D0 x f(d)` goes to
 the nearest section. The push is `dv = I0 x f(d) x A / m`, where `A` is the mean face area of the target's box, capped at
-50 m/s. A blast's energy, read by the flashes, is `5e6 J x D0`; T09 fits the flash constant so the Starfury's flash keeps
-its size today.
+50 m/s. A blast's energy, read by the flashes, is `5e6 J x D0`; T09 fits this so a Starfury's keeps
+its size.
 
 | Source | D0 | F m | I0 N s/m^2 |
 |---|---|---|---|
 | raider death | 40 | 25 | 1 500 |
 | Starfury-class death (heavy fighters x1.3) | 60 | 25 | 2 000 |
-| shuttle or small craft | 100 | 1.2 radii | 2 500 |
-| Saturn-class civilian | 400 | 1.2 radii | 3 000 |
+| shuttle or small craft | 100 | half its longest side | 2 500 |
+| Saturn-class civilian | 400 | as above | 3 000 |
 | missile / torpedo (on top of the impact) | 20 / 100 | 20 / 60 | 500 / 1 500 |
 | proximity mine / Narn energy mine | 300 / 250 | 120 / 300 | 2 000 / 4 000 |
-| cruiser: magazine / fuel / reactor | 900 / 600 / 1 800 | 58 / 72 / half its length | 6 000 |
-| capital: magazine / fuel / reactor | 1 800 / 1 200 / 4 500 | 86 / 115 / half its length | 1e4 |
-| dreadnought: magazine / fuel / reactor | 2 400 / 1 800 / 7 500 | 115 / 144 / half its length | 1.2e4 |
-| ancients | 9 000 (T04) | half its length | |
+| cruiser: magazine / fuel / reactor | 900 / 600 / 1 800 | 58 / 72 / as above | 6 000 |
+| capital: magazine / fuel / reactor | 1 800 / 1 200 / 4 500 | 86 / 115 / as above | 1e4 |
+| dreadnought: magazine / fuel / reactor | 2 400 / 1 800 / 7 500 | 115 / 144 / as above | 1.2e4 |
+| ancients | 9 000 (T04) | as above | |
 
 Checks:
 - A Starfury's death takes 11 % from a wingman 20 m away.
 - An Omega's reactor kills fighters to 900 m.
-- It takes 9 % of an Omega 500 m off.
+- It takes 9 % of an Omega at 500 m.
 
 ### Mines (Q20, Q53)
 

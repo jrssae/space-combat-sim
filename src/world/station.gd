@@ -507,8 +507,7 @@ func _build_damage() -> void:
 
 ## Its death blast and where it goes off (World frame), `[BlastSpec, Vector3]`: the section that blew, else its reactor, else its centre.
 func death_blast() -> Array:
-	var rule: Array = CapitalData.station_rules(DAMAGE_ID).get("blast", ["dreadnought", CapitalSection.REACTOR]) as Array
-	var spec: BlastSpec = BlastTable.section(StringName(str(rule[0])), str(rule[1]))
+	var spec: BlastSpec = BlastTable.station_death()
 	var index: int = sections.index_of(damage.blown) if damage != null and not damage.blown.is_empty() else -1
 	if index < 0 and damage != null:
 		index = damage.kinds.find(CapitalSection.REACTOR)
