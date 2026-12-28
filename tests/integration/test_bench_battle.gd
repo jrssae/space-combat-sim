@@ -347,7 +347,7 @@ func test_a_mixed_fleet_is_real_ships_of_every_kind_and_leaves_nothing_behind() 
 	await _ticks(2)
 	var capitals: Array[CapitalShip] = []
 	for node: Node in main.world.get_children():
-		if node is CapitalShip:
+		if node is CapitalShip and BenchFleet.capitals().has((node as CapitalShip).type_id):  # not the pieces a joined hull keeps ready
 			capitals.append(node as CapitalShip)
 	assert_eq(capitals.size(), kinds)
 	assert_eq(main.ships.alive().size(), 3 * kinds, "and nothing from a hangar")
