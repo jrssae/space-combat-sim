@@ -141,7 +141,7 @@ func flush() -> Error:
 	if err == OK:
 		for key: StringName in _to_keep:
 			_unsaved.erase(key)
-	_to_keep.clear()
+		_to_keep.clear()  # else the next flush tries again
 	return err
 
 

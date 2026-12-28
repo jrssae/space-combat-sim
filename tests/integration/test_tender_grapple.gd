@@ -260,6 +260,26 @@ func test_it_lets_go_by_itself() -> void:
 	assert_eq(grapple.state_text(), "none", "another ship")
 
 
+func test_a_respawn_ends_it() -> void:
+	main.start_by_hull = false  # back in space, with nobody at the controls but the pilot
+	main.ship.assist_on = false
+	var c: Combatant = await _patient(&"saturn_3_freighter", 60.0)
+	await _hold_x()
+	await _until_held(c.ship, 60.0)
+	assert_eq(grapple.state_text(), "grappled")
+	main.respawn()
+	assert_eq(grapple.state_text(), "none")
+	assert_false(main.ship.assist_on, "as the pilot had it")
+	await _ticks(10)
+	assert_eq(grapple.state_text(), "none")
+	assert_gt(main.ship.global_position.distance_to(c.ship.global_position), 500.0, "it stays at the start")
+	await _patient(&"saturn_3_freighter", 90.0)
+	await _hold_x()
+	assert_eq(grapple.state_text(), "approach")
+	main.respawn()
+	assert_eq(grapple.state_text(), "none")
+
+
 func test_it_goes_round_a_capital_to_the_damage() -> void:
 	var cap: CapitalShip = await _nova(60.0, Vector3.UP)
 	assert_eq(_abort().offered(), &"", "whole")
