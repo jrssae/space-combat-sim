@@ -6,7 +6,9 @@ extends RefCounted
 ## * **Speed:** the plan's kicks are dealt out by distance from the ship's middle, the fastest to what stands furthest out. A wreck that
 ##   turns throws its pieces harder (`breakup.turning_s`, at most `turning_most` times).
 ## * **Way:** straight out from the middle, or the one `breakup.ways` names for a section that is open to one side only, as many
-##   times as fast as that is long. A way of zero lets it lie where it is, without a tumble, and what stands round it leaves.
+##   times as fast as that is long; a section in several pieces may have a list of them, and each takes the one that
+##   points most to its own side. A way of zero lets it lie where it is, without a tumble, and what stands
+##   round it leaves.
 ## * **Wait:** a body leaves after the faster ones its box would run into.
 ## * **Slide:** a piece of a wreck that turns cannot swing out of its neighbors: they carry it round while it slides along its way, until
 ##   it is far enough from all of them to turn freely (`step`). A wreck that lies still lets it go at once.
@@ -34,7 +36,7 @@ static func plan(b: CapitalBreakup) -> void:
 		part.kick_mps = b.plan.kick_mps[part.section]
 		part.leaves_s = b.plan.release_s[part.section]
 		if ways.has(b.names[part.section]):
-			var way: Vector3 = JsonFile.vec3(ways[b.names[part.section]])
+			var way: Vector3 = _way_of(part, ways[b.names[part.section]])
 			part.way = way.normalized()
 			part.kick_mps *= way.length()
 		elif part.way == Vector3.ZERO:
@@ -57,6 +59,18 @@ static func plan(b: CapitalBreakup) -> void:
 			if other != part and other.kick_mps >= part.kick_mps and part.way.dot(other.pose.origin - part.pose.origin) > 0.0 \
 					and runs_into(boxes[part], part.way, boxes[other]):
 				part.leaves_s = maxf(part.leaves_s, b.plan.release_s[other.section])
+
+
+# The way a row of `breakup.ways` gives `part`: the row itself, or of a list of them the one that points most to where it lies.
+static func _way_of(part: CapitalWreckPart, row: Array) -> Vector3:
+	if not row[0] is Array:
+		return JsonFile.vec3(row)
+	var best := Vector3.ZERO
+	for one: Array in row:
+		var way: Vector3 = JsonFile.vec3(one)
+		if best == Vector3.ZERO or way.normalized().dot(part.pose.origin) > best.normalized().dot(part.pose.origin):
+			best = way
+	return best
 
 
 ## Slides the parts of `b` that have started `delta` seconds on: pushed off at their kick and flung on by the wreck's turning, as beads on

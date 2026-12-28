@@ -194,10 +194,11 @@ class BuiltHullTests(unittest.TestCase):
                 self.assertEqual({of: sorted(some) for of, some in taken.items()},
                                  {of: [k for k in range(n) if (of, k) not in halved] for of, n in counts.items() if n})  # fmt: skip
 
-    def test_the_spheres_break_in_four(self) -> None:
-        for name, sections in (("ea_asimov", ["habitat"]), ("ea_mining_transport", ["sphere_fore", "sphere_aft"])):
+    def test_the_spheres_break_in_four_and_the_stations_corners_in_eight(self) -> None:
+        for name, sections, pieces in (("ea_asimov", ["habitat"], 4), ("ea_mining_transport", ["sphere_fore", "sphere_aft"], 4),
+                                       ("centauri_station", ["upper_fore", "upper_aft", "lower_fore", "lower_aft"], 8)):  # fmt: skip
             if name in self.hulls:
-                self.assertEqual(sum(section in sections for section, _ in self.bodies(name)), 4, name)
+                self.assertEqual(sum(section in sections for section, _ in self.bodies(name)), pieces, name)
 
 
 if __name__ == "__main__":
