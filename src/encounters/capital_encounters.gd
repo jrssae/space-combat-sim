@@ -268,7 +268,8 @@ func _start(i: int) -> bool:
 			here += 1
 	_turn_to(Phase.PLAYING)
 	_quiet_s = 0.0
-	current = director.events.begin(FreeFlightEvent.CAPITAL, String(last_id), float(event["stay_s"]) + ARRIVE_MOST_S,
+	var most_s: float = float(event["stay_s"]) + ARRIVE_MOST_S + 5.0 * CHECK_S  # its own clock ends it first
+	current = director.events.begin(FreeFlightEvent.CAPITAL, String(last_id), most_s,
 			func() -> StringName: return story.outcome if story != null else FreeFlightEvent.GONE)
 	if not groups[0].hulls().is_empty():
 		current.subject = groups[0].hulls()[0].targetable

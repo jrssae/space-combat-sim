@@ -198,6 +198,18 @@ func test_a_mayday_with_nothing_else_going_on_is_an_event_that_ends_when_the_shi
 	assert_string_starts_with(_status(), "OBJECTIVE COMPLETE: PROTECT ")
 
 
+func test_a_mayday_whose_time_runs_out_ends_without_a_word() -> void:
+	await _start()
+	var civilian: Combatant = _civilian()
+	_calls_out(civilian)
+	await _fly(20.0, _has_one)
+	_events().now().most_s = 0.0
+	await _fly(2.0, func() -> bool: return _events().is_free())
+	assert_true(_events().is_free())
+	assert_false(_has_one())
+	assert_false(_status().begins_with("OBJECTIVE"), _status())
+
+
 func test_a_protected_ship_that_leaves_play_leaves_no_target_behind() -> void:
 	await _start()
 	var civilian: Combatant = _civilian()

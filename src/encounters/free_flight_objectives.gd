@@ -150,7 +150,9 @@ func _on_mayday(marker: Targetable, call_id: StringName, speaker: StringName) ->
 		event = events.begin(FreeFlightEvent.MAYDAY, marker.display_name, MAYDAY_MOST_S, func() -> StringName: return watch.step())
 		event.subject = marker
 	var objective := EventObjective.new(str(lines["mayday"]), func() -> Targetable: return watch.marker(), func(how: StringName) -> StringName:
-		return ObjectiveBook.FAILED if watch.fate() == FreeFlightEvent.LOST else kept(how))
+		if watch.fate() == FreeFlightEvent.LOST:
+			return ObjectiveBook.FAILED
+		return &"" if how == FreeFlightEvent.OVER else kept(how))  # neither saved nor lost when the time is up
 	objective.step = func() -> StringName:
 		var how: StringName = watch.step()
 		return &"" if how.is_empty() else kept(how)

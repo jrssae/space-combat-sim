@@ -152,7 +152,7 @@ tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/f
   HUD's list, and the pause menu read one `ObjectiveSource` (`GameServices.objectives`), which the mission or free flight fills. One
   comes with its radio call, the nearest first, at most three; when it ends the HUD's status line says `OBJECTIVE COMPLETE` or `FAILED`
   for 6 s. None is for a side hostile to the player or to a friend of his. A call for help with no event in progress is an event of its own,
-  over when the ship is lost, safe, or unhurt for 30 s, at most 4 minutes.
+  over when the ship is lost, safe, or unhurt for 30 s, at most 4 minutes, and then without a word.
 - **Plan.** Event `i` is due `interval * (1 + 0.5 * (2u - 1))` of encounter time (sim seconds with encounters on) after event
   `i - 1` started, or was over when it was an event that others wait for (event 0: after encounters turn on), so gaps run from half to one and a half intervals (60-180 s at the default
   120) whatever held an event back (M7-T56: an absolute slot let one held event bunch the next ones up behind it). Its kind (weights raid 0.4, patrol 0.25, traffic 0.35
