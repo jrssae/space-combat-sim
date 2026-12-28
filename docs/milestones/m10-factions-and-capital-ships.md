@@ -112,7 +112,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T61](m10/T61.md) | A | Ship catalogue as data: `data/ships/catalogue.json`, `docs/catalogue/ships.md` generated (Q33) | - | Opus | done |
 | [T05](m10/T05.md) | A | Capital asset framework: parts, sections, hardpoints, collision, texel tiers, budgets (Q38) | T01, M7-T03 | Fable | done |
 | [T06](m10/T06.md) | A | Organic part library (SDF, metaballs, swept bodies) and the view-dependent sheen | T05 | Fable | done |
-| [T07](m10/T07.md) | E | Capital ships in the game: `ShipSpec`, native flight, compound collision, section hit volumes, tier, jump points | T05, T61 | Opus | done |
+| [T07](m10/T07.md) | E | Capital ships in the game: flight, collision, hit volumes, tier, jump points | T05, T61 | Opus | done |
 | [T08](m10/T08.md) | C | Sections and subsystems: hits by section, losses take what they hold, disabled or destroyed | T07 | Opus | done |
 | [T09](m10/T09.md) | C | The blast model: falloff damage and push for every explosion, death blasts by class and cargo | T08, T03 | Opus | done |
 | [T10](m10/T10.md) | C | Disabled hulks: staged loss of power, control and thrust; drifting rows | T08 | Opus | done |
@@ -146,7 +146,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T37](m10/T37.md) | F | Drakh carrier | T06, T19, T62 | Fable | done |
 | [T38](m10/T38.md) | F | Narn Frazi and Centauri Sentri fighters | T61, T03, T62 | Fable | done |
 | [T39](m10/T39.md) | F | Minbari Nial and Drazi Sky Serpent fighters | T38, T06 | Opus | done |
-| [T91](m10/T91.md) | F | The faction fighter recipe: `docs/howto-faction-fighter.md`, and the balance harnesses moved into the repo | T38, T39 | Sonnet | done |
+| [T91](m10/T91.md) | F | The faction fighter recipe, and the balance harnesses in the repo | T38, T39 | Sonnet | done |
 | [T92](m10/T92.md) | G | Ship line-up regrouped by faction, civilians then military | T64 | Sonnet | done |
 | [T93](m10/T93.md) | F | Sky Serpent compared afresh with the stills (Q111), the look redone | T39, T91 | Opus | done |
 | [T94](m10/T94.md) | F | Sky Serpent mesh thinned to 15 000 triangles or fewer | T93 | Opus | done |
@@ -190,18 +190,18 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T132](m10/T132.md) | - | Research: dynamic model detail reduction, Team Fortress 2 style | - | Opus | done |
 | [T133](m10/T133.md) | A | The Asimov's far mesh (heavier than its hull) fixed, and far tier capitals drawing their far mesh | T131, T125 | Opus | done |
 | [T134](m10/T134.md) | A | A nearer far level for the Omega: far meshes become a list of levels | T131, T125 | Opus | done |
-| [T135](m10/T135.md) | A | Far-mesh cleanups: Saturn 8 and 4 far meshes, the crew shuttle's missing LODs, the far grid scaled to the hull | T131 | Sonnet | done |
+| [T135](m10/T135.md) | A | Far-mesh cleanups: Saturn 8 and 4, the crew shuttle, the far grid | T131 | Sonnet | done |
 | [T136](m10/T136.md) | A | Far-mesh swaps scaled by size on screen | T132, T125 | Opus | done |
-| [T137](m10/T137.md) | A | A "Model detail" setting: far ranges and the mesh LOD threshold, measured on the M1 Mac | T136 | Sonnet | not needed (moved to M10.5) |
+| [T137](m10/T137.md) | A | A "Model detail" setting, measured on the M1 Mac | T136 | Sonnet | not needed (moved to M10.5) |
 | [T138](m10/T138.md) | G | Test scenarios split from the missions into a "Test scenarios" menu | - | Sonnet | done |
-| [T139](m10/T139.md) | A | Babylon 5's source model in git: Chris Kuhn's CC0 FBX under Git LFS, built in CI; `m10-b5-ref` merged | T126 | Sonnet | done |
+| [T139](m10/T139.md) | A | Babylon 5's source model in git, built in CI | T126 | Sonnet | done |
 | [T140](m10/T140.md) | A | Docking and bays on the reference Babylon 5: doors that open, the turned opening, the bay tests | T139 | Opus | done |
 | [T141](m10/T141.md) | A | Babylon 5 is the reference model; the old stations removed | T140 | Opus | done |
 | [T142](m10/T142.md) | A | Floods and lamps on the reference Babylon 5, matched to the lighting references | T139 | Opus | done |
 | [T143](m10/T143.md) | A | Colours of the reference Babylon 5 from the T24 references: brightness, the blue | T142 | Opus | done |
 | [T144](m10/T144.md) | A | Far meshes (20 km first) and video memory of the reference Babylon 5 | T141, T125, T131, T150 | Opus | done |
 | [T145](m10/T145.md) | G | Agent waits that cannot hang | - | Sonnet | done |
-| [T146](m10/T146.md) | A | Cargo bay doors on the reference Babylon 5: sawtooth doors after the docking bay's, pods worked behind them | T140, T142 | Opus | done |
+| [T146](m10/T146.md) | A | Cargo bay doors on the reference Babylon 5, pods worked behind them | T140, T142 | Opus | done |
 | [T147](m10/T147.md) | G | One GPU lock per card on oscar | T145 | Sonnet | done |
 | [T148](m10/T148.md) | A | The reference STL as the model: a license audit, then an A/B on the strike carrier | T122 | Opus | done |
 | [T149](m10/T149.md) | A | Every camera shot reframed for the reference Babylon 5, scored against the show | T140, T141, T146 | Opus | in progress |
@@ -212,7 +212,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T154](m10/T154.md) | A | Capital ships steer around rocks; the escort's carrier keeps out of asteroid fields | T122 | Opus | in progress |
 | [T155](m10/T155.md) | A | Babylon 5's overlapping meshes found and fixed (the Cobra bay doors flicker) | T141 | Opus | in progress |
 | [T156](m10/T156.md) | A | Capital ships' event sounds: hooks for fighter launch, bay doors and break-up | T122 | Fable | in progress |
-| [T157](m10/T157.md) | A | The 17-mount defense grid balanced: raid length and the cruiser fight back in their bands | T150, T90 | Opus | not needed (part of T90) |
+| [T157](m10/T157.md) | A | The 17-mount defense grid balanced | T150, T90 | Opus | not needed (part of T90) |
 | [T158](m10/T158.md) | A | The shader warm-up's engine errors in the real renderer (`instance_set_base` from `warmup_hold.gd`) | | Opus | done |
 | [T159](m10/T159.md) | A | The jump point's flash: one arrival flash per ship, a starburst opening every jump point | T153 | Opus | done |
 | [T160](m10/T160.md) | A | The grid's deck turrets set into the hull | T150 | Opus | in progress |
@@ -223,7 +223,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T165](m10/T165.md) | A | Every list menu wraps from its last row to its first and back (Q177) | T163 | Opus | in progress |
 | [T166](m10/T166.md) | A | Outline-only wireframes for unknown contacts | T163 | Opus | done |
 | [T167](m10/T167.md) | F | EA Nova rebuilt from its STL to the capital-ship recipe (Q187) | T31 | Opus | done |
-| [T168](m10/T168.md) | A | Capital ships in free flight: third person, fixed guns on the trigger, turrets on their own (Q195) | T31 | Opus | in progress |
+| [T168](m10/T168.md) | A | Capital ships in free flight: fixed guns on the trigger, turrets on their own (Q195) | T31 | Opus | in progress |
 | [T169](m10/T169.md) | A | Forward guns that cross at the target's range (Q196) | T31 | Opus | in progress |
 | [T170](m10/T170.md) | A | The AI Omega fights bow-on, by a flag any hull can use (Q197) | T169 | Opus | in progress |
 | [T171](m10/T171.md) | A | The AI Avioki aims its bow slightly high, so its heavy guns' line meets the target (Q198) | T169, T170 | Opus | in progress |
@@ -234,7 +234,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T176](m10/T176.md) | A | The HUD shows a flown capital's orders and its turrets' status (Q207) | T175 | Opus | in progress |
 | [T177](m10/T177.md) | A | Mines arm at a safe distance from their layer; the player makes them safe or live (Q207) | T175, T176 | Opus | in progress |
 | [T178](m10/T178.md) | A | A carrier's fighters fly as real wings that take orders (Q207) | T173 | Opus | in progress |
-| [T179](m10/T179.md) | A | The wing menu of the player's own carrier, inside the comms menu, and the wing keys (Q207) | T175, T176, T178, T174 | Opus | in progress |
+| [T179](m10/T179.md) | A | The wing menu of the player's own carrier, and the wing keys (Q207) | T175, T176, T178, T174 | Opus | in progress |
 | [T180](m10/T180.md) | A | The player's own capital opens, uses and closes its jump point (Q207) | T175, T176, T174, T183 | Opus | in progress |
 | [T181](m10/T181.md) | A | A carrier's wings stay within 4 km of their ship, 10 km when ordered at a target (Q209) | T178, T174 | Opus | in progress |
 | [T182](m10/T182.md) | A | A capital's guns hold a shot while a friendly craft is in its line (Q210) | T178, T174 | Opus | in progress |
@@ -370,6 +370,10 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T317](m10/T317.md) | A | Free flight's events are objectives | T311, T245 | Opus | not started |
 | [T318](m10/T318.md) | A | Free flight has one event at a time | T317 | Opus | not started |
 | [T319](m10/T319.md) | A | Settings are saved by themselves | T212 | Opus | in progress |
+| [T320](m10/T320.md) | A | How far big ships can be targeted | T07 | Opus | in progress |
+| [T321](m10/T321.md) | A | The sample turrets on Babylon 5 go | T150 | Opus | in progress |
+| [T322](m10/T322.md) | A | Calls for help say what is true | - | Opus | in progress |
+| [T323](m10/T323.md) | A | The tender's autopilot and grapple | T265 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
