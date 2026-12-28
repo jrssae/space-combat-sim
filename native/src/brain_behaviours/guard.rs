@@ -2,7 +2,7 @@
 use crate::brain_maths::{self, FlightCmd};
 use crate::v3::{add, length, normalized, scale, snappedf, sub};
 
-use super::steer::{Wish, has_attackable, seek_velocity};
+use super::steer::{Goal, Wish, has_attackable, seek_velocity};
 use super::tick::Tick;
 use super::{Context, Describe, Profile, Ship};
 
@@ -56,6 +56,7 @@ impl GuardState {
             closure = scale(normalized(closure), cap as f32);
         }
         let v_des = add(tick.d.guard_velocity, closure);
+        wish.goal = Some(Goal { at: tick.d.guard_point, moves: tick.d.guard_velocity, speed: f64::from(length(closure)) });
         let dv = sub(v_des, p.velocity);
         if f64::from(length(dv)) > Self::FACE_DV_MPS {
             cmd.rot =

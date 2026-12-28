@@ -5,6 +5,7 @@ use godot::builtin::Vector3;
 
 use crate::brain_maths::{self, FlightCmd};
 use crate::kernels::pilot;
+use crate::kernels::round::Side;
 use crate::relations;
 use crate::surface;
 use crate::v3::{
@@ -12,7 +13,7 @@ use crate::v3::{
     rad_to_deg, rotated, scale, snappedf, sub,
 };
 
-use super::steer::{Wish, aim_offset, detour_round, has_attackable, lane_clear, seek_velocity};
+use super::steer::{Goal, Wish, aim_offset, detour_round, has_attackable, lane_clear, seek_velocity};
 use super::sweep::Sweep;
 use super::tick::Tick;
 use super::{Context, Describe, ORDER_HOLD_POSITION, Profile, Ship, TARGET_NONE, Tactics};
@@ -296,7 +297,7 @@ impl FormationState {
             } else {
                 self.crumb_count = 0; // a hull's own way leads through its hull: its wing goes round it
             }
-            if let Some(v_des) = self.trail(tick, ship, slot, l) {
+            if let Some(v_des) = self.trail(tick, ship, (slot, slot_velocity), l, &mut wish.side) {
                 let v_des = Self::held_off(tick, ship, v_des);
                 self.trailing = true;
                 cmd.rot = brain_maths::face(
@@ -611,7 +612,7 @@ impl FormationState {
     // clear of every big hull in sight and so is the straight way to it. On the trail the ship flies to the newest point of
     // the leader's way it reaches in a straight line that is old enough to keep it behind (its place in the formation sets
     // how far, so the wing goes through in file); with none, round the hull.
-    fn trail(&self, tick: &Tick, ship: &Ship, slot: Vector3, l: usize) -> Option<Vector3> {
+    fn trail(&self, tick: &Tick, ship: &Ship, (slot, moves): (Vector3, Vector3), l: usize, side: &mut Side) -> Option<Vector3> {
         let p = &tick.p;
         let keep = ship.radius + pilot::MARGIN_M;
         // Round its own carrier it leaves room to get away, should the hull swing meanwhile: half as much as its place has.
@@ -623,7 +624,7 @@ impl FormationState {
         let clear_of = |a: Vector3, b: Vector3| {
             tick.contacts.iter().all(|&r| {
                 let j = r as usize;
-                tick.rows.surface(j).is_none() || !surface::segment_enters(tick.rows, j, a, b, keep + berth)
+                tick.rows.surface(j).is_none() || !surface::way::segment_enters(tick.rows, j, a, b, keep + berth)
             })
         };
         let near_skin = tick.contacts.iter().any(|&r| {
@@ -659,7 +660,7 @@ impl FormationState {
                 }
             }
         }
-        detour_round(tick, ship, slot, self.far_closure_mps, 0.0, berth)
+        detour_round(tick, ship, Goal { at: slot, moves, speed: self.far_closure_mps }, 0.0, berth, side)
     }
 
     // `v_des` kept off every friendly ship (everywhere): one the ship is closing on within the room it
@@ -769,10 +770,13 @@ impl FormationState {
                 continue;
             }
             let stop_s = turn_s + speed / a_stop;
-            // Outside the band first; a ship already inside it holds off the keep-off distance itself.
-            let entry = surface::path_entry(tick.rows, j, p.position, w, stop_s, keep + pilot::SLIDE_BAND_M)
-                .or_else(|| surface::path_entry(tick.rows, j, p.position, w, stop_s, keep));
-            let Some((t, n)) = entry else {
+            // A way that passes the hull outside the keep-off distance is no fall, even through the band. One that does not is stopped
+            // outside the band; a ship already inside it holds off the keep-off distance itself.
+            let Some(inner) = surface::path_entry(tick.rows, j, p.position, w, stop_s + pilot::SLIDE_BAND_M / speed, keep) else {
+                continue;
+            };
+            let band = surface::path_entry(tick.rows, j, p.position, w, stop_s, keep + pilot::SLIDE_BAND_M);
+            let Some((t, n)) = band.or(Some(inner).filter(|&(t, _)| t <= stop_s)) else {
                 continue;
             };
             let falling = -f64::from(dot(w, n));

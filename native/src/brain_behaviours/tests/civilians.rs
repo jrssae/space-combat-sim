@@ -4,7 +4,7 @@ use super::*;
 use crate::civilian;
 use crate::relations;
 use crate::surface;
-use crate::v3::{dot, neg, normalized, sub};
+use crate::v3::{add, dot, normalized, scale, sub};
 
 // A bolt of faction `faction` from `shooter`, at `at` flying at `v`.
 fn bolt(bench: &mut Bench, shooter: i64, faction: u32, at: Vector3, v: Vector3) {
@@ -303,7 +303,8 @@ fn an_attacked_civilian_runs_round_to_the_far_side_of_a_station_of_its_people() 
     let wish = normalized(brain.desired_velocity);
     let to_raider = normalized(sub(bench.rows.positions[2], at));
     assert!(dot(wish, to_raider) < 0.0, "no nearer the raider: {wish:?}");
-    assert!(dot(wish, normalized(neg(at))).abs() < 0.3, "round the hull, not into it: {wish:?}");
+    let ahead = add(at, scale(wish, 10_000.0));
+    assert!(!surface::way::segment_enters(&bench.rows, 0, at, ahead, 40.0), "round the hull, not into it: {wish:?}");
     let civilian_seen = civilian::View {
         rows: &bench.rows,
         contacts: &[],

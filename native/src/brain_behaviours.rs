@@ -38,6 +38,8 @@ mod think;
 mod tick;
 pub mod way_out;
 
+use crate::kernels::round::Side;
+
 use self::attack::AttackState;
 use self::evade::EvadeState;
 use self::follow_path::PathState;
@@ -542,6 +544,10 @@ pub struct Brain {
     pub has_desired_velocity: bool,
     pub desired_velocity: Vector3,
     pub desired_all_axes: bool,
+    // The side by which it goes round a big hull.
+    side: Side,
+    // Past the hull it still has the speed aside it went round with: its nose stays where the burn back on course needs it.
+    coming_back: bool,
     pub avoiding: bool,
     pub avoiding_urgent: bool,
     pub contacts_seen: i64,
@@ -598,6 +604,8 @@ impl Brain {
             has_desired_velocity: false,
             desired_velocity: Vector3::ZERO,
             desired_all_axes: false,
+            side: Side::default(),
+            coming_back: false,
             avoiding: false,
             avoiding_urgent: false,
             contacts_seen: 0,

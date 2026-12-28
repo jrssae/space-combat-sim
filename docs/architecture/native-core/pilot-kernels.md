@@ -3,6 +3,8 @@
 ## The pilot kernels (T16, N2).
 ```
 native/src/kernels/pilot.rs           avoid, fire_lane, context_lists: the avoidance filter, the fire lane, a pilot's hostiles, friends and leader
+native/src/kernels/round.rs           steer: the way round a big hull that stands in a pilot's way
+native/src/surface/way.rs             where a straight way meets a hull, and the corners a way round clears
 native/src/pilot_kernels.rs              ScsPilotKernels: binds the core's rows (or rows loaded from arrays) and hands answers over
 ```
 
@@ -40,6 +42,21 @@ native/src/pilot_kernels.rs              ScsPilotKernels: binds the core's rows 
   The module is `kernels/pilot.rs`, under the same engine-free guard as the other kernels. The shell's
   `ScsPilotKernels.context_lists` shares one scratch per shell (one shell per scan), so T18 calls the kernel with a
   `Lists` per ship, never that method from several threads.
+- **Round a big hull** (`kernels/round.rs`, before the filter in `Brain::think`). The filter keeps a ship off each volume of a hull, but head-on those dodges
+  cancel out and it would hang in front. So one rule turns the way itself, for every pilot and every hull larger than its own ship:
+  - *When.* The straight way to where the pilot is bound (`Wish.goal`: a waypoint, a place in the formation, a target; with no such place, the next 8 s of its
+    wish) is tested against the volumes of the hulls it sees, as each of them sees it, moving. A drum or a turning ring counts
+    by all it sweeps, however it stands. A way that meets none is never turned, so a bay, a ring or a gap
+    wide enough is flown through, and a goal beside the skin or on it is reached from its own side.
+  - *Which way.* Of 16 sides all round its course the one with the least turn that clears every corner ahead, at up to 25 m more than its keep-off. Dead center the ship's own hash
+    settles it. Another hull that stands in that way, or a wreck's next piece, joins the first, and both are gone round as one.
+  - *It keeps to it.* The side (`round::Side`, in the brain) shifts by at most 15 degrees twice a second to follow a hull that turns, and is forgotten 4 s after the way is free.
+  - *No faster than it can.* A ship that could not get aside in time at its speed slows toward the hull as it goes round, with every engine that helps (`Side::tight`); then it
+    keeps its side, and the way out below may step in. The filter keeps it off the hulls by the way it turns onto, not by the way it still drifts (`pilot::avoid_on_course`).
+    Past the hull its nose stays on the burn back until it is on course.
+  - *With a berth* (civilians that run, a wing changing sides) everybody bound for the far side goes the same way round the long axis.
+  - *Not for* a docking lane, a rammer, a wing keeping clear of its carrier (`sweep.rs`), a captain (§22.25), nor a far-off ship on the lean think unless it attacks. The player's hands are never on it.
+    No guns are fired while going round.
 - **Big hulls that move, turn and break up.** The filter alone takes a hull as it stands. Three things go with it:
   - *A hull's pieces go with their ship.* A drum or a hold's gears has a row of its own with no velocity; `Rows::carried` names the
     row of the ship it rides on, and `Rows::moves_at` gives that ship's velocity. One that goes round (`Surface::turns`) is kept off
@@ -55,8 +72,7 @@ native/src/pilot_kernels.rs              ScsPilotKernels: binds the core's rows 
     ([§22.11](../capital-ships/carrier-launch.md)). A docking lane, a wing keeping clear of its carrier (`sweep.rs`) and a rammer's target are left out.
   - *The pieces of a wreck* (`wreckage.rs`). `CapitalWrecks` names its chunks to the brains (`set_wrecks`) when a ship comes apart; each
     launch reads where they are and their speeds against the World's rest into rows of their own, copied into the job, which only the
-    avoidance reads. From outside its ball a
-    piece is gone round as a rock is, inside it its boxes count.
+    avoidance and the way round read. Each piece is its boxes, as a living hull is; pieces too close together to fly between are gone round as one.
   - *The arms of a jumpgate* (`kernels/bars.rs`, `gate_rows.rs`). `GateArms` tells the core of every gate's body and its four arms, each the
     box round the gate's own collision shapes named after it, whenever the gates in the World change. Each launch reads where the gates are into
     rows of their own, one a gate, so a pilot farther than 2 km from a gate's bounds pays one distance. Nearer, an arm in its way is gone

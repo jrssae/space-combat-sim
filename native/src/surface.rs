@@ -11,6 +11,8 @@ use crate::v3::{col_a, col_b, col_c, cross, normalized, scale, sub};
 /// the body frame, its centre, its size (a box's half extents; a capsule's half segment, radius, 0).
 pub const VOLUME_LEN: usize = 16;
 
+pub mod way;
+
 type V = [f64; 3];
 
 fn wide(v: Vector3) -> V {
@@ -978,21 +980,6 @@ fn ring_entry(swept: [f64; 4], a: V, d: V, grow: f64) -> Option<(f64, V)> {
         _ => [-q[0] / r, -q[1] / r, 0.0],
     };
     Some((t0, n))
-}
-
-/// Whether the World segment from `a` to `b` enters row `j`'s surface grown by `inflate`; false without a surface.
-pub fn segment_enters(rows: &Rows, j: usize, a: Vector3, b: Vector3, inflate: f64) -> bool {
-    let Some(s) = rows.surface(j) else {
-        return false;
-    };
-    let (basis, origin) = (&rows.bases[j], rows.positions[j]);
-    sweep(
-        s,
-        into_body(basis, origin, a),
-        into_body(basis, origin, b),
-        inflate,
-    )
-    .is_some()
 }
 
 #[cfg(test)]

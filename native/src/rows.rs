@@ -689,21 +689,6 @@ impl Rows {
         self.roles.push(ROLE_SURFACE);
     }
 
-    /// Adds every row again as the ball round it, a thing at rest or adrift with no surface: from outside its ball a piece of a wreck is
-    /// gone round as a rock is, and only inside it its surface counts.
-    pub fn add_balls(&mut self) {
-        let n = self.ids.len();
-        self.body_ids.extend_from_within(..);
-        self.ids.extend_from_within(..);
-        self.positions.extend_from_within(..);
-        self.velocities.extend_from_within(..);
-        self.bases.extend_from_within(..);
-        self.angular.extend_from_within(..);
-        self.radii.extend_from_within(..);
-        self.is_static.resize(2 * n, true);
-        self.roles.resize(2 * n, 0);
-    }
-
     /// The row whose marker id is `id`, or -1.
     pub fn row_of_id(&self, id: i64) -> i32 {
         match self.id_rows.binary_search_by_key(&id, |e| e.0) {

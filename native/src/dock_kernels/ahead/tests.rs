@@ -79,8 +79,7 @@ fn what_counts_is_where_the_hull_is_once_the_fighter_gets_there() {
 #[test]
 fn a_piece_of_a_wreck_in_the_lane_bars_it() {
     let (rows, still) = (Rows::default(), Vector3::ZERO);
-    let mut wrecks = hulls(&[(7, v(0.0, 20.0, -600.0), still, [30.0, 20.0, 40.0])]);
-    wrecks.add_balls();
+    let wrecks = hulls(&[(7, v(0.0, 20.0, -600.0), still, [30.0, 20.0, 40.0])]);
     let about = hulls_about(&rows, &wrecks, OWN, still);
     assert_eq!(about.len(), 1, "the piece once, not its ball too");
     assert!(met_out(&bow_bay(PHASE_LAUNCH, 0.0), &carrier(still), still, RADIUS, &about));

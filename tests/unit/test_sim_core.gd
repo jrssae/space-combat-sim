@@ -12,7 +12,7 @@ extends SimCoreCase
 ## comments are skipped, block comments are refused outright so nothing hides in one.
 const KERNEL_FILE: String = "res://native/src/kernels.rs"
 const KERNEL_CHILD_FILES: Array[String] = ["res://native/src/kernels/contact.rs", "res://native/src/kernels/sweep.rs",
-		"res://native/src/kernels/ram.rs", "res://native/src/kernels/flight.rs", "res://native/src/kernels/pilot.rs", "res://native/src/kernels/bars.rs",
+		"res://native/src/kernels/ram.rs", "res://native/src/kernels/flight.rs", "res://native/src/kernels/pilot.rs", "res://native/src/kernels/round.rs", "res://native/src/kernels/bars.rs",
 		"res://native/src/kernels/statics.rs", "res://native/src/kernels/rock_stream.rs", "res://native/src/crossing_kernels/pilots.rs"]
 const ROWS_FILE: String = "res://native/src/rows.rs"
 const KERNEL_USERS: Array[String] = ["res://native/src/contact_field.rs", "res://native/src/hit_sweep.rs",
@@ -245,7 +245,7 @@ func test_the_kernels_hold_no_engine_type() -> void:
 	violations.append_array(_engine_free_violations(VOICE_KERNEL_FILE, KERNEL_FORBIDDEN, VOICE_KERNEL_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(RAM_TRACKER_FILE, KERNEL_FORBIDDEN, RAM_TRACKER_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(SURFACE_KERNEL_FILE, KERNEL_FORBIDDEN, SURFACE_KERNEL_USE_ALLOWED))
-	violations.append_array(_engine_free_violations(SOLID_POINT_FILE, KERNEL_FORBIDDEN, SOLID_POINT_USE_ALLOWED))
+	violations.append_array(_engine_free_violations(SOLID_POINT_FILE, KERNEL_FORBIDDEN, SOLID_POINT_USE_ALLOWED) + _engine_free_violations("res://native/src/surface/way.rs", KERNEL_FORBIDDEN, SOLID_POINT_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(STATION_TARGET_FILE, KERNEL_FORBIDDEN, STATION_TARGET_USE_ALLOWED))
 	assert_true(FileAccess.get_file_as_string("res://native/src/surface_rows.rs").contains("use crate::surface;"), "the core's shell reads the surfaces")
 	for path: String in DOCK_KERNEL_FILES:

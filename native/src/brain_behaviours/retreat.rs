@@ -5,7 +5,7 @@ use crate::brain_maths::{self, FlightCmd};
 use crate::civilian;
 use crate::v3::{add, div_s, length, length_squared, maxf, minf, normalized, scale, snappedf, sub};
 
-use super::steer::{Wish, detour, may_retreat, seek_velocity, stop_short};
+use super::steer::{Goal, Wish, detour, may_retreat, seek_velocity, stop_short};
 use super::tick::{Percept, Tick};
 use super::{Context, Describe, Profile, Ship};
 
@@ -356,7 +356,7 @@ impl RetreatState {
             // A big hull's far side is reached round it, never through it.
             if flight.shelter
                 && tick.rows.surface(g).is_some()
-                && let Some(round) = detour(tick, ship, flight.point, self.speed_mps)
+                && let Some(round) = detour(tick, ship, Goal { at: flight.point, moves: tick.rows.moves_at(g), speed: self.speed_mps }, &mut wish.side)
             {
                 velocity = round;
             }

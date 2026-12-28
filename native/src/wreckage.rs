@@ -36,7 +36,7 @@ impl Wreckage {
         out
     }
 
-    /// The pieces still in the world, each a row with its boxes as its surface, then each again as a ball (`Rows::add_balls`); empty while no big ship has broken up.
+    /// The pieces still in the world, each a row with its boxes as its surface; empty while no big ship has broken up.
     /// Their speeds are against the World's `rest`, as every other speed the brains read (`against_rest`).
     pub fn rows(&self, rest: Vector3) -> Rows {
         let mut rows = Rows::default();
@@ -55,7 +55,6 @@ impl Wreckage {
         }
         if !rows.ids.is_empty() {
             rows.surfaces = Some(Arc::clone(&self.surfaces));
-            rows.add_balls();
         }
         rows
     }
@@ -73,6 +72,6 @@ impl ScsBrains {
     /// How many pieces of wrecks the pilots see now.
     #[func]
     fn wreck_count(&self) -> i64 {
-        self.wreck_rows().ids.len() as i64 / 2
+        self.wreck_rows().ids.len() as i64
     }
 }

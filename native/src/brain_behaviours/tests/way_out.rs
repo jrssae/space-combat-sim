@@ -198,7 +198,6 @@ fn a_piece_of_a_wreck_is_flown_round() {
     let mut f = flight(Vector3::new(3000.0, 0.0, 0.0), Vector3::new(0.0, 0.0, -120.0), Vector3::new(3000.0, 0.0, -9000.0), capability());
     f.bench.wrecks = rows_with(&[], 60.0, 0.0);
     f.bench.wrecks.positions[0] = Vector3::new(3010.0, 5.0, -700.0);
-    f.bench.wrecks.add_balls();
     let (least, end) = f.fly();
     assert!(least > 8.0, "it came within {least:.0} m of the piece");
     assert!(end.z < -900.0, "and went on: {end:?}");

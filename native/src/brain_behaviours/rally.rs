@@ -2,7 +2,7 @@
 use crate::brain_maths::{self, FlightCmd};
 use crate::v3::{add, dist_sq, length, normalized, scale, sub};
 
-use super::steer::{Wish, has_attackable, seek_velocity};
+use super::steer::{Goal, Wish, has_attackable, seek_velocity};
 use super::tick::Tick;
 use super::{Context, Describe, ORDER_HOLD_POSITION, Profile, Ship};
 
@@ -59,6 +59,7 @@ impl RallyState {
         let p = &tick.p;
         let t = self.to as usize;
         let los = sub(tick.rows.positions[t], p.position);
+        wish.goal = Some(Goal { at: tick.rows.positions[t], moves: tick.rows.velocities[t], speed: self.closure_mps });
         let v_des = add(
             tick.rows.velocities[t],
             scale(normalized(los), self.closure_mps as f32),
