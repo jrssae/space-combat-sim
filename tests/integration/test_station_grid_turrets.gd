@@ -1,18 +1,22 @@
 extends GutTest
-## The defense grid's showcase on the reference Babylon 5 (`StationGridShowcase`): four deployable turrets beside the grid's 17
-## mounts, stowed until called out, which answer to the showcase alone (the grid's switch leaves them be and they join no
-## fight: each shoots only at the target it is told); each fires as its kind does (each of the small turret's two guns a pair at a
-## time, left then right; the rapid gun's four barrels in turn; the heavy gun's charged burst; the interceptor's pulses, a barrel at a
-## time, at what comes in); and the models follow the core. The console's side is `test_station_grid_showcase_console`.
+## How each kind of the defense grid's turrets behaves, on four of the reference Babylon 5's own mounts: stowed it holds fire, and
+## the grid up it opens, fires and stows again; each fires as its kind does (each of the small turret's two guns a pair at a time,
+## left then right; the rapid gun's four barrels in turn; the heavy gun's charged burst; the interceptor's pulses, a barrel at a
+## time, at what comes in); and the models follow the core. The other mounts are told to shoot at nothing (`TurretMount.take_only`),
+## so only the turret under test fires.
 
 const RAIDER: StringName = &"raider_fighter"
-## Where the practice target waits: aft of the row and above it, in the station frame's own coordinates.
-const TARGET_AT: Vector3 = Vector3(0.0, 1500.0, -7700.0)
+## The mount each kind is tried on.
+const MOUNTS: Dictionary[String, String] = {"small": "W1-Ts", "rapid": "W2-Rs", "interceptor": "S2-I", "heavy": "S3-H"}
+## Where a mount's practice target waits: this far out along the way it looks at rest, and along its base's up, m.
+const TARGET_AHEAD_M: float = 500.0
+const TARGET_UP_M: float = 800.0
+## The shooter whose missiles the interceptor under test is told to take.
+const OWN: int = 7777
 const TICK_S: float = 1.0 / 60.0
 
 var scene: TurretScene
 var station: Station
-var showcase: StationGridShowcase
 var _tick: int = 0
 
 
@@ -21,13 +25,12 @@ func after_each() -> void:
 		await scene.free_scene(get_tree())
 	scene = null
 	station = null
-	showcase = null
 	get_tree().paused = false
 	ContactScan.invalidate()
 
 
-# The station alone in a turret scene, bound to the core, the grid holding fire; false (pending) without the station or
-# the turret models.
+# The station alone in a turret scene, bound to the core, the grid up (a hostile far off) and every mount told to shoot at
+# nothing; false (pending) without the station or the turret models.
 func _start() -> bool:
 	await get_tree().process_frame
 	await get_tree().physics_frame
@@ -41,14 +44,20 @@ func _start() -> bool:
 		return false
 	scene.world.spawn(station, scene.world.to_universe(Vector3.ZERO))
 	station.set_spinning(false)
-	showcase = station.grid.showcase
-	if showcase == null:
-		pending("the showcase's turret models are not generated")
+	if station.grid.mounts.size() != 17:
+		pending("the grid's turret models are not generated")
 		return false
 	scene.attach()
 	TurretMount.rebind_all()
-	await _ticks(2)
+	for m: TurretMount in station.grid.mounts:
+		m.take_only(TurretMount.ONLY_NOTHING)
+	await scene.grid_up(station)
 	return true
+
+
+# The mount a kind is tried on.
+func _mount(kind: String) -> TurretMount:
+	return station.grid.mount(MOUNTS[kind])
 
 
 func _ticks(n: int) -> void:
@@ -65,13 +74,14 @@ func _until(done: Callable, limit_ticks: int) -> bool:
 	return bool(done.call())
 
 
-# A raider hull no hit harms, at rest where the row can lay every gun on it, and (`told`) every turret told it is its target.
-func _practice_target(told: bool = true) -> Combatant:
-	var raider: Combatant = scene.ship(RAIDER, Factions.RAIDERS, "TARGET", station.frame_piece.global_transform * TARGET_AT)
+# A raider hull no hit harms, at rest where `m` can lay its guns on it, and (`told`) `m` told it is its target.
+func _practice_target(m: TurretMount, told: bool = true) -> Combatant:
+	var base: Basis = m.transform.basis
+	var at: Vector3 = m.position + base.y.normalized() * TARGET_UP_M - base.z.normalized() * TARGET_AHEAD_M
+	var raider: Combatant = scene.ship(RAIDER, Factions.RAIDERS, "TARGET %s" % m.mount_name, station.frame_piece.global_transform * at)
 	raider.damageable.invulnerable = true
 	if told:
-		for m: TurretMount in showcase.mounts:
-			m.take_only(raider.ship.get_instance_id())
+		m.take_only(raider.ship.get_instance_id())
 	return raider
 
 
@@ -86,51 +96,39 @@ func _ready_to_fire(m: TurretMount) -> bool:
 	return bool(m.rig_state().get("ready", false))
 
 
-func test_the_showcase_is_four_turrets_beside_the_17_mounts_and_starts_stowed() -> void:
-	if not await _start():
-		return
-	assert_eq(Array(showcase.names()), ["small", "rapid", "interceptor", "heavy"])
-	assert_eq(station.grid.mounts.size(), 17, "the grid's mounts are as they were")
-	var kinds: Array[int] = [StationGrid.Kind.LIGHT, StationGrid.Kind.RAPID, StationGrid.Kind.INTERCEPTOR, StationGrid.Kind.HEAVY]
-	for i: int in showcase.mounts.size():
-		var m: TurretMount = showcase.mounts[i]
-		assert_false(station.grid.mounts.has(m), "%s is not one of the grid's" % m.mount_name)
-		assert_gt(m.slot(), -1, "%s holds a core slot" % m.mount_name)
-		assert_eq(int(scene.sim.core.turret_kind(m.slot())), kinds[i], "%s's kind in the core" % m.mount_name)
-		var state: Dictionary = m.rig_state()
-		assert_eq(float(state["deploy"]), 0.0, "%s starts behind its doors" % m.mount_name)
-		assert_false(bool(state["ready"]))
-		assert_true(bool(state["stows"]))
-	var slots: PackedInt32Array = scene.sim.core.grid_points()[0]
-	assert_eq(slots.size(), 17, "the showcase's turrets are no points an attacker aims at")
-	assert_eq(showcase.out_count(), 0)
-	assert_string_contains(showcase.text(), "SC1 small (stowed, 0 shots)")
-	assert_string_contains(String(DebugConsole.registry.read("grid.showcase")["value"]), "SC4 heavy (stowed")
+func _stowed(m: TurretMount) -> bool:
+	return float(m.rig_state().get("deploy", 1.0)) <= 0.0
 
 
 func test_a_stowed_turret_holds_fire_and_called_out_it_opens_fires_and_stows_again() -> void:
 	if not await _start():
 		return
-	_practice_target()
-	var small: TurretMount = showcase.mount("small")
-	var rapid: TurretMount = showcase.mount("rapid")
+	var small: TurretMount = _mount("small")
+	_practice_target(small)
+	var rapid: TurretMount = _mount("rapid")
+	_practice_target(rapid)
+	station.grid.set_on(false)
+	assert_true(await _until(func() -> bool: return station.grid.deployed_count() == 0 and _stowed(small) and _stowed(rapid), 600),
+			"the grid off, they stow")
+	var early: int = small.shots + rapid.shots
 	await _ticks(180)
-	assert_eq(small.shots + rapid.shots, 0, "stowed, they hold fire with a raider in reach")
+	assert_eq(small.shots + rapid.shots, early, "stowed, they hold fire with a raider in reach")
 	assert_eq(int(scene.state(small)["target"]), 0, "and hold no target")
-	assert_eq(showcase.deploy(true), 4)
+	early = rapid.shots
+	var small_early: int = small.shots
+	station.grid.set_on(true)
 	await _ticks(30)
 	var opening: float = float(rapid.rig_state()["deploy"])
 	assert_between(opening, 0.05, 0.95, "the rapid gun is on its way out")
-	assert_eq(rapid.shots, 0, "and does not fire until it is out")
-	assert_string_contains(showcase.text(), "SC2 rapid (opening")
+	assert_eq(rapid.shots, early, "and does not fire until it is out")
 	assert_true(await _until(func() -> bool: return _ready_to_fire(small) and _ready_to_fire(rapid),
 			ceili(rapid.rig.deploy_s / TICK_S) + 30), "out within their deployment times")
-	assert_true(await _until(func() -> bool: return small.shots > 0 and rapid.shots > 0, 240), "out, both fire")
+	assert_true(await _until(func() -> bool: return small.shots > small_early and rapid.shots > early, 240), "out, both fire")
 	assert_gt(station.grid.readouts()[6], 0, "the rapid gun's shots are counted as rapid fire")
-	assert_eq(showcase.deploy(false, "rapid"), 1)
+	rapid.set_deployed(false)
 	# Called in, it lays its barrels back to rest and folds away; nothing leaves it after the call.
 	var fired: int = rapid.shots
-	assert_true(await _until(func() -> bool: return float(rapid.rig_state()["deploy"]) <= 0.0, 600), "the rapid gun stows")
+	assert_true(await _until(func() -> bool: return _stowed(rapid), 600), "the rapid gun stows")
 	assert_eq(rapid.shots, fired, "called in, it fires no more")
 	assert_almost_eq(float(scene.state(rapid)["azimuth"]), 0.0, 1e-3, "it folds away with its barrels at rest")
 	var before: int = small.shots
@@ -139,45 +137,16 @@ func test_a_stowed_turret_holds_fire_and_called_out_it_opens_fires_and_stows_aga
 	assert_eq(rapid.shots, fired)
 
 
-func test_the_showcase_joins_no_fight_and_the_grids_switch_leaves_it_be() -> void:
-	if not await _start():
-		return
-	var raider: Combatant = _practice_target(false)
-	station.grid.set_free(Factions.RAIDERS, true)
-	assert_eq(showcase.deploy(true), 4)
-	var rapid: TurretMount = showcase.mount("rapid")
-	assert_true(await _until(func() -> bool: return _ready_to_fire(rapid) and _ready_to_fire(showcase.mount("heavy")), 300))
-	await _ticks(240)
-	for m: TurretMount in showcase.mounts:
-		assert_eq(m.shots, 0, "%s: out, the grid weapons free and a raider in reach, it holds fire" % m.mount_name)
-		assert_eq(int(scene.state(m)["target"]), 0, "%s holds no target" % m.mount_name)
-	# The grid's own switch neither stows the showcase nor stops it.
-	station.grid.set_on(false)
-	await _ticks(30)
-	assert_eq(showcase.out_count(), 4, "grid off leaves the showcase out")
-	assert_eq(float(rapid.rig_state()["deploy"]), 1.0)
-	rapid.take_only(raider.ship.get_instance_id())
-	assert_true(await _until(func() -> bool: return rapid.shots > 0, 240), "told its target, it fires with the grid off")
-	assert_eq(showcase.mount("small").shots, 0, "the others, told nothing, do not")
-	showcase.deploy(false)
-	station.grid.set_on(true)
-	await _ticks(30)
-	assert_eq(showcase.out_count(), 0, "grid on calls none of them out")
-	assert_lt(float(rapid.rig_state()["deploy"]), 1.0, "the rapid gun goes on stowing")
-	rapid.take_only(TurretMount.ONLY_NOTHING)
-
-
 func test_each_of_the_small_turrets_two_guns_fires_its_left_pair_then_its_right_every_half_second() -> void:
 	if not await _start():
 		return
-	_practice_target()
-	var small: TurretMount = showcase.mount("small")
+	var small: TurretMount = _mount("small")
+	_practice_target(small)
 	# Every shot as [tick, barrel, where the bolt left, where the flash shows].
 	var shots: Array = []
 	small.shot_fired.connect(func(at: Vector3) -> void:
 		var holder: Node3D = small.rig.barrel_holder(small.last_barrel)
 		shots.append([_tick, small.last_barrel, at, holder.global_transform * small.rig.barrel_muzzle(small.last_barrel)]))
-	showcase.deploy(true, "small")
 	assert_true(await _until(func() -> bool: return shots.size() >= 36, 900), "four seconds of fire")
 	# Barrels count head by head: 0 to 3 on the first gun, 4 to 7 on the second; each gun's first two are its left pair. Each
 	# gun fires a pair every half second, left then right, on its own beat: 4 bolts a second a gun, 8 a casemate.
@@ -200,10 +169,9 @@ func test_each_of_the_small_turrets_two_guns_fires_its_left_pair_then_its_right_
 func test_the_rapid_gun_fires_one_barrel_at_a_time_round_its_four_six_a_second() -> void:
 	if not await _start():
 		return
-	_practice_target()
-	var rapid: TurretMount = showcase.mount("rapid")
+	var rapid: TurretMount = _mount("rapid")
+	_practice_target(rapid)
 	var shots: Array = _record(rapid)
-	showcase.deploy(true, "rapid")
 	assert_true(await _until(func() -> bool: return shots.size() >= 25, 900), "four seconds of fire")
 	for i: int in 24:
 		assert_eq(int(shots[i][1]), i % 4, "shot %d leaves barrel %d" % [i, i % 4])
@@ -215,10 +183,9 @@ func test_the_rapid_gun_fires_one_barrel_at_a_time_round_its_four_six_a_second()
 func test_the_heavy_gun_charges_before_each_shot_of_its_burst_of_three() -> void:
 	if not await _start():
 		return
-	_practice_target()
-	var heavy: TurretMount = showcase.mount("heavy")
+	var heavy: TurretMount = _mount("heavy")
+	_practice_target(heavy)
 	var shots: Array = _record(heavy)
-	showcase.deploy(true, "heavy")
 	# The charge the lens showed in the ticks before each shot.
 	var charged: Array[float] = []
 	var peak: float = 0.0
@@ -254,24 +221,24 @@ func test_the_heavy_gun_charges_before_each_shot_of_its_burst_of_three() -> void
 func test_the_interceptor_meets_what_comes_in_one_barrel_at_a_time_and_stowed_lets_it_by() -> void:
 	if not await _start():
 		return
-	var interceptor: TurretMount = showcase.mount("interceptor")
+	var interceptor: TurretMount = _mount("interceptor")
 	var shots: Array = _record(interceptor)
 	var frame: Transform3D = station.frame_piece.global_transform
 	var over: Vector3 = frame * (interceptor.position + Vector3(0.0, 900.0, 300.0))
 	var down: Vector3 = (frame * interceptor.position - over).normalized() * 350.0
-	var own: int = showcase.get_instance_id()
-	interceptor.take_only(own)
-	_missile(over, down, own)
-	await _ticks(60)
+	interceptor.take_only(OWN)
+	station.grid.set_on(false)
+	assert_true(await _until(func() -> bool: return _stowed(interceptor), 600))
+	_missile(over, down, OWN)
+	await _ticks(170)
 	assert_eq(interceptor.shots, 0, "stowed, it fires at nothing")
-	showcase.deploy(true, "interceptor")
+	station.grid.set_on(true)
 	assert_true(await _until(func() -> bool: return _ready_to_fire(interceptor), 200))
 	_missile(over, down, 1)
 	await _ticks(120)
-	assert_eq(interceptor.shots, 0, "a raider's missile at the station is not its to take: it joins no fight")
-	showcase.stand_down(true)  # as with a console target: the station's own batteries leave these to it
+	assert_eq(interceptor.shots, 0, "a raider's missile at the station is not the one it was told to take")
 	for i: int in 6:
-		_missile(over + frame.basis * Vector3(-30.0 + 12.0 * i, 0.0, 0.0), down, own)
+		_missile(over + frame.basis * Vector3(-30.0 + 12.0 * i, 0.0, 0.0), down, OWN)
 	assert_true(await _until(func() -> bool: return shots.size() >= 5, 240), "it fires at the missiles")
 	# The barrels in turn, the left side's two first, one pulse every quarter of a second.
 	for i: int in 5:
@@ -280,10 +247,9 @@ func test_the_interceptor_meets_what_comes_in_one_barrel_at_a_time_and_stowed_le
 		assert_eq(int(shots[i][0] - shots[i - 1][0]), 15, "pulse %d a quarter of a second after the one before" % (i + 1))
 	await _ticks(240)
 	assert_gt(station.grid.readouts()[3], 0, "missiles shot down")
-	showcase.stand_down(false)
 	interceptor.take_only(TurretMount.ONLY_NOTHING)
 	var fired: int = interceptor.shots
-	_missile(over, down, own)
+	_missile(over, down, OWN)
 	await _ticks(120)
 	assert_eq(interceptor.shots, fired, "told to take nothing, it lets its own by too")
 
@@ -291,23 +257,20 @@ func test_the_interceptor_meets_what_comes_in_one_barrel_at_a_time_and_stowed_le
 func test_the_interceptors_lens_glows_only_on_the_barrel_about_to_fire_and_never_after_a_shot() -> void:
 	if not await _start():
 		return
-	var interceptor: TurretMount = showcase.mount("interceptor")
+	var interceptor: TurretMount = _mount("interceptor")
 	var shots: Array = _record(interceptor)
 	var frame: Transform3D = station.frame_piece.global_transform
 	var over: Vector3 = frame * (interceptor.position + Vector3(0.0, 900.0, 300.0))
 	var down: Vector3 = (frame * interceptor.position - over).normalized() * 350.0
-	var own: int = showcase.get_instance_id()
-	interceptor.take_only(own)
-	showcase.stand_down(true)  # as with a console target: the station's own batteries leave the missiles to it
-	showcase.deploy(true, "interceptor")
+	interceptor.take_only(OWN)
 	assert_true(await _until(func() -> bool: return _ready_to_fire(interceptor), 200))
 	# Every tick through four waves of missiles and the quiet after each: the lenses the model shows lit, posed from the
 	# core as the frame pass poses it, keyed by the tick whose step they follow.
 	var lit_at: Dictionary[int, Array] = {}
-	var charge_s: float = float((showcase.data["charge_s"] as Dictionary)["interceptor"])
+	var charge_s: float = StationGrid.CHARGE_S[StationGrid.Kind.INTERCEPTOR]
 	for wave: int in 4:
 		for i: int in 6:
-			_missile(over + frame.basis * Vector3(-30.0 + 12.0 * i, 0.0, 0.0), down, own)
+			_missile(over + frame.basis * Vector3(-30.0 + 12.0 * i, 0.0, 0.0), down, OWN)
 		for t: int in 270:
 			await _ticks(1)
 			var poses: PackedFloat32Array = scene.sim.core.turret_poses(scene.sim.turrets.now_s)
@@ -351,7 +314,7 @@ func test_the_interceptors_lens_glows_only_on_the_barrel_about_to_fire_and_never
 func test_the_model_follows_the_cores_deployment_and_charge() -> void:
 	if not await _start():
 		return
-	var rapid: TurretMount = showcase.mount("rapid")
+	var rapid: TurretMount = _mount("rapid")
 	var sled: Node3D = rapid.rig.node(rapid, "sled")
 	var hatch: Node3D = rapid.rig.node(rapid, "hatch_left")
 	assert_not_null(sled)
@@ -365,16 +328,17 @@ func test_the_model_follows_the_cores_deployment_and_charge() -> void:
 	rapid.rig.pose(0.0, 0.0)
 	assert_true(stowed.is_equal_approx(sled.position), "and back")
 	# Every barrel has a holder to flash from and a muzzle ahead of its trunnion.
-	for m: TurretMount in showcase.mounts:
+	for kind: String in MOUNTS:
+		var m: TurretMount = _mount(kind)
 		for b: int in m.rig.head_count() * m.rig.muzzles.size():
 			assert_not_null(m.rig.barrel_holder(b), "%s barrel %d" % [m.mount_name, b])
 			assert_lt(m.rig.barrel_muzzle(b).z, 0.0)
-	var heavy: TurretMount = showcase.mount("heavy")
+	var heavy: TurretMount = _mount("heavy")
 	heavy.rig.pose(1.0, 1.0)
 	assert_eq(heavy.rig.charge, 1.0, "the charge reaches the lens")
 	assert_true(heavy.rig.glows_now(0), "the heavy gun's one lens glows for every shot")
 	# The interceptor's charge shows on the pair about to fire alone.
-	var interceptor: TurretMount = showcase.mount("interceptor")
+	var interceptor: TurretMount = _mount("interceptor")
 	var lit: Callable = func() -> Array:
 		var glows: Array = interceptor.find_children("LensGlow*", "MeshInstance3D", true, false)
 		return glows.map(func(g: MeshInstance3D) -> bool: return g.visible)

@@ -1,5 +1,5 @@
 //! What the game tells the core of a deployable turret's rig (`turret_kernels::rig`) and reads back of it: how it stows, its
-//! limits, its barrels and volleys, how tough its shots are, its charge, the one target a mount set aside may take, and the poses its model shows.
+//! limits, its barrels and volleys, how tough its shots are, its charge, the one target it may be told to take, and the poses its model shows.
 use godot::prelude::*;
 
 use crate::grid_kernels::MOUNT_INTERCEPTOR;
@@ -200,15 +200,6 @@ impl ScsSimCore {
             out.push(battery.map_or_else(|| m.rig[s].map_or(0, |r| r.next), |b| b.next) as f32);
         }
         PackedFloat32Array::from(out.as_slice())
-    }
-
-    /// Sets a mount aside (`aside`): it is put up to be looked at, and attackers are not shown it as a point to aim at
-    /// (`grid_points`). It picks and fires as before.
-    #[func]
-    fn set_turret_aside(&mut self, slot: i64, aside: bool) {
-        if let Some(s) = self.mount_slot(slot) {
-            self.turrets.mounts.aside[s] = aside;
-        }
     }
 
     /// Tells a mount the one thing it may shoot at (`Mounts::only`): a gun the body `id`, an interceptor the projectiles

@@ -50,8 +50,6 @@ var barrel_recharge_s: float = 0.0
 ## How long a rigged mount charges before each shot, s (its lenses glow), and whether it starts out or stowed.
 var charge_s: float = 0.0
 var starts_deployed: bool = true
-## Set aside: put up to be looked at, so attackers are not shown it as a point to aim at.
-var aside: bool = false
 ## The one thing this mount may shoot at (`take_only`): 0 for whatever the grid's rules allow.
 var only_id: int = 0
 ## The barrel of `muzzles_m` the latest shot left (-1 for a gun's), set before `shot_fired`.

@@ -342,11 +342,11 @@ pub fn pick<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, m: &PickMount, ctx: &mut
 }
 
 /// Every grid mount's World place and whether it still works (not knocked out, its body's row usable), in slot order, with its
-/// slot and kind: what an attacker can aim at (M7-T10). Ship turrets are left out, and so are mounts set aside.
+/// slot and kind: what an attacker can aim at (M7-T10). Ship turrets are left out.
 pub fn mount_points<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, mounts: &tk::Mounts, out: &mut Vec<MountPoint>) {
     out.clear();
     for s in 0..mounts.taken.len() {
-        if !mounts.taken[s] || mounts.kind[s] == MOUNT_TURRET || mounts.aside[s] || mounts.follows[s] {
+        if !mounts.taken[s] || mounts.kind[s] == MOUNT_TURRET || mounts.follows[s] {
             continue;
         }
         let row = firing_row(rows, row_of(mounts.body[s]));

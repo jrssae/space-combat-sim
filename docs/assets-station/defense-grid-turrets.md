@@ -3,8 +3,7 @@
 Part of [Babylon 5 station assets](../assets-station.md). Four original models built from primitives after written notes on the
 show's station guns (the stills are local references, not in the repo): each is a bay with a cover, a carriage that brings the gun
 out of it, and a gun head that turns and lifts. The reference Babylon 5's 17 grid mounts wear them
-(`data/station/grid_mounts.json`, Q164), and one of each stands in the showcase row (`data/station/grid_showcase.json`,
-[architecture §20.3](../architecture/station/defense-and-navigation.md)).
+(`data/station/grid_mounts.json`, Q164; [architecture §20.3](../architecture/station/defense-and-navigation.md)).
 
 ## The kit (`tools/procgen/parts/grid_turret_kit.py`)
 
@@ -44,4 +43,4 @@ Span x height x depth is the whole mesh, deployed and at rest. Build: `python3 -
   `grid_heavy_turret.tres`; bolts `assets/materials/grid_small_bolt.tres`, `grid_rapid_bolt.tres`.
 
 Tests: `tools/procgen/tests/test_grid_turrets.py` (the rigs, the firing orders, the stowed and deployed poses, `sized`, one
-build), `tests/integration/test_station_grid_showcase.gd`.
+build), `tests/integration/test_station_grid_turrets.gd`.

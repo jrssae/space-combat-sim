@@ -21,10 +21,6 @@ extends Node
 ##   it wears it down (the hull half as much, `StationDamage`), and at zero it stops (dark, silent) until `repair` (a mission, or
 ##   `grid repair`). A station with no power (a hulk or a wreck, M10-T65) keeps its grid off (`set_powered`).
 ## - **Sub-points**: `sub_points` (and the core's `grid_points`) give each mount's place and whether it works, for attackers (T10).
-## - **The showcase** (`StationGridShowcase`): on the reference Babylon 5, one of each turret stands on the deck aft of the bow
-##   tower, apart from the grid's mounts (no health, no lights, no point for attackers), stowed until called out. They answer to
-##   `grid showcase` alone: `set_on` leaves them be, and they shoot only at the showcase's own targets. While a showcase target is
-##   out the grid's mounts stand down (Q160).
 ##
 ## Console: provider and command `grid`.
 
@@ -62,8 +58,7 @@ const SOUND_NAME: Dictionary[Kind, StringName] = {Kind.LIGHT: &"grid_light_pulse
 const SOUND_PITCH: Dictionary[Kind, float] = {Kind.LIGHT: 1.0, Kind.HEAVY: 1.0, Kind.INTERCEPTOR: 1.6, Kind.RAPID: 1.45}
 const SOUND_DB: Dictionary[Kind, float] = {Kind.LIGHT: 1.0, Kind.HEAVY: 6.0, Kind.INTERCEPTOR: -2.0, Kind.RAPID: -3.0}
 const PROVIDER: StringName = &"grid"
-const ACTIONS: Array[StringName] = [&"info", &"free", &"hold", &"repair", &"on", &"off", &"showcase"]
-const SHOWCASE_ACTIONS: Array[String] = ["info", "on", "off", "view", "film", "target"]
+const ACTIONS: Array[StringName] = [&"info", &"free", &"hold", &"repair", &"on", &"off"]
 
 ## A mount was knocked out (its health gone) or repaired: its name.
 signal mount_knocked_out(mount_name: String)
@@ -79,8 +74,6 @@ var faction: StringName = Factions.EARTH_ALLIANCE
 var health: GridMountHealth = null
 ## False while the station has no power (`set_powered`).
 var powered: bool = true
-## The turrets shown side by side on the reference station (`StationGridShowcase`), null where there is none.
-var showcase: StationGridShowcase = null
 ## The station's alert (Q172): the grid is up only while it is raised.
 var alert: StationAlert = null
 ## Whether the station tour has the grid up for its gun stops (Q175): a demonstration with no threat near, apart from the alert;
@@ -126,9 +119,6 @@ func build(p_station: Station) -> void:
 		mounts.append(mount)
 		points.append(entry)
 	health = GridMountHealth.from_mounts(points, func(kind_name: String) -> int: return KIND_OF.get(kind_name, Kind.LIGHT))
-	showcase = StationGridShowcase.make(self)
-	if showcase != null:
-		add_child(showcase)
 	alert = StationAlert.make(station, faction)
 	alert.raised.connect(_apply_on)
 	alert.all_clear.connect(_apply_on)
@@ -278,7 +268,7 @@ func set_free(side: StringName, on: bool) -> void:
 
 ## Whether the grid is on (M8-T34, Control's "defense grid on/off") and has power: off, no gun or interceptor fires and the
 ## mounts stow behind their doors; the weapons-free latch is kept for when it comes back on. On, it still stands down until the
-## alert (`is_up`). The showcase's turrets are not the grid's: they answer to `grid showcase` alone (Q158).
+## alert (`is_up`).
 func is_on() -> bool:
 	return _wanted_on and powered
 
@@ -442,16 +432,10 @@ func _register_console() -> void:
 		&"shots": {"get": func() -> String: return _shots_text(),
 				"doc": "Shots by the light, rapid-fire and heavy guns, interceptor pulses fired, projectiles shot down (missiles), "
 						+ "shots the station's hull blocked"},
-		&"showcase": {"get": func() -> String: return _showcase_text(),
-				"doc": "The turrets shown on the deck aft of the bow tower, apart from the grid's mounts: each one's state "
-						+ "(stowed, opening, out, closing) and shots, and the target they are given"},
 	}), self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(PROVIDER,
-			"The station's defense grid (M7-T07): info, free <side>, hold [side], repair <mount|all>, on, off, "
-					+ "showcase [info|on [turret]|off [turret]|view [turret]|film [turret|off]|"
-					+ "target <drone|pair|raider|missile|off> [small|rapid|interceptor|heavy|all|each]]",
-			[ConsoleArg.enum_optional(&"action", ACTIONS, &"info"), ConsoleArg.string_optional(&"side"),
-			ConsoleArg.string_optional(&"what"), ConsoleArg.string_optional(&"which")]), _cmd_grid, self)
+			"The station's defense grid (M7-T07): info, free <side>, hold [side], repair <mount|all>, on, off",
+			[ConsoleArg.enum_optional(&"action", ACTIONS, &"info"), ConsoleArg.string_optional(&"side")]), _cmd_grid, self)
 
 
 func _mounts_text() -> String:
@@ -502,47 +486,6 @@ func _shots_text() -> String:
 			r[6] if r.size() > 6 else 0, r[1], r[5], r[2], r[3], r[4]]
 
 
-func _showcase_text() -> String:
-	return showcase.text() if showcase != null else "none on this station"
-
-
-# `grid showcase [info|on [turret]|off [turret]|view [turret]|target <drone|pair|raider|missile|off> [turret|all|each]]`.
-func _cmd_showcase(action: String, what: String, which: String) -> ConsoleResult:
-	if showcase == null:
-		return ConsoleResult.failure("grid showcase: this station has none (the reference Babylon 5 has, once its turrets are generated)")
-	match action if not action.is_empty() else "info":
-		"on", "off":
-			var turret: String = what if not what.is_empty() else StationGridShowcase.WHICH_ALL
-			if action == "off" and turret == StationGridShowcase.WHICH_ALL:
-				showcase.clear_target()
-			if showcase.deploy(action == "on", turret) == 0:
-				return ConsoleResult.failure("grid showcase %s [%s|all]" % [action, "|".join(showcase.names())])
-			return ConsoleResult.line("grid showcase: %s %s" % [turret, "coming out" if action == "on" else "stowing"])
-		"view":
-			var why: String = showcase.view(what)
-			return ConsoleResult.failure("grid showcase view [%s]: %s" % ["|".join(showcase.names()), why]) if not why.is_empty() \
-					else ConsoleResult.line("grid showcase: at the viewing spot%s" % ("" if what.is_empty() else " of %s" % what))
-		"film":
-			var why: String = showcase.film(what)
-			if not why.is_empty():
-				return ConsoleResult.failure("grid showcase film [%s|off]: %s" % ["|".join(showcase.names()), why])
-			return ConsoleResult.line("grid showcase: %s" % ("the pilot's camera again" if what == "off" else "camera held on %s" % (
-					"the row" if what.is_empty() else what)))
-		"target":
-			if what == "off":
-				showcase.clear_target()
-				return ConsoleResult.line("grid showcase: target gone; the station's own mounts are back")
-			var why: String = showcase.aim_target(what, which if not which.is_empty() else StationGridShowcase.WHICH_ALL)
-			if not why.is_empty():
-				return ConsoleResult.failure("grid showcase target <drone|pair|raider|missile|off> [%s|all|each]: %s" % [
-						"|".join(showcase.names()), why])
-			return ConsoleResult.line("grid showcase: %s for %s; the station's own mounts stand down until 'grid showcase target off'" % [
-					what, showcase.target_which])
-		"info":
-			return ConsoleResult.line("grid showcase: %s" % showcase.text())
-	return ConsoleResult.failure("grid showcase [%s]" % "|".join(SHOWCASE_ACTIONS))
-
-
 func _cmd_grid(args: Dictionary) -> ConsoleResult:
 	var side: String = str(args[&"side"]) if args[&"side"] != null else ""
 	if _sim() == null:
@@ -563,9 +506,6 @@ func _cmd_grid(args: Dictionary) -> ConsoleResult:
 		&"on", &"off":
 			set_on(StringName(args[&"action"]) == &"on")
 			return ConsoleResult.line("grid %s" % ("off" if not _wanted_on else "on" if is_up() else "on, standing by until the alert"))
-		&"showcase":
-			return _cmd_showcase(side, str(args[&"what"]) if args[&"what"] != null else "",
-					str(args[&"which"]) if args[&"which"] != null else "")
-	return ConsoleResult.line("grid: %s; %s; free against %s; targets: %s; %s; %s; showcase: %s" % [_mounts_text(), _up_text(),
+	return ConsoleResult.line("grid: %s; %s; free against %s; targets: %s; %s; %s" % [_mounts_text(), _up_text(),
 			", ".join(free_sides()) if not free_sides().is_empty() else "nobody (holding)", targets_text(), _knocked_out_text(),
-			_shots_text(), _showcase_text()])
+			_shots_text()])

@@ -399,10 +399,7 @@ func _on_turret_fired(at: Vector3, shot: StringName, mount_id: int) -> void:
 func watch_grid(grid: StationGrid) -> void:
 	if grid == null:
 		return
-	var heard: Array[TurretMount] = grid.mounts.duplicate()
-	if grid.showcase != null:
-		heard.append_array(grid.showcase.mounts)
-	for mount: TurretMount in heard:
+	for mount: TurretMount in grid.mounts:
 		var kind: StationGrid.Kind = mount.grid_kind as StationGrid.Kind
 		var args: Array = [StationGrid.SOUND_NAME[kind], StationGrid.SOUND_DB[kind], StationGrid.SOUND_PITCH[kind],
 				mount.get_instance_id()]

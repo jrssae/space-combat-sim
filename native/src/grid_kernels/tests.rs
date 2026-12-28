@@ -171,9 +171,6 @@ fn a_knocked_out_mount_is_left_out_of_the_pick_and_shows_as_a_dead_point() {
     mount_points(&rows, &finder(&rows), &m, &mut points);
     assert_eq!(points.iter().map(|p| (p.slot, p.alive)).collect::<Vec<_>>(), vec![(0, true), (1, false), (2, true)]);
     assert!((points[0].at - Vector3::new(0.0, 52.0, 0.0)).length() < 1e-4, "at the mount's pivot on its body");
-    m.aside[2] = true;
-    mount_points(&rows, &finder(&rows), &m, &mut points);
-    assert_eq!(points.iter().map(|p| p.slot).collect::<Vec<_>>(), vec![0, 1], "a mount set aside is no point to aim at");
 }
 
 #[test]

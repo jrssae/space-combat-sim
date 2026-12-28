@@ -134,7 +134,7 @@ WEIGHTS: dict[str, float] = {
     "integration/test_grid_aim_call_sites.gd": 86,
     "integration/test_sharlin_bay.gd": 85,  # from a local run
     "integration/test_arrivals_survive.gd": 83,
-    "integration/test_station_grid_showcase.gd": 83,
+    "integration/test_station_grid_turrets.gd": 83,
     "integration/test_capital_gun_threads.gd": 82,
     "integration/test_missile_rack_threads.gd": 81,
     "integration/test_centauri_vorchan.gd": 79,
@@ -189,7 +189,6 @@ WEIGHTS: dict[str, float] = {
     "unit/test_cargo_formation.gd": 47,
     "integration/test_jump_collapser.gd": 46,
     "integration/test_shadow_fighters.gd": 45,
-    "integration/test_station_grid_showcase_console.gd": 45,
     "integration/test_tier_outcomes.gd": 45,
     "integration/test_capital_guns.gd": 44,
     "integration/test_carrier_wings_reach.gd": 44,

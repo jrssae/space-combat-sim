@@ -94,9 +94,6 @@ pub struct Mounts {
     /// The moving parts of a mount that has them (`rig`): its deployment, its limits, its barrels and its charge. None for a
     /// plain turret.
     pub rig: Vec<Option<rig::Rig>>,
-    /// Set aside from the fight's bookkeeping: a mount put up to be looked at, which attackers are not shown as a point to
-    /// aim at.
-    pub aside: Vec<bool>,
     /// The one thing this mount may shoot at: a gun the body of this id, an interceptor the projectiles of this shooter.
     /// 0 for anything the grid's rules allow; negative for nothing at all. A mount told its one target takes it whatever
     /// the grid's latch says, and takes no other.
@@ -156,7 +153,6 @@ impl Mounts {
             self.burst_fired.push(0);
             self.burst_started_s.push(0.0);
             self.rig.push(None);
-            self.aside.push(false);
             self.only.push(0);
             self.partner.push(-1);
             self.follows.push(false);
@@ -186,7 +182,6 @@ impl Mounts {
         self.burst_fired[slot] = 0;
         self.burst_started_s[slot] = 0.0;
         self.rig[slot] = None;
-        self.aside[slot] = false;
         self.only[slot] = 0;
         self.partner[slot] = -1;
         self.follows[slot] = false;

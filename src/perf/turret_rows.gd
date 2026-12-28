@@ -87,8 +87,6 @@ func _grid_slot(mount: TurretMount, body_id: int, weapon: WeaponSpec, faction: S
 		sim.core.set_turret_rest(slot, mount.rest_elevation_deg)
 	if mount.rig != null:
 		_bind_rig(slot, mount, kind, head)
-	if mount.aside:
-		sim.core.set_turret_aside(slot, true)
 	if mount.only_id != 0:
 		sim.core.set_turret_only(slot, mount.only_id)
 	_mounts[slot] = mount
