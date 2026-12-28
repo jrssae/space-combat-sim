@@ -45,7 +45,7 @@ func test_the_pause_begins_when_the_event_is_over_and_what_was_due_comes_one_at_
 	await _fly(2.0)
 	for c: Combatant in _director().alive():
 		c.damageable.kill()
-	await _fly(EncounterWatch.COME_S + EncounterWatch.OUT_S + 5.0, func() -> bool: return _events().is_free())
+	await _fly(EncounterWatch.OUT_S + 5.0, func() -> bool: return _events().is_free())
 	assert_true(_events().is_free(), "its raiders are beaten")
 	assert_eq(_events().past[-1].how, FreeFlightEvent.WON)
 	var pause_s: float = _director().rest_until_s - _director().elapsed_s
@@ -104,6 +104,22 @@ func test_a_raid_on_the_station_is_an_event_and_the_console_says_what_it_forces(
 	assert_eq(_events().open.size(), 2)
 	assert_true(_run("encounters clear").ok)
 	assert_true(_events().is_free())
+
+
+func test_raiders_shot_down_on_their_way_do_not_keep_it_open() -> void:
+	main = await _make_main(true)
+	DebugConsole.flags.invulnerable = true
+	var about: Array[Combatant] = []
+	var raid: EncounterEvent = _raid(false, 2)
+	assert_true(_director().start(raid))
+	about.append_array(_director().ships_of(raid.index))
+	var far_off := func() -> Vector3: return main.ship.global_position + Vector3(90000.0, 0.0, 0.0)
+	var watch := EncounterWatch.new(main.services, func() -> Array[Combatant]: return about, far_off)
+	assert_eq(watch.step(), &"")
+	about.clear()
+	assert_eq(watch.step(), &"")
+	await _fly(EncounterWatch.OUT_S + 0.5)
+	assert_eq(watch.step(), FreeFlightEvent.WON)
 
 
 func test_a_raid_is_over_with_the_civilian_it_was_after() -> void:

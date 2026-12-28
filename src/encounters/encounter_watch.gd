@@ -17,6 +17,7 @@ var _center: Callable = Callable()
 var _civilian: CivilianWatch = null
 var _station: Station = null
 var _since_s: float = 0.0
+var _seen: bool = false  # any of them in play, near or not
 var _came: bool = false
 var _out_since_s: float = -1.0
 
@@ -60,7 +61,9 @@ func step() -> StringName:
 		_came = true
 		_out_since_s = -1.0
 		return &""
-	if not _came and now_s - _since_s < COME_S:
+	_seen = _seen or not ships.is_empty()
+	var none_left: bool = _seen and ships.is_empty()  # shot down on their way
+	if not _came and not none_left and now_s - _since_s < COME_S:
 		return &""
 	if _out_since_s < 0.0:
 		_out_since_s = now_s
