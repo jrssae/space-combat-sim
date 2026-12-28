@@ -595,3 +595,4 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q623 | The White Star's, the Shadow scout's, and the Vorlon destroyer's last fireballs (2026-12-27, T310) | The same rule as all ships (Q617): 134 m, 100 m, and 50 m |
 | Q624 | Ships in Babylon 5's docking bay (2026-12-27, T316) | The darker of two settings: readable, and clear of the red wall |
 | Q625 | Where MORE stands on the target menu's first ring (2026-12-27, T311) | "put the selection in the **upper left quadrant**, so it's consistent with the 'More' placement in the sub menus". A lone people's section stands there too |
+| Q626 | The mouse wheel (2026-12-27, T324) | "remap the mouse wheel scroll to set different **camera positions**. scroll **up ends with 1st person** mode (or **close camera for capitol ships**), scroll **down scrolls through each option ending in furthest away** chase cam" |
