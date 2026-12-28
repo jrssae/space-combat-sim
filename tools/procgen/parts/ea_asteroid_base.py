@@ -55,7 +55,7 @@ def sections(military: bool) -> tuple[cap.Section, ...]:
 
 
 def pieces(military: bool) -> tuple[cap.PieceSpec, ...]:
-    out = [cap.PieceSpec(cap.HULL_PIECE, BUILDINGS_PX, normal_shrink=8), cap.PieceSpec(ROCK, ROCK_PX, fixed=True)]
+    out = [cap.PieceSpec(cap.HULL_PIECE, BUILDINGS_PX, normal_shrink=8, backs=True), cap.PieceSpec(ROCK, ROCK_PX, fixed=True)]
     return tuple(out if military else [*out, cap.PieceSpec(PLUGS, PLUGS_PX, fixed=True)])
 
 

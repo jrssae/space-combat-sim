@@ -21,7 +21,7 @@ JH1984's print model (thing:6528463, CC BY-SA; [third-party.md](../../third-part
 files in `assets/source/ea_asteroid_base/` from the download: `rock.stl`, one closed skin with the bay mouths filled, and `buildings.stl`, the
 towers and dishes. `parts/ea_asteroid_base_source.py` reads them, thins the rock to 27 000 triangles and cuts the bays into it.
 `parts/ea_asteroid_base_works.py` builds what the model has only as rough shapes, at its measures: the bays' walls, ribs, lips and lamps, the shuttle
-bay's doors, hinges, lock and control room.
+bay's doors, hinges, lock and control room. Where a building or a bay's lip is seen from behind it is drawn from both sides (`PieceSpec.backs`).
 
 **Changed:** the guns stand up to 9 m from the model's places, so that they turn clear of each other and of the tower's edge, and both forms have
 two more under the keel, where the model has none. The hinge of the shuttle bay's upper door

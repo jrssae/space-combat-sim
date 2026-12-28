@@ -9,7 +9,7 @@ builder in `tools/procgen/assets/ea_survey_shuttle.py` through [the EA shuttles 
 | Measure | Value |
 |---|---|
 | Size (L x W x H) | 47.5 x 27.3 x 22.5 m, 17.2 m high with poles and wires in; the hull inside is the crew shuttle's 38 m |
-| Triangles (30,000 budget) | 23,164 (hull and box from the model 13,769) |
+| Triangles (30,000 budget) | 24,243 (hull and box from the model 13,769; 1,079 are backs of faces that stand open) |
 | Texture memory, high / low | 13.3 / 3.3 MB |
 | Chunks | `bow`, `middle`, `stern`, `drum_l`, `drum_r`, `rack`, `poles`, `pole_tips`, `wires`, `wire_tips` |
 

@@ -27,6 +27,7 @@ from typing import Any
 import numpy as np
 
 from ..core import civilian as cv
+from ..core import far_mesh
 from ..core.budgets import LOW_SHRINK, low_set_mb, texture_mb
 from ..core import livery as lv
 from ..core.color import capture_albedo, linear_to_srgb
@@ -105,6 +106,7 @@ class Craft:
     # A far mesh for the hull (``far_mesh.py``), where the importer's levels start late: the crew shuttle's first (11.8 k of 23.9 k
     # triangles) starts at 5.2 km, when it is under 6 px long; its far mesh takes over from 300 m with 1.3 k.
     far_mesh: bool = False
+    backs: bool = False  # faces an eye outside sees from behind are drawn from both sides, near and far: for a source model with parts that stand open
     add_ons: tuple[str, ...] = ()  # small pieces the body origin does not count, so adding one moves nothing else on the craft
     # The cabin the cockpit view shows, for the pilot's eye (body frame): its mesh, the light on it and its dash's screens.
     cabin: Callable[[np.ndarray], tuple[Mesh, np.ndarray, dict[str, dict]]] | None = None
@@ -537,7 +539,7 @@ def build_craft(craft: Craft, ctx: BuildContext) -> AssetOutputs:
     if craft.drawn is not None:
         parts = [dataclasses.replace(p, mesh=craft.drawn(p.mesh)) for p in parts]
     hull = cv.write_hull(out_dir, craft.asset_id, parts, craft.chunk_order, look.style, ctx, comments,
-                         low_shrink=LOW_SHRINK, livery=craft.livery(offset, look) if craft.livery else None)
+                         low_shrink=LOW_SHRINK, livery=craft.livery(offset, look) if craft.livery else None, backs=craft.backs)
     if craft.surface is not None:
         for surface in hull.mesh_section["surfaces"]:
             if not surface["blend"]:
@@ -574,7 +576,7 @@ def build_craft(craft: Craft, ctx: BuildContext) -> AssetOutputs:
         },
     )
     if craft.far_mesh:
-        files += cv.add_far_mesh(ctx, manifest, craft.ship_class)
+        files += cv.add_far_mesh(ctx, manifest, craft.ship_class, care=far_mesh.FarCare(backs=craft.backs))
     files.append(write_manifest(out_dir, manifest))
     return AssetOutputs(craft.asset_id, out_dir, manifest, tuple(files), ())
 

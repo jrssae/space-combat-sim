@@ -111,7 +111,7 @@ def joints(by_name: dict[str, Part]) -> dict[str, np.ndarray]:
 
 SURVEY = Craft(SURVEY_ID, 0.45, CHUNKS, SURVEY_LOOK, sp.assemble, dress, sp.THRUST_Y,
                (("l", "left", "engine_l", sp.ENGINE_R), ("r", "right", "engine_r", sp.ENGINE_R)), 0.0, sp.RETRO, ports, lights, joints, no_docks,
-               scale=sp.SCALE, far_mesh=True, cabin=ea_survey_cockpit.cabin, cabin_lamp=ea_survey_cockpit.CABIN_LAMP, add_ons=GEAR)  # fmt: skip
+               scale=sp.SCALE, far_mesh=True, cabin=ea_survey_cockpit.cabin, cabin_lamp=ea_survey_cockpit.CABIN_LAMP, add_ons=GEAR, backs=True)  # fmt: skip
 
 
 def build(ctx: BuildContext) -> AssetOutputs:

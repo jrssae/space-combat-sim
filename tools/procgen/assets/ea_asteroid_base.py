@@ -86,7 +86,7 @@ def build_spec(made: cap.CapitalSpec, ctx: BuildContext) -> AssetOutputs:
 def build_rig(form: str, ctx: BuildContext) -> AssetOutputs:
     """A form's turret, a model of its own."""
     military, look = form == MILITARY, ea_asteroid_base(form)
-    return rigs.write_rig(ctx, guns.rig(military, look.style), look.style, look.surface["coat"], guns.rig_shapes(military))
+    return rigs.write_rig(ctx, guns.rig(military, look.style), look.style, look.surface["coat"], guns.rig_shapes(military), backs=not military)  # the freighters' turret has no underside
 
 
 def build_turret(ctx: BuildContext) -> AssetOutputs:

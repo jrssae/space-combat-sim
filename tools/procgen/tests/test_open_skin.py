@@ -19,7 +19,7 @@ from tools.procgen.styles.earthforce import EARTHFORCE
 BUILT = Path(__file__).resolve().parents[3] / "assets" / "generated"
 # Hulls still open somewhere, near or far, each at the places the full check lists (``python3 -m tools.procgen.core.open_skin <id>``).
 # Close them when the hull is next built, and take it off.
-STILL_OPEN: set[str] = {"ea_asteroid_base", "ea_asteroid_colony", "ea_asteroid_colony_turret", "ea_survey_shuttle"}
+STILL_OPEN: set[str] = set()
 
 DOWN, UP = 2, 3  # the box's sides by number: x low, x high, y low, y high, z low, z high
 

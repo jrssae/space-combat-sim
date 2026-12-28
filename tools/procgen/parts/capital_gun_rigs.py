@@ -26,9 +26,10 @@ from . import grid_turret_kit as kit
 TILTING, TURNING, SPINNING = "pair", "carriage", "spinning"  # the pieces of the model's collision
 
 
-def write_rig(ctx: BuildContext, rig: kit.Rig, style: Style, coat: Mapping[str, float], shapes: Mapping[str, Sequence[col.Shape]]) -> AssetOutputs:
+def write_rig(ctx: BuildContext, rig: kit.Rig, style: Style, coat: Mapping[str, float], shapes: Mapping[str, Sequence[col.Shape]], backs: bool = False) -> AssetOutputs:
     """Write the model into ``ctx.out_dir``: the textured mesh of the whole gun, one cut per node about its own origin, the fallback OBJ
-    and the manifest with its ``turret`` entry and ``shapes`` by piece. Option: ``model_atlas_px``."""
+    and the manifest with its ``turret`` entry and ``shapes`` by piece. ``backs`` draws the faces an eye outside sees from behind from both
+    sides, for a gun open below. Option: ``model_atlas_px``."""
     out_dir = Path(ctx.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     named = [(name, mesh) for n in rig.nodes for name, mesh in n.meshes]
@@ -38,7 +39,7 @@ def write_rig(ctx: BuildContext, rig: kit.Rig, style: Style, coat: Mapping[str, 
     atlas_px = int(ctx.option("model_atlas_px", rig.atlas_px))
     cuts = [ChunkCut(n.name, tuple(name for name, _ in n.meshes), tuple(float(v) for v in n.origin)) for n in rig.nodes]
     paths, section = write_textured_mesh(out_dir, rig.asset_id, parts, style, atlas_px=atlas_px, texel_m=texel_of(parts, atlas_px), seed=ctx.seed, occlusion=True,
-                                         normal_scale=1, chunks=cuts, grid=False, detail_levels=DETAIL_LEVELS, high_quality_keys=("albedo",))  # fmt: skip
+                                         normal_scale=1, chunks=cuts, grid=False, detail_levels=DETAIL_LEVELS, high_quality_keys=("albedo",), backs=backs)  # fmt: skip
     for surface in section["surfaces"]:
         surface["coat"] = dict(coat)
     lo, hi = whole.bounds()
