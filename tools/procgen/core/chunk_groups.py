@@ -40,7 +40,7 @@ SHELLS: Mapping[str, Mapping[str, tuple[tuple[float, float], ...]]] = {
     "ea_mining_transport": {"sphere_fore": ((3.0, 10.0), (-6.0, -10.0)), "sphere_aft": ((10.0, 1.0), (-8.0, 7.0))},
 }
 """By asset and section: the lines its shell breaks along, each a direction from the axis (starboard, up), counterclockwise."""
-RIDES: Mapping[str, Mapping[str, str]] = {"ea_mining_transport": {"pins": "sphere_aft"}}
+RIDES: Mapping[str, Mapping[str, str]] = {"ea_mining_transport": {"pins": "sphere_aft"}, "ea_asteroid_colony": {"face": "rock_middle"}}
 """Sections that hang together by another section's hull only: each island stays in the nearest fragment of that one."""
 
 _STEPS = [(x, y, z) for x in (0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1) if (x, y, z) > (0, 0, 0)]  # half of a cell's neighbors
