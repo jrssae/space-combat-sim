@@ -64,6 +64,8 @@ class StandIn:
 		var u: UiCommand = pc.ui
 		if u.toggle_camera:
 			state["camera"] = "cockpit" if state["camera"] == "chase" else "chase"
+		if u.camera_steps != 0:
+			state["camera"] = "chase" if u.camera_steps > 0 else "cockpit"
 		var looking: bool = u.look_active and (u.look_stick.length() > 0.2 or u.look_mouse_px.length() > 0.0)
 		state["look_deg"] = minf(float(state["look_deg"]) + 60.0 * dt, 60.0) if looking else 0.0
 		if u.toggle_running_lights:
@@ -214,6 +216,10 @@ func _do_extra(check: ControlCheck, pad: bool) -> bool:
 			_axis(JOY_AXIS_RIGHT_X, 1.0)
 		"MOUSE":
 			source.add_mouse_motion(Vector2(30.0, 30.0))
+		"MOUSE WHEEL DOWN":
+			source.add_wheel(1)
+		"MOUSE WHEEL UP":
+			source.add_wheel(-1)
 		_:
 			return false
 	return true
@@ -286,6 +292,19 @@ func test_every_check_passes_on_the_keyboard_and_mouse() -> void:
 		var outcome: String = _run(book.make(id), false)
 		_release_everything()
 		assert_eq(outcome, "no way" if NO_KEYS_WAY.has(id) else "passed", "%s on the keyboard and mouse" % id)
+
+
+# The wheel alone, with no key pressed: down reaches the chase view, up the cockpit.
+func test_the_wheel_alone_passes_the_view_checks() -> void:
+	for id: StringName in [&"camera_to_chase", &"camera_to_cockpit"]:
+		var check: ControlCheck = book.make(id)
+		var adapter := InputAdapter.new()
+		var ship: StandIn = _stand_in(check)
+		check.begin(ship.sample(adapter.sample(source, DT)))
+		source.add_wheel(1 if check.keys_extra.ends_with("DOWN") else -1)
+		var pc: PilotCommand = adapter.sample(source, DT)
+		ship.fly(pc, DT)
+		assert_true(check.observe(ship.sample(pc), DT), String(id))
 
 
 ## M8-T33: the source knows which device the pilot used last, so a comms line names a control as that device binds it.

@@ -73,6 +73,7 @@ down goes one place out and stops at the farthest. Several notches in one tick c
 flight: a chase place sets `chase_distance`, and on a hull with a cockpit view the pick also sets `camera_default`. Between chase
 distances the camera glides (`CameraPlaces.GLIDE_S`, 0.3 s); into and out of the cockpit is a change of view, as with G. During a
 filmed shot the wheel does nothing. In menus, lists and the target menu it steps rows. It does not step through targets.
+For `PlayerActions` a notch is `toggle_camera`, so the tutorial's view lesson passes by the wheel too, and its hints name it.
 
 **Left-hand remap (M10-T104, maintainer Q125).** The default keyboard is now:
 
