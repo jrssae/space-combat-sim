@@ -43,7 +43,7 @@ Generators `tools/procgen/assets/ea_aegis.py`, `parts/ea_aegis_{solids,hull,guns
 | Heat exchangers | with all three gone the reactor blows after 60 s (§22.36) |
 | Crew | none: no voice and no escape pods |
 
-- **Balance** (`P2`, `P3`, and `P3b` of `tests/balance/fights.json`, five fights each): one beats a Hyperion every time with about 70 % of its hull left; an Omega beats
+- **Balance** (`PA1` to `PA3` of `tests/balance/fights.json`, five fights each): one beats a Hyperion every time with about 70 % of its hull left; an Omega beats
   one every time and keeps about half its hull; two beat an Omega every time. By the scores' rule that is worth about 75, between the Hyperion's 60 and the Omega's 100.
 - **In play:** `platform lay ea_aegis` in the console, a scenario's `platforms[]`, and the scenario `ea_aegis_post`.
 - **Tests:** `tools/procgen/tests/test_ea_aegis.py`, `tests/integration/test_ea_aegis.gd`, `test_platform_threads.gd`.

@@ -16,12 +16,6 @@ const ASIDE_M: float = 12000.0
 const ABREAST_M: float = 2600.0
 const CHASE_S: float = 300.0
 const TRACK_S: float = 30.0
-## Where a moored station's enemies come from, by seed: how far above its level, degrees, and this much farther round it each time.
-const POST_SLOPES_DEG: Array[float] = [0.0, 35.0, -35.0, 60.0, -60.0]
-const POST_BEARING_RAD: float = 1.3
-## Where the enemies of a group of platforms come from, by seed: how far above its level, degrees, and this much farther round it each time.
-const PLATFORM_SLOPES_DEG: Array[float] = [0.0, 35.0, -35.0, 60.0, -60.0]
-const PLATFORM_BEARING_RAD: float = 1.3
 const VITAL: Array[StringName] = [&"bridge", &"reactor", &"fuel", &"magazine"]
 const SIDES: Array[String] = ["a", "b"]
 
@@ -36,6 +30,7 @@ var small: Dictionary = {}  # "a" / "b" -> {at_start, lost, civilians_lost}
 var marks: Dictionary = {}
 var track: Array = []
 var reach: Array = []  # a fight with platforms, one entry a second: [its foe from their middle, m, how many reach it]
+var _post: Dictionary = {}  # the row's line of side a that stands still, {} for a side of ships
 # The captains' numbers as the game reads them, and the share of its guns' reach a captain keeps in them.
 var _brain: Dictionary = CapitalData.table("capital_brain")
 var _share: float = _brain["engage_share"]
@@ -91,6 +86,7 @@ func _fly(seed_value: int) -> void:
 	caps = []
 	track = []
 	reach = []
+	_post = BalancePosts.line_of(row)
 	marks = {}
 	small = {"a": {"at_start": 0, "lost": 0, "civilians_lost": 0}, "b": {"at_start": 0, "lost": 0, "civilians_lost": 0}}
 	main = (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
@@ -112,8 +108,8 @@ func _fly(seed_value: int) -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	_press()
-	if _post_type() != &"":
-		_send_at_post()
+	if BalancePosts.is_station(_post):
+		BalancePosts.send_at(caps[0]["ship"], _fighters(1))
 	_pace(int(row.get("speed", BalanceFights.SPEED)))
 	t0 = SimClock.now()
 	if station != null:
@@ -129,7 +125,7 @@ func _fly(seed_value: int) -> void:
 			track.append(_sample())
 			if opts["debug"] == "1":
 				_debug()
-		if _now() >= next_reach and not _platforms().is_empty():
+		if _now() >= next_reach and BalancePosts.is_platforms(_post):
 			next_reach += 1.0
 			_sample_reach()
 		await get_tree().physics_frame
@@ -210,15 +206,11 @@ func _place(seed_value: int) -> void:
 	_brain["engage_share"] = start.get("engage_share", _share)
 	var yaw: Vector2 = Vector2.ZERO if start.get("facing", false) else Vector2(varied.y, varied.z)
 	var spawner: FleetSpawner = FleetSpawner.attach(main.services)
-	var platforms: Dictionary = _platforms()
-	if not platforms.is_empty():
-		_place_at_platforms(spawner, platforms, gap, seed_value, varied)
-		return
 	if _is_at_station():
 		_place_at_station(spawner, String(start["station"]), float(start["range_m"]), seed_value)
 		return
-	if _post_type() != &"":
-		_place_at_post(spawner, seed_value, varied)
+	if not _post.is_empty():
+		_place_at_post(spawner, gap, seed_value, varied)
 		return
 	var mid: Vector3 = main.ship.global_position + Vector3(0.0, 0.0, -AHEAD_M)
 	# Fixed starts still differ by seed: the far side stands a few degrees off the line.
@@ -228,46 +220,18 @@ func _place(seed_value: int) -> void:
 		_add(spawner, i, mid - toward * gap * 0.5, toward.rotated(Vector3.UP, -deg_to_rad(yaw[i])), bool(start.get("facing", false)) and row.has("fleets"), yaw[i])
 
 
-# The station built as a capital hull that is side a, or "".
-func _post_type() -> StringName:
-	for line: Dictionary in (row.get("a", {}) as Dictionary).get("capitals", []):
-		if ShipCatalog.is_station(StringName(line["type"])):
-			return StringName(line["type"])
-	return &""
-
-
-# Side a's moored station, and side b coming at it: as far off its hull and with its bows turned as the seed says, and from a bearing and a
-# height of the seed's own, since a station's guns must answer all round.
-func _place_at_post(spawner: FleetSpawner, seed_value: int, varied: Vector3) -> void:
+# Side a standing still, and side b coming at it from a bearing and a height of the seed's own, with its bows turned as the seed says: `gap` m
+# off the middle of a group of platforms, as far off a station's hull as the seed says.
+func _place_at_post(spawner: FleetSpawner, gap: float, seed_value: int, varied: Vector3) -> void:
 	var at: Vector3 = main.ship.global_position + Vector3(0.0, 0.0, -AHEAD_M)
-	var post: CapitalShip = CapitalShip.create(_post_type(), factions[0], "POST", main.world.rest_velocity())
-	main.world.spawn(post, main.world.to_universe(at))
-	_watch(post, 0)
-	var slope: float = deg_to_rad(POST_SLOPES_DEG[(seed_value - 1) % POST_SLOPES_DEG.size()])
-	var toward: Vector3 = Vector3.RIGHT.rotated(Vector3.BACK, slope).rotated(Vector3.UP, POST_BEARING_RAD * seed_value)
-	var reach: float = maxf(post.half_extents().x, post.half_extents().z)
-	_add(spawner, 1, at + toward * (reach + varied.x), (-toward).rotated(Vector3.UP, -deg_to_rad(varied.z)), false, varied.z)
-
-
-# Side a's line of platforms, {} for a side of ships.
-func _platforms() -> Dictionary:
-	for line: Dictionary in (row.get("a", {}) as Dictionary).get("capitals", []):
-		if ShipCatalog.is_platform(StringName(line["type"])):
-			return line
-	return {}
-
-
-# Side a's platforms as the game lays them out, and side b `gap` m off their middle, from a bearing and a height of the seed's own and with
-# its bows turned as the seed says.
-func _place_at_platforms(spawner: FleetSpawner, line: Dictionary, gap: float, seed_value: int, varied: Vector3) -> void:
-	var at: Vector3 = main.ship.global_position + Vector3(0.0, 0.0, -AHEAD_M)
-	var entry: Dictionary = {"type": line["type"], "faction": String(factions[0]), "name": "PLATFORM", "count": line["count"]}
-	entry.merge(line.get("mesh", {}))
-	for ship: CapitalShip in PlatformMesh.spawn(main.world, entry, main.world.to_universe(at)):
+	var ships: Array[CapitalShip] = BalancePosts.spawn(main.world, _post, factions[0], at)
+	for ship: CapitalShip in ships:
 		_watch(ship, 0)
-	var slope: float = deg_to_rad(PLATFORM_SLOPES_DEG[(seed_value - 1) % PLATFORM_SLOPES_DEG.size()])
-	var toward: Vector3 = Vector3.RIGHT.rotated(Vector3.BACK, slope).rotated(Vector3.UP, PLATFORM_BEARING_RAD * seed_value)
-	_add(spawner, 1, at + toward * gap, (-toward).rotated(Vector3.UP, -deg_to_rad(varied.z)), false, varied.z)
+	var toward: Vector3 = BalancePosts.toward(seed_value)
+	var off: float = gap
+	if BalancePosts.is_station(_post):
+		off = varied.x + maxf(ships[0].half_extents().x, ships[0].half_extents().z)
+	_add(spawner, 1, at + toward * off, (-toward).rotated(Vector3.UP, -deg_to_rad(varied.z)), false, varied.z)
 
 
 # Side b alone, `range_m` off the hull of Babylon 5 on the side asked for, its bow at it; the seed moves it aside.
@@ -328,16 +292,6 @@ func _press() -> void:
 				var wing: Wing = main.services.wings.wing_named(str(c.ship.get_meta(FleetWings.WING_META, c.get_meta(FleetWings.WING_META, ""))))
 				if wing != null:
 					wing.press = true
-
-
-# Fighters that escort a carrier hold their post beside it. Against a moored station they are sent at it, as a raid is.
-func _send_at_post() -> void:
-	var post: CapitalShip = caps[0]["ship"]
-	for c: Combatant in _fighters(1):
-		var pilot: AiPilot = WingBriefing.pilot_of(c)
-		if pilot != null:
-			pilot.context.guard_name = ""
-			pilot.context.objective_name = post.targetable.display_name
 
 
 # --- what happens --------------------------------------------------------------------------------------------------------
@@ -488,31 +442,12 @@ func _sample() -> Array:
 	return out
 
 
-# Where the enemy of a group of platforms is, and how many of them have its near side within their guns' reach.
+# Once a second: how far the enemy of a group of platforms is, and how many of them reach it.
 func _sample_reach() -> void:
-	var own: Array[Dictionary] = caps.filter(func(d: Dictionary) -> bool: return d["side"] == 0 and String(d["how"]).is_empty() and is_instance_valid(d["ship"]))
-	var foes: Array[Dictionary] = caps.filter(func(d: Dictionary) -> bool: return d["side"] == 1 and String(d["how"]).is_empty() and is_instance_valid(d["ship"]))
-	if own.is_empty() or foes.is_empty():
-		return
-	var foe: CapitalShip = foes[0]["ship"]
-	var gun: String = CapitalData.hull_entry(String(own[0]["type"]))["weapons"].keys()[0]
-	var limit: float = (load("res://assets/weapons/%s.tres" % gun) as WeaponSpec).turret_range_m + foe.half_extents().length()
-	var middle: Vector3 = Vector3.ZERO
-	var within: int = 0
-	for d: Dictionary in own:
-		var at: Vector3 = (d["ship"] as CapitalShip).global_position
-		middle += at / own.size()
-		within += 1 if at.distance_to(foe.global_position) <= limit else 0
-	reach.append([roundi(middle.distance_to(foe.global_position)), within])
-
-
-# The seconds flown with the enemy of a group of platforms in play: with any platform reaching it, how many did then, and where it kept.
-func _reach_line() -> Dictionary:
-	var within: Array = reach.filter(func(r: Array) -> bool: return r[1] > 0)
-	var far: Array = reach.map(func(r: Array) -> int: return r[0])
-	far.sort()
-	return {"s": reach.size(), "within_s": within.size(), "platforms": snappedf(within.reduce(func(sum: float, r: Array) -> float: return sum + r[1], 0.0) / maxi(within.size(), 1), 0.1),
-			"median_m": far[far.size() / 2] if not far.is_empty() else -1}
+	var own: Array[CapitalShip] = BalancePosts.in_play(caps, 0)
+	var foes: Array[CapitalShip] = BalancePosts.in_play(caps, 1)
+	if not own.is_empty() and not foes.is_empty():
+		reach.append(BalancePosts.reach_of(own, foes[0]))
 
 
 # Whether one of the side's warships got away, or still runs.
@@ -561,7 +496,7 @@ func _result(seed_value: int, limit: float) -> Dictionary:
 				"shots": Array(station.grid.readouts()), "worst": _worst_section(), "blew": marks.get("station_blew", ""),
 				"health": Array(station.sections.health).map(func(h: float) -> int: return roundi(h))}
 	if not reach.is_empty():
-		out["reach"] = _reach_line()
+		out["reach"] = BalancePosts.reach_line(reach)
 	out["marks"] = marks
 	out["track"] = track
 	return out
