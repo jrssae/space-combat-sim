@@ -71,6 +71,9 @@ layer. Before, nothing cast a shadow, and the sun glinted off a station's night 
 the capitals. Cost on the RX 6950 XT, the station at 1 km: 0.49 to 0.59 ms GPU a frame, 55 to 184 draw calls; M7-T13
 measures it under load. Each section of the station casts through a lighter twin (`ShadowLod`; [far-meshes](capital-ships/far-meshes.md)). A ship inside a hall or a bay is on the interior layer while it is there (`InteriorLight`: on its
 rack and rail by `LaunchDirector`, in the main docking bay's mouth and void and the cargo bay by `InteriorZones`' trigger volumes).
+A ship in the main docking bay is on `LightRig.BAY_CRAFT_LAYER` too, which the star also leaves out: the bay's red lamps for
+craft (`BayLights.craft_lamps`, emitters in the rig's slots, lit only while a craft is near) light that layer alone, so the
+walls and the hull keep their look, and their light fades out toward the mouth.
 
 **Capital ships' own shadows (M10-T202).** `settings.capital_shadows` (Video page, default `near`, live; `off` for a slow card) lets capitals into the
 key star's shadow map, and nothing changes on the light: `CapitalShadows` has their hulls cast and puts them on the casters' layer.

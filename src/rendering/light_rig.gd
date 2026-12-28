@@ -19,6 +19,9 @@ const INTERIOR_LAYER: int = 1 << 1
 ## The render layer of what casts the key star's shadow, beside its own layer: a station's sections and props, and a capital's hull
 ## while `CapitalShadows` has it cast.
 const SHADOW_CASTER_LAYER: int = 1 << 2
+## A craft in Babylon 5's docking bay is on this layer too, and the bay's lamps for craft light it alone, so the red
+## falls on the ships and never on the walls or the hull (`BayLights`). The star leaves it out, as it does the interior.
+const BAY_CRAFT_LAYER: int = 1 << 3
 ## What an omni slot lights: every layer but the casters' (a caster is lit through its own layer, as the star lights it).
 const SLOT_CULL_MASK: int = 0xFFFFF & ~SHADOW_CASTER_LAYER
 ## How far from the camera the star's shadows are drawn, m, in four cascades: a station fills the view from 20 km in.
@@ -67,7 +70,7 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	_slots = [key_star]
-	key_star.light_cull_mask &= ~(INTERIOR_LAYER | SHADOW_CASTER_LAYER)
+	key_star.light_cull_mask &= ~(INTERIOR_LAYER | SHADOW_CASTER_LAYER | BAY_CRAFT_LAYER)
 	key_star.shadow_enabled = true
 	key_star.shadow_caster_mask = SHADOW_CASTER_LAYER
 	key_star.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
@@ -202,6 +205,8 @@ static func _fill(slot: OmniLight3D, emitter: LightEmitter) -> void:
 	if slot.light_specular != emitter.specular:
 		slot.light_specular = emitter.specular
 	var mask: int = LightRig.INTERIOR_LAYER if emitter.interior_only else SLOT_CULL_MASK
+	if emitter.craft_only:
+		mask = LightRig.BAY_CRAFT_LAYER
 	if slot.light_cull_mask != mask:
 		slot.light_cull_mask = mask
 

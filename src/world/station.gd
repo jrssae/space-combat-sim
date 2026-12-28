@@ -543,6 +543,8 @@ func _set_power(on: bool) -> void:
 		grid.set_powered(on)
 	if station_lights != null:
 		station_lights.set_shown(on)
+	if bay_lights != null:
+		bay_lights.powered = on
 	var lamps: Array[LightEmitter] = []
 	if bay_lights != null:
 		lamps.append_array(bay_lights.emitters)
