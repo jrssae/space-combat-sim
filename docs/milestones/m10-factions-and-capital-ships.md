@@ -377,6 +377,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T324](m10/T324.md) | A | The mouse wheel moves the camera | T212 | Sonnet | in progress |
 | [T325](m10/T325.md) | A | Every capital breaks up cleanly while it turns | T309 | Opus | in progress |
 | [T326](m10/T326.md) | A | A mission's objectives can be targeted | T317 | Sonnet | in progress |
+| [T327](m10/T327.md) | A | The Varn exile ship: guns in sequence, turrets that keep their health | T293 | Sonnet | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
