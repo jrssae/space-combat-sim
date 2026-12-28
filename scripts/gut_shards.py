@@ -492,7 +492,7 @@ EXTRA_SECONDS: dict[int, float] = {1: 310}
 # Fifteen: the dock and new ships' tests left fourteen past 60 % of the timeout.
 # Eighteen: files without a weight put one of the fifteen at 37 minutes on Linux and past the timeout on Windows; GUT is at 401
 # minutes, and eighteen put each near 22.
-SHARDS = 18
+SHARDS = 19
 
 
 # Files whose asserts read the machine's wall clock (WallClockBudget's budgets, the bench harness's real-time runs): beside other

@@ -17,6 +17,10 @@ JUMPS = ("own", "gate", "shimmer", "none")
 MINES = (None, "energy")  # only the G'Quan lays mines in battle
 
 
+# The warships that carry warships: the Drakh carrier on its racks, and the exile warship, which comes apart into three.
+WARSHIPS_ABOARD = {("drakh_carrier", "drakh_raider"), ("varn_exile", "varn_exile_corner"), ("varn_exile", "varn_exile_bridge")}
+
+
 class LoadoutTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -51,8 +55,9 @@ class LoadoutTests(unittest.TestCase):
                 if craft == "starfury_ally":  # the catalogue's pooled Starfury, no loadout row of its own
                     continue
                 self.assertIn(craft, self.hulls, f"{hid} launches {craft}")
-                allowed = ("fighter", "small_craft", *(["cruiser"] if (hid, craft) == ("drakh_carrier", "drakh_raider") else []))
-                self.assertIn(self.hulls[craft]["class"], allowed, f"{hid} launches {craft}")
+                if (hid, craft) in WARSHIPS_ABOARD:
+                    continue
+                self.assertIn(self.hulls[craft]["class"], ("fighter", "small_craft"), f"{hid} launches {craft}")
 
     def test_a_hulls_own_weapon_damage_names_a_weapon_it_carries(self) -> None:
         for hid, hull in self.hulls.items():
@@ -85,7 +90,7 @@ class LoadoutTests(unittest.TestCase):
     def test_the_hulls_that_ask_to_fight_bow_on(self) -> None:
         asked = {hid: hull["fights_bow_on"] for hid, hull in self.hulls.items() if "fights_bow_on" in hull}
         self.assertEqual(asked, {"ea_omega": True, "centauri_primus": True, "centauri_primus_driver": True, "isa_whitestar": True, "isa_victory": True, "narn_gquan": True, "drakh_raider": True, "drazi_sunhawk": True,
-                                 "drazi_stormfalcon": True, "drazi_warbird": True})
+                                 "drazi_stormfalcon": True, "drazi_warbird": True, "varn_exile": True, "varn_exile_corner": True, "varn_exile_bridge": True})
 
     def test_the_white_star_alone_holds_its_beam(self) -> None:
         held = {hid: hull["held_beams"] for hid, hull in self.hulls.items() if "held_beams" in hull}
