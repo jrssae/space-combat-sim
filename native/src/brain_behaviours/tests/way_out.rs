@@ -253,6 +253,24 @@ fn a_ship_keeps_off_the_whole_ring_a_drum_sweeps() {
     }
 }
 
+// A freighter that goes round a hull turns as hard as it can and still seems to meet it for a while.
+#[test]
+fn a_ship_that_goes_round_is_left_to_it_unless_the_hull_swings() {
+    use super::super::way_out::{Around, Body, WayOut, Wish};
+    let mut ship = Ship { capability: capability(), radius: 20.0, ..Ship::default() };
+    (ship.capability.a_main, ship.capability.a_rcs_x, ship.capability.a_rcs_y) = (6.0, 2.0, 2.0);
+    let body = Body { now_s: 0.0, position: Vector3::new(350.0, 0.0, 0.0), basis: Basis::IDENTITY, velocity: Vector3::new(-60.0, 0.0, 0.0) };
+    let takes_over = |goes_round: bool, spin: f32| {
+        let mut rows = rows_with(&[], HALF_Z, 0.0);
+        rows.angular[0] = Vector3::new(0.0, spin, 0.0);
+        let wish = Wish { velocity: Vector3::new(-30.0, 50.0, 0.0), all_out: !goes_round, goes_round, alone: false, home: None };
+        WayOut::default().steer(&Around::hulls(&rows, &[0], &[]), &body, &ship, &wish).is_some()
+    };
+    assert!(takes_over(false, 0.0), "one that only stops is on its way into it");
+    assert!(!takes_over(true, 0.0), "one that goes round a hull that lies still keeps to its turn");
+    assert!(takes_over(true, 0.1), "one that goes round a hull that swings gets out of its way");
+}
+
 #[test]
 #[ignore = "a measurement"]
 fn way_out_cost() {

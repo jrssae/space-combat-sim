@@ -178,7 +178,7 @@ fn the_way_home_cost() {
             dodged += i32::from(met_in(&row, &carrier(Vector3::ZERO), at, 30.0, RADIUS, &hulls_about(&rows, &wrecks, 99, Vector3::ZERO)));
         }
         let body = Body { now_s: f64::from(k) * DT, position: at, basis: Basis::IDENTITY, velocity };
-        dodged += i32::from(out.steer(&Around::hulls(&rows, &all, &[&wrecks]), &body, &ship, &Wish { velocity, all_out: false, alone: true, home: None }).is_some());
+        dodged += i32::from(out.steer(&Around::hulls(&rows, &all, &[&wrecks]), &body, &ship, &Wish { velocity, all_out: false, goes_round: false, alone: true, home: None }).is_some());
     }
     println!("way home: {:.2} us a craft a tick, {dodged} dodged", start.elapsed().as_secs_f64() * 1e6 / 60_000.0);
 }

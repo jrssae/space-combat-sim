@@ -105,7 +105,7 @@ fn home(row: &mut Row, mut craft: Craft, yaw: f32, seconds: f64) -> (Option<(f64
         let wanted = sub(o.velocity, scale(cross(c.spin, craft.at), far));
         rows.bases[0] = c.basis;
         let own_s = ahead::there_in_s(o.position, craft.at, wanted);
-        let wish = Wish { velocity: wanted, all_out: false, alone: true, home: Some((1, own_s)) };
+        let wish = Wish { velocity: wanted, all_out: false, goes_round: false, alone: true, home: Some((1, own_s)) };
         let body = Body { now_s: t, position: craft.at, basis: craft.basis, velocity: craft.v };
         let own: &[i32] = if in_lane(row, xform_inv(&c.basis, craft.at)) { &[] } else { &[0] };
         let dodge = out.steer(&Around::hulls(&rows, own, &[&wrecks]), &body, &ship, &wish);

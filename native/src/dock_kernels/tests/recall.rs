@@ -196,7 +196,7 @@ fn recall(seed: u32, in_line: bool) -> Told {
             }
             let laned = in_lane(&b.row, xform_inv(&c.basis, offset));
             let own_s = ahead::there_in_s(o.position, at, sub(wanted, c.velocity));
-            let wish = Wish { velocity: wanted, all_out: false, alone: true, home: Some((1, own_s)) };
+            let wish = Wish { velocity: wanted, all_out: false, goes_round: false, alone: true, home: Some((1, own_s)) };
             let body = Body { now_s: t, position: at, basis: b.craft.basis, velocity: v };
             let own: &[i32] = if laned || c.swinging { &[] } else { &[0] };
             let dodge = b.out.steer(&Around::hulls(&rows, own, &[&wrecks]), &body, &ship, &wish);

@@ -643,7 +643,8 @@ impl Brain {
                     (false, true) => self.desired_velocity,
                     (false, false) => p.velocity,
                 }),
-                all_out: pulls_out || holds || self.side.tight(p.now_s),
+                all_out: pulls_out || holds,
+                goes_round: self.side.tight(p.now_s),
                 alone: false,
                 home: None,
             };

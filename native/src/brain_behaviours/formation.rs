@@ -128,6 +128,8 @@ impl FormationState {
     const FIRE_ARC_DEG: f64 = 40.0;
     // How much farther out than round another hull a fighter goes round the carrier it flies with, m.
     const CARRIER_BERTH_M: f64 = 200.0;
+    // The same on its way to a place astern of a carrier that leaves, m.
+    const LEAVING_BERTH_M: f64 = 60.0;
     // A long rejoin brakes on this share of the ship's stronger of its mains and retros, so it never overshoots.
     const CATCH_UP_BRAKE_SHARE: f64 = 0.75;
 
@@ -617,8 +619,10 @@ impl FormationState {
         let keep = ship.radius + pilot::MARGIN_M;
         // Round its own carrier it leaves room to get away, should the hull swing meanwhile: half as much as its place has.
         let berth = match surface::nearest_of_row(tick.rows, l, slot) {
-            Some(_) if surface::past_the_ends(tick.rows, l, slot) => 0.0, // astern of a ship that leaves: the shortest way
-            Some((_, d)) => (0.5 * d - keep).clamp(0.0, Self::CARRIER_BERTH_M),
+            Some((_, d)) => {
+                let leaves = surface::past_the_ends(tick.rows, l, slot); // to a place astern: nearly the shortest way
+                (0.5 * d - keep).clamp(0.0, if leaves { Self::LEAVING_BERTH_M } else { Self::CARRIER_BERTH_M })
+            }
             None => 0.0,
         };
         let clear_of = |a: Vector3, b: Vector3| {

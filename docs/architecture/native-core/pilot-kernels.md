@@ -44,32 +44,37 @@ native/src/pilot_kernels.rs              ScsPilotKernels: binds the core's rows 
   `Lists` per ship, never that method from several threads.
 - **Round a big hull** (`kernels/round.rs`, before the filter in `Brain::think`). The filter keeps a ship off each volume of a hull, but head-on those dodges
   cancel out and it would hang in front. So one rule turns the way itself, for every pilot and every hull larger than its own ship:
-  - *When.* The straight way to where the pilot is bound (`Wish.goal`: a waypoint, a place in the formation, a target; with no such place, the next 8 s of its
-    wish) is tested against the volumes of the hulls it sees, as each of them sees it, moving. A drum or a turning ring counts
-    by all it sweeps, however it stands. A way that meets none is never turned, so a bay, a ring or a gap
-    wide enough is flown through, and a goal beside the skin or on it is reached from its own side.
-  - *Which way.* Of 16 sides all round its course the one with the least turn that clears every corner ahead, at up to 25 m more than its keep-off. Dead center the ship's own hash
-    settles it. Another hull that stands in that way, or a wreck's next piece, joins the first, and both are gone round as one.
-  - *It keeps to it.* The side (`round::Side`, in the brain) shifts by at most 15 degrees twice a second to follow a hull that turns, and is forgotten 4 s after the way is free.
-  - *No faster than it can.* A ship that could not get aside in time at its speed slows toward the hull as it goes round, with every engine that helps (`Side::tight`); then it
-    keeps its side, and the way out below may step in. The filter keeps it off the hulls by the way it turns onto, not by the way it still drifts (`pilot::avoid_on_course`).
-    Past the hull its nose stays on the burn back until it is on course.
+  - *When.* The straight way to where the pilot is bound (`Wish.goal`: a waypoint, a place in the formation, a target; with no such
+    place, the next 8 s of its wish) is tested against the volumes of the hulls it sees, as each of them sees it, moving. A drum or a
+    turning ring counts by all it sweeps, however it stands. A way that meets none is never turned, so a bay, a ring or a gap wide
+    enough is flown through, and a goal beside the skin or on it is reached from its own side.
+  - *Which way.* Of 16 sides all round its course, laid out by the hull's own axes so that ships abreast go round abreast, the one with
+    the least turn that clears every corner ahead, at up to 25 m more than its keep-off. Dead center the ship's own hash settles it. A
+    wall that lies aslant across the way counts to its end, also where that is behind the ship. Another hull that stands in that way, or
+    a wreck's next piece, joins the first, and both are gone round as one.
+  - *It keeps to it.* The side (`round::Side`, in the brain) shifts by at most 15 degrees twice a second to follow a hull that turns,
+    and is forgotten 4 s after the way is free.
+  - *No faster than it can.* A ship that could not get aside in time at its speed slows toward the hull as it goes round, with every
+    engine that helps (`Side::tight`); then it keeps its side, and the way out below steps in only for a hull that swings. The filter
+    keeps it off the hulls by the way it turns onto, not by the way it still drifts (`pilot::avoid_on_course`). Past the hull its nose
+    stays on the burn back until it is on course.
   - *With a berth* (civilians that run, a wing changing sides) everybody bound for the far side goes the same way round the long axis.
-  - *Not for* a docking lane, a rammer, a wing keeping clear of its carrier (`sweep.rs`), a captain (§22.25), nor a far-off ship on the lean think unless it attacks. The player's hands are never on it.
-    No guns are fired while going round.
+  - *Not for* a docking lane, a rammer, a wing keeping clear of its carrier (`sweep.rs`), a captain (§22.25), nor a far-off ship on the
+    lean think unless it attacks. The player's hands are never on it. No guns are fired while going round.
 - **Big hulls that move, turn and break up.** The filter alone takes a hull as it stands. Three things go with it:
   - *A hull's pieces go with their ship.* A drum or a hold's gears has a row of its own with no velocity; `Rows::carried` names the
     row of the ship it rides on, and `Rows::moves_at` gives that ship's velocity. One that goes round (`Surface::turns`) is kept off
     as the ring it sweeps, near the player and far off, where its body in Jolt rests at the turn it was built with.
   - *The way out* (`brain_behaviours/way_out.rs`, after the filter in `Brain::think`). About five times a second a ship's way is
-    followed 3 to 20 s on (the time it needs to turn its nose and move 150 m aside) against each big hull near it, as that turns.
-    It takes over in two cases only: the hull's turn makes the two meet clearly sooner than a still hull would, or the ship already
-    does all it can to stop and still meets it. Then it takes the way of 26 with the most room, thrusters at once and mains once the
-    nose is round. It waits until the last moment: while some way out would still be clear 0.6 s later the ship flies on, so an attack
-    run that breaks off by itself is left alone. A slow ship also sees big hulls sooner
-    (`SURFACE_SIGHT_MAX_M`). A way that would bring it within 15 m of another small ship near it in the next 5 s is no way out; only when no other
-    keeps off the hulls is one of those flown, for a hull is worse than a wingmate. The hull is followed by `hull_ahead.rs`, which the docks use too
-    ([§22.11](../capital-ships/carrier-launch.md)). A docking lane, a wing keeping clear of its carrier (`sweep.rs`) and a rammer's target are left out.
+    followed 3 to 20 s on (the time it needs to turn its nose and move 150 m aside) against each big hull near it, as that turns. It
+    takes over in two cases only: the hull's turn makes the two meet clearly sooner than a still hull would, or the ship already does
+    all it can to stop, or to get round a hull that swings, and still meets it. Then it takes the way of 26 with the most room,
+    thrusters at once and mains once the nose is round. It waits until the last moment: while some way out would still be clear 0.6 s
+    later the ship flies on, so an attack run that breaks off by itself is left alone. A slow ship also sees big hulls sooner
+    (`SURFACE_SIGHT_MAX_M`). A way that would bring it within 15 m of another small ship near it in the next 5 s is no way out; only
+    when no other keeps off the hulls is one of those flown, for a hull is worse than a wingmate. The hull is followed by
+    `hull_ahead.rs`, which the docks use too ([§22.11](../capital-ships/carrier-launch.md)). A docking lane, a wing keeping clear of its
+    carrier (`sweep.rs`) and a rammer's target are left out.
   - *The pieces of a wreck* (`wreckage.rs`). `CapitalWrecks` names its chunks to the brains (`set_wrecks`) when a ship comes apart; each
     launch reads where they are and their speeds against the World's rest into rows of their own, copied into the job, which only the
     avoidance and the way round read. Each piece is its boxes, as a living hull is; pieces too close together to fly between are gone round as one.

@@ -157,6 +157,22 @@ fn it_takes_the_shorter_way_and_keeps_to_it() {
 }
 
 #[test]
+fn a_wall_aslant_across_the_way_ends_behind_the_ship_too() {
+    // A plate 3.8 km long, met at a slant 800 m from its near end: its far end lies behind the ship, and is no way out for that.
+    let plate: Boxes = vec![([0.0, -1100.0, 0.0], [20.0, 1900.0, 1500.0])];
+    for (from, goal) in [
+        (Vector3::new(-1000.0, 0.0, 0.0), Vector3::new(1500.0, 1700.0, 0.0)),
+        (Vector3::new(-700.0, -600.0, 0.0), Vector3::new(2000.0, 900.0, 0.0)),
+    ] {
+        for hash in [0, 12345, 40_000] {
+            let f = fly(&mut hulls(&[(plate.clone(), Vector3::ZERO)]), from, goal, hash, |_, _| ());
+            passes(&format!("aslant from {from:?}, hash {hash}"), &f, f64::from(length(sub(goal, from))));
+            assert!(f.track.iter().all(|p| p.y > -700.0), "past the near end");
+        }
+    }
+}
+
+#[test]
 fn it_keeps_its_side_while_the_hull_flies_on_and_turns() {
     for (from, goal) in LINES {
         let turning = |rows: &mut Rows, dt: f32| {
@@ -170,6 +186,25 @@ fn it_keeps_its_side_while_the_hull_flies_on_and_turns() {
         passes(&format!("from {from:?} past a hull that turns"), &f, f64::from(length(sub(goal, from))));
         for pair in f.sides.windows(2) {
             assert!(dot(pair[0], pair[1]) > 0.7, "it changes sides from {:?} to {:?}", pair[0], pair[1]);
+        }
+    }
+}
+
+#[test]
+fn ships_side_by_side_go_round_side_by_side() {
+    // Six abreast, 43 m apart, close to the side of a carrier they are to cross: nobody turns into its neighbor's way.
+    let rows = hulls(&[(cruiser(), Vector3::ZERO)]);
+    for along in [-500.0_f32, -120.0, 0.0, 26.0, 300.0] {
+        let outs: Vec<Vector3> = (0..6)
+            .map(|k| {
+                let from = Vector3::new(-450.0, 20.0, along + 43.0 * k as f32);
+                let way = Way { from, end: Vector3::new(3000.0, 0.0, along), end_moves: Vector3::ZERO, speed: 200.0, radius: 10.0, wider_than: 10.0, berth: 0.0, tie_hash: 977 * k, velocity: Vector3::ZERO, a_side: 15.0, a_main: 20.0, turn_s: 1.6 };
+                steer(&[Seen { rows: &rows, list: &[0] }], &way, 1.0, &mut Side::default()).expect("the hull is in the way")
+            })
+            .collect();
+        for (k, pair) in outs.windows(2).enumerate() {
+            let closing = pair[0].z - pair[1].z;
+            assert!(closing < 5.0, "abreast from {along}: {k} and the next close at {closing:.0} m/s: {:?} {:?}", pair[0], pair[1]);
         }
     }
 }

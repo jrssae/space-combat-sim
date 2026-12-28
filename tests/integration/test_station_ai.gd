@@ -65,11 +65,13 @@ func test_raiders_in_a_crowd_go_round_the_spine_to_their_targets_without_touchin
 			if c.damageable.hull.destroyed:
 				continue
 			var at: Vector3 = c.ship.global_position
-			flown += 1
-			hang += 1 if c.ship.linear_velocity.length() < HANG_MPS else 0
 			nearest = minf(nearest, scene.sim.core.surface_distance(station.get_instance_id(), at))
 			if at.x < mid.x - 150.0:
 				crossed[c] = true
+			# On its way there: at its target, past the spine, it may well slow down to shoot.
+			if not crossed.has(c):
+				flown += 1
+				hang += 1 if c.ship.linear_velocity.length() < HANG_MPS else 0
 	after_each()
 	var hits: int = 0
 	for a: Combatant in allies:

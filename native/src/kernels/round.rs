@@ -2,12 +2,12 @@
 //! fly between. The pilot turns off its course by the least angle that takes it past everything of the hull that lies ahead, on one
 //! side, keeps to that side until its straight way is free, and is then back on course by itself. What it can fly through on a
 //! straight line it does fly through: only a way that meets a hull's own volumes is turned.
-use godot::builtin::Vector3;
+use godot::builtin::{Basis, Vector3};
 
 use super::pilot::{MARGIN_M, SLIDE_BAND_M, tie_direction};
 use crate::rows::Rows;
 use crate::surface;
-use crate::v3::{add, clampf, col_c, cross, dot, length, normalized, scale, sub};
+use crate::v3::{add, clampf, col_a, col_b, col_c, cross, dot, length, normalized, scale, sub};
 
 /// The rows of one table a pilot looks at: its contacts among the ships, or the pieces of wrecks near it.
 #[derive(Clone, Copy)]
@@ -144,11 +144,15 @@ pub fn steer(tables: &[Seen], way: &Way, now_s: f64, side: &mut Side) -> Option<
     // The side it has, square to the way as that is now; for a new one the ship's own side of a tie.
     let kept = if side.hull != 0 { square(side.out, ahead) } else { None };
     let same_way = if side.hull == 0 && way.berth > 0.0 { one_way(rows, rows.mover(row), way, ahead) } else { None };
-    let first = kept.or(same_way).unwrap_or_else(|| square(sub(way.from, rows.positions[rows.mover(row)]), ahead).unwrap_or_else(|| tie_direction(ahead, way.tie_hash)));
+    let first = kept.or(same_way).unwrap_or_else(|| {
+        let off = square(sub(way.from, rows.positions[rows.mover(row)]), ahead).unwrap_or_else(|| tie_direction(ahead, way.tie_hash));
+        on_the_fan(off, ahead, &rows.bases[rows.mover(row)])
+    });
     let other = cross(ahead, first);
     loop {
-        let room = room_beside(tables, &group, way.from, keep);
-        let look = Look { from: way.from, ahead, first, other, far, room };
+        let has = room_beside(tables, &group, way.from, keep);
+        let room = has.max(keep);
+        let look = Look { from: way.from, ahead, first, other, far, room, spare: surface::way::NEARER * has.min(keep) };
         let speed = if way.berth > 0.0 { way.speed.min(ROUND_MPS + ROUND_GAIN_PER_S * (room - keep)) } else { way.speed };
         // A ship with hardly the time to get aside wastes none of it on a second thought.
         let holds = known && kept.is_some() && (side.tight || now_s - side.shifted_s < SHIFT_S);
@@ -243,8 +247,8 @@ fn turns(rows: &Rows, j: usize) -> bool {
     rows.surface(j).is_some_and(|s| s.sweeps())
 }
 
-// The room the way round leaves beside the hulls of `group`: no more than the ship has now, so it is not sent out from a skin it flies
-// along, and no less than `keep`.
+// The room the ship has beside the hulls of `group` now, no more than the way round leaves at most: it is not sent out from a skin it flies
+// along.
 fn room_beside(tables: &[Seen], group: &Group, from: Vector3, keep: f64) -> f64 {
     let mut room = keep + SLIDE_BAND_M;
     for (table, seen) in tables.iter().enumerate() {
@@ -252,7 +256,21 @@ fn room_beside(tables: &[Seen], group: &Group, from: Vector3, keep: f64) -> f64 
             room = surface::gap_to(seen.rows, j, from, turns(seen.rows, j), room);
         }
     }
-    room.max(keep)
+    room
+}
+
+// The one of the ways out nearest to `out`. They are laid out by the hull's own axes, the same for everybody: ships side by side go round
+// it side by side, and none turns into its neighbor.
+fn on_the_fan(out: Vector3, ahead: Vector3, basis: &Basis) -> Vector3 {
+    let (up, right) = (col_b(basis), col_a(basis));
+    let (axis, spare) = if dot(up, ahead).abs() < 0.9 { (up, right) } else { (right, up) };
+    let Some(zero) = square(axis, ahead).or_else(|| square(spare, ahead)) else {
+        return out;
+    };
+    let quarter = cross(ahead, zero);
+    let step = std::f64::consts::TAU / SIDES as f64;
+    let (sin, cos) = libm::sincos(step * (libm::atan2(f64::from(dot(out, quarter)), f64::from(dot(out, zero))) / step).round());
+    add(scale(zero, cos as f32), scale(quarter, sin as f32))
 }
 
 // The way round the long axis of the hull at `whole` that everybody bound for its far side takes; none for a goal on this side.
@@ -295,6 +313,8 @@ struct Look {
     other: Vector3,
     far: f64,
     room: f64,
+    // How near to a volume its straight way comes to count as met by it.
+    spare: f64,
 }
 
 impl Look {
@@ -322,14 +342,14 @@ impl Look {
             for turn in &mut turns {
                 let out = y * turn.angle.1 + z * turn.angle.0;
                 let off_sq = x * x + out * out;
-                if off_sq <= room_sq {
+                if off_sq <= room_sq || (x <= -self.room && out <= self.room) {
                     continue; // beside it, not ahead: what is that near is kept off by its skin
                 }
                 let off = off_sq.sqrt();
                 // The way that touches the circle of `room` round the point, on the outer side.
                 let run = (off_sq - room_sq).sqrt();
                 let (cos, sin) = ((x * run - out * self.room) / off_sq, (out * run + x * self.room) / off_sq);
-                if turn.cos * sin - turn.sin * cos > 0.0 {
+                if sin > 0.0 && cos < turn.cos {
                     (turn.cos, turn.sin, turn.reach) = (cos, sin, off);
                 }
             }
@@ -349,16 +369,20 @@ impl Look {
     }
 
     // Every corner of the group's volumes that lies ahead of the ship and not beyond its goal: how far on it is along the way, and how
-    // far aside along `first` and `other`.
+    // far aside along `first` and `other`. Of a volume the straight way meets those behind the ship as well: a wall that lies aslant
+    // across the way ends there.
     fn each_point(&self, tables: &[Seen], group: &Group, mut each: impl FnMut(f64, f64, f64)) {
+        let end = add(self.from, scale(self.ahead, self.far as f32));
         for (table, seen) in tables.iter().enumerate() {
             for j in hulls_of(seen, 0.0).filter(|&j| group.has(table, seen.rows.mover(j))) {
-                surface::way::outline(seen.rows, j, self.from, [self.ahead, self.first, self.other], |corners, grown| {
+                surface::way::outline(seen.rows, j, self.from, [self.ahead, self.first, self.other], |k, corners, grown| {
                     let nearest = corners.iter().map(|c| c[0]).fold(f64::INFINITY, f64::min) - grown;
-                    if nearest > self.far + self.room {
+                    let farthest = corners.iter().map(|c| c[0]).fold(f64::NEG_INFINITY, f64::max) + grown;
+                    if nearest > self.far + self.room || farthest <= -self.room {
                         return;
                     }
-                    for c in corners.iter().filter(|c| c[0] + grown > -self.room) {
+                    let whole = nearest <= -self.room && surface::way::meets_volume(seen.rows, j, k, self.from, end, self.spare);
+                    for c in corners.iter().filter(|c| whole || c[0] + grown > -self.room) {
                         let side = clampf(libm::hypot(c[1], c[2]), 1e-9, f64::INFINITY);
                         let k = 1.0 + grown / side;
                         each(c[0], c[1] * k, c[2] * k);
