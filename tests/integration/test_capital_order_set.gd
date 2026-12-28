@@ -35,7 +35,9 @@ const EXPECTED: Dictionary = {
 	&"shadow_battlecrab_2000": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 	&"shadow_scout": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
 	&"drakh_carrier": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],  # its raiders hang on racks, no hangar
-	&"varn_exile": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
+	&"varn_exile": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],  # it comes apart and joins again
+	&"varn_exile_corner": [&"attack", &"escort", &"hold", &"sitrep"],
+	&"varn_exile_bridge": [&"attack", &"escort", &"hold", &"sitrep"],
 	&"vorlon_destroyer": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
 	&"vorlon_heavy_cruiser": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 }

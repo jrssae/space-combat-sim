@@ -564,7 +564,7 @@ The numbers are in `loadouts.json`: `weapons`, a hull's `tubes` (its `_doc`).
 | Vree | `vree_antimatter` (bolt_medium 3 / 0.2 s, 5.5 km, straight down; 15 muzzles of one weapon, `one_weapon`) |
 | ISA | `isa_neutron_laser` (the White Star's; beam_pulsed 361 / 6 s, bow), `isa_neutron_cannon` (8 / 0.5 s, ahead), `isa_fusion_cannon` (2 x 8 / 0.5 s, in turn), `isa_fusion_beam` (Victory; 250 dps, 5 s on, 24 s), `isa_turret_beam` (8 / 1.4 s, 3 km), `isa_main_gun` (100 000), `isa_interceptor` (twin) |
 | Drakh | `drakh_pulse` (4 / 0.9 s), `drakh_beam` (beam_sustained 150), `drakh_light` |
-| Exiles | `exile_plasma` (bolt_heavy 250 / 5 s, 1 200 m/s, 6 km, toughness 12, bow, crossing at a point), `exile_light_gun` (bolt_light 3 / 1.2 s, hoods +/-60 deg) |
+| Exiles | `exile_plasma` (bolt_heavy 250 / 5 s, 1 200 m/s, 6 km, toughness 12, bow, crossing at a point), `exile_light_gun` (bolt_light 30 / 0.5 s, 2 500 m/s, 4 km, hoods +/-60 deg) |
 | Shadows | `shadow_scout_bolt` (light, 8.8 / 0.1 s, 4 km) |
 | Ancients (placeholders) | `ancient_slicer` (875 dps, 4 s on, 10 s), `ancient_lance` (2 500 / 8 s, 12 km), `ancient_lance_small` (1 250) |
 
@@ -598,7 +598,7 @@ of the hull does that many times its own damage.
 | Drakh raider T40 | cruiser | 12 000 | 1 beam X | | | | 1.6 |
 | Drakh carrier T37 | dreadnought | 24 000 | 1 beam F; 12 pulse T in 6 pods | | 40 Drakh raiders | | 0.6 |
 | Explorer T52 | dreadnought | 60 000 | none (Q236) | | 24 Starfuries | | 0.38 |
-| Exile warship T293 | capital | 28 000 | 4 exile_plasma X, crossing at a point; 8 exile_light_gun F | | | | 1 |
+| Exile warship T293 | capital | 80 000 | 4 exile_plasma X, crossing at a point; 8 exile_light_gun F | | | | 1 |
 | Asimov T53, mining transport T56 | capital | 9 000 | unarmed | | | | |
 | Strike carrier T19, test cruiser T07 | cruiser | 11 000, 20 000 | unarmed (as built) | | 6 Delta-Vs / none | | |
 
@@ -628,6 +628,7 @@ A score counts the ship without its fighters; a Starfury against a capital ship 
 |---|---|---|---|
 | Vorlon heavy cruiser | 500 | Hyperion, Drakh carrier | 60 |
 | Battlecrab: large, medium, small | 450, 350, 275 | Sunhawk | 40 |
+| Exile warship (measured, not approved) | 300 | Centauri blockade platform (one) | 16 |
 | Vorlon transport | 280 | Explorer | 35 * |
 | Victory | 270 | Raider strike carrier | 15 |
 | Sharlin | 220 | Vorlon fighter (a Starfury is 1) | 3.2 |
@@ -641,7 +642,6 @@ A score counts the ship without its fighters; a Starfury against a capital ship 
 | Nova | 80 | Narn transport, Bokmai | 0.4 *, 0.3 |
 | Avioki | 70 | Skylark, Brezebel | 0.3 * |
 | Vorchan, Xill, Warbird | 65 | unarmed ships | 0 |
-| Exile warship (measured) | 200 | Centauri blockade platform (one) | 16 |
 
 **From scores to a bar.** Add up each side's scores. At 1.5 times the other's or more a side wins 4 or 5 of 5 fights, from 1.15 times
 3 or more, else 1 to 4. Among fighters, over 10 fights: 9 or more, 5 to 9, and 3 to 7.
@@ -732,6 +732,8 @@ Recharge by `capitals.json` category:
 | B15 | small battlecrab vs 3 Omegas | either side wins 1 to 4 of 5; 180 to 480 s |
 | B16 | Nova vs Omega | the Omega wins at least 3 of 5; 240 to 540 s |
 | N, C, P | the newer hulls, pairs, and platforms | by the scores |
+| X1 | exile warship vs Hyperion | the exile warship wins at least 4 of 5 |
+| X4 | exile warship, joined, vs Babylon 5 without its heavy cannon, a Hyperion with its 6 Starfuries, and 36 more | an even match: it wins 4 to 6 of 10. Free to come apart (X4-apart) and against the whole station (X2, X3) no bar: it wins more |
 | S | Babylon 5 alone vs an Omega / a Primus, a G'Quan, a Nova, or a Hyperion, from ahead, abeam, and astern | the Omega wins from ahead and abeam, at 60 % hull or less, and loses from astern (Q513), in 300 to 1 080 s / Babylon 5 wins at least 4 of 5 |
 | F1 | 4 of each fighter vs 4 Starfuries, 10 fights | Sentri and Sky Serpent win 3 to 7; Frazi and Falkosi 1 to 5; Thunderbolt 5 to 9; Nial, Shadow, and Vorlon fighter 9 or more; Delta-V 2 at most |
 | F2 | 6 Frazis vs 6 Sentris, 10 fights | the Frazis (0.8 to 1.1) win 1 to 5 |

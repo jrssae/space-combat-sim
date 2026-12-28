@@ -125,14 +125,15 @@ static func capital_section(type_id: StringName, p_capital_class: StringName, fa
 
 ## How much bigger (or smaller) hull `hull`'s death is than its class row: `(hull points / the class's reference hull)^size_exp`
 ## times `damage_scale^power_exp`, the ladder's power (Q54). 1 for a hull the loadouts do not list, a class with no reference,
-## and a side that has a row of its own (the ancients). The rows are the reference hulls' own blasts.
+## and a side that has a row of its own (the ancients). The rows are the reference hulls' own blasts. A ship made of several that come
+## apart counts the hull of the one with the reactor (`blast_hull`), so its death does not take the others with it.
 static func hull_scale(hull: String, blast_class: StringName) -> float:
 	if hull == "":
 		return 1.0
 	var scaling: Dictionary = _blasts().get("scaling", {})
 	var ref: float = float((scaling.get("reference_hull", {}) as Dictionary).get(String(blast_class), 0.0))
 	var entry: Dictionary = CapitalData.hull_entry(hull)
-	var points: float = float(entry.get("hull", 0.0))
+	var points: float = float(entry.get("blast_hull", entry.get("hull", 0.0)))
 	if not (ref > 0.0) or not (points > 0.0):
 		return 1.0
 	var k: float = pow(points / ref, float(scaling.get("size_exp", 2.0))) * pow(float(entry.get("damage_scale", 1.0)), float(scaling.get("power_exp", 0.5)))

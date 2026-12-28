@@ -2,7 +2,7 @@ extends Node
 ## Flies balance fights (`BalanceFights`) headless in the real main scene: each side a fleet of the game's own (`FleetSpawner`), flown
 ## by its captains and pilots, in open space far from Babylon 5 or beside it; the player is a neutral bystander. One JSON line a
 ## fight and seed goes to `out`. Started by `scripts/balance_fights.sh`; arguments after `--`:
-##   only=<id>[,<id>...]  seeds=<n>|<from>-<to> (places in the row's own list)  out=<file>  limit=<s>  debug=1 (what the first fighters do)
+##   only=<id>[,<id>...]  seeds=<n>|<from>-<to> (places in the row's own list)  out=<file>  limit=<s>  joined=1 (no ship comes apart)  debug=1 (what the first fighters do)
 ##   table=<file>[,<file>...]  flies nothing: judges the results in those files against the bars and writes `out` as CSV
 ##
 ## A side is out when none of its warships fights on (destroyed, disabled, away, or giving up); a side of fighters alone when all are
@@ -20,8 +20,10 @@ const VITAL: Array[StringName] = [&"bridge", &"reactor", &"fuel", &"magazine"]
 const SIDES: Array[String] = ["a", "b"]
 const STATION_SIDES: Array[String] = ["ahead", "abeam", "astern"]
 const GUARD_M: float = 2000.0
+## A side's wings of fighters start this far apart, m.
+const WINGS_APART_M: float = 1500.0
 
-var opts: Dictionary = {"only": "", "seeds": "", "out": "", "limit": "0", "table": "", "debug": "0"}
+var opts: Dictionary = {"only": "", "seeds": "", "out": "", "limit": "0", "table": "", "debug": "0", "joined": "0"}
 var main: Main
 var station: Station
 var row: Dictionary = {}
@@ -237,10 +239,13 @@ func _place_at_post(spawner: FleetSpawner, gap: float, seed_value: int, varied: 
 
 
 # Side b `range_m` off the hull of Babylon 5 on the side asked for (`varied`: each seed's own), its bow at it; the seed moves it aside.
-# Warships of the station's own side stand between the two, `GUARD_M` off its hull, their bows at the enemy.
+# Warships of the station's own side stand between the two, `GUARD_M` off its hull, their bows at the enemy. The mounts its side names
+# in `guns_off` are knocked out before the fight.
 func _place_at_station(spawner: FleetSpawner, side: String, range_m: float, seed_value: int) -> void:
 	if side == "varied":
 		side = STATION_SIDES[(seed_value - 1) % STATION_SIDES.size()]
+	for gun: String in (row["a"] as Dictionary).get("guns_off", []):
+		station.grid.knock_out(station.grid.health.index_of(gun))
 	var half: Vector3 = station.half_extent
 	var aside: float = 400.0 * (seed_value - 3)
 	var spot: Vector3 = {"ahead": Vector3(aside, 0.0, -half.z - range_m), "abeam": Vector3(half.x + range_m, 0.0, aside * 4.0),
@@ -282,9 +287,12 @@ func _fleet(side: Dictionary, title: String, yaw_deg: float) -> Variant:
 		var at: Vector3 = Vector3(ABREAST_M * (k - 0.5 * (lines.size() - 1)), 0.0, 0.0).rotated(Vector3.UP, deg_to_rad(yaw_deg))
 		lines[k]["offset"] = [at.x, at.y, at.z]
 	var wings: Array = []
+	var fighting: int = 0
 	for line: Dictionary in side.get("wings", []):
 		var civilian: bool = ShipCatalog.is_civilian(StringName(line["type"]))
-		wings.append({"type": line["type"], "count": int(line["count"]), "offset": [0.0, 500.0 if not lines.is_empty() and not civilian else 0.0,
+		var aside: float = 0.0 if civilian else WINGS_APART_M * fighting
+		fighting += 0 if civilian else 1
+		wings.append({"type": line["type"], "count": int(line["count"]), "offset": [aside, 500.0 if not lines.is_empty() and not civilian else 0.0,
 				0.0 if lines.is_empty() else (1800.0 if civilian else -1500.0)]})
 	for line: Dictionary in lines:
 		if int(line["fighters"]) < 0:
@@ -309,6 +317,13 @@ func _press() -> void:
 func _watch(cap: CapitalShip, side: int) -> void:
 	var d: Dictionary = {"ship": cap, "side": side, "type": cap.type_id, "how": "", "taken": {}, "lost": []}
 	caps.append(d)
+	var pieces := WarshipRacks.of(cap) as JoinedPieces
+	if pieces != null:
+		pieces.auto = int(opts["joined"]) == 0 and not bool(row.get("joined", false))
+		pieces.launched.connect(func(piece: CapitalShip) -> void:
+			if not caps.any(func(other: Dictionary) -> bool: return other["ship"] == piece):
+				_mark("parted_s")
+				_watch(piece, side))
 	cap.damage.section_changed.connect(func(section: String, state: int) -> void:
 		if state >= CapitalSection.State.DISABLED:
 			d["lost"].append([snappedf(_now(), 0.1), section, cap.damage.sections[section].kind]))
@@ -355,7 +370,15 @@ func _mark(key: String) -> void:
 
 
 static func _hull(cap: CapitalShip) -> float:
-	return snappedf(cap.damage.hull_fraction(), 0.001) if is_instance_valid(cap) else 0.0
+	if not is_instance_valid(cap):
+		return 0.0
+	var pieces := WarshipRacks.of(cap) as JoinedPieces
+	return snappedf(pieces.strength() if pieces != null else cap.damage.hull_fraction(), 0.001)
+
+
+# Whether `cap` is a piece of a ship that has joined it again: no ship of its own then.
+static func _is_joined(cap: CapitalShip) -> bool:
+	return is_instance_valid(cap) and not cap.visible and cap.has_meta(WorldFrame.PARKED_META)
 
 
 func _fighters(side: int) -> Array[Combatant]:
@@ -370,6 +393,8 @@ func _fights(d: Dictionary) -> bool:
 	var cap: CapitalShip = d["ship"]
 	if not is_instance_valid(cap) or not cap.is_inside_tree():
 		_out(d, "left play")
+		return false
+	if _is_joined(cap):
 		return false
 	var brains: CapitalBrains = CapitalBrains.of(main.world)
 	var off: bool = brains.retreat.has_broken_off(cap) or StringName(brains.brain_state(cap).get("state", &"")) == &"withdraw"
@@ -425,7 +450,7 @@ func _is_over() -> bool:
 				_mark("station_%d_s" % roundi(100.0 * share))
 	if a and b:
 		return false
-	var running: bool = caps.any(func(d: Dictionary) -> bool: return String(d["how"]).is_empty() and d.has("off_s"))
+	var running: bool = caps.any(func(d: Dictionary) -> bool: return String(d["how"]).is_empty() and d.has("off_s") and not _is_joined(d["ship"]))
 	return not running or _now() - minf(float(marks.get("off_a_s", INF)), float(marks.get("off_b_s", INF))) > CHASE_S
 
 

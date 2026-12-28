@@ -62,7 +62,9 @@ their own (`varn_exile_corner`, `varn_exile_bridge`), `parted/` holds the ship w
 
 - **Plasma.** 250 a shot, one shot a gun every 5 s, 1 200 m/s, 6 km, drawn 60 m long and 10 m thick. An interceptor battery needs 12 pulses to stop one
   (`toughness`; heavy bolts take 2, torpedoes 3). It fires at capital ships only.
-- **Light guns.** 3 a shot every 1.2 s against fighters.
+- **Light guns.** 30 a shot every 0.5 s against fighters, 2 500 m/s, 4 km, a shot 5 m wide to a fighter.
+- **Hull.** 80 000: fight X4 of `tests/balance/fights.json` decides it, Babylon 5 without its heavy cannon, a Hyperion with its wing and 36 Starfuries.
+- **Its death.** The explosion is sized by the upper ship alone (`blast_hull`, 40 000), which has the reactor: the other two outlive it when they fly apart.
 - `engines[]`: a drive in each of the eight cages, an eighth of the thrust each, no retro. `lights[]`: green to starboard and red to port on the
   hulls' flanks, white on top, an orange beacon below. `jump_point`: its own, 950 m ahead of the bow.
 - No interceptor, bay, or beam. The pale ray of the show's images is a communications and scanning ray, and is not built (Q555).

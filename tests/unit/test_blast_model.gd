@@ -166,6 +166,7 @@ func test_a_capitals_blast_scales_with_its_size_and_its_power() -> void:
 	assert_gt(BlastTable.hull_scale("narn_gquan", &"capital"), BlastTable.hull_scale("ea_hyperion", &"capital"))
 	assert_gt(BlastTable.hull_scale("ea_warlock", &"dreadnought"), BlastTable.hull_scale("ea_nova", &"dreadnought"))
 	assert_eq(BlastTable.hull_scale("no_such_hull", &"capital"), 1.0)
+	assert_almost_eq(BlastTable.hull_scale("varn_exile", &"capital"), pow(40000.0 / 30000.0, 2.0), 1e-6, "of three ships in one, the one with the reactor")
 	assert_eq(BlastTable.capital_death(&"ea_omega", &"destroyer", &"shadows", "reactor").d0, 9000.0, "the ancients' row is not scaled")
 
 
