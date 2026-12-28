@@ -8,10 +8,11 @@ const SHOWCASE: String = "res://data/scenarios/ship_showcase.json"
 const ROW_SLACK_M: float = 100.0
 const ROW_GAP_M: float = 300.0  # the least there is between the widest ships of two rows
 ## Catalogue hulls the line-up leaves out on purpose: the Aurora and the renegade fly `starfury_ally`'s hull, which is parked,
-## the test cruiser is no real ship, the exiles' lower two ships are part of the one that is parked, and the stations and platforms wait for a
-## level of their own. Every other hull must be parked and finalized.
-const NOT_PARKED: Array[StringName] = [&"starfury_aurora", &"starfury_renegade", &"capital_test_cruiser", &"narn_jadul", &"narn_jastat", &"ea_asteroid_base", &"ea_asteroid_colony",
-		&"centauri_blockade_platform", &"centauri_station", &"ea_aegis", &"narn_defense_platform", &"io_transfer_station", &"varn_exile_corner", &"varn_exile_bridge"]
+## the test cruiser is no real ship, and the exiles' lower two ships are part of the one that is parked. Every other hull must be parked, and
+## finalized unless it is a station or a platform.
+const NOT_PARKED: Array[StringName] = [&"starfury_aurora", &"starfury_renegade", &"capital_test_cruiser", &"varn_exile_corner", &"varn_exile_bridge"]
+## The catalogue's roles that stand on the level above Babylon 5, in no faction's row (`test_ship_showcase_stations.gd`).
+const LEVEL_ROLES: Array[String] = ["station", "platform"]
 const SYNTHETIC: String = """{"ships": [
 	{"id": "a_civ", "spec": "res://a.tres", "asset": "a", "faction": "alpha", "role": "civilian"},
 	{"id": "a_fighter", "spec": "res://b.tres", "asset": "b", "faction": "alpha", "role": "fighter"},
@@ -38,6 +39,8 @@ func _problems(scenario: Dictionary, catalogue: ShipCatalogData) -> Array[String
 	var bad: Array[String] = []
 	var rows: Dictionary = {}  # faction -> Array of parked hulls
 	for hull: Dictionary in _parked(scenario):
+		if LEVEL_ROLES.has(catalogue.text(hull["type"], "role")):
+			continue
 		var faction: String = catalogue.text(hull["type"], "faction")
 		if not rows.has(faction):
 			rows[faction] = []
@@ -123,6 +126,6 @@ func test_every_catalogue_hull_is_parked_but_the_shared_and_test_ones() -> void:
 			assert_false(parked.has(type), "%s is left out on purpose" % type)
 			continue
 		assert_true(parked.has(type), "%s is parked in data/scenarios/ship_showcase.json" % type)
-		assert_true(ShipCatalog.data().finalized_ids().has(type), "%s is finalized, so the showcase test checks it in play" % type)
+		assert_true(ShipCatalog.data().finalized_ids().has(type) or LEVEL_ROLES.has(ShipCatalog.data().text(type, "role")), "%s is finalized, so the showcase test checks it in play" % type)
 	for type: StringName in NOT_PARKED:
 		assert_true(ShipCatalog.data().has(type), "%s is still a catalogue hull (drop it from NOT_PARKED)" % type)
