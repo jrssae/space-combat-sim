@@ -7,7 +7,7 @@ extends GutTest
 const OMEGA: StringName = &"ea_omega"
 const PRIMUS: StringName = &"centauri_primus"
 ## The hulls drawn from a wire mesh of their own: their far mesh is a tangle at the panel's size.
-const OWN_WIRE_TYPES: Array[StringName] = [PRIMUS, &"minbari_sharlin"]
+const OWN_WIRE_TYPES: Array[StringName] = [PRIMUS, &"centauri_primus_driver", &"minbari_sharlin"]  # their hull; the mass driver has a far mesh
 
 var main: Main
 
@@ -242,7 +242,7 @@ func test_every_capital_and_the_station_draw_their_rotating_sections_from_far_me
 			assert_not_null(piece.far_node, "%s: its %s has a far mesh" % [type, piece.name])
 			if full:
 				assert_true(meshes.has(piece.whole_mesh()), "%s: its %s's full mesh is drawn" % [type, piece.name])
-			elif OWN_WIRE_TYPES.has(type):
+			elif OWN_WIRE_TYPES.has(type) and piece.name == "Hull":
 				assert_true(meshes.has(piece.wire_mesh()) and piece.wire_mesh() != piece.far_node.mesh, "%s: its own wire mesh is drawn" % type)
 			elif piece.far_node != null:
 				assert_true(meshes.has(piece.far_node.mesh), "%s: its %s's far mesh is drawn" % [type, piece.name])
