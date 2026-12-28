@@ -505,8 +505,7 @@ func _build_damage() -> void:
 			drum_hull.hits_landed.connect(hits.landed)
 
 
-## Its death blast and where it goes off (World frame), `[BlastSpec, Vector3]`: the table's row for its class and kind
-## (`station_damage`), from its reactor section's centre (the section that blew, else the reactor, else the station's centre).
+## Its death blast and where it goes off (World frame), `[BlastSpec, Vector3]`: the section that blew, else its reactor, else its centre.
 func death_blast() -> Array:
 	var rule: Array = CapitalData.station_rules(DAMAGE_ID).get("blast", ["dreadnought", CapitalSection.REACTOR]) as Array
 	var spec: BlastSpec = BlastTable.section(StringName(str(rule[0])), str(rule[1]))
@@ -516,6 +515,7 @@ func death_blast() -> Array:
 	var centre: Vector3 = global_position
 	if index >= 0:
 		var box: AABB = sections.sections[index]["aabb"]
+		spec = spec.sized(spec.fireball_m, (box.size.x + box.size.y + box.size.z) / 6.0) if spec != null else null
 		centre = to_world(box.get_center(), String(sections.sections[index]["body"]))
 	return [spec, centre]
 

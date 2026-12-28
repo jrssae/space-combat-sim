@@ -232,7 +232,7 @@ explosions, counted by the pool's tag.
 **A Starfury dies where it was hit (M3-T28, Q28).** For a ship with the X-fighter damage layout (the player, the allies,
 the instructor) the director takes the killing `HitInfo.point` (`World`-local), puts it in the ship's frame with the
 transform it read before the ship left play, and `DamageZones.zone_for` names the part: the cabin or one of the four
-arms, which are the five chunks. The main explosion (same size, light and sound as before) starts at that chunk's
+arms, which are the five chunks. The main explosion (its blast's fireball, light and sound) starts at that chunk's
 `joint` (`hardpoints.json` `chunks[].joint`, `docs/assets-starfury.md`) and `DestructionDirector.last_blast_position`
 carries the place to `AudioDirector`. A console `kill` has no point: the blast is at the ship's centre and the order
 is drawn from the seed alone. A ram is a hit with its contact point. Raiders, buoys and shards break up as before.

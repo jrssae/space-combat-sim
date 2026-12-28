@@ -203,53 +203,60 @@
   }
  },
  "blasts": {
-  "_doc": "M10-T09 (D12.6, Q18, Q53; docs/assets-capital.md 'Sections, mounts and blasts'): every explosion is a falloff blast, damage d0 x f(d) and push dv = impulse x f(d) x A / m (A the mean face area of the hull's box, capped at push_cap_mps), f(d) = (1 - (d/R)^2)^2 with d measured to the hull's nearest hit volume. sources: d0 (hull points at the centre), radius_m, impulse (N s/m^2) by source. sections: per blast class, [d0, radius_m] by explosive section kind and one impulse; a capital's death is the blast of the section that blew (its reactor's without one). classes: a capital class with no row of its own -> the row it takes; factions: a side whose capitals take a row of their own (the ancients: T04's placeholder). scaling: a capital's death is its class row times (hull points / reference_hull of its class)^size_exp x damage_scale^power_exp (hull and damage_scale from loadouts.json), so the rows are the reference hulls' own blasts; radius and impulse take that factor^radius_exp; a faction row (the ancients) is not scaled. A pooled hull's death: hulls (asset id -> source) first, else small_craft_death for a hull the loadouts class as small craft, else by_role from the catalogue's role; cargo (asset id -> kind) scales it by cargo_scale (placeholders until the maintainer sets them). flash_j_per_d0: a blast's energy for the far flashes.",
+  "_doc": "M10-T09 (D12.6, Q18, Q53; docs/assets-capital.md 'Sections, mounts and blasts'): every explosion is a falloff blast, damage d0 x f(d) and push dv = impulse x f(d) x A / m (A the mean face area of the hull's box, capped at push_cap_mps), f(d) = (1 - x^2)^2, x the share of the way from the skin of the hull that blew (full strength as far as that) to the reach R, d measured to the hull's nearest hit volume. One number is how large a blast is drawn and how far it hurts: its fireball's radius, m, and R is fireball.reach times that (a row's own reach first: the warheads and mines are drawn at their reach). sources: d0 (hull points at the centre), fireball_m, impulse (N s/m^2) by source; with fireball_per_radius a hull's fireball is that times its bounding radius instead. sections: per blast class, [d0, fireball_m] by section kind and one impulse. A capital's reactor has a fireball of fireball.per_hull times the hull's longest side (its row's number serves a blast with no hull, and the station); any other section's is fireball.per_box times its box's half diagonal, at least its row's; a capital's death is the blast of the section that blew (its reactor's without one). classes: a capital class with no row of its own -> the row it takes; factions: a side whose capitals take a row of their own (the ancients: T04's placeholder). scaling: a capital's death is its class row times (hull points / reference_hull of its class)^size_exp x damage_scale^power_exp (hull and damage_scale from loadouts.json), so the rows are the reference hulls' own blasts; fireball (but a reactor's) and impulse take that factor^radius_exp; a faction row (the ancients) is not scaled. A pooled hull's death: hulls (asset id -> source) first, else small_craft_death for a hull the loadouts class as small craft, else by_role from the catalogue's role; cargo (asset id -> kind) scales it by cargo_scale (placeholders until the maintainer sets them). flash_j_per_d0: a blast's energy for the far flashes.",
   "flash_j_per_d0": 5000000.0,
   "push_cap_mps": 50.0,
+  "fireball": {"reach": 1.2, "per_hull": 0.5, "per_box": 0.72},
   "sources": {
    "raider_death": {
     "d0": 40.0,
-    "radius_m": 80.0,
+    "fireball_m": 25.0,
     "impulse": 1500.0
    },
    "fighter_death": {
     "d0": 60.0,
-    "radius_m": 100.0,
+    "fireball_m": 25.0,
     "impulse": 2000.0
    },
    "heavy_fighter_death": {
     "d0": 78.0,
-    "radius_m": 100.0,
+    "fireball_m": 25.0,
     "impulse": 2000.0
    },
    "small_craft_death": {
     "d0": 100.0,
-    "radius_m": 150.0,
+    "fireball_m": 30.0,
+    "fireball_per_radius": 1.2,
     "impulse": 2500.0
    },
    "civilian_death": {
     "d0": 400.0,
-    "radius_m": 300.0,
+    "fireball_m": 100.0,
+    "fireball_per_radius": 1.2,
     "impulse": 3000.0
    },
    "missile": {
     "d0": 20.0,
-    "radius_m": 20.0,
+    "fireball_m": 20.0,
+    "reach": 1.0,
     "impulse": 500.0
    },
    "torpedo": {
     "d0": 100.0,
-    "radius_m": 60.0,
+    "fireball_m": 60.0,
+    "reach": 1.0,
     "impulse": 1500.0
    },
    "mine_prox": {
     "d0": 300.0,
-    "radius_m": 120.0,
+    "fireball_m": 120.0,
+    "reach": 1.0,
     "impulse": 2000.0
    },
    "mine_energy": {
     "d0": 250.0,
-    "radius_m": 300.0,
+    "fireball_m": 300.0,
+    "reach": 1.0,
     "impulse": 4000.0
    }
   },
@@ -257,72 +264,72 @@
    "cruiser": {
     "magazine": [
      900.0,
-     400.0
+     57.6
     ],
     "fuel": [
      600.0,
-     500.0
+     72.0
     ],
     "reactor": [
      1800.0,
-     1000.0
+     150.0
     ],
     "structure": [
      200.0,
-     250.0
+     36.0
     ],
     "impulse": 6000.0
    },
    "capital": {
     "magazine": [
      1800.0,
-     600.0
+     86.4
     ],
     "fuel": [
      1200.0,
-     800.0
+     115.2
     ],
     "reactor": [
      4500.0,
-     2500.0
+     857.15
     ],
     "structure": [
      400.0,
-     400.0
+     57.6
     ],
     "impulse": 10000.0
    },
    "dreadnought": {
     "magazine": [
      2400.0,
-     800.0
+     115.2
     ],
     "fuel": [
      1800.0,
-     1000.0
+     144.0
     ],
     "reactor": [
      7500.0,
-     3500.0
+     1050.0
     ],
     "structure": [
      550.0,
-     500.0
+     72.0
     ],
     "impulse": 12000.0
    },
    "ancients": {
     "magazine": [
      9000.0,
-     3000.0
+     432.0
     ],
     "fuel": [
      9000.0,
-     3000.0
+     432.0
     ],
     "reactor": [
      9000.0,
-     3000.0
+     432.0
     ],
     "impulse": 12000.0
    }
@@ -364,24 +371,22 @@
   "cargo_scale": {
    "fuel": {
     "d0": 1.5,
-    "radius_m": 1.25,
+    "fireball_m": 1.25,
     "impulse": 1.25
    }
   }
  },
  "breakup": {
-  "_doc": "M10-T11 (D12.8): a capital's death is a staged break-up (BreakupPlan.for_sections, CapitalWrecks). The section that blew goes first (else the one the killing hit landed on, else one drawn from the seed); the others follow outward from it, nearest first, each step_s after the last, and the reactors last, reactor_after_s after the rest. Each section comes apart as its chunk on its own motion, kicked outward at kick_mps and tumbling at up to spin_deg_s, and blows as it goes: an explosive section (magazine, fuel, reactor) with its blasts.sections row, any other with that row's structure (a section that already blew, none). A chunk burns for fire_s (fire_radius_m fireballs every fire_every_s, drawn only, no damage). The fireball of a step is fireball_per_box times its section's box radius, at least fireball_share of its blast's radius. one_blast: the death is one blast, the reactor's row, and the rest come apart with none (the ancients, who explode rather than break up). classes: by blast class (blasts.classes and blasts.factions map a hull to one). Chunks stay as drifting wreckage with collision (no hit volumes); past chunks_max the oldest wreck's go. no_pieces: the sides whose ships, fighters too, are blown to nothing; a capital's section is gone vanish_s after its blast, inside the fireball. cutscene: hulls whose blasts throw the full spray of bits and scraps; every other ship's a plain burst. torn_tints: by asset, the color (sRGB) of the burnt metal inside its pieces, its paint's hue (bare rough metal shows far darker than paint of the same color); its soot and torn edges follow from it (TornMetalMaterial), and a hull not listed is gray. Placeholders until the maintainer sets them.",
+  "_doc": "M10-T11 (D12.8): a capital's death is a staged break-up (BreakupPlan.for_sections, CapitalWrecks). The section that blew goes first (else the one the killing hit landed on, else one drawn from the seed); the others follow outward from it, nearest first, each step_s after the last, and the reactors last, reactor_after_s after the rest. Each section comes apart as its chunk on its own motion, kicked outward at kick_mps and tumbling at up to spin_deg_s, and blows as it goes: an explosive section (magazine, fuel, reactor) with its blasts.sections row, any other with that row's structure (a section that already blew, none). A chunk burns for fire_s (fire_radius_m fireballs every fire_every_s, drawn only, no damage). The fireball of a step is its blast's (blasts.fireball); a section with no blast is drawn by its box alone. one_blast: the death is one blast, the reactor's row, and the rest come apart with none (the ancients, who explode rather than break up). classes: by blast class (blasts.classes and blasts.factions map a hull to one). Chunks stay as drifting wreckage with collision (no hit volumes); past chunks_max the oldest wreck's go. no_pieces: the sides whose ships, fighters too, are blown to nothing; a capital's section is gone vanish_s after its blast, inside the fireball. cutscene: hulls whose blasts throw the full spray of bits and scraps; every other ship's a plain burst. torn_tints: by asset, the color (sRGB) of the burnt metal inside its pieces, its paint's hue (bare rough metal shows far darker than paint of the same color); its soot and torn edges follow from it (TornMetalMaterial), and a hull not listed is gray. Placeholders until the maintainer sets them.",
   "classes": {
    "cruiser": {"step_s": [0.4, 0.9], "reactor_after_s": 1.2, "kick_mps": [2.0, 6.0], "spin_deg_s": 3.0, "fire_s": [3.0, 6.0], "fire_every_s": [0.8, 1.8], "fire_radius_m": 12.0},
    "capital": {"step_s": [0.5, 1.1], "reactor_after_s": 1.6, "kick_mps": [1.5, 5.0], "spin_deg_s": 2.0, "fire_s": [4.0, 8.0], "fire_every_s": [0.8, 1.8], "fire_radius_m": 18.0},
    "dreadnought": {"step_s": [0.6, 1.3], "reactor_after_s": 2.0, "kick_mps": [1.0, 4.0], "spin_deg_s": 1.5, "fire_s": [5.0, 10.0], "fire_every_s": [0.8, 1.8], "fire_radius_m": 24.0},
    "ancients": {"step_s": [0.1, 0.25], "reactor_after_s": 0.3, "kick_mps": [8.0, 20.0], "spin_deg_s": 10.0, "fire_s": [0.0, 0.0], "fire_every_s": [1.0, 1.0], "fire_radius_m": 0.0, "one_blast": true}
   },
-  "fireball_per_box": 0.6,
-  "fireball_share": 0.12,
   "chunks_max": 96,
   "no_pieces": ["shadows", "vorlons"],
-   "cutscene": [],
+  "cutscene": [],
   "vanish_s": 0.3,
   "torn_tints": {"minbari_sharlin": [0.12, 0.19, 0.46], "isa_whitestar": [0.187, 0.148, 0.334], "brakiri_avioki": [0.117, 0.188, 0.151],
    "narn_gquan": [0.227, 0.155, 0.152], "drakh_carrier": [0.236, 0.166, 0.09]}

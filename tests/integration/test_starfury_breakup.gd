@@ -171,7 +171,7 @@ func test_a_destroyed_ally_explodes_into_starfury_chunks_and_returns_to_the_pool
 	assert_eq(explosions.size(), 1)
 	assert_almost_eq(explosions[0].position(), position, Vector3.ONE * 1e-3)
 	assert_eq(explosions[0].velocity(), Vector3(5.0, 0.0, -40.0))
-	assert_almost_eq(explosions[0].radius_m, ally.damageable.bounding_radius, 1e-5)
+	assert_almost_eq(explosions[0].radius_m * ExplosionPool.FIREBALL_FINAL_SCALE, 25.0, 1e-4, "a fighter's fireball")
 	var chunks: Array[DebrisChunk] = _active_chunks()
 	_assert_starfury_chunks(chunks, "ally")
 	for chunk: DebrisChunk in chunks:

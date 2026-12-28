@@ -122,11 +122,11 @@ impl ScsBlastBatch {
         true
     }
 
-    /// Mine kind `kind`'s blast: `[d0, radius, impulse, push cap]` and its row's name.
+    /// Mine kind `kind`'s blast: `[d0, radius, impulse, push cap, core]` and its row's name.
     #[func]
     fn set_mine_blast(&mut self, kind: i64, numbers: PackedFloat64Array, source: StringName) -> bool {
         let n = numbers.as_slice();
-        match usize::try_from(kind).ok().filter(|&k| k < KINDS && n.len() >= 4) {
+        match usize::try_from(kind).ok().filter(|&k| k < KINDS && n.len() >= 5) {
             Some(k) => {
                 self.mine_specs[k] = Some((spec_of(n), source));
                 true
@@ -148,12 +148,12 @@ impl ScsBlastBatch {
         self.fields.retain(|f| f.number != number);
     }
 
-    /// Queues a blast (`[d0, radius, impulse, push cap]`, its row's name) at World point `centre`, its hits carrying `faction`
+    /// Queues a blast (`[d0, radius, impulse, push cap, core]`, its row's name) at World point `centre`, its hits carrying `faction`
     /// and `shooter` (0: none). `run` lands it.
     #[func]
     fn set_off(&mut self, numbers: PackedFloat64Array, source: StringName, centre: Vector3, faction: StringName, shooter: i64) {
         let n = numbers.as_slice();
-        if n.len() < 4 {
+        if n.len() < 5 {
             return;
         }
         self.queue.push(Queued {
@@ -306,6 +306,7 @@ fn spec_of(n: &[f64]) -> Spec {
         radius: n[1],
         impulse: n[2],
         cap: n[3],
+        core: n[4],
     }
 }
 

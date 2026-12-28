@@ -13,6 +13,7 @@ fn spec() -> Spec {
         radius: 50.0,
         impulse: 2000.0,
         cap: 50.0,
+        core: 0.0,
     }
 }
 
@@ -31,18 +32,30 @@ fn identity_shape(capsule: bool, origin: Vector3) -> Shape {
 
 #[test]
 fn the_falloff_is_one_at_the_centre_and_eases_to_nothing_at_the_radius() {
-    assert_eq!(falloff(0.0, 50.0), 1.0);
-    assert_eq!(falloff(-5.0, 50.0), 1.0, "inside a hull counts as the centre");
-    assert_eq!(falloff(25.0, 50.0), 0.5625);
-    assert_eq!(falloff(50.0, 50.0), 0.0);
-    assert_eq!(falloff(10.0, 0.0), 0.0);
-    assert_eq!(falloff(10.0, f64::NAN), 0.0, "NaN is no blast");
+    assert_eq!(falloff(0.0, 50.0, 0.0), 1.0);
+    assert_eq!(falloff(-5.0, 50.0, 0.0), 1.0, "inside a hull counts as the centre");
+    assert_eq!(falloff(25.0, 50.0, 0.0), 0.5625);
+    assert_eq!(falloff(50.0, 50.0, 0.0), 0.0);
+    assert_eq!(falloff(10.0, 0.0, 0.0), 0.0);
+    assert_eq!(falloff(10.0, f64::NAN, 0.0), 0.0, "NaN is no blast");
     let s = spec();
     assert_eq!(s.damage_at(25.0), 56.25);
     assert_eq!(s.push_at(25.0, 10.0, 0.0), 0.0, "no mass, no push");
     assert_eq!(s.push_at(25.0, 10.0, 1000.0), 2000.0 * 0.5625 * 10.0 / 1000.0);
     assert_eq!(s.push_at(0.0, 1000.0, 1.0), 50.0, "capped");
     assert_eq!(s.push_at(0.0, -4.0, 1.0), 0.0, "a negative area pushes nothing");
+}
+
+#[test]
+fn a_blast_has_its_full_strength_as_far_as_the_skin_of_the_hull_that_blew() {
+    assert_eq!(falloff(20.0, 60.0, 20.0), 1.0, "at the skin");
+    assert_eq!(falloff(40.0, 60.0, 20.0), 0.5625, "half of the way from the skin to the edge");
+    assert_eq!(falloff(60.0, 60.0, 20.0), 0.0);
+    assert_eq!(falloff(59.0, 60.0, 60.0), 1.0, "a core as wide as the blast divides nothing by zero");
+    let s = Spec { core: 10.0, ..spec() };
+    assert_eq!(s.damage_at(10.0), 100.0);
+    assert_eq!(s.damage_at(30.0), 56.25);
+    assert_eq!(s.push_at(30.0, 10.0, 1000.0), 2000.0 * 0.5625 * 10.0 / 1000.0);
 }
 
 #[test]

@@ -154,8 +154,8 @@ func test_its_secondary_blasts_hurt_what_is_near_later() -> void:
 	if cap == null:
 		return
 	await wait_physics_frames(3)
-	# A raider 1.2 km off the stern: past the magazine's reach, inside the reactor's.
-	var stern: Vector3 = cap.global_transform * Vector3(0.0, 0.0, cap.half_extents().z + 1200.0)
+	# A raider 400 m off the stern: past the magazine's reach, inside the reactor's.
+	var stern: Vector3 = cap.global_transform * Vector3(0.0, 0.0, cap.half_extents().z + 400.0)
 	var raider: Combatant = _raider_at(stern)
 	await wait_physics_frames(2)
 	_blow(cap, "magazine")

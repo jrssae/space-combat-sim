@@ -443,3 +443,7 @@ commit; on a later one a recorder run stores the native thinks, so do it only on
 **The GDScript pilots gone**: `pilot_kernels_in_play.json` lost its `fight_without_kernels` entry, the seeded fight of eight
 GDScript attack brains, with the test that flew it (there is no such brain to fly). Its `facades` entry and every other
 recording are byte for byte as they were.
+
+**A blast reaches no farther than a fifth past its fireball** (Q589, Q596): `blast_landing.json` recorded again from the native
+batch. At the old spacing only 29 blasts were left, so the scene stands closer: the fighter group stacked 16 m apart, the mine line
+from 0.7 km off Omega B. What moved (old → new): blasts 142 → 139, hits 139 → 100, events 131 → 128; every case run again.

@@ -25,7 +25,7 @@ func test_a_hit_volume_packs_into_the_numbers_the_batch_reads() -> void:
 func test_a_blast_with_no_core_reaches_no_hull_and_is_still_counted() -> void:
 	var batch: Object = BlastResolver.batch()
 	assert_not_null(batch, "the native library has the batch")
-	batch.set_off(PackedFloat64Array([60.0, 100.0, 2000.0, 50.0]), &"fighter_death", Vector3.ZERO, &"", 0)
+	batch.set_off(PackedFloat64Array([60.0, 30.0, 2000.0, 50.0, 9.0]), &"fighter_death", Vector3.ZERO, &"", 0)
 	assert_true(bool(batch.pending()))
 	var got: Array = batch.run(null, false)
 	assert_true(bool(got[0]), "all landed in one run")

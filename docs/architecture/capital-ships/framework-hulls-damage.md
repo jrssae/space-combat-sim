@@ -205,37 +205,37 @@ src/combat/blast_table.gd     BlastTable: the rows of data/capitals/capitals.jso
 src/combat/blast_resolver.gd  BlastResolver: queues blasts, drives the batch, answers its events (kills, mines), readouts
 ```
 
+- **One number for its size** (Q589, Q596). A blast's fireball `F` (`BlastSpec.fireball_m`) is how large it is drawn
+  (`drawn_radius_m` for `ExplosionPool` and the level of detail) and sets how far it hurts: `R = reach x F`, 1.2 for a death or a
+  section, 1 for mines and warheads. `F` is 25 m for a fighter, 1.2 bounding radii for a shuttle or freighter, half the longest
+  side for a capital's reactor, 0.72 of the box's half diagonal (at least the row's) for any other section
+  (`BlastTable.hull_death`, `sized_for`, `blasts.fireball`). `test_blast_reach` holds it in play.
 - **One curve for every explosion.** A blast has a centre damage `d0`, a radius `R` and an impulse `I0`. A hull whose
   nearest hit volume lies `d` from the centre takes `d0 x f(d)` and gains `dv = I0 x f(d) x A / m` away from the centre (`A`
-  the mean face area of its box, `m` its mass; capped at 50 m/s), with `f(d) = (1 - (d/R)^2)^2`: 1 at the centre or inside
-  the hull, 0 at the radius and beyond, smooth at the rim. A blast's energy, what the far flashes read, is `5e6 J x d0`;
-  `ExplosionLod.FLASH_S_PER_CBRT_J` was refitted so a Starfury's flash lasts as long as before.
+  the mean face area of its box, `m` its mass; capped at 50 m/s), with `f(d) = (1 - x^2)^2`, `x` the share
+  of the way from the dying hull's skin (`core_m`) to `R`: 1 as far as the skin, 0 at the radius and beyond, smooth at the rim. A blast's energy, what the far flashes read, is `5e6 J x d0`.
 - **The table** (T03, Q53; `docs/assets-capital.md`, "Sections, mounts and blasts") is `blasts` in
   `data/capitals/capitals.json`: `sources` (the deaths of raiders, fighters, heavy fighters, small craft and civilians;
-  missiles, torpedoes, the two mines), and `sections`, a `[d0, R]` per explosive kind (magazine, fuel, reactor) and an
+  missiles, torpedoes, the two mines), and `sections`, a `[d0, F]` per explosive kind (magazine, fuel, reactor) and an
   impulse per blast class (cruiser, capital, dreadnought, and the ancients). A capital's class is its
   side's own row (`factions`: Shadows and Vorlons), else its loadout's class (`data/capitals/loadouts.json`), else its
   catalogue class (`classes` maps destroyer and carrier to capital, the strike carrier to cruiser). A pooled hull's death is
   `hulls` (the raider, the Thunderbolt as a heavy fighter), else a small craft's when the loadouts say so, else `by_role`; a
-  hull in `cargo` (the Saturn tankers: fuel) is scaled by `cargo_scale`. The manifests' `sections[].blast_energy_j` is no
-  longer read.
-- **A capital's blast scales with its size and its power** (maintainer, after T09). The class rows are the blasts of a
+  hull in `cargo` (the Saturn tankers: fuel) is scaled by `cargo_scale`.
+- **A capital's blast scales with its size and its power** . The class rows are the blasts of a
   reference hull (cruiser: the test cruiser, 20000 hull points; capital: the Omega, 30000; dreadnought: 45000). A hull's death
   is its class row times `k = (hull / reference)^2 x damage_scale^0.5` (`hull` and `damage_scale`, the power ladder of Q54, from
-  `data/capitals/loadouts.json`), its radius and impulse times `sqrt(k)` (`blasts.scaling`; `BlastTable.hull_scale`). A faction row (the ancients) is not scaled, and fighter, small
+  `data/capitals/loadouts.json`), its impulse and its sections' rows' `F` times `sqrt(k)` (`blasts.scaling`; `BlastTable.hull_scale`). A faction row (the ancients) is not scaled, and fighter, small
   craft and civilian rows, the Thunderbolt's heavy-fighter row and the tankers' fuel multipliers stay as they are. Reactor blasts
-  that result (a launched raider dies within the "kills a raider" range; a Starfury, 300 hull points, within its own):
+  that result:
 
-  | hull | hull pts | power | k | d0 | radius | kills a raider to | kills a Starfury to |
-  |---|---|---|---|---|---|---|---|
-  | raider_strike_carrier | 11000 | 1.0 | 0.30 | 545 | 550 m | 450 m | 280 m |
-  | capital_test_cruiser | 20000 | 1.0 | 1.0 | 1800 | 1000 m | 900 m | 770 m |
-  | ea_hyperion | 17000 | 0.71 | 0.27 | 1220 | 1300 m | 1150 m | 920 m |
-  | ea_omega | 30000 | 1.0 | 1.0 | 4500 | 2500 m | 2350 m | 2150 m |
-  | ea_nova | 45000 | 1.0 | 1.0 | 7500 | 3500 m | 3340 m | 3130 m |
-  | ea_warlock (for scale) | 45000 | 1.48 | 1.22 | 9120 | 3860 m | 3700 m | 3490 m |
+  | hull | hull pts | power | k | d0 | fireball | hurts to |
+  |---|---|---|---|---|---|---|
+  | raider_strike_carrier | 11000 | 1.0 | 0.30 | 545 | 147 m | 176 m |
+  | ea_omega | 30000 | 1.0 | 1.0 | 4500 | 857 m | 1029 m |
+  | ea_nova | 37000 | 1.0 | 0.68 | 5070 | 728 m | 873 m |
+  | ea_warlock | 53000 | 2.6 | 2.24 | 16780 | 996 m | 1196 m |
 
-  Civilians keep `civilian_death` (400 at the centre, 300 m; the tankers 600 at 375 m).
 - **Who blows.** Every death through `DestructionDirector`: a pooled hull's (and the player's) from where its explosion
   starts; a capital's with the row of the section that blew (its first reactor's for a console kill), from that
   section's centre. A missile's warhead (`HitResolver`) blasts where it struck, on top of the
@@ -345,7 +345,7 @@ A `CapitalShip`'s death is a plan played over seconds, not one blast.
 - **Playing it.** `CapitalWrecks` (a `World` child, physics priority 205: after the hit resolver, before the rams) advances
   every plan each tick. A section that lets go releases its `CapitalChunk`, sets off its blast through `BlastResolver` (a D12.6
   blast in the native batch, like any other) and draws it at its level of detail (`DestructionDirector.draw_explosion`; the
-  fireball is the section's size, at least `fireball_share` of the blast's reach). Loose chunks burn for `fire_s`: small
+  fireball is the blast's own, or the section's size with no blast). Loose chunks burn for `fire_s`: small
   pooled fireballs at seeded points on their box, drawn only. The first step runs inside the death itself, so its
   blast lands in that tick and its `HitInfo` carries it (`set_blast`).
 - **Chunks.** A `CapitalChunk` is a `RigidBody3D` of its section's share of the ship's mass, drawing its chunk's mesh on its

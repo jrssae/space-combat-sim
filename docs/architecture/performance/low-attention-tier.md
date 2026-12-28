@@ -300,14 +300,14 @@ src/targeting/tier_targets.gd    TierTargets: tier ships as targets, by marker i
   touch; a row still overlapping after them stays where the last pass put it. `cleared` counts them. A release or a death in
   the tier removes the row with `tier_remove` (no clearance, not a promotion).
 - **The explosion level of detail** (fix round 1: from pixels, not fixed radii). The level follows the fireball's final radius
-  (1.2 bounding radii) on the current 3D picture (`ExplosionLod.picture_lines`: the window's lines times the 3D scale, 1 080
+  (its blast's, `BlastSpec.fireball_m`) on the current 3D picture (`ExplosionLod.picture_lines`: the window's lines times the 3D scale, 1 080
   headless): the full `Explosion` while it is 8 px or more, a reduced one (no light, the gas shell only, no debris) down to
   2 px, then a point flash in `FarFlashes` with no node and no particle. The flash starts as big as the fireball and as bright
   as the explosion's glow (2.4 / 1.7 / 1.0), so at the switch it delivers the reduced effect's light; it shrinks to its 1 px
   floor at twice the switch distance and then keeps the pixel and dims with the square of its real size (the inverse square of
   distance) until it delivers under a quarter of its peak, at four times the switch distance. Its length grows with the cube
-  root of the blast's energy. At 1 080 lines and 70 degrees: a fighter (9.3 m) full to 1.1 km, reduced to 4.3 km, its flash
-  reading to 17 km; a destroyer (307 m) 36, 142 and 570 km; a carrier (614 m) 71, 284 and 1 140 km; at 2 160 lines all twice
+  root of the blast's energy. At 1 080 lines and 70 degrees: a fighter (25 m) full to 2.4 km, reduced to 9.6 km, its flash
+  reading to 39 km; an Omega (857 m) 83, 330 and 1 320 km; at 2 160 lines all twice
   as far. The first build switched at 250 and 800 bounding radii and sized the flash from the energy alone (3 m for a raider,
   48 m for a carrier), so the flash took over already under its own visibility bar. A tier death flashes where the row flew. A
   capital's death (`DestructionDirector.watch_capital`) is drawn the same way, takes the capital out of play and out

@@ -159,13 +159,13 @@ func _run() -> Dictionary:
 	var up: Vector3 = main.ship.global_basis.y
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 76
-	# A: a fighter group 3 km ahead, many hulls low.
+	# A: a fighter group 3 km ahead, stacked so each lies within its neighbor's death blast, many hulls low.
 	var group_a: Vector3 = p + fwd * 3000.0
 	var a: Array[Combatant] = []
 	for k: int in 14:
 		var c: Combatant = _spawn("raider" if k < 8 else "ally")
 		a.append(c)
-		_place(c, group_a + Vector3(rng.randf_range(-70.0, 70.0), rng.randf_range(-70.0, 70.0), rng.randf_range(-70.0, 70.0)))
+		_place(c, group_a + _in_group(k, up, rng))
 	# The Omegas: one 6 km to the right with its sections nearly spent, one 6 km to the left beside the minefield.
 	var cap_a: CapitalShip = _omega(p + side * 6000.0 + fwd * 3000.0, "EAS Test A")
 	var cap_b: CapitalShip = _omega(p - side * 6000.0 + fwd * 3000.0, "EAS Test B")
@@ -176,9 +176,9 @@ func _run() -> Dictionary:
 		var c: Combatant = _spawn("raider")
 		b.append(c)
 		_place(c, cap_a.global_position + up * (_clear_above(cap_a) + 40.0 * k) + side * (30.0 * k))
-	# The field: 100 raider mines in a line from 2.3 km to 4.3 km left of Omega B (its reactor reaches the first few, the rest
+	# The field: 100 raider mines in a line from 0.7 km to 2.7 km left of Omega B (its reactor reaches the first few, the rest
 	# go off as a chain), and a raider group at its far end.
-	var field_at: Vector3 = cap_b.global_position - side * 3300.0
+	var field_at: Vector3 = cap_b.global_position - side * 1700.0
 	_field = MineField.spawn_in(main.world, main.world.to_universe(field_at), true)
 	var from: Vector3 = side * 1000.0
 	var plan: MineFieldPlan = MineFieldPlan.place({"id": "t76", "faction": "raiders", "kind": "mine_prox", "pattern": "line",
@@ -203,7 +203,7 @@ func _run() -> Dictionary:
 	# Placed again after the first tick (the pool's spawn settles them), then watched.
 	rng.seed = 76
 	for k: int in a.size():
-		_place(a[k], group_a + Vector3(rng.randf_range(-70.0, 70.0), rng.randf_range(-70.0, 70.0), rng.randf_range(-70.0, 70.0)))
+		_place(a[k], group_a + _in_group(k, up, rng))
 		if k % 2 == 0:
 			a[k].damageable.hull.hp = a[k].damageable.hull.max_hp * (0.05 + 0.04 * k)
 	for k: int in b.size():
@@ -314,6 +314,11 @@ func _script(t: int, a: Array[Combatant], b: Array[Combatant], cap_a: CapitalShi
 				BlastResolver.set_off(BlastTable.spec(source), at, Factions.RAIDERS)
 		130:
 			cap_b.damageable.kill()  # beside the minefield: the field goes off as a chain
+
+
+# Where ship `k` of the fighter group is placed: 16 m over the last one, a little aside.
+static func _in_group(k: int, up: Vector3, rng: RandomNumberGenerator) -> Vector3:
+	return up * (16.0 * (k - 6.5)) + Vector3(rng.randf_range(-6.0, 6.0), 0.0, rng.randf_range(-6.0, 6.0))
 
 
 # How far above `cap`'s centre its attackers wait: 60 m clear of its top (M10-T11 fix: a hull's touch is a Jolt contact, which

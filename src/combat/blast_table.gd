@@ -4,7 +4,8 @@ extends RefCounted
 ## what each source blows with (a missile, a mine, a fighter's or a civilian's death) and, for a capital, what each explosive
 ## section kind blows with by its blast class (cruiser, capital, dreadnought, the ancients). A death is sized by the hull's
 ## class and what it carries: a capital's by the section that blew, a pooled hull's by its role and its cargo. Pure apart from
-## the read; specs are cached and shared, so a caller copies one before changing it.
+## the read; specs are cached and shared, so a caller copies one before changing it. How large each blast is, drawn and hurting, is
+## one number, its fireball: the row's, or taken from the hull that dies (`hull_death`, `sized_for`).
 
 ## A capital whose death names no section blows with this one (its reactor: what every capital carries).
 const DEFAULT_KIND: String = "reactor"
@@ -46,7 +47,8 @@ static func section(blast_class: StringName, kind: String) -> BlastSpec:
 	var pair: Variant = (row as Dictionary).get(kind) if row is Dictionary else null
 	if not (pair is Array) or (pair as Array).size() < 2:
 		return null
-	var made: BlastSpec = _finish(BlastSpec.make(name, float(pair[0]), float(pair[1]), float((row as Dictionary).get("impulse", 0.0))))
+	var made: BlastSpec = _finish(BlastSpec.make(name, float(pair[0]), float(pair[1]), float((row as Dictionary).get("impulse", 0.0)),
+			fireball_rule("reach", 1.0)))
 	_cache[name] = made
 	return made
 
@@ -145,9 +147,38 @@ static func _scaling_hull(type_id: StringName, faction: StringName) -> String:
 	return String(type_id)
 
 
+## `row`, a capital's blast from section `kind`, with its fireball: a reactor's by the hull's longest side, any other section's by its own
+## box (never under the row's). `hull_size` and `section_size` are full extents, m; its strength is full as far as the section's skin.
+static func sized_for(row: BlastSpec, kind: String, hull_size: Vector3, section_size: Vector3) -> BlastSpec:
+	if row == null:
+		return null
+	var fireball: float = maxf(row.fireball_m, section_fireball_m(section_size))
+	if kind != STRUCTURE and (kind == DEFAULT_KIND or not KINDS.has(kind)):
+		fireball = fireball_rule("per_hull", 0.5) * hull_size[hull_size.max_axis_index()]
+	return row.sized(fireball, (section_size.x + section_size.y + section_size.z) / 6.0)
+
+
+## The fireball of a section that only comes apart, by its box of `section_size`, m.
+static func section_fireball_m(section_size: Vector3) -> float:
+	return fireball_rule("per_box", 0.0) * 0.5 * section_size.length()
+
+
+## The number `key` of the table's `fireball` rules.
+static func fireball_rule(key: String, fallback: float) -> float:
+	return float((_blasts().get("fireball", {}) as Dictionary).get(key, fallback))
+
+
 ## A pooled hull's death, by its asset id: the table's own row for the hull, else a small craft's, else its catalogue role's,
-## else `DEFAULT_SOURCE`; scaled by its cargo when it carries one the table names.
-static func hull_death(asset_id: String) -> BlastSpec:
+## else `DEFAULT_SOURCE`; scaled by its cargo when it carries one the table names. With the hull's bounding radius its fireball is that
+## hull's, for a row sized by the hull, and its strength is full as far as its skin.
+static func hull_death(asset_id: String, hull_radius_m: float = 0.0) -> BlastSpec:
+	var row: BlastSpec = _hull_row(asset_id)
+	if hull_radius_m <= 0.0:
+		return row
+	return row.sized(row.fireball_per_radius * hull_radius_m if row.fireball_per_radius > 0.0 else row.fireball_m, hull_radius_m)
+
+
+static func _hull_row(asset_id: String) -> BlastSpec:
 	var key := StringName("death:%s" % asset_id)
 	if _cache.has(key):
 		return _cache[key]
@@ -167,7 +198,7 @@ static func hull_death(asset_id: String) -> BlastSpec:
 	var scale: Variant = (b.get("cargo_scale", {}) as Dictionary).get(str(cargo)) if cargo != null else null
 	if scale is Dictionary:
 		var s: Dictionary = scale
-		made = made.scaled(float(s.get("d0", 1.0)), float(s.get("radius_m", 1.0)), float(s.get("impulse", 1.0)))
+		made = made.scaled(float(s.get("d0", 1.0)), float(s.get("fireball_m", 1.0)), float(s.get("impulse", 1.0)))
 		made.source = StringName("%s+%s" % [made.source, cargo])
 	_cache[key] = made
 	return made
@@ -188,7 +219,10 @@ static func _source_row(name: StringName) -> BlastSpec:
 	if not (row is Dictionary):
 		return null
 	var r: Dictionary = row
-	return _finish(BlastSpec.make(name, float(r.get("d0", 0.0)), float(r.get("radius_m", 0.0)), float(r.get("impulse", 0.0))))
+	var made: BlastSpec = _finish(BlastSpec.make(name, float(r.get("d0", 0.0)), float(r.get("fireball_m", 0.0)), float(r.get("impulse", 0.0)),
+			float(r.get("reach", fireball_rule("reach", 1.0)))))
+	made.fireball_per_radius = float(r.get("fireball_per_radius", 0.0))
+	return made
 
 
 # The table's flash energy and push cap on a new spec.

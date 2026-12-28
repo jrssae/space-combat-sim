@@ -134,7 +134,7 @@ func test_an_explosion_appears_at_the_raider_and_drifts_with_its_velocity() -> v
 	assert_eq(explosions.size(), 1)
 	assert_eq(explosions[0].velocity(), Vector3(12.0, 0.0, -35.0))
 	assert_almost_eq(explosions[0].position(), position, Vector3.ONE * 1e-3)
-	assert_almost_eq(explosions[0].radius_m, raider.damageable.bounding_radius, 1e-5)
+	assert_almost_eq(explosions[0].radius_m * ExplosionPool.FIREBALL_FINAL_SCALE, 25.0, 1e-4, "a fighter's fireball")
 	explosions[0].pool.advance(ExplosionPool.FIREBALL_S + 0.01)
 	assert_false(explosions[0].alive(), "its slot is free again")
 

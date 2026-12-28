@@ -26,6 +26,8 @@ var label: String = ""
 var leaves_pieces: bool = true
 ## How much its blasts throw (`look_of`).
 var look: ExplosionPool.Look = ExplosionPool.Look.BATTLE
+## The ship's length, width and height, m: its last fireball is sized by the longest.
+var hull_size: Vector3 = Vector3.ZERO
 ## Its class's `breakup` row.
 var numbers: Dictionary = {}
 ## The first blast (the death's own): set off at once, it goes on the killing hit's event.
@@ -58,6 +60,7 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 	b.numbers = classes.get(String(cls), classes.get(String(BlastTable.DEFAULT_CLASS), {}))
 	b.leaves_pieces = CapitalData.leaves_pieces(ship.type_id)
 	b.look = look_of(ship)
+	b.hull_size = 2.0 * ship.half_extents()
 	var chunk_by_name: Dictionary = {}
 	for raw: Variant in ship.hardpoints().get("chunks", []):
 		if raw is Dictionary:
@@ -177,10 +180,12 @@ func release_spin(part: CapitalWreckPart) -> Vector3:
 	return wreck.release_spin(part.section) if part.tumble == Vector3.ZERO else wreck.spin + part.tumble
 
 
-## The blast section `index` sets off as it leaves, or null for none.
+## The blast section `index` sets off as it leaves, as large as it is drawn, or null for none.
 func blast_of(index: int) -> BlastSpec:
 	var kind: String = plan.blast_kind[index]
-	return BlastTable.capital_section(type_id, capital_class, faction, kind) if kind != "" else null
+	if kind == "":
+		return null
+	return BlastTable.sized_for(BlastTable.capital_section(type_id, capital_class, faction, kind), kind, hull_size, boxes[index].size)
 
 
 ## Where section `index`'s blast goes off now: its box's centre on its chunk's place in the wreck (World-local).
@@ -201,11 +206,9 @@ func way_out(index: int) -> Vector3:
 	return wreck.basis * local.normalized() if local.length() > 0.25 * boxes[index].size.length() else Vector3.ZERO
 
 
-## Section `index`'s fireball radius for a blast of `spec`: its part's size, at least a share of the blast's reach.
-func fireball_radius(index: int, spec: BlastSpec) -> float:
-	var by_box: float = 0.5 * boxes[index].size.length() * float(CapitalData.table("breakup").get("fireball_per_box", 0.6))
-	var by_blast: float = (spec.radius_m if spec != null else 0.0) * float(CapitalData.table("breakup").get("fireball_share", 0.12))
-	return maxf(by_box, by_blast)
+## What section `index`'s explosion is drawn with (`BlastSpec.drawn_radius_m`): its blast's own, or its part's size with no blast.
+func drawn_radius(index: int, spec: BlastSpec) -> float:
+	return spec.drawn_radius_m() if spec != null else BlastTable.section_fireball_m(boxes[index].size) / ExplosionPool.FIREBALL_FINAL_SCALE
 
 
 ## Section `index` is loose: its fires start now and burn for its plan's `fire_s`.

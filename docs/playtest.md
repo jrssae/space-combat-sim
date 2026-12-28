@@ -340,7 +340,7 @@ work that is not merged yet.
 
 11. EarthForce line against the renegades, you in a Thunderbolt: beams, interceptors and turrets read well near and far. Fire the six missiles.
 12. Pick a warship, hold the target button, pick its engines, then its reactor. The marker sits on them and your shots tell.
-13. Stay until one breaks up: stages, blasts, pieces with thick torn edges. Keep off: the blast kills a fighter within 2 km. Another drifts dark instead.
+13. Stay until one breaks up: stages, blasts, pieces with thick torn edges. Keep out of the last fireball: it kills a fighter, and hurts a fifth past its edge. Another drifts dark instead.
 14. EarthForce picket as the enemy: the minefield is announced, and it hurts.
 15. Watch a beaten Omega on either side: it turns away, runs, calls its fighters home, opens its own jump point and leaves with them.
 

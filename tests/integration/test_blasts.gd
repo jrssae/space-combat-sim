@@ -76,12 +76,12 @@ func test_a_death_hurts_and_pushes_what_is_near_by_the_falloff_and_nothing_past_
 	var centre: Vector3 = main.ship.global_position - main.ship.global_basis.z * 600.0
 	var side: Vector3 = main.ship.global_basis.x
 	_place(dying, centre)
-	_place(near, centre + side * 50.0)
-	_place(far, centre - side * 150.0)
+	_place(near, centre + side * 28.0)
+	_place(far, centre - side * 60.0)
 	await _ticks(1)
 	_place(dying, centre)
-	_place(near, centre + side * 50.0)
-	_place(far, centre - side * 150.0)
+	_place(near, centre + side * 28.0)
+	_place(far, centre - side * 60.0)
 	_sync()
 	var near_hits: Array[HitInfo] = _blast_hits(near.damageable)
 	var far_hits: Array[HitInfo] = _blast_hits(far.damageable)
@@ -90,14 +90,14 @@ func test_a_death_hurts_and_pushes_what_is_near_by_the_falloff_and_nothing_past_
 	var deaths: Array[HitInfo] = []
 	main.director.ship_destroyed.connect(func(_c: Combatant, info: HitInfo) -> void: deaths.append(info))
 	assert_true(dying.damageable.kill())
-	var spec: BlastSpec = BlastTable.hull_death("raider_fighter")
+	var spec: BlastSpec = BlastTable.hull_death("raider_fighter", dying.damageable.bounding_radius)
 	assert_eq(spec.source, &"raider_death")
 	assert_eq(deaths.size(), 1)
 	assert_true(deaths[0].blast_point.is_equal_approx(centre), "the raider's blast is at its centre")
 	assert_eq(deaths[0].blast_radius_m, spec.radius_m, "and its radius is on the event")
-	assert_eq(near_hits.size(), 1, "the wingman 50 m away is hurt once")
+	assert_eq(near_hits.size(), 1, "the wingman 28 m away is hurt once")
 	var gap: float = _gap(near, centre)
-	assert_between(gap, 30.0, 50.0, "(measured to its hit volumes, not its centre)")
+	assert_between(gap, 15.0, 28.0, "(measured to its hit volumes, not its centre)")
 	assert_almost_eq(near_hits[0].damage, spec.damage_at(gap), 0.05, "by the falloff to its nearest hit volume")
 	assert_almost_eq(hp - near.damageable.hull.hp, near_hits[0].damage, 1e-3)
 	assert_eq(near_hits[0].shooter_id, 0, "no shooter: no kill credit, no one to answer")
@@ -105,7 +105,7 @@ func test_a_death_hurts_and_pushes_what_is_near_by_the_falloff_and_nothing_past_
 	var area: float = BlastSpec.mean_face_area(near.damageable.ram_bounds.size)
 	assert_almost_eq(kick.length(), spec.push_at(gap, area, near.ship.mass), 1e-3, "pushed by the falloff")
 	assert_gt(kick.normalized().dot(side), 0.99, "away from the blast")
-	assert_eq(far_hits.size(), 0, "150 m away is past its 80 m")
+	assert_eq(far_hits.size(), 0, "60 m away is past its 30 m")
 	assert_eq(BlastResolver.blasts, 1)
 	assert_eq(BlastResolver.last_reached, 1, "the dead raider itself is not reached")
 
@@ -118,8 +118,8 @@ func test_a_death_the_blast_causes_blows_in_turn_in_the_same_tick() -> void:
 	var side: Vector3 = main.ship.global_basis.x
 	await _ticks(1)
 	_place(first, centre)
-	_place(second, centre + side * 60.0)
-	_place(third, centre + side * 115.0)
+	_place(second, centre + side * 30.0)
+	_place(third, centre + side * 58.0)
 	_sync()
 	second.damageable.hull.hp = 1.0
 	var third_hits: Array[HitInfo] = _blast_hits(third.damageable)
@@ -139,7 +139,7 @@ func test_a_capitals_magazine_blows_from_its_section_with_its_classs_row() -> vo
 	var centre: Vector3 = cap.global_transform * section.box.get_center()
 	var raider: Combatant = _spawn("raider", 900.0)
 	await _ticks(1)
-	_place(raider, centre + cap.global_basis.y * (section.box.size.y * 0.5 + 250.0))
+	_place(raider, centre + cap.global_basis.y * (section.box.size.y * 0.5 + 30.0))
 	_sync()
 	var hits: Array[HitInfo] = _blast_hits(raider.damageable)
 	var events: Array[HitInfo] = []
@@ -147,7 +147,7 @@ func test_a_capitals_magazine_blows_from_its_section_with_its_classs_row() -> vo
 	assert_true(DebugConsole.registry.execute("capital damage magazine 100000")[0].ok)
 	assert_eq(cap.damage.blown, "magazine")
 	assert_eq(events.size(), 1, "the director took the death")
-	var spec: BlastSpec = BlastTable.spec(&"capital_magazine")
+	var spec: BlastSpec = BlastTable.sized_for(BlastTable.spec(&"capital_magazine"), "magazine", 2.0 * cap.half_extents(), section.box.size)
 	assert_eq(events[0].blast_radius_m, spec.radius_m, "an Omega's magazine (capital class)")
 	assert_almost_eq(events[0].blast_energy_j, spec.energy_j(), 1.0)
 	assert_true(events[0].blast_point.is_equal_approx(centre), "from the magazine's centre")
@@ -190,7 +190,7 @@ func test_a_hull_flying_in_the_tier_is_hurt_and_pushed_on_its_row() -> void:
 	await _ticks(70)
 	assert_true(raider.ship.is_tier_parked(), "(15 km: a tier row)")
 	var pose: Array = TierDirector.row_pose(raider.ship)
-	var at: Vector3 = (pose[0] as Transform3D).origin + Vector3(40.0, 0.0, 0.0)
+	var at: Vector3 = (pose[0] as Transform3D).origin + Vector3(20.0, 0.0, 0.0)
 	var v0: Vector3 = pose[1]
 	var hp: float = raider.damageable.hull.hp
 	var spec: BlastSpec = BlastTable.spec(&"fighter_death")

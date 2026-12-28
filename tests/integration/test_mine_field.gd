@@ -131,13 +131,13 @@ func test_a_chain_goes_off_through_the_blasts_and_a_ships_death_sets_off_the_min
 	var raider: Combatant = _spawn("raider", 900.0)
 	var lone: Vector3 = _ahead(1500.0)
 	var second: MineField = _field([_row(lone, Factions.RAIDERS)])  # its own side's: only the blast sets it off
-	_place(raider, lone + Vector3.UP * 50.0)
+	_place(raider, lone + Vector3.UP * 25.0)
 	await _ticks(1)
-	_place(raider, lone + Vector3.UP * 50.0)
+	_place(raider, lone + Vector3.UP * 25.0)
 	_sync()
 	assert_true(raider.damageable.kill())
 	await _ticks(2)
-	assert_eq(second.alive_count(), 0, "the raider's death blast (80 m) reached the mine's body")
+	assert_eq(second.alive_count(), 0, "the raider's death blast (30 m) reached the mine's body")
 	assert_eq(second.by_blast, 1)
 
 

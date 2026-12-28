@@ -173,7 +173,7 @@ static func box_size(damageable: Damageable, body: Node3D) -> Vector3:
 
 
 static func _numbers(spec: BlastSpec) -> PackedFloat64Array:
-	return PackedFloat64Array([spec.d0, spec.radius_m, spec.impulse, spec.push_cap_mps])
+	return PackedFloat64Array([spec.d0, spec.radius_m, spec.impulse, spec.push_cap_mps, spec.core_m])
 
 
 # Runs the batch until every blast queued (and the chains they start) has landed, answering each batch's events in order.
