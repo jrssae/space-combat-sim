@@ -489,6 +489,15 @@ impl ScsSimCore {
         }
     }
 
+    /// Capital `body`, on a post, rolls to bring the launchers that turn about `axis` (its own frame) to bear as it comes round
+    /// (`capital_brain::on_post`).
+    #[func]
+    fn capital_post_rolls(&mut self, body: i64, axis: Vector3) {
+        if let Some(post) = self.capitals.index_of(body).and_then(|i| self.capitals.rows[i].entry.helm.post.as_mut()) {
+            post.turns_about = (axis.length() > 0.5).then(|| axis.normalized());
+        }
+    }
+
     /// How far capital `body` is from its place, m; -1 for a hull that keeps none.
     #[func]
     fn capital_off_post_m(&self, body: i64) -> f64 {

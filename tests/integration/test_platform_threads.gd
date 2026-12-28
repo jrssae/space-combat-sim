@@ -1,9 +1,11 @@
 extends GutTest
 ## Platforms on their posts with threads (architecture §17.13): four Centauri platforms among the seeded battle's fighters (`SeededBattle`),
-## a Vorchan coming at them and one of them knocked off its place, stand, turn, aim, and fire the same byte for byte with one thread and six.
+## a Vorchan coming at them and one of them knocked off its place, stand, turn, aim, and fire the same byte for byte with one thread and six; so do
+## two Aegises, whose torpedo pods turn.
 
 const TICKS: int = 600
 const PLATFORM: StringName = &"centauri_blockade_platform"
+const AEGIS: StringName = &"ea_aegis"
 
 var _threads_backup: Variant = null
 
@@ -17,9 +19,18 @@ func after_each() -> void:
 
 
 func test_platforms_fight_the_same_with_one_thread_and_six() -> void:
-	var one: Dictionary = await _battle(1)
-	var six: Dictionary = await _battle(6)
-	assert_gt(int(one["shots"]), 20, "they fire")
+	await _fight_twice(PLATFORM, 4, 20)
+
+
+func test_platforms_with_turning_pods_fight_the_same_with_one_thread_and_six() -> void:
+	await _fight_twice(AEGIS, 2, 5)
+
+
+# Fights with `count` of `type`, which fire more than `least` shots.
+func _fight_twice(type: StringName, count: int, least: int) -> void:
+	var one: Dictionary = await _battle(1, type, count)
+	var six: Dictionary = await _battle(6, type, count)
+	assert_gt(int(one["shots"]), least, "they fire")
 	assert_gt(float(one["turned"]), 0.1, "the hulls turn")
 	assert_gt(float(one["off"]), 1.0, "one was pushed off its place")
 	assert_eq(one["shots"], six["shots"])
@@ -30,13 +41,13 @@ func test_platforms_fight_the_same_with_one_thread_and_six() -> void:
 	assert_eq(first, -1, "every platform and gun alike each tick (first difference at %d)" % first)
 
 
-func _battle(threads: int) -> Dictionary:
+func _battle(threads: int, type: StringName, count: int) -> Dictionary:
 	Settings.set_value(&"perf_threads", threads)
 	var fight: Dictionary = await SeededBattle.start(self)
 	var world: WorldFrame = fight["world"]
 	var centre: Vector3 = (fight["ships"] as Array[Combatant])[0].ship.global_position
-	var platforms: Array[CapitalShip] = PlatformMesh.spawn(world, {"type": PLATFORM, "faction": Factions.EARTH_ALLIANCE, "count": 4}, world.to_universe(centre))
-	assert_eq(platforms.size(), 4, "%s is generated (scripts/gen_assets.sh)" % PLATFORM)
+	var platforms: Array[CapitalShip] = PlatformMesh.spawn(world, {"type": type, "faction": Factions.EARTH_ALLIANCE, "count": count}, world.to_universe(centre))
+	assert_eq(platforms.size(), count, "%s is generated (scripts/gen_assets.sh)" % type)
 	for platform: CapitalShip in platforms:
 		platform.tier_exempt = true
 	var comer: CapitalShip = CapitalShip.create(&"centauri_vorchan", Factions.RAIDERS, "COMER", world.rest_velocity())

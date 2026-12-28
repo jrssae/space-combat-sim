@@ -15,7 +15,7 @@ from . import drazi_sunhawk
 from . import drazi_warbird
 from . import drazi_stormfalcon
 from . import docking_collar
-from . import ea_asimov, ea_asteroid_base, ea_asteroid_colony, ea_earthforce_one, ea_explorer, ea_hyperion, ea_mining_transport, ea_nova, ea_omega, ea_shuttles, ea_survey_shuttle, ea_thunderbolt, ea_warlock, ea_work_ships
+from . import ea_aegis, ea_asimov, ea_asteroid_base, ea_asteroid_colony, ea_earthforce_one, ea_explorer, ea_hyperion, ea_mining_transport, ea_nova, ea_omega, ea_shuttles, ea_survey_shuttle, ea_thunderbolt, ea_warlock, ea_work_ships
 from . import grid_heavy_cannon, grid_heavy_turret, grid_interceptor_turret, grid_rapid_gun, grid_small_turret
 from . import grid_interceptor_battery, isa_victory, isa_whitestar, jumpgate, planet, saturn_family, skylark_transport
 from . import maintenance_bot, minbari_flyer, minbari_nial, minbari_sharlin, narn_frazi, narn_gquan, narn_jadul, narn_jastat, narn_transport, nav_buoy, organic_test_hull
@@ -60,6 +60,9 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "ea_explorer": ea_explorer.build,
     "ea_hyperion": ea_hyperion.build,
     "ea_hyperion_cannon": ea_hyperion.build_cannon,
+    "ea_aegis": ea_aegis.build,
+    "ea_aegis_pod": ea_aegis.build_pod,
+    "ea_aegis_turret": ea_aegis.build_turret,
     "ea_asimov": ea_asimov.build,
     "ea_asteroid_base": ea_asteroid_base.build,
     "ea_asteroid_base_turret": ea_asteroid_base.build_turret,
@@ -204,6 +207,6 @@ PEAK_MB: dict[str, int] = {
     "saturn_4_transport": 1700, "saturn_8_transport": 1700, "grid_heavy_cannon": 1700, "raider_fighter": 1700,
     "narn_transport": 1600, "saturn_3_freighter": 1600, "grid_interceptor_battery": 1500,
     "grid_heavy_turret": 1700, "grid_interceptor_turret": 1700, "grid_rapid_gun": 1700, "grid_small_turret": 1700,
-    "centauri_blockade_platform": 1500, "centauri_brezebel": 1400, "jumpgate": 1300, "ea_atmo_shuttle": 1300, "brakiri_bokmai": 1300,
+    "ea_aegis": 3000, "centauri_blockade_platform": 1500, "centauri_brezebel": 1400, "jumpgate": 1300, "ea_atmo_shuttle": 1300, "brakiri_bokmai": 1300,
 }
 DEFAULT_PEAK_MB = 1300  # an asset not measured yet: about the lighter textured hulls

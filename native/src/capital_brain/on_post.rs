@@ -5,7 +5,7 @@ use godot::builtin::{Basis, Vector3};
 use crate::capital_helm::post::Post;
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, Rows};
 use crate::station_target::place;
-use crate::v3::{col_b, dot, length, normalized, scale, sub};
+use crate::v3::{add, col_b, col_c, cross, dot, length, neg, normalized, scale, sub, xform};
 
 use super::targets::Pick;
 use super::{Answer, CapitalJob, Course, Entry, KIND_CAPITAL, Memory, STATE_ENGAGE, STATE_IDLE, attitude, ignored, is_warship_row, order_events, threat_events};
@@ -16,6 +16,8 @@ const KIND_SHIP: u8 = 0;
 const READY_SHARE: f64 = 1.3;
 /// A target nearer than this to straight above or below (cosine) leaves the hull's roll as it is.
 const POLE_COS: f32 = 0.95;
+/// A hull rolls for its launchers while its bow is further than this off its target (cosine).
+const ROLLS_COS: f32 = 0.94;
 
 /// The rest of the think of entry `e` at row `r`, which keeps `post`: `pick` is the warship it would fight.
 #[allow(clippy::too_many_arguments)]
@@ -54,13 +56,35 @@ pub(super) fn think<F: Fn(i64) -> i64>(
     answer
 }
 
-/// How the hull lies to face `to` (World, off its middle): its bow on it, its top as near its own as that leaves.
+/// How the hull lies to face `to` (World, off its middle): its bow on it, its top as near its own as that leaves. One whose launchers turn
+/// about a line through it rolls instead, so that line stands square to the way it turns: its rounds bear before its bow does.
 pub fn facing(post: &Post, basis: &Basis, to: Vector3) -> (Vector3, Vector3) {
     let heading = attitude::unit_or(to, post.heading);
+    if let Some(axis) = post.turns_about {
+        return (heading, rolled(basis, axis, heading));
+    }
     if dot(heading, post.up).abs() > POLE_COS {
         return (heading, col_b(basis));
     }
     (heading, normalized(sub(post.up, scale(heading, dot(heading, post.up)))))
+}
+
+// The top of a hull that turns its bow onto `heading` about its launchers' line `axis` (its own frame), by the lesser roll. Nearly on it,
+// the roll it has stays.
+fn rolled(basis: &Basis, axis: Vector3, heading: Vector3) -> Vector3 {
+    let (bow, top) = (neg(col_c(basis)), col_b(basis));
+    let square = |v: Vector3| sub(v, scale(heading, dot(v, heading)));
+    let line = normalized(cross(bow, heading)); // what the bow turns about
+    if dot(bow, heading) > ROLLS_COS || dot(bow, heading) < -POLE_COS {
+        // Straight on or straight behind: no way to turn is better than another.
+        let kept = square(top);
+        return if length(kept) > 0.1 { normalized(kept) } else { normalized(square(xform(basis, axis))) };
+    }
+    // The line lies along `line` or against it, whichever is nearer now; the top follows from it.
+    let along = if dot(xform(basis, axis), line) < 0.0 { neg(line) } else { line };
+    let across = cross(Vector3::new(0.0, 0.0, -1.0), axis); // the hull's own way square to both, at rest
+    let there = cross(heading, along);
+    normalized(add(scale(along, axis.y), scale(there, across.y)))
 }
 
 // The hostile small craft nearest to row `r` within `reach_m`; the one it faces stays it until another is clearly nearer.

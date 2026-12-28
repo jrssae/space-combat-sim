@@ -137,7 +137,9 @@ def place(entry: dict[str, Any]) -> tuple[str, dict[str, Any], View, View]:
     least = (high[2] + BEHIND_LENGTHS * (high[2] - low[2])) / anchor[2]
     share, view, held = own, before, ""
     if before.fills > MOST:
-        for _ in range(4):
+        for step in range(12):  # four steps settle most hulls; one with long thin limbs takes more
+            if step >= 4 and view.fills <= 1.01 * MOST:
+                break
             share *= view.fills / MOST
             view = look(tris, anchor * share, ahead * share)
     elif before.fills < LEAST:

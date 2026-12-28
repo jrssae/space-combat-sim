@@ -41,6 +41,7 @@ func take(world: WorldFrame) -> void:
 	if core != null:  # the core measures from the anchor itself, the World's places from where the scenario starts beside it
 		var off: PackedFloat64Array = world.anchor_offset
 		core.capital_set_post(ship.get_instance_id(), place.x + off[0], place.y + off[1], place.z + off[2], lies)
+		core.capital_post_rolls(ship.get_instance_id(), CapitalGunArcs.launchers_turn_about(CapitalGunMounts.of_hardpoints(ship.hardpoints(), ship.type_id)))
 
 
 ## How far it is from its place now, m; -1 out of play.

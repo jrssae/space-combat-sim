@@ -5,7 +5,7 @@ extends RefCounted
 
 const PROVIDER: StringName = &"platform"
 const COMMAND: StringName = &"platform"
-const ACTIONS: Array[StringName] = [&"list", &"lay", &"push", &"clear"]
+const ACTIONS: Array[StringName] = [&"list", &"lay", &"push", &"overheat", &"clear"]
 ## How far ahead of the player the middle of a group lies, m, unless told.
 const AHEAD_M: float = 3000.0
 const COUNT: int = 4
@@ -24,11 +24,13 @@ func register() -> void:
 				"doc": "Their names"},
 		&"off_m": {"get": func() -> float: return posts().reduce(func(most: float, p: CapitalPost) -> float: return maxf(most, p.off_m()), 0.0),
 				"type": TYPE_FLOAT, "unit": "m", "doc": "How far the one farthest from its place is from it"},
+		&"overheats_s": {"get": func() -> float: return posts().reduce(func(least: float, p: CapitalPost) -> float: return minf(least, _left_s(p)), INF),
+				"type": TYPE_FLOAT, "unit": "s", "doc": "Until the first one whose reactor overheats blows; inf while none does"},
 		&"fighting": {"get": func() -> int: return posts().filter(_fights).size(), "type": TYPE_INT, "doc": "How many face a target"},
 	}), flight)
 	DebugConsole.registry.register_command(ConsoleCommand.new(COMMAND,
 			"Platforms: list, lay <type>[:<faction>] [count] [shape: %s] [spacing_m] [ahead_m] (a group ahead of the player), " % "|".join(PlatformMesh.SHAPES)
-			+ "push <m/s> (knocks each off its place), clear",
+			+ "push <m/s> (knocks each off its place), overheat [name] (the reactors that heat exchangers cool, the nearest one's without a name), clear",
 			[ConsoleArg.enum_optional(&"action", ACTIONS, &"list"), ConsoleArg.string_optional(&"type"), ConsoleArg.int_optional(&"count", COUNT, 1, PlatformMesh.MOST),
 			ConsoleArg.string_optional(&"shape", PlatformMesh.SHAPES[0]), ConsoleArg.float_optional(&"spacing_m", PlatformMesh.SPACING_M, PlatformMesh.LEAST_M),
 			ConsoleArg.float_optional(&"ahead_m", AHEAD_M, 0.0)]), _cmd, flight)
@@ -50,6 +52,8 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 			return _lay(args)
 		&"push":
 			return _push(String(args[&"type"]))
+		&"overheat":
+			return _overheat(String(args[&"type"]))
 		&"clear":
 			var gone: Array[CapitalPost] = posts()
 			for post: CapitalPost in gone:
@@ -58,7 +62,8 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 	var lines := PackedStringArray()
 	for post: CapitalPost in posts():
 		lines.append("%s: %.1f m off its place, hull %.0f %%, %s" % [post.ship.targetable.display_name, post.off_m(),
-				100.0 * post.ship.damageable.hull.fraction(), "fights" if _fights(post) else "waits"])
+				100.0 * post.ship.damageable.hull.fraction(), "fights" if _fights(post) else "waits"]
+				+ (", overheats, %.0f s left" % _left_s(post) if _left_s(post) < INF else ""))
 	lines.append("%d platforms" % lines.size())
 	return ConsoleResult.success(lines)
 
@@ -91,6 +96,29 @@ func _push(speed: String) -> ConsoleResult:
 	for post: CapitalPost in posts():
 		post.ship.linear_velocity += post.ship.global_basis.x * float(speed)
 	return ConsoleResult.line("%d platforms pushed at %s m/s" % [posts().size(), speed])
+
+
+# Starts the countdown of the platforms whose name holds `named`, or of the one nearest the player.
+func _overheat(named: String) -> ConsoleResult:
+	var cooled: Array[CapitalPost] = posts().filter(func(p: CapitalPost) -> bool: return CapitalOverheat.of(p.ship) != null)
+	if named.is_empty():
+		var player: Combatant = AiPilotDriver.player
+		var from: Vector3 = player.ship.global_position if player != null and is_instance_valid(player.ship) else Vector3.ZERO
+		cooled.sort_custom(func(a: CapitalPost, b: CapitalPost) -> bool:
+			return a.ship.global_position.distance_squared_to(from) < b.ship.global_position.distance_squared_to(from))
+		cooled = cooled.slice(0, 1)
+	else:
+		cooled = cooled.filter(func(p: CapitalPost) -> bool: return p.ship.targetable.display_name.containsn(named))
+	var begun: Array[CapitalPost] = cooled.filter(func(p: CapitalPost) -> bool: return CapitalOverheat.of(p.ship).start())
+	if begun.is_empty():
+		return ConsoleResult.failure("platform overheat [name]: none that has heat exchangers and does not overheat already")
+	return ConsoleResult.line("%s overheats: %.0f s" % [", ".join(begun.map(func(p: CapitalPost) -> String: return p.ship.targetable.display_name)),
+			_left_s(begun[0])])
+
+
+static func _left_s(post: CapitalPost) -> float:
+	var heat: CapitalOverheat = CapitalOverheat.of(post.ship)
+	return heat.left_s() if heat != null else INF
 
 
 static func _fights(post: CapitalPost) -> bool:

@@ -47,6 +47,7 @@ This is a navigation index.
 - [`vorlon_destroyer`, the Vorlon transport (M10-T36)](assets-capital/ships/vorlon_destroyer.md)
 - [`vorlon_heavy_cruiser` (M10-T60)](assets-capital/ships/vorlon_heavy_cruiser.md)
 - [`centauri_blockade_platform`](assets-capital/ships/centauri_blockade_platform.md)
+- [`ea_aegis`](assets-capital/ships/ea_aegis.md)
 - [M10 lengths (T01)](assets-capital/shared.md)
 - [Ship lengths from the comparison chart](assets-capital/chart-lengths.md)
 - [Weapons and loadouts (T03)](assets-capital/shared.md)

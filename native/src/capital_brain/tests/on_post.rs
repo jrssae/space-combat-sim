@@ -71,3 +71,31 @@ fn hurt_and_disarmed_it_still_stands_and_with_nobody_there_it_lies_as_it_was_pla
     let course = a.helm.expect("a course");
     assert_eq!((course.heading, course.up, a.memory.state), (v(0.0, 0.0, -1.0), v(0.0, 1.0, 0.0), STATE_IDLE));
 }
+
+// A platform whose launchers turn about the line through its sides, lying as `basis`: the way its bow and its sides point once it lies as told.
+fn rolls_for(basis: &Basis, to: Vector3) -> (Vector3, Vector3) {
+    let post = Post { turns_about: Some(v(1.0, 0.0, 0.0)), ..Post::new([0.0; 3], &Basis::IDENTITY) };
+    let (heading, up) = facing(&post, basis, to);
+    assert!(dot(heading, up).abs() < 1e-4, "square: {heading:?} {up:?}");
+    assert!((crate::v3::length(up) - 1.0).abs() < 1e-4, "{up:?}");
+    (heading, crate::v3::cross(heading, up))
+}
+
+#[test]
+fn its_launchers_line_lies_square_to_the_way_it_turns() {
+    for to in [v(1000.0, 0.0, 0.0), v(-900.0, 0.0, -500.0), v(0.0, 700.0, -100.0), v(500.0, 600.0, 400.0)] {
+        let (heading, side) = rolls_for(&Basis::IDENTITY, to);
+        assert!(dot(heading, normalized(to)) > 0.999, "its bow comes onto it");
+        // The bow and the target both lie in the plane the launchers turn in.
+        assert!(dot(side, v(0.0, 0.0, -1.0)).abs() < 1e-4 && dot(side, heading).abs() < 1e-4, "{to:?}: {side:?}");
+    }
+}
+
+#[test]
+fn nearly_on_its_target_it_keeps_the_roll_it_has() {
+    let lies = Basis::from_cols(v(0.6, 0.8, 0.0), v(-0.8, 0.6, 0.0), v(0.0, 0.0, 1.0));
+    let (_, side) = rolls_for(&lies, v(100.0, 50.0, -1000.0));
+    assert!(dot(side, v(0.6, 0.8, 0.0)) > 0.98, "{side:?}");
+    let (_, side) = rolls_for(&lies, v(0.0, 0.0, 1000.0));
+    assert!(dot(side, v(0.6, 0.8, 0.0)).abs() > 0.98, "right behind it no roll is better: {side:?}");
+}

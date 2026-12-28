@@ -262,6 +262,16 @@ impl ScsCapitalGuns {
         }
     }
 
+    /// Mount `index`, a launcher on an arc, lets a round go at a target up to `launch_deg` off its tubes' way.
+    #[func]
+    fn set_mount_launch(&mut self, index: i64, launch_deg: f64) {
+        if let Some(arc) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)).and_then(|m| m.arc.as_mut())
+            && launch_deg.is_finite()
+        {
+            arc.launch = launch_deg.to_radians().clamp(0.0, std::f64::consts::PI);
+        }
+    }
+
     /// How low mount `index`, which has an arc, may tilt by where it points: `[azimuth, elevation, ...]` in deg, in the arc's frame.
     #[func]
     fn set_mount_floor(&mut self, index: i64, points_deg: PackedFloat64Array) {

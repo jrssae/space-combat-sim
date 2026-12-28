@@ -18,11 +18,13 @@ pub struct Post {
     pub at: [f64; 3],
     pub heading: Vector3,
     pub up: Vector3,
+    /// The line through the hull (its own frame, unit) that its launchers turn round; none for a hull whose roll does not matter to its guns.
+    pub turns_about: Option<Vector3>,
 }
 
 impl Post {
     pub fn new(at: [f64; 3], basis: &Basis) -> Post {
-        Post { at, heading: neg(col_c(basis)), up: col_b(basis) }
+        Post { at, heading: neg(col_c(basis)), up: col_b(basis), turns_about: None }
     }
 
     /// The way from `position` to the place, the World's origin at `origin` in universe coordinates.

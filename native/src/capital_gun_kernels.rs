@@ -450,7 +450,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         m.wait.tick();
         if m.spec.launcher {
             if !owner.holds_fire(m) {
-                launch(m, i, owner, world, r, &basis, pivot, j, now_s, shots, &mut scratch.lane);
+                launch(m, i, owner, world, r, &basis, pivot, j, now_s, dt, shots, &mut scratch.lane);
                 one_by_one::note(mounts, &mut owners[o], i, shots, now_s);
             }
         } else if let Some(c) = m.crossing {
@@ -748,7 +748,7 @@ fn takes<F: Fn(i64) -> Option<usize>>(
     }
     if let Some(arc) = &m.arc {
         let frame = tk::frame(basis, Vector3::ZERO, Vector3::ZERO, m.axis, m.zero);
-        let slack = aim_allowance(rows, j) / d.max(1e-6) + if m.fixed { arcs::HELM_RAD } else { 0.0 };
+        let slack = aim_allowance(rows, j) / d.max(1e-6) + arc.launch + if m.fixed { arcs::HELM_RAD } else { 0.0 };
         return d < 1e-6 || arc.bears(&frame, scale(rel, (1.0 / d) as f32), m.min_elevation, slack);
     }
     if m.crossing.is_some() {

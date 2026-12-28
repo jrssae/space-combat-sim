@@ -16,6 +16,7 @@
   "skylark_transport": {"share": 1.15, "ahead_mps2": 5.0, "nozzles": 2},
   "minbari_sharlin": {"length_m": 1600, "rate_dps": 18.0, "ahead_mps2": 7.0, "side_mps2": 2.62, "nozzles": 4},
   "centauri_blockade_platform": {"rate_dps": [8.0, 8.0, 8.0], "turn_dps2": [4.0, 4.0, 4.0], "side_mps2": 2.5, "ahead_mps2": 2.5, "nozzles": 2, "brake": 1.0},
+  "ea_aegis": {"rate_dps": [20.0, 20.0, 20.0], "turn_dps2": [8.0, 8.0, 8.0], "side_mps2": 2.0, "ahead_mps2": 2.0, "nozzles": 2, "brake": 1.0},
   "centauri_primus": {"length_m": 1670, "rate_dps": 18.0, "ahead_mps2": 7.0, "side_mps2": 2.62, "nozzles": 4},
   "centauri_primus_driver": {"rate_dps": [18.0, 18.0, 18.0], "turn_dps2": [8.42, 5.71, 11.73], "ahead_mps2": 6.54, "side_mps2": 2.45, "nozzles": 4},
   "isa_whitestar": {"rate_dps": [60.0, 60.0, 90.0], "turn_dps2": [89.76, 89.76, 179.9], "side_mps2": 15.0, "ahead_mps2": 30.0, "nozzles": 4},

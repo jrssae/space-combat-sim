@@ -18,7 +18,7 @@ const CAPITAL_DEATHS: Dictionary[StringName, StringName] = {&"raider_strike_carr
 		&"shadow_battlecrab": &"explosion_capital", &"shadow_battlecrab_1500": &"explosion_capital",
 		&"shadow_battlecrab_2000": &"explosion_capital", &"shadow_scout": &"explosion_capital", &"drakh_carrier": &"explosion_capital",
 		&"vorlon_destroyer": &"explosion_capital", &"vorlon_heavy_cruiser": &"explosion_capital",
-		&"centauri_blockade_platform": &"explosion_capital"}
+		&"centauri_blockade_platform": &"explosion_capital", &"ea_aegis": &"explosion_capital"}
 
 
 func after_each() -> void:

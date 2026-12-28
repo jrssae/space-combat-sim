@@ -39,7 +39,7 @@ KEY_PREFIX = "assets-Linux-py3.12-"  # the workflows restore by it
 
 # Seconds per asset on a CI runner, from the slower of two (run 51490225601, 2026-12-24, four builds at once; a faster runner took
 # three quarters of them). Only the balance depends on these: an asset with no entry counts as DEFAULT_SECONDS, about a new hull's.
-# The parts' logs give new ones ("built ..."). The Victory's, the Centauri station's, the Sharlin's, the White Star's, the battlecrabs', the G'Quan's, the Sentri's, the Explorer's, the Stormfalcon's, the Warlock's, the Drakh carrier's and the stations' are estimates from desktop builds until then.
+# The parts' logs give new ones ("built ..."). The Victory's, the Centauri station's, the Sharlin's, the White Star's, the battlecrabs', the G'Quan's, the Sentri's, the Explorer's, the Stormfalcon's, the Warlock's, the Drakh carrier's and the stations' and platforms' are estimates from desktop builds until then.
 SECONDS: dict[str, float] = {
     "babylon5_station_ref": 1247, "isa_victory": 1000, "drakh_carrier": 900, "ea_warlock": 800, "minbari_sharlin": 900, "isa_whitestar": 800, "shadow_battlecrab": 600, "shadow_battlecrab_1500": 600, "shadow_battlecrab_2000": 600, "ea_omega": 532, "narn_gquan": 520, "narn_jadul": 900, "narn_jastat": 700, "ea_asteroid_base": 600, "ea_asteroid_colony": 550, "ea_explorer": 700, "vree_xill": 900, "drazi_stormfalcon": 500, "centauri_vorchan": 517, "centauri_vorchan_ii": 515, "ea_asimov": 441, "ea_mining_transport": 900,
     "brakiri_avioki": 347, "centauri_station": 400, "asteroids": 317, "raider_strike_carrier": 289, "centauri_primus": 277, "centauri_primus_driver": 330, "ea_nova": 274, "ea_hyperion": 249,
@@ -47,7 +47,7 @@ SECONDS: dict[str, float] = {
     "ea_shuttle": 159, "ea_earthforce_one": 300, "ea_survey_shuttle": 210, "saturn_8_transport": 158, "narn_frazi": 150, "raider_fighter": 143, "ea_panama": 120, "skylark_transport": 118,
     "brakiri_bokmai": 116, "drazi_sky_serpent": 112, "starfury_aurora": 110, "centauri_brezebel": 145, "organic_test_hull": 103,
     "minbari_nial": 190, "centauri_sentri": 200, "brakiri_falkosi": 100, "drakh_raider": 300, "drazi_sunhawk": 300, "drazi_warbird": 300, "vorlon_fighter": 130, "vorlon_destroyer": 130, "vorlon_heavy_cruiser": 200, "shadow_fighter": 130, "shadow_scout": 300, "capital_test_cruiser": 75, "ea_atmo_shuttle": 70, "minbari_flyer": 51,
-    "centauri_shuttle": 65, "centauri_blockade_platform": 150, "centauri_blockade_platform_ring": 15, "isa_victory_turret": 45, "narn_jadul_turret": 30, "narn_jastat_turret": 20, "ea_construction_tender": 44, "gamma_leporis_ii": 41, "epsilon_iii": 39, "narn_transport": 37, "jumpgate": 31,
+    "centauri_shuttle": 65, "centauri_blockade_platform": 150, "centauri_blockade_platform_ring": 15, "ea_aegis": 420, "ea_aegis_pod": 20, "ea_aegis_turret": 15, "isa_victory_turret": 45, "narn_jadul_turret": 30, "narn_jastat_turret": 20, "ea_construction_tender": 44, "gamma_leporis_ii": 41, "epsilon_iii": 39, "narn_transport": 37, "jumpgate": 31,
     "ea_nova_interceptor_pair": 30, "ea_nova_swivel_pair": 30, "ea_nova_hangar_pair": 30, "cargo_pod_craft": 18,
     "grid_rapid_gun": 15, "grid_small_turret": 14, "grid_interceptor_battery": 13, "sky_default": 12, "grid_heavy_cannon": 12,
     "grid_interceptor_turret": 12, "grid_heavy_turret": 11, "maintenance_bot": 11, "centauri_primus_big_turret": 9,
@@ -57,7 +57,7 @@ SECONDS: dict[str, float] = {
 DEFAULT_SECONDS = 300.0
 
 # The station takes one runner about 20 minutes whatever the count. Eight parts held until nine new capital hulls came at once, which left
-# every part at 26 minutes; twelve broughtkeepbrought them under the aim of 22, and the stations have added more since.next big hull made it twelve.
+# every part at 26 minutes; the count grows with the hulls, so that every part stays under the aim of 22.
 PARTS = 13
 JOBS = 4  # builds at once on a runner, as scripts/gen_assets.sh
 SPEEDUP = 3.5  # what four builds at once gain on a runner's four threads

@@ -18,6 +18,8 @@ var velocity: Vector3 = Vector3.ZERO
 ## the HUD's hull bar (M2-T08). `hull_part` is the kind of section that sets it, "" while the hull does.
 var hull_fraction: float = -1.0
 var hull_part: String = ""
+## What its hull warns whoever looks at it of, such as a reactor about to blow (`CapitalOverheat`); "" for nothing.
+var warning: String = ""
 ## Radius of a sphere around the target that holds it (its `Damageable`'s), metres; 0 when unknown. Sizes the HUD's target box.
 var bounding_radius: float = 0.0
 ## Damage by main component, 0..1 per zone of `damage_layout` (empty without zones): the HUD's target silhouette.

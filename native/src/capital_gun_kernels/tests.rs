@@ -18,6 +18,7 @@ mod hinged;
 mod one_by_one;
 mod orders;
 mod piloted;
+mod pods;
 mod racked;
 mod ring;
 mod saving;
@@ -420,19 +421,6 @@ fn a_launcher_fires_a_salvo_at_its_target_between_its_cell_and_the_target() {
         assert!((f64::from(length(s.velocity)) - 350.0).abs() < 0.01);
     }
     assert!(run.first_shots(600).is_none(), "reloading for 12 s");
-}
-
-#[test]
-fn a_torpedo_takes_capitals_only() {
-    let mut spec = launcher(ROLE_AC);
-    spec.warhead = WARHEAD_TORPEDO;
-    let mount = Mount::new(1, 1, v(0.0, 0.0, -200.0), v(0.0, 0.0, -1.0), v(0.0, 1.0, 0.0), 45f64.to_radians(), true, 0.0, spec);
-    let bodies = [(1, v(0.0, 0.0, 0.0), 60.0, 1, 0, LIVE), (2, v(0.0, 0.0, -2000.0), 8.0, 0, 1, LIVE)];
-    let mut run = Run::with(rows_of(&bodies, None), mount);
-    assert!(run.first_shots(60).is_none());
-    run.rows.radii[1] = 400.0;
-    run.rows.kinds[1] = 1;
-    assert!(run.first_shots(60).is_some());
 }
 
 #[test]

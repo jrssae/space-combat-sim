@@ -268,12 +268,13 @@ static func near_point_of(id: int, from: Vector3, at: Vector3) -> Vector3:
 	return its_station.nearest_hull(from) if its_station != null else at
 
 
-## Puts how near `ship`, one with sections, is to being lost on `info`.
+## Puts how near `ship`, one with sections, is to being lost on `info`, and what its hull warns of.
 static func note_life(info: TargetInfo, ship: Node) -> void:
 	var life: ShipLife = ShipLife.of(ship)
 	if life != null:
 		info.hull_fraction = life.share
 		info.hull_part = life.part
+	info.warning = CapitalOverheat.warning_of(ship)
 
 
 # The owner's hull (`Damageable.of(parent)`), found once while in the tree: the player's candidate list asks for it for

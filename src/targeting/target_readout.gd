@@ -20,6 +20,7 @@ var velocity: Vector3 = Vector3.ZERO
 ## The hull bar's share and the part that sets it, as in `TargetInfo`; and the radius of a sphere holding it (metres, 0 = unknown).
 var hull_fraction: float = -1.0
 var hull_part: String = ""
+var warning: String = ""  ## `TargetInfo.warning`
 var bounding_radius: float = 0.0
 ## Damage by main component, as in `TargetInfo`.
 var damage_layout: DamageZones.Layout = DamageZones.Layout.NONE

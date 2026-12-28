@@ -20,6 +20,7 @@
     "drazi_stormfalcon": {"distance_m": 1085.7, "fills": 0.238, "hull_m": [705.9, 200.2, 820.0]},
     "drazi_sunhawk": {"distance_m": 425.7, "fills": 0.191, "held_by": "length", "hull_m": [252.1, 79.9, 350.0]},
     "drazi_warbird": {"distance_m": 431.6, "fills": 0.192, "held_by": "length", "hull_m": [252.1, 79.3, 350.0]},
+    "ea_aegis": {"distance_m": 378.2, "fills": 0.397, "hull_m": [347.8, 378.0, 219.4]},
     "ea_asimov": {"distance_m": 837.5, "fills": 0.245, "hull_m": [347.4, 347.4, 600.0]},
     "ea_asteroid_base": {"distance_m": 242.1, "fills": 0.399, "hull_m": [185.1, 168.1, 157.4]},
     "ea_asteroid_colony": {"distance_m": 241.7, "fills": 0.401, "hull_m": [185.1, 168.1, 136.1]},

@@ -9,7 +9,8 @@ extends CapitalRotor
 ## The pieces of the model's `collision`: the shapes of what tilts, and of the housing that only turns.
 const SHAPES_PIECE: String = "pair"
 const HOUSING_PIECE: String = "carriage"
-## Its picture draws until its length spans no more than this, rad: past the hull's far mesh, which has no such pair.
+## Its picture draws until its length spans no more than this, rad: past the hull's far mesh, which has no such pair. A model as big
+## as a part of the hull names a smaller one (`seen_rad`), so that its ship keeps its outline.
 const SEEN_RAD: float = 0.005
 
 ## The hardpoint it stands on, and that hardpoint's section.
@@ -232,7 +233,7 @@ func _build_picture(rig: Dictionary, rig_id: String) -> void:
 	_pitch.name = "Pitch"
 	_pitch.position = _trunnion
 	var holders: Dictionary[String, Node3D] = {}
-	var seen_m: float = float(rig.get("barrel_m", 0.0)) / SEEN_RAD
+	var seen_m: float = float(rig.get("barrel_m", 0.0)) / float(rig.get("seen_rad", SEEN_RAD))
 	for node: Dictionary in rig.get("rig", []):
 		var parent: Node3D = holders.get(str(node.get("parent", "")), visual_pivot)
 		var holder: Node3D = parent

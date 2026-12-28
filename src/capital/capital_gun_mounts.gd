@@ -12,7 +12,7 @@ extends RefCounted
 ## - A mount **locked ahead** (`crosses_ahead`, whatever its weapon does on other mounts) is a fixed gun with no swing whose shots
 ##   turn side to side to cross on the ship's middle line at the target's range, no nearer than its `nearest_crossing_m`.
 ## - A **launcher** covers a cone round its cells' `forward`: the mount's own `arc_deg`, else half its weapon's, else a
-##   120 deg for a missile and a fore 45 deg for a torpedo.
+##   120 deg for a missile and a fore 45 deg for a torpedo. One that turns has an arc, as a pair of guns does.
 ## - A **pair that turns through an arc** (`rig`, `rig_up` and `arc`, a gun's or an interceptor's; `CapitalGunArcs`) aims in the arc's
 ##   own frame: round its turning axis, azimuth 0 the arc's middle. One that `folds` lies on the hull until its ship fights.
 ## - An **interceptor** battery (M10-T13, `interceptors_of`) covers the hemisphere over its base's `up` (its elevation range),
@@ -63,6 +63,9 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 		if kind == "missile":
 			m.merge({"axis": forward, "zero": up, "half_deg": launcher_half_deg(entry, weapon, spec), "on_axis": true,
 					"barrel_m": 0.0})
+			if CapitalGunArcs.has_arc(entry):
+				m.merge(_turning(entry), true)
+				traverse = float((entry["arc"] as Dictionary).get("turn_deg_s", traverse))
 		elif crosses_ahead(entry):
 			m.merge({"axis": forward, "zero": up, "half_deg": 0.0, "pick_half_deg": FIXED_PICK_MARGIN_DEG, "on_axis": true,
 					"barrel_m": float(entry.get("barrel_m", 0.0)), "crossing_m": float(entry["nearest_crossing_m"]),

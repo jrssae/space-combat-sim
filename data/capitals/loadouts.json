@@ -951,6 +951,29 @@
    "launches": {},
    "lays_mines": null
   },
+  "ea_aegis": {
+   "task": "T302",
+   "class": "cruiser",
+   "hull": 10000,
+   "damage_scale": 2.6,
+   "jump": "none",
+   "post": true,
+   "weapons": {
+    "ea_particle_cannon_heavy": 1,
+    "ea_torpedo": 2,
+    "ea_plasma_medium": 3
+   },
+   "tubes": {
+    "ea_torpedo": {
+     "a_launcher": 2,
+     "rounds_a_tube": 10
+    }
+   },
+   "heat_exchangers": {"sections": ["exchanger_1", "exchanger_2", "exchanger_3"], "explodes_after_s": 60, "from_m": 47.0},
+   "interceptors": {},
+   "launches": {},
+   "lays_mines": null
+  },
   "minbari_sharlin": {
    "task": "T28",
    "class": "capital",

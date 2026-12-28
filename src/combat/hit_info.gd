@@ -23,6 +23,8 @@ const CAUSE_BEAM: StringName = &"beam"
 ## A ship that never becomes a hulk (Vorlons, Shadows; M10-T10, `CapitalData.never_hulk`) was disabled and blew instead: no
 ## shooter, no kill credit.
 const CAUSE_NO_HULK: StringName = &"no_hulk"
+## Its reactor overheated and blew (`CapitalOverheat`): no shooter, no kill credit.
+const CAUSE_OVERHEAT: StringName = &"overheat"
 
 ## Instance id of the `Damageable` (or its ship) that was hit.
 var target_id: int = 0

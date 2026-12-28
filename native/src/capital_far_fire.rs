@@ -384,6 +384,10 @@ fn roll_mount<'a, F: Fn(i64) -> Option<usize>>(
             laid_s += turned.max(lifted).min(turn_s);
         }
     }
+    // A launcher that turns brings its tubes round in that time too.
+    if m.spec.launcher && m.arc.is_some() && !m.turn_tubes(&basis, normalized(sub(aim, pivot)), now_s - from_s) {
+        return;
+    }
     // The shots its cycle gives since the last roll: none it was already owed before, so a long wait fires no burst.
     let mut t = if m.ready_at.is_finite() { m.ready_at.max(laid_s) } else { laid_s };
     let mut n: u32 = 0;

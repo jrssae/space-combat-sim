@@ -211,6 +211,7 @@ static func compute_readout(target: TargetInfo, ship_pos: Vector3, ship_vel: Vec
 	out.velocity = target.velocity
 	out.hull_fraction = target.hull_fraction
 	out.hull_part = target.hull_part
+	out.warning = target.warning
 	out.bounding_radius = target.bounding_radius
 	out.damage_layout = target.damage_layout
 	out.damage_zones = target.damage_zones

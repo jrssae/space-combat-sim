@@ -57,11 +57,13 @@ def _round_frame(axis: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 
 class Solids(Heap):
-    """A module's solids. Every ``solid`` one is also a collision hull."""
+    """A module's solids. Every ``solid`` one is also a collision hull. A subclass draws in a frame of its own with another ``place``."""
+
+    place = staticmethod(place)
 
     def loft(self, loops: Sequence[Sequence[Point]], role: str, crease_deg: float = 1.0, solid: bool = False) -> None:
         """A closed body over loops of as many points each."""
-        at = [place(loop) for loop in loops]
+        at = [self.place(loop) for loop in loops]
         tris = rings(at)
         self.solids.append(tris)
         self.add(rounded(tris, crease_deg), role, np.concatenate(at) if solid else None)
@@ -92,7 +94,7 @@ class Solids(Heap):
     def hoop(self, section: Sequence[tuple[float, float]], role: str, sides: int, crease_deg: float = 35.0) -> None:
         """A ring about the upright axis whose cut is the convex ``section``, (radius, height)."""
         a = 2.0 * np.pi * np.arange(sides + 1) / sides
-        loops = [place([(r * np.cos(q), r * np.sin(q), h) for r, h in section]) for q in a]
+        loops = [self.place([(r * np.cos(q), r * np.sin(q), h) for r, h in section]) for q in a]
         loops[-1] = loops[0]
         tris = rings(loops, (False, False))
         self.solids.append(tris)
@@ -108,7 +110,7 @@ class Solids(Heap):
 
     def hull(self, points: np.ndarray | Sequence[Point]) -> None:
         """A collision hull round some points of the platform's frame."""
-        self.hulls.append(place(points).reshape(-1, 3))
+        self.hulls.append(self.place(points).reshape(-1, 3))
 
 
 def reach(points: np.ndarray) -> np.ndarray:

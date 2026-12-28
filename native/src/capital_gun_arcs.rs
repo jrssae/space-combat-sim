@@ -5,10 +5,11 @@
 //! to its ship's helm. No engine type in this file but the maths builtins, and nothing allocated per tick.
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
-use godot::builtin::Vector3;
+use godot::builtin::{Basis, Vector3};
 
 use crate::capital_gun_kernels::Mount;
-use crate::turret_kernels::{Aim, Frame, Gun, aim_by, angles_of, direction_of, rig};
+use crate::turret_kernels::{Aim, Frame, Gun, aim_by, angles_of, direction_of, frame, rig};
+use crate::v3::{normalized, xform};
 
 /// A neighbor turns past abeam toward the other only while the other stays at least `keep_off` off its own way back.
 const ABEAM: f64 = FRAC_PI_2;
@@ -85,6 +86,8 @@ pub struct Arc {
     /// Where a battery wants its barrels this tick (a gun lays itself as it aims), and how long it has had nothing to aim at, s.
     pub want: Option<(f64, f64)>,
     pub idle_s: f64,
+    /// A launcher's: how far off its tubes a target may lie for a round to leave, rad; 0 for a gun, whose barrels point at it.
+    pub launch: f64,
 }
 
 impl Arc {
@@ -105,6 +108,7 @@ impl Arc {
             least: 0.0,
             want: None,
             idle_s: 0.0,
+            launch: 0.0,
         }
     }
 
@@ -280,6 +284,33 @@ impl Mount {
             None => arc.lay(self.azimuth, self.elevation, 0.0, 0.0, self.min_elevation, gun.traverse_rad_s * dt, gun.elevation_rad_s * dt),
         };
         direction_of(f, self.azimuth, self.elevation)
+    }
+}
+
+impl Mount {
+    /// The mount's frame on its ship's `basis`, its pivot at `pivot` (World).
+    pub fn frame_at(&self, basis: &Basis, pivot: Vector3) -> Frame {
+        Frame { pivot, ..frame(basis, Vector3::ZERO, Vector3::ZERO, self.axis, self.zero) }
+    }
+
+    /// The way a launcher's tubes look now (World, unit): its cells' own axis, or for one that turns where it points.
+    pub fn cell_way(&self, basis: &Basis) -> Vector3 {
+        match self.arc {
+            Some(_) => direction_of(&self.frame_at(basis, Vector3::ZERO), self.azimuth, self.elevation),
+            None => normalized(xform(basis, self.axis)),
+        }
+    }
+
+    /// Turns a launcher on an arc for `dt` seconds toward `toward` (World, unit). Whether a round may leave: its tubes look that way as
+    /// near as they can. A launcher without an arc always may.
+    pub fn turn_tubes(&mut self, basis: &Basis, toward: Vector3, dt: f64) -> bool {
+        let Some(arc) = self.arc else {
+            return true;
+        };
+        let (azimuth, elevation) = angles_of(&self.frame_at(basis, Vector3::ZERO), toward);
+        let (turn, lift) = (self.spec.traverse_rad_s * dt, self.spec.elevation_rad_s * dt);
+        (self.azimuth, self.elevation) = arc.lay(self.azimuth, self.elevation, azimuth, elevation, self.min_elevation, turn, lift);
+        between((self.azimuth, self.elevation), arc.nearest(azimuth, elevation, self.min_elevation)) <= LAID_RAD
     }
 }
 

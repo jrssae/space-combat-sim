@@ -18,6 +18,9 @@ extends RefCounted
 ## A mount whose barrels stand far apart round the hull itself (a ring of guns) says `meet_m`: its bolts meet at the target, no nearer
 ## than that, and nothing of its own ship is in their way.
 ##
+## A launcher that turns (a pod of tubes) says `launch_deg`: how far off its tubes a target may lie for a round to leave. It turns first, as
+## near as it can, at the arc's `turn_deg_s`, and each round starts at the mouth of the tube whose turn it is (`pitch_muzzles`).
+##
 ## A model whose barrels are of two kinds says which are whose: `interceptor_barrels`, and `beam_barrels` for a beam of its own
 ## (`BeamMounts`, `turret`). A turret that folds away (`folds`) rises in its model's `deploy_s`.
 
@@ -44,6 +47,7 @@ static func of_entry(entry: Dictionary) -> Dictionary:
 	if ahead.length() < 1e-3:  # it stands on a face that looks dead ahead or astern: its bearings count from where its barrels rest
 		ahead = JsonFile.vec3(entry.get("forward"), Vector3.UP).slide(up)
 	ahead = ahead.normalized()
+	var launch: float = float(arc.get("launch_deg", 0.0))
 	var at: Vector3 = JsonFile.vec3(entry.get("position"), Vector3.ZERO).slide(up).slide(ahead)
 	var out: Vector3 = at.normalized() if at.length() > 1e-3 else ahead.cross(up)
 	var from: float = deg_to_rad(float(arc.get("from_deg", 0.0)))
@@ -63,8 +67,8 @@ static func of_entry(entry: Dictionary) -> Dictionary:
 		"half_deg": 90.0 - float(tilt[0]),
 		"pick_half_deg": 90.0 - float(tilt[0]),
 		"on_axis": hinge,
-		"cone_axis": middle if hinge else up if full else (middle * cos(mid_tilt) + up * sin(mid_tilt)).normalized(),
-		"cone_half_deg": 0.0 if hinge else 90.0 - float(tilt[0]) if full \
+		"cone_axis": middle if hinge or launch > 0.0 else up if full else (middle * cos(mid_tilt) + up * sin(mid_tilt)).normalized(),
+		"cone_half_deg": 0.0 if hinge else launch if launch > 0.0 else 90.0 - float(tilt[0]) if full \
 				else minf(CONE_HALF_LEVEL_DEG + float(tilt[1]) - float(tilt[0]), CONE_HALF_MAX_DEG),
 		"arc": {
 			"half_deg": rad_to_deg(0.5 * absf(to - from)),
@@ -75,6 +79,7 @@ static func of_entry(entry: Dictionary) -> Dictionary:
 			"floor_deg": low,
 			"neighbor": arc.get("neighbor", {}),
 			"meet_m": float(entry.get("meet_m", 0.0)),
+			"launch_deg": launch,
 		},
 	}
 
@@ -100,6 +105,8 @@ static func join(rows: Object, mounts: Array[Dictionary], indices: Dictionary[St
 				float(beside.get("keep_off_deg", 0.0)), float(beside.get("near_deg", 0.0)), float(beside.get("near_tilt_deg", 0.0)))
 		if float(arc["rest_tilt_deg"]) != 0.0:
 			rows.set_mount_rest_tilt(index, arc["rest_tilt_deg"])
+		if float(arc["launch_deg"]) > 0.0:
+			rows.set_mount_launch(index, arc["launch_deg"])
 		if not (arc["floor_deg"] as PackedFloat64Array).is_empty():
 			rows.set_mount_floor(index, arc["floor_deg"])
 		var rig: Dictionary = TurretRig.entry_of(str(m.get("rig", "")))
@@ -117,6 +124,14 @@ static func join(rows: Object, mounts: Array[Dictionary], indices: Dictionary[St
 			rows.set_mount_meeting(index, m["arc"]["meet_m"])
 		turning.append(str(m["name"]))
 	return turning
+
+
+## The line through a ship (its own frame) that its launchers turn about, from its `mounts`; zero without one.
+static func launchers_turn_about(mounts: Array[Dictionary]) -> Vector3:
+	for m: Dictionary in mounts:
+		if m.has("arc") and str(m["kind"]) == "missile":
+			return m["axis"]
+	return Vector3.ZERO
 
 
 # The muzzles of `rig` its list `whose` names; all of them when it has no such list.

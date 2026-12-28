@@ -100,6 +100,7 @@ WEIGHTS: dict[str, float] = {
     "integration/test_station_goto.gd": 130,
     "integration/test_heavy_cannon.gd": 125,
     "integration/test_centauri_blockade_platform.gd": 90,  # from a local run
+    "integration/test_ea_aegis.gd": 120,  # from a local run
     "integration/test_centauri_primus.gd": 121,
     "integration/test_station_attacked.gd": 121,
     "integration/test_gate_run_in_drift.gd": 120,

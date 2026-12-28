@@ -1,0 +1,8 @@
+{"scenario_id": "ea_aegis_post", "title": "Aegis on post", "description": "One Aegis defense platform guards an empty stretch of space, and a Hyperion gone renegade comes for it. Watch, or fly in yourself.", "system_id": "local",
+ "anchor": {"place": "babylon5", "at": [-26000, 14000, 61000]}, "epoch": 540148,
+ "player": {"position": [1400, 350, 1900], "forward": [-0.55, -0.1, -0.8], "faction": "earth_alliance", "home": "none"},
+ "relations": [{"a": "earth_alliance", "b": "renegades", "relation": "hostile"}],
+ "platforms": [
+   {"type": "ea_aegis", "faction": "earth_alliance", "name": "AEGIS", "centre": [0, 0, 0], "forward": [0, 0, -1]}],
+ "capitals": [
+   {"type": "ea_hyperion", "faction": "renegades", "name": "RENEGADE HYPERION", "offset": [0, 0, -9000], "forward": [0, 0, 1]}]}

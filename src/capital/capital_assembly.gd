@@ -63,6 +63,7 @@ static func build(ship: CapitalShip, loaded: ShipSpec, display_name: String) -> 
 	BellPaint.wear(ship)
 	ship.mooring = Mooring.add_to(ship)
 	ship.post = CapitalPost.add_to(ship)
+	CapitalOverheat.add_to(ship)
 	return true
 
 
