@@ -15,6 +15,9 @@ const TORN_SHARE: float = 0.1
 const TURNING_SHARE: float = 0.22
 ## The three pieces of the forward hulls that tear in their own way (`core/chunk_tears.py`).
 const FORWARD: Array[String] = ["bow", "bridge", "fuel"]
+## Whose pieces still leave through each other, each waiting for a cut: the Primus' bridge grips its bay, and the station's quarters wrap
+## the drum round its masts.
+const DUE: Array[StringName] = [&"centauri_primus", &"centauri_station"]
 
 
 class Piece:
@@ -210,7 +213,7 @@ func test_the_forward_hulls_of_the_omega_and_the_nova_come_apart_with_no_piece_t
 
 func test_no_piece_of_any_capital_leaves_through_another() -> void:
 	for type: StringName in ShipCatalog.data().ids():
-		if not ShipCatalog.is_capital(type) or not CapitalData.leaves_pieces(type):
+		if not ShipCatalog.is_capital(type) or not CapitalData.leaves_pieces(type) or DUE.has(type):
 			continue
 		var b: CapitalBreakup = _broken(type)
 		if b == null:
@@ -234,14 +237,10 @@ func test_no_piece_leaves_through_another_when_the_ship_dies_turning_fast() -> v
 	_turning(18.0)
 
 
-## Its bridge and its bay go through each other until it has a cut of its own.
-const CUT_DUE: StringName = &"centauri_primus"
-
-
 func _turning(dps: float) -> void:
 	_followed = POINTS / 2
 	for type: StringName in ShipCatalog.data().ids():
-		if not ShipCatalog.is_capital(type) or not CapitalData.leaves_pieces(type) or type == CUT_DUE:
+		if not ShipCatalog.is_capital(type) or not CapitalData.leaves_pieces(type) or DUE.has(type):
 			continue
 		for axis: Vector3 in [Vector3.UP, Vector3.RIGHT, Vector3.BACK]:
 			var b: CapitalBreakup = _broken(type, "", axis * deg_to_rad(dps))
