@@ -66,8 +66,8 @@ while the cockpit interior is shown.
 Small craft cast none (500 of them in four cascades is the cost the light budget avoids) and are shaded by the rest. What stands
 inside a station's halls and bays is on `LightRig.INTERIOR_LAYER`, which the star's light leaves out, since a shadow map over
 8 km cannot keep the sun out of a 40 m hall: lamps, glow and ambient light it. The omni slots light every
-layer. Only the key star casts shadows, and only the station and the capitals cast them. Cost on the RX 6950 XT, the station at 1 km: 0.49 to 0.59 ms GPU a frame, 55 to 184 draw calls; M7-T13
-measures it under load. Each section of the station casts through a lighter twin (`ShadowLod`; [far-meshes](capital-ships/far-meshes.md)). A ship inside a hall or a bay is on the interior layer while it is there (`InteriorLight`: on its
+layer. Only the key star casts shadows, and only the station and the capitals cast them. Cost on the RX 6950 XT, the station at 1 km: 0.49 to 0.59 ms GPU a frame, 55 to 184 draw calls.
+Each section of the station casts through a lighter twin (`ShadowLod`; [far-meshes](capital-ships/far-meshes.md)). A ship inside a hall or a bay is on the interior layer while it is there (`InteriorLight`: on its
 rack and rail by `LaunchDirector`, in the main docking bay's mouth and void and the cargo bay by `InteriorZones`' trigger volumes).
 A ship in the main docking bay is on `LightRig.BAY_CRAFT_LAYER` too, which the star also leaves out: the bay's red craft lamps
 (`BayLights.craft_lamps`, emitters lit only while a craft is near, fading toward the mouth) light that layer alone.
