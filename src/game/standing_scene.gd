@@ -137,6 +137,11 @@ func in_hearing(struck_s: Dictionary[int, float], since_s: float) -> Array[Stand
 	return heard
 
 
+## Who speaks for the ship of `marker` on the radio.
+static func speaker_of(marker: Targetable) -> StringName:
+	return StringName("standing_%s" % marker.display_name.to_snake_case())
+
+
 ## What is true of the ship of `marker` of what a radio line may claim (`StandingCalls.FACTS`).
 static func facts_of(marker: Targetable) -> PackedStringArray:
 	var out := PackedStringArray()

@@ -136,6 +136,7 @@ src/encounters/encounter_event.gd      RefCounted, pure: one event's kind, ships
 src/encounters/encounter_director.gd   node under Main (pausable): pools, starts, the cap, releases; `encounter_placer.gd` places a ship, `encounter_pools.gd` reads the pools file
 src/encounters/encounter_console.gd    command and provider `encounters`
 src/encounters/free_flight_events.gd   the one owner of the event in progress (`free_flight_event.gd`); `encounter_watch.gd` says when a raid or a patrol is over
+src/encounters/free_flight_objectives.gd  its objectives (`event_objective.gd`, `capital_event_objective.gd`); `civilian_watch.gd` says when a civilian is lost or safe
 src/encounters/capital_encounters.gd   warships in free flight, on a clock of their own (docs/missions/fleets.md "Capital encounters"); `capital_event_data.gd`, `capital_event_spot.gd`
 data/encounters/free_flight.json       the pools built when encounters turn on, and the kinds' weights
 tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/fixtures/encounters/small.json
@@ -146,6 +147,12 @@ tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/f
   or adrift; the ship it was about is safe or lost; or its time is up (raid 7 minutes, raid on the station 10, patrol 5, a capital
   encounter its `stay_s` and 3 minutes for a fleet that never comes). Then one is drawn, a capital encounter that is due first. Civilian traffic is
   no event and goes on. The console may force one during another, and says so.
+- **Events as objectives** (Q604, `FreeFlightObjectives`). A civilian's call for help ("PROTECT <ship>"), a raid on Babylon 5 ("DEFEND BABYLON 5",
+  with a call from Control), and each capital encounter whose data has an `objective` show as a mission's objectives do: the target menu, the
+  HUD's list, and the pause menu read one `ObjectiveSource` (`GameServices.objectives`), which the mission or free flight fills. One
+  comes with its radio call, the nearest first, at most three; when it ends the HUD's status line says `OBJECTIVE COMPLETE` or `FAILED`
+  for 6 s. None is for a side hostile to the player or to a friend of his. A call for help with no event in progress is an event of its own,
+  over when the ship is lost, safe, or unhurt for 30 s, at most 4 minutes.
 - **Plan.** Event `i` is due `interval * (1 + 0.5 * (2u - 1))` of encounter time (sim seconds with encounters on) after event
   `i - 1` started, or was over when it was an event that others wait for (event 0: after encounters turn on), so gaps run from half to one and a half intervals (60-180 s at the default
   120) whatever held an event back (M7-T56: an absolute slot let one held event bunch the next ones up behind it). Its kind (weights raid 0.4, patrol 0.25, traffic 0.35

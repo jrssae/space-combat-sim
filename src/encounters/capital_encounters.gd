@@ -272,6 +272,9 @@ func _start(i: int) -> bool:
 			func() -> StringName: return story.outcome if story != null else FreeFlightEvent.GONE)
 	if not groups[0].hulls().is_empty():
 		current.subject = groups[0].hulls()[0].targetable
+	story.objective = CapitalEventObjective.of(services, event, groups, story)
+	if story.objective != null:
+		current.objectives.append(story.objective)
 	_call(places)
 	story.tell(&"start")
 	return true
@@ -400,14 +403,14 @@ func _step_play() -> void:
 	if story.near and not was_near:
 		_near()
 	_acts.step()
+	var how: StringName = story.ending()
+	if not how.is_empty():
+		_decided(how)  # with one side lost it is over, though the other may be on its way still
 	if not _due().all(func(g: FleetGroup) -> bool: return g.state == FleetGroup.State.HERE):
 		if _phase_s >= float(event["stay_s"]) + ARRIVE_MOST_S:
 			_end()
 		return
-	var how: StringName = story.ending()
-	if not how.is_empty():
-		_decided(how)
-	elif _phase_s >= float(event["stay_s"]) or _acts.cleared and _quiet_s >= PART_S:
+	if how.is_empty() and (_phase_s >= float(event["stay_s"]) or _acts.cleared and _quiet_s >= PART_S):
 		_decided(CapitalEventStory.OVER if story.near or event["near_m"] >= CapitalEventSpot.FAR_M else CapitalEventStory.IGNORED)
 	_quiet_s = _quiet_s + CHECK_S if (not story.outcome.is_empty() or _acts.cleared) and not _hunts_on() else 0.0
 	if (_phase_s >= float(event["stay_s"]) or _quiet_s >= (PART_S if _acts.cleared else QUIET_S)) and _acts.ready_to_leave():
@@ -527,4 +530,7 @@ func _call(places: Array[Dictionary]) -> void:
 	var middle := Vector3.ZERO
 	for place: Dictionary in places:
 		middle += (place["at"] as Vector3) / float(places.size())
-	_say(&"capital_encounter", SPEAKER, text.format({"km": roundi(middle.distance_to(services.ship.global_position) / 1000.0)}))
+	text = text.format({"km": roundi(middle.distance_to(services.ship.global_position) / 1000.0)})
+	if story.objective != null and event["objective"]["on"] == &"start":
+		story.objective.asked_by = text
+	_say(&"capital_encounter", SPEAKER, text)

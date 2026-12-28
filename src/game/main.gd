@@ -430,9 +430,9 @@ func respawn() -> void:
 		services.start_with_hull_launch()
 
 
-## Every objective of the running mission (`ObjectiveBook.snapshot`), empty outside one: the pause menu's objectives source.
+## Every objective of the running mission or of free flight's event (`ObjectiveSource`): the pause menu's objectives source.
 func objectives() -> Array[Dictionary]:
-	return mission.objectives() if mission != null else ([] as Array[Dictionary])
+	return services.objectives.snapshot()
 
 
 func _on_player_destroyed(_info: HitInfo) -> void:

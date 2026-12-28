@@ -9,6 +9,8 @@ extends CommsOrders
 
 ## A stopped ship was not freed in time: it counts as lost.
 signal ship_lost(body: Node3D)
+## A stopped ship calls for help, in the player's hearing.
+signal calls_out(marker: Targetable)
 
 const PATH: String = "res://data/encounters/stopped_ships.json"
 const CHECK_S: float = 0.5
@@ -105,11 +107,12 @@ func _forget_the_gone() -> void:
 		var cap := body as CapitalShip
 		if body == null or (cap != null and (cap.is_queued_for_deletion() or JumpCapability.is_destroyed(cap))):
 			_entries.erase(id)
-			_forget_speaker(_speaker_of(id))
+			_forget_speaker(StringName("stopped_%d" % id))
 
 
-static func _speaker_of(id: int) -> StringName:
-	return StringName("stopped_%d" % id)
+## Who speaks for `body` on the radio.
+static func speaker_of(body: Node) -> StringName:
+	return StringName("stopped_%d" % body.get_instance_id())
 
 
 # One look at stopped ship `body`. True once it is free and gets under way.
@@ -126,7 +129,8 @@ func _held(body: Node3D, ship_name: String, faction: StringName, raiders: Packed
 	var at: Vector3 = TierDirector.flying_position(body)
 	if not entry.said:
 		entry.said = true
-		_call(body, ship_name, faction, "wreck_lines" if body is CapitalShip and (body as CapitalShip).is_hulk() else "lines")
+		if _call(body, ship_name, faction, "wreck_lines" if body is CapitalShip and (body as CapitalShip).is_hulk() else "lines"):
+			calls_out.emit(Targetable.of(body))
 	var near_sq: float = float(rules["near_m"]) ** 2
 	for raider: Vector3 in raiders:
 		if raider.distance_squared_to(at) <= near_sq:
@@ -142,15 +146,16 @@ func _held(body: Node3D, ship_name: String, faction: StringName, raiders: Packed
 	return not entry.stopped
 
 
-# The ship says one of `lines` (their key in the file), when the player is near enough to hear.
-func _call(body: Node3D, ship_name: String, faction: StringName, lines: String) -> void:
+# The ship says one of `lines` (their key in the file), when the player is near enough to hear. Whether he is.
+func _call(body: Node3D, ship_name: String, faction: StringName, lines: String) -> bool:
 	if services.ship == null or not is_instance_valid(services.ship) \
 			or services.ship.global_position.distance_to(TierDirector.flying_position(body)) > float(rules["heard_m"]):
-		return
+		return false
 	var said: Array = rules[lines]
-	var speaker: StringName = _speaker_of(body.get_instance_id())
+	var speaker: StringName = speaker_of(body)
 	_ensure_speaker(speaker, ship_name, ship_name.to_upper(), faction)
 	_say(&"ship_stopped", speaker, str(said[posmod(hash(ship_name), said.size())]).format({"NAME": ship_name.to_upper()}))
+	return true
 
 
 func _count(wanted: Callable) -> int:

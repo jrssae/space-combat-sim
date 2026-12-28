@@ -63,7 +63,7 @@ func open() -> String:
 	var candidates: Array[TargetInfo] = services.ship.targeting.candidates()
 	menu.subsystems_of = _subsystems_of
 	menu.class_of = TargetMenuFacts.class_text
-	menu.open(candidates, services.ship.global_position, services.combatant.faction, _objectives(), launch_base_id())
+	menu.open(candidates, services.ship.global_position, services.combatant.faction, services.objectives.targets(), launch_base_id())
 	last_open_usec = Time.get_ticks_usec() - started
 	last_candidates = candidates.size()
 	opens += 1
@@ -230,30 +230,6 @@ func _carry_out(picked: Dictionary) -> void:
 		TargetMenu.ACTION_CLEAR_WAYPOINT:
 			waypoint.clear_pick()
 			last_pick = String(action)
-
-
-# The mission's active objectives that name an actor in play or a fixed place, in the mission's order.
-func _objectives() -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	var runner: MissionRunner = services.mission
-	if runner == null or runner.api == null or runner.stage == null:
-		return out
-	for objective: Dictionary in runner.api.book.active():
-		var subject: Dictionary = runner.api.book.subject(objective["id"])
-		var entry: Dictionary = {"text": HudLayout.objective_text(objective)}
-		for actor: String in subject["actors"] as PackedStringArray:
-			var at: Variant = runner.stage.local_position(actor)
-			if at != null:
-				var id: int = runner.stage.target_id(actor)
-				entry.merge({"label": actor, "target_id": id, "point": null, "position": at,
-						"near": Targetable.near_point_of(id, services.ship.global_position, at)})
-				break
-		if not entry.has("label") and subject["point"] != null:
-			var point: UniversePos = subject["point"]
-			entry.merge({"label": String(objective["id"]), "target_id": 0, "point": point, "position": services.world.universe_to_local(point)})
-		if entry.has("label"):
-			out.append(entry)
-	return out
 
 
 # Where the pilot's waypoint is this frame, World-local, or null once its contact is gone.

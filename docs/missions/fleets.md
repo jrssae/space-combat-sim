@@ -114,6 +114,10 @@ starts, a side is there, the player is near, or it ends (`CapitalEventStory`: wo
 When it is over, a ship that opens its own jump point first turns to where nobody is in the way (`HullRoom.clear_way`), and one that can only leave through the
 gate waits for its fighters facing it.
 
+**The player's part.** An encounter in which sides fight, or a ship asks for help, has an `objective` (`{text, side, on, of, until}`): "Support {ship}",
+"Escort {ship}". It shows in the target menu, the HUD's list, and the pause menu with the radio call it names (`on`, the event's `call` by default),
+and is done or failed as the encounter ends for that `side`. Ships that only pass, stand by, or trade have none.
+
 **What is said.** One thought a call, to somebody: `All craft: ...` from Control, `Babylon Control, <ship>. ...` to it. Whole kilometers. No jokes.
 
 `encounters force capital <id>` starts one now; `encounters status capital` lists them; `capital_encounters.story` says how the one in play stands.

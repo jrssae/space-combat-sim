@@ -4,6 +4,9 @@ extends RefCounted
 ## is under fire when its hull has lost points since the last look with an enemy of its about. The radio carries one such call each
 ## `gap_s`, and none from the same ship again within `ship_gap_s`; the ship that lost most calls.
 
+## `marker`'s ship has called, or will as soon as the radio is free.
+signal calls_out(marker: Targetable)
+
 ## A civilian ship in play as this reads it.
 class Civilian extends RefCounted:
 	var marker: Targetable = null
@@ -45,6 +48,7 @@ func step(ships: Array[Civilian], gap_s: float, ship_gap_s: float, now_s: float)
 func called(ship: Civilian, now_s: float) -> void:
 	_called_s[ship.id] = now_s
 	_last_s = now_s
+	calls_out.emit(ship.marker)
 
 
 ## Another ship flies the body of `id` now.

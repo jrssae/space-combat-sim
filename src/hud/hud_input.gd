@@ -142,7 +142,7 @@ var waypoint_id: int = 0
 ## Which script set the waypoint above and when ("" for none): it changes whenever the script sets one anew, so the later of
 ## it and the pilot's own pick can win (`HudWaypoint`).
 var waypoint_key: String = ""
-## The running mission's active objectives (M5-T05), `ObjectiveBook.active()`: `{id, text, primary, state}`; empty outside a
+## The active objectives (`ObjectiveSource.active()`), a mission's or free flight's events': `{id, text, primary, state}`; empty outside a
 ## mission.
 var objectives: Array[Dictionary] = []
 ## The ships the mission has the player protect (M7-T54: the escorted civilian), each `{name, hull}` (hull 0..1, 0 once lost):

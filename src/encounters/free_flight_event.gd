@@ -7,6 +7,8 @@ const RAID: StringName = &"raid"
 const STATION_RAID: StringName = &"station_raid"
 const PATROL: StringName = &"patrol"
 const CAPITAL: StringName = &"capital"
+## A civilian that calls for help while nothing else is in progress; one during an event is a part of that.
+const MAYDAY: StringName = &"mayday"
 
 ## How one ends: its enemies are beaten or gone; what it was about is safe, or lost; its time is up; its ships are gone from play;
 ## the console dropped it. A capital encounter's are `CapitalEventStory`'s.
@@ -27,6 +29,8 @@ var since_s: float = 0.0
 var most_s: float = 0.0
 ## Says how it has ended, "" while it goes on. A lambda: a `Callable` of a `RefCounted`'s method does not keep that alive.
 var watch: Callable = Callable()
+## The player's part in it.
+var objectives: Array[EventObjective] = []
 var how: StringName = &""
 var ended_s: float = 0.0
 

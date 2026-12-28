@@ -8,7 +8,7 @@ extends Node
 ## The player does not respawn in a mission: on the player's death the runner cancels the pending respawn and the mission is
 ## lost. The result, with the player's counters (`DebriefRecorder`), goes to `Game` (`last_result`, the `DEBRIEF` state). Main
 ## stays in space for `DEBRIEF_DELAY_S` of sim time, with the result on the HUD, and then `Game` shows the debrief (D56).
-## It hands the HUD the active objectives, the mission's waypoint and the result line (`Hud.extra_input`), and the pause menu
+## It hands the HUD the mission's waypoint and the result line (`Hud.extra_input`), and the target menu, the HUD's list and the pause menu
 ## the whole book (`objectives()`). The mission's dialog file is loaded into the API's `dialog_book` and a `CommsPanel` shows the
 ## lines the script says (D53); a dialog file that does not validate stops the mission from starting, and so does a camera shot in
 ## the scenario's `cinematics` that does not (D55).
@@ -117,6 +117,7 @@ func _ready() -> void:
 	recorder.services = services
 	add_child(recorder)
 	services.hud.extra_input = fill_hud_input
+	services.objectives.fill(objectives, objective_targets)
 	MissionConsole.register(DebugConsole.registry, self)
 	ControlCheckConsole.register(DebugConsole.registry, self)
 	# The first step starts once Main is ready (deferred), before the first tick and before any console startup script.
@@ -127,6 +128,8 @@ func _exit_tree() -> void:
 	DebugConsole.registry.unregister_owner(self)
 	if services != null and is_instance_valid(services.hud) and services.hud.extra_input == Callable(self, &"fill_hud_input"):
 		services.hud.extra_input = Callable()
+	if services != null:
+		services.objectives.leave(objectives)
 	if api != null:
 		api.release()
 	if stage != null:
@@ -164,12 +167,34 @@ func objectives() -> Array[Dictionary]:
 	return api.book.snapshot() if api != null else ([] as Array[Dictionary])
 
 
-## The mission's part of this frame's HUD: the active objectives, its waypoint (unless a route already marks one) and, once
+## The mission's active objectives that name an actor in play or a fixed place, in the mission's order (`ObjectiveSource`).
+func objective_targets() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if api == null or stage == null:
+		return out
+	for objective: Dictionary in api.book.active():
+		var subject: Dictionary = api.book.subject(objective["id"])
+		var entry: Dictionary = {"text": HudLayout.objective_text(objective)}
+		for actor: String in subject["actors"] as PackedStringArray:
+			var at: Variant = stage.local_position(actor)
+			if at != null:
+				var id: int = stage.target_id(actor)
+				entry.merge({"label": actor, "target_id": id, "point": null, "position": at,
+						"near": Targetable.near_point_of(id, services.ship.global_position, at)})
+				break
+		if not entry.has("label") and subject["point"] != null:
+			var point: UniversePos = subject["point"]
+			entry.merge({"label": String(objective["id"]), "target_id": 0, "point": point, "position": services.world.universe_to_local(point)})
+		if entry.has("label"):
+			out.append(entry)
+	return out
+
+
+## The mission's part of this frame's HUD: its waypoint (unless a route already marks one) and, once
 ## over, the result as the status line.
 func fill_hud_input(input: HudInput) -> void:
 	if api == null:
 		return
-	input.objectives = api.book.active()
 	for ship_name: String in api.hull_bars:
 		input.escorts.append({"name": ship_name, "hull": stage.hull_fraction(ship_name)})
 	if not input.has_waypoint:

@@ -52,12 +52,22 @@ func _ready() -> void:
 				"doc": "How long it has lasted (-1 with none)"},
 		&"most_s": {"get": func() -> float: return now().most_s if now() != null else -1.0, "unit": "s", "doc": "How long it may last"},
 		&"last": {"get": func() -> String: return past[-1].summary() if not past.is_empty() else "none", "doc": "The last one over, and how it ended"},
+		&"objectives": {"get": func() -> String: return _objectives(), "doc": "The player's part in it: what shows as an objective now"},
 		&"begun": {"get": func() -> int: return begun, "doc": "Events begun so far"},
 	}), self)
 
 
 func _exit_tree() -> void:
 	DebugConsole.registry.unregister_owner(self)
+
+
+func _objectives() -> String:
+	var out := PackedStringArray()
+	for event: FreeFlightEvent in open:
+		for objective: EventObjective in event.objectives:
+			if objective.state == ObjectiveBook.ACTIVE:
+				out.append(objective.text())
+	return ", ".join(out) if not out.is_empty() else "none"
 
 
 ## Whether no event is in progress.

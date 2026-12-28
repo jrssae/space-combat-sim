@@ -14,7 +14,7 @@ func test_nav_beta_is_listed_with_the_escort_objective() -> void:
 	assert_eq(api().objective_state(&"escort"), ObjectiveBook.ACTIVE)
 	assert_eq((api().book.subject(&"escort")["actors"] as PackedStringArray)[0], "NAV BETA", "the escort is about NAV BETA first")
 	var listed: Dictionary = {}
-	for entry: Dictionary in main.target_menu._objectives():
+	for entry: Dictionary in main.services.objectives.targets():
 		listed[String(entry["label"])] = entry
 	assert_true(listed.has("NAV BETA"), "the target menu's objectives list NAV BETA from the hand-over: %s" % str(listed.keys()))
 	assert_ne(int((listed.get("NAV BETA", {}) as Dictionary).get("target_id", 0)), 0, "as the buoy itself, to pick for a waypoint")

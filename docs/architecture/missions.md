@@ -99,7 +99,7 @@ stage finds ships through a name map `ShipPool.acquired` keeps current, never a 
 - **Forced triggers** go through `MissionWorld.place`, `release`, `finish_line`, `finish_route` and `target`, which change the
   snapshot and, through the stage, the game: a placed ship goes through `Ship.reset_to` (tank refilled, assist restarted,
   velocity and spin kept); a released one leaves its wing slots first (not lost), and a wing it led hands the lead on.
-- **HUD and menus.** The runner sets `Hud.extra_input` to its `fill_hud_input`: the active objectives, the hull bars of
+- **HUD and menus.** The runner fills `GameServices.objectives` (`ObjectiveSource`), which the HUD's list, the target menu and the pause menu read (in free flight its events do), and sets `Hud.extra_input` to its `fill_hud_input`: the hull bars of
   `show_hull`, the mission's waypoint when no route marks one, and the result line. `Main.objectives()` gives the pause menu
   the whole book.
 - **Game.** `GameFlow.kind_for` makes a scenario with a mission block a `mission` request. `Game.end_mission` moves the flow

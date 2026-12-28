@@ -5,6 +5,8 @@ extends RefCounted
 
 const ACTIONS: Array[StringName] = [&"status", &"on", &"off", &"next", &"force", &"clear"]
 const CAPITAL: StringName = &"capital"
+## What a forced raid may go for (`encounters force raid <this>`); left out, the draw says.
+const RAID_TARGETS: Array[StringName] = [&"player", &"civilian", &"station"]
 
 
 static func register(director: EncounterDirector) -> void:
@@ -87,6 +89,9 @@ static func _run(director: EncounterDirector, args: Dictionary) -> ConsoleResult
 				director.waiting = null
 				return ConsoleResult.line("started %s%s" % [director.last_event.summary(), during])
 			var e: EncounterEvent = director.take_forced(StringName(kind)) if action == &"force" else director.take_next()
+			if e.kind == &"raid" and RAID_TARGETS.has(StringName(str(args.get(&"id", "")))):
+				e.at_civilian = args[&"id"] == "civilian"
+				e.at_station = args[&"id"] == "station"
 			# `next` keeps the schedule's pace from now (another kind may stand in); `force` leaves the schedule alone.
 			if not (director.start_scheduled(e, true) if action == &"next" else director.start(e)):
 				if action == &"next":

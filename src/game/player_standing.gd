@@ -562,7 +562,7 @@ func _call(case: String, marker: Targetable, urgent: bool = false) -> bool:
 
 func _say_as(case: String, craft: String, marker: Targetable, urgent: bool) -> bool:
 	var side: StringName = marker.faction_seen_by(own_side())
-	var id := StringName("standing_%s" % marker.display_name.to_snake_case())
+	var id := StandingScene.speaker_of(marker)
 	_ensure_speaker(id, marker.display_name, marker.display_name.to_upper(), Factions.people(side))
 	return _put(case, id, craft, String(side), marker.display_name, urgent, StandingScene.facts_of(marker))
 

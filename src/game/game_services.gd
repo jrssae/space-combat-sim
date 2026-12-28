@@ -115,6 +115,8 @@ var welder: TenderWelder = null
 var tours: TourDirector = null
 ## The running mission, or null: free flight and the sandbox have none.
 var mission: MissionRunner = null
+## The objectives the target menu, the HUD and the pause menu show: the mission's, or free flight's events'.
+var objectives: ObjectiveSource = ObjectiveSource.new()
 var flight_reference: FlightReference = null
 var letterbox: Letterbox = null
 var ship_swap: ShipSwapHost = null

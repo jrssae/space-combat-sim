@@ -92,7 +92,7 @@ func _begin(station: Station, sent: Array[Dictionary], count: int) -> void:
 			if TrafficShips.still_ours(entry):
 				out.append(entry["combatant"])
 		return out
-	var watch := EncounterWatch.new(_services, ships, func() -> Vector3: return station.global_position)
+	var watch := EncounterWatch.new(_services, ships, func() -> Vector3: return station.global_position, null, station)
 	events.begin(FreeFlightEvent.STATION_RAID, "%d raiders" % count, EncounterWatch.MOST_S[FreeFlightEvent.STATION_RAID],
 			func() -> StringName: return watch.step()).subject = station.targetable
 

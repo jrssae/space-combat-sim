@@ -3,7 +3,7 @@ extends RefCounted
 ## The console of the player's standing: provider and command `standing`, registered by the `PlayerStanding` that owns them.
 
 const PROVIDER: StringName = &"standing"
-const COMMANDS: Array[StringName] = [&"info", &"on", &"off", &"warn", &"hostile", &"clear"]
+const COMMANDS: Array[StringName] = [&"info", &"on", &"off", &"warn", &"hostile", &"mayday", &"clear"]
 
 
 static func register(his: PlayerStanding) -> void:
@@ -23,7 +23,7 @@ static func register(his: PlayerStanding) -> void:
 		&"last_line": {"get": func() -> String: return _or_none(his.last_line), "doc": "The last call"},
 	}), his)
 	DebugConsole.registry.register_command(ConsoleCommand.new(PROVIDER,
-			"How the factions stand to the player: info, on, off, clear, warn <faction>, hostile <faction>",
+			"How the factions stand to the player: info, on, off, clear, warn <faction>, hostile <faction>, mayday (the nearest civilian ship calls for help)",
 			[ConsoleArg.enum_optional(&"action", COMMANDS, &"info"), ConsoleArg.string_optional(&"faction", "")]),
 			func(args: Dictionary) -> ConsoleResult: return _run(his, args), his)
 
@@ -39,6 +39,16 @@ static func _run(his: PlayerStanding, args: Dictionary) -> ConsoleResult:
 			if not Factions.is_known(faction):
 				return ConsoleResult.failure("standing warn <faction>")
 			his.rule.warn(faction, SimClock.now())
+		&"mayday":
+			var at: Vector3 = his.services.ship.global_position
+			var ships: Array[StandingMaydays.Civilian] = his._scene.in_hearing({}, 0.0)
+			ships.sort_custom(func(a: StandingMaydays.Civilian, b: StandingMaydays.Civilian) -> bool:
+				return TierDirector.flying_position(a.marker.get_parent() as Node3D).distance_to(at) \
+						< TierDirector.flying_position(b.marker.get_parent() as Node3D).distance_to(at))
+			if ships.is_empty() or not his._call("under_fire", ships[0].marker):
+				return ConsoleResult.failure("no civilian ship in hearing, or no room on the radio")
+			his.maydays.called(ships[0], SimClock.now())
+			return ConsoleResult.line("%s calls for help" % ships[0].marker.display_name)
 		&"hostile":
 			var why: String = his.turn(faction)
 			if not why.is_empty():
