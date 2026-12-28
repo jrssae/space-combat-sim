@@ -3,7 +3,7 @@
 # SHA256SUMS over the rest, by bare name so `sha256sum -c` works beside the downloads. Usage: release_checksums.sh <dir>
 set -euo pipefail
 (( $# == 1 )) || { echo "usage: release_checksums.sh <dir>" >&2; exit 2; }
-LIMIT=2000000000
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib_release.sh"
 cd "$1"
 rm -f SHA256SUMS
 shopt -s nullglob
@@ -12,8 +12,8 @@ files=(*)
 for f in "${files[@]}"; do
     size="$(stat -c %s "${f}")"
     echo "release_checksums.sh: ${f}: ${size} bytes"
-    if (( size >= LIMIT )); then
-        echo "release_checksums.sh: ${f} is ${size} bytes; a release file must be under ${LIMIT}" >&2
+    if (( size >= RELEASE_SIZE_LIMIT )); then
+        echo "release_checksums.sh: ${f} is ${size} bytes; a release file must be under ${RELEASE_SIZE_LIMIT}" >&2
         exit 1
     fi
 done

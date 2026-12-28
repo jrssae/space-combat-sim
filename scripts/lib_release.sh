@@ -12,6 +12,24 @@ project_version() {
     echo "${version}"
 }
 
+# The size a GitHub release file must stay under.
+RELEASE_SIZE_LIMIT=2000000000
+
+# fetch_pinned <url> <sha256> <file>: downloads next to the file and moves it into place only once the hash matches; a file
+# already there with that hash is kept.
+fetch_pinned() {
+    local url="$1" want="$2" file="$3" part="$3.part" got
+    if [[ -f "${file}" ]] && [[ "$(sha256sum "${file}" | cut -d' ' -f1)" == "${want}" ]]; then return 0; fi
+    curl -fsSL --retry 3 -o "${part}" "${url}" || return 1
+    got="$(sha256sum "${part}" | cut -d' ' -f1)"
+    if [[ "${got}" != "${want}" ]]; then
+        rm -f "${part}"
+        echo "${url} has SHA-256 ${got}, expected ${want}" >&2
+        return 1
+    fi
+    mv -f "${part}" "${file}"
+}
+
 # build_tree_state <root>: prints "<HEAD's full hash> clean|dirty". Dirty: a tracked file differs from HEAD, or an untracked
 # file git does not ignore exists; the export packs the working tree, both kinds included, so a dirty build is not HEAD's.
 build_tree_state() {

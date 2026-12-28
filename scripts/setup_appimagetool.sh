@@ -13,29 +13,15 @@ RUNTIME_SHA256="2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
 RUNTIME_URL="https://github.com/AppImage/type2-runtime/releases/download/${RUNTIME_VERSION}/runtime-x86_64"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "${ROOT}/scripts/lib_release.sh"
 DEST="${ROOT}/.tools/appimage"
 TOOL_DIR="${DEST}/appimagetool-${TOOL_VERSION}"
 RUNTIME="${DEST}/runtime-x86_64-${RUNTIME_VERSION}"
 
-# fetch <url> <sha256> <file>: downloads next to the file and moves it into place only once the hash matches.
-fetch() {
-    local url="$1" want="$2" file="$3" part got
-    if [[ -f "${file}" ]] && [[ "$(sha256sum "${file}" | cut -d' ' -f1)" == "${want}" ]]; then return; fi
-    part="${file}.part"
-    curl -fsSL --retry 3 -o "${part}" "${url}"
-    got="$(sha256sum "${part}" | cut -d' ' -f1)"
-    if [[ "${got}" != "${want}" ]]; then
-        rm -f "${part}"
-        echo "setup_appimagetool.sh: ${url} has SHA-256 ${got}, expected ${want}" >&2
-        exit 1
-    fi
-    mv -f "${part}" "${file}"
-}
-
 mkdir -p "${DEST}"
-fetch "${RUNTIME_URL}" "${RUNTIME_SHA256}" "${RUNTIME}"
+fetch_pinned "${RUNTIME_URL}" "${RUNTIME_SHA256}" "${RUNTIME}"
 if [[ ! -x "${TOOL_DIR}/squashfs-root/AppRun" ]]; then
-    fetch "${TOOL_URL}" "${TOOL_SHA256}" "${DEST}/appimagetool-${TOOL_VERSION}.AppImage"
+    fetch_pinned "${TOOL_URL}" "${TOOL_SHA256}" "${DEST}/appimagetool-${TOOL_VERSION}.AppImage"
     chmod +x "${DEST}/appimagetool-${TOOL_VERSION}.AppImage"
     rm -rf "${TOOL_DIR}"
     mkdir -p "${TOOL_DIR}"
