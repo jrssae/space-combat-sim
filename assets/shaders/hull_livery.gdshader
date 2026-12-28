@@ -166,7 +166,12 @@ void fragment() {
 		vec3 clean = recolors_stripe ? mix(hull_paint, stripe_paint, base.a) : hull_paint;
 		float wear = clamp(dot(base.rgb, vec3(1.0)) / max(dot(clean, vec3(1.0)), 1e-4), 0.0, 1.4);
 		if (recolors_stripe) {
-			float striped = livery_pattern > 0 ? base.a : 0.0;
+			float striped = base.a;
+			// Filtering leaves some of the built paint where the mask is soft; its hue tells how much is there, so no seam stays.
+			vec3 hue = (stripe_paint - hull_paint) - dot(stripe_paint - hull_paint, vec3(1.0 / 3.0));
+			vec3 seen = base.rgb / max(wear, 0.05) - hull_paint;
+			float left = dot(seen - dot(seen, vec3(1.0 / 3.0)), hue) / max(dot(hue, hue), 1e-6);
+			striped = clamp(max(striped, left * smoothstep(0.0, 0.1, base.a)), 0.0, 1.0) * (livery_pattern > 0 ? 1.0 : 0.0);
 			base = vec4(max(base.rgb + (livery_primary.rgb - stripe_paint) * wear * striped, vec3(0.0)), 1.0);
 		}
 		// `paint` is premultiplied by `coverage`; the albedo's alpha keeps it off chips, markings and unpainted materials.

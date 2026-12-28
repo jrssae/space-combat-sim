@@ -77,11 +77,14 @@ class ThunderboltPaintTests(unittest.TestCase):
         self.assertTrue(all(row["pattern"] == "stripe" and row["numbers"] for row in section["liveries"].values()))
         self.assertEqual(section["fallback"]["patterns"], ["stripe"])
         player = {"wing": "alpha", "number": 1}
-        self.assertEqual((section["plain"]["pattern"], section["player"]), ("plain", player), "Alpha's by default, the red a choice")
+        self.assertEqual(section["player"], player, "Alpha's by default")
         for name, livery in LIVERIES.items():
             np.testing.assert_allclose(section["liveries"][name]["primary"], livery.linear("primary"), atol=1e-5,
                                        err_msg=f"{name}: the color its Starfuries wear")
         white = np.array(bolt.STYLE.material("hull").albedo)
+        plain = section["plain"]
+        self.assertEqual((plain["pattern"], plain["numbers"]), ("stripe", []), "in no wing: the stripes painted over, and no number")
+        np.testing.assert_allclose(plain["primary"], white, atol=1e-5)
         for row in [*section["liveries"].values(), *section["fallback"]["palettes"]]:
             color = np.array(row["primary"])
             self.assertTrue(float(color.mean()) < 0.7 * float(white.mean()) or float(np.ptp(color)) > 0.1, f"{color} shows on the white hull")

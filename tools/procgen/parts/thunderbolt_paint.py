@@ -143,8 +143,8 @@ def stripe_color(first: lv.Vec3, second: lv.Vec3) -> lv.Vec3:
 
 def livery_scheme(offset: np.ndarray) -> lv.Scheme:
     """The Thunderbolt's wings: each recolors the ship's own stripes in the very color its Starfuries wear, and none of their patterns
-    is used. The number stands on the back and small on the upper port wing, dark on the white. No wing is the show's red; the player
-    flies the usual wing until one is chosen, and in no wing wears the red."""
+    is used. The number stands on the back and small on the upper port wing, dark on the white. In no wing the
+    stripes take the hull's own white and there is no number; the player flies the usual wing until one is chosen."""
     _, y, z = np.asarray(offset, dtype=float)
     dark = tuple(float(c) * 255.0 for c in linear_to_srgb(np.array(STENCIL)))
     numbers = ("dorsal", "wing")
@@ -153,7 +153,7 @@ def livery_scheme(offset: np.ndarray) -> lv.Scheme:
         color = stripe_color(first, second)
         return lv.Livery(name, color, color, STRIPE_PATTERN, dark, numbers)
 
-    red = tuple(float(c) * 255.0 for c in linear_to_srgb(np.array(STYLE.material("stripe").albedo)))
+    white = tuple(float(c) * 255.0 for c in linear_to_srgb(np.array(STYLE.material("hull").albedo)))
     top, back, fore = lv._zones("fuselage", "fittings", "strut_upper"), (1.0, 0.0, 0.0), (0.0, 0.0, -1.0)
     wing = lv._zones("strut_upper")
     fields = {"dorsal": lv.NumberField(top, (0.0, 1.5, 8.62 - z), back, fore, lv.UP, 0.62, 1.15),
@@ -163,7 +163,7 @@ def livery_scheme(offset: np.ndarray) -> lv.Scheme:
     return lv.Scheme(
         lv.ZONES, {lv.PLAIN_PATTERN: (), STRIPE_PATTERN: ()}, fields, markers,
         {name: livery(name, wing.primary, wing.secondary) for name, wing in lv.LIVERIES.items()},
-        lv.Livery("plain", red, red, lv.PLAIN_PATTERN, dark, numbers),
+        lv.Livery("plain", white, white, STRIPE_PATTERN, dark, ()),
         tuple((color, color, dark) for color in (stripe_color(first, second) for first, second, _ in lv.FALLBACK_PALETTES)),
         (STRIPE_PATTERN,), numbers, {"player": {"wing": "alpha", "number": 1}},
     )  # fmt: skip

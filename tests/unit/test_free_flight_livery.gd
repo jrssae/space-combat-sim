@@ -116,14 +116,13 @@ func test_only_a_fighters_livery_names_a_wing() -> void:
 func test_unaffiliated_is_the_plain_paint_in_no_wing() -> void:
 	for type: StringName in [STARFURY, THUNDERBOLT]:
 		var plain: Livery = FreeFlightLivery.paint(type, "unaffiliated")
-		assert_eq([plain.wing, plain.pattern], ["", "plain"], "%s" % type)
+		assert_eq([plain.wing, plain.number], ["", 0], "%s: no wing and no number" % type)
 		FreeFlightLivery.store(type, "unaffiliated")
 		assert_true(FreeFlightLivery.unaffiliated(type))
 		assert_eq(FreeFlightLivery.wing_name(type), "")
 		FreeFlightLivery.store(type, "zeta")
 		assert_false(FreeFlightLivery.unaffiliated(type))
 		assert_eq(FreeFlightLivery.chosen(type), "zeta")
-	assert_eq(FreeFlightLivery.paint(THUNDERBOLT, "unaffiliated").number, 1, "the red still wears number 1")
 	assert_false(FreeFlightLivery.unaffiliated(SHUTTLE))
 
 
