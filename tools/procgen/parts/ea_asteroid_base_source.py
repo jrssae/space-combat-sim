@@ -22,6 +22,7 @@ import numpy as np
 from ..core.context import REPO_ROOT
 from ..core.decimate import decimate
 from ..core.geometry import unit
+from ..core.portable_math import hypot
 from ..core.stl_clean import shell_labels, welded
 from .ea_nova_source import missing as _missing
 
@@ -46,7 +47,7 @@ class Bay:
 
     def outline(self, grow: float = 0.0) -> np.ndarray:
         """Its six corners (x, y) counter-clockwise seen from aft, every side moved out by ``grow``."""
-        slope = np.array([self.half_h, self.half_w - self.half_flat]) / np.hypot(self.half_h, self.half_w - self.half_flat)
+        slope = np.array([self.half_h, self.half_w - self.half_flat]) / hypot(self.half_h, self.half_w - self.half_flat)
         tip = self.half_w + grow / slope[0]
         flat = tip - (self.half_h + grow) * slope[1] / slope[0]
         h = self.half_h + grow

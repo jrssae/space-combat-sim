@@ -12,6 +12,7 @@ import numpy as np
 
 from ..core.color import capture_albedo
 from ..core.geometry import Material
+from ..core.portable_math import hypot
 from ..core.seams import Feature, Relief
 from . import Style
 from .capital import CapitalStyle
@@ -30,7 +31,7 @@ class Calm(Feature):
     """Draws the tones painted before it back toward the plain paint on the ring, so that it reads as one smooth band from far off."""
 
     def paint(self, p: np.ndarray, n: np.ndarray, line_m: float, depth_m: float, out: Relief) -> None:
-        ring = np.hypot(p[:, 0], p[:, 1]) > RING_FROM_M
+        ring = hypot(p[:, 0], p[:, 1]) > RING_FROM_M
         out.tint[ring] = 1.0 + RING_KEEP * (out.tint[ring] - 1.0)
         out.rough[ring] *= RING_KEEP
 

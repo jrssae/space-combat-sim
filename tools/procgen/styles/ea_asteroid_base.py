@@ -20,6 +20,7 @@ import numpy as np
 
 from ..core.color import capture_albedo, linear_to_srgb
 from ..core.geometry import Material
+from ..core.portable_math import hypot
 from . import ea_mining_transport as mining
 from .capital import CapitalStyle
 from .ea_capital import Look, capital_style
@@ -90,7 +91,7 @@ class RockTile:
 
 def _waves(px: int) -> np.ndarray:
     """How many waves across a tile each part of its spectrum has."""
-    return np.hypot(np.fft.fftfreq(px)[:, None], np.fft.rfftfreq(px)[None, :]) * px
+    return hypot(np.fft.fftfreq(px)[:, None], np.fft.rfftfreq(px)[None, :]) * px
 
 
 def _even_noise(px: int, slope: float, low: float, rng: np.random.Generator) -> np.ndarray:
@@ -109,7 +110,7 @@ def _dig(height: np.ndarray, x: float, y: float, radius: float, depth: float) ->
     """A crater in ``height``: a bowl with a raised rim that runs out round it, across the tile's edges too."""
     reach = int(np.ceil(1.8 * radius))
     rows, cols = np.arange(int(y) - reach, int(y) + reach + 1), np.arange(int(x) - reach, int(x) + reach + 1)
-    r = np.hypot(rows[:, None] - y, cols[None, :] - x) / max(radius, 1.0)
+    r = hypot(rows[:, None] - y, cols[None, :] - x) / max(radius, 1.0)
     bowl = np.where(r < 1.0, 1.25 * r**2 - 1.0, 0.25 * np.clip((1.8 - r) / 0.8, 0.0, 1.0) ** 2)
     height[np.ix_(rows % len(height), cols % len(height))] += depth * bowl
 

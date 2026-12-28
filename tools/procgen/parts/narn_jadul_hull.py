@@ -9,6 +9,7 @@ from collections.abc import Callable, Sequence
 
 import numpy as np
 
+from ..core.portable_math import hypot
 from ..styles import Style
 from . import capital as cp
 from . import narn_jadul_arm as arm
@@ -107,7 +108,7 @@ def unseen() -> dict[str, np.ndarray]:
     """The triangles of each module, of one arm and of the middle, that lie shut inside another solid."""
     ahead = [h for heap in arm_heaps().values() for h in heap.solids]
     inner = [h for heap in middle_heaps().values() for h in heap.solids]
-    everywhere = [*inner, *ahead, *(h @ turned(t).T for t in ARMS.values() if t for h in ahead if np.hypot(h[..., 0], h[..., 2]).min() < 330.0)]
+    everywhere = [*inner, *ahead, *(h @ turned(t).T for t in ARMS.values() if t for h in ahead if hypot(h[..., 0], h[..., 2]).min() < 330.0)]
     out = {name: shut_in(heap.shells(), [*ahead, *inner]) for name, heap in arm_heaps().items()}
     return {**out, **{name: shut_in(heap.shells(), everywhere) for name, heap in middle_heaps().items()}}
 

@@ -12,6 +12,7 @@ from collections.abc import Callable, Sequence
 
 import numpy as np
 
+from ..core.portable_math import hypot
 from ..styles import Style
 from . import capital as cp
 from .centauri_platform_solids import RING_M, Point, Solids, turn
@@ -117,7 +118,7 @@ def deck_marks() -> PlatformSolids:
     taken: list[tuple[float, float]] = []
     while len(taken) < 17:
         x, y = rng.uniform(-0.70, 0.70), rng.uniform(-0.85, 0.82)
-        clear = all(np.hypot(x - a, y - b) > 0.12 for a, b in taken)
+        clear = all(hypot(x - a, y - b) > 0.12 for a, b in taken)
         if clear and abs(x) / LONG + abs(y) / WIDE < 0.86 and not 0.0 < y < 0.42 and not (abs(x + 0.12) < 0.48 and -0.66 < y < 0.12):
             taken.append((x, y))
             s.box((x, y, 0.008), (rng.uniform(0.015, 0.045), rng.uniform(0.015, 0.045), rng.uniform(0.014, 0.036)), "machine")
