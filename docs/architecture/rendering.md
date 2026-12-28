@@ -72,9 +72,9 @@ rack and rail by `LaunchDirector`, in the main docking bay's mouth and void and 
 A ship in the main docking bay is on `LightRig.BAY_CRAFT_LAYER` too, which the star also leaves out: the bay's red craft lamps
 (`BayLights.craft_lamps`, emitters lit only while a craft is near, fading toward the mouth) light that layer alone.
 
-**Capital ships' own shadows (M10-T202).** `settings.capital_shadows` (Video page, default `near`, live; `off` for a slow card) lets capitals into the
+**Capital ships' own shadows (M10-T202).** `settings.capital_shadows` (Video page, default `near`, live; `off` for slow cards) lets capitals into the
 key star's shadow map, and nothing changes on the light: `CapitalShadows` has their hulls cast and puts them on the casters' layer.
-`near`: the capitals in the scene, as drawn (sections, rotating pieces, gun pairs, the far mesh; while the far mesh fades in, it and the full hull both cast, one shape over the other). `all`: those
+`near`: the capitals in the scene, as drawn (sections, rotating pieces, gun pairs, the far mesh; while it fades in, it and the full hull both cast). `all`: those
 and the far capitals' batches in `FarHulls`, known by the hull mesh they draw (a far hulk of several materials draws a dark copy, which casts none). `far_mesh`: the cheap form, every capital by its far mesh alone; near, a
 copy that is never drawn casts it, so expect shade that does not match the hull. `craft`: `all` and the small craft in the scene, for the
 price. Bays, doors, marks, windows, glow and lights never cast. `get lights.capital_shadows` counts what casts now;
