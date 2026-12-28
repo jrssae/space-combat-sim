@@ -100,8 +100,9 @@ func start(b: CapitalBreakup, with_bodies: bool) -> void:
 ## Plays `b` `delta` seconds on: the wreck moves, held chunks follow it, due sections let go, due fires are drawn.
 func play(b: CapitalBreakup, delta: float) -> void:
 	var due: PackedInt32Array = b.wreck.advance(delta, WorldFrame.of(self))
-	CapitalParting.step(b, delta)
 	var bodies: Array = _bodies.get(b, [])
+	if not bodies.is_empty():
+		CapitalParting.step(b, delta)
 	for i: int in bodies.size():
 		if is_instance_valid(bodies[i]) and (bodies[i] as CapitalChunk).is_held():  # one let go may be gone already
 			var chunk: CapitalChunk = bodies[i]
@@ -114,7 +115,7 @@ func play(b: CapitalBreakup, delta: float) -> void:
 		_let_go(b, i)
 	for fire: Array in b.fires_due():
 		_fire(b, int(fire[0]), fire[1] as Vector3, bodies)
-	if b.finished():
+	if b.finished() and not bodies.any(func(body: Variant) -> bool: return is_instance_valid(body) and (body as CapitalChunk).is_held()):
 		_playing.erase(b)
 		if not b.leaves_pieces:
 			_bodies.erase(b)
