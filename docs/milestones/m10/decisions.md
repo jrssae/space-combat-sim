@@ -603,3 +603,9 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q631 | The grapple's sound (2026-12-27, T323) | "B but **take away the bell ring** sounds at the end": the big, slow servo with short, dull knocks |
 | Q632 | The tender's speed, and the ship it goes to (2026-12-27, T323) | 3 and 15 m/s are right **as relative speeds**: it must keep pace or catch up. "once the auto pilot engages for the grappling, the **target craft should stop moving around** so much to make it easier" |
 | Q633 | The bell sound taken out of the grapple (2026-12-27, T44, T156) | "**never use that bell sound** that was removed in anything ever again". A ship leaving a jump vortex has it today, "horrible and grating"; it goes when the sound task goes on, not now |
+| Q634 | The Omega's and the Nova's break-up (2026-12-28, T309) | Approved from the pictures |
+| Q635 | The other capitals' pieces that pass through each other when the wreck turns (2026-12-28, T325) | Not left out: "M10 is about **getting all the ships working**". Each gets its own cut |
+| Q636 | The objectives' look (2026-12-28, T317) | Approved, "but trade the colors so the **objectives are always green**, so that it matches the HUD label and reticle" |
+| Q637 | Events without an objective (2026-12-28, T317) | None when nobody needs help: the raid on the player, `carrier_ambush`, `renegade_hunter` |
+| Q638 | SUPPORT where Control says keep clear (2026-12-28, T317) | Both stay, in `centauri_hunters` and `black_ship` |
+| Q639 | The events' time limits (2026-12-28, T318) | As built: 220 s to 10 minutes, sooner when an event is decided |
