@@ -64,6 +64,7 @@ func build_station_hosts(scenario: Dictionary) -> void:
 	root.add_child(services.own_ship)
 	services.welder = TenderWelder.new()
 	services.welder.services = services
+	services.welder.process_mode = Node.PROCESS_MODE_PAUSABLE  # a paused ship is not in play: it would lose the one at hand
 	root.add_child(services.welder)
 	if bool((scenario.get("station", {}) as Dictionary).get("reserve_traffic", false)):
 		traffic.reserve_pools()  # the raids' and wings' ships are built now, not in the middle of a fight
