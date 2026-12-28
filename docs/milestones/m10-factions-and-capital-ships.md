@@ -94,7 +94,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T75](m10/T75.md) | D | Beam hit landing in Rust (Q70) | T12, T08 | Opus | done |
 | [T76](m10/T76.md) | C | Blast landing in Rust (Q70) | T09, T15 | Opus | done |
 | [T77](m10/T77.md) | E | Orders for an allied capital | T16, T17 | Opus | in progress |
-| [T78](m10/T78.md) | E | The target box's wireframe for every ship (Q74, Q120) | T65, T18 | Opus | in progress |
+| [T78](m10/T78.md) | E | The target box's wireframe for every ship (Q74, Q120) | T65, T18 | Opus | done |
 | [T79](m10/T79.md) | A | The Starfury cockpit's flicker (Q74): overlapping faces found and set apart | - | Opus | done |
 | [T80](m10/T80.md) | G | ITF review (Q75) | - | Sonnet | done |
 | [T81](m10/T81.md) | A | Red lamps on the Omega's bay posts (Q75, Q253) | T67, T68 | Opus | done |
@@ -116,7 +116,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T08](m10/T08.md) | C | Sections and subsystems: hits by section, losses take what they hold, disabled or destroyed | T07 | Opus | done |
 | [T09](m10/T09.md) | C | The blast model: falloff damage and push for every explosion, death blasts by class and cargo | T08, T03 | Opus | done |
 | [T10](m10/T10.md) | C | Disabled hulks: staged loss of power, control and thrust; drifting rows | T08 | Opus | done |
-| [T11](m10/T11.md) | C | Staged break-up with secondary blasts; pooled explosions (L10) | T09, T10 | Opus | in progress |
+| [T11](m10/T11.md) | C | Staged break-up with secondary blasts; pooled explosions (L10) | T09, T10 | Opus | done |
 | [T12](m10/T12.md) | D | Beams as native rows: pulsed and sustained kinds, batched drawing | T07, T03 | Opus | done |
 | [T13](m10/T13.md) | D | Interceptors: the native kernel against bolts and missiles | T12 | Opus | done |
 | [T14](m10/T14.md) | D | Capital turrets and missiles on the native rows | T07, T03 | Opus | done |
@@ -204,35 +204,35 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T146](m10/T146.md) | A | Cargo bay doors on the reference Babylon 5, pods worked behind them | T140, T142 | Opus | done |
 | [T147](m10/T147.md) | G | One GPU lock per card on oscar | T145 | Sonnet | done |
 | [T148](m10/T148.md) | A | The reference STL as the model: a license audit, then an A/B on the strike carrier | T122 | Opus | done |
-| [T149](m10/T149.md) | A | Every camera shot reframed for the reference Babylon 5, scored against the show | T140, T141, T146 | Opus | in progress |
+| [T149](m10/T149.md) | A | Every camera shot reframed for the reference Babylon 5, scored against the show | T140, T141, T146 | Opus | done |
 | [T150](m10/T150.md) | A | The defense grid on the reference Babylon 5: mounts placed, cannons restyled | T140 | Fable | done |
 | [T151](m10/T151.md) | A | The 8 km station's leftover parts untangled | T141 | Opus | done |
 | [T152](m10/T152.md) | A | The raider fighter at its model's scale: 16 m long, performance kept | | Fable | done |
 | [T153](m10/T153.md) | A | The jump gate shots that break the shot rules, lifted toward the show | | Opus | in progress |
 | [T154](m10/T154.md) | A | Capital ships steer around rocks; the escort's carrier keeps out of asteroid fields | T122 | Opus | in progress |
-| [T155](m10/T155.md) | A | Babylon 5's overlapping meshes found and fixed (the Cobra bay doors flicker) | T141 | Opus | in progress |
+| [T155](m10/T155.md) | A | Babylon 5's overlapping meshes found and fixed (the Cobra bay doors flicker) | T141 | Opus | done |
 | [T156](m10/T156.md) | A | Capital ships' event sounds: hooks for fighter launch, bay doors and break-up | T122 | Fable | in progress |
 | [T157](m10/T157.md) | A | The 17-mount defense grid balanced | T150, T90 | Opus | not needed (part of T90) |
 | [T158](m10/T158.md) | A | The shader warm-up's engine errors in the real renderer (`instance_set_base` from `warmup_hold.gd`) | | Opus | done |
 | [T159](m10/T159.md) | A | The jump point's flash: one arrival flash per ship, a starburst opening every jump point | T153 | Opus | done |
-| [T160](m10/T160.md) | A | The grid's deck turrets set into the hull | T150 | Opus | in progress |
+| [T160](m10/T160.md) | A | The grid's deck turrets set into the hull | T150 | Opus | done |
 | [T161](m10/T161.md) | A | Three tests that fail only under load | | Opus | done |
 | [T162](m10/T162.md) | A | The main menu's backdrop in the new Cobra bay in place of M7's hangar | T140 | Opus | done |
 | [T163](m10/T163.md) | A | The target menu's "see more": at most 8 entries a ring, More opens a grouped list | | Opus | done |
-| [T164](m10/T164.md) | C | Capital break-up chunks with thickness and closed edges (Q174) | T11 | Opus | in progress |
+| [T164](m10/T164.md) | C | Capital break-up chunks with thickness and closed edges (Q174) | T11 | Opus | done |
 | [T165](m10/T165.md) | A | Every list menu wraps from its last row to its first and back (Q177) | T163 | Opus | in progress |
 | [T166](m10/T166.md) | A | Outline-only wireframes for unknown contacts | T163 | Opus | done |
 | [T167](m10/T167.md) | F | EA Nova rebuilt from its STL to the capital-ship recipe (Q187) | T31 | Opus | done |
 | [T168](m10/T168.md) | A | Capital ships in free flight: fixed guns on the trigger, turrets on their own (Q195) | T31 | Opus | in progress |
-| [T169](m10/T169.md) | A | Forward guns that cross at the target's range (Q196) | T31 | Opus | in progress |
+| [T169](m10/T169.md) | A | Forward guns that cross at the target's range (Q196) | T31 | Opus | done |
 | [T170](m10/T170.md) | A | The AI Omega fights bow-on, by a flag any hull can use (Q197) | T169 | Opus | in progress |
 | [T171](m10/T171.md) | A | The AI Avioki aims its bow slightly high, so its heavy guns' line meets the target (Q198) | T169, T170 | Opus | in progress |
 | [T172](m10/T172.md) | A | The Avioki and the Hyperion turn like the Nova: 180 degrees in about 18 s (Q200) | T167, T171 | Opus | in progress |
 | [T173](m10/T173.md) | A | Controls review, for the player of a capital: a proposal, no code | T168 | Opus | done |
 | [T174](m10/T174.md) | A | A carrier leaves a fight with its fighters through its jump point (Q205) | T167, T178 | Opus | in progress |
-| [T175](m10/T175.md) | A | "Your ship" in a flown capital's comms menu, with its turrets' orders (Q207) | T173 | Opus | in progress |
-| [T176](m10/T176.md) | A | The HUD shows a flown capital's orders and its turrets' status (Q207) | T175 | Opus | in progress |
-| [T177](m10/T177.md) | A | Mines arm at a safe distance from their layer; the player makes them safe or live (Q207) | T175, T176 | Opus | in progress |
+| [T175](m10/T175.md) | A | "Your ship" in a flown capital's comms menu, with its turrets' orders (Q207) | T173 | Opus | done |
+| [T176](m10/T176.md) | A | The HUD shows a flown capital's orders and its turrets' status (Q207) | T175 | Opus | done |
+| [T177](m10/T177.md) | A | Mines arm at a safe distance from their layer; the player makes them safe or live (Q207) | T175, T176 | Opus | done |
 | [T178](m10/T178.md) | A | A carrier's fighters fly as real wings that take orders (Q207) | T173 | Opus | in progress |
 | [T179](m10/T179.md) | A | The wing menu of the player's own carrier, and the wing keys (Q207) | T175, T176, T178, T174 | Opus | in progress |
 | [T180](m10/T180.md) | A | The player's own capital opens, uses and closes its jump point (Q207) | T175, T176, T174, T183 | Opus | in progress |
@@ -247,9 +247,9 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T189](m10/T189.md) | A | A jump gate's forming vortex spares fighters docking near it | T183, T180 | Opus | in progress |
 | [T190](m10/T190.md) | A | The Thunderbolt's missiles: under the wings, a limited number (Q256) | T50 | Opus | in progress |
 | [T191](m10/T191.md) | G | CI builds the generated assets in parts: under 25 minutes, a few for one hull | - | Opus | in progress |
-| [T192](m10/T192.md) | A | One cargo box for the Saturns; only the box or the tank comes off (Q261) | T97 | Opus | in progress |
+| [T192](m10/T192.md) | A | One cargo box for the Saturns; only the box or the tank comes off (Q261) | T97 | Opus | done |
 | [T193](m10/T193.md) | A | The gate jump's camera check that fails, and a Nova that drifts past the gate's mouth | T189 | Opus | in progress |
-| [T194](m10/T194.md) | A | Fixed guns aim at a solid part of the target, not at the gaps of an open hull (Q288) | T22 | Opus | in progress |
+| [T194](m10/T194.md) | A | Fixed guns aim at a solid part of the target, not at the gaps of an open hull (Q288) | T22 | Opus | done |
 | [T200](m10/T200.md) | F | No blur for a moment after a camera cut (Q289) | - | Opus | in progress |
 | [T201](m10/T201.md) | A | AI capitals steer round stations | T154, T187 | Opus | in progress |
 | [T202](m10/T202.md) | A | Capitals' own shadows (Q295, Q412) | - | Opus | done |
@@ -258,14 +258,14 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T205](m10/T205.md) | A | Near shots, beams and blasts hit a far ship's drum (Q312) | T105 | Opus | done |
 | [T206](m10/T206.md) | A | A ship calls its jump to its allies (Q317) | T204, fleet logic | Opus | in progress |
 | [T207](m10/T207.md) | A | The player's own jump point: autopilot target (Q319) | T201 | Opus | in progress |
-| [T208](m10/T208.md) | F | The Starfury's jets burn at their nozzles (Q319) | - | Opus | in progress |
+| [T208](m10/T208.md) | F | The Starfury's jets burn at their nozzles (Q319) | - | Opus | done |
 | [T209](m10/T209.md) | F | Big ships stay inside the vortex (Q319) | - | Opus | in progress |
 | [T210](m10/T210.md) | A | Capital handling, one baseline: the raider carrier's (Q320) | T201 | Opus | in progress |
-| [T211](m10/T211.md) | A | Forward guns cross at the target's true range (Q321) | T169 | Opus | in progress |
-| [T212](m10/T212.md) | A | The chase camera behind every big hull, and a distance setting (Q322) | T168 | Opus | in progress |
+| [T211](m10/T211.md) | A | Forward guns cross at the target's true range (Q321) | T169 | Opus | done |
+| [T212](m10/T212.md) | A | The chase camera behind every big hull, and a distance setting (Q322) | T168 | Opus | done |
 | [T213](m10/T213.md) | E | Control settings: sensitivity, inversion, mapping pages (Q322) | - | Opus | in progress |
-| [T214](m10/T214.md) | A | A flown ship's beams switch on and off, on any charge (Q323) | T168, T211 | Opus | in progress |
-| [T215](m10/T215.md) | A | The free look turns all the way round the ship (Q327) | T212 | Opus | in progress |
+| [T214](m10/T214.md) | A | A flown ship's beams switch on and off, on any charge (Q323) | T168, T211 | Opus | done |
+| [T215](m10/T215.md) | A | The free look turns all the way round the ship (Q327) | T212 | Opus | done |
 | [T216](m10/T216.md) | A | Gravity drives brighten under thrust: Vorchans, Avioki, Primus, Flyer (Q330) | T26, T27, T31 | Opus | done |
 | [T217](m10/T217.md) | A | One group at a time has the way into a gate | T116 | Opus | in progress |
 | [T218](m10/T218.md) | A | Recalled fighters always dock and can launch again | T116, T210 | Opus | in progress |
@@ -279,14 +279,14 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T226](m10/T226.md) | A | No jump point opens inside an asteroid field (Q390) | T154, T221 | Opus | in progress |
 | [T227](m10/T227.md) | A | Warships in gun range keep their bow on target (Q386) | T194, T210 | Opus | in progress |
 | [T228](m10/T228.md) | A | Ships keep their paint seen from the cockpit (Q402) | T93 | Opus | done |
-| [T229](m10/T229.md) | F | White Star's docking collar, Flyer's lock (Q411) | T33 | Opus | in progress |
+| [T229](m10/T229.md) | F | White Star's docking collar, Flyer's lock (Q411) | T33 | Opus | done |
 | [T230](m10/T230.md) | A | Flown ships: guns cross at one point, no thrust without engines (Q413, Q414) | T210, T211 | Opus | in progress |
 | [T231](m10/T231.md) | F | Omega's paint reviewed, its turrets finer; the Nova's midship guns turn (Q415) | T68, T167 | Opus | done |
 | [T232](m10/T232.md) | F | Panama and Skylark: no panel see-through from below (Q416) | T51, T97 | Opus | done |
-| [T233](m10/T233.md) | A | Babylon 5's guns fire at hostile capitals (Q421) | T45 | Opus | in progress |
+| [T233](m10/T233.md) | A | Babylon 5's guns fire at hostile capitals (Q421) | T45 | Opus | done |
 | [T234](m10/T234.md) | A | The battlecrab's collapser as a weapon mode (Q427) | T185 | Opus | in progress |
 | [T235](m10/T235.md) | A | Hostile vessels attack Babylon 5, its defense grid once hit by it (Q437) | T233 | Opus | in progress |
-| [T236](m10/T236.md) | A | Vorlon ships: tap to fire, hold to shield; bow first in a fight (Q443) | T36, T42, T60 | Opus | in progress |
+| [T236](m10/T236.md) | A | Vorlon ships: tap to fire, hold to shield; bow first in a fight (Q443) | T36, T42, T60 | Opus | done |
 | [T237](m10/T237.md) | A | Raiders disarm and stop a ship instead of destroying it (Q464, Q465) | T90, T235 | Opus | in progress |
 | [T238](m10/T238.md) | A | Sparkles and white light at the seams, checked on every ship (Q467) | T232 | Opus | in progress |
 | [T239](m10/T239.md) | A | The name lamps light the names: Omega, Nova, Warlock (Q466) | T231, T24 | Opus | done |
@@ -333,7 +333,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T280](m10/T280.md) | A | Wreck pieces and their speed in the World frame | T275 | Opus | done |
 | [T281](m10/T281.md) | A | Every speed told to the core is in the right frame | T280 | Opus | done |
 | [T282](m10/T282.md) | A | Craft waiting around a carrier keep their distance | T251 | Opus | in progress |
-| [T283](m10/T283.md) | A | A drifting mine is drawn where it really is | T277 | Opus | in progress |
+| [T283](m10/T283.md) | A | A drifting mine is drawn where it really is | T277 | Opus | done |
 | [T284](m10/T284.md) | A | The Sharlin's bay door | T266 | Opus | in progress |
 | [T285](m10/T285.md) | A | The guided mine leaves the game | T283 | Opus | done |
 | [T286](m10/T286.md) | A | Carriers share the fighter pool | T278, T282 | Opus | in progress |
@@ -352,8 +352,8 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T299](m10/T299.md) | D | Sprays of particles in every explosion | T11 | Opus | in progress |
 | [T300](m10/T300.md) | D | Particles where a bolt hits a hull | T299 | Opus | in progress |
 | [T301](m10/T301.md) | G | The stations in the ship line-up | T289 to T292, T298 | Opus | not started |
-| [T302](m10/T302.md) | A | The EA Aegis defense platform | T62 | Opus | not started |
-| [T303](m10/T303.md) | A | The Narn defense platform | T289 | Opus | not started |
+| [T302](m10/T302.md) | A | The EA Aegis defense platform | T62 | Opus | in progress |
+| [T303](m10/T303.md) | A | The Narn defense platform | T289 | Opus | in progress |
 | [T304](m10/T304.md) | A | The Centauri blockade platform | T302 | Opus | in progress |
 | [T305](m10/T305.md) | A | Pilots fly round big hulls and stations | T201, T292 | Opus | not started |
 | [T306](m10/T306.md) | B | The Drakh carrier's belly wears the hull's skin | T37 | Opus | in progress |
