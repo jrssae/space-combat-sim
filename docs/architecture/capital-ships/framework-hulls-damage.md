@@ -351,7 +351,7 @@ A `CapitalShip`'s death is a plan played over seconds, not one blast.
   `HitInfo` carries that blast (`set_blast`).
 - **Chunks.** A `CapitalChunk` is a `RigidBody3D` of its section's share of the ship's mass, drawing its chunk's mesh on its
   piece's maps with its section's collision shapes, zero damping, the frame's pull read once a second. The wreck holds it until it may leave, then it flies
-  on the wreck's motion at its centre, with a kick and a tumble. Sister chunks never collide. Ships meet chunks in Jolt only (no hits, no
+  on the wreck's motion at its centre, with a kick and tumble. Sister chunks never collide. Ships meet chunks in Jolt only (no hits, no
   ram damage); pilots keep off them. Past `chunks_max` the oldest wreck's are freed. A death in the low-attention tier plays its blasts with no bodies.
 - **What holds together.** Before its chunks are closed a hull's faces are dealt out again (`core/chunk_groups.py`): a part that
   stands apart from its chunk goes to the one it touches most; one as large as the rest (an engine of a pair) is a fragment of its section; the shells in `SHELLS` break in four along ragged lines. In `chunks[]`, `fragments` are the bodies a section leaves besides its first
@@ -363,7 +363,7 @@ A `CapitalShip`'s death is a plan played over seconds, not one blast.
 - **Parting.** `CapitalParting` keeps pieces out of each other: the furthest out gets the fastest kick, all harder on a turning
   wreck (`turning_s`); a body (not its
   blast) waits for the faster ones in its way; its ends swing at most at `breakup.tip_mps`; a section open to one side only leaves by
-  its row of `breakup.ways`, which a new capital failing `test_capital_parting.gd` needs.
+  its row of `breakup.ways` (`test_capital_parting.gd`).
 - **A chunk's inside.** `core/chunk_walls.py` closes what the cut left open: behind each large open sheet of the skin an
   inner wall, 2 m in on a hull of 1000 m or more, 1 m at 500 m and less (less in a thin part); along each opening a rim with a jagged
   lip; a plate over a narrow opening. Only what shows gets any (`core/chunk_openings.py`), at most 1.5 times
