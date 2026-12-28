@@ -359,13 +359,13 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T306](m10/T306.md) | B | The Drakh carrier's belly wears the hull's skin | T37 | Opus | in progress |
 | [T307](m10/T307.md) | A | Babylon 5's wireframe in the target menu | T274 | Opus | in progress |
 | [T308](m10/T308.md) | A | A destroyed ship's pieces are dark | T11 | Opus | in progress |
-| [T309](m10/T309.md) | A | The Omega's and the Nova's forward hulls tear apart rightly | T192 | Opus | not started |
-| [T310](m10/T310.md) | A | An explosion hurts no farther than its fireball | T299 | Opus | not started |
-| [T311](m10/T311.md) | A | Other peoples' warships have their own target list | T163 | Sonnet | not started |
+| [T309](m10/T309.md) | A | The Omega's and the Nova's forward hulls tear apart rightly | T192 | Opus | in progress |
+| [T310](m10/T310.md) | A | An explosion hurts no farther than its fireball | T299 | Opus | in progress |
+| [T311](m10/T311.md) | A | Other peoples' warships have their own target list | T163 | Sonnet | in progress |
 | [T312](m10/T312.md) | A | The Sharlin's wireframe has a body | T28 | Opus | in progress |
 | [T313](m10/T313.md) | A | The rest of the wing hangs in the launch bay | T140 | Sonnet | in progress |
 | [T314](m10/T314.md) | A | The Thunderbolt wears its wing's color | T50 | Sonnet | in progress |
-| [T315](m10/T315.md) | A | The wing on a change of livery or ship | T98 | Sonnet | not started |
+| [T315](m10/T315.md) | A | The wing on a change of livery or ship | T98 | Sonnet | in progress |
 | [T316](m10/T316.md) | A | Babylon 5's bay lights its ships | T140 | Sonnet | not started |
 | [T317](m10/T317.md) | A | Free flight's events are objectives | T311, T245 | Opus | not started |
 | [T318](m10/T318.md) | A | Free flight has one event at a time | T317 | Opus | not started |

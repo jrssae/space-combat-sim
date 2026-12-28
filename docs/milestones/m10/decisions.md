@@ -586,3 +586,7 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q614 | The Aegis's look and strength (2026-12-27, T302) | Both approved: score 75, hull 10,000 |
 | Q615 | The Narn platform's look and strength (2026-12-27, T303) | Both approved: score 65, hull 12,000 |
 | Q616 | The tasks checked off on the test list (2026-12-27) | Done: T11, T78, T149, T155, T160, T164, T169, T175 to T177, T192, T194, T208, T211, T212, T214, T215, T229, T233, T236, T283 |
+| Q617 | Explosion sizes (2026-12-27, T310; settles Q596) | The look is approved. "take the **longest dimension** of the craft and **use half that length for all ships**", and it hurts a fifth farther. No ship's is larger than Babylon 5's own (1,050 m, hurts to 1,260 m). Fighters keep 25 m and 30 m |
+| Q618 | Military sections in the target menu (2026-12-27, T311; changes Q597) | The look is approved. "show a more at the highest level, **keep empty sections**. in fact, **use the more option for all neutral factions if there is more than 1 neutral faction in range**" |
+| Q619 | The wing in the launch bay and the wing colors (2026-12-27, T313, T314, T315) | Both looks are approved. "the '**default**' **doesn't exist**. you're either **in a wing** or you have an **unaffiliated** starfury/thunderbolt" |
+| Q620 | The player's old wing after a change of livery (2026-12-27, T315) | It patrols 2.5 km from Babylon 5's docking bay at 120 m/s and attacks enemies by itself |
