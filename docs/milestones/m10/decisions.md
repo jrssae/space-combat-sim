@@ -600,3 +600,5 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q628 | The hold of X near a hull (2026-12-27, T323) | "**dock if the docking bay or docking port is targeted**. if the whole ship is targeted or a specific section that is not the docking bay or docking port is targeted, then **grapple**" |
 | Q629 | The grapple's sounds (2026-12-27, T323) | "a mechanical **servo activating a claw that has a grip**. and ungrapling has the **reverse** type of sound" |
 | Q630 | Stepping through targets by the wheel (2026-12-27, T324) | "drop it" |
+| Q631 | The grapple's sound (2026-12-27, T323) | "B but **take away the bell ring** sounds at the end": the big, slow servo with short, dull knocks |
+| Q632 | The tender's speed, and the ship it goes to (2026-12-27, T323) | 3 and 15 m/s are right **as relative speeds**: it must keep pace or catch up. "once the auto pilot engages for the grappling, the **target craft should stop moving around** so much to make it easier" |
