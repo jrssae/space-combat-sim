@@ -59,6 +59,18 @@ static func give_rally(pilot: AiPilot) -> void:
 		pilot.add_behaviour(AiBehaviour.new(&"rally"))
 
 
+## Whoever leads a wing that has a patrol flies it.
+static func patrol(wing: Wing, pilot: AiPilot) -> void:
+	if wing.patrol != null and pilot != null:
+		BehaviourFollowPath.attach(pilot, wing.patrol)
+
+
+## A ship no longer leading a patrol leaves the route.
+static func end_patrol(pilot: AiPilot) -> void:
+	if pilot != null and pilot.context.route != null:
+		pilot.context.route = null
+
+
 ## The number in `callsign` when it is one of `wing`'s own (`ALPHA 3` in ALPHA: 3), else `otherwise`.
 static func wing_number(wing: Wing, callsign: String, otherwise: int) -> int:
 	var parsed: Array = Livery.parse_name(callsign)

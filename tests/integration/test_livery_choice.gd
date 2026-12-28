@@ -82,7 +82,7 @@ func test_the_player_launches_from_the_arm_of_their_wing() -> void:
 	assert_false(main.services.launches.is_launching("alpha"))
 
 
-func test_the_pause_list_repaints_the_ship_flying_and_renames_its_wing() -> void:
+func test_the_pause_list_repaints_the_ship_flying_and_takes_the_wing_picked() -> void:
 	await _main()
 	main.wings.replenish()
 	assert_eq(_callsigns(), PackedStringArray(["ALPHA 2", "ALPHA 3", "ALPHA 4"]))
@@ -96,11 +96,7 @@ func test_the_pause_list_repaints_the_ship_flying_and_renames_its_wing() -> void
 	assert_eq(main.ship, ship, "the same hull")
 	assert_eq(main.ship_swap.swaps, 0)
 	assert_eq(_drawn(ship), _paint(STARFURY, "zeta"), "in the new paint")
-	assert_eq(_callsigns(), PackedStringArray(["ZETA 2", "ZETA 3", "ZETA 4"]))
-	for member: Combatant in main.wings.player_wing().members():
-		assert_eq(member.targetable.display_name, member.display_name, "on the HUD too")
-		assert_eq(member.ship.livery.wing, "zeta")
-		assert_eq(member.ship.livery.number, int(member.display_name.get_slice(" ", 1)), "the number of its callsign")
+	assert_eq(main.wings.player_wing().name, "ZETA")
 
 
 func test_back_in_the_pause_list_drops_the_pick() -> void:
@@ -115,55 +111,34 @@ func test_back_in_the_pause_list_drops_the_pick() -> void:
 func test_each_fighter_brings_its_own_wing_through_a_swap() -> void:
 	FreeFlightLivery.store(THUNDERBOLT, "delta")
 	await _main()
-	main.wings.replenish()
 	assert_eq(main.ship_swap.swap_to(THUNDERBOLT), "")
 	await _ticks(2)
 	assert_eq(_drawn(main.ship), _paint(THUNDERBOLT, "delta"))
-	assert_eq(_callsigns(), PackedStringArray(["DELTA 2", "DELTA 3", "DELTA 4"]))
+	assert_eq(main.wings.player_wing().name, "DELTA")
 	assert_eq(main.ship_swap.swap_to(STARFURY), "")
 	await _ticks(2)
 	assert_eq(_drawn(main.ship), _paint(STARFURY, "alpha"))
 	assert_eq(main.wings.player_wing().name, "ALPHA")
 
 
-func test_the_shuttle_changes_paint_only_and_the_wing_comes_back_under_the_new_name() -> void:
+func test_the_shuttle_changes_paint_only_and_leads_no_wing() -> void:
 	await _main()
-	main.wings.replenish()
 	assert_eq(main.ship_swap.swap_to(SHUTTLE, "ea_asimov"), "")
 	await _ticks(2)
 	assert_eq(_drawn(main.ship), _paint(SHUTTLE, "ea_asimov"))
 	assert_null(main.wings.player_wing(), "a shuttle leads no wing")
 	assert_eq(main.ship_swap.swap_to(SHUTTLE, "standard"), "")
 	assert_eq(main.ship.livery.number, 3, "the standard shuttle's own number")
-	assert_eq(main.ship_swap.swap_to(STARFURY, "beta"), "")
-	await _ticks(2)
-	var wing: Wing = main.wings.player_wing()
-	assert_eq(wing.name, "BETA")
-	assert_true(wing.leader.is_player)
-	for member: Combatant in wing.members():
-		assert_true(member.display_name.begins_with("BETA "), member.display_name)
-		assert_eq(member.ship.livery.wing, "beta")
 
 
-func test_a_renamed_wing_gives_no_callsign_twice() -> void:
+func test_a_wing_picked_gives_no_callsign_twice() -> void:
 	await _main(ScenarioLoader.FREE_FLIGHT_PATH, &"", 5)
 	var other: Combatant = main.ships.acquire("BETA 3", UniversePos.new(4000.0, 0.0, 0.0), Basis.IDENTITY,
 			Vector3.ZERO, null, ShipPool.ALLY_TYPE)
 	assert_not_null(other)
-	main.wings.replenish()
 	assert_eq(main.ship_swap.swap_to(STARFURY, "beta"), "")
-	assert_eq(_callsigns(), PackedStringArray(["BETA 2", "BETA 5", "BETA 4"]), "3 is taken, so the next free one")
-
-
-func test_a_wingman_on_its_way_to_the_dock_is_still_found_there() -> void:
-	await _main()
 	main.wings.replenish()
-	var member: Combatant = main.wings.player_wing().members()[0]
-	assert_eq(main.docking.start_wingman(member), "")
-	assert_eq(main.ship_swap.swap_to(STARFURY, "delta"), "")
-	assert_eq(member.display_name, "DELTA 2")
-	assert_not_null(main.docking.visit_of("DELTA 2"))
-	assert_null(main.docking.visit_of("ALPHA 2"))
+	assert_eq(_callsigns(), PackedStringArray(["BETA 2", "BETA 5", "BETA 4"]), "3 is taken, so the next free one")
 
 
 func test_other_scenes_keep_the_usual_paint_and_wing() -> void:

@@ -5,9 +5,11 @@ extends Node
 ## `changeship`. The new hull takes the old one's place, heading, velocity and spin with a full hull; the camera, HUD, targeting,
 ## flight reference, wing, sounds and console follow it, and AI ships that had the old one targeted turn on the new one once
 ## the game runs again. The wing follows only into a Starfury or a Thunderbolt (Q120): any other hull leaves it to its first
-## wingman, and a wing hull later takes it back. The choice is kept in the `free_flight_ship` setting and in the run's request, so respawns and Restart
-## fly it too. A livery comes with the choice (`FreeFlightLivery`): the ship is painted in it, on the hull already flying in place,
-## and on a Starfury or a Thunderbolt the player's wing takes its name, with its callsigns and paint.
+## wingman, and a wing hull later takes it back. A hull never appears on top of a ship: the player's wing is sent home first,
+## and past any other ship the new hull starts at the nearest place with room. The choice is kept in the `free_flight_ship` setting and
+## in the run's request, so respawns and Restart fly it too. A livery comes with the choice (`FreeFlightLivery`): the ship is
+## painted in it, on the hull already flying in place, and on a Starfury or a Thunderbolt a livery of another wing takes the
+## player to that wing (`WingChange`).
 ##
 ## Console: command `changeship`, provider `ship_choice`.
 
@@ -87,25 +89,15 @@ func swap_to(type: StringName, livery: String = "") -> String:
 	Settings.change(FreeFlightShips.SETTING, String(type))
 	FreeFlightLivery.store(type, livery)
 	_keep_in_request(type)
+	var old: Combatant = services.combatant
+	var was_alone: bool = services.wings.player_flies_alone
 	if type != services.player_type():
 		_swap(type)
 		swaps += 1
 	elif not FreeFlightLivery.chosen(type).is_empty():
 		services.ship.set_livery(FreeFlightLivery.paint(type, FreeFlightLivery.chosen(type)))
-	_name_wing(type)
+	WingChange.follow(services, old, services.combatant, was_alone)
 	return ""
-
-
-# The player's wing is the one whose paint its fighter wears. A wingman on its way to a dock is known there by its callsign.
-func _name_wing(type: StringName) -> void:
-	var wing_name: String = FreeFlightLivery.wing_name(type)
-	if wing_name.is_empty():
-		return
-	var renamed: Dictionary = services.wings.rename_player_wing(wing_name)
-	for old: String in renamed:
-		var visit: DockVisit = services.docking.visit_of(old) if services.docking != null else null
-		if visit != null:
-			visit.ship_name = renamed[old]
 
 
 func _physics_process(_delta: float) -> void:
@@ -131,6 +123,12 @@ func _swap(type: StringName) -> void:
 	services.audio.unwatch_ship(old)
 	old_ship.get_parent().remove_child(old_ship)
 	old_ship.queue_free()
+	var entry: HullEntry = HullEntry.of_type(type)
+	var place: Dictionary = _place(entry, world.global_transform * pose, world.global_transform.basis * velocity)
+	pose = world.global_transform.affine_inverse() * (place["pose"] as Transform3D)
+	velocity = world.global_transform.basis.inverse() * (place["velocity"] as Vector3)
+	if bool(place["outside"]):
+		spin = Vector3.ZERO
 	var next: Combatant = services.build_player(type)
 	world.spawn(next.ship, world.to_universe(pose.origin), pose.basis)
 	next.ship.linear_velocity = velocity
@@ -142,9 +140,34 @@ func _swap(type: StringName) -> void:
 	services.adopt_player(next, type)
 	services.debris.prepare(type)
 	_follow(old, next)
-	var capital := next.ship as FlownCapital
-	if capital != null and not capital.has_room():
-		services.docking.place_player_outside()  # the station is where its hull would be: it starts off the docking sphere
+	if bool(place["moved"]):
+		services.camera_rig.snap_chase()
+
+
+# Where the new hull comes into play and how fast (`{pose, velocity, moved, outside}`, engine frame), starting from where the
+# old one was. A wing it would touch there is sent home first; with another ship there it starts at the nearest place with room.
+func _place(entry: HullEntry, pose: Transform3D, velocity: Vector3) -> Dictionary:
+	var capital: bool = ShipCatalog.is_capital(entry.type)
+	var space: PhysicsDirectSpaceState3D = services.world.get_world_3d().direct_space_state
+	var open: Callable = func(at: Transform3D) -> bool:
+		return not capital or FlownCapital.room_at(space, at, entry.half)
+	var moved: bool = false
+	var outside: bool = false
+	var docking: DockingDirector = services.docking
+	if not open.call(pose) and docking != null and docking.lane.ready_plan().is_empty():
+		# The station is where its hull would be: it starts off the docking sphere.
+		pose = docking.station().global_transform * docking.outside_pose(entry.half.length())
+		velocity = services.world.global_transform.basis * services.world.anchored_velocity()
+		moved = true
+		outside = true
+	WingChange.make_way(services, entry, pose, velocity)
+	var others: Array[Combatant] = services.ships.alive().filter(func(c: Combatant) -> bool:
+		return c.ship != null and c.ship.is_inside_tree() and not c.is_player and not c.ship.inside_station \
+				and not c.ship.is_tier_parked() and not c.ship.has_meta(CarrierDock.DOCKED_META))
+	if not entry.touched(pose, velocity, others).is_empty():
+		pose = entry.nearest_room(pose, velocity, others, open)
+		moved = true
+	return {"pose": pose, "velocity": velocity, "moved": moved, "outside": outside}
 
 
 # The body in space of a ship the player flies: the capital, where there is one.
@@ -161,28 +184,11 @@ func _follow(old: Combatant, next: Combatant) -> void:
 	services.waves.player = next
 	services.audio.follow_player(next)
 	services.audio.watch_ship(next)
-	_follow_wing(old, next)
 	services.hud.screens = ship.cockpit_screens
 	services.follow_ship_with_camera()
 	services.world.focus = ship
 	services.flight_reference.ship = ship
 	ship.reset_physics_interpolation()
-
-
-# The player's wing follows it into another wing hull; it hands the wing over when the new hull has none, and takes it back
-# when a wing hull follows one with none (Q120).
-func _follow_wing(old: Combatant, next: Combatant) -> void:
-	var wings: WingDirector = services.wings
-	var was_alone: bool = wings.player_flies_alone
-	var alone: bool = not ShipCatalog.is_wing_hull(services.player_type())
-	if not was_alone and alone:
-		wings.release_player(old)
-	elif was_alone and not alone:
-		wings.retake_player(next)
-	elif not alone:
-		for wing: Wing in wings.wings:
-			if wing.leader == old:
-				wing.leader = next
 
 
 # The AI ships in play whose target is the hull with this `Targetable` id.

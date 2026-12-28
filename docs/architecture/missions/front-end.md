@@ -133,9 +133,15 @@ setting whose schema entry has an `arg` can be set so, `SettingsSchema.from_args
   controls. A pick belongs to the page until its ship is chosen, so going back drops it; then `free_flight_liveries` keeps it, one
   for each hull, and an unknown one falls back to the hull's usual. The player's number stays 1. `GameServices.livery_choice`
   (free flight only) lets `build_player` paint the ship; the fleet sandbox's list and every mission have no choice. On a fighter
-  the livery is the wing: `WingDirector.player_wing_name` names it, a change in flight renames it (`rename_player_wing`: callsigns,
-  lost places, paint, and the visit of a wingman on its way to dock), and its Cobra arm launches the player (`launch_arm`).
+  the livery is the wing: `WingDirector.player_wing_name` names it, and its Cobra arm launches the player (`launch_arm`).
   Choosing the ship already flying repaints it in place.
+- **Another wing in flight (M10-T315, `WingChange`).** A livery of another wing takes the player to that wing. The one left keeps
+  its name, paint and callsigns: its first wingman leads it, engaging at will on a patrol ring round the docking bay's mouth
+  (`Wing.patrol`, which whoever leads it flies), or holding where it is with no station. The one picked forms on the player if it
+  is in space, its flights made one wing, a ship numbered 1 taking a free number; else the player leads it alone until it
+  launches. A new hull never appears on a ship (`HullEntry`: its hit volumes, a margin and the ships' next second): a wing of
+  the player's it would touch goes back to its Cobra arm, unharmed and ready to launch (with no such arm it moves clear), and
+  past any other ship the new hull starts at the nearest place with room.
 - **The wing in the launch bay (M10-T313).** In free flight a lone launch from a Cobra arm leaves the arm's other carriages holding
   the rest of the wing (`LaunchRackWing`): the player's type and paint, numbered 2 to 12, unlit. They are meshes only (no ship, no
   target), stay when the player leaves, are redrawn after a change of ship or livery, and go when real fighters launch from that arm.

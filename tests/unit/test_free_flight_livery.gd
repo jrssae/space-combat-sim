@@ -107,15 +107,6 @@ func test_only_a_fighters_livery_names_a_wing() -> void:
 	assert_eq(FreeFlightLivery.wing_name(SHUTTLE), "")
 
 
-func test_a_wing_renamed_keeps_its_numbers_and_its_lost() -> void:
-	var wing := Wing.new("ALPHA")
-	wing.mark_lost(2)
-	assert_eq(WingReplenish.rename(wing, "BETA", null), {}, "nobody flies in it")
-	assert_eq(wing.callsign(0), "BETA 1")
-	assert_eq(wing.lost_callsign(2), "BETA 3", "the lost wingman's replacement answers to the new name")
-	assert_eq(wing.lost_callsign(1), "")
-
-
 func test_the_show_red_stays_a_choice_and_a_kept_wing_stays() -> void:
 	assert_eq(FreeFlightLivery.choices(THUNDERBOLT)[0], "standard")
 	var red: Livery = FreeFlightLivery.paint(THUNDERBOLT, "standard")

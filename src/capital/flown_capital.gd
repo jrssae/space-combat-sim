@@ -250,17 +250,22 @@ func reset_to(xform: Transform3D) -> void:
 
 ## Whether nothing solid but small craft (the station, another capital, a rock) stands where the hull is, a tenth to spare.
 func has_room() -> bool:
-	var query := PhysicsShapeQueryParameters3D.new()
-	var box := BoxShape3D.new()
-	box.size = 2.2 * capital.half_extents()
-	query.shape = box
-	query.transform = capital.global_transform
-	query.collision_mask = CollisionLayers.PLAYER | CollisionLayers.CAPITAL | CollisionLayers.ROCK
 	var own: Array[RID] = []
 	for body: PhysicsBody3D in own_bodies():
 		own.append(body.get_rid())
-	query.exclude = own
-	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+	return room_at(get_world_3d().direct_space_state, capital.global_transform, capital.half_extents(), own)
+
+
+## `has_room` for a hull of half size `half` that would stand at `at`.
+static func room_at(space: PhysicsDirectSpaceState3D, at: Transform3D, half: Vector3, exclude: Array[RID] = []) -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = 2.2 * half
+	query.shape = box
+	query.transform = at
+	query.collision_mask = CollisionLayers.PLAYER | CollisionLayers.CAPITAL | CollisionLayers.ROCK
+	query.exclude = exclude
+	return space.intersect_shape(query, 1).is_empty()
 
 
 # Destroyed and out of play: off every table it was still on, whole, and into play again.
