@@ -26,7 +26,7 @@ const CRAFT_STEP_M: float = 100.0
 const CRAFT_REACH_M: float = 90.0
 const CRAFT_ACROSS_SHARE: float = 0.35
 const CRAFT_UP_SHARE: float = 0.55
-const CRAFT_ENERGY: float = 7.0
+const CRAFT_ENERGY: float = 3.5
 const CRAFT_SPECULAR: float = 0.25
 const CRAFT_COLOR := Color(1.0, 0.28, 0.2)
 ## The most the first pair's reach runs out past the mouth (it lights only craft, so no hull or wall out there).
