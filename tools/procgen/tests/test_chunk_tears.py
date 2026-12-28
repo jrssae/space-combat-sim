@@ -1,16 +1,18 @@
 """``core/chunk_tears``: a forward hull round an inner one drops its bottom, and what is above tears across, the inner hull whole with the rear
-half; on a made-up hull and on the built Omega and Nova."""
+half; a hull with no bottom only tears across. On a made-up hull and on the built ones."""
 
 from __future__ import annotations
 
 import json
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 
 from tools.procgen.core import chunk_groups as cg
-from tools.procgen.core.chunk_tears import TEARS, Stumps, Tear
+from tools.procgen.core.chunk_pieces import _nearest
+from tools.procgen.core.chunk_tears import NO_SEAM_Y, TEARS, Stumps, Tear
 from tools.procgen.core.chunk_walls import TORN_SURFACE
 from tools.procgen.core.glb import read_glb
 from tools.procgen.tests.test_chunk_groups import part, skin, spans
@@ -19,6 +21,7 @@ BUILT = Path(__file__).resolve().parents[3] / "assets" / "generated"
 NOWHERE = np.zeros(3)
 TEAR = Tear("bow", "bridge", "fuel", ("bow",), -40.0, 0.0, ((-20.0, 20.0), (-20.0, 20.0)), Stumps("spine", ((-46.0, 46.0), (-6.0, 6.0)), 90.0))
 WANDER_M = 12.0  # as far as an end of a torn triangle may lie past its line: the wander and half a triangle
+HORNS = 4  # the pieces the Primus' bridge comes apart in: two horns, each in two
 
 
 def hull() -> dict[str, tuple[list, np.ndarray]]:
@@ -75,6 +78,19 @@ class TearTests(unittest.TestCase):
                             ("below", box((-40.0, -90.0, -90.0), (40.0, -50.0, 90.0))), ("a box", {"type": "box"})):  # fmt: skip
             self.assertIsNone(TEAR.halves(whole), name)
 
+    def test_a_hull_with_no_bottom_only_tears_across(self) -> None:
+        tear = Tear("bow", "bridge", "", ("bow",), NO_SEAM_Y, 0.0, ((0.0, 0.0), (0.0, 0.0)))
+        whole = {name: some for name, some in self.whole.items() if name in ("bow", "bridge")}
+        out = {f.section: f for f in cg.dealt_out(whole, None, tear)}
+        self.assertEqual((tear.sections, sorted(out)), (("bow", "bridge"), ["bow", "bridge"]))
+        self.assertLess(spans(out["bow"])[1], WANDER_M)
+        self.assertLess(spans(out["bow"], 1)[0], -100.0, "the front half has its bottom still")
+
+    def test_a_cut_shape_goes_with_the_nearest_fragment(self) -> None:
+        some = [SimpleNamespace(middle=np.array([x, 0.0, 0.0])) for x in (-40.0, 40.0)]
+        left, right = ([[x + dx, 0.0, 0.0] for dx in (-5.0, 5.0)] for x in (-60.0, 10.0))
+        self.assertEqual([_nearest([right, left], some, k) for k in (0, 1)], [[left], [right]])
+
 
 class BuiltTests(unittest.TestCase):
     """What stands in ``assets/generated``; a hull not built, or built before it was torn, is left out."""
@@ -86,17 +102,22 @@ class BuiltTests(unittest.TestCase):
             if "cut" not in chunks.get(tear.front, {}):
                 continue
             with self.subTest(name):
-                spans_of = {}
-                for section in (tear.front, tear.rear, tear.bottom):
-                    chunk = chunks[section]
-                    self.assertNotIn("fragments", chunk, f"{section} is one piece")
-                    surfaces = read_glb(BUILT / name / chunk["mesh"]).primitives
-                    self.assertTrue(any(p.material.startswith(TORN_SURFACE) for p in surfaces), f"{section} shows torn metal")
-                    at = np.concatenate([p.positions for p in surfaces if not p.material.startswith(TORN_SURFACE)]).astype(float) + chunk["offset"]
-                    spans_of[section] = at.min(axis=0), at.max(axis=0)
+                spans_of, cut = {}, {}
+                for section in filter(None, (tear.front, tear.rear, tear.bottom)):
+                    bodies = [chunks[section], *chunks[section].get("fragments", ())]
+                    self.assertEqual(len(bodies), HORNS if name == "centauri_primus" and section == tear.front else 1, f"{section}'s pieces")
+                    cut[section] = [len(b.get("cut", ())) for b in bodies]
+                    at = []
+                    for body in bodies:
+                        surfaces = read_glb(BUILT / name / body["mesh"]).primitives
+                        self.assertTrue(any(p.material.startswith(TORN_SURFACE) for p in surfaces), f"{section} shows torn metal")
+                        at += [p.positions.astype(float) + body["offset"] for p in surfaces if not p.material.startswith(TORN_SURFACE)]
+                    spans_of[section] = np.concatenate(at).min(axis=0), np.concatenate(at).max(axis=0)
                 self.assertLess(spans_of[tear.front][1][2], tear.across_z + WANDER_M, "the front half ends at the tear")
-                self.assertGreater(min(spans_of[s][0][1] for s in (tear.front, tear.rear)), tear.seam_y - 30.0, "neither half has any of the bottom")
-                self.assertEqual(len(chunks[tear.front]["cut"]), len(chunks[tear.rear]["cut"]), "each half has its share of the cut shapes")
+                if tear.bottom:
+                    self.assertGreater(min(spans_of[s][0][1] for s in (tear.front, tear.rear)), tear.seam_y - 30.0, "neither half has any of the bottom")
+                self.assertEqual(sum(cut[tear.front]), sum(cut[tear.rear]), "each half has its share of the cut shapes")
+                self.assertGreater(min(cut[tear.front]), 0, "and so has each piece of the front")
 
 
 if __name__ == "__main__":

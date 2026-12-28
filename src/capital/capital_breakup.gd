@@ -79,6 +79,8 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 	var by_section: Dictionary = {}  # each section's collision shapes, in its piece's frame, as narrow as the ship wore them
 	var riding: Array[Array] = []  # [part, the section that carries it, its fragment]
 	var further: Array[CapitalWreckPart] = []
+	var torn: Array[CapitalWreckPart] = []  # the parts of the sections a tear runs through
+	var over: Array[Array] = []  # [a gun's remains, the parts of its section, whether a tear runs through that]
 	for entry: Dictionary in ship.sections.pieces:
 		by_section[str(entry["name"])] = _worn_shapes(entry.get("shapes", []), rotors.get(str(entry.get("piece", CapitalSections.HULL))))
 	var centres := PackedVector3Array()
@@ -103,6 +105,8 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 		b.boxes.append(AABB(box.position - offset, box.size))
 		var mass_kg: float = ship.mass * float((ship.sections.by_name.get(section_name, {}) as Dictionary).get("hull_share", 0.0))
 		var pieces: Array[Dictionary] = CapitalWreckPart.entries_of(chunk)
+		var whole: bool = pieces.size() == 1 and not chunk.has("cut")
+		var own: Array[CapitalWreckPart] = []
 		for k: int in pieces.size():
 			var piece_entry: Dictionary = pieces[k]
 			var part := CapitalWreckPart.new()
@@ -117,11 +121,14 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 			part.box = b.boxes[part.section] if part.mesh == null else part.drawn * part.mesh.get_aabb()
 			if pieces.size() > 1:
 				b._part_from_the_rest(part, k, turn * (box.get_center() - pivot))
+			own.append(part)
 			if k == 0:
 				b.poses.append(part.pose)
 				for pair: CapitalGunPair in ship.gun_pairs:
-					if pair.section == section_name:
+					if pair.section == section_name and whole:
 						_put_on(part, pair.remains())
+					elif pair.section == section_name:
+						over.append([pair.remains(), own, chunk.has("cut")])
 			if chunk.has("rides"):
 				var on: Dictionary = piece_entry.get("rides", chunk["rides"])
 				riding.append([part, str(on.get("section", "")), int(on.get("fragment", 0))])
@@ -130,11 +137,15 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 			if k == 0:
 				var gone: bool = rotor != null and rotor.is_off  # it came off before the ship died
 				b.parts.append(null if chunk.has("rides") or part.is_empty() or gone else part)
+		if chunk.has("cut"):
+			torn.append_array(own)
 		centres.append(box.get_center())
 		spent.append(1 if section != null and section.state == CapitalSection.State.DESTROYED else 0)
 	if b.names.is_empty():
 		return null
 	b.parts.append_array(further)
+	for gun: Array in over:
+		_put_on(_under(gun[0], gun[1], torn if gun[2] else [] as Array[CapitalWreckPart]), gun[0])
 	b.carried_by.resize(b.names.size())
 	b.carried_by.fill(-1)
 	for rider: Array in riding:
@@ -284,6 +295,22 @@ func _part_from_the_rest(part: CapitalWreckPart, k: int, middle: Vector3) -> voi
 	var axis := Vector3(rng.randfn(), rng.randfn(), rng.randfn())
 	axis = axis.normalized() if axis.length_squared() > 1e-9 else Vector3.UP
 	part.tumble = axis * deg_to_rad(rng.randf_range(0.3, 1.0) * float(numbers.get("spin_deg_s", 0.0)))
+
+
+# The part a turning gun of a section in several pieces stood on: the nearest of its `own`, or of the `others` if one of those is nearer.
+static func _under(remains: Dictionary, own: Array[CapitalWreckPart], others: Array[CapitalWreckPart]) -> CapitalWreckPart:
+	var best: CapitalWreckPart = own[0]
+	if (remains["meshes"] as Array).is_empty():
+		return best
+	var at: Vector3 = ((remains["meshes"] as Array)[0]["transform"] as Transform3D).origin
+	var least: float = INF
+	for part: CapitalWreckPart in own + others:
+		var local: Vector3 = part.to_part * at
+		var off: float = local.distance_to(local.clamp(part.box.position, part.box.end))
+		if off < least:
+			best = part
+			least = off
+	return best
 
 
 # A turning gun's remains (`CapitalGunPair.remains`, in the body's frame) on the part it stood on.

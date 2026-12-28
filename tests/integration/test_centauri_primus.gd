@@ -502,5 +502,6 @@ func test_it_dies_by_its_plan_its_reactor_lost_and_its_chunks_carry_the_turrets(
 	assert_false(CapitalFlight.of(main.world).flown.has(cap), "out of the flight step")
 	var pictures: Dictionary[String, int] = {}
 	for chunk: CapitalChunk in main.world.find_children("*", "CapitalChunk", true, false):
-		pictures[chunk.section] = chunk.find_children("*", "MeshInstance3D", true, false).size()
-	assert_eq(pictures.get("bridge", 0), 1 + 4 * 2, "the chunk and its four small turrets, each what turns and what tilts: %s" % [pictures])
+		pictures[chunk.section] = pictures.get(chunk.section, 0) + chunk.find_children("*", "MeshInstance3D", true, false).size()
+	assert_eq(pictures.get("bay", 0), 1 + 4 * 2, "the block of the bridge that stays with the bay carries the four small turrets, each what turns and what tilts: %s" % [pictures])
+	assert_eq(pictures.get("bridge", 0), 4, "and its horns break off in four pieces, with no gun")

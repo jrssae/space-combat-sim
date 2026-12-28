@@ -352,17 +352,17 @@ src/ai/tier_director.gd             a disabled capital demoted as a hulk row; ma
   stands apart from its chunk goes to the one it touches most; one as large as the rest (an engine of a pair) is a fragment of its section; the `SHELLS` break in four. In `chunks[]`, `fragments` are the bodies a section leaves besides its first
   (`mesh`, `offset`, `share` of its mass), `shapes` the collision shapes a body takes, by section, and `rides` the body that carries a
   section loose inside another (it has no body or blast). `CapitalWreckPart` is one such body: a section's let go
-  together, each spinning.
-- **A forward hull that tears** (`core/chunk_tears.py`, `TEARS`: Omega, Nova) is dealt out by where it breaks: the outer hull tears
-  across into a front (`bow`) and a rear half (`bridge`, with the hull inside), its bottom drops away (`fuel`). `cut` in `chunks[]` halves the collision shapes the tear goes through.
+  together, guns on the nearest.
+- **A forward hull that tears** (`core/chunk_tears.py`, `TEARS`) is dealt out by where it breaks: the outer hull tears
+  across into a front (`bow`) and a rear half (`bridge`, with the hull inside), its bottom (`fuel`) drops (the Primus has none). `cut` in `chunks[]` halves the collision shapes the tear goes through.
 - **Parting.** `CapitalParting` keeps pieces out of each other: the furthest out gets the fastest kick, harder on a turning wreck
-  (`turning_s`); a body (not its blast) waits for the faster ones in its way; its ends swing at `breakup.tip_mps` at most; one open
+  (`turning_s`); a body (not its blast) waits for the faster ones in its way; its ends swing at most `breakup.tip_mps`; one open
   to one side leaves by its row of `breakup.ways`. A turning wreck carries its pieces round while they slide out, flung on by the
   turn and slowing it, and frees each once clear of all.
 - **A chunk's inside.** `core/chunk_walls.py` closes what the cut left open: behind each large open sheet of the skin an
   inner wall, 2 m in on a hull of 1000 m or more, 1 m at 500 m and less (less in a thin part); along each opening a rim with a jagged
   lip; a plate over a narrow one. Only what shows gets any (`core/chunk_openings.py`), at most 1.5 times
-  the skin's triangles in all. It is one surface, `torn`, drawn by `TornMetalMaterial`: gray, or in the hull's tint (`breakup.torn_tints`). Not
+  the skin's triangles in all. One surface, `torn`, drawn by `TornMetalMaterial`: gray, or in the hull's tint (`breakup.torn_tints`). Not
   for the ancients (`chunk_pieces.torn_metal`), which leave no wreckage. The bake does both; `python3 -m tools.procgen pieces <hull>... | all`
   closes built hulls again, but a new deal (`TEARS`, `SHELLS`) needs a build. `test_chunk_walls.py` checks every built hull.
 - **Cost.** 2 to 3 ms a death, a wreck's tick a few microseconds; nine capitals at once 38 to 44 ms.
