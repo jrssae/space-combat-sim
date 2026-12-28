@@ -98,7 +98,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T79](m10/T79.md) | A | The Starfury cockpit's flicker (Q74): overlapping faces found and set apart | - | Opus | done |
 | [T80](m10/T80.md) | G | ITF review (Q75) | - | Sonnet | done |
 | [T81](m10/T81.md) | A | Red lamps on the Omega's bay posts (Q75, Q253) | T67, T68 | Opus | done |
-| [T82](m10/T82.md) | A | Babylon 5 at its full size: the wide cylinder 5 miles (Q75, replaced 2026-12-14) | - | Opus | not needed (superseded by T141) |
+| [T82](m10/T82.md) | A | Babylon 5 at its full size: the wide cylinder 5 miles (Q75) | - | Opus | not needed (superseded by T141) |
 | [T83](m10/T83.md) | G | Godot 4.8 evaluation (Q75) | - | Opus | not needed (Godot 4.8 adopted by M9.6) |
 | [T84](m10/T84.md) | A | Hyperion follow-up (Q75) | T22 | Opus | not needed (built in T22) |
 | [T85](m10/T85.md) | D | Far capitals fire (Q55, Q72, Q78, Q81) | T14 | Opus | done |
@@ -236,7 +236,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T178](m10/T178.md) | A | A carrier's fighters fly as real wings that take orders (Q207) | T173 | Opus | in progress |
 | [T179](m10/T179.md) | A | The wing menu of the player's own carrier, and the wing keys (Q207) | T175, T176, T178, T174 | Opus | in progress |
 | [T180](m10/T180.md) | A | The player's own capital opens, uses and closes its jump point (Q207) | T175, T176, T174, T183 | Opus | in progress |
-| [T181](m10/T181.md) | A | A carrier's wings stay within 4 km of it, 10 km when sent at a target (Q209) | T178, T174 | Opus | in progress |
+| [T181](m10/T181.md) | A | A carrier's wings stay within 4 km, 10 km when sent at a target (Q209) | T178, T174 | Opus | in progress |
 | [T182](m10/T182.md) | A | A capital's guns hold a shot while a friendly craft is in its line (Q210) | T178, T174 | Opus | in progress |
 | [T183](m10/T183.md) | A | A ship's own jump point: twice its width, open 20 s or until it is through (Q211) | T174, T181 | Opus | in progress |
 | [T184](m10/T184.md) | A | EA torpedoes leave the tube slowly, then speed up (Q216) | T182 | Opus | in progress |
