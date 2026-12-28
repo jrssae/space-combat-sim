@@ -28,6 +28,9 @@ const STUCK_S: float = 12.0
 ## How often it looks for a shorter way, and how long the reason it ended stays on the HUD, s.
 const LOOK_S: float = 0.25
 const NOTICE_S: float = 4.0
+## The claw takes hold, and lets go.
+const GRIP_SOUND: StringName = &"claw_grip"
+const RELEASE_SOUND: StringName = &"claw_release"
 
 var services: GameServices = null
 var welder: TenderWelder = null
@@ -106,6 +109,8 @@ func end(why: String = "") -> void:
 				_tender.remove_collision_exception_with(hull)
 		_tender.assist_on = _assist
 	_passing.clear()
+	if state == State.GRAPPLED:
+		_sound(RELEASE_SOUND)
 	if not why.is_empty():
 		_say(("AUTOPILOT OFF: %s" if state == State.APPROACH else "GRAPPLE RELEASED: %s") % why)
 	state = State.NONE
@@ -267,6 +272,7 @@ func _is_stuck(gap: float, delta: float) -> bool:
 # Takes hold as it lies: from now on it and the ship pass through each other, so neither pushes the other.
 func _grapple() -> void:
 	state = State.GRAPPLED
+	_sound(GRIP_SOUND)
 	pose = on.global_transform.orthonormalized().affine_inverse() * _tender.global_transform
 	_passing.clear()
 	if body is PhysicsBody3D:
@@ -283,6 +289,11 @@ func _ride() -> void:
 	_tender.global_transform = Transform3D(place.basis.orthonormalized(), place.origin)
 	_tender.linear_velocity = _velocity_at(place.origin)
 	_tender.angular_velocity = _spin()
+
+
+func _sound(sound_name: StringName) -> void:
+	if services.audio != null:
+		services.audio.play_ui(sound_name)
 
 
 func _say(line: String) -> void:

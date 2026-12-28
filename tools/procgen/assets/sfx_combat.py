@@ -1,7 +1,7 @@
 """``sfx_combat``: the combat sounds (docs/architecture.md section 15.1 D29, M2-T12), synthesised with NumPy, except four that come
 from the maintainer's ElevenLabs picks (``tools/procgen/sources/elevenlabs_sfx/``, ``docs/third-party.md``).
 
-Eighteen mono 16-bit 48 kHz WAVs, each at the reference loudness (-20 LUFS, 50 ms blocks, M8-T12) and peaking at most -1 dBFS, all from seeded generators or fixed source files (the same seed gives byte-identical files):
+Twenty mono 16-bit 48 kHz WAVs, each at the reference loudness (-20 LUFS, 50 ms blocks, M8-T12) and peaking at most -1 dBFS, all from seeded generators or fixed source files (the same seed gives byte-identical files):
 
 * ``pulse_fire`` (1.08 s): the Starfury's pulse cannon, our own match for the show's shot (M10-T87, Q82; ``sfx_gun``): shaped
   noise with a sparkle of short tones and a faint ping, approved by the maintainer's A/B.
@@ -32,6 +32,7 @@ Eighteen mono 16-bit 48 kHz WAVs, each at the reference loudness (-20 LUFS, 50 m
   wander, and the manifest gives their loop points (0 to the last sample).
 * ``weld_arc`` (2.0 s, **seamless**): the construction tender's welder: a 100 Hz buzz under a sizzle from 1.5 to 9 kHz that opens
   and shuts with it, and a crackle of drops spitting off.
+* ``claw_grip`` (1.55 s), ``claw_release`` (1.42 s): the tender's claw takes hold of a hull and lets go (``sfx_claw``).
 * ``warning_beep`` (0.48 s, ElevenLabs): the hull warning (hull below 25 %).
 * ``target_blip`` (0.48 s, ElevenLabs): a target selected.
 
@@ -47,12 +48,12 @@ from typing import NamedTuple
 import numpy as np
 
 from ..core import audio, loudness
-from . import sfx_gun
+from . import sfx_claw, sfx_gun
 from ..core.context import AssetOutputs, BuildContext
 from ..core.source_sounds import source
 
 ASSET_ID = "sfx_combat"
-GENERATOR_VERSION = 11
+GENERATOR_VERSION = 12
 MAIN_BURST_S = 4.0
 RCS_BURST_S = 2.0
 WELD_S = 2.0
@@ -217,6 +218,8 @@ SOUNDS: dict[str, Callable[[np.random.Generator], np.ndarray]] = {
     "main_burst": main_burst,
     "rcs_burst": rcs_burst,
     "weld_arc": weld_arc,
+    "claw_grip": sfx_claw.claw_grip,
+    "claw_release": sfx_claw.claw_release,
     "warning_beep": source("warning_beep"),
     "target_blip": source("target_blip"),
 }

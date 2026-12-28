@@ -193,7 +193,7 @@ Arguments in `<angle brackets>` are required, `[square brackets]` optional, `a|b
 
 | Command | Arguments | Does | Where |
 |---|---|---|---|
-| `sfx` | `<pulse_fire\|raider_fire\|turret_fire\|gun_light\|gun_medium\|gun_railgun\|gun_heavy\|interceptor_fire\|grid_light_pulse\|hit_hull\|explosion\|explosion_capital\|mine_detonate\|main_burst\|rcs_burst\|warning_beep\|target_blip\|weld_arc>` | Play a sound at the player | front end, flight |
+| `sfx` | `<pulse_fire\|raider_fire\|turret_fire\|gun_light\|gun_medium\|gun_railgun\|gun_heavy\|interceptor_fire\|grid_light_pulse\|hit_hull\|explosion\|explosion_capital\|mine_detonate\|main_burst\|rcs_burst\|warning_beep\|target_blip\|weld_arc\|claw_grip\|claw_release>` | Play a sound at the player | front end, flight |
 
 ### Performance
 

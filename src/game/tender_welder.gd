@@ -101,7 +101,7 @@ func _physics_process(delta: float) -> void:
 	work = _nearest(tool_at)
 	if looks:
 		grapple.look()
-	_wait.step(_patient(), _enemies, services)
+	_wait.step(_patient(), _enemies, services, grapple.has_ship())
 	burning = _pulled
 	var parts: CraftParts = parts_of(work.ship) if work != null else null
 	mending = burning and in_reach() and work.is_open(parts)
@@ -171,8 +171,11 @@ func waiting_ship() -> Node3D:
 	return _wait.ship
 
 
-# The damaged ship the tool is nearest to that can be helped, and how far its hull is: `[body, m]`, or [] for none.
+# The ship the grapple goes to or holds, else the damaged one the tool is nearest to that can be helped, and how far its hull is:
+# `[body, m]`, or [] for none.
 func _patient() -> Array:
+	if grapple.has_ship():
+		return [grapple.body, 0.0] if grapple.body is not Station else []
 	if work != null and work.ship is not Station and WeldWork.can_be_mended(work.ship, parts_of(work.ship)):
 		return [work.ship, work.distance_m]
 	return []

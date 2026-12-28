@@ -41,7 +41,8 @@ native/src/damage_store/mending.rs     mending a hull or a section from outside
   hull bar ([§15.17](fight-readouts.md)). Gray: the welder can do nothing for it. Within 1.5 km of a capital each hurt section has its own
   bar and name. The ship selected keeps the bar of its target box. A ship that keeps silent shows only within the sensors.
 - **A damaged ship waits** for the tender within `wait_m` (400 m) of its hull if the computer flies it, and flies on past `wait_release_m`, once it is whole, or
-  when a fight comes near (`fight_m`, or its own). A ship that docks, jumps or is told where to go by someone else does not.
+  when a fight comes near (`fight_m`, or its own). From the start of
+  the tender's autopilot until the grapple lets go it lies still in a fight too, its guns silent if it is a small craft. A ship that docks, jumps or is told where to go by someone else does not.
 - **Coming close is safe.** The tender's `ram_safe_dv_mps` is 4: touching a hull at under 4 m/s costs neither anything, and the brake stops it within reach from
   3 m/s.
 
@@ -51,9 +52,10 @@ native/src/damage_store/mending.rs     mending a hull or a section from outside
   - *Where to.* The place under the tool if it wants work, else the shortest way to a damaged part (`HullWay`): straight there, or out of the hull's
     outline, round it and in again square to the skin. The tool stops 3 m off. Never to a section that turns (Babylon 5's drum, an Omega's), whose rim
     asks more than the tender's thrusters give, nor through what such a section sweeps.
-  - *How fast.* 3 m/s next to a hull, below the touch that is safe, up to 15 m/s where it can still slow down to that in time.
+  - *How fast*, against the hull it goes to, moving or not. 3 m/s next to it, below the touch that is safe, up to 15 m/s where it can still slow down to that in time.
   - *Holding on.* The tender is placed on the hull every tick and the two pass through each other, so the ship flies as if it were not there. The
     trigger welds all the while. To mend another section the pilot lets go and starts again.
+  - *Heard.* A servo closes the claw with a dull knock (`claw_grip`), and the same runs backwards when it lets go (`claw_release`).
   - *It ends by itself* when the ship is lost, jumps, docks or is taken away, when the player changes ship or something else takes the controls,
     and on the way when nothing is left to weld or it comes no nearer for 12 s. The HUD says why for 4 s.
 - **The bar below the crosshair.** While the ship at hand is too near for its own bar and name to be on the window, they stand below the crosshair, in both

@@ -1,7 +1,8 @@
 class_name PatientHold
 extends RefCounted
 ## Has one damaged ship that the computer flies lie still while a tender is near it (`TenderWelder`), and gives it back to its pilot when
-## the tender leaves, the ship is whole or a fight comes near. A ship under someone else's orders (docking, a jump) is left alone.
+## the tender leaves, the ship is whole or a fight comes near. While the tender's autopilot goes to it or its grapple holds it, it lies
+## still in a fight and once whole too, until the tender lets go. A ship under someone else's orders (docking, a jump) is left alone.
 
 ## The ship that lies still now, or null.
 var ship: Node3D = null
@@ -11,11 +12,13 @@ var _orders: Array = []  # a capital's helm orders from before, and the ones giv
 var _given: Array = []
 
 
-## `patient` is `[body, how far its hull is]`, or [] for none; `enemies` where the tender's enemies are, World frame.
-func step(patient: Array, enemies: PackedVector3Array, services: GameServices) -> void:
-	if ship != null and not _stays(patient, enemies):
+## `patient` is `[body, how far its hull is]`, or [] for none; `enemies` where the tender's enemies are, World frame; `grappling`: the
+## tender's autopilot or grapple has it.
+func step(patient: Array, enemies: PackedVector3Array, services: GameServices, grappling: bool = false) -> void:
+	if ship != null and not _stays(patient, enemies, grappling):
 		release()
-	if ship == null and not patient.is_empty() and float(patient[1]) <= WeldWork.rule("wait_m") and not _in_fight(patient[0], enemies):
+	if ship == null and not patient.is_empty() and float(patient[1]) <= WeldWork.rule("wait_m") \
+			and (grappling or not _in_fight(patient[0], enemies)):
 		_take(patient[0], services)
 	if _craft != null:
 		var still := FlightCommand.new()
@@ -37,9 +40,9 @@ func release() -> void:
 	_craft = null
 
 
-func _stays(patient: Array, enemies: PackedVector3Array) -> bool:
+func _stays(patient: Array, enemies: PackedVector3Array, grappling: bool) -> bool:
 	return is_instance_valid(ship) and ship.is_inside_tree() and not patient.is_empty() and patient[0] == ship \
-			and float(patient[1]) <= WeldWork.rule("wait_release_m") and not _in_fight(ship, enemies) \
+			and float(patient[1]) <= WeldWork.rule("wait_release_m") and (grappling or not _in_fight(ship, enemies)) \
 			and (_craft == null or is_instance_valid(_craft.driver) and _craft.driver.in_passage)
 
 

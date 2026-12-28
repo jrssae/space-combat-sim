@@ -27,6 +27,8 @@ const LEVEL_DB: Dictionary[StringName, float] = {
 	&"hit_hull": 1.0,  # -19
 	&"rcs_burst": -1.0,  # -21: a ship's jets, under the pods
 	&"weld_arc": -2.0,  # -22: the player's own welder, for minutes on end
+	&"claw_grip": 1.0,  # -19: the player's own tender takes hold of a hull, and lets go
+	&"claw_release": 1.0,  # -19
 	&"warning_beep": 6.0,  # -14: hull low, must cut through a fight
 	&"target_blip": 1.0,  # -19
 	&"ui_move": 0.0,  # -20: a patter while the focus moves

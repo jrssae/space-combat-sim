@@ -34,11 +34,11 @@ func after_each() -> void:
 
 
 # A damaged ship at rest whose hull is `gap_m` ahead of the tool.
-func _patient(type: StringName, gap_m: float, share: float = 0.5) -> Combatant:
+func _patient(type: StringName, gap_m: float, share: float = 0.5, brain: PilotBrain = null) -> Combatant:
 	if main.ships.free_count(type) == 0:
 		main.ships.prepare(type, 1)
 	var at: Vector3 = main.ship.global_transform * Vector3(0.0, 0.0, -1000.0)
-	var c: Combatant = main.ships.acquire("PATIENT", main.world.to_universe(at), main.ship.global_basis, main.ship.linear_velocity, null, type)
+	var c: Combatant = main.ships.acquire("PATIENT", main.world.to_universe(at), main.ship.global_basis, main.ship.linear_velocity, brain, type)
 	c.damageable.hull.apply((1.0 - share) * c.damageable.hull.max_hp)
 	await _ticks(1)
 	_put_tool(c.ship, c.ship.global_basis.z, gap_m)
@@ -100,6 +100,7 @@ func test_the_hold_flies_it_there_and_holds_on_and_lets_go() -> void:
 	var flown: Array = await _until_held(c.ship, 60.0)
 	gut.p("from 95 m: %.1f s, %.1f m/s at the hull" % [flown[1], flown[0]])
 	assert_eq(grapple.state_text(), "grappled")
+	assert_eq([main.audio.times_played(TenderGrapple.GRIP_SOUND), main.audio.times_played(TenderGrapple.RELEASE_SOUND)], [1, 0])
 	assert_lt(float(flown[0]), 4.0)
 	assert_true(welder.in_reach())
 	assert_eq(_abort().offered(), AutopilotAbort.RELEASE)
@@ -113,7 +114,35 @@ func test_the_hold_flies_it_there_and_holds_on_and_lets_go() -> void:
 	assert_eq(main.services.combatant.damageable.hull.hp, main.services.combatant.damageable.hull.max_hp)
 	await _hold_x()
 	assert_eq(grapple.state_text(), "none")
+	assert_eq([main.audio.times_played(TenderGrapple.GRIP_SOUND), main.audio.times_played(TenderGrapple.RELEASE_SOUND)], [1, 1])
 	assert_eq(main.ship.get_collision_exceptions().size(), 0)
+
+
+# A fighter in a fight, under way: from the start of the autopilot until the tender lets go it lies still, then it fights on.
+func test_a_ship_in_a_fight_lies_still_for_the_grapple() -> void:
+	var made: Dictionary = BrainFactory.from_behaviour({"type": "ai", "profile": "ally_starfury"}, main.world.to_universe(Vector3.ZERO), 7)
+	var c: Combatant = await _patient(ShipPool.ALLY_TYPE, 60.0, 0.5, made["brain"] as PilotBrain)
+	if main.ships.free_count(ShipPool.DEFAULT_TYPE) == 0:
+		main.ships.prepare(ShipPool.DEFAULT_TYPE, 1)
+	var enemy_at: Vector3 = c.ship.global_position + Vector3(0.0, 3000.0, 0.0)
+	assert_not_null(main.ships.acquire("RAIDER", main.world.to_universe(enemy_at), Basis.IDENTITY, main.world.rest_velocity()))
+	await _ticks(20)
+	assert_false(c.driver.in_passage, "it does not wait in a fight")
+	_put_tool(c.ship, c.ship.global_basis.z, 60.0)
+	await _ticks(20)
+	assert_eq(grapple.start(), "")
+	await _ticks(10)
+	assert_true(c.driver.in_passage, "it lies still")
+	await _until_held(c.ship, 60.0)
+	assert_eq(grapple.state_text(), "grappled", grapple.notice)
+	assert_lt((c.ship.linear_velocity - main.world.rest_velocity()).length(), 1.0, "at rest")
+	c.damageable.restore()
+	await _ticks(20)
+	assert_true(c.driver.in_passage, "whole, it waits until the tender lets go")
+	assert_eq(grapple.state_text(), "grappled", grapple.notice)
+	grapple.end()
+	await _ticks(5)
+	assert_false(c.driver.in_passage, "it fights on")
 
 
 func test_the_hold_aborts_on_the_way() -> void:
@@ -126,6 +155,7 @@ func test_the_hold_aborts_on_the_way() -> void:
 	await _hold_x()
 	assert_eq(grapple.state_text(), "none")
 	assert_eq(_abort().last, AutopilotAbort.APPROACH)
+	assert_eq(main.audio.times_played(TenderGrapple.RELEASE_SOUND), 0, "it held nothing")
 	assert_null(grapple.step_player(0.016), "the pilot flies again")
 
 

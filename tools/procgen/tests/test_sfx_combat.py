@@ -24,6 +24,7 @@ EXPECTED = {
     "pulse_fire": 1.08, "raider_fire": 1.08, "turret_fire": 1.188, "gun_light": 1.296, "gun_medium": 1.512,
     "gun_railgun": 1.35, "gun_heavy": 1.944, "interceptor_fire": 0.075, "hit_hull": 2.0, "grid_light_pulse": 1.0, "mine_detonate": 1.5,
     "explosion": 1.8, "explosion_capital": 4.5, "main_burst": 4.0, "rcs_burst": 2.0, "weld_arc": 2.0, "warning_beep": 0.48, "target_blip": 0.48,
+    "claw_grip": 1.55, "claw_release": 1.42,
 }  # fmt: skip
 SOURCED = ("hit_hull", "grid_light_pulse", "mine_detonate", "warning_beep", "target_blip")  # the ElevenLabs picks
 BURSTS = ("main_burst", "rcs_burst")
@@ -128,11 +129,11 @@ class SfxCombatTests(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls._tmp.cleanup()
 
-    def test_all_eighteen_wavs_and_the_manifest_are_written(self) -> None:
+    def test_all_twenty_wavs_and_the_manifest_are_written(self) -> None:
         names = {p.name for p in self.dir_a.iterdir()}
         self.assertEqual(names, {f"{n}.wav" for n in EXPECTED} | {"manifest.json"})
         self.assertEqual({p.name for p in self.out_a.files}, names)
-        self.assertEqual(self.out_a.summary, "18 sounds")
+        self.assertEqual(self.out_a.summary, "20 sounds")
 
     def test_the_manifest_is_an_audio_manifest(self) -> None:
         m = self.manifest
@@ -182,6 +183,12 @@ class SfxCombatTests(unittest.TestCase):
             if name != "warning_beep":  # the pick is cut mid-tone at 0.48 s
                 self.assertLess(abs(float(samples[-1])), 0.06 if sourced else 0.02, f"{name}: ends at silence")
             self.assertLess(abs(float(samples[0])), 0.5 if sourced else 0.35, f"{name}: no hard start")
+
+    def test_the_claw_does_not_ring_on(self) -> None:
+        for name, last_knock_s in (("claw_grip", 1.34), ("claw_release", 1.29)):
+            levels = frame_levels(audio.read_wav(self.dir_a / f"{name}.wav")[0], 0.02)
+            knock = levels[int(last_knock_s / 0.02) :].max()
+            self.assertLess(levels[int((last_knock_s + 0.12) / 0.02)] - knock, -30.0, name)
 
     def test_the_bursts_are_seamless_loops_over_the_whole_file(self) -> None:
         for name in LOOPS:
