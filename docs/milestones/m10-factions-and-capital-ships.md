@@ -355,7 +355,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T302](m10/T302.md) | A | The EA Aegis defense platform | T62 | Opus | in progress |
 | [T303](m10/T303.md) | A | The Narn defense platform | T289 | Opus | in progress |
 | [T304](m10/T304.md) | A | The Centauri blockade platform | T302 | Opus | in progress |
-| [T305](m10/T305.md) | A | Pilots fly round big hulls and stations | T201, T292 | Opus | not started |
+| [T305](m10/T305.md) | A | Pilots fly round big hulls and stations | T201, T292 | Opus | in progress |
 | [T306](m10/T306.md) | B | The Drakh carrier's belly wears the hull's skin | T37 | Opus | in progress |
 | [T307](m10/T307.md) | A | Babylon 5's wireframe in the target menu | T274 | Opus | in progress |
 | [T308](m10/T308.md) | A | A destroyed ship's pieces are dark | T11 | Opus | in progress |
