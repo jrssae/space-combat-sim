@@ -590,3 +590,6 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q618 | Military sections in the target menu (2026-12-27, T311; changes Q597) | The look is approved. "show a more at the highest level, **keep empty sections**. in fact, **use the more option for all neutral factions if there is more than 1 neutral faction in range**" |
 | Q619 | The wing in the launch bay and the wing colors (2026-12-27, T313, T314, T315) | Both looks are approved. "the '**default**' **doesn't exist**. you're either **in a wing** or you have an **unaffiliated** starfury/thunderbolt" |
 | Q620 | The player's old wing after a change of livery (2026-12-27, T315) | It patrols 2.5 km from Babylon 5's docking bay at 120 m/s and attacks enemies by itself |
+| Q621 | The unaffiliated Thunderbolt (2026-12-27, T315) | "**remove the red stripes** from the thunderbolt for the unaffiliated type. also **remove the number** designation" |
+| Q622 | A wing sent home by a change to a bigger ship (2026-12-27, T315) | "it must **stay in its hangar until called**" |
+| Q623 | The White Star's, the Shadow scout's, and the Vorlon destroyer's last fireballs (2026-12-27, T310) | The same rule as all ships (Q617): 134 m, 100 m, and 50 m |
