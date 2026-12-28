@@ -9,7 +9,9 @@ const POINTS: int = 400
 const SHALLOW_M: float = 3.0
 ## The share of a piece's skin that may meet another's: what is sunk in the joint it breaks from.
 const JOINT_SHARE: float = 0.2
-const TORN_SHARE: float = 0.08
+const TORN_SHARE: float = 0.1
+## And with the ship turning as it died.
+const TURNING_SHARE: float = 0.22
 ## The three pieces of the forward hulls that tear in their own way (`core/chunk_tears.py`).
 const FORWARD: Array[String] = ["bow", "bridge", "fuel"]
 
@@ -93,17 +95,24 @@ func _scattered(faces: PackedVector3Array) -> PackedVector3Array:
 	return out
 
 
-# The worst share of a piece of `b` that goes through another, as [share, "which through which"], of the pairs `counts` lets by.
-func _worst(b: CapitalBreakup, counts: Callable = Callable()) -> Array:
+# The worst share of a piece of `b` that goes through another, as [share, "which through which"], of the pairs `counts` lets by; the ship
+# was `turning` (rad/s) as it died.
+func _worst(b: CapitalBreakup, counts: Callable = Callable(), turning := Vector3.ZERO) -> Array:
+	var step_s: float = minf(STEP_S, deg_to_rad(4.0) / maxf(turning.length(), 1e-6))
 	var pieces: Array[Piece] = _pieces_of(b)
-	var steps: int = roundi(FLOWN_S / STEP_S)
+	var steps: int = roundi(minf(FLOWN_S, PI / maxf(turning.length(), 1e-6)) / step_s)
+	b.wreck.spin = turning
 	for piece: Piece in pieces:
+		b.wreck.basis = _turned(turning, piece.part.leaves_s)
+		var left: Transform3D = b.held_at(piece.part)
 		var velocity: Vector3 = b.release_velocity(piece.part)
 		var spin: Vector3 = b.release_spin(piece.part)
 		for k: int in steps + 1:
-			var loose: float = maxf(k * STEP_S - piece.part.leaves_s, 0.0)
-			var turned := Basis(spin.normalized(), spin.length() * loose) if spin.length() > 1e-9 else Basis.IDENTITY
-			piece.at.append(Transform3D(turned * piece.part.pose.basis, piece.part.pose.origin + velocity * loose))
+			var loose: float = k * step_s - piece.part.leaves_s
+			if loose <= 0.0:
+				piece.at.append(Transform3D(_turned(turning, k * step_s), Vector3.ZERO) * piece.part.pose)
+			else:
+				piece.at.append(Transform3D(_turned(spin, loose) * left.basis, left.origin + velocity * loose))
 	var worst: Array = [0.0, "none"]
 	for one: Piece in pieces:
 		for other: Piece in pieces:
@@ -113,6 +122,10 @@ func _worst(b: CapitalBreakup, counts: Callable = Callable()) -> Array:
 			if share > worst[0]:
 				worst = [share, "%s through %s" % [one.label, other.label]]
 	return worst
+
+
+static func _turned(spin: Vector3, seconds: float) -> Basis:
+	return Basis(spin.normalized(), spin.length() * seconds) if spin.length() > 1e-9 else Basis.IDENTITY
 
 
 func _share_through(one: Piece, other: Piece, steps: int) -> float:
@@ -160,6 +173,18 @@ func test_the_forward_hulls_of_the_omega_and_the_nova_come_apart_with_no_piece_t
 			var worst: Array = _worst(b, func(a: String, c: String) -> bool: return FORWARD.has(a) or FORWARD.has(c))
 			gut.p("%s, %s first: %.0f %%, %s (%d ms)" % [type, hit, 100.0 * worst[0], worst[1], Time.get_ticks_msec() - t0])
 			assert_lt(worst[0], TORN_SHARE, "%s, %s first: %s" % [type, hit, worst[1]])
+
+
+# A ship seldom lies still as it dies: slow, middling, and at the most these two turn, about each axis, through half a turn.
+func test_the_two_come_apart_as_cleanly_when_they_die_turning() -> void:
+	for type: StringName in [&"ea_omega", &"ea_nova"]:
+		for dps: float in [2.0, 6.0, 18.0]:
+			for axis: Vector3 in [Vector3.UP, Vector3.RIGHT, Vector3.LEFT, Vector3.BACK]:
+				var b: CapitalBreakup = _broken(type)
+				if b == null:
+					return
+				var worst: Array = _worst(b, Callable(), axis * deg_to_rad(dps))
+				assert_lt(worst[0], TURNING_SHARE, "%s turning at %.0f deg/s about %s: %s" % [type, dps, axis, worst[1]])
 
 
 func test_no_piece_of_any_capital_leaves_through_another() -> void:

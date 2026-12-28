@@ -6,6 +6,7 @@ extends RefCounted
 ## * **Speed:** the plan's kicks are dealt out by distance from the ship's middle, the fastest to what stands furthest out.
 ## * **Way:** straight out from the middle, or the one `breakup.ways` names for a section that is open to one side only, as many
 ##   times as fast as that is long. A way of zero lets it lie where it is, without a tumble, and what stands round it leaves.
+## * **Turning:** a wreck that turns throws its pieces harder (`breakup.turning_s`, at most `turning_most` times).
 ## * **Wait:** a body leaves after the faster ones its box would run into.
 ## * **Tumble:** its ends swing no faster than `breakup.tip_mps`, so a long piece turns slowly and a small one as its class may.
 
@@ -46,6 +47,12 @@ static func plan(b: CapitalBreakup) -> void:
 ## How fast the ends of a tumbling piece may swing, m/s.
 static func tip_mps() -> float:
 	return float(CapitalData.table("breakup").get("tip_mps", 0.35))
+
+
+## How many times harder a wreck that turns at `spin` rad/s throws its pieces: they would else swing through each other as they turn.
+static func harder(spin: float) -> float:
+	var row: Dictionary = CapitalData.table("breakup")
+	return minf(1.0 + spin * float(row.get("turning_s", 100.0)), float(row.get("turning_most", 7.0)))
 
 
 ## Whether `box`, moved along `way`, meets `other`.

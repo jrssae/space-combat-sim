@@ -346,7 +346,8 @@ A `CapitalShip`'s death is a plan played over seconds, not one blast.
   every plan each tick. A section that lets go releases its `CapitalChunk`, sets off its blast through `BlastResolver` (a D12.6
   blast in the native batch, like any other) and draws it at its level of detail (`DestructionDirector.draw_explosion`; the
   fireball is the blast's own, or the section's size with no blast). Loose chunks burn for `fire_s`: small
-  pooled fireballs at seeded points on their box, drawn only. The first step runs inside the death itself: its
+  pooled fireballs, drawn only. The first step runs inside the death itself: its
+  `HitInfo` carries that blast (`set_blast`).
   `HitInfo` carries that blast (`set_blast`).
 - **Chunks.** A `CapitalChunk` is a `RigidBody3D` of its section's share of the ship's mass, drawing its chunk's mesh on its
   piece's maps with its section's collision shapes, zero damping, the frame's pull read once a second. The wreck holds it until it may leave, then it flies
@@ -359,12 +360,13 @@ A `CapitalShip`'s death is a plan played over seconds, not one blast.
   together, each spinning.
 - **A forward hull that tears** (`core/chunk_tears.py`, `TEARS`: Omega, Nova) is dealt out by where it breaks: the outer hull tears
   across into a front (`bow`) and a rear half (`bridge`, with the hull inside), its bottom drops away (`fuel`). `cut` in `chunks[]` halves the collision shapes the tear goes through.
-- **Parting.** `CapitalParting` keeps pieces out of each other: the furthest out gets the fastest kick; a body (not its
+- **Parting.** `CapitalParting` keeps pieces out of each other: the furthest out gets the fastest kick, all harder on a turning
+  wreck (`turning_s`); a body (not its
   blast) waits for the faster ones in its way; its ends swing at most at `breakup.tip_mps`; a section open to one side only leaves by
   its row of `breakup.ways`, which a new capital failing `test_capital_parting.gd` needs.
 - **A chunk's inside.** `core/chunk_walls.py` closes what the cut left open: behind each large open sheet of the skin an
   inner wall, 2 m in on a hull of 1000 m or more, 1 m at 500 m and less (less in a thin part); along each opening a rim with a jagged
-  lip; a plate over a narrow opening; a back on a small sheet. Only what shows gets any (`core/chunk_openings.py`), at most 1.5 times
+  lip; a plate over a narrow opening. Only what shows gets any (`core/chunk_openings.py`), at most 1.5 times
   the skin's triangles in all. It is one surface, `torn`, drawn by `TornMetalMaterial`: gray, or in the hull's tint (`breakup.torn_tints`). Not
   for the ancients (`chunk_pieces.torn_metal`), which leave no wreckage. The bake does both; `python3 -m tools.procgen pieces <hull>... | all`
   closes built hulls again, but a new deal (`TEARS`, `SHELLS`) needs a build. `test_chunk_walls.py` checks every built hull.

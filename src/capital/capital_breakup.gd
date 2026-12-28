@@ -171,7 +171,7 @@ func held_at(part: CapitalWreckPart) -> Transform3D:
 
 ## The velocity `part` lets go with: the wreck's at its place and its own kick.
 func release_velocity(part: CapitalWreckPart) -> Vector3:
-	return wreck.point_velocity(part.pose.origin) + wreck.basis * part.way * part.kick_mps
+	return wreck.point_velocity(part.pose.origin) + wreck.basis * part.way * part.kick_mps * CapitalParting.harder(wreck.spin.length())
 
 
 ## The spin `part` lets go with (World frame).
