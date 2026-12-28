@@ -40,6 +40,8 @@ var fire_next := PackedFloat64Array()
 var fire_end := PackedFloat64Array()
 ## Blasts set off so far.
 var blasts: int = 0
+## When its sliding pieces last looked about them (`CapitalParting.step`), s after the death.
+var looked_s: float = -1.0
 
 var _rng := RandomNumberGenerator.new()
 
@@ -164,14 +166,14 @@ func parts_of(index: int) -> Array[CapitalWreckPart]:
 	return out
 
 
-## Where `part` is held on the wreck now, World-local.
+## Where the wreck carries `part` now, on its place or sliding out of it, World-local.
 func held_at(part: CapitalWreckPart) -> Transform3D:
-	return wreck.pose() * part.pose
+	return wreck.pose() * part.place()
 
 
-## The velocity `part` lets go with: the wreck's at its place and its own kick.
+## The velocity `part` flies free with: the wreck's at its place and its own on its way out.
 func release_velocity(part: CapitalWreckPart) -> Vector3:
-	return wreck.point_velocity(part.pose.origin) + wreck.basis * part.way * part.kick_mps * CapitalParting.harder(wreck.spin.length())
+	return wreck.point_velocity(part.place().origin) + wreck.basis * part.way * maxf(part.out_mps, 0.0)
 
 
 ## The spin `part` lets go with (World frame).

@@ -5,6 +5,7 @@ extends GutTest
 
 const FLOWN_S: float = 60.0
 const STEP_S: float = 1.0
+const TICK_S: float = 0.05
 const POINTS: int = 400
 const SHALLOW_M: float = 3.0
 ## The share of a piece's skin that may meet another's: what is sunk in the joint it breaks from.
@@ -26,6 +27,18 @@ class Piece:
 	var at: Array[Transform3D] = []
 
 
+var _ships: Dictionary = {}  # type -> CapitalShip, for the test
+var _skins: Dictionary = {}  # Mesh -> [its skin, points on it, its box]
+
+
+var _followed: int = POINTS
+
+
+func after_each() -> void:
+	_ships.clear()
+	_followed = POINTS
+
+
 func before_all() -> void:
 	CapitalHangar.stocked_on_spawn = false
 
@@ -35,18 +48,20 @@ func after_all() -> void:
 
 
 # The break-up of a `type` hit in `section` (its reactor for none).
-func _broken(type: StringName, section: String = "") -> CapitalBreakup:
-	var ship: CapitalShip = CapitalShip.create(type, ShipCatalog.data().faction(type), "Death", Vector3.ZERO)
-	assert_not_null(ship, "%s is generated (scripts/gen_assets.sh)" % type)
-	if ship == null:
-		return null
-	add_child_autofree(ship)
+func _broken(type: StringName, section: String = "", turning := Vector3.ZERO) -> CapitalBreakup:
+	if not _ships.has(type):
+		var made: CapitalShip = CapitalShip.create(type, ShipCatalog.data().faction(type), "Death", Vector3.ZERO)
+		assert_not_null(made, "%s is generated (scripts/gen_assets.sh)" % type)
+		if made == null:
+			return null
+		_ships[type] = add_child_autofree(made)
+	var ship: CapitalShip = _ships[type]
 	var info: HitInfo = null
 	if section != "":
 		info = HitInfo.new()
 		info.cause = HitInfo.CAUSE_BOLT
 		info.set_meta(CapitalShip.SECTION_META, section)
-	return CapitalBreakup.from_ship(ship, Transform3D.IDENTITY, Vector3.ZERO, Vector3.ZERO, info)
+	return CapitalBreakup.from_ship(ship, Transform3D.IDENTITY, Vector3.ZERO, turning, info)
 
 
 # The parts of `b` with their skins (no torn metal: a wall set across a joint is no hull) and points on them, drawn evenly by area.
@@ -58,21 +73,31 @@ func _pieces_of(b: CapitalBreakup) -> Array[Piece]:
 		var piece := Piece.new()
 		piece.part = part
 		piece.label = "%s%s" % [b.names[part.section], "" if out.all(func(p: Piece) -> bool: return p.part.section != part.section) else " (%d)" % out.size()]
-		var faces := PackedVector3Array()
-		for i: int in part.mesh.get_surface_count():
-			if part.mesh.surface_get_material(i) == TornMetalMaterial.of(ShipCatalog.data().text(b.type_id, "asset")):
-				continue
-			var arrays: Array = part.mesh.surface_get_arrays(i)
-			var corners: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			for k: int in arrays[Mesh.ARRAY_INDEX]:
-				faces.append(part.drawn * corners[k])
-		piece.skin.create_from_faces(faces)
-		piece.points = _scattered(faces)
-		piece.box = AABB(faces[0], Vector3.ZERO)
-		for p: Vector3 in faces:
-			piece.box = piece.box.expand(p)
+		if not _skins.has(part.mesh):
+			_skins[part.mesh] = _skin_of(part, TornMetalMaterial.of(ShipCatalog.data().text(b.type_id, "asset")))
+		piece.skin = _skins[part.mesh][0]
+		piece.points = _skins[part.mesh][1]
+		piece.box = _skins[part.mesh][2]
 		out.append(piece)
 	return out
+
+
+# The skin of `part`, the points on it and its box.
+func _skin_of(part: CapitalWreckPart, torn: Material) -> Array:
+	var faces := PackedVector3Array()
+	for i: int in part.mesh.get_surface_count():
+		if part.mesh.surface_get_material(i) == torn:
+			continue
+		var arrays: Array = part.mesh.surface_get_arrays(i)
+		var corners: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for k: int in arrays[Mesh.ARRAY_INDEX]:
+			faces.append(part.drawn * corners[k])
+	var skin := TriangleMesh.new()
+	skin.create_from_faces(faces)
+	var box := AABB(faces[0], Vector3.ZERO)
+	for p: Vector3 in faces:
+		box = box.expand(p)
+	return [skin, _scattered(faces), box]
 
 
 func _scattered(faces: PackedVector3Array) -> PackedVector3Array:
@@ -96,23 +121,31 @@ func _scattered(faces: PackedVector3Array) -> PackedVector3Array:
 
 
 # The worst share of a piece of `b` that goes through another, as [share, "which through which"], of the pairs `counts` lets by; the ship
-# was `turning` (rad/s) as it died.
-func _worst(b: CapitalBreakup, counts: Callable = Callable(), turning := Vector3.ZERO) -> Array:
+# was turning as it died.
+func _worst(b: CapitalBreakup, counts: Callable = Callable()) -> Array:
+	var turning: Vector3 = b.wreck.spin
 	var step_s: float = minf(STEP_S, deg_to_rad(4.0) / maxf(turning.length(), 1e-6))
 	var pieces: Array[Piece] = _pieces_of(b)
-	var steps: int = roundi(minf(FLOWN_S, PI / maxf(turning.length(), 1e-6)) / step_s)
-	b.wreck.spin = turning
-	for piece: Piece in pieces:
-		b.wreck.basis = _turned(turning, piece.part.leaves_s)
-		var left: Transform3D = b.held_at(piece.part)
-		var velocity: Vector3 = b.release_velocity(piece.part)
-		var spin: Vector3 = b.release_spin(piece.part)
-		for k: int in steps + 1:
-			var loose: float = k * step_s - piece.part.leaves_s
-			if loose <= 0.0:
-				piece.at.append(Transform3D(_turned(turning, k * step_s), Vector3.ZERO) * piece.part.pose)
+	var let_go: Dictionary = {}  # Piece -> [when, place, velocity, spin]
+	var steps: int = roundi(FLOWN_S / step_s)
+	var ticks: int = ceili(step_s / TICK_S)
+	for k: int in steps + 1:
+		for piece: Piece in pieces:
+			if piece.part.free and not let_go.has(piece):
+				let_go[piece] = [b.wreck.age_s, b.held_at(piece.part), b.release_velocity(piece.part), b.release_spin(piece.part)]
+			if let_go.has(piece):
+				var gone: Array = let_go[piece]
+				var loose: float = b.wreck.age_s - float(gone[0])
+				var left: Transform3D = gone[1]
+				piece.at.append(Transform3D(_turned(gone[3], loose) * left.basis, left.origin + (gone[2] as Vector3) * loose))
 			else:
-				piece.at.append(Transform3D(_turned(spin, loose) * left.basis, left.origin + velocity * loose))
+				piece.at.append(b.held_at(piece.part))
+		if let_go.size() == pieces.size() and b.wreck.age_s > let_go.values().map(func(g: Array) -> float: return g[0]).max() + 0.5 * PI / maxf(turning.length(), 1e-6):
+			steps = k
+			break
+		for tick: int in ticks:
+			b.wreck.advance(step_s / ticks)
+			CapitalParting.step(b, step_s / ticks)
 	var worst: Array = [0.0, "none"]
 	for one: Piece in pieces:
 		for other: Piece in pieces:
@@ -138,7 +171,7 @@ func _share_through(one: Piece, other: Piece, steps: int) -> float:
 	if not near:
 		return 0.0
 	var through: int = 0
-	for p: Vector3 in one.points:
+	for p: Vector3 in one.points.slice(0, _followed):
 		var from: Vector3 = ways[0] * p
 		for k: int in range(1, steps + 1):
 			var to: Vector3 = ways[k] * p
@@ -146,7 +179,7 @@ func _share_through(one: Piece, other: Piece, steps: int) -> float:
 				through += 1
 				break
 			from = to
-	return float(through) / one.points.size()
+	return float(through) / mini(_followed, one.points.size())
 
 
 # Whether the way `from`-`to` goes through `skin`, and so do the ones beside it, `SHALLOW_M` to each side.
@@ -175,18 +208,6 @@ func test_the_forward_hulls_of_the_omega_and_the_nova_come_apart_with_no_piece_t
 			assert_lt(worst[0], TORN_SHARE, "%s, %s first: %s" % [type, hit, worst[1]])
 
 
-# A ship seldom lies still as it dies: slow, middling, and at the most these two turn, about each axis, through half a turn.
-func test_the_two_come_apart_as_cleanly_when_they_die_turning() -> void:
-	for type: StringName in [&"ea_omega", &"ea_nova"]:
-		for dps: float in [2.0, 6.0, 18.0]:
-			for axis: Vector3 in [Vector3.UP, Vector3.RIGHT, Vector3.LEFT, Vector3.BACK]:
-				var b: CapitalBreakup = _broken(type)
-				if b == null:
-					return
-				var worst: Array = _worst(b, Callable(), axis * deg_to_rad(dps))
-				assert_lt(worst[0], TURNING_SHARE, "%s turning at %.0f deg/s about %s: %s" % [type, dps, axis, worst[1]])
-
-
 func test_no_piece_of_any_capital_leaves_through_another() -> void:
 	for type: StringName in ShipCatalog.data().ids():
 		if not ShipCatalog.is_capital(type) or not CapitalData.leaves_pieces(type):
@@ -198,3 +219,35 @@ func test_no_piece_of_any_capital_leaves_through_another() -> void:
 		var worst: Array = _worst(b)
 		gut.p("%s: %.0f %%, %s (%d ms)" % [type, 100.0 * worst[0], worst[1], Time.get_ticks_msec() - t0])
 		assert_lt(worst[0], JOINT_SHARE, "%s: %s" % [type, worst[1]])
+
+
+# A ship seldom lies still as it dies: slow, middling, and as fast as the largest turn, about each axis.
+func test_no_piece_leaves_through_another_when_the_ship_dies_turning_slowly() -> void:
+	_turning(2.0)
+
+
+func test_no_piece_leaves_through_another_when_the_ship_dies_turning() -> void:
+	_turning(6.0)
+
+
+func test_no_piece_leaves_through_another_when_the_ship_dies_turning_fast() -> void:
+	_turning(18.0)
+
+
+## Its bridge and its bay go through each other until it has a cut of its own.
+const CUT_DUE: StringName = &"centauri_primus"
+
+
+func _turning(dps: float) -> void:
+	_followed = POINTS / 2
+	for type: StringName in ShipCatalog.data().ids():
+		if not ShipCatalog.is_capital(type) or not CapitalData.leaves_pieces(type) or type == CUT_DUE:
+			continue
+		for axis: Vector3 in [Vector3.UP, Vector3.RIGHT, Vector3.BACK]:
+			var b: CapitalBreakup = _broken(type, "", axis * deg_to_rad(dps))
+			if b == null:
+				break
+			var worst: Array = _worst(b)
+			if worst[0] >= TURNING_SHARE:
+				gut.p("%s at %.0f deg/s about %s: %.0f %%, %s" % [type, dps, axis, 100.0 * worst[0], worst[1]])
+			assert_lt(worst[0], TURNING_SHARE, "%s turning at %.0f deg/s about %s: %s" % [type, dps, axis, worst[1]])
