@@ -65,15 +65,12 @@ while the cockpit interior is shown.
 `LightRig.SHADOW_CASTER_LAYER` beside their own layer, the star's `shadow_caster_mask` is that layer, four cascades reach 20 km.
 Small craft cast none (500 of them in four cascades is the cost the light budget avoids) and are shaded by the rest. What stands
 inside a station's halls and bays is on `LightRig.INTERIOR_LAYER`, which the star's light leaves out, since a shadow map over
-8 km cannot keep the sun out of a 40 m hall: lamps, glow and ambient light it. The omni slots cast no shadow and light every
-layer. Before, nothing cast a shadow, and the sun glinted off a station's night side and shone into its bays. So the rule
-"no light casts shadows" holds for every light but the key star, and for every caster but the station and
-the capitals. Cost on the RX 6950 XT, the station at 1 km: 0.49 to 0.59 ms GPU a frame, 55 to 184 draw calls; M7-T13
+8 km cannot keep the sun out of a 40 m hall: lamps, glow and ambient light it. The omni slots light every
+layer. Only the key star casts shadows, and only the station and the capitals cast them. Cost on the RX 6950 XT, the station at 1 km: 0.49 to 0.59 ms GPU a frame, 55 to 184 draw calls; M7-T13
 measures it under load. Each section of the station casts through a lighter twin (`ShadowLod`; [far-meshes](capital-ships/far-meshes.md)). A ship inside a hall or a bay is on the interior layer while it is there (`InteriorLight`: on its
 rack and rail by `LaunchDirector`, in the main docking bay's mouth and void and the cargo bay by `InteriorZones`' trigger volumes).
-A ship in the main docking bay is on `LightRig.BAY_CRAFT_LAYER` too, which the star also leaves out: the bay's red lamps for
-craft (`BayLights.craft_lamps`, emitters in the rig's slots, lit only while a craft is near) light that layer alone, so the
-walls and the hull keep their look, and their light fades out toward the mouth.
+A ship in the main docking bay is on `LightRig.BAY_CRAFT_LAYER` too, which the star also leaves out: the bay's red craft lamps
+(`BayLights.craft_lamps`, emitters lit only while a craft is near, fading toward the mouth) light that layer alone.
 
 **Capital ships' own shadows (M10-T202).** `settings.capital_shadows` (Video page, default `near`, live; `off` for a slow card) lets capitals into the
 key star's shadow map, and nothing changes on the light: `CapitalShadows` has their hulls cast and puts them on the casters' layer.
