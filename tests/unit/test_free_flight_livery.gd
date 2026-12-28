@@ -20,9 +20,11 @@ func after_each() -> void:
 
 func test_the_fighters_have_their_wings_and_the_crew_shuttle_its_homes() -> void:
 	var wings := PackedStringArray(["alpha", "beta", "delta", "zeta"])
-	assert_eq(FreeFlightLivery.choices(STARFURY), wings)
-	assert_eq(FreeFlightLivery.choices(THUNDERBOLT), PackedStringArray(["standard"]) + wings, "the ship's own red before them")
-	assert_eq(FreeFlightLivery.display_name(THUNDERBOLT, "standard"), "Standard")
+	for type: StringName in [STARFURY, THUNDERBOLT]:
+		assert_eq(FreeFlightLivery.choices(type), wings + PackedStringArray(["unaffiliated"]), "%s" % type)
+		assert_eq(FreeFlightLivery.display_name(type, "unaffiliated"), "Unaffiliated")
+		for key: String in FreeFlightLivery.choices(type):
+			assert_false(["Default", "Standard"].has(FreeFlightLivery.display_name(type, key)), "%s %s" % [type, key])
 	assert_eq(FreeFlightLivery.choices(SHUTTLE), PackedStringArray(["standard", "babylon5", "ea_asimov", "ea_hyperion"]))
 
 
@@ -31,7 +33,10 @@ func test_every_hull_with_several_liveries_in_its_manifest_has_the_choice() -> v
 	var with_choice: int = 0
 	for type: StringName in FreeFlightShips.types():
 		var section: Dictionary = MeshAssets.livery_section(ShipCatalog.hull_spec(type).asset_id)
-		var named: int = (section.get("liveries", {}) as Dictionary).size() + (1 if section.has("player") else 0)
+		# A fighter has its wings and none; a hull painted by home has them and its standard paint.
+		var by_wing: bool = ShipCatalog.is_wing_hull(type) and not HomeLivery.by_home(section)
+		var named: int = (section.get("liveries", {}) as Dictionary).size()
+		named += 1 if named > 0 and (by_wing or section.has("player")) else 0
 		assert_eq(FreeFlightLivery.choices(type).size(), named if named > 1 else 0, "%s" % type)
 		with_choice += 1 if named > 1 else 0
 	assert_gte(with_choice, 3)
@@ -82,8 +87,9 @@ func test_the_setting_is_empty_by_default_and_refuses_anything_but_pairs() -> vo
 
 func test_steps_go_round_both_ways() -> void:
 	assert_eq(FreeFlightLivery.step(STARFURY, "alpha", 1), "beta")
-	assert_eq(FreeFlightLivery.step(STARFURY, "alpha", -1), "zeta")
-	assert_eq(FreeFlightLivery.step(STARFURY, "zeta", 1), "alpha")
+	assert_eq(FreeFlightLivery.step(STARFURY, "alpha", -1), "unaffiliated")
+	assert_eq(FreeFlightLivery.step(STARFURY, "zeta", 1), "unaffiliated")
+	assert_eq(FreeFlightLivery.step(STARFURY, "unaffiliated", 1), "alpha")
 
 
 func test_the_names_the_list_shows() -> void:
@@ -107,12 +113,25 @@ func test_only_a_fighters_livery_names_a_wing() -> void:
 	assert_eq(FreeFlightLivery.wing_name(SHUTTLE), "")
 
 
-func test_the_show_red_stays_a_choice_and_a_kept_wing_stays() -> void:
-	assert_eq(FreeFlightLivery.choices(THUNDERBOLT)[0], "standard")
-	var red: Livery = FreeFlightLivery.paint(THUNDERBOLT, "standard")
-	assert_eq([red.wing, red.pattern, red.number], ["", "plain", 1], "plain red, numbered 1")
-	FreeFlightLivery.store(THUNDERBOLT, "zeta")
-	assert_eq(FreeFlightLivery.chosen(THUNDERBOLT), "zeta")
+func test_unaffiliated_is_the_plain_paint_in_no_wing() -> void:
+	for type: StringName in [STARFURY, THUNDERBOLT]:
+		var plain: Livery = FreeFlightLivery.paint(type, "unaffiliated")
+		assert_eq([plain.wing, plain.pattern], ["", "plain"], "%s" % type)
+		FreeFlightLivery.store(type, "unaffiliated")
+		assert_true(FreeFlightLivery.unaffiliated(type))
+		assert_eq(FreeFlightLivery.wing_name(type), "")
+		FreeFlightLivery.store(type, "zeta")
+		assert_false(FreeFlightLivery.unaffiliated(type))
+		assert_eq(FreeFlightLivery.chosen(type), "zeta")
+	assert_eq(FreeFlightLivery.paint(THUNDERBOLT, "unaffiliated").number, 1, "the red still wears number 1")
+	assert_false(FreeFlightLivery.unaffiliated(SHUTTLE))
+
+
+func test_a_stored_standard_reads_as_unaffiliated_on_a_fighter() -> void:
+	assert_eq(Settings.set_value(FreeFlightLivery.SETTING, "starfury_aurora=standard,ea_thunderbolt=standard,ea_shuttle=standard"), OK)
+	assert_eq(FreeFlightLivery.chosen(STARFURY), "unaffiliated")
+	assert_eq(FreeFlightLivery.chosen(THUNDERBOLT), "unaffiliated")
+	assert_eq(FreeFlightLivery.chosen(SHUTTLE), "standard", "the shuttle keeps its own")
 
 
 func test_both_fighters_wear_the_same_color_for_each_wing() -> void:

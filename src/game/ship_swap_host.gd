@@ -9,7 +9,7 @@ extends Node
 ## and past any other ship the new hull starts at the nearest place with room. The choice is kept in the `free_flight_ship` setting and
 ## in the run's request, so respawns and Restart fly it too. A livery comes with the choice (`FreeFlightLivery`): the ship is
 ## painted in it, on the hull already flying in place, and on a Starfury or a Thunderbolt a livery of another wing takes the
-## player to that wing (`WingChange`).
+## player to that wing, or to none (`WingChange`).
 ##
 ## Console: command `changeship`, provider `ship_choice`.
 
@@ -86,6 +86,7 @@ func swap_to(type: StringName, livery: String = "") -> String:
 	last_result = problem if not problem.is_empty() else "ok"
 	if not problem.is_empty():
 		return problem
+	var was_unaffiliated: bool = FreeFlightLivery.unaffiliated(services.player_type())
 	Settings.change(FreeFlightShips.SETTING, String(type))
 	FreeFlightLivery.store(type, livery)
 	_keep_in_request(type)
@@ -96,7 +97,7 @@ func swap_to(type: StringName, livery: String = "") -> String:
 		swaps += 1
 	elif not FreeFlightLivery.chosen(type).is_empty():
 		services.ship.set_livery(FreeFlightLivery.paint(type, FreeFlightLivery.chosen(type)))
-	WingChange.follow(services, old, services.combatant, was_alone)
+	WingChange.follow(services, old, services.combatant, was_alone, was_unaffiliated)
 	return ""
 
 

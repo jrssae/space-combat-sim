@@ -2,7 +2,7 @@ class_name WingChange
 extends RefCounted
 ## What the wings do when the player changes ship or livery in flight. A livery of another wing is another wing to lead: the
 ## one left keeps its name and paint and goes to defend the station, the one picked forms up on the player, or is led alone
-## until it launches. A hull that would come down on the wing sends it home first.
+## until it launches. With the unaffiliated paint the player leaves its wing for none. A hull that would come down on the wing sends it home first.
 
 ## The station defense patrol: a ring this far out from the docking bay's mouth, flown at this speed.
 const PATROL_RADIUS_M: float = 2500.0
@@ -11,18 +11,22 @@ const PATROL_MPS: float = 120.0
 const HOLD_S: float = 1.0e9
 
 
-## The player, who flew `old`, now flies `next` (the same ship for a change of paint only); `was_alone`: it led no wing.
-static func follow(services: GameServices, old: Combatant, next: Combatant, was_alone: bool) -> void:
+## The player, who flew `old`, now flies `next` (the same ship for a change of paint only); `was_alone`: it led no wing;
+## `was_unaffiliated`: by its own choice of paint.
+static func follow(services: GameServices, old: Combatant, next: Combatant, was_alone: bool, was_unaffiliated: bool) -> void:
 	var wings: WingDirector = services.wings
 	var type: StringName = services.player_type()
 	if not ShipCatalog.is_wing_hull(type):
 		if not was_alone:
 			wings.release_player(old)
 		return
+	if FreeFlightLivery.unaffiliated(type):
+		_leave(services, old, was_alone)
+		return
 	var picked: String = FreeFlightLivery.wing_name(type)
 	if picked.is_empty():
 		picked = wings.player_wing_name
-	if was_alone and old == next:
+	if was_alone and old == next and not was_unaffiliated:
 		wings.player_wing_name = picked  # a pilot on its own in a wing hull stays so
 		return
 	var left: Wing = null
@@ -47,6 +51,17 @@ static func follow(services: GameServices, old: Combatant, next: Combatant, was_
 	if other and left != null:  # an empty one is dropped as the player leaves it
 		_defend(services, left)
 	_take(services, picked, next)
+
+
+# The player joins no wing: the one it led, or left for a hull with none, goes to defend the station.
+static func _leave(services: GameServices, old: Combatant, was_alone: bool) -> void:
+	var wings: WingDirector = services.wings
+	if not was_alone:
+		wings.release_player(old)
+	wings.player_flies_alone = true
+	var left: Wing = wings.take_left_wing()
+	if left != null:
+		_defend(services, left)
 
 
 # `wing` flies under its own lead now: it patrols by the station and engages at will, or holds its place with no station.
@@ -81,8 +96,10 @@ static func _take(services: GameServices, picked: String, player: Combatant) -> 
 	wings.player_flies_alone = false
 	var named: Array[Wing] = []
 	for wing: Wing in wings.wings:
+		# One that turned from a renegade keeps its name and stays away.
 		if wing.name.to_lower() == picked.to_lower() and not wing.of_carrier \
-				and not (wing.leader != null and wing.leader.is_player):
+				and not (wing.leader != null and (wing.leader.is_player
+						or Factions.is_hostile(player.faction, wing.leader.faction))):
 			named.append(wing)
 	named.sort_custom(func(a: Wing, b: Wing) -> bool: return a.flight < b.flight)
 	var flying: Array[Combatant] = []

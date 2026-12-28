@@ -206,9 +206,9 @@ func adopt_player(next: Combatant, type: StringName) -> void:
 	player_hull = type
 
 
-## The Cobra arm the player's fighter leaves from: its own wing's where the livery names the wing, else `usual` (the station's data).
+## The Cobra arm the player's fighter leaves from: its own wing's where the livery names one, else `usual` (the station's data).
 func launch_arm(usual: String) -> String:
-	var own: String = wings.player_wing_name.to_lower() if livery_choice and wings != null else ""
+	var own: String = wings.player_wing_name.to_lower() if livery_choice and wings != null and not wings.player_flies_alone else ""
 	return own if LaunchDirector.WINGS.has(own) else usual
 
 

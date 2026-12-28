@@ -127,8 +127,8 @@ setting whose schema entry has an `arg` can be set so, `SettingsSchema.from_args
   running tick. Refused while dead or while an autopilot or launch holds the controls. Provider `ship_choice`.
 - **Livery choice (M10-T107, Q126, Q311).** In both ship lists left and right (arrow keys, D-pad, left stick, or a click on the panel's
   arrows; `ShipListScreen.LIVERY_STEPS`) go through the highlighted ship's liveries, round at the ends. A ship has the choice when
-  its manifest's `mesh.livery` names more than one (`FreeFlightLivery.choices`): the wings of a Starfury or a Thunderbolt, the homes
-  of the crew shuttle after its standard paint (the Thunderbolt also offers its plain red as `standard`). The panel then shows `ShipLiveryView`: the painted hull from above
+  its manifest's `mesh.livery` names more than one (`FreeFlightLivery.choices`): the wings of a Starfury or a Thunderbolt, for those two also
+  `unaffiliated` (the plain paint; the player flies alone), and the homes of the crew shuttle after its standard paint. The panel then shows `ShipLiveryView`: the painted hull from above
   (`ShipPaintView`, a world of its own, one frame a change) left of the wireframe, the livery's name, and CHANGE LIVERY with its
   controls. A pick belongs to the page until its ship is chosen, so going back drops it; then `free_flight_liveries` keeps it, one
   for each hull, and an unknown one falls back to the hull's usual. The player's number stays 1. `GameServices.livery_choice`
@@ -139,7 +139,8 @@ setting whose schema entry has an `arg` can be set so, `SettingsSchema.from_args
   its name, paint and callsigns: its first wingman leads it, engaging at will on a patrol ring round the docking bay's mouth
   (`Wing.patrol`, which whoever leads it flies), or holding where it is with no station. The one picked (also the one left for a hull with no wing) forms on the player if it
   is in space, its flights made one wing, a ship numbered 1 taking a free number; else the player leads it alone until it
-  launches. A new hull never appears on a ship (`HullEntry`: its hit volumes, a margin and the ships' next second): a wing of
+  launches. `unaffiliated` leaves the wing the same way and joins none: no wingmen, no parked wing, the usual Cobra arm. A wing
+  that left a renegade player takes them back in no ship. A new hull never appears on a ship (`HullEntry`: its hit volumes, a margin and the ships' next second): a wing of
   the player's it would touch goes back to its Cobra arm, unharmed and ready to launch (with no such arm it moves clear), and
   past any other ship the new hull starts at the nearest place with room.
 - **The wing in the launch bay (M10-T313).** In free flight a lone launch from a Cobra arm leaves the arm's other carriages holding

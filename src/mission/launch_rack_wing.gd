@@ -71,8 +71,9 @@ func _clear() -> void:
 
 func _draw() -> void:
 	_clear()
-	# Only a fighter that leaves from a Cobra bay has a wing there, and none while real ones of it fly.
-	if DockingBayFit.launch_of(services.player_hull) != DockingBayFit.Launch.COBRA_BAY or _wingmen_fly():
+	# Only a fighter of a wing that leaves from a Cobra bay has one there, and none while real ones of it fly.
+	var alone: bool = services.wings != null and services.wings.player_flies_alone
+	if DockingBayFit.launch_of(services.player_hull) != DockingBayFit.Launch.COBRA_BAY or alone or _wingmen_fly():
 		return
 	var station: Station = services.launches.station()
 	var hall: StationLaunchHall = services.launches.launch_hall()

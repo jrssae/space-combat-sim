@@ -354,3 +354,63 @@ func test_wingmen_left_for_a_white_star_come_back_in_a_starfury_and_a_thunderbol
 	_assert_mine("ALPHA", names)
 	await _swap(THUNDERBOLT)
 	_assert_mine("ALPHA", names)
+
+
+func test_an_unaffiliated_fighter_starts_alone() -> void:
+	for type: StringName in [STARFURY, THUNDERBOLT]:
+		Settings.set_value(FreeFlightShips.SETTING, String(type))
+		FreeFlightLivery.store(type, "unaffiliated")
+		await _main()
+		assert_null(main.wings.player_wing(), "%s leads none" % type)
+		assert_true(main.wings.player_flies_alone)
+		assert_eq(main.services.launch_arm(&"delta"), &"delta", "it leaves from the usual arm")
+		assert_eq(main.services.start_with_hull_launch(), "")
+		await _ticks(2)
+		var rack := main.services.scene_root.get_node_or_null(NodePath(LaunchRackWing.NODE_NAME)) as LaunchRackWing
+		assert_true(rack == null or rack.parked().is_empty(), "no wing hangs behind it")
+		assert_null(main.wings.player_wing())
+		for wing: Wing in main.wings.wings:
+			assert_true(wing.leader == null or not wing.leader.is_player, "no wing follows it")
+		main.free()
+
+
+func test_unaffiliated_sends_the_wing_to_defend_and_back_takes_it_again() -> void:
+	await _main()
+	main.wings.replenish()
+	var alpha: Wing = main.wings.player_wing()
+	await _swap(STARFURY, "unaffiliated")
+	assert_null(main.wings.player_wing())
+	_assert_left_to_defend(alpha, "ALPHA", PackedStringArray(["ALPHA 2", "ALPHA 3", "ALPHA 4"]))
+	assert_eq(main.ship.livery.wing, "")
+	await _swap(STARFURY, "alpha")
+	assert_same(main.wings.player_wing(), alpha)
+	assert_eq(alpha.leader, main.combatant)
+	assert_eq(_names(alpha.members()), PackedStringArray(["ALPHA 2", "ALPHA 3", "ALPHA 4"]))
+	assert_eq(alpha.order, AiContext.Order.FORM_ON_ME)
+
+
+func test_another_hull_in_no_wing_leaves_the_wing_too() -> void:
+	FreeFlightLivery.store(THUNDERBOLT, "unaffiliated")
+	await _main()
+	main.wings.replenish()
+	var alpha: Wing = main.wings.player_wing()
+	await _swap(THUNDERBOLT)
+	assert_null(main.wings.player_wing())
+	_assert_left_to_defend(alpha, "ALPHA", PackedStringArray(["ALPHA 2", "ALPHA 3", "ALPHA 4"]))
+	await _swap(THUNDERBOLT, "beta")
+	assert_eq([main.wings.player_wing().name, main.wings.player_wing().leader], ["BETA", main.combatant])
+
+
+func test_a_wing_that_left_a_renegade_stays_away_in_another_ship() -> void:
+	await _main()
+	main.wings.replenish()
+	var alpha: Wing = main.wings.player_wing()
+	assert_eq(main.services.standing.turn(Factions.EARTH_ALLIANCE), "")
+	assert_null(main.wings.player_wing())
+	await _swap(THUNDERBOLT, "alpha")
+	var mine: Wing = main.wings.player_wing()
+	assert_ne(mine, alpha, "an empty one of its own")
+	assert_eq([mine.name, mine.leader, mine.members().size()], ["ALPHA", main.combatant, 0])
+	assert_false(alpha.leader.is_player)
+	assert_eq(alpha.members().size(), 2, "they keep to themselves")
+

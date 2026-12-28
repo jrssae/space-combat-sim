@@ -144,7 +144,7 @@ def stripe_color(first: lv.Vec3, second: lv.Vec3) -> lv.Vec3:
 def livery_scheme(offset: np.ndarray) -> lv.Scheme:
     """The Thunderbolt's wings: each recolors the ship's own stripes in the very color its Starfuries wear, and none of their patterns
     is used. The number stands on the back and small on the upper port wing, dark on the white. No wing is the show's red; the player
-    flies the usual wing until one is chosen, and may pick the red."""
+    flies the usual wing until one is chosen, and in no wing wears the red."""
     _, y, z = np.asarray(offset, dtype=float)
     dark = tuple(float(c) * 255.0 for c in linear_to_srgb(np.array(STENCIL)))
     numbers = ("dorsal", "wing")
@@ -165,5 +165,5 @@ def livery_scheme(offset: np.ndarray) -> lv.Scheme:
         {name: livery(name, wing.primary, wing.secondary) for name, wing in lv.LIVERIES.items()},
         lv.Livery("plain", red, red, lv.PLAIN_PATTERN, dark, numbers),
         tuple((color, color, dark) for color in (stripe_color(first, second) for first, second, _ in lv.FALLBACK_PALETTES)),
-        (STRIPE_PATTERN,), numbers, {"player": {"wing": "alpha", "number": 1, "standard": True}},
+        (STRIPE_PATTERN,), numbers, {"player": {"wing": "alpha", "number": 1}},
     )  # fmt: skip

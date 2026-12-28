@@ -89,7 +89,7 @@ func test_the_pause_list_repaints_the_ship_flying_and_takes_the_wing_picked() ->
 	var ship: Ship = main.ship
 	main.pause_menu.open()
 	var page: ShipListScreen = main.pause_menu.open_ship_change()
-	page.step_livery(-1)
+	page.step_livery(-2)  # past unaffiliated
 	assert_eq(_drawn(main.ship), _paint(STARFURY, "alpha"), "nothing changes until the ship is chosen")
 	page.button_of(STARFURY).pressed.emit()
 	assert_false(main.pause_menu.is_open())
@@ -152,7 +152,7 @@ func test_other_scenes_keep_the_usual_paint_and_wing() -> void:
 func test_the_console_changes_the_livery() -> void:
 	await _main()
 	assert_eq(DebugConsole.registry.read("ship_choice.livery")["value"], "alpha")
-	assert_eq(DebugConsole.registry.read("ship_choice.liveries")["value"], "alpha, beta, delta, zeta")
+	assert_eq(DebugConsole.registry.read("ship_choice.liveries")["value"], "alpha, beta, delta, zeta, unaffiliated")
 	assert_string_contains(_exec("changeship starfury_aurora beta").text(), "Beta wing")
 	assert_eq(DebugConsole.registry.read("ship_choice.livery")["value"], "beta")
 	assert_false(_exec("changeship starfury_aurora gamma").ok, "no such wing")

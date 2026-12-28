@@ -8,8 +8,8 @@ extends RadialMenuDirector
 ##
 ## Console: provider `comms_menu`, command `commsmenu open|pick <entry>|highlight <entry>|back|close`.
 
-## The refusal in a hull that leads no wing (Q120) and has nothing else to order.
-const NO_WING: String = "no wing to order: only a Starfury or a Thunderbolt leads one"
+## The refusal to a player who leads no wing (another hull, or a fighter in none) and has nothing else to order.
+const NO_WING: String = "no wing to order: only a Starfury or a Thunderbolt in a wing leads one"
 const HINT_ROOT: String = "A  SEND      B  CLOSE"
 ## The first ring's title while Babylon 5 is the target (M8-T34); an allied capital's is its name (M10-T77).
 const STATION_TITLE: String = "BABYLON 5"

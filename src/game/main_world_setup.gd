@@ -68,9 +68,10 @@ func build_player_and_wing() -> void:
 	var wings: WingDirector = _services.wings
 	var ships: ShipPool = _services.ships
 	# The player leads wing ALPHA (architecture §16), in free flight the wing whose livery they picked; members join later. Only in a
-	# Starfury or a Thunderbolt: any other hull flies alone, with no wingmen.
+	# Starfury or a Thunderbolt: any other hull flies alone, with no wingmen, and so does one painted for no wing.
 	wings.setup(_services.world, ships)
-	wings.player_flies_alone = not ShipCatalog.is_wing_hull(_services.player_hull)
+	wings.player_flies_alone = not ShipCatalog.is_wing_hull(_services.player_hull) \
+			or _services.livery_choice and FreeFlightLivery.unaffiliated(_services.player_hull)
 	var picked_wing: String = FreeFlightLivery.wing_name(_services.player_hull) if _services.livery_choice else ""
 	if not picked_wing.is_empty():
 		wings.player_wing_name = picked_wing

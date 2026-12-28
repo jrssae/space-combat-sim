@@ -82,7 +82,7 @@ func test_a_wing_recolors_the_ships_own_stripes_and_the_player_flies_the_red() -
 	var mine: Livery = Livery.player(section)
 	assert_eq([mine.wing, mine.number_text()], ["alpha", "01"], "the player flies the usual wing")
 	assert_gt(mine.pattern_index, 0)
-	var red_one: Livery = FreeFlightLivery.paint(&"ea_thunderbolt", FreeFlightLivery.STANDARD)
+	var red_one: Livery = FreeFlightLivery.paint(&"ea_thunderbolt", FreeFlightLivery.UNAFFILIATED)
 	assert_eq([red_one.pattern_index, red_one.number_text()], [0, "01"], "the red as built, with a number")
 	assert_eq(Livery.for_wing("", 0, section).number_text(), "", "an unnamed ship has none")
 	for wing: String in ["alpha", "beta", "delta", "zeta", "kilo"]:
