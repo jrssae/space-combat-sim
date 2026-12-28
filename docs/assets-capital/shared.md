@@ -250,7 +250,7 @@ tail. About 90 s to build and 7 GB at its peak, so it is built alone (`BUILD_ALO
 
 ## Class budgets (M10 Q38)
 
-What a hull of each class may cost, approved by the maintainer on 2026-11-20 (M10-T05). Every M10 hull task names its
+What a hull of each class may cost. Every M10 hull task names its
 hull's class and stays inside its row; `tools/procgen/core/budgets.py` repeats the table (`CLASS_BUDGETS`, `over_budget`)
 and `test_budgets.py` reads this one and holds the two together.
 
@@ -399,7 +399,7 @@ points (Q22; T03 finalises it): **own**, **gate** (uses a gate or another ship's
 | `shadow_fighter` | T41 | Shadow fighter | **40** (Q188) | ITF (via TBP); SotG | | x/y/z | 10.9 x 6.3 | |
 | `shadow_scout` | T41 | Shadow scout | **200** (Q188) | FN | 350 (SotG) | x/y/z | 168 x 120 | A small capital ship: **capital framework with the battlecrab's organic parts** (Q49). Shimmers (Q44) |
 | `vorlon_fighter` | T42 | Vorlon light fighter | **36** (Q188) | TE 1.1; TBP | 25.5 (a B5 game, per WPL; SotG) | y/x/z | 15.9 x 15.9 (petals open) | TBP: Vorlon fighters seem to jump on their own (for T04) |
-| `ea_thunderbolt` | T50 | Thunderbolt | **16.24** | TE 1.1 | 15.3 (TBP, SotG) | turned 42 degrees about file z, then 168 x 228 x 89 units | 22.0 x 8.6 (if the shorter in-plane extent is the length) | **The STL is not axis-aligned**: `refview --turn z=42` squares it up (M10-T50) |
+| `ea_thunderbolt` | T50 | Thunderbolt | **16.24** | TE 1.1 | 15.3 (TBP, SotG) | turned 42 degrees about file z, then 168 x 228 x 89 units | 22.0 x 8.6 (if the shorter in-plane extent is the length) | **The STL is not axis-aligned**: `refview --turn z=42` squares it up |
 
 All fighters: the fighter pipeline (the Starfury's); none opens a jump point (Q22).
 
@@ -478,7 +478,7 @@ is the approved length unless noted.
 | `shadow_fighter` | `Shadow_Fighter.stl` | `+x +z -y` | |
 | `shadow_scout` | `Shadow_Scout_fighter_356m.stl` | `+y +z +x` | |
 | `vorlon_fighter` | `Vorlon_Light_Fighter (pedals open).stl` | `-x +z +y` | |
-| `ea_thunderbolt` | `EA_Thunderbolt_fighter.stl` | turn +42 degrees about file z, then `-x +z +y` | `--turn z=42` (M10-T50) |
+| `ea_thunderbolt` | `EA_Thunderbolt_fighter.stl` | turn +42 degrees about file z, then `-x +z +y` | `--turn z=42` |
 | `ea_panama`, `ea_explorer`, `ea_construction_tender`, `ea_shuttle`, `ea_atmo_shuttle` | (their files) | `-x +z +y` | the Explorer's bow is the end with the dome and the launch bay (Q50) |
 | `ea_asimov`, `ea_mining_transport` | `EA Asimov liner 600m.stl`, `EA_Mining_Transport_600m.stl`, `..._doors_open.stl` | `-x +z +y` | one scale (3.47 m a unit): the liner 600 m, the mining transport 632 m closed and 716 m open (`--length 632.4` and `716.3`) |
 | `ea_earthforce_one` | `EA_Earth_force_one.stl` | `-x +z +y` | stretched along the ship to the show's proportions (her page) |
@@ -541,7 +541,7 @@ example Omega launches), this section wins.
 
 **Traits:** `kinetic` (an interceptor needs 2 pulses to stop it); `push` was dropped with the push beams (Q56). **Toughness**
 is how many interceptor pulses stop a shot: 1 for fighter and medium bolts and for missiles; 2 for heavy, fixed and
-kinetic bolts; 3 for torpedoes. Interceptors never stop beams, blasts or rams. **As built (M10-T13):** every
+kinetic bolts; 3 for torpedoes. Interceptors never stop beams, blasts or rams. **As built:** every
 capital bolt, missile and torpedo carries its weapon's toughness (`Bolts.hits_left`); fighter bolts take 1; the grid takes it too.
 A battery guards its own hull and the capitals and stations its ship perceives as friendly, never fighters; it takes missiles and
 torpedoes first, then its own hull's shots before a friend's, the soonest first, and leaves friendly fire and a still-disguised
@@ -640,9 +640,9 @@ A score counts the ship without its fighters; a Starfury against a capital ship 
 | Centauri blockade platform (one) | 16 | | |
 
 **From scores to a bar.** Add up each side's scores. At 1.5 times the other's or more a side wins 4 or 5 of 5 fights, from 1.15 times
-3 or more, and closer than that 1 to 4. Among fighters, by their own scores over 10 fights: 9 or more, 5 to 9, and 3 to 7.
+3 or more, else 1 to 4. Among fighters, over 10 fights: 9 or more, 5 to 9, and 3 to 7.
 
-**Babylon 5 alone** goes by row S of the balance fights.
+**Babylon 5 alone:** row S below.
 
 ### Sections, mounts and blasts
 
@@ -657,8 +657,7 @@ A score counts the ship without its fighters; a Starfury against a capital ship 
 | hangar | 0.06 a bay | 0.20 in total | 0 |
 | engine | 0.15 in total | 0.15 | 0.15 |
 | structure | the rest | the rest | the rest |
-
-Habitat sections take their share as built.
+| habitat | as built | as built | as built |
 
 **Mount hit points** (no armour): light 300, medium 800, heavy or fixed 2 000, beam emitter 2 500, launcher or silo
 1 200, interceptor battery 400.
@@ -666,8 +665,7 @@ Habitat sections take their share as built.
 **Blasts** (D12.6, Q617). A blast hurts to `R`, 1.2 of its drawn fireball `F` (mines, missiles 1); `F` is at most 1 050 m, the station's.
 `f(d) = (1 - x^2)^2`, `x` from 0 at the dying hull's skin to 1 at `R`, `d` to the nearest hit volume. The damage `D0 x f(d)` goes to
 the nearest section. The push is `dv = I0 x f(d) x A / m`, where `A` is the mean face area of the target's box, capped at
-50 m/s. A blast's energy, read by the flashes, is `5e6 J x D0`; T09 fits this so a Starfury's keeps
-its size.
+50 m/s. A blast's energy, read by the flashes, is `5e6 J x D0`.
 
 | Source | D0 | F m | I0 N s/m^2 |
 |---|---|---|---|
@@ -682,25 +680,21 @@ its size.
 | dreadnought: magazine / fuel / reactor | 2 400 / 1 800 / 7 500 | 115 / 144 / as above | 1.2e4 |
 | ancients | 9 000 (T04) | as above | |
 
-Checks:
-- A Starfury's death takes 11 % from a wingman 20 m away.
-- An Omega's reactor kills fighters to 900 m.
-- It takes 9 % of an Omega at 500 m.
+A Starfury's death takes 11 % from a wingman 20 m away. An Omega's reactor kills fighters to 900 m, and takes 9 % of an Omega at 500 m.
 
 ### Mines (Q20, Q53)
 
 | Kind | Laid by | Behaviour | Trigger | On radar |
 |---|---|---|---|---|
-| `mine_prox` | scenario and mission minefields, every faction but the ancients (the Omega's mines too) | static row (§17.16), M7-T64's touch, shot and chain rules | 60 m from the hull's surface, hostile only | hostile within 1 000 m; own and friendly always |
+| `mine_prox` | scenario and mission minefields, every faction but the ancients (the Omega's too) | static row (§17.16), M7-T64's touch, shot and chain rules | 60 m from the hull's surface, hostile only | hostile within 1 000 m; own and friendly always |
 | `mine_energy` | G'Quan, 2 racks in its tails, 1 a 20 s each, at most 6 in play, before a warship that chases it or crosses its wake within 4 km | dropped at 20 m/s, lies there, live after 5 s and once the ship is 450 m off, goes off by itself 120 s later | 100 m | hostile within 1 000 m |
 
-As built (M10-T15, `docs/architecture.md` 22.9): the numbers above are `data/capitals/mines.json`; one a ship laid is live only once that ship's hull has been 1.5 blast radii away (M10-T177).
+Numbers: `data/capitals/mines.json`. One a ship laid is live once its hull has been 1.5 blast radii away.
 
 ### Jump points (Q22, Q49)
 
-From Q49's list:
 - **Own point:** Omega, Hyperion, Warlock, Vorchan II, G'Quan, Primus, Sharlin, Stormfalcon, Avioki, White Star, Victory, both
-  Vorlons (subject to T04), the Explorer, the Drakh carrier (no gates, Q67).
+  Vorlons, the Explorer, the Drakh carrier (no gates, Q67).
 - **Gate or another ship's point:** Nova (Q171), Vorchan, Sunhawk, Warbird, Xill and every civilian.
 - **Shimmer:** the battlecrab and the Shadow scout.
 - **Never:** fighters.
@@ -712,8 +706,7 @@ Recharge by `capitals.json` category:
 
 ### Balance fights (D14)
 
-Each fight is seeded and headless through the native core, run at 8x like the station grid test, behind `GUT_BALANCE`
-(`tests/balance_suite.txt`). `scripts/balance_fights.sh` flies them all from `tests/balance/fights.json`, which holds every bar below. Seeds: 5
+`scripts/balance_fights.sh` flies them from `tests/balance/fights.json`, with every bar. Seeds: 5
 (fighters 10, B17 10). Times are sim time.
 
 | # | Fight | Bar |

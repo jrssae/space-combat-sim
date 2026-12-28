@@ -169,8 +169,7 @@ src/rendering/hull_sheen_material.gd                    HullSheenMaterial
 - **Bodies are fields.** An organic hull's body is a signed distance field melted from parts, meshed once (watertight by
   construction, deterministic) and thinned to its class's triangles; limbs are swept directly. It then goes through T05's
   framework unchanged: `organic.sectioned` cuts the one mesh into a module per damage section, so sections, chunks,
-  collision per section and hardpoints are the capital contract's (§22.1). No generic model builder (Q40): a hull is still a
-  hand-written generator, now with organic parts.
+  collision per section and hardpoints are the capital contract's (§22.1). A hull is still a hand-written generator (Q40).
 - **One skin across the cuts.** `Mesh` may carry its builder's normals (`vertex_normal`, the field's); the sections share
   their cut's vertices and normals, so the hull draws seamless (Q46) and only shows a cut when a section breaks away.
 - **Collision** stays M7's convex pieces (§20.7): fitted per body part, with points inside the body, cut further only where
@@ -180,15 +179,14 @@ src/rendering/hull_sheen_material.gd                    HullSheenMaterial
   spherical-harmonic coefficients, a mottling or cell pattern in the hull's own space, ridges and liquid pools, a glow). Its
   numbers are a style's (`core/sheen.Sheen`), one uniform each. `MeshAssets.paint_material` picks the material, so every
   loader (ships, pieces, chunks) gets it; `settings.texture_detail` and `settings.hull_sheen` work as on any hull.
-- **Time in the shader is a visual only.** The Vorlons' swelling mottling and the Shadows' rippling pools read the shader's
-  `TIME`; nothing in gameplay does.
+- **Time in the shader is a visual only:** the Vorlons' swelling mottling and the Shadows' rippling pools.
 - **A second colouring per ship** (the red-based Vorlons, a fifth of them): an instance uniform (`skin_variant`) on the
   ship's drawn pieces, chosen by `HullSheenMaterial.variant_for` from a seeded hash of the ship's own name, never a shared
-  generator, so it is the same in every run and with any thread count. `CapitalShip.skin_variant` holds it; chunks and
+  generator. `CapitalShip.skin_variant` holds it; chunks and
   pooled fighters take it too.
 - **Looks per hull.** Vorlon and Shadow are one sheen each; the hexagonal hulls (Minbari, Interstellar Alliance) share a
   sheen and differ by a colour set a hull (`HexColours`, handed by the hull task). The contract, the numbers and the looks
-  are in `docs/assets-capital.md` ("Organic hulls and the sheen layer"). Tests: `test_sdf`, `test_organic_parts`,
+  are in `docs/assets-capital.md`. Tests: `test_sdf`, `test_organic_parts`,
   `test_sheen`, `test_organic_test_hull` (Python); `test_organic_test_hull_asset.gd`.
 
 ### §22.4 The blast model (D12.6; T09)
@@ -324,20 +322,18 @@ src/ai/tier_director.gd             a disabled capital demoted as a hulk row; ma
 - **Console.** `capital disable` (shuts the focused ship's reactors down), `capital scuttle`, `capital hulks`; provider fields `hulk` and
   `hulks` (`info.md`).
 - **Tests.** `test_hulk_stages` (unit: the stages, the wind-down, the lights, the roster, the ancients' flag); `test_capital_hulks` (the
-  main scene, on the Omega); `test_hulk_threads` (1 vs 6 threads beside the seeded battle); `test_capital_damage` (the reactor's loss
-  winds down before it drifts); Rust `tier::tests` (a capital hulk row drifts and falls, its cruise ignored).
-- **Known gaps.** Fighters have no sections, so nothing disables one yet (a `Ship.hulk` row and promotion exist since M4). A near
+  main scene, on the Omega); `test_hulk_threads` (1 vs 6 threads); `test_capital_damage` (the reactor's loss
+  winds down before it drifts); Rust `tier::tests` (a hulk row drifts and falls).
+- **Known gaps.** Fighters have no sections, so nothing disables one yet. A near
   hulk's body row carries no `FLAG_HULK` (only tier rows do), so a near brain still sees it as a ship. A hulk demoted mid-wind-down
   skips the rest of its few seconds of thrust.
 
 ### §22.13 Staged break-up (D12.8; T11)
 
-A `CapitalShip`'s death is a plan played over seconds, not one blast.
-
-- **The plan.** `CapitalBreakup.from_ship` reads the dying ship once: its sections, each one's break-up chunk (`hardpoints.json`
+- **The plan,** played over seconds. `CapitalBreakup.from_ship` reads the dying ship once: its sections, each one's break-up chunk (`hardpoints.json`
   `chunks[]`; a rotor's turned as the rotor stopped) and collision piece, and its class's row of `breakup` in `capitals.json`. `BreakupPlan.for_sections` (seeded from the ship's name and
   type) orders the sections: the one that blew first (else the one the killing hit named or landed nearest, else the reactor),
-  the rest outward from it nearest first, each `step_s` after the last, the reactors last after `reactor_after_s`. Each blows as it goes:
+  the rest nearest first, each `step_s` after the last, the reactors last after `reactor_after_s`. Each blows as it goes:
   an explosive kind with its `blasts.sections` row, any other with the class's `structure` row (`BlastTable.capital_section`), one that
   already blew with none. `one_blast` (the
   ancients) makes the death one blast, the reactor's row. The sides of
@@ -348,11 +344,10 @@ A `CapitalShip`'s death is a plan played over seconds, not one blast.
   fireball is the blast's own, or the section's size with no blast). Loose chunks burn for `fire_s`: small
   pooled fireballs, drawn only. The first step runs inside the death itself: its
   `HitInfo` carries that blast (`set_blast`).
-  `HitInfo` carries that blast (`set_blast`).
 - **Chunks.** A `CapitalChunk` is a `RigidBody3D` of its section's share of the ship's mass, drawing its chunk's mesh on its
   piece's maps with its section's collision shapes, zero damping, the frame's pull read once a second. The wreck holds it until it may leave, then it flies
   on the wreck's motion at its centre, with a kick and tumble. Sister chunks never collide. Ships meet chunks in Jolt only (no hits, no
-  ram damage); pilots keep off them. Past `chunks_max` the oldest wreck's are freed. A death in the low-attention tier plays its blasts with no bodies.
+  ram damage); pilots keep off them. Past `chunks_max` the oldest wreck's are freed. A death in the low-attention tier leaves no bodies.
 - **What holds together.** Before its chunks are closed a hull's faces are dealt out again (`core/chunk_groups.py`): a part that
   stands apart from its chunk goes to the one it touches most; one as large as the rest (an engine of a pair) is a fragment of its section; the shells in `SHELLS` break in four along ragged lines. In `chunks[]`, `fragments` are the bodies a section leaves besides its first
   (`mesh`, `offset`, `share` of its mass), `shapes` the collision shapes a body takes, by section, and `rides` the body that carries a
@@ -361,8 +356,7 @@ A `CapitalShip`'s death is a plan played over seconds, not one blast.
 - **A forward hull that tears** (`core/chunk_tears.py`, `TEARS`: Omega, Nova) is dealt out by where it breaks: the outer hull tears
   across into a front (`bow`) and a rear half (`bridge`, with the hull inside), its bottom drops away (`fuel`). `cut` in `chunks[]` halves the collision shapes the tear goes through.
 - **Parting.** `CapitalParting` keeps pieces out of each other: the furthest out gets the fastest kick, all harder on a turning
-  wreck (`turning_s`); a body (not its
-  blast) waits for the faster ones in its way; its ends swing at most at `breakup.tip_mps`; a section open to one side only leaves by
+  wreck (`turning_s`); a body (not its blast) waits for the faster ones in its way; its ends swing at most at `breakup.tip_mps`; a section open to one side only leaves by
   its row of `breakup.ways` (`test_capital_parting.gd`).
 - **A chunk's inside.** `core/chunk_walls.py` closes what the cut left open: behind each large open sheet of the skin an
   inner wall, 2 m in on a hull of 1000 m or more, 1 m at 500 m and less (less in a thin part); along each opening a rim with a jagged
@@ -370,12 +364,12 @@ A `CapitalShip`'s death is a plan played over seconds, not one blast.
   the skin's triangles in all. It is one surface, `torn`, drawn by `TornMetalMaterial`: gray, or in the hull's tint (`breakup.torn_tints`). Not
   for the ancients (`chunk_pieces.torn_metal`), which leave no wreckage. The bake does both; `python3 -m tools.procgen pieces <hull>... | all`
   closes built hulls again, but a new deal (`TEARS`, `SHELLS`) needs a build. `test_chunk_walls.py` checks every built hull.
-- **Cost.** 2 to 3 ms a death, a wreck's tick a few microseconds; nine capitals dying at once among 24 fighters 38 to 44 ms.
-- **Fire that eats through (special deaths only).** A hull with a row in `breakup.burns` burns before it comes apart (`BreakupFire`; only
-  Earthforce One): holes with glowing rims open in each section at its own time and go on growing in the loose chunk. The row's order stands in place of the rule's. It also gives the
-  fire's color, the flames, the sprays, when the lights fail, and smaller fireballs (its last is any ship's). `HullBurn` swaps a chunk's paint and torn
-  metal for their burning twins the first time it burns. Its sprays are `DestructionDirector.draw_spray`'s, a cutscene's dense ones; its colored blasts throw none.
+- **Cost.** 2 to 3 ms a death, a wreck's tick a few microseconds; nine capitals at once 38 to 44 ms.
+- **Fire that eats through (special deaths only).** A hull with a row in `breakup.burns` (only Earthforce One) burns before it comes apart (`BreakupFire`):
+  holes with glowing rims open in each section at its own time and grow on in the loose chunk. The row gives the order, the fire's color, the
+  flames, the sprays (`DestructionDirector.draw_spray`), when the lights fail, and smaller fireballs (its last is any ship's). `HullBurn` puts the burning
+  materials on a chunk.
 - **Console.** `wrecks [list|clear]`, provider `breakups` (`info.md`).
-- **Tests.** `tests/unit/test_capital_breakup_plan.gd` (the plan), `tests/integration/test_capital_breakup.gd` (played), `test_breakup_threads.gd` (1 vs 6 threads), `test_blast_landing_parity.gd` (a slow frame changes nothing).
+- **Tests.** `tests/unit/test_capital_breakup_plan.gd` (the plan), `tests/integration/test_capital_breakup.gd` (played), `test_breakup_threads.gd`, `test_blast_landing_parity.gd` (a slow frame).
 - **Test pacing.** A test that awaits physics frames one by one holds `physics_max_steps_per_frame` at 1, or two ticks may pass between. The capital guns' and interceptors' seeded spread is hashed on sim-time ticks
   (`now_s / delta`), not the core's sync count, which also holds the ticks a scene ran before its clock started.

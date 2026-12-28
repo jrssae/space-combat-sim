@@ -49,8 +49,8 @@ mod bends;
 pub mod bystanders;
 mod gaps;
 mod launch;
-pub mod points;
 pub mod on_post;
+pub mod points;
 pub mod retreat;
 pub mod rocks;
 pub mod stations;
@@ -551,12 +551,9 @@ pub fn think_all<F: Fn(i64) -> i64>(job: &mut CapitalJob, rows: &Rows, row_of: F
         if (e.age + e.ordinal).rem_euclid(period) != 0 || (e.memory.thinks > 0 && e.memory.thought_at == e.age) {
             continue;
         }
-        let Ok(r) = usize::try_from(row_of(e.spec.body)) else {
+        let Some(r) = usize::try_from(row_of(e.spec.body)).ok().filter(|r| *r < rows.positions.len()) else {
             continue; // out of the rows (parked, pooled, a tier row): it keeps its last answer
         };
-        if r >= rows.positions.len() {
-            continue;
-        }
         let mut answer = think_one(job, k, rows, &row_of, r, origin, period as f64 / 60.0);
         if job.entries[k].helm.post.is_some() {
             job.answers.push(answer); // it goes nowhere, so nothing is in its way

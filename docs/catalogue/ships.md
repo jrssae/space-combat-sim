@@ -60,8 +60,8 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `minbari_sharlin` | minbari | capital (destroyer) | 1600.0 x 557.4 x 1952.1 | 90000 | none | yes | no |
 | `narn_defense_platform` | narn | platform (platform) | 36.6 x 38.7 x 41.3 | 12000 | none | no | no |
 | `narn_gquan` | narn | capital (destroyer) | 1200.0 x 754.3 x 164.7 | 33000 | none | yes | no |
-| `narn_jastat` | narn | station (station) | 1878.6 x 1975.3 x 284.8 | 70000 | none | no | no |
 | `narn_jadul` | narn | station (station) | 2717.7 x 3096.3 x 1858.0 | 160000 | none | no | no |
+| `narn_jastat` | narn | station (station) | 1878.6 x 1975.3 x 284.8 | 70000 | none | no | no |
 | `isa_whitestar` | isa | capital (cruiser) | 268.3 x 129.3 x 46.3 | 19500 | none | yes | no |
 | `drakh_raider` | drakh | capital (cruiser) | 199.9 x 102.0 x 97.2 | 12000 | none | no | no |
 | `drazi_sunhawk` | drazi | capital (cruiser) | 350.0 x 252.1 x 79.9 | 5000 | none | no | no |
@@ -69,7 +69,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `drazi_stormfalcon` | drazi | capital (destroyer) | 820.0 x 705.9 x 200.2 | 20000 | none | yes | no |
 | `isa_victory` | isa | capital (dreadnought) | 2990.0 x 1577.1 x 1474.5 | 75000 | none | yes | no |
 | `brakiri_avioki` | brakiri | capital (destroyer) | 999.9 x 696.1 x 1307.9 | 19000 | none | yes | no |
-| `centauri_station` | centauri | capital (cruiser, civilian) | 530.1 x 530.1 x 861.4 | 30000 | none | no | no |
+| `centauri_station` | centauri | station (station, civilian) | 530.1 x 530.1 x 861.4 | 30000 | none | no | no |
 | `vree_xill` | vree | capital (cruiser) | 502.1 x 502.0 x 139.5 | 21500 | none | no | no |
 | `shadow_battlecrab` | shadows | capital (destroyer) | 425.9 x 996.0 x 205.0 | 52000 | none | no | no |
 | `shadow_battlecrab_1500` | shadows | capital (dreadnought) | 638.8 x 1494.0 x 307.5 | 61000 | none | no | no |
