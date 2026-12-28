@@ -188,7 +188,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T130](m10/T130.md) | F | Delta-V raider rebuilt to the fighter recipe | T91, T102 | Opus | done |
 | [T131](m10/T131.md) | A | Several far meshes per hull: where each switch pays, every hull class | T125, T89 | Opus | done |
 | [T132](m10/T132.md) | - | Research: dynamic model detail reduction, Team Fortress 2 style | - | Opus | done |
-| [T133](m10/T133.md) | A | The Asimov's far mesh (heavier than its hull) fixed, and far tier capitals drawing their far mesh | T131, T125 | Opus | done |
+| [T133](m10/T133.md) | A | The Asimov's far mesh fixed, and far capitals draw their far mesh | T131, T125 | Opus | done |
 | [T134](m10/T134.md) | A | A nearer far level for the Omega: far meshes become a list of levels | T131, T125 | Opus | done |
 | [T135](m10/T135.md) | A | Far-mesh cleanups: Saturn 8 and 4, the crew shuttle, the far grid | T131 | Sonnet | done |
 | [T136](m10/T136.md) | A | Far-mesh swaps scaled by size on screen | T132, T125 | Opus | done |
@@ -226,7 +226,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T168](m10/T168.md) | A | Capital ships in free flight: fixed guns on the trigger, turrets on their own (Q195) | T31 | Opus | in progress |
 | [T169](m10/T169.md) | A | Forward guns that cross at the target's range (Q196) | T31 | Opus | done |
 | [T170](m10/T170.md) | A | The AI Omega fights bow-on, by a flag any hull can use (Q197) | T169 | Opus | in progress |
-| [T171](m10/T171.md) | A | The AI Avioki aims its bow slightly high, so its heavy guns' line meets the target (Q198) | T169, T170 | Opus | in progress |
+| [T171](m10/T171.md) | A | The AI Avioki aims its bow high, so its heavy guns meet the target (Q198) | T169, T170 | Opus | in progress |
 | [T172](m10/T172.md) | A | The Avioki and the Hyperion turn like the Nova: 180 degrees in about 18 s (Q200) | T167, T171 | Opus | in progress |
 | [T173](m10/T173.md) | A | Controls review, for the player of a capital: a proposal, no code | T168 | Opus | done |
 | [T174](m10/T174.md) | A | A carrier leaves a fight with its fighters through its jump point (Q205) | T167, T178 | Opus | in progress |
@@ -236,11 +236,11 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T178](m10/T178.md) | A | A carrier's fighters fly as real wings that take orders (Q207) | T173 | Opus | in progress |
 | [T179](m10/T179.md) | A | The wing menu of the player's own carrier, and the wing keys (Q207) | T175, T176, T178, T174 | Opus | in progress |
 | [T180](m10/T180.md) | A | The player's own capital opens, uses and closes its jump point (Q207) | T175, T176, T174, T183 | Opus | in progress |
-| [T181](m10/T181.md) | A | A carrier's wings stay within 4 km of their ship, 10 km when ordered at a target (Q209) | T178, T174 | Opus | in progress |
+| [T181](m10/T181.md) | A | A carrier's wings stay within 4 km of it, 10 km when sent at a target (Q209) | T178, T174 | Opus | in progress |
 | [T182](m10/T182.md) | A | A capital's guns hold a shot while a friendly craft is in its line (Q210) | T178, T174 | Opus | in progress |
 | [T183](m10/T183.md) | A | A ship's own jump point: twice its width, open 20 s or until it is through (Q211) | T174, T181 | Opus | in progress |
 | [T184](m10/T184.md) | A | EA torpedoes leave the tube slowly, then speed up (Q216) | T182 | Opus | in progress |
-| [T185](m10/T185.md) | A | The battlecrab's shot collapses a jump point or a vortex and destroys ships near it (Q224) | T35, T183 | Opus | in progress |
+| [T185](m10/T185.md) | A | The battlecrab's shot collapses a jump point and destroys ships near it (Q224) | T35, T183 | Opus | in progress |
 | [T186](m10/T186.md) | A | Engine plumes on the big ships: EarthForce's, the G'Quan, the White Star (Q239) | T108 | Opus | done |
 | [T187](m10/T187.md) | A | An AI capital moves for a clear shot when a friendly ship is in its line (Q239) | T182 | Opus | in progress |
 | [T188](m10/T188.md) | A | A destroyed engine's painted glow goes out (Q252) | T186 | Opus | not needed (superseded by T216) |
@@ -359,7 +359,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T306](m10/T306.md) | B | The Drakh carrier's belly wears the hull's skin | T37 | Opus | in progress |
 | [T307](m10/T307.md) | A | Babylon 5's wireframe in the target menu | T274 | Opus | in progress |
 | [T308](m10/T308.md) | A | A destroyed ship's pieces are dark | T11 | Opus | in progress |
-| [T309](m10/T309.md) | A | The Omega's and the Nova's forward hulls tear apart rightly | T192 | Opus | in progress |
+| [T309](m10/T309.md) | A | The Omega's and the Nova's forward hulls tear rightly | T192 | Opus | in progress |
 | [T310](m10/T310.md) | A | An explosion hurts no farther than its fireball | T299 | Opus | in progress |
 | [T311](m10/T311.md) | A | Other peoples' warships have their own target list | T163 | Sonnet | in progress |
 | [T312](m10/T312.md) | A | The Sharlin's wireframe has a body | T28 | Opus | in progress |
@@ -374,7 +374,8 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T321](m10/T321.md) | A | The sample turrets on Babylon 5 go | T150 | Opus | in progress |
 | [T322](m10/T322.md) | A | Calls for help say what is true | - | Opus | in progress |
 | [T323](m10/T323.md) | A | The tender's autopilot and grapple | T265 | Opus | in progress |
-| [T324](m10/T324.md) | A | The mouse wheel moves the camera | T212 | Sonnet | not started |
+| [T324](m10/T324.md) | A | The mouse wheel moves the camera | T212 | Sonnet | in progress |
+| [T325](m10/T325.md) | A | Every capital breaks up cleanly while it turns | T309 | Opus | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
