@@ -88,7 +88,7 @@ func test_one_neutral_people_has_its_own_section_beside_the_others() -> void:
 	var fleet: Array[TargetInfo] = _fleet()
 	fleet.remove_at(2)  # the Centauri warship; their freighter gives them no section
 	menu.open(fleet, Vector3.ZERO, EA)
-	assert_eq(_labels(), ["ENEMIES", "ALLIES", "NARN MILITARY", "CIVILIAN", "UNKNOWN", "NAVIGATION", "OBJECTIVES"] as Array[String],
+	assert_eq(_labels(), ["ENEMIES", "ALLIES", "CIVILIAN", "UNKNOWN", "NAVIGATION", "OBJECTIVES", "NARN MILITARY"] as Array[String],
 			"its section on the first ring, no MORE, and the empty categories stay")
 	assert_eq(_slot("NARN MILITARY")["sub"], "2")
 	assert_eq(_slot("NARN MILITARY")["color"], Factions.MILITARY_COLOR)
@@ -107,7 +107,7 @@ func test_one_neutral_people_has_its_own_section_beside_the_others() -> void:
 
 
 func test_two_or_more_neutral_peoples_stand_behind_more() -> void:
-	var places: Array[String] = ["ENEMIES", "ALLIES", TargetMenu.MORE_LABEL, "CIVILIAN", "UNKNOWN", "NAVIGATION", "OBJECTIVES"]
+	var places: Array[String] = ["ENEMIES", "ALLIES", "CIVILIAN", "UNKNOWN", "NAVIGATION", "OBJECTIVES", TargetMenu.MORE_LABEL]
 	var fleet: Array[TargetInfo] = _fleet()
 	menu.open(fleet, Vector3.ZERO, EA)
 	assert_eq(_labels(), places, "no military section on the ring, MORE in its place")
