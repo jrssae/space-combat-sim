@@ -213,22 +213,13 @@ func set_away(away: PackedStringArray) -> void:
 	if away == _away:
 		return
 	_away = away.duplicate()
-	sections.clear()
-	for s: CapitalSection in _section_list:
-		if not _away.has(s.name):
-			sections[s.name] = s
-	mounts.clear()
-	for m: CapitalMount in _mount_list:
-		if not _away.has(m.section):
-			mounts[m.name] = m
-	engines.clear()
-	for engine: CapitalPart in _engine_list:
-		if not _away.has(engine.section):
-			engines[engine.name] = engine
-	bays.clear()
-	for bay: CapitalPart in _bay_list:
-		if not _away.has(bay.section):
-			bays[bay.name] = bay
+	for list: Array in [[sections, _section_list], [mounts, _mount_list], [engines, _engine_list], [bays, _bay_list]]:
+		var here: Dictionary = list[0]
+		here.clear()
+		for part: Object in list[1]:
+			var name: String = part.get(&"name")
+			if not _away.has(name if part is CapitalSection else String(part.get(&"section"))):
+				here[name] = part
 
 
 ## A section, mount or engine by name, away or not; null for a name it does not hold.
@@ -386,27 +377,15 @@ func bay_lost(bay: String) -> bool:
 
 ## The mounts, engines and bays that work now, in hardpoint order.
 func live_mounts() -> PackedStringArray:
-	var out := PackedStringArray()
-	for name: String in mounts:
-		if mount_works(name):
-			out.append(name)
-	return out
+	return PackedStringArray(mounts.keys().filter(mount_works))
 
 
 func live_engines() -> PackedStringArray:
-	var out := PackedStringArray()
-	for name: String in engines:
-		if engine_works(name):
-			out.append(name)
-	return out
+	return PackedStringArray(engines.keys().filter(engine_works))
 
 
 func live_bays() -> PackedStringArray:
-	var out := PackedStringArray()
-	for name: String in bays:
-		if bay_works(name):
-			out.append(name)
-	return out
+	return PackedStringArray(bays.keys().filter(bay_works))
 
 
 ## Every section, part and the ship's state whole again.
