@@ -17,7 +17,7 @@ M10 also builds every other ship (Q32) and the stations' models (Q533).
 
 ## Decisions (the maintainer's answers)
 
-The Q table is in [m10/decisions.md](m10/decisions.md); a new answer goes there, as its next Q row.
+The Q table is in [m10/decisions.md](m10/decisions.md); new answers go there.
 
 ## The hulls
 
@@ -62,7 +62,6 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
   the maintainer's final confirmation.
 - **Design calls are the maintainer's.** A later question about
   weapons, balance or the ancients goes back to the maintainer.
-- **Locks, commits, native parity, when a row is `done`:** as `CLAUDE.md` says.
 - **Tests.** Each task runs the Python and GUT files it touched and its new tests; every push passes the local gate
   first (`docs/agent-workflow.md`, "Before a push (local CI)"), and the full suite runs again in T48. Test first for the
   pure classes.
@@ -376,6 +375,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T329](m10/T329.md) | A | A Windows installer | - | Sonnet | in progress |
 | [T330](m10/T330.md) | F | The bait ship | T150 | Opus | in progress |
 | [T331](m10/T331.md) | A | Docking shots hold until clear | T110 | Sonnet | in progress |
+| [T332](m10/T332.md) | B | The Omega's hull against its models | T231 | Opus | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
