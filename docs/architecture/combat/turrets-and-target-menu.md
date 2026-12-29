@@ -67,6 +67,20 @@ M4-T20's weapon kernels (since then cut to the aim maths, M10-T45) rather than i
   attacker that would win, on the job's copy of the volumes (re-copied when their version changes), so a turret never
   holds a target its hull hides. About 0.56 us a line test on 45 volumes; work linear in mounts times attackers times the
   own ship's volumes. Every turreted ship has it.
+- **Guns that hide in cargo pods** (`src/combat/gun_pods.gd`, `GunPods`; EAS Jack-in-the-Box, M10-T330). A `turrets[]` entry with a `rig` has a
+  model and a weapon of its own (`GunPods.rigged`); one whose `chunk` is a cargo pod starts stowed.
+  - *Shut or open.* Shut, the pods' eight guns neither aim nor fire and the flank turrets answer attackers as above. Open, all ten hunt any hostile
+    in reach. Only `order_open` opens them; no attacker and no computer's pilot does. `set_ship_turret_orders` tells the core whether a ship's
+    turrets hold and whether they hunt.
+  - *Interceptor.* A mount of kind `TurretMount.SHIP_BATTERY` works under every order and shoots only at bolts and missiles whose path meets its own ship.
+  - *A pod shot off.* A pod has `pod_share` of the hull's points; a hit on it costs the hull `subsystem_hull_share` of that. At 0 it leaves the
+    ship with its two turrets and its weight, open or shut; a respawn brings it back, shut. These pods are never unloaded as cargo.
+  - *What raiders see.* A freighter to stop while the pods are ordered shut, a warship once they are ordered open.
+  - *Strength (Q647).* Alone, flown by the computer (which flees) with its pods open, it is an even match for 10 Delta-Vs: `J10` of
+    `tests/balance/fights.json`, 40 to 60 % won over 40 seeds. A pod turret fires two bolts of 2 every 3.2 s, a flank turret 8 every 2.4 s; the hull is 720.
+    A fight's `pods_open` opens the pods at its start, since no computer's pilot does.
+  - *Tests.* `test_gun_pods`, `test_own_gun_pods` (the player's orders), `test_gun_pods_threads` (open, a target, a lost pod, a cease fire, at will: one
+    thread against six, threaded against delayed, byte for byte).
 - **No fallback.** Turrets need the core and its bolt rows; without them a mount stays unbound and holds fire.
 - **Tests.** Rust: `turret_kernels/tests.rs` (13). GUT: `test_turret_kernel` (aim, arc, gate, pick, memory and stamps through
   the core; the Saturn 4's model split and turned), `test_turret_threads` (threaded against delayed, one thread against six,

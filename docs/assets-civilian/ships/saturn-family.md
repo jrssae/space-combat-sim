@@ -12,7 +12,7 @@ outline is the end band's (7.74 / 17.22 / 4.73 m at the inboard face, ridge and 
 tank sections' A-frames stand at the model's two stations (section z 25.7 and 74.2). Scores in "Fidelity" above. The
 tables below are the T11 plan; where they differ, the code and this note are the build.
 
-One module, `tools/procgen/assets/saturn_family.py`, registering the five ids; each id is a variant record. The shared
+One module, `tools/procgen/assets/saturn_family.py`, registering the five ids and the bait ship's ([below](#the-bait-ship-saturn_4_bait)); each id is a variant record. The shared
 parts go into a new `tools/procgen/parts/saturn.py`. Every part has one size on every variant (Q16); the variants differ
 only in how many cargo sections they carry and of which kind.
 
@@ -49,6 +49,26 @@ and off-white bands, every transport's and the Saturn 3's pods the standard box'
 (`BOX_TEXEL_M`, `core/standard_paint.py`) into the top rows of each hull's atlas, so every box draws the same texels wherever it
 hangs; a port box is the starboard one turned half round, not mirrored. Each box is a break-up chunk of its own whose origin is
 its middle, so any box fits any arm.
+
+### The bait ship (`saturn_4_bait`)
+
+EAS Jack-in-the-Box (M10-T330, Q645 to Q649) is a Saturn 4 transport whose four boxes hide guns. Lead ship, engine, cylinder, arms and
+rails are the transport's, unchanged. Its own parts are in `tools/procgen/parts/saturn_bait.py`, its guns in
+`tools/procgen/assets/saturn_bait_turrets.py`.
+
+- **Turret pods.** `turret_pod` keeps the standard box's outline to the millimeter, so it hangs on the same arms and has the same collision,
+  but is painted blue with white ends, and each of its two outer slopes has a bay (`BaySpec`: 12.2 x 9.0 m open, 6.2 m deep) with a white rim
+  and two door leaves that slide under the skin. A port pod is the starboard one turned half round, as the boxes are.
+- **Pod turrets.** `saturn_bait_pod_turret`, two a pod: Babylon 5's small twin turret at two fifths, a rig in the grid kit's format that
+  `TurretRig` draws and poses from stowed to out. In every direction at least four of the eight can aim past the hull.
+- **Spine.** `saturn_bait_interceptor`, the grid's interceptor scaled down, at `dorsal_aft`'s place.
+- **Flanks.** The family's turret 1.3 times as big (barrels 5.85 m), painted as the Omega's.
+- **In `hardpoints.json`** a turret with a model of its own has `rig` (the model's and the weapon's id) and `chunk` (what it is shot off with).
+- **Tests.** `test_saturn_bait`: the pods against the box, nothing passing through anything from shut to open and over the whole arc, no flicker;
+  and the family's contract on the built hull, with checks of its own for the turret table, the turret's size, the seat of each mount (a pod
+  turret stands over its bay) and the mirror image (the port pods' bays do not mirror).
+
+What the game does with it: [turrets](../../architecture/combat/turrets-and-target-menu.md), "Guns that hide in cargo pods".
 
 ### Saturns: the rebuild, stage 1: the lead ship and the engine (M10-T97, Q129)
 
@@ -267,6 +287,7 @@ for `EA_Saturn_3_Freighter.stl` (91.13). The Saturn 3's pod group is scored agai
 | Hull | Turrets |
 |---|---|
 | Saturn 4 transport (3) | `flank_l` (-14.43, 0, 19.1), `flank_r` (14.43, 0, 19.1), `dorsal_aft` (0, +9.3, 124.4) |
+| Bait ship (11) | the transport's three, and `pod_1` and `pod_2`, `r` and `l`, `_top` and `_low`: (±42.5, -2.6 top or -11.9 low, 65.4 and 83.2, 115.4 and 133.2) |
 | Saturn 4 tanker (3) | `flank_l` (-14.43, 0, 19.1), `flank_r` (14.43, 0, 19.1), `dorsal_aft` (0, +9.3, 124.4) |
 | Saturn 8 transport (3) | `flank_l` (-14.43, 0, 19.1), `flank_r` (14.43, 0, 19.1), `dorsal_mid` (0, +7.2, 149.4) |
 | Saturn 8 tanker (3) | `flank_l` (-14.43, 0, 19.1), `flank_r` (14.43, 0, 19.1), `dorsal_mid` (0, +9.0, 149.4) |

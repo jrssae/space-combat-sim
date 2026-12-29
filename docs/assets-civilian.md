@@ -4,7 +4,7 @@ This index routes to ship-specific pages. The five Saturn variants stay together
 
 ## Ship pages
 
-- [Saturn family: Saturn 3, 4 transport, 4 tanker, 8 transport and 8 tanker](assets-civilian/ships/saturn-family.md)
+- [Saturn family: Saturn 3, 4 transport, 4 tanker, 8 transport and 8 tanker, and the bait ship](assets-civilian/ships/saturn-family.md)
 - [Skylark transport](assets-civilian/ships/skylark-transport.md)
 - [Narn transport](assets-civilian/ships/narn-transport-and-narn.md) · [M10-T97 rebuild](assets-civilian/ships/narn-transport.md)
 - [Centauri Brezebel](assets-civilian/ships/centauri-brezebel-and-centauri.md) · [M10-T97 rebuild](assets-civilian/ships/centauri-brezebel.md)

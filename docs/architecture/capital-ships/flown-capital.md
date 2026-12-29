@@ -184,6 +184,10 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   `OwnShipOrders.STATUS_EVERY_S` and at once after an order. A new system adds one more `{label, share, bar, state, state_color, down}` to
   `CapitalStatus.rows`; `test_hud_text_overlap` holds the room for all of them. A line under the status line
   confirms each order for `NOTICE_S`. Console: `shipcmd status`, `own_ship.status`.
+- **A freighter with guns in its pods** (EAS Jack-in-the-Box; `src/combat/own_gun_pods.gd`, `OwnGunPods`, OwnShipOrders' child). Not a capital but an
+  ordinary `Ship`, so it flies, docks and is seen as the Saturn 4 it is; it has two entries under "Your ship": OPEN PODS or SHUT PODS, first in the
+  ring, and TURRETS with a warship's three orders for all its guns. HUD rows: TURRETS, INTERCEPTORS, PODS. A change of ship or a respawn ends the
+  orders. Console: `shipcmd pods open|shut`, `own_ship.pods`. The pods: [turrets](../combat/turrets-and-target-menu.md), "Guns that hide in cargo pods".
 - **Where it starts.** Off Babylon 5's docking sphere, nose on the bay, as every hull too big for the bay (Q122), farther out by its
   own reach (`per_reach_m` in `data/station/docking.json`). A change of ship keeps the place, unless the new hull would stand in
   something solid (`FlownCapital.has_room`): then it starts there too.
