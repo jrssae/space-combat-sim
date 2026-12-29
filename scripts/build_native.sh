@@ -6,10 +6,11 @@
 #                     runtime, as CI's Windows job does (the Windows zip built here, scripts/build_release.sh --windows). Needs
 #                     scripts/setup_xwin.sh --accept-license once.
 #   --check           builds nothing: exit 0 when the library is up to date, 1 when this script would build it.
-# Builds only when the library is missing, older than any file under native/, or was built for another target or engine (the
-# build stamp below: the engine's own --version and its resolved path). On a stamp change it first cleans godot-bindings, so
-# gdext's build scripts dump the API again: on their own they rerun only when GODOT4_BIN's string changes or that file is
-# newer, which an engine swapped under the same path need not be. Cargo then rebuilds what changed.
+# Builds only when the library is missing, is not the one this script built from the files now under native/ (the source stamp
+# below: checksums, as git sets file times), or was built for another target or engine (the build stamp below: the engine's own
+# --version and its resolved path). The game refuses a library built from other sources. On a build stamp change it
+# first cleans godot-bindings, so gdext's build scripts dump the API again: on their own they rerun only when GODOT4_BIN's
+# string changes or that file is newer, which an engine swapped under the same path need not be. Cargo then rebuilds what changed.
 # With no cargo it says so and exits 1. The Rust version comes from native/rust-toolchain.toml; rustup installs it on
 # first use.
 # Cargo's build files go to .tools/native-target, a scratch copy's to its own .native-target: the copies share .tools, and a shared
@@ -61,11 +62,18 @@ fi
 STAMP_FILE="${CARGO_TARGET_DIR}/build_stamp_${LIBFILE}"
 STAMP="target=${TARGET:-host} engine=${ENGINE_VERSION} godot4_bin=${GODOT4_BIN}"
 
+# The source stamp: the files under native/ and the library made from them. A library copied here from another checkout, or
+# sources swapped under it with older file times, does not match.
+sources_sum() { (cd "${CRATE}" && find . -path ./target -prune -o -type f -exec cksum {} + | LC_ALL=C sort | cksum); }
+library_sum() { cksum < "${LIB}"; }
+SOURCE_STAMP_FILE="${CARGO_TARGET_DIR}/source_stamp_${LIBFILE}"
+SOURCES="sources=$(sources_sum)"
+
 # Godot's import scan must never walk cargo's build files.
 mkdir -p "${ROOT}/.tools"
 touch "${ROOT}/.tools/.gdignore"
 
-if [[ -f "${LIB}" ]] && [[ -z "$(find "${CRATE}" -type f -newer "${LIB}" -print -quit)" ]] \
+if [[ -f "${LIB}" ]] && [[ "$(cat "${SOURCE_STAMP_FILE}" 2> /dev/null)" == "${SOURCES}"$'\n'"library=$(library_sum)" ]] \
     && [[ "$(cat "${STAMP_FILE}" 2> /dev/null)" == "${STAMP}" ]]; then
     (( CHECK )) || echo "build_native.sh: ${LIB#"${ROOT}"/} is up to date."
     exit 0
@@ -107,6 +115,10 @@ fi
 if [[ "$(cat "${STAMP_FILE}" 2> /dev/null)" != "${STAMP}" ]]; then
     cargo clean --release --locked -p godot-bindings ${TARGET:+--target "${TARGET}"}
 fi
+# Other sources than the last build's: cargo goes by file times, which may say nothing changed, so it builds the crate afresh.
+if [[ "$(head -n 1 "${SOURCE_STAMP_FILE}" 2> /dev/null)" != "${SOURCES}" ]]; then
+    cargo clean --release --locked -p scs_native ${TARGET:+--target "${TARGET}"}
+fi
 if [[ -n "${TARGET}" ]]; then
     cargo xwin build --release --locked --target "${TARGET}"
 else
@@ -118,4 +130,5 @@ mkdir -p "$(dirname "${LIB}")"
 cp "${BUILT}" "${LIB}.tmp"
 mv -f "${LIB}.tmp" "${LIB}"
 echo "${STAMP}" > "${STAMP_FILE}"
+printf '%s\nlibrary=%s\n' "${SOURCES}" "$(library_sum)" > "${SOURCE_STAMP_FILE}"
 echo "build_native.sh: built ${LIB#"${ROOT}"/} in $((SECONDS - start)) s."

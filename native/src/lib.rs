@@ -18,6 +18,7 @@ mod keep_clear;
 mod keep_out;
 mod kernels;
 mod native_probe;
+mod source_hash;
 mod pilot_kernels;
 mod ram_phase;
 mod relations;

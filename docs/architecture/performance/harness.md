@@ -184,8 +184,13 @@ native/src/contact_field.rs     ScsContactField: the contact scan's queries (T05
   M4-T37 ended this (Q57, Q67): the library is required (`Main` refuses to start without it, naming the missing classes and
   `scripts/build_native.sh`), `perf_native` is gone, and the parity tests compare with recordings in `tests/fixtures/parity/`.
   A native class gets its own name (`Scs...`), since a GDScript `class_name` cannot share it.
-- **Building.** `scripts/build_native.sh` builds only when the library is missing or older than a file under `native/`; with no
-  `cargo` it says the game needs the library and exits 1 (until M4-T37 it exited 0 and the game fell back to GDScript).
+- **Out of date.** `native/build.rs` puts a hash of the crate's sources into the library (`native/src/source_hash.rs`: `src/**/*.rs`,
+  the Cargo files, the toolchain file, `.cargo/config.toml`, `build.rs`; carriage returns skipped). `NativeLib.out_of_date` has the
+  library hash `res://native` and compares, once a process, about 7 ms; a difference, or a library that knows no hash, stops `Main`
+  as a missing class does. An exported game (no `editor` feature) compares nothing. So editing `native/` without building also
+  stops the next start, and a scratch copy needs a library built from its own sources (`--build-native`).
+- **Building.** `scripts/build_native.sh` builds only when the library is missing, was not built by it from the files now under
+  `native/` (checksums, not file times) or was built for another engine; with no `cargo` it says the game needs the library and exits 1 (until M4-T37 it exited 0 and the game fell back to GDScript).
   `run_tests.sh` runs it before the import and stops when the build fails or leaves no library, and CI builds once per job
   with cargo's files cached on `Cargo.lock` and the toolchain file. The library is built for baseline x86-64, never
   `target-cpu=native`, so the same CPU features are used on every machine; the same bits on every OS need more than that, since
