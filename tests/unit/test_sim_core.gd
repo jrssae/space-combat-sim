@@ -148,11 +148,10 @@ const ON_TRIGGER_FILE: String = "res://native/src/on_trigger.rs"
 const CAPITAL_GUN_ARC_FILES: Array[String] = ["res://native/src/capital_gun_arcs.rs", "res://native/src/turret_fold.rs", "res://native/src/gun_house.rs"]
 const CAPITAL_GUN_ARCS_USE_ALLOWED: Array[String] = ["use std::f64::consts::", "use godot::builtin::Vector3;", "use godot::builtin::{Basis, Vector3};", "use crate::v3::",
 		"use crate::capital_gun_arcs as arcs;", "use crate::capital_gun_kernels::", "use crate::intercept_kernels::", "use crate::turret_kernels", "use crate::capital_targets::", "use crate::station_target::", "use crate::weapon_kernels::"]
-## The far capitals' fire (M10-T85): a far ship's mounts as seeded rolls, held to the kernels' rules; it imports the capital gun
-## kernel, the row tables, the surfaces' maths, the tier's seeded roll, the turret kernels' cycle and the vector maths only. The
-## shell (`capital_gun_rows.rs`) is what GDScript reaches.
+## The far capitals' fire (M10-T85), a far ship's mounts as seeded rolls, and its batteries' shared pulses (shell: `capital_gun_rows.rs`).
+const CAPITAL_FAR_PULSES_FILE: String = "res://native/src/capital_far_pulses.rs"
 const CAPITAL_FAR_FIRE_FILE: String = "res://native/src/capital_far_fire.rs"
-const CAPITAL_FAR_FIRE_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::capital_gun_arcs as arcs;", "use crate::capital_gun_kernels::",
+const CAPITAL_FAR_FIRE_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::capital_far_pulses::", "use crate::capital_gun_arcs as arcs;", "use crate::capital_gun_kernels::",
 		"use crate::rows::", "use crate::surface::", "use crate::tier_fire::roll;", "use crate::turret_kernels as tk;", "use crate::v3::", "use crate::station_target::"]
 ## The mines and their layers (M10-T15): a mine's triggers, touches, flights and the battle's laying, held to the kernels' rules;
 ## they import the row tables, the surfaces' and the vector maths (and each other). Their shell is `mine_rows.rs`.
@@ -288,6 +287,7 @@ func test_the_kernels_hold_no_engine_type() -> void:
 		violations.append_array(_engine_free_violations(arc_file, KERNEL_FORBIDDEN, CAPITAL_GUN_ARCS_USE_ALLOWED))
 		assert_false(FileAccess.get_file_as_string(arc_file).contains("static mut"), "no shared state in %s" % arc_file)
 	violations.append_array(_engine_free_violations(CAPITAL_FAR_FIRE_FILE, KERNEL_FORBIDDEN, CAPITAL_FAR_FIRE_USE_ALLOWED))
+	violations.append_array(_engine_free_violations(CAPITAL_FAR_PULSES_FILE, KERNEL_FORBIDDEN, ["use std::collections::HashMap;", "use crate::intercept_kernels::"] as Array[String]))
 	assert_true(FileAccess.get_file_as_string(CAPITAL_GUN_KERNEL_USER).contains("use crate::capital_far_fire::"), "the shell reads the far fire's kernel")
 	assert_false(FileAccess.get_file_as_string(CAPITAL_FAR_FIRE_FILE).contains("static mut"), "no shared state in the far fire's kernel")
 	violations.append_array(_engine_free_violations(INTERCEPT_KERNEL_FILE, KERNEL_FORBIDDEN, INTERCEPT_KERNEL_USE_ALLOWED))

@@ -123,6 +123,7 @@ native/src/tier_fire.rs          the fighter shot's chance, the seeded roll, the
 native/src/brain_step.rs         a hosted driver handed to the tier thinks on the tier's beat in the AI step's job
 native/src/cannons.rs            a tier ship's parked cannon fires through its own gate in a pass of its own; each shot a roll
 native/src/capital_far_fire.rs   a far capital's guns, launchers and interceptors as rolls (T85, section 22.14)
+native/src/capital_far_pulses.rs the pulses its interceptors share among the rounds that come at it
 native/src/sim_core/hits.rs      the hit sweep's rows: the hull rows, then the tier rows (sweep_rows), then the far drums (swept)
 src/ai/tier_director.gd          hands a fighter's driver to the tier, lands the rolled hits, keeps a row's hull, the costs
 src/combat/destruction_director.gd   a tier death where its row flew; every death's blast on its killing hit
