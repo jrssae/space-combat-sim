@@ -33,6 +33,9 @@ here when a build or a review finds one.
 - **Engines that blink.** `flash_probe.sh` with `plan=thrust` flies turns, taps and reversals under thrust and notes for every frame the thrust the
   flight step gives and the level each engine shows; `film=0` keeps the numbers only and needs no GPU. In play, the console's
   `thrustlog` saves the last 15 s of the same numbers right after a flash was seen.
+- **A white flash with a black middle.** One infinite pixel, spread by the glow. Under MSAA an edge pixel's varyings and UVs may lie far outside
+  their range, so clamp them before `exp()`, `pow()` or a division. `scripts/pixel_probe.sh ship=<type> exec="aa msaa_4x"` starts
+  the engines over and over and names the render pass; in play, the console's `pixelwatch` does.
 - **Unaccounted memory.** A black emissive map bound for 10.7 MB; band maps missing from the manifest budget.
 - **Badly framed close-ups.** Edge-on slabs and recesses where the plates should show.
 - **Slow hull tests.** 19 minutes on CI, past the shard limit, until the hull was built once a module.
