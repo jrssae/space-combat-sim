@@ -43,6 +43,23 @@ func test_a_placed_fleet_stands_where_its_file_says() -> void:
 	assert_almost_eq(group.capitals[0].linear_velocity, main.world.rest_velocity(), Vector3.ONE * 2.0, "held where it stands")
 
 
+## The same fleet comes again and again: its ships carry other names each time, not the first of their class's list.
+func test_the_ships_that_come_in_carry_names_from_all_over_their_list() -> void:
+	await _start(ScenarioLoader.FREE_FLIGHT_PATH)
+	var data: Dictionary = {"capitals": [{"type": "ea_omega", "offset": [0, 0, 0], "fighters": 0}]}
+	var seen: Dictionary = {}
+	for i: int in 6:
+		var group: FleetGroup = _add(data, FleetData.PLACED, Vector3(0.0, 9000.0 + 6000.0 * i, -20000.0), &"", &"hold")
+		for ship: CapitalShip in group.hulls():
+			if ship.type_id == &"ea_omega":
+				var bare: String = ShipNames.bare_name(ship.targetable.display_name)
+				assert_true(ShipNames.names_for(&"ea_omega").has(bare), "%s is an Omega's name" % bare)
+				assert_false(seen.has(bare), "%s is not here twice" % bare)
+				seen[bare] = true
+	assert_eq(seen.size(), 6)
+	assert_ne(seen.keys(), Array(ShipNames.names_for(&"ea_omega").slice(0, 6)), "not down the list")
+
+
 func test_a_fleet_for_another_side_flies_its_flag() -> void:
 	await _start(ScenarioLoader.FREE_FLIGHT_PATH)
 	var group: FleetGroup = _add(LINE, FleetData.PLACED, AT, &"renegades", &"hold")

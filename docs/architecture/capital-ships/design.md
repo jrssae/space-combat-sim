@@ -95,7 +95,7 @@ Settled in T03 (Q16, Q17, Q53).
   bearing (broadside for turret ships, bow-on for fixed bow guns or a hull that asks for it (Q197), belly-on strafing passes for the Xill); Screen: an
   escort holds 0.8 to 1.2 km off its charge; Launch: a carrier launches on a hostile within 15 km and recalls before a
   jump; Withdraw at hull under 30 %, reactor under 50 % or every main engine lost: through its own point, else a friendly
-  point within 20 km, else a gate, else it fights on (a disabled ship cannot); Hold on orders (the player's: M11).
+  point within 20 km, else a gate, else it fights on (a disabled ship cannot); Hold on orders (the player's: M10-T168).
 - **Targets:** `threat x value / time_to_kill` with doctrine weights per faction (`capitals.json`). Anti-capital mounts
   take the brain's target; anti-fighter mounts pick their own on the turret rows, without the grid's "never first".
   Subsystems (Q17; the maintainer, 2026-11-25): heavy weapons and beams aim at the closest part of the target, but take a
@@ -145,4 +145,4 @@ Settled with the maintainer in T04 (Q297, Q298). Every number is a starting poin
 - Fixed whatever T04 decides: per-tick work in the native core, threads identical, gameplay through `FlightCommand` and
   `CombatCommand`, no wall clock.
 
-D12.12 (the player at a capital's helm) moved to M11 with T49 (`docs/roadmap.md`, "M11 Player-driven ships").
+D12.12 (the player at a capital's helm) came with free flight (M10-T168); docking with one to take its helm moved to M52 (`docs/roadmap.md`).

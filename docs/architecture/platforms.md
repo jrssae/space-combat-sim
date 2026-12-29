@@ -76,6 +76,7 @@ milestone numbers D9.1 to D9.8, since D9 is already taken above; D13 carries the
 | Linux tarball | `B5-Space-Combat-Sim-<version>-linux-x86_64.tar.gz`: the two files in one folder | `pack_linux_release.sh` |
 | Linux AppImage (T18) | `B5-Space-Combat-Sim-<version>-x86_64.AppImage`: the two files, `AppRun`, the `.desktop` file and the icon; no system library | `build_appimage.sh` |
 | Windows zip | `B5-Space-Combat-Sim-<version>-windows-x86_64.zip`, flat: `.exe`, `.console.exe`, `.pck`, `scs_native.dll` | `build_release.sh` under Git Bash |
+| Windows installer (T329, releases only) | `B5-Space-Combat-Sim-<version>-windows-x86_64-setup.exe` (Inno Setup): the zip's four files, `LICENSE.txt`, `DISCLAIMER.txt` and `installed-files.txt`; per user into `%LOCALAPPDATA%\Programs`, no administrator rights; an upgrade deletes what the old list names and the new one does not; `user://` is never touched | `build_windows_installer.sh` |
 | macOS DMG (T28, T30) | `B5-Space-Combat-Sim-<version>-macos-arm64.dmg`, volume "B5 Space Combat Sim": `B5 Space Combat Sim.app` and an Applications link | `build_release.sh`, `sign_macos.sh` on the M1 |
 
 The name shown on every OS is "B5 Space Combat Sim" (`AppIdentity.DISPLAY_NAME`, the window title; the export presets' product name and bundle name; the `.desktop` `Name`). `application/config/name` stays `space-combat-sim`, so `user://` keeps its folder (Q14).
@@ -134,6 +135,9 @@ The rules behind `CLAUDE.md`'s "Platforms" section:
   is not embedded) and `scs_native.dll`, then zips those four, flat, as `B5-Space-Combat-Sim-<version>-windows-x86_64.zip` (version from
   `application/config/version`). Godot edits the exe's icon and version info itself (no `rcedit`; `docs/research-notes.md`); the icon
   is the generated `app_icon` asset. `build_release.sh --no-gen` skips the asset build when `assets/generated/` is current.
+- **The Windows installer (T329):** `scripts/build_windows_installer.sh` packs the same export with Inno Setup
+  (`packaging/windows/installer.iss`, pinned by `scripts/setup_innosetup.sh`), and `scripts/installer_smoke.sh` installs,
+  smokes, installs over and removes it (§23.5). Only `release.yml` builds it; CI's pushes keep to the zip.
 - **Releases from a tag (M9-T17, D9.8):** `scripts/pack_linux_release.sh` packs the Linux export as
   `B5-Space-Combat-Sim-<version>-linux-x86_64.tar.gz` (the executable and `libscs_native.so` side by side in one folder).
   A pushed tag `v<version>` runs `.github/workflows/release.yml`: `scripts/check_release_tag.sh` insists the tag is `v` plus

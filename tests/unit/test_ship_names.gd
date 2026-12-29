@@ -43,6 +43,36 @@ func test_no_civilian_hull_carries_the_eas_prefix() -> void:
 	assert_true(ShipNames.free_name(&"capital_test_cruiser", Factions.EARTH_ALLIANCE, 7, {}).begins_with("EAS "), "a warship still does")
 
 
+## Ships that come in during play draw from their class's whole list, none twice at once.
+func test_a_ship_that_comes_in_takes_any_free_name_of_its_class() -> void:
+	var names: PackedStringArray = ShipNames.names_for(&"ea_omega")
+	var seen: Dictionary = {}
+	for i: int in 60:
+		seen[ShipNames.free_name(&"ea_omega", Factions.EARTH_ALLIANCE, hash(["seed", i]), {})] = true
+	assert_gt(seen.size(), 15, "sixty Omegas carry most of the twenty names: %d" % seen.size())
+	var taken: Dictionary = {}
+	for i: int in names.size():
+		var named: String = ShipNames.free_name(&"ea_omega", Factions.EARTH_ALLIANCE, 7, taken)
+		assert_true(named.begins_with("EAS "), named)
+		assert_true(names.has(ShipNames.bare_name(named)), "%s is on the list" % named)
+		assert_false(taken.has(ShipNames.bare_name(named)), "%s is free" % named)
+		taken[ShipNames.bare_name(named)] = true
+	assert_true(ShipNames.free_name(&"ea_omega", Factions.EARTH_ALLIANCE, 7, taken).ends_with(" 2"), "round again, numbered")
+
+
+## The Vorlons and the Shadows tell nobody a name: their ships have a number.
+func test_a_people_without_names_has_numbers() -> void:
+	for type: StringName in [&"vorlon_destroyer", &"vorlon_heavy_cruiser", &"shadow_battlecrab"]:
+		assert_eq(ShipNames.free_name(type, ShipCatalog.data().faction(type), 3, {}), "", "%s has no name" % type)
+	assert_eq(ShipNames.free_number("VORLON TRANSPORT", 3, {}), "VORLON TRANSPORT 4")
+	assert_eq(ShipNames.free_number("VORLON TRANSPORT", 3, {"VORLON TRANSPORT 4": true}), "VORLON TRANSPORT 5", "the next free one")
+	assert_eq(ShipNames.free_number("VORLON TRANSPORT", 98, {"VORLON TRANSPORT 99": true}), "VORLON TRANSPORT 1", "round again")
+	var showcase: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/scenarios/ship_showcase.json"))
+	for entry: Dictionary in showcase["capitals"]:
+		if String(entry["type"]).begins_with("vorlon"):
+			assert_true(String(entry["name"]).begins_with("VORLON "), "%s in the line-up" % entry["name"])
+
+
 func test_a_list_goes_round_with_a_number_and_a_prefix_by_faction() -> void:
 	var lists: Dictionary = ShipNames.parse(LISTS_JSON)
 	assert_eq(ShipNames.pick(&"hull_a", Factions.EARTH_ALLIANCE, 1, lists), "EAS Two")

@@ -1,14 +1,16 @@
 extends GutTest
 ## The ship line-up's stations (`scripts/showcase_layout.py`): every station and armed platform of the catalogue on a level of its own
-## above Babylon 5, in one line along its length behind the beacon that names the level. The gaps follow their sizes, no shadow falls
+## above Babylon 5, in one line along its length, the smallest next to the beacon that names the level. The gaps follow their sizes, no shadow falls
 ## between them, the rows and Babylon 5, and the traffic's lanes are clear. Reads JSON, the star system and the manifests only.
 
 const SCENARIO: String = "res://data/scenarios/ship_showcase.json"
 const BEACON: String = "STATIONS"
 const LEVEL_ROLES: Array[String] = ["station", "platform"]
-## Bow to tail.
-const ORDER: Array[String] = ["narn_jadul", "narn_jastat", "centauri_station", "ea_asteroid_base", "ea_asteroid_colony", "io_transfer_station",
-		"ea_aegis", "narn_defense_platform", "centauri_blockade_platform"]
+## Bow to tail, from the smallest to the largest.
+const ORDER: Array[String] = ["narn_defense_platform", "centauri_blockade_platform", "ea_asteroid_colony", "ea_asteroid_base", "ea_aegis",
+		"io_transfer_station", "centauri_station", "narn_jastat", "narn_jadul"]
+## From the beacon to the first, m.
+const FIRST_M: float = 100.0
 ## How far off the line a hull's middle may lie, and how much its gap may miss half the bigger neighbor's size by, m.
 const LINE_M: float = 2.0
 ## The level hangs at least this far over everything under it, and this far from every lane, m.
@@ -74,8 +76,9 @@ func test_they_hang_in_one_line_over_babylon_5_behind_their_beacon() -> void:
 		var middle: Vector3 = box.get_center()
 		assert_almost_eq(middle.x, beacon.x, LINE_M, "%s on the line" % hull["type"])
 		assert_almost_eq(middle.y, beacon.y, LINE_M, "%s level with the beacon" % hull["type"])
-		var bigger: float = maxf(before.get_longest_axis_size(), box.get_longest_axis_size())
-		assert_almost_eq(box.position.z - before.end.z, 0.5 * bigger, LINE_M, "%s: half the bigger one's size behind the one before it" % hull["type"])
+		var gap: float = 0.5 * box.get_longest_axis_size() if before.has_volume() else FIRST_M
+		assert_gte(box.get_longest_axis_size(), before.get_longest_axis_size() - LINE_M, "%s: no smaller than the one before it" % hull["type"])
+		assert_almost_eq(box.position.z - before.end.z, gap, LINE_M, "%s: half its size behind the one before it" % hull["type"])
 		assert_between(middle.z, _babylon5.position.z, _babylon5.end.z, "%s along the station's length" % hull["type"])
 		for other: Dictionary in _rows + ([{"type": "Babylon 5", "box": _babylon5}] as Array[Dictionary]):
 			assert_gt(box.position.y - (other["box"] as AABB).end.y, ABOVE_M, "%s above %s" % [hull["type"], other["type"]])

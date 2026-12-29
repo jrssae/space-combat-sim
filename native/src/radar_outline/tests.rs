@@ -134,3 +134,17 @@ fn the_triangles_cover_each_polygon_and_grow_past_its_edge() {
     let (grown, _) = triangles(&points, &[4, 3], centre, 100.0, 2.0);
     assert!((grown[0] - Vector2::new(48.0, 58.0)).length() < 1e-4 && (grown[2] - Vector2::new(62.0, 72.0)).length() < 1e-4, "{grown:?}");
 }
+
+#[test]
+fn a_small_station_keeps_its_shape_and_a_busy_one_only_its_longest_blocks() {
+    // 800 m long: 90 m pieces count, 60 m ones are under a tenth of it. On a long station both are left out.
+    let small = [a_box([0.0; 3], [100.0, 100.0, 400.0]), a_box([300.0, 0.0, 0.0], [45.0; 3]), a_box([0.0, 300.0, 0.0], [30.0; 3])].concat();
+    assert_eq!(blocks(&from_packed(&small, 0.0)).len(), 2);
+    let long = [a_box([0.0; 3], HALF), a_box([3000.0, 0.0, 0.0], [45.0; 3])].concat();
+    assert_eq!(blocks(&from_packed(&long, 0.0)).len(), 1);
+    let busy: Vec<f64> = (0..400).flat_map(|i| a_box([400.0 * f64::from(i), 0.0, 0.0], [100.0 + f64::from(i % 200), 100.0, 100.0])).collect();
+    let kept = blocks(&from_packed(&busy, 0.0));
+    assert_eq!(kept.len(), MOST_BLOCKS);
+    assert!(kept.iter().all(|b| b.half[0] >= 150.0), "the longest ones stay");
+    assert!(blocks(&from_packed(&[], 0.0)).is_empty());
+}

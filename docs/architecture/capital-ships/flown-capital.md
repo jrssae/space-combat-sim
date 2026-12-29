@@ -48,6 +48,11 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   mount is told its mode on the native rows (`set_mount_trigger`, `set_beam_trigger`, `set_layer_trigger`); then the seat hands
   them the trigger and the selected target every tick (`pull_trigger`; the beams: `aim_trigger`, `switch_trigger`). `native/src/on_trigger.rs` is the shared state, with the
   guns' part in `capital_gun_kernels/piloted.rs`; an AI's mounts hold none and run as before.
+- **In turn or linked.** Guns a hull's loadout names `in_sequence` (the exiles' warship's plasma guns) fire one after the other,
+  one shot every cycle over the number of them that work and are aboard, on the pilot's trigger and on a captain's, so each keeps its own
+  rate. A held trigger runs through them and a tap fires the next one. The weapon button switches to **linked**, all together once all
+  are loaded, and back, before it goes on to the hull's next mode; the HUD says `ALTERNATING` or `LINKED`. Neither way, nor a gun lost,
+  left or back, loads a gun sooner. The gate is in the native rows (`capital_gun_kernels/turns.rs`), near and far.
 - **One point** (Q413). Every gun and beam on the trigger, one that could swing or tilt too (but for the next bullet's), fires through one point on the bow's line, up and down
   as well as side to side: as far ahead as the selected target is away when the shots arrive (Q321, Q333, `Owner::pilots`, `crossing_kernels/pilots.rs`).
   Its own speed toward or away counts, smoothed over 0.3 s, its flight round the ship does not; the guns lead by their mean shot, and a beam is there at once.

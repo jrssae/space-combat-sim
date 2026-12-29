@@ -141,6 +141,8 @@ func join(ship: CapitalShip) -> void:
 		if index < 0:
 			continue
 		_rows.set_mount_picks(index, bool(m.get("spread", false)), bool(m.get("capitals_only", false)), spec.barrels_in_turn)
+		if bool(m.get("in_sequence", false)):
+			_rows.set_mount_turns(index)
 		if spec.uneven > 0.0:
 			_rows.set_mount_uneven(index, spec.uneven, spec.uneven_clumps)
 		if spec.launch_apart_s > 0.0:
@@ -329,6 +331,29 @@ func state(index: int) -> Dictionary:
 	for k: int in STATE_FIELDS.size():
 		out[STATE_FIELDS[k]] = s[k]
 	return out
+
+
+## `ship`'s guns that take turns fire together (`linked`), or one after the other again. Neither way loads any sooner.
+func set_linked(ship: CapitalShip, linked: bool) -> void:
+	if _rows != null and ship != null:
+		_rows.set_turns_linked(ship.get_instance_id(), linked)
+
+
+## When each of `ship`'s mounts may fire again (sim seconds), by name, for the mounts that leave it or come back with a piece of it.
+func reload_times(ship: CapitalShip) -> Dictionary[String, float]:
+	var out: Dictionary[String, float] = {}
+	for k: int in _owners.size():
+		if _owners[k] == ship:
+			out[str(_mounts[k]["name"])] = float(state(k)["ready_at"])
+	return out
+
+
+## `ship`'s mounts named in `times` are still loading what they fired where they were: none is ready sooner than that.
+func keep_reloads(ship: CapitalShip, times: Dictionary[String, float]) -> void:
+	for k: int in _owners.size():
+		var mount: String = str(_mounts[k]["name"])
+		if _owners[k] == ship and times.has(mount):
+			_rows.keep_reload(k, times[mount])
 
 
 ## A hash of every mount's aim, target, gate and shots and of the missiles in flight (for comparing runs).

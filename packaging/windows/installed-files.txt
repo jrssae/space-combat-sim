@@ -1,0 +1,7 @@
+installed-files.txt
+B5-Space-Combat-Sim.exe
+B5-Space-Combat-Sim.console.exe
+B5-Space-Combat-Sim.pck
+scs_native.dll
+LICENSE.txt
+DISCLAIMER.txt

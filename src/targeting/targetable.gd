@@ -250,6 +250,8 @@ func to_target_info() -> TargetInfo:
 	info.station = station
 	if station and get_parent() is Station:
 		info.skin = (get_parent() as Station).nearest_hull
+	elif shown_mooring(self) != null:
+		info.skin = shown_mooring(self).nearest_hull
 	info.disabled = StoppedShips.cannot_move(get_parent())
 	info.interaction_kind = interaction.kind if interaction != null else &""
 	if damageable != null:
@@ -265,7 +267,16 @@ func to_target_info() -> TargetInfo:
 static func near_point_of(id: int, from: Vector3, at: Vector3) -> Vector3:
 	var marker := instance_from_id(id) as Targetable if id != 0 and is_instance_id_valid(id) else null
 	var its_station := marker.get_parent() as Station if marker != null and marker.station else null
-	return its_station.nearest_hull(from) if its_station != null else at
+	if its_station != null:
+		return its_station.nearest_hull(from)
+	var mooring: Mooring = shown_mooring(marker)
+	return mooring.nearest_hull(from) if mooring != null else at
+
+
+## The mooring of the station `marker` stands for when it is large enough to go by its hull, else null.
+static func shown_mooring(marker: Targetable) -> Mooring:
+	var body := marker.get_parent() as CapitalBody if marker != null and marker.station else null
+	return body.mooring if body != null and body.mooring != null and body.mooring.radar_hull != null else null
 
 
 ## Puts how near `ship`, one with sections, is to being lost on `info`, and what its hull warns of.

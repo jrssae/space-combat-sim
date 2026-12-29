@@ -214,6 +214,33 @@ impl ScsCapitalGuns {
         }
     }
 
+    /// Mount `index`, a gun, takes turns with its ship's other such guns (`capital_gun_kernels::turns`).
+    #[func]
+    fn set_mount_turns(&mut self, index: i64) {
+        self.with_mount(index, |m| m.takes_turns = !m.spec.launcher);
+    }
+
+    /// Ship `body`'s guns that take turns are linked, all firing together, or fire one after the other again.
+    #[func]
+    fn set_turns_linked(&mut self, body: i64, linked: bool) {
+        if let Some(o) = self.owners.iter_mut().find(|o| o.body == body) {
+            o.turn.linked = linked;
+        }
+    }
+
+    /// Mount `index` left with a piece of its ship (`away`), or is part of it: what its ship counts (`standing`).
+    #[func]
+    fn set_away(&mut self, index: i64, away: bool) {
+        self.with_mount(index, |m| m.away = away);
+    }
+
+    /// Mount `index` is still loading what it fired where it was before: ready no sooner than `ready_at` (sim seconds).
+    #[func]
+    fn keep_reload(&mut self, index: i64, ready_at: f64) {
+        let at = if ready_at.is_finite() { ready_at } else { 0.0 };
+        self.with_mount(index, |m| m.ready_at = m.ready_at.max(at));
+    }
+
     /// Mount `index` turns through an arc to one side (`capital_gun_arcs`), its `axis` and `zero` given as the arc's own: up
     /// to `half_deg` each side of its middle and `max_elevation_deg` high, resting at `rest_deg`. Its neighbor (`neighbor`, -1
     /// none) lies at azimuth `toward_deg`; the two share the rule `keep_off_deg`, `near_deg`, `near_tilt_deg`.
@@ -313,9 +340,7 @@ impl ScsCapitalGuns {
     /// they never block that mount's own line of fire.
     #[func]
     fn set_mount_body(&mut self, index: i64, body: i64, housing: i64) {
-        if let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)) {
-            m.body = [body, housing];
-        }
+        self.with_mount(index, |m| m.body = [body, housing]);
     }
 
     /// The angles every mount on an arc of ship `body` shows now, in mount order: `[azimuth, elevation, ...]` (rad), for the
@@ -334,25 +359,19 @@ impl ScsCapitalGuns {
     /// (`crossing_kernels`), no nearer than `nearest_m` ahead of the ship's origin; its barrels stand `apart_m` from one another.
     #[func]
     fn set_mount_crossing(&mut self, index: i64, nearest_m: f64, apart_m: f64) {
-        if let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)) {
-            m.set_crossing(nearest_m, apart_m);
-        }
+        self.with_mount(index, |m| m.set_crossing(nearest_m, apart_m));
     }
 
     /// Mount `index`'s crossing shots turn up and down too, so they meet on the bow's own line.
     #[func]
     fn set_mount_crossing_at_point(&mut self, index: i64) {
-        if let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)) {
-            m.cross_at_point();
-        }
+        self.with_mount(index, |m| m.cross_at_point());
     }
 
     /// Mount `index` fires only on its ship's pilot's trigger, in weapon mode `mode`; 0: by itself.
     #[func]
     fn set_mount_trigger(&mut self, index: i64, mode: i64) {
-        if let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)) {
-            m.trigger = OnTrigger::in_mode(mode);
-        }
+        self.with_mount(index, |m| m.trigger = OnTrigger::in_mode(mode));
     }
 
     /// Ship `body`'s pilot holds the trigger in weapon mode `mode` (0: lets go) with body `target` selected (0: none), and
@@ -470,7 +489,7 @@ impl ScsCapitalGuns {
     fn standing(&self, body: i64) -> PackedInt64Array {
         let order = self.owners.iter().find(|w| w.body == body).map_or(0, |o| o.order);
         let (mut guns, mut guards) = (Standing::default(), Standing::default());
-        for m in self.mounts.iter().filter(|m| m.owner == body && m.trigger.is_none() && m.house.is_none()) {
+        for m in self.mounts.iter().filter(|m| m.owner == body && m.trigger.is_none() && m.house.is_none() && !m.away) {
             let of = if m.spec.role == ck::ROLE_PD { &mut guards } else { &mut guns };
             of.count(m.works, m.target, order);
         }
@@ -587,6 +606,9 @@ impl ScsCapitalGuns {
             word(m.battery.next as u64);
             if let Some(f) = &m.fold {
                 word(f.up.to_bits());
+            }
+            if m.takes_turns {
+                word(m.turn_at.to_bits());
             }
         }
         let t = &self.guards.tally;
@@ -941,6 +963,13 @@ impl ScsCapitalGuns {
 }
 
 impl ScsCapitalGuns {
+    // Does `what` to mount `index`, if there is one.
+    fn with_mount(&mut self, index: i64, what: impl FnOnce(&mut Mount)) {
+        if let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)) {
+            what(m);
+        }
+    }
+
     // The far hits from `start` as the batch takes them: each one's target, shooter and their factions, the shooter's disguise,
     // and the point in the hit body's frame (from its row, which a far body has instead of a node in play).
     fn gather(&mut self, core: &Gd<ScsSimCore>, store: &Gd<ScsDamageStore>, start: usize) {

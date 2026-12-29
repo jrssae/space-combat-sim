@@ -111,7 +111,7 @@ pub(super) fn fire_crossing<F: Fn(i64) -> Option<usize>>(
     lane: &mut FriendLane,
     tally: &mut Tally,
 ) {
-    if now_s + 1e-6 < m.ready_at {
+    if now_s + 1e-6 < m.due_at() {
         return;
     }
     let rows = world.rows;

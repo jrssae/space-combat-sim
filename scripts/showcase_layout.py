@@ -9,8 +9,8 @@ off. Which ship is in which row, and the order along it, is read
 from the file as it stands; a new ship needs only its row's rough x and a z after the ship it follows.
 
 The stations and the platforms (their role in the catalogue) stand on a level of their own above Babylon 5, whatever their people: in one line along
-its length, from the bow toward the tail, behind a beacon that names the level. The gaps there follow the sizes of the two beside them, and the level is
-as high as it takes that no shadow falls between it and the rows, or on Babylon 5. A new one needs only a z after the one it follows.
+its length, the smallest next to the beacon that names the level and each larger than the one before it. The gaps there follow the sizes of the two beside them, and the level is
+as high as it takes that no shadow falls between it and the rows, or on Babylon 5. A new one may stand anywhere.
 
     python3 scripts/showcase_layout.py [--check]
 """
@@ -45,9 +45,10 @@ GROUP = re.compile(r"^(.*?) \d+$")
 LEVEL_ROLES = ("station", "platform")  # the catalogue's roles that stand on the level above Babylon 5
 LEVEL_BEACON = "STATIONS"
 LEVEL_CLEAR_M = 500.0  # between the level's lowest hull and the highest thing under it
-LEVEL_BEACON_SHARE = 0.5  # from the level's beacon to its first hull, as a share of that hull's size
+LEVEL_BEACON_M = 100.0  # from the level's beacon to its first hull
 LEVEL_GAP_SHARE = 0.5  # between two hulls of the level, as a share of the bigger one's size
-PAIRS = ({"CARGO POD", "MAINTENANCE BOT"}, {"Kosh", "Ulkesh"})  # named apart, shown side by side
+IN_LINE = ("shadow_battlecrab", "vorlon_heavy_cruiser")  # numbered, but too wide to stand side by side
+PAIRS = ({"CARGO POD", "MAINTENANCE BOT"},)  # named apart, shown side by side
 
 
 def _boxes() -> tuple[dict[str, tuple[list[float], list[float]]], dict[str, str]]:
@@ -107,8 +108,9 @@ def _step_up(rows: list[list[dict]], boxes: dict, place) -> None:  # noqa: ANN00
 def _lay_level(level: list[dict], under: list[dict], station: list[float], boxes: dict, place) -> None:  # noqa: ANN001
     """The stations over Babylon 5 (its middle at `station`), in one line along its axis behind their beacon, above all of `under`."""
     beacon = next(e for e in level if e["type"] == "nav_buoy")
-    hulls = sorted((e for e in level if e is not beacon), key=lambda e: place(e)[2])
-    size = lambda e: max(high - low for low, high in zip(*boxes[e["type"]]))  # noqa: E731
+    sides = lambda e: sorted((high - low for low, high in zip(*boxes[e["type"]])), reverse=True)  # noqa: E731
+    size = lambda e: sides(e)[0]  # noqa: E731
+    hulls = sorted((e for e in level if e is not beacon), key=lambda e: [round(side) for side in sides(e)])
     top = station[1] + boxes[STATION_ASSET][1][1]
     for entry in under:
         top = max(top, place(entry)[1] + (boxes[entry.get("asset", entry["type"])][1][1] if entry["type"] != "nav_buoy" else 0.0))
@@ -119,7 +121,7 @@ def _lay_level(level: list[dict], under: list[dict], station: list[float], boxes
     place(beacon)[:], beacon["forward"] = [station[0], middle, z], [0, 0, 1]
     for index, entry in enumerate(hulls):
         low, high = boxes[entry["type"]]
-        z += LEVEL_BEACON_SHARE * size(entry) if index == 0 else LEVEL_GAP_SHARE * max(size(entry), size(hulls[index - 1]))
+        z += LEVEL_BEACON_M if index == 0 else LEVEL_GAP_SHARE * max(size(entry), size(hulls[index - 1]))
         place(entry)[:] = [station[0] - 0.5 * (low[0] + high[0]), middle - 0.5 * (low[1] + high[1]), z - low[2]]
         z += high[2] - low[2]
 
@@ -130,7 +132,7 @@ def _group_of(entry: dict) -> str:
         if name in pair:
             return "/".join(sorted(pair))
     found = GROUP.match(name)
-    return f"{found[1]}/{entry['type']}" if found and entry["type"].find("battlecrab") < 0 else name
+    return f"{found[1]}/{entry['type']}" if found and entry["type"] not in IN_LINE else name
 
 
 def layout(data: dict) -> dict:

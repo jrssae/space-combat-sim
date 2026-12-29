@@ -101,6 +101,11 @@ pub struct Mount {
     pub meet_m: Option<f64>,
     /// Its barrels fire one after the other, each once a cycle; off: all of them together.
     pub in_turn: bool,
+    /// It takes turns with its ship's other such guns (`turns`), and may next fire by that turn no sooner than `turn_at`, s.
+    pub takes_turns: bool,
+    pub turn_at: f64,
+    /// It left with a piece of its ship that flies by itself: its ship does not count it.
+    pub away: bool,
     /// How unevenly it fires with the rest of its battery (`rain`); a plain gun by default.
     pub rain: Rain,
     /// A launcher that takes turns with its ship's others (`one_by_one`): how long after one of theirs its round may leave, s; 0: at any time.
@@ -176,6 +181,9 @@ impl Mount {
             crossing: None,
             meet_m: None,
             in_turn: false,
+            takes_turns: false,
+            turn_at: f64::NEG_INFINITY,
+            away: false,
             rain: Rain::default(),
             apart_s: 0.0,
             tubes: None,
@@ -229,6 +237,11 @@ impl Mount {
         next..next + 1
     }
 
+    /// When it may next fire: loaded again, and its turn come.
+    pub fn due_at(&self) -> f64 {
+        self.ready_at.max(self.turn_at)
+    }
+
     // It fires now: when its next shot, or its next burst, may follow.
     fn fired(&mut self, now_s: f64) {
         let turns = if self.in_turn { self.spec.barrels.max(1) } else { 1 };
@@ -265,6 +278,8 @@ pub struct Owner {
     /// The ship was ordered onto that target, its brain did not pick it: spreading heavy guns take it too.
     pub ordered: bool,
     pub fire: FireOrder,
+    /// The turn of its guns that fire one after the other (`turns`).
+    pub turn: turns::Turn,
     /// Where the guns on its pilot's trigger have their shots meet (`crossing_kernels::pilots`).
     pub pilots: PilotsCrossing,
     /// What its launchers' tubes load from, one a weapon, and whether one ran dry since its shell last asked.
@@ -357,6 +372,8 @@ pub struct Scratch {
     taken: Vec<i64>,
     /// The fighters the picking launcher leaves alone (`saving`).
     saved: saving::Saved,
+    /// The order a step takes the mounts in (`turns::order`).
+    pub turn_order: Vec<usize>,
     /// The check for friends in the line, off until its shell turns it on for the tick (`FriendLane::begin`).
     pub lane: FriendLane,
 }
@@ -404,7 +421,10 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
     tally: &mut Tally,
 ) {
     piloted::aim(mounts, owners, owner_of, world, dt);
-    for i in 0..mounts.len() {
+    turns::gate(mounts, owners, owner_of);
+    turns::order(mounts, &mut scratch.turn_order);
+    for k in 0..mounts.len() {
+        let i = scratch.turn_order[k];
         note_taken(mounts, owner_of, i, scratch);
         note_saved(mounts, owners, owner_of, world, i, now_s, scratch);
         arcs::refresh(mounts, i);
@@ -435,6 +455,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         if let Some(t) = m.trigger {
             piloted::step(m, t, i, owner, world, r, &basis, pivot, now_s, dt, tick, shots);
             one_by_one::note(mounts, &mut owners[o], i, shots, now_s);
+            turns::note(mounts, &mut owners[o], i, shots, now_s);
             continue;
         }
         m.keep_uneven(now_s, dt);
@@ -467,6 +488,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         } else {
             fire_gun(m, i, owner, world, r, &basis, pivot, j, now_s, dt, tick, shots, &mut scratch.lane, tally);
         }
+        turns::note(mounts, &mut owners[o], i, shots, now_s);
     }
 }
 
@@ -522,7 +544,7 @@ fn fire_gun<F: Fn(i64) -> Option<usize>>(
     let open = if m.fixed {
         fixed_gate(m, &a, &gun, world, j, pivot, ship_velocity, now_s)
     } else {
-        tk::gate(&a, &gun, allowance, m.ready_at, now_s)
+        tk::gate(&a, &gun, allowance, m.due_at(), now_s)
     };
     if !open {
         return;
@@ -587,7 +609,7 @@ fn fixed_gate<F: Fn(i64) -> Option<usize>>(
     ship_velocity: Vector3,
     now_s: f64,
 ) -> bool {
-    if a.range_m > gun.range_m || now_s + 1e-6 < m.ready_at {
+    if a.range_m > gun.range_m || now_s + 1e-6 < m.due_at() {
         return false;
     }
     line_meets(world, j, gun, add(pivot, scale(a.axis, m.barrel_m as f32)), a.axis, ship_velocity, false)
@@ -772,7 +794,7 @@ fn choose<F: Fn(i64) -> Option<usize>>(
     scratch: &mut Scratch,
     tally: &mut Tally,
 ) -> Option<(i64, Vector3)> {
-    let Scratch { ranked, points, taken, saved, lane } = scratch;
+    let Scratch { ranked, points, taken, saved, lane, .. } = scratch;
     let rows = world.rows;
     let from = line_from(m, pivot, normalized(xform(basis, m.axis)));
     m.pick_wait = PICK_EVERY - 1;
@@ -953,6 +975,7 @@ pub mod racks;
 mod rain;
 mod saving;
 mod spec;
+pub(crate) mod turns;
 mod upkeep;
 pub(crate) use launchers::{Speeding, leaving, publish_thrust, steer_missiles};
 pub(crate) use spec::{GunSpec, SpeedUp};

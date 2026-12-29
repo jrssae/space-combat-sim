@@ -554,3 +554,32 @@ fn a_far_warship_leaves_an_enemys_freighter_without_guns_alone() {
     assert_eq!(beside_one(vec![]), 0);
     assert!(beside_one(vec![true]) > 0, "raiders go after it");
 }
+
+#[test]
+fn far_guns_that_take_turns_keep_their_spacing_and_their_rate() {
+    let spec = GunSpec { burst_shots: 1, cycle_s: 5.0, ..gun(ROLE_DUAL) };
+    let mut run = Run::duel(spec, (200.0, KIND_CAPITAL, 0));
+    run.owner_rows[1] = -1;
+    run.mounts.truncate(1);
+    run.owner_of.truncate(1);
+    run.mounts[0].takes_turns = true;
+    for k in 2..5 {
+        let mut m = run.mounts[0].clone();
+        m.id = k;
+        run.mounts.push(m);
+        run.owner_of.push(0);
+    }
+    let mut left = Vec::new();
+    for _ in 0..60 * TPS {
+        run.tick(7);
+        if let Some(t) = run.owners[0].turn.last_at
+            && left.last() != Some(&t)
+        {
+            left.push(t);
+        }
+    }
+    let shots: Vec<i64> = run.mounts.iter().map(|m| m.shots).collect();
+    assert!(shots.iter().all(|&n| (10..=12).contains(&n)), "each keeps its own rate: {shots:?}");
+    assert_eq!(left.len() as i64, shots.iter().sum::<i64>(), "one at a time: {left:?}");
+    assert!(left.windows(2).all(|w| w[1] - w[0] >= 1.25 - 1e-6), "a quarter of the cycle apart at least: {left:?}");
+}

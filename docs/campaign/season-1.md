@@ -39,7 +39,7 @@ cover both all the time. Which one gets through is recorded: the first choice, n
 
 ## 5. Pirate trap (M19)
 
-The player flies M11's transport with hidden extra turrets, dressed as an ordinary cargo run, along a route the raiders work. When they
+The player flies the bait ship (M10-T330), a transport with hidden turrets, dressed as an ordinary cargo run, along a route the raiders work. When they
 attack, the turrets open up. TODO: whether wingmen wait out of sensor range, or there are none.
 
 ## 6. Low Orbit (M23)

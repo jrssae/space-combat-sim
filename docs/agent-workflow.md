@@ -253,6 +253,8 @@ scripts/build_release.sh --no-gen --unsigned                    # macOS CI's bui
 scripts/release_macos.sh vX.Y.Z [--reuse]                       # Apple Silicon only: the signed DMG and its SHA256SUMS line onto the tag's draft release
 scripts/distrobox_setup.sh create|status|remove [arch|cachyos|mint|all]   # Linux only: the distrobox containers for other distributions
 scripts/distro_smoke.sh [arch|cachyos|mint|all|host]            # Linux only: the Linux release in those boxes, Wayland and X11, glibc floor
+scripts/build_windows_installer.sh [export dir] [out dir]       # the Windows installer from a finished export (Inno Setup; on Linux set ISCC to run it under Wine)
+scripts/installer_smoke.sh <setup.exe>                          # install, smoke, install over, remove (Windows; under Wine with WINEPREFIX)
 scripts/proton_smoke.sh [<CI run id>]                           # Linux only: CI's Windows zip under Proton
 scripts/setup_xwin.sh --accept-license                          # Linux only, once: cargo-xwin and Microsoft's CRT/SDK into .tools/ for the Windows DLL
 scripts/build_release.sh --windows [--no-gen] [--no-smoke]      # Linux only: the Windows zip built here (build/windows-local/), then proton_smoke.sh --local on it

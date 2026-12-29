@@ -105,12 +105,17 @@ static func _add_marks(out: RadarContacts, own_position: Vector3 = Vector3.ZERO)
 		if listed[id] != Targetable.RadarMark.STATION or marker == null:
 			continue
 		var station := marker.get_parent() as Station
-		if station == null or station.surfaces.radar_hull == null:
+		var mooring: Mooring = Targetable.shown_mooring(marker)
+		if mooring != null:
+			out.hulls[id] = [mooring.radar_hull, mooring.radar_places()]
+			out.positions[k] = mooring.nearest_hull(own_position)
+		elif station != null and station.surfaces.radar_hull != null:
+			out.hulls[id] = [station.surfaces.radar_hull, station.radar_places()]
+			out.positions[k] = station.nearest_hull(own_position)
+		else:
 			out.extents[k] = marker.get_bounding_radius()
 			continue
-		out.hulls[id] = [station.surfaces.radar_hull, station.radar_places()]
 		out.extents[k] = BY_HULL
-		out.positions[k] = station.nearest_hull(own_position)
 
 
 # The mines of every field the ship's side may see (M10-T15, Q20): its own and its friends' always, a hostile one only within 1 km

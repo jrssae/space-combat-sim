@@ -225,6 +225,7 @@ func _hand_over(index: int, hull: CapitalShip) -> void:
 	for table: Node in [CapitalBeams.of(hull.get_parent()), CapitalGuns.of(hull.get_parent())]:
 		if table != null:
 			(table as CapitalWeapons).refresh(hull)
+	_carry_reloads(_ship, hull)
 
 
 func _on_docked(hull: CapitalShip) -> void:
@@ -233,21 +234,32 @@ func _on_docked(hull: CapitalShip) -> void:
 	_settle()
 	_points[index + 1] = hull.damageable.hull.hp
 	_copy(hull.damage, _ship.damage, parted.sections[index])
+	_carry_reloads(hull, _ship)
 	cradles.set_state(index, CarrierCradles.State.DOCKED)
 	_refit()
 	super._on_docked(hull)
 
 
+# A gun that goes over with a piece is as far through its reload there: parting and joining give no free shot.
+static func _carry_reloads(from: CapitalShip, to: CapitalShip) -> void:
+	var guns: CapitalGuns = CapitalGuns.of(from.get_parent())
+	if guns != null:
+		guns.keep_reloads(to, guns.reload_times(from))
+
+
+# The sections and what they hold, away from either or not: a piece carries its damage out and back.
 static func _copy(from: CapitalDamage, to: CapitalDamage, sections: PackedStringArray) -> void:
 	for name: String in sections:
-		var had: CapitalSection = from.sections[name]
-		var has: CapitalSection = to.sections[name]
+		var had: CapitalSection = from.any_section(name)
+		var has: CapitalSection = to.any_section(name)
 		has.hp = had.hp / had.max_hp * has.max_hp
 		has.state = had.state
-		for list: Array in [[from.mounts, to.mounts, had.mounts], [from.engines, to.engines, had.engines]]:
-			for part: String in list[2]:
-				(list[1] as Dictionary)[part].hp = (list[0] as Dictionary)[part].hp
-				(list[1] as Dictionary)[part].alive = (list[0] as Dictionary)[part].alive
+		for mount: String in had.mounts:
+			to.any_mount(mount).hp = from.any_mount(mount).hp
+			to.any_mount(mount).alive = from.any_mount(mount).alive
+		for engine: String in had.engines:
+			to.any_engine(engine).hp = from.any_engine(engine).hp
+			to.any_engine(engine).alive = from.any_engine(engine).alive
 
 
 # The ship is what its cradles say it is, with the points of those that are part of it.
@@ -262,19 +274,20 @@ func _refit() -> void:
 
 
 func _note_sections() -> void:
-	for name: String in _ship.damage.sections:
-		_then[name] = _worth(name)
+	for own: PackedStringArray in [parted.rest_sections()] + parted.sections:
+		for name: String in own:
+			_then[name] = _worth(name)
 
 
 # What section `name` and the guns and drives on it have left, in points of the hull: a subsystem's count for half there.
 func _worth(name: String) -> float:
-	var section: CapitalSection = _ship.damage.sections[name]
+	var section: CapitalSection = _ship.damage.any_section(name)
 	var share: float = CapitalData.section_rule("subsystem_hull_share")
 	var out: float = section.hp * (share if section.is_subsystem() else 1.0)
 	for mount: String in section.mounts:
-		out += share * _ship.damage.mounts[mount].hp
+		out += share * _ship.damage.any_mount(mount).hp
 	for engine: String in section.engines:
-		out += share * _ship.damage.engines[engine].hp
+		out += share * _ship.damage.any_engine(engine).hp
 	return out
 
 

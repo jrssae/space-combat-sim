@@ -172,6 +172,10 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   The whole's `cradles` say so: `joined`, the `craft`, its `sections`, its place, mass and `hull_share`; its `parted` meshes are the ship without one or both.
   - **Joined they are the ship**: one body, one bar, one captain. Parted, `PartedHull` takes their sections, shapes, guns, drives, mass and drawing off it, and
     `PieceHulls` puts the same ones into play as warships that fly off sideways to `clear_m` and fight. They are a wing with a wing's orders.
+  - **What flies by itself is not the ship's** until it is back, and that is told apart from what is destroyed. `CapitalDamage.set_away`
+    leaves the away sections, guns, drives and bays out of every list, so no share, wireframe zone or mark, subsystem row, status
+    count, captain, repair or lock counts them; the native gun rows leave the away mounts out of their counts, and the wireframe is
+    drawn from the mesh of what is left. A lost piece stays listed, destroyed. A gun that goes over with its piece keeps its reload.
   - **Damage goes along**, both ways, and nothing is healed. Sections, guns and drives go over as they are. The hull is one pool while joined: what it lost is shared out by
     where the hits fell (`PieceShares`). The most the ship can have stays the whole ship's, so its bar shows what is missing. A piece destroyed or
     disabled stays gone until the whole ship is repaired. One without a drive, or whose own bridge is gone, or with hardly any hull left cannot leave.

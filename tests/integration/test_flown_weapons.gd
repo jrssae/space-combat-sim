@@ -19,7 +19,7 @@ const MODES: Dictionary = {
 	&"shadow_battlecrab": ["beams", "collapser"], &"shadow_battlecrab_1500": ["beams", "collapser"],
 	&"shadow_battlecrab_2000": ["beams", "collapser"], &"shadow_scout": ["guns"],
 	&"drakh_carrier": ["beams"], &"vorlon_destroyer": ["beams"], &"vorlon_heavy_cruiser": ["beams"],
-	&"varn_exile": ["guns"],
+	&"varn_exile": ["alternating", "linked"],
 }
 ## How many mounts each mode has on each hull; the rest fire on their own.
 const ON_TRIGGER: Dictionary = {

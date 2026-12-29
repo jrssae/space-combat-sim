@@ -38,7 +38,7 @@ var services: GameServices = null
 var groups: Array[FleetGroup] = []
 
 var _points: JumpPointPool = null
-var _named: Dictionary[StringName, int] = {}  # hull type -> how many of its names are given
+var _built: int = 0  # the warships built so far: the same fleet brings other names the next time
 var _craft: FleetWings = null
 var _jump_in: FleetJumpIn = null
 var _look_s: float = 0.0
@@ -201,13 +201,12 @@ func _physics_process(delta: float) -> void:
 # One warship of the file, for the group's side, with the fighters the file gives it. Null (with a warning) when its asset is missing.
 func _build(line: Dictionary, group: FleetGroup, index: int) -> CapitalShip:
 	var type: StringName = line["type"]
-	var label: String = ShipNames.pick(type, group.faction, _named.get(type, 0))
-	if not label.is_empty():
-		_named[type] = _named.get(type, 0) + 1
-	else:
-		label = ShipNames.free_name(type, group.faction, hash([services.scenario_seed, group.label, index]), _names_taken())
+	_built += 1
+	var chance: int = hash([services.scenario_seed, group.label, index, _built])
+	var taken: Dictionary = _names_taken()
+	var label: String = ShipNames.free_name(type, group.faction, chance, taken)
 	if label.is_empty():
-		label = "%s %d" % [ShipCatalog.entry_text(type, "name").to_upper(), _count_of(type) + 1]
+		label = ShipNames.free_number(ShipCatalog.entry_text(type, "name").to_upper(), chance, taken)
 	var ship: CapitalShip = CapitalShip.create(type, group.faction, label, _rest())
 	if ship == null:
 		push_warning("FleetSpawner: %s is not generated (scripts/gen_assets.sh, then import)" % type)
@@ -226,14 +225,6 @@ func _names_taken() -> Dictionary:
 		for ship: CapitalShip in group.hulls():
 			taken[ShipNames.bare_name(ship.targetable.display_name)] = true
 	return taken
-
-
-func _count_of(type: StringName) -> int:
-	var n: int = 0
-	for group: FleetGroup in groups:
-		for ship: CapitalShip in group.hulls():
-			n += 1 if ship.type_id == type else 0
-	return n
 
 
 # Leaves `fighters` fighters aboard `ship`; its shuttles stay.

@@ -1,5 +1,6 @@
 """The release scripts behind .github/workflows/release.yml (M9-T17, T18): the tag check, the Linux tarball's layout, the
 AppImage, the checksums with GitHub's size limit and the glibc floor. They are Linux scripts, so the tests run on Linux only.
+The Windows installer's script and .iss.
 The macOS release (M9-T28): its preset and signing script's refusals; signing itself needs the maintainer's keychain."""
 
 from __future__ import annotations
@@ -212,6 +213,134 @@ class AppImageTests(ReleaseScriptTest):
         self.assertIn("Exec=" + EXE, desktop)
         self.assertIn("\nName=B5 Space Combat Sim\n", desktop)
         self.assertIn("X-AppImage-Version=1.2.3", (root / "space-combat-sim.desktop").read_text(encoding="utf-8"))
+
+
+class InstallerTests(unittest.TestCase):
+    """The Windows installer (packaging/windows/installer.iss). Inno Setup runs on Windows only, so these check what the script
+    and the .iss name; release.yml builds, installs and removes it."""
+
+    ISS = ROOT / "packaging" / "windows" / "installer.iss"
+    LIST = ROOT / "packaging" / "windows" / "installed-files.txt"
+    EXPORT = ("B5-Space-Combat-Sim.exe", "B5-Space-Combat-Sim.console.exe", "B5-Space-Combat-Sim.pck", "scs_native.dll")
+
+    def section(self, name: str) -> list[str]:
+        text = self.ISS.read_text(encoding="utf-8")
+        body = text.split(f"\n[{name}]\n", 1)[1].split("\n[", 1)[0]
+        return [line for line in body.splitlines() if line and not line.startswith(";")]
+
+    def sources(self) -> dict[str, str]:
+        """The [Files] entries: what each is installed as, and its source."""
+        out = {}
+        for line in self.section("Files"):
+            source = line.split('Source: "', 1)[1].split('"', 1)[0]
+            source = source.replace("{#AppExe}", "B5-Space-Combat-Sim.exe").replace("{#FileList}", "installed-files.txt")
+            name = line.split('DestName: "', 1)[1].split('"', 1)[0] if "DestName:" in line else source.rsplit("\\", 1)[-1]
+            out[name] = source
+        return out
+
+    def test_the_files_it_takes_exist(self) -> None:
+        text = self.ISS.read_text(encoding="utf-8")
+        for source in self.sources().values():
+            if source.startswith("{#Repo}"):
+                self.assertTrue((ROOT / source.removeprefix("{#Repo}")).is_file(), source)
+        for key in ("LicenseFile", "InfoBeforeFile"):
+            name = text.split(f"\n{key}={{#Repo}}", 1)[1].split("\n", 1)[0]
+            self.assertTrue((ROOT / name).is_file(), name)
+        # The icons are generated assets: the recipe that makes them, not the files, is what the repository holds.
+        self.assertIn("SetupIconFile={#Repo}assets\\generated\\app_icon\\icon.ico", text)
+        self.assertTrue((ROOT / "tools" / "procgen" / "assets" / "app_icon.py").is_file())
+
+    def test_the_installed_list_names_exactly_what_it_installs(self) -> None:
+        """The list is what an upgrade deletes dropped files by: a file missing from it would stay behind forever."""
+        self.assertEqual(sorted(self.LIST.read_text(encoding="utf-8").split()), sorted(self.sources()))
+        self.assertEqual([n for n, s in self.sources().items() if s.startswith("{#ExportDir}")], list(self.EXPORT))
+
+    def test_the_export_does_not_pack_the_installer_folder(self) -> None:
+        """The presets pack every *.txt, and the list of installed files is one."""
+        self.assertTrue((ROOT / "packaging" / ".gdignore").is_file())
+
+    def test_it_installs_per_user_and_keeps_its_id(self) -> None:
+        setup = self.section("Setup")
+        for line in ("AppId={{0757C08E-79BB-4BAF-9E9B-871C2891A10D}", "PrivilegesRequired=lowest",
+                     "ArchitecturesAllowed=x64compatible", "CloseApplications=yes"):
+            self.assertIn(line, setup)
+        self.assertIn("AppVersion={#AppVersion}", setup)
+
+    def test_nothing_it_deletes_reaches_outside_the_program_folder(self) -> None:
+        text = self.ISS.read_text(encoding="utf-8")
+        for section in ("\n[InstallDelete]", "\n[UninstallDelete]", "{userappdata}", "DelTree"):
+            self.assertNotIn(section, text)
+
+    def test_the_pinned_inno_setup_is_recorded_in_third_party(self) -> None:
+        script = (ROOT / "scripts" / "setup_innosetup.sh").read_text(encoding="utf-8")
+        docs = (ROOT / "docs" / "third-party.md").read_text(encoding="utf-8")
+        for name in ("INNO_VERSION", "INNO_SHA256"):
+            value = script.split(f'{name}="', 1)[1].split('"', 1)[0]
+            self.assertIn(value, docs, f"{name} {value} is pinned in the script but not in docs/third-party.md")
+
+    def test_only_a_release_builds_it(self) -> None:
+        action = (ROOT / ".github" / "actions" / "windows-release" / "action.yml").read_text(encoding="utf-8")
+        self.assertIn('default: "false"', action)
+        release = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+        self.assertIn('installer: "true"', release)
+        self.assertIn("B5-Space-Combat-Sim-*-windows-x86_64-setup.exe", release)
+        self.assertNotIn("installer:", (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+
+
+@unittest.skipUnless(sys.platform.startswith("linux"), "the release scripts run on Linux")
+class InstallerScriptTest(ReleaseScriptTest):
+    """build_windows_installer.sh with a stand-in compiler, and the pinned download."""
+
+    ICONS = ROOT / "assets" / "generated" / "app_icon"
+
+    def build(self, compiled_bytes: int, *names: str) -> subprocess.CompletedProcess:
+        export = self.tmp / "export"
+        export.mkdir(exist_ok=True)
+        for name in names:
+            (export / name).write_bytes(name.encode())
+        # A compiler that records its arguments and writes a sparse file of the asked size where /O and /F say.
+        iscc = self.tmp / "iscc.sh"
+        iscc.write_text(
+            "#!/usr/bin/env bash\n"
+            f'printf "%s\\n" "$@" > "{self.tmp}/args"\n'
+            f'truncate -s {compiled_bytes} "{self.tmp}/out/B5-Space-Combat-Sim-1.2.3-windows-x86_64-setup.exe"\n'
+        )
+        iscc.chmod(0o755)
+        return subprocess.run(
+            [BASH, str(ROOT / "scripts" / "build_windows_installer.sh"), str(export), str(self.tmp / "out"),
+             str(self.project("1.2.3"))],
+            capture_output=True, text=True, check=False, env={**os.environ, "ISCC": str(iscc)},
+        )
+
+    def test_a_missing_file_of_the_export_stops_it(self) -> None:
+        result = self.build(10, *InstallerTests.EXPORT[:-1])
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("scs_native.dll", result.stderr)
+        self.assertFalse((self.tmp / "args").exists())
+
+    @unittest.skipUnless((ICONS / "icon.ico").is_file() and (ICONS / "icon.png").is_file(), "needs the generated icon")
+    def test_the_compiler_gets_the_projects_version_and_the_file_is_named_for_it(self) -> None:
+        result = self.build(10, *InstallerTests.EXPORT)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        args = (self.tmp / "args").read_text().splitlines()
+        self.assertIn("/DAppVersion=1.2.3", args)
+        self.assertIn("/FB5-Space-Combat-Sim-1.2.3-windows-x86_64-setup", args)
+        self.assertTrue(args[-1].endswith("\\packaging\\windows\\installer.iss"), args[-1])
+
+    @unittest.skipUnless((ICONS / "icon.ico").is_file() and (ICONS / "icon.png").is_file(), "needs the generated icon")
+    def test_a_file_too_large_for_a_release_fails(self) -> None:
+        result = self.build(2_000_000_000, *InstallerTests.EXPORT)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("2000000000", result.stderr)
+
+    def test_a_download_with_another_hash_is_refused_and_not_kept(self) -> None:
+        source, target = self.tmp / "source", self.tmp / "target"
+        source.write_bytes(b"not the pinned file")
+        call = f'source scripts/lib_release.sh; fetch_pinned "{source.as_uri()}" {"0" * 64} "{target}"'
+        result = subprocess.run([BASH, "-c", call], cwd=ROOT, capture_output=True, text=True, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("SHA-256", result.stderr)
+        self.assertEqual(sorted(os.listdir(self.tmp)), ["source"])
 
 
 class WorkflowTests(unittest.TestCase):

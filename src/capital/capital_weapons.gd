@@ -69,7 +69,7 @@ func leave(ship: CapitalShip) -> void:
 
 
 ## Pushes whether each of `ship`'s mounts works, and its rate of fire, to the rows: none does on a hulk, a wreck or a stunned ship, nor
-## one that is lost or told to hold.
+## one that is lost or told to hold. One that left with a piece of the ship is not counted as the ship's either.
 func refresh(ship: CapitalShip) -> void:
 	if not is_instance_valid(ship) or not _ships.has(ship):
 		return
@@ -78,6 +78,7 @@ func refresh(ship: CapitalShip) -> void:
 	for k: int in _owners.size():
 		if _owners[k] == ship:
 			_rows.set_works(k, alive and not _holds(ship, k) and _stands(ship, k), rate)
+			_rows.set_away(k, ship.damage.is_away_mount(str(_mounts[k]["name"])))
 
 
 # Whether `ship`'s mount `index` is there and has power.
