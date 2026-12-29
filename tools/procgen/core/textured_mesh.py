@@ -138,7 +138,7 @@ def atlas_of(parts: Sequence[TexturedPart], atlas_px: int = DEFAULT_ATLAS_PX, te
     corners = mesh.vertices[mesh.faces]
     normals = mesh.vertex_normals()[mesh.faces]
     buffers = rasterize(atlas_px, packed.face_uv01, corners, normals, packed.face_part, mesh.face_material, packed.face_chart,
-                        sharp_edges(mesh), band_edges(mesh, packed.face_part, style))
+                        sharp_edges(mesh), band_edges(mesh, packed.face_part, style), nearest=bool(style.extra.get("clean_edges")))
     dilate(buffers, GUTTER_PX)
     panel = style_phase_m if style_phase_m is not None else 0.6
     phases = tuple(tuple(int(s) / float(PHASE_STEPS) * panel for s in p.phase) for p in parts)

@@ -8,6 +8,7 @@ layout (Chris Kuhn's, a style reference only: nothing copied or sampled) place t
   one on a short bracket, shining up; their pools baked into the panel's maps;
 * **beacons**: red lamps beside the dorsal mast's tip, the keel mast's tip and the probe's tip;
 * **warning stickers**: black and yellow stripes on the spine's core beside the fore collar and the housing;
+* **ladder**: the rungs across the opening in the tail beam's middle, light on a dark patch baked into what shows there;
 * **bow lamp**: a red lamp on the deck block's face beside the bay;
 * **bay post lamps**: a small red point at the tip of each of the four posts that reach ahead of the launch bay's corners.
 
@@ -119,5 +120,26 @@ def flood_pools() -> list[tuple[str, Marking]]:
             for f in FLOODS for part in f.parts for tag, sx in (("r", 1.0), ("l", -1.0))]
 
 
+# The tail beam's opening and the rungs across it, as the Agamemnon has them: the foremost rung's middle, how far apart they stand, how many
+# and how wide; the opening's ends, and how far over the cheeks above and below it the rungs reach.
+RUNG_Z, RUNG_PITCH_M, RUNGS, RUNG_M = 1473.0, 4.1, 12, 1.95
+LADDER_Z, LADDER_Y = (1467.1, 1520.8), 7.3
+LADDER_X = 77.4
+LADDER_SOFT_M = 1.0  # a texel, so that every rung comes out as wide as the next
+LADDER_PARTS = (("engine_fittings_engine_r", 1.0), ("engine_fittings_engine_l", -1.0))  # not the cross frame that stands before the bars
+GAP = _linear((0x0C, 0x0C, 0x0C))  # near black, as the hull's recesses are under their edge band
+
+
+def ladder(rung: tuple[float, float, float]) -> list[tuple[str, Marking]]:
+    """The rungs across the tail beam's opening, painted on what faces outward there (the cheeks beside it and the bars behind it): one dark
+    patch, and the rungs on it in ``rung``. Markings and no base coat, so that the edge band leaves them light."""
+    def patch(sx: float, z: float, length_m: float, colour: tuple[float, float, float]) -> Marking:
+        return Marking.rect("", (sx * LADDER_X, 0.0, z), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0), (sx, 0.0, 0.0), (length_m, 2.0 * LADDER_Y), colour, LADDER_SOFT_M)
+
+    fore, aft = LADDER_Z
+    return [(part, mark) for part, sx in LADDER_PARTS
+            for mark in (patch(sx, 0.5 * (fore + aft), aft - fore, GAP), *(patch(sx, RUNG_Z + k * RUNG_PITCH_M, RUNG_M, rung) for k in range(RUNGS)))]
+
+
 __all__ = ["BEACONS", "EMBLEM_AT", "EMBLEM_WIDTH_M", "FLOODS", "NAME_AT", "NAME_BOARD", "POST_TIP", "STICKERS",
-           "bow_lamp", "emblem_mark", "flood_pools", "lamps", "name_mark", "post_lamps", "stickers"]
+           "bow_lamp", "emblem_mark", "flood_pools", "ladder", "lamps", "name_mark", "post_lamps", "stickers"]

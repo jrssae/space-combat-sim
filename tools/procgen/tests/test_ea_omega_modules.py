@@ -12,11 +12,16 @@ import numpy as np
 
 from tools.procgen.assets import ea_omega as eo
 from tools.procgen.core import floating, shell_close
+from tools.procgen.core.bleed import split_hard_corners
 from tools.procgen.core.geometry import Mesh
+from tools.procgen.core.textured_mesh import TexturedPart, atlas_of, pack_parts
+from tools.procgen.core.textures import bake_maps
 from tools.procgen.parts import capital as cp
+from tools.procgen.parts import ea_omega_engines as engines
 from tools.procgen.parts import ea_omega_fidelity as fid
 from tools.procgen.parts import ea_omega_marks as marks
 from tools.procgen.styles.ea_capital import DEFAULT_LOOK, ea_capital
+from tools.procgen.styles.ea_omega import ea_omega as ea_omega_style
 from tools.procgen.tests import beam_checks
 from tools.procgen.tests import omega_fixture as fx
 from tools.procgen.tests.omega_fixture import DRUM_SECTIONS, FLOAT_GAP_M, LENGTH, REFERENCE
@@ -268,10 +273,50 @@ class OmegaSkinTests(unittest.TestCase):
         plain = ea_capital(DEFAULT_LOOK, finish="soft").style
         self.assertNotIn("crease_band_m", plain.extra, "the fleet's soft finish keeps no crease band")
 
-    def test_only_the_floods_are_baked_beyond_the_plating(self) -> None:
-        kinds = {m.kind for _, m in eo.markings()}
-        self.assertEqual(kinds, {"flood"}, "no edge band paint (its diagonals read as strips across the command section)")
-        self.assertEqual(len({m.params["strength"] for _, m in eo.markings()}), 1, "one strength: where two pools meet the bake takes the stronger one's for both")
+    def test_only_the_floods_and_the_rungs_are_baked_beyond_the_plating(self) -> None:
+        painted = {m.kind: {name for name, other in eo.markings() if other.kind == m.kind} for _, m in eo.markings()}
+        self.assertEqual(set(painted), {"flood", "rect"}, "no edge band paint (its diagonals read as strips across the command section)")
+        self.assertEqual(painted["rect"], {name for name, _ in marks.LADDER_PARTS}, "decals on the tail beam alone")
+        self.assertEqual(len({m.params["strength"] for _, m in eo.markings() if m.kind == "flood"}), 1, "one strength: where two pools meet the bake takes the stronger one's for both")
+
+    def test_the_tail_beams_rungs_are_painted_light_on_dark(self) -> None:
+        """On both cheeks and the bars behind the opening, both sides: every rung light where it stands, every gap near black, and the hull's edge
+        band (which darkens parts this narrow whole) kept off them. Read as the game reads it, through the drawn triangles' own UVs, so
+        that a texel painted for the wrong place shows."""
+        style = ea_omega_style().style
+        fittings = {m.name: m.part.mesh for m in engines.modules(style)}
+        rng = np.random.default_rng(5)
+        for name, sx in marks.LADDER_PARTS:
+            whole = fittings[name]
+            tris = whole.vertices[whole.faces]  # what stands at the opening alone, so that a small atlas has the hull's texels
+            near = (tris[..., 2].max(1) > marks.LADDER_Z[0]) & (tris[..., 2].min(1) < marks.LADDER_Z[1]) & (np.abs(tris[..., 1]).max(1) < 16.0)
+            piece = split_hard_corners(Mesh(whole.vertices, whole.faces[near], whole.face_material[near], whole.materials))
+            part = [TexturedPart(piece, (0, 0, 0), tuple(m for owner, m in eo.markings() if owner == name), name)]
+            atlas, packed = atlas_of(part, 1024, 1.0, style=style), pack_parts(part, 1024, 1.0)
+            self.assertLess(atlas.texel_m, 1.1, f"{name}: at the hull's own texels")
+            maps = bake_maps(atlas, style, seed=42, occlusion=False, normal_scale=1)
+            light = maps["albedo"].astype(float).mean(axis=2)
+            corners = packed.mesh.vertices[packed.mesh.faces]
+            normal = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+            outward = np.flatnonzero(normal[:, 0] * sx > 0.9 * np.linalg.norm(normal, axis=1))
+            weights = rng.dirichlet((1.0, 1.0, 1.0), (len(outward), 6000))
+            at = np.einsum("tnc,tcx->tnx", weights, corners[outward]).reshape(-1, 3)
+            texel = (np.einsum("tnc,tcx->tnx", weights, packed.face_uv01[outward]).reshape(-1, 2) * 1024).astype(int)
+            shown, band = light[texel[:, 1], texel[:, 0]], maps["band"][texel[:, 1], texel[:, 0]]
+            y, z = np.abs(at[:, 1]), at[:, 2]
+            for lo, hi in ((25.0, 40.0), (76.0, 78.0)):
+                on = (np.abs(at[:, 0]) > lo) & (np.abs(at[:, 0]) < hi) & (y < marks.LADDER_Y - 1.0) & (z > marks.LADDER_Z[0] + 1.0) & (z < marks.LADDER_Z[1] - 1.0)
+                self.assertGreater(int(band[on].min()), 127, f"{name}: no edge band over the rungs")
+                for k in range(marks.RUNGS):
+                    middle = marks.RUNG_Z + k * marks.RUNG_PITCH_M
+                    rung, gap = on & (np.abs(z - middle) < 0.2), on & (np.abs(z - middle - 0.5 * marks.RUNG_PITCH_M) < 0.2)
+                    self.assertGreater(int(rung.sum()), 20)
+                    self.assertGreater(float((shown[rung] > 50.0).mean()), 0.98, f"{name}: rung {k + 1}, whole across the face")
+                    if k + 1 < marks.RUNGS:
+                        self.assertGreater(float((shown[gap] < 40.0).mean()), 0.98, f"{name}: the gap behind rung {k + 1}")
+
+    def test_the_cross_frame_before_the_bars_keeps_its_plain_paint(self) -> None:
+        self.assertEqual({part for part, _ in eo.markings() if part.startswith("engine_fittings")}, {"engine_fittings_engine_r", "engine_fittings_engine_l"})
 
     def test_the_name_letter_is_painted_on_the_panel_itself(self) -> None:
         modules = eo.modules()
