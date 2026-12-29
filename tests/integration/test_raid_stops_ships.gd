@@ -22,8 +22,15 @@ func test_a_big_freighter_that_shoots_back_is_left_adrift_near_and_far() -> void
 		await _check_stopped(&"saturn_8_transport", 4, far, 90.0)
 
 
-func test_a_liner_is_left_adrift_near() -> void:
-	await _check_stopped(&"ea_asimov", 6, false, 180.0)
+func test_a_liner_is_left_adrift_near_on_one_thread_and_six() -> void:
+	var seen: Array[Array] = []
+	for threads: int in [1, 6]:
+		Settings.set_value(&"perf_threads", threads)
+		await get_tree().physics_frame  # both worlds start on the same side of a tick
+		await _check_stopped(&"ea_asimov", 6, false, 180.0)
+		seen.append(_engines_and_hull(tw.capitals[0]))
+	assert_eq(seen[0][0], 0.0, "none of its four engines works")
+	assert_eq(seen[1], seen[0], "the same engines and hull on six threads")
 
 
 func test_a_liner_is_left_adrift_far() -> void:
@@ -58,6 +65,10 @@ func _check_stopped(type: StringName, raiders: int, far: bool, within_s: float) 
 	else:
 		assert_lt(_velocity(prey).length(), maxf(before.length() - 1.0, 1.0), "%s brakes on its thrusters" % what)
 	gut.p("%s: stopped after %.0f s, hull %.0f %%" % [what, took_s, 100.0 * _hull(prey).fraction()])
+
+
+static func _engines_and_hull(cap: CapitalShip) -> Array:
+	return [cap.damage.engine_share(), _hull(cap).hp]
 
 
 static func _velocity(body: RigidBody3D) -> Vector3:
