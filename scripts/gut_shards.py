@@ -42,7 +42,7 @@ WEIGHTS: dict[str, float] = {
     "integration/test_gate_line_up_hulls.gd": 472,
     "integration/test_dock_turns_big.gd": 353,
     "integration/test_fleet_jump_points.gd": 345,
-    "integration/test_raid_stops_ships.gd": 332,
+    "integration/test_raid_stops_ships.gd": 350,
     "integration/test_cargo_bay_convoys.gd": 327,
     "integration/test_gate_heavy_freighters.gd": 308,  # from a local run
     "integration/test_strike_carrier_flight.gd": 307,
