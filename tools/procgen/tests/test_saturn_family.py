@@ -150,11 +150,13 @@ class SaturnVariantChecks:
     """The output contract for one variant; a subclass per variant sets ``ASSET_ID``."""
 
     ASSET_ID: ClassVar[str] = ""
+    OWN_DESIGN: ClassVar[dict[str, Any] | None] = None  # for a variant that is not one of the five ordinary ones
+    OPTIONS: ClassVar[dict[str, Any]] = {}
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.design = DESIGN[cls.ASSET_ID]
-        cls.dir = build_once(cls.ASSET_ID)
+        cls.design = cls.OWN_DESIGN or DESIGN[cls.ASSET_ID]
+        cls.dir = build_once(cls.ASSET_ID, **cls.OPTIONS)
         cls.out = _BUILDS[(cls.ASSET_ID, "default")]
         cls.manifest = manifest_io.read_manifest(cls.dir)
         cls.hp = json.loads((cls.dir / saturn.HARDPOINTS_NAME).read_text(encoding="utf-8"))
@@ -217,7 +219,7 @@ class SaturnVariantChecks:
         self.assertEqual((budget["class"], budget["triangles"]), ("cruiser", self.manifest["mesh"]["triangles"]))
         atlas = [saturn.ATLAS_PX]  # the default build's one atlas; the test build's is smaller
         self.assertEqual(over_budget("cruiser", budget["triangles"], texture_mb(atlas), low_set_mb(atlas)), [])
-        built = [TEST_OPTIONS["atlas_px"]]
+        built = [{**TEST_OPTIONS, **self.OPTIONS}["atlas_px"]]
         self.assertAlmostEqual(budget["texture_mb"], texture_mb(built), places=2, msg="the manifest records this build's")
         self.assertAlmostEqual(budget["texture_mb_low"], low_set_mb(built), places=2)
 

@@ -56,6 +56,7 @@ WEIGHTS: dict[str, float] = {
     "test_isa_victory": 230,
     "test_ea_nova": 223,
     "test_shadow_battlecrab": 223,
+    "test_saturn_bait": 220,  # an estimate until it has run on CI: one variant's share of `test_saturn_family`
     "test_centauri_vorchan": 221,
     "test_ea_explorer": 218,
     "test_textured_hulls": 207,
@@ -96,7 +97,6 @@ WEIGHTS: dict[str, float] = {
     "test_starfury_hardpoints": 80,  # alone; next to nothing in a shard with `test_starfury_aurora`, whose build it shares
     "test_cockpit_views": 75,
     "test_loose_pieces": 50,  # from a desktop, until it has run on CI
-    "test_saturn_bait": 50,  # from a desktop, until it has run on CI
     "test_far_mesh": 68,
     "test_skylark_recipe": 68,
     "test_vorlon_fighter": 61,
