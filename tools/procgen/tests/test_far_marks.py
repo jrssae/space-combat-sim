@@ -34,6 +34,17 @@ class FarMarksTests(unittest.TestCase):
         baked = {"albedo": np.full((len(points), 3), HULL), "orm": np.full((len(points), 3), 0.4), "emissive": np.full((len(points), 3), POOL)}
         return far_marks.paint(baked, points, self.normals if normals is None else normals, TEXEL_M, 2.0, marks, LETTERS, self.dir, energy)
 
+    def test_a_mouth_the_skin_closes_is_painted_dark(self) -> None:
+        """Every point of the opening, and none beside it; its glow goes out with it."""
+        baked = {k: np.full((len(self.points), 3), v) for k, v in (("albedo", HULL), ("emissive", POOL), ("orm", 0.5))}
+        mark = far_marks.opening((10.0, 2.0, -5.0), (1.0, 0.0, 0.0), 8.0, 20.0)
+        out = far_marks.paint(baked, self.points, self.normals, TEXEL_M, 1.0, [mark], {}, self.dir)
+        inside = (np.abs(self.points[:, 1] - 2.0) < 9.0) & (np.abs(self.points[:, 2] + 5.0) < 3.0)
+        beside = (np.abs(self.points[:, 1] - 2.0) > 11.0) | (np.abs(self.points[:, 2] + 5.0) > 5.0)
+        self.assertLess(float(out["albedo"][inside].max()), 0.002)
+        self.assertEqual(float(out["emissive"][inside].max()), 0.0)
+        np.testing.assert_array_equal(out["albedo"][beside], baked["albedo"][beside])
+
     def test_a_name_is_its_board(self) -> None:
         out = self.paint(BOARD)
         on = out["albedo"][:, 0] > 0.1

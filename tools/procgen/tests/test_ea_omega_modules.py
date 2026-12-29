@@ -39,6 +39,25 @@ class OmegaModuleTests(unittest.TestCase):
         self.assertLess(float(boom[0].part.mesh.bounds()[1][0]), 0.0, "it hangs to port")
         self.assertNotIn("sensor_boom_l", [m.name for m in cp.with_twins(eo.modules())])
 
+    def test_the_forward_thrusters_are_deep_cups_open_to_the_bow(self) -> None:
+        """Nothing closes either oval's mouth: looking aft down its slot the first face is the floor, as deep as the Agamemnon's, and
+        the slot's walls and floor wear the dark paint of an opening."""
+        parts = {m.name: m.part.mesh for m in cp.with_twins(eo.modules()) if m.name.startswith("retro_")}
+        self.assertEqual(sorted(parts), ["retro_l", "retro_r"])
+        for name, mesh in parts.items():
+            tris = mesh.vertices[mesh.faces]
+            for y in fx.OVAL_LOOKS_Y:
+                x = fx.OVAL_X if name == "retro_r" else -fx.OVAL_X
+                depth, face, _ = fx.first_face_aft(tris, x, y)
+                self.assertAlmostEqual(depth, fx.OVAL_FLOOR_Z, delta=2.0, msg=f"{name} at height {y}")
+                self.assertTrue(mesh.materials[int(mesh.face_material[face])].name.endswith("_bore"), f"{name}'s floor")
+            middle = tris.mean(axis=1)
+            normal = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+            inward = normal[:, 0] * (np.sign(middle[:, 0]) * fx.OVAL_X - middle[:, 0]) > 0.5 * np.linalg.norm(normal, axis=1)
+            inner = inward & (np.abs(np.abs(tris[..., 0]) - fx.OVAL_X).max(axis=1) < 5.0)  # the slot's long walls, turned to its middle
+            self.assertGreater(int(inner.sum()), 10)
+            self.assertTrue(all(mesh.materials[int(i)].name.endswith("_bore") for i in np.unique(mesh.face_material[inner])), f"{name}'s walls")
+
     def test_the_launch_path_ahead_of_the_bay_is_clear(self) -> None:
         """Nothing of the hull stands in the mouth's way out to the bow (T17 launches through it)."""
         hw, hh = 0.5 * eo.om.BAY_MOUTH[0], 0.5 * eo.om.BAY_MOUTH[1]

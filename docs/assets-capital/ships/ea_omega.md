@@ -50,6 +50,12 @@ print kit (Q63; `tools/refview/kit.py`, preset `omega_kit`) is a secondary refer
 - a **trimmed box** (`trim_<id>`) is a box-like named piece (its box passes the control, so the fill check leaves it to the eye)
   cut to its panels or outline: the keel's cross-block 3643, the command block's deck block 1917, 1844 and a beam-pod part. The hub
   flank's relief is also built as trimmed pieces (below).
+- a **corrected box** (`trim_b<n>`; `tools/refview/omega_bulges.py`): a fitting the budget had left a box, found by looking at the
+  built hull from fourteen sides for places over 2 m off the Agamemnon, and given its shape where that corrects the most area a triangle
+  (90 for 4 368 triangles: the housing's recessed windows, its roof and keel tanks, the spines' turret pedestals, the slabs on the
+  shields, the bent pipes between the engines). 345 slanted parts have their box turned along them for none; 132 broad ones, such as
+  the housing's bent pipes, wear a tight skin (their outline carried through from side to side); 32 flat parts the measure took for
+  round bars are boxes again. A part follows its mirrored twin.
 Pieces the spec marks PAINT, the arms' bays and cross-bracing, and the bracing under 10 m on the arms, spines and engines are
 painted, not modelled (each table's `painted` list), and so are the fittings under 10 m on the bow face, the command block, the
 reactor housing and the engines (review 13's budget), except the fore spine's bay-long struts (23 m or more), which are built.
@@ -58,10 +64,12 @@ Some PAINT pieces are built: the round valves on the spines' flank grids (six-si
 tanks and rails of 8 m or more, each in its shape (`omega_measure.relief`), inside the flank's blocks and frames, now open. Eight
 pieces the measure misreads stay boxes (`tools/refview/omega_misread.json`).
 
-**The forward thrusters** (the two vertical ovals low on the bow face, the Agamemnon's ring tanks; `retro_r`, `retro_l`) are
-cups, open at the front and closed about 30 m in, as the Agamemnon's: rounder than the other round pieces (34 sides) and their
-mouths, wall and floor, in the dark `bore` paint of a cold nozzle, so both read as openings whichever way the light falls (review
-14: lit from port, the port one's grey floor read as a solid oval). Each has one collision hull over its mouth. **Twins** (review
+**The forward thrusters** (the two vertical ovals low on the bow face, the Agamemnon's ring tanks; `retro_r`, `retro_l`) are cups
+open to the bow, as on both reference models: a slot 8.7 by 53.7 m with straight walls, its floor 80 m in (z 246 m), walls and floor in
+the dark `bore` paint of a cold nozzle, so both read as openings whichever way the light falls. They are always lofted along the ship
+(`omega_fittings.TANK_TOL_M`): a loft from side to side cannot have an open front, and closed both mouths before, unseen by the
+shape score (0.89 closed, 0.94 open). The collision closes the slot at its mouth: no ship fits in it. The far levels paint the slots dark where
+their skin closes them (`FarLevel.openings`). **Twins** (review
 14): the hub's port centre frame and its X-truss are built as the starboard ones mirrored (`omega_measure.twins`, a table's `copy`).
 
 **The bow gun housings** (`parts/ea_omega_pods.py`): one on each shield, the port one the starboard one mirrored, so the larger
@@ -100,11 +108,11 @@ block 2.
 | Length | **1 714.3 m** (T01), probe tip to the blades' edges |
 | Span, height | 272 m, 616 m: the yard across the bow (the Agamemnon's); the drum's arms' reach up and down (at rest) |
 | Pieces | `hull` and `drum`, the rotating section (546 to 872 m from the probe's tip), on its own atlas, turning at 0.1 rad/s about the spine's axis; at rest its arms stand up and down (`drum_deg` turns it, 0 puts them to port and starboard) |
-| Triangles | drawn at LOD0: 95 480 (hull 60 868, drum 34 612; hull, drum and bay hall; the bar: 100 000, the drawn mesh only, the break-up chunks not counted) |
-| Far levels | the near level from 7.0 km, 25 114 (hull 15 900, drum 9 214), 24 000 asked, with the shields' front bevels, the name board and the emblem, outline at least 0.970 (hull) and 0.977 (drum); the far mesh from 13.5 km, 5 652 (3 964, 1 688) (architecture, `far-meshes.md`) |
-| Collision | 385 shapes over twelve sections (the bar: under 400, at most 64 a section), coverage 1.0 within 1 m, no shape more than 2.5 m off the skin |
+| Triangles | drawn at LOD0: 99 448 (hull 64 716, drum 34 732; hull, drum and bay hall; the bar: 100 000, the drawn mesh only, the break-up chunks not counted) |
+| Far levels | the near level from 7.0 km, 25 020 (hull 16 140, drum 8 880), 24 000 asked, with the shields' front bevels, the name board and the emblem, outline at least 0.970 (hull) and 0.976 (drum); the far mesh from 13.5 km, 5 154 (4 022, 1 132) (architecture, `far-meshes.md`) |
+| Collision | 387 shapes over twelve sections (the bar: under 400, at most 64 a section), coverage 1.0 within 1 m, no shape more than 2.5 m off the skin |
 | Texture sets | two 4 096 px atlases (the hull 0.91 m a texel, the drum 0.68 m): 106.7 MB high, 26.7 MB low |
-| Build | 326.6 s for the whole asset (far meshes and break-up chunks included), measured at 145 272 triangles written; 156 348 now |
+| Build | 326.6 s for the whole asset (far meshes and break-up chunks included), measured at 145 272 triangles written; 164 164 now |
 | Mass (informational) | from the skin's area at 260 kg/m2; the `ShipSpec` keeps 1.05e9 kg |
 
 **Budget rules (the maintainer, M10-T68, for every hull).** The LOD0 bar, the capital row's 100 000

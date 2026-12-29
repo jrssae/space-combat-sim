@@ -736,9 +736,8 @@ def add_far_meshes(out_dir: Path, manifest: dict[str, Any], ship_class: str, atl
                    triangles: int | None = None, care: FarCare | Mapping[str, FarCare] = FarCare(),
                    levels: Sequence[FarLevel] = STANDARD) -> list[Path]:
     """Writes every piece's far mesh, or its ``levels`` from the nearest to the farthest, into ``out_dir`` and lists it in the piece's ``mesh.lods`` (in ``manifest``, changed in
-    place); returns the files written. Every piece has one, a rotating one too, posed with its piece. ``length_m`` is the
-    whole's length when the manifest has no ``dimensions_m`` (the station's); ``triangles`` the pieces' total when it is not
-    the class's; ``care`` what this hull asks beyond the standard far mesh, or each piece by its name."""
+    place); returns the files written. Every piece has one, posed with it. ``length_m`` is the whole's when the manifest has no ``dimensions_m``; ``triangles`` the pieces' total when not the class's; ``care`` what
+    this hull asks beyond the standard far mesh, or each piece by its name."""
     pieces: dict[str, Any] = manifest["pieces"]
     length = float(length_m) if length_m is not None else float(manifest["dimensions_m"]["length"])
     files: list[Path] = []
@@ -759,12 +758,13 @@ def add_far_meshes(out_dir: Path, manifest: dict[str, Any], ship_class: str, atl
 
 # ``care`` with what ``level`` asks for the hull piece, moved from the authored frame into the piece's.
 def _care_of(level: FarLevel, care: FarCare, manifest: Mapping[str, Any], out_dir: Path) -> FarCare:
+    offset = np.asarray(manifest.get("centroid_offset", (0.0, 0.0, 0.0)), dtype=np.float64)
     if level.kept:
-        offset = np.asarray(manifest.get("centroid_offset", (0.0, 0.0, 0.0)), dtype=np.float64)
         care = dataclasses.replace(care, kept=tuple((np.asarray(lo) - offset, np.asarray(hi) - offset) for lo, hi in level.kept))
-    if level.marks:
+    if level.marks or level.openings:
         hardpoints = json.loads((Path(out_dir) / "hardpoints.json").read_text(encoding="utf-8"))
-        care = dataclasses.replace(care, marks=(hardpoints["marks"], hardpoints["mark_atlas"]))
+        dark = [far_marks.opening(np.asarray(middle) - offset, *rest) for middle, *rest in level.openings]
+        care = dataclasses.replace(care, marks=([*(hardpoints["marks"] if level.marks else ()), *dark], hardpoints.get("mark_atlas", {})))
     return care
 
 

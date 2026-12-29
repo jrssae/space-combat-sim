@@ -25,6 +25,14 @@ TAPS = 4  # samples along a texel's side
 ROUGHNESS, METALLIC = 0.6, 0.2  # the paint of the game's marks (`HullMarkNode`)
 
 
+DEPTH = (0.0012, 0.0012, 0.0014)  # what shows in a deep opening, linear
+
+
+def opening(middle: Sequence[float], facing: Sequence[float], width_m: float, height_m: float) -> dict[str, Any]:
+    """A mouth the level's skin closes, as a mark that paints it dark (one that faces along the ship: its height runs up)."""
+    return {"position": middle, "normal": facing, "up": (0.0, 1.0, 0.0), "width_m": width_m, "height_m": height_m, "paint": DEPTH}
+
+
 def paint(baked: Mapping[str, np.ndarray], points: np.ndarray, normals: np.ndarray, texel_m: float, depth_m: float,
           marks: Sequence[Mapping[str, Any]], atlas: Mapping[str, Any], out_dir: Path, energy: float = 1.0) -> dict[str, np.ndarray]:
     """``baked`` (the maps' values at ``points``, facing ``normals``, linear) with every mark of ``marks`` laid over the points no
@@ -65,6 +73,8 @@ def paint(baked: Mapping[str, np.ndarray], points: np.ndarray, normals: np.ndarr
 
 # A mark as linear color times cover, and cover, with its width and height in meters; no picture for one that is left out.
 def _picture(mark: Mapping[str, Any], atlas: Mapping[str, Any], out_dir: Path) -> tuple[np.ndarray | None, float, float]:
+    if "paint" in mark:
+        return np.append(np.asarray(mark["paint"], dtype=np.float64), 1.0).reshape(1, 1, 4), float(mark["width_m"]), float(mark["height_m"])
     if "image" in mark:
         image = read_png(Path(out_dir) / str(mark["image"])).astype(np.float64) / 255.0
         cover = image[..., 3:4] if image.shape[2] == 4 else np.ones((*image.shape[:2], 1))
@@ -80,4 +90,4 @@ def _picture(mark: Mapping[str, Any], atlas: Mapping[str, Any], out_dir: Path) -
     return np.append(color, 1.0).reshape(1, 1, 4), wide * float(mark.get("stretch", 1.0)) * letter_m + margin, letter_m + margin
 
 
-__all__ = ["paint"]
+__all__ = ["opening", "paint"]

@@ -23,7 +23,9 @@ class FarLevel:
     """One level: it takes over ``lengths`` hull lengths off, with ``triangles`` over all pieces (None: the class's far triangles), its
     skin cut on a grid of ``cells`` along the hull (None: the build's), its files named after the piece's with ``suffix``. ``kept`` are boxes round the hull piece's
     faces that go into the level as they are, over the skin (corner and corner, in the hull's own authored frame): a narrow bevel that
-    flashes in the star's light, which the grid would round off. ``marks`` paints the hull's marks into its maps (``far_marks``)."""
+    flashes in the star's light, which the grid would round off. ``marks`` paints the hull's marks into its maps (``far_marks``).
+    ``openings`` are mouths too narrow for the level's skin, which closes them: each one's middle (authored frame), the way it faces,
+    its width and its height, painted dark there so it still reads as open."""
 
     lengths: float = FAR_FROM_LENGTHS
     triangles: int | None = None
@@ -31,6 +33,7 @@ class FarLevel:
     suffix: str = FAR_SUFFIX
     kept: tuple[tuple[Vec, Vec], ...] = ()
     marks: bool = False
+    openings: tuple[tuple[Vec, Vec, float, float], ...] = ()
 
 
 STANDARD: tuple[FarLevel, ...] = (FarLevel(),)

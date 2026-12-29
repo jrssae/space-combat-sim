@@ -29,6 +29,10 @@ MOUNTS = {"turret": 18, "beam": 6, "missile": 2, "interceptor": 6}
 BAYS, STARFURIES = 1, 32
 MARK_CLEAR_OF_CUTS_M = 10.0  # a mark this far from every cut plane rides one section whole (the cut plan)
 
+# The forward thrusters' slots (the Agamemnon's ring tanks): their middles, heights to look in at, the mouth and the floor.
+OVAL_X, OVAL_LOOKS_Y, OVAL_MOUTH_Z, OVAL_FLOOR_Z = 18.0, (-112.0, -94.0, -76.0), 165.4, 245.6
+OVAL_RIM = (-7.5, 7.5)  # where its wall's fore edge lies, beside the slot
+
 _UNCACHED = eo.modules
 
 
@@ -46,6 +50,19 @@ def cache_modules() -> None:
 
 def uncache_modules() -> None:
     eo.modules = _UNCACHED
+
+
+def first_face_aft(tris: np.ndarray, x: float, y: float) -> tuple[float, int, np.ndarray]:
+    """How far aft (z) the first face turned to the bow lies along the line at ``x``, ``y``, which it is, and its corners' shares there."""
+    normal_z = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])[:, 2]
+    a = tris[:, :, :2] - np.array([x, y])
+    part = np.stack([a[:, i, 0] * a[:, j, 1] - a[:, i, 1] * a[:, j, 0] for i, j in ((1, 2), (2, 0), (0, 1))], axis=1)
+    whole = part.sum(axis=1)
+    share = part / np.where(np.abs(whole) > 1e-9, whole, 1.0)[:, None]
+    met = (normal_z < 0.0) & (np.abs(whole) > 1e-9) & np.all(share >= 0.0, axis=1)
+    z = np.where(met, (share * tris[:, :, 2]).sum(axis=1), np.inf)
+    face = int(np.argmin(z))
+    return float(z[face]), face, share[face]
 
 
 def box(lo: tuple[float, float, float], hi: tuple[float, float, float]) -> np.ndarray:

@@ -49,6 +49,7 @@ scripts/far_mesh_probe.sh           the GPU probe: hulls near and far with and w
   board. `FarLevel.kept` lays such faces over the skin as they are (a grid cell of 2.2 m rounds them off), and `FarLevel.marks` paints the
   marks into the level's maps (`core/far_marks.py`: a picture as it is, a name as its bare board; no single letters, none of
   one faction's marks). A glow map would shine on the dark side too. The far mesh has neither, so they fade out with the near level (12.2 to 14.9 km).
+  `FarLevel.openings` names mouths too narrow for a level's skin, which closes them, and paints them dark (the Omega's thruster slots).
 - **Manifest.** The piece's `mesh.lods`, nearest first, each entry (the textured mesh's contract): `file`, `triangles`, `from_m` (7.9 hull lengths: an
   Omega at 13.5 km), `margin_m` (a tenth of it), the atlas and surfaces, `outline_iou`.
 - **The swap.** `RenderPiece` adds a node a level (`far_nodes`; the last is `far_node`, `FarMesh`) with `visibility_range_begin` at `from_m` and `VISIBILITY_RANGE_FADE_SELF` over the

@@ -143,6 +143,8 @@ DRUM_PIVOT = (0.0, 0.0, 709.0)
 HOUSING_Z = (1240.0, 1425.0)
 ENGINE_XY = (49.3, 45.2)  # the four engines' axes (the spec's)
 ENGINE_MOUTH_Z = 1673.0  # the lip's aft face
+# The forward thrusters' slots (the tank tables' holes): each one's middle, the way it faces, its width and height.
+THRUSTER_MOUTHS = tuple(((side * 17.99, -93.9, 165.4), (0.0, 0.0, -1.0), 8.7, 53.7) for side in (1.0, -1.0))
 # The one launch bay, facing the bow above the retro thrusters (the maintainer, 2026-11-21): the spec's 66 x 32 m octagonal
 # mouth at z 191, the hall reaching back through the bow block with room for its 32 Starfuries (11 m across, 7 m tall).
 BAY_MOUTH, BAY_DEPTH, BAY_WALL = (66.0, 32.0), 220.0, 2.0  # its back wall at z 413, the Agamemnon's

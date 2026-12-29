@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 
 from tools.procgen.assets import ASSETS, BUILD_ALONE
 from tools.procgen.assets import ea_omega as eo
@@ -163,6 +164,31 @@ class OmegaBuildTests(unittest.TestCase):
                     c = m.part.mesh.vertices[m.part.mesh.faces].mean(1)
                     inside = int(np.all((c > lo) & (c < hi), axis=1).sum())
                     self.assertEqual(inside, 0, f"{m.name} draws {inside} faces inside {own[0]}'s house: a second turret on it")
+
+    def test_the_forward_thrusters_stay_open_near_and_far(self) -> None:
+        """Near and at the nearer far level no face is drawn across an oval's mouth, and at every level what shows there is painted dark (the
+        far mesh is too coarse for the slot, half a pixel wide where it takes over: there the paint alone keeps it open)."""
+        for level in ("", "_mid", "_far"):
+            tris, uv = [], []
+            for p in read_glb(self.dir / f"ea_omega{level}.glb").primitives:
+                corners = p.indices.reshape(-1, 3)
+                tris.append(p.positions[corners] + self.offset)
+                uv.append(p.uv[corners])
+            tris, uv = np.concatenate(tris), np.concatenate(uv)
+            paint = np.asarray(Image.open(self.dir / f"ea_omega{level}_albedo.png").convert("L"), dtype=float)
+
+            def look(x: float, y: float) -> float:
+                _, face, share = fx.first_face_aft(tris, x, y)
+                u, v = share @ uv[face] % 1.0
+                return float(paint[int(v * paint.shape[0]), int(u * paint.shape[1])])
+
+            for x in (-fx.OVAL_X, fx.OVAL_X):
+                if level != "_far":
+                    for y in fx.OVAL_LOOKS_Y:
+                        self.assertGreater(fx.first_face_aft(tris, x, y)[0], fx.OVAL_MOUTH_Z + 20.0, f"level {level or 'near'}: the oval at {x}, {y} is open")
+                # Against its own rim: this build's small texture mixes some of the hull's gray into the slot. A closed mouth reads as its rim.
+                slot, rim = (float(np.median([look(x + aside, y) for y in fx.OVAL_LOOKS_Y for aside in at])) for at in ((-2.0, 0.0, 2.0), fx.OVAL_RIM))
+                self.assertLess(slot, 0.75 * rim, f"level {level or 'near'}: the oval at {x} is dark")
 
     def test_every_drum_piece_turns_with_the_drum(self) -> None:
         # The maintainer, 2026-12-03: the lattice on the drum's fore face sat in the fixed hull and stood still while the drum turned.

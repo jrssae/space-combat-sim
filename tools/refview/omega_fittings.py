@@ -29,7 +29,7 @@ COVERED_PIECES = {4287: "fuel", 5532: "fuel"}  # shaped pieces with collision of
 PLATE_M = 0.04  # how thick an open piece's single-sided panels are built (seen edge-on they cover next to nothing, as the model's)
 ROUND_TOL = 0.02  # a round piece's outline kept to this share of its width (it reads round, not as an octagon)
 TANK_REACH_M = 4.5  # a ring tank's collision one hull over its mouth (its rounder outline would take a dozen)
-TANK_ROUND_TOL = 0.01  # the bow's ring tanks (the forward thrusters) rounder still: their ends read round from the front (review 14)
+TANK_TOL_M = 0.5  # the bow's ring tanks (the forward thrusters) kept to this: their ends read round from the front
 LATTICE_CELL_M, LATTICE_CELLS = 0.5, 48  # a lattice's grid: cells this size, at most this many each way
 PIECE_TOL = 0.05  # a shaped fitting's outline kept to this share of its size
 PIECE_TRI_MIN, PIECE_TRI_SHARE = 96, 2.0  # a shaped fitting's triangle cap: this many, or this share of the model piece's own
@@ -279,7 +279,7 @@ def _tube(pid: int, tris: np.ndarray) -> dict | None:
             "a": [round(float(x), 3) for x in a], "b": [round(float(x), 3) for x in b], "normal": _r(n), "groups": []}
 
 
-def _round_piece(pid: int, tris: np.ndarray, region: str, share: float = 0.0) -> dict:
+def _round_piece(pid: int, tris: np.ndarray, region: str) -> dict:
     """A round piece (a can, a ring, a tank, a rod) as a polar loft about its own axis (the one its two other spans match
     round), its rings and bores as the loft's steps and hole."""
     v = np.unique(tris.reshape(-1, 3).round(4), axis=0)
@@ -294,7 +294,7 @@ def _round_piece(pid: int, tris: np.ndarray, region: str, share: float = 0.0) ->
     lc = v @ basis.T
     origin = basis.T @ (0.5 * (lc.min(0) + lc.max(0)))
     cross = float(np.mean(np.delete(ext, axis)))
-    sh = Shell(f"piece_{pid}", region, pid, "polar", (0.0, 0.0), tol=max(0.03, (share or ROUND_TOL) * cross), covered=False)
+    sh = Shell(f"piece_{pid}", region, pid, "polar", (0.0, 0.0), tol=max(0.03, ROUND_TOL * cross), covered=False)
     table = measure_shell(sh, tris, {"basis": basis.tolist(), "origin": origin.tolist()})
     table["groups"] = []
     return table
@@ -315,12 +315,14 @@ def measure_piece(pid: int, tris: np.ndarray, region: str, cap_scale: float = 1.
     v = np.unique(tris.reshape(-1, 3).round(4), axis=0)
     tol = tol or max(0.05, PIECE_TOL * float(np.median(np.ptp(v, axis=0))))  # to its cross-section's size: a thin rod keeps its round
     thin = int(np.argmin(np.ptp(v, axis=0)))
-    makers = [lambda: _round_piece(pid, tris, region, TANK_ROUND_TOL if pid in COVERED_PIECES else 0.0), lambda: _tube(pid, tris), lambda: _plain_loft(pid, tris, region, None, tol, cap),
+    makers = [lambda: _round_piece(pid, tris, region), lambda: _tube(pid, tris), lambda: _plain_loft(pid, tris, region, None, tol, cap),
               lambda: _plain_loft(pid, tris, region, thin, tol, cap), lambda: _plain_loft(pid, tris, region, None, tol, cap, hole=False),
               lambda: measure_plates(pid, tris, region),
               *(lambda k=k: _open_loft(pid, tris, region, k, tol) for k in range(3)), lambda: _part_hulls(pid, tris),
               lambda: _fitted_lattice(pid, tris, thin), lambda: _lattice(pid, tris, thin)]
-    if round_:  # a round piece keeps round: a lathe, a tube, a loft or its hull, never blocks
+    if pid in COVERED_PIECES:  # a cup open to the bow: only a loft along the ship has an open mouth, and the score hardly sees a closed one
+        makers = [lambda: _plain_loft(pid, tris, region, 2, TANK_TOL_M, cap)]
+    elif round_:  # a round piece keeps round: a lathe, a tube, a loft or its hull, never blocks
         makers = [*makers[:5], lambda: _part_hulls(pid, tris, ROUND_CORNERS)]
     found = []  # (score, triangles, table)
     for make in makers:

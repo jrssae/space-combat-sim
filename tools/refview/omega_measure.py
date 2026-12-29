@@ -58,7 +58,6 @@ from tools.refview.omega_fittings import (  # noqa: E402,F401 - the moved names 
     SHAPE_KEEP,
     SHAPE_SLACK,
     TANK_REACH_M,
-    TANK_ROUND_TOL,
     TUBE_PATH,
     WEAPON_PIECES,
     box_control,
