@@ -656,3 +656,31 @@ fn the_hit_sweep_takes_the_tiers_drums_after_its_rows() {
     assert_eq!(mids, [Vector3::new(900.0, 0.0, 0.0), Vector3::ZERO, Vector3::new(5000.0, 5.0, 0.0)]);
     assert_eq!(reach, [20.0, 10.0, 45.0]);
 }
+
+#[test]
+fn a_heavy_ship_keeps_off_a_freighter_it_only_drifts_at() {
+    use super::pilot;
+    // It has just turned onto a way that leads clear, and still flies at the other at 50 m/s.
+    let wish = Vector3::new(0.0, 0.0, 100.0);
+    let dodges = |role: u8, a: f64| {
+        let mut rows = pair([Vector3::ZERO, Vector3::new(500.0, 0.0, 10.0)], [Vector3::ZERO; 2], [30.0; 2], [true; 2]);
+        rows.ids = vec![1, 2];
+        rows.is_static = vec![false; 2];
+        rows.roles = vec![role; 2];
+        let ship = pilot::Ship {
+            position: Vector3::ZERO,
+            velocity: Vector3::new(50.0, 0.0, 0.0),
+            radius: 30.0,
+            a_retro: a,
+            rate_max_x: 0.3,
+            rate_max_y: 0.3,
+            a_rcs_x: a,
+            a_rcs_y: a,
+            tie_hash: 7,
+        };
+        pilot::avoid(&rows, &ship, &[1], &[], 0, wish).v_des != wish
+    };
+    assert!(dodges(crate::rows::ROLE_CIVILIAN, 1.0), "10 s ahead, long before it has turned its way");
+    assert!(!dodges(crate::rows::ROLE_CIVILIAN, 30.0), "a nimble ship is on its new way in time");
+    assert!(!dodges(0, 1.0), "a fighter gets out of the way itself");
+}

@@ -189,16 +189,12 @@ pub fn avoid_on_course(
             dodge = add(dodge, asked);
             continue;
         }
-        let Some((push, hurry)) = threat(
-            ship,
-            rows.positions[j],
-            c_velocity,
-            rows.radii[j],
-            if rows.is_static[j] || rows.is_civilian(j) { early_s(ship.radius + rows.radii[j] + MARGIN_M, a_side) } else { 0.0 },
-            v_des,
-            a_stop,
-            urgent_s,
-        ) else {
+        let civilian = rows.is_civilian(j);
+        let early = if rows.is_static[j] || civilian { early_s(ship.radius + rows.radii[j] + MARGIN_M, a_side) } else { 0.0 };
+        let met = |way: Vector3| threat(ship, rows.positions[j], c_velocity, rows.radii[j], early, way, a_stop, urgent_s);
+        // Two heavy ships that turn onto their ways meet by how they drift, not by where they mean to go.
+        let drifts = civilian && f64::from(length(sub(v_des, ship.velocity))) > a_stop * early;
+        let Some((push, hurry)) = met(v_des).or_else(|| if drifts { met(ship.velocity) } else { None }) else {
             continue;
         };
         dodge = add(dodge, push);

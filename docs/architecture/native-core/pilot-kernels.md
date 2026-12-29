@@ -42,6 +42,8 @@ native/src/pilot_kernels.rs              ScsPilotKernels: binds the core's rows 
   The module is `kernels/pilot.rs`, under the same engine-free guard as the other kernels. The shell's
   `ScsPilotKernels.context_lists` shares one scratch per shell (one shell per scan), so T18 calls the kernel with a
   `Lists` per ship, never that method from several threads.
+- **Two heavy ships.** The filter asks where a ship means to go. One too weak to be on that way in time to dodge meets a civilian by how it
+  drifts, so it is asked that way too: two freighters that turn onto their lanes beside a station see each other some 10 s ahead.
 - **Round a big hull** (`kernels/round.rs`, before the filter in `Brain::think`). The filter keeps a ship off each volume of a hull, but head-on those dodges
   cancel out and it would hang in front. So one rule turns the way itself, for every pilot and every hull larger than its own ship:
   - *When.* The straight way to where the pilot is bound (`Wish.goal`: a waypoint, a place in the formation, a target; with no such
