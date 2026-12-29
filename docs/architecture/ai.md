@@ -168,8 +168,7 @@ Details per task are in the as-built notes of `docs/milestones/m3-ai-pilots-and-
 - **Renderer.** M3 forked its hull renderer (Q25, Q32) for a visible budget and per-instance lights; M4-T31 removed that renderer
   and the fork with it (§17.20).
 - **Who slashes.** The plan had veterans and aces only. As built every pilot does, on a seeded share of attack runs, a rookie on all of them (D42, T18, the maintainer's call). The balance this leaves is AC12's, below.
-- **AC12's balance is open.** With the skills and slashing as built, rookies shoot down the sandbox's wing in wave 2 and the dogfight does not always end in 6 sim minutes. The maintainer holds that tuning, so `test_m3_sandbox` and
-  `test_dogfight` record their runs and go pending instead of failing.
+- **AC12's balance.** The dogfight ends within 6 sim minutes in at least four of five seeds (Q651); `test_dogfight` asserts it. `test_m3_sandbox` still goes pending, not failed, when the wing loses a wave.
 - **Break-up.** A Starfury does not burst into its five chunks in one tick: the part hit last leaves first and the rest follow over about a second (T28, Q28). Raiders and buoys burst as before.
 - **Cockpit HUD.** In the cockpit camera the instruments are on three `SubViewport` screens built into the console (T29, Q29), for the player's ship only; the window keeps the aiming marks. The chase camera keeps the 2D HUD. Both draw through `HudPainter`.
 - **Lights the player can't see.** A dark ship (Q27) is dark to the eye only: radar and AI contact lists never use lights.

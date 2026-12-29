@@ -9,8 +9,9 @@ const SMALL: StringName = &"centauri_vorchan"
 const BIG: StringName = &"centauri_vorchan_ii"
 const CENTAURI: StringName = &"centauri"
 const TYPES: Array[StringName] = [SMALL, BIG]
-## The Vorchan II does this many times the Vorchan's damage and takes this many times as much.
+## The Vorchan II does this many times the Vorchan's damage; its hull is tuned by itself.
 const II_TIMES: float = 1.8
+const II_HULL: float = 15400.0
 const ACCELERATORS: Array[String] = ["accelerator_top", "accelerator_keel"]
 const SWING_DEG: float = 30.0
 ## Where the six wing guns stand, as a share of the half span.
@@ -184,7 +185,7 @@ func test_each_spawns_from_its_catalog_entry_with_its_loadout() -> void:
 		assert_eq(cap.damage.mounts.size(), 8, "%s: its guns are all it mounts" % type)
 		cap.queue_free()
 		await wait_physics_frames(1)
-	assert_eq(load("res://assets/ships/centauri_vorchan_ii.tres").hull_max, II_TIMES * load("res://assets/ships/centauri_vorchan.tres").hull_max)
+	assert_eq(load("res://assets/ships/centauri_vorchan_ii.tres").hull_max, II_HULL, "its hull is tuned by itself")
 	for weapon: String in ["centauri_plasma_accelerator", "centauri_light_particle"]:
 		assert_almost_eq(float(damage["%s %s" % [BIG, weapon]]), II_TIMES * float(damage["%s %s" % [SMALL, weapon]]), 1e-4, "%s: 1.8 times" % weapon)
 

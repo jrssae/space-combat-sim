@@ -2,6 +2,8 @@ class_name BalanceTable
 extends RefCounted
 ## The results of the balance fights as a table: judged against their bars, and written to a file. Static.
 
+const VITAL: Array[StringName] = [&"bridge", &"reactor", &"fuel", &"magazine"]
+
 
 ## The stored results in the files `from`: one CSV line a fight and seed, and one printed line a fight with its verdict.
 static func write(rows: Array[Dictionary], from: PackedStringArray, to: String) -> void:
@@ -46,4 +48,13 @@ static func columns_of(one: Dictionary, row_of: Dictionary, columns: PackedStrin
 					return "%s %s %s, %d %% hull, at %s s" % [s["side"], s["type"], s["how"], roundi(100.0 * float(s["hull"])), s["out_s"]])))
 			_:
 				out.append(str(one[column]))
+	return out
+
+
+## What the sections a warship cannot do without have left, by name.
+static func vital(cap: CapitalShip) -> Dictionary:
+	var out: Dictionary = {}
+	for section: CapitalSection in cap.damage.sections.values():
+		if section.kind in VITAL:
+			out[section.name] = snappedf(section.fraction(), 0.01)
 	return out

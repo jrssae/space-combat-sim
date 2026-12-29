@@ -108,8 +108,8 @@ func fighter(type: StringName, display_name: String, at: Vector3, seed_value: in
 ## A real cruiser (a Hyperion with nothing aboard) of `faction` at `at` (World-local, m), called `display_name`, on course at
 ## `velocity`; or the capital of catalogue type `type`.
 func cruiser(faction: StringName, display_name: String, at: Vector3, velocity: Vector3 = Vector3.ZERO,
-		type: StringName = &"ea_hyperion") -> CapitalShip:
-	var cap: CapitalShip = place_capital(world, type, faction, display_name, at, velocity)
+		type: StringName = &"ea_hyperion", facing: Basis = Basis.IDENTITY) -> CapitalShip:
+	var cap: CapitalShip = place_capital(world, type, faction, display_name, at, velocity, facing)
 	capitals.append(cap)
 	cap.damageable.hit_taken.connect(_on_hull_hit.bind(cap.get_instance_id()))
 	cap.damageable.hits_landed.connect(_on_far_hits.bind(cap.get_instance_id()))
@@ -123,18 +123,24 @@ func free_capitals() -> void:
 	capitals.clear()
 
 
-## A real capital of catalogue type `type` in `p_world` at `at` (World-local, m), nothing aboard, on course at `velocity`; null
-## when its hull is not generated.
+## A real capital of catalogue type `type` in `p_world` at `at` (World-local, m), turned to `facing`, nothing aboard, on course
+## at `velocity`; null when its hull is not generated.
 static func place_capital(p_world: WorldFrame, type: StringName, faction: StringName, display_name: String, at: Vector3,
-		velocity: Vector3 = Vector3.ZERO) -> CapitalShip:
+		velocity: Vector3 = Vector3.ZERO, facing: Basis = Basis.IDENTITY) -> CapitalShip:
 	var cap: CapitalShip = CapitalShip.create(type, faction, display_name, velocity)
 	if cap == null:
 		push_error("%s is not generated (scripts/gen_assets.sh)" % type)
 		return null
 	BenchShips.empty_hangar(cap)
-	p_world.spawn(cap, p_world.to_universe(at))
+	p_world.spawn(cap, p_world.to_universe(at), facing)
 	cap.set_course(Vector3.ZERO, velocity)
 	return cap
+
+
+## Whether `cap`'s captain has given its fight up: by the rule for a lost fight, or its brain on the way out.
+static func has_given_up(cap: CapitalShip) -> bool:
+	var brains: CapitalBrains = CapitalBrains.of(cap.world)
+	return brains.retreat.has_broken_off(cap) or StringName(brains.brain_state(cap).get("state", &"")) == &"withdraw"
 
 
 ## Mean hull lost by `ships` (0 whole, 1 destroyed or released).

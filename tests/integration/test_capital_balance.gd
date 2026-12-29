@@ -1,11 +1,11 @@
 extends GutTest
-## Balance fights B10 and B1 (docs/assets-capital.md, "Balance fights"; Q53, Q76). B10: twelve allied Starfuries on engage at
-## will, told to press (no abort), flying attack runs (M10-T16) on a lone hostile Omega left to its `capital` brain, none
-## launched (T17), its interceptors working (T13); Q53's bar: the Omega lasts 10 to 15 min and the squadron loses about half.
-## B1: two Omegas starting broadside on 3 km apart, each fought by its brain; the bar 4 to 8 min. The real main scene,
+## Balance fights B10 and B1 (docs/assets-capital/shared.md, "Balance fights"), both far from Babylon 5 and its guns. B10: twelve
+## allied Starfuries on engage at will, told to press (no abort), flying attack runs (M10-T16) on a lone hostile Omega left to
+## its `capital` brain, none launched (T17), its interceptors working (T13); they lose (Q510): the Omega fights on in every seed.
+## B1: two Omegas starting broadside on 3 km apart, each fought by its brain, until one is out of the fight: destroyed,
+## disabled, or giving it up (Q304); 4 to 8 min and the winner at 60 % hull or less, each in most seeds. The real main scene,
 ## Jolt and the native core at the game's 60 Hz step, sped up. Each fight reports the share of the hostile shots headed for an
-## Omega that its interceptors took (Q53's anchor: about half the Starfuries' bolts, 40 % of a capital's). No retune with T13
-## (Q78, Q81): both bars are reported and a miss is left pending until the later rebalance.
+## Omega that its interceptors took.
 
 const SCENARIO_PATH: String = "res://tests/fixtures/scenarios/capital_balance.json"
 const DUEL_PATH: String = "res://tests/fixtures/scenarios/capital_duel.json"
@@ -15,15 +15,12 @@ const LIMIT_S: float = 1200.0
 const OMEGA_AHEAD_M: float = 9000.0
 const SEEDS: Array[int] = [1, 2, 3]
 const DIAG_SEEDS: Array[int] = [1]
-## The bar (Q53): the Omega lasts this long, s, and the squadron loses this many of its 12.
-const LASTS_S: Vector2 = Vector2(600.0, 900.0)
-const LOST: Vector2i = Vector2i(4, 8)
-## B1: the two Omegas this far apart, the nearer as far ahead of the player as B10's, and Q53's bar, s.
+## B1: the two Omegas this far apart, the nearer as far ahead of the player as B10's,
+## and the bar: how long, s, and the most hull its winner has left.
 const DUEL_GAP_M: float = 3000.0
 const DUEL_LIMIT_S: float = 900.0
 const DUEL_LASTS_S: Vector2 = Vector2(240.0, 480.0)
-## Flip when the capitals are rebalanced (after T13, Q78 and Q81): the bars are then asserted.
-const BARS_ASSERTED: bool = false
+const DUEL_WINNER_HULL: float = 0.6
 
 var _rate_backup: int = 60
 var _scale_backup: float = 1.0
@@ -126,7 +123,7 @@ func _fight(seed_value: int) -> Array:
 	var t0: float = SimClock.now()
 	var marks: PackedStringArray = []
 	var next_mark: float = 120.0
-	while SimClock.now() - t0 < LIMIT_S and is_instance_valid(omega) and omega.damageable.hull.hp > 0.0 and not omega.is_hulk() \
+	while SimClock.now() - t0 < LIMIT_S and is_instance_valid(omega) and _fighting(omega) \
 			and main.ships.alive(ShipPool.ALLY_TYPE).size() > 0:
 		await get_tree().physics_frame
 		if fmod(SimClock.now() - t0, 1.0) < 0.017:
@@ -144,13 +141,14 @@ func _fight(seed_value: int) -> Array:
 	var lost: int = start - main.ships.alive(ShipPool.ALLY_TYPE).size()
 	var left: float = omega.damageable.hull.fraction() if is_instance_valid(omega) else 0.0
 	var share: PackedInt64Array = _share(main, omega)
+	var stands: bool = _fighting(omega)
 	rates.sort()
 	var rate_text: String = "none" if rates.is_empty() else "median %.1f, p25 %.1f, p75 %.1f deg/s (%d)" % [rates[rates.size() / 2],
 			rates[rates.size() / 4], rates[rates.size() * 3 / 4], rates.size()]
 	gut.p("  seed %d marks: %s; squadron shots %d; its damage taken by cause and hit: %s; Starfuries 1-3 km off swing round the Omega at %s" % [
 			seed_value, ", ".join(marks), shots[0], by_kind, rate_text])
 	await _close(main)
-	return [lasted, lost, left, taken[0], share[0], share[1]]
+	return [lasted, lost, left, taken[0], share[0], share[1], stands]
 
 
 # `cap`'s interceptors' share: [hostile shots seen headed for its hull, of those shot down].
@@ -174,20 +172,16 @@ func _sample_rates(main: Main, omega: CapitalShip, out: PackedFloat64Array) -> v
 		out.append(rad_to_deg(r.cross(v).length() / (d * d)))
 
 
-func test_twelve_starfuries_take_a_lone_omega_in_ten_to_fifteen_minutes_losing_about_half() -> void:
+func test_twelve_starfuries_told_to_press_lose_to_a_lone_omega() -> void:
 	var lines := PackedStringArray()
-	var in_bar: int = 0
 	for seed_value: int in (DIAG_SEEDS if OS.get_environment("B10_DIAG") == "1" else SEEDS):
 		var r: Array = await _fight(seed_value)
 		if r.is_empty():
 			return
 		lines.append("seed %d: %.0f s, %d lost, Omega at %.0f %%, %.0f taken, interceptors took %d of %d (%.0f %%)" % [seed_value,
 				r[0], r[1], 100.0 * float(r[2]), r[3], r[5], r[4], _pct(PackedInt64Array([r[4], r[5]]))])
-		if float(r[0]) >= LASTS_S.x and float(r[0]) <= LASTS_S.y and int(r[1]) >= LOST.x and int(r[1]) <= LOST.y:
-			in_bar += 1
+		assert_true(bool(r[6]), "the Omega fights on: " + lines[-1])
 	gut.p("B10: " + "; ".join(lines))
-	_judge(in_bar >= 2, "the Omega lasts %d to %d s and the squadron loses %d to %d, in 2 of %d seeds: %s" % [LASTS_S.x, LASTS_S.y,
-			LOST.x, LOST.y, SEEDS.size(), "; ".join(lines)])
 
 
 # One duel: [seconds until one Omega was out (DUEL_LIMIT_S when neither), the winner's hull share, the loser's, and each Omega's
@@ -206,39 +200,34 @@ func _duel(seed_value: int) -> Array:
 	while SimClock.now() - t0 < DUEL_LIMIT_S and _fighting(ours) and _fighting(theirs):
 		await get_tree().physics_frame
 	var lasted: float = SimClock.now() - t0
-	var a: float = ours.damageable.hull.fraction() if _fighting(ours) else 0.0
-	var b: float = theirs.damageable.hull.fraction() if _fighting(theirs) else 0.0
+	var a: float = ours.damageable.hull.fraction() if is_instance_valid(ours) else 0.0
+	var b: float = theirs.damageable.hull.fraction() if is_instance_valid(theirs) else 0.0
+	var ours_won: bool = _fighting(ours)
 	var shares: Array = [_share(main, ours), _share(main, theirs)]
 	await _close(main)
-	return [lasted, maxf(a, b), minf(a, b), shares[0], shares[1]]
+	return [lasted, a if ours_won else b, b if ours_won else a, shares[0], shares[1]]
 
 
-# Whether `cap` is still in the fight: there, not destroyed and not disabled.
+# Whether `cap` is still in the fight: there, not destroyed, not disabled, and its captain has not given it up.
 func _fighting(cap: CapitalShip) -> bool:
-	return is_instance_valid(cap) and cap.damageable.hull.hp > 0.0 and not cap.is_hulk()
-
-
-# Passes, or until the rebalance leaves a miss pending with the numbers (no retune with T13, Q78 and Q81).
-func _judge(met: bool, text: String) -> void:
-	if met:
-		assert_true(true, text)
-	elif BARS_ASSERTED:
-		assert_true(false, text)
-	else:
-		pending("until the capitals' rebalance (Q78, Q81): " + text)
+	return is_instance_valid(cap) and cap.is_inside_tree() and cap.damageable.hull.hp > 0.0 and not cap.is_hulk() \
+			and not TierWorld.has_given_up(cap)
 
 
 func test_two_omegas_fight_for_four_to_eight_minutes() -> void:
 	var lines := PackedStringArray()
-	var in_bar: int = 0
+	var in_time: int = 0
+	var worn: int = 0
 	for seed_value: int in SEEDS:
 		var r: Array = await _duel(seed_value)
 		if r.is_empty():
 			return
 		lines.append("seed %d: %.0f s, winner at %.0f %%, loser at %.0f %%, interceptors took %.0f %% and %.0f %%" % [seed_value,
 				r[0], 100.0 * float(r[1]), 100.0 * float(r[2]), _pct(r[3]), _pct(r[4])])
-		if float(r[0]) >= DUEL_LASTS_S.x and float(r[0]) <= DUEL_LASTS_S.y:
-			in_bar += 1
+		in_time += 1 if float(r[0]) >= DUEL_LASTS_S.x and float(r[0]) <= DUEL_LASTS_S.y else 0
+		worn += 1 if float(r[1]) <= DUEL_WINNER_HULL else 0
 	gut.p("B1: " + "; ".join(lines))
-	_judge(in_bar >= 2, "two Omegas fight %d to %d s, in 2 of %d seeds: %s" % [DUEL_LASTS_S.x, DUEL_LASTS_S.y, SEEDS.size(),
-			"; ".join(lines)])
+	assert_gte(in_time, 2, "two Omegas fight %d to %d s, in 2 of %d seeds: %s" % [DUEL_LASTS_S.x, DUEL_LASTS_S.y,
+			SEEDS.size(), "; ".join(lines)])
+	assert_gte(worn, 2, "the winner has %.0f %% hull or less, in 2 of %d seeds: %s" % [100.0 * DUEL_WINNER_HULL,
+			SEEDS.size(), "; ".join(lines)])

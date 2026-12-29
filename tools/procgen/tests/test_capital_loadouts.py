@@ -66,7 +66,7 @@ class LoadoutTests(unittest.TestCase):
                 self.assertGreater(damage, 0.0, f"{hid}: {wid}")
                 self.assertGreater(self.weapons[wid]["damage"], 0.0, f"{hid}: {wid} has a damage to stand in for")
 
-    def test_the_vorchans_guns_and_the_iis_every_weapon_and_hull_at_one_point_eight(self) -> None:
+    def test_the_vorchans_guns_and_the_iis_every_weapon_at_one_point_eight(self) -> None:
         small, big = self.hulls["centauri_vorchan"], self.hulls["centauri_vorchan_ii"]
         self.assertEqual(small["weapons"], {"centauri_plasma_accelerator": 2, "centauri_light_particle": 6})
         self.assertEqual(big["weapons"], small["weapons"])
@@ -75,7 +75,7 @@ class LoadoutTests(unittest.TestCase):
         self.assertEqual(set(big["weapon_damage"]), set(big["weapons"]))
         for wid, damage in big["weapon_damage"].items():
             self.assertAlmostEqual(damage, 1.8 * self.weapons[wid]["damage"], msg=wid)
-        self.assertAlmostEqual(big["hull"], 1.8 * small["hull"])
+        self.assertEqual((small["hull"], big["hull"]), (9000, 15400))
         self.assertEqual((small["jump"], big["jump"]), ("gate", "own"))
 
     def test_a_hulls_pick_lists_name_weapons_it_carries(self) -> None:
