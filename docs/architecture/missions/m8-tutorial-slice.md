@@ -66,7 +66,8 @@ This chapter holds the parts that are new systems; the rest went into the sectio
 - **No camera in the inner void (maintainer, 2026-12-03):** no cinematic camera ever stands in the void behind the docking bay's
   inner doors, the hidden space where ships are loaded and unloaded. `BayVoid.take_enters` checks a take's camera over its length
   (the ship flying on) against `StationAirlock.holds`; the docking director sets it as `ShotSequencer.barred`, a rule no fallback
-  relaxes; while the ship is in the void the takes film the bay from outside or the doors from the tunnel. `test_no_camera_in_void`
+  relaxes (when it bars every take of a docking's stage, the `tunnel` takes of the bay stand in, Q648); while the ship is in the void the
+  takes film the bay from outside or the doors from the tunnel. `test_no_camera_in_void`
   checks every pool (docking, departure, Cobra launch) and cut sequences on a stand-in lane, `test_launch_by_hull` every frame.
 - §21.4 has the measurements (T16).
 

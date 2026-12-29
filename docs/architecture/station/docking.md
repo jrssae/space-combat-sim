@@ -140,7 +140,10 @@ data/scenarios/station_dock.json the player 1.2 km off the bay with two wingmen,
   last as long as the action, each take held to its longest, a new stage once the take on screen has had its second, a feature
   take its 2.5 s; seeded per visit, never the same take twice in a row, never the last visit's opening): `lane`, `roll`,
   `entry`, `wait`. They start as the ship takes the lane (Q135: the autopilot's jog to it is the pilot's free look, M10-T110; the
-  `approach` takes went), and stop again if it is pushed off the lane. A take must keep its camera 12 m off the station's hull
+  `approach` takes went). Once begun they hold until the whole hull is clear of the bay it leaves from (Q648, M10-T331): a
+  ship pushed off the lane is filmed while it lines up again, and deep in the tunnel, where every `entry` take's camera would
+  enter the void, the `tunnel` takes stand in (`ShotSequencer.stand_in`). Then `exit` ends at the mouth, or the Cobra launch's
+  shots end with its burn. The player's skip still ends them, and so does the ship's loss. A take must keep its camera 12 m off the station's hull
   with the ship in sight (`DockingCamera.take_clear`, physics
   queries per pick); the actors are `player`, `bay` (the mouth, station frame) and `drum` (the mouth turning with the drum). The
   Fury carries the shared `CinematicKeyLight`; `stop_shots()` aborts the takes in one call. The autopilot holds the Fury 300 m

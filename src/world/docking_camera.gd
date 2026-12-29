@@ -26,6 +26,8 @@ func wire(services: GameServices, lane: DockingLane) -> void:
 	shots.actor_pose = actor_pose
 	shots.origin_to_local = origin_to_local
 	shots.barred = take_barred
+	# Deep in the tunnel no take that follows the ship stays out of the void: the bay, seen from outside, stands in.
+	shots.stand_in = &"tunnel"
 	shots.camera_now = func() -> Variant:
 		var rig: CameraRig = services.camera_rig if services != null else null
 		# The free autopilot camera counts too; the pilot's camera in free flight is exempt.

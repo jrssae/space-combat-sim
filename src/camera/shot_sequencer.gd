@@ -13,8 +13,11 @@ var pool: ShotPool = null
 ## The caller's clearance test, `func(stage: StringName, id: String) -> bool`; unset: every take.
 var usable: Callable = Callable()
 ## Takes that must never play now, `func(stage: StringName, id: String) -> bool` (maintainer, 2026-12-03: no camera in the inner
-## void); unlike `usable` no fallback relaxes it, and the take on screen stays when every take of the stage is barred. Unset: none.
+## void); unlike `usable` nothing relaxes it: when every take of the stage is barred, a take of `stand_in` plays instead. Unset: none.
 var barred: Callable = Callable()
+## The stage whose takes stand in while every take of the stage on screen is barred, so the cinematic never gives the camera back
+## unasked; &"" none, and then the take on screen only plays out.
+var stand_in: StringName = &""
 ## This sequence's takes in order: `{stage, id, at_s}` on its clock; and the clock.
 var played: Array[Dictionary] = []
 var clock_s: float = 0.0
@@ -125,40 +128,49 @@ func _least_hold_s() -> float:
 
 
 func _cut(play: Callable) -> void:
-	var used := PackedStringArray()
-	var previous: String = ""
-	for take: Dictionary in played:
-		if take["stage"] == _stage:
-			used.append(String(take["id"]))
-		previous = String(take["id"])
-	var opening: bool = played.is_empty()
-	var id: String = pinned if opening and pool.ids(_stage).has(pinned) else ""
-	if id.is_empty():
-		var check: Callable = usable if usable.is_valid() else func(_s: StringName, _i: String) -> bool: return true
-		var fresh: Callable = _fresh_angle_test()
-		var allowed: Callable = func(s: StringName, i: String) -> bool: return not (barred.is_valid() and bool(barred.call(s, i)))
-		# The strictest choice first: clear and a new angle, then a new angle, then clear, then any take the hard rule allows.
-		var tests: Array[Callable] = [
-			func(s: StringName, i: String) -> bool: return allowed.call(s, i) and fresh.call(s, i) and check.call(s, i),
-			func(s: StringName, i: String) -> bool: return allowed.call(s, i) and fresh.call(s, i),
-			func(s: StringName, i: String) -> bool: return allowed.call(s, i) and check.call(s, i),
-			allowed]
-		for test: Callable in tests:
-			if Array(pool.ids(_stage)).any(func(i: String) -> bool: return test.call(_stage, i)):
-				id = pool.next(_rng, _stage, used, previous, last_opening if opening else "", test)
-				break
+	var stage: StringName = _stage
+	var id: String = _pick(stage)
+	if id.is_empty() and stand_in != &"":
+		stage = stand_in
+		id = _pick(stage)
 	if id.is_empty():
 		_take_until = INF
 		return
-	var made: Dictionary = CinematicShot.from_dict(StringName("%s_%s" % [_stage, id]), {"keys": pool.keys(_stage, id)})
+	var made: Dictionary = CinematicShot.from_dict(StringName("%s_%s" % [stage, id]), {"keys": pool.keys(stage, id)})
 	if not bool(made["ok"]):
 		push_warning("ShotSequencer: %s" % made["error"])
 		_take_until = INF
 		return
 	_take_at = clock_s
-	_take_until = clock_s + pool.max_s(_stage, id)
-	played.append({"stage": _stage, "id": id, "at_s": clock_s})
+	_take_until = clock_s + pool.max_s(stage, id)
+	played.append({"stage": stage, "id": id, "at_s": clock_s})
 	play.call(made["shot"])
+
+
+# The take of `stage` to cut to now, or "" when the stage has none that may play.
+func _pick(stage: StringName) -> String:
+	var used := PackedStringArray()
+	var previous: String = ""
+	for take: Dictionary in played:
+		if take["stage"] == stage:
+			used.append(String(take["id"]))
+		previous = String(take["id"])
+	var opening: bool = played.is_empty()
+	if opening and pool.ids(stage).has(pinned):
+		return pinned
+	var check: Callable = usable if usable.is_valid() else func(_s: StringName, _i: String) -> bool: return true
+	var fresh: Callable = _fresh_angle_test()
+	var allowed: Callable = func(s: StringName, i: String) -> bool: return not (barred.is_valid() and bool(barred.call(s, i)))
+	# The strictest choice first: clear and a new angle, then a new angle, then clear, then any take the hard rule allows.
+	var tests: Array[Callable] = [
+		func(s: StringName, i: String) -> bool: return allowed.call(s, i) and fresh.call(s, i) and check.call(s, i),
+		func(s: StringName, i: String) -> bool: return allowed.call(s, i) and fresh.call(s, i),
+		func(s: StringName, i: String) -> bool: return allowed.call(s, i) and check.call(s, i),
+		allowed]
+	for test: Callable in tests:
+		if Array(pool.ids(stage)).any(func(i: String) -> bool: return test.call(stage, i)):
+			return pool.next(_rng, stage, used, previous, last_opening if opening else "", test)
+	return ""
 
 
 # Whether a take would cut to a clearly new angle on the camera now (`CutAngle`); every take passes when the poses are unknown.

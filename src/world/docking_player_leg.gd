@@ -210,7 +210,7 @@ func step_visit(entry: Dictionary, s: Station, delta: float) -> void:
 				visit.enter(DockVisit.State.LANE)
 				_camera.lane_shots()
 			else:
-				_camera.end_shots_when_held()  # pushed off the lane: the pilot's free look until it is back on it
+				_camera.to_stage(&"lane")  # pushed off the lane: shots already begun hold while it lines up again
 		DockVisit.State.LANE:
 			_passage.fly_in(entry, s, local)
 			var along: float = (local - _lane.plan.mouth).dot(_lane.axis())

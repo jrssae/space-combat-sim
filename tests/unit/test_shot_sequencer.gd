@@ -15,7 +15,7 @@ func before_each() -> void:
 
 func test_the_docking_pool_holds_every_stage_with_takes_inside_the_rules() -> void:
 	assert_eq(pool.error, "")
-	for stage: StringName in [&"lane", &"roll", &"entry", &"wait", &"undock", &"exit"]:
+	for stage: StringName in [&"lane", &"roll", &"entry", &"tunnel", &"wait", &"undock", &"exit"]:
 		assert_gte(pool.ids(stage).size(), 2, "%s has a choice" % stage)
 	# Q135: the way to the lane and the way out past the mouth are the pilot's free look, so those stages have no takes.
 	assert_eq(pool.ids(&"approach").size(), 0, "no approach takes")
@@ -236,3 +236,36 @@ func _fly_stand_in(plan: Array, seed_value: int) -> PackedStringArray:
 			ship[0] = Transform3D(step[3], (ship[0] as Transform3D).origin + Vector3(0, 0, float(step[2]) * dt))
 			seq.tick(dt, play)
 	return bad
+
+
+# While every take of a stage is barred the stand-in stage's takes play, so the camera is never left without one; the stage's
+# own come back as soon as one may. A take that may never play is never picked for it.
+func test_a_stage_with_every_take_barred_is_covered_by_the_stand_in() -> void:
+	var seq := ShotSequencer.new(pool, "stand-in")
+	var shut: Array[bool] = [false]
+	var names: Array[String] = []
+	seq.barred = func(stage: StringName, _id: String) -> bool: return shut[0] and stage == &"entry"
+	seq.stand_in = &"tunnel"
+	var play: Callable = func(shot: CinematicShot) -> void: names.append(String(shot.id))
+	var dt: float = 1.0 / 60.0
+	seq.begin(&"entry", play)
+	shut[0] = true
+	var longest: float = 0.0
+	var cut_at: float = 0.0
+	var seen: int = names.size()
+	for i: int in roundi(12.0 / dt):
+		seq.tick(dt, play)
+		if names.size() > seen:
+			seen = names.size()
+			cut_at = seq.clock_s
+		longest = maxf(longest, seq.clock_s - cut_at)
+	assert_true(names[0].begins_with("entry_"), names[0])
+	assert_gt(names.size(), 2, "the cuts go on")
+	assert_true(names.slice(1).all(func(n: String) -> bool: return n.begins_with("tunnel_")), "the stand-in's takes: %s" % [names])
+	assert_lte(longest, ShotPool.FEATURE_MAX_S + dt, "none held past its time")
+	assert_false(names.any(func(n: String) -> bool: return n.begins_with("wait_")), "the repair's own takes are left to the repair")
+	shut[0] = false
+	for i: int in roundi(3.0 / dt):
+		seq.tick(dt, play)
+	assert_true(names[-1].begins_with("entry_"), "the stage's own again once one may play: %s" % names[-1])
+

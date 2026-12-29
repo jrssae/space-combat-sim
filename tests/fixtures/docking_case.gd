@@ -36,13 +36,15 @@ func after_each() -> void:
 	ContactScan.invalidate()
 
 
-func _start(scenario: String = SCENARIO) -> bool:
+func _start(scenario: String = SCENARIO, hull: StringName = &"") -> bool:
 	main = (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
 	source = FakeInputSource.new()
 	main.input_source = source
 	main.scenario_path = scenario
 	main.raider_pool_size = 0
 	main.waves_auto_start = false
+	if hull != &"":
+		main.player_ship = hull
 	add_child_autofree(main)
 	await _ticks(2)
 	station = main.far_props.station
