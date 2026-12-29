@@ -79,8 +79,7 @@ fn what_counts_is_where_the_hull_is_once_the_fighter_gets_there() {
 #[test]
 fn a_piece_of_a_wreck_in_the_lane_bars_it() {
     let (rows, still) = (Rows::default(), Vector3::ZERO);
-    let mut wrecks = hulls(&[(7, v(0.0, 20.0, -600.0), still, [30.0, 20.0, 40.0])]);
-    wrecks.add_balls();
+    let wrecks = hulls(&[(7, v(0.0, 20.0, -600.0), still, [30.0, 20.0, 40.0])]);
     let about = hulls_about(&rows, &wrecks, OWN, still);
     assert_eq!(about.len(), 1, "the piece once, not its ball too");
     assert!(met_out(&bow_bay(PHASE_LAUNCH, 0.0), &carrier(still), still, RADIUS, &about));
@@ -179,7 +178,7 @@ fn the_way_home_cost() {
             dodged += i32::from(met_in(&row, &carrier(Vector3::ZERO), at, 30.0, RADIUS, &hulls_about(&rows, &wrecks, 99, Vector3::ZERO)));
         }
         let body = Body { now_s: f64::from(k) * DT, position: at, basis: Basis::IDENTITY, velocity };
-        dodged += i32::from(out.steer(&Around::hulls(&rows, &all, &[&wrecks]), &body, &ship, &Wish { velocity, all_out: false, alone: true, home: None }).is_some());
+        dodged += i32::from(out.steer(&Around::hulls(&rows, &all, &[&wrecks]), &body, &ship, &Wish { velocity, all_out: false, goes_round: false, alone: true, home: None }).is_some());
     }
     println!("way home: {:.2} us a craft a tick, {dodged} dodged", start.elapsed().as_secs_f64() * 1e6 / 60_000.0);
 }

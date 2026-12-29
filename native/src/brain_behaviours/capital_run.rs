@@ -19,7 +19,7 @@ use crate::v3::{add, clampf, cross, dist_sq, dot, length, minf, normalized, scal
 
 use super::Ship;
 use super::attack_brain::AttackBrainState;
-use super::steer::{Wish, detour, lane_clear, seek_velocity};
+use super::steer::{Goal, Wish, detour, lane_clear, seek_velocity};
 use super::tick::{Prey, Tick};
 
 /// The legs of a run (`LEG_NAMES`).
@@ -449,7 +449,7 @@ impl CapitalRun {
         let p = &tick.p;
         let speed = (d / ARRIVE_S).clamp(SETUP_MIN_MPS, max_mps.max(SETUP_MIN_MPS));
         let way = if d > 1e-3 { normalized(sub(goal, p.position)) } else { p.forward };
-        let v_des = detour(tick, ship, goal, speed).unwrap_or_else(|| add(target_v, scale(way, speed as f32)));
+        let v_des = detour(tick, ship, Goal { at: goal, moves: target_v, speed }, &mut wish.side).unwrap_or_else(|| add(target_v, scale(way, speed as f32)));
         let dv = sub(v_des, p.velocity);
         let face = if f64::from(length(dv)) > 1.0 { normalized(dv) } else { way };
         cmd.rot = brain_maths::face(&p.basis, face, ship.capability.rate_max, brain_maths::K_FACE);

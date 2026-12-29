@@ -137,7 +137,7 @@ fn the_row_helpers_follow_the_body_pose() {
     assert!((d - 17.0).abs() < 1e-3);
     assert!((p.y.abs() - 17.0).abs() < 1e-3);
     assert!(
-        !segment_enters(
+        !way::segment_enters(
             &rows,
             0,
             Vector3::new(700.0, 0.0, 0.0),
@@ -147,7 +147,7 @@ fn the_row_helpers_follow_the_body_pose() {
         "along the tunnel"
     );
     assert!(
-        segment_enters(
+        way::segment_enters(
             &rows,
             0,
             Vector3::new(1000.0, 0.0, -100.0),
@@ -166,7 +166,7 @@ fn the_row_helpers_follow_the_body_pose() {
     let mut plain = rows.clone();
     plain.roles = vec![0];
     assert!(nearest_of_row(&plain, 0, Vector3::ZERO).is_none());
-    assert!(!segment_enters(
+    assert!(!way::segment_enters(
         &plain,
         0,
         Vector3::new(1000.0, 0.0, -100.0),

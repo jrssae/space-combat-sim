@@ -117,7 +117,8 @@ func test_in_the_dogfight_no_ship_below_reckless_ever_rams() -> void:
 func test_in_the_dogfight_a_hurt_reckless_raider_left_alone_rams_at_the_far_rate() -> void:
 	# Whether the full dogfight gets a reckless raider low enough to ram depends on how it goes, so this pins the case: RAIDER 4
 	# (reckless) at 20 % hull, kept there, with the rest of the raiders gone and the player 30 km off, so it decides at the far
-	# rate (M4-T04). It must choose the ram itself, from the fight, and no ally below reckless may.
+	# rate (M4-T04). Against one Starfury: shot at by all four it would dodge without a break and never come to its ram. It must
+	# choose the ram itself, from the fight, and no ally below reckless may.
 	var setup := func(main: Main) -> void:
 		main.ship.global_position += Vector3(30000.0, 0.0, 0.0)
 		for c: Combatant in main.ships.alive(ShipPool.DEFAULT_TYPE):
@@ -127,6 +128,8 @@ func test_in_the_dogfight_a_hurt_reckless_raider_left_alone_rams_at_the_far_rate
 				c.damageable.invulnerable = true
 			else:
 				main.ships.release(c)
+		for c: Combatant in main.ships.alive(ShipPool.ALLY_TYPE).slice(1):
+			main.ships.release(c)
 	var run: Dictionary = await _dogfight(setup, &"RAIDER 4")
 	var rammers: Dictionary = run["rammers"]
 	gut.p("hurt reckless raider alone: rammers %s, first ram at %.1f s, near the player then: %s" % [str(rammers),

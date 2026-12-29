@@ -60,3 +60,22 @@ fn a_run_on_the_far_side_of_a_hull_closes_in_while_it_goes_round() {
     let nearest = gaps.iter().copied().fold(f64::INFINITY, f64::min);
     assert!(nearest < 700.0, "it comes round to the mount: {gaps:?}");
 }
+
+#[test]
+fn a_station_with_one_part_in_sight_is_seen_whole() {
+    // The drum's middle is 6.7 km from the raider and its skin over 2 km, the station's own row 3 km.
+    let drum = 500;
+    let mut rows = rows_with(&[(RAIDER, 1, Vector3::new(0.0, 3000.0, 0.0)), (drum, 0, Vector3::new(0.0, 0.0, 6000.0))], 50.0, 0.0);
+    rows.rigid[2] = false;
+    let mut skin = hull(100.0, 0.1);
+    skin.named_by = STATION;
+    Arc::make_mut(rows.surfaces.as_mut().unwrap()).insert(drum, Arc::new(skin));
+    rows.roles[2] = ROLE_SURFACE;
+    let mut brain = raider_brain(&[KIND_ATTACK, KIND_IDLE]);
+    let mut bench = Bench::new(rows);
+    bench.think(&mut brain, 10.0, 0, NEVER, 12);
+    assert_eq!(brain.contacts_seen, 1, "two hulls that have nothing to do with each other");
+    bench.rows.mark_carried(|body| (body == STATION).then_some(0));
+    bench.think(&mut brain, 10.1, 0, NEVER, 12);
+    assert_eq!(brain.contacts_seen, 2, "one hull of two parts");
+}

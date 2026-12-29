@@ -163,6 +163,26 @@ fn a_wingman_holds_off_a_hull_its_leader_flies_into() {
 }
 
 #[test]
+fn a_wingman_that_follows_its_leader_past_a_hull_is_not_braked_by_the_face_it_passes() {
+    // The leader flies along the hull 45 m over its top, the wingman's slot is inside the hull: it follows the leader's way, which passes
+    // the end face clear of the keep-off distance, at the leader's pace.
+    let mut bench = wing_bench(Vector3::new(0.0, 95.0, 1100.0), 235.0, None);
+    let mut brain = wingman(Vector3::new(0.0, -80.0, 40.0));
+    let mut followed = 0;
+    for step in 0..14 {
+        for r in 1..3 {
+            bench.rows.positions[r].z -= 25.0;
+        }
+        bench.think(&mut brain, 0.25 * f64::from(step), 0, NEVER, 12);
+        if brain.formation.trailing {
+            followed += 1;
+            assert!(brain.desired_velocity.z < -90.0, "{:?} at {:?}", brain.desired_velocity, bench.rows.positions[2]);
+        }
+    }
+    assert!(followed > 6, "on the trail for {followed} thinks");
+}
+
+#[test]
 fn keeping_off_friends_walls_off_the_closing_and_with_none_the_answer_is_avoids() {
     // A wingmate 200 m ahead at rest, the ship closing on it at 100 m/s (a stop across the nose needs 400 m): with
     // the wingmate kept off the answer does not close on it; with no friends kept off it is `avoid`'s, bit for bit.

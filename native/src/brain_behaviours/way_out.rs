@@ -75,11 +75,13 @@ pub struct Body {
     pub velocity: Vector3,
 }
 
-/// What the ship would do unhindered: the velocity it steers for, whether it already does so with all it has, and whether nothing else
-/// keeps it off a hull that lies still (a pilot's avoidance does).
+/// What the ship would do unhindered: the velocity it steers for, whether it already does so with all it has, whether it does that to go
+/// round a hull (one that lies still it gets round by itself, one that swings it may not), and whether nothing else keeps it off a hull
+/// that lies still (a pilot's avoidance does).
 pub struct Wish {
     pub velocity: Vector3,
     pub all_out: bool,
+    pub goes_round: bool,
     pub alone: bool,
     /// The body of the carrier it flies home to, and for how long it flies on toward it, s: by then it is where it is bound.
     pub home: Option<(i64, f64)>,
@@ -248,16 +250,19 @@ impl WayOut {
     fn choose(&self, hulls: &[Hull], craft: &[Craft], p: &Body, ship: &Ship, wish: &Wish, far_s: f64) -> Option<usize> {
         let room = if self.way.is_some() { LEAVE_M } else { TOUCH_M };
         let wished = wished_way(p, &ship.capability, wish);
-        let met = hulls.iter().any(|h| {
+        let spent = |h: &Hull| wish.all_out || (wish.goes_round && h.turn.turns());
+        let met = |h: &Hull| {
             let Some(soon) = met_at(h, p, ship.radius + room, &Course::of(&wished), wish.looks_s(h, far_s), true) else {
                 return false;
             };
-            wish.all_out
+            spent(h)
                 || wish.alone
                 || self.way.is_some()
                 || (h.turn.turns() && met_at(h, p, ship.radius + room, &Course::of(&wished), far_s, false).is_none_or(|still| still > soon + SOONER_S))
-        });
-        if !met {
+        };
+        // One that already does all it can gains nothing by waiting.
+        let (any, at_once) = hulls.iter().filter(|h| met(h)).fold((false, false), |(_, at_once), h| (true, at_once || spent(h)));
+        if !any {
             return None;
         }
         let ways = |way: usize| full_way(p, &ship.capability, direction(way));
@@ -265,8 +270,7 @@ impl WayOut {
         order.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         let (past_craft, into_craft): (Vec<usize>, Vec<usize>) =
             order.iter().map(|o| o.1).partition(|&way| !craft.iter().any(|c| c.is_met(&ways(way))));
-        // One that already stops with all it has gains nothing by waiting.
-        if !wish.all_out {
+        if !at_once {
             let wait = if self.way.is_some() { BACK_S } else { WAIT_S };
             let later = |way: usize| {
                 let course = Course { first: &wished, wait, then: &ways(way) };
@@ -379,7 +383,7 @@ fn wished_way(p: &Body, cap: &Capability, wish: &Wish) -> Way {
         return Way { to: scale(col_c(&p.basis), -1.0), now: 0.0, turned_s: 0.0, then: 0.0, most: 0.0 };
     }
     let to = div_s(change, most as f32);
-    if wish.all_out {
+    if wish.all_out || wish.goes_round {
         return Way { most, ..full_way(p, cap, to) };
     }
     let now = thrust_along(p, cap, to);

@@ -198,7 +198,6 @@ fn a_piece_of_a_wreck_is_flown_round() {
     let mut f = flight(Vector3::new(3000.0, 0.0, 0.0), Vector3::new(0.0, 0.0, -120.0), Vector3::new(3000.0, 0.0, -9000.0), capability());
     f.bench.wrecks = rows_with(&[], 60.0, 0.0);
     f.bench.wrecks.positions[0] = Vector3::new(3010.0, 5.0, -700.0);
-    f.bench.wrecks.add_balls();
     let (least, end) = f.fly();
     assert!(least > 8.0, "it came within {least:.0} m of the piece");
     assert!(end.z < -900.0, "and went on: {end:?}");
@@ -252,6 +251,39 @@ fn a_ship_keeps_off_the_whole_ring_a_drum_sweeps() {
         f.bench.think(&mut f.brain, 0.0, 0, NEVER, 16);
         assert_eq!(f.brain.avoiding, off, "turning: {turns}");
     }
+}
+
+#[test]
+fn a_hauler_in_a_tight_turn_lights_its_mains_only_once_they_push_it_clear() {
+    // 700 m off the flank at 60 m/s; it has begun to turn its nose aside, up or down.
+    let mains = |nose: Vector3| {
+        let mut f = flight(Vector3::new(700.0, 0.0, 0.0), Vector3::new(-60.0, 0.0, 0.0), Vector3::new(-9000.0, 0.0, 0.0), hauler());
+        f.bench.rows.bases[1] = nose_along(nose);
+        let cmd = f.bench.think(&mut f.brain, 0.0, 0, NEVER, 16).flight;
+        assert!(f.brain.side.tight(0.0), "it hardly gets round");
+        cmd.main_left
+    };
+    let aside = |by: f32| [mains(Vector3::new(by, 1.0, 0.0)), mains(Vector3::new(by, -1.0, 0.0))];
+    assert_eq!(aside(-1.2), [0.0; 2], "half at the hull still");
+    assert!(aside(1.0).iter().any(|&m| m > 0.0), "past square to it");
+}
+
+// A freighter that goes round a hull turns as hard as it can and still seems to meet it for a while.
+#[test]
+fn a_ship_that_goes_round_is_left_to_it_unless_the_hull_swings() {
+    use super::super::way_out::{Around, Body, WayOut, Wish};
+    let mut ship = Ship { capability: capability(), radius: 20.0, ..Ship::default() };
+    (ship.capability.a_main, ship.capability.a_rcs_x, ship.capability.a_rcs_y) = (6.0, 2.0, 2.0);
+    let body = Body { now_s: 0.0, position: Vector3::new(350.0, 0.0, 0.0), basis: Basis::IDENTITY, velocity: Vector3::new(-60.0, 0.0, 0.0) };
+    let takes_over = |goes_round: bool, spin: f32| {
+        let mut rows = rows_with(&[], HALF_Z, 0.0);
+        rows.angular[0] = Vector3::new(0.0, spin, 0.0);
+        let wish = Wish { velocity: Vector3::new(-30.0, 50.0, 0.0), all_out: !goes_round, goes_round, alone: false, home: None };
+        WayOut::default().steer(&Around::hulls(&rows, &[0], &[]), &body, &ship, &wish).is_some()
+    };
+    assert!(takes_over(false, 0.0), "one that only stops is on its way into it");
+    assert!(!takes_over(true, 0.0), "one that goes round a hull that lies still keeps to its turn");
+    assert!(takes_over(true, 0.1), "one that goes round a hull that swings gets out of its way");
 }
 
 #[test]

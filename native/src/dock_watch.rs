@@ -177,7 +177,7 @@ impl ScsDockRows {
                 // The rows fly it round its own carrier, and out of its sweep while it swings about: that is met only where the craft comes too
                 // fast to stop short of where it is bound.
                 let own_s = ahead::there_in_s(look.aim, at, sub(wanted[k], c.velocity));
-                let wish = Wish { velocity: wanted[k], all_out: false, alone: true, home: Some((own, own_s)) };
+                let wish = Wish { velocity: wanted[k], all_out: false, goes_round: false, alone: true, home: Some((own, own_s)) };
                 let in_lane = dk::in_lane(row, xform_inv(&c.basis, sub(at, c.position)));
                 if in_lane && row.bay {
                     lined.push(self.keys[i]);

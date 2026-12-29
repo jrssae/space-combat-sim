@@ -1,6 +1,7 @@
 // The kernels' unit tests (M5-T33): the ram pass's sphere reject against the sphere test it stands in for.
 use godot::builtin::{Basis, Vector3};
 
+use super::contact;
 use super::flight;
 use super::ram::{cannot_reach, clearly_apart};
 use crate::rows::{FLAG_RIGID, Rows};
@@ -657,61 +658,45 @@ fn the_hit_sweep_takes_the_tiers_drums_after_its_rows() {
     assert_eq!(reach, [20.0, 10.0, 45.0]);
 }
 
-// A station of 5 by 5 blocks, each `half` m to a side, in one row, and how a ship sent through it at 120 m/s fares: how near it came
-// to the skin and whether it is past it after a minute.
-fn past_a_station(half: f64, start: (f32, f32)) -> (f64, bool) {
-    use crate::rows::{FLAG_HULL_ACTIVE, ROLE_SURFACE};
-    use crate::v3::{add, length, normalized, scale, sub};
-    let block = |i: i32, k: i32| {
-        let at = [f64::from(i) * 2.0 * half, f64::from(k) * 2.0 * half];
-        vec![0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, at[0], at[1], 0.0, half, half, 2.0 * half]
-    };
-    let packed: Vec<f64> = (-2..=2).flat_map(|i| (-2..=2).flat_map(move |k| block(i, k))).collect();
-    let surface = crate::surface::from_packed(&packed, 0.0);
-    let rows = Rows {
-        body_ids: vec![1],
-        ids: vec![1],
-        positions: vec![Vector3::ZERO],
-        velocities: vec![Vector3::ZERO],
-        bases: vec![Basis::IDENTITY],
-        radii: vec![surface.reach],
-        rigid: vec![false],
-        is_static: vec![false],
-        flags: vec![FLAG_HULL_ACTIVE],
-        kinds: vec![6],
-        roles: vec![ROLE_SURFACE],
-        surfaces: Some(std::sync::Arc::new([(1, std::sync::Arc::new(surface))].into_iter().collect())),
-        ..Rows::default()
-    };
-    let (mut p, mut v) = (Vector3::new(start.0, start.1, -900.0), Vector3::new(0.0, 0.0, 120.0));
-    let (goal, mut nearest, dt) = (Vector3::new(0.0, 0.0, 6000.0), f64::INFINITY, 1.0 / 60.0_f32);
-    for _ in 0..3600 {
-        let ship = super::pilot::Ship {
-            position: p,
-            velocity: v,
-            radius: 10.0,
-            a_retro: 30.0,
-            rate_max_x: 1.0,
-            rate_max_y: 1.0,
-            a_rcs_x: 15.0,
-            a_rcs_y: 15.0,
-            tie_hash: 12345,
+#[test]
+fn a_heavy_ship_keeps_off_a_freighter_it_only_drifts_at() {
+    use super::pilot;
+    // It has just turned onto a way that leads clear, and still flies at the other at 50 m/s.
+    let wish = Vector3::new(0.0, 0.0, 100.0);
+    let dodges = |role: u8, a: f64| {
+        let mut rows = pair([Vector3::ZERO, Vector3::new(500.0, 0.0, 10.0)], [Vector3::ZERO; 2], [30.0; 2], [true; 2]);
+        rows.ids = vec![1, 2];
+        rows.is_static = vec![false; 2];
+        rows.roles = vec![role; 2];
+        let ship = pilot::Ship {
+            position: Vector3::ZERO,
+            velocity: Vector3::new(50.0, 0.0, 0.0),
+            radius: 30.0,
+            a_retro: a,
+            rate_max_x: 0.3,
+            rate_max_y: 0.3,
+            a_rcs_x: a,
+            a_rcs_y: a,
+            tie_hash: 7,
         };
-        let wish = super::pilot::avoid(&rows, &ship, &[0], &[], 0, scale(normalized(sub(goal, p)), 120.0)).v_des;
-        let dv = sub(wish, v);
-        let most = 20.0 * dt / length(dv).max(1e-6);
-        v = add(v, scale(dv, most.min(2.0 * dt)));
-        p = add(p, scale(v, dt));
-        nearest = nearest.min(crate::surface::nearest_of_row(&rows, 0, p).map_or(f64::INFINITY, |(_, d)| d));
-    }
-    (nearest, p.z > 200.0)
+        pilot::avoid(&rows, &ship, &[1], &[], 0, wish).v_des != wish
+    };
+    assert!(dodges(crate::rows::ROLE_CIVILIAN, 1.0), "10 s ahead, long before it has turned its way");
+    assert!(!dodges(crate::rows::ROLE_CIVILIAN, 30.0), "a nimble ship is on its new way in time");
+    assert!(!dodges(0, 1.0), "a fighter gets out of the way itself");
 }
 
 #[test]
-fn a_ship_goes_round_a_compact_station_from_any_line_through_it() {
-    for start in [(0.0, 0.0), (60.0, 0.0), (0.0, -50.0), (-40.0, 40.0), (80.0, 30.0)] {
-        let (nearest, past) = past_a_station(18.0, start);
-        assert!(past, "from {start:?} it hangs before the station");
-        assert!(nearest > 20.0, "from {start:?} it came within {nearest:.0} m");
-    }
+fn one_part_in_sight_shows_the_whole_hull() {
+    // Row 4 carries 2 and 7, row 9 carries 8.
+    let carried = [(2, 4), (7, 4), (8, 9)];
+    let seen = |contacts: &[i32]| {
+        let mut list = contacts.to_vec();
+        contact::see_whole_hulls(&carried, &mut list);
+        list
+    };
+    assert_eq!(seen(&[1, 7]), [1, 2, 4, 7]);
+    assert_eq!(seen(&[4, 5]), [2, 4, 5, 7]);
+    assert_eq!(seen(&[1, 9]), [1, 8, 9]);
+    assert_eq!(seen(&[0, 5]), [0, 5]);
 }

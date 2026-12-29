@@ -4,10 +4,11 @@ use godot::builtin::Vector3;
 
 use crate::brain_maths::{self, Capability, FlightCmd};
 use crate::kernels::pilot;
+use crate::kernels::round::{self, Seen, Side, Way};
 use crate::rows::Rows;
 use crate::stopping::turn_time;
 use crate::surface;
-use crate::v3::{RIGHT, UP, add, clampf, cross, dist_sq, distance, dot, length, normalized, scale, sub};
+use crate::v3::{RIGHT, UP, add, cross, dist_sq, distance, dot, length, normalized, scale, sub};
 
 use super::reach::reaches;
 use super::tick::{Percept, Tick};
@@ -19,6 +20,18 @@ pub(super) struct Wish {
     pub(super) velocity: Vector3,
     pub(super) has: bool,
     pub(super) all_axes: bool,
+    // Where it is bound, when it flies straight there: a big hull in between is gone round.
+    pub(super) goal: Option<Goal>,
+    // The side by which it goes round one, the brain's own.
+    pub(super) side: Side,
+}
+
+// A place a pilot flies to, how fast that moves itself, and how fast the pilot comes on, m/s.
+#[derive(Clone, Copy)]
+pub(super) struct Goal {
+    pub(super) at: Vector3,
+    pub(super) moves: Vector3,
+    pub(super) speed: f64,
 }
 
 // `AiBehaviour.seek_velocity`: the thrust toward `v_des` into `cmd` and the wish recorded.
@@ -47,125 +60,52 @@ pub(super) fn seek_velocity(
 }
 
 
-// The velocity that takes a ship round a big hull standing between it and `goal`, or none when the way is clear:
-// out to beyond the girth of every hull in sight (so never into the slot between the spine and the drum), then round the
-// hull's long axis the shorter way toward the goal's side, drifting along the axis to the goal's station. The straight way
-// is tested to a keep-off distance short of the goal, so a goal on the hull itself (a mount) is reached from its own side.
-pub(super) fn detour(tick: &Tick, ship: &Ship, goal: Vector3, speed: f64) -> Option<Vector3> {
-    detour_round(tick, ship, goal, speed, 0.0, 0.0)
+// The velocity that takes a ship round the big hulls standing between it and `goal`, which moves at `moves`, or none when the way is
+// clear (`kernels::round`, the one rule for it). The straight way is tested to a keep-off distance short of the goal, so a goal on the
+// hull itself (a mount) is reached from its own side.
+pub(super) fn detour(tick: &Tick, ship: &Ship, goal: Goal, side: &mut Side) -> Option<Vector3> {
+    detour_round(tick, ship, goal, 0.0, 0.0, side)
 }
 
 // `detour` of a run on `goal` that breaks off `break_m` before it: a part of the hull nearer the goal than that is never reached,
 // so it does not send the run round.
-pub(super) fn detour_run(tick: &Tick, ship: &Ship, goal: Vector3, speed: f64, break_m: f64) -> Option<Vector3> {
-    let way = sub(goal, tick.p.position);
-    let dist = f64::from(length(way));
-    let break_m = break_m.max(ship.radius + pilot::MARGIN_M + pilot::SLIDE_BAND_M);
-    if dist <= break_m {
-        return None;
-    }
-    let end = add(tick.p.position, scale(way, (1.0 - break_m / dist) as f32));
-    round_hull(tick, ship, goal, end, speed, 0.0, 0.0, true)
+pub(super) fn detour_run(tick: &Tick, ship: &Ship, goal: Goal, break_m: f64, side: &mut Side) -> Option<Vector3> {
+    go_round(tick, ship, goal, break_m.max(ship.radius + pilot::MARGIN_M + pilot::SLIDE_BAND_M), 0.0, 0.0, side)
 }
 
 // `detour`, round only the hulls larger than `wider_than` m (a civilian goes round what is bigger than itself). With a `berth`, m,
 // it keeps that much farther off, and everybody bound for the far side goes round the same way, so that two wings changing sides
 // pass one over the hull and one under it.
-pub(super) fn detour_round(
-    tick: &Tick,
-    ship: &Ship,
-    goal: Vector3,
-    speed: f64,
-    wider_than: f64,
-    berth: f64,
-) -> Option<Vector3> {
+pub(super) fn detour_round(tick: &Tick, ship: &Ship, goal: Goal, wider_than: f64, berth: f64, side: &mut Side) -> Option<Vector3> {
+    go_round(tick, ship, goal, ship.radius + pilot::MARGIN_M + pilot::SLIDE_BAND_M + berth, wider_than, berth, side)
+}
+
+// The way round what stands in the way to `short` m before the goal.
+fn go_round(tick: &Tick, ship: &Ship, goal: Goal, short: f64, wider_than: f64, berth: f64, side: &mut Side) -> Option<Vector3> {
     let from = tick.p.position;
-    let to = sub(goal, from);
+    let to = sub(goal.at, from);
     let dist = f64::from(length(to));
-    let short = ship.radius + pilot::MARGIN_M + pilot::SLIDE_BAND_M;
-    if dist <= short + berth {
+    if dist <= short {
         return None;
     }
-    let end = add(from, scale(to, (1.0 - (short + berth) / dist) as f32));
-    round_hull(tick, ship, goal, end, speed, wider_than, berth, false)
-}
-
-// The way round the first hull that stands between the ship and `end` (the straight way to `goal`, as far as it is flown). A run
-// (`closes`) comes in on the hull from afar while it goes round; anybody else keeps the distance it has.
-#[allow(clippy::too_many_arguments)]
-fn round_hull(
-    tick: &Tick,
-    ship: &Ship,
-    goal: Vector3,
-    end: Vector3,
-    speed: f64,
-    wider_than: f64,
-    berth: f64,
-    closes: bool,
-) -> Option<Vector3> {
-    let from = tick.p.position;
-    let keep = ship.radius + pilot::MARGIN_M;
-    let short = keep + pilot::SLIDE_BAND_M;
-    let (mut blocked, mut girth) = (None, 0.0_f64);
-    for &r in tick.contacts {
-        let j = r as usize;
-        let Some(s) = tick.rows.surface(j) else {
-            continue;
-        };
-        if tick.rows.radii[j] <= wider_than {
-            continue;
-        }
-        girth = girth.max(s.girth);
-        if blocked.is_none() && surface::segment_enters(tick.rows, j, from, end, keep + berth) {
-            blocked = Some(j);
-        }
-    }
-    let j = blocked?;
-    let (basis, origin) = (&tick.rows.bases[j], tick.rows.positions[j]);
-    let q = surface::into_body(basis, origin, from);
-    let g = surface::into_body(basis, origin, goal);
-    let r = libm::hypot(q[0], q[1]);
-    let out = if r > 1e-3 { [q[0] / r, q[1] / r] } else { [1.0, 0.0] };
-    let mut round = [-out[1], out[0]];
-    let side = round[0] * g[0] + round[1] * g[1];
-    let across = -(out[0] * g[0] + out[1] * g[1]) > FAR_SIDE_COS * libm::hypot(g[0], g[1]);
-    if berth > 0.0 && across {
-        // The one way round.
-    } else if side < 0.0 || (side == 0.0 && ship.tie_hash & 1 == 1) {
-        round = [-round[0], -round[1]];
-    }
-    let edge = girth + short + berth;
-    let speed = if berth > 0.0 { speed.min(ROUND_MPS + ROUND_GAIN_PER_S * (r - edge).max(0.0)) } else { speed };
-    let along = clampf((g[2] - q[2]) * 0.2, -0.5 * speed, 0.5 * speed);
-    let v = if berth > 0.0 {
-        // Out by degrees, the less the farther out it is: a wing peels off side by side. From beyond, straight at the edge of the way
-        // round.
-        let k = if r < edge {
-            clampf((edge - r) / berth, 0.0, 1.0) * std::f64::consts::FRAC_1_SQRT_2
-        } else {
-            -(1.0 - (edge / r) * (edge / r)).sqrt()
-        };
-        let (o, a) = (k * speed, (1.0 - k * k).sqrt() * speed);
-        [out[0] * o + round[0] * a, out[1] * o + round[1] * a, along * (1.0 - k.max(0.0))]
-    } else if r < girth + short {
-        let k = std::f64::consts::FRAC_1_SQRT_2 * speed;
-        [(out[0] + round[0]) * k, (out[1] + round[1]) * k, 0.0]
-    } else if closes {
-        // Straight at the edge of the way round.
-        let a = (girth + short) / r;
-        let k = (1.0 - a * a).sqrt();
-        [(round[0] * a - out[0] * k) * speed, (round[1] * a - out[1] * k) * speed, along]
-    } else {
-        [round[0] * speed, round[1] * speed, along]
+    let cap = &ship.capability;
+    let way = Way {
+        from,
+        end: add(from, scale(to, (1.0 - short / dist) as f32)),
+        end_moves: goal.moves,
+        speed: goal.speed,
+        radius: ship.radius,
+        wider_than,
+        berth,
+        tie_hash: ship.tie_hash,
+        velocity: tick.p.velocity,
+        a_side: cap.a_rcs_x.min(cap.a_rcs_y),
+        a_main: cap.a_main,
+        turn_s: turn_time(cap, 0.75 * std::f64::consts::PI), // it brakes as well, so the nose comes round farther than square
     };
-    Some(add(surface::from_body(basis, Vector3::ZERO, v), tick.rows.moves_at(j)))
+    let seen = [Seen { rows: tick.rows, list: tick.contacts }, Seen { rows: tick.wrecks, list: tick.wreck_pieces }];
+    round::steer(&seen, &way, tick.p.now_s, side)
 }
-
-/// A goal more than 135 degrees round a hull from the ship is on its far side (the cosine short of the opposite point).
-const FAR_SIDE_COS: f64 = std::f64::consts::FRAC_1_SQRT_2;
-/// How fast a ship that keeps a berth goes round a hull at most, m/s, and how much faster for each meter still to go to the way round.
-const ROUND_MPS: f64 = 130.0;
-const ROUND_GAIN_PER_S: f64 = 0.1;
 
 /// The share of its strongest engine a civilian counts on to stop short of a big hull.
 pub(super) const STOP_SHARE: f64 = 0.7;

@@ -7,7 +7,7 @@ use crate::v3::{
 };
 
 use super::retreat::RetreatState;
-use super::steer::{Wish, detour_round, has_attackable, seek_velocity, stop_short, stop_speed};
+use super::steer::{Goal, Wish, detour_round, has_attackable, seek_velocity, stop_short, stop_speed};
 use super::tick::{Percept, Tick};
 use super::{Context, Describe, PathResult, Route, Ship, TARGET_NONE};
 
@@ -118,8 +118,9 @@ impl PathState {
             }
             Self::LEAD if route.precise => self.fly_lane(tick, cmd, ship, route, wish),
             Self::LEAD => {
-                let to = sub(p.local_of(route.points[self.index]), p.position);
-                self.fly(cmd, p, ship, to, route.pace_speed(self.lag_m), wish);
+                let (at, speed) = (p.local_of(route.points[self.index]), route.pace_speed(self.lag_m));
+                self.fly(cmd, p, ship, sub(at, p.position), speed, wish);
+                wish.goal = Some(Goal { at, moves: Vector3::ZERO, speed });
             }
             Self::RUN_UP => {
                 let dir = self.run_up_direction(p, route);
@@ -421,7 +422,7 @@ impl PathState {
         let to = sub(goal, p.position);
         let d = f64::from(length(to));
         let dir = if d > 1e-6 { div_s(to, d as f32) } else { p.forward };
-        let v = detour_round(tick, ship, goal, speed, ship.radius, 0.0).unwrap_or(scale(dir, speed as f32));
+        let v = detour_round(tick, ship, Goal { at: goal, moves: Vector3::ZERO, speed }, ship.radius, 0.0, &mut wish.side).unwrap_or(scale(dir, speed as f32));
         RetreatState::burn(cmd, p, ship, stop_short(tick, ship, v), dir, wish);
     }
 

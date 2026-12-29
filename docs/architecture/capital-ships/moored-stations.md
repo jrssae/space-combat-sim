@@ -28,8 +28,8 @@ its mounts. `Station` stays Babylon 5's own class. The first is the Narn Jadul s
 - **Turning parts and doors** work as any capital's: a station's ring is a `CapitalRotor` (`io_transfer_station`) that its `Mooring` turns, as it has no flight step,
   and the small lights on it turn with it (`CapitalRotor.tip_lights`). A bay whose berths are not in use yet says `takes_craft: false` in
   `carrier_launch.hulls`: it gets no hangar, and `capital doors` works its door.
-- **Flown round.** A pilot whose way leads into a station no more than 500 m from middle to end goes out from its middle, across its way
-  (`kernels/pilot.rs`, `way_round`); the dodges round each of its parts would cancel out and hold the ship in front of it.
+- **Flown round.** A pilot whose way leads into a station goes round it as round any big hull, by the shorter way and on one side until it is past
+  (`kernels/round.rs`, [pilot kernels](../native-core/pilot-kernels.md) "Round a big hull"); a way that leads through a ring or into an open bay is not turned.
 - **Raided.** Fighters attack a station when they are sent at it (`objective`) or free to attack at will with no ship to fight; an escort stays with its
   ship. A run aims at a grid mount of the station it is sent at, else at its nearest skin.
 - **Beaten.** Without its bridge or reactor's power it winds down where it is and stays as a dark hulk (`CapitalShip.advance_hulk`); it does not fall apart in stages.
