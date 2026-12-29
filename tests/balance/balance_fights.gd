@@ -5,7 +5,7 @@ extends RefCounted
 
 const PATH: String = "res://tests/balance/fights.json"
 const KEYS: Array[StringName] = [&"id", &"title", &"a", &"b", &"fleets", &"scenario", &"start", &"seeds", &"limit_s", &"speed", &"bar", &"proposed", &"waits", &"joined"]
-const SIDE_KEYS: Array[StringName] = [&"faction", &"capitals", &"wings", &"press", &"wings_decide", &"station", &"guns_off"]
+const SIDE_KEYS: Array[StringName] = [&"faction", &"capitals", &"wings", &"press", &"wings_decide", &"station", &"guns_off", &"pods_open"]
 const START_KEYS: Array[StringName] = [&"gap_m", &"facing", &"station", &"range_m", &"engage_share"]
 const BAR_KEYS: Array[StringName] = [&"wins_a", &"wins_b", &"most"]
 const STATION_SIDES: Array[StringName] = [&"ahead", &"abeam", &"astern", &"over"]

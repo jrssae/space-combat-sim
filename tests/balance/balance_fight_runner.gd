@@ -112,6 +112,7 @@ func _fly(seed_value: int) -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	_press()
+	_open_pods()
 	if BalancePosts.is_station(_post):
 		BalancePosts.send_at(caps[0]["ship"], _fighters(1))
 	_pace(int(row.get("speed", BalanceFights.SPEED)))
@@ -289,7 +290,7 @@ func _fleet(side: Dictionary, title: String, yaw_deg: float) -> Variant:
 	var wings: Array = []
 	var fighting: int = 0
 	for line: Dictionary in side.get("wings", []):
-		var civilian: bool = ShipCatalog.is_civilian(StringName(line["type"]))
+		var civilian: bool = ShipCatalog.data().shows_as_civilian(StringName(line["type"]))
 		var aside: float = 0.0 if civilian else WINGS_APART_M * fighting
 		fighting += 0 if civilian else 1
 		wings.append({"type": line["type"], "count": int(line["count"]), "offset": [aside, 500.0 if not lines.is_empty() and not civilian else 0.0,
@@ -309,6 +310,15 @@ func _press() -> void:
 				var wing: Wing = main.services.wings.wing_named(str(c.ship.get_meta(FleetWings.WING_META, c.get_meta(FleetWings.WING_META, ""))))
 				if wing != null:
 					wing.press = true
+
+
+# The ships of a side told to open their pods do so as the fight starts, before any foe is in reach: no pilot of the computer's ever does.
+func _open_pods() -> void:
+	for i: int in 2:
+		if row.has(SIDES[i]) and bool((row[SIDES[i]] as Dictionary).get("pods_open", false)):
+			for c: Combatant in _fighters(i):
+				if c.gun_pods != null:
+					c.gun_pods.order_open(true)
 
 
 # --- what happens --------------------------------------------------------------------------------------------------------
@@ -353,7 +363,7 @@ func _out(d: Dictionary, how: String) -> void:
 func _on_small_lost(c: Combatant, _info: HitInfo) -> void:
 	for i: int in 2:
 		if c.faction == factions_now()[i]:
-			small[SIDES[i]]["civilians_lost" if ShipCatalog.is_civilian(main.ships.type_of(c)) else "lost"] += 1
+			small[SIDES[i]]["civilians_lost" if ShipCatalog.data().shows_as_civilian(main.ships.type_of(c)) else "lost"] += 1
 
 
 func factions_now() -> Array[StringName]:
@@ -383,7 +393,7 @@ static func _is_joined(cap: CapitalShip) -> bool:
 
 func _fighters(side: int) -> Array[Combatant]:
 	return main.ships.alive().filter(func(c: Combatant) -> bool:
-		return c != main.combatant and c.faction == factions_now()[side] and not ShipCatalog.is_civilian(main.ships.type_of(c)))
+		return c != main.combatant and c.faction == factions_now()[side] and not ShipCatalog.data().shows_as_civilian(main.ships.type_of(c)))
 
 
 # Whether this warship still fights: notes when it first gives the fight up, and what was nearest to its end then.

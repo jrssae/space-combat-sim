@@ -710,8 +710,8 @@ Recharge by `capitals.json` category:
 
 ### Balance fights (D14)
 
-`scripts/balance_fights.sh` flies them from `tests/balance/fights.json`, with every bar. Seeds: 5
-(fighters 10, B17 10). Times are sim time.
+`scripts/balance_fights.sh` flies `tests/balance/fights.json`. Seeds: 5
+(fighters, B17, J 10; J10 40).
 
 | # | Fight | Bar |
 |---|---|---|
@@ -733,7 +733,8 @@ Recharge by `capitals.json` category:
 | B16 | Nova vs Omega | the Omega wins at least 3 of 5; 240 to 540 s |
 | N, C, P | the newer hulls, pairs, and platforms | by the scores |
 | X1 | exile warship vs Hyperion | the exile warship wins at least 4 of 5 |
-| X4 | exile warship, joined, vs Babylon 5 without its heavy cannon, a Hyperion with its 6 Starfuries, and 36 more | an even match: it wins 4 to 6 of 10. Free to come apart (X4-apart) and against the whole station (X2, X3) no bar: it wins more |
+| X4 | exile warship, joined, vs Babylon 5 without its heavy cannon, a Hyperion with its 6 Starfuries, and 36 more | it wins 4 to 6 of 10. No bar: free to come apart (X4-apart), the whole station (X2, X3) |
 | S | Babylon 5 alone vs an Omega / a Primus, a G'Quan, a Nova, or a Hyperion, from ahead, abeam, and astern | the Omega wins from ahead and abeam, at 60 % hull or less, and loses from astern (Q513), in 300 to 1 080 s / Babylon 5 wins at least 4 of 5 |
-| F1 | 4 of each fighter vs 4 Starfuries, 10 fights | Sentri and Sky Serpent win 3 to 7; Frazi and Falkosi 1 to 5; Thunderbolt 5 to 9; Nial, Shadow, and Vorlon fighter 9 or more; Delta-V 2 at most |
-| F2 | 6 Frazis vs 6 Sentris, 10 fights | the Frazis (0.8 to 1.1) win 1 to 5 |
+| J10 | EAS Jack-in-the-Box, pods open, vs 10 Delta-Vs | wins 16 to 24 (6, 8, 12: no bar) |
+| F1 | 4 of each fighter vs 4 Starfuries | Sentri and Sky Serpent win 3 to 7; Frazi and Falkosi 1 to 5; Thunderbolt 5 to 9; Nial, Shadow, and Vorlon fighter 9 or more; Delta-V 2 at most |
+| F2 | 6 Frazis vs 6 Sentris | the Frazis (0.8 to 1.1) win 1 to 5 |
