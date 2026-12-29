@@ -31,11 +31,12 @@ float noise(vec2 p) {
 }
 
 void fragment() {
+	float up = clamp(along, 0.0, 1.0);  // under MSAA a pixel at the edge may be worked out past either end, where the light has no value
 	float turn = abs(UV.x * 2.0 - 1.0) * 6.0;  // the same at both sides of the seam
-	float puff = 0.6 * noise(vec2(turn + which * 7.0, along * 5.0 - TIME * 2.6)) + 0.4 * noise(vec2(turn * 2.3, along * 13.0 - TIME * 5.1));
+	float puff = 0.6 * noise(vec2(turn + which * 7.0, up * 5.0 - TIME * 2.6)) + 0.4 * noise(vec2(turn * 2.3, up * 13.0 - TIME * 5.1));
 	float edge = pow(abs(dot(normalize(NORMAL), normalize(VIEW))), 1.5);
-	float fade = pow(1.0 - along, 1.6) * smoothstep(0.0, 0.04, along);
-	float light = strength * fade * edge * smoothstep(0.25, 0.8, puff + 0.25 * (1.0 - along));
-	ALBEDO = mix(near_color, far_color, smoothstep(0.0, 0.5, along)) * light * 1.8;
+	float fade = pow(1.0 - up, 1.6) * smoothstep(0.0, 0.04, up);
+	float light = strength * fade * edge * smoothstep(0.25, 0.8, puff + 0.25 * (1.0 - up));
+	ALBEDO = mix(near_color, far_color, smoothstep(0.0, 0.5, up)) * light * 1.8;
 	ALPHA = 1.0;
 }

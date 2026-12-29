@@ -107,6 +107,26 @@ func test_the_guard_waits_for_the_samples_under_msaa() -> void:
 	assert_almost_eq(image.get_pixel(42, 42).r, 1.0, 0.02, "the face stays")
 
 
+func test_a_broken_pixel_takes_its_neighbors_color_near_and_far() -> void:
+	if not _gpu():
+		return
+	for value: String in ["1.0 / zero", "uintBitsToFloat(0x7fc00000u + uint(zero))"]:
+		for distance_m: float in [FAR_M, NEAR_M]:
+			_board(Vector2(4, 4), Vector2(56, 56), distance_m, DARK)
+			_board(Vector2(20, 20), Vector2.ONE, distance_m * 0.99, 1.0)
+			var shader := Shader.new()
+			shader.code = "shader_type spatial;\nrender_mode unshaded;\nuniform float zero = 0.0;\nvoid fragment() { ALBEDO = vec3(%s); }" % value
+			var material := ShaderMaterial.new()
+			material.shader = shader
+			(view.get_child(-1) as MeshInstance3D).material_override = material
+			var image: Image = await _picture()
+			for y: int in range(18, 23):
+				for x: int in range(18, 23):
+					assert_almost_eq(image.get_pixel(x, y).r, DARK, 0.02, "%s at %.1f m: pixel %d, %d" % [value, distance_m, x, y])
+			for i: int in 2:
+				view.get_child(-1).free()
+
+
 func test_a_near_hull_keeps_its_details() -> void:
 	if not _gpu():
 		return

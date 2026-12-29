@@ -42,6 +42,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	_find_effects()
+	add_child(PixelWatch.new(world_environment))
 	apply_settings()
 	Settings.changed.connect(_on_setting_changed)
 	DebugConsole.registry.register_provider(&"post", ConsoleVars.new({

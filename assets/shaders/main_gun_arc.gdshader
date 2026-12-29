@@ -41,7 +41,7 @@ void vertex() {
 }
 
 void fragment() {
-	float off = abs(UV.y - 0.5) * 2.0;
+	float off = min(abs(UV.y - 0.5) * 2.0, 1.0);  // under MSAA an edge pixel may lie outside
 	float core = 1.0 - smoothstep(0.12, 0.42, off);
 	float glow = pow(1.0 - off, 2.0);
 	// The near end also narrows to a point inside the glow that sits on it, so no square end shows.

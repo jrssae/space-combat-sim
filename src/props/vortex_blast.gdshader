@@ -71,6 +71,7 @@ void vertex() {
 
 void fragment() {
 	vec3 light;
+	vec2 at = clamp(UV, 0.0, 1.0);  // under MSAA an edge pixel may lie outside
 	if (v_kind == FLASH) {
 		vec2 p = UV * 2.0 - 1.0;
 		float d = length(p);
@@ -78,12 +79,12 @@ void fragment() {
 		vec3 glow = mix(fading_color, flash_color, smoothstep(0.02, 0.4, v_level));
 		light = (mix(glow, vec3(1.0, 0.93, 0.97), smoothstep(0.1, 0.6, v_level)) * 3.2 * exp(-d * d * 42.0) + glow * (1.5 * exp(-d * d * 9.0) + 0.42 * exp(-d * 3.2))) * soft;
 	} else if (v_kind == RING) {
-		float streaks = pnoise(vec2(UV.x * 220.0, 0.5), 220.0) * pnoise(vec2(UV.x * 23.0, UV.y * 2.0 + 5.0), 23.0);
-		float front = (1.0 - UV.y) / 0.07;
-		light = ring_color * (1.5 * exp(-front * front) * smoothstep(0.0, 0.03, 1.0 - UV.y) + 0.4 * pow(UV.y, 3.0) * (0.4 + streaks));
+		float streaks = pnoise(vec2(at.x * 220.0, 0.5), 220.0) * pnoise(vec2(at.x * 23.0, at.y * 2.0 + 5.0), 23.0);
+		float front = (1.0 - at.y) / 0.07;
+		light = ring_color * (1.5 * exp(-front * front) * smoothstep(0.0, 0.03, 1.0 - at.y) + 0.4 * pow(at.y, 3.0) * (0.4 + streaks));
 	} else {
-		float across = 1.0 - abs(UV.y * 2.0 - 1.0);
-		light = mix(vec3(1.0, 0.72, 0.38) * 1.5, shred_color, smoothstep(0.0, 0.5, UV.x)) * across * (1.0 - UV.x);
+		float across = 1.0 - abs(at.y * 2.0 - 1.0);
+		light = mix(vec3(1.0, 0.72, 0.38) * 1.5, shred_color, smoothstep(0.0, 0.5, at.x)) * across * (1.0 - at.x);
 	}
 	ALBEDO = light * v_level;
 }

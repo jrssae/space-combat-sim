@@ -84,11 +84,14 @@ void fragment() {
 	float peak = max(glow.r, max(glow.g, glow.b));
 	vec3 way = at - eye;
 	if (part.x > 0.5) {
+		// Under MSAA a pixel at the tail's edge is worked out at its middle, which may lie outside the tube: seen edge-on, that is a place far
+		// beyond either end, and the light would grow without limit there (a white flash with a black middle).
+		float along = clamp(part.y, 0.0, 1.0);
 		vec2 across = normalize(way.xz + vec2(1e-6));
 		float middle = abs(dot(normalize(at.xz + vec2(1e-6)), across));  // 1 where the line of sight crosses the tail's axis
 		float side = length(way.xz) / max(length(vec3(way.x, way.y * slender, way.z)), 1e-6);  // 0 looking straight along it
-		float left = clamp(1.0 - part.y, 0.0, 1.0);
-		float light = pow(middle, 5.0) * exp(-3.2 * part.y) * left * smoothstep(0.0, 0.45, side);
+		float left = 1.0 - along;
+		float light = pow(middle, 5.0) * exp(-3.2 * along) * left * smoothstep(0.0, 0.45, side);
 		float white = 0.75 * pow(middle, 6.0) * left * left * left;
 		float thrust = thrust_of(engine);
 		ALBEDO = mix(glow, vec3(peak), white * heart_white) * light * tail_energy * mix(0.35, 1.0, thrust) * smoothstep(0.0, RAMP, thrust);
