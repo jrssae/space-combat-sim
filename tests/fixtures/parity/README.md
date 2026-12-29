@@ -451,3 +451,10 @@ from 0.7 km off Omega B. What moved (old → new): blasts 142 → 139, hits 139 
 **`beam_landing` was recorded again for pilots that fly round big hulls** (M10-T305): the fighters in the battle now keep to a way round the two Omegas. All 1 171
 beam hits are the same tick by tick; events 23 → 22 and the hulls' end state moved, the same numbers on two more runs. Without T305's commits the same
 code still gives the old recording, and every other recording matched as it was.
+
+**M10-T332 re-recorded `beam_landing`, `blast_landing`, `capital_rotors`, and `weapon_rows_battle` for the Omega alone**: its forward thrusters are open
+cups with collision of their own and many of its fittings have their true shape, which moved the ship's middle 4.1 m forward and 0.25 m up in the
+model. What moved in the first two: the points hits land at and the hulls' end states; the counts stay as they were. In `capital_rotors` only the
+Omega's rotating section moved, by less than 4 m in any coordinate. The battle of 15 Omegas goes otherwise once their guns and beams stand elsewhere (old → new): 1 449, 385,
+1 664, 2 240, 138, 498, 13 → 1 461, 386, 1 720, 2 789, 138, 561, 13. With the old Omega's asset the same code still matches all four
+earlier recordings, and the new ones came out alike on a second run. Recorded with M10-T141's command above, for each of the four tests.
