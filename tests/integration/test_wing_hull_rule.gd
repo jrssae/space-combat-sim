@@ -62,13 +62,14 @@ func _assert_flies_alone(type: StringName) -> void:
 	assert_false(get_tree().paused, "and it did not pause the game")
 
 
-# The comms menu refuses for want of a wing. Only a capital with turrets, a jump point of its own, a fade or a hold opens it, on
-# its own ship's orders (Q207), and no wing order is among them.
+# The comms menu refuses for want of a wing. Only a capital with turrets, a jump point of its own, a fade or a hold, or a freighter with
+# guns in its pods, opens it, on its own ship's orders (Q207, Q647), and no wing order is among them.
 func _assert_no_wing_orders_on_the_menu(type: StringName) -> void:
 	var refused: String = main.comms.open()
 	var capital: CapitalShip = main.own_ship.flown()
 	var orders: bool = capital != null and (TurretOrders.weapons_of(capital) > 0 or capital.can_open_jump_point()
 			or CapitalData.fades(capital.type_id) or (capital.poses != null and capital.poses.opens_by_order()))
+	orders = orders or main.combatant.gun_pods != null
 	if not orders:
 		assert_string_contains(refused, "no wing", "%s: the comms menu has no wing orders" % type)
 		return

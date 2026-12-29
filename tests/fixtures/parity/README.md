@@ -447,3 +447,7 @@ recording are byte for byte as they were.
 **A blast reaches no farther than a fifth past its fireball** (Q589, Q596): `blast_landing.json` recorded again from the native
 batch. At the old spacing only 29 blasts were left, so the scene stands closer: the fighter group stacked 16 m apart, the mine line
 from 0.7 km off Omega B. What moved (old → new): blasts 142 → 139, hits 139 → 100, events 131 → 128; every case run again.
+
+**`beam_landing` was recorded again for pilots that fly round big hulls** (M10-T305): the fighters in the battle now keep to a way round the two Omegas. All 1 171
+beam hits are the same tick by tick; events 23 → 22 and the hulls' end state moved, the same numbers on two more runs. Without T305's commits the same
+code still gives the old recording, and every other recording matched as it was.
