@@ -1,14 +1,3 @@
 [remap]
 
-importer="glsl"
-type="RDShaderFile"
-uid="uid://bk3e6pe7hpn5s"
-path="res://.godot/imported/pixel_watch.glsl-9fc99eebd06a498e6b64de3240b7761a.res"
-
-[deps]
-
-source_file="res://src/rendering/pixel_watch.glsl"
-dest_files=["res://.godot/imported/pixel_watch.glsl-9fc99eebd06a498e6b64de3240b7761a.res"]
-
-[params]
-
+importer="keep"

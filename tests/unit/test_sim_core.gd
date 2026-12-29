@@ -45,6 +45,7 @@ const BRAIN_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin::Vect
 ## kernels' rules; they import the row tables and the vector maths only. The core's shell (`surface_rows.rs`) reaches them.
 const SURFACE_KERNEL_FILE: String = "res://native/src/surface.rs"
 const SURFACE_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::rows::", "use crate::v3::"]
+const SURFACE_WAY_FILE: String = "res://native/src/surface/way.rs"  # the way a pilot takes round one
 const SOLID_POINT_FILE: String = "res://native/src/solid_point.rs"  # where a hull is solid, to aim at
 const SOLID_POINT_USE_ALLOWED: Array[String] = ["use crate::rows::", "use crate::surface::", "use super::*;"]
 const STATION_TARGET_FILE: String = "res://native/src/station_target.rs"  # where a station's attackers aim, for their brains and guns
@@ -244,9 +245,8 @@ func test_the_kernels_hold_no_engine_type() -> void:
 	assert_true(FileAccess.get_file_as_string("res://native/src/turret_rows.rs").contains("use crate::grid_kernels::"), "the turrets' shell reads the grid's kernels")
 	violations.append_array(_engine_free_violations(VOICE_KERNEL_FILE, KERNEL_FORBIDDEN, VOICE_KERNEL_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(RAM_TRACKER_FILE, KERNEL_FORBIDDEN, RAM_TRACKER_USE_ALLOWED))
-	violations.append_array(_engine_free_violations(SURFACE_KERNEL_FILE, KERNEL_FORBIDDEN, SURFACE_KERNEL_USE_ALLOWED))
-	violations.append_array(_engine_free_violations(SOLID_POINT_FILE, KERNEL_FORBIDDEN, SOLID_POINT_USE_ALLOWED) + _engine_free_violations("res://native/src/surface/way.rs", KERNEL_FORBIDDEN, SOLID_POINT_USE_ALLOWED))
-	violations.append_array(_engine_free_violations(STATION_TARGET_FILE, KERNEL_FORBIDDEN, STATION_TARGET_USE_ALLOWED))
+	violations.append_array(_engine_free_violations(SURFACE_KERNEL_FILE, KERNEL_FORBIDDEN, SURFACE_KERNEL_USE_ALLOWED) + _engine_free_violations(SURFACE_WAY_FILE, KERNEL_FORBIDDEN, SOLID_POINT_USE_ALLOWED))
+	violations.append_array(_engine_free_violations(SOLID_POINT_FILE, KERNEL_FORBIDDEN, SOLID_POINT_USE_ALLOWED) + _engine_free_violations(STATION_TARGET_FILE, KERNEL_FORBIDDEN, STATION_TARGET_USE_ALLOWED))
 	assert_true(FileAccess.get_file_as_string("res://native/src/surface_rows.rs").contains("use crate::surface;"), "the core's shell reads the surfaces")
 	for path: String in DOCK_KERNEL_FILES:
 		violations.append_array(_engine_free_violations(path, KERNEL_FORBIDDEN, DOCK_KERNEL_USE_ALLOWED))
