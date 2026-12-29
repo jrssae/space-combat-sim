@@ -37,6 +37,7 @@ const SHELLS: Dictionary[String, String] = {
 	"res://native/src/missile_racks.rs": "the fighters' missile racks' part of the ScsCapitalGuns class",
 	"res://native/src/mine_rows.rs": "the ScsMineRows class",
 	"res://native/src/native_probe.rs": "the ScsNativeProbe class",
+	"res://native/src/source_hash.rs": "no engine type, but reads files: the hash of the sources, shared with build.rs",
 	"res://native/src/metal_shaders.rs": "macOS only: calls the Objective-C runtime before the renderer starts",
 	"res://native/src/pilot_kernels.rs": "the ScsPilotKernels class",
 	"res://native/src/prey_rows.rs": "ScsSimCore methods",

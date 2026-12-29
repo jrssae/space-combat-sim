@@ -571,11 +571,34 @@ class NativeBuildStampTests(unittest.TestCase):
 
     def test_a_changed_source_rebuilds(self) -> None:
         self.assertEqual(self.native().returncode, 0)
-        os.utime(self.source, None)
-        os.utime(self.root / "bin" / self.lib, (1_000_000, 1_000_000))
+        # Older than the library, as a checkout copied with its file times may be: the content decides.
+        self.source.write_text("// changed\n")
+        os.utime(self.source, (1_000_000, 1_000_000))
         self.assertEqual(self.native("--check").returncode, 1)
         self.assertEqual(self.native().returncode, 0)
+        self.assertEqual(self.native("--check").returncode, 0)
         self.assertEqual((self.builds(), self.cleans()), (2, 1))
+        self.assertEqual(self.cargo_calls().count("clean --release --locked -p scs_native"), 2)
+
+    def test_touched_sources_alone_do_not_rebuild(self) -> None:
+        self.assertEqual(self.native().returncode, 0)
+        os.utime(self.source, (4_000_000_000, 4_000_000_000))
+        self.assertEqual(self.native("--check").returncode, 0)
+
+    def test_a_removed_source_rebuilds(self) -> None:
+        extra = self.source.with_name("extra.rs")
+        extra.write_text("// extra\n")
+        self.assertEqual(self.native().returncode, 0)
+        extra.unlink()
+        self.assertEqual(self.native("--check").returncode, 1)
+
+    def test_a_library_from_elsewhere_is_replaced(self) -> None:
+        self.assertEqual(self.native().returncode, 0)
+        library = self.root / "bin" / self.lib
+        library.write_text("another checkout's\n")
+        self.assertEqual(self.native("--check").returncode, 1)
+        self.assertEqual(self.native().returncode, 0)
+        self.assertEqual(library.read_text(), "lib\n")
 
     def test_the_windows_build_is_linux_only_and_checks_its_own_library(self) -> None:
         self.assertEqual(self.native().returncode, 0)

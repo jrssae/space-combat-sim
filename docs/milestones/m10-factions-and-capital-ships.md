@@ -376,7 +376,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T330](m10/T330.md) | F | The bait ship | T150 | Opus | in progress |
 | [T331](m10/T331.md) | A | Docking shots hold until clear | T110 | Sonnet | in progress |
 | [T332](m10/T332.md) | B | The Omega's hull against its models | T231 | Opus | in progress |
-| [T333](m10/T333.md) | A | An out-of-date native library is refused | - | Opus | in progress |
+| [T333](m10/T333.md) | A | An old native library is refused | - | Opus | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
@@ -384,7 +384,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T51](m10/T51.md) | F | EA Panama class, civilian cargo vessel | T19, T62 | Fable | done |
 | [T52](m10/T52.md) | F | EA Explorer class | T19, T62 | Fable | done |
 | [T53](m10/T53.md) | F | EA Asimov liner (Q84); liners in free-flight traffic (Q85) | T19, T62 | Fable | done |
-| T54 | F | not needed: reference removed by the maintainer, 2026-11-20 | - | - | not needed |
+| T54 | F | reference removed by the maintainer | - | - | not needed |
 | [T55](m10/T55.md) | F | EA construction tender | T19, T62 | Fable | done |
 | [T56](m10/T56.md) | F | EA mining transport (Q43), a variant of T53 | T53 | Fable | done |
 | [T57](m10/T57.md) | F | EA shuttle and EA atmospheric shuttle | T01, T62 | Fable | done |
@@ -399,7 +399,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T90](m10/T90.md) | G | Balance testing and adjustment | tracks A and F, T86, T43, T45, T46, T203, T204 | Opus | in progress |
 | [T48](m10/T48.md) | - | Integration, full suite, docs and acceptance | all | controller | in progress |
 
-"Before a hull starts" (working rules) adds T05, T07 and T61 to the hull rows.
+"Before a hull starts" (working rules) adds T05, T07, T61.
 
-Shared pages: the [hull-task checklist](m10/hull-task-checklist.md) for every hull task (T21 to T42, T50 to T60),
-and the task indexes for [T08 to T18](m10/T08-T18.md) and [T43 to T47](m10/T43-T47.md).
+Shared pages: the [hull-task checklist](m10/hull-task-checklist.md) (T21 to T42, T50 to T60)
+and the indexes for [T08 to T18](m10/T08-T18.md) and [T43 to T47](m10/T43-T47.md).

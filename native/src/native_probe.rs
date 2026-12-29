@@ -1,7 +1,9 @@
 // A trivial native class: proves the library loads, and measures what a call from GDScript costs.
 // gdext's `init` derive writes `base: base`, which clippy flags on the struct's `base` field.
 #![allow(clippy::redundant_field_names)]
+use crate::source_hash::hash_crate;
 use godot::prelude::*;
+use std::path::Path;
 
 /// Smoke test and boundary probe for the native seam (M4-T05a). GDScript reaches it through `NativeProbe`.
 #[derive(GodotClass)]
@@ -16,6 +18,19 @@ impl ScsNativeProbe {
     #[func]
     fn version() -> GString {
         GString::from(env!("CARGO_PKG_VERSION"))
+    }
+
+    /// The hash of the sources this library was built from.
+    #[func]
+    fn source_hash() -> GString {
+        GString::from(env!("SCS_SOURCE_HASH"))
+    }
+
+    /// The hash of the sources of the crate in the folder `path`, or "" when they cannot be read.
+    #[func]
+    fn hash_sources(path: GString) -> GString {
+        let hash = hash_crate(Path::new(&path.to_string()));
+        GString::from(&hash.unwrap_or_default())
     }
 
     /// Returns its argument: the cost of one call with one scalar each way.

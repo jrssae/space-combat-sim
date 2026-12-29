@@ -89,10 +89,10 @@ if (( staged == 1 )); then
         CARGO_TARGET_DIR="${dir}/.native-target" "${dir}/scripts/build_native.sh"
     elif [[ -n "${native_staged}" ]]; then
         echo "scratch_project.sh: WARNING staged changes touch native/ (e.g. ${native_staged%%$'\n'*}); the library copied from the main checkout was"
-        echo "  built from its working tree, not the staged sources. Rerun with --build-native (or run scripts/build_native.sh in the copy)."
+        echo "  built from its working tree, not the staged sources: the game refuses to start on it. Rerun with --build-native (or run scripts/build_native.sh in the copy)."
     else
         echo "scratch_project.sh: note the native library is a copy of the main checkout's bin/${LIBNAME}, built from its working tree;"
-        echo "  if other agents have uncommitted native/ changes, add --build-native for a library that matches HEAD."
+        echo "  if it was built from other native/ sources than HEAD's, the game refuses to start on it: add --build-native for a library that matches HEAD."
     fi
 
     cat <<EOF
