@@ -19,7 +19,9 @@ extends TestSteps
 ##   sweep showed between neighbouring counts; each seed's hits within a factor of two.
 ## - A cruiser (a Hyperion) against 12 invulnerable fighters, 30 s, seeds 11 to 18: their mean hull loss (damage over hull) within
 ##   15 %. One seed's loss swings by a third either way, more than the bound.
-## - Far missiles: a cruiser launching at a hostile Omega with interceptors, 180 s (it launches slowly): the share shot down within 15 %.
+## - Far missiles: four cruisers launching at a hostile Omega lying broadside to them, 180 s (they launch slowly). Its interceptors
+##   bear, but one alone still works: all of them stop nearly every torpedo, which would compare nothing. Near, some are shot down
+##   and some get through; far, the share shot down is within 15 %.
 ## Real pooled ships, drivers, Jolt, the hit resolver and the core, on the threaded step (M4-T37 ended Q54's both-schedules rule).
 ## The duel runs in the gate (a slow file); the even fight, the cruiser and the far missiles are balance tests (GUT_BALANCE=1,
 ## `scripts/run_tests.sh --balance`).
@@ -28,6 +30,12 @@ const SCHEDULES: Array[StringName] = [&"threaded"]  # M4-T37: the inline step an
 const SEEDS: Array[int] = [1, 2, 3]
 const FIGHT_TICKS: int = 1800
 const MISSILE_TICKS: int = 10800
+const MISSILE_CRUISERS: int = 4
+const MISSILE_ABREAST_M: float = 900.0
+## The interceptor left to the Omega, on the side that faces the cruisers.
+const MISSILE_INTERCEPTOR: String = "interceptor_stern_l"
+## The fewest torpedoes for a 15 % comparison to mean something.
+const MISSILE_LEAST: int = 100
 const CRUISER_SEEDS: Array[int] = [11, 12, 13, 14, 15, 16, 17, 18]
 const DUEL_SHOTS: int = 1000
 ## The engagements a duel samples, whatever the shot count: Q76's two-cannon Starfury fires twice the bolts, so 1 000 shots
@@ -327,26 +335,38 @@ func test_far_missiles_are_shot_down_at_the_rate_near_ones_are() -> void:
 		var tier: Dictionary = await _missile_fight(true, schedule)
 		gut.p("%s missiles: full fidelity %s; the tier %s" % [schedule, full, tier])
 		assert_true(bool(tier["tiered"]), "%s: the capitals fought as tier rows" % schedule)
-		assert_gt(int(full["launched"]), 10, "%s: missiles flew at full fidelity" % schedule)
+		for fight: Dictionary in [full, tier]:
+			assert_gte(int(fight["launched"]), MISSILE_LEAST, "%s: enough missiles flew" % schedule)
 		var share_full: float = float(full["shot_down"]) / float(full["launched"])
 		var share_tier: float = float(tier["shot_down"]) / maxf(float(tier["launched"]), 1.0)
+		assert_gt(share_full, 0.0, "%s: near, some are shot down" % schedule)
+		assert_lt(share_full, 1.0, "%s: near, some get through" % schedule)
 		assert_lte(absf(share_tier - share_full), FIGHT_TOLERANCE * share_full,
 				"%s: the share shot down within 15 %% (%.3f against %.3f)" % [schedule, share_tier, share_full])
 
 
-# A cruiser launching at an invulnerable hostile Omega with its interceptors, whose own guns are held, for `MISSILE_TICKS`:
-# what was launched and shot down.
+# `MISSILE_CRUISERS` launching at an invulnerable hostile Omega, broadside to them, whose own guns are held and whose interceptors
+# are lost but for `MISSILE_INTERCEPTOR`, for `MISSILE_TICKS`: what was launched and shot down.
 func _missile_fight(tier_on: bool, schedule: StringName) -> Dictionary:
 	await _world(0, 0, tier_on, schedule)
 	w.tier.seed_value = 5
-	var cap: CapitalShip = w.cruiser(Factions.EARTH_ALLIANCE, "CRUISER", FIGHT_AT)
-	var guard: CapitalShip = w.cruiser(Factions.RAIDERS, "GUARD", FIGHT_AT + Vector3(0.0, 300.0, -4000.0), Vector3.ZERO, &"ea_omega")
-	cap.damageable.invulnerable = true
+	var cruisers: Array[CapitalShip] = []
+	for i: int in MISSILE_CRUISERS:
+		var abreast: float = (float(i) - 0.5 * float(MISSILE_CRUISERS - 1)) * MISSILE_ABREAST_M
+		var cap: CapitalShip = w.cruiser(Factions.EARTH_ALLIANCE, "CRUISER %d" % (i + 1), FIGHT_AT + Vector3(abreast, 0.0, 0.0))
+		cap.damageable.invulnerable = true
+		cruisers.append(cap)
+	var guard: CapitalShip = w.cruiser(Factions.RAIDERS, "GUARD", FIGHT_AT + Vector3(0.0, 300.0, -4000.0), Vector3.ZERO, &"ea_omega",
+			Basis(Vector3.UP, PI / 2.0))
 	guard.damageable.invulnerable = true
+	for m: CapitalMount in guard.damage.mounts.values():
+		if m.kind == "interceptor" and m.name != MISSILE_INTERCEPTOR:
+			guard.damage.hit_mount(m.name, 2.0 * m.max_hp)
+	assert_true(guard.mount_works(MISSILE_INTERCEPTOR), "one interceptor still works")
 	var guns: CapitalGuns = CapitalGuns.of(w.world)
 	guns.hold(guard, true)
 	await _ticks(60)
-	var tiered: bool = cap.is_tier_parked() and guard.is_tier_parked()
+	var tiered: bool = guard.is_tier_parked() and cruisers.all(func(cap: CapitalShip) -> bool: return cap.is_tier_parked())
 	var far0: PackedInt64Array = guns.far_readouts()
 	guns.reset_stats()
 	await _ticks(MISSILE_TICKS)

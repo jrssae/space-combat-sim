@@ -1,7 +1,7 @@
 extends GutTest
 ## AC12, the dogfight (M3-T10): `data/scenarios/dogfight.json` (wing ALPHA, four allied Starfuries led by ALPHA 2, engage at
 ## will; raider groups RED and BLUE, three each, 4 km away; the player 3 km off to the side with `god on`, idle) ends with one
-## side destroyed within 6 sim minutes for each of five seeds (`Main.scenario_seed`), and the same seed flies the same fight
+## side destroyed within 6 sim minutes for at least four of five seeds (Q651) (`Main.scenario_seed`), and the same seed flies the same fight
 ## (every ship within 1e-3 m after 60 s). The real main scene, Jolt, the real drivers and resolvers; sim time sped up.
 
 const SCENARIO_PATH: String = "res://data/scenarios/dogfight.json"
@@ -9,6 +9,8 @@ const SCENARIO_PATH: String = "res://data/scenarios/dogfight.json"
 const SPEED_UP: float = 6.0
 const LIMIT_S: float = 360.0
 const SEEDS: Array[int] = [1, 2, 3, 4, 5]
+## The most of them that may still be fighting at the limit (Q651).
+const UNFINISHED_MOST: int = 1
 
 var _scale_backup: float = 1.0
 
@@ -86,7 +88,7 @@ func test_the_scenario_places_both_sides_in_their_wings() -> void:
 	await _close(main)
 
 
-func test_one_side_is_destroyed_within_six_minutes_for_every_seed() -> void:
+func test_one_side_is_destroyed_within_six_minutes_for_four_of_five_seeds() -> void:
 	if BalanceTests.skip(self):  # a balance judgement (GUT_BALANCE=1, scripts/run_tests.sh --balance)
 		return
 	var lines := PackedStringArray()
@@ -104,13 +106,8 @@ func test_one_side_is_destroyed_within_six_minutes_for_every_seed() -> void:
 			unfinished += 1
 		await _close(main)
 	gut.p("dogfight: " + "; ".join(lines))
-	# AC12's balance with M3-T13's default temperaments (raiders aggressive, BLUE reckless, Starfuries veteran) is the
-	# maintainer's to tune (2026-11-01): until then the runs are recorded and the test is pending, not failed.
-	if unfinished > 0:
-		pending("AC12 balance under review by the maintainer: %d of %d seeds did not finish in %.0f s" % [unfinished, SEEDS.size(),
-				LIMIT_S])
-	else:
-		assert_eq(unfinished, 0, "one side destroyed within %.0f s for every seed" % LIMIT_S)
+	assert_lte(unfinished, UNFINISHED_MOST, "one side destroyed within %.0f s for all but %d of %d seeds" % [LIMIT_S,
+			UNFINISHED_MOST, SEEDS.size()])
 
 
 func _positions(main: Main) -> Dictionary:

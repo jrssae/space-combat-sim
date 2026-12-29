@@ -940,7 +940,7 @@
   "centauri_vorchan_ii": {
    "task": "T26",
    "class": "cruiser",
-   "hull": 16200,
+   "hull": 15400,
    "damage_scale": 0.55,
    "jump": "own",
    "weapons": {

@@ -1,25 +1,23 @@
 extends GutTest
-## The defense grid's balance (M7-T07, D75, AC6): the grid alone beats 12 raiders, or one capital ship (M4's capital stand-in in
-## M7), as long as the enemy stays in its fire. "Beats" means the whole enemy force destroyed within the fight's limit; the
-## station is never destroyed (Q5). Seeded and headless through the native core, three seeds each, as Q31 pinned the Saturns.
-## A balance file, so behind `GUT_BALANCE`.
+## The defense grid's balance (M7-T07, D75, AC6): the grid alone beats 12 raiders, or one capital ship, a Hyperion. The raid is
+## beaten when every raider is destroyed, the Hyperion when it is destroyed, disabled or gives the fight up (Q304), each within
+## the fight's limit; the station is never destroyed (Q5). Seeded and headless through the native core, three seeds each, as Q31
+## pinned the Saturns. A balance file, so behind `GUT_BALANCE`.
 ##
 ## - **The raid**: 12 raiders on the raider profile dive from a loose box 0.9 to 1.7 km up and forward of a point 450 m over the
 ##   ramp's heavy cannon, ordered to attack the station itself (M7-T10: they aim at the grid's mounts, go round the hull
-##   and none may ram it or hang beside it). Their hits set the grid weapons free; the grid answers. Tuned (maintainer, after
-##   T07) so the grid takes 90 to 120 s on the three seeds' mean, each seed 75 to 140 s, and a section shows damage (Q78's bar).
-## - **The capital**: a cruiser stand-in holding station 2.2 to 2.7 km off the bow tower (placed by the seed). The stand-in's own director picks fighters
-##   only, so this file fires its weapons at the bow (its eight guns' bolts once a second each, its two beams every 2 s, a
-##   missile every 3 s): the interceptors' pulses take its bolts and missiles, its beams get through (D75).
+##   and none may ram it or hang beside it). Their hits set the grid weapons free; the grid answers, in about a minute (Q525),
+##   and a section shows damage at some time in the fight (Q78's bar; the repair bots may mend it before the end).
+## - **The capital**: a real Hyperion with nothing aboard, fought by its own captain from 2.2 to 2.7 km off the bow tower (placed by
+##   the seed). The interceptors' pulses take some of its shots, and some land.
 ## - **The interceptors' proof** (M7-T41): the same raid with the batteries parked does clearly more damage to the station, over
 ##   the three seeds together (one seed alone may not: the raid is chaotic).
 
 const RAID_SIZE: int = 12
 const RAID_LIMIT_S: float = 180.0
-## The maintainer's bands for the raid (after T07), s: the three seeds' mean, and each seed. The fight is chaotic, so one seed
-## may stray further than the mean.
-const RAID_MEAN_BAND_S: Vector2 = Vector2(90.0, 120.0)
-const RAID_SEED_BAND_S: Vector2 = Vector2(75.0, 140.0)
+## About a minute (Q525), s: a quarter either way for the three seeds' mean, and half for one seed, since the fight is chaotic.
+const RAID_MEAN_BAND_S: Vector2 = Vector2(45.0, 75.0)
+const RAID_SEED_BAND_S: Vector2 = Vector2(30.0, 90.0)
 ## The least a raid's worst-hit section must lose, as a share of its points. The raiders' bolts mostly land on the grid's mounts,
 ## which since Q72 take them alone, so the sections show little (0.1 to 3 %): Q78 lowered the bar from 3 % to any mark at all
 ## until the later rebalance.
@@ -30,7 +28,7 @@ const RAIDER: StringName = &"raider_fighter"
 ## Where the raid forms up: over this mount, this high. Its objective is the station (M7-T10; T07 needed a decoy here, because
 ## raiders near the hull stalled beside it).
 const RAID_OVER: String = "S3-H"
-## The bow deck in front of the bow tower, in the frame's frame: what the capital stands off and fires at.
+## The bow deck in front of the bow tower, in the frame's frame: what the capital starts before.
 const BOW_DECK: Vector3 = Vector3(0.0, 927.0, -9055.0)
 const RAID_UP_M: float = 450.0
 const RAIDER_AI: Dictionary = {"type": "ai", "profile": "raider", "orders": "attack", "objective": Station.DISPLAY_NAME}
@@ -38,19 +36,7 @@ const RAIDER_AI: Dictionary = {"type": "ai", "profile": "raider", "orders": "att
 ## flying time that may be spent so, and the fewest metres any raider may come to the hull without it being a scrape.
 const HANG_MPS: float = 8.0
 const HANG_SHARE_MAX: float = 0.05
-const CAPITAL_CLASS: StringName = &"cruiser"
-## The capital is a plain box armed by this file: eight guns along its spine, top and bottom in turn, two beams at its bow and
-## a missile launcher, each on its own cadence. Offsets are in its own frame, m.
-const GUNS: int = 8
-const GUN_INTERVAL_S: float = 1.0
-const GUN_MPS: float = 1000.0
-const BEAMS: Array[Vector3] = [Vector3(15.0, 22.0, -135.0), Vector3(-15.0, 22.0, -135.0)]
-const BEAM_INTERVAL_S: float = 2.0
-const BEAM_RANGE_M: float = 3000.0
-const BEAM_DAMAGE: float = 25.0
-const MISSILE_INTERVAL_S: float = 3.0
-const MISSILE_MPS: float = 350.0
-const MISSILE_LIFETIME_S: float = 20.0
+const CAPITAL_TYPE: StringName = &"ea_hyperion"
 ## Ticks per real tick: the physics rate and the time scale raised together, so each step is still 1/60 s of sim time.
 const SPEED_UP: float = 8.0
 ## The parked raid's station damage over the three seeds, at least this many times the raid's with the batteries (M7-T41).
@@ -112,11 +98,11 @@ func test_the_grid_alone_beats_one_capital() -> void:
 			pending("the babylon5_station_ref asset is not generated")
 			return
 		lines.append("seed %d %s" % [seed_value, _line(f)])
-		assert_true(bool(f["won"]), "seed %d: the capital destroyed inside %.0f s (%s)" % [seed_value, CAPITAL_LIMIT_S, _line(f)])
-		assert_gt(int(f["intercepts"]), 0, "seed %d: its bolts and missiles were shot down" % seed_value)
-		assert_gt(int(f["beam_hits"]), 0, "seed %d: its beams got through" % seed_value)
+		assert_true(bool(f["won"]), "seed %d: the Hyperion beaten inside %.0f s (%s)" % [seed_value, CAPITAL_LIMIT_S, _line(f)])
+		assert_gt(int(f["intercepts"]), 0, "seed %d: some of its shots were shot down" % seed_value)
+		assert_gt(float(f["station_lost"]), 0.0, "seed %d: some of its shots got through" % seed_value)
 		assert_lt(float(f["worst_section"]), 1.0, "seed %d: no section lost" % seed_value)
-	gut.p("BALANCE grid vs one %s stand-in:\n    %s" % [CAPITAL_CLASS, "\n    ".join(lines)])
+	gut.p("BALANCE grid vs one %s:\n    %s" % [CAPITAL_TYPE, "\n    ".join(lines)])
 
 
 func test_the_interceptors_save_the_station_damage() -> void:
@@ -171,10 +157,10 @@ func _fight(seed_value: int, capital: bool, parked: bool = false) -> Dictionary:
 	var enemies: Array[Node3D] = []
 	var hulls: Array[Damageable] = []
 	var rammed: Array[int] = [0]
-	var cap: BoxCapital = null
+	var cap: CapitalShip = null
 	if capital:
-		cap = BoxCapital.create(CAPITAL_CLASS, Factions.RAIDERS, "CRUISER", Vector3.ZERO)
-		cap.world = scene.world
+		cap = CapitalShip.create(CAPITAL_TYPE, Factions.RAIDERS, "HYPERION", Vector3.ZERO)
+		BenchShips.empty_hangar(cap)
 		var rng := RandomNumberGenerator.new()
 		rng.seed = seed_value
 		var at: Vector3 = bow + Vector3(rng.randf_range(-400.0, 400.0), rng.randf_range(300.0, 700.0),
@@ -201,16 +187,13 @@ func _fight(seed_value: int, capital: bool, parked: bool = false) -> Dictionary:
 	var hang_ticks: int = 0
 	var flown_ticks: int = 0
 	var nearest_m: float = INF
-	var beam_hits: Array[int] = [0]
 	# The grid's hits on the enemy by gun kind, told apart by their damage.
 	var grid_hits: Array[int] = [0, 0]
 	var light_damage: float = station.grid.of_kind(StationGrid.Kind.LIGHT)[0].weapon.damage
 	var heavy_damage: float = station.grid.of_kind(StationGrid.Kind.HEAVY)[0].weapon.damage
 	var station_id: int = station.get_instance_id()
 	scene.resolver.hit_resolved.connect(func(info: HitInfo) -> void:
-		if cap != null and info.shooter_id == cap.get_instance_id() and info.damage == BEAM_DAMAGE:
-			beam_hits[0] += 1
-		elif info.faction == Factions.EARTH_ALLIANCE and info.target_id != station_id:
+		if info.faction == Factions.EARTH_ALLIANCE and info.target_id != station_id:
 			grid_hits[0] += 1 if info.damage == light_damage else 0
 			grid_hits[1] += 1 if info.damage == heavy_damage else 0)
 	scene.attach()
@@ -221,39 +204,24 @@ func _fight(seed_value: int, capital: bool, parked: bool = false) -> Dictionary:
 	await get_tree().physics_frame
 	var t0: float = SimClock.now()
 	var limit: float = CAPITAL_LIMIT_S if capital else RAID_LIMIT_S
-	var next_gun: Array[float] = []
-	if cap != null:
-		for k: int in GUNS:
-			next_gun.append(t0 + GUN_INTERVAL_S * float(k) / float(GUNS))
-	var next_beam: float = t0
-	var next_missile: float = t0 + 0.5
 	Engine.physics_ticks_per_second = roundi(60.0 * SPEED_UP)
 	Engine.time_scale = SPEED_UP
 	Engine.max_physics_steps_per_frame = maxi(_steps_backup, roundi(SPEED_UP))
 	var won: bool = false
+	var worst: float = 0.0
 	var in_fire_ticks: int = 0
 	var ticks: int = 0
 	var kills_at := PackedInt32Array()
 	while SimClock.now() - t0 < limit:
 		await get_tree().physics_frame
 		ticks += 1
-		var dead: int = hulls.filter(func(h: Damageable) -> bool: return h.hull.destroyed).size()
+		worst = maxf(worst, _worst_section(station))
+		var dead: int = hulls.filter(_is_out.bind(cap)).size()
 		while kills_at.size() < dead:
 			kills_at.append(roundi(SimClock.now() - t0))
 		if dead == hulls.size():
 			won = true
 			break
-		if cap != null and not cap.damageable.hull.destroyed:
-			var now: float = SimClock.now()
-			_hold_still(cap)
-			_capital_fire(cap, station, now, next_gun)
-			if now >= next_beam:
-				next_beam += BEAM_INTERVAL_S
-				for k: int in BEAMS.size():
-					_beam(cap, k, _aim(station, k), now, scene.bolts)
-			if now >= next_missile:
-				next_missile += MISSILE_INTERVAL_S
-				_missile(cap, station, scene, now)
 		in_fire_ticks += 1 if _any_in_fire(station, enemies, hulls) else 0
 		if cap == null and ticks % 6 == 0:
 			for i: int in enemies.size():
@@ -267,79 +235,23 @@ func _fight(seed_value: int, capital: bool, parked: bool = false) -> Dictionary:
 					nearest_m = minf(nearest_m, d)
 	_restore_speed()
 	var r: PackedInt64Array = station.grid.readouts()
-	var left: int = hulls.filter(func(h: Damageable) -> bool: return not h.hull.destroyed).size()
+	var left: int = hulls.filter(func(h: Damageable) -> bool: return not _is_out(h, cap)).size()
 	var f: Dictionary = {"won": won, "time_s": SimClock.now() - t0, "left": left, "light": r[0], "heavy": r[1],
 			"intercepts": r[2], "missiles": r[3], "blocked": r[4], "pulses": r[5], "station_lost": health_before - _health(station),
-			"beam_hits": beam_hits[0], "in_fire": float(in_fire_ticks) / float(maxi(ticks, 1)),
-			"capital_hull": cap.damageable.hull.fraction() if cap != null else -1.0,
-			"knocked_out": station.grid.knocked_out().size(), "worst_section": _worst_section(station),
+			"in_fire": float(in_fire_ticks) / float(maxi(ticks, 1)),
+			"capital_hull": cap.damageable.hull.fraction() if is_instance_valid(cap) else -1.0,
+			"knocked_out": station.grid.knocked_out().size(), "worst_section": worst,
 			"light_hits": grid_hits[0], "heavy_hits": grid_hits[1], "kills_at": kills_at, "rammed": rammed[0],
 			"hanging": float(hang_ticks) / float(maxi(flown_ticks, 1)), "nearest_m": nearest_m}
 	await scene.free_scene(get_tree())
 	return f
 
 
-# The capital's guns, each on its cadence, at the bow from where it sits.
-func _capital_fire(cap: BoxCapital, station: Station, now: float, next_gun: Array[float]) -> void:
-	for k: int in GUNS:
-		if now < next_gun[k]:
-			continue
-		next_gun[k] += GUN_INTERVAL_S
-		var from: Vector3 = cap.to_global(_gun_at(cap, k))
-		var direction: Vector3 = (_aim(station, k) - from).normalized()
-		SimCore.current().add_bolt(from, cap.linear_velocity + direction * GUN_MPS, cap.faction, cap.get_instance_id(),
-				_weapon(10.0, 4.2, Projectile.KIND_BOLT), now)
-
-
-# Where gun `k` sits: along the spine, on top and underneath in turn.
-static func _gun_at(cap: BoxCapital, k: int) -> Vector3:
-	var half: Vector3 = cap.half_extents()
-	var along: float = lerpf(-0.4, 0.4, float(k / 2) / float(GUNS / 2 - 1)) * cap.length_m()
-	return Vector3(0.0, (half.y + 3.0) * (1.0 if k % 2 == 0 else -1.0), along)
-
-
-# The capital's engines hold it where it is, with at most 2 m/s^2.
-static func _hold_still(cap: BoxCapital) -> void:
-	cap.apply_central_force(cap.mass * ((cap.cruise_velocity - cap.linear_velocity) / 5.0).limit_length(2.0))
-
-
-static func _weapon(damage: float, lifetime_s: float, kind: StringName) -> WeaponSpec:
-	var weapon := WeaponSpec.new()
-	weapon.damage = damage
-	weapon.lifetime_s = lifetime_s
-	weapon.hit_radius_m = Projectile.hit_radius_for(kind)
-	return weapon
-
-
-# Beam `k` toward `at`, its full length in one tick.
-func _beam(cap: BoxCapital, k: int, at: Vector3, now: float, bolts: Node3D) -> void:
-	var from: Vector3 = cap.to_global(BEAMS[k])
-	var beam := (load(Projectile.SCENE_PATH) as PackedScene).instantiate() as Projectile
-	bolts.add_child(beam)
-	beam.configure(_weapon(BEAM_DAMAGE, 0.1, Projectile.KIND_BEAM))
-	beam.shooter_id = cap.get_instance_id()
-	beam.faction = cap.faction
-	beam.fire_beam(from, from + (at - from).normalized() * BEAM_RANGE_M, now)
-
-
-# A missile from the capital's bow straight at the bow's hull, unguided: its target does not move.
-func _missile(cap: BoxCapital, station: Station, scene: TurretScene, now: float) -> void:
-	var from: Vector3 = cap.global_position - cap.global_basis.z * (cap.length_m() * 0.5 + 10.0)
-	var missile := (load(Projectile.SCENE_PATH) as PackedScene).instantiate() as Projectile
-	scene.bolts.add_child(missile)
-	missile.configure(_weapon(40.0, MISSILE_LIFETIME_S, Projectile.KIND_MISSILE))
-	missile.set_kind(Projectile.KIND_MISSILE)
-	missile.shooter_id = cap.get_instance_id()
-	missile.faction = cap.faction
-	missile.launch(from, (_aim(station, 0) - from).normalized() * MISSILE_MPS, now)
-
-
-# Where the capital aims: just under the bow deck's grid mounts, on the hull (its twins and its two interceptors).
-func _aim(station: Station, k: int) -> Vector3:
-	var names: Array[String] = ["S1-Ts", "S1-Tp", "S1-I", "S2-I"]
-	var entry: Dictionary = station.hardpoints.mount(names[k % names.size()])
-	var under: Vector3 = (entry["position"] as Vector3) - (entry["up"] as Vector3).normalized() * 4.0
-	return station.to_world(under, String(entry["body"]))
+# Whether an enemy is out of the fight: a raider destroyed; the capital destroyed, disabled, or giving the fight up.
+static func _is_out(hull: Damageable, cap: CapitalShip) -> bool:
+	if cap == null or not is_instance_valid(cap) or not cap.is_inside_tree():
+		return cap != null or hull.hull.destroyed
+	return hull.hull.destroyed or cap.is_hulk() or TierWorld.has_given_up(cap)
 
 
 # Whether some live enemy is inside a light gun's range of its mount (a capital: a heavy cannon's).
@@ -376,7 +288,7 @@ func _restore_speed() -> void:
 
 
 static func _line(f: Dictionary) -> String:
-	return "%s at %.1f s, %d left, in fire %.0f %%, light %d (%d hits), heavy %d (%d hits) shots, kills at %s s, pulses %d, shot down %d (missiles %d), blocked %d, beams through %d, station lost %.0f (worst section %.0f %%), mounts knocked out %d, capital hull %.0f %%, rammed %d, hanging %.1f %%, nearest %.0f m" % [
+	return "%s at %.1f s, %d left, in fire %.0f %%, light %d (%d hits), heavy %d (%d hits) shots, kills at %s s, pulses %d, shot down %d (missiles %d), blocked %d, station lost %.0f (worst section %.0f %%), mounts knocked out %d, capital hull %.0f %%, rammed %d, hanging %.1f %%, nearest %.0f m" % [
 		"WIN" if bool(f["won"]) else "LOSS", float(f["time_s"]), int(f["left"]), 100.0 * float(f["in_fire"]), int(f["light"]),
-		int(f["light_hits"]), int(f["heavy"]), int(f["heavy_hits"]), f["kills_at"], int(f["pulses"]), int(f["intercepts"]), int(f["missiles"]), int(f["blocked"]), int(f["beam_hits"]),
+		int(f["light_hits"]), int(f["heavy"]), int(f["heavy_hits"]), f["kills_at"], int(f["pulses"]), int(f["intercepts"]), int(f["missiles"]), int(f["blocked"]),
 		float(f["station_lost"]), 100.0 * float(f["worst_section"]), int(f["knocked_out"]), 100.0 * float(f["capital_hull"]), int(f["rammed"]), 100.0 * float(f["hanging"]), float(f["nearest_m"])]

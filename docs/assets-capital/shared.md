@@ -581,7 +581,7 @@ of the hull does that many times its own damage.
 | Nova T23 | dreadnought | 37 000 | 4 pulse_cannon_fixed F (Q71, no beams), 10 pulse_cannon_swivel (4 fore, 4 aft, 2 hangar) | 4 pods | 24 Starfuries | | 1 |
 | Warlock T24 | dreadnought | 53 000 | 2 particle_cannon_heavy X; 12 torpedo; 6 railgun T; 6 plasma_medium T; 12 particle_cannon_light T | 12 | 12 Starfuries, 2 shuttles | | 2.6 |
 | G'Quan T25 | capital | 33 000 | 2 heavy_laser F; 2 twin_particle F; 2 energy_mine A | | 24 Frazi (Q225) | energy | 0.71 |
-| Vorchan, II T26 | cruiser | 9 000; 16 200 | 2 plasma_accelerator X (bursts of 4); 6 light_particle F; the II's 1.8 x | | | | 0.55; 0.55 |
+| Vorchan, II T26 | cruiser | 9 000; 15 400 | 2 plasma_accelerator X (bursts of 4); 6 light_particle F; the II's damage 1.8 x | | | | 0.55; 0.55 |
 | Primus T27 | capital | 44 000 | 4 ion_cannon T; 4 light_particle T | | | | 1 |
 | Sharlin T28 | capital | 90 000 | 6 neutron_cannon, 4 ahead and 2 astern; 13 fusion_cannon | | 15 Nial | | 2.1 |
 | Sunhawk T29 | cruiser | 5 000 | 1 particle_beam X; 4 plasma_medium X; 12 missile of 6.7 (Q237) | | | | 1 |
@@ -726,10 +726,10 @@ Recharge by `capitals.json` category:
 | B9 | 12 Starfuries vs a Sunhawk (96 to 40) | the squadron wins at least 4 of 5, losing half or fewer |
 | B10, B17 | 12 / 24 Starfuries vs an Omega, none launched, ordered to press | twelve lose / 24 win 3 to 7 of 10 (Q510), the winner half gone |
 | B11 | 12 Starfuries vs a Sharlin | the squadron aborts after losing 6 within 10 min; the Sharlin keeps 40 % hull or more |
-| B12 | strike carrier + 6 Delta-Vs vs a Hyperion with its 6 Starfuries guarding 2 Saturns | the raid fails in at least 2 of 3 (1 Saturn lost or none) and the carrier jumps out |
+| B12 | strike carrier + 6 Delta-Vs vs a Hyperion with its 6 Starfuries guarding 2 Saturns | the raid always fails, no Saturn is lost; the carrier may escape (Q651) |
 | B13 | 2 strike carriers vs an Omega | the carriers withdraw within 180 s; the Omega keeps 95 % or more |
 | B14 | EA (Omega, Hyperion, 12 Starfuries) vs Centauri (Primus, 2 Vorchans, 8 Sentri) | the Centauri win at least 3 of 5; 150 to 360 s |
-| B15 | small battlecrab vs 3 Omegas | either side wins 1 to 4 of 5; 180 to 480 s |
+| B15 | small battlecrab vs 3 Omegas | it wins at most 4 of 5 (Q651); 180 to 480 s |
 | B16 | Nova vs Omega | the Omega wins at least 3 of 5; 240 to 540 s |
 | N, C, P | the newer hulls, pairs, and platforms | by the scores |
 | X1 | exile warship vs Hyperion | the exile warship wins at least 4 of 5 |

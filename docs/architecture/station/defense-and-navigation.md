@@ -175,7 +175,9 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
   (`StationAlert.hostiles_within`, its own 30 km) and says `ONLINE, STANDING BY` while the grid waits for the alert. The station
   tour's gun stops bring the grid up without the alert (Q175: `StationGrid.set_demo`, from the stop before them until the tour
   leaves them or ends; Control's switch and power still rule). Civilians within the radius that fled wait for the same all
-  clear (Q178; §18.11). Balance on this layout is M10-T157's (`test_station_grid_balance` fails it today).
+  clear (Q178; §18.11). `test_station_grid_balance` holds the balance on this layout: 12 raiders last
+  about a minute (Q525), and a Hyperion is beaten within 5 min. One check of it
+  still fails: a raid leaves no mark on any section, for its bolts land on the mounts.
   `test_station_grid_layout`.
 - **Mounts as target points** (for T10's raids). `ScsSimCore.grid_points()` gives `[slots, kinds, World places, alive]` for
   every grid mount in slot order from the rows as they stand (`grid_kernels::mount_points`; alive = bound to a usable row,

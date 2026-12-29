@@ -326,7 +326,10 @@ func _watch(cap: CapitalShip, side: int) -> void:
 				_watch(piece, side))
 	cap.damage.section_changed.connect(func(section: String, state: int) -> void:
 		if state >= CapitalSection.State.DISABLED:
-			d["lost"].append([snappedf(_now(), 0.1), section, cap.damage.sections[section].kind]))
+			d["lost"].append([snappedf(_now(), 0.1), section, cap.damage.sections[section].kind])
+		_note_crippled(d))
+	cap.damage.drive_changed.connect(_note_crippled.bind(d))
+	cap.damage.mount_lost.connect(func(_mount: String) -> void: _note_crippled(d))
 	cap.damage.blew.connect(func(section: String) -> void: _out(d, "blew: " + String(cap.damage.sections[section].kind)))
 	cap.damage.disabled.connect(func() -> void:
 		_out(d, "disabled: " + ("bridge" if not cap.damage.has_bridge() else "reactor" if cap.damage.reactor_shut_down() else "hull")))
@@ -336,6 +339,17 @@ func _watch(cap: CapitalShip, side: int) -> void:
 	CapitalBrains.of(main.world).withdrew.connect(func(ship: CapitalShip, via: StringName) -> void:
 		if ship == cap:
 			_out(d, "away: " + String(via)))
+
+
+# When a ship first has no engine left that works, and when no gun against warships: single engines and mounts go without
+# their section, so `lost` does not show it. Only reads.
+func _note_crippled(d: Dictionary) -> void:
+	var cap: CapitalShip = d["ship"]
+	if not d.has("engines_out_s") and not cap.damage.engine_shares.is_empty() and cap.damage.engine_share() <= 0.0:
+		d["engines_out_s"] = snappedf(_now(), 0.1)
+		d["engines_out_hull"] = _hull(cap)
+	if not d.has("guns_out_s") and CapitalBrainSpec.is_disarmed(cap):
+		d["guns_out_s"] = snappedf(_now(), 0.1)
 
 
 static func _took(d: Dictionary, cause: String, applied: float) -> void:
@@ -552,7 +566,8 @@ func _ship_line(d: Dictionary) -> Dictionary:
 	var here: bool = is_instance_valid(cap)
 	var out: Dictionary = {"side": SIDES[d["side"]], "type": d["type"], "how": d["how"] if not String(d["how"]).is_empty() else ("running" if d.has("off_s") else "fights"),
 			"hull": d.get("hull", _hull(cap)), "out_s": d.get("out_s", -1.0), "off_s": d.get("off_s", -1.0), "off_hull": d.get("off_hull", -1.0),
-			"off_vital": d.get("off_vital", {}), "lost": d["lost"], "taken": {}}
+			"off_vital": d.get("off_vital", {}), "lost": d["lost"], "engines_out_s": d.get("engines_out_s", -1.0),
+			"engines_out_hull": d.get("engines_out_hull", -1.0), "guns_out_s": d.get("guns_out_s", -1.0), "taken": {}}
 	for cause: String in d["taken"]:
 		out["taken"][cause] = roundi(d["taken"][cause])
 	if here and cap.is_inside_tree():
