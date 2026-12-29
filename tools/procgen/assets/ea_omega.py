@@ -447,8 +447,8 @@ def _with_marks(m: cp.Module) -> cp.Module:
 
 
 def markings(look: str = DEFAULT_LOOK) -> tuple:
-    """What the hull's maps bake beyond the plating: the floods' pools (the crease band is the style's, Q109)."""
-    return tuple(marks.flood_pools())
+    """What the hull's maps bake beyond the plating: the floods' pools and the tail beam's rungs (the crease band is the style's, Q109)."""
+    return (*marks.flood_pools(), *marks.ladder(ea_omega_style(look).style.material("hull").albedo))
 
 
 def spec(look: str = DEFAULT_LOOK, drum_deg: float = REST_DRUM_DEG) -> cap.CapitalSpec:

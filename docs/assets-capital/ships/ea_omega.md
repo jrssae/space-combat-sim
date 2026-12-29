@@ -265,6 +265,8 @@ z 287.4 m; its emblem y -34.9 to -14.4 m, z 268.6 to 326 m). Over the name a flo
 name and the board too (`shared.md`, `marks[]`); under the emblem one stands on a short bracket; their pools are baked. The
 name letter painted flush low on the leaning panel (the raised board the Agamemnon has behind it is left off, Q109); red beacons at the
 dorsal mast's, keel mast's and probe's tips (each standing on its tip's collision);
+the twelve rungs across the tail beam's opening, 1.95 m wide and 4.1 m apart as the Agamemnon's, light on a dark patch baked on the cheeks beside the
+opening and the bars behind it (`ladder`; paint alone, no geometry; the style's `clean_edges` keeps them whole across a long face's diagonal);
 black and yellow warning stickers (`core/hull_decals.HAZARD`, drawn in code) on the spine's core beside the fore collar and the
 housing; the nacelles' rings in the look's rust paint (the Agamemnon's red-orange engines, toned to the stills). Every mark is
 lifted onto the outermost built face along its normal (`ea_omega._marks_on_faces` in `tools/procgen/assets/ea_omega.py`, within 8 m, 5 cm proud), so no mark sits
