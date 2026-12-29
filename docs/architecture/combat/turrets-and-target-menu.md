@@ -69,8 +69,8 @@ M4-T20's weapon kernels (since then cut to the aim maths, M10-T45) rather than i
   own ship's volumes. Every turreted ship has it.
 - **Guns that hide in cargo pods** (`src/combat/gun_pods.gd`, `GunPods`; EAS Jack-in-the-Box, M10-T330). A `turrets[]` entry with a `rig` has a
   model and a weapon of its own (`GunPods.rigged`); one whose `chunk` is a cargo pod starts stowed.
-  - *Shut or open.* Shut, the pods' eight guns neither aim nor fire and the flank turrets answer attackers as above. Open, all ten hunt any hostile
-    in reach. Only `order_open` opens them; no attacker and no computer's pilot does. `set_ship_turret_orders` tells the core whether a ship's
+  - *Shut or open.* Shut, the pods' eight guns neither aim nor fire; open, they do. The flank turrets go for any hostile in reach either way, unless told to
+    cease fire. Only `order_open` opens them; no attacker and no computer's pilot does. `set_ship_turret_orders` tells the core whether a ship's
     turrets hold and whether they hunt.
   - *Interceptor.* A mount of kind `TurretMount.SHIP_BATTERY` works under every order and shoots only at bolts and missiles whose path meets its own ship.
   - *A pod shot off.* A pod has `pod_share` of the hull's points; a hit on it costs the hull `subsystem_hull_share` of that. At 0 it leaves the

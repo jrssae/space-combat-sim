@@ -15,6 +15,8 @@ extends Node3D
 signal shot_fired(at: Vector3)
 ## An interceptor battery's pulse met a projectile at `point` (World frame), M7-T07 and M7-T41; `color` is the projectile's.
 signal intercepted(point: Vector3, color: Color)
+## The mount joined a core, its first or a new one that knows nothing of its ship yet.
+signal bound
 
 ## `grid_kind` of a ship's own interceptor battery (the core's `grid_kernels::MOUNT_SHIP_BATTERY`): it guards the ship it stands on.
 const SHIP_BATTERY: int = 5
@@ -468,6 +470,7 @@ func _bind() -> void:
 			_sim.core.set_turret_out(s, true)
 		if not can_process():
 			_sim.core.set_turret_live(s, false)
+	bound.emit()
 
 
 func _unbind() -> void:
