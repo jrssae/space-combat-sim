@@ -334,10 +334,16 @@ for it (T16). Its guns and launchers fire there as seeded rolls, its beams by th
   surface goes by the hull's name) when the line reaches that first, or on 0.7 of a fighter's sphere. The aim is the brain's
   subsystem, else where the line to the centre meets the hull or such a piece, else its largest volume.
   A launcher's salvo is rounds that arrive after their flight (`Round`), with the warhead's blast at its centre added to the hit
-  (`set_warheads`, from `BlastTable`): out there no blast row goes off. Each of the target's working
-  batteries may take a shot at its hull, by how much of the shot's last way it can turn to and see past its own hull (`Guard.watch_m`) and how fast the
-  shot flies: `PULSE_TAKES` (0.165) for every pulse it has time for, fitted to an Omega's shots in play at an Omega and at a Nova, to the power of the
-  shot's toughness (`take_chance`). Friendly fire and a disguised shooter's shots are not taken (Q81).
+  (`set_warheads`, from `BlastTable`): out there no blast row goes off. The target's working batteries take shots at its hull along the
+  part of their last way each can turn to and see past its own hull (`Guard.watch`). Friendly fire and a disguised shooter's shots are not taken (Q81).
+- **Rounds share the batteries' pulses** (`native/src/capital_far_pulses.rs`, engine-free, under the guard). Each battery keeps a book of its spent cycles. A
+  round is settled as it lands, in landing order: it takes the earliest cycles left free while it was under fire (at most `INTERCEPT_HORIZON_S`), a
+  pulse for every hit it needs, and one more for each miss, once that is seen (`COVER_SLACK_S`). Inside the hull's bounding sphere the near batteries
+  reckon a guided round as landing now, so no pulse on its way counts and they fire on until it is down; the far ones do the same (`Threat.close_s`). A pulse's chance to meet comes from its spread, the
+  distance and both radii. So a salvo saturates a battery as near, with no fitted number; `capital_intercepts::tests::far_share` holds it
+  to the near batteries' real pulses over loads from one torpedo to waves of 16.
+- **Bolts do not share yet:** each has `PULSE_TAKES` (0.165) for every pulse a battery has time for, to the power of its toughness (`take_chance`). That
+  is fitted to a warship's full fire, so a few bolts are taken too seldom and very many too often, and they cost the rounds no pulses.
 - **A far ship's drum** has no row: each sync keeps where it stands (`Rows::far_parts`). Far lines, bolts in play, beams and blasts
   meet it, by an index past the rows (`Rows::hull_at`), and name its section; it hides a target from its own ship's guns, as near.
   A hit's place on a far ship, which picks the part it wears down, comes from the rows too (`ScsSimCore.far_pose`), not its nodes.
@@ -349,7 +355,7 @@ for it (T16). Its guns and launchers fire there as seeded rolls, its beams by th
   the player or its broadcast faction's side reveals it (`Transponder.note_shot_at`). Near guns take far rows as targets too
   (`GunWorld.tier_targets`).
 - **Readouts.** `ScsCapitalGuns.far_readouts`, `far_us`, `far_land_us`, `set_far_log`/`far_log`; provider `capital_guns` (`far_*`).
-- **Tests.** Rust `capital_far_fire::tests`;
+- **Tests.** Rust `capital_far_fire::tests`, `capital_far_pulses::tests`, `far_share` (above);
   GUT `test_capital_far_fire` (broadside far against in play, the disguise, a hulk, the hand-over), `test_capital_far_fire_threads`
   (24 far Omegas, 1 against 6 threads byte for byte, the cost), `test_far_drum_hits`; `test_sim_core`'s guard holds the kernel.
 - **Known gaps.** No shot meets a far capital's turning guns (§22.17). Far interceptors take the far rolls' shots only; a far capital's batteries do not shoot near bolts in flight, and guard their own hull only. Far beams fire by their kernel, as in play.

@@ -3,13 +3,14 @@
 // near (its brain's order for the heavy weapons, the disguise, its arc, its own hull), counts the shots its own cycle gives
 // since the last roll (bursts, its ship's rate of fire), and rolls each bolt's line against the target's hull: a big hull's
 // surface, so a hit names its section, a fighter's share of its sphere. Missiles and torpedoes are rounds that arrive after
-// their flight. A turret gets only the time since its last roll to turn. The target's interceptors take what comes at its hull by how
-// long each has it inside its reach and arc. The hits land on the damage store in one
+// their flight. A turret gets only the time since its last roll to turn. The target's interceptors share their pulses among the
+// rounds that come at its hull (`capital_far_pulses`), and take bolts by how long each has one inside its reach and arc. The hits land on the damage store in one
 // batch (`capital_gun_rows`). The mounts' own timers carry over both ways, so a ship crossing the edge neither bursts nor
 // pauses. Run on the main thread in mount order with no randomness but the seeded hash, so 1 and 6 threads roll alike.
 // Engine-free (test_sim_core reads this file): rows in, plain numbers out, no statics.
 use godot::builtin::{Basis, Vector3};
 
+use crate::capital_far_pulses::{Battery, Pulses, Threat, WATCH_STEPS};
 use crate::capital_gun_arcs as arcs;
 use crate::capital_gun_kernels::{self as ck, GunBodies, GunWorld, Mount, Owner, ROLE_PD, Scratch, Tally, is_capital};
 use crate::rows::{Piece, Rows, seen_ix};
@@ -21,11 +22,10 @@ use crate::v3::{add, cross, dot, length, normalized, scale, sub, xform, xform_in
 
 /// Rolls a ship's mounts are given apart by ship index, so a fleet's rolls spread over the second.
 pub const STAGGER_TICKS: i64 = 7;
-/// The chance a battery's pulse has of taking a shot of toughness 1, over the pulses it has time for while the shot is inside its
-/// reach and arc: fitted to an Omega's shots in play at an Omega and at a Nova, both abeam at 2.8 km (77 and 40 % taken).
+/// The chance a battery's pulse has of taking a bolt of toughness 1, over the pulses it has time for while the shot is inside its
+/// reach and arc: fitted to an Omega's shots in play at an Omega and at a Nova, both abeam at 2.8 km (77 and 40 % taken), so to
+/// a warship's full fire: each bolt has a battery's whole fire to itself, and few bolts are taken too seldom, very many too often.
 pub const PULSE_TAKES: f64 = 0.165;
-/// How many places on a shot's last way to the hull a battery is tried at.
-const WATCH_STEPS: u32 = 8;
 /// What a target's unforeseen manoeuvres add to a bolt's miss while it flies, m/s^2: a fighter's, a
 /// capital's.
 pub const FIGHTER_DODGE_MPS2: f64 = 10.0;
@@ -73,6 +73,7 @@ pub struct Round {
     pub damage: f64,
     pub toughness: u8,
     pub speed_mps: f64,
+    pub radius_m: f64,
     pub chance: f64,
     pub lane: i64,
 }
@@ -101,6 +102,7 @@ pub struct Clock {
 /// An interceptor battery as the far fire reads it: its ship, where it stands on it, what it can turn to, and whether it works.
 #[derive(Clone, Copy, Debug)]
 struct Guard {
+    mount: i64,
     owner: i64,
     body: GunBodies,
     local_at: Vector3,
@@ -110,15 +112,19 @@ struct Guard {
     arc: Option<arcs::Arc>,
     range_m: f64,
     pulses_per_s: f64,
+    pulse_mps: f64,
+    spread_rad: f64,
+    pulse_radius_m: f64,
 }
 
-/// The far fire's state between ticks: when each ship (by owner) last rolled (NaN: not far), the rounds in flight, and every
-/// interceptor battery this tick.
+/// The far fire's state between ticks: when each ship (by owner) last rolled (NaN: not far), the rounds in flight, the
+/// batteries' spent pulses, and every interceptor battery this tick.
 #[derive(Clone, Debug, Default)]
 pub struct Far {
     pub since: Vec<f64>,
     pub rounds: Vec<Round>,
     pub tally: FarTally,
+    pulses: Pulses,
     guards: Vec<Guard>,
     due: Vec<Option<f64>>,
 }
@@ -152,33 +158,69 @@ impl Far {
             return 0.0;
         };
         let owner = owners.iter().find(|o| o.body == target);
-        self.guards.iter().filter(|g| g.owner == target && g.pulses_per_s > 0.0).map(|g| g.watch_m(world, owner, j, from, aim) * g.pulses_per_s).sum()
+        self.guards.iter().filter(|g| g.owner == target && g.pulses_per_s > 0.0).map(|g| {
+            let (step_m, away_m) = g.watch(world, owner, j, from, aim);
+            step_m * away_m.iter().filter(|m| !m.is_nan()).count() as f64 * g.pulses_per_s
+        }).sum()
+    }
+}
+
+impl Far {
+    // Whether its target's batteries shoot round `x` down on its way to `aim` on row `j`, with the pulses the rounds before it left.
+    fn shoots_down<F: Fn(i64) -> Option<usize>>(&mut self, owners: &[Owner], world: &GunWorld<'_, F>, j: usize, x: &Round, aim: Vector3, clock: &Clock) -> bool {
+        let owner = owners.iter().find(|o| o.body == x.target);
+        let mut step_m = 0.0;
+        let batteries: Vec<Battery> = self
+            .guards
+            .iter()
+            .filter(|g| g.owner == x.target && g.pulses_per_s > 0.0)
+            .map(|g| {
+                let away_m;
+                (step_m, away_m) = g.watch(world, owner, j, x.from, aim);
+                Battery {
+                    mount: g.mount,
+                    cycle_s: 1.0 / g.pulses_per_s,
+                    pulse_mps: g.pulse_mps,
+                    spread_rad: g.spread_rad,
+                    pulse_radius_m: g.pulse_radius_m,
+                    away_m,
+                }
+            })
+            .collect();
+        // How far before the hull it enters its bounding sphere: the near batteries reckon a guided round's landing from there.
+        let (out, back) = (sub(aim, world.rows.positions[j]), normalized(sub(x.from, aim)));
+        let (along, radius) = (f64::from(dot(out, back)), world.rows.radii[j]);
+        let close_m = ((along * along - f64::from(dot(out, out)) + radius * radius).max(0.0).sqrt() - along).max(0.0);
+        let close_s = close_m / x.speed_mps.max(1.0);
+        let threat = Threat { at_s: clock.now_s, hits: x.toughness, speed_mps: x.speed_mps, radius_m: x.radius_m, step_m, close_s };
+        !batteries.is_empty() && self.pulses.take(&batteries, &threat, |n| roll(clock.seed, clock.tick, x.lane, 2000 + n))
     }
 }
 
 impl Guard {
-    // The length of the way from `from` to `aim` (on its ship's row `j`) it can fire at, m: inside its range and arc, its own hull
-    // not between.
-    fn watch_m<F: Fn(i64) -> Option<usize>>(&self, world: &GunWorld<'_, F>, owner: Option<&Owner>, j: usize, from: Vector3, aim: Vector3) -> f64 {
+    // The last way from `from` to `aim` (on its ship's row `j`) in steps, the hull's end first: a step's length, and how far each is
+    // from it, m, NaN where it cannot fire: outside its range or arc, or its own hull between.
+    fn watch<F: Fn(i64) -> Option<usize>>(&self, world: &GunWorld<'_, F>, owner: Option<&Owner>, j: usize, from: Vector3, aim: Vector3) -> (f64, [f64; WATCH_STEPS]) {
         let frame = tk::frame(&world.rows.bases[j], world.rows.positions[j], self.local_at, self.axis, self.zero);
         let eye = tk::own_hull::line_start(&frame);
         let way = sub(from, aim);
-        let step_m = f64::from(length(way)).min(self.range_m) / f64::from(WATCH_STEPS);
+        let step_m = f64::from(length(way)).min(self.range_m) / WATCH_STEPS as f64;
         let back = normalized(way);
-        let sees = |k: &u32| {
-            let at = add(aim, scale(back, ((f64::from(*k) + 0.5) * step_m) as f32));
+        let away = |k: usize| {
+            let at = add(aim, scale(back, ((k as f64 + 0.5) * step_m) as f32));
             let rel = sub(at, frame.pivot);
-            if f64::from(length(rel)) > self.range_m {
-                return false;
+            let away_m = f64::from(length(rel));
+            if away_m > self.range_m {
+                return f64::NAN;
             }
             let toward = normalized(rel);
             let turns = match self.arc {
                 Some(arc) => arc.bears(&frame, toward, self.min_elevation, arcs::LAID_RAD),
                 None => tk::angles_of(&frame, toward).1 >= self.min_elevation,
             };
-            turns && !owner.is_some_and(|o| ck::own_hull_blocks(world, o, self.body, eye, at))
+            if turns && !owner.is_some_and(|o| ck::own_hull_blocks(world, o, self.body, eye, at)) { away_m } else { f64::NAN }
         };
-        step_m * (0..WATCH_STEPS).filter(sees).count() as f64
+        (step_m, std::array::from_fn(away))
     }
 }
 
@@ -224,11 +266,12 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         far.tally.rolls += 1;
         any = true;
     }
-    if !any && far.rounds.is_empty() {
+    if !any && far.rounds.iter().all(|x| x.arrive_tick > clock.tick) {
         return;
     }
     far.guards.clear();
     far.guards.extend(mounts.iter().filter(|m| m.spec.role == ROLE_PD).map(|m| Guard {
+        mount: m.id,
         owner: m.owner,
         body: m.body,
         local_at: m.local_at,
@@ -238,6 +281,9 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         arc: m.arc,
         range_m: m.spec.range_m,
         pulses_per_s: if m.works { m.rate.max(0.0) / m.spec.cycle_s.max(1e-3) } else { 0.0 },
+        pulse_mps: m.spec.speed_mps,
+        spread_rad: m.spec.spread_rad,
+        pulse_radius_m: m.spec.hit_radius_m,
     }));
     land_rounds(far, owners, world, clock, hits);
     if !any {
@@ -437,6 +483,7 @@ fn roll_mount<'a, F: Fn(i64) -> Option<usize>>(
                 damage,
                 toughness: m.spec.toughness,
                 speed_mps: m.spec.speed_mps,
+                radius_m: m.spec.hit_radius_m,
                 chance,
                 lane: m.id.wrapping_mul(64).wrapping_add(i64::from(k)),
             });
@@ -504,17 +551,19 @@ fn land_rounds<F: Fn(i64) -> Option<usize>>(
     clock: &Clock,
     hits: &mut Vec<FarHit>,
 ) {
-    if far.rounds.iter().all(|x| x.arrive_tick > clock.tick) {
+    let (mut landing, mut kept): (Vec<Round>, Vec<Round>) = std::mem::take(&mut far.rounds).into_iter().partition(|x| x.arrive_tick <= clock.tick);
+    if landing.is_empty() {
+        far.rounds = kept;
         return;
     }
+    // The batteries take them in the order they land, whatever the order they were fired in.
+    landing.sort_by_key(|x| (x.arrive_tick, x.lane));
+    if far.pulses.count() > far.guards.len() {
+        let guards = &far.guards;
+        far.pulses.keep(|mount| guards.iter().any(|g| g.mount == mount));
+    }
     let rows = world.rows;
-    let rounds = std::mem::take(&mut far.rounds);
-    let mut kept = Vec::with_capacity(rounds.len());
-    for x in rounds {
-        if x.arrive_tick > clock.tick {
-            kept.push(x);
-            continue;
-        }
+    for x in landing {
         let Some(j) = (world.row_of)(x.target) else {
             far.tally.rounds_lost += 1;
             continue;
@@ -529,9 +578,7 @@ fn land_rounds<F: Fn(i64) -> Option<usize>>(
         // On a station it comes down where its ship attacks it.
         let told = owners.iter().find(|o| o.body == x.shooter && o.attacks_station(rows, j)).and_then(|o| o.order_aim);
         let aim = far_aim(rows, j, &pieces, told.unwrap_or(Vector3::ZERO), x.from);
-        if world.relations.hostile(target_ix, seen)
-            && roll(clock.seed, clock.tick, x.lane, 101) < take_chance(far.watch(owners, world, x.target, x.from, aim), x.speed_mps, x.toughness)
-        {
+        if world.relations.hostile(target_ix, seen) && far.shoots_down(owners, world, j, &x, aim, clock) {
             far.tally.rounds_down += 1;
             continue;
         }

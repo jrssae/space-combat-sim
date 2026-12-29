@@ -13,6 +13,8 @@ use crate::rows::{FLAG_DISGUISE_SHIFT, FLAG_HULL_ACTIVE, FLAG_RIGID, LOOK_NONE, 
 use crate::surface::from_packed;
 use crate::v3::{add, scale};
 
+mod far_share;
+
 const LIVE: u32 = FLAG_RIGID | FLAG_HULL_ACTIVE;
 const DT: f64 = 1.0 / 60.0;
 // Bodies: 1 our capital (faction 0), 3 a friendly capital (faction 2), 4 a hostile capital (faction 1), 2 a hostile fighter
