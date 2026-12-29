@@ -1,8 +1,8 @@
 extends DockingCase
 ## The docking's cinematic holds until the ship is clear (Q648): from the first lane shot the camera is never the pilot's on the
 ## way in, through the repair and the relaunch and on the way out, until the whole hull is out of the bay it leaves from (the
-## docking bay's mouth, or a Cobra bay's doors); then the pilot has it soon. Flown for a Starfury, the longest hull the docking
-## bay takes and a cargo ship, with no skip. The skip, a lost ship and a lane the ship was pushed off keep their own rules.
+## docking bay's mouth, or a Cobra bay's doors); then the pilot has it soon. Flown for a Starfury, a Thunderbolt, the longest hull
+## the docking bay takes and a cargo ship, with no skip. The skip, a lost ship and a lane the ship was pushed off keep their own rules.
 
 ## The camera is the pilot's again within this once the ship is clear: a feature take plays out, a launch's engines burn.
 const SOON_S: float = 4.0
@@ -82,6 +82,10 @@ func _holds_until_clear(hull: StringName) -> void:
 
 func test_a_starfury_is_filmed_until_it_is_clear_of_its_cobra_bay() -> void:
 	await _holds_until_clear(&"starfury_aurora")
+
+
+func test_a_thunderbolt_is_filmed_until_it_is_clear_of_its_cobra_bay() -> void:
+	await _holds_until_clear(&"ea_thunderbolt")
 
 
 func test_the_longest_hull_the_bay_takes_is_filmed_until_its_stern_is_out() -> void:
