@@ -34,6 +34,7 @@ from .seams import SeamLayout
 from ..styles import Style, _hash01
 
 GLASS_ALBEDO_LIFT = 1.0
+HOLLOW_ROUGHNESS = 0.92  # a painted hollow's (``Marking.picture``)
 
 
 # --- the bake's field helpers -----------------------------------------------------------------
@@ -391,6 +392,9 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
             axis = np.asarray(q["axis"])
             along = (p - np.asarray(q["centre"])) @ axis
             cover = np.clip((0.5 * q["width_m"] - np.abs(along - q["at_m"])) / soft + 0.5, 0.0, 1.0)
+        elif marking.kind == "picture":
+            colour, cover, hollow = q["draw"](p - np.asarray(q["origin"]), nrm[sel])
+            roughness[sel] += (HOLLOW_ROUGHNESS - roughness[sel]) * hollow
         elif marking.kind in ("text", "rect"):
             facing = np.asarray(q["facing"])
             face = np.clip((nrm[sel] @ facing - 0.3) / 0.2, 0.0, 1.0)
@@ -440,6 +444,8 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
         albedo[sel] = albedo[sel] * (1.0 - cover)[:, None] + colour * cover[:, None]
         if marking.kind != "soot":
             metallic[sel] *= 1.0 - 0.6 * cover
+            if marking.kind == "picture":
+                metallic[sel] += (1.0 - metallic[sel]) * hollow
             kept = ground if q.get("ground") else marked
             kept[np.flatnonzero(sel)] = np.maximum(kept[np.flatnonzero(sel)], cover)
 
