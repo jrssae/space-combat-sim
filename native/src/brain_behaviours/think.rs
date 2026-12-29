@@ -180,6 +180,7 @@ impl Brain {
                 _ => {}
             }
         }
+        contact::see_whole_hulls(&rows.carried, &mut scratch.contacts);
         if inputs.lean {
             scratch.statics.clear();
         } else {

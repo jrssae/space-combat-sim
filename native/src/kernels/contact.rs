@@ -572,3 +572,17 @@ fn closest_approach(rel_pos: Vector3, rel_vel: Vector3, horizon_s: f64) -> f64 {
     );
     f64::from(length(at))
 }
+
+/// Completes the sorted list `contacts` (row indices): of a big hull with one part among them all parts are, however far off the others'
+/// middles stand, so that nobody plans a way round half a station. `carried` names each part's row and the ship's it rides on.
+pub fn see_whole_hulls(carried: &[(u32, u32)], contacts: &mut Vec<i32>) {
+    let mut follow = |known: u32, other: u32| {
+        if contacts.binary_search(&(known as i32)).is_ok()
+            && let Err(at) = contacts.binary_search(&(other as i32))
+        {
+            contacts.insert(at, other as i32);
+        }
+    };
+    carried.iter().for_each(|&(part, whole)| follow(part, whole));
+    carried.iter().for_each(|&(part, whole)| follow(whole, part));
+}

@@ -1,6 +1,7 @@
 // The kernels' unit tests (M5-T33): the ram pass's sphere reject against the sphere test it stands in for.
 use godot::builtin::{Basis, Vector3};
 
+use super::contact;
 use super::flight;
 use super::ram::{cannot_reach, clearly_apart};
 use crate::rows::{FLAG_RIGID, Rows};
@@ -683,4 +684,19 @@ fn a_heavy_ship_keeps_off_a_freighter_it_only_drifts_at() {
     assert!(dodges(crate::rows::ROLE_CIVILIAN, 1.0), "10 s ahead, long before it has turned its way");
     assert!(!dodges(crate::rows::ROLE_CIVILIAN, 30.0), "a nimble ship is on its new way in time");
     assert!(!dodges(0, 1.0), "a fighter gets out of the way itself");
+}
+
+#[test]
+fn one_part_in_sight_shows_the_whole_hull() {
+    // Row 4 carries 2 and 7, row 9 carries 8.
+    let carried = [(2, 4), (7, 4), (8, 9)];
+    let seen = |contacts: &[i32]| {
+        let mut list = contacts.to_vec();
+        contact::see_whole_hulls(&carried, &mut list);
+        list
+    };
+    assert_eq!(seen(&[1, 7]), [1, 2, 4, 7]);
+    assert_eq!(seen(&[4, 5]), [2, 4, 5, 7]);
+    assert_eq!(seen(&[1, 9]), [1, 8, 9]);
+    assert_eq!(seen(&[0, 5]), [0, 5]);
 }

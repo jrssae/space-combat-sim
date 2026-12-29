@@ -48,8 +48,10 @@ native/src/pilot_kernels.rs              ScsPilotKernels: binds the core's rows 
   cancel out and it would hang in front. So one rule turns the way itself, for every pilot and every hull larger than its own ship:
   - *When.* The straight way to where the pilot is bound (`Wish.goal`: a waypoint, a place in the formation, a target; with no such
     place, the next 8 s of its wish) is tested against the volumes of the hulls it sees, as each of them sees it, moving. A drum or a
-    turning ring counts by all it sweeps, however it stands. A way that meets none is never turned, so a bay, a ring or a gap wide
-    enough is flown through, and a goal beside the skin or on it is reached from its own side.
+    turning ring counts by all it sweeps, however it stands. Of a hull with one part in sight all parts are seen
+    (`contact::see_whole_hulls`): a pilot that planned its way round Babylon 5's frame alone would meet the drum behind it. A way that
+    meets none is never turned, so a bay, a ring or a gap wide enough is flown through, and a goal beside the skin or on it is
+    reached from its own side.
   - *Which way.* Of 16 sides all round its course, laid out by the hull's own axes so that ships abreast go round abreast, the one with
     the least turn that clears every corner ahead, at up to 25 m more than its keep-off. Dead center the ship's own hash settles it. A
     wall that lies aslant across the way counts to its end, also where that is behind the ship. Another hull that stands in that way, or
