@@ -35,8 +35,7 @@ var tour_count: int = 0
 var tour_seed: int = -1
 ## Every shot played so far: `{point, variant, start_s}` with the start in sim seconds (for the console and tests).
 var played: Array[Dictionary] = []
-## Whether a stop's caption shows in the lower bar. A mission that talks over the tour turns it off (M8-T33: the caption
-## lay over Control's line).
+## Whether a stop's caption shows in the lower bar. A mission whose lines say what is shown turns it off.
 var captions: bool = true
 
 var _clock_s: float = 0.0
@@ -146,6 +145,15 @@ func seed_value() -> int:
 	if tour_seed >= 0:
 		return tour_seed
 	return hash([services.scenario_seed if services != null else 0, tour_count])
+
+
+## Where a stop's caption is on the window, as a list of no box or one: a comms line goes above it (`CommsPanel.keep_clear`).
+func caption_boxes() -> Array[Rect2]:
+	if _caption == null or not _caption.visible:
+		return []
+	var window: Vector2 = get_viewport().get_visible_rect().size
+	var bar_px: float = window.y * Letterbox.BAR_FRACTION
+	return [Rect2(0.0, window.y - bar_px, window.x, bar_px)]
 
 
 func current() -> Dictionary:

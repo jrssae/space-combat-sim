@@ -274,6 +274,10 @@ func test_the_launch_bay_shows_the_wing_the_livery_picks() -> void:
 	var beta: Vector4 = Livery.shader_value(FreeFlightLivery.paint(STARFURY, "beta").primary)
 	for one: MeshInstance3D in rack.parked():
 		assert_eq(one.get_instance_shader_parameter(&"livery_primary"), beta)
+	await _swap(THUNDERBOLT, "delta")
+	assert_eq(rack.parked().size(), 11)
+	for one: MeshInstance3D in rack.parked():
+		assert_eq(one.mesh, MeshAssets.for_asset(ShipCatalog.hull_spec(STARFURY).asset_id), "changed in the pause menu into a Thunderbolt: the bay stays Starfuries")
 
 
 func test_with_no_station_the_old_wing_holds_and_a_touched_wing_moves_clear() -> void:

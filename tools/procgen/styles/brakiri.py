@@ -61,7 +61,8 @@ BRAKIRI = Style(
         "stripe": Material("bk_stripe", capture_albedo(YELLOW_SRGB)),  # the yellow
         "window": Material("bk_window", capture_albedo(WINDOW_SRGB), emissive=_lin(WINDOW_SRGB), emissive_strength=2.0),
         "window_strip": Material("bk_window_strip", capture_albedo(0x1E2620)),
-        "engine_dome": Material("bk_engine_dome", capture_albedo(0xF2EDC4), emissive=_lin(GLOW_SRGB), emissive_strength=2.5),
+        "engine_dome": Material("bk_engine_dome", capture_albedo(0xF2EDC4), emissive=_lin(GLOW_SRGB), emissive_strength=2.5,
+                                drive=True, drive_rest=0.0),
         "pod_plate": Material("bk_pod_plate", capture_albedo(POD_TRIM_SRGB)),  # the pods' straps, plates, saddles, rails, sleeve
         "hazard": Material("bk_hazard", capture_albedo(YELLOW_SRGB)),  # a required role; the Bokmai paints nothing with it
         "hazard_dark": Material("bk_hazard_dark", capture_albedo(HULL_DARK_SRGB)),

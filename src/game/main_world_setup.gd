@@ -196,6 +196,7 @@ func build_world_hosts(scenario: Dictionary, belts: Array[AsteroidBelt], minefie
 	services.far_props = far_props
 	far_props.name = FarPropHost.NODE_NAME
 	far_props.services = services
+	far_props.grid_layout = StringName((scenario.get("station", {}) as Dictionary).get("defense_grid", StationGridLayouts.DEFAULT))
 	root.add_child(far_props)
 	var frame: Dictionary = services.frame
 	if bool(frame.get("standin", false)):

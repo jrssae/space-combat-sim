@@ -17,6 +17,7 @@ var _speed: Array = []
 func before_each() -> void:
 	_saved = TierWorld.save_settings()
 	_speed = [Engine.physics_ticks_per_second, Engine.time_scale, Engine.max_physics_steps_per_frame]
+	add_child_autofree(JoltPace.new())  # many Jolt steps a frame: let the worker pool keep up
 
 
 func after_each() -> void:

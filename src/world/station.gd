@@ -9,11 +9,9 @@ extends Node3D
 ##   one turned in `_physics_process` from the system's clock (`StationSpin`), so Jolt gives its skin the drum's speed. The
 ##   drum's body is a node of the World beside the station, shiftable and tied to the anchor in its own right (a group member
 ##   may not sit inside another), so a rebase or the frame's drift moves it once, and its motion against the anchor is only
-##   its turn: a velocity rebase changes nothing of it in universe terms. A rebase teleports both bodies in Jolt
-##   (`_teleport_bodies`): moved as kinematic bodies they would sweep the shift in one step, about 240 km/s at a 4 km
-##   rebase, and ram whatever touched them. Both
-##   are built from the manifest's `collision.pieces` (`CollisionBodies`) on the rock layer: ships collide with them, rocks
-##   and bolts do not (bolts have no body; the hit sweep lands them).
+##   its turn. A rebase teleports both bodies in Jolt (`_teleport_bodies`): moved as kinematic bodies they would sweep the
+##   shift in one step and ram whatever touched them. Both are built from the manifest's `collision.pieces`
+##   (`CollisionBodies`) on the rock layer: ships collide with them, rocks and bolts do not (the hit sweep lands bolts).
 ## - **Hit volumes** go to the native core as the big hulls' surfaces (`StationSurfaces`), with the convex hulls they
 ##   are fitted to, so the hit sweep lands bolts on the shape Jolt collides with, avoidance and the fire lane go round its skin and a ship that scrapes the turning drum takes
 ##   a ram at the skin's speed (Q9). Each piece also carries a `Damageable` (the frame's on this node, beside the `Targetable`),
@@ -24,8 +22,7 @@ extends Node3D
 ##   (`StationLights`, the bays' and grid's lamps, the hull's glow) and its grid, launches and docking stop (`has_power`). The
 ##   wreck stays where it is (no break-up yet).
 ## - **Visuals** are the pieces' `RenderPiece`s, with the drum's on a pivot turned each frame to the body's angle.
-## - Lights: the bays' red lamps (two down the main docking bay's mouth, two in the cargo bay) take `LightPicker` slots
-##   (`BayLights`, M7-T25, M7-T32); M7-T18 lights the rest of the station.
+## - Lights: the bays' red lamps (`BayLights`: two in the docking bay's mouth, two in the cargo bay) take `LightPicker` slots.
 ## - **The defense grid** (M7-T07) is a `StationGrid` child: its mounts (`data/station/grid_mounts.json`) hang from the visuals
 ##   and bind to the frame and drum bodies in the core. A bolt of the station's own side stops on its hull without harm (maintainer).
 ##
@@ -70,6 +67,8 @@ var asset_id: String = ASSET_ID
 var hardpoints: StationHardpoints = null
 ## The file its grid's mounts come from (`StationHardpoints.use_grid_layout`); set before `build` to try another layout.
 var grid_layout_path: String = StationHardpoints.GRID_LAYOUT_PATH
+## Which of the grid's layouts it carries (`StationGridLayouts`); set before `build`.
+var grid_layout: StringName = StationGridLayouts.DEFAULT
 var sections: StationSections = null
 ## Its damage by what is hit (M10-T65): the sections', the grid mounts' and the hull's points, and whether it has power.
 var damage: StationDamage = null
@@ -155,7 +154,7 @@ func build(p_asset_id: String = "") -> bool:
 		push_warning("Station: %s is not generated or is broken (%s %s); run scripts/gen_assets.sh, then import" % [asset_id,
 				collision.error, hardpoints.error])
 		return false
-	var layout_error: String = hardpoints.use_grid_layout(asset_id, grid_layout_path)
+	var layout_error: String = hardpoints.use_grid_layout(asset_id, grid_layout_path, grid_layout)
 	if not layout_error.is_empty():
 		push_warning("Station: the grid's mounts did not read (%s); the station has none" % layout_error)
 	length_m = float(manifest.get("length_m", 0.0))
@@ -196,6 +195,7 @@ func build(p_asset_id: String = "") -> bool:
 		airlock.leaves.dress()  # the doors take their section's hull material, with the floods the lights just gave it
 	if cargo_doors != null and cargo_doors.leaves != null:
 		cargo_doors.leaves.dress()
+	StationSkinOpenings.open(grid, frame_piece)
 	bots = BotFleet.new()
 	if bots.build(self):
 		add_child(bots)

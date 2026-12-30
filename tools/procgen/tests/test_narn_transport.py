@@ -96,6 +96,7 @@ class NarnTransportTests(unittest.TestCase):
         expected |= {f"narn_transport_{k}_low.png{x}" for k in ("albedo", "normal", "orm") for x in ("", ".import")}
         for entry in self.hp["chunks"]:
             expected |= {entry["mesh"], entry["obj"], entry["obj"].replace(".obj", ".mtl")}
+        expected |= {"narn_transport.glb.import"} | {f"narn_transport_chunk_{c}.glb.import" for c in ("wing_l", "wing_r")}  # the meshes with the drive's surface
         turret = self.manifest["turret"]
         expected |= {turret["obj"], turret["obj"].replace(".obj", ".mtl")}
         self.assertEqual({p.name for p in self.dir_a.iterdir()}, expected)

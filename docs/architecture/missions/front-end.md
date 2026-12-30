@@ -147,8 +147,9 @@ setting whose schema entry has an `arg` can be set so, `SettingsSchema.from_args
   Babylon 5 the order the comms menu gives (`StationCommands.run`): Control answers, and those that went home (`WingDirector.sent_home`)
   launch from their arm under their callsigns and form up. A refused launch is not tried again by itself; a hostile station is not asked.
 - **The wing in the launch bay (M10-T313).** In free flight a lone launch from a Cobra arm leaves the arm's other carriages holding
-  the rest of the wing (`LaunchRackWing`): the player's type and paint, numbered 2 to 12, unlit. They are meshes only (no ship, no
-  target), stay when the player leaves, are redrawn after a change of ship or livery, and go when real fighters launch from that arm.
+  the rest of the wing (`LaunchRackWing`): Starfuries in wing paint, numbered 2 to 12, unlit, whatever the player flies
+  (`LaunchWings.craft_of`). They are meshes only (no
+  target), stay when the player leaves, follow a change of livery, and go when real fighters launch from that arm.
 - **Loading.** Leaving the loading screen mid-load collects the threaded request; a failed load is collected too. `Game` refuses a scene
   it cannot build instead of failing on a null.
 - **Sky.** The front end's camera has the rig's far plane (50 km): the sky sphere is 20 km across and a default far plane clips the stars.
@@ -171,11 +172,11 @@ setting whose schema entry has an `arg` can be set so, `SettingsSchema.from_args
   slots (or of an AI leader of it), counted at the hit, before the wings drop the ship at their next tick. Kills and assists are the
   session's `KillCredit`, which M3 feeds from raiders (the pool's default type) only: a civilian or an ally destroyed earns none,
   and a ship released by `mission skip` earns none.
-- **The page.** `DebriefPage` takes the whole window (`MenuScreen.full_page`): the verdict as the title, green or red, the mission and why
-  it ended in player words (`DebriefModel.reason_text`), then the objectives, each with its state as a word, and the mission's notes on
-  the left and the results as a table on the right. Only that middle scrolls (`text_area`). The choices stand in a row at the bottom,
-  built from the list `DebriefModel.options`: after a win Mission list (focused), Play again, Main menu; after a loss the restart from
-  a checkpoint when there is one, Restart mission, Mission list. Mission list opens New game on the mission just flown
+- **The page.** `DebriefPage` is one box in the middle of the window (`MenuScreen.full_page`), as wide as reads well and as tall as its
+  content: the verdict, the mission and why it ended (`DebriefModel.reason_text`), then the objectives, each with a mark (`StateMark`) and
+  its state in words, and the mission's notes on the left, the results on the right. Only that middle scrolls (`text_area`). The choices
+  stand in a row at the bottom, built from `DebriefModel.options`: after a win Mission list (focused), Play again, Main menu; after a loss
+  the restart from a checkpoint when there is one, the whole mission again, Mission list, which opens New game on the mission just flown
   (`Game.show_front_end(page, focus)`). B does nothing, and presses in the first `DebriefScreen.INPUT_GUARD_S` (0.7 s) are ignored: A
   is fire in flight. A refused choice says why under the row.
 - **Play again.** `Game.retry` is `GameFlow.retry` (the request, seed and encounters unchanged, state `LOADING`) and the loading screen,
@@ -205,8 +206,10 @@ start it. A shot playing, no ship or the setting off leave the still frame.
 ### §18.28 The start screen and the settings groups as built (T45)
 
 ```
-FrontEnd root list   New game | Load game (disabled, tooltip) | Free flight | Test scenarios | Settings | Quit; show_pad = show_right = false
-NewGameSelect        the missions of MissionCatalog.entries (a `mission` block); briefing beside the list; chosen -> mission request
+FrontEnd root list   New game | Load game (disabled) | Free flight | Test scenarios | Settings | Quit; show_pad = show_right = false
+NewGameSelect        the missions of MissionCatalog.entries (a `mission` block); briefing beside the list; chosen -> mission request;
+                     a mission with a kept checkpoint has "Continue from <label>" under it -> Game.continue_mission;
+                     starting it afresh asks first
 TestScenarioSelect   MissionCatalog.test_scenarios (every other scenario but free_flight); text = "description" in
                      data/scenarios/<id>.json, name = its "title"; chosen -> sandbox request
 MenuScreen           show_pad, show_right (the frame hides those panels); push_requested(page) (the frame pushes it)
@@ -214,7 +217,9 @@ MenuFrame            _apply_layout(): panels per top page; right panel hidden ->
 SettingsSchema.GROUPS  gameplay (game, flight) | controls | camera_hud (camera, hud) | video (graphics) | audio
                      controls also has `pages`: pad (Controller mapping), keys (Keyboard and mouse mapping)
 MenuScreens          settings() -> SettingsGroupsScreen; settings_screen(group) -> SettingsScreen; mapping(device) -> ControlsScreen
-PauseMenu            Resume | Restart | Settings | Quit to menu | Quit to desktop, a ConfirmScreen before each that ends the flight; Settings pushes the same SettingsGroupsScreen
+PauseMenu            Resume | Restart from <label> (a checkpoint; Restart then reads Restart whole mission) | Restart | (free flight:
+                     Change ship, three encounter switches) | Settings (the same SettingsGroupsScreen) | Quit to menu | Quit to desktop
+                     (`quit_game` Callable, unset: AppQuit.request()); a ConfirmScreen before each that ends the flight
 ```
 
 Both hosts push one `SettingsGroupsScreen`; choosing a group emits `push_requested` with its page, so the pause menu and the
@@ -243,10 +248,10 @@ default_bus_layout    Master -> SFX, UI, Comms (radio); AudioBuses applies maste
   used (`DeviceInUse`, fed by `MenuFrame`).
 - **Mouse and focus are one.** A mouse that moves over a row gives it the focus (`MenuScreen.focus_on_motion`); one at rest does not. A
   settings row lights as a whole (`MenuRow`).
-- **Type size.** `MenuText` writes the setting into the menus' one theme (`src/frontend/theme.tres`), so it is live on every page; menu
-  text takes a theme variation, never a size of its own, and the HUD never uses this theme. Text is never set
-  smaller than the setting to make it fit. `test_menu_text_size.gd` walks every page at the smallest, default and largest size in 1280x720 and
-  1920x1080: a new page goes in its walk.
+- **Type size.** `MenuText` writes the setting (18 to 36) into the menus' one theme (`src/frontend/theme.tres`), so it is live on every
+  page; menu text takes a theme variation, never a size of its own, and never a smaller one to make it fit; widths that hold text go
+  through `MenuText.scaled`. The HUD never uses this theme. `test_menu_text_size.gd` walks every page at the smallest, default and
+  largest size in 1280x720 and 1920x1080: a new page goes in its walk.
 - **A long text scrolls.** What the right panel has no room for, with its growing view (`fit_height`) at its smallest, scrolls in its own
   area (`ObjectivesPanel`, a `ScrollText`); the heading, the headline and the views (the wireframe, the painted hull with its livery line) stand
   still above it. `MenuFrame` scrolls it by the pad's right stick, the wheel anywhere over the panel, and Page Up and Page Down,
@@ -339,15 +344,12 @@ MenuScreen.compact    the frame sizes every box to what the page shows: the star
                       and ConfirmScreen are compact; Settings, Controls and the debrief keep the filled layout
 MenuFrame             _apply_compact_layout / _apply_filled_layout; COMPACT_WIDTH (options box), COMPACT_RIGHT_WIDTH;
                       _sync_visibility(): a compact page shows no empty right panel, detail line or message
-PadDiagram.set_min_width  the compact pause list's pad box is docked to the lower left corner (the margins' distance), the diagram
-                      at its drawn size, shrinking in a small window so it never meets the options box, and gone where its legend
-                      could not be read (COMPACT_PAD_MIN_WIDTH); the objectives box sits top aligned right of the left
-                      column and narrows down to 180 px
+PadDiagram            its legend is the menus' `Detail` text; `fitted(room)` shrinks the controller to `MIN_FIT` and is zero where the
+                      legend has no room: the diagram then gives way. On a compact page its box is docked to the lower left corner
 ConfirmScreen         "Quit to desktop?" with No (first, focused) and Yes; B and No step back, Yes emits `confirmed`
-PauseMenu             Resume | Restart | (free flight: Change ship, three encounter switches) | Settings | Quit to menu | Quit to desktop; `quit_game` Callable (unset: AppQuit.request())
 ```
 
 A compact page's description (New game's briefing or scene text, Free flight's note) sits in the right box (`MenuScreen.wide_right`: it takes
-all the width from the 24 px gap to the right margin), top aligned beside the options box, as tall as its text; a longer text stops at the window's height and scrolls there (`ObjectivesPanel.set_fit_content(fit,
+all the width to the right margin), beside the options box, as tall as its text; a longer text scrolls (`ObjectivesPanel.set_fit_content(fit,
 max_height)`). `MenuFrame.detail_text()` still returns the page's own text for tests and the console. The options list is as tall as its buttons (its scroll container stops scrolling) unless the window cannot hold it. The UI is
-not scaled with the window (no stretch mode), so at 4K a compact menu is small at the top left.
+not scaled with the window, so at 4K a menu is small.

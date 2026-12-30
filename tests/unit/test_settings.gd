@@ -119,8 +119,8 @@ func test_a_command_line_option_sets_its_setting_for_the_run() -> void:
 
 
 func test_a_command_line_option_out_of_range_is_refused() -> void:
-	settings.apply_args(PackedStringArray(["--menu-text-size=99"]))
-	assert_push_error("--menu-text-size=99")
+	settings.apply_args(PackedStringArray(["--menu-text-size=37"]))
+	assert_push_error("--menu-text-size=37")
 	assert_eq(settings.get_value(&"menu_text_size"), 24)
 
 

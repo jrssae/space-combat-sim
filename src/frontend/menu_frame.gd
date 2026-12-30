@@ -16,28 +16,30 @@ const SOUND_BACK: StringName = &"ui_back"
 ## The options column's width when the right panel is hidden (the start screen), so a short list is not stretched across.
 const SLIM_WIDTH: float = 680.0
 ## A compact page (M7-T31) sizes every box to what it shows. The options box is never narrower than this, so a page's text wraps
-## at a readable width, and the right panel is this wide.
-const COMPACT_WIDTH: float = 520.0
-const COMPACT_MAX_SHARE: float = 0.6  # of a narrow window: the right panel needs the rest
+## at a readable width, and the right panel is this wide, both with the default text and in proportion with another size.
+const COMPACT_WIDTH: float = 600.0
+const COMPACT_MAX_SHARE: float = 0.5  # of a narrow window: the right panel needs the rest
 const COMPACT_RIGHT_WIDTH: float = 440.0
 ## What a compact page's options list leaves the rest of the window: the margins, the title and the box's padding.
 const COMPACT_CHROME: float = 300.0
-## The smallest the compact pad diagram shrinks to (where the window leaves it less, its legend could not be read and it does not
-## show), the right panel's narrowest, and the sizes of what sits between the boxes:
-## the gap between the columns, between the options and pad boxes, and a panel's padding (the theme's content margins).
-const COMPACT_PAD_MIN_WIDTH: float = 460.0
+## The right panel's narrowest, and the sizes of what sits between the boxes: the gap between the columns, between the options and
+## pad boxes, and a panel's padding (the theme's content margins).
 const COMPACT_RIGHT_MIN_WIDTH: float = 180.0
 const COLUMN_GAP: float = 24.0
 const BOX_GAP: float = 16.0
 const PANEL_PAD_X: float = 36.0
 const PANEL_PAD_Y: float = 28.0
 
-## Under a wide page's list this many lines stay free for its text, so the list keeps its place whatever the text says; and the
-## controller diagram shows only in a window this tall, else the list would have no room.
+## Under a wide page's list this many lines stay free for its text, so the list keeps its place whatever the text says.
 const WIDE_DETAIL_LINES: int = 3
-const WIDE_PAD_MIN_HEIGHT: float = 1000.0
 const WIDE_LIST_SHARE: float = 2.2  # of the height, to the diagram's 1
 const LIST_SHARE: float = 1.5  # on the other pages
+## On a page that fills the window the diagram, whose legend is never set smaller, may take this share of the height; where it needs
+## more, or on a wide page in a window lower than this, it gives way to the list.
+const PAD_MAX_SHARE: float = 0.36
+const WIDE_PAD_MIN_HEIGHT: float = 1000.0
+## The box of a page to read is this wide with the default text, in proportion with another size, where the window has it.
+const FULL_PAGE_WIDTH: float = 1150.0
 
 ## The right stick held full scrolls the right panel's text this fast, px/s, and a wheel notch by this many lines.
 const TEXT_SCROLL_SPEED: float = 900.0
@@ -89,7 +91,7 @@ func _ready() -> void:
 		joypads.connect(&"changed", _forget_presses)  # a pad that goes away never sends its releases
 	MenuText.follow()
 	resized.connect(_apply_layout)
-	_options_panel.minimum_size_changed.connect(_apply_compact_again, CONNECT_DEFERRED)
+	_options_panel.minimum_size_changed.connect(_apply_fitted_again, CONNECT_DEFERRED)
 	visibility_changed.connect(_repeat.clear)
 	process_mode = Node.PROCESS_MODE_ALWAYS  # menus keep working while the pause menu holds the tree
 	refresh()
@@ -320,7 +322,10 @@ func refresh_legend() -> void:
 	if profile == null:
 		profile = ControlProfile.from_input_map("active")
 	var legend: PadLegend = PadLegend.from_profile(profile)
+	var before: Vector2 = _pad.least_size()
 	_pad.set_legend(legend)
+	if _pad.least_size() != before:
+		_apply_layout()  # a longer legend needs more room
 	var lit: Array[StringName] = []
 	for action: StringName in _lit_actions:
 		for widget: StringName in legend.widgets_for(action):
@@ -398,6 +403,7 @@ func _show_page(page: MenuScreen) -> void:
 	_lit_actions.clear()
 	_objectives.text_area().scroll_to_top()
 	_host.add_child(page)
+	page.sort_children.connect(_apply_fitted_again, CONNECT_DEFERRED)
 	_show_title(page)
 	_apply_layout()
 	_message.text = ""
@@ -413,53 +419,85 @@ func _apply_layout() -> void:
 	var page: MenuScreen = current_page()
 	var pad_on: bool = page == null or page.show_pad
 	var right_on: bool = page == null or page.show_right
-	_pad_panel.visible = pad_on
 	var full: bool = page != null and page.full_page
 	var wide: bool = page != null and page.wide
-	if wide:
-		_pad_panel.visible = pad_on and (size.y <= 0.0 or size.y >= WIDE_PAD_MIN_HEIGHT)
-	_detail.theme_type_variation = &"" if wide else &"Detail"
+	_pad_panel.visible = pad_on and (page == null or page.compact or _pad_has_room(right_on, wide))
 	_detail.custom_minimum_size.y = WIDE_DETAIL_LINES * _objectives.text_area().line_height() if wide else 0.0
-	_host.size_flags_vertical = Control.SIZE_EXPAND_FILL if full else Control.SIZE_FILL
 	if page != null and page.compact:
 		_apply_compact_layout(pad_on, right_on)
 	else:
-		_apply_filled_layout(right_on, full, wide)
+		_apply_filled_layout(right_on, wide)
+	if full:
+		_apply_full_page_layout(page)
 	_sync_visibility()
 
 
-# A compact page's boxes share the window by the options box's height, which is known once its title and rows have their widths.
-func _apply_compact_again() -> void:
-	if current_page() != null and current_page().compact:
+# Whether a page that fills the window has room for the controller diagram beside its list.
+func _pad_has_room(right_on: bool, wide: bool) -> bool:
+	if size.x <= 0.0 or size.y <= 0.0:
+		return true
+	if wide and size.y < WIDE_PAD_MIN_HEIGHT:
+		return false
+	var room: Vector2 = size - _edges()
+	if right_on:
+		room.x = (room.x - COLUMN_GAP) * _left.size_flags_stretch_ratio / (_left.size_flags_stretch_ratio + 1.0)
+	return _pad.fitted(Vector2(room.x - PANEL_PAD_X, (room.y - BOX_GAP) * PAD_MAX_SHARE - PANEL_PAD_Y)) != Vector2.ZERO
+
+
+# What the margins take of the window.
+func _edges() -> Vector2:
+	return Vector2(_margin.get_theme_constant(&"margin_left") + _margin.get_theme_constant(&"margin_right"),
+			_margin.get_theme_constant(&"margin_top") + _margin.get_theme_constant(&"margin_bottom"))
+
+
+# These pages' boxes go by the options box's height, which is known once its title and rows have their widths.
+func _apply_fitted_again() -> void:
+	if current_page() != null and (current_page().compact or current_page().full_page):
+		for button: Node in current_page().find_children("*", "Button", true, false):
+			(button as Button).update_minimum_size()  # a wrapped one answers with its height from before it got its width
 		_apply_layout()
 
 
-func _apply_filled_layout(right_on: bool, full: bool, wide: bool) -> void:
-	var stretch: bool = right_on or full or wide
+func _apply_filled_layout(right_on: bool, wide: bool) -> void:
+	var stretch: bool = right_on or wide
 	_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL if stretch else Control.SIZE_SHRINK_BEGIN
 	_left.custom_minimum_size.x = 0.0 if stretch else SLIM_WIDTH
 	_options_panel.size_flags_horizontal = Control.SIZE_FILL
 	_options_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_options_panel.size_flags_stretch_ratio = WIDE_LIST_SHARE if wide else LIST_SHARE
 	_options_panel.custom_minimum_size.x = 0.0
-	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if full else ScrollContainer.SCROLL_MODE_AUTO
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_scroll.custom_minimum_size.y = 0.0
 	_pad_panel.size_flags_horizontal = Control.SIZE_FILL
 	_pad_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_pad.set_min_width(0.0)
+	_pad.custom_minimum_size = _pad.least_size()
 	_right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_right_panel.size_flags_vertical = Control.SIZE_FILL
 	_right_panel.custom_minimum_size.x = 0.0
 	_objectives.set_fit_content(false)
 
 
+# One box in the middle of the window, over the filled layout. Its own text takes the height the rest of the box leaves it.
+func _apply_full_page_layout(page: MenuScreen) -> void:
+	var edges: Vector2 = _edges()
+	var width: float = MenuText.scaled(FULL_PAGE_WIDTH)
+	_left.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
+	_left.custom_minimum_size.x = width if size.x <= 0.0 else clampf(size.x - edges.x, 0.0, width)
+	_options_panel.size_flags_vertical = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var text: ScrollText = page.text_area()
+	if text != null:
+		var rest: float = _options_panel.get_combined_minimum_size().y - text.custom_minimum_size.y
+		text.custom_minimum_size.y = clampf(size.y - edges.y - rest, 0.0, text.content_height())
+
+
 func _apply_compact_layout(pad_on: bool, right_on: bool) -> void:
-	var edges_y: float = _margin.get_theme_constant(&"margin_top") + _margin.get_theme_constant(&"margin_bottom")
+	var edges: Vector2 = _edges()
 	_left.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_left.custom_minimum_size.x = 0.0
 	_options_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_options_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var options_width: float = COMPACT_WIDTH if size.x <= 0.0 else minf(COMPACT_WIDTH, size.x * COMPACT_MAX_SHARE)
+	var options_width: float = MenuText.scaled(COMPACT_WIDTH) if size.x <= 0.0 else minf(MenuText.scaled(COMPACT_WIDTH), size.x * COMPACT_MAX_SHARE)
 	_options_panel.custom_minimum_size.x = options_width
 	# The options list is as tall as its buttons unless the window cannot hold them, then it scrolls as before.
 	var list_h: float = _host.get_combined_minimum_size().y
@@ -468,30 +506,26 @@ func _apply_compact_layout(pad_on: bool, right_on: bool) -> void:
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if fits else ScrollContainer.SCROLL_MODE_AUTO
 	_scroll.custom_minimum_size.y = 0.0 if fits else room
 	# The pad box is docked to the lower left corner (the column's spare height is its slot, it sits at the slot's end). The
-	# diagram keeps its drawn size where the window has the room and otherwise shrinks, never into the options box above.
+	# diagram keeps its drawn size where the window has the room, otherwise shrinks or goes, never into the options box above.
 	_pad_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_pad_panel.size_flags_vertical = Control.SIZE_SHRINK_END | Control.SIZE_EXPAND
-	var pad_width: float = 0.0
+	var pad_size := Vector2.ZERO
 	if pad_on:
-		var edges_x: float = _margin.get_theme_constant(&"margin_left") + _margin.get_theme_constant(&"margin_right")
-		var room_x: float = size.x - edges_x - PANEL_PAD_X - (COMPACT_RIGHT_MIN_WIDTH + COLUMN_GAP if right_on else 0.0)
-		var room_y: float = size.y - edges_y - _options_panel.get_combined_minimum_size().y - BOX_GAP - PANEL_PAD_Y
-		pad_width = minf(minf(room_x, room_y * PadDiagram.DESIGN.x / PadDiagram.DESIGN.y), PadDiagram.DESIGN.x)
-		if size.x <= 0.0 or size.y <= 0.0:
-			pad_width = PadDiagram.DESIGN.x
-		pad_on = pad_width >= COMPACT_PAD_MIN_WIDTH
+		var left_over: Vector2 = size - edges - Vector2(PANEL_PAD_X + (COMPACT_RIGHT_MIN_WIDTH + COLUMN_GAP if right_on else 0.0),
+				_options_panel.get_combined_minimum_size().y + BOX_GAP + PANEL_PAD_Y)
+		pad_size = _pad.fitted(left_over if size.x > 0.0 and size.y > 0.0 else Vector2(INF, INF))
+		pad_on = pad_size != Vector2.ZERO
 		_pad_panel.visible = pad_on
-	_pad.set_min_width(pad_width if pad_on else 0.0)
+	_pad.custom_minimum_size = pad_size
 	# The right panel sits beside the left column and gives way, down to a narrow strip, in a narrow window.
-	var left_width: float = maxf(options_width, pad_width + PANEL_PAD_X if pad_on else 0.0)
-	var edges_w: float = _margin.get_theme_constant(&"margin_left") + _margin.get_theme_constant(&"margin_right")
-	var right_width: float = COMPACT_RIGHT_WIDTH if size.x <= 0.0 else clampf(size.x - edges_w - COLUMN_GAP - left_width,
-			COMPACT_RIGHT_MIN_WIDTH, COMPACT_RIGHT_WIDTH)
+	var left_width: float = maxf(options_width, pad_size.x + PANEL_PAD_X if pad_on else 0.0)
+	var right_width: float = COMPACT_RIGHT_WIDTH if size.x <= 0.0 else clampf(size.x - edges.x - COLUMN_GAP - left_width,
+			COMPACT_RIGHT_MIN_WIDTH, MenuText.scaled(COMPACT_RIGHT_WIDTH))
 	var wide: bool = current_page() != null and current_page().wide_right
 	_right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL if wide else Control.SIZE_SHRINK_BEGIN
 	_right_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_right_panel.custom_minimum_size.x = COMPACT_RIGHT_MIN_WIDTH if wide else right_width
-	_objectives.set_fit_content(true, size.y - edges_y - PANEL_PAD_Y if size.y > 0.0 else 0.0)
+	_objectives.set_fit_content(true, size.y - edges.y - PANEL_PAD_Y if size.y > 0.0 else 0.0)
 
 
 # What shows depends on the content too: a compact page has no empty box, so no right panel without anything to say, and like a

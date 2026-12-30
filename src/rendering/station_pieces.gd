@@ -16,14 +16,14 @@ func _init() -> void:
 	add_to_group(WorldFrame.ANCHORED_GROUP)
 
 
-## The station's pieces from its generated asset; null when it was not generated.
-static func create() -> StationPieces:
-	var manifest: Dictionary = MeshAssets.read_manifest(Station.ASSET_ID)
+## The station's pieces from its generated asset under `asset_root`; null when it was not generated.
+static func create(asset_root: String = ShipSpec.ASSET_ROOT) -> StationPieces:
+	var manifest: Dictionary = MeshAssets.read_manifest(Station.ASSET_ID, asset_root)
 	var pieces: Dictionary = manifest.get("pieces", {})
 	if not pieces.has("drum") or not pieces.has("frame"):
 		push_warning("StationPieces: %s is not generated (run scripts/gen_assets.sh, then import)" % Station.ASSET_ID)
 		return null
-	var dir: String = ShipSpec.ASSET_ROOT.path_join(Station.ASSET_ID)
+	var dir: String = asset_root.path_join(Station.ASSET_ID)
 	var made := StationPieces.new()
 	made.name = "Station"
 	made.drum_rad_s = float((pieces["drum"] as Dictionary).get("spin_rad_s", 0.0))

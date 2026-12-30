@@ -2,6 +2,7 @@
 use godot::builtin::Vector3;
 
 use crate::brain_maths::{self, FlightCmd, Pcg};
+use crate::surface;
 use crate::v3::{RIGHT, UP, add, cross, div_s, dot, length, maxf, minf, normalized, rad_to_deg, scale, sub};
 
 use super::steer::{Wish, aim_offset, lane_clear, seek_velocity};
@@ -20,6 +21,8 @@ pub(super) struct AttackBrainState {
     side: f64,
     rng: Pcg,
     pub(super) last_range_m: f64,
+    /// The row of the big hull the run is on: any shot that strikes it is worth firing, not only one at the point aimed at.
+    pub(super) hull_row: Option<usize>,
 }
 
 impl AttackBrainState {
@@ -41,6 +44,7 @@ impl AttackBrainState {
             side: 1.0,
             rng: Pcg::seeded(seed),
             last_range_m: f64::INFINITY,
+            hull_row: None,
         };
         s.reset();
         s
@@ -164,7 +168,9 @@ impl AttackBrainState {
                         rad_to_deg(libm::atan(miss_m / gap_m)),
                     );
                     self.firing = gap_m < t.fire_range_m
-                        && self.lead_error_deg < cone_deg
+                        && (self.lead_error_deg < cone_deg
+                            || self.lead_error_deg < t.fire_cone_deg
+                                && self.hull_row.is_some_and(|row| strikes(tick, ship, row)))
                         && lane_clear(tick, range_m, target_id);
                 }
             }
@@ -210,4 +216,17 @@ impl AttackBrainState {
         seek_velocity(cmd, p, &ship.capability, v_des, false, wish);
         self.firing
     }
+}
+
+// Whether a bolt fired now, straight ahead, strikes the hull on row `row` before it burns out.
+fn strikes(tick: &Tick, ship: &Ship, row: usize) -> bool {
+    let (p, rows) = (&tick.p, tick.rows);
+    let Some(hull) = rows.surface(row) else {
+        return false;
+    };
+    let from = add(p.position, p.muzzle_offset);
+    let flight = add(scale(p.forward, ship.muzzle_speed_mps as f32), sub(p.velocity, rows.velocities[row]));
+    let to = add(from, scale(flight, ship.weapon_lifetime_s as f32));
+    let (basis, origin) = (&rows.bases[row], rows.positions[row]);
+    surface::sweep(hull, surface::into_body(basis, origin, from), surface::into_body(basis, origin, to), 0.0).is_some()
 }

@@ -190,7 +190,7 @@ func test_a_mouse_that_moves_takes_the_focus_and_one_at_rest_does_not() -> void:
 	assert_true(page.button_of(&"three").has_focus(), "and the pad moves on with the mouse left where it was")
 
 
-func test_a_page_over_the_whole_window_leaves_no_other_box() -> void:
+func test_a_page_to_read_leaves_no_other_box() -> void:
 	var frame: MenuFrame = _frame()
 	var page: ChoiceListScreen = _page("Wide", ["One"])
 	page.full_page = true
@@ -199,7 +199,8 @@ func test_a_page_over_the_whole_window_leaves_no_other_box() -> void:
 	page.title_color = Color.RED
 	frame.set_root(page)
 	await wait_process_frames(3)
-	assert_gt((frame.get_node(^"%OptionsPanel") as Control).size.x, frame.size.x * 0.85)
+	for other: NodePath in [^"%PadPanel", ^"%RightPanel"] as Array[NodePath]:
+		assert_false((frame.get_node(other) as Control).visible)
 	assert_eq((frame.get_node(^"%Title") as Label).get_theme_color(&"font_color"), Color.RED)
 	frame.push_screen(_page("Plain", ["Two"]))
 	assert_ne((frame.get_node(^"%Title") as Label).get_theme_color(&"font_color"), Color.RED, "the next page's title is the theme's")

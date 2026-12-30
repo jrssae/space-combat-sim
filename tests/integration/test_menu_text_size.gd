@@ -66,21 +66,48 @@ func _settle() -> void:
 
 func _check(frame: MenuFrame, what: String) -> void:
 	await _settle()
-	var window := Rect2(frame.global_position, frame.size).grow(0.5)
+	var window := Rect2(frame.global_position, frame.size).grow_individual(-48.0, -40.0, -48.0, -40.0).grow(0.5)  # less the margins
 	var boxes: Array[Control] = []
 	for path: String in ["%OptionsPanel", "%PadPanel", "%RightPanel"]:
 		var box := frame.get_node(path) as Control
 		if box.is_visible_in_tree():
 			boxes.append(box)
 	for i: int in boxes.size():
-		_expect(window.encloses(boxes[i].get_global_rect()), what, "%s leaves the window: %s" % [boxes[i].name, boxes[i].get_global_rect()])
+		_expect(window.encloses(boxes[i].get_global_rect()), what, "%s leaves the window: %s%s" % [boxes[i].name, boxes[i].get_global_rect(), _widest(boxes[i])])
 		for j: int in range(i + 1, boxes.size()):
 			_expect(not boxes[i].get_global_rect().intersects(boxes[j].get_global_rect()), what, "%s and %s overlap" % [boxes[i].name, boxes[j].name])
 		_check_texts(boxes[i], boxes[i], what)
 	_check_scrolls(frame, what)
+	_check_sizes(frame, what)
 	var pad: PadDiagram = frame.pad_diagram()
 	if pad.is_visible_in_tree():
 		_expect(pad.legend_fits(), what, "the pad diagram's legend is cut")
+
+
+# What makes `box` as wide as it is: the way down to the control that asks for the most.
+func _widest(box: Control) -> String:
+	var out: String = ""
+	var at: Control = box
+	while at != null:
+		out += " > %s %d" % [at.get_class() if at.get(&"text") == null else String(at.get(&"text")).left(30), at.get_combined_minimum_size().x]
+		var next: Control = null
+		for child: Node in at.get_children():
+			if child is Control and (child as Control).visible and (next == null or (child as Control).get_combined_minimum_size().x > next.get_combined_minimum_size().x):
+				next = child
+		at = next
+	return out
+
+
+# No text under `root`, shown or not, has a size of its own: the setting's, or one of the headings' and captions' that go with it.
+func _check_sizes(root: Node, what: String) -> void:
+	var common: Array = [MenuText.body_px()] + MenuText.STEPS.values().map(func(step: int) -> int: return MenuText.body_px() + step)
+	for node: Node in root.find_children("*", "Control", true, false):
+		var control := node as Control
+		if not (control is Label or control is Button or control is LineEdit):
+			continue
+		var px: int = control.get_theme_font_size(&"font_size")
+		_expect(common.has(px) and not control.has_theme_font_size_override(&"font_size"), what, "\"%s\" is %d px" % [String(control.get(&"text")).left(40), px])
+		_expect(control is Label or px == MenuText.body_px(), what, "the button \"%s\" is not the common size" % String(control.get(&"text")).left(40))
 
 
 # Every text control inside `at` is as large as its text and lies inside `box` from side to side.
@@ -168,6 +195,7 @@ func _walk_front_end(window: Vector2) -> void:
 		Settings.set_value(MenuText.SETTING, px)
 		var at: String = "%d px in %dx%d, " % [px, window.x, window.y]
 		await _check(frame, at + "main menu")
+		_check_sizes(front, at + "main menu")
 		var notice := front.find_child("JoypadNotice", true, false) as Label
 		if notice != null and notice.is_visible_in_tree():
 			_expect(Rect2(Vector2.ZERO, window).encloses(notice.get_global_rect()), at + "main menu", "the gamepad notice leaves the window")
@@ -296,6 +324,49 @@ func test_the_size_changes_live_and_every_variation_keeps_its_step() -> void:
 		assert_eq(title.get_theme_font_size(&"font_size"), px + MenuText.STEPS[&"Title"], "its title")
 
 
+func test_a_page_that_is_open_follows_the_setting_at_once() -> void:
+	var front: FrontEnd = await _front_end(WINDOWS[0])
+	var frame: MenuFrame = front.frame()
+	var pages: Dictionary[String, Callable] = {
+		"controller": func() -> MenuScreen: return MenuScreens.mapping(ControlsModel.PAD),
+		"keyboard": func() -> MenuScreen: return MenuScreens.mapping(ControlsModel.KEYS),
+		"video": func() -> MenuScreen: return MenuScreens.settings_screen(&"video"),
+		"debrief": func() -> MenuScreen:
+			var page := DebriefPage.new()
+			page.setup_debrief(DebriefModel.from_result({"success": true, "title": "A mission", "shots_fired": 4, "shots_hit": 1}))
+			return page,
+	}
+	for name: String in pages:
+		Settings.set_value(MenuText.SETTING, 24)
+		frame.push_screen(pages[name].call())
+		await _settle()
+		var before: Vector2 = (frame.get_node("%Host") as Control).get_combined_minimum_size()
+		for px: int in _sizes():
+			Settings.set_value(MenuText.SETTING, px)
+			await _check(frame, "%s, open as the size becomes %d" % [name, px])
+		Settings.set_value(MenuText.SETTING, 24)
+		await _settle()
+		assert_eq((frame.get_node("%Host") as Control).get_combined_minimum_size(), before, "%s is as it was" % name)
+		frame.go_back()
+	_report()
+
+
+func test_the_loading_screen_follows_the_setting() -> void:
+	var loading: Control = LoadingScene.instantiate() as Control
+	loading.set(&"game", game)
+	add_child_autofree(loading)
+	loading.set_process(false)
+	for px: int in _sizes():
+		Settings.set_value(MenuText.SETTING, px)
+		await wait_process_frames(1)
+		_check_sizes(loading, "loading at %d px" % px)
+	_report()
+
+
+func test_the_setting_goes_to_36() -> void:
+	assert_eq(_sizes(), [18, 24, 36] as Array[int])
+
+
 func test_the_default_is_two_points_over_the_old_sizes() -> void:
 	assert_eq(int(SettingsSchema.ENTRIES[MenuText.SETTING]["default"]), 24)
 	assert_eq(int(SettingsSchema.ENTRIES[MenuText.SETTING]["default"]) + MenuText.STEPS[&"Title"], 36)
@@ -304,5 +375,5 @@ func test_the_default_is_two_points_over_the_old_sizes() -> void:
 func test_the_hud_keeps_its_size() -> void:
 	var toast := JoypadToast.new()
 	add_child_autofree(toast)
-	Settings.set_value(MenuText.SETTING, 30)
+	Settings.set_value(MenuText.SETTING, 36)
 	assert_eq(toast._label.get_theme_font_size(&"font_size"), JoypadToast.TEXT_PX)

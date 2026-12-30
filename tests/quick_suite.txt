@@ -194,6 +194,9 @@ res://tests/unit/test_worker_marker.gd
 res://tests/integration/test_front_end.gd
 res://tests/unit/test_hangar_camera.gd
 res://tests/integration/test_hangar_backdrop.gd
+res://tests/unit/test_menu_view_pick.gd
+res://tests/unit/test_station_flyby_path.gd
+res://tests/integration/test_station_flyby.gd
 res://tests/integration/test_pause_menu.gd
 res://tests/unit/test_free_flight_ships.gd
 res://tests/unit/test_free_flight_livery.gd

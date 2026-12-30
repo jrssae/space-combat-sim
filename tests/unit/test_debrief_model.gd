@@ -116,6 +116,11 @@ func test_objective_rows_carry_a_word_for_the_state() -> void:
 	assert_eq(words, ["done", "done", "failed", "not finished", "not reached"] as Array[String])
 
 
+func test_a_line_under_an_objective_says_its_state_and_that_it_was_optional() -> void:
+	var lines: Array = DebriefModel.from_result(_result()).objectives.map(DebriefModel.state_line)
+	assert_eq(lines, ["Done", "Done", "Failed, optional", "Not finished", "Not reached, optional"])
+
+
 func test_an_objective_with_no_text_falls_back_to_its_id() -> void:
 	var model := DebriefModel.from_result(_result({"objectives": [{"id": &"x", "text": "", "primary": true, "state": &"done"}] as Array[Dictionary]}))
 	assert_eq(model.objectives[0]["text"], "x")
@@ -148,13 +153,16 @@ func test_hits_never_read_above_the_shots_fired() -> void:
 
 func test_the_results_say_everything_the_debrief_promises() -> void:
 	assert_eq(_results(DebriefModel.from_result(_result())), {"Time": "4:12", "Kills": "2", "Assists": "1", "Wing losses": "1",
-			"Shots fired": "120", "Shots hit": "54", "Accuracy": "45%"})
+			"Accuracy": "45%"})
+	assert_eq(DebriefModel.from_result(_result()).shots_text(), "54 of 120 shots hit")
+	assert_eq(DebriefModel.from_result(_result({"shots_fired": 2, "shots_hit": 5})).shots_text(), "2 of 2 shots hit")
 
 
 func test_a_mission_with_no_shot_fired_has_no_hits_to_count() -> void:
-	var results: Dictionary = _results(DebriefModel.from_result(_result({"shots_fired": 0, "shots_hit": 0})))
-	assert_eq(results["Shots fired"], "0")
-	assert_false(results.has("Shots hit") or results.has("Accuracy"))
+	var model: DebriefModel = DebriefModel.from_result(_result({"shots_fired": 0, "shots_hit": 0}))
+	assert_eq(_results(model)["Shots fired"], "0")
+	assert_false(_results(model).has("Accuracy"))
+	assert_eq(model.shots_text(), "")
 
 
 func test_after_a_success_the_choices_lead_on() -> void:
@@ -171,7 +179,7 @@ func test_after_a_loss_the_first_choice_is_another_try() -> void:
 	var lost: DebriefModel = DebriefModel.from_result(_result({"success": false, "reason": "player destroyed",
 			"checkpoint": {"step": &"raid", "label": "the raid's start", "notes": {}}}))
 	assert_eq(_ids(lost), [&"checkpoint", &"retry", &"mission_list"])
-	assert_eq(_names(lost)[0], "Restart from the raid's start")
+	assert_eq(_names(lost), ["Restart from the raid's start", "Restart whole mission", "Mission list"])
 	assert_eq(lost.summary()["options"], "checkpoint, retry, mission_list")
 
 

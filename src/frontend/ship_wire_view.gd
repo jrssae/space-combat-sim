@@ -7,7 +7,7 @@ extends Control
 ## The view is as wide as the panel gives it and as tall as the hull then needs for its turn, up to this share of the page's height
 ## and what the panel's text leaves (`fit_height`), never smaller than `MIN_SIZE`.
 const PAGE_SHARE: float = 0.5
-const MIN_SIZE: Vector2 = Vector2(220.0, 140.0)
+const MIN_SIZE: Vector2 = Vector2(170.0, 140.0)
 
 var wire: WirePreview = null
 ## The ship type showing, &"" for none.

@@ -54,6 +54,8 @@ var seed_value: int:
 	get: return _parts.seed_value
 	set(value): _parts.seed_value = value
 
+## The names (lower case) of the ships and buoys the scenario places, the player among them: what a checkpoint keeps.
+var cast := PackedStringArray()
 ## The run's counted numbers (`MissionApi.fact`, M8 D79).
 var facts: MissionFacts = null
 var _services: GameServices = null
@@ -65,7 +67,7 @@ var _pilots: MissionPilots = null
 
 
 func _init() -> void:
-	_arrivals = MissionArrivals.new(_parts, register, _register_carrier)
+	_arrivals = MissionArrivals.new(_parts, register, register_carrier)
 	_pilots = MissionPilots.new(_parts)
 
 
@@ -97,6 +99,9 @@ func setup(services: GameServices, p_jumps: JumpPointPool) -> void:
 			_actors[MissionWorld.key(gate.display_name)] = gate  # a waypoint and a place to fly to (M8 D79)
 	for combatant: Combatant in ships.alive():
 		register(combatant)
+	for k: String in _actors:
+		if _actors[k] is Combatant or _actors[k] is NavBuoy:
+			cast.append(k)
 	if not ships.acquired.is_connected(register):
 		ships.acquired.connect(register)
 
@@ -461,6 +466,27 @@ func local_position(actor: String) -> Variant:
 	return node.global_position if node != null else null
 
 
+## Where the actor `actor` is and how it is turned, World-local, or null when it is not in play.
+func pose_of(actor: String) -> Variant:
+	var node: Node3D = _node_of(MissionWorld.key(actor))
+	return node.global_transform if node != null else null
+
+
+## Whether an autopilot has the ship `actor` now: the player's (`GameServices.autopilot_has_ship`, a launch's burn), or a docking's.
+func on_autopilot(actor: String) -> bool:
+	if _services == null:
+		return false
+	if MissionWorld.key(actor) == "player":
+		return _services.autopilot_has_ship() or (launches != null and launches.flies_player())
+	var c: Combatant = combatant_of(actor)
+	return c != null and _services.docking != null and _services.docking.visit_of(c.display_name) != null
+
+
+## The ship `actor`, in play or not; null for a name that is no ship.
+func combatant_of(actor: String) -> Combatant:
+	return _actors.get(MissionWorld.key(actor)) as Combatant
+
+
 ## How far the ship `actor` is from being lost (`ShipLife`), 0..1, for the HUD's bar (M7-T54); 0 once it is lost or out of play.
 func hull_fraction(actor: String) -> float:
 	var k: String = MissionWorld.key(actor)
@@ -500,11 +526,11 @@ func target_id(actor: String) -> int:
 	return marker.get_instance_id() if marker != null else 0
 
 
-# A raid's carrier is an actor under the name its raid gives it (M8-T08), so an objective can ask for it destroyed.
-func _register_carrier(run: CarrierRun) -> void:
+## A raid's carrier is an actor under the name its raid gives it (M8-T08), so an objective can ask for it destroyed.
+func register_carrier(run: CarrierRun) -> void:
 	var cap: CapitalBody = run.carrier
 	var k: String = MissionWorld.key(cap.targetable.display_name) if is_instance_valid(cap) else ""
-	if k.is_empty() or str(run.options.get("name", "")).is_empty() or _actors.get(k) == cap:
+	if k.is_empty() or str(run.options.get("name", "")).is_empty() or (_actors.get(k) == cap and not _carrier_fates.has(k)):
 		return
 	_actors[k] = cap
 	_carrier_fates.erase(k)

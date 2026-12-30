@@ -7,6 +7,8 @@ var played: Array[Dictionary] = []
 var restarts: int = 0
 var retries: int = 0
 var checkpoint_retries: int = 0
+var restarted_from: Dictionary = {}
+var continued: Array[StringName] = []
 var menus_shown: int = 0
 ## The page and the option in focus the last menu was asked to open on.
 var menu_page: StringName = &""
@@ -17,13 +19,19 @@ var loaded: Array[PackedScene] = []
 var failures: Array[String] = []
 
 
-func play(request: Dictionary) -> String:
+func play(request: Dictionary, _checkpoint: Dictionary = {}) -> String:
 	played.append(request)
 	return refusal
 
 
-func restart() -> String:
+func restart(checkpoint: Dictionary = {}) -> String:
 	restarts += 1
+	restarted_from = checkpoint
+	return refusal
+
+
+func continue_mission(mission_id: StringName) -> String:
+	continued.append(mission_id)
 	return refusal
 
 

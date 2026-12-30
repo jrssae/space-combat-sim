@@ -171,7 +171,7 @@ class StarfuryHardpointTests(fx.StarfuryBuildCase):
             mirrored(rcs["ll_nx"]["position"], "xy", self.axis_y()),
             atol=2e-5,
         )
-        # A side nozzle's jet starts at its cap, a turning one inside the bell it borrows; none is wider than its mouth.
+        # A side nozzle's jet starts in the middle of its bell's lip, a turning one inside the bell it borrows; none is wider than its mouth.
         pods = {p["name"]: p for p in self.hp["pods"]}
         for name, r in rcs.items():
             pos, pod = np.array(r["position"]), pods[r["pod"]]
@@ -183,7 +183,7 @@ class StarfuryHardpointTests(fx.StarfuryBuildCase):
                 self.assertLess(abs(r["position"][2] - bell["position"][2]), SPEC.pod.main.length, name)
             else:
                 surface = self.part(f"pod_{r['pod']}")
-                self.assertLess(float(np.linalg.norm(surface - pos, axis=1).min()), 0.06, name)
+                self.assertAlmostEqual(float(np.linalg.norm(surface - pos, axis=1).min()), r["radius"], delta=0.03, msg=name)
                 self.assertLess(float(((surface - pos) @ np.array(r["exhaust"])).max()), 0.005, f"{name}: nothing of the pod is ahead of its mouth")
                 self.assertAlmostEqual(r["position"][2], self.hp["center_of_mass"][2], delta=0.05, msg=name)
 
@@ -244,7 +244,7 @@ class StarfuryHardpointTests(fx.StarfuryBuildCase):
         for name, minimum in (
             ("fuselage", 0.999),
             ("gun_mount", 0.999),
-            ("pod_ur", 0.9),
+            ("pod_ur", 0.88),  # its two side nozzles, bells and all, stand out of the capsule
             ("strut_ur", 0.99),
             ("claw_ur", 0.45),
         ):
@@ -293,7 +293,7 @@ class StarfuryHardpointTests(fx.StarfuryBuildCase):
                     & (r > nozzle.exit_r - 0.01)
                     & (r < nozzle.exit_r + nozzle.wall + 0.01)
                 )
-                self.assertGreater(int(lip.sum()), 50, (p["name"], key))
+                self.assertGreater(int(lip.sum()), 35, (p["name"], key))  # the retro's rim has room for about 45
                 np.testing.assert_allclose(
                     d[lip, :2].mean(axis=0), [0.0, 0.0], atol=0.06
                 )  # a ring of about a hundred samples: its mean wanders a few centimetres

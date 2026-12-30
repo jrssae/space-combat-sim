@@ -1,6 +1,6 @@
 extends GutTest
-## The painted light of the drives that make no plume, in the real main scene (docs/assets-capital/engine-light.md): dim while the ship
-## coasts, the paint's full light at full thrust, engine by engine, near and on the far mesh; a dead engine's goes out. Where nobody
+## The light painted on the drives, in the real main scene (docs/assets-capital/engine-light.md): while the ship coasts dim on a gravity
+## drive, dark on a small craft's drive that burns, the paint's full light at full thrust, engine by engine, near and on the far mesh; a dead engine's goes out. Where nobody
 ## runs the engines (the hangar, the low-attention tier) it rests, and a piece broken off has none. Every hull that paints one brings the
 ## data it needs. How it looks is (H).
 
@@ -195,6 +195,20 @@ func test_the_sentris_drive_follows_its_thrust() -> void:
 	await _assert_small_drive(&"centauri_sentri")
 
 
+func test_a_civilians_burning_nozzles_are_dark_until_it_thrusts() -> void:
+	var seen: int = 0
+	for type: StringName in ShipCatalog.data().ids():
+		var spec: ShipSpec = null if ShipCatalog.is_capital(type) else ShipCatalog.spec_for(type)
+		if spec == null or not spec.main_plumes or DriveLight.materials_of(MeshAssets.for_asset(spec.asset_id)).is_empty():
+			continue
+		seen += 1
+		assert_eq(spec.engine_idle_glow, 0.0, "%s: dark as it coasts" % type)
+		for material: ShaderMaterial in DriveLight.materials_of(MeshAssets.for_asset(spec.asset_id)):
+			assert_eq(material.get_shader_parameter(DriveLight.REST), 0.0, "%s: dark in a picture nobody flies" % type)
+		await _assert_small_drive(type)
+	assert_gte(seen, 15, "the Saturns, the other transports and the shuttles")
+
+
 func _assert_small_drive(type: StringName) -> void:
 	var world := WorldFrame.new()
 	add_child_autofree(world)
@@ -203,6 +217,7 @@ func _assert_small_drive(type: StringName) -> void:
 	var flyer: Combatant = ShipAssembly.build(ShipCatalog.spec_for(type), world, projectiles, {ShipAssembly.OPT_FACTION: Factions.EARTH_ALLIANCE, ShipAssembly.OPT_DISPLAY_NAME: str(type)})
 	world.spawn(flyer.ship, world.to_universe(Vector3.ZERO))
 	await wait_physics_frames(2)
+	var rest: float = flyer.ship.spec.engine_idle_glow
 	var hull := flyer.ship.get_node(^"Hull") as MeshInstance3D
 	assert_false(DriveLight.materials_of(hull.mesh).is_empty(), "%s: its light is on a surface of its own" % type)
 	flyer.ship.set_assist(false)
@@ -216,9 +231,11 @@ func _assert_small_drive(type: StringName) -> void:
 		flyer.thrusters.advance(1.0)
 		var shown: Vector4 = hull.get_instance_shader_parameter(DriveLight.LEVELS)
 		for i: int in flyer.ship.get_layout().pod_count():
-			assert_almost_eq(shown[i], REST if thrust == 0.0 else 1.0, 0.02, "%s: thrust %.0f, engine %d" % [type, thrust, i])
+			assert_almost_eq(shown[i], rest if thrust == 0.0 else 1.0, 0.02, "%s: thrust %.0f, engine %d" % [type, thrust, i])
 	flyer.thrusters.reset()
-	assert_almost_eq((hull.get_instance_shader_parameter(DriveLight.LEVELS) as Vector4)[0], REST, 1e-4, "%s: back in play it starts as it coasts" % type)
+	assert_almost_eq((hull.get_instance_shader_parameter(DriveLight.LEVELS) as Vector4)[0], rest, 1e-4, "%s: back in play it starts as it coasts" % type)
+	world.queue_free()  # one world at a time holds the core
+	await wait_process_frames(2)
 
 
 func test_a_piece_of_a_broken_ship_has_no_drive_light() -> void:
@@ -249,8 +266,8 @@ func _whole_ships_lights(dir: String, manifest: Dictionary) -> Array[ShaderMater
 	return out
 
 
-# What a hull whose drive makes no plume must bring, whichever hull it is.
-func test_every_drive_with_no_plume_shows_none_or_follows_its_thrust() -> void:
+# What a hull whose drive's light is painted, or that makes no plume, must bring, whichever hull it is.
+func test_every_painted_drive_follows_its_thrust() -> void:
 	for type: StringName in ShipCatalog.data().ids():
 		var spec: ShipSpec = ShipCatalog.hull_spec(type) if ShipCatalog.is_capital(type) else ShipCatalog.spec_for(type)
 		if spec == null:
@@ -259,17 +276,23 @@ func test_every_drive_with_no_plume_shows_none_or_follows_its_thrust() -> void:
 		var surfaces: Array = (manifest.get("mesh", {}) as Dictionary).get("surfaces", []).duplicate()
 		for piece: Dictionary in (manifest.get("pieces", {}) as Dictionary).values():  # a drive ring that turns is a piece of its own
 			surfaces.append_array((piece.get("mesh", {}) as Dictionary).get("surfaces", []))
-		assert_eq(missing_for_a_drive(type, spec, surfaces.any(func(s: Dictionary) -> bool: return DriveLight.wants(s) and not DriveLight.follows_beam(s))), PackedStringArray())
+		var drives: Array = surfaces.filter(func(s: Dictionary) -> bool: return DriveLight.wants(s) and not DriveLight.follows_beam(s))
+		var rests: bool = drives.any(func(s: Dictionary) -> bool: return float(s.get("rest", REST)) > 0.0)
+		assert_eq(missing_for_a_drive(type, spec, not drives.is_empty(), rests), PackedStringArray())
 
 
-# What `type` lacks, each line saying what to change.
-static func missing_for_a_drive(type: StringName, spec: ShipSpec, painted: bool) -> PackedStringArray:
+# What `type` lacks, each line saying what to change. `rests`: its `drive` surface keeps some light in a picture nobody flies.
+static func missing_for_a_drive(type: StringName, spec: ShipSpec, painted: bool, rests: bool) -> PackedStringArray:
 	var out := PackedStringArray()
 	if spec.dark_drive:
 		if painted:
 			out.append("%s: a dark drive shows no light, and its hull has a `drive` surface; build it without, or set `dark_drive` to false" % type)
 		if spec.main_plumes or spec.engine_idle_glow > 0.0:
 			out.append("%s: a dark drive has no plume and no glow at rest; set `main_plumes` to false and leave out `engine_idle_glow`" % type)
+		return out
+	if painted and spec.main_plumes and not ShipCatalog.is_capital(type):
+		if rests or spec.engine_idle_glow > 0.0:
+			out.append("%s: a drive that burns is dark as it coasts; give the material of its throats `drive_rest=0.0` and leave out `engine_idle_glow`" % type)
 		return out
 	if painted and spec.main_plumes:
 		out.append("%s: its hull has a `drive` surface and it draws plumes; set `main_plumes` to false, or build its nozzles dark" % type)
@@ -282,15 +305,17 @@ static func missing_for_a_drive(type: StringName, spec: ShipSpec, painted: bool)
 
 func test_a_hull_that_forgets_something_is_told_what() -> void:
 	var spec := ShipSpec.new()
-	assert_eq(missing_for_a_drive(&"new_hull", spec, true).size(), 2)
+	assert_eq(missing_for_a_drive(&"ea_omega", spec, true, true).size(), 2, "a capital's plumes light its nozzles themselves")
+	assert_string_contains(missing_for_a_drive(&"new_hull", spec, true, true)[0], "drive_rest")
+	assert_eq(missing_for_a_drive(&"new_hull", spec, true, false), PackedStringArray(), "a small craft's burning throats")
 	spec.main_plumes = false
 	spec.engine_idle_glow = REST
-	assert_eq(missing_for_a_drive(&"new_hull", spec, true), PackedStringArray())
-	assert_string_contains(missing_for_a_drive(&"new_hull", spec, false)[0], "drive=True")
+	assert_eq(missing_for_a_drive(&"new_hull", spec, true, true), PackedStringArray())
+	assert_string_contains(missing_for_a_drive(&"new_hull", spec, false, false)[0], "drive=True")
 	spec.dark_drive = true
-	assert_eq(missing_for_a_drive(&"new_hull", spec, true).size(), 2)
+	assert_eq(missing_for_a_drive(&"new_hull", spec, true, true).size(), 2)
 	spec.engine_idle_glow = 0.0
-	assert_eq(missing_for_a_drive(&"new_hull", spec, false), PackedStringArray())
+	assert_eq(missing_for_a_drive(&"new_hull", spec, false, false), PackedStringArray())
 
 
 # The Shadows' drives give no light: every hull of theirs says so in its data.

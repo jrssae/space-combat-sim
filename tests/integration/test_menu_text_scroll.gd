@@ -11,7 +11,7 @@ var _saved: Variant = null
 
 func before_each() -> void:
 	_saved = Settings.get_value(MenuText.SETTING)
-	Settings.set_value(MenuText.SETTING, 30)
+	Settings.set_value(MenuText.SETTING, 36)
 	_frame = FrameScene.instantiate() as MenuFrame
 	add_child_autofree(_frame)
 	_frame.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
@@ -111,6 +111,7 @@ func test_the_right_stick_scrolls_the_text_and_stops_when_let_go() -> void:
 
 
 func test_the_page_keys_and_the_wheel_scroll_it_to_its_ends() -> void:
+	DeviceInUse.note(InputEventKey.new())  # the hint is the keyboard's, and as tall, from the start
 	for compact: bool in [true, false]:
 		var page: ChoiceListScreen = await _long_page(compact)
 		await _key(KEY_PAGEDOWN)
@@ -165,7 +166,13 @@ func test_the_bar_shows_how_much_there_is_and_can_be_dragged() -> void:
 func test_on_the_ship_list_shift_and_the_page_keys_scroll_the_ships_text() -> void:
 	var list: ShipListScreen = await _ship_list()
 	assert_true(_panel().can_scroll())
+	DeviceInUse.note(InputEventKey.new())
+	list.info_changed.emit()
 	assert_string_contains(_panel().hint().text, "Shift + Page Up and Page Down")
+	DeviceInUse.note(InputEventJoypadButton.new())
+	list.info_changed.emit()
+	assert_string_contains(_panel().hint().text, "right stick", "with a pad in hand")
+	DeviceInUse.forget()
 	var views: Array[Control] = _panel().shown_views()
 	var picture: Rect2 = views[0].get_global_rect()
 	await _key(KEY_PAGEDOWN, true)

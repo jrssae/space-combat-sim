@@ -16,6 +16,7 @@ func setup(page_title: String, entries: Array[Dictionary]) -> void:
 	for entry: Dictionary in entries:
 		var id: StringName = entry["id"]
 		var button: Button = add_option(String(entry["text"]), func() -> void: chosen.emit(id), bool(entry.get("enabled", true)))
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_buttons[id] = button
 		if entry.has("info"):
 			_info[id] = entry["info"]

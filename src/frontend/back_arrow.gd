@@ -13,7 +13,8 @@ static var _texture: Texture2D = null
 ## Puts the arrow before `button`'s text, as tall as the text and in its colors in every state.
 static func put_on(button: Button) -> void:
 	button.icon = texture()
-	button.add_theme_constant_override(&"icon_max_width", button.get_theme_font_size(&"font_size"))
+	button.theme_changed.connect(_fit.bind(button))
+	_fit(button)
 	for state: String in ["normal", "hover", "pressed", "focus", "disabled"]:
 		var text_color := StringName("font_color" if state == "normal" else "font_%s_color" % state)
 		button.add_theme_color_override(StringName("icon_%s_color" % state), button.get_theme_color(text_color))
@@ -25,3 +26,10 @@ static func texture() -> Texture2D:
 		if image.load_svg_from_string(SHAPE, float(DRAWN_PX) / 24.0) == OK:
 			_texture = ImageTexture.create_from_image(image)
 	return _texture
+
+
+# As large as the button's text, in the size it has now.
+static func _fit(button: Button) -> void:
+	var px: int = button.get_theme_font_size(&"font_size")
+	if button.get_theme_constant(&"icon_max_width") != px:
+		button.add_theme_constant_override(&"icon_max_width", px)

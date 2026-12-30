@@ -45,6 +45,8 @@ Everything below is in `src/mission/` unless named otherwise.
 | `objective_book.gd` | `ObjectiveBook` | Objectives: hidden, active, done, failed; success and fail triggers, fail first. Pure. |
 | `player_actions.gd` | `PlayerActions` | This tick's actions from the sampled `PilotCommand` (`NAMES`). |
 | `dialog_book.gd`, `dialog_queue.gd` | `DialogBook`, `DialogQueue` | Lines as data and the one-line queue; `src/hud/comms_panel.gd` shows them (D53). |
+| `mission_checkpoint.gd` | `MissionCheckpoint` | The world a checkpoint keeps, and putting it back ("Checkpoints" below). |
+| `mission_carriers.gd` | `MissionCarriers` | A raid's carrier across a checkpoint. |
 | `debrief_recorder.gd`, `mission_tally.gd`, `debrief_model.gd` | | The player's counters added to the result, and the debrief's content (D56). |
 | `control_check_*.gd`, `control_hint_text.gd` | | Control checks (§21.5). |
 | `mission_console.gd`, `control_check_console.gd` | | Provider and command `mission`, `checks`; registered only while a mission runs. |
@@ -143,7 +145,8 @@ The demo mission (`data/missions/civilian_escort.gd`) brought these framework pa
   `TierDirector` never demotes one: a parked tier body reads as gone to `destroyed`.
 - **No new native code for flee and resume.** The civilian flies a scenario route; the native arbiter's retreat (0.85) outranks
   follow-path (0.5), which resumes at its waypoint. Civilians broadcast to 15 km (`ShipPool.CIVILIAN_BROADCAST_RANGE_M`), so
-  raiders sent from far off find them.
+  raiders sent from far off find them. The escort's own ship is heard 100 km out (its spawn's `beacon_m`): nobody can target a ship
+  beyond its beacon, and the player must be able to pick the one they guard from anywhere (`test_civilian_escort_objective`).
 - **Quitting cleanly.** The console's `quit` pauses the tree, silences every player and waits `QUIT_SETTLE_S` (0.5 s) first, or a
   sound stopped in the quit's frame leaks past exit.
 
@@ -156,18 +159,34 @@ The tutorial (`data/missions/tutorial.gd`, 12 steps; `data/scenarios/tutorial.js
 - **Facts.** `MissionFacts` (owned by the stage) counts numbers from the scene's signals and writes them into the snapshot each
   tick; the names in `READ` are read from the scene instead. `TriggerSpec.fact` (`trigger_fact.gd`) and `m.fact` read them. A
   forced fact only latches, so a script places what the step would have moved (`m.gather`, a proximity's `place_at`).
-- **The checkpoint.** `m.checkpoint(step, label)` puts `{step, label, notes}` in the result. A lost run with one offers
-  **Restart from <label>** (`DebriefModel`, `GameFlow.has_checkpoint`); `Game.retry(true)` (`GameFlow.retry`) copies it into the request,
-  `GameServices.mission_checkpoint` hands it to the runner, and `_resume_checkpoint` restores the notes and `goto`s the step on
-  the same seed. The world is rebuilt by the skip rules, not saved; that is why a skipped squadron launch ends before its step
-  goes on (`MissionWaits._skip_launch`).
+- **Checkpoints.** `m.checkpoint(label)`, a step's first line, keeps `{step, label, notes, world, counters}` (the running step) in
+  `checkpoint_data` and the result; `world` is `MissionCheckpoint.keep`'s: the places and routes of the ships the scenario
+  places (`MissionStage.cast`), who of them and which buoys are lost, the objectives' states, the counted losses, the wing's order,
+  the mission's clock and a raid's named carriers still in play. A skipped step keeps none. The HUD says CHECKPOINT SAVED
+  (`MissionRunner`) only once `Game.keep_checkpoint` has written it.
+  - **Where it is offered.** A lost mission's debrief (`GameFlow.has_checkpoint`, `Game.retry(true)`), the pause menu
+    (`MissionRunner.checkpoint`, `Game.restart`) and, under its mission, the New game page (`Game.continue_mission`): `Game.checkpoints`
+    has each mission's latest until it is won, saved in `user://checkpoints.json` (`CheckpointStore`), so it outlives the game. A
+    mission started afresh asks nothing and drops nothing: the older run's checkpoint stays on offer until the new run saves its
+    first, which replaces it.
+  - **What is dropped.** An entry carries a version: `CheckpointStore.FORMAT` (raise it when what `world` holds changes) with the
+    checksums of the mission's script and scenario. As the file is read, one of another version, or one whose values are not whole
+    (`MissionCheckpoint.problem`), goes: it would be put back only in part.
+  - **The restart.** The request carries it, `GameServices.mission_checkpoint` hands it to the runner, and `MissionApi.resume`
+    `goto`s the step on the same seed: the skip rules rebuild what the steps before it set up, and as the step begins
+    `MissionCheckpoint.put_back` puts right what a skip cannot know. That is why a skipped squadron launch ends before its step
+    goes on (`MissionWaits._skip_launch`). The mission's own ships start at rest with whole hulls and full magazines.
+    A ship an autopilot has (docking, in the bay, launching, in a gate) is not kept in place: it stands where the skipped steps left
+    it. A raid's carrier outlives its raiders and may be an objective, so it is back in place with its damage and its drive as far
+    recharged as it was, fleeing (`MissionCarriers`). Other ships a script spawned are not kept: a step with a checkpoint begins
+    where none of them matters.
 - **The skip block.** `MissionScript.skip_block()` names steps the pause menu may skip as one block (`skip_offered`,
   `take_skip`). `opening_until()` lets the player hold X through the opening while the controls are held (`skip_opening`).
 - **The career.** A won result carries the rank from `award_rank`; `Game.end_mission` gives it to `Career`
   (`src/game/career.gd`, saved in `user://career.json`) only for a run the flow started.
 - **The list.** A mission block's `order` sorts the New game list (`MissionCatalog`); the tutorial's is 0. A scenario with no block is a test scenario, listed under the main menu's Test scenarios
   (`MissionCatalog.test_scenarios`, `docs/architecture/missions/front-end.md`).
-- **Tests.** `test_tutorial`, `test_career`, `test_tutorial_rules`, `test_mission_seams` (facts, `when`, notes, the checkpoint
+- **Tests.** `test_tutorial`, `test_career`, `test_tutorial_rules`, `test_checkpoints*` (each checkpoint of both missions played on), `test_mission_seams` (facts, `when`, notes, the checkpoint
   and the skip block without a stage).
 
 ### §21.5 Control checks (D80, T04)
@@ -185,6 +204,9 @@ control_hint_text.gd      ControlHintText: the live pad and keyboard bindings in
   `PilotCommand`.
 - A check never fails. The hint shows as it opens and again after `repeat_s` (20 s by default); after a second miss the API
   emits `demo_requested`, which the tutorial answers with `m.demo`. A check with no bound action is left out with a journal note.
+- **Done already.** A check's `already` says how it passes unasked as it opens, with a short acknowledgement on the HUD in the
+  hint's place and no line: `holds` (the state it asks for stands now), `shown` (the pilot has done the move since
+  `m.watch_checks([ids])`, which runs those checks unseen), or a list of conditions. Without `already` it is always asked.
 - `await m.check(id)` and `await m.run_checks([ids])`; a skipped step passes its checks. `ControlHint` (`src/hud/`) shows the
   label, the live buttons and a progress bar. Console `checks [status|list|pass|start|stop]`.
 

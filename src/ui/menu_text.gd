@@ -22,6 +22,11 @@ static func body_px() -> int:
 	return int(Settings.get_value(SETTING))
 
 
+## `px`, a width that suits body text of the default size, for the size it has now.
+static func scaled(px: float) -> float:
+	return px * body_px() / float(SettingsSchema.ENTRIES[SETTING]["default"])
+
+
 ## Sizes the menus' theme for body text of `px`.
 static func apply(px: int) -> void:
 	var theme := load(THEME_PATH) as Theme

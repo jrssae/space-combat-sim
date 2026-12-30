@@ -28,7 +28,7 @@ class Lesson extends MissionScript:
 		await m.wait(100.0)
 
 	func step_fight(m: MissionApi) -> void:
-		m.checkpoint(&"fight", "the fight")
+		m.checkpoint("the fight")
 		m.debrief_line("Assignment: Squadron pilot")
 		m.award_rank(Career.SQUADRON_PILOT)
 		await m.wait(1.0)

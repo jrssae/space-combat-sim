@@ -186,6 +186,7 @@ class SaturnVariantChecks:
         expected |= {f"{aid}_far.glb"} | {f"{aid}_far_{k}.png{x}" for k in ("albedo", "normal", "orm", "emissive") for x in ("", ".import")}
         for entry in self.hp["chunks"]:
             expected |= {entry["mesh"], entry["obj"], entry["obj"].replace(".obj", ".mtl")}
+        expected |= {f"{aid}.glb.import", f"{aid}_chunk_engine.glb.import"}  # the meshes with the drive's surface
         turret = self.manifest["turret"]
         expected |= {turret["obj"], turret["obj"].replace(".obj", ".mtl")}
         self.assertEqual(turret["obj"], f"{aid}_turret.obj")

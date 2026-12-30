@@ -12,7 +12,18 @@ const D79_CHECKS: Array[StringName] = [
 	&"target_menu",
 	&"target_next", &"fire_linked", &"fire_alternating",
 	&"wing_form", &"wing_attack", &"wing_cover",
+	&"come_to_rest", &"target_gate",
 ]
+## When each check passes unasked: its goal holds as it opens, the move was shown earlier in the training, conditions of its own,
+## or never (the two drones the attack order is about have only just come).
+const ALREADY: Dictionary = {
+	"holds": [&"autotrack_off", &"assist_off", &"assist_on", &"camera_to_chase", &"camera_to_cockpit", &"autotrack", &"target_menu",
+			&"fire_linked", &"fire_alternating", &"come_to_rest", &"target_gate"],
+	"shown": [&"pitch", &"yaw", &"roll", &"main_pods", &"retros", &"strafe_left", &"strafe_right", &"strafe_up", &"strafe_down",
+			&"brake", &"free_look", &"running_lights", &"interact"],
+	"conditions": [&"target_next", &"wing_form", &"wing_cover"],
+	"never": [&"wing_attack"],
+}
 
 var book: ControlCheckBook
 
@@ -48,7 +59,19 @@ func test_the_moves_the_instructor_can_show_have_their_demo() -> void:
 			demos[id] = check.demo
 			assert_not_null(Manoeuvres.create(check.demo), "%s: %s is one of D37's moves" % [id, check.demo])
 	assert_eq(demos, {&"roll": &"roll", &"strafe_left": &"strafe_box", &"strafe_right": &"strafe_box", &"strafe_up": &"strafe_box",
-			&"strafe_down": &"strafe_box", &"brake": &"all_stop"})
+			&"strafe_down": &"strafe_box", &"brake": &"all_stop",
+			&"come_to_rest": &"all_stop"})
+
+
+func test_every_check_says_when_it_is_not_asked_for() -> void:
+	var said: Dictionary = {"holds": [], "shown": [], "conditions": [], "never": []}
+	for id: StringName in book.ids():
+		var check: ControlCheck = book.make(id)
+		(said["conditions" if not check.already_when.is_empty() else "never" if check.already == &"" else String(check.already)] as Array).append(id)
+	for how: String in ALREADY:
+		assert_eq(said[how], ALREADY[how], how)
+	for id: StringName in (load("res://data/missions/tutorial.gd") as GDScript).get_script_constant_map()["PRACTICE"]:
+		assert_has(ALREADY["shown"], id, "the tutorial looks out for %s" % id)
 
 
 func test_make_hands_out_a_fresh_check_each_time() -> void:

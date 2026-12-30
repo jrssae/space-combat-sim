@@ -32,7 +32,8 @@ var show_right: bool = true
 var compact: bool = false
 ## A compact page's right box takes all the width left of the options box (a description) instead of the fixed objectives width.
 var wide_right: bool = false
-## The page takes the whole window: one box, which does not scroll as a whole (a debrief scrolls its own middle, `text_area`).
+## The page has the window to itself, to be read: one box in the middle, no wider than its lines read well and as tall as what it
+## shows. In a low window its own middle (`text_area`) scrolls.
 var full_page: bool = false
 ## The list takes the whole width, with the page's text (`info`) under it in room of its own; it needs `show_right` off.
 var wide: bool = false

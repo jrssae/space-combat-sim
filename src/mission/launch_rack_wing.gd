@@ -1,7 +1,7 @@
 class_name LaunchRackWing
 extends Node
 ## The rest of the player's wing in Babylon 5's launch bay in free flight: a fighter on every carriage of the arm the player's own
-## does not hang on, of the player's type and in its wing's paint, numbered 2 onward. They are pictures, as the craft in a carrier's
+## does not hang on, the wing's own craft whatever the player flies (`LaunchWings.craft_of`) in its paint, numbered 2 onward. They are pictures, as the craft in a carrier's
 ## bay are (`HangarStands`): no pilot, no body, nothing to target; they ride the drum and stay when the player leaves.
 ##
 ## It only watches: the player launching alone parks them on that arm, a change of ship or livery redraws them, and a launch that
@@ -78,9 +78,7 @@ func _draw() -> void:
 	var station: Station = services.launches.station()
 	var hall: StationLaunchHall = services.launches.launch_hall()
 	var section: Node3D = _carriage_section(station)
-	var spec: ShipSpec = ShipCatalog.hull_spec(services.player_hull)
-	var mesh: Mesh = MeshAssets.for_asset(spec.asset_id) if spec != null else null
-	if hall == null or section == null or mesh == null:
+	if hall == null or section == null:
 		return
 	var ids := PackedStringArray()
 	for i: int in 2 * station.hardpoints.bays_of(_wing).size():
@@ -89,7 +87,6 @@ func _draw() -> void:
 	var seq: LaunchSequence = LaunchSequence.create(station.hardpoints, _wing, ids, services.launches.profile, _door)
 	if not seq.valid:
 		return
-	var livery_section: Dictionary = MeshAssets.livery_section(spec.asset_id)
 	var wing_paint: String = _paint.wing if _paint != null else ""
 	_craft = Node3D.new()
 	_craft.name = "RackWing"
@@ -99,13 +96,17 @@ func _draw() -> void:
 		var bay_name: String = (seq.bays[int(f["bay"])] as Dictionary)["name"]
 		if hall.carriage_transform(bay_name, int(f["wave"])) == Transform3D.IDENTITY:
 			continue  # no carriage to hang it on
+		var spec: ShipSpec = ShipCatalog.hull_spec(LaunchWings.craft_of(_wing, i + 1))
+		var mesh: Mesh = MeshAssets.for_asset(spec.asset_id) if spec != null else null
+		if mesh == null:
+			continue
 		var shown := MeshInstance3D.new()
 		shown.name = "Fighter%d" % (i + 1)
 		shown.mesh = mesh
 		shown.layers = LightRig.INTERIOR_LAYER  # in the hall the sun does not reach it
 		shown.visibility_range_end = SEEN_M
 		shown.transform = section.transform.affine_inverse() * seq.local_pose(String(f["id"]))
-		Livery.for_wing(wing_paint, i + 1, livery_section).apply(shown)
+		Livery.for_wing(wing_paint, i + 1, MeshAssets.livery_section(spec.asset_id)).apply(shown)
 		_craft.add_child(shown)
 		LightsOut.dress(shown, false)  # nobody is aboard
 

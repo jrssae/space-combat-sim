@@ -5,7 +5,7 @@ extends RefCounted
 ## Main as the owner, so Main's exit unregisters them.
 
 const SCENARIO_CHOICES: Array[StringName] = [&"combat_sandbox", &"free_flight", &"instructor_route", &"dogfight",
-		&"ship_showcase", &"belt_showcase", &"station_launch", &"station_showcase", &"liner_dock",
+		&"ship_showcase", &"belt_showcase", &"station_launch", &"station_showcase", &"station_season_1", &"liner_dock",
 		&"mass_driver_showcase"]
 
 var _services: GameServices

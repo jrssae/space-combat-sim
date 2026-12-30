@@ -286,6 +286,18 @@ func test_restart_asks_first_then_plays_the_run_again() -> void:
 	assert_eq(game.restarts, 1)
 
 
+func test_restart_from_a_checkpoint_asks_first_too() -> void:
+	var saved: Dictionary = {"step": &"raid", "label": "the raid's start"}
+	_menu().checkpoint_source = func() -> Dictionary: return saved
+	await _open()
+	await _pad(&"ui_down")
+	assert_eq(_focused_text(), "Restart from the raid's start")
+	await _pad(&"ui_accept")
+	assert_eq(game.restarts, 0, "one press restarts nothing")
+	await _say_yes("Restart from the raid's start?")
+	assert_eq([game.restarts, game.restarted_from], [1, saved])
+
+
 func test_a_refused_restart_is_shown() -> void:
 	game.refusal = "a scenario is already loading"
 	await _open()

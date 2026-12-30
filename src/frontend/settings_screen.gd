@@ -13,8 +13,7 @@ extends MenuScreen
 const SettingsScript := preload("res://src/autoload/settings.gd")
 const NAME_MIN_WIDTH: float = 150.0
 const SLIDER_WIDTH: float = 190.0
-const VALUE_WIDTH: float = 96.0
-const CHOICE_WIDTH: float = SLIDER_WIDTH + MenuRow.PART_GAP + VALUE_WIDTH  # one column of controls
+const VALUE_WIDTH: float = 96.0  # with the default text
 ## A heading under other rows is this tall, its text at the bottom, so it stands clear of the row above it.
 const HEADING_HEIGHT: float = 48.0
 const ACTIONS: Array[Dictionary] = [
@@ -60,6 +59,12 @@ func _ready() -> void:
 	_build()
 	settings.changed.connect(_on_setting_changed)
 	refresh_all()
+	_size_column()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_THEME_CHANGED:
+		_size_column()  # the text has another size
 
 
 func _exit_tree() -> void:
@@ -210,6 +215,16 @@ func _add_heading(text: String) -> void:
 	add_child(heading)
 
 
+# One column of controls, as wide as a slider and its value in the text's size.
+func _size_column() -> void:
+	var value: float = ceilf(MenuText.scaled(VALUE_WIDTH))
+	for key: StringName in _controls:
+		if _values.has(key):
+			(_values[key] as Label).custom_minimum_size.x = value
+		else:
+			(_controls[key] as Control).custom_minimum_size.x = SLIDER_WIDTH + MenuRow.PART_GAP + value
+
+
 func _add_action(bar: HBoxContainer, entry: Dictionary) -> void:
 	var button := Button.new()
 	button.text = String(entry["text"])
@@ -256,7 +271,6 @@ func _add_row(row: Dictionary) -> void:
 
 func _make_toggle(key: StringName, line: HBoxContainer) -> Control:
 	var check := CheckButton.new()
-	check.custom_minimum_size.x = CHOICE_WIDTH
 	check.toggled.connect(func(on: bool) -> void:
 		if not _refreshing:
 			sound_requested.emit(SOUND_ACCEPT)
@@ -279,7 +293,6 @@ func _make_slider(key: StringName, row: Dictionary, line: HBoxContainer) -> Cont
 			_commit(key, _clean(key, value)))
 	line.add_child(slider)
 	var value_label := Label.new()
-	value_label.custom_minimum_size.x = VALUE_WIDTH
 	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	value_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(value_label)
@@ -289,7 +302,6 @@ func _make_slider(key: StringName, row: Dictionary, line: HBoxContainer) -> Cont
 
 func _make_choice(key: StringName, row: Dictionary, line: HBoxContainer) -> Control:
 	var list := OptionButton.new()
-	list.custom_minimum_size.x = CHOICE_WIDTH
 	for choice: StringName in row["choices"]:
 		list.add_item(model.format_value(key, choice))
 	MenuScreen.wheel_steps(list.get_popup())

@@ -127,6 +127,7 @@ class SkylarkTransportTests(unittest.TestCase):
         expected |= {"skylark_transport_far.glb"} | {f"skylark_transport_far_{k}.png{x}" for k in ("albedo", "normal", "orm", "emissive") for x in ("", ".import")}
         for entry in self.hp["chunks"]:
             expected |= {entry["mesh"], entry["obj"], entry["obj"].replace(".obj", ".mtl")}
+        expected |= {"skylark_transport.glb.import"} | {f"skylark_transport_chunk_{c}.glb.import" for c in ("body", "nacelle_l", "nacelle_r")}  # the meshes with the drive's surface
         turret = self.manifest["turret"]
         expected |= {turret["obj"], turret["obj"].replace(".obj", ".mtl")}
         self.assertEqual({p.name for p in self.dir_a.iterdir()}, expected)

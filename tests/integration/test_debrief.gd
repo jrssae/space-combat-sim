@@ -118,15 +118,20 @@ func _page(screen: DebriefScreen) -> DebriefPage:
 	return screen.frame().current_page() as DebriefPage
 
 
-## The page's texts, a table's two cells joined ("DONE: Fly to NAV ALPHA", "Kills: 2").
+## The page's texts: a table's two cells joined ("Kills: 2"), and an objective's with its state ("Done: Fly to NAV ALPHA").
 func _shown_lines(screen: DebriefScreen) -> PackedStringArray:
 	var out := PackedStringArray()
-	for label: Node in _page(screen).find_children("*", "Label", true, false):
+	for node: Node in _page(screen).find_children("*", "Label", true, false):
+		var label := node as Label
+		var row: Node = label.get_parent().get_parent()
 		if label.get_parent() is GridContainer:
 			if label.get_index() % 2 == 1:
-				out.append("%s: %s" % [(label.get_parent().get_child(label.get_index() - 1) as Label).text, (label as Label).text])
+				out.append("%s: %s" % [(label.get_parent().get_child(label.get_index() - 1) as Label).text, label.text])
+		elif row is HBoxContainer and row.get_child(0) is StateMark:
+			if label.get_index() == 1:
+				out.append("%s: %s" % [label.text, (label.get_parent().get_child(0) as Label).text])
 		else:
-			out.append((label as Label).text)
+			out.append(label.text)
 	return out
 
 
@@ -164,17 +169,44 @@ func test_a_checkpoint_is_the_first_choice_after_a_loss() -> void:
 func test_the_page_has_every_part_of_the_debrief() -> void:
 	var screen: DebriefScreen = await _screen(_result({"debrief_lines": PackedStringArray(["Buoy course: par"])}))
 	var lines: PackedStringArray = _shown_lines(screen)
-	for expected: String in ["Test Mission", "Every main objective done", "DONE: Fly to NAV ALPHA",
-			"FAILED: Keep NAV ALPHA in one piece (optional)", "Buoy course: par", "Time: 1:35", "Kills: 2", "Assists: 1", "Wing losses: 1",
-			"Shots fired: 40", "Shots hit: 10", "Accuracy: 25%"]:
+	for expected: String in ["Test Mission", "Every main objective done", "Done: Fly to NAV ALPHA",
+			"Failed, optional: Keep NAV ALPHA in one piece", "Buoy course: par", "Time: 1:35", "Kills: 2", "Assists: 1", "Wing losses: 1",
+			"Accuracy: 25%", "10 of 40 shots hit"]:
 		assert_has(lines, expected)
 
 
-func test_the_page_takes_the_whole_width() -> void:
+func test_every_objective_has_a_mark_of_its_state() -> void:
+	var objectives: Array[Dictionary] = []
+	for state: StringName in DebriefModel.STATE_TEXTS:
+		objectives.append({"id": state, "text": "An objective", "primary": true, "state": state})
+	var screen: DebriefScreen = await _screen(_result({"objectives": objectives}))
+	var states: Array = _page(screen).find_children("*", "StateMark", true, false).map(func(mark: StateMark) -> StringName: return mark.state)
+	assert_eq(states, [&"done", &"failed", &"active", &"hidden"])
+
+
+# The debrief in a window of 1920x1080 or `window`.
+func _box_in(screen: DebriefScreen, window: Vector2) -> Rect2:
+	screen.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	screen.size = window
+	screen.position = Vector2.ZERO
+	await wait_process_frames(4)
+	return (screen.frame().get_node(^"%OptionsPanel") as Control).get_global_rect()
+
+
+func test_the_page_is_one_box_in_the_middle_as_tall_as_its_content() -> void:
 	var screen: DebriefScreen = await _screen(_result())
+	var box: Rect2 = await _box_in(screen, Vector2(1920.0, 1080.0))
+	assert_almost_eq(box.size.x, MenuText.scaled(MenuFrame.FULL_PAGE_WIDTH), 1.0)
+	assert_almost_eq(box.get_center(), Vector2(960.0, 540.0), Vector2(1.0, 1.0))
+	assert_between(box.size.y, 300.0, 800.0, "no empty half")
+	assert_false(_page(screen).text_area().can_scroll())
+	var low: Rect2 = await _box_in(screen, Vector2(1280.0, 420.0))
+	assert_true(_page(screen).text_area().can_scroll(), "a low window scrolls its middle")
+	assert_true(Rect2(0.0, 0.0, 1280.0, 420.0).encloses(low))
+	assert_true(low.encloses(_page(screen).button_of(&"retry").get_global_rect()), "over the choices")
+	assert_eq((await _box_in(screen, Vector2(1920.0, 1080.0))).size, box.size, "and goes back")
 	assert_false(screen.frame().pad_diagram().is_visible_in_tree(), "no pad diagram")
 	assert_false(screen.frame().objectives_panel().is_visible_in_tree(), "and no right panel")
-	assert_gt((screen.frame().get_node(^"%OptionsPanel") as Control).size.x, screen.size.x * 0.85)
 
 
 func test_left_right_up_and_down_walk_the_row_of_choices() -> void:
@@ -281,9 +313,9 @@ func test_a_won_mission_opens_the_debrief_after_a_beat() -> void:
 	var lines: PackedStringArray = _shown_lines(screen)
 	assert_has(lines, "Test Mission")
 	assert_has(lines, "Every main objective done")
-	assert_has(lines, "DONE: Fly to NAV ALPHA")
-	assert_has(lines, "DONE: Destroy the raiders")
-	assert_has(lines, "DONE: Report to Control")
+	assert_has(lines, "Done: Fly to NAV ALPHA")
+	assert_has(lines, "Done: Destroy the raiders")
+	assert_has(lines, "Done: Report to Control")
 	assert_has(lines, "Wing losses: 0")
 	assert_has(lines, "Shots fired: 0")
 	assert_eq(Game.flow.state, GameFlow.State.DEBRIEF)
@@ -302,9 +334,9 @@ func test_a_lost_mission_opens_a_failure_debrief() -> void:
 	var lines: PackedStringArray = _shown_lines(screen)
 	assert_has(lines, "Your ship was destroyed")
 	assert_has(lines, "Wing losses: 0", "the player's own death is not a wing loss")
-	assert_has(lines, "NOT FINISHED: Fly to NAV ALPHA", "an objective still open reads as open")
-	assert_has(lines, "NOT REACHED: Destroy the raiders", "and one never shown as not reached")
-	assert_false(lines.has("DONE: Fly to NAV ALPHA"))
+	assert_has(lines, "Not finished: Fly to NAV ALPHA", "an objective still open reads as open")
+	assert_has(lines, "Not reached: Destroy the raiders", "and one never shown as not reached")
+	assert_false(lines.has("Done: Fly to NAV ALPHA"))
 
 
 func test_the_time_is_the_missions_sim_time() -> void:
@@ -354,8 +386,7 @@ func test_the_counters_reach_the_debrief() -> void:
 	assert_has(lines, "Kills: 1")
 	assert_has(lines, "Assists: 1")
 	assert_has(lines, "Wing losses: 1")
-	assert_has(lines, "Shots fired: %d" % fired)
-	assert_has(lines, "Shots hit: 1")
+	assert_has(lines, "1 of %d shots hit" % fired)
 
 
 func test_pausing_during_the_beat_holds_the_debrief_back() -> void:

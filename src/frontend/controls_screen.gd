@@ -319,6 +319,11 @@ func _add_action(action: StringName, live: ControlProfile, standard: ControlProf
 	_list.add_cells(cells, cells.size() if changed else ControlEdit.PLACES)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_THEME_CHANGED and _list != null:
+		_list.even_out()  # the text has another size
+
+
 ## The list's first column; the other views' rows.
 func focus_column() -> Array[Control]:
 	if _view != View.LIST or _list.lines.is_empty():

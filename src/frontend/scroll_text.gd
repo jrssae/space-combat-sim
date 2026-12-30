@@ -3,7 +3,6 @@ extends ScrollContainer
 ## A part of a menu page that is longer than its room and scrolls without the focus: the right panel's text, a debrief's middle.
 ## `MenuFrame` hands on the right stick, the wheel, and the page keys.
 
-const HINT: String = "More text: right stick, mouse wheel, or %s"
 ## A page step keeps this many lines in view.
 const PAGE_OVERLAP_LINES: float = 1.0
 
@@ -14,9 +13,23 @@ func _init() -> void:
 	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 
 
+## The line that says how to scroll with the device in hand; `keys` are the page's.
+static func hint(keys: String) -> String:
+	return "More text: right stick" if DeviceInUse.current() == InputSource.Device.PAD else "More text: mouse wheel, or %s" % keys
+
+
 ## Whether what it holds is taller than its room.
 func can_scroll() -> bool:
 	return _most() > 0.5
+
+
+## How tall what it holds is.
+func content_height() -> float:
+	var tallest: float = 0.0
+	for child: Node in get_children():
+		if child is Control and (child as Control).visible:
+			tallest = maxf(tallest, (child as Control).get_combined_minimum_size().y)
+	return tallest
 
 
 ## Moves by `px`, down when positive, to its ends at most.
@@ -47,8 +60,4 @@ func line_height() -> float:
 
 
 func _most() -> float:
-	var tallest: float = 0.0
-	for child: Node in get_children():
-		if child is Control and (child as Control).visible:
-			tallest = maxf(tallest, (child as Control).get_combined_minimum_size().y)
-	return maxf(tallest - size.y, 0.0)
+	return maxf(content_height() - size.y, 0.0)

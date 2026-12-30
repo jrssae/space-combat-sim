@@ -70,6 +70,7 @@ static func heading(text: String, columns: Array[String]) -> HBoxContainer:
 		label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 		if line.get_child_count() == 0:
 			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		line.add_child(label)
 	return line
 
@@ -77,6 +78,8 @@ static func heading(text: String, columns: Array[String]) -> HBoxContainer:
 ## Gives every control the width of the widest in its column, the primary and the alternate the same, and the titles over them too.
 func even_out() -> void:
 	var widest: PackedFloat32Array = [0.0, 0.0, 0.0]
+	for cell: Button in _cells:
+		cell.custom_minimum_size.x = 0.0  # the text may have become smaller
 	for i: int in _cells.size():
 		widest[i % COLUMNS] = maxf(widest[i % COLUMNS], _cells[i].get_combined_minimum_size().x)
 	widest[0] = maxf(widest[0], widest[1])

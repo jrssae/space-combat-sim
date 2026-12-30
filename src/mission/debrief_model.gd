@@ -110,12 +110,20 @@ func results() -> Array[PackedStringArray]:
 		PackedStringArray(["Kills", str(kills)]),
 		PackedStringArray(["Assists", str(assists)]),
 		PackedStringArray(["Wing losses", str(wing_losses)]),
-		PackedStringArray(["Shots fired", str(shots_fired)]),
 	]
-	if shots_fired > 0:
-		out.append(PackedStringArray(["Shots hit", str(mini(shots_hit, shots_fired))]))
-		out.append(PackedStringArray(["Accuracy", accuracy_text()]))
+	out.append(PackedStringArray(["Accuracy", accuracy_text()] if shots_fired > 0 else ["Shots fired", "0"]))
 	return out
+
+
+## The counts behind the accuracy, for the line under the table; "" with no shot fired.
+func shots_text() -> String:
+	return "%d of %d shots hit" % [mini(shots_hit, shots_fired), shots_fired] if shots_fired > 0 else ""
+
+
+## What stands under an objective: its state and whether it was optional.
+static func state_line(row: Dictionary) -> String:
+	var text: String = String(row["state_text"]) if row["primary"] else "%s, optional" % row["state_text"]
+	return text.left(1).to_upper() + text.substr(1)
 
 
 ## The debrief's choices, first to last, named for where they go. The first has the focus: after a success the mission list, after
@@ -127,7 +135,7 @@ func options() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if not checkpoint_label.is_empty():
 		out.append({"id": &"checkpoint", "text": "Restart from %s" % checkpoint_label})
-	out.append({"id": &"retry", "text": "Restart mission"})
+	out.append({"id": &"retry", "text": "Restart mission" if checkpoint_label.is_empty() else "Restart whole mission"})
 	out.append({"id": &"mission_list", "text": "Mission list"})
 	return out
 

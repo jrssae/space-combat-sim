@@ -107,15 +107,18 @@ def auto_charts(mesh: Mesh, face_mask: np.ndarray, angle_deg: float = DEFAULT_AN
 
 
 def charts_of(mesh: Mesh, angle_deg: float = DEFAULT_ANGLE_DEG) -> list[Chart]:
-    """Every chart of ``mesh``: the primitives' own first, then the unwrapper's for the faces without one."""
+    """Every chart of ``mesh``: the primitives' own first, then the unwrapper's for the faces without one. A throat that goes dark
+    without thrust never shares a chart: a thin rim beside it would take up some of its glow and stay lit."""
     charts: list[Chart] = []
+    burns = np.array([m.drive and m.drive_rest <= 0.0 for m in mesh.materials], dtype=bool)[mesh.face_material]
     natural = mesh.face_chart >= 0
     if natural.any():
         for chart_id in np.unique(mesh.face_chart[natural]):
             faces = np.flatnonzero(mesh.face_chart == chart_id)
-            charts.append(Chart(faces, mesh.face_uv[faces]))
-    if (~natural).any():
-        charts += auto_charts(mesh, ~natural, angle_deg)
+            charts += [Chart(some, mesh.face_uv[some]) for some in (faces[~burns[faces]], faces[burns[faces]])]
+    for left in (~natural & ~burns, ~natural & burns):
+        if left.any():
+            charts += auto_charts(mesh, left, angle_deg)
     return [c for c in charts if len(c.faces)]
 
 

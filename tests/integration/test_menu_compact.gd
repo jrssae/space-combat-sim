@@ -106,8 +106,9 @@ func test_going_back_to_a_compact_page_shrinks_the_box_again() -> void:
 # --- The pause list's pad box is docked to the lower left corner ------------------------------------------------------
 
 const FrameScene: PackedScene = preload("res://src/frontend/menu_frame.tscn")
-## The window sizes the pause list is judged at: 16:9, 16:10, 4K, and two narrow ones that squeeze the pad box.
-const WINDOWS: Array[Vector2] = [Vector2(1920, 1080), Vector2(1920, 1200), Vector2(3840, 2160), Vector2(1100, 700), Vector2(800, 600)]
+## The window sizes the pause list is judged at: 16:9, 16:10, 4K, a small one that squeezes the pad box, and two
+## that have no room for it.
+const WINDOWS: Array[Vector2] = [Vector2(1920, 1080), Vector2(1920, 1200), Vector2(3840, 2160), Vector2(1280, 720), Vector2(1100, 700), Vector2(800, 600)]
 const MARGIN_LEFT: float = 48.0
 const MARGIN_TOP: float = 40.0
 const MARGIN_BOTTOM: float = 40.0
@@ -138,6 +139,9 @@ func _rect(node: Control) -> Rect2:
 func test_the_pad_box_sits_at_the_lower_left_corner_at_every_window_size() -> void:
 	for window: Vector2 in WINDOWS:
 		var frame: MenuFrame = await _pause_frame(window)
+		assert_eq(frame.pad_diagram().is_visible_in_tree(), window.x >= 1280.0, "no pad box where its legend would not fit: %s" % window)
+		if window.x < 1280.0:
+			continue
 		var pad: Rect2 = _rect(frame.get_node("%PadPanel") as Control)
 		var options: Rect2 = _rect(_box(frame))
 		assert_almost_eq(pad.position.x, MARGIN_LEFT, 1.0, "pad box on the left margin at %s" % window)
@@ -147,22 +151,23 @@ func test_the_pad_box_sits_at_the_lower_left_corner_at_every_window_size() -> vo
 		assert_lte(options.end.y, pad.position.y, "the pad box is under the options box at %s" % window)
 
 
-func test_the_pad_box_shrinks_in_a_small_window_and_keeps_its_size_in_a_big_one() -> void:
+func test_the_pad_shrinks_in_a_small_window_and_keeps_its_size_in_a_big_one() -> void:
 	var big: MenuFrame = await _pause_frame(Vector2(1920, 1080))
-	assert_almost_eq(big.pad_diagram().size.x, PadDiagram.DESIGN.x, 1.0, "the drawn size where there is room")
-	var small: MenuFrame = await _pause_frame(Vector2(800, 600))
-	assert_lt(small.pad_diagram().size.x, PadDiagram.DESIGN.x, "squeezed in a small window")
-	assert_gte(small.pad_diagram().size.x, MenuFrame.COMPACT_PAD_MIN_WIDTH - 1.0)
+	var small: MenuFrame = await _pause_frame(Vector2(1280, 720))
+	var legend: float = small.pad_diagram().least_size().x - PadDiagram.PAD.x * PadDiagram.MIN_FIT
+	assert_almost_eq(big.pad_diagram().size.x, legend + PadDiagram.PAD.x, 1.0, "the drawn size where there is room")
+	assert_between(small.pad_diagram().size.x, small.pad_diagram().least_size().x - 1.0, big.pad_diagram().size.x - 10.0,
+			"a smaller controller, and the legend in its size")
 
 
 func test_the_objectives_box_stays_beside_the_left_column_inside_the_window() -> void:
 	for window: Vector2 in WINDOWS:
 		var frame: MenuFrame = await _pause_frame(window)
 		var right: Rect2 = _rect(frame.objectives_panel().get_parent() as Control)
-		var pad: Rect2 = _rect(frame.get_node("%PadPanel") as Control)
+		var pad_end: float = _rect(frame.get_node("%PadPanel") as Control).end.x if frame.pad_diagram().is_visible_in_tree() else 0.0
 		var options: Rect2 = _rect(_box(frame))
 		assert_true(frame.objectives_panel().is_visible_in_tree())
-		assert_gte(right.position.x, maxf(pad.end.x, options.end.x), "no overlap with the left column at %s" % window)
+		assert_gte(right.position.x, maxf(pad_end, options.end.x), "no overlap with the left column at %s" % window)
 		assert_lte(right.end.x, window.x, "inside the window at %s" % window)
 		assert_almost_eq(right.position.y, MARGIN_TOP, 1.0, "top aligned at %s" % window)
 		if window.x >= 1920.0:

@@ -368,6 +368,27 @@ func test_every_shipped_test_scenario_has_a_title_and_a_description_and_still_lo
 		assert_true(ScenarioLoader.load(GameFlow.scenario_path(id))["ok"], "%s loads" % id)
 
 
+func test_a_mission_left_at_a_checkpoint_starts_over_only_after_a_yes() -> void:
+	var id: StringName = &"civilian_escort"
+	game.checkpoints = {String(id): {"checkpoint": {"label": "the end of the first wave"}}}
+	var front: FrontEnd = await _front_end([{"id": id, "title": "Civilian escort", "briefing": "Escort."},
+			{"id": &"tutorial", "title": "Tutorial", "briefing": "Fly."}])
+	front._on_main_chosen(&"new_game")
+	var page := front.frame().current_page() as NewGameSelect
+	page.chosen.emit(StringName("continue_%s" % id))
+	assert_eq([game.continued, game.played.size()], [[id], 0], "the entry to continue asks nothing")
+	page.chosen.emit(id)
+	var ask := front.frame().current_page() as ConfirmScreen
+	assert_eq(ask.title, "Start over?")
+	assert_string_contains(front.frame().detail_text(), "the end of the first wave")
+	assert_eq(game.played.size(), 0)
+	ask.confirmed.emit()
+	assert_eq(game.played.map(func(request: Dictionary) -> StringName: return request["scenario_id"]), [id])
+	front.frame().go_back()
+	page.chosen.emit(&"tutorial")
+	assert_eq(game.played.size(), 2, "a mission without a checkpoint just starts")
+
+
 func test_b_leaves_new_game() -> void:
 	var front: FrontEnd = await _front_end()
 	await _pad(&"ui_accept")

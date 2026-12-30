@@ -126,3 +126,67 @@ func test_a_tick_without_a_sample_changes_nothing() -> void:
 	runner.tick(100.0, null)
 	assert_eq(_kinds(), [])
 	assert_eq(runner.misses, 0)
+
+
+# --- done before it is asked for ----------------------------------------------------------------------------------------
+
+
+func _turn(id: String, already: String) -> ControlCheck:
+	var made: Dictionary = ControlCheck.from_dict({"id": id, "label": id.to_upper(), "actions": ["%s_left" % id], "kind": "rotation", "turn": id,
+			"min_deg": 45.0, "hint_line": "say_" + id, "already": already})
+	assert_true(bool(made["ok"]), str(made["error"]))
+	return made["check"] as ControlCheck
+
+
+# Turns about the yaw axis at 45 deg/s for `seconds`, the control held, then lets go.
+func _yaw(seconds: float) -> void:
+	var sample := ControlCheckSample.new()
+	sample.state = state.duplicate()
+	sample.angular_velocity = Vector3.UP * deg_to_rad(45.0)
+	sample.events = {&"yaw_left": true}
+	var left: float = seconds
+	while left > 1e-6:
+		runner.tick(DT, sample)
+		left -= DT
+	_tick(2.0)
+
+
+func test_checks_done_already_pass_as_they_open_with_no_hint_and_the_next_opens_at_once() -> void:
+	var off: Dictionary = {"id": "off", "label": "OFF", "actions": ["brake"], "events": [], "kind": "state",
+			"when": [{"field": "assist", "op": "equals", "value": false}], "hint_line": "say_off", "already": "holds"}
+	var again: Dictionary = off.duplicate()
+	again["id"] = "again"
+	state["assist"] = false
+	runner.start([ControlCheck.from_dict(off)["check"], ControlCheck.from_dict(again)["check"], _check("lights", "lights")] as Array[ControlCheck])
+	_tick()
+	assert_eq(_kinds(), ["already off", "already again", "hint lights"], "in one tick, and only the last is asked for")
+	assert_eq(runner.already_labels, ["OFF", "OFF"] as Array[String])
+	assert_eq(runner.passed_ids, [&"off", &"again"] as Array[StringName])
+	assert_eq(runner.hints, 1)
+
+
+func test_a_turn_made_in_one_go_while_watched_is_not_asked_for_and_small_corrections_do_not_add_up() -> void:
+	runner.watch([_turn("yaw", "shown")] as Array[ControlCheck])
+	assert_true(runner.wants_samples(), "watched between the checks")
+	assert_false(runner.is_active())
+	for _i: int in 4:
+		_yaw(0.5)
+	assert_false(runner.has_shown(&"yaw"), "four small turns are no show")
+	_yaw(1.5)
+	assert_true(runner.has_shown(&"yaw"))
+	assert_false(runner.wants_samples(), "seen: nothing left to watch")
+	runner.start([_turn("yaw", "shown")] as Array[ControlCheck])
+	_tick()
+	assert_eq(_kinds(), ["already yaw"])
+	runner.start([_turn("yaw", "")] as Array[ControlCheck])
+	_tick()
+	assert_eq(_kinds(), ["hint yaw"], "a check that does not say so is asked for all the same")
+
+
+func test_the_watch_ends_with_an_empty_list_and_with_the_mission() -> void:
+	runner.watch([_turn("yaw", "shown")] as Array[ControlCheck])
+	runner.watch([] as Array[ControlCheck])
+	assert_false(runner.wants_samples())
+	runner.watch([_turn("yaw", "shown")] as Array[ControlCheck])
+	runner.stop()
+	assert_false(runner.wants_samples())

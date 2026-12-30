@@ -97,7 +97,7 @@ class ThunderboltTests(unittest.TestCase):
         self.assertEqual(self.manifest["budget"]["class"], "fighter")
         self.assertEqual(self.manifest["budget"]["over"], [])
         self.assertEqual(self.manifest["budget"]["low_shrink"], 2)
-        self.assertLess(self.manifest["mesh"]["triangles"], 0.8 * budget.triangles)
+        self.assertLess(self.manifest["mesh"]["triangles"], 0.9 * budget.triangles)
         self.assertEqual(bolt.ATLAS_PX, budget.atlas_px)
         high = texture_mb([bolt.ATLAS_PX], normal_px=bolt.ATLAS_PX * NORMAL_SCALE)
         low = texture_mb([bolt.ATLAS_PX // 2], normal_px=bolt.ATLAS_PX * NORMAL_SCALE // 2)
@@ -213,9 +213,9 @@ class ThunderboltTests(unittest.TestCase):
     def test_every_hull_part_is_in_one_chunk_and_carries_a_layout_where_one_is_drawn(self) -> None:
         names = [p.part.name for p in self.placed if p.hull]
         self.assertEqual(len(names), len(set(names)))
-        self.assertEqual(sum(bolt.chunk_of(n) != "cabin" for n in names), 16)  # a wing, a pod, its shaft and a tail per arm
+        self.assertEqual(sum(bolt.chunk_of(n) != "cabin" for n in names), 20)  # a wing, a pod, its shaft, its small bells and a tail per arm
         for p in self.placed:
-            if p.part.name.split("_")[0] not in ("gun", "fittings", "sensor", "cockpit", "lettering", "pylons", "shaft"):
+            if p.part.name.split("_")[0] not in ("gun", "fittings", "sensor", "cockpit", "lettering", "pylons", "shaft", "bells"):
                 self.assertTrue(p.part.seams, p.part.name)
 
     # --- hardpoints ------------------------------------------------------------------------------------------
@@ -296,13 +296,35 @@ class ThunderboltTests(unittest.TestCase):
 
     def test_cosmetic_rcs_ports_carry_pilot_terms(self) -> None:
         rcs = self.hp["rcs"]
-        self.assertEqual(len(rcs), 20)  # five a pod: up, out and ahead of its middle, two behind it
-        self.assertEqual(len({r["name"] for r in rcs}), 20)
+        self.assertEqual(len(rcs), 12)  # three a pod, one a side: out, up and down
+        self.assertEqual(len({(r["pod"], tuple(r["exhaust"])) for r in rcs}), 12, "one plume a side")
+        self.assertEqual(len({r["name"] for r in rcs}), 12)
         self.assertEqual({t for r in rcs for t in r["tags"]}, PILOT_TERMS, "every way the pilot can turn or slide shows a jet")
         for r in rcs:
             self.assertIn(r["pod"], PODS)
             self.assertTrue(r["tags"] and set(r["tags"]) <= PILOT_TERMS, r)
             self.assertAlmostEqual(float(np.linalg.norm(r["exhaust"])), 1.0, places=5)
+
+    def test_each_small_plume_leaves_a_small_bell_of_its_own(self) -> None:
+        parts = {p.part.name: p.part.mesh for p in bolt.drawn(self.placed)}
+        for r in self.hp["rcs"]:
+            at, way = np.array(r["position"]), np.array(r["exhaust"])
+            bell, pod = parts[f"bells_{r['pod']}"], parts[f"pod_{r['pod']}"]
+            for mesh, name in ((bell, "bell"), (pod, "pod")):
+                off = mesh.vertices[mesh.faces] - at
+                out = off @ way
+                across = np.linalg.norm(off - out[..., None] * way, axis=2)
+                mouth = (across.min(axis=1) < 0.9 * r["radius"]) & (np.abs(out) < 0.3).any(axis=1)
+                self.assertLess(float(out[mouth].min(axis=1).max(initial=-1.0)), -0.04, f"{r['name']}: nothing of the {name} closes the mouth")
+                if name == "bell":
+                    lip = np.abs(out).max(axis=1) < 1e-4
+                    self.assertAlmostEqual(float(across[lip].min()), r["radius"], places=3, msg=r["name"])
+
+    def test_the_small_bells_move_nothing_the_flight_reads(self) -> None:
+        bare = [p for p in self.placed if not p.part.name.startswith("bells_")]
+        with_bells, without = (bolt.hardpoints(some, self.offset, []) for some in (self.placed, bare))
+        self.assertEqual(with_bells, without)
+        self.assertTrue(all(p.samples is None for p in self.placed if p.part.name.startswith("bells_")), "nor the middle the ship turns about")
 
     def test_the_pilot_sees_straight_up_and_back_over_the_shoulder_to_the_ships_own_top_wings(self) -> None:
         eye = np.array(self.hp["cockpit_camera"]["position"])

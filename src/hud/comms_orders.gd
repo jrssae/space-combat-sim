@@ -42,6 +42,8 @@ func _setup_comms() -> void:
 	_panel = CommsPanel.new()
 	add_child(_panel)
 	_panel.bind(queue, _book, services.audio if services != null else null)
+	if services != null:
+		_panel.keep_clear = services.text_on_picture
 
 
 # A data file's object, or {} with an error pushed.

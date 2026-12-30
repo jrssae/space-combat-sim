@@ -4,7 +4,7 @@
 [ext_resource type="PackedScene" path="res://src/environment/space_environment.tscn" id="2_env"]
 [ext_resource type="Script" path="res://src/audio/audio_director.gd" id="3_audio"]
 [ext_resource type="PackedScene" path="res://src/frontend/menu_frame.tscn" id="4_frame"]
-[ext_resource type="Script" path="res://src/frontend/hangar_backdrop.gd" id="5_backdrop"]
+[ext_resource type="Script" path="res://src/frontend/menu_views.gd" id="5_backdrop"]
 
 [node name="FrontEnd" type="Control"]
 layout_mode = 3

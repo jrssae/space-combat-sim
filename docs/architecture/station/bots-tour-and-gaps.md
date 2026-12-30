@@ -43,7 +43,8 @@ data/station/bot_points.json     the crew's tunables, roads, patrol areas and wo
   lit by `StationGridLights` (§20.3). Captions say
   "Defense". Tests: `test_tour_book`, `test_tour_defense`, `test_station_tour`.
 - **Scenarios.** `station_launch` (the player on Alpha 3 with three wingmen, launched from the bay) and `station_showcase` (the
-  same launch, then free flight with the bots, a Saturn at the cargo bay and `tour`; in the New game list).
+  same launch, then free flight with the bots, a Saturn at the cargo bay and `tour`; in the New game list), and
+  `station_season_1` (the showcase with the season 1 defense grid, §20.3).
 
 ### §20.11 Moving the player near the station (T63, T67; the frame's part is §19.3)
 

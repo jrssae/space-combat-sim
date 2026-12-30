@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unittest
+from dataclasses import replace
 
 import numpy as np
 
@@ -57,6 +58,17 @@ class ChartTests(unittest.TestCase):
             self.assertEqual(len(chart.faces), 2)
             np.testing.assert_allclose(sorted(chart.size_m), [1.0, 1.0], atol=1e-9)
             self.assertAlmostEqual(float(np.abs(uv_area(chart.uv_m)).sum()), 1.0, places=9)
+
+    def test_a_throat_that_burns_shares_no_chart_with_its_rim(self) -> None:
+        throat = replace(DARK, name="throat", emissive=(1.0, 1.0, 1.0), emissive_strength=3.0, drive=True, drive_rest=0.0)
+        for hot, count in ((throat, 2), (replace(throat, drive_rest=0.2), 1)):
+            bell = g.lathe([(0.0, 0.5), (0.01, 0.5), (0.5, 0.3)], 12, [GREY, hot])
+            charts = charts_of(bell)
+            self.assertEqual(len(charts), count, "one that never goes dark stays in one piece with its rim")
+            self.assertEqual(sorted(np.concatenate([c.faces for c in charts]).tolist()), list(range(bell.face_count)))
+            raw = charts_of(g.Mesh(bell.vertices, bell.faces, bell.face_material, bell.materials))
+            mixed = [c for c in raw if len(set(bell.face_material[c.faces])) > 1]
+            self.assertEqual(bool(mixed), count == 1, "nor where the packer unwraps it")
 
     def test_a_smooth_cylinder_without_uvs_splits_into_strips_not_one_fold(self) -> None:
         cyl = _cylinder()

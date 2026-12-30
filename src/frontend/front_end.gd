@@ -1,7 +1,7 @@
 class_name FrontEnd
 extends Control
-## The front end (architecture §18, D57): the reference station's Cobra hall (Q182: `HangarBackdrop`, its own lights and a slow
-## loop along the catwalk and back along the floor; M5's sky with a slow camera drift when the station is not generated) behind a `MenuFrame` whose root page is the main
+## The front end (architecture §18, D57): one of the main menu's views (`MenuViews`, §20.8: the Cobra hall or the station flyby;
+## the sky with a slow camera drift when the station is not generated) behind a `MenuFrame` whose root page is the main
 ## menu (M5-T45: New game, Load game (greyed out until saves exist), Free flight, Test scenarios, Settings, Quit). New game (the
 ## missions), Test scenarios (every other scenario but free flight) and Free flight start a run through `Game.play` (the loading
 ## screen); Settings opens the shared pages in the frame; Quit leaves. Everything is reachable and usable with the pad alone.
@@ -13,7 +13,7 @@ const JoypadsScript := preload("res://src/autoload/joypads.gd")
 const FREE_FLIGHT_STEPS: Array[StringName] = [&"open", &"list", &"next", &"start"]
 const FLEET_SANDBOX_STEPS: Array[StringName] = [&"open", &"own", &"enemy", &"range", &"arrive", &"mines", &"ship", &"start"]
 
-## The sky's drift (without the hangar): the camera sways about the view that has the nebula in it, never turning to the empty side.
+## The sky's drift (without a view): the camera sways about the view that has the nebula in it, never turning to the empty side.
 const DRIFT_YAW_DEG: float = 30.0
 const DRIFT_YAW_RATE: float = 0.035  # rad/s: one sway in about three minutes
 const DRIFT_PITCH_DEG: float = 6.0
@@ -47,6 +47,8 @@ var plate: ShaderPlate = null
 ## A main menu choice to open at once, and its option in focus: the debrief's way to the mission just played.
 var open_page: StringName = &""
 var open_focus: StringName = &""
+## The view behind the menu (`MenuViewPick.IDS`): set by `Game`, which draws it at launch.
+var menu_view: StringName = MenuViewPick.HALL
 
 var _built: bool = false
 var _elapsed_s: float = 0.0
@@ -56,7 +58,7 @@ var _notice_strip: VBoxContainer = null
 @onready var _frame: MenuFrame = %Frame
 @onready var _camera: Camera3D = %Camera
 @onready var _audio: AudioDirector = %Audio
-@onready var _backdrop: HangarBackdrop = %Backdrop
+@onready var _backdrop: MenuViews = %Backdrop
 
 
 func _ready() -> void:
@@ -80,9 +82,12 @@ func _ready() -> void:
 			"The Fleet sandbox page: open it, set a row (own, enemy, range in km, arrive, mines on or off, ship) or press Start",
 			[ConsoleArg.enum_optional(&"step", FLEET_SANDBOX_STEPS, &"open"), ConsoleArg.string_optional(&"value", "")]),
 			_cmd_fleet_sandbox, self)
-	_backdrop.environment = $Sky/SpaceEnvironment as SpaceEnvironment
-	if _backdrop.load_interior():
-		_camera.transform = _backdrop.camera_pose()
+	var space := $Sky/SpaceEnvironment as SpaceEnvironment
+	_backdrop.environment = space
+	_backdrop.cut.connect(space.post_effects.note_cut)
+	_backdrop.chosen.connect(_keep_view)
+	if _backdrop.show_view(menu_view):
+		_backdrop.drive(_camera, 0.0)
 	else:
 		_camera.basis = drift_basis(0.0)
 	_finish_build.call_deferred()  # after what the children deferred
@@ -114,14 +119,21 @@ func _process(delta: float) -> void:
 	if _notice_strip != null:
 		_notice_strip.visible = _frame.depth() <= 1
 	if _backdrop.is_loaded():
-		_camera.transform = _backdrop.advance(delta)
+		_backdrop.drive(_camera, delta)
 	else:
 		_camera.basis = drift_basis(_elapsed_s)
 
 
-## The Cobra hall behind the menu.
-func backdrop() -> HangarBackdrop:
+## The views behind the menu.
+func backdrop() -> MenuViews:
 	return _backdrop
+
+
+# A view the console asked for stays when the player comes back to the menu.
+func _keep_view(id: StringName) -> void:
+	menu_view = id
+	if game != null:
+		game.menu_view = id
 
 
 ## The camera's orientation `elapsed_s` into the drift. Pure, so the sway is tested without a sky.
@@ -137,7 +149,7 @@ func frame() -> MenuFrame:
 
 ## The line that says no gamepad is connected (M8-T22), "" while one is.
 func joypad_notice() -> String:
-	return _joypad_notice.text if _joypad_notice != null and _joypad_notice.visible else ""
+	return _joypad_notice.text if _joypad_notice != null and (_joypad_notice.get_parent() as Control).visible else ""
 
 
 # A player whose pad is off or asleep sees why the menu ignores it, and that the keyboard still works (D88).
@@ -148,7 +160,6 @@ func _add_joypad_notice() -> void:
 		return
 	_joypad_notice = Label.new()
 	_joypad_notice.name = "JoypadNotice"
-	_joypad_notice.theme = _frame.theme
 	_joypad_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_joypad_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_notice_strip = VBoxContainer.new()  # it gives the line its width before its height, whatever the window did before
@@ -158,7 +169,11 @@ func _add_joypad_notice() -> void:
 	_notice_strip.offset_left = NOTICE_SIDE
 	_notice_strip.offset_right = -NOTICE_SIDE
 	_notice_strip.offset_bottom = -NOTICE_BOTTOM
-	_notice_strip.add_child(_joypad_notice)
+	var plate := PanelContainer.new()  # whatever is behind it, the line can be read
+	plate.theme = _frame.theme
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.add_child(_joypad_notice)
+	_notice_strip.add_child(plate)
 	add_child(_notice_strip)
 	joypads.changed.connect(_refresh_joypad_notice)
 	_refresh_joypad_notice()
@@ -166,7 +181,7 @@ func _add_joypad_notice() -> void:
 
 func _refresh_joypad_notice() -> void:
 	_joypad_notice.text = joypads.none_notice()
-	_joypad_notice.visible = not _joypad_notice.text.is_empty()
+	(_joypad_notice.get_parent() as Control).visible = not _joypad_notice.text.is_empty()
 
 
 ## A fresh seed for each free flight or mission the menu starts, so its encounters (M5-T17) or its civilian (T30) differ;
@@ -192,9 +207,8 @@ func _on_main_chosen(id: StringName) -> void:
 			var entries: Array[Dictionary] = []
 			entries.assign(mission_entries.call() if mission_entries.is_valid() else MissionCatalog.entries())
 			var page := NewGameSelect.new()
-			page.setup_new_game(entries)
-			page.chosen.connect(func(picked: StringName) -> void:
-				_start(GameFlow.make_request(&"mission", picked, false, session_seed())))
+			page.setup_new_game(entries, game.checkpoints if game != null else {})
+			page.chosen.connect(func(picked: StringName) -> void: _on_mission_chosen(page, picked))
 			_frame.push_screen(page)
 		&"test_scenarios":
 			var scenarios: Array[Dictionary] = []
@@ -292,9 +306,26 @@ func _cmd_fleet_sandbox(args: Dictionary) -> ConsoleResult:
 	return ConsoleResult.line(page.describe()) if why.is_empty() else ConsoleResult.failure(why)
 
 
-func _start(request: Dictionary) -> void:
-	if game == null:
+# A mission left at a checkpoint starts afresh only after a yes.
+func _on_mission_chosen(page: NewGameSelect, id: StringName) -> void:
+	if page.continued(id) != &"":
+		_say_refusal(game.continue_mission(page.continued(id)))
 		return
-	var problem: String = game.play(request)
+	var afresh: Callable = func() -> void: _start(GameFlow.make_request(&"mission", id, false, session_seed()))
+	if page.left_at(id).is_empty():
+		afresh.call()
+		return
+	var ask := ConfirmScreen.new()
+	ask.setup_confirm("Start over?", "Your checkpoint, %s, is lost once this flight reaches a new one." % page.left_at(id))
+	ask.confirmed.connect(afresh)
+	_frame.push_screen(ask)
+
+
+func _start(request: Dictionary) -> void:
+	if game != null:
+		_say_refusal(game.play(request))
+
+
+func _say_refusal(problem: String) -> void:
 	if not problem.is_empty():
 		_frame.show_message(problem)
