@@ -211,9 +211,9 @@ pub(super) fn launch_piloted<F: Fn(i64) -> Option<usize>>(
     release(m, i, from, ship_velocity, cell, out, mark.map_or(0, |j| rows.body_ids[j]), now_s, shots);
 }
 
-// Where a round at `at`, fired by body `shooter`, flies for on row `j` (World): on a station where its ship attacks it, else the skin
-// nearest the round; a ship's middle.
-fn mark_on(rows: &Rows, j: usize, owners: &[Owner], shooter: i64, at: Vector3) -> Vector3 {
+/// Where a round at `at`, fired by body `shooter`, flies for on row `j` (World): on a station where its ship attacks it, else the skin
+/// nearest the round; a ship's middle.
+pub fn mark_on(rows: &Rows, j: usize, owners: &[Owner], shooter: i64, at: Vector3) -> Vector3 {
     if !is_station(rows, j) {
         return rows.positions[j];
     }

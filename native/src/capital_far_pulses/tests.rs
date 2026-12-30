@@ -66,12 +66,55 @@ fn a_battery_fires_only_where_it_bears() {
 }
 
 #[test]
-fn close_to_the_hull_a_battery_fires_on_until_the_round_is_down() {
+fn a_booked_round_costs_no_more_pulses_close_to_the_hull() {
     let count = |close_s: f64| {
         let mut pulses = Pulses::default();
         (0..40).filter(|&k| pulses.take(&[battery(1)], &Threat { close_s, ..round(100.0 + f64::from(k) * 0.5, 3) }, |_| 0.0)).count()
     };
-    assert!(count(3.0) < count(0.0), "the pulses it wastes are missing for the next: {} and {}", count(3.0), count(0.0));
+    assert_eq!(count(3.0), count(0.0), "well inside the bounding sphere the pulses on their way count as further out");
+}
+
+#[test]
+fn a_battery_fires_no_pulse_that_would_come_too_late() {
+    // It sees a fast bolt only over its last 300 m, from 1 500 m away: its pulse would need longer than the bolt has left.
+    let far_off = Battery { away_m: std::array::from_fn(|k| if k == 0 { 1500.0 } else { f64::NAN }), ..battery(1) };
+    let bolt = Threat { at_s: 100.0, hits: 1, speed_mps: 1800.0, radius_m: 0.8, step_m: 300.0, close_s: 0.0 };
+    let mut pulses = Pulses::default();
+    assert!(!pulses.take(&[far_off], &bolt, |_| 0.0));
+    let down = (0..40).filter(|_| pulses.take(&[battery(1)], &round(100.0, 1), |_| 0.0)).count();
+    assert!(down >= 22, "no cycle was spent on it: {down}");
+}
+
+#[test]
+fn rounds_come_before_bolts() {
+    let mut pulses = Pulses::default();
+    let bolt = |at_s: f64| Threat { at_s, hits: 1, speed_mps: 1800.0, radius_m: 0.8, step_m: 187.5, close_s: 0.0 };
+    let bolts = |pulses: &mut Pulses| (0..20).filter(|k| pulses.take_bolt(&[battery(1)], &bolt(98.0 + f64::from(*k) * 0.05), |_| 0.0)).count();
+    // Eight torpedoes that need all the pulses of six seconds are still two seconds out: the bolts get none.
+    pulses.hold_none();
+    (0..8).for_each(|_| pulses.hold(&[battery(1)], &round(100.0, 3), |_| 0.0));
+    assert_eq!(bolts(&mut pulses), 0);
+    assert_eq!((0..8).filter(|_| pulses.take(&[battery(1)], &round(100.0, 3), |_| 0.0)).count(), 8, "what was held for them is still theirs");
+    // Without them the bolts take what the battery fires, and a torpedo finds those pulses gone.
+    let mut pulses = Pulses::default();
+    pulses.hold_none();
+    assert!(bolts(&mut pulses) >= 4);
+    assert!((0..8).filter(|_| pulses.take(&[battery(1)], &round(100.0, 3), |_| 0.0)).count() < 8);
+}
+
+#[test]
+fn an_idle_battery_fires_as_soon_as_a_shot_comes_under_its_fire() {
+    // 0.83 s of fire is four pulses for a battery that was ready, whenever the bolts come.
+    for k in 0..20 {
+        let at_s = 100.0 + f64::from(k) * 0.013;
+        let bolt = Threat { at_s, hits: 1, speed_mps: 1800.0, radius_m: 0.8, step_m: 187.5, close_s: 0.0 };
+        let mut pulses = Pulses::default();
+        pulses.hold_none();
+        assert_eq!((0..16).filter(|_| pulses.take_bolt(&[battery(1)], &bolt, |_| 0.0)).count(), 4, "at {at_s}");
+        // The next second's bolts find its cycles as these left them.
+        pulses.hold_none();
+        assert!(!pulses.take_bolt(&[battery(1)], &bolt, |_| 0.0));
+    }
 }
 
 #[test]
