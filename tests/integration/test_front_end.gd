@@ -424,7 +424,7 @@ func test_the_controls_page_opens_both_mapping_pages() -> void:
 	assert_false(front.frame().pad_diagram().is_visible_in_tree(), "the diagram has nothing to say about keys")
 	for i: int in 3:
 		await _pad(&"ui_cancel")
-	assert_eq(_page_title(front), "SPACE COMBAT SIM")
+	assert_eq(_page_title(front), "B5 Space Combat Sim")
 	assert_eq(_focused_text(front), "Settings")
 
 

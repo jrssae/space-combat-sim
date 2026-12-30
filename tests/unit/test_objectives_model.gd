@@ -83,14 +83,14 @@ func test_free_flight_says_so_and_whether_encounters_are_on() -> void:
 
 func test_a_sandbox_names_the_scenario() -> void:
 	var content: Dictionary = ObjectivesModel.content(_objectives([]), GameFlow.make_request(&"sandbox", &"combat_sandbox"))
-	assert_eq(content["lines"][0]["text"], "Sandbox: Combat Sandbox")
+	assert_eq(content["lines"][0]["text"], "Sandbox: Combat sandbox")
 	assert_eq(content["lines"].size(), 1, "no encounters line: the sandbox has its own waves")
 
 
 func test_a_mission_with_nothing_to_show_yet_says_so() -> void:
 	var content: Dictionary = ObjectivesModel.content(
 			_objectives([_objective(&"later", "Later", &"hidden")]), GameFlow.make_request(&"mission", &"civilian_escort"))
-	assert_eq(content["lines"][0]["text"], "Mission: Civilian Escort")
+	assert_eq(content["lines"][0]["text"], "Mission: Civilian escort")
 	assert_eq(content["lines"].size(), 1)
 
 

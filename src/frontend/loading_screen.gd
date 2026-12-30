@@ -30,7 +30,7 @@ func _ready() -> void:
 		push_error("LoadingScreen: no Game autoload")
 		set_process(false)
 		return
-	_scenario_label.text = String(game.flow.request.get("scenario_id", "")).replace("_", " ").to_upper()
+	_scenario_label.text = MissionCatalog.title_of(StringName(str(game.flow.request.get("scenario_id", ""))))
 	_path = game.main_scene_path
 
 

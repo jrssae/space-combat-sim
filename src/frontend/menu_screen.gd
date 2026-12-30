@@ -32,6 +32,10 @@ var show_right: bool = true
 var compact: bool = false
 ## A compact page's right box takes all the width left of the options box (a description) instead of the fixed objectives width.
 var wide_right: bool = false
+## The page takes the whole window: one box, which does not scroll as a whole (a debrief scrolls its own middle, `text_area`).
+var full_page: bool = false
+## The title's color, or transparent for the theme's.
+var title_color: Color = Color.TRANSPARENT
 
 var _last_focus: Control = null
 var _silent: bool = false
@@ -49,8 +53,18 @@ func add_option(text: String, on_accept: Callable, enabled: bool = true, accept_
 			sound_requested.emit(SOUND_ACCEPT)
 		on_accept.call())
 	button.focus_entered.connect(_on_option_focused.bind(button))
+	focus_on_motion(button, button)
 	add_child(button)
 	return button
+
+
+## Pointing at `area` gives `control` the focus, so the mouse and the pad share one highlight. Only a mouse that moves does it: one
+## at rest under a list that scrolls keeps out of the pad's way.
+static func focus_on_motion(area: Control, control: Control) -> void:
+	area.gui_input.connect(func(event: InputEvent) -> void:
+		var motion := event as InputEventMouseMotion
+		if motion != null and not motion.relative.is_zero_approx() and control.focus_mode != FOCUS_NONE and not control.has_focus():
+			control.grab_focus())
 
 
 ## The last option of a page that can be left, for the mouse (the pad has B). The frame plays the back sound.
@@ -129,6 +143,11 @@ func takes_wheel() -> bool:
 ## The keys that scroll the right panel's text on this page, as its hint names them.
 func text_keys() -> String:
 	return ObjectivesPanel.PAGE_KEYS
+
+
+## The part of the page that scrolls by the right stick, the wheel over it, and the page keys, or null for the right panel's text.
+func text_area() -> ScrollText:
+	return null
 
 
 ## The option that has the focus now, or null when it is elsewhere.

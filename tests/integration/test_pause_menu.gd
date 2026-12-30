@@ -130,6 +130,34 @@ func test_a_switch_turned_on_starts_encounters_in_a_flight_that_began_without() 
 	assert_true(main.services.encounter_director.on)
 
 
+func test_the_switches_follow_the_settings_pages() -> void:
+	game.flow.request = {"kind": &"free_flight", "scenario_id": &"free_flight", "encounters": true}
+	await _open()
+	var page: ChoiceListScreen = _menu().frame().current_page() as ChoiceListScreen
+	_menu().frame().push_screen(MenuScreens.settings())
+	for key: StringName in SWITCHES:
+		Settings.set_value(key, false)
+	_menu().frame().go_back()
+	for key: StringName in SWITCHES:
+		assert_true(page.button_of(key).text.ends_with(": off"), "%s was changed on its settings page" % key)
+	assert_eq(_menu().frame().objectives_panel().shown_lines()[-1], "Encounters: off")
+	assert_false(bool(game.flow.request["encounters"]))
+
+
+## A flight without encounters, whose settings ask for them: the rows say what flies, not what the settings hold.
+func test_the_switches_and_the_panel_never_disagree() -> void:
+	game.flow.request = {"kind": &"free_flight", "scenario_id": &"free_flight", "encounters": false}
+	await _open()
+	var page: ChoiceListScreen = _menu().frame().current_page() as ChoiceListScreen
+	assert_eq(_menu().frame().objectives_panel().shown_lines()[-1], "Encounters: off")
+	for key: StringName in SWITCHES:
+		assert_true(page.button_of(key).text.ends_with(": off"), key)
+	page.button_of(SWITCHES[0]).pressed.emit()
+	assert_true(main.services.encounter_director.on)
+	assert_true(page.button_of(SWITCHES[0]).text.ends_with(": on"))
+	assert_eq(_menu().frame().objectives_panel().shown_lines()[-1], "Encounters: on")
+
+
 func test_start_again_resumes() -> void:
 	await _open()
 	await _tap(InputAdapter.PAUSE)
@@ -240,10 +268,21 @@ func test_the_console_cannot_resume_behind_the_open_menu() -> void:
 # --- Entries -----------------------------------------------------------------------------------------------------
 
 
-func test_restart_asks_game_to_play_the_run_again() -> void:
+## Yes on the question a row asks before it ends the flight.
+func _say_yes(question: String) -> void:
+	assert_true(_menu().frame().current_page() is ConfirmScreen, "it asks first")
+	assert_eq(_menu().frame().current_page().title, question)
+	assert_eq(_focused_text(), "No")
+	await _pad(&"ui_down")
+	await _pad(&"ui_accept")
+
+
+func test_restart_asks_first_then_plays_the_run_again() -> void:
 	await _open()
 	await _pad(&"ui_down")
 	await _pad(&"ui_accept")
+	assert_eq(game.restarts, 0, "one press restarts nothing")
+	await _say_yes("Restart?")
 	assert_eq(game.restarts, 1)
 
 
@@ -252,15 +291,18 @@ func test_a_refused_restart_is_shown() -> void:
 	await _open()
 	await _pad(&"ui_down")
 	await _pad(&"ui_accept")
+	await _say_yes("Restart?")
 	assert_eq(_menu().frame().message(), "a scenario is already loading")
 
 
-func test_quit_to_menu_returns_to_the_front_end() -> void:
+func test_quit_to_menu_asks_first_then_returns_to_the_front_end() -> void:
 	await _open()
 	for i: int in 7:  # past free flight's Change ship and the encounter switches
 		await _pad(&"ui_down")
 	assert_eq(_focused_text(), "Quit to menu")
 	await _pad(&"ui_accept")
+	assert_eq(game.menus_shown, 0, "one press ends no flight")
+	await _say_yes("Quit to menu?")
 	assert_eq(game.menus_shown, 1)
 
 

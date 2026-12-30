@@ -55,6 +55,8 @@ var _presses: PadPresses = PadPresses.new()
 ## Held up/down/left/right keep moving the highlight (M10-T98).
 var _repeat: MenuRepeat = MenuRepeat.new()
 var _injecting: bool = false
+var _own: Dictionary = {}  # what the page says of itself, read once a refresh
+var _content: Dictionary = {"title": "", "lines": []}  # what the right panel says: that, else the run
 var _text_stick: Dictionary[int, float] = {}  # pad -> how far its right stick is pushed down (up: negative), past the deadzone
 
 @onready var _title: Label = %Title
@@ -90,6 +92,8 @@ func _ready() -> void:
 # The diagram lights what the player presses on the real pad, in any menu that shows it (M8-T22). These are the events the
 # menus themselves get, so nothing here reads the pad's state.
 func _input(event: InputEvent) -> void:
+	if DeviceInUse.note(event) and is_visible_in_tree():
+		refresh_panel()  # texts name the buttons of the device in hand
 	if _pages.is_empty() or not is_visible_in_tree():
 		return
 	if _presses.feed(event) and _pad != null:
@@ -109,16 +113,22 @@ func _input(event: InputEvent) -> void:
 
 # The keys come here after the page, which may have a use for them.
 func _unhandled_input(event: InputEvent) -> void:
-	if _pages.is_empty() or not is_visible_in_tree() or not _objectives.can_scroll() or not _focus_in_frame():
+	if _pages.is_empty() or not is_visible_in_tree() or not _text().can_scroll() or not _focus_in_frame():
 		return
 	for by: int in [-1, 1]:
 		if event is InputEventKey and event.is_action_pressed(&"ui_page_up" if by < 0 else &"ui_page_down", true):
-			_objectives.scroll_page(by)
+			_text().scroll_page(by)
 			get_viewport().set_input_as_handled()
 
 
-# The right panel's text by the right stick, which is followed here and moves it in `_process`, and by the wheel over the
-# panel. True for a wheel notch it took.
+# The text that scrolls on this page: its own, else the right panel's.
+func _text() -> ScrollText:
+	var own: ScrollText = current_page().text_area() if current_page() != null else null
+	return own if own != null else _objectives.text_area()
+
+
+# The page's text by the right stick, which is followed here and moves it in `_process`, and by the wheel over it (over the
+# whole panel, for the right one). True for a wheel notch it took.
 func _scroll_text(event: InputEvent) -> bool:
 	var motion := event as InputEventJoypadMotion
 	if motion != null and motion.axis == JOY_AXIS_RIGHT_Y:
@@ -128,13 +138,15 @@ func _scroll_text(event: InputEvent) -> bool:
 	var button := event as InputEventMouseButton
 	if button == null or not button.pressed or not button.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		return false
-	if not _objectives.can_scroll() or not _right_panel.is_visible_in_tree() or not _focus_in_frame() or _popup_open() \
+	var text: ScrollText = _text()
+	if not text.can_scroll() or not text.is_visible_in_tree() or not _focus_in_frame() or _popup_open() \
 			or not current_page().takes_wheel():
 		return false
-	var local := _right_panel.make_input_local(button) as InputEventMouseButton
-	if not Rect2(Vector2.ZERO, _right_panel.size).has_point(local.position):
+	var box: Control = _right_panel if _right_panel.is_ancestor_of(text) else text
+	var local := box.make_input_local(button) as InputEventMouseButton
+	if not Rect2(Vector2.ZERO, box.size).has_point(local.position):
 		return false
-	_objectives.scroll_lines(-TEXT_NOTCH_LINES if button.button_index == MOUSE_BUTTON_WHEEL_UP else TEXT_NOTCH_LINES)
+	text.scroll_lines(-TEXT_NOTCH_LINES if button.button_index == MOUSE_BUTTON_WHEEL_UP else TEXT_NOTCH_LINES)
 	return true
 
 
@@ -154,7 +166,7 @@ func _process(delta: float) -> void:
 		_text_stick.clear()  # a page waiting for a press swallows the stick's release
 	if _focus_in_frame():
 		for pad: int in _text_stick:
-			_objectives.scroll_by(_text_stick[pad] * TEXT_SCROLL_SPEED * delta)
+			_text().scroll_by(_text_stick[pad] * TEXT_SCROLL_SPEED * delta)
 	var direction: StringName = _repeat.active()
 	for i: int in _repeat.advance(delta):
 		if not _focus_in_frame():
@@ -249,8 +261,8 @@ func go_back() -> bool:
 	_drop(_pages.pop_back())
 	var below: MenuScreen = _pages.back()
 	below.visible = true
-	_objectives.scroll_to_top()
-	_title.text = below.title
+	_objectives.text_area().scroll_to_top()
+	_show_title(below)
 	_lit_actions.clear()
 	_apply_layout()
 	below.restore_focus()
@@ -314,16 +326,20 @@ func refresh_legend() -> void:
 func refresh_panel() -> void:
 	if _objectives != null:
 		_objectives.scroll_keys = current_page().text_keys() if current_page() != null else ObjectivesPanel.PAGE_KEYS
-		_objectives.show_content(right_content())
+		_own = current_page().info() if current_page() != null else {}
+		_content = _content_of(_own)
+		_objectives.show_content(_content)
 	if _detail != null:
-		_detail.text = detail_text()
+		_detail.text = detail_text() if _detail_shows() else ""
 	_sync_visibility()
 
 
 ## What the right panel should say: the page's own content, else the mission's objectives or the run, else nothing.
 func right_content() -> Dictionary:
-	var page: MenuScreen = current_page()
-	var own: Dictionary = page.info() if page != null else {}
+	return _content_of(current_page().info() if current_page() != null else {})
+
+
+func _content_of(own: Dictionary) -> Dictionary:
 	if not own.is_empty():
 		return own
 	var objectives: Array[Dictionary] = []
@@ -332,18 +348,28 @@ func right_content() -> Dictionary:
 	var request: Dictionary = request_source.call() if request_source.is_valid() else {}
 	if objectives.is_empty() and request.is_empty():
 		return {"title": "", "lines": []}
-	return ObjectivesModel.content(objectives, request)
+	return ObjectivesModel.content(objectives, request, MissionCatalog.title_of(StringName(str(request.get("scenario_id", "")))))
 
 
 ## The page's own text, a line per paragraph: under the list while the right panel is hidden, else in the right panel.
 func detail_text() -> String:
-	var page: MenuScreen = current_page()
-	if page == null:
-		return ""
 	var lines := PackedStringArray()
-	for line: Dictionary in (page.info().get("lines", []) as Array):
+	for line: Dictionary in (_own.get("lines", []) as Array):
 		lines.append(String(line["text"]))
 	return "\n".join(lines)
+
+
+# The page has no right panel: what it says stands under its list.
+func _detail_shows() -> bool:
+	return current_page() != null and not current_page().show_right
+
+
+func _show_title(page: MenuScreen) -> void:
+	_title.text = page.title
+	if page.title_color.a > 0.0:
+		_title.add_theme_color_override(&"font_color", page.title_color)
+	else:
+		_title.remove_theme_color_override(&"font_color")
 
 
 func pad_diagram() -> PadDiagram:
@@ -364,9 +390,9 @@ func _show_page(page: MenuScreen) -> void:
 		next.cancel_ignores_keys = page.cancel_ignores_keys  # the pause menu's Esc is one edge, whatever the depth
 		push_screen(next))
 	_lit_actions.clear()
-	_objectives.scroll_to_top()
+	_objectives.text_area().scroll_to_top()
 	_host.add_child(page)
-	_title.text = page.title
+	_show_title(page)
 	_apply_layout()
 	_message.text = ""
 	page.focus_first()
@@ -382,10 +408,12 @@ func _apply_layout() -> void:
 	var pad_on: bool = page == null or page.show_pad
 	var right_on: bool = page == null or page.show_right
 	_pad_panel.visible = pad_on
+	var full: bool = page != null and page.full_page
+	_host.size_flags_vertical = Control.SIZE_EXPAND_FILL if full else Control.SIZE_FILL
 	if page != null and page.compact:
 		_apply_compact_layout(pad_on, right_on)
 	else:
-		_apply_filled_layout(right_on)
+		_apply_filled_layout(right_on, full)
 	_sync_visibility()
 
 
@@ -395,13 +423,13 @@ func _apply_compact_again() -> void:
 		_apply_layout()
 
 
-func _apply_filled_layout(right_on: bool) -> void:
-	_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL if right_on else Control.SIZE_SHRINK_BEGIN
-	_left.custom_minimum_size.x = 0.0 if right_on else SLIM_WIDTH
+func _apply_filled_layout(right_on: bool, full: bool) -> void:
+	_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL if right_on or full else Control.SIZE_SHRINK_BEGIN
+	_left.custom_minimum_size.x = 0.0 if right_on or full else SLIM_WIDTH
 	_options_panel.size_flags_horizontal = Control.SIZE_FILL
 	_options_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_options_panel.custom_minimum_size.x = 0.0
-	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if full else ScrollContainer.SCROLL_MODE_AUTO
 	_scroll.custom_minimum_size.y = 0.0
 	_pad_panel.size_flags_horizontal = Control.SIZE_FILL
 	_pad_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -453,21 +481,20 @@ func _apply_compact_layout(pad_on: bool, right_on: bool) -> void:
 	_objectives.set_fit_content(true, size.y - edges_y - PANEL_PAD_Y if size.y > 0.0 else 0.0)
 
 
-# What shows depends on the content too: a compact page has no empty box, so no right panel without anything to say, no
-# detail line or message without text.
+# What shows depends on the content too: a compact page has no empty box, so no right panel without anything to say, and like a
+# page over the whole window no detail line without text. No page keeps room for a message there is none of.
 func _sync_visibility() -> void:
 	if _left == null:
 		return
 	var page: MenuScreen = current_page()
 	var compact: bool = page != null and page.compact
+	var close_fit: bool = compact or (page != null and page.full_page)
 	var right_on: bool = page == null or page.show_right
 	if compact and right_on:
-		var content: Dictionary = right_content()
-		right_on = not String(content.get("title", "")).is_empty() or not (content.get("lines", []) as Array).is_empty()
+		right_on = not String(_content.get("title", "")).is_empty() or not (_content.get("lines", []) as Array).is_empty()
 	_right_panel.visible = right_on
-	var detail_on: bool = not (page == null or page.show_right)
-	_detail.visible = detail_on and not (compact and _detail.text.is_empty())
-	_message.visible = not (compact and _message.text.is_empty())
+	_detail.visible = _detail_shows() and not (close_fit and _detail.text.is_empty())
+	_message.visible = not _message.text.is_empty()
 
 
 func _drop(page: MenuScreen) -> void:

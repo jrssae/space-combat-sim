@@ -150,14 +150,15 @@ func test_the_bar_shows_how_much_there_is_and_can_be_dragged() -> void:
 	await _long_page()
 	var bar: VScrollBar = _panel().bar()
 	assert_true(bar.is_visible_in_tree())
-	assert_lt(bar.size.x, 9.0, "thin")
-	assert_gte(bar.global_position.x, _panel().scroll_container().get_global_rect().end.x, "beside the text, not over it")
+	var left_gap: float = -(bar.get_theme_stylebox(&"scroll") as StyleBoxFlat).expand_margin_left  # not drawn on
+	assert_between(bar.size.x - left_gap, 9.0, 11.0, "easy to see and to catch")
+	assert_gte(bar.global_position.x + left_gap, _panel().scroll_container().get_global_rect().end.x, "beside the text, not over it")
 	assert_almost_eq(bar.max_value, _panel().content_height(), 1.5)
 	assert_almost_eq(bar.page, _panel().scroll_container().size.y, 1.5)
 	bar.value = 100.0
 	await wait_process_frames(2)
 	assert_eq(_at(), 100)
-	_panel().scroll_by(10.0)
+	_panel().text_area().scroll_by(10.0)
 	assert_eq(_at(), 110, "the stick goes on from there")
 
 

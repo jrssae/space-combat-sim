@@ -133,7 +133,7 @@ func _open(menu: String, group: StringName = &"audio") -> MenuScreen:
 	match menu:
 		"main menu":
 			var choices := ChoiceListScreen.new()
-			choices.setup("SPACE COMBAT SIM", FrontEnd.MAIN_ENTRIES)
+			choices.setup(AppIdentity.DISPLAY_NAME, FrontEnd.MAIN_ENTRIES)
 			page = choices
 		"new game":
 			var missions: Array[Dictionary] = []

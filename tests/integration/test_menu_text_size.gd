@@ -19,6 +19,7 @@ var game: RecordingGame
 var _saved: Variant = null
 var _problems: PackedStringArray = []
 var _scrolled: int = 0  # pages whose right panel scrolled
+var _bars: int = 0  # pages whose list has a scroll bar
 
 
 func before_each() -> void:
@@ -119,10 +120,29 @@ func _check_scrolls(frame: MenuFrame, what: String) -> void:
 			var variation: StringName = (label as Label).theme_type_variation
 			_expect((label as Label).get_theme_font_size(&"font_size") == MenuText.body_px() + int(MenuText.STEPS.get(variation, 0)), what,
 					"\"%s\" is %d px" % [(label as Label).text.left(30), (label as Label).get_theme_font_size(&"font_size")])
+	_check_list_bar(frame, what)
 	var scroll := frame.get_node("%Scroll") as Control
 	var focused: Control = frame.current_page().focused_option()
 	if focused != null and scroll.is_ancestor_of(focused):
 		_expect(scroll.get_global_rect().grow(1.0).encloses(focused.get_global_rect()), what, "the focused option is cut")
+
+
+# A list longer than its box has a bar wide enough to see, a shorter one has none; so has a page's own text.
+func _check_list_bar(frame: MenuFrame, what: String) -> void:
+	var areas: Array[ScrollContainer] = [frame.get_node("%Scroll") as ScrollContainer]
+	if frame.current_page().text_area() != null:
+		areas.append(frame.current_page().text_area())
+	for area: ScrollContainer in areas:
+		var inside: float = 0.0
+		for child: Node in area.get_children():
+			if child is Control and (child as Control).visible:
+				inside = maxf(inside, (child as Control).get_combined_minimum_size().y)
+		var longer: bool = inside > area.size.y + 0.5
+		var bar: VScrollBar = area.get_v_scroll_bar()
+		_expect(longer == bar.is_visible_in_tree(), what, "%d px of rows in %d px, a bar: %s" % [inside, area.size.y, bar.is_visible_in_tree()])
+		if longer:
+			_bars += 1
+			_expect(bar.size.x + bar.get_theme_stylebox(&"grabber").expand_margin_left >= 8.0, what, "a bar %s wide" % bar.size.x)
 
 
 func _line_height(panel: ObjectivesPanel) -> float:
@@ -192,6 +212,7 @@ func _walk_front_end(window: Vector2) -> void:
 func test_the_front_ends_pages_show_all_their_text_in_a_small_window() -> void:
 	await _walk_front_end(WINDOWS[0])
 	assert_gt(_scrolled, 0, "some of them scroll")
+	assert_gt(_bars, 0, "and some lists are longer than their box")
 	_report()
 
 

@@ -66,6 +66,7 @@ func setup_ship_list(page_title: String, current: StringName, panel_text: String
 			_buttons.append(add_option(label, func() -> void: chosen.emit(type)))
 			if liveries:
 				_buttons[-1].gui_input.connect(_on_ship_input)
+	add_back_option()
 	model.highlight_type(current if start.is_empty() else start)
 	if liveries:
 		livery_view = ShipLiveryView.new()

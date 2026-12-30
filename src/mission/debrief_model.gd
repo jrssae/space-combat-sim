@@ -2,7 +2,7 @@ class_name DebriefModel
 extends RefCounted
 ## What the debrief says (architecture §18, D56, AC9), built from the result of a finished mission: success or failure and why,
 ## every objective and its state, the mission time (sim time), the player's kills and assists, the wing losses, and the shots
-## fired and hit. Pure: `DebriefScreen` draws `panel()`, the `debrief` console provider reads `summary()`.
+## fired and hit. Pure: `DebriefPage` draws it, the `debrief` console provider reads `summary()`.
 ##
 ## The result is `MissionApi.result` (`success`, `reason`, `scenario_id`, `title`, `objectives` as `ObjectiveBook.snapshot()`,
 ## `time_s`) plus the player's counters, which `DebriefRecorder` adds (`kills`, `assists`, `wing_losses`, `shots_fired`,
@@ -10,11 +10,15 @@ extends RefCounted
 
 const HEADLINE_SUCCESS: String = "MISSION COMPLETE"
 const HEADLINE_FAILURE: String = "MISSION FAILED"
-const PANEL_TITLE: String = "DEBRIEF"
 ## How `MissionApi` words a failure caused by a primary objective; the id after it becomes the objective's text.
 const OBJECTIVE_FAILED_PREFIX: String = "objective failed: "
 
-const MARKS: Dictionary = {&"done": "[x]", &"failed": "[!]", &"active": "[ ]", &"hidden": "[-]"}
+## The mission core's own reasons, in the words a player reads. Any other reason shows as the mission wrote it.
+const REASONS: Dictionary[String, String] = {
+	"player destroyed": "Your ship was destroyed",
+	"station destroyed": "The station was destroyed",
+	"every primary objective done": "Every main objective done",
+}
 const STATE_TEXTS: Dictionary = {&"done": "done", &"failed": "failed", &"active": "not finished", &"hidden": "not reached"}
 
 var success: bool = false
@@ -29,7 +33,7 @@ var assists: int = 0
 var wing_losses: int = 0
 var shots_fired: int = 0
 var shots_hit: int = 0
-## Lines the mission added (`MissionApi.debrief_line`), shown under the verdict.
+## Lines the mission added (`MissionApi.debrief_line`), shown as the debrief's notes.
 var extra_lines: PackedStringArray = PackedStringArray()
 ## What a lost mission's checkpoint restarts from ("the raid's start"), or "" when it left none.
 var checkpoint_label: String = ""
@@ -67,11 +71,18 @@ func headline() -> String:
 	return HEADLINE_SUCCESS if success else HEADLINE_FAILURE
 
 
-## The verdict and why: `Failure - Player destroyed`, `Success - Every primary objective done`.
-func result_text() -> String:
-	var verdict: String = "Success" if success else "Failure"
-	var why: String = _reason_text()
-	return verdict if why.is_empty() else "%s - %s" % [verdict, why]
+## Why the mission ended, in player words, a failed objective by its text; "" when it gave no reason.
+func reason_text() -> String:
+	var text: String = reason.strip_edges()
+	if REASONS.has(text):
+		return REASONS[text]
+	if text.begins_with(OBJECTIVE_FAILED_PREFIX):
+		var id: String = text.substr(OBJECTIVE_FAILED_PREFIX.length())
+		for row: Dictionary in objectives:
+			if str(row["id"]) == id:
+				text = OBJECTIVE_FAILED_PREFIX + str(row["text"])
+				break
+	return text.substr(0, 1).to_upper() + text.substr(1)
 
 
 ## Hits over shots, 0 to 1; 0 with no shots.
@@ -92,31 +103,33 @@ static func format_time(seconds: float) -> String:
 	return "%d:%02d:%02d" % [hours, minutes, secs] if hours > 0 else "%d:%02d" % [minutes, secs]
 
 
-## The right panel (`ObjectivesModel`'s shape: `{title, lines}`, a line is `{text, mark, state, primary, optional}`; `compact`
-## asks for small lines, as a debrief has many): the mission, the verdict, each objective with its mark, then the time, the
-## kills and assists, the wing losses and the shots.
-func panel() -> Dictionary:
-	var lines: Array[Dictionary] = []
-	if not title.is_empty():
-		lines.append(ObjectivesModel.headline(title))
-	lines.append(_line(result_text(), "", &"done" if success else &"failed", true))
-	for extra: String in extra_lines:
-		lines.append(_line(extra, "", &"", true))
-	for row: Dictionary in objectives:
-		lines.append(_objective_line(row))
-	lines.append(_line("Time: %s" % format_time(time_s), "", &"", true))
-	lines.append(_line("Kills: %d   Assists: %d" % [kills, assists], "", &"", true))
-	lines.append(_line("Wing losses: %d" % wing_losses, "", &"", true))
-	lines.append(_line(_shots_text(), "", &"", true))
-	return {"title": PANEL_TITLE, "lines": lines, "compact": true}
+## The results table, a name and its value a row.
+func results() -> Array[PackedStringArray]:
+	var out: Array[PackedStringArray] = [
+		PackedStringArray(["Time", format_time(time_s)]),
+		PackedStringArray(["Kills", str(kills)]),
+		PackedStringArray(["Assists", str(assists)]),
+		PackedStringArray(["Wing losses", str(wing_losses)]),
+		PackedStringArray(["Shots fired", str(shots_fired)]),
+	]
+	if shots_fired > 0:
+		out.append(PackedStringArray(["Shots hit", str(mini(shots_hit, shots_fired))]))
+		out.append(PackedStringArray(["Accuracy", accuracy_text()]))
+	return out
 
 
-## The debrief's choices, first to last: a lost mission with a checkpoint offers a restart from it before the full restart.
+## The debrief's choices, first to last, named for where they go. The first has the focus: after a success the mission list, after
+## a loss another try, from the checkpoint when the mission left one.
 func options() -> Array[Dictionary]:
-	if checkpoint_label.is_empty():
-		return [{"id": &"retry", "text": "Retry"}, {"id": &"front_end", "text": "Front end"}]
-	return [{"id": &"checkpoint", "text": "Restart from %s" % checkpoint_label},
-			{"id": &"retry", "text": "Restart whole mission"}, {"id": &"front_end", "text": "Front end"}]
+	if success:
+		return [{"id": &"mission_list", "text": "Mission list"}, {"id": &"retry", "text": "Play again"},
+				{"id": &"front_end", "text": "Main menu"}]
+	var out: Array[Dictionary] = []
+	if not checkpoint_label.is_empty():
+		out.append({"id": &"checkpoint", "text": "Restart from %s" % checkpoint_label})
+	out.append({"id": &"retry", "text": "Restart mission"})
+	out.append({"id": &"mission_list", "text": "Mission list"})
+	return out
 
 
 ## One value per key, for the console's `debrief` provider.
@@ -129,36 +142,3 @@ func summary() -> Dictionary:
 			"accuracy": accuracy_text(), "objectives": ", ".join(states),
 			"options": ", ".join(PackedStringArray(options().map(func(o: Dictionary) -> String: return String(o["id"])))),
 			"notes": " | ".join(extra_lines)}
-
-
-# The reason, with a failed objective's id turned into its text, and a capital letter.
-func _reason_text() -> String:
-	var text: String = reason.strip_edges()
-	if text.begins_with(OBJECTIVE_FAILED_PREFIX):
-		var id: String = text.substr(OBJECTIVE_FAILED_PREFIX.length())
-		for row: Dictionary in objectives:
-			if str(row["id"]) == id:
-				text = OBJECTIVE_FAILED_PREFIX + str(row["text"])
-				break
-	return text.substr(0, 1).to_upper() + text.substr(1)
-
-
-func _shots_text() -> String:
-	if shots_fired <= 0:
-		return "Shots: none fired"
-	return "Shots: %d fired, %d hit (%s)" % [shots_fired, mini(shots_hit, shots_fired), accuracy_text()]
-
-
-func _objective_line(row: Dictionary) -> Dictionary:
-	var state: StringName = row["state"]
-	var primary: bool = row["primary"]
-	var text: String = str(row["text"])
-	if not primary:
-		text += " (optional)"
-	if state == &"active" or state == &"hidden":
-		text += " - %s" % row["state_text"]
-	return _line(text, MARKS.get(state, ""), state, primary)
-
-
-static func _line(text: String, mark: String, state: StringName, primary: bool) -> Dictionary:
-	return {"text": text, "mark": mark, "state": state, "primary": primary, "optional": not primary}

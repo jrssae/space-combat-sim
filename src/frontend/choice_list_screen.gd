@@ -30,6 +30,13 @@ func info() -> Dictionary:
 	return {}
 
 
+## Puts the focus on the entry `id`, without a sound; an id the page lacks changes nothing.
+func focus_option(id: StringName) -> void:
+	if _buttons.has(id):
+		_grab_silently(_buttons[id])
+		info_changed.emit()
+
+
 func option_ids() -> Array[StringName]:
 	var out: Array[StringName] = []
 	out.assign(_buttons.keys())

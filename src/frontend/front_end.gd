@@ -44,6 +44,9 @@ var quit_game: Callable = Callable()
 ## Whether the menu's shaders are built before it shows, and the plate already up for it: set by `Game` the first time.
 var warm_up: bool = false
 var plate: ShaderPlate = null
+## A main menu choice to open at once, and its option in focus: the debrief's way to the mission just played.
+var open_page: StringName = &""
+var open_focus: StringName = &""
 
 var _built: bool = false
 var _elapsed_s: float = 0.0
@@ -61,6 +64,11 @@ func _ready() -> void:
 		game = get_node_or_null(^"/root/Game") as GameScript
 	_frame.audio = _audio
 	_frame.set_root(_main_menu())
+	if not open_page.is_empty():
+		_on_main_chosen(open_page)
+		var page := _frame.current_page() as ChoiceListScreen
+		if page != null and not open_focus.is_empty():
+			page.focus_option(open_focus)
 	if game == null:
 		push_error("FrontEnd: no Game autoload; nothing can be started")
 		_frame.show_message("The game cannot start a run: no Game autoload.")
@@ -169,7 +177,7 @@ static func session_seed() -> int:
 
 func _main_menu() -> MenuScreen:
 	var page := ChoiceListScreen.new()
-	page.setup("SPACE COMBAT SIM", MAIN_ENTRIES)
+	page.setup(AppIdentity.DISPLAY_NAME, MAIN_ENTRIES)
 	page.button_of(&"load_game").tooltip_text = "No saved games yet."
 	page.show_pad = false  # only the options on the start screen
 	page.show_right = false

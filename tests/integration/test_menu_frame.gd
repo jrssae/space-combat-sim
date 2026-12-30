@@ -144,3 +144,62 @@ func test_set_root_replaces_every_page() -> void:
 	frame.set_root(_page("C", ["Three"]))
 	assert_eq(frame.depth(), 1)
 	assert_eq(frame.current_page().title, "C")
+
+
+# --- One read, one highlight --------------------------------------------------------------------------------------
+
+
+class CountingPage extends ChoiceListScreen:
+	var reads: int = 0
+
+	func info() -> Dictionary:
+		reads += 1
+		return ObjectivesModel.briefing("A mission", "Its text.")
+
+
+func test_a_page_is_asked_once_for_what_it_says() -> void:
+	var frame: MenuFrame = _frame()
+	var page := CountingPage.new()
+	page.setup("Counting", [{"id": &"one", "text": "One"}, {"id": &"two", "text": "Two"}] as Array[Dictionary])
+	page.show_right = false  # its text shows under the list too
+	frame.set_root(page)
+	page.reads = 0
+	frame.refresh_panel()
+	assert_eq(page.reads, 1)
+	page.button_of(&"two").grab_focus()
+	assert_eq(page.reads, 2, "and once for a move")
+
+
+# The mouse over `button`, moved by `relative` since the last event.
+func _point(button: Button, relative: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.relative = relative
+	button.gui_input.emit(event)
+
+
+func test_a_mouse_that_moves_takes_the_focus_and_one_at_rest_does_not() -> void:
+	var frame: MenuFrame = _frame()
+	var page: ChoiceListScreen = _page("Root", ["One", "Two", "Three"])
+	frame.set_root(page)
+	_point(page.button_of(&"two"), Vector2.ZERO)
+	assert_true(page.button_of(&"one").has_focus(), "a list that moves under a resting mouse keeps its focus")
+	_point(page.button_of(&"two"), Vector2(4.0, 0.0))
+	assert_true(page.button_of(&"two").has_focus())
+	page.button_of(&"three").grab_focus()
+	_point(page.button_of(&"two"), Vector2.ZERO)
+	assert_true(page.button_of(&"three").has_focus(), "and the pad moves on with the mouse left where it was")
+
+
+func test_a_page_over_the_whole_window_leaves_no_other_box() -> void:
+	var frame: MenuFrame = _frame()
+	var page: ChoiceListScreen = _page("Wide", ["One"])
+	page.full_page = true
+	page.show_pad = false
+	page.show_right = false
+	page.title_color = Color.RED
+	frame.set_root(page)
+	await wait_process_frames(3)
+	assert_gt((frame.get_node(^"%OptionsPanel") as Control).size.x, frame.size.x * 0.85)
+	assert_eq((frame.get_node(^"%Title") as Label).get_theme_color(&"font_color"), Color.RED)
+	frame.push_screen(_page("Plain", ["Two"]))
+	assert_ne((frame.get_node(^"%Title") as Label).get_theme_color(&"font_color"), Color.RED, "the next page's title is the theme's")
