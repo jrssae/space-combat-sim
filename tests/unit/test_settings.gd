@@ -58,7 +58,8 @@ func test_every_key_round_trips_through_save_and_revert() -> void:
 	fresh.joy_mappings_path = "user://test_no_such_gamecontrollerdb.txt"
 	add_child_autofree(fresh)
 	for key: StringName in changed_values.keys():
-		assert_eq(fresh.get_value(key), changed_values[key], String(key))
+		var kept: bool = settings.schema.is_saved(key)
+		assert_eq(fresh.get_value(key), changed_values[key] if kept else settings.schema.get_default(key), String(key))
 
 
 func test_revert_drops_unsaved_changes() -> void:
@@ -113,6 +114,35 @@ func test_a_command_line_option_out_of_range_is_refused() -> void:
 	settings.apply_args(PackedStringArray(["--menu-text-size=99"]))
 	assert_push_error("--menu-text-size=99")
 	assert_eq(settings.get_value(&"menu_text_size"), 24)
+
+
+func test_the_debug_overlay_starts_off_even_where_an_old_file_says_on() -> void:
+	assert_false(bool(settings.get_value(&"show_overlay")), "off by default")
+	var cfg := ConfigFile.new()
+	cfg.set_value("settings", "show_overlay", true)
+	cfg.save(CONFIG_PATH)
+	assert_eq(settings.revert(), OK)
+	assert_false(bool(settings.get_value(&"show_overlay")), "the file's value is ignored")
+
+
+func test_showing_the_debug_overlay_is_for_the_run_and_never_written() -> void:
+	assert_eq(settings.set_value(&"show_overlay", true), OK)
+	assert_eq(settings.save(), OK)
+	var saved := ConfigFile.new()
+	assert_eq(saved.load(CONFIG_PATH), OK)
+	assert_false(saved.has_section_key("settings", "show_overlay"), "not saved")
+	assert_eq(settings.change(&"show_overlay", true), OK)
+	assert_eq(settings.flush(), OK)
+	assert_eq(saved.load(CONFIG_PATH), OK)
+	assert_false(saved.has_section_key("settings", "show_overlay"), "nor by a kept change")
+
+
+func test_the_show_overlay_switch_shows_it_for_the_run() -> void:
+	settings.apply_args(PackedStringArray(["--menu", "--show-overlay"]))
+	assert_true(bool(settings.get_value(&"show_overlay")))
+	assert_false(FileAccess.file_exists(CONFIG_PATH), "nothing is written")
+	settings.apply_args(PackedStringArray(["--show-overlay=off"]))
+	assert_false(bool(settings.get_value(&"show_overlay")), "it takes a value too")
 
 
 func test_a_removed_key_in_an_old_file_is_ignored_and_dropped_on_save() -> void:

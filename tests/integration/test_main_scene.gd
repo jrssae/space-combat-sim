@@ -128,11 +128,12 @@ func test_respawn_returns_to_start_at_rest() -> void:
 
 
 func test_overlay_toggle_and_snapshot() -> void:
-	var shown: bool = bool(Settings.get_value(&"show_overlay"))
+	assert_false(main.overlay.visible, "off at start")
 	await _tap(InputAdapter.TOGGLE_OVERLAY)
-	assert_eq(bool(Settings.get_value(&"show_overlay")), not shown)
-	assert_eq(main.overlay.visible, not shown)
-	Settings.set_value(&"show_overlay", shown)
+	assert_true(bool(Settings.get_value(&"show_overlay")))
+	assert_true(main.overlay.visible, "F3 shows it")
+	await _tap(InputAdapter.TOGGLE_OVERLAY)
+	assert_false(main.overlay.visible)
 	var snap: Dictionary = main.snapshot()
 	for key: String in ["speed_mps", "assist_on", "camera_mode", "weapon_mode", "renderer", "universe_position"]:
 		assert_true(snap.has(key), key)
@@ -149,6 +150,7 @@ func test_the_overlay_text_refreshes_ten_times_a_second() -> void:
 	main.ship.linear_velocity = Vector3(0.0, 0.0, -77.0)
 	main.update_overlay(Main.OVERLAY_INTERVAL_S)
 	assert_string_contains(main.overlay.get_text(), "77", "a tenth of a second later it shows the new speed")
+	Settings.set_value(&"show_overlay", false)
 
 
 func test_a_very_large_window_renders_its_3d_at_full_resolution() -> void:

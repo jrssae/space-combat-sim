@@ -1,6 +1,6 @@
 class_name DebugOverlay
 extends CanvasLayer
-## Full debug readout (F3, `settings.show_overlay`). Display only: Main hands it a snapshot each frame and
+## Full debug readout (F3, `settings.show_overlay`, off at every start). Display only: Main hands it a snapshot each frame and
 ## tells it where the target bracket goes; the text rules live in OverlayText.
 
 const TEXT_COLOR: Color = Color(0.75, 1.0, 0.8)

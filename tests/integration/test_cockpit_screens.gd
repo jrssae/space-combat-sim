@@ -25,6 +25,7 @@ func before_each() -> void:
 func after_each() -> void:
 	DebugConsole.flags.invulnerable = false
 	Settings.reset(&"show_hud")
+	Settings.reset(&"show_overlay")
 
 
 func _frames(count: int) -> void:
@@ -267,8 +268,11 @@ func test_the_screens_and_lamps_add_no_light() -> void:
 
 func test_in_the_chase_view_the_roster_clears_the_debug_overlay() -> void:
 	await _chase()
-	assert_true(main.overlay.visible, "on by default")
 	assert_false(main.hud.frame.roster_rows.is_empty())
+	var free_y: float = main.hud.frame.roster_rows[0].bar_rect.position.y
+	Settings.set_value(&"show_overlay", true)
+	await _frames(3)
+	assert_lt(free_y, main.overlay.text_bottom_px(), "with no overlay the roster has the top left")
 	assert_gt(main.hud.frame.roster_rows[0].bar_rect.position.y, main.overlay.text_bottom_px(), "below its last line")
 
 
