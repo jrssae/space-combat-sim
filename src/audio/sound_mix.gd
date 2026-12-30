@@ -20,14 +20,14 @@ const LEVEL_DB: Dictionary[StringName, float] = {
 	&"hyperspace_enter": 4.0,  # -16: a ship goes through
 	&"hyperspace_leave": 4.0,  # -16
 	&"main_burst": 4.0,  # -16: a ship's pods at full thrust, the bed the rest sits on
-	&"pulse_fire": 2.0,  # -18: the Starfury's guns, the player's own most of the time
-	&"raider_fire": 1.0,  # -19
-	&"turret_fire": 1.0,  # -19: defensive turrets on civilians and capitals
-	&"gun_light": 1.0,  # -19: capital and grid guns, each louder by its size (`GunSounds.VOLUME_DB`, the grid's `SOUND_DB`)
-	&"gun_medium": 1.0,  # -19
-	&"gun_railgun": 1.0,  # -19
-	&"gun_heavy": 1.0,  # -19
-	&"interceptor_fire": 1.0,  # -19: the interceptor batteries (the grid varies it)
+	&"pulse_fire": 5.0,  # -15: over the engines; the Starfury's guns, the player's own most of the time
+	&"raider_fire": 4.0,  # -16
+	&"turret_fire": 4.0,  # -16: defensive turrets on civilians and capitals
+	&"gun_light": 4.0,  # -16: capital and grid guns, each louder by its size (`GunSounds.VOLUME_DB`, the grid's `SOUND_DB`)
+	&"gun_medium": 4.0,  # -16
+	&"gun_railgun": 4.0,  # -16
+	&"gun_heavy": 4.0,  # -16
+	&"interceptor_fire": 3.0,  # -17: the interceptor batteries (the grid varies it)
 	&"hit_hull": 1.0,  # -19
 	&"rcs_burst": -1.0,  # -21: a ship's jets, under the pods
 	&"weld_arc": -2.0,  # -22: the player's own welder, for minutes on end
@@ -59,43 +59,43 @@ const LEVEL_DB: Dictionary[StringName, float] = {
 	&"engine_victory": 4.0,
 	&"engine_whitestar": 4.0,
 	&"engine_maneuvering_jets": -1.0,
-	# The guns, beams and launchers picked for each hull, as the guns above.
-	&"drakh_beam": 1.0,
-	&"drakh_pulse_gun": 1.0,
-	&"drazi_beam": 1.0,
-	&"earth_beam": 1.0,
-	&"exile_heavy_plasma_gun": 1.0,
-	&"exile_light_gun": 1.0,
-	&"frazi_gun": 1.0,
-	&"freighter_turret_gun": 1.0,
-	&"hyperion_heavy_plasma_gun": 1.0,
-	&"mass_driver_charge": 1.0,
-	&"minbari_fighter_gun": 1.0,
-	&"missile_launch": 1.0,
-	&"narn_heavy_laser": 1.0,
-	&"narn_particle_gun": 1.0,
-	&"nova_pulse_gun": 1.0,
-	&"omega_heavy_gun": 1.0,
-	&"primus_gun": 1.0,
-	&"raider_fighter_gun": 1.0,
-	&"shadow_fighter_gun": 1.0,
-	&"shadow_scout_gun": 1.0,
-	&"shadow_slicer_beam": 1.0,
-	&"sharlin_beam": 1.0,
-	&"sky_serpent_gun": 1.0,
-	&"station_grid_heavy_gun": 1.0,
-	&"station_grid_light_gun": 1.0,
-	&"victory_fusion_beam": 1.0,
-	&"victory_main_gun_charge": 1.0,
-	&"vorchan_gun": 1.0,
-	&"vorlon_fighter_gun": 1.0,
-	&"vorlon_lightning_beam": 1.0,
-	&"warlock_beam": 1.0,
-	&"warlock_railgun": 1.0,
-	&"whitestar_neutron_laser": 1.0,
-	&"whitestar_pulse_gun": 1.0,
-	&"xill_gun": 1.0,
-	&"victory_main_gun_fire": 6.0,
+	# The guns, beams and launchers picked for each hull: a gun as those above, a beam over the engines.
+	&"drakh_beam": 7.0,
+	&"drakh_pulse_gun": 4.0,
+	&"drazi_beam": 7.0,
+	&"earth_beam": 7.0,
+	&"exile_heavy_plasma_gun": 4.0,
+	&"exile_light_gun": 4.0,
+	&"frazi_gun": 4.0,
+	&"freighter_turret_gun": 4.0,
+	&"hyperion_heavy_plasma_gun": 4.0,
+	&"mass_driver_charge": 4.0,
+	&"minbari_fighter_gun": 4.0,
+	&"missile_launch": 4.0,
+	&"narn_heavy_laser": 7.0,
+	&"narn_particle_gun": 4.0,
+	&"nova_pulse_gun": 4.0,
+	&"omega_heavy_gun": 4.0,
+	&"primus_gun": 4.0,
+	&"raider_fighter_gun": 4.0,
+	&"shadow_fighter_gun": 4.0,
+	&"shadow_scout_gun": 4.0,
+	&"shadow_slicer_beam": 7.0,
+	&"sharlin_beam": 7.0,
+	&"sky_serpent_gun": 4.0,
+	&"station_grid_heavy_gun": 4.0,
+	&"station_grid_light_gun": 4.0,
+	&"victory_fusion_beam": 7.0,
+	&"victory_main_gun_charge": 4.0,
+	&"vorchan_gun": 4.0,
+	&"vorlon_fighter_gun": 4.0,
+	&"vorlon_lightning_beam": 7.0,
+	&"warlock_beam": 7.0,
+	&"warlock_railgun": 4.0,
+	&"whitestar_neutron_laser": 7.0,
+	&"whitestar_pulse_gun": 4.0,
+	&"xill_gun": 4.0,
+	&"victory_main_gun_fire": 10.0,
 	# Bays: a capital's hangar and the station's Cobra bays.
 	&"hangar_fighter_launch": 1.0,
 	&"hangar_bay_doors": 1.0,
@@ -105,7 +105,7 @@ const LEVEL_DB: Dictionary[StringName, float] = {
 	&"cobra_bay_doors_close": 1.0,
 }
 
-## Distance at which a 3D sound plays at its level (inverse distance beyond it, `max_db` 3 dB nearer).
+## Distance at which a 3D sound plays at its level (inverse distance beyond it; nearer it grows to `most_db`).
 const UNIT_SIZE_M: Dictionary[StringName, float] = {
 	&"shot": 60.0,  # the pooled voices: guns, hits, explosions
 	# A capital going up, on a pooled voice: at its level about a strike carrier's far radius out (174 m), so at 3 km it is
@@ -115,7 +115,7 @@ const UNIT_SIZE_M: Dictionary[StringName, float] = {
 	&"rcs": 15.0,
 	&"weld": 8.0,
 	&"jump_point": 120.0,
-	&"capital_weapon": 120.0,  # a capital's beam, missile, torpedo or mine; the player's own ship's from its chase camera
+	&"capital_weapon": 180.0,  # a capital's bolt, beam, missile, torpedo or mine; the player's own ship's from its chase camera
 	&"capital_drive": 120.0,  # a capital's engines at the least: a bigger hull is heard from farther
 }
 ## A capital's drive plays at its level this share of the hull's radius away.
@@ -124,6 +124,9 @@ const DRIVE_PER_RADIUS: float = 0.35
 ## The pooled sounds that carry farther than a shot, each with its kind in `UNIT_SIZE_M`.
 const VOICE_KIND: Dictionary[StringName, StringName] = {&"explosion_capital": &"capital_blast"}
 
+## How loud a quiet sound may grow close by, dB.
+const NEAR_MOST_DB: float = 3.0
+
 ## The Master bus's limiter ceiling: the mix never clips however many sounds pile up.
 const LIMITER_CEILING_DB: float = -0.5
 
@@ -131,6 +134,12 @@ const LIMITER_CEILING_DB: float = -0.5
 ## A sound's level against the reference; 0 for a sound the table does not list.
 static func level_db(sound: StringName) -> float:
 	return LEVEL_DB.get(sound, 0.0)
+
+
+## The most a pooled voice may play at when it is set to `volume_db`. Godot holds level and nearness together under a voice's `max_db`,
+## 3 dB unless told otherwise, which would make every louder row of the table a 3.
+static func most_db(volume_db: float) -> float:
+	return maxf(NEAR_MOST_DB, volume_db)
 
 
 ## The unit size of `kind` (`UNIT_SIZE_M`) on `ship`: a drive's grows with its hull, and the player's `own` ship is heard at its level from

@@ -91,6 +91,16 @@ func update() -> void:
 			held.voice.play(REPEAT_FROM * length_s)
 
 
+## One shot of `ship_id`'s guns, heard as far as its other weapons are; `owner`'s last one fades out (0: nobody's).
+func shot(sound: StringName, at: Vector3, volume_db: float, pitch: float, ship_id: int, owner: int) -> void:
+	var ship: CapitalShip = _ship(ship_id)
+	var own: bool = ship != null and _audio.is_own(ship)
+	var voice: AudioStreamPlayer3D = _audio.play_shot(sound, at, volume_db, pitch, owner,
+			AudioDirector.VOICE_RANGE_M if own else ShotCull.SOUND_RANGE_M)
+	if voice != null:
+		voice.unit_size = SoundMix.capital_unit_size_m(&"capital_weapon", ship, own)
+
+
 ## The voice owner of `ship_id`'s sounds of `weapon`, apart from its guns' (which are the ship's own id).
 static func owner_of(ship_id: int, weapon: String) -> int:
 	return hash([ship_id, weapon])

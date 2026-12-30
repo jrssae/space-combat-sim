@@ -20,8 +20,9 @@ func test_levels_stay_within_a_sane_window() -> void:
 func test_the_mix_keeps_its_order() -> void:
 	var at := SoundMix.level_db
 	assert_gt(at.call(&"explosion"), at.call(&"main_burst"))
-	assert_gt(at.call(&"main_burst"), at.call(&"pulse_fire"))
-	assert_gt(at.call(&"pulse_fire"), at.call(&"rcs_burst"))
+	assert_gt(at.call(&"pulse_fire"), at.call(&"main_burst"), "a gun is heard over the engines")
+	assert_gt(at.call(&"sharlin_beam"), at.call(&"engine_gravitic_large"), "and a beam")
+	assert_gt(at.call(&"main_burst"), at.call(&"rcs_burst"))
 	assert_gt(at.call(&"ui_accept"), at.call(&"radio_open"))
 	assert_gt(at.call(&"ui_accept"), at.call(&"ui_move"))
 	assert_gt(at.call(&"engine_starfury"), at.call(&"engine_maneuvering_jets"))
@@ -32,14 +33,14 @@ func test_the_mine_blast_is_mixed_as_the_explosion_it_replaces() -> void:
 	assert_eq(SoundMix.level_db(&"mine_detonate"), SoundMix.level_db(&"explosion"))
 
 
-# What a pooled voice adds to a sound's level at `distance_m`: inverse distance from its unit size, never above the voice's
-# `max_db`.
+# How loud a pooled voice plays `sound` at `distance_m`: its level less the inverse distance from its unit size, never above the
+# voice's `max_db`, which holds both together.
 func _heard_db(sound: StringName, distance_m: float) -> float:
 	var voice := AudioStreamPlayer3D.new()
-	var max_db: float = voice.max_db
 	assert_eq(voice.attenuation_model, AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE)
 	voice.free()
-	return SoundMix.level_db(sound) + minf(max_db, 20.0 * log(SoundMix.voice_unit_size_m(sound) / distance_m) / log(10.0))
+	var level: float = SoundMix.level_db(sound)
+	return minf(SoundMix.most_db(level), level + 20.0 * log(SoundMix.voice_unit_size_m(sound) / distance_m) / log(10.0))
 
 
 func test_a_capital_going_up_carries_farther_and_is_no_louder_up_close() -> void:

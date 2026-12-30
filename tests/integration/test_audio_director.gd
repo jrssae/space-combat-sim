@@ -269,6 +269,8 @@ func test_a_capital_gun_plays_its_size_of_the_shot_and_a_ship_is_one_voice() -> 
 	var voices: Array[AudioStreamPlayer3D] = _voices_playing(&"gun_heavy")
 	assert_eq(voices.size(), 1)
 	assert_eq(voices[0].volume_db, SoundMix.level_db(&"gun_heavy") + GunSounds.volume_db(&"gun_heavy"))
+	assert_eq(voices[0].max_db, voices[0].volume_db, "and may be as loud as that")
+	assert_eq(voices[0].unit_size, SoundMix.UNIT_SIZE_M[&"capital_weapon"], "heard as far as a capital's other weapons")
 	assert_between(voices[0].pitch_scale, 0.96, 1.04, "a little off its pitch")
 	var railgun: int = main.audio.times_played(&"gun_railgun")
 	guns.shot_fired.emit(Vector3(0.0, 0.0, -80.0), "ea_railgun", 4242)
