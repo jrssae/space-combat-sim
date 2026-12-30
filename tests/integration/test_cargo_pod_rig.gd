@@ -1,9 +1,9 @@
 extends GutTest
-## The cargo pod's model with movable arms (M7-T33): the generated glb imports skinned, with the rig's nine joints, as one surface
+## The cargo pod's model with movable arms (M7-T33): the generated glb imports skinned, with the rig's nine joints, as one surface and its nozzles' light
 ## (the arms cost no draw call of their own), and posing it moves the bones and the grip points.
 
 
-func test_the_rig_builds_skinned_in_one_surface() -> void:
+func test_the_rig_builds_skinned_in_one_surface_and_its_nozzles_light() -> void:
 	var rig := CargoPodRig.new()
 	add_child_autofree(rig)
 	assert_true(rig.build(), "run scripts/gen_assets.sh, then import")
@@ -15,7 +15,7 @@ func test_the_rig_builds_skinned_in_one_surface() -> void:
 	for bone: String in ["root", "reach_r", "wrist_r", "jaw_up_r", "jaw_lo_r", "reach_l", "wrist_l", "jaw_up_l", "jaw_lo_l"]:
 		assert_gt(skeleton.find_bone(bone), -1, bone)
 	var mesh: Mesh = MeshAssets.for_asset(CargoPodRig.ASSET_ID)
-	assert_eq(mesh.get_surface_count(), 1, "one draw call: hull and arms in one surface")
+	assert_eq(mesh.get_surface_count(), 2, "hull and arms in one surface, the nozzles' light in its own")
 
 
 func test_posing_moves_the_bones_and_the_grips() -> void:
