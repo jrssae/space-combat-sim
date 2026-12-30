@@ -373,7 +373,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T345](m10/T345.md) | A | Launch tower lights | T140 | Opus | in progress |
 | [T346](m10/T346.md) | A | Season 1 defense grid | T150 | Opus | in progress |
 | [T347](m10/T347.md) | A | Starfuries only in the bay | T313, T334 | Sonnet | in progress |
-| [T348](m10/T348.md) | A | HUD: the review's fixes | T336, T340 | Opus | not started |
+| [T348](m10/T348.md) | A | HUD: the review's fixes | T336, T340 | Opus | in progress |
 | [T349](m10/T349.md) | A | Raiders attack capitals | - | Opus | in progress |
 | [T350](m10/T350.md) | A | Free flight fixes | T336 | Opus | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
