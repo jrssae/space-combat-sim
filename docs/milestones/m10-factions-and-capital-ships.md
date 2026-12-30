@@ -19,7 +19,7 @@ The Q table: [m10/decisions.md](m10/decisions.md); new answers go there.
 The references are the maintainer's STL files and images in `references/` (gitignored). Names follow the show; T01 confirms each
 identification, length (Q4) and the fighters launched.
 
-Each hull's faction, role, references and launches are on its task's page ("Hull").
+Each hull's data is on its task's page ("Hull").
 
 ## Scope
 
@@ -376,6 +376,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T348](m10/T348.md) | A | HUD: the review's fixes | T336, T340 | Opus | in progress |
 | [T349](m10/T349.md) | A | Raiders attack capitals | - | Opus | in progress |
 | [T350](m10/T350.md) | A | Free flight fixes | T336 | Opus | in progress |
+| [T351](m10/T351.md) | A | Plumes shaped like nozzles | T343 | Opus | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
