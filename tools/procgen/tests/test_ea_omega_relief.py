@@ -1,5 +1,5 @@
 """``ea_omega``'s drum: the long slanted troughs are open, and every face the triangle budget leaves bare wears its lattice and machinery in
-paint, light on dark (``parts/ea_omega_relief.py``), on all four quarters alike.
+paint, light parts with a shadow on a gray skin (``parts/ea_omega_relief.py``), on all four quarters alike.
 """
 
 from __future__ import annotations
@@ -44,13 +44,19 @@ class DrumReliefTests(unittest.TestCase):
                 self.assertTrue(outward.any(), "there is a floor")
                 self.assertLess(float(flat[outward][..., 2].max()), rim - TROUGH_DEEP_M, f"cell {k + 1} is open")
 
-    def test_every_face_wears_light_parts_on_its_floor(self) -> None:
+    def test_every_face_wears_light_parts_in_their_shadow_on_its_skin(self) -> None:
         for name, face in relief.FACES.items():
-            shade, cover = relief.drawing(name)
-            painted = cover > 0.99
-            self.assertGreater(float((painted & (shade > 0.6)).mean()), 0.05, f"{name}: light parts")
-            self.assertGreater(float((painted & (shade < 0.3)).mean()), 0.04 if face.floors else 0.003, f"{name}: dark round them")
+            tone, cover, skin, hollow = np.moveaxis(relief.drawing(name), -1, 0)
+            shade = tone / np.maximum(cover, 1e-6)
+            self.assertGreater(float(((cover > 0.99) & (shade > 0.58)).mean()), 0.05, f"{name}: light parts")
+            self.assertGreater(float(((cover > 0.7) & (shade < 0.45)).mean()), 0.003, f"{name}: the shadow beside them")
             self.assertLessEqual(float(shade.max()), 1.0, name)
+            self.assertTrue(np.all(hollow[shade > 0.95] < 0.2), f"{name}: no part is a hollow")
+            self.assertTrue(np.all(skin >= hollow - 1e-9), name)
+
+    def test_only_deep_recesses_are_black(self) -> None:
+        deep = {name for name, face in relief.FACES.items() if any(tone == relief.BLACK for tone, _ in face.floors)}
+        self.assertEqual(deep, {"arm_foot", "flank", "neck", "door_fore", "door_aft"}, "the gaps by the arms, the hub's pits, the hangars' doorways")
 
     def test_the_four_quarters_wear_the_same_paint(self) -> None:
         rng = np.random.default_rng(1)
@@ -60,17 +66,17 @@ class DrumReliefTests(unittest.TestCase):
             z, up = rng.uniform(*face.z, 200), rng.uniform(low, high, 200)
             points = np.stack([face.at * n[0] - up * n[1], face.at * n[1] + up * n[0], z], axis=1)
             normals = np.tile([*n, 0.0], (len(points), 1))
-            shade, cover = relief.paint(points, normals)
-            self.assertTrue(cover.any(), name)
+            want_all = relief.paint(points, normals)
+            self.assertTrue(want_all[1].any(), name)
             for sx, sy in QUARTERS:
                 turn = np.array([sx, sy, 1.0])
-                for got, want in zip(relief.paint(points * turn, normals * turn), (shade, cover), strict=True):
+                for got, want in zip(relief.paint(points * turn, normals * turn), want_all, strict=True):
                     np.testing.assert_allclose(got, want, atol=1e-9, err_msg=name)
             self.assertFalse(relief.paint(points, -normals)[1].any(), f"{name}: nothing on what faces inward")
 
     def test_the_trough_is_baked_with_its_braces(self) -> None:
-        """On the maps themselves, at the drum's own texels: the braces' crossings light, the floor between them near black and matte metal (any
-        other dark paint shines gray in the sun), no edge band."""
+        """On the maps themselves, at the drum's own texels: the braces' crossings lightest, the skin between them the hull's gray, darkest in the
+        shadow beside a brace, which is matte metal (any other dark paint shines gray in the sun), and no edge band."""
         style = ea_omega_style().style
         for module in hub.modules(style):
             if not module.name.startswith("hub_bar_c_"):
@@ -84,19 +90,21 @@ class DrumReliefTests(unittest.TestCase):
             floor = b.filled & (np.abs(at[..., 2]) < 0.2) & (np.abs(b.normal[..., 2]) < 0.1) & (at[..., 0] > 562.0) & (at[..., 0] < 855.0)
             light = maps["albedo"].astype(float).mean(axis=2)
             self.assertGreater(int(maps["band"][floor & (at[..., 1] > 45.0) & (at[..., 1] < 82.0)].min()), 127, "the edge band keeps off the floor")
-            deep = np.zeros_like(floor)
-            shade, cover = relief.paint(b.position[floor], b.normal[floor])
-            deep[floor] = (shade < 0.06) & (cover > 0.99)
-            self.assertGreater(int(deep.sum()), 1000)
-            self.assertGreater(float(maps["orm"][deep][:, 2].mean()), 220.0, "a hollow is metal")
-            self.assertGreater(float(maps["orm"][deep][:, 1].mean()), 215.0, "and matte")
+            shadow = np.zeros_like(floor)
+            shade, cover = relief.paint(b.position[floor], b.normal[floor])[:2]
+            shadow[floor] = (shade < 0.35) & (cover > 0.7)
+            self.assertGreater(int(shadow.sum()), 1000)
             for k in range(CELLS):
                 along = np.abs(at[..., 0] - FIRST_Z - k * CELL_M)
                 node = floor & (along < 1.0) & (np.abs(at[..., 1] - 63.5) < 1.0)
-                self.assertGreater(float(light[node].mean()), 70.0, f"{module.name}: crossing {k + 1}")
-                between = floor & (along > 12.5) & (along < 13.5) & (np.abs(at[..., 1] - 63.5) > 8.0) & (np.abs(at[..., 1] - 63.5) < 9.0)
-                self.assertLess(float(light[between].mean()), 45.0, f"{module.name}: between the braces of cell {k + 1}")
+                skin = floor & (along > 12.5) & (along < 13.5) & (np.abs(at[..., 1] - 63.5) > 8.0) & (np.abs(at[..., 1] - 63.5) < 9.0)
+                self.assertGreater(float(light[node].mean()), 85.0, f"{module.name}: crossing {k + 1}")
+                self.assertLess(float(light[skin].mean()), 85.0, f"{module.name}: the skin of cell {k + 1}, darker than the braces")
+                self.assertGreater(float(light[skin].mean()), 55.0, f"{module.name}: and no black")
                 self.assertLess(float(maps["orm"][node][:, 2].mean()), 120.0, "a brace is paint")
+            self.assertLess(float(light[shadow].mean()), 55.0, f"{module.name}: the shadow beside the braces")
+            self.assertGreater(float(maps["orm"][shadow][:, 2].mean()), 130.0, "a shadow is metal")
+            self.assertGreater(float(maps["orm"][shadow][:, 1].mean()), 190.0, "and matte")
 
 
 if __name__ == "__main__":

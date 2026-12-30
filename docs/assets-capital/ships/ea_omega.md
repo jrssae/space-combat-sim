@@ -68,8 +68,10 @@ code (`ea_omega_engines.tail_bars`), in the guns' plain gray that takes no edge 
 **The drum's lattice and machinery** are paint (`parts/ea_omega_relief.py`): thirteen flat faces a quarter (`FACES`: the slanted trough, the upright band,
 the slanted recess, the hub's strip and flank, the arm's foot, neck, clamps, hangar doors, machinery bands, roof), each drawn square on from
 `ea_omega_data/drum_relief.json`: the outline and the height of every small part the Agamemnon has there (`tools/refview/omega_relief.py`; a bar a
-rectangle, a plate its outline, a bent pipe or an open frame boxes on a half meter grid). A dark floor, a dark line round each part, and each part the
-lighter the higher it stands; nothing of the model's own paint. The floors are matte bare metal: any other dark paint shines gray in the sun. One quarter is measured, the others mirror it. The paint lies on whatever part of the drum
+rectangle, a plate its outline, a bent pipe or an open frame boxes on a half meter grid). The parts are light, the lighter
+the higher they stand, on a skin a shade under them, with a soft shadow beside each, wide for a high part and faint for a low one (Q653). Only the deep recesses are
+black: the hub's pits, the hangars' doorways, the gaps by the arms. Nothing is of the model's own paint. What is dark is matte metal: any other dark paint shines gray in
+the sun. Edges fade over a texel and a half, so slanting bars have no steps. One quarter is measured, the others mirror it. The paint lies on whatever part of the drum
 has its face there (`Marking.picture`), so built bars are light where the picture has them, and the wreck's pieces and the far levels carry it. The slanted
 trough is a table lofted along its own normal (`hub_bar_c`): lofted along the ship it wore a lid. Measuring the hull again (`omega_measure`) would write
 the lid back.

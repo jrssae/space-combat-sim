@@ -1,6 +1,6 @@
 """What the Omega's drum wears in paint: the lattices, pipes, vents and door frames on its faces that the triangle budget has no room for,
-drawn from their measured outlines (``ea_omega_data/drum_relief.json``, ``tools/refview/omega_relief.py``) as light shapes on dark floors, the
-higher a part stands the lighter. One quarter is measured (starboard, upper arm); the other three wear its mirror images. The paint lies on
+drawn from their measured outlines (``ea_omega_data/drum_relief.json``, ``tools/refview/omega_relief.py``) as light shapes on
+a slightly darker skin, the higher a part stands the lighter, with a soft shadow beside each; only the deep recesses are black. One quarter is measured (starboard, upper arm); the other three wear its mirror images. The paint lies on
 whatever part of the drum has its face there, so a lattice's built bars are light where the picture has them. Frame and numbers as
 ``parts/ea_omega.py``'s; only at rest (the arms up and down), as the ship is built.
 """
@@ -17,10 +17,11 @@ from ..core.textures import Marking
 from . import ea_omega_loft as loft
 
 PX_M = 0.25  # the drawings' own grid
-SOFT_M = 0.8  # a texel of the drum's maps: every edge fades over it, so thin bars come out even
-EDGE_M, EDGE = 0.6, 0.06  # the dark line round every part, and its shade
-BLACK, DARK, DIM = 0.03, 0.09, 0.25  # floors, as shares of the hull's gray: a deep trough, a recess, the edge band's own shade
-HOLLOW = (0.1, 0.3)  # the shades between which a floor turns from a hollow into plating
+SOFT_M = 1.2  # a texel and a half of the drum's maps: every edge fades over it, so a slanting bar has no steps
+LINE_M, LINE_SOFT_M, LINE = (0.1, 0.7), 2.0, 0.03  # the shadow beside a part, narrow for a low one and wide for a high one; how softly it ends; its shade
+LOW_LINE = 0.35  # a low part's shadow, as a share of a high one's
+SKIN, SKIN_COVER = 0.55, 0.6  # an open face between its parts: a shade under the parts' own, and how far it covers the plating
+BLACK = 0.03  # a deep recess, as a share of the hull's gray; what is this dark, the shadows too, is matte metal that no sun lights
 FACING = 0.9
 
 
@@ -37,7 +38,7 @@ class Face:
     reach: tuple[float, float]
     heights: tuple[float, float]
     floors: tuple[tuple[float, tuple[tuple[float, float], ...]], ...] = ()
-    darkest: float = 0.3
+    darkest: float = 0.6
 
     def local(self, points: np.ndarray) -> np.ndarray:
         """Points as (along the ship, up the face, out of it)."""
@@ -53,7 +54,7 @@ def _box(z0: float, z1: float, y0: float, y1: float) -> tuple[tuple[float, float
 FORE, AFT = 546.2, 871.4
 _PIT = ((567.6, -5.6), (579.5, -19.0), (653.7, -19.0), (653.7, 19.0), (579.5, 19.0), (567.6, 5.6))
 _DOORWAY = ((606.4, 73.0), (639.1, 73.0), (639.1, 78.5), (632.7, 85.9), (611.6, 85.9), (606.4, 78.5))
-_DOORS = ((0.95, _box(600.4, 645.0, 70.6, 90.3)), (DARK, _DOORWAY))  # the hangar's lit door plates
+_DOORS = ((0.95, _box(600.4, 645.0, 70.6, 90.3)), (BLACK, _DOORWAY))  # the hangar's lit door plates
 
 
 def _aft(ring: tuple[tuple[float, float], ...]) -> tuple[tuple[float, float], ...]:
@@ -62,61 +63,58 @@ def _aft(ring: tuple[tuple[float, float], ...]) -> tuple[tuple[float, float], ..
 
 
 FACES = {
-    "trough": Face((1.0, 1.0), 169.0, (42.0, 85.0), (558.0, 860.0), (-4.5, 5.0), (0.8, 2.4), ((BLACK, _box(560.0, 857.7, 42.2, 84.8)),), 0.13),
-    "upright": Face((1.0, 0.0), 91.1, (110.0, 135.5), (552.0, 866.0), (-1.5, 5.0), (0.8, 1.9), ((DARK, _box(554.0, 863.6, 110.9, 134.6)),), 0.16),
-    "lower": Face((0.757, -0.653), 2.74, (108.0, 134.0), (550.0, 868.0), (-1.5, 5.0), (0.5, 2.0), ((DARK, _box(552.5, 863.9, 110.0, 132.5)),)),
-    "hub_slope": Face((0.691, 0.723), 65.46, (-17.0, 9.0), (550.0, 868.0), (-3.0, 5.0), (0.5, 2.0), ((DARK, _box(552.2, 863.4, -14.0, 6.0)),)),
-    "arm_foot": Face((1.0, 0.0), 24.6, (54.0, 74.6), (FORE, AFT), (-1.0, 14.0), (0.5, 4.0), ((DARK, _box(548.0, 870.0, 54.0, 74.6)),)),
+    "trough": Face((1.0, 1.0), 169.0, (42.0, 85.0), (558.0, 860.0), (-4.5, 5.0), (0.8, 2.4), ((SKIN, _box(560.0, 857.7, 42.2, 84.8)),)),
+    "upright": Face((1.0, 0.0), 91.1, (110.0, 135.5), (552.0, 866.0), (-1.5, 5.0), (0.8, 1.9), ((SKIN, _box(554.0, 863.6, 110.9, 134.6)),)),
+    "lower": Face((0.757, -0.653), 2.74, (108.0, 134.0), (550.0, 868.0), (-1.5, 5.0), (0.5, 2.0), ((SKIN, _box(552.5, 863.9, 110.0, 132.5)),)),
+    "hub_slope": Face((0.691, 0.723), 65.46, (-17.0, 9.0), (550.0, 868.0), (-3.0, 5.0), (0.5, 2.0), ((SKIN, _box(552.2, 863.4, -14.0, 6.0)),)),
+    "arm_foot": Face((1.0, 0.0), 24.6, (54.0, 74.6), (FORE, AFT), (-1.0, 14.0), (0.5, 4.0), ((BLACK, _box(548.0, 870.0, 54.0, 74.6)),)),
     "flank": Face((1.0, 0.0), 60.5, (-0.6, 32.5), (548.0, 870.0), (-3.0, 12.0), (0.5, 4.0),
-                  ((DARK, _PIT), (DARK, _aft(_PIT)), (DARK, _box(670.2, 747.6, -12.7, 12.7)))),
-    "neck": Face((1.0, 0.0), 25.1, (185.0, 208.6), (FORE, AFT), (-1.0, 26.0), (1.0, 12.0), ((DARK, _box(566.0, 852.0, 185.0, 208.6)),)),
+                  ((BLACK, _PIT), (BLACK, _aft(_PIT)), (SKIN, _box(670.2, 747.6, -12.7, 12.7)))),
+    "neck": Face((1.0, 0.0), 25.1, (185.0, 208.6), (FORE, AFT), (-1.0, 26.0), (1.0, 12.0), ((BLACK, _box(566.0, 852.0, 185.0, 208.6)),)),
     "clamps": Face((1.0, 0.0), 69.4, (223.5, 243.4), (FORE, AFT), (-1.0, 16.0), (1.0, 6.0)),
     "door_fore": Face((0.51, 0.86), 242.8, (70.0, 91.0), (599.0, 646.5), (-2.5, 1.5), (-1.6, 0.0), _DOORS),
     "door_aft": Face((0.51, 0.86), 242.8, (70.0, 91.0), (FORE + AFT - 646.5, FORE + AFT - 599.0), (-2.5, 1.5), (-1.6, 0.0),
                      tuple((tone, _aft(ring)) for tone, ring in _DOORS)),
-    "upper": Face((0.876, 0.484), 163.45, (188.5, 216.5), (FORE, AFT), (-1.5, 16.0), (0.5, 4.0), ((DARK, _box(549.0, 868.6, 190.0, 215.6)),)),
-    "band": Face((1.0, 0.0), 37.9, (269.0, 289.5), (FORE, AFT), (-3.0, 8.0), (0.5, 3.0), ((DIM, _box(549.0, 868.6, 270.0, 288.6)),)),
+    "upper": Face((0.876, 0.484), 163.45, (188.5, 216.5), (FORE, AFT), (-1.5, 16.0), (0.5, 4.0), ((SKIN, _box(549.0, 868.6, 190.0, 215.6)),)),
+    "band": Face((1.0, 0.0), 37.9, (269.0, 289.5), (FORE, AFT), (-3.0, 8.0), (0.5, 3.0), ((SKIN, _box(549.0, 868.6, 270.0, 288.6)),)),
     "roof_slope": Face((0.735, 0.679), 224.06, (187.0, 203.5), (FORE, AFT), (-1.5, 6.0), (-0.5, 1.5), darkest=0.7),
     "roof": Face((0.0, 1.0), 305.2, (-22.5, 0.6), (FORE, AFT), (-1.5, 6.0), (0.5, 3.0)),
 }
 
 
 @cache
-def drawing(name: str) -> tuple[np.ndarray, np.ndarray]:
-    """One face's picture, a row per step up it and a column per step along the ship: each point's shade (a share of the hull's gray) and
-    how much of the plating it covers."""
+def drawing(name: str) -> np.ndarray:
+    """One face's picture, a row per step up it and a column per step along the ship: each point's paint (its shade, a share of the hull's
+    gray, times its cover), its cover, where the skin is kept from the edge band, and how much of a hollow it is."""
     face = FACES[name]
     columns, rows = (int(np.ceil((hi - lo) / PX_M)) + 1 for lo, hi in (face.z, face.span))
     z, y = face.z[0] + PX_M * np.arange(columns), face.span[0] + PX_M * np.arange(rows)
-    shade, cover = np.zeros((rows, columns)), np.zeros((rows, columns))
+    gz, gy = np.meshgrid(z, y)
+    out = np.zeros((rows, columns, 4))
 
-    def fill(ring: np.ndarray, tone: float, grow_m: float = 0.0) -> None:
-        lo, hi = ring.min(0) - grow_m - SOFT_M, ring.max(0) + grow_m + SOFT_M
-        r, c = slice(*np.searchsorted(y, (lo[1], hi[1]))), slice(*np.searchsorted(z, (lo[0], hi[0])))
-        gz, gy = np.meshgrid(z[c], y[r])
-        if not gz.size:
-            return
-        out = np.full(gz.shape, -np.inf)
+    def fill(ring: np.ndarray, tone: float, grow_m: float = 0.0, cover: float = 1.0, soft_m: float = SOFT_M, strength: float = 1.0) -> None:
+        lo, hi = ring.min(0) - grow_m - soft_m, ring.max(0) + grow_m + soft_m
+        at = slice(*np.searchsorted(y, (lo[1], hi[1]))), slice(*np.searchsorted(z, (lo[0], hi[0])))
+        beyond = np.full(gz[at].shape, -np.inf)
         for a, b in zip(ring, np.roll(ring, -1, 0), strict=True):
             along = (b - a) / max(float(np.hypot(*(b - a))), 1e-9)
-            out = np.maximum(out, (gz - a[0]) * along[1] - (gy - a[1]) * along[0])
-        on = np.clip(0.5 - (out - grow_m) / SOFT_M, 0.0, 1.0)
-        shade[r, c] += (tone - shade[r, c]) * np.where(cover[r, c] > 0.0, on, 1.0 * (on > 0.0))
-        cover[r, c] = np.maximum(cover[r, c], on)
+            beyond = np.maximum(beyond, (gz[at] - a[0]) * along[1] - (gy[at] - a[1]) * along[0])
+        on = np.clip(0.5 - (beyond - grow_m) / soft_m, 0.0, strength)[..., None]
+        out[at] += (np.asarray((tone * cover, cover, 1.0, float(tone <= BLACK))) - out[at]) * on
 
     for tone, ring in face.floors:
-        fill(np.asarray(ring, dtype=float), tone)
+        fill(np.asarray(ring, dtype=float), tone, cover=SKIN_COVER if tone == SKIN else 1.0)
     low, high = face.heights
     for top, *flat in sorted(loft.region("drum_relief")["faces"][name], key=lambda row: row[0]):
-        ring = np.asarray(flat, dtype=float).reshape(-1, 2)
-        fill(ring, EDGE, EDGE_M)
-        fill(ring, face.darkest + (1.0 - face.darkest) * float(np.clip((top - low) / (high - low), 0.0, 1.0)))
-    return shade, cover
+        ring, height = np.asarray(flat, dtype=float).reshape(-1, 2), float(np.clip((top - low) / (high - low), 0.0, 1.0))
+        fill(ring, LINE, LINE_M[0] + (LINE_M[1] - LINE_M[0]) * height, soft_m=LINE_SOFT_M, strength=LOW_LINE + (1.0 - LOW_LINE) * height)
+        fill(ring, face.darkest + (1.0 - face.darkest) * height)
+    return out
 
 
-def paint(points: np.ndarray, normals: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """The shade and the cover of the drum's paint at each point (0 where none is)."""
-    shade, cover = np.zeros(len(points)), np.zeros(len(points))
+def paint(points: np.ndarray, normals: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """The shade and the cover of the drum's paint at each point (0 where none is), where its skin is kept from the edge band, and its hollows."""
+    found = np.zeros((len(points), 4))
     folded, facing = np.array(points, dtype=float), np.array(normals, dtype=float)
     for axis in range(2):  # every quarter as the starboard upper one
         facing[:, axis] *= np.where(folded[:, axis] < 0.0, -1.0, 1.0)
@@ -128,20 +126,19 @@ def paint(points: np.ndarray, normals: np.ndarray) -> tuple[np.ndarray, np.ndarr
                             & (at[:, 1] >= face.span[0]) & (at[:, 1] <= face.span[1]) & (at[:, 2] >= face.reach[0]) & (at[:, 2] <= face.reach[1]))
         if not len(on):
             continue
-        tones, covers = drawing(name)
+        grid = drawing(name)
         c, r = (at[on, 0] - face.z[0]) / PX_M, (at[on, 1] - face.span[0]) / PX_M
-        c0, r0 = np.minimum(c.astype(int), tones.shape[1] - 2), np.minimum(r.astype(int), tones.shape[0] - 2)
-        c, r = c - c0, r - r0
-        for out, grid in ((shade, tones), (cover, covers)):
-            out[on] = (grid[r0, c0] * (1.0 - c) + grid[r0, c0 + 1] * c) * (1.0 - r) + (grid[r0 + 1, c0] * (1.0 - c) + grid[r0 + 1, c0 + 1] * c) * r
-    return shade, cover
+        c0, r0 = np.minimum(c.astype(int), grid.shape[1] - 2), np.minimum(r.astype(int), grid.shape[0] - 2)
+        c, r = (c - c0)[:, None], (r - r0)[:, None]
+        found[on] = (grid[r0, c0] * (1.0 - c) + grid[r0, c0 + 1] * c) * (1.0 - r) + (grid[r0 + 1, c0] * (1.0 - c) + grid[r0 + 1, c0 + 1] * c) * r
+    return found[:, 0] / np.maximum(found[:, 1], 1e-6), found[:, 1], found[:, 2], found[:, 3]
 
 
 def markings(names: Sequence[str], gray: tuple[float, float, float]) -> list[tuple[str, Marking]]:
     """The paint on each of the drum's parts, light in the hull's ``gray``."""
-    def picture(points: np.ndarray, normals: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        shade, cover = paint(points, normals)
-        return shade[:, None] * np.asarray(gray), cover, cover * np.clip((HOLLOW[1] - shade) / (HOLLOW[1] - HOLLOW[0]), 0.0, 1.0)
+    def picture(points: np.ndarray, normals: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        shade, cover, skin, hollow = paint(points, normals)
+        return shade[:, None] * np.asarray(gray), cover, hollow, skin
 
     drawn = Marking.picture("", picture)
     return [(name, drawn) for name in names]

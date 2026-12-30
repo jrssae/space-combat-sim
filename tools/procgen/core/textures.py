@@ -393,7 +393,7 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
             along = (p - np.asarray(q["centre"])) @ axis
             cover = np.clip((0.5 * q["width_m"] - np.abs(along - q["at_m"])) / soft + 0.5, 0.0, 1.0)
         elif marking.kind == "picture":
-            colour, cover, hollow = q["draw"](p - np.asarray(q["origin"]), nrm[sel])
+            colour, cover, hollow, plain_skin = q["draw"](p - np.asarray(q["origin"]), nrm[sel])
             roughness[sel] += (HOLLOW_ROUGHNESS - roughness[sel]) * hollow
         elif marking.kind in ("text", "rect"):
             facing = np.asarray(q["facing"])
@@ -447,7 +447,7 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
             if marking.kind == "picture":
                 metallic[sel] += (1.0 - metallic[sel]) * hollow
             kept = ground if q.get("ground") else marked
-            kept[np.flatnonzero(sel)] = np.maximum(kept[np.flatnonzero(sel)], cover)
+            kept[np.flatnonzero(sel)] = np.maximum(kept[np.flatnonzero(sel)], np.maximum(cover, plain_skin) if marking.kind == "picture" else cover)
 
     def glow_map() -> np.ndarray:  # the same in every texture set
         surface_strength = np.where(glass, surface_emissive_strength(table, True), surface_emissive_strength(table, False, atlas.markings))
