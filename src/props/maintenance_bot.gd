@@ -20,6 +20,8 @@ var home_body: String = ""
 var loop_name: String = ""
 
 var _mesh_node: MeshInstance3D = null
+# The light in its nozzles; null for a model that paints none.
+var _drive: MotionDriveLight = null
 var _was_visible: bool = true
 
 
@@ -37,6 +39,7 @@ func setup(p_name: String, p_loop_name: String, p_body: String, p_motion: BotMov
 	_mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mesh_node.visibility_range_end = DRAW_RANGE_M
 	add_child(_mesh_node)
+	_drive = MotionDriveLight.on([_mesh_node], JsonFile.object_if_any(ShipSpec.ASSET_ROOT.path_join(ASSET_ID).path_join("hardpoints.json")))
 	transform = Transform3D(motion.target_basis(), motion.position)
 	visible = motion.is_visible()
 	_was_visible = visible
@@ -45,6 +48,8 @@ func setup(p_name: String, p_loop_name: String, p_body: String, p_motion: BotMov
 ## Moves the bot `delta` seconds on and puts its node where it now is.
 func advance(delta: float, alarm: bool) -> void:
 	motion.step(delta, alarm)
+	if _drive != null:
+		_drive.follow(motion.nose_speed_mps(), delta)
 	var shown: bool = motion.is_visible()
 	var target: Basis = motion.target_basis()
 	var came_out: bool = shown and not _was_visible
@@ -57,5 +62,7 @@ func advance(delta: float, alarm: bool) -> void:
 		visible = shown
 		if came_out:
 			reset_physics_interpolation()
+			if _drive != null:
+				_drive.reset(motion.nose_speed_mps())
 	_was_visible = shown
 

@@ -71,7 +71,7 @@ launches are T17).
   the subtle seams after Q69) in a **light lilac-grey** (#ACA6B6; panels #A09AAA, the pylon and frames #6E6A78; T93's dusky #8E7AAA read too dark in the
   showcase, T96), **rust-red**
   (#7E3426) over the cone ahead of z 4.2 and the pods' first 1.4 m, the pods' gun bores' floors lit pale pink-white (glow 2.0; T93 painted the whole point), the twin
-  nozzles' throats orange, two rows of lit orange ports on each flank of the tail bulb (glow 3.0, 85 % lit). The housing's
+  nozzles' throats orange under thrust and dark without (Q680), two rows of lit orange ports on each flank of the tail bulb (glow 3.0, 85 % lit). The housing's
   own windows are the only ones, dark smoked glass; the nose ahead of them is plain red. No rings: T39's red-orange rings came from the Drazi capitals' stills and no Sky Serpent
   still shows them (the capitals' `DRAZI` pack keeps them). Read across the stills, allowing for each shot's light: under a warm
   sun the hull is mauve to lilac (`Pasted image`, `Pasted image (4)`), under grey light near black with a green cast (`Pasted image

@@ -10,6 +10,11 @@ var up: Vector3 = Vector3.UP
 var speed_mps: float = 0.0
 
 
+## How fast it flies toward its nose, m/s; negative while it backs.
+func nose_speed_mps() -> float:
+	return speed_mps
+
+
 ## Moves it `delta` seconds on. `alarm` is true while fighting is near it.
 func step(_delta: float, _alarm: bool) -> void:
 	pass

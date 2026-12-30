@@ -308,6 +308,7 @@ func test_the_arms_reach_and_open_on_the_way_in_shut_on_the_grip_and_open_then_f
 	# The convoy's pods set off home once no block is on its way out (M10-T101, Q131).
 	_run(job, LIMIT_S, false, func() -> bool: return released.position.distance_to(at) > 1.0)
 	assert_gt(released.position.distance_to(at), 1.0, "and away home")
+	assert_lt(released.nose_speed_mps(), 0.0, "tail first, its nose still toward the block")
 
 
 func test_a_pod_loading_takes_the_block_behind_the_wall_already_gripping() -> void:

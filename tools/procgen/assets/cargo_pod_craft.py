@@ -46,7 +46,7 @@ from ..styles import Style
 from ..styles.cargo_pod_craft import CARGO_POD_CRAFT
 
 ASSET_ID = "cargo_pod_craft"
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 OBJ_NAME = f"{ASSET_ID}.obj"
 HARDPOINTS_NAME = "hardpoints.json"
 ATLAS_PX = 1024  # about 50 m² of surface: under a centimetre a texel
