@@ -427,7 +427,7 @@ func flash(holder: Node3D, local: Vector3, tint: Color = Color.WHITE, size_scale
 func _register_console() -> void:
 	DebugConsole.registry.register_provider(PROVIDER, ConsoleVars.new({
 		&"layout": {"get": func() -> String: return station.grid_layout,
-				"doc": "The grid's layout: season_2 (today's mounts) or season_1 (a rapid gun in the heavy cannon's place), as the scenario picks"},
+				"doc": "The grid's layout: season_2 (today's mounts) or season_1 (twin turrets and interceptors only), as the scenario picks"},
 		&"mounts": {"get": func() -> String: return _mounts_text(),
 				"doc": "The grid's mounts by kind (Q164: 10 twin turrets, 4 rapid guns, 1 heavy cannon, 2 interceptors) and how many the core holds"},
 		&"on": {"get": func() -> bool: return is_on(),

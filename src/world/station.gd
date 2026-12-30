@@ -196,6 +196,7 @@ func build(p_asset_id: String = "") -> bool:
 		airlock.leaves.dress()  # the doors take their section's hull material, with the floods the lights just gave it
 	if cargo_doors != null and cargo_doors.leaves != null:
 		cargo_doors.leaves.dress()
+	StationSkinOpenings.open(grid, frame_piece)
 	bots = BotFleet.new()
 	if bots.build(self):
 		add_child(bots)

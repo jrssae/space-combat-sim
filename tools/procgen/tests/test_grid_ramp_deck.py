@@ -1,4 +1,4 @@
-"""``grid_ramp_deck``: the deck closes the heavy turret's bay round the rapid gun, clear of the gun's moving parts and low on the skin."""
+"""``grid_ramp_deck``: the deck closes the heavy turret's bay round the twin turret, clear of the gun's moving parts and low on the skin."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import numpy as np
 
 from tools.procgen.assets import ASSETS, PEAK_MB
 from tools.procgen.assets import grid_ramp_deck as deck
-from tools.procgen.assets import grid_rapid_gun as rapid
+from tools.procgen.assets import grid_small_turret as twin
 from tools.procgen.core.context import BuildContext
 from tools.procgen.core.geometry import Mesh
 from tools.procgen.parts import grid_turret_kit as kit
@@ -43,6 +43,22 @@ class DeckTests(unittest.TestCase):
         np.testing.assert_allclose(local.min(axis=0), (x0, y0, self.spec.skin_z), atol=0.05)
         np.testing.assert_allclose(local.max(axis=0), (x1, y1, self.spec.skin_z), atol=0.05)
 
+    def test_a_twin_in_a_rapid_guns_bay_covers_the_hole_cut_there(self) -> None:
+        older = {m["name"]: m for m in json.loads(LAYOUTS.read_text(encoding="utf-8"))["layouts"]["season_1"]["mounts"]}
+        x0, x1, y0, y1 = bays.BAYS["light_pulse"].outline
+        cut = [m for m in bays.mounts() if m["kind"] == "rapid_fire"]
+        self.assertEqual(len(cut), 4)
+        for mount in cut:
+            then = older[mount["name"]]
+            self.assertTrue(then["open_skin"], mount["name"])
+            abn, origin, bay = bays.mouth_frame(mount)
+            a0, a1, b0, b1 = bay.outline
+            corners = np.array([origin + a * abn[0] + b * abn[1] for a in (a0, a1) for b in (b0, b1)])
+            local = (corners - np.asarray(then["position"])) @ bays.axes(then).T
+            np.testing.assert_allclose(local[:, 2], bays.BAYS["light_pulse"].skin_m, atol=0.05, err_msg=mount["name"])
+            self.assertTrue((local[:, 0] > x0).all() and (local[:, 0] < x1).all(), mount["name"])
+            self.assertTrue((local[:, 1] > y0).all() and (local[:, 1] < y1).all(), mount["name"])
+
     def test_nothing_of_the_bay_shows_round_the_gun(self) -> None:
         x0, x1, y0, y1 = self.spec.hole
         mx0, mx1, my0, my1 = self.spec.mouth
@@ -54,7 +70,7 @@ class DeckTests(unittest.TestCase):
                 self.assertEqual(covered, not in_mouth, f"({x:.1f}, {y:.1f})")
 
     def test_the_gun_moves_clear_of_the_deck(self) -> None:
-        rig = rapid.rig()
+        rig = twin.rig()
         mx0, mx1, my0, my1 = self.spec.mouth
         for deploy in np.linspace(0.0, 1.0, 21):
             for name, mesh in kit.posed(rig, float(deploy)):

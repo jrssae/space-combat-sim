@@ -1,10 +1,10 @@
-"""``grid_ramp_deck``: the armored deck that closes the ramp's big gun bay round a rapid gun. The bay is cut in the station's skin
-for the heavy turret, twice as wide as the rapid gun's casemate; the station's older defense grid has a rapid gun there, and this
-deck covers the rest of the opening: a plate with the casemate's mouth in it, a curb round its edge that sits on the skin, two
-access hatches a side and warning stripes round the mouth. An original model built from primitives.
+"""``grid_ramp_deck``: the armored deck that closes the ramp's big gun bay round a twin turret. The bay is cut in the station's skin
+for the heavy turret and is bigger than the twin's casemate; the station's older defense grid has a twin there, and this deck
+covers the rest of the opening: a plate with the casemate's mouth in it, a curb round its edge that sits on the skin, and an
+access hatch and a warning stripe a side. An original model built from primitives.
 
-Frame: the rapid gun's (``grid_rapid_gun``, built size), so the deck hangs under the same mount: -Z out of the hull, the skin at
-``skin_z``. The gun's hatch leaves slide apart just under the plate.
+Frame: the twin turret's (``grid_small_turret``, built size), so the deck hangs under the same mount: -Z out of the hull, the skin
+at ``skin_z``.
 """
 
 from __future__ import annotations
@@ -26,18 +26,18 @@ from ..parts.station_ref_grid_bays import BAYS
 from ..styles import Style
 
 ASSET_ID = "grid_ramp_deck"
-GENERATOR_VERSION = 1
-FRONT, RIGHT, UP = (0.0, 0.0, -1.0), (-1.0, 0.0, 0.0), (0.0, 1.0, 0.0)
+GENERATOR_VERSION = 2
+FRONT, UP = (0.0, 0.0, -1.0), (0.0, 1.0, 0.0)
 
 
 @dataclass(frozen=True)
 class DeckSpec:
-    """Sizes in metres, in the rapid gun's frame. ``hole`` and ``mouth`` are outlines (x0, x1, y0, y1): the heavy turret's opening
+    """Sizes in metres, in the twin turret's frame. ``hole`` and ``mouth`` are outlines (x0, x1, y0, y1): the heavy turret's opening
     laid round the casemate's, their middles on each other."""
 
-    mouth: tuple[float, float, float, float] = BAYS["rapid_fire"].outline
-    skin_z: float = BAYS["rapid_fire"].skin_m
-    plate_m: float = 0.6  # the plate lies on the skin's level, over the hatch leaves
+    mouth: tuple[float, float, float, float] = BAYS["light_pulse"].outline
+    skin_z: float = BAYS["light_pulse"].skin_m
+    plate_m: float = 0.6  # the plate stands this far over the skin
     curb_m: float = 2.0
     curb_lap_m: float = 1.2  # how far the curb reaches over the skin
     curb_proud_m: float = 0.9
@@ -77,20 +77,17 @@ def parts(style: Style, spec: DeckSpec = DEFAULT_SPEC) -> tuple[list[tuple[str, 
     curb = _frame((x0 - lap, x1 + lap, y0 - lap, y1 + lap), inside, spec.skin_z - spec.curb_proud_m, spec.skin_z + 0.5, hull)
     hatches, fittings = [], []
     for side in (-1.0, 1.0):
-        a, b = sorted((side * (mx1 + spec.stripe_m + 1.2), side * (inside[1] - 1.2)))
+        a, b = sorted((side * (mx1 + spec.stripe_m + 0.8), side * (inside[1] - 0.8)))
         middle = 0.5 * (y0 + y1)
-        for low, high in ((inside[2] + 1.6, middle - 0.6), (middle + 0.6, inside[3] - 1.6)):
-            hatches.append(_slab(a, b, low, high, top - 0.22, top + 0.1, hull))
-            fittings.append(_slab(0.5 * (a + b) - 1.6, 0.5 * (a + b) + 1.6, 0.5 * (low + high) - 0.35, 0.5 * (low + high) + 0.35, top - 0.42, top - 0.1, dark))
-            for x in (a + 0.7, b - 0.7):
-                for y in (low + 0.7, high - 0.7):
-                    fittings.append(kit.cyl((x, y, top - 0.4), (x, y, top - 0.1), 0.28, steel, 10))
+        low, high = inside[2] + 1.6, inside[3] - 1.6
+        hatches.append(_slab(a, b, low, high, top - 0.22, top + 0.1, hull))
+        fittings.append(_slab(0.5 * (a + b) - 0.35, 0.5 * (a + b) + 0.35, middle - 1.6, middle + 1.6, top - 0.42, top - 0.1, dark))
+        for x in (a + 0.7, b - 0.7):
+            for y in (low + 0.7, high - 0.7):
+                fittings.append(kit.cyl((x, y, top - 0.4), (x, y, top - 0.1), 0.28, steel, 10))
     marks: list[Marking] = []
-    half, tall = 0.5 * spec.stripe_m, my1 - my0
-    for y in (my0 - half, my1 + half):
-        marks += kit.hazard_stripes("ramp_plate", (0.0, y, top), RIGHT, UP, FRONT, (mx1 - mx0 + 2.0 * spec.stripe_m, spec.stripe_m), 1.4)
-    for x in (mx0 - half, mx1 + half):
-        marks += kit.hazard_stripes("ramp_plate", (x, 0.5 * (my0 + my1), top), UP, (1.0, 0.0, 0.0), FRONT, (tall, spec.stripe_m), 1.4)
+    for x in (mx0 - 0.5 * spec.stripe_m, mx1 + 0.5 * spec.stripe_m):
+        marks += kit.hazard_stripes("ramp_plate", (x, 0.5 * (my0 + my1), top), UP, (1.0, 0.0, 0.0), FRONT, (my1 - my0, spec.stripe_m), 1.4)
     return [("ramp_plate", deck), ("ramp_curb", curb), ("ramp_hatches", kit.join(hatches)), ("ramp_fittings", kit.join(fittings))], marks
 
 

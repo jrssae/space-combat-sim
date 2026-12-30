@@ -319,7 +319,7 @@ faction to whether its capitals take the player's orders (`CapitalOrderRule`).
 |---|---|---|---|
 | `cargo_ferry` | int | 0 | cargo pods on the backed-in ferry, 0-12 |
 | `reserve_traffic` | bool | false | build the raids' and wings' ships at load |
-| `defense_grid` | str | `season_2` | Babylon 5's defense grid: `season_2`, or `season_1` for a season 1 mission (a rapid gun in the heavy cannon's place) |
+| `defense_grid` | str | `season_2` | Babylon 5's defense grid: `season_2`, or `season_1` for a season 1 mission (twin turrets and interceptors only) |
 
 ### `hud`
 
