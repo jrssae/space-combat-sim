@@ -113,6 +113,11 @@ func is_whole() -> bool:
 	return aboard() == cradles.count()
 
 
+## The type whose drive the ship is heard with: its own while it is whole, then its pieces', for what is left is a ship like them.
+func heard_as() -> StringName:
+	return _ship.type_id if is_whole() else StringName(str((_raw[0] as Dictionary)["craft"]))
+
+
 ## The pieces that are not part of the ship now: out or lost.
 func gone() -> PackedInt32Array:
 	var out := PackedInt32Array()

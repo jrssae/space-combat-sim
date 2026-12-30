@@ -275,7 +275,7 @@ native/src/voice_kernels.rs, voice_rows.rs   ScsSimCore.ships_near(centre, radiu
   (`docs/third-party.md`, "Content"), for engines, guns, beams, launches, bay doors, jump points, the station, the claw and the
   menus. A hull names its own in `data/ships/catalogue.json`; the station's are `StationGrid`'s; `VortexSound` plays a gate's
   lamps, a jump point opening, held open and closing, and ships passing through; `LaunchSounds` plays the Cobra bays' doors, arm and
-  launch. A hull whose engine has no pick is silent.
+  launch; a fighter's missiles are heard as they leave (`MissileRack.launched`).
 - **ElevenLabs sounds (M9.6-T15).** `mine_detonate` (a mine blast, played at pitch 1.0 in place of `explosion`) and
   the squelches `radio_open` and `radio_close` (`sfx_ui`) are read from `tools/procgen/sources/elevenlabs_sfx/` and only
   brought to the reference loudness.
@@ -310,7 +310,7 @@ native/src/voice_kernels.rs, voice_rows.rs   ScsSimCore.ships_near(centre, radiu
     middle (a file under 1 s sounds once: repeated it buzzes), one cut early fades in 0.12 s. Within 3 km, at most 5 of the 16 pooled voices: a nearer one takes the farthest's, the player's
     own ship always gets one. A big gun's charge (`CapitalBeams.main_gun_charging`) starts so that its sound ends at the shot. No other sound steals these voices (`ShotVoices.keep`).
   - `CapitalDrives`: one looping voice a ship in the middle of its engines, following the flight step's thrust: the player's own ship, then the
-    nearest within 3 km, at most 4, taken out of `engine_voice_cap`. Re-ranked four times a second over the ships that name a drive.
+    nearest within 3 km, at most 4, taken out of `engine_voice_cap`. A parted ship sounds as its pieces do (`JoinedPieces.heard_as`). Re-ranked four times a second over the ships that name a drive.
   - The unit sizes are `SoundMix`'s `capital_weapon` and `capital_drive`; the player's own capital is heard at its level from the chase
     camera, which stands far off a big hull. Readouts: `state audio`, `capital_weapon_voices` and `capital_drives`.
 - **Culling (T37)** is §18.26.

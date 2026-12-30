@@ -91,6 +91,28 @@ func _sections(cap: CapitalShip) -> Dictionary:
 	return out
 
 
+func test_the_drives_sound_lighter_while_it_is_parted() -> void:
+	var cap: CapitalShip = await _exile()
+	var drives: CapitalDrives = main.audio._capitals.drives
+	assert_eq(CapitalDrives._sound_of(cap), &"engine_gravitic_medium", "whole")
+	var slot := CapitalDrives.Slot.new()  # one that plays the whole ship's sound as it parts
+	slot.node = AudioStreamPlayer3D.new()
+	main.audio.add_child(slot.node)
+	slot.ship_id = cap.get_instance_id()
+	slot.sound = &"engine_gravitic_medium"
+	slot.granted = true
+	drives._slots.append(slot)
+	await _part(cap)
+	assert_eq(CapitalDrives._sound_of(cap), &"engine_gravitic_small", "what is left")
+	for hull: CapitalShip in joined.craft_out():
+		assert_eq(CapitalDrives._sound_of(hull), &"engine_gravitic_small", "and each that left")
+	drives._rerank()
+	assert_false(slot.granted, "the whole ship's sound lets go")
+	assert_eq(drives._ships[cap.get_instance_id()], &"engine_gravitic_small")
+	await _join()
+	assert_eq(CapitalDrives._sound_of(cap), &"engine_gravitic_medium", "and joined again it sounds whole")
+
+
 func test_it_comes_apart_and_joins_again_and_nothing_heals() -> void:
 	var cap: CapitalShip = await _exile()
 	var whole: float = cap.damageable.hull.max_hp

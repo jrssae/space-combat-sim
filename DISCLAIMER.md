@@ -7,10 +7,7 @@ indicia are trademarks and/or copyrights of Warner Bros. Entertainment Inc.
 and their respective owners. This project is not affiliated with, endorsed by,
 or sponsored by Warner Bros., J. Michael Straczynski, or any rights holder.
 
-No official assets (models, textures, audio, footage, or logos) are included.
-Everything in this repository is original work created for this project, or
-fan-made work used under its author's license and credited in
-`docs/third-party.md`.
+No official assets (models, textures, music, footage, or logos) are included.
 
 This project is free and will never be sold. If you are a rights holder and
 have a concern, please open an issue and it will be addressed promptly.
