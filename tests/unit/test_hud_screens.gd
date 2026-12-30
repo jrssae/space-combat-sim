@@ -69,7 +69,7 @@ func test_the_hull_bar_is_the_left_screens_largest_readout() -> void:
 	assert_gt(left.hull_rect.size.x, left.size.x * 0.9, "nearly the screen's width")
 	assert_gt(left.hull_rect.size.y, left.size.y * 0.1, "thick")
 	assert_gt(left.bar_caption_size, HudSurface.new().bar_caption_size, "a larger caption than the chase view's")
-	assert_true(left.captions_percent, "and the number beside it")
+	assert_true(left.hull_percent, "and the number beside it")
 	assert_true(left.hull_word_inside, "what sets the bar stands in it")
 	assert_gt(left.hull_rect.position.y, left.size.y * 0.5, "low on the screen, under the other readouts")
 
@@ -149,7 +149,8 @@ func test_the_chase_view_keeps_both_bars_on_the_2d_layer_as_before() -> void:
 	var f: HudFrame = HudLayout.compute(_hud(false))
 	assert_has(f.items, HudSurface.HULL_BAR)
 	assert_has(f.items, HudSurface.CHARGE_BAR)
-	assert_eq(f.hull_rect, Rect2(Vector2(48.0, VIEW.y - 96.0), Vector2(260.0, 14.0)))
+	assert_eq(f.hull_rect, Rect2(Vector2(48.0, VIEW.y - 100.0), Vector2(300.0, 18.0)))
+	assert_true(f.hull_percent, "its number beside it")
 	assert_eq(f.charge_rect, Rect2(Vector2(VIEW.x - 48.0 - 260.0, VIEW.y - 56.0), Vector2(260.0, 14.0)))
 	assert_eq(f.bar_caption_size, 17.0)
 	assert_false(f.hull_word_inside)

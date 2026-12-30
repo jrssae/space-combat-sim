@@ -9,6 +9,8 @@ var camera_transform: Transform3D = Transform3D.IDENTITY
 var projection: Projection = Projection.IDENTITY
 var viewport_size: Vector2 = Vector2(1920.0, 1080.0)
 var cockpit: bool = false
+## Sim time, s: what blinks and fades on the HUD goes by it.
+var now_s: float = 0.0
 ## The targeting grid is shown in the chase view too (`settings.hud_targeting_grid`).
 var show_grid: bool = false
 ## The console's screens by id, each one's size in pixels (M3-T29). Empty when the ship has none: the cockpit view then keeps the whole HUD

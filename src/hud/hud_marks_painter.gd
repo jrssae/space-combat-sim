@@ -18,9 +18,8 @@ func _init(brush: HudBrush) -> void:
 	_canvas = brush.canvas
 
 
-## Draws the marks `surface` lists, from `f`.
-func paint(f: HudFrame, surface: HudSurface, s: float, w: float) -> void:
-	var items: Array[StringName] = surface.items
+## Draws the marks of `items`, from `f`.
+func paint(f: HudFrame, items: Array[StringName], s: float, w: float) -> void:
 	if items.has(HudSurface.BORESIGHT):
 		_boresight(f, s, w)
 	if items.has(HudSurface.VELOCITY):

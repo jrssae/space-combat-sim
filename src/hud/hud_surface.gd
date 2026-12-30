@@ -37,6 +37,10 @@ const REPAIRS: StringName = &"repairs"
 const INTERACT: StringName = &"interact"
 ## The protected ships' hull bars under the objectives (M7-T54): on the window in both views, only while a mission names one.
 const ESCORT: StringName = &"escort"
+## The dark plates behind the chase view's gauges.
+const PLATES: StringName = &"plates"
+## The gauges in the chase view's corners: the HUD draws them fainter there (`settings.hud_chase_opacity`), everything else at full strength.
+const GAUGES: Array[StringName] = [SPEED, HULL_BAR, FUEL_BAR, CHARGE_BAR, RUNNING_LIGHTS, RADAR, DRIFT, OWN_SILHOUETTE, TARGET_SILHOUETTE]
 ## The whole HUD in one place, as the chase view draws it, in drawing order.
 const ALL_ITEMS: Array[StringName] = [BORESIGHT, VELOCITY, TARGET_MARKS, TARGET_LABEL, WAYPOINT, GRID, SPEED, HULL_BAR, FUEL_BAR, CHARGE_BAR,
 		RUNNING_LIGHTS, RADAR, DRIFT, OWN_SILHOUETTE, TARGET_SILHOUETTE, TRACKING, STATUS, ACK, ROSTER]
@@ -58,15 +62,16 @@ var speed_size: float = 26.0
 ## The drift sphere: a ship-frame sphere with an arrow along the direction of travel.
 var drift_centre: Vector2 = Vector2.ZERO
 var drift_radius_px: float = 0.0
+var plates: Array[Rect2] = []
 var own_silhouette_rect: Rect2 = Rect2()
 var target_silhouette_rect: Rect2 = Rect2()
 var hull_rect: Rect2 = Rect2()
 var fuel_rect: Rect2 = Rect2()
 var charge_rect: Rect2 = Rect2()
-## The bars' captions, larger where the bar is the only one in view; whether each shows its number at the far end; and whether the word for
+## The bars' captions, larger where the bar is the only one in view; whether the hull's shows its number at the far end; and whether the word for
 ## what sets the hull bar stands in the bar itself, where it is tall enough.
 var bar_caption_size: float = 17.0
-var captions_percent: bool = false
+var hull_percent: bool = false
 var hull_word_inside: bool = false
 ## The left end of a stealthy ship's own state (zero: it follows the hull bar's caption).
 var own_stealth_pos: Vector2 = Vector2.ZERO

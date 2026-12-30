@@ -177,8 +177,8 @@ const ENTRIES: Dictionary = {
 		"category": &"hud", "label": "Targeting grid in the chase view",
 		"doc": "Show the targeting grid in the chase view too (in the cockpit view it is on the console's octagon)"},
 	&"hud_chase_opacity": {"type": TYPE_FLOAT, "default": 0.7, "min": 0.1, "max": 1.0,
-		"category": &"hud", "label": "HUD opacity in the chase view", "step": 0.05, "percent": true,
-		"doc": "How opaque the HUD is in the chase view (the cockpit view always draws it fully)"},
+		"category": &"hud", "label": "Gauge opacity in the chase view", "step": 0.05, "percent": true,
+		"doc": "How opaque the corner gauges are in the chase view (the cockpit view always draws them fully)"},
 	&"cockpit_light_energy": {"type": TYPE_FLOAT, "default": 1.0, "min": 0.0, "max": 8.0,  # M4-T30b (Q37): a subtler red cabin
 		"category": &"graphics", "label": "Cockpit lamp", "menu": false, "step": 0.4,
 		"doc": "Brightness of the cabin lamp that lights the cockpit frame in the first-person view (applies on the next spawn)"},

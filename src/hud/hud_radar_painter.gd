@@ -8,6 +8,11 @@ const LINE_COLOR: Color = HudLayout.LINE_COLOR
 const DOT_SEGMENTS: int = 16
 ## How bright the inside of a station's hull is against its edge.
 const HULL_SHADE: float = 0.3
+## The radar's radius its marks' sizes are given for: on a bigger radar they are larger by the same ratio.
+const MARKS_RADIUS_PX: float = 78.0
+## How solid the rings are: on the window, and on a screen, where a grid stands behind them.
+const RING_ALPHA: float = 0.55
+const SCREEN_RING_ALPHA: float = 0.7
 
 static var _dot_mesh: ArrayMesh = null
 
@@ -97,8 +102,8 @@ func paint_radar(f: HudFrame, surface: HudSurface, s: float, w: float) -> void:
 	var r: float = surface.radar_radius_px
 	if r <= 0.0:
 		return
-	var k: float = r / HudLayout.RADAR_RADIUS_UNITS  # the same radar on every surface, only larger
-	var dim := Color(LINE_COLOR.r, LINE_COLOR.g, LINE_COLOR.b, 0.7 if surface.radar_labels else 0.35)
+	var k: float = r / MARKS_RADIUS_PX  # the same radar on every surface, only larger
+	var dim := Color(LINE_COLOR.r, LINE_COLOR.g, LINE_COLOR.b, SCREEN_RING_ALPHA if surface.radar_labels else RING_ALPHA)
 	for outline: Dictionary in f.radar_plot.outlines:
 		_station(outline, f.radar_plot.colors[int(outline["index"])], c, r, w)
 	# The sphere: its outline, the equatorial ring and the forward-up meridian, all in the ship's frame.

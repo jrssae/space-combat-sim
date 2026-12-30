@@ -61,7 +61,7 @@ static func left_screen(size: Vector2) -> HudSurface:
 	surface.fuel_rect = Rect2(Vector2(8.0, 122.0) * s, Vector2(60.0, 5.0) * s)  # under the silhouette, left of the speed
 	surface.hull_rect = Rect2(Vector2(8.0, 219.0) * s, Vector2(width - 16.0, 26.0) * s)
 	surface.bar_caption_size = 20.0
-	surface.captions_percent = true
+	surface.hull_percent = true
 	surface.hull_word_inside = true
 	return surface
 

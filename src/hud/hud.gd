@@ -28,7 +28,9 @@ var cinematic: bool = false:
 		cinematic = value
 		_apply_visibility()
 
+# The marks, texts and plates at full strength, and over the plates the gauges, fainter in the chase view.
 var _canvas: HudCanvas = null
+var _gauges: HudCanvas = null
 # Smoothed over about twenty frames, us (readouts).
 var _radar_plot_us: float = 0.0
 var _radar_paint_us: float = 0.0
@@ -36,12 +38,8 @@ var _radar_paint_us: float = 0.0
 
 func _ready() -> void:
 	layer = 40
-	_canvas = HudCanvas.new()
-	_canvas.name = "HudCanvas"
-	_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_canvas.hud = self
-	add_child(_canvas)
+	_canvas = _add_canvas("HudCanvas", HudPainter.Part.MARKS)
+	_gauges = _add_canvas("GaugeCanvas", HudPainter.Part.GAUGES)
 	wires = HudWires.new()
 	wires.name = "Wires"
 	add_child(wires)
@@ -80,9 +78,8 @@ func _process(_delta: float) -> void:
 		final_input.call(input)
 	frame = HudLayout.compute(input)
 	_radar_plot_us = lerpf(_radar_plot_us, float(RadarModel.plot_us), 0.05)
-	# The chase view is busier (the whole ship is on screen): the HUD is drawn fainter there.
-	_canvas.modulate.a = 1.0 if frame.cockpit else float(Settings.get_value(&"hud_chase_opacity"))
-	_canvas.queue_redraw()
+	_gauges.modulate.a = 1.0 if frame.cockpit else float(Settings.get_value(&"hud_chase_opacity"))
+	_redraw()
 	if screens != null and not frame.screens.is_empty():
 		screens.show_frame(frame)
 
@@ -95,7 +92,23 @@ func note_radar_paint(us: int) -> void:
 func show_frame(f: HudFrame) -> void:
 	frame = f
 	if _canvas != null:
-		_canvas.queue_redraw()
+		_redraw()
+
+
+func _redraw() -> void:
+	_canvas.queue_redraw()
+	_gauges.queue_redraw()
+
+
+func _add_canvas(canvas_name: String, part: HudPainter.Part) -> HudCanvas:
+	var canvas := HudCanvas.new()
+	canvas.name = canvas_name
+	canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
+	canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.hud = self
+	canvas.part = part
+	add_child(canvas)
+	return canvas
 
 
 ## The far capitals' markers of `f` as the console reads them: `LABEL 8.52 km screen; ...`, `none`, or `off`.
@@ -108,9 +121,10 @@ static func capital_marks_text(f: HudFrame) -> String:
 	return "; ".join(parts) if not parts.is_empty() else "none"
 
 
-## What the 2D layer drew last (tests read it).
+## What the 2D layer drew last, in the frame's order (tests read it).
 func painted_items() -> Array[StringName]:
-	return _canvas.painter.painted
+	var drawn: Array[StringName] = _canvas.painter.painted + _gauges.painter.painted
+	return frame.items.filter(func(item: StringName) -> bool: return drawn.has(item))
 
 
 func _on_setting_changed(key: StringName, _value: Variant) -> void:
@@ -124,15 +138,18 @@ func _apply_visibility() -> void:
 		screens.set_powered(visible)
 
 
-## The control that holds the 2D layer's painter; it paints the HUD's last frame.
+## A control that holds a painter of the 2D layer; it paints its part of the HUD's last frame.
 class HudCanvas extends Control:
 	var hud: Hud = null
 	var painter: HudPainter = null
+	var part: HudPainter.Part = HudPainter.Part.WHOLE
 
 	func _ready() -> void:
 		painter = HudPainter.new(self)
 
 	func _draw() -> void:
-		if hud != null and painter != null:
-			painter.paint(hud.frame, hud.frame)
+		if hud == null or painter == null:
+			return
+		painter.paint(hud.frame, hud.frame, part)
+		if part == HudPainter.Part.GAUGES:
 			hud.note_radar_paint(HudPainter.radar_paint_us)

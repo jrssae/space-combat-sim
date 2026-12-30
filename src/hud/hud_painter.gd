@@ -11,6 +11,10 @@ extends RefCounted
 ## lights are on (M3-T27), a grid with a reticle and the target's offset from the nose on it.
 
 const LINE_COLOR: Color = HudLayout.LINE_COLOR
+## Behind the chase view's gauges.
+const PLATE_COLOR: Color = Color(0.0, 0.0, 0.0, 0.72)
+## A caption's baseline above its bar, layout px.
+const CAPTION_ABOVE_PX: float = 6.0
 ## The speed's baseline above the angles, the first REF or ALT line below them and the step between those lines, layout px.
 const SPEED_ABOVE_PX: float = 24.0
 const READOUT_FIRST_PX: float = 22.0
@@ -19,6 +23,9 @@ const READOUT_LINE_PX: float = 19.0
 const SCREEN_LINE_PX: float = 15.0
 ## The size of the REF and ALT lines, layout px.
 const READOUT_PX: float = 17.0
+
+## What of a surface one painter draws: the gauges and the rest have layers of their own on the window.
+enum Part { WHOLE, MARKS, GAUGES }
 
 ## What the last radar paint cost, us (a readout): the dot buffers and the draws.
 static var radar_paint_us: int = 0
@@ -63,14 +70,19 @@ static func font() -> Font:
 	return GameFonts.body()
 
 
-## Draws what `surface` lists, from `f`.
-func paint(f: HudFrame, surface: HudSurface) -> void:
+## Draws what `surface` lists, from `f`: all of it, or on a layer of a HUD drawn on two its `part` alone.
+func paint(f: HudFrame, surface: HudSurface, part: Part = Part.WHOLE) -> void:
 	painted = surface.items
+	if part != Part.WHOLE:
+		painted = painted.filter(func(item: StringName) -> bool: return HudSurface.GAUGES.has(item) == (part == Part.GAUGES))
 	_brush.start()
 	var s: float = surface.scale
 	var w: float = maxf(1.0, 2.0 * s)  # 2 px lines at 1080p
-	var items: Array[StringName] = surface.items
-	_marks.paint(f, surface, s, w)
+	var items: Array[StringName] = painted
+	if items.has(HudSurface.PLATES):
+		for plate: Rect2 in surface.plates:
+			_canvas.draw_rect(plate, PLATE_COLOR, true)
+	_marks.paint(f, items, s, w)
 	if items.has(HudSurface.TARGET_PANEL):
 		_draw_target_panel(f, surface, s, w)
 	if items.has(HudSurface.GRID):
@@ -78,20 +90,16 @@ func paint(f: HudFrame, surface: HudSurface) -> void:
 	if items.has(HudSurface.SPEED):
 		_draw_speed(f, surface, s)
 	if items.has(HudSurface.HULL_BAR):
-		var inside: bool = surface.hull_word_inside  # a screen's bar is tall enough to hold the part's name, and what runs above it is not wide enough
-		var caption: String = "  ".join(Array(["HULL", "" if inside else f.hull_word, "GOD" if f.god else ""]).filter(func(part: String) -> bool: return not part.is_empty()))
-		_captioned_bar(surface, surface.hull_rect, f.hull_fraction, f.hull_color, caption, s, w, f.hull_healable)
-		if inside and not f.hull_word.is_empty():
-			_brush.text(f.hull_word, surface.hull_rect.position + Vector2(8.0 * s, surface.hull_rect.size.y * 0.5 + 6.0 * s), 17.0 * s, Color.WHITE)
-		_draw_own_stealth(f, surface, caption, s)
+		_draw_hull_bar(f, surface, s, w)
 	if items.has(HudSurface.FUEL_BAR) and not f.fuel_unlimited:
 		_brush.bar(surface.fuel_rect, f.fuel_fraction, LINE_COLOR, w)
-		_brush.text("FUEL", surface.fuel_rect.position + Vector2(0.0, -6.0 * s), 17.0 * s, LINE_COLOR)
+		_brush.text("FUEL", surface.fuel_rect.position - Vector2(0.0, CAPTION_ABOVE_PX * s), 17.0 * s, LINE_COLOR)
 	if items.has(HudSurface.CHARGE_BAR) and f.armed:
 		if surface.charge_vertical:
 			_draw_vertical_charge(f, surface, s, w)
 		else:
-			_captioned_bar(surface, surface.charge_rect, f.charge_fraction, LINE_COLOR, f.charge_text, s, w)
+			_brush.bar(surface.charge_rect, f.charge_fraction, LINE_COLOR, w)
+			_brush.text(f.charge_text, surface.charge_rect.position - Vector2(0.0, CAPTION_ABOVE_PX * s), surface.bar_caption_size * s, LINE_COLOR)
 	if items.has(HudSurface.RUNNING_LIGHTS):
 		_brush.text(f.running_lights_text, surface.running_lights_pos, 17.0 * s, HudLayout.AMBER if f.running_lights_dark else LINE_COLOR)
 	if items.has(HudSurface.RADAR):
@@ -170,7 +178,7 @@ func _draw_own_stealth(f: HudFrame, surface: HudSurface, caption: String, s: flo
 		return
 	var size: float = surface.bar_caption_size * s
 	var after: float = _brush.width_of(caption + "  ", size)
-	_brush.text(f.own_stealth, surface.hull_rect.position + Vector2(after, -6.0 * s), size, f.own_stealth_color)
+	_brush.text(f.own_stealth, surface.hull_rect.position + Vector2(after, -CAPTION_ABOVE_PX * s), size, f.own_stealth_color)
 
 
 # The bar that stands up at a screen's edge: its label and fire mode right-aligned above it, filling from the bottom.
@@ -183,14 +191,20 @@ func _draw_vertical_charge(f: HudFrame, surface: HudSurface, s: float, w: float)
 	_canvas.draw_rect(rect, LINE_COLOR, false, w * 0.75)
 
 
-# A gauge with its caption above it and, where the surface asks, its number at the far end.
-func _captioned_bar(surface: HudSurface, rect: Rect2, fraction: float, color: Color, caption: String, s: float, w: float,
-		pale: float = 0.0) -> void:
-	_brush.bar(rect, fraction, color, w, pale)
+# How whole the ship is, with its number. Nearly lost it blinks, its caption white: red text is too dark to read over a plate.
+func _draw_hull_bar(f: HudFrame, surface: HudSurface, s: float, w: float) -> void:
+	var rect: Rect2 = surface.hull_rect
+	var inside: bool = surface.hull_word_inside
+	var caption: String = "  ".join(Array(["HULL", "" if inside else f.hull_word, "GOD" if f.god else ""]).filter(func(part: String) -> bool: return not part.is_empty()))
+	_brush.bar(rect, f.hull_fraction if f.hull_lit else 0.0, f.hull_color, w, f.hull_healable if f.hull_lit else 0.0)
+	var color: Color = Color.WHITE if f.hull_fraction <= HudGaugesLayout.LOW_HULL else f.hull_color
 	var size: float = surface.bar_caption_size * s
-	_brush.text(caption, rect.position + Vector2(0.0, -6.0 * s), size, color)
-	if surface.captions_percent:
-		_brush.text("%d%%" % roundi(fraction * 100.0), Vector2(rect.end.x, rect.position.y - 6.0 * s), size, color, HORIZONTAL_ALIGNMENT_RIGHT)
+	_brush.text(caption, rect.position - Vector2(0.0, CAPTION_ABOVE_PX * s), size, color)
+	if surface.hull_percent:
+		_brush.text("%d%%" % roundi(f.hull_fraction * 100.0), Vector2(rect.end.x, rect.position.y - CAPTION_ABOVE_PX * s), size, color, HORIZONTAL_ALIGNMENT_RIGHT)
+	if inside and not f.hull_word.is_empty():
+		_brush.text(f.hull_word, rect.position + Vector2(8.0 * s, rect.size.y * 0.5 + 6.0 * s), 17.0 * s, Color.WHITE)
+	_draw_own_stealth(f, surface, caption, s)
 
 
 # The target's readout as a panel, for a screen: name, then range and closing speed, then its hull.
@@ -265,14 +279,13 @@ func _draw_speed(f: HudFrame, surface: HudSurface, s: float) -> void:
 	var at: Vector2 = surface.speed_pos
 	_brush.text("%.0f m/s" % f.speed_mps, at + Vector2(0.0, -SPEED_ABOVE_PX * s), surface.speed_size * s, LINE_COLOR, align)
 	_brush.text(HudReadouts.angles_text(f), at, 19.0 * s, LINE_COLOR, align)
-	var dim := Color(LINE_COLOR.r, LINE_COLOR.g, LINE_COLOR.b, 0.75)
 	var y: float = READOUT_FIRST_PX
 	var lines: PackedStringArray = HudReadouts.readout_lines(f, _brush.font, READOUT_PX * s, surface.speed_text_width)
 	if surface.speed_max_lines > 0 and lines.size() > surface.speed_max_lines:
 		# No room for a wrapped name: REF stays on one line, drawn as small as it takes.
 		lines = HudReadouts.readout_lines(f, _brush.font, READOUT_PX * s, 0.0)
 	for line: String in lines:
-		_brush.fitted(line, at + Vector2(0.0, y * s), READOUT_PX * s, dim, surface.speed_text_width, align)
+		_brush.fitted(line, at + Vector2(0.0, y * s), READOUT_PX * s, LINE_COLOR, surface.speed_text_width, align)
 		y += READOUT_LINE_PX
 
 
@@ -286,7 +299,7 @@ func _draw_wire(texture: Texture2D, rect: Rect2, caption: String, alpha: float =
 		return
 	_canvas.draw_texture_rect(texture, wire_rect(rect, texture.get_size()), false, Color(1.0, 1.0, 1.0, alpha))
 	if not caption.is_empty():
-		_brush.text(caption, rect.position + Vector2(0.0, -4.0), 15.0 * (rect.size.y / 112.0), LINE_COLOR)
+		_brush.fitted(caption, rect.position + Vector2(0.0, -4.0), 15.0 * (rect.size.y / HudGaugesLayout.WIRE_PX.y), LINE_COLOR, rect.size.x)
 
 
 ## The largest rect of `texture_size`'s aspect inside `rect`, centred in it.

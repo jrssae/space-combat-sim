@@ -8,9 +8,6 @@ extends RefCounted
 ## yellow; the HUD's own line work is green).
 
 const BORESIGHT_RANGE_M: float = 1000.0
-## The room the REF and ALT lines have beside the drift sphere, layout px (the cockpit's is centred, so it is the full width).
-const CHASE_SPEED_TEXT_PX: float = 248.0
-const COCKPIT_SPEED_TEXT_PX: float = 268.0
 const MIN_SPEED_FOR_MARKER_MPS: float = 1.0
 const MIN_BOX_PX: float = 24.0
 const EDGE_MARGIN_PX: float = 48.0
@@ -18,9 +15,7 @@ const GRID_SPAN_DEG: float = 30.0
 const LINE_COLOR: Color = Factions.HUD_LINE_COLOR
 const AMBER: Color = Color(1.0, 0.8, 0.2)
 const RED: Color = Color(1.0, 0.3, 0.25)
-## The octagon's grid (M3-T29): red, with the rings and own ship in the line colour.
-## The chase view's radar radius at 1080p; a bigger radar draws everything on it larger by the same ratio.
-const RADAR_RADIUS_UNITS: float = 78.0
+## The octagon's grid: red, with the rings and own ship in the line colour.
 const OCTAGON_GRID_COLOR: Color = Color(0.95, 0.12, 0.10)
 const OCTAGON_GRID_ALPHA: float = 0.2  # dim enough that the radar's red hostile contacts stand off it
 ## The console's indicator lamps, by id: lit in this colour, dark otherwise.
@@ -85,7 +80,7 @@ static func compute(input: HudInput) -> HudFrame:
 	f.scale = maxf(input.viewport_size.y / 1080.0, 0.25)  # a floor, so a degenerate viewport cannot ask for a zero-size font
 	_markers(input, f)
 	_target(input, f)
-	_gauges(input, f)
+	HudGaugesLayout.compute(input, f)
 	_grid(input, f)
 	_radar(input, f)
 	_waypoint(input, f)
@@ -102,6 +97,8 @@ static func compute(input: HudInput) -> HudFrame:
 	f.lamps = {&"assist": input.assist, &"guns": input.armed and input.guns_ready, &"lights": input.running_lights, &"track": input.tracking}
 	if on_screens(input):
 		HudScreensLayout.split_onto_screens(input, f)
+	elif not input.cockpit:
+		f.items.append(HudSurface.PLATES)
 	if not f.objective_lines.is_empty():
 		f.items.append(HudSurface.OBJECTIVES)  # on the window in both views
 	if not f.escort_rows.is_empty():
@@ -356,64 +353,6 @@ static func _waypoint(input: HudInput, f: HudFrame) -> void:
 	f.waypoint_edge_angle = edge["angle"]
 
 
-# --- bottom-edge gauges --------------------------------------------------------------------------------------------
-
-
-static func _gauges(input: HudInput, f: HudFrame) -> void:
-	f.hull_fraction = clampf(input.hull_fraction, 0.0, 1.0)
-	f.hull_color = hull_color(f.hull_fraction)
-	f.hull_word = ShipLife.word_of(input.hull_part)
-	f.hull_healable = clampf(input.hull_healable, 0.0, 1.0)
-	f.god = input.god
-	f.own_stealth = HudLockNote.OWN[input.own_spotted]
-	f.own_stealth_color = HudLockNote.own_color(input.own_spotted)
-	f.fuel_fraction = clampf(input.fuel_fraction, 0.0, 1.0)
-	f.fuel_unlimited = input.fuel_unlimited
-	f.own_layout = input.damage_layout
-	f.own_zones = input.damage_zones
-	f.own_wire = input.own_wire
-	f.charge_fraction = clampf(input.charge_fraction, 0.0, 1.0)
-	f.armed = input.armed or not input.tool_text.is_empty()
-	f.fire_mode = input.fire_mode
-	f.charge_text = ("CHARGE  %s %s" % [input.fire_mode, input.beams if input.gun_bears < 0 else HudLockNote.ARC[input.gun_bears]]).strip_edges().to_upper()
-	if input.shield_up:  # no longer than the bar under it
-		f.charge_text = "%s  SHIELD UP" % (("%s ON" % input.fire_mode).to_upper() if input.beams.to_lower() == "on" else "CHARGE")
-	if input.tubes.z >= 0:
-		f.charge_text = tubes_text(input.fire_mode, input.tubes)
-	if input.missiles_left >= 0:  # how many are left shows in every mode; while they are chosen the bar is the next one's
-		f.charge_text = "MISSILES  %d" % input.missiles_left if input.missiles_chosen \
-				else "%s  MSL %d" % [f.charge_text, input.missiles_left]
-	if not input.tool_text.is_empty():
-		f.charge_text = input.tool_text
-	var w: float = input.viewport_size.x
-	var h: float = input.viewport_size.y
-	var s: float = f.scale
-	var bar := Vector2(260.0, 14.0) * s
-	var margin: float = 48.0 * s
-	f.speed_pos = Vector2(w * 0.5, h - 76.0 * s)  # room for three lines under it
-	f.speed_align_right = not input.cockpit
-	f.speed_text_width = COCKPIT_SPEED_TEXT_PX * s
-	if not input.cockpit:
-		# Chase view: the ship fills the middle, so the readout sits above the radar in the bottom-right corner,
-		# with room under it for the REF and ALT lines even when the name wraps.
-		f.speed_pos = Vector2(w - margin, h - 56.0 * s - 38.0 * s - 2.0 * 78.0 * s - 84.0 * s)
-		f.speed_text_width = CHASE_SPEED_TEXT_PX * s
-	f.hull_rect = Rect2(Vector2(margin, h - 96.0 * s), bar)
-	f.fuel_rect = Rect2(Vector2(margin, h - 56.0 * s), bar)
-	f.charge_rect = Rect2(Vector2(w - margin - bar.x, h - 56.0 * s), bar)
-	f.running_lights_dark = not input.running_lights
-	f.running_lights_text = "LIGHTS OFF" if f.running_lights_dark else "LIGHTS ON"
-	f.running_lights_pos = f.charge_rect.position + Vector2(0.0, -28.0 * s)
-	var outline := Vector2(150.0, 112.0) * s
-	f.own_silhouette_rect = Rect2(Vector2(margin, h - 104.0 * s - outline.y - 24.0 * s), outline)
-
-
-## What the charge bar says of a capital's launch tubes (`HudInput.tubes`): `MISSILES  3/4  37 LEFT`.
-static func tubes_text(mode: String, tubes: Vector3i) -> String:
-	var said: String = "EMPTY" if tubes.z == 0 else "TUBES LOST" if tubes.y == 0 else "%d/%d  %d LEFT" % [tubes.x, tubes.y, tubes.z]
-	return "%s  %s" % [mode.to_upper(), said]
-
-
 # --- targeting grid --------------------------------------------------------------------------------------------------
 
 
@@ -452,28 +391,6 @@ static func fill_grid(input: HudInput, surface: HudSurface, rect: Rect2) -> void
 
 
 static func _radar(input: HudInput, f: HudFrame) -> void:
-	f.radar_radius_px = RADAR_RADIUS_UNITS * f.scale
-	f.radar_centre = Vector2(input.viewport_size.x * 0.5, input.viewport_size.y - 216.0 * f.scale)
-	if not input.cockpit:
-		# Chase view: bottom-right corner, over the charge bar.
-		f.radar_centre = Vector2(input.viewport_size.x - 48.0 * f.scale - 138.0 * f.scale, input.viewport_size.y - 56.0 * f.scale - 38.0 * f.scale - f.radar_radius_px)
-	if input.target != null and input.target.damage_layout != DamageZones.Layout.NONE and not input.target_unknown:
-		f.target_layout = input.target.damage_layout
-		f.target_zones = input.target.damage_zones
-	if input.target != null and input.target_wire != null:
-		f.target_wire = input.target_wire
-		f.target_wire_alpha = input.target_wire_alpha
-		var outline := Vector2(150.0, 112.0) * f.scale
-		if input.cockpit:
-			f.target_silhouette_rect = Rect2(f.radar_centre + Vector2(f.radar_radius_px + 28.0 * f.scale, -outline.y * 0.5), outline)
-		else:
-			f.target_silhouette_rect = Rect2(f.radar_centre + Vector2(-f.radar_radius_px - 28.0 * f.scale - outline.x, -outline.y * 0.5), outline)
-	f.drift_radius_px = 58.0 * f.scale
-	# Beside the speed readout: to its left, on the same lines (the readout is right-aligned in the chase view, centred in the cockpit).
-	if input.cockpit:
-		f.drift_centre = f.speed_pos + Vector2(-COCKPIT_SPEED_TEXT_PX * 0.5 * f.scale - f.drift_radius_px - 8.0 * f.scale, -30.0 * f.scale)
-	else:
-		f.drift_centre = f.speed_pos + Vector2(-(CHASE_SPEED_TEXT_PX + 8.0) * f.scale - f.drift_radius_px, 0.0)
 	var contacts: RadarContacts = input.radar_contacts if input.radar_contacts != null else RadarContacts.from_infos(input.contacts)
 	f.radar_plot = RadarModel.plot(contacts, input.selected_id, input.own_position, input.own_basis, input.faction,
 			0 if input.target_unknown else input.selected_id)

@@ -178,6 +178,7 @@ func build_hud_input() -> HudInput:
 	input.projection = camera.get_camera_projection()
 	input.viewport_size = services.scene_root.get_viewport().get_visible_rect().size
 	input.cockpit = camera_rig.mode == CameraRig.Mode.COCKPIT
+	input.now_s = SimClock.now()
 	input.show_grid = bool(Settings.get_value(&"hud_targeting_grid"))
 	input.own_position = ship.global_position
 	input.own_basis = ship.global_basis

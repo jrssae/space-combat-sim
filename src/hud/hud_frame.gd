@@ -6,7 +6,7 @@ extends HudSurface
 ## draw from this same data.
 
 ## The cockpit view is showing. In the chase view the ship fills the middle of the screen, so the gauges, the radar and the speed
-## readout move out to the corners (`speed_align_right` is true there) and the whole HUD is drawn fainter (`Hud`).
+## readout move out to the corners (`speed_align_right` is true there), on `plates`.
 var cockpit: bool = false
 var viewport_size: Vector2 = Vector2(1920.0, 1080.0)
 ## The console's screens by id (`octagon`, `left`, `right`, each a `HudSurface`), when the cockpit view has them; empty otherwise.
@@ -94,6 +94,8 @@ var hull_fraction: float = 1.0
 ## The part that sets the hull bar, "" while the hull does.
 var hull_word: String = ""
 var hull_color: Color = Factions.HUD_LINE_COLOR
+## False in the dark half of a nearly lost hull's blinking.
+var hull_lit: bool = true
 var hull_healable: float = 0.0
 var god: bool = false
 ## A stealthy ship's own state beside `HULL` (`HudLockNote.OWN`), "" without stealth, and its color.

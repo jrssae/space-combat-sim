@@ -16,7 +16,7 @@ const BOTTOM_PX: float = 40.0
 const SIDE_MARGIN_PX: float = 48.0
 ## The plate is half the window wide, never narrower than this (so a small window still wraps at a sensible length).
 const WIDTH_SHARE: float = 0.5
-const MIN_WIDTH_PX: float = 640.0
+const MIN_WIDTH_PX: float = 600.0
 ## The callsign row's height as a multiple of its size.
 const CALLSIGN_ROW: float = 1.4
 ## How wide one character of the HUD's monospace font is, as a multiple of its size.
