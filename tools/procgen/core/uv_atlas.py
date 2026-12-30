@@ -43,6 +43,10 @@ class Chart:
             self.uv_m = self.uv_m - self.uv_m.reshape(-1, 2).min(axis=0)
         self.size_m = self.uv_m.reshape(-1, 2).max(axis=0) if len(self.faces) else np.zeros(2)
 
+    def finer(self, texels: float) -> Chart:
+        """The chart laid out ``texels`` times as large, so that it gets that many texels to one along each side."""
+        return Chart(self.faces, self.uv_m * texels)
+
 
 def _face_adjacency(mesh: Mesh) -> list[list[int]]:
     """Faces sharing an edge (by vertex index, so a duplicated-vertex crease separates them)."""

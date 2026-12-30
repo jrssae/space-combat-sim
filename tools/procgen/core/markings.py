@@ -96,12 +96,11 @@ class Marking:
 
     @staticmethod
     def rect(part: str, centre: Sequence[float], right: Sequence[float], up: Sequence[float], facing: Sequence[float],
-             size_m: Sequence[float], colour: Vec3, soft_m: float = 0.0) -> Marking:
-        """A flat ``size_m`` (along ``right``, along ``up``) decal of ``colour`` on the side facing ``facing``, its edges fading over ``soft_m``
-        (a texel's width keeps decals only a few texels wide even)."""
+             size_m: Sequence[float], colour: Vec3) -> Marking:
+        """A flat ``size_m`` (along ``right``, along ``up``) decal of ``colour`` on the side facing ``facing``."""
         return Marking("rect", part, colour, {"centre": tuple(centre), "right": tuple(unit(np.asarray(right, dtype=float))),
                                                 "up": tuple(unit(np.asarray(up, dtype=float))), "facing": tuple(unit(np.asarray(facing, dtype=float))),
-                                                "size_m": (float(size_m[0]), float(size_m[1])), **({"soft_m": float(soft_m)} if soft_m else {})})
+                                                "size_m": (float(size_m[0]), float(size_m[1]))})
 
     @staticmethod
     def windows(part: str, centre: Sequence[float], right: Sequence[float], up: Sequence[float], facing: Sequence[float],
@@ -187,6 +186,14 @@ class Marking:
         are the ones a wing recolors, on a hull written with ``livery_stripe`` (``write_textured_mesh``)."""
         return Marking("paint", part, tuple(colour), {"cover": cover, **({"origin": (0.0, 0.0, 0.0)} if placed else {}),
                                                          **({"livery": True} if livery else {})})
+
+    @staticmethod
+    def picture(part: str, draw: Callable[[np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray, np.ndarray]],
+                finer: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None) -> Marking:
+        """A decal of many colors: ``draw(points, normals)`` gives each point's color (n, 3), how much of the plating it covers and how far it
+        is a hollow (both 0..1): matte bare metal, the one finish that throws no light back from a dark color. It stays in the frame it was
+        authored in when the part is moved. ``finer(points, normals)`` asks for texels as many to one of the hull's at each point."""
+        return Marking("picture", part, params={"draw": draw, "origin": (0.0, 0.0, 0.0), **({"finer": finer} if finer is not None else {})})
 
     @staticmethod
     def soot(part: str, exit_point: Sequence[float], direction: Sequence[float], radius_m: float, length_m: float, strength: float = 1.0) -> Marking:

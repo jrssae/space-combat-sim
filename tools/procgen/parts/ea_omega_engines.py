@@ -23,6 +23,9 @@ RING_SIZE = (6.98, 7.0, 2.99)
 GLOW = {loft.HOLE: "nozzle_throat", loft.HOLE_END: "nozzle_throat"}  # the bore's wall and floor, dark: the game lights them
 THROAT = cp.throat(16.5, 16.0, 0.73, 26.5)  # the bore's mouth, floor and depth
 HOUSING = cp.housing(27.5, 76.0)  # the bell back to where the engine's barrel widens
+# The bars across the opening in the tail beam, twelve a side: their two sides (x), the foremost one's middle, how far apart they stand, and
+# how far they reach up and down, a metre into the beam's cheeks.
+BAR_X, BAR_Z, BAR_PITCH_M, BARS, BAR_REACH_M = (75.19, 77.1), 1473.05, 4.096, 12, 5.6
 ENGINES = (("engine_top_r", "", "engine_r", 1.0, 1.0), ("engine_top_l", "x", "engine_l", -1.0, 1.0),
            ("engine_low_r", "y", "engine_r", 1.0, -1.0), ("engine_low_l", "xy", "engine_l", -1.0, -1.0))
 
@@ -30,6 +33,18 @@ ENGINES = (("engine_top_r", "", "engine_r", 1.0, 1.0), ("engine_top_l", "x", "en
 def _hardpoint(name: str, sx: float, sy: float) -> cp.Hardpoint:
     x, y = om.ENGINE_XY
     return cp.Hardpoint(name, cp.ENGINE, (sx * x, sy * y, om.ENGINE_MOUTH_Z), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0), {"share": 0.25, "radius_m": 20.0, "throat": THROAT, "housing": HOUSING})
+
+
+def tail_bars(s: Style) -> list[cp.Module]:
+    """The bars across the tail beam's opening, both sides: eight-sided and without the end faces that the cheeks hide. In the plain gray that
+    takes no edge band, which would darken parts this narrow whole."""
+    bars, half = [], 0.5 * (BAR_X[1] - BAR_X[0])
+    for sx in (1.0, -1.0):
+        x0, x1 = sorted(sx * x for x in BAR_X)
+        for z in BAR_Z + BAR_PITCH_M * np.arange(BARS):
+            tris = loft.piece_triangles((x0, -BAR_REACH_M, z - half), (x1, BAR_REACH_M, z + half), loft.BAR)
+            bars.append(tris[np.ptp(tris[..., 1], axis=1) > 0.01])
+    return om.fitting_list("tail_bars", [], s, special=lambda lo, hi: "casing", shaped=bars)
 
 
 def modules(s: Style) -> list[cp.Module]:
@@ -47,7 +62,7 @@ def modules(s: Style) -> list[cp.Module]:
     for k, (lo, hi, _) in enumerate(rings):
         section = "engine_r" if lo[0] > 0.0 else "engine_l"
         ring_modules.append(cs.box(f"stern_ring_{k + 1}", tuple(lo), tuple(hi), s, om.DARK).in_section(section).on_side(cp.LONE))
-    return [*engines, *cowls, *ring_modules, *om.fitting_list("engine_fittings", [p for _, _, p in rest], s, shaped=om.shaped_fittings(REGION))]
+    return [*engines, *cowls, *ring_modules, *om.fitting_list("engine_fittings", [p for _, _, p in rest], s, shaped=om.shaped_fittings(REGION)), *tail_bars(s)]
 
 
-__all__ = ["ENGINES", "modules"]
+__all__ = ["BARS", "BAR_PITCH_M", "BAR_REACH_M", "BAR_X", "BAR_Z", "ENGINES", "modules", "tail_bars"]

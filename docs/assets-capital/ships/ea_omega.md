@@ -57,12 +57,31 @@ print kit (Q63; `tools/refview/kit.py`, preset `omega_kit`) is a secondary refer
   the housing's bent pipes, wear a tight skin (their outline carried through from side to side); 32 flat parts the measure took for
   round bars are boxes again. A part follows its mirrored twin.
 Pieces the spec marks PAINT, the arms' bays and cross-bracing, and the bracing under 10 m on the arms, spines and engines are
-painted, not modelled (each table's `painted` list), and so are the fittings under 10 m on the bow face, the command block, the
+not modelled (each table's `painted` list; painted on the drum and the spines, below), and so are the fittings under 10 m on the bow face, the command block, the
 reactor housing and the engines (review 13's budget), except the fore spine's bay-long struts (23 m or more), which are built.
 Some PAINT pieces are built: the round valves on the spines' flank grids (six-sided discs) and **the drum hub's flank relief**
 (review 13): its truss bands' ring nodes (diamonds in their own planes) and diagonals (thin bars along them), and its valve pods,
 tanks and rails of 8 m or more, each in its shape (`omega_measure.relief`), inside the flank's blocks and frames, now open. Eight
-pieces the measure misreads stay boxes (`tools/refview/omega_misread.json`).
+pieces the measure misreads stay boxes (`tools/refview/omega_misread.json`). The twelve bars a side across the tail beam's opening are built in
+code (`ea_omega_engines.tail_bars`), in the guns' plain gray that takes no edge band.
+
+**The drum's lattice and machinery** are paint (`parts/ea_omega_relief.py`): thirteen flat faces a quarter (`FACES`: the slanted trough, the upright band,
+the slanted recess, the hub's strip and flank, the arm's foot, neck, clamps, hangar doors, machinery bands, roof), each drawn square on from
+`ea_omega_data/drum_relief.json`: the outline and the height of every small part the Agamemnon has there (`tools/refview/omega_relief.py`; a bar a
+rectangle, a plate its outline, a bent pipe or an open frame boxes on a half meter grid). The parts are light, the lighter
+the higher they stand, on a skin a shade under them, with a soft shadow beside each, wide for a high part and faint for a low one (Q653). Only the deep recesses are
+black: the hub's pits, the hangars' doorways, the gaps by the arms. Nothing is of the model's own paint. What is dark is matte metal: any other dark paint shines gray in
+the sun. Edges fade over a texel and a half, so slanting bars have no steps. One quarter is measured, the others mirror it. The paint lies on whatever part of the drum
+has its face there (`Marking.picture`), so built bars are light where the picture has them, and the wreck's pieces and the far levels carry it. The slanted
+trough is a table lofted along its own normal (`hub_bar_c`): lofted along the ship it wore a lid. Measuring the hull again (`omega_measure`) would write
+the lid back.
+
+**The spines' machinery** is paint in the same manner (`parts/ea_omega_hull_relief.py`, `SIDES`; `hull_relief.json`, measured by
+`tools/refview/omega_hull_relief.py`; Q654): the flanks' bays, black as in the show, with light pipes, ladders and valves before the black and the launch cells'
+handles dark on their red caps; the slatted boxes between them; the slopes' hatches, grilles and oval vents, whose slats end at the opening's rim
+(`holes`); the aft recesses' pipes, above and below; the command block's rail grille. The slopes stay plating, so their parts have thin, soft shadows
+(`SLOPE_EDGES`). These sides ask for texels twice as fine (`finer`): their charts are laid out larger in the same atlas, which then packs tight. Left bare: the
+engines, the tail beam's side slots, the reactor housing, the bow face, and the struts and cables that stand free of the slopes.
 
 **The forward thrusters** (the two vertical ovals low on the bow face, the Agamemnon's ring tanks; `retro_r`, `retro_l`) are cups
 open to the bow, as on both reference models: a slot 8.7 by 53.7 m with straight walls, its floor 80 m in (z 246 m), walls and floor in
@@ -92,10 +111,10 @@ hull's nearest point (within 3 m, sunk 2 cm in; a group farther off stood on som
 none this round). The weapon mounts that share a gun keep their positions; their small carrier blocks sit on the nearest hull corner
 (`ea_omega._seat_carriers` in `tools/procgen/assets/ea_omega.py`).
 
-**Shaped pieces by region** (`ea_omega_data`; 8 lathes, 44 lofts, 449 hull sets; their twins' copies besides): beam pods 4 (the
+**Shaped pieces by region** (`ea_omega_data`; 8 lathes, 44 lofts, 445 hull sets; their twins' copies besides): beam pods 4 (the
 starboard pod's housing as a hull, its rings as lofts; the port pod its copy turned), bow face 6 (the forward thrusters' ring tanks,
 the keel frame, the masts; the centre sphere a ball), collars 40, drum hub 27 (the flank's blocks and frames, open round their
-relief; 380 relief pieces built as trims), drum arms 194 (the end faces' diagonal truss strips in front of the panels, which stand
+relief; 380 relief pieces built as trims), drum arms 190 (the end faces' diagonal truss strips in front of the panels, which stand
 1.1 m behind the Agamemnon's at 564.2 and 853.3 m), engines 97 (the mouths' C-ring arcs, teeth and petals, the stern pods, the fins,
 the stern's three frames), reactor housing 123, spines 3 and 5 (the flank plates as lattices fitted to their slanted ribs), command
 block 2.
@@ -108,7 +127,7 @@ block 2.
 | Length | **1 714.3 m** (T01), probe tip to the blades' edges |
 | Span, height | 272 m, 616 m: the yard across the bow (the Agamemnon's); the drum's arms' reach up and down (at rest) |
 | Pieces | `hull` and `drum`, the rotating section (546 to 872 m from the probe's tip), on its own atlas, turning at 0.1 rad/s about the spine's axis; at rest its arms stand up and down (`drum_deg` turns it, 0 puts them to port and starboard) |
-| Triangles | drawn at LOD0: 99 448 (hull 64 716, drum 34 732; hull, drum and bay hall; the bar: 100 000, the drawn mesh only, the break-up chunks not counted) |
+| Triangles | drawn at LOD0: 99 752 (hull 65 100, drum 34 652; hull, drum and bay hall; the bar: 100 000, the drawn mesh only, the break-up chunks not counted) |
 | Far levels | the near level from 7.0 km, 25 020 (hull 16 140, drum 8 880), 24 000 asked, with the shields' front bevels, the name board and the emblem, outline at least 0.970 (hull) and 0.976 (drum); the far mesh from 13.5 km, 5 154 (4 022, 1 132) (architecture, `far-meshes.md`) |
 | Collision | 387 shapes over twelve sections (the bar: under 400, at most 64 a section), coverage 1.0 within 1 m, no shape more than 2.5 m off the skin |
 | Texture sets | two 4 096 px atlases (the hull 0.91 m a texel, the drum 0.68 m): 106.7 MB high, 26.7 MB low |
@@ -265,8 +284,6 @@ z 287.4 m; its emblem y -34.9 to -14.4 m, z 268.6 to 326 m). Over the name a flo
 name and the board too (`shared.md`, `marks[]`); under the emblem one stands on a short bracket; their pools are baked. The
 name letter painted flush low on the leaning panel (the raised board the Agamemnon has behind it is left off, Q109); red beacons at the
 dorsal mast's, keel mast's and probe's tips (each standing on its tip's collision);
-the twelve rungs across the tail beam's opening, 1.95 m wide and 4.1 m apart as the Agamemnon's, light on a dark patch baked on the cheeks beside the
-opening and the bars behind it (`ladder`; paint alone, no geometry; the style's `clean_edges` keeps them whole across a long face's diagonal);
 black and yellow warning stickers (`core/hull_decals.HAZARD`, drawn in code) on the spine's core beside the fore collar and the
 housing; the nacelles' rings in the look's rust paint (the Agamemnon's red-orange engines, toned to the stills). Every mark is
 lifted onto the outermost built face along its normal (`ea_omega._marks_on_faces` in `tools/procgen/assets/ea_omega.py`, within 8 m, 5 cm proud), so no mark sits

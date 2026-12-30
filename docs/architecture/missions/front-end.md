@@ -143,7 +143,7 @@ setting whose schema entry has an `arg` can be set so, `SettingsSchema.from_args
   launches. `unaffiliated` leaves the wing the same way and joins none: no wingmen, no parked wing, the usual Cobra arm. A wing
   that left a renegade player takes them back in no ship. A new hull never appears on a ship (`HullEntry`: its hit volumes, a margin and the ships' next second): a wing of
   the player's it would touch goes back to its Cobra arm, unharmed and ready to launch (with no such arm it moves clear), and
-  past any other ship the new hull starts at the nearest place with room. Once the player leads that wing again (M10-T334, Q653), `WingChange` gives
+  past any other ship the new hull starts at the nearest place with room. Once the player leads that wing again (M10-T334, Q655), `WingChange` gives
   Babylon 5 the order the comms menu gives (`StationCommands.run`): Control answers, and those that went home (`WingDirector.sent_home`)
   launch from their arm under their callsigns and form up. A refused launch is not tried again by itself; a hostile station is not asked.
 - **The wing in the launch bay (M10-T313).** In free flight a lone launch from a Cobra arm leaves the arm's other carriages holding

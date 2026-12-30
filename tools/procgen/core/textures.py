@@ -34,6 +34,7 @@ from .seams import SeamLayout
 from ..styles import Style, _hash01
 
 GLASS_ALBEDO_LIFT = 1.0
+HOLLOW_ROUGHNESS = 0.92  # a painted hollow's (``Marking.picture``)
 
 
 # --- the bake's field helpers -----------------------------------------------------------------
@@ -391,6 +392,9 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
             axis = np.asarray(q["axis"])
             along = (p - np.asarray(q["centre"])) @ axis
             cover = np.clip((0.5 * q["width_m"] - np.abs(along - q["at_m"])) / soft + 0.5, 0.0, 1.0)
+        elif marking.kind == "picture":
+            colour, cover, hollow, plain_skin = q["draw"](p - np.asarray(q["origin"]), nrm[sel])
+            roughness[sel] += (HOLLOW_ROUGHNESS - roughness[sel]) * hollow
         elif marking.kind in ("text", "rect"):
             facing = np.asarray(q["facing"])
             face = np.clip((nrm[sel] @ facing - 0.3) / 0.2, 0.0, 1.0)
@@ -400,7 +404,7 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
                 cover = text_coverage(uv, q["text"], q["height_m"], q["stroke_m"]) * face
             else:
                 half = 0.5 * np.asarray(q["size_m"])
-                inside = np.clip((half - np.abs(uv)) / max(soft, q.get("soft_m", 0.0)) + 0.5, 0.0, 1.0)
+                inside = np.clip((half - np.abs(uv)) / soft + 0.5, 0.0, 1.0)
                 cover = inside[:, 0] * inside[:, 1] * face
         elif marking.kind == "windows":
             cover, glow = _kept(memo, ("windows", id(marking), seed),
@@ -440,8 +444,10 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
         albedo[sel] = albedo[sel] * (1.0 - cover)[:, None] + colour * cover[:, None]
         if marking.kind != "soot":
             metallic[sel] *= 1.0 - 0.6 * cover
+            if marking.kind == "picture":
+                metallic[sel] += (1.0 - metallic[sel]) * hollow
             kept = ground if q.get("ground") else marked
-            kept[np.flatnonzero(sel)] = np.maximum(kept[np.flatnonzero(sel)], cover)
+            kept[np.flatnonzero(sel)] = np.maximum(kept[np.flatnonzero(sel)], np.maximum(cover, plain_skin) if marking.kind == "picture" else cover)
 
     def glow_map() -> np.ndarray:  # the same in every texture set
         surface_strength = np.where(glass, surface_emissive_strength(table, True), surface_emissive_strength(table, False, atlas.markings))
