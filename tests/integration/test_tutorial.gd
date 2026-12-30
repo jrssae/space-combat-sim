@@ -302,9 +302,9 @@ func _raider_bolt() -> HitInfo:
 # --- losing the player -------------------------------------------------------------------------------------------------------
 
 
-func test_a_pilot_lost_before_the_alarm_gets_only_the_full_restart() -> void:
+func test_a_pilot_lost_before_the_first_checkpoint_gets_only_the_full_restart() -> void:
 	await _fly()
-	await goto(&"tour")
+	await goto(&"flight_checks")
 	main.combatant.damageable.kill()
 	await wait_for("the debrief screen", func() -> bool: return debrief() != null, 2400)
 	assert_false(bool(Game.flow.last_result["success"]))
