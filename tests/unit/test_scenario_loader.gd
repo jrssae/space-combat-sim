@@ -388,13 +388,15 @@ func test_routes_parse_into_universe_waypoints_with_defaults() -> void:
 
 func test_ships_at_load_take_the_spawn_fields_plus_invulnerable_and_route() -> void:
 	var result: Dictionary = ScenarioLoader.from_data(_lesson_with({"spawns": [_ship_data(), _ship_data({"name": "SPARE",
-			"invulnerable": false, "route": null, "behaviour": {"type": "idle"}})], "pools": {"starfury_ally": 2}}), "case")
+			"beacon_m": 90000, "invulnerable": false, "route": null, "behaviour": {"type": "idle"}})], "pools": {"starfury_ally": 2}}), "case")
 	assert_true(result["ok"], result["error"])
 	var spawns: Array[Dictionary] = result["spawns"]
 	assert_eq(spawns[0]["route"], "LESSON")
 	assert_true(spawns[0]["invulnerable"])
 	assert_eq(spawns[1]["route"], "", "no route")
 	assert_false(spawns[1]["invulnerable"])
+	assert_eq(spawns[0]["beacon_m"], 0.0, "heard as far as its kind")
+	assert_eq(spawns[1]["beacon_m"], 90000.0)
 	var plain: Dictionary = ScenarioLoader.load(ScenarioLoader.FREE_FLIGHT_PATH)
 	assert_eq((plain["spawns"] as Array).size(), 0, "a scenario without ships at load")
 	assert_eq((plain["routes"] as Array).size(), 0)
@@ -420,6 +422,7 @@ func test_route_and_ship_errors_name_the_json_path() -> void:
 		[_lesson_with({"spawns": [_ship_data({"type": "battleship"})]}), "spawns[0]: type must be one of"],
 		[_lesson_with({"spawns": [_ship_data({"behaviour": {"type": "ai"}})]}), "spawns[0]: behaviour.profile"],
 		[_lesson_with({"spawns": [_ship_data({"invulnerable": 1})]}), "spawns[0].invulnerable must be true or false"],
+		[_lesson_with({"spawns": [_ship_data({"beacon_m": "far"})]}), "spawns[0].beacon_m must be a number, 0 or more"],
 		[_lesson_with({"spawns": [_ship_data({"route": "NOWHERE"})]}), "spawns[0].route 'NOWHERE' is not a route of this scenario (LESSON)"],
 		[_lesson_with({"spawns": [_ship_data({"behaviour": {"type": "idle"}})]}), "spawns[0].route needs an \"ai\" behaviour"],
 		[_lesson_with({"spawns": [_ship_data(), _ship_data({"name": "TWO"})]}), "spawns: 2 ships of starfury_ally but pools.starfury_ally holds 1"],

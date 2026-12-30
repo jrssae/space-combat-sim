@@ -122,7 +122,7 @@ Placed from `data/star_systems.json` unless a `position` is given.
 
 ### `spawns`
 
-A wave spawn's keys (also a wing member's, a wave's `spawns[]`), plus the two load-only keys. Ships placed at load must fit `pools`.
+A wave spawn's keys (also a wing member's, a wave's `spawns[]`), plus the three load-only keys. Ships placed at load must fit `pools`.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
@@ -139,6 +139,7 @@ A wave spawn's keys (also a wing member's, a wave's `spawns[]`), plus the two lo
 | `home` | str | none | the dock it belongs to |
 | `invulnerable` | bool | false | load-only |
 | `route` | str | none | load-only: a route it follows; needs an `ai` behaviour |
+| `beacon_m` | num | its kind's | load-only: how far off it is heard, and so can be targeted, in m; a civilian's is 15000, an ally's 100000 |
 
 The `m.spawn(entry)` entry of a mission script is a spawn plus these keys (and `invulnerable`):
 

@@ -144,7 +144,8 @@ The demo mission (`data/missions/civilian_escort.gd`) brought these framework pa
   `TierDirector` never demotes one: a parked tier body reads as gone to `destroyed`.
 - **No new native code for flee and resume.** The civilian flies a scenario route; the native arbiter's retreat (0.85) outranks
   follow-path (0.5), which resumes at its waypoint. Civilians broadcast to 15 km (`ShipPool.CIVILIAN_BROADCAST_RANGE_M`), so
-  raiders sent from far off find them.
+  raiders sent from far off find them. The escort's own ship is heard 100 km out (its spawn's `beacon_m`): nobody can target a ship
+  beyond its beacon, and the player must be able to pick the one they guard from anywhere (`test_civilian_escort_objective`).
 - **Quitting cleanly.** The console's `quit` pauses the tree, silences every player and waits `QUIT_SETTLE_S` (0.5 s) first, or a
   sound stopped in the quit's frame leaks past exit.
 
