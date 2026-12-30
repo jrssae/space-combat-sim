@@ -1,5 +1,6 @@
 {"_doc": "Free flight's capital encounters (src/encounters/capital_event_data.gd says what each key means; docs/missions/fleets.md). One at a time; the wait for the next runs from the end of the last.",
  "first_s": [240, 360], "gap_s": [420, 780],
+ "capital_pilot": {"first_s": [60, 120], "gap_s": [180, 300], "fights_per_passer": 2.0, "raid_room_s": 120},
  "events": [
   {"id": "omega_patrol", "name": "EarthForce destroyer on patrol", "switch": "patrol", "weight": 3, "stay_s": 260,
    "call": "All craft: EarthForce destroyer jumping in, {km} kilometers from you. Keep clear.",

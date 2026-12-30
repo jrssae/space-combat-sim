@@ -271,7 +271,7 @@ func is_quiet() -> bool:
 
 ## Whether a raid may: a capital encounter that is due goes before it.
 func may_begin() -> bool:
-	return is_quiet() and (capital == null or not capital.is_due())
+	return is_quiet() and (capital == null or capital.leaves_room())
 
 
 # An event is over: the next one, whoever starts it, is drawn a whole gap from now.
