@@ -18,7 +18,7 @@ func _front_end(asset_root: String = "") -> FrontEnd:
 	autofree(front.game)
 	front.quit_game = func() -> void: pass
 	if not asset_root.is_empty():
-		(front.get_node(^"%Backdrop") as HangarBackdrop).asset_root = asset_root
+		(front.get_node(^"%Backdrop") as MenuViews).asset_root = asset_root
 	add_child_autofree(front)
 	await wait_process_frames(2)
 	return front
@@ -26,7 +26,7 @@ func _front_end(asset_root: String = "") -> FrontEnd:
 
 func test_the_cobra_hall_is_behind_the_menu() -> void:
 	var front: FrontEnd = await _front_end()
-	var backdrop: HangarBackdrop = front.backdrop()
+	var backdrop := front.backdrop().view() as HangarBackdrop
 	assert_true(backdrop.is_loaded(), "run scripts/gen_assets.sh, then import")
 	var kinds: Array[String] = []
 	for prop: MultiMeshInstance3D in backdrop.props():
@@ -39,7 +39,7 @@ func test_the_cobra_hall_is_behind_the_menu() -> void:
 
 func test_the_panel_lights_are_dimmed_on_the_backdrops_own_material() -> void:
 	var front: FrontEnd = await _front_end()
-	var backdrop: HangarBackdrop = front.backdrop()
+	var backdrop := front.backdrop().view() as HangarBackdrop
 	assert_true(backdrop.is_loaded(), "run scripts/gen_assets.sh, then import")
 	var hall: MultiMeshInstance3D = null
 	for prop: MultiMeshInstance3D in backdrop.props():
@@ -102,7 +102,7 @@ func test_the_camera_tests_starfury_parts_hold_all_of_it() -> void:
 
 func test_twelve_starfuries_hang_from_the_carriages_in_alpha_wings_numbered_livery() -> void:
 	var front: FrontEnd = await _front_end()
-	var backdrop: HangarBackdrop = front.backdrop()
+	var backdrop := front.backdrop().view() as HangarBackdrop
 	var fighters: Array[MeshInstance3D] = backdrop.fighters()
 	assert_eq(fighters.size(), 12)
 	var expected: Mesh = MeshAssets.for_asset(HangarBackdrop.FIGHTER)
@@ -123,7 +123,7 @@ func test_twelve_starfuries_hang_from_the_carriages_in_alpha_wings_numbered_live
 
 func test_its_lamps_fit_the_light_rigs_budget() -> void:
 	var front: FrontEnd = await _front_end()
-	var backdrop: HangarBackdrop = front.backdrop()
+	var backdrop := front.backdrop().view() as HangarBackdrop
 	assert_eq(backdrop.emitters().size(), HangarBackdrop.LAMPS, "lamps down the hall")
 	assert_lte(backdrop.emitters().size(), LightPicker.SLOT_COUNT, "never more than the omni slots")
 	var rig: LightRig = LightRig.of(backdrop)
@@ -141,7 +141,7 @@ func test_the_camera_follows_the_loop() -> void:
 	var camera: Camera3D = front.get_node(^"%Camera") as Camera3D
 	var start: Vector3 = camera.global_position
 	await wait_seconds(1.0)
-	assert_true(camera.transform.is_equal_approx(front.backdrop().camera_pose()), "the camera is where the loop puts it")
+	assert_true(camera.transform.is_equal_approx(front.backdrop().view().camera_pose()), "the camera is where the loop puts it")
 	assert_ne(camera.global_position, start, "and it moves")
 	assert_almost_eq(camera.global_position.x, HangarCamera.CATWALK.x, 0.5, "starting on the catwalk")
 
@@ -151,7 +151,7 @@ func test_the_console_puts_the_camera_into_its_loop() -> void:
 	var loop_s: float = float(DebugConsole.registry.read("backdrop.loop_s").get("value"))
 	assert_gt(loop_s, 300.0, "a slow loop")
 	assert_eq(int(DebugConsole.registry.read("backdrop.fighters").get("value")), 12)
-	var floor_at: float = front.backdrop().camera().leg_start(HangarCamera.Leg.FLOOR) + 30.0
+	var floor_at: float = (front.backdrop().view() as HangarBackdrop).camera().leg_start(HangarCamera.Leg.FLOOR) + 30.0
 	var results: Array[ConsoleResult] = DebugConsole.registry.execute("backdrop %.1f" % floor_at)
 	assert_true(results[0].ok, results[0].text())
 	assert_almost_eq(float(DebugConsole.registry.read("backdrop.time_s").get("value")), floor_at, 0.1)
@@ -161,7 +161,7 @@ func test_the_console_puts_the_camera_into_its_loop() -> void:
 func test_without_the_hall_the_sky_drifts_as_before() -> void:
 	var front: FrontEnd = await _front_end("res://tests/fixtures/no_such_assets")
 	assert_false(front.backdrop().is_loaded())
-	assert_eq(front.backdrop().fighters().size(), 0)
+	assert_null(front.backdrop().view())
 	await wait_seconds(0.5)
 	var camera: Camera3D = front.get_node(^"%Camera") as Camera3D
 	assert_eq(camera.position, Vector3.ZERO, "the sky's camera stays put")

@@ -1,6 +1,6 @@
 class_name HangarBackdrop
-extends Node3D
-## The front end's backdrop (Q182, Q183): the reference Babylon 5's Cobra hall under the top arm (`babylon5_station_ref`'s
+extends MenuView
+## The main menu's Cobra hall (Q182, Q183): the reference Babylon 5's Cobra hall under the top arm (`babylon5_station_ref`'s
 ## props: the hall, its lamps with the doors shut, the launch carriages with their arms and jaws, the shut door leaves) with Alpha
 ## wing's twelve real Starfuries hung from the carriages in their numbered livery, seen from `HangarCamera`'s slow loop. Lit dark
 ## and contrasty, as the show's Cobra bay: seven lamps through the light rig (all its omni slots, so none ever swaps), warm
@@ -10,8 +10,6 @@ extends Node3D
 ##
 ## The hall is drawn in its own frame, turned so the doors are the floor: x across, y up from the doors' plane, the fighters'
 ## noses toward -z.
-##
-## Console (§6.4): `backdrop [time_s]` puts the camera that far into its loop; provider `backdrop`.
 
 const ASSET_ID: String = "babylon5_station_ref"
 const FIGHTER: String = "starfury_aurora"
@@ -47,13 +45,7 @@ const PANEL_COLOR_KEPT: float = 0.3
 ## How finely the glow map is sampled for its panel cells: this many samples across (its swatches are uniform blocks).
 const PANEL_GRID: int = 128
 
-## Where the generated assets are read from (tests point it elsewhere).
-var asset_root: String = ShipSpec.ASSET_ROOT
-## The sky's environment, whose key light becomes the hall's fill; null leaves the key light alone.
-var environment: SpaceEnvironment = null
-
 var _camera: HangarCamera = null
-var _elapsed_s: float = 0.0
 var _wing: String = "alpha"
 var _emitters: Array[LightEmitter] = []
 var _fighters: Array[MeshInstance3D] = []
@@ -61,32 +53,26 @@ var _props: Array[MultiMeshInstance3D] = []
 var _dimmed: Dictionary = {}  # a prop material -> the backdrop's own copy, its panel lights dimmed
 
 
-func _ready() -> void:
-	DebugConsole.registry.register_command(ConsoleCommand.new(&"backdrop",
-			"Put the menu's camera this far into its loop round the Cobra hall (catwalk, pan down, floor, pan up)",
-			[ConsoleArg.float_optional(&"time_s", 0.0, 0.0, 100000.0)]), _cmd_backdrop, self)
-	DebugConsole.registry.register_provider(&"backdrop", ConsoleVars.new({
-		&"loaded": {"get": is_loaded, "doc": "The Cobra hall is behind the menu (else M5's sky)"},
-		&"fighters": {"get": func() -> int: return _fighters.size(), "doc": "Starfuries hung in the hall"},
-		&"lights": {"get": func() -> int: return _emitters.size(), "doc": "Lamps entered into the light rig"},
-		&"time_s": {"get": func() -> float: return snappedf(_elapsed_s, 0.01), "unit": "s", "doc": "How far into the camera's loop"},
-		&"loop_s": {"get": func() -> float: return snappedf(_camera.period(), 0.01) if _camera != null else 0.0, "unit": "s",
-				"doc": "One time round the loop"},
-		&"leg": {"get": func() -> String: return HangarCamera.LEG_NAMES[_camera.leg_at(_elapsed_s)] if _camera != null else "",
-				"doc": "The loop's leg: catwalk, pan down, floor or pan up"},
-	}), self)
-
-
 func _exit_tree() -> void:
-	DebugConsole.registry.unregister_owner(self)
 	if Settings.changed.is_connected(_on_setting_changed):
 		Settings.changed.disconnect(_on_setting_changed)
+
+
+## The environment's resource is shared: the ambient light goes back to the setting, the key light to the star, and the lamps go
+## out of the rig.
+func release() -> void:
+	var rig: LightRig = LightRig.of(self)
+	if rig != null:
+		for emitter: LightEmitter in _emitters:
+			rig.remove_emitter(emitter)
 	if environment != null and is_instance_valid(environment) and is_loaded():
-		environment.hold_ambient(-1.0)  # the environment's resource is shared: give the ambient back to the setting
+		environment.hold_ambient(-1.0)
+		environment.hold_key_star(false)
+		environment.use_star_of(&"local")
 
 
 ## Builds the hall from the generated station; false (and nothing built) when it is missing or not imported.
-func load_interior() -> bool:
+func load_view() -> bool:
 	_clear()
 	var manifest: Dictionary = MeshAssets.read_manifest(ASSET_ID, asset_root)
 	var drum: Dictionary = (manifest.get("pieces", {}) as Dictionary).get("drum", {})
@@ -141,10 +127,12 @@ func is_loaded() -> bool:
 	return _camera != null
 
 
-## The camera's pose after `delta` more seconds of the loop.
-func advance(delta: float) -> Transform3D:
-	_elapsed_s += delta
-	return camera_pose()
+func period() -> float:
+	return _camera.period() if _camera != null else 0.0
+
+
+func leg_name() -> String:
+	return HangarCamera.LEG_NAMES[_camera.leg_at(_elapsed_s)] if _camera != null else ""
 
 
 func camera_pose() -> Transform3D:
@@ -166,11 +154,6 @@ func emitters() -> Array[LightEmitter]:
 
 func props() -> Array[MultiMeshInstance3D]:
 	return _props
-
-
-## Puts the camera `time_s` into its loop.
-func set_time(time_s: float) -> void:
-	_elapsed_s = maxf(time_s, 0.0)
 
 
 func _add_props(kind: String, mesh: Mesh, placed: Array[Transform3D], turned: Transform3D) -> void:
@@ -302,10 +285,3 @@ func _clear() -> void:
 	_fighters.clear()
 	_emitters.clear()
 	_camera = null
-
-
-func _cmd_backdrop(args: Dictionary) -> ConsoleResult:
-	if not is_loaded():
-		return ConsoleResult.failure("the Cobra hall is not loaded (run scripts/gen_assets.sh, then import)")
-	set_time(float(args[&"time_s"]))
-	return ConsoleResult.line("backdrop at %.1f s of %.1f s (%s)" % [_elapsed_s, _camera.period(), HangarCamera.LEG_NAMES[_camera.leg_at(_elapsed_s)]])

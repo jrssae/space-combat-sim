@@ -6,7 +6,7 @@ extends RefCounted
 const SPAWN_KEYS: Array[StringName] = [&"type", &"name", &"anchor", &"offset", &"velocity", &"at_s", &"behaviour", &"wing",
 		&"cargo_pods", &"forward", &"home"]
 ## What a `spawns[]` entry adds to a wave spawn's keys.
-const LOAD_SPAWN_KEYS: Array[StringName] = [&"invulnerable", &"route"]
+const LOAD_SPAWN_KEYS: Array[StringName] = [&"invulnerable", &"route", &"beacon_m"]
 ## What a mission script's `m.spawn(entry)` adds to a wave spawn's keys.
 const MISSION_SPAWN_KEYS: Array[StringName] = [&"arrival", &"via", &"carrier", &"invulnerable"]
 const CARRIER_KEYS: Array[StringName] = [&"class", &"name", &"then"]  # a spawn's `carrier` block, with CarrierTactics.DEFAULTS
@@ -65,8 +65,8 @@ static func spawn(raw: Variant, where: String, system: StringName, extra_keys: A
 			"home": ScenarioValues.home_id(home as String), "home_set": entry.has("home")}
 
 
-## `spawns[]`, the ships placed when the scenario loads (a wave spawn's fields, plus `invulnerable` and `route`), or an error
-## string. Together they must fit the pools.
+## `spawns[]`, the ships placed when the scenario loads (a wave spawn's fields, plus `LOAD_SPAWN_KEYS`), or an error string.
+## Together they must fit the pools.
 static func load_spawns(raw: Variant, routes: Array[Route], pool_sizes: Dictionary, system: StringName, source: String) -> Variant:
 	if not (raw is Array):
 		return "%s: spawns must be an array" % source
@@ -94,6 +94,10 @@ static func load_spawns(raw: Variant, routes: Array[Route], pool_sizes: Dictiona
 						", ".join(route_names) if not route_names.is_empty() else "none"]
 			if str(((made as Dictionary)["behaviour"] as Dictionary).get("type", "")) != "ai":
 				return "%s.route needs an \"ai\" behaviour (an AiPilot leads it)" % where
+		var beacon_m: Variant = entry.get("beacon_m", 0.0)
+		if typeof(beacon_m) != TYPE_FLOAT and typeof(beacon_m) != TYPE_INT or float(beacon_m) < 0.0:
+			return "%s.beacon_m must be a number, 0 or more" % where
+		(made as Dictionary)["beacon_m"] = float(beacon_m)
 		(made as Dictionary)["invulnerable"] = invulnerable as bool
 		(made as Dictionary)["route"] = route as String
 		out.append(made as Dictionary)

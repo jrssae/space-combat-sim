@@ -25,6 +25,19 @@ func report(result: Dictionary) -> Dictionary:
 	return out
 
 
+## The player's counters so far, for a checkpoint; `restore` counts on from them.
+func counters() -> Dictionary:
+	return report({})
+
+
+func restore(saved: Dictionary) -> void:
+	tally.shots_fired = int(saved.get("shots_fired", 0))
+	tally.shots_hit = int(saved.get("shots_hit", 0))
+	tally.wing_losses = int(saved.get("wing_losses", 0))
+	services.waves.credit.player_kills = int(saved.get("kills", 0))
+	services.waves.credit.player_assists = int(saved.get("assists", 0))
+
+
 func _on_fired(_muzzle_index: int, _projectile: Projectile) -> void:
 	tally.note_fired()
 

@@ -1,6 +1,10 @@
 class_name JsonFile
 extends RefCounted
-## The one reader of the JSON files and of the vectors in them. What the values mean, and which are wrong, is their reader's to say.
+## The one reader of the JSON files and of the vectors in them, and the one writer of the saves. What the values mean, and which are
+## wrong, is their reader's to say.
+
+## The file beside a save that a write goes to first.
+const TMP_SUFFIX: String = ".tmp"
 
 # The files `entry` has read, by path.
 static var _tables: Dictionary[String, Dictionary] = {}
@@ -45,6 +49,38 @@ static func load_checked(path: String) -> Dictionary:
 	if file == null:
 		return {"data": null, "error": "%s: cannot open (%s)" % [path, error_string(FileAccess.get_open_error())]}
 	return parse(file.get_as_text(), path)
+
+
+## Writes `data` to the save at `path`: to a file beside it first, which then takes its place, so a crash in the middle of a write
+## cannot leave the save half written. If the move fails after the old save had to go first, the new one stays in that file and
+## `load_saved` reads it from there. Returns "" or why it could not be written.
+static func save(data: Variant, path: String) -> String:
+	var tmp: String = path + TMP_SUFFIX
+	var file := FileAccess.open(tmp, FileAccess.WRITE)
+	if file == null:
+		return "cannot write %s (%s)" % [tmp, error_string(FileAccess.get_open_error())]
+	file.store_string(JSON.stringify(data, " "))
+	file.close()
+	var moved: Error = DirAccess.rename_absolute(tmp, path)
+	if moved != OK and FileAccess.file_exists(path):
+		# Where a rename will not replace a file (Windows), the old one goes first.
+		DirAccess.remove_absolute(path)
+		moved = DirAccess.rename_absolute(tmp, path)
+	if moved != OK:
+		# The temporary file goes only while the save it could not replace still stands: with that gone it is the one copy.
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(tmp)
+		return "cannot move %s to %s (%s)" % [tmp, path, error_string(moved)]
+	return ""
+
+
+## The object in the save at `path`, or when that is missing or unreadable in the file a write left beside it; null for neither.
+static func load_saved(path: String) -> Variant:
+	for from: String in [path, path + TMP_SUFFIX]:
+		var saved: Variant = load_checked(from)["data"]
+		if saved is Dictionary:
+			return saved
+	return null
 
 
 ## Whether `raw` is `[x, y, z]`, three numbers.

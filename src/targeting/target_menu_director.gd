@@ -3,8 +3,8 @@ extends RadialMenuDirector
 ## Runs the target menu in flight (architecture §18.19, M5-T25): a thin node around the pure `TargetMenu`, its `RadialMenuView`
 ## and the `HudWaypoint`. A hold of the target button opens it: the candidate list is read once, then the game pauses (as
 ## behind the pause menu) and the pad belongs to the menu until a pick, B out of the first ring, or Start (which hands over
-## to the pause menu). A picked ship becomes the target; a picked beacon or objective becomes the HUD waypoint and never the
-## target. Closed, it does nothing per tick: `Main` only calls `step` while it is open. While the second ring is open the
+## to the pause menu). A picked ship becomes the target; a picked beacon becomes the HUD waypoint and never the target; a picked
+## objective becomes the waypoint, and the target too when it leads to a ship, the station, a bay or the gate. Closed, it does nothing per tick: `Main` only calls `step` while it is open. While the second ring is open the
 ## highlighted entry shows in the `TargetPreview` panel at the other side (§18.20, T43), read once per highlight. MORE opens the
 ## "more" list (`TargetList`, Q176) in the ring's place, drawn by `TargetListView`: the stick or arrows step its rows (held:
 ## repeating) and its groups, LB/RB or Page Up/Down page it, the mouse's travel and wheel step it, A picks, B goes back to
@@ -143,17 +143,24 @@ func _show_page() -> void:
 	view.ring_hidden = listing
 	list_view.set_showing(listing)
 	if listing:
-		var waypoint_row: bool = (menu.list.highlighted().get("payload", {}) as Dictionary).get("action") == TargetMenu.ACTION_WAYPOINT
-		list_view.hint = HINT_LIST_WAYPOINT if waypoint_row else HINT_LIST
+		list_view.hint = HINT_LIST_WAYPOINT if _is_waypoint_only(menu.list.highlighted()) else HINT_LIST
 		list_view.refresh()
 	elif menu.subsystem_level() > 0:
 		view.hint = HINT_SUBSYSTEM
 	elif menu.category < 0:
 		view.hint = HINT_ROOT
 	else:
-		view.hint = HINT_WAYPOINT if TargetMenu.WAYPOINT_CATEGORIES.has(menu.category) else HINT_TARGET
+		view.hint = HINT_WAYPOINT if _is_waypoint_only(menu.radial.highlighted()) else HINT_TARGET
 	super()
 	_sync_preview()
+
+
+# Whether picking `entry` sets the waypoint and leaves the target as it is; for no entry, whether the open ring's picks do.
+func _is_waypoint_only(entry: Dictionary) -> bool:
+	var payload: Dictionary = entry.get("payload", {}) if entry.get("payload") is Dictionary else {}
+	if payload.is_empty():
+		return TargetMenu.WAYPOINT_CATEGORIES.has(menu.category)
+	return [TargetMenu.ACTION_WAYPOINT, TargetMenu.ACTION_CLEAR_WAYPOINT].has(payload.get("action")) and not bool(payload.get("targets", false))
 
 
 # The highlight says what the hint, the list and the preview show.
@@ -226,6 +233,8 @@ func _carry_out(picked: Dictionary) -> void:
 			last_pick = String(action)
 		TargetMenu.ACTION_WAYPOINT:
 			waypoint.set_pick(String(picked["label"]), int(picked["id"]), picked.get("point") as UniversePos)
+			if bool(picked.get("targets", false)):
+				services.ship.targeting.select_id(int(picked["id"]))
 			last_pick = "waypoint %s" % picked["label"]
 		TargetMenu.ACTION_CLEAR_WAYPOINT:
 			waypoint.clear_pick()

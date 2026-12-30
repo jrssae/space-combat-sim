@@ -1,6 +1,6 @@
 # Architecture: Babylon 5 station, the station and its launches
 
-Part of [Babylon 5 station](../station.md): the station in the game, Cobra-bay launches, surfaces, generator and the menu's Cobra hall (§20.1, §20.2, §20.6 to §20.8).
+Part of [Babylon 5 station](../station.md): the station in the game, Cobra-bay launches, surfaces and generator (§20.1, §20.2, §20.6, §20.7).
 
 ### §20.1 The station in the game (D74, T06)
 
@@ -331,22 +331,3 @@ src/rendering/piece_sections.gd            PieceSections (pure): sections and pr
 - **Tests.** Python `test_collision`, `test_babylon5_station_ref`, `test_station_ref_*`, `test_section_fidelity` (the section
   check), `test_coplanar_overlaps`, `test_grid_heavy_cannon`, `test_grid_interceptor_battery`; GUT `test_collision_pieces`,
   `test_station_hardpoints`, `test_piece_sections`, `test_station_sections`.
-
-### §20.8 The Cobra hall behind the menu (D77, Q182, Q183)
-
-- `HangarBackdrop` draws the reference station's Cobra hall under the top arm (`babylon5_station_ref`'s drum props, doors
-  down) with Alpha wing's twelve real `starfury_aurora` at the carriages (`alpha_<door>_<wave>`). Lit dark like the show's
-  bay: seven lamps in the light rig's seven omni slots (warm white over the row, red by the walls), a faint fill, the ambient
-  capped (`SpaceEnvironment.hold_ambient`, given back when the menu goes); the blue and green panel lights dimmed on the
-  backdrop's own material copy, the station in play keeping the shared one.
-- `HangarCamera` (pure): one slow loop, no cuts, about 7 minutes. The catwalk past the last fighter, looking 28 degrees in at the
-  row; a descent beside that fighter; across the hall over the metal aft of the last bay door, close under its nose, the camera
-  turning left round it and on to the row; the walk back 1.8 m up, on the metal between the doors'
-  caution stripes and the wall, never over a door; a climb in front of the first fighter's nose. Toward its end a walk turns with
-  the last fighter it passes. Keys (the pans' from a search over heading and pitch) joined by a closed cubic: place, speed and turn
-  rate meet at the seam, turns under 6 deg/s, no fighter within 3 m, and a Starfury within 30 m always well in the frame's clear
-  part. The Starfury nearest the camera is never behind the menu's column (568 px, so 30 % of a full HD window and 44 % of a
-  1280 px one): a turn to the left takes it out by the frame's right edge. Those farther off may (tested on each
-  Starfury's body and arm halves, for both windows). Console `backdrop [time_s]`, provider `backdrop`.
-- Without the generated station the front end keeps M5's sky drift. Tests: `test_hangar_camera`, `test_hangar_backdrop`,
-  `test_front_end`, `test_environment`.

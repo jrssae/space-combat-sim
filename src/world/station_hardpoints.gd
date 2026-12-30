@@ -42,6 +42,8 @@ var cargo_bay: Dictionary = {}
 ## `heavy_cannon`), `body`, and as Vector3 `position` (the pivot), `up` (the base's normal) and `forward` (the way its bay looks)
 ## or `rest` (where its barrels point at rest).
 var grid_mounts: Array[Dictionary] = []
+## What the grid's layout has the station tour say, by stop, in place of the tour's own captions.
+var tour_captions: Dictionary = {}
 ## Lights: `name`, `kind` (`beacon`, `running`, `ring`, `bay`, `aperture`), `body`, Vector3 `position`, `colour` (Color), and
 ## for a ring `radius` and Vector3 `axis`, `dashes`; `blink` true on beacons.
 var lights: Array[Dictionary] = []
@@ -99,10 +101,11 @@ func mount(name: String) -> Dictionary:
 	return _named(grid_mounts, name)
 
 
-## Takes the grid's mounts for station asset `asset_id` from the layout file at `path` (none when it is for another station).
-## Returns what is wrong with the file, "" when it read.
-func use_grid_layout(asset_id: String, path: String = GRID_LAYOUT_PATH) -> String:
+## Takes the grid's mounts for station asset `asset_id` from the file at `path` (none when it is for another station), with what
+## the layout named `layout` changes of them (`StationGridLayouts`). Returns what is wrong with either, "" when they read.
+func use_grid_layout(asset_id: String, path: String = GRID_LAYOUT_PATH, layout: StringName = StationGridLayouts.DEFAULT) -> String:
 	grid_mounts.clear()
+	tour_captions = {}
 	var file: Dictionary = JsonFile.load_checked(path)
 	if not file["error"].is_empty():
 		return file["error"]
@@ -120,6 +123,28 @@ func use_grid_layout(asset_id: String, path: String = GRID_LAYOUT_PATH) -> Strin
 			grid_mounts.clear()
 			return "%s: %s" % [path, entry]
 		grid_mounts.append(entry as Dictionary)
+	var problem: String = _apply_layout(layout)
+	if not problem.is_empty():
+		grid_mounts.clear()
+	return problem
+
+
+# Puts the layout's own mounts in the places of those they are named after. The default changes nothing and reads no file.
+func _apply_layout(layout: StringName) -> String:
+	if layout == StationGridLayouts.DEFAULT:
+		return ""
+	var changes: Dictionary = StationGridLayouts.changes_of(layout)
+	if changes.is_empty():
+		return "no defense grid layout '%s' (%s)" % [layout, ", ".join(StationGridLayouts.names())]
+	for value: Variant in changes.get("mounts", []):
+		var entry: Variant = _entry(value)
+		if entry is String:
+			return "%s: %s" % [layout, entry]
+		var at: int = grid_mounts.find_custom(func(m: Dictionary) -> bool: return m["name"] == (entry as Dictionary)["name"])
+		if at < 0:
+			return "%s: the grid has no mount %s to replace" % [layout, (entry as Dictionary)["name"]]
+		grid_mounts[at] = entry
+	tour_captions = changes.get("captions", {})
 	return ""
 
 

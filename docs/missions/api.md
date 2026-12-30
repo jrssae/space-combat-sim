@@ -20,6 +20,7 @@ verb that takes sim time. `m.needs_station = false` lets Babylon 5 fall without 
 - `await m.cinematic(shot_id: StringName)`: Plays the scenario's shot `shot_id` and waits until it ends or the player skips it.
 - `await m.check(check_id: StringName)`: Runs control check `check_id` and waits until the player has passed it.
 - `await m.run_checks(ids: Array)`: Runs the control checks `ids` in order and waits until the last has passed.
+- `m.watch_checks(ids: Array)`: From now on what the player does counts toward the checks `ids` before they open: one whose `already` is `shown` then passes unasked.
 
 ### World
 
@@ -86,7 +87,7 @@ verb that takes sim time. `m.needs_station = false` lets Babylon 5 fall without 
 
 - `m.when(condition: Variant, action: Callable)`: Runs `action` once, at the first tick `condition` holds (a `Trigger` or its dictionary), while the steps go on: for what may happen at any time (a docking offer, the first shot of a raid).
 - `m.note(key: StringName, value: Variant)`: Keeps one of the script's own facts (a course time, a rating): `noted` reads it back, and a checkpoint restart keeps it.
-- `m.checkpoint(step: StringName, label: String)`: From now on, a lost mission's debrief offers a restart from step `step` (`label` names it: "the raid's start"): the same seed, every step before it skipped, the notes as they are now.
+- `m.checkpoint(step: StringName, label: String)`: Saves a checkpoint, as the first thing step `step` does: from now on the pause menu, a lost mission's debrief and the New game page offer a restart from that step (`label` names it: "the raid's start"), with the ships, the losses, the objectives, the notes and the time as they are now.
 - `m.debrief_line(text: String)`: Adds a line to the debrief's panel.
 - `m.award_rank(p_rank: StringName)`: The rank this mission earns (`Career.RANKS`); the game saves it when the mission ends in success.
 

@@ -79,6 +79,20 @@ func test_the_plate_is_clear_of_the_chase_views_corner_gauges_and_radar() -> voi
 			assert_false(plate.intersects(rect), "%s: the plate %s keeps off %s" % [size, plate, rect])
 
 
+func test_the_plate_goes_above_text_it_would_cover_and_stays_where_it_is_otherwise() -> void:
+	for size: Vector2 in SIZES:
+		var layout: CommsLayout = CommsLayout.compute(size)
+		var free: Rect2 = layout.plate(_lines(layout, 4))
+		var caption := Rect2(0.0, size.y * 0.88, size.x, size.y * 0.12)
+		assert_true(free.intersects(caption), "%s: the bar's caption is in the way" % size)
+		var moved: Rect2 = layout.plate(_lines(layout, 4), [caption] as Array[Rect2])
+		assert_lt(moved.end.y, caption.position.y, "%s: above it" % size)
+		assert_eq(moved.size, free.size)
+		var hint: float = float(ControlHint.place(size)["done_pos"].y)
+		assert_gt(moved.position.y, hint, "%s: and still below the control hint" % size)
+		assert_eq(layout.plate(_lines(layout, 4), [Rect2(0.0, 0.0, size.x, 20.0)] as Array[Rect2]), free, "%s: nothing in the way" % size)
+
+
 # --- colour ----------------------------------------------------------------------------------------------------------------
 
 

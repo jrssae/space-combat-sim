@@ -362,6 +362,11 @@ func test_station_traffic_at_the_start() -> void:
 	_assert_fails(data, "station: unknown key 'patrols'")
 	data["station"] = []
 	_assert_fails(data, "station must be an object")
+	for wrong: Variant in ["season_9", 1, ""]:
+		data["station"] = {"defense_grid": wrong}
+		_assert_fails(data, "station.defense_grid must be one of season_2, season_1")
+	data["station"] = {"defense_grid": "season_1"}
+	assert_eq(ScenarioLoader.from_data(data)["station"], {"defense_grid": "season_1"})
 	data["station"] = {"cargo_ferry": 0}
 	assert_eq(ScenarioLoader.from_data(data)["station"], {"cargo_ferry": 0})
 	data["station"] = {"reserve_traffic": 1}

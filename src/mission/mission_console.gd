@@ -38,6 +38,8 @@ static func provider(runner: MissionRunner) -> ConsoleVars:
 		&"skipping": {"get": func() -> bool: return runner.api.is_skipping(), "doc": "The current step is being skipped"},
 		&"waypoint": {"get": func() -> String: return runner.api.waypoint_name if not runner.api.waypoint_name.is_empty() else "none",
 				"doc": "The actor the HUD's waypoint marks"},
+		&"checkpoint": {"get": func() -> String: return String(runner.checkpoint().get("step", "none")),
+				"doc": "The step a restart from the latest checkpoint begins at"},
 		&"controls_locked": {"get": func() -> bool: return runner.api.controls_locked, "doc": "The script holds the player's controls"},
 		&"jump_points": {"get": func() -> int: return runner.jumps.opened if runner.jumps != null else 0,
 				"doc": "Jump points opened so far"},

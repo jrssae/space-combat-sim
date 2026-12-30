@@ -23,20 +23,36 @@ var sections: Array[Dictionary] = []
 var held_time_s: float = -1.0
 ## Whether the lights are shown (the console's on and off, for A/B sheets).
 var shown: bool = true
-var _station: Station = null
+## The station's drawn pieces, and the node that holds them, whose World tells the time.
+var _frame_piece: RenderPiece = null
+var _drum_piece: RenderPiece = null
+var _drum_pivot: Node3D = null
+var _drum_origin: Vector3 = Vector3.ZERO
+var _station: Node3D = null
 var _drum_basis: Basis = Basis()
 var _first_frame: bool = true
 
 
 ## The lights of `station`'s hardpoints, or null when they list none.
 static func make(station: Station) -> StationLights:
-	var made_plan: StationLightPlan = StationLightPlan.from_hardpoints(station.hardpoints)
+	return over(station, station.hardpoints, station.frame_piece, station.drum_piece, station.drum_pivot)
+
+
+## The lights of `hardpoints` over a station's drawn pieces alone (the main menu's), or null when they list none. `station` is
+## the node that holds the pieces.
+static func over(station: Node3D, hardpoints: StationHardpoints, frame_piece: RenderPiece, drum_piece: RenderPiece,
+		drum_pivot: Node3D) -> StationLights:
+	var made_plan: StationLightPlan = StationLightPlan.from_hardpoints(hardpoints)
 	if made_plan.floods.is_empty() and made_plan.point_count() == 0:
 		return null
 	var made := StationLights.new()
 	made.name = "StationLights"
 	made.plan = made_plan
 	made._station = station
+	made._frame_piece = frame_piece
+	made._drum_piece = drum_piece
+	made._drum_pivot = drum_pivot
+	made._drum_origin = drum_pivot.position
 	made._build_points()
 	made._build_sections()
 	return made
@@ -65,7 +81,7 @@ func _exit_tree() -> void:
 
 
 func _process(_delta: float) -> void:
-	if _station == null or _station.drum_pivot == null:
+	if not is_instance_valid(_drum_pivot):
 		return
 	# Brightness only: the points' visibility belongs to the far prop, which hides them once the station is a dot (M7-T69).
 	var level: float = beacon_level() if shown else 0.0
@@ -76,12 +92,12 @@ func _process(_delta: float) -> void:
 	for group: StringName in [StationLightPlan.FRAME_STROBE, StationLightPlan.DRUM_STROBE]:
 		if groups.has(group):
 			_set_gain(group, MARKER_GAIN * flash)
-	var basis: Basis = _station.drum_pivot.transform.basis
+	var basis: Basis = _drum_pivot.transform.basis
 	if not shown or (not _first_frame and basis.is_equal_approx(_drum_basis)):
 		return
 	_drum_basis = basis
 	_first_frame = false
-	var drum_xform: Transform3D = _station.drum_pivot.transform
+	var drum_xform: Transform3D = _drum_pivot.transform
 	for section: Dictionary in sections:
 		if not (section["turning"] as PackedInt32Array).is_empty():
 			_apply(section, drum_xform)
@@ -94,7 +110,7 @@ func set_shown(on: bool) -> void:
 		_set_gain(group, MARKER_GAIN if on else 0.0)  # a dark point is not drawn (the marker shader's cull)
 	for section: Dictionary in sections:
 		if on:
-			_apply(section, _station.drum_pivot.transform)
+			_apply(section, _drum_pivot.transform)
 		else:
 			for material: ShaderMaterial in section["materials"]:
 				material.set_shader_parameter(&"flood_count", 0)
@@ -188,15 +204,15 @@ func _build_points() -> void:
 		node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		node.extra_cull_margin = 16384.0  # the points keep a pixel floor, so they show past their mesh's box
 		var drum: bool = group in [StationLightPlan.DRUM_STEADY, StationLightPlan.DRUM_BLINK, StationLightPlan.DRUM_STROBE]
-		(_station.drum_pivot if drum else _station.frame_piece as Node3D).add_child(node)
+		(_drum_pivot if drum else _frame_piece as Node3D).add_child(node)
 		groups[group] = node
 
 
 # Each hull section that some flood reaches gets its own material copies and its list; the rest keep the shared materials, which
 # carry none. The halls' and bays' inner faces, separate meshes on the shared materials, take only the `inside` floods.
 func _build_sections() -> void:
-	var rest := Transform3D(Basis.IDENTITY, _station.drum_origin)
-	for pair: Array in [[_station.frame_piece, StationHardpoints.FRAME], [_station.drum_piece, StationHardpoints.DRUM]]:
+	var rest := Transform3D(Basis.IDENTITY, _drum_origin)
+	for pair: Array in [[_frame_piece, StationHardpoints.FRAME], [_drum_piece, StationHardpoints.DRUM]]:
 		var piece: RenderPiece = pair[0]
 		if piece == null or piece.sections == null:
 			continue
@@ -228,7 +244,7 @@ func _lit_section(node: MeshInstance3D, body: String, inside: bool) -> Dictionar
 	# A bay's inner faces hang under their section's node, in its frame.
 	var offset: Vector3 = node.position + ((node.get_parent() as Node3D).position if inside else Vector3.ZERO)
 	var box: AABB = Transform3D(Basis.IDENTITY, offset) * node.mesh.get_aabb()
-	var lists: Dictionary = plan.section_floods(body, box, _station.drum_origin, inside)
+	var lists: Dictionary = plan.section_floods(body, box, _drum_origin, inside)
 	if (lists["fixed"] as PackedInt32Array).is_empty() and (lists["turning"] as PackedInt32Array).is_empty():
 		return {}
 	var materials: Array[ShaderMaterial] = []

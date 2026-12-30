@@ -127,7 +127,8 @@ nearest six, MORE (last in page order, its second line "N more") and NONE. The l
 `TargetCategories.LAUNCH_BASES` (a station; later a carrier) whose `home_id` is the player's home (the scenario's `player.home`,
 or the station whose Cobra bay launched it) is pinned first (`summarise`'s `pinned_id`), counting toward the eight; a mission
 with no launch source pins nothing. Keys 1-8 pick by place. `select` returns `{action: target | waypoint | clear_target | clear_waypoint, id, label,
-point}` and closes. `TargetMenuDirector` (a node under `Main`) reads `TargetingController.candidates()` before it pauses
+point}` and closes. A plain beacon becomes the waypoint, never the target. An objective's pick is the waypoint too, and with
+`targets` true (it leads to a ship, the station, a bay or the gate in contact) also the target. `TargetMenuDirector` (a node under `Main`) reads `TargetingController.candidates()` before it pauses
 the tree, since a paused marker is not in play, then carries the pick out after it resumes. `Main` calls its `step` only
 while it is open, with `InputAdapter.sample_radial`'s command.
 

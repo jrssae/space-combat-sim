@@ -208,6 +208,18 @@ func run_checks(ids: Array, check_book: ControlCheckBook, dialog_book: DialogBoo
 		await _seq.wake
 
 
+## From now on the player's flying counts toward the checks `ids` before they open (`ControlCheckRunner.watch`).
+func watch_checks(ids: Array, check_book: ControlCheckBook) -> void:
+	var list: Array[ControlCheck] = []
+	for raw: Variant in ids:
+		var made: ControlCheck = check_book.make(StringName(str(raw))) if check_book != null else null
+		if made == null:
+			push_error("Mission: watch_checks: no control check '%s'" % raw)
+		else:
+			list.append(made)
+	_checks.watch(list)
+
+
 ## Launches the player from wing `wing`'s Cobra bay door `door` and waits for the hand-off: its door opens, it drops from its
 ## rack with the launch camera's shots and is let go with the drum's surface velocity; its wingmen take the arm's other racks.
 ## In a skipped step the player's part jumps to the hand-off (the wingmen go on with theirs) and it returns at once.
@@ -325,7 +337,7 @@ func tick_lines(delta: float) -> void:
 
 ## One tick of the open control checks on `sample`, then what they asked for.
 func tick_checks(delta: float, sample: ControlCheckSample, dialog_book: DialogBook) -> void:
-	if not _ended.call() and _checks.is_active():
+	if not _ended.call() and _checks.wants_samples():
 		_checks.tick(delta, sample)
 		serve_checks(dialog_book)
 
@@ -346,6 +358,9 @@ func serve_checks(dialog_book: DialogBook) -> void:
 			ControlCheckRunner.PASSED:
 				_journal.append("check %s passed" % check_id)
 				print("[mission] check %s passed" % check_id)
+			ControlCheckRunner.ALREADY:
+				_journal.append("check %s already done" % check_id)
+				print("[mission] check %s was done already" % check_id)
 
 
 # A skipped squadron launch is over before its step goes on: a later step may place the player, and a launch still holding the
