@@ -25,11 +25,11 @@ importing this folder; the game plays the built copies in `assets/generated/sfx_
 | `drakh_pulse_gun` | Drakh pulse guns | A clip of the show |
 | `drazi_beam` | Drazi beams | A clip of the show |
 | `earth_beam` | Earth beam weapon | A clip of the show |
-| `engine_capital_burning` | Burning capital ship engines, the Explorer's too | Made from the game's own `main_burst` |
+| `engine_capital_burning` | Burning capital ship engines | Made from the game's own `main_burst` |
 | `engine_falkosi` | Falkosi gravitic drive | A clip of the show |
 | `engine_frazi` | Narn Frazi engines | A clip of the show |
 | `engine_freighter` | Freighter and transport engines | Made from the game's own `main_burst` |
-| `engine_gravitic_large` | Largest gravitic drives, Vorchan, Avioki and the Vorlon capitals | A clip of the show |
+| `engine_gravitic_large` | Largest gravitic drives, Vorchan and Avioki | A clip of the show |
 | `engine_gravitic_medium` | Medium warships’ gravitic drive | A clip of the show |
 | `engine_gravitic_small` | Small cruisers’ gravitic drive | A clip of the show |
 | `engine_maneuvering_jets` | Maneuvering jets | A clip of the show |

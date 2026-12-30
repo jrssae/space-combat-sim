@@ -384,7 +384,7 @@ func follow_player(p_player: Combatant) -> void:
 				play_ui(&"target_blip"))
 
 
-## Gives a ship its gun sounds, its turrets' and its engine voices, as its hull names them (`HullSounds`). A hull without a
+## Gives a ship its gun sounds, its missiles', its turrets' and its engine voices, as its hull names them (`HullSounds`). A hull without a
 ## cannon (a civilian) still gets the last.
 func watch_ship(combatant: Combatant) -> void:
 	if combatant == null:
@@ -398,15 +398,21 @@ func watch_ship(combatant: Combatant) -> void:
 		combatant.cannon.shot_fired.connect(func(_index: int, at: Vector3) -> void:
 			play_shot(shot, at, 0.0, GunSounds.jitter(), owner))
 	if combatant.ship.is_node_ready():
-		_watch_turrets(combatant)
+		_watch_mounts(combatant)
 	else:
-		combatant.ship.ready.connect(_watch_turrets.bind(combatant), CONNECT_ONE_SHOT)  # its mounts come with its hardpoints
+		combatant.ship.ready.connect(_watch_mounts.bind(combatant), CONNECT_ONE_SHOT)  # its mounts come with its hardpoints
 	_add_engine_voices(combatant)
 
 
-# A turret's shot sounds where it leaves the barrel (M5-T21), as its hull names it.
-func _watch_turrets(combatant: Combatant) -> void:
-	var shot: StringName = HullSounds.sound(HullSounds.hull_of(combatant), "turrets", &"turret_fire")
+# A turret's shot sounds where it leaves the barrel (M5-T21), a missile where it hangs, as the hull names them.
+func _watch_mounts(combatant: Combatant) -> void:
+	var hull: StringName = HullSounds.hull_of(combatant)
+	if combatant.missiles != null:
+		var weapon: String = combatant.missiles.weapon.resource_path.get_file().get_basename()
+		var owner: int = CapitalWeaponSounds.owner_of(combatant.get_instance_id(), weapon)  # apart from its guns' voice
+		combatant.missiles.launched.connect(func(at: Vector3, _left: int) -> void:
+			play_shot(HullSounds.gun(hull, weapon), at, 0.0, GunSounds.jitter(), owner))
+	var shot: StringName = HullSounds.sound(hull, "turrets", &"turret_fire")
 	if shot == &"":
 		return
 	for mount: TurretMount in combatant.turrets:

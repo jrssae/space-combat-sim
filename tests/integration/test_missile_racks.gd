@@ -142,6 +142,7 @@ func test_the_switch_reaches_them_all_six_leave_and_a_repair_hangs_them_back() -
 		await wait_physics_frames(2)
 		assert_eq([rack.left, rack.multimesh.visible_instance_count], [ROUNDS - 1 - k, ROUNDS - 1 - k], "one less under the wings")
 	assert_eq(guns.racks.launched, ROUNDS)
+	assert_eq(main.audio.times_played(&"missile_launch"), ROUNDS, "each is heard as it leaves")
 	assert_eq(bolts[0], 0, "no gun fires while the missiles are chosen, nor for the press that sent the last one")
 	assert_false(rack.selected, "empty: the trigger is the guns' again")
 	await _fly(12.0, func() -> bool: return struck[0] >= ROUNDS)

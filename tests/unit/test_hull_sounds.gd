@@ -21,6 +21,7 @@ const GUNS: Dictionary[String, StringName] = {
 	"exile_plasma": &"exile_heavy_plasma_gun", "exile_light_gun": &"exile_light_gun"}
 const HULL_GUNS: Dictionary[StringName, Dictionary] = {
 	&"starfury_aurora": {"pulse_cannon_ef": &"pulse_fire"}, &"starfury_renegade": {"pulse_cannon_ef": &"raider_fighter_gun"},
+	&"ea_thunderbolt": {"ea_missile": &"missile_launch"},
 	&"ea_omega": {"ea_plasma_heavy": &"omega_heavy_gun"}, &"ea_hyperion": {"ea_plasma_heavy": &"hyperion_heavy_plasma_gun"},
 	&"centauri_vorchan": {"centauri_light_particle": &"vorchan_gun"}, &"centauri_primus": {"centauri_light_particle": &"primus_gun"}}
 const ENGINES: Dictionary[StringName, StringName] = {
@@ -31,7 +32,10 @@ const ENGINES: Dictionary[StringName, StringName] = {
 	&"ea_omega": &"engine_capital_burning", &"narn_gquan": &"engine_capital_burning", &"drazi_sunhawk": &"engine_gravitic_small",
 	&"centauri_primus": &"engine_gravitic_medium", &"minbari_sharlin": &"engine_gravitic_large", &"isa_whitestar": &"engine_whitestar",
 	&"isa_victory": &"engine_victory", &"shadow_battlecrab": &"engine_shadow_battlecrab", &"vorlon_heavy_cruiser": &"engine_gravitic_large",
-	&"vorlon_destroyer": &"engine_gravitic_large", &"ea_explorer": &"engine_capital_burning", &"drazi_stormfalcon": &""}
+	&"vorlon_destroyer": &"engine_gravitic_large", &"ea_explorer": &"engine_capital_burning", &"drazi_stormfalcon": &"engine_gravitic_small",
+	&"ea_earthforce_one": &"engine_capital_burning", &"ea_asimov": &"engine_freighter", &"ea_mining_transport": &"engine_freighter",
+	&"raider_strike_carrier": &"engine_freighter", &"shadow_scout": &"engine_shadow_battlecrab", &"varn_exile": &"engine_gravitic_medium",
+	&"varn_exile_corner": &"engine_gravitic_small", &"varn_exile_bridge": &"engine_gravitic_small", &"capital_test_cruiser": &""}
 
 
 func after_each() -> void:

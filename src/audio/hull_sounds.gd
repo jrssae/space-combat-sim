@@ -84,7 +84,8 @@ static func named_sounds() -> Array[StringName]:
 
 
 ## What `hull` has that makes a sound: `{"role", "guns": {weapon id: wired}, "turrets": bool, "interceptors": [ids]}`. The
-## guns are its loadout's weapons and, for a ship with muzzles, its fixed gun; `wired` is whether an event plays its shot.
+## guns are its loadout's weapons and, for a ship with muzzles, its fixed gun; `wired` is whether an event plays its shot (a fighter's
+## missiles have `MissileRack.launched`).
 static func parts_of(hull: StringName) -> Dictionary:
 	var catalog: ShipCatalogData = ShipCatalog.data()
 	var role: String = "capital" if ShipCatalog.is_capital(hull) else String(catalog.role(hull))
@@ -96,6 +97,8 @@ static func parts_of(hull: StringName) -> Dictionary:
 	if role != "capital":
 		var spec: ShipSpec = ShipCatalog.spec_for(hull)
 		var points: Dictionary = _hardpoints(catalog.text(hull, "asset"))
+		if spec != null and spec.missile_weapon != null:
+			guns[spec.missile_weapon.resource_path.get_file().get_basename()] = true
 		if not (points.get("muzzles", []) as Array).is_empty():
 			var fixed: String = spec.weapon.resource_path.get_file().get_basename() if spec != null and spec.weapon != null else ""
 			guns[fixed] = true  # "" when the spec names no gun: `problems` flags it
