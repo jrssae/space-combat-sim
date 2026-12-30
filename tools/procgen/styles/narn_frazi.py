@@ -53,7 +53,7 @@ def _frazi() -> Style:
     materials["canopy_glass"] = Material("fz_canopy", capture_albedo(0x161411), roughness=0.15, smooth=True)
     materials["canopy_frame"] = replace(materials["hull"], name="fz_canopy_frame")  # the hull's green, left out of the cockpit view
     materials["nozzle_throat"] = replace(materials["nozzle_throat"], name="fz_nozzle_throat", albedo=capture_albedo(0x24211F), emissive=(0.0, 0.0, 0.0),
-                                         emissive_strength=0.0)
+                                         emissive_strength=0.0, drive=False)
     materials["fin_lamp"] = Material("fz_fin_lamp", capture_albedo(0x401210), emissive=_lin(FIN_LIGHT), emissive_strength=FIN_LAMP_STRENGTH)
     materials.update({f"cockpit_{part}": Material(f"fz_cockpit_{part}", colour) for part, colour in COCKPIT.items()})
     materials.update({role: m for role, m in EARTHFORCE.materials.items() if role.startswith("cockpit_ind_")})  # the state lamps the game lights by name

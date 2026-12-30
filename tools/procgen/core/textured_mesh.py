@@ -19,6 +19,7 @@ import numpy as np
 
 from ..styles import Style
 from .geometry import Material, Mesh
+from .mesh import DRIVE_REST
 from .glb import GlbJoint, GlbPrimitive, fine_colors, write_glb
 from .color import linear_to_srgb, srgb_to_linear
 from .open_skin import seen_behind
@@ -277,8 +278,8 @@ def seamless_lods_sidecar() -> str:
     texture seam, so its levels of detail stop early unless they are made by shape alone. Godot does not watch the post-import
     script. After editing it, rebuild the assets that name it (``python3 -m tools.procgen build ea_shuttle --out
     assets/generated`` under the write lock), then import: a rebuild replaces Godot's ``.import`` file and forces a reimport; an
-    import alone keeps the old levels."""
-    return f"[remap]\n\nimporter=\"scene\"\n\n[params]\n\nimport_script/path=\"{SEAMLESS_LODS_SCRIPT}\"\n"
+    import alone keeps the old levels. It takes the place of the glb's own settings, so it keeps the points exact as well."""
+    return f"{exact_points_sidecar()}import_script/path=\"{SEAMLESS_LODS_SCRIPT}\"\n"
 
 
 def exact_points_sidecar() -> str:
@@ -316,6 +317,9 @@ def manifest_section(asset_id: str, parts: Sequence[TexturedPart], packed: Packe
             "transmittance": round(float(transmittance), 6),
             "emissive_strength": round(float(surface_emissive_strength(mesh.materials, glass, atlas.markings)), 6),
         })
+        rest = min((m.drive_rest for m in mesh.materials if m.drive), default=DRIVE_REST)
+        if primitive.material.startswith(DRIVE_SURFACE) and rest != DRIVE_REST:
+            surfaces[-1]["rest"] = rest
     return {
         "file": f"{asset_id}.glb",
         "triangles": int(mesh.face_count),

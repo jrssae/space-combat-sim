@@ -362,3 +362,40 @@ func test_the_track_brings_the_second_wave_over_the_doors() -> void:
 	assert_true(seq.first_wave_done_s >= 0.0, "not before")
 	assert_true(await _until(func() -> bool: return hall.track_share(arm) == 1.0, 900), "a whole slot")
 	assert_almost_eq(hall.carriage_transform(bay_name, 2).origin, first.origin, Vector3.ONE * 1e-3, "over the door")
+
+
+# Notes, after everything else in a frame has moved, where the bay's red light shines in the frame of the drum as drawn.
+class LightWatch:
+	extends Node
+
+	var station: Station = null
+	var rig: LightRig = null
+	var lamp: LightEmitter = null
+	var seen: Array[Vector3] = []
+	var ticks: Dictionary = {}
+
+	func _init() -> void:
+		process_priority = 2000
+
+	func _process(_delta: float) -> void:
+		var slot: int = rig.picked().find(lamp)
+		if slot >= 0:
+			seen.append(station.drum_pivot.global_transform.affine_inverse() * (rig.get_node("Slot%d" % (slot + 1)) as OmniLight3D).global_position)
+			ticks[Engine.get_physics_frames()] = true
+
+
+func test_the_bays_lights_ride_the_drum_as_drawn_so_the_towers_do_not_flicker() -> void:
+	await _start()
+	await _ticks(5)
+	var watch := LightWatch.new()
+	watch.station = station
+	watch.rig = LightRig.of(main.launches)
+	watch.lamp = main.launches.hall_light
+	add_child_autofree(watch)
+	# Frames the drum is drawn between two ticks as well as at one.
+	assert_true(await _until(func() -> bool: return watch.ticks.size() >= 12 and watch.seen.size() >= 24, 400), "the light shines")
+	var step_m: float = 0.0
+	for i: int in range(1, watch.seen.size()):
+		step_m = maxf(step_m, watch.seen[i].distance_to(watch.seen[i - 1]))
+	assert_lt(step_m, 0.02, "the light hangs still in the bay from frame to frame, over %d frames of %d ticks" % [watch.seen.size(),
+			watch.ticks.size()])

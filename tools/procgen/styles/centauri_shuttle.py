@@ -5,7 +5,7 @@ manner of the Agamemnon model's textures (a style reference only; nothing is tak
 of darker clouds at three sizes. Gold as the stills show it: lines and small panels over the upper hull, a narrow brass
 strip down the violet spine, a Centauri-style crest either side of it (drawn here, no copied logo), the louvres' tops and
 the wings' leading edges; round red lamps along the wings' trailing edges; the nozzles glow the pink-white of Centauri
-drives.
+drives under thrust.
 
 The maintainer chose option D2 (2026-11-25): a violet (#7540B0) between the earlier, too dark "Centauri violet" (#5A3A86)
 and the too bright #8A44D0, with a touch of the stills' magenta; machinery #3A1F60, gold #DEBA60. Colours are sRGB read off
@@ -60,7 +60,8 @@ def _style(name: str, hull: int, dark: int, gold: int) -> Style:
         "canopy_glass": Material(f"{name}_canopy", capture_albedo(WINDOW_SRGB), metallic=0.3),
         "canopy_frame": Material(f"{name}_canopy_frame", capture_albedo(dark), metallic=0.5),
         "nozzle": Material(f"{name}_nozzle", capture_albedo(0x3A3448), metallic=0.8, roughness=NOZZLE_ROUGHNESS),
-        "nozzle_throat": Material(f"{name}_throat", capture_albedo(0x141218), metallic=0.8, emissive=lin(GLOW_SRGB), emissive_strength=3.0),
+        "nozzle_throat": Material(f"{name}_throat", capture_albedo(0x141218), metallic=0.8, emissive=lin(GLOW_SRGB), emissive_strength=3.0,
+                                  drive=True, drive_rest=0.0),
         "barrel": Material(f"{name}_barrel", capture_albedo(0x3A3448), metallic=0.7),
         "bore": Material(f"{name}_bore", capture_albedo(0x141218)),
         "interior": Material(f"{name}_interior", capture_albedo(0x141218)),

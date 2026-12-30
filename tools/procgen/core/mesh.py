@@ -15,6 +15,9 @@ import numpy as np
 Vec3 = tuple[float, float, float]
 
 
+DRIVE_REST = 0.2  # a gravity drive's glow as it coasts: the shader's `rest` (assets/shaders/hull_drive.gdshader)
+
+
 @dataclass(frozen=True)
 class Material:
     """A surface finish: linear-RGB albedo plus how the sampler should treat it.
@@ -25,7 +28,8 @@ class Material:
     metalness) and the emissive colour and strength reach the textured mesh's maps. A ``lamp`` is a running lamp painted on
     the hull: the textured mesh draws it on a surface of its own, so the game's running-lights switch can put it out. A ``door`` is
     skin over a bay's mouth, drawn on a surface of its own too, so the game can leave it out while the door stands open. A ``drive``
-    is a face that holds the light of a drive with no plume, painted as at full thrust: on a surface of its own the game dims it with the thrust.
+    is a face that holds a drive's light, painted as at full thrust: on a surface of its own the game dims it with the thrust. ``drive_rest``
+    is the share it keeps in a picture of the hull that nobody flies: 0 for a drive that burns, whose nozzles are dark as it coasts.
     """
 
     name: str
@@ -40,6 +44,7 @@ class Material:
     lamp: bool = False
     door: bool = False
     drive: bool = False
+    drive_rest: float = DRIVE_REST
 
     def __post_init__(self) -> None:
         if not self.name:
