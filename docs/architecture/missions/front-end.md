@@ -217,7 +217,9 @@ MenuFrame            _apply_layout(): panels per top page; right panel hidden ->
 SettingsSchema.GROUPS  gameplay (game, flight) | controls | camera_hud (camera, hud) | video (graphics) | audio
                      controls also has `pages`: pad (Controller mapping), keys (Keyboard and mouse mapping)
 MenuScreens          settings() -> SettingsGroupsScreen; settings_screen(group) -> SettingsScreen; mapping(device) -> ControlsScreen
-PauseMenu            Resume | Restart from <label> (a mission with a checkpoint; Restart then reads Restart whole mission) | Restart | Settings | Quit to menu; Settings pushes the same SettingsGroupsScreen
+PauseMenu            Resume | Restart from <label> (a checkpoint; Restart then reads Restart whole mission) | Restart | (free flight:
+                     Change ship, three encounter switches) | Settings (the same SettingsGroupsScreen) | Quit to menu | Quit to desktop;
+                     `quit_game` Callable (unset: AppQuit.request())
 ```
 
 Both hosts push one `SettingsGroupsScreen`; choosing a group emits `push_requested` with its page, so the pause menu and the
@@ -346,7 +348,6 @@ PadDiagram.set_min_width  the compact pause list's pad box is docked to the lowe
                       could not be read (COMPACT_PAD_MIN_WIDTH); the objectives box sits top aligned right of the left
                       column and narrows down to 180 px
 ConfirmScreen         "Quit to desktop?" with No (first, focused) and Yes; B and No step back, Yes emits `confirmed`
-PauseMenu             Resume | Restart | (free flight: Change ship, three encounter switches) | Settings | Quit to menu | Quit to desktop; `quit_game` Callable (unset: AppQuit.request())
 ```
 
 A compact page's description (New game's briefing or scene text, Free flight's note) sits in the right box (`MenuScreen.wide_right`: it takes
