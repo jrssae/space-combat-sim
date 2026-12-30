@@ -202,7 +202,9 @@ impl CapitalRun {
                     gun.tactics.max_time_on_target_s = f64::INFINITY;
                     let v_point = tick.velocity_at(t, aim_point);
                     self.goal = aim_point;
+                    gun.hull_row = Some(t);
                     self.firing = gun.engage(tick, ship, target_id, aim_point, v_point, 0.0, dt, cmd, wish);
+                    gun.hull_row = None;
                     gun.tactics = held;
                     if gun.state != AttackBrainState::APPROACH {
                         self.enter_break(tick, spec, t, aim_point);
