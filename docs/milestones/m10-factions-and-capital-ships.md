@@ -360,19 +360,19 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T334](m10/T334.md) | A | Wings after a change of ship or livery | T315 | Opus | in progress |
 | [T336](m10/T336.md) | A | UI review councils | - | controller | in progress |
 | [T337](m10/T337.md) | A | Menus: scroll bars, debrief | T336 | Opus | in progress |
-| [T338](m10/T338.md) | A | Keyboard map and mouse page | T336 | Opus | not started |
+| [T338](m10/T338.md) | A | Keyboard and mouse page | T336 | Opus | not started |
 | [T339](m10/T339.md) | A | Menu flybys | T162 | Opus | in progress |
-| [T340](m10/T340.md) | A | Tutorial fixes | T326 | Opus | in progress |
+| [T340](m10/T340.md) | A | Tutorial | T326 | Opus | in progress |
 | [T341](m10/T341.md) | A | Checkpoints: tutorial, escort | T340 | Opus | in progress |
 | [T342](m10/T342.md) | A | Escort ship as a target | T326 | Opus | in progress |
-| [T343](m10/T343.md) | A | Small nozzles of the fighters | T129, T50 | Opus | in progress |
+| [T343](m10/T343.md) | A | Fighters' small nozzles | T129, T50 | Opus | in progress |
 | [T344](m10/T344.md) | A | Civilian nozzle glow | T97 | Opus | in progress |
 | [T345](m10/T345.md) | A | Launch tower lights | T140 | Opus | in progress |
 | [T346](m10/T346.md) | A | Season 1 defense grid | T150 | Opus | in progress |
 | [T347](m10/T347.md) | A | Starfuries only in the bay | T313, T334 | Sonnet | in progress |
 | [T348](m10/T348.md) | A | HUD: the review's fixes | T336, T340 | Opus | in progress |
-| [T349](m10/T349.md) | A | Raiders attack capitals | - | Opus | in progress |
-| [T350](m10/T350.md) | A | Free flight fixes | T336 | Opus | in progress |
+| [T349](m10/T349.md) | A | Raiders v. capitals | - | Opus | in progress |
+| [T350](m10/T350.md) | A | Free flight | T336 | Opus | in progress |
 | [T351](m10/T351.md) | A | Plume shapes | T343 | Opus | in progress |
 | [T352](m10/T352.md) | A | Debug overlay off | - | Sonnet | in progress |
 | [T353](m10/T353.md) | A | Every shot visible | T349 | Opus | in progress |
