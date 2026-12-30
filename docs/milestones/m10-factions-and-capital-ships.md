@@ -364,17 +364,18 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T336](m10/T336.md) | A | UI review councils | - | controller | in progress |
 | [T337](m10/T337.md) | A | Menus: scroll bars, debrief | T336 | Opus | in progress |
 | [T338](m10/T338.md) | A | Keyboard map and mouse page | T336 | Opus | not started |
-| [T339](m10/T339.md) | A | Menu views after the show's titles | T162 | Opus | in progress |
+| [T339](m10/T339.md) | A | Menu flybys | T162 | Opus | in progress |
 | [T340](m10/T340.md) | A | Tutorial fixes | T326 | Opus | in progress |
 | [T341](m10/T341.md) | A | Checkpoints: tutorial, escort | T340 | Opus | in progress |
-| [T342](m10/T342.md) | A | Escort ship in the target menu | T326 | Opus | in progress |
-| [T343](m10/T343.md) | A | Small nozzles, Starfury and Thunderbolt | T129, T50 | Opus | in progress |
-| [T344](m10/T344.md) | A | Civilian nozzles glow only under thrust | T97 | Opus | in progress |
-| [T345](m10/T345.md) | A | Launch tower lights flicker | T140 | Opus | in progress |
-| [T346](m10/T346.md) | A | Babylon 5's season 1 defense grid | T150 | Opus | in progress |
-| [T347](m10/T347.md) | A | Only Starfuries in the Cobra bay | T313, T334 | Sonnet | in progress |
+| [T342](m10/T342.md) | A | Escort ship as a target | T326 | Opus | in progress |
+| [T343](m10/T343.md) | A | Small nozzles of the fighters | T129, T50 | Opus | in progress |
+| [T344](m10/T344.md) | A | Civilian nozzle glow | T97 | Opus | in progress |
+| [T345](m10/T345.md) | A | Launch tower lights | T140 | Opus | in progress |
+| [T346](m10/T346.md) | A | Season 1 defense grid | T150 | Opus | in progress |
+| [T347](m10/T347.md) | A | Starfuries only in the bay | T313, T334 | Sonnet | in progress |
 | [T348](m10/T348.md) | A | HUD: the review's fixes | T336, T340 | Opus | not started |
 | [T349](m10/T349.md) | A | Raiders attack capitals | - | Opus | in progress |
+| [T350](m10/T350.md) | A | Free flight fixes | T336 | Opus | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
