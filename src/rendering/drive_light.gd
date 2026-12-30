@@ -1,12 +1,14 @@
 class_name DriveLight
 extends RefCounted
-## The light of a drive that makes no plume (a gravity drive): the faces it is painted on are a surface of their own (`drive`, the
-## generator's `Material.drive`), near and on the far meshes, and `hull_drive.gdshader` draws their glow at the level each engine
-## runs at. The paint is the light at full thrust. One of these a ship; the ship's plume node (`ThrusterVisuals`, `CapitalPlumes`)
-## owns it and hands it the levels, only while they change. Nothing is made for a hull without the surface.
+## The light of a drive painted on its own nozzles, with a plume (a civilian's burning throats) or without (a gravity drive): the faces
+## it is painted on are a surface of their own (`drive`, the generator's `Material.drive`), near and on the far meshes, and
+## `hull_drive.gdshader` draws their glow at the level each engine runs at. The paint is the light at full thrust. One of these a ship;
+## the ship's plume node (`ThrusterVisuals`, `CapitalPlumes`) owns it and hands it the levels, only while they change. Nothing is made
+## for a hull without the surface.
 ##
 ## The material is shared by every ship of the hull; the levels are the meshes' own (`LEVELS`). Where nobody sets them (the hangar's
-## pictures, the low-attention tier) the light rests at `REST`, and a piece broken off the hull has none (`dark`).
+## pictures, the low-attention tier) the light rests at `REST`: a gravity drive's dim glow, or the manifest's `rest`, 0 for a drive that
+## burns. A piece broken off the hull has none (`dark`).
 ##
 ## A hull may light the surface by its beam instead (`lit_by` "beam" in the manifest's entry; `BeamChargeLight` hands it the level). That
 ## light is no engine's, so it goes out with the ship's outside lights.
@@ -63,6 +65,8 @@ static func _material(surface: Dictionary, energy: float, textures: Callable) ->
 	out.shader = SHADER
 	out.resource_name = String(surface.get("name", ""))
 	out.set_shader_parameter(&"emission_energy", energy)
+	if surface.has(String(REST)):
+		out.set_shader_parameter(REST, float(surface[String(REST)]))
 	out.set_meta(&"coat", surface.get("coat", {}))
 	out.set_meta(LIT_BY, surface.get(LIT_BY, ""))
 	var variant: Array = surface.get(VARIANT_LIGHT, [])

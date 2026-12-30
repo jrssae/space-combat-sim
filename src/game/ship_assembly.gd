@@ -113,7 +113,7 @@ static func build(spec: ShipSpec, world: WorldFrame, projectiles_parent: Node3D,
 static func _wire(combatant: Combatant, projectiles_parent: Node3D, console_owner: bool) -> void:
 	var ship: Ship = combatant.ship
 	combatant.thrusters.setup(ship.get_layout(), ship.get_flight_output)
-	if not ship.spec.main_plumes and not ship.spec.dark_drive:
+	if not ship.spec.dark_drive:
 		combatant.thrusters.light_drive(_drawn_hulls(ship), ship.spec.engine_idle_glow)
 	SnoutLight.join(ship, combatant.cannon, _drawn_hulls(ship))
 	combatant.damageable.setup(ship.get_hardpoints().collision, ship.spec.hull_max, combatant.faction,

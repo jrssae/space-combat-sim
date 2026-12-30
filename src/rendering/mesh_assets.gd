@@ -240,11 +240,11 @@ static func load_textured(dir: String, entry: Dictionary, sheen: bool = true) ->
 	return mesh
 
 
-# One textured surface's material: glass, a livery hull's paint or the plain paint.
+# One textured surface's material: glass, a livery hull's paint or the plain paint (a drive's light on any hull: no livery paints it).
 static func _surface_material(dir: String, surface: Dictionary, livery: Dictionary, sheen: bool) -> Material:
 	if bool(surface.get("blend", false)) and not livery.is_empty():
 		return glass_material(dir, surface)
-	if not livery.is_empty():
+	if not livery.is_empty() and not DriveLight.wants(surface):
 		return HullCoat.wear(livery_material(dir, surface, livery), sheen, dir)
 	var starlit: bool = sheen and not bool(surface.get("blend", false))
 	return HullCoat.wear(paint_material(dir, surface, starlit), starlit, dir)

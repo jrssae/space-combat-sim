@@ -1,4 +1,4 @@
-// The light of a drive with no plume (a gravity drive), painted on its own faces of the hull: the hull's four maps as the standard
+// The light of a drive painted on its own faces of the hull (a gravity drive, or the burning throats of a small craft): the hull's four maps as the standard
 // hull material draws them, with the glow at the level its engine runs at. The paint is the light at full thrust. A face follows the
 // engine nearest to it. A picture of the hull with no engines running it (the hangar, the low-attention tier) rests at `rest`.
 // `DriveLight` makes the material and sets the levels.

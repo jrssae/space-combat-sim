@@ -7,7 +7,7 @@ Albedos are linear RGB from the written sRGB scheme (Q19); the green was lifted 
 
 The texture pack (M5-T27; docs/design-references.md, "Narn transport", texture): the hard-used green plating of
 Tal'Quith.JPG and Na'Tan.JPG. Big plates with dark seams and a strong plate-to-plate tint, chipped edges with some bare
-metal, grime and long streaks aft; the light grey cargo box takes the same wear. The engine throats glow orange-white.
+metal, grime and long streaks aft; the light grey cargo box takes the same wear. The engine throats glow orange-white under thrust.
 """
 
 from __future__ import annotations
@@ -39,7 +39,8 @@ NARN = Style(
         "canopy_glass": Material("nr_canopy", capture_albedo(0x10201A)),  # opaque: there is no cockpit inside
         "canopy_frame": Material("nr_canopy_frame", capture_albedo(0x26392F), metallic=0.5),
         "nozzle": Material("nr_nozzle", capture_albedo(0x3A3A36), metallic=0.8),
-        "nozzle_throat": Material("nr_nozzle_throat", capture_albedo(0x141413), metallic=0.8, emissive=_lin(0xFFB070), emissive_strength=3.0),
+        "nozzle_throat": Material("nr_nozzle_throat", capture_albedo(0x141413), metallic=0.8, emissive=_lin(0xFFB070), emissive_strength=3.0,
+                                  drive=True, drive_rest=0.0),
         "barrel": Material("nr_barrel", capture_albedo(0x4A4A44), metallic=0.7),
         "bore": Material("nr_bore", (0.01, 0.01, 0.01)),
         "interior": Material("nr_interior", (0.02, 0.022, 0.02)),

@@ -44,6 +44,14 @@ not braking or a push sideways.
 
 `tests/integration/test_drive_light.gd` says what such a hull still lacks; `test_engine_light.py` finds light left on the `hull` surface at an engine.
 
+## Small craft that burn
+
+A small craft's plumes come from `ThrusterVisuals`, but the light deep in its nozzles is paint, so it needs the drive's surface too, or it
+burns while the ship coasts. In the style, give the throat `drive=True, drive_rest=0.0`: full light under thrust, none without. The build
+writes the 0 as the surface's `rest`, which holds where nobody runs the engines, and gives the throat a chart of its own in the atlas, so a
+thin rim beside it takes up none of the glow. Every civilian that burns is made so; `test_engine_light.py` finds light left on any other
+surface at a civilian's nozzle, near and far, and `test_drive_light.gd` flies one of each.
+
 ## Maneuvering jets
 
 A big ship on a gravity drive may show small jets that burn as it turns (`CapitalJets`, `src/capital/capital_jets.gd`). Its build gives each nozzle a

@@ -121,10 +121,9 @@ class ShuttleChecks:
 
     def test_only_the_crew_shuttle_has_its_levels_of_detail_made_by_shape(self) -> None:
         # Godot 4.8 stops the crew shuttle's own chain at 9 822 triangles (its many small charts).
-        sidecar = self.dir_a / f"{self.asset_id}.glb.import"
-        self.assertEqual(sidecar.is_file(), self.CRAFT.seamless_lods)
-        if self.CRAFT.seamless_lods:
-            self.assertIn('import_script/path="res://tools/import/seamless_lods.gd"', sidecar.read_text())
+        settings = (self.dir_a / f"{self.asset_id}.glb.import").read_text()
+        self.assertEqual('import_script/path="res://tools/import/seamless_lods.gd"' in settings, self.CRAFT.seamless_lods)
+        self.assertIn("meshes/force_disable_compression=true", settings, "the drive's surface keeps its edge on the hull's")
 
     def test_the_hull_is_its_textured_mesh_inside_the_budget(self) -> None:
         # The crew shuttle alone is painted by its home (M10-T97, Q125); the rest of the hull's contract is every civilian's.

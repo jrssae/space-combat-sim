@@ -9,7 +9,7 @@ The texture pack (M5-T27; docs/design-references.md, "Saturn family", texture): 
 paint, as Achilles.jpg, Red Star 9.jpg and Epsilon.JPG show them. Long plates with fine dark seams and a few hatches, a
 light patchwork of tints from plate to plate, edges worn to dark primer rather than bare metal, faint grime and short
 streaks aft of the seams, flat paint. The rim windows glow warm white and the engine throats the blue-white of
-Valjean.JPG; the Skylark's throats take its warm white.
+Valjean.JPG under thrust and are dark as the ship coasts; the Skylark's throats take its warm white.
 """
 
 from __future__ import annotations
@@ -79,7 +79,7 @@ def ea_civilian(overrides: Mapping[str, int] | None = None, engine_glow: int = E
             glow, strength = lin(engine_glow), ENGINE_STRENGTH
             name = name if engine_glow == ENGINE_GLOW else f"{name}_glow_{engine_glow:06x}"
         materials[role] = Material(name, capture_albedo(colour), transmittance=transmittance, paneled=paneled, metallic=metallic,
-                                   emissive=glow, emissive_strength=strength)
+                                   emissive=glow, emissive_strength=strength, drive=role == "nozzle_throat", drive_rest=0.0)
     return Style(
         name="ea_civilian",
         materials=materials,
