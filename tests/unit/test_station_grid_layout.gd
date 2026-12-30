@@ -124,29 +124,31 @@ func test_another_station_or_a_broken_file_has_no_mounts() -> void:
 	DirAccess.remove_absolute(path)
 
 
-func test_the_season_1_layout_has_a_rapid_gun_in_the_heavy_cannons_place_and_nothing_else_changed() -> void:
+func test_the_season_1_layout_has_only_twins_and_interceptors_in_the_same_places() -> void:
 	var today: StationHardpoints = _layout()
 	var older := StationHardpoints.new()
 	assert_eq(older.use_grid_layout(Station.ASSET_ID, StationHardpoints.GRID_LAYOUT_PATH, &"season_1"), "", "the layout reads")
 	assert_eq(older.grid_mounts.size(), today.grid_mounts.size(), "as many mounts")
+	var kinds: Dictionary = {}
 	for i: int in mini(today.grid_mounts.size(), older.grid_mounts.size()):
 		var now: Dictionary = today.grid_mounts[i]
 		var then: Dictionary = older.grid_mounts[i]
 		assert_eq(then["name"], now["name"], "the same places in the same order")
-		assert_ne(then["kind"], "heavy_cannon", "%s is no heavy cannon" % then["name"])
-		if now["kind"] != "heavy_cannon":
+		kinds[then["kind"]] = int(kinds.get(then["kind"], 0)) + 1
+		if now["kind"] in ["light_pulse", "interceptor"]:
 			assert_eq(then, now, "%s is as today" % now["name"])
-	# The rapid gun's door lies in the skin over the middle of the heavy cannon's bay: 1.7 m over the one's pivot (the skin on its
-	# up axis) and 14 m behind the other's, at the middle of a mouth 25 m high whose sill is 2 m under the pivot.
-	var heavy: Dictionary = today.mount("S3-H")
-	var rapid: Dictionary = older.mount("S3-H")
-	assert_eq(rapid["kind"], "rapid_fire")
-	assert_almost_eq(rapid["forward"], heavy["up"], Vector3.ONE * 1e-3, "it opens out of the ramp")
-	assert_almost_eq((rapid["up"] as Vector3).dot(rapid["forward"]), 0.0, 1e-3, "and turns about an axis along it")
-	assert_lt((rapid["up"] as Vector3).z, -0.9, "toward the bow")
-	var bay: Vector3 = (heavy["position"] as Vector3) + (heavy["up"] as Vector3) * 1.7
-	var door: Vector3 = (rapid["position"] as Vector3) - (rapid["forward"] as Vector3) * 14.0 + (rapid["up"] as Vector3) * 10.5
-	assert_lt(door.distance_to(bay), 0.05, "its door is in the middle of the bay")
+			continue
+		# A twin's door lies in the skin over the bay it stands in: the skin is this far behind the pivot (over it, for the heavy
+		# cannon's deck bay), and the middle of the mouth this far up the base.
+		var heavy: bool = now["kind"] == "heavy_cannon"
+		var out: Vector3 = now["up"] if heavy else now["forward"]
+		var bay: Vector3 = (now["position"] as Vector3) + (out * 1.7 if heavy else (now["up"] as Vector3) * 10.5 - out * 14.0)
+		var door: Vector3 = (then["position"] as Vector3) - (then["forward"] as Vector3) * 5.0 + (then["up"] as Vector3) * 12.6
+		assert_almost_eq(then["forward"], out, Vector3.ONE * 1e-3, "%s opens out of the hull as today" % now["name"])
+		assert_almost_eq((then["up"] as Vector3).dot(then["forward"]), 0.0, 1e-3, "%s turns about an axis along the hull" % now["name"])
+		assert_almost_eq((door - bay).dot(out), 0.0, 0.05, "%s: its door is in the skin" % now["name"])
+		assert_lt(door.distance_to(bay), 2.0, "%s: over the middle of the bay" % now["name"])
+	assert_eq(kinds, {"light_pulse": 15, "interceptor": 2}, "15 twins and 2 interceptors, nothing else")
 
 
 func test_todays_grid_is_the_default_and_its_file_as_it_is() -> void:

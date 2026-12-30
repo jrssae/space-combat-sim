@@ -44,10 +44,10 @@ Span x height x depth is the whole mesh, deployed and at rest. Build: `python3 -
 
 ## The ramp's deck (`grid_ramp_deck`)
 
-The season 1 grid has a rapid gun where the heavy turret stands today (architecture §20.3, "Layouts"). That bay is cut 68.4 x 32 m
-and the rapid gun's casemate fills 36 x 25 m of it, so this fixed model, in the rapid gun's own frame, closes the rest: a plate
-0.6 m thick over the hatch leaves' pockets with the casemate's mouth in it, warning stripes round the mouth, two hatches a side
-and a curb that laps 1.2 m over the skin. It stands 0.9 m proud (1 m at its fittings), under Q167's 2 m. Its sizes come from
+The season 1 grid has a twin turret where the heavy turret stands today (architecture §20.3, "Layouts"). That bay is cut 68.4 x 32 m
+and the twin's casemate fills 48 x 29.2 m of it, so this fixed model, in the twin's own frame, closes the rest: a plate 0.6 m thick
+with the casemate's mouth in it, a hatch and a warning stripe a side, and a curb that laps 1.2 m over the skin. It stands 0.9 m
+proud, under Q167's 2 m. Its sizes come from
 `station_ref_grid_bays.BAYS`. Test: `tools/procgen/tests/test_grid_ramp_deck.py`.
 
 Tests: `tools/procgen/tests/test_grid_turrets.py` (the rigs, the firing orders, the stowed and deployed poses, `sized`, one

@@ -488,6 +488,7 @@ func test_the_grids_layout_may_change_a_stops_caption() -> void:
 	assert_string_contains(String(book.plan(hp, 1, "heavy_cannons")[0]["caption"]), "HEAVY CANNON")
 	assert_eq(hp.use_grid_layout(Station.ASSET_ID, StationHardpoints.GRID_LAYOUT_PATH, &"season_1"), "")
 	assert_eq(book.missing_points(hp), PackedStringArray(), "every stop still finds its mounts")
-	var caption: String = String(book.plan(hp, 1, "heavy_cannons")[0]["caption"])
-	assert_string_contains(caption, "RAPID GUN")
-	assert_false(caption.contains("HEAVY"), "no heavy cannon to name")
+	for stop_name: String in ["defense_grid", "heavy_cannons"]:
+		var caption: String = String(book.plan(hp, 1, stop_name)[0]["caption"])
+		assert_string_contains(caption, "TWIN TURRETS")
+		assert_false(caption.contains("HEAVY") or caption.contains("RAPID"), "%s names no gun it does not have" % stop_name)

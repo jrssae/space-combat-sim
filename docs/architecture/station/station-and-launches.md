@@ -245,7 +245,7 @@ data/scenarios/station_launch.json  the player on Alpha 3 with three wingmen
 
 ```
 tools/procgen/core/pieces.py          Tier, write_tiered_piece, clip_mesh: a piece written as runs of its sections, an atlas each
-assets/shaders/station_hull.gdshader  atlas + both tiles in the piece's space; a hashed variant and orientation per tile cell
+assets/shaders/station_hull.gdshader  (its body in station_hull.gdshaderinc) atlas + both tiles in the piece's space; a hashed variant and orientation per tile cell
 src/rendering/station_hull_material.gd StationHullMaterial: a surface whose world_detail says shader: station; swaps both sets
 manifest pieces.<p>.mesh.tiers[]      name, sections, texel_m, atlas_px, area_m2; surfaces hull_<tier>; sections in the tier's files
 ```
