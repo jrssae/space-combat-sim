@@ -226,7 +226,7 @@ Read with `get <provider>.<key>`, list with `state <provider>`. Keys marked writ
 | `debug` | `invulnerable` (writable): the player takes no damage | always |
 | `time` | Sim time, time warp and the engine time scale | always |
 | `game` | The game flow: `state`, the `request` being played and the `last_result` | always |
-| `debrief` | The last mission's debrief: result, reason, time, kills, assists, wing losses, shots fired and hit, accuracy, objectives, `options` (the debrief's choices: `retry`, `front_end`, and `checkpoint` for a lost mission that left one) and `notes` (the lines the mission added) (`none` until a mission ends) | always |
+| `debrief` | The last mission's debrief: result, reason, time, kills, assists, wing losses, shots fired and hit, accuracy, objectives, `options` (the debrief's choices: `mission_list`, `retry`, `front_end` after a win, and `checkpoint` for a lost mission that left one) and `notes` (the lines the mission added) (`none` until a mission ends) | always |
 | `career` | The pilot's standing (M8-T05): `rank` (unassigned, squadron_pilot, squadron_leader) and `course` (the best buoy-course rating: exemplary, par, below_par, buoy_destroyed, none) | always |
 | `controls` | The active control profile, the profile list and unsaved binding changes | always |
 | `fullscreen` | The engine's fullscreen toggle (Alt+Enter, Ctrl+Cmd+F): `held`, the chord's keys not yet let go, which menus and flight read as released | always |
