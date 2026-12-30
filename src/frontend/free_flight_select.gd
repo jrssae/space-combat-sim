@@ -13,7 +13,7 @@ const SWITCHES: Array[Dictionary] = [
 	{"key": &"encounters_allied", "label": "Allied patrols"},
 	{"key": &"encounters_enemy", "label": "Enemy encounters"},
 ]
-const TEXT: String = "Fly the nav buoys at your own pace.\nCivilian traffic: neutral ships, and the station's docking queues and gate runs.\nAllied patrols: Starfuries passing through.\nEnemy encounters: raiders and their carriers.\nAll off is an empty sky."
+const TEXT: String = "Answer calls for help, call Babylon 5 for fighters and commands, and dock at the station or fly through the jumpgate.\nCivilian traffic: neutral ships, and the station's docking queues and gate runs.\nAllied patrols: Starfuries passing through.\nEnemy encounters: raiders and their carriers.\nAll off is an empty sky."
 
 const LIST_TEXT: String = "The ship to fly in free flight.\nBack keeps the one you had."
 
