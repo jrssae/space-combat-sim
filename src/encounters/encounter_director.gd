@@ -160,7 +160,7 @@ func _ready() -> void:
 	_placer.release_ship = _release_ship
 	services.director.ship_destroyed.connect(_on_ship_destroyed)
 	events.ended.connect(func(_event: FreeFlightEvent) -> void: _rest())
-	FreeFlightObjectives.create(services, events)
+	FreeFlightTally.create(services, events, FreeFlightObjectives.create(services, events))
 	EncounterConsole.register(self)
 
 

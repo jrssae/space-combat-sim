@@ -1,0 +1,64 @@
+class_name FreeFlightTally
+extends Node
+## What the player has done in this free flight, for the pause menu: enemies he destroyed, ships he saved, the objectives done and failed,
+## and his own losses. It lasts through a change or a loss of his ship.
+##
+## `FreeFlightEvents`' child. Console: provider `free_tally`.
+
+const PROVIDER: StringName = &"free_tally"
+
+var services: GameServices = null
+var kills: int = 0
+var saved: int = 0
+var done: int = 0
+var failed: int = 0
+var losses: int = 0
+
+
+static func create(p_services: GameServices, events: FreeFlightEvents, objectives: FreeFlightObjectives) -> FreeFlightTally:
+	var made := FreeFlightTally.new()
+	made.name = "FreeFlightTally"
+	made.services = p_services
+	objectives.settled.connect(made._on_settled)
+	events.add_child(made)
+	return made
+
+
+func _ready() -> void:
+	services.director.ship_destroyed.connect(func(lost: Combatant, info: HitInfo) -> void: _on_destroyed(lost.targetable, info))
+	services.director.capital_destroyed.connect(func(lost: CapitalBody, info: HitInfo) -> void: _on_destroyed(lost.targetable, info))
+	services.player_died.connect(func() -> void: losses += 1)
+	if services.pause_menu != null:
+		services.pause_menu.tally_source = lines
+	DebugConsole.registry.register_provider(PROVIDER, ConsoleVars.new({
+		&"kills": {"get": func() -> int: return kills, "doc": "Enemy ships the player destroyed in this flight"},
+		&"saved": {"get": func() -> int: return saved, "doc": "Ships in need that came through with his help"},
+		&"done": {"get": func() -> int: return done, "doc": "Objectives done"},
+		&"failed": {"get": func() -> int: return failed, "doc": "Objectives failed"},
+		&"losses": {"get": func() -> int: return losses, "doc": "Ships he lost"},
+	}), self)
+
+
+func _exit_tree() -> void:
+	DebugConsole.registry.unregister_owner(self)
+
+
+## The pause menu's lines.
+func lines() -> PackedStringArray:
+	return PackedStringArray(["Kills: %d" % kills, "Ships saved: %d" % saved, "Objectives: %d done, %d failed" % [done, failed], "Ships lost: %d" % losses])
+
+
+func _on_destroyed(marker: Targetable, info: HitInfo) -> void:
+	if info != null and marker != null and info.shooter_id != 0 and info.shooter_id == services.ship.flown_body().get_instance_id() \
+			and Factions.is_hostile(services.player_faction, marker.faction):
+		kills += 1
+
+
+func _on_settled(objective: EventObjective, state: StringName) -> void:
+	if state != ObjectiveBook.DONE:
+		failed += 1
+		return
+	done += 1
+	var marker: Targetable = objective.marker()
+	if objective.needs_him and marker != null and not marker.station:
+		saved += 1

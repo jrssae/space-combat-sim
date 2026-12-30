@@ -44,6 +44,8 @@ signal closed
 var bindings_source: Callable = Callable()
 ## A Callable returning the running mission's objectives, `Array[Dictionary]` (`ObjectivesModel`). Unset: none.
 var objectives_source: Callable = Callable()
+## A Callable returning the flight's tally, `PackedStringArray`, shown under the objectives. Unset: none.
+var tally_source: Callable = Callable()
 ## A Callable returning `Game`'s request, for the right panel when no objective shows. Unset: none.
 var request_source: Callable = Callable()
 ## Plays the menu sounds (`play_ui`). Null: silent.
@@ -332,7 +334,8 @@ func right_content() -> Dictionary:
 	var request: Dictionary = request_source.call() if request_source.is_valid() else {}
 	if objectives.is_empty() and request.is_empty():
 		return {"title": "", "lines": []}
-	return ObjectivesModel.content(objectives, request)
+	var tally: PackedStringArray = tally_source.call() if tally_source.is_valid() else PackedStringArray()
+	return ObjectivesModel.content(objectives, request, tally)
 
 
 ## The page's own text, a line per paragraph: under the list while the right panel is hidden, else in the right panel.

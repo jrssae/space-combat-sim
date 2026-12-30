@@ -4,6 +4,8 @@ extends TestSteps
 ## pad drives it with `ui_*` events. A recording stand-in for `Game` takes Restart and Quit.
 
 const SWITCHES: Array[StringName] = [&"encounters_civilian", &"encounters_allied", &"encounters_enemy"]
+# The flight's tally at the end of free flight's right panel, before anything has happened.
+const NO_TALLY: PackedStringArray = ["Kills: 0", "Ships saved: 0", "Objectives: 0 done, 0 failed", "Ships lost: 0"]
 
 var _switches_were: Dictionary = {}
 var main: Main
@@ -112,7 +114,7 @@ func test_a_pause_switch_flips_its_setting_and_leaves_what_is_in_play() -> void:
 		assert_eq(bool(game.flow.request["encounters"]), i < 2, "a restart repeats what is on now")
 		await _pad(&"ui_down")
 	assert_true(_menu().is_open(), "a switch keeps the menu open")
-	assert_eq(_menu().frame().objectives_panel().shown_lines()[-1], "Encounters: off")
+	assert_eq(_menu().frame().objectives_panel().shown_lines()[1], "Encounters: off")
 	_menu().close()
 	await _ticks(20)
 	assert_eq(main.services.ships.alive(), flying, "it flies on")
@@ -330,11 +332,11 @@ func test_the_escape_key_is_the_pause_action_and_does_not_count_twice() -> void:
 func test_the_right_panel_says_free_flight_and_whether_encounters_are_on() -> void:
 	game.flow.request = GameFlow.make_request(&"free_flight", &"free_flight", true)
 	await _open()
-	assert_eq(_menu().frame().objectives_panel().shown_lines(), PackedStringArray(["Free flight", "Encounters: on"]))
+	assert_eq(_menu().frame().objectives_panel().shown_lines(), PackedStringArray(["Free flight", "Encounters: on"]) + NO_TALLY)
 	await _tap(InputAdapter.PAUSE)
 	game.flow.request = GameFlow.make_request(&"free_flight", &"free_flight", false)
 	await _open()
-	assert_eq(_menu().frame().objectives_panel().shown_lines(), PackedStringArray(["Free flight", "Encounters: off"]))
+	assert_eq(_menu().frame().objectives_panel().shown_lines(), PackedStringArray(["Free flight", "Encounters: off"]) + NO_TALLY)
 
 
 func test_a_missions_objectives_fill_the_right_panel() -> void:
@@ -348,7 +350,7 @@ func test_a_missions_objectives_fill_the_right_panel() -> void:
 	game.flow.request = GameFlow.make_request(&"mission", &"civilian_escort")
 	await _open()
 	assert_eq(_menu().frame().objectives_panel().shown_lines(), PackedStringArray([
-		"[ ] Defend the buoy", "[x] Clear the raiders", "[!] Save the wing (optional)"]), "hidden ones are not shown")
+		"[ ] Defend the buoy", "[x] Clear the raiders", "[!] Save the wing (optional)"]) + NO_TALLY, "hidden ones are not shown")
 
 
 func test_the_running_missions_objectives_are_wired_in_from_main() -> void:

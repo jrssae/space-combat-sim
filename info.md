@@ -271,6 +271,7 @@ Read with `get <provider>.<key>`, list with `state <provider>`. Keys marked writ
 | `raiders` | The raider pool: size, free, alive, a list with hull and range, and the selected one's brain | in flight |
 | `capital_encounters` | Free flight's capital encounters: `phase` (waiting, playing, leaving), `event`, `next_in_s`, `built` (the events whose fleets wait), `begun`, `wrecks`, `build_ms` | free flight |
 | `free_events` | Free flight's one event at a time: the event in progress (`now`), how many are (`open`: more than one only when the console forced one), how long it has lasted and may last (`since_s`, `most_s`), the last one and how it ended (`last`), the objectives it gives the player (`objectives`), and how many have begun (`begun`) | free flight |
+| `free_tally` | What the player did in this free flight, as the pause menu shows it: `kills`, `saved`, `done`, `failed`, `losses` | free flight |
 | `encounters` | Free-flight encounters: on, pools built, seed, interval, cap, ships in play by kind, the next event and its time, the one waiting, events started, ships released, the last event, the release check's work, the pools' build time, and the events through the jumpgate and ships waiting for it (`gate_events`, `gate_in_transit`) | free flight |
 | `allies` | The allied pool, the same way | in flight |
 | `belts` | The scenario's asteroid belts: belts, rocks, collision spheres and the multimeshes drawing them | in flight |
