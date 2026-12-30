@@ -53,7 +53,7 @@ player's ship; that history is in the M3 and M4 milestone files.
 | guns (`starfury.fury_guns`) | a keel box along the centre line (0.5 m wide, 0.53 m deep, pointed prow at z = -4.72); per side a 2.65 m fairing (0.46 x 0.45 m), a gun block, the main barrel (r 0.12, 1.05 m; the muzzle) above a second barrel (r 0.11) | barrels at x = +-0.72, y = -1.38; muzzles z = -4.65 | 2 000 kg |
 | fittings (`starfury.fury_fittings`) | per side a thruster block on the flank under the deck's cheek with two forward ports; a pointed teardrop fairing (r 0.4, 3.1 m) along the lower flank; a wedge fairing filling the corner between the upper flank and the deck | block z = -4.1 .. -3.1, teardrop tip z = -3.6 | 0 (no collision) |
 | struts x4 (`starfury.fury_strut`) | a deck plate (0.32-0.46 m thick, chamfered edges) from the centre line out to the pod: a notch over the canopy, cheeks to z = -4.27, a 55 deg then 33 deg swept leading edge, a tooth in the trailing edge at x = 2-2.8; a brace plate climbing from the fuselage's shoulder (upper arms) or lower flank (lower arms); from x = 2.9 the two are one beam with a 22 cm slot along both edges, ladder rungs every 0.3 m and a dark slot floor; six 0.3 m hazard bands behind the leading edge | x = 0 .. 4.95 (into the pod), about 23 deg above/below horizontal | 1 500 kg each |
-| pods x4 (`starfury.fury_pod`) | 5.64 m lathe: a 0.41 m ring face (light ring, recessed dark disc, retro bell 0.1 / 0.19 m), widening to r 0.615, a groove, the long body widening to r 0.93, a second groove, the rear housing tapering to a 0.565 m face round the main bell (0.3 / 0.43 m, 0.55 m); two rings of eight clamps, eight rails on the rear housing; at the knuckle (1 m ahead of the centre) the two side nozzles, one up (down on the lower pods) and one outboard, each a flared column to a dark-mouthed 0.3 m cap 1.44 m from the axis; collision capsule r 0.928 | centres (+-5.53, +-2.295, 0.25) | 5 000 kg each |
+| pods x4 (`starfury.fury_pod`) | 5.64 m lathe: a 0.41 m ring face (light ring, recessed dark disc, retro bell 0.1 / 0.19 m), widening to r 0.615, a groove, the long body widening to r 0.93, a second groove, the rear housing tapering to a 0.565 m face round the main bell (0.3 / 0.43 m, 0.55 m); two rings of eight clamps, eight rails on the rear housing; at the knuckle (1 m ahead of the centre) the two side nozzles, one up (down on the lower pods) and one outboard, each a flared column that ends as the pod's nose does, smaller: a light ring, a recessed dark disc and a bell (0.16 / 0.17 m) 1.44 m from the axis, its throat dark; collision capsule r 0.928 | centres (+-5.53, +-2.295, 0.25) | 5 000 kg each |
 | claws x4 (`starfury.fury_claw`) | the outboard pincer: a plate bent along its length over the pod's outboard flank (top band and side), splitting at 3 m into an upper and a lower prong that reach 4.65 m behind the pod centre; the inboard blade, bent the same way under the strut, splitting into two short prongs; each blade on a mount like the reference's: two ribs along the pod, an arm slanting out from between them and a head plate under the blade, so no part of the ship stands free (`test_loose_pieces.py`) | pod frame, mirrored with the pod | 1 000 kg each |
 
 Overall: 9.83 m long (the keel box's prow to the claw tips), 15.39 m across the claws, 7.47 m tall: the reference's
@@ -127,7 +127,7 @@ Schema (all vectors `[x, y, z]`, numbers rounded to 5 decimals), unchanged from 
  "pods": [{"name": "ur", "side": "right", "center": [...],
            "main":  {"position": [...], "exhaust": [0, 0, 1],  "radius": 0.43},
            "retro": {"position": [...], "exhaust": [0, 0, -1], "radius": 0.19}}, "... lr, ul, ll"],
- "rcs": [{"name": "ur_px", "pod": "ur", "position": [...], "exhaust": [1, 0, 0], "radius": 0.26,
+ "rcs": [{"name": "ur_px", "pod": "ur", "position": [...], "exhaust": [1, 0, 0], "radius": 0.17,
           "tags": ["sway_left", "roll_left"]}, "... 16 entries"],
  "collision": [{"name": "fuselage", "type": "box", "position": [...], "size": [1.872, 2.3, 4.08], "basis": {"x": [...], "y": [...], "z": [...]}},
                {"name": "gun_mount", "type": "box", "...": "..."},
@@ -225,7 +225,7 @@ not change: the liveries still paint over the maps per ship, and the allies' Sta
 The maintainer asked for metal, not plastic (2026-11-13). The Starfury bakes with `EARTHFORCE_FIGHTER`
 (`tools/procgen/styles/earthforce.py`): the same colours as `EARTHFORCE` (every albedo, glow and the glass unchanged; the nav
 buoy keeps `EARTHFORCE`), with metallic and roughness per material. The plating reads as painted metal and the working metal as
-bare. Both texture sets (high and low) carry it. Generator version 11.
+bare. Both texture sets (high and low) carry it. Generator version 11; 12 set the bells in the side nozzles (`ef_nozzle_throat_cold`: the same throat without its glow).
 
 | Material | Where | Metallic | Roughness |
 |---|---|---|---|
@@ -319,7 +319,9 @@ above, plus a far mesh.
   thrust the same, top rates 64, 64 and 96 deg/s, hull 360. The mass and inertia are the hull's own (`mass_kg`, `inertia_estimate_kg_m2`). Far off it fights with
   `tier_hit_scale` 2.3: losses of 1.5 Starfuries' hull to one of its own, 1.6 in full.
 - **Engines and jets.** Four pods (`ur`, `lr`, `ul`, `ll`), each with a main bell in the engine unit behind it and a braking jet in its nose, whose plumes are warm
-  yellow with a halo (`ShipSpec.retro_glow_color`, `JetHalos`); 20 side jets, so every turn and slide shows one. `engine_units` lists each engine, its
+  yellow with a halo (`ShipSpec.retro_glow_color`, `JetHalos`). Three small nozzles about each pod's middle, out, up and down, each a round bell (0.095 m) in the
+  main ones' form in the model's eight-sided outlet; the ship's 12 small plumes leave those alone, one a side, and every turn and slide shows some. The bells are
+  drawn, never weighed (`drawn`), so no mass or hardpoint moves with them. `engine_units` lists each engine, its
   prongs and its fin as one part with the shaft it can turn about; nothing turns them in the game yet.
 - **Missiles.** A rack under each lower wing; `missile_stations` lists where the six hang, in the order they are fired. One round is a file of its own
   (`missile.obj`, `parts/thunderbolt_missile.py`: 2.5 m, 320 triangles, four fins), which the game draws at every station still full and takes away as it is fired

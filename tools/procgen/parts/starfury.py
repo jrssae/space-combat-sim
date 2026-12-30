@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -191,33 +191,43 @@ def thick_polyline(points: np.ndarray, thickness: float) -> np.ndarray:
 
 # --- the engine pod ---------------------------------------------------------------------------
 BURNER_OFF_THROAT_M = 0.12  # clear of the main bell's throat plate
+THROAT_PLATE_M = 0.08  # a small bell's throat plate, up from its base (as ``nozzle`` has it)
 
 
 @dataclass(frozen=True)
 class KnuckleSpec:
-    """A flared cone standing out of the pod at its knuckle, along ``roll_deg`` (degrees from +X
+    """A flared column standing out of the pod at its knuckle, along ``roll_deg`` (degrees from +X
     towards +Y) at ``z``: ``profile`` is ``(height from the pod axis, radius)`` from inside the
-    body out to the tip; the cone is ``stretch`` times longer along Z than across at its base,
-    easing to round at ``round_from`` (a height). Its dark-centred cap is a side nozzle's mouth."""
+    body out to its end face; the column is ``stretch`` times longer along Z than across at its base,
+    easing to round at ``round_from`` (a height). Its end is a side nozzle, the pod's own ends at a smaller size: a light
+    ring, a dark disc ``recess`` deep inside ``ring_r``, and the ``bell``, whose lip stands ``proud`` of the ring."""
 
     roll_deg: float
     z: float
     profile: Profile
+    ring_r: float
+    bell: NozzleSpec
     stretch: float = 1.8
     round_from: float = 1.1
+    recess: float = 0.06
+    proud: float = 0.02
+
+    def __post_init__(self) -> None:
+        if not self.mouth_r + self.bell.wall < self.ring_r < self.profile[-1][1]:
+            raise ValueError("the side bell must fit inside its ring")
 
     @property
     def tip(self) -> Anchor:
-        """The middle of the cap (pod frame), exhausting away from the pod's axis."""
+        """The middle of the bell's exit (pod frame), exhausting away from the pod's axis."""
         a = math.radians(self.roll_deg)
-        # Rounded, so a cone along an axis exhausts exactly along it.
+        # Rounded, so a column along an axis exhausts exactly along it.
         out = np.round([math.cos(a), math.sin(a), 0.0], 12) + 0.0
-        return Anchor(self.profile[-1][0] * out + np.array([0.0, 0.0, self.z]), out)
+        return Anchor(round(self.profile[-1][0] + self.proud, 9) * out + np.array([0.0, 0.0, self.z]), out)
 
     @property
     def mouth_r(self) -> float:
-        """The radius of the cap's dark middle."""
-        return self.profile[-1][1]
+        """The bell's exit radius."""
+        return self.bell.exit_r
 
 
 @dataclass(frozen=True)
@@ -320,28 +330,38 @@ def _pod_shell(spec: FuryPodSpec, style: Style) -> Mesh:
 
 
 def _knuckle(spec: KnuckleSpec, style: Style) -> Mesh:
-    """A flared cone along local +Z (lathe), stretched along the pod axis near its base, turned
-    out along ``roll_deg``; the tip is a dark-centred cap."""
-    hull, dark = style.material("hull"), style.material("hull_dark")
-    prof = list(spec.profile)
-    materials = [hull] * (len(prof) - 2) + [dark]
-    mesh = lathe([(h, r) for h, r in prof] + [(prof[-1][0], 0.0)], 32, materials + [dark], creases={len(prof) - 2, len(prof) - 1})
-    v = mesh.vertices.copy()
-    # Stretch along the pod axis (local Y after the turn below) where the cone is low.
-    h = v[:, 2]
-    k = 1.0 + (spec.stretch - 1.0) * np.clip((spec.round_from - h) / (spec.round_from - prof[0][0]), 0.0, 1.0)
+    """A flared column along local +Z (lathe), stretched along the pod axis near its base, turned
+    out along ``roll_deg``; its end is a light ring round a recessed dark disc that holds a small bell."""
+    hull, dark, throat = style.material("hull"), style.material("hull_dark"), style.material("nozzle_throat")
+    # The small jets burn in puffs of their own, so their throats carry no steady glow: the plume lights them.
+    cold = replace(throat, name=f"{throat.name}_cold", emissive=(0.0, 0.0, 0.0), emissive_strength=0.0)
+    prof, bell = list(spec.profile), spec.bell
+    face = prof[-1][0]
+    floor = face - spec.recess
+    base = face + spec.proud - bell.length
+    n = len(prof)
+    column = lathe([*prof, (face, spec.ring_r)], bell.segments, hull, creases={n - 2, n - 1})
+    # The end goes from the ring down to the disc and on to the bell's throat plate as one surface: the bell's wall starts at the
+    # disc, so nothing of it is hidden, and so short a bell needs no curve.
+    line = [(face, spec.ring_r), (floor, spec.ring_r), (floor, bell.radius_at(floor - base) + bell.wall),
+            (base + bell.length, bell.exit_r + bell.wall), (base + bell.length, bell.exit_r),
+            (base + THROAT_PLATE_M, bell.radius_at(THROAT_PLATE_M)), (base + THROAT_PLATE_M, 0.0)]  # fmt: skip
+    end = lathe(line, bell.segments, [dark, dark, style.material("nozzle"), style.material("nozzle"), cold, cold], creases=range(1, 6))
+    v = column.vertices.copy()
+    # Stretch along the pod axis (local Y after the turn below) where the column is low; its end is round and keeps its own chart.
+    k = 1.0 + (spec.stretch - 1.0) * np.clip((spec.round_from - v[:, 2]) / (spec.round_from - prof[0][0]), 0.0, 1.0)
     v[:, 1] *= k
     a = math.radians(spec.roll_deg)
     radial = np.array([math.cos(a), math.sin(a), 0.0])
     basis = np.column_stack([np.cross([0.0, 0.0, 1.0], radial), [0.0, 0.0, 1.0], radial])  # local x, y (pod z), z (out)
-    mesh = Mesh(v, mesh.faces, mesh.face_material, mesh.materials)
+    mesh = Mesh.concatenate([Mesh(v, column.faces, column.face_material, column.materials), end])
     return mesh.transformed(basis, [0.0, 0.0, spec.z])
 
 
 def fury_pod(spec: FuryPodSpec, style: Style) -> Part:
-    """Shell, main bell (+Z), retro bell (-Z), clamp rings, rails and knuckle cones. Anchors:
+    """Shell, main bell (+Z), retro bell (-Z), clamp rings, rails and the knuckles' side nozzles. Anchors:
     ``center``, ``front``, ``rear``, ``main`` and ``retro`` (bell exits, exhaust directions),
-    ``main_burner`` (just off the main bell's throat plate) and ``side_<k>`` (each knuckle's mouth). The
+    ``main_burner`` (just off the main bell's throat plate) and ``side_<k>`` (each side bell's exit). The
     main exit is the rearmost point and the retro exit the foremost. One capsule along Z."""
     panel, dark = style.material("hull_panel"), style.material("hull_dark")
     main = nozzle(spec.main, style).translated([0.0, 0.0, spec.rear_z - spec.main.length])
