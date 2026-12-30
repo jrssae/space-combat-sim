@@ -29,6 +29,8 @@ var scene_parent: Node = null
 ## The pilot's standing (M8 D79), read from `career_path` at start and saved when a mission earns a rank.
 var career: Career = Career.new()
 var career_path: String = CareerStore.DEFAULT_PATH
+## The view behind the main menu, drawn at launch (`MenuViewPick`); the console may change it.
+var menu_view: StringName = MenuViewPick.HALL
 
 # The menu's shaders are built once a run: coming back to it finds them ready.
 var _menu_warmed: bool = false
@@ -56,6 +58,7 @@ func boot(engine_args: PackedStringArray, user_args: PackedStringArray, headless
 	var skip: bool = settings != null and bool(settings.get_value(&"skip_front_end"))
 	var route: Dictionary = GameFlow.boot_route(engine_args, user_args, headless, skip)
 	if not route["straight"]:
+		menu_view = MenuViewPick.at_launch(user_args)
 		show_front_end()
 		return
 	var wanted: String = route["scenario"]
@@ -207,6 +210,8 @@ func _show_scene(path: String) -> void:
 		return
 	if &"game" in node:
 		node.set(&"game", self)
+	if &"menu_view" in node:
+		node.set(&"menu_view", menu_view)
 	if first_menu:
 		node.set(&"warm_up", true)
 		node.set(&"plate", plate)

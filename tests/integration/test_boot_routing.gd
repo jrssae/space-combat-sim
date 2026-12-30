@@ -85,6 +85,13 @@ func test_a_windowed_launch_shows_the_front_end() -> void:
 	assert_has(menu.option_ids(), &"quit")
 
 
+func test_the_launch_draws_the_menus_view_and_hands_it_over() -> void:
+	await _boot(["--menu-view=season4"])
+	assert_eq(game.menu_view, MenuViewPick.SEASON_4)
+	assert_eq((_shown() as FrontEnd).menu_view, MenuViewPick.SEASON_4)
+	assert_eq((_shown() as FrontEnd).backdrop().id(), MenuViewPick.SEASON_4)
+
+
 func test_every_scripted_run_goes_straight_to_main_with_the_scenario_setting() -> void:
 	var cases: Array[Array] = [
 		[[], true, false, "headless"],
