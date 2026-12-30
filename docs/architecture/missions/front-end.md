@@ -147,8 +147,9 @@ setting whose schema entry has an `arg` can be set so, `SettingsSchema.from_args
   Babylon 5 the order the comms menu gives (`StationCommands.run`): Control answers, and those that went home (`WingDirector.sent_home`)
   launch from their arm under their callsigns and form up. A refused launch is not tried again by itself; a hostile station is not asked.
 - **The wing in the launch bay (M10-T313).** In free flight a lone launch from a Cobra arm leaves the arm's other carriages holding
-  the rest of the wing (`LaunchRackWing`): the player's type and paint, numbered 2 to 12, unlit. They are meshes only (no ship, no
-  target), stay when the player leaves, are redrawn after a change of ship or livery, and go when real fighters launch from that arm.
+  the rest of the wing (`LaunchRackWing`): Starfuries in wing paint, numbered 2 to 12, unlit, whatever the player flies
+  (`LaunchWings.craft_of` picks the station wings' hull). They are meshes only (no ship, no
+  target), stay when the player leaves, are redrawn on a change of ship or livery, and go when real fighters launch from that arm.
 - **Loading.** Leaving the loading screen mid-load collects the threaded request; a failed load is collected too. `Game` refuses a scene
   it cannot build instead of failing on a null.
 - **Sky.** The front end's camera has the rig's far plane (50 km): the sky sphere is 20 km across and a default far plane clips the stars.
