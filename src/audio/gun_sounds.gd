@@ -19,7 +19,10 @@ const BY_WEAPON: Dictionary[String, StringName] = {
 	"isa_neutron_cannon": &"gun_light",
 }
 ## How much louder a bigger gun plays, dB on top of its `SoundMix` level (the station grid's heavy cannon's +6 the top).
-const VOLUME_DB: Dictionary[StringName, float] = {&"gun_light": 1.0, &"gun_medium": 3.0, &"gun_railgun": 3.0, &"gun_heavy": 6.0}
+const VOLUME_DB: Dictionary[StringName, float] = {&"gun_light": 1.0, &"gun_medium": 3.0, &"gun_railgun": 3.0, &"gun_heavy": 6.0,
+		&"omega_heavy_gun": 6.0, &"hyperion_heavy_plasma_gun": 6.0, &"exile_heavy_plasma_gun": 6.0,
+		&"nova_pulse_gun": 3.0, &"narn_particle_gun": 3.0, &"primus_gun": 3.0, &"vorchan_gun": 3.0, &"drakh_pulse_gun": 3.0,
+		&"xill_gun": 3.0, &"warlock_railgun": 3.0, &"whitestar_pulse_gun": 1.0, &"shadow_scout_gun": 1.0, &"exile_light_gun": 1.0}
 ## Every shot plays a little off its pitch, so a burst does not drone.
 const PITCH_JITTER: float = 0.04
 

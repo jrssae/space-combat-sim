@@ -1,8 +1,8 @@
 class_name GunPods
 extends RefCounted
 ## A freighter's cargo pods that hide turrets (EAS Jack-in-the-Box): two in each, stowed behind their doors until the ship is ordered to
-## open its pods. Shut, the ship is a freighter to whoever looks for prey and its other turrets answer attackers as any freighter's do;
-## open, it is a warship and every turret goes for the hostiles in reach. Its interceptors work either way.
+## open its pods. Shut, the ship is a freighter to whoever looks for prey; open, it is a warship. Every turret that is out, on the hull or in
+## an open pod, goes for the hostiles in reach unless it is ordered to cease fire. Its interceptors work either way.
 ##
 ## A pod takes hits of its own: a shot that lands on it takes its points off the pod and `subsystem_hull_share` of them off the hull, as
 ## `CraftParts` has it. At 0 it is shot off, with its two turrets, open or shut; the pods are never cargo (`FreighterCargo.hides_guns`).
@@ -34,7 +34,7 @@ var _boxes: Dictionary[String, AABB] = {}
 # What takes the hits that land on no pod: the hull's own rule, or none.
 var _next: Callable = Callable()
 var _hull_share: float = 0.5
-# The turrets' orders: hold their fire. Whether they hunt follows from the pods.
+# The turrets' order to hold their fire.
 var _hold: bool = false
 
 
@@ -90,16 +90,11 @@ func hold_fire(on: bool) -> void:
 	push()
 
 
-## Tells the core the turrets' orders; told again each tick by whoever flies the ship, since a core may be new.
+## Tells the core the turrets' orders: they go for any hostile in reach (a stowed one cannot). Told to each core its turrets join.
 func push() -> void:
-	var sim: SimCore = SimCore.current()
+	var sim: SimCore = _mounts[0].bound_sim()
 	if sim != null and sim.core != null:
-		sim.core.set_ship_turret_orders(_ship.get_instance_id(), _hold, hunts())
-
-
-## Whether the turrets go for any hostile in reach.
-func hunts() -> bool:
-	return ordered_open and left() > 0
+		sim.core.set_ship_turret_orders(_ship.get_instance_id(), _hold, true)
 
 
 func state() -> State:
@@ -163,6 +158,8 @@ func _wire(combatant: Combatant, hidden: Array[TurretMount]) -> void:
 	_hull.hit_router = _route
 	_hull.restored.connect(restore)
 	_show_as()
+	hidden[0].bound.connect(push)
+	push()
 
 
 # Takes hit `info` by the pod it struck, or hands it to the hull's own rule; returns the hull points it removed.

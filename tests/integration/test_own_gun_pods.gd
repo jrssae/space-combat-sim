@@ -92,9 +92,9 @@ func test_the_turrets_take_a_warships_orders() -> void:
 	assert_true(_exec("shipcmd turrets cease").ok)
 	await _ticks(2)
 	assert_eq(int(core.turret_focus(body)), 0)
-	assert_eq(int(core.ship_turret_orders(body)), 1, "every gun holds its fire")
+	assert_eq(int(core.ship_turret_orders(body)), 3, "every gun holds its fire")
 	assert_true(_exec("shipcmd turrets will").ok)
-	assert_eq(int(core.ship_turret_orders(body)), 0)
+	assert_eq(int(core.ship_turret_orders(body)), 2, "and goes for any hostile again")
 
 
 func test_the_console_orders_the_pods_and_the_provider_tells_how_they_stand() -> void:
@@ -124,7 +124,7 @@ func test_a_respawn_gives_a_whole_ship_with_its_pods_shut_and_its_guns_at_will()
 	assert_eq(pods.left(), 4)
 	assert_eq(pods.state(), GunPods.State.SHUT)
 	assert_eq(main.own_ship.pods.order(), TurretOrders.Order.AT_WILL)
-	assert_eq(int(SimCore.current().core.ship_turret_orders(main.ship.get_instance_id())), 0)
+	assert_eq(int(SimCore.current().core.ship_turret_orders(main.ship.get_instance_id())), 2)
 
 
 func test_an_ordinary_freighter_has_no_such_orders() -> void:

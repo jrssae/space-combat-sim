@@ -1,25 +1,41 @@
 extends GutTest
 ## Every hull's sounds as data (M10-T123, `HullSounds`): each catalogue hull names a sound for every part it has, each name is
-## a sound that exists, and the recorded choices are the rules every hull played before the blocks, so nothing sounds
-## different. The check itself fails on a missing sound, a part without one, a jump slot and a sound on a part no event plays.
+## a sound that exists, and the hulls play the sounds picked for them. The check itself fails on a missing sound, a part without one, a jump slot and a sound on a part no event plays.
 
 const OMEGA: StringName = &"ea_omega"
 const STARFURY: StringName = &"starfury_aurora"
 const SATURN: StringName = &"saturn_3_freighter"
-## The capitals whose death is heard, each with its sound.
-const CAPITAL_DEATHS: Dictionary[StringName, StringName] = {&"raider_strike_carrier": &"explosion_capital",
-		&"centauri_vorchan": &"explosion_capital", &"centauri_vorchan_ii": &"explosion_capital",
-		&"centauri_primus": &"explosion_capital", &"centauri_primus_driver": &"explosion_capital", &"minbari_sharlin": &"explosion_capital", &"isa_whitestar": &"explosion_capital",
-		&"isa_victory": &"explosion_capital", &"brakiri_avioki": &"explosion_capital",
-		&"narn_gquan": &"explosion_capital", &"narn_jadul": &"explosion_capital", &"narn_jastat": &"explosion_capital", &"ea_asteroid_base": &"explosion_capital", &"ea_asteroid_colony": &"explosion_capital",
-		&"io_transfer_station": &"explosion_capital", &"drakh_raider": &"explosion_capital", &"drazi_sunhawk": &"explosion_capital",
-		&"ea_explorer": &"explosion_capital",
-		&"drazi_stormfalcon": &"explosion_capital", &"drazi_warbird": &"explosion_capital", &"vree_xill": &"explosion_capital",
-		&"shadow_battlecrab": &"explosion_capital", &"shadow_battlecrab_1500": &"explosion_capital",
-		&"shadow_battlecrab_2000": &"explosion_capital", &"shadow_scout": &"explosion_capital", &"drakh_carrier": &"explosion_capital",
-		&"vorlon_destroyer": &"explosion_capital", &"vorlon_heavy_cruiser": &"explosion_capital",
-		&"varn_exile": &"explosion_capital", &"varn_exile_corner": &"explosion_capital", &"varn_exile_bridge": &"explosion_capital",
-		&"centauri_blockade_platform": &"explosion_capital", &"ea_aegis": &"explosion_capital", &"narn_defense_platform": &"explosion_capital"}
+## Weapons and the shot they play on every hull that has them; the picks that differ by hull are in `HULL_GUNS`.
+const GUNS: Dictionary[String, StringName] = {
+	"raider_plasma": &"raider_fighter_gun", "nial_fusion": &"minbari_fighter_gun", "minbari_flyer_plasma": &"minbari_fighter_gun",
+	"frazi_gun": &"frazi_gun", "sky_serpent_gun": &"sky_serpent_gun", "vorlon_fighter_lance": &"vorlon_fighter_gun",
+	"shadow_fighter_ball": &"shadow_fighter_gun", "sentri_gun": &"raider_fire", "falkosi_bolt": &"raider_fire",
+	"ea_sweep_beam": &"earth_beam", "ea_particle_cannon": &"earth_beam", "ea_particle_cannon_heavy": &"warlock_beam",
+	"ea_railgun": &"warlock_railgun", "ea_pulse_cannon_swivel": &"nova_pulse_gun", "ea_torpedo": &"missile_launch",
+	"narn_heavy_laser": &"narn_heavy_laser", "narn_twin_particle": &"narn_particle_gun", "narn_energy_mine": &"",
+	"isa_neutron_laser": &"whitestar_neutron_laser", "isa_fusion_cannon": &"whitestar_pulse_gun",
+	"isa_fusion_beam": &"victory_fusion_beam", "isa_main_gun": &"victory_main_gun_fire", "minbari_neutron_cannon": &"sharlin_beam",
+	"drakh_beam": &"drakh_beam", "drakh_pulse": &"drakh_pulse_gun", "drazi_solar_cannon": &"drazi_beam",
+	"drazi_plasma_medium": &"gun_medium", "brakiri_pulse_laser": &"gun_medium", "vree_antimatter": &"xill_gun",
+	"ancient_slicer": &"shadow_slicer_beam", "ancient_lance": &"vorlon_lightning_beam", "shadow_scout_bolt": &"shadow_scout_gun",
+	"exile_plasma": &"exile_heavy_plasma_gun", "exile_light_gun": &"exile_light_gun"}
+const HULL_GUNS: Dictionary[StringName, Dictionary] = {
+	&"starfury_aurora": {"pulse_cannon_ef": &"pulse_fire"}, &"starfury_renegade": {"pulse_cannon_ef": &"raider_fighter_gun"},
+	&"ea_thunderbolt": {"ea_missile": &"missile_launch"},
+	&"ea_omega": {"ea_plasma_heavy": &"omega_heavy_gun"}, &"ea_hyperion": {"ea_plasma_heavy": &"hyperion_heavy_plasma_gun"},
+	&"centauri_vorchan": {"centauri_light_particle": &"vorchan_gun"}, &"centauri_primus": {"centauri_light_particle": &"primus_gun"}}
+const ENGINES: Dictionary[StringName, StringName] = {
+	&"starfury_aurora": &"engine_starfury", &"raider_fighter": &"engine_raider_fighter", &"saturn_4_tanker": &"engine_freighter",
+	&"saturn_4_bait": &"engine_freighter", &"narn_frazi": &"engine_frazi", &"centauri_sentri": &"engine_sentri",
+	&"minbari_nial": &"engine_minbari_fighter", &"ea_shuttle": &"engine_shuttle", &"brakiri_falkosi": &"engine_falkosi",
+	&"vorlon_fighter": &"engine_sky_serpent_vorlon_fighter", &"shadow_fighter": &"engine_shadow_fighter",
+	&"ea_omega": &"engine_capital_burning", &"narn_gquan": &"engine_capital_burning", &"drazi_sunhawk": &"engine_gravitic_small",
+	&"centauri_primus": &"engine_gravitic_medium", &"minbari_sharlin": &"engine_gravitic_large", &"isa_whitestar": &"engine_whitestar",
+	&"isa_victory": &"engine_victory", &"shadow_battlecrab": &"engine_shadow_battlecrab", &"vorlon_heavy_cruiser": &"engine_gravitic_large",
+	&"vorlon_destroyer": &"engine_gravitic_large", &"ea_explorer": &"engine_capital_burning", &"drazi_stormfalcon": &"engine_gravitic_small",
+	&"ea_earthforce_one": &"engine_capital_burning", &"ea_asimov": &"engine_freighter", &"ea_mining_transport": &"engine_freighter",
+	&"raider_strike_carrier": &"engine_freighter", &"shadow_scout": &"engine_shadow_battlecrab", &"varn_exile": &"engine_gravitic_medium",
+	&"varn_exile_corner": &"engine_gravitic_small", &"varn_exile_bridge": &"engine_gravitic_small", &"capital_test_cruiser": &""}
 
 
 func after_each() -> void:
@@ -29,13 +45,14 @@ func after_each() -> void:
 # The sound names that exist as files the director can load.
 func _known() -> Array[StringName]:
 	var out: Array[StringName] = []
-	var dir := DirAccess.open(AudioDirector.SOUND_DIR)
-	assert_not_null(dir, "the generated sounds are built")
-	if dir == null:
-		return out
-	for file: String in dir.get_files():
-		if file.get_extension() == "wav":
-			out.append(StringName(file.get_basename()))
+	for path: String in [AudioDirector.SOUND_DIR, AudioDirector.PICK_DIR]:
+		var dir := DirAccess.open(path)
+		assert_not_null(dir, "the generated sounds are built")
+		if dir == null:
+			return out
+		for file: String in dir.get_files():
+			if file.get_extension() == "wav":
+				out.append(StringName(file.get_basename()))
 	return out
 
 
@@ -128,35 +145,44 @@ func test_a_part_no_event_plays_stays_none_until_its_hook_is_written() -> void:
 	assert_eq(HullSounds.problems(death, HullSounds.parts_of(OMEGA), known), PackedStringArray(), "a capital's death is heard")
 
 
-# The rules every hull played by before its block (M10-T87 and earlier): a ship's fixed gun by its faction, its turrets,
-# its engine voices and its explosion; a capital's bolt guns by weapon (`GunSounds`), its batteries' pulse, and silence for
-# its death, engines and every other part (its launches, bay doors and break-up have hooks and no sound yet). A capital given its death sound since is in `CAPITAL_DEATHS`.
-func test_every_hull_sounds_as_it_did_before_its_block() -> void:
+# The sound chosen for each weapon, engine and event; the parts left silent on purpose stay silent.
+func test_the_hulls_play_the_sounds_picked_for_them() -> void:
 	var catalog: ShipCatalogData = ShipCatalog.data()
-	var compared: int = 0
+	var seen: Dictionary[String, bool] = {}
 	for hull: StringName in catalog.ids():
 		var parts: Dictionary = HullSounds.parts_of(hull)
 		var capital: bool = parts["role"] == "capital"
-		var fixed: StringName = &"pulse_fire" if catalog.faction(hull) == Factions.EARTH_ALLIANCE else &"raider_fire"
-		var spec: ShipSpec = null if capital else ShipCatalog.spec_for(hull)
-		var fixed_gun: String = ""
-		if spec != null and spec.weapon != null:
-			fixed_gun = spec.weapon.resource_path.get_file().get_basename()
 		for weapon: String in parts["guns"]:
-			var old: StringName = GunSounds.of_weapon(weapon) if capital else (fixed if weapon == fixed_gun else &"")
-			assert_eq(HullSounds.gun(hull, weapon), old, "%s guns.%s" % [hull, weapon])
-			compared += 1
+			var want: Variant = (HULL_GUNS.get(hull, {}) as Dictionary).get(weapon, GUNS.get(weapon))
+			if want != null:
+				seen[weapon] = true
+				assert_eq(HullSounds.gun(hull, weapon), want, "%s guns.%s" % [hull, weapon])
 		for weapon: String in parts["interceptors"]:
 			assert_eq(HullSounds.interceptor(hull, weapon, &""), &"interceptor_fire", "%s interceptors.%s" % [hull, weapon])
 		if parts["turrets"]:
-			assert_eq(HullSounds.sound(hull, "turrets", &""), &"turret_fire", "%s turrets" % hull)
-		assert_eq(HullSounds.engine(hull, "main", &"?"), &"" if capital else &"main_burst", "%s engine.main" % hull)
-		assert_eq(HullSounds.engine(hull, "rcs", &"?"), &"" if capital else &"rcs_burst", "%s engine.rcs" % hull)
-		var death: StringName = CAPITAL_DEATHS.get(hull, &"") if capital else &"explosion"
-		assert_eq(HullSounds.sound(hull, "death", &"?"), death, "%s death" % hull)
-		for slot: String in ["launch", "bay_doors", "breakup"]:
-			assert_eq(HullSounds.sound(hull, slot, &"?"), &"", "%s %s" % [hull, slot])
-	assert_gt(compared, 20, "the guns were compared")
+			assert_eq(HullSounds.sound(hull, "turrets", &""), &"freighter_turret_gun", "%s turrets" % hull)
+		if ENGINES.has(hull):
+			assert_eq(HullSounds.engine(hull, "main", &"?"), ENGINES[hull], "%s engine.main" % hull)
+		assert_eq(HullSounds.engine(hull, "rcs", &"?"), &"" if capital else &"engine_maneuvering_jets", "%s engine.rcs" % hull)
+		assert_eq(HullSounds.sound(hull, "death", &"?"), &"explosion_capital" if capital else &"explosion", "%s death" % hull)
+		if capital:
+			assert_eq(HullSounds.sound(hull, "launch", &"?"), &"hangar_fighter_launch", "%s launch" % hull)
+			assert_eq(HullSounds.sound(hull, "bay_doors", &"?"), &"hangar_bay_doors", "%s bay_doors" % hull)
+			assert_eq(HullSounds.sound(hull, "breakup", &"?"), &"", "%s breakup" % hull)
+	for weapon: String in GUNS:
+		assert_true(seen.has(weapon), "%s is on a hull" % weapon)
+	assert_eq(HullSounds.driver(&"centauri_primus_driver", "charge"), &"mass_driver_charge")
+	assert_eq([HullSounds.driver(&"centauri_primus_driver", "shot"), HullSounds.driver(&"centauri_primus_driver", "load")], [&"", &""])
+
+
+func test_only_a_hull_whose_gun_takes_all_power_names_its_charge() -> void:
+	assert_eq(HullSounds.sound(&"isa_victory", HullSounds.MAIN_GUN_SLOT, &"?"), &"victory_main_gun_charge")
+	var without: Dictionary = _block(&"isa_victory")
+	without.erase(HullSounds.MAIN_GUN_SLOT)
+	assert_true(_has_line(HullSounds.problems(without, HullSounds.parts_of(&"isa_victory"), _known()), "no sound for main_gun_charge"))
+	var other: Dictionary = _block(OMEGA)
+	other[HullSounds.MAIN_GUN_SLOT] = "victory_main_gun_charge"
+	assert_true(_has_line(HullSounds.problems(other, HullSounds.parts_of(OMEGA), _known()), "unknown slot main_gun_charge"))
 
 
 func test_a_hull_without_a_block_plays_the_library() -> void:

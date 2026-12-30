@@ -90,7 +90,7 @@ setting whose schema entry has an `arg` can be set so, `SettingsSchema.from_args
   ignore the key (`MenuScreen.cancel_ignores_keys`); `Main` hands the pause edge (Start, Esc) to `PauseMenu.on_pause_action`, which
   opens the menu, goes back a page, or at the list resumes. B on the pad is `ui_cancel`: the page asks the frame to go back, and at
   the list that closes the menu. In the front end Esc and B both go back.
-- **Sounds.** `AudioDirector` loads `sfx_ui` (`ui_move` on a focus move, `ui_accept` on a press, `ui_back` on going back) and plays it
+- **Sounds.** `AudioDirector` loads the picks (`ui_move` on a focus move, `ui_accept` on a press, `ui_back` on going back) and plays it
   with `play_ui`; its UI voices always process, so the sounds play behind the paused World. The front end carries an `AudioDirector`
   of its own. They play on the UI bus at `ui_volume` (T03, §18.31).
 - **Objectives.** `Main` sets `pause_menu.objectives_source` to its `objectives()` (`ObjectiveBook.snapshot()`, empty outside a mission), so the right panel lists the running mission's objectives with a mark per state and `(optional)` on the secondary ones.
@@ -261,7 +261,8 @@ default_bus_layout    Master -> SFX, UI, Comms; AudioBuses applies master_volume
 ### §18.32 The sound pass as built (T18, T19, T28, D60)
 
 ```
-tools/procgen/assets/sfx_combat.py   pulse_fire, raider_fire, turret_fire, explosion, explosion_capital, main_burst, rcs_burst, weld_arc, claw_grip, claw_release (and the ElevenLabs picks, below)
+tools/procgen/assets/sfx_picks.py    the 77 sounds picked by ear, from tools/procgen/sources/sound_picks/ (its README names them)
+tools/procgen/assets/sfx_combat.py   the Starfury's gun and its family, weld_arc, main_burst, rcs_burst, mine_detonate
 tools/procgen/core/audio.py          fm, hold_and_cut, hold_and_release, shaped_periodic_noise
 src/audio/engine_voices.gd           EngineVoices, pure: which pod and jet cluster sounds, the cap, the envelopes
 native/src/voice_kernels.rs, voice_rows.rs   ScsSimCore.ships_near(centre, radius): rigid ships near a point, nearest first
@@ -270,10 +271,14 @@ native/src/voice_kernels.rs, voice_rows.rs   ScsSimCore.ships_near(centre, radiu
 - **Guns and impacts (T18).** A click, then an FM cluster held flat and cut (`pulse_fire` 105 ms, `raider_fire` 150 ms,
   lower and buzzier). All are designed at the written reference's frequencies and played at a quarter of them (`GUN_PITCH`,
   M3's register). The Python tests pin length, the flat hold, constant pitch and the energy band.
-- **ElevenLabs picks (M9.6-T15).** `hit_hull`, `warning_beep`, `target_blip`, `grid_light_pulse` (the grid's light turrets
-  only; capital light guns keep `gun_light`), `mine_detonate` (a mine blast, played at pitch 1.0 in place of `explosion`) and
+- **Picked sounds (M10-T44).** `sfx_picks` holds the maintainer's 77 picks, most of them clips of the show
+  (`docs/third-party.md`, "Content"), for engines, guns, beams, launches, bay doors, jump points, the station, the claw and the
+  menus. A hull names its own in `data/ships/catalogue.json`; the station's are `StationGrid`'s; `VortexSound` plays a gate's
+  lamps, a jump point opening, held open and closing, and ships passing through; `LaunchSounds` plays the Cobra bays' doors, arm and
+  launch; a fighter's missiles are heard as they leave (`MissileRack.launched`).
+- **ElevenLabs sounds (M9.6-T15).** `mine_detonate` (a mine blast, played at pitch 1.0 in place of `explosion`) and
   the squelches `radio_open` and `radio_close` (`sfx_ui`) are read from `tools/procgen/sources/elevenlabs_sfx/` and only
-  brought to the reference loudness; the synthesis they replaced is gone.
+  brought to the reference loudness.
 - **Engines (T19).** The old loops are gone. `main_burst` and `rcs_burst` are seamless noise loops with nothing to speak of
   below 300 Hz. Every ship has a voice per pod at the nozzle that fires harder; the player's ship also has one per RCS
   cluster (jets grouped by their side of the centre of mass). `engine_voice_cap` (24) grants the player's voices first,
@@ -296,16 +301,16 @@ native/src/voice_kernels.rs, voice_rows.rs   ScsSimCore.ships_near(centre, radiu
   blowing (`CapitalWrecks.blast_set_off`), at the blast. The first section's blast is the death's: a hull with a `death`
   sound plays that there and `breakup` from the second on. It hears a capital from `DestructionDirector.capital_watched`.
   Launches and doors are culled as shots are (3 km) and a hangar's or door's next sound fades its last; a blast is heard to
-  6 km and rings out. Every hull's three slots are still `none`, which is silent.
-- **Capitals' weapons and drives (M10-T44).** `CapitalSounds` owns both; each hull names them in its `sounds` block (`guns`, `engine.main`),
-  and every slot is still `none`, which is silent.
+  6 km and rings out. A hull without a sound for a slot names `none`, which is silent.
+- **Capitals' weapons and drives (M10-T44).** `CapitalSounds` owns both; each hull names them in its `sounds` block (`guns`, `engine.main`,
+  `main_gun_charge`); `none` is silent.
   - `CapitalWeaponSounds`: a beam from its start to its end (`CapitalBeams.events`, a `BeamEvents`: a ship's emitters of a weapon are one beam,
     a blink under 0.15 s is no end), a missile or torpedo as it leaves (`CapitalGuns.missile_launched`), a mine as it is laid
     (`MineLayers.dropped`), a salvo as one sound. A beam's sound goes along with its ship; one that outlasts its file repeats the file's
-    middle, one cut early fades in 0.12 s. Within 3 km, at most 5 of the 16 pooled voices: a nearer one takes the farthest's, the player's
-    own ship always gets one. No other sound steals these voices (`ShotVoices.keep`).
+    middle (a file under 1 s sounds once: repeated it buzzes), one cut early fades in 0.12 s. Within 3 km, at most 5 of the 16 pooled voices: a nearer one takes the farthest's, the player's
+    own ship always gets one. A big gun's charge (`CapitalBeams.main_gun_charging`) starts so that its sound ends at the shot. No other sound steals these voices (`ShotVoices.keep`).
   - `CapitalDrives`: one looping voice a ship in the middle of its engines, following the flight step's thrust: the player's own ship, then the
-    nearest within 3 km, at most 4, taken out of `engine_voice_cap`. Re-ranked four times a second over the ships that name a drive.
+    nearest within 3 km, at most 4, taken out of `engine_voice_cap`. A parted ship sounds as its pieces do (`JoinedPieces.heard_as`). Re-ranked four times a second over the ships that name a drive.
   - The unit sizes are `SoundMix`'s `capital_weapon` and `capital_drive`; the player's own capital is heard at its level from the chase
     camera, which stands far off a big hull. Readouts: `state audio`, `capital_weapon_voices` and `capital_drives`.
 - **Culling (T37)** is §18.26.

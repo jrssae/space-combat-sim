@@ -8,6 +8,7 @@ extends RefCounted
 ##   touches the granted voices alone.
 ## - **How loud:** the thrust its flight step gives, ahead or back, at the power its drive has, over the glow it keeps when it coasts
 ##   (`engine_idle_glow`): what its plumes show. It swells and dies away slowly, and its pitch rises a little with it.
+## - A ship made of several (`JoinedPieces`) has its pieces' sound while it is parted: the old one fades out, then the new one comes in.
 ## - A ship that loses its voice, or is gone, fades out before the voice goes to the next one.
 
 const RANGE_M: float = 3000.0
@@ -59,7 +60,7 @@ static func voices_for(cap: int) -> int:
 
 ## Hears `ship`'s drive from now on, when its hull names one.
 func watch(ship: CapitalShip) -> void:
-	var sound: StringName = HullSounds.engine(ship.type_id, "main", &"")
+	var sound: StringName = _sound_of(ship)
 	if sound != &"" and _audio.has_sound(sound):
 		_ships[ship.get_instance_id()] = sound
 		_rerank_in_s = 0.0
@@ -141,6 +142,7 @@ func _rerank() -> void:
 			continue
 		if not _in_play(ship):
 			continue
+		_ships[id] = _sound_of(ship)
 		var off: float = listener.distance_squared_to(ship.global_position)
 		if _audio.is_own(ship):
 			found.append([-1.0, id])
@@ -151,7 +153,7 @@ func _rerank() -> void:
 	for entry: Array in found.slice(0, voices):
 		chosen.append(entry[1])
 	for slot: Slot in _slots:
-		slot.granted = slot.ship_id != 0 and chosen.has(slot.ship_id)
+		slot.granted = slot.ship_id != 0 and chosen.has(slot.ship_id) and slot.sound == _ships[slot.ship_id]
 		chosen.erase(slot.ship_id)
 	for id: int in chosen:
 		var slot: Slot = _free_slot()
@@ -207,6 +209,12 @@ func _step(slot: Slot, delta: float) -> void:
 	slot.node.pitch_scale = lerpf(LOW_PITCH, 1.0, slot.level)
 	if not slot.node.playing and slot.node.stream != null:
 		slot.node.play(EngineVoices.start_offset(slot.ship_id % 1000, slot.node.stream.get_length()))
+
+
+# What `ship`'s drive sounds like now.
+static func _sound_of(ship: CapitalShip) -> StringName:
+	var pieces := WarshipRacks.of(ship) as JoinedPieces
+	return HullSounds.engine(pieces.heard_as() if pieces != null else ship.type_id, "main", &"")
 
 
 static func _in_play(ship: CapitalShip) -> bool:

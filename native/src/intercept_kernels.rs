@@ -17,6 +17,7 @@ use std::collections::{HashMap, HashSet};
 
 use godot::builtin::{Basis, Vector3};
 
+use crate::brain_maths::Lead;
 use crate::round_pace::{lead_on, mean_velocity, time_along};
 use crate::rows::{Bolts, Rows, Surface};
 use crate::surface;
@@ -480,8 +481,13 @@ where
     Some(fire_battery_at(b, bolts, pick.bolt as usize, cover, taken, now_s, delta, tick))
 }
 
+/// Whether a pulse on `lead` meets a shot that hits in `hit_in_s` before it does: it starts to fly a tick from now.
+fn in_time(lead: &Lead, hit_in_s: f64, delta: f64) -> bool {
+    lead.ok && delta + lead.t <= hit_in_s
+}
+
 /// The best of `candidates` a battery can take now (`choose_by` with `class`): inside its arc, not covered by enough pulses on
-/// their way (`cover`, the shot's hits left less those `taken` this tick), one its pulse can catch, and with its line clear
+/// their way (`cover`, the shot's hits left less those `taken` this tick), one its pulse can catch before it hits, and with its line clear
 /// (`line_clear` from the line's start to the shot). Nothing is spent. None when nothing qualifies.
 pub fn pick_battery<C, L>(
     b: &BatteryAt<'_>,
@@ -515,7 +521,7 @@ where
         let (_, elevation) = tk::angles_of(f, normalized(sub(at, f.pivot)));
         elevation >= b.min_elevation
             && !cover.covered(bolts.ids[p], hits, now_s + c.hit_in_s)
-            && lead_from(trunnion, p).ok
+            && in_time(&lead_from(trunnion, p), c.hit_in_s, delta)
             && line_clear(from, at)
     })
 }

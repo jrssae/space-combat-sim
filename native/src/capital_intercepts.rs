@@ -9,16 +9,17 @@ use std::collections::{HashMap, HashSet};
 
 use godot::builtin::Vector3;
 
+use crate::capital_far_fire::{first_met, pieces_of};
 use crate::capital_gun_arcs as arcs;
-use crate::capital_gun_kernels::{GunWorld, Missile, Mount, Owner, ROLE_PD, WARHEAD_TORPEDO, own_hull_blocks};
+use crate::capital_gun_kernels::{GunWorld, Missile, Mount, Owner, ROLE_PD, WARHEAD_TORPEDO, mark_on, own_hull_blocks};
 use crate::capital_targets::live_hull;
 use crate::intercept_kernels::{self as ik, Incoming, KIND_MISSILE, PulseBook, PulseHit, PulseScratch};
 use crate::relations::{FRIENDLY, Relations};
 use crate::round_pace::{lead_on, time_for};
-use crate::rows::{Bolts, Rows};
+use crate::rows::{Bolts, Piece, Rows};
 use crate::sweep_cells::CellGrid;
 use crate::turret_kernels as tk;
-use crate::v3::{add, dist_sq, length, scale};
+use crate::v3::{add, dist_sq, dot, length, normalized, scale, sub};
 
 /// What a shot down was, for the counters: a plain bolt, a heavy bolt (toughness 2 or more), a missile, a torpedo.
 pub const SHOT_BOLT: u8 = 0;
@@ -27,6 +28,8 @@ pub const SHOT_MISSILE: u8 = 2;
 pub const SHOT_TORPEDO: u8 = 3;
 /// How often the records of shots seen and struck are pruned of shots gone, ticks.
 const PRUNE_EVERY: i64 = 60;
+/// The least share of its speed a guided round is taken to close on its target with, while it still turns onto it.
+const LEAST_CLOSING: f64 = 0.5;
 
 /// The angles at which the next barrel of a battery on an arc would fire at the shot in row `p`, `wait_s` from now, whatever its
 /// arc allows; none for a shot it cannot lead, or would meet short of its muzzles.
@@ -262,6 +265,7 @@ impl Guards {
         self.taken.clear();
         self.taken.resize(bolts.ids.len(), 0);
         let rows = world.rows;
+        let mut hulls = Vec::new();
         for i in 0..mounts.len() {
             arcs::refresh(mounts, i);
             let m = &mut mounts[i];
@@ -290,7 +294,7 @@ impl Guards {
                 frame.pivot,
                 m.spec.range_m,
                 |p| hostile_to(rows, bolts, view.shooter_rows, world.relations, observer, p),
-                |p| side_time(s, rows, bolts, guided, &world.row_of, p, now_s).0,
+                |p| side_time(s, &mut hulls, world, owners, bolts, guided, p, now_s).0,
                 &mut self.incoming,
             );
             let own = |c: &Incoming| {
@@ -459,34 +463,63 @@ impl Guards {
 }
 
 // How soon bolt `p` meets one of side `s`'s guarded hulls, and which (infinite and `u32::MAX` for none), kept for the tick. A
-// guided missile meets its own target, guarded or not: its straight path says nothing of where it turns.
-fn side_time<F: Fn(i64) -> Option<usize>>(
+// guided missile meets its own target, guarded or not: its straight path says nothing of where it turns. It is taken from
+// `INTERCEPT_HORIZON_S` before it enters its target's bounding sphere.
+#[allow(clippy::too_many_arguments)]
+fn side_time<'a, F: Fn(i64) -> Option<usize>>(
     s: &mut Side,
-    rows: &Rows,
+    hulls: &mut Vec<(usize, Vec<Piece<'a>>)>,
+    world: &GunWorld<'a, F>,
+    owners: &[Owner],
     bolts: &Bolts,
     guided: &[i64],
-    row_of: &F,
     p: usize,
     now_s: f64,
 ) -> (f64, u32) {
     if !s.times[p].0.is_nan() {
         return s.times[p];
     }
+    let rows = world.rows;
     let target = guided.get(p).copied().unwrap_or(0);
     let found = if bolts.kinds[p] == KIND_MISSILE && target != 0 {
-        row_of(target)
+        (world.row_of)(target)
             .filter(|&j| s.is_guarded.get(j).copied().unwrap_or(false))
             .and_then(|j| {
                 let gap = (f64::from(dist_sq(bolts.positions[p], rows.positions[j])).sqrt() - rows.radii[j]).max(0.0);
                 let when = time_for(bolts, p, gap);
                 let life = bolts.expires_at[p] - now_s;
-                (when <= ik::INTERCEPT_HORIZON_S && (!life.is_finite() || when <= life)).then_some((when, j))
+                (when <= ik::INTERCEPT_HORIZON_S && (!life.is_finite() || when <= life)).then(|| (guided_time(hulls, world, owners, bolts, p, j), j))
             })
     } else {
         ik::first_hull_hit_within(rows, &s.guarded, &s.bounds, bolts, p, now_s)
     };
     s.times[p] = found.map_or((f64::INFINITY, u32::MAX), |(t, j)| (t, j as u32));
     s.times[p]
+}
+
+// How soon guided round `p` strikes row `j`: along the line to the mark it flies at, to the hull or a rotating piece of it, whichever
+// stands first. Not to the bounding sphere: a long ship's batteries fire at rounds well inside it. `hulls` keeps the pieces for the tick.
+fn guided_time<'a, F: Fn(i64) -> Option<usize>>(
+    hulls: &mut Vec<(usize, Vec<Piece<'a>>)>,
+    world: &GunWorld<'a, F>,
+    owners: &[Owner],
+    bolts: &Bolts,
+    p: usize,
+    j: usize,
+) -> f64 {
+    let rows = world.rows;
+    let at = bolts.positions[p];
+    let mark = mark_on(rows, j, owners, bolts.shooters[p], at);
+    let k = hulls.iter().position(|h| h.0 == j).unwrap_or_else(|| {
+        hulls.push((j, pieces_of(world, j)));
+        hulls.len() - 1
+    });
+    let way = sub(mark, at);
+    let share = rows.piece(rows.body_ids[j], Some(j)).and_then(|own| first_met(&own, &hulls[k].1, at, mark).map(|met| met.0)).unwrap_or(1.0);
+    let way_m = (share * f64::from(length(way)) - bolts.radii[p]).max(0.0);
+    let speed = f64::from(length(bolts.velocities[p])).max(1.0);
+    let closing = f64::from(dot(sub(bolts.velocities[p], rows.velocities[j]), normalized(way)));
+    time_for(bolts, p, way_m * speed / closing.max(LEAST_CLOSING * speed))
 }
 
 #[cfg(test)]

@@ -20,7 +20,7 @@ from . import grid_heavy_cannon, grid_heavy_turret, grid_interceptor_turret, gri
 from . import grid_interceptor_battery, io_transfer_station, isa_victory, isa_whitestar, jumpgate, planet, saturn_bait_turrets, saturn_family, skylark_transport
 from . import maintenance_bot, minbari_flyer, minbari_nial, minbari_sharlin, narn_defense_platform, narn_frazi, narn_gquan, narn_jadul, narn_jastat, narn_transport, nav_buoy, organic_test_hull
 from . import raider_fighter, raider_strike_carrier, shadow_battlecrab, shadow_fighter, shadow_scout
-from . import sfx_combat, sfx_ui, sfx_world, sky_default, space_mines
+from . import sfx_combat, sfx_picks, sfx_ui, sky_default, space_mines
 from . import starfury_aurora, varn_exile, vorlon_destroyer, vorlon_fighter, vorlon_heavy_cruiser, vree_xill
 
 ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
@@ -116,8 +116,8 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "shadow_fighter": shadow_fighter.build,
     "shadow_scout": shadow_scout.build,
     "sfx_combat": sfx_combat.build,
+    "sfx_picks": sfx_picks.build,
     "sfx_ui": sfx_ui.build,
-    "sfx_world": sfx_world.build,
     "sky_default": sky_default.build,
     "space_mines": space_mines.build,
     "skylark_transport": skylark_transport.build,

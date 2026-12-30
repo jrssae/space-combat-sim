@@ -11,6 +11,9 @@ extends CapitalWeapons
 ##
 ## Console: provider `beams` and command `beam` (`BeamConsole`).
 
+## `ship`'s gun that takes all its power begins to charge; it fires in `left_s`.
+signal main_gun_charging(ship: CapitalShip, left_s: float)
+
 const NODE_NAME: StringName = &"CapitalBeams"
 const NATIVE_CLASS: StringName = &"ScsBeamRows"
 const PRIORITY: int = HitResolver.LATE_PRIORITY - 5
@@ -295,6 +298,8 @@ func _aim_main_gun(ship: CapitalShip, delta: float) -> void:
 		if not (_mounts[k]["spec"] as WeaponSpec).takes_all_power():
 			continue
 		var now: Dictionary = state(k)
+		if _main_guns[ship].begins_to_charge(int(now["phase"])):
+			main_gun_charging.emit(ship, now["timer"])
 		_main_guns[ship].follow(int(now["phase"]), now["timer"], now["hold"], delta)
 		if ship.pilot == null:
 			_rows.keep_beam(k, not _main_guns[ship].worth_it(int(now["target"])))

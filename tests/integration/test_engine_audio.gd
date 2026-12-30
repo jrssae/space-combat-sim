@@ -1,6 +1,6 @@
 extends TestSteps
-## Engine bursts in the game (M5-T19, AC15, D60): `engine_loop` and `thruster_loop` are gone; every ship has a `main_burst`
-## voice at each pod and the player's ship an `rcs_burst` voice at each RCS cluster, children of the ship at their
+## Engine bursts in the game (M5-T19, AC15, D60): `engine_loop` and `thruster_loop` are gone; every ship has its hull's engine
+## voice at each pod and the player's ship a jet voice at each RCS cluster, children of the ship at their
 ## nozzles; thrust and RCS demand bring them up; parked and distant ships are silent; `engine_voice_cap` bounds the voices,
 ## and a frame's engine work follows the voices, not the ships (work counts). The re-rank asks the native core for the ships
 ## near the listener (M5-T28): its rows are the tick's, so a test that spawns or moves a ship waits a tick before it re-ranks.
@@ -61,8 +61,8 @@ func _spawn_raiders(count: int, metres: float) -> void:
 func test_the_old_loops_are_gone() -> void:
 	assert_false(AudioDirector.SOUND_NAMES.has(&"engine_loop"))
 	assert_false(AudioDirector.SOUND_NAMES.has(&"thruster_loop"))
-	assert_true(main.audio.has_sound(&"main_burst"), "run scripts/gen_assets.sh, then import")
-	assert_true(main.audio.has_sound(&"rcs_burst"))
+	assert_true(main.audio.has_sound(&"engine_starfury"), "run scripts/gen_assets.sh, then import")
+	assert_true(main.audio.has_sound(&"engine_maneuvering_jets"))
 	var ships: Array[Ship] = [main.ship]
 	for pooled: Combatant in main.ships.all_ships():
 		ships.append(pooled.ship)
@@ -80,14 +80,14 @@ func test_the_players_voices_sit_at_its_pods_and_rcs_clusters() -> void:
 	assert_eq(pods.size(), layout.pod_count())
 	for pod: int in pods.size():
 		assert_eq(pods[pod].position, layout.nozzle_positions[pod], "at the pod's main nozzle")
-		assert_eq(pods[pod].stream.resource_name, "main_burst")
+		assert_eq(pods[pod].stream.resource_name, "engine_starfury")
 	var clusters: Array[Dictionary] = EngineVoices.rcs_clusters(layout)
 	var jets: Array[AudioStreamPlayer3D] = _voices(main.ship, "EngineRcs")
 	assert_eq(jets.size(), clusters.size())
 	assert_between(jets.size(), 2, 8, "a handful of clusters")
 	for c: int in jets.size():
 		assert_almost_eq(jets[c].position, clusters[c]["position"] as Vector3, Vector3.ONE * 1e-4)
-		assert_eq(jets[c].stream.resource_name, "rcs_burst")
+		assert_eq(jets[c].stream.resource_name, "engine_maneuvering_jets")
 
 
 func test_other_ships_have_pod_voices_only() -> void:
@@ -107,7 +107,7 @@ func test_main_thrust_brings_up_the_pod_voices() -> void:
 	await get_tree().process_frame
 	assert_eq(_playing(pods), pods.size(), "every main pod roars")
 	# Full thrust shares the ship's level among its pods: together they sum to the mix's level (M8-T12).
-	var share_db: float = SoundMix.level_db(&"main_burst") + linear_to_db(1.0 / sqrt(float(pods.size())))
+	var share_db: float = SoundMix.level_db(&"engine_starfury") + linear_to_db(1.0 / sqrt(float(pods.size())))
 	for pod: AudioStreamPlayer3D in pods:
 		assert_almost_eq(pod.volume_db, share_db, 1.0, "%s near its share of full level" % pod.name)
 	source.release_all()

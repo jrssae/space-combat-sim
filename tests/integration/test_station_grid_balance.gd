@@ -7,7 +7,7 @@ extends GutTest
 ## - **The raid**: 12 raiders on the raider profile dive from a loose box 0.9 to 1.7 km up and forward of a point 450 m over the
 ##   ramp's heavy cannon, ordered to attack the station itself (M7-T10: they aim at the grid's mounts, go round the hull
 ##   and none may ram it or hang beside it). Their hits set the grid weapons free; the grid answers, in about a minute (Q525),
-##   and a section shows damage at some time in the fight (Q78's bar; the repair bots may mend it before the end).
+##   and some of its guns are damaged at some time in the fight (the bolts mostly land on them, so the hull may show no mark).
 ## - **The capital**: a real Hyperion with nothing aboard, fought by its own captain from 2.2 to 2.7 km off the bow tower (placed by
 ##   the seed). The interceptors' pulses take some of its shots, and some land.
 ## - **The interceptors' proof** (M7-T41): the same raid with the batteries parked does clearly more damage to the station, over
@@ -18,10 +18,6 @@ const RAID_LIMIT_S: float = 180.0
 ## About a minute (Q525), s: a quarter either way for the three seeds' mean, and half for one seed, since the fight is chaotic.
 const RAID_MEAN_BAND_S: Vector2 = Vector2(45.0, 75.0)
 const RAID_SEED_BAND_S: Vector2 = Vector2(30.0, 90.0)
-## The least a raid's worst-hit section must lose, as a share of its points. The raiders' bolts mostly land on the grid's mounts,
-## which since Q72 take them alone, so the sections show little (0.1 to 3 %): Q78 lowered the bar from 3 % to any mark at all
-## until the later rebalance.
-const WORST_SECTION_MIN: float = 0.0
 const CAPITAL_LIMIT_S: float = 300.0
 const SEEDS: Array[int] = [1, 2, 3]
 const RAIDER: StringName = &"raider_fighter"
@@ -60,6 +56,7 @@ func before_each() -> void:
 	_rate_backup = Engine.physics_ticks_per_second
 	_scale_backup = Engine.time_scale
 	_steps_backup = Engine.max_physics_steps_per_frame
+	add_child_autofree(JoltPace.new())  # many Jolt steps a frame: let the worker pool keep up
 
 
 func after_each() -> void:
@@ -80,8 +77,7 @@ func test_the_grid_alone_beats_twelve_raiders() -> void:
 		assert_between(float(f["time_s"]), RAID_SEED_BAND_S.x, RAID_SEED_BAND_S.y, "seed %d: the raid lasts %.0f to %.0f s" % [
 				seed_value, RAID_SEED_BAND_S.x, RAID_SEED_BAND_S.y])
 		total_s += float(f["time_s"])
-		assert_gt(float(f["worst_section"]), WORST_SECTION_MIN, ("seed %d: a section shows the raid's damage (%.1f %%), Q78's "
-				+ "lowered bar until a later rebalance revisits it") % [seed_value, 100.0 * float(f["worst_section"])])
+		assert_gt(int(f["guns_hurt"]), 0, "seed %d: the raid damages some of the station's guns" % seed_value)
 		assert_eq(int(f["rammed"]), 0, "seed %d: no raider rams the station" % seed_value)
 		assert_lt(float(f["hanging"]), HANG_SHARE_MAX, "seed %d: the raiders do not hang beside the hull" % seed_value)
 	var mean_s: float = total_s / float(SEEDS.size())
@@ -209,6 +205,7 @@ func _fight(seed_value: int, capital: bool, parked: bool = false) -> Dictionary:
 	Engine.max_physics_steps_per_frame = maxi(_steps_backup, roundi(SPEED_UP))
 	var won: bool = false
 	var worst: float = 0.0
+	var guns_hurt: int = 0
 	var in_fire_ticks: int = 0
 	var ticks: int = 0
 	var kills_at := PackedInt32Array()
@@ -216,6 +213,7 @@ func _fight(seed_value: int, capital: bool, parked: bool = false) -> Dictionary:
 		await get_tree().physics_frame
 		ticks += 1
 		worst = maxf(worst, _worst_section(station))
+		guns_hurt = maxi(guns_hurt, _guns_hurt(station))
 		var dead: int = hulls.filter(_is_out.bind(cap)).size()
 		while kills_at.size() < dead:
 			kills_at.append(roundi(SimClock.now() - t0))
@@ -240,7 +238,7 @@ func _fight(seed_value: int, capital: bool, parked: bool = false) -> Dictionary:
 			"intercepts": r[2], "missiles": r[3], "blocked": r[4], "pulses": r[5], "station_lost": health_before - _health(station),
 			"in_fire": float(in_fire_ticks) / float(maxi(ticks, 1)),
 			"capital_hull": cap.damageable.hull.fraction() if is_instance_valid(cap) else -1.0,
-			"knocked_out": station.grid.knocked_out().size(), "worst_section": worst,
+			"knocked_out": station.grid.knocked_out().size(), "worst_section": worst, "guns_hurt": guns_hurt,
 			"light_hits": grid_hits[0], "heavy_hits": grid_hits[1], "kills_at": kills_at, "rammed": rammed[0],
 			"hanging": float(hang_ticks) / float(maxi(flown_ticks, 1)), "nearest_m": nearest_m}
 	await scene.free_scene(get_tree())
@@ -275,6 +273,15 @@ static func _worst_section(station: Station) -> float:
 	return worst
 
 
+# How many of the grid's guns are below their full health now.
+static func _guns_hurt(station: Station) -> int:
+	var mounts: GridMountHealth = station.grid.health
+	var hurt: int = 0
+	for i: int in mounts.health.size():
+		hurt += 1 if mounts.health[i] < mounts.max_health[i] else 0
+	return hurt
+
+
 # The station's hull points: since M10-T65 (Q72) a hit on a grid mount takes half off the hull and none off a section, so
 # the hull, not the sections' sum, is what a raid costs the station.
 static func _health(station: Station) -> float:
@@ -288,7 +295,7 @@ func _restore_speed() -> void:
 
 
 static func _line(f: Dictionary) -> String:
-	return "%s at %.1f s, %d left, in fire %.0f %%, light %d (%d hits), heavy %d (%d hits) shots, kills at %s s, pulses %d, shot down %d (missiles %d), blocked %d, station lost %.0f (worst section %.0f %%), mounts knocked out %d, capital hull %.0f %%, rammed %d, hanging %.1f %%, nearest %.0f m" % [
+	return "%s at %.1f s, %d left, in fire %.0f %%, light %d (%d hits), heavy %d (%d hits) shots, kills at %s s, pulses %d, shot down %d (missiles %d), blocked %d, station lost %.0f (worst section %.0f %%), guns damaged %d, knocked out %d, capital hull %.0f %%, rammed %d, hanging %.1f %%, nearest %.0f m" % [
 		"WIN" if bool(f["won"]) else "LOSS", float(f["time_s"]), int(f["left"]), 100.0 * float(f["in_fire"]), int(f["light"]),
 		int(f["light_hits"]), int(f["heavy"]), int(f["heavy_hits"]), f["kills_at"], int(f["pulses"]), int(f["intercepts"]), int(f["missiles"]), int(f["blocked"]),
-		float(f["station_lost"]), 100.0 * float(f["worst_section"]), int(f["knocked_out"]), 100.0 * float(f["capital_hull"]), int(f["rammed"]), 100.0 * float(f["hanging"]), float(f["nearest_m"])]
+		float(f["station_lost"]), 100.0 * float(f["worst_section"]), int(f["guns_hurt"]), int(f["knocked_out"]), 100.0 * float(f["capital_hull"]), int(f["rammed"]), 100.0 * float(f["hanging"]), float(f["nearest_m"])]

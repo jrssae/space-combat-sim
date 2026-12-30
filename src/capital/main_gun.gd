@@ -102,6 +102,11 @@ func _exit_tree() -> void:
 		_set_lights(1.0)
 
 
+## Whether `phase`, this tick's, is the first of a charge.
+func begins_to_charge(phase: int) -> bool:
+	return phase == PHASE_CHARGING and _phase != PHASE_CHARGING
+
+
 ## What the gun does this tick, from its row: the phase it is in with `timer` left of it, and how much of the pilot's hold is done.
 func follow(phase: int, timer: float, p_hold: float, delta: float) -> void:
 	hold = p_hold
@@ -123,6 +128,11 @@ func fired(from: Vector3, to: Vector3) -> void:
 	var recovery: CapitalRecovery = CapitalRecovery.of(ship.get_parent())
 	if recovery != null:
 		recovery.shock(ship, spec.blackout_s)
+
+
+## Where its arcs meet ahead of the bow, World.
+func meeting_point() -> Vector3:
+	return ship.to_global(_meet)
 
 
 ## Whether it charges or fires, or its ship is still without power after it.

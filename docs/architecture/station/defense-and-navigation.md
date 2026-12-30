@@ -79,7 +79,7 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
   barrel's line (under half a degree at 900 m).
   Pick filter beside the arc and the hull line: a target already covered by a pulse that meets it before it reaches the hull is
   skipped until that pulse's lead time plus `COVER_SLACK_S` (0.1 s) passes (then it missed); a target the pulse cannot catch
-  within its life is skipped. Numbers (`grid_interceptor.tres`): 2 000 m/s, 1 s life (2 km: the 1.5 km reach plus the target's
+  within its life, or before it hits, is skipped. Numbers (`grid_interceptor.tres`): 2 000 m/s, 1 s life (2 km: the 1.5 km reach plus the target's
   own approach), hit radius 2.5 m, spread 0.22 degrees (a pulse at 1 km scatters over 3.8 m, so it misses a bolt about half the
   time there and seldom inside 600 m).
 - **The pulse sweep** (`grid_kernels::pulse_hits`, first thing in the batteries' tick): the live missiles and pulse bolts are
@@ -176,8 +176,8 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
   tour's gun stops bring the grid up without the alert (Q175: `StationGrid.set_demo`, from the stop before them until the tour
   leaves them or ends; Control's switch and power still rule). Civilians within the radius that fled wait for the same all
   clear (Q178; §18.11). `test_station_grid_balance` holds the balance on this layout: 12 raiders last
-  about a minute (Q525), and a Hyperion is beaten within 5 min. One check of it
-  still fails: a raid leaves no mark on any section, for its bolts land on the mounts.
+  about a minute (Q525) and damage some of the grid's guns, where their bolts land (the hull itself may show no mark), and a
+  Hyperion is beaten within 5 min.
   `test_station_grid_layout`.
 - **Mounts as target points** (for T10's raids). `ScsSimCore.grid_points()` gives `[slots, kinds, World places, alive]` for
   every grid mount in slot order from the rows as they stand (`grid_kernels::mount_points`; alive = bound to a usable row,

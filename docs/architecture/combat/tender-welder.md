@@ -62,5 +62,5 @@ native/src/damage_store/mending.rs     mending a hull or a section from outside
   views (`RepairMarks`, `HudFrame.at_hand`); its other bar is then off.
 
 **Tests.** `test_tender_grapple` (there and back, a targeted docking port, a moving hull, round a capital, a turning section, the station), `test_repair_marks_at_hand`. Rust `damage_store::tests::mending`; `test_weld_work`, `test_repair_marks`, `test_tender_welder` (in the world: pace, reach, an enemy, a
-capital's section, a ship that waits, a nudge, the brake, who sees the bars); `test_sfx_combat.py` (the sound). Babylon 5:
+capital's section, a ship that waits, a nudge, the brake, who sees the bars); `test_sfx_picks.py` (the sounds). Babylon 5:
 `test_tender_station` (every mount in reach, pace, lost parts, the drum), `test_station_damage`, `test_bot_crew`, Rust `surface::tests` (the skin).

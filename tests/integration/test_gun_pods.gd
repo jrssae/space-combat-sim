@@ -1,6 +1,6 @@
 extends GutTest
-## The guns in the cargo pods of EAS Jack-in-the-Box (`GunPods`): shut they neither aim nor fire while the flank turrets and the
-## interceptor work, open every turret goes for the hostiles in reach, a pod shot off takes its two turrets with it, open or shut, and
+## The guns in the cargo pods of EAS Jack-in-the-Box (`GunPods`): shut they neither aim nor fire while the flank turrets go for the
+## hostiles in reach and the interceptor works, open every turret does, a pod shot off takes its two turrets with it, open or shut, and
 ## raiders take the ship for a freighter until its pods open.
 
 const BAIT: StringName = &"saturn_4_bait"
@@ -94,7 +94,7 @@ func test_the_ship_has_eight_turrets_in_four_pods_two_on_its_flanks_and_an_inter
 	assert_eq(FreighterCargo.cargo_names(bait.ship).size(), 0, "nobody unloads pods with guns inside")
 
 
-func test_shut_the_guns_in_the_pods_neither_aim_nor_fire_while_the_flanks_answer_an_attacker() -> void:
+func test_shut_the_guns_in_the_pods_neither_aim_nor_fire_while_the_flanks_fire() -> void:
 	var raiders: Array[Combatant] = await _open([STARBOARD, PORT])
 	scene.sim.core.set_turret_focus(body, raiders[1].ship.get_instance_id())  # the trigger held, too
 	assert_eq(await _under_fire(raiders[0], 360, _in_pods()), 0, "none aims")
@@ -103,10 +103,20 @@ func test_shut_the_guns_in_the_pods_neither_aim_nor_fire_while_the_flanks_answer
 	assert_eq(pods.state(), GunPods.State.SHUT, "no attacker opens them")
 
 
+func test_shut_the_flanks_go_for_a_hostile_that_never_fired_unless_they_hold_their_fire() -> void:
+	await _open([STARBOARD, PORT])
+	await _ticks(300)  # they turn first
+	assert_true(_outside().all(func(m: TurretMount) -> bool: return int(scene.state(m)["shots"]) > 0), "each flank at will")
+	assert_eq(_shots(_in_pods()), 0)
+	pods.hold_fire(true)
+	await _ticks(5)
+	var before: int = scene.shots_total()
+	await _ticks(300)
+	assert_eq(scene.shots_total(), before, "a cease fire")
+
+
 func test_open_every_turret_goes_for_a_hostile_that_never_fired_and_shut_again_the_pods_fall_silent() -> void:
 	await _open([STARBOARD, PORT])
-	await _ticks(120)
-	assert_eq(scene.shots_total(), 0, "a freighter does not start a fight")
 	assert_true(pods.order_open(true))
 	assert_eq(pods.state(), GunPods.State.OPENING)
 	assert_eq(_shots(_in_pods()), 0)
@@ -183,7 +193,6 @@ func test_with_every_pod_gone_no_order_opens_them_and_it_is_a_freighter_again() 
 		pods.hurt(pod, 1.0e6)
 	assert_eq(pods.left(), 0)
 	assert_false(pods.order_open(true))
-	assert_false(pods.hunts())
 	assert_true(SimCore._civilians.has(body))
 
 

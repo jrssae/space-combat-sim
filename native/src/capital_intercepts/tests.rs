@@ -13,6 +13,8 @@ use crate::rows::{FLAG_DISGUISE_SHIFT, FLAG_HULL_ACTIVE, FLAG_RIGID, LOOK_NONE, 
 use crate::surface::from_packed;
 use crate::v3::{add, scale};
 
+mod far_share;
+
 const LIVE: u32 = FLAG_RIGID | FLAG_HULL_ACTIVE;
 const DT: f64 = 1.0 / 60.0;
 // Bodies: 1 our capital (faction 0), 3 a friendly capital (faction 2), 4 a hostile capital (faction 1), 2 a hostile fighter
@@ -354,7 +356,7 @@ fn it_guards_its_hull_and_a_friendly_capital_never_a_hostile_hull_or_a_fighter()
 fn missiles_first_then_its_own_hull_before_a_friends() {
     let mut sim = Sim::new(battery_spec(0.25, 4, 0.0));
     // Fired at once: a bolt at the friend that hits first, a bolt at our deck later, and a slow missile at the friend.
-    let at_friend = sim.shoot(FIGHTER, ik::KIND_BOLT, v(500.0, 600.0, 0.0), v(0.0, -1000.0, 0.0), 1);
+    let at_friend = sim.shoot(FIGHTER, ik::KIND_BOLT, v(500.0, 800.0, 0.0), v(0.0, -1000.0, 0.0), 1);
     let at_us = sim.shoot(FIGHTER, ik::KIND_BOLT, v(0.0, 1200.0, 0.0), v(0.0, -1000.0, 0.0), 1);
     let missile = sim.shoot(FIGHTER, ik::KIND_MISSILE, v(450.0, 1400.0, 0.0), v(0.0, -300.0, 0.0), 1);
     sim.missiles.push(Missile { bolt: missile, target: FRIEND, mount: 0, nav_gain: 0.0, turn_rad_s: 0.0, warhead: WARHEAD_MISSILE, leaving: None, speeding: None });
