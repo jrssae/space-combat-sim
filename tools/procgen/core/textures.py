@@ -404,7 +404,7 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
                 cover = text_coverage(uv, q["text"], q["height_m"], q["stroke_m"]) * face
             else:
                 half = 0.5 * np.asarray(q["size_m"])
-                inside = np.clip((half - np.abs(uv)) / max(soft, q.get("soft_m", 0.0)) + 0.5, 0.0, 1.0)
+                inside = np.clip((half - np.abs(uv)) / soft + 0.5, 0.0, 1.0)
                 cover = inside[:, 0] * inside[:, 1] * face
         elif marking.kind == "windows":
             cover, glow = _kept(memo, ("windows", id(marking), seed),

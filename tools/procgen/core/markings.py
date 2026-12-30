@@ -96,12 +96,11 @@ class Marking:
 
     @staticmethod
     def rect(part: str, centre: Sequence[float], right: Sequence[float], up: Sequence[float], facing: Sequence[float],
-             size_m: Sequence[float], colour: Vec3, soft_m: float = 0.0) -> Marking:
-        """A flat ``size_m`` (along ``right``, along ``up``) decal of ``colour`` on the side facing ``facing``, its edges fading over ``soft_m``
-        (a texel's width keeps decals only a few texels wide even)."""
+             size_m: Sequence[float], colour: Vec3) -> Marking:
+        """A flat ``size_m`` (along ``right``, along ``up``) decal of ``colour`` on the side facing ``facing``."""
         return Marking("rect", part, colour, {"centre": tuple(centre), "right": tuple(unit(np.asarray(right, dtype=float))),
                                                 "up": tuple(unit(np.asarray(up, dtype=float))), "facing": tuple(unit(np.asarray(facing, dtype=float))),
-                                                "size_m": (float(size_m[0]), float(size_m[1])), **({"soft_m": float(soft_m)} if soft_m else {})})
+                                                "size_m": (float(size_m[0]), float(size_m[1]))})
 
     @staticmethod
     def windows(part: str, centre: Sequence[float], right: Sequence[float], up: Sequence[float], facing: Sequence[float],

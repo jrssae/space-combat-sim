@@ -452,10 +452,10 @@ MIDDLE = (-2.421261548206123, 780.9964659351278)
 
 
 def markings(look: str = DEFAULT_LOOK, drum: tuple[str, ...] = ()) -> tuple:
-    """What the hull's maps bake beyond the plating: the floods' pools, the tail beam's rungs and, on the parts named ``drum``, the drum's
+    """What the hull's maps bake beyond the plating: the floods' pools and, on the parts named ``drum``, the drum's
     lattices and machinery (the crease band is the style's, Q109)."""
     gray = ea_omega_style(look).style.material("hull").albedo
-    return (*marks.flood_pools(), *marks.ladder(gray), *relief.markings(drum, gray))
+    return (*marks.flood_pools(), *relief.markings(drum, gray))
 
 
 def spec(look: str = DEFAULT_LOOK, drum_deg: float = REST_DRUM_DEG) -> cap.CapitalSpec:

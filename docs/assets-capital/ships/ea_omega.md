@@ -62,7 +62,8 @@ reactor housing and the engines (review 13's budget), except the fore spine's ba
 Some PAINT pieces are built: the round valves on the spines' flank grids (six-sided discs) and **the drum hub's flank relief**
 (review 13): its truss bands' ring nodes (diamonds in their own planes) and diagonals (thin bars along them), and its valve pods,
 tanks and rails of 8 m or more, each in its shape (`omega_measure.relief`), inside the flank's blocks and frames, now open. Eight
-pieces the measure misreads stay boxes (`tools/refview/omega_misread.json`).
+pieces the measure misreads stay boxes (`tools/refview/omega_misread.json`). The twelve bars a side across the tail beam's opening are built in
+code (`ea_omega_engines.tail_bars`), in the guns' plain gray that takes no edge band.
 
 **The drum's lattice and machinery** are paint (`parts/ea_omega_relief.py`): thirteen flat faces a quarter (`FACES`: the slanted trough, the upright band,
 the slanted recess, the hub's strip and flank, the arm's foot, neck, clamps, hangar doors, machinery bands, roof), each drawn square on from
@@ -117,7 +118,7 @@ block 2.
 | Length | **1 714.3 m** (T01), probe tip to the blades' edges |
 | Span, height | 272 m, 616 m: the yard across the bow (the Agamemnon's); the drum's arms' reach up and down (at rest) |
 | Pieces | `hull` and `drum`, the rotating section (546 to 872 m from the probe's tip), on its own atlas, turning at 0.1 rad/s about the spine's axis; at rest its arms stand up and down (`drum_deg` turns it, 0 puts them to port and starboard) |
-| Triangles | drawn at LOD0: 99 368 (hull 64 716, drum 34 652; hull, drum and bay hall; the bar: 100 000, the drawn mesh only, the break-up chunks not counted) |
+| Triangles | drawn at LOD0: 99 752 (hull 65 100, drum 34 652; hull, drum and bay hall; the bar: 100 000, the drawn mesh only, the break-up chunks not counted) |
 | Far levels | the near level from 7.0 km, 25 020 (hull 16 140, drum 8 880), 24 000 asked, with the shields' front bevels, the name board and the emblem, outline at least 0.970 (hull) and 0.976 (drum); the far mesh from 13.5 km, 5 154 (4 022, 1 132) (architecture, `far-meshes.md`) |
 | Collision | 387 shapes over twelve sections (the bar: under 400, at most 64 a section), coverage 1.0 within 1 m, no shape more than 2.5 m off the skin |
 | Texture sets | two 4 096 px atlases (the hull 0.91 m a texel, the drum 0.68 m): 106.7 MB high, 26.7 MB low |
@@ -274,8 +275,6 @@ z 287.4 m; its emblem y -34.9 to -14.4 m, z 268.6 to 326 m). Over the name a flo
 name and the board too (`shared.md`, `marks[]`); under the emblem one stands on a short bracket; their pools are baked. The
 name letter painted flush low on the leaning panel (the raised board the Agamemnon has behind it is left off, Q109); red beacons at the
 dorsal mast's, keel mast's and probe's tips (each standing on its tip's collision);
-the twelve rungs across the tail beam's opening, 1.95 m wide and 4.1 m apart as the Agamemnon's, light on a dark patch baked on the cheeks beside the
-opening and the bars behind it (`ladder`; paint alone, no geometry; the style's `clean_edges` keeps them whole across a long face's diagonal);
 black and yellow warning stickers (`core/hull_decals.HAZARD`, drawn in code) on the spine's core beside the fore collar and the
 housing; the nacelles' rings in the look's rust paint (the Agamemnon's red-orange engines, toned to the stills). Every mark is
 lifted onto the outermost built face along its normal (`ea_omega._marks_on_faces` in `tools/procgen/assets/ea_omega.py`, within 8 m, 5 cm proud), so no mark sits
