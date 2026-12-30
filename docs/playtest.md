@@ -197,8 +197,9 @@ spawn raider ai 3000 lights=off   a raider that comes dark and lights up with it
 
 ### Control profiles
 
-Alternate layouts live in saved profiles you switch from the console or from either mapping page of Settings, Controls. Two are
-built in and read-only: `default` (the layout above) and `m1_classic` (the original M1 pad layout: right stick X
+Alternate layouts live in saved profiles you switch from the console or from either mapping page of Settings, Controls, which saves
+every change at once as `my_controls`. Two are built in and read-only: `default` ("Standard" in the menus, the layout above) and
+`m1_classic` ("Classic", the original M1 pad layout: right stick X
 yaws, D-pad Left/Right rolls, D-pad Up targets, B toggles assist; keyboard and mouse as in `default`).
 
 ```

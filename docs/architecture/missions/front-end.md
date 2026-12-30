@@ -231,13 +231,13 @@ SettingsMenuModel     pure: a toggle, slider or option list per entry
 SettingsScreen        Back at the left, Reset settings to defaults at the right (asks first; up from the first row is Back);
                       the entry's description on the right. A menu's change is written by itself: Settings.change, flush
 MenuText              the menus' type size: `menu_text_size` is the body text's, STEPS every other variation's distance from it
-ControlsModel         pure: the profile list (built-in and saved) and each action's bindings (InputAdapter.ACTIONS only)
-BindingCapture        pure: the next pad button, stick direction, key or mouse button is the binding; B, Esc or 6 s cancels
-ControlsScreen        one mapping page (`device` pad or keys): profile picker, add | replace | unbind, save as; every refusal from ControlProfiles shown with its reason
+ControlHelp           each action's group, name and explanation for the mapping pages (tested)
+ControlEdit           pure: put (move or share), clear, reset one action's primary or alternate control
+BindingCapture        pure: the next press is the control, Shift and Ctrl too; a held B or Esc, or 6 s, cancels
+ControlsScreen        one mapping page (`device` pad or keys); views: list, profiles, question, save a copy
 default_bus_layout    Master -> SFX, UI, Comms (radio); AudioBuses applies master_volume, sfx_volume, ui_volume, comms_volume live
 ```
 
-- **One page per group.** T45 (§18.28) opens a `SettingsScreen` per group.
 - **What a page says.** `SettingsHelp` has the player's text for each setting (the schema's `doc` is the console's), the names of choices and which
   settings do nothing now (their rows are dim). A text names a control by its action; `ControlText` puts in the button of the device last
   used (`DeviceInUse`, fed by `MenuFrame`).
@@ -251,15 +251,14 @@ default_bus_layout    Master -> SFX, UI, Comms (radio); AudioBuses applies maste
   area (`ObjectivesPanel`, a `ScrollText`); the heading, the headline and the views (the wireframe, the painted hull with its livery line) stand
   still above it. `MenuFrame` scrolls it by the pad's right stick, the wheel anywhere over the panel, and Page Up and Page Down,
   which reach the frame only when the page has no use for them: the ship list turns its own pages with them, so there it is Shift
-  with them (`MenuScreen.text_keys` names the keys in the hint; Shift works on every page). A bar in the box's margin, which
-  can be dragged, and the hint show only while there is more; a longer list has the same bar. Another entry or page starts at the top; a livery step does not
-  move it. Tests: `test_menu_text_scroll`.
-- **Two mapping pages, one profile.** The controller's page has the layout row and the diagram; each page lists every action with
-  its own side's bindings and binds only that side's presses (the other side's gets a hint, its held B or Esc still cancels). A
-  profile holds both sides, so choosing or saving one on either page concerns both; the right panel says so.
-- **A press binds and does nothing else.** While a mapping page waits, the press is swallowed; after a bind B has a
-  0.35 s grace, so the pause action from the same press does not close the page. `MenuScreen.back_step` lets B step back
-  inside the page before it leaves it.
+  with them (`MenuScreen.text_keys` names the keys in the hint; Shift works on every page). A bar in the box's margin
+  and the hint show only while there is more; a longer list has the same bar. Another entry or page starts at the top. Tests: `test_menu_text_scroll`.
+- **Two mapping pages, one profile.** Each lists the actions in groups with a primary and an alternate control of its own side, and takes
+  only its presses; the focused row's text stands under the list (`MenuScreen.wide`). The controller's has the layout row and
+  the diagram (in a tall window), the keyboard's the mouse's settings (`SettingsScreen.part_of`). LB and RB, or Page Up and Page Down, jump groups.
+- **A change is saved at once** (`ControlProfiles.change`): over the player's profile in use, or as a new `my_controls` when it is built in.
+  A control another action has opens a question: Move here, Use for both, Cancel.
+- **A press does nothing else.** It is swallowed; for 0.35 s after it the pause action of the same press does not close the page.
 - **`ui_*` stay.** Only `InputAdapter.ACTIONS` are listed and applied, so no change the page makes can unbind the menus.
 
 ### §18.32 The sound pass as built (T18, T19, T28, D60)
