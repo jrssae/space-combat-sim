@@ -13,6 +13,8 @@ const NO_WING: String = "no wing to order: only a Starfury or a Thunderbolt in a
 const HINT_ROOT: String = "A  SEND      B  CLOSE"
 ## The first ring's title while Babylon 5 is the target (M8-T34); an allied capital's is its name (M10-T77).
 const STATION_TITLE: String = "BABYLON 5"
+## The first ring's title when there is a wing to ask for and none to order.
+const CALL_TITLE: String = "CALL"
 const HINT_SUB: String = "A  SEND      B  BACK"
 
 var menu: CommsMenu = CommsMenu.new()
@@ -40,9 +42,11 @@ func open() -> String:
 		return why
 	# A flown capital's ring is its own ship's (Q207), the selected station or ally one entry of it. In any other ship that
 	# station's or ally's page comes first; otherwise the wing orders, DOCK only while a wingman has its home dock in range (M8-T06).
+	# In free flight Babylon 5 is an entry of every ring but a selected ship's.
 	var first: Dictionary = _selected_page()
+	var on_call: bool = services.station_commands != null and services.station_commands.on_call()
 	if services.own_ship != null and services.own_ship.has_orders():
-		first = services.own_ship.page(first)
+		first = services.own_ship.page(first if not first.is_empty() or not on_call else _station_page())
 		if first.is_empty():
 			services.own_ship.say_nothing_to_order()
 			return NO_WING
@@ -50,15 +54,47 @@ func open() -> String:
 		var entries: Array[Dictionary] = []
 		entries.assign(first["entries"])
 		menu.set_root_page(str(first["title"]), entries)
-	elif services.wings != null and services.wings.player_wing() == null:
-		return NO_WING
 	else:
-		menu.set_root_page("WING ORDERS", CommsMenu.wing_orders(services.docking != null and services.docking.order_available()))
+		var wing: Wing = services.wings.player_wing() if services.wings != null else null
+		if wing == null and services.wings != null and not on_call:
+			return NO_WING
+		if on_call and (wing == null or not wing.members().any(WingDirector.is_in_play)):
+			_offer_a_wing()
+		else:
+			var orders: Array[Dictionary] = CommsMenu.wing_orders(services.docking != null and services.docking.order_available())
+			if on_call:
+				var more: Dictionary = services.station_commands.launch_entry()
+				var fits: bool = orders.size() < CommsMenu.MAX_SLOTS - 1  # with DOCK it does not: it comes first of the station's
+				if not more.is_empty() and fits:
+					orders.append(more)
+				orders.append(_station_entry({} if fits else more))
+			menu.set_root_page("WING ORDERS", orders)
 	menu.open()
 	if not menu.is_open():
 		return "the comms menu has no entries"
 	_take_over()
 	return ""
+
+
+# The ring of a pilot in free flight with nobody to order: the wing Babylon 5 can launch, and Babylon 5.
+func _offer_a_wing() -> void:
+	var launch: Dictionary = services.station_commands.launch_entry()
+	if launch.is_empty():
+		menu.set_root_page(STATION_TITLE, services.station_commands.current_page())
+	else:
+		menu.set_root_page(CALL_TITLE, [launch, _station_entry()] as Array[Dictionary])
+
+
+func _station_entry(first: Dictionary = {}) -> Dictionary:
+	return {"label": STATION_TITLE, "sub": "commands", "page": _station_page(first)}
+
+
+# Babylon 5's commands, after the entry `first` if there is one.
+func _station_page(first: Dictionary = {}) -> Dictionary:
+	var entries: Array[Dictionary] = services.station_commands.current_page()
+	if not first.is_empty():
+		entries.push_front(first)
+	return {"title": STATION_TITLE, "sub": "commands", "entries": entries}
 
 
 # The orders page of the selected target, `{title, entries}`: Babylon 5's commands (M8-T34) or an allied capital's (M10-T77);

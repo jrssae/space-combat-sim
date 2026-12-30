@@ -156,7 +156,7 @@ static func turret_ring(ship: CapitalShip, now: TurretOrders.Order, target: Stri
 
 ## The selected station's or ally's own ring as one entry of another's.
 static func guest(page: Dictionary) -> Dictionary:
-	return {"label": str(page["title"]), "sub": "your target", "color": Factions.FRIENDLY_COLOR, "page": page}
+	return {"label": str(page["title"]), "sub": str(page.get("sub", "your target")), "color": Factions.FRIENDLY_COLOR, "page": page}
 
 
 ## What an entry that gives `ship`'s `system` its `order` carries; `wing` is the index for WINGS (-1: all of them).

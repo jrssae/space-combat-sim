@@ -85,7 +85,7 @@ func test_the_menu_launches_a_wing_straight_into_its_order_by_keys_and_pad() -> 
 	await _start(&"ea_omega")
 	assert_eq(_rows().get("DELTA 8"), "ABOARD")
 	await _press(InputAdapter.COMMS_MENU)
-	assert_eq(_entries(), PackedStringArray(["turrets", "wings", "jump point"]))
+	assert_eq(_entries(), PackedStringArray(["turrets", "wings", "jump point", "babylon 5"]))
 	assert_eq(main.comms.menu.radial.slots()[1]["sub"], "0 of 4 out")
 	await _press(InputAdapter.RADIAL_ENTRIES[1])
 	assert_eq(_entries(), PackedStringArray(["all wings", "delta 8", "echo 8", "foxtrot 8", "gamma 8"]))
@@ -214,7 +214,7 @@ func test_in_a_fighter_the_keys_and_the_ring_are_its_own_wings() -> void:
 	await _press(InputAdapter.WING_COVER)
 	assert_eq([main.wings.player_wing().order, main.wings.orders_given], [AiContext.Order.COVER_ME, given + 1])
 	await _press(InputAdapter.COMMS_MENU)
-	assert_eq([main.comms.menu.page_title(), _entries()[0]], ["WING ORDERS", "attack"])
+	assert_eq([main.comms.menu.page_title(), _entries()[0]], [CommsMenuDirector.CALL_TITLE, "launch alpha"])
 	await _press(InputAdapter.RADIAL_BACK)
 	assert_false(_exec("shipcmd wings will").ok)
 

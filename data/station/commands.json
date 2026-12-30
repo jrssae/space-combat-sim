@@ -4,6 +4,9 @@
   "raider_scan_km": 30,
   "lines": {
     "launch": "{WING} Wing, cleared to launch.",
+    "launch_some": "{SHIPS}, cleared to launch. Form up on your leader.",
+    "launch_rest": "Rest of {WING} Wing, cleared to launch. Form up on your leader.",
+    "launch_fewer": "There are not that many left in the bay. Launching the rest of {WING} Wing.",
     "launch_all": "{WINGS}, cleared to launch.",
     "launch_hold": "{WING} Wing, hold. Your launch lane is blocked.",
     "launch_flying": "Negative. {WING} Wing is already out.",

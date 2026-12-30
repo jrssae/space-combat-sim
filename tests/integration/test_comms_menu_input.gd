@@ -4,8 +4,9 @@ extends TestSteps
 ## Ctrl closes it; while it is open the D-pad and the target button do nothing, and nothing that was held fires on the tick it
 ## closes. M8-T24 (D90): one slice per order, and keys 1-N pick by the entry's place in the page.
 
-## The wing orders page in free flight (no home dock in range, so no DOCK), in page order.
-const ORDERS: Array[String] = ["ATTACK", "FORM ON ME", "ENGAGE", "COVER ME", "FORM UP", "HOLD POSITION"]
+## The wing orders page in free flight with a wingman (no home dock in range, so no DOCK), in page order; the rest of the wing to launch and
+## Babylon 5's commands follow the orders.
+const ORDERS: Array[String] = ["ATTACK", "FORM ON ME", "ENGAGE", "COVER ME", "FORM UP", "HOLD POSITION", "LAUNCH ALPHA", "BABYLON 5"]
 
 var main: Main
 var source: FakeInputSource
@@ -19,8 +20,13 @@ func before_each() -> void:
 	main.input_source = source
 	main.scenario_path = ScenarioLoader.FREE_FLIGHT_PATH
 	main.raider_pool_size = 1  # a hostile to select, so ATTACK MY TARGET is not refused
+	main.ally_pool_size = 2
 	add_child_autofree(main)
 	await _ticks(2)
+	var made: Dictionary = BrainFactory.from_behaviour({"type": "ai", "profile": "ally_starfury"}, main.world.to_universe(main.ship.global_position), 3)
+	var mate: Combatant = main.ships.acquire("ALPHA 2", main.world.to_universe(main.ship.global_position + Vector3(120.0, 0.0, 60.0)),
+			main.ship.global_basis, main.world.rest_velocity(), made["brain"] as PilotBrain, ShipPool.ALLY_TYPE)
+	assert_gte(main.wings.add_member(main.wings.player_wing(), mate), 0, "somebody to order")
 
 
 func after_each() -> void:
@@ -35,7 +41,7 @@ func test_dpad_right_opens_the_menu_with_the_wing_orders_and_pauses_the_game() -
 	assert_eq(main.comms.menu.page_title(), "WING ORDERS")
 	assert_true(_read("comms_menu.open"))
 	assert_eq(_read("comms_menu.entries"),
-			PackedStringArray(["attack", "form on me", "engage", "cover me", "form up", "hold position"]),
+			PackedStringArray(["attack", "form on me", "engage", "cover me", "form up", "hold position", "launch alpha", "babylon 5"]),
 			"the orders in the order of their keys, one slice each; DOCK (M8-T06) is left out with no home dock in range: test_docking")
 	assert_eq(main.comms.menu.radial.slice_count(), ORDERS.size(), "no blank slice")
 	assert_true(main.comms.view.visible)
@@ -94,7 +100,7 @@ func test_the_stick_and_a_send_the_two_hold_fire_orders_and_another_order_lifts_
 func test_the_numbered_keys_pick_by_the_entrys_place() -> void:
 	# M8-T24 (D90): keys 1-N are the ring's N entries in page order and send at once.
 	var wing: Wing = main.wings.player_wing()
-	for i: int in range(1, ORDERS.size()):  # ATTACK MY TARGET needs a hostile selected: the console test and key 1 cover it
+	for i: int in range(1, 6):  # ATTACK MY TARGET needs a hostile selected: the console test and key 1 cover it
 		await _press(InputAdapter.COMMS_MENU)
 		assert_true(main.comms.is_open(), ORDERS[i])
 		var expected: int = main.comms.menu.radial.slots()[i]["payload"]
@@ -108,10 +114,12 @@ func test_the_numbered_keys_pick_by_the_entrys_place() -> void:
 
 func test_a_place_past_the_last_entry_picks_nothing() -> void:
 	await _press(InputAdapter.COMMS_MENU)
+	await _press(InputAdapter.RADIAL_ENTRIES[7])  # BABYLON 5
 	var picks: int = main.comms.menu.picks()
 	await _press(InputAdapter.RADIAL_ENTRIES[7])  # key 8: this page has six entries
 	assert_true(main.comms.is_open(), "nothing there: still open")
 	assert_eq(main.comms.menu.picks(), picks)
+	await _press(InputAdapter.RADIAL_BACK)
 	await _press(InputAdapter.RADIAL_BACK)
 
 
@@ -245,7 +253,7 @@ func test_the_ring_is_the_target_menus_size_and_side_and_the_highlight_follows_t
 	assert_eq(main.comms.menu.radial.highlight(), 1, "the stick lit FORM ON ME")
 	assert_gt(view.focus_amount(), 0.0, "the focus pull is on")
 	await _point(270.0)
-	assert_eq(main.comms.menu.radial.highlight(), 5, "straight left on six slices: the boundary takes the upper one, HOLD POSITION")
+	assert_eq(main.comms.menu.radial.highlight(), 6, "straight left on eight slices")
 
 
 # A drift backward closes the chase gap fastest: the camera stays behind the drawn ship while the menu holds the tree.

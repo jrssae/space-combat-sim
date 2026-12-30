@@ -5,7 +5,7 @@ extends RadialMenuPages
 ## `select` returns the entry a pilot confirmed and closes the menu; the owner acts on it once the game runs again. Each ring has
 ## one slice per entry (D90, M8-T24).
 ##
-## An entry is `{label, sub?, color?, payload?, page?: {title, entries}}`.
+## An entry is `{label, sub?, color?, payload?, off?, page?: {title, entries}}`; one that is `off` shows dimmed and cannot be selected.
 
 const HEADING: String = "COMMS"
 ## The most an entry ring holds before the labels get cramped.
@@ -56,6 +56,8 @@ func push_page(title: String, entries: Array[Dictionary]) -> void:
 
 ## A: opens the highlighted entry's page and returns {}, or closes the menu and returns the entry (empty when none is lit).
 func select() -> Dictionary:
+	if bool(radial.highlighted().get("off", false)):
+		return {}
 	var entry: Dictionary = radial.select()
 	if entry.is_empty():
 		return entry

@@ -16,6 +16,8 @@ const SUB_PX: float = 16.0
 const HEADING_PX: float = 26.0
 const HINT_PX: float = 20.0
 const MIN_TEXT_PX: int = 9
+## How much of its color an entry that cannot be selected keeps.
+const OFF_ALPHA: float = 0.3
 ## A label too wide for its slice shrinks to this share of its size before it is cut.
 const MIN_LABEL_SHARE: float = 0.6
 
@@ -122,7 +124,9 @@ func paint(canvas: Control) -> void:
 	for i: int in count:
 		var slot: Dictionary = slots[i]
 		var color: Color = slot.get("color", tint)
-		if i == lit:
+		if bool(slot.get("off", false)):
+			color.a = OFF_ALPHA
+		elif i == lit:
 			color = color.lerp(Color.WHITE, 0.35)
 		var middle: Vector2 = RadialLayout.label_pos(at, RadialLayout.label_radius(size), i, count)
 		var sub: String = str(slot.get("sub", ""))
@@ -131,7 +135,7 @@ func paint(canvas: Control) -> void:
 				text_size(font, label, LABEL_PX * s, room)).x, room))
 		_centred(canvas, font, label, middle + Vector2(0.0, (-2.0 if not sub.is_empty() else 8.0) * s), LABEL_PX * s, color, room)
 		if not sub.is_empty():
-			_centred(canvas, font, sub, middle + Vector2(0.0, 22.0 * s), SUB_PX * s, Color(color.r, color.g, color.b, 0.85), room)
+			_centred(canvas, font, sub, middle + Vector2(0.0, 22.0 * s), SUB_PX * s, Color(color.r, color.g, color.b, 0.85 * color.a), room)
 		drawn_labels.append(label)
 	# The stick in the hub.
 	var line_color: Color = Factions.HUD_LINE_COLOR

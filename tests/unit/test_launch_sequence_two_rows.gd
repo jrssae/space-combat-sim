@@ -165,3 +165,19 @@ func test_each_carriages_grip_holds_its_fighter_through_the_turn_and_opens_as_it
 			break
 	assert_between(opened_at, 0.0, LaunchSequence.GRIP_OPEN_S + 0.02, "open within the drop's first moments")
 	assert_eq(seq.grip_share(index, 1), 0.0, "shut again once the arm is up")
+
+
+func test_each_fighter_launches_from_the_place_it_is_given_and_a_second_row_alone_needs_no_first() -> void:
+	var seq := LaunchSequence.create(_track_hardpoints(), "alpha", _ids(3), _profile(), 1, _drum_for(200.0), 0.0, 0, PackedInt32Array([2, 7, 10]))
+	assert_eq(seq.fighters.map(func(f: Dictionary) -> Array: return [f["bay"], f["wave"], f["k"]]), [[2, 1, 0], [1, 2, 0], [4, 2, 1]],
+			"and no gap is left for the empty racks")
+	var alone := LaunchSequence.create(_track_hardpoints(), "alpha", _ids(2), _profile(), 1, _drum_for(200.0), 0.0, 0, PackedInt32Array([8, 9]))
+	var gone_s: float = -1.0
+	for i: int in 4000:
+		alone.advance(DT, alone.drum_angle, 0.0)
+		if gone_s < 0.0 and alone.fighters.all(func(f: Dictionary) -> bool: return f["phase"] == LaunchSequence.Phase.RELEASED):
+			gone_s = alone.time_s
+		if alone.finished():
+			break
+	assert_true(alone.finished(), alone.describe())
+	assert_between(gone_s, LaunchSequence.ARM_RETURN_S, 40.0)
