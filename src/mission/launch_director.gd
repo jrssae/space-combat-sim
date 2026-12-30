@@ -12,7 +12,6 @@ extends Node
 ##   Wingmen (the player's wing) take the other racks of the arm, in the wave order, and the second row behind them.
 ## - **Wing launches** (`launch wing <wing>`, `launch wing all`, `LaunchWings`): twelve AI Starfuries from the ally pool, launched in
 ##   two waves; a wing the player leads takes them as its wingmen, a wing the station commands flies as flights of three.
-##
 ## - **The squadron launch** (`launch squadron`, `MissionApi.launch_squadron`; M8-T03, D81): a `SquadronLaunch` cinematic: the
 ##   squadron's flights launch, flip and form up filmed from outside, then the player launches alone with the exterior shots
 ##   (`exterior_cut`, also the relaunch after a repair, M8-T06); a skip lands in the end state.
@@ -441,6 +440,7 @@ func _step(launch: Dictionary, s: Station, delta: float, angle: float, rate: flo
 	for e: Dictionary in seq.advance(delta, angle, rate):
 		if e["kind"] == "release":
 			_hand_over(launch, String(e["id"]), s, bool(seq.fighter(String(e["id"]))["skip"]))  # a skip held under the spine is still one
+		LaunchSounds.play(services, launch, e, s)
 	for f: Dictionary in seq.fighters:
 		if f["phase"] != LaunchSequence.Phase.RELEASED:
 			_carry(launch, String(f["id"]), s)

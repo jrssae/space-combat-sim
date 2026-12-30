@@ -4,19 +4,17 @@ extends Node3D
 ## `VOICES` `AudioStreamPlayer3D`s (when all are busy the oldest voice is stolen), engine voices on the ships, and a few 2D
 ## players for warnings. Space is audible, as in the show (Q5): shots, hits and explosions play positionally, outside the ship.
 ##
-## Hooks (`connect_combat`, `watch_ship`): cannon fire (`pulse_fire` for the Starfury's side, `raider_fire` for the others, our
-## own shot and its +3 semitones, M10-T87), a defensive turret's shot (`turret_fire`, M5-T21), a capital's or the grid's bolt
-## guns (`gun_light`, `gun_medium`, `gun_railgun`, `gun_heavy` by `GunSounds`), the grid's light turrets (`grid_light_pulse`),
-## the interceptors' pulse (`interceptor_fire`), hits (`hit_hull`), destruction (`explosion`; a capital's
+## Hooks (`connect_combat`, `watch_ship`): cannon fire, a defensive turret's shot, a capital's bolt guns, the station grid's guns
+## (`StationGrid.SOUND_NAME`), the interceptors' pulse (`interceptor_fire`), hits (`hit_hull`), destruction (`explosion`; a capital's
 ## `explosion_capital` where its `death` slot names it; a mine's own `mine_detonate`, M7-T64), the player's hull below 25 %
 ## (`warning_beep`, repeating) and a new selection (`target_blip`); a capital's beams, missiles, mines, drive, launches, bay doors and
-## break-up are `CapitalSounds`'. `hit_hull`,
-## `grid_light_pulse`, `mine_detonate`, `warning_beep`, `target_blip` and the squelches are ElevenLabs sounds (`docs/third-party.md`).
+## break-up are `CapitalSounds`', a jump vortex's are its own (`VortexSound`). The sounds of `sfx_picks` were picked by ear and
+## are mostly clips of the show; `mine_detonate` and the squelches are ElevenLabs sounds (`docs/third-party.md`).
 ##
 ## Which of these a hull plays is its own choice (M10-T123): the `sounds` block of its catalogue entry (`HullSounds`), the
 ## rules above recorded per hull. A hull with no block (not built yet) plays the library's sound for each part.
 ##
-## Engines (M5-T19, D60): each ship gets a looping `main_burst` voice per pod and the player's ship an `rcs_burst` voice per
+## Engines (M5-T19, D60): each ship gets a looping voice per pod and the player's ship one per
 ## RCS cluster, children of the ship at their nozzles, so they follow it and a rebase. `EngineVoices` decides which sound
 ## (at most `settings.engine_voice_cap`: the player's first, then the nearest ships in range, re-ranked every
 ## `ENGINE_REALLOCATE_S`) and shapes each voice's attack and release on the frame's delta; a frame touches only those voices.
@@ -25,7 +23,7 @@ extends Node3D
 ## gets its voices whether or not it has a cannon (a civilian has none); `unwatch_ship` takes a ship's voices away for good,
 ## and a ship the pool parks drops out of the rows by itself.
 ##
-## The menus' sounds (`sfx_ui`: move, accept, back; M5-T02) and the comms squelches (`radio_open`, `radio_close`; M5-T06) load
+## The menus' sounds (`ui_move`, `ui_accept`, `ui_back`) and the comms squelches (`radio_open`, `radio_close`; M5-T06) load
 ## beside these and play through `play_ui`. The front end has an `AudioDirector` of its own for them; they keep sounding while
 ## the tree is paused, because the pause menu is where they are heard.
 ##
@@ -41,10 +39,27 @@ extends Node3D
 
 const SOUND_DIR: String = "res://assets/generated/sfx_combat"
 const UI_SOUND_DIR: String = "res://assets/generated/sfx_ui"
-const UI_SOUND_NAMES: Array[StringName] = [&"ui_move", &"ui_accept", &"ui_back", &"radio_open", &"radio_close"]
+const UI_SOUND_NAMES: Array[StringName] = [&"radio_open", &"radio_close"]
+## The sounds picked by ear for the hulls, weapons, engines, jump points, bays and menus (`docs/third-party.md`).
+const PICK_DIR: String = "res://assets/generated/sfx_picks"
+const PICK_NAMES: Array[StringName] = [
+		&"claw_grip", &"claw_release", &"cobra_bay_arm_retracts", &"cobra_bay_doors_close", &"cobra_bay_doors_open",
+		&"cobra_bay_fighter_launch", &"drakh_beam", &"drakh_pulse_gun", &"drazi_beam", &"earth_beam", &"engine_capital_burning",
+		&"engine_falkosi", &"engine_frazi", &"engine_freighter", &"engine_gravitic_large", &"engine_gravitic_medium",
+		&"engine_gravitic_small", &"engine_maneuvering_jets", &"engine_minbari_fighter", &"engine_raider_fighter",
+		&"engine_sentri", &"engine_shadow_battlecrab", &"engine_shadow_fighter", &"engine_shuttle",
+		&"engine_sky_serpent_vorlon_fighter", &"engine_starfury", &"engine_victory", &"engine_whitestar",
+		&"exile_heavy_plasma_gun", &"exile_light_gun", &"explosion", &"explosion_capital", &"frazi_gun", &"freighter_turret_gun",
+		&"hangar_bay_doors", &"hangar_fighter_launch", &"hit_hull", &"hyperion_heavy_plasma_gun", &"hyperspace_enter",
+		&"hyperspace_leave", &"interceptor_fire", &"jump_point_close", &"jump_point_held_open", &"jump_point_open",
+		&"jumpgate_lights", &"mass_driver_charge", &"minbari_fighter_gun", &"missile_launch", &"narn_heavy_laser",
+		&"narn_particle_gun", &"nova_pulse_gun", &"omega_heavy_gun", &"primus_gun", &"raider_fighter_gun", &"shadow_fighter_gun",
+		&"shadow_scout_gun", &"shadow_slicer_beam", &"sharlin_beam", &"sky_serpent_gun", &"station_grid_heavy_gun",
+		&"station_grid_light_gun", &"target_blip", &"ui_accept", &"ui_back", &"ui_move", &"victory_fusion_beam",
+		&"victory_main_gun_charge", &"victory_main_gun_fire", &"vorchan_gun", &"vorlon_fighter_gun", &"vorlon_lightning_beam",
+		&"warlock_beam", &"warlock_railgun", &"warning_beep", &"whitestar_neutron_laser", &"whitestar_pulse_gun", &"xill_gun"]
 const SOUND_NAMES: Array[StringName] = [&"pulse_fire", &"raider_fire", &"turret_fire", &"gun_light", &"gun_medium",
-		&"gun_railgun", &"gun_heavy", &"interceptor_fire", &"grid_light_pulse", &"hit_hull", &"explosion", &"explosion_capital",
-		&"mine_detonate", &"main_burst", &"rcs_burst", &"weld_arc", &"claw_grip", &"claw_release", &"warning_beep", &"target_blip"]
+		&"gun_railgun", &"gun_heavy", &"mine_detonate", &"main_burst", &"rcs_burst", &"weld_arc"]
 ## Looped for as long as it goes on: the engine bursts while their thrusters fire, the welder while it burns.
 const LOOPS: Array[StringName] = [&"main_burst", &"rcs_burst", &"weld_arc"]
 const BUS: StringName = AudioBuses.SFX  ## the bus the 3D voices and the engines play on
@@ -116,7 +131,7 @@ func _ready() -> void:
 				"doc": "Ships the last engine-voice re-rank walked (the ones in earshot, not all in play)"},
 	}), self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"sfx", "Play a sound at the player",
-			[ConsoleArg.enum_required(&"name", SOUND_NAMES)] as Array[ConsoleArg]), _cmd_sfx, self)
+			[ConsoleArg.enum_required(&"name", SOUND_NAMES + PICK_NAMES)] as Array[ConsoleArg]), _cmd_sfx, self)
 
 
 func _exit_tree() -> void:
@@ -154,6 +169,11 @@ func sound_names() -> PackedStringArray:
 
 func has_sound(sound_name: StringName) -> bool:
 	return _streams.has(sound_name)
+
+
+## How long `sound_name` is, s; 0 when it did not load.
+func length_of(sound_name: StringName) -> float:
+	return (_streams[sound_name] as AudioStream).get_length() if _streams.has(sound_name) else 0.0
 
 
 ## How many times `sound_name` has been played (tests).
@@ -236,9 +256,10 @@ func _play_2d(sound_name: StringName, volume_db: float, bus: StringName) -> Audi
 
 
 func _load_sounds() -> void:
+	_load_set(PICK_DIR, PICK_NAMES)
 	var names: Array[StringName] = SOUND_NAMES.duplicate()
 	for sound_name: StringName in HullSounds.named_sounds():  # a hull may name a library sound of its own
-		if not names.has(sound_name):
+		if not names.has(sound_name) and not PICK_NAMES.has(sound_name):
 			names.append(sound_name)
 	_load_set(SOUND_DIR, names)
 	_load_set(UI_SOUND_DIR, UI_SOUND_NAMES)
@@ -253,12 +274,17 @@ func loop_of(sound_name: StringName) -> AudioStreamWAV:
 		return _loops[sound_name]
 	if not _streams.has(sound_name):
 		return null
-	var loop: AudioStreamWAV = (_streams[sound_name] as AudioStreamWAV).duplicate() as AudioStreamWAV
+	_loops[sound_name] = looped(_streams[sound_name], sound_name)
+	return _loops[sound_name]
+
+
+## A copy of `stream` that loops over its whole length, named `sound_name`.
+static func looped(stream: AudioStreamWAV, sound_name: StringName) -> AudioStreamWAV:
+	var loop: AudioStreamWAV = stream.duplicate() as AudioStreamWAV
 	loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	loop.loop_begin = 0
 	loop.loop_end = int(loop.get_length() * float(loop.mix_rate))
 	loop.resource_name = String(sound_name)
-	_loops[sound_name] = loop
 	return loop
 
 

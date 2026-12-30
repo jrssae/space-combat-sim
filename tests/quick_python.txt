@@ -15,7 +15,7 @@ tools.procgen.tests.test_geometry
 tools.procgen.tests.test_sfx_ui
 tools.procgen.tests.test_parts
 tools.procgen.tests.test_refview
-tools.procgen.tests.test_sfx_world
+tools.procgen.tests.test_sfx_picks
 tools.procgen.tests.test_starfury_parts
 tools.procgen.tests.test_cockpit
 tools.procgen.tests.test_cli

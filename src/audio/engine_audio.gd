@@ -19,6 +19,7 @@ var _ships: Array[Combatant] = []  # by EngineVoices ship id
 var _ids: Dictionary = {}  # Ship instance id -> EngineVoices ship id
 var _nodes: Array[AudioStreamPlayer3D] = []  # by voice id
 var _node_at_retro := PackedByteArray()  # where each pod node sits now
+var _node_level_db := PackedFloat32Array()  # the mix level of each node's sound
 var _rerank_in_s: float = 0.0
 var _rank_work: int = 0
 
@@ -81,6 +82,7 @@ func add_voices(combatant: Combatant, is_player: bool, loops: Dictionary, bus: S
 		combatant.ship.add_child(node)
 		_nodes.append(node)
 		_node_at_retro.append(0)
+		_node_level_db.append(SoundMix.level_db(StringName(node.stream.resource_name)) if node.stream != null else 0.0)
 	_rerank_in_s = 0.0
 
 
@@ -179,13 +181,13 @@ func _apply(v: int) -> void:
 			node.stop()
 		return
 	if _voices.voice_kind[v] == EngineVoices.Kind.POD:
-		node.volume_db = SoundMix.level_db(&"main_burst") + linear_to_db(gain)
+		node.volume_db = _node_level_db[v] + linear_to_db(gain)
 		if _voices.at_retro[v] != _node_at_retro[v]:
 			_node_at_retro[v] = _voices.at_retro[v]
 			node.position = _voices.voice_retro_position[v] if _voices.at_retro[v] == 1 else _voices.voice_position[v]
 			node.reset_physics_interpolation()
 	else:
-		node.volume_db = SoundMix.level_db(&"rcs_burst") + linear_to_db(gain)
+		node.volume_db = _node_level_db[v] + linear_to_db(gain)
 		node.pitch_scale = EngineVoices.rcs_pitch(_voices.rcs_level[_voices.voice_ship[v]])
 	if not node.playing and node.stream != null:
 		node.play(EngineVoices.start_offset(v, node.stream.get_length()))

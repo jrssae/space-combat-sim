@@ -1,7 +1,7 @@
 class_name VortexParts
 extends RefCounted
-## What every jump vortex shares: the funnel's and the flash's materials (one per look), the meshes, the colour reader and the
-## arrival sound, each made once per process. Static only; `JumpVortex` holds the per-vortex state.
+## What every jump vortex shares: the funnel's and the flash's materials (one per look), the meshes and the colour reader, each made
+## once per process. Static only; `JumpVortex` holds the per-vortex state.
 
 const DIRECTION_NAMES: Array[StringName] = [&"arrival", &"departure"]
 const FUNNEL_SHADER: Shader = preload("res://src/props/jump_vortex.gdshader")
@@ -23,8 +23,6 @@ const COARSE_RINGS: int = 10
 ## The funnel's overall brightness by direction (data): the blue arrival as bright as the reference GIF.
 static var BRIGHTNESS: Dictionary = {&"arrival": VortexLook.brightness("arrival", 0.8),
 		&"departure": VortexLook.brightness("departure", 1.2)}
-## An arrival's sound (the generated `jump_in`); silent without it.
-const SOUND_PATH: String = "res://assets/generated/sfx_world/jump_in.wav"
 
 static var _funnel_mesh: ArrayMesh = null
 static var _coarse_mesh: ArrayMesh = null
@@ -33,8 +31,6 @@ static var _material_cache: Dictionary = {}  # colours and direction -> the funn
 static var _torn_cache: Dictionary = {}  # the funnel's material -> the same one torn
 static var _flash_cache: Dictionary = {}  # flash colour -> the flash's material
 static var _burst: ShaderMaterial = null  # the opening starburst's, shared by every jump point
-static var _stream: AudioStreamWAV = null
-static var _stream_checked: bool = false
 
 
 ## The funnel's shared material for `colours` (as `DEFAULT_COLOURS`) going `p_direction`: made once, then every vortex of those
@@ -197,14 +193,3 @@ static func colour(raw: Variant, fallback: Color) -> Color:
 		var a: Array = raw
 		return Color(float(a[0]), float(a[1]), float(a[2]))
 	return fallback
-
-
-# The generated sound, loaded once for every vortex; without it (assets not built) arrivals are silent.
-static func jump_sound() -> AudioStreamWAV:
-	if not _stream_checked:
-		_stream_checked = true
-		if ResourceLoader.exists(SOUND_PATH):
-			_stream = load(SOUND_PATH) as AudioStreamWAV
-		else:
-			push_warning("JumpVortex: %s is missing or not imported (run scripts/gen_assets.sh, then import); arrivals are silent" % SOUND_PATH)
-	return _stream

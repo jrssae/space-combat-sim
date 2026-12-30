@@ -6,6 +6,8 @@ extends TestSteps
 const CATALOGUE: String = "user://test_capital_weapon_sounds.json"
 const LONG: StringName = &"test_long"  # ten seconds
 const SHORT: StringName = &"test_short"  # one second
+const BRIEF: StringName = &"test_brief"  # a fifth of a second
+const VICTORY: StringName = &"isa_victory"
 const HYPERION: StringName = &"ea_hyperion"
 const GQUAN: StringName = &"narn_gquan"
 const WHITE_STAR: StringName = &"isa_whitestar"
@@ -63,6 +65,7 @@ func _start(ship: StringName, sounds: Dictionary) -> void:
 		if audio is AudioDirector:
 			(audio as AudioDirector)._streams[LONG] = _silence(10.0)
 			(audio as AudioDirector)._streams[SHORT] = _silence(1.0)
+			(audio as AudioDirector)._streams[BRIEF] = _silence(0.2)
 	get_tree().node_added.connect(add)  # before its first ship is watched
 	add_child_autofree(main)
 	get_tree().node_added.disconnect(add)
@@ -127,6 +130,41 @@ func test_a_beam_the_player_holds_is_heard_to_its_end_and_keeps_its_voice() -> v
 	await wait_seconds(BeamEvents.LINGER_S + CapitalWeaponSounds.RING_S + 0.4)  # what is left of the sound rings out
 	assert_eq(ends, ["isa_neutron_laser"])
 	assert_eq(_weapons().count(), 0, "and it is over with the beam")
+
+
+func test_a_beam_with_a_sound_shorter_than_a_second_is_heard_once() -> void:
+	await _start(WHITE_STAR, {WHITE_STAR: {"guns": {"isa_neutron_laser": String(BRIEF)}}})
+	var seat := main.ship as FlownCapital
+	seat.weapons.mode = FlownWeapons.Mode.BEAMS
+	await _tap_fire()
+	assert_eq(_weapons().count(), 1, "heard as it comes on")
+	await wait_seconds(0.8)
+	await get_tree().process_frame
+	assert_true(seat.weapons.beams_on(), "the beam goes on")
+	assert_eq([main.audio.times_played(BRIEF), _weapons().count()], [1, 0], "its sound is over, not repeated into a buzz")
+
+
+func test_the_big_guns_charge_is_heard_as_long_before_the_shot_as_it_lasts() -> void:
+	await _start(VICTORY, {})
+	var beams: CapitalBeams = CapitalBeams.of(main.world)
+	var gun: MainGun = MainGun.of(_own())
+	assert_not_null(gun)
+	var charge: StringName = &"victory_main_gun_charge"
+	var lasts_s: float = main.audio.length_of(charge)
+	assert_lt(lasts_s, gun.spec.beam_charge_s, "shorter than the charge")
+	var began: Array[float] = []
+	beams.main_gun_charging.connect(func(_ship: CapitalShip, left_s: float) -> void: began.append_array([SimClock.now(), left_s]))
+	(main.ship as FlownCapital).weapons.mode = FlownWeapons.Mode.MAIN_GUN
+	(main.input_source as FakeInputSource).hold(InputAdapter.FIRE)
+	for _i: int in 900:
+		await _ticks(1)
+		if main.audio.times_played(charge) > 0:
+			break
+	(main.input_source as FakeInputSource).release(InputAdapter.FIRE)
+	assert_eq(began.size(), 2, "one charge")
+	assert_eq(main.audio.times_played(charge), 1)
+	if began.size() == 2:
+		assert_almost_eq(began[0] + began[1] - SimClock.now(), lasts_s, 0.15, "it ends as the shot goes")
 
 
 func test_a_beam_cut_short_fades_a_long_sound_out() -> void:
@@ -241,7 +279,7 @@ func test_a_capitals_drive_follows_its_thrust_and_comes_out_of_the_engines_cap()
 
 
 func test_none_is_silent() -> void:
-	await _start(HYPERION, {})
+	await _start(HYPERION, {HYPERION: {"guns": {"ea_particle_cannon": "none", "ea_torpedo": "none"}, "main": "none"}})
 	var asked: int = main.audio.shots_played + main.audio.shots_culled
 	var id: int = _own().get_instance_id()
 	for weapon: String in ["ea_particle_cannon", "ea_torpedo"]:

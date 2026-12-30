@@ -50,12 +50,11 @@ const GLOW_COLOR: Dictionary[Kind, Color] = {Kind.HEAVY: Color(0.5, 2.4, 0.8), K
 const MEET_FLASH_SCALE: float = 0.6
 ## A mount's cone round its base's up, degrees, when its model gives none (a hemisphere and a little below it).
 const ARC_DEG: float = 200.0
-## How each kind's shot sounds (M10-T87): the sound, its pitch, and level (dB) on top of its `SoundMix` level. The twin turrets
-## have their own pulse (`grid_light_pulse`), the heavy guns play the Starfury shot's family (`GunSounds`, the pitch already in
-## the sound); the interceptors keep their own pulse.
-const SOUND_NAME: Dictionary[Kind, StringName] = {Kind.LIGHT: &"grid_light_pulse", Kind.HEAVY: &"gun_heavy",
-		Kind.INTERCEPTOR: &"interceptor_fire", Kind.RAPID: &"grid_light_pulse"}
-const SOUND_PITCH: Dictionary[Kind, float] = {Kind.LIGHT: 1.0, Kind.HEAVY: 1.0, Kind.INTERCEPTOR: 1.6, Kind.RAPID: 1.45}
+## How each kind's shot sounds (M10-T87): the sound, its pitch, and level (dB) on top of its `SoundMix` level. The light
+## and rapid turrets share one shot; the heavy cannon and the interceptors have their own.
+const SOUND_NAME: Dictionary[Kind, StringName] = {Kind.LIGHT: &"station_grid_light_gun",
+		Kind.HEAVY: &"station_grid_heavy_gun", Kind.INTERCEPTOR: &"interceptor_fire", Kind.RAPID: &"station_grid_light_gun"}
+const SOUND_PITCH: Dictionary[Kind, float] = {Kind.LIGHT: 1.0, Kind.HEAVY: 1.0, Kind.INTERCEPTOR: 1.0, Kind.RAPID: 1.0}
 const SOUND_DB: Dictionary[Kind, float] = {Kind.LIGHT: 1.0, Kind.HEAVY: 6.0, Kind.INTERCEPTOR: -2.0, Kind.RAPID: -3.0}
 const PROVIDER: StringName = &"grid"
 const ACTIONS: Array[StringName] = [&"info", &"free", &"hold", &"repair", &"on", &"off"]
