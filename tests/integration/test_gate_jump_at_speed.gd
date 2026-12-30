@@ -51,18 +51,19 @@ func _ticks(n: int) -> void:
 # Between these two, a ship that brakes to its run-in inside the capped reach without an overshoot is flown by
 # `test_gate_jump_hazards` (1.5 km/s from the side, asked just inside 10 km); its run-in is the 3 km/s case's (the same reach).
 func test_a_jump_asked_at_200_mps_runs_through_the_mouth() -> void:
-	await _jump_at(200.0)
+	await _jump_at(200.0, "ON COURSE")
 
 
 func test_a_jump_asked_at_3_km_s_overshoots_turns_and_runs_through_the_mouth() -> void:
 	if OS.get_environment("GUT_SLOW") != "1":
 		pending("slow: a 3 km/s jump flies about five minutes of sim time (GUT_SLOW=1)")
 		return
-	await _jump_at(3000.0)
+	await _jump_at(3000.0, "OVERSHOOT")
 
 
 # The player on the gate's axis just inside the reach for `speed`, flying at the gate, asks for the jump with a 2 s hold of X.
-func _jump_at(speed: float) -> void:
+# `approach` is what the status line says of that approach.
+func _jump_at(speed: float, approach: String) -> void:
 	await _start()
 	assert_not_null(gate)
 	var capability: ShipCapability = main.gates.ship_capability()
@@ -77,7 +78,7 @@ func _jump_at(speed: float) -> void:
 	assert_almost_eq(main.gates.request_range_m(gate), reach, reach * 0.02, "%.0f m/s: offered from %.1f km" % [speed, reach / 1000.0])
 	assert_not_null(main.interactions.offer(), "the hold is offered at the speed-scaled reach")
 	assert_not_null(main.interactions.cue(), "and the cue shows")
-	assert_string_ends_with(main.interactions.prompt_line(), "ON COURSE", "the status line says how the approach stands")
+	assert_string_ends_with(main.interactions.prompt_line(), approach, "the status line says how the approach stands")
 	assert_string_contains(main.interactions.cue().readout_text(), "m/s", "and the target's mark its closing speed")
 	source.hold(InputAdapter.AUTOTRACK)
 	for i: int in 140:
