@@ -344,6 +344,20 @@ func test_an_encounter_raid_drawn_for_the_station_goes_for_it_and_scrambles_its_
 		assert_between(off.length(), station.clear_reach(off) + 1000.0, EncounterDirector.STATION_RAID_REACH_M,
 				"%s comes out clear of its hull" % c.display_name)
 	assert_true(main.launches.is_launching("beta") or main.launches.has_flown("beta"), "its wing scrambled, not the player's Alpha")
+	# The wing at its bays does not see raiders at the station's other end: it is sent where they are, and let go when they are gone.
+	var defense: RaidDefense = director.events.get_node("RaidDefense") as RaidDefense
+	var pilot: AiPilot = (main.wings.flights_of("BETA")[0].leader.driver as AiPilotDriver).brain as AiPilot
+	var lead: AiContext = pilot.context
+	var raider: Ship = director.events.now().raiders()[0].ship
+	raider.global_position = station.global_position + Vector3(0.0, 3000.0, 0.0)
+	defense.step()
+	assert_not_null(lead.guard_post, "sent to the raid")
+	assert_not_null(pilot.behaviour(&"guard"), "and flies there")
+	if lead.guard_post != null:
+		assert_almost_eq(main.world.universe_to_local(lead.guard_post).distance_to(raider.global_position), 0.0, 1.0)
+	director.events.end(director.events.now(), FreeFlightEvent.WON)
+	defense.step()
+	assert_null(lead.guard_post, "and let go")
 
 
 # Council round 1 (O6): an encounter's convoy on the run counts against the encounters' cap, as their other ships do: one

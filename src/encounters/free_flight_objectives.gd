@@ -36,6 +36,7 @@ static func create(p_services: GameServices, p_events: FreeFlightEvents) -> Free
 	made.services = p_services
 	made.events = p_events
 	made.calls = FreeFlightCalls.create(p_services, p_events)
+	RaidDefense.create(p_services, p_events)
 	made.lines = _read_data(PATH, "FreeFlightObjectives")
 	p_events.add_child(made)
 	return made
