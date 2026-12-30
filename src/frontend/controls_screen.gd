@@ -305,8 +305,8 @@ func _begin_capture(replacing: String) -> void:
 	_replacing = replacing
 	_capture.start(BindingCapture.TIMEOUT_S, device)
 	_shown_hint = ""
-	_prompt = "%s\nHold B or Esc to cancel; it gives up after %d seconds." % [
-			ControlsModel.press_text(device, _action), int(BindingCapture.TIMEOUT_S)]
+	_prompt = "%s\nHold %s to cancel; it gives up after %d seconds." % [ControlsModel.press_text(device, _action),
+			ControlsModel.cancel_text(), int(BindingCapture.TIMEOUT_S)]
 	set_process(true)
 	set_process_input(true)
 	_say(_prompt)

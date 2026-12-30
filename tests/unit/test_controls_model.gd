@@ -55,12 +55,12 @@ func test_sticks_and_triggers_are_named_with_their_direction() -> void:
 
 
 func test_keys_and_mouse_buttons_are_named() -> void:
-	assert_eq(ControlsModel.binding_text("key:Space"), "Key Space")
-	assert_eq(ControlsModel.binding_text("mouse:1"), "Mouse left")
-	assert_eq(ControlsModel.binding_text("mouse:2"), "Mouse right")
-	assert_eq(ControlsModel.binding_text("mouse:3"), "Mouse middle")
-	assert_eq(ControlsModel.binding_text("mouse:8"), "Mouse side 1")
-	assert_eq(ControlsModel.binding_text("mouse:9"), "Mouse side 2")
+	assert_eq(ControlsModel.binding_text("key:Space"), "Space")
+	assert_eq(ControlsModel.binding_text("mouse:1"), "Left mouse button")
+	assert_eq(ControlsModel.binding_text("mouse:2"), "Right mouse button")
+	assert_eq(ControlsModel.binding_text("mouse:3"), "Middle mouse button")
+	assert_eq(ControlsModel.binding_text("mouse:8"), "Mouse 4")
+	assert_eq(ControlsModel.binding_text("mouse:9"), "Mouse 5")
 
 
 func test_a_binding_it_cannot_name_is_shown_as_it_is() -> void:
@@ -71,14 +71,14 @@ func test_a_binding_it_cannot_name_is_shown_as_it_is() -> void:
 func test_a_row_lists_the_action_and_its_bindings_on_the_pages_side() -> void:
 	var profile: ControlProfile = _profile({&"fire": ["pad:button:0", "key:Space", "mouse:1"], &"brake": []})
 	assert_eq(ControlsModel.row_text(profile, InputAdapter.FIRE, ControlsModel.PAD), "Fire: A")
-	assert_eq(ControlsModel.row_text(profile, InputAdapter.FIRE, ControlsModel.KEYS), "Fire: Key Space, Mouse left")
+	assert_eq(ControlsModel.row_text(profile, InputAdapter.FIRE, ControlsModel.KEYS), "Fire: Space, Left mouse button")
 	assert_eq(ControlsModel.row_text(profile, InputAdapter.BRAKE, ControlsModel.PAD), "Brake: (unbound)")
 	assert_eq(ControlsModel.row_text(profile, InputAdapter.AUTOTRACK, ControlsModel.KEYS), "Auto-track: (unbound)", "an action the profile lacks")
 
 
 func test_the_mouses_movement_is_named_where_it_flies_the_ship() -> void:
 	var profile: ControlProfile = _profile({&"pitch_up": ["pad:axis:3+", "key:K"]})
-	assert_eq(ControlsModel.row_text(profile, InputAdapter.PITCH_UP, ControlsModel.KEYS), "Pitch up: Mouse movement, Key K")
+	assert_eq(ControlsModel.row_text(profile, InputAdapter.PITCH_UP, ControlsModel.KEYS), "Pitch up: Mouse movement, K")
 	assert_eq(ControlsModel.row_text(profile, InputAdapter.PITCH_UP, ControlsModel.PAD), "Pitch up: R stick down")
 
 
@@ -139,14 +139,14 @@ func test_the_panel_has_the_shape_the_frame_draws() -> void:
 	assert_eq(lines[1]["mark"], "")
 
 
-func test_an_actions_panel_gives_the_exact_bindings_and_the_names() -> void:
+func test_an_actions_panel_names_its_bindings() -> void:
 	var profile: ControlProfile = _profile({&"fire": ["pad:button:0", "key:Space"]})
 	var panel: Dictionary = ControlsModel.action_panel(profile, InputAdapter.FIRE)
 	assert_eq(panel["title"], "FIRE")
 	var texts: PackedStringArray = []
 	for line: Dictionary in panel["lines"]:
 		texts.append(String(line["text"]))
-	assert_has(texts, "fire: pad:button:0 key:Space (deadzone 0.50)")
+	assert_eq(texts, PackedStringArray(["A", "Space"]))
 
 
 func test_the_camera_names_the_wheel_on_the_keyboard_and_mouse_page() -> void:

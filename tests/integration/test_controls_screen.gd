@@ -30,7 +30,7 @@ func test_the_keyboards_page_lists_the_keys_and_mouse_buttons_alone() -> void:
 			texts.append((child as Button).text)
 	assert_eq(texts.size(), InputAdapter.ACTIONS.size() + 3, "the profile, every action, save as and back: no controller layout")
 	assert_string_contains(texts[0], "Profile: default")
-	assert_has(texts, "Fire: Mouse left")
+	assert_has(texts, "Fire: Left mouse button")
 	assert_has(texts, "Pitch up: Mouse movement", "the mouse turns the ship with nothing bound")
 	assert_eq(screen.title, "Keyboard and mouse mapping")
 	assert_false(frame.pad_diagram().is_visible_in_tree(), "no controller diagram beside the keys")
@@ -51,12 +51,12 @@ func test_the_pad_walks_the_list_and_b_leaves_the_page() -> void:
 	assert_eq(frame.depth(), 1, "B at the list goes back to the page below")
 
 
-func test_the_right_panel_gives_the_exact_bindings_of_the_action_in_focus() -> void:
+func test_the_right_panel_names_the_bindings_of_the_action_in_focus() -> void:
 	await _open_controls()
 	await _walk_to("Fire:")
 	var content: Dictionary = frame.objectives_panel().content
 	assert_eq(content["title"], "FIRE")
-	assert_string_contains(String(content["lines"][0]["text"]), "fire: pad:button:0")
+	assert_eq(String(content["lines"][0]["text"]), "A")
 
 
 func test_the_diagram_lights_the_buttons_of_the_action_in_focus() -> void:

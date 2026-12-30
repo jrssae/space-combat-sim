@@ -15,7 +15,6 @@ const MOUSE_WHEEL_TEXT: String = "Mouse wheel"
 const WHEEL_HELP: String = "Mouse wheel: up moves the camera a place in, down a place out (cockpit, chase nearer, normal, farther)."
 const _STICK_SIDES: Dictionary = {"0-": "left", "0+": "right", "1-": "up", "1+": "down",
 		"2-": "left", "2+": "right", "3-": "up", "3+": "down"}
-const _MOUSE_NAMES: Dictionary = {1: "left", 2: "right", 3: "middle", 8: "side 1", 9: "side 2"}
 
 
 ## The menu's name for an action, told apart from the others that share a wording ("Pitch" up and down) by the direction.
@@ -41,7 +40,7 @@ static func descriptors_on(profile: ControlProfile, action: StringName, device: 
 	return out
 
 
-## A binding as the player reads it ("A", "L stick left", "Key Space"); one it cannot name is shown as it is.
+## A binding as the player reads it ("A", "L stick left", "Space"); one it cannot name is shown as it is.
 static func binding_text(descriptor: String) -> String:
 	var parts: PackedStringArray = descriptor.split(":", true, 2)
 	if parts.size() < 2:
@@ -55,10 +54,10 @@ static func binding_text(descriptor: String) -> String:
 				return "%s %s" % [PadLegend.tag_of(widget), _STICK_SIDES[parts[2]]]
 			return PadLegend.tag_of(widget)
 		"key":
-			return "Key %s" % parts[1]
+			return parts[1]
 		"mouse":
 			var button: int = parts[1].to_int()
-			return "Mouse %s" % _MOUSE_NAMES[button] if _MOUSE_NAMES.has(button) else descriptor
+			return BindingNames.MOUSE_BUTTONS[button][1] if BindingNames.MOUSE_BUTTONS.has(button) else descriptor
 	return descriptor
 
 
@@ -78,6 +77,11 @@ static func row_text(profile: ControlProfile, action: StringName, device: String
 static func press_text(device: StringName, action: StringName) -> String:
 	var wanted: String = "Press a button, stick, or trigger" if device == PAD else "Press a key or mouse button"
 	return "%s for %s." % [wanted, action_title(action)]
+
+
+## What cancels a wait for a press, by the name printed on the pad in use.
+static func cancel_text() -> String:
+	return "%s or Esc" % PadLegend.tag_of(&"b")
 
 
 ## The first row of the controller's page: the controller layout and, for Auto, what was found.
@@ -121,11 +125,11 @@ static func panel(title: String, lines: Array[String]) -> Dictionary:
 	return {"title": title, "lines": shown}
 
 
-## The right panel for an action: its exact bindings (what the console's `controls show` prints) and each in words.
+## The right panel for an action: every binding it has, on the pad, the keyboard, and the mouse.
 static func action_panel(profile: ControlProfile, action: StringName) -> Dictionary:
-	var lines: Array[String] = [profile.describe_action(action)]
+	var lines: Array[String] = []
 	for descriptor: String in profile.descriptors_for(action):
-		lines.append("%s  (%s)" % [binding_text(descriptor), descriptor])
+		lines.append(binding_text(descriptor))
 	if action == InputAdapter.TOGGLE_CAMERA:
 		lines.append(WHEEL_HELP)
 	return panel(action_title(action).to_upper(), lines)
