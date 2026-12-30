@@ -56,6 +56,16 @@ static func place(viewport: Vector2) -> Dictionary:
 			"done_pos": Vector2(mid, DONE_Y_PX * s)}
 
 
+## The box its lines may take in the window, the acknowledgement's with them.
+func box() -> Rect2:
+	var window: Vector2 = _canvas.size
+	var at: Dictionary = place(window)
+	var s: float = at["scale"]
+	var top: float = (at["label_pos"] as Vector2).y - LABEL_PX * s
+	var bottom: float = (at["done_pos"] as Vector2).y + 8.0 * s if not done_line.is_empty() else (at["bar"] as Rect2).end.y
+	return Rect2(0.0, top, window.x, bottom - top)
+
+
 func _ready() -> void:
 	layer = LAYER
 	name = "ControlHint"

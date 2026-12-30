@@ -115,9 +115,7 @@ func _ready() -> void:
 	comms = CommsPanel.new()
 	add_child(comms)
 	comms.bind(api.dialog, api.dialog_book, services.audio)
-	comms.keep_clear = services.text_on_picture
-	comms.device_source = func() -> InputSource.Device: return services.input_source.device if services.input_source != null \
-			else InputSource.Device.PAD
+	comms.follow(services)
 	skip_prompt = SkipPrompt.new()
 	add_child(skip_prompt)
 	_load_checks()

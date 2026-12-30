@@ -33,10 +33,13 @@ var lines_shown: int = 0
 var device_source: Callable = Callable()
 ## Returns the boxes (Array[Rect2], window pixels) of the text on the picture that a line must not cover.
 var keep_clear: Callable = Callable()
+## Returns whether the pilot looks out of the cabin (the plate then stands at the top of the view); unset, never.
+var cockpit_source: Callable = Callable()
 
 var _canvas: CommsCanvas = null
 # The boxes the last draw kept clear of.
 var _cleared: Array[Rect2] = []
+var _in_cockpit: bool = false
 
 
 ## Gives the panel the queue to show, the book that names the speakers and the audio director for the squelches.
@@ -92,7 +95,8 @@ func callsign() -> String:
 func paint(canvas: Control) -> void:
 	if not is_showing():
 		return
-	var layout: CommsLayout = CommsLayout.compute(canvas.size)
+	_in_cockpit = _is_cockpit()
+	var layout: CommsLayout = CommsLayout.compute(canvas.size, _in_cockpit)
 	var font: Font = HudPainter.font()
 	var text: String = shown_text()
 	var width: float = layout.text_width()
@@ -130,12 +134,28 @@ func shown_text() -> String:
 func _process(_delta: float) -> void:
 	if not is_showing():
 		return
-	if (queue.current.text.contains(ControlText.OPEN) and shown_text() != drawn_text) or _boxes_to_clear() != _cleared:
+	if (queue.current.text.contains(ControlText.OPEN) and shown_text() != drawn_text) or _boxes_to_clear() != _cleared or _is_cockpit() != _in_cockpit:
 		_redraw()
 
 
 func _boxes_to_clear() -> Array[Rect2]:
 	return keep_clear.call() if keep_clear.is_valid() else ([] as Array[Rect2])
+
+
+func _is_cockpit() -> bool:
+	return bool(cockpit_source.call()) if cockpit_source.is_valid() else false
+
+
+## Shares what every panel of a flight reads of it: the pilot's device, the view and the text that stands on the picture.
+func follow(services: GameServices) -> void:
+	keep_clear = services.text_on_picture
+	device_source = services.pilot_device
+	cockpit_source = services.sees_the_cabin
+
+
+## The plate as drawn last while a line shows, else an empty rect.
+func plate_now() -> Rect2:
+	return drawn_plate if is_showing() else Rect2()
 
 
 func _unbind() -> void:

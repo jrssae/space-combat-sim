@@ -202,6 +202,10 @@ func build_hud_input() -> HudInput:
 	input.running_lights = ship.running_lights
 	input.assist = ship.assist_on
 	input.guns_ready = cannon.gate.capacitor == null or cannon.gate.capacitor.can_afford(1, SimClock.now())
+	input.covered = services.text_on_picture()
+	var radio: Rect2 = services.radio_plate()
+	if radio.has_area():
+		input.covered.append(radio)
 	input.screen_sizes = services.hud.screens.sizes() if services.hud.screens != null else {}
 	input.overlay_bottom_px = overlay.text_bottom_px() if overlay.visible else 0.0
 	var muzzles: Array[Node3D] = ship.get_muzzles()

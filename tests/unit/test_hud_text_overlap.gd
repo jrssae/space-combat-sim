@@ -239,6 +239,27 @@ func test_the_cockpits_window_keeps_its_lines_apart() -> void:
 		assert_eq(_clashes(boxes, {}, frame), PackedStringArray(), "the window in the cockpit at %s" % view)
 
 
+# The radio line in the cockpit view: over no line and no mark's label on the window, the autopilot's prompt among them, and off the console.
+func test_the_cockpits_radio_plate_draws_over_nothing() -> void:
+	for view: Vector2 in VIEWS:
+		var layout: CommsLayout = CommsLayout.compute(view, true)
+		var plate: Rect2 = layout.plate(3.0 * 1.2 * float(layout.text_px))
+		for k: int in 16:
+			var a: float = TAU * float(k) / 16.0
+			var input: HudInput = _hud_input(view, true)
+			input.show_velocity_marker = false
+			input.covered = [plate]
+			input.prompt_line = AutopilotAbort.prompt_text("X")
+			input.has_waypoint = true
+			input.waypoint_label = "NAV 2"
+			input.waypoint_position = Vector3(cos(a) * 3800.0, sin(a) * 2300.0, -4000.0 if k % 2 == 0 else 1500.0)
+			var frame: HudFrame = HudLayout.compute(input)
+			var boxes: Array[Dictionary] = await _painted(frame, frame)
+			for box: Dictionary in boxes:
+				assert_false(plate.intersects(box["rect"]), "%s at %s, %.0f degrees" % [box["text"], view, rad_to_deg(a)])
+			assert_lt(plate.end.y, frame.view_area.end.y, "over every console screen")
+
+
 # A capital's rows at their fullest: its turrets and interceptors at their longest, four wings in the longest states a wing has, the
 # mines, the jump point, the vortex collapser, and the longest line that confirms an order.
 func _in_a_capital(view: Vector2) -> HudInput:

@@ -10,6 +10,53 @@ func _lines(layout: CommsLayout, count: int) -> float:
 	return float(count) * float(layout.text_px) * 1.2
 
 
+# --- the cockpit view ---
+
+
+func test_in_the_cockpit_view_the_plate_hangs_at_the_top_and_grows_down() -> void:
+	for size: Vector2 in SIZES:
+		var layout: CommsLayout = CommsLayout.compute(size, true)
+		var one: Rect2 = layout.plate(_lines(layout, 1))
+		var three: Rect2 = layout.plate(_lines(layout, 3))
+		assert_almost_eq(one.position.y, 216.0 * size.y / 1080.0, 0.5, "%s: its top edge" % size)
+		assert_eq(three.position, one.position, "%s: a longer line grows it down" % size)
+		assert_gt(three.end.y, one.end.y)
+		assert_lt(three.end.y, size.y * 0.5, "%s: and it stays off the crosshair" % size)
+
+
+func test_no_cabins_screen_is_under_the_plate() -> void:
+	var seen: int = 0
+	for folder: String in DirAccess.get_directories_at("res://assets/generated"):
+		var path: String = "res://assets/generated/%s/hardpoints.json" % folder
+		if not FileAccess.file_exists(path):
+			continue
+		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if not data.has("screens") or not data.has("cockpit_camera"):
+			continue
+		seen += 1
+		var eye: Vector3 = JsonFile.vec3(data["cockpit_camera"]["position"])
+		for size: Vector2 in SIZES:
+			var layout: CommsLayout = CommsLayout.compute(size, true)
+			var lowest: float = maxf(layout.plate(_lines(layout, 3)).end.y, HudLayout.COCKPIT_VIEW_BOTTOM_PX * size.y / 1080.0)
+			for id: String in data["screens"]:
+				assert_gt(_top_of(data["screens"][id], eye, size), lowest, "%s's %s screen at %s" % [folder, id, size])
+	if seen == 0:
+		pending("no ship with console screens is generated")
+
+
+# The highest pixel of a console screen, seen from `eye` straight ahead.
+func _top_of(screen: Dictionary, eye: Vector3, window: Vector2) -> float:
+	var up: Vector3 = JsonFile.vec3(screen["up"])
+	var side: Vector3 = up.cross(JsonFile.vec3(screen["normal"]))
+	var top: float = INF
+	for x: float in [-0.5, 0.5]:
+		for y: float in [-0.5, 0.5]:
+			var at: Vector3 = JsonFile.vec3(screen["center"]) + side * x * float(screen["size"][0]) + up * y * float(screen["size"][1]) - eye
+			if at.z < -0.001:
+				top = minf(top, window.y * 0.5 * (1.0 + at.y / at.z / tan(deg_to_rad(75.0 * 0.5))))
+	return top
+
+
 # --- legibility ------------------------------------------------------------------------------------------------------------
 
 
@@ -35,7 +82,7 @@ func test_a_line_wraps_to_a_comfortable_width_at_every_size() -> void:
 # --- placement -------------------------------------------------------------------------------------------------------------
 
 
-func test_the_plate_sits_inside_the_window_centred_at_the_bottom() -> void:
+func test_the_plate_sits_inside_the_window_centered_at_the_bottom_or_in_the_cockpit_over_the_crosshair() -> void:
 	for size: Vector2 in SIZES:
 		for cockpit: bool in [false, true]:
 			var layout: CommsLayout = CommsLayout.compute(size, cockpit)
@@ -43,7 +90,10 @@ func test_the_plate_sits_inside_the_window_centred_at_the_bottom() -> void:
 			var label: String = "%s cockpit %s" % [size, cockpit]
 			assert_true(Rect2(Vector2.ZERO, size).encloses(plate), "%s: inside the window" % label)
 			assert_almost_eq(plate.get_center().x, size.x * 0.5, 0.5, "%s: centred" % label)
-			assert_gt(plate.position.y, size.y * 0.55, "%s: in the lower part of the picture" % label)
+			if cockpit:
+				assert_lt(plate.end.y, size.y * 0.5, "%s: over the crosshair, off the console's screens" % label)
+			else:
+				assert_gt(plate.position.y, size.y * 0.55, "%s: in the lower part of the picture" % label)
 			assert_gt(size.y - plate.end.y, 0.0, "%s: clear of the very edge" % label)
 
 

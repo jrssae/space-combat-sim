@@ -89,7 +89,10 @@ func _resize_window(size: Vector2i) -> void:
 func _assert_plate_in_window(comms: CommsPanel) -> void:
 	var window: Rect2 = main.get_viewport().get_visible_rect()
 	assert_true(window.encloses(comms.drawn_plate), "the plate %s is inside the window %s" % [comms.drawn_plate, window])
-	assert_gt(comms.drawn_plate.position.y, window.size.y * 0.5, "and in its lower half")
+	if main.camera_rig.mode == CameraRig.Mode.COCKPIT:
+		assert_lt(comms.drawn_plate.end.y, window.size.y * 0.5, "and over the crosshair, off the console's screens")
+	else:
+		assert_gt(comms.drawn_plate.position.y, window.size.y * 0.5, "and in its lower half")
 	assert_almost_eq(comms.drawn_plate.get_center().x, window.size.x * 0.5, 1.0, "centred")
 
 

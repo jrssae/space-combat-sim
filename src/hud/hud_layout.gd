@@ -153,6 +153,7 @@ static func _room(input: HudInput, f: HudFrame) -> void:
 	if on_screens(input):
 		f.view_area.size.y = COCKPIT_VIEW_BOTTOM_PX * s
 	f.keep_clear = f.plates.duplicate()
+	f.keep_clear.append_array(input.covered)
 	if not on_screens(input) and not (f.ack_line.is_empty() and input.status_line.is_empty()):
 		var top: Vector2 = TOP_LINES_PX * s
 		f.keep_clear.append(Rect2(Vector2(f.ack_pos.x - top.x * 0.5, 0.0), top))
