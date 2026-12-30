@@ -316,11 +316,11 @@ func _resume_checkpoint() -> void:
 
 func _on_checkpoint_saved() -> void:
 	api.checkpoint_data["counters"] = recorder.counters()
-	_saved_left_s = CHECKPOINT_LINE_S
-	print("[mission] checkpoint saved: %s" % api.checkpoint_data["label"])
 	var game: Node = get_node_or_null(^"/root/Game")
-	if game != null and game.has_method(&"keep_checkpoint"):
-		game.call(&"keep_checkpoint", api.scenario_id, api.checkpoint_data)
+	var problem: String = str(game.call(&"keep_checkpoint", api.scenario_id, api.checkpoint_data)) \
+			if game != null and game.has_method(&"keep_checkpoint") else "no game to keep it"
+	print("[mission] checkpoint %s: %s" % ["saved" if problem.is_empty() else "not saved (%s)" % problem, api.checkpoint_data["label"]])
+	_saved_left_s = CHECKPOINT_LINE_S if problem.is_empty() else 0.0
 
 
 ## The latest checkpoint while the mission runs, for the pause menu's restart; {} for none.

@@ -67,7 +67,7 @@ var _pilots: MissionPilots = null
 
 
 func _init() -> void:
-	_arrivals = MissionArrivals.new(_parts, register, _register_carrier)
+	_arrivals = MissionArrivals.new(_parts, register, register_carrier)
 	_pilots = MissionPilots.new(_parts)
 
 
@@ -472,6 +472,16 @@ func pose_of(actor: String) -> Variant:
 	return node.global_transform if node != null else null
 
 
+## Whether an autopilot has the ship `actor` now: the player's (`GameServices.autopilot_has_ship`, a launch's burn), or a docking's.
+func on_autopilot(actor: String) -> bool:
+	if _services == null:
+		return false
+	if MissionWorld.key(actor) == "player":
+		return _services.autopilot_has_ship() or (launches != null and launches.flies_player())
+	var c: Combatant = combatant_of(actor)
+	return c != null and _services.docking != null and _services.docking.visit_of(c.display_name) != null
+
+
 ## The ship `actor`, in play or not; null for a name that is no ship.
 func combatant_of(actor: String) -> Combatant:
 	return _actors.get(MissionWorld.key(actor)) as Combatant
@@ -516,11 +526,11 @@ func target_id(actor: String) -> int:
 	return marker.get_instance_id() if marker != null else 0
 
 
-# A raid's carrier is an actor under the name its raid gives it (M8-T08), so an objective can ask for it destroyed.
-func _register_carrier(run: CarrierRun) -> void:
+## A raid's carrier is an actor under the name its raid gives it (M8-T08), so an objective can ask for it destroyed.
+func register_carrier(run: CarrierRun) -> void:
 	var cap: CapitalBody = run.carrier
 	var k: String = MissionWorld.key(cap.targetable.display_name) if is_instance_valid(cap) else ""
-	if k.is_empty() or str(run.options.get("name", "")).is_empty() or _actors.get(k) == cap:
+	if k.is_empty() or str(run.options.get("name", "")).is_empty() or (_actors.get(k) == cap and not _carrier_fates.has(k)):
 		return
 	_actors[k] = cap
 	_carrier_fates.erase(k)

@@ -16,11 +16,11 @@ class Hunt extends MissionScript:
 		await m.wait(10.0)
 
 	func step_first(m: MissionApi) -> void:
-		m.checkpoint(&"first", "the first pack")
+		m.checkpoint("the first pack")
 		await m.wait(10.0)
 
 	func step_second(m: MissionApi) -> void:
-		m.checkpoint(&"second", "the second pack")
+		m.checkpoint("the second pack")
 		await m.wait(10.0)
 		m.objective_complete(&"hunt")
 
@@ -103,9 +103,16 @@ func test_an_objective_shown_by_a_restart_starts_its_triggers() -> void:
 
 
 func _saved(mission: StringName = &"tutorial", step: StringName = &"raid") -> Dictionary:
-	return {String(mission): {"request": GameFlow.make_request(&"mission", mission, false, 9),
-			"checkpoint": {"step": step, "label": "the raid's start", "notes": {&"course": &"exemplary"},
-			"world": {"time_s": 61.5, "ships": {"player": [1.0, 2.0, 3.0, 0.0, 0.0, -1.0]}, "lost": ["alpha 3"]}}}}
+	return {String(mission): CheckpointStore.entry(GameFlow.make_request(&"mission", mission, false, 9),
+			{"step": step, "label": "the raid's start", "notes": {&"course": &"exemplary"}, "counters": {"kills": 2},
+			"world": {"time_s": 61.5, "objectives": {"qualify": "active"}, "ships": {"player": [1.0, 2.0, 3.0, 0.0, 0.0, -1.0]},
+			"routes": {"instructor": {"points": [[0.0, 0.0, 1.0]], "cruise_mps": 100.0, "paced": false, "flown": true}},
+			"lost": ["alpha 3"], "facts": {"gate_jumps": 1}, "order": AiContext.Order.COVER_ME, "carriers": [_carrier()]}})}
+
+
+func _carrier() -> Dictionary:
+	return {"name": "RAIDER CARRIER 1", "class": "strike_carrier", "faction": "raiders", "at": [1.0, 2.0, 3.0, 0.0, 0.0, -1.0],
+			"drive_left_s": 40.0, "hull": 900.0, "parts": {"spine": 10.0}, "options": {"name": "RAIDER CARRIER 1", "wait_s": 90.0}}
 
 
 func test_a_checkpoint_survives_the_file_and_can_be_played() -> void:
@@ -133,6 +140,39 @@ func test_a_checkpoint_the_game_no_longer_knows_is_dropped() -> void:
 	saved["junk"] = "text"
 	assert_eq(CheckpointStore.save_file(saved, PATH), "")
 	assert_eq(CheckpointStore.load_file(PATH).keys(), ["tutorial"], "a step or a mission that is gone cannot be continued")
+
+
+# One damaged value and the restart would stop halfway: the whole entry goes.
+func test_a_checkpoint_that_is_not_whole_is_dropped() -> void:
+	var damages: Dictionary = {
+		"a place": func(w: Dictionary) -> void: w["ships"]["player"] = "nowhere",
+		"a place cut short": func(w: Dictionary) -> void: w["ships"]["player"] = [1.0, 2.0, 3.0],
+		"a nose": func(w: Dictionary) -> void: w["ships"]["player"] = [1.0, 2.0, 3.0, 0.0, 0.0, 0.0],
+		"no ships": func(w: Dictionary) -> void: w.erase("ships"),
+		"the time": func(w: Dictionary) -> void: w["time_s"] = "late",
+		"an objective": func(w: Dictionary) -> void: w["objectives"]["qualify"] = "perhaps",
+		"a route": func(w: Dictionary) -> void: w["routes"]["instructor"]["points"] = [],
+		"the lost": func(w: Dictionary) -> void: w["lost"] = {"alpha 3": true},
+		"a fact": func(w: Dictionary) -> void: w["facts"]["gate_jumps"] = [],
+		"the order": func(w: Dictionary) -> void: w["order"] = 99,
+		"a carrier's place": func(w: Dictionary) -> void: w["carriers"][0]["at"] = null,
+		"a carrier's class": func(w: Dictionary) -> void: w["carriers"][0]["class"] = "rowing_boat",
+		"a carrier's damage": func(w: Dictionary) -> void: w["carriers"][0]["parts"] = {"spine": "gone"},
+	}
+	for what: String in damages:
+		var saved: Dictionary = _saved()
+		(damages[what] as Callable).call(saved["tutorial"]["checkpoint"]["world"])
+		assert_eq(CheckpointStore.save_file(saved, PATH), "")
+		assert_eq(CheckpointStore.load_file(PATH), {}, "%s is wrong" % what)
+
+
+func test_a_checkpoint_of_another_version_of_the_mission_is_dropped() -> void:
+	var saved: Dictionary = _saved()
+	assert_ne(CheckpointStore.version_of(&"tutorial"), CheckpointStore.version_of(&"civilian_escort"), "each mission has its own")
+	for version: Variant in ["of last week", null]:
+		saved["tutorial"]["version"] = version
+		assert_eq(CheckpointStore.save_file(saved, PATH), "")
+		assert_eq(CheckpointStore.load_file(PATH), {}, str(version))
 
 
 # --- the New game page ----------------------------------------------------------------------------------------------------

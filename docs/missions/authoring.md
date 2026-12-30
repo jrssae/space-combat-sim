@@ -153,7 +153,7 @@ This scenario needs `"pools": {"raider_fighter": 3, "starfury_ally": 1}` (the ca
   destroyed), a civilian drawn by the seed (`m.filled(ScenarioLoader.CIVILIAN_PLACEHOLDER)`), `m.transient` so a
   skipped wave leaves nothing behind, `m.show_hull`, `m.hold_route_end`, an opening cinematic with the controls held.
 - `tutorial.gd`: the station launch (`m.launch_from`, `m.launch_squadron`), control checks (`m.run_checks`), routes flown
-  with an instructor (`m.fly_route`), `m.note` / `m.noted`, `m.checkpoint` as the first line of a step a restart may begin at, `m.award_rank`, and its grading
+  with an instructor (`m.fly_route`), `m.note` / `m.noted`, `m.checkpoint(label)` as the first line of a step a restart may begin at, `m.award_rank`, and its grading
   data in `data/missions/tutorial_rules.json`.
 
 ## Capitals and minefields

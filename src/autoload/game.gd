@@ -29,7 +29,7 @@ var scene_parent: Node = null
 ## The pilot's standing (M8 D79), read from `career_path` at start and saved when a mission earns a rank.
 var career: Career = Career.new()
 var career_path: String = CareerStore.DEFAULT_PATH
-## The latest checkpoint of each mission not finished since (`CheckpointStore`): mission id -> {request, checkpoint}.
+## The latest checkpoint of each mission not finished since (`CheckpointStore`): mission id -> its entry.
 var checkpoints: Dictionary = {}
 var checkpoints_path: String = CheckpointStore.DEFAULT_PATH
 
@@ -105,14 +105,14 @@ func restart(checkpoint: Dictionary = {}) -> String:
 
 
 ## Keeps `checkpoint` of the running mission `mission_id`, here and on disk, so the New game page can continue from it. A run the
-## flow did not start as that mission (a test's Main, the `scenario` command's reload) keeps none.
-func keep_checkpoint(mission_id: StringName, checkpoint: Dictionary) -> void:
+## flow did not start as that mission (a test's Main, the `scenario` command's reload) keeps none. Returns "" or why it is not saved.
+func keep_checkpoint(mission_id: StringName, checkpoint: Dictionary) -> String:
 	if flow.state != GameFlow.State.IN_SPACE or not GameFlow.is_mission(flow.request) or StringName(flow.request["scenario_id"]) != mission_id:
-		return
+		return "no run of '%s' to continue" % mission_id
 	var request: Dictionary = flow.request.duplicate(true)
 	request.erase("checkpoint")
-	checkpoints[String(mission_id)] = {"request": request, "checkpoint": checkpoint.duplicate(true)}
-	_save_checkpoints()
+	checkpoints[String(mission_id)] = CheckpointStore.entry(request, checkpoint)
+	return _save_checkpoints()
 
 
 ## Plays mission `mission_id` on from its latest checkpoint. Returns why it was refused, or "".
@@ -121,10 +121,11 @@ func continue_mission(mission_id: StringName) -> String:
 	return play(saved["request"], saved["checkpoint"]) if not saved.is_empty() else "no checkpoint of '%s'" % mission_id
 
 
-func _save_checkpoints() -> void:
+func _save_checkpoints() -> String:
 	var problem: String = CheckpointStore.save_file(checkpoints, checkpoints_path)
 	if not problem.is_empty():
 		push_warning("Game: checkpoints not saved: %s" % problem)
+	return problem
 
 
 ## The loading screen has Main's scene: build it for the request and put it in place. Building it here, while the
