@@ -114,6 +114,7 @@ func build(p_station: Station) -> void:
 		mount.shot_fired.connect(on_fired.bind(mount))
 		mount.intercepted.connect(_on_intercepted.bind(mount))
 		(station.drum_pivot if on_drum else station.frame_piece).add_child(mount)
+		_add_deck(mount, String(entry.get("deck", "")))
 		hide_past_swap(mount, station.drum_piece if on_drum else station.frame_piece)
 		mounts.append(mount)
 		points.append(entry)
@@ -123,6 +124,18 @@ func build(p_station: Station) -> void:
 	alert.all_clear.connect(_apply_on)
 	alert.polled.connect(_on_alert_polled)
 	add_child(alert)
+
+
+# The model that closes the rest of the mount's bay where the bay was cut for a bigger turret, in the mount's frame.
+static func _add_deck(mount: TurretMount, asset_id: String) -> void:
+	if asset_id.is_empty():
+		return
+	var deck := MeshInstance3D.new()
+	deck.name = "Deck"
+	deck.mesh = MeshAssets.for_asset(asset_id)
+	if deck.mesh == null:
+		push_warning("StationGrid: %s is not generated (run scripts/gen_assets.sh, then import)" % asset_id)
+	mount.add_child(deck)
 
 
 ## A turret of `kind` wearing `model`'s rig, its pivot at `position` on a base whose normal is `up`, its bay looking `forward`,
@@ -413,6 +426,8 @@ func flash(holder: Node3D, local: Vector3, tint: Color = Color.WHITE, size_scale
 
 func _register_console() -> void:
 	DebugConsole.registry.register_provider(PROVIDER, ConsoleVars.new({
+		&"layout": {"get": func() -> String: return station.grid_layout,
+				"doc": "The grid's layout: season_2 (today's mounts) or season_1 (twin turrets and interceptors only), as the scenario picks"},
 		&"mounts": {"get": func() -> String: return _mounts_text(),
 				"doc": "The grid's mounts by kind (Q164: 10 twin turrets, 4 rapid guns, 1 heavy cannon, 2 interceptors) and how many the core holds"},
 		&"on": {"get": func() -> bool: return is_on(),
@@ -505,6 +520,6 @@ func _cmd_grid(args: Dictionary) -> ConsoleResult:
 		&"on", &"off":
 			set_on(StringName(args[&"action"]) == &"on")
 			return ConsoleResult.line("grid %s" % ("off" if not _wanted_on else "on" if is_up() else "on, standing by until the alert"))
-	return ConsoleResult.line("grid: %s; %s; free against %s; targets: %s; %s; %s" % [_mounts_text(), _up_text(),
+	return ConsoleResult.line("grid: %s: %s; %s; free against %s; targets: %s; %s; %s" % [station.grid_layout, _mounts_text(), _up_text(),
 			", ".join(free_sides()) if not free_sides().is_empty() else "nobody (holding)", targets_text(), _knocked_out_text(),
 			_shots_text()])

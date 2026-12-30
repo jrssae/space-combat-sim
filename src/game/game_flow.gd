@@ -32,15 +32,17 @@ func open_menu() -> bool:
 	return _move_to(State.FRONT_END)
 
 
-## Starts loading a run (the menu, `play`, a restart). Not while something is already loading.
-func start_loading(next_request: Dictionary) -> bool:
+## Starts loading a run (the menu, `play`, a restart), from `checkpoint` when one is given. Not while something is already loading.
+func start_loading(next_request: Dictionary, checkpoint: Dictionary = {}) -> bool:
 	if state == State.LOADING:
 		return _refuse("a scenario is already loading")
 	var problem: String = validate_request(next_request)
 	if not problem.is_empty():
 		return _refuse(problem)
 	request = next_request.duplicate()
-	request.erase("checkpoint")  # only a debrief's restart carries one
+	request.erase("checkpoint")  # only a restart from a checkpoint carries one
+	if not checkpoint.is_empty():
+		request["checkpoint"] = checkpoint.duplicate(true)
 	return _move_to(State.LOADING)
 
 

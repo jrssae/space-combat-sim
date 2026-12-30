@@ -1,6 +1,6 @@
 """No built hull whose engines the game lights has light painted in their bells: every asset in ``assets/generated`` whose engines have a
 ``throat``, near and on its far mesh. A drive that glows without a plume has all of its light on the ``drive`` surface, which the game dims
-with the thrust (docs/assets-capital/engine-light.md)."""
+with the thrust, and a civilian's burning nozzles have theirs there too, dark as it coasts (docs/assets-capital/engine-light.md)."""
 
 from __future__ import annotations
 
@@ -44,6 +44,32 @@ def without_plumes() -> dict[str, tuple[bool, dict]]:
         glows = re.search(r"^engine_idle_glow = 0*\.?0*[1-9]", data, re.MULTILINE) is not None
         out[asset[1]] = glows, engines or {p["name"]: (p["main"]["position"], p["main"].get("radius", SMALL_NOZZLE_M)) for p in hardpoints.get("pods", []) if "main" in p}
     return out
+
+
+def civilians() -> dict[str, bool]:
+    """Every built small civilian hull by its asset, and whether its drive burns (it draws plumes)."""
+    ships = json.loads((ROOT / "data" / "ships" / "catalogue.json").read_text(encoding="utf-8"))["ships"]
+    small = [s for s in ships if s["role"] == "civilian" and (BUILT / s["asset"] / "hardpoints.json").is_file()]
+    return {s["asset"]: "\nmain_plumes = false" not in (ROOT / s["spec"].removeprefix("res://")).read_text(encoding="utf-8") for s in small}
+
+
+class CivilianNozzleTests(unittest.TestCase):
+    def test_no_civilians_nozzle_is_lit_without_thrust(self) -> None:
+        hulls = civilians()
+        if not hulls:
+            self.skipTest("no civilian is generated (scripts/gen_assets.sh)")
+        for name, burns in hulls.items():
+            with self.subTest(name):
+                pods = json.loads((BUILT / name / "hardpoints.json").read_text(encoding="utf-8"))["pods"]
+                nozzles = {f"{p['name']} {kind}": (p[kind]["position"], p[kind].get("radius", SMALL_NOZZLE_M)) for p in pods for kind in ("main", "retro")
+                           if kind in p}
+                for file, at in hull_gates.drive_light(BUILT / name, nozzles, limit=8).items():
+                    self.assertEqual(at["stuck"], [], f"{file}: light the game cannot dim; its material needs drive=True, and drive_rest=0.0 if it burns")
+                surfaces = json.loads((BUILT / name / "manifest.json").read_text(encoding="utf-8"))["mesh"]
+                for mesh in (surfaces, *surfaces["lods"]):
+                    for surface in mesh["surfaces"]:
+                        if burns and surface["name"].startswith("drive"):
+                            self.assertEqual(surface.get("rest"), 0.0, f"{mesh['file']}: a drive that burns is dark as it coasts (drive_rest=0.0)")
 
 
 class DriveLightTests(unittest.TestCase):

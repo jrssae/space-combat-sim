@@ -1,0 +1,19 @@
+{
+  "_doc": "The defense grid's layouts, by name: what each changes of the mounts in grid_mounts.json. A scenario picks one with station.defense_grid; without it the station carries season_2, that file as it is. A mount given here takes the place of the one with the same name there, its fields as in that file, so every other mount follows it. `deck` names a model that closes the rest of a bay cut for a bigger turret, in the mount's frame; `open_skin` opens the hull's skin over the turret's own housing, where it is wider than the bay cut there. `captions` replace the station tour's, by stop.",
+  "layouts": {
+    "season_2": {"mounts": [], "captions": {}},
+    "season_1": {
+      "mounts": [
+        {"name": "S2-Rs", "kind": "light_pulse", "body": "frame", "position": [259.0, 1201.27, -7449.77], "up": [1.0, 0.0, 0.0], "forward": [0.0, 1.0, 0.0], "open_skin": true},
+        {"name": "S2-Rp", "kind": "light_pulse", "body": "frame", "position": [-259.0, 1201.27, -7449.77], "up": [-1.0, 0.0, 0.0], "forward": [0.0, 1.0, 0.0], "open_skin": true},
+        {"name": "S3-H", "kind": "light_pulse", "body": "frame", "position": [0.0, 1429.33, -6289.65], "up": [0.0, -0.343, -0.9393], "forward": [0.0, 0.9393, -0.343], "deck": "grid_ramp_deck"},
+        {"name": "W2-Rs", "kind": "light_pulse", "body": "frame", "position": [334.21, 1277.9, -3973.97], "up": [0.0, 1.0, 0.0], "forward": [0.9871, 0.0, 0.1599], "open_skin": true},
+        {"name": "W2-Rp", "kind": "light_pulse", "body": "frame", "position": [-334.21, 1277.9, -3973.97], "up": [0.0, 1.0, 0.0], "forward": [-0.9871, 0.0, 0.1599], "open_skin": true}
+      ],
+      "captions": {
+        "defense_grid": "DEFENSE GRID: TWIN TURRETS AND AN INTERCEPTOR ON THE BOW DECK",
+        "heavy_cannons": "DEFENSE GRID: TWIN TURRETS ON THE RAMP AND IN THE SPINE"
+      }
+    }
+  }
+}

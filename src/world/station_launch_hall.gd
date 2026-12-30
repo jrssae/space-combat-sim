@@ -293,9 +293,9 @@ func show(seq: LaunchSequence, station: Station, rig: LightRig) -> void:
 		fore = at if fore == Vector3.INF or at.dot(along) > fore.dot(along) else fore
 		aft = at if aft == -Vector3.INF or at.dot(along) < aft.dot(along) else aft
 	var up: Vector3 = -(first["normal"] as Vector3).normalized() * LIGHT_DEPTH_M
-	light.position = station.to_world(fore.lerp(aft, 0.25) + up, StationHardpoints.DRUM)
-	light_aft.position = station.to_world(fore.lerp(aft, 0.75) + up, StationHardpoints.DRUM)
-	light_white.position = station.to_world(fore.lerp(aft, 0.5) + up, StationHardpoints.DRUM)
+	_hang(light, station, fore.lerp(aft, 0.25) + up)
+	_hang(light_aft, station, fore.lerp(aft, 0.75) + up)
+	_hang(light_white, station, fore.lerp(aft, 0.5) + up)
 	for red: LightEmitter in [light, light_aft]:
 		red.color = LIGHT_SHUT if shut else LIGHT_OPEN
 	if shut != rig.has_emitter(light_white):
@@ -303,6 +303,14 @@ func show(seq: LaunchSequence, station: Station, rig: LightRig) -> void:
 			rig.add_emitter(light_white)
 		else:
 			rig.remove_emitter(light_white)
+
+
+# Hangs a light at `point` of the drum. It rides the drum as drawn, which turns between the physics ticks too: a light moved only by
+# the tick falls behind the launch towers and catches up again, and its glow on them flickers.
+static func _hang(lamp: LightEmitter, station: Station, point: Vector3) -> void:
+	lamp.position = station.to_world(point, StationHardpoints.DRUM)
+	lamp.anchor = station.drum_pivot
+	lamp.offset = point
 
 
 static func _emitter(label: String, color: Color, energy: float) -> LightEmitter:

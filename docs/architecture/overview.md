@@ -187,8 +187,8 @@ weapon kernels, and the player's input in `Main`. The player's ship is never bat
 
 **Frame order** (`process_priority`, for `_process`): `LoadWatch` -1000 (`src/perf/load_watch.gd:21`), `FramePasses` -10
 (`src/rendering/frame_passes.gd:66`), default 0 (`Main._process`, whose mouse capture, overlay and bracket are in `PlayerControls` and `HudFeed`), then `ScaledSpace`,
-`FarProp` and `SkyFollower` at 1000 (`src/environment/scaled_space.gd:30`, `src/rendering/far_prop.gd:118`,
-`src/environment/sky_follower.gd:13`), `SpaceEnvironment` 1001 (`src/environment/space_environment.gd:49`), `PostEffects` 1002
+`FarProp`, `SkyFollower` and `LightRig` at 1000 (`src/environment/scaled_space.gd:30`, `src/rendering/far_prop.gd:118`,
+`src/environment/sky_follower.gd:13`, `src/rendering/light_rig.gd`), `SpaceEnvironment` 1001 (`src/environment/space_environment.gd:49`), `PostEffects` 1002
 (`src/rendering/post_effects.gd:40`).
 
 ## Native or GDScript

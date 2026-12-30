@@ -100,7 +100,7 @@ const REFERENCE_MAIN_RADIUS_M: float = 0.4
 ## Nothing of the drive is seen (`ShipSpec.dark_drive`): no plume at any nozzle or port, and no nozzle light. The levels still follow the
 ## thrust, for whoever reads them. Set before `setup`.
 @export var dark: bool = false
-## The light of a drive with no plume, painted on the hull: drawn at the main nozzles' levels. Null for a hull without one.
+## The light of the drive painted on the hull, with or without plumes: drawn at the main nozzles' levels. Null for a hull without one.
 var drive_light: DriveLight = null
 ## The share of its full light that drive keeps while the ship coasts (`ShipSpec.engine_idle_glow`).
 var drive_rest: float = 0.0

@@ -49,6 +49,22 @@ func _on_capital_lost(capital: CapitalBody, info: HitInfo = null) -> void:
 	counts[&"capitals_destroyed"] += 1
 
 
+## The number counted so far of `fact` (one of `NAMES` that is counted, not read).
+func count_of(fact: StringName) -> int:
+	if fact == &"gate_jumps" and services.gates != null:
+		return services.gates.jump.completed - _jumps_before
+	return int(counts.get(fact, 0))
+
+
+## Has `fact` count on from `count` (a restart from a checkpoint).
+func set_count(fact: StringName, count: int) -> void:
+	if not counts.has(fact):
+		return
+	counts[fact] = count
+	if fact == &"gate_jumps" and services.gates != null:
+		_jumps_before = services.gates.jump.completed - count
+
+
 ## Writes this tick's numbers into `snapshot`.
 func refresh(snapshot: MissionWorld) -> void:
 	if services == null or not is_instance_valid(services):

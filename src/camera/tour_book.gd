@@ -124,7 +124,8 @@ func plan(hardpoints: StationHardpoints, seed_value: int, only: String = "", dru
 		var arm: Dictionary = {"turn_rad": 0.0, "wing": ""}
 		if bool(points[point_name]["arm"]):
 			arm = arm_turn(hardpoints, tour_point, drum_angle_rad, spin_rad_s, start_s, shot.duration_s, seed_value)
-		out.append({"point": point_name, "caption": String(points[point_name]["caption"]).replace("{wing}", String(arm["wing"]).to_upper()),
+		var caption: String = String(hardpoints.tour_captions.get(point_name, points[point_name]["caption"]))
+		out.append({"point": point_name, "caption": caption.replace("{wing}", String(arm["wing"]).to_upper()),
 				"variant": variant, "shot": shot, "duration_s": shot.duration_s, "turn_rad": arm["turn_rad"], "wing": arm["wing"]})
 		start_s += shot.duration_s
 	return out

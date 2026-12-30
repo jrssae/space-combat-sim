@@ -8,7 +8,8 @@ interior) are our choice.
 
 The texture pack (M5-T27; docs/design-references.md, "Centauri Brezebel transport", texture): the liner's polished
 violet paint in Centauri Liner.jpg. Fine seams barely darker than the paint, an even tint, glossy paint,
-little wear or grime. The five windows glow white and the engine throat the pink-white of the fin-tip lights.
+little wear or grime. The five windows glow white and, under thrust, the engine throat the pink-white of the
+fin-tip lights.
 """
 
 from __future__ import annotations
@@ -45,7 +46,8 @@ CENTAURI = Style(
         "canopy_glass": Material("cn_canopy", capture_albedo(0x1A1530)),  # opaque: there is no cockpit inside
         "canopy_frame": Material("cn_canopy_frame", capture_albedo(HULL_DARK_SRGB), metallic=0.5),
         "nozzle": Material("cn_nozzle", capture_albedo(0x3A3448), metallic=0.8),
-        "nozzle_throat": Material("cn_nozzle_throat", capture_albedo(0x141218), metallic=0.8, emissive=_lin(GLOW_SRGB), emissive_strength=3.0),
+        "nozzle_throat": Material("cn_nozzle_throat", capture_albedo(0x141218), metallic=0.8, emissive=_lin(GLOW_SRGB), emissive_strength=3.0,
+                                  drive=True, drive_rest=0.0),
         "barrel": Material("cn_barrel", capture_albedo(0x3A3448), metallic=0.7),
         "bore": Material("cn_bore", capture_albedo(0x141218)),
         "interior": Material("cn_interior", capture_albedo(0x141218)),

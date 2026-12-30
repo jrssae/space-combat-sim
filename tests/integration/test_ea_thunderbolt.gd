@@ -149,7 +149,7 @@ func test_its_hardpoints_and_chunks_read_as_a_fighters() -> void:
 	assert_true(hp.valid, hp.error)
 	assert_eq(hp.muzzles.size(), 9, "the nose cannon, two pairs at the chin and two at the wing roots")
 	assert_eq((hp.raw.get("pods", []) as Array).size(), 4)
-	assert_eq((hp.raw.get("rcs", []) as Array).size(), 20)
+	assert_eq((hp.raw.get("rcs", []) as Array).size(), 12, "one small nozzle a side of each pod")
 	assert_gt(hp.collision.size(), 20)
 	var names: Array[String] = []
 	for entry: Dictionary in hp.chunks:

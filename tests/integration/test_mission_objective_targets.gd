@@ -107,11 +107,11 @@ func test_the_tutorials_objectives_lead_somewhere_through_the_flight() -> void:
 	await _assert_marks(&"qualify", "INSTRUCTOR")
 
 	await goto(&"jumpgate")
-	await wait_for("the call to target the gate", func() -> bool: return Array(api().journal).has("say instructor_gate_target"), 1500)
-	assert_eq(_leads(&"qualify"), ["INSTRUCTOR"], "until the gate is targeted, so picking it in the menu still targets it")
-	assert_true(main.ship.targeting.select_by_name("JUMPGATE"))
-	await wait_for("the gate as the next thing", func() -> bool: return journal_has("objective_subject qualify JUMPGATE"), 600)
+	await wait_for("the call to target the gate", func() -> bool: return journal_has("check target_gate hint"), 1500)
+	main.ship.targeting.clear_selection()
 	await _assert_marks(&"qualify", "JUMPGATE")
+	assert_eq(main.ship.targeting.selected_name(), "JUMPGATE", "picked as the objective, it is the target the call asks for")
+	assert_true(journal_has("check target_gate passed"))
 
 	await goto(&"raid")
 	await _in_play("ALPHA 2")

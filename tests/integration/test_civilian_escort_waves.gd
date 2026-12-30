@@ -281,7 +281,7 @@ func test_console_commands_drive_it_to_success_and_the_debrief() -> void:
 	await _ticks(2)
 	assert_eq(_alive(WAVE_THREE), 10, "wave three")
 	assert_true(run("kill all").ok)
-	assert_true(run("mission skip").ok)
+	assert_true(run("mission goto arrive").ok)  # over the end of the wave and the last leg
 	await wait_for("the end", func() -> bool: return api().has_ended(), 2400)
 	assert_true(bool(api().result["success"]), str(api().result))
 	assert_true(journal_has("say control_success"))

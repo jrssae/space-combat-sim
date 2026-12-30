@@ -1,0 +1,133 @@
+class_name StationFlyby
+extends MenuView
+## The main menu's flight along Babylon 5, after the third season's title sequence (`StationFlybyPath`): the station's drawn
+## pieces with their drum turning (`StationPieces`) and all their outside lights (`StationLights`), under the true sky of its
+## place at a chosen moment, with Epsilon III and the star where the ephemeris has them. No bodies, bays or guns: nothing here is played.
+##
+## The station is turned so that the star and the planet stand where the flight wants them, seen from it: the star high and aft, so
+## that the reactor, the spine and the drum are lit, and the planet ahead to port, where it comes out from behind the reactor as
+## the camera draws back. The moment is one at which the nebula lies behind the bow in the last stretch.
+
+const SYSTEM: StringName = &"local"
+const PLACE: StringName = &"babylon5"
+const PLANET: StringName = &"epsilon_iii"
+## Which way the planet and the star are from the station, in the station's frame. The star keeps to the plane of the two; how
+## far apart they are is `EPOCH_S`'s.
+const TO_PLANET := Vector3(-0.371, 0.139, -0.918)
+const TO_STAR := Vector3(-0.1, 0.8, 0.6)
+## The moment of the system's clock that is shown, s.
+const EPOCH_S: float = 12449400.0
+
+var _pieces: StationPieces = null
+var _lights: StationLights = null
+
+
+func load_view() -> bool:
+	var manifest: Dictionary = MeshAssets.read_manifest(Station.ASSET_ID, asset_root)
+	var held: Array[Resource] = _load_together(mesh_files(manifest))
+	_pieces = StationPieces.create(asset_root)
+	held.clear()
+	if _pieces == null:
+		return false
+	add_child(_pieces)
+	_lights = StationLights.over(_pieces, StationHardpoints.from_manifest(manifest), _pieces.frame_piece, _pieces.drum_piece, _pieces.drum_pivot)
+	if _lights != null:
+		_lights.held_time_s = 0.0
+		add_child(_lights)
+	var system: StarSystem = StarSystem.load_system(SYSTEM)
+	if system.is_valid():
+		basis = facing(system)
+		if environment != null:
+			environment.scaled_space.stand_at(system, PLACE, EPOCH_S)
+	return true
+
+
+## The files of the station's sections, far meshes and props, by name.
+static func mesh_files(manifest: Dictionary) -> PackedStringArray:
+	var out: PackedStringArray = []
+	for piece: Dictionary in (manifest.get("pieces", {}) as Dictionary).values():
+		var mesh: Dictionary = piece.get("mesh", {})
+		var listed: Array = (mesh.get("sections", []) as Array) + (mesh.get("lods", []) as Array)
+		listed += ((piece.get("props", {}) as Dictionary).get("kinds", {}) as Dictionary).values()
+		for entry: Dictionary in listed:
+			for key: String in ["file", "interior_file"]:
+				var file: String = String(entry.get(key, ""))
+				if not file.is_empty() and not out.has(file):
+					out.append(file)
+	return out
+
+
+# Loads the station's `files` side by side, so that building it finds them ready: one after another they take most of a second,
+# in which the menu waits. The caller holds them until it has built.
+func _load_together(files: PackedStringArray) -> Array[Resource]:
+	var asked: PackedStringArray = []
+	for file: String in files:
+		var path: String = asset_root.path_join(Station.ASSET_ID).path_join(file)
+		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
+			asked.append(path)
+	var out: Array[Resource] = []
+	for path: String in asked:
+		out.append(ResourceLoader.load_threaded_get(path))
+	return out
+
+
+func release() -> void:
+	if environment != null and is_instance_valid(environment) and is_loaded():
+		environment.scaled_space.stand_at(null)
+
+
+func is_loaded() -> bool:
+	return _pieces != null
+
+
+## How the station lies in the game's axes, so that the planet is `TO_PLANET` from it and the star on `TO_STAR`'s side.
+static func facing(system: StarSystem) -> Basis:
+	return _axes(_toward(system, PLANET), _toward(system, system.star_id())) * _axes(TO_PLANET, TO_STAR).transposed()
+
+
+static func _toward(system: StarSystem, body: StringName) -> Vector3:
+	var at: PackedFloat64Array = ScaledSpace.body_from_place(system, PLACE, body, EPOCH_S)
+	var length: float = sqrt(at[0] * at[0] + at[1] * at[1] + at[2] * at[2])
+	return Vector3(at[0] / length, at[1] / length, at[2] / length)
+
+
+# Right-angled axes with the first along `first` and `second` in the plane of the first two.
+static func _axes(first: Vector3, second: Vector3) -> Basis:
+	var x: Vector3 = first.normalized()
+	var z: Vector3 = x.cross(second).normalized()
+	return Basis(x, z.cross(x), z)
+
+
+func _process(_delta: float) -> void:
+	if _lights != null:
+		_lights.held_time_s = _elapsed_s
+
+
+func fov_deg() -> float:
+	return StationFlybyPath.FOV_DEG
+
+
+## The sunlit hull passes behind the menu's text.
+func shade() -> float:
+	return 0.72
+
+
+func period() -> float:
+	return StationFlybyPath.period()
+
+
+func shot() -> int:
+	return StationFlybyPath.flight(_elapsed_s)
+
+
+func leg_name() -> String:
+	return StationFlybyPath.leg(_elapsed_s)
+
+
+func camera_pose() -> Transform3D:
+	return Transform3D(basis, Vector3.ZERO) * StationFlybyPath.pose(_elapsed_s)
+
+
+## The station's drawn pieces, or null.
+func pieces() -> StationPieces:
+	return _pieces

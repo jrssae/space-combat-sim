@@ -40,6 +40,8 @@ const GROUP: StringName = &"scaled_space"
 ## but for captures (`scaled epoch`).
 var epoch_offset_s: float = 0.0
 
+# Where the layer is seen from without a World (`stand_at`): the system, the place in it and the time. Empty: from the World.
+var _stand: Dictionary = {}
 var _system: StarSystem = null
 var _spheres: Dictionary = {}  # StringName -> MeshInstance3D
 var _shells: Dictionary = {}  # StringName -> MeshInstance3D, the haze over a planet with maps
@@ -94,21 +96,30 @@ func prepare_warmup() -> void:
 	refresh(get_viewport().get_camera_3d())
 
 
+## Draws the sky of a scene without a World (the main menu's station): as seen from `place` of `system` at `time_s`, the
+## scene's origin on that place. Null for `system` goes back to the World's.
+func stand_at(system: StarSystem, place: StringName = &"", time_s: float = 0.0) -> void:
+	_stand = {"system": system, "place": place, "time_s": time_s} if system != null else {}
+
+
 ## Places every body for `camera` now. `_process` calls it; public for the tests.
 func refresh(camera: Camera3D) -> void:
 	var world: WorldFrame = WorldFrame.of(camera) if camera != null else null
 	var system: StarSystem = world.star_system if world != null else null
-	if system == null or not system.is_valid() or world.anchor_name == &"":
+	var standing: bool = world == null and camera != null and not _stand.is_empty()
+	if standing:
+		system = _stand["system"]
+	if system == null or not system.is_valid() or (not standing and world.anchor_name == &""):
 		_clear()
 		return
 	if system != _system:
 		_build(system)
-	var time_s: float = world.system_time() + epoch_offset_s
+	var time_s: float = (float(_stand["time_s"]) if standing else world.system_time()) + epoch_offset_s
 	var view: Transform3D = FarProp.drawn_pose(camera)
-	var eye: PackedFloat64Array = ScaledPlacement.camera_from_anchor(world.origin, view.origin)
+	var eye: PackedFloat64Array = ScaledPlacement.camera_from_anchor(UniversePos.new() if standing else world.origin, view.origin)
 	var places: Dictionary = {}
 	for id: StringName in system.body_ids:
-		places[id] = body_from_anchor(world, id, time_s)
+		places[id] = body_from_place(system, _stand["place"], id, time_s) if standing else body_from_anchor(world, id, time_s)
 	var to_star: PackedFloat64Array = _from(eye, places.get(_star, PackedFloat64Array()))
 	_has_sun = to_star.size() == 3
 	_key_light = 1.0
@@ -170,7 +181,7 @@ func refresh(camera: Camera3D) -> void:
 
 # The rocks that struck the planets with maps, on their surfaces.
 func _paint_hits(world: WorldFrame) -> void:
-	var drivers: MassDrivers = MassDrivers.of(world)
+	var drivers: MassDrivers = MassDrivers.of(world) if world != null else null
 	for id: StringName in _frames if drivers != null else {}:
 		_hits_shown[id] = drivers.hits.paint(_spheres[id].material_override as ShaderMaterial, id, int(_hits_shown.get(id, 0)), SimClock.now())
 
@@ -199,6 +210,13 @@ static func body_from_anchor(world: WorldFrame, id: StringName, time_s: float) -
 		return PackedFloat64Array()
 	var home: PackedFloat64Array = ScaledPlacement.to_game(from_home)
 	return PackedFloat64Array([home[0] - anchor[0], home[1] - anchor[1], home[2] - anchor[2]])
+
+
+## Where body `id` is from `place` of `system` at `time_s`: three numbers, m, game axes; empty when it cannot be told.
+static func body_from_place(system: StarSystem, place: StringName, id: StringName, time_s: float) -> PackedFloat64Array:
+	var seen: PackedFloat64Array = system.relative_state(id, place, time_s) if system.has_id(id) and system.has_id(place) \
+			else PackedFloat64Array()
+	return ScaledPlacement.to_game(seen) if seen.size() >= 3 else PackedFloat64Array()
 
 
 ## How many bodies are drawn this frame.

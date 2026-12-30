@@ -67,6 +67,7 @@ static func word_lists() -> Array[Dictionary]:
 		_words("Capital helms (`capitals[].helm`, `fleets[].helm`)", ScenarioWings.CAPITAL_HELMS),
 		_words("Fleets (`fleets[].fleet`, `data/fleets/`)", FleetData.ids()),
 		_words("Fleet arrivals (`fleets[].arrive`)", FleetData.ARRIVALS),
+		_words("Defense grid layouts (`station.defense_grid`, `data/station/grid_layouts.json`)", StationGridLayouts.names()),
 		_words("Route paces (`routes[].pace`)", Route.PACE_WORDS),
 		_words("Waypoint demos (`routes[].waypoints[].demo`)", Manoeuvres.NAMES),
 		_words("Mine patterns (`minefields[].pattern`)", MineFieldPlan.PATTERNS),

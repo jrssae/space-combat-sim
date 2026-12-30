@@ -11,6 +11,7 @@ use crate::rows::{Bolts, FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_RIGID,
 use crate::surface;
 
 mod big_hull;
+mod capital_run;
 mod carrier_wing;
 mod civilians;
 mod flight;

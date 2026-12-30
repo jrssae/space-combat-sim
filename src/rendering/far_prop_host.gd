@@ -22,6 +22,8 @@ var services: GameServices = null
 var station: Station = null
 ## Where the station stands in the scenario's coordinates (M6-T09): where `far station` puts it back.
 var station_place: UniversePos = null
+## The defense grid's layout the scenario gives the station (`StationGridLayouts`); set before it is placed.
+var grid_layout: StringName = StationGridLayouts.DEFAULT
 
 var _view_prop: Node3D = null
 
@@ -74,6 +76,7 @@ func toggle_station() -> bool:
 		return true
 	var made := Station.new()
 	made.name = "Station"
+	made.grid_layout = grid_layout
 	if not made.build():
 		made.free()
 		return false

@@ -57,6 +57,8 @@ static func set_caster(node: GeometryInstance3D, on: bool) -> void:
 
 func _init() -> void:
 	add_to_group(GROUP)
+	# After whatever turns, moves or lights an emitter this frame: a light copied before its station's drum turns lags a frame behind it.
+	process_priority = ScaledSpace.LATE_PRIORITY
 
 
 # Connected on every entry, so a rig taken out and put back still follows the settings.

@@ -2,7 +2,7 @@
 
 ## Interior: the menu's backdrop (Q182)
 
-The front end's backdrop is the reference station's own Cobra hall under the top arm (`babylon5_station_ref`'s drum props,
+One of the main menu's views (the other, the station flyby, needs no asset of its own) is the reference station's own Cobra hall under the top arm (`babylon5_station_ref`'s drum props,
 `tools/procgen/parts/station_ref_cobra_hall.py`), with Alpha wing's twelve real `starfury_aurora` hung from its launch carriages,
 shown by `src/frontend/hangar_backdrop.gd` with the camera's loop in `hangar_camera.gd` (architecture §20.8). M7's separate
 hangar asset (`b5_interior` with its `cobra_bay` parts and style, and its look sheet script) was removed when the menu

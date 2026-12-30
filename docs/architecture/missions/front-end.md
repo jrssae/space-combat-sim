@@ -148,8 +148,8 @@ setting whose schema entry has an `arg` can be set so, `SettingsSchema.from_args
   launch from their arm under their callsigns and form up. A refused launch is not tried again by itself; a hostile station is not asked.
 - **The wing in the launch bay (M10-T313).** In free flight a lone launch from a Cobra arm leaves the arm's other carriages holding
   the rest of the wing (`LaunchRackWing`): Starfuries in wing paint, numbered 2 to 12, unlit, whatever the player flies
-  (`LaunchWings.craft_of` picks the station wings' hull). They are meshes only (no ship, no
-  target), stay when the player leaves, are redrawn on a change of ship or livery, and go when real fighters launch from that arm.
+  (`LaunchWings.craft_of`). They are meshes only (no
+  target), stay when the player leaves, follow a change of livery, and go when real fighters launch from that arm.
 - **Loading.** Leaving the loading screen mid-load collects the threaded request; a failed load is collected too. `Game` refuses a scene
   it cannot build instead of failing on a null.
 - **Sky.** The front end's camera has the rig's far plane (50 km): the sky sphere is 20 km across and a default far plane clips the stars.
@@ -207,8 +207,9 @@ start it. A shot playing, no ship or the setting off leave the still frame.
 ### §18.28 The start screen and the settings groups as built (T45)
 
 ```
-FrontEnd root list   New game | Load game (disabled, tooltip) | Free flight | Test scenarios | Settings | Quit; show_pad = show_right = false
-NewGameSelect        the missions of MissionCatalog.entries (a `mission` block); briefing beside the list; chosen -> mission request
+FrontEnd root list   New game | Load game (disabled) | Free flight | Test scenarios | Settings | Quit; show_pad = show_right = false
+NewGameSelect        the missions of MissionCatalog.entries (a `mission` block); briefing beside the list; chosen -> mission request;
+                     a mission with a kept checkpoint has "Continue from <label>" under it -> Game.continue_mission
 TestScenarioSelect   MissionCatalog.test_scenarios (every other scenario but free_flight); text = "description" in
                      data/scenarios/<id>.json, name = its "title"; chosen -> sandbox request
 MenuScreen           show_pad, show_right (the frame hides those panels); push_requested(page) (the frame pushes it)
@@ -216,7 +217,9 @@ MenuFrame            _apply_layout(): panels per top page; right panel hidden ->
 SettingsSchema.GROUPS  gameplay (game, flight) | controls | camera_hud (camera, hud) | video (graphics) | audio
                      controls also has `pages`: pad (Controller mapping), keys (Keyboard and mouse mapping)
 MenuScreens          settings() -> SettingsGroupsScreen; settings_screen(group) -> SettingsScreen; mapping(device) -> ControlsScreen
-PauseMenu            Resume | Restart | Settings | Quit to menu; Settings pushes the same SettingsGroupsScreen
+PauseMenu            Resume | Restart from <label> (a checkpoint; Restart then reads Restart whole mission) | Restart | (free flight:
+                     Change ship, three encounter switches) | Settings (the same SettingsGroupsScreen) | Quit to menu | Quit to desktop;
+                     `quit_game` Callable (unset: AppQuit.request())
 ```
 
 Both hosts push one `SettingsGroupsScreen`; choosing a group emits `push_requested` with its page, so the pause menu and the
@@ -345,10 +348,9 @@ PadDiagram.set_min_width  the compact pause list's pad box is docked to the lowe
                       could not be read (COMPACT_PAD_MIN_WIDTH); the objectives box sits top aligned right of the left
                       column and narrows down to 180 px
 ConfirmScreen         "Quit to desktop?" with No (first, focused) and Yes; B and No step back, Yes emits `confirmed`
-PauseMenu             Resume | Restart | (free flight: Change ship, three encounter switches) | Settings | Quit to menu | Quit to desktop; `quit_game` Callable (unset: AppQuit.request())
 ```
 
 A compact page's description (New game's briefing or scene text, Free flight's note) sits in the right box (`MenuScreen.wide_right`: it takes
-all the width from the 24 px gap to the right margin), top aligned beside the options box, as tall as its text; a longer text stops at the window's height and scrolls there (`ObjectivesPanel.set_fit_content(fit,
+all the width from the 24 px gap to the right margin), top aligned beside the options box, as tall as its text; a longer text scrolls (`ObjectivesPanel.set_fit_content(fit,
 max_height)`). `MenuFrame.detail_text()` still returns the page's own text for tests and the console. The options list is as tall as its buttons (its scroll container stops scrolling) unless the window cannot hold it. The UI is
-not scaled with the window (no stretch mode), so at 4K a compact menu is small at the top left, as every menu already was.
+not scaled with the window, so at 4K a menu is small.

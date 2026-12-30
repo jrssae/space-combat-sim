@@ -9,7 +9,9 @@ extends RadialMenuPages
 ## opens `list` (`TargetList`): every contact grouped by category, nearest first, opened at the first contact the ring left
 ## out; back returns to the ring. `select` opens a category or the list, or returns what the pilot picked, for the owner to carry out:
 ##     {action: target, id, label}           a ship becomes the target
-##     {action: waypoint, id, label, point}  a beacon or an objective becomes the HUD waypoint (`id` 0 for a bare place)
+##     {action: waypoint, id, label, point}  a beacon or an objective becomes the HUD waypoint (`id` 0 for a bare place); an
+##                                           objective's pick has `targets` true when what it leads to is no plain beacon and in
+##                                           reach: it becomes the target as well
 ##     {action: clear_target} / {action: clear_waypoint}   "none"
 ## A capital's pick first opens its subsystem ring (M10-T18, `CapitalSubsystems`): WHOLE SHIP and the kinds it has (Q60, M10-T65:
 ## a kind, never one part); the pick then carries `subsystem` (a kind, "" for the whole ship). A pick closes the menu. A second-ring slot also carries its `source` (the `TargetInfo` or the objective it was built from),
@@ -313,8 +315,7 @@ func _open_category(c: int) -> void:
 
 func _contact_entry(info: TargetInfo, c: int, color: Color) -> Dictionary:
 	var label: String = UNKNOWN_LABEL if c == TargetCategories.Category.UNKNOWN else info.display_name.to_upper()
-	# A nav buoy is a waypoint; a navigation target that offers an interaction (a bay, the gate) is targeted, so X can act on it.
-	var waypoint: bool = c == TargetCategories.Category.NAVIGATION and info.interaction_kind == &""
+	var waypoint: bool = c == TargetCategories.Category.NAVIGATION and _is_plain_beacon(info)
 	var action: StringName = ACTION_WAYPOINT if waypoint else ACTION_TARGET
 	return {"label": label, "sub": range_text(info.range_from(_own_position)), "color": color,
 			"source": info, "payload": {"action": action, "id": info.id, "label": label, "point": null}}
@@ -327,4 +328,17 @@ func _objective_entry(objective: Dictionary, color: Color) -> Dictionary:
 	return {"label": short, "sub": "%s  %s" % [label, range_text(objective_range(objective, _own_position))],
 			"detail": text, "color": color, "source": objective,
 			"payload": {"action": ACTION_WAYPOINT, "id": int(objective.get("target_id", 0)), "label": label,
-					"point": objective.get("point")}}
+					"point": objective.get("point"), "targets": _is_targeted(int(objective.get("target_id", 0)))}}
+
+
+# Whether the thing with target id `id` is a target when it is picked: in the list of contacts, and no plain beacon.
+func _is_targeted(id: int) -> bool:
+	for info: TargetInfo in _candidates:
+		if info.id == id and id != 0:
+			return not _is_plain_beacon(info)
+	return false
+
+
+# A nav buoy is a waypoint; a navigation target that offers an interaction (a bay, the gate) is targeted, so X can act on it.
+static func _is_plain_beacon(info: TargetInfo) -> bool:
+	return info.role == Targetable.Role.BEACON and info.interaction_kind == &""

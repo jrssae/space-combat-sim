@@ -126,6 +126,7 @@ class CentauriBrezebelTests(unittest.TestCase):
         expected |= {f"centauri_brezebel_{k}_low.png{x}" for k in ("albedo", "normal", "orm") for x in ("", ".import")}
         for entry in self.hp["chunks"]:
             expected |= {entry["mesh"], entry["obj"], entry["obj"].replace(".obj", ".mtl")}
+        expected |= {"centauri_brezebel.glb.import"} | {f"centauri_brezebel_chunk_{c}.glb.import" for c in ("bow", "arm_l", "arm_r")}  # the meshes with the drive's surface
         turret = self.manifest["turret"]
         expected |= {turret["obj"], turret["obj"].replace(".obj", ".mtl")}
         self.assertEqual({p.name for p in self.dir_a.iterdir()}, expected)

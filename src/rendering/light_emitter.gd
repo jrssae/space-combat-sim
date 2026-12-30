@@ -58,5 +58,14 @@ func follow() -> bool:
 	if not is_instance_valid(anchor) or not anchor.is_inside_tree():
 		return false
 	if energy > 0.0:
-		position = anchor.get_global_transform_interpolated() * offset
+		position = _drawn(anchor) * offset
 	return true
+
+
+# The pose `node` is drawn in this frame. The engine's own answer lags for a node its owner turns every frame (the station's drum): such
+# a node, not interpolated itself, is drawn where it stands now on its parent as drawn.
+static func _drawn(node: Node3D) -> Transform3D:
+	if node.is_physics_interpolated():
+		return node.get_global_transform_interpolated()
+	var parent: Node3D = null if node.top_level else node.get_parent_node_3d()
+	return node.transform if parent == null else _drawn(parent) * node.transform

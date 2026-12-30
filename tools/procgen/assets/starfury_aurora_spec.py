@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from ..parts.cockpit import CockpitSpec, LowerWindowSpec, UpperWindowSpec
 from ..parts.framed_canopy import CanopyLine, FramedCanopySpec
 from ..parts.hull import WedgeFuselageSpec, WedgeStation
+from ..parts.propulsion import NozzleSpec
 from ..parts.starfury import (
     BladeSpec,
     ClawMountSpec,
@@ -114,11 +115,13 @@ STARFURY_POD = FuryPodSpec(
     clamps=((-2.05, -1.6, 0.13), (1.1, 1.5, 0.11)),
     rails=(1.5, 2.6),
     knuckles=(
-        # The pod's two side nozzles, up (down on the lower pods) and outboard: the same flared column with a dark-mouthed cap.
+        # The pod's two side nozzles, up (down on the lower pods) and outboard: the same flared column ending as the pod's nose does.
         KnuckleSpec(90.0, -1.0, ((0.5, 0.55), (0.7, 0.45), (0.85, 0.39), (1.0, 0.35), (1.1, 0.32), (1.15, 0.3),
-                                 (1.16, 0.28), (1.4, 0.28), (1.44, 0.24)), stretch=1.3, round_from=0.95),
+                                 (1.16, 0.28), (1.4, 0.28), (1.42, 0.27)), ring_r=0.215,
+                    bell=NozzleSpec(throat_r=0.08, exit_r=0.16, length=0.22, wall=0.025, segments=32, profile_steps=1), stretch=1.3, round_from=0.95),
         KnuckleSpec(0.0, -1.0, ((0.5, 0.55), (0.7, 0.45), (0.85, 0.39), (1.0, 0.35), (1.1, 0.33), (1.15, 0.33),
-                                (1.16, 0.3), (1.42, 0.3), (1.46, 0.26)), stretch=1.3, round_from=0.95),
+                                (1.16, 0.3), (1.42, 0.3), (1.44, 0.29)), ring_r=0.23,
+                    bell=NozzleSpec(throat_r=0.085, exit_r=0.17, length=0.22, wall=0.025, segments=32, profile_steps=1), stretch=1.3, round_from=0.95),
     ),
     mass_kg=5_000.0,
 )  # fmt: skip

@@ -160,13 +160,13 @@
    "id": "check_target_menu",
    "speaker": "instructor",
    "voice": "tu_check_target_menu",
-   "text": "Open the target menu: hold {action:target_cycle,target_next} and pick NAV ONE."
+   "text": "Open the target menu: hold {action:target_cycle,target_next}. Look under allies and pick me."
   },
   {
    "id": "check_autotrack",
    "speaker": "instructor",
    "voice": "tu_check_autotrack",
-   "text": "Tap {action:autotrack}. Auto-track the buoy."
+   "text": "Tap {action:autotrack}. Auto-track me: your nose stays on my ship."
   },
   {
    "id": "instructor_course_intro",
@@ -295,9 +295,9 @@
    "text": "Drill over. I am your instructor again. Next, the station: know what you defend."
   },
   {
-   "id": "instructor_tour_intro",
+   "id": "check_come_to_rest",
    "speaker": "instructor",
-   "voice": "tu_instructor_tour_intro",
+   "voice": "tu_check_come_to_rest",
    "text": "Come to rest for the tour. Brake and hold."
   },
   {
@@ -337,10 +337,10 @@
    "text": "Last stop, the jumpgate, fifty kilometres out. I will lead."
   },
   {
-   "id": "instructor_gate_target",
+   "id": "check_target_gate",
    "speaker": "instructor",
-   "voice": "tu_instructor_gate_target",
-   "text": "Target the jumpgate first. Open the target menu and pick it."
+   "voice": "tu_check_target_gate",
+   "text": "Target the jumpgate first. Hold {action:target_cycle,target_next} for the target menu and pick it."
   },
   {
    "id": "instructor_gate_cue",

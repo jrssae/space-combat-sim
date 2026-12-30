@@ -7,6 +7,7 @@ extends MissionScript
 ## flies the last leg to NAV BETA only once the third wave has jumped in, so it cannot be there before that wave is fought. The waves are six, eight and ten raiders (M8-T08), so a fought run now takes longer than Q40's
 ## 6 to 8 minutes (Q40). Each wave rides in docked on a raider strike carrier and is launched once it is clear of its point
 ## (M8-T08, Q6); the carrier hangs back, takes its survivors home and flees, and destroying one is an optional objective.
+## A checkpoint is saved as each wave is down.
 ## `data/scenarios/civilian_escort.json` holds the buoys, the belt, the route, the wing, the objectives and the shots;
 ## `data/dialog/civilian_escort.json` holds every line.
 
@@ -49,7 +50,8 @@ const SPREAD_M: float = 150.0
 
 
 func steps() -> Array[StringName]:
-	return [&"intro", &"brief", &"depart", &"wave_one", &"wave_two", &"wave_three", &"arrive"]
+	return [&"intro", &"brief", &"depart", &"wave_one", &"breather_one", &"wave_two", &"breather_two", &"wave_three", &"last_leg",
+			&"arrive"]
 
 
 # Holding X through the intro and the briefing hands the flight over at once (M7-T54).
@@ -91,8 +93,12 @@ func step_wave_one(m: MissionApi) -> void:
 	await m.say(&"control_wave_one")
 	await m.say(&"civilian_under_fire")
 	m.say(&"control_carrier")  # not awaited: the wave's timing does not wait for it
-	await _next_wave_due(m, names, POINT_50, WAVE_TWO_BREATHER_S)
-	_wave_over(m, 0, names)
+	await _wave_down(m, 0, names)
+
+
+func step_breather_one(m: MissionApi) -> void:
+	m.checkpoint("the end of the first wave")
+	await _next_wave_due(m, POINT_50, WAVE_TWO_BREATHER_S)
 
 
 func step_wave_two(m: MissionApi) -> void:
@@ -100,15 +106,24 @@ func step_wave_two(m: MissionApi) -> void:
 	await m.say(&"control_wave_two")
 	await m.say(&"raider_lead_taunt")
 	await m.say(&"alpha_2_tally")
-	await _next_wave_due(m, names, POINT_75, BREATHER_S)
-	_wave_over(m, 1, names)
+	await _wave_down(m, 1, names)
+
+
+func step_breather_two(m: MissionApi) -> void:
+	m.checkpoint("the end of the second wave")
+	await _next_wave_due(m, POINT_75, BREATHER_S)
 
 
 func step_wave_three(m: MissionApi) -> void:
-	_send_wave(m, 2)
+	var names: PackedStringArray = _send_wave(m, 2)
 	m.fly_route(_civilian(m), LAST_LEG)  # the last wave is here: now it may run for NAV BETA
 	await m.say(&"control_wave_three")
 	await m.say(&"civilian_nearly_there")
+	await _wave_down(m, 2, names)
+
+
+func step_last_leg(m: MissionApi) -> void:
+	m.checkpoint("the end of the last wave")
 	# Arrived once it has flown its route to the end, wherever a later raid has chased it since (M8-T08: with the longer
 	# waves it is often there before this one comes, and "near the buoy now" never held again).
 	await m.until(TriggerSpec.arrived(_civilian(m)))
@@ -147,9 +162,8 @@ func _near_beta(m: MissionApi, radius_m: float) -> TriggerProximity:
 	return TriggerSpec.near_point(_civilian(m), MissionKit.at(m, BETA_AT), radius_m)
 
 
-# Until the next wave is due: the wave `names` down, the breather after it, and the civilian past `point`, whichever is last.
-func _next_wave_due(m: MissionApi, names: PackedStringArray, point: Vector3, breather_s: float) -> void:
-	await m.until(TriggerSpec.destroyed(names))
+# Until the next wave is due: the breather over and the civilian past `point`, whichever is last.
+func _next_wave_due(m: MissionApi, point: Vector3, breather_s: float) -> void:
 	var down_s: float = m.time_s()
 	await m.until(_passed(m, point))
 	var left_s: float = breather_s - (m.time_s() - down_s)
@@ -157,8 +171,10 @@ func _next_wave_due(m: MissionApi, names: PackedStringArray, point: Vector3, bre
 		await m.wait(left_s)
 
 
-# A skipped wave leaves nothing behind: its raiders and the carrier that brought them (played, the carrier flees by itself).
-func _wave_over(m: MissionApi, wave: int, names: PackedStringArray) -> void:
+# Until wave `wave`, the raiders `names`, is down. Skipped, it leaves nothing behind: its raiders and the carrier that brought
+# them are gone (played, the carrier flees by itself).
+func _wave_down(m: MissionApi, wave: int, names: PackedStringArray) -> void:
+	await m.until(TriggerSpec.destroyed(names))
 	var gone: PackedStringArray = names.duplicate()
 	gone.append(String((WAVES[wave]["carrier"] as Dictionary)["name"]))
 	m.transient(gone)

@@ -1,7 +1,7 @@
 class_name ControlCheckProbe
 extends RefCounted
 ## Reads what the control checks measure from the game (M8 D80): the player's ship, its camera, weapon, wing and menus, and the
-## command `Main` sampled this tick. A thin adapter: `MissionRunner` calls it once per physics tick while a check is open.
+## command `Main` sampled this tick. A thin adapter: `MissionRunner` calls it once per physics tick while a check is open or watched.
 
 
 ## This tick's sample. With the player down only the command's events are filled, so nothing passes on a wreck.
@@ -22,6 +22,7 @@ static func sample(services: GameServices) -> ControlCheckSample:
 		ControlCheckSample.LIGHTS: ship.running_lights,
 		ControlCheckSample.TRACKING: ship.get_flight_output().tracking,
 		ControlCheckSample.TARGET: ship.targeting.selected_id(),
+		ControlCheckSample.TARGET_NAME: ship.targeting.selected_name(),
 		ControlCheckSample.FIRE_MODE: String(PulseCannonGate.mode_name(services.cannon.gate.mode)),
 		ControlCheckSample.INTERACTIONS: services.interactions.runs,
 		ControlCheckSample.WING_ORDER: String(AiContext.order_word(wing.order)) if wing != null else "",

@@ -17,6 +17,9 @@ signal ended(result: Dictionary)
 ## The player missed check `check_id` twice: the instructor should fly `demo` (a `Manoeuvres` name).
 signal demo_requested(check_id: StringName, demo: StringName)
 
+## The script saved a checkpoint: `checkpoint_data` holds it.
+signal checkpoint_saved
+
 ## Waits that may return at once in one skip before the step counts as polling (a script that waits in a loop).
 const SKIP_SPIN_LIMIT: int = MissionWaits.SKIP_SPIN_LIMIT
 const SHARED: String = "MissionApi.%s is shared with its helpers: change it in place, never reassign it"
@@ -75,7 +78,7 @@ var check_sample: ControlCheckSample = null
 
 ## The script's own facts (`note`); a checkpoint restart starts with the ones the checkpoint held.
 var notes: Dictionary = {}
-## `{step, label, notes}` once the script set one (`checkpoint`); empty before.
+## `{step, label, notes, world}` once the script set one (`checkpoint`; `world` is `MissionCheckpoint.keep`'s); empty before.
 var checkpoint_data: Dictionary = {}
 ## Lines the script adds to the debrief, and the rank the mission earns (&"" for none).
 var debrief_lines: PackedStringArray = PackedStringArray()
@@ -93,6 +96,8 @@ var _waits: MissionWaits = null
 var _verbs: MissionStageVerbs = null
 var _goals: MissionObjectives = null
 var _started: bool = false
+# The checkpoint this run restarts from, until its step begins; empty for none.
+var _resuming: Dictionary = {}
 
 
 func _init(p_world: MissionWorld = null, p_book: ObjectiveBook = null, p_stage: MissionStage = null) -> void:
@@ -173,6 +178,18 @@ func goto(step: StringName) -> String:
 	return _seq.goto(step)
 
 
+## Restarts from `checkpoint` (`checkpoint_data` of an earlier run): the notes it held, every step before its own skipped on this fresh
+## world, and as its step begins the world put right (`MissionCheckpoint`). Returns "" or why not.
+func resume(checkpoint: Dictionary) -> String:
+	notes = (checkpoint.get("notes", {}) as Dictionary).duplicate(true)
+	_resuming = checkpoint
+	_seq.step_started.connect(_on_step_started)
+	var problem: String = goto(StringName(str(checkpoint.get("step", ""))))
+	if not problem.is_empty():
+		_stop_resuming()
+	return problem
+
+
 ## Whether the pause menu may offer the script's skip now: one of the block's steps is running.
 func skip_offered() -> bool:
 	return not skip_block.is_empty() and is_running() and _seq.runs_between(skip_block["from"], skip_block["to"])
@@ -214,11 +231,39 @@ func station_destroyed() -> void:
 ## Drops the waiting step and the links back to the game (the runner leaves the tree).
 func release() -> void:
 	_seq.release()
+	_stop_resuming()
 	# A script's own listeners and `when` actions hold this API (a lambda that captures `m`): let go, or it is never freed.
 	_triggers.clear()
 	for connection: Dictionary in demo_requested.get_connections():
 		demo_requested.disconnect(connection["callable"] as Callable)
 	stage = null
+
+
+# The body of `checkpoint`. A step restarted from its own checkpoint keeps the one it came from.
+func _keep_checkpoint(label: String) -> void:
+	var step: StringName = step_name()
+	if has_ended() or _seq.skipping or StringName(str(checkpoint_data.get("step", ""))) == step:
+		return
+	if stage != null:
+		stage.refresh(world, watched())
+	checkpoint_data = {"step": step, "label": label, "notes": notes.duplicate(true), "world": MissionCheckpoint.keep(self)}
+	checkpoint_saved.emit()
+
+
+# The checkpoint's own step begins: the steps before it are skipped, so the world is put right before the step looks at it.
+func _on_step_started(_index: int, step: StringName) -> void:
+	if step != StringName(str(_resuming.get("step", ""))):
+		return
+	checkpoint_data = _resuming
+	_stop_resuming()
+	MissionCheckpoint.put_back(self, checkpoint_data.get("world", {}))
+	settle()
+
+
+func _stop_resuming() -> void:
+	_resuming = {}
+	if _seq.step_started.is_connected(_on_step_started):
+		_seq.step_started.disconnect(_on_step_started)
 
 
 func has_ended() -> bool:
