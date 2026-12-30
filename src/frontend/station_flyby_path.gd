@@ -1,6 +1,6 @@
 class_name StationFlybyPath
 extends RefCounted
-## The camera's flight along Babylon 5 for the main menu, after the fourth season's title sequence: it draws back from the
+## The camera's flight along Babylon 5 for the main menu, after the third season's title sequence: it draws back from the
 ## reactor's aft face, swings out and climbs over the spine looking down, passes between the solar fins, rolls down the drum's
 ## port flank, sinks under the forward sphere looking up, and comes round the bow to run in on the docking bay. Then it cuts back
 ## to the reactor, half a turn away.

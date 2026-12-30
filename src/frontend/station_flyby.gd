@@ -1,6 +1,6 @@
 class_name StationFlyby
 extends MenuView
-## The main menu's flight along Babylon 5, after the fourth season's title sequence (`StationFlybyPath`): the station's drawn
+## The main menu's flight along Babylon 5, after the third season's title sequence (`StationFlybyPath`): the station's drawn
 ## pieces with their drum turning (`StationPieces`) and all their outside lights (`StationLights`), under the true sky of its
 ## place at a chosen moment, with Epsilon III and the star where the ephemeris has them. No bodies, bays or guns: nothing here is played.
 ##

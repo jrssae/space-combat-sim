@@ -17,7 +17,7 @@ func before_each() -> void:
 	autofree(game)
 
 
-func _front_end(view: StringName = MenuViewPick.SEASON_4, asset_root: String = "") -> FrontEnd:
+func _front_end(view: StringName = MenuViewPick.SEASON_3, asset_root: String = "") -> FrontEnd:
 	var front: FrontEnd = FrontEndScene.instantiate() as FrontEnd
 	front.game = game
 	front.quit_game = func() -> void: pass
@@ -111,13 +111,13 @@ func test_the_console_changes_the_view_and_the_menu_keeps_it() -> void:
 	assert_eq(DebugConsole.registry.read("backdrop.view").get("value"), "hall")
 	var hall_lamps: int = space.light_rig.candidate_count()
 	assert_gt(hall_lamps, 0)
-	var results: Array[ConsoleResult] = DebugConsole.registry.execute("menuview season4")
+	var results: Array[ConsoleResult] = DebugConsole.registry.execute("menuview season3")
 	assert_true(results[0].ok, results[0].text())
 	await wait_process_frames(2)
 	assert_true(front.backdrop().view() is StationFlyby)
-	assert_eq(DebugConsole.registry.read("backdrop.view").get("value"), "season4")
+	assert_eq(DebugConsole.registry.read("backdrop.view").get("value"), "season3")
 	assert_eq(DebugConsole.registry.read("backdrop.loop_s").get("value"), StationFlybyPath.period())
-	assert_eq(game.menu_view, MenuViewPick.SEASON_4, "back at the menu it is the same view")
+	assert_eq(game.menu_view, MenuViewPick.SEASON_3, "back at the menu it is the same view")
 	assert_eq(space.light_rig.candidate_count(), 0, "the hall's lamps are gone")
 	assert_almost_eq(space.world_environment.environment.ambient_light_energy, float(Settings.get_value(&"ambient_level")), 1e-4,
 			"and its darkness")
@@ -141,6 +141,6 @@ func test_the_cut_blanks_the_motion_blur() -> void:
 
 
 func test_without_the_station_the_sky_drifts() -> void:
-	var front: FrontEnd = await _front_end(MenuViewPick.SEASON_4, "res://tests/fixtures/no_such_assets")
+	var front: FrontEnd = await _front_end(MenuViewPick.SEASON_3, "res://tests/fixtures/no_such_assets")
 	assert_false(front.backdrop().is_loaded())
 	assert_eq((front.get_node(^"%Camera") as Camera3D).position, Vector3.ZERO)

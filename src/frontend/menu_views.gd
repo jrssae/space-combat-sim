@@ -1,6 +1,6 @@
 class_name MenuViews
 extends Node3D
-## What stands behind the main menu: one `MenuView` at a time, the Cobra hall or the flyby after the fourth season's titles
+## What stands behind the main menu: one `MenuView` at a time, the Cobra hall or the flyby after the third season's titles
 ## (`MenuViewPick.IDS`). `Game` draws the view at launch; without its assets the front end keeps its drifting sky.
 ##
 ## Console (§6.4): `backdrop [time_s]` puts the camera that far into its way, `menuview [id]` says which view is shown or changes
@@ -33,7 +33,7 @@ func _ready() -> void:
 			"Show the main menu's other view until the game quits; with no id, say which one is shown",
 			[ConsoleArg.enum_optional(&"id", MenuViewPick.IDS)]), _cmd_menuview, self)
 	DebugConsole.registry.register_provider(&"backdrop", ConsoleVars.new({
-		&"view": {"get": func() -> String: return String(_id), "doc": "The view behind the menu: hall (the Cobra hall) or season4 (the station flyby)"},
+		&"view": {"get": func() -> String: return String(_id), "doc": "The view behind the menu: hall (the Cobra hall) or season3 (the station flyby)"},
 		&"views": {"get": func() -> String: return ", ".join(PackedStringArray(MenuViewPick.IDS)), "doc": "The views a launch draws from"},
 		&"loaded": {"get": is_loaded, "doc": "The view is built (else the drifting sky)"},
 		&"fighters": {"get": func() -> int: return _view.fighters().size() if _view != null else 0, "doc": "Starfuries hung in the hall"},
@@ -80,7 +80,7 @@ func show_view(id: StringName) -> bool:
 ## A new, unbuilt view of kind `id`.
 static func make(id: StringName) -> MenuView:
 	match id:
-		MenuViewPick.SEASON_4:
+		MenuViewPick.SEASON_3:
 			return StationFlyby.new()
 	return HangarBackdrop.new()
 

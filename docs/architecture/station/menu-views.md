@@ -10,7 +10,7 @@ launch (§20.8).
   `MenuViews` (the front end's `%Backdrop`) builds it: a `MenuView` says how it is built, where its camera is, how it lights itself
   and how dark the picture is shaded behind the menu's text, and gives back the light it took (`release`). A new view is a line
   in `IDS` and a class in `MenuViews.make`. A cut in a camera's way, or a change of view, blanks the motion blur.
-- `StationFlyby` (`season4`), after the fourth season's title sequence: the station's drawn pieces with the drum turning
+- `StationFlyby` (`season3`), after the third season's title sequence: the station's drawn pieces with the drum turning
   (`StationPieces`), its outside lights (`StationLights.over`), and the true sky of its place at a chosen moment without a World
   (`ScaledSpace.stand_at`), the station turned so that the planet and the star stand where the flight wants them.
   `StationFlybyPath` (pure): 13 key poses, 122 s, reactor, spine between the solar fins, the drum's port flank, under
