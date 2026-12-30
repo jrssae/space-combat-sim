@@ -309,7 +309,7 @@ func test_it_is_the_selected_target_and_flown_to_at_once_until_x_is_held() -> vo
 		var pushed_mps: float = (JumpRun.accel_mps2(cap) + GateDepartureOrder.capability_of(cap).a_main) * 1.5
 		assert_lt(main.ship.linear_velocity.distance_to(velocity), pushed_mps, "no jolt: at most what the run adds meanwhile")
 		assert_eq(main.ship.targeting.selected_name(), OwnJumpMark.TITLE, "and still selected")
-		assert_string_starts_with(main.interactions.prompt_line(), "HOLD X: JUMP")
+		assert_string_starts_with(main.interactions.prompt_line(), "HOLD %s: JUMP" % ("TAB / MOUSE 4" if keyboard else "X"))
 		main.ship.targeting.clear_selection()
 		await _ticks(2)
 		assert_eq(main.interactions.offer(), null)
