@@ -21,6 +21,7 @@ const TEMPLATE_DIR: String = MissionLint.TEMPLATE_DIR
 ## Where the career goes while a test runs, so a mission won in a test never touches the player's own. One file per process:
 ## every Godot run of the project shares `user://`, and two runs at once must not delete each other's.
 static var career_file: String = "user://test_mission_career_%d.json" % OS.get_process_id()
+static var checkpoints_file: String = "user://test_mission_checkpoints_%d.json" % OS.get_process_id()
 ## The beat before the debrief, shortened so a test does not wait three seconds (a closing line still holds it).
 const BEAT_S: float = 0.25
 ## How long a step may take to come up after `goto`, and the debrief after `skip_to_end`, in ticks.
@@ -39,11 +40,14 @@ func before_each() -> void:
 	get_tree().paused = false
 	source = FakeInputSource.new()
 	_saved = {"flow": Game.flow, "parent": Game.scene_parent, "main_path": Game.main_scene_path, "career": Game.career,
-			"career_path": Game.career_path}
+			"career_path": Game.career_path, "checkpoints": Game.checkpoints, "checkpoints_path": Game.checkpoints_path}
 	Game.flow = GameFlow.new()
 	Game.career = Career.new()
 	Game.career_path = career_file
+	Game.checkpoints = {}
+	Game.checkpoints_path = checkpoints_file
 	DirAccess.remove_absolute(career_file)
+	DirAccess.remove_absolute(checkpoints_file)
 	holder = Node.new()
 	add_child_autofree(holder)
 	Game.scene_parent = holder
@@ -57,7 +61,10 @@ func after_each() -> void:
 	Game.main_scene_path = _saved["main_path"]
 	Game.career = _saved["career"]
 	Game.career_path = _saved["career_path"]
+	Game.checkpoints = _saved["checkpoints"]
+	Game.checkpoints_path = _saved["checkpoints_path"]
 	DirAccess.remove_absolute(career_file)
+	DirAccess.remove_absolute(checkpoints_file)
 
 
 # --- flying it -------------------------------------------------------------------------------------------------------------

@@ -45,6 +45,7 @@ Everything below is in `src/mission/` unless named otherwise.
 | `objective_book.gd` | `ObjectiveBook` | Objectives: hidden, active, done, failed; success and fail triggers, fail first. Pure. |
 | `player_actions.gd` | `PlayerActions` | This tick's actions from the sampled `PilotCommand` (`NAMES`). |
 | `dialog_book.gd`, `dialog_queue.gd` | `DialogBook`, `DialogQueue` | Lines as data and the one-line queue; `src/hud/comms_panel.gd` shows them (D53). |
+| `mission_checkpoint.gd` | `MissionCheckpoint` | The world a checkpoint keeps, and putting it back ("Checkpoints" below). |
 | `debrief_recorder.gd`, `mission_tally.gd`, `debrief_model.gd` | | The player's counters added to the result, and the debrief's content (D56). |
 | `control_check_*.gd`, `control_hint_text.gd` | | Control checks (§21.5). |
 | `mission_console.gd`, `control_check_console.gd` | | Provider and command `mission`, `checks`; registered only while a mission runs. |
@@ -156,18 +157,25 @@ The tutorial (`data/missions/tutorial.gd`, 12 steps; `data/scenarios/tutorial.js
 - **Facts.** `MissionFacts` (owned by the stage) counts numbers from the scene's signals and writes them into the snapshot each
   tick; the names in `READ` are read from the scene instead. `TriggerSpec.fact` (`trigger_fact.gd`) and `m.fact` read them. A
   forced fact only latches, so a script places what the step would have moved (`m.gather`, a proximity's `place_at`).
-- **The checkpoint.** `m.checkpoint(step, label)` puts `{step, label, notes}` in the result. A lost run with one offers
-  **Restart from <label>** (`DebriefModel`, `GameFlow.has_checkpoint`); `Game.retry(true)` (`GameFlow.retry`) copies it into the request,
-  `GameServices.mission_checkpoint` hands it to the runner, and `_resume_checkpoint` restores the notes and `goto`s the step on
-  the same seed. The world is rebuilt by the skip rules, not saved; that is why a skipped squadron launch ends before its step
-  goes on (`MissionWaits._skip_launch`).
+- **Checkpoints.** `m.checkpoint(step, label)`, the first line of step `step`, keeps `{step, label, notes, world, counters}` in
+  `checkpoint_data` and the result; `world` is `MissionCheckpoint.keep`'s: the places and routes of the ships the scenario
+  places (`MissionStage.cast`), who of them and which buoys are lost, the objectives' states, the counted losses, the wing's order
+  and the mission's clock. A skipped step keeps none. The HUD says CHECKPOINT SAVED (`MissionRunner`).
+  - **Where it is offered.** A lost mission's debrief (`GameFlow.has_checkpoint`, `Game.retry(true)`), the pause menu
+    (`MissionRunner.checkpoint`, `Game.restart`) and, under its mission, the New game page (`Game.continue_mission`): `Game.checkpoints`
+    has each mission's latest until it is won, saved in `user://checkpoints.json` (`CheckpointStore`), so it outlives the game.
+  - **The restart.** The request carries it, `GameServices.mission_checkpoint` hands it to the runner, and `MissionApi.resume`
+    `goto`s the step on the same seed: the skip rules rebuild what the steps before it set up, and as the step begins
+    `MissionCheckpoint.put_back` puts right what a skip cannot know. That is why a skipped squadron launch ends before its step
+    goes on (`MissionWaits._skip_launch`). Everybody starts at rest with whole hulls and full magazines. Ships a script spawned are
+    not kept: a step with a checkpoint begins where none of them matters.
 - **The skip block.** `MissionScript.skip_block()` names steps the pause menu may skip as one block (`skip_offered`,
   `take_skip`). `opening_until()` lets the player hold X through the opening while the controls are held (`skip_opening`).
 - **The career.** A won result carries the rank from `award_rank`; `Game.end_mission` gives it to `Career`
   (`src/game/career.gd`, saved in `user://career.json`) only for a run the flow started.
 - **The list.** A mission block's `order` sorts the New game list (`MissionCatalog`); the tutorial's is 0. A scenario with no block is a test scenario, listed under the main menu's Test scenarios
   (`MissionCatalog.test_scenarios`, `docs/architecture/missions/front-end.md`).
-- **Tests.** `test_tutorial`, `test_career`, `test_tutorial_rules`, `test_mission_seams` (facts, `when`, notes, the checkpoint
+- **Tests.** `test_tutorial`, `test_career`, `test_tutorial_rules`, `test_checkpoints*` (each checkpoint of both missions played on), `test_mission_seams` (facts, `when`, notes, the checkpoint
   and the skip block without a stage).
 
 ### §21.5 Control checks (D80, T04)

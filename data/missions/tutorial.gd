@@ -12,7 +12,7 @@ extends MissionScript
 ## `data/scenarios/tutorial.json` holds the buoys, the instructor, the flight and the objectives, `data/dialog/tutorial.json`
 ## every line, `data/missions/tutorial_rules.json` the grading. No check can be failed, and one the pilot has done before it is
 ## asked for passes unasked (`already` in `data/checks/controls.json`); the pause menu skips the training
-## block; a pilot lost after the alarm may restart from it (`m.checkpoint`).
+## block. A checkpoint is saved after the flight checks, the course, the gunnery, the wing orders, the tour, the gate and the raid.
 
 const INSTRUCTOR: String = "INSTRUCTOR"
 const GATE: String = "JUMPGATE"
@@ -140,6 +140,7 @@ func step_flight_checks(m: MissionApi) -> void:
 
 # The two views, asked for from the one the pilot is in, then free look and the lights.
 func step_camera_lights(m: MissionApi) -> void:
+	m.checkpoint(&"camera_lights", "the views and lights")
 	await m.say(&"instructor_camera_intro")
 	await m.run_checks(VIEW_FROM_COCKPIT if m.fact(&"cockpit_view") >= 1.0 else VIEW_FROM_CHASE)
 	await m.run_checks(LOOK_CHECKS)
@@ -186,6 +187,7 @@ func step_course(m: MissionApi) -> void:
 
 # Targeting, the lead reticle and the fire modes on unarmed drones.
 func step_combat(m: MissionApi) -> void:
+	m.checkpoint(&"combat", "the gunnery drill")
 	await m.say(&"instructor_combat_intro")
 	_release_drones(m, GUNNERY_DRONES, 0)
 	await m.run_checks([&"target_next"])
@@ -200,6 +202,7 @@ func step_combat(m: MissionApi) -> void:
 # The instructor flies as the player's wingman and takes the orders: form, attack and cover. Then it instructs again. The
 # attack is over when the drone the pilot ordered it at is down; the other is left to practise on until the tour recalls it.
 func step_wing_orders(m: MissionApi) -> void:
+	m.checkpoint(&"wing_orders", "the wing orders")
 	await m.say(&"instructor_wing_intro")
 	m.pilot(INSTRUCTOR, FIGHTING_PILOT)
 	m.join_flight(INSTRUCTOR)
@@ -220,6 +223,7 @@ func step_wing_orders(m: MissionApi) -> void:
 
 # The station from outside, a stop at a time, the ship at rest meanwhile.
 func step_tour(m: MissionApi) -> void:
+	m.checkpoint(&"tour", "the station tour")
 	await _owed_remark(m)
 	await m.check(&"come_to_rest")
 	m.lock_controls(true)
@@ -234,6 +238,7 @@ func step_tour(m: MissionApi) -> void:
 # Out to the gate behind the instructor: the gate targeted, in on the approach cue, and through once the gate offers the
 # jump. The hold of X is called only then, by the gate's own range check. The round trip ends back out of the blue vortex.
 func step_jumpgate(m: MissionApi) -> void:
+	m.checkpoint(&"jumpgate", "the jumpgate")
 	m.waypoint(GATE)
 	await m.say(&"instructor_gate_intro")
 	var hold: UniversePos = m.gate_point(GATE_HOLD_M)
@@ -259,7 +264,7 @@ func step_jumpgate(m: MissionApi) -> void:
 	await m.say(&"instructor_gate_back")
 
 
-# The alarm: raiders out of the gate behind the player, and the squadron launches. The checkpoint is taken here.
+# The alarm: raiders out of the gate behind the player, and the squadron launches.
 func step_raid(m: MissionApi) -> void:
 	m.checkpoint(&"raid", "the raid's start")
 	m.pilot(INSTRUCTOR, FIGHTING_PILOT)
@@ -301,6 +306,7 @@ func step_defense(m: MissionApi) -> void:
 
 # The raid is talked through for the first time, and the rank is given.
 func step_debrief(m: MissionApi) -> void:
+	m.checkpoint(&"debrief", "the debrief")
 	var starfuries: int = int(m.fact(&"starfuries_lost"))
 	var civilians: int = int(m.fact(&"civilians_lost"))
 	var carrier_down: bool = m.objective_state(&"carrier") == ObjectiveBook.DONE

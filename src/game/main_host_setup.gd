@@ -146,6 +146,7 @@ func build_pause_menu(scenario: Dictionary, objectives: Callable) -> void:
 	pause_menu.objectives_source = objectives
 	pause_menu.skip_source = func() -> String: return services.mission.skip_label() if services.mission != null else ""
 	pause_menu.skip_taken = func() -> String: return services.mission.take_skip() if services.mission != null else "no mission"
+	pause_menu.checkpoint_source = func() -> Dictionary: return services.mission.checkpoint() if services.mission != null else {}
 	var ship_swap := ShipSwapHost.new()
 	services.ship_swap = ship_swap
 	ship_swap.name = ShipSwapHost.NODE_NAME

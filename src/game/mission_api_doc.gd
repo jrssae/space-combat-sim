@@ -32,7 +32,7 @@ const GROUPS: Array[Dictionary] = [
 ## Public methods the runner, the pause menu and the tests call; a script never does, so the page leaves them out.
 const RUNNER_ONLY: Array[String] = ["closing_line_for", "load_cinematics", "begin", "tick", "settle", "skip", "is_skipping", "goto",
 		"opening_skippable", "skip_opening", "player_destroyed", "station_destroyed", "release", "has_ended", "is_running", "step_name",
-		"step_index", "steps", "live_trigger_count", "watched", "skip_offered", "take_skip"]
+		"step_index", "steps", "live_trigger_count", "watched", "skip_offered", "take_skip", "resume"]
 
 const BEGIN: String = "<!-- generated:api -->"
 const END: String = "<!-- /generated:api -->"

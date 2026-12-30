@@ -21,6 +21,9 @@ extends Node
 ## the runner measures the player's ship each tick (`ControlCheckProbe`) and a `ControlHint` shows what to press. A check whose
 ## instruction is followed already passes unasked, and the hint says so for a moment.
 ##
+## Checkpoints: each one the script saves goes to `Game` (`keep_checkpoint`) and the HUD says so for a moment; a run started
+## from one (`GameServices.mission_checkpoint`) begins at its step, with the world as it was (`MissionApi.resume`).
+##
 ## Console (`MissionConsole`): provider `mission`, `mission [status|skip|goto <step>|objectives|journal]`; (`ControlCheckConsole`)
 ## provider `checks`, `checks [status|list|pass|start|stop] [id]`.
 
@@ -37,6 +40,10 @@ const CARRIERS: int = 3
 ## Sim seconds between the end of the mission and the debrief: long enough to read the result line and watch the last
 ## explosion, short enough not to feel stuck. Sim time, so a pause holds it and leaving the scene drops it.
 const DEBRIEF_DELAY_S: float = 3.0
+
+## The HUD's line as a checkpoint is saved, and how long it stays, sim s. Under a cinematic, which hides the HUD, it waits.
+const CHECKPOINT_LINE: String = "CHECKPOINT SAVED"
+const CHECKPOINT_LINE_S: float = 4.0
 
 var services: GameServices = null
 var api: MissionApi = null
@@ -60,6 +67,8 @@ var _scenario: Dictionary = {}
 var _debrief_in_s: float = INF
 # How many of the checks that passed as they opened the hint has acknowledged.
 var _acknowledged: int = 0
+# Sim seconds the checkpoint's line still shows.
+var _saved_left_s: float = 0.0
 
 
 ## A runner for `scenario` (a `ScenarioLoader` result with a `mission` block), added under the services' scene root.
@@ -115,6 +124,7 @@ func _ready() -> void:
 	hint = ControlHint.new()
 	add_child(hint)
 	api.ended.connect(_on_ended)
+	api.checkpoint_saved.connect(_on_checkpoint_saved)
 	services.director.player_destroyed.connect(_on_player_destroyed)
 	services.director.station_destroyed.connect(_on_station_destroyed)
 	recorder = DebriefRecorder.new()
@@ -144,6 +154,8 @@ func _physics_process(delta: float) -> void:
 	if api != null:
 		api.check_sample = ControlCheckProbe.sample(services) if api.checks.wants_samples() else null
 		api.tick(delta, PlayerActions.from_command(services.adapter.last))
+	if _saved_left_s > 0.0 and not services.camera_rig.is_playing_shot():
+		_saved_left_s -= delta
 	_show_skip_prompt()
 	_show_hint()
 	if _debrief_in_s < INF:
@@ -227,6 +239,8 @@ func fill_hud_input(input: HudInput) -> void:
 			input.waypoint_near = Targetable.near_point_of(input.waypoint_id, input.own_position, input.waypoint_position)
 	if api.has_ended():
 		input.status_line = result_line(api.result)
+	elif _saved_left_s > 0.0:
+		input.status_line = CHECKPOINT_LINE
 
 
 # The skip prompt while the opening can be skipped, naming the live bindings; hidden otherwise.
@@ -287,17 +301,31 @@ func _begin(script_path: String) -> void:
 		push_error("Mission %s: %s" % [api.scenario_id, error])
 
 
-# A restart from a lost run's checkpoint (M8 D79): the notes it held, then every step before it skipped on this fresh world.
+# A run started from a checkpoint begins at its step.
 func _resume_checkpoint() -> void:
 	var checkpoint: Dictionary = services.mission_checkpoint
 	var step := StringName(str(checkpoint.get("step", "")))
 	if step == &"" or not error.is_empty():
 		return
-	api.notes = (checkpoint.get("notes", {}) as Dictionary).duplicate(true)
-	var problem: String = api.goto(step)
+	recorder.restore(checkpoint.get("counters", {}))
+	var problem: String = api.resume(checkpoint)
 	if not problem.is_empty():
 		push_error("Mission %s: checkpoint %s: %s" % [api.scenario_id, step, problem])
 	print("[mission] restarted from checkpoint %s" % step)
+
+
+func _on_checkpoint_saved() -> void:
+	api.checkpoint_data["counters"] = recorder.counters()
+	_saved_left_s = CHECKPOINT_LINE_S
+	print("[mission] checkpoint saved: %s" % api.checkpoint_data["label"])
+	var game: Node = get_node_or_null(^"/root/Game")
+	if game != null and game.has_method(&"keep_checkpoint"):
+		game.call(&"keep_checkpoint", api.scenario_id, api.checkpoint_data)
+
+
+## The latest checkpoint while the mission runs, for the pause menu's restart; {} for none.
+func checkpoint() -> Dictionary:
+	return api.checkpoint_data if api != null and not api.has_ended() else {}
 
 
 ## The pause menu's skip of the script's block (`MissionScript.skip_block`): its label while it is offered, else "".

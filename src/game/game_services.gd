@@ -21,7 +21,7 @@ var raider_pool_size: int = -1
 var ally_pool_size: int = -1
 ## Mixed into the brain seed of every ship the scenario places: the same seed flies the same fight.
 var scenario_seed: int = 0
-## A lost mission's checkpoint to restart from (`{step, label, notes}`); empty for a run from the start.
+## A lost mission's checkpoint to restart from (`MissionApi.checkpoint_data`); empty for a run from the start.
 var mission_checkpoint: Dictionary = {}
 
 # --- the player ------------------------------------------------------------------------------------------------------

@@ -204,7 +204,8 @@ start it. A shot playing, no ship or the setting off leave the still frame.
 
 ```
 FrontEnd root list   New game | Load game (disabled, tooltip) | Free flight | Test scenarios | Settings | Quit; show_pad = show_right = false
-NewGameSelect        the missions of MissionCatalog.entries (a `mission` block); briefing beside the list; chosen -> mission request
+NewGameSelect        the missions of MissionCatalog.entries (a `mission` block); briefing beside the list; chosen -> mission request;
+                     a mission with a kept checkpoint has "Continue from <label>" under it -> Game.continue_mission
 TestScenarioSelect   MissionCatalog.test_scenarios (every other scenario but free_flight); text = "description" in
                      data/scenarios/<id>.json, name = its "title"; chosen -> sandbox request
 MenuScreen           show_pad, show_right (the frame hides those panels); push_requested(page) (the frame pushes it)
@@ -212,7 +213,7 @@ MenuFrame            _apply_layout(): panels per top page; right panel hidden ->
 SettingsSchema.GROUPS  gameplay (game, flight) | controls | camera_hud (camera, hud) | video (graphics) | audio
                      controls also has `pages`: pad (Controller mapping), keys (Keyboard and mouse mapping)
 MenuScreens          settings() -> SettingsGroupsScreen; settings_screen(group) -> SettingsScreen; mapping(device) -> ControlsScreen
-PauseMenu            Resume | Restart | Settings | Quit to menu; Settings pushes the same SettingsGroupsScreen
+PauseMenu            Resume | Restart from <label> (a mission with a checkpoint; Restart then reads Restart whole mission) | Restart | Settings | Quit to menu; Settings pushes the same SettingsGroupsScreen
 ```
 
 Both hosts push one `SettingsGroupsScreen`; choosing a group emits `push_requested` with its page, so the pause menu and the

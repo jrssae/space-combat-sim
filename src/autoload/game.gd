@@ -29,6 +29,9 @@ var scene_parent: Node = null
 ## The pilot's standing (M8 D79), read from `career_path` at start and saved when a mission earns a rank.
 var career: Career = Career.new()
 var career_path: String = CareerStore.DEFAULT_PATH
+## The latest checkpoint of each mission not finished since (`CheckpointStore`): mission id -> {request, checkpoint}.
+var checkpoints: Dictionary = {}
+var checkpoints_path: String = CheckpointStore.DEFAULT_PATH
 
 # The menu's shaders are built once a run: coming back to it finds them ready.
 var _menu_warmed: bool = false
@@ -42,6 +45,7 @@ func _ready() -> void:
 		if console != null:
 			registry = console.registry
 	career = CareerStore.load_file(career_path)
+	checkpoints = CheckpointStore.load_file(checkpoints_path)
 	_register_console()
 
 
@@ -76,12 +80,13 @@ func show_front_end() -> void:
 	_show_scene.call_deferred(FRONT_END_SCENE)
 
 
-## Starts `request` through the loading screen, as the menu does. Returns why it was refused, or "" when it was not.
-func play(request: Dictionary) -> String:
+## Starts `request` through the loading screen, as the menu does, or from `checkpoint` when one is given. Returns why it was
+## refused, or "" when it was not.
+func play(request: Dictionary, checkpoint: Dictionary = {}) -> String:
 	var problem: String = GameFlow.validate_request(request)
 	if problem.is_empty() and not FileAccess.file_exists(GameFlow.scenario_path(request["scenario_id"])):
 		problem = "no scenario '%s' in %s" % [request["scenario_id"], GameFlow.SCENARIO_DIR]
-	if problem.is_empty() and not flow.start_loading(request):
+	if problem.is_empty() and not flow.start_loading(request, checkpoint):
 		problem = flow.error
 	if not problem.is_empty():
 		return problem
@@ -89,14 +94,37 @@ func play(request: Dictionary) -> String:
 	return ""
 
 
-## Plays the current run again from its start (the pause menu's Restart): the request that started it, else the scenario the
-## setting names. Returns why it was refused, or "".
-func restart() -> String:
+## Plays the current run again (the pause menu's Restart), from its start or from `checkpoint`: the request that started it, else
+## the scenario the setting names. Returns why it was refused, or "".
+func restart(checkpoint: Dictionary = {}) -> String:
 	if not flow.request.is_empty():
-		return play(flow.request)
+		return play(flow.request, checkpoint)
 	var scenario_id := StringName(settings.get_value(&"scenario") if settings != null \
 			else SettingsSchema.new().get_default(&"scenario"))
-	return play(GameFlow.make_request(GameFlow.kind_for(scenario_id), scenario_id))
+	return play(GameFlow.make_request(GameFlow.kind_for(scenario_id), scenario_id), checkpoint)
+
+
+## Keeps `checkpoint` of the running mission `mission_id`, here and on disk, so the New game page can continue from it. A run the
+## flow did not start as that mission (a test's Main, the `scenario` command's reload) keeps none.
+func keep_checkpoint(mission_id: StringName, checkpoint: Dictionary) -> void:
+	if flow.state != GameFlow.State.IN_SPACE or not GameFlow.is_mission(flow.request) or StringName(flow.request["scenario_id"]) != mission_id:
+		return
+	var request: Dictionary = flow.request.duplicate(true)
+	request.erase("checkpoint")
+	checkpoints[String(mission_id)] = {"request": request, "checkpoint": checkpoint.duplicate(true)}
+	_save_checkpoints()
+
+
+## Plays mission `mission_id` on from its latest checkpoint. Returns why it was refused, or "".
+func continue_mission(mission_id: StringName) -> String:
+	var saved: Dictionary = checkpoints.get(String(mission_id), {})
+	return play(saved["request"], saved["checkpoint"]) if not saved.is_empty() else "no checkpoint of '%s'" % mission_id
+
+
+func _save_checkpoints() -> void:
+	var problem: String = CheckpointStore.save_file(checkpoints, checkpoints_path)
+	if not problem.is_empty():
+		push_warning("Game: checkpoints not saved: %s" % problem)
 
 
 ## The loading screen has Main's scene: build it for the request and put it in place. Building it here, while the
@@ -137,6 +165,8 @@ func fail_loading(reason: String) -> void:
 ## `scenario` command's reload, free flight) only keeps the result, and nothing is shown.
 func end_mission(result: Dictionary) -> bool:
 	if GameFlow.is_mission(flow.request) and flow.end_run(result):
+		if bool(result.get("success", false)) and checkpoints.erase(String(flow.request["scenario_id"])):
+			_save_checkpoints()  # won: nothing left to continue
 		earn(StringName(str(result.get("rank", ""))), StringName(str((result.get("notes", {}) as Dictionary).get("course", ""))))
 		return true
 	flow.keep_result(result)
@@ -248,7 +278,7 @@ func _register_console() -> void:
 			ConsoleArg.enum_optional(&"ship", func() -> Array[StringName]: return FreeFlightShips.types())]),
 			_cmd_play, self)
 	registry.register_command(ConsoleCommand.new(&"retry",
-			"From the debrief, play the same mission again (same scenario and seed) through the loading screen; retry checkpoint restarts a lost mission from its checkpoint (the tutorial: the raid's start)",
+			"From the debrief, play the same mission again (same scenario and seed) through the loading screen; retry checkpoint restarts a lost mission from its checkpoint ",
 			[ConsoleArg.enum_optional(&"from", [&"start", &"checkpoint"] as Array[StringName], &"start")]), _cmd_retry, self)
 	registry.register_command(ConsoleCommand.new(&"career",
 			"The pilot's rank, saved beside the settings: career (shows it), career set <rank>, career reset",

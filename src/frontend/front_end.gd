@@ -184,9 +184,12 @@ func _on_main_chosen(id: StringName) -> void:
 			var entries: Array[Dictionary] = []
 			entries.assign(mission_entries.call() if mission_entries.is_valid() else MissionCatalog.entries())
 			var page := NewGameSelect.new()
-			page.setup_new_game(entries)
+			page.setup_new_game(entries, game.checkpoints if game != null else {})
 			page.chosen.connect(func(picked: StringName) -> void:
-				_start(GameFlow.make_request(&"mission", picked, false, session_seed())))
+				if page.continued(picked) != &"":
+					_say_refusal(game.continue_mission(page.continued(picked)))
+				else:
+					_start(GameFlow.make_request(&"mission", picked, false, session_seed())))
 			_frame.push_screen(page)
 		&"test_scenarios":
 			var scenarios: Array[Dictionary] = []
@@ -285,8 +288,10 @@ func _cmd_fleet_sandbox(args: Dictionary) -> ConsoleResult:
 
 
 func _start(request: Dictionary) -> void:
-	if game == null:
-		return
-	var problem: String = game.play(request)
+	if game != null:
+		_say_refusal(game.play(request))
+
+
+func _say_refusal(problem: String) -> void:
 	if not problem.is_empty():
 		_frame.show_message(problem)
