@@ -31,6 +31,9 @@ var at_civilian: bool = false
 var target_pick: float = 0.0
 ## A raid that goes for the station instead, when the player is near one (M7-T56).
 var at_station: bool = false
+## Where its ships come into play, and whether out of the jumpgate; the director sets both as it starts.
+var entry: UniversePos = null
+var by_gate: bool = false
 
 
 func count() -> int:

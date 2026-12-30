@@ -4,19 +4,15 @@ extends CommsOrders
 ## in a mission that asks for it (`MissionApi.set_player_standing`), his hits on ships that are not his enemies bring radio
 ## warnings and then the ship's side and its friends against him (`StandingRule` counts); coming near a fight that is not his brings one
 ## call from each side (`StandingFights`). It lasts as long as the flight, through any change or loss of his ship.
-##
 ## **His kin** are the people of the ship he flies. In a fight of theirs they tell him to join in or get clear, and his first hit on a
 ## warship or fighter of their enemy that he has selected makes him their **ally** (`join`): friendly to them until that fight is over,
 ## and their enemy hostile at once, with no warning. In all else he stays with his own people. Raiders chase him off, and the
 ## peoples of `NO_KIN` see through him. **Civilians under fire** in his hearing call for help (`StandingMaydays`).
-##
 ## **Hostile** is a relation like any other, so everything that asks `Factions` follows: once somebody turns on him he flies for a side of
 ## his own (`SIDE`, `FactionTable.stand_apart`), which has his people's relations but for those who turned. With him go his wing and
 ## what his carrier holds (`PlayerSide`). When the Earth Alliance is among those who turned he is a **renegade**: his wing leaves him,
 ## and Babylon 5 fires on him, sends its fighters and lets him dock no more.
-##
 ## **Whose hit it is:** each shot his trigger fires is noted as it leaves (`StandingShots`). A turret that fires by itself does not count.
-##
 ## Console: provider and command `standing` (`StandingConsole`).
 
 const SIDE: StringName = &"player_side"
@@ -27,11 +23,8 @@ const CRAFT_FIGHTER: String = "fighter"
 const CRAFT_CIVILIAN: String = "civilian"
 ## How often it looks at the ships round the player, and at who flies with him, s.
 const LOOK_S: float = 1.0
-## Calls that may wait on the panel before another warning is left unsaid.
-const MOST_WAITING: int = 2
-
-## What the ids of its lines on the shared radio begin with.
-const CALL_PREFIX: String = "standing_"
+const MOST_WAITING: int = 2  # calls that may wait on the panel before another warning is left unsaid
+const CALL_PREFIX: String = "standing_"  # what the ids of its lines on the shared radio begin with
 
 ## `faction` and its friends turned on him.
 signal turned(faction: StringName)
@@ -60,6 +53,7 @@ var _with_him: Dictionary[Object, bool] = {}  # Combatant or CapitalShip that fl
 var _done_with: Dictionary[int, bool] = {}  # ships of no side that have called him hostile
 var _scrambled: bool = false
 var _armed: bool = false
+var struck_foe_s: float = -INF  # when he last hit an enemy, by his own trigger
 var _struck_s: Dictionary[int, float] = {}  # ship -> when he last hit it
 
 
@@ -129,8 +123,7 @@ func is_renegade() -> bool:
 
 ## Whether Babylon 5 turned on him.
 func station_hostile() -> bool:
-	var station: Station = babylon()
-	return station != null and foes().has(station.targetable.faction)
+	return babylon() != null and foes().has(babylon().targetable.faction)
 
 
 ## What the HUD's status line says of it, "" while nobody has turned on him.
@@ -193,7 +186,7 @@ func kin() -> StringName:
 	if not is_instance_valid(services.ship) or not _armed:
 		return &""
 	var people := StringName(ShipCatalog.entry_text(services.player_type(), "faction"))
-	return &"" if NO_KIN.has(people) else people
+	return people if not NO_KIN.has(people) else &""
 
 
 ## Whether a hit on `marker`'s ship, which he has selected, is a blow in a fight of his kin.
@@ -245,6 +238,11 @@ func _leave_ally() -> void:
 		_stand_together()
 
 
+## `marker`'s ship thanks him: he came to its help.
+func thank(marker: Targetable) -> void:
+	_call("thanks", marker)
+
+
 ## Control's answer to a hostile who asks to dock.
 func refuse_dock() -> void:
 	_control_says("dock_refused", "Babylon 5", true)
@@ -280,6 +278,8 @@ func _on_hit(hull: Damageable, applied: float, cause: StringName, id: int) -> vo
 		return
 	var ship_id: int = marker.get_instance_id()
 	_struck_s[ship_id] = now_s
+	if Factions.is_hostile(own_side(), marker.faction):
+		struck_foe_s = now_s
 	if shot.target_id == ship_id and is_kins_enemy(marker):
 		attacks += 1
 		join(marker)
@@ -581,7 +581,7 @@ func _put(case: String, speaker: StringName, craft: String, people: String, ship
 	elif mine >= MOST_WAITING:
 		return false
 	var mood: String = StandingCalls.mood_of(ship, services.scenario_seed) if craft == CRAFT_CIVILIAN else ""
-	var text: String = calls.next(case, craft, people, {"you": _his_ship(), "ship": ship}, services.scenario_seed, mood, facts)
+	var text: String = calls.next(case, craft, people, {"you": his_name(), "ship": ship}, services.scenario_seed, mood, facts)
 	if text.is_empty():
 		return false
 	given += 1
@@ -595,6 +595,6 @@ func _put(case: String, speaker: StringName, craft: String, people: String, ship
 	return true
 
 
-# What others call his ship: its class, without what the menu adds in brackets.
-func _his_ship() -> String:
+## What others call his ship: its class, without what the menu adds in brackets.
+func his_name() -> String:
 	return FreeFlightShips.display_name(services.player_type()).get_slice(" (", 0)

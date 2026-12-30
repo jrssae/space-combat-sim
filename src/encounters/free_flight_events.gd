@@ -82,7 +82,11 @@ func now() -> FreeFlightEvent:
 
 ## An event begins now. `watch` says how it has ended, "" while it goes on.
 func begin(kind: StringName, title: String, most_s: float, watch: Callable) -> FreeFlightEvent:
-	var event := FreeFlightEvent.new(kind, title, most_s, watch)
+	return begin_event(FreeFlightEvent.new(kind, title, most_s, watch))
+
+
+## `event` begins now: for one whose subject and raiders are known from the start.
+func begin_event(event: FreeFlightEvent) -> FreeFlightEvent:
 	open.append(event)
 	begun += 1
 	began.emit(event)

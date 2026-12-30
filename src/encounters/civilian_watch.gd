@@ -27,6 +27,11 @@ func _init(services: GameServices, marker: Targetable) -> void:
 	services.director.ship_destroyed.connect(_on_destroyed)
 
 
+## Whether raiders may be sent at civilian `c`: not at one they have crippled already.
+static func is_prey(services: GameServices, c: Combatant) -> bool:
+	return c.damageable.is_active() and not c.ship.adrift and (services.stopped_ships == null or not services.stopped_ships.is_lost(c.ship))
+
+
 ## How it ended for the ship itself.
 func fate() -> StringName:
 	if _lost or not is_instance_valid(_body):

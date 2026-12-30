@@ -95,8 +95,11 @@ func _begin(station: Station, sent: Array[Dictionary], count: int) -> void:
 				out.append(entry["combatant"])
 		return out
 	var watch := EncounterWatch.new(_services, ships, func() -> Vector3: return station.global_position, null, station)
-	events.begin(FreeFlightEvent.STATION_RAID, "%d raiders" % count, EncounterWatch.MOST_S[FreeFlightEvent.STATION_RAID],
-			func() -> StringName: return watch.step()).subject = station.targetable
+	var event := FreeFlightEvent.new(FreeFlightEvent.STATION_RAID, "%d raiders" % count, EncounterWatch.MOST_S[FreeFlightEvent.STATION_RAID],
+			func() -> StringName: return watch.step())
+	event.subject = station.targetable
+	event.attackers = ships
+	events.begin_event(event)
 
 
 ## Builds, at load, the ships the station's raids and wings take from the pools, so none is built in the middle of a fight: the
@@ -134,12 +137,12 @@ func scramble_for_raid() -> String:
 	if _services.launches == null:
 		return ""
 	var launches: LaunchDirector = _services.launches
-	var floor_strength: int = ceili(float(LaunchDirector.WING_SIZE) * WING_FIT_SHARE)
-	for wing: String in ready:
-		if launches.is_launching(wing) or launches.wing_strength(wing) >= floor_strength:
 	var ready: Array = Array(scramble_wings).filter(func(wing: String) -> bool: return launches.wings.led_by_player(wing.to_upper()) == null)
 	if ready.is_empty():
 		return ""
+	var floor_strength: int = ceili(float(LaunchDirector.WING_SIZE) * WING_FIT_SHARE)
+	for wing: String in ready:
+		if launches.is_launching(wing) or launches.wing_strength(wing) >= floor_strength:
 			_engage_at_will(wing)
 			return ""
 		if not launches.has_flown(wing):

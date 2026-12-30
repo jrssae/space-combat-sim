@@ -35,6 +35,26 @@ func test_nothing_scheduled_starts_during_an_event_but_traffic() -> void:
 	var traffic: EncounterEvent = _director().plan.event(EncounterDirector.FORCED_INDEX + 400, &"traffic")
 	assert_true(_director().start_scheduled(traffic), "civilians go on")
 	assert_eq(_events().begun, 1, "and are no event")
+	var patrol: EncounterEvent = _director().plan.event(EncounterDirector.FORCED_INDEX + 401, &"patrol")
+	patrol.trim(2)
+	assert_true(_director().start_scheduled(patrol), "nor does a patrol wait")
+	assert_eq(_director().last_event.kind, &"patrol")
+	assert_eq(_events().begun, 1, "that passes by")
+	assert_eq(_events().now().kind, FreeFlightEvent.RAID)
+
+
+func test_a_patrol_that_passes_neither_holds_a_raid_back_nor_sets_a_pause() -> void:
+	main = await _make_main(true, CAPITAL_POOLS)
+	DebugConsole.flags.invulnerable = true
+	var patrol: EncounterEvent = _director().plan.event(EncounterDirector.FORCED_INDEX + 401, &"patrol")
+	patrol.trim(2)
+	_director().next_index = 3
+	assert_true(_director().start_scheduled(patrol))
+	assert_true(_events().is_free())
+	assert_true(_director().may_begin())
+	assert_lte(_director().next_due_s - _director().elapsed_s, EncounterPlan.PASSING_GAP_S)
+	assert_true(_director().start(_raid(false, 2)))
+	assert_eq(_events().begun, 1)
 
 
 func test_the_pause_begins_when_the_event_is_over_and_what_was_due_comes_one_at_a_time() -> void:

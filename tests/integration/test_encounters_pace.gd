@@ -150,12 +150,12 @@ func _pace(pools_path: String) -> int:
 	main = await _make_main(true, pools_path)
 	var director: EncounterDirector = _director()
 	var stood_in: Array[int] = [0]
-	var since: Array[float] = [0.0]  # the last event's end, or civilian traffic's start after it
+	var since: Array[float] = [0.0]  # the last raid's end, or the start of what passed after it
 	var gaps: Array[float] = []  # from there to the next event
 	director.event_started.connect(func(e: EncounterEvent) -> void:
-		if e.kind != director.plan.event(e.index).kind:
+		if e.kind != director.plan.scheduled(e.index).kind:
 			stood_in[0] += 1
-		if e.kind != &"traffic":
+		if e.kind == &"raid":
 			gaps.append(director.elapsed_s - since[0])
 			since[0] = director.elapsed_s
 		elif director.is_quiet():

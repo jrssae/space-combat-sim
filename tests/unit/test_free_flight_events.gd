@@ -31,7 +31,7 @@ func test_an_event_is_in_progress_until_its_watch_says_how_it_ended() -> void:
 
 
 func test_an_event_whose_watch_never_says_so_is_over_when_its_time_is_up() -> void:
-	var event: FreeFlightEvent = events.begin(FreeFlightEvent.PATROL, "two fighters", 100.0, _goes_on)
+	var event: FreeFlightEvent = events.begin(FreeFlightEvent.CAPITAL, "two fighters", 100.0, _goes_on)
 	event.since_s = SimClock.now() - 99.0
 	events.check()
 	assert_false(events.is_free())

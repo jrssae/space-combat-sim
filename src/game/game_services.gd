@@ -12,6 +12,8 @@ extends RefCounted
 signal player_died
 ## The player is back at the scenario start with a full hull.
 signal player_respawned
+## Free flight has put the player's ship where it starts, or on its rack: at the start, and after a loss.
+signal flight_started
 
 # --- the run's settings, set before the scene enters the tree ---------------------------------------------------------
 
@@ -218,6 +220,12 @@ func launch_arm(usual: String) -> String:
 ## the main docking bay launches out of it, and a bigger one starts off the docking sphere. With Babylon 5 hostile to him, far out of
 ## its reach. "" or why not.
 func start_with_hull_launch() -> String:
+	var why: String = _launch_by_hull()
+	flight_started.emit()
+	return why
+
+
+func _launch_by_hull() -> String:
 	if standing != null and standing.station_hostile():
 		standing.place_away()  # Babylon 5 would fire on him in its bay
 		return ""
