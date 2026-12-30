@@ -18,13 +18,14 @@ const LOOK_DEG: StringName = &"look_deg"  ## float: how far free look has turned
 const LIGHTS: StringName = &"lights"  ## bool: the running lights are on
 const TRACKING: StringName = &"tracking"  ## bool: auto-track holds the nose on the target
 const TARGET: StringName = &"target"  ## int: the selected target's id, 0 for none
+const TARGET_NAME: StringName = &"target_name"  ## String: the selected target's name, "" for none
 const FIRE_MODE: StringName = &"fire_mode"  ## String: alternating or linked
 const INTERACTIONS: StringName = &"interactions"  ## int: interactions run so far
 const WING_ORDER: StringName = &"wing_order"  ## String: the wing's order word (`AiContext.ORDER_WORDS`)
 const WING_ORDERS: StringName = &"wing_orders"  ## int: orders given so far
 const TARGET_MENUS: StringName = &"target_menus"  ## int: times the target menu opened
-const FIELDS: Array[StringName] = [ASSIST, CAMERA, LOOK_DEG, LIGHTS, TRACKING, TARGET, FIRE_MODE, INTERACTIONS, WING_ORDER,
-		WING_ORDERS, TARGET_MENUS]
+const FIELDS: Array[StringName] = [ASSIST, CAMERA, LOOK_DEG, LIGHTS, TRACKING, TARGET, TARGET_NAME, FIRE_MODE, INTERACTIONS,
+		WING_ORDER, WING_ORDERS, TARGET_MENUS]
 
 ## The ship's velocity against its rest reference, World frame, m/s.
 var velocity: Vector3 = Vector3.ZERO

@@ -2,7 +2,8 @@ class_name CommsLayout
 extends RefCounted
 ## Where the comms panel's subtitle plate goes and how big its text is (architecture §18 D53). Pure: the window's size in, pixels
 ## out. The plate sits at the bottom centre, between the chase view's corner gauges and radar, and the text never drops under a
-## legible size, so a line reads at 960x540 as well as at 1080p. The panel measures the wrapped text and asks `plate` for the box.
+## legible size, so a line reads at 960x540 as well as at 1080p. The panel measures the wrapped text and asks `plate` for the box,
+## with the text already on the picture (the station tour's caption): the plate goes above it, never over it.
 
 ## Sizes at 1080 px high (scaled with the window), and the floors the text keeps in a small one.
 const TEXT_PX: float = 26.0
@@ -17,6 +18,8 @@ const SIDE_MARGIN_PX: float = 48.0
 ## The plate is half the window wide, never narrower than this (so a small window still wraps at a sensible length).
 const WIDTH_SHARE: float = 0.5
 const MIN_WIDTH_PX: float = 640.0
+## The gap the plate leaves above other text, at 1080 px high.
+const CLEAR_PX: float = 10.0
 ## The callsign row's height as a multiple of its size.
 const CALLSIGN_ROW: float = 1.4
 ## How wide one character of the HUD's monospace font is, as a multiple of its size.
@@ -52,10 +55,15 @@ func text_width() -> float:
 
 
 ## The plate for a text `text_height` pixels tall: bottom-anchored and centred, so a longer line grows it upwards (never past
-## the window's top edge).
-func plate(text_height: float) -> Rect2:
+## the window's top edge). It is moved up over each box of `keep_clear` it would cover.
+func plate(text_height: float, keep_clear: Array[Rect2] = []) -> Rect2:
 	var height: float = pad_px + float(callsign_px) * CALLSIGN_ROW + text_height + pad_px
-	return Rect2(Vector2((viewport.x - width_px) * 0.5, maxf(bottom_y - height, 0.0)), Vector2(width_px, height))
+	var box := Rect2(Vector2((viewport.x - width_px) * 0.5, bottom_y - height), Vector2(width_px, height))
+	for other: Rect2 in keep_clear:
+		if other.has_area() and box.intersects(other):
+			box.position.y = minf(box.position.y, other.position.y - CLEAR_PX * scale - height)
+	box.position.y = maxf(box.position.y, 0.0)
+	return box
 
 
 ## The colour of a speaker's callsign: the category of a ship of theirs to `viewer` (the player's faction), as the radar and

@@ -32,8 +32,12 @@ var draws: int = 0
 var lines_shown: int = 0
 ## Returns the `InputSource.Device` the pilot used last; unset, the pad. A line's `{action:...}` placeholders are named for it.
 var device_source: Callable = Callable()
+## Returns the boxes (Array[Rect2], window pixels) of the text on the picture that a line must not cover.
+var keep_clear: Callable = Callable()
 
 var _canvas: CommsCanvas = null
+# The boxes the last draw kept clear of.
+var _cleared: Array[Rect2] = []
 
 
 ## Gives the panel the queue to show, the book that names the speakers and the audio director for the squelches.
@@ -94,7 +98,8 @@ func paint(canvas: Control) -> void:
 	var text: String = shown_text()
 	var width: float = layout.text_width()
 	var text_height: float = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, width, layout.text_px).y
-	var plate: Rect2 = layout.plate(text_height)
+	_cleared = _boxes_to_clear()
+	var plate: Rect2 = layout.plate(text_height, _cleared)
 	var color: Color = _color()
 	var name_text: String = callsign()
 	canvas.draw_rect(plate, PLATE_COLOR, true)
@@ -123,8 +128,14 @@ func shown_text() -> String:
 
 
 func _process(_delta: float) -> void:
-	if is_showing() and queue.current.text.contains(ControlText.OPEN) and shown_text() != drawn_text:
+	if not is_showing():
+		return
+	if (queue.current.text.contains(ControlText.OPEN) and shown_text() != drawn_text) or _boxes_to_clear() != _cleared:
 		_redraw()
+
+
+func _boxes_to_clear() -> Array[Rect2]:
+	return keep_clear.call() if keep_clear.is_valid() else ([] as Array[Rect2])
 
 
 func _unbind() -> void:

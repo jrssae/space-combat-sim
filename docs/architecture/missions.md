@@ -185,6 +185,9 @@ control_hint_text.gd      ControlHintText: the live pad and keyboard bindings in
   `PilotCommand`.
 - A check never fails. The hint shows as it opens and again after `repeat_s` (20 s by default); after a second miss the API
   emits `demo_requested`, which the tutorial answers with `m.demo`. A check with no bound action is left out with a journal note.
+- **Done already.** A check's `already` says how it passes unasked as it opens, with a short acknowledgement on the HUD in the
+  hint's place and no line: `holds` (the state it asks for stands now), `shown` (the pilot has done the move since
+  `m.watch_checks([ids])`, which runs those checks unseen), or a list of conditions. Without `already` it is always asked.
 - `await m.check(id)` and `await m.run_checks([ids])`; a skipped step passes its checks. `ControlHint` (`src/hud/`) shows the
   label, the live buttons and a progress bar. Console `checks [status|list|pass|start|stop]`.
 

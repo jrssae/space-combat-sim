@@ -144,6 +144,11 @@ func controls_locked() -> bool:
 			or (own_ship != null and own_ship.locks_controls())
 
 
+## The boxes of the text on the picture that no comms line may cover (`CommsPanel.keep_clear`): the station tour's caption.
+func text_on_picture() -> Array[Rect2]:
+	return tours.caption_boxes() if is_instance_valid(tours) else ([] as Array[Rect2])
+
+
 ## Where the camera looks while an autopilot flies the player's ship, a world point, or null when none does: the one place
 ## that knows every autopilot leg, in the order Main flies them.
 func autopilot_look_point() -> Variant:

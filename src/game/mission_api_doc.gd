@@ -16,7 +16,7 @@ const NOT_BUILDERS: Array[String] = ["from_dict", "validate"]
 
 ## The verb groups, in page order: title and the verbs under it. The one place that says what a script may call.
 const GROUPS: Array[Dictionary] = [
-	{"title": "Waits", "verbs": ["say", "wait", "until", "until_objective", "player_did", "cinematic", "check", "run_checks"]},
+	{"title": "Waits", "verbs": ["say", "wait", "until", "until_objective", "player_did", "cinematic", "check", "run_checks", "watch_checks"]},
 	{"title": "World", "verbs": ["spawn", "depart", "send", "transient", "fly_route", "hold_route_end", "put", "dismiss", "fly",
 			"demo", "pilot", "join_flight", "leave_flight", "gather", "gate_point", "dock_at", "undock", "lay_minefield",
 			"spawn_fleet", "send_fleet_away"]},

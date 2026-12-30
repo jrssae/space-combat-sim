@@ -20,6 +20,7 @@ verb that takes sim time. `m.needs_station = false` lets Babylon 5 fall without 
 - `await m.cinematic(shot_id: StringName)`: Plays the scenario's shot `shot_id` and waits until it ends or the player skips it.
 - `await m.check(check_id: StringName)`: Runs control check `check_id` and waits until the player has passed it.
 - `await m.run_checks(ids: Array)`: Runs the control checks `ids` in order and waits until the last has passed.
+- `m.watch_checks(ids: Array)`: From now on what the player does counts toward the checks `ids` before they open: one whose `already` is `shown` then passes unasked.
 
 ### World
 

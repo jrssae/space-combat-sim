@@ -307,3 +307,45 @@ func test_a_bad_entry_is_refused_with_its_reason() -> void:
 		assert_false(bool(made["ok"]), str(case[0]))
 		assert_string_contains(str(made["error"]), str(case[1]))
 	assert_false(bool(ControlCheck.from_dict("nope")["ok"]))
+
+
+# --- followed before it is asked for ------------------------------------------------------------------------------------
+
+
+func test_a_goal_that_holds_as_the_check_opens_is_done_already() -> void:
+	var entry: Dictionary = {"id": "assist_off", "label": "ASSIST OFF", "actions": ["toggle_flight_assist"], "kind": "state",
+			"when": [{"field": "assist", "op": "equals", "value": false}]}
+	state["assist"] = false
+	assert_false(_check(entry).is_already_done(_sample(), true), "a check that does not say so is always asked")
+	entry["already"] = "holds"
+	assert_true(_check(entry).is_already_done(_sample(), false))
+	state["assist"] = true
+	assert_false(_check(entry).is_already_done(_sample(), true), "shown before, but it does not hold now")
+	var rest: ControlCheck = _check({"id": "rest", "label": "REST", "actions": ["brake"], "kind": "brake", "hold_s": 1.0, "min_drop_mps": 9.0,
+			"stop_mps": 1.0, "already": "holds"})
+	assert_true(rest.is_already_done(_sample(), false), "at rest already")
+	velocity = Vector3(0.0, 0.0, -20.0)
+	assert_false(rest.is_already_done(_sample(), false))
+
+
+func test_a_move_shown_before_is_done_already_and_conditions_of_its_own_are_read_as_it_opens() -> void:
+	var entry: Dictionary = {"id": "yaw", "label": "YAW", "actions": ["yaw_left"], "kind": "rotation", "turn": "yaw", "min_deg": 45.0, "already": "shown"}
+	assert_true(_check(entry).is_already_done(_sample(), true))
+	assert_false(_check(entry).is_already_done(_sample(), false))
+	var next: Dictionary = {"id": "next", "label": "NEXT", "actions": ["target_next"], "kind": "state", "when": [{"field": "target", "op": "changed"}],
+			"already": [{"field": "target_name", "op": "starts_with", "value": "DRONE"}]}
+	state["target_name"] = "INSTRUCTOR"
+	assert_false(_check(next).is_already_done(_sample(), false))
+	state["target_name"] = "DRONE 2"
+	assert_true(_check(next).is_already_done(_sample(), false))
+
+
+func test_an_already_that_cannot_hold_is_refused() -> void:
+	var good: Dictionary = {"id": "a", "label": "A", "actions": ["brake"], "kind": "state", "when": [{"field": "lights", "op": "changed"}]}
+	for case: Array in [["sometimes", "already must be"], ["holds", "never holds"], [[], "already is an empty list"],
+			[[{"field": "lights", "op": "increased"}], "never holds"], [[{"field": "nothing", "op": "set"}], "no state field"]]:
+		var bad: Dictionary = good.duplicate()
+		bad["already"] = case[0]
+		assert_string_contains(str(ControlCheck.from_dict(bad)["error"]), case[1])
+	var turn: Dictionary = {"id": "a", "label": "A", "actions": ["yaw_left"], "kind": "rotation", "turn": "yaw", "min_deg": 45.0, "already": "holds"}
+	assert_string_contains(str(ControlCheck.from_dict(turn)["error"]), "say shown")

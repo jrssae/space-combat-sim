@@ -18,7 +18,8 @@ extends Node
 ## The ships the script names with `show_hull` get a hull bar on the HUD.
 ##
 ## Control checks (M8 D80): the checks of `data/checks/controls.json` are loaded into the API's `check_book`; while one is open
-## the runner measures the player's ship each tick (`ControlCheckProbe`) and a `ControlHint` shows what to press.
+## the runner measures the player's ship each tick (`ControlCheckProbe`) and a `ControlHint` shows what to press. A check whose
+## instruction is followed already passes unasked, and the hint says so for a moment.
 ##
 ## Console (`MissionConsole`): provider `mission`, `mission [status|skip|goto <step>|objectives|journal]`; (`ControlCheckConsole`)
 ## provider `checks`, `checks [status|list|pass|start|stop] [id]`.
@@ -57,6 +58,8 @@ var error: String = ""
 var _scenario: Dictionary = {}
 # Sim seconds left before the debrief; INF while none is due.
 var _debrief_in_s: float = INF
+# How many of the checks that passed as they opened the hint has acknowledged.
+var _acknowledged: int = 0
 
 
 ## A runner for `scenario` (a `ScenarioLoader` result with a `mission` block), added under the services' scene root.
@@ -103,6 +106,7 @@ func _ready() -> void:
 	comms = CommsPanel.new()
 	add_child(comms)
 	comms.bind(api.dialog, api.dialog_book, services.audio)
+	comms.keep_clear = services.text_on_picture
 	comms.device_source = func() -> InputSource.Device: return services.input_source.device if services.input_source != null \
 			else InputSource.Device.PAD
 	skip_prompt = SkipPrompt.new()
@@ -138,7 +142,7 @@ func _exit_tree() -> void:
 
 func _physics_process(delta: float) -> void:
 	if api != null:
-		api.check_sample = ControlCheckProbe.sample(services) if api.checks.is_active() else null
+		api.check_sample = ControlCheckProbe.sample(services) if api.checks.wants_samples() else null
 		api.tick(delta, PlayerActions.from_command(services.adapter.last))
 	_show_skip_prompt()
 	_show_hint()
@@ -245,6 +249,9 @@ func _show_hint() -> void:
 	if hint.buttons.is_empty() and open != null:
 		hint.buttons = ControlHintText.UNBOUND
 	hint.progress = open.progress if open != null else 0.0
+	if api.checks.already_labels.size() > _acknowledged:
+		hint.acknowledge(api.checks.already_labels.slice(_acknowledged))
+		_acknowledged = api.checks.already_labels.size()
 	hint.suppressed = services.camera_rig.is_playing_shot()
 
 

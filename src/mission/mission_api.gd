@@ -51,6 +51,12 @@ func run_checks(ids: Array) -> void:
 	await _waits.run_checks(ids, check_book, dialog_book)
 
 
+## From now on what the player does counts toward the checks `ids` before they open: one whose `already` is `shown` then passes
+## unasked. An empty list ends the watch.
+func watch_checks(ids: Array) -> void:
+	_waits.watch_checks(ids, check_book)
+
+
 # --- world changes -----------------------------------------------------------------------------------------------------
 
 
