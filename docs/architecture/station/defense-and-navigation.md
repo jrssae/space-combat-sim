@@ -14,6 +14,7 @@ native/src/turret_rows.rs        + add_grid_mount, set_grid_free, grid_free_side
 native/src/surface.rs            + enters_from_outside: a line entering a volume its start is not inside
 src/world/station_grid.gd        StationGrid: the 17 mounts of data/station/grid_mounts.json (Q164), their turrets, flashes,
                                  provider and command `grid`
+src/world/station_grid_layouts.gd StationGridLayouts: the grid's layouts by name, each what it changes of those mounts
 src/world/station_alert.gd       StationAlert (M10-T160, Q172): a hostile within 40 km (data/station/alert.json) raises it,
                                  the cargo pods' quiet clears it; polled once a second; provider and command `alert`
 src/world/station_grid_lights.gd StationGridLights (M7-T57): a flood emitter ahead of and above S3-H, S1-I and S2-I; provider
@@ -28,6 +29,13 @@ The batteries' model (incoming fire, choice, barrels, cover, the pulse sweep) is
 M10-T13 (`intercept_kernels.rs`, §22.8); `grid_kernels` wraps it with the grid's relations and guarded set, and the grid takes
 the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
 
+- **Layouts.** `data/station/grid_layouts.json` names the grid's layouts, each only what it changes of `grid_mounts.json`: a mount
+  given there takes the place of the one with its name. `season_2` (the default) changes nothing; `season_1`, for the season 1
+  missions, has a rapid gun in the heavy cannon's place. The place keeps its name, `S3-H`, so the tour, the floods and the
+  console find it. The heavy cannon's bay is twice as wide as the rapid gun's, so the mount brings a `deck`
+  (`grid_ramp_deck`) that closes the rest. A scenario picks one with `station.defense_grid` (checked by `ScenarioLoader`);
+  `station_season_1` is the test scenario. A layout may replace the tour's captions. Tests: `test_station_grid_layout`,
+  `test_station_grid_season_1`, `test_grid_ramp_deck`.
 - **Kinds on the turret rows.** `Mounts.kind` (and `PickMount.kind`) is `grid_kernels::MOUNT_*`: 0 a ship's turret (§18.10,
   unchanged), 1 light pulse, 2 heavy cannon, 3 interceptor battery. `add_turret` mounts kind 0; `add_grid_mount(..., kind)` the
   grid's. A grid mount binds to a big hull's body (the station's frame or drum row: a live hull, not a rigid body); its shot

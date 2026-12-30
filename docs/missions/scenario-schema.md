@@ -319,6 +319,7 @@ faction to whether its capitals take the player's orders (`CapitalOrderRule`).
 |---|---|---|---|
 | `cargo_ferry` | int | 0 | cargo pods on the backed-in ferry, 0-12 |
 | `reserve_traffic` | bool | false | build the raids' and wings' ships at load |
+| `defense_grid` | str | `season_2` | Babylon 5's defense grid: `season_2`, or `season_1` for a season 1 mission (a rapid gun in the heavy cannon's place) |
 
 ### `hud`
 
@@ -472,6 +473,7 @@ Exactly one of `actor` or `origin`.
 - Capital helms (`capitals[].helm`, `fleets[].helm`): `hold`, `free`
 - Fleets (`fleets[].fleet`, `data/fleets/`): `brakiri_convoy`, `centauri_squadron`, `ea_line`, `ea_picket`, `ea_renegades`, `minbari_guard`, `raider_band`, `shadow_hunter`
 - Fleet arrivals (`fleets[].arrive`): `placed`, `jump`, `gate`
+- Defense grid layouts (`station.defense_grid`, `data/station/grid_layouts.json`): `season_2`, `season_1`
 - Route paces (`routes[].pace`): `player`, `none`
 - Waypoint demos (`routes[].waypoints[].demo`): `roll`, `flip_and_burn`, `strafe_box`, `pod_turn`, `all_stop`
 - Mine patterns (`minefields[].pattern`): `box`, `sphere`, `shell`, `ring`, `line`, `points`

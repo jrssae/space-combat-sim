@@ -70,6 +70,8 @@ var asset_id: String = ASSET_ID
 var hardpoints: StationHardpoints = null
 ## The file its grid's mounts come from (`StationHardpoints.use_grid_layout`); set before `build` to try another layout.
 var grid_layout_path: String = StationHardpoints.GRID_LAYOUT_PATH
+## Which of the grid's layouts it carries (`StationGridLayouts`); set before `build`.
+var grid_layout: StringName = StationGridLayouts.DEFAULT
 var sections: StationSections = null
 ## Its damage by what is hit (M10-T65): the sections', the grid mounts' and the hull's points, and whether it has power.
 var damage: StationDamage = null
@@ -155,7 +157,7 @@ func build(p_asset_id: String = "") -> bool:
 		push_warning("Station: %s is not generated or is broken (%s %s); run scripts/gen_assets.sh, then import" % [asset_id,
 				collision.error, hardpoints.error])
 		return false
-	var layout_error: String = hardpoints.use_grid_layout(asset_id, grid_layout_path)
+	var layout_error: String = hardpoints.use_grid_layout(asset_id, grid_layout_path, grid_layout)
 	if not layout_error.is_empty():
 		push_warning("Station: the grid's mounts did not read (%s); the station has none" % layout_error)
 	length_m = float(manifest.get("length_m", 0.0))
