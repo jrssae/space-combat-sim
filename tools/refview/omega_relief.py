@@ -231,14 +231,19 @@ def measured() -> dict[str, list]:
     return found
 
 
-def main() -> None:
-    faces = {name: sorted(rows) for name, rows in measured().items()}
+def write(out: Path, faces: dict[str, list]) -> None:
+    """The faces' shapes as a data file of the ship's (``ea_omega_data``), each face's lowest first."""
+    faces = {name: sorted(rows) for name, rows in faces.items()}
     for name, rows in faces.items():
         print(f"{name}: {len(rows)} shapes")
     licence = json.loads(OUT.with_name("drum_arms.json").read_text(encoding="utf-8"))["_licence"]
     body = ",\n".join(f' "{name}": [\n  ' + ",\n  ".join(json.dumps(r, separators=(",", ":")) for r in rows) + "\n ]" for name, rows in faces.items())
-    OUT.write_text(f'{{"_licence": {json.dumps(licence)}, "shells": [], "pieces": [],\n"faces": {{\n{body}\n}}}}\n', encoding="utf-8")
-    print(OUT, OUT.stat().st_size)
+    out.write_text(f'{{"_licence": {json.dumps(licence)}, "shells": [], "pieces": [],\n"faces": {{\n{body}\n}}}}\n', encoding="utf-8")
+    print(out, out.stat().st_size)
+
+
+def main() -> None:
+    write(OUT, measured())
 
 
 if __name__ == "__main__":

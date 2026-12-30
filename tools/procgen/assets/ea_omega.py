@@ -54,6 +54,7 @@ from ..parts import ea_omega_housing as housing
 from ..parts import ea_omega_hub as hub
 from ..parts import ea_omega_marks as marks
 from ..parts import ea_omega_pods as pods
+from ..parts import ea_omega_hull_relief as hull_relief
 from ..parts import ea_omega_relief as relief
 from ..parts import ea_omega_spine as spine
 from ..parts.capital_flush import set_back_flush_parts
@@ -451,17 +452,18 @@ def _with_marks(m: cp.Module) -> cp.Module:
 MIDDLE = (-2.421261548206123, 780.9964659351278)
 
 
-def markings(look: str = DEFAULT_LOOK, drum: tuple[str, ...] = ()) -> tuple:
+def markings(look: str = DEFAULT_LOOK, drum: tuple[str, ...] = (), hull: tuple[str, ...] = ()) -> tuple:
     """What the hull's maps bake beyond the plating: the floods' pools and, on the parts named ``drum``, the drum's
     lattices and machinery (the crease band is the style's, Q109)."""
     gray = ea_omega_style(look).style.material("hull").albedo
-    return (*marks.flood_pools(), *relief.markings(drum, gray))
+    return (*marks.flood_pools(), *relief.markings(drum, gray), *hull_relief.markings(hull, gray))
 
 
 def spec(look: str = DEFAULT_LOOK, drum_deg: float = REST_DRUM_DEG) -> cap.CapitalSpec:
     built = tuple(modules(look, drum_deg))
     turning = {s.name for s in SECTIONS if s.piece == "drum"}
     drum = tuple(m.name for m in cp.with_twins(built) if m.section in turning) if drum_deg == REST_DRUM_DEG else ()  # drawn for the drum at rest
+    hull = tuple(m.name for m in cp.with_twins(built) if m.section not in turning)
     return cap.CapitalSpec(
         asset_id=ASSET_ID,
         generator_version=GENERATOR_VERSION,
@@ -475,7 +477,7 @@ def spec(look: str = DEFAULT_LOOK, drum_deg: float = REST_DRUM_DEG) -> cap.Capit
         notes=("the renegades' red X marks (M10-T02) are `mark` hardpoints with `only_faction`: the game draws them on a renegade ship",
                "the floods' pools of light and the big plates' darker edge band are baked into the hull's maps; the name, the Earth Alliance "
                "emblem and the warning stickers are marks the game draws sharp (M10-T68)"),
-        markings=markings(look, drum),
+        markings=markings(look, drum, hull),
         origin=MIDDLE,
         far_levels=FAR_LEVELS,
     )

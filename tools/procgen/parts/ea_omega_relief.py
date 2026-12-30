@@ -8,7 +8,7 @@ whatever part of the drum has its face there, so a lattice's built bars are ligh
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from functools import cache
 
 import numpy as np
@@ -17,12 +17,21 @@ from ..core.textures import Marking
 from . import ea_omega_loft as loft
 
 PX_M = 0.25  # the drawings' own grid
-SOFT_M = 1.2  # a texel and a half of the drum's maps: every edge fades over it, so a slanting bar has no steps
-LINE_M, LINE_SOFT_M, LINE = (0.1, 0.7), 2.0, 0.03  # the shadow beside a part, narrow for a low one and wide for a high one; how softly it ends; its shade
-LOW_LINE = 0.35  # a low part's shadow, as a share of a high one's
+LINE = 0.03  # the shade of the shadow beside a part
 SKIN, SKIN_COVER = 0.55, 0.6  # an open face between its parts: a shade under the parts' own, and how far it covers the plating
 BLACK = 0.03  # a deep recess, as a share of the hull's gray; what is this dark, the shadows too, is matte metal that no sun lights
 FACING = 0.9
+
+
+@dataclasses.dataclass(frozen=True)
+class Edges:
+    """How the parts are drawn: how softly each ends, a texel and a half so that a slanting bar has no steps, and the shadow beside a low
+    part and a high one: how wide, how strong, and how softly it ends."""
+
+    soft_m: float = 1.2
+    line_m: tuple[float, float] = (0.1, 0.7)
+    line_soft_m: float = 2.0
+    line_share: tuple[float, float] = (0.35, 1.0)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -82,34 +91,60 @@ FACES = {
 }
 
 
-@cache
-def drawing(name: str) -> np.ndarray:
+def drawn(face: Face, shapes: Sequence[Sequence[float]], edges: Edges = Edges(), holes: Sequence[Sequence[tuple[float, float]]] = ()) -> np.ndarray:
     """One face's picture, a row per step up it and a column per step along the ship: each point's paint (its shade, a share of the hull's
-    gray, times its cover), its cover, where the skin is kept from the edge band, and how much of a hollow it is."""
-    face = FACES[name]
+    gray, times its cover), its cover, where the skin is kept from the edge band, and how much of a hollow it is. What lies in one of the ``holes`` ends at its rim."""
     columns, rows = (int(np.ceil((hi - lo) / PX_M)) + 1 for lo, hi in (face.z, face.span))
     z, y = face.z[0] + PX_M * np.arange(columns), face.span[0] + PX_M * np.arange(rows)
     gz, gy = np.meshgrid(z, y)
     out = np.zeros((rows, columns, 4))
 
-    def fill(ring: np.ndarray, tone: float, grow_m: float = 0.0, cover: float = 1.0, soft_m: float = SOFT_M, strength: float = 1.0) -> None:
+    def within(ring: np.ndarray, soft_m: float, grow_m: float = 0.0) -> tuple[tuple[slice, slice], np.ndarray]:
+        """The part of the picture round a convex outline, and how much of each point is inside it."""
         lo, hi = ring.min(0) - grow_m - soft_m, ring.max(0) + grow_m + soft_m
         at = slice(*np.searchsorted(y, (lo[1], hi[1]))), slice(*np.searchsorted(z, (lo[0], hi[0])))
         beyond = np.full(gz[at].shape, -np.inf)
         for a, b in zip(ring, np.roll(ring, -1, 0), strict=True):
             along = (b - a) / max(float(np.hypot(*(b - a))), 1e-9)
             beyond = np.maximum(beyond, (gz[at] - a[0]) * along[1] - (gy[at] - a[1]) * along[0])
-        on = np.clip(0.5 - (beyond - grow_m) / soft_m, 0.0, strength)[..., None]
+        return at, 0.5 - (beyond - grow_m) / soft_m
+
+    def fill(ring: np.ndarray, tone: float, grow_m: float = 0.0, cover: float = 1.0, soft_m: float = edges.soft_m, strength: float = 1.0) -> None:
+        at, inside = within(ring, soft_m, grow_m)
+        on = np.clip(inside, 0.0, strength)[..., None]
+        if hole is not None:
+            on = on * hole[at][..., None]
         out[at] += (np.asarray((tone * cover, cover, 1.0, float(tone <= BLACK))) - out[at]) * on
 
+    hole: np.ndarray | None = None
     for tone, ring in face.floors:
         fill(np.asarray(ring, dtype=float), tone, cover=SKIN_COVER if tone == SKIN else 1.0)
+    openings = []
+    for ring in (np.asarray(h, dtype=float) for h in holes):
+        inside = np.zeros((rows, columns))
+        at, share = within(ring, edges.soft_m)
+        inside[at] = np.clip(share, 0.0, 1.0)
+        openings.append((ring.min(0), ring.max(0), inside))
     low, high = face.heights
-    for top, *flat in sorted(loft.region("drum_relief")["faces"][name], key=lambda row: row[0]):
+    (thin, wide), (faint, strong) = edges.line_m, edges.line_share
+    for top, *flat in sorted(shapes, key=lambda row: row[0]):
         ring, height = np.asarray(flat, dtype=float).reshape(-1, 2), float(np.clip((top - low) / (high - low), 0.0, 1.0))
-        fill(ring, LINE, LINE_M[0] + (LINE_M[1] - LINE_M[0]) * height, soft_m=LINE_SOFT_M, strength=LOW_LINE + (1.0 - LOW_LINE) * height)
+        hole = next((inside for lo, hi, inside in openings if np.all(ring.mean(0) > lo) and np.all(ring.mean(0) < hi)), None)
+        fill(ring, LINE, thin + (wide - thin) * height, soft_m=edges.line_soft_m, strength=faint + (strong - faint) * height)
         fill(ring, face.darkest + (1.0 - face.darkest) * height)
     return out
+
+
+@cache
+def drawing(name: str) -> np.ndarray:
+    return drawn(FACES[name], loft.region("drum_relief")["faces"][name])
+
+
+def sampled(grid: np.ndarray, c: np.ndarray, r: np.ndarray) -> np.ndarray:
+    """A picture between its steps, at columns ``c`` and rows ``r``."""
+    c0, r0 = np.minimum(c.astype(int), grid.shape[1] - 2), np.minimum(r.astype(int), grid.shape[0] - 2)
+    c, r = (c - c0)[:, None], (r - r0)[:, None]
+    return (grid[r0, c0] * (1.0 - c) + grid[r0, c0 + 1] * c) * (1.0 - r) + (grid[r0 + 1, c0] * (1.0 - c) + grid[r0 + 1, c0 + 1] * c) * r
 
 
 def paint(points: np.ndarray, normals: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
@@ -126,22 +161,24 @@ def paint(points: np.ndarray, normals: np.ndarray) -> tuple[np.ndarray, np.ndarr
                             & (at[:, 1] >= face.span[0]) & (at[:, 1] <= face.span[1]) & (at[:, 2] >= face.reach[0]) & (at[:, 2] <= face.reach[1]))
         if not len(on):
             continue
-        grid = drawing(name)
-        c, r = (at[on, 0] - face.z[0]) / PX_M, (at[on, 1] - face.span[0]) / PX_M
-        c0, r0 = np.minimum(c.astype(int), grid.shape[1] - 2), np.minimum(r.astype(int), grid.shape[0] - 2)
-        c, r = (c - c0)[:, None], (r - r0)[:, None]
-        found[on] = (grid[r0, c0] * (1.0 - c) + grid[r0, c0 + 1] * c) * (1.0 - r) + (grid[r0 + 1, c0] * (1.0 - c) + grid[r0 + 1, c0 + 1] * c) * r
+        found[on] = sampled(drawing(name), (at[on, 0] - face.z[0]) / PX_M, (at[on, 1] - face.span[0]) / PX_M)
     return found[:, 0] / np.maximum(found[:, 1], 1e-6), found[:, 1], found[:, 2], found[:, 3]
 
 
-def markings(names: Sequence[str], gray: tuple[float, float, float]) -> list[tuple[str, Marking]]:
-    """The paint on each of the drum's parts, light in the hull's ``gray``."""
+def pictures(names: Sequence[str], gray: tuple[float, float, float], paint: Callable[[np.ndarray, np.ndarray], tuple[np.ndarray, ...]],
+             finer: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None) -> list[tuple[str, Marking]]:
+    """``paint`` on each of the parts named, light in the hull's ``gray``; ``finer`` as ``Marking.picture``'s."""
     def picture(points: np.ndarray, normals: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         shade, cover, skin, hollow = paint(points, normals)
         return shade[:, None] * np.asarray(gray), cover, hollow, skin
 
-    drawn = Marking.picture("", picture)
+    drawn = Marking.picture("", picture, finer)
     return [(name, drawn) for name in names]
 
 
-__all__ = ["FACES", "Face", "drawing", "markings", "paint"]
+def markings(names: Sequence[str], gray: tuple[float, float, float]) -> list[tuple[str, Marking]]:
+    """The paint on each of the drum's parts, light in the hull's ``gray``."""
+    return pictures(names, gray, paint)
+
+
+__all__ = ["Edges", "FACES", "Face", "drawing", "drawn", "markings", "paint", "pictures", "sampled"]

@@ -188,11 +188,12 @@ class Marking:
                                                          **({"livery": True} if livery else {})})
 
     @staticmethod
-    def picture(part: str, draw: Callable[[np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray, np.ndarray]]) -> Marking:
+    def picture(part: str, draw: Callable[[np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray, np.ndarray]],
+                finer: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None) -> Marking:
         """A decal of many colors: ``draw(points, normals)`` gives each point's color (n, 3), how much of the plating it covers and how far it
         is a hollow (both 0..1): matte bare metal, the one finish that throws no light back from a dark color. It stays in the frame it was
-        authored in when the part is moved."""
-        return Marking("picture", part, params={"draw": draw, "origin": (0.0, 0.0, 0.0)})
+        authored in when the part is moved. ``finer(points, normals)`` asks for texels as many to one of the hull's at each point."""
+        return Marking("picture", part, params={"draw": draw, "origin": (0.0, 0.0, 0.0), **({"finer": finer} if finer is not None else {})})
 
     @staticmethod
     def soot(part: str, exit_point: Sequence[float], direction: Sequence[float], radius_m: float, length_m: float, strength: float = 1.0) -> Marking:

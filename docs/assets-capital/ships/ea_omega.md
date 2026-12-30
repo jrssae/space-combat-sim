@@ -57,7 +57,7 @@ print kit (Q63; `tools/refview/kit.py`, preset `omega_kit`) is a secondary refer
   the housing's bent pipes, wear a tight skin (their outline carried through from side to side); 32 flat parts the measure took for
   round bars are boxes again. A part follows its mirrored twin.
 Pieces the spec marks PAINT, the arms' bays and cross-bracing, and the bracing under 10 m on the arms, spines and engines are
-not modelled (each table's `painted` list; painted on the drum alone, below), and so are the fittings under 10 m on the bow face, the command block, the
+not modelled (each table's `painted` list; painted on the drum and the spines, below), and so are the fittings under 10 m on the bow face, the command block, the
 reactor housing and the engines (review 13's budget), except the fore spine's bay-long struts (23 m or more), which are built.
 Some PAINT pieces are built: the round valves on the spines' flank grids (six-sided discs) and **the drum hub's flank relief**
 (review 13): its truss bands' ring nodes (diamonds in their own planes) and diagonals (thin bars along them), and its valve pods,
@@ -75,6 +75,13 @@ the sun. Edges fade over a texel and a half, so slanting bars have no steps. One
 has its face there (`Marking.picture`), so built bars are light where the picture has them, and the wreck's pieces and the far levels carry it. The slanted
 trough is a table lofted along its own normal (`hub_bar_c`): lofted along the ship it wore a lid. Measuring the hull again (`omega_measure`) would write
 the lid back.
+
+**The spines' machinery** is paint in the same manner (`parts/ea_omega_hull_relief.py`, `SIDES`; `hull_relief.json`, measured by
+`tools/refview/omega_hull_relief.py`; Q654): the flanks' bays, black as in the show, with light pipes, ladders and valves before the black and the launch cells'
+handles dark on their red caps; the slatted boxes between them; the slopes' hatches, grilles and oval vents, whose slats end at the opening's rim
+(`holes`); the aft recesses' pipes, above and below; the command block's rail grille. The slopes stay plating, so their parts have thin, soft shadows
+(`SLOPE_EDGES`). These sides ask for texels twice as fine (`finer`): their charts are laid out larger in the same atlas, which then packs tight. Left bare: the
+engines, the tail beam's side slots, the reactor housing, the bow face, and the struts and cables that stand free of the slopes.
 
 **The forward thrusters** (the two vertical ovals low on the bow face, the Agamemnon's ring tanks; `retro_r`, `retro_l`) are cups
 open to the bow, as on both reference models: a slot 8.7 by 53.7 m with straight walls, its floor 80 m in (z 246 m), walls and floor in
