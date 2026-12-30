@@ -581,3 +581,20 @@ fn far_guns_that_take_turns_keep_their_spacing_and_their_rate() {
     assert_eq!(left.len() as i64, shots.iter().sum::<i64>(), "one at a time: {left:?}");
     assert!(left.windows(2).all(|w| w[1] - w[0] >= 1.25 - 1e-6), "a quarter of the cycle apart at least: {left:?}");
 }
+
+#[test]
+fn a_far_gun_that_aims_in_a_cone_fires_inside_it_only_and_never_through_its_own_hull() {
+    let own = |x: f32| v(x, 0.0, 190.0);
+    // A gun beside the hull's stern: 20 degrees outward free, 20 inward its own hull, 40 outward past its cone.
+    for (off, lands) in [(0.0f64, true), (20.0, true), (-20.0, false), (40.0, false)] {
+        let mut run = Run::duel(GunSpec { spread_rad: 0.0, ..gun(ROLE_DUAL) }, (200.0, KIND_CAPITAL, 0));
+        let mut m = Mount::new(1, 1, own(60.0), v(0.0, 0.0, -1.0), v(0.0, 1.0, 0.0), 30f64.to_radians(), false, 0.0, run.mounts[0].spec);
+        m.set_crossing(500.0, 10.0);
+        run.mounts = vec![m];
+        let a = off.to_radians();
+        run.rows.positions[1] = add(own(60.0), v((2000.0 * a.sin()) as f32, 0.0, (-2000.0 * a.cos()) as f32));
+        run.run(10, 7);
+        assert_eq!(!run.shots.is_empty(), lands, "{off} deg off the bow");
+        assert_eq!(!run.hits.is_empty(), lands);
+    }
+}

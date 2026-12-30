@@ -11,13 +11,18 @@ use crate::friend_lane::FriendLane;
 use crate::rows::Rows;
 use crate::station_target::{place, span_m};
 use crate::turret_kernels::{self as tk, Gun};
-use crate::v3::{add, cross, dot, length, scale, sub, xform};
+use crate::v3::{add, cross, dot, length, normalized, scale, sub, xform};
 
 impl Mount {
     /// The mount's shots cross ahead, never nearer than `nearest_m` ahead of the ship's origin, its barrels `apart_m` from one
-    /// another across the mount.
+    /// another across the mount. One that aims itself in a cone has only its barrels stand apart: their shots meet at its target.
     pub fn set_crossing(&mut self, nearest_m: f64, apart_m: f64) {
         let apart = scale(cross(self.axis, self.zero), apart_m as f32);
+        if !self.fixed {
+            self.apart = Some(apart);
+            self.meet_m = Some(1.0);
+            return;
+        }
         self.crossing = Some(Crossing { nearest_m: nearest_m.max(0.0), apart, to_point: false });
     }
 
@@ -26,6 +31,23 @@ impl Mount {
         if let Some(c) = &mut self.crossing {
             c.to_point = true;
         }
+    }
+
+    /// Where barrel `k` of a gun whose barrels stand apart ends (World), its pivot at `pivot` on a ship turned `basis`; none: they
+    /// share a muzzle.
+    pub(crate) fn muzzle_apart(&self, basis: &Basis, pivot: Vector3, k: u32) -> Option<Vector3> {
+        let apart = Crossing { apart: self.apart?, ..Crossing::default() };
+        Some(add(pivot, xform(basis, sub(apart.muzzle(self.tip(), k, self.spec.barrels), self.local_at))))
+    }
+
+    /// The way (World, unit) a shot aimed along `way` leaves `muzzle`, so that the shots of a gun's barrels meet as far from its
+    /// `pivot` as `at`, no nearer than its `meet_m`.
+    pub(crate) fn meeting(&self, pivot: Vector3, way: Vector3, at: Vector3, muzzle: Vector3) -> Vector3 {
+        let Some(nearest) = self.meet_m else {
+            return way;
+        };
+        let far = f64::from(length(sub(at, pivot))).max(nearest);
+        normalized(sub(add(pivot, scale(way, far as f32)), muzzle))
     }
 
     // Its barrels' muzzles' middle, in the ship's frame.

@@ -105,6 +105,8 @@ pub struct Beam {
     /// It swings so wide that its own ship can stand in its line: it holds no target behind its own hull, and never burns through
     /// it (one that is on goes off until its line is clear). The other emitters' arcs keep clear of the hull by themselves.
     pub past_own_hull: bool,
+    /// It is locked ahead but for a cone it turns in: by itself it burns the middle, as the locked ones do (`reaches_part`).
+    pub in_cone: bool,
     /// By itself it burns its charge down as a pilot's does, for as long as its target stays in its line, in place of its shot and
     /// its cycle.
     pub holds: bool,
@@ -187,6 +189,7 @@ impl Beam {
             spec,
             small_craft: false,
             past_own_hull: false,
+            in_cone: false,
             holds: false,
             swings: false,
             missed_s: 0.0,
@@ -383,7 +386,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         } else {
             b.local_fwd
         };
-        let aim = owner.order_aim.filter(|_| b.target == owner.order);
+        let aim = owner.order_aim.filter(|_| b.target == owner.order).filter(|&at| reaches_part(b, owner, world, &basis, from, at));
         if b.trigger.is_some() {
             let wanted = piloted::way(b, owner, world, &basis, from, aim);
             b.aim = if b.crossing.is_some() { wanted } else { turned(b.aim, wanted, b.spec.turn_rad_s * dt) };
@@ -520,6 +523,15 @@ fn into_clear_space<F: Fn(i64) -> Option<usize>>(owner: &Owner, world: &BeamWorl
 // Whether its own ship stands in the line of an emitter that can swing onto it, from `from` along unit `dir` (World).
 fn own_hull_along<F: Fn(i64) -> Option<usize>>(b: &Beam, owner: &Owner, world: &BeamWorld<'_, F>, from: Vector3, dir: Vector3) -> bool {
     b.past_own_hull && owner.bodies.iter().any(|&body| enters_body(world.rows, body, (world.row_of)(body), from, add(from, scale(dir, b.spec.range_m as f32))))
+}
+
+// Whether an emitter that can swing onto its own ship has the point `at` of its target (that body's frame) inside its arc and clear of
+// that ship; else it goes on burning the middle, which it holds the target by. The other emitters' arcs are taken as they are. One in a
+// cone leaves a part it could reach too, but for its pilot's word (the trigger, fire on a part) and a station's, as the guns do.
+fn reaches_part<F: Fn(i64) -> Option<usize>>(b: &Beam, owner: &Owner, world: &BeamWorld<'_, F>, basis: &Basis, from: Vector3, at: Vector3) -> bool {
+    let told = !b.in_cone || b.trigger.is_some() || owner.fire.on_part || (world.row_of)(b.target).is_some_and(|j| is_station(world.rows, j));
+    let clear = |d| f64::from(dot(d, b.local_fwd)) >= b.arc_cos && !own_hull_along(b, owner, world, from, normalized(xform(basis, d)));
+    told && (!b.past_own_hull || target_dir(world, basis, from, b.target, Some(at)).is_none_or(clear))
 }
 
 // Whether a friend is in emitter `b`'s line, short of where it stops, or its ship's own traffic is.

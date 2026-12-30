@@ -15,7 +15,7 @@ const SPEC_LEN: int = 8
 ## rest), with `twin` for a pair that fires as one (the way from its position to the second tip its beam is drawn from too), and
 ## with `more_tips` for a mount of three barrels or more that fire as one (the ways to each of the others), and
 ## with `crossing_m` for one locked ahead (`CapitalGunMounts.crosses_ahead`): its arc is nothing and it holds targets in a fixed
-## gun's wider cone, `pick_half_deg`. `holds`: the hull's loadout lists its weapon in `held_beams`; `swings`: in `swinging_beams`. Beams of one ship that fire in turn carry `turns`,
+## gun's wider cone, `pick_half_deg`; `in_cone`: its hull's loadout gives it a cone to turn in instead (`aim_cones`). `holds`: the hull's loadout lists its weapon in `held_beams`; `swings`: in `swinging_beams`. Beams of one ship that fire in turn carry `turns`,
 ## their group, and `gap_s`, the least time between two of them; the barrel of a turret that folds away carries `turret`, its place among
 ## those (`CapitalGunMounts.folding`), and a beam that rides on a housing (`CapitalGunHouse`) its own after them, with `housed`. A mount whose weapon has no beam spec is left out with a warning.
 static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[Dictionary]:
@@ -34,8 +34,9 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 		if spec == null or spec.beam_kind == WeaponSpec.BEAM_NONE:
 			push_warning("BeamMounts: %s's mount %s names %s, which has no beam spec" % [type_id, entry.get("name", ""), weapon])
 			continue
-		var locked: bool = CapitalGunMounts.crosses_ahead(entry)
-		var arc: float = 0.0 if locked else arc_half_deg(entry, weapon)
+		var cone: float = CapitalData.aim_cone_deg(String(type_id), weapon) if CapitalGunMounts.crosses_ahead(entry) else 0.0
+		var locked: bool = CapitalGunMounts.crosses_ahead(entry) and cone <= 0.0
+		var arc: float = 0.0 if locked else cone if cone > 0.0 else arc_half_deg(entry, weapon)
 		var m: Dictionary = {
 			"name": str(entry.get("name", "")),
 			"weapon": weapon,
@@ -46,6 +47,7 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 			"pick_half_deg": CapitalGunMounts.FIXED_PICK_MARGIN_DEG if locked else arc,
 			"spec": spec,
 			"packed": packed(spec, damage_scale(type_id, spec)),
+			"in_cone": cone > 0.0,
 			"holds": CapitalData.hull_lists(String(type_id), "held_beams", weapon),
 			"swings": CapitalData.hull_lists(String(type_id), "swinging_beams", weapon),
 		}
@@ -90,10 +92,10 @@ static func arc_half_deg(entry: Dictionary, weapon: String) -> float:
 	return 0.5 * float(row["arc_deg"]) if row.has("arc_deg") else DEFAULT_ARC_HALF_DEG
 
 
-## Whether `m` (an entry of `of_hardpoints`) swings back past its own ship (more than a hemisphere): its arc says nothing of the hull in
-## its way, so the core looks for it along each line. A housing's beams never point at their own hull: it cannot tilt that low.
+## Whether `m` (an entry of `of_hardpoints`) can swing onto its own ship (more than a hemisphere, or a cone its loadout gives a beam
+## that stands deep in the hull): its arc says nothing of the hull in its way, so the core looks for it along each line. A housing's beams never point at their own hull: it cannot tilt that low.
 static func swings_past_own_hull(m: Dictionary) -> bool:
-	return not m.get("housed", false) and float(m["arc_half_deg"]) > DEFAULT_ARC_HALF_DEG
+	return not m.get("housed", false) and (bool(m.get("in_cone", false)) or float(m["arc_half_deg"]) > DEFAULT_ARC_HALF_DEG)
 
 
 ## What hull `type_id` multiplies weapon `spec`'s damage by: its own damage for that weapon (`weapon_damage`) over the weapon's,

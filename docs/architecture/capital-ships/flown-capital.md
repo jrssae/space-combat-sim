@@ -42,7 +42,7 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   and the retros push only while it does (`weak_retros` in `native/src/capital_helm.rs`); in gun range it keeps its bow and brakes on them alone
   ([§22.10](brain.md)). The pilot has them at any time.
 - **Weapons.** `FlownWeapons` (`src/capital/flown_weapons.gd`) sorts the hull's mounts into modes of one trigger, and the weapon
-  button cycles the modes the hull has: **guns** that cannot swing past `LOCKED_SWING_DEG` or that the loadout puts there though they turn (`on_trigger`: the Shadow scout's, laid on the
+  button cycles the modes the hull has: **guns** that cannot swing past `LOCKED_SWING_DEG` or that the loadout puts there though they turn (`on_trigger`: the Shadow scout's and the G'Quan's, laid on the
   selected target or its picked part inside the gun's cone, straight ahead outside it; the HUD says `IN ARC` or `OUT OF ARC`), **beams** whose emitter faces the bow (never a small one against fighters),
   **missiles** and torpedoes, **mines**, the **big gun** that takes all of the ship's power ([§22.33](big-gun-and-folding-turrets.md)). Every other mount picks its targets and fires by itself. When the ship joins, each trigger
   mount is told its mode on the native rows (`set_mount_trigger`, `set_beam_trigger`, `set_layer_trigger`); then the seat hands
@@ -56,15 +56,15 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
 - **One point** (Q413). Every gun and beam on the trigger, one that could swing or tilt too (but for the next bullet's), fires through one point on the bow's line, up and down
   as well as side to side: as far ahead as the selected target is away when the shots arrive (Q321, Q333, `Owner::pilots`, `crossing_kernels/pilots.rs`).
   Its own speed toward or away counts, smoothed over 0.3 s, its flight round the ship does not; the guns lead by their mean shot, and a beam is there at once.
-  With no target, or one astern, all run parallel to the bow (but for a beam that swings that far, below). A pilot's shots have no spread, or neither would hold. Only the Shadow scout's gun, which lays itself on the target, keeps its own. The lines close and open in
+  With no target, or one astern, all run parallel to the bow (but for a beam that swings that far, below). A pilot's shots have no spread, or neither would hold. Only the Shadow scout's gun and the G'Quan's, which lay themselves on the target, keep theirs. The lines close and open in
   0.3 s and slide between targets, and the HUD's sight stands on the point (`FlownWeapons.sight_point`), at 1 km with none. A mount whose own hull stands in its line to the
   point, or whose arc does not reach it, stays parallel until it is clear: it still fires. An AI's guns keep their spread and cross side to side only
   ([§22.7](weapons.md)). `test_flown_aim` measures the shots in flight.
-- **A beam that swings** (Q438; `swinging_beams` in a hull's loadout, `Beam::swings`): every battlecrab's and every Vorlon ship's. On the trigger it turns, at its
+- **A beam that swings** (Q438; `swinging_beams` in a hull's loadout, `Beam::swings`): every battlecrab's, every Vorlon ship's and the G'Quan's. On the trigger it turns, at its
   own turn rate, onto the selected target itself, astern too, while that is inside the mount's own arc and not behind its own hull; else, and with
   none selected, it runs parallel to the bow. The sight stands on its line, as far away as the target. **A new ship needs one entry:** in its row of
   `data/capitals/loadouts.json`, `"swinging_beams": ["<weapon id>"]`. The arc comes from the mount (`arc_half_deg`) or its weapon; a mount
-  locked ahead has none and is left as it is. The Vorlon fighter's lance is a gun, not a mount: on the pilot's trigger
+  locked ahead has none and is left as it is, unless its hull's `aim_cones` give it one. The Vorlon fighter's lance is a gun, not a mount: on the pilot's trigger
   it swings to the selected target within `WeaponSpec.pilot_swing_deg` (15 degrees) of the nose, else it goes straight ahead (Q444, `PulseCannon.swing_to`,
   `TargetingController.aim_point`). The computer's fighters keep it on the nose.
 - **Launchers and mines.** A launcher on
