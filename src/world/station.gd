@@ -22,8 +22,7 @@ extends Node3D
 ##   (`StationLights`, the bays' and grid's lamps, the hull's glow) and its grid, launches and docking stop (`has_power`). The
 ##   wreck stays where it is (no break-up yet).
 ## - **Visuals** are the pieces' `RenderPiece`s, with the drum's on a pivot turned each frame to the body's angle.
-## - Lights: the bays' red lamps (two down the main docking bay's mouth, two in the cargo bay) take `LightPicker` slots
-##   (`BayLights`, M7-T25, M7-T32); M7-T18 lights the rest of the station.
+## - Lights: the bays' red lamps (`BayLights`: two in the docking bay's mouth, two in the cargo bay) take `LightPicker` slots.
 ## - **The defense grid** (M7-T07) is a `StationGrid` child: its mounts (`data/station/grid_mounts.json`) hang from the visuals
 ##   and bind to the frame and drum bodies in the core. A bolt of the station's own side stops on its hull without harm (maintainer).
 ##
