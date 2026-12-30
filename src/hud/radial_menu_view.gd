@@ -9,7 +9,6 @@ extends CanvasLayer
 const LAYER: int = 45
 const HUB_COLOR: Color = Color(0.0, 0.0, 0.0, 0.6)
 const PLATE_ALPHA: float = 0.72
-const SHADOW_COLOR: Color = Color(0.0, 0.0, 0.0, 0.85)
 ## Text sizes at 1080 px high.
 const LABEL_PX: float = 22.0
 const SUB_PX: float = 16.0
@@ -180,8 +179,7 @@ func _centred(canvas: Control, font: Font, text: String, middle: Vector2, px: fl
 	var size: int = text_size(font, text, px, room)
 	var width: float = minf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size).x, room)
 	var baseline: Vector2 = middle + Vector2(-width * 0.5, float(size) * 0.35)
-	canvas.draw_string(font, baseline + Vector2(1.5, 1.5), text, HORIZONTAL_ALIGNMENT_LEFT, room, size, SHADOW_COLOR)
-	canvas.draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, room, size, color)
+	GameFonts.draw_shadowed(canvas, font, baseline, GameFonts.fit(font, text, size, room, size)[0], size, color)
 
 
 ## The control the ring draws on, full window.

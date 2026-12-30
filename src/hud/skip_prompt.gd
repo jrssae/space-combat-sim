@@ -2,7 +2,7 @@ class_name SkipPrompt
 extends CanvasLayer
 ## The opening's skip prompt (M7-T54): `HOLD X / SHIFT / MOUSE 4: SKIP` and the hold's bar, on its own layer above the letterbox
 ## (39) and the HUD (40), so it shows over a cinematic as well as during the briefing. `MissionRunner` sets `text` (empty hides
-## it) and `progress` each tick; `HudLayout.prompt_frame` places it as the HUD places an interaction's prompt.
+## it) and `progress` each tick; `HudStatusLayout.prompt_frame` places it as the HUD places an interaction's prompt.
 
 const LAYER: int = 42
 ## What the prompt asks for, after the buttons to hold.
@@ -39,7 +39,7 @@ func _process(_delta: float) -> void:
 	visible = not text.is_empty()
 	if not visible:
 		return
-	frame = HudLayout.prompt_frame(get_viewport().get_visible_rect().size, text, progress, below_ack)
+	frame = HudStatusLayout.prompt_frame(get_viewport().get_visible_rect().size, text, progress, below_ack)
 	_canvas.hud_frame = frame
 	_canvas.queue_redraw()
 

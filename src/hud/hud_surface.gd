@@ -54,7 +54,7 @@ var speed_text_width: float = 0.0
 ## The most REF and ALT lines there is room for (0: any): with more, REF is not wrapped but drawn smaller on one line.
 var speed_max_lines: int = 0
 ## The speed's size in pixels at this surface's scale.
-var speed_size: float = 22.0
+var speed_size: float = 26.0
 ## The drift sphere: a ship-frame sphere with an arrow along the direction of travel.
 var drift_centre: Vector2 = Vector2.ZERO
 var drift_radius_px: float = 0.0
@@ -63,9 +63,11 @@ var target_silhouette_rect: Rect2 = Rect2()
 var hull_rect: Rect2 = Rect2()
 var fuel_rect: Rect2 = Rect2()
 var charge_rect: Rect2 = Rect2()
-## The bars' captions, and whether the hull bar also shows its number: larger where the bar is the only one in view.
-var bar_caption_size: float = 14.0
-var bar_percent: bool = false
+## The bars' captions, larger where the bar is the only one in view; whether each shows its number at the far end; and whether the word for
+## what sets the hull bar stands in the bar itself, where it is tall enough.
+var bar_caption_size: float = 17.0
+var captions_percent: bool = false
+var hull_word_inside: bool = false
 ## The left end of a stealthy ship's own state (zero: it follows the hull bar's caption).
 var own_stealth_pos: Vector2 = Vector2.ZERO
 ## The charge bar stands up and fills from the bottom, with `CHARGE` and the fire mode right-aligned above it, the label's baseline here.
@@ -106,12 +108,12 @@ var tracking_pos: Vector2 = Vector2.ZERO
 var status_pos: Vector2 = Vector2.ZERO
 var ack_pos: Vector2 = Vector2.ZERO
 ## The acknowledgement line's text size at 1080 px (larger where it stands alone, as the opening's skip prompt does).
-var ack_text_size: float = 16.0
+var ack_text_size: float = 19.0
 var lines_centred: bool = true
 var lines_width: float = 0.0
 ## The wing roster: one row per slot, its text size, and where its `WING` caption goes (zero for none).
 var roster_rows: Array[HudLayout.RosterRow] = []
-var roster_text_size: float = 15.0
+var roster_text_size: float = 18.0
 ## The room a roster row's text has, px (0: unlimited): a longer one is drawn smaller.
 var roster_text_width: float = 0.0
 var roster_caption_pos: Vector2 = Vector2.ZERO

@@ -190,7 +190,7 @@ func objective_targets() -> Array[Dictionary]:
 			var point: UniversePos = subject["point"]
 			rows.append({"label": String(objective["id"]), "target_id": 0, "point": point, "position": services.world.universe_to_local(point)})
 		for row: Dictionary in rows:
-			row["text"] = HudLayout.objective_text(objective)
+			row["text"] = HudStatusLayout.objective_text(objective)
 			out.append(row)
 	return out
 

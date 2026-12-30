@@ -14,6 +14,11 @@ const THEME_PATH: String = "res://src/ui/game_theme.tres"
 const ITALIC_SLANT: float = 0.2
 ## The label variations of the theme that use the title font.
 const TITLE_VARIATIONS: Array[StringName] = [&"Title", &"Headline", &"Heading", &"Instruction"]
+## The dark edge round text drawn over the game's picture, and its width as a share of the text's size (the engine draws a quarter of
+## it outside the letters).
+const SHADOW_COLOR: Color = Color(0.0, 0.0, 0.0, 0.85)
+const OUTLINE_SHARE: float = 0.45
+const ELLIPSIS: String = "…"
 const _ZERO: int = 48
 const _NINE: int = 57
 const _PIECES_KEPT: int = 512
@@ -83,24 +88,55 @@ static func line_width(font: Font, text: String, px: int) -> float:
 	return width
 
 
-## Draws one line from `baseline`, every digit centred in its slot, so a number keeps its width whatever its digits.
-static func draw_line(canvas: CanvasItem, font: Font, baseline: Vector2, text: String, px: int, color: Color) -> void:
+## Draws one line from `baseline`, every digit centred in its slot, so a number keeps its width whatever its digits. With an
+## `outline` (px) it draws the letters' outline alone.
+static func draw_line(canvas: CanvasItem, font: Font, baseline: Vector2, text: String, px: int, color: Color, outline: int = 0) -> void:
 	var pieces: PackedStringArray = pieces_of(text)
-	if pieces.size() == 1:
-		canvas.draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px, color)
-		return
-	var slot: float = digit_slot(font, px)
+	var slot: float = digit_slot(font, px) if pieces.size() > 1 else 0.0
 	var x: float = baseline.x
 	for i: int in pieces.size():
 		var piece: String = pieces[i]
 		if i % 2 == 1:
 			for at: int in piece.length():
 				var inset: float = (slot - font.get_char_size(piece.unicode_at(at), px).x) * 0.5
-				canvas.draw_char(font, Vector2(x + inset, baseline.y), piece[at], px, color)
+				if outline > 0:
+					canvas.draw_char_outline(font, Vector2(x + inset, baseline.y), piece[at], px, outline, color)
+				else:
+					canvas.draw_char(font, Vector2(x + inset, baseline.y), piece[at], px, color)
 				x += slot
 		elif not piece.is_empty():
-			canvas.draw_string(font, Vector2(x, baseline.y), piece, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px, color)
-			x += font.get_string_size(piece, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px).x
+			if outline > 0:
+				canvas.draw_string_outline(font, Vector2(x, baseline.y), piece, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px, outline, color)
+			else:
+				canvas.draw_string(font, Vector2(x, baseline.y), piece, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px, color)
+			if pieces.size() > 1:
+				x += font.get_string_size(piece, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px).x
+
+
+## `draw_line` with a dark edge round the letters, so it reads over a bright station as over black space.
+static func draw_shadowed(canvas: CanvasItem, font: Font, baseline: Vector2, text: String, px: int, color: Color) -> void:
+	if text.is_empty():
+		return
+	draw_line(canvas, font, baseline, text, px, Color(SHADOW_COLOR, SHADOW_COLOR.a * color.a), outline_px(px))
+	draw_line(canvas, font, baseline, text, px, color)
+
+
+static func outline_px(px: int) -> int:
+	return maxi(roundi(float(px) * OUTLINE_SHARE), 4)
+
+
+## `[text, px]`: `text` at `px`, or smaller down to `least` px, or cut with an ellipsis there, so that it fits `room` px.
+static func fit(font: Font, text: String, px: int, room: float, least: int) -> Array:
+	var width: float = line_width(font, text, px)
+	if width <= room:
+		return [text, px]
+	var size: int = clampi(int(float(px) * room / width), mini(least, px), px)
+	if line_width(font, text, size) <= room:
+		return [text, size]
+	var cut: String = text
+	while cut.length() > 1 and line_width(font, cut + ELLIPSIS, size) > room:
+		cut = cut.left(cut.length() - 1).strip_edges(false, true)
+	return [cut + ELLIPSIS, size]
 
 
 ## `text` cut where digits start and stop: other text at even places (the first may be empty), runs of digits at odd ones.

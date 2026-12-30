@@ -273,7 +273,7 @@ func test_in_the_chase_view_the_roster_clears_the_debug_overlay() -> void:
 
 
 func test_the_ref_line_can_run_wide_without_touching_lights_or_fuel() -> void:
-	var surface: HudSurface = HudLayout._left_screen(screens.sizes()[&"left"])
+	var surface: HudSurface = HudScreensLayout.left_screen(screens.sizes()[&"left"])
 	var ref_y: float = surface.speed_pos.y + 20.0 * surface.scale
 	assert_lt(surface.running_lights_pos.y, surface.speed_pos.y - 22.0 * surface.scale, "lights sit above the speed block")
 	assert_lt(surface.fuel_rect.end.y, surface.speed_pos.y - 22.0 * surface.scale, "and so does fuel")

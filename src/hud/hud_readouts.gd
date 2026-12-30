@@ -55,5 +55,11 @@ static func wrap_words(text: String, font: Font, size: float, max_width: float) 
 	return lines
 
 
+## The target's range, and how fast it closes, or that there is no lock to tell it by.
+static func target_range_line(f: HudFrame) -> String:
+	var ranged: String = range_text(f.target_range_m)
+	return "%s  %+.0f m/s" % [ranged, f.target_closing_mps] if f.target_locked else "%s  %s" % [ranged, HudLockNote.NO_LOCK]
+
+
 static func range_text(range_m: float) -> String:
 	return "%.2f km" % (range_m / 1000.0) if range_m >= 1000.0 else "%.0f m" % range_m

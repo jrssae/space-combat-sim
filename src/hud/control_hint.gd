@@ -82,7 +82,6 @@ class HintCanvas extends Control:
 		if text.is_empty():
 			return
 		var font: Font = HudPainter.font()
-		var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(size)).x
+		var width: float = GameFonts.line_width(font, text, int(size))
 		var origin: Vector2 = at - Vector2(width * 0.5, 0.0)
-		draw_string(font, origin + Vector2(1.5, 1.5), text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(size), HudPainter.TEXT_SHADOW)
-		draw_string(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(size), HudPainter.LINE_COLOR)
+		GameFonts.draw_shadowed(self, font, origin, text, int(size), HudPainter.LINE_COLOR)

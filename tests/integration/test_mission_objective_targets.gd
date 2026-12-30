@@ -27,7 +27,7 @@ func _ring() -> Dictionary:
 func _words(id: StringName) -> String:
 	for objective: Dictionary in main.services.objectives.active():
 		if objective["id"] == id:
-			return HudLayout.objective_text(objective).to_upper()
+			return HudStatusLayout.objective_text(objective).to_upper()
 	return "no active objective '%s'" % id
 
 
@@ -93,7 +93,7 @@ func _assert_every_one_listed(when: String) -> void:
 	var listed: Array = _ring().keys().map(func(key: String) -> String: return key.get_slice("|", 0))
 	main.target_menu.close()
 	for objective: Dictionary in main.services.objectives.active():
-		assert_has(listed, HudLayout.objective_text(objective).to_upper(), "%s: %s" % [when, objective["id"]])
+		assert_has(listed, HudStatusLayout.objective_text(objective).to_upper(), "%s: %s" % [when, objective["id"]])
 
 
 func _in_play(name: String, max_ticks: int = 3600) -> void:

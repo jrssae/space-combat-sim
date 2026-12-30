@@ -10,7 +10,6 @@ extends CanvasLayer
 const LAYER: int = RadialMenuView.LAYER
 const GROUND_COLOR: Color = Color(0.012, 0.075, 0.043, 0.72)
 const RIM_ALPHA: float = 0.45
-const SHADOW_COLOR: Color = Color(0.0, 0.0, 0.0, 0.85)
 ## Text sizes at 1080 px high.
 const TITLE_PX: float = 29.0
 const SUBTITLE_PX: float = 19.0
@@ -181,8 +180,7 @@ func wire_alpha() -> float:
 func _line(canvas: Control, font: Font, text: String, at: Vector2, px: int, color: Color) -> void:
 	if text.is_empty():
 		return
-	GameFonts.draw_line(canvas, font, at + Vector2(1.5, 1.5), text, px, SHADOW_COLOR)
-	GameFonts.draw_line(canvas, font, at, text, px, color)
+	GameFonts.draw_shadowed(canvas, font, at, text, px, color)
 	drawn_lines.append(text)
 
 

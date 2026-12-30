@@ -284,7 +284,7 @@ func test_an_autopilots_lines_read_above_its_abort_prompt_never_under_it() -> vo
 			if box["text"] == input.status_line or box["text"] == input.ack_line:
 				lines.append(box)
 		assert_eq(lines.size(), 2, "both of the autopilot's lines drawn at %s" % view)
-		var prompt: HudFrame = HudLayout.prompt_frame(view, AutopilotAbort.prompt_text("X / TAB / MOUSE 4"), 0.5, true)
+		var prompt: HudFrame = HudStatusLayout.prompt_frame(view, AutopilotAbort.prompt_text("X / TAB / MOUSE 4"), 0.5, true)
 		var drawn: Array[Dictionary] = await _painted(prompt, prompt)
 		assert_eq(drawn.size(), 1, "the abort prompt drawn at %s" % view)
 		if lines.size() != 2 or drawn.size() != 1:
@@ -305,4 +305,4 @@ func test_an_autopilots_lines_read_above_its_abort_prompt_never_under_it() -> vo
 			for other: Rect2 in [lines[0]["rect"], lines[1]["rect"], abort_rect, hud.interact_rect]:
 				assert_false(notice_rect.grow(1.5).intersects(other.grow(1.5)), "%s clear of the other lines at %s" % [text, view])
 		# The opening's skip keeps the interaction prompt's place: only an autopilot's abort moves down.
-		assert_eq(HudLayout.prompt_frame(view, "HOLD X: SKIP", 0.0).ack_pos, hud.ack_pos)
+		assert_eq(HudStatusLayout.prompt_frame(view, "HOLD X: SKIP", 0.0).ack_pos, hud.ack_pos)

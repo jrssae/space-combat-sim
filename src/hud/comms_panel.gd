@@ -12,7 +12,6 @@ extends CanvasLayer
 const LAYER: int = 41
 const PLATE_COLOR: Color = Color(0.0, 0.0, 0.0, 0.62)
 const TEXT_COLOR: Color = Color(0.94, 0.98, 0.96)
-const SHADOW_COLOR: Color = Color(0.0, 0.0, 0.0, 0.85)
 ## The squelches' variation on their `SoundMix` level (which already sits them under the menu sounds and a voice).
 const SQUELCH_DB: float = 0.0
 
@@ -101,10 +100,11 @@ func paint(canvas: Control) -> void:
 	canvas.draw_rect(Rect2(plate.position, Vector2(maxf(3.0 * layout.scale, 2.0), plate.size.y)), color, true)
 	var left: float = plate.position.x + layout.pad_px
 	var callsign_at := Vector2(left, plate.position.y + layout.pad_px + float(layout.callsign_px))
-	_text(canvas, font, name_text, callsign_at, layout.callsign_px, color)
+	GameFonts.draw_shadowed(canvas, font, callsign_at, name_text, layout.callsign_px, color)
 	var text_at := Vector2(left, plate.position.y + layout.pad_px + float(layout.callsign_px) * CommsLayout.CALLSIGN_ROW
 			+ font.get_ascent(layout.text_px))
-	canvas.draw_multiline_string(font, text_at + Vector2(1.5, 1.5), text, HORIZONTAL_ALIGNMENT_LEFT, width, layout.text_px, -1, SHADOW_COLOR)
+	canvas.draw_multiline_string_outline(font, text_at, text, HORIZONTAL_ALIGNMENT_LEFT, width, layout.text_px, -1,
+			GameFonts.outline_px(layout.text_px), GameFonts.SHADOW_COLOR)
 	canvas.draw_multiline_string(font, text_at, text, HORIZONTAL_ALIGNMENT_LEFT, width, layout.text_px, -1, TEXT_COLOR)
 	drawn_plate = plate
 	drawn_callsign = name_text
@@ -167,11 +167,6 @@ func _speaker() -> DialogBook.Speaker:
 func _color() -> Color:
 	var speaker: DialogBook.Speaker = _speaker()
 	return CommsLayout.faction_color(speaker.faction, viewer_faction) if speaker != null else TEXT_COLOR
-
-
-func _text(canvas: Control, font: Font, text: String, baseline: Vector2, size: int, color: Color) -> void:
-	canvas.draw_string(font, baseline + Vector2(1.5, 1.5), text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, SHADOW_COLOR)
-	canvas.draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, color)
 
 
 ## The control the panel draws on, full window.

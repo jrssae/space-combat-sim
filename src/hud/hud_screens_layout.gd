@@ -53,15 +53,16 @@ static func left_screen(size: Vector2) -> HudSurface:
 	surface.drift_radius_px = 38.0 * s
 	surface.drift_centre = Vector2(width - 8.0 - 38.0, 22.0 + 38.0) * s
 	surface.speed_pos = Vector2(width * 0.5, 164.0) * s
-	surface.speed_size = 30.0
+	surface.speed_size = 36.0
 	surface.speed_text_width = (width - 16.0) * s
 	surface.speed_max_lines = 2  # REF and ALT: a third would run into the hull bar
 	surface.running_lights_pos = Vector2(46.0, 18.0) * s  # the top row, beside YOU: the speed block below runs wide
 	surface.own_stealth_pos = Vector2(150.0, 18.0) * s  # the same row, after the lights: the altitude runs beside the hull bar's caption
 	surface.fuel_rect = Rect2(Vector2(8.0, 122.0) * s, Vector2(60.0, 5.0) * s)  # under the silhouette, left of the speed
 	surface.hull_rect = Rect2(Vector2(8.0, 219.0) * s, Vector2(width - 16.0, 26.0) * s)
-	surface.bar_caption_size = 17.0
-	surface.bar_percent = true
+	surface.bar_caption_size = 20.0
+	surface.captions_percent = true
+	surface.hull_word_inside = true
 	return surface
 
 
@@ -82,7 +83,7 @@ static func right_screen(input: HudInput, size: Vector2) -> HudSurface:
 	surface.charge_rect = Rect2(Vector2(width - 6.0 - bar_width, 114.0) * s, Vector2(bar_width, 250.0 - 114.0 - 6.0) * s)
 	var text_width: float = width - 8.0 - 6.0 - bar_width - 8.0
 	surface.roster_caption_pos = Vector2(8.0, 106.0) * s
-	surface.roster_text_size = 14.0
+	surface.roster_text_size = 17.0
 	surface.roster_rows = HudStatusLayout.roster_rows(input, Vector2(8.0, 112.0) * s, s, 20.0)
 	surface.roster_text_width = (text_width - HudLayout.ROSTER_BAR.x - 10.0) * s  # a long tag stops short of the charge bar
 	surface.lines_centred = false

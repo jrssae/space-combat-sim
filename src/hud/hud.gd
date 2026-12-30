@@ -79,7 +79,7 @@ func _process(_delta: float) -> void:
 	if final_input.is_valid():
 		final_input.call(input)
 	frame = HudLayout.compute(input)
-	_radar_plot_us = lerpf(_radar_plot_us, float(frame.radar_plot_us), 0.05)
+	_radar_plot_us = lerpf(_radar_plot_us, float(RadarModel.plot_us), 0.05)
 	# The chase view is busier (the whole ship is on screen): the HUD is drawn fainter there.
 	_canvas.modulate.a = 1.0 if frame.cockpit else float(Settings.get_value(&"hud_chase_opacity"))
 	_canvas.queue_redraw()

@@ -220,7 +220,7 @@ func test_the_list_draws_its_groups_and_rows_with_full_names() -> void:
 	var fitted: Array = TargetListView.fit_text(font, "SATURN 8 TRANSPORT", TargetListView.NAME_PX, 400.0)
 	assert_eq(fitted[0], "SATURN 8 TRANSPORT", "a long name fits whole in the name column")
 	var cut: Array = TargetListView.fit_text(font, "SATURN 8 TRANSPORT", TargetListView.NAME_PX, 60.0)
-	assert_true(String(cut[0]).ends_with(TargetListView.ELLIPSIS), "only a far too narrow column cuts it, with an ellipsis")
+	assert_true(String(cut[0]).ends_with(GameFonts.ELLIPSIS), "only a far too narrow column cuts it, with an ellipsis")
 
 
 func test_the_preview_follows_the_list_with_the_hulls_state() -> void:

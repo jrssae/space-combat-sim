@@ -7,7 +7,6 @@ extends CanvasLayer
 ## window from its height. On the ring's layer; hidden, it does no work.
 
 const LAYER: int = RadialMenuView.LAYER
-const SHADOW_COLOR: Color = Color(0.0, 0.0, 0.0, 0.85)
 const GROUND_ALPHA: float = 0.78
 ## Sizes at 1080 px high.
 const WIDTH_PX: float = 672.0
@@ -28,7 +27,6 @@ const MIN_TEXT_PX: int = 9
 const CLASS_AT: float = 0.5
 const TITLE: String = "ALL CONTACTS"
 const HEADING: String = "TACTICAL PAUSE · ALL CONTACTS"
-const ELLIPSIS: String = "…"
 
 var list: TargetList = null
 ## The line under the panel: what select and back do.
@@ -205,8 +203,7 @@ func _text(canvas: Control, font: Font, text: String, at: Vector2, px: float, co
 	if text.is_empty():
 		return
 	var fitted: Array = fit_text(font, text, px, room)
-	GameFonts.draw_line(canvas, font, at + Vector2(1.5, 1.5), fitted[0], fitted[1], SHADOW_COLOR)
-	GameFonts.draw_line(canvas, font, at, fitted[0], fitted[1], color)
+	GameFonts.draw_shadowed(canvas, font, at, fitted[0], fitted[1], color)
 	drawn_lines.append(fitted[0])
 
 
@@ -223,16 +220,7 @@ func _centred(canvas: Control, font: Font, text: String, middle: Vector2, px: fl
 ## `[text, px]`: `text` at `px`, or smaller down to `MIN_TEXT_SHARE` of it, or cut with an ellipsis, so it fits `room`.
 static func fit_text(font: Font, text: String, px: float, room: float) -> Array:
 	var size: int = maxi(roundi(px), MIN_TEXT_PX)
-	var width: float = GameFonts.line_width(font, text, size)
-	if width <= room:
-		return [text, size]
-	size = maxi(maxi(int(floorf(float(size) * maxf(room / width, MIN_TEXT_SHARE))), MIN_TEXT_PX), 1)
-	if GameFonts.line_width(font, text, size) <= room:
-		return [text, size]
-	var cut: String = text
-	while cut.length() > 1 and GameFonts.line_width(font, cut + ELLIPSIS, size) > room:
-		cut = cut.left(cut.length() - 1)
-	return [cut.strip_edges() + ELLIPSIS, size]
+	return GameFonts.fit(font, text, size, room, maxi(int(float(size) * MIN_TEXT_SHARE), MIN_TEXT_PX))
 
 
 ## The control the list draws on, full window.

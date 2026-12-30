@@ -62,7 +62,7 @@ func paint_drift(f: HudFrame, surface: HudSurface, s: float, w: float) -> void:
 	_ring(c, r, dim, w * 0.9, 0)
 	_ring(c, r, dim, w * 0.9, 1)
 	_canvas.draw_polyline(PackedVector2Array([c + Vector2(0.0, -6.0 * s), c + Vector2(4.0 * s, 5.0 * s), c + Vector2(-4.0 * s, 5.0 * s), c + Vector2(0.0, -6.0 * s)]), LINE_COLOR, w * 0.75)
-	_text.call("DRIFT", c + Vector2(-r, -r - 4.0 * s), 12.0 * s, LINE_COLOR)
+	_text.call("DRIFT", c + Vector2(-r, -r - 4.0 * s), 14.0 * s, LINE_COLOR)
 	if f.drift_dir == Vector3.ZERO:
 		return
 	var tip_point: Vector3 = f.drift_dir * 0.92
@@ -85,7 +85,7 @@ func paint_drift(f: HudFrame, surface: HudSurface, s: float, w: float) -> void:
 	var ahead: float = f.drift_dir.y
 	var caption: String = "FWD" if ahead > 0.35 else ("AFT" if ahead < -0.35 else "SIDE")
 	var caption_color: Color = tip_color if ahead > 0.35 else (Color(1.0, 0.5, 0.35) if ahead < -0.35 else LINE_COLOR)
-	_text.call(caption, c + Vector2(0.0, r + 16.0 * s), 12.0 * s, caption_color, HORIZONTAL_ALIGNMENT_CENTER)
+	_text.call(caption, c + Vector2(0.0, r + 16.0 * s), 14.0 * s, caption_color, HORIZONTAL_ALIGNMENT_CENTER)
 	# Where you have come from: a small open circle on the far side.
 	var back: Vector2 = RadarModel.to_screen(-tip_point * 0.8, c, r)
 	_canvas.draw_arc(back, 3.0 * s, 0.0, TAU, 12, dim, w * 0.75)
@@ -108,14 +108,14 @@ func paint_radar(f: HudFrame, surface: HudSurface, s: float, w: float) -> void:
 	if surface.radar_labels:
 		# Named, with the ring where the scale turns logarithmic.
 		_ring(c, r, dim, w * 0.6, 0, RadarModel.LINEAR_RADIUS)
-		_text.call("%d km" % int(RadarModel.MAX_RANGE_M / 1000.0), c + Vector2(r * 0.72, -r * 0.72), 14.0 * s, LINE_COLOR)
-		_text.call("%d km" % int(RadarModel.LINEAR_RANGE_M / 1000.0), RadarModel.to_screen(Vector3(RadarModel.LINEAR_RADIUS, 0.0, 0.0), c, r) + Vector2(4.0, -3.0) * s, 14.0 * s, LINE_COLOR)
+		_text.call("%d km" % int(RadarModel.MAX_RANGE_M / 1000.0), c + Vector2(r * 0.72, -r * 0.72), 17.0 * s, LINE_COLOR)
+		_text.call("%d km" % int(RadarModel.LINEAR_RANGE_M / 1000.0), RadarModel.to_screen(Vector3(RadarModel.LINEAR_RADIUS, 0.0, 0.0), c, r) + Vector2(4.0, -3.0) * s, 17.0 * s, LINE_COLOR)
 	# The contacts in a few batched draws: every stalk in one call, then each shape's plain marks and its hollow rim ones in
 	# one multimesh each, a station's rectangle first and an enemy's diamond last, then the selection.
 	var plot: RadarPlot = f.radar_plot
 	var to_screen: Transform2D = RadarPlot.screen_transform(c, r)
 	var dot_radius: float = 3.0 * k
-	var buffers: RadarDotBuffers = RadarModel.dot_buffers(plot, c, r, 6.0 * k, dot_radius, HudPainter.TEXT_SHADOW, surface.radar_labels,
+	var buffers: RadarDotBuffers = RadarModel.dot_buffers(plot, c, r, 6.0 * k, dot_radius, HudBrush.SHADOW, surface.radar_labels,
 			_held())
 	if surface.radar_labels:  # dark backings under everything, so contacts read over the octagon's grid and never hide each other
 		backings.submit(_canvas, buffers.backing, buffers.backing_count, _dot_unit_mesh())

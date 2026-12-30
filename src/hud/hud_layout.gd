@@ -45,9 +45,9 @@ const INTERACT_BAR_HEIGHT_PX: float = 10.0
 ## The acknowledgement line's baseline below the status line's (under AUTO-TRACK's, 26 px below it).
 const ACK_BELOW_STATUS_PX: float = 56.0
 ## The skip prompt's text size (M7-T54): alone over a cinematic, it reads larger than an acknowledgement.
-const PROMPT_TEXT_PX: float = 24.0
+const PROMPT_TEXT_PX: float = 28.0
 ## The size of an autopilot's notice, px at 1080p.
-const NOTICE_TEXT_PX: float = 24.0
+const NOTICE_TEXT_PX: float = 28.0
 ## An autopilot's abort prompt sits this far below the acknowledgement line's baseline (M10-T100): what the autopilot says there
 ## (docking, the gate, a cargo visit) reads above the prompt, never under it.
 const ABORT_BELOW_ACK_PX: float = 34.0
@@ -475,10 +475,8 @@ static func _radar(input: HudInput, f: HudFrame) -> void:
 	else:
 		f.drift_centre = f.speed_pos + Vector2(-(CHASE_SPEED_TEXT_PX + 8.0) * f.scale - f.drift_radius_px, 0.0)
 	var contacts: RadarContacts = input.radar_contacts if input.radar_contacts != null else RadarContacts.from_infos(input.contacts)
-	var before_us: int = Time.get_ticks_usec()
 	f.radar_plot = RadarModel.plot(contacts, input.selected_id, input.own_position, input.own_basis, input.faction,
 			0 if input.target_unknown else input.selected_id)
-	f.radar_plot_us = Time.get_ticks_usec() - before_us
 
 
 # The approach cue's readout and bar for the target's box and panel (M8-T18): calm while on course, amber to brake or turn, red
@@ -495,28 +493,3 @@ static func _cue(cue: ApproachCue, f: HudFrame) -> void:
 			f.cue_color = AMBER
 		_:
 			f.cue_color = f.target_color
-
-
-## The roster's short form of a wingman's activity: `FORM`, `ATK RAIDER 3` (the target when known), `EVADE`, `DOWN`...
-static func roster_tag(behaviour: String, target: String = "", down: bool = false) -> String:
-	return HudStatusLayout.roster_tag(behaviour, target, down)
-
-
-## A prompt and its hold's bar alone, placed as the HUD places an interaction's.
-static func prompt_frame(viewport: Vector2, prompt: String, progress: float, below_ack: bool = false) -> HudFrame:
-	return HudStatusLayout.prompt_frame(viewport, prompt, progress, below_ack)
-
-
-## The objectives list's line for one objective.
-static func objective_text(objective: Dictionary) -> String:
-	return HudStatusLayout.objective_text(objective)
-
-
-## A protected ship's line over its bar.
-static func escort_text(escort: Dictionary) -> String:
-	return HudStatusLayout.escort_text(escort)
-
-
-# The left screen's surface, for the tests.
-static func _left_screen(size: Vector2) -> HudSurface:
-	return HudScreensLayout.left_screen(size)
