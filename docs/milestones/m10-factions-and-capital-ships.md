@@ -377,6 +377,18 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T331](m10/T331.md) | A | Docking shots hold until clear | T110 | Sonnet | in progress |
 | [T332](m10/T332.md) | B | The Omega's hull against its models | T231 | Opus | in progress |
 | [T333](m10/T333.md) | A | An old native library is refused | - | Opus | in progress |
+| [T336](m10/T336.md) | A | The UI review: councils on the menus, the HUD and free flight | - | controller | in progress |
+| [T337](m10/T337.md) | A | Menus: scroll bars, and a debrief that reads well | T336 | Opus | not started |
+| [T338](m10/T338.md) | A | The keyboard map and mouse controls: grouped, explained, easy to set | T336 | Opus | not started |
+| [T339](m10/T339.md) | A | More main menu views: the season 3 and season 4 title flybys | T162 | Opus | not started |
+| [T340](m10/T340.md) | A | The tutorial: targeting, steps already done, the tour's text | T326 | Opus | in progress |
+| [T341](m10/T341.md) | A | Checkpoints in the tutorial and the civilian escort | T340 | Opus | in progress |
+| [T342](m10/T342.md) | A | The escort's objective ship in the target menu | T326 | Opus | in progress |
+| [T343](m10/T343.md) | A | The small nozzles of the Starfury and the Thunderbolt | T129, T50 | Opus | in progress |
+| [T344](m10/T344.md) | A | No civilian nozzle glows without thrust | T97 | Opus | in progress |
+| [T345](m10/T345.md) | A | The launch towers' lights in the Cobra bays do not flicker | T140 | Opus | in progress |
+| [T346](m10/T346.md) | A | Babylon 5's season 1 defense grid | T150 | Opus | not started |
+| [T347](m10/T347.md) | A | Only Starfuries in the Cobra bay | T313, T334 | Sonnet | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
