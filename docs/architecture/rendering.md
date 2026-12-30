@@ -63,8 +63,8 @@ while the cockpit interior is shown.
 
 A light on something that moves is placed where that is **drawn**, once a frame. Give the emitter an `anchor` and an `offset`, never a position
 from the physics tick: at 144 frames a second a light set by the tick falls behind the turning drum and catches up again, which made the
-launch towers flicker. The rig runs after what moves the anchors (`LATE_PRIORITY`), and `LightEmitter.follow` takes the pose of an anchor
-its owner turns every frame (`Station.drum_pivot`) straight, because the engine's interpolated pose of such a node is a frame old. Check a
+launch towers flicker. The rig runs after what moves the anchors (`LATE_PRIORITY`), and `LightEmitter.follow` works out the pose of an
+anchor its owner turns every frame (`Station.drum_pivot`, a plume) from its parent's drawn pose, because the engine's interpolated pose of such a node is a frame old. Check a
 light on a moving thing at more frames a second than ticks: at 60 this cannot be seen.
 
 **Shadows and the interior layer (M7).** The key star casts shadows, of the big sectioned pieces alone (a station): they are on
