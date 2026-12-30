@@ -52,9 +52,11 @@ func update(to_sun: Vector3 = Vector3.ZERO) -> void:
 
 ## Takes the lights away (the shots ended, or the ship is gone).
 func detach() -> void:
-	for light: OmniLight3D in [_key, _rim]:
-		if light != null and is_instance_valid(light):
-			light.queue_free()
+	# One by one: a list of lights takes none that went with its ship (a change of ship during the shots).
+	if is_instance_valid(_key):
+		_key.queue_free()
+	if is_instance_valid(_rim):
+		_rim.queue_free()
 	_key = null
 	_rim = null
 	_ship = null

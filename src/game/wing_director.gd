@@ -70,6 +70,9 @@ var _squadron_peak: Dictionary = {}
 var _abort_share: float = -1.0
 # The wing the player left for a hull with no wing (`release_player`), for `take_left_wing`.
 var _left_wing: Wing = null
+## The wings a bigger hull of the player's sent home, by lowered name: `{wing, names}`, the wing as it was and the callsigns that went.
+## `WingChange` calls one out again when the player is back to lead it; any launch of it ends the entry.
+var sent_home: Dictionary[String, Dictionary] = {}
 
 
 func _init() -> void:
@@ -333,9 +336,10 @@ func take_left_wing() -> Wing:
 	return wing
 
 
-## The wing the player left does not take him back.
+## The wing the player left does not take him back, nor does one that was sent home.
 func forget_left_wing() -> void:
 	_left_wing = null
+	sent_home.clear()
 
 
 ## Why `ship` may not fly in `wing`, or "": its hull does not fit (`WingFit.hull_refusal`), or it is hostile to the wing's leader.

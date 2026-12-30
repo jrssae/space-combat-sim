@@ -52,8 +52,10 @@ func led_by_player(wing_name: String) -> Wing:
 
 ## `count` AI Starfuries launch from wing `wing`'s arm on station `s` in two waves, `extra` ships in play first in the same launch;
 ## `as_flights` keeps the player's wing as it is: the new ships fill only its empty slots and fly in flights from 2 on. `start`
-## starts the launch (the director's). "" or why not.
-func launch(wing: String, count: int, extra: Array[Combatant], as_flights: bool, s: Station, start: Callable) -> String:
+## starts the launch (the director's). `names`: the callsigns of those that join the player's wing, for one that comes out again.
+## "" or why not.
+func launch(wing: String, count: int, extra: Array[Combatant], as_flights: bool, s: Station, start: Callable,
+		names: PackedStringArray = PackedStringArray()) -> String:
 	var pool: ShipPool = services.ships
 	count = clampi(count, 1, LaunchDirector.WING_SIZE)
 	var prefix: String = wing.to_upper()
@@ -87,7 +89,7 @@ func launch(wing: String, count: int, extra: Array[Combatant], as_flights: bool,
 			place = services.wings.next_flight_place(prefix, 2 if own_flight else 1, s.home_id)  # the station's own: it docks here
 		var callsign: String = pool.next_name(prefix, 1)
 		if to_led:
-			callsign = services.wings.callsign_for(led, slots[i])
+			callsign = names[i] if i < names.size() else services.wings.callsign_for(led, slots[i])
 		elif not place.is_empty():
 			callsign = services.wings.place_callsign(place)
 		var behaviour: Dictionary = {"type": "ai", "profile": LaunchDirector.WING_PROFILE}
@@ -130,4 +132,19 @@ func launch(wing: String, count: int, extra: Array[Combatant], as_flights: bool,
 	for ally: Combatant in ships:
 		sent.append({"combatant": ally, "name": ally.display_name})
 	_wing_ships[wing.to_lower()] = sent
+	if services.wings != null:
+		services.wings.sent_home.erase(wing.to_lower())
 	return ""
+
+
+## Takes `c` out of the launch it is in, on its rack or gone from it; a launch with nobody left ends, so its wing can launch again.
+func withdraw(c: Combatant) -> void:
+	var director: LaunchDirector = services.launches
+	director.let_go(c.ship)
+	for launch: Dictionary in director.launches.duplicate():
+		var ships: Dictionary = launch["ships"]
+		if ships.find_key(c) == null:
+			continue
+		ships.erase(ships.find_key(c))
+		if not ships.values().any(director.is_flying):
+			director.end_launch(launch)
