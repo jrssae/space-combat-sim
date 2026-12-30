@@ -9,11 +9,9 @@ extends Node3D
 ##   one turned in `_physics_process` from the system's clock (`StationSpin`), so Jolt gives its skin the drum's speed. The
 ##   drum's body is a node of the World beside the station, shiftable and tied to the anchor in its own right (a group member
 ##   may not sit inside another), so a rebase or the frame's drift moves it once, and its motion against the anchor is only
-##   its turn: a velocity rebase changes nothing of it in universe terms. A rebase teleports both bodies in Jolt
-##   (`_teleport_bodies`): moved as kinematic bodies they would sweep the shift in one step, about 240 km/s at a 4 km
-##   rebase, and ram whatever touched them. Both
-##   are built from the manifest's `collision.pieces` (`CollisionBodies`) on the rock layer: ships collide with them, rocks
-##   and bolts do not (bolts have no body; the hit sweep lands them).
+##   its turn. A rebase teleports both bodies in Jolt (`_teleport_bodies`): moved as kinematic bodies they would sweep the
+##   shift in one step and ram whatever touched them. Both are built from the manifest's `collision.pieces`
+##   (`CollisionBodies`) on the rock layer: ships collide with them, rocks and bolts do not (the hit sweep lands bolts).
 ## - **Hit volumes** go to the native core as the big hulls' surfaces (`StationSurfaces`), with the convex hulls they
 ##   are fitted to, so the hit sweep lands bolts on the shape Jolt collides with, avoidance and the fire lane go round its skin and a ship that scrapes the turning drum takes
 ##   a ram at the skin's speed (Q9). Each piece also carries a `Damageable` (the frame's on this node, beside the `Targetable`),
