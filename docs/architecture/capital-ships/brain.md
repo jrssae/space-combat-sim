@@ -103,7 +103,8 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   off its skin along the direction its arcs cover least (beams weigh 3, anti-fighter guns 1.5, dual 1, the rest 0.5; plus a share
   for the way round and a seeded share per run, so a squadron spreads), re-planned every `replan_s`; runs in on a subsystem (a
   working mount covering the way in, else an interceptor on that side, an engine, a bay; torpedo craft would take the reactor:
-  none fly yet) with the attack's own gun run, firing from `fire_from_m` (1.5 km) to `fire_to_m` (400 m); breaks across the line
+  none fly yet) with the attack's own gun run, firing from `fire_from_m` (1.5 km) to `fire_to_m` (400 m) whenever the
+  shot would strike the hull, though never far off the part it runs at (`AttackBrainState.hull_row`); breaks across the line
   of sight away from the nearest working beam; opens to `open_m`; sets up again. A squadron (its flights, or the wing alone)
   that has lost `abort_share` (half) of the most ships it had (`WingDirector.capital_abort_of`) regroups `regroup_m` (5 km) off
   with its fire held, unless its scenario wing says `press` (B10). **Raiders never attack warships** (D12.10): a raider's attack
