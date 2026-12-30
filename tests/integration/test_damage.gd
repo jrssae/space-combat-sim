@@ -227,6 +227,14 @@ func test_damage_to_a_missing_target_is_an_error_not_a_crash() -> void:
 	assert_false(result.ok)
 
 
+func test_damage_with_a_bearing_comes_from_that_side() -> void:
+	for case: Array in [[90, Vector3.RIGHT], [180, Vector3.BACK], [270, Vector3.LEFT]]:
+		taken.clear()
+		assert_true(_console("damage 1 player %d" % case[0]).ok)
+		assert_eq(taken.size(), 1)
+		assert_almost_eq(taken[0].point - player.ship.global_position, player.ship.global_basis * (case[1] as Vector3), Vector3.ONE * 1e-3)
+
+
 func test_heal_all_restores_every_hull() -> void:
 	_console("damage 100 player")
 	raider.damageable.hull.apply(50.0)
