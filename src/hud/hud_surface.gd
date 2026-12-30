@@ -6,7 +6,7 @@ extends RefCounted
 ## The instruments, by the name `items` lists them.
 const BORESIGHT: StringName = &"boresight"
 const VELOCITY: StringName = &"velocity"
-## The target's brackets, or its edge arrow, and the lead diamond: what must line up with the world.
+## The target's brackets, or its edge arrow, and the lead mark: what must line up with the world.
 const TARGET_MARKS: StringName = &"target_marks"
 ## The target's name, range and hull bar under its brackets.
 const TARGET_LABEL: StringName = &"target_label"
@@ -37,6 +37,8 @@ const REPAIRS: StringName = &"repairs"
 const INTERACT: StringName = &"interact"
 ## The protected ships' hull bars under the objectives (M7-T54): on the window in both views, only while a mission names one.
 const ESCORT: StringName = &"escort"
+## The arcs toward whoever just hit the ship: on the window in both views, only while a hit shows.
+const HIT: StringName = &"hit"
 ## The dark plates behind the chase view's gauges.
 const PLATES: StringName = &"plates"
 ## The gauges in the chase view's corners: the HUD draws them fainter there (`settings.hud_chase_opacity`), everything else at full strength.
@@ -89,8 +91,6 @@ var grid_cells: int = 8
 var grid_marker_visible: bool = false
 var grid_marker: Vector2 = Vector2.ZERO
 var grid_marker_inside: bool = false
-## The marker is a ring on a diagonal stroke rather than a filled square.
-var grid_marker_diagonal: bool = false
 var grid_color: Color = HudLayout.LINE_COLOR
 var grid_line_alpha: float = 0.22
 
@@ -100,7 +100,7 @@ var radar_centre: Vector2 = Vector2.ZERO
 var radar_radius_px: float = 0.0
 var radar_labels: bool = false
 
-## The target panel's first line (left end of its baseline) and its hull bar, and the line that closes the panel off (0 for none).
+## The target panel's name line (left end of its baseline; whose it is stands over it, the range under it) and its hull bar, and the line that closes the panel off (0 for none).
 var target_panel_pos: Vector2 = Vector2.ZERO
 var target_bar_rect: Rect2 = Rect2()
 ## The room the panel's name and range lines have, px (0: unlimited): longer ones are drawn smaller.

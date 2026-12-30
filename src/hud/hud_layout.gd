@@ -10,7 +10,20 @@ extends RefCounted
 const BORESIGHT_RANGE_M: float = 1000.0
 const MIN_SPEED_FOR_MARKER_MPS: float = 1.0
 const MIN_BOX_PX: float = 24.0
+## A target's box and a place's diamond are never wider than this: over a station they mark its middle, not its outline.
+const MAX_BOX_PX: float = 320.0
+## A place's diamond is this much wider than its box.
+const NAV_GROW: float = 1.3
+## Marks and labels stay this far off the window's edges, an arrow to something off screen farther, and as far off the gauges.
+const VIEW_MARGIN_PX: float = 8.0
 const EDGE_MARGIN_PX: float = 48.0
+const ARROW_CLEAR_PX: float = 30.0
+## In the cockpit view the console's screens begin here.
+const COCKPIT_VIEW_BOTTOM_PX: float = 700.0
+## The room the lines at the top centre, a roster row and a line of the objectives may take.
+const TOP_LINES_PX: Vector2 = Vector2(760.0, 104.0)
+const ROSTER_ROOM_PX: float = 420.0
+const OBJECTIVES_ROOM_PX: float = 460.0
 const GRID_SPAN_DEG: float = 30.0
 const LINE_COLOR: Color = Factions.HUD_LINE_COLOR
 const AMBER: Color = Color(1.0, 0.8, 0.2)
@@ -79,17 +92,18 @@ static func compute(input: HudInput) -> HudFrame:
 	f.cockpit = input.cockpit
 	f.scale = maxf(input.viewport_size.y / 1080.0, 0.25)  # a floor, so a degenerate viewport cannot ask for a zero-size font
 	_markers(input, f)
-	_target(input, f)
 	HudGaugesLayout.compute(input, f)
 	_grid(input, f)
 	_radar(input, f)
+	HudStatusLayout.wing(input, f)
+	HudStatusLayout.objectives(input, f)
+	HudStatusLayout.escorts(input, f)
+	_room(input, f)
+	_target(input, f)
 	_waypoint(input, f)
 	CapitalMarksLayout.compute(input, f)
 	MineMarks.compute(input, f)
 	RepairMarks.compute(input, f)
-	HudStatusLayout.wing(input, f)
-	HudStatusLayout.objectives(input, f)
-	HudStatusLayout.escorts(input, f)
 	f.status_line = input.status_line
 	f.items = HudSurface.ALL_ITEMS.duplicate()
 	if not f.grid_visible:
@@ -107,6 +121,7 @@ static func compute(input: HudInput) -> HudFrame:
 		f.items.append(HudSurface.CAPITALS)  # on the window in both views: they line up with the world
 	if not f.repair_marks.is_empty() or f.at_hand != null:
 		f.items.append(HudSurface.REPAIRS)  # as well
+	HudHitsLayout.compute(input, f)
 	HudStatusLayout.interact(input, f)
 	return f
 
@@ -129,6 +144,29 @@ static func project(input: HudInput, point: Vector3) -> Dictionary:
 
 static func on_screen(input: HudInput, pos: Vector2) -> bool:
 	return pos.x >= 0.0 and pos.y >= 0.0 and pos.x <= input.viewport_size.x and pos.y <= input.viewport_size.y
+
+
+# Where a mark may stand (over the console in the cockpit view), and what of the HUD is already there.
+static func _room(input: HudInput, f: HudFrame) -> void:
+	var s: float = f.scale
+	f.view_area = Rect2(Vector2.ZERO, input.viewport_size)
+	if on_screens(input):
+		f.view_area.size.y = COCKPIT_VIEW_BOTTOM_PX * s
+	f.keep_clear = f.plates.duplicate()
+	if not on_screens(input) and not (f.ack_line.is_empty() and input.status_line.is_empty()):
+		var top: Vector2 = TOP_LINES_PX * s
+		f.keep_clear.append(Rect2(Vector2(f.ack_pos.x - top.x * 0.5, 0.0), top))
+	if not on_screens(input) and not f.roster_rows.is_empty():
+		var first: Rect2 = f.roster_rows[0].bar_rect
+		f.keep_clear.append(first.expand(Vector2(first.position.x + ROSTER_ROOM_PX * s, f.roster_rows[-1].text_pos.y)))
+	if not f.objective_lines.is_empty() or not f.escort_rows.is_empty():
+		var end := Vector2(input.viewport_size.x, OBJECTIVES_TOP_PX * s)
+		if not f.objective_lines.is_empty():
+			end.y = (f.objective_lines[-1]["pos"] as Vector2).y
+		if not f.escort_rows.is_empty():
+			end.y = f.escort_rows[-1].bar_rect.end.y
+		var width: float = OBJECTIVES_ROOM_PX * s
+		f.keep_clear.append(Rect2(end.x - width, (OBJECTIVES_TOP_PX - 20.0) * s, width, end.y - (OBJECTIVES_TOP_PX - 20.0) * s))
 
 
 ## Colour of a damage zone: the HUD's own green when untouched, then yellow, orange and red as it is wrecked (severity 0..1).
@@ -224,7 +262,7 @@ static func _target(input: HudInput, f: HudFrame) -> void:
 	if t == null:
 		return
 	f.target_present = true
-	f.target_name = t.display_name
+	f.target_name = t.display_name.to_upper()
 	f.target_iff = "" if t.role == Targetable.Role.BEACON else Factions.table().display_name(t.faction).to_upper()
 	if t.disabled:
 		f.target_iff += "  DISABLED"
@@ -245,7 +283,7 @@ static func _target(input: HudInput, f: HudFrame) -> void:
 		f.target_nav = true
 	if input.target_unknown:
 		# Too far to tell what it is (M5-T25): no name, no hull, no faction colour.
-		f.target_name = TargetMenu.UNKNOWN_LABEL
+		f.target_name = TargetMenu.UNKNOWN_LABEL.to_upper()
 		f.target_iff = ""
 		f.target_hull = -1.0
 		f.target_hull_word = ""
@@ -255,7 +293,7 @@ static func _target(input: HudInput, f: HudFrame) -> void:
 	if f.target_nav and input.approach_cue != null:
 		_cue(input.approach_cue, f)
 	var shown: Dictionary = project(input, t.position)
-	if bool(shown["in_front"]) and on_screen(input, shown["pos"]):
+	if bool(shown["in_front"]) and f.view_area.has_point(shown["pos"]):
 		f.target_on_screen = true
 		f.target_box = _box_around(input, f, t, shown["pos"])
 	else:
@@ -267,10 +305,10 @@ static func _target(input: HudInput, f: HudFrame) -> void:
 		return  # a place to fly to, not to shoot at (M7-T27), or shot at by eye: no lead
 	if not t.subsystem.is_empty() and not input.target_unknown:
 		_subsystem(input, f, t)
-	if not input.armed:
-		return  # no gun to lead with
+	if not input.armed or f.target_relation == Factions.Relation.FRIENDLY:
+		return  # no gun to lead with, or nobody to shoot at
 	if input.is_beam:
-		# Nothing to lead: the diamond stands on the target itself, or the part picked, while the beam reaches it.
+		# Nothing to lead: the mark stands on the target itself, or the part picked, while the beam reaches it.
 		var there: Dictionary = project(input, t.aim_position())
 		if input.beam_reaches and bool(there["in_front"]):
 			f.lead_pos = there["pos"]
@@ -303,7 +341,8 @@ static func _subsystem(input: HudInput, f: HudFrame, t: TargetReadout) -> void:
 		f.subsystem_marker_pos = shown["pos"]
 
 
-# A square at least MIN_BOX_PX (scaled) wide, or the target's projected bounding radius if that is larger.
+# A square as wide as the target's bounding sphere looks, between `MIN_BOX_PX` and `MAX_BOX_PX`, inside the view. One at its widest marks
+# something far bigger than itself, so it may also step off the gauges.
 static func _box_around(input: HudInput, f: HudFrame, t: TargetReadout, centre: Vector2) -> Rect2:
 	var half: float = 0.5 * MIN_BOX_PX * f.scale
 	if t.bounding_radius > 0.0:
@@ -311,20 +350,26 @@ static func _box_around(input: HudInput, f: HudFrame, t: TargetReadout, centre: 
 		var edge: Dictionary = project(input, t.position + right * t.bounding_radius)
 		if bool(edge["in_front"]):
 			half = maxf(half, ((edge["pos"] as Vector2) - centre).length())
-	return Rect2(centre - Vector2(half, half), Vector2(half, half) * 2.0)
+	var most: float = 0.5 * MAX_BOX_PX * f.scale / (NAV_GROW if f.target_nav else 1.0)
+	var area: Rect2 = f.view_area.grow(-VIEW_MARGIN_PX * f.scale)
+	var grown: float = minf(half, most) * (NAV_GROW - 1.0) if f.target_nav else 0.0  # the diamond's tips
+	var box := Rect2(centre, Vector2.ZERO).grow(minf(half, most) + grown)
+	box = HudPlacing.clear(box, area, f.keep_clear) if half > most else HudPlacing.inside(box, area)
+	return box.grow(-grown)
 
 
-## On the screen border, pointing the way to a point that is off screen or behind the camera: `{"pos": Vector2, "angle": float}`.
+## Near the view's border and clear of the gauges, pointing the way to a point that is off screen or behind the camera:
+## `{"pos": Vector2, "angle": float}`.
 static func edge_arrow(input: HudInput, f: HudFrame, point: Vector3) -> Dictionary:
 	var p_view: Vector3 = input.camera_transform.affine_inverse() * point
 	var dir := Vector2(p_view.x, -p_view.y)  # screen frame: x right, y down; the side the target is on
 	if dir.length() < 1e-4:
 		dir = Vector2(0.0, 1.0)  # dead ahead of or behind the camera's axis: point down
 	dir = dir.normalized()
-	var half: Vector2 = input.viewport_size * 0.5 - Vector2.ONE * EDGE_MARGIN_PX * f.scale
-	# Scale `dir` out from the centre until it meets the inset border.
-	var k: float = minf(half.x / maxf(absf(dir.x), 1e-6), half.y / maxf(absf(dir.y), 1e-6))
-	return {"pos": input.viewport_size * 0.5 + dir * k, "angle": dir.angle()}
+	var taken: Array[Rect2] = []
+	for rect: Rect2 in f.keep_clear:
+		taken.append(rect.grow(ARROW_CLEAR_PX * f.scale))
+	return {"pos": HudPlacing.edge_point(f.view_area.grow(-EDGE_MARGIN_PX * f.scale), input.viewport_size * 0.5, dir, taken), "angle": dir.angle()}
 
 
 # --- route waypoint (M3-T09) -------------------------------------------------------------------------------------------
@@ -343,7 +388,7 @@ static func _waypoint(input: HudInput, f: HudFrame) -> void:
 	f.waypoint_label = input.waypoint_label
 	f.waypoint_range_m = input.own_position.distance_to(input.waypoint_near if input.waypoint_near.is_finite() else input.waypoint_position)
 	var shown: Dictionary = project(input, input.waypoint_position)
-	if bool(shown["in_front"]) and on_screen(input, shown["pos"]):
+	if bool(shown["in_front"]) and f.view_area.has_point(shown["pos"]):
 		f.waypoint_on_screen = true
 		f.waypoint_pos = shown["pos"]
 		return

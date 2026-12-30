@@ -272,7 +272,7 @@ func test_a_bay_prompts_and_holds_only_within_its_reach() -> void:
 	assert_eq(near["runs"], 1)
 
 
-# M8-T18 (D84, AC14): the approach cue shows on the gate and both bays: on the status line (closing speed and state) and on the
+# M8-T18 (D84, AC14): the approach cue shows on the gate and both bays: on the status line (the state) and on the
 # target's box and panel (one HUD frame feeds both views). The cargo bay offers a Starfury nothing, so no cue there (M10-T101; a
 # cargo vessel's cue is in `test_cargo_bay`).
 func test_the_gate_and_both_bays_show_the_approach_cue() -> void:
@@ -292,7 +292,7 @@ func test_the_gate_and_both_bays_show_the_approach_cue() -> void:
 		if cue == null:
 			continue
 		assert_almost_eq(cue.closing_mps, 300.0, 15.0, "%s: closing at 300 m/s against its rest" % point.display_name)
-		assert_string_contains(main.interactions.prompt_line(), "m/s  %s" % cue.state_name(), "%s: on the status line" % point.display_name)
+		assert_string_contains(main.interactions.prompt_line(), " — %s" % cue.state_name(), "%s: on the status line" % point.display_name)
 		var frame: HudFrame = HudLayout.compute(main._build_hud_input())
 		assert_true(frame.cue_present, "%s: on the target's box and panel" % point.display_name)
 		assert_eq(DebugConsole.registry.read("interact.cue")["value"], cue.state_name(), "%s: the interact provider" % point.display_name)

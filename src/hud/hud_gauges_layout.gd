@@ -96,7 +96,7 @@ static func _plates(f: HudFrame, s: float) -> Array[Rect2]:
 	var right: float = f.speed_pos.x
 	var speed_top: float = f.drift_centre.y - f.drift_radius_px - 14.0 * s  # over the sphere's caption
 	var radar_top: float = f.radar_centre.y - f.radar_radius_px
-	var speed := Rect2(f.drift_centre.x - f.drift_radius_px, speed_top, 0.0, 0.0).expand(Vector2(right, radar_top - 2.0 * pad - PLATE_GAP_PX * s))
+	var speed := Rect2(f.drift_centre.x - f.drift_radius_px, speed_top, 0.0, 0.0).expand(Vector2(right, radar_top - 2.0 * pad))
 	var radar := Rect2(f.charge_rect.position.x, radar_top, 0.0, 0.0).expand(Vector2(right, f.charge_rect.end.y))
 	var out: Array[Rect2] = [own.grow(pad), speed.grow(pad), radar.grow(pad)]
 	if f.target_silhouette_rect.size != Vector2.ZERO:

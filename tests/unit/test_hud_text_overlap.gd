@@ -131,6 +131,55 @@ func test_the_chase_views_window_draws_nothing_over_anything() -> void:
 		assert_eq(_clashes(boxes, _gauges(frame), frame), PackedStringArray(), "chase view at %s" % view)
 
 
+# A target anywhere, on screen or off, near or far: its label is whole inside the view and over no gauge, no line and not the waypoint's label.
+func test_a_targets_label_is_clear_wherever_its_mark_is() -> void:
+	for view: Vector2 in VIEWS:
+		for cockpit: bool in [false, true]:
+			for k: int in 16:
+				var a: float = TAU * float(k) / 16.0
+				for depth: float in [-4000.0, 1500.0]:
+					var input: HudInput = _hud_input(view, cockpit)
+					input.show_velocity_marker = false  # it follows the flight, over whatever is there
+					input.target = _target()
+					input.selected_id = 7
+					input.target.position = Vector3(cos(a) * 3800.0, sin(a) * 2300.0, depth)
+					input.target.bounding_radius = 60.0 if k % 2 == 0 else 5000.0
+					input.has_waypoint = true
+					input.waypoint_label = "NAV 2"
+					input.waypoint_position = input.target.position * 1.01
+					var frame: HudFrame = HudLayout.compute(input)
+					var boxes: Array[Dictionary] = await _painted(frame, frame)
+					var what: String = "%.0f degrees, %.0f m ahead, %s, cockpit %s" % [rad_to_deg(a), -depth, view, cockpit]
+					assert_eq(boxes.any(func(b: Dictionary) -> bool: return str(b["text"]).begins_with("RAIDER STRIKE CARRIER 12  12.35 km")), not cockpit,
+							"drawn beside the mark, in the cockpit on the console: " + what)
+					assert_eq(_clashes(boxes, {} if cockpit else _gauges(frame), frame), PackedStringArray(), what)
+					if cockpit:
+						for box: Dictionary in boxes:
+							if str(box["text"]).begins_with("NAV 2"):
+								assert_lt((box["rect"] as Rect2).end.y, 700.0 * frame.scale, "above the console: " + what)
+
+
+# Babylon 5 fills the view: the station's box, its label and the docking bay's approach cue.
+func test_a_large_targets_box_and_label_are_whole_inside_the_view() -> void:
+	for view: Vector2 in VIEWS:
+		for cockpit: bool in [false, true]:
+			var input: HudInput = _hud_input(view, cockpit)
+			input.show_velocity_marker = false
+			input.target = _target()
+			input.target.display_name = "BABYLON 5"
+			input.target.role = Targetable.Role.BEACON
+			input.target.position = Vector3(1500.0, -300.0, -4400.0)
+			input.target.bounding_radius = 4200.0
+			input.selected_id = 7
+			input.approach_cue = ApproachCue.read(Vector3(0.0, 0.0, -5000.0), Vector3(0.0, 0.0, -900.0), 1000.0, 30.0)
+			var frame: HudFrame = HudLayout.compute(input)
+			var boxes: Array[Dictionary] = await _painted(frame, frame)
+			assert_true(frame.view_area.encloses(frame.target_box), "the box at %s, cockpit %s" % [view, cockpit])
+			assert_lte(frame.target_box.size.x, 320.0 * frame.scale + 0.5)
+			assert_true(boxes.any(func(b: Dictionary) -> bool: return str(b["text"]) == input.approach_cue.readout_text()) or cockpit, "the cue is drawn")
+			assert_eq(_clashes(boxes, {} if cockpit else _gauges(frame), frame), PackedStringArray(), "at %s, cockpit %s" % [view, cockpit])
+
+
 # A flown capital's launch tubes at their longest, in place of the charge.
 func test_a_capitals_launch_tubes_draw_over_nothing() -> void:
 	for view: Vector2 in VIEWS:

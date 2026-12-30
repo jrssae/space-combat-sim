@@ -64,13 +64,13 @@ func test_a_course_that_misses_the_reach_needs_adjusting() -> void:
 
 func test_flying_away_or_drifting_needs_adjusting() -> void:
 	assert_eq(_head_on(10000.0, -200.0).state, ApproachCue.State.ADJUST_COURSE, "opening")
-	assert_eq(_head_on(10000.0, 0.0).state, ApproachCue.State.ADJUST_COURSE, "at rest out of reach")
+	assert_eq(_head_on(10000.0, 0.0).state, ApproachCue.State.STOPPED, "at rest out of reach")
 	assert_almost_eq(_head_on(10000.0, -200.0).closest_m, 10000.0, 1e-2, "it is as close now as it will get")
 
 
 func test_inside_the_reach_at_rest_is_on_course_and_flying_through_fast_overshoots() -> void:
 	var resting: ApproachCue = _head_on(1500.0, 0.0)
-	assert_eq(resting.state, ApproachCue.State.ON_COURSE)
+	assert_eq(resting.state, ApproachCue.State.STOPPED)
 	assert_eq(resting.entry_m, 0.0)
 	assert_eq(resting.time_to_reach_s, 0.0)
 	assert_eq(_head_on(1500.0, 600.0).state, ApproachCue.State.OVERSHOOT, "3.5 km of room, 6 km to stop")
@@ -93,7 +93,7 @@ func test_a_bays_lane_must_be_approached_from_its_front() -> void:
 	var side: ApproachCue = ApproachCue.read(Vector3(-6000.0, 0.0, 0.0), Vector3(-100.0, 0.0, 0.0), REACH, DECEL, lane)
 	assert_eq(side.state, ApproachCue.State.ADJUST_COURSE, "square to the lane: come round to its front")
 	var inside: ApproachCue = ApproachCue.read(Vector3(-1000.0, 0.0, 0.0), Vector3.ZERO, REACH, DECEL, lane)
-	assert_eq(inside.state, ApproachCue.State.ON_COURSE, "within reach the docking autopilot takes it from any side")
+	assert_eq(inside.state, ApproachCue.State.STOPPED, "within reach the docking autopilot takes it from any side")
 
 
 func test_the_bar_fills_to_its_brake_mark_as_braking_becomes_due() -> void:
@@ -108,7 +108,8 @@ func test_the_bar_fills_to_its_brake_mark_as_braking_becomes_due() -> void:
 
 func test_the_texts_name_the_state_and_the_brake_button() -> void:
 	assert_eq(_head_on(10000.0, 100.0).readout_text(), "+100 m/s  ON COURSE")
-	assert_eq(_head_on(19000.0, 1000.0).status_suffix("S"), " — +1000 m/s  BRAKE: HOLD S")
-	assert_eq(_head_on(5000.0, 1000.0).status_suffix("S"), " — +1000 m/s  OVERSHOOT")
+	assert_eq(_head_on(19000.0, 1000.0).status_suffix("S"), " — BRAKE: HOLD S", "the speed stands at the target's mark")
+	assert_eq(_head_on(5000.0, 1000.0).status_suffix("S"), " — OVERSHOOT")
+	assert_eq(_head_on(10000.0, 0.0).readout_text(), "0 m/s  STOPPED", "neither a sign nor a course to adjust")
 	assert_eq(_head_on(10000.0, 0.0).status_suffix("S"), "", "at rest the status line stays as it was")
 	assert_eq(ApproachCue.STATE_NAMES[ApproachCue.State.ADJUST_COURSE], "ADJUST COURSE")

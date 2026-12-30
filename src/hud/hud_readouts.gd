@@ -13,7 +13,7 @@ static func angles_text(f: HudFrame) -> String:
 ## changes), the distance to it and the speed at which it is closing (+) or opening (-).
 static func reference_text(f: HudFrame) -> String:
 	var named: String = "REF %s  " % f.reference_name if not f.reference_name.is_empty() else "REF "
-	return "%s%s  %+.0f m/s" % [named, range_text(f.reference_range_m), f.reference_closing_mps]
+	return "%s%s  %s" % [named, range_text(f.reference_range_m), closing_text(f.reference_closing_mps)]
 
 
 ## "ALT 412 km": the height above the body the ship is near, "" when none is near.
@@ -34,7 +34,7 @@ static func readout_lines(f: HudFrame, font: Font, size: float, max_width: float
 		else:
 			if not f.reference_name.is_empty():
 				lines.append_array(wrap_words("REF %s" % f.reference_name, font, size, max_width))
-			lines.append("%s%s  %+.0f m/s" % ["" if not f.reference_name.is_empty() else "REF ", range_text(f.reference_range_m), f.reference_closing_mps])
+			lines.append("%s%s  %s" % ["" if not f.reference_name.is_empty() else "REF ", range_text(f.reference_range_m), closing_text(f.reference_closing_mps)])
 	if f.altitude_valid:
 		lines.append(altitude_text(f))
 	return lines
@@ -55,10 +55,23 @@ static func wrap_words(text: String, font: Font, size: float, max_width: float) 
 	return lines
 
 
-## The target's range, and how fast it closes, or that there is no lock to tell it by.
+## A closing speed with its sign, which a speed that rounds to zero has none of: `+450 m/s`, `0 m/s`.
+static func closing_text(mps: float) -> String:
+	var whole: int = roundi(mps)
+	return "%+d m/s" % whole if whole != 0 else "0 m/s"
+
+
+## Whose the target is, and who gives the lock on it.
+static func target_who_line(f: HudFrame) -> String:
+	return "  ".join(Array([f.target_iff, f.target_lock_note]).filter(func(part: String) -> bool: return not part.is_empty()))
+
+
+## The target's range, and how fast it closes, or that there is no lock to tell it by. With an approach cue under it the cue says how fast.
 static func target_range_line(f: HudFrame) -> String:
 	var ranged: String = range_text(f.target_range_m)
-	return "%s  %+.0f m/s" % [ranged, f.target_closing_mps] if f.target_locked else "%s  %s" % [ranged, HudLockNote.NO_LOCK]
+	if f.cue_present:
+		return ranged
+	return "%s  %s" % [ranged, closing_text(f.target_closing_mps) if f.target_locked else HudLockNote.NO_LOCK]
 
 
 static func range_text(range_m: float) -> String:

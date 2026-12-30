@@ -33,7 +33,6 @@ static func octagon_screen(input: HudInput, size: Vector2) -> HudSurface:
 	surface.items = [HudSurface.GRID, HudSurface.RADAR, HudSurface.TRACKING]
 	surface.grid_color = HudLayout.OCTAGON_GRID_COLOR
 	surface.grid_line_alpha = HudLayout.OCTAGON_GRID_ALPHA
-	surface.grid_marker_diagonal = true
 	HudLayout.fill_grid(input, surface, Rect2(Vector2.ZERO, size))
 	surface.radar_centre = size * 0.5
 	surface.radar_radius_px = 0.40 * size.y
@@ -72,8 +71,8 @@ static func right_screen(input: HudInput, size: Vector2) -> HudSurface:
 	var s: float = surface.scale
 	var width: float = size.x / s
 	surface.items = [HudSurface.TARGET_PANEL, HudSurface.TARGET_SILHOUETTE, HudSurface.CHARGE_BAR, HudSurface.STATUS, HudSurface.ACK, HudSurface.ROSTER]
-	surface.target_panel_pos = Vector2(8.0, 26.0) * s
-	surface.target_bar_rect = Rect2(Vector2(8.0, 60.0) * s, Vector2(width * 0.52, 12.0) * s)
+	surface.target_panel_pos = Vector2(8.0, 36.0) * s
+	surface.target_bar_rect = Rect2(Vector2(8.0, 61.0) * s, Vector2(width * 0.52, 8.0) * s)
 	surface.target_silhouette_rect = Rect2(Vector2(width - 8.0 - 108.0, 6.0) * s, Vector2(108.0, 78.0) * s)
 	surface.target_text_width = (width - 8.0 - 108.0 - 8.0 - 8.0) * s  # clear of the silhouette
 	surface.divider_y = 90.0 * s

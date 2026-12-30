@@ -63,15 +63,19 @@ func test_a_taller_text_grows_the_plate_upwards_from_a_fixed_bottom() -> void:
 
 
 func test_the_plate_is_clear_of_the_chase_views_corner_gauges_and_radar() -> void:
-	for size: Vector2 in [Vector2(960.0, 540.0), Vector2(1920.0, 1080.0)]:
+	for size: Vector2 in SIZES:
 		var input := HudInput.new()
+		input.own_wire = PlaceholderTexture2D.new()
+		input.target_wire = PlaceholderTexture2D.new()
+		input.target = TargetReadout.new()
 		input.viewport_size = size
 		input.cockpit = false
 		var frame: HudFrame = HudLayout.compute(input)
 		var layout: CommsLayout = CommsLayout.compute(size, false)
 		var plate: Rect2 = layout.plate(_lines(layout, 3))
 		var radar := Rect2(frame.radar_centre - Vector2.ONE * frame.radar_radius_px, Vector2.ONE * frame.radar_radius_px * 2.0)
-		for rect: Rect2 in [frame.hull_rect, frame.fuel_rect, frame.charge_rect, radar]:
+		assert_eq(frame.plates.size(), 4)
+		for rect: Rect2 in ([frame.hull_rect, frame.fuel_rect, frame.charge_rect, radar] as Array[Rect2]) + frame.plates:
 			assert_false(plate.intersects(rect), "%s: the plate %s keeps off %s" % [size, plate, rect])
 
 

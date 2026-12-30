@@ -5,24 +5,34 @@ extends RefCounted
 ##
 ## Elements: boresight cross, (optionally, `settings.hud_velocity_marker`) a prograde circle with wings or retrograde circle with a cross, the
 ## drift sphere by the speed readout, target box (corner brackets) with name, range, closing speed and a hull bar, an edge arrow for an
-## off-screen target, the lead diamond, the status line; speed with the direction of travel against the nose (horizontal then vertical
+## off-screen target, the lead mark, the status line; speed with the direction of travel against the nose (horizontal then vertical
 ## degrees) and the range and closing speed to the reference point, hull bar with the ship's damage wireframe above it, a fuel bar (only
 ## when the tank is finite), weapon charge and fire mode, the radar sphere with the target's damage wireframe beside it, whether the running
 ## lights are on (M3-T27), a grid with a reticle and the target's offset from the nose on it.
 
 const LINE_COLOR: Color = HudLayout.LINE_COLOR
 ## Behind the chase view's gauges.
-const PLATE_COLOR: Color = Color(0.0, 0.0, 0.0, 0.72)
+const PLATE_COLOR: Color = Color(0.0, 0.0, 0.0, 0.8)
 ## A caption's baseline above its bar, layout px.
 const CAPTION_ABOVE_PX: float = 6.0
 ## The speed's baseline above the angles, the first REF or ALT line below them and the step between those lines, layout px.
 const SPEED_ABOVE_PX: float = 24.0
 const READOUT_FIRST_PX: float = 22.0
 const READOUT_LINE_PX: float = 19.0
+## The target panel's rows from its name's baseline (whose it is, the range), and the picked part's under the hull bar.
+const PANEL_WHO_PX: float = -20.0
+const PANEL_RANGE_PX: float = 19.0
+const PANEL_PART_PX: float = 15.0
+## The bearing marker's ticks, px from its middle along both axes.
+const TICK_FROM_PX: float = 6.0
+const TICK_TO_PX: float = 13.0
 ## A screen's status and acknowledgement lines, layout px.
 const SCREEN_LINE_PX: float = 15.0
 ## The size of the REF and ALT lines, layout px.
 const READOUT_PX: float = 17.0
+
+## A hit draws the own wireframe this much brighter.
+const FLASH_GAIN: float = 4.0
 
 ## What of a surface one painter draws: the gauges and the rest have layers of their own on the window.
 enum Part { WHOLE, MARKS, GAUGES }
@@ -109,7 +119,7 @@ func paint(f: HudFrame, surface: HudSurface, part: Part = Part.WHOLE) -> void:
 	if items.has(HudSurface.DRIFT):
 		_radar.paint_drift(f, surface, s, w)
 	if items.has(HudSurface.OWN_SILHOUETTE):
-		_draw_wire(f.own_wire, surface.own_silhouette_rect, "YOU")
+		_draw_wire(f.own_wire, surface.own_silhouette_rect, "YOU", 1.0, 1.0 + f.hit_flash * FLASH_GAIN)
 	if items.has(HudSurface.TARGET_SILHOUETTE):
 		_draw_wire(f.target_wire, surface.target_silhouette_rect, "" if items.has(HudSurface.TARGET_PANEL) else f.target_name,
 				f.target_wire_alpha)
@@ -197,6 +207,8 @@ func _draw_hull_bar(f: HudFrame, surface: HudSurface, s: float, w: float) -> voi
 	var inside: bool = surface.hull_word_inside
 	var caption: String = "  ".join(Array(["HULL", "" if inside else f.hull_word, "GOD" if f.god else ""]).filter(func(part: String) -> bool: return not part.is_empty()))
 	_brush.bar(rect, f.hull_fraction if f.hull_lit else 0.0, f.hull_color, w, f.hull_healable if f.hull_lit else 0.0)
+	if f.hit_flash > 0.0:
+		_canvas.draw_rect(rect, Color(1.0, 1.0, 1.0, f.hit_flash), true)
 	var color: Color = Color.WHITE if f.hull_fraction <= HudGaugesLayout.LOW_HULL else f.hull_color
 	var size: float = surface.bar_caption_size * s
 	_brush.text(caption, rect.position - Vector2(0.0, CAPTION_ABOVE_PX * s), size, color)
@@ -207,34 +219,32 @@ func _draw_hull_bar(f: HudFrame, surface: HudSurface, s: float, w: float) -> voi
 	_draw_own_stealth(f, surface, caption, s)
 
 
-# The target's readout as a panel, for a screen: name, then range and closing speed, then its hull.
+# The target's readout as a panel, for a screen: whose it is, its name, then range and closing speed, its hull, and the picked part.
 func _draw_target_panel(f: HudFrame, surface: HudSurface, s: float, w: float) -> void:
 	var at: Vector2 = surface.target_panel_pos
+	var room: float = surface.target_text_width
 	if surface.divider_y > 0.0:
-		_canvas.draw_line(Vector2(8.0 * s, surface.divider_y), Vector2(surface.size.x - 8.0 * s, surface.divider_y), Color(LINE_COLOR.r, LINE_COLOR.g, LINE_COLOR.b, 0.45), w * 0.5)
+		_canvas.draw_line(Vector2(8.0 * s, surface.divider_y), Vector2(surface.size.x - 8.0 * s, surface.divider_y), Color(LINE_COLOR, 0.45), w * 0.5)
 	if not f.target_present:
-		_brush.text("NO TARGET", at, 21.0 * s, Color(LINE_COLOR.r, LINE_COLOR.g, LINE_COLOR.b, 0.5))
+		_brush.text("NO TARGET", at, 21.0 * s, Color(LINE_COLOR, 0.5))
 		return
-	_brush.fitted(f.target_name if f.target_iff.is_empty() else "%s  %s" % [f.target_name, f.target_iff], at, 24.0 * s, f.target_color,
-			surface.target_text_width)
+	_brush.fitted(HudReadouts.target_who_line(f), at + Vector2(0.0, PANEL_WHO_PX * s), 14.0 * s, f.target_color, room, HORIZONTAL_ALIGNMENT_LEFT, 0.7)
+	_brush.fitted(f.target_name, at, 22.0 * s, f.target_color, room)
+	var second: Vector2 = at + Vector2(0.0, PANEL_RANGE_PX * s)
 	if f.cue_present:
-		# A place with an interaction (M8-T18): the range, then the cue's closing speed and state, and its bar where a hull would be.
-		_brush.fitted("%s  %s" % [HudReadouts.range_text(f.target_range_m), f.cue_text], at + Vector2(0.0, 26.0 * s), 19.0 * s, f.cue_color,
-				surface.target_text_width)
+		# A place with an interaction: the range, then the cue's closing speed and state, and its bar where a hull would be.
+		_brush.fitted("%s  %s" % [HudReadouts.target_range_line(f), f.cue_text], second, 17.0 * s, f.cue_color, room)
 		_brush.cue_bar(surface.target_bar_rect, f, w)
 		return
-	var range_line: String = HudReadouts.target_range_line(f)
-	_brush.fitted(range_line if f.target_lock_note.is_empty() else "%s  %s" % [range_line, f.target_lock_note], at + Vector2(0.0, 26.0 * s), 19.0 * s,
-			LINE_COLOR, surface.target_text_width)
+	_brush.fitted(HudReadouts.target_range_line(f), second, 17.0 * s, LINE_COLOR, room)
 	if f.target_hull >= 0.0:
 		_brush.bar(surface.target_bar_rect, f.target_hull, f.target_color, w, f.target_healable)
-	var under := Vector2(surface.target_bar_rect.position.x, surface.target_bar_rect.end.y + 18.0 * s)
-	var room: float = surface.target_text_width
+	var under := Vector2(surface.target_bar_rect.position.x, surface.target_bar_rect.end.y + PANEL_PART_PX * s)
 	if not f.target_hull_word.is_empty():  # what sets the bar, right of the picked part's line
 		_brush.text(f.target_hull_word, under + Vector2(room, 0.0), 14.0 * s, f.target_hull_word_color, HORIZONTAL_ALIGNMENT_RIGHT)
 		room -= _brush.width_of(f.target_hull_word + "  ", 14.0 * s)
 	if not f.subsystem_line.is_empty():
-		_brush.fitted(f.subsystem_line, under, 17.0 * s, f.subsystem_color, room)
+		_brush.fitted(f.subsystem_line, under, 16.0 * s, f.subsystem_color, room, HORIZONTAL_ALIGNMENT_LEFT, 0.6)
 
 
 # --- targeting grid ---------------------------------------------------------------------------------------------
@@ -264,11 +274,11 @@ func _draw_grid(surface: HudSurface, f: HudFrame, s: float, w: float) -> void:
 	if surface.grid_marker_visible:
 		var m: Vector2 = surface.grid_marker
 		var color := Color(f.target_color.r, f.target_color.g, f.target_color.b, 1.0 if surface.grid_marker_inside else 0.5)
-		if surface.grid_marker_diagonal:
-			_canvas.draw_arc(m, 9.0 * s, 0.0, TAU, 20, color, w * 0.75)
-			_canvas.draw_line(m + Vector2(-16.0, 16.0) * s, m + Vector2(16.0, -16.0) * s, color, w * 0.75)
-		else:
-			_canvas.draw_rect(Rect2(m - Vector2(5.0, 5.0) * s, Vector2(10.0, 10.0) * s), color, true)
+		# Four ticks round an empty middle: the bearing of the target, not another contact on the radar over the grid.
+		var ticks := PackedVector2Array()
+		for corner: Vector2 in [Vector2(1.0, 1.0), Vector2(-1.0, 1.0), Vector2(1.0, -1.0), Vector2(-1.0, -1.0)]:
+			ticks.append_array([m + corner * TICK_FROM_PX * s, m + corner * TICK_TO_PX * s])
+		_canvas.draw_multiline(ticks, color, w)
 
 
 # --- speed --------------------------------------------------------------------------------------------------------
@@ -285,19 +295,19 @@ func _draw_speed(f: HudFrame, surface: HudSurface, s: float) -> void:
 		# No room for a wrapped name: REF stays on one line, drawn as small as it takes.
 		lines = HudReadouts.readout_lines(f, _brush.font, READOUT_PX * s, 0.0)
 	for line: String in lines:
-		_brush.fitted(line, at + Vector2(0.0, y * s), READOUT_PX * s, LINE_COLOR, surface.speed_text_width, align)
+		_brush.fitted(line, at + Vector2(0.0, y * s), READOUT_PX * s, LINE_COLOR, surface.speed_text_width, align, 0.5)
 		y += READOUT_LINE_PX
 
 
 # --- damage wireframes -----------------------------------------------------------------------------------------
 
 
-# A hull's damage wireframe (`HudWires`) fitted into `rect` at its own aspect, with `caption` above; nothing for
-# no texture.
-func _draw_wire(texture: Texture2D, rect: Rect2, caption: String, alpha: float = 1.0) -> void:
+# A hull's damage wireframe (`HudWires`) fitted into `rect` at its own aspect, `gain` times as bright, with `caption` above;
+# nothing for no texture.
+func _draw_wire(texture: Texture2D, rect: Rect2, caption: String, alpha: float = 1.0, gain: float = 1.0) -> void:
 	if texture == null or rect.size.x <= 0.0 or rect.size.y <= 0.0:
 		return
-	_canvas.draw_texture_rect(texture, wire_rect(rect, texture.get_size()), false, Color(1.0, 1.0, 1.0, alpha))
+	_canvas.draw_texture_rect(texture, wire_rect(rect, texture.get_size()), false, Color(gain, gain, gain, alpha))
 	if not caption.is_empty():
 		_brush.fitted(caption, rect.position + Vector2(0.0, -4.0), 15.0 * (rect.size.y / HudGaugesLayout.WIRE_PX.y), LINE_COLOR, rect.size.x)
 

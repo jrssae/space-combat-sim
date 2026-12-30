@@ -279,13 +279,11 @@ func test_the_octagon_has_a_red_grid_and_named_range_rings() -> void:
 	assert_eq(octagon.grid_color, HudLayout.OCTAGON_GRID_COLOR)
 	assert_gt(octagon.grid_color.r, octagon.grid_color.g * 2.0, "red")
 	assert_true(octagon.radar_labels, "its range rings are named")
-	assert_true(octagon.grid_marker_diagonal, "the tactical grid's diagonal marker")
 	var chase: HudInput = _hud(false)
 	chase.show_grid = true
 	var c: HudFrame = HudLayout.compute(chase)
 	assert_eq(c.grid_color, HudLayout.LINE_COLOR, "the chase view's grid stays green")
 	assert_false(c.radar_labels)
-	assert_false(c.grid_marker_diagonal)
 
 func test_the_frame_carries_the_targets_relation() -> void:
 	var input: HudInput = _hud()

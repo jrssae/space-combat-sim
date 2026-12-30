@@ -14,9 +14,10 @@ const MIN_PAD_PX: float = 8.0
 ## The plate's lowest edge above the window's bottom, and the window margin it keeps at the sides.
 const BOTTOM_PX: float = 40.0
 const SIDE_MARGIN_PX: float = 48.0
-## The plate is half the window wide, never narrower than this (so a small window still wraps at a sensible length).
-const WIDTH_SHARE: float = 0.5
-const MIN_WIDTH_PX: float = 600.0
+## The plate is about half the window wide, clear of the chase view's plates, never narrower than this (so a small window still wraps at a
+## sensible length).
+const WIDTH_SHARE: float = 0.48
+const MIN_WIDTH_PX: float = 460.0
 ## The callsign row's height as a multiple of its size.
 const CALLSIGN_ROW: float = 1.4
 ## How wide one character of the HUD's monospace font is, as a multiple of its size.

@@ -70,6 +70,10 @@ var target_wire: Texture2D = null
 ## How opaque the target's wireframe is drawn (an unknown's outline fades in and out, Q176).
 var target_wire_alpha: float = 1.0
 var god: bool = false
+## The hits of the last moments (`HitCue`): how strongly the last one still shows, 0..1, and per side the unit vector toward it (World) with
+## how strongly it shows in `w`.
+var hit_flash: float = 0.0
+var hit_sides: Array[Vector4] = []
 var fuel_fraction: float = 1.0
 var fuel_unlimited: bool = true
 var charge_fraction: float = 1.0

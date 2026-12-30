@@ -19,6 +19,7 @@ var _services: GameServices
 var _cast: ScenarioCast
 var _overlay_in_s: float = 0.0
 var _lock_note := HudLockNote.new()
+var _hits := HitCue.new()
 
 
 func _init(services: GameServices, cast: ScenarioCast) -> void:
@@ -219,6 +220,9 @@ func build_hud_input() -> HudInput:
 	input.own_spotted = Stealth.spotted(ship.flown_body().get_instance_id())
 	input.damage_layout = combatant.damageable.zones.layout
 	input.damage_zones = combatant.damageable.zone_severities()
+	_hits.watch(combatant.damageable)
+	input.hit_flash = _hits.flash(input.now_s)
+	input.hit_sides = _hits.sides(input.now_s)
 	input.god = DebugConsole.flags.invulnerable
 	var tank: FuelTank = ship.get_fuel_tank()
 	input.fuel_fraction = tank.fraction()

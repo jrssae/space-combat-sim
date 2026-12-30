@@ -14,6 +14,11 @@ var screens: Dictionary = {}
 ## The console's indicator lamps by id, on or off: real states, `HudLayout.LAMP_COLORS` gives their colours.
 var lamps: Dictionary = {}
 
+## Where marks and their labels may stand: the window, in the cockpit view the part above the console. And the rects in it that the gauges and
+## the lines of text have taken.
+var view_area: Rect2 = Rect2(0.0, 0.0, 1920.0, 1080.0)
+var keep_clear: Array[Rect2] = []
+
 ## Boresight (the nose axis at 1 km).
 var boresight_visible: bool = false
 var boresight_pos: Vector2 = Vector2.ZERO
@@ -42,6 +47,13 @@ var altitude_m: float = 0.0
 var altitude_body: String = ""
 ## Auto-track is holding the nose on the lead point.
 var tracking: bool = false
+
+## Hits: how strongly the hull's bar and wireframe flash, 0..1, and an arc round the crosshair toward each attacker, `(angle, half its
+## width, strength)`, angles in radians on the screen.
+var hit_flash: float = 0.0
+var hit_arcs: Array[Vector3] = []
+var hit_centre: Vector2 = Vector2.ZERO
+var hit_radius_px: float = 0.0
 
 ## The selected target: present, the box around it (only when it is on screen), its colour by relation and the readout.
 var target_present: bool = false
@@ -84,7 +96,7 @@ var subsystem_color: Color = Factions.HUD_LINE_COLOR
 var subsystem_fraction: float = 1.0
 var subsystem_marker_visible: bool = false
 var subsystem_marker_pos: Vector2 = Vector2.ZERO
-## Lead reticle (a diamond): hidden without an intercept solution or beyond the bolt's range.
+## Lead reticle (a white circle with a dot): hidden without an intercept solution, beyond the bolt's range and for a friendly ship.
 var lead_visible: bool = false
 var lead_pos: Vector2 = Vector2.ZERO
 var lead_tof_s: float = 0.0

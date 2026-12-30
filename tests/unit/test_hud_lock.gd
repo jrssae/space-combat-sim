@@ -87,7 +87,7 @@ func test_who_gives_the_lock_is_beside_the_faction_and_on_the_panel() -> void:
 			input.target_lock_note = note
 			var frame: HudFrame = HudLayout.compute(input)
 			var texts: PackedStringArray = await _texts(frame, frame.screens[&"right"] if cockpit else frame)
-			assert_has(texts, "7.20 km  +12 m/s  %s" % note if cockpit else "%s  %s" % [frame.target_iff, note])
+			assert_has(texts, "%s  %s" % [frame.target_iff, note])
 	var lost: HudInput = _hud_input(NO_LOCK)
 	lost.target_lock_note = "LOCK: ALPHA 2"
 	assert_eq(HudLayout.compute(lost).target_lock_note, "", "no lock, no giver")

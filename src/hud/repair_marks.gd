@@ -14,8 +14,6 @@ const LOWEST: float = 0.3
 const HAND_BAR_PX: Vector2 = Vector2(160.0, 6.0)
 const HAND_BELOW_PX: float = 52.0
 const HAND_NAME_UP_PX: float = 8.0
-## The target box's name and bar under it reach this far down and to the side, at 1080p (`HudPainter`).
-const TARGET_LABEL_PX: Vector2 = Vector2(60.0, 33.0)
 const CLOSED_COLOR := Color(0.6, 0.62, 0.65, 0.8)
 
 
@@ -48,7 +46,7 @@ static func gather(needs: Array[TenderWelder.Need]) -> Array[Dictionary]:
 
 static func compute(input: HudInput, f: HudFrame) -> void:
 	var hand: int = int(input.at_hand.get("id", 0))
-	var hand_seen: bool = hand == 0 or hand == input.selected_id and _target_label_shows(input, f)
+	var hand_seen: bool = hand == 0 or hand == input.selected_id and f.target_on_screen
 	for ship: Dictionary in input.repairs:
 		var at: Transform3D = ship["at"]
 		var box: AABB = ship["box"]
@@ -79,14 +77,6 @@ static func compute(input: HudInput, f: HudFrame) -> void:
 		f.repair_marks.append(mark)
 	if not hand_seen:
 		f.at_hand = _below_crosshair(input, f)
-
-
-# Whether the selected target's name and bar, under its box, are on the window.
-static func _target_label_shows(input: HudInput, f: HudFrame) -> bool:
-	if not f.target_on_screen:
-		return false
-	var corner := Vector2(f.target_box.position.x, f.target_box.end.y)
-	return HudLayout.on_screen(input, corner) and HudLayout.on_screen(input, corner + TARGET_LABEL_PX * f.scale)
 
 
 static func _below_crosshair(input: HudInput, f: HudFrame) -> Mark:
