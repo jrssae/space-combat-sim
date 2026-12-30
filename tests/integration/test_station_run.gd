@@ -343,7 +343,7 @@ func test_an_encounter_raid_drawn_for_the_station_goes_for_it_and_scrambles_its_
 		var off: Vector3 = c.ship.global_position - station.global_position
 		assert_between(off.length(), station.clear_reach(off) + 1000.0, EncounterDirector.STATION_RAID_REACH_M,
 				"%s comes out clear of its hull" % c.display_name)
-	assert_true(main.launches.is_launching("alpha") or main.launches.has_flown("alpha"), "its wing scrambled")
+	assert_true(main.launches.is_launching("beta") or main.launches.has_flown("beta"), "its wing scrambled, not the player's Alpha")
 
 
 # Council round 1 (O6): an encounter's convoy on the run counts against the encounters' cap, as their other ships do: one

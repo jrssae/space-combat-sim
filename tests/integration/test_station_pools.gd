@@ -79,7 +79,7 @@ func test_the_load_builds_the_ships_a_raid_and_a_scramble_take() -> void:
 	var result: ConsoleResult = _run("traffic raid 12")
 	assert_true(result.ok, "\n".join(result.lines))
 	assert_eq(main.traffic.alive_of(&"raid"), 12, "twelve raiders flew out of the pool")
-	assert_eq(main.launches.launches.size(), 1, "alpha scrambled")
+	assert_true(main.launches.is_launching("beta"), "beta scrambled: the player leads alpha")
 	assert_eq(main.ships.pool_size(ShipPool.DEFAULT_TYPE), raiders, "no raider was built for the raid")
 	assert_eq(main.ships.pool_size(ShipPool.ALLY_TYPE), allies, "no Starfury was built for the wing")
 

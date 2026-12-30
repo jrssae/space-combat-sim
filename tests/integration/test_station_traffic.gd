@@ -349,9 +349,7 @@ func test_a_scrambled_wing_is_a_wing_with_orders_and_engages_a_raid_on_the_stati
 	assert_eq(main.traffic.alive_of(&"raid"), 4, "four raiders sent at the station")
 	for entry: Combatant in main.ships.alive(ShipPool.DEFAULT_TYPE):
 		assert_eq(((entry.driver as AiPilotDriver).brain as AiPilot).context.objective_name, Station.DISPLAY_NAME)
-	result = _run("traffic scramble beta")
-	assert_true(result.ok, "\n".join(result.lines))
-	var wing: Wing = main.wings.wing_named("BETA")
+	var wing: Wing = main.wings.wing_named("BETA")  # the player leads ALPHA
 	assert_not_null(wing, "the launch made the station's wing")
 	if wing == null:
 		return
