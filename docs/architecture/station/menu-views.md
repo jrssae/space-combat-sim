@@ -1,0 +1,36 @@
+# Architecture: Babylon 5 station, the views behind the main menu
+
+Part of [Babylon 5 station](../station.md): the Cobra hall and the station flyby behind the main menu, and how one is drawn at
+launch (§20.8).
+
+### §20.8 The views behind the main menu (D77, Q182, Q183, Q670)
+
+- `MenuViewPick` draws one of its `IDS` at launch (`Game.boot`), with a generator of its own, never the game's random numbers;
+  the view stays until the game quits. `--menu-view=<id>` names it instead; the console's `menuview <id>` changes it in place.
+  `MenuViews` (the front end's `%Backdrop`) builds it: a `MenuView` says how it is built, where its camera is, how it lights itself
+  and how dark the picture is shaded behind the menu's text, and gives back the light it took (`release`). A new view is a line
+  in `IDS` and a class in `MenuViews.make`. A cut in a camera's way, or a change of view, blanks the motion blur.
+- `StationFlyby` (`season4`), after the fourth season's title sequence: the station's drawn pieces with the drum turning
+  (`StationPieces`), its outside lights (`StationLights.over`), and the true sky of its place at a chosen moment without a World
+  (`ScaledSpace.stand_at`), the station turned so that the planet and the star stand where the flight wants them.
+  `StationFlybyPath` (pure): 13 key poses, 122 s, reactor, spine between the solar fins, the drum's port flank, under
+  the forward sphere, round the bow to the docking bay, then a cut half a turn back. No part of the hull comes within 300 m of
+  the camera at any angle of the drum (tested on the collision shapes; 500 m on the drawn mesh). The
+  station's mesh files are read side by side (`mesh_files`), or the menu would wait for them one after another.
+- `HangarBackdrop` (`hall`) draws the reference station's Cobra hall under the top arm (`babylon5_station_ref`'s drum props, doors
+  down) with Alpha wing's twelve real `starfury_aurora` at the carriages (`alpha_<door>_<wave>`). Lit dark like the show's
+  bay: seven lamps in the light rig's seven omni slots (warm white over the row, red by the walls), a faint fill, the ambient
+  capped (`SpaceEnvironment.hold_ambient`, given back when the menu goes); the blue and green panel lights dimmed on the
+  backdrop's own material copy, the station in play keeping the shared one.
+- `HangarCamera` (pure): one slow loop, no cuts, about 7 minutes. The catwalk past the last fighter, looking 28 degrees in at the
+  row; a descent beside that fighter; across the hall over the metal aft of the last bay door, close under its nose, the camera
+  turning left round it and on to the row; the walk back 1.8 m up, on the metal between the doors'
+  caution stripes and the wall, never over a door; a climb in front of the first fighter's nose. Toward its end a walk turns with
+  the last fighter it passes. Keys (the pans' from a search over heading and pitch) joined by a closed cubic: place, speed and turn
+  rate meet at the seam, turns under 6 deg/s, no fighter within 3 m, and a Starfury within 30 m always well in the frame's clear
+  part. The Starfury nearest the camera is never behind the menu's column (568 px, so 30 % of a full HD window and 44 % of a
+  1280 px one): a turn to the left takes it out by the frame's right edge. Those farther off may (tested on each
+  Starfury's body and arm halves, for both windows). Console `backdrop [time_s]`, provider `backdrop`.
+- Without the generated station the front end keeps M5's sky drift. Tests: `test_menu_view_pick`, `test_station_flyby_path`,
+  `test_station_flyby`, `test_hangar_camera`, `test_hangar_backdrop`,
+  `test_front_end`, `test_environment`.
