@@ -278,9 +278,10 @@ by the same offset the shiftable chunks were just shifted by; nothing moves rela
 and viewport size, the player's pose, velocity, mean muzzle position, `WeaponSpec`, hull and god flag, and the
 selected target (position, velocity, faction, name, range, closing speed, hull fraction or -1, bounding radius).
 Elements: boresight (nose axis at 1 km), velocity marker (prograde, or retrograde when prograde is behind) with
-speed, target box (at least 24 px, its category's colour) with name, range, closing speed and hull bar, an edge arrow when
-the target is off-screen or behind, lead reticle (`InterceptMath`, hidden without a solution or beyond bolt
+speed, target box (its category's colour) with name, range, closing speed and hull bar, an edge arrow when
+the target is off-screen or behind, lead mark (`InterceptMath`, hidden without a solution or beyond bolt
 range), own hull bar with a `GOD` tag, and one status line (wave, raiders left, kills). `Hud` only draws it.
+Where they stand, and how a hit shows: [§15.17](combat/fight-readouts.md).
 Radar (`RadarModel`): inside 25 km as before; a broadcast contact beyond it (M3-T17) sits on the rim in its true direction
 as the hollow outline of its mark (`Dot.rim`). Navigation targets' waypoint mark and the hold-X bar across the top: §20.5 (M7-T27).
 

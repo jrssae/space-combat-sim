@@ -49,9 +49,19 @@ native/src/stealth.rs              who hears an enemy warship, and from how near
     and its parts, the far marks, and what a computer's pilot may select. A pilot sent at a named ship still finds it: its order says where.
   - **A mission may keep one on:** `"transponder": true` on a `capitals` or `fleets` line, `Targetable.transponder_on` in code. A free flight
     event's `beacon_m` does so too. No mission needs it so far.
-- **A beam's diamond.** With a beam chosen, the guns' lead diamond stands on the target itself, or on the part picked: nothing is led. It shows
+- **A beam's mark.** With a beam chosen, the guns' lead mark (a white circle with a dot, none for a friend) stands on the target itself, or on the part picked: nothing is led. It shows
   only while the beam reaches the hull there (`BeamReach.strikes`: a big ship's skin counts, not its middle). For a capital that is the
   farthest beam of the mode chosen, the big gun too (`FlownWeapons.beam_reach_m`).
+- **Room for every mark.** Marks and labels go through `HudPlacing`: whole inside `HudFrame.view_area` (the window; in the cockpit view
+  above the console, y 700 at 1080p) and off `keep_clear` (the gauges' plates, the lines, the radio line, what else stands there already).
+  A box is 24 to 320 px wide at 1080p. Text goes through `GameFonts.draw_shadowed`, which gives it its dark edge.
+- **The chase view's gauges** (`HudGaugesLayout`) stand on dark plates in the bottom corners. They are on a canvas of their own,
+  the only thing `settings.hud_chase_opacity` fades. At 25 % hull or less the bar blinks twice a second.
+- **A hit on the pilot's ship** shows for 0.6 s of sim time in both views: a red arc round the crosshair toward each attacker
+  (`HudHitsLayout`) and a flash of the hull bar and the own wireframe. `HitCue` hears it from the hull's own signals.
+- **The radio line** (`CommsLayout`) is at the bottom of the chase view and at the top of the cockpit view, from y 216 at 1080p
+  down, over every cabin's screens (`test_no_cabins_screen_is_under_the_plate`) and clear of the control hint and a tour's caption.
+- **Prompts name one device**, the one the pilot used last, as it is bound now (`GameServices.control_name`); so do the radial menus' hints.
 - **A fighter's beam is one shot a press** (`PulseCannon.fires_by_press`: the Nial, the Flyer, and the Vorlon fighter on a tap, which keeps its
   held shield). Held down it fires no more. A press up to 0.15 s before the gun is ready still counts, one without the charge is lost. The HUD
   shows no ON or OFF for them. A capital's beams go on and off as before ([§22.18](../capital-ships/flown-capital.md)).
