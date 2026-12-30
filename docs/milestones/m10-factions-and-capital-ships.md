@@ -3,12 +3,7 @@
 **Status:** in progress (resumed 2026-12-13 after M9.6); started 2026-11-20 (Q48).
 Branch `m10`. Every task checks M7 and M8 as built before use.
 
-Read first, by grep: `docs/architecture.md` §14.7, §14.8 (capital ships, the asset framework), §15.4, §15.7 (hull,
-destruction), §17.6, §17.11 (M4's stand-ins), §17.13, §17.14 (the native core, the tier and its hulks), §17.18 (textured
-meshes), §18.10 (turret rows), §18.11 (big hulls for the AI), §18.19 (the radial target menu), §18.30 (texture detail),
-§19.9, §19.10, §19.16 (far representations, the vortex, jump points), §19.18 (the strike carrier) and §20 (compound
-collision D73, section damage); `docs/roadmap.md` ("Required: blast damage and disabled hulks"; L10 and L11);
-`docs/design-references.md`, `docs/assets-capital.md`, `docs/assets-civilian.md`.
+What to read first, by grep: the end of the [hull-task checklist](m10/hull-task-checklist.md).
 
 ## Goal
 
@@ -26,22 +21,13 @@ identification, its length (Q4) and the fighters it launches.
 
 Each hull's faction, role, references and launches are on its task's page, under "Hull".
 
-### Not in M10
-
-- Built already: the Starfury, the raider fighter, the nine M5 civilians, the cargo pod (M7-T33),
-  the jumpgate (M6), Babylon 5 (M7).
-- What stations do (M31, M42, M43, M45) and the mining colony (M24); their models are T289 to T292, T298.
-- Dropped: raider control ship (Q7), second raider carrier (T20).
-
 ## Scope
 
 In: the Goal, by the task table; console, settings and `info.md` kept current.
 
-Out:
-- The Thunderbolt's unlock: M30.
-- M9.5's follow-ups (Q37).
-- Commanding fleets; boarding and salvaging hulks.
-- Story missions with the fleets (a milestone each); voiced lines (M103).
+Out: the Thunderbolt's unlock (M30); M9.5's follow-ups (Q37); commanding fleets, boarding, salvage; story missions with the fleets;
+voiced lines (M103); what stations do (M31, M42, M43, M45), the mining colony (M24); the raider control ship (Q7), a second raider
+carrier (T20).
 
 ## Design
 
@@ -56,10 +42,8 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 - **Tracks** (the table's column): inside a track the order holds; T47 and T48 come last.
 - **Before a hull starts:** T62 (the section measure) for every hull; T61 (the catalogue), T05 (the framework) and T07
   (capitals in the game) for the capitals and big civilians, with T06 for the organic ones; T61 and T03 for the fighters.
-- **Building a fighter (T40, T41, T42 and any later one): read `docs/howto-faction-fighter.md` first** (T91).
-  **Confirm first, confirm last (maintainer, 2026-11-30):** size, nose orientation, light sources, thrust behaviour, rough
-  balance, the guns (positions, bores, bolt colour) and the references and paint scheme read from the fighter's own stills (asked for if missing) are confirmed with the maintainer before building (the recipe's section 0); a fighter's row becomes `done` only after
-  the maintainer's final confirmation.
+- **Building a fighter: read `docs/howto-faction-fighter.md` first** (T91): the maintainer confirms its section 0 before the build and the
+  result at the end; only then does its row become `done`.
 - **Design calls are the maintainer's.** A later question about
   weapons, balance or the ancients goes back to the maintainer.
 - **Tests.** Each task runs the Python and GUT files it touched and its new tests; every push passes the local gate
@@ -377,16 +361,16 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T331](m10/T331.md) | A | Docking shots hold until clear | T110 | Sonnet | in progress |
 | [T332](m10/T332.md) | B | The Omega's hull against its models | T231 | Opus | in progress |
 | [T333](m10/T333.md) | A | An old native library is refused | - | Opus | in progress |
-| [T336](m10/T336.md) | A | The UI review: councils on the menus, the HUD and free flight | - | controller | in progress |
-| [T337](m10/T337.md) | A | Menus: scroll bars, and a debrief that reads well | T336 | Opus | not started |
-| [T338](m10/T338.md) | A | The keyboard map and mouse controls: grouped, explained, easy to set | T336 | Opus | not started |
-| [T339](m10/T339.md) | A | More main menu views: the season 3 and season 4 title flybys | T162 | Opus | not started |
-| [T340](m10/T340.md) | A | The tutorial: targeting, steps already done, the tour's text | T326 | Opus | in progress |
-| [T341](m10/T341.md) | A | Checkpoints in the tutorial and the civilian escort | T340 | Opus | in progress |
+| [T336](m10/T336.md) | A | UI review: councils on menus, HUD, free flight | - | controller | in progress |
+| [T337](m10/T337.md) | A | Menus: scroll bars, a readable debrief | T336 | Opus | not started |
+| [T338](m10/T338.md) | A | Keyboard map and mouse controls: grouped, explained | T336 | Opus | not started |
+| [T339](m10/T339.md) | A | Main menu views after the season 3 and 4 titles | T162 | Opus | not started |
+| [T340](m10/T340.md) | A | Tutorial: targeting, steps already done, tour text | T326 | Opus | in progress |
+| [T341](m10/T341.md) | A | Checkpoints in the tutorial and the escort | T340 | Opus | in progress |
 | [T342](m10/T342.md) | A | The escort's objective ship in the target menu | T326 | Opus | in progress |
-| [T343](m10/T343.md) | A | The small nozzles of the Starfury and the Thunderbolt | T129, T50 | Opus | in progress |
+| [T343](m10/T343.md) | A | Small nozzles of the Starfury and the Thunderbolt | T129, T50 | Opus | in progress |
 | [T344](m10/T344.md) | A | No civilian nozzle glows without thrust | T97 | Opus | in progress |
-| [T345](m10/T345.md) | A | The launch towers' lights in the Cobra bays do not flicker | T140 | Opus | in progress |
+| [T345](m10/T345.md) | A | The launch towers' lights do not flicker | T140 | Opus | in progress |
 | [T346](m10/T346.md) | A | Babylon 5's season 1 defense grid | T150 | Opus | not started |
 | [T347](m10/T347.md) | A | Only Starfuries in the Cobra bay | T313, T334 | Sonnet | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
@@ -410,8 +394,6 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T47](m10/T47.md) | - | Performance and the GPU check | - | - | not needed (M10.5, Q306) |
 | [T90](m10/T90.md) | G | Balance testing and adjustment | tracks A and F, T86, T43, T45, T46, T203, T204 | Opus | in progress |
 | [T48](m10/T48.md) | - | Integration, full suite, docs and acceptance | all | controller | in progress |
-
-"Before a hull starts" (working rules) adds T05, T07, T61.
 
 Shared pages: the [hull-task checklist](m10/hull-task-checklist.md) (T21 to T42, T50 to T60)
 and the indexes for [T08 to T18](m10/T08-T18.md) and [T43 to T47](m10/T43-T47.md).

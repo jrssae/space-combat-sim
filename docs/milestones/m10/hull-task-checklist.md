@@ -162,3 +162,10 @@ On top of it:
   lances"), `docs/assets-fighters.md`, `docs/assets-civilian.md`. Tests on a staged copy with its own native library:
   Rust 442 of 442 (two new in `bolt_kernels`), clippy clean in the touched files; compile check 1 231 scripts; GUT (`GUT_SLOW`) 792 tests over 87 weapon, bolt, hit, beam, AI, tier, parity and catalogue files: 787 passed (new: `test_weapon_lance` 7, `test_lance_fire` 6, the last with a Nial flown by its pilot: it fired from 1 445 m at most and landed 20 of 27 pulses on a still drone), 4 pending (GPU- or balance-gated), 2 failed and neither from this change: `test_beam_landing_parity` fails the same way (982 hits against 1 171) on a copy of HEAD alone, and `test_ship_catalog_doc` on the Omega's row, both reading the shared `assets/generated`, whose Omega is another session's uncommitted rebuild; on the final copy 380 tests over 38 of those files, 378 passed, 1 pending (balance-gated), the catalogue page's Omega row again. Shots (GPU): `references/screenshots/M10-T58 Minbari green beams/`. **(H):** how the pulses look and sound
   (the shot sound and the muzzle flash are still the pulse cannon's) and how the two hulls fight with them.
+
+## Read first, for any M10 task
+
+By grep: `docs/architecture.md` §14.7, §14.8 (capital ships, assets), §15.4, §15.7 (hull, destruction), §17.6, §17.11,
+§17.13, §17.14 (native core, tier, hulks), §17.18 (meshes), §18.10 (turret rows), §18.11 (big hulls for the AI), §18.19 (target
+menu), §18.30 (textures), §19.9, §19.10, §19.16, §19.18 (far ships, jump points, strike carrier) and §20 (collision, section
+damage); `docs/roadmap.md` (L10, L11); `docs/design-references.md`, `docs/assets-capital.md`, `docs/assets-civilian.md`.
