@@ -30,7 +30,8 @@ const ENGINES: Dictionary[StringName, StringName] = {
 	&"vorlon_fighter": &"engine_sky_serpent_vorlon_fighter", &"shadow_fighter": &"engine_shadow_fighter",
 	&"ea_omega": &"engine_capital_burning", &"narn_gquan": &"engine_capital_burning", &"drazi_sunhawk": &"engine_gravitic_small",
 	&"centauri_primus": &"engine_gravitic_medium", &"minbari_sharlin": &"engine_gravitic_large", &"isa_whitestar": &"engine_whitestar",
-	&"isa_victory": &"engine_victory", &"shadow_battlecrab": &"engine_shadow_battlecrab", &"vorlon_heavy_cruiser": &""}
+	&"isa_victory": &"engine_victory", &"shadow_battlecrab": &"engine_shadow_battlecrab", &"vorlon_heavy_cruiser": &"engine_gravitic_large",
+	&"vorlon_destroyer": &"engine_gravitic_large", &"ea_explorer": &"engine_capital_burning", &"drazi_stormfalcon": &""}
 
 
 func after_each() -> void:
