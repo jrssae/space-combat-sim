@@ -2,11 +2,12 @@ class_name CapitalWeaponSounds
 extends RefCounted
 ## The capitals' beams, missiles, torpedoes and mines, heard as each hull names them (`HullSounds`, `sounds.guns`; `none` is silent):
 ## - a **beam** (`CapitalBeams.events`) at its emitter from its start to its end, going along with its ship. One that outlasts its
-##   sound repeats the sound's middle; one that goes off early fades out, and a sound that is in its last moments rings to its end.
+##   sound repeats the sound's middle, unless the sound is a short shot (`REPEAT_LEAST_S`), which is heard once; one that goes off early fades out, and a sound that is in its last moments rings to its end.
 ## - a **missile or torpedo** as it leaves its cell (`CapitalGuns.missile_launched`), a **mine** as it leaves its ship
 ##   (`MineLayers.dropped`), those of one salvo as one sound.
+## - the **charging** of a gun that takes all its ship's power (`main_gun_charge`), timed to end as the shot goes.
 ##
-## They play on the `AudioDirector`'s pooled voices, only within earshot, and a ship is one voice a weapon. All together hold at most
+## They play on the `AudioDirector`'s pooled voices, only within earshot (the player's own ship's always), and a ship is one voice a weapon. All together hold at most
 ## `VOICES`: when those are taken a nearer one takes the farthest's, and the player's own ship always gets one and never loses it. No
 ## other sound steals a voice they hold, or a beam would be cut off by the first volley of a big fight.
 
@@ -19,6 +20,8 @@ const RING_S: float = 0.7
 ## A beam still on at `REPEAT_AT` of its sound goes back to `REPEAT_FROM` of it.
 const REPEAT_AT: float = 0.75
 const REPEAT_FROM: float = 0.3
+## A shorter sound is never repeated: a fraction of a second over and over is a buzz.
+const REPEAT_LEAST_S: float = 1.0
 
 
 ## One sound that plays: its voice, whose it is, and where on the ship it sits.
@@ -36,6 +39,7 @@ class Held:
 
 var _audio: AudioDirector = null
 var _held: Array[Held] = []
+var _charging: Dictionary[int, float] = {}  # by ship: when its main gun's charge is to be heard, sim time
 var _last_launch: Dictionary[int, float] = {}  # by voice owner: when its last launch was heard
 
 
@@ -47,6 +51,7 @@ func connect_beams(beams: CapitalBeams) -> void:
 	if beams != null and not beams.events.started.is_connected(_on_beam_started):
 		beams.events.started.connect(_on_beam_started)
 		beams.events.ended.connect(_on_beam_ended)
+		beams.main_gun_charging.connect(_on_main_gun_charging)
 
 
 func connect_guns(guns: CapitalGuns) -> void:
@@ -66,6 +71,10 @@ func count() -> int:
 
 ## Once a frame: lets go of the sounds that ended, and moves the beams' along with their ships. Its work is one unit a held voice.
 func update() -> void:
+	for id: int in _charging.keys():
+		if SimClock.now() >= _charging[id]:
+			_charging.erase(id)
+			_start_charge(id)
 	for i: int in range(_held.size() - 1, -1, -1):
 		var held: Held = _held[i]
 		if not _plays(held):
@@ -78,7 +87,7 @@ func update() -> void:
 			held.voice.global_position = ship.global_transform * held.local
 			held.voice.reset_physics_interpolation()
 		var length_s: float = held.stream.get_length()
-		if held.on and held.voice.get_playback_position() >= REPEAT_AT * length_s:
+		if held.on and length_s >= REPEAT_LEAST_S and held.voice.get_playback_position() >= REPEAT_AT * length_s:
 			held.voice.play(REPEAT_FROM * length_s)
 
 
@@ -100,6 +109,19 @@ func _on_beam_ended(weapon: String, ship_id: int) -> void:
 				_audio.voices.fade_out(owner, FADE_S)
 
 
+# The charge is longer than its sound, which leads into the shot: it waits until the rest of the charge is as long.
+func _on_main_gun_charging(ship: CapitalShip, left_s: float) -> void:
+	var sound: StringName = HullSounds.sound(ship.type_id, HullSounds.MAIN_GUN_SLOT, &"")
+	if _audio.has_sound(sound):
+		_charging[ship.get_instance_id()] = SimClock.now() + maxf(left_s - _audio.length_of(sound), 0.0)
+
+
+func _start_charge(ship_id: int) -> void:
+	var gun: MainGun = MainGun.of(_ship(ship_id))
+	if gun != null and gun.charge > 0.0:
+		_play(HullSounds.sound(gun.ship.type_id, HullSounds.MAIN_GUN_SLOT, &""), gun.meeting_point(), HullSounds.MAIN_GUN_SLOT, ship_id, true, false)
+
+
 func _on_launched(at: Vector3, weapon: String, ship_id: int) -> void:
 	var owner: int = owner_of(ship_id, weapon)
 	var now: float = SimClock.now()
@@ -112,9 +134,14 @@ func _on_launched(at: Vector3, weapon: String, ship_id: int) -> void:
 # Plays what `ship_id`'s hull names for `weapon` at `at`; whether it did.
 func _start(at: Vector3, weapon: String, ship_id: int, rides: bool, on: bool) -> bool:
 	var ship: CapitalShip = _ship(ship_id)
-	var sound: StringName = HullSounds.gun(ship.type_id, weapon) if ship != null else &""
-	if sound == &"" or not _audio.has_sound(sound):
+	return ship != null and _play(HullSounds.gun(ship.type_id, weapon), at, weapon, ship_id, rides, on)
+
+
+# Plays `sound` as `ship_id`'s for `weapon` at `at`; whether it did.
+func _play(sound: StringName, at: Vector3, weapon: String, ship_id: int, rides: bool, on: bool) -> bool:
+	if not _audio.has_sound(sound):
 		return false
+	var ship: CapitalShip = _ship(ship_id)
 	var held := Held.new()
 	held.owner = owner_of(ship_id, weapon)
 	held.own = _audio.is_own(ship)
@@ -122,7 +149,9 @@ func _start(at: Vector3, weapon: String, ship_id: int, rides: bool, on: bool) ->
 	if from != null and ShotCull.within(from as Vector3, at, ShotCull.SOUND_RANGE_M) and not _make_room(held, at, from as Vector3):
 		_audio.shots_culled += 1
 		return false
-	held.voice = _audio.play_shot(sound, at, GunSounds.volume_db(sound), GunSounds.jitter(), held.owner)
+	# The bow of the longest hulls is out of earshot of their own chase camera: the player's own ship is heard all the same.
+	held.voice = _audio.play_shot(sound, at, GunSounds.volume_db(sound), GunSounds.jitter(), held.owner,
+			AudioDirector.VOICE_RANGE_M if held.own else ShotCull.SOUND_RANGE_M)
 	if held.voice == null:
 		return false
 	_audio.voices.keep(held.voice)

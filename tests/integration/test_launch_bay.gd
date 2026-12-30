@@ -180,6 +180,21 @@ func test_the_wingmen_launch_from_the_next_doors_in_the_wave_order() -> void:
 			"and has left its rack")
 
 
+func test_a_launch_is_heard_the_doors_the_drop_the_arm_and_the_doors_again() -> void:
+	await _start()
+	var heard: Array[StringName] = []
+	for _i: int in 2400:
+		await _ticks(1)
+		for sound: StringName in LaunchDirector.SOUND_OF.values():
+			if not heard.has(sound) and main.audio.times_played(sound) > 0:
+				heard.append(sound)
+		if main.launches.launches.is_empty():
+			break
+	assert_eq(heard, [&"cobra_bay_doors_open", &"cobra_bay_fighter_launch", &"cobra_bay_arm_retracts", &"cobra_bay_doors_close"] as Array[StringName])
+	for sound: StringName in heard:
+		assert_between(main.audio.times_played(sound), 1, 4, "%s: at most once for each of the four fighters" % sound)
+
+
 func test_the_doors_toothed_leaves_slide_apart_for_the_launch_and_shut_after() -> void:
 	# M8-T02: the player's door (Alpha 3) through its launch: shut, sliding, open for the ejection, sliding, shut; and the ripple.
 	await _start()

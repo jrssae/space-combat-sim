@@ -61,7 +61,7 @@ var lit: bool = true:
 			_join_rig()
 		elif _active:
 			_leave_rig()
-## No arrival sound on this opening (a pool keeps a wave of points from all sounding at once).
+## No sound on this opening (a pool keeps a wave of points from all sounding at once).
 var muted: bool = false
 ## Drawn by its pool (`update_visuals_for`), not by its own `_process`.
 var driven: bool = false:
@@ -131,7 +131,7 @@ static var forced_level: int = -1
 var funnel: MeshInstance3D = null
 var flash_quad: MeshInstance3D = null
 var emitter: LightEmitter = null
-var sound: AudioStreamPlayer3D = null
+var sound: VortexSound = null  # null for one made without sound
 
 var _active: bool = false
 var _formed: bool = false  # this opening has formed (its ships swept)
@@ -148,7 +148,6 @@ var spared_version: int = 0
 var _materials: Array[ShaderMaterial] = []  # by direction, shared with every vortex of these colours
 var _colours: Dictionary = DEFAULT_COLOURS.duplicate()
 var _rig: LightRig = null
-var _sounded: bool = false
 var _drawing := VortexDrawing.new()
 var _throat: float = 0.24
 var _closing_flash: ShaderMaterial = null  # the opener's round flash as it closes, shared like the starburst's
@@ -209,14 +208,7 @@ func setup(vortex_data: Dictionary = {}, with_sound: bool = true) -> void:
 	emitter = LightEmitter.new("jump_vortex", LightEmitter.PRIORITY_EXPLOSION, Color.WHITE, 0.0, 600.0)
 	emitter.anchor = self
 	if with_sound:
-		sound = AudioStreamPlayer3D.new()
-		sound.name = "Sound"
-		sound.bus = AudioDirector.BUS
-		sound.unit_size = SoundMix.UNIT_SIZE_M[&"jump_in"]
-		sound.max_distance = 15000.0
-		sound.volume_db = SoundMix.level_db(&"jump_in")
-		sound.stream = VortexParts.jump_sound()
-		add_child(sound)
+		sound = VortexSound.new(self)
 	_hide_all()
 
 
@@ -294,7 +286,8 @@ func open(p_direction: Direction, hold_s: float = VortexTiming.DEFAULT_HOLD_S, l
 	_out.clear()
 	_let_off.clear()
 	spared_version += 1
-	_sounded = false
+	if sound != null:
+		sound.begin()
 	openings += 1
 	funnel.material_override = _materials[direction]
 	emitter.color = (_colours[DIRECTION_NAMES[direction]][1] as Color)
@@ -358,6 +351,8 @@ func left_s() -> float:
 ## Ends the opening at once, with no close (a pool taking its oldest point back).
 func stop() -> void:
 	_active = false
+	if sound != null:
+		sound.stop()
 	_let_drive_go()
 	_leave_rig()
 	_hide_all()
@@ -375,6 +370,12 @@ func spare(body: Node) -> void:
 	if body != null and not _spared.has(body.get_instance_id()):
 		_spared[body.get_instance_id()] = true
 		spared_version += 1
+
+
+## A ship goes through its ring at `at` (World): heard there.
+func sound_passage(at: Vector3) -> void:
+	if sound != null and not muted:
+		sound.passage(at, direction, age_s)
 
 
 ## `body` has come out of it and flies on by itself: nothing spares it from the walls any more, and its pilot keeps out of the funnel.
@@ -514,10 +515,8 @@ func advance(delta: float) -> void:
 	if _formed and not _close_swept and now >= VortexTiming.Phase.END_FLASH:
 		_close_swept = true
 		close_kills += VortexHazard.sweep(self)
-	if not _sounded and age_s >= timing.lead_s:
-		_sounded = true
-		if not muted and sound != null and sound.stream != null and direction == Direction.ARRIVAL and is_inside_tree():
-			sound.play()
+	if sound != null and not muted:
+		sound.follow(timing, age_s, not own_point)
 	if timing.is_done(age_s):
 		stop()
 

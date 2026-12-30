@@ -7,7 +7,7 @@ func test_every_sound_played_has_a_level() -> void:
 	var names: Array[StringName] = []
 	names.append_array(AudioDirector.SOUND_NAMES)
 	names.append_array(AudioDirector.UI_SOUND_NAMES)
-	names.append(&"jump_in")
+	names.append_array(AudioDirector.PICK_NAMES)
 	for sound: StringName in names:
 		assert_true(SoundMix.LEVEL_DB.has(sound), "%s has a mix level" % sound)
 
@@ -23,6 +23,8 @@ func test_the_mix_keeps_its_order() -> void:
 	assert_gt(at.call(&"main_burst"), at.call(&"pulse_fire"))
 	assert_gt(at.call(&"pulse_fire"), at.call(&"rcs_burst"))
 	assert_gt(at.call(&"ui_accept"), at.call(&"radio_open"))
+	assert_gt(at.call(&"ui_accept"), at.call(&"ui_move"))
+	assert_gt(at.call(&"engine_starfury"), at.call(&"engine_maneuvering_jets"))
 	assert_eq(at.call(&"no_such_sound"), 0.0, "an unlisted sound plays at the reference")
 
 
@@ -54,7 +56,7 @@ func test_a_capital_going_up_carries_farther_and_is_no_louder_up_close() -> void
 
 
 func test_every_3d_kind_has_a_unit_size() -> void:
-	for kind: StringName in [&"shot", &"capital_blast", &"pod", &"rcs", &"jump_in"]:
+	for kind: StringName in [&"shot", &"capital_blast", &"pod", &"rcs", &"jump_point"]:
 		assert_gt(SoundMix.UNIT_SIZE_M.get(kind, 0.0), 0.0, String(kind))
 	for sound: StringName in SoundMix.VOICE_KIND:
 		assert_true(SoundMix.UNIT_SIZE_M.has(SoundMix.VOICE_KIND[sound]), String(sound))

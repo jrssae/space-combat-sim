@@ -38,7 +38,7 @@ func _voices_playing(sound_name: StringName) -> Array[AudioStreamPlayer3D]:
 
 
 func test_every_sound_loads() -> void:
-	for sound_name: StringName in AudioDirector.SOUND_NAMES:
+	for sound_name: StringName in AudioDirector.SOUND_NAMES + AudioDirector.PICK_NAMES + AudioDirector.UI_SOUND_NAMES:
 		assert_true(main.audio.has_sound(sound_name), "%s loaded (run scripts/gen_assets.sh, then import)" % sound_name)
 
 
@@ -105,10 +105,10 @@ func test_a_players_shot_makes_a_pulse_sound_and_a_raiders_shot_a_raider_sound()
 	assert_false(_voices_playing(&"pulse_fire").is_empty())
 	DebugConsole.registry.execute("spawn raider 400")
 	var raider: Combatant = main.ships.alive(ShipPool.DEFAULT_TYPE)[0]
-	var raider_before: int = main.audio.times_played(&"raider_fire")
+	var raider_before: int = main.audio.times_played(&"raider_fighter_gun")
 	raider.cannon.set_combat_command(cmd)
 	raider.cannon.step(SimClock.now() + 3.0)
-	assert_eq(main.audio.times_played(&"raider_fire"), raider_before + 1)
+	assert_eq(main.audio.times_played(&"raider_fighter_gun"), raider_before + 1)
 
 
 func test_a_shot_beyond_earshot_takes_no_voice() -> void:
@@ -140,14 +140,14 @@ func test_an_ai_cannon_on_the_bolt_rows_is_heard_on_every_shot() -> void:
 	var sim: SimCore = SimCore.current()
 	assert_not_null(sim, "the main scene runs the core")
 	assert_true(raider.cannon.on_kernel(), "the AI cannon fires through the kernel (bolt rows)")
-	var before: int = main.audio.times_played(&"raider_fire")
+	var before: int = main.audio.times_played(&"raider_fighter_gun")
 	var owned_before: int = int(sim.core.owned_bolts())
 	var shots: Array[int] = [0]
 	raider.cannon.shot_fired.connect(func(_i: int, _at: Vector3) -> void: shots[0] += 1)
 	await _ticks(45)  # past the raider gun's interval: at least one more shot
 	assert_gt(shots[0], 0, "it fired")
 	assert_gt(int(sim.core.owned_bolts()), owned_before, "its bolts are rows, not nodes")
-	assert_eq(main.audio.times_played(&"raider_fire") - before, shots[0], "every shot was heard")
+	assert_eq(main.audio.times_played(&"raider_fighter_gun") - before, shots[0], "every shot was heard")
 
 
 func test_hits_and_explosions_are_heard_where_they_happen() -> void:
@@ -317,13 +317,16 @@ func test_a_ship_plays_the_shot_its_hull_names() -> void:
 	DirAccess.remove_absolute(RENAMED_CATALOGUE)
 
 
-func test_the_raiders_play_the_starfury_shot_three_semitones_up() -> void:
+func test_a_sentri_plays_the_starfury_shot_three_semitones_up() -> void:
 	var cmd := CombatCommand.new()
 	cmd.fire = true
-	DebugConsole.registry.execute("spawn raider 400")
-	var raider: Combatant = main.ships.alive(ShipPool.DEFAULT_TYPE)[0]
-	raider.cannon.set_combat_command(cmd)
-	raider.cannon.step(SimClock.now() + 3.0)
+	var sentri: Combatant = ShipAssembly.build(ShipCatalog.spec_for(&"centauri_sentri"), main.world, main.projectiles, {
+		ShipAssembly.OPT_FACTION: Factions.RAIDERS, ShipAssembly.OPT_LEAN: true})
+	main.world.spawn(sentri.ship, main.world.to_universe(main.ship.global_position + Vector3(0.0, 0.0, -400.0)))
+	main.audio.watch_ship(sentri)
+	await _ticks(1)
+	sentri.cannon.set_combat_command(cmd)
+	sentri.cannon.step(SimClock.now() + 3.0)
 	var voices: Array[AudioStreamPlayer3D] = _voices_playing(&"raider_fire")
 	assert_false(voices.is_empty())
 	var stream: AudioStreamWAV = voices[0].stream as AudioStreamWAV

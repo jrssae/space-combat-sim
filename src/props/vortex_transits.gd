@@ -267,6 +267,7 @@ func count() -> int:
 ## It holds at its peak `hold_s` before it fades (one flash per ship, never a train of them).
 func flash(vortex: JumpVortex, at: Vector3, hold_s: float = 0.0, rise_s: float = VortexTransit.FLASH_RISE_S) -> void:
 	flashes.add(vortex, at, hold_s, rise_s)
+	vortex.sound_passage(at)
 	_sync_processing()
 
 

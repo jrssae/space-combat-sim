@@ -31,16 +31,19 @@ func test_every_shot_is_within_four_percent_of_its_pitch() -> void:
 		assert_between(GunSounds.jitter(), 0.96, 1.04)
 
 
-func test_the_grids_light_turrets_have_their_own_pulse_and_capital_light_guns_keep_theirs() -> void:
-	assert_eq(StationGrid.SOUND_NAME[StationGrid.Kind.LIGHT], &"grid_light_pulse")
+func test_the_station_grid_has_its_own_guns() -> void:
+	for kind: StationGrid.Kind in [StationGrid.Kind.LIGHT, StationGrid.Kind.RAPID]:
+		assert_eq(StationGrid.SOUND_NAME[kind], &"station_grid_light_gun")
 	assert_eq(GunSounds.of_weapon("ea_pulse_light"), &"gun_light", "a capital's light gun is not the grid's")
-	assert_eq(StationGrid.SOUND_NAME[StationGrid.Kind.HEAVY], &"gun_heavy", "the grid's heavy guns keep theirs")
-	assert_eq(SoundMix.level_db(&"grid_light_pulse"), SoundMix.level_db(&"gun_light"), "mixed as the sound it replaces")
+	assert_eq(StationGrid.SOUND_NAME[StationGrid.Kind.HEAVY], &"station_grid_heavy_gun")
+	assert_eq(SoundMix.level_db(&"station_grid_light_gun"), SoundMix.level_db(&"gun_light"), "mixed as a light gun")
+	for kind: StationGrid.Kind in StationGrid.SOUND_PITCH:
+		assert_eq(StationGrid.SOUND_PITCH[kind], 1.0, "each at the pitch it was picked at")
 
 
 func test_every_gun_sound_is_one_the_director_loads() -> void:
 	for sound: StringName in GunSounds.BY_KIND.values() + GunSounds.BY_WEAPON.values():
 		assert_true(AudioDirector.SOUND_NAMES.has(sound), String(sound))
 	for kind: StationGrid.Kind in StationGrid.SOUND_NAME:
-		assert_true(AudioDirector.SOUND_NAMES.has(StationGrid.SOUND_NAME[kind]), String(StationGrid.SOUND_NAME[kind]))
+		assert_true(AudioDirector.PICK_NAMES.has(StationGrid.SOUND_NAME[kind]), String(StationGrid.SOUND_NAME[kind]))
 	assert_eq(StationGrid.SOUND_NAME[StationGrid.Kind.INTERCEPTOR], &"interceptor_fire", "the batteries keep their pulse")

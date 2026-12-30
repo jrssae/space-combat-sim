@@ -1,7 +1,7 @@
 extends GutTest
 ## A capital's event sounds (`CapitalSounds`) in the real main scene: a Hyperion launching a Starfury asks for its hull's
 ## `launch` and `bay_doors` sounds once an event, where they happen; its break-up asks for `breakup` at each section's blast,
-## leaving the first to a hull's `death` sound; a slot at `none`, as every hull has now, is silent; a ship that is gone is no
+## leaving the first to a hull's `death` sound; a slot at `none` is silent; a ship that is gone is no
 ## error; a crowd of launches stays within the voices; beyond earshot takes none. The sounds here are the test's own.
 
 const HULL: StringName = &"ea_hyperion"
@@ -57,12 +57,12 @@ func _silence() -> AudioStreamWAV:
 
 
 # The catalogue with the test's sounds in the hull's event slots, and `death` in its death's.
-func _name_sounds(death: String = "none") -> void:
+func _name_sounds(death: String = "none", launch: String = String(LAUNCH), doors: String = String(DOORS), breakup: String = String(BREAKUP)) -> void:
 	var parsed: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ShipCatalog.FILE))
 	for entry: Dictionary in parsed["ships"]:
 		if entry["id"] == String(HULL):
-			(entry["sounds"] as Dictionary).merge({"launch": String(LAUNCH), "bay_doors": String(DOORS),
-					"breakup": String(BREAKUP), "death": death}, true)
+			(entry["sounds"] as Dictionary).merge({"launch": launch, "bay_doors": doors,
+					"breakup": breakup, "death": death}, true)
 	var file := FileAccess.open(CATALOGUE, FileAccess.WRITE)
 	file.store_string(JSON.stringify(parsed))
 	file.close()
@@ -181,6 +181,7 @@ func test_a_break_up_is_heard_at_each_sections_blast_the_first_as_the_death() ->
 
 
 func test_a_slot_at_none_is_silent() -> void:
+	_name_sounds("none", "none", "none", "none")
 	var cap: CapitalShip = _hyperion()
 	if cap == null:
 		return

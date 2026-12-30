@@ -230,37 +230,25 @@ over from the 8 km station it replaced (the lights, the tour's stops, the wings'
 
 ## `sfx_combat`
 
-The combat sounds (M2-T12, reshaped by M5-T18 and T19 on the reference in docs/design-references.md "Combat sounds"): seventeen
-mono 16-bit 48 kHz WAVs at the reference loudness (`core/loudness.py`), byte-identical per seed. Twelve are synthesised with
-NumPy; five are the maintainer's ElevenLabs picks, read from `sources/elevenlabs_sfx/` (its README has each prompt and
-generation id) and only brought to the reference loudness: `hit_hull`, `grid_light_pulse`, `mine_detonate`, `warning_beep`,
-`target_blip`.
-
-- `pulse_fire`, `raider_fire`: the Starfury's and the raiders' guns, a click and a held, inharmonic FM cluster, cut hard.
-- `hit_hull`: a bolt striking a hull. `grid_light_pulse`: a light turret of the Babylon 5 grid firing (capital light guns keep
-  `gun_light`). `mine_detonate`: a mine going off. `explosion`: a boom, swept noise and crackle.
-  `explosion_capital`: the same blast for a capital ship, 4.5 s and about two thirds of an octave down.
-- `main_burst`, `rcs_burst`: seamless loops for the per-thruster engine voices, a main pod's roar (400 Hz-16 kHz, loudest
-  at 4-8 kHz) and an attitude jet's hiss (2-16 kHz). Nothing below 300 Hz.
-- `warning_beep`, `target_blip`: the hull warning and the target-selected blip.
+The combat sounds made by code: eleven mono 16-bit 48 kHz WAVs at the reference loudness (`core/loudness.py`), byte-identical per
+seed: `pulse_fire`, `raider_fire`, `turret_fire`, `gun_light`, `gun_medium`, `gun_railgun`, `gun_heavy`, `main_burst`, `rcs_burst`,
+`weld_arc` and `mine_detonate`. The guns are `sfx_gun.WEAPONS`,
+the Starfury's shot pitched and lengthened; `main_burst` and `rcs_burst` are seamless loops with nothing below 300 Hz.
+`mine_detonate` is read from `sources/elevenlabs_sfx/` (its README has the prompt) and only brought to the reference loudness.
 
 Its manifest has `kind` `audio`, a `sounds` object (file, samples, sample rate, duration, peak, loudness, and `loop_begin` /
-`loop_end` for the two loops, seamless by construction) and no `lods`.
+`loop_end` for the loops, seamless by construction) and no `lods`.
+
+## `sfx_picks`
+
+The 77 sounds the maintainer picked by ear, most of them clips of the show: read from `sources/sound_picks/`, whose README says what
+each plays for, where it comes from and who holds the rights, and only brought to the reference loudness. The engines and
+`jump_point_held` loop. Same manifest shape as `sfx_combat`. `AudioDirector` plays a pick by its file's name; `SoundMix` has its level.
 
 ## `sfx_ui`
 
-The menu sounds (M5-T02, D57) and the comms squelches (M5-T06, D53): five mono 16-bit 48 kHz WAVs at the reference loudness,
-byte-identical per seed. `ui_move` (a quiet 45 ms tick), `ui_accept` (two notes rising) and `ui_back` (two notes falling) are
-plain sine tones. `radio_open` (0.18 s) and `radio_close` (0.09 s) frame each comms line; they are the maintainer's
-ElevenLabs picks from `sources/elevenlabs_sfx/`, only brought to the reference loudness. `AudioDirector` loads them beside
-`sfx_combat` and plays them with `play_ui`. Same manifest shape as `sfx_combat`, no loops.
-
-## `sfx_world`
-
-Sounds of the world itself (M5-T05, D51): one mono 16-bit 48 kHz WAV, peak -1.5 dBFS, byte-identical per seed. `jump_in`
-(1.6 s), a jump point opening (Q12): noise rising through four bands and a sine gliding up three octaves to the opening at
-0.8 s, then a bright FM chord over a short thump that dies away. A jump vortex plays it with an arrival's centre flash (M6-T19; M5's `JumpArrival` did before). Same manifest shape as
-`sfx_combat`, no loops.
+The comms squelches: `radio_open` (0.18 s) and `radio_close` (0.09 s) frame each comms line, read from
+`sources/elevenlabs_sfx/` and only brought to the reference loudness. The menu's own sounds are in `sfx_picks`.
 
 ## `sky_default`
 
