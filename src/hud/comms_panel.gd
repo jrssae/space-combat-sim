@@ -12,7 +12,6 @@ extends CanvasLayer
 const LAYER: int = 41
 const PLATE_COLOR: Color = Color(0.0, 0.0, 0.0, 0.62)
 const TEXT_COLOR: Color = Color(0.94, 0.98, 0.96)
-const SHADOW_COLOR: Color = Color(0.0, 0.0, 0.0, 0.85)
 ## The squelches' variation on their `SoundMix` level (which already sits them under the menu sounds and a voice).
 const SQUELCH_DB: float = 0.0
 
@@ -34,10 +33,13 @@ var lines_shown: int = 0
 var device_source: Callable = Callable()
 ## Returns the boxes (Array[Rect2], window pixels) of the text on the picture that a line must not cover.
 var keep_clear: Callable = Callable()
+## Returns whether the pilot looks out of the cabin (the plate then stands at the top of the view); unset, never.
+var cockpit_source: Callable = Callable()
 
 var _canvas: CommsCanvas = null
 # The boxes the last draw kept clear of.
 var _cleared: Array[Rect2] = []
+var _in_cockpit: bool = false
 
 
 ## Gives the panel the queue to show, the book that names the speakers and the audio director for the squelches.
@@ -93,7 +95,8 @@ func callsign() -> String:
 func paint(canvas: Control) -> void:
 	if not is_showing():
 		return
-	var layout: CommsLayout = CommsLayout.compute(canvas.size)
+	_in_cockpit = _is_cockpit()
+	var layout: CommsLayout = CommsLayout.compute(canvas.size, _in_cockpit)
 	var font: Font = HudPainter.font()
 	var text: String = shown_text()
 	var width: float = layout.text_width()
@@ -106,10 +109,11 @@ func paint(canvas: Control) -> void:
 	canvas.draw_rect(Rect2(plate.position, Vector2(maxf(3.0 * layout.scale, 2.0), plate.size.y)), color, true)
 	var left: float = plate.position.x + layout.pad_px
 	var callsign_at := Vector2(left, plate.position.y + layout.pad_px + float(layout.callsign_px))
-	_text(canvas, font, name_text, callsign_at, layout.callsign_px, color)
+	GameFonts.draw_shadowed(canvas, font, callsign_at, name_text, layout.callsign_px, color)
 	var text_at := Vector2(left, plate.position.y + layout.pad_px + float(layout.callsign_px) * CommsLayout.CALLSIGN_ROW
 			+ font.get_ascent(layout.text_px))
-	canvas.draw_multiline_string(font, text_at + Vector2(1.5, 1.5), text, HORIZONTAL_ALIGNMENT_LEFT, width, layout.text_px, -1, SHADOW_COLOR)
+	canvas.draw_multiline_string_outline(font, text_at, text, HORIZONTAL_ALIGNMENT_LEFT, width, layout.text_px, -1,
+			GameFonts.outline_px(layout.text_px), GameFonts.SHADOW_COLOR)
 	canvas.draw_multiline_string(font, text_at, text, HORIZONTAL_ALIGNMENT_LEFT, width, layout.text_px, -1, TEXT_COLOR)
 	drawn_plate = plate
 	drawn_callsign = name_text
@@ -130,12 +134,28 @@ func shown_text() -> String:
 func _process(_delta: float) -> void:
 	if not is_showing():
 		return
-	if (queue.current.text.contains(ControlText.OPEN) and shown_text() != drawn_text) or _boxes_to_clear() != _cleared:
+	if (queue.current.text.contains(ControlText.OPEN) and shown_text() != drawn_text) or _boxes_to_clear() != _cleared or _is_cockpit() != _in_cockpit:
 		_redraw()
 
 
 func _boxes_to_clear() -> Array[Rect2]:
 	return keep_clear.call() if keep_clear.is_valid() else ([] as Array[Rect2])
+
+
+func _is_cockpit() -> bool:
+	return bool(cockpit_source.call()) if cockpit_source.is_valid() else false
+
+
+## Shares what every panel of a flight reads of it: the pilot's device, the view and the text that stands on the picture.
+func follow(services: GameServices) -> void:
+	keep_clear = services.text_on_picture
+	device_source = services.pilot_device
+	cockpit_source = services.sees_the_cabin
+
+
+## The plate as drawn last while a line shows, else an empty rect.
+func plate_now() -> Rect2:
+	return drawn_plate if is_showing() else Rect2()
 
 
 func _unbind() -> void:
@@ -178,11 +198,6 @@ func _speaker() -> DialogBook.Speaker:
 func _color() -> Color:
 	var speaker: DialogBook.Speaker = _speaker()
 	return CommsLayout.faction_color(speaker.faction, viewer_faction) if speaker != null else TEXT_COLOR
-
-
-func _text(canvas: Control, font: Font, text: String, baseline: Vector2, size: int, color: Color) -> void:
-	canvas.draw_string(font, baseline + Vector2(1.5, 1.5), text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, SHADOW_COLOR)
-	canvas.draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, color)
 
 
 ## The control the panel draws on, full window.

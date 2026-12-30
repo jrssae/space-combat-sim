@@ -77,7 +77,8 @@ func _jump_at(speed: float) -> void:
 	assert_almost_eq(main.gates.request_range_m(gate), reach, reach * 0.02, "%.0f m/s: offered from %.1f km" % [speed, reach / 1000.0])
 	assert_not_null(main.interactions.offer(), "the hold is offered at the speed-scaled reach")
 	assert_not_null(main.interactions.cue(), "and the cue shows")
-	assert_string_contains(main.interactions.prompt_line(), "m/s", "the status line carries the closing speed")
+	assert_string_ends_with(main.interactions.prompt_line(), "ON COURSE", "the status line says how the approach stands")
+	assert_string_contains(main.interactions.cue().readout_text(), "m/s", "and the target's mark its closing speed")
 	source.hold(InputAdapter.AUTOTRACK)
 	for i: int in 140:
 		await _ticks(1)

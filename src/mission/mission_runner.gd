@@ -115,9 +115,7 @@ func _ready() -> void:
 	comms = CommsPanel.new()
 	add_child(comms)
 	comms.bind(api.dialog, api.dialog_book, services.audio)
-	comms.keep_clear = services.text_on_picture
-	comms.device_source = func() -> InputSource.Device: return services.input_source.device if services.input_source != null \
-			else InputSource.Device.PAD
+	comms.follow(services)
 	skip_prompt = SkipPrompt.new()
 	add_child(skip_prompt)
 	_load_checks()
@@ -206,7 +204,7 @@ func objective_targets() -> Array[Dictionary]:
 			var point: UniversePos = subject["point"]
 			rows.append({"label": String(objective["id"]), "target_id": 0, "point": point, "position": services.world.universe_to_local(point)})
 		for row: Dictionary in rows:
-			row["text"] = HudLayout.objective_text(objective)
+			row["text"] = HudStatusLayout.objective_text(objective)
 			out.append(row)
 	return out
 
@@ -248,7 +246,7 @@ func _show_skip_prompt() -> void:
 	if skip_prompt == null:
 		return
 	var offered: bool = opening_skip_offered()
-	skip_prompt.text = SkipPrompt.prompt_text(BindingNames.of_action(InputAdapter.AUTOTRACK)) if offered else ""
+	skip_prompt.text = SkipPrompt.prompt_text(services.control_name(InputAdapter.AUTOTRACK)) if offered else ""
 	if not offered:
 		skip_prompt.progress = 0.0
 
@@ -259,7 +257,7 @@ func _show_hint() -> void:
 		return
 	var open: ControlCheck = api.checks.current
 	hint.label = open.label if open != null else ""
-	hint.buttons = ControlHintText.bindings(open) if open != null else ""
+	hint.buttons = ControlHintText.on_device(open, services.pilot_device()) if open != null else ""
 	if hint.buttons.is_empty() and open != null:
 		hint.buttons = ControlHintText.UNBOUND
 	hint.progress = open.progress if open != null else 0.0

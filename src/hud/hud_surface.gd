@@ -6,7 +6,7 @@ extends RefCounted
 ## The instruments, by the name `items` lists them.
 const BORESIGHT: StringName = &"boresight"
 const VELOCITY: StringName = &"velocity"
-## The target's brackets, or its edge arrow, and the lead diamond: what must line up with the world.
+## The target's brackets, or its edge arrow, and the lead mark: what must line up with the world.
 const TARGET_MARKS: StringName = &"target_marks"
 ## The target's name, range and hull bar under its brackets.
 const TARGET_LABEL: StringName = &"target_label"
@@ -37,6 +37,12 @@ const REPAIRS: StringName = &"repairs"
 const INTERACT: StringName = &"interact"
 ## The protected ships' hull bars under the objectives (M7-T54): on the window in both views, only while a mission names one.
 const ESCORT: StringName = &"escort"
+## The arcs toward whoever just hit the ship: on the window in both views, only while a hit shows.
+const HIT: StringName = &"hit"
+## The dark plates behind the chase view's gauges.
+const PLATES: StringName = &"plates"
+## The gauges in the chase view's corners: the HUD draws them fainter there (`settings.hud_chase_opacity`), everything else at full strength.
+const GAUGES: Array[StringName] = [SPEED, HULL_BAR, FUEL_BAR, CHARGE_BAR, RUNNING_LIGHTS, RADAR, DRIFT, OWN_SILHOUETTE, TARGET_SILHOUETTE]
 ## The whole HUD in one place, as the chase view draws it, in drawing order.
 const ALL_ITEMS: Array[StringName] = [BORESIGHT, VELOCITY, TARGET_MARKS, TARGET_LABEL, WAYPOINT, GRID, SPEED, HULL_BAR, FUEL_BAR, CHARGE_BAR,
 		RUNNING_LIGHTS, RADAR, DRIFT, OWN_SILHOUETTE, TARGET_SILHOUETTE, TRACKING, STATUS, ACK, ROSTER]
@@ -54,18 +60,21 @@ var speed_text_width: float = 0.0
 ## The most REF and ALT lines there is room for (0: any): with more, REF is not wrapped but drawn smaller on one line.
 var speed_max_lines: int = 0
 ## The speed's size in pixels at this surface's scale.
-var speed_size: float = 22.0
+var speed_size: float = 26.0
 ## The drift sphere: a ship-frame sphere with an arrow along the direction of travel.
 var drift_centre: Vector2 = Vector2.ZERO
 var drift_radius_px: float = 0.0
+var plates: Array[Rect2] = []
 var own_silhouette_rect: Rect2 = Rect2()
 var target_silhouette_rect: Rect2 = Rect2()
 var hull_rect: Rect2 = Rect2()
 var fuel_rect: Rect2 = Rect2()
 var charge_rect: Rect2 = Rect2()
-## The bars' captions, and whether the hull bar also shows its number: larger where the bar is the only one in view.
-var bar_caption_size: float = 14.0
-var bar_percent: bool = false
+## The bars' captions, larger where the bar is the only one in view; whether the hull's shows its number at the far end; and whether the word for
+## what sets the hull bar stands in the bar itself, where it is tall enough.
+var bar_caption_size: float = 17.0
+var hull_percent: bool = false
+var hull_word_inside: bool = false
 ## The left end of a stealthy ship's own state (zero: it follows the hull bar's caption).
 var own_stealth_pos: Vector2 = Vector2.ZERO
 ## The charge bar stands up and fills from the bottom, with `CHARGE` and the fire mode right-aligned above it, the label's baseline here.
@@ -82,8 +91,6 @@ var grid_cells: int = 8
 var grid_marker_visible: bool = false
 var grid_marker: Vector2 = Vector2.ZERO
 var grid_marker_inside: bool = false
-## The marker is a ring on a diagonal stroke rather than a filled square.
-var grid_marker_diagonal: bool = false
 var grid_color: Color = HudLayout.LINE_COLOR
 var grid_line_alpha: float = 0.22
 
@@ -93,7 +100,7 @@ var radar_centre: Vector2 = Vector2.ZERO
 var radar_radius_px: float = 0.0
 var radar_labels: bool = false
 
-## The target panel's first line (left end of its baseline) and its hull bar, and the line that closes the panel off (0 for none).
+## The target panel's name line (left end of its baseline; whose it is stands over it, the range under it) and its hull bar, and the line that closes the panel off (0 for none).
 var target_panel_pos: Vector2 = Vector2.ZERO
 var target_bar_rect: Rect2 = Rect2()
 ## The room the panel's name and range lines have, px (0: unlimited): longer ones are drawn smaller.
@@ -106,12 +113,12 @@ var tracking_pos: Vector2 = Vector2.ZERO
 var status_pos: Vector2 = Vector2.ZERO
 var ack_pos: Vector2 = Vector2.ZERO
 ## The acknowledgement line's text size at 1080 px (larger where it stands alone, as the opening's skip prompt does).
-var ack_text_size: float = 16.0
+var ack_text_size: float = 19.0
 var lines_centred: bool = true
 var lines_width: float = 0.0
 ## The wing roster: one row per slot, its text size, and where its `WING` caption goes (zero for none).
 var roster_rows: Array[HudLayout.RosterRow] = []
-var roster_text_size: float = 15.0
+var roster_text_size: float = 18.0
 ## The room a roster row's text has, px (0: unlimited): a longer one is drawn smaller.
 var roster_text_width: float = 0.0
 var roster_caption_pos: Vector2 = Vector2.ZERO

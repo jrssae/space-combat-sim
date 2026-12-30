@@ -30,6 +30,10 @@ func test_too_near_it_stands_below_the_crosshair_in_both_views() -> void:
 			for at: Vector3 in [Vector3(0.0, 0.0, -60.0), Vector3(0.0, 0.0, 60.0), Vector3(900.0, 0.0, -20.0)]:
 				var f: HudFrame = HudLayout.compute(_view(at, 50.0, cockpit, selected))
 				var where: String = "cockpit %s, selected %s, at %s" % [cockpit, selected, at]
+				if selected and f.target_on_screen:  # a box never outgrows the view: the target's own name and bar are in sight
+					assert_null(f.at_hand, where)
+					assert_true(f.view_area.encloses(f.target_box), where)
+					continue
 				assert_not_null(f.at_hand, where)
 				if f.at_hand == null:
 					continue

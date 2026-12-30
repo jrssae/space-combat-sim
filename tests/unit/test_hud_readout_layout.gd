@@ -38,9 +38,9 @@ func _line_rects(f: HudFrame) -> Array[Rect2]:
 	var font: Font = HudPainter.font()
 	var s: float = f.scale
 	var rects: Array[Rect2] = []
-	var px: int = HudPainter.text_px(14.0 * s)  # as the painter draws them (M8-T21: one size up, digit slots)
+	var px: int = int(HudPainter.READOUT_PX * s)  # as the painter draws them (M8-T21: one size up, digit slots)
 	var y: float = HudPainter.READOUT_FIRST_PX
-	for line: String in HudPainter.readout_lines(f, font, float(px), f.speed_text_width):
+	for line: String in HudReadouts.readout_lines(f, font, float(px), f.speed_text_width):
 		var w: float = GameFonts.line_width(font, line, px)
 		var x: float = f.speed_pos.x - (w if f.speed_align_right else w * 0.5)
 		rects.append(Rect2(Vector2(x, f.speed_pos.y + y * s - float(px) * 0.86), Vector2(w, float(px) * 1.07)))
@@ -68,9 +68,9 @@ func test_a_short_reference_stays_on_one_line() -> void:
 	input.altitude_m = NAN
 	input.reference_position = Vector3(0.0, 0.0, -90.0)
 	var f: HudFrame = HudLayout.compute(input)
-	assert_eq(HudPainter.readout_lines(f, HudPainter.font(), 14.0 * f.scale, f.speed_text_width).size(), 1)
+	assert_eq(HudReadouts.readout_lines(f, HudPainter.font(), 14.0 * f.scale, f.speed_text_width).size(), 1)
 
 
 func test_the_cockpit_left_screen_wraps_to_its_width() -> void:
-	var surface: HudSurface = HudLayout._left_screen(Vector2(512.0, 256.0))
+	var surface: HudSurface = HudScreensLayout.left_screen(Vector2(512.0, 256.0))
 	assert_gt(surface.speed_text_width, 0.0)

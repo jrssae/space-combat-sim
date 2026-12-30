@@ -43,7 +43,12 @@ func _setup_comms() -> void:
 	add_child(_panel)
 	_panel.bind(queue, _book, services.audio if services != null else null)
 	if services != null:
-		_panel.keep_clear = services.text_on_picture
+		_panel.follow(services)
+
+
+## The radio line on the picture now (window pixels), an empty rect with none.
+func plate_now() -> Rect2:
+	return _panel.plate_now() if is_instance_valid(_panel) else Rect2()
 
 
 # A data file's object, or {} with an error pushed.

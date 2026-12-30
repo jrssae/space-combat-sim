@@ -140,8 +140,9 @@ func _check_ring(entries: Array[Dictionary], places: int, size: Vector2) -> void
 	for entry: Dictionary in entries:
 		for line: Array in [["label", RadialMenuView.LABEL_PX, room], ["sub", RadialMenuView.SUB_PX, room], ["detail", RadialMenuView.SUB_PX, size.x * 0.5]]:
 			var text: String = entry[line[0]]
-			var drawn: int = RadialMenuView.text_size(font, text, line[1] * s, line[2])
-			assert_lte(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, drawn).x, line[2], "'%s' at %s" % [text, size])
+			var fitted: Array = RadialMenuView.fit_lines(font, text, line[1] * s, RadialMenuView.LEAST_PX * s, line[2])
+			for part: String in fitted[0]:
+				assert_lte(font.get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fitted[1]).x, line[2], "'%s' at %s" % [part, size])
 
 
 func test_a_wings_row_says_its_fighters_left_and_what_it_does() -> void:
