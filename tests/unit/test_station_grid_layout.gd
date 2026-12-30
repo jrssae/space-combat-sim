@@ -122,3 +122,46 @@ func test_another_station_or_a_broken_file_has_no_mounts() -> void:
 	assert_true(hp.grid_mounts.is_empty(), "a broken file gives no half grid")
 	assert_string_contains(hp.use_grid_layout("s", "user://nowhere.json"), "cannot open")
 	DirAccess.remove_absolute(path)
+
+
+func test_the_season_1_layout_has_a_rapid_gun_in_the_heavy_cannons_place_and_nothing_else_changed() -> void:
+	var today: StationHardpoints = _layout()
+	var older := StationHardpoints.new()
+	assert_eq(older.use_grid_layout(Station.ASSET_ID, StationHardpoints.GRID_LAYOUT_PATH, &"season_1"), "", "the layout reads")
+	assert_eq(older.grid_mounts.size(), today.grid_mounts.size(), "as many mounts")
+	for i: int in mini(today.grid_mounts.size(), older.grid_mounts.size()):
+		var now: Dictionary = today.grid_mounts[i]
+		var then: Dictionary = older.grid_mounts[i]
+		assert_eq(then["name"], now["name"], "the same places in the same order")
+		assert_ne(then["kind"], "heavy_cannon", "%s is no heavy cannon" % then["name"])
+		if now["kind"] != "heavy_cannon":
+			assert_eq(then, now, "%s is as today" % now["name"])
+	# The rapid gun's door lies in the skin over the middle of the heavy cannon's bay: 1.7 m over the one's pivot (the skin on its
+	# up axis) and 14 m behind the other's, at the middle of a mouth 25 m high whose sill is 2 m under the pivot.
+	var heavy: Dictionary = today.mount("S3-H")
+	var rapid: Dictionary = older.mount("S3-H")
+	assert_eq(rapid["kind"], "rapid_fire")
+	assert_almost_eq(rapid["forward"], heavy["up"], Vector3.ONE * 1e-3, "it opens out of the ramp")
+	assert_almost_eq((rapid["up"] as Vector3).dot(rapid["forward"]), 0.0, 1e-3, "and turns about an axis along it")
+	assert_lt((rapid["up"] as Vector3).z, -0.9, "toward the bow")
+	var bay: Vector3 = (heavy["position"] as Vector3) + (heavy["up"] as Vector3) * 1.7
+	var door: Vector3 = (rapid["position"] as Vector3) - (rapid["forward"] as Vector3) * 14.0 + (rapid["up"] as Vector3) * 10.5
+	assert_lt(door.distance_to(bay), 0.05, "its door is in the middle of the bay")
+
+
+func test_todays_grid_is_the_default_and_its_file_as_it_is() -> void:
+	var raw: Array = (JSON.parse_string(FileAccess.get_file_as_string(StationHardpoints.GRID_LAYOUT_PATH)) as Dictionary)["mounts"]
+	var named := StationHardpoints.new()
+	assert_eq(named.use_grid_layout(Station.ASSET_ID, StationHardpoints.GRID_LAYOUT_PATH, &"season_2"), "")
+	assert_eq(named.grid_mounts, _layout().grid_mounts, "season 2 is the default")
+	assert_eq(named.grid_mounts.map(func(m: Dictionary) -> String: return m["name"]), raw.map(func(m: Dictionary) -> String: return m["name"]))
+	assert_true(StationGridLayouts.changes_of(&"season_2").get("mounts", [0]).is_empty(), "it changes nothing of the file")
+	assert_true(named.tour_captions.is_empty())
+
+
+func test_an_unknown_layout_gives_no_grid_and_says_which_there_are() -> void:
+	var hp := StationHardpoints.new()
+	var why: String = hp.use_grid_layout(Station.ASSET_ID, StationHardpoints.GRID_LAYOUT_PATH, &"season_9")
+	assert_string_contains(why, "season_9")
+	assert_string_contains(why, "season_1")
+	assert_true(hp.grid_mounts.is_empty())

@@ -480,3 +480,14 @@ func test_the_clearance_field_reads_the_hull() -> void:
 		var door: Vector3 = hp.bay(bay_name)["door"]
 		assert_lt(field.distance(field.pivot + door, 0.0, 30.0), 10.0, "%s's door is at the hull" % bay_name)
 	assert_gte(field.distance(Vector3(3000.0, 3000.0, 0.0), 0.0, 30.0), 30.0, "open space is clear")
+
+
+func test_the_grids_layout_may_change_a_stops_caption() -> void:
+	var book: TourBook = _book()
+	var hp: StationHardpoints = _hardpoints()
+	assert_string_contains(String(book.plan(hp, 1, "heavy_cannons")[0]["caption"]), "HEAVY CANNON")
+	assert_eq(hp.use_grid_layout(Station.ASSET_ID, StationHardpoints.GRID_LAYOUT_PATH, &"season_1"), "")
+	assert_eq(book.missing_points(hp), PackedStringArray(), "every stop still finds its mounts")
+	var caption: String = String(book.plan(hp, 1, "heavy_cannons")[0]["caption"])
+	assert_string_contains(caption, "RAPID GUN")
+	assert_false(caption.contains("HEAVY"), "no heavy cannon to name")

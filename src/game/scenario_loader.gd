@@ -14,7 +14,7 @@ const ROOT_KEYS: Array[StringName] = [&"scenario_id", &"title", &"description", 
 		&"enemy_objective"]
 const PLAYER_KEYS: Array[StringName] = [&"position", &"forward", &"velocity", &"home", &"type", &"faction", &"launch_bay", &"launch"]
 const LAUNCH_KEYS: Array[StringName] = [&"wing", &"door"]
-const STATION_KEYS: Array[StringName] = [&"cargo_ferry", &"reserve_traffic"]
+const STATION_KEYS: Array[StringName] = [&"cargo_ferry", &"reserve_traffic", &"defense_grid"]
 const HUD_KEYS: Array[StringName] = [&"capital_markers"]
 const MISSION_KEYS: Array[StringName] = [&"title", &"briefing", &"script", &"dialog", &"objectives", &"closing_lines", &"order"]
 const RELATION_KEYS: Array[StringName] = [&"a", &"b", &"relation", &"open"]
@@ -307,8 +307,6 @@ static func _civilian_names(raw: Variant, source: String) -> Variant:
 	return out
 
 
-## `station` (M7-T12): the station's traffic at the start, `{"cargo_ferry": n}` with n from 0 to 12 (the cargo scene's cargo pods)
-## and `{"reserve_traffic": true}` (M7-T13: the raids' and wings' ships are built at load); or an error string.
 # The scenario's HUD options (M8-T08): a known key with a bool, or an error.
 static func _hud(raw: Variant, source: String) -> Variant:
 	if not raw is Dictionary:
@@ -322,6 +320,9 @@ static func _hud(raw: Variant, source: String) -> Variant:
 	return (raw as Dictionary).duplicate()
 
 
+## `station` (M7-T12): the station's traffic at the start, `{"cargo_ferry": n}` with n from 0 to 12 (the cargo scene's cargo pods)
+## and `{"reserve_traffic": true}` (M7-T13: the raids' and wings' ships are built at load),
+## and `{"defense_grid": name}`, the layout its defense grid has (`StationGridLayouts`); or an error string.
 static func _station(raw: Variant, source: String) -> Variant:
 	if not raw is Dictionary:
 		return "%s: station must be an object" % source
@@ -334,6 +335,11 @@ static func _station(raw: Variant, source: String) -> Variant:
 		if key == "reserve_traffic":
 			if typeof(value) != TYPE_BOOL:
 				return "%s: station.reserve_traffic must be true or false" % source
+			out[key] = value
+			continue
+		if key == "defense_grid":
+			if not value is String or not StationGridLayouts.has(StringName(value as String)):
+				return "%s: station.defense_grid must be one of %s" % [source, ", ".join(StationGridLayouts.names())]
 			out[key] = value
 			continue
 		if typeof(value) != TYPE_INT and typeof(value) != TYPE_FLOAT or float(value) != floorf(float(value)) or int(value) < 0 \
