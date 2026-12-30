@@ -15,6 +15,12 @@ var services: GameServices = null
 var _wing_ships: Dictionary = {}
 
 
+## The hull of fighter `_number` of Babylon 5's wing `_wing`, in flight or parked in its bay, whatever the player flies: the one
+## place to say otherwise for a wing that is not all Starfuries.
+static func craft_of(_wing: String, _number: int) -> StringName:
+	return ShipPool.ALLY_TYPE
+
+
 func _init(p_services: GameServices) -> void:
 	services = p_services
 
@@ -97,7 +103,7 @@ func launch(wing: String, count: int, extra: Array[Combatant], as_flights: bool,
 			behaviour["orders"] = String(AiContext.order_word(led.order))
 		var made: Dictionary = BrainFactory.from_behaviour(behaviour, at, hash([callsign, services.scenario_seed]))
 		var ally: Combatant = pool.acquire(callsign, at, Basis.IDENTITY, services.world.anchored_velocity(),
-				made["brain"] as PilotBrain if bool(made["ok"]) else null, ShipPool.ALLY_TYPE)
+				made["brain"] as PilotBrain if bool(made["ok"]) else null, craft_of(wing, Livery.parse_name(callsign)[1]))
 		if ally == null:
 			break
 		if to_led and services.wings.add_member(led, ally, slots[i]) != slots[i]:
