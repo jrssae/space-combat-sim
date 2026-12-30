@@ -52,6 +52,9 @@ var text_boxes: Array[Dictionary]:
 	get:
 		return _brush.text_boxes
 
+# What `painted` was picked from.
+var _listed: Array[StringName] = []
+var _part: Part = Part.WHOLE
 var _canvas: CanvasItem = null
 var _brush: HudBrush = null
 var _marks: HudMarksPainter = null
@@ -82,9 +85,11 @@ static func font() -> Font:
 
 ## Draws what `surface` lists, from `f`: all of it, or on a layer of a HUD drawn on two its `part` alone.
 func paint(f: HudFrame, surface: HudSurface, part: Part = Part.WHOLE) -> void:
-	painted = surface.items
-	if part != Part.WHOLE:
-		painted = painted.filter(func(item: StringName) -> bool: return HudSurface.GAUGES.has(item) == (part == Part.GAUGES))
+	if surface.items != _listed or part != _part:  # the same list nearly every frame
+		_listed = surface.items.duplicate()
+		_part = part
+		painted = _listed if part == Part.WHOLE \
+				else _listed.filter(func(item: StringName) -> bool: return HudSurface.GAUGES.has(item) == (part == Part.GAUGES))
 	_brush.start()
 	var s: float = surface.scale
 	var w: float = maxf(1.0, 2.0 * s)  # 2 px lines at 1080p

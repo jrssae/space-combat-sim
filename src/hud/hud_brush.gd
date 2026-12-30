@@ -32,7 +32,7 @@ func text(line: String, pos: Vector2, size: float, color: Color, align: Horizont
 	if line.is_empty():
 		return
 	var px: int = int(size)
-	var width: float = GameFonts.line_width(font, line, px)
+	var width: float = GameFonts.line_width(font, line, px) if align != HORIZONTAL_ALIGNMENT_LEFT or record_text else 0.0
 	var origin: Vector2 = pos
 	if align == HORIZONTAL_ALIGNMENT_CENTER:
 		origin.x -= width * 0.5

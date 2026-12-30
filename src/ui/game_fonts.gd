@@ -21,12 +21,18 @@ const OUTLINE_SHARE: float = 0.45
 const ELLIPSIS: String = "…"
 const _ZERO: int = 48
 const _NINE: int = 57
-const _PIECES_KEPT: int = 512
+const _LINES_KEPT: int = 512
 
 static var _title: Font = null
 static var _body: Font = null
-# A line's pieces by its text: the HUD draws the same captions every frame.
-static var _pieces_by_text: Dictionary = {}
+# The lines laid out lately by font and size, then by text: the HUD draws the same captions every frame.
+static var _lines: Dictionary = {}
+
+
+## A line of text laid out: what it is drawn in, `[string, x]` (other text whole, each digit by itself), and its width.
+class Line extends RefCounted:
+	var runs: Array[Array] = []
+	var width: float = 0.0
 
 
 ## Puts the two fonts into the project theme: the body font for every control, the title font for the title variations.
@@ -75,50 +81,65 @@ static func digit_slot(font: Font, px: int) -> float:
 
 ## How wide `draw_line` draws `text`.
 static func line_width(font: Font, text: String, px: int) -> float:
-	var pieces: PackedStringArray = pieces_of(text)
-	if pieces.size() == 1:
-		return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px).x
-	var slot: float = digit_slot(font, px)
-	var width: float = 0.0
-	for i: int in pieces.size():
-		if i % 2 == 1:
-			width += slot * float(pieces[i].length())
-		elif not pieces[i].is_empty():
-			width += font.get_string_size(pieces[i], HORIZONTAL_ALIGNMENT_LEFT, -1.0, px).x
-	return width
+	return _laid_out(font, text, px).width
 
 
-## Draws one line from `baseline`, every digit centred in its slot, so a number keeps its width whatever its digits. With an
-## `outline` (px) it draws the letters' outline alone.
-static func draw_line(canvas: CanvasItem, font: Font, baseline: Vector2, text: String, px: int, color: Color, outline: int = 0) -> void:
-	var pieces: PackedStringArray = pieces_of(text)
-	var slot: float = digit_slot(font, px) if pieces.size() > 1 else 0.0
-	var x: float = baseline.x
-	for i: int in pieces.size():
-		var piece: String = pieces[i]
-		if i % 2 == 1:
-			for at: int in piece.length():
-				var inset: float = (slot - font.get_char_size(piece.unicode_at(at), px).x) * 0.5
-				if outline > 0:
-					canvas.draw_char_outline(font, Vector2(x + inset, baseline.y), piece[at], px, outline, color)
-				else:
-					canvas.draw_char(font, Vector2(x + inset, baseline.y), piece[at], px, color)
-				x += slot
-		elif not piece.is_empty():
-			if outline > 0:
-				canvas.draw_string_outline(font, Vector2(x, baseline.y), piece, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px, outline, color)
-			else:
-				canvas.draw_string(font, Vector2(x, baseline.y), piece, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px, color)
-			if pieces.size() > 1:
-				x += font.get_string_size(piece, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px).x
+## Draws one line from `baseline`, every digit centered in its slot, so a number keeps its width whatever its digits.
+static func draw_line(canvas: CanvasItem, font: Font, baseline: Vector2, text: String, px: int, color: Color) -> void:
+	for run: Array in _laid_out(font, text, px).runs:
+		_draw_run(canvas, font, baseline, run, px, color)
 
 
 ## `draw_line` with a dark edge round the letters, so it reads over a bright station as over black space.
 static func draw_shadowed(canvas: CanvasItem, font: Font, baseline: Vector2, text: String, px: int, color: Color) -> void:
-	if text.is_empty():
-		return
-	draw_line(canvas, font, baseline, text, px, Color(SHADOW_COLOR, SHADOW_COLOR.a * color.a), outline_px(px))
-	draw_line(canvas, font, baseline, text, px, color)
+	var runs: Array[Array] = _laid_out(font, text, px).runs
+	var edge := Color(SHADOW_COLOR, SHADOW_COLOR.a * color.a)
+	var outline: int = outline_px(px)
+	for run: Array in runs:  # every edge first, so none lies on a letter
+		_draw_run(canvas, font, baseline, run, px, edge, outline)
+	for run: Array in runs:
+		_draw_run(canvas, font, baseline, run, px, color)
+
+
+# One run of a line, or with an `outline` (px) its edge alone. A single letter needs no shaping.
+static func _draw_run(canvas: CanvasItem, font: Font, baseline: Vector2, run: Array, px: int, color: Color, outline: int = 0) -> void:
+	var text: String = run[0]
+	var at := Vector2(baseline.x + float(run[1]), baseline.y)
+	if text.length() == 1:
+		if outline > 0:
+			canvas.draw_char_outline(font, at, text, px, outline, color)
+		else:
+			canvas.draw_char(font, at, text, px, color)
+	elif outline > 0:
+		canvas.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px, outline, color)
+	else:
+		canvas.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px, color)
+
+
+# `text` laid out at `px`, kept while it is in use: most of a HUD's lines are the same from frame to frame.
+static func _laid_out(font: Font, text: String, px: int) -> Line:
+	var key: int = font.get_instance_id() * 1024 + px
+	var kept: Dictionary = _lines.get(key, {})
+	var line: Line = kept.get(text)
+	if line != null:
+		return line
+	if kept.size() >= _LINES_KEPT:
+		kept.clear()
+	line = Line.new()
+	var pieces: PackedStringArray = pieces_of(text)
+	var slot: float = digit_slot(font, px) if pieces.size() > 1 else 0.0
+	for i: int in pieces.size():
+		var piece: String = pieces[i]
+		if i % 2 == 1:
+			for at: int in piece.length():
+				line.runs.append([piece[at], line.width + (slot - font.get_char_size(piece.unicode_at(at), px).x) * 0.5])
+				line.width += slot
+		elif not piece.is_empty():
+			line.runs.append([piece, line.width])
+			line.width += font.get_string_size(piece, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px).x
+	kept[text] = line
+	_lines[key] = kept
+	return line
 
 
 static func outline_px(px: int) -> int:
@@ -141,8 +162,6 @@ static func fit(font: Font, text: String, px: int, room: float, least: int) -> A
 
 ## `text` cut where digits start and stop: other text at even places (the first may be empty), runs of digits at odd ones.
 static func pieces_of(text: String) -> PackedStringArray:
-	if _pieces_by_text.has(text):
-		return _pieces_by_text[text]
 	var pieces := PackedStringArray()
 	var start: int = 0
 	var in_digits: bool = false
@@ -154,7 +173,4 @@ static func pieces_of(text: String) -> PackedStringArray:
 			start = i
 			in_digits = digit
 	pieces.append(text.substr(start))
-	if _pieces_by_text.size() >= _PIECES_KEPT:
-		_pieces_by_text.clear()
-	_pieces_by_text[text] = pieces
 	return pieces
