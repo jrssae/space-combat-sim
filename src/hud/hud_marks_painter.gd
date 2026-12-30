@@ -6,7 +6,9 @@ extends RefCounted
 const LINE_COLOR: Color = HudLayout.LINE_COLOR
 ## An arrow to something off screen, px, and how wide it opens from its tip, rad.
 const ARROW_PX: float = 24.0
-const ARROW_OPENS: float = 2.5
+const ARROW_OPENS: float = 2.75
+## How far in from its back the arrow is notched, share of its size: a plain triangle would read the same turned by a third.
+const ARROW_NOTCH: float = 0.35
 ## Where to aim: white, a circle, so it is neither the waypoint's diamond nor a part of the target's box.
 const LEAD_COLOR: Color = Color.WHITE
 const LEAD_PX: float = 10.0
@@ -265,13 +267,19 @@ func _draw_rows(rows: Array[Row], at: Rect2, s: float, centred: bool) -> void:
 # An arrowhead at `p` pointing along `angle`: filled for the target, open for the waypoint.
 func _arrow(p: Vector2, angle: float, color: Color, s: float, w: float, filled: bool) -> void:
 	var size: float = ARROW_PX * s
-	var tip: Vector2 = p + Vector2.from_angle(angle) * size * 0.5
-	var points := PackedVector2Array([tip + Vector2.from_angle(angle + ARROW_OPENS) * size, tip, tip + Vector2.from_angle(angle - ARROW_OPENS) * size])
+	var points: PackedVector2Array = arrow_points(p, angle, size)
+	var outline: PackedVector2Array = points.duplicate()
+	outline.append(points[0])
+	_stroke(outline, color, w)
 	if filled:
-		_stroke(PackedVector2Array([points[0], points[1], points[2], points[0]]), color, w)
 		_canvas.draw_colored_polygon(points, color)
-	else:
-		_stroke(points, color, w)
+
+
+## An arrowhead's outline: one back corner, its tip, the other back corner and the notch between them.
+static func arrow_points(p: Vector2, angle: float, size: float) -> PackedVector2Array:
+	var tip: Vector2 = p + Vector2.from_angle(angle) * size * 0.5
+	return PackedVector2Array([tip + Vector2.from_angle(angle + ARROW_OPENS) * size, tip, tip + Vector2.from_angle(angle - ARROW_OPENS) * size,
+			tip - Vector2.from_angle(angle) * size * (1.0 - ARROW_NOTCH)])
 
 
 static func _arrow_rect(p: Vector2, s: float) -> Rect2:

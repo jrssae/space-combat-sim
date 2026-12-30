@@ -147,3 +147,11 @@ func test_the_cockpits_divider_is_clear_of_the_picked_part() -> void:
 	var right: HudSurface = HudLayout.compute(_hud_input(true)).screens[&"right"]
 	var baseline: float = right.target_bar_rect.end.y + HudPainter.PANEL_PART_PX * right.scale
 	assert_lt(baseline + 4.0 * right.scale, right.divider_y)
+
+
+func test_an_edge_arrow_points_one_way_only() -> void:
+	var points: PackedVector2Array = HudMarksPainter.arrow_points(Vector2.ZERO, 0.0, 24.0)
+	var back: float = points[0].distance_to(points[2])
+	assert_gt(points[0].distance_to(points[1]), back * 1.2, "its back is the short side")
+	assert_gt(points[1].x, points[3].x)
+	assert_gt(points[3].x, points[0].x + 2.0, "and notched")
