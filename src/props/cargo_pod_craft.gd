@@ -16,6 +16,8 @@ var motion: CargoPodMotion = null
 var rig: CargoPodRig = null
 
 var _was_visible: bool = true
+# The light in its nozzles; null for a model that paints none.
+var _drive: MotionDriveLight = null
 
 
 ## Builds the craft flying `p_motion`, its model from `asset_root`; without the asset it still flies, undrawn.
@@ -27,9 +29,12 @@ func setup(p_name: String, p_motion: CargoPodMotion, asset_root: String = ShipSp
 	rig.name = "Rig"
 	add_child(rig)
 	if rig.build(asset_root):
+		var meshes: Array[MeshInstance3D] = []
 		for mesh: MeshInstance3D in rig.find_children("*", "MeshInstance3D", true, false):
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mesh.visibility_range_end = DRAW_RANGE_M
+			meshes.append(mesh)
+		_drive = MotionDriveLight.on(meshes, JsonFile.object_if_any(asset_root.path_join(CargoPodRig.ASSET_ID).path_join("hardpoints.json")))
 	transform = Transform3D(motion.target_basis(), motion.position)
 	visible = motion.is_visible()
 	_was_visible = visible
@@ -39,6 +44,8 @@ func setup(p_name: String, p_motion: CargoPodMotion, asset_root: String = ShipSp
 ## Moves the craft `delta` seconds on and puts its node where it now is.
 func advance(delta: float, alarm: bool) -> void:
 	motion.step(delta, alarm)
+	if _drive != null:
+		_drive.follow(motion.nose_speed_mps(), delta)
 	var shown: bool = motion.is_visible()
 	var target: Basis = motion.target_basis()
 	var came_out: bool = shown and not _was_visible
@@ -51,6 +58,8 @@ func advance(delta: float, alarm: bool) -> void:
 		visible = shown
 		if came_out:
 			reset_physics_interpolation()
+			if _drive != null:
+				_drive.reset(motion.nose_speed_mps())
 	_was_visible = shown
 
 

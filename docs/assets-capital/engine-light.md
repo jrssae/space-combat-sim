@@ -50,7 +50,10 @@ A small craft's plumes come from `ThrusterVisuals`, but the light deep in its no
 burns while the ship coasts. In the style, give the throat `drive=True, drive_rest=0.0`: full light under thrust, none without. The build
 writes the 0 as the surface's `rest`, which holds where nobody runs the engines, and gives the throat a chart of its own in the atlas, so a
 thin rim beside it takes up none of the glow. Every civilian that burns is made so; `test_engine_light.py` finds light left on any other
-surface at a civilian's nozzle, near and far, and `test_drive_light.gd` flies one of each.
+surface at a civilian's nozzle, near and far, and `test_drive_light.gd` flies one of each. The cargo pod craft and
+the maintenance bot fly set paths, with no engine to follow: `MotionDriveLight` lights the nozzles that push them on while they speed up and those that
+hold them back while they brake (`BotMover.nose_speed_mps`). A new hull with nozzles is checked from its first build, unless the catalogue has it
+in a fleet.
 
 ## Maneuvering jets
 
