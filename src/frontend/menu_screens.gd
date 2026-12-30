@@ -18,6 +18,13 @@ static func settings_screen(group: StringName = &"") -> MenuScreen:
 	return page
 
 
+## The rows of a few settings, without the buttons of a page: a part of another page.
+static func settings_part(keys: Array[StringName]) -> MenuScreen:
+	var part: SettingsScreen = SettingsScene.instantiate() as SettingsScreen
+	part.part_of = keys
+	return part
+
+
 ## One mapping page (M5-T04): the controller's (`ControlsModel.PAD`) or the keyboard's and mouse's (`ControlsModel.KEYS`), a new
 ## one each time, so a page left open elsewhere is never shared.
 static func mapping(device: StringName) -> MenuScreen:

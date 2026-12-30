@@ -34,6 +34,8 @@ var compact: bool = false
 var wide_right: bool = false
 ## The page takes the whole window: one box, which does not scroll as a whole (a debrief scrolls its own middle, `text_area`).
 var full_page: bool = false
+## The list takes the whole width, with the page's text (`info`) under it in room of its own; it needs `show_right` off.
+var wide: bool = false
 ## The title's color, or transparent for the theme's.
 var title_color: Color = Color.TRANSPARENT
 
@@ -150,6 +152,25 @@ func text_area() -> ScrollText:
 	return null
 
 
+## Scrolls the frame's list so `control`, and what stands `above` it, shows. A control added this frame cannot be scrolled to yet,
+## and the list first follows the focus by itself, so it waits a frame.
+func reveal(control: Control, above: Control = null) -> void:
+	await get_tree().process_frame
+	if is_instance_valid(control) and control.is_inside_tree():
+		scroll_into_view(control.get_global_rect().merge(above.get_global_rect()) if is_instance_valid(above) else control.get_global_rect())
+
+
+## Scrolls the frame's list, in one step, so `wanted` shows.
+func scroll_into_view(wanted: Rect2) -> void:
+	var at: Node = get_parent()
+	while at != null and not at is ScrollContainer:
+		at = at.get_parent()
+	if at == null:
+		return
+	var shown: Rect2 = (at as ScrollContainer).get_global_rect()
+	(at as ScrollContainer).scroll_vertical += roundi(minf(wanted.position.y - shown.position.y, 0.0) + maxf(wanted.end.y - shown.end.y, 0.0))
+
+
 ## The option that has the focus now, or null when it is elsewhere.
 func focused_option() -> Control:
 	var holder: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
@@ -188,6 +209,9 @@ func _on_option_focused(option: Control) -> void:
 	if not _silent:
 		sound_requested.emit(SOUND_MOVE)
 	info_changed.emit()
+	var row: Control = option.get_parent_control()
+	if row != null and row.get_parent_control() is MenuRow:
+		reveal(row.get_parent_control())  # the list follows the control alone, which leaves its row's edge cut
 
 
 func _grab_silently(control: Control) -> void:

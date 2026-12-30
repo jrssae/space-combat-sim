@@ -32,6 +32,13 @@ const BOX_GAP: float = 16.0
 const PANEL_PAD_X: float = 36.0
 const PANEL_PAD_Y: float = 28.0
 
+## Under a wide page's list this many lines stay free for its text, so the list keeps its place whatever the text says; and the
+## controller diagram shows only in a window this tall, else the list would have no room.
+const WIDE_DETAIL_LINES: int = 3
+const WIDE_PAD_MIN_HEIGHT: float = 1000.0
+const WIDE_LIST_SHARE: float = 2.2  # of the height, to the diagram's 1
+const LIST_SHARE: float = 1.5  # on the other pages
+
 ## The right stick held full scrolls the right panel's text this fast, px/s, and a wheel notch by this many lines.
 const TEXT_SCROLL_SPEED: float = 900.0
 const TEXT_NOTCH_LINES: float = 3.0
@@ -81,7 +88,6 @@ func _ready() -> void:
 	if joypads != null:
 		joypads.connect(&"changed", _forget_presses)  # a pad that goes away never sends its releases
 	MenuText.follow()
-	_detail.theme_type_variation = &"Detail"
 	resized.connect(_apply_layout)
 	_options_panel.minimum_size_changed.connect(_apply_compact_again, CONNECT_DEFERRED)
 	visibility_changed.connect(_repeat.clear)
@@ -409,11 +415,16 @@ func _apply_layout() -> void:
 	var right_on: bool = page == null or page.show_right
 	_pad_panel.visible = pad_on
 	var full: bool = page != null and page.full_page
+	var wide: bool = page != null and page.wide
+	if wide:
+		_pad_panel.visible = pad_on and (size.y <= 0.0 or size.y >= WIDE_PAD_MIN_HEIGHT)
+	_detail.theme_type_variation = &"" if wide else &"Detail"
+	_detail.custom_minimum_size.y = WIDE_DETAIL_LINES * _objectives.text_area().line_height() if wide else 0.0
 	_host.size_flags_vertical = Control.SIZE_EXPAND_FILL if full else Control.SIZE_FILL
 	if page != null and page.compact:
 		_apply_compact_layout(pad_on, right_on)
 	else:
-		_apply_filled_layout(right_on, full)
+		_apply_filled_layout(right_on, full, wide)
 	_sync_visibility()
 
 
@@ -423,11 +434,13 @@ func _apply_compact_again() -> void:
 		_apply_layout()
 
 
-func _apply_filled_layout(right_on: bool, full: bool) -> void:
-	_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL if right_on or full else Control.SIZE_SHRINK_BEGIN
-	_left.custom_minimum_size.x = 0.0 if right_on or full else SLIM_WIDTH
+func _apply_filled_layout(right_on: bool, full: bool, wide: bool) -> void:
+	var stretch: bool = right_on or full or wide
+	_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL if stretch else Control.SIZE_SHRINK_BEGIN
+	_left.custom_minimum_size.x = 0.0 if stretch else SLIM_WIDTH
 	_options_panel.size_flags_horizontal = Control.SIZE_FILL
 	_options_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_options_panel.size_flags_stretch_ratio = WIDE_LIST_SHARE if wide else LIST_SHARE
 	_options_panel.custom_minimum_size.x = 0.0
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if full else ScrollContainer.SCROLL_MODE_AUTO
 	_scroll.custom_minimum_size.y = 0.0

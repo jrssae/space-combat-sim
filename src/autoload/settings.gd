@@ -129,6 +129,12 @@ func _keep(key: StringName) -> void:
 	set_process(true)
 
 
+## Writes one setting to the file now, as it stands, and nothing else that is unsaved.
+func keep_now(key: StringName) -> Error:
+	_to_keep[key] = true
+	return flush()
+
+
 ## Writes the menu changes that still wait, and nothing else that is unsaved.
 func flush() -> Error:
 	set_process(false)

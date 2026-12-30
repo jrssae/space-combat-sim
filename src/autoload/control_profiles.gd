@@ -120,6 +120,21 @@ func delete_profile(profile_name: String) -> String:
 	return store.delete_profile(profile_name)
 
 
+## Puts an edited profile in the InputMap and saves it at once (the mapping pages): over the player's own profile in use, or as a
+## new "my_controls" when that one is built in, so nothing they saved before is lost. `keep` also makes it the next start's.
+## Returns why it was not applied or not saved, "" when all went well.
+func change(edited: ControlProfile, keep: bool = true) -> String:
+	var errors: PackedStringArray = edited.apply_to_input_map()
+	if not errors.is_empty():
+		return errors[0]
+	_notify_applied()
+	var into: String = store.free_name() if store.is_builtin(active_name) else active_name
+	errors = save_as(into)
+	if errors.is_empty() and keep and settings != null and settings.keep_now(SETTING_KEY) != OK:
+		errors.append(settings.get_last_error())
+	return "" if errors.is_empty() else "The change could not be saved: %s" % errors[0]
+
+
 ## Adds a binding to an action for this session. Returns {"ok", "errors", "changed", "descriptor", "also"}:
 ## `changed` is false when it was already bound, `also` lists the other actions with the same binding.
 func bind(action: StringName, descriptor: String) -> Dictionary:

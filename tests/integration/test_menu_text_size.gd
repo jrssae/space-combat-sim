@@ -201,7 +201,7 @@ func _walk_front_end(window: Vector2) -> void:
 			var page := MenuScreens.mapping(device) as ControlsScreen
 			frame.push_screen(page)
 			await _check(frame, "%s%s mapping" % [at, device])
-			for view: Callable in [page._show_action.bind(&"fire"), page._show_profiles, page._show_save_as]:
+			for view: Callable in [page._ask.bind("pad:button:0", [InputAdapter.FIRE] as Array[StringName]), page._show_profiles, page._show_save_as]:
 				view.call()
 				await _check(frame, "%s%s mapping, %s" % [at, device, view.get_method()])
 			page._show_list()

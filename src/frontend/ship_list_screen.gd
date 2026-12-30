@@ -210,23 +210,11 @@ func _reveal_later(index: int) -> void:
 		get_tree().process_frame.connect(_reveal, CONNECT_ONE_SHOT)
 
 
-# Scrolls the frame's list so the asked ship and its faction's name show.
+# Scrolls the frame's list so the asked ship and its faction's name show, in one step: the controls move only after a scroll.
 func _reveal() -> void:
-	var scroll: ScrollContainer = _scroll_container()
 	var index: int = _reveal_index
-	if scroll == null or index < 0 or index >= _buttons.size() or not _buttons[index].is_inside_tree():
+	if index < 0 or index >= _buttons.size() or not _buttons[index].is_inside_tree():
 		return
-	# In one step: the controls move only after a scroll, so a second one would start from where they were.
 	var wanted: Rect2 = _buttons[index].get_global_rect()
 	var header: Label = _headers.get(model.scroll_row(index))
-	if header != null:
-		wanted = wanted.merge(header.get_global_rect())
-	var shown: Rect2 = scroll.get_global_rect()
-	scroll.scroll_vertical += roundi(minf(wanted.position.y - shown.position.y, 0.0) + maxf(wanted.end.y - shown.end.y, 0.0))
-
-
-func _scroll_container() -> ScrollContainer:
-	var at: Node = get_parent()
-	while at != null and not at is ScrollContainer:
-		at = at.get_parent()
-	return at as ScrollContainer
+	scroll_into_view(wanted.merge(header.get_global_rect()) if header != null else wanted)

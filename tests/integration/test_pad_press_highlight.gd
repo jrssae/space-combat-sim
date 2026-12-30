@@ -92,6 +92,8 @@ func test_the_pause_menu_lights_what_is_pressed() -> void:
 func test_the_controllers_page_lights_what_is_pressed_beside_the_action_in_focus() -> void:
 	var frame := FrameScene.instantiate() as MenuFrame
 	add_child_autofree(frame)
+	frame.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	frame.size = Vector2(1920.0, 1080.0)  # a small window has no room for the diagram beside the list
 	var home := ChoiceListScreen.new()
 	home.setup("HOME", [{"id": &"controls", "text": "Controls"}] as Array[Dictionary])
 	frame.set_root(home)
@@ -103,10 +105,10 @@ func test_the_controllers_page_lights_what_is_pressed_beside_the_action_in_focus
 	frame.highlight_actions([InputAdapter.FIRE] as Array[StringName])
 	var focus_lit: Array[StringName] = frame.pad_diagram().highlighted()
 	assert_false(focus_lit.is_empty(), "the action in focus is lit as before")
-	await _button(JOY_BUTTON_X, true)
-	assert_eq(frame.pad_diagram().pressed(), _widgets([&"x"]))
+	await _button(JOY_BUTTON_Y, true)
+	assert_eq(frame.pad_diagram().pressed(), _widgets([&"y"]))
 	assert_eq(frame.pad_diagram().highlighted(), focus_lit, "the press does not take the focus highlight away")
-	await _button(JOY_BUTTON_X, false)
+	await _button(JOY_BUTTON_Y, false)
 
 
 func test_a_pad_that_goes_away_takes_its_held_buttons_along() -> void:

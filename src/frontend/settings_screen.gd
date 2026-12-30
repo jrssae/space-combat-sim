@@ -31,6 +31,8 @@ var settings: SettingsScript = null
 var model := SettingsMenuModel.new()
 ## The settings group this page edits (`SettingsSchema.GROUPS`), set before the page is shown. Empty: every setting on one page.
 var group: StringName = &""
+## These settings alone and no buttons: the rows are a part of another page. Set before the page is shown. Empty: a page.
+var part_of: Array[StringName] = []
 
 var _controls: Dictionary = {}  # key -> the Control the pad focuses (CheckButton, HSlider or OptionButton)
 var _names: Dictionary = {}  # key -> its Label
@@ -80,7 +82,7 @@ func _apply_group() -> void:
 
 ## The keys on the page, in the order the pad walks them.
 func listed_keys() -> Array[StringName]:
-	return model.visible_keys()
+	return model.visible_keys() if part_of.is_empty() else part_of
 
 
 ## The control that shows `key`, or null when the page does not list it.
@@ -135,6 +137,11 @@ func info() -> Dictionary:
 	return _panel(settings.schema.label_of(key), ControlText.resolve(text, DeviceInUse.current()))
 
 
+## What the setting in focus does, in its help's first words, where there is little room.
+func short_help() -> String:
+	return ControlText.resolve(model.help_text(focused_key()), DeviceInUse.current()).get_slice("\n", 0)
+
+
 ## The first row takes the focus, so the pad's first press already acts on it; Back is one press up.
 func focus_first() -> void:
 	var rows: Array[Control] = _rows()
@@ -156,6 +163,10 @@ func restore_focus() -> void:
 
 
 func _build() -> void:
+	if not part_of.is_empty():
+		for key: StringName in part_of:
+			_add_row(model.row(key))
+		return
 	var bar := HBoxContainer.new()
 	add_child(bar)
 	for entry: Dictionary in ACTIONS:
@@ -303,7 +314,9 @@ func _link_focus() -> void:
 
 ## The bar's Back, then every listed row.
 func focus_column() -> Array[Control]:
-	var out: Array[Control] = [_actions[ENTRY_ACTION]]
+	var out: Array[Control] = []
+	if part_of.is_empty():
+		out.append(_actions[ENTRY_ACTION])
 	out.append_array(_rows())
 	return out
 
@@ -320,6 +333,8 @@ func _rows() -> Array[Control]:
 ## The bar's other button leaves it as Back does.
 func focus_alike() -> Dictionary:
 	var out: Dictionary = {}
+	if not part_of.is_empty():
+		return out
 	for button: Button in _bar():
 		if button != _actions[ENTRY_ACTION]:
 			out[button] = 0

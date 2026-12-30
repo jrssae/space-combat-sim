@@ -88,6 +88,15 @@ func test_a_menu_change_is_written_alone() -> void:
 	assert_eq(settings.change(&"target_hold_s", 99.0), ERR_INVALID_PARAMETER)
 
 
+func test_a_setting_can_be_written_at_once_and_alone() -> void:
+	settings.set_value(&"invert_y", true)
+	settings.set_value(&"target_hold_s", 0.5)
+	assert_eq(settings.keep_now(&"target_hold_s"), OK)
+	assert_true(settings.is_unsaved(&"invert_y"), "not written along")
+	assert_eq(settings.revert(), OK)
+	assert_almost_eq(float(settings.get_value(&"target_hold_s")), 0.5, 1e-9)
+
+
 func test_reset_restores_default_for_session() -> void:
 	settings.set_value(&"target_hold_s", 0.5)
 	settings.save()

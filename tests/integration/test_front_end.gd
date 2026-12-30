@@ -404,6 +404,8 @@ func test_settings_lists_five_groups_and_each_opens_its_page() -> void:
 
 func test_the_controls_page_opens_both_mapping_pages() -> void:
 	var front: FrontEnd = await _front_end()
+	front.frame().set_anchors_preset(Control.PRESET_TOP_LEFT)
+	front.frame().size = Vector2(1920.0, 1080.0)  # a small window has no room for the diagram beside the list
 	for i: int in 3:
 		await _pad(&"ui_down")
 	await _pad(&"ui_accept")
