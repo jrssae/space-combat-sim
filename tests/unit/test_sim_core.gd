@@ -87,12 +87,12 @@ const LANE_RUN_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector
 const LANE_RUN_USERS: Array[String] = ["res://native/src/lane_run_rows.rs", "res://native/src/brain_step.rs"]
 const INTERCEPT_KERNEL_FILE: String = "res://native/src/intercept_kernels.rs"
 const INTERCEPT_KERNEL_USE_ALLOWED: Array[String] = ["use std::collections::", "use godot::builtin::{Basis, Vector3};",
-		"use crate::round_pace::", "use crate::rows::", "use crate::surface;", "use crate::sweep_cells::", "use crate::turret_kernels::", "use crate::v3::"]
+		"use crate::brain_maths::Lead;", "use crate::round_pace::", "use crate::rows::", "use crate::surface;", "use crate::sweep_cells::", "use crate::turret_kernels::", "use crate::v3::"]
 ## The capitals' interceptor batteries (M10-T13): the guarded sets, the perceived hostility and the batteries' tick on the shared
 ## model, held to the kernels' rules. The shell (`capital_gun_rows.rs`) is what GDScript reaches.
 const CAPITAL_INTERCEPT_FILE: String = "res://native/src/capital_intercepts.rs"
 const CAPITAL_INTERCEPT_USE_ALLOWED: Array[String] = ["use std::collections::", "use godot::builtin::Vector3;",
-		"use crate::round_pace::", "use crate::capital_gun_arcs as arcs;", "use crate::capital_gun_kernels::", "use crate::intercept_kernels::",
+		"use crate::round_pace::", "use crate::capital_far_fire::", "use crate::capital_gun_arcs as arcs;", "use crate::capital_gun_kernels::", "use crate::intercept_kernels::",
 		"use crate::rows::", "use crate::sweep_cells::", "use crate::turret_kernels", "use crate::v3::", "use crate::capital_targets::"]
 ## The docking kernel (M10-T19): held to the kernels' rules; its shell (`dock_rows.rs`) is what GDScript reaches.
 const DOCK_KERNEL_FILES: Array[String] = ["res://native/src/dock_kernels.rs", "res://native/src/dock_kernels/lane.rs", "res://native/src/dock_kernels/ahead.rs"]
@@ -151,7 +151,7 @@ const CAPITAL_GUN_ARCS_USE_ALLOWED: Array[String] = ["use std::f64::consts::", "
 ## The far capitals' fire (M10-T85), a far ship's mounts as seeded rolls, and its batteries' shared pulses (shell: `capital_gun_rows.rs`).
 const CAPITAL_FAR_PULSES_FILE: String = "res://native/src/capital_far_pulses.rs"
 const CAPITAL_FAR_FIRE_FILE: String = "res://native/src/capital_far_fire.rs"
-const CAPITAL_FAR_FIRE_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::capital_far_pulses::", "use crate::capital_gun_arcs as arcs;", "use crate::capital_gun_kernels::",
+const CAPITAL_FAR_FIRE_USE_ALLOWED: Array[String] = ["use std::collections::HashMap;", "use godot::builtin::{Basis, Vector3};", "use crate::capital_far_pulses::", "use crate::capital_gun_arcs as arcs;", "use crate::capital_gun_kernels::",
 		"use crate::rows::", "use crate::surface::", "use crate::tier_fire::roll;", "use crate::turret_kernels as tk;", "use crate::v3::", "use crate::station_target::"]
 ## The mines and their layers (M10-T15): a mine's triggers, touches, flights and the battle's laying, held to the kernels' rules;
 ## they import the row tables, the surfaces' and the vector maths (and each other). Their shell is `mine_rows.rs`.

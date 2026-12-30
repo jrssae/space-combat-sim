@@ -79,7 +79,7 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
   barrel's line (under half a degree at 900 m).
   Pick filter beside the arc and the hull line: a target already covered by a pulse that meets it before it reaches the hull is
   skipped until that pulse's lead time plus `COVER_SLACK_S` (0.1 s) passes (then it missed); a target the pulse cannot catch
-  within its life is skipped. Numbers (`grid_interceptor.tres`): 2 000 m/s, 1 s life (2 km: the 1.5 km reach plus the target's
+  within its life, or before it hits, is skipped. Numbers (`grid_interceptor.tres`): 2 000 m/s, 1 s life (2 km: the 1.5 km reach plus the target's
   own approach), hit radius 2.5 m, spread 0.22 degrees (a pulse at 1 km scatters over 3.8 m, so it misses a bolt about half the
   time there and seldom inside 600 m).
 - **The pulse sweep** (`grid_kernels::pulse_hits`, first thing in the batteries' tick): the live missiles and pulse bolts are

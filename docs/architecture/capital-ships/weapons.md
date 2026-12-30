@@ -227,13 +227,14 @@ assets/weapons/*_interceptor*.tres  ea_interceptor (4 barrels, 0.25 s), ea_inter
 - **The guarded set.** Per side (the battery's ship's faction) and tick: every live big hull (a row with a surface: capitals,
   their rotating sections, the station's frame and drum) its ship perceives as its own side or friendly (`rows::seen_ix`; the
   core's relations table). Fighters are never guarded. A bolt's first guarded hull and time are cached per side
-  (`Side::times`), so it is swept once a tick per side; a capital's guided missile or torpedo is judged by its target (guarded:
-  the gap over its speed), not its straight path.
+  (`Side::times`), so it is swept once a tick per side; a capital's guided missile or torpedo is judged by its target, not its
+  straight path: from 6 s before it enters the target's bounding sphere, by the time to the hull on its line to the mark it flies at
+  (`guided_time`), as a time to the sphere is zero well before a long hull and would let no pulse on its way count.
 - **The pick.** A battery (a `ROLE_PD` mount: its base's up the axis, the hemisphere over it) takes, from the shots near its
   pivot (the cell grid of the tick's shots, sorted to row order), those hostile to what its ship perceives of the shooter
   (`hostile_to`: a still-disguised shooter's shots and friendly fire are left), within its reach (1 500 m), whose path meets a
   guarded hull within 6 s; then a missile or torpedo first, then its own hull's shots before its friends', the soonest first;
-  inside its arc, not covered, one its pulse can catch, its line clear of its own hull (`own_hull_blocks`). It fires every
+  inside its arc, not covered, one its pulse meets before it hits (`in_time`), its line clear of its own hull (`own_hull_blocks`). It fires every
   `cycle_s / rate` (Q81: 4 a second, the Nova's pods and the Drazi 2) from its barrels in turn (`Battery::row`: side by side at
   `radius_m`, each recharging in the time all fire once). No pulses without power: a lost mount or section, a hulk, a wreck, or
   `intercept hold` (`works` false, rate 0). Beams, blasts, rams and mines are never candidates; pulses never hurt a hull.
@@ -336,14 +337,12 @@ for it (T16). Its guns and launchers fire there as seeded rolls, its beams by th
   A launcher's salvo is rounds that arrive after their flight (`Round`), with the warhead's blast at its centre added to the hit
   (`set_warheads`, from `BlastTable`): out there no blast row goes off. The target's working batteries take shots at its hull along the
   part of their last way each can turn to and see past its own hull (`Guard.watch`). Friendly fire and a disguised shooter's shots are not taken (Q81).
-- **Rounds share the batteries' pulses** (`native/src/capital_far_pulses.rs`, engine-free, under the guard). Each battery keeps a book of its spent cycles. A
-  round is settled as it lands, in landing order: it takes the earliest cycles left free while it was under fire (at most `INTERCEPT_HORIZON_S`), a
-  pulse for every hit it needs, and one more for each miss, once that is seen (`COVER_SLACK_S`). Inside the hull's bounding sphere the near batteries
-  reckon a guided round as landing now, so no pulse on its way counts and they fire on until it is down; the far ones do the same (`Threat.close_s`). A pulse's chance to meet comes from its spread, the
-  distance and both radii. So a salvo saturates a battery as near, with no fitted number; `capital_intercepts::tests::far_share` holds it
-  to the near batteries' real pulses over loads from one torpedo to waves of 16.
-- **Bolts do not share yet:** each has `PULSE_TAKES` (0.165) for every pulse a battery has time for, to the power of its toughness (`take_chance`). That
-  is fitted to a warship's full fire, so a few bolts are taken too seldom and very many too often, and they cost the rounds no pulses.
+- **Rounds and bolts share the batteries' pulses** (`native/src/capital_far_pulses.rs`, engine-free, under the guard). Each battery keeps a book of its spent
+  cycles, counted from the moment an idle battery wakes. A shot takes the earliest cycles left free while it was under fire: a pulse for every
+  hit it needs, one more for each miss once that is seen (`COVER_SLACK_S`), none that would come after it lands. A pulse's chance to meet comes from its spread, the distance and both radii: no fitted number.
+  Rounds are settled as they land, in that order. A roll's bolts are settled together in the order they were fired (`Far.land_bolts`), after the rounds in
+  reach have held the cycles they will want (`Pulses.hold`), as near batteries take rounds first. `capital_intercepts::tests::far_share` holds both to
+  the near batteries' real pulses, from one shot to waves of 16 at one to six batteries: within 15 % or one bolt of a wave, and 2 % (bolts) or 3 % (rounds) on the mean.
 - **A far ship's drum** has no row: each sync keeps where it stands (`Rows::far_parts`). Far lines, bolts in play, beams and blasts
   meet it, by an index past the rows (`Rows::hull_at`), and name its section; it hides a target from its own ship's guns, as near.
   A hit's place on a far ship, which picks the part it wears down, comes from the rows too (`ScsSimCore.far_pose`), not its nodes.

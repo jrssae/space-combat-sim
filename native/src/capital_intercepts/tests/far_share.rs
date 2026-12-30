@@ -20,6 +20,7 @@ struct Load {
     speed_mps: f64,
     radius_m: f64,
     long: bool,
+    bolt: bool,
 }
 
 // A warship 1.7 km long: its batteries stand far from where the rounds land, well inside its bounding sphere.
@@ -71,8 +72,8 @@ impl Load {
             .collect()
     }
 
-    // The share the batteries' real pulses take.
-    fn near(&self) -> f64 {
+    // The batteries' real pulses at the whole load.
+    fn fly(&self) -> Sim {
         let mut sim = Sim::with_rows(self.rows(), battery_spec(0.25, 4, SPREAD_DEG));
         sim.mounts = self.mounts();
         sim.owner_of = vec![0; self.batteries];
@@ -86,13 +87,24 @@ impl Load {
                     }
                     let velocity = scale(way, (1.0 / (flight as f64 * DT)) as f32);
                     let gone = sim.now_s + flight as f64 * DT + 0.02;
-                    let id = sim.add(ENEMY, 1, ik::KIND_MISSILE, self.from(k), velocity, self.radius_m, self.hits, gone);
+                    let kind = if self.bolt { ik::KIND_BOLT } else { ik::KIND_MISSILE };
+                    // Each half a metre behind the last, so that which lands first does not change with the rounding.
+                    let start = sub(self.from(k), scale(way, 0.5 * k as f32 / length(way)));
+                    let id = sim.add(ENEMY, 1, kind, start, velocity, self.radius_m, self.hits, gone);
+                    if self.bolt {
+                        continue;
+                    }
                     sim.missiles.push(Missile { bolt: id, target: OURS, mount: 0, nav_gain: 0.0, turn_rad_s: 0.0, warhead: WARHEAD_TORPEDO, leaving: None, speeding: None });
                 }
             }
             sim.tick();
         }
-        sim.guards.tally.down.iter().sum::<i64>() as f64 / self.rounds() as f64
+        sim
+    }
+
+    // The share they take.
+    fn near(&self) -> f64 {
+        self.fly().guards.tally.down.iter().sum::<i64>() as f64 / self.rounds() as f64
     }
 
     // The share the far fire's rolls take.
@@ -149,7 +161,7 @@ fn the_far_batteries_share_their_fire_as_the_near_ones_do() {
         for batteries in [1, 3] {
             for each in [1, 4, 8, 16] {
                 for apart_s in [10.0, 2.0] {
-                    let load = Load { batteries, each, hits, apart_s, waves: 12, speed_mps, radius_m, long: false };
+                    let load = Load { batteries, each, hits, apart_s, waves: 12, speed_mps, radius_m, long: false, bolt: false };
                     let (near, far) = (load.near(), (1..=3).map(|seed| load.far(seed)).sum::<f64>() / 3.0);
                     println!("{load:?}: near {near:.2}, far {far:.2}");
                     assert!((near - far).abs() <= 0.15, "{load:?}: near {near:.2}, far {far:.2}");
@@ -166,10 +178,46 @@ fn the_far_batteries_share_their_fire_as_the_near_ones_do() {
 fn and_at_a_long_ship_whose_batteries_stand_far_from_where_the_rounds_land() {
     for batteries in [1, 2] {
         for each in [1, 2, 4, 6, 8] {
-            let load = Load { batteries, each, hits: 3, apart_s: 2.0, waves: 16, speed_mps: 250.0, radius_m: 3.0, long: true };
+            let load = Load { batteries, each, hits: 3, apart_s: 2.0, waves: 16, speed_mps: 250.0, radius_m: 3.0, long: true, bolt: false };
             let (near, far) = (load.near(), (1..=3).map(|seed| load.far(seed)).sum::<f64>() / 3.0);
             println!("{load:?}: near {near:.2}, far {far:.2}");
             assert!((near - far).abs() <= 0.15, "{load:?}: near {near:.2}, far {far:.2}");
         }
+    }
+}
+
+// Lone bolts, bursts and up to 16 at once, light and tough ones, at one battery and more: the same share down within 15 % or one
+// bolt of a wave, and 2 % on the mean.
+#[test]
+fn and_they_take_the_same_share_of_bolts() {
+    let (mut count, mut off) = (0.0, 0.0);
+    for hits in [1, 3] {
+        for batteries in [1, 2, 3, 6] {
+            for each in [1, 4, 8, 16] {
+                for apart_s in [3.1, 0.7, 0.45] {
+                    let load = Load { batteries, each, hits, apart_s, waves: 24, speed_mps: 1800.0, radius_m: 0.8, long: false, bolt: true };
+                    let (near, far) = (load.near(), (1..=3).map(|seed| load.far(seed)).sum::<f64>() / 3.0);
+                    println!("{load:?}: near {near:.2}, far {far:.2}");
+                    assert!((near - far).abs() <= f64::max(0.15, 1.02 / each as f64), "{load:?}: near {near:.2}, far {far:.2}");
+                    count += 1.0;
+                    off += (near - far).abs();
+                }
+            }
+        }
+    }
+    assert!(off / count <= 0.02, "{:.3} apart on the mean", off / count);
+}
+
+// Torpedoes well inside a long ship's bounding sphere, a battery at its stern: every pulse goes at a hit nothing on its way will
+// make, and gets there before the round lands.
+#[test]
+fn no_pulse_is_spent_on_a_round_already_as_good_as_down() {
+    for (batteries, each) in [(1, 4), (2, 4), (6, 8)] {
+        let load = Load { batteries, each, hits: 3, apart_s: 2.0, waves: 16, speed_mps: 250.0, radius_m: 3.0, long: true, bolt: false };
+        let sim = load.fly();
+        let (needed, fired) = (3 * load.rounds() as i64, sim.guards.tally.pulses);
+        assert!(sim.guards.tally.down.iter().sum::<i64>() >= load.rounds() as i64 - 2, "{load:?}: {:?} down", sim.guards.tally.down);
+        assert!(fired <= needed + needed / 20, "{load:?}: {fired} pulses for {needed} hits");
+        assert!(sim.guards.tally.met >= fired - fired / 50, "{load:?}: {} of {fired} met", sim.guards.tally.met);
     }
 }
