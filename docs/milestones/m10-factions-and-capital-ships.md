@@ -16,8 +16,8 @@ The Q table is in [m10/decisions.md](m10/decisions.md); new answers go there.
 
 ## The hulls
 
-The references are the maintainer's STL files and images in `references/` (gitignored). Names follow the show (EA is Earth Alliance, ISA the Interstellar Alliance); T01 confirms each
-identification, its length (Q4) and the fighters it launches.
+The references are the maintainer's STL files and images in `references/` (gitignored). Names follow the show; T01 confirms each
+identification, length (Q4) and the fighters launched.
 
 Each hull's faction, role, references and launches are on its task's page, under "Hull".
 
@@ -44,8 +44,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
   (capitals in the game) for the capitals and big civilians, with T06 for the organic ones; T61 and T03 for the fighters.
 - **Building a fighter: read `docs/howto-faction-fighter.md` first** (T91): the maintainer confirms its section 0 before the build and the
   result at the end; only then does its row become `done`.
-- **Design calls are the maintainer's.** A later question about
-  weapons, balance or the ancients goes back to the maintainer.
+- **Design calls** (weapons, balance, the ancients) are the maintainer's.
 - **Tests.** Each task runs the Python and GUT files it touched and its new tests; every push passes the local gate
   first (`docs/agent-workflow.md`, "Before a push (local CI)"), and the full suite runs again in T48. Test first for the
   pure classes.
