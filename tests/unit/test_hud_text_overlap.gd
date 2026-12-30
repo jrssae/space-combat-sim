@@ -209,6 +209,18 @@ func test_the_cockpits_screens_draw_nothing_over_anything() -> void:
 
 
 # The longest a stealthy ship adds: the pilot's own state beside `HULL`, and who gives the lock on the target, or that there is none.
+func test_a_place_without_a_wireframe_has_the_cockpits_whole_row_for_its_name() -> void:
+	var input: HudInput = _hud_input(VIEWS[0], true)
+	input.target = _target()
+	input.target.display_name = "BABYLON 5 DOCKING BAY"
+	input.target.role = Targetable.Role.BEACON
+	input.target.hull_fraction = -1.0
+	input.target.subsystem = {}
+	var frame: HudFrame = HudLayout.compute(input)
+	var texts: Array = (await _painted(frame, frame.screens[&"right"])).map(func(box: Dictionary) -> String: return box["text"])
+	assert_has(texts, "BABYLON 5 DOCKING BAY", "not cut")
+
+
 func test_what_the_hud_says_of_a_lock_draws_over_nothing() -> void:
 	for view: Vector2 in VIEWS:
 		for cockpit: bool in [false, true]:

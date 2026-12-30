@@ -222,14 +222,14 @@ func _draw_hull_bar(f: HudFrame, surface: HudSurface, s: float, w: float) -> voi
 # The target's readout as a panel, for a screen: whose it is, its name, then range and closing speed, its hull, and the picked part.
 func _draw_target_panel(f: HudFrame, surface: HudSurface, s: float, w: float) -> void:
 	var at: Vector2 = surface.target_panel_pos
-	var room: float = surface.target_text_width
+	var room: float = surface.target_text_width if not f.target_nav else surface.target_silhouette_rect.end.x - at.x
 	if surface.divider_y > 0.0:
 		_canvas.draw_line(Vector2(8.0 * s, surface.divider_y), Vector2(surface.size.x - 8.0 * s, surface.divider_y), Color(LINE_COLOR, 0.45), w * 0.5)
 	if not f.target_present:
 		_brush.text("NO TARGET", at, 21.0 * s, Color(LINE_COLOR, 0.5))
 		return
 	_brush.fitted(HudReadouts.target_who_line(f), at + Vector2(0.0, PANEL_WHO_PX * s), 14.0 * s, f.target_color, room, HORIZONTAL_ALIGNMENT_LEFT, 0.7)
-	_brush.fitted(f.target_name, at, 22.0 * s, f.target_color, room)
+	_brush.fitted(f.target_name, at, 22.0 * s, f.target_color, room, HORIZONTAL_ALIGNMENT_LEFT, 0.7)
 	var second: Vector2 = at + Vector2(0.0, PANEL_RANGE_PX * s)
 	if f.cue_present:
 		# A place with an interaction: the range, then the cue's closing speed and state, and its bar where a hull would be.
