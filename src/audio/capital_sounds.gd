@@ -75,7 +75,8 @@ func _on_launched(craft: Node3D, ship_id: int, dock_id: int) -> void:
 func _on_driver(ship: CapitalShip, part: String) -> void:
 	var sound: StringName = HullSounds.driver(ship.type_id, part)
 	if sound != &"":
-		_audio.play_shot(sound, ship.global_transform * MassDrivers.of(ship.world).driver_of(ship).cradle, 0.0, 1.0, ship.get_instance_id())
+		weapons.shot(sound, ship.global_transform * MassDrivers.of(ship.world).driver_of(ship).cradle, 0.0, 1.0, ship.get_instance_id(),
+				ship.get_instance_id())
 
 
 func _on_door_moving(_opening: bool, at: Vector3, ship_id: int, door_id: int) -> void:

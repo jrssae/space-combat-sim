@@ -42,6 +42,7 @@ func play(stream: AudioStream, at: Vector3, level_db: float, unit_size_m: float,
 	voice.reset_physics_interpolation()  # no blend from its last sound or a rebase
 	_level_db[index] = level_db
 	voice.volume_db = level_db
+	voice.max_db = SoundMix.most_db(level_db)
 	voice.pitch_scale = pitch
 	voice.play()
 	tails.claim(index, owner)

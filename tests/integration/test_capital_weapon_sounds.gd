@@ -278,6 +278,19 @@ func test_a_capitals_drive_follows_its_thrust_and_comes_out_of_the_engines_cap()
 	assert_eq(_drives().granted(), 1, "ships that are gone give their voices back")
 
 
+func test_the_guns_of_the_players_own_ship_are_heard_over_its_engines() -> void:
+	await _start(HYPERION, {})
+	var before: int = main.audio.shots_played
+	CapitalGuns.of(main.world).shot_fired.emit(_own().global_position, "ea_plasma_heavy", _own().get_instance_id())
+	assert_eq(main.audio.shots_played, before + 1)
+	var sound: StringName = HullSounds.gun(HYPERION, "ea_plasma_heavy")
+	var heard: Array = main.audio.voices._voices.filter(func(v: AudioStreamPlayer3D) -> bool:
+		return v.playing and v.stream == main.audio._streams[sound])
+	assert_eq(heard.size(), 1)
+	assert_almost_eq((heard[0] as AudioStreamPlayer3D).unit_size, _own().pilot.get_chase_offset().length(), 0.1, "at its level from the chase camera")
+	assert_gt((heard[0] as AudioStreamPlayer3D).max_db, SoundMix.level_db(HullSounds.engine(HYPERION, "main", &"")), "louder than the drive")
+
+
 func test_none_is_silent() -> void:
 	await _start(HYPERION, {HYPERION: {"guns": {"ea_particle_cannon": "none", "ea_torpedo": "none"}, "main": "none"}})
 	var asked: int = main.audio.shots_played + main.audio.shots_culled

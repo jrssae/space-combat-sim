@@ -460,7 +460,7 @@ func watch_capital_guns(guns: CapitalGuns) -> void:
 func _on_capital_shot(at: Vector3, weapon: String, ship_id: int) -> void:
 	var sound: StringName = HullSounds.gun(_capital_hull(ship_id), weapon)
 	if sound != &"" and not _in_a_clump(weapon, ship_id):
-		play_shot(sound, at, GunSounds.volume_db(sound), GunSounds.jitter(), ship_id)
+		_capitals.weapons.shot(sound, at, GunSounds.volume_db(sound), GunSounds.jitter(), ship_id, ship_id)
 
 
 # Whether a shot of a raining battery (`WeaponSpec.uneven_clumps`) falls together with one of its ship's already heard: a clump is one sound.
@@ -482,7 +482,7 @@ func _on_capital_pulse(at: Vector3, weapon: String, ship_id: int) -> void:
 	var kind: StationGrid.Kind = StationGrid.Kind.INTERCEPTOR
 	var sound: StringName = HullSounds.interceptor(_capital_hull(ship_id), weapon, StationGrid.SOUND_NAME[kind])
 	if sound != &"":
-		_on_grid_sound(at, sound, StationGrid.SOUND_DB[kind], StationGrid.SOUND_PITCH[kind], 0)
+		_capitals.weapons.shot(sound, at, StationGrid.SOUND_DB[kind], StationGrid.SOUND_PITCH[kind] * GunSounds.jitter(), ship_id, 0)
 
 
 # The catalogue type of the capital `ship_id`, &"" when it is gone or not a capital.

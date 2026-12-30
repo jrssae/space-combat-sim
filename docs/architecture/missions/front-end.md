@@ -322,7 +322,9 @@ native/src/voice_kernels.rs, voice_rows.rs   ScsSimCore.ships_near(centre, radiu
   `tools/procgen/core/loudness.py`, `write_sound_set` for all three sets. `SoundMix` (`src/audio/sound_mix.gd`) is the one table
   of levels against it and of the unit sizes; `AudioDirector.play`, `play_ui`/`play_comms`, the engines and the jump vortex add
   its level, and a caller's `volume_db` is only a variation (the grid's kinds, a buoy's smaller blast). A pooled voice has a
-  shot's unit size (60 m) but for `SoundMix.VOICE_KIND`'s sounds: a capital's blast (`explosion_capital`) carries from 180 m. Master ends in an
+  shot's unit size (60 m) but for `SoundMix.VOICE_KIND`'s sounds and a capital's weapons, bolts too (`CapitalWeaponSounds.shot`): they and its blast
+  carry from 180 m. Guns (+4 to +10) and beams (+7) sit over the engines (+4); `SoundMix.most_db` lifts a voice's `max_db`, which caps level and nearness
+  together, to its level. Master ends in an
   `AudioEffectHardLimiter` at -0.5 dBFS; `state audio` reads `master_peak_db` and `sfx_peak_db`.
 - **The engines' steady level (M8-T12).** A voice's envelope only places the sound; a ship's loudness is its group level, one for
   its pods (following its strongest pod's demand, 30 ms attack, 80 ms release) and one for its jets (strongest cluster, 40 ms
