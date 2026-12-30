@@ -337,14 +337,14 @@ def around_hall(groups: list[np.ndarray]) -> list[np.ndarray]:
 
 def fitting_list(prefix: str, pieces: list, s: Style, section_of=section_at, roles: HullRoles = PANEL, special=None,
                  shaped: list | None = None) -> list[cp.Module]:
-    """Fittings (``[x0, y0, z0, x1, y1, z1, round]`` each, and ``shaped`` loft tables) as greebles, one module a section named
+    """Fittings (``[x0, y0, z0, x1, y1, z1, round]`` each, and ``shaped`` loft tables or triangles) as greebles, one module a section named
     ``<prefix>_<section>``: drawn and painted as the rest, shots pass through them; none stands in the launch bay's hall.
     ``special(lo, hi)`` may name a paint role for one (the red pods)."""
     by: dict[str, list[np.ndarray]] = {}
     paint: dict[str, list[str]] = {}
     items = [(np.asarray(p[0:3], dtype=float), np.asarray(p[3:6], dtype=float), loft.piece_triangles(p[0:3], p[3:6], int(p[6]))) for p in pieces]
     for t in shaped or []:
-        tris = loft.shell_triangles(t)
+        tris = t if isinstance(t, np.ndarray) else loft.shell_triangles(t)
         items.append((tris.reshape(-1, 3).min(0), tris.reshape(-1, 3).max(0), tris))
     for lo, hi, tris in items:
         if not bay_clear(lo, hi):

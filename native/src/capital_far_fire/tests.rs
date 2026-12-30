@@ -327,10 +327,7 @@ fn the_targets_batteries_take_their_share() {
     run.run(600, 7);
     let landed = run.hits.len() as f64;
     let down = run.far.tally.bolts_down as f64;
-    let share = down / (down + landed);
-    let expected = take_chance(1500.0 / 0.25, 1800.0, 1);
-    assert!((share - expected).abs() < 0.08, "{down} of {} taken, {expected} expected", down + landed);
-    assert!(take_chance(6000.0, 1800.0, 2) < expected && take_chance(6000.0, 350.0, 1) > expected, "a tough shot gets by, a slow one less");
+    assert!(landed < 0.05 * (down + landed), "a bolt a second is no load for four pulses a second: {down} of {} taken", down + landed);
     // With its battery lost, nothing is taken.
     run.mounts[1].works = false;
     let before = run.far.tally.bolts_down;
@@ -468,9 +465,10 @@ fn only_batteries_that_bear_on_the_shot_take_it() {
         pd
     };
     let run_with = |batteries: Vec<Mount>| {
-        let mut run = Run::duel(gun(ROLE_DUAL), (200.0, KIND_CAPITAL, 0));
-        for m in batteries {
-            run.mounts.push(m);
+        // Sixteen barrels a shot: more than one battery takes.
+        let mut run = Run::duel(GunSpec { barrels: 16, ..gun(ROLE_DUAL) }, (200.0, KIND_CAPITAL, 0));
+        for (k, m) in batteries.into_iter().enumerate() {
+            run.mounts.push(Mount { id: 9 + k as i64, ..m });
             run.owner_of.push(1);
         }
         run.run(120, 7);

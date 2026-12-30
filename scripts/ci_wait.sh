@@ -65,7 +65,13 @@ while true; do
                 fi
                 ;;
             none)
-                if (( elapsed >= no_run_s )); then
+                # GitHub's list comes back empty now and then: a run already seen is still going.
+                if [[ -n "${last_note}" ]]; then
+                    if (( elapsed >= timeout_s )); then
+                        echo "ci_wait: ${short} timed out after ${minutes} min, last seen: ${last_note}"
+                        exit 3
+                    fi
+                elif (( elapsed >= no_run_s )); then
                     pushed="not on any remote branch (push it first)"
                     if [[ -n "$(cd "${ROOT}" && git branch -r --contains "${sha}" 2> /dev/null)" ]]; then
                         pushed="pushed, but docs-only commits skip CI (see the paths filter in .github/workflows/ci.yml)"

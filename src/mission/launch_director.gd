@@ -236,8 +236,8 @@ func wing_strength(wing: String) -> int:
 
 ## `count` AI Starfuries (a full wing of twelve by default) launch from wing `wing`'s arm in two waves; "" or why not. `extra`
 ## ships in play go first in the same launch, and `as_flights` keeps the player's wing as it is: the new ships fill only its empty
-## slots and fly in flights from 2 on (the squadron launch).
-func launch_wing(wing: String, count: int = WING_SIZE, extra: Array[Combatant] = [], as_flights: bool = false) -> String:
+## slots and fly in flights from 2 on (the squadron launch). `names`: `LaunchWings.launch`'s.
+func launch_wing(wing: String, count: int = WING_SIZE, extra: Array[Combatant] = [], as_flights: bool = false, names := PackedStringArray()) -> String:
 	var s: Station = station()
 	if s == null:
 		return "no station in this scenario"
@@ -248,7 +248,7 @@ func launch_wing(wing: String, count: int = WING_SIZE, extra: Array[Combatant] =
 	for launch: Dictionary in launches:
 		if launch["wing"] == wing.to_lower():
 			return "wing %s is launching already" % wing
-	return wings.launch(wing, count, extra, as_flights, s, _start)
+	return wings.launch(wing, count, extra, as_flights, s, _start, names)
 
 
 ## Launches ships already in play from wing `wing`'s arm, from door `door` on: fighters repaired in the main docking bay go

@@ -111,6 +111,14 @@ class CiWaitTests(unittest.TestCase):
         self.assertEqual(result.returncode, 4)
         self.assertIn("no run found", result.stdout)
 
+    def test_an_empty_list_after_the_run_was_seen_is_not_no_run(self) -> None:
+        self.listing(1, {"status": "in_progress", "conclusion": ""})
+        self.jobs(7, {"name": "a", "status": "in_progress", "conclusion": ""})
+        self.listing(2)
+        result = self.wait()
+        self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
+        self.assertIn("last seen", result.stdout)
+
     def test_a_job_queued_for_long_is_named_as_without_a_runner(self) -> None:
         self.listing(1, {"status": "queued", "conclusion": ""})
         self.jobs(7, {"name": "macos", "status": "queued", "conclusion": ""})

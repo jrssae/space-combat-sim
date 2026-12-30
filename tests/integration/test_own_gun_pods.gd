@@ -133,3 +133,56 @@ func test_an_ordinary_freighter_has_no_such_orders() -> void:
 	assert_false(main.own_ship.has_orders())
 	assert_eq(main._build_hud_input().ship_rows.size(), 0)
 	assert_false(_exec("shipcmd pods open").ok)
+
+
+# The bait ship's turrets, in the pods and out, are in play in the core and its pods open at the menu's order.
+func _assert_pods_work(from: String) -> void:
+	pods = main.combatant.gun_pods
+	assert_not_null(pods, from)
+	assert_eq(pods.state(), GunPods.State.SHUT, from)
+	await _press(InputAdapter.COMMS_MENU)
+	assert_eq(_entries()[0], "open pods", from)
+	await _press(InputAdapter.RADIAL_SELECT)
+	assert_eq(_hud()["PODS"], "OPENING", from)
+	await _ticks(480)
+	assert_eq(_hud()["PODS"], "OPEN", from)
+	var core: Object = SimCore.current().core
+	for mount: TurretMount in main.combatant.turrets:
+		assert_true(bool(core.turret_state(mount.slot())["live"]), "%s: %s is in play" % [from, mount.mount_name])
+
+
+func test_the_pods_open_and_the_guns_fire_after_a_change_of_ship() -> void:
+	await _start(&"starfury_aurora")
+	for from: StringName in [&"starfury_aurora", &"saturn_4_transport", &"ea_omega"]:
+		if main.services.player_type() != from:
+			_pick_ship(main, from)
+			await _ticks(3)
+		_pick_ship(main, BAIT)
+		await _ticks(3)
+		await _assert_pods_work("from %s" % from)
+	main.respawn()
+	await _ticks(480)  # the open pods shut
+	await _assert_pods_work("after a respawn")
+	assert_true(_exec("spawn raider ai 900").ok)
+	var shot: Callable = func(inside: bool) -> int:
+		var n: int = 0
+		for mount: TurretMount in main.combatant.turrets:
+			n += mount.shots if mount.pod.is_empty() != inside else 0
+		return n
+	for i: int in 40:
+		if shot.call(true) > 0 and shot.call(false) > 0:
+			break
+		await _ticks(30)
+	assert_gt(shot.call(true), 0, "the guns in the pods fire at a raider")
+	assert_gt(shot.call(false), 0, "and so do those outside")
+
+
+func test_every_hulls_turrets_are_in_play_after_a_change_of_ship() -> void:
+	await _start(&"starfury_aurora")
+	var core: Object = SimCore.current().core
+	for type: StringName in [&"saturn_4_transport", &"saturn_8_transport", &"starfury_aurora", BAIT]:
+		_pick_ship(main, type)
+		await _ticks(3)
+		assert_eq(main.combatant.turrets.is_empty(), type == &"starfury_aurora", "%s has turrets" % type)
+		for mount: TurretMount in main.combatant.turrets:
+			assert_true(bool(core.turret_state(mount.slot())["live"]), "%s: %s" % [type, mount.mount_name])

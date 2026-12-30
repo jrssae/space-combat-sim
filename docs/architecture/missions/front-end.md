@@ -123,7 +123,8 @@ setting whose schema entry has an `arg` can be set so, `SettingsSchema.from_args
   ship flying. Choosing a ship there (`ShipSwapHost.swap_to`, console `changeship`) keeps the setting and the request's ship (so Restart
   flies it), takes the old hull out of the tree and frees it, builds the new one through `GameServices.build_player` at the same pose,
   velocity and spin with a full hull, and turns the camera, HUD screens, World focus, flight reference, wing lead, destruction
-  and wave directors, sounds and the AI think rate to it; AI ships that had the old hull targeted select the new one on the next
+  and wave directors, sounds and the AI think rate to it. The menu asks while the game is paused, and a paused ship reads as out of play, so
+  `swap_to` lifts the pause for the change itself; AI ships that had the old hull targeted select the new one on the next
   running tick. Refused while dead or while an autopilot or launch holds the controls. Provider `ship_choice`.
 - **Livery choice (M10-T107, Q126, Q311).** In both ship lists left and right (arrow keys, D-pad, left stick, or a click on the panel's
   arrows; `ShipListScreen.LIVERY_STEPS`) go through the highlighted ship's liveries, round at the ends. A ship has the choice when
@@ -142,7 +143,9 @@ setting whose schema entry has an `arg` can be set so, `SettingsSchema.from_args
   launches. `unaffiliated` leaves the wing the same way and joins none: no wingmen, no parked wing, the usual Cobra arm. A wing
   that left a renegade player takes them back in no ship. A new hull never appears on a ship (`HullEntry`: its hit volumes, a margin and the ships' next second): a wing of
   the player's it would touch goes back to its Cobra arm, unharmed and ready to launch (with no such arm it moves clear), and
-  past any other ship the new hull starts at the nearest place with room.
+  past any other ship the new hull starts at the nearest place with room. Once the player leads that wing again (M10-T334, Q655), `WingChange` gives
+  Babylon 5 the order the comms menu gives (`StationCommands.run`): Control answers, and those that went home (`WingDirector.sent_home`)
+  launch from their arm under their callsigns and form up. A refused launch is not tried again by itself; a hostile station is not asked.
 - **The wing in the launch bay (M10-T313).** In free flight a lone launch from a Cobra arm leaves the arm's other carriages holding
   the rest of the wing (`LaunchRackWing`): the player's type and paint, numbered 2 to 12, unlit. They are meshes only (no ship, no
   target), stay when the player leaves, are redrawn after a change of ship or livery, and go when real fighters launch from that arm.

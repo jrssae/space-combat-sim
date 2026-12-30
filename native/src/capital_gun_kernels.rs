@@ -977,7 +977,7 @@ mod saving;
 mod spec;
 pub(crate) mod turns;
 mod upkeep;
-pub(crate) use launchers::{Speeding, leaving, publish_thrust, steer_missiles};
+pub(crate) use launchers::{Speeding, leaving, mark_on, publish_thrust, steer_missiles};
 pub(crate) use spec::{GunSpec, SpeedUp};
 pub(crate) use locked_ahead::{crossing_open, crossing_range};
 pub(crate) use rain::Rain;

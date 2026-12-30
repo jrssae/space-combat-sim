@@ -133,15 +133,16 @@ func run_payload(payload: String) -> Dictionary:
 
 
 ## Carries out `command` (`COMMANDS`) with `arg` (a wing or `all` for launch; `on`/`off` for the toggles, else it flips) and has
-## Control answer. Returns `{ok, lines}`: what Control said.
-func run(command: StringName, arg: String = "") -> Dictionary:
+## Control answer. Returns `{ok, lines}`: what Control said. `names`: the callsigns a wing that was sent home launches again with
+## (`WingChange`), none for a whole new wing.
+func run(command: StringName, arg: String = "", names: PackedStringArray = PackedStringArray()) -> Dictionary:
 	if station() == null:
 		return {"ok": false, "lines": PackedStringArray(["no station in this scenario"])}
 	var said := PackedStringArray()
 	var ok: bool = true
 	match command:
 		&"launch":
-			ok = _launch(arg.to_lower(), said)
+			ok = _launch(arg.to_lower(), said, names)
 		&"recall":
 			var n: int = services.docking.recall_all() if services.docking != null else 0
 			ok = n > 0
@@ -172,7 +173,7 @@ func run(command: StringName, arg: String = "") -> Dictionary:
 
 
 # Launch one wing, or every wing that is home; Control says which went or why not.
-func _launch(wing: String, said: PackedStringArray) -> bool:
+func _launch(wing: String, said: PackedStringArray, names: PackedStringArray) -> bool:
 	var launches: LaunchDirector = services.launches
 	if launches == null:
 		said.append(_text("launch_refused", {"WING": wing.capitalize()}))
@@ -196,7 +197,7 @@ func _launch(wing: String, said: PackedStringArray) -> bool:
 	if launches.wing_strength(wing) > 0:
 		said.append(_text("launch_flying", {"WING": wing.capitalize()}))
 		return false
-	if not launches.launch_wing(wing).is_empty():
+	if not launches.launch_wing(wing, names.size() if not names.is_empty() else LaunchDirector.WING_SIZE, [], false, names).is_empty():
 		said.append(_text("launch_refused", {"WING": wing.capitalize()}))
 		return false
 	said.append(_text("launch", {"WING": wing.capitalize()}))

@@ -86,6 +86,16 @@ func swap_to(type: StringName, livery: String = "") -> String:
 	last_result = problem if not problem.is_empty() else "ok"
 	if not problem.is_empty():
 		return problem
+	# The pause menu asks while the game stands still, and a paused tree's ships all read as out of play: the wing would drop every
+	# member and the new hull's turrets would bind switched off. So the change itself is made in a running game, between two ticks.
+	var was_paused: bool = get_tree().paused
+	get_tree().paused = false
+	_change(type, livery)
+	get_tree().paused = was_paused
+	return ""
+
+
+func _change(type: StringName, livery: String) -> void:
 	var was_unaffiliated: bool = FreeFlightLivery.unaffiliated(services.player_type())
 	Settings.change(FreeFlightShips.SETTING, String(type))
 	FreeFlightLivery.store(type, livery)
@@ -98,7 +108,6 @@ func swap_to(type: StringName, livery: String = "") -> String:
 	elif not FreeFlightLivery.chosen(type).is_empty():
 		services.ship.set_livery(FreeFlightLivery.paint(type, FreeFlightLivery.chosen(type)))
 	WingChange.follow(services, old, services.combatant, was_alone, was_unaffiliated)
-	return ""
 
 
 func _physics_process(_delta: float) -> void:

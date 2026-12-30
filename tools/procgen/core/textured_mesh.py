@@ -30,7 +30,7 @@ from .livery import STARFURY, Scheme, digit_atlas, digit_import_sidecar, livery_
 from .raster import continued_in_plane, dilate, fill_gutters, flat_outlines, rasterize, sharp_edges
 from .seams import EMPTY, SeamLayout
 from .textures import NORMAL_SCALE, Atlas, Marking, bake_maps, plating_for, surface_emissive_strength
-from .uv_atlas import Packed, charts_of, pack
+from .uv_atlas import Chart, Packed, charts_of, pack
 
 if TYPE_CHECKING:
     from .standard_paint import StandardPaint
@@ -90,10 +90,29 @@ class PackedParts:
     face_own: np.ndarray  # whether the atlas's paint is baked from the face (False: a copy of a standard piece)
 
 
+FINER_SHARE = 0.3  # the share of a chart's area that must ask for finer texels before the whole chart gets them
+
+
+def finer_charts(charts: Sequence[Chart], mesh: Mesh, face_part: np.ndarray, parts: Sequence[TexturedPart]) -> tuple[list[Chart], bool]:
+    """The charts, those a picture asks finer texels for enlarged (``Marking.picture``), and whether any is."""
+    want = np.ones(mesh.face_count)
+    centres, normals = mesh.face_centroids(), mesh.face_normals()
+    for k, part in enumerate(parts):
+        for asks in (m.params for m in part.markings if "finer" in m.params):
+            on = np.flatnonzero(face_part == k)
+            want[on] = np.maximum(want[on], asks["finer"](centres[on] - np.asarray(asks["origin"]), normals[on]))
+    if not (want > 1.0).any():
+        return list(charts), False
+    corners = mesh.vertices[mesh.faces]
+    area = np.linalg.norm(np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]), axis=1)
+    out = [c.finer(float(want[c.faces].max())) if area[c.faces][want[c.faces] > 1.0].sum() > FINER_SHARE * area[c.faces].sum() else c for c in charts]
+    return out, True
+
+
 def pack_parts(parts: Sequence[TexturedPart], atlas_px: int, texel_m: float, gutter_px: int = GUTTER_PX,
                standard: StandardPaint | None = None, fill_rows: bool = False) -> PackedParts:
     """The parts merged and their charts packed. With ``standard`` the copies of that piece take its UVs and the other charts pack
-    below its rows; without it every part has charts of its own."""
+    below its rows; without it every part has charts of its own. A hull some of whose charts are finer packs tight, to make room for them."""
     used = [p for p in parts if p.mesh.face_count > 0]
     if not used:
         raise ValueError("a textured mesh needs at least one face")
@@ -104,7 +123,8 @@ def pack_parts(parts: Sequence[TexturedPart], atlas_px: int, texel_m: float, gut
     face_own = ~np.isin(face_part, copies)
     if copies:
         charts = [c for c in charts if face_own[c.faces[0]]]
-    packed = pack(charts, texel_m, atlas_px, gutter_px, standard.rows if standard is not None else 0, fill_rows)
+    charts, finer = finer_charts(charts, merged, face_part, parts)
+    packed = pack(charts, texel_m, atlas_px, gutter_px, standard.rows if standard is not None else 0, fill_rows or finer)
     vertex_zone = np.concatenate([np.full(len(p.mesh.vertices), p.zone, dtype=np.int64) for p in used])
     face_uv01 = packed.face_uv01(merged.face_count)
     for k in copies:

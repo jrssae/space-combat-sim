@@ -34,6 +34,7 @@ func _main(allies: int = 12) -> void:
 	main.waves_auto_start = false
 	main.raider_pool_size = 1
 	main.ally_pool_size = allies
+	main.player_ship = StringName(Settings.get_value(FreeFlightShips.SETTING))
 	add_child_autofree(main)
 	await _ticks(2)
 
@@ -47,7 +48,7 @@ func _names(ships: Array[Combatant]) -> PackedStringArray:
 
 
 func _swap(type: StringName, livery: String = "") -> void:
-	assert_eq(main.ship_swap.swap_to(type, livery), "")
+	_pick_ship(main, type, livery)
 	await _ticks(2)
 
 
@@ -203,11 +204,6 @@ func test_a_battlecrab_in_the_middle_of_the_wing_sends_it_home_unharmed() -> voi
 	for wing: Wing in main.wings.wings:
 		assert_true(wing.members().is_empty(), "nobody is left out")
 		assert_eq(range(1, wing.size + 1).filter(func(slot: int) -> bool: return wing.is_lost(slot)), [], "nobody is lost")
-	await _swap(STARFURY)
-	var alpha: Wing = main.wings.player_wing()
-	assert_eq([alpha.name, alpha.leader], ["ALPHA", main.combatant])
-	assert_eq(main.launches.launch_wing("alpha"), "", "and launches again")
-	assert_eq(alpha.members().size(), 11)
 
 
 func test_an_omega_over_a_thunderbolts_wing_sends_it_home_unharmed() -> void:
@@ -414,3 +410,187 @@ func test_a_wing_that_left_a_renegade_stays_away_in_another_ship() -> void:
 	assert_false(alpha.leader.is_player)
 	assert_eq(alpha.members().size(), 2, "they keep to themselves")
 
+
+# Orders Babylon 5 to launch `wing` as the player does: the station selected, the comms menu, LAUNCH WING, the wing.
+func _order_launch(wing: String) -> void:
+	assert_true(main.ship.targeting.select_id(main.station_commands.station().targetable.get_instance_id()))
+	assert_eq(main.comms.open(), "")
+	assert_eq(main.comms.menu.page_title(), CommsMenuDirector.STATION_TITLE)
+	assert_true(_exec('commsmenu pick "launch wing"').ok)
+	assert_true(_exec("commsmenu pick %s" % wing).ok)
+	await _ticks(3)
+
+
+# Alpha launched by the player's own order, `lost` of it shot down since.
+func _alpha_launched(lost: int = 0) -> PackedStringArray:
+	await _order_launch("alpha")
+	var alpha: Wing = main.wings.player_wing()
+	assert_eq(alpha.members().size(), 11)
+	for i: int in lost:
+		main.ships.release(alpha.member_at(alpha.size - i))
+	await _ticks(2)
+	return _names(alpha.members())
+
+
+# Puts the wing where the next hull comes down on it.
+func _gather() -> void:
+	main.launches.launches.clear()
+	for member: Combatant in main.wings.player_wing().members():
+		main.launches.let_go(member.ship)
+		member.ship.global_position = main.ship.global_transform * main.wings.player_wing().slot_offset(main.wings.player_wing().slot_of(member))
+		member.ship.linear_velocity = main.ship.linear_velocity
+		member.ship.reset_physics_interpolation()
+	await _ticks(2)
+
+
+func test_the_whole_wing_comes_when_ordered_after_a_change_of_livery() -> void:
+	for type: StringName in [STARFURY, THUNDERBOLT]:
+		for pick: String in ["beta", "delta", "zeta"]:
+			Settings.set_value(FreeFlightShips.SETTING, String(type))
+			Settings.set_value(FreeFlightLivery.SETTING, "")
+			await _main(24)
+			var alpha: PackedStringArray = await _alpha_launched()
+			await _swap(type, pick)
+			assert_eq(main.wings.wing_named("ALPHA").members().size(), alpha.size() - 1, "Alpha stays one wing")
+			await _order_launch(pick)
+			await _ticks(2)
+			_assert_all_out(pick.to_upper(), 11)
+			main.free()
+
+
+func test_the_whole_wing_comes_when_it_was_out_already_as_flights() -> void:
+	Settings.set_value(FreeFlightShips.SETTING, String(THUNDERBOLT))
+	await _main(48)
+	await _order_launch("all")
+	await _swap(THUNDERBOLT, "delta")
+	_assert_all_out("DELTA", 12)
+	assert_eq(main.wings.wings.filter(func(w: Wing) -> bool: return w.name == "DELTA").size(), 1)
+	await _swap(THUNDERBOLT, "alpha")
+	_assert_all_out("ALPHA", 11)
+
+
+# `count` wingmen of wing `wing_name` follow the player, on the roster and in their slots' brief.
+func _assert_all_out(wing_name: String, count: int) -> void:
+	var wing: Wing = main.wings.player_wing()
+	assert_eq([wing.name, wing.leader, wing.members().size()], [wing_name, main.combatant, count])
+	var rows: Array[Dictionary] = main.wings.hud_roster()
+	assert_eq(rows.filter(func(r: Dictionary) -> bool: return not bool(r["down"])).size(), count, "on the HUD")
+	for member: Combatant in wing.members():
+		assert_eq((member.driver.brain as AiPilot).context.leader_id, main.combatant.targetable.get_instance_id(), member.display_name)
+
+
+func test_the_wing_left_out_rejoins_in_either_fighter_after_several_changes() -> void:
+	await _main(12)
+	var names: PackedStringArray = await _alpha_launched()
+	for hull: StringName in [&"ea_shuttle", OMEGA]:
+		for back: StringName in [STARFURY, THUNDERBOLT]:
+			await _swap(hull)
+			assert_null(main.wings.player_wing())
+			await _swap(&"saturn_4_transport")
+			await _ticks(30)
+			await _swap(back)
+			_assert_all_out("ALPHA", 11)
+			assert_eq(_names(main.wings.player_wing().members()), names, "the same ships")
+			assert_eq(main.wings.player_wing().order, AiContext.Order.FORM_ON_ME)
+			assert_eq(main.ships.alive(ShipPool.ALLY_TYPE).size(), 11, "nobody is launched twice")
+
+
+func test_a_wing_sent_home_launches_by_itself_when_the_player_is_back() -> void:
+	for back: StringName in [STARFURY, THUNDERBOLT]:
+		Settings.set_value(FreeFlightShips.SETTING, String(STARFURY))
+		await _main(12)
+		var names: PackedStringArray = await _alpha_launched(3)
+		await _gather()
+		await _swap(BATTLECRAB)
+		assert_eq(main.ships.alive(ShipPool.ALLY_TYPE).size(), 0, "home")
+		await _ticks(60)
+		assert_eq(main.launches.last_launch_size("alpha"), 0, "it waits while the player flies the big ship")
+		await _swap(back)
+		assert_eq(main.station_commands.last_line, "Alpha Wing, cleared to launch.")
+		assert_eq(main.launches.last_launch_size("alpha"), 8, "from its bay")
+		_assert_all_out("ALPHA", 8)
+		assert_eq(_names(main.wings.player_wing().members()), names, "those lost stay lost")
+		assert_eq(main.wings.player_wing().order, AiContext.Order.FORM_ON_ME)
+		await _ticks(5)
+		for member: Combatant in main.wings.player_wing().members():
+			assert_true(member.ship.clamped, "%s is on its rack: nobody pops up by the player" % member.display_name)
+		main.free()
+
+
+func test_changes_during_the_launch_neither_launch_twice_nor_lose_the_wing() -> void:
+	await _main(12)
+	await _alpha_launched()
+	await _gather()
+	await _swap(BATTLECRAB)
+	await _swap(STARFURY)
+	for hull: StringName in [BATTLECRAB, OMEGA, &"ea_shuttle"]:
+		await _swap(hull)
+		await _swap(STARFURY)
+		_assert_all_out("ALPHA", 11)
+		assert_eq(main.ships.alive(ShipPool.ALLY_TYPE).size(), 11)
+	# And with a big hull over it once more before the launch is through.
+	for member: Combatant in main.wings.player_wing().members():
+		main.launches.let_go(member.ship)
+		member.ship.global_position = main.ship.global_position + main.ship.global_basis.x * 40.0
+	await _swap(BATTLECRAB)
+	assert_eq(main.ships.alive(ShipPool.ALLY_TYPE).size(), 0, "home again")
+	assert_false(main.launches.is_launching("alpha"), "the launch ended with it")
+	await _swap(THUNDERBOLT, "alpha")
+	_assert_all_out("ALPHA", 11)
+	assert_eq(main.launches.last_launch_size("alpha"), 11)
+
+
+func test_a_wing_sent_home_waits_while_another_or_none_is_picked() -> void:
+	await _main(12)
+	await _alpha_launched()
+	await _gather()
+	await _swap(BATTLECRAB)
+	await _swap(STARFURY, "beta")
+	assert_eq(main.launches.launches.size(), 0, "Beta was not sent home")
+	assert_eq(main.wings.player_wing().members().size(), 0)
+	await _swap(STARFURY, "unaffiliated")
+	assert_eq(main.launches.launches.size(), 0)
+	await _swap(STARFURY, "alpha")
+	assert_eq(main.launches.last_launch_size("alpha"), 11, "Alpha comes once it is picked")
+	_assert_all_out("ALPHA", 11)
+
+
+func test_a_wing_told_to_dock_stays_docked() -> void:
+	await _main(12)
+	await _alpha_launched()
+	await _gather()
+	assert_true(bool(main.station_commands.run(&"recall")["ok"]))
+	await _swap(BATTLECRAB)
+	await _swap(STARFURY)
+	assert_eq(main.launches.launches.size(), 0, "it was the player who sent it in")
+	await _order_launch("alpha")
+	_assert_all_out("ALPHA", 11)
+
+
+func test_a_wing_babylon_5_cannot_launch_is_refused_as_to_the_players_order() -> void:
+	await _main(12)
+	await _alpha_launched()
+	await _gather()
+	await _swap(BATTLECRAB)
+	var profile: LaunchProfile = main.launches.profile
+	main.launches.profile = null
+	await _swap(STARFURY)
+	assert_eq(main.station_commands.last_line, "Unable to launch Alpha Wing.")
+	assert_eq(main.wings.player_wing().members().size(), 0)
+	main.launches.profile = profile
+	await _order_launch("alpha")
+	_assert_all_out("ALPHA", 11)
+	await _swap(STARFURY)
+	assert_eq(main.ships.alive(ShipPool.ALLY_TYPE).size(), 11, "and is not called a second time")
+
+
+func test_a_change_of_ship_while_the_launch_is_still_filmed_leaves_no_errors() -> void:
+	await _main()
+	assert_eq(main.services.start_with_hull_launch(), "")
+	await _ticks(2)
+	main.launches.skip()
+	await _ticks(10)
+	await _swap(THUNDERBOLT, "beta")
+	await _ticks(10)
+	assert_eq(main.wings.player_wing().name, "BETA")
+	assert_engine_error_count(0)

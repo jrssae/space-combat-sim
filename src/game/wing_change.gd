@@ -2,7 +2,8 @@ class_name WingChange
 extends RefCounted
 ## What the wings do when the player changes ship or livery in flight. A livery of another wing is another wing to lead: the
 ## one left keeps its name and paint and goes to defend the station, the one picked forms up on the player, or is led alone
-## until it launches. With the unaffiliated paint the player leaves its wing for none. A hull that would come down on the wing sends it home first.
+## until it launches. With the unaffiliated paint the player leaves its wing for none. A hull that would come down on the wing sends it home first;
+## once the player leads that wing again, Babylon 5 is asked to launch it, as the player's own order does.
 
 ## The station defense patrol: a ring this far out from the docking bay's mouth, flown at this speed.
 const PATROL_RADIUS_M: float = 2500.0
@@ -14,6 +15,23 @@ const HOLD_S: float = 1.0e9
 ## The player, who flew `old`, now flies `next` (the same ship for a change of paint only); `was_alone`: it led no wing;
 ## `was_unaffiliated`: by its own choice of paint.
 static func follow(services: GameServices, old: Combatant, next: Combatant, was_alone: bool, was_unaffiliated: bool) -> void:
+	_follow(services, old, next, was_alone, was_unaffiliated)
+	_call_out(services)
+
+
+# The wing the player leads now launches again if a bigger hull sent it home: those that went, under their callsigns, to form up on the
+# player. Control answers as to the player's order; one it cannot launch now stays home for the next change or the player's word.
+static func _call_out(services: GameServices) -> void:
+	var wings: WingDirector = services.wings
+	var mine: Wing = wings.player_wing()
+	if mine == null or mine.leader != services.combatant or not wings.sent_home.has(mine.name.to_lower()) or services.station_commands == null \
+			or (services.standing != null and services.standing.station_hostile()):
+		return
+	mine.order = AiContext.Order.FORM_ON_ME
+	services.station_commands.run(&"launch", mine.name, wings.sent_home[mine.name.to_lower()]["names"])
+
+
+static func _follow(services: GameServices, old: Combatant, next: Combatant, was_alone: bool, was_unaffiliated: bool) -> void:
 	var wings: WingDirector = services.wings
 	var type: StringName = services.player_type()
 	if not ShipCatalog.is_wing_hull(type):
@@ -106,7 +124,15 @@ static func _take(services: GameServices, picked: String, player: Combatant) -> 
 	for wing: Wing in named:
 		wings.refresh(wing)
 		flying.append_array(_ships_of(wing))
-	var into: Wing = named[0] if not named.is_empty() else wings.create_wing(picked, null)
+	var into: Wing = null
+	if not named.is_empty():
+		into = named[0]
+	elif wings.sent_home.has(picked.to_lower()):
+		into = wings.sent_home[picked.to_lower()]["wing"]  # its losses stay lost
+		into.leader = null
+		wings.wings.append(into)
+	else:
+		into = wings.create_wing(picked, null)
 	if named.is_empty() or flying.is_empty():
 		into.home = player.home
 	into.patrol = null
@@ -187,11 +213,16 @@ static func make_way(services: GameServices, entry: HullEntry, pose: Transform3D
 			c.ship.global_position += shift
 			c.ship.reset_physics_interpolation()
 		return
+	var names := PackedStringArray()
 	for wing: Wing in flights:
 		for c: Combatant in _ships_of(wing):
 			var docking: Dictionary = services.docking.passage.entry_named(c.display_name) if services.docking != null else {}
+			if docking.is_empty() or (docking["visit"] as DockVisit).why == DockVisit.WHY_HULL:
+				names.append(c.display_name)  # one the player had told to dock stays docked
 			if not docking.is_empty():
 				services.docking.passage.end(docking, "recalled")
-			services.launches.let_go(c.ship)  # a fighter still on its rack
+			services.launches.wings.withdraw(c)
 			wings.leave(wing, c)
 			services.ships.release(c)
+	if not names.is_empty():
+		wings.sent_home[own.name.to_lower()] = {"wing": own, "names": names}
