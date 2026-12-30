@@ -112,6 +112,9 @@ func test_free_flight_keeps_the_pace_with_the_station_run_and_does_not_stall_at_
 func test_a_patrol_demoted_mid_route_finishes_it_in_the_tier_and_is_released() -> void:
 	# In a play-test seed 5's patrols passed the player, left the tier's radius and were never
 	# released: a tier row's route mirror never moved, so its end (26 to 30 km out, inside the 40 km release) was never seen.
+	# No raids: a patrol that turns to fight one finishes its route minutes later.
+	var enemy: bool = bool(Settings.get_value(&"encounters_enemy"))
+	Settings.set_value(&"encounters_enemy", false)
 	DebugConsole.flags.invulnerable = true
 	Settings.set_value(&"encounter_interval_s", 20.0)
 	main = await _make_main(true, EncounterDirector.pools_file(&"free_flight"))
@@ -139,6 +142,7 @@ func test_a_patrol_demoted_mid_route_finishes_it_in_the_tier_and_is_released() -
 				released_in_tier.append(c.display_name)
 		last[0] = now
 		return not released_in_tier.is_empty())
+	Settings.set_value(&"encounters_enemy", enemy)
 	assert_false(released_in_tier.is_empty(), "a patrol that passed the player, was demoted mid-route, ended its route as a tier row and went back to its pool")
 
 
