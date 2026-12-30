@@ -34,6 +34,7 @@ var source: FakeInputSource
 var _saved: Dictionary = {}
 var _last_api: MissionApi = null
 var _flown: String = ""
+var _run: Dictionary = {}  # the mission id and seed of the latest `fly`
 
 
 func before_each() -> void:
@@ -77,6 +78,7 @@ func fly(id: StringName, seed_value: int, input: InputSource = null, checkpoint:
 	main = (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
 	main.input_source = input if input != null else source
 	_flown = flown_path(id)
+	_run = {"id": id, "seed": seed_value}
 	main.scenario_path = _flown
 	main.scenario_seed = seed_value
 	main.mission_checkpoint = checkpoint
@@ -84,6 +86,34 @@ func fly(id: StringName, seed_value: int, input: InputSource = null, checkpoint:
 	holder.add_child(main)
 	await _ticks(2)
 	main.mission.debrief_delay_s = BEAT_S
+
+
+## The checkpoint of the running mission as its file has it, as a restart after the game was closed reads it.
+func checkpoint_on_disk() -> Dictionary:
+	return (CheckpointStore.load_file(checkpoints_file).get(String(_run["id"]), {}) as Dictionary).get("checkpoint", {})
+
+
+## Flies the same run again from `checkpoint`, in a new Main, up to its step.
+func refly(checkpoint: Dictionary) -> void:
+	main.free()
+	main = null
+	Game.flow = GameFlow.new()
+	await fly(_run["id"], _run["seed"], null, checkpoint)
+	if checkpoint.is_empty():
+		return
+	await wait_for("the checkpoint's step", func() -> bool: return str(api().step_name()) == str(checkpoint["step"]) \
+			and not api().is_skipping(), 900)
+
+
+## Where `body` is, in meters from the scenario's origin, as a checkpoint keeps it.
+func place_of(body: Node3D) -> Vector3:
+	return UniversePos.new(0.0, 0.0, 0.0, main.world.origin.system_id).offset_to(main.world.to_universe(body.global_position))
+
+
+## `ship` is within `within_m` of the place `kept` (`[x, y, z, nose x, y, z]`) and points along its nose.
+func assert_at_kept(ship: Node3D, kept: Array, within_m: float, what: String) -> void:
+	assert_almost_eq(place_of(ship).distance_to(Vector3(kept[0], kept[1], kept[2])), 0.0, within_m, "%s: the place" % what)
+	assert_gt((-ship.global_basis.z).dot(Vector3(kept[3], kept[4], kept[5])), 0.99, "%s: the nose" % what)
 
 
 ## The running mission's API; once Main has handed over to the debrief, the one it ended with.

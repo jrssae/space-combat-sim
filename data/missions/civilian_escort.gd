@@ -97,7 +97,7 @@ func step_wave_one(m: MissionApi) -> void:
 
 
 func step_breather_one(m: MissionApi) -> void:
-	m.checkpoint(&"breather_one", "the end of the first wave")
+	m.checkpoint("the end of the first wave")
 	await _next_wave_due(m, POINT_50, WAVE_TWO_BREATHER_S)
 
 
@@ -110,7 +110,7 @@ func step_wave_two(m: MissionApi) -> void:
 
 
 func step_breather_two(m: MissionApi) -> void:
-	m.checkpoint(&"breather_two", "the end of the second wave")
+	m.checkpoint("the end of the second wave")
 	await _next_wave_due(m, POINT_75, BREATHER_S)
 
 
@@ -123,7 +123,7 @@ func step_wave_three(m: MissionApi) -> void:
 
 
 func step_last_leg(m: MissionApi) -> void:
-	m.checkpoint(&"last_leg", "the end of the last wave")
+	m.checkpoint("the end of the last wave")
 	# Arrived once it has flown its route to the end, wherever a later raid has chased it since (M8-T08: with the longer
 	# waves it is often there before this one comes, and "near the buoy now" never held again).
 	await m.until(TriggerSpec.arrived(_civilian(m)))

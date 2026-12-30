@@ -252,12 +252,12 @@ func noted(key: StringName, fallback: Variant = null) -> Variant:
 	return notes.get(key, fallback)
 
 
-## Saves a checkpoint, as the first thing step `step` does: from now on the pause menu, a lost mission's debrief and the New game
-## page offer a restart from that step (`label` names it: "the raid's start"), with the ships, the losses, the objectives, the
-## notes and the time as they are now. A skipped step saves none.
-func checkpoint(step: StringName, label: String) -> void:
-	journal.append("checkpoint %s" % step)
-	_keep_checkpoint(step, label)
+## Saves a checkpoint, as the first thing the running step does: from now on the pause menu, a lost mission's debrief and the New
+## game page offer a restart from this step (`label` names it: "the raid's start"), with the ships, the losses, the objectives,
+## the notes and the time as they are now. A skipped step saves none.
+func checkpoint(label: String) -> void:
+	journal.append("checkpoint %s" % step_name())
+	_keep_checkpoint(label)
 
 
 ## Adds a line to the debrief's panel.

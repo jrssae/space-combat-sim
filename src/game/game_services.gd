@@ -138,7 +138,12 @@ func player_type() -> StringName:
 ## The running mission holds the player's controls, or a gate jump does, or the player is on a Cobra bay's rack, or it is
 ## docking: the ship flies on without them.
 func controls_locked() -> bool:
-	return (mission != null and mission.api != null and mission.api.controls_locked) or (gates != null and gates.locks_controls()) \
+	return (mission != null and mission.api != null and mission.api.controls_locked) or autopilot_has_ship()
+
+
+## The game flies the player's ship for him: a gate jump, a launch, a docking, a cargo visit or his own ship's jump.
+func autopilot_has_ship() -> bool:
+	return (gates != null and gates.locks_controls()) \
 			or (launches != null and launches.locks_controls()) or (docking != null and docking.locks_controls()) \
 			or (ship_docks != null and ship_docks.locks_controls()) or (cargo_bay != null and cargo_bay.locks_controls()) \
 			or (own_ship != null and own_ship.locks_controls())

@@ -240,7 +240,8 @@ func release() -> void:
 
 
 # The body of `checkpoint`. A step restarted from its own checkpoint keeps the one it came from.
-func _keep_checkpoint(step: StringName, label: String) -> void:
+func _keep_checkpoint(label: String) -> void:
+	var step: StringName = step_name()
 	if has_ended() or _seq.skipping or StringName(str(checkpoint_data.get("step", ""))) == step:
 		return
 	if stage != null:

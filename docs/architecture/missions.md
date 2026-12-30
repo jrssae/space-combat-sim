@@ -46,6 +46,7 @@ Everything below is in `src/mission/` unless named otherwise.
 | `player_actions.gd` | `PlayerActions` | This tick's actions from the sampled `PilotCommand` (`NAMES`). |
 | `dialog_book.gd`, `dialog_queue.gd` | `DialogBook`, `DialogQueue` | Lines as data and the one-line queue; `src/hud/comms_panel.gd` shows them (D53). |
 | `mission_checkpoint.gd` | `MissionCheckpoint` | The world a checkpoint keeps, and putting it back ("Checkpoints" below). |
+| `mission_carriers.gd` | `MissionCarriers` | A raid's carrier across a checkpoint. |
 | `debrief_recorder.gd`, `mission_tally.gd`, `debrief_model.gd` | | The player's counters added to the result, and the debrief's content (D56). |
 | `control_check_*.gd`, `control_hint_text.gd` | | Control checks (§21.5). |
 | `mission_console.gd`, `control_check_console.gd` | | Provider and command `mission`, `checks`; registered only while a mission runs. |
@@ -158,18 +159,27 @@ The tutorial (`data/missions/tutorial.gd`, 12 steps; `data/scenarios/tutorial.js
 - **Facts.** `MissionFacts` (owned by the stage) counts numbers from the scene's signals and writes them into the snapshot each
   tick; the names in `READ` are read from the scene instead. `TriggerSpec.fact` (`trigger_fact.gd`) and `m.fact` read them. A
   forced fact only latches, so a script places what the step would have moved (`m.gather`, a proximity's `place_at`).
-- **Checkpoints.** `m.checkpoint(step, label)`, the first line of step `step`, keeps `{step, label, notes, world, counters}` in
+- **Checkpoints.** `m.checkpoint(label)`, a step's first line, keeps `{step, label, notes, world, counters}` (the running step) in
   `checkpoint_data` and the result; `world` is `MissionCheckpoint.keep`'s: the places and routes of the ships the scenario
-  places (`MissionStage.cast`), who of them and which buoys are lost, the objectives' states, the counted losses, the wing's order
-  and the mission's clock. A skipped step keeps none. The HUD says CHECKPOINT SAVED (`MissionRunner`).
+  places (`MissionStage.cast`), who of them and which buoys are lost, the objectives' states, the counted losses, the wing's order,
+  the mission's clock and a raid's named carriers still in play. A skipped step keeps none. The HUD says CHECKPOINT SAVED
+  (`MissionRunner`) only once `Game.keep_checkpoint` has written it.
   - **Where it is offered.** A lost mission's debrief (`GameFlow.has_checkpoint`, `Game.retry(true)`), the pause menu
     (`MissionRunner.checkpoint`, `Game.restart`) and, under its mission, the New game page (`Game.continue_mission`): `Game.checkpoints`
-    has each mission's latest until it is won, saved in `user://checkpoints.json` (`CheckpointStore`), so it outlives the game.
+    has each mission's latest until it is won, saved in `user://checkpoints.json` (`CheckpointStore`), so it outlives the game. A
+    mission started afresh asks nothing and drops nothing: the older run's checkpoint stays on offer until the new run saves its
+    first, which replaces it.
+  - **What is dropped.** An entry carries a version: `CheckpointStore.FORMAT` (raise it when what `world` holds changes) with the
+    checksums of the mission's script and scenario. As the file is read, one of another version, or one whose values are not whole
+    (`MissionCheckpoint.problem`), goes: it would be put back only in part.
   - **The restart.** The request carries it, `GameServices.mission_checkpoint` hands it to the runner, and `MissionApi.resume`
     `goto`s the step on the same seed: the skip rules rebuild what the steps before it set up, and as the step begins
     `MissionCheckpoint.put_back` puts right what a skip cannot know. That is why a skipped squadron launch ends before its step
-    goes on (`MissionWaits._skip_launch`). Everybody starts at rest with whole hulls and full magazines. Ships a script spawned are
-    not kept: a step with a checkpoint begins where none of them matters.
+    goes on (`MissionWaits._skip_launch`). The mission's own ships start at rest with whole hulls and full magazines.
+    A ship an autopilot has (docking, in the bay, launching, in a gate) is not kept in place: it stands where the skipped steps left
+    it. A raid's carrier outlives its raiders and may be an objective, so it is back in place with its damage and its drive as far
+    recharged as it was, fleeing (`MissionCarriers`). Other ships a script spawned are not kept: a step with a checkpoint begins
+    where none of them matters.
 - **The skip block.** `MissionScript.skip_block()` names steps the pause menu may skip as one block (`skip_offered`,
   `take_skip`). `opening_until()` lets the player hold X through the opening while the controls are held (`skip_opening`).
 - **The career.** A won result carries the rank from `award_rank`; `Game.end_mission` gives it to `Career`
