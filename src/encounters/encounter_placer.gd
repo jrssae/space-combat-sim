@@ -67,7 +67,7 @@ func place(e: EncounterEvent, k: int, type: StringName, anchor: UniversePos, anc
 	var ship_name: String = _name_for(e, k, type)
 	var behaviour: Dictionary = _behaviour_for(e, type, target_name)
 	var at: UniversePos = anchor.plus_local(e.positions[k])
-	var made: Dictionary = BrainFactory.from_behaviour(behaviour, at, hash([seed_value, e.index, k]))
+	var made: Dictionary = BrainFactory.from_behaviour(behaviour, at, hash([seed_value, e.index, k + e.sent_before]))
 	if not bool(made["ok"]):
 		push_error("EncounterDirector: %s: %s" % [ship_name, made["error"]])
 		return
@@ -87,6 +87,7 @@ func place(e: EncounterEvent, k: int, type: StringName, anchor: UniversePos, anc
 		var run: CarrierRun = carriers.run_for(jumps, at, -basis.z, placed.faction, carrier_options) if carriers != null else null
 		if run != null:
 			carriers.bring_through(run, placed.ship, placed.ship.linear_velocity)
+			e.carrier_run = run
 	if placed.cargo_pods != null and e.cargo_pods[k] >= 0:
 		placed.cargo_pods.set_count(e.cargo_pods[k])
 	if ShipCatalog.is_civilian(type):
@@ -95,6 +96,18 @@ func place(e: EncounterEvent, k: int, type: StringName, anchor: UniversePos, anc
 	if depart_by != null and path != null:
 		_leaving.append(placed.ship)
 		_leaving_calls.append({"on_through": func(_ship: Node3D) -> void: release_ship.call(placed, brain)})
+
+
+## Takes raider `k` of `e` from its pool where `carrier` is, to go on one of its racks; null when none is free.
+func place_at(e: EncounterEvent, k: int, carrier: CapitalBody, target_name: String) -> Combatant:
+	var at: UniversePos = _services.world.to_universe(carrier.global_position)
+	var made: Dictionary = BrainFactory.from_behaviour(_behaviour_for(e, e.types[k], target_name), at, hash([seed_value, e.index, k + e.sent_before]))
+	if not bool(made["ok"]):
+		return null
+	var placed: Combatant = _services.ships.acquire(_name_for(e, k, e.types[k]), at, carrier.global_basis, carrier.linear_velocity, made["brain"], e.types[k])
+	if placed != null:
+		on_placed.call({"combatant": placed, "brain": made["brain"], "path": null, "index": e.index, "kind": e.kind})
+	return placed
 
 
 ## Asks `gate`'s traffic control for the event's ships gathered since the last call: those leaving as one group, those coming
@@ -117,7 +130,7 @@ func arrive_at_gate(e: EncounterEvent, k: int, type: StringName, target_name: St
 	var behaviour: Dictionary = _behaviour_for(e, type, target_name)
 	var offset := Vector3((float(k) - float(e.count() - 1) * 0.5) * GATE_SPREAD_M, 0.0, 0.0)
 	var made: Dictionary = BrainFactory.from_behaviour(behaviour, _services.world.to_universe(gate.global_position),
-			hash([seed_value, e.index, k]))
+			hash([seed_value, e.index, k + e.sent_before]))
 	if not bool(made["ok"]):
 		push_error("EncounterDirector: %s: %s" % [ship_name, made["error"]])
 		return

@@ -19,6 +19,8 @@ const KEPT: int = 8
 
 signal began(event: FreeFlightEvent)
 signal ended(event: FreeFlightEvent)
+## A raid in progress gets more raiders, `how` as `RaidWaves` names it.
+signal grew(event: FreeFlightEvent, how: StringName)
 
 ## The events in progress: one, but for what the console forced.
 var open: Array[FreeFlightEvent] = []

@@ -159,6 +159,13 @@ tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/f
   ("PROTECT <ship>" is then the objective; a raid on the player alone is a call only), and how it ended. A raid whose prey was the
   player is lost with his ship. Control also welcomes him once he has the controls, with his first waypoint and how to call a wing, and says
   that a replacement launches when his ship is lost; the HUD's status line names what destroyed it.
+- **A raid's size follows the player's hull** (Q679, `RaidWaves`): the pools file's `raid_size` gives a class its least and most, `capital` 8 to
+  12, for every raid, one on the station too when its own number is smaller; other hulls meet what the plan drew. The cap and the free raiders of
+  the pool limit it. A player who changes to a capital during a raid meets the rest of that number once: the raid's carrier launches them from
+  its free racks, or without it they come out of the jumpgate when it is within `GATE_REACH_M`, else of a jump point. They belong to the
+  same event, which has its full time again (`EncounterWatch`, signal `grew`). Changing back does nothing.
+- **Defenders find the raid** (`RaidDefense`). The wing scrambled for Babylon 5 has the raider nearest the station as its guard post, moved once a
+  second while the raid is on: from its bays it does not see raiders at the station's other end.
 - **Calls from the comms menu.** In free flight Babylon 5's commands are an entry of the wing's or the big ship's ring without
   selecting the station (`StationCommands.on_call`); a pilot with nobody to order is offered a wing to launch first (`launch_entry`).
 - **The player's own wing, in parts** (Q678). LAUNCH <WING> opens a ring of 1, 2, 3, 5, 7, and ALL (`StationCommands.number_entry`), numbers above

@@ -9,6 +9,7 @@ extends CommsOrders
 const PATH: String = "res://data/encounters/free_flight_calls.json"
 const SPEAKER: StringName = &"control"
 const RAID_CALL: StringName = &"raid_call"
+const RAID_MORE: StringName = &"raid_more"
 const RAID_OVER: StringName = &"raid_over"
 const WELCOME: StringName = &"welcome"
 const LOSS: StringName = &"loss"
@@ -29,6 +30,7 @@ static func create(p_services: GameServices, p_events: FreeFlightEvents) -> Free
 	made.lines = _read_data(PATH, "FreeFlightCalls")
 	p_events.add_child(made)
 	p_events.ended.connect(made._on_ended)
+	p_events.grew.connect(made._on_grew)
 	p_services.flight_started.connect(made._on_flight_started)
 	p_services.player_died.connect(made._on_player_died)
 	return made
@@ -128,6 +130,13 @@ func raid_text(event: FreeFlightEvent) -> String:
 func say_raid(text: String) -> void:
 	_say(RAID_CALL, SPEAKER, text)
 	queue.hurry(String(RAID_CALL))
+
+
+# More raiders join raid `event`: they come `how`.
+func _on_grew(_event: FreeFlightEvent, how: StringName) -> void:
+	if is_on_air():
+		_say(RAID_MORE, SPEAKER, _line("more", String(how), {"you": services.standing.his_name()}))
+		queue.hurry(String(RAID_MORE))
 
 
 # How a raid ended; when it was the player himself they shot down, his loss has its own call.

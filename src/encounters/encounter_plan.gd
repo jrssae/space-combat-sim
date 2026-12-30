@@ -174,28 +174,49 @@ func _draw_kind(index: int) -> StringName:
 
 
 ## Raiders of raid `index` on a ship: also of one drawn for the station that the player is too far from to see.
-func raid_count(index: int) -> int:
-	return _between(RAID_MIN, RAID_MAX, index)
+func raid_count(index: int, least: int = RAID_MIN, most: int = RAID_MAX) -> int:
+	return _between(least, most, index)
 
 
 func _between(least: int, most: int, index: int) -> int:
 	return least + mini(floori(_unit(index, Salt.COUNT) * float(most - least + 1)), most - least)
 
 
-# The raiders around one jump point, each flying at the target.
+# A raid: its raiders around one jump point, each flying at the target.
 func _plan_raid(e: EncounterEvent) -> void:
 	var i: int = e.index
 	e.at_station = _unit(i, Salt.AT_STATION) < station_raid_share
-	var n: int = _between(STATION_RAID_MIN, STATION_RAID_MAX, i) if e.at_station else raid_count(i)
-	var dir: Vector3 = _direction(i)
-	var centre: Vector3 = dir * lerpf(RAID_RANGE_M.x, RAID_RANGE_M.y, _unit(i, Salt.RANGE))
-	var side: Vector3 = _perpendicular(dir, 0.0)
-	var up: Vector3 = dir.cross(side)
 	e.jumps = true
 	e.anchor = EncounterEvent.ANCHOR_TARGET
 	e.at_civilian = _unit(i, Salt.AT_CIVILIAN) < RAID_AT_CIVILIAN_SHARE
 	e.target_pick = _unit(i, Salt.PICK)
 	e.cruise_mps = RAID_SPEED_MPS
+	fill_raid(e, raid_count(i, STATION_RAID_MIN, STATION_RAID_MAX) if e.at_station else raid_count(i))
+
+
+## `n` more raiders of raid `e`, which is on already: an event of its own index, to be placed beside it.
+func wave_of(e: EncounterEvent, n: int) -> EncounterEvent:
+	var wave := EncounterEvent.new()
+	wave.index = e.index
+	wave.kind = e.kind
+	wave.jumps = e.jumps
+	wave.anchor = e.anchor
+	wave.cruise_mps = e.cruise_mps
+	wave.sent_before = e.count()
+	fill_raid(wave, n)
+	return wave
+
+
+## Gives raid `e` `n` raiders in place of those it has.
+func fill_raid(e: EncounterEvent, n: int) -> void:
+	e.trim(0)
+	var i: int = e.index
+	var dir: Vector3 = _direction(i)
+	if e.sent_before > 0:
+		dir = dir.rotated(Vector3.UP, PI * 0.5)  # a second wave from another side: the first one's carrier may lie where it came in
+	var centre: Vector3 = dir * lerpf(RAID_RANGE_M.x, RAID_RANGE_M.y, _unit(i, Salt.RANGE))
+	var side: Vector3 = _perpendicular(dir, 0.0)
+	var up: Vector3 = dir.cross(side)
 	for k: int in n:
 		var at: Vector3 = centre + side * float(k % 3 - 1) * RAID_SLOT_M + up * float(k / 3) * RAID_SLOT_M
 		e.types.append(ShipPool.DEFAULT_TYPE)

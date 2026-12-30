@@ -5,6 +5,7 @@
  "weights": {"raid": 0.6, "patrol": 0.3, "traffic": 0.1},
  "station_run": true,
  "station_raid_share": 0.3,
+ "raid_size": {"capital": [8, 12]},
  "gate": {"arrive": {"raid": 0.5, "patrol": 0.5, "traffic": 0.4}, "depart": {"patrol": 0.2, "traffic": 0.3}},
  "via": {"raid": "carrier"},
  "carrier": {"then": "depart", "arrival": "docked", "raid_s": 300.0},

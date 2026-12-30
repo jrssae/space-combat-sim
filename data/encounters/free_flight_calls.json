@@ -1,4 +1,4 @@
-{"_doc": "What Babylon 5's Control says in free flight (src/encounters/free_flight_calls.gd). {you} is the player's ship or call sign, {ship} the ship it is about, {km} how far off the raiders come in. raid: as raiders come for the player, a civilian ship or Babylon 5, `_gate` when they come out of the jumpgate. over: as such a raid ends, by how it ended. welcome, standing_by: once he has the controls, by the class of his ship ({nav} his first waypoint, {wing} the wing he can call). loss: his ship is destroyed, `_raid` while raiders are about. killed_by: the HUD's line then, by what did it ({who} the ship).",
+{"_doc": "What Babylon 5's Control says in free flight (src/encounters/free_flight_calls.gd). {you} is the player's ship or call sign, {ship} the ship it is about, {km} how far off the raiders come in. raid: as raiders come for the player, a civilian ship or Babylon 5, `_gate` when they come out of the jumpgate. more: the rest of a raid comes, from its carrier, the jumpgate or a jump point, because the player has changed to a big ship. over: as such a raid ends, by how it ended. welcome, standing_by: once he has the controls, by the class of his ship ({nav} his first waypoint, {wing} the wing he can call). loss: his ship is destroyed, `_raid` while raiders are about. killed_by: the HUD's line then, by what did it ({who} the ship).",
  "welcome": {
   "fighter": "{you}, Babylon Control. You are clear of the station. Your first waypoint is {nav}.",
   "ship": "{you}, Babylon Control. You are clear to maneuver. Keep out of the docking lanes. Your first waypoint is {nav}.",
@@ -15,6 +15,11 @@
   "civilian": "{you}, Babylon Control. Raiders are going after {ship}, {km} kilometers from you. She needs cover.",
   "civilian_gate": "{you}, Babylon Control. Raiders out of the jumpgate, going after {ship}, {km} kilometers from you. She needs cover.",
   "station": "All craft: raiders inbound on Babylon 5. We need support."
+ },
+ "more": {
+  "carrier": "{you}, Babylon Control. The raider carrier is launching the rest of her fighters.",
+  "gate": "{you}, Babylon Control. A second wave of raiders is coming out of the jumpgate.",
+  "point": "{you}, Babylon Control. A second wave of raiders is jumping in."
  },
  "over": {
   "player_won": "{you}, Babylon Control. No more raiders on our scopes. You are clear.",

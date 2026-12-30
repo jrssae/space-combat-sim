@@ -34,6 +34,10 @@ var at_station: bool = false
 ## Where its ships come into play, and whether out of the jumpgate; the director sets both as it starts.
 var entry: UniversePos = null
 var by_gate: bool = false
+## The carrier that brings a raid's ships, null for none.
+var carrier_run: CarrierRun = null
+## How many ships the same event has sent before these (a raid's second wave).
+var sent_before: int = 0
 
 
 func count() -> int:
