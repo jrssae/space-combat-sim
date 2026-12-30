@@ -274,7 +274,7 @@ native/src/voice_kernels.rs, voice_rows.rs   ScsSimCore.ships_near(centre, radiu
 - **Picked sounds (M10-T44).** `sfx_picks` holds the maintainer's 77 picks, most of them clips of the show
   (`docs/third-party.md`, "Content"), for engines, guns, beams, launches, bay doors, jump points, the station, the claw and the
   menus. A hull names its own in `data/ships/catalogue.json`; the station's are `StationGrid`'s; `VortexSound` plays a gate's
-  lamps, a jump point opening, held open and closing, and ships passing through; `LaunchDirector` plays the Cobra bays' doors, arm and
+  lamps, a jump point opening, held open and closing, and ships passing through; `LaunchSounds` plays the Cobra bays' doors, arm and
   launch. A hull whose engine has no pick is silent.
 - **ElevenLabs sounds (M9.6-T15).** `mine_detonate` (a mine blast, played at pitch 1.0 in place of `explosion`) and
   the squelches `radio_open` and `radio_close` (`sfx_ui`) are read from `tools/procgen/sources/elevenlabs_sfx/` and only

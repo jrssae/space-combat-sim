@@ -185,7 +185,7 @@ func test_a_launch_is_heard_the_doors_the_drop_the_arm_and_the_doors_again() -> 
 	var heard: Array[StringName] = []
 	for _i: int in 2400:
 		await _ticks(1)
-		for sound: StringName in LaunchDirector.SOUND_OF.values():
+		for sound: StringName in LaunchSounds.SOUND_OF.values():
 			if not heard.has(sound) and main.audio.times_played(sound) > 0:
 				heard.append(sound)
 		if main.launches.launches.is_empty():

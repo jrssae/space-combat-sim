@@ -12,7 +12,6 @@ extends Node
 ##   Wingmen (the player's wing) take the other racks of the arm, in the wave order, and the second row behind them.
 ## - **Wing launches** (`launch wing <wing>`, `launch wing all`, `LaunchWings`): twelve AI Starfuries from the ally pool, launched in
 ##   two waves; a wing the player leads takes them as its wingmen, a wing the station commands flies as flights of three.
-##
 ## - **The squadron launch** (`launch squadron`, `MissionApi.launch_squadron`; M8-T03, D81): a `SquadronLaunch` cinematic: the
 ##   squadron's flights launch, flip and form up filmed from outside, then the player launches alone with the exterior shots
 ##   (`exterior_cut`, also the relaunch after a repair, M8-T06); a skip lands in the end state.
@@ -32,10 +31,6 @@ const NODE_NAME: StringName = &"LaunchDirector"
 ## After the drum is turned (`Station.SPIN_PRIORITY`, -50) and before the tier (-12) and the core's sync (-11).
 const PRIORITY: int = -45
 const PROVIDER: StringName = &"launch"
-## What each step of `LaunchSequence` sounds like, and how close together two of a kind are one sound, s.
-const SOUND_OF: Dictionary[String, StringName] = {"door_opening": &"cobra_bay_doors_open", "drop": &"cobra_bay_fighter_launch",
-		"release": &"cobra_bay_arm_retracts", "door_closing": &"cobra_bay_doors_close"}
-const SOUND_GAP_S: float = 0.3
 const WINGS: PackedStringArray = ["alpha", "beta", "delta", "zeta"]
 ## Starfuries in a full wing launch.
 const WING_SIZE: int = 12
@@ -445,7 +440,7 @@ func _step(launch: Dictionary, s: Station, delta: float, angle: float, rate: flo
 	for e: Dictionary in seq.advance(delta, angle, rate):
 		if e["kind"] == "release":
 			_hand_over(launch, String(e["id"]), s, bool(seq.fighter(String(e["id"]))["skip"]))  # a skip held under the spine is still one
-		_sound(launch, e, s)
+		LaunchSounds.play(services, launch, e, s)
 	for f: Dictionary in seq.fighters:
 		if f["phase"] != LaunchSequence.Phase.RELEASED:
 			_carry(launch, String(f["id"]), s)
@@ -459,23 +454,6 @@ func _step(launch: Dictionary, s: Station, delta: float, angle: float, rate: flo
 	if seq.finished():
 		launches.erase(launch)
 		launch_finished.emit(String(launch["wing"]))
-
-
-# Plays what a launch event sounds like at its bay. Bays that act together are one sound.
-func _sound(launch: Dictionary, event: Dictionary, s: Station) -> void:
-	var sound: StringName = SOUND_OF.get(event["kind"], &"")
-	if sound == &"" or services == null or services.audio == null:
-		return
-	var seq: LaunchSequence = launch["seq"]
-	var heard: Dictionary = launch.get_or_add("heard", {})
-	if seq.time_s - float(heard.get(sound, -INF)) < SOUND_GAP_S:
-		return
-	heard[sound] = seq.time_s
-	for bay: Dictionary in seq.bays:
-		if bay["name"] == event["bay"]:
-			var at: Vector3 = s.global_transform * (s.drum_origin + Basis(Vector3.BACK, seq.drum_angle) * (bay["door"] as Vector3))
-			services.audio.play_shot(sound, at, 0.0, 1.0, hash([seq.get_instance_id(), sound]))
-			return
 
 
 ## Ends a launch at once with its doors shut (the squadron cinematic's skip; its fighters are already placed elsewhere).
