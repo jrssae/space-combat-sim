@@ -58,5 +58,6 @@ func follow() -> bool:
 	if not is_instance_valid(anchor) or not anchor.is_inside_tree():
 		return false
 	if energy > 0.0:
-		position = anchor.get_global_transform_interpolated() * offset
+		# An anchor its owner turns every frame (the station's drum) is drawn where it is now; the engine's interpolated pose lags it.
+		position = (anchor.get_global_transform_interpolated() if anchor.is_physics_interpolated() else anchor.global_transform) * offset
 	return true

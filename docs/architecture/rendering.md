@@ -61,6 +61,12 @@ range and attenuation into the slots; an unused slot sits at energy 0. An emitte
 muzzle flash is never missed and a far explosion cannot push out the player's nozzles. The cabin lamp is an emitter in the rig only
 while the cockpit interior is shown.
 
+A light on something that moves is placed where that is **drawn**, once a frame. Give the emitter an `anchor` and an `offset`, never a position
+from the physics tick: at 144 frames a second a light set by the tick falls behind the turning drum and catches up again, which made the
+launch towers flicker. The rig runs after what moves the anchors (`LATE_PRIORITY`), and `LightEmitter.follow` takes the pose of an anchor
+its owner turns every frame (`Station.drum_pivot`) straight, because the engine's interpolated pose of such a node is a frame old. Check a
+light on a moving thing at more frames a second than ticks: at 60 this cannot be seen.
+
 **Shadows and the interior layer (M7).** The key star casts shadows, of the big sectioned pieces alone (a station): they are on
 `LightRig.SHADOW_CASTER_LAYER` beside their own layer, the star's `shadow_caster_mask` is that layer, four cascades reach 20 km.
 Small craft cast none (500 of them in four cascades is the cost the light budget avoids) and are shaded by the rest. What stands
