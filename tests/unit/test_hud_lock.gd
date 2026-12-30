@@ -143,7 +143,7 @@ func test_the_menu_and_the_overlay_say_no_lock_too() -> void:
 	var info := TargetInfo.new(7, "SHARLIN", Factions.RAIDERS, Vector3(0.0, 0.0, -3000.0), Vector3.ZERO)
 	for locked: bool in [true, false]:
 		var model: TargetPreviewModel = TargetPreviewModel.contact(info, Vector3.ZERO, Vector3.ZERO, Factions.EARTH_ALLIANCE, {"locked": locked})
-		assert_eq((model.row(&"closing") as Dictionary)["value"], "+0 m/s" if locked else HudLockNote.NO_LOCK)
+		assert_eq((model.row(&"closing") as Dictionary)["value"], "0 m/s" if locked else HudLockNote.NO_LOCK)
 	assert_eq(OverlayText.target_line("SHARLIN", 7200.0, NAN, false), "TGT   SHARLIN  7200 m  NO LOCK")
 
 

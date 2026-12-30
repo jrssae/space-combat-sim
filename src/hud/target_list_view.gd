@@ -173,7 +173,10 @@ func paint(canvas: Control) -> void:
 			_text_right(canvas, font, str(row.get("sub", "")), Vector2(range_x, base), RANGE_PX * s, color)
 		y += step
 	_scroll_bar(canvas, panel, s)
-	_centred(canvas, font, hint, Vector2(panel.get_center().x, panel.end.y + 34.0 * s), RadialMenuView.HINT_PX * s, line)
+	var hint_at := Vector2(panel.get_center().x, panel.end.y + 34.0 * s)
+	var plate: Rect2 = RadialMenuView.lines_plate(size, font, hint, hint_at, RadialMenuView.HINT_PX * s, s)
+	canvas.draw_rect(plate, Color(0.0, 0.0, 0.0, RadialMenuView.PLATE_ALPHA), true)
+	_centred(canvas, font, hint, Vector2(plate.get_center().x, hint_at.y), RadialMenuView.HINT_PX * s, line)
 	drawn_panel = panel
 	draws += 1
 

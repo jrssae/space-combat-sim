@@ -227,3 +227,42 @@ func test_the_pointer_follows_the_stick_inside_the_hub() -> void:
 	assert_lt(up.y, at.y, "stick up is up the screen")
 	assert_lt(up.distance_to(at), 100.0, "inside the hub")
 	assert_almost_eq(RadialLayout.pointer_tip(at, 100.0, Vector2(3.0, 0.0)).distance_to(at), up.distance_to(at), 1e-3, "clamped")
+
+
+func test_an_empty_entry_is_never_the_default_but_can_be_picked() -> void:
+	var entries: Array[Dictionary] = _entries(4)
+	entries[0]["empty"] = true
+	entries[1]["empty"] = true
+	menu.open("P", entries)
+	assert_eq(menu.highlight(), 2, "it opens on the first with something in it")
+	assert_true(menu.point(_dir(0.0)))
+	assert_eq(menu.highlight(), 0, "the stick still reaches the empty one")
+	for entry: Dictionary in entries:
+		entry["empty"] = true
+	menu.open("P", entries)
+	assert_eq(menu.highlight(), 0, "all empty: the top one")
+
+
+func test_a_long_label_wraps_before_it_shrinks_and_keeps_its_least_size() -> void:
+	var font: Font = HudPainter.font()
+	var room: float = RadialMenuView.label_room(Vector2(1920.0, 1080.0), 8)
+	assert_eq(RadialMenuView.fit_lines(font, "RAIDER 1", 22.0, 14.0, 400.0), [PackedStringArray(["RAIDER 1"]), 22], "a short one stays whole at its size")
+	var two: Array = RadialMenuView.fit_lines(font, "HOLD POSITION", 22.0, 14.0, room)
+	assert_eq(two[0], PackedStringArray(["HOLD", "POSITION"]))
+	for text: String in ["EAS THEMISTOCLES BEAM EMITTERS", "GIDEON'S OTHER VERY LONG SHIP NAME", "UNBREAKABLEANDENDLESSNAME"]:
+		var fitted: Array = RadialMenuView.fit_lines(font, text, 22.0, 14.0, room)
+		assert_lte((fitted[0] as PackedStringArray).size(), 2)
+		assert_gte(int(fitted[1]), 14, "%s: cut before it drops under the least size" % text)
+		for line: String in fitted[0]:
+			assert_lte(GameFonts.line_width(font, line, fitted[1]), room, "%s fits" % line)
+
+
+func test_the_hints_plate_stands_behind_its_text_inside_the_window() -> void:
+	var font: Font = HudPainter.font()
+	var text: String = "ENTER / LMB: WAYPOINT      BACKSPACE / RMB: BACK      PAGE UP, PAGE DOWN: PAGE"
+	for size: Vector2 in [Vector2(1920.0, 1080.0), Vector2(1280.0, 720.0)]:
+		var s: float = RadialLayout.outer_radius(size) / RadialLayout.OUTER_PX
+		var at: Vector2 = RadialLayout.centre(size) + Vector2(0.0, RadialLayout.outer_radius(size) + RadialLayout.HINT_BELOW_PX * s)
+		var plate: Rect2 = RadialMenuView.lines_plate(size, font, text, at, RadialMenuView.HINT_PX * s, s)
+		assert_true(Rect2(Vector2.ZERO, size).encloses(plate), "%s in %s" % [plate, size])
+		assert_gt(plate.size.x, GameFonts.line_width(font, text, roundi(RadialMenuView.HINT_PX * s)), "%s: the whole line stands on it" % size)

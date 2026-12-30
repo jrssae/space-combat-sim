@@ -103,7 +103,7 @@ func _first_ring() -> Array[Dictionary]:
 		var n: int = count(c)
 		var slot: Dictionary = {"label": TargetCategories.section_name(c),
 				"sub": "%d in range" % n if c == TargetCategories.Category.ENEMIES else str(n),
-				"color": TargetCategories.section_color(c), "payload": c}
+				"color": TargetCategories.section_color(c), "payload": c, "empty": n == 0}
 		if c < TargetCategories.MILITARY_SECTIONS:
 			slots.append(slot)
 			continue
