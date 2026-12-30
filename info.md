@@ -21,6 +21,7 @@ same commit; `tests/integration/test_console_command_list.gd` fails when the fil
   - `--front-end` runs the script at the menu instead of going straight into space (M9-T31: timing the start and a `play` from the menu).
   - `--menu-text-size=<px>` sets the menus' type size for this run (18 to 30, 24 by default; not saved). The same as the setting
     `menu_text_size` (Settings > Video, or `set settings.menu_text_size 28` in the console); the HUD keeps its size.
+  - `--show-overlay` shows the debug overlay for this run (off at every start; in the game F3 or `overlay`; not saved).
   - Example: `.tools/godot/godot --headless --path . -- --console-strict --console-exec="wait 30; state ship; quit"`
 - Details: `docs/architecture.md` §6.4, §15.13, §16.4 and §18.4.
 
@@ -60,7 +61,7 @@ Arguments in `<angle brackets>` are required, `[square brackets]` optional, `a|b
 | `watch` | `<path>` | Show a live value under the FPS counter (at most 8) | always |
 | `unwatch` | `<path\|all>` | Stop watching a path, or all of them | always |
 | `fps` | `[on\|off]` | Show or hide the FPS counter | always |
-| `overlay` | `[on\|off]` | Show or hide the debug overlay (`settings.show_overlay`, F3); no argument toggles. Its `VRAM` line is the card's memory in use, in GB and per cent, and the game's share (M8-T20) | always |
+| `overlay` | `[on\|off]` | Show or hide the debug overlay (`settings.show_overlay`, F3); no argument toggles. Off at every start, never saved. Its `VRAM` line is the card's memory in use, in GB and per cent, and the game's share (M8-T20) | always |
 | `god` | `[on\|off]` | Toggle invulnerability for the player; session only | always |
 | `timescale` | `<0.05..1>` | Debug slow motion | always |
 | `exec` | `<file>` | Run commands from a `res://` or `user://` file | always |

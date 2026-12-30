@@ -156,9 +156,9 @@ const ENTRIES: Dictionary = {
 	&"debug_text_size": {"type": TYPE_FLOAT, "default": 22.0, "min": 8.0, "max": 64.0,
 		"category": &"hud", "label": "Debug text size", "menu": false, "step": 2.0,
 		"doc": "Font size in pixels of the debug overlay text (1080p; it does not scale with the window)"},
-	&"show_overlay": {"type": TYPE_BOOL, "default": true,
+	&"show_overlay": {"type": TYPE_BOOL, "default": false, "saved": false, "arg": "--show-overlay",
 		"category": &"hud", "label": "Debug overlay", "menu": false,
-		"doc": "Show the debug overlay"},
+		"doc": "Show the debug overlay, for this run only (also F3, or -- --show-overlay)"},
 	&"scenario": {"type": TYPE_ENUM, "default": &"combat_sandbox", "choices": [&"combat_sandbox", &"free_flight", &"instructor_route", &"dogfight",
 			&"ship_showcase", &"belt_showcase", &"station_launch", &"station_showcase", &"station_season_1", &"liner_dock",
 			&"mass_driver_showcase"],
@@ -426,7 +426,12 @@ func get_choices(key: StringName) -> Array:
 	return get_entry(key).get("choices", [])
 
 
-## The settings the command-line options in `args` ask for: key -> the text given.
+## False for an entry that lives for one run: never written to the file, and a value found there is ignored.
+func is_saved(key: StringName) -> bool:
+	return bool(get_entry(key).get("saved", true))
+
+
+## The settings the command-line options in `args` ask for: key -> the text given. A bool's bare option means on.
 func from_args(args: PackedStringArray) -> Dictionary[StringName, String]:
 	var out: Dictionary[StringName, String] = {}
 	for key: StringName in ENTRIES.keys():
@@ -434,6 +439,8 @@ func from_args(args: PackedStringArray) -> Dictionary[StringName, String]:
 		for arg: String in args:
 			if not option.is_empty() and arg.begins_with(option + "="):
 				out[key] = arg.trim_prefix(option + "=")
+			elif arg == option and get_type(key) == TYPE_BOOL:
+				out[key] = "on"
 	return out
 
 

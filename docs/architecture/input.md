@@ -392,7 +392,7 @@ BRAVO"` rather than extra commands.
 **Settings.** `Settings` is schema-driven (`SettingsSchema`): every key has a type, default and range or choices.
 `Settings.get_value(key)`, `Settings.set_value(key, value) -> Error` (validated, applies immediately, marks the key
 unsaved, emits `changed(key, value)`), `reset(key)`, `save()`, `revert()`. Nothing is written to disk except by
-`save`; `state settings` marks unsaved keys with `*`. M1 schema:
+`save` (an entry marked `"saved": false` lives for one run); `state settings` marks unsaved keys with `*`. M1 schema:
 
 | Key | Type | Default | Range / choices |
 |---|---|---|---|
@@ -410,7 +410,7 @@ unsaved, emits `changed(key, value)`), `reset(key)`, `save()`, `revert()`. Nothi
 | `camera_default` | enum | `chase` | `chase`, `cockpit` |
 | `chase_distance` | enum | `normal` | `nearer` (0.75), `normal`, `farther` (1.5 times the ship's own distance): the chase camera in every ship, at once, at the same angle; the mouse wheel picks it too, with a glide |
 | `camera_chase_smoothing_s` | float | 0.0 | 0.0-0.5 (0 = rigid chase camera) |
-| `show_overlay` | bool | true | |
+| `show_overlay` | bool | false | For the run only: not saved, a value in the file ignored; `--show-overlay` |
 | `show_fps` | bool | false | |
 | `console_enabled` | bool | true | |
 | `console_pause_on_open` | bool | false | |
@@ -427,7 +427,7 @@ Pad calibration (`[pads]`, trigger rest per GUID) is data, not a setting: read-o
 - Sim time keeps running: the ship simply coasts (Newtonian) while your hands are on the keyboard.
   `settings.console_pause_on_open` pauses the tree while the console is open, and `pause` works either way.
 
-**FPS counter vs overlay.** The debug overlay (L3/F3, `settings.show_overlay`) is the full readout and keeps its FPS
+**FPS counter vs overlay.** The debug overlay (F3, `settings.show_overlay`; no pad button) is the full readout and keeps its FPS
 line. The FPS counter is a separate minimal label owned by `DebugConsole`, so it works in every scene and while
 the overlay is hidden; watched values are drawn under it.
 
