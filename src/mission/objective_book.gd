@@ -149,6 +149,18 @@ func force_success(id: StringName, world: MissionWorld) -> bool:
 	return _finish(id, DONE)
 
 
+## Puts the objectives back in the states of `states` (id -> state, as a checkpoint kept them); one shown by it starts its triggers now.
+func restore(states: Dictionary, world: MissionWorld) -> void:
+	for id: Variant in states:
+		var entry: Entry = _by_id.get(StringName(str(id)))
+		if entry == null:
+			continue
+		if entry.state != ACTIVE and StringName(str(states[id])) == ACTIVE:
+			entry.state = HIDDEN
+			activate(entry.id, world)
+		entry.state = StringName(str(states[id]))
+
+
 ## Tests the triggers of every active objective (fail first) and returns the ids whose state changed this time.
 func evaluate(world: MissionWorld) -> Array[StringName]:
 	var changed: Array[StringName] = []

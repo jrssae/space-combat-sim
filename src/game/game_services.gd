@@ -21,7 +21,7 @@ var raider_pool_size: int = -1
 var ally_pool_size: int = -1
 ## Mixed into the brain seed of every ship the scenario places: the same seed flies the same fight.
 var scenario_seed: int = 0
-## A lost mission's checkpoint to restart from (`{step, label, notes}`); empty for a run from the start.
+## A lost mission's checkpoint to restart from (`MissionApi.checkpoint_data`); empty for a run from the start.
 var mission_checkpoint: Dictionary = {}
 
 # --- the player ------------------------------------------------------------------------------------------------------
@@ -142,6 +142,11 @@ func controls_locked() -> bool:
 			or (launches != null and launches.locks_controls()) or (docking != null and docking.locks_controls()) \
 			or (ship_docks != null and ship_docks.locks_controls()) or (cargo_bay != null and cargo_bay.locks_controls()) \
 			or (own_ship != null and own_ship.locks_controls())
+
+
+## The boxes of the text on the picture that no comms line may cover (`CommsPanel.keep_clear`): the station tour's caption.
+func text_on_picture() -> Array[Rect2]:
+	return tours.caption_boxes() if is_instance_valid(tours) else ([] as Array[Rect2])
 
 
 ## Where the camera looks while an autopilot flies the player's ship, a world point, or null when none does: the one place

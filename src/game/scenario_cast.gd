@@ -139,6 +139,8 @@ func _place_spawn(entry: Dictionary) -> void:
 	if placed.cargo_pods != null:
 		placed.cargo_pods.set_count(int(entry.get("cargo_pods", -1)))  # the spawn's pods, all by default
 	placed.damageable.invulnerable = bool(entry["invulnerable"])
+	if float(entry.get("beacon_m", 0.0)) > 0.0:  # a ship the mission is about is heard, and picked, from farther than its kind
+		placed.targetable.broadcast_range_m = float(entry["beacon_m"])
 	if bool(entry.get("home_set", false)):
 		placed.home = entry["home"]  # the scenario's own word, even "none": no wing or launch changes it
 		placed.home_assigned = true

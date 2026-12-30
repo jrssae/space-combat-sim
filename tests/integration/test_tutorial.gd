@@ -164,8 +164,9 @@ func test_the_wing_orders_drill_runs_on_the_instructor_who_obeys_and_then_instru
 			and api().dialog.current.id == &"instructor_wing_done", 900)
 	for id: StringName in [&"check_wing_form", &"check_wing_attack", &"check_wing_cover"]:
 		assert_string_contains(api().dialog_book.line(id).text, " me ", "%s is addressed to the instructor" % id)
-	await wait_for("the tour's brake check", func() -> bool: return _check_open(&"brake"), 1200)
 	assert_true(api().alive("DRONE 5"), "still there to shoot at until the tour")
+	main.ship.linear_velocity += Vector3(0.0, 0.0, -60.0)
+	await wait_for("the tour's call to come to rest", func() -> bool: return _check_open(&"come_to_rest"), 1200)
 	assert_true(run("checks pass").ok)
 	await wait_for("the first stop", func() -> bool: return main.tours.playing, 600)
 	assert_false(api().alive("DRONE 5"), "Control recalls it while the camera is at the station")
@@ -219,8 +220,6 @@ func test_the_course_gives_its_four_remarks() -> void:
 func test_the_tour_visits_its_stops_in_order() -> void:
 	await _fly()
 	await goto(&"tour")
-	await wait_for("the brake check", func() -> bool: return api().checks.is_active(), 1200)
-	assert_true(run("checks pass").ok)
 	var want: Array = Script_.TOUR.map(func(stop: Dictionary) -> String: return stop["stop"])
 	await wait_for("the first stop", func() -> bool: return main.tours.playing, 600)
 	assert_true(main.controls_locked())
@@ -303,9 +302,9 @@ func _raider_bolt() -> HitInfo:
 # --- losing the player -------------------------------------------------------------------------------------------------------
 
 
-func test_a_pilot_lost_before_the_alarm_gets_only_the_full_restart() -> void:
+func test_a_pilot_lost_before_the_first_checkpoint_gets_only_the_full_restart() -> void:
 	await _fly()
-	await goto(&"tour")
+	await goto(&"flight_checks")
 	main.combatant.damageable.kill()
 	await wait_for("the debrief screen", func() -> bool: return debrief() != null, 2400)
 	assert_false(bool(Game.flow.last_result["success"]))

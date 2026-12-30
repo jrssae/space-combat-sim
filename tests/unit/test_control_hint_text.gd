@@ -118,6 +118,8 @@ func test_the_tutorials_hints_name_the_left_hand_keys() -> void:
 		&"interact": "HOLD X / TAB / MOUSE 4",
 		&"target_next": "TAP B / T / RMB",
 		&"target_menu": "HOLD B / T / RMB",
+		&"target_gate": "HOLD B / T / RMB",
+		&"come_to_rest": "HOLD R3 / X",
 		&"wing_form": "D-PAD RIGHT / F or 2",
 	}
 	for id: StringName in expected:

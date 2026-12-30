@@ -5,11 +5,16 @@ extends RefCounted
 ## more for a check without one); then it waits for as long as the player takes. Pure: `tick` takes one `ControlCheckSample` per
 ## physics tick, and what the mission must do (say a line, fly a demo) comes back from `take_requests`.
 ##
-## A request is `{kind, check, line, demo}`: `hint` (say `line`), `demo` (the instructor flies `demo`) or `passed`.
+## A check whose instruction is followed already (`ControlCheck.already`) passes as it opens, with no hint. For the ones that ask
+## whether the player has shown a move before, `watch` keeps an eye on the flying between the checks too.
+##
+## A request is `{kind, check, line, demo}`: `hint` (say `line`), `demo` (the instructor flies `demo`), `passed`, or `already`
+## (passed as it opened).
 
 const HINT: StringName = &"hint"
 const DEMO: StringName = &"demo"
 const PASSED: StringName = &"passed"
+const ALREADY: StringName = &"already"
 ## An open check is asked for again this often before it is left to wait: the repeated hint, then the demo.
 const MISSES_BEFORE_WAITING: int = 2
 
@@ -22,9 +27,14 @@ var waited_s: float = 0.0
 var passed_ids: Array[StringName] = []
 var hints: int = 0
 var demos: int = 0
+## The labels of the checks that passed as they opened, in order (the HUD acknowledges them).
+var already_labels: Array[String] = []
 
 var _queue: Array[ControlCheck] = []
 var _requests: Array[Dictionary] = []
+# The checks watched in the background and not yet seen done, and the ids of those that were.
+var _watched: Array[ControlCheck] = []
+var _shown: Dictionary = {}
 
 
 ## Starts on `checks`, in order, dropping any list still running.
@@ -34,18 +44,44 @@ func start(checks: Array[ControlCheck]) -> void:
 	_next()
 
 
-## Checks are open: the hint shows and `tick` wants samples.
+## From now on what the player does counts toward `checks` before they open: each is measured in the background, a move only when it
+## is made in one go. An empty list ends the watch.
+func watch(checks: Array[ControlCheck]) -> void:
+	_watched = checks.duplicate()
+	for check: ControlCheck in _watched:
+		check.in_one_go = true
+
+
+## `tick` has a use for samples: a check is open, or some are watched.
+func wants_samples() -> bool:
+	return is_active() or not _watched.is_empty()
+
+
+## The player has done check `id` since the watch began.
+func has_shown(id: StringName) -> bool:
+	return _shown.has(id)
+
+
+## Checks are open: the hint shows.
 func is_active() -> bool:
 	return current != null
 
 
 ## One physics tick with this tick's measured state.
 func tick(dt: float, sample: ControlCheckSample) -> void:
-	if current == null or sample == null:
+	if sample == null:
 		return
-	if not current.started:
+	_watch(dt, sample)
+	while current != null and not current.started:
 		current.begin(sample)
-		_ask(HINT)
+		if not current.is_already_done(sample, has_shown(current.id)):
+			_ask(HINT)
+			break
+		current.force()
+		already_labels.append(current.label)
+		_pass(ALREADY)
+	if current == null:
+		return
 	if current.observe(sample, dt):
 		_pass()
 		return
@@ -77,6 +113,7 @@ func pass_all() -> void:
 ## Drops the list (the mission ended).
 func stop() -> void:
 	_queue.clear()
+	_watched.clear()
 	current = null
 	_requests.clear()
 
@@ -107,9 +144,16 @@ func phase() -> StringName:
 	return &"demo" if current.demo != &"" else &"waiting"
 
 
-func _pass() -> void:
+func _watch(dt: float, sample: ControlCheckSample) -> void:
+	for i: int in range(_watched.size() - 1, -1, -1):
+		if _watched[i].observe(sample, dt):
+			_shown[_watched[i].id] = true
+			_watched.remove_at(i)
+
+
+func _pass(how: StringName = PASSED) -> void:
 	passed_ids.append(current.id)
-	_ask(PASSED)
+	_ask(how)
 	_next()
 
 

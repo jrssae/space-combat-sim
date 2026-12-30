@@ -51,6 +51,12 @@ func run_checks(ids: Array) -> void:
 	await _waits.run_checks(ids, check_book, dialog_book)
 
 
+## From now on what the player does counts toward the checks `ids` before they open: one whose `already` is `shown` then passes
+## unasked. An empty list ends the watch.
+func watch_checks(ids: Array) -> void:
+	_waits.watch_checks(ids, check_book)
+
+
 # --- world changes -----------------------------------------------------------------------------------------------------
 
 
@@ -246,11 +252,12 @@ func noted(key: StringName, fallback: Variant = null) -> Variant:
 	return notes.get(key, fallback)
 
 
-## From now on, a lost mission's debrief offers a restart from step `step` (`label` names it: "the raid's start"): the same
-## seed, every step before it skipped, the notes as they are now.
+## Saves a checkpoint, as the first thing step `step` does: from now on the pause menu, a lost mission's debrief and the New game
+## page offer a restart from that step (`label` names it: "the raid's start"), with the ships, the losses, the objectives, the
+## notes and the time as they are now. A skipped step saves none.
 func checkpoint(step: StringName, label: String) -> void:
-	checkpoint_data = {"step": step, "label": label, "notes": notes.duplicate(true)}
 	journal.append("checkpoint %s" % step)
+	_keep_checkpoint(step, label)
 
 
 ## Adds a line to the debrief's panel.

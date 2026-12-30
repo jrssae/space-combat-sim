@@ -148,7 +148,7 @@ func test_unknown_contacts_have_no_name() -> void:
 	assert_eq(str(picked["label"]), "UNKNOWN")
 
 
-func test_a_beacon_or_an_objective_becomes_the_waypoint_never_the_target() -> void:
+func test_a_beacon_or_an_objective_becomes_the_waypoint() -> void:
 	_open_category(C.NAVIGATION)
 	assert_eq(_labels().slice(0, 2), ["NAV BETA", "NAV ALPHA"] as Array[String])
 	var beacon: Dictionary = menu.select()
@@ -160,11 +160,26 @@ func test_a_beacon_or_an_objective_becomes_the_waypoint_never_the_target() -> vo
 	assert_eq(str(menu.radial.slots()[0]["detail"]), "ESCORT THE NARN TRANSPORT TO NAV BETA", "and whole under the ring")
 	assert_eq(str(menu.radial.slots()[0]["sub"]), "NARN TRANSPORT  3.0 km")
 	assert_eq(_labels()[1], "REACH THE GATE")
+	var ship: Dictionary = menu.select()
+	assert_eq(ship["action"], TargetMenu.ACTION_WAYPOINT)
+	assert_true(bool(ship["targets"]), "an objective's ship is the target as well")
+	_open_category(C.OBJECTIVES)
 	menu.radial.set_highlight(1)
 	var place: Dictionary = menu.select()
+	assert_false(bool(place["targets"]), "a bare place is no target")
 	assert_eq(place["action"], TargetMenu.ACTION_WAYPOINT)
 	assert_eq(int(place["id"]), 0, "a bare place has no contact")
 	assert_not_null(place["point"])
+
+
+func test_an_objectives_plain_beacon_or_ship_out_of_reach_is_the_waypoint_only() -> void:
+	for id: int in [60, 999]:
+		menu.open(_battle(), Vector3.ZERO, OWN, [{"text": "Go", "label": "it", "target_id": id, "point": null, "position": Vector3.ZERO}])
+		menu.radial.set_highlight(TargetCategories.ORDER.find(C.OBJECTIVES))
+		assert_true(menu.select().is_empty())
+		var picked: Dictionary = menu.select()
+		assert_eq(int(picked["id"]), id)
+		assert_false(bool(picked["targets"]))
 
 
 func test_none_clears_that_kind_of_selection() -> void:

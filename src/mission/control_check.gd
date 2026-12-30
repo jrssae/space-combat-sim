@@ -14,6 +14,10 @@ extends RefCounted
 ##   is `{field, op, value}` on `ControlCheckSample.FIELDS`: `equals`, `at_least`, `set` (not zero, empty or false), and
 ##   against the value the field had when the check began, `changed` and `increased`.
 ##
+## `already` says when an instruction the player has followed before it is given passes at once, unasked: `holds`, its goal holds
+## as it opens (a `state` check's `when`, a `brake` check's ship at rest); `shown`, the player did it in one go earlier in the
+## training (`ControlCheckRunner.watch`); a list of conditions like `when`, they all hold as it opens; left out, it is always asked.
+##
 ## `events` are the command events the check needs (`ControlCheckSample.event_names`; default: its `actions`), `need` says
 ## whether all of them or any one. `actions` are the `InputMap` actions whose live bindings the hint shows, `press` how they
 ## are pressed there (press, hold, tap), and `pad_extra` / `keys_extra` name what no action binds (the mouse's motion,
@@ -29,12 +33,17 @@ const DIRECTIONS: Dictionary = {&"forward": Vector3.FORWARD, &"back": Vector3.BA
 		&"right": Vector3.RIGHT, &"up": Vector3.UP, &"down": Vector3.DOWN}
 ## A `rotation` check's axis in the ship's frame; a turn either way about it counts.
 const TURNS: Dictionary = {&"pitch": Vector3.RIGHT, &"yaw": Vector3.UP, &"roll": Vector3.BACK}
-const OPS: Array[StringName] = [&"equals", &"at_least", &"set", &"changed", &"increased"]
+const OPS: Array[StringName] = [&"equals", &"at_least", &"starts_with", &"set", &"changed", &"increased"]
+## The conditions that compare with the state as the check began: they say nothing about a goal that holds already.
+const _SINCE_START: Array[StringName] = [&"changed", &"increased"]
+## When a check passes unasked (`already`).
+const HOLDS: StringName = &"holds"
+const SHOWN: StringName = &"shown"
 const PRESSES: Array[StringName] = [&"press", &"hold", &"tap"]
 const DEFAULT_REPEAT_S: float = 20.0
 
 const _KEYS: Array[String] = ["id", "label", "actions", "need", "press", "pad_extra", "keys_extra", "events", "held", "kind",
-		"direction", "min_mps", "turn", "min_deg", "hold_s", "min_drop_mps", "stop_mps", "when", "hint_line", "demo", "repeat_s"]
+		"direction", "min_mps", "turn", "min_deg", "hold_s", "min_drop_mps", "stop_mps", "when", "already", "hint_line", "demo", "repeat_s"]
 const _ID_PATTERN: String = "^[a-z0-9_]+$"
 
 var id: StringName = &""
@@ -56,6 +65,9 @@ var hold_s: float = 0.0
 var min_drop_mps: float = 0.0
 var stop_mps: float = 0.0
 var when: Array[Dictionary] = []
+## When the check passes unasked: `HOLDS`, `SHOWN`, or &"" for never or for the conditions in `already_when`.
+var already: StringName = &""
+var already_when: Array[Dictionary] = []
 ## The dialog line the instructor says as the hint, the demo move he flies after two misses (&"" for none), and the seconds
 ## an open check waits before each.
 var hint_line: StringName = &""
@@ -67,6 +79,9 @@ var started: bool = false
 var passed: bool = false
 var forced: bool = false
 var progress: float = 0.0
+## The move must be made in one go: what was gained is dropped when the controls are let go. For a check that watches in the
+## background, where small corrections would add up to a turn nobody meant to show.
+var in_one_go: bool = false
 
 var _seen: Dictionary = {}
 var _start: Dictionary = {}
@@ -99,6 +114,8 @@ static func from_dict(raw: Variant, defaults: Dictionary = {}) -> Dictionary:
 	if problem.is_empty():
 		problem = check._read_condition(entry)
 	if problem.is_empty():
+		problem = check._read_already(entry.get("already", ""))
+	if problem.is_empty():
 		problem = check._read_teaching(entry)
 	if not problem.is_empty():
 		return _fail("%s: %s" % [id_text, problem])
@@ -125,6 +142,8 @@ func observe(sample: ControlCheckSample, dt: float) -> bool:
 	var now: bool = _events_now(sample)
 	# The motion a command causes shows a tick after it, so the tick after a release still counts.
 	var pushing: bool = now or _was_held
+	if in_one_go and not pushing:
+		_gain = 0.0
 	match kind:
 		VELOCITY:
 			var gained: Vector3 = sample.basis.inverse() * (sample.velocity - _last_velocity)
@@ -144,6 +163,17 @@ func observe(sample: ControlCheckSample, dt: float) -> bool:
 	_last_velocity = sample.velocity
 	_was_held = now
 	return passed
+
+
+## Whether the instruction is followed before it is given, on the state it opens with (`already`); `shown` says the player did
+## it earlier in the training.
+func is_already_done(sample: ControlCheckSample, shown: bool) -> bool:
+	match already:
+		SHOWN:
+			return shown
+		HOLDS:
+			return sample.speed_mps() <= stop_mps and not sample.state.is_empty() if kind == BRAKE else _all_hold(when, sample)
+	return not already_when.is_empty() and _all_hold(already_when, sample)
 
 
 ## Passes the check without the player (a skipped step, the console's `checks pass`).
@@ -211,7 +241,11 @@ func _events_in(present: Dictionary) -> bool:
 
 
 func _conditions_hold(sample: ControlCheckSample) -> bool:
-	for condition: Dictionary in when:
+	return _all_hold(when, sample)
+
+
+func _all_hold(conditions: Array[Dictionary], sample: ControlCheckSample) -> bool:
+	for condition: Dictionary in conditions:
 		if not _holds(condition, sample):
 			return false
 	return true
@@ -227,6 +261,8 @@ func _holds(condition: Dictionary, sample: ControlCheckSample) -> bool:
 			return _same(value, condition["value"])
 		&"at_least":
 			return _is_number(value) and float(value) >= float(condition["value"])
+		&"starts_with":
+			return _is_text(value) and str(value).begins_with(str(condition["value"]))
 		&"set":
 			return _is_set(value)
 		&"changed":
@@ -316,13 +352,33 @@ func _read_condition(entry: Dictionary) -> String:
 					return problem
 			return ""
 		STATE:
-			return _read_when(entry.get("when", []))
+			return _read_when(entry.get("when", []), "when", when)
 	return "kind must be one of %s, got '%s'" % [KINDS, kind]
 
 
-func _read_when(raw: Variant) -> String:
+# Reads `already`: a word that fits the check's kind, or conditions on the state it opens with.
+func _read_already(raw: Variant) -> String:
+	if raw is Array:
+		var problem: String = _read_when(raw, "already", already_when)
+		return problem if not problem.is_empty() else _open_state_problem(already_when)
+	already = StringName(str(raw))
+	if already != &"" and already != HOLDS and already != SHOWN:
+		return "already must be holds, shown or a list of conditions, got '%s'" % already
+	if already != HOLDS or kind == BRAKE:
+		return ""
+	return _open_state_problem(when) if kind == STATE else "already holds fits a state or a brake check: say shown"
+
+
+static func _open_state_problem(conditions: Array[Dictionary]) -> String:
+	for condition: Dictionary in conditions:
+		if _SINCE_START.has(condition["op"]):
+			return "already: %s %s compares with the state as the check opens, so it never holds then" % [condition["field"], condition["op"]]
+	return ""
+
+
+func _read_when(raw: Variant, key: String, into: Array[Dictionary]) -> String:
 	if not (raw is Array) or (raw as Array).is_empty():
-		return "a state check needs its conditions in when"
+		return "a state check needs its conditions in when" if key == "when" else "%s is an empty list" % key
 	for item: Variant in raw as Array:
 		if not (item is Dictionary):
 			return "a condition must be an object {field, op, value}"
@@ -334,11 +390,11 @@ func _read_when(raw: Variant) -> String:
 		if not OPS.has(op):
 			return "no condition '%s' (%s)" % [op, OPS]
 		var read: Dictionary = {"field": field, "op": op}
-		if op == &"equals" or op == &"at_least":
+		if [&"equals", &"at_least", &"starts_with"].has(op):
 			if not condition.has("value") or (op == &"at_least" and not _is_number(condition["value"])):
 				return "%s %s needs a value" % [field, op]
 			read["value"] = condition["value"]
-		when.append(read)
+		into.append(read)
 	return ""
 
 

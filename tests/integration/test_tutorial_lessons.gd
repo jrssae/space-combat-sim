@@ -101,6 +101,106 @@ func test_with_auto_track_on_the_instructor_has_it_switched_off_first_naming_its
 	assert_false(main.ship.get_flight_output().tracking)
 
 
+# --- the target menu ----------------------------------------------------------------------------------------------------------
+
+
+# Told to target the instructor, the pilot does so in the menu, with nothing targeted before, from the ring of allies or as
+# the objective.
+func test_the_instructor_picked_in_the_target_menu_counts_with_nothing_targeted_before() -> void:
+	await _fly()
+	await goto(&"x_button")
+	var entries: Dictionary = {"allies": "INSTRUCTOR", "objectives": "0"}  # the ring's entry by its name, or the first
+	for ring: String in entries:
+		if ring == "objectives":
+			api().checks.stop()
+			main.ship.targeting.clear_selection()
+			assert_true(run("checks start target_menu").ok)
+		await _await_check(&"target_menu", 3600)
+		assert_eq(main.ship.targeting.selected_id(), 0, "nothing is targeted")
+		assert_eq(main.target_menu.open(), "")
+		assert_true(run("targetmenu pick %s" % ring).ok)
+		assert_true(run("targetmenu pick %s" % entries[ring]).ok, "the ring of %s has the instructor" % ring)
+		await _ticks(3)
+		assert_eq(main.ship.targeting.selected_name(), "INSTRUCTOR", "%s: the ship named is the target" % ring)
+		assert_false(_check_open(&"target_menu"), "%s: and the check has passed" % ring)
+	var words: String = api().dialog_book.line(&"check_target_menu").text + api().dialog_book.line(&"check_autotrack").text
+	assert_false(words.contains("NAV ONE") or words.contains("buoy"), "no line sends the pilot to a buoy, which is never a target")
+
+
+func test_after_the_auto_track_lesson_the_nose_is_free_for_the_course() -> void:
+	await _fly()
+	await goto(&"x_button")
+	await _await_check(&"target_menu", 3600)
+	assert_true(main.ship.targeting.select_by_name("INSTRUCTOR"))
+	await _await_check(&"autotrack", 300)
+	await _press(InputAdapter.AUTOTRACK)
+	await _await_check(&"autotrack_off", 300)
+	assert_true(main.ship.get_flight_output().tracking)
+	await _press(InputAdapter.AUTOTRACK)
+	await wait_for("the course", func() -> bool: return api().step_name() == &"course", 300)
+	assert_false(main.ship.get_flight_output().tracking)
+
+
+# --- done before it is asked for ------------------------------------------------------------------------------------------------
+
+
+func test_a_target_and_an_auto_track_the_pilot_has_already_are_not_asked_for() -> void:
+	await _fly()
+	await goto(&"x_button")
+	assert_true(main.ship.targeting.select_by_name("INSTRUCTOR"))
+	await _press(InputAdapter.AUTOTRACK)
+	await wait_for("both checks", func() -> bool: return journal_has("check autotrack already done"), 3600)
+	assert_true(journal_has("check target_menu already done"))
+	assert_false(journal_has("check target_menu hint") or journal_has("check autotrack hint"), "the instructor asks for neither")
+	assert_string_contains(main.mission.hint.done_line, "ALREADY DONE: AUTO-TRACK THE TARGET (AND 1 MORE)")
+	assert_true(main.mission.hint.is_showing())
+
+
+func test_a_move_shown_in_an_earlier_lesson_is_not_asked_for() -> void:
+	await _fly()
+	await goto(&"flight_checks")
+	source.hold(InputAdapter.ROLL_RIGHT)
+	await wait_for("half a roll", func() -> bool: return api().checks.has_shown(&"roll"), 1200)
+	source.release_all()
+	await wait_for("the pitch lesson", func() -> bool: return _check_open(&"pitch"), 1800)
+	assert_true(run("checks pass").ok)
+	await wait_for("the yaw lesson", func() -> bool: return _check_open(&"yaw"), 300)
+	assert_true(run("checks pass").ok)
+	await wait_for("the lesson after the roll", func() -> bool: return _check_open(&"main_pods"), 300)
+	assert_true(journal_has("check roll already done"))
+	assert_false(journal_has("check roll hint"))
+
+
+func test_the_view_changed_while_the_instructor_speaks_and_an_order_given_early_are_not_asked_for() -> void:
+	await _fly()
+	await goto(&"wing_orders")
+	await _await_check(&"wing_form", 1200)
+	assert_true(bool(main.wings.give_order(AiContext.Order.FORM_ON_ME)["ok"]))
+	await _await_check(&"wing_attack", 300)
+	assert_true(main.ship.targeting.select_by_name("DRONE 4"))
+	assert_true(bool(main.wings.give_order(AiContext.Order.ATTACK_MY_TARGET)["ok"]))
+	await _ticks(5)
+	main.mission.stage.release("DRONE 4")
+	assert_true(bool(main.wings.give_order(AiContext.Order.COVER_ME)["ok"]), "while the instructor still speaks of the kill")
+	await wait_for("the drill's end", func() -> bool: return _said(&"instructor_wing_done"), 1800)
+	assert_true(journal_has("check wing_cover already done"))
+	assert_false(journal_has("check wing_cover hint"))
+
+
+func test_a_gate_targeted_already_and_a_ship_at_rest_already_are_not_asked_for() -> void:
+	await _fly()
+	await goto(&"tour")
+	assert_lt(_speed(), 1.0)
+	await wait_for("the first stop", func() -> bool: return main.tours.playing, 1200)
+	assert_true(journal_has("check come_to_rest already done"))
+	assert_false(journal_has("check come_to_rest hint"), "at rest: nobody calls for the brake")
+	await goto(&"jumpgate")
+	assert_true(main.ship.targeting.select_by_name("JUMPGATE"))
+	await wait_for("the run-in's call", func() -> bool: return _said(&"instructor_gate_cue"), 1500)
+	assert_true(journal_has("check target_gate already done"))
+	assert_false(journal_has("check target_gate hint"))
+
+
 # --- the views --------------------------------------------------------------------------------------------------------------
 
 
@@ -155,8 +255,8 @@ func test_at_the_gate_the_pilot_is_told_to_target_it_and_to_hold_x_only_once_the
 	await _fly()
 	await goto(&"jumpgate")
 	var gate: Jumpgate = main.gates.gate()
-	await wait_for("the instruction to target the gate", func() -> bool: return _line() == &"instructor_gate_target", 1500)
-	main.ship.targeting.clear_selection()
+	await wait_for("the instruction to target the gate", func() -> bool: return _line() == &"check_target_gate", 1500)
+	assert_true(_check_open(&"target_gate"))
 	await _ticks(600)
 	assert_false(_said(&"instructor_gate_cue"), "the run-in waits for the gate to be targeted")
 	assert_eq(api().waypoint_name, "JUMPGATE")
@@ -206,7 +306,7 @@ func test_a_line_names_its_control_as_bound_now_and_follows_a_rebind_and_a_chang
 	assert_string_contains(api().dialog.current.text, "{action:target_cycle,target_next}", "the line is written with a placeholder")
 	_use(false)
 	var pad_button: String = BindingNames.first(InputMap.action_get_events(&"target_cycle"), BindingNames.pad_name)
-	assert_eq(comms.shown_text(), "Open the target menu: hold %s and pick NAV ONE." % pad_button, "on the pad: its button")
+	assert_eq(comms.shown_text(), "Open the target menu: hold %s. Look under allies and pick me." % pad_button, "on the pad: its button")
 	assert_false(comms.shown_text().contains("{"), "no placeholder reaches the screen")
 	_use(true)
 	var key: String = BindingNames.first(InputMap.action_get_events(&"target_next"), BindingNames.key_name)
@@ -215,13 +315,13 @@ func test_a_line_names_its_control_as_bound_now_and_follows_a_rebind_and_a_chang
 	var k := InputEventKey.new()
 	k.physical_keycode = KEY_K
 	_rebind(&"target_next", k)
-	assert_eq(comms.shown_text(), "Open the target menu: hold K and pick NAV ONE.", "a rebind made now shows now")
+	assert_eq(comms.shown_text(), "Open the target menu: hold K. Look under allies and pick me.", "a rebind made now shows now")
 	assert_eq(String(run("get dialog.text").text()).contains("hold K"), true, "the console reads the same words")
 	var y := InputEventJoypadButton.new()
 	y.button_index = JOY_BUTTON_Y
 	_rebind(&"target_cycle", y)
 	_use(false)
-	assert_eq(comms.shown_text(), "Open the target menu: hold Y and pick NAV ONE.", "back on the pad, with its new button")
+	assert_eq(comms.shown_text(), "Open the target menu: hold Y. Look under allies and pick me.", "back on the pad, with its new button")
 	await _ticks(2)
 	assert_string_contains(main.mission.hint.buttons, "Y", "the hint beside it follows too")
 	assert_string_contains(main.mission.hint.buttons, "K")

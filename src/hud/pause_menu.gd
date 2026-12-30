@@ -32,6 +32,9 @@ var objectives_source: Callable = Callable()
 ## and returns "" or why not (M8 D79: the tutorial's training block). Unset: no such entry.
 var skip_source: Callable = Callable()
 var skip_taken: Callable = Callable()
+## A Callable returning the running mission's latest checkpoint (`MissionRunner.checkpoint`), {} for none: Restart from it stands
+## above Restart. Unset: no such entry.
+var checkpoint_source: Callable = Callable()
 ## A Callable returning the ship the player flies while a change of ship is offered (free flight, M10-T98), else &"";
 ## `ship_taken` takes the ship chosen on the Change ship page and its livery ("" for none) and returns "" or
 ## why not. Unset: no such entry.
@@ -109,13 +112,19 @@ func on_pause_action() -> void:
 		open()
 
 
-## The list's entries: the fixed ones, with the mission's skip after Resume while it is offered and Change ship after Restart
+## The list's entries: the fixed ones, with the mission's skip after Resume while it is offered, the restart from its latest
+## checkpoint above the whole one, and Change ship after Restart
 ## and the encounter switches in free flight.
 func entries() -> Array[Dictionary]:
-	var out: Array[Dictionary] = ENTRIES.duplicate()
+	var out: Array[Dictionary] = ENTRIES.duplicate(true)
 	var label: String = String(skip_source.call()) if skip_source.is_valid() else ""
 	if not label.is_empty():
 		out.insert(1, {"id": &"skip", "text": label})
+	var saved: Dictionary = _checkpoint()
+	if not saved.is_empty():
+		var at: int = _index_of(out, &"restart")
+		out[at]["text"] = "Restart whole mission"
+		out.insert(at, {"id": &"checkpoint", "text": "Restart from %s" % saved["label"]})
 	if not _flying().is_empty():
 		var at: int = _index_of(out, &"restart") + 1
 		out.insert(at, {"id": &"change_ship", "text": "Change ship"})
@@ -165,6 +174,8 @@ func _on_chosen(id: StringName) -> void:
 				_frame.show_message(problem)
 		&"restart":
 			_ask_game(func() -> String: return game.restart())
+		&"checkpoint":
+			_ask_game(func() -> String: return game.restart(_checkpoint()))
 		&"change_ship":
 			open_ship_change()
 		&"settings":
@@ -200,6 +211,10 @@ func _on_ship_confirmed(type: StringName, livery: String) -> void:
 		close()
 	else:
 		_frame.show_message(problem)
+
+
+func _checkpoint() -> Dictionary:
+	return checkpoint_source.call() if checkpoint_source.is_valid() else {}
 
 
 func _flying() -> StringName:
