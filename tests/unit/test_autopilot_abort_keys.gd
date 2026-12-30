@@ -71,8 +71,12 @@ func test_tab_and_mouse_4_abort_on_a_full_hold_only() -> void:
 		assert_false(adapter.autotrack_on, "%s: no auto-track toggled while the controls are held" % button[0])
 
 
-func test_the_prompt_names_the_keys() -> void:
-	assert_eq(AutopilotAbort.prompt_text(BindingNames.of_action(InputAdapter.AUTOTRACK)), "HOLD X / TAB / MOUSE 4: ABORT")
+func test_the_prompt_names_the_control_of_the_device_in_use() -> void:
+	var services := GameServices.new()
+	assert_eq(AutopilotAbort.prompt_text(services.control_name(InputAdapter.AUTOTRACK)), "HOLD X: ABORT", "the pad before any input")
+	services.input_source = FakeInputSource.new()
+	services.input_source.device = InputSource.Device.KEYS
+	assert_eq(AutopilotAbort.prompt_text(services.control_name(InputAdapter.AUTOTRACK)), "HOLD TAB / MOUSE 4: ABORT")
 
 
 func test_tab_and_mouse_4_step_subsystems_on_a_long_press_like_the_pads_x() -> void:

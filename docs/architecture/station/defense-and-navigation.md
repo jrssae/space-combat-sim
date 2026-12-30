@@ -225,15 +225,15 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
 - **Reach (maintainer: no button prompt out of range).** Each interaction has a reach (`TargetInteraction.range_m`): the gate's
   request range (`GateJumpRequest.range_m()`, 2 km, M7-T28), each bay `Station.BAY_REACH_M` (2 km). Out of reach nothing is
   offered: no button prompt, no bar, and X is auto-track alone; the prompt line is a plain status (`JUMPGATE: 3.4 km — CLOSE TO
-  2.0 km TO JUMP`, `InteractionHost.status_text`). Within reach it is `HOLD X / SHIFT / MOUSE 4: JUMP`.
+  2.0 km TO JUMP`, `InteractionHost.status_text`). Within reach it is `HOLD X: JUMP`.
   The gate's reach is live (`TargetInteraction.reach`, `current_range_m`): farther out closing fast (M8-T18, §19.10).
 - **The approach cue (M8-T18, D84).** `ApproachCue` (pure, `src/hud/approach_cue.gd`) reads the ship against the selected
   interaction target's rest (the anchor's velocity), its live reach, the ship's retros (`StoppingDistance`, a second's reaction)
   and, for the docking bay, its lane (`DockingDirector.lane_axis`, a 60-degree cone): closing speed, time to reach, stopping
   distance, the closest approach on the present course and one state, `ON COURSE`, `BRAKE` (the stopping distance is within two
-  seconds' flight of the room left), `OVERSHOOT` (it can no longer stop inside the reach) or `ADJUST COURSE` (the course misses the
-  reach or the lane). `InteractionHost.cue()` makes it once a frame for the HUD: the prompt or status line gets
-  `— +450 m/s  BRAKE: HOLD <brake keys>` while the ship moves; `HudFrame.cue_*` draws the readout and a bar (fill: stopping distance,
+  seconds' flight of the room left), `OVERSHOOT` (it can no longer stop inside the reach), `ADJUST COURSE` (the course misses the
+  reach or the lane) or `STOPPED` (at rest). `InteractionHost.cue()` makes it once a frame for the HUD: the prompt or status line gets
+  `— BRAKE: HOLD <brake keys>` while the ship moves; `HudFrame.cue_*` draws the readout and a bar (fill: stopping distance,
   tick: room left) under the navigation diamond and on the cockpit's target panel. Providers: `interact.cue`, `cue_*`, `reach_m`;
   `gate.cue`, `gate.reach_m`.
 - **Picking one.** `TargetInfo.interaction_kind` carries the interaction's kind. In the target menu's NAVIGATION ring an entry
@@ -251,7 +251,7 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
   `InputAdapter.interaction_offered` is set each tick by `Main` from `InteractionHost.offer()`; `ControlLock` drops both.
 - **`InteractionHost`** (Main's child): the offer (the selected marker's interaction while it is offered, the player alive and
   the controls free), `run_offered()` on the hold, and the prompt line: `HOLD <buttons>: <label>`, the buttons named from the
-  live bindings (`BindingNames.of_action(autotrack)`: `HOLD X / SHIFT / MOUSE 4`, keyboard parity), or for 3 s the answer of one that
+  live bindings of the device the pilot used last (`GameServices.control_name`: `HOLD X`, or `HOLD TAB / MOUSE 4`), or for 3 s the answer of one that
   did not run (`BABYLON 5 DOCKING BAY: NOT AVAILABLE`), on the acknowledgement's line. The bar (`HudSurface.INTERACT`) runs
   across the top of the window, 60 % of its width, above the status line, in both views.
 - **Keyboard parity (maintainer).** Every action the pad has, the keyboard and mouse have: the hold is the `autotrack` action, so
