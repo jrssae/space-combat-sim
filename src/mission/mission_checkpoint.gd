@@ -6,7 +6,7 @@ extends RefCounted
 ##
 ## The kept data is JSON-safe (numbers, strings, arrays and dictionaries), so `CheckpointStore` can write it to disk:
 ## `{time_s, objectives: {id: state}, ships: {name: [x, y, z, nose x, y, z]}, routes: {name: {points, cruise_mps, flown}},
-## lost: [names], facts: {name: count}, order}`, the places in metres from the scenario's origin.
+## lost: [names], facts: {name: count}, order}`, the places in meters from the scenario's origin.
 ##
 ## Only the ships and buoys the scenario places are kept (`MissionStage.cast`): a step that begins at a checkpoint brings its own
 ## ships in. Everybody starts at rest, with a whole hull and full magazines, so no restart begins in a hopeless state.

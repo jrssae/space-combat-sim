@@ -278,7 +278,7 @@ func _register_console() -> void:
 			ConsoleArg.enum_optional(&"ship", func() -> Array[StringName]: return FreeFlightShips.types())]),
 			_cmd_play, self)
 	registry.register_command(ConsoleCommand.new(&"retry",
-			"From the debrief, play the same mission again (same scenario and seed) through the loading screen; retry checkpoint restarts a lost mission from its checkpoint ",
+			"From the debrief, play the same mission again (same scenario and seed) through the loading screen; retry checkpoint restarts a lost mission from its checkpoint",
 			[ConsoleArg.enum_optional(&"from", [&"start", &"checkpoint"] as Array[StringName], &"start")]), _cmd_retry, self)
 	registry.register_command(ConsoleCommand.new(&"career",
 			"The pilot's rank, saved beside the settings: career (shows it), career set <rank>, career reset",

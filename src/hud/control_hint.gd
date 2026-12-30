@@ -3,7 +3,7 @@ extends CanvasLayer
 ## The control check's hint on the HUD (M8 D80): what the instructor asks for (`FIRE BOTH MAIN PODS`), the buttons that do it
 ## on the pad and the keyboard (`LT + RT / W`, the live bindings) and a bar for how far the check has come. `MissionRunner`
 ## sets `label`, `buttons` and `progress` each tick (an empty label hides it) and `suppressed` while a cinematic plays. It sits
-## on the HUD's layer, centred under the status and acknowledgement lines. What the player has done before being asked is
+## on the HUD's layer, centered under the status and acknowledgement lines. What the player has done before being asked is
 ## acknowledged for a moment on a line below it (`acknowledge`).
 
 const LAYER: int = 40
@@ -47,7 +47,7 @@ func acknowledge(labels: Array[String]) -> void:
 	done_left_s = DONE_S
 
 
-## Where the hint goes in a window of `viewport`: `{scale, label_pos, buttons_pos, bar, done_pos}` (the lines' centred baselines).
+## Where the hint goes in a window of `viewport`: `{scale, label_pos, buttons_pos, bar, done_pos}` (the lines' centered baselines).
 static func place(viewport: Vector2) -> Dictionary:
 	var s: float = maxf(viewport.y / 1080.0, 0.25)
 	var mid: float = viewport.x * 0.5
