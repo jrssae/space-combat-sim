@@ -171,7 +171,7 @@ func test_a_move_shown_in_an_earlier_lesson_is_not_asked_for() -> void:
 	assert_false(journal_has("check roll hint"))
 
 
-func test_the_view_changed_while_the_instructor_speaks_and_an_order_given_early_are_not_asked_for() -> void:
+func test_an_order_given_while_the_instructor_speaks_is_not_asked_for() -> void:
 	await _fly()
 	await goto(&"wing_orders")
 	await _await_check(&"wing_form", 1200)
@@ -276,6 +276,21 @@ func test_at_the_gate_the_pilot_is_told_to_target_it_and_to_hold_x_only_once_the
 	await wait_for("the call to hold X", func() -> bool: return _said(&"instructor_gate_hold"), 30)
 	assert_lt(main.ship.global_position.distance_to(gate.global_position), main.gates.request_range_m() + 1.0,
 			"by the gate's own range check")
+
+
+# Only a jump flown in this mission teaches the jump: one the scene counted before it began is no reason to skip the lesson.
+func test_a_jump_from_before_the_mission_does_not_count_as_flown() -> void:
+	await _fly()
+	main.gates.jump.completed = 3
+	var facts := MissionFacts.new()
+	facts.setup(main.services)
+	var world := MissionWorld.new()
+	facts.refresh(world)
+	assert_eq(facts.count_of(&"gate_jumps"), 0)
+	assert_almost_eq(world.fact(&"gate_jumps"), 0.0, 1e-9)
+	main.gates.jump.completed += 1
+	facts.refresh(world)
+	assert_almost_eq(world.fact(&"gate_jumps"), 1.0, 1e-9, "the pilot's own in this one does")
 
 
 func _from_origin(at: UniversePos) -> Vector3:
