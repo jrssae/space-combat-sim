@@ -61,18 +61,15 @@ range and attenuation into the slots; an unused slot sits at energy 0. An emitte
 muzzle flash is never missed and a far explosion cannot push out the player's nozzles. The cabin lamp is an emitter in the rig only
 while the cockpit interior is shown.
 
-A light on something that moves is placed where that is **drawn**, once a frame. Give the emitter an `anchor` and an `offset`, never a position
-from the physics tick: at 144 frames a second a light set by the tick falls behind the turning drum and catches up again, which made the
-launch towers flicker. The rig runs after what moves the anchors (`LATE_PRIORITY`), and `LightEmitter.follow` works out the pose of an
-anchor its owner turns every frame (`Station.drum_pivot`, a plume) from its parent's drawn pose, because the engine's interpolated pose of such a node is a frame old. Check a
-light on a moving thing at more frames a second than ticks: at 60 this cannot be seen.
+A light on something that moves gets an `anchor` and an `offset`, never a position from the physics tick: each frame the rig puts it where
+the anchor is **drawn** (`LightEmitter.follow`). Set by the tick, it flickers above 60 frames a second.
 
 **Shadows and the interior layer (M7).** The key star casts shadows, of the big sectioned pieces alone (a station): they are on
 `LightRig.SHADOW_CASTER_LAYER` beside their own layer, the star's `shadow_caster_mask` is that layer, four cascades reach 20 km.
 Small craft cast none (500 of them in four cascades is the cost the light budget avoids) and are shaded by the rest. What stands
 inside a station's halls and bays is on `LightRig.INTERIOR_LAYER`, which the star's light leaves out, since a shadow map over
 8 km cannot keep the sun out of a 40 m hall: lamps, glow and ambient light it. The omni slots light every
-layer. Only the key star casts shadows, and only the station and the capitals cast them. Cost on the RX 6950 XT, the station at 1 km: 0.49 to 0.59 ms GPU a frame, 55 to 184 draw calls.
+layer. Cost on the RX 6950 XT, the station at 1 km: 0.49 to 0.59 ms GPU a frame, 55 to 184 draw calls.
 Each section of the station casts through a lighter twin (`ShadowLod`; [far-meshes](capital-ships/far-meshes.md)). A ship inside a hall or a bay is on the interior layer while it is there (`InteriorLight`: on its
 rack and rail by `LaunchDirector`, in the main docking bay's mouth and void and the cargo bay by `InteriorZones`' trigger volumes).
 A ship in the main docking bay is on `LightRig.BAY_CRAFT_LAYER` too, which the star also leaves out: the bay's red craft lamps
@@ -94,9 +91,7 @@ shadows for the key star: the `RendererSwitches` autoload sets the project switc
 engine's defaults). `get lights.contact_shadows` reads both as applied. They march the depth buffer towards the star, so they also come from ships, which cast nothing into the
 shadow map, and only from what is on screen. The interior layer gets none: the star does not light it, though the pass still
 runs there. Measured on the RX 6950 XT (RADV, x11, 1920x1080, render scale 1, no vsync, mean GPU time of the 3D view over 3 000
-frames, two runs each). Each timed run held its own `write --gpu` lock, which the task's plan asked for and which keeps other
-Godot runs out; a run that opens a window needs only `read --gpu` (`docs/agent-workflow.md` "Locks"), as the screenshot runs
-took:
+frames, two runs each). Each timed run held the `write --gpu` lock, which keeps other Godot runs out:
 
 | scene | off, GPU ms (2 runs) | on, GPU ms (2 runs) | cost |
 |---|---|---|---|
