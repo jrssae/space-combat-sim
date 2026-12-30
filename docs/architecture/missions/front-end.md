@@ -123,7 +123,8 @@ setting whose schema entry has an `arg` can be set so, `SettingsSchema.from_args
   ship flying. Choosing a ship there (`ShipSwapHost.swap_to`, console `changeship`) keeps the setting and the request's ship (so Restart
   flies it), takes the old hull out of the tree and frees it, builds the new one through `GameServices.build_player` at the same pose,
   velocity and spin with a full hull, and turns the camera, HUD screens, World focus, flight reference, wing lead, destruction
-  and wave directors, sounds and the AI think rate to it; AI ships that had the old hull targeted select the new one on the next
+  and wave directors, sounds and the AI think rate to it. The menu asks while the game is paused, and a paused ship reads as out of play, so
+  `swap_to` lifts the pause for the change itself; AI ships that had the old hull targeted select the new one on the next
   running tick. Refused while dead or while an autopilot or launch holds the controls. Provider `ship_choice`.
 - **Livery choice (M10-T107, Q126, Q311).** In both ship lists left and right (arrow keys, D-pad, left stick, or a click on the panel's
   arrows; `ShipListScreen.LIVERY_STEPS`) go through the highlighted ship's liveries, round at the ends. A ship has the choice when
