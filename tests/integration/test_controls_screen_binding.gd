@@ -197,9 +197,10 @@ func test_the_question_and_the_message_name_the_target_button_as_its_row_does() 
 
 func test_the_question_names_the_actions_in_the_pages_order() -> void:
 	var live: ControlProfile = ControlProfile.from_input_map("live")
-	for action: StringName in [InputAdapter.PAUSE, InputAdapter.FIRE, InputAdapter.PITCH_UP]:
+	for action: StringName in [InputAdapter.RESET_SHIP, InputAdapter.PAUSE, InputAdapter.TARGET_NEXT, InputAdapter.FIRE]:
 		live.bindings[action] = (live.bindings[action] as Array) + ["key:K"]
-	assert_eq(ControlEdit.users(live, "key:K", InputAdapter.BRAKE), [InputAdapter.PITCH_UP, InputAdapter.FIRE, InputAdapter.PAUSE] as Array[StringName])
+	assert_eq(ControlEdit.users(live, "key:K", InputAdapter.BRAKE),
+			[InputAdapter.FIRE, InputAdapter.TARGET_NEXT, InputAdapter.PAUSE, InputAdapter.RESET_SHIP] as Array[StringName])
 
 
 # Presses fire's button for the brake, which opens the question.
