@@ -93,7 +93,11 @@ func test_a_nearly_lost_hulls_bar_blinks_along_its_whole_length() -> void:
 		input.now_s = 0.35
 		var dark: Dictionary = await _hull_bar(input)
 		assert_almost_eq((dark[&"track"]["color"] as Color).a, 0.15, 0.01)
-		assert_eq((dark[&"fill"]["rect"] as Rect2).size.x, 0.0)
+		if cockpit:
+			assert_eq((dark[&"fill"]["rect"] as Rect2).size.x, 0.0)
+		else:  # what is left can be read all the time
+			assert_eq(dark[&"fill"]["rect"], lit[&"fill"]["rect"])
+			assert_almost_eq((dark[&"fill"]["color"] as Color).a, 0.35, 0.01)
 		input.hull_fraction = 0.6
 		assert_almost_eq(((await _hull_bar(input))[&"track"]["color"] as Color).a, 0.15, 0.01, "a sound one's stays faint")
 
@@ -184,3 +188,16 @@ func test_the_cockpits_arrow_is_named_while_the_target_screen_is_out_of_view() -
 		assert_true(frame.edge_arrow_visible)
 		var boxes: Array[Dictionary] = (await _painted(frame)).text_boxes
 		assert_eq(boxes.any(func(box: Dictionary) -> bool: return str(box["text"]).begins_with("RAIDER 1  583 m")), not seen)
+
+
+func test_a_light_line_goes_round_a_hits_arc_in_the_chase_view() -> void:
+	for view: Vector2 in [VIEW, Vector2(1280.0, 720.0)]:
+		var input: HudInput = _hud_input(false, view)
+		input.hit_sides = [Vector4(0.0, 0.0, 1.0, 0.8)]
+		var parts: Dictionary = {}
+		for shape: Dictionary in (await _painted(HudLayout.compute(input))).shapes:
+			parts[shape["what"]] = shape
+		assert_true(parts.has(&"hit_line"))
+		var line: Color = parts[&"hit_line"]["color"]
+		assert_gt(_luminance(line) + 0.05, 2.5 * (_luminance(HudMarksPainter.HIT_COLOR) + 0.05), "it stands apart from a red box")
+		assert_almost_eq(line.a, 0.8, 0.01, "and fades with the arc")
