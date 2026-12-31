@@ -199,6 +199,13 @@ here (the maintainer, 2026-11-08). Details, evidence and suggested fixes: `docs/
 | M9.6-2 | M9.6-T19: `Trail3D` engine plumes, an experiment (maintainer, 2026-12-12: an optimization) | M10.5 |
 | M9.6-3 | M9.6-T07, T09, T10, T11: render thread, plumes, idle cores, LTO (maintainer: M9.6 is 4.8 support only) | M10.5 |
 
+## Carried from M10 (2026-12-31)
+
+| item | what | milestone |
+|---|---|---|
+| M10-1 | The limit on encounter ships in free flight (60 by default, 80 at most; Q700): 200 ran at 23 to 34 frames a second near Babylon 5, so look at it again once the frame costs less | M10.5 |
+| M10-2 | Smaller downloads (Q702): the Windows zip grew from 1.52 to 1.65 GB between v0.5.2 and the end of M10, and a release file must stay under 2 GB | M10.5 |
+
 ## Required: gravity
 
 Maintainer requirement (M2 play test): gravitational pull must be in the plan. It is, in three places: **M6** added gravity
