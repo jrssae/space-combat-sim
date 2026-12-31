@@ -35,7 +35,7 @@
   "civilian_over": "All craft, Babylon Control. Raiders are still about. Keep an eye on {ship}.",
   "station_won": "All craft, Babylon Control. The raid is over. Resume normal operations.",
   "station_over": "All craft, Babylon Control. Raiders are still about. Stay alert.",
-  "ran": "{you}, Babylon Control. The raiders are running. They want no part of you.",
+  "ran": "{you}, Babylon Control. The raiders are running. Looks like they want no part of you.",
   "ran_other": "All craft, Babylon Control. The raiders are running from {from}."
  },
  "loss": {

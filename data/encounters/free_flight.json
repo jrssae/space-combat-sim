@@ -7,6 +7,7 @@
  "station_raid_share": 0.3,
  "raid_size": {"capital": [8, 12], "ea_omega": [16, 20], "ea_warlock": [16, 20]},
  "raiders_fear": {"ea_omega": 10000, "ea_warlock": 11000},
+ "defenders_chase_m": 20000,
  "gate": {"arrive": {"raid": 0.5, "patrol": 0.5, "traffic": 0.4}, "depart": {"patrol": 0.2, "traffic": 0.3}},
  "via": {"raid": "carrier"},
  "carrier": {"then": "depart", "arrival": "docked", "raid_s": 300.0},

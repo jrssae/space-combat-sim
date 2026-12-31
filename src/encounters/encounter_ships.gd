@@ -64,6 +64,15 @@ func set_path(combatant: Combatant, path: BehaviourFollowPath) -> void:
 			entry["path"] = path
 
 
+## The patrols' Starfuries in play.
+func patrols() -> Array[Combatant]:
+	var out: Array[Combatant] = []
+	for entry: Dictionary in own:
+		if entry["kind"] == &"patrol" and is_ours(entry):
+			out.append(entry["combatant"])
+	return out
+
+
 ## The civilians among them a raid may go for, at most `reach_m` from the player.
 func prey(reach_m: float) -> Array[Combatant]:
 	var out: Array[Combatant] = []

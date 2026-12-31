@@ -95,6 +95,21 @@ func scare_of(e: EncounterEvent) -> CapitalShip:
 	return found
 
 
+## The raiders flying that run now, by `Targetable` id: those of the raids on the run, and those their carrier has called home.
+func running_ids() -> Dictionary[int, bool]:
+	var out: Dictionary[int, bool] = {}
+	for r: Dictionary in _routs:
+		for c: Combatant in _director.ships_of((r["event"] as EncounterEvent).index):
+			out[c.targetable.get_instance_id()] = true
+	for run: CarrierRun in CarrierJumps.attach(_director.services.world).runs():
+		if run.recalled_at_s >= 0.0 and Factions.is_hostile(Factions.EARTH_ALLIANCE, run.faction):
+			for ship: RigidBody3D in run.fighters:
+				var marker: Targetable = Targetable.of(ship) if is_instance_valid(ship) else null
+				if marker != null:
+					out[marker.get_instance_id()] = true
+	return out
+
+
 ## Which way each of raid `e`'s raiders told so far is going, once it runs (the console, the tests).
 func ways(e: EncounterEvent) -> Array:
 	for r: Dictionary in _routs:

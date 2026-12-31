@@ -180,7 +180,10 @@ tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/f
   and their way to it clear, or else straight away until they are released.
   One with a fighter behind him dodges on his way, for his way out stands in for a wing's lead (`AiContext.leash_m`). No mission, escort, fleet, or balance fight has a `RaidFear`.
 - **Defenders find the raid** (`RaidDefense`). The wing scrambled for Babylon 5 has the raider nearest the station as its guard post, moved once a
-  second while the raid is on: from its bays it does not see raiders at the station's other end.
+  second while the raid is on: from its bays it does not see raiders at the station's other end. Raiders that run are chased only within
+  `defenders_chase_m` (20 km, the pools file) of the station, the gate, and the traffic's run between them (a straight line from one to the other). Farther out
+  a wing's fighter goes to a place of its own off the station and is free again there, and a patrol goes back to its route, free again 2 km inside the
+  limit or once no raider runs. One that is hit out there fights back first. The player's wing, one under other orders, and one that is docking are left alone (`test_raid_defense`).
 - **Calls from the comms menu.** In free flight Babylon 5's commands are an entry of the wing's or the big ship's ring without
   selecting the station (`StationCommands.on_call`); a pilot with nobody to order is offered a wing to launch first (`launch_entry`).
 - **The player's own wing, in parts** (Q678). LAUNCH <WING> opens a ring of 1, 2, 3, 5, 7, and ALL (`StationCommands.number_entry`), numbers above

@@ -144,6 +144,7 @@ static func create(p_services: GameServices, path: String) -> EncounterDirector:
 	director.add_child(director.events)
 	director.fear = RaidFear.create(director, parsed["raiders_fear"])
 	p_services.scene_root.add_child(director)
+	(director.events.get_node(RaidDefense.NODE_NAME) as RaidDefense).chase_m = parsed["defenders_chase_m"]
 	director.capital = CapitalEncounters.create(director, parsed["capital"])
 	return director
 

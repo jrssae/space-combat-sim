@@ -36,7 +36,8 @@
 8. In a Primus, a raid comes for you: the raiders attack, you see and feel hits, and you lose some hull. (T349)
 9. With the camera at its farthest you can see every shot: the raiders' bolts, your own guns, and missiles. Close by, none blinds you. The Sharlin's small beams are green, the
    Drakh carrier's beam is thin. (T353)
-10. In an Omega or a Warlock, raiders keep away from you and run. A raid on the station is large, 16 to 20 raiders. A lone freighter meets the usual few. (T356)
+10. In an Omega or a Warlock, raiders keep away from you and run. A raid on the station is large, 16 to 20 raiders. A lone freighter meets the usual few. When they run, Control says
+   "Looks like they want no part of you." Babylon 5's Starfuries hunt them up to 20 km from the station, the gate, and the traffic between them, then come back. (T356)
 
 ## Flight 7: fleet battles (20 minutes)
 

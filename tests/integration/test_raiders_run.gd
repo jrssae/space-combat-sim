@@ -192,7 +192,7 @@ func test_raiders_that_come_near_him_run_and_the_raid_is_beaten_off() -> void:
 		var before: float = _nearest_m(e, main.ship.global_position)
 		await _fly(12.0)
 		assert_eq(_lines(FreeFlightCalls.RAID_OVER).size(), 1, "one line")
-		assert_string_contains("".join(_lines(FreeFlightCalls.RAID_OVER)), "The raiders are running. They want no part of you.")
+		assert_string_contains("".join(_lines(FreeFlightCalls.RAID_OVER)), "The raiders are running. Looks like they want no part of you.")
 		# Far from him now, they still run: nobody turns back to the freighter.
 		_place_player(main.ship.global_position + Vector3(0.0, 0.0, 15000.0))
 		await _fly(25.0)

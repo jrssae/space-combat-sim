@@ -27,6 +27,8 @@ static func register(director: EncounterDirector) -> void:
 		&"alive": {"get": director.alive_count, "doc": "Encounter ships in play"},
 		&"raiders": {"get": func() -> int: return director.alive_of(&"raid"), "doc": "Of them, raiders"},
 		&"running": {"get": func() -> int: return director.fear.running(), "doc": "Raids on the run from a ship raiders fear"},
+		&"turned_back": {"get": func() -> int: return (director.events.get_node(RaidDefense.NODE_NAME) as RaidDefense).turned_back(),
+				"doc": "Starfuries of Babylon 5 that chased running raiders too far and are on their way back"},
 		&"patrol": {"get": func() -> int: return director.alive_of(&"patrol"), "doc": "Of them, patrolling Starfuries"},
 		&"traffic": {"get": func() -> int: return director.alive_of(&"traffic"), "doc": "Of them, civilian traffic"},
 		&"next_index": {"get": func() -> int: return director.next_index, "doc": "The next event the plan hands out"},
