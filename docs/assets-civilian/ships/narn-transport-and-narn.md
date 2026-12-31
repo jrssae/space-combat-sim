@@ -50,7 +50,7 @@ Per-hull test caps: 30,000 triangles; 8 cm maximum texel.
 
 | Hull | Pods (`l`, `r`): main / retro | RCS | Cockpit camera | Port / starboard light | Chunks |
 |---|---|---|---|---|---|
-| Narn | main: a 0.9 m bell on each tower's aft face (z 43.87), its exit at (±15.0, +5.0, 44.72), radius 1.4; retro: on the middle vane's front face on the thrust line, (±15.0, +5.0, 35.69), radius 1.0 (M10-T97: T14's sat 6 cm inside it) | the prong tips (forward and outboard), the fin tips (up and down), the box's aft corners (up, outboard, down); all on the skin | in the canopy hood under the cockpit's roof, (0, +0.7, 10.4) (M10-T97: at T14's y 1.2 the measured roof filled the top of the view) | the crescent's widest points (±23.0, 0, 27.0) | `cockpit` (cockpit block and hood, dorsal block and bar, the plates, the crescent's centre), `wing_l`, `wing_r` (prong, crescent half, fin, tower and vanes), `box` |
+| Narn | main: a 0.9 m bell on each tower's aft face (z 43.87), its exit at (±15.0, +5.0, 44.72), radius 1.4; retro: a small nozzle ahead of the middle vane on the thrust line, its mouth at (±15.0, +5.0, 34.75), radius 0.8 | the prong tips (forward and outboard), the fin tips (up and down), the box's aft corners (up, outboard, down); all on the skin | in the canopy hood under the cockpit's roof, (0, +0.7, 10.4) (M10-T97: at T14's y 1.2 the measured roof filled the top of the view) | the crescent's widest points (±23.0, 0, 27.0) | `cockpit` (cockpit block and hood, dorsal block and bar, the plates, the crescent's centre), `wing_l`, `wing_r` (prong, crescent half, fin, tower and vanes), `box` |
 
 ### Thrust-line note
 

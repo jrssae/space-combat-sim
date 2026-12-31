@@ -304,7 +304,7 @@ func _add_engines(ship: Node3D, engines: Array, level: float) -> void:
 		var engine: Dictionary = engines[i]
 		var throat: Dictionary = engine["throat"]
 		var length: float = float(engine["radius_m"]) * CapitalPlumes.LENGTH_PER_RADIUS * TAIL
-		var basis: Basis = CapitalPlumes.seat_basis(_vec(engine["exhaust"], Vector3.BACK), _vec(engine.get("mouth_up"), Vector3.UP))
+		var basis: Basis = PlumeMeshes.seat_basis(_vec(engine["exhaust"], Vector3.BACK), _vec(engine.get("mouth_up"), Vector3.UP))
 		basis = basis * Basis.from_scale(Vector3(float(throat["half_m"][0]), length, float(throat["half_m"][1])))
 		lights.multimesh.set_instance_transform(i, Transform3D(basis, _vec(engine["position"], Vector3.ZERO)))
 		lights.multimesh.set_instance_color(i, Color(CapitalPlumes.bell_floor(throat), float(throat["depth_m"]) / length, IDLE, level))

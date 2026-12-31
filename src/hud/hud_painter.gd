@@ -40,6 +40,8 @@ const NAME_SIZE: float = 22.0
 
 ## The lost part of a nearly lost hull's bar while it is lit: solid enough that the bar blinks along its whole length.
 const LOW_TRACK_ALPHA: float = 0.4
+## What is left of it in the dark half, in the chase view: how much that is can be read at any moment.
+const LOW_FILL_ALPHA: float = 0.35
 ## A hit draws the own wireframe this much brighter.
 const FLASH_GAIN: float = 4.0
 
@@ -219,8 +221,8 @@ func _draw_hull_bar(f: HudFrame, surface: HudSurface, s: float, w: float) -> voi
 	var rect: Rect2 = surface.hull_rect
 	var inside: bool = surface.hull_word_inside
 	var caption: String = "  ".join(Array(["HULL", "" if inside else f.hull_word, "GOD" if f.god else ""]).filter(func(part: String) -> bool: return not part.is_empty()))
-	_brush.bar(rect, f.hull_fraction if f.hull_lit else 0.0, f.hull_color, w, f.hull_healable if f.hull_lit else 0.0, f.hit_flash,
-			LOW_TRACK_ALPHA if f.hull_low and f.hull_lit else HudBrush.TRACK_ALPHA)
+	_brush.bar(rect, f.hull_fraction if f.hull_lit or not f.cockpit else 0.0, f.hull_color, w, f.hull_healable if f.hull_lit else 0.0, f.hit_flash,
+			LOW_TRACK_ALPHA if f.hull_low and f.hull_lit else HudBrush.TRACK_ALPHA, HudBrush.FILL_ALPHA if f.hull_lit else LOW_FILL_ALPHA)
 	var color: Color = Color.WHITE if f.hull_low else f.hull_color
 	var size: float = surface.bar_caption_size * s
 	_brush.text(caption, rect.position - Vector2(0.0, CAPTION_ABOVE_PX * s), size, color)

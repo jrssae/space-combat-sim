@@ -13,7 +13,7 @@ const CATEGORIES: Array[StringName] = [&"flight", &"controls", &"camera", &"hud"
 ## their own the group's page links to, above its settings (`MenuScreens.mapping`).
 const GROUPS: Array[Dictionary] = [
 	{"id": &"gameplay", "title": "Gameplay", "categories": [&"game", &"flight"],
-		"help": "Encounters, friendly fire, ram damage and the flight start."},
+		"help": "Encounters, friendly fire, ram damage, and the flight start."},
 	{"id": &"controls", "title": "Controls", "categories": [&"controls"],
 		"help": "Controller, keyboard, and mouse mapping, mouse sensitivity, inversion, deadzones, and hold times.",
 		"pages": [
@@ -22,9 +22,9 @@ const GROUPS: Array[Dictionary] = [
 			{"id": &"keys", "title": "Keyboard and mouse mapping",
 				"help": "What each key and mouse button does. Change a binding or pick a profile."}]},
 	{"id": &"camera_hud", "title": "Camera & HUD", "categories": [&"camera", &"hud"],
-		"help": "The default view, the camera feel and what the HUD shows."},
+		"help": "The default view, the camera feel, and what the HUD shows."},
 	{"id": &"video", "title": "Video", "categories": [&"graphics"],
-		"help": "The menus' text size, rendering quality and effects."},
+		"help": "The menus' text size, rendering quality, and effects."},
 	{"id": &"audio", "title": "Audio", "categories": [&"audio"],
 		"help": "Volumes and voices."},
 ]
@@ -55,10 +55,10 @@ const ENTRIES: Dictionary = {
 		"category": &"controls", "label": "Invert free look (the camera)",
 		"doc": "Turns the camera the other way up and down while you look around, by the right stick and the mouse; the ship is not affected. Off: push forward and the view goes up. On: push forward and it goes down"},
 	&"stick_deadzone": {"type": TYPE_FLOAT, "default": 0.15, "min": 0.0, "max": 0.30,
-		"category": &"controls", "label": "Stick deadzone", "step": 0.01,
+		"category": &"controls", "label": "Stick deadzone", "step": 0.01, "percent": true,
 		"doc": "Radial stick deadzone, rescaled so full deflection still reaches 1"},
 	&"trigger_deadzone": {"type": TYPE_FLOAT, "default": 0.05, "min": 0.0, "max": 0.20,
-		"category": &"controls", "label": "Trigger deadzone", "step": 0.01,
+		"category": &"controls", "label": "Trigger deadzone", "step": 0.01, "percent": true,
 		"doc": "Trigger deadzone applied after rest calibration"},
 	&"target_hold_s": {"type": TYPE_FLOAT, "default": 0.35, "min": 0.15, "max": 1.0,
 		"category": &"controls", "label": "Target button hold time", "step": 0.05, "unit": "s",
@@ -290,7 +290,7 @@ const ENTRIES: Dictionary = {
 		"category": &"graphics", "label": "Custom render scale", "menu": false, "step": 0.01,
 		"doc": "The 3D view's share of the window's height when upscale_preset is custom (M4-T40); live"},
 	&"fsr_sharpness": {"type": TYPE_FLOAT, "default": 0.2, "min": 0.0, "max": 2.0,
-		"category": &"graphics", "label": "FSR sharpness", "step": 0.1,
+		"category": &"graphics", "label": "FSR softness", "step": 0.1,
 		"doc": "FSR's sharpening, for fsr1 and fsr2 (M4-T40): Godot's scale, 0 the sharpest, 2 the softest; live"},
 	# M9-T23
 	&"adaptive_resolution": {"type": TYPE_BOOL, "default": true,

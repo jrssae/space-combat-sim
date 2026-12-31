@@ -112,8 +112,8 @@ hardpoint moves with it in the body frame; in the authored frame only the four c
 One connected hull on all five; no flicker on the lead ship or the engine.
 
 **Reverse thrusters (Q131).** The two lower drums' black front caps are the reverse thrusters, on all five Saturns, player and AI:
-the pods' retro nozzles stand at their exits, (±9.26, -10.55, 41.9), plume radius 1.4 m inside the 1.6 m cap, exhaust forward
-(`parts/saturn.py`, `RETRO_EXIT`). Reverse thrust is 40 % of forward (`pod_retro_thrust` = 0.4 x `pod_main_thrust` in
+the pods' retro nozzles stand at their exits, (±9.26, -10.55, 41.9), a bell of radius 1.2 m on a dark floor sunk in the 1.6 m rim, exhaust forward
+(`parts/saturn.py`, `RETRO_EXIT`, `BRAKE`). Reverse thrust is 40 % of forward (`pod_retro_thrust` = 0.4 x `pod_main_thrust` in
 `assets/ships/saturn_*.tres`: 8.4 MN a side, the Saturn 3 6.09 MN; was a third), held by `test_ship_catalog.gd`. The lower drums'
 front RCS ports went (the caps are the thrusters now), so the lead ship has 5 RCS ports, 9 in all. The caps stand 10.55 m below the
 thrust line, so reversing pitches the ship: both together 1.77e8 N m on a Saturn 4 or 8 against its 6.9e8 of RCS pitch (26 %), 1.29e8
@@ -176,7 +176,7 @@ The lead ship gives every variant the same reverse thrusters, cockpit, RCS and t
 
 | Hardpoint | Position (authored frame) |
 |---|---|
-| Retros (`l`, `r`) | the reverse thrusters: the two lower drums' black front caps (Q131, M10-T97), (±9.26, -10.55, 41.9), exhaust (0, 0, -1), radius 1.4 |
+| Retros (`l`, `r`) | the reverse thrusters: the bells in the two lower drums' front ends (Q131, M10-T97), (±9.26, -10.55, 41.9), exhaust (0, 0, -1), radius 1.2 |
 | Mains (`l`, `r`) | the bell's exit split in two, (±0.95, 0, length), exhaust (0, 0, 1), radius 2.2; on the Saturn 3's slim engine (Q20, 0.583 scale) (±0.55, 0, length), radius 1.28. One plume leaves the whole bell (`mouths[]`) |
 | `cockpit_camera` | in the disc's front rim, behind the port front window, (-1.35, -0.06, 6.95) |
 | `cabin` | the same point, `cabin_range_m` 0.05 L |

@@ -15,5 +15,11 @@ func _init() -> void:
 	chosen.connect(_on_chosen)
 
 
+## The diagram stands here for a controller that is connected.
+func wants_pad() -> bool:
+	var joypads: Node = get_node_or_null(^"/root/Joypads")
+	return joypads != null and not (joypads.get(&"report") as JoypadReport).pads().is_empty()
+
+
 func _on_chosen(id: StringName) -> void:
 	push_requested.emit(MenuScreens.settings_screen(id))

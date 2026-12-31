@@ -46,7 +46,7 @@ The civilian shuttle hardpoint contract has no turrets and uses docking_ports.
 | --- | --- |
 | Thrust line and centre of mass | y -0.175 (the section's mirror line), x 0 |
 | `pods[]` main | `l`, `r`: the throats, (-11.7 and 11.5, -0.175, 175.0), radius 1.55 |
-| `pods[]` retro | the fore body's face, (±4.0, -0.175, 21.6) |
+| `pods[]` retro | small nozzles on the foot of the bow's spar (`PANAMA_BRAKE`), (±2.7, -0.175, 13.45), radius 0.5 |
 | `rcs[]` | four round the fore body, four round the hold's after end (8) |
 | `cockpit_camera`, `nav_lights.cabin` | on the bridge in the bow spine, (-10.08, 2.27, 5.73) as built ("The bridge" below) |
 | `nav_lights` port and starboard, top | the port band and the starboard edge amidships (not mirror images); the upper tube's crown |

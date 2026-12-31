@@ -36,6 +36,7 @@ func test_keys_and_mouse_buttons_are_named() -> void:
 	assert_eq(ControlsModel.binding_text("key:PageDown"), "Page Down")
 	assert_eq(ControlsModel.binding_text("key:Apostrophe"), "'")
 	assert_eq(ControlsModel.binding_text("key:Escape"), "Esc")
+	assert_eq(ControlsModel.binding_text("key:Print"), "Print Screen")
 	assert_eq(ControlsModel.binding_text("mouse:1"), "Left mouse button")
 	assert_eq(ControlsModel.binding_text("mouse:2"), "Right mouse button")
 	assert_eq(ControlsModel.binding_text("mouse:3"), "Middle mouse button")
@@ -92,11 +93,11 @@ func test_a_list_of_actions_reads_as_a_sentence() -> void:
 
 
 func test_the_way_to_change_a_control_names_the_buttons_of_the_device_in_hand() -> void:
-	assert_eq(ControlsModel.keys_text(InputSource.Device.PAD, true, true), "A: change     X: clear     LB and RB: other groups")
+	assert_eq(ControlsModel.keys_text(InputSource.Device.PAD, true, true), "A: change     X: clear     LB and RB: other groups     B: back")
 	assert_eq(ControlsModel.keys_text(InputSource.Device.KEYS, true, true),
-			"Enter or click: change     Delete or right click: clear     Page Up and Page Down: other groups")
-	assert_eq(ControlsModel.keys_text(InputSource.Device.PAD, true, false), "A: change     LB and RB: other groups", "nothing set to clear")
-	assert_eq(ControlsModel.keys_text(InputSource.Device.KEYS, false, false), "Page Up and Page Down: other groups", "on a Reset")
+			"Enter or click: change     Delete or right click: clear     Page Up and Page Down: other groups     Esc: back")
+	assert_eq(ControlsModel.keys_text(InputSource.Device.PAD, true, false), "A: change     LB and RB: other groups     B: back", "nothing set to clear")
+	assert_eq(ControlsModel.keys_text(InputSource.Device.KEYS, false, false), "Page Up and Page Down: other groups     Esc: back", "on a Reset")
 	assert_eq(ControlsModel.cancel_text(InputSource.Device.PAD), "B")
 	assert_eq(ControlsModel.cancel_text(InputSource.Device.KEYS), "Esc")
 

@@ -15,6 +15,7 @@ from ..core.portable_math import hypot
 from ..styles import Style
 from . import Anchor, Collision, Part
 from . import centauri_sentri_source as source
+from .braking_nozzles import BrakingNozzle
 from .frazi import fitted_box
 from .narn_frazi_hull import _flat, _slab, mesh_of
 
@@ -25,6 +26,9 @@ BORE_RADIUS_M, BORE_DEPTH_M = 0.085, 0.44
 BELL_MOUTH_Z, BELL_FLOOR_Z, BELL_RADIUS_M = 14.87, 14.32, 0.27
 ENGINE_FRONT_Z = 13.09
 RETRO_Z, RETRO_RADIUS_M = (8.33, 8.17), 0.13  # on the floors of the front edge's bays, inboard and outboard, ahead of each engine
+# The braking nozzles that stand on them: low, for the cabin's floor is close over the inboard pair.
+BRAKES = tuple(BrakingNozzle((x, source.ENGINE_Y, z - 0.12), RETRO_RADIUS_M, 0.3, sides=6, housing="lattice", name=f"brake_{k}")
+               for k, (x, z) in enumerate(zip(source.ENGINE_AXES, RETRO_Z, strict=True)))
 NOSE_AFT_Z = 8.5  # the pod's outside ahead of here is the canopy's frame, which the cockpit view leaves out for its own windows
 CABIN_X, CABIN_AFT_Z = 1.4, 8.4  # the faces of the deck and of the strut under the nose within these reach into the pilot's cabin
 ARC_CENTER_Z = 2.0  # the middle of the trailing edge's arc, on the middle line
@@ -160,5 +164,5 @@ def parts(style: Style) -> tuple[list[Part], list[Part]]:
     return out
 
 
-__all__ = ["ARC_CENTER_Z", "BELL_MOUTH_Z", "BELL_RADIUS_M", "BORE_DEPTH_M", "BORE_RADIUS_M", "CABIN_AFT_Z", "CABIN_X", "ENGINE_FRONT_Z", "EYE", "MIDDLE", "MUZZLE", "PAINT", "RETRO_RADIUS_M", "SIDED", "parts",
+__all__ = ["ARC_CENTER_Z", "BRAKES", "BELL_MOUTH_Z", "BELL_RADIUS_M", "BORE_DEPTH_M", "BORE_RADIUS_M", "CABIN_AFT_Z", "CABIN_X", "ENGINE_FRONT_Z", "EYE", "MIDDLE", "MUZZLE", "PAINT", "RETRO_RADIUS_M", "SIDED", "parts",
            "roles_of"]

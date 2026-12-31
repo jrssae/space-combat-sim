@@ -35,8 +35,8 @@ extends MultiMeshInstance3D
 ##
 ## Plume sizes (M10-T108): `main_*_m` and `retro_*_m` are the Starfury's plumes, drawn from its nozzles (`REFERENCE_*_NOZZLE_M`);
 ## a pod nozzle with a bigger `radius` in the hardpoints draws a plume that much bigger, radius and length alike, so a big
-## hull's plume clears its own bell. A smaller nozzle keeps the Starfury's plume. An RCS port with no `radius` of its own grows
-## with the hull's biggest main nozzle, so a freighter's attitude jets show at its size.
+## hull's plume clears its own bell. A smaller nozzle keeps the Starfury's plume, but a braking jet is never wider than its nozzle. An RCS
+## port with no `radius` of its own grows with the hull's biggest main nozzle, so a freighter's attitude jets show at its size.
 ##
 ## A ship whose hardpoints describe its openings (`mouths[]`) draws its main plumes there, in their shape (`MouthPlumes`); its nozzles keep
 ## their places here, their levels and their lights.
@@ -231,7 +231,7 @@ func setup(layout: ThrusterLayout, output_source: Callable) -> void:
 			rcs_size = maxf(rcs_size, plume_scale(layout.nozzle_radii[i], REFERENCE_MAIN_NOZZLE_M))
 		var size: float = plume_scale(layout.nozzle_radii[i], REFERENCE_MAIN_NOZZLE_M if is_main else REFERENCE_RETRO_NOZZLE_M)
 		_add_plume(POD_PREFIX + layout.nozzle_names[i], layout.nozzle_positions[i], layout.nozzle_exhausts[i],
-				(main_length_m if is_main else retro_length_m) * size, (main_radius_m if is_main else retro_radius_m) * size,
+				(main_length_m if is_main else retro_length_m) * size, main_radius_m * size if is_main else retro_radius_m * plume_scale(layout.nozzle_radii[i], REFERENCE_RETRO_NOZZLE_M, 0.0),
 				is_main, main_plumes if is_main else jets and not layout.retro_drawn_by_ports(layout.nozzle_pods[i]), not is_main)
 	for entry: Dictionary in layout.rcs_nozzles:
 		var radius: float = entry["radius"] if float(entry["radius"]) > 0.0 else rcs_radius_m * rcs_size
@@ -300,9 +300,9 @@ func core(index: int) -> MeshInstance3D:
 
 
 ## How much bigger than the Starfury's a pod nozzle of `nozzle_radius` draws its plume, against the Starfury's nozzle of
-## `reference_radius`: never smaller (a nozzle without a radius, or a fighter's small one, keeps the Starfury's plume).
-static func plume_scale(nozzle_radius: float, reference_radius: float) -> float:
-	return maxf(nozzle_radius / reference_radius, 1.0) if nozzle_radius > 0.0 else 1.0
+## `reference_radius`: never under `least` (a fighter's small nozzle keeps the Starfury's plume), and 1 for a nozzle without a radius.
+static func plume_scale(nozzle_radius: float, reference_radius: float, least: float = 1.0) -> float:
+	return maxf(nozzle_radius / reference_radius, least) if nozzle_radius > 0.0 else 1.0
 
 
 ## Full-level radius of the plume at `index` where it leaves the nozzle, m.

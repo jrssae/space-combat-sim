@@ -35,7 +35,7 @@ round it (y -0.16) carries the `canopy_frame`.
 block in the notch with the hood on its sunk top; the dorsal block, the bar aft of it and the two plates beside its end; on each flank
 the fin, the tower with its slotted crown and three bent vanes, the bell on its aft face; the box with its wedge front, the rear
 chamfer, the aft cut and the two grilles (five slots each) on its top. Every port sits on the skin and fires clear (T108's audit):
-the retros on the middle vane's front (±15.0, 5.0, 35.69, on the thinned vane; T14's were 6 cm inside it), the mains in the bells' mouths (exit z 44.72), the 14 RCS
+the retros in small nozzles (`BRAKE`, radius 0.8) out of the front of each tower, over the middle vane (mouths at ±15.0, 5.0, 34.75), the mains in the bells' mouths (exit z 44.72), the 14 RCS
 ports on the prong tips, fin tips and box's aft corners. The cockpit eye is at (0, 0.7, 12.0), on the bridge ("The bridge", below).
 
 **Kept:** the paint (above), the seam layout (`layouts.narn`), the ShipSpec (mass, inertia), the four chunks, the hardpoints'

@@ -47,7 +47,7 @@ from ..styles.narn import NARN
 from ..styles.narn_frazi import FRAZI
 
 ASSET_ID = "narn_transport"
-GENERATOR_VERSION = 3  # 2: textured meshes (M5-T27); 3: rebuilt from the reference's measured shells (M10-T97)
+GENERATOR_VERSION = 4  # 2: textured meshes (M5-T27); 3: rebuilt from the reference's measured shells (M10-T97); 4: braking nozzles
 OBJ_NAME = f"{ASSET_ID}.obj"
 HARDPOINTS_NAME = "hardpoints.json"
 
@@ -235,13 +235,13 @@ def hardpoints(placed: list[Placed], chunks: list[dict[str, Any]], offset: np.nd
     pods = []
     for name, side in (("l", "left"), ("r", "right")):
         tower = by_name[f"tower_{name}"]
-        main, retro = tower.anchor("main"), tower.anchor("retro")
+        main = tower.anchor("main")
         pods.append({
             "name": name,
             "side": side,
             "center": _r(tower.anchor("centre").position),
             "main": {"position": _r(main.position), "exhaust": _r(main.direction), "radius": nt.NOZZLE.exit_r},
-            "retro": {"position": _r(retro.position), "exhaust": _r(retro.direction), "radius": nt.RETRO_R},
+            "retro": nt.BRAKE.hardpoint(-1.0 if name == "l" else 1.0, offset),
         })  # fmt: skip
 
     rcs = []
@@ -308,7 +308,8 @@ def build(ctx: BuildContext) -> AssetOutputs:
     comments = (f"{ASSET_ID} generator v{GENERATOR_VERSION} seed {ctx.seed}",)
 
     placed, offset = centre(build_parts(style, ctx, spacing))
-    hull = cv.write_hull(out_dir, ASSET_ID, hull_parts(placed), CHUNK_ORDER, style, ctx, comments, backs=True)
+    nozzles = nt.BRAKE.hull_parts(style, nt.placing("tower")[1], offset)
+    hull = cv.write_hull(out_dir, ASSET_ID, hull_parts(placed) + nozzles, CHUNK_ORDER, style, ctx, comments, backs=True)
     files: list[Path] = list(hull.files)
 
     turret_part = narn_turret(TURRET, style)

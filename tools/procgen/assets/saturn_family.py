@@ -54,7 +54,7 @@ from ..styles import Style
 from ..styles.ea_civilian import EA_CIVILIAN
 from .saturn_bait_turrets import RIGS as BAIT_RIGS
 
-GENERATOR_VERSION = 5  # 2: textured meshes (M5-T27); 3: the manifest's collision pieces (M7-T03); 4: the standard cargo box, its rail the ship's; 5: the bell's mouth
+GENERATOR_VERSION = 6  # 2: textured meshes (M5-T27); 3: the manifest's collision pieces (M7-T03); 4: the standard cargo box, its rail the ship's; 5: the bell's mouth; 6: braking nozzles
 ATLAS_PX = 4096  # Q129: the Saturns build to the cruiser class's atlas
 SHIP_CLASS = "cruiser"  # Q129: the capital-ship recipe's cruiser row (Q38): its low texture set a mip level down
 BOX_TEXEL_M = 0.05  # the cargo box's texel on a 4 096 px atlas, the same on every Saturn (finer than any of their hulls')
@@ -432,6 +432,11 @@ def sample_hull(pieces: Sequence[Piece], ctx: BuildContext, spacing: float, suff
     return out
 
 
+def open_ended(drum: Mesh, front_z: float) -> Mesh:
+    """A lower drum without the plate over its front, where its braking nozzle opens. The hull is weighed with the plate, so nothing moves."""
+    return drum.face_subset(np.abs(drum.vertices[drum.faces][:, :, 2] - front_z).max(axis=1) > 0.01)
+
+
 def box_centres(sampled: Sequence[Sampled], offset: np.ndarray) -> dict[str, np.ndarray]:
     """Each cargo box's middle in the body frame, by chunk: the boxes' chunk meshes are then one mesh, turned."""
     places = {s.piece.group: s.piece.box for s in sampled if s.piece.box is not None}
@@ -527,7 +532,7 @@ def hardpoints(v: Variant, everything: list[Piece], chunks: list[dict[str, Any]]
             "side": side,
             "center": _r(0.5 * (main + retro) - offset),
             "main": {"position": _r(main - offset), "exhaust": [0.0, 0.0, 1.0], "radius": round(sp.MAIN_RADIUS * v.engine_scale, 5)},
-            "retro": {"position": _r(retro - offset), "exhaust": [0.0, 0.0, -1.0], "radius": sp.RETRO_RADIUS},
+            "retro": sp.BRAKE.hardpoint(sx, offset),
         })
     bell_r = (0.95 + sp.MAIN_RADIUS) * v.engine_scale  # the one round bell the two pods' halves share
     mouths = [mouth("bell", np.array([0.0, 0.0, length]) - offset, (bell_r, bell_r), BOTH)]
@@ -601,6 +606,8 @@ def build_variant(asset_id: str, ctx: BuildContext) -> AssetOutputs:
     parts = [dataclasses.replace(h, standard="" if s.piece.box is None else s.piece.box.part.name)
              for h, s in zip(cv.hull_parts(sampled, offset), sampled, strict=True)]
     boxes = box_centres(sampled, offset)
+    parts = [dataclasses.replace(p, mesh=open_ended(p.mesh, sp.RETRO_EXIT[2] - offset[2])) if p.name.startswith("drum_low") else p for p in parts]
+    parts += sp.BRAKE.hull_parts(style, "bow", offset)
     hull = cv.write_hull(out_dir, asset_id, parts, v.chunks, style, ctx, comments, low_shrink=LOW_SHRINK,
                          standard=box_paint(int(ctx.option("atlas_px", ATLAS_PX)), v.box) if boxes else None, chunk_centres=boxes, backs=True)
     atlas = [int(hull.mesh_section["atlas_px"])]

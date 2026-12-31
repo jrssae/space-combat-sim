@@ -28,6 +28,7 @@ from ..core.civilian import CENTRE, RIGHT, Piece
 from ..core.geometry import Material, Mesh
 from ..styles import Style
 from . import Anchor, Collision, flat_fill, slabs
+from .braking_nozzles import BrakingNozzle
 from .ea_shuttle import CHART_LONG_M, CHART_SIDE_M2, CHART_THIN_M, HIDDEN, MIRROR, X_AXIS, Y_AXIS, Z_AXIS, box_of, drawn, material_of, piece, reach, recess, soup
 from .solids import Solid, union
 
@@ -52,7 +53,8 @@ WINDSHIELD_SQUARE = 0.5  # a face turned at least this much (cosine) the front's
 ROOT_PORT_X = 12.47  # the side thruster, just outboard of the body's rim on the wing's root (M10 Q93)
 LIFT_PORT_X = ROOT_PORT_X + 0.9  # the lift thrusters beside it (M10 Q97)
 WING_JOINT_X = 10.77  # where a wing turns up when it folds (M10-T17): inside the body's rim
-RETRO = (2.27, -0.247, 0.908, 0.34)  # the braking ports on the nose's rim, each side: x, y, z (on the skin, ``retro``) and radius
+RETRO = (2.27, -0.247, 0.908)  # where the braking jets' line meets the nose's rim, each side (on the skin, ``retro``)
+BRAKE = BrakingNozzle((RETRO[0], RETRO[1], 0.56), 0.22, 1.4, foot=2.0)  # and the nozzles that stand out of it there
 NOSE_PORTS_Z = 1.13  # the nose's side, up and down thrusters
 ENGINE_SPLIT_M = 0.34  # the centre engine is two pods this far either side of its axis
 BODY_JOINT_Z = 15.87  # where the body chunk breaks away
@@ -576,5 +578,5 @@ def assemble(style: Style, full: bool = False) -> list[Piece]:
     return out
 
 
-__all__ = ["BODY_END_Z", "BODY_JOINT_Z", "EDGE_Y", "ENGINE_SPLIT_M", "NOSE_PORTS_Z", "RETRO", "ENGINE_EXIT_R", "ENGINE_X", "ENGINE_Y", "EYE", "LENGTH_M", "assemble", "drawn", "measured", "on_skin",
+__all__ = ["BODY_END_Z", "BRAKE", "BODY_JOINT_Z", "EDGE_Y", "ENGINE_SPLIT_M", "NOSE_PORTS_Z", "RETRO", "ENGINE_EXIT_R", "ENGINE_X", "ENGINE_Y", "EYE", "LENGTH_M", "assemble", "drawn", "measured", "on_skin",
            "retro", "shells", "wing_root_lift_port", "wing_root_port"]

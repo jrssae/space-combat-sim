@@ -24,6 +24,8 @@ out with the running lights; the light strips in the rails and the bar do not.
 **Gear.** Poles and wires are chunks in two lengths that slide straight up (`data/ships/wing_folds.json`, `slide` in m, 5 s): the poles into the domed
 mounts between the rails, the wires into the instrument block and the box.
 
+**Braking jets.** A small nozzle on each side of the nose's middle block (`BRAKE`), on a narrow neck that passes the round lamp's ring.
+
 **Docking.** Bays only, poles and wires in (`station_bay`); no docking port: the rails reach behind the stern hatch.
 
 **Cockpit.** The window is the crew shuttle's to a few centimeters, so the cabin is that shuttle's, a wall of survey instruments where that one

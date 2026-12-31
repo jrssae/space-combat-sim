@@ -322,6 +322,8 @@ Installed apps. Saves and settings in `%APPDATA%\Godot\app_userdata\space-combat
 
 ## M10 acceptance checklist (M10-T48)
 
+**Use the [ten test flights](milestones/m10/test-flights.md) instead.** The list below is older.
+
 Seven sittings, about two and a half hours. Say what looks or feels wrong; what you do not mention counts as right. The older M10 sections below go
 deeper; you need one only when a check here looks wrong. Set `set settings.texture_detail high` once. A line marked *later* waits for
 work that is not merged yet.

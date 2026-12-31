@@ -263,7 +263,7 @@ class SentriTests(unittest.TestCase):
             self.assertGreater(pod["main"]["position"][2], pod["retro"]["position"][2] + 5.0)
             self.assertAlmostEqual(pod["main"]["position"][1], self.hp["center_of_mass"][1], places=4, msg="no pitch from the mains")
             near = np.linalg.norm(self.samples - np.array(pod["retro"]["position"]), axis=1).min()
-            self.assertLess(float(near), 0.2, "the retro port is on the hull")
+            self.assertLess(float(near), 0.2, "the braking nozzle stands on the hull")
         self.assertAlmostEqual(sum(xs), 0.0, places=4)
 
     def test_two_forward_guns_taking_turns_and_the_loadout_holds(self) -> None:

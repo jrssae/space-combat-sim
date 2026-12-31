@@ -23,6 +23,7 @@ from ..core.geometry import Material, Mesh, basis_from_z, box, lathe
 from ..styles import Style
 from . import Anchor, Collision
 from . import ea_survey_shuttle_source as source
+from .braking_nozzles import BrakingNozzle
 from .ea_nova_source import clipped
 from .ea_shuttle import block, box_of, face_slabs, faceted, loft_solid, piece, reach
 from .ea_shuttle_cabin import EYE as CREW_EYE
@@ -59,7 +60,8 @@ THRUST_Y = 12.4
 ENGINE_X, ENGINE_Y, ENGINE_Z, ENGINE_R = (2.4, 4.7), (11.95, 12.85), (13.5, 14.08), 0.7  # the lit slot either side of the stern plate
 # The slot as the plumes' mouth (``ea_shuttles.Craft.mouths``).
 ENGINE_SLOT = ("r_slot", (0.5 * sum(ENGINE_X), 0.5 * sum(ENGINE_Y), ENGINE_Z[1]), (0.5 * (ENGINE_X[1] - ENGINE_X[0]), 0.5 * (ENGINE_Y[1] - ENGINE_Y[0])), ("r",), {"corner_m": 0.1})
-RETRO = (2.05, 12.35, -25.8, 0.35)  # x (mirrored), y, z and radius of the braking ports beside the nose's middle block
+# The braking nozzles beside the nose's middle block, on the wall behind the rail; their necks pass the rings of the round lamps.
+BRAKE = BrakingNozzle((2.05, 12.35, -25.72), 0.22, 1.0, foot=0.63, neck_m=0.3, sides=8, housing="hull_panel")
 
 DRUM_X, DRUM_Y, DRUM_R, DRUM_Z = 11.555, 12.43, 2.554, (-11.95, 7.77)
 DRUM_CAP = ((0.0, 0.0), (0.02, 0.8), (0.2, 1.45), (0.6, 2.0), (1.15, 2.36), (1.7, DRUM_R))  # in from the drum's end, and the radius there

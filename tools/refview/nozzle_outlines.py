@@ -2,7 +2,10 @@
 
 ``python3 -m tools.refview.nozzle_outlines [asset ...]`` prints a table. A nozzle is what the model shows from astern in its throat's
 material (its nozzle's metal where no throat faces astern), in pieces that touch; a plume is the outline the game draws at its opening
-(``src/ship/thruster_visuals.gd``, ``mouth_plumes.gd``, ``capital_plumes.gd``). Only ships that draw main plumes are compared."""
+(``src/ship/thruster_visuals.gd``, ``mouth_plumes.gd``, ``capital_plumes.gd``). Only ships that draw main plumes are compared.
+
+``--braking`` prints the braking jets instead, seen from ahead: whether each leaves a hollow with a lip all round, and how wide its plume is
+against that lip (``brakes``). They are measured by the model's shape, not its materials, since a braking nozzle is dark."""
 
 from __future__ import annotations
 
@@ -30,6 +33,10 @@ VANES = re.compile("vane$")  # the slats across an opening: the nozzle is seen t
 JOIN_SHARE = 0.04  # two pieces of one throat may stand this far apart, in plume radii (a bar or a rib across it)
 DEEP = 12.0  # light further ahead of the foremost plume than this, in the biggest plume's radii, is no nozzle's
 SMALL_SHARE = 0.15  # a piece smaller than this against the ship's smallest plume is no nozzle
+REFERENCE_RETRO_M, REFERENCE_JET_M = 0.19, 0.2  # ThrusterVisuals: the Starfury's braking nozzle and its plume
+AROUND, OUT = 24, np.linspace(0.05, 1.35, 27)  # the lines of sight into a braking nozzle: directions, and distances from its middle in its radii
+AHEAD = 1.0  # they start this far ahead of its mouth, in its radii
+LIP = 0.15  # a lip stands at least this far ahead of the nozzle's floor, in its radii
 
 
 @dataclass(frozen=True)
@@ -64,6 +71,21 @@ class Report:
     asset: str
     matches: list[Match] = field(default_factory=list)
     bare: list[tuple[float, float]] = field(default_factory=list)  # nozzles no plume leaves
+
+
+@dataclass(frozen=True)
+class Brake:
+    """A braking jet: ``closed`` the share of directions with a lip about it, ``deep`` how far its floor lies behind that lip and ``mouth`` how
+    wide the lip is, both in the nozzle's radii, ``width`` the plume's width over the lip's and ``plume`` over the nozzle's own radius, ``clear``
+    the share of its mouth with no hull ahead."""
+
+    name: str
+    closed: float
+    deep: float
+    mouth: float
+    width: float
+    plume: float
+    clear: float
 
 
 def area(polygon: np.ndarray) -> float:
@@ -227,6 +249,68 @@ def compare(asset: str, root: Path = BUILT, scale: float = 1.0) -> Report:
     return report
 
 
+def _sight(tris: np.ndarray, x: np.ndarray, y: np.ndarray, start: float) -> tuple[np.ndarray, np.ndarray]:
+    """What the lines from (x, y, ``start``) aft along +z meet first (inf: nothing), and whether hull stands ahead of their start."""
+    near = (tris[:, :, 0].max(1) > x.min()) & (tris[:, :, 0].min(1) < x.max()) & (tris[:, :, 1].max(1) > y.min()) & (tris[:, :, 1].min(1) < y.max())
+    a, b, c = np.moveaxis(tris[near], 1, 0)
+    ab, ac = b - a, c - a
+    span = ab[:, 0] * ac[:, 1] - ab[:, 1] * ac[:, 0]
+    a, ab, ac, span = (v[np.abs(span) > 1e-12] for v in (a, ab, ac, span))
+    dx, dy = x[:, None] - a[:, 0], y[:, None] - a[:, 1]
+    u, v = (dx * ac[:, 1] - dy * ac[:, 0]) / span, (dy * ab[:, 0] - dx * ab[:, 1]) / span
+    z = np.where((u >= 0.0) & (v >= 0.0) & (u + v <= 1.0), a[:, 2] + u * ab[:, 2] + v * ac[:, 2], np.nan)
+    return np.where(z >= start, z, np.inf).min(axis=1, initial=np.inf), (z < start).any(axis=1)
+
+
+def jets_of(hardpoints: dict, scale: float = 1.0) -> list[tuple[str, list[float], float, float]]:
+    """The braking jets the game draws: name, place, the nozzle's radius and the plume's. A pod whose ports are tagged ``retro`` brakes by them."""
+    ports = [port for port in hardpoints.get("rcs", []) if "retro" in port["tags"]]
+    out = [(port["name"], port["position"], port["radius"], port["radius"]) for port in ports]
+    by_ports = {port.get("pod") for port in ports}
+    for pod in hardpoints.get("pods", []):
+        if pod["name"] not in by_ports:
+            r = pod["retro"].get("radius", 0.0) or REFERENCE_RETRO_M
+            out.append((f"{pod['name']}_retro", pod["retro"]["position"], r, scale * REFERENCE_JET_M * r / REFERENCE_RETRO_M))
+    return out
+
+
+def brakes(asset: str, root: Path = BUILT, scale: float = 1.0) -> list[Brake]:
+    """Every braking jet of ``asset`` against the nozzle its model has there."""
+    folder = root / asset
+    tris, _ = _faces(folder)
+    turn = (np.arange(AROUND) + 0.5) * 2.0 * np.pi / AROUND
+    out = []
+    for name, (px, py, pz), r, plume in jets_of(json.loads((folder / "hardpoints.json").read_text(encoding="utf-8")), scale):
+        x, y = px + r * np.outer(np.cos(turn), OUT), py + r * np.outer(np.sin(turn), OUT)
+        z, hidden = _sight(tris, x.ravel(), y.ravel(), pz - AHEAD * r)
+        z = np.minimum((z.reshape(x.shape) - pz) / r, 20.0)
+        floor = float(np.median(z[:, OUT < 0.5]))
+        lip = z.min(axis=1)
+        deep = floor - lip
+        at = np.array([OUT[np.argmax(row <= top + 0.1 * max(rise, 0.0))] for row, top, rise in zip(z, lip, deep, strict=True)])
+        walled = deep >= LIP
+        mouth = float(np.median(at[walled])) if walled.any() else 0.0
+        clear = 1.0 - float(hidden.reshape(x.shape)[:, OUT <= 1.0].mean())
+        out.append(Brake(name, float(walled.mean()), float(np.median(deep)), mouth, plume / (mouth * r) if mouth else np.inf, plume / r, clear))
+    return out
+
+
+def braking_ships(root: Path = BUILT) -> dict[str, float]:
+    """The assets built under ``root`` that draw braking jets, and those plumes' width scale (``ThrusterVisuals.setup``)."""
+    out = {}
+    for path in sorted(SPECS.glob("*.tres")):
+        text = path.read_text(encoding="utf-8")
+        asset = re.search(r'^asset_id = &?"([^"]+)"', text, re.MULTILINE)
+        if not asset or "\ndark_drive = true" in text or not (root / asset[1] / f"{asset[1]}.obj").is_file():
+            continue
+        points = root / asset[1] / "hardpoints.json"
+        hardpoints = json.loads(points.read_text(encoding="utf-8")) if points.is_file() else {}
+        if hardpoints.get("pods") and not hardpoints.get("engines") and ("\nmain_plumes = false" not in text or hardpoints.get("rcs")):
+            scale = re.search(r"^retro_plume_width_scale = ([\d.]+)", text, re.MULTILINE)
+            out[asset[1]] = float(scale[1]) if scale else 1.0
+    return out
+
+
 def ships(root: Path = BUILT) -> dict[str, float]:
     """The assets built under ``root`` that draw main plumes and their scale."""
     return {a: scale for a, (scale, draws) in specs().items() if draws and (root / a / f"{a}.obj").is_file() and (root / a / "hardpoints.json").is_file()
@@ -236,11 +320,20 @@ def ships(root: Path = BUILT) -> dict[str, float]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("assets", nargs="*")
+    parser.add_argument("--braking", action="store_true", help="the braking jets instead of the main plumes")
+    parser.add_argument("--root", type=Path, default=BUILT, help="where the built assets are")
     args = parser.parse_args(argv)
-    for asset, scale in ships().items():
+    for asset, scale in braking_ships(args.root).items() if args.braking else ():
+        if not args.assets or asset in args.assets:
+            print(asset)
+            for b in brakes(asset, args.root, scale):
+                print(f"  {b.name:18s} closed {b.closed:.2f}  deep {b.deep:.2f}  mouth {b.mouth:.2f}  width {b.width:.2f}  clear {b.clear:.2f}")
+    if args.braking:
+        return 0
+    for asset, scale in ships(args.root).items():
         if args.assets and asset not in args.assets:
             continue
-        report = compare(asset, scale=scale)
+        report = compare(asset, args.root, scale)
         print(f"{asset}: {len(report.matches)} plumes" + (f", no plume at {report.bare}" if report.bare else ""))
         for m in report.matches:
             print(f"  {m.plume.name:18s} nozzles {m.nozzles}  shape {m.shape:.2f}  width {m.size:.2f}  off {m.off:.2f}")

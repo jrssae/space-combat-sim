@@ -40,6 +40,7 @@ var wide: bool = false
 ## The title's color, or transparent for the theme's.
 var title_color: Color = Color.TRANSPARENT
 
+var _to_reveal: Array[int] = [0, 0]  # ids of what `reveal` was asked for, until the next frame
 var _last_focus: Control = null
 var _silent: bool = false
 
@@ -143,6 +144,11 @@ func takes_wheel() -> bool:
 	return true
 
 
+## Whether the controller diagram shows now.
+func wants_pad() -> bool:
+	return show_pad
+
+
 ## The keys that scroll the right panel's text on this page, as its hint names them.
 func text_keys() -> String:
 	return ObjectivesPanel.PAGE_KEYS
@@ -162,29 +168,30 @@ func device_changed() -> void:
 func reveal_focused() -> void:
 	var option: Control = focused_option()
 	if option != null:
-		var row: Control = option.get_parent_control().get_parent_control()
-		reveal(row if row is MenuRow else option)
+		var row: MenuRow = MenuRow.of(option)
+		reveal(row if row != null else option)
 
 
-## Scrolls the frame's list so `control`, and what stands `above` it, shows. A control added this frame cannot be scrolled to yet,
-## and the list first follows the focus by itself, so it waits a frame. It waits by ids, as any of the three may be gone by then.
-func reveal(control: Control, above: Control = null) -> void:
-	var shown: Callable = _reveal_now.bind(control.get_instance_id(), above.get_instance_id() if above != null else 0)
-	if not get_tree().process_frame.is_connected(shown):
-		get_tree().process_frame.connect(shown, CONNECT_ONE_SHOT)
+## Scrolls the frame's list so `control` shows, or with a `top` so that this stands at the list's top, as far as its end allows. A
+## control added this frame cannot be scrolled to yet, and the list first follows the focus by itself, so it waits a frame. It waits by
+## ids, as any of the three may be gone by then.
+func reveal(control: Control, top: Control = null) -> void:
+	_to_reveal = [control.get_instance_id(), top.get_instance_id() if top != null else 0]  # a later wish in the same frame counts alone
+	if not get_tree().process_frame.is_connected(_reveal_now):
+		get_tree().process_frame.connect(_reveal_now, CONNECT_ONE_SHOT)
 
 
-func _reveal_now(control_id: int, above_id: int) -> void:
-	var control := instance_from_id(control_id) as Control
+func _reveal_now() -> void:
+	var control := instance_from_id(_to_reveal[0]) as Control
 	if control == null or not control.is_inside_tree() or not is_inside_tree():
 		return
-	var above: Control = instance_from_id(above_id) as Control if above_id != 0 else null
-	scroll_into_view(control.get_global_rect().merge(above.get_global_rect()) if above != null else control.get_global_rect())
+	var top: Control = instance_from_id(_to_reveal[1]) as Control if _to_reveal[1] != 0 else null
+	scroll_into_view(top.get_global_rect() if top != null else control.get_global_rect(), top != null)
 
 
-## Scrolls the frame's list, in one step, so `wanted` shows. It goes by the place in the list, as what is in the list moves only a
-## frame after a scroll and may be asked for twice before that.
-func scroll_into_view(wanted: Rect2) -> void:
+## Scrolls the frame's list, in one step, so `wanted` shows, or `at_top` stands at its top. It goes by the place in the list, as
+## what is in the list moves only a frame after a scroll and may be asked for twice before that.
+func scroll_into_view(wanted: Rect2, at_top: bool = false) -> void:
 	var list: Control = self
 	while list != null and not list.get_parent() is ScrollContainer:
 		list = list.get_parent_control()
@@ -192,7 +199,7 @@ func scroll_into_view(wanted: Rect2) -> void:
 		return
 	var at := list.get_parent() as ScrollContainer
 	var top: float = wanted.position.y - list.global_position.y
-	at.scroll_vertical = roundi(minf(maxf(float(at.scroll_vertical), top + wanted.size.y - at.size.y), top))
+	at.scroll_vertical = roundi(top if at_top else minf(maxf(float(at.scroll_vertical), top + wanted.size.y - at.size.y), top))
 
 
 ## The option that has the focus now, or null when it is elsewhere.
@@ -233,9 +240,9 @@ func _on_option_focused(option: Control) -> void:
 	if not _silent:
 		sound_requested.emit(SOUND_MOVE)
 	info_changed.emit()
-	var row: Control = option.get_parent_control()
-	if row != null and row.get_parent_control() is MenuRow:
-		reveal(row.get_parent_control())  # the list follows the control alone, which leaves its row's edge cut
+	var row: MenuRow = MenuRow.of(option)
+	if row != null:
+		reveal(row)  # the list follows the control alone, which leaves its row's edge cut
 
 
 func _grab_silently(control: Control) -> void:

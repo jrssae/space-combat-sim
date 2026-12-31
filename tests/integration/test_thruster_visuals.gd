@@ -525,11 +525,11 @@ func test_a_bigger_nozzle_draws_a_plume_that_much_bigger() -> void:
 	assert_almost_eq(sized.plume_length(2), 1.5 * retro_scale, 1e-5)
 
 
-func test_a_small_or_unsized_nozzle_keeps_the_starfurys_plume() -> void:
+func test_a_small_main_nozzle_or_an_unsized_one_keeps_the_starfurys_plume() -> void:
 	for radii: Vector2 in [Vector2(0.15, 0.1), Vector2.ZERO]:
 		var sized: ThrusterVisuals = _sized_visuals(_sized_layout(radii.x, radii.y), false)
 		assert_almost_eq(sized.plume_radius(0), sized.main_radius_m, 1e-6, "main from %s" % radii)
-		assert_almost_eq(sized.plume_radius(2), sized.retro_radius_m, 1e-6, "retro from %s" % radii)
+		assert_almost_eq(sized.plume_length(2), sized.retro_length_m, 1e-6, "retro from %s" % radii)
 
 
 func test_an_ai_ship_draws_the_same_sized_plumes() -> void:
