@@ -6,8 +6,9 @@ extends RefCounted
 
 const HALL: StringName = &"hall"
 const SEASON_3: StringName = &"season3"
+const SEASON_4: StringName = &"season4"
 ## Every view there is. A new one gets its line here and its class in `MenuViews.make`.
-const IDS: Array[StringName] = [HALL, SEASON_3]
+const IDS: Array[StringName] = [HALL, SEASON_3, SEASON_4]
 ## `--menu-view=<id>` on the command line (after `--`) shows that view instead of drawing one.
 const ARG: String = "--menu-view="
 

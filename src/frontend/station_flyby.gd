@@ -36,9 +36,9 @@ func load_view() -> bool:
 		add_child(_lights)
 	var system: StarSystem = StarSystem.load_system(SYSTEM)
 	if system.is_valid():
-		basis = facing(system)
+		basis = facing(system, to_planet(), to_star(), epoch_s())
 		if environment != null:
-			environment.scaled_space.stand_at(system, PLACE, EPOCH_S)
+			environment.scaled_space.stand_at(system, PLACE, epoch_s())
 	return true
 
 
@@ -80,13 +80,26 @@ func is_loaded() -> bool:
 	return _pieces != null
 
 
-## How the station lies in the game's axes, so that the planet is `TO_PLANET` from it and the star on `TO_STAR`'s side.
-static func facing(system: StarSystem) -> Basis:
-	return _axes(_toward(system, PLANET), _toward(system, system.star_id())) * _axes(TO_PLANET, TO_STAR).transposed()
+## The flight's own placing of the sky: which way the planet and the star are, in the station's frame, and the moment shown.
+func to_planet() -> Vector3:
+	return TO_PLANET
 
 
-static func _toward(system: StarSystem, body: StringName) -> Vector3:
-	var at: PackedFloat64Array = ScaledSpace.body_from_place(system, PLACE, body, EPOCH_S)
+func to_star() -> Vector3:
+	return TO_STAR
+
+
+func epoch_s() -> float:
+	return EPOCH_S
+
+
+## How the station lies in the game's axes at `at_s`, so that the planet is `planet` from it and the star on `star`'s side.
+static func facing(system: StarSystem, planet: Vector3, star: Vector3, at_s: float) -> Basis:
+	return _axes(_toward(system, PLANET, at_s), _toward(system, system.star_id(), at_s)) * _axes(planet, star).transposed()
+
+
+static func _toward(system: StarSystem, body: StringName, at_s: float) -> Vector3:
+	var at: PackedFloat64Array = ScaledSpace.body_from_place(system, PLACE, body, at_s)
 	var length: float = sqrt(at[0] * at[0] + at[1] * at[1] + at[2] * at[2])
 	return Vector3(at[0] / length, at[1] / length, at[2] / length)
 
@@ -107,7 +120,6 @@ func fov_deg() -> float:
 	return StationFlybyPath.FOV_DEG
 
 
-## The sunlit hull passes behind the menu's text.
 func period() -> float:
 	return StationFlybyPath.period()
 
@@ -121,7 +133,12 @@ func leg_name() -> String:
 
 
 func camera_pose() -> Transform3D:
-	return Transform3D(basis, Vector3.ZERO) * StationFlybyPath.pose(_elapsed_s)
+	return Transform3D(basis, Vector3.ZERO) * path_pose(_elapsed_s)
+
+
+## The camera's pose `time_s` into the flight, in the station's frame.
+func path_pose(time_s: float) -> Transform3D:
+	return StationFlybyPath.pose(time_s)
 
 
 ## The station's drawn pieces, or null.

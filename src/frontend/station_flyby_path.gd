@@ -5,8 +5,7 @@ extends RefCounted
 ## port flank, sinks under the forward sphere looking up, and comes round the bow to run in on the docking bay. Then it cuts back
 ## to the reactor, half a turn away.
 ##
-## A few key poses joined by a cubic, at rest at both ends. The frame is the station's: x to starboard, y up, z aft. Pure, so
-## the path is tested without a scene.
+## A few key poses (`KeyedFlight`), at rest at both ends. The frame is the station's: x to starboard, y up, z aft.
 
 ## Time (s), place (m), the way it looks and the way that is up in the picture (neither needs to be of unit length).
 const KEYS: Array[Array] = [
@@ -31,40 +30,24 @@ const FOV_DEG: float = 55.0
 const ASIDE_DEG: float = 8.0
 
 
-## How long the flight lasts, s; the next one starts with a cut.
+static var _flight := KeyedFlight.new(KEYS, ASIDE_DEG, true)
+
+
 static func period() -> float:
-	return KEYS[-1][0]
+	return _flight.period()
 
 
-## Which flight `time_s` is in, counted from 0: it goes up at each cut.
 static func flight(time_s: float) -> int:
-	return floori(time_s / period())
+	return _flight.flight(time_s)
 
 
 ## The camera's pose `time_s` into the view (any time: the flight repeats), in the station's frame.
 static func pose(time_s: float) -> Transform3D:
-	var t: float = fposmod(time_s, period())
-	var i: int = 0
-	while i < KEYS.size() - 2 and t >= float(KEYS[i + 1][0]):
-		i += 1
-	var look: Vector3 = _between(i, t, 2).normalized()
-	var up: Vector3 = _between(i, t, 3).normalized()
-	return Transform3D(Basis.looking_at(look, up) * Basis(Vector3.UP, deg_to_rad(ASIDE_DEG)), _between(i, t, 1))
+	return _flight.pose(time_s)
 
 
-# The vector in column `column` between key `i` and the next at `t`: a cubic through the keys, at rest at the first and the last.
-static func _between(i: int, t: float, column: int) -> Vector3:
-	var span: float = float(KEYS[i + 1][0]) - float(KEYS[i][0])
-	var from: Vector3 = KEYS[i][column]
-	var to: Vector3 = KEYS[i + 1][column]
-	return from.bezier_interpolate(from + _slope(i, column) * span / 3.0, to - _slope(i + 1, column) * span / 3.0, to,
-			(t - float(KEYS[i][0])) / span)
-
-
-static func _slope(i: int, column: int) -> Vector3:
-	if i == 0 or i == KEYS.size() - 1:
-		return Vector3.ZERO
-	return ((KEYS[i + 1][column] as Vector3) - (KEYS[i - 1][column] as Vector3)) / (float(KEYS[i + 1][0]) - float(KEYS[i - 1][0]))
+static func mean_speed() -> float:
+	return _flight.mean_speed()
 
 
 ## The part of the station the camera passes, for the console.
