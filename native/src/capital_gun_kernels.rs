@@ -99,6 +99,8 @@ pub struct Mount {
     /// Its barrels stand far apart round its hull: each bolt flies to where the target will be, crossing the others there but
     /// no nearer than this, m; none: they all fly along the barrels.
     pub meet_m: Option<f64>,
+    /// From one of its barrels to the next, in the ship's frame, for a gun that aims itself in a cone; none: they share a muzzle.
+    pub apart: Option<Vector3>,
     /// Its barrels fire one after the other, each once a cycle; off: all of them together.
     pub in_turn: bool,
     /// It takes turns with its ship's other such guns (`turns`), and may next fire by that turn no sooner than `turn_at`, s.
@@ -180,6 +182,7 @@ impl Mount {
             capitals_only: false,
             crossing: None,
             meet_m: None,
+            apart: None,
             in_turn: false,
             takes_turns: false,
             turn_at: f64::NEG_INFINITY,
@@ -565,14 +568,8 @@ fn fire_gun<F: Fn(i64) -> Option<usize>>(
     let bolt = |m: &Mount, barrel: u32, thrown: Option<i64>| {
         let direction = thrown.map_or(a.axis, |t| tk::spread(a.axis, m.spec.spread_rad, m.lane_of(barrel), t));
         // A gun that turns: from its muzzle as its model, turned and tilted, holds it.
-        let muzzle = m.arc.is_some().then(|| m.battery.muzzle_at(&frame, m.azimuth, m.elevation, barrel));
-        let direction = match (m.meet_m, muzzle) {
-            (Some(nearest), Some(at)) => {
-                let meeting = f64::from(length(sub(a.lead_point, pivot))).max(nearest);
-                normalized(sub(add(pivot, scale(direction, meeting as f32)), at))
-            }
-            _ => direction,
-        };
+        let muzzle = m.arc.is_some().then(|| m.battery.muzzle_at(&frame, m.azimuth, m.elevation, barrel)).or_else(|| m.muzzle_apart(basis, pivot, barrel));
+        let direction = muzzle.map_or(direction, |at| m.meeting(pivot, direction, a.lead_point, at));
         let (start, velocity) = tk::shot(pivot, a.axis, direction, m.barrel_m, ship_velocity, m.spec.speed_mps);
         (muzzle.unwrap_or(start), velocity)
     };

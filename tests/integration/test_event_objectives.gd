@@ -332,12 +332,26 @@ func test_the_console_drops_them_without_a_word() -> void:
 
 func test_objectives_are_green_as_the_hud_and_their_labels_stay_inside_the_ring() -> void:
 	assert_eq(TargetCategories.COLORS[TargetCategories.Category.OBJECTIVES], Factions.HUD_LINE_COLOR)
-	var size := Vector2(1920.0, 1080.0)
-	var outer: float = RadialLayout.outer_radius(size)
-	for count: int in range(2, 9):
-		var width: float = RadialMenuView.label_room(size, count) * 0.8
+	for size: Vector2 in [Vector2(1920.0, 1080.0), Vector2(1280.0, 720.0), Vector2(960.0, 540.0)]:
+		_check_labels_stand_between_hub_and_rim(size)
+
+
+# The longest names on rings of every size: each line of them whole, off the hub, inside the rim and on its own side of the ring.
+func _check_labels_stand_between_hub_and_rim(size: Vector2) -> void:
+	var s: float = RadialLayout.outer_radius(size) / RadialLayout.OUTER_PX
+	for count: int in range(1, 9):
 		for i: int in count:
 			var middle: Vector2 = RadialLayout.label_pos(Vector2.ZERO, RadialLayout.label_radius(size), i, count)
-			var x: float = RadialMenuView.inside_rim(size, middle, width)
-			assert_lt(Vector2(absf(x) + width * 0.5, middle.y).length(), outer, "%d of %d" % [i, count])
-	assert_eq(RadialMenuView.inside_rim(size, Vector2(170.0, 98.0), 40.0), 170.0, "a short one stays in the middle of its slice")
+			for label: String in ["BABYLON 5 CARGO BAY", "NAV 1"]:
+				var said: String = ""
+				for row: Array in RadialMenuView.label_rows(HudPainter.font(), size, label, "12.34 km", middle, s, RadialMenuView.label_room(size, count)):
+					var what: String = "%s, %d of %d at %s" % [row[0], i, count, size]
+					var letters: Rect2 = (row[3] as Rect2).grow_individual(0.0, -float(row[1]) * 0.2, 0.0, -float(row[1]) * 0.2)
+					var nearest: Vector2 = Vector2.ZERO.clamp(letters.position, letters.end)
+					assert_gt(nearest.length(), RadialLayout.inner_radius(size), "off the hub: " + what)
+					assert_lt(letters.position.abs().max(letters.end.abs()).length(), RadialLayout.outer_radius(size), "inside the rim: " + what)
+					if absf(middle.x) > 1.0:
+						assert_gt(letters.position.x * signf(middle.x), 0.0, "on its side: " + what)
+						assert_gt(letters.end.x * signf(middle.x), 0.0, "on its side: " + what)
+					said += " " + str(row[0])
+				assert_string_contains(said, label, "not cut")

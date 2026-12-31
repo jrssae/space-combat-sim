@@ -218,6 +218,12 @@ static func hull_lists(hull_id: String, key: String, weapon: String) -> bool:
 	return names is Array and (names as Array).has(weapon)
 
 
+## How far off its mount's line hull `hull_id`'s fixed weapon `weapon` aims itself, any way round, degrees (its loadout's `aim_cones`);
+## 0: it is locked ahead, or its hardpoint says how far it turns.
+static func aim_cone_deg(hull_id: String, weapon: String) -> float:
+	return float((hull_entry(hull_id).get("aim_cones", {}) as Dictionary).get(weapon, 0.0))
+
+
 ## Whether hull `hull_id` may go through a jumpgate, its size aside (its loadout's `uses_gates`, true when it says nothing).
 static func uses_gates(hull_id: StringName) -> bool:
 	return bool(hull_entry(String(hull_id)).get("uses_gates", true))

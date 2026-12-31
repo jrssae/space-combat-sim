@@ -205,3 +205,40 @@ func test_a_beam_that_swings_goes_to_the_selected_target_and_the_sight_with_it(t
 		assert_lt(_beam_off(cap, Vector3.ZERO).y, PARALLEL_DEG, "%s: parallel to the bow" % away[1])
 		var sight: Vector3 = cap.global_transform.affine_inverse() * seat.weapons.sight_point()
 		assert_lt(_beam_off(cap, sight).x, 1.0, "%s: the sight on its line, at %s" % [away[1], sight])
+
+
+## The G'Quan's cannons and lasers turn to the selected target inside their cone (30 degrees), the sight and the HUD's word with them, and
+## run straight ahead outside it.
+func test_guns_and_beams_with_a_cone_turn_to_the_selected_target_inside_it_only() -> void:
+	var seat: FlownCapital = await _main(&"narn_gquan")
+	var cap: CapitalShip = seat.capital
+	assert_true(_exec("spawn raider").ok)
+	await _ticks(2)
+	var raider: Combatant = main.ships.alive(ShipPool.DEFAULT_TYPE)[0]
+	raider.damageable.invulnerable = true
+	assert_true(seat.targeting.select_id(raider.targetable.get_instance_id()))
+	for inside: bool in [true, false]:
+		var off: float = deg_to_rad(22.0 if inside else 50.0)
+		var spot := Vector3(0.0, sin(off), -cos(off)) * 3000.0
+		await _keep(raider, cap, spot, 700)
+		assert_eq(seat.weapons.mode, FlownWeapons.Mode.GUNS)
+		assert_eq(seat.weapons.bears(), 1 if inside else 0, "IN ARC, or OUT OF ARC")
+		main.debug_fire = true
+		await _keep(raider, cap, spot, 40)
+		main.debug_fire = false
+		var ways: Array[float] = []
+		var flying: PackedVector3Array = _bolts(cap, [BoltMesh.look_for(WeaponSpec.of_weapon(&"narn_twin_particle"))])
+		for at: Vector3 in flying:
+			if at.is_finite():
+				ways.append(rad_to_deg(atan2(at.y + 3.6, -at.z - 63.0)))
+		assert_gt(ways.size(), 0, "bolts fly")
+		for way: float in ways:
+			assert_almost_eq(way, 22.4 if inside else 0.0, 1.0, "a bolt on its way to the target, or straight ahead")
+		if inside:
+			assert_lt(_beam_off(cap, spot).x, 3.0, "a laser's line runs through the target")
+		else:
+			assert_lt(_beam_off(cap, spot).y, PARALLEL_DEG, "a laser runs parallel to the bow")
+		seat.weapons.mode = FlownWeapons.Mode.BEAMS
+		var sight: Vector3 = cap.to_local(seat.weapons.sight_point())
+		assert_lt(_beam_off(cap, sight).x, 1.0, "the sight stands on the laser's line: %s" % sight)
+		seat.weapons.mode = FlownWeapons.Mode.GUNS

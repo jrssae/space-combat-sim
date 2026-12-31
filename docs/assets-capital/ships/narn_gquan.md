@@ -55,8 +55,8 @@ has 4 146 triangles and takes over 9.5 km out, where the outline matches to 0.96
 | | G'Quan |
 |---|---|
 | Hull points | 33 000 |
-| Heavy laser, two | locked ahead; they meet on the middle line at the target's range, no nearer than 769 m ahead of the muzzles |
-| Twin particle cannon, two | one a wingtip pod, locked ahead; two shots a second each; a bolt takes two interceptor pulses |
+| Heavy laser, two | each aims itself up to 30 degrees off the bow, any way round, at 3 deg/s; the hull stops 20 % of each one's cone, on its outer side |
+| Twin particle cannon, two | one a wingtip pod, with the same cone at 20 deg/s, nearly all of it clear of the hull (1 % at its edge, inward); two shots a second each; a bolt takes two interceptor pulses |
 | Energy mines, two racks | dropped astern from the tips of the tails, one each every 20 s |
 | Interceptors, turrets | none: the model's six light turrets are left out (Q225) |
 | Fighters | 24 Frazi, 12 a hall |
@@ -65,18 +65,26 @@ has 4 146 triangles and takes over 9.5 km out, where the outline matches to 0.96
 | Drive | reaction: it flips to brake; 9 m/s2 ahead, 3.8 to the side |
 | Turns | at up to 26 deg/s, a half turn in 10.3 s (`data/capitals/handling.json`) |
 
-- **Every gun is locked ahead** and **`fights_bow_on` is set** (`loadouts.json`), as for the Omega.
+- **Every gun has a cone of 60 degrees** (Q656; `aim_cones` in `loadouts.json`, 30 either way) round the line its hardpoint is locked to. On a target
+  dead ahead all four lines meet; off the bow each fires that bears and is clear of the hull. **`fights_bow_on` is set**, since only there do all four
+  bear and none is hidden: 9 degrees off, a tube's outer wall begins to stand in its laser's way.
+- **In a pilot's hands** the lasers and the cannons turn to the selected target inside the cone (`swinging_beams`, `on_trigger`), the sight stands on the
+  laser's line, and the HUD says `IN ARC` or `OUT OF ARC` for the cannons. With nothing selected, or outside the cone, they fire straight ahead.
+- **A captain's lasers burn the middle of a warship**, as they did while locked ahead, not the part it has named; they take the part on an order to fire
+  on it, and on a station. On the part they did a quarter less to an Omega's hull points, and the Omega won 10 of 10.
+- **Its damage scale stays at 0.71.** Over 0.711 the lasers do more a second than the cannons, and the captain then fights at the lasers' range, 5 km off,
+  where the cannons never fire.
 - **How many Frazi:** a spawn's `fighters` says (`docs/missions/scenario-schema.md`): a number, or `"chance"` for one of the loadout's
   `chance_fighters` (12 or 24) by a seeded hash of the ship. Without it, 24. The balance fights hold 12.
 - **Engine light:** `engine_idle_glow` 0, so the nozzles are dark while it coasts.
-- **Launch (Q243):** the lasers' beams pass 53 m either side of the halls and close in ahead. So a bay's `break_up` (1 up, -1 down) sends each
+- **Launch (Q243):** the lasers' beams start 53 m either side of the halls and meet on the target ahead; one holds its fire for a craft in its line. So a bay's `break_up` (1 up, -1 down) sends each
   craft up out of the upper hall, down out of the lower, as soon as it is clear of the mouth; one coming home waits on that side and comes in
   below or above the beams (`BayHolds`). The lane runs 1.5 m off the hall's middle on that side (`berth_height_m`): a Frazi 11 x 4.6 x 22 m
   then has 3.4 m to the hall. A returning craft is taken in 200 m out (`approach_m`), so that it is level before the hall's roof.
 - **Docking:** no port of its own; a craft may take a berth in a hall (`ship_docks.json`: any side but a hostile one).
 - **Balance** is M10-T90's.
 - **Sounds:** the cannons have the medium gun's; the lasers and mines have none of their own yet.
-- **Tests:** `tests/integration/test_narn_gquan.gd`, `tools/procgen/tests/test_narn_gquan.py`; its turn in `test_warship_turns.gd`.
+- **Tests:** `tests/integration/test_narn_gquan.gd`, `test_aim_cones.gd` (the cones), `tools/procgen/tests/test_narn_gquan.py`; its turn in `test_warship_turns.gd`.
 
 ## Checks
 

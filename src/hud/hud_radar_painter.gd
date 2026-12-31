@@ -14,6 +14,10 @@ const MARKS_RADIUS_PX: float = 78.0
 const RING_ALPHA: float = 0.55
 const SCREEN_RING_ALPHA: float = 0.7
 
+## Where the inner ring's range stands: at its lower left, off the nose and the sides, where the contacts to fight are.
+const LINEAR_LABEL_AT := Vector3(-0.7071, -0.7071, 0.0)
+const LINEAR_LABEL_OFF := Vector2(-3.0, 12.0)
+
 static var _dot_mesh: ArrayMesh = null
 
 # The radar's contacts as one draw per shape (`RadarMarks`): the plain marks, the hollow rim ones (broadcasts beyond
@@ -114,7 +118,8 @@ func paint_radar(f: HudFrame, surface: HudSurface, s: float, w: float) -> void:
 		# Named, with the ring where the scale turns logarithmic.
 		_ring(c, r, dim, w * 0.6, 0, RadarModel.LINEAR_RADIUS)
 		_text.call("%d km" % int(RadarModel.MAX_RANGE_M / 1000.0), c + Vector2(r * 0.72, -r * 0.72), 17.0 * s, LINE_COLOR)
-		_text.call("%d km" % int(RadarModel.LINEAR_RANGE_M / 1000.0), RadarModel.to_screen(Vector3(RadarModel.LINEAR_RADIUS, 0.0, 0.0), c, r) + Vector2(4.0, -3.0) * s, 17.0 * s, LINE_COLOR)
+		_text.call("%d km" % int(RadarModel.LINEAR_RANGE_M / 1000.0), RadarModel.to_screen(LINEAR_LABEL_AT * RadarModel.LINEAR_RADIUS, c, r) + LINEAR_LABEL_OFF * s, 17.0 * s, LINE_COLOR,
+				HORIZONTAL_ALIGNMENT_RIGHT)
 	# The contacts in a few batched draws: every stalk in one call, then each shape's plain marks and its hollow rim ones in
 	# one multimesh each, a station's rectangle first and an enemy's diamond last, then the selection.
 	var plot: RadarPlot = f.radar_plot
