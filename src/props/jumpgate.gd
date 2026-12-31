@@ -29,6 +29,11 @@ const GLOW_SHADER: Shader = preload("res://src/props/jump_glow.gdshader")
 ## The activation's glows, metres across: a lamp's flash and a back end's.
 static var LAMP_GLOW_M: float = VortexLook.number("gate", "lamp_glow_m", 120.0)
 static var TIP_GLOW_M: float = VortexLook.number("gate", "tip_glow_m", 520.0)
+## The glows' brightness, and a glow's light summed over its disc (`jump_glow.gdshaderinc` with its own halo), per radius squared.
+const GLOW_TINT: float = 3.0
+const GLOW_DISC_SUM: float = 0.632
+## The share of the lamps' light seen from a side, the rest hidden by the arms (measured on the GPU from four sides).
+const LAMPS_SEEN: float = 0.75
 ## A gate's beacon is heard 1 000 km out (D69; the wiki and the fan manual both say so), as the nav buoys are.
 const BROADCAST_RANGE_M: float = 1.0e6
 ## Where the hardpoints are missing: the generator's values for 1 200 m arms, 800 m from the axis above and below, 1 240 m at the sides.
@@ -390,7 +395,7 @@ func _build_activation(data: Dictionary, visuals: Node3D) -> void:
 	quad.size = Vector2(2.0, 2.0)
 	var material := ShaderMaterial.new()
 	material.shader = GLOW_SHADER
-	material.set_shader_parameter(&"tint", Vector3(3.0, 3.0, 3.0))
+	material.set_shader_parameter(&"tint", Vector3.ONE * GLOW_TINT)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -412,6 +417,18 @@ func _build_activation(data: Dictionary, visuals: Node3D) -> void:
 		reach = maxf(reach, p.length() + TIP_GLOW_M)
 	activation_glows.custom_aabb = AABB(-Vector3.ONE * reach, Vector3.ONE * reach * 2.0)
 	visuals.add_child(activation_glows)
+	if far_prop != null:
+		far_prop.lamp_light = _steady_lamp_light(colours)
+
+
+# The light of all the lamps as they burn between openings, for the far dot; `colours` as `_glow_ranks`.
+func _steady_lamp_light(colours: Array[Color]) -> Color:
+	var sum := Color(0.0, 0.0, 0.0, 0.0)
+	for i: int in _glow_ranks.size():
+		if _glow_ranks[i] >= 0:
+			sum += colours[i]
+	var lamp_radius_m: float = LAMP_GLOW_M * 0.5
+	return sum * (GateActivation.STEADY_LEVEL * GLOW_TINT * GLOW_DISC_SUM * lamp_radius_m * lamp_radius_m * LAMPS_SEEN)
 
 
 func _tips(data: Dictionary) -> Array[Vector3]:
