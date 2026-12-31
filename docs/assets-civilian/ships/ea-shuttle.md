@@ -166,7 +166,7 @@ rails are round (eight sides or more), not boxes. 282 of 282 pieces built; none 
 
 **Kept from T57:** the approved paint (Q90: the grey patchwork, the green nose band with its number, seams, hatches, the five
 dark slots on each upper chine), laid out on T57's hull and grown with it (`PAINT_K`), so the same seams and marks sit on the new
-skin; the style module is untouched. The reaction drive's two plumes, now out of the measured engine panels (radius 1.22 m), the
+skin; the style module is untouched. The reaction drive's two plumes, now out of the measured engine panels (in the panels' outline, a slot that tapers outward: `mouths[]`), the
 braking ports on the nose's face, the six cosmetic RCS ports a side, the running lights, the hatch's docking port (z 37.24), the
 three chunks, the ShipSpec, the catalogue entry and its size on the catalogue page (38.0 x 18.8 x 10.7 m).
 

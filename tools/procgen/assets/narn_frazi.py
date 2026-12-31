@@ -35,6 +35,7 @@ from ..core.textures import Marking, value_noise
 from ..parts import Part, layouts
 from ..parts import narn_frazi_cockpit as cockpit
 from ..parts import narn_frazi_hull as hull
+from ..parts.mouths import mouth
 from ..parts.narn_frazi_source import missing
 from ..parts.propulsion import pilot_tags
 from ..styles import Style
@@ -45,7 +46,7 @@ from .starfury_aurora import Placed, centre
 
 ASSET_ID = "narn_frazi"
 STYLE = FRAZI
-GENERATOR_VERSION = 3
+GENERATOR_VERSION = 4
 TEXEL_M = 0.012  # the packer grows it until the hull fits the atlas
 
 # The source model: its file's axes onto (right, up, aft) at the built length, for the scores.
@@ -280,6 +281,10 @@ def hardpoints(placed: list[Placed], offset: np.ndarray, chunks: list[dict[str, 
         })
     rcs = [{"name": n, "pod": pod, "position": rounded(at), "exhaust": rounded(ex), "tags": pilot_tags(at, ex, mass.center_of_mass), "radius": r}
            for n, pod, at, ex, r in _rcs_ports(by_name, offset)]
+    # The oval slot in each engine's box, where its flare is widest; it lies tilted as the box does.
+    lean = np.radians(hull.NOZZLE_LEAN_DEG)
+    mouths = [mouth(f"{s}_slot", by_name[f"engine_{s}"].anchor("main").position, hull.NOZZLE_MOUTH_HALF_M, (s,), corner_m=hull.NOZZLE_MOUTH_HALF_M[1],
+                    up=(sign * -np.sin(lean), np.cos(lean), 0.0)) for s, sign in (("l", -1.0), ("r", 1.0))]
     muzzles = [{"name": n, "position": rounded(by_name[f"gun_{s}"].anchor("muzzle").position), "direction": rounded(by_name[f"gun_{s}"].anchor("muzzle").direction)}
                for n, s in zip(MUZZLE_ORDER, ("l", "r"), strict=True)]
     joints = {"hull": np.array([0.0, thrust_y, 0.0])}
@@ -308,6 +313,7 @@ def hardpoints(placed: list[Placed], offset: np.ndarray, chunks: list[dict[str, 
         "weapons": [{"name": "guns", "kind": "gun", "weapon": "frazi_gun", "muzzles": list(MUZZLE_ORDER)}],
         "pods": pods,
         "rcs": rcs,
+        "mouths": mouths,
         "collision": collision_entries(placed),
         "nav_lights": {
             "port": rounded(wing_tip * np.array([-1.0, 1.0, 1.0])),

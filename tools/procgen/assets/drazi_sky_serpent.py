@@ -43,6 +43,7 @@ from ..parts import drazi_sky_serpent_cockpit as cockpit
 from ..parts import sky_serpent_shells as shells
 from ..parts.cabin_kit import cleared
 from ..parts.frazi import retro_port
+from ..parts.mouths import BOTH, mouth
 from ..parts.nial import plate
 from ..parts.propulsion import pilot_tags
 from ..parts.sentri import SpanStation, span_boxes
@@ -56,7 +57,7 @@ from .starfury_aurora import Placed, centre
 
 ASSET_ID = "drazi_sky_serpent"
 STYLE = SKY_SERPENT
-GENERATOR_VERSION = 5
+GENERATOR_VERSION = 6
 TEXEL_M = 0.012  # the packer grows it until the hull fits the atlas
 
 # The reference model: its file's axes onto (right, up, aft) at T01's length (Q106); the 90 % rule scores against it.
@@ -448,6 +449,10 @@ def hardpoints(placed: list[Placed], offset: np.ndarray, chunks: list[dict[str, 
                      "retro": {"position": rounded(retro.position), "exhaust": rounded(retro.direction), "radius": RETRO_R}})
     rcs = [{"name": n, "pod": pod, "position": rounded(at), "exhaust": rounded(ex), "tags": pilot_tags(at, ex, mass.center_of_mass)}
            for n, pod, at, ex in _rcs_ports(offset)]
+    # Each pod's blunt tail has two round bores; the pod under the hull burns with both sides'.
+    bores = [mouth(f"{name}_bore_{side}", by_name[part].anchor(anchor).position + (dx, 0.0, 0.0), (BORE_R, BORE_R), of)
+             for name, part, anchor, of in (("l", "pod_l", "main", ("l",)), ("r", "pod_r", "main", ("r",)), ("low", "pod", "rear", BOTH))
+             for side, dx in (("l", -BORE_DX), ("r", BORE_DX))]
     muzzle_part = {"left": "pod_l", "bottom": "pod", "right": "pod_r"}
     muzzles = [{"name": n, "position": rounded(by_name[muzzle_part[n]].anchor("muzzle").position), "direction": [0.0, 0.0, -1.0]}
                for n in MUZZLE_ORDER]
@@ -476,6 +481,7 @@ def hardpoints(placed: list[Placed], offset: np.ndarray, chunks: list[dict[str, 
         "weapons": [{"name": "guns", "kind": "gun", "weapon": "sky_serpent_gun", "muzzles": list(MUZZLE_ORDER)}],
         "pods": pods,
         "rcs": rcs,
+        "mouths": bores,
         "collision": collision_entries(placed),
         "nav_lights": {
             "port": rounded(tip * np.array([-1.0, 1.0, 1.0])),

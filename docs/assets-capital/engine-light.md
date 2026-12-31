@@ -16,7 +16,8 @@ behind it under thrust, dark while it coasts. A hull's build gives it three thin
 
 `tests/integration/test_capital_plumes.gd` lists the hulls that burn (add the new one) and says what a burning hull still lacks.
 
-The tail ends round and fades out over its length, the same on every big ship.
+The tail leaves the mouth in the mouth's own outline, a rectangle where the `throat` is `square`, ends round and fades out over its length.
+`tools/procgen/tests/test_nozzle_outlines.py` compares it with the nozzle the model shows from astern.
 
 ## A drive that glows and makes no plume
 

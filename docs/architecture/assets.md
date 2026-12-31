@@ -93,7 +93,8 @@ a fighter keeps its boxes and capsules in `hardpoints.json` instead.
      hulls already built.
    - `cockpit_interior.obj`: the cabin seen from inside (`parts/cockpit.py`, M3-T29), nothing across the forward view; hard edges, faces toward the eye.
    - `hardpoints.json`: `screens` (M3-T29, §15.9: per screen `center`, `size`, `normal`, `up`, `corner`), `nav_lights` (M3-T27, §7.3: `port`, `starboard`, `top`, `top_lamp`, `cabin`, `top_lamp_range_m`, `cabin_range_m`; `raider_fighter` too), `target_dome` (`center`, `radius_m`: a dash's dome that holds the target's shape, `raider_fighter` only), `center_of_mass`, `cockpit_camera`, `chase_anchor`, `muzzles[]`, `pods[]` (side, main and
-     retro nozzle position + exhaust direction), `rcs[]` (cosmetic nozzle positions with effect tags for glow),
+     retro nozzle position + exhaust direction), `rcs[]` (cosmetic nozzle positions with effect tags for glow), `mouths[]` (the openings the main
+     plumes leave by, where they are not one round nozzle a pod: `docs/assets-civilian/shared.md`),
      `collision[]` (boxes/capsules), `chunks[]`. The schema is in `docs/assets-starfury.md`.
    - Re-centre **everything** (meshes, hardpoints) on the centroid of the hull's surface samples (area-weighted stratified
      sampling at 4.7 cm, the faces the pilot sees up close finer), so the hardpoints frame equals the rendered frame. The same

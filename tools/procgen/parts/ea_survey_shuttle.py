@@ -57,6 +57,8 @@ CABIN = (2.3, (-0.82, 0.51), (-0.63, 1.2))  # the space the cockpit interior sta
 
 THRUST_Y = 12.4
 ENGINE_X, ENGINE_Y, ENGINE_Z, ENGINE_R = (2.4, 4.7), (11.95, 12.85), (13.5, 14.08), 0.7  # the lit slot either side of the stern plate
+# The slot as the plumes' mouth (``ea_shuttles.Craft.mouths``).
+ENGINE_SLOT = ("r_slot", (0.5 * sum(ENGINE_X), 0.5 * sum(ENGINE_Y), ENGINE_Z[1]), (0.5 * (ENGINE_X[1] - ENGINE_X[0]), 0.5 * (ENGINE_Y[1] - ENGINE_Y[0])), ("r",), {"corner_m": 0.1})
 RETRO = (2.05, 12.35, -25.8, 0.35)  # x (mirrored), y, z and radius of the braking ports beside the nose's middle block
 
 DRUM_X, DRUM_Y, DRUM_R, DRUM_Z = 11.555, 12.43, 2.554, (-11.95, 7.77)

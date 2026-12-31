@@ -124,11 +124,11 @@ func test_the_mains_point_aft_and_the_retros_forward() -> void:
 func test_plume_basis_handles_every_axis_including_the_poles_and_diagonals() -> void:
 	for axis: Vector3 in [Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK,
 			Vector3(1.0, 1.0, 1.0), Vector3(-0.3, 0.9, -0.1), Vector3(0.0, 1e-5, 1.0)]:
-		var basis: Basis = ThrusterVisuals.plume_basis(axis)
+		var basis: Basis = PlumeMeshes.plume_basis(axis)
 		assert_almost_eq(basis * Vector3.UP, axis.normalized(), _vec_tol(1e-5), "axis %s" % axis)
 		assert_almost_eq(basis.determinant(), 1.0, 1e-5, "right-handed for %s" % axis)
 		assert_true(basis.is_conformal() and basis.x.length() > 0.999, "orthonormal for %s" % axis)
-	assert_almost_eq(ThrusterVisuals.plume_basis(Vector3.ZERO) * Vector3.UP, Vector3.BACK, _vec_tol(1e-5), "zero falls back")
+	assert_almost_eq(PlumeMeshes.plume_basis(Vector3.ZERO) * Vector3.UP, Vector3.BACK, _vec_tol(1e-5), "zero falls back")
 
 
 func test_the_cone_starts_at_the_nozzle_and_extends_along_the_exhaust() -> void:
@@ -182,7 +182,7 @@ func test_plumes_are_unshaded_additive_meshes_that_do_not_billboard() -> void:
 
 
 func test_the_shared_cone_fades_from_the_nozzle_to_the_far_end() -> void:
-	var arrays: Array = ThrusterVisuals.cone_mesh().surface_get_arrays(0)
+	var arrays: Array = PlumeMeshes.cone_mesh().surface_get_arrays(0)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	assert_eq(vertices.size(), colors.size())

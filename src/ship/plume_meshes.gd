@@ -29,6 +29,8 @@ const CORE_FALLOFF: Array[Vector2] = [Vector2(0.0, 1.0), Vector2(0.3, 0.55), Vec
 static var _cone_mesh: ArrayMesh = null
 static var _core_mesh: QuadMesh = null
 static var _plume_mesh: ArrayMesh = null
+# The plumes of mouths with corners, by outline.
+static var _mouth_meshes: Dictionary[PackedVector2Array, ArrayMesh] = {}
 static var _capital_mesh: ArrayMesh = null
 # Instanced ships share one plume material per engine colour.
 static var _instanced_materials: Dictionary[Color, Material] = {}
@@ -45,12 +47,22 @@ static func plume_basis(exhaust: Vector3) -> Basis:
 	return Basis(x, y, x.cross(y))
 
 
+## The axes of an opening with a width and a height, for its (unit) `exhaust`: X across the ship, Y the exhaust, Z along its height, so an
+## oval or a slot stands upright however the engine is tilted. Straight up or down there is no upright. `up` leans it over.
+static func seat_basis(exhaust: Vector3, up: Vector3 = Vector3.UP) -> Basis:
+	var across: Vector3 = up.cross(exhaust)
+	if across.length_squared() < 1e-6:
+		return plume_basis(exhaust)
+	across = across.normalized()
+	return Basis(across, exhaust, across.cross(exhaust))
+
+
 ## The shared unit cone: base (radius 1, alpha 1) at the origin, axis +Y to y = 1, far-end radius `CONE_TIP_RADIUS`
 ## with alpha 0. Vertex colours carry the fade, so one material serves every plume.
 static func cone_mesh() -> ArrayMesh:
 	if _cone_mesh != null:
 		return _cone_mesh
-	var arrays: Array = _cone_arrays()
+	var arrays: Array = _cone_arrays(_circle())
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(0, PLUME_MATERIAL)
@@ -73,33 +85,51 @@ static func core_mesh() -> QuadMesh:
 ## +Y at `CORE_OFFSET_SHARE` of the length, its radius `CORE_DIAMETER_PER_RADIUS / 2` of the cone's, its texture's falloff
 ## baked into vertex colours, so an instance scaled (radius, length, radius) draws both parts as the nodes do.
 static func plume_mesh() -> ArrayMesh:
-	if _plume_mesh != null:
-		return _plume_mesh
-	var arrays: Array = _cone_arrays()
+	if _plume_mesh == null:
+		_plume_mesh = _plume_of(_circle(), Vector2.ONE * CORE_DIAMETER_PER_RADIUS * 0.5)
+	return _plume_mesh
+
+
+## The plume of `mouth` in the same form, for an instance scaled (half its width, length, half its height) along `NozzleMouth.basis`: the
+## round one for an oval, else one of the mouth's own outline, shared by every mouth of that shape. The core stands out past the outline by the
+## same margin all round, as far as past a round nozzle as wide as the slot is narrow.
+static func mouth_mesh(mouth: NozzleMouth) -> ArrayMesh:
+	if mouth.is_oval():
+		return plume_mesh()
+	var outline := PackedVector2Array()
+	for point: Vector2 in mouth.outline():
+		outline.append(Vector2(point.x, -point.y).snappedf(0.001))
+	if not _mouth_meshes.has(outline):
+		var margin: float = (CORE_DIAMETER_PER_RADIUS * 0.5 - 1.0) * minf(mouth.half_m.x, mouth.half_m.y)
+		_mouth_meshes[outline] = _plume_of(outline, Vector2.ONE + Vector2.ONE * margin / mouth.half_m)
+	return _mouth_meshes[outline]
+
+
+# A plume whose cross-section at the nozzle is `outline` (x, z), its core that outline scaled by `core`.
+static func _plume_of(outline: PackedVector2Array, core: Vector2) -> ArrayMesh:
+	var arrays: Array = _cone_arrays(outline)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	var centre: int = vertices.size()
-	var disc_radius: float = CORE_DIAMETER_PER_RADIUS * 0.5
+	var sides: int = outline.size()
 	vertices.append(Vector3(0.0, CORE_OFFSET_SHARE, 0.0))
 	normals.append(Vector3.UP)
 	colors.append(Color(1.0, 1.0, 1.0, 1.0))
 	for ring: int in range(1, CORE_FALLOFF.size()):
 		var share: Vector2 = CORE_FALLOFF[ring]
-		for segment: int in CONE_SEGMENTS:
-			var angle: float = TAU * float(segment) / float(CONE_SEGMENTS)
-			vertices.append(Vector3(cos(angle), 0.0, sin(angle)) * disc_radius * share.x + Vector3(0.0, CORE_OFFSET_SHARE, 0.0))
+		for point: Vector2 in outline:
+			vertices.append(Vector3(point.x * core.x * share.x, CORE_OFFSET_SHARE, point.y * core.y * share.x))
 			normals.append(Vector3.UP)
 			colors.append(Color(share.y, share.y, share.y, share.y))
-	for segment: int in CONE_SEGMENTS:
-		var next: int = (segment + 1) % CONE_SEGMENTS
-		indices.append_array(PackedInt32Array([centre, centre + 1 + segment, centre + 1 + next]))
+	for segment: int in sides:
+		indices.append_array(PackedInt32Array([centre, centre + 1 + segment, centre + 1 + (segment + 1) % sides]))
 	for ring: int in range(1, CORE_FALLOFF.size() - 1):
-		var inner: int = centre + 1 + (ring - 1) * CONE_SEGMENTS
-		var outer: int = inner + CONE_SEGMENTS
-		for segment: int in CONE_SEGMENTS:
-			var next: int = (segment + 1) % CONE_SEGMENTS
+		var inner: int = centre + 1 + (ring - 1) * sides
+		var outer: int = inner + sides
+		for segment: int in sides:
+			var next: int = (segment + 1) % sides
 			indices.append_array(PackedInt32Array([inner + segment, outer + segment, inner + next, inner + next, outer + segment, outer + next]))
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_NORMAL] = normals
@@ -107,8 +137,7 @@ static func plume_mesh() -> ArrayMesh:
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_plume_mesh = mesh
-	return _plume_mesh
+	return mesh
 
 
 ## The plume material in `color`, shared by every instanced ship of that colour: the instance colour (the level) multiplies
@@ -178,28 +207,36 @@ static func tinted(base: Material, color: Color) -> Material:
 	return copy
 
 
-static func _cone_arrays() -> Array:
+static func _circle() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for segment: int in CONE_SEGMENTS:
+		out.append(Vector2.from_angle(TAU * float(segment) / float(CONE_SEGMENTS)))
+	return out
+
+
+# The cone whose base is `outline` (x, z), a point a side.
+static func _cone_arrays(outline: PackedVector2Array) -> Array:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	var indices := PackedInt32Array()
+	var sides: int = outline.size()
 	for ring: int in CONE_RINGS + 1:
 		var t: float = float(ring) / float(CONE_RINGS)
 		var radius: float = lerpf(1.0, CONE_TIP_RADIUS, t)
 		var alpha: float = pow(1.0 - t, CONE_FADE_POWER)
-		for segment: int in CONE_SEGMENTS:
-			var angle: float = TAU * float(segment) / float(CONE_SEGMENTS)
-			var around := Vector3(cos(angle), 0.0, sin(angle))
+		for point: Vector2 in outline:
+			var around := Vector3(point.x, 0.0, point.y)
 			vertices.append(around * radius + Vector3(0.0, t, 0.0))
-			normals.append(around)
+			normals.append(around.normalized())
 			colors.append(Color(1.0, 1.0, 1.0, alpha))
 	for ring: int in CONE_RINGS:
-		for segment: int in CONE_SEGMENTS:
-			var next: int = (segment + 1) % CONE_SEGMENTS
-			var a: int = ring * CONE_SEGMENTS + segment
-			var b: int = ring * CONE_SEGMENTS + next
-			var c: int = (ring + 1) * CONE_SEGMENTS + segment
-			var d: int = (ring + 1) * CONE_SEGMENTS + next
+		for segment: int in sides:
+			var next: int = (segment + 1) % sides
+			var a: int = ring * sides + segment
+			var b: int = ring * sides + next
+			var c: int = (ring + 1) * sides + segment
+			var d: int = (ring + 1) * sides + next
 			indices.append_array(PackedInt32Array([a, c, b, b, c, d]))
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)

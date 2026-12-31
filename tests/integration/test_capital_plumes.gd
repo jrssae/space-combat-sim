@@ -174,14 +174,14 @@ func test_the_heart_of_the_light_is_white_unless_the_hull_says_otherwise() -> vo
 
 
 func test_a_tilted_engines_mouth_stands_upright() -> void:
-	assert_true(CapitalPlumes.seat_basis(Vector3.BACK).is_equal_approx(Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN)))
+	assert_true(PlumeMeshes.seat_basis(Vector3.BACK).is_equal_approx(Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN)))
 	for exhaust: Vector3 in [Vector3(0.0, 0.3, 1.0).normalized(), Vector3(0.4, -0.2, 1.0).normalized(), Vector3.RIGHT]:
-		var basis: Basis = CapitalPlumes.seat_basis(exhaust)
+		var basis: Basis = PlumeMeshes.seat_basis(exhaust)
 		assert_almost_eq(basis.x.y, 0.0, 1e-6, "its width level")
 		assert_gt(absf(basis.z.y), 0.9, "its height up the ship")
 		assert_almost_eq(basis.y, exhaust, Vector3.ONE * 1e-6)
 		assert_almost_eq(basis.determinant(), 1.0, 1e-5)
-	assert_almost_eq(CapitalPlumes.seat_basis(Vector3.UP).determinant(), 1.0, 1e-5, "straight up: any width will do")
+	assert_almost_eq(PlumeMeshes.seat_basis(Vector3.UP).determinant(), 1.0, 1e-5, "straight up: any width will do")
 
 
 func test_every_engine_burns_at_its_seat_and_coasting_draws_nothing_or_its_idle_glow() -> void:
