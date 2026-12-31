@@ -235,7 +235,7 @@ SettingsScreen        Back at the left, Reset <the page> to defaults at the righ
                       the entry's description on the right. A menu's change is written by itself: Settings.change, flush
 MenuText              the menus' type size: `menu_text_size` is the body text's, STEPS every other variation's distance from it
 ControlHelp           each action's group, name and explanation (tested); PadLegend.SHORT_NAMES has a few shorter
-BindingNames.KEYS     a key's printed name (`[`, `Page Down`), for the cells, messages and hints
+BindingNames.KEYS     a key's printed name (`[`, `Page Down`), for the words
 ControlEdit           pure: put (move or share), clear, reset one action's primary or alternate control
 BindingCapture        pure: the next press is the control, Shift and Ctrl too; a held B or Esc, or 6 s, cancels
 ControlsScreen        one mapping page (`device` pad or keys); over it ProfileListScreen, ProfileNameScreen, MappingQuestions
@@ -243,7 +243,7 @@ default_bus_layout    Master -> SFX, UI, Comms (radio); AudioBuses applies maste
 ```
 
 - **What a page says.** `SettingsHelp` has the player's text for each setting (the schema's `doc` is the console's), the names of choices and which
-  settings do nothing now (their rows are dim). A text names a control by its action; a `SymbolLabel` draws the button of the device last
+  settings do nothing now (their rows are dim). A text names a control by its action; a `SymbolLabel` (or `SymbolButton`) draws it, as on the device last
   used (`DeviceInUse`, fed by `MenuFrame`).
 - **Mouse and focus are one.** A mouse that moves over a row gives it the focus (`MenuScreen.focus_on_motion`); one at rest does not. A
   settings row lights as a whole (`MenuRow`).
