@@ -645,3 +645,6 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q684 | Plume shapes (2026-12-31, T351) | Pictures 1 to 11 of the sheet are **approved**. **The raider fighter's plumes come from the slits** above and below; **the Brakiri Bokmai's plume is an oval that fills its cup**; the Victory's stays |
 | Q685 | Nozzles for the braking jets (2026-12-31, T355) | Ships whose braking jets come out of bare hull **get small modeled nozzles**; the Sky Serpent's and the Falkosi's braking plumes narrow to their nozzles |
 | Q686 | Raids on the strongest ships (2026-12-31, T356) | **16 to 20 raiders** come for an Omega or a Warlock; the other capitals keep 8 to 12 (Q679) |
+| Q687 | Glow on shots (2026-12-31, T353) | **Yes** to the glow on bolts and missiles and to beams that keep their width toward the camera. The Drakh carrier's beam and the Victory's main gun stay as wide and bright close by: "the victory main gun is really that dangerous" |
+| Q688 | The Sharlin's small beams (2026-12-31, T353) | "**Only green beams are expected**": the short-range ones were purple |
+| Q689 | Free flight's radio lines and pace (2026-12-31, T350) | The new lines **stay**, and so does the pace: 3 to 5 minutes from the end of one capital fight to the next |

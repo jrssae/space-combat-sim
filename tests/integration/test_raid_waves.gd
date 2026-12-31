@@ -4,7 +4,10 @@ extends EncountersCase
 
 const POOLS: String = "res://tests/fixtures/encounters/capital.json"
 const DOCKED: Dictionary = {"then": "depart", "arrival": "docked", "raid_s": 300.0}
-const BIG: StringName = &"ea_omega"
+## A capital, and the two strongest a player flies.
+const BIG: StringName = &"ea_hyperion"
+const STRONGEST: Array[StringName] = [&"ea_omega", &"ea_warlock"]
+const SHIPPED: String = "res://data/encounters/free_flight.json"
 const SMALL_SHIP: StringName = &"starfury_aurora"
 
 var said: Array[DialogBook.Line] = []
@@ -24,9 +27,9 @@ func after_each() -> void:
 func _start() -> void:
 	said.clear()
 	main = await _make_main(true, POOLS)
-	_director().raids.sizes = {RaidWaves.CAPITAL: Vector2i(8, 12)}
+	_director().raids.sizes = EncounterPools.parse(SHIPPED)["raid_size"]
 	_director().carrier_options = DOCKED
-	main.services.ensure_pool(ShipPool.DEFAULT_TYPE, 14)
+	main.services.ensure_pool(ShipPool.DEFAULT_TYPE, 22)
 	DebugConsole.flags.invulnerable = true
 	main.services.radio.queue.started.connect(func(_ticket: int, line: DialogBook.Line) -> void: said.append(line))
 
@@ -59,21 +62,39 @@ func _raid_on(carrier: bool) -> EncounterEvent:
 	return e
 
 
-func test_a_capital_meets_eight_to_twelve_and_other_hulls_what_was_drawn() -> void:
-	assert_eq(EncounterPools.parse("res://data/encounters/free_flight.json")["raid_size"], {RaidWaves.CAPITAL: Vector2i(8, 12)}, "the shipped number")
+func test_the_size_of_a_raid_by_hull() -> void:
+	assert_eq(EncounterPools.parse(SHIPPED)["raid_size"], {RaidWaves.CAPITAL: Vector2i(8, 12), &"ea_omega": Vector2i(16, 20), &"ea_warlock": Vector2i(16, 20)},
+			"the shipped numbers")
 	await _start()
 	var raids: RaidWaves = _director().raids
-	for ship: StringName in [SMALL_SHIP, &"saturn_3_freighter", &"ea_shuttle", BIG]:
+	for ship: StringName in [SMALL_SHIP, &"saturn_3_freighter", &"ea_shuttle", BIG, &"centauri_primus", STRONGEST[0], STRONGEST[1]]:
 		await _swap(ship)
-		for i: int in 30:
+		var seen: Dictionary = {}
+		for i: int in 60:
 			var e: EncounterEvent = _director().plan.event(EncounterDirector.FORCED_INDEX + i, &"raid")
 			var drawn: int = e.count()
 			raids.fit(e, null)
-			if ship == BIG:
-				assert_between(e.count(), 8, 12)
-				assert_eq(e.positions.size(), e.count(), "each has its place")
-			else:
+			seen[e.count()] = true
+			if not ShipCatalog.is_capital(ship):
 				assert_eq(e.count(), drawn, "%s keeps what was drawn" % ship)
+				continue
+			assert_between(e.count(), 16 if ship in STRONGEST else 8, 20 if ship in STRONGEST else 12, String(ship))
+			assert_eq(e.positions.size(), e.count(), "each has its place")
+		if ShipCatalog.is_capital(ship):
+			assert_eq(seen.size(), 5, "every size from the least to the most comes: %s" % ship)
+
+
+func test_a_size_row_names_a_capital_or_is_left_out() -> void:
+	assert_eq(RaidWaves.parse({"capital": [8, 12], "ea_nova": [9, 9]}, "a.json"), {RaidWaves.CAPITAL: Vector2i(8, 12), &"ea_nova": Vector2i(9, 9)})
+	assert_eq(RaidWaves.parse({"starfury_aurora": [2, 3], "ea_omga": [2, 3], "ea_omega": [20, 16]}, "a.json"), {})
+	assert_push_warning_count(3)
+
+
+func test_free_flight_has_raiders_and_room_for_the_largest_raid() -> void:
+	var shipped: Dictionary = EncounterPools.parse(SHIPPED)
+	for row: Vector2i in shipped["raid_size"].values():
+		assert_lte(row.y, shipped["pools"][ShipPool.DEFAULT_TYPE] as int, "raiders of its own, whatever the station's raids hold")
+		assert_lte(row.y, int(SettingsSchema.ENTRIES[&"encounter_max_ships"]["default"]))
 
 
 func test_no_more_raiders_than_the_pool_has_free() -> void:
@@ -90,28 +111,89 @@ func test_no_more_raiders_than_the_pool_has_free() -> void:
 
 
 func test_the_carrier_launches_the_rest_once() -> void:
+	for row: Array in [[BIG, 8, 12], [STRONGEST[0], 16, 20]]:
+		await _start()
+		var e: EncounterEvent = await _raid_on(true)
+		await _fly(60.0, func() -> bool: return e.carrier_run.state == CarrierRun.State.STANDOFF)
+		assert_eq(e.carrier_run.brought, 2)
+		var used: int = CarrierJumps.attach(main.world).carriers_used
+		await _swap(row[0])
+		await _fly(20.0, _is_said)
+		assert_between(e.carrier_run.brought, row[1] as int, row[2] as int, "all of its raid, off the one carrier")
+		assert_eq(CarrierJumps.attach(main.world).carriers_used, used, "and no other")
+		assert_eq(_more().size(), 1)
+		assert_string_contains("".join(_more()), "The raider carrier is launching the rest of her fighters.")
+		var sent: int = e.carrier_run.brought
+		var pads: CarrierDock = e.carrier_run.carrier.pads
+		await _fly(120.0, func() -> bool: return pads.launches >= sent)
+		assert_eq(pads.launches, sent, "all away")
+		await _swap(SMALL_SHIP)
+		await _fly(3.0)
+		await _swap(row[0])
+		await _fly(12.0)
+		assert_eq(e.carrier_run.brought, sent, "only once")
+		assert_eq(_more().size(), 1)
+		assert_eq(_director().events.begun, 1, "one event")
+		main.free()
+
+
+func test_a_captain_who_changes_to_a_stronger_ship_meets_the_rest_of_its_raid() -> void:
 	await _start()
-	var e: EncounterEvent = await _raid_on(true)
-	await _fly(60.0, func() -> bool: return e.carrier_run.state == CarrierRun.State.STANDOFF)
-	assert_eq(e.carrier_run.brought, 2)
-	var used: int = CarrierJumps.attach(main.world).carriers_used
 	await _swap(BIG)
+	var e: EncounterEvent = _raid(false)
+	assert_true(_director().start(e))
+	assert_between(e.count(), 8, 12)
+	await _fly(5.0)
+	await _swap(&"centauri_primus")
+	await _fly(5.0)
+	assert_eq(_more().size(), 0, "a ship of the same size of raid")
+	var first: int = e.count()
+	await _swap(STRONGEST[1])
 	await _fly(20.0, _is_said)
-	assert_between(e.carrier_run.brought, 8, 12, "all of a big ship's raid, off the one carrier")
-	assert_eq(CarrierJumps.attach(main.world).carriers_used, used, "and no other")
 	assert_eq(_more().size(), 1)
-	assert_string_contains("".join(_more()), "The raider carrier is launching the rest of her fighters.")
-	var sent: int = e.carrier_run.brought
-	var pads: CarrierDock = e.carrier_run.carrier.pads
-	await _fly(60.0, func() -> bool: return pads.launches >= sent)
-	assert_eq(pads.launches, sent, "all away")
-	await _swap(SMALL_SHIP)
-	await _fly(3.0)
+	assert_between(_director().ships_of(e.index).size(), 16, 20, "%d came first" % first)
 	await _swap(BIG)
-	await _fly(12.0)
-	assert_eq(e.carrier_run.brought, sent, "only once")
-	assert_eq(_more().size(), 1)
+	await _swap(STRONGEST[0])
+	await _fly(5.0)
+	assert_eq(_more().size(), 1, "once")
 	assert_eq(_director().events.begun, 1, "one event")
+
+
+func test_twenty_come_with_a_carrier_that_has_eighteen_racks() -> void:
+	await _start()
+	_director().raids.sizes = {STRONGEST[0]: Vector2i(20, 20)}
+	await _swap(STRONGEST[0])
+	var e: EncounterEvent = _raid(false)
+	assert_true(_director().start(e))
+	assert_eq([e.count(), e.carrier_run.brought, e.carrier_run.carrier.pads.docked_count()], [20, 20, 18], "two fly out beside her")
+	await _fly(120.0, func() -> bool: return e.carrier_run.carrier.pads.launches >= 18)
+	assert_eq(e.carrier_run.carrier.pads.launches, 18, "all away")
+	assert_eq(_director().ships_of(e.index).size(), 20, "none lost on the way out")
+	assert_eq(CarrierJumps.attach(main.world).carriers_used, 1)
+
+
+func test_twenty_come_out_of_the_gate_beside_and_above_each_other() -> void:
+	await _start()
+	_director().raids.sizes = {STRONGEST[0]: Vector2i(20, 20)}
+	_director().gate_shares = {EncounterPlan.GATE_ARRIVE: {&"raid": 1.0}}
+	_director().plan.gate_shares = _director().gate_shares
+	await _swap(STRONGEST[0])
+	var gate: Jumpgate = main.services.gates.gate()
+	var mouth: Vector2 = gate.fit.semi_axes() * 0.95
+	for count: int in [1, 6, 12, 13, 20]:
+		for i: int in count:
+			var at: Vector3 = EncounterPlacer.gate_place(i, count)
+			assert_lt((Vector2(at.x, at.y) / mouth).length(), 1.0, "%d of %d comes out inside the mouth" % [i, count])
+			for j: int in i:
+				assert_gt(at.distance_to(EncounterPlacer.gate_place(j, count)), 140.0, "%d and %d of %d" % [j, i, count])
+	main.ship.reset_to(Transform3D(Basis.IDENTITY, gate.global_position + Vector3(0.0, 6000.0, 6000.0)))
+	await wait_physics_frames(2)
+	var e: EncounterEvent = _raid(false)
+	assert_true(_director().start(e))
+	assert_true(e.by_gate)
+	await _fly(90.0, func() -> bool: return _director().ships.in_transit == 0)
+	await _fly(8.0)
+	assert_eq(_director().ships_of(e.index).size(), 20, "all here, none lost on the way out")
 
 
 func test_with_no_carrier_the_rest_comes_out_of_the_gate_and_the_raid_ends_as_one() -> void:

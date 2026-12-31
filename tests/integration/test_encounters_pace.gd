@@ -297,7 +297,7 @@ func test_the_free_flight_load_time_with_encounters_on_is_recorded() -> void:
 	var pooled: int = 0
 	for built: int in _director().capital.pool_before.values():
 		pooled += built
-	assert_eq(pooled, 79, "beside the craft of the capital encounters, the shipped pools: 12 raiders and 12 Starfuries on top of the station's raid and wing "
+	assert_eq(pooled, 87, "beside the craft of the capital encounters, the shipped pools: 20 raiders and 12 Starfuries on top of the station's raid and wing "
 			+ "(12 of each), five of each hull that fits the docking tunnel and two of every other civilian hull (M7-T56), "
 			+ "the Centauri shuttle and the Flyer among them (M10 Q97)")
 	assert_gt(_director().build_ms, 0)
