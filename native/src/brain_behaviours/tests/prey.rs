@@ -335,3 +335,96 @@ fn a_warship_too_far_off_to_be_seen_does_not_draw_a_raider_away() {
     bench.field.capitals = capitals;
     assert_ne!(errand(&mut bench, &mut brain, 11.0), LINER);
 }
+
+// A raider sent at a hauler 8 km off that broadcasts nothing, as a stealthy ship does to its enemies.
+fn sent_at_a_silent_ship() -> (Bench, Brain) {
+    let (mut bench, mut brain) = sent_out(false, ORDER_ENGAGE_AT_WILL);
+    let at = bench.rows.positions[1];
+    move_row(&mut bench, 2, at + Vector3::new(8000.0, 0.0, 0.0));
+    move_row(&mut bench, 3, at + Vector3::new(0.0, 0.0, 40_000.0));
+    brain.ctx.objective_key = "goal".to_string();
+    (bench, brain)
+}
+
+#[test]
+fn a_raider_finds_the_ship_it_was_sent_at_though_it_is_silent() {
+    let (mut bench, mut brain) = sent_at_a_silent_ship();
+    assert_eq!(errand(&mut bench, &mut brain, 10.0), HAULER);
+    brain.ctx.objective_key = String::new();
+    assert_ne!(errand(&mut bench, &mut brain, 11.0), HAULER, "only the one it was sent at");
+    let (mut bench, mut brain) = sent_at_a_silent_ship();
+    bench.field.raiders_ix = None;
+    assert_ne!(errand(&mut bench, &mut brain, 10.0), HAULER, "any other pilot has to hear it");
+    let (mut bench, mut brain) = sent_at_a_silent_ship();
+    bench.rows.flags[2] = crate::rows::FLAG_TIER;
+    assert_eq!(errand(&mut bench, &mut brain, 10.0), HAULER, "far from the player too");
+    let (mut bench, mut brain) = sent_at_a_silent_ship();
+    bench.rows.flags[2] = 0;
+    assert_ne!(errand(&mut bench, &mut brain, 10.0), HAULER, "nor one that is out of play");
+}
+
+#[test]
+fn the_guns_of_a_stopped_hauler_that_shoots_at_one_raider_are_every_raiders_business() {
+    let away = Vector3::new(9000.0, 0.0, 0.0);
+    let (mut bench, _) = raid(ASTERN, away, true);
+    let mut shot_at = raider_brain(&[KIND_ATTACK, KIND_IDLE]);
+    shoot(&mut bench, HAULER, 5.0);
+    bench.think(&mut shot_at, 10.0, 0, NEVER, 12);
+    let mark = |bench: &mut Bench, now_s: f64| bench.field.mark_raid_foes(now_s, std::iter::once(&shot_at), |_| 1);
+    // Nobody shoots at this one.
+    cease_fire(&mut bench);
+    let mut mate = raider_brain(&[KIND_ATTACK, KIND_IDLE]);
+    assert_ne!(errand(&mut bench, &mut mate, 10.5), HAULER, "it knows of no shooter");
+    mark(&mut bench, 10.5);
+    assert_eq!(errand(&mut bench, &mut mate, 10.5), HAULER);
+    assert_eq!(mate.part_aimed_at(), (GUN, 12.0), "at the gun, not at the hull");
+    // With its last gun out there is nothing left to silence.
+    bench.field.crafts = Arc::new(HashMap::from([(HAULER, Craft { reach_m: 12.0, ..Craft::default() })]));
+    assert_ne!(errand(&mut bench, &mut mate, 10.6), HAULER);
+    // The marks end with the fire.
+    mark(&mut bench, 30.0);
+    assert!(bench.field.raid_foes.is_empty());
+}
+
+#[test]
+fn the_guns_of_a_stopped_hauler_do_not_outrank_a_fighter_near_by() {
+    let (mut bench, _) = raid(ASTERN, NEARBY, true);
+    bench.field.raid_foes = vec![HAULER];
+    let mut brain = raider_brain(&[KIND_ATTACK, KIND_IDLE]);
+    assert_eq!(errand(&mut bench, &mut brain, 10.0), ESCORT);
+}
+
+#[test]
+fn a_raider_circles_the_ship_it_has_stopped_and_does_not_drift_off() {
+    for start in [ASTERN, Vector3::new(4000.0, 300.0, 0.0), Vector3::new(1.0, 0.0, 0.0)] {
+        let (mut bench, hauler) = raid(start, Vector3::new(19_000.0, 0.0, 0.0), true);
+        let mut names = crate::rows::NameTable::default();
+        bench.rows.name_ids[2] = names.intern("hauler");
+        bench.rows.names = Some(Arc::new(names));
+        let drift = Vector3::new(0.0, 0.0, -50.0);
+        bench.rows.velocities[2] = drift;
+        let mut brain = raider_brain(&[KIND_ATTACK, KIND_IDLE]);
+        brain.ctx.objective_key = "hauler".to_string();
+        let (dt, mut sides) = (0.1_f32, [false; 2]);
+        let mut first = None;
+        for k in 0..1800_u16 {
+            let out = bench.think(&mut brain, 10.0 + 0.1 * f64::from(k), 0, NEVER, 12);
+            assert!(!out.fire);
+            assert!(brain.has_desired_velocity, "it flies somewhere");
+            let v = brain.desired_velocity;
+            bench.rows.velocities[1] = v;
+            let at = bench.rows.positions[1] + v * dt;
+            let prize = hauler + drift * (0.1 * f32::from(k + 1));
+            bench.rows.positions[2] = prize;
+            move_row(&mut bench, 1, at);
+            if k > 600 {
+                let off = sub(at, prize);
+                let m = length(off);
+                assert!((600.0..1300.0).contains(&m), "{start:?}: {m} m off after {k} looks");
+                let from = *first.get_or_insert(off);
+                sides[usize::from(dot(from, off) < 0.0)] = true;
+            }
+        }
+        assert_eq!(sides, [true; 2], "{start:?}: round it, not beside it");
+    }
+}

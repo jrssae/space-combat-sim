@@ -32,6 +32,7 @@ data/capitals/capitals.json      `stealth`: hulls, distances, hold time
   never past the sensors). That covers the radar, an AI ship's selection, the brains' broadcasts (native and `ContactScan.broadcasts_for`), the
   target lists and picks (`TargetScan`, `TierTargets`, `Targetable.broadcast_to`), the choice of a part and the far marks
   (`CapitalContacts`): past the sensors such a ship is not there; nearer it is an unknown contact until 5 km or a lock.
+  One exception: a raider knows where the ship is it was sent at (`Tick::far_named`); it selects or shoots at nothing else it cannot hear.
   Every other enemy warship is silent by the same code (`QUIET`) with no lock needed, and is told from 7.5 km ([§15.17](../combat/fight-readouts.md)); so is a
   disabled stealthy one. Friends
   hear it as ever, a people that is neither no farther than the sensors see (`STRANGER_M`).

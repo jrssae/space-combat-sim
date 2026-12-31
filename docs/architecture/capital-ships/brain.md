@@ -115,7 +115,8 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
 - **Raiders' runs** (Q464, Q465; `prey.rs`, `capital_run.rs::stop`, `capital_brain.raiders`). A civilian, liner or freighter, gets no pass through its middle: the raider comes round to within
   `astern_deg` (45) of dead astern, or to the side the gun that shoots at it sits on, closes at a speed its own retros can stop from, and holds `hold_m` (400 m) off, firing from `fire_from_m` (550 m: from farther off the bolts fall beside the engine of a ship that is gaining speed)
   at one engine after another, or a gun it goes round to at the distance it is at. Another raider in its line of fire makes it slide aside: a far one keeps clear of nobody. A raider comes in with its bolts alone. A line of fire that would cross the hull holds the fire (`is_clear`, `part_m`). The prey, its drum and doors included, is out of the avoidance filter
-  while the raider holds off it. A civilian without an engine to lose is never "stopped".
+  while the raider holds off it. A civilian without an engine to lose is never "stopped". A stopped one still aimed at gets
+  shots at its guns only (`leaves_adrift`), and the raid circles it ([ai.md](../ai.md) "Factions as data").
 - **Withdraw** (`CapitalWithdraw`, per event). Its own departure point when it can open one, its drive is charged and `CapitalRetreat.refusal` finds the way
   clear (booked with `CarrierJumps.send_through_point`), else a friendly ship's open departure point within 20 km that it can be through in time, else the nearest jumpgate
   its hull fits (`GateFit`), asked of its traffic control; the brain flies for the far end of the point. Through the gate the control

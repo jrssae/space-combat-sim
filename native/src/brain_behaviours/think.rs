@@ -376,6 +376,10 @@ impl Brain {
             if objective < 0 {
                 objective = first_named(rows, &scratch.broadcasts, &self.ctx.objective_key);
             }
+            // A raid knows where the ship is it was sent at, one that keeps silent too.
+            if objective < 0 && tick.is_raider() {
+                objective = tick.far_named(&self.ctx.objective_key);
+            }
             self.ctx.objective_id = if objective >= 0 {
                 rows.ids[objective as usize]
             } else {
@@ -396,6 +400,7 @@ impl Brain {
             }
         }
         tick.d = d;
+        self.circles = tick.prize().is_some();
         self.ctx.strayed = strayed(&tick, &self.ctx);
         reach::keep(&mut tick, &mut self.ctx);
         // `AiPilot.think`.
