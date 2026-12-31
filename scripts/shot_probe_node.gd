@@ -20,6 +20,8 @@ const FLIGHT_LENGTHS: float = 1.5
 ## Shares of the way from the ship to the attacker a shot is looked for at; and in the `close` view, how far off the ship it is, m.
 const SHARES: Array[float] = [0.5, 0.25, 0.1, 0.03, 0.01, 0.003]
 const CLOSE_M: float = 25.0
+## Every ship nearer than this is a real body, m.
+const ALL_NEAR_M: float = 200000.0
 ## Where on a pixel each picture of a shot has it, so that a thin one is not judged by luck.
 const ON_PIXEL: Array[Vector2] = [Vector2(0.0, 0.0), Vector2(0.5, 0.25), Vector2(0.25, 0.6), Vector2(0.75, 0.8)]
 const PLANET: StringName = &"epsilon_iii"
@@ -58,6 +60,7 @@ func _start() -> void:
 	for line: String in ["god on", "wave stop", "camera chase", "chase_distance %s" % options["distance"], "fps off"]:
 		DebugConsole.registry.execute(line)
 	Settings.change(&"chase_distance", StringName(options["distance"]))
+	Settings.set_value(&"tier_radius_m", ALL_NEAR_M)  # an attacker that comes back from the low-attention tier shows itself again
 	for layer: Node in main.find_children("*", "CanvasLayer", true, false):
 		(layer as CanvasLayer).visible = false
 	main.ship.reset_to(Transform3D(main.ship.global_basis, main.ship.global_position + Vector3(0.0, 60000.0, 0.0)))
