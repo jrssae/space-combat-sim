@@ -1,0 +1,77 @@
+# M10 test flights 1 to 4
+
+[All flights, the keys, and what needs no flight](../test-flights.md). Say what looks or feels wrong, by flight and number. What you do not mention counts as right.
+
+## Flight 1: menus, settings, and the HUD (20 minutes)
+
+**Start:** the game, as a player does. Checks 1 to 9 are in the menus. For check 10, pick New game, Civilian escort.
+
+1. The game starts with no debug text in the corner. F3 shows it, F3 again hides it, and it is off again at the next start. (T352)
+2. Start the game a few times, or type `menuview hall` in the console on the main menu. The hall with the Starfuries is behind the menu, and the camera turns to keep the
+   nearest Starfury in view. It never stares at a wall, and the menu stays easy to read. (T262)
+3. **Being finished.** The view behind the menu changes from start to start. `menuview season3` shows the flight round Babylon 5 after the third season's titles.
+   The fourth season's flight comes next: it dives from above, skims back and forth over the spine, and leaves past the station's end, 20 to 50 % faster than the other. Both look
+   like the show. (T339)
+4. In any list, go down past the last row: you land on the first. Go up from the first: you land on the last. Try the arrow keys, the D-pad, the stick, and the mouse wheel. (T165)
+5. Settings: change something, go Back, quit the game, and start it again. Your change is still there. "Reset settings to defaults" asks before it does anything. (T319)
+6. Settings, Controls: raise Mouse sensitivity and fly, and the ship turns more for the same hand movement. The free look has its own up and down inversion, apart from the ship's. (T213)
+7. Controls, Keyboard and mouse mapping: find an action by its group, read what it does, and give it another key. Give it a key that is already used: a page asks whether to
+   move it, use it for both, or cancel. Do the same with the pad on the Controller mapping page. Quit and look again: your keys are kept. (T338)
+8. Settings, Video: set the menu text size to 36, look at a few pages, and set it back to 24. Nothing is cut off, no page has text you cannot follow, and no two pages look as if they came from
+   different games. (T336)
+9. Any page longer than its box shows a scroll bar, and a short one shows none. Then lose a mission on purpose: New game, Civilian escort, hold the target button, pick the
+   escorted ship under OBJECTIVES, and type `kill target` in the console. The debrief tells you at a glance what happened, and its choices say where they lead. (T337)
+10. In flight, let raiders shoot at you (`spawn raider ai 1500`), in the chase view and in the cockpit. The gauges and the target's box read well against
+    stars and planet, an arc shows where a hit came from, the hull bar flashes, and radio text never covers a cockpit screen. (T348)
+11. Turn the mouse wheel up, one notch at a time: the camera comes nearer and ends in the cockpit. Turn it down: it goes out and stops at the farthest place. (T324)
+
+## Flight 2: the tutorial and the escort (20 minutes)
+
+**Start:** New game, Tutorial: qualification flight. For checks 3 and 4: New game, Civilian escort. To reach a later part quickly, type `mission skip` in the console.
+
+1. Select your instructor before you are told to: the tutorial takes it as done and goes on. Turn your lights on early: it does not ask for them again. On the station tour
+   no radio text covers the tour's text. (T340)
+2. At each part of the tutorial, hold the target button and open OBJECTIVES. Whatever you are asked to do is listed there, and picking it puts a mark on the right ship or place. (T326)
+3. In the escort, pick the escorted ship under OBJECTIVES. Pick the objective again: the target changes to NAV BETA, and with the next pick back to the ship. It works before, during, and
+   after a wave. (T342)
+4. "Checkpoint saved" appears after a wave, and at the parts of the tutorial. Lose the mission after it, choose "Restart from" and its name on the debrief: you go on from there, with
+   nothing missing. (T341)
+
+## Flight 3: free flight in a Thunderbolt (20 minutes)
+
+**Start:** Free flight, Ship: Thunderbolt in Alpha's livery, all three traffic rows on, Start. Do not skip the launch.
+
+1. Every other fighter in the launch bay is a Starfury, none a Thunderbolt. (T347)
+2. The red-lit towers of the bay: their lamps burn steadily and do not flicker, best seen above 60 frames a second. (T345)
+3. You launch alone. Open the comms menu (F, D-pad Right), pick LAUNCH ALPHA, and choose how many: that many come out and form up. Launch more later, up to the whole wing. (T350)
+4. The radar: friends are blue circles, enemies red diamonds, civilians amber triangles, the gate and the buoys cyan plus signs. Babylon 5 is a shape that grows as you come near. (T128)
+5. Hold the target button and look through the lists. Liners and freighters show up from 25 km, not from far beyond. (T320)
+6. Warships of other peoples have a section of their own people, not CIVILIAN; `encounters force capital minbari_passage` brings one. With two such peoples about, both are behind MORE. (T311)
+7. The first raid comes about a minute after the launch. A call for help or a raid on somebody else shows up under OBJECTIVES, says what to do, and leaves the list with a line on how it ended. (T317)
+8. Fly on for ten minutes: there is never a second event while one is going on, and never a long silence after one. (T318)
+9. `encounters force raid civilian`: the raiders shoot at whoever shoots at them, else at the engines. They stop firing once the ship cannot move, and leave it whole. (T237)
+10. The ship they are after says only what is true: no "engines out" while it still flies. (T322)
+11. If it runs to Babylon 5, it slows down in time and never hits the station. (T112)
+12. Weapon mode (V, D-pad Down) to missiles, select a raider 1 to 3 km off, and fire: one missile leaves the wing with each press, turns after the raider, and is gone from
+    under the wing. After six the guns are back. Docking at Babylon 5 fills them again. (T190)
+13. With the whole wing out: pause, Change ship, and pick Beta's livery. Alpha keeps its colors and goes to guard the station. Pick Alpha again: it comes back to you. (T315)
+14. Change to an Omega in the middle of your wing: nobody is hurt, and the wing goes home. Change back to the Thunderbolt: Control says that the wing launches, and all of it
+    joins you after about two minutes. (T334)
+
+## Flight 4: docking, the jumpgate, and Babylon 5 (20 minutes)
+
+**Start:** Free flight, Ship: Starfury, Civilian traffic on, the other two rows off. Launch four of your wing.
+
+1. Fly over the deck behind Babylon 5's bow tower. The four sample turrets that stood there are gone. (T321)
+2. Select Babylon 5 in the target menu: its green wireframe turns in the panel. (T307)
+3. Dock: select the docking bay in the target menu, come within 2 km, and hold auto-track. The filmed view stays on through the repair and the new launch, until your ship is clear of its launch
+   bay. (T331)
+4. Traffic takes turns at the docking bay and the cargo bay. Nobody pushes in and nobody hangs in the way. (T117)
+5. Select the jumpgate, come within 2 km, and hold auto-track with your wing beside you: the ship lines up by itself, and the wing goes through with you. (T115)
+6. The filmed shots of the jump: each shows the gate, the ship, or the wing clearly. None is empty, too short, or hard to read. The jump's forming, the wait for the wing, and the way out
+   are the ones to look at. (T153)
+7. At every cut in those shots the picture is sharp from its first moment. (T200)
+8. You go in through the middle of the dark circle, are thrown out fast, and slow down without an engine burning. From behind, an open jump point can be seen too. (T241)
+9. Pause, change to an Omega, and jump through the gate again while freighters use it. Ships go one group at a time in the order they asked, the way is free once you are cleared, and nobody rams
+   you. (T217)
+10. Test scenarios, Babylon 5 in season 1: the station has twin guns and interceptors only, all of their usual size, where today's guns stand. (T346)
