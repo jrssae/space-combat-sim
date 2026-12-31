@@ -67,18 +67,25 @@ func test_a_capitals_captain_has_a_pace_of_his_own_with_two_fights_for_each_that
 	var pace: Dictionary = data["capital_pilot"]
 	assert_eq(pace["first_s"], Vector2(60.0, 120.0))
 	assert_eq(pace["gap_s"], Vector2(180.0, 300.0))
-	var fights: int = 0
+	var passers: int = 0
 	for index: int in 300:
 		assert_between(CapitalEventData.wait_s(pace, 5, index), 60.0 if index == 0 else 180.0, 120.0 if index == 0 else 300.0)
-		fights += 1 if CapitalEventData.wants_fight(5, index, pace["fights_per_passer"]) else 0
-	assert_between(fights, 180, 220, "two of three")
+		passers += 1 if CapitalEventData.passes_before(5, index, pace["fights_per_passer"]) else 0
+	assert_between(passers, 120, 180, "one for two fights")
 	for seed_value: int in 20:
-		assert_true(CapitalEventData.wants_fight(seed_value, 0, pace["fights_per_passer"]), "the first is one")
+		assert_false(CapitalEventData.passes_before(seed_value, 0, pace["fights_per_passer"]), "nobody before the first")
 	var events: Array[Dictionary] = data["events"]
 	for event: Dictionary in CapitalEventData.of_kind(events, true):
-		assert_true(CapitalEventData.is_event(event), "%s is an event" % event["id"])
-	var passing: Array = CapitalEventData.of_kind(events, false).filter(func(e: Dictionary) -> bool: return not CapitalEventData.is_event(e))
+		assert_true(CapitalEventData.is_event(event, 1), "%s is an event" % event["id"])
+	var passing: Array = CapitalEventData.of_kind(events, false).filter(func(e: Dictionary) -> bool: return not CapitalEventData.is_event(e, 2))
 	assert_has(passing.map(func(e: Dictionary) -> StringName: return e["id"]), &"omega_patrol", "a patrol that passes is none")
+	for id: StringName in [&"brakiri_traders", &"liner_escort"]:
+		var convoy: Dictionary = events[events.find_custom(func(e: Dictionary) -> bool: return e["id"] == id)]
+		assert_true(CapitalEventData.is_event(convoy, 2), "%s with raiders after it" % id)
+		assert_false(CapitalEventData.is_event(convoy, 1), "%s without" % id)
+	var trap: Dictionary = events[events.find_custom(func(e: Dictionary) -> bool: return e["id"] == &"false_distress")]
+	assert_false(CapitalEventData.is_fight(trap), "a trap is no fight before he is in it")
+	assert_true(CapitalEventData.is_event(trap, 2))
 	assert_eq(CapitalEventData.of_kind([events[0]] as Array[Dictionary], true).size(), 1, "with no fight to come, what there is")
 
 

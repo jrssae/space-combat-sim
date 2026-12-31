@@ -94,18 +94,83 @@ func test_a_ship_left_adrift_is_not_called_destroyed_and_draws_no_second_raid() 
 	assert_null(_director()._raid_target(_raid(true)), "the next raid leaves her alone")
 
 
-func test_a_raid_that_shot_him_down_is_lost_not_won() -> void:
+func test_a_raid_that_shot_him_down_goes_on_until_its_raiders_are_gone_and_is_lost_then() -> void:
 	await _start()
 	assert_true(_director().start(_raid(false)))
 	var event: FreeFlightEvent = _events().now()
 	await _fly(12.0)
-	DebugConsole.flags.invulnerable = false
 	main.services.player_died.emit()
-	await _fly(3.0, func() -> bool: return _events().is_free())
-	assert_eq(event.how, FreeFlightEvent.LOST)
-	await _fly(12.0)
-	assert_eq(_line(&"raid_over"), "", "his loss has a call of its own")
+	await _fly(5.0)
+	assert_eq(_events().now(), event, "they are after the next ship")
+	assert_almost_eq(event.most_s - event.age_s(), float(EncounterWatch.MOST_S[FreeFlightEvent.RAID]), 6.0, "with their full time for it")
+	assert_eq(_line(&"raid_over"), "", "nobody says that he is clear")
+	await _fly(20.0, func() -> bool: return _director().ships.in_transit == 0 and not _director().alive().is_empty())
+	for c: Combatant in _director().alive():
+		c.damageable.kill()
+	await _fly(EncounterWatch.OUT_S + 5.0, func() -> bool: return _events().is_free())
+	assert_eq(event.how, FreeFlightEvent.LOST, "never won")
+	await _fly(20.0, func() -> bool: return not _line(&"raid_over").is_empty())
+	assert_string_ends_with(_line(&"raid_over"), "Babylon Control. The raiders have left. You are clear.")
 
+
+func test_raiders_far_from_his_next_ship_are_not_gone() -> void:
+	await _start()
+	assert_true(_director().start(_raid(false)))
+	var event: FreeFlightEvent = _events().now()
+	await _fly(20.0, func() -> bool: return _director().ships.in_transit == 0 and not _director().alive().is_empty())
+	await _fly(2.0)
+	main.services.player_died.emit()
+	var raiders: Array[Combatant] = _director().alive()
+	assert_gt(raiders.size(), 0)
+	var far: Vector3 = main.ship.global_position + Vector3(0.0, 0.0, EncounterShips.FLOWN_OFF_M + 9000.0)
+	for i: int in raiders.size():
+		raiders[i].ship.reset_to(Transform3D(Basis.IDENTITY, far + Vector3(200.0 * i, 0.0, 0.0)))
+	await _fly(EncounterWatch.OUT_S + 4.0)
+	assert_gt(raiders[0].ship.global_position.distance_to(main.ship.global_position), EncounterShips.FLOWN_OFF_M, "still a long way off")
+	assert_eq(_events().now(), event, "but they are on their way to him")
+	assert_eq(_line(&"raid_over"), "", "so nobody says that he is clear")
+
+
+func test_a_raid_whose_time_is_up_leaves_him_warned() -> void:
+	await _start()
+	assert_true(_director().start(_raid(false)))
+	await _fly(10.0)
+	_events().end(_events().now(), FreeFlightEvent.OVER)
+	await _fly(20.0, func() -> bool: return not _line(&"raid_over").is_empty())
+	assert_string_ends_with(_line(&"raid_over"), "Raiders are still about. Stay alert.")
+
+
+func test_raiders_after_him_near_babylon_five_are_no_attack_on_it() -> void:
+	await _start()
+	var station: Station = main.services.standing.babylon()
+	var counted := func() -> bool:
+		return main.services.standing._scene.parties().any(func(p: StandingFights.Party) -> bool: return p.marker == station.targetable)
+	assert_true(_director().start(_raid(false)))
+	assert_false(counted.call(), "the raid is on him")
+	station.grid.alert.alerted = true
+	main.station_commands._call_attack()
+	assert_ne(main.station_commands.last_line, "All fighters: Babylon 5 is under attack. Defend the station.")
+	assert_eq(FreeFlightEvents.hunters(main.services), [Factions.RAIDERS] as Array[StringName], "nobody asks him to join in")
+	_events().clear()
+	assert_true(_run("traffic raid 3").ok)
+	assert_true(counted.call(), "now it is")
+	assert_eq(FreeFlightEvents.hunters(main.services), [] as Array[StringName])
+	main.station_commands._call_attack()
+	assert_eq(main.station_commands.last_line, "All fighters: Babylon 5 is under attack. Defend the station.")
+
+
+func test_control_says_how_far_and_names_ships_as_people_do() -> void:
+	assert_eq(FreeFlightCalls.kilometers(400.0), "1 kilometer")
+	assert_eq(FreeFlightCalls.kilometers(1400.0), "1 kilometer")
+	assert_eq(FreeFlightCalls.kilometers(11200.0), "11 kilometers")
+	assert_eq(StandingCalls.named("EAS Agamemnon"), "the EAS Agamemnon")
+	assert_eq(StandingCalls.named("Earthforce One"), "Earthforce One")
+	assert_eq(StandingCalls.named("Babylon 5"), "Babylon 5")
+
+
+func test_what_killed_him_shows_no_longer_than_he_is_dead() -> void:
+	var lines: Dictionary = JsonFile.load_checked(FreeFlightCalls.PATH)["data"]
+	assert_lte(float(lines["killed_by"]["shown_s"]), DestructionDirector.RESPAWN_DELAY_S)
 
 func test_control_has_no_word_for_a_renegade() -> void:
 	await _start()

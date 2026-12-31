@@ -82,15 +82,16 @@ func ending() -> StringName:
 	return &""
 
 
-## Whether none of `group`'s warships is in play any more.
+## Whether none of `group`'s big ships is in play any more, but for a liner that raiders have stopped for good.
 static func is_out(group: FleetGroup) -> bool:
-	return group.live_capitals().is_empty()
+	return group.live_capitals().all(StoppedShips.is_given_up)
 
 
 ## Whether one of its warships was lost, rather than left.
 static func is_lost(group: FleetGroup) -> bool:
 	return group.capitals.any(func(ship: Variant) -> bool:
-		return not is_instance_valid(ship) or JumpCapability.is_destroyed(ship as Node) or (ship as CapitalShip).is_hulk())
+		return not is_instance_valid(ship) or JumpCapability.is_destroyed(ship as Node) or (ship as CapitalShip).is_hulk() \
+				or StoppedShips.is_given_up(ship as Node))
 
 
 ## How near the player is to the nearest ship of the `side`th side, m; INF with none in play.
@@ -125,7 +126,7 @@ func _say(call: Dictionary) -> void:
 		by = StringName("captain_%d_%s" % [_groups[side].get_instance_id(), colors])
 		_by._ensure_speaker(by, "Captain of the %s" % label, label, colors)
 	var far: float = near_m(0)
-	var text: String = str(call["text"]).format({"ship": _name(0), "other": _name(1), "km": maxi(roundi(far / 1000.0), 1) if far < INF else 0})
+	var text: String = str(call["text"]).format({"ship": _name(0), "other": _name(1), "km": FreeFlightCalls.kilometers(far) if far < INF else ""})
 	if asks:
 		objective.asked_by = text
 	_by._say(SPOKEN, by, text)

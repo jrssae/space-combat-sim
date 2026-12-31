@@ -5,11 +5,12 @@ extends RefCounted
 ## the smaller encounters' schedule (`EncounterPlan`) is the same with and without them.
 ##
 ## The file: `first_s` and `gap_s` ([least, most]: the wait for the first event, and from one's end to the next), `capital_pilot` (the pace
-## while the player flies a capital: its own `first_s` and `gap_s`, `fights_per_passer`, how many events with a fight come for each
-## without, the first always one, and `raid_room_s`, how long before the next no raid begins any more), and `events`, each
+## while the player flies a capital: its own `first_s` and `gap_s`, from one fight's end to the next fight whoever passes between them,
+## `fights_per_passer`, how many fights come for each event without one, and `raid_room_s`, how long before the next fight nothing else begins
+## any more), and `events`, each
 ## `{id, name, switch, weight, call, calls, objective, stay_s, near_m, apart_m, feud, sides}`:
 ## - `switch`: the free flight switch it follows (`raid` enemy encounters, `patrol` allied patrols, `traffic` civilian traffic).
-## - `call`: what Babylon Control tells everyone as it begins; `{km}` is how far off it is.
+## - `call`: what Babylon Control tells everyone as it begins; `{km}` is how far off it is, with its unit.
 ## - `calls`: what is said later, each `{on, side, after_s, by, near, text}`: `after_s` after `on` (`ONS`, `CapitalEventStory`) by `control` or by
 ##   `side0`'s or `side1`'s captain. `{ship}` and `{other}` are the two sides' first ships. With `near`, only when the player has been near by then,
 ##   or (`false`) has not.
@@ -110,19 +111,21 @@ static func _pilot(raw: Variant, where: String) -> Variant:
 			"raid_room_s": float((raw as Dictionary).get("raid_room_s", 0.0))}
 
 
-## Whether a side of `event` that is sure to come fights.
+## Whether `event` is sure to be a fight: a side that comes with it, always, fights.
 static func is_fight(event: Dictionary) -> bool:
-	return (event["sides"] as Array).any(func(side: Dictionary) -> bool: return side["does"] == FIGHT and float(side["share"]) >= 1.0)
+	return (event["sides"] as Array).any(func(side: Dictionary) -> bool:
+		return side["does"] == FIGHT and float(side["share"]) >= 1.0 and side["joins"] != NEAR)
 
 
-## Whether `event` is something for the player to act on: one with a fight or a part for him. Warships that only pass are none.
-static func is_event(event: Dictionary) -> bool:
-	return is_fight(event) or not (event["objective"] as Dictionary).is_empty()
+## Whether `event`, of whose sides `come` do, is something for the player to act on: one with a fight or a part for him. Warships that
+## only pass are none, nor is a convoy that nobody is after this time.
+static func is_event(event: Dictionary, come: int) -> bool:
+	return is_fight(event) or not (event["objective"] as Dictionary).is_empty() and int(event["objective"]["of"]) < come
 
 
-## Whether the `index`th event while the player flies a capital is a fight: the first, and `per_passer` for each other one.
-static func wants_fight(seed_value: int, index: int, per_passer: float) -> bool:
-	return index == 0 or unit(seed_value, index, Salt.FIGHTS) * (per_passer + 1.0) < per_passer
+## Whether ships that only pass come before the `index`th fight of a capital's captain: with one fight in `per_passer`, never the first.
+static func passes_before(seed_value: int, index: int, per_passer: float) -> bool:
+	return index > 0 and unit(seed_value, index, Salt.FIGHTS) * per_passer < 1.0
 
 
 ## Those of `events` with a fight, or those without; all of them when there are none such.

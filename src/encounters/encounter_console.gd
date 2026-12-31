@@ -34,15 +34,15 @@ static func register(director: EncounterDirector) -> void:
 		&"waiting": {"get": func() -> String: return director.waiting.summary() if director.waiting != null else "none",
 				"doc": "An event held by the cap or the pools"},
 		&"started": {"get": func() -> int: return director.events_started, "doc": "Events started so far"},
-		&"released": {"get": func() -> int: return director.ships_released, "doc": "Ships returned to their pools so far"},
+		&"released": {"get": func() -> int: return director.ships.released_count, "doc": "Ships returned to their pools so far"},
 		&"last_event": {"get": func() -> String: return director.last_event.summary() if director.last_event != null else "none",
 				"doc": "The last event started"},
-		&"check_work": {"get": func() -> int: return director.check_work,
+		&"check_work": {"get": func() -> int: return director.ships.check_work,
 				"doc": "Ships the last release check looked at (its own, never every ship in play)"},
 		&"build_ms": {"get": func() -> int: return director.build_ms, "unit": "ms", "doc": "Time the pools took to build"},
 		&"gate_events": {"get": func() -> int: return director.gate_events,
 				"doc": "Events that came out of or left through the jumpgate (M6-T14)"},
-		&"gate_in_transit": {"get": func() -> int: return director.in_transit,
+		&"gate_in_transit": {"get": func() -> int: return director.ships.in_transit,
 				"doc": "Ships waiting for the jumpgate's arrival vortex to open"},
 	}), director)
 

@@ -256,13 +256,13 @@ func test_each_launch_draws_a_cut_and_a_pinned_seed_repeats_it() -> void:
 		cuts.append(main.launches._cut_text().split(": ")[1])
 		DebugConsole.registry.execute("launch skip")
 		assert_true(await _until(func() -> bool: return not main.launches.locks_controls(), 900))
-	assert_eq(main.launches.launch_count, 4, "four player launches this run")
+	assert_eq(main.launches.films.launch_count, 4, "four player launches this run")
 	assert_ne(cuts[0], cuts[1], "the next launch draws another cut")
 	DebugConsole.registry.execute("launch seed 4242")
 	var fresh := LaunchCut.new(main.launches.profile)
 	var expected: String = ", ".join(fresh.pick(4242).map(func(e: Dictionary) -> String: return "%s %s" % [e["phase"], e["variant"]]))
 	var seeded := LaunchCut.new(main.launches.profile)
-	main.launches.cut = seeded  # fresh bags, as a new scenario run has
+	main.launches.films.cut = seeded  # fresh bags, as a new scenario run has
 	assert_true(await _until(func() -> bool: return main.launches.launches.all(
 			func(l: Dictionary) -> bool: return l["wing"] != "alpha"), 1800), "Alpha's launch is over")
 	assert_eq(main.launches.launch_player("alpha", 4, false), "")
@@ -279,7 +279,7 @@ func test_seeded_launches_never_cut_to_nearly_the_same_angle() -> void:
 	assert_true(await _until(func() -> bool: return not main.launches.locks_controls(), 900), "the start's launch is over")
 	var checked: int = 0
 	for k: int in 4:
-		main.launches.cut_seed = 1000 + 37 * k
+		main.launches.films.cut_seed = 1000 + 37 * k
 		main.camera_rig.cuts.clear()
 		var wing: String = ["zeta", "beta", "delta", "zeta"][k]
 		assert_eq(main.launches.launch_player(wing, 2 + k % 2, false), "", "launch %d from %s" % [k, wing])
@@ -287,9 +287,9 @@ func test_seeded_launches_never_cut_to_nearly_the_same_angle() -> void:
 				1500), "launch %d is over" % k)
 		var cuts: Array[Dictionary] = main.camera_rig.cuts.between_shots()
 		checked += cuts.size()
-		gut.p("seed %d: %s" % [main.launches.cut_seed, "; ".join(cuts.map(func(c: Dictionary) -> String: return c["text"]))])
-		assert_eq(CutLog.same_angle(cuts), PackedStringArray(), "seed %d: every cut lands on a new angle" % main.launches.cut_seed)
-	main.launches.cut_seed = -1
+		gut.p("seed %d: %s" % [main.launches.films.cut_seed, "; ".join(cuts.map(func(c: Dictionary) -> String: return c["text"]))])
+		assert_eq(CutLog.same_angle(cuts), PackedStringArray(), "seed %d: every cut lands on a new angle" % main.launches.films.cut_seed)
+	main.launches.films.cut_seed = -1
 	assert_gt(checked, 8, "the launches cut between their shots")
 
 

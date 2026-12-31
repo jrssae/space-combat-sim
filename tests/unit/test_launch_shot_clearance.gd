@@ -163,7 +163,7 @@ func test_every_launch_shot_keeps_the_camera_clear_of_the_walls() -> void:
 # The exterior shots of the player's launch and the squadron launch's shots filmed from a door or a fighter (M8-T03); those
 # placed on the formation or the station are far out.
 func test_every_exterior_launch_shot_keeps_the_camera_clear_of_the_walls() -> void:
-	for path: String in [LaunchDirector.EXTERIOR_PATH, SquadronLaunch.DEFAULT_PATH]:
+	for path: String in [LaunchFilms.EXTERIOR_PATH, SquadronLaunch.DEFAULT_PATH]:
 		var made: Dictionary = LaunchProfile.load_file(path)
 		assert_true(bool(made["ok"]), str(made.get("error", "")))
 		if bool(made["ok"]):
@@ -214,7 +214,7 @@ func test_no_launch_shot_puts_the_camera_in_a_parked_fighter() -> void:
 		var box: AABB = MeshAssets.for_asset(ShipCatalog.hull_spec(type).asset_id).get_aabb().grow(PARKED_CLEAR_M)
 		for timeline: Dictionary in alone:
 			var parked: Array[Transform3D] = _parked(timeline["wing"], timeline["door"])
-			for path: String in [LaunchProfile.DEFAULT_PATH, LaunchDirector.EXTERIOR_PATH]:
+			for path: String in [LaunchProfile.DEFAULT_PATH, LaunchFilms.EXTERIOR_PATH]:
 				var shots: LaunchProfile = LaunchProfile.load_file(path)["profile"]
 				for index: int in shots.phases.size():
 					var phase: Dictionary = shots.phases[index]

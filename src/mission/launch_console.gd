@@ -14,7 +14,7 @@ static func register(director: LaunchDirector) -> void:
 		&"handoff": {"get": func() -> String: return _handoff_text(director), "doc": "The player's last hand-off: bay, speed against the station, skipped or played"},
 		&"start_bay": {"get": func() -> String: return director.start_bay, "doc": "The scenario's launch bay (player.launch_bay), or empty"},
 		&"cut": {"get": director.camera.cut_text, "doc": "The player's last launch's camera cut: its seed and each phase's shot variant (a phase left out is missing)"},
-		&"launches": {"get": func() -> int: return director.launch_count, "type": TYPE_INT, "doc": "Player launches this scenario run (seeds the cuts)"},
+		&"launches": {"get": func() -> int: return director.films.launch_count, "type": TYPE_INT, "doc": "Player launches this scenario run (seeds the cuts)"},
 		&"squadron": {"get": func() -> String: return director.squadron.describe() if director.squadron != null else "none",
 				"doc": "The squadron-launch cinematic (M8-T03): its stage and how many of the squadron are on their slots"},
 	}), director)
@@ -57,12 +57,12 @@ static func _run(director: LaunchDirector, args: Dictionary) -> ConsoleResult:
 		return _preview(director, str(args[&"b"]) if args[&"b"] != null else "")
 	if a == "seed":
 		if b == "off":
-			director.cut_seed = -1
+			director.films.cut_seed = -1
 			return ConsoleResult.line("launch cuts seeded per launch")
 		if not b.is_valid_int() or int(b) < 0:
 			return ConsoleResult.failure("launch seed <n|off>")
-		director.cut_seed = int(b)
-		return ConsoleResult.line("launch cuts seeded with %d" % director.cut_seed)
+		director.films.cut_seed = int(b)
+		return ConsoleResult.line("launch cuts seeded with %d" % director.films.cut_seed)
 	if a == "skip":
 		if director.player_launch().is_empty() and (director.squadron == null or not director.squadron.running()):
 			return ConsoleResult.failure("launch skip: the player is not launching")
@@ -97,7 +97,7 @@ static func _preview(director: LaunchDirector, id: String) -> ConsoleResult:
 	if director.camera.filmed.is_empty():
 		return ConsoleResult.failure("launch preview: no player launch to film")
 	var ids := PackedStringArray()
-	for bag: LaunchCut in [director.cut, director.exterior_cut, director.squadron_cut]:
+	for bag: LaunchCut in [director.films.cut, director.films.exterior_cut, director.films.squadron_cut]:
 		if bag == null:
 			continue
 		for phase: Dictionary in bag.profile.phases:

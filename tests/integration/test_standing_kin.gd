@@ -173,6 +173,9 @@ func test_babylon_control_asks_him_to_the_stations_defense() -> void:
 	await _ticks(2)
 	await _capital(&"raider_strike_carrier", 2500.0, 2500.0)
 	await _ticks(70)
+	assert_eq(standing.last_line, "", "raiders near it are no raid on it")
+	assert_true(_console("traffic raid 3").ok)
+	await _ticks(70)
 	assert_true(_said("join_in"), standing.last_line)
 	assert_string_contains(standing.last_line, "Babylon Control")
 

@@ -1,8 +1,9 @@
 class_name EncounterWatch
 extends RefCounted
 ## When a raid is over, looked at once a second by `FreeFlightEvents`: every ship it sent is destroyed, home, adrift, or
-## farther than `EncounterDirector.FLOWN_OFF_M` from what it came for, for `OUT_S`; or the civilian it was after is lost or safe. A raid
-## on the player is lost with his ship, however far from it he comes back.
+## farther than `EncounterShips.FLOWN_OFF_M` from what it came for, for `OUT_S`; or the civilian it was after is lost or safe. A raid
+## on the player goes on when it has destroyed his ship, for the raiders come after the next one, which may start far from them: it is
+## over once they are down, home, or released, and lost.
 ## A ship still on its carrier's cradles or on its way in has not come yet; when none has after `COME_S`, none will.
 
 ## How long each kind may last, s.
@@ -53,23 +54,25 @@ static func begin(director: EncounterDirector, e: EncounterEvent, station: Stati
 	event.entry = e.entry
 	event.by_gate = e.by_gate
 	event.attackers = func() -> Array[Combatant]: return director.ships_of(e.index)
-	watch._on_the_way = func() -> bool: return director.in_transit > 0
+	watch._on_the_way = func() -> bool: return director.ships.in_transit > 0
 	watch._event = weakref(event)
 	if director.raids.wanted(e) == 0:  # the player flies a small ship: more come should he change to a big one
 		watch._reinforce = func() -> StringName: return director.raids.reinforce(e, station, target)
 	if kind == FreeFlightEvent.RAID and target == null:
-		services.player_died.connect(watch.lose_player, CONNECT_ONE_SHOT)
+		event.hunts = Factions.RAIDERS
+		services.player_died.connect(watch.lose_player)
 	director.events.begin_event(event)
 
 
-## The raid's prey was the player, and his ship is destroyed.
+## The raid's prey was the player, and his ship is destroyed: they have their full time again for the next one.
 func lose_player() -> void:
-	_player_lost = true
+	var event: FreeFlightEvent = _event.get_ref()
+	if event != null and event.how.is_empty():
+		_player_lost = true
+		event.most_s = event.age_s() + float(MOST_S[event.kind])
 
 
 func step() -> StringName:
-	if _player_lost:
-		return FreeFlightEvent.LOST
 	var fate: StringName = _civilian.fate() if _civilian != null else &""
 	if not fate.is_empty():
 		if fate == FreeFlightEvent.LOST:
@@ -81,7 +84,8 @@ func step() -> StringName:
 		_bring_more()
 	var ships: Array[Combatant] = _ships.call()
 	var center: Vector3 = _center.call()
-	var active: bool = ships.any(func(c: Combatant) -> bool: return is_active(c, center)) or (_on_the_way.is_valid() and _on_the_way.call())
+	var reach_m: float = INF if _player_lost else EncounterShips.FLOWN_OFF_M
+	var active: bool = ships.any(func(c: Combatant) -> bool: return is_active(c, center, reach_m)) or (_on_the_way.is_valid() and _on_the_way.call())
 	var now_s: float = SimClock.now()
 	if active:
 		_came = true
@@ -93,7 +97,9 @@ func step() -> StringName:
 		return &""
 	if _out_since_s < 0.0:
 		_out_since_s = now_s
-	return FreeFlightEvent.WON if now_s - _out_since_s >= OUT_S else &""
+	if now_s - _out_since_s < OUT_S:
+		return &""
+	return FreeFlightEvent.LOST if _player_lost else FreeFlightEvent.WON
 
 
 # Raiders whose prey is lost have what they came for: they stay with it no longer.
@@ -119,7 +125,7 @@ func _bring_more() -> void:
 	FreeFlightEvents.of(_services).grew.emit(event, how)
 
 
-## Whether `c` still flies about what it came for.
-static func is_active(c: Combatant, center: Vector3) -> bool:
+## Whether `c` still flies, at most `reach_m` from what it came for.
+static func is_active(c: Combatant, center: Vector3, reach_m: float) -> bool:
 	return is_instance_valid(c.ship) and (c.damageable.is_active() or c.ship.has_meta(TierDirector.TIER_META)) and not c.ship.adrift \
-			and not c.ship.has_meta(CarrierDock.DOCKED_META) and TierDirector.flying_position(c.ship).distance_to(center) <= EncounterDirector.FLOWN_OFF_M
+			and not c.ship.has_meta(CarrierDock.DOCKED_META) and TierDirector.flying_position(c.ship).distance_to(center) <= reach_m
