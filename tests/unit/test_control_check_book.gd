@@ -9,20 +9,21 @@ const D79_CHECKS: Array[StringName] = [
 	&"strafe_down", &"assist_off", &"assist_on", &"brake",
 	&"camera_to_chase", &"camera_to_cockpit", &"free_look", &"running_lights",
 	&"autotrack", &"interact",
-	&"target_menu",
+	&"target_menu", &"pick_objective", &"pick_ally",
 	&"target_next", &"fire_linked", &"fire_alternating",
 	&"wing_form", &"wing_attack", &"wing_cover",
+	&"target_station", &"grid_on",
 	&"come_to_rest", &"target_gate",
 ]
 ## When each check passes unasked: its goal holds as it opens, the move was shown earlier in the training, conditions of its own,
-## or never (the two drones the attack order is about have only just come).
+## or never (the instructor picked as an ally is the lesson's other half; the two drones the attack order is about have only just come).
 const ALREADY: Dictionary = {
 	"holds": [&"autotrack_off", &"assist_off", &"assist_on", &"camera_to_chase", &"camera_to_cockpit", &"autotrack", &"target_menu",
-			&"fire_linked", &"fire_alternating", &"come_to_rest", &"target_gate"],
+			&"pick_objective", &"fire_linked", &"fire_alternating", &"grid_on", &"come_to_rest", &"target_gate"],
 	"shown": [&"pitch", &"yaw", &"roll", &"main_pods", &"retros", &"strafe_left", &"strafe_right", &"strafe_up", &"strafe_down",
 			&"brake", &"free_look", &"running_lights", &"interact"],
-	"conditions": [&"target_next", &"wing_form", &"wing_cover"],
-	"never": [&"wing_attack"],
+	"conditions": [&"target_next", &"wing_form", &"wing_cover", &"target_station"],
+	"never": [&"pick_ally", &"wing_attack"],
 }
 
 var book: ControlCheckBook
@@ -42,7 +43,7 @@ func test_each_check_has_a_label_real_actions_and_its_own_hint_line() -> void:
 	var lines: Dictionary = {}
 	for id: StringName in book.ids():
 		var check: ControlCheck = book.make(id)
-		assert_eq(check.label, check.label.to_upper(), "%s: the HUD's capitals" % id)
+		assert_eq(check.title(), check.title().to_upper(), "%s: the HUD's capitals" % id)
 		for action: StringName in check.actions:
 			assert_true(InputMap.has_action(action), "%s: %s is an input action" % [id, action])
 		assert_eq(check.hint_line, StringName("check_%s" % id), "%s: its line in the dialog file" % id)

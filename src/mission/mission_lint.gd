@@ -12,7 +12,7 @@ extends RefCounted
 const CHECKS: Array[StringName] = [&"loads", &"steps", &"dialog", &"words", &"cinematics", &"actors", &"anchor"]
 
 const _LITERAL: String = "&?\"((?:[^\"\\\\]|\\\\.)*)\""
-const _SAY: String = "\\b(?:say|dialog_finished)\\(\\s*" + _LITERAL
+const _SAY: String = "\\b(?:say|brief|dialog_finished)\\(\\s*" + _LITERAL
 const _ELSE: String = "^\\s*if\\b.*\\belse\\s+&?\"([^\"]+)\""
 const _CINEMATIC: String = "\\bcinematic\\(\\s*" + _LITERAL
 const _TYPE: String = "\"type\"\\s*:\\s*\"([^\"]+)\""
@@ -31,6 +31,7 @@ var _scenario: Dictionary = {}
 var _block: Dictionary = {}
 var _script_path: String = ""
 var _script_lines: PackedStringArray = PackedStringArray()
+var _ahead: Array[StringName] = []
 var _reader: MissionScriptReader = MissionScriptReader.new(PackedStringArray())
 
 
@@ -144,6 +145,7 @@ func _check_steps() -> void:
 		_add(_script_path, 1, &"steps", "does not extend MissionScript")
 		return
 	var script: MissionScript = made
+	_ahead = script.ahead_lines()
 	if script.steps().is_empty():
 		_add(_script_path, _script_line_of("func steps("), &"steps", "steps() lists no step")
 		return
@@ -163,6 +165,8 @@ func _check_dialog() -> void:
 		var trigger: Dictionary = raw
 		if trigger.get("kind") == "dialog_finished" and trigger.get("line") is String:
 			said.append({"id": trigger["line"], "file": _path, "line": _line_in(_text, "\"%s\"" % trigger["line"])})
+	for id: StringName in _ahead:
+		said.append({"id": String(id), "file": _script_path, "line": _script_line_of("&\"%s\"" % id)})
 	var closing: Dictionary = _block.get("closing_lines", {})
 	var reasons: PackedStringArray = _end_reasons()
 	for reason: Variant in closing:

@@ -72,6 +72,12 @@ func _press(action: StringName) -> void:
 	await _ticks(2)
 
 
+# The pilot touches the stand-in pad, or the keyboard, without flying anything.
+func _use(keyboard: bool) -> void:
+	source.hold(InputAdapter.TOGGLE_OVERLAY, 0.01, keyboard)
+	source.release(InputAdapter.TOGGLE_OVERLAY)
+
+
 # Where the scenario's point `at` (metres from its origin) is in the scene now.
 func _distance_to(at: Vector3) -> float:
 	return main.ship.global_position.distance_to(_local(at))

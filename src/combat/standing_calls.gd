@@ -110,7 +110,4 @@ static func named(ship: String) -> String:
 
 ## `line` with `fill`'s words in it, the "the" before a ship's name written large where a sentence begins.
 static func filled(line: String, fill: Dictionary) -> String:
-	var out: String = line.format(fill)
-	for stop: String in [".", "!", "?"]:
-		out = out.replace(stop + " the ", stop + " The ")
-	return out if out.is_empty() else out[0].to_upper() + out.substr(1)
+	return Sentences.fill(line, fill)

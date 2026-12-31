@@ -49,6 +49,8 @@ const _ID_PATTERN: String = "^[a-z0-9_]+$"
 var id: StringName = &""
 ## What the hint asks for, in the HUD's capitals (`FIRE BOTH MAIN PODS`).
 var label: String = ""
+## `label` with the menu entries it names spelled out as the check was asked for (`MenuPath`); "" before.
+var asked: String = ""
 var actions: Array[StringName] = []
 var press: StringName = &"press"
 var pad_extra: String = ""
@@ -174,6 +176,11 @@ func is_already_done(sample: ControlCheckSample, shown: bool) -> bool:
 		HOLDS:
 			return sample.speed_mps() <= stop_mps and not sample.state.is_empty() if kind == BRAKE else _all_hold(when, sample)
 	return not already_when.is_empty() and _all_hold(already_when, sample)
+
+
+## What the hint shows.
+func title() -> String:
+	return asked if not asked.is_empty() else MenuPath.resolve(label, MenuPath.LABEL)
 
 
 ## Passes the check without the player (a skipped step, the console's `checks pass`).

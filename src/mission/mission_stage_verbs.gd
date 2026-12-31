@@ -189,6 +189,13 @@ func demo(ship_name: String, demo_name: StringName) -> void:
 	_report("demo", _world.stage.fly(ship_name, [], Route.DEFAULT_CRUISE_MPS, false, demo_name) if _world.stage != null else "")
 
 
+## Switches Babylon 5's defense grid on or off, unannounced.
+func station_grid(on: bool) -> void:
+	_journal.append("station_grid %s" % ("on" if on else "off"))
+	if _world.stage != null:
+		_report("station_grid", "" if _world.stage.facts.services.station_commands.set_grid(on) else "no station with a grid here")
+
+
 ## Gives the AI ship `ship_name` a pilot of `profile` (`AiProfile.PATHS`); "" gives it back the pilot it had.
 func pilot(ship_name: String, profile: String) -> void:
 	_journal.append("pilot %s %s" % [ship_name, profile if not profile.is_empty() else "own"])

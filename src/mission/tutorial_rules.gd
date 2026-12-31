@@ -7,9 +7,10 @@ const DEFAULT_PATH: String = "res://data/missions/tutorial_rules.json"
 const EXEMPLARY: StringName = &"exemplary"
 const PAR: StringName = &"par"
 const BELOW_PAR: StringName = &"below_par"
+const BUOY_STRUCK: StringName = &"buoy_struck"
 const BUOY_DESTROYED: StringName = &"buoy_destroyed"
 ## Best first.
-const RATINGS: Array[StringName] = [EXEMPLARY, PAR, BELOW_PAR, BUOY_DESTROYED]
+const RATINGS: Array[StringName] = [EXEMPLARY, PAR, BELOW_PAR, BUOY_STRUCK, BUOY_DESTROYED]
 
 ## The instructor's own time round the course, s, and how far over it still rates exemplary and par (0.10: within 10 %).
 var instructor_time_s: float = 60.0
@@ -21,6 +22,8 @@ var leader_max_civilians_lost: int = 0
 ## Raiders through the jumpgate, and the number the strike carrier launches.
 var gate_raiders: int = 6
 var carrier_raiders: int = 8
+## This near a carrier leaving by its own jump point, or that point, the player is warned of it, m.
+var carrier_point_warn_m: float = 5000.0
 
 
 ## The rules in `path`: `{ok: true, rules}` or `{ok: false, error}`.
@@ -43,6 +46,7 @@ static func from_dict(data: Dictionary, source: String = "tutorial rules") -> Di
 	rules.leader_max_civilians_lost = int(leader.get("max_civilians_lost", rules.leader_max_civilians_lost))
 	rules.gate_raiders = int(raid.get("gate_raiders", rules.gate_raiders))
 	rules.carrier_raiders = int(raid.get("carrier_raiders", rules.carrier_raiders))
+	rules.carrier_point_warn_m = float(raid.get("carrier_point_warn_m", rules.carrier_point_warn_m))
 	if rules.instructor_time_s <= 0.0:
 		return {"ok": false, "error": "%s: course.instructor_time_s must be above 0" % source}
 	if rules.exemplary_within < 0.0 or rules.par_within < rules.exemplary_within:
@@ -60,10 +64,12 @@ func par_time_s() -> float:
 	return instructor_time_s * (1.0 + par_within)
 
 
-## How a run of the course rates: a destroyed buoy is the worst whatever the time.
-func rating(time_s: float, buoy_destroyed: bool) -> StringName:
+## How a run of the course rates: a buoy destroyed is the worst whatever the time, then one the ship ran into and left standing.
+func rating(time_s: float, buoy_destroyed: bool, buoy_struck: bool = false) -> StringName:
 	if buoy_destroyed:
 		return BUOY_DESTROYED
+	if buoy_struck:
+		return BUOY_STRUCK
 	if time_s <= exemplary_time_s():
 		return EXEMPLARY
 	return PAR if time_s <= par_time_s() else BELOW_PAR

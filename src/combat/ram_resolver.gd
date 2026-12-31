@@ -53,6 +53,9 @@ extends Node
 ## A ram reached a hull; `info.applied` is set by then.
 signal ram_resolved(info: HitInfo)
 
+## The body `body_id` ran into the prop `prop_id` (a buoy, a rock), however lightly: a ram comes of it only when it was hard enough.
+signal prop_touched(body_id: int, prop_id: int)
+
 const LATE_PRIORITY: int = 210
 const KIND_CONTACT: String = "contact"
 const KIND_TUNNEL: String = "tunnelling"
@@ -409,6 +412,9 @@ func _resolve_swept(sim: SimCore, delta: float) -> void:
 		var second: Dictionary = _hull(j)
 		var hit: Dictionary = _sweep_pair(first, second, both_rigid)
 		if not hit.is_empty() and not _pass_each_other(_ids[i], _ids[j]) and tracker.swept_meeting(first["id"], second["id"]):
+			if not both_rigid:
+				var prop_second: bool = _rigid[j] == 0
+				prop_touched.emit(first["id"] if prop_second else second["id"], second["id"] if prop_second else first["id"])
 			_ram_swept(first, second, hit["point"], KIND_TUNNEL if both_rigid else KIND_PROP)
 
 

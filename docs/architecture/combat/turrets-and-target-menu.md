@@ -172,6 +172,11 @@ latches for the player's selection until it changes. `Targetable.role` (ship, ci
 it is set anew (`mission:<serial>`, `route:NAV n`); `Hud.final_input` lets the director settle the frame's waypoint after
 the mission's part. `HudInput.waypoint_id` marks the waypoint's radar contact.
 
+**Picked as an objective (Q713).** A pick carries the `section` it was made in. A target picked under OBJECTIVES has the objective's green
+box and the word OBJECTIVE (`HudInput.target_objective`, `TargetMenuDirector.marks_objective`) for as long as it is one, friend or foe; the same
+ship picked in another section, or with the target button, looks like what it is. A slice under OBJECTIVES has the objective's words first and what it
+leads to on the line below.
+
 **Subsystems (M10-T18, Q17; by kind since M10-T65, Q60).** Picking an identified capital on a ship ring opens a third ring
 instead of targeting it: WHOLE SHIP, then BRIDGE, REACTOR, ENGINES, LAUNCH BAYS, TURRETS, BEAM EMITTERS and MISSILES for the
 kinds it has (at most eight slices), each picked at once: a kind, never one part (ENGINES over "3 of 4 working"). A kind aims

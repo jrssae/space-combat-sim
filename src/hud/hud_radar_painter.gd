@@ -147,11 +147,11 @@ func paint_radar(f: HudFrame, surface: HudSurface, s: float, w: float) -> void:
 				else RadarMarks.filled_mesh(plot.shapes[i])
 		_canvas.draw_mesh(mesh, null, place, plot.colors[i])
 		_canvas.draw_arc(at_selected, 8.0 * k, 0.0, TAU, 20, plot.colors[i], w * 0.75)
-	# The waypoint's contact: a square bracket pair in the HUD's own colour, so no diamond means two things.
+	# The waypoint's contact: a square bracket pair in the waypoint's color, so no diamond means two things.
 	var wp: int = f.waypoint_radar_index
 	if wp >= 0 and wp < plot.point_units.size():
 		for bracket: PackedVector2Array in RadarMarks.waypoint_brackets(to_screen * plot.point_units[wp], 8.0 * k):
-			_canvas.draw_polyline(bracket, LINE_COLOR, w * 0.75)
+			_canvas.draw_polyline(bracket, f.waypoint_color, w * 0.75)
 
 
 # A station's hull under everything else: its shape in the category's color, bright at the edge alone and dark inside, so the rings,

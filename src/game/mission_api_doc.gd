@@ -16,13 +16,13 @@ const NOT_BUILDERS: Array[String] = ["from_dict", "validate"]
 
 ## The verb groups, in page order: title and the verbs under it. The one place that says what a script may call.
 const GROUPS: Array[Dictionary] = [
-	{"title": "Waits", "verbs": ["say", "wait", "until", "until_objective", "player_did", "cinematic", "check", "run_checks", "watch_checks"]},
+	{"title": "Waits", "verbs": ["say", "brief", "catch_up", "wait", "until", "until_objective", "player_did", "cinematic", "check", "run_checks", "watch_checks"]},
 	{"title": "World", "verbs": ["spawn", "depart", "send", "transient", "fly_route", "hold_route_end", "put", "dismiss", "fly",
 			"demo", "pilot", "join_flight", "leave_flight", "gather", "gate_point", "dock_at", "undock", "lay_minefield",
 			"spawn_fleet", "send_fleet_away"]},
 	{"title": "Objectives and HUD", "verbs": ["objective_add", "objective_subject", "objective_complete", "objective_fail", "waypoint", "show_hull",
-			"lock_controls", "end"]},
-	{"title": "Station", "verbs": ["launch_from", "launch_squadron", "tour", "traffic", "scramble", "raid_station",
+			"clock_start", "clock_strike", "clock_stop", "lock_controls", "end"]},
+	{"title": "Station", "verbs": ["launch_from", "launch_squadron", "tour", "traffic", "scramble", "raid_station", "station_grid",
 			"own_dock_offer"]},
 	{"title": "Capitals", "verbs": ["set_capital_orders", "set_cutscene_death", "set_player_standing"]},
 	{"title": "Queries", "verbs": ["time_s", "alive", "objective_state", "filled", "fact", "hold_of", "player_target", "noted"]},
@@ -32,7 +32,8 @@ const GROUPS: Array[Dictionary] = [
 ## Public methods the runner, the pause menu and the tests call; a script never does, so the page leaves them out.
 const RUNNER_ONLY: Array[String] = ["closing_line_for", "load_cinematics", "begin", "tick", "settle", "skip", "is_skipping", "goto",
 		"opening_skippable", "skip_opening", "player_destroyed", "station_destroyed", "release", "has_ended", "is_running", "step_name",
-		"step_index", "steps", "live_trigger_count", "watched", "skip_offered", "take_skip", "resume"]
+		"step_index", "steps", "live_trigger_count", "watched", "skip_offered", "take_skip", "resume", "remarks_said",
+		"name_menus_with"]
 
 const BEGIN: String = "<!-- generated:api -->"
 const END: String = "<!-- /generated:api -->"

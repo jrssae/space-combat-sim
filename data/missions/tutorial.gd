@@ -2,17 +2,21 @@ extends MissionScript
 ## The tutorial (M8 D79): a pilot new to Babylon 5 flies the check that qualifies a squadron leader. Until the alarm there
 ## are two ships, the instructor and the player (M8-T33): their launch is the opening cinematic, and it cuts to the two at
 ## rest in clear space 20 km off the station, where the lessons start: handling first (attitude, thrust, strafe, assist,
-## brake), the views and lights, the X button, a timed buoy course (its rating is the career remark), gunnery on unarmed
-## drones and wing orders, which the instructor takes as the player's wingman; then the station tour and a jump through
-## the gate. Nothing is flown behind the instructor before the controls are taught (the maintainer's play-test, 2026-11-21). As the
+## brake), the views and lights, the X button, the target menu's objectives, a timed buoy course (its rating is the career
+## remark), gunnery on unarmed drones, wing orders, which the instructor takes as the player's wingman, and an order to Babylon 5,
+## whose defense grid is off until then; then the station tour and a jump through the gate. Nothing is flown behind the instructor
+## before the controls are taught (the maintainer's play-test, 2026-11-21). As the
 ## player comes back out the raid begins, a surprise to everyone: six raiders through the gate, then a strike carrier with
 ## eight more. The whole wing launches at the alarm, in play: the player's two wingmen and nine more in flights of their
 ## own. The debrief is the first time the raid is discussed, and it gives the rank.
 ##
 ## `data/scenarios/tutorial.json` holds the buoys, the instructor, the flight and the objectives, `data/dialog/tutorial.json`
 ## every line, `data/missions/tutorial_rules.json` the grading. No check can be failed, and one the pilot has done before it is
-## asked for passes unasked (`already` in `data/checks/controls.json`); the pause menu skips the training
-## block. A checkpoint is saved after the flight checks, the course, the gunnery, the wing orders, the tour, the gate and the raid.
+## asked for passes unasked (`already` in `data/checks/controls.json`). A line about a step is a `brief`, so a player who is ahead of the
+## instructor's voice does not hear it: he gets one of `AHEAD` instead. The pause menu skips the training block. A checkpoint is saved after
+## the flight checks, the course, the gunnery, the wing orders, the station's, the tour, the gate and the raid.
+##
+## The first objective leads to what the step at hand is about (`_lead_to`), and to nothing in between.
 
 const INSTRUCTOR: String = "INSTRUCTOR"
 const GATE: String = "JUMPGATE"
@@ -43,14 +47,20 @@ const LOOK_CHECKS: Array[StringName] = [&"free_look", &"running_lights"]
 ## The moves that count from the first lesson on: shown before the instructor comes to them, they are not asked for again.
 const PRACTICE: Array[StringName] = [&"pitch", &"yaw", &"roll", &"main_pods", &"retros", &"strafe_left", &"strafe_right",
 		&"strafe_up", &"strafe_down", &"brake", &"free_look", &"running_lights"]
+## Said in a line's place when the player has already done what it is about.
+const AHEAD: Array[StringName] = [&"instructor_ahead_1", &"instructor_ahead_2", &"instructor_ahead_3", &"instructor_ahead_4",
+		&"instructor_ahead_5"]
 ## The buoy course: the buoys in order (the scenario places them), and how near a pass counts.
 const COURSE: Array[String] = ["NAV 1", "NAV 2", "NAV 3", "NAV 4", "NAV 5"]
+const COURSE_LINES: Array[StringName] = [&"instructor_course_intro", &"instructor_course_cue", &"instructor_course_go"]
 const COURSE_AT: Array[Vector3] = [Vector3(-20000.0, 1500.0, -1500.0), Vector3(-21500.0, 1900.0, -3000.0),
 		Vector3(-20200.0, 1200.0, -4700.0), Vector3(-22200.0, 1700.0, -5500.0), Vector3(-21000.0, 1500.0, -7300.0)]
 const BUOY_PASS_M: float = 200.0
 ## A course "flown" faster than this was skipped, not flown: it counts as a par time (the maintainer, 2026-11-19), so it
 ## cannot make a squadron leader at once, and its remark is owed until the skip lands (`_owed_remark`).
 const COURSE_MIN_S: float = 5.0
+## The course is rated this long after its last buoy, s: one passed closely may still be hit.
+const COURSE_SETTLE_S: float = 1.5
 ## The drones: unarmed raider hulls on a slow track, released 1.7 km beyond the course's last buoy, where the pilot is.
 const DRONE: Dictionary = {"type": "raider_fighter", "anchor": "origin", "behaviour": {"type": "ai", "profile": "training_drone"}}
 const GUNNERY_DRONES: Array[String] = ["DRONE 1", "DRONE 2", "DRONE 3"]
@@ -92,8 +102,12 @@ var _rules: TutorialRules = null
 
 
 func steps() -> Array[StringName]:
-	return [&"launch", &"flight_checks", &"camera_lights", &"x_button", &"course", &"combat", &"wing_orders",
-			&"tour", &"jumpgate", &"raid", &"defense", &"debrief"]
+	return [&"launch", &"flight_checks", &"camera_lights", &"x_button", &"objective_menu", &"course", &"combat", &"wing_orders",
+			&"station_orders", &"tour", &"jumpgate", &"raid", &"defense", &"debrief"]
+
+
+func ahead_lines() -> Array[StringName]:
+	return AHEAD
 
 
 # Holding X through the launch hands the flight over at once.
@@ -111,6 +125,7 @@ func skip_block() -> Dictionary:
 func step_launch(m: MissionApi) -> void:
 	m.lock_controls(true)
 	m.own_dock_offer()
+	m.station_grid(false)  # the pilot switches it on in `station_orders`
 	m.say(&"control_launch_clear")  # not awaited: the lines play over the launch
 	m.say(&"instructor_welcome")
 	m.demo_requested.connect(_on_demo.bind(m))  # a bound method: a lambda holding `m` outlived a step cut short
@@ -127,59 +142,77 @@ func step_launch(m: MissionApi) -> void:
 # Handling, from rest: the turns, then thrust and the strafes, the assist off and on, the brake.
 func step_flight_checks(m: MissionApi) -> void:
 	m.watch_checks(PRACTICE)
-	await m.say(&"instructor_box")
-	await m.say(&"instructor_flight_intro")
+	await m.brief(&"instructor_box", PRACTICE)
+	await m.brief(&"instructor_flight_intro", PRACTICE)
 	for check: StringName in ATTITUDE_CHECKS:
 		await _auto_track_off(m)
 		await m.check(check)
 	await m.run_checks(THRUST_CHECKS)
-	await m.say(&"instructor_assist_drift")
+	await m.brief(&"instructor_assist_drift", [&"assist_on"])
 	await m.run_checks(ASSIST_CHECKS)
 	await m.say(&"instructor_flight_done")
 
 
-# The two views, asked for from the one the pilot is in, then free look and the lights.
+# The two views, asked for from the one the pilot is in (not of one who has switched them already), then free look and the lights.
 func step_camera_lights(m: MissionApi) -> void:
 	m.checkpoint("the views and lights")
-	await m.say(&"instructor_camera_intro")
-	await m.run_checks(VIEW_FROM_COCKPIT if m.fact(&"cockpit_view") >= 1.0 else VIEW_FROM_CHASE)
+	await m.brief(&"instructor_camera_intro", TriggerSpec.fact(&"view_switches", 1.0))
+	if m.fact(&"view_switches") < 1.0:
+		await m.run_checks(VIEW_FROM_COCKPIT if m.fact(&"cockpit_view") >= 1.0 else VIEW_FROM_CHASE)
 	await m.run_checks(LOOK_CHECKS)
 
 
 # What X does: a tap tracks, a hold runs the target's interaction (flown for real at the gate). The instructor is the target: a
 # buoy picked in the menu is only a waypoint. Tracking goes off again, or the pilot could not turn onto the course.
 func step_x_button(m: MissionApi) -> void:
-	await m.say(&"instructor_x_intro")
-	await m.say(&"instructor_x_more")
+	_lead_to(m, [INSTRUCTOR])
+	await m.brief(&"instructor_x_intro", [&"autotrack"])
+	await m.brief(&"instructor_x_more", [&"autotrack"])
 	await m.run_checks([&"target_menu", &"autotrack"])
 	await _auto_track_off(m)
 	m.watch_checks([])  # the last of the moves is behind: no more to look out for
 
 
-# The timed buoy course; its rating is the instructor's career remark and counts toward the qualification.
+# The target menu's objectives against its other sections, on one ship: the instructor is the goal of this step, and an ally.
+func step_objective_menu(m: MissionApi) -> void:
+	_lead_to(m, [INSTRUCTOR])
+	await m.brief(&"instructor_objectives_intro", [&"pick_objective"])
+	await m.run_checks([&"pick_objective", &"pick_ally"])
+	await m.say(&"instructor_objectives_done")
+	await _auto_track_off(m)
+
+
+# The timed buoy course; its rating is the instructor's career remark and counts toward the qualification. The pilot may start while the
+# instructor still talks about it.
 func step_course(m: MissionApi) -> void:
-	m.waypoint(COURSE[0])
-	await m.say(&"instructor_course_intro")
-	await m.say(&"instructor_course_cue")
+	_mark_buoy(m, 0)
 	m.fly(INSTRUCTOR, [COURSE_AT[-1] + COURSE_WAIT], LEAD_MPS)
-	m.say(&"instructor_course_go")
-	var buoys_before: float = m.fact(&"buoys_lost")
+	for line: StringName in COURSE_LINES:
+		m.say(line)  # not awaited: the first buoy ends them
+	var lost: float = m.fact(&"buoys_lost")
+	var struck: float = m.fact(&"buoys_struck")
 	await m.until(_buoy(m, 0))
-	var started_s: float = m.time_s()
+	m.catch_up(COURSE_LINES)
+	m.clock_start(_grading().exemplary_time_s(), _grading().par_time_s())
+	m.when(TriggerSpec.fact(&"buoys_lost", lost + 1.0), m.clock_strike)
+	m.when(TriggerSpec.fact(&"buoys_struck", struck + 1.0), m.clock_strike)
 	m.say(&"instructor_course_clock")
 	for i: int in range(1, COURSE.size()):
-		m.waypoint(COURSE[i])
+		_mark_buoy(m, i)
 		await m.until(_buoy(m, i))
+		m.catch_up([&"instructor_course_clock"])
 	m.waypoint(null)
+	_lead_to(m, [])
 	m.gather([INSTRUCTOR], MissionKit.at(m, COURSE_AT[-1] + COURSE_WAIT))
-	var time_s: float = m.time_s() - started_s
+	var time_s: float = m.clock_stop()
+	await m.wait(COURSE_SETTLE_S)
 	if m.noted(&"course") != null:
 		return  # a restart from the checkpoint keeps the flown result
 	if time_s < COURSE_MIN_S:
 		m.note(&"course", TutorialRules.PAR)
 		m.note(&"course_remark", &"owed")  # a skipped step's lines are not heard
 		return
-	var rating: StringName = _grading().rating(time_s, m.fact(&"buoys_lost") > buoys_before)
+	var rating: StringName = _grading().rating(time_s, m.fact(&"buoys_lost") > lost, m.fact(&"buoys_struck") > struck)
 	m.note(&"course", rating)
 	m.note(&"course_time_s", snappedf(time_s, 0.1))
 	await m.say(StringName("course_%s" % rating))
@@ -190,12 +223,13 @@ func step_combat(m: MissionApi) -> void:
 	m.checkpoint("the gunnery drill")
 	await m.say(&"instructor_combat_intro")
 	_release_drones(m, GUNNERY_DRONES, 0)
+	_lead_to(m, GUNNERY_DRONES)
 	await m.run_checks([&"target_next"])
-	await m.say(&"instructor_lead")
+	await m.brief(&"instructor_lead", TriggerSpec.destroyed(GUNNERY_DRONES))
 	await m.run_checks([&"fire_linked", &"fire_alternating"])
-	if GUNNERY_DRONES.any(m.alive):
-		await m.say(&"instructor_drones_free")
+	await m.brief(&"instructor_drones_free", TriggerSpec.destroyed(GUNNERY_DRONES))
 	await m.until(TriggerSpec.destroyed(GUNNERY_DRONES))
+	_lead_to(m, [])
 	await m.say(&"instructor_drones_down")
 
 
@@ -203,22 +237,36 @@ func step_combat(m: MissionApi) -> void:
 # attack is over when the drone the pilot ordered it at is down; the other is left to practise on until the tour recalls it.
 func step_wing_orders(m: MissionApi) -> void:
 	m.checkpoint("the wing orders")
-	await m.say(&"instructor_wing_intro")
+	await m.brief(&"instructor_wing_intro", [&"wing_form"])
 	m.pilot(INSTRUCTOR, FIGHTING_PILOT)
 	m.join_flight(INSTRUCTOR)
 	await m.run_checks([&"wing_form"])
 	_release_drones(m, ORDER_DRONES, GUNNERY_DRONES.size())
+	_lead_to(m, ORDER_DRONES)
 	await m.run_checks([&"wing_attack"])
 	var ordered: String = m.player_target()  # ATTACK MY TARGET sent the wingman at the pilot's selection
 	if ORDER_DRONES.has(ordered):
 		await m.until(TriggerSpec.destroyed([ordered]))
 	else:
 		await m.until(TriggerSpec.destroyed(ORDER_DRONES, false))
-	await m.say(&"instructor_wing_kill")
+	_lead_to(m, [])
+	await m.brief(&"instructor_wing_kill", [&"wing_cover"])
 	await m.run_checks([&"wing_cover"])
 	m.leave_flight(INSTRUCTOR)
 	m.pilot(INSTRUCTOR)
 	await m.say(&"instructor_wing_done")
+
+
+# Other friendly ships and stations take orders too: the pilot selects Babylon 5 and switches its defense grid on. A skipped lesson leaves
+# it on as well.
+func step_station_orders(m: MissionApi) -> void:
+	m.checkpoint("the station's commands")
+	_lead_to(m, [STATION])
+	await m.brief(&"instructor_station_intro", [&"grid_on"])
+	await m.run_checks([&"target_station", &"grid_on"])
+	m.station_grid(true)
+	_lead_to(m, [])
+	await m.say(&"instructor_station_done")
 
 
 # The station from outside, a stop at a time, the ship at rest meanwhile.
@@ -240,14 +288,15 @@ func step_tour(m: MissionApi) -> void:
 func step_jumpgate(m: MissionApi) -> void:
 	m.checkpoint("the jumpgate")
 	m.waypoint(GATE)
-	await m.say(&"instructor_gate_intro")
+	_lead_to(m, [GATE])
+	await m.brief(&"instructor_gate_intro", [&"target_gate"])
 	var hold: UniversePos = m.gate_point(GATE_HOLD_M)
 	if hold != null:
 		m.fly(INSTRUCTOR, [MissionKit.at(m, Vector3.ZERO).offset_to(hold)], LEAD_MPS * 4.0, true)
-	m.objective_subject(&"qualify", [GATE])
 	await m.check(&"target_gate")
 	await m.until(TriggerSpec.targeted(GATE))  # at once for a pilot who was asked; a skip selects it
-	await m.say(&"instructor_gate_cue")
+	await m.brief(&"instructor_gate_cue", TriggerSpec.fact(&"gate_offer", 1.0))
+	await m.say(&"instructor_gate_caution")  # for the pilot's safety: said however far ahead he is
 	var near: TriggerProximity = TriggerSpec.proximity("player", GATE, GATE_NEAR_M)
 	near.place_at = m.gate_point(GATE_NEAR_M - 1000.0)
 	await m.until(near)
@@ -255,25 +304,26 @@ func step_jumpgate(m: MissionApi) -> void:
 		await m.until(TriggerSpec.fact(&"gate_offer", 1.0))
 		m.say(&"instructor_gate_hold")  # not awaited: the pilot may hold X before the line is out
 	await m.until(TriggerSpec.fact(&"gate_jumps", 1.0))
+	m.catch_up([&"instructor_gate_hold"])
 	var out: UniversePos = m.gate_point(GATE_OUT_M)
 	m.gather(["player", INSTRUCTOR], out)
 	if out != null:
 		await m.until(TriggerSpec.near_point("player", out, GATE_OUT_RADIUS_M))
 	m.waypoint(null)
-	m.objective_subject(&"qualify", [INSTRUCTOR])
+	_lead_to(m, [])
 	await m.say(&"instructor_gate_back")
 
 
 # The alarm: raiders out of the gate behind the player, and the squadron launches.
 func step_raid(m: MissionApi) -> void:
 	m.checkpoint("the raid's start")
+	m.station_grid(true)  # a pilot may have switched it off again
 	m.pilot(INSTRUCTOR, FIGHTING_PILOT)
 	_scramble(m, ALARM_LAUNCH, &"alpha_2_launch")
 	var names: PackedStringArray = MissionKit.names("RAIDER", 1, _grading().gate_raiders)
 	MissionKit.spawn_wave(m, RAIDER_GATE, names, Vector3.ZERO, Vector3.RIGHT, GATE_SPREAD_M)
 	m.objective_add(&"defend")
 	m.objective_add(&"flight")
-	m.when(TriggerSpec.destroyed([INSTRUCTOR]), func() -> void: m.objective_subject(&"qualify", [STATION]))
 	m.when(TriggerSpec.fact(&"dock_offers", m.fact(&"dock_offers") + 1.0), func() -> void: m.say(&"control_dock_offer"))
 	m.when(TriggerSpec.fact(&"repairs", m.fact(&"repairs") + 1.0), func() -> void: m.say(&"control_repaired"))
 	await m.say(&"control_alarm", true)
@@ -290,6 +340,7 @@ func step_defense(m: MissionApi) -> void:
 	MissionKit.spawn_wave(m, MissionKit.carried(RAIDER_CARRIED, CARRIER), names, CARRIER_AT, Vector3.RIGHT, CARRIER_SPREAD_M,
 			STATION)
 	m.objective_add(&"carrier")
+	_warn_of_her_point(m)
 	await m.say(&"control_carrier", true)
 	await m.say(&"instructor_carrier_window")
 	await m.say(&"control_carrier_run")
@@ -331,6 +382,25 @@ func step_debrief(m: MissionApi) -> void:
 		m.objective_complete(&"flight")
 	m.objective_complete(&"defend")
 	m.objective_complete(&"qualify")  # the last primary: the mission ends, and Control's welcome is its closing line
+
+
+# The first objective leads to `names` from now on: the target menu lists them under OBJECTIVES. None: it leads nowhere.
+func _lead_to(m: MissionApi, names: Array[String]) -> void:
+	m.objective_subject(&"qualify", PackedStringArray(names))
+
+
+func _mark_buoy(m: MissionApi, i: int) -> void:
+	m.waypoint(COURSE[i])
+	_lead_to(m, [COURSE[i]])
+
+
+# Each time the carrier sets out to leave by a jump point of its own, the instructor warns a pilot who is near it, or comes near it before
+# it has closed: once.
+func _warn_of_her_point(m: MissionApi) -> void:
+	m.when(TriggerSpec.fact(&"carrier_leaving", 1.0), func() -> void:
+		m.when(TriggerSpec.fact(&"carrier_point_m", _grading().carrier_point_warn_m, true), func() -> void:
+			m.say(&"instructor_carrier_point", true)
+			m.when(TriggerSpec.fact(&"carrier_leaving", 1.0, true), func() -> void: _warn_of_her_point(m))))
 
 
 # The par remark for a course that was skipped, said once where the skip lands: at the tour.

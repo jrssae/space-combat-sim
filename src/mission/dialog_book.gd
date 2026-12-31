@@ -163,7 +163,7 @@ func fill(placeholders: Dictionary) -> void:
 		return
 	for id: StringName in _lines:
 		var l: Line = _lines[id]
-		l.text = String(ScenarioLoader.fill_placeholders(l.text, placeholders))
+		l.text = Sentences.fill(l.text, placeholders)
 
 
 func has_line(id: StringName) -> bool:

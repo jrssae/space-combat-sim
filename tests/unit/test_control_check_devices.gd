@@ -38,11 +38,16 @@ class StandIn:
 	var velocity: Vector3 = Vector3.ZERO
 	var spin: Vector3 = Vector3.ZERO
 	var state: Dictionary = {"assist": true, "camera": "chase", "look_deg": 0.0, "lights": true, "tracking": false, "target": 100,
-			"target_name": "", "fire_mode": "alternating", "interactions": 0, "wing_order": "engage", "wing_orders": 0, "target_menus": 0}
+			"target_name": "", "fire_mode": "alternating", "interactions": 0, "wing_order": "engage", "wing_orders": 0, "target_menus": 0,
+			"target_section": "", "station_grid": false}
 	## The order the player picks when the comms menu opens.
 	var menu_order: String = ""
 	## The ship the player picks when the target menu opens.
 	var menu_target: String = ""
+	## And the section it is picked in.
+	var menu_section: String = ""
+	## The comms menu's pick is the station's grid.
+	var menu_grid: bool = false
 
 	func fly(pc: PilotCommand, dt: float) -> void:
 		var f: FlightCommand = pc.flight
@@ -78,6 +83,9 @@ class StandIn:
 			state["target_menus"] = int(state["target_menus"]) + 1
 			state["target"] = 55
 			state["target_name"] = menu_target
+			state["target_section"] = menu_section
+		if u.comms_open and menu_grid:
+			state["station_grid"] = not bool(state["station_grid"])
 		for order: Array in [[u.wing_form, "form"], [u.wing_attack, "attack"], [u.wing_cover, "cover"],
 				[u.wing_engage, "engage"], [u.comms_open, menu_order]]:
 			if bool(order[0]):
@@ -242,6 +250,10 @@ func _stand_in(check: ControlCheck) -> StandIn:
 				ship.menu_order = str(value)
 			&"target_name":
 				ship.menu_target = str(value)
+			&"target_section":
+				ship.menu_section = str(value)
+			&"station_grid":
+				ship.menu_grid = true
 			&"fire_mode":
 				ship.state["fire_mode"] = "alternating" if str(value) == "linked" else "linked"
 			&"camera":

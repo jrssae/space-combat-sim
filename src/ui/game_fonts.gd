@@ -6,6 +6,9 @@ extends RefCounted
 ##
 ## Neither font has digits of one width, so a changing number would shift its neighbours: `draw_line` gives every digit a slot
 ## as wide as "0", and `line_width` measures that.
+##
+## The body font's comma is a period with a tail of a twentieth of the text's size, under two pixels on a radio line and lost in the dark
+## edge: "bay, on" read as "bay. on". `draw_line`, `draw_shadowed` and `draw_paragraph` draw a longer tail under it.
 
 const TITLE_PATH: String = "res://assets/fonts/babylon5.ttf"
 const BODY_PATH: String = "res://assets/fonts/babylon5_credits.ttf"
@@ -22,6 +25,10 @@ const ELLIPSIS: String = "…"
 const _ZERO: int = 48
 const _NINE: int = 57
 const _LINES_KEPT: int = 512
+# A comma's tail as shares of the text's size, from the glyph's left end on the baseline: from and to, and how wide.
+const _TAIL_FROM: Vector2 = Vector2(0.182, -0.03)
+const _TAIL_TO: Vector2 = Vector2(0.1, 0.15)
+const _TAIL_WIDTH: float = 0.075
 
 static var _title: Font = null
 static var _body: Font = null
@@ -33,6 +40,8 @@ static var _lines: Dictionary = {}
 class Line extends RefCounted:
 	var runs: Array[Array] = []
 	var width: float = 0.0
+	## Where each comma of the body font starts.
+	var commas := PackedFloat32Array()
 
 
 ## Puts the two fonts into the project theme: the body font for every control, the title font for the title variations.
@@ -86,19 +95,61 @@ static func line_width(font: Font, text: String, px: int) -> float:
 
 ## Draws one line from `baseline`, every digit centered in its slot, so a number keeps its width whatever its digits.
 static func draw_line(canvas: CanvasItem, font: Font, baseline: Vector2, text: String, px: int, color: Color) -> void:
-	for run: Array in _laid_out(font, text, px).runs:
+	var line: Line = _laid_out(font, text, px)
+	for run: Array in line.runs:
 		_draw_run(canvas, font, baseline, run, px, color)
+	_draw_tails(canvas, baseline, line.commas, px, color)
 
 
 ## `draw_line` with a dark edge round the letters, so it reads over a bright station as over black space.
 static func draw_shadowed(canvas: CanvasItem, font: Font, baseline: Vector2, text: String, px: int, color: Color) -> void:
-	var runs: Array[Array] = _laid_out(font, text, px).runs
+	var line: Line = _laid_out(font, text, px)
 	var edge := Color(SHADOW_COLOR, SHADOW_COLOR.a * color.a)
 	var outline: int = outline_px(px)
-	for run: Array in runs:  # every edge first, so none lies on a letter
+	for run: Array in line.runs:  # every edge first, so none lies on a letter
 		_draw_run(canvas, font, baseline, run, px, edge, outline)
-	for run: Array in runs:
+	_draw_tails(canvas, baseline, line.commas, px, edge, outline)
+	for run: Array in line.runs:
 		_draw_run(canvas, font, baseline, run, px, color)
+	_draw_tails(canvas, baseline, line.commas, px, color)
+
+
+## Draws `text` wrapped to `width` px with its dark edge, the first line's baseline at `at`.
+static func draw_paragraph(canvas: CanvasItem, font: Font, at: Vector2, text: String, width: float, px: int, color: Color) -> void:
+	var outline: int = outline_px(px)
+	var tails: Array[Array] = []
+	if font == body() and (text.contains(",") or text.contains(";")):
+		var wrapped := TextParagraph.new()
+		wrapped.width = width
+		wrapped.add_string(text, font, px)
+		var y: float = 0.0
+		for i: int in wrapped.get_line_count():
+			var range_of: Vector2i = wrapped.get_line_range(i)
+			tails.append([at + Vector2(0.0, y), _commas_in(font, text.substr(range_of.x, range_of.y - range_of.x), px)])
+			y += font.get_height(px)
+	canvas.draw_multiline_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, width, px, -1, outline, SHADOW_COLOR)
+	for tail: Array in tails:
+		_draw_tails(canvas, tail[0], tail[1], px, SHADOW_COLOR, outline)
+	canvas.draw_multiline_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, width, px, -1, color)
+	for tail: Array in tails:
+		_draw_tails(canvas, tail[0], tail[1], px, color)
+
+
+# Where the commas (and semicolons, which end in one) of `text` start.
+static func _commas_in(font: Font, text: String, px: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for i: int in text.length():
+		if text[i] == "," or text[i] == ";":
+			out.append(font.get_string_size(text.left(i), HORIZONTAL_ALIGNMENT_LEFT, -1.0, px).x)
+	return out
+
+
+static func _draw_tails(canvas: CanvasItem, baseline: Vector2, commas: PackedFloat32Array, px: int, color: Color, outline: int = 0) -> void:
+	var out := Vector2(-1.0, 2.0).normalized() * float(outline) * 0.25  # a quarter of an outline stands outside the letters
+	for x: float in commas:
+		var from: Vector2 = baseline + Vector2(x, 0.0) + _TAIL_FROM * float(px)
+		var to: Vector2 = baseline + Vector2(x, 0.0) + _TAIL_TO * float(px) + out
+		canvas.draw_line(from, to, color, maxf(_TAIL_WIDTH * float(px), 1.0) + float(outline) * 0.5, true)
 
 
 # One run of a line, or with an `outline` (px) its edge alone. A single letter needs no shaping.
@@ -136,6 +187,9 @@ static func _laid_out(font: Font, text: String, px: int) -> Line:
 				line.width += slot
 		elif not piece.is_empty():
 			line.runs.append([piece, line.width])
+			if font == body():
+				for x: float in _commas_in(font, piece, px):
+					line.commas.append(line.width + x)
 			line.width += font.get_string_size(piece, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px).x
 	kept[text] = line
 	_lines[key] = kept

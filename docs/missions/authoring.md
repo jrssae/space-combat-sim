@@ -156,6 +156,16 @@ This scenario needs `"pools": {"raider_fighter": 3, "starfury_ally": 1}` (the ca
   with an instructor (`m.fly_route`), `m.note` / `m.noted`, `m.checkpoint(label)` as the first line of a step a restart may begin at, `m.award_rank`, and its grading
   data in `data/missions/tutorial_rules.json`.
 
+## Teaching a player who is ahead
+
+- Say a line about steps to come with `await m.brief(&"line", [&"check", ...])` (or a trigger in place of the checks), everything else with
+  `m.say`: a brief is dropped once the player has done any of it. After an `until`, `m.catch_up([lines])` drops lines you did not await.
+- Give the mission its remarks for that with `func ahead_lines()`; without them the lines are dropped without a word.
+- Never write a menu's words in a text. `{target:JUMPGATE}`, `{objective:NAV 1}`, `{order:form}`, and `{command:grid}` become the whole way through
+  the menu; `{action:...}` becomes the control. A word that is filled in may start a sentence: it gets its capital.
+- Point the objective at what the step is about: `m.objective_subject(&"id", ["NAME"])`, an empty list for nothing.
+- `m.clock_start(best_s, good_s)`, `m.clock_strike()`, and `m.clock_stop()` show a timed run; `m.station_grid(on)` switches Babylon 5's defense grid.
+
 ## Capitals and minefields
 
 - **A parked capital:** a `capitals[]` entry in the scenario (`type` a capital id from the catalogue, `name`, `offset`,

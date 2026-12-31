@@ -45,6 +45,8 @@ static func provider(runner: MissionRunner) -> ConsoleVars:
 				"doc": "Jump points opened so far"},
 		&"opening_skip": {"get": func() -> bool: return runner.opening_skip_offered(),
 				"doc": "Holding X skips the opening now (M7-T54)"},
+		&"clock": {"get": func() -> String: return "%s %s" % [runner.api.clock.text(), runner.api.clock.mark()] if runner.api.clock.is_showing() else "",
+				"doc": "The timed run on the HUD: its seconds and its mark (best, good, slow or struck), empty with none"},
 		&"hull_bars": {"get": func() -> PackedStringArray: return _hull_bar_lines(runner),
 				"doc": "The ships the HUD shows a hull bar for, as the HUD reads them: NAME hull% or LOST (M7-T54)"},
 	})

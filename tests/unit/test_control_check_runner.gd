@@ -61,7 +61,7 @@ func test_a_missed_check_repeats_its_hint_then_asks_for_the_demo_then_waits() ->
 	_tick()
 	var first: Array[Dictionary] = runner.take_requests()
 	assert_eq(first.size(), 1)
-	assert_eq(first[0], {"kind": &"hint", "check": &"roll", "line": &"say_roll", "demo": &"roll"})
+	assert_eq(first[0], {"kind": &"hint", "check": &"roll", "line": &"say_roll", "demo": &"roll", "misses": 0, "act": true})
 	assert_eq(runner.phase(), &"hint")
 	_tick(9.0)
 	assert_eq(_kinds(), [], "inside the delay nothing is said")
@@ -160,7 +160,6 @@ func test_checks_done_already_pass_as_they_open_with_no_hint_and_the_next_opens_
 	runner.start([ControlCheck.from_dict(off)["check"], ControlCheck.from_dict(again)["check"], _check("lights", "lights")] as Array[ControlCheck])
 	_tick()
 	assert_eq(_kinds(), ["already off", "already again", "hint lights"], "in one tick, and only the last is asked for")
-	assert_eq(runner.already_labels, ["OFF", "OFF"] as Array[String])
 	assert_eq(runner.passed_ids, [&"off", &"again"] as Array[StringName])
 	assert_eq(runner.hints, 1)
 

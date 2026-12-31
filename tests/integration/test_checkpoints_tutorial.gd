@@ -2,7 +2,7 @@ extends TutorialSteps
 ## The tutorial restarted from each of its checkpoints: the same place, the course's result and the losses kept, and the training
 ## goes on from there to its end. The checkpoint goes through its file each time, as when the game was closed in between.
 
-const CHECKPOINTS: Array[StringName] = [&"camera_lights", &"combat", &"wing_orders", &"tour", &"jumpgate", &"raid", &"debrief"]
+const CHECKPOINTS: Array[StringName] = [&"camera_lights", &"combat", &"wing_orders", &"station_orders", &"tour", &"jumpgate", &"raid", &"debrief"]
 
 
 func test_a_restart_from_each_checkpoint_goes_on_to_the_end(step: StringName = use_parameters(CHECKPOINTS)) -> void:
@@ -85,6 +85,10 @@ func _follow(id: StringName) -> void:
 		assert_true(bool(main.wings.give_order(orders[id])["ok"]))
 	elif id == &"target_gate":
 		assert_true(main.ship.targeting.select_by_name("JUMPGATE"))
+	elif id == &"target_station":
+		assert_true(main.ship.targeting.select_by_name("BABYLON 5"))
+	elif id == &"grid_on":
+		assert_true(run("stationcmd grid on").ok)
 	elif id == &"come_to_rest":
 		main.ship.linear_velocity = main.world.rest_velocity()
 	elif id == &"free_look":

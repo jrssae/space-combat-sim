@@ -20,6 +20,7 @@ func test_the_data_file_loads_with_the_settled_numbers() -> void:
 	assert_almost_eq(rules.par_within, 0.40, 1e-6)
 	assert_eq(rules.gate_raiders, 6)
 	assert_eq(rules.carrier_raiders, 8)
+	assert_almost_eq(rules.carrier_point_warn_m, 5000.0, 1e-6)
 	assert_eq(rules.leader_max_starfuries_lost, 1)
 	assert_eq(rules.leader_max_civilians_lost, 0)
 
@@ -35,6 +36,13 @@ func test_a_course_time_rates_exemplary_within_10_percent_par_within_40_and_belo
 
 func test_a_destroyed_buoy_is_the_worst_whatever_the_time() -> void:
 	assert_eq(_rules().rating(60.0, true), TutorialRules.BUOY_DESTROYED)
+	assert_eq(_rules().rating(60.0, true, true), TutorialRules.BUOY_DESTROYED)
+
+
+func test_a_buoy_struck_and_left_standing_spoils_any_time() -> void:
+	assert_eq(_rules().rating(60.0, false, true), TutorialRules.BUOY_STRUCK)
+	assert_eq(_rules().rank(TutorialRules.BUOY_STRUCK, 0, 0), Career.SQUADRON_PILOT)
+	assert_eq(TutorialRules.RATINGS.find(TutorialRules.BUOY_STRUCK), TutorialRules.RATINGS.size() - 2, "only a destroyed one is worse")
 
 
 func test_squadron_leader_needs_an_exemplary_course_one_starfury_lost_at_most_and_no_civilian() -> void:
