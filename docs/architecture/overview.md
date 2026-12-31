@@ -32,7 +32,7 @@ One folder per area; a class is one file with the same name in snake case.
 | `src/frontend/` | Boot, the menus, the loading screen, the debrief | `Boot`, `FrontEnd`, `MenuFrame`, `LoadingScreen`, `SettingsScreen`, `ControlsScreen` |
 | `src/console/` | The debug console's pure parts and its two canvas layers | `ConsoleRegistry`, `ConsoleUI`, `FpsCounter`, `ConsoleLogger` |
 | `src/perf/` | The native core facade, the brain batch, the library loader, benchmarks | `SimCore`, `BrainBatch`, `NativeLib`, `NativeBrains`, `BenchRunner`, `PerfProbe`, `LoadWatch`, `WorkerMarker` |
-| `src/ui/` | Fonts and fixed-width readouts | `GameFonts`, `ReadoutText` |
+| `src/ui/` | Fonts, fixed-width readouts, and controls drawn in a line of text | `GameFonts`, `ReadoutText`, `SymbolText`, `ControlGlyph` |
 | `src/debug/` | Session-only cheats | `DebugFlags` |
 
 No GDScript file passes 600 lines; the largest native files are `turret_kernels.rs` (998) and `turret_rows.rs` (985). `tests/size_ratchet.txt` lists every file over its limit.
