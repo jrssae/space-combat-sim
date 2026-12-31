@@ -39,7 +39,7 @@ carries this; the paint has no highlight in it.
 
 One steady blue-green beam from the snout, as strong as six (Q264, Q287), and twelve pulse guns in six pods; no light guns.
 
-- **Beam.** `drakh_beam`: sustained, 90 a second for 4 s of every 8, 8 km, 60 m wide as drawn, swinging 30 degrees off the bow.
+- **Beam.** `drakh_beam`: sustained, 150 a second for 4 s of every 8, 8 km, 12 m wide as drawn (Q690), swinging 30 degrees off the bow.
   Its mouth sees a clear cone of 34 degrees, and no pod can come ahead of it.
 - **Pods.** `drakh_pulse`, two barrels a pod. Each pod turns as a whole about the line its neck comes in along (up for the bow and
   upper stern pods, off the ship's side for the lower stern pods, which sit on the ends of side arms) and its two barrels tilt on
