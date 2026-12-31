@@ -724,7 +724,7 @@ Recharge by `capitals.json` category:
 | B7 | Vorchan vs Sunhawk | the Vorchan wins at least 4 of 5; 30 to 150 s |
 | B8 | 12 Starfuries vs a Vorchan | the squadron wins in 70 to 180 s, losing 4 or fewer |
 | B9 | 12 Starfuries vs a Sunhawk (96 to 40) | the squadron wins at least 4 of 5, losing half or fewer |
-| B10, B17 | 12 / 24 Starfuries vs an Omega, none launched, ordered to press | twelve lose / 24 win 3 to 7 of 10 (Q510), the winner half gone |
+| B10, B17 | 12 / 24 Starfuries vs an Omega, none launched, ordered to press | twelve lose / 24 win 3 to 7 of 10 (Q510), winner 10-75 % |
 | B11 | 12 Starfuries vs a Sharlin | the squadron aborts after losing 6 within 10 min; the Sharlin keeps 40 % hull or more |
 | B12 | strike carrier + 6 Delta-Vs vs a Hyperion with its 6 Starfuries guarding 2 Saturns | the raid always fails, no Saturn is lost; the carrier may escape (Q651) |
 | B13 | 2 strike carriers vs an Omega | the carriers withdraw within 180 s; the Omega keeps 95 % or more |
