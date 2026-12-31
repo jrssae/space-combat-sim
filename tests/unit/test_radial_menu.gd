@@ -266,3 +266,8 @@ func test_the_hints_plate_stands_behind_its_text_inside_the_window() -> void:
 		var plate: Rect2 = RadialMenuView.lines_plate(size, font, text, at, RadialMenuView.HINT_PX * s, s)
 		assert_true(Rect2(Vector2.ZERO, size).encloses(plate), "%s in %s" % [plate, size])
 		assert_gt(plate.size.x, GameFonts.line_width(font, text, roundi(RadialMenuView.HINT_PX * s)), "%s: the whole line stands on it" % size)
+
+
+func test_an_empty_entry_is_faint_and_reads_while_pointed_at() -> void:
+	assert_almost_eq(RadialMenuView.EMPTY_ALPHA, 0.55, 1e-4)
+	assert_almost_eq(RadialMenuView.EMPTY_LIT_ALPHA, 0.8, 1e-4)

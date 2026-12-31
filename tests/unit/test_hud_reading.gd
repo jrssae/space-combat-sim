@@ -54,7 +54,10 @@ func test_every_gauge_of_the_chase_view_stands_on_a_plate_inside_the_window() ->
 		var drift := Rect2(f.drift_centre, Vector2.ZERO).grow(f.drift_radius_px)
 		for gauge: Rect2 in [f.hull_rect, f.fuel_rect, f.charge_rect, f.own_silhouette_rect, f.target_silhouette_rect, radar, drift,
 				Rect2(f.speed_pos - Vector2(f.speed_text_width, 0.0), Vector2(f.speed_text_width, 0.0))]:
-			assert_true(f.plates.any(func(plate: Rect2) -> bool: return plate.encloses(gauge)), "%s on a plate at %s" % [gauge, view])
+			var covered: float = 0.0  # plates never overlap, and may meet under a gauge
+			for plate: Rect2 in f.plates:
+				covered += plate.intersection(gauge).get_area()
+			assert_almost_eq(covered, gauge.get_area(), 0.1, "%s on plates at %s" % [gauge, view])
 		for i: int in f.plates.size():
 			assert_true(Rect2(Vector2.ZERO, view).encloses(f.plates[i]))
 			for j: int in i:

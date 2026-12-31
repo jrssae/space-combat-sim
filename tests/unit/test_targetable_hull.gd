@@ -109,3 +109,11 @@ func test_a_ships_radius_follows_its_hull_without_a_new_look_up() -> void:
 	ship.remove_child(next)
 	assert_eq(ship.bounding_radius(), 10.0, "and one taken off is let go")
 	next.free()
+
+
+func test_the_nearest_point_of_its_hull_is_on_its_volumes() -> void:
+	owner_node.global_transform = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(100.0, 0.0, 0.0))
+	assert_eq(targetable.nearest_hull(Vector3.ZERO), Vector3(100.0, 0.0, 0.0), "no hull: its middle")
+	owner_node.add_child(_hull(100.0))
+	assert_almost_eq(targetable.nearest_hull(Vector3.ZERO), Vector3(97.0, 0.0, 0.0), Vector3.ONE * 1e-3, "its long side turned to us")
+	assert_almost_eq(targetable.nearest_hull(Vector3(100.0, 50.0, 1.0)), Vector3(100.0, 1.0, 1.0), Vector3.ONE * 1e-3)

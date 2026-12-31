@@ -273,6 +273,23 @@ static func near_point_of(id: int, from: Vector3, at: Vector3) -> Vector3:
 	return mooring.nearest_hull(from) if mooring != null else at
 
 
+## The point of the owner's hull nearest to `from` (both World): a station's own hull, else its hit volumes; the owner's middle without any.
+func nearest_hull(from: Vector3) -> Vector3:
+	var at: Vector3 = (get_parent() as Node3D).global_position
+	var skin: Vector3 = near_point_of(get_instance_id(), from, at)
+	var damageable: Damageable = _owner_hull()
+	if skin != at or damageable == null or damageable.shapes.is_empty():
+		return skin
+	var pose: Transform3D = (get_parent() as Node3D).global_transform
+	var local: Vector3 = pose.affine_inverse() * from
+	var best := Vector3.INF
+	for shape: HitShape in damageable.shapes:
+		var near: Vector3 = shape.nearest_point(local)
+		if near.distance_squared_to(local) < best.distance_squared_to(local):
+			best = near
+	return pose * best
+
+
 ## The mooring of the station `marker` stands for when it is large enough to go by its hull, else null.
 static func shown_mooring(marker: Targetable) -> Mooring:
 	var body := marker.get_parent() as CapitalBody if marker != null and marker.station else null

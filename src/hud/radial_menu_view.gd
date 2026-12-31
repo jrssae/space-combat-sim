@@ -17,9 +17,12 @@ const HINT_PX: float = 20.0
 const MIN_TEXT_PX: int = 9
 ## A line too wide for its slice goes onto two, then shrinks to this size, and only then is cut.
 const LEAST_PX: float = 14.0
-## From one line's middle to the next, as a share of their size, and how solid an empty entry is.
+## From one line's middle to the next, as a share of their size, and how solid an empty entry is, and one the pilot points at.
 const LINE_STEP: float = 1.12
-const EMPTY_ALPHA: float = 0.4
+const EMPTY_ALPHA: float = 0.55
+const EMPTY_LIT_ALPHA: float = 0.8
+## A label stays this far off the hub, the rim and the vertical spoke, share of the ring's radius.
+const LABEL_MARGIN: float = 0.03
 ## The plate behind the lines under the ring reaches this far past them.
 const HINT_PAD_PX: Vector2 = Vector2(16.0, 9.0)
 
@@ -149,30 +152,60 @@ func paint(canvas: Control) -> void:
 	draws += 1
 
 
-# An entry's label over its second line, both round `middle` (from the ring's center `at`) and inside the rim.
+# An entry's label over its second line, both round `middle` (from the ring's center `at`).
 func _draw_entry(canvas: Control, font: Font, slot: Dictionary, lit: bool, middle: Vector2, at: Vector2, s: float, room: float, tint: Color) -> void:
 	var color: Color = slot.get("color", tint)
 	if lit:
 		color = color.lerp(Color.WHITE, 0.35)
 	if bool(slot.get("empty", false)):
-		color.a *= EMPTY_ALPHA
+		color.a *= EMPTY_LIT_ALPHA if lit else EMPTY_ALPHA
+	for row: Array in label_rows(font, canvas.size, str(slot.get("label", "")), str(slot.get("sub", "")), middle, s, room):
+		var line_color: Color = color if row[2] == LABEL_PX else Color(color, 0.9 * color.a)
+		var box: Rect2 = row[3]
+		GameFonts.draw_shadowed(canvas, font, at + Vector2(box.position.x, box.get_center().y + float(row[1]) * 0.35), row[0], row[1], line_color)
+
+
+## An entry's label and second line laid out in at most `room` round `middle`, both from the ring's center: rows of
+## `[text, px, LABEL_PX or SUB_PX, its box]`. They keep between the hub and the rim: a line too long for that wraps.
+static func label_rows(font: Font, size: Vector2, label: String, sub: String, middle: Vector2, s: float, room: float) -> Array[Array]:
 	var rows: Array[Array] = []
-	var height: float = 0.0
-	for part: Array in [[slot.get("label", ""), LABEL_PX, color], [slot.get("sub", ""), SUB_PX, Color(color, 0.9 * color.a)]]:
-		if str(part[0]).is_empty():
-			continue
-		var fitted: Array = fit_lines(font, str(part[0]), float(part[1]) * s, LEAST_PX * s, room)
-		for line: String in fitted[0]:
+	var height: float = LABEL_PX * s
+	var span := Vector2.ZERO
+	for tried: int in 2:  # how tall the block is depends on what wraps, and the room on how tall it is
+		span = label_span(size, middle, height)
+		rows = []
+		height = 0.0
+		for part: Array in [[label, LABEL_PX], [sub, SUB_PX]]:
+			if str(part[0]).is_empty():
+				continue
+			var fitted: Array = fit_lines(font, part[0], float(part[1]) * s, LEAST_PX * s, minf(room, span.y - span.x))
 			var step: float = float(fitted[1]) * LINE_STEP
-			rows.append([line, fitted[1], part[2], height + step * 0.5])
-			height += step
-	var x: float = middle.x
+			for line: String in fitted[0]:
+				rows.append([line, fitted[1], part[1], Rect2(0.0, height, GameFonts.line_width(font, line, fitted[1]), step)])
+				height += step
+	var widest: float = 0.0
 	for row: Array in rows:
-		var fits: float = inside_rim(canvas.size, Vector2(middle.x, middle.y - height * 0.5 + float(row[3])), GameFonts.line_width(font, row[0], row[1]))
-		x = fits if absf(fits) < absf(x) else x
+		widest = maxf(widest, (row[3] as Rect2).size.x)
+	var x: float = clampf(middle.x, span.x + widest * 0.5, maxf(span.y - widest * 0.5, span.x + widest * 0.5))
 	for row: Array in rows:
-		var width: float = GameFonts.line_width(font, row[0], row[1])
-		GameFonts.draw_shadowed(canvas, font, at + Vector2(x - width * 0.5, middle.y - height * 0.5 + float(row[3]) + float(row[1]) * 0.35), row[0], row[1], row[2])
+		var box: Rect2 = row[3]
+		row[3] = Rect2(x - box.size.x * 0.5, middle.y - height * 0.5 + box.position.y, box.size.x, box.size.y)
+	return rows
+
+
+## The room across for a block `height` tall centered on `middle` (from the ring's center): `(left end, right end)`, between the hub and
+## the rim on its own side, or from rim to rim for one right over or under the hub.
+static func label_span(size: Vector2, middle: Vector2, height: float) -> Vector2:
+	var outer: float = RadialLayout.outer_radius(size)
+	var inner: float = RadialLayout.inner_radius(size)
+	var margin: float = outer * LABEL_MARGIN
+	var far: float = absf(middle.y) + height * 0.5
+	var near: float = maxf(absf(middle.y) - height * 0.5, 0.0)
+	var rim: float = maxf(sqrt(maxf(outer ** 2 - far ** 2, 0.0)) - margin, 0.0)
+	if absf(middle.x) < 1.0:
+		return Vector2(-rim, rim)
+	var hub: float = minf(sqrt(maxf(inner ** 2 - near ** 2, 0.0)) + margin, rim)
+	return Vector2(hub, rim) if middle.x > 0.0 else Vector2(-rim, -hub)
 
 
 ## `[lines, px]`: `text` meant for `px` in `room`: whole on one line, else on two, broken where they come out most even, else smaller down to
@@ -201,14 +234,6 @@ static func fit_lines(font: Font, text: String, px: float, least: float, room: f
 ## How wide a label or its second line may be on a ring of `count` in a window of `size`: its slice where the labels stand.
 static func label_room(size: Vector2, count: int) -> float:
 	return 2.0 * RadialLayout.label_radius(size) * sin(PI / float(maxi(count, 2))) * 0.92
-
-
-## Where a label `width` wide, meant to stand on `middle` from the ring's center, is centered across: farther in when it would reach past
-## the rim beside it.
-static func inside_rim(size: Vector2, middle: Vector2, width: float) -> float:
-	var outer: float = RadialLayout.outer_radius(size)
-	var most: float = maxf(sqrt(maxf(outer ** 2 - middle.y ** 2, 0.0)) - width * 0.5 - outer * 0.03, 0.0)
-	return clampf(middle.x, -most, most)
 
 
 ## The plate behind a line of `px` centered on `middle` with a ring's scale `s`, moved inside the window, and grown to hold `with` (a plate for

@@ -469,8 +469,8 @@ func test_the_layout_carries_the_radar_dots() -> void:
 	input.contacts = [TargetInfo.new(1, "A", Factions.RAIDERS, Vector3(0.0, 0.0, -1000.0)), TargetInfo.new(2, "B", Factions.NEUTRAL, Vector3(0.0, 0.0, -99000.0))]
 	input.selected_id = 1
 	var f: HudFrame = HudLayout.compute(input)
-	assert_eq(f.radar_dots.size(), 1)
-	assert_true(f.radar_dots[0].selected)
+	assert_eq(f.radar_plot.to_dots().size(), 1)
+	assert_true(f.radar_plot.to_dots()[0].selected)
 	assert_gt(f.radar_radius_px, 0.0)
 
 

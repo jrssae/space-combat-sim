@@ -29,7 +29,7 @@ static func readout_lines(f: HudFrame, font: Font, size: float, max_width: float
 	var lines := PackedStringArray()
 	if f.reference_valid:
 		var whole: String = reference_text(f)
-		if max_width <= 0.0 or GameFonts.line_width(font, whole, int(size)) <= max_width:
+		if max_width <= 0.0 or GameFonts.line_width(font, whole, HudBrush.px_of(size)) <= max_width:
 			lines.append(whole)
 		else:
 			if not f.reference_name.is_empty():
@@ -45,7 +45,7 @@ static func wrap_words(text: String, font: Font, size: float, max_width: float) 
 	var current: String = ""
 	for word: String in text.split(" ", false):
 		var tried: String = word if current.is_empty() else current + " " + word
-		if not current.is_empty() and GameFonts.line_width(font, tried, int(size)) > max_width:
+		if not current.is_empty() and GameFonts.line_width(font, tried, HudBrush.px_of(size)) > max_width:
 			lines.append(current)
 			current = word
 		else:

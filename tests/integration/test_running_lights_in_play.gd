@@ -311,7 +311,7 @@ func test_radar_and_ai_contact_lists_do_not_change() -> void:
 	await _ticks(3)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	var dots_lit: int = main.hud.frame.radar_dots.size()
+	var dots_lit: int = main.hud.frame.radar_plot.to_dots().size()
 	raider.ship.running_lights = false
 	ContactScan.invalidate()
 	scan = ContactScan.shared(get_tree())
@@ -322,7 +322,7 @@ func test_radar_and_ai_contact_lists_do_not_change() -> void:
 	assert_gt(seen_lit, 0, "the raider is a contact")
 	assert_eq(seen_dark, seen_lit, "AI lists")
 	assert_eq(main.ship.targeting.candidates().size(), candidates_lit, "targeting")
-	assert_eq(main.hud.frame.radar_dots.size(), dots_lit, "radar")
+	assert_eq(main.hud.frame.radar_plot.to_dots().size(), dots_lit, "radar")
 
 
 # --- the cabin lamp --------------------------------------------------------------------------------------------------------------

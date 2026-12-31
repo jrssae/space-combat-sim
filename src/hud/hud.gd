@@ -78,10 +78,15 @@ func _process(_delta: float) -> void:
 		final_input.call(input)
 	frame = HudLayout.compute(input)
 	_radar_plot_us = lerpf(_radar_plot_us, float(RadarModel.plot_us), 0.05)
-	_gauges.modulate.a = 1.0 if frame.cockpit else float(Settings.get_value(&"hud_chase_opacity"))
+	_gauges.modulate.a = gauge_strength(frame)
 	_redraw()
 	if screens != null and not frame.screens.is_empty():
 		screens.show_frame(frame)
+
+
+## How solid the gauges are drawn: fainter in the chase view, but not while the hull is nearly lost.
+static func gauge_strength(f: HudFrame) -> float:
+	return 1.0 if f.cockpit or f.hull_low else float(Settings.get_value(&"hud_chase_opacity"))
 
 
 func note_radar_paint(us: int) -> void:

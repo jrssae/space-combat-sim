@@ -293,15 +293,22 @@ static func _target(input: HudInput, f: HudFrame) -> void:
 		f.target_nav = false
 	if f.target_nav and input.approach_cue != null:
 		_cue(input.approach_cue, f)
-	var shown: Dictionary = project(input, t.position)
-	if bool(shown["in_front"]) and f.view_area.has_point(shown["pos"]):
+	var marked: Vector3 = t.position
+	var shown: Dictionary = project(input, marked)
+	var edge: Dictionary = {}
+	if not _in_view(f, shown):
+		# Its middle is out of the picture, but its hull may still fill it: then the box goes on that.
+		edge = edge_arrow(input, f, t.position)
+		marked = _hull_toward(input, t, edge["pos"])
+		shown = project(input, marked)
+	if _in_view(f, shown):
 		f.target_on_screen = true
-		f.target_box = _box_around(input, f, t, shown["pos"])
+		f.target_box = _box_around(input, f, t, marked, shown["pos"])
 	else:
-		var edge: Dictionary = edge_arrow(input, f, t.position)
 		f.edge_arrow_pos = edge["pos"]
 		f.edge_arrow_angle = edge["angle"]
 		f.edge_arrow_visible = true
+		f.edge_arrow_named = on_screens(input) and not input.target_screen_seen
 	if f.target_nav or not f.target_locked:
 		return  # a place to fly to, not to shoot at (M7-T27), or shot at by eye: no lead
 	if not t.subsystem.is_empty() and not input.target_unknown:
@@ -342,13 +349,31 @@ static func _subsystem(input: HudInput, f: HudFrame, t: TargetReadout) -> void:
 		f.subsystem_marker_pos = shown["pos"]
 
 
-# A square as wide as the target's bounding sphere looks, between `MIN_BOX_PX` and `MAX_BOX_PX`, inside the view. One at its widest marks
-# something far bigger than itself, so it may also step off the gauges.
-static func _box_around(input: HudInput, f: HudFrame, t: TargetReadout, centre: Vector2) -> Rect2:
+static func _in_view(f: HudFrame, shown: Dictionary) -> bool:
+	return bool(shown["in_front"]) and f.view_area.has_point(shown["pos"])
+
+
+# The point of the target's hull nearest to what the pilot sees at `at` (px), as far off as the target is; its middle when none of its
+# bounding sphere reaches there.
+static func _hull_toward(input: HudInput, t: TargetReadout, at: Vector2) -> Vector3:
+	if not input.target_hull_near.is_valid():
+		return t.position
+	var ndc := Vector2(at.x / input.viewport_size.x * 2.0 - 1.0, 1.0 - at.y / input.viewport_size.y * 2.0)
+	var lens: Projection = input.projection
+	var way: Vector3 = input.camera_transform.basis * Vector3((ndc.x + lens.z.x) / lens.x.x, (ndc.y + lens.z.y) / lens.y.y, -1.0).normalized()
+	var to_target: Vector3 = t.position - input.camera_transform.origin
+	if to_target.distance_to(way * maxf(to_target.dot(way), 0.0)) > t.bounding_radius:
+		return t.position
+	return input.target_hull_near.call(input.camera_transform.origin + way * to_target.length())
+
+
+# A square as wide as the target's bounding sphere looks round `marked`, the point of it at `centre` px, between `MIN_BOX_PX` and
+# `MAX_BOX_PX`, inside the view. One at its widest marks something far bigger than itself, so it may also step off the gauges.
+static func _box_around(input: HudInput, f: HudFrame, t: TargetReadout, marked: Vector3, centre: Vector2) -> Rect2:
 	var half: float = 0.5 * MIN_BOX_PX * f.scale
 	if t.bounding_radius > 0.0:
 		var right: Vector3 = input.camera_transform.basis.x
-		var edge: Dictionary = project(input, t.position + right * t.bounding_radius)
+		var edge: Dictionary = project(input, marked + right * t.bounding_radius)
 		if bool(edge["in_front"]):
 			half = maxf(half, ((edge["pos"] as Vector2) - centre).length())
 	var most: float = 0.5 * MAX_BOX_PX * f.scale / (NAV_GROW if f.target_nav else 1.0)

@@ -207,6 +207,7 @@ func build_hud_input() -> HudInput:
 	if radio.has_area():
 		input.covered.append(radio)
 	input.screen_sizes = services.hud.screens.sizes() if services.hud.screens != null else {}
+	input.target_screen_seen = input.screen_sizes.is_empty() or not input.cockpit or services.hud.screens.in_view(&"right", camera)
 	input.overlay_bottom_px = overlay.text_bottom_px() if overlay.visible else 0.0
 	var muzzles: Array[Node3D] = ship.get_muzzles()
 	var mean := Vector3.ZERO
@@ -337,6 +338,8 @@ func _feed_target(input: HudInput, ship: Ship) -> void:
 	var marker := instance_from_id(input.target.id) as Targetable if input.target != null \
 			and is_instance_id_valid(input.target.id) else null
 	var body: Node = marker.get_parent() if marker != null else null
+	if marker != null:
+		input.target_hull_near = marker.nearest_hull
 	if input.target != null:
 		input.target.lock = _lock_note.shown(input.target.id, input.target.lock, SimClock.now())
 		input.target_lock_note = HudLockNote.giver_text(input.target.lock, ship.flown_body().get_instance_id())

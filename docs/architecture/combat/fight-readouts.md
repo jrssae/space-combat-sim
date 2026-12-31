@@ -54,11 +54,16 @@ native/src/stealth.rs              who hears an enemy warship, and from how near
   farthest beam of the mode chosen, the big gun too (`FlownWeapons.beam_reach_m`).
 - **Room for every mark.** Marks and labels go through `HudPlacing`: whole inside `HudFrame.view_area` (the window; in the cockpit view
   above the console, y 700 at 1080p) and off `keep_clear` (the gauges' plates, the lines, the radio line, what else stands there already).
-  A box is 24 to 320 px wide at 1080p. Text goes through `GameFonts.draw_shadowed`, which gives it its dark edge.
+  A box is 24 to 320 px wide at 1080p. A target whose middle is out of the picture has its box on what the picture shows of its hull
+  (`HudInput.target_hull_near`), and an arrow only when that is nothing. In the cockpit view the arrow says its name and range while the
+  head is turned away from the target screen. Text goes through `GameFonts.draw_shadowed`, which gives it its dark edge, and is never
+  smaller than 11 px (`HudBrush.px_of`).
 - **The chase view's gauges** (`HudGaugesLayout`) stand on dark plates in the bottom corners. They are on a canvas of their own,
-  the only thing `settings.hud_chase_opacity` fades. At 25 % hull or less the bar blinks twice a second.
+  the only thing `settings.hud_chase_opacity` fades. At 25 % hull or less nothing fades and the bar blinks along its whole length twice a
+  second.
 - **A hit on the pilot's ship** shows for 0.6 s of sim time in both views: a red arc round the crosshair toward each attacker
-  (`HudHitsLayout`) and a flash of the hull bar and the own wireframe. `HitCue` hears it from the hull's own signals.
+  (`HudHitsLayout`: down for a shot from behind), over every label, and a flash of the own wireframe, the hull bar's outline and what is left
+  in the bar, so the level reads through steady fire. `HitCue` hears it from the hull's own signals.
 - **The radio line** (`CommsLayout`) is at the bottom of the chase view and at the top of the cockpit view, from y 216 at 1080p
   down, over every cabin's screens (`test_no_cabins_screen_is_under_the_plate`) and clear of the control hint and a tour's caption.
 - **Prompts name one device**, the one the pilot used last, as it is bound now (`GameServices.control_name`); so do the radial menus' hints.

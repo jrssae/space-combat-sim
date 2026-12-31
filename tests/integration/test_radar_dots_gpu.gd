@@ -104,7 +104,7 @@ func _show(contacts: RadarContacts, roll_deg: float) -> float:
 # The size of the GPU buffer behind the radar's plain dots, in floats (twice the instances' once motion vectors are on).
 func _buffer_floats() -> int:
 	var rd: RenderingDevice = RenderingServer.get_rendering_device()
-	var buffer: RID = RenderingServer.multimesh_get_buffer_rd_rid(painter._dots().multimesh.get_rid())
+	var buffer: RID = RenderingServer.multimesh_get_buffer_rd_rid(painter._radar.dots[RadarMarks.CIRCLE].multimesh.get_rid())
 	return rd.buffer_get_data(buffer).size() / 4
 
 
@@ -116,7 +116,7 @@ func test_the_dots_stay_drawn_when_motion_vectors_come_on_after_many_contacts() 
 	for step: int in 24:
 		var n: int = 4 + int(float(MAX_CONTACTS - 4) * float(step % 12) / 11.0) if step < 12 else MAX_CONTACTS - step * 7
 		worst_before = minf(worst_before, await _show(_contacts(n, step), float(step) * 15.0))
-	var instances: int = painter._dots().instances()
+	var instances: int = painter._radar.dots[RadarMarks.CIRCLE].instances()
 	if _buffer_floats() != instances * RadarDotBuffers.STRIDE:
 		pending("motion vectors were already on; this needs them off at the start")
 		return
@@ -127,6 +127,6 @@ func test_the_dots_stay_drawn_when_motion_vectors_come_on_after_many_contacts() 
 	for step: int in 24:
 		var n: int = MAX_CONTACTS - (step * 37) % (MAX_CONTACTS - 10)
 		worst_after = minf(worst_after, await _show(_contacts(n, 100 + step), float(step) * 15.0))
-	assert_eq(painter._dots().instances(), instances, "the run after it needs no more room, so nothing resizes the multimesh")
+	assert_eq(painter._radar.dots[RadarMarks.CIRCLE].instances(), instances, "the run after it needs no more room, so nothing resizes the multimesh")
 	assert_eq(_buffer_floats(), 2 * instances * RadarDotBuffers.STRIDE, "motion vectors are on for the radar's multimesh")
 	assert_gt(worst_after, 0.9, "every frame's dots still draw after motion vectors came on (worst %.2f)" % worst_after)

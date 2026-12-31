@@ -89,6 +89,8 @@ var cue_color: Color = Color.WHITE
 var edge_arrow_visible: bool = false
 var edge_arrow_pos: Vector2 = Vector2.ZERO
 var edge_arrow_angle: float = 0.0
+## The arrow has the target's name and range beside it even where the console has them: the pilot looks away from that screen.
+var edge_arrow_named: bool = false
 ## The selected subsystem of a capital (M10-T18, Q17): its line for the box ("" for none: the whole ship), the colour of its state,
 ## its points 0..1, and its marker where it projects on the hull (only on screen).
 var subsystem_line: String = ""
@@ -106,7 +108,8 @@ var hull_fraction: float = 1.0
 ## The part that sets the hull bar, "" while the hull does.
 var hull_word: String = ""
 var hull_color: Color = Factions.HUD_LINE_COLOR
-## False in the dark half of a nearly lost hull's blinking.
+## Nearly lost, and false in the dark half of the blinking that says so.
+var hull_low: bool = false
 var hull_lit: bool = true
 var hull_healable: float = 0.0
 var god: bool = false
@@ -136,10 +139,6 @@ var running_lights_dark: bool = false
 
 ## The radar's contacts on the sphere (far to near, the selected one last), packed for the painter (M4-T36).
 var radar_plot: RadarPlot = RadarPlot.new()
-## The same as `RadarModel.Dot`s, built when read (tests and readouts).
-var radar_dots: Array[RadarModel.Dot]:
-	get:
-		return radar_plot.to_dots()
 
 var status_line: String = ""
 ## The order acknowledgement under the status line ("" for none).
