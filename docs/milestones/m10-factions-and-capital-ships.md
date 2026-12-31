@@ -1,7 +1,7 @@
 # Milestone 10: Factions and capital ships
 
 **Status:** in progress, frozen (Q695); started 2026-11-20.
-Branch `m10`. Tasks check M7 and M8 as built before use.
+Branch `m10`. Check M7 and M8 as built.
 
 Read first: the end of the [hull-task checklist](m10/hull-task-checklist.md).
 
