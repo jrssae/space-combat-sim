@@ -3,7 +3,7 @@ extends RefCounted
 ## The camera's flight along Babylon 5 for the main menu, after the fourth season's title sequence: from high ahead of the bow it
 ## dives at the station while the picture rolls until the spine runs up it, levels out close over the bow's top, skims aft along the
 ## spine from one side to the other between the solar fins, banking as it goes, drops over the truss to the ring behind it, and
-## leaves past the reactor, still flying. Then it cuts back to the start.
+## leaves past the reactor, still flying.
 ##
 ## A few key poses (`KeyedFlight`). The frame is the station's: x to starboard, y up, z aft.
 
@@ -46,11 +46,7 @@ static func period() -> float:
 	return _flight.period()
 
 
-static func flight(time_s: float) -> int:
-	return _flight.flight(time_s)
-
-
-## The camera's pose `time_s` into the view (any time: the flight repeats), in the station's frame.
+## The camera's pose `time_s` into the view (its end after that), in the station's frame.
 static func pose(time_s: float) -> Transform3D:
 	return _flight.pose(time_s)
 

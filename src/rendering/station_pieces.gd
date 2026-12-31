@@ -40,6 +40,29 @@ static func create(asset_root: String = ShipSpec.ASSET_ROOT) -> StationPieces:
 	return made
 
 
+## What makes the first `create` slow in small parts: each hull section's mesh, and the lighter one that casts its shadow. All are
+## kept, so `create` finds them made. For a scene that runs meanwhile.
+static func preparations(asset_root: String = ShipSpec.ASSET_ROOT) -> Array[Callable]:
+	var out: Array[Callable] = []
+	var dir: String = asset_root.path_join(Station.ASSET_ID)
+	for piece: Dictionary in (MeshAssets.read_manifest(Station.ASSET_ID, asset_root).get("pieces", {}) as Dictionary).values():
+		var mesh: Dictionary = piece.get("mesh", {})
+		for section: Dictionary in mesh.get("sections", []):
+			var shadow_m: float = float((mesh.get("shadow_lod_m", {}) as Dictionary).get(String(section["name"]), 0.0))
+			out.append(_prepare.bind(dir, mesh, String(section["file"]), 0.0))
+			if shadow_m > 0.0:
+				out.append(_prepare.bind(dir, mesh, String(section["file"]), shadow_m))
+	return out
+
+
+# A section's mesh, or with `shadow_m` its shadow's.
+static func _prepare(dir: String, mesh_entry: Dictionary, file: String, shadow_m: float) -> bool:
+	var mesh: Mesh = MeshAssets.section_mesh(dir, mesh_entry, file)
+	if shadow_m > 0.0:
+		ShadowLod.lighter_mesh(mesh, shadow_m)
+	return true
+
+
 static func _piece(dir: String, entry: Dictionary, piece_name: String) -> RenderPiece:
 	var made := RenderPiece.new()
 	made.name = piece_name

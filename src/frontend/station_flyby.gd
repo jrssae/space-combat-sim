@@ -22,18 +22,39 @@ var _pieces: StationPieces = null
 var _lights: StationLights = null
 
 
-func load_view() -> bool:
+func files() -> PackedStringArray:
 	var manifest: Dictionary = MeshAssets.read_manifest(Station.ASSET_ID, asset_root)
-	var held: Array[Resource] = _load_together(mesh_files(manifest))
+	var dir: String = asset_root.path_join(Station.ASSET_ID)
+	var out: PackedStringArray = []
+	for file: String in mesh_files(manifest) + map_files(manifest):
+		out.append(dir.path_join(file))
+	if not out.is_empty():
+		out.append_array(ScaledSpace.files_of(StarSystem.load_system(SYSTEM)))
+	return out
+
+
+func build_steps() -> Array[Callable]:
+	return StationPieces.preparations(asset_root) + ([_build_pieces, _build_lights, _take_sky] as Array[Callable])
+
+
+func _build_pieces() -> bool:
 	_pieces = StationPieces.create(asset_root)
-	held.clear()
 	if _pieces == null:
 		return false
 	add_child(_pieces)
-	_lights = StationLights.over(_pieces, StationHardpoints.from_manifest(manifest), _pieces.frame_piece, _pieces.drum_piece, _pieces.drum_pivot)
+	return true
+
+
+func _build_lights() -> bool:
+	var hardpoints: StationHardpoints = StationHardpoints.from_manifest(MeshAssets.read_manifest(Station.ASSET_ID, asset_root))
+	_lights = StationLights.over(_pieces, hardpoints, _pieces.frame_piece, _pieces.drum_piece, _pieces.drum_pivot)
 	if _lights != null:
 		_lights.held_time_s = 0.0
 		add_child(_lights)
+	return true
+
+
+func _take_sky() -> bool:
 	var system: StarSystem = StarSystem.load_system(SYSTEM)
 	if system.is_valid():
 		basis = facing(system, to_planet(), to_star(), epoch_s())
@@ -57,17 +78,18 @@ static func mesh_files(manifest: Dictionary) -> PackedStringArray:
 	return out
 
 
-# Loads the station's `files` side by side, so that building it finds them ready: one after another they take most of a second,
-# in which the menu waits. The caller holds them until it has built.
-func _load_together(files: PackedStringArray) -> Array[Resource]:
-	var asked: PackedStringArray = []
-	for file: String in files:
-		var path: String = asset_root.path_join(Station.ASSET_ID).path_join(file)
-		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
-			asked.append(path)
-	var out: Array[Resource] = []
-	for path: String in asked:
-		out.append(ResourceLoader.load_threaded_get(path))
+## The files of the maps they are painted with, in the texture set the settings ask for.
+static func map_files(manifest: Dictionary) -> PackedStringArray:
+	var out: PackedStringArray = []
+	for piece: Dictionary in (manifest.get("pieces", {}) as Dictionary).values():
+		var mesh: Dictionary = piece.get("mesh", {})
+		var surfaces: Array = [(piece.get("props", {}) as Dictionary).get("surface", {})] + (mesh.get("surfaces", []) as Array)
+		for lod: Dictionary in mesh.get("lods", []):
+			surfaces += lod.get("surfaces", []) as Array
+		for surface: Dictionary in surfaces:
+			for file: String in maps_of(surface):
+				if not out.has(file):
+					out.append(file)
 	return out
 
 
@@ -122,10 +144,6 @@ func fov_deg() -> float:
 
 func period() -> float:
 	return StationFlybyPath.period()
-
-
-func shot() -> int:
-	return StationFlybyPath.flight(_elapsed_s)
 
 
 func leg_name() -> String:

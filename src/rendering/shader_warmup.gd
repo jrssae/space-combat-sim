@@ -47,6 +47,8 @@ var told: bool = false
 var quitting: Callable = AppQuit.asked
 ## What the player is shown. `Game` hands on the one it put up for the first launch.
 var plate: ShaderPlate = ShaderPlate.new()
+## The stretch of the plate's bar that the next `run` fills, of 0 to 1. The plate stays up until a run has filled the last of it.
+var bar := Vector2(0.0, 1.0)
 
 var _viewport: Viewport = null
 var _warmed: Dictionary = {}  # item key -> true
@@ -90,7 +92,7 @@ func run(scene: Node, part: StringName) -> String:
 	frames = 0
 	if ShaderLedger.is_first(part):
 		told = true
-		plate.draw(viewport, 0.0, ShaderPlate.STARTING)
+		plate.draw(viewport, bar.x, ShaderPlate.STARTING if bar.x <= 0.0 else ShaderPlate.status(bar.x))
 	_answer_the_system()  # building the scene took a while
 	_prepare(viewport)
 	# The whole viewport, not only the scene: pools kept by the autoloads (the hit flashes) draw in the same world.
@@ -98,7 +100,8 @@ func run(scene: Node, part: StringName) -> String:
 	items = gathered.size()
 	result = "done" if _build(gathered, world.scenario) and _draw_scene() else "stopped"
 	if result == "done":
-		plate.close()
+		if bar.y >= 1.0:
+			plate.close()
 		ShaderLedger.mark_built(part)
 	else:
 		if told:
@@ -238,7 +241,8 @@ func _wait_for(marker: WorkerMarker) -> void:
 func _report(done: float) -> void:
 	told = told or worth_telling(_elapsed_ms(), _total() - _before)
 	if told:
-		plate.draw(_viewport, done, ShaderPlate.status(done))
+		var share: float = lerpf(bar.x, bar.y, done)
+		plate.draw(_viewport, share, ShaderPlate.status(share))
 
 
 ## Whether `asked` shaders in `elapsed_ms` is a build the player should hear about, and not a filled cache on a slow computer.

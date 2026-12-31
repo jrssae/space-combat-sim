@@ -47,8 +47,9 @@ var plate: ShaderPlate = null
 ## A main menu choice to open at once, and its option in focus: the debrief's way to the mission just played.
 var open_page: StringName = &""
 var open_focus: StringName = &""
-## The view behind the menu (`MenuViewPick.IDS`): set by `Game`, which draws it at launch.
+## The view behind the menu to begin with (`MenuViewPick.IDS`) and whether to keep to it: set by `Game`, which draws it at launch.
 var menu_view: StringName = MenuViewPick.HALL
+var menu_view_kept: bool = false
 
 var _built: bool = false
 var _elapsed_s: float = 0.0
@@ -57,8 +58,12 @@ var _notice_strip: VBoxContainer = null
 
 @onready var _frame: MenuFrame = %Frame
 @onready var _camera: Camera3D = %Camera
+## What the camera takes in of the drifting sky; a view behind the menu has its own.
+@onready var _sky_fov_deg: float = _camera.fov
 @onready var _audio: AudioDirector = %Audio
 @onready var _backdrop: MenuViews = %Backdrop
+## Black between the picture and the menu, for the fades from one view to the next.
+@onready var _dark: ColorRect = %Dark
 
 
 func _ready() -> void:
@@ -85,8 +90,8 @@ func _ready() -> void:
 	var space := $Sky/SpaceEnvironment as SpaceEnvironment
 	_backdrop.environment = space
 	_backdrop.cut.connect(space.post_effects.note_cut)
-	_backdrop.chosen.connect(_keep_view)
-	if _backdrop.show_view(menu_view):
+	_backdrop.chosen.connect(_on_view_chosen)
+	if _backdrop.open(menu_view, menu_view_kept):
 		_backdrop.drive(_camera, 0.0)
 	else:
 		_camera.basis = drift_basis(0.0)
@@ -101,8 +106,34 @@ func _finish_build() -> void:
 		if plate != null:
 			warmup.plate = plate
 		add_child(warmup)
-		warmup.run(self, ShaderLedger.MENU)
+		_warm_up_views(warmup)
 	_built = true
+
+
+# Builds the shaders of the menu with the view it shows and then, the first time on this computer, with each view that will follow,
+# so that no change of view has to wait for them.
+func _warm_up_views(warmup: ShaderWarmup) -> void:
+	var shown: StringName = _backdrop.id()
+	var later: Array[StringName] = []
+	if _backdrop.is_loaded() and not _backdrop.is_kept():
+		later = MenuViewPick.IDS.filter(func(id: StringName) -> bool: return id != shown and ShaderLedger.is_first(_ledger_part(id)))
+	var runs: float = 1.0 + later.size()
+	warmup.bar = Vector2(0.0, 1.0 / runs)
+	if warmup.run(self, ShaderLedger.MENU) != "done" or not _backdrop.is_loaded():
+		return
+	ShaderLedger.mark_built(_ledger_part(shown))
+	for k: int in later.size():
+		warmup.bar = Vector2(k + 1.0, k + 2.0) / runs
+		if _backdrop.show_view(later[k]):
+			_backdrop.drive(_camera, 0.0)
+		if warmup.run(self, _ledger_part(later[k])) != "done":
+			return  # the player quit
+	if not later.is_empty() and _backdrop.show_view(shown):
+		_backdrop.drive(_camera, 0.0)
+
+
+static func _ledger_part(view_id: StringName) -> StringName:
+	return StringName(ShaderLedger.MENU_VIEW + view_id)
 
 
 ## The menu is built: the next frame shows it (`LoadWatch`).
@@ -118,10 +149,13 @@ func _process(delta: float) -> void:
 	_elapsed_s += delta
 	if _notice_strip != null:
 		_notice_strip.visible = _frame.depth() <= 1
-	if _backdrop.is_loaded():
+	if _backdrop.is_running():
 		_backdrop.drive(_camera, delta)
 	else:
-		_camera.basis = drift_basis(_elapsed_s)
+		_camera.transform = Transform3D(drift_basis(_elapsed_s), Vector3.ZERO)
+		_camera.fov = _sky_fov_deg
+	_dark.color.a = _backdrop.darkness()
+	_dark.visible = _dark.color.a > 0.0
 
 
 ## The views behind the menu.
@@ -129,11 +163,13 @@ func backdrop() -> MenuViews:
 	return _backdrop
 
 
-# A view the console asked for stays when the player comes back to the menu.
-func _keep_view(id: StringName) -> void:
+# The player who comes back to the menu finds the view last shown there.
+func _on_view_chosen(id: StringName, kept: bool) -> void:
 	menu_view = id
+	menu_view_kept = kept
 	if game != null:
 		game.menu_view = id
+		game.menu_view_kept = kept
 
 
 ## The camera's orientation `elapsed_s` into the drift. Pure, so the sway is tested without a sky.

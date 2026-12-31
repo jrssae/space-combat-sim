@@ -1,7 +1,6 @@
 extends GutTest
 ## The main menu's station flybys: Babylon 5's drawn pieces with their lights under the true sky, a camera that stays clear of the
-## hull all the way whatever the drum's angle, the view forced from the console and handed back in good order, and a cut that the
-## motion blur knows of.
+## hull all the way whatever the drum's angle, and the view forced from the console and handed back in good order.
 
 const FrontEndScene: PackedScene = preload("res://src/frontend/front_end.tscn")
 ## No part of the station comes nearer to the camera than this, m.
@@ -67,14 +66,13 @@ func test_the_fourth_seasons_flight_has_its_own_sky() -> void:
 	assert_true((front.get_node(^"%Camera") as Camera3D).transform.is_equal_approx(dive.camera_pose()))
 	assert_eq(DebugConsole.registry.read("backdrop.loop_s").get("value"), snappedf(StationDivePath.period(), 0.01))
 	assert_eq(DebugConsole.registry.read("backdrop.leg").get("value"), "dive")
-	watch_signals(front.backdrop())
-	dive.set_time(StationDivePath.period() - 0.01)
-	await wait_seconds(0.2)
-	assert_signal_emit_count(front.backdrop(), "cut", 1, "the end is a cut")
 
 
 func test_the_files_read_ahead_are_all_the_station_is_built_from() -> void:
-	var files: PackedStringArray = StationFlyby.mesh_files(MeshAssets.read_manifest(Station.ASSET_ID))
+	var manifest: Dictionary = MeshAssets.read_manifest(Station.ASSET_ID)
+	var files: PackedStringArray = StationFlyby.mesh_files(manifest)
+	var maps: PackedStringArray = StationFlyby.map_files(manifest)
+	assert_gt(maps.size(), 5, "and its maps")
 	var front: FrontEnd = await _front_end()
 	var used: Dictionary = {}
 	for node: Node in (front.backdrop().view() as StationFlyby).pieces().find_children("*", "GeometryInstance3D", true, false):
@@ -87,7 +85,7 @@ func test_the_files_read_ahead_are_all_the_station_is_built_from() -> void:
 	assert_gt(used.size(), 30, "sections, bays and props")
 	for file: String in used:
 		assert_true(files.has(file), file)
-	for file: String in files:
+	for file: String in files + maps:
 		assert_true(ResourceLoader.exists(ShipSpec.ASSET_ROOT.path_join(Station.ASSET_ID).path_join(file)), file)
 
 
@@ -168,15 +166,6 @@ func test_the_console_changes_the_view_and_the_menu_keeps_it() -> void:
 	assert_false(space.scaled_space.has_sun(), "no star in the hall")
 	assert_eq(space.light_rig.candidate_count(), hall_lamps)
 	assert_almost_eq(space.key_star.light_energy, HangarBackdrop.FILL_ENERGY, 1e-4)
-
-
-func test_the_cut_blanks_the_motion_blur() -> void:
-	var front: FrontEnd = await _front_end()
-	watch_signals(front.backdrop())
-	front.backdrop().view().set_time(StationFlybyPath.period() - 0.01)
-	await wait_seconds(0.2)
-	assert_signal_emit_count(front.backdrop(), "cut", 1)
-	assert_true(front.backdrop().cut.is_connected(_space(front).post_effects.note_cut))
 
 
 func test_without_the_station_the_sky_drifts() -> void:

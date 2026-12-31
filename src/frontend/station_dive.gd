@@ -30,10 +30,6 @@ func period() -> float:
 	return StationDivePath.period()
 
 
-func shot() -> int:
-	return StationDivePath.flight(_elapsed_s)
-
-
 func leg_name() -> String:
 	return StationDivePath.leg(_elapsed_s)
 

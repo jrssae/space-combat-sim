@@ -50,6 +50,7 @@ var _wing: String = "alpha"
 var _emitters: Array[LightEmitter] = []
 var _fighters: Array[MeshInstance3D] = []
 var _props: Array[MultiMeshInstance3D] = []
+var _glow: Image = null  # the dimmed glow map while the hall is built, null when it has no panel lights
 var _dimmed: Dictionary = {}  # a prop material -> the backdrop's own copy, its panel lights dimmed
 
 
@@ -71,12 +72,45 @@ func release() -> void:
 		environment.use_star_of(&"local")
 
 
-## Builds the hall from the generated station; false (and nothing built) when it is missing or not imported.
-func load_view() -> bool:
-	_clear()
+func files() -> PackedStringArray:
+	var out: PackedStringArray = []
+	var props: Dictionary = _props_entry()
+	var dir: String = asset_root.path_join(ASSET_ID)
+	for kind: String in _top_arm(props.get("groups", [])):
+		out.append(dir.path_join(_kind_file(props, kind)))
+	for file: String in maps_of(props.get("surface", {})):
+		out.append(dir.path_join(file))
+	var ship: Dictionary = MeshAssets.read_manifest(FIGHTER, asset_root).get("mesh", {})
+	var ship_dir: String = asset_root.path_join(FIGHTER)
+	if not ship.is_empty():
+		out.append(ship_dir.path_join(String(ship.get("file", ""))))
+	for surface: Dictionary in ship.get("surfaces", []):
+		for file: String in maps_of(surface):
+			if not out.has(ship_dir.path_join(file)):
+				out.append(ship_dir.path_join(file))
+	var digits: String = String((MeshAssets.livery_section(FIGHTER, asset_root).get("digits", {}) as Dictionary).get("file", ""))
+	if not digits.is_empty():
+		out.append(ship_dir.path_join(digits))
+	return out
+
+
+## The hall from the generated station: its dimmed panel lights, its props, the fighters, and the lamps.
+func build_steps() -> Array[Callable]:
+	return [_dim_glow, _build_hall, _load_fighter, _add_fighters, _add_lights]
+
+
+func _props_entry() -> Dictionary:
+	var pieces: Dictionary = MeshAssets.read_manifest(ASSET_ID, asset_root).get("pieces", {})
+	return (pieces.get("drum", {}) as Dictionary).get("props", {})
+
+
+static func _kind_file(props: Dictionary, kind: String) -> String:
+	return String(((props.get("kinds", {}) as Dictionary).get(kind, {}) as Dictionary).get("file", ""))
+
+
+func _build_hall() -> bool:
 	var manifest: Dictionary = MeshAssets.read_manifest(ASSET_ID, asset_root)
-	var drum: Dictionary = (manifest.get("pieces", {}) as Dictionary).get("drum", {})
-	var props: Dictionary = drum.get("props", {})
+	var props: Dictionary = _props_entry()
 	var picked: Dictionary = _top_arm(props.get("groups", []))
 	if not picked.has("cobra_hall"):
 		return false
@@ -84,13 +118,12 @@ func load_view() -> bool:
 	# Doors down: half a turn about the arm's length, the hall's middle on the doors' plane at the origin.
 	var turned := Transform3D(Basis(Vector3.BACK, PI), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -hall_at)
 	var dir: String = asset_root.path_join(ASSET_ID)
-	var kinds: Dictionary = props.get("kinds", {})
 	for kind: String in picked:
-		var mesh: Mesh = MeshAssets.prop_mesh(dir, props.get("surface", {}), String((kinds.get(kind, {}) as Dictionary).get("file", "")))
+		var mesh: Mesh = MeshAssets.prop_mesh(dir, props.get("surface", {}), _kind_file(props, kind))
 		if mesh == null:
-			_clear()
 			return false
 		_add_props(kind, mesh, picked[kind], turned)
+	_glow = null
 	var hang: Array[Vector3] = []
 	for placed: Transform3D in picked.get("launch_carriage", []):
 		hang.append(turned * placed.origin)
@@ -101,8 +134,6 @@ func load_view() -> bool:
 		if String(arm.get("name", "")) == ARM:
 			_wing = String(arm.get("wing", _wing))
 	_camera = HangarCamera.create(hang, Vector2(-half, half))
-	_add_fighters(_camera.hang)
-	_add_lights(_camera.hang)
 	return true
 
 
@@ -175,27 +206,36 @@ func _add_props(kind: String, mesh: Mesh, placed: Array[Transform3D], turned: Tr
 	_props.append(node)
 
 
-# The backdrop's own copy of a prop material with the blue and green panel lights dimmed and grayed in a copy of its glow map;
-# the material itself (cached, the station in play draws with it) stays as it is. The material when it has no such lights.
+# A copy of the props' glow map with its panel lights dimmed, for `_dimmed_panels`.
+func _dim_glow() -> bool:
+	var props: Dictionary = _props_entry()
+	var path: String = asset_root.path_join(ASSET_ID).path_join(MeshAssets.map_file(props.get("surface", {}), "emissive"))
+	var map: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	# A copy: the headless renderer hands out the texture's own image, which the station in play shares.
+	var glow: Image = map.get_image() if map != null else null
+	glow = glow.duplicate() as Image if glow != null else null
+	if glow != null and (not glow.is_compressed() or glow.decompress() == OK):
+		glow.clear_mipmaps()
+		glow.convert(Image.FORMAT_RGBA8)
+		if dim_panel_cells(glow):
+			glow.generate_mipmaps()
+			_glow = glow
+	return true
+
+
+# The backdrop's own copy of the props' material with the dimmed glow map; the material itself (cached, the station in play draws
+# with it) stays as it is. The material when it has no panel lights.
 func _dimmed_panels(material: Material) -> Material:
 	if _dimmed.has(material):
 		return _dimmed[material]
 	var made: Material = material
 	var standard := material as StandardMaterial3D
-	if standard != null and standard.emission_enabled and standard.emission_texture != null:
-		# A copy: the headless renderer hands out the texture's own image, which the station in play shares.
-		var glow: Image = standard.emission_texture.get_image()
-		glow = glow.duplicate() as Image if glow != null else null
-		if glow != null and (not glow.is_compressed() or glow.decompress() == OK):
-			glow.clear_mipmaps()
-			glow.convert(Image.FORMAT_RGBA8)
-			if dim_panel_cells(glow):
-				glow.generate_mipmaps()
-				var copy := standard.duplicate() as StandardMaterial3D
-				copy.emission_texture = ImageTexture.create_from_image(glow)
-				made = copy
-				if not Settings.changed.is_connected(_on_setting_changed):
-					Settings.changed.connect(_on_setting_changed)
+	if standard != null and standard.emission_enabled and standard.emission_texture != null and _glow != null:
+		var copy := standard.duplicate() as StandardMaterial3D
+		copy.emission_texture = ImageTexture.create_from_image(_glow)
+		made = copy
+		if not Settings.changed.is_connected(_on_setting_changed):
+			Settings.changed.connect(_on_setting_changed)
 	_dimmed[material] = made
 	return made
 
@@ -231,13 +271,20 @@ func _on_setting_changed(key: StringName, _value: Variant) -> void:
 		copy.clearcoat_roughness = from.clearcoat_roughness
 
 
+# The Starfury's mesh and materials, on their own: `MeshAssets` keeps them.
+func _load_fighter() -> bool:
+	MeshAssets.for_asset(FIGHTER, asset_root)
+	return true
+
+
 # The real Starfury at every carriage's hang point, nose fore, in the arm's wing livery: the first wave over the doors numbered 1
 # to 6 fore to aft, the second wave (a slot aft of each) 7 to 12; each named <wing>_<door>_<wave>.
-func _add_fighters(hang: Array[Vector3]) -> void:
+func _add_fighters() -> bool:
+	var hang: Array[Vector3] = _camera.hang
 	var mesh: Mesh = MeshAssets.for_asset(FIGHTER, asset_root)
 	if mesh == null:
 		push_warning("HangarBackdrop: %s is missing; the hall stays empty" % FIGHTER)
-		return
+		return true
 	var section: Dictionary = MeshAssets.livery_section(FIGHTER, asset_root)
 	var doors: int = floori(hang.size() / 2.0)
 	for k: int in hang.size():
@@ -250,13 +297,15 @@ func _add_fighters(hang: Array[Vector3]) -> void:
 		add_child(ship)
 		Livery.for_wing(_wing, door + (wave - 1) * doors, section).apply(ship)
 		_fighters.append(ship)
+	return true
 
 
 # The six lamps down the row into the light rig, and the key light as the hall's dim red fill from above.
-func _add_lights(hang: Array[Vector3]) -> void:
+func _add_lights() -> bool:
+	var hang: Array[Vector3] = _camera.hang
 	var rig: LightRig = LightRig.of(self)
 	if rig == null or hang.is_empty():
-		return
+		return true
 	for k: int in LAMPS:
 		var white: bool = k % 2 == 1
 		var at := Vector3(0.0 if white else RED_X * (1.0 if k % 4 == 0 else -1.0), LAMP_Y, lerpf(hang[0].z, hang[-1].z, k / (LAMPS - 1.0)))
@@ -267,21 +316,11 @@ func _add_lights(hang: Array[Vector3]) -> void:
 		rig.add_emitter(emitter)
 		_emitters.append(emitter)
 	if rig.key_star == null:
-		return
+		return true
 	if environment != null:
 		environment.hold_key_star(true)  # the sun is not seen in here
 		environment.hold_ambient(AMBIENT)
 	rig.key_star.light_color = FILL_COLOR
 	rig.key_star.light_energy = FILL_ENERGY
 	rig.key_star.global_basis = Basis.looking_at(global_basis * FILL_DIRECTION.normalized(), Vector3.FORWARD)
-
-
-func _clear() -> void:
-	for node: Node3D in _props + _fighters:
-		node.queue_free()
-	for emitter: LightEmitter in _emitters:
-		emitter.energy = 0.0  # dark, so the rig no longer picks it
-	_props.clear()
-	_fighters.clear()
-	_emitters.clear()
-	_camera = null
+	return true
