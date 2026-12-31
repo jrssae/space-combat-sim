@@ -149,7 +149,7 @@ func waypoint(target: Variant) -> void:
 	journal.append("waypoint %s" % (waypoint_name if not waypoint_name.is_empty() else "none"))
 
 
-## Starts a timed run on the HUD: the time to the millisecond, with the best mark up to `best_s` seconds, the good one up to `good_s` and a
+## Starts a timed run on the HUD: the time to the hundredth of a second, with the best mark up to `best_s` seconds, the good one up to `good_s` and a
 ## plain one past it. Nothing shows in a skipped step.
 func clock_start(best_s: float, good_s: float) -> void:
 	if has_ended():

@@ -46,10 +46,10 @@ func test_it_counts_milliseconds_from_its_start_and_holds_its_end_a_while() -> v
 	clock.start(60.0, 80.0)
 	world.time_s += 48.327
 	assert_true(clock.is_showing())
-	assert_eq(clock.text(), "48.327")
+	assert_eq(clock.text(), "0:48.32")
 	assert_almost_eq(clock.stop(), 48.327, 1e-6)
 	world.time_s += MissionClock.HOLD_S - 0.1
-	assert_eq(clock.text(), "48.327", "held")
+	assert_eq(clock.text(), "0:48.32", "held")
 	assert_eq(clock.mark(), MissionClock.BEST)
 	clock.strike()
 	assert_eq(clock.mark(), MissionClock.STRUCK, "a buoy hit just past the end still shows")
@@ -71,7 +71,7 @@ func _hud_input(view: Vector2, cockpit: bool, mark: StringName = MissionClock.BE
 	input.status_line = "CHECKPOINT SAVED"
 	input.ack_line = "WILCO, ATTACKING RAIDER 12"
 	input.objectives = [{"id": &"a", "text": "Fly the qualification check", "primary": true, "state": &"active"}]
-	input.clock_text = "148.327"
+	input.clock_text = "2:28.32"
 	input.clock_mark = mark
 	return input
 
@@ -85,12 +85,12 @@ func test_it_stands_in_both_views_clear_of_the_lines_and_the_radio() -> void:
 			add_child_autofree(canvas)
 			await wait_process_frames(2)
 			var where: String = "%s, %s" % [view, "cockpit" if cockpit else "chase"]
-			var mine: Array = canvas.painter.text_boxes.filter(func(b: Dictionary) -> bool: return b["text"] == "148.327")
+			var mine: Array = canvas.painter.text_boxes.filter(func(b: Dictionary) -> bool: return b["text"] == "2:28.32")
 			assert_eq(mine.size(), 1, where)
 			var box: Rect2 = HudClock.box(view)
 			assert_true(box.encloses(mine[0]["rect"]), "%s: inside the box it is given" % where)
 			for other: Dictionary in canvas.painter.text_boxes:
-				if other["text"] != "148.327":
+				if other["text"] != "2:28.32":
 					assert_false(box.intersects(other["rect"]), "%s: clear of %s" % [where, other["text"]])
 			var plate: Rect2 = CommsLayout.compute(view, cockpit).plate(float(CommsLayout.compute(view, cockpit).text_px) * 1.3 * 4.0, [box] as Array[Rect2])
 			assert_false(box.intersects(plate), "%s: clear of a radio line of four rows" % where)
@@ -98,7 +98,7 @@ func test_it_stands_in_both_views_clear_of_the_lines_and_the_radio() -> void:
 
 func test_the_digits_stand_still_as_they_change() -> void:
 	var font: Font = GameFonts.body()
-	assert_eq(GameFonts.line_width(font, "11.111", 34), GameFonts.line_width(font, "48.888", 34))
+	assert_eq(GameFonts.line_width(font, "1:11.11", 34), GameFonts.line_width(font, "8:48.88", 34))
 
 
 func test_each_mark_is_drawn_and_none_without_a_run() -> void:
@@ -113,3 +113,12 @@ func test_each_mark_is_drawn_and_none_without_a_run() -> void:
 	var without: HudInput = _hud_input(VIEWS[0], false)
 	without.clock_text = ""
 	assert_false(HudLayout.compute(without).items.has(HudSurface.CLOCK))
+
+
+func test_the_time_reads_in_minutes_seconds_and_hundredths() -> void:
+	assert_eq(MissionClock.in_minutes(0.0), "0:00.00")
+	assert_eq(MissionClock.in_minutes(0.29), "0:00.29", "a whole hundredth is not lost to rounding")
+	assert_eq(MissionClock.in_minutes(59.999), "0:59.99", "cut off, not rounded up")
+	assert_eq(MissionClock.in_minutes(60.0), "1:00.00")
+	assert_eq(MissionClock.in_minutes(110.725), "1:50.72")
+	assert_eq(MissionClock.in_minutes(754.05), "12:34.05")
