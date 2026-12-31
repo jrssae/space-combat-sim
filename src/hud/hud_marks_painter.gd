@@ -160,7 +160,8 @@ func _hits(f: HudFrame, s: float, w: float) -> void:
 		var thick: float = HIT_ARC_PX * s
 		_canvas.draw_arc(f.hit_centre, f.hit_radius_px, from, to, 32, Color(HudBrush.SHADOW, HudBrush.SHADOW.a * arc.z), thick + 2.0 * w)
 		_canvas.draw_arc(f.hit_centre, f.hit_radius_px, from, to, 32, Color(HIT_COLOR, arc.z), thick)
-		_brush.note(&"hit", Rect2(f.hit_centre, Vector2.ZERO).grow(f.hit_radius_px), Color(HIT_COLOR, arc.z))
+		if _brush.record_text:
+			_brush.note(&"hit", Rect2(f.hit_centre, Vector2.ZERO).grow(f.hit_radius_px), Color(HIT_COLOR, arc.z))
 
 
 func _velocity(f: HudFrame, s: float, w: float) -> void:
@@ -285,7 +286,8 @@ func _draw_rows(rows: Array[Row], at: Rect2, s: float, centred: bool) -> void:
 	_taken.append(at)
 	var plate: Rect2 = at.grow(LABEL_PAD_PX * s)
 	_canvas.draw_rect(plate, LABEL_PLATE, true)
-	_brush.note(&"plate", plate, LABEL_PLATE)
+	if _brush.record_text:
+		_brush.note(&"plate", plate, LABEL_PLATE)
 	var y: float = at.position.y
 	for row: Row in rows:
 		var x: float = at.get_center().x - row.size.x * 0.5 if centred else at.position.x

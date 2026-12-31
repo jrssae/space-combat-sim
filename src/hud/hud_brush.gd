@@ -35,10 +35,9 @@ func start() -> void:
 	shapes = []
 
 
-## Notes that `what` was drawn, for the tests.
+## Notes that `what` was drawn, for the tests: only with `record_text` on.
 func note(what: StringName, rect: Rect2, color: Color) -> void:
-	if record_text:
-		shapes.append({"what": what, "rect": rect, "color": color})
+	shapes.append({"what": what, "rect": rect, "color": color})
 
 
 ## The font size text meant for `size` px is drawn at.
@@ -50,7 +49,7 @@ static func px_of(size: float) -> int:
 func text(line: String, pos: Vector2, size: float, color: Color, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	if line.is_empty():
 		return
-	var px: int = px_of(size)
+	var px: int = maxi(int(size), LEAST_PX)  # `px_of`, without a call per line
 	var width: float = GameFonts.line_width(font, line, px) if align != HORIZONTAL_ALIGNMENT_LEFT or record_text else 0.0
 	var origin: Vector2 = pos
 	if align == HORIZONTAL_ALIGNMENT_CENTER:
@@ -90,12 +89,14 @@ func bar(rect: Rect2, fraction: float, color: Color, w: float, pale: float = 0.0
 		_fill(&"flash", filled, Color(1.0, 1.0, 1.0, flash))
 		edge = color.lerp(Color.WHITE, flash)
 	canvas.draw_rect(rect, edge, false, w * 0.75)
-	note(&"edge", rect, edge)
+	if record_text:
+		note(&"edge", rect, edge)
 
 
 func _fill(what: StringName, rect: Rect2, color: Color) -> void:
 	canvas.draw_rect(rect, color, true)
-	note(what, rect, color)
+	if record_text:
+		note(what, rect, color)
 
 
 ## The approach cue's bar: filled to the stopping distance, a tick at the room left; braking is due when the fill meets the tick.
