@@ -9,9 +9,14 @@ func steps() -> Array[StringName]:
 	return [&"go"]
 
 
+func ahead_lines() -> Array[StringName]:
+	return [&"ahead_missing"]
+
+
 func step_go(m: MissionApi) -> void:
 	await m.say(&"control_brief")
 	await m.say(&"no_such_line")
+	await m.brief(&"no_such_brief", [])
 	await m.say(&"control_done" if m.time_s() > 1.0 else &"also_missing")
 	m.objective_add(&"home")
 	m.objective_add(&"scouted", "Scout the field", false)

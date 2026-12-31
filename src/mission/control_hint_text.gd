@@ -12,7 +12,7 @@ const _PRESS_WORDS: Dictionary = {&"hold": "HOLD ", &"tap": "TAP "}
 ## The whole hint on one line. `events_of` (action -> Array[InputEvent]) replaces the live `InputMap`.
 static func line(check: ControlCheck, events_of: Callable = Callable()) -> String:
 	var buttons: String = bindings(check, events_of)
-	return "%s: %s" % [buttons if not buttons.is_empty() else UNBOUND, check.label]
+	return "%s: %s" % [buttons if not buttons.is_empty() else UNBOUND, check.title()]
 
 
 ## What to press for `check`: the pad's side, the keys' and the mouse's, each left out when it has none; "" when nothing is bound.

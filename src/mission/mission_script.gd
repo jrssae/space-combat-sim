@@ -47,6 +47,12 @@ func skip_block() -> Dictionary:
 	return {}
 
 
+## The lines a teacher says to a player who has done a step before its line was out (`MissionTeaching`), drawn one at a time and
+## never twice running. Empty for none: such lines are then dropped without a word.
+func ahead_lines() -> Array[StringName]:
+	return []
+
+
 ## "" when every step has its method (and the opening ends on a listed step), else what is wrong.
 func check_steps() -> String:
 	var seen: Dictionary = {}

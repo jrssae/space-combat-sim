@@ -36,8 +36,26 @@ func _ready() -> void:
 ## Opens the menu and pauses the game. Returns "" or why it did not open.
 func open() -> String:
 	var why: String = why_not()
+	if why.is_empty():
+		why = _set_root()
+		if not why.is_empty() and services.own_ship != null and services.own_ship.has_orders():
+			services.own_ship.say_nothing_to_order()
 	if not why.is_empty():
 		return why
+	menu.open()
+	if not menu.is_open():
+		return "the comms menu has no entries"
+	_take_over()
+	return ""
+
+
+## The names of the entries on the way to the one that carries `payload`, as the menu would open now; empty while it is on none of its rings.
+func path_to(payload: Variant) -> PackedStringArray:
+	return menu.path_to(payload) if not menu.is_open() and _set_root().is_empty() else PackedStringArray()
+
+
+# Fills the first ring for the pilot as they are now. Returns "" or why there is nothing to order.
+func _set_root() -> String:
 	# A flown capital's ring is its own ship's (Q207), the selected station or ally one entry of it. In any other ship that
 	# station's or ally's page comes first; otherwise the wing orders, DOCK only while a wingman has its home dock in range (M8-T06).
 	# In free flight Babylon 5 is an entry of every ring but a selected ship's.
@@ -46,7 +64,6 @@ func open() -> String:
 	if services.own_ship != null and services.own_ship.has_orders():
 		first = services.own_ship.page(first if not first.is_empty() or not on_call else _station_page())
 		if first.is_empty():
-			services.own_ship.say_nothing_to_order()
 			return NO_WING
 	if not first.is_empty():
 		var entries: Array[Dictionary] = []
@@ -68,10 +85,6 @@ func open() -> String:
 					orders.append(more)
 				orders.append(_station_entry({} if fits else more))
 			menu.set_root_page("WING ORDERS", orders)
-	menu.open()
-	if not menu.is_open():
-		return "the comms menu has no entries"
-	_take_over()
 	return ""
 
 

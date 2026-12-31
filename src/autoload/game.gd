@@ -302,7 +302,7 @@ func _register_console() -> void:
 	registry.register_provider(&"career", ConsoleVars.new({
 		&"rank": {"get": func() -> String: return String(career.rank), "doc": "unassigned, squadron_pilot or squadron_leader"},
 		&"course": {"get": func() -> String: return String(career.course) if career.course != &"" else "none",
-				"doc": "The best buoy-course rating flown: exemplary, par, below_par, buoy_destroyed, or none"},
+				"doc": "The best buoy-course rating flown: exemplary, par, below_par, buoy_struck, buoy_destroyed, or none"},
 	}), self)
 	registry.register_provider(&"debrief", _debrief_provider(), self)
 	registry.register_provider(&"game", ConsoleVars.new({

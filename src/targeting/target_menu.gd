@@ -13,6 +13,7 @@ extends RadialMenuPages
 ##                                           objective's pick has `targets` true when what it leads to is no plain beacon and in
 ##                                           reach: it becomes the target as well
 ##     {action: clear_target} / {action: clear_waypoint}   "none"
+## Every pick of a contact or an objective names the `section` it was made in.
 ## A capital's pick first opens its subsystem ring (M10-T18, `CapitalSubsystems`): WHOLE SHIP and the kinds it has (Q60, M10-T65:
 ## a kind, never one part); the pick then carries `subsystem` (a kind, "" for the whole ship). A pick closes the menu. A second-ring slot also carries its `source` (the `TargetInfo` or the objective it was built from),
 ## which the preview panel reads for the highlighted entry (T43).
@@ -76,6 +77,13 @@ static func range_text(range_m: float) -> String:
 ## `base_id` is the launch base's target id (0 for none): it heads its ring while it is a candidate (maintainer, 2026-11-20).
 func open(candidates: Array[TargetInfo], own_position: Vector3, own_faction: StringName,
 		objectives: Array[Dictionary] = [], base_id: int = 0) -> void:
+	read(candidates, own_position, own_faction, objectives, base_id)
+	radial.open(HEADING, _first_ring(), Factions.HUD_LINE_COLOR)
+
+
+## Takes what `open` shows, without showing it.
+func read(candidates: Array[TargetInfo], own_position: Vector3, own_faction: StringName, objectives: Array[Dictionary],
+		base_id: int) -> void:
 	_own_position = own_position
 	_own_faction = own_faction
 	_candidates = candidates
@@ -89,7 +97,45 @@ func open(candidates: Array[TargetInfo], own_position: Vector3, own_faction: Str
 	_objectives = objectives.slice(0, TargetCategories.LIST_GROUP_MAX)
 	category = -1
 	_sections = TargetCategories.sections(_counts)
-	radial.open(HEADING, _first_ring(), Factions.HUD_LINE_COLOR)
+
+
+## The names of the entries to pick, from the first ring on, to reach the thing called `wanted` in what the menu has read: its
+## section, MORE when the section's ring has no room for it, and itself. `among_objectives` asks for the objective that leads to it.
+## Empty when it is in no section.
+func path_to(wanted: String, among_objectives: bool = false) -> PackedStringArray:
+	for c: int in _sections:
+		if (c == TargetCategories.Category.OBJECTIVES) != among_objectives:
+			continue
+		var members: Array = _objectives if among_objectives else _nearest[c]
+		var at: int = _place_of(wanted, members)
+		if at < 0 and not among_objectives:
+			at = _place_of(wanted, TargetCategories.grouped(_candidates, _own_position, _own_faction)[c])
+			at = maxi(at, _room(c)) if at >= 0 else -1  # not on the ring: past its room
+		if at < 0:
+			continue
+		if c >= TargetCategories.MILITARY_SECTIONS and _military_count() > 1:
+			return PackedStringArray([MORE_LABEL, wanted.to_upper()])  # the first ring's own MORE opens the list on them
+		var path := PackedStringArray([TargetCategories.section_name(c)])
+		if at >= _room(c):
+			path.append(MORE_LABEL)
+		path.append(wanted.to_upper() if c != TargetCategories.Category.UNKNOWN else UNKNOWN_LABEL)
+		return path
+	return PackedStringArray()
+
+
+static func _place_of(wanted: String, members: Array) -> int:
+	return members.find_custom(func(member: Variant) -> bool:
+		var called: String = str((member as Dictionary).get("label", "")) if member is Dictionary else (member as TargetInfo).display_name
+		return called.to_upper() == wanted.to_upper())
+
+
+func _military_count() -> int:
+	return _sections.filter(func(c: int) -> bool: return c >= TargetCategories.MILITARY_SECTIONS).size()
+
+
+# How many of section `c`'s members its ring shows.
+func _room(c: int) -> int:
+	return TargetCategories.RING_SIZE if count(c) <= TargetCategories.RING_SIZE else TargetCategories.RING_SIZE - 1
 
 
 # The first ring's slices: the categories, and last, in the upper left where every ring has its MORE, the neutral peoples'
@@ -301,7 +347,7 @@ func _open_category(c: int) -> void:
 	var color: Color = TargetCategories.section_color(c)
 	var entries: Array[Dictionary] = []
 	var members: Array = _objectives if c == TargetCategories.Category.OBJECTIVES else _nearest[c]
-	var room: int = TargetCategories.RING_SIZE if count(c) <= TargetCategories.RING_SIZE else TargetCategories.RING_SIZE - 1
+	var room: int = _room(c)
 	for i: int in mini(members.size(), room):
 		var member: Variant = members[i]
 		entries.append(_objective_entry(member, color) if member is Dictionary else _contact_entry(member as TargetInfo, c, color))
@@ -318,7 +364,7 @@ func _contact_entry(info: TargetInfo, c: int, color: Color) -> Dictionary:
 	var waypoint: bool = c == TargetCategories.Category.NAVIGATION and _is_plain_beacon(info)
 	var action: StringName = ACTION_WAYPOINT if waypoint else ACTION_TARGET
 	return {"label": label, "sub": range_text(info.range_from(_own_position)), "color": color,
-			"source": info, "payload": {"action": action, "id": info.id, "label": label, "point": null}}
+			"source": info, "payload": {"action": action, "id": info.id, "label": label, "point": null, "section": c}}
 
 
 func _objective_entry(objective: Dictionary, color: Color) -> Dictionary:
@@ -328,7 +374,8 @@ func _objective_entry(objective: Dictionary, color: Color) -> Dictionary:
 	return {"label": short, "sub": "%s  %s" % [label, range_text(objective_range(objective, _own_position))],
 			"detail": text, "color": color, "source": objective,
 			"payload": {"action": ACTION_WAYPOINT, "id": int(objective.get("target_id", 0)), "label": label,
-					"point": objective.get("point"), "targets": _is_targeted(int(objective.get("target_id", 0)))}}
+					"point": objective.get("point"), "targets": _is_targeted(int(objective.get("target_id", 0))),
+					"section": int(TargetCategories.Category.OBJECTIVES)}}
 
 
 # Whether the thing with target id `id` is a target when it is picked: in the list of contacts, and no plain beacon.

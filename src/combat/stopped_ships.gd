@@ -187,7 +187,7 @@ func _call(body: Node3D, ship_name: String, faction: StringName, lines: String) 
 	var said: Array = rules[lines]
 	var speaker: StringName = speaker_of(body)
 	_ensure_speaker(speaker, ship_name, ship_name.to_upper(), faction)
-	_say(&"ship_stopped", speaker, str(said[posmod(hash(ship_name), said.size())]).format({"NAME": ship_name}))
+	_say(&"ship_stopped", speaker, Sentences.fill(str(said[posmod(hash(ship_name), said.size())]), {"NAME": ship_name}))
 	return true
 
 

@@ -13,6 +13,8 @@ verb that takes sim time. `m.needs_station = false` lets Babylon 5 fall without 
 ### Waits
 
 - `await m.say(line_id: StringName, interrupt: bool = false)`: Shows the comms line `line_id` and waits until it has finished showing.
+- `await m.brief(line_id: StringName, about: Variant)`: Says `line_id` about steps still to come and waits until it is out; once the player has done any of them the line is dropped and a remark takes its place.
+- `m.catch_up(line_ids: Array)`: The player has done what the lines `line_ids` tell him to: those still showing or waiting are dropped and a remark takes their place.
 - `await m.wait(seconds: float)`: Waits `seconds` of sim time.
 - `await m.until(condition: Variant)`: Waits until `condition` holds: a `Trigger`, or its JSON dictionary (`TriggerSpec`).
 - `await m.until_objective(id: StringName)`: Waits until objective `id` is done or failed.
@@ -53,6 +55,9 @@ verb that takes sim time. `m.needs_station = false` lets Babylon 5 fall without 
 - `m.objective_fail(id: StringName) -> bool`: Fails objective `id`.
 - `m.waypoint(target: Variant)`: Marks an actor with the HUD's waypoint (its name), or clears it (null or "").
 - `m.show_hull(ship_name: String)`: Puts `ship_name`'s name and hull on the HUD as a bar while the mission runs (the ship being escorted).
+- `m.clock_start(best_s: float, good_s: float)`: Starts a timed run on the HUD: the time to the millisecond, with the best mark up to `best_s` seconds, the good one up to `good_s` and a plain one past it.
+- `m.clock_strike()`: The timed run is spoiled: a red cross stands beside its time from now on, also while the stopped time is held.
+- `m.clock_stop() -> float`: Stops the timed run and returns its time, s.
 - `m.lock_controls(on: bool)`: Holds or frees the player's controls: while held, `Main` zeroes their flight and combat commands and the ship flies on.
 - `m.end(success: bool, reason: String = "")`: Ends the mission now.
 
@@ -64,6 +69,7 @@ verb that takes sim time. `m.needs_station = false` lets Babylon 5 fall without 
 - `m.traffic(on: bool)`: Starts or stops the station's run of civilians between the jumpgate and the bays.
 - `m.scramble(wing: String, count: int = 12) -> bool`: Launches `count` more Starfuries of the station's wing `wing` (the places not flown, at most).
 - `m.raid_station(count: int, scramble: bool = true)`: Sends `count` raiders at the station: they come out of the scene's jumpgate when it has one and go for the grid's mounts and whoever fires at them; `scramble` launches the station's wings named in `data/station/traffic.json` against them.
+- `m.station_grid(on: bool)`: Switches Babylon 5's defense grid on or off (it starts on), without a word from Control.
 - `m.own_dock_offer()`: Control's docking offer is this mission's to say (`TriggerSpec.fact(&"dock_offers")`): the HUD's own line stays off.
 
 ### Capitals

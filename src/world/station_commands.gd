@@ -343,6 +343,19 @@ func raiders_near() -> int:
 	return grid.alert.hostiles_within(raider_scan_km * 1000.0) if grid != null and grid.alert != null else 0
 
 
+## Whether the station's defense grid is on (it stands down until the alert all the same).
+func grid_on() -> bool:
+	return _grid() != null and _grid().is_on()
+
+
+## Switches the station's defense grid without a word from Control (a mission's script). Whether there is one.
+func set_grid(on: bool) -> bool:
+	if _grid() == null:
+		return false
+	_grid().set_on(on)
+	return true
+
+
 func _grid() -> StationGrid:
 	var s: Station = station()
 	return s.grid if s != null and s.grid != null and is_instance_valid(s.grid) else null

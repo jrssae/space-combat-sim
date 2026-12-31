@@ -92,6 +92,19 @@ func cancel(ticket: int) -> bool:
 	return false
 
 
+## Cuts the lines called `ids`, showing or waiting. Returns whether there were any.
+func drop(ids: Array) -> bool:
+	var tickets: Array[int] = []
+	for entry: Entry in _waiting:  # the waiting ones first, so none of them starts as the one showing is cut
+		if ids.has(entry.line.id):
+			tickets.append(entry.ticket)
+	if current != null and ids.has(current.id):
+		tickets.append(current_ticket)
+	for ticket: int in tickets:
+		cancel(ticket)
+	return not tickets.is_empty()
+
+
 ## Cuts the line showing and every line waiting, and drops the gap.
 func clear() -> void:
 	_end_current(true)

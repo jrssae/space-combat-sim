@@ -26,8 +26,8 @@ static func resolve(text: String, device: InputSource.Device, events_of: Callabl
 		var close: int = text.find(CLOSE, open) if open >= 0 else -1
 		if open < 0 or close < 0:
 			break
-		out += text.substr(at, open - at) + name_of(_actions(text.substr(open + OPEN.length(), close - open - OPEN.length())),
-				device, events_of)
+		out += text.substr(at, open - at)
+		out += Sentences.piece(out, name_of(_actions(text.substr(open + OPEN.length(), close - open - OPEN.length())), device, events_of))
 		at = close + CLOSE.length()
 	return out + text.substr(at)
 

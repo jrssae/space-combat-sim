@@ -33,13 +33,19 @@
 
 **Start:** New game, Tutorial: qualification flight. For checks 3 and 4: New game, Civilian escort. To reach a later part quickly, type `mission skip` in the console.
 
-1. Select your instructor before you are told to: the tutorial takes it as done and goes on. Turn your lights on early: it does not ask for them again. On the station tour
-   no radio text covers the tour's text. (T340)
-2. At each part of the tutorial, hold the target button and open OBJECTIVES. Whatever you are asked to do is listed there, and picking it puts a mark on the right ship or place. (T326)
+1. Do things before the instructor asks: turn your lights on, select him, fly to the first buoy while he still talks. He stops, says one short line about it, and goes on with what you
+   have not done yet; the title and his voice are always about the same thing. On the station tour no radio text covers the tour's text. (T340, T358)
+2. At each part of the tutorial, hold the target button and open OBJECTIVES. Whatever you are asked to do is listed there, and picking it puts a mark on the right ship or place. During the course it
+   is the next buoy. The instructor picked there turns green, and picked under ALLIES he does not. (T326, T358)
 3. In the escort, pick the escorted ship under OBJECTIVES. Pick the objective again: the target changes to NAV BETA, and with the next pick back to the ship. It works before, during, and
    after a wave. (T342)
 4. "Checkpoint saved" appears after a wave, and at the parts of the tutorial. Lose the mission after it, choose "Restart from" and its name on the debrief: you go on from there, with
    nothing missing. (T341)
+5. The buoy course has a clock at the top, with a trophy, a check mark, or a circle as time passes. Touch a buoy: a red X. (T358)
+6. Every order to pick something in a menu names the whole way there, and it is right. No sentence starts with a small letter. (T358)
+7. After the wing orders you select Babylon 5 and turn on her defense grid. (T358)
+8. At the jumpgate the instructor warns you of vortexes. In the raid, stay within 5 km of the raider carrier until it leaves: he warns you of its jump point, once. (T358)
+9. The debrief starts with "That was not part of today's qualification." (T358)
 
 ## Flight 3: free flight in a Thunderbolt (20 minutes)
 

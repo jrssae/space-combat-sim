@@ -112,9 +112,7 @@ func paint(canvas: Control) -> void:
 	GameFonts.draw_shadowed(canvas, font, callsign_at, name_text, layout.callsign_px, color)
 	var text_at := Vector2(left, plate.position.y + layout.pad_px + float(layout.callsign_px) * CommsLayout.CALLSIGN_ROW
 			+ font.get_ascent(layout.text_px))
-	canvas.draw_multiline_string_outline(font, text_at, text, HORIZONTAL_ALIGNMENT_LEFT, width, layout.text_px, -1,
-			GameFonts.outline_px(layout.text_px), GameFonts.SHADOW_COLOR)
-	canvas.draw_multiline_string(font, text_at, text, HORIZONTAL_ALIGNMENT_LEFT, width, layout.text_px, -1, TEXT_COLOR)
+	GameFonts.draw_paragraph(canvas, font, text_at, text, width, layout.text_px, TEXT_COLOR)
 	drawn_plate = plate
 	drawn_callsign = name_text
 	drawn_color = color

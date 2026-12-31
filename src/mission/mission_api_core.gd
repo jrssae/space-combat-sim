@@ -68,6 +68,8 @@ var hull_bars: PackedStringArray = PackedStringArray()
 var capital_orders: Dictionary = {}  # StringName -> bool
 ## The mission's word whether hits on ships that are not the player's enemies count against him (`set_player_standing`).
 var player_standing: bool = false
+## The timed run on the HUD (`clock_start`).
+var clock: MissionClock = null
 ## The step the opening ends at (`MissionScript.opening_until`), or &"" for none.
 var opening_until: StringName = &""
 ## The control checks a script may run, or null (the runner loads them), and the runner of the open ones.
@@ -75,6 +77,9 @@ var check_book: ControlCheckBook = null
 var checks: ControlCheckRunner = ControlCheckRunner.new()
 ## This tick's measured state for the open check: the runner fills it before `tick` while `checks.is_active()`.
 var check_sample: ControlCheckSample = null
+
+## The run's seed: what is drawn at random in the mission's telling (the remarks on a player ahead of the voice) follows it.
+var run_seed: int = 0
 
 ## The script's own facts (`note`); a checkpoint restart starts with the ones the checkpoint held.
 var notes: Dictionary = {}
@@ -104,6 +109,7 @@ func _init(p_world: MissionWorld = null, p_book: ObjectiveBook = null, p_stage: 
 	world = p_world if p_world != null else MissionWorld.new()
 	book = p_book if p_book != null else ObjectiveBook.new()
 	stage = p_stage
+	clock = MissionClock.new(world)
 	_waits = MissionWaits.new(_seq, world, book, journal, dialog, checks, cinematics, _triggers, demo_requested, has_ended, settle)
 	_verbs = MissionStageVerbs.new(world, journal, has_ended)
 	_goals = MissionObjectives.new(book, world, journal, has_ended)
@@ -127,6 +133,7 @@ func begin(script: MissionScript) -> String:
 	_started = true
 	opening_until = script.opening_until()
 	skip_block = script.skip_block()
+	_waits.use_remarks(script.ahead_lines(), run_seed)
 	_seq.start(script, self)
 	return ""
 
@@ -163,6 +170,7 @@ func settle() -> void:
 func skip() -> String:
 	if has_ended():
 		return "the mission has ended"
+	clock.clear()
 	return _seq.skip()
 
 
@@ -175,6 +183,7 @@ func is_skipping() -> bool:
 func goto(step: StringName) -> String:
 	if has_ended():
 		return "the mission has ended"
+	clock.clear()
 	return _seq.goto(step)
 
 
@@ -286,6 +295,16 @@ func steps() -> Array[StringName]:
 	return _seq.steps
 
 
+## Has the menu entries that lines and labels speak of named by `menu_path` (`GameServices.menu_path`).
+func name_menus_with(menu_path: Callable) -> void:
+	_waits.menu_path = menu_path
+
+
+## The remarks said so far to a player ahead of the voice, in order.
+func remarks_said() -> Array[StringName]:
+	return _waits.remarks_said()
+
+
 ## Triggers evaluated each tick: the one the step awaits and those of the active objectives.
 func live_trigger_count() -> int:
 	return _triggers.live.size() + book.live_triggers().size()
@@ -307,6 +326,7 @@ func _end_mission(success: bool, reason: String) -> void:
 	_seq.stop()
 	checks.stop()
 	_waits.cut_comms()
+	clock.clear()
 	journal.append("end %s%s" % ["success" if success else "failure", ": " + reason if not reason.is_empty() else ""])
 	print("[mission] ended: %s" % GameFlow.describe_result(result))
 	_waits.say_closing_line(closing_lines, result, dialog_book)

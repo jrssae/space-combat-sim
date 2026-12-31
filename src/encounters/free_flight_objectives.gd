@@ -256,7 +256,7 @@ func _finish(objective: EventObjective, state: StringName, told: bool = false) -
 	objective.state = state if not state.is_empty() else ObjectiveBook.HIDDEN
 	if not state.is_empty():
 		var from_s: float = maxf(SimClock.now(), float(notes[-1]["until_s"])) if not notes.is_empty() else SimClock.now()
-		notes.append({"text": str(lines[String(state)]).format({"text": objective.text()}), "until_s": from_s + float(lines["ended_s"])})
+		notes.append({"text": Sentences.fill(str(lines[String(state)]), {"text": objective.text()}), "until_s": from_s + float(lines["ended_s"])})
 		settled.emit(objective, state)
 		var saved := instance_from_id(objective.target_id) as Targetable if is_instance_id_valid(objective.target_id) else null
 		if state == ObjectiveBook.DONE and objective.needs_him and not told and saved != null and not saved.station and services.standing != null:

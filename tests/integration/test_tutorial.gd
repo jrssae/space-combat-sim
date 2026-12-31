@@ -4,21 +4,21 @@ extends TutorialSteps
 ## the other, and the instructor takes the wing orders as the player's wingman; the tour visits its stops; the raid comes out of the jumpgate's vortex and then off the
 ## strike carrier, and the whole wing launches at the alarm, in play, with nothing more at the raiders' first hit; a pilot lost before the alarm
 ## gets the full restart only, one lost after it also the restart from the raid's start, which keeps the course result; the
-## buoy course gives its four remarks; the qualification makes a squadron leader or a squadron pilot, saved in the career.
+## buoy course gives its five remarks; the qualification makes a squadron leader or a squadron pilot, saved in the career.
 
 # Flies the course step with the clock moved by hand: the player is put at each buoy, `leg_s` of sim time apart.
-func _fly_course(leg_s: float, lose_buoy: bool) -> void:
+func _fly_course(leg_s: float, buoys: StringName = &"") -> void:
 	await goto(&"course")
 	await wait_for("the course's start", func() -> bool: return api().waypoint_name == "NAV 1" and journal_has("fly INSTRUCTOR"), 2400)
 	await wait_for("the start call", func() -> bool: return api().dialog.current != null and api().dialog.current.id == &"instructor_course_go", 2400)
 	for i: int in Script_.COURSE_AT.size():
 		_put_player(Script_.COURSE_AT[i] + Vector3(0.0, 120.0, 0.0))  # a pass beside the buoy, not through it
 		await _ticks(3)
-		if i == 2 and lose_buoy:
-			main.mission.stage.facts.counts[&"buoys_lost"] += 1
+		if i == 2 and buoys != &"":
+			main.mission.stage.facts.counts[buoys] += 1
 		if i < Script_.COURSE_AT.size() - 1:
 			api().world.time_s += leg_s
-	await _ticks(3)
+	await _ticks(100)  # it is rated a moment after the last buoy
 
 
 # --- the menu ------------------------------------------------------------------------------------------------------------
@@ -165,7 +165,13 @@ func test_the_wing_orders_drill_runs_on_the_instructor_who_obeys_and_then_instru
 	for id: StringName in [&"check_wing_form", &"check_wing_attack", &"check_wing_cover"]:
 		assert_string_contains(api().dialog_book.line(id).text, " me ", "%s is addressed to the instructor" % id)
 	assert_true(api().alive("DRONE 5"), "still there to shoot at until the tour")
-	main.ship.linear_velocity += Vector3(0.0, 0.0, -60.0)
+	for id: StringName in [&"target_station", &"grid_on"]:
+		await _await_check(id, 1500)
+		assert_true(run("checks pass").ok)
+	await wait_for("the instructor's last word on it", func() -> bool: return _line() == &"instructor_station_done", 900)
+	await wait_for("the tour", func() -> bool:
+		main.ship.linear_velocity = main.world.rest_velocity() + Vector3(0.0, 0.0, -60.0)  # assist brakes a ship left alone
+		return api().step_name() == &"tour", 1200)
 	await wait_for("the tour's call to come to rest", func() -> bool: return _check_open(&"come_to_rest"), 1200)
 	assert_true(run("checks pass").ok)
 	await wait_for("the first stop", func() -> bool: return main.tours.playing, 600)
@@ -190,14 +196,15 @@ func test_the_pause_menu_skips_the_training_block_to_the_tour() -> void:
 	assert_eq(_grading().rank(TutorialRules.PAR, 0, 0), Career.SQUADRON_PILOT, "so no squadron leader at once")
 
 
-func test_the_course_gives_its_four_remarks() -> void:
+func test_the_course_gives_its_five_remarks() -> void:
 	var rules: TutorialRules = TutorialRules.load_file()["rules"]
 	var legs: int = Script_.COURSE_AT.size() - 1
 	var cases: Array[Dictionary] = [
-		{"leg_s": rules.exemplary_time_s() * 0.9 / legs, "lose": false, "rating": &"exemplary", "line": &"course_exemplary"},
-		{"leg_s": rules.par_time_s() * 0.95 / legs, "lose": false, "rating": &"par", "line": &"course_par"},
-		{"leg_s": rules.par_time_s() * 1.5 / legs, "lose": false, "rating": &"below_par", "line": &"course_below_par"},
-		{"leg_s": rules.exemplary_time_s() * 0.9 / legs, "lose": true, "rating": &"buoy_destroyed", "line": &"course_buoy_destroyed"},
+		{"leg_s": rules.exemplary_time_s() * 0.9 / legs, "buoys": &"", "rating": &"exemplary", "line": &"course_exemplary"},
+		{"leg_s": rules.par_time_s() * 0.95 / legs, "buoys": &"", "rating": &"par", "line": &"course_par"},
+		{"leg_s": rules.par_time_s() * 1.5 / legs, "buoys": &"", "rating": &"below_par", "line": &"course_below_par"},
+		{"leg_s": rules.exemplary_time_s() * 0.9 / legs, "buoys": &"buoys_lost", "rating": &"buoy_destroyed", "line": &"course_buoy_destroyed"},
+		{"leg_s": rules.exemplary_time_s() * 0.9 / legs, "buoys": &"buoys_struck", "rating": &"buoy_struck", "line": &"course_buoy_struck"},
 	]
 	for case: Dictionary in cases:
 		if main != null and is_instance_valid(main):
@@ -205,7 +212,7 @@ func test_the_course_gives_its_four_remarks() -> void:
 			await _ticks(2)
 			Game.flow = GameFlow.new()
 		await _fly()
-		await _fly_course(float(case["leg_s"]), bool(case["lose"]))
+		await _fly_course(float(case["leg_s"]), case["buoys"])
 		assert_eq(api().noted(&"course"), case["rating"], "rated %s" % case["rating"])
 		await wait_for("the instructor's remark in flight: %s" % case["line"],
 				func() -> bool: return api().dialog.current != null and api().dialog.current.id == case["line"], 1500)

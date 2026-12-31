@@ -104,6 +104,8 @@ var missiles_chosen: bool = false
 var target: TargetReadout = null
 ## The selected target has not been identified (M5-T25): it shows as UNKNOWN in grey, with no name, hull or faction colour.
 var target_unknown: bool = false
+## The selected target was picked among the objectives (`TargetMenuDirector.marks_objective`): it is marked as one, whatever it is.
+var target_objective: bool = false
 ## Who gives the lock on a stealthy target when that is not only the player (`HudLockNote.giver_text`), and the share of the target's
 ## hull that will heal by itself.
 var target_lock_note: String = ""
@@ -151,12 +153,17 @@ var waypoint_near: Vector3 = Vector3.INF
 ## The radar contact the waypoint sits on (a beacon's or an actor's `Targetable` id; 0 for a bare place): its radar entry is
 ## highlighted (M5-T25).
 var waypoint_id: int = 0
+## The waypoint is an objective's or a script's, not a beacon picked for itself.
+var waypoint_objective: bool = true
 ## Which script set the waypoint above and when ("" for none): it changes whenever the script sets one anew, so the later of
 ## it and the pilot's own pick can win (`HudWaypoint`).
 var waypoint_key: String = ""
 ## The active objectives (`ObjectiveSource.active()`), a mission's or free flight's events': `{id, text, primary, state}`; empty outside a
 ## mission.
 var objectives: Array[Dictionary] = []
+## A mission's timed run (`MissionClock`): its time, empty with none, and its mark.
+var clock_text: String = ""
+var clock_mark: StringName = &""
 ## The ships the mission has the player protect (M7-T54: the escorted civilian), each `{name, hull}` (hull 0..1, 0 once lost):
 ## a named hull bar under the objectives.
 var escorts: Array[Dictionary] = []

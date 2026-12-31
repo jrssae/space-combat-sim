@@ -150,6 +150,8 @@ func paint(f: HudFrame, surface: HudSurface, part: Part = Part.WHOLE) -> void:
 		_draw_objectives(f, s)
 	if items.has(HudSurface.ESCORT):
 		_draw_escorts(f, s, w)
+	if items.has(HudSurface.CLOCK):
+		HudClock.paint(_brush, f)
 	if items.has(HudSurface.INTERACT):
 		_brush.bar(f.interact_rect, f.interact_progress, LINE_COLOR, w)
 

@@ -16,7 +16,7 @@
    "id": "instructor_box",
    "speaker": "instructor",
    "voice": "tu_instructor_box",
-   "text": "We hold here, twenty kilometres off the station, clear of traffic. You are at rest. Handling first."
+   "text": "We hold here, twenty kilometers off the station, clear of traffic. You are at rest. Handling first."
   },
   {
    "id": "instructor_flight_intro",
@@ -160,7 +160,7 @@
    "id": "check_target_menu",
    "speaker": "instructor",
    "voice": "tu_check_target_menu",
-   "text": "Open the target menu: hold {action:target_cycle,target_next}. Look under allies and pick me."
+   "text": "Hold {action:target_cycle,target_next} for the target menu, choose {target:INSTRUCTOR}. That is me."
   },
   {
    "id": "check_autotrack",
@@ -169,16 +169,40 @@
    "text": "Tap {action:autotrack}. Auto-track me: your nose stays on my ship."
   },
   {
+   "id": "instructor_objectives_intro",
+   "speaker": "instructor",
+   "voice": "tu_instructor_objectives_intro",
+   "text": "Your target menu has a section for your objectives. What you pick there carries a green mark: it is where your orders lead."
+  },
+  {
+   "id": "check_pick_objective",
+   "speaker": "instructor",
+   "voice": "tu_check_pick_objective",
+   "text": "Right now that is me. Hold {action:target_cycle,target_next} for the target menu, choose {objective:INSTRUCTOR}, and watch my mark turn green."
+  },
+  {
+   "id": "check_pick_ally",
+   "speaker": "instructor",
+   "voice": "tu_check_pick_ally",
+   "text": "Now pick me as what I am. Same menu, choose {target:INSTRUCTOR}. The green is gone: same ship, marked as a friend."
+  },
+  {
+   "id": "instructor_objectives_done",
+   "speaker": "instructor",
+   "voice": "tu_instructor_objectives_done",
+   "text": "So: objectives for your orders, the other sections for everything else out there."
+  },
+  {
    "id": "instructor_course_intro",
    "speaker": "instructor",
    "voice": "tu_instructor_course_intro",
-   "text": "Buoy course. Five buoys, in order, each inside two hundred metres. The clock starts as you pass NAV ONE."
+   "text": "Buoy course. Five buoys, in order, each inside two hundred meters. The clock starts as you pass NAV ONE."
   },
   {
    "id": "instructor_course_cue",
    "speaker": "instructor",
    "voice": "tu_instructor_course_cue",
-   "text": "Watch the approach cue under your target. When it says brake, brake. Overshoot costs you time."
+   "text": "Watch the approach cue under your target. When it says brake, hold {action:brake}. Overshoot costs you time."
   },
   {
    "id": "instructor_course_go",
@@ -209,6 +233,12 @@
    "speaker": "instructor",
    "voice": "tu_course_below_par",
    "text": "You got round. Slowly. My grandmother brakes later than that, and she flies a desk."
+  },
+  {
+   "id": "course_buoy_struck",
+   "speaker": "instructor",
+   "voice": "tu_course_buoy_struck",
+   "text": "You hit a navigation buoy. The clock does not matter after that. Buoys are for passing, not for parking."
   },
   {
    "id": "course_buoy_destroyed",
@@ -250,7 +280,7 @@
    "id": "instructor_drones_free",
    "speaker": "instructor",
    "voice": "tu_instructor_drones_free",
-   "text": "Weapons free. Destroy the drones."
+   "text": "Weapons free. Destroy the drones: {action:fire} fires your guns."
   },
   {
    "id": "instructor_drones_down",
@@ -268,13 +298,13 @@
    "id": "check_wing_form",
    "speaker": "instructor",
    "voice": "tu_check_wing_form",
-   "text": "Order me to form on you."
+   "text": "Order me to form on you: open the comms menu with {action:comms_menu}, choose {order:form}."
   },
   {
    "id": "check_wing_attack",
    "speaker": "instructor",
    "voice": "tu_check_wing_attack",
-   "text": "Two more drones. Target one, then order me to attack your target. I take that one only."
+   "text": "Two more drones. Tap {action:target_cycle,target_next} until you have one, then order me to attack it: open the comms menu with {action:comms_menu}, choose {order:attack}. I take that one only."
   },
   {
    "id": "instructor_wing_kill",
@@ -286,13 +316,37 @@
    "id": "check_wing_cover",
    "speaker": "instructor",
    "voice": "tu_check_wing_cover",
-   "text": "Order me to cover you. I take whoever attacks you."
+   "text": "Order me to cover you: open the comms menu with {action:comms_menu}, choose {order:cover}. I take whoever attacks you."
   },
   {
    "id": "instructor_wing_done",
    "speaker": "instructor",
    "voice": "tu_instructor_wing_done",
-   "text": "Drill over. I am your instructor again. Next, the station: know what you defend."
+   "text": "Drill over. I am your instructor again."
+  },
+  {
+   "id": "instructor_station_intro",
+   "speaker": "instructor",
+   "voice": "tu_instructor_station_intro",
+   "text": "That menu reaches more than your wing. Target another friendly ship or station, an EarthForce ship or Babylon 5, and you can give it commands."
+  },
+  {
+   "id": "check_target_station",
+   "speaker": "instructor",
+   "voice": "tu_check_target_station",
+   "text": "Try it on the station. Hold {action:target_cycle,target_next} for the target menu, choose {target:BABYLON 5}."
+  },
+  {
+   "id": "check_grid_on",
+   "speaker": "instructor",
+   "voice": "tu_check_grid_on",
+   "text": "Her defense grid is off for this check. Turn it on: open the comms menu with {action:comms_menu}, choose {command:grid}."
+  },
+  {
+   "id": "instructor_station_done",
+   "speaker": "instructor",
+   "voice": "tu_instructor_station_done",
+   "text": "The grid is on. It wakes when hostiles come near. Next, a look at the station: know what you defend."
   },
   {
    "id": "check_come_to_rest",
@@ -334,19 +388,25 @@
    "id": "instructor_gate_intro",
    "speaker": "instructor",
    "voice": "tu_instructor_gate_intro",
-   "text": "Last stop, the jumpgate, fifty kilometres out. I will lead."
+   "text": "Last stop, the jumpgate, fifty kilometers out. I will lead."
   },
   {
    "id": "check_target_gate",
    "speaker": "instructor",
    "voice": "tu_check_target_gate",
-   "text": "Target the jumpgate first. Hold {action:target_cycle,target_next} for the target menu and pick it."
+   "text": "Target the jumpgate first. Hold {action:target_cycle,target_next} for the target menu, choose {target:JUMPGATE}."
   },
   {
    "id": "instructor_gate_cue",
    "speaker": "instructor",
    "voice": "tu_instructor_gate_cue",
-   "text": "Good, you have it. Fly the approach cue: build speed, then brake when it calls. The gate takes you from inside its reach."
+   "text": "Good, you have it. Fly the approach cue: build speed, then hold {action:brake} when it calls. The gate takes you from inside its reach."
+  },
+  {
+   "id": "instructor_gate_caution",
+   "speaker": "instructor",
+   "voice": "tu_instructor_gate_caution",
+   "text": "Use caution around jumpgates and jump points. A vortex releases tremendous energy. Get too close to one you did not open, and it can destroy you."
   },
   {
    "id": "check_interact",
@@ -415,10 +475,16 @@
    "text": "Alpha One, the carrier may run for the jumpgate instead. Stay on it and it cannot."
   },
   {
+   "id": "instructor_carrier_point",
+   "speaker": "instructor",
+   "voice": "tu_instructor_carrier_point",
+   "text": "Alpha One, the carrier is opening her jump point. Do not get caught in it, or it can destroy you."
+  },
+  {
    "id": "control_dock_offer",
    "speaker": "control",
    "voice": "tu_control_dock_offer",
-   "text": "Alpha One, Control. You are damaged. The main docking bay is clear for you. Dock for repair, then relaunch."
+   "text": "Alpha One, Control. You are damaged. The docking bay is clear for you. In the target menu choose {target:BABYLON 5 DOCKING BAY}, fly in, and hold {action:autotrack}. We repair you and launch you again."
   },
   {
    "id": "control_repaired",
@@ -442,7 +508,7 @@
    "id": "instructor_debrief_open",
    "speaker": "instructor",
    "voice": "tu_instructor_debrief_open",
-   "text": "Alpha One, {instructor}. That was no part of today's check. Here is my read on it."
+   "text": "Alpha One, {instructor}. That was not part of today's qualification. Here is my read on it."
   },
   {
    "id": "instructor_debrief_perfect",
@@ -509,6 +575,36 @@
    "speaker": "instructor",
    "voice": "tu_instructor_demo",
    "text": "Watch me. I will fly it."
+  },
+  {
+   "id": "instructor_ahead_1",
+   "speaker": "instructor",
+   "voice": "tu_instructor_ahead_1",
+   "text": "I see you've jumped ahead in the checklist."
+  },
+  {
+   "id": "instructor_ahead_2",
+   "speaker": "instructor",
+   "voice": "tu_instructor_ahead_2",
+   "text": "Aren't you eager to dive in?"
+  },
+  {
+   "id": "instructor_ahead_3",
+   "speaker": "instructor",
+   "voice": "tu_instructor_ahead_3",
+   "text": "Already done? Then I will save my breath."
+  },
+  {
+   "id": "instructor_ahead_4",
+   "speaker": "instructor",
+   "voice": "tu_instructor_ahead_4",
+   "text": "One step ahead of your instructor. I like it."
+  },
+  {
+   "id": "instructor_ahead_5",
+   "speaker": "instructor",
+   "voice": "tu_instructor_ahead_5",
+   "text": "Keep that up and I can go home early."
   }
  ]
 }

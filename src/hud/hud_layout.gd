@@ -60,6 +60,8 @@ const NOTICE_TEXT_PX: float = 28.0
 ## (docking, the gate, a cargo visit) reads above the prompt, never under it.
 const ABORT_BELOW_ACK_PX: float = 34.0
 const STATUS_Y_PX: float = 36.0
+## What stands before a target's people while it is marked as an objective.
+const OBJECTIVE_WORD: String = "OBJECTIVE"
 ## The objectives list (M5-T05), top right (at 1080 px; scaled): the caption's baseline below the FPS counter, and the line pitch.
 const OBJECTIVES_TOP_PX: float = 110.0
 const OBJECTIVE_ROW_PX: float = 24.0
@@ -121,6 +123,10 @@ static func compute(input: HudInput) -> HudFrame:
 		f.items.append(HudSurface.CAPITALS)  # on the window in both views: they line up with the world
 	if not f.repair_marks.is_empty() or f.at_hand != null:
 		f.items.append(HudSurface.REPAIRS)  # as well
+	if not input.clock_text.is_empty():
+		f.clock_text = input.clock_text
+		f.clock_mark = input.clock_mark
+		f.items.append(HudSurface.CLOCK)
 	HudHitsLayout.compute(input, f)
 	HudStatusLayout.interact(input, f)
 	return f
@@ -291,6 +297,9 @@ static func _target(input: HudInput, f: HudFrame) -> void:
 		f.target_relation = Factions.Relation.NEUTRAL
 		f.target_color = TargetCategories.COLORS[TargetCategories.Category.UNKNOWN]
 		f.target_nav = false
+	if input.target_objective:
+		f.target_color = TargetCategories.COLORS[TargetCategories.Category.OBJECTIVES]
+		f.target_iff = (OBJECTIVE_WORD + "  " + f.target_iff).strip_edges()
 	if f.target_nav and input.approach_cue != null:
 		_cue(input.approach_cue, f)
 	var marked: Vector3 = t.position
@@ -411,6 +420,8 @@ static func _waypoint(input: HudInput, f: HudFrame) -> void:
 	if input.waypoint_id != 0 and input.target != null and input.selected_id == input.waypoint_id:
 		return
 	f.waypoint_present = true
+	f.waypoint_color = TargetCategories.COLORS[TargetCategories.Category.OBJECTIVES if input.waypoint_objective
+			else TargetCategories.Category.NAVIGATION]
 	f.waypoint_label = input.waypoint_label
 	f.waypoint_range_m = input.own_position.distance_to(input.waypoint_near if input.waypoint_near.is_finite() else input.waypoint_position)
 	var shown: Dictionary = project(input, input.waypoint_position)

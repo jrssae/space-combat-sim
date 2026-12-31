@@ -16,7 +16,7 @@ extends RefCounted
 ## Control checks: the checks run on the sample the runner measures each tick. A hint is said as its dialog line when the
 ## book has it, without holding the check up; a demo is announced on `demo_requested` for whoever flies the instructor. In a
 ## skipped step every check passes at once. A check none of whose actions is bound is left out with a note, so it cannot hold
-## the mission up.
+## the mission up. A step done before the voice has said it out drops its line and gets a short remark (`MissionTeaching`).
 ##
 ## Skipping: in a skipped step every wait returns at once; `until` first makes its trigger true (`Trigger.make_true`),
 ## `until_objective` completes the objective through its forced success trigger, and the objectives are evaluated right after,
@@ -31,6 +31,9 @@ const SKIP_SPIN_LIMIT: int = 1000
 ## Ticks a skipped squadron launch may take to hand the player over.
 const SKIP_LAUNCH_TICKS: int = 240
 
+## Tells the levels of the menus on the way to an entry a line or a check's label names (`MenuPath.resolve`); unset outside a game.
+var menu_path: Callable = Callable()
+
 var _seq: MissionSequencer
 var _world: MissionWorld
 var _book: ObjectiveBook
@@ -40,6 +43,7 @@ var _checks: ControlCheckRunner
 var _cinematics: Dictionary
 var _triggers: MissionTriggers
 var _demo_requested: Signal
+var _teaching: MissionTeaching
 # Whether the mission has ended, and the API's evaluation of the objectives (bound methods, so the API can still be freed).
 var _ended: Callable
 var _settle: Callable
@@ -56,6 +60,7 @@ func _init(seq: MissionSequencer, world: MissionWorld, book: ObjectiveBook, jour
 	_journal = journal
 	_dialog = dialog
 	_checks = checks
+	_teaching = MissionTeaching.new(dialog)
 	_cinematics = cinematics
 	_triggers = triggers
 	_demo_requested = demo_requested
@@ -66,7 +71,58 @@ func _init(seq: MissionSequencer, world: MissionWorld, book: ObjectiveBook, jour
 ## Shows the comms line `line_id` from `book` and waits until it has finished showing. With `interrupt` it cuts the line
 ## showing and takes its place. In a skipped step, or when the book lacks the line, it is logged and not shown.
 func say(line_id: StringName, interrupt: bool, book: DialogBook) -> void:
+	await _speak(line_id, interrupt, book, Callable())
+
+
+## Says `line_id` as `say` does, about steps still to come: `about` is the ids of their control checks, or a trigger. Once the
+## player has done any of them the line is dropped, or never begun, with a remark on it.
+func brief(line_id: StringName, about: Variant, book: DialogBook, check_book: ControlCheckBook) -> void:
+	if _ended.call() or _seq.skipping:
+		await _speak(line_id, false, book, Callable())
+		return
+	if about is Array:
+		_checks.expect(_checks_of(about, check_book, "brief"))
+		await _seq.wake  # the first look at the ship
+		await _speak(line_id, false, book, func() -> bool: return _checks.expected_done)
+		_checks.expect([])
+		return
+	var trigger: Trigger = _triggers.trigger_of(about, _world)
+	if trigger == null:
+		return
+	trigger.arm(_world)
+	_triggers.live.append(trigger)
+	if _world.stage != null:
+		_world.stage.refresh(_world, trigger.actors())
+	await _speak(line_id, false, book, trigger.check.bind(_world))
+	_triggers.live.erase(trigger)
+
+
+## The player has done what the lines `ids` are about: those still showing or waiting are dropped, with a remark on it.
+func catch_up(ids: Array, book: DialogBook) -> void:
+	if _dialog.drop(ids):
+		_record_finished_lines()
+		_remark(book)
+
+
+## The remarks on a player ahead of the voice, and the seed that picks among them.
+func use_remarks(ids: Array[StringName], seed_value: int) -> void:
+	_teaching.remarks = ids
+	_teaching.seed_value = seed_value
+
+
+## The remarks said so far, in order.
+func remarks_said() -> Array[StringName]:
+	return _teaching.said.duplicate()
+
+
+# The body of `say` and `brief`: `over`, when valid, says the line is no longer needed.
+func _speak(line_id: StringName, interrupt: bool, book: DialogBook, over: Callable) -> void:
 	if _ended.call():
+		return
+	if over.is_valid() and not _seq.skipping and over.call():
+		_journal.append("say %s dropped" % line_id)
+		_world.finish_line(line_id)
+		_remark(book)
 		return
 	_journal.append("say %s" % line_id)
 	if _seq.skipping and not _seq.stopped and _spinning():
@@ -78,9 +134,15 @@ func say(line_id: StringName, interrupt: bool, book: DialogBook) -> void:
 		print("[mission] %ssay %s" % ["(skipped) " if _seq.skipping else "", line_id])
 		_world.finish_line(line_id)
 		return
-	var ticket: int = _dialog.say(line, interrupt)
+	var ticket: int = _dialog.say(_named(line), interrupt)
+	_teaching.keep(ticket)
 	_record_finished_lines()
 	while not _seq.stopped and not _seq.skipping and _dialog.is_pending(ticket):
+		if over.is_valid() and over.call():
+			_dialog.cancel(ticket)
+			_record_finished_lines()
+			_remark(book)
+			return
 		await _seq.wake
 	if _dialog.cancel(ticket):  # skipped or ended while showing: the line is cut, not shown out
 		_record_finished_lines()
@@ -210,14 +272,7 @@ func run_checks(ids: Array, check_book: ControlCheckBook, dialog_book: DialogBoo
 
 ## From now on the player's flying counts toward the checks `ids` before they open (`ControlCheckRunner.watch`).
 func watch_checks(ids: Array, check_book: ControlCheckBook) -> void:
-	var list: Array[ControlCheck] = []
-	for raw: Variant in ids:
-		var made: ControlCheck = check_book.make(StringName(str(raw))) if check_book != null else null
-		if made == null:
-			push_error("Mission: watch_checks: no control check '%s'" % raw)
-		else:
-			list.append(made)
-	_checks.watch(list)
+	_checks.watch(_checks_of(ids, check_book, "watch_checks"))
 
 
 ## Launches the player from wing `wing`'s Cobra bay door `door` and waits for the hand-off: its door opens, it drops from its
@@ -351,16 +406,56 @@ func serve_checks(dialog_book: DialogBook) -> void:
 				_journal.append("check %s hint" % check_id)
 				var line: DialogBook.Line = dialog_book.line(request["line"]) if dialog_book != null else null
 				if line != null:
-					_dialog.say(line)
+					_teaching.keep(_dialog.say(_named(line)), check_id)
+				if _checks.current != null and _checks.current.id == check_id:
+					_checks.current.asked = MenuPath.resolve(_checks.current.label, MenuPath.LABEL, menu_path)
 			ControlCheckRunner.DEMO:
 				_journal.append("check %s demo %s" % [check_id, request["demo"]])
+				_teaching.own(check_id)  # what the script says over the demo goes with the step
 				_demo_requested.emit(check_id, request["demo"])
+				_teaching.own(&"")
 			ControlCheckRunner.PASSED:
 				_journal.append("check %s passed" % check_id)
 				print("[mission] check %s passed" % check_id)
+				if _teaching.drop(check_id) and int(request["misses"]) == 0:
+					_remark(dialog_book)
 			ControlCheckRunner.ALREADY:
 				_journal.append("check %s already done" % check_id)
 				print("[mission] check %s was done already" % check_id)
+				if request["act"]:
+					_remark(dialog_book)
+
+
+# `line` with the menu entries it speaks of named as the menus have them now; long names give it longer.
+func _named(line: DialogBook.Line) -> DialogBook.Line:
+	if not MenuPath.has_any(line.text):
+		return line
+	var text: String = MenuPath.resolve(line.text, MenuPath.SAID, menu_path)
+	var out := DialogBook.Line.new(line.id, line.speaker, text, line.voice, maxf(line.hold_s, DialogBook.hold_for(text)))
+	out.by = line.by
+	return out
+
+
+# The player is ahead of the voice: one remark on it for each jump, none in a skipped step.
+func _remark(book: DialogBook) -> void:
+	if _seq.skipping or _ended.call():
+		_teaching.hush()
+		return
+	var line: DialogBook.Line = _teaching.remark(book)
+	if line != null:
+		_teaching.remarked(_dialog.say(line))
+
+
+# The control checks `ids` made from `check_book`; one it lacks is an error of the verb `what`.
+func _checks_of(ids: Array, check_book: ControlCheckBook, what: String) -> Array[ControlCheck]:
+	var out: Array[ControlCheck] = []
+	for raw: Variant in ids:
+		var made: ControlCheck = check_book.make(StringName(str(raw))) if check_book != null else null
+		if made == null:
+			push_error("Mission: %s: no control check '%s'" % [what, raw])
+		else:
+			out.append(made)
+	return out
 
 
 # A skipped squadron launch is over before its step goes on: a later step may place the player, and a launch still holding the
