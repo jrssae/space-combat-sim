@@ -665,7 +665,7 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q703 | Carriers far from the player (2026-12-31, T43) | "**Yes, move to M10.5 as a general carrier fix**": a carrier parked in the low-attention tier launches nobody, since its dock stands still with its body |
 | Q704 | The icon (2026-12-31, T329) | "**Icon 1 is the best**": the station over its planet, drawn by our own code, on every system |
 | Q705 | Lists in the menus (2026-12-31, T358, flight 1) | The **mouse wheel stops** at a list's ends; **the controller goes round**, both ways |
-| Q706 | The menu's Cobra bays (2026-12-31, T358) | **A view for each of the four Cobra bays** (Alpha's, Beta's, Gamma's, Delta's), and never two bay views one after the other |
+| Q706 | The menu's Cobra bays (2026-12-31, T358) | **A view for each of the four Cobra bays** (Alpha's, Beta's, Delta's, Zeta's), and never two bay views one after the other |
 | Q707 | Resetting settings (2026-12-31, T358) | The reset button is for **the page it is on**, no other |
 | Q708 | Control profiles (2026-12-31, T358) | A saved profile can be **deleted**; a name that cannot be used gets a **red outline and the reason under the field**; **Save changes** stands beside Save copy as |
 | Q709 | Campaign (2026-12-31, T358) | "New game" is called **Campaign**. A mission with waypoints already met opens a page of its own once picked: **start over**, continue from the end of each part reached, and back; the list itself shows missions only |
