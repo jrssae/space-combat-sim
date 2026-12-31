@@ -1,15 +1,16 @@
-"""``app_icon``: the game's application icon (M9-T07, Q3), drawn by code: ``icon.ico`` for the Windows exe and ``icon.png``.
+"""``app_icon``: the game's application icon, drawn by code: ``icon.ico`` for Windows and ``icon.png`` for everything else.
 
-An original abstract mark with no franchise imagery: a tilted orbit ring around a small swept-wing craft that leaves a cyan
-engine glow, on a deep-space rounded square. The ring's far half is drawn behind the craft and its near half in front, so the
-craft sits inside the orbit.
+Babylon 5 over its planet's lit edge, on a deep-space rounded square: the drum with its row of windows, the docking sphere at the
+bow, three pairs of solar panels, the long spine above, the reactor aft. The shapes are simplified by hand from this project's own
+``babylon5_station`` seen from the side; nothing is taken from the show's logo, its shield or its lettering.
 
 The ``.ico`` holds seven sizes (16 to 256 px): the small ones as 32-bit bitmaps, which every Windows version reads, the large
 ones as PNG. Each size is drawn at its own resolution (four samples a pixel), not shrunk from the biggest, so the small sizes
-keep their edges; the tiny sizes drop the stars and thicken the ring so the mark still reads at 16 px.
+keep their edges. Below 48 px the stars, windows and seams go and the station grows fatter; below 32 px it also loses its spine,
+has two broad pairs of panels for three, and the planet sinks to a thin edge, so the station still reads at 16 px.
 
-Not a mesh or a sound: the manifest has an empty box, and lists the two files. ``scripts/build_release.sh`` exports the Windows
-preset with ``icon.ico``, so ``scripts/gen_assets.sh`` must have built this asset first.
+Not a mesh or a sound: the manifest has an empty box, and lists the two files. ``scripts/build_release.sh`` exports with both, so
+``scripts/gen_assets.sh`` must have built this asset first.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ from ..core.manifest import build_manifest, write_manifest
 from ..core.portable_math import hypot
 
 ASSET_ID = "app_icon"
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 ICO_NAME = "icon.ico"
 PNG_NAME = "icon.png"
 SIZES = (16, 24, 32, 48, 64, 128, 256)
@@ -35,22 +36,24 @@ PNG_SIZE = 256
 SAMPLES = 4  # per axis, per output pixel
 STARS_MIN_SIZE = 48  # smaller icons would turn the stars into noise
 
-# Colours are sRGB in 0..1; the icon is composited in sRGB, as an icon is meant to be seen.
+# Colors are sRGB in 0..1; the icon is composited in sRGB, as an icon is meant to be seen.
 SPACE_TOP = np.array([0.06, 0.09, 0.19])
 SPACE_BOTTOM = np.array([0.015, 0.025, 0.07])
-RING_COLOR = np.array([0.98, 0.66, 0.22])
-CRAFT_LIGHT = np.array([0.93, 0.95, 0.98])
-CRAFT_DARK = np.array([0.55, 0.62, 0.74])
-GLOW_COLOR = np.array([0.30, 0.85, 1.0])
+STEEL_LIGHT = np.array([0.90, 0.93, 0.98])
+STEEL_DARK = np.array([0.30, 0.36, 0.48])
+PANEL = np.array([0.62, 0.72, 0.90])
+WINDOWS = np.array([1.0, 0.86, 0.55])
+PLANET_LIT = np.array([0.80, 0.42, 0.22])
+PLANET_DARK = np.array([0.20, 0.08, 0.10])
+AIR = np.array([1.0, 0.72, 0.45])
 CORNER_RADIUS = 0.22
-RING_TILT = math.radians(-28.0)
-RING_RADII = (0.40, 0.17)  # semi-axes, as a fraction of the icon's side
-RING_WIDTH = 0.05
-CRAFT_ANGLE = math.radians(35.0)  # the nose turns this far from straight up, clockwise
+TINY_MAX_SIZE = 24  # up to this size only the station's plainest shape is drawn
+PLANET_X, PLANET_RADIUS = 0.62, 0.80
+STATION_ANGLE = math.radians(28.0)  # the bow points right and this far up
 
 
 def _grid(size: int) -> tuple[np.ndarray, np.ndarray]:
-    """Sample centres in 0..1 (x right, y down) at SAMPLES per pixel."""
+    """Sample centers in 0..1 (x right, y down) at SAMPLES per pixel."""
     n = size * SAMPLES
     axis = (np.arange(n) + 0.5) / n
     return np.meshgrid(axis, axis)
@@ -61,63 +64,99 @@ def _rotate(x: np.ndarray, y: np.ndarray, angle: float) -> tuple[np.ndarray, np.
     return x * c - y * s, x * s + y * c
 
 
-def _inside_triangle(x: np.ndarray, y: np.ndarray, a: tuple[float, float], b: tuple[float, float], c: tuple[float, float]) -> np.ndarray:
-    def side(p: tuple[float, float], q: tuple[float, float]) -> np.ndarray:
-        return (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0])
-
-    s1, s2, s3 = side(a, b), side(b, c), side(c, a)
-    return ((s1 >= 0) & (s2 >= 0) & (s3 >= 0)) | ((s1 <= 0) & (s2 <= 0) & (s3 <= 0))
+def _inside_polygon(x: np.ndarray, y: np.ndarray, points: list[tuple[float, float]]) -> np.ndarray:
+    """Inside a polygon of any shape: an odd number of its edges lies to the right."""
+    inside = np.zeros(x.shape, bool)
+    for (ax, ay), (bx, by) in zip(points, points[1:] + points[:1]):
+        if ay != by:
+            inside ^= ((ay > y) != (by > y)) & (x < (bx - ax) * (y - ay) / (by - ay) + ax)
+    return inside
 
 
 def _over(canvas: np.ndarray, color: np.ndarray, alpha: np.ndarray) -> None:
-    """Composites ``color`` with per-sample ``alpha`` onto a premultiplied RGBA canvas."""
+    """Composites ``color`` with per-sample ``alpha`` (or a mask) onto a premultiplied RGBA canvas."""
+    alpha = alpha.astype(float)
     canvas *= (1.0 - alpha)[..., None]
     canvas[..., :3] += color * alpha[..., None]
     canvas[..., 3] += alpha
 
 
+def _steel(v: np.ndarray, radius: np.ndarray | float, middle: float) -> np.ndarray:
+    """A round body's color ``v`` across from its axis, lit from above."""
+    light = np.clip(middle - 0.62 * v / radius, 0.0, 1.0)[..., None]
+    return STEEL_DARK + (STEEL_LIGHT - STEEL_DARK) * light
+
+
+def _draw_sky(canvas: np.ndarray, x: np.ndarray, y: np.ndarray, stars: bool) -> None:
+    """A vertical gradient with a faint teal haze in the middle, and the stars."""
+    sky = SPACE_TOP * (1.0 - y)[..., None] + SPACE_BOTTOM * y[..., None]
+    haze = np.exp(-(((x - 0.5) ** 2 + (y - 0.5) ** 2) / 0.09))
+    _over(canvas, sky + haze[..., None] * np.array([0.02, 0.10, 0.16]), np.ones_like(x))
+    if not stars:
+        return
+    rng = np.random.default_rng(7)  # fixed: the icon never depends on the build's seed
+    for _ in range(26):
+        sx, sy = rng.uniform(0.08, 0.92, 2)
+        radius = rng.uniform(0.004, 0.011)
+        glint = np.clip(1.0 - hypot(x - sx, y - sy) / radius, 0.0, 1.0)
+        _over(canvas, np.array([0.85, 0.9, 1.0]), glint * rng.uniform(0.35, 0.9))
+
+
+def _draw_planet(canvas: np.ndarray, x: np.ndarray, y: np.ndarray, top: float) -> None:
+    """The planet's edge, ``top`` its highest point, with its air glowing above it."""
+    depth = PLANET_RADIUS - hypot(x - PLANET_X, y - (top + PLANET_RADIUS))
+    _over(canvas, AIR, np.where(depth <= 0.0, np.clip(1.0 + depth / 0.07, 0.0, 1.0) ** 2 * 0.75, 0.0))
+    dusk = np.clip(depth / 0.30, 0.0, 1.0)[..., None]
+    _over(canvas, PLANET_LIT * (1.0 - dusk) + PLANET_DARK * dusk, depth > 0.0)
+
+
+def _draw_station(canvas: np.ndarray, x: np.ndarray, y: np.ndarray, size: int) -> None:
+    """The station from the side, in its own frame: u from the reactor (-1) to the bow (1), v across it (up is negative). It is
+    fatter than the model, and fatter still at small sizes, or the drum would be a hairline."""
+    tiny, small = size <= TINY_MAX_SIZE, size < STARS_MIN_SIZE
+    half = 0.49 if tiny else 0.46  # its length
+    u, v = _rotate(x - 0.5, y - (0.47 if tiny else 0.45), STATION_ANGLE)
+    u, v = u / half, v / half
+    body = 0.24 if tiny else 0.20 if small else 0.155  # the drum's radius
+
+    def tube(start: float, end: float, radius: float) -> None:
+        _over(canvas, _steel(v, radius, 0.5), (u >= start) & (u <= end) & (np.abs(v) <= radius))
+
+    # The solar panels, and the spine that reaches out past the sphere.
+    rows, wide, reach = ((-0.42, 0.04), 0.095, 0.72) if tiny else ((-0.42, -0.22, -0.02), 0.058 if small else 0.042, 0.64)
+    for at in rows:
+        for side in (-1.0, 1.0):
+            blade = [(at - wide * 0.55, 0.0), (at - wide, side * reach * 0.45), (at - wide * 0.6, side * reach),
+                     (at + wide * 0.6, side * reach), (at + wide, side * reach * 0.45), (at + wide * 0.55, 0.0)]
+            _over(canvas, PANEL * (1.0 if side < 0 else 0.72), _inside_polygon(u, v, blade))
+    if not tiny:
+        spine = [(-0.55, -body), (-0.5, -body * 1.42), (0.45, -body * 1.42), (1.0, -body * 1.12), (1.0, -body * 0.86), (0.5, -body)]
+        _over(canvas, STEEL_LIGHT * 0.86, _inside_polygon(u, v, spine))
+    # Aft to bow: the reactor, its shaft and collar, the drum, the neck, the docking sphere.
+    tube(-1.0, -0.86, body * 0.52)
+    tube(-0.87, -0.60, body * (0.34 if small else 0.24))
+    if not small:
+        tube(-0.80, -0.74, body * 0.72)
+    tube(-0.64, 0.36, body)
+    tube(0.36, 0.44, body * 0.80)
+    tube(0.44, 0.58, body * 0.50)
+    if not small:
+        for at in (-0.56, 0.28, 0.36):
+            _over(canvas, STEEL_DARK * 0.75, (np.abs(u - at) < 0.010) & (np.abs(v) <= body * 0.99))
+        _over(canvas, WINDOWS, (np.abs(v - body * 0.10) < 0.016) & (u > -0.50) & (u < 0.22) & (np.mod(u, 0.09) < 0.055))
+    ball = body * 0.84
+    _over(canvas, _steel(v, ball, 0.62), hypot(u - 0.63, v) <= ball)
+    if not small:
+        _over(canvas, SPACE_BOTTOM, (np.abs(u - 0.70) < 0.018) & (np.abs(v) < body * 0.34))
+
+
 def render_icon(size: int) -> np.ndarray:
     """The icon at ``size`` by ``size`` pixels: uint8 RGBA, straight (not premultiplied) alpha."""
     x, y = _grid(size)
-    small = size < STARS_MIN_SIZE
     canvas = np.zeros(x.shape + (4,))
-
-    # The sky: a vertical gradient with a faint teal haze behind the craft.
-    sky = SPACE_TOP[None, None, :] * (1.0 - y)[..., None] + SPACE_BOTTOM[None, None, :] * y[..., None]
-    haze = np.exp(-(((x - 0.5) ** 2 + (y - 0.5) ** 2) / 0.09))
-    sky = sky + haze[..., None] * np.array([0.02, 0.10, 0.16])
-    _over(canvas, sky, np.ones_like(x))
-
-    if not small:
-        rng = np.random.default_rng(7)  # fixed: the icon never depends on the build's seed
-        for _ in range(26):
-            sx, sy = rng.uniform(0.08, 0.92, 2)
-            radius = rng.uniform(0.004, 0.011)
-            glint = np.clip(1.0 - hypot(x - sx, y - sy) / radius, 0.0, 1.0)
-            _over(canvas, np.array([0.85, 0.9, 1.0]), glint * rng.uniform(0.35, 0.9))
-
-    # The ring in its own frame: u along the major axis, v across; v < 0 is the far half.
-    ring_u, ring_v = _rotate(x - 0.5, y - 0.5, -RING_TILT)
-    a, b = RING_RADII
-    rho = hypot(ring_u / a, ring_v / b)
-    width = RING_WIDTH * (1.6 if small else 1.0)
-    ring = np.abs(rho - 1.0) * (a + b) / 2.0 < width / 2.0
-    far_half = ring & (ring_v < 0)
-    near_half = ring & (ring_v >= 0)
-    _over(canvas, RING_COLOR * 0.62, far_half.astype(float))
-
-    # The craft: a delta with a notched tail, two facets, nose up before it is turned.
-    cx, cy = 0.5, 0.49
-    craft_u, craft_v = _rotate(x - cx, y - cy, -CRAFT_ANGLE)
-    nose, left, right, notch = (0.0, -0.26), (-0.19, 0.19), (0.19, 0.19), (0.0, 0.085)
-    glow_d = hypot(craft_u / 0.07, (craft_v - 0.17) / 0.17)
-    glow = np.clip(1.0 - glow_d, 0.0, 1.0) ** 1.6
-    _over(canvas, GLOW_COLOR, glow * 0.9)
-    _over(canvas, CRAFT_LIGHT, _inside_triangle(craft_u, craft_v, nose, left, notch).astype(float))
-    _over(canvas, CRAFT_DARK, _inside_triangle(craft_u, craft_v, nose, notch, right).astype(float))
-    cockpit = _inside_triangle(craft_u, craft_v, (0.0, -0.17), (-0.035, -0.04), (0.035, -0.04))
-    _over(canvas, GLOW_COLOR * 0.75, cockpit.astype(float))
-    _over(canvas, RING_COLOR, near_half.astype(float))
+    _draw_sky(canvas, x, y, stars=size >= STARS_MIN_SIZE)
+    _draw_planet(canvas, x, y, 0.84 if size <= TINY_MAX_SIZE else 0.72)
+    _draw_station(canvas, x, y, size)
 
     # The rounded-square outline, as a signed distance to the box.
     qx, qy = np.abs(x - 0.5) - (0.5 - CORNER_RADIUS), np.abs(y - 0.5) - (0.5 - CORNER_RADIUS)
@@ -133,7 +172,8 @@ def render_icon(size: int) -> np.ndarray:
     covered = alpha > 1e-6
     out[covered, :3] = small_canvas[covered, :3] / alpha[covered, None]
     out[..., 3] = alpha
-    return np.clip(np.rint(out * 255.0), 0, 255).astype(np.uint8)
+    # Rounded twice, so that a last bit that differs on another machine cannot tip a value lying just between two bytes.
+    return np.clip(np.rint(np.round(out * 255.0, 6)), 0, 255).astype(np.uint8)
 
 
 def _bitmap_entry(pixels: np.ndarray) -> bytes:

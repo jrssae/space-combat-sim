@@ -94,10 +94,10 @@ tests/                  unittest: core, parts, CLI, and every asset
 
 ## `app_icon`
 
-The game's application icon (M9-T07): a tilted orbit ring around a small swept-wing craft on a deep-space rounded square, drawn
-with NumPy and no franchise imagery. Outputs `icon.ico` (16 to 256 px; bitmaps below 128 px, PNG from 128 px) and `icon.png`
-(256 px), plus `manifest.json`. The seed and options do not change it. The Windows export preset reads
-`assets/generated/app_icon/icon.ico` (not committed, like every generated file), so the asset build must run before an export.
+The game's application icon (M9-T07, M10-T329): Babylon 5 over its planet's lit edge on a deep-space rounded square, drawn with
+NumPy after our own `babylon5_station`, without the show's logo or lettering; simpler below 48 px and again below 32. Outputs `icon.ico` (16 to 256 px; bitmaps below 128 px, PNG from 128 px) and `icon.png`
+(256 px), plus `manifest.json`. The seed and options do not change it. The export presets and `project.godot` name both
+files (not committed, like every generated file), so the asset build must run before an export.
 
 ## `nav_buoy`
 
