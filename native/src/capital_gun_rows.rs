@@ -68,7 +68,7 @@ pub struct ScsCapitalGuns {
     // its centre, the store the hits land on, the batch's buffers.
     pub(crate) far: Far,
     far_hits: Vec<FarHit>,
-    far_shots: Vec<FarShot>,
+    pub(crate) far_shots: Vec<FarShot>,
     far_rows: Vec<i32>,
     warheads: [f64; 3],
     store: Option<Gd<ScsDamageStore>>,
@@ -858,10 +858,10 @@ impl ScsCapitalGuns {
                 c.bolts.velocities[i] = v;
             }
         }
-        let np = self.pulse_shots.len();
-        let mut pulse_mounts = Vec::with_capacity(np);
-        let mut pulse_starts = Vec::with_capacity(np);
-        let mut pulse_barrels = Vec::with_capacity(np);
+        self.note_far_shots(&mut c, now_s);
+        let mut pulse_mounts = Vec::with_capacity(self.pulse_shots.len());
+        let mut pulse_starts = Vec::with_capacity(self.pulse_shots.len());
+        let mut pulse_barrels = Vec::with_capacity(self.pulse_shots.len());
         for (k, p) in self.pulse_shots.iter().enumerate() {
             let m = &self.mounts[p.mount as usize];
             let spec = m.spec;

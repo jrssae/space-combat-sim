@@ -280,8 +280,14 @@ func test_a_tier_capitals_launch_counts_in_flight_with_no_node_and_lands_on_arri
 		assert_gt(guns.far_readouts()[FAR_FLYING], 0, "%s: and counted in flight" % schedule)
 		assert_eq(guns.missiles_in_flight(), 0, "%s: with no missile on the near rows" % schedule)
 		assert_eq(w.projectiles.get_child_count(), nodes_before, "%s: nor a node" % schedule)
-		await _ticks(900)
-		assert_gt(_missile_hits(raider), 0, "%s: a missile's hit landed on arrival" % schedule)
+		# One far missile in two finds a fighter: wait for the first that does.
+		guns.native().set_far_log(true)
+		for i: int in 3600:
+			await _ticks(1)
+			if _missile_landed(guns):
+				break
+		assert_true(_missile_landed(guns), "%s: a missile's hit landed on arrival" % schedule)
+		guns.native().set_far_log(false)
 		w.free_capitals()
 
 
@@ -400,13 +406,13 @@ func _missile_prey(at: Vector3) -> Combatant:
 	return raider
 
 
-# The hits on `c` as heavy as an Omega's missile or heavier.
-func _missile_hits(c: Combatant) -> int:
+# Whether a single far hit since the log began was as heavy as an Omega's missile: its bolts are lighter, though several can land in a tick.
+func _missile_landed(guns: CapitalGuns) -> bool:
 	var missile: float = (load("res://assets/weapons/ea_missile.tres") as WeaponSpec).damage
-	var n: int = 0
-	for h: Array in w.hits:
-		n += 1 if int(h[0]) == c.ship.get_instance_id() and float(h[2]) >= missile else 0
-	return n
+	for damage: float in guns.native().far_log()[3]:
+		if damage >= missile:
+			return true
+	return false
 
 
 func test_a_committed_rammer_in_the_tier_lands_ram_damage() -> void:

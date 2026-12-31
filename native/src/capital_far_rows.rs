@@ -3,6 +3,7 @@
 use godot::prelude::*;
 
 use crate::capital_gun_rows::ScsCapitalGuns;
+use crate::sim_core::ScsSimCore;
 
 #[godot_api(secondary)]
 impl ScsCapitalGuns {
@@ -16,5 +17,18 @@ impl ScsCapitalGuns {
     #[func]
     fn far_round_places(&self) -> PackedVector3Array {
         self.far.rounds.iter().map(|x| x.from).collect()
+    }
+}
+
+impl ScsCapitalGuns {
+    // Tells the core whom this step's far guns shot at, a hit or not: no bolt of theirs flies past to be seen. A guided round says
+    // nothing until it lands.
+    pub(crate) fn note_far_shots(&self, core: &mut ScsSimCore, now_s: f64) {
+        for shot in &self.far_shots {
+            let mount = &self.mounts[shot.mount as usize];
+            if !mount.spec.launcher {
+                core.note_shot_at(shot.target, mount.owner, now_s);
+            }
+        }
     }
 }

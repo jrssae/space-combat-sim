@@ -28,8 +28,9 @@ pub const STAGGER_TICKS: i64 = 7;
 /// capital's.
 pub const FIGHTER_DODGE_MPS2: f64 = 10.0;
 pub const CAPITAL_DODGE_MPS2: f64 = 0.5;
-/// A fighter is hit on this share of its bounding sphere (as the beams).
-pub const SPHERE_FACTOR: f64 = 0.7;
+/// A fighter is hit on this share of its bounding sphere: as large a disc as its hit volumes show on average from all sides, the
+/// bolt's own radius with them (wings and struts reach far beyond the hull).
+pub const SPHERE_FACTOR: f64 = 0.5;
 /// A round's chance on a fighter: proportional navigation catches one it can out-turn, a long chase lets it slip away.
 pub const ROUND_FIGHTER_HIT: f64 = 0.8;
 pub const ROUND_FIGHTER_FALLOFF_M: f64 = 12000.0;
@@ -615,10 +616,17 @@ fn roll_mount<'a, F: Fn(i64) -> Option<usize>>(
     let accel = if capital { CAPITAL_DODGE_MPS2 } else { FIGHTER_DODGE_MPS2 };
     let dodge = 0.5 * accel * flight_s * flight_s;
     let allowance = ck::aim_allowance(rows, j);
-    // A crossing gun fires only down a line that meets the target: nothing of its aim is left to chance.
-    let gate = if crossing.is_some() { 0.0 } else { 0.5 * allowance };
+    // A crossing gun fires only down a line that meets the target: nothing of its aim is left to chance. At a fighter a turret is laid
+    // closer than its gate asks, within half the disc that can be hit, and a gun fixed to the hull fires as soon as its line comes
+    // within the allowance, anywhere in it.
+    let (gate, loose) = match (&crossing, capital) {
+        (Some(_), _) => (0.0, 0.0),
+        (None, true) => (0.5 * allowance, 0.0),
+        (None, false) if m.fixed => (0.0, allowance),
+        (None, false) => (0.5 * SPHERE_FACTOR * allowance, 0.0),
+    };
     let sigma = (dodge * dodge + gate * gate).sqrt();
-    let cone = d * m.spec.spread_rad.max(0.0);
+    let cone = d * m.spec.spread_rad.max(0.0) + loose;
     let target_ix = rows.faction_ix[j];
     let seen = rows.seen_ix(r, target_ix);
     // How the target's batteries watch this gun's line, judged once, where its first bolt strikes.
