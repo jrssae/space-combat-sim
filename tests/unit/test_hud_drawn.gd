@@ -143,7 +143,7 @@ func test_the_cockpits_wireframe_is_named_as_large_as_the_drift_sphere_and_clear
 			boxes[box["text"]] = box["rect"]
 		var you: Rect2 = boxes["YOU"]
 		assert_almost_eq(you.size.y, (boxes["DRIFT"] as Rect2).size.y, 0.01)
-		assert_gt((boxes["LIGHTS ON" if lights else "LIGHTS OFF"] as Rect2).position.x - you.end.x, 6.0, "a gap between the two")
+		assert_gt((boxes["LIGHTS ON" if lights else "LIGHTS OFF"] as Rect2).position.x - you.end.x, 12.0 * (frame.screens[&"left"] as HudSurface).scale, "a gap between the two")
 
 
 func test_no_text_is_smaller_than_eleven_pixels() -> void:
