@@ -2,8 +2,8 @@ class_name StoppedShips
 extends CommsOrders
 ## What becomes of a civilian ship whose engines raiders have shot out: the one place for that rule. It says so once on the
 ## comms, by what is true of it (its engines out, or a wreck), and shows as disabled. With raiders near it for `lost_after_s` it counts as lost, in missions as a destroyed ship
-## does; with none near for `freed_after_s` it is free and its crew gets the drive going again, weaker, which it says too. A ship once
-## counted lost stays so for that flight. Near and far ships alike. Main's child; the numbers and lines are data.
+## does; with none near for `freed_after_s` before that it is free and its crew gets the drive going again, weaker, which it says too. A ship
+## counted lost stays stopped for good; in free flight it leaves the scene once the player is far from it. Near and far ships alike. Main's child; the numbers and lines are data.
 ##
 ## Console: provider `stopped`.
 
@@ -14,6 +14,7 @@ signal calls_out(marker: Targetable)
 
 const PATH: String = "res://data/encounters/stopped_ships.json"
 const CHECK_S: float = 0.5
+const LOST_META: StringName = &"counts_as_lost"
 
 ## The data file's numbers.
 var rules: Dictionary = {}
@@ -29,6 +30,7 @@ class Entry extends RefCounted:
 	var alone_s: float = 0.0
 	var said: bool = false
 	var lost: bool = false
+	var lost_at_s: float = 0.0
 
 
 ## Whether civilian ship `body` cannot move: its engines are out, or it is a hulk.
@@ -39,6 +41,11 @@ static func cannot_move(body: Node) -> bool:
 	return cap != null and cap.civilian and (cap.is_hulk() or cap.damage.engine_share() <= 0.0)
 
 
+## Whether ship `body` counts as lost though it still lies there: raiders held it too long.
+static func is_given_up(body: Node) -> bool:
+	return body.has_meta(LOST_META)
+
+
 func _init() -> void:
 	name = "StoppedShips"
 	rules = _read_data(PATH, "StoppedShips")
@@ -46,7 +53,9 @@ func _init() -> void:
 
 func _ready() -> void:
 	_setup_comms()
-	services.ships.acquired.connect(func(c: Combatant) -> void: _entries.erase(c.ship.get_instance_id()))
+	services.ships.acquired.connect(func(c: Combatant) -> void:
+		_entries.erase(c.ship.get_instance_id())
+		c.ship.remove_meta(LOST_META))
 	DebugConsole.registry.register_provider(&"stopped", ConsoleVars.new({
 		&"adrift": {"get": func() -> int: return _count(func(e: Entry) -> bool: return e.stopped),
 				"doc": "Civilian ships that cannot move now"},
@@ -93,10 +102,30 @@ func check(elapsed_s: float) -> void:
 		if _held(c.ship, c.display_name, c.faction, raiders, elapsed_s):
 			c.parts.mend_engines(rules["engines_back"])
 			_call(c.ship, c.display_name, c.faction, "under_way_lines")
+	_take_away(stopped)
 	for cap: CapitalShip in liners:
 		if _held(cap, cap.targetable.display_name, cap.faction, raiders, elapsed_s) and not cap.is_hulk():
 			cap.damage.mend_engines(rules["engines_back"])
 			_call(cap, cap.targetable.display_name, cap.faction, "under_way_lines")
+
+
+# In free flight those of `stopped` that count as lost go back to their pools: once the player is far from them, and the oldest of too many as
+# soon as he is not beside it.
+func _take_away(stopped: Array[Combatant]) -> void:
+	if services.encounter_director == null:
+		return
+	var lying: Array[Combatant] = stopped.filter(func(c: Combatant) -> bool: return is_lost(c.ship))
+	lying.sort_custom(func(a: Combatant, b: Combatant) -> bool:
+		return _entries[a.ship.get_instance_id()].lost_at_s < _entries[b.ship.get_instance_id()].lost_at_s)
+	var too_many: int = lying.size() - int(rules["kept_most"])
+	for c: Combatant in lying:
+		var away: float = TierDirector.flying_position(c.ship).distance_to(services.ship.global_position)
+		if away > float(rules["far_m"]) or too_many > 0 and away > float(rules["aside_m"]):
+			too_many -= 1
+			c.ship.tier_exempt = false
+			c.targetable.broadcast_range_m = 0.0
+			services.ships.release(c)
+			services.audio.reallocate_engines()
 
 
 # A capital destroyed or taken away is no ship of this flight any more. A small craft's body stays in the pool, and is new when it
@@ -131,13 +160,17 @@ func _held(body: Node3D, ship_name: String, faction: StringName, raiders: Packed
 		entry.said = true
 		if _call(body, ship_name, faction, "wreck_lines" if body is CapitalShip and (body as CapitalShip).is_hulk() else "lines"):
 			calls_out.emit(Targetable.of(body))
+	if entry.lost:
+		return false
 	var near_sq: float = float(rules["near_m"]) ** 2
 	for raider: Vector3 in raiders:
 		if raider.distance_squared_to(at) <= near_sq:
 			entry.held_s += elapsed_s
 			entry.alone_s = 0.0
-			if not entry.lost and entry.held_s >= float(rules["lost_after_s"]):
+			if entry.held_s >= float(rules["lost_after_s"]):
 				entry.lost = true
+				entry.lost_at_s = SimClock.now()
+				body.set_meta(LOST_META, true)
 				ship_lost.emit(body)
 			return false
 	entry.held_s = 0.0
@@ -154,7 +187,7 @@ func _call(body: Node3D, ship_name: String, faction: StringName, lines: String) 
 	var said: Array = rules[lines]
 	var speaker: StringName = speaker_of(body)
 	_ensure_speaker(speaker, ship_name, ship_name.to_upper(), faction)
-	_say(&"ship_stopped", speaker, str(said[posmod(hash(ship_name), said.size())]).format({"NAME": ship_name.to_upper()}))
+	_say(&"ship_stopped", speaker, str(said[posmod(hash(ship_name), said.size())]).format({"NAME": ship_name}))
 	return true
 
 

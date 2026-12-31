@@ -87,7 +87,7 @@ func test_launch_wing_opens_its_ring_and_a_key_launches_that_wing() -> void:
 	assert_eq(main.station_commands.last_line, "Beta Wing, cleared to launch.")
 	var again: ConsoleResult = _run("stationcmd launch beta")
 	assert_false(again.ok, "a wing in the bay is not launched twice")
-	assert_eq(main.station_commands.last_line, "Beta Wing is in the bay. Launching now.")
+	assert_eq(main.station_commands.last_line, "Beta Wing is still launching. Call again when they are clear.")
 	assert_false(_run("stationcmd launch").ok, "launch names a wing")
 	assert_false(_run("stationcmd launch omega").ok)
 

@@ -31,7 +31,7 @@ func test_an_entry_carries_the_title_and_the_briefing() -> void:
 
 func test_a_mission_with_no_title_is_named_from_its_id() -> void:
 	var second: Dictionary = MissionCatalog.entries(FIXTURES, _read)[1]
-	assert_eq(second["title"], "Mission Second")
+	assert_eq(second["title"], "Mission second")
 	assert_eq(second["briefing"], "No title here.")
 
 
@@ -125,7 +125,7 @@ func test_a_test_scenario_carries_its_title_and_description_else_its_id_made_rea
 		by_id[entry["id"]] = entry
 	assert_eq(by_id[&"mission_plain"]["title"], "Plain Arena")
 	assert_eq(by_id[&"mission_plain"]["description"], "Nothing here.")
-	assert_eq(by_id[&"mission_second"]["title"], "Mission Second")
+	assert_eq(by_id[&"mission_second"]["title"], "Mission second")
 	assert_eq(by_id[&"mission_second"]["description"], "")
 
 
@@ -150,3 +150,24 @@ func test_the_loader_passes_the_title_and_description_through() -> void:
 	var bad: Dictionary = ScenarioLoader.parse('{"scenario_id": "x", "title": 3, "player": {}}')
 	assert_false(bad["ok"])
 	assert_string_contains(String(bad["error"]), "title must be a string")
+
+
+func test_the_test_scenarios_go_by_title() -> void:
+	var titles: Array = MissionCatalog.test_scenarios().map(func(entry: Dictionary) -> String: return String(entry["title"]).to_lower())
+	var sorted: Array = titles.duplicate()
+	sorted.sort()
+	assert_eq(titles, sorted)
+
+
+func test_no_text_of_the_menu_talks_to_a_developer() -> void:
+	var banned := RegEx.create_from_string("M\\d+-T\\d+|`|\\bconsole\\b|\\w+_\\w+")
+	for entry: Dictionary in MissionCatalog.test_scenarios():
+		assert_null(banned.search(String(entry["title"]) + " " + String(entry["description"])), String(entry["id"]))
+	for entry: Dictionary in MissionCatalog.entries():
+		assert_null(banned.search(String(entry["title"]) + " " + String(entry["briefing"])), String(entry["id"]))
+
+
+func test_a_scenarios_title_is_found_by_its_id() -> void:
+	assert_eq(MissionCatalog.title_of(&"dogfight"), "Dogfight")
+	assert_eq(MissionCatalog.title_of(&"civilian_escort"), String(MissionCatalog.entries()[1]["title"]))
+	assert_eq(MissionCatalog.title_of(&"no_such_run"), "No such run", "one that is not there is named from its id")

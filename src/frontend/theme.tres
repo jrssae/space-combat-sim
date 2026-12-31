@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=16 format=3]
+[gd_resource type="Theme" format=3]
 
 ; The menus' one theme (architecture §18, D57): the HUD's green line colour on dark panels. Every menu screen is a Control
 ; under a MenuFrame (or the loading screen) that carries this theme. The type sizes here are the `menu_text_size` setting's
@@ -77,14 +77,24 @@ content_margin_top = 8.0
 content_margin_right = 16.0
 content_margin_bottom = 8.0
 
+; The scroll bar is 10 px wide with 8 px of room before it (the negative margin), so it never touches the rows.
 [sub_resource type="StyleBoxFlat" id="scroll_track"]
-bg_color = Color(0.55, 1, 0.6, 0.08)
+bg_color = Color(0.55, 1, 0.6, 0.14)
+content_margin_left = 9.0
+content_margin_right = 9.0
+expand_margin_left = -8.0
 
 [sub_resource type="StyleBoxFlat" id="scroll_grabber"]
-bg_color = Color(0.55, 1, 0.6, 0.45)
+bg_color = Color(0.55, 1, 0.6, 0.7)
+content_margin_left = 9.0
+content_margin_right = 9.0
+expand_margin_left = -8.0
 
 [sub_resource type="StyleBoxFlat" id="scroll_grabber_hover"]
 bg_color = Color(0.7, 1, 0.75, 0.8)
+content_margin_left = 9.0
+content_margin_right = 9.0
+expand_margin_left = -8.0
 
 [sub_resource type="StyleBoxFlat" id="line_edit"]
 bg_color = Color(0.01, 0.025, 0.022, 0.9)
@@ -113,6 +123,93 @@ bg_color = Color(0.55, 1, 0.6, 0.75)
 color = Color(0.55, 1, 0.6, 0.3)
 thickness = 1
 
+; A settings row, and the same row while it has the focus: the whole line lights, so a slider shows it as clearly as a button.
+[sub_resource type="StyleBoxFlat" id="row"]
+bg_color = Color(0, 0, 0, 0)
+content_margin_left = 8.0
+content_margin_top = 3.0
+content_margin_right = 8.0
+content_margin_bottom = 3.0
+
+[sub_resource type="StyleBoxFlat" id="row_focus"]
+bg_color = Color(0.2, 0.55, 0.32, 0.28)
+border_width_left = 3
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.75, 1, 0.8, 1)
+content_margin_left = 8.0
+content_margin_top = 3.0
+content_margin_right = 8.0
+content_margin_bottom = 3.0
+
+[sub_resource type="StyleBoxFlat" id="slider_track"]
+bg_color = Color(0.55, 1, 0.6, 0.2)
+content_margin_left = 3.0
+content_margin_top = 3.0
+content_margin_right = 3.0
+content_margin_bottom = 3.0
+
+[sub_resource type="StyleBoxFlat" id="slider_fill"]
+bg_color = Color(0.55, 1, 0.6, 0.75)
+content_margin_left = 3.0
+content_margin_top = 3.0
+content_margin_right = 3.0
+content_margin_bottom = 3.0
+
+[sub_resource type="StyleBoxFlat" id="popup_panel"]
+bg_color = Color(0.012, 0.04, 0.035, 0.98)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.55, 1, 0.6, 0.6)
+content_margin_left = 6.0
+content_margin_top = 6.0
+content_margin_right = 6.0
+content_margin_bottom = 6.0
+
+[sub_resource type="StyleBoxFlat" id="popup_hover"]
+bg_color = Color(0.2, 0.55, 0.32, 0.55)
+border_width_left = 3
+border_color = Color(0.75, 1, 0.8, 1)
+content_margin_left = 8.0
+content_margin_top = 4.0
+content_margin_right = 8.0
+content_margin_bottom = 4.0
+
+; The switches: an outlined track with the knob at the left when off, a filled one with it at the right when on. White, for the
+; colors below to tint.
+[sub_resource type="DPITexture" id="switch_off"]
+_source = "<svg xmlns='http://www.w3.org/2000/svg' width='48' height='26'><rect x='1.5' y='1.5' width='45' height='23' rx='11.5' fill='none' stroke='#fff' stroke-width='2'/><circle cx='13' cy='13' r='6.5' fill='#fff'/></svg>"
+
+[sub_resource type="DPITexture" id="switch_on"]
+_source = "<svg xmlns='http://www.w3.org/2000/svg' width='48' height='26'><rect x='0.5' y='0.5' width='47' height='25' rx='12.5' fill='#fff'/><circle cx='35' cy='13' r='8' fill='#04120c'/></svg>"
+
+[sub_resource type="Gradient" id="grabber_ramp"]
+offsets = PackedFloat32Array(0.86, 0.94)
+colors = PackedColorArray(0.8, 1, 0.85, 1, 0.8, 1, 0.85, 0)
+
+[sub_resource type="Gradient" id="grabber_lit_ramp"]
+offsets = PackedFloat32Array(0.86, 0.94)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="slider_grabber"]
+gradient = SubResource("grabber_ramp")
+width = 18
+height = 18
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="GradientTexture2D" id="slider_grabber_lit"]
+gradient = SubResource("grabber_lit_ramp")
+width = 18
+height = 18
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
 [resource]
 default_font_size = 24
 Button/colors/font_color = Color(0.55, 1, 0.65, 1)
@@ -126,8 +223,22 @@ Button/styles/focus = SubResource("button_focus")
 Button/styles/hover = SubResource("button_hover")
 Button/styles/normal = SubResource("button_normal")
 Button/styles/pressed = SubResource("button_pressed")
-Detail/base_type = &"Label"
-Detail/font_sizes/font_size = 18
+CheckButton/colors/button_checked_color = Color(0.6, 1, 0.68, 1)
+CheckButton/colors/button_unchecked_color = Color(0.55, 1, 0.65, 0.85)
+CheckButton/colors/font_hover_pressed_color = Color(0.8, 1, 0.85, 1)
+CheckButton/colors/font_pressed_color = Color(0.7, 1, 0.78, 1)
+CheckButton/icons/checked = SubResource("switch_on")
+CheckButton/icons/unchecked = SubResource("switch_off")
+CheckButton/styles/focus = SubResource("button_focus")
+CheckButton/styles/hover = SubResource("button_hover")
+CheckButton/styles/hover_pressed = SubResource("button_hover")
+CheckButton/styles/normal = SubResource("button_normal")
+CheckButton/styles/pressed = SubResource("button_normal")
+HSlider/icons/grabber = SubResource("slider_grabber")
+HSlider/icons/grabber_highlight = SubResource("slider_grabber_lit")
+HSlider/styles/grabber_area = SubResource("slider_fill")
+HSlider/styles/grabber_area_highlight = SubResource("slider_fill")
+HSlider/styles/slider = SubResource("slider_track")
 HSeparator/styles/separator = SubResource("separator")
 Heading/base_type = &"Label"
 Heading/colors/font_color = Color(0.55, 1, 0.65, 0.75)
@@ -135,16 +246,27 @@ Heading/font_sizes/font_size = 20
 Headline/base_type = &"Label"
 Headline/colors/font_color = Color(0.7, 1, 0.78, 1)
 Headline/font_sizes/font_size = 26
-Instruction/base_type = &"Label"
-Instruction/colors/font_color = Color(0.9, 1, 0.92, 1)
-Instruction/font_sizes/font_size = 30
 Label/colors/font_color = Color(0.55, 1, 0.65, 1)
 LineEdit/colors/font_color = Color(0.8, 1, 0.85, 1)
 LineEdit/styles/focus = SubResource("button_focus")
 LineEdit/styles/normal = SubResource("line_edit")
+OptionButton/constants/modulate_arrow = 1
+OptionButton/styles/pressed = SubResource("button_hover")
 PanelContainer/styles/panel = SubResource("panel")
+PopupMenu/colors/font_color = Color(0.55, 1, 0.65, 1)
+PopupMenu/colors/font_hover_color = Color(0.95, 1, 0.96, 1)
+PopupMenu/constants/h_separation = 10
+PopupMenu/constants/item_end_padding = 8
+PopupMenu/constants/item_start_padding = 8
+PopupMenu/constants/v_separation = 8
+PopupMenu/styles/hover = SubResource("popup_hover")
+PopupMenu/styles/panel = SubResource("popup_panel")
 ProgressBar/styles/background = SubResource("progress_back")
 ProgressBar/styles/fill = SubResource("progress_fill")
+Row/base_type = &"PanelContainer"
+Row/styles/panel = SubResource("row")
+RowFocus/base_type = &"PanelContainer"
+RowFocus/styles/panel = SubResource("row_focus")
 Small/base_type = &"Label"
 Small/font_sizes/font_size = 20
 Title/base_type = &"Label"

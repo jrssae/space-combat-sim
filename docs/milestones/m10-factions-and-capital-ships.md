@@ -50,12 +50,12 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 
 | Task | Track | Title | Depends on | Agent | Status |
 |---|---|---|---|---|---|
-| [T01](m10/T01.md) | A | References, identifications and lengths for every hull (Q4, Q35) | - | Opus | done |
-| [T62](m10/T62.md) | A | Section measure for open STLs: a robust inside test in `tools/refview/sections.py` (Q36) | - | Sonnet | done |
+| [T01](m10/T01.md) | A | References and lengths for every hull (Q4, Q35) | - | Opus | done |
+| [T62](m10/T62.md) | A | Section measure for open STLs (Q36) | - | Sonnet | done |
 | [T63](m10/T63.md) | E | Controller layout setting | - | Sonnet | done |
-| [T64](m10/T64.md) | G | Ship line-up beside Babylon 5 (`ship_showcase`) | T22, T23; then each hull task adds its own | Sonnet | done |
+| [T64](m10/T64.md) | G | Ship line-up beside Babylon 5 | T22, T23, each hull | Sonnet | done |
 | [T65](m10/T65.md) | E | Subsystems targeted by kind (Q60, Q72) | T18 | Opus | done |
-| [T66](m10/T66.md) | A | Fidelity checks (`tools/refview/fidelity.py`, Q61) | - | Sonnet | done |
+| [T66](m10/T66.md) | A | Fidelity checks (Q61) | - | Sonnet | done |
 | [T67](m10/T67.md) | A | Omega and Nova bow faces (Q61, Q62) | T66 | Fable | not needed (superseded by T167) |
 | [T68](m10/T68.md) | A | Omega on the new kit (Q63) | T66 | Fable | done |
 | [T69](m10/T69.md) | F | The small EA craft re-sized (Q65) | T55, T57 | Sonnet | done |
@@ -350,17 +350,17 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T324](m10/T324.md) | A | The mouse wheel moves the camera | T212 | Sonnet | in progress |
 | [T325](m10/T325.md) | A | Clean break-ups in a turn | T309 | Opus | in progress |
 | [T326](m10/T326.md) | A | A mission's objectives can be targeted | T317 | Sonnet | in progress |
-| [T327](m10/T327.md) | A | The Varn ship's guns in sequence, its turrets' health | T293 | Sonnet | in progress |
-| [T328](m10/T328.md) | A | Stations' radar outline, new arrivals' names | T301 | Opus | in progress |
+| [T327](m10/T327.md) | A | The Varn ship's guns and turrets | T293 | Sonnet | in progress |
+| [T328](m10/T328.md) | A | Stations on the radar, arrivals' names | T301 | Opus | in progress |
 | [T329](m10/T329.md) | A | A Windows installer | - | Sonnet | in progress |
 | [T330](m10/T330.md) | F | The bait ship | T150 | Opus | in progress |
 | [T331](m10/T331.md) | A | Docking shots hold until clear | T110 | Sonnet | in progress |
 | [T332](m10/T332.md) | B | The Omega's hull against its models | T231 | Opus | in progress |
 | [T333](m10/T333.md) | A | An old native library is refused | - | Opus | in progress |
-| [T334](m10/T334.md) | A | Wings after a change of ship or livery | T315 | Opus | in progress |
+| [T334](m10/T334.md) | A | Wings after a ship change | T315 | Opus | in progress |
 | [T336](m10/T336.md) | A | UI review councils | - | controller | in progress |
-| [T337](m10/T337.md) | A | Menus: scroll bars, debrief | T336 | Opus | in progress |
-| [T338](m10/T338.md) | A | Keyboard and mouse page | T336 | Opus | not started |
+| [T337](m10/T337.md) | A | Menus, debrief | T336 | Opus | in progress |
+| [T338](m10/T338.md) | A | Keyboard and mouse page | T336 | Opus | in progress |
 | [T339](m10/T339.md) | A | Menu flybys | T162 | Opus | in progress |
 | [T340](m10/T340.md) | A | Tutorial | T326 | Opus | in progress |
 | [T341](m10/T341.md) | A | Checkpoints: tutorial, escort | T340 | Opus | in progress |
@@ -376,6 +376,9 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T351](m10/T351.md) | A | Plume shapes | T343 | Opus | in progress |
 | [T352](m10/T352.md) | A | Debug overlay off | - | Sonnet | in progress |
 | [T353](m10/T353.md) | A | Every shot visible | T349 | Opus | in progress |
+| [T354](m10/T354.md) | A | Idle raiders | T349 | Opus | in progress |
+| [T355](m10/T355.md) | A | Braking nozzles | T351 | Opus | in progress |
+| [T356](m10/T356.md) | A | Bigger raids | T354 | Opus | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |

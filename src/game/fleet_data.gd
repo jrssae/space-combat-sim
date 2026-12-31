@@ -29,6 +29,7 @@ const HULL_GAP_M: float = 100.0
 const WING_GAP_M: float = 60.0
 const WING_ROW: int = 4
 
+static var _fleets: Dictionary[StringName, Dictionary] = {}
 static var _sizes: Dictionary[StringName, Vector3] = {}
 static var _cradles: Dictionary[StringName, int] = {}
 
@@ -47,8 +48,11 @@ static func exists(id: StringName) -> bool:
 	return ids().has(id)
 
 
-## The checked fleet `id`: `{id, name, text, faction, capitals, wings, minefields}`, or an error string.
+## The checked fleet `id`: `{id, name, text, faction, capitals, wings, minefields}`, or an error string. A file is read
+## once; every caller gets a copy of its own.
 static func load_fleet(id: StringName) -> Variant:
+	if _fleets.has(id):
+		return _fleets[id].duplicate(true)
 	var path: String = "%s%s.json" % [DIR, id]
 	if not exists(id):
 		return "no fleet '%s' (%s)" % [id, ", ".join(PackedStringArray(ids()))]
@@ -58,6 +62,9 @@ static func load_fleet(id: StringName) -> Variant:
 	var made: Variant = from_data(file["data"], path)
 	if made is Dictionary and (made as Dictionary)["id"] != id:
 		return "%s: id must be the file's name, got '%s'" % [path, made["id"]]
+	if made is Dictionary:
+		_fleets[id] = made
+		return _fleets[id].duplicate(true)
 	return made
 
 

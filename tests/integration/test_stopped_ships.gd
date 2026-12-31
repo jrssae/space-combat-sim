@@ -60,6 +60,34 @@ func test_a_ship_held_by_raiders_is_lost_and_says_so_once() -> void:
 	assert_true((prey as Ship).adrift)
 
 
+func test_a_ship_counted_lost_stays_stopped() -> void:
+	for type: StringName in [&"saturn_3_freighter", &"ea_asimov"]:
+		var prey: RigidBody3D = _stopped(type, 1000.0)
+		_look(float(rule.rules["lost_after_s"]) + 1.0)
+		assert_true(rule.is_lost(prey) and StoppedShips.is_given_up(prey))
+		for raider: Combatant in tw.pool.alive(RAIDER):
+			raider.damageable.kill()
+		rule.last_line = ""
+		_look(float(rule.rules["freed_after_s"]) + 10.0)
+		assert_true(StoppedShips.cannot_move(prey), "%s: nobody frees it any more" % type)
+		assert_eq(rule.last_line, "", "and it says nothing of engines")
+		_close()
+
+
+func test_in_free_flight_the_lost_leave_once_he_is_far_from_them() -> void:
+	var first: RigidBody3D = _stopped(&"saturn_3_freighter", 1000.0)
+	services.encounter_director = autofree(EncounterDirector.new())
+	services.audio = autofree(AudioDirector.new())
+	_look(61.0)
+	assert_true(rule.is_lost(first))
+	services.ship.global_position = first.global_position + Vector3(0.0, 0.0, 15000.0)
+	_look(1.0)
+	assert_not_null(tw.pool.combatant_of(first).driver, "it lies there as long as he is near")
+	services.ship.global_position = first.global_position + Vector3(0.0, 0.0, 21000.0)
+	_look(1.0)
+	assert_null(tw.pool.combatant_of(first), "back in its pool")
+
+
 func test_a_ship_left_alone_gets_under_way_again() -> void:
 	for type: StringName in [&"saturn_3_freighter", &"ea_asimov"]:
 		var prey: RigidBody3D = _stopped(type, 9000.0)
@@ -79,7 +107,7 @@ func test_the_call_says_only_what_is_true_of_the_ship() -> void:
 	for type: StringName in [&"saturn_3_freighter", &"ea_asimov"]:
 		var prey: RigidBody3D = _stopped(type, 9000.0)
 		_look(1.0)
-		assert_string_contains(rule.last_line, "ENGINES", "%s: its engines are out" % type)
+		assert_string_contains(rule.last_line, "engines", "%s: its engines are out" % type)
 		_look(float(rule.rules["freed_after_s"]))
 		assert_false(StoppedShips.cannot_move(prey))
 		assert_has((rule.rules["under_way_lines"] as Array).map(func(line: String) -> String: return line.format({"NAME": "PREY"})),
@@ -90,7 +118,7 @@ func test_the_call_says_only_what_is_true_of_the_ship() -> void:
 	wreck.damage.is_disabled = true
 	assert_true(wreck.is_hulk() and wreck.damage.engine_share() > 0.0, "a wreck with its engines whole")
 	_look(1.0)
-	assert_false(rule.last_line.contains("ENGINES"), "it claims no lost engine: %s" % rule.last_line)
+	assert_false(rule.last_line.contains("engines"), "it claims no lost engine: %s" % rule.last_line)
 	_close()
 
 

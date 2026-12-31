@@ -14,7 +14,7 @@ extends Node
 ##   two waves; a wing the player leads takes them as its wingmen, a wing the station commands flies as flights of three.
 ## - **The squadron launch** (`launch squadron`, `MissionApi.launch_squadron`; M8-T03, D81): a `SquadronLaunch` cinematic: the
 ##   squadron's flights launch, flip and form up filmed from outside, then the player launches alone with the exterior shots
-##   (`exterior_cut`, also the relaunch after a repair, M8-T06); a skip lands in the end state.
+##   (`LaunchFilms.exterior_cut`, also the relaunch after a repair, M8-T06); a skip lands in the end state.
 ##
 ## Console: provider and command `launch` (`LaunchConsole`).
 
@@ -36,10 +36,13 @@ const WINGS: PackedStringArray = ["alpha", "beta", "delta", "zeta"]
 const WING_SIZE: int = 12
 ## What a wing launch's Starfuries fly once away.
 const WING_PROFILE: String = "ally_starfury"
-const EXTERIOR_PATH: String = "res://data/launch/exterior_launch.json"
 
 var services: GameServices = null
-var profile: LaunchProfile = null
+## The shots the launches are filmed with, and how a launch goes.
+var films := LaunchFilms.new()
+var profile: LaunchProfile:
+	get: return films.profile
+	set(value): films.profile = value
 ## The launches running: each `{seq: LaunchSequence, ships: Dictionary (id -> Combatant), player: String, wing: String}`.
 var launches: Array[Dictionary] = []
 ## The player's last hand-off in the World: `id`, `bay`, `transform`, `velocity`, `angular`, `drum_angle` (the drum's angle it
@@ -58,6 +61,8 @@ var _prev_angle: float = NAN  # the drum's angle last tick: its body's pose befo
 var camera: LaunchCamera = null
 var wings: LaunchWings = null
 var _carried := LaunchCarry.new()
+## The fighters parked on the player's arm in free flight, or null.
+var rack_wing: LaunchRackWing = null
 ## When the player's launch cuts and the fill light of the shot playing (the camera's).
 var sequencer: LaunchShotSequencer:
 	get: return camera.sequencer if camera != null else null
@@ -66,17 +71,7 @@ var fill: LightEmitter:
 var _skip_asked: bool = false
 var _burn_left_s: float = 0.0  # the player's engines after the hand-off
 var _countdown := LaunchCountdown.new()
-## The shuffle bags of this scenario run's cuts, and how many player launches it has had.
-var cut: LaunchCut = null
-var launch_count: int = 0
-## Pins every cut's seed (tests, `launch seed <n>`); -1 seeds each launch from the scenario, the bay and the launch count.
-var cut_seed: int = -1
-## The player's launch filmed from outside (the squadron launch's last, a relaunch after a repair): its profile and shuffle bags.
-var exterior_profile: LaunchProfile = null
-var exterior_cut: LaunchCut = null
-## The squadron-launch cinematic's settings (`SquadronLaunch.load_settings`), its shuffle bags, and the last one run (null none).
-var squadron_settings: Dictionary = {}
-var squadron_cut: LaunchCut = null
+## The last squadron-launch cinematic run, or null.
 var squadron: SquadronLaunch = null
 
 
@@ -92,23 +87,6 @@ func _ready() -> void:
 	wings = LaunchWings.new(services)
 	if services != null:
 		services.player_respawned.connect(_on_player_respawned)
-	var made: Dictionary = LaunchProfile.load_file()
-	if bool(made["ok"]):
-		profile = made["profile"]
-		cut = LaunchCut.new(profile)
-	else:
-		push_error("LaunchDirector: %s" % made["error"])
-	var outside: Dictionary = LaunchProfile.load_file(EXTERIOR_PATH)
-	if bool(outside["ok"]):
-		exterior_profile = outside["profile"]
-		exterior_cut = LaunchCut.new(exterior_profile)
-	else:
-		push_error("LaunchDirector: %s" % outside["error"])
-	squadron_settings = SquadronLaunch.load_settings()
-	if bool(squadron_settings["ok"]):
-		squadron_cut = LaunchCut.new(squadron_settings["profile"])
-	else:
-		push_error("LaunchDirector: %s" % squadron_settings["error"])
 	LaunchConsole.register(self)
 
 
@@ -132,7 +110,7 @@ func station() -> Station:
 
 
 ## Puts the player on wing `wing`'s rack over door `door` with its wingmen on the arm's other racks, and starts the launch;
-## `exterior` films it from outside the station (`exterior_cut`). Returns "" or why it cannot.
+## `exterior` films it from outside the station (`LaunchFilms.exterior_cut`). Returns "" or why it cannot.
 func launch_player(wing: String, door: int, with_wingmen: bool = true, exterior: bool = false) -> String:
 	if services == null or not services.player_alive:
 		return "no player to launch"
@@ -148,16 +126,16 @@ func launch_player(wing: String, door: int, with_wingmen: bool = true, exterior:
 	var seed_value: int = player_seed(wing, door)
 	var why: String = _start(wing, door, ships, services.combatant.display_name, seed_value)
 	if why.is_empty():
-		launch_count += 1
-		var outside: bool = exterior and exterior_cut != null
-		_film(camera.filmed, exterior_cut if outside else cut, seed_value, ships.size())
+		films.launch_count += 1
+		var outside: bool = exterior and films.exterior_cut != null
+		_film(camera.filmed, films.exterior_cut if outside else films.cut, seed_value, ships.size())
 		camera.filmed["exterior"] = outside
 	return why
 
 
 ## What the player's next launch, from door `door` of wing `wing`, is seeded with.
 func player_seed(wing: String, door: int) -> int:
-	return cut_seed if cut_seed >= 0 else hash([services.scenario_seed, wing.to_lower(), door, launch_count])
+	return films.seed_of(services.scenario_seed, [wing.to_lower(), door])
 
 
 # Gives a launch about to be filmed its camera cut from `bag` and resets the cutting.
@@ -171,7 +149,7 @@ func _film(launch: Dictionary, bag: LaunchCut, seed_value: int, size: int) -> vo
 ## why not.
 func launch_squadron(wing: String = "", door: int = 0, flights: int = 0) -> String:
 	var s: Station = station()
-	var refused: String = SquadronLaunch.problem(squadron_settings, services, squadron, not player_launch().is_empty(), s)
+	var refused: String = SquadronLaunch.problem(films.squadron_settings, services, squadron, not player_launch().is_empty(), s)
 	if not refused.is_empty():
 		return refused
 	var own: Wing = services.wings.player_wing() if services.wings != null else null
@@ -179,8 +157,8 @@ func launch_squadron(wing: String = "", door: int = 0, flights: int = 0) -> Stri
 		own = null
 	if wing.is_empty():
 		wing = own.name.to_lower() if own != null and WINGS.has(own.name.to_lower()) else "alpha"
-	door = door if door > 0 else int(squadron_settings["player_door"])
-	flights = clampi(flights if flights > 0 else int(squadron_settings["flights"]), 1, 4)
+	door = door if door > 0 else int(films.squadron_settings["player_door"])
+	flights = clampi(flights if flights > 0 else int(films.squadron_settings["flights"]), 1, 4)
 	var extra: Array[Combatant] = []
 	if own != null:
 		for member: Combatant in own.members():
@@ -196,10 +174,10 @@ func launch_squadron(wing: String = "", door: int = 0, flights: int = 0) -> Stri
 		return why
 	var launch: Dictionary = launches[-1]
 	launch["squadron"] = true
-	squadron = SquadronLaunch.new(self, wing, door, squadron_settings)
+	squadron = SquadronLaunch.new(self, wing, door, films.squadron_settings)
 	squadron.begin(launch, s)
-	var seed_value: int = cut_seed if cut_seed >= 0 else hash([services.scenario_seed, wing, "squadron", launch_count])
-	_film(launch, squadron_cut, seed_value, (launch["ships"] as Dictionary).size())
+	var seed_value: int = films.seed_of(services.scenario_seed, [wing, "squadron"])
+	_film(launch, films.squadron_cut, seed_value, (launch["ships"] as Dictionary).size())
 	return ""
 
 
@@ -361,18 +339,12 @@ func cut_shots() -> void:
 	camera.cut_shots()
 
 
-## Pins variant `id` of any launch pool for the next launch that draws from it, held to its end (the review sheets); "" or why not.
+## Pins shot `id` for the next launch that draws from its pool, and holds it to its end (`LaunchFilms.force`); "" or why not.
 func force_variant(id: StringName) -> String:
-	for bag: LaunchCut in [cut, exterior_cut, squadron_cut]:
-		if bag == null:
-			continue
-		for phase: Dictionary in bag.profile.phases:
-			for variant: Dictionary in phase["variants"]:
-				if variant["id"] == id:
-					bag.force = id
-					camera.review_variant = id
-					return ""
-	return "no launch shot variant '%s'" % id
+	var why: String = films.force(id)
+	if why.is_empty():
+		camera.review_variant = id
+	return why
 
 
 ## Every launch's state, one line each.
@@ -555,7 +527,8 @@ func _start(wing: String, door: int, ships: Array[Combatant], player_id: String,
 		by_id[c.display_name] = c
 	var rate: float = s.spin.rate_rad_s if s.spinning else 0.0
 	var angle: float = s.drum_angle if is_nan(_prev_angle) else _prev_angle
-	var seq := LaunchSequence.create(s.hardpoints, wing, ids, profile, door, angle, rate, seed_value)
+	var seq := LaunchSequence.create(s.hardpoints, wing, ids, profile, door, angle, rate, seed_value,
+			rack_wing.places(wing, door, ids, player_id) if rack_wing != null else PackedInt32Array())
 	if not seq.valid:
 		return seq.error
 	var offset: float = seq.stored_pose_offset_deg(seq.bays[0])

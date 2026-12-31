@@ -118,7 +118,7 @@ func test_the_right_panel_shows_the_chosen_hull_turning_and_the_list_shows_the_h
 	assert_true(view.wire.live, "it renders while it shows")
 	var lines: PackedStringArray = frame.objectives_panel().shown_lines()
 	assert_eq(lines[0], "Starfury", "the ship's name above")
-	assert_eq(lines[1], "Fly the nav buoys at your own pace.", "the free-flight text below")
+	assert_eq(lines[1], "Answer calls for help, call Babylon 5 for fighters and commands, and dock at the station or fly through the jumpgate.", "the free-flight text below")
 	var yaw: float = view.wire.yaw()
 	await _ticks(10)
 	assert_ne(view.wire.yaw(), yaw, "it turns")
@@ -249,7 +249,7 @@ func test_back_on_the_change_ship_list_keeps_the_ship() -> void:
 	assert_true(page.button_of(ShipCatalog.PLAYER_TYPE).text.ends_with(ShipListScreen.CURRENT_MARK))
 	main.pause_menu.frame().go_back()
 	assert_true(main.pause_menu.is_open(), "back to the pause list")
-	assert_eq(main.pause_menu.frame().current_page().title, "PAUSED")
+	assert_eq(main.pause_menu.frame().current_page().title, "Paused")
 	assert_eq(main.player_type(), ShipCatalog.PLAYER_TYPE, "the same ship")
 
 

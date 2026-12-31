@@ -86,9 +86,13 @@ by, a carrier hunts the player, two sides fight each other, or one of the storie
 (`capital`), and a new encounter is a new entry of its `events`. `src/encounters/capital_event_data.gd` says what each key means and
 checks them.
 
-- **When.** The first after 4 to 6 minutes, then 7 to 13 minutes from the end of the last, drawn from the session's seed. One at a time,
-  and never while a raid or a patrol is in progress (`FreeFlightEvents`). Each follows one of the page's three switches.
-- **Where** (`CapitalEventSpot`). 12 to 18 km from the player, up to 26 km when nothing nearer is clear. Enemies of EarthForce start at
+- **When.** The first after 4 to 6 minutes, then 7 to 13 minutes from the end of the last, drawn from the session's seed. While the player flies a
+  capital the file's `capital_pilot` is the pace: a fight after 1 to 2 minutes, then one 3 to 5 minutes from when the last was decided, whoever passes
+  between them, and no raid begins in the last `raid_room_s` before it (Q678). Before every second fight, on average, ships that only pass come too; those still
+  about when the fight is due leave while it goes on (`CapitalLeavers`), and a call for help the player has not answered ends then. It leaves
+  20 s after whatever was last in progress; with the fights switched off ships that pass come at its pace. One at a time,
+  and never while a raid is in progress (`FreeFlightEvents`). Each follows one of the page's three switches.
+- **Where** (`CapitalEventPlaces`, `CapitalEventSpot`). 12 to 18 km from the player, up to 26 km when nothing nearer is clear. Enemies of EarthForce start at
   least 20 km from Babylon 5, others clear of its hull by 5 km; all keep 5 km from the gate, unless they come through it, and none
   comes near a planet. Strangers who fight each other keep 20 km from Babylon 5 too, and nobody's way crosses the small ships' lanes between the
   gate and the station (3.5 km clear). One through the gate gathers on the big ships' lane above them (`BigLane`). A fleet that is `placed` stands off the player's view. An event with no clear place gives way to another.
@@ -116,7 +120,9 @@ gate waits for its fighters facing it.
 
 **The player's part.** An encounter in which sides fight, or a ship asks for help, has an `objective` (`{text, side, on, of, until}`): "Support {ship}",
 "Escort {ship}". It shows in the target menu, the HUD's list, and the pause menu with the radio call it names (`on`, the event's `call` by default),
-and is done or failed as the encounter ends for that `side`. Ships that only pass, stand by, or trade have none.
+and is done or failed as the encounter ends for that `side`. Ships that only pass, stand by, or trade have none, nor has a convoy that no raiders are
+after this time. Done counts only when the player took part (near the ship or its enemies, or he hit one), except where he was only to come near;
+the ship then thanks him, unless the encounter's own `calls` speak of that end.
 
 **What is said.** One thought a call, to somebody: `All craft: ...` from Control, `Babylon Control, <ship>. ...` to it. Whole kilometers. No jokes.
 

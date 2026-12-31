@@ -60,6 +60,12 @@ func _civilian() -> Combatant:
 	return _director().alive()[-1]
 
 
+# The player flies `off` beside `ship`.
+func _beside(ship: Node3D, off: Vector3 = Vector3(0.0, 2500.0, 0.0)) -> void:
+	main.ship.global_position = TierDirector.flying_position(ship) + off
+	main.ship.linear_velocity = main.world.rest_velocity()
+
+
 func _calls_out(c: Combatant) -> void:
 	assert_true(main.services.standing._call("under_fire", c.targetable))
 	main.services.standing.maydays.called(StandingMaydays.Civilian.new(c.targetable, 1, 1.0, true), SimClock.now())
@@ -81,12 +87,90 @@ func test_a_cruiser_that_asks_for_support_is_an_objective_everywhere_until_it_ha
 	assert_eq(int(entry["target_id"]), cruiser.targetable.get_instance_id())
 	assert_almost_eq(entry["position"] as Vector3, TierDirector.flying_position(cruiser), Vector3.ONE)
 	main.target_menu.waypoint.set_pick(String(entry["label"]), int(entry["target_id"]))
+	var thanks: Array[String] = _thanks()
+	_beside(cruiser)
+	await _fly(1.5)
 	capital._decided(CapitalEventStory.WON)
 	assert_eq(_texts().size(), 0)
 	assert_eq(_status(), "OBJECTIVE COMPLETE: %s" % wanted)
 	assert_true(main.target_menu.waypoint.pick.is_empty(), "its waypoint goes with it")
 	await _fly(7.0)
 	assert_ne(_status(), "OBJECTIVE COMPLETE: %s" % wanted)
+	await _fly(20.0, func() -> bool: return not thanks.is_empty())
+	assert_eq(thanks.size(), 1, "she thanks him")
+	assert_string_contains(str(thanks), cruiser.targetable.display_name)
+
+
+# The thanks on the radio from now on.
+func _thanks() -> Array[String]:
+	var out: Array[String] = []
+	main.services.radio.queue.started.connect(func(_ticket: int, line: DialogBook.Line) -> void:
+		if line.id == &"standing_thanks":
+			out.append(line.text))
+	return out
+
+
+func test_he_is_there_as_near_as_a_capital_encounter_counts_him_near() -> void:
+	await _start()
+	var capital: CapitalEncounters = await _capital("picket_attacked")
+	_beside(capital.groups[0].live_capitals()[0], Vector3(0.0, CapitalEventData.NEAR_M - 400.0, 0.0))
+	await _fly(1.5)
+	capital._decided(CapitalEventStory.WON)
+	assert_string_starts_with(_status(), "OBJECTIVE COMPLETE: ")
+
+
+func test_a_fight_won_without_him_is_not_his_and_near_its_enemy_he_is_in_it() -> void:
+	await _start()
+	var capital: CapitalEncounters = await _capital("picket_attacked")
+	assert_true(_has_one())
+	var thanks: Array[String] = _thanks()
+	capital._decided(CapitalEventStory.WON)
+	assert_false(_has_one())
+	await _fly(12.0)
+	assert_false(_status().begins_with("OBJECTIVE"), _status())
+	assert_eq(thanks.size(), 0)
+	capital.clear()
+	await _capital("picket_attacked", func() -> bool:
+		return _has_one() and _director().capital.groups[1].state == FleetGroup.State.HERE)
+	_beside(capital.groups[1].live_capitals()[0], Vector3(0.0, 3000.0, 0.0))
+	await _fly(1.5)
+	capital._decided(CapitalEventStory.WON)
+	assert_string_starts_with(_status(), "OBJECTIVE COMPLETE: ")
+
+
+func test_an_end_the_encounter_speaks_of_itself_brings_no_thanks_on_top() -> void:
+	await _start()
+	var capital: CapitalEncounters = await _capital("limping_in")
+	_beside(capital.groups[0].live_capitals()[0])
+	await _fly(2.0)
+	var thanks: Array[String] = _thanks()
+	capital._decided(CapitalEventStory.WON)
+	assert_string_starts_with(_status(), "OBJECTIVE COMPLETE: ")
+	await _fly(20.0)
+	assert_eq(thanks, [] as Array[String])
+
+
+func test_a_ship_he_brought_home_counts_as_saved_once_it_has_docked() -> void:
+	await _start()
+	var civilian: Combatant = _civilian()
+	_calls_out(civilian)
+	await _fly(20.0, _has_one)
+	_beside(civilian.ship, Vector3(0.0, 800.0, 0.0))
+	await _fly(1.5)
+	main.services.ships.release(civilian)  # as the bay does with a ship inside
+	await _fly(3.0, func() -> bool: return _events().is_free())
+	assert_string_starts_with(_status(), "OBJECTIVE COMPLETE: PROTECT ")
+	assert_has(Array(main.pause_menu.tally_source.call()), "Ships saved: 1")
+
+
+func test_a_liner_that_raiders_have_stopped_for_good_fails_it() -> void:
+	await _start()
+	var capital: CapitalEncounters = await _capital("limping_in")
+	var ship: CapitalShip = capital.groups[0].live_capitals()[0]
+	ship.set_meta(StoppedShips.LOST_META, true)
+	await _fly(3.0, func() -> bool: return not _has_one())
+	assert_eq(capital.story.outcome, CapitalEventStory.LOST)
+	assert_string_starts_with(_status(), "OBJECTIVE FAILED: ESCORT ")
 
 
 func test_it_comes_with_the_radio_call_and_not_before() -> void:
@@ -180,6 +264,7 @@ func test_a_raid_on_the_station_and_a_mayday_in_it_are_two_objectives_the_neares
 	await _fly(2.0)
 	assert_eq(_texts(), PackedStringArray(["DEFEND BABYLON 5"]))
 	assert_eq(_status(), "OBJECTIVE FAILED: %s" % protect)
+	main.services.standing.struck_foe_s = SimClock.now()  # he has hit a raider
 	_events().end(_events().now(), FreeFlightEvent.WON)
 	assert_false(_has_one())
 	await _fly(6.0)
@@ -193,9 +278,20 @@ func test_a_mayday_with_nothing_else_going_on_is_an_event_that_ends_when_the_shi
 	await _fly(20.0, _has_one)
 	assert_eq(_events().now().kind, FreeFlightEvent.MAYDAY)
 	assert_eq(_events().now().subject, civilian.targetable)
+	main.ship.global_position = civilian.ship.global_position + Vector3(0.0, 2000.0, 0.0)
 	await _fly(CivilianWatch.CALM_S + 5.0, func() -> bool: return _events().is_free())
 	assert_true(_events().is_free())
 	assert_string_starts_with(_status(), "OBJECTIVE COMPLETE: PROTECT ")
+
+
+func test_what_ends_well_without_him_is_not_his_to_complete() -> void:
+	await _start()
+	_calls_out(_civilian())
+	await _fly(20.0, _has_one)
+	await _fly(CivilianWatch.CALM_S + 5.0, func() -> bool: return _events().is_free())
+	assert_true(_events().is_free())
+	assert_false(_has_one())
+	assert_false(_status().begins_with("OBJECTIVE"), _status())
 
 
 func test_a_mayday_in_a_lost_event_is_not_failed_while_its_ship_lives() -> void:
@@ -245,12 +341,26 @@ func test_the_console_drops_them_without_a_word() -> void:
 
 func test_objectives_are_green_as_the_hud_and_their_labels_stay_inside_the_ring() -> void:
 	assert_eq(TargetCategories.COLORS[TargetCategories.Category.OBJECTIVES], Factions.HUD_LINE_COLOR)
-	var size := Vector2(1920.0, 1080.0)
-	var outer: float = RadialLayout.outer_radius(size)
-	for count: int in range(2, 9):
-		var width: float = RadialMenuView.label_room(size, count) * 0.8
+	for size: Vector2 in [Vector2(1920.0, 1080.0), Vector2(1280.0, 720.0), Vector2(960.0, 540.0)]:
+		_check_labels_stand_between_hub_and_rim(size)
+
+
+# The longest names on rings of every size: each line of them whole, off the hub, inside the rim and on its own side of the ring.
+func _check_labels_stand_between_hub_and_rim(size: Vector2) -> void:
+	var s: float = RadialLayout.outer_radius(size) / RadialLayout.OUTER_PX
+	for count: int in range(1, 9):
 		for i: int in count:
 			var middle: Vector2 = RadialLayout.label_pos(Vector2.ZERO, RadialLayout.label_radius(size), i, count)
-			var x: float = RadialMenuView.inside_rim(size, middle, width)
-			assert_lt(Vector2(absf(x) + width * 0.5, middle.y).length(), outer, "%d of %d" % [i, count])
-	assert_eq(RadialMenuView.inside_rim(size, Vector2(170.0, 98.0), 40.0), 170.0, "a short one stays in the middle of its slice")
+			for label: String in ["BABYLON 5 CARGO BAY", "NAV 1"]:
+				var said: String = ""
+				for row: Array in RadialMenuView.label_rows(HudPainter.font(), size, label, "12.34 km", middle, s, RadialMenuView.label_room(size, count)):
+					var what: String = "%s, %d of %d at %s" % [row[0], i, count, size]
+					var letters: Rect2 = (row[3] as Rect2).grow_individual(0.0, -float(row[1]) * 0.2, 0.0, -float(row[1]) * 0.2)
+					var nearest: Vector2 = Vector2.ZERO.clamp(letters.position, letters.end)
+					assert_gt(nearest.length(), RadialLayout.inner_radius(size), "off the hub: " + what)
+					assert_lt(letters.position.abs().max(letters.end.abs()).length(), RadialLayout.outer_radius(size), "inside the rim: " + what)
+					if absf(middle.x) > 1.0:
+						assert_gt(letters.position.x * signf(middle.x), 0.0, "on its side: " + what)
+						assert_gt(letters.end.x * signf(middle.x), 0.0, "on its side: " + what)
+					said += " " + str(row[0])
+				assert_string_contains(said, label, "not cut")

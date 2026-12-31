@@ -57,12 +57,13 @@ func civilians() -> Array[Targetable]:
 	return out
 
 
-## The ships that may be in a fight, but for those that fly with him: the warships, Babylon 5 for its own people, and for raiders their prey.
+## The ships that may be in a fight, but for those that fly with him: the warships, Babylon 5 for its own people while it is
+## under attack, and for raiders their prey.
 func parties() -> Array[StandingFights.Party]:
 	var markers: Array[Targetable] = warships()
 	var people: StringName = _standing.kin()
 	var station: Station = _standing.babylon()
-	if station != null and station.targetable.faction == people:
+	if station != null and station.targetable.faction == people and FreeFlightEvents.station_attacked(services):
 		markers.append(station.targetable)
 	if people == Factions.RAIDERS:
 		markers.append_array(civilians())
@@ -79,7 +80,7 @@ func parties() -> Array[StandingFights.Party]:
 		var away: float = where.distance_to(at)
 		var near_m: float = _standing.rule.number("interfere_m") + (marker.get_bounding_radius() if marker.station else 0.0)
 		out.append(StandingFights.Party.new(marker, marker.faction_seen_by(_standing.own_side()), where,
-				free and (away <= near_m or (marker.get_instance_id() == selected and away <= _standing.reach_m))))
+				free and (away <= near_m or (marker.get_instance_id() == selected and away <= _standing.trigger.reach_m))))
 	return out
 
 

@@ -1,0 +1,58 @@
+{"_doc": "What Babylon 5's Control says in free flight (src/encounters/free_flight_calls.gd). {you} is the player's ship or call sign, {ship} the ship it is about, {km} how far off the raiders come in, with its unit. raid: as raiders come for the player, a civilian ship or Babylon 5, `_gate` when they come out of the jumpgate. more: the rest of a raid comes, from its carrier, the jumpgate or a jump point, because the player has changed to a big ship. over: as such a raid ends, by how it ended. welcome, standing_by: once he has the controls, by the class of his ship ({nav} his first waypoint, {wing} the wing he can call), `_quiet` when no raid can come. player_lost: the raiders that destroyed his ship have gone. loss: his ship is destroyed, `_raid` while raiders are about. killed_by: the HUD's line then, by what did it ({who} the ship).",
+ "welcome": {
+  "fighter": "{you}, Babylon Control. You are clear of the station. Your first waypoint is {nav}.",
+  "ship": "{you}, Babylon Control. You are clear to maneuver. Keep out of the docking lanes. Your first waypoint is {nav}.",
+  "freighter": "{you}, Babylon Control. Have a safe flight. There are raiders about, so stay close to our guns. Your first waypoint is {nav}.",
+  "freighter_quiet": "{you}, Babylon Control. Have a safe flight. Your first waypoint is {nav}."
+ },
+ "standing_by": {
+  "fighter": "{wing} Wing is standing by. Call for it with {action:comms_menu}. We will call you when there is trouble.",
+  "ship": "Our fighters are standing by. Call us with {action:comms_menu}. We will call you when there is trouble.",
+  "freighter": "If raiders come for you, call us with {action:comms_menu}. We will send fighters.",
+  "fighter_quiet": "{wing} Wing is standing by. Call for it with {action:comms_menu}.",
+  "ship_quiet": "Our fighters are standing by. Call us with {action:comms_menu}.",
+  "freighter_quiet": "If you need anything, call us with {action:comms_menu}."
+ },
+ "raid": {
+  "player": "{you}, Babylon Control. Raiders jumping in, {km} from you. They are on an attack heading.",
+  "player_gate": "{you}, Babylon Control. Raiders coming out of the jumpgate, {km} from you. They are on an attack heading.",
+  "civilian": "{you}, Babylon Control. Raiders are going after {ship}, {km} from you. She needs cover.",
+  "civilian_gate": "{you}, Babylon Control. Raiders out of the jumpgate, going after {ship}, {km} from you. She needs cover.",
+  "station": "All craft, Babylon Control. Raiders inbound on Babylon 5. We need support."
+ },
+ "more": {
+  "carrier": "{you}, Babylon Control. The raider carrier is launching the rest of her fighters.",
+  "gate": "{you}, Babylon Control. A second wave of raiders is coming out of the jumpgate.",
+  "point": "{you}, Babylon Control. A second wave of raiders is jumping in."
+ },
+ "over": {
+  "player_won": "{you}, Babylon Control. No more raiders on our scopes. You are clear.",
+  "player_lost": "{you}, Babylon Control. No more raiders on our scopes. You are clear.",
+  "player_over": "{you}, Babylon Control. Raiders are still about. Stay alert.",
+  "civilian_won": "All craft, Babylon Control. The raid is over. {ship} is safe.",
+  "civilian_lost": "All craft, Babylon Control. We have lost {ship}.",
+  "civilian_adrift": "All craft, Babylon Control. We were too late for {ship}. She is adrift.",
+  "civilian_over": "All craft, Babylon Control. Raiders are still about. Keep an eye on {ship}.",
+  "station_won": "All craft, Babylon Control. The raid is over. Resume normal operations.",
+  "station_over": "All craft, Babylon Control. Raiders are still about. Stay alert."
+ },
+ "loss": {
+  "fighter": "Babylon Control. {you} is down. A replacement is launching.",
+  "fighter_raid": "Babylon Control. {you} is down. A replacement is launching. The raiders are still out there.",
+  "ship": "Babylon Control. We have lost {ship}. Another is coming on station.",
+  "ship_raid": "Babylon Control. We have lost {ship}. Another is coming on station. The raiders are still out there.",
+  "freighter": "Babylon Control. We have lost {ship}. Another is getting under way.",
+  "freighter_raid": "Babylon Control. We have lost {ship}. Another is getting under way. The raiders are still out there."
+ },
+ "killed_by": {
+  "ship": "DESTROYED BY {who}",
+  "ram": "COLLIDED WITH {who}",
+  "blast": "DESTROYED BY AN EXPLOSION",
+  "planet": "LOST TO THE PLANET",
+  "vortex": "LOST IN A JUMP POINT",
+  "vortex_collapse": "LOST IN A JUMP POINT",
+  "carrier_lost": "LOST WITH THE CARRIER",
+  "overheat": "THE REACTOR OVERHEATED",
+  "other": "SHIP DESTROYED",
+  "shown_s": 3.0
+ }}

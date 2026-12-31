@@ -49,14 +49,15 @@ static func left_screen(size: Vector2) -> HudSurface:
 	var width: float = size.x / s  # in layout units
 	surface.items = [HudSurface.SPEED, HudSurface.HULL_BAR, HudSurface.FUEL_BAR, HudSurface.RUNNING_LIGHTS, HudSurface.DRIFT, HudSurface.OWN_SILHOUETTE]
 	surface.own_silhouette_rect = Rect2(Vector2(8.0, 22.0) * s, Vector2(minf(130.0, width * 0.38), 78.0) * s)
+	surface.wire_caption_size = 14.0  # as the drift sphere's across from it
 	surface.drift_radius_px = 38.0 * s
 	surface.drift_centre = Vector2(width - 8.0 - 38.0, 22.0 + 38.0) * s
 	surface.speed_pos = Vector2(width * 0.5, 164.0) * s
 	surface.speed_size = 36.0
 	surface.speed_text_width = (width - 16.0) * s
 	surface.speed_max_lines = 2  # REF and ALT: a third would run into the hull bar
-	surface.running_lights_pos = Vector2(46.0, 18.0) * s  # the top row, beside YOU: the speed block below runs wide
-	surface.own_stealth_pos = Vector2(150.0, 18.0) * s  # the same row, after the lights: the altitude runs beside the hull bar's caption
+	surface.running_lights_pos = Vector2(54.0, 18.0) * s  # the top row, beside YOU: the speed block below runs wide
+	surface.own_stealth_pos = Vector2(158.0, 18.0) * s  # the same row, after the lights: the altitude runs beside the hull bar's caption
 	surface.fuel_rect = Rect2(Vector2(8.0, 122.0) * s, Vector2(60.0, 5.0) * s)  # under the silhouette, left of the speed
 	surface.hull_rect = Rect2(Vector2(8.0, 219.0) * s, Vector2(width - 16.0, 26.0) * s)
 	surface.bar_caption_size = 20.0

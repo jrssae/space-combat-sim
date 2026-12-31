@@ -102,6 +102,8 @@ func test_left_and_right_go_through_the_liveries_on_every_device() -> void:
 	var ship: Control = list.focused_option()
 	assert_eq(list.livery_view.livery_name(), "Alpha wing", "the panel names the livery")
 	assert_true(list.livery_view.instructs(), "and says how to change it")
+	var words: Label = list.livery_view.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text == "Change livery")[0]
+	assert_eq(words.get_theme_font_size(&"font_size"), MenuText.body_px(), "in the menus' common size")
 	assert_true(list.livery_view.paint.is_visible_in_tree(), "with the painted hull beside the wireframe")
 	await _send(_key(KEY_RIGHT))
 	assert_eq(list.picked_livery(), "beta", "Right")
@@ -269,8 +271,10 @@ func test_the_mouse_wheel_steps_and_a_click_chooses() -> void:
 	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
 	await _send(wheel)
 	await _send(wheel)
+	assert_eq((get_viewport().gui_get_focus_owner() as Button).text, "Back", "up past the first is the way back")
+	await _send(wheel)
 	await wait_process_frames(3)
-	assert_eq(_index(list), list.model.ships().size() - 1, "up past the first is the last")
+	assert_eq(_index(list), list.model.ships().size() - 1, "and then the last ship")
 	if scroll.get_v_scroll_bar().max_value > scroll.size.y:
 		assert_gt(scroll.scroll_vertical, 0, "the list scrolled with it")
 	var want: StringName = list.model.ships()[1]

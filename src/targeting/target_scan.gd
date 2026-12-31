@@ -24,7 +24,7 @@ static func selectable(tree: SceneTree, body: RigidBody3D, target_id: int, ship_
 	if target_id == TargetingSystem.NO_TARGET or not is_instance_id_valid(target_id):
 		return null
 	var target := instance_from_id(target_id) as Targetable
-	if target == null or body.is_ancestor_of(target):
+	if target == null or not target.is_inside_tree() or body.is_ancestor_of(target):
 		return null
 	var at: Vector3 = target.global_position
 	var broadcast: float = target.broadcast_to(body.get_instance_id())

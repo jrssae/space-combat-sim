@@ -4,7 +4,7 @@ extends RefCounted
 ## they follow. Driven from the director's own physics and process callbacks, so it keeps the director's place in the tick.
 ##
 ## Each launch gets its own camera cut, one variant per phase from the profile's pools (`LaunchCut`, seeded by the scenario's
-## seed, the bay and the run's launch count, or the director's `cut_seed` when pinned), each played as the fighter has been long
+## seed, the bay and the run's launch count, or `LaunchFilms.cut_seed` when pinned), each played as the fighter has been long
 ## enough in its step. Between the cut's phases another shot of the pool fills in, so the cockpit never shows between shots.
 
 var services: GameServices = null

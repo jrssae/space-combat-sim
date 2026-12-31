@@ -60,8 +60,8 @@ func _hit(hull: Damageable, share: float, target: Targetable = null) -> void:
 	else:
 		main.ship.targeting.clear_selection()
 	_press += 1
-	standing.shots.press = _press
-	standing.shots.left(-_press, main.ship.targeting.selected_id(), standing._bout(), SimClock.now())
+	standing.trigger.shots.press = _press
+	standing.trigger.shots.left(-_press, main.ship.targeting.selected_id(), standing.trigger.bout(), SimClock.now())
 	var victim: Targetable = PlayerStanding.victim_of(hull)
 	var info := HitInfo.new(hull.body().get_instance_id(), main.ship.flown_body().get_instance_id(), standing.own_side(),
 			share * PlayerStanding._full_hull(victim, hull), hull.body().global_position, Vector3.ZERO, 900.0)

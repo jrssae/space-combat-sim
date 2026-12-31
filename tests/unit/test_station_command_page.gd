@@ -50,3 +50,23 @@ func test_payloads_and_toggle_words() -> void:
 	assert_false(StationCommands._flip("off", false))
 	assert_true(StationCommands._flip("", false), "no word flips it")
 	assert_false(StationCommands._flip("", true))
+
+
+func test_the_players_own_wing_asks_how_many_and_dims_what_is_not_there() -> void:
+	var menu := CommsMenu.new()
+	menu.set_root_page("LAUNCH WING", (StationCommands.page(true, false, false, "beta", 3)[0]["page"] as Dictionary)["entries"])
+	menu.open()
+	assert_eq([menu.radial.slots()[1]["label"], menu.radial.slots()[1]["sub"]], ["BETA", "your wing"])
+	menu.radial.set_highlight(0)
+	assert_eq(menu.radial.highlighted()["payload"], "station:launch:alpha", "the others launch whole")
+	menu.radial.set_highlight(1)
+	assert_true(menu.select().is_empty(), "a ring, not a pick")
+	assert_eq(menu.page_title(), "LAUNCH BETA")
+	assert_eq(menu.radial.slots().map(func(e: Dictionary) -> String: return e["label"]), ["1", "2", "3", "5", "7", "ALL"])
+	menu.radial.set_highlight(3)
+	assert_true(menu.select().is_empty(), "five are not left")
+	assert_true(menu.is_open())
+	assert_eq(menu.page_title(), "LAUNCH BETA")
+	menu.radial.set_highlight(2)
+	assert_eq(menu.select()["payload"], "station:launch:beta:3")
+	assert_false(menu.is_open())

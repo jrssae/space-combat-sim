@@ -16,6 +16,10 @@ var show_grid: bool = false
 ## The console's screens by id, each one's size in pixels (M3-T29). Empty when the ship has none: the cockpit view then keeps the whole HUD
 ## on the window.
 var screen_sizes: Dictionary = {}
+## The point of the target's hull nearest to a World point, asked for only while the target's middle is out of the picture (unset: unknown).
+var target_hull_near: Callable = Callable()
+## The pilot has the screen with the target's name and range in view: false once the head is turned away from it.
+var target_screen_seen: bool = true
 ## The boxes other layers have on the picture now, window px (the radio line, the control hint, a tour's caption): no mark's label goes there.
 var covered: Array[Rect2] = []
 ## Where the debug overlay's text ends on screen, pixels, while it is showing (0 otherwise): the wing roster moves below it.

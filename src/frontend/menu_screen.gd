@@ -32,6 +32,13 @@ var show_right: bool = true
 var compact: bool = false
 ## A compact page's right box takes all the width left of the options box (a description) instead of the fixed objectives width.
 var wide_right: bool = false
+## The page has the window to itself, to be read: one box in the middle, no wider than its lines read well and as tall as what it
+## shows. In a low window its own middle (`text_area`) scrolls.
+var full_page: bool = false
+## The list takes the whole width, with the page's text (`info`) under it in room of its own; it needs `show_right` off.
+var wide: bool = false
+## The title's color, or transparent for the theme's.
+var title_color: Color = Color.TRANSPARENT
 
 var _last_focus: Control = null
 var _silent: bool = false
@@ -49,8 +56,18 @@ func add_option(text: String, on_accept: Callable, enabled: bool = true, accept_
 			sound_requested.emit(SOUND_ACCEPT)
 		on_accept.call())
 	button.focus_entered.connect(_on_option_focused.bind(button))
+	focus_on_motion(button, button)
 	add_child(button)
 	return button
+
+
+## Pointing at `area` gives `control` the focus, so the mouse and the pad share one highlight. Only a mouse that moves does it: one
+## at rest under a list that scrolls keeps out of the pad's way.
+static func focus_on_motion(area: Control, control: Control) -> void:
+	area.gui_input.connect(func(event: InputEvent) -> void:
+		var motion := event as InputEventMouseMotion
+		if motion != null and not motion.relative.is_zero_approx() and control.focus_mode != FOCUS_NONE and not control.has_focus():
+			control.grab_focus())
 
 
 ## The last option of a page that can be left, for the mouse (the pad has B). The frame plays the back sound.
@@ -131,6 +148,53 @@ func text_keys() -> String:
 	return ObjectivesPanel.PAGE_KEYS
 
 
+## The part of the page that scrolls by the right stick, the wheel over it, and the page keys, or null for the right panel's text.
+func text_area() -> ScrollText:
+	return null
+
+
+## The player took up another device: a page that names buttons outside its `info` names them again.
+func device_changed() -> void:
+	pass
+
+
+## Scrolls the frame's list so the whole row in focus shows.
+func reveal_focused() -> void:
+	var option: Control = focused_option()
+	if option != null:
+		var row: Control = option.get_parent_control().get_parent_control()
+		reveal(row if row is MenuRow else option)
+
+
+## Scrolls the frame's list so `control`, and what stands `above` it, shows. A control added this frame cannot be scrolled to yet,
+## and the list first follows the focus by itself, so it waits a frame. It waits by ids, as any of the three may be gone by then.
+func reveal(control: Control, above: Control = null) -> void:
+	var shown: Callable = _reveal_now.bind(control.get_instance_id(), above.get_instance_id() if above != null else 0)
+	if not get_tree().process_frame.is_connected(shown):
+		get_tree().process_frame.connect(shown, CONNECT_ONE_SHOT)
+
+
+func _reveal_now(control_id: int, above_id: int) -> void:
+	var control := instance_from_id(control_id) as Control
+	if control == null or not control.is_inside_tree() or not is_inside_tree():
+		return
+	var above: Control = instance_from_id(above_id) as Control if above_id != 0 else null
+	scroll_into_view(control.get_global_rect().merge(above.get_global_rect()) if above != null else control.get_global_rect())
+
+
+## Scrolls the frame's list, in one step, so `wanted` shows. It goes by the place in the list, as what is in the list moves only a
+## frame after a scroll and may be asked for twice before that.
+func scroll_into_view(wanted: Rect2) -> void:
+	var list: Control = self
+	while list != null and not list.get_parent() is ScrollContainer:
+		list = list.get_parent_control()
+	if list == null:
+		return
+	var at := list.get_parent() as ScrollContainer
+	var top: float = wanted.position.y - list.global_position.y
+	at.scroll_vertical = roundi(minf(maxf(float(at.scroll_vertical), top + wanted.size.y - at.size.y), top))
+
+
 ## The option that has the focus now, or null when it is elsewhere.
 func focused_option() -> Control:
 	var holder: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
@@ -169,6 +233,9 @@ func _on_option_focused(option: Control) -> void:
 	if not _silent:
 		sound_requested.emit(SOUND_MOVE)
 	info_changed.emit()
+	var row: Control = option.get_parent_control()
+	if row != null and row.get_parent_control() is MenuRow:
+		reveal(row.get_parent_control())  # the list follows the control alone, which leaves its row's edge cut
 
 
 func _grab_silently(control: Control) -> void:

@@ -132,7 +132,7 @@ Per-hull test caps: 30,000 triangles; 6 cm maximum texel.
 |---|---|---|---|---|---|
 | Skylark | main: the bells' exits on the nacelles' axis, (±13.026, -0.259, 55.477), radius 1.49; retro: the intakes' mouths, (±13.026, -0.259, 35.641), radius 1.194 (M10-T97: measured off the reference's recesses; T13's ±13.03, -0.26) | the tips of the nacelles' two pods each, the four nose vanes' tips, the outer pylons' tips, the dorsal fin's crest and the keel aft (12) | on the bridge behind its glazing, a little to port, (-0.2, +3.86, 12.75) | the nacelles' outboard flanks, (±15.84, -0.26, 46.5) | `capsule` (nose, vanes, capsule, bridge, belly fins, spine and its vanes, collar, side tanks and their fittings), `body` (body, dorsal fin, centre engine, aft blocks), `nacelle_l`, `nacelle_r` (intake, pods, ribs, claws, pylons) |
 
-The centre cone glows but is cosmetic: it is not an engine pod.
+The centre cone has a plume (`mouths[]`) but is cosmetic: it is not an engine pod.
 
 ### Fidelity compare command
 

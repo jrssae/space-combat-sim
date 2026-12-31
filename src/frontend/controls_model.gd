@@ -6,25 +6,49 @@ extends RefCounted
 ## The two sides a binding can be on, one page each: the controller, and the keyboard with the mouse.
 const PAD: StringName = &"pad"
 const KEYS: StringName = &"keys"
-const SUGGESTED_NAME: String = "my_controls"
+## What the built-in profiles are called on the page.
+const PROFILE_TITLES: Dictionary[String, String] = {ControlProfile.DEFAULT_NAME: "Standard", "m1_classic": "Classic"}
 ## The actions the mouse's movement does by itself, with nothing to bind (the right stick's side of `InputAdapter.sample`).
 const MOUSE_MOTION: Array[StringName] = [InputAdapter.PITCH_DOWN, InputAdapter.PITCH_UP, InputAdapter.YAW_LEFT, InputAdapter.YAW_RIGHT]
-const MOUSE_MOTION_TEXT: String = "Mouse movement"
+const MOTION_HELP: String = "Moving the mouse does this too."
 ## The camera's row names the wheel too, which needs no binding: it moves the camera a place per notch.
-const MOUSE_WHEEL_TEXT: String = "Mouse wheel"
-const WHEEL_HELP: String = "Mouse wheel: up moves the camera a place in, down a place out (cockpit, chase nearer, normal, farther)."
+const WHEEL_HELP: String = "The mouse wheel does this too: up moves the camera in, down moves it out."
 const _STICK_SIDES: Dictionary = {"0-": "left", "0+": "right", "1-": "up", "1+": "down",
 		"2-": "left", "2+": "right", "3-": "up", "3+": "down"}
-const _MOUSE_NAMES: Dictionary = {1: "left", 2: "right", 3: "middle", 8: "side 1", 9: "side 2"}
 
 
-## The menu's name for an action, told apart from the others that share a wording ("Pitch" up and down) by the direction.
-static func action_title(action: StringName) -> String:
-	var label: String = PadLegend.label_of_action(action)
-	for other: StringName in InputAdapter.ACTIONS:
-		if other != action and PadLegend.label_of_action(other) == label:
-			return "%s %s" % [label, String(action).get_slice("_", String(action).count("_"))]
-	return label
+## The actions of a page: every one, but the target button that is there for the other side's hand, unless something is set on it.
+static func shows(profile: ControlProfile, action: StringName, device: StringName) -> bool:
+	var spare: StringName = InputAdapter.TARGET_NEXT if device == PAD else InputAdapter.TARGET_CYCLE
+	return action != spare or not descriptors_on(profile, action, device).is_empty()
+
+
+## The action whose name and help stand for `action` on a page: the second target button is the target button where the first one
+## is not listed.
+static func named_as(profile: ControlProfile, action: StringName, device: StringName) -> StringName:
+	return InputAdapter.TARGET_CYCLE if action == InputAdapter.TARGET_NEXT and not shows(profile, InputAdapter.TARGET_CYCLE, device) else action
+
+
+## An action's name on a page.
+static func title_of(profile: ControlProfile, action: StringName, device: StringName) -> String:
+	return ControlHelp.title_of(named_as(profile, action, device))
+
+
+## An action's name on its row, with what the mouse does unasked.
+static func row_title(profile: ControlProfile, action: StringName, device: StringName) -> String:
+	if device == KEYS and MOUSE_MOTION.has(action):
+		return "%s (and the mouse)" % ControlHelp.title_of(action)
+	if device == KEYS and action == InputAdapter.TOGGLE_CAMERA:
+		return "%s (and the mouse wheel)" % ControlHelp.title_of(action)
+	return title_of(profile, action, device)
+
+
+## "Fire", "Fire and Brake", "Fire, Brake, and Pause".
+static func titles_of(profile: ControlProfile, actions: Array[StringName], device: StringName) -> String:
+	var names: Array = actions.map(func(action: StringName) -> String: return title_of(profile, action, device))
+	if names.size() < 3:
+		return " and ".join(PackedStringArray(names))
+	return "%s, and %s" % [", ".join(PackedStringArray(names.slice(0, -1))), names[-1]]
 
 
 ## The side a binding is on (`PAD` or `KEYS`); one it cannot name counts as the keyboard's, where a hand-edited profile puts it.
@@ -41,7 +65,7 @@ static func descriptors_on(profile: ControlProfile, action: StringName, device: 
 	return out
 
 
-## A binding as the player reads it ("A", "L stick left", "Key Space"); one it cannot name is shown as it is.
+## A binding as the player reads it ("A", "L stick left", "Space"); one it cannot name is shown as it is.
 static func binding_text(descriptor: String) -> String:
 	var parts: PackedStringArray = descriptor.split(":", true, 2)
 	if parts.size() < 2:
@@ -55,29 +79,55 @@ static func binding_text(descriptor: String) -> String:
 				return "%s %s" % [PadLegend.tag_of(widget), _STICK_SIDES[parts[2]]]
 			return PadLegend.tag_of(widget)
 		"key":
-			return "Key %s" % parts[1]
+			return BindingNames.key_text(parts[1])
 		"mouse":
 			var button: int = parts[1].to_int()
-			return "Mouse %s" % _MOUSE_NAMES[button] if _MOUSE_NAMES.has(button) else descriptor
+			return BindingNames.MOUSE_BUTTONS[button][1] if BindingNames.MOUSE_BUTTONS.has(button) else descriptor
 	return descriptor
 
 
-## One line of a page's list: the action and its bindings on that page's side.
-static func row_text(profile: ControlProfile, action: StringName, device: StringName) -> String:
-	var names := PackedStringArray()
+## The control in place `at` of an action on its page's side, short ("Left mouse"), or that there is none. More than the page has
+## places for are counted.
+static func place_text(profile: ControlProfile, action: StringName, device: StringName, at: int) -> String:
+	var side: PackedStringArray = descriptors_on(profile, action, device)
+	if at >= side.size():
+		return "Not set"
+	var more: int = side.size() - ControlEdit.PLACES
+	return binding_text(side[at]).trim_suffix(" button") + (" +%d" % more if at == ControlEdit.PLACES - 1 and more > 0 else "")
+
+
+## What an action does, and what the mouse does for it unasked.
+static func help_text(profile: ControlProfile, action: StringName, device: StringName) -> String:
 	if device == KEYS and MOUSE_MOTION.has(action):
-		names.append(MOUSE_MOTION_TEXT)
+		return "%s %s" % [ControlHelp.text_of(action), MOTION_HELP]
 	if device == KEYS and action == InputAdapter.TOGGLE_CAMERA:
-		names.append(MOUSE_WHEEL_TEXT)
-	for descriptor: String in descriptors_on(profile, action, device):
-		names.append(binding_text(descriptor))
-	return "%s: %s" % [action_title(action), ", ".join(names) if not names.is_empty() else "(unbound)"]
+		return "%s %s" % [ControlHelp.text_of(action), WHEEL_HELP]
+	return ControlHelp.text_of(named_as(profile, action, device))
+
+
+## What the buttons of the device in hand do for the control in focus: a place for a control takes a press (`changes`), and one that
+## is set can be cleared (`clears`).
+static func keys_text(used: InputSource.Device, changes: bool, clears: bool) -> String:
+	var pad: bool = used == InputSource.Device.PAD
+	var parts := PackedStringArray()
+	if changes:
+		parts.append("%s: change" % (PadLegend.menu_tag(JOY_BUTTON_A) if pad else "Enter or click"))
+	if clears:
+		parts.append("%s: clear" % (PadLegend.menu_tag(JOY_BUTTON_X) if pad else "Delete or right click"))
+	parts.append("%s: other groups" % ("%s and %s" % [PadLegend.menu_tag(JOY_BUTTON_LEFT_SHOULDER),
+			PadLegend.menu_tag(JOY_BUTTON_RIGHT_SHOULDER)] if pad else ObjectivesPanel.PAGE_KEYS))
+	return "     ".join(parts)
 
 
 ## What the page asks for while it waits for a press.
-static func press_text(device: StringName, action: StringName) -> String:
+static func press_text(profile: ControlProfile, action: StringName, device: StringName) -> String:
 	var wanted: String = "Press a button, stick, or trigger" if device == PAD else "Press a key or mouse button"
-	return "%s for %s." % [wanted, action_title(action)]
+	return "%s for %s." % [wanted, title_of(profile, action, device)]
+
+
+## What cancels a wait for a press, on the device in hand.
+static func cancel_text(used: InputSource.Device) -> String:
+	return PadLegend.menu_tag(JOY_BUTTON_B) if used == InputSource.Device.PAD else BindingNames.key_text("Escape")
 
 
 ## The first row of the controller's page: the controller layout and, for Auto, what was found.
@@ -86,46 +136,27 @@ static func layout_row_text(setting: StringName, detected: StringName) -> String
 
 
 static func profile_row_text(profile_name: String, unsaved: bool) -> String:
-	return "Profile: %s%s" % [profile_name, " (unsaved changes)" if unsaved else ""]
+	return "Profile: %s%s" % [profile_title(profile_name), " (unsaved changes)" if unsaved else ""]
 
 
-## The name offered for "save as": the user's own profile in use (saving over it keeps it up to date), else a free one.
-static func suggested_name(active: String, builtin: PackedStringArray, all: PackedStringArray) -> String:
-	if not builtin.has(active):
-		return active
-	var candidate: String = SUGGESTED_NAME
-	var number: int = 2
-	while all.has(candidate):
-		candidate = "%s_%d" % [SUGGESTED_NAME, number]
-		number += 1
-	return candidate
+## A profile's name as the page writes it: "Standard", "My controls".
+static func profile_title(profile_name: String) -> String:
+	return PROFILE_TITLES.get(profile_name, MissionCatalog.readable(profile_name))
+
+
+## A profile's row in the picker, from its entry in the store, and what is under the list while it has the focus.
+static func profile_entry_text(entry: Dictionary, active_name: String) -> String:
+	var text: String = profile_title(entry["name"])
+	if entry["name"] == active_name:
+		text += "  (in use)"
+	return text if entry["valid"] else text + "  (cannot be used)"
+
+
+static func profile_entry_help(entry: Dictionary) -> String:
+	return String(entry["description"]) if entry["valid"] else "Its file has a mistake: %s" % (entry["errors"] as PackedStringArray)[0]
 
 
 ## Typed text made into a profile name as far as is certain (case, spaces); anything else invalid is left for the store to refuse.
 static func clean_name(text: String) -> String:
 	return text.strip_edges().to_lower().replace(" ", "_")
 
-
-## Why a change was refused, for the status line.
-static func refusal_text(errors: PackedStringArray) -> String:
-	if errors.size() == 1:
-		return "Not changed: %s" % errors[0]
-	return "Not changed:\n" + "\n".join(errors)
-
-
-## A right-panel content (`ObjectivesModel` shape) of plain lines.
-static func panel(title: String, lines: Array[String]) -> Dictionary:
-	var shown: Array[Dictionary] = []
-	for text: String in lines:
-		shown.append({"text": text, "mark": "", "state": &"", "primary": true, "optional": false})
-	return {"title": title, "lines": shown}
-
-
-## The right panel for an action: its exact bindings (what the console's `controls show` prints) and each in words.
-static func action_panel(profile: ControlProfile, action: StringName) -> Dictionary:
-	var lines: Array[String] = [profile.describe_action(action)]
-	for descriptor: String in profile.descriptors_for(action):
-		lines.append("%s  (%s)" % [binding_text(descriptor), descriptor])
-	if action == InputAdapter.TOGGLE_CAMERA:
-		lines.append(WHEEL_HELP)
-	return panel(action_title(action).to_upper(), lines)

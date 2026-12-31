@@ -10,7 +10,7 @@ func setup_test_scenarios(scenarios: Array[Dictionary]) -> void:
 	var entries: Array[Dictionary] = []
 	for scenario: Dictionary in scenarios:
 		entries.append({"id": scenario["id"], "text": scenario["title"],
-				"info": ObjectivesModel.briefing(String(scenario["title"]), String(scenario["description"]))})
+				"info": ObjectivesModel.briefing(String(scenario["title"]), String(scenario["description"]), "SCENARIO")})
 	setup("Test scenarios", entries)
 	add_back_option()
 	show_pad = false  # the text sits in a box of its own beside the list

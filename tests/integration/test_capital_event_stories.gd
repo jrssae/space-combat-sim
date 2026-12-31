@@ -94,7 +94,7 @@ func test_a_narn_and_a_centauri_warship_are_at_war_for_as_long_as_it_lasts() -> 
 	var was: Factions.Relation = Factions.relation(&"narn", &"centauri")
 	await _begin("narn_centauri")
 	assert_true(Factions.is_hostile(&"narn", &"centauri"))
-	assert_gt(_group(0).local_of(main.world, Vector3.ZERO).distance_to(main.services.far_props.station.global_position), CapitalEncounters.HOSTILE_CLEAR_M)
+	assert_gt(_group(0).local_of(main.world, Vector3.ZERO).distance_to(main.services.far_props.station.global_position), CapitalEventPlaces.HOSTILE_CLEAR_M)
 	await _hear(90.0, func() -> bool: return _group(0).state == FleetGroup.State.HERE and _group(1).state == FleetGroup.State.HERE)
 	await _hear(24.0)
 	assert_true(_heard("neutral space"), "\n".join(_said))

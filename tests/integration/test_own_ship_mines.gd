@@ -112,7 +112,7 @@ func test_a_ship_in_shock_lays_no_mines() -> void:
 func test_one_press_makes_every_mine_safe_and_the_next_makes_them_live() -> void:
 	await _start(GQUAN)
 	await _press(InputAdapter.COMMS_MENU)
-	assert_eq(main.comms._console_entries(), PackedStringArray(["jump point", "mines"]))
+	assert_eq(main.comms._console_entries(), PackedStringArray(["jump point", "mines", "babylon 5"]))
 	assert_eq(main.comms.menu.radial.slots()[1]["sub"], "none laid")
 	await _press(InputAdapter.RADIAL_BACK)
 	assert_eq(_row(), {}, "no row before the first is laid")

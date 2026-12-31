@@ -4,10 +4,13 @@ extends RefCounted
 ## that say which comes when. Pure: every draw is a hash of the seed, the event's index and what is drawn, with a word of its own, so
 ## the smaller encounters' schedule (`EncounterPlan`) is the same with and without them.
 ##
-## The file: `first_s` and `gap_s` ([least, most]: the wait for the first event, and from one's end to the next), and `events`, each
+## The file: `first_s` and `gap_s` ([least, most]: the wait for the first event, and from one's end to the next), `capital_pilot` (the pace
+## while the player flies a capital: its own `first_s` and `gap_s`, from one fight's end to the next fight whoever passes between them,
+## `fights_per_passer`, how many fights come for each event without one, and `raid_room_s`, how long before the next fight nothing else begins
+## any more), and `events`, each
 ## `{id, name, switch, weight, call, calls, objective, stay_s, near_m, apart_m, feud, sides}`:
 ## - `switch`: the free flight switch it follows (`raid` enemy encounters, `patrol` allied patrols, `traffic` civilian traffic).
-## - `call`: what Babylon Control tells everyone as it begins; `{km}` is how far off it is.
+## - `call`: what Babylon Control tells everyone as it begins; `{km}` is how far off it is, with its unit.
 ## - `calls`: what is said later, each `{on, side, after_s, by, near, text}`: `after_s` after `on` (`ONS`, `CapitalEventStory`) by `control` or by
 ##   `side0`'s or `side1`'s captain. `{ship}` and `{other}` are the two sides' first ships. With `near`, only when the player has been near by then,
 ##   or (`false`) has not.
@@ -25,7 +28,8 @@ extends RefCounted
 ##   and its jump drive needs that long), `clear_m` (civilians keep this far off it), `poses_as` (the side its transponder claims until the
 ##   player is near) and `beacon_m` (how far off it is heard).
 
-const KEYS: Array[StringName] = [&"_doc", &"first_s", &"gap_s", &"events"]
+const KEYS: Array[StringName] = [&"_doc", &"first_s", &"gap_s", &"capital_pilot", &"events"]
+const PILOT_KEYS: Array[StringName] = [&"first_s", &"gap_s", &"fights_per_passer", &"raid_room_s"]
 const EVENT_KEYS: Array[StringName] = [&"id", &"name", &"switch", &"weight", &"call", &"calls", &"objective", &"stay_s", &"near_m", &"apart_m",
 		&"feud", &"sides"]
 const SIDE_KEYS: Array[StringName] = [&"fleet", &"faction", &"arrive", &"does", &"after_s", &"share", &"joins", &"hull", &"drive_s", &"clear_m",
@@ -52,10 +56,10 @@ const MAX_CRAFT: int = 24
 const APART_M: Vector2 = Vector2(6000.0, 10000.0)
 
 # What each hash draws.
-enum Salt { GAP, EVENT, RANGE, AZIMUTH, ELEVATION, SIDE, SHARE = 50 }
+enum Salt { GAP, EVENT, RANGE, AZIMUTH, ELEVATION, SIDE, FIGHTS, SHARE = 50 }
 
 
-## The checked file at `path`: `{first_s, gap_s, events}` (the waits as `Vector2`), or an error string.
+## The checked file at `path`: `{first_s, gap_s, capital_pilot, events}` (the waits as `Vector2`), or an error string.
 static func load_file(path: String) -> Variant:
 	var file: Dictionary = JsonFile.load_checked(path)
 	if not file["error"].is_empty():
@@ -73,6 +77,9 @@ static func read(raw: Variant, source: String = "capital encounters") -> Variant
 	var gap: Variant = _span((raw as Dictionary).get("gap_s"))
 	if first == null or gap == null:
 		return "%s: first_s and gap_s must each be [least, most] seconds" % source
+	var pilot: Variant = _pilot((raw as Dictionary).get("capital_pilot", {"first_s": [first.x, first.y], "gap_s": [gap.x, gap.y]}), "%s: capital_pilot" % source)
+	if pilot is String:
+		return pilot
 	var list: Variant = (raw as Dictionary).get("events")
 	if not list is Array or (list as Array).is_empty():
 		return "%s: events must list at least one" % source
@@ -84,10 +91,50 @@ static func read(raw: Variant, source: String = "capital encounters") -> Variant
 		if events.any(func(e: Dictionary) -> bool: return e["id"] == event["id"]):
 			return "%s: two events are called '%s'" % [source, event["id"]]
 		events.append(event)
-	return {"first_s": first, "gap_s": gap, "events": events}
+	return {"first_s": first, "gap_s": gap, "capital_pilot": pilot, "events": events}
 
 
-## The wait before event `index`, s.
+static func _pilot(raw: Variant, where: String) -> Variant:
+	if not raw is Dictionary:
+		return "%s must be an object" % where
+	var stray: String = KeyCheck.problem(raw as Dictionary, PILOT_KEYS, where)
+	if not stray.is_empty():
+		return stray
+	var first: Variant = _span((raw as Dictionary).get("first_s"))
+	var gap: Variant = _span((raw as Dictionary).get("gap_s"))
+	if first == null or gap == null:
+		return "%s: first_s and gap_s must each be [least, most] seconds" % where
+	for key: String in ["fights_per_passer", "raid_room_s"]:
+		if not ScenarioValues.is_number((raw as Dictionary).get(key, 0.0)) or float((raw as Dictionary).get(key, 0.0)) < 0.0:
+			return "%s.%s must be a number, 0 or more" % [where, key]
+	return {"first_s": first, "gap_s": gap, "fights_per_passer": float((raw as Dictionary).get("fights_per_passer", 0.0)),
+			"raid_room_s": float((raw as Dictionary).get("raid_room_s", 0.0))}
+
+
+## Whether `event` is sure to be a fight: a side that comes with it, always, fights.
+static func is_fight(event: Dictionary) -> bool:
+	return (event["sides"] as Array).any(func(side: Dictionary) -> bool:
+		return side["does"] == FIGHT and float(side["share"]) >= 1.0 and side["joins"] != NEAR)
+
+
+## Whether `event`, of whose sides `come` do, is something for the player to act on: one with a fight or a part for him. Warships that
+## only pass are none, nor is a convoy that nobody is after this time.
+static func is_event(event: Dictionary, come: int) -> bool:
+	return is_fight(event) or not (event["objective"] as Dictionary).is_empty() and int(event["objective"]["of"]) < come
+
+
+## Whether ships that only pass come before the `index`th fight of a capital's captain: with one fight in `per_passer`, never the first.
+static func passes_before(seed_value: int, index: int, per_passer: float) -> bool:
+	return index > 0 and unit(seed_value, index, Salt.FIGHTS) * per_passer < 1.0
+
+
+## Those of `events` with a fight, or those without; all of them when there are none such.
+static func of_kind(events: Array[Dictionary], fights: bool) -> Array[Dictionary]:
+	var out: Array[Dictionary] = events.filter(func(e: Dictionary) -> bool: return is_fight(e) == fights)
+	return out if not out.is_empty() else events
+
+
+## The wait before event `index`, s, by the waits of `data` (the file, or its `capital_pilot`).
 static func wait_s(data: Dictionary, seed_value: int, index: int) -> float:
 	var span: Vector2 = data["first_s"] if index == 0 else data["gap_s"]
 	return lerpf(span.x, span.y, unit(seed_value, index, Salt.GAP))

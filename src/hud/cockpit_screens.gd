@@ -98,6 +98,12 @@ func sizes() -> Dictionary:
 	return out
 
 
+## Whether `camera` has the middle of the screen `id` in its picture; false for a cabin without that screen.
+func in_view(id: StringName, camera: Camera3D) -> bool:
+	var view: ScreenView = _views.get(id, null)
+	return view != null and camera.is_position_in_frustum(view.mesh.global_position)
+
+
 ## Paints `f` on the screens, and lights the lamps by it. Does nothing while they are hidden.
 func show_frame(f: HudFrame) -> void:
 	_apply_lamps(f.lamps)

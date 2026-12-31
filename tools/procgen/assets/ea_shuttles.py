@@ -42,6 +42,7 @@ from ..parts import Part, mass_centroid, total_mass
 from ..parts import ea_atmo_cockpit, ea_shuttle_cockpit
 from ..parts import ea_atmo_shuttle as ap
 from ..parts import ea_shuttle as sp
+from ..parts.mouths import mouth
 from ..parts.propulsion import pilot_tags
 from ..styles.ea_shuttle import ATMO_LOOK, SHUTTLE_HOMES, SHUTTLE_LOOK, SHUTTLE_OTHER_HOMES, Look
 
@@ -109,6 +110,9 @@ class Craft:
     backs: bool = False  # faces an eye outside sees from behind are drawn from both sides, near and far: for a source model with parts that stand open
     add_ons: tuple[str, ...] = ()  # small pieces the body origin does not count, so adding one moves nothing else on the craft
     # The cabin the cockpit view shows, for the pilot's eye (body frame): its mesh, the light on it and its dash's screens.
+    # The openings the exhaust leaves by, where they are not a round nozzle an engine (``parts/mouths.py``): name, place, half its width and
+    # height, the pods that feed it and ``mouth``'s own options; ``r_`` names are mirrored.
+    mouths: tuple[tuple[str, tuple[float, float, float], tuple[float, float], tuple[str, ...], dict[str, float]], ...] = ()
     cabin: Callable[[np.ndarray], tuple[Mesh, np.ndarray, dict[str, dict]]] | None = None
 
 
@@ -334,12 +338,13 @@ def no_docks(by_name: dict[str, Part]) -> list[tuple[str, np.ndarray, np.ndarray
 SHUTTLE = Craft(SHUTTLE_ID, 0.41, sp.CHUNKS, SHUTTLE_LOOK, sp.assemble, dress_shuttle, sp.AXIS_Y,
                 (("l", "left", "engine_l", sp.ENGINE_R), ("r", "right", "engine_r", sp.ENGINE_R)), 0.0, (sp.RETRO[0], sp.AXIS_Y, sp.RETRO[1], sp.RETRO[2]),
                 shuttle_ports, shuttle_lights, shuttle_joints, shuttle_docks, livery=shuttle_livery, drawn=sp.drawn,
-                seamless_lods=True, far_mesh=True, cabin=ea_shuttle_cockpit.cabin, cabin_lamp=ea_shuttle_cockpit.CABIN_LAMP)  # fmt: skip
+                seamless_lods=True, far_mesh=True, cabin=ea_shuttle_cockpit.cabin, cabin_lamp=ea_shuttle_cockpit.CABIN_LAMP,
+                mouths=(sp.ENGINE_SLOT,))  # fmt: skip
 ATMO = Craft(ATMO_ID, 0.28, ("body", "wing_l", "wing_r", "tail", "engines"), ATMO_LOOK, ap.assemble, dress_atmo, ap.ENGINE_Y,
              (("l", "left", "engine_l", ap.ENGINE_EXIT_R), ("cl", "left", "engine_c", 0.5 * ap.ENGINE_EXIT_R),
               ("cr", "right", "engine_c", 0.5 * ap.ENGINE_EXIT_R), ("r", "right", "engine_r", ap.ENGINE_EXIT_R)), ap.ENGINE_SPLIT_M,
              ap.RETRO, atmo_ports, atmo_lights, atmo_joints, no_docks, drawn=ap.drawn,
-             cabin=ea_atmo_cockpit.cabin, cabin_lamp=ea_atmo_cockpit.CABIN_LAMP)  # fmt: skip
+             cabin=ea_atmo_cockpit.cabin, cabin_lamp=ea_atmo_cockpit.CABIN_LAMP, mouths=ap.MOUTHS)  # fmt: skip
 
 
 # --- the crew shuttle against its reference (M10-T97) ------------------------------------------------------------------------
@@ -472,6 +477,13 @@ def hardpoints(craft: Craft, pieces: list[cv.Piece], chunks: list[dict[str, Any]
         for n, spot in [(name, p)] + ([("l_" + name[2:], p * FLIP)] if name.startswith("r_") else []):
             muzzles.append({"name": n, "position": at(spot), "direction": [0.0, 0.0, -1.0]})
 
+    mouths = []
+    for name, position, half, fed_by, options in craft.mouths:
+        shape = {**options, **({"corner_m": k * options["corner_m"]} if "corner_m" in options else {})}
+        mouths.append(mouth(name, at(position), k * np.array(half), fed_by, **shape))
+        if name.startswith("r_"):  # its twin is the same shape turned half round, so both are one outline
+            mouths.append(mouth("l_" + name[2:], at(np.array(position) * FLIP), k * np.array(half), ("l",), up=(0.0, -1.0, 0.0), **shape))
+
     lights = craft.lights(by_name)
     joints = craft.joints(by_name)
     eye = lights["cabin"]
@@ -491,6 +503,7 @@ def hardpoints(craft: Craft, pieces: list[cv.Piece], chunks: list[dict[str, Any]
         "muzzles": muzzles,
         "pods": pods,
         "rcs": rcs,
+        **({"mouths": mouths} if mouths else {}),
         "collision": cv.collision_json(parts, offset),
         "nav_lights": {
             "port": at(lights.get("port", lights["starboard"] * FLIP)),

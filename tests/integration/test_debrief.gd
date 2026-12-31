@@ -2,7 +2,7 @@ extends TestSteps
 ## The debrief (architecture §18, D56, AC9; M5-T09). Part one drives the screen alone with a recording stand-in for `Game`, the
 ## way a pad drives it (injected `ui_*` events). Part two plays the test mission in the real main scene under the real `Game`
 ## autoload (its scene parent pointed at a node of the test): it ends by `mission skip` and by the player's death, the debrief
-## replaces Main after a short beat and shows the right content, and Retry and Front end leave it with nothing left behind.
+## replaces Main after a short beat and shows the right content, and its choices leave it with nothing left behind.
 
 const DebriefScene: PackedScene = preload("res://src/frontend/debrief_screen.tscn")
 const MISSION_PATH: String = "res://tests/fixtures/missions/test_mission.json"
@@ -114,69 +114,172 @@ func _screen_in_holder() -> DebriefScreen:
 	return holder.get_child(0) as DebriefScreen if holder.get_child_count() == 1 else null
 
 
+func _page(screen: DebriefScreen) -> DebriefPage:
+	return screen.frame().current_page() as DebriefPage
+
+
+## The page's texts: a table's two cells joined ("Kills: 2"), and an objective's with its state ("Done: Fly to NAV ALPHA").
 func _shown_lines(screen: DebriefScreen) -> PackedStringArray:
-	return screen.frame().objectives_panel().shown_lines()
+	var out := PackedStringArray()
+	for node: Node in _page(screen).find_children("*", "Label", true, false):
+		var label := node as Label
+		var row: Node = label.get_parent().get_parent()
+		if label.get_parent() is GridContainer:
+			if label.get_index() % 2 == 1:
+				out.append("%s: %s" % [(label.get_parent().get_child(label.get_index() - 1) as Label).text, label.text])
+		elif row is HBoxContainer and row.get_child(0) is StateMark:
+			if label.get_index() == 1:
+				out.append("%s: %s" % [label.text, (label.get_parent().get_child(0) as Label).text])
+		else:
+			out.append(label.text)
+	return out
 
 
 # --- The screen (pad-first) --------------------------------------------------------------------------------------------
 
 
-func test_the_screen_names_the_result_and_offers_retry_and_front_end() -> void:
+func test_a_won_mission_leads_on_to_the_mission_list() -> void:
 	var screen: DebriefScreen = await _screen(_result())
-	var page: ChoiceListScreen = screen.frame().current_page() as ChoiceListScreen
+	var page: DebriefPage = _page(screen)
 	assert_eq(page.title, "MISSION COMPLETE")
-	assert_eq(page.option_ids(), [&"retry", &"front_end"] as Array[StringName])
-	assert_eq(_focused_text(screen), "Retry", "the pad's A works without pointing first")
-	assert_not_null(screen.frame().pad_diagram(), "the controller diagram stays bottom left")
+	assert_eq(page.option_ids(), [&"mission_list", &"retry", &"front_end"] as Array[StringName])
+	assert_eq(_focused_text(screen), "Mission list", "the pad's A works without pointing first")
+	await _pad(&"ui_accept")
+	assert_eq([game.menus_shown, game.menu_page, game.menu_focus], [1, &"new_game", &"test_mission"], "on the mission just flown")
+	assert_eq(game.retries, 0)
 
 
-func test_a_failure_says_so_in_the_title() -> void:
+func test_a_lost_mission_offers_another_try_first() -> void:
 	var screen: DebriefScreen = await _screen(_result({"success": false, "reason": "player destroyed"}))
-	assert_eq(screen.frame().current_page().title, "MISSION FAILED")
-	assert_has(_shown_lines(screen), "Failure - Player destroyed")
+	assert_eq(_page(screen).title, "MISSION FAILED")
+	assert_has(_shown_lines(screen), "Your ship was destroyed")
+	assert_eq(_page(screen).option_ids(), [&"retry", &"mission_list"] as Array[StringName])
+	assert_eq(_focused_text(screen), "Restart mission")
+	await _pad(&"ui_accept")
+	assert_eq([game.retries, game.checkpoint_retries, game.menus_shown], [1, 0, 0])
 
 
-func test_the_right_panel_has_every_part_of_the_debrief() -> void:
-	var screen: DebriefScreen = await _screen(_result())
+func test_a_checkpoint_is_the_first_choice_after_a_loss() -> void:
+	var screen: DebriefScreen = await _screen(_result({"success": false, "checkpoint": {"step": &"raid", "label": "the raid's start"}}))
+	assert_eq(_focused_text(screen), "Restart from the raid's start")
+	await _pad(&"ui_accept")
+	assert_eq(game.checkpoint_retries, 1)
+
+
+func test_the_page_has_every_part_of_the_debrief() -> void:
+	var screen: DebriefScreen = await _screen(_result({"debrief_lines": PackedStringArray(["Buoy course: par"])}))
 	var lines: PackedStringArray = _shown_lines(screen)
-	assert_eq(screen.frame().objectives_panel().content["title"], "DEBRIEF")
-	for expected: String in ["Test Mission", "Success - Every primary objective done", "[x] Fly to NAV ALPHA",
-			"[!] Keep NAV ALPHA in one piece (optional)", "Time: 1:35", "Kills: 2   Assists: 1", "Wing losses: 1",
-			"Shots: 40 fired, 10 hit (25%)"]:
+	for expected: String in ["Test Mission", "Every main objective done", "Done: Fly to NAV ALPHA",
+			"Failed, optional: Keep NAV ALPHA in one piece", "Buoy course: par", "Time: 1:35", "Kills: 2", "Assists: 1", "Wing losses: 1",
+			"Accuracy: 25%", "10 of 40 shots hit"]:
 		assert_has(lines, expected)
 
 
-func test_the_debrief_lines_are_set_small_enough_for_a_long_list() -> void:
+func test_every_objective_has_a_mark_of_its_state() -> void:
+	var objectives: Array[Dictionary] = []
+	for state: StringName in DebriefModel.STATE_TEXTS:
+		objectives.append({"id": state, "text": "An objective", "primary": true, "state": state})
+	var screen: DebriefScreen = await _screen(_result({"objectives": objectives}))
+	var states: Array = _page(screen).find_children("*", "StateMark", true, false).map(func(mark: StateMark) -> StringName: return mark.state)
+	assert_eq(states, [&"done", &"failed", &"active", &"hidden"])
+
+
+# The debrief in a window of 1920x1080 or `window`.
+func _box_in(screen: DebriefScreen, window: Vector2) -> Rect2:
+	screen.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	screen.size = window
+	screen.position = Vector2.ZERO
+	await wait_process_frames(4)
+	return (screen.frame().get_node(^"%OptionsPanel") as Control).get_global_rect()
+
+
+func test_the_page_is_one_box_in_the_middle_as_tall_as_its_content() -> void:
 	var screen: DebriefScreen = await _screen(_result())
-	var labels: Array[Node] = screen.frame().objectives_panel().scroll_container().find_children("*", "Label", true, false)
-	var last: Label = labels.back() as Label
-	assert_eq(last.text, "Shots: 40 fired, 10 hit (25%)")
-	assert_lt(last.get_theme_font_size(&"font_size"), screen.frame().get_theme_font_size(&"font_size", &"Label"),
-			"smaller than the menu's own text, so more of a debrief shows at once")
+	var box: Rect2 = await _box_in(screen, Vector2(1920.0, 1080.0))
+	assert_almost_eq(box.size.x, MenuText.scaled(MenuFrame.FULL_PAGE_WIDTH), 1.0)
+	assert_almost_eq(box.get_center(), Vector2(960.0, 540.0), Vector2(1.0, 1.0))
+	assert_between(box.size.y, 300.0, 800.0, "no empty half")
+	assert_false(_page(screen).text_area().can_scroll())
+	var low: Rect2 = await _box_in(screen, Vector2(1280.0, 420.0))
+	assert_true(_page(screen).text_area().can_scroll(), "a low window scrolls its middle")
+	assert_true(Rect2(0.0, 0.0, 1280.0, 420.0).encloses(low))
+	assert_true(low.encloses(_page(screen).button_of(&"retry").get_global_rect()), "over the choices")
+	assert_eq((await _box_in(screen, Vector2(1920.0, 1080.0))).size, box.size, "and goes back")
+	assert_false(screen.frame().pad_diagram().is_visible_in_tree(), "no pad diagram")
+	assert_false(screen.frame().objectives_panel().is_visible_in_tree(), "and no right panel")
 
 
-func test_the_panel_stays_up_on_both_options() -> void:
+func test_the_results_numbers_end_level_with_the_shots_under_them() -> void:
+	var screen: DebriefScreen = await _screen(_result({"shots_fired": 1240, "shots_hit": 310}))
+	await _box_in(screen, Vector2(1920.0, 1080.0))
+	var shots: Label = null
+	var values: Array[Label] = []
+	for node: Node in _page(screen).find_children("*", "Label", true, false):
+		if (node as Label).text == "310 of 1240 shots hit":
+			shots = node
+		elif node.get_parent() is GridContainer and node.get_index() % 2 == 1:
+			values.append(node)
+	assert_gt(values.size(), 3)
+	for value: Label in values:
+		assert_eq(value.horizontal_alignment, HORIZONTAL_ALIGNMENT_RIGHT)
+		assert_almost_eq(value.get_global_rect().end.x, shots.get_global_rect().end.x, 1.0, value.text)
+
+
+func test_the_hint_names_the_device_in_hand_as_it_changes() -> void:
+	DeviceInUse.note(InputEventKey.new())
+	var screen: DebriefScreen = await _screen(_result())
+	await _box_in(screen, Vector2(1280.0, 420.0))
+	assert_true(_page(screen)._hint.is_visible_in_tree(), "the middle scrolls")
+	assert_string_contains(_page(screen)._hint.text, "mouse wheel")
+	var press := InputEventJoypadButton.new()
+	press.button_index = JOY_BUTTON_MISC1
+	Input.parse_input_event(press)
+	Input.flush_buffered_events()
+	assert_string_contains(_page(screen)._hint.text, "right stick", "with the event, not a frame later")
+	await _box_in(screen, Vector2(1920.0, 1080.0))
+	assert_false(_page(screen)._hint.visible, "and goes where nothing scrolls")
+	DeviceInUse.forget()
+
+
+func test_left_right_up_and_down_walk_the_row_of_choices() -> void:
 	var screen: DebriefScreen = await _screen(_result())
 	var before: PackedStringArray = _shown_lines(screen)
-	await _pad(&"ui_down")
-	assert_eq(_focused_text(screen), "Front end")
+	for step: Array in [[&"ui_right", "Play again"], [&"ui_down", "Main menu"], [&"ui_right", "Mission list"], [&"ui_left", "Main menu"],
+			[&"ui_up", "Play again"]]:
+		await _pad(step[0])
+		assert_eq(_focused_text(screen), step[1], step[0])
 	assert_eq(_shown_lines(screen), before, "the debrief does not change with the focus")
 
 
-func test_a_on_retry_retries() -> void:
-	var screen: DebriefScreen = await _screen(_result())
+func test_main_menu_goes_to_the_main_menu() -> void:
+	await _screen(_result())
+	await _pad(&"ui_left")
 	await _pad(&"ui_accept")
-	assert_eq(game.retries, 1)
-	assert_eq(game.menus_shown, 0)
+	assert_eq([game.menus_shown, game.menu_page], [1, &""])
 
 
-func test_down_and_a_goes_to_the_front_end() -> void:
-	var screen: DebriefScreen = await _screen(_result())
-	await _pad(&"ui_down")
-	await _pad(&"ui_accept")
-	assert_eq(game.menus_shown, 1)
-	assert_eq(game.retries, 0)
-	assert_not_null(screen)
+func test_a_long_debrief_scrolls_and_keeps_its_choices_in_place() -> void:
+	var many: Array[Dictionary] = []
+	for i: int in 40:
+		many.append({"id": StringName("o%d" % i), "text": "Objective number %d" % i, "primary": true, "state": &"done"})
+	var screen: DebriefScreen = await _screen(_result({"objectives": many}))
+	screen.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	screen.size = Vector2(1280.0, 720.0)
+	await wait_process_frames(3)
+	var text: ScrollText = _page(screen).text_area()
+	assert_true(text.can_scroll())
+	assert_true(text.get_v_scroll_bar().is_visible_in_tree(), "with a bar")
+	var choice: Rect2 = _page(screen).button_of(&"retry").get_global_rect()
+	assert_true(screen.get_global_rect().encloses(choice), "the choices are in the window")
+	var press := InputEventKey.new()
+	press.keycode = KEY_PAGEDOWN
+	press.physical_keycode = KEY_PAGEDOWN
+	press.pressed = true
+	Input.parse_input_event(press)
+	Input.flush_buffered_events()
+	await wait_process_frames(2)
+	assert_gt(text.scroll_vertical, 0, "Page Down moves it")
+	assert_eq(_page(screen).button_of(&"retry").get_global_rect(), choice)
 
 
 func test_b_does_nothing_so_the_debrief_is_not_skipped_by_accident() -> void:
@@ -188,14 +291,14 @@ func test_b_does_nothing_so_the_debrief_is_not_skipped_by_accident() -> void:
 
 func test_a_refused_retry_says_why_and_stays() -> void:
 	game.refusal = "a scenario is already loading"
-	var screen: DebriefScreen = await _screen(_result())
+	var screen: DebriefScreen = await _screen(_result({"success": false}))
 	await _pad(&"ui_accept")
 	assert_eq(screen.frame().message(), "a scenario is already loading")
 
 
 func test_a_press_that_was_meant_for_the_fight_does_nothing() -> void:
-	var screen: DebriefScreen = await _screen(_result(), 0.5)
-	await _pad(&"ui_accept")  # A is fire in flight: a tap as the screen opens must not pick Retry
+	var screen: DebriefScreen = await _screen(_result({"success": false}), 0.5)
+	await _pad(&"ui_accept")  # A is fire in flight: a tap as the screen opens must not pick a choice
 	assert_eq(game.retries, 0, "ignored while the guard runs")
 	await wait_seconds(0.6)
 	await _pad(&"ui_accept")
@@ -241,12 +344,12 @@ func test_a_won_mission_opens_the_debrief_after_a_beat() -> void:
 	assert_eq(screen.frame().current_page().title, "MISSION COMPLETE")
 	var lines: PackedStringArray = _shown_lines(screen)
 	assert_has(lines, "Test Mission")
-	assert_has(lines, "Success - Every primary objective done")
-	assert_has(lines, "[x] Fly to NAV ALPHA")
-	assert_has(lines, "[x] Destroy the raiders")
-	assert_has(lines, "[x] Report to Control")
+	assert_has(lines, "Every main objective done")
+	assert_has(lines, "Done: Fly to NAV ALPHA")
+	assert_has(lines, "Done: Destroy the raiders")
+	assert_has(lines, "Done: Report to Control")
 	assert_has(lines, "Wing losses: 0")
-	assert_has(lines, "Shots: none fired")
+	assert_has(lines, "Shots fired: 0")
 	assert_eq(Game.flow.state, GameFlow.State.DEBRIEF)
 
 
@@ -261,11 +364,11 @@ func test_a_lost_mission_opens_a_failure_debrief() -> void:
 	assert_not_null(screen)
 	assert_eq(screen.frame().current_page().title, "MISSION FAILED")
 	var lines: PackedStringArray = _shown_lines(screen)
-	assert_has(lines, "Failure - Player destroyed")
+	assert_has(lines, "Your ship was destroyed")
 	assert_has(lines, "Wing losses: 0", "the player's own death is not a wing loss")
-	assert_has(lines, "[ ] Fly to NAV ALPHA - not finished", "an objective still open reads as open")
-	assert_has(lines, "[-] Destroy the raiders - not reached", "and one never shown as not reached")
-	assert_false(lines.has("[x] Fly to NAV ALPHA"))
+	assert_has(lines, "Not finished: Fly to NAV ALPHA", "an objective still open reads as open")
+	assert_has(lines, "Not reached: Destroy the raiders", "and one never shown as not reached")
+	assert_false(lines.has("Done: Fly to NAV ALPHA"))
 
 
 func test_the_time_is_the_missions_sim_time() -> void:
@@ -312,9 +415,10 @@ func test_the_counters_reach_the_debrief() -> void:
 	var screen: DebriefScreen = _screen_in_holder()
 	assert_not_null(screen)
 	var lines: PackedStringArray = _shown_lines(screen)
-	assert_has(lines, "Kills: 1   Assists: 1")
+	assert_has(lines, "Kills: 1")
+	assert_has(lines, "Assists: 1")
 	assert_has(lines, "Wing losses: 1")
-	assert_has(lines, "Shots: %d fired, 1 hit (%s)" % [fired, DebriefModel.from_result({"shots_fired": fired, "shots_hit": 1}).accuracy_text()])
+	assert_has(lines, "1 of %d shots hit" % fired)
 
 
 func test_pausing_during_the_beat_holds_the_debrief_back() -> void:
@@ -333,7 +437,7 @@ func test_pausing_during_the_beat_holds_the_debrief_back() -> void:
 func test_quitting_during_the_beat_leaves_no_debrief_behind() -> void:
 	await _fly_mission()
 	_win()
-	Game.show_front_end()  # the pause menu's Quit to menu
+	Game.show_front_end()  # the pause menu's Quit to main menu
 	await wait_process_frames(3)
 	await _ticks(_beat_ticks())
 	assert_eq(holder.get_child_count(), 1)
@@ -341,7 +445,7 @@ func test_quitting_during_the_beat_leaves_no_debrief_behind() -> void:
 	assert_eq(Game.flow.state, GameFlow.State.FRONT_END)
 
 
-# --- Retry and Front end -------------------------------------------------------------------------------------------------
+# --- Play again and the menus -------------------------------------------------------------------------------------------------
 
 
 func test_retry_plays_the_same_scenario_and_seed_through_loading() -> void:
@@ -351,7 +455,8 @@ func test_retry_plays_the_same_scenario_and_seed_through_loading() -> void:
 	await wait_process_frames(2)
 	var screen: DebriefScreen = _screen_in_holder()
 	screen.input_guard_s = 0.0
-	await _pad(&"ui_accept")  # Retry
+	await _pad(&"ui_right")
+	await _pad(&"ui_accept")  # Play again
 	assert_eq(Game.flow.state, GameFlow.State.LOADING)
 	await wait_until(func() -> bool: return Game.flow.state == GameFlow.State.IN_SPACE, 10.0)
 	assert_eq(Game.flow.state, GameFlow.State.IN_SPACE)
@@ -363,7 +468,7 @@ func test_retry_plays_the_same_scenario_and_seed_through_loading() -> void:
 	assert_false(is_instance_valid(screen), "the debrief is gone")
 
 
-func test_front_end_returns_to_the_front_end_and_leaves_nothing_behind() -> void:
+func test_main_menu_returns_to_the_front_end_and_leaves_nothing_behind() -> void:
 	var orphans_before: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	await _fly_mission()
 	_win()
@@ -371,8 +476,8 @@ func test_front_end_returns_to_the_front_end_and_leaves_nothing_behind() -> void
 	await wait_process_frames(2)
 	var screen: DebriefScreen = _screen_in_holder()
 	screen.input_guard_s = 0.0
-	await _pad(&"ui_down")
-	await _pad(&"ui_accept")  # Front end
+	await _pad(&"ui_left")
+	await _pad(&"ui_accept")  # Main menu
 	await wait_process_frames(3)
 	assert_eq(Game.flow.state, GameFlow.State.FRONT_END)
 	assert_eq(holder.get_child_count(), 1)
@@ -380,6 +485,25 @@ func test_front_end_returns_to_the_front_end_and_leaves_nothing_behind() -> void
 	assert_false(is_instance_valid(screen), "the debrief is gone")
 	assert_false(is_instance_valid(main), "and Main with it")
 	assert_lte(int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)), orphans_before, "no node left without a parent")
+
+
+func test_mission_list_opens_the_menu_on_the_mission_just_flown() -> void:
+	Game.flow.enter_directly(GameFlow.make_request(&"mission", &"civilian_escort", false, 3))
+	assert_true(Game.end_mission(_result({"scenario_id": &"civilian_escort"})))
+	assert_eq(Game.show_debrief(), "")
+	await wait_process_frames(2)
+	_screen_in_holder().input_guard_s = 0.0
+	await _pad(&"ui_accept")  # Mission list
+	await wait_process_frames(3)
+	var front := holder.get_child(0) as FrontEnd
+	assert_not_null(front)
+	var list := front.frame().current_page() as NewGameSelect
+	assert_not_null(list, "the New game page")
+	assert_eq(list.focused_option(), list.button_of(&"civilian_escort"))
+	assert_eq(front.frame().depth(), 2, "with the main menu behind it")
+	Game.show_front_end()
+	await wait_process_frames(3)
+	assert_eq((holder.get_child(0) as FrontEnd).frame().depth(), 1, "the next menu opens on its first page")
 
 
 func test_retry_cycles_leave_the_tree_as_they_found_it() -> void:

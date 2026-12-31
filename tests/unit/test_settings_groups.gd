@@ -52,3 +52,9 @@ func test_the_groups_together_list_every_menu_key_once() -> void:
 	var all: Array[StringName] = schema.menu_keys()
 	all.sort()
 	assert_eq(seen, all)
+
+
+func test_a_setting_stands_right_under_the_one_it_goes_with() -> void:
+	for pair: Array in [[&"motion_blur", &"motion_blur_strength"], [&"chase_distance", &"camera_chase_smoothing_s"]]:
+		var keys: Array[StringName] = schema.menu_keys(schema.category_of(pair[0]))
+		assert_eq(keys[keys.find(pair[0]) + 1], pair[1])

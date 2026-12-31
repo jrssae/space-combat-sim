@@ -16,6 +16,7 @@ const WEAK_BELOW: float = 0.35
 const MOODS: Array[String] = ["rude", "frightened"]
 ## A case's lines that must pass before one is said again, where the speaker has more than that.
 const REST: int = 4
+const NO_ARTICLE: Array[String] = ["babylon 5", "earthforce one"]
 ## The cases that warn him.
 const WARNINGS: Array[String] = ["attack_warning", "last_chance"]
 
@@ -99,6 +100,12 @@ func on_line(_ticket: int, line: DialogBook.Line) -> void:
 func forget() -> void:
 	_warnings.clear()
 	_warned.clear()
+
+
+## `ship` or people as Control speaks of it: with a "the", but for the few names that take none.
+static func named(ship: String) -> String:
+	var lower: String = ship.to_lower()
+	return ship if lower in NO_ARTICLE or lower.begins_with("the ") else "the " + ship
 
 
 ## `line` with `fill`'s words in it, the "the" before a ship's name written large where a sentence begins.

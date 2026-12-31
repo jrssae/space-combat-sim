@@ -9,7 +9,7 @@ func _init() -> void:
 	var entries: Array[Dictionary] = []
 	for group: Dictionary in SettingsSchema.GROUPS:
 		entries.append({"id": group["id"], "text": group["title"],
-				"info": ObjectivesModel.briefing(String(group["title"]), String(group["help"]))})
+				"info": ObjectivesModel.briefing(String(group["title"]), String(group["help"]), "SETTINGS")})
 	setup("Settings", entries)
 	add_back_option()
 	chosen.connect(_on_chosen)

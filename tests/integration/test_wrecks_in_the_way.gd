@@ -69,9 +69,7 @@ func test_a_run_in_is_not_laid_through_a_wreck_even_of_the_own_fleet() -> void:
 func test_the_next_events_place_keeps_off_a_wreck() -> void:
 	await _start(&"starfury_ally", FAR)
 	var wreck: CapitalShip = _wreck("wreck", FAR + Vector3(0.0, 0.0, 3500.0))
-	var events := CapitalEncounters.new()
-	autofree(events)
-	events.services = main.services
-	var kept: Array = events._keep_off([] as Array[Dictionary]).filter(func(each: Dictionary) -> bool:
+	var places := CapitalEventPlaces.new(main.services, 1)
+	var kept: Array = places._keep_off([] as Array[Dictionary]).filter(func(each: Dictionary) -> bool:
 		return (each["at"] as Vector3).distance_to(wreck.global_position) < 1.0)
 	assert_eq(kept.size(), 1)

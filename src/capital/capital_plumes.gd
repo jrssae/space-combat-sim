@@ -131,7 +131,7 @@ func _add_engine(engine: Dictionary, spec: ShipSpec) -> void:
 	var out: Array = engine.get("exhaust", [0.0, 0.0, 1.0])
 	var y: Vector3 = Vector3(float(out[0]), float(out[1]), float(out[2])).normalized()
 	var up: Array = engine.get("mouth_up", [0.0, 1.0, 0.0])
-	var basis: Basis = seat_basis(y, Vector3(float(up[0]), float(up[1]), float(up[2])))
+	var basis: Basis = PlumeMeshes.seat_basis(y, Vector3(float(up[0]), float(up[1]), float(up[2])))
 	var radius: float = float(engine.get("radius_m", REFERENCE_MAIN_NOZZLE_M))
 	var length: float = radius * LENGTH_PER_RADIUS * spec.main_plume_scale
 	var throat: Dictionary = engine.get("throat", {})
@@ -150,16 +150,6 @@ func _add_engine(engine: Dictionary, spec: ShipSpec) -> void:
 ## The size of a bell's floor as the shader takes it: a rectangular mouth's comes with 2 added.
 static func bell_floor(throat: Dictionary) -> float:
 	return float(throat.get("floor", DEFAULT_FLOOR)) + (2.0 if bool(throat.get("square", false)) else 0.0)
-
-
-## An engine's axes for its (unit) `exhaust`: X across the ship, Y the exhaust, Z along its mouth's height, so an oval mouth stands
-## upright however the engine is tilted. Straight up or down there is no upright. `up` leans the mouth over (a hardpoint's `mouth_up`).
-static func seat_basis(exhaust: Vector3, up: Vector3 = Vector3.UP) -> Basis:
-	var across: Vector3 = up.cross(exhaust)
-	if across.length_squared() < 1e-6:
-		return PlumeMeshes.plume_basis(exhaust)
-	across = across.normalized()
-	return Basis(across, exhaust, across.cross(exhaust))
 
 
 ## A hull's plumes are its engines': there is no thruster layout to give them.

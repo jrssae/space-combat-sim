@@ -9,22 +9,35 @@ extends VBoxContainer
 ## what is above them. A thin bar beside it shows how much more there is, and a line under it names what scrolls it (`MenuFrame`
 ## hands on the stick, the wheel and the keys). Another text starts at its top.
 
-const DONE_COLOR: Color = Color(0.4, 0.75, 0.5)
+const DONE_COLOR: Color = Color(0.5, 0.88, 0.6)
 const FAILED_COLOR: Color = Color(1.0, 0.42, 0.36)
 const OPTIONAL_COLOR: Color = Color(0.55, 1.0, 0.65, 0.7)
-## A content with `compact: true` (the debrief, which is the longest) sets its lines smaller and closer together.
 const LINE_SEPARATION: int = 10
-const COMPACT_SEPARATION: int = 4
+const MARK_GAP: int = 12  # between an objective and its mark
+## Where a text that scrolls would show fewer lines than this, the views above it leave out what they can (`leave_out`).
+const LEAST_LINES: int = 3
 ## The room a paragraph that stands apart keeps above and below itself (`pad`), besides the separation, px.
 const TEXT_PAD: float = 10.0
-const COMPACT_VARIATION: StringName = &"Small"
-const SCROLL_HINT: String = "More text: right stick, mouse wheel, or %s"
+## The lines that say which control does something.
+const HINT_VARIATION: StringName = &"Small"
 const PAGE_KEYS: String = "Page Up and Page Down"
-## The scroll bar stands in the box's own margin, this far beside the text and this wide, so the text wraps the same with it.
-const BAR_GAP: float = 7.0
-const BAR_WIDTH: float = 5.0
-## A page step keeps this many lines of the text in view.
-const PAGE_OVERLAP_LINES: float = 1.0
+## The scroll bar stands in the box's own margin, so the text wraps the same with it. Its width has the room the theme leaves
+## before every bar, which here starts at the text's edge.
+const BAR_GAP: float = -1.0
+const BAR_WIDTH: float = 18.0
+
+## An objective: its mark, then its text.
+class MarkedLine extends HBoxContainer:
+	var label: Label = null
+
+	func _init(state: StringName, color: Color, text: Label) -> void:
+		label = text
+		add_theme_constant_override(&"separation", MARK_GAP)
+		var mark := StateMark.new(state, color)
+		mark.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		add_child(mark)
+		add_child(label)
+
 
 ## What is showing now (tests).
 var content: Dictionary = {"title": "", "lines": []}
@@ -34,13 +47,13 @@ var scroll_keys: String = PAGE_KEYS:
 	set(value):
 		scroll_keys = value
 		if _hint != null:
-			_hint.text = SCROLL_HINT % value
+			_hint.text = ScrollText.hint(value)
 
 var _heading: Label = null
 var _rule: HSeparator = null
 var _pinned: VBoxContainer = null  # what stands still above the text
 var _area: MarginContainer = null
-var _scroll: ScrollContainer = null
+var _scroll: ScrollText = null
 var _lines: VBoxContainer = null
 var _bar: VScrollBar = null
 var _hint: Label = null
@@ -48,7 +61,6 @@ var _fit: bool = false
 var _max_height: float = 0.0
 var _fitting: bool = false
 var _scrolls: bool = false
-var _at: float = 0.0  # how far down the text is scrolled, px
 
 
 func _ready() -> void:
@@ -62,8 +74,7 @@ func _ready() -> void:
 	_area = MarginContainer.new()
 	_area.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(_area)
-	_scroll = ScrollContainer.new()
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll = ScrollText.new()
 	_area.add_child(_scroll)
 	_lines = VBoxContainer.new()
 	_lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -71,9 +82,9 @@ func _ready() -> void:
 	_add_bar()
 	_hint = Label.new()
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint.theme_type_variation = COMPACT_VARIATION
+	_hint.theme_type_variation = HINT_VARIATION
 	_hint.add_theme_color_override(&"font_color", OPTIONAL_COLOR)
-	_hint.text = SCROLL_HINT % scroll_keys
+	_hint.text = ScrollText.hint(scroll_keys)
 	_hint.visible = false
 	add_child(_hint)
 	for box: VBoxContainer in [_pinned, _lines]:
@@ -96,9 +107,6 @@ func _add_bar() -> void:
 	_bar.offset_left = BAR_GAP
 	_bar.offset_right = BAR_GAP + BAR_WIDTH
 	_scroll.get_v_scroll_bar().share(_bar)
-	_bar.value_changed.connect(func(value: float) -> void:
-		if not is_equal_approx(roundf(_at), value):
-			_at = value)  # dragged
 
 
 ## Whether the panel is as tall as its lines (a compact page) instead of filling a box the frame stretches. With `max_height`
@@ -123,11 +131,13 @@ func _refit() -> void:
 	var text: float = _lines.get_combined_minimum_size().y
 	_fit_views(room - text if _fit else INF)
 	room -= _pinned.get_combined_minimum_size().y
+	_hint.size.x = size.x  # a wrapped line's height needs its width
+	_hint.update_minimum_size()
+	var hint_room: float = _hint.get_combined_minimum_size().y + get_theme_constant(&"separation")
+	room += _leave_out(text, room, hint_room)
 	_scrolls = text > room + 0.5
 	if _scrolls:
-		_hint.size.x = size.x  # a wrapped line's height needs its width
-		_hint.update_minimum_size()
-		room -= _hint.get_combined_minimum_size().y + get_theme_constant(&"separation")
+		room -= hint_room
 	_hint.visible = _scrolls
 	_bar.visible = _scrolls
 	var mode: ScrollContainer.ScrollMode = ScrollContainer.SCROLL_MODE_DISABLED if _fit and not _scrolls \
@@ -138,6 +148,19 @@ func _refit() -> void:
 	if not is_equal_approx(_scroll.custom_minimum_size.y, min_h):
 		_scroll.custom_minimum_size.y = min_h
 	_fitting = false
+
+
+# Has the views leave out what they can where the text gets too few lines, or show all again. Returns the height that gives it now;
+# asked with the whole view's height each time, so the answer holds.
+func _leave_out(text: float, room: float, hint_room: float) -> float:
+	var gained: float = 0.0
+	for view: Control in shown_views():
+		if view.has_method(&"leave_out"):
+			var before: float = view.get_combined_minimum_size().y
+			var whole: float = room + before - float(view.call(&"whole_height"))
+			view.call(&"leave_out", text > whole + 0.5 and whole - hint_room < LEAST_LINES * _scroll.line_height())
+			gained += before - view.get_combined_minimum_size().y
+	return gained
 
 
 # A label answers with its height from before its last change of width or type size until it is told to measure again.
@@ -151,7 +174,10 @@ func _measure_again() -> void:
 func _laid_out() -> bool:
 	for box: VBoxContainer in [_pinned, _lines]:
 		for child: Node in box.get_children():
-			if child is Label and not is_equal_approx((child as Label).size.x, box.size.x):
+			if (child is Label or child is MarkedLine) and not is_equal_approx((child as Control).size.x, box.size.x):
+				return false
+			var marked := child as MarkedLine
+			if marked != null and not is_equal_approx(marked.label.get_rect().end.x, marked.size.x):
 				return false
 	return true
 
@@ -170,37 +196,14 @@ func _fit_views(room: float) -> void:
 			view.call(&"fit_height", maxf(room - others, 0.0))
 
 
+## The text's own area, which `MenuFrame` scrolls.
+func text_area() -> ScrollText:
+	return _scroll
+
+
 ## Whether the text is longer than its area.
 func can_scroll() -> bool:
 	return _scrolls
-
-
-## Moves the text by `px`, down when positive, to its ends at most.
-func scroll_by(px: float) -> void:
-	if not _scrolls:
-		return
-	var most: float = maxf(_lines.size.y - _scroll.size.y, 0.0)
-	_at = clampf(_at + px, 0.0, most)
-	_scroll.scroll_vertical = roundi(_at)
-
-
-func scroll_to_top() -> void:
-	_at = 0.0
-	_scroll.scroll_vertical = 0
-
-
-## Moves the text by `lines` lines of body text.
-func scroll_lines(lines: float) -> void:
-	scroll_by(lines * _line_height())
-
-
-## Moves the text by the height of its area (`by` 1 down, -1 up), less a line that stays in view.
-func scroll_page(by: int) -> void:
-	scroll_by(by * maxf(_scroll.size.y - PAGE_OVERLAP_LINES * _line_height(), _line_height()))
-
-
-func _line_height() -> float:
-	return get_theme_font(&"font", &"Label").get_height(get_theme_font_size(&"font_size", &"Label"))
 
 
 func show_content(new_content: Dictionary) -> void:
@@ -209,9 +212,8 @@ func show_content(new_content: Dictionary) -> void:
 	if _lines == null:
 		return
 	if another:
-		scroll_to_top()
+		_scroll.scroll_to_top()
 	_heading.text = String(content.get("title", ""))
-	var compact: bool = bool(content.get("compact", false))
 	var views: Array[Control] = []
 	var pins: int = 0  # how many of the lines stand still: the headline, and all down to the last view
 	var lines: Array = content.get("lines", [])
@@ -223,9 +225,9 @@ func show_content(new_content: Dictionary) -> void:
 			pins = 1
 	_pinned.visible = pins > 0
 	for box: VBoxContainer in [_pinned, _lines]:
-		box.add_theme_constant_override(&"separation", COMPACT_SEPARATION if compact else LINE_SEPARATION)
+		box.add_theme_constant_override(&"separation", LINE_SEPARATION)
 		for child: Node in box.get_children():
-			if child is Label:
+			if child is Label or child is MarkedLine:
 				box.remove_child(child)
 				child.queue_free()
 			elif not views.has(child):
@@ -237,29 +239,27 @@ func show_content(new_content: Dictionary) -> void:
 			index += 1
 			continue
 		var label := Label.new()
-		var mark: String = String(line.get("mark", ""))
-		label.text = "%s %s" % [mark, line["text"]] if not mark.is_empty() else String(line["text"])
+		label.text = String(line["text"])
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if bool(line.get("headline", false)):
 			label.theme_type_variation = &"Headline"
-		elif compact:
-			label.theme_type_variation = COMPACT_VARIATION
 		if bool(line.get("italic", false)):
 			label.add_theme_font_override(&"font", GameFonts.slanted_body())
 		if line.has("pad"):
 			label.add_theme_stylebox_override(&"normal", spacing(line["pad"]))
-		match StringName(line.get("state", &"")):
-			&"done":
-				label.add_theme_color_override(&"font_color", DONE_COLOR)
-			&"failed":
-				label.add_theme_color_override(&"font_color", FAILED_COLOR)
-			_:
-				if bool(line.get("optional", false)):
-					label.add_theme_color_override(&"font_color", OPTIONAL_COLOR)
+		var state := StringName(line.get("state", &""))
+		var color: Color = get_theme_color(&"font_color", &"Label")
+		if state == &"done" or state == &"failed":
+			color = DONE_COLOR if state == &"done" else FAILED_COLOR
+		elif bool(line.get("optional", false)):
+			color = OPTIONAL_COLOR
+		if color != get_theme_color(&"font_color", &"Label"):
+			label.add_theme_color_override(&"font_color", color)
+		var shown: Control = label if state.is_empty() else MarkedLine.new(state, color, label)
 		var box: VBoxContainer = _pinned if index < pins else _lines
-		box.add_child(label)
-		box.move_child(label, index if index < pins else index - pins)
+		box.add_child(shown)
+		box.move_child(shown, index if index < pins else index - pins)
 		index += 1
 
 
@@ -300,7 +300,7 @@ func shown_views() -> Array[Control]:
 
 
 ## The scroll area, what stands still above it, the line that says how to scroll, and the height the text wants, for tests.
-func scroll_container() -> ScrollContainer:
+func scroll_container() -> ScrollText:
 	return _scroll
 
 
@@ -325,6 +325,16 @@ func shown_lines() -> PackedStringArray:
 	var out := PackedStringArray()
 	if _lines != null:
 		for child: Node in _pinned.get_children() + _lines.get_children():
-			if child is Label and not child.is_queued_for_deletion():
-				out.append((child as Label).text)
+			if child.is_queued_for_deletion():
+				continue
+			if child is Label or child is MarkedLine:
+				out.append((child as Label).text if child is Label else (child as MarkedLine).label.text)
+	return out
+
+
+## The state each objective's mark shows, top first, for tests.
+func shown_marks() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for mark: Node in _lines.find_children("*", "StateMark", true, false):
+		out.append((mark as StateMark).state)
 	return out

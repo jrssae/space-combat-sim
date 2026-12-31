@@ -51,7 +51,7 @@ the beak's tip); the Vorchan II's are twice as far out.
 | Weapon | Mounts | Where | Swing |
 |---|---|---|---|
 | `centauri_plasma_accelerator` | `accelerator_top`, `accelerator_keel`, twin barrels | x 0, y +16.2 and -16.2, z 153.7; muzzles at z 138 | none: straight ahead |
-| `centauri_light_particle` | `wing_gun_1` to `_3`, `_r` and `_l` | x 95.3, 129.9, 158.6 in the wings' openings | 30 degrees each way from straight ahead |
+| `centauri_light_particle` | `wing_gun_1` to `_3`, `_r` and `_l` | x 95.3, 129.9, 158.6 in the wings' openings | 30 degrees each way from straight ahead; a bolt takes three interceptor pulses |
 
 - The eight guns are the model's own, each with a `seats[]` entry on it. At rest the wing guns point inboard by 12, 19 and 27
   degrees, inside their swing. The model shows no missile launcher and no tractor emitter, so there are none,

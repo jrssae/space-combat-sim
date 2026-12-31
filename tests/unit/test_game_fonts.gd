@@ -89,7 +89,7 @@ func test_the_menus_theme_keeps_its_sizes_and_takes_the_fonts() -> void:
 	var frame := Control.new()
 	frame.theme = FrontEndTheme
 	add_child_autofree(frame)
-	var sizes: Dictionary = {&"Title": 36, &"Headline": 26, &"Heading": 20, &"Instruction": 30, &"Small": 20, &"Detail": 18}
+	var sizes: Dictionary = {&"Title": 36, &"Headline": 26, &"Heading": 20, &"Small": 20}
 	for variation: StringName in sizes:
 		var label := Label.new()
 		label.theme_type_variation = variation

@@ -128,7 +128,7 @@ func test_a_wave_draws_row_shots_for_its_drop_and_leaves_the_exit_out() -> void:
 # M8-T30: every Cobra-bay launch's pool (the player's, the exterior one, the squadron's) has two or more variants a phase, and no
 # launch plays the same set of shots as the one before it, for a lone fighter or a wave.
 func test_no_cut_repeats_the_one_before_in_any_pool() -> void:
-	for path: String in [LaunchProfile.DEFAULT_PATH, LaunchDirector.EXTERIOR_PATH, SquadronLaunch.DEFAULT_PATH]:
+	for path: String in [LaunchProfile.DEFAULT_PATH, LaunchFilms.EXTERIOR_PATH, SquadronLaunch.DEFAULT_PATH]:
 		var made: Dictionary = LaunchProfile.load_file(path)
 		assert_true(bool(made["ok"]), str(made.get("error", "")))
 		var pool: LaunchProfile = made["profile"]

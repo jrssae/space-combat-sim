@@ -108,9 +108,14 @@ func test_a_rebind_moves_the_label_to_the_new_button() -> void:
 # --- Wording -----------------------------------------------------------------------------------------------------
 
 
-func test_every_game_action_has_a_menu_label() -> void:
+func test_the_legend_names_an_action_as_the_mapping_pages_do_or_shorter() -> void:
 	for action: StringName in InputAdapter.ACTIONS:
-		assert_true(PadLegend.ACTION_LABELS.has(action), "%s needs a label in PadLegend.ACTION_LABELS" % action)
+		var title: String = ControlHelp.title_of(action)
+		if PadLegend.SHORT_NAMES.has(action):
+			assert_lt(PadLegend.label_of_action(action).length(), title.length(), String(action))
+			assert_true(title.begins_with(PadLegend.label_of_action(action)), title)
+		else:
+			assert_eq(PadLegend.label_of_action(action), title)
 
 
 func test_an_action_without_a_label_shows_a_readable_name() -> void:

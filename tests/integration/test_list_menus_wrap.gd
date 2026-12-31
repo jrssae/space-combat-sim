@@ -8,7 +8,7 @@ const FRAME_SIZE: Vector2 = Vector2(960.0, 540.0)
 const DT: float = 1.0 / 60.0
 const MENUS: Array[String] = [
 	"main menu", "new game", "test scenarios", "free flight", "ship list", "fleet sandbox", "settings groups", "settings page",
-	"controls", "keyboard mapping", "controller mapping", "controls profiles", "controls action", "pause menu", "change ship", "confirm", "debrief",
+	"controls", "keyboard mapping", "controller mapping", "controls profiles", "controls question", "pause menu", "change ship", "confirm", "debrief",
 ]
 const SOURCES: Array[String] = ["key", "d-pad", "stick", "wheel"]
 
@@ -93,13 +93,12 @@ func test_the_wheel_off_the_options_leaves_the_focus() -> void:
 
 
 func test_the_wheel_waits_while_the_controls_page_captures_a_press() -> void:
-	var page := await _open("controls action") as ControlsScreen
-	var column: Array[Control] = page.focus_column()
-	(column[0] as Button).pressed.emit()  # "Add a binding": the page now waits for a press
+	var page := await _open("controller mapping") as ControlsScreen
+	page.cell(InputAdapter.BRAKE, 0).pressed.emit()
 	assert_true(page.is_capturing())
 	assert_false(page.takes_wheel())
 	await _send(_wheel(1, _frame.get_global_rect().get_center()))
-	assert_true(page.is_capturing(), "the wheel is not a binding, and it does not walk the rows either")
+	assert_true(page.is_capturing(), "the wheel is not a control to set, and it does not walk the rows either")
 
 
 func test_the_target_menus_list_wraps_by_stick_and_wheel() -> void:
@@ -133,7 +132,7 @@ func _open(menu: String, group: StringName = &"audio") -> MenuScreen:
 	match menu:
 		"main menu":
 			var choices := ChoiceListScreen.new()
-			choices.setup("SPACE COMBAT SIM", FrontEnd.MAIN_ENTRIES)
+			choices.setup(AppIdentity.DISPLAY_NAME, FrontEnd.MAIN_ENTRIES)
 			page = choices
 		"new game":
 			var missions: Array[Dictionary] = []
@@ -161,13 +160,13 @@ func _open(menu: String, group: StringName = &"audio") -> MenuScreen:
 			page = MenuScreens.settings_screen(group)
 		"controls":
 			page = MenuScreens.settings_screen(&"controls")
-		"controller mapping", "controls profiles", "controls action":
+		"controller mapping", "controls profiles", "controls question":
 			page = MenuScreens.mapping(ControlsModel.PAD)
 		"keyboard mapping":
 			page = MenuScreens.mapping(ControlsModel.KEYS)
 		"pause menu":
 			var paused := ChoiceListScreen.new()
-			paused.setup("PAUSED", PauseMenu.ENTRIES)
+			paused.setup("Paused", PauseMenu.ENTRIES)
 			page = paused
 		"change ship":
 			var ships := ShipListScreen.new()
@@ -190,9 +189,9 @@ func _open(menu: String, group: StringName = &"audio") -> MenuScreen:
 		"ship list":
 			page = (page as FreeFlightSelect).open_ship_list()
 		"controls profiles":
-			(page.focus_column()[1] as Button).pressed.emit()  # the profile row opens the profile list
-		"controls action":
-			(page.focus_column()[2] as Button).pressed.emit()  # the first action's row opens its bindings
+			(page.focus_column()[2] as Button).pressed.emit()  # the profile row opens the profile list
+		"controls question":
+			(page as ControlsScreen)._ask("pad:button:0", [InputAdapter.FIRE] as Array[StringName])
 	await wait_process_frames(3)
 	return page
 

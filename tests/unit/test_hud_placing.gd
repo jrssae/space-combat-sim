@@ -99,3 +99,38 @@ func test_an_arrow_stays_in_the_view_and_clear_of_the_gauges_all_the_way_round()
 				assert_true(f.edge_arrow_visible and f.view_area.encloses(arrow), "at %.0f degrees in %s, cockpit %s" % [rad_to_deg(a), view, cockpit])
 				for rect: Rect2 in f.keep_clear:
 					assert_false(rect.intersects(arrow), "clear of %s at %.0f degrees in %s" % [rect, rad_to_deg(a), view])
+
+
+# A hull 8 km long and 1 km thick, its bow toward the pilot, as `HudInput.target_hull_near` tells of it.
+func _long_hull(at: Vector3) -> Callable:
+	return func(from: Vector3) -> Vector3: return from.clamp(at - Vector3(500.0, 500.0, 4000.0), at + Vector3(500.0, 500.0, 4000.0))
+
+
+# Beside a station whose middle is out of the picture: a box on the hull there is in it and no arrow away from it.
+func test_a_hull_in_the_picture_has_its_box_though_its_middle_is_out_of_it() -> void:
+	for view: Vector2 in VIEWS:
+		for cockpit: bool in [false, true]:
+			for at: Vector3 in [Vector3(1500.0, 0.0, -300.0), Vector3(1500.0, 0.0, 300.0), Vector3(-1500.0, 200.0, -300.0)]:
+				var input: HudInput = _hud_input(view, cockpit, at, 4100.0)
+				input.target_hull_near = _long_hull(at)
+				var f: HudFrame = HudLayout.compute(input)
+				var what: String = "%s at %s, cockpit %s" % [at, view, cockpit]
+				assert_true(f.target_on_screen, what)
+				assert_false(f.edge_arrow_visible, what)
+				assert_true(f.view_area.encloses(f.target_box), "inside: " + what)
+				assert_eq(signf(f.target_box.get_center().x - view.x * 0.5), signf(at.x), "on its side: " + what)
+
+
+# Its bounding sphere is far wider than the hull: with none of that in sight the arrow stays.
+func test_a_long_hull_out_of_the_picture_keeps_its_arrow() -> void:
+	for view: Vector2 in VIEWS:
+		var at := Vector3(4600.0, 0.0, -900.0)
+		var input: HudInput = _hud_input(view, false, at, 4100.0)
+		input.target_hull_near = func(from: Vector3) -> Vector3: return from.clamp(at - Vector3(500.0, 500.0, 500.0), at + Vector3(500.0, 500.0, 4000.0))
+		var f: HudFrame = HudLayout.compute(input)
+		assert_true(f.edge_arrow_visible and not f.target_on_screen, "at %s" % view)
+	var small: HudInput = _hud_input(VIEWS[0], false, Vector3(500.0, 0.0, -100.0), 12.0)
+	small.target_hull_near = func(_from: Vector3) -> Vector3:
+		fail_test("nothing of a fighter there reaches the picture: not asked")
+		return Vector3.ZERO
+	assert_true(HudLayout.compute(small).edge_arrow_visible)

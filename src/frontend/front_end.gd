@@ -44,6 +44,9 @@ var quit_game: Callable = Callable()
 ## Whether the menu's shaders are built before it shows, and the plate already up for it: set by `Game` the first time.
 var warm_up: bool = false
 var plate: ShaderPlate = null
+## A main menu choice to open at once, and its option in focus: the debrief's way to the mission just played.
+var open_page: StringName = &""
+var open_focus: StringName = &""
 ## The view behind the menu (`MenuViewPick.IDS`): set by `Game`, which draws it at launch.
 var menu_view: StringName = MenuViewPick.HALL
 
@@ -63,9 +66,14 @@ func _ready() -> void:
 		game = get_node_or_null(^"/root/Game") as GameScript
 	_frame.audio = _audio
 	_frame.set_root(_main_menu())
+	if not open_page.is_empty():
+		_on_main_chosen(open_page)
+		var page := _frame.current_page() as ChoiceListScreen
+		if page != null and not open_focus.is_empty():
+			page.focus_option(open_focus)
 	if game == null:
 		push_error("FrontEnd: no Game autoload; nothing can be started")
-		_frame.show_message("The game cannot start a run: no Game autoload.")
+		_frame.show_message("The game cannot start a flight.")
 	_add_joypad_notice()
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"freeflight",
 			"The Free flight page: open it, open its ship list (`list`), choose the next ship (`next`) or press Start",
@@ -141,7 +149,7 @@ func frame() -> MenuFrame:
 
 ## The line that says no gamepad is connected (M8-T22), "" while one is.
 func joypad_notice() -> String:
-	return _joypad_notice.text if _joypad_notice != null and _joypad_notice.visible else ""
+	return _joypad_notice.text if _joypad_notice != null and (_joypad_notice.get_parent() as Control).visible else ""
 
 
 # A player whose pad is off or asleep sees why the menu ignores it, and that the keyboard still works (D88).
@@ -152,7 +160,6 @@ func _add_joypad_notice() -> void:
 		return
 	_joypad_notice = Label.new()
 	_joypad_notice.name = "JoypadNotice"
-	_joypad_notice.theme = _frame.theme
 	_joypad_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_joypad_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_notice_strip = VBoxContainer.new()  # it gives the line its width before its height, whatever the window did before
@@ -162,7 +169,11 @@ func _add_joypad_notice() -> void:
 	_notice_strip.offset_left = NOTICE_SIDE
 	_notice_strip.offset_right = -NOTICE_SIDE
 	_notice_strip.offset_bottom = -NOTICE_BOTTOM
-	_notice_strip.add_child(_joypad_notice)
+	var plate := PanelContainer.new()  # whatever is behind it, the line can be read
+	plate.theme = _frame.theme
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.add_child(_joypad_notice)
+	_notice_strip.add_child(plate)
 	add_child(_notice_strip)
 	joypads.changed.connect(_refresh_joypad_notice)
 	_refresh_joypad_notice()
@@ -170,7 +181,7 @@ func _add_joypad_notice() -> void:
 
 func _refresh_joypad_notice() -> void:
 	_joypad_notice.text = joypads.none_notice()
-	_joypad_notice.visible = not _joypad_notice.text.is_empty()
+	(_joypad_notice.get_parent() as Control).visible = not _joypad_notice.text.is_empty()
 
 
 ## A fresh seed for each free flight or mission the menu starts, so its encounters (M5-T17) or its civilian (T30) differ;
@@ -181,7 +192,7 @@ static func session_seed() -> int:
 
 func _main_menu() -> MenuScreen:
 	var page := ChoiceListScreen.new()
-	page.setup("SPACE COMBAT SIM", MAIN_ENTRIES)
+	page.setup(AppIdentity.DISPLAY_NAME, MAIN_ENTRIES)
 	page.button_of(&"load_game").tooltip_text = "No saved games yet."
 	page.show_pad = false  # only the options on the start screen
 	page.show_right = false
@@ -197,11 +208,7 @@ func _on_main_chosen(id: StringName) -> void:
 			entries.assign(mission_entries.call() if mission_entries.is_valid() else MissionCatalog.entries())
 			var page := NewGameSelect.new()
 			page.setup_new_game(entries, game.checkpoints if game != null else {})
-			page.chosen.connect(func(picked: StringName) -> void:
-				if page.continued(picked) != &"":
-					_say_refusal(game.continue_mission(page.continued(picked)))
-				else:
-					_start(GameFlow.make_request(&"mission", picked, false, session_seed())))
+			page.chosen.connect(func(picked: StringName) -> void: _on_mission_chosen(page, picked))
 			_frame.push_screen(page)
 		&"test_scenarios":
 			var scenarios: Array[Dictionary] = []
@@ -297,6 +304,21 @@ func _cmd_fleet_sandbox(args: Dictionary) -> ConsoleResult:
 		&"start":
 			page.start_requested.emit(page.choice.duplicate())
 	return ConsoleResult.line(page.describe()) if why.is_empty() else ConsoleResult.failure(why)
+
+
+# A mission left at a checkpoint starts afresh only after a yes.
+func _on_mission_chosen(page: NewGameSelect, id: StringName) -> void:
+	if page.continued(id) != &"":
+		_say_refusal(game.continue_mission(page.continued(id)))
+		return
+	var afresh: Callable = func() -> void: _start(GameFlow.make_request(&"mission", id, false, session_seed()))
+	if page.left_at(id).is_empty():
+		afresh.call()
+		return
+	var ask := ConfirmScreen.new()
+	ask.setup_confirm("Start over?", "Your checkpoint, %s, is lost once this flight reaches a new one." % page.left_at(id))
+	ask.confirmed.connect(afresh)
+	_frame.push_screen(ask)
 
 
 func _start(request: Dictionary) -> void:

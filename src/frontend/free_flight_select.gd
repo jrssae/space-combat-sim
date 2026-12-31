@@ -13,7 +13,7 @@ const SWITCHES: Array[Dictionary] = [
 	{"key": &"encounters_allied", "label": "Allied patrols"},
 	{"key": &"encounters_enemy", "label": "Enemy encounters"},
 ]
-const TEXT: String = "Fly the nav buoys at your own pace.\nCivilian traffic: neutral ships, and the station's docking queues and gate runs.\nAllied patrols: Starfuries passing through.\nEnemy encounters: raiders and their carriers.\nAll off is an empty sky."
+const TEXT: String = "Answer calls for help, call Babylon 5 for fighters and commands, and dock at the station or fly through the jumpgate.\nCivilian traffic: neutral ships, and the station's docking queues and gate runs.\nAllied patrols: Starfuries passing through.\nEnemy encounters: raiders and their carriers.\nAll off is an empty sky."
 
 const LIST_TEXT: String = "The ship to fly in free flight.\nBack keeps the one you had."
 
@@ -51,11 +51,11 @@ static func any_switch_on() -> bool:
 	return SWITCHES.any(func(entry: Dictionary) -> bool: return bool(Settings.get_value(entry["key"])))
 
 
-## A switch's row as it reads now ("Civilian traffic: on"); "" for a setting that is not one of them.
-static func switch_text(key: StringName) -> String:
+## A switch's row, `on` or not ("Civilian traffic: on"); "" for a setting that is not one of them.
+static func switch_text(key: StringName, on: bool = false) -> String:
 	for entry: Dictionary in SWITCHES:
 		if entry["key"] == key:
-			return "%s: %s" % [entry["label"], "on" if bool(Settings.get_value(key)) else "off"]
+			return "%s: %s" % [entry["label"], "on" if on else "off"]
 	return ""
 
 
@@ -89,7 +89,7 @@ func choose(type: StringName) -> void:
 
 ## The right panel: the chosen ship turning, and what the switches mean.
 func info() -> Dictionary:
-	return ShipWireView.panel_content(view, chosen_ship(), TEXT) if view != null else ObjectivesModel.briefing("Free flight", TEXT)
+	return ShipWireView.panel_content(view, chosen_ship(), TEXT) if view != null else ObjectivesModel.briefing("Free flight", TEXT, "SHIP")
 
 
 func _notification(what: int) -> void:
@@ -107,4 +107,4 @@ func _toggle(key: StringName) -> void:
 
 
 func _refresh(key: StringName) -> void:
-	(_buttons[key] as Button).text = switch_text(key)
+	(_buttons[key] as Button).text = switch_text(key, bool(Settings.get_value(key)))

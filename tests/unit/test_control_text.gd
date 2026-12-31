@@ -85,3 +85,15 @@ func test_the_live_input_map_is_read_when_no_events_are_handed_in() -> void:
 	ControlProfiles.store.default_profile().apply_to_input_map()
 	assert_eq(ControlText.resolve("{action:autotrack}", PAD), BindingNames.first(InputMap.action_get_events(&"autotrack"), BindingNames.pad_name))
 	assert_ne(ControlText.resolve("{action:autotrack}", KEYS), ControlText.UNBOUND)
+
+
+func test_keys_are_named_as_printed_on_them_in_hints_too() -> void:
+	for case: Array in [[KEY_BRACKETLEFT, "["], [KEY_PAGEDOWN, "PAGE DOWN"], [KEY_APOSTROPHE, "'"], [KEY_ESCAPE, "ESC"], [KEY_KP_4, "NUMPAD 4"]]:
+		assert_eq(BindingNames.key_name(_key(case[0])), case[1])
+		bound[&"toggle_camera"] = [_key(case[0])]
+		assert_eq(ControlText.resolve("{action:toggle_camera}", KEYS, _events), case[1])
+
+
+func test_every_key_in_the_table_is_one_the_engine_names_so() -> void:
+	for engine_name: String in BindingNames.KEYS:
+		assert_eq(OS.get_keycode_string(OS.find_keycode_from_string(engine_name)), engine_name)

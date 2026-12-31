@@ -14,13 +14,13 @@ static func is_gone(group: FleetGroup, transits: VortexTransits) -> bool:
 	if group.state != FleetGroup.State.HERE or not group.live_craft().is_empty():
 		return false
 	return group.hulls().all(func(ship: CapitalShip) -> bool:
-		return not FleetGroup.is_in_play(ship) and WarshipRacks.awaited(ship) == 0 and (transits == null or not transits.is_passing(ship)))
+		return (not FleetGroup.is_in_play(ship) or StoppedShips.is_given_up(ship)) and WarshipRacks.awaited(ship) == 0 and (transits == null or not transits.is_passing(ship)))
 
 
-## The disabled warships of `group` still adrift.
+## The disabled warships of `group` still adrift, and its liners that raiders have stopped for good.
 static func hulks(group: FleetGroup) -> Array[CapitalShip]:
 	return group.hulls().filter(func(ship: CapitalShip) -> bool:
-		return ship.is_hulk() and ship.visible and not JumpCapability.is_destroyed(ship))
+		return (ship.is_hulk() or StoppedShips.is_given_up(ship)) and ship.visible and not JumpCapability.is_destroyed(ship))
 
 
 ## Frees those of `wrecks` the player has left far behind, and takes them and the ones blown up since off the list.

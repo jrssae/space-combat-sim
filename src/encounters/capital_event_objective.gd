@@ -19,7 +19,25 @@ static func of(services: GameServices, event: Dictionary, groups: Array[FleetGro
 		return end_of(how, side))
 	if wanted["until"] == CapitalEventData.NEAR:
 		objective.step = func() -> StringName: return ObjectiveBook.DONE if story.near else &""
+		return objective
+	objective.needs_him = true
+	objective.foes = func() -> PackedVector3Array: return _places_of_all_but(group, groups)
+	objective.is_told = func(how: StringName) -> bool:
+		return (event["calls"] as Array).any(func(call: Dictionary) -> bool: return call["on"] == how and (call["near"] == null or call["near"] == story.near))
 	return objective
+
+
+# Where the ships of the other sides are.
+static func _places_of_all_but(own: FleetGroup, groups: Array[FleetGroup]) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for group: FleetGroup in groups:
+		if group == own:
+			continue
+		for ship: CapitalShip in group.live_capitals():
+			out.append(TierDirector.flying_position(ship))
+		for c: Combatant in group.live_craft():
+			out.append(TierDirector.flying_position(c.ship))
+	return out
 
 
 ## How the event's end ends the objective for the `side`th side. The story is told from the first side; one the player never came near

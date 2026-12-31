@@ -33,6 +33,11 @@ func _lamp_surfaces(mesh: Mesh) -> Array[int]:
 	return out
 
 
+# A dark ship still shows its engine.
+func _is_drive(mesh: Mesh, surface: int) -> bool:
+	return mesh.surface_get_material(surface).resource_name.begins_with("drive")
+
+
 func test_the_shuttles_wing_lamps_are_a_surface_of_their_own_and_glow() -> void:
 	if _skipped():
 		return
@@ -65,7 +70,7 @@ func test_switching_the_running_lights_off_puts_every_lamp_and_window_out() -> v
 			assert_gt(_glow(hull.get_active_material(i)), 0.0, "lit at spawn")
 		ship.running_lights = false
 		for i: int in hull.mesh.get_surface_count():
-			assert_eq(_glow(hull.get_active_material(i)), 0.0, "lean %s: surface %d out" % [ship.lean, i])
+			assert_eq(_glow(hull.get_active_material(i)) > 0.0, _is_drive(hull.mesh, i), "lean %s: surface %d out, unless it is the drive" % [ship.lean, i])
 		ship.running_lights = true
 		for i: int in hull.mesh.get_surface_count():
 			assert_same(hull.get_active_material(i), hull.mesh.surface_get_material(i), "surface %d as built" % i)
@@ -88,4 +93,4 @@ func test_the_dark_lamps_survive_a_hull_redraw() -> void:
 	ship.set_far_dot(true)
 	ship.set_far_dot(false)  # redraws the hull, which clears its overrides
 	for i: int in ship.hull.mesh.get_surface_count():
-		assert_eq(_glow(ship.hull.get_active_material(i)), 0.0, "still out")
+		assert_eq(_glow(ship.hull.get_active_material(i)) > 0.0, _is_drive(ship.hull.mesh, i), "surface %d still out, unless it is the drive" % i)

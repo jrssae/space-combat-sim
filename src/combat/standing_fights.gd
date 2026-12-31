@@ -6,7 +6,7 @@ extends RefCounted
 ##
 ## A side that is nobody's enemy of his tells him to stay out of it, but not of a fight with an enemy he shares. His **kin**, the people
 ## of the ship he flies, tell him to join in or get clear, whoever they fight; raiders share with nobody and chase him off. Once he
-## has joined a fight (`join`) nobody calls him for it any more.
+## has joined a fight (`join`) nobody calls him for it any more, nor for one with those who are after him.
 
 const STAY_OUT: String = "stay_out"
 const JOIN_IN: String = "join_in"
@@ -37,8 +37,9 @@ var _told: Dictionary[String, StringName] = {}  # fights he was called for -> hi
 
 
 ## The ships that call him now, his kin first: for each fight he has just come into, the one he met and the enemy nearest to it.
-## `own` is his side, `kin` the people of his ship, "" when nobody takes him for one of theirs.
-func step(parties: Array[Party], own: StringName, reach_m: float, over_s: float, now_s: float, kin: StringName = &"") -> Array[Party]:
+## `own` is his side, `kin` the people of his ship, "" when nobody takes him for one of theirs, `hunters` the peoples that are after him.
+func step(parties: Array[Party], own: StringName, reach_m: float, over_s: float, now_s: float, kin: StringName = &"",
+		hunters: Array[StringName] = []) -> Array[Party]:
 	for key: String in _seen_s.keys():
 		if now_s - _seen_s[key] > over_s or now_s < _seen_s[key]:
 			_seen_s.erase(key)
@@ -56,7 +57,7 @@ func step(parties: Array[Party], own: StringName, reach_m: float, over_s: float,
 		for each: Party in [one, _nearest_of(parties, foe, one.position)]:
 			if with_kin and each.faction == kin:
 				each.says = CHASED_OFF if kin == Factions.RAIDERS else JOIN_IN
-				if not asked and (kin == Factions.RAIDERS or not Factions.is_hostile(own, kin)):
+				if not asked and not hunters.has(foe if one.faction == kin else one.faction) and (kin == Factions.RAIDERS or not Factions.is_hostile(own, kin)):
 					out.push_front(each)
 			elif not known and not his_enemy:
 				each.says = STAY_OUT

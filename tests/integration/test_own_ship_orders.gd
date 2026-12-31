@@ -96,7 +96,7 @@ func test_the_menu_opens_on_your_ship_and_three_presses_order_the_turrets() -> v
 	assert_true(main.comms.is_open())
 	assert_eq(main.comms.menu.page_title(), "YOUR SHIP   %s" % seat.ship_name)
 	assert_string_starts_with(seat.ship_name, "EAS ")
-	assert_eq(_entries(), PackedStringArray(["turrets", "jump point"]), "no wings and no mines")
+	assert_eq(_entries(), PackedStringArray(["turrets", "jump point", "babylon 5"]), "no wings and no mines")
 	assert_eq(main.comms.menu.radial.slots()[0]["sub"], "at will")
 	await _press(InputAdapter.RADIAL_SELECT)
 	assert_eq(main.comms.menu.page_title(), "TURRETS")
@@ -139,10 +139,15 @@ func test_the_selected_station_and_an_ally_are_one_entry_of_your_ship() -> void:
 	assert_eq(main.capital_orders.given, 1, "its captain answered")
 
 
-func test_a_hull_with_nothing_to_order_opens_the_selected_page_or_says_so() -> void:
+func test_a_hull_with_nothing_to_order_opens_babylon_5s_the_selected_page_or_says_so() -> void:
 	await _start(&"ea_asimov")
 	await _press(InputAdapter.COMMS_MENU)
-	assert_false(main.comms.is_open())
+	assert_eq(main.comms.menu.page_title(), CommsMenuDirector.STATION_TITLE)
+	await _press(InputAdapter.RADIAL_BACK)
+	main.far_props.station.targetable.faction = &"narn"
+	Factions.table().set_relation(Factions.EARTH_ALLIANCE, &"narn", Factions.Relation.NEUTRAL)
+	await _press(InputAdapter.COMMS_MENU)
+	assert_false(main.comms.is_open(), "no friend to call")
 	assert_false(get_tree().paused)
 	assert_eq(main._build_hud_input().ack_line, OwnShipOrders.NOTHING.to_upper())
 	assert_false(_exec("shipcmd turrets cease").ok, "it has none")
@@ -160,7 +165,7 @@ func test_a_fighters_menu_is_the_wings_still() -> void:
 	await _start(ShipCatalog.PLAYER_TYPE)
 	assert_null(main.own_ship.flown())
 	await _press(InputAdapter.COMMS_MENU)
-	assert_eq(main.comms.menu.page_title(), "WING ORDERS")
+	assert_eq(main.comms.menu.page_title(), CommsMenuDirector.CALL_TITLE, "a wing to call, nobody to order yet")
 	await _press(InputAdapter.RADIAL_BACK)
 	assert_false(_exec("shipcmd turrets cease").ok)
 

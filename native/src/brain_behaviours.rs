@@ -251,6 +251,9 @@ pub struct Field {
     pub crafts: Arc<prey::Crafts>,
     pub shots_at: prey::ShotsAt,
     pub raiders: prey::Tuning,
+    /// The ships that shoot at any raider, by marker, as the raiders' last thinks left them: what shoots at one of a raid is every
+    /// raider's to silence. Marked by the job before its pass, every tick.
+    pub raid_foes: Vec<i64>,
 }
 
 /// A weapon mount on a big hull as an attacker sees it (M7-T10): its hull's row, its slot, its place in the hull's frame and the
@@ -315,6 +318,17 @@ impl Field {
             let (fleeing, alarmed) = brain.flight_flags();
             self.fleeing[r] = fleeing;
             self.alarmed[r] = alarmed;
+        }
+    }
+
+    /// Marks who shoots at the raiders among `brains` that are in play, as `mark_flight` marks the civilians.
+    pub fn mark_raid_foes<'b>(&mut self, now_s: f64, brains: impl Iterator<Item = &'b Brain>, row_of: impl Fn(i64) -> i64) {
+        self.raid_foes.clear();
+        for brain in brains {
+            let foe = brain.shooter.live(now_s, self.raiders.shot_at_s);
+            if foe != 0 && !self.raid_foes.contains(&foe) && row_of(brain.ship.own_body_id) >= 0 {
+                self.raid_foes.push(foe);
+            }
         }
     }
 
@@ -562,6 +576,8 @@ pub struct Brain {
     shooter: prey::Shooter,
     /// A raider's: a hauler was in sight at its last think.
     at_prey: bool,
+    /// A raider's: it goes round the ship it has stopped (`idle`).
+    circles: bool,
     ram: RamState,
     retreat: RetreatState,
     evade: EvadeState,
@@ -617,6 +633,7 @@ impl Brain {
             provoked_by: 0,
             shooter: prey::Shooter::default(),
             at_prey: false,
+            circles: false,
             ram: RamState::new(hash_seed(seed, "ram")),
             retreat: RetreatState::new(&profile),
             evade: EvadeState::new(hash_seed(seed, "evade")),
@@ -693,6 +710,7 @@ impl Brain {
         self.wanted_target_id = TARGET_NONE;
         self.shooter = prey::Shooter::default();
         self.at_prey = false;
+        self.circles = false;
         self.ram.reset();
         self.retreat.reset();
         self.evade.reset();

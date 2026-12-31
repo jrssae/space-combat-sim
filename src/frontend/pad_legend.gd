@@ -2,7 +2,7 @@ class_name PadLegend
 extends RefCounted
 ## What each pad button does, read from a control profile (architecture §18, D57, Q15). The menu frame's controller diagram
 ## draws this, so a rebind shows at once. Pure: it only reads the profile's descriptors (the list `ControlProfile.describe_action`
-## prints), and knows the standard XInput layout and the menu's wording for each action.
+## prints), and knows the standard XInput layout.
 
 ## The drawn parts of the pad, in the order the diagram lists them.
 const WIDGETS: Array[StringName] = [
@@ -21,23 +21,13 @@ const _BUTTONS: Dictionary = {
 }
 const _AXES: Dictionary = {0: &"ls", 1: &"ls", 2: &"rs", 3: &"rs", 4: &"lt", 5: &"rt"}
 
-## What the menu calls each game action. The four directions of a stick axis share one name, so a stick shows it once.
-const ACTION_LABELS: Dictionary = {
-	&"main_right": "Right main pod", &"main_left": "Left main pod", &"retro_right": "Right retro", &"retro_left": "Left retro",
-	&"pitch_down": "Pitch", &"pitch_up": "Pitch", &"yaw_left": "Yaw", &"yaw_right": "Yaw",
-	&"strafe_left": "Strafe", &"strafe_right": "Strafe", &"strafe_down": "Strafe", &"strafe_up": "Strafe",
-	&"roll_left": "Roll", &"roll_right": "Roll",
-	&"roll_left_climb": "Roll left and climb", &"roll_right_climb": "Roll right and climb",
-	&"roll_left_dive": "Roll left and dive", &"roll_right_dive": "Roll right and dive",
-	&"target_next": "Target / target menu", &"target_prev": "Previous target", &"target_ahead": "Target ahead",
-	&"target_cycle": "Target / target menu", &"weapon_next": "Next weapon", &"fire": "Fire",
-	&"toggle_flight_assist": "Flight assist", &"brake": "Brake", &"toggle_camera": "Camera", &"reset_ship": "Reset ship",
-	&"pause": "Pause", &"debug_toggle_overlay": "Debug overlay", &"debug_toggle_fallback_mesh": "Debug mesh",
-	&"autotrack": "Auto-track", &"camera_look": "Free look", &"screenshot": "Screenshot",
-	&"wing_attack": "Wing: attack", &"wing_form": "Wing: form on me", &"wing_engage": "Wing: engage", &"wing_cover": "Wing: cover me",
-	&"wing_dock": "Wing: dock for repair",
-	&"wing_form_hold": "Wing: form up, hold fire", &"wing_hold": "Wing: hold position, hold fire",
-	&"toggle_running_lights": "Running lights", &"comms_menu": "Comms menu", &"subsystem_next": "Next subsystem",
+## The legend's own, shorter names; every other action has its name on the mapping pages (`ControlHelp`). The four directions of a
+## stick axis share one name, so a stick shows it once.
+const SHORT_NAMES: Dictionary[StringName, String] = {
+	InputAdapter.PITCH_DOWN: "Pitch", InputAdapter.PITCH_UP: "Pitch", InputAdapter.YAW_LEFT: "Yaw", InputAdapter.YAW_RIGHT: "Yaw",
+	InputAdapter.STRAFE_LEFT: "Strafe", InputAdapter.STRAFE_RIGHT: "Strafe", InputAdapter.STRAFE_DOWN: "Strafe",
+	InputAdapter.STRAFE_UP: "Strafe", InputAdapter.ROLL_LEFT: "Roll", InputAdapter.ROLL_RIGHT: "Roll",
+	InputAdapter.TARGET_NEXT: "Target / target menu",
 }
 
 var _actions: Dictionary = {}  # widget -> Array[StringName], in the order of InputAdapter.ACTIONS
@@ -79,17 +69,21 @@ static func widget_of_axis(axis: int) -> StringName:
 	return _AXES.get(axis, &"")
 
 
-## The menu's name for an action; an action it has no wording for is shown readable rather than as its identifier.
+## The legend's name for an action.
 static func label_of_action(action: StringName) -> String:
-	if ACTION_LABELS.has(action):
-		return ACTION_LABELS[action]
-	return String(action).replace("_", " ").capitalize()
+	return SHORT_NAMES.get(action, ControlHelp.title_of(action))
 
 
 ## The short name of a pad part as printed on the pad ("A", "LT", "D-pad up"): the active layout's wording (M10-T63), the Xbox
 ## 360's when `layout` is left out and none is active.
 static func tag_of(widget: StringName, layout: StringName = PadLayout.active) -> String:
 	return PadLayout.tag(layout, widget, _TAGS.get(widget, String(widget)))
+
+
+## The printed name of a button as the menus read it (`ui_accept` is `JOY_BUTTON_A`), which on a pad that reports by label is not where
+## the game's own bindings have it.
+static func menu_tag(button: int) -> String:
+	return tag_of(widget_of_button(PadLayout.button_index(PadLayout.active, button)))
 
 
 ## The pad parts that have something bound, in diagram order.

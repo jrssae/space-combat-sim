@@ -56,7 +56,7 @@ func test_the_menu_opens_the_pods_in_two_presses_and_shuts_them_the_same_way() -
 	assert_not_null(pods)
 	await _press(InputAdapter.COMMS_MENU)
 	assert_eq(main.comms.menu.page_title(), "YOUR SHIP   EAS Jack-in-the-Box")
-	assert_eq(_entries(), PackedStringArray(["open pods", "turrets"]))
+	assert_eq(_entries(), PackedStringArray(["open pods", "turrets", "babylon 5"]))
 	assert_eq(main.comms.menu.radial.slots()[0]["sub"], "now shut")
 	await _press(InputAdapter.RADIAL_SELECT)
 	assert_false(main.comms.is_open(), "sent")

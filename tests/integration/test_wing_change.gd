@@ -421,7 +421,7 @@ func _order_launch(wing: String) -> void:
 	assert_eq(main.comms.open(), "")
 	assert_eq(main.comms.menu.page_title(), CommsMenuDirector.STATION_TITLE)
 	assert_true(_exec('commsmenu pick "launch wing"').ok)
-	assert_true(_exec("commsmenu pick %s" % wing).ok)
+	assert_true(_exec("commsmenu pick %s" % wing).ok and (not main.comms.is_open() or _exec("commsmenu pick all").ok))
 	await _ticks(3)
 
 

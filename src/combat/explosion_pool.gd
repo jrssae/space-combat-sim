@@ -396,6 +396,15 @@ func _free_slot() -> int:
 	return oldest
 
 
+## Ends the explosions that reach within `reach_m` of `at` (global): a ship is put there.
+func clear_round(at: Vector3, reach_m: float) -> void:
+	for slot: int in live_slots():
+		if _global(_positions[slot]).distance_to(at) < reach_m + _radii[slot] * FIREBALL_FINAL_SCALE:
+			_alive[slot] = 0
+			_live -= 1
+			_put_out(slot)
+
+
 # Slot `slot`'s light leaves the rig.
 func _put_out(slot: int) -> void:
 	if _lit[slot] == 0:

@@ -123,8 +123,11 @@ pub(super) fn step<F: Fn(i64) -> Option<usize>>(
     for barrel in barrels {
         if let Some(axis) = own_aim {
             let way = tk::spread(axis, m.spec.spread_rad, m.lane_of(barrel), tick);
+            let muzzle = m.muzzle_apart(basis, pivot, barrel);
+            let far = chosen.map_or_else(|| add(pivot, scale(axis, m.spec.range_m as f32)), |j| rows.positions[j]);
+            let way = muzzle.map_or(way, |at| m.meeting(pivot, way, far, at));
             let (start, velocity) = tk::shot(pivot, axis, way, m.barrel_m, rows.velocities[r], m.spec.speed_mps);
-            shots.push(Shot { mount: i as u32, start, velocity, target: m.target });
+            shots.push(Shot { mount: i as u32, start: muzzle.unwrap_or(start), velocity, target: m.target });
             continue;
         }
         let local = if m.hinged() {

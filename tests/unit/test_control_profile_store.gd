@@ -272,7 +272,7 @@ func test_entries_describe_every_profile() -> void:
 	assert_eq(rows.size(), 3)
 	assert_eq(rows[0]["name"], "default")
 	assert_true(rows[0]["builtin"])
-	assert_string_contains(rows[0]["description"], "project.godot")
+	assert_string_contains(rows[0]["description"], "game came with")
 	assert_eq(rows[1]["name"], "m1_classic")
 	assert_true(rows[1]["valid"])
 	assert_eq(rows[2]["name"], "mine")
@@ -311,3 +311,12 @@ func _remove_scratch() -> void:
 	for file_name: String in DirAccess.get_files_at(USER_DIR):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(USER_DIR.path_join(file_name)))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(USER_DIR))
+
+
+func test_the_players_first_profile_and_the_next_get_free_names() -> void:
+	assert_eq(store.free_name(), "my_controls")
+	for next: String in ["my_controls_2", "my_controls_3"]:
+		var profile: ControlProfile = store.default_profile()
+		profile.name = store.free_name()
+		assert_true(store.save_profile(profile).is_empty())
+		assert_eq(store.free_name(), next)

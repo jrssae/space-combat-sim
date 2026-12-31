@@ -62,9 +62,27 @@ func test_the_interval_scales_the_gaps() -> void:
 		assert_almost_eq(fast.gap_of(i), slow.gap_of(i) * 0.5, 1e-6, "event %d" % i)
 
 
-func test_other_kinds_stand_in_gentlest_first() -> void:
-	assert_eq(EncounterPlan.new().substitutes(&"raid"), [&"traffic", &"patrol"] as Array[StringName])
-	assert_eq(EncounterPlan.new().substitutes(&"patrol"), [&"traffic", &"raid"] as Array[StringName])
+func test_the_first_event_is_a_raid_within_a_minute() -> void:
+	for s: int in 30:
+		var plan: EncounterPlan = _plan(s)
+		assert_eq(plan.scheduled(0).kind, &"raid", "seed %d" % s)
+		assert_eq(plan.scheduled(1).kind, plan.event(1).kind, "as drawn from then on")
+		assert_lte(plan.wait_of(0), 60.0)
+		assert_eq(plan.wait_of(1), plan.gap_of(1))
+	assert_ne(_with(false, true, true).scheduled(0).kind, &"raid", "enemy encounters are off")
+
+
+func test_what_only_passes_takes_no_raids_turn() -> void:
+	for i: int in range(1, 30):
+		assert_lte(_plan(3).wait_of(i, &"traffic"), EncounterPlan.PASSING_GAP_S)
+		assert_lte(_plan(3).wait_of(i, &"patrol"), EncounterPlan.PASSING_GAP_S)
+		assert_eq(_plan(3).wait_of(i, &"raid"), _plan(3).gap_of(i))
+	assert_eq(_with(false, false, true).wait_of(4, &"traffic"), _with(false, false, true).gap_of(4), "with no raids to come it keeps its gaps")
+
+
+func test_traffic_stands_in_last() -> void:
+	assert_eq(EncounterPlan.new().substitutes(&"raid"), [&"patrol", &"traffic"] as Array[StringName])
+	assert_eq(EncounterPlan.new().substitutes(&"patrol"), [&"raid", &"traffic"] as Array[StringName])
 	assert_eq(EncounterPlan.new().substitutes(&"traffic"), [&"patrol", &"raid"] as Array[StringName])
 
 
@@ -272,4 +290,4 @@ func test_all_switches_off_is_an_empty_sky() -> void:
 
 func test_substitutes_skip_switched_off_kinds() -> void:
 	assert_eq(_with(true, false, false).substitutes(&"traffic"), [&"raid"] as Array[StringName])
-	assert_eq(_with(false, true, true).substitutes(&"raid"), [&"traffic", &"patrol"] as Array[StringName])
+	assert_eq(_with(false, true, true).substitutes(&"raid"), [&"patrol", &"traffic"] as Array[StringName])

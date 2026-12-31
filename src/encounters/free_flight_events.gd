@@ -19,6 +19,8 @@ const KEPT: int = 8
 
 signal began(event: FreeFlightEvent)
 signal ended(event: FreeFlightEvent)
+## A raid in progress gets more raiders, `how` as `RaidWaves` names it.
+signal grew(event: FreeFlightEvent, how: StringName)
 
 ## The events in progress: one, but for what the console forced.
 var open: Array[FreeFlightEvent] = []
@@ -32,6 +34,23 @@ var _check_in_s: float = 0.0
 static func of(services: GameServices) -> FreeFlightEvents:
 	var director: EncounterDirector = services.encounter_director if services != null else null
 	return director.events if is_instance_valid(director) and is_instance_valid(director.events) else null
+
+
+## Whether Babylon 5 is under attack in the scene of `services`: raiders after somebody else near it are no attack on it. Where free flight
+## keeps no events nobody can tell, so it may be.
+static func station_attacked(services: GameServices) -> bool:
+	var events: FreeFlightEvents = of(services)
+	return events == null or events.open.any(func(e: FreeFlightEvent) -> bool: return e.kind == FreeFlightEvent.STATION_RAID)
+
+
+## The peoples that are after the player in the scene of `services` now.
+static func hunters(services: GameServices) -> Array[StringName]:
+	var out: Array[StringName] = []
+	var events: FreeFlightEvents = of(services)
+	for event: FreeFlightEvent in events.open if events != null else ([] as Array[FreeFlightEvent]):
+		if not event.hunts.is_empty():
+			out.append(event.hunts)
+	return out
 
 
 ## What the console adds when it forces an event during another; "" when none is in progress.
@@ -82,7 +101,11 @@ func now() -> FreeFlightEvent:
 
 ## An event begins now. `watch` says how it has ended, "" while it goes on.
 func begin(kind: StringName, title: String, most_s: float, watch: Callable) -> FreeFlightEvent:
-	var event := FreeFlightEvent.new(kind, title, most_s, watch)
+	return begin_event(FreeFlightEvent.new(kind, title, most_s, watch))
+
+
+## `event` begins now: for one whose subject and raiders are known from the start.
+func begin_event(event: FreeFlightEvent) -> FreeFlightEvent:
 	open.append(event)
 	begun += 1
 	began.emit(event)

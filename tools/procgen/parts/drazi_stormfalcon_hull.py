@@ -92,6 +92,8 @@ def _cells(part: str, shell: np.ndarray) -> list[np.ndarray]:
 # --- the engines ------------------------------------------------------------------------------------------------------------------
 ENGINE_NAMES = {"outer_pod": ("low", "top"), "outlet": ("in", "out")}
 BELLS = {"outer_pod": (0.85, 23.4), "outlet": (0.95, 13.6)}  # the floor against the mouth, and how deep it lies
+# The inner pods' openings are rectangles inside a wide lip, half their width and their mean half height: one end stands 1.4 m lower than the other.
+SLOTS = {"in": (5.607, 3.03), "out": (6.343, 3.07)}
 
 
 def nozzles(part: str) -> list[dict]:
@@ -104,7 +106,8 @@ def engine_points(part: str) -> list[cp.Hardpoint]:
     out = []
     for name, nozzle in zip(ENGINE_NAMES[part], nozzles(part), strict=True):
         w, h = nozzle["half"]
-        params = {"share": 0.125, "radius_m": round(0.5 * (w + h), 3), "throat": cp.throat(w, h, floor, depth)}
+        bell = cp.throat(*SLOTS[name], floor, depth, square=True) if name in SLOTS else cp.throat(w, h, floor, depth)
+        params = {"share": 0.125, "radius_m": round(0.5 * (w + h), 3), "throat": bell}
         out.append(cp.Hardpoint(f"engine_{'outer' if part == 'outer_pod' else 'inner'}_{name}_r", cp.ENGINE, nozzle["mouth"], AHEAD, UP, params))
     return out
 

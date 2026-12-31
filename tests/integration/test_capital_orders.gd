@@ -78,7 +78,7 @@ func test_a_civilian_liner_is_no_ally_capital_and_takes_no_orders() -> void:
 	assert_false(main.capital_orders.targeted(), "no capital orders for a liner")
 	await _press(InputAdapter.COMMS_MENU)
 	assert_ne(main.comms.menu.page_title(), "ODYSSEY", "no page of its own")
-	assert_false(_read("comms_menu.entries").has("launch wing"), "no wing launch")
+	assert_false(_read("comms_menu.entries").has("escort"), "no orders for it")
 
 
 func test_the_menu_shows_an_allied_capitals_orders_by_the_rule() -> void:
@@ -90,7 +90,7 @@ func test_the_menu_shows_an_allied_capitals_orders_by_the_rule() -> void:
 	CapitalGuns.of(main.world).hold(renegade, true)  # a shot would give it away
 	CapitalBeams.of(main.world).hold(renegade, true)
 	await _press(InputAdapter.COMMS_MENU)
-	assert_eq(main.comms.menu.page_title(), "WING ORDERS", "nothing targeted: the wing orders")
+	assert_eq(main.comms.menu.page_title(), CommsMenuDirector.CALL_TITLE, "nothing targeted: his own ring")
 	await _press(InputAdapter.RADIAL_BACK)
 	await _select("AGAMEMNON")
 	assert_true(_read("capital_orders.targeted"), "an Earth Alliance capital always complies")
@@ -113,7 +113,7 @@ func test_the_menu_shows_an_allied_capitals_orders_by_the_rule() -> void:
 	await _ticks(1)
 	assert_false(main.capital_orders.targeted(), "revealed, a renegade never takes orders")
 	await _press(InputAdapter.COMMS_MENU)
-	assert_eq(main.comms.menu.page_title(), "WING ORDERS")
+	assert_eq(main.comms.menu.page_title(), CommsMenuDirector.CALL_TITLE)
 	await _press(InputAdapter.RADIAL_BACK)
 	await _select("GQUAN")
 	Factions.table().set_relation(Factions.EARTH_ALLIANCE, &"narn", Factions.Relation.NEUTRAL)

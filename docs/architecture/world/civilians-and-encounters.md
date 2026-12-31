@@ -125,8 +125,9 @@ tests/integration/test_civilian_flight.gd, test_civilian_ships.gd, test_turret_b
   - **What the player sees.** Its bracket says DISABLED, and it says so once on the comms (`StoppedShips`, lines in `data/encounters/stopped_ships.json`, from within `heard_m`):
     engines out, or a wreck, whichever it is, and once more when its engines run again.
   - **What it counts as.** `StoppedShips` is the one place for the rule: a civilian that has not been able to move for `lost_after_s` (60 s) with a raider within `near_m` (5 km) is lost, to
-    `MissionFacts.civilians_lost` and to a mission's `destroyed` trigger, as a destroyed one is. With none near for `freed_after_s` (30 s) its crew brings the drive back to `engines_back` (half) and it
-    flies on. Console: `status stopped`.
+    `MissionFacts.civilians_lost` and to a mission's `destroyed` trigger, as a destroyed one is, and stays stopped for good. With none near for `freed_after_s` (30 s) before that its crew brings the
+    drive back to `engines_back` (half) and it flies on. In free flight a lost small craft goes back to its pool once the player is `far_m` (20 km) from it, or `aside_m` (9 km) while more than
+    `kept_most` (2) lie about; a lost liner is freed as a wreck is. Console: `status stopped`.
 
 ### §18.12 Free-flight encounters as built (T17, D58, Q3, Q9, Q12)
 
@@ -134,30 +135,51 @@ tests/integration/test_civilian_flight.gd, test_civilian_ships.gd, test_turret_b
 src/encounters/encounter_plan.gd       RefCounted, pure: the schedule and each event's draws, hashed from (seed, index, salt)
 src/encounters/encounter_event.gd      RefCounted, pure: one event's kind, ships, offsets, velocities, routes, pods
 src/encounters/encounter_director.gd   node under Main (pausable): pools, starts, the cap, releases; `encounter_placer.gd` places a ship, `encounter_pools.gd` reads the pools file
+src/encounters/encounter_ships.gd      the director's own ships in play, and the release check that gives them back
 src/encounters/encounter_console.gd    command and provider `encounters`
-src/encounters/free_flight_events.gd   the one owner of the event in progress (`free_flight_event.gd`); `encounter_watch.gd` says when a raid or a patrol is over
+src/encounters/free_flight_events.gd   the one owner of the event in progress (`free_flight_event.gd`); `encounter_watch.gd` says when a raid is over
 src/encounters/free_flight_objectives.gd  its objectives (`event_objective.gd`, `capital_event_objective.gd`); `civilian_watch.gd` says when a civilian is lost or safe
-src/encounters/capital_encounters.gd   warships in free flight, on a clock of their own (docs/missions/fleets.md "Capital encounters"); `capital_event_data.gd`, `capital_event_spot.gd`
+src/encounters/free_flight_calls.gd    Control's radio calls: the welcome, every raid and its end, the player's loss (words in `data/encounters/free_flight_calls.json`); `free_flight_tally.gd` counts for the pause menu
+src/encounters/capital_encounters.gd   warships in free flight, on a clock of their own (docs/missions/fleets.md "Capital encounters"); `capital_event_data.gd`, `capital_event_places.gd`, `capital_event_spot.gd`, `capital_leavers.gd`
 data/encounters/free_flight.json       the pools built when encounters turn on, and the kinds' weights
 tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/fixtures/encounters/small.json
 ```
 
-- **One event at a time** (Q605). A raid, a patrol, a capital encounter, or a raid on the station starts only while `FreeFlightEvents` has none in
+- **One event at a time** (Q605). A raid, a capital encounter with a fight or a part for the player, or a raid on the station starts only while `FreeFlightEvents` has none in
   progress; one that comes due meanwhile is dropped. The wait for the next begins when the event is over: its raiders are beaten, gone,
-  or adrift; the ship it was about is safe or lost; or its time is up (raid 7 minutes, raid on the station 10, patrol 5, a capital
-  encounter its `stay_s` and 3 minutes for a fleet that never comes). Then one is drawn, a capital encounter that is due first. Civilian traffic is
-  no event and goes on. The console may force one during another, and says so.
+  or adrift; the ship it was about is safe or lost; or its time is up (raid 7 minutes, raid on the station 10, a capital
+  encounter its `stay_s` and 3 minutes for a fleet that never comes). Then one is drawn, a capital encounter that is due first. Civilian traffic, a
+  patrol, and warships that only pass or stand by are no events: they come during one, and leave no pause (Q678). The console may force one during another, and says so.
 - **Events as objectives** (Q604, `FreeFlightObjectives`). A civilian's call for help ("PROTECT <ship>"), a raid on Babylon 5 ("DEFEND BABYLON 5",
   with a call from Control), and each capital encounter whose data has an `objective` show as a mission's objectives do: the target menu, the
   HUD's list, and the pause menu read one `ObjectiveSource` (`GameServices.objectives`), which the mission or free flight fills. One
   comes with its radio call, the nearest first, at most three; when it ends the HUD's status line says `OBJECTIVE COMPLETE` or `FAILED`
   for 6 s. None is for a side hostile to the player or to a friend of his. A call for help with no event in progress is an event of its own,
-  over when the ship is lost, safe, or unhurt for 30 s, at most 4 minutes, and then without a word.
+  over when the ship is lost, safe, or unhurt for 30 s, at most 4 minutes, and then without a word. A ship or station that came through counts as
+  done only when the player took part (`EventObjective.joined`: within 6 km (`CapitalEventData.NEAR_M`) of the ship or a raider, or he hit an enemy); the ship then thanks him. A capital encounter's enemies count as raiders do.
+- **Every raid is called** (`FreeFlightCalls`). Control says that raiders come for the player and how far off, or which civilian they are after
+  ("PROTECT <ship>" is then the objective; a raid on the player alone is a call only), and how it ended. A raid that has destroyed
+  the player's ship goes on, for its raiders wait for the next one; it is over once they are gone, and lost. Babylon 5 counts as under attack only while a raid
+  on it is open (`FreeFlightEvents.station_attacked`), and nobody asks the player to join in against those who are after him (`FreeFlightEvent.hunts`). Control also welcomes him once he has the controls, with his first waypoint and how to call a wing, and says
+  that a replacement launches when his ship is lost; the HUD's status line names what destroyed it.
+- **A raid's size follows the player's hull** (Q679, `RaidWaves`): the pools file's `raid_size` gives a class its least and most, `capital` 8 to
+  12, for every raid, one on the station too when its own number is smaller; other hulls meet what the plan drew. The cap and the free raiders of
+  the pool limit it. A player who changes to a capital during a raid meets the rest of that number once: the raid's carrier launches them from
+  its free racks, or without it they come out of the jumpgate when it is within `GATE_REACH_M`, else of a jump point. They belong to the
+  same event, which has its full time again (`EncounterWatch`, signal `grew`). Changing back does nothing.
+- **Defenders find the raid** (`RaidDefense`). The wing scrambled for Babylon 5 has the raider nearest the station as its guard post, moved once a
+  second while the raid is on: from its bays it does not see raiders at the station's other end.
+- **Calls from the comms menu.** In free flight Babylon 5's commands are an entry of the wing's or the big ship's ring without
+  selecting the station (`StationCommands.on_call`); a pilot with nobody to order is offered a wing to launch first (`launch_entry`).
+- **The player's own wing, in parts** (Q678). LAUNCH <WING> opens a ring of 1, 2, 3, 5, 7, and ALL (`StationCommands.number_entry`), numbers above
+  what is left dimmed (an entry's `off`); so does the wing's place in Babylon 5's LAUNCH WING ring. They launch, form up on the player, and more may
+  follow while any are left (`LaunchWings.left`; one lost has a successor aboard). `LaunchRackWing` hangs a picture on the arm for each one
+  aboard and puts each that launches on the carriage of its number (`places`). A raid on the station scrambles another wing.
 - **Plan.** Event `i` is due `interval * (1 + 0.5 * (2u - 1))` of encounter time (sim seconds with encounters on) after event
   `i - 1` started, or was over when it was an event that others wait for (event 0: after encounters turn on), so gaps run from half to one and a half intervals (60-180 s at the default
-  120) whatever held an event back (M7-T56: an absolute slot let one held event bunch the next ones up behind it). Its kind (weights raid 0.4, patrol 0.25, traffic 0.35
-  from the pools file), sizes, directions (within 30 degrees of the horizontal plane), ranges and hulls are each `hash([seed, i,
-  salt])`: an event never depends on what was drawn before it. Raids: 2-6 raiders around one jump point 6-12 km from their target,
+  120) whatever held an event back (M7-T56: an absolute slot let one held event bunch the next ones up behind it). The first is a raid, 60 s after the pilot has the controls (`wait_of`, `scheduled`), and what only passes takes no raid's turn: the next
+  event is due at most 20 s after it. Its kind (weights raid 0.6, patrol 0.3, traffic 0.1 from the pools file), sizes, directions (within 30 degrees of the horizontal plane), ranges and hulls are each `hash([seed, i,
+  salt])`: an event never depends on what was drawn before it. Raids: 2-6 raiders (5-8 at the station) around one jump point 6-12 km from their target,
   flying at it at 120 m/s plus the target's velocity; half of them go for an encounter civilian within 20 km of the player when
   there is one (picked by the event's draw), else for the player. Patrols (2, 4 or 6 Starfuries, 220 m/s, passing 0.5-5 km out)
   and traffic (1-3 hulls of any of the nine, 120 m/s, passing 2-10 km out, a Bokmai with 0-3 pods) start 26-30 km out at
@@ -170,14 +192,14 @@ tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/f
   flies for its type's own people until its new owner says otherwise, whoever it flew for last. Ships come from the existing paths: `ShipPool.acquire`, `BrainFactory` (`raider` with the target as
   objective; `ally_starfury` engaging; `civilian`), a `Route` (`pace` none, no loop; a patrol's yields to attacks) through
   `BehaviourFollowPath`, raiders through the director's own `JumpPointPool` (4 points, built with the director; M6-T19 replaced `JumpArrivalPool`). Encounter
-  civilians broadcast 15 km (a transponder) so a raid sent from 6-12 km finds them; the range is cleared when they leave.
+  civilians broadcast 15 km (a transponder) so others hear them (a raid finds the ship it was sent at anyway); the range is cleared when they leave.
 - **Cap.** `encounter_max_ships` (24, live) counts the director's ships in play near the player and those waiting for the gate.
   A ship in the low-attention tier (a cheap native row), a raider docked aboard its carrier, or one flown off beyond 20 km
   (`FLOWN_OFF_M`, going home before its release at 40 km) holds no slot, and civilians that joined the station's run do not count (they are bounded by their
   pools, 27 in free flight; maintainer, 2026-11-21: the schedule stalled behind them). A due event that would pass the cap starts
   with the ships that still fit when that is at least `EncounterPlan.MIN_PARTIAL` (3); otherwise, or when its pool is spent
-  (raids and patrols need their own type free), it gives way to the same index drawn as another kind, gentlest first
-  (`EncounterPlan.substitutes`: traffic, then patrol, then raid), and waits only when none fits; one bigger than the whole cap is
+  (raids and patrols need their own type free), it gives way to the same index drawn as another kind, traffic last
+  (`EncounterPlan.substitutes`), and waits only when none fits; one bigger than the whole cap is
   trimmed to it once nothing else is in play. Worst case in free flight: 24 flying encounter ships, 27 run civilians, 3
   carriers, the station's 12 raiders and 48 wing fighters, and the player's wing, about 117 ships (the M4 benchmark holds 300). A traffic hull whose pool is spent gives way to the next civilian hull with a free ship.
 - **The station's run (M7-T56, m5-056).** A pools file with `station_run` (free flight) sends traffic events along the run

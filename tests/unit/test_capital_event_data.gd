@@ -62,6 +62,41 @@ func test_the_same_seed_brings_the_same_events() -> void:
 	assert_gt(seen.size(), events.size() / 2, "all sorts come")
 
 
+func test_a_capitals_captain_has_a_pace_of_his_own_with_two_fights_for_each_that_passes() -> void:
+	var data: Dictionary = CapitalEventData.load_file(PATH)
+	var pace: Dictionary = data["capital_pilot"]
+	assert_eq(pace["first_s"], Vector2(60.0, 120.0))
+	assert_eq(pace["gap_s"], Vector2(180.0, 300.0))
+	var passers: int = 0
+	for index: int in 300:
+		assert_between(CapitalEventData.wait_s(pace, 5, index), 60.0 if index == 0 else 180.0, 120.0 if index == 0 else 300.0)
+		passers += 1 if CapitalEventData.passes_before(5, index, pace["fights_per_passer"]) else 0
+	assert_between(passers, 120, 180, "one for two fights")
+	for seed_value: int in 20:
+		assert_false(CapitalEventData.passes_before(seed_value, 0, pace["fights_per_passer"]), "nobody before the first")
+	var events: Array[Dictionary] = data["events"]
+	for event: Dictionary in CapitalEventData.of_kind(events, true):
+		assert_true(CapitalEventData.is_event(event, 1), "%s is an event" % event["id"])
+	var passing: Array = CapitalEventData.of_kind(events, false).filter(func(e: Dictionary) -> bool: return not CapitalEventData.is_event(e, 2))
+	assert_has(passing.map(func(e: Dictionary) -> StringName: return e["id"]), &"omega_patrol", "a patrol that passes is none")
+	for id: StringName in [&"brakiri_traders", &"liner_escort"]:
+		var convoy: Dictionary = events[events.find_custom(func(e: Dictionary) -> bool: return e["id"] == id)]
+		assert_true(CapitalEventData.is_event(convoy, 2), "%s with raiders after it" % id)
+		assert_false(CapitalEventData.is_event(convoy, 1), "%s without" % id)
+	var trap: Dictionary = events[events.find_custom(func(e: Dictionary) -> bool: return e["id"] == &"false_distress")]
+	assert_false(CapitalEventData.is_fight(trap), "a trap is no fight before he is in it")
+	assert_true(CapitalEventData.is_event(trap, 2))
+	assert_eq(CapitalEventData.of_kind([events[0]] as Array[Dictionary], true).size(), 1, "with no fight to come, what there is")
+
+
+func test_a_wrong_pace_is_refused() -> void:
+	for wrong: Dictionary in [{"first_s": [1, 2]}, {"first_s": [1, 2], "gap_s": [3, 2]}, {"first_s": [1, 2], "gap_s": [1, 2], "raid_room_s": -1},
+			{"first_s": [1, 2], "gap_s": [1, 2], "fights": 2}]:
+		var got: Variant = CapitalEventData.read({"first_s": [1, 2], "gap_s": [1, 2], "capital_pilot": wrong, "events": [_event()]})
+		assert_true(got is String, str(wrong))
+		assert_string_contains(str(got), "capital_pilot")
+
+
 func test_a_side_with_a_share_comes_now_and_then() -> void:
 	var event: Dictionary = {"sides": [{"share": 1.0}, {"share": 0.34}]}
 	var both: int = 0

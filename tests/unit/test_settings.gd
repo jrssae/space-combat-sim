@@ -89,6 +89,15 @@ func test_a_menu_change_is_written_alone() -> void:
 	assert_eq(settings.change(&"target_hold_s", 99.0), ERR_INVALID_PARAMETER)
 
 
+func test_a_setting_can_be_written_at_once_and_alone() -> void:
+	settings.set_value(&"invert_y", true)
+	settings.set_value(&"target_hold_s", 0.5)
+	assert_eq(settings.keep_now(&"target_hold_s"), OK)
+	assert_true(settings.is_unsaved(&"invert_y"), "not written along")
+	assert_eq(settings.revert(), OK)
+	assert_almost_eq(float(settings.get_value(&"target_hold_s")), 0.5, 1e-9)
+
+
 func test_reset_restores_default_for_session() -> void:
 	settings.set_value(&"target_hold_s", 0.5)
 	settings.save()
@@ -111,8 +120,8 @@ func test_a_command_line_option_sets_its_setting_for_the_run() -> void:
 
 
 func test_a_command_line_option_out_of_range_is_refused() -> void:
-	settings.apply_args(PackedStringArray(["--menu-text-size=99"]))
-	assert_push_error("--menu-text-size=99")
+	settings.apply_args(PackedStringArray(["--menu-text-size=37"]))
+	assert_push_error("--menu-text-size=37")
 	assert_eq(settings.get_value(&"menu_text_size"), 24)
 
 

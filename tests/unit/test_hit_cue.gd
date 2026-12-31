@@ -90,3 +90,26 @@ func test_an_arc_points_the_way_the_shot_came_from_in_both_views() -> void:
 		assert_gt(_frame([Vector4(0.0, 0.0, -1.0, 1.0)], cockpit).hit_arcs[0].y, _frame([Vector4(1.0, 0.0, 0.0, 1.0)], cockpit).hit_arcs[0].y, "from ahead: wider")
 	assert_false(_frame([]).items.has(HudSurface.HIT), "nothing without a hit")
 	assert_almost_eq(_frame([Vector4(1.0, 0.0, 0.0, 0.4)]).hit_arcs[0].z, 0.4, 1e-4, "as strong as the hit still shows")
+
+
+# The arc's middle for a shot from `up` degrees above and `side` degrees right of dead astern.
+func _from_astern(up: float, side: float) -> Vector3:
+	var a: float = deg_to_rad(up)
+	var b: float = deg_to_rad(side)
+	return _frame([Vector4(cos(a) * sin(b), sin(a), cos(a) * cos(b), 1.0)]).hit_arcs[0]
+
+
+func test_a_shot_from_astern_and_above_or_beside_still_reads_as_from_behind() -> void:
+	for up: float in [15.0, 30.0, 45.0]:
+		assert_almost_eq(_from_astern(up, 0.0).x, PI * 0.5, 1e-3, "%.0f degrees up from dead astern: down" % up)
+	for side: float in [45.0, -45.0]:
+		var arc: Vector3 = _from_astern(0.0, side)
+		assert_gt(sin(arc.x), 0.7, "%.0f degrees to the side: more down than across" % side)
+		assert_eq(signf(cos(arc.x)), signf(side), "and to its side")
+	assert_almost_eq(_from_astern(80.0, 0.0).x, -PI * 0.5, 1e-3, "nearly overhead: up")
+
+
+func test_only_a_shot_from_ahead_has_a_wide_arc() -> void:
+	for up: float in range(0.0, 90.0, 5.0):
+		assert_almost_eq(_from_astern(up, 0.0).y, HudHitsLayout.SIDE_HALF, 1e-3, "%.0f degrees up from dead astern" % up)
+	assert_almost_eq(_frame([Vector4(0.0, 0.0, -1.0, 1.0)]).hit_arcs[0].y, HudHitsLayout.AHEAD_HALF, 1e-3)

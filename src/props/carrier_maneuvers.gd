@@ -74,6 +74,14 @@ func launching(run: CarrierRun, cap: CapitalBody, now: float) -> bool:
 	return true
 
 
+## Puts `ship`, a fighter just taken from its pool, on a free cradle of a carrier that has left its point: one more of its raid.
+func take_aboard(run: CarrierRun, ship: Ship) -> void:
+	run.tier_was[ship] = ship.tier_exempt
+	run.carrier.pads.dock_now(ship)
+	run.fighters.append(ship)
+	run.brought += 1
+
+
 # Where a carrier standing off, or still sending its fighters out, goes: one decision every `DECIDE_S`.
 func steer(run: CarrierRun, cap: CapitalBody, now: float) -> void:
 	if now - run.decided_s < DECIDE_S:

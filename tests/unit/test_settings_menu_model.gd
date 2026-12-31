@@ -53,12 +53,12 @@ func test_a_row_kind_fits_the_type() -> void:
 	assert_eq(_row(&"invert_y")["default"], false)
 
 
-func test_every_visible_row_has_a_kind_label_and_doc() -> void:
+func test_every_visible_row_has_a_kind_label_and_help() -> void:
 	for key: StringName in model.visible_keys():
 		var row: Dictionary = _row(key)
 		assert_true([SettingsMenuModel.KIND_TOGGLE, SettingsMenuModel.KIND_SLIDER, SettingsMenuModel.KIND_CHOICE].has(row["kind"]), String(key))
 		assert_false(String(row["label"]).is_empty(), String(key))
-		assert_false(String(row["doc"]).is_empty(), String(key))
+		assert_false(SettingsHelp.text_of(key).is_empty(), String(key))
 
 
 # --- Stepping ----------------------------------------------------------------------------------------------------
@@ -69,8 +69,6 @@ func test_left_and_right_set_a_toggle_off_and_on() -> void:
 	assert_eq(model.next_value(&"invert_y", true, 1), true, "right on an on switch leaves it on")
 	assert_eq(model.next_value(&"invert_y", true, -1), false)
 	assert_eq(model.next_value(&"invert_y", false, -1), false)
-	assert_eq(model.flipped(&"invert_y", false), true, "A flips whichever way it stands")
-	assert_eq(model.flipped(&"invert_y", true), false)
 
 
 func test_a_slider_moves_one_step_and_stops_at_its_ends() -> void:
@@ -174,7 +172,7 @@ func test_values_read_as_words_numbers_or_percentages() -> void:
 
 func test_the_help_text_says_what_the_entry_does_its_default_and_range() -> void:
 	var text: String = model.help_text(&"stick_deadzone")
-	assert_string_contains(text, "deadzone")
+	assert_string_contains(text, "How far a stick moves")
 	assert_string_contains(text, "Default: 0.15")
 	assert_string_contains(text, "Range: 0 to 0.3")
 	assert_string_contains(model.help_text(&"camera_default"), "Default: Chase")
@@ -182,13 +180,31 @@ func test_the_help_text_says_what_the_entry_does_its_default_and_range() -> void
 	assert_string_contains(model.help_text(&"sfx_volume"), "Range: 0% to 100%")
 
 
-func test_task_ids_are_not_shown_to_the_player() -> void:
+## The help is for a player: none of the words the schema's console docs use, and no control named by what it is bound to today.
+func test_the_help_has_no_developer_words_and_names_no_button() -> void:
+	var banned := RegEx.create_from_string("(?i)M\\d+-T\\d+|`|\\bconsole command|rescaled|calibrat|spawn|px\\b|shader|viewport|\\bpad [ABXY]\\b|\\bkeyboard [A-Z]\\b|\\bLMB\\b|\\bTab\\b")
 	for key: StringName in model.visible_keys():
-		var text: String = model.help_text(key)
-		var tag := RegEx.create_from_string("M\\d+-T\\d+")
-		assert_null(tag.search(text), "%s: '%s' has no task id" % [key, text])
+		var found: RegExMatch = banned.search(model.help_text(key))
+		assert_null(found, "%s: '%s'" % [key, found.get_string() if found != null else ""])
+	for key: StringName in SettingsHelp.TEXT:
+		assert_true(model.visible_keys().has(key), "%s is a setting of the menu" % key)
 
 
-func test_a_list_of_task_ids_in_brackets_goes_with_its_brackets() -> void:
-	assert_eq(SettingsMenuModel._without_task_ids("The set (M5-T40, M7-T24): high"), "The set: high")
-	assert_eq(SettingsMenuModel._without_task_ids("Live (M4-T30a, live)."), "Live (live).")
+func test_a_choice_goes_by_its_own_name() -> void:
+	assert_eq(model.format_value(&"anti_aliasing", &"smaa"), "SMAA")
+	assert_eq(model.format_value(&"upscaler", &"fsr2"), "FSR 2")
+	for key: StringName in SettingsHelp.CHOICES:
+		for choice: StringName in SettingsHelp.CHOICES[key]:
+			assert_true((model.schema.get_entry(key)["choices"] as Array).has(choice), "%s has a choice %s" % [key, choice])
+
+
+func test_a_setting_that_does_nothing_says_which_one_keeps_it_so() -> void:
+	var values: Dictionary = {&"motion_blur": false, &"upscaler": &"native"}
+	var read: Callable = func(key: StringName) -> Variant: return values.get(key, model.schema.get_default(key))
+	assert_eq(SettingsHelp.blocked_by(&"motion_blur_strength", read), &"motion_blur")
+	assert_eq(SettingsHelp.blocked_by(&"fsr_sharpness", read), &"upscaler")
+	assert_string_contains(model.help_text(&"motion_blur_strength", &"motion_blur"), "\"%s\"" % model.schema.label_of(&"motion_blur"))
+	values[&"motion_blur"] = true
+	values[&"upscaler"] = &"fsr1"
+	assert_eq(SettingsHelp.blocked_by(&"motion_blur_strength", read), &"")
+	assert_eq(SettingsHelp.blocked_by(&"fsr_sharpness", read), &"")

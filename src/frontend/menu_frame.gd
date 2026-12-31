@@ -16,21 +16,28 @@ const SOUND_BACK: StringName = &"ui_back"
 ## The options column's width when the right panel is hidden (the start screen), so a short list is not stretched across.
 const SLIM_WIDTH: float = 680.0
 ## A compact page (M7-T31) sizes every box to what it shows. The options box is never narrower than this, so a page's text wraps
-## at a readable width, and the right panel is this wide.
-const COMPACT_WIDTH: float = 520.0
-const COMPACT_MAX_SHARE: float = 0.6  # of a narrow window: the right panel needs the rest
+## at a readable width, and the right panel is this wide, both with the default text and in proportion with another size.
+const COMPACT_WIDTH: float = 600.0
+const COMPACT_MAX_SHARE: float = 0.5  # of a narrow window: the right panel needs the rest
 const COMPACT_RIGHT_WIDTH: float = 440.0
-## What a compact page's options list leaves the rest of the window: the margins, the title and the box's padding.
-const COMPACT_CHROME: float = 300.0
-## The smallest the compact pad diagram shrinks to (where the window leaves it less, its legend could not be read and it does not
-## show), the right panel's narrowest, and the sizes of what sits between the boxes:
-## the gap between the columns, between the options and pad boxes, and a panel's padding (the theme's content margins).
-const COMPACT_PAD_MIN_WIDTH: float = 460.0
+## The right panel's narrowest, and the sizes of what sits between the boxes: the gap between the columns, between the options and
+## pad boxes, and a panel's padding (the theme's content margins).
 const COMPACT_RIGHT_MIN_WIDTH: float = 180.0
 const COLUMN_GAP: float = 24.0
 const BOX_GAP: float = 16.0
 const PANEL_PAD_X: float = 36.0
 const PANEL_PAD_Y: float = 28.0
+
+## Under a wide page's list this many lines stay free for its text, so the list keeps its place whatever the text says.
+const WIDE_DETAIL_LINES: int = 3
+const WIDE_LIST_SHARE: float = 2.2  # of the height, to the diagram's 1
+const LIST_SHARE: float = 1.5  # on the other pages
+## On a page that fills the window the diagram, whose legend is never set smaller, may take this share of the height; where it needs
+## more, or on a wide page in a window lower than this, it gives way to the list.
+const PAD_MAX_SHARE: float = 0.36
+const WIDE_PAD_MIN_HEIGHT: float = 1000.0
+## The box of a page to read is this wide with the default text, in proportion with another size, where the window has it.
+const FULL_PAGE_WIDTH: float = 1150.0
 
 ## The right stick held full scrolls the right panel's text this fast, px/s, and a wheel notch by this many lines.
 const TEXT_SCROLL_SPEED: float = 900.0
@@ -44,6 +51,8 @@ signal closed
 var bindings_source: Callable = Callable()
 ## A Callable returning the running mission's objectives, `Array[Dictionary]` (`ObjectivesModel`). Unset: none.
 var objectives_source: Callable = Callable()
+## A Callable returning the flight's tally, `PackedStringArray`, shown under the objectives. Unset: none.
+var tally_source: Callable = Callable()
 ## A Callable returning `Game`'s request, for the right panel when no objective shows. Unset: none.
 var request_source: Callable = Callable()
 ## Plays the menu sounds (`play_ui`). Null: silent.
@@ -55,6 +64,8 @@ var _presses: PadPresses = PadPresses.new()
 ## Held up/down/left/right keep moving the highlight (M10-T98).
 var _repeat: MenuRepeat = MenuRepeat.new()
 var _injecting: bool = false
+var _own: Dictionary = {}  # what the page says of itself, read once a refresh
+var _content: Dictionary = {"title": "", "lines": []}  # what the right panel says: that, else the run
 var _text_stick: Dictionary[int, float] = {}  # pad -> how far its right stick is pushed down (up: negative), past the deadzone
 
 @onready var _title: Label = %Title
@@ -79,9 +90,9 @@ func _ready() -> void:
 	if joypads != null:
 		joypads.connect(&"changed", _forget_presses)  # a pad that goes away never sends its releases
 	MenuText.follow()
-	_detail.theme_type_variation = &"Detail"
 	resized.connect(_apply_layout)
-	_options_panel.minimum_size_changed.connect(_apply_compact_again, CONNECT_DEFERRED)
+	_options_panel.minimum_size_changed.connect(_apply_fitted_again, CONNECT_DEFERRED)
+	_scroll.resized.connect(_keep_focus_shown, CONNECT_DEFERRED)
 	visibility_changed.connect(_repeat.clear)
 	process_mode = Node.PROCESS_MODE_ALWAYS  # menus keep working while the pause menu holds the tree
 	refresh()
@@ -90,6 +101,10 @@ func _ready() -> void:
 # The diagram lights what the player presses on the real pad, in any menu that shows it (M8-T22). These are the events the
 # menus themselves get, so nothing here reads the pad's state.
 func _input(event: InputEvent) -> void:
+	if DeviceInUse.note(event) and is_visible_in_tree():
+		refresh_panel()  # texts name the buttons of the device in hand
+		if current_page() != null:
+			current_page().device_changed()
 	if _pages.is_empty() or not is_visible_in_tree():
 		return
 	if _presses.feed(event) and _pad != null:
@@ -109,16 +124,22 @@ func _input(event: InputEvent) -> void:
 
 # The keys come here after the page, which may have a use for them.
 func _unhandled_input(event: InputEvent) -> void:
-	if _pages.is_empty() or not is_visible_in_tree() or not _objectives.can_scroll() or not _focus_in_frame():
+	if _pages.is_empty() or not is_visible_in_tree() or not _text().can_scroll() or not _focus_in_frame():
 		return
 	for by: int in [-1, 1]:
 		if event is InputEventKey and event.is_action_pressed(&"ui_page_up" if by < 0 else &"ui_page_down", true):
-			_objectives.scroll_page(by)
+			_text().scroll_page(by)
 			get_viewport().set_input_as_handled()
 
 
-# The right panel's text by the right stick, which is followed here and moves it in `_process`, and by the wheel over the
-# panel. True for a wheel notch it took.
+# The text that scrolls on this page: its own, else the right panel's.
+func _text() -> ScrollText:
+	var own: ScrollText = current_page().text_area() if current_page() != null else null
+	return own if own != null else _objectives.text_area()
+
+
+# The page's text by the right stick, which is followed here and moves it in `_process`, and by the wheel over it (over the
+# whole panel, for the right one). True for a wheel notch it took.
 func _scroll_text(event: InputEvent) -> bool:
 	var motion := event as InputEventJoypadMotion
 	if motion != null and motion.axis == JOY_AXIS_RIGHT_Y:
@@ -128,13 +149,15 @@ func _scroll_text(event: InputEvent) -> bool:
 	var button := event as InputEventMouseButton
 	if button == null or not button.pressed or not button.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		return false
-	if not _objectives.can_scroll() or not _right_panel.is_visible_in_tree() or not _focus_in_frame() or _popup_open() \
+	var text: ScrollText = _text()
+	if not text.can_scroll() or not text.is_visible_in_tree() or not _focus_in_frame() or _popup_open() \
 			or not current_page().takes_wheel():
 		return false
-	var local := _right_panel.make_input_local(button) as InputEventMouseButton
-	if not Rect2(Vector2.ZERO, _right_panel.size).has_point(local.position):
+	var box: Control = _right_panel if _right_panel.is_ancestor_of(text) else text
+	var local := box.make_input_local(button) as InputEventMouseButton
+	if not Rect2(Vector2.ZERO, box.size).has_point(local.position):
 		return false
-	_objectives.scroll_lines(-TEXT_NOTCH_LINES if button.button_index == MOUSE_BUTTON_WHEEL_UP else TEXT_NOTCH_LINES)
+	text.scroll_lines(-TEXT_NOTCH_LINES if button.button_index == MOUSE_BUTTON_WHEEL_UP else TEXT_NOTCH_LINES)
 	return true
 
 
@@ -154,7 +177,7 @@ func _process(delta: float) -> void:
 		_text_stick.clear()  # a page waiting for a press swallows the stick's release
 	if _focus_in_frame():
 		for pad: int in _text_stick:
-			_objectives.scroll_by(_text_stick[pad] * TEXT_SCROLL_SPEED * delta)
+			_text().scroll_by(_text_stick[pad] * TEXT_SCROLL_SPEED * delta)
 	var direction: StringName = _repeat.active()
 	for i: int in _repeat.advance(delta):
 		if not _focus_in_frame():
@@ -249,8 +272,8 @@ func go_back() -> bool:
 	_drop(_pages.pop_back())
 	var below: MenuScreen = _pages.back()
 	below.visible = true
-	_objectives.scroll_to_top()
-	_title.text = below.title
+	_objectives.text_area().scroll_to_top()
+	_show_title(below)
 	_lit_actions.clear()
 	_apply_layout()
 	below.restore_focus()
@@ -302,7 +325,10 @@ func refresh_legend() -> void:
 	if profile == null:
 		profile = ControlProfile.from_input_map("active")
 	var legend: PadLegend = PadLegend.from_profile(profile)
+	var before: Vector2 = _pad.least_size()
 	_pad.set_legend(legend)
+	if _pad.least_size() != before:
+		_apply_layout()  # a longer legend needs more room
 	var lit: Array[StringName] = []
 	for action: StringName in _lit_actions:
 		for widget: StringName in legend.widgets_for(action):
@@ -314,16 +340,21 @@ func refresh_legend() -> void:
 func refresh_panel() -> void:
 	if _objectives != null:
 		_objectives.scroll_keys = current_page().text_keys() if current_page() != null else ObjectivesPanel.PAGE_KEYS
-		_objectives.show_content(right_content())
+		_own = current_page().info() if current_page() != null else {}
+		_content = _content_of(_own)
+		_objectives.show_content(_content)
 	if _detail != null:
-		_detail.text = detail_text()
+		_detail.text = detail_text() if _detail_shows() else ""
+		_keep_detail_room()
 	_sync_visibility()
 
 
 ## What the right panel should say: the page's own content, else the mission's objectives or the run, else nothing.
 func right_content() -> Dictionary:
-	var page: MenuScreen = current_page()
-	var own: Dictionary = page.info() if page != null else {}
+	return _content_of(current_page().info() if current_page() != null else {})
+
+
+func _content_of(own: Dictionary) -> Dictionary:
 	if not own.is_empty():
 		return own
 	var objectives: Array[Dictionary] = []
@@ -332,18 +363,51 @@ func right_content() -> Dictionary:
 	var request: Dictionary = request_source.call() if request_source.is_valid() else {}
 	if objectives.is_empty() and request.is_empty():
 		return {"title": "", "lines": []}
-	return ObjectivesModel.content(objectives, request)
+	var tally: PackedStringArray = tally_source.call() if tally_source.is_valid() else PackedStringArray()
+	return ObjectivesModel.content(objectives, request, MissionCatalog.title_of(StringName(str(request.get("scenario_id", "")))), tally)
 
 
 ## The page's own text, a line per paragraph: under the list while the right panel is hidden, else in the right panel.
 func detail_text() -> String:
-	var page: MenuScreen = current_page()
-	if page == null:
-		return ""
 	var lines := PackedStringArray()
-	for line: Dictionary in (page.info().get("lines", []) as Array):
+	for line: Dictionary in (_own.get("lines", []) as Array):
 		lines.append(String(line["text"]))
 	return "\n".join(lines)
+
+
+# The text under a wide page's list keeps the most room it has needed, so the list does not change height from row to row.
+func _keep_detail_room() -> void:
+	if current_page() == null or not current_page().wide or size.x <= 0.0:
+		return
+	var font: Font = _detail.get_theme_font(&"font")
+	var px: int = _detail.get_theme_font_size(&"font_size")
+	var width: float = size.x - _edges().x - PANEL_PAD_X  # the label has it a frame later
+	var lines: int = roundi(font.get_multiline_string_size(_detail.text, HORIZONTAL_ALIGNMENT_LEFT, width, px).y / font.get_height(px))
+	_detail.custom_minimum_size.y = maxf(_detail.custom_minimum_size.y, _lines_height(lines))
+
+
+# How tall this many lines are under a list.
+func _lines_height(lines: int) -> float:
+	return lines * _objectives.text_area().line_height() + (lines - 1) * _detail.get_theme_constant(&"line_spacing")
+
+
+# The list became lower or higher: the row in focus stays in it.
+func _keep_focus_shown() -> void:
+	if current_page() != null and current_page().is_visible_in_tree():
+		current_page().reveal_focused()
+
+
+# The page has no right panel: what it says stands under its list.
+func _detail_shows() -> bool:
+	return current_page() != null and not current_page().show_right
+
+
+func _show_title(page: MenuScreen) -> void:
+	_title.text = page.title
+	if page.title_color.a > 0.0:
+		_title.add_theme_color_override(&"font_color", page.title_color)
+	else:
+		_title.remove_theme_color_override(&"font_color")
 
 
 func pad_diagram() -> PadDiagram:
@@ -364,9 +428,10 @@ func _show_page(page: MenuScreen) -> void:
 		next.cancel_ignores_keys = page.cancel_ignores_keys  # the pause menu's Esc is one edge, whatever the depth
 		push_screen(next))
 	_lit_actions.clear()
-	_objectives.scroll_to_top()
+	_objectives.text_area().scroll_to_top()
 	_host.add_child(page)
-	_title.text = page.title
+	page.sort_children.connect(_apply_fitted_again, CONNECT_DEFERRED)
+	_show_title(page)
 	_apply_layout()
 	_message.text = ""
 	page.focus_first()
@@ -381,93 +446,132 @@ func _apply_layout() -> void:
 	var page: MenuScreen = current_page()
 	var pad_on: bool = page == null or page.show_pad
 	var right_on: bool = page == null or page.show_right
-	_pad_panel.visible = pad_on
+	var full: bool = page != null and page.full_page
+	var wide: bool = page != null and page.wide
+	_pad_panel.visible = pad_on and (page == null or page.compact or _pad_has_room(right_on, wide))
+	_detail.custom_minimum_size.y = _lines_height(WIDE_DETAIL_LINES) if wide else 0.0
+	_keep_detail_room()
 	if page != null and page.compact:
 		_apply_compact_layout(pad_on, right_on)
 	else:
-		_apply_filled_layout(right_on)
+		_apply_filled_layout(right_on, wide)
+	if full:
+		_apply_full_page_layout(page)
 	_sync_visibility()
 
 
-# A compact page's boxes share the window by the options box's height, which is known once its title and rows have their widths.
-func _apply_compact_again() -> void:
-	if current_page() != null and current_page().compact:
+# Whether a page that fills the window has room for the controller diagram beside its list.
+func _pad_has_room(right_on: bool, wide: bool) -> bool:
+	if size.x <= 0.0 or size.y <= 0.0:
+		return true
+	if wide and size.y < WIDE_PAD_MIN_HEIGHT:
+		return false
+	var room: Vector2 = size - _edges()
+	if right_on:
+		room.x = (room.x - COLUMN_GAP) * _left.size_flags_stretch_ratio / (_left.size_flags_stretch_ratio + 1.0)
+	return _pad.fitted(Vector2(room.x - PANEL_PAD_X, (room.y - BOX_GAP) * PAD_MAX_SHARE - PANEL_PAD_Y)) != Vector2.ZERO
+
+
+# What the margins take of the window.
+func _edges() -> Vector2:
+	return Vector2(_margin.get_theme_constant(&"margin_left") + _margin.get_theme_constant(&"margin_right"),
+			_margin.get_theme_constant(&"margin_top") + _margin.get_theme_constant(&"margin_bottom"))
+
+
+# These pages' boxes go by the options box's height, which is known once its title and rows have their widths.
+func _apply_fitted_again() -> void:
+	if current_page() != null and (current_page().compact or current_page().full_page):
+		for button: Node in current_page().find_children("*", "Button", true, false):
+			(button as Button).update_minimum_size()  # a wrapped one answers with its height from before it got its width
 		_apply_layout()
 
 
-func _apply_filled_layout(right_on: bool) -> void:
-	_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL if right_on else Control.SIZE_SHRINK_BEGIN
-	_left.custom_minimum_size.x = 0.0 if right_on else SLIM_WIDTH
+func _apply_filled_layout(right_on: bool, wide: bool) -> void:
+	var stretch: bool = right_on or wide
+	_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL if stretch else Control.SIZE_SHRINK_BEGIN
+	_left.custom_minimum_size.x = 0.0 if stretch else SLIM_WIDTH
 	_options_panel.size_flags_horizontal = Control.SIZE_FILL
 	_options_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_options_panel.size_flags_stretch_ratio = WIDE_LIST_SHARE if wide else LIST_SHARE
 	_options_panel.custom_minimum_size.x = 0.0
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_scroll.custom_minimum_size.y = 0.0
 	_pad_panel.size_flags_horizontal = Control.SIZE_FILL
 	_pad_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_pad.set_min_width(0.0)
+	_pad.custom_minimum_size = _pad.least_size()
 	_right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_right_panel.size_flags_vertical = Control.SIZE_FILL
 	_right_panel.custom_minimum_size.x = 0.0
 	_objectives.set_fit_content(false)
 
 
+# One box in the middle of the window, over the filled layout. Its own text takes the height the rest of the box leaves it.
+func _apply_full_page_layout(page: MenuScreen) -> void:
+	var edges: Vector2 = _edges()
+	var width: float = MenuText.scaled(FULL_PAGE_WIDTH)
+	_left.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
+	_left.custom_minimum_size.x = width if size.x <= 0.0 else clampf(size.x - edges.x, 0.0, width)
+	_options_panel.size_flags_vertical = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var text: ScrollText = page.text_area()
+	if text != null:
+		var rest: float = _options_panel.get_combined_minimum_size().y - text.custom_minimum_size.y
+		text.custom_minimum_size.y = clampf(size.y - edges.y - rest, 0.0, text.content_height())
+
+
 func _apply_compact_layout(pad_on: bool, right_on: bool) -> void:
-	var edges_y: float = _margin.get_theme_constant(&"margin_top") + _margin.get_theme_constant(&"margin_bottom")
+	var edges: Vector2 = _edges()
 	_left.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_left.custom_minimum_size.x = 0.0
 	_options_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_options_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var options_width: float = COMPACT_WIDTH if size.x <= 0.0 else minf(COMPACT_WIDTH, size.x * COMPACT_MAX_SHARE)
+	var options_width: float = MenuText.scaled(COMPACT_WIDTH) if size.x <= 0.0 else minf(MenuText.scaled(COMPACT_WIDTH), size.x * COMPACT_MAX_SHARE)
 	_options_panel.custom_minimum_size.x = options_width
 	# The options list is as tall as its buttons unless the window cannot hold them, then it scrolls as before.
 	var list_h: float = _host.get_combined_minimum_size().y
-	var room: float = maxf(size.y - COMPACT_CHROME, 0.0)
+	var around: float = _options_panel.get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y
+	var room: float = maxf(size.y - edges.y - around, 0.0)
 	var fits: bool = size.y <= 0.0 or list_h <= room
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if fits else ScrollContainer.SCROLL_MODE_AUTO
 	_scroll.custom_minimum_size.y = 0.0 if fits else room
+	(_left as Container).queue_sort()  # its box may ask for the same height as before with a wrapped title and list that traded theirs
 	# The pad box is docked to the lower left corner (the column's spare height is its slot, it sits at the slot's end). The
-	# diagram keeps its drawn size where the window has the room and otherwise shrinks, never into the options box above.
+	# diagram keeps its drawn size where the window has the room, otherwise shrinks or goes, never into the options box above.
 	_pad_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_pad_panel.size_flags_vertical = Control.SIZE_SHRINK_END | Control.SIZE_EXPAND
-	var pad_width: float = 0.0
+	var pad_size := Vector2.ZERO
 	if pad_on:
-		var edges_x: float = _margin.get_theme_constant(&"margin_left") + _margin.get_theme_constant(&"margin_right")
-		var room_x: float = size.x - edges_x - PANEL_PAD_X - (COMPACT_RIGHT_MIN_WIDTH + COLUMN_GAP if right_on else 0.0)
-		var room_y: float = size.y - edges_y - _options_panel.get_combined_minimum_size().y - BOX_GAP - PANEL_PAD_Y
-		pad_width = minf(minf(room_x, room_y * PadDiagram.DESIGN.x / PadDiagram.DESIGN.y), PadDiagram.DESIGN.x)
-		if size.x <= 0.0 or size.y <= 0.0:
-			pad_width = PadDiagram.DESIGN.x
-		pad_on = pad_width >= COMPACT_PAD_MIN_WIDTH
+		var left_over: Vector2 = size - edges - Vector2(PANEL_PAD_X + (COMPACT_RIGHT_MIN_WIDTH + COLUMN_GAP if right_on else 0.0),
+				_options_panel.get_combined_minimum_size().y + BOX_GAP + PANEL_PAD_Y)
+		pad_size = _pad.fitted(left_over if size.x > 0.0 and size.y > 0.0 else Vector2(INF, INF))
+		pad_on = pad_size != Vector2.ZERO
 		_pad_panel.visible = pad_on
-	_pad.set_min_width(pad_width if pad_on else 0.0)
+	_pad.custom_minimum_size = pad_size
 	# The right panel sits beside the left column and gives way, down to a narrow strip, in a narrow window.
-	var left_width: float = maxf(options_width, pad_width + PANEL_PAD_X if pad_on else 0.0)
-	var edges_w: float = _margin.get_theme_constant(&"margin_left") + _margin.get_theme_constant(&"margin_right")
-	var right_width: float = COMPACT_RIGHT_WIDTH if size.x <= 0.0 else clampf(size.x - edges_w - COLUMN_GAP - left_width,
-			COMPACT_RIGHT_MIN_WIDTH, COMPACT_RIGHT_WIDTH)
+	var left_width: float = maxf(options_width, pad_size.x + PANEL_PAD_X if pad_on else 0.0)
+	var right_width: float = COMPACT_RIGHT_WIDTH if size.x <= 0.0 else clampf(size.x - edges.x - COLUMN_GAP - left_width,
+			COMPACT_RIGHT_MIN_WIDTH, MenuText.scaled(COMPACT_RIGHT_WIDTH))
 	var wide: bool = current_page() != null and current_page().wide_right
 	_right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL if wide else Control.SIZE_SHRINK_BEGIN
 	_right_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_right_panel.custom_minimum_size.x = COMPACT_RIGHT_MIN_WIDTH if wide else right_width
-	_objectives.set_fit_content(true, size.y - edges_y - PANEL_PAD_Y if size.y > 0.0 else 0.0)
+	_objectives.set_fit_content(true, size.y - edges.y - PANEL_PAD_Y if size.y > 0.0 else 0.0)
 
 
-# What shows depends on the content too: a compact page has no empty box, so no right panel without anything to say, no
-# detail line or message without text.
+# What shows depends on the content too: a compact page has no empty box, so no right panel without anything to say, and like a
+# page over the whole window no detail line without text. No page keeps room for a message there is none of.
 func _sync_visibility() -> void:
 	if _left == null:
 		return
 	var page: MenuScreen = current_page()
 	var compact: bool = page != null and page.compact
+	var close_fit: bool = compact or (page != null and page.full_page)
 	var right_on: bool = page == null or page.show_right
 	if compact and right_on:
-		var content: Dictionary = right_content()
-		right_on = not String(content.get("title", "")).is_empty() or not (content.get("lines", []) as Array).is_empty()
+		right_on = not String(_content.get("title", "")).is_empty() or not (_content.get("lines", []) as Array).is_empty()
 	_right_panel.visible = right_on
-	var detail_on: bool = not (page == null or page.show_right)
-	_detail.visible = detail_on and not (compact and _detail.text.is_empty())
-	_message.visible = not (compact and _message.text.is_empty())
+	_detail.visible = _detail_shows() and not (close_fit and _detail.text.is_empty())
+	_message.visible = not _message.text.is_empty()
 
 
 func _drop(page: MenuScreen) -> void:
