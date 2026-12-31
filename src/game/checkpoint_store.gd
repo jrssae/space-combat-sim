@@ -1,7 +1,8 @@
 class_name CheckpointStore
 extends RefCounted
-## The latest checkpoint of each mission, on disk beside the career, so a mission can be continued after the game was closed:
-## `{mission id: {version, request, checkpoint}}`, the request that started the run and `MissionApi`'s checkpoint. One that does
+## Every checkpoint reached in each mission, on disk beside the career, so a mission can be continued from any of them after the game
+## was closed: `{mission id: [{version, request, checkpoint}, ...]}` in the order of the mission's steps, one for a step: the request
+## that started the run and `MissionApi`'s checkpoint. A file from before that holds one entry a mission, not in a list. One that does
 ## not fit the game (its mission was changed since, or the entry is damaged) is dropped as the file is read: it could only be
 ## put back in part.
 
@@ -14,6 +15,23 @@ const FORMAT: int = 2
 static func entry(request: Dictionary, checkpoint: Dictionary) -> Dictionary:
 	return {"version": version_of(StringName(str(request.get("scenario_id", "")))), "request": request.duplicate(true),
 			"checkpoint": checkpoint.duplicate(true)}
+
+
+## `kept`, the entries of a mission, with `next` among them: in place of the one of the same step, and in the order of the steps.
+static func with_entry(kept: Array, next: Dictionary) -> Array:
+	var script: MissionScript = _script_of(str((next["request"] as Dictionary).get("scenario_id", "")))
+	var steps: Array[StringName] = script.steps() if script != null else ([] as Array[StringName])
+	var out: Array = kept.filter(func(entry: Dictionary) -> bool: return step_of(entry) != step_of(next))
+	var at: int = 0
+	while at < out.size() and steps.find(step_of(out[at])) <= steps.find(step_of(next)):
+		at += 1
+	out.insert(at, next)
+	return out
+
+
+## The step the checkpoint of `entry` begins at.
+static func step_of(entry: Dictionary) -> StringName:
+	return StringName(str((entry["checkpoint"] as Dictionary).get("step", "")))
 
 
 ## What a checkpoint of mission `id` must have been saved under to fit: the form of the save, the mission's script and its scenario.
@@ -34,12 +52,13 @@ static func load_file(path: String = DEFAULT_PATH) -> Dictionary:
 	if not (saved is Dictionary):
 		return out
 	for id: String in saved as Dictionary:
-		var kept: Variant = (saved as Dictionary)[id]
-		var problem: String = _problem(id, kept as Dictionary) if kept is Dictionary else "not a checkpoint"
-		if problem.is_empty():
-			out[id] = kept
-		else:
-			print("[checkpoints] '%s' dropped: %s" % [id, problem])
+		var found: Variant = (saved as Dictionary)[id]
+		for kept: Variant in (found if found is Array else [found]):
+			var problem: String = _problem(id, kept as Dictionary) if kept is Dictionary else "not a checkpoint"
+			if problem.is_empty():
+				out[id] = with_entry(out.get(id, []), kept)
+			else:
+				print("[checkpoints] one of '%s' dropped: %s" % [id, problem])
 	return out
 
 

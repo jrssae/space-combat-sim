@@ -21,6 +21,7 @@ const FORMAT_VERSION: int = 1
 const DEFAULT_NAME: String = "default"
 ## Profile names double as file names (`user://controls/<name>.cfg`) and as `settings.control_profile` values.
 const NAME_PATTERN: String = "^[a-z0-9_]{1,32}$"
+const MAX_NAME_LENGTH: int = 32
 ## Windows device names: `<name>.cfg` would open a device there, so they are refused on every OS (M9-T01).
 const RESERVED_NAME_PATTERN: String = "^(con|nul|aux|prn|com[1-9]|lpt[1-9])$"
 ## Actions that need no pad binding: no pad button is free for them, or the pad reaches the function another way. The roll

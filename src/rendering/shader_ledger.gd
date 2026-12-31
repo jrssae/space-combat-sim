@@ -7,7 +7,7 @@ extends RefCounted
 
 const MENU: StringName = &"menu"
 const FLIGHT: StringName = &"flight"
-## Followed by the id of a view behind the menu (`MenuViewPick.IDS`).
+## Followed by the id of a view behind the menu (`MenuViewPick`), or by `hall` for the bays, which share their shaders.
 const MENU_VIEW: String = "menu_view_"
 const DEFAULT_PATH: String = "user://shaders_built.cfg"
 const _SECTION: String = "built_on"

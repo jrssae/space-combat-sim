@@ -4,32 +4,42 @@
 
 ## Flight 1: menus, settings, and the HUD (20 minutes)
 
-**Start:** the game, as a player does. Checks 1 to 9 are in the menus. For check 10, pick New game, Civilian escort.
+**Start:** the game, as a player does. Checks 1 to 9 and 12 to 13 are in the menus. For check 10, pick Campaign, Civilian escort.
 
 1. The game starts with no debug text in the corner. F3 shows it, F3 again hides it, and it is off again at the next start. (T352)
-2. Start the game a few times, or type `menuview hall` in the console on the main menu. The hall with the Starfuries is behind the menu, and the camera turns to keep the
-   nearest Starfury in view. It never stares at a wall, and the menu stays easy to read. (T262)
+2. Start the game a few times, or type `menuview hall` in the console on the main menu. The hall with Alpha's Starfuries is behind the menu, and the camera turns to keep the
+   nearest Starfury in view. It never stares at a wall, and the menu stays easy to read. (T262) `menuview hall_beta`, `hall_delta`, and `hall_zeta` show the other three
+   wings' bays, each in its own colors and with the same walk. (T358)
 3. The view behind the menu changes from start to start. `menuview season3` shows the flight round Babylon 5 after the third season's titles.
    `menuview season4` shows the fourth season's: it dives from above, skims back and forth over the spine, and leaves past the station's end, 20 to 50 % faster than the other. Both look
    like the show. (T339)
-   Leave the menu alone for a few minutes. At the end of a flight, or of one round through the hall, the picture fades to black and the next view fades in. The menu
-   answers all the while, and nothing stutters. (T339)
-4. In any list, go down past the last row: you land on the first. Go up from the first: you land on the last. Try the arrow keys, the D-pad, the stick, and the mouse wheel. (T165)
-5. Settings: change something, go Back, quit the game, and start it again. Your change is still there. "Reset settings to defaults" asks before it does anything. (T319)
+   Leave the menu alone for a few minutes. At the end of a flight, or of one round through the hall, the picture fades to black and the next view fades in. After a bay
+   always comes a flight round the station, never a second bay, and also when you come back to the menu from a mission. The four bays come in another
+   order at each start, and all four come before one repeats. (T358) The menu answers all the while, and nothing stutters. (T339)
+4. In any list, go down past the last row: you land on the first. Go up from the first: you land on the last. Try the arrow keys, the D-pad, and the stick. The mouse wheel stops at both ends. (T165, T358)
+5. Settings: change something, go Back, quit the game, and start it again. Your change is still there. "Reset Audio to defaults" on the Audio page asks first and changes that
+   page alone, and so does the button of every other page. (T319, T358)
 6. Settings, Controls: raise Mouse sensitivity and fly, and the ship turns more for the same hand movement. The free look has its own up and down inversion, apart from the ship's. (T213)
 7. Controls, Keyboard and mouse mapping: find an action by its group, read what it does, and give it another key. Give it a key that is already used: a page asks whether to
-   move it, use it for both, or cancel. Do the same with the pad on the Controller mapping page. Quit and look again: your keys are kept. (T338)
+   move it, use it for both, or cancel. Do the same with the pad on the Controller mapping page. (T338)
 8. Settings, Video: set the menu text size to 36, look at a few pages, and set it back to 24. Nothing is cut off, no page has text you cannot follow, and no two pages look as if they came from
    different games. (T336)
-9. Any page longer than its box shows a scroll bar, and a short one shows none. Then lose a mission on purpose: New game, Civilian escort, hold the target button, pick the
-   escorted ship under OBJECTIVES, and type `kill target` in the console. The debrief tells you at a glance what happened, and its choices say where they lead. (T337)
+9. Any page longer than its box shows a scroll bar, and a short one shows none. Then lose a mission on purpose: Campaign, Civilian escort, hold the target button, pick the
+   escorted ship under OBJECTIVES, and type `kill target` in the console. The debrief tells you at a glance what happened, in large letters on a red band (green for a win), and its choices say where they lead. (T337)
 10. In flight, let raiders shoot at you (`spawn raider ai 1500`), in the chase view and in the cockpit. The gauges and the target's box read well against
     stars and planet, an arc shows where a hit came from, the hull bar flashes, and radio text never covers a cockpit screen. (T348)
 11. Turn the mouse wheel up, one notch at a time: the camera comes nearer and ends in the cockpit. Turn it down: it goes out and stops at the farthest place. (T324)
+12. On a mapping page change a control: the profile's row says that there are unsaved changes, and leaving asks what to do with them. "Save copy as" with a name like `my/keys`:
+    the field turns red with the reason under it, and it is normal again once the name is right. Change another control: "Save changes" keeps it in your profile. (T358)
+13. Open the profile's row and delete your profile: it asks, and the Standard controls take its place. The profiles that came with the game have no Delete. (T358)
+14. In the Civilian escort, fly past the first and the second wave, and quit to the main menu. Campaign lists the missions alone; Civilian escort now opens a page with Start over, one
+    button for each wave you got past, and Back. Continue from the first: the second is still offered afterwards. (T358)
+15. Win a mission without the console's `mission skip`: its row in Campaign has a check mark and "2 of 3 objectives", or how many it was. Pick it: its page lists the objectives,
+    with a tick at each one done. Win it again with the others done: the count grows, and with all of them the mark is brighter. (T358)
 
 ## Flight 2: the tutorial and the escort (20 minutes)
 
-**Start:** New game, Tutorial: qualification flight. For checks 3 and 4: New game, Civilian escort. To reach a later part quickly, type `mission skip` in the console.
+**Start:** Campaign, Tutorial: qualification flight. For checks 3 and 4: Campaign, Civilian escort. To reach a later part quickly, type `mission skip` in the console.
 
 1. Select your instructor before you are told to: the tutorial takes it as done and goes on. Turn your lights on early: it does not ask for them again. On the station tour
    no radio text covers the tour's text. (T340)

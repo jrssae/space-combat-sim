@@ -2,7 +2,7 @@ class_name FrontEnd
 extends Control
 ## The front end (architecture §18, D57): one of the main menu's views (`MenuViews`, §20.8: the Cobra hall or the station flyby;
 ## the sky with a slow camera drift when the station is not generated) behind a `MenuFrame` whose root page is the main
-## menu (M5-T45: New game, Load game (greyed out until saves exist), Free flight, Test scenarios, Settings, Quit). New game (the
+## menu (M5-T45: Campaign, Load game (greyed out until saves exist), Free flight, Test scenarios, Settings, Quit). Campaign (the
 ## missions), Test scenarios (every other scenario but free flight) and Free flight start a run through `Game.play` (the loading
 ## screen); Settings opens the shared pages in the frame; Quit leaves. Everything is reachable and usable with the pad alone.
 ##
@@ -25,7 +25,7 @@ const NOTICE_SIDE: float = 66.0
 const NOTICE_BOTTOM: float = 40.0
 
 const MAIN_ENTRIES: Array[Dictionary] = [
-	{"id": &"new_game", "text": "New game"},
+	{"id": &"new_game", "text": NewGameSelect.TITLE},
 	{"id": &"load_game", "text": "Load game", "enabled": false},  # until saves exist (M5-T45)
 	{"id": &"free_flight", "text": "Free flight"},
 	{"id": &"test_scenarios", "text": "Test scenarios"},
@@ -47,9 +47,8 @@ var plate: ShaderPlate = null
 ## A main menu choice to open at once, and its option in focus: the debrief's way to the mission just played.
 var open_page: StringName = &""
 var open_focus: StringName = &""
-## The view behind the menu to begin with (`MenuViewPick.IDS`) and whether to keep to it: set by `Game`, which draws it at launch.
-var menu_view: StringName = MenuViewPick.HALL
-var menu_view_kept: bool = false
+## Which view stands behind the menu and which come next: `Game`'s, which outlives this menu.
+var menu_turns := MenuViewTurns.new(MenuViewPick.HALL_ALPHA)
 
 var _built: bool = false
 var _elapsed_s: float = 0.0
@@ -90,8 +89,7 @@ func _ready() -> void:
 	var space := $Sky/SpaceEnvironment as SpaceEnvironment
 	_backdrop.environment = space
 	_backdrop.cut.connect(space.post_effects.note_cut)
-	_backdrop.chosen.connect(_on_view_chosen)
-	if _backdrop.open(menu_view, menu_view_kept):
+	if _backdrop.open(menu_turns):
 		_backdrop.drive(_camera, 0.0)
 	else:
 		_camera.basis = drift_basis(0.0)
@@ -111,12 +109,12 @@ func _finish_build() -> void:
 
 
 # Builds the shaders of the menu with the view it shows and then, the first time on this computer, with each view that will follow,
-# so that no change of view has to wait for them.
+# so that no change of view has to wait for them. The four bays are drawn with the same shaders, so one stands for them all.
 func _warm_up_views(warmup: ShaderWarmup) -> void:
 	var shown: StringName = _backdrop.id()
 	var later: Array[StringName] = []
-	if _backdrop.is_loaded() and not _backdrop.is_kept():
-		later = MenuViewPick.IDS.filter(func(id: StringName) -> bool: return id != shown and ShaderLedger.is_first(_ledger_part(id)))
+	if _backdrop.is_loaded() and not menu_turns.kept:
+		later = views_to_warm(shown)
 	var runs: float = 1.0 + later.size()
 	warmup.bar = Vector2(0.0, 1.0 / runs)
 	if warmup.run(self, ShaderLedger.MENU) != "done" or not _backdrop.is_loaded():
@@ -132,8 +130,20 @@ func _warm_up_views(warmup: ShaderWarmup) -> void:
 		_backdrop.drive(_camera, 0.0)
 
 
+## One view for each kind of picture that has not been built on this computer, but for the kind of `shown`.
+static func views_to_warm(shown: StringName) -> Array[StringName]:
+	var out: Array[StringName] = []
+	var parts: Array[StringName] = [_ledger_part(shown)]
+	for id: StringName in MenuViewPick.IDS:
+		var part: StringName = _ledger_part(id)
+		if not parts.has(part) and ShaderLedger.is_first(part):
+			out.append(id)
+		parts.append(part)
+	return out
+
+
 static func _ledger_part(view_id: StringName) -> StringName:
-	return StringName(ShaderLedger.MENU_VIEW + view_id)
+	return StringName(ShaderLedger.MENU_VIEW + (MenuViewPick.HALL if MenuViewPick.is_bay(view_id) else view_id))
 
 
 ## The menu is built: the next frame shows it (`LoadWatch`).
@@ -161,15 +171,6 @@ func _process(delta: float) -> void:
 ## The views behind the menu.
 func backdrop() -> MenuViews:
 	return _backdrop
-
-
-# The player who comes back to the menu finds the view last shown there.
-func _on_view_chosen(id: StringName, kept: bool) -> void:
-	menu_view = id
-	menu_view_kept = kept
-	if game != null:
-		game.menu_view = id
-		game.menu_view_kept = kept
 
 
 ## The camera's orientation `elapsed_s` into the drift. Pure, so the sway is tested without a sky.
@@ -243,7 +244,7 @@ func _on_main_chosen(id: StringName) -> void:
 			var entries: Array[Dictionary] = []
 			entries.assign(mission_entries.call() if mission_entries.is_valid() else MissionCatalog.entries())
 			var page := NewGameSelect.new()
-			page.setup_new_game(entries, game.checkpoints if game != null else {})
+			page.setup_new_game(entries, game.career.won if game != null else {})
 			page.chosen.connect(func(picked: StringName) -> void: _on_mission_chosen(page, picked))
 			_frame.push_screen(page)
 		&"test_scenarios":
@@ -342,19 +343,21 @@ func _cmd_fleet_sandbox(args: Dictionary) -> ConsoleResult:
 	return ConsoleResult.line(page.describe()) if why.is_empty() else ConsoleResult.failure(why)
 
 
-# A mission left at a checkpoint starts afresh only after a yes.
+# A mission that was won, or has checkpoints reached, opens a page of its own; any other starts at once.
 func _on_mission_chosen(page: NewGameSelect, id: StringName) -> void:
-	if page.continued(id) != &"":
-		_say_refusal(game.continue_mission(page.continued(id)))
+	var reached: Array = game.checkpoints.get(String(id), []) if game != null else []
+	var won: Dictionary = game.career.won if game != null else {}
+	if reached.is_empty() and not won.has(String(id)):
+		_start(GameFlow.make_request(&"mission", id, false, session_seed()))
 		return
-	var afresh: Callable = func() -> void: _start(GameFlow.make_request(&"mission", id, false, session_seed()))
-	if page.left_at(id).is_empty():
-		afresh.call()
-		return
-	var ask := ConfirmScreen.new()
-	ask.setup_confirm("Start over?", "Your checkpoint, %s, is lost once this flight reaches a new one." % page.left_at(id))
-	ask.confirmed.connect(afresh)
-	_frame.push_screen(ask)
+	var where := MissionStartSelect.new()
+	where.setup_mission_start(page.mission_of(id), reached, won)
+	where.chosen.connect(func(picked: StringName) -> void:
+		if picked == MissionStartSelect.START_OVER:
+			_start(GameFlow.make_request(&"mission", id, false, session_seed()))
+		else:
+			_say_refusal(game.continue_mission(id, where.step_of(picked))))
+	_frame.push_screen(where)
 
 
 func _start(request: Dictionary) -> void:

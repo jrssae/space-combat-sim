@@ -5,9 +5,10 @@ extends MenuScreen
 ## mouse, headed by the mouse's settings (`device`). A press on a control waits for the new one; a control another action has opens
 ## a question (move it here, use it for both, or cancel). What the row in focus does, and how to change it, stands under the list.
 ##
-## Every change is applied and saved at once (`ControlProfiles.change`), as "My controls" when the profile in use is a built-in one.
-## The page has views of its own (the list, the profile picker, the question, save as), so B steps back inside the page
-## (`back_step`) before the frame leaves it.
+## Every change is applied at once (`ControlProfiles.change`) and kept by "Save changes", in the player's own profile in use, or by
+## "Save copy as", which is the way out of a built-in one; the profile's row says there are changes, and leaving the page with some
+## asks what to do with them. The profiles and the copy's name have pages of their own (`ProfileListScreen`, `ProfileNameScreen`).
+## The question about a used control is a view of this page, so B steps back inside it (`back_step`) before the frame leaves.
 ##
 ## While it waits for a press (`BindingCapture`) the page swallows every pad, key and mouse-button event in `_input`, ahead of
 ## the GUI and of the pages' `_unhandled_input`, so the press cannot navigate or accept. In flight the same press is also the
@@ -18,10 +19,11 @@ const ControlProfilesScript := preload("res://src/autoload/control_profiles.gd")
 
 ## After a press ended the wait, the frame is still held in place this long (see above).
 const GRACE_S: float = 0.35
-const NAME_MAX_LENGTH: int = 32  # ControlProfile.NAME_PATTERN
 const KEY_LAYOUT: StringName = &"@layout"
 const KEY_PROFILE: StringName = &"@profile"
 const KEY_SAVE: StringName = &"@save"
+const KEY_COPY: StringName = &"@copy"
+const KEY_DEFAULTS: StringName = &"@defaults"
 const TITLES: Dictionary[StringName, String] = {
 	ControlsModel.PAD: "Controller mapping", ControlsModel.KEYS: "Keyboard and mouse mapping"}
 ## The settings that head the keyboard's and mouse's page; they stand on the Controls page too.
@@ -30,11 +32,13 @@ const MOUSE_SETTINGS: Array[StringName] = [&"mouse_sensitivity", &"invert_y", &"
 const ROW_HELP: Dictionary[StringName, String] = {
 	KEY_LAYOUT: "Which controller you hold, so the names on screen match the ones printed on it. Auto guesses it.",
 	KEY_PROFILE: "A profile holds the controls of the controller, the keyboard, and the mouse together. Standard brings back the ones the game came with.",
-	KEY_SAVE: "Keeps a copy of the controls you have now under a name of your own.",
+	KEY_SAVE: "Keeps your changes in the profile you use.",
+	KEY_COPY: "Keeps the controls you have now as a profile of your own, under a new name.",
+	KEY_DEFAULTS: "Puts everything on this page back to its default. Other pages stay as they are. It asks first.",
 }
 const COLUMN_TITLES: Array[String] = ["Primary", "Alternate", ""]
 
-enum View { LIST, PROFILES, CONFLICT, SAVE_AS }
+enum View { LIST, CONFLICT }
 
 ## The side this page maps (`ControlsModel.PAD` or `KEYS`), set before the page is shown.
 var device: StringName = ControlsModel.PAD
@@ -57,7 +61,8 @@ var _help: Dictionary[Control, String] = {}  # what a row of the other views is 
 var _list := MappingLines.new()
 var _mouse: SettingsScreen = null
 var _answer_help: Label = null  # on the question: what the answer in focus does
-var _name_edit: LineEdit = null
+var _back_to: StringName = &""  # the row that opened a page over this one, and what that page said as it closed
+var _news: String = ""
 
 @onready var _heading: Label = %Heading
 
@@ -105,10 +110,6 @@ func takes_wheel() -> bool:
 
 func status() -> String:
 	return _status
-
-
-func name_edit() -> LineEdit:
-	return _name_edit
 
 
 ## The button of an action's control in place `at`, or null when the page does not list the action.
@@ -168,17 +169,12 @@ func back_step() -> bool:
 	if _capture.is_waiting() or _grace_s > 0.0:
 		return true
 	if _view == View.LIST:
-		return false
+		if profiles == null or not profiles.is_unsaved():
+			return false
+		_ask_leave()
+		return true
 	sound_requested.emit(MenuFrame.SOUND_BACK)
-	match _view:
-		View.CONFLICT:
-			_cancel_question()
-		View.SAVE_AS:
-			_say("")
-			_show_list(KEY_SAVE)
-		_:
-			_say("")
-			_show_list(KEY_PROFILE)
+	_cancel_question()
 	return true
 
 
@@ -200,12 +196,7 @@ func _input(event: InputEvent) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if is_visible_in_tree() and _view == View.LIST and focused_option() != null and event.is_pressed():
-		var pad := event as InputEventJoypadButton
-		var by: int = 0
-		if event.is_action_pressed(&"ui_page_up", true) or (pad != null and pad.button_index == JOY_BUTTON_LEFT_SHOULDER):
-			by = -1
-		elif event.is_action_pressed(&"ui_page_down", true) or (pad != null and pad.button_index == JOY_BUTTON_RIGHT_SHOULDER):
-			by = 1
+		var by: int = MappingLines.jump_for(event)
 		if by != 0:
 			get_viewport().set_input_as_handled()
 			jump_group(by)
@@ -227,7 +218,6 @@ func _begin_view(view: View, heading: String) -> void:
 	_list.clear()
 	_mouse = null
 	_answer_help = null
-	_name_edit = null
 	_heading.text = heading
 	_heading.visible = not heading.is_empty()
 
@@ -243,11 +233,8 @@ func _row(text: String, on_accept: Callable, key: StringName = &"") -> Button:
 
 func _adopt(button: Button, key: StringName) -> void:
 	_rows[button] = key
-	button.focus_entered.connect(func() -> void:
-		var lit: Array[StringName] = []
-		if InputAdapter.ACTIONS.has(key):
-			lit.append(key)
-		highlight_requested.emit(lit))
+	var lit: Array[StringName] = InputAdapter.ACTIONS.filter(func(action: StringName) -> bool: return action == key)
+	button.focus_entered.connect(func() -> void: highlight_requested.emit(lit))
 
 
 func _show_list(focus_key: StringName = &"", focus_place: int = 0) -> void:
@@ -260,7 +247,7 @@ func _show_list(focus_key: StringName = &"", focus_place: int = 0) -> void:
 		_row(ControlsModel.layout_row_text(_layout_setting(), _detected_layout()), _cycle_layout, KEY_LAYOUT)
 	else:
 		_add_mouse_settings()
-	_row(ControlsModel.profile_row_text(profiles.active_name, profiles.is_unsaved()), _show_profiles, KEY_PROFILE)
+	_row(ControlsModel.profile_row_text(profiles.active_name, profiles.is_unsaved()), _open_profiles, KEY_PROFILE)
 	for group: Dictionary in ControlHelp.GROUPS:
 		var heading: Control = MappingLines.heading(String(group["title"]), COLUMN_TITLES)
 		add_child(heading)
@@ -273,18 +260,25 @@ func _show_list(focus_key: StringName = &"", focus_place: int = 0) -> void:
 	_focus_key(focus_key, focus_place)
 
 
-# Back and the copy side by side at the top, as on the settings pages.
+# Back, the two ways to save and the page's reset side by side at the top, on more lines where they do not fit.
 func _add_bar() -> void:
-	var bar := HBoxContainer.new()
-	bar.add_theme_constant_override(&"separation", MenuRow.PART_GAP)
+	var bar := HFlowContainer.new()
+	bar.add_theme_constant_override(&"h_separation", MenuRow.PART_GAP)
+	bar.add_theme_constant_override(&"v_separation", MenuRow.PART_GAP)
 	add_child(bar)
-	var back: Button = add_back_option()
-	var copy: Button = add_option("Save a copy...", _show_save_as)
-	for button: Button in [back, copy] as Array[Button]:
+	var buttons: Dictionary[Button, StringName] = {
+		add_back_option(): &"",
+		add_option("Save changes", _save_changes, profiles.can_save_active()): KEY_SAVE,
+		add_option("Save copy as...", _open_save_as): KEY_COPY,
+		add_option("Reset %s to defaults" % title, _ask_reset): KEY_DEFAULTS}
+	var line: Array[Control] = []
+	for button: Button in buttons:
 		button.reparent(bar, false)
-		_adopt(button, KEY_SAVE if button == copy else &"")
-	BackArrow.put_on(back)
-	_list.lines.append([back, copy])
+		_adopt(button, buttons[button])
+		if not button.disabled:
+			line.append(button)
+	BackArrow.put_on(line[0] as Button)
+	_list.lines.append(line)
 
 
 # The mouse's rows of the Controls page, first on this one.
@@ -334,10 +328,11 @@ func _notification(what: int) -> void:
 func focus_column() -> Array[Control]:
 	if _view != View.LIST or _list.lines.is_empty():
 		return super.focus_column()
-	var out: Array[Control] = []
-	for line: Array in _list.lines:
-		out.append(line[0])
-	return out
+	return _list.first_column()
+
+
+func at_end(by: int) -> bool:
+	return _list.at_end(focused_option(), by) if _view == View.LIST else super.at_end(by)
 
 
 ## The list walks by lines and columns, the other views as every page does.
@@ -363,13 +358,12 @@ func _cycle_layout() -> void:
 		_say("The controller layout cannot be changed.")
 		return
 	_show_list(KEY_LAYOUT)
-	_say(_keep(&"pad_layout"))
+	if persist and profiles.settings.keep_now(&"pad_layout") != OK:
+		_say("The choice could not be saved: %s" % profiles.settings.get_last_error())
 
 
 func _layout_setting() -> StringName:
-	if profiles.settings == null:
-		return PadLayout.AUTO
-	return StringName(String(profiles.settings.get_value(&"pad_layout")))
+	return StringName(String(profiles.settings.get_value(&"pad_layout"))) if profiles.settings != null else PadLayout.AUTO
 
 
 func _detected_layout() -> StringName:
@@ -377,29 +371,57 @@ func _detected_layout() -> StringName:
 	return joypads.detected_layout() if joypads != null and joypads.has_method(&"detected_layout") else PadLayout.XBOX_360
 
 
-func _show_profiles() -> void:
-	_say("")
-	_begin_view(View.PROFILES, "Choose a profile")
-	for entry: Dictionary in profiles.store.entries():
-		var profile_name: String = entry["name"]
-		var button: Button = _row(ControlsModel.profile_entry_text(entry, profiles.active_name), _pick_profile.bind(profile_name), StringName("@" + profile_name))
-		_help[button] = ControlsModel.profile_entry_help(entry)
-	add_back_option()
-	_focus_key(StringName("@" + profiles.active_name))
+func _open_profiles() -> void:
+	var page := ProfileListScreen.new()
+	page.profiles = profiles
+	page.persist = persist
+	page.picked.connect(func(news: String) -> void: _news = news)
+	_open(page, KEY_PROFILE)
 
 
-func _show_save_as() -> void:
+func _open_save_as() -> void:
+	var page := ProfileNameScreen.new()
+	page.profiles = profiles
+	page.persist = persist
+	page.saved.connect(func(news: String) -> void:
+		_news = news
+		_back_to = KEY_PROFILE)
+	_open(page, KEY_COPY)
+
+
+# Opens a page over this one, which comes back with the focus on `back_to` and tells the page's news.
+func _open(page: MenuScreen, back_to: StringName) -> void:
 	_say("")
-	_begin_view(View.SAVE_AS, "Save a copy")
-	_name_edit = LineEdit.new()
-	_name_edit.max_length = NAME_MAX_LENGTH
-	_name_edit.placeholder_text = "Name"
-	_name_edit.text = ControlsModel.profile_title(profiles.store.free_name())
-	_name_edit.text_submitted.connect(func(_text: String) -> void: _save())
-	add_child(_name_edit)
-	_row("Save", _save, KEY_SAVE)
-	add_back_option()
-	_focus_key(KEY_SAVE)  # the pad's A saves under the suggested name; the keyboard can edit it first
+	_news = ""
+	_back_to = back_to
+	push_requested.emit(page)
+
+
+## A page over this one closed: it may have changed the profile or its controls.
+func restore_focus() -> void:
+	if profiles == null or _view != View.LIST:
+		super.restore_focus()
+		return
+	_show_list(_back_to)
+	_say(_news)
+	_news = ""
+
+
+# Leaving with changes that are not saved: keep them, drop them, or stay.
+func _ask_leave() -> void:
+	var ask: ChoiceListScreen = MappingQuestions.leave(profiles)
+	ask.chosen.connect(func(id: StringName) -> void:
+		ask.back_requested.emit()
+		if id != MappingQuestions.STAY:
+			_leave(id == MappingQuestions.SAVE))
+	_open(ask, _focused_key())
+
+
+func _leave(save: bool) -> void:
+	var problem: String = MappingQuestions.settle(profiles, save, persist)
+	_say(problem)
+	if problem.is_empty():
+		back_requested.emit()
 
 
 # The control just pressed belongs to other actions already: move it, share it, or leave everything as it was.
@@ -427,26 +449,33 @@ func _cancel_question() -> void:
 # --- Changes -------------------------------------------------------------------------------------------------------
 
 
-func _pick_profile(profile_name: String) -> void:
-	_applying = true
-	var outcome: Dictionary = profiles.use(profile_name)
-	_applying = false
-	if not outcome["ok"]:
-		_say("%s cannot be used." % ControlsModel.profile_title(profile_name))
-		return
-	var problem: String = _keep(ControlProfilesScript.SETTING_KEY)
+func _save_changes() -> void:
+	var problem: String = MappingQuestions.settle(profiles, true, persist)
 	_show_list(KEY_PROFILE)
-	_say("You now use %s.%s" % [ControlsModel.profile_title(profile_name), "" if problem.is_empty() else "\n" + problem])
+	_say("Saved in %s." % ControlsModel.profile_title(profiles.active_name) if problem.is_empty() else problem)
+
+
+# Nothing but this page's own rows goes back, and it asks first.
+func _ask_reset() -> void:
+	var ask: ConfirmScreen = MappingQuestions.reset(title, device)
+	ask.confirmed.connect(func() -> void:
+		ask.back_requested.emit()
+		_reset_page())
+	_open(ask, KEY_DEFAULTS)
+
+
+func _reset_page() -> void:
+	if _mouse != null:
+		_mouse.reset_listed()
+	elif profiles.settings != null:
+		profiles.settings.change_to_default(&"pad_layout")
+	_commit(ControlEdit.reset_side(_live(), profiles.store.default_profile(), device), KEY_DEFAULTS, 0,
+			"The %s has its defaults again." % title.to_lower())
 
 
 # Delete, the pad's left face button or a right click on a control takes it away.
 func _on_cell_input(event: InputEvent, action: StringName, at: int) -> void:
-	var key := event as InputEventKey
-	var pad := event as InputEventJoypadButton
-	var mouse := event as InputEventMouseButton
-	if (key != null and key.pressed and not key.echo and key.keycode == KEY_DELETE) \
-			or (pad != null and pad.pressed and pad.button_index == JOY_BUTTON_X) \
-			or (mouse != null and mouse.pressed and mouse.button_index == MOUSE_BUTTON_RIGHT):
+	if ControlEdit.asks_clear(event):
 		get_viewport().set_input_as_handled()
 		_clear(action, at)
 
@@ -501,46 +530,21 @@ func _apply_press(move: bool) -> void:
 			"%s now works for %s." % [ControlsModel.binding_text(_pressed), _title(_action)])
 
 
-# Applies and saves an edit, shows the list again on the row it was made in, and says how it went.
-func _commit(edit: Dictionary, action: StringName, at: int, done: String) -> void:
+# Applies an edit, shows the list again on the row it was made in, and says how it went.
+func _commit(edit: Dictionary, focus_key: StringName, at: int, done: String) -> void:
 	var text: String = String(edit["error"])
 	if edit["ok"]:
 		_applying = true
-		var problem: String = profiles.change(edit["profile"], persist)
+		var problem: String = profiles.change(edit["profile"])
 		_applying = false
-		text = "%s Saved as %s." % [done, ControlsModel.profile_title(profiles.active_name)] if problem.is_empty() \
-				else "%s\n%s" % [done, problem]
-	_show_list(action, at)
+		text = problem if not problem.is_empty() else "%s Not saved yet." % done if profiles.is_unsaved() else done
+	_show_list(focus_key, at)
 	_say(text)
 
 
-func _save() -> void:
-	_applying = true
-	var errors: PackedStringArray = profiles.save_as(ControlsModel.clean_name(_name_edit.text))
-	_applying = false
-	if not errors.is_empty():
-		_say("Not saved. Use another name: letters, digits, and spaces, and not the name of a profile the game came with.")
-		return
-	var problem: String = _keep(ControlProfilesScript.SETTING_KEY)
-	_show_list(KEY_SAVE)
-	_say("Saved as %s.%s" % [ControlsModel.profile_title(profiles.active_name), "" if problem.is_empty() else "\n" + problem])
-
-
-# Writes one setting to the file, so the next start has it; returns what went wrong, "" when nothing did.
-func _keep(key: StringName) -> String:
-	if not persist or profiles.settings == null:
-		return ""
-	return "" if profiles.settings.keep_now(key) == OK else "The choice could not be saved: %s" % profiles.settings.get_last_error()
-
-
 func _on_applied(_profile_name: String) -> void:
-	if _applying or _capture.is_waiting():
-		return
-	match _view:
-		View.LIST:
-			_show_list(_focused_key(), _place)
-		View.PROFILES:
-			_show_profiles()
+	if not _applying and not _capture.is_waiting() and _view == View.LIST and is_visible_in_tree():
+		_show_list(_focused_key(), _place)
 
 
 # --- Helpers -------------------------------------------------------------------------------------------------------

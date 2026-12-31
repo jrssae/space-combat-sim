@@ -225,3 +225,13 @@ func test_outside_free_flight_there_is_no_such_rule() -> void:
 	add_child_autofree(main)
 	await wait_physics_frames(2)
 	assert_null(FreeFlightEvents.of(main.services), "its owner is the encounters' alone")
+
+
+func test_asking_who_runs_makes_no_node_for_carriers() -> void:
+	await _start()
+	var jumps: Node = main.world.get_node_or_null(NodePath(CarrierJumps.NODE_NAME))
+	if jumps != null:
+		main.world.remove_child(jumps)
+		autofree(jumps)
+	assert_true(_director().fear.running_ids().is_empty(), "nobody runs")
+	assert_null(main.world.get_node_or_null(NodePath(CarrierJumps.NODE_NAME)), "and the World has no more children than before")

@@ -20,15 +20,14 @@ func _front_end(view: StringName, kept: bool = false) -> FrontEnd:
 	var front: FrontEnd = FrontEndScene.instantiate() as FrontEnd
 	front.game = game
 	front.quit_game = func() -> void: pass
-	front.menu_view = view
-	front.menu_view_kept = kept
+	front.menu_turns = MenuViewTurns.new(view, kept)
 	add_child_autofree(front)
 	await wait_process_frames(2)
 	return front
 
 
 func _is_lit(views: MenuViews) -> bool:
-	return views.is_loaded() and is_zero_approx(views.darkness())
+	return views.is_loaded() and views.darkness() <= 0.0
 
 
 # Takes `front` from just before the end of its view to the next picture in full light.
@@ -39,7 +38,7 @@ func _change(front: FrontEnd) -> void:
 	await wait_until(func() -> bool: return views.darkness() >= 1.0, LONGEST_S)
 	await wait_until(func() -> bool: return _is_lit(views), LONGEST_S)
 	assert_true(_is_lit(views), "the picture comes back")
-	if not views.is_kept():
+	if not front.menu_turns.kept:
 		assert_false(is_instance_valid(before), "the old view is freed")
 
 
@@ -57,37 +56,41 @@ func test_the_picture_fades_out_and_in() -> void:
 
 
 func test_the_views_follow_one_another_in_full_black() -> void:
-	var front: FrontEnd = await _front_end(MenuViewPick.HALL)
+	var front: FrontEnd = await _front_end(MenuViewPick.HALL_ALPHA)
 	var views: MenuViews = front.backdrop()
 	var black := front.get_node(^"%Dark") as ColorRect
 	var space := front.get_node(^"Sky/SpaceEnvironment") as SpaceEnvironment
 	assert_true(views.cut.is_connected(space.post_effects.note_cut), "the motion blur hears of a change")
 	var seen: Array[StringName] = []
 	var black_at_change: Array[float] = []
-	views.chosen.connect(func(id: StringName, _kept: bool) -> void:
-		seen.append(id)
+	views.cut.connect(func() -> void:
+		seen.append(views.id())
 		black_at_change.append(black.color.a))
 	watch_signals(views)
 	var lamps: int = space.light_rig.candidate_count()
 	await _change(front)
 	assert_true(views.view() is StationFlyby)
-	assert_eq(game.menu_view, MenuViewPick.SEASON_3, "back from a mission the menu shows this one")
-	assert_false(game.menu_view_kept)
+	assert_eq(front.menu_turns.current(), views.id())
 	assert_eq(space.light_rig.candidate_count(), 0, "the hall's lamps are gone")
 	assert_true(space.scaled_space.has_sun())
 	assert_signal_emit_count(views, "cut", 1)
 	var nodes: int = front.find_children("*", "", true, false).size()
+	var ahead: StringName = front.menu_turns.following()[0]
 	await _change(front)
-	assert_true(views.view() is StationDive)
-	await _change(front)
-	assert_true(views.view() is HangarBackdrop, "the first follows the last")
+	assert_eq(views.id(), ahead, "the one that was read ahead")
+	assert_true(MenuViewPick.is_bay(ahead) and ahead != MenuViewPick.HALL_ALPHA, "another bay after the flyby")
 	assert_false(space.scaled_space.has_sun(), "no star in the hall")
 	assert_eq(space.light_rig.candidate_count(), lamps)
 	assert_almost_eq(space.key_star.light_energy, HangarBackdrop.FILL_ENERGY, 1e-4)
-	await _change(front)
+	for _k: int in 7:
+		await _change(front)
+	assert_true(views.view() is StationFlyby)
 	assert_eq(front.find_children("*", "", true, false).size(), nodes, "a round of the views leaves nothing behind")
-	assert_eq(seen, [MenuViewPick.SEASON_3, MenuViewPick.SEASON_4, MenuViewPick.HALL, MenuViewPick.SEASON_3] as Array[StringName])
-	assert_eq(black_at_change, [1.0, 1.0, 1.0, 1.0] as Array[float], "each came in the dark")
+	assert_eq(seen.size(), 9)
+	seen.append(MenuViewPick.HALL_ALPHA)  # the one it began with; whether it comes again so soon is chance
+	for id: StringName in MenuViewPick.IDS:
+		assert_true(seen.has(id), "%s had its turn" % id)
+	assert_eq(black_at_change.min(), 1.0, "each came in the dark")
 	assert_false(black.visible, "and nothing is left over the picture")
 
 
@@ -104,16 +107,28 @@ func test_a_view_asked_for_starts_itself_again() -> void:
 
 
 func test_a_view_that_cannot_be_built_is_passed_over() -> void:
-	var front: FrontEnd = await _front_end(MenuViewPick.HALL)
+	var front: FrontEnd = await _front_end(MenuViewPick.HALL_ALPHA)
 	var views: MenuViews = front.backdrop()
-	views._next = MenuViewLoader.new(MenuViewPick.SEASON_3, _unbuildable())
+	var flybys: Array[StringName] = front.menu_turns.following().slice(0, 2)
+	views._next = MenuViewLoader.new(flybys[0], _unbuildable())
 	await _change(front)
-	assert_true(views.view() is StationDive, "the one after it")
-	assert_eq(views.id(), MenuViewPick.SEASON_4)
+	assert_eq(views.id(), flybys[1], "the other flyby, not a second bay")
+
+
+func test_the_first_launch_builds_the_shaders_of_one_bay_for_all() -> void:
+	var before: String = ShaderLedger.path
+	ShaderLedger.path = "user://test_views_built.cfg"
+	DirAccess.remove_absolute(ShaderLedger.path)
+	assert_eq(FrontEnd.views_to_warm(MenuViewPick.HALL_DELTA), [MenuViewPick.SEASON_3, MenuViewPick.SEASON_4] as Array[StringName])
+	assert_eq(FrontEnd.views_to_warm(MenuViewPick.SEASON_4), [MenuViewPick.HALL_ALPHA, MenuViewPick.SEASON_3] as Array[StringName])
+	ShaderLedger.mark_built(&"menu_view_hall")
+	assert_eq(FrontEnd.views_to_warm(MenuViewPick.SEASON_4), [MenuViewPick.SEASON_3] as Array[StringName], "built before")
+	DirAccess.remove_absolute(ShaderLedger.path)
+	ShaderLedger.path = before
 
 
 func test_with_no_view_left_the_sky_drifts() -> void:
-	var front: FrontEnd = await _front_end(MenuViewPick.HALL)
+	var front: FrontEnd = await _front_end(MenuViewPick.HALL_ALPHA)
 	var views: MenuViews = front.backdrop()
 	views.asset_root = NO_ASSETS
 	views.view().set_time(views.view().period() - 0.2)
@@ -147,10 +162,17 @@ func test_the_menu_keeps_its_focus_and_input_in_the_dark() -> void:
 
 
 func test_leaving_the_menu_during_a_change_leaves_nothing_behind() -> void:
-	var front: FrontEnd = await _front_end(MenuViewPick.HALL)
+	var front: FrontEnd = await _front_end(MenuViewPick.HALL_ALPHA)
 	var views: MenuViews = front.backdrop()
 	views.view().set_time(views.view().period() - 0.05)
-	await wait_until(func() -> bool: return views._stage == MenuViews.Stage.BUILDING and views._next != null, LONGEST_S)
+	# Looks each frame itself: a view may take one frame to build, and wait_until answers later than that.
+	var frames_left: int = 6000
+	while frames_left > 0 and not (views._stage == MenuViews.Stage.BUILDING and views._next != null):
+		frames_left -= 1
+		await get_tree().process_frame
+	assert_gt(frames_left, 0, "a next view is on its way")
+	if views._next == null:
+		return
 	var coming: WeakRef = weakref(views._next.view)
 	remove_child(front)
 	front.queue_free()

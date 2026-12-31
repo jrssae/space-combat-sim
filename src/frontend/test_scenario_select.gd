@@ -2,7 +2,7 @@ class_name TestScenarioSelect
 extends ChoiceListScreen
 ## The Test scenarios list: every scenario of `data/scenarios/` that is not a mission (`MissionCatalog.test_scenarios`), the arenas,
 ## showcases and docking drills built for testing. The highlighted entry's description shows in a box beside the list, as the
-## New game list shows a mission's briefing.
+## Campaign list shows a mission's briefing.
 
 
 ## `scenarios` are `MissionCatalog.test_scenarios`.

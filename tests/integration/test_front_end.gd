@@ -78,7 +78,7 @@ func test_the_start_screen_lists_the_entries_and_focuses_the_first() -> void:
 	var front: FrontEnd = await _front_end()
 	var menu: ChoiceListScreen = front.frame().current_page() as ChoiceListScreen
 	assert_eq(menu.option_ids(), [&"new_game", &"load_game", &"free_flight", &"test_scenarios", &"settings", &"quit"] as Array[StringName])
-	assert_eq(_focused_text(front), "New game", "the pad's A works without pointing first")
+	assert_eq(_focused_text(front), "Campaign", "the pad's A works without pointing first")
 	assert_eq(front.frame().depth(), 1)
 
 
@@ -113,7 +113,7 @@ func test_load_game_is_greyed_out_and_the_focus_skips_it_both_ways() -> void:
 	await _pad(&"ui_down")
 	assert_eq(_focused_text(front), "Free flight", "down skips Load game")
 	await _pad(&"ui_up")
-	assert_eq(_focused_text(front), "New game", "up skips it too")
+	assert_eq(_focused_text(front), "Campaign", "up skips it too")
 	menu.button_of(&"load_game").pressed.emit()
 	assert_eq(front.frame().depth(), 1, "A on it does nothing")
 	assert_eq(game.played.size(), 0)
@@ -153,7 +153,7 @@ func test_the_pad_never_strands_when_the_focus_is_lost() -> void:
 	front.get_viewport().gui_release_focus()
 	assert_null(front.frame().current_page().focused_option())
 	await _pad(&"ui_down")
-	assert_eq(_focused_text(front), "New game", "the D-pad lands on the first option")
+	assert_eq(_focused_text(front), "Campaign", "the D-pad lands on the first option")
 	await _pad(&"ui_down")
 	assert_eq(_focused_text(front), "Free flight", "and walks on from there")
 
@@ -241,13 +241,13 @@ func test_a_refused_start_is_shown_not_swallowed() -> void:
 	assert_eq(front.frame().message(), "no scenario 'free_flight'")
 
 
-# --- New game ----------------------------------------------------------------------------------------------------
+# --- Campaign ----------------------------------------------------------------------------------------------------
 
 
 func test_new_game_lists_only_the_missions() -> void:
 	var front: FrontEnd = await _front_end(_missions())
 	await _pad(&"ui_accept")
-	assert_eq(_page_title(front), "New game")
+	assert_eq(_page_title(front), "Campaign")
 	var page: NewGameSelect = front.frame().current_page() as NewGameSelect
 	assert_eq(page.option_ids(), [&"mission_demo", &"mission_second"] as Array[StringName], "no test scenario on the mission list")
 	assert_eq(_focused_text(front), "Demo Run")
@@ -269,7 +269,7 @@ func test_the_shipped_mission_list_is_the_tutorial_and_the_civilian_escort() -> 
 	await wait_process_frames(2)
 	await _pad(&"ui_accept")
 	var page: NewGameSelect = front.frame().current_page() as NewGameSelect
-	assert_not_null(page, "New game opens with the catalogue of data/scenarios")
+	assert_not_null(page, "Campaign opens with the catalogue of data/scenarios")
 	assert_eq(page.option_ids(), [&"tutorial", &"civilian_escort"] as Array[StringName], "exactly the two missions, the tutorial first")
 
 
@@ -368,25 +368,63 @@ func test_every_shipped_test_scenario_has_a_title_and_a_description_and_still_lo
 		assert_true(ScenarioLoader.load(GameFlow.scenario_path(id))["ok"], "%s loads" % id)
 
 
-func test_a_mission_left_at_a_checkpoint_starts_over_only_after_a_yes() -> void:
+func test_a_mission_with_checkpoints_asks_where_to_begin_on_a_page_of_its_own() -> void:
 	var id: StringName = &"civilian_escort"
-	game.checkpoints = {String(id): {"checkpoint": {"label": "the end of the first wave"}}}
+	game.checkpoints = {String(id): [{"checkpoint": {"step": "breather_one", "label": "the end of the first wave"}},
+			{"checkpoint": {"step": "breather_two", "label": "the end of the second wave"}}]}
 	var front: FrontEnd = await _front_end([{"id": id, "title": "Civilian escort", "briefing": "Escort."},
 			{"id": &"tutorial", "title": "Tutorial", "briefing": "Fly."}])
 	front._on_main_chosen(&"new_game")
-	var page := front.frame().current_page() as NewGameSelect
-	page.chosen.emit(StringName("continue_%s" % id))
-	assert_eq([game.continued, game.played.size()], [[id], 0], "the entry to continue asks nothing")
-	page.chosen.emit(id)
-	var ask := front.frame().current_page() as ConfirmScreen
-	assert_eq(ask.title, "Start over?")
-	assert_string_contains(front.frame().detail_text(), "the end of the first wave")
-	assert_eq(game.played.size(), 0)
-	ask.confirmed.emit()
-	assert_eq(game.played.map(func(request: Dictionary) -> StringName: return request["scenario_id"]), [id])
-	front.frame().go_back()
-	page.chosen.emit(&"tutorial")
+	assert_eq((front.frame().current_page() as NewGameSelect).option_ids(), [id, &"tutorial"] as Array[StringName], "missions only")
+	await _pad(&"ui_accept")
+	assert_eq([_page_title(front), game.played.size()], ["Civilian escort", 0])
+	assert_eq(_focused_text(front), "Continue from the end of the second wave")
+	await _pad(&"ui_up")
+	await _pad(&"ui_accept")
+	assert_eq(game.continued, [[id, &"breather_one"]])
+	await _pad(&"ui_up")
+	assert_eq(_focused_text(front), "Start over")
+	await _pad(&"ui_accept")
+	assert_eq(game.played.map(func(request: Dictionary) -> StringName: return request["scenario_id"]), [id], "at once: nothing is lost")
+	await _pad(&"ui_up")
+	assert_eq(_focused_text(front), "Back")
+	await _pad(&"ui_accept")
+	assert_eq(_page_title(front), "Campaign")
+	await _pad(&"ui_down")
+	await _pad(&"ui_accept")
 	assert_eq(game.played.size(), 2, "a mission without a checkpoint just starts")
+
+
+func test_a_mission_won_has_a_check_and_a_count_and_opens_its_page() -> void:
+	var missions: Array[Dictionary] = []
+	for id: StringName in [&"part", &"all", &"fresh"]:
+		missions.append({"id": id, "title": String(id).capitalize(), "briefing": "Fly.", "objectives": [
+				{"id": "ship", "text": "Escort the {civilian}", "primary": true}, {"id": "home", "text": "Bring them home", "primary": false}]})
+	game.career.won = {"part": PackedStringArray(["ship"]), "all": PackedStringArray(["home", "ship"])}
+	var front: FrontEnd = await _front_end(missions)
+	front._on_main_chosen(&"new_game")
+	var list := front.frame().current_page() as NewGameSelect
+	assert_eq([&"part", &"all", &"fresh"].map(func(id: StringName) -> String: return list.button_of(id).text),
+			["Part \u00b7 1 of 2 objectives", "All \u00b7 2 of 2 objectives", "Fresh"])
+	var bright: Callable = func(id: StringName) -> float: return list.button_of(id).get_theme_color(&"icon_normal_color").get_luminance() \
+			* list.button_of(id).get_theme_color(&"icon_normal_color").a
+	assert_gt(bright.call(&"all"), bright.call(&"part") + 0.2, "a brighter mark with every objective done")
+	var drawn: Callable = func(id: StringName) -> bool: return not list.button_of(id).icon.get_image().is_invisible()
+	assert_eq([&"part", &"all", &"fresh"].map(drawn), [true, true, false], "no mark on a mission never won")
+	await _pad(&"ui_accept")
+	assert_eq([_page_title(front), _focused_text(front), game.played.size()], ["Part", "Start over", 0])
+	var page: MenuScreen = front.frame().current_page()
+	var marks: Array[Node] = page.find_children("*", "StateMark", true, false)
+	assert_eq(marks.map(func(m: StateMark) -> Array: return [m.state, (m.get_parent().get_child(1) as Label).text]),
+			[[&"done", "Escort the civilian"], [&"box", "Bring them home (optional)"]])
+	assert_lt((marks[1] as Control).global_position.y, (page as MissionStartSelect).button_of(MissionStartSelect.START_OVER).global_position.y)
+	await _pad(&"ui_accept")
+	assert_eq(game.played.size(), 1)
+	await _pad(&"ui_cancel")
+	await _pad(&"ui_down")
+	await _pad(&"ui_down")
+	await _pad(&"ui_accept")
+	assert_eq(game.played.size(), 2, "one never won just starts")
 
 
 func test_b_leaves_new_game() -> void:
@@ -394,7 +432,7 @@ func test_b_leaves_new_game() -> void:
 	await _pad(&"ui_accept")
 	await _pad(&"ui_cancel")
 	assert_eq(front.frame().depth(), 1)
-	assert_eq(_focused_text(front), "New game")
+	assert_eq(_focused_text(front), "Campaign")
 
 
 # --- Settings and Controls ---------------------------------------------------------------------------------------

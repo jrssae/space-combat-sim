@@ -64,7 +64,7 @@ func test_the_start_menu_box_is_as_tall_as_its_content() -> void:
 func test_new_game_and_free_flight_fit_their_content() -> void:
 	var front: FrontEnd = await _front_end()
 	await _pad(&"ui_accept")
-	assert_eq(front.frame().current_page().title, "New game")
+	assert_eq(front.frame().current_page().title, "Campaign")
 	var box: Control = _box(front.frame())
 	assert_lt(box.size.y, front.frame().size.y * 0.7)
 	assert_almost_eq(box.size.y, box.get_combined_minimum_size().y, 1.0)
@@ -188,7 +188,7 @@ func _described_frame(window: Vector2, descriptions: Array[String]) -> MenuFrame
 		entries.append({"id": StringName("e%d" % i), "text": "Entry %d" % i,
 				"info": ObjectivesModel.briefing("Entry %d" % i, descriptions[i])})
 	var page := ChoiceListScreen.new()
-	page.setup("New game", entries)
+	page.setup("Campaign", entries)
 	page.compact = true
 	page.wide_right = true
 	page.show_pad = false

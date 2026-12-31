@@ -663,3 +663,11 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q701 | The Windows installer (2026-12-31, T329) | The player "**just needs to select the destination folder and if they want a desktop shortcut and/or a start menu shortcut**". The maintainer tries one install on Windows with the next release |
 | Q702 | Download size (2026-12-31) | Smaller downloads go to **M10.5**: the Windows zip is 1.65 GB, and GitHub takes files up to about 2.1 GB |
 | Q703 | Carriers far from the player (2026-12-31, T43) | "**Yes, move to M10.5 as a general carrier fix**": a carrier parked in the low-attention tier launches nobody, since its dock stands still with its body |
+| Q704 | The icon (2026-12-31, T329) | "**Icon 1 is the best**": the station over its planet, drawn by our own code, on every system |
+| Q705 | Lists in the menus (2026-12-31, T358, flight 1) | The **mouse wheel stops** at a list's ends; **the controller goes round**, both ways |
+| Q706 | The menu's Cobra bays (2026-12-31, T358) | **A view for each of the four Cobra bays** (Alpha's, Beta's, Delta's, Zeta's), and never two bay views one after the other. The four bays come **in a new random order at each launch** |
+| Q707 | Resetting settings (2026-12-31, T358) | The reset button is for **the page it is on**, no other |
+| Q708 | Control profiles (2026-12-31, T358) | A saved profile can be **deleted**; a name that cannot be used gets a **red outline and the reason under the field**; **Save changes** stands beside Save copy as |
+| Q709 | Campaign (2026-12-31, T358) | "New game" is called **Campaign**. A mission with waypoints already met opens a page of its own once picked: **start over**, continue from the end of each part reached, and back; the list itself shows missions only |
+| Q710 | Completed missions (2026-12-31, T358) | **"check mark with 2 of 3 objectives is right"**: a mission that was won has a check mark and the count on its row in Campaign, brighter with every objective done, and its own page lists the objectives. An objective counts once it was done in any won run; lost runs count for nothing |
+| Q711 | The debrief's heading (2026-12-31, T358) | **Version 1 of the sheet, the large heading**: "MISSION COMPLETE" or "MISSION FAILED" in large letters on a band over the full width, green for a win and red for a loss; no stamp |
