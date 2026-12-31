@@ -100,6 +100,37 @@ func test_a_raider_under_fire_turns_on_the_shooter_and_goes_back_when_the_fire_s
 		assert_gt(back_s, 0.0, "%s: back to the engines once the fire is over" % what)
 
 
+func test_a_raider_turns_on_a_warship_only_while_it_shoots_on_one_thread_and_six() -> void:
+	for far: bool in [false, true]:
+		var seen: Array[Array] = []
+		for threads: int in [1, 6]:
+			Settings.set_value(&"perf_threads", threads)
+			await get_tree().physics_frame  # both worlds start on the same side of a tick
+			seen.append(await _fired_on_by_a_warship("far" if far else "near", far))
+		assert_eq(seen[1], seen[0], "the same places on six threads")
+
+
+# A raider on its way to a liner is shot at by an Omega near by, whose own guns are held: where it was at the end.
+func _fired_on_by_a_warship(what: String, far: bool) -> Array:
+	_open(1, 0, far)
+	var at := Vector3(0.0, 0.0, -FAR_M if far else -8000.0)
+	_prey(&"ea_asimov", at)
+	var warship: CapitalShip = tw.cruiser(Factions.EARTH_ALLIANCE, "WARSHIP", at + Vector3(2500.0, 1200.0, -2600.0))
+	CapitalGuns.of(tw.world).hold(warship, true)
+	CapitalBeams.of(tw.world).hold(warship, true)
+	var raider: Combatant = _wing(1, at)[0]
+	raider.damageable.invulnerable = true
+	await _seconds(2.0)
+	assert_eq(_target_of(raider), "PREY", "%s: it passes over a warship that leaves it alone" % what)
+	for i: int in 2:
+		raider.damageable.apply_hit(HitInfo.new(raider.damageable.get_instance_id(), warship.get_instance_id(),
+				warship.faction, 1.0, raider.ship.global_position))
+		await _seconds(0.5)
+	assert_gt(await _until(func() -> bool: return _target_of(raider) == "WARSHIP", 8.0), 0.0, "%s: one that shoots at it comes first" % what)
+	assert_gt(await _until(func() -> bool: return _target_of(raider) == "PREY", 8.0), 0.0, "%s: back to the engines once the fire is over" % what)
+	return [TierDirector.flying_position(raider.ship), raider.ship.global_basis]
+
+
 func test_the_same_raid_on_one_thread_and_six_and_on_both_schedules() -> void:
 	for far: bool in [false, true]:
 		var seen: Dictionary = {}

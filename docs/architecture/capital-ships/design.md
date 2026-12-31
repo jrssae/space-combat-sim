@@ -105,7 +105,7 @@ Settled in T03 (Q16, Q17, Q53).
 - **Fighters' attack runs:** approach along the direction least covered by the target's arcs (beams weighed most),
   re-planned every 2 s; fire from 1 500 to 400 m at a subsystem (mounts covering the approach, interceptors, engines,
   bays; torpedo craft the reactor), break off across the nearest beam arc, open to 3 km, repeat; abort at half the
-  squadron lost, regroup at 5 km. Raiders never attack warships; what they do to a civilian is in [brain.md](brain.md) "Raiders' runs".
+  squadron lost, regroup at 5 km. Raiders leave a warship alone unless it shoots at them (Q465); what they do to a civilian is in [brain.md](brain.md) "Raiders' runs".
 - **Carriers** launch their faction's fighters (Q53's counts) from their bays and tubes through the ship pool, replacing
   M4's stand-in launches; M7's launch sequence for AI ships is reused where it fits. Recovery into their bays as the raider carrier's (Q73, T17).
 
