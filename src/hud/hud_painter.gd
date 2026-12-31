@@ -132,10 +132,10 @@ func paint(f: HudFrame, surface: HudSurface, part: Part = Part.WHOLE) -> void:
 	if items.has(HudSurface.DRIFT):
 		_radar.paint_drift(f, surface, s, w)
 	if items.has(HudSurface.OWN_SILHOUETTE):
-		_draw_wire(f.own_wire, surface.own_silhouette_rect, "YOU", 1.0, 1.0 + f.hit_flash * FLASH_GAIN)
+		_draw_wire(f.own_wire, surface.own_silhouette_rect, "YOU", surface.wire_caption_size * s, 1.0, 1.0 + f.hit_flash * FLASH_GAIN)
 	if items.has(HudSurface.TARGET_SILHOUETTE):
 		_draw_wire(f.target_wire, surface.target_silhouette_rect, "" if items.has(HudSurface.TARGET_PANEL) else f.target_name,
-				f.target_wire_alpha)
+				surface.wire_caption_size * s, f.target_wire_alpha)
 	if items.has(HudSurface.TRACKING) and f.tracking:
 		_brush.text("AUTO-TRACK", surface.tracking_pos, ANGLES_SIZE * s, HudLayout.AMBER, HORIZONTAL_ALIGNMENT_CENTER)
 	if items.has(HudSurface.STATUS) and not f.status_line.is_empty():
@@ -314,14 +314,14 @@ func _draw_speed(f: HudFrame, surface: HudSurface, s: float) -> void:
 # --- damage wireframes -----------------------------------------------------------------------------------------
 
 
-# A hull's damage wireframe (`HudWires`) fitted into `rect` at its own aspect, `gain` times as bright, with `caption` above;
+# A hull's damage wireframe (`HudWires`) fitted into `rect` at its own aspect, `gain` times as bright, with `caption` in `size` above;
 # nothing for no texture.
-func _draw_wire(texture: Texture2D, rect: Rect2, caption: String, alpha: float = 1.0, gain: float = 1.0) -> void:
+func _draw_wire(texture: Texture2D, rect: Rect2, caption: String, size: float, alpha: float = 1.0, gain: float = 1.0) -> void:
 	if texture == null or rect.size.x <= 0.0 or rect.size.y <= 0.0:
 		return
 	_canvas.draw_texture_rect(texture, wire_rect(rect, texture.get_size()), false, Color(gain, gain, gain, alpha))
 	if not caption.is_empty():
-		_brush.fitted(caption, rect.position + Vector2(0.0, -4.0), 15.0 * (rect.size.y / HudGaugesLayout.WIRE_PX.y), LINE_COLOR, rect.size.x)
+		_brush.fitted(caption, rect.position + Vector2(0.0, -4.0), size, LINE_COLOR, rect.size.x)
 
 
 ## The largest rect of `texture_size`'s aspect inside `rect`, centred in it.

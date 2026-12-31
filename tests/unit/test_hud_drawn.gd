@@ -133,6 +133,19 @@ func test_no_label_covers_an_arc_toward_who_hit_the_ship() -> void:
 		assert_gt(drawn.find(&"hit"), drawn.rfind(&"plate"), "over every label, cockpit %s" % cockpit)
 
 
+func test_the_cockpits_wireframe_is_named_as_large_as_the_drift_sphere_and_clear_of_the_lights() -> void:
+	var input: HudInput = _hud_input(true)
+	for lights: bool in [true, false]:
+		input.running_lights = lights
+		var frame: HudFrame = HudLayout.compute(input)
+		var boxes: Dictionary = {}
+		for box: Dictionary in (await _painted(frame, &"left")).text_boxes:
+			boxes[box["text"]] = box["rect"]
+		var you: Rect2 = boxes["YOU"]
+		assert_almost_eq(you.size.y, (boxes["DRIFT"] as Rect2).size.y, 0.01)
+		assert_gt((boxes["LIGHTS ON" if lights else "LIGHTS OFF"] as Rect2).position.x - you.end.x, 6.0, "a gap between the two")
+
+
 func test_no_text_is_smaller_than_eleven_pixels() -> void:
 	for view: Vector2 in [Vector2(1280.0, 720.0), Vector2(960.0, 540.0), Vector2(640.0, 360.0)]:
 		var input: HudInput = _hud_input(false, view)

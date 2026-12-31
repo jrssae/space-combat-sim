@@ -49,6 +49,7 @@ static func left_screen(size: Vector2) -> HudSurface:
 	var width: float = size.x / s  # in layout units
 	surface.items = [HudSurface.SPEED, HudSurface.HULL_BAR, HudSurface.FUEL_BAR, HudSurface.RUNNING_LIGHTS, HudSurface.DRIFT, HudSurface.OWN_SILHOUETTE]
 	surface.own_silhouette_rect = Rect2(Vector2(8.0, 22.0) * s, Vector2(minf(130.0, width * 0.38), 78.0) * s)
+	surface.wire_caption_size = 14.0  # as the drift sphere's across from it
 	surface.drift_radius_px = 38.0 * s
 	surface.drift_centre = Vector2(width - 8.0 - 38.0, 22.0 + 38.0) * s
 	surface.speed_pos = Vector2(width * 0.5, 164.0) * s

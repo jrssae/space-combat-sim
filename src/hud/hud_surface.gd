@@ -67,6 +67,8 @@ var drift_radius_px: float = 0.0
 var plates: Array[Rect2] = []
 var own_silhouette_rect: Rect2 = Rect2()
 var target_silhouette_rect: Rect2 = Rect2()
+## The size of the caption over a wireframe.
+var wire_caption_size: float = 15.0
 var hull_rect: Rect2 = Rect2()
 var fuel_rect: Rect2 = Rect2()
 var charge_rect: Rect2 = Rect2()
