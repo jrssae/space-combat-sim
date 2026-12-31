@@ -690,6 +690,19 @@ def hull_pieces(style: Style, full: bool = False) -> list[Piece]:
     return out
 
 
+def engine_slot() -> tuple[str, tuple[float, float, float], tuple[float, float], tuple[str, ...], dict[str, float]]:
+    """The starboard engine panel's opening as the plumes' mouth (``ea_shuttles.Craft.mouths``): a slot lower at its outer end."""
+    plate = shell_named("wing_plate")
+    hole = min(plate.slabs[-1].outlines, key=lambda o: float(np.ptp(o[:, 0])))[:, 2:]
+    (x0, y0), (x1, y1) = hole.min(axis=0), hole.max(axis=0)
+    inner, outer = (float(np.ptp(hole[np.abs(hole[:, 0] - x) < 0.01][:, 1])) for x in (x0, x1))
+    return ("r_slot", (float(0.5 * (x0 + x1)), float(0.5 * (y0 + y1)), float(plate.bounds()[1][2])), (float(0.5 * (x1 - x0)), 0.25 * (inner + outer)), ("r",),
+            {"corner_m": 0.12, "taper": outer / inner})
+
+
+ENGINE_SLOT = engine_slot()
+
+
 def anchors_of(name: str) -> dict[str, Anchor]:
     """The hardpoints a piece carries, read off the table."""
     if name == "hood":

@@ -88,7 +88,7 @@ offset. Main pods and retro pods mirror across x; the centreline nose ports do n
 | Inertia; RCS torque | (10.6, 11.4, 7.6) x 10⁶ kg m²; (9.3, 10.0, 6.7) MN m |
 | Hull points (`loadouts.json`) | 250 |
 | Guns | none |
-| Plumes | pink-white, from the two main nozzles at 3.2 times the Starfury's size (`main_plume_scale`: 1.28 m across the root, 8.3 m long), retros and RCS as every small craft |
+| Plumes | pink-white, one from each of the six nozzles in its own size (`mouths[]`; `main_plume_scale` 3.2), retros and RCS as every small craft |
 
 ## Compare command
 
@@ -176,7 +176,7 @@ docking ports; Q97's nose and wing-root thruster ports; the ShipSpec and catalog
 - Q89's lamps: nine a side, still 0.28 m across at 93 % of the chord, but the wing is now 0.7 to 1.3 m thick and hid a row on
   its upper face from ahead, abeam and below. Each lamp is now a low lens (0.1 m proud) on the upper face and another on the
   lower, so the row reads from every side without thickening the wing's outline.
-- All six throats glow (the reference has six nozzles; the plumes still come from the two main ones).
+- All six throats glow (the reference has six nozzles), and each has its plume; the thrust acts at the two main ones.
 - The atlas texel is 4.97 cm, so `CentauriShuttleTests.TEXEL_MAX` in `test_centauri_minbari_craft.py` is 0.05 (as the Flyer's).
 
 Sheets: `references/screenshots/M10-T97 civilian rebuild/centauri_shuttle/` (`compare_visual/compare_visual.png`,

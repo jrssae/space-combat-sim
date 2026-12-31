@@ -46,6 +46,7 @@ from ..parts import layouts, saturn_bridge
 from ..parts import saturn as sp
 from ..parts import saturn_bait as bait
 from ..parts import saturn_lead as sl
+from ..parts.mouths import BOTH, mouth
 from ..parts.propulsion import pilot_tags
 from ..parts.saturn import CENTRE, RIGHT, Piece
 from ..parts.turret import TurretSpec, write_turret
@@ -53,7 +54,7 @@ from ..styles import Style
 from ..styles.ea_civilian import EA_CIVILIAN
 from .saturn_bait_turrets import RIGS as BAIT_RIGS
 
-GENERATOR_VERSION = 4  # 2: textured meshes (M5-T27); 3: the manifest's collision pieces (M7-T03); 4: the standard cargo box, its rail the ship's
+GENERATOR_VERSION = 5  # 2: textured meshes (M5-T27); 3: the manifest's collision pieces (M7-T03); 4: the standard cargo box, its rail the ship's; 5: the bell's mouth
 ATLAS_PX = 4096  # Q129: the Saturns build to the cruiser class's atlas
 SHIP_CLASS = "cruiser"  # Q129: the capital-ship recipe's cruiser row (Q38): its low texture set a mip level down
 BOX_TEXEL_M = 0.05  # the cargo box's texel on a 4 096 px atlas, the same on every Saturn (finer than any of their hulls')
@@ -528,6 +529,8 @@ def hardpoints(v: Variant, everything: list[Piece], chunks: list[dict[str, Any]]
             "main": {"position": _r(main - offset), "exhaust": [0.0, 0.0, 1.0], "radius": round(sp.MAIN_RADIUS * v.engine_scale, 5)},
             "retro": {"position": _r(retro - offset), "exhaust": [0.0, 0.0, -1.0], "radius": sp.RETRO_RADIUS},
         })
+    bell_r = (0.95 + sp.MAIN_RADIUS) * v.engine_scale  # the one round bell the two pods' halves share
+    mouths = [mouth("bell", np.array([0.0, 0.0, length]) - offset, (bell_r, bell_r), BOTH)]
     rcs = [
         {"name": name, "pod": "l" if pos[0] < 0.0 else "r", "position": _r(pos - offset), "exhaust": _r(ex),
          "tags": pilot_tags(pos, ex, com)}
@@ -559,6 +562,7 @@ def hardpoints(v: Variant, everything: list[Piece], chunks: list[dict[str, Any]]
         "muzzles": [],
         "pods": pods,
         "rcs": rcs,
+        "mouths": mouths,
         "collision": collision,
         "nav_lights": nav_lights(v, everything, offset),
         "turrets": turrets,

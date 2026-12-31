@@ -128,6 +128,9 @@ def throat_r() -> float:
 
 
 ENGINE_EXIT_R = throat_r()
+# The three round nozzles, a plume each (``ea_shuttles.Craft.mouths``): the middle one is two pods'.
+MOUTHS = (("r_engine", (ENGINE_X, ENGINE_Y, float(nozzle()[1][2])), (ENGINE_EXIT_R, ENGINE_EXIT_R), ("r",), {}),
+          ("middle", (0.0, ENGINE_Y, float(nozzle()[1][2])), (ENGINE_EXIT_R, ENGINE_EXIT_R), ("cl", "cr"), {}))
 
 
 def rim_y(z: float) -> float:

@@ -42,6 +42,8 @@ var nozzle_arms: PackedVector3Array = []
 var nozzle_radii: PackedFloat64Array = []
 ## Cosmetic RCS nozzles for effects (decision D14): `name`, `pod`, `position`, `exhaust`, `tags` (PackedStringArray).
 var rcs_nozzles: Array[Dictionary] = []
+## The openings the main nozzles' exhaust leaves by, where the hardpoints describe them (`mouths[]`): the plumes', never a force's.
+var mouths: Array[NozzleMouth] = []
 
 # Per group, sums over its nozzles of the unit thrust direction and of `r × (-exhaust)`: the force and torque
 # per newton of nozzle thrust, so the model can scale them by level × thrust instead of looping every tick.
@@ -130,6 +132,7 @@ static func from_dict(hardpoints: Dictionary, p_center_of_mass: Vector3) -> Thru
 		layout._append_nozzle(record)
 	layout._build_group_axes()
 	layout._read_rcs(hardpoints.get("rcs"))
+	layout.mouths = NozzleMouth.read_all(hardpoints.get("mouths"), layout.nozzle_names)
 	layout.valid = true
 	return layout
 
@@ -226,6 +229,11 @@ func _read_rcs(rcs: Variant) -> void:
 			"retro_pod": pod_names.find(pod) if tags.has(ThrusterGlowLevels.RETRO_TAG) else -1,
 			"swing": _swing(entry.get("vector")),
 		})
+
+
+## Whether nozzle `index`'s plume leaves by described mouths (`mouths`), so it draws no round one of its own.
+func drawn_by_mouths(index: int) -> bool:
+	return mouths.any(func(mouth: NozzleMouth) -> bool: return mouth.nozzles.has(index))
 
 
 ## Whether an RCS port draws pod `pod_index`'s braking thrust, so the pod's own retro nozzle draws none (M10 Q97).

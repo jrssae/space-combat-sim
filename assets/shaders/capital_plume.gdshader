@@ -36,6 +36,8 @@ void vertex() {
 	square = step(1.5, engine.r);
 	engine.r -= 2.0 * square;
 	part = UV;
+	// A rectangular mouth's light has its outline: the circle's corners go out onto the square's sides.
+	VERTEX.xz /= mix(1.0, max(max(abs(VERTEX.x), abs(VERTEX.z)) / max(length(VERTEX.xz), 1e-6), 0.5), square);
 	float thrust = thrust_of(engine);
 	if (part.x > 0.5) {
 		float taper = 0.95 + 0.25 * part.y - 0.75 * part.y * part.y;  // a round end, not a point
@@ -43,7 +45,6 @@ void vertex() {
 		VERTEX.y *= mix(0.3, 1.0, thrust);
 		VERTEX *= step(DARK, thrust);
 	} else {
-		VERTEX.xz /= mix(1.0, max(max(abs(VERTEX.x), abs(VERTEX.z)) / max(length(VERTEX.xz), 1e-6), 0.5), square);
 		VERTEX *= step(DARK, engine.a);
 	}
 	at = VERTEX;
@@ -88,7 +89,12 @@ void fragment() {
 		// beyond either end, and the light would grow without limit there (a white flash with a black middle).
 		float along = clamp(part.y, 0.0, 1.0);
 		vec2 across = normalize(way.xz + vec2(1e-6));
-		float middle = abs(dot(normalize(at.xz + vec2(1e-6)), across));  // 1 where the line of sight crosses the tail's axis
+		vec2 rim = normalize(at.xz + vec2(1e-6));
+		float middle = abs(dot(rim, across));  // 1 where the line of sight crosses the tail's axis
+		if (square > 0.5) {  // how far it passes from the axis, of how far the rectangle reaches that way
+			float off = abs(rim.x * across.y - rim.y * across.x) / max(abs(rim.x), abs(rim.y)) / (abs(across.x) + abs(across.y));
+			middle = sqrt(max(1.0 - off * off, 0.0));
+		}
 		float side = length(way.xz) / max(length(vec3(way.x, way.y * slender, way.z)), 1e-6);  // 0 looking straight along it
 		float left = 1.0 - along;
 		float light = pow(middle, 5.0) * exp(-3.2 * along) * left * smoothstep(0.0, 0.45, side);

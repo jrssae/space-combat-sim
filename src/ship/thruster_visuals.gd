@@ -18,10 +18,8 @@ extends MultiMeshInstance3D
 ##
 ## The plumes are transparent meshes, so they draw after the opaque hulls and are hidden behind the hull by its depth (§7.2).
 ##
-## Wiring (Main, M1-T15, does this; the node does not know the Ship class). Add the node as a child of the ship body
-## so node-local is ship-local, then:
-##
-##     visuals.setup(layout, ship.get_flight_output)    # a Callable returning the latest FlightOutput, or null
+## Wiring: a child of the ship body, so node-local is ship-local; then `visuals.setup(layout, ship.get_flight_output)`, a Callable
+## returning the latest FlightOutput, or null.
 ##
 ## Each frame (`frame_update`, from the `FramePasses` plumes pass, M4-T36) the levels come from the output through
 ## `ThrusterGlowLevels` (pod nozzles from the post-trim `main_levels` / `retro_levels`, RCS nozzles from the strongest of their
@@ -40,12 +38,14 @@ extends MultiMeshInstance3D
 ## hull's plume clears its own bell. A smaller nozzle keeps the Starfury's plume. An RCS port with no `radius` of its own grows
 ## with the hull's biggest main nozzle, so a freighter's attitude jets show at its size.
 ##
+## A ship whose hardpoints describe its openings (`mouths[]`) draws its main plumes there, in their shape (`MouthPlumes`); its nozzles keep
+## their places here, their levels and their lights.
+##
 ## Lights: each main pod nozzle also owns a `LightEmitter` (`NozzleLights`); `own_ship` (the player's) gives them the picker's
 ## top priority. The shared meshes and materials are `PlumeMeshes`.
 ##
-## Ports with more to them (M10 Q97): an RCS port that names a `radius` draws a plume that size; one tagged `retro` draws its
-## pod's braking thrust, and that pod's own retro nozzle then draws none; a vectored port (`swing` limits) turns its plume
-## against the side thrust asked of it, smoothed like the levels, and holds its last direction while it fades.
+## Ports with more to them: an RCS port that names a `radius` draws a plume that size; one tagged `retro` draws its pod's braking thrust, and
+## that pod's own retro nozzle then draws none; a vectored port (`swing` limits) turns its plume against the side thrust asked of it.
 ##
 ## The plumes ride with the interpolated hull (children of the ship, or this node's instances); only their scale, their alpha and
 ## whether their meshes show change per frame, so a plume is at its nozzle from its first frame. How it looks is (H).
@@ -69,6 +69,7 @@ const CORE_DIAMETER_PER_RADIUS: float = PlumeMeshes.CORE_DIAMETER_PER_RADIUS
 const MIN_RADIUS_FRACTION: float = 0.6
 ## Floats per instance in the multimesh buffer: a 3x4 transform and a colour.
 const STRIDE: int = 16
+const BY_MOUTHS: int = 2
 ## A plume this close to its target level counts as there (M4-T36): about a thousandth of a millimetre on a main plume.
 const SETTLE_LEVEL: float = 1e-4
 ## The Starfury's nozzle radii, m (its hardpoints): the plume sizes below are drawn from these.
@@ -123,8 +124,9 @@ var _cores: Array[MeshInstance3D] = []
 var _lengths: PackedFloat64Array = PackedFloat64Array()
 var _radii: PackedFloat64Array = PackedFloat64Array()
 var _levels: PackedFloat64Array = PackedFloat64Array()
-# One entry per plume: 0 for a nozzle that only lights (`main_plumes` off).
+# One entry per plume: 0 for a nozzle that only lights (`main_plumes` off), `BY_MOUTHS` for one whose plume `_mouths` draws.
 var _drawn: PackedByteArray = PackedByteArray()
+var _mouths: Array[MouthPlumes] = []
 # Vectored plumes: their index, the limits and neutral exhaust of each, and where each points now.
 var _swing_plumes: PackedInt32Array = PackedInt32Array()
 var _swing_limits: Array[PackedFloat64Array] = []
@@ -239,6 +241,10 @@ func setup(layout: ThrusterLayout, output_source: Callable) -> void:
 			_swing_exhausts.append(entry["exhaust"])
 			_swings.append(Vector2.ZERO)
 		_add_plume(RCS_PREFIX + str(entry["name"]), entry["position"], entry["exhaust"], rcs_length_m * radius / rcs_radius_m, radius)
+	if main_plumes and not dark and not layout.mouths.is_empty():
+		_mouths = MouthPlumes.on(self, layout, main_radius_m / REFERENCE_MAIN_NOZZLE_M, main_length_m, glow_color)
+		for i: int in layout.nozzle_count():
+			_drawn[i] = BY_MOUTHS if layout.drawn_by_mouths(i) else _drawn[i]
 	if instanced:
 		_build_multimesh()
 	if retro_glow_color.a > 0.0:
@@ -313,7 +319,7 @@ func plume_length(index: int) -> float:
 func glow_shown(index: int) -> bool:
 	if _drawn[index] == 0:
 		return false
-	return _levels[index] >= hide_below if instanced else _cones[index].visible
+	return _levels[index] >= hide_below if instanced or _drawn[index] == BY_MOUTHS else _cones[index].visible
 
 
 ## Smoothed level 0..1 of the plume at `index`; what its length, radius and alpha are drawn from.
@@ -356,9 +362,7 @@ func light_count() -> int:
 func advance(delta: float) -> void:
 	if _layout == null:
 		return
-	var output: FlightOutput = null
-	if _output_source.is_valid():
-		output = _output_source.call() as FlightOutput
+	var output: FlightOutput = _output_source.call() as FlightOutput if _output_source.is_valid() else null
 	if _settled and _same_output(output):
 		return  # every plume holds its target: nothing moves
 	var targets: PackedFloat64Array = ThrusterGlowLevels.targets(_layout, output)
@@ -377,8 +381,6 @@ func advance(delta: float) -> void:
 		_apply(i)
 	_nozzle_lights.shine(_levels)
 	_upload()
-	if _halos != null:
-		_halos.shine(_levels)
 	_settled = settled
 	if settled:
 		_note_output(output)
@@ -386,9 +388,7 @@ func advance(delta: float) -> void:
 
 ## Where the vectored plume at `index` points now, in this node's frame; its fixed exhaust for any other plume.
 func plume_direction(index: int) -> Vector3:
-	if instanced:
-		return _bases[index].basis.y
-	return _plumes[index].basis.y
+	return _bases[index].basis.y if instanced else _plumes[index].basis.y
 
 
 # Turns every vectored plume toward the side thrust asked now; true once each is there.
@@ -415,7 +415,7 @@ func _swing(output: FlightOutput, delta: float) -> bool:
 	return there
 
 
-## Whether every plume holds its target and the plumes are left alone until the output changes (M4-T36).
+## Whether every plume holds its target and is left alone until the output changes.
 func is_settled() -> bool:
 	return _settled
 
@@ -428,18 +428,11 @@ func reset() -> void:
 		_apply(i)
 	_nozzle_lights.put_out()
 	_upload()
-	if _halos != null:
-		_halos.shine(_levels)
 
 
-## A basis whose +Y axis is `exhaust` (`PlumeMeshes.plume_basis`).
-static func plume_basis(exhaust: Vector3) -> Basis:
-	return PlumeMeshes.plume_basis(exhaust)
-
-
-## The shared unit cone (`PlumeMeshes.cone_mesh`).
-static func cone_mesh() -> ArrayMesh:
-	return PlumeMeshes.cone_mesh()
+## The plumes of the openings its hardpoints describe; none for a ship of round nozzles.
+func mouth_plumes() -> Array[MouthPlumes]:
+	return _mouths
 
 
 func _add_plume(plume_name: String, at: Vector3, exhaust: Vector3, length: float, radius: float, lit: bool = false,
@@ -511,11 +504,11 @@ func _apply(index: int) -> void:
 		_buffer[b + 12] = _colors[index].r
 		_buffer[b + 13] = _colors[index].g
 		_buffer[b + 14] = _colors[index].b
-		_buffer[b + 15] = level if level >= hide_below and _drawn[index] != 0 else 0.0
+		_buffer[b + 15] = level if level >= hide_below and _drawn[index] == 1 else 0.0
 		return
 	# The meshes hide, never the node they hang from: the engine leaves a hidden branch at the pose it was last drawn with, and a
 	# mesh that shows between two ticks would be drawn there for a frame, wherever the ship was then.
-	var lit: bool = level >= hide_below and _drawn[index] != 0
+	var lit: bool = level >= hide_below and _drawn[index] == 1
 	_cones[index].visible = lit
 	_cores[index].visible = lit
 	_cones[index].scale = Vector3(radius, _lengths[index] * shown, radius)
@@ -542,6 +535,10 @@ func _build_multimesh() -> void:
 
 func _upload() -> void:
 	_shine_drive()
+	if _halos != null:
+		_halos.shine(_levels)
+	for shaped: MouthPlumes in _mouths:
+		shaped.shine(_levels, hide_below)
 	if instanced and multimesh != null and multimesh.instance_count > 0:
 		MultiMeshUpload.set_buffer(multimesh, _buffer)
 
@@ -587,6 +584,9 @@ func _clear() -> void:
 	if _halos != null:
 		_halos.free()
 		_halos = null
+	for shaped: MouthPlumes in _mouths:
+		shaped.free()
+	_mouths.clear()
 	_lengths.clear()
 	_radii.clear()
 	_drawn.clear()

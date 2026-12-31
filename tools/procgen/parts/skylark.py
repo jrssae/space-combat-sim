@@ -197,6 +197,7 @@ NACELLE_EXIT_R = round(float(0.5 * (_bell()[1][0] - _bell()[0][0])), 3)
 NACELLE_INTAKE_R = round(float(0.5 * (_intake()[1][0] - _intake()[0][0])), 3)
 THROAT_Z = float(_bell()[0][2])
 CONE_BORE_R = 1.7  # the centre engine's bore floor lies inside this radius (its wall 1.0 to 1.5 m)
+CONE_MOUTH_R, CONE_EXIT_Z = 0.86, float(_box(entry_named("cone")[0])[1][2])  # the bore's own radius and where it opens
 CONE_RIM_Z = 57.3  # the bore wall runs aft of this to the rim at z 59.2
 GLOW = "nozzle_throat"  # the engines' glowing floors
 

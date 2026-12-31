@@ -693,6 +693,8 @@ def collar_meshes(nozzle: dict, dark: Material, metal: Material, full: bool = Fa
 NOZZLE_X, NOZZLE_Y = measured()["nozzles"][0]["axis"]  # the main nozzle either side of the stern column: the thrust line
 NOZZLE_EXIT_Z = measured()["nozzles"][0]["bell"]["z"][1]
 NOZZLE_EXIT_R = measured()["nozzles"][0]["bell"]["inner"][-1][1]
+# The three round nozzles each side, a plume each (``ea_shuttles.Craft.mouths``).
+MOUTHS = tuple((f"r_{k}", (*n["axis"], n["bell"]["z"][1]), (n["bell"]["inner"][-1][1],) * 2, ("r",), {}) for k, n in enumerate(measured()["nozzles"]))
 
 
 def engine_pieces(style: Style, full: bool = False) -> list[Piece]:

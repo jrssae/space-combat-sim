@@ -61,6 +61,13 @@ plus `turrets[]`. Vectors are `[x, y, z]` in the centred body frame, rounded to 
 - `muzzles`: an empty array. The parser requires the key; turrets carry their own barrels.
 - `rcs[]`, each `{"name", "pod", "position", "exhaust", "tags"}`, cosmetic ports for plume glow. `tags` holds pilot terms
   from `parts.propulsion.pilot_tags` (`sway_left`, `heave_up`, `yaw_right`, ...); `pod` names the pod it belongs to.
+- `mouths[]` (`parts/mouths.py`; fighters too), only where the main nozzles are not one round opening a pod: a slot, an oval, twin bores, a
+  bell two pods share, a nozzle no pod stands for. Each `{"name", "position", "exhaust", "half_m": [half width, half height],
+  "of": ["l_main", ...]}` with, where it needs them, `corner_m` (a rectangle with corners of that radius; without it an oval), `taper` (the
+  right end's height over the left's, seen from astern) and `up` (the way its height runs). The game draws one plume of that outline at each,
+  as bright as the nozzles in `of` burn on average, and none at `pods[]`. List every opening the mains feed. The thrust stays at `pods[]`.
+  `.venv/bin/python -m tools.refview.nozzle_outlines <asset>` compares a ship's plumes with the nozzles its model shows from astern, and
+  `test_nozzle_outlines.py` does it for every ship.
 - `collision[]`, each `{"name", "type": "box", "position", "size", "basis"}` or `{"name", "type": "capsule",
   "position", "radius", "height", "axis": "z", "basis"}`, also the hit volumes. Coverage test as the raider's, scaled:
   at least 97 % of the visible surface samples inside the primitives inflated by one sample spacing, and no primitive

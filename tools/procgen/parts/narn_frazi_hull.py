@@ -24,6 +24,7 @@ MUZZLE = source.MUZZLE
 RETRO_AT, RETRO_RADIUS_M = (1.845, -0.211, 6.93), 0.23
 NOZZLE_AT, NOZZLE_HALF_M = (1.673, 0.54, 15.25), (0.565, 0.21)
 NOZZLE_FLOOR_Z = 14.80
+NOZZLE_MOUTH_HALF_M, NOZZLE_LEAN_DEG = (0.72, 0.343), -5.0  # its flare's round-ended mouth, and how far the right one's width turns from level
 ENGINE_FRONT_Z = 12.95
 JET_UP_AT, JET_DOWN_AT, JET_RADIUS_M = (1.76, 1.26, 14.47), (1.68, -0.19, 14.47), 0.11  # the mouth of their housings
 # The outline's outer edge, (z, x): the forward prong's tip, the wing's corner, the aft prong's end inside the fin.

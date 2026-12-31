@@ -37,13 +37,14 @@ from ..core.geometry import Mesh
 from ..core.manifest import build_manifest, write_manifest
 from ..parts import Part, mass_centroid, skylark_bridge, total_mass
 from ..parts import skylark as sp
+from ..parts.mouths import BOTH, mouth
 from ..parts.propulsion import pilot_tags
 from ..parts.turret import write_turret
 from ..styles.ea_civilian import ea_civilian, with_canopy
 
 ASSET_ID = "skylark_transport"
 FAR_CLASS = "cruiser"  # the class whose far triangles the far mesh takes (the hull has no class budget of its own)
-GENERATOR_VERSION = 3  # 2: textured meshes (M5-T27); 3: measured off the reference (M10-T97)
+GENERATOR_VERSION = 4  # 2: textured meshes (M5-T27); 3: measured off the reference (M10-T97); 4: the engines' mouths
 OBJ_NAME = f"{ASSET_ID}.obj"
 HARDPOINTS_NAME = "hardpoints.json"
 
@@ -205,6 +206,10 @@ def hardpoints(everything: list[cv.Piece], chunks: list[dict[str, Any]], offset:
             rcs.append({"name": n, "pod": "l" if p[0] < -1e-6 else "r", "position": _r(p - offset), "exhaust": _r(e),
                         "tags": pilot_tags(p, e, com)})  # fmt: skip
 
+    # A round bell on each nacelle, and the small bore in the tail's middle, which burns with both.
+    mouths = [mouth(s, by_name[f"nacelle_{s}"].anchor("main").position - offset, (sp.NACELLE_EXIT_R, sp.NACELLE_EXIT_R), (s,)) for s in BOTH]
+    mouths.append(mouth("middle", np.array([*sp.CAPSULE_AXIS, sp.CONE_EXIT_Z]) - offset, (sp.CONE_MOUTH_R, sp.CONE_MOUTH_R), BOTH))
+
     collision = []
     for part in parts:
         for shape in part.collision:
@@ -231,6 +236,7 @@ def hardpoints(everything: list[cv.Piece], chunks: list[dict[str, Any]], offset:
         "muzzles": [],
         "pods": pods,
         "rcs": rcs,
+        "mouths": mouths,
         "collision": collision,
         "nav_lights": nav_lights(by_name, offset, length),
         "turrets": turrets,

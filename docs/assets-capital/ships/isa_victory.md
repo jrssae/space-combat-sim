@@ -102,7 +102,7 @@ hole between the blade and the neck, two leaves in it that meet in a seam, and a
 
 `square` on an engine's `throat` makes its light a rectangle, as in the stills.
 
-`mouth_up` on an engine's hardpoint leans its light with the pod (`CapitalPlumes.seat_basis`); without it a mouth stands upright.
+`mouth_up` on an engine's hardpoint leans its light with the pod (`PlumeMeshes.seat_basis`); without it a mouth stands upright.
 
 ### In the game
 

@@ -203,7 +203,7 @@ class ShuttleChecks:
     def test_hardpoints_schema(self) -> None:
         keys = {"asset_id", "generator_version", "frame", "units", "length_m", "span_m", "height_m", "mass_kg",
                 "inertia_estimate_kg_m2", "center_of_mass", "cockpit_camera", "chase_anchor", "muzzles", "pods", "rcs",
-                "collision", "nav_lights", "turrets", "docking_ports", "chunks"}  # fmt: skip
+                "collision", "nav_lights", "turrets", "docking_ports", "chunks", "mouths"}  # fmt: skip
         self.assertEqual(set(self.hp), keys | ({"screens"} if self.CRAFT.cabin else set()))
         self.assertEqual((self.hp["muzzles"], self.hp["turrets"]), ([], []), "unarmed")
         self.assertGreater(self.hp["mass_kg"], 0.0)
