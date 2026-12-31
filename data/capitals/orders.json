@@ -23,7 +23,7 @@
     "escort": "Copy. Covering you.",
     "hold": "Copy. Holding position.",
     "jump": "Copy. Opening a jump point.",
-    "jump_fade": "Copy. Leaving normal space.",
+    "jump_fade": "Copy. Fading to hyperspace.",
     "jump_wait": "Copy. Recovering our fighters, then jumping.",
     "jump_charging": "Negative. Jump engines are still charging.",
     "jump_call": "All ships: jumping now. Follow if able.",

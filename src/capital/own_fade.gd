@@ -17,7 +17,7 @@ signal went_through(ship: CapitalShip)
 signal came_back(ship: CapitalShip)
 
 enum Stage { HERE, CALLED, LEAVING, FADING, AWAY, ARRIVING }
-const STAGE_NAMES: Array[String] = ["here", "called", "getting away", "fading out", "away", "fading in"]
+const STAGE_NAMES: Array[String] = ["here", "called", "getting away", "fading to hyperspace", "away", "fading in"]
 const CALL_EVERY_S: float = 0.5
 ## Something stands where it went: it comes back this many of its own heights further up, at most `STEPS_UP` times.
 const STEP_UP_HEIGHTS: float = 2.5
@@ -140,7 +140,7 @@ func _step_call(delta: float) -> void:
 		_call_s = 0.0
 		if _is_ready():
 			_get_away()
-			said.emit("fade out: getting away first")
+			said.emit("fade to hyperspace: getting away first")
 
 
 func _step_leaving() -> void:
@@ -148,7 +148,7 @@ func _step_leaving() -> void:
 		stay()
 	elif PhaseTransit.attach(services.world).stage_of(ship) == PhaseTransit.Stage.OUT:
 		_enter(Stage.FADING)
-		said.emit("fading out")
+		said.emit("fading to hyperspace")
 
 
 func _is_ready() -> bool:

@@ -59,7 +59,7 @@ func test_a_ring_shows_only_what_the_hull_has() -> void:
 		if not NO_JUMP_POINT.has(type):
 			expected.append("JUMP POINT")
 		elif FADES.has(type):
-			expected.append("FADE OUT")
+			expected.append("FADE TO HYPERSPACE")
 		if LAYS_MINES.has(type):
 			expected.append("MINES")
 		if OPENS_HOLD.has(type):

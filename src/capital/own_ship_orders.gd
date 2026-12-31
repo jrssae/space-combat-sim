@@ -287,7 +287,7 @@ func order_fade(order: int) -> bool:
 		done = "called off"
 	elif fade.stage == OwnFade.Stage.CALLED:
 		done = "called, the ship goes when its fighters are close"
-	_say("fade out: %s" % (done if why.is_empty() else why))
+	_say("fade to hyperspace: %s" % (done if why.is_empty() else why))
 	return why.is_empty()
 
 
@@ -398,7 +398,7 @@ func _register_console() -> void:
 				"doc": "The HUD's rows: what share of the turrets and interceptors works, the turrets' order "
 				+ "and how many hold a target, each wing's fighters left and its order, the mines laid, the jump point"},
 		&"jump": {"get": _jump_line, "doc": "Its own jump point: open, how long it waits and who follows; the jump under way; or the drive's charge"},
-		&"fade": {"get": _fade_line, "doc": "How its fade stands: here, called (how many fighters are close), getting away, fading out, away or fading in"},
+		&"fade": {"get": _fade_line, "doc": "How its fade stands: here, called (how many fighters are close), getting away, fading to hyperspace, away or fading in"},
 		&"hold": {"get": func() -> String: return flown().poses.describe() if flown() != null and flown().poses != null and flown().poses.opens_by_order() else "none",
 				"doc": "Its hold, for a hull that opens one: closed, opening, open or closing, and what it waits for"},
 		&"pods": {"get": pods.describe, "doc": "A freighter's cargo pods with guns inside: shut, opening, open or shutting, and how many are left"},
