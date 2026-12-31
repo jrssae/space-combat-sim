@@ -12,12 +12,10 @@ from tools.refview import nozzle_outlines as no
 
 SHAPE = 0.84  # how alike a plume's outline and its nozzle's must be at one size, overlap over union: a circle on a two to one slot has 0.6
 WIDTH = (0.6, 2.3)  # a plume's width over its throat's: a bell's mouth is up to twice its throat
-OFF = 0.15  # how far a plume may stand from its nozzle's middle, in nozzle radii
-# Ships whose nozzle is not one opening the plume could copy; their looks wait for a decision.
-OPEN_QUESTIONS = {
-    "raider_fighter": "its light shines through louvers above and below each nacelle, its plume leaves the nacelle's round end",
-    "brakiri_bokmai": "an oval dome stands out of an open cup, with no throat",
-    "isa_victory": "a flat plate between two strips of light, its plume the plate's rectangle",
+OFF = 0.2  # how far a plume may stand from its nozzle's middle, in nozzle radii (a cup with a ragged rim, as the Bokmai's, has no sharp middle)
+# Ships whose plume is not to copy what the model lights, and why.
+KEPT = {
+    "isa_victory": "its plume is approved as it is: the rectangle of the plate between the engine's two strips of light",
 }
 
 
@@ -27,7 +25,7 @@ def _report(item: tuple[str, float]) -> no.Report:
 
 class ModelTests(unittest.TestCase):
     def test_every_plume_has_its_nozzles_outline_and_every_nozzle_its_plume(self) -> None:
-        ships = {a: s for a, s in no.ships().items() if a not in OPEN_QUESTIONS}
+        ships = {a: s for a, s in no.ships().items() if a not in KEPT}
         if not ships:
             self.skipTest("no ship is generated (scripts/gen_assets.sh)")
         with ProcessPoolExecutor(max_workers=2) as pool:

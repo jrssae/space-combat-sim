@@ -41,11 +41,12 @@ from ..parts import brakiri_bokmai_cockpit as cockpit
 from ..parts import brakiri_bokmai_windows as windows
 from ..parts import layouts, mass_centroid, total_mass
 from ..parts.cabin_kit import cleared
+from ..parts.mouths import mouth
 from ..parts.propulsion import pilot_tags
 from ..styles.brakiri import BRAKIRI, BRAKIRI_POD, WINDOW_SRGB, YELLOW_SRGB, _lin
 
 ASSET_ID = "brakiri_bokmai"
-GENERATOR_VERSION = 3  # 2: textured meshes (M5-T27); 3: measured off the reference, the Avioki's look (M10-T97)
+GENERATOR_VERSION = 4  # 2: textured meshes (M5-T27); 3: measured off the reference, the Avioki's look (M10-T97); 4: the cups its plumes leave
 OBJ_NAME = f"{ASSET_ID}.obj"
 HARDPOINTS_NAME = "hardpoints.json"
 SHIP_CLASS = "cruiser"
@@ -224,6 +225,8 @@ def hardpoints(pieces: list[cv.Piece], chunks: list[dict[str, Any]], offset: np.
         "chase_anchor": {"position": cv.r((0.0, CHASE_ANCHOR_SHARE[0] * length, CHASE_ANCHOR_SHARE[1] * length))},
         "muzzles": [],
         "pods": pods,
+        "mouths": [mouth(f"{pod}_cup", np.array(bp.CUP_MOUTH) * (flip, 1.0, 1.0) - offset, bp.CUP_MOUTH_HALF_M, (pod,))
+                   for pod, flip in (("l", -1.0), ("r", 1.0))],
         "rcs": rcs,
         "collision": cv.collision_json(parts, offset),
         "nav_lights": nav_lights(by_name, offset, length),

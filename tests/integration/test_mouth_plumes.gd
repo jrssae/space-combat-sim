@@ -7,7 +7,7 @@ const DT: float = 1.0 / 60.0
 const STEPS: int = 90
 ## Ships whose openings are not a round nozzle a pod.
 const SHAPED: Array[StringName] = [&"ea_shuttle", &"ea_survey_shuttle", &"ea_atmo_shuttle", &"centauri_shuttle", &"narn_frazi", &"drazi_sky_serpent", &"skylark_transport",
-		&"saturn_3_freighter", &"saturn_4_transport", &"saturn_4_tanker", &"saturn_8_transport", &"saturn_8_tanker"]
+		&"saturn_3_freighter", &"saturn_4_transport", &"saturn_4_tanker", &"saturn_8_transport", &"saturn_8_tanker", &"raider_fighter", &"brakiri_bokmai"]
 
 var output: FlightOutput = null
 

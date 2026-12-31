@@ -1,7 +1,7 @@
 """Every ship's plumes against the nozzles on its model, seen from astern: how many there are, where, how big and what shape.
 
 ``python3 -m tools.refview.nozzle_outlines [asset ...]`` prints a table. A nozzle is what the model shows from astern in its throat's
-material (its nozzle's metal where it has no throat), in pieces that touch; a plume is the outline the game draws at its opening
+material (its nozzle's metal where no throat faces astern), in pieces that touch; a plume is the outline the game draws at its opening
 (``src/ship/thruster_visuals.gd``, ``mouth_plumes.gd``, ``capital_plumes.gd``). Only ships that draw main plumes are compared."""
 
 from __future__ import annotations
@@ -25,7 +25,8 @@ SPECS = ROOT / "assets" / "ships"
 REFERENCE_NOZZLE_M, REFERENCE_PLUME_M = 0.43, 0.4  # ThrusterVisuals: the Starfury's nozzle and its plume, whose size a smaller nozzle's keeps
 PX = 480  # pixels across the nozzles of one ship's widest view
 THROAT = re.compile("throat|drive_core")
-METAL = re.compile("nozzle|bell")
+METAL = re.compile("nozzle|bell|engine_dome")
+VANES = re.compile("vane$")  # the slats across an opening: the nozzle is seen through them
 JOIN_SHARE = 0.04  # two pieces of one throat may stand this far apart, in plume radii (a bar or a rib across it)
 DEEP = 12.0  # light further ahead of the foremost plume than this, in the biggest plume's radii, is no nozzle's
 SMALL_SHARE = 0.15  # a piece smaller than this against the ship's smallest plume is no nozzle
@@ -174,15 +175,22 @@ def _faces(folder: Path) -> tuple[np.ndarray, np.ndarray]:
     return obj.vertices[obj.faces], np.asarray(obj.face_materials, dtype=object)
 
 
+def _facing_aft(tris: np.ndarray) -> np.ndarray:
+    normal = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+    return normal[:, 2] > 0.5 * np.linalg.norm(normal, axis=1)
+
+
 def compare(asset: str, root: Path = BUILT, scale: float = 1.0) -> Report:
     """Every nozzle ``asset``'s model shows from astern against its plumes."""
     folder = root / asset
     plumes = plumes_of(json.loads((folder / "hardpoints.json").read_text(encoding="utf-8")), scale)
     tris, names = _faces(folder)
+    solid = np.array([not VANES.search(n) for n in names])
+    tris, names = tris[solid], names[solid]
     corners = np.concatenate([p.outline for p in plumes])
     biggest = max(p.reach() for p in plumes)
     throat = np.array([bool(THROAT.search(n)) for n in names])
-    lit = throat if throat.any() else np.array([bool(METAL.search(n)) for n in names])
+    lit = throat if (throat & _facing_aft(tris)).any() else np.array([bool(METAL.search(n)) for n in names])
     lit &= tris[:, :, 2].min(axis=1) > min(p.z for p in plumes) - DEEP * biggest
     reach = np.concatenate([corners, tris[lit][:, :, :2].reshape(-1, 2)])
     lo, hi = reach.min(axis=0) - 0.5 * biggest, reach.max(axis=0) + 0.5 * biggest
