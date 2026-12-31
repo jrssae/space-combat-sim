@@ -1453,5 +1453,47 @@
    "by": "raiders",
    "text": "We saw it first. Get lost, or you are next."
   }
+ ],
+ "thanks": [
+  {
+   "by": "civilian",
+   "text": "{you}, {ship}. We are clear. Thank you."
+  },
+  {
+   "by": "civilian",
+   "text": "{ship} to {you}. We owe you one."
+  },
+  {
+   "by": "civilian",
+   "text": "{you}, {ship}. We are still in one piece, thanks to you."
+  },
+  {
+   "by": "civilian",
+   "mood": "rude",
+   "text": "About time, {you}. But thanks."
+  },
+  {
+   "by": "civilian",
+   "mood": "rude",
+   "text": "{you}, {ship}. Not bad. I will buy you a drink on the Zocalo."
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "text": "{you}, {ship}. I thought we were dead. Thank you!"
+  },
+  {
+   "by": "civilian",
+   "mood": "frightened",
+   "text": "Are they gone? Thank you, {you}. Thank you!"
+  },
+  {
+   "by": "control",
+   "text": "{you}, Babylon Control. {ship} sends her thanks."
+  },
+  {
+   "by": "control",
+   "text": "{you}, {ship} is safe. Good work."
+  }
  ]
 }

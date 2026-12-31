@@ -56,6 +56,20 @@ func led_by_player(wing_name: String) -> Wing:
 	return wing if wing != null and wing.leader != null and wing.leader.is_player else null
 
 
+## How many of wing `wing` may launch still: those of it not in flight, the player's own ship not counted. None while it is launching.
+func left(wing: String) -> int:
+	return 0 if services.launches.is_launching(wing) else aboard(wing)
+
+
+## How many of wing `wing` are not in play, the player's own ship not counted.
+func aboard(wing: String) -> int:
+	var led: Wing = led_by_player(wing.to_upper())
+	if led == null or led.flight > 0:
+		return LaunchDirector.WING_SIZE - (services.wings.flight_strength(wing.to_upper()) if services.wings != null else 0)
+	return maxi(led.size, LaunchDirector.WING_SIZE - 1) - led.members().filter(func(c: Combatant) -> bool:
+			return led.is_away(c) or WingDirector.is_in_play(c)).size()
+
+
 ## `count` AI Starfuries launch from wing `wing`'s arm on station `s` in two waves, `extra` ships in play first in the same launch;
 ## `as_flights` keeps the player's wing as it is: the new ships fill only its empty slots and fly in flights from 2 on. `start`
 ## starts the launch (the director's). `names`: the callsigns of those that join the player's wing, for one that comes out again.
@@ -119,7 +133,7 @@ func launch(wing: String, count: int, extra: Array[Combatant], as_flights: bool,
 	var going: Array[Combatant] = extra.duplicate()
 	going.append_array(ships)
 	var why: String = "no allied Starfury free" if ships.is_empty() else \
-			start.call(wing, 1, going, "", hash([services.scenario_seed, wing.to_lower(), "wing", SimClock.now()]))
+			start.call(wing, services.launches.rack_wing.door_of(wing) if services.launches.rack_wing != null else 1, going, "", hash([services.scenario_seed, wing.to_lower(), "wing", SimClock.now()]))
 	if not why.is_empty():
 		for i: int in ships.size():
 			if flights[i] != null:

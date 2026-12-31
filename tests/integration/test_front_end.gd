@@ -178,7 +178,7 @@ func test_free_flight_starts_with_all_three_switches_on_by_default() -> void:
 	var front: FrontEnd = await _front_end()
 	await _open_free_flight(front)
 	assert_eq(_focused_text(front), "Civilian traffic: on")
-	assert_string_contains(front.frame().detail_text(), "nav buoys", "the text sits under the list")
+	assert_string_contains(front.frame().detail_text(), "Answer calls for help", "the text sits under the list")
 	await _pad(&"ui_down")
 	assert_eq(_focused_text(front), "Allied patrols: on")
 	await _pad(&"ui_down")

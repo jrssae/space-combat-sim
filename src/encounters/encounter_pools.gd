@@ -35,6 +35,7 @@ static func parse(path: String) -> Dictionary:
 		out["weights"] = w
 	out["gate_shares"] = EncounterPlan.parse_gate_shares(file.get("gate"))
 	out["station_raid_share"] = clampf(float(file.get("station_raid_share", 0.0)), 0.0, 1.0)
+	out["raid_size"] = RaidWaves.parse(file.get("raid_size", {}), path)
 	out["station_run"] = bool(file.get("station_run", false))
 	var raw_via: Variant = file.get("via", {})
 	if raw_via is Dictionary:

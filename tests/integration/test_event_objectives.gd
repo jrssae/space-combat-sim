@@ -180,6 +180,7 @@ func test_a_raid_on_the_station_and_a_mayday_in_it_are_two_objectives_the_neares
 	await _fly(2.0)
 	assert_eq(_texts(), PackedStringArray(["DEFEND BABYLON 5"]))
 	assert_eq(_status(), "OBJECTIVE FAILED: %s" % protect)
+	main.services.standing.struck_foe_s = SimClock.now()  # he has hit a raider
 	_events().end(_events().now(), FreeFlightEvent.WON)
 	assert_false(_has_one())
 	await _fly(6.0)
@@ -193,9 +194,20 @@ func test_a_mayday_with_nothing_else_going_on_is_an_event_that_ends_when_the_shi
 	await _fly(20.0, _has_one)
 	assert_eq(_events().now().kind, FreeFlightEvent.MAYDAY)
 	assert_eq(_events().now().subject, civilian.targetable)
+	main.ship.global_position = civilian.ship.global_position + Vector3(0.0, 2000.0, 0.0)
 	await _fly(CivilianWatch.CALM_S + 5.0, func() -> bool: return _events().is_free())
 	assert_true(_events().is_free())
 	assert_string_starts_with(_status(), "OBJECTIVE COMPLETE: PROTECT ")
+
+
+func test_what_ends_well_without_him_is_not_his_to_complete() -> void:
+	await _start()
+	_calls_out(_civilian())
+	await _fly(20.0, _has_one)
+	await _fly(CivilianWatch.CALM_S + 5.0, func() -> bool: return _events().is_free())
+	assert_true(_events().is_free())
+	assert_false(_has_one())
+	assert_false(_status().begins_with("OBJECTIVE"), _status())
 
 
 func test_a_mayday_in_a_lost_event_is_not_failed_while_its_ship_lives() -> void:

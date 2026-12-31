@@ -1,7 +1,7 @@
 {"lane_ships": 5,
  "lane_spacing_s": 40.0,
  "weights": {"dock": 0.4, "undock": 0.4, "freighter": 0.2},
- "scramble": ["alpha"],
+ "scramble": ["alpha", "beta"],
  "liner": {"first_s": [120, 900], "gap_s": [600, 1800], "stay_s": [900, 1800], "pair_share": 0.1,
            "cruise_mps": 120.0, "brake_mps2": 0.2, "arrive_m": 150.0,
            "spots": [[2500, 1500, -11965], [2500, -1500, -11965]], "standoff_room_m": 600.0,

@@ -5,18 +5,17 @@ extends Node
 ## ships to their pools once they are 40 km from the player or their route has ended. Raiders come out of a jump point;
 ## patrols and traffic cruise in from past the radar's reach.
 ##
-## Pacing: one event at a time in all of free flight (`FreeFlightEvents`, the director's `events`). While a raid, a patrol, a capital
+## Pacing: one event at a time in all of free flight (`FreeFlightEvents`, the director's `events`). While a raid, a capital
 ## encounter or a raid on the station is in progress no other starts, and one that comes due is dropped; the wait for the next, its plan's gap
-## (1 to 3 minutes at the default interval), begins when the event is over. Civilian traffic is no event and goes on at its own gaps.
-## One that cannot start (the cap, or its pool spent) gives way to another kind that can, and waits only when none fits. A pools file with `station_run` (free flight) puts the traffic on the station's run from the jumpgate
+## (1 to 3 minutes at the default interval), begins when the event is over. The first is a raid, a minute after the pilot has the controls.
+## Patrols and civilian traffic are no events and take no raid's turn. One that cannot start (the cap, or its pool spent) gives way to another kind
+## that can. A pools file with `station_run` (free flight) puts the traffic on the station's run from the jumpgate
 ## (`StationTraffic.lane_event`; the run keeps its own civilians going too) and builds its ships on top of what the station's
 ## raids and wings reserve; `station_raid_share` sends that share of the raids at the station, its wings scrambled against them.
 ##
-## Cost (AC16): a tick only compares the encounter clock with the next event's time; the release check runs once a second
-## over the director's own ships (at most the cap), never over every ship in play (`check_work`).
+## Cost (AC16): a tick only compares the clock with the next event's time; once a second the release check looks at its own ships alone.
 ##
-## Encounters run only when asked for (D58): the menu's request turns them on at load; every other run keeps them off
-## until the console's `encounters on`, which builds the pools then (a hitch, for debugging).
+## Encounters run only when asked for (D58): the menu's request turns them on at load, else the console's `encounters on` (a hitch).
 ##
 ## The jumpgate (M6-T14): a pools file's `gate` table (`EncounterPlan.gate_use`) sends a share of each kind's events through the
 ## scene's gate while the player is within `GATE_REACH_M` of it: arrivals come out of its blue vortex (raiders instead of a jump
@@ -113,6 +112,9 @@ var capital: CapitalEncounters = null
 ## The one owner of the event in progress, whoever started it.
 var events: FreeFlightEvents = FreeFlightEvents.new()
 
+## How strong a raid is, and its second wave.
+var raids: RaidWaves = RaidWaves.new(self)
+
 var _placer: EncounterPlacer = null
 var _check_in_s: float = 0.0
 # One entry a ship in play: {combatant, brain, path (BehaviourFollowPath or null), index, kind}.
@@ -139,6 +141,7 @@ static func create(p_services: GameServices, path: String) -> EncounterDirector:
 	director.weights = parsed["weights"]
 	director.gate_shares = parsed["gate_shares"]
 	director.station_raid_share = parsed["station_raid_share"]
+	director.raids.sizes = parsed["raid_size"]
 	director.station_run = parsed["station_run"]
 	director.raid_via = parsed["raid_via"]
 	director.carrier_options = parsed["carrier"]
@@ -159,9 +162,10 @@ func _ready() -> void:
 	_placer.on_placed = _on_placed
 	_placer.on_transit = _on_transit
 	_placer.release_ship = _release_ship
+	raids.placer = _placer
 	services.director.ship_destroyed.connect(_on_ship_destroyed)
 	events.ended.connect(func(_event: FreeFlightEvent) -> void: _rest())
-	FreeFlightObjectives.create(services, events)
+	FreeFlightTally.create(services, events, FreeFlightObjectives.create(services, events))
 	EncounterConsole.register(self)
 
 
@@ -188,7 +192,7 @@ func enable() -> String:
 		plan.gate_shares = gate_shares
 		plan.civilian_types = traffic_types()
 		plan.station_raid_share = station_raid_share
-		next_due_s = elapsed_s + plan.gap_of(next_index)
+		next_due_s = elapsed_s + plan.wait_of(next_index)
 	sync_switches()
 	on = true
 	return "encounters on (seed %d, every %.0f s, at most %d ships)%s" % [seed_value, plan.interval_s, cap(),
@@ -250,10 +254,12 @@ func _start_due() -> void:
 		waiting = null  # its kind was switched off while the cap held it: the next draw picks from the kinds still on
 	if not plan.any_on():
 		return
+	if next_index == 0 and services.controls_locked():
+		next_due_s = elapsed_s + plan.wait_of(0)  # it counts from when the pilot has the controls
 	if waiting == null and elapsed_s >= next_due_s:
 		waiting = take_next()
 		_try_in_s = 0.0
-	if waiting != null and waiting.kind != &"traffic" and not may_begin():
+	if waiting != null and waiting.kind == &"raid" and not may_begin():
 		waiting = null  # it does not stand in line: when the event in progress is over, a new one is drawn
 		next_due_s = elapsed_s + plan.gap_of(next_index)
 	if waiting == null or _try_in_s > 0.0:
@@ -268,16 +274,16 @@ func is_quiet() -> bool:
 	return events.is_free() and elapsed_s >= rest_until_s
 
 
-## Whether a raid or a patrol may: a capital encounter that is due goes before it.
+## Whether a raid may: a capital encounter that is due goes before it.
 func may_begin() -> bool:
-	return is_quiet() and (capital == null or not capital.is_due())
+	return is_quiet() and (capital == null or capital.leaves_room())
 
 
 # An event is over: the next one, whoever starts it, is drawn a whole gap from now.
 func _rest() -> void:
 	if plan == null:
 		return
-	if waiting != null and waiting.kind != &"traffic":
+	if waiting != null and waiting.kind == &"raid":
 		waiting = null
 	rest_until_s = elapsed_s + plan.gap_of(next_index)
 	next_due_s = rest_until_s
@@ -291,11 +297,11 @@ func start_scheduled(e: EncounterEvent, forced_in: bool = false) -> bool:
 	for kind: StringName in plan.substitutes(e.kind):
 		if started:
 			break
-		if not forced_in and kind != &"traffic" and not may_begin():
+		if not forced_in and kind == &"raid" and not may_begin():
 			continue
 		started = start(plan.event(e.index, kind))
 	if started:
-		next_due_s = elapsed_s + plan.gap_of(next_index)  # a raid's or a patrol's end sets it anew
+		next_due_s = elapsed_s + (plan.wait_of(next_index, last_event.kind) if events.is_free() else plan.gap_of(next_index))  # a raid's end sets it anew
 	return started
 
 
@@ -316,7 +322,7 @@ func sync_switches() -> void:
 ## The plan's next event, and moves past it.
 func take_next() -> EncounterEvent:
 	sync_switches()
-	var e: EncounterEvent = plan.event(next_index)
+	var e: EncounterEvent = plan.scheduled(next_index)
 	next_index += 1
 	return e
 
@@ -330,7 +336,10 @@ func take_forced(kind: StringName) -> EncounterEvent:
 
 ## Starts `e` now when the cap and the pools allow it; false (nothing placed) when it must wait.
 func start(e: EncounterEvent) -> bool:
-	var admitted: int = EncounterPlan.admit(_in_play(), e.count(), cap())
+	var station: Station = raids.station_of(e)
+	if e.kind == &"raid":
+		raids.fit(e, station)
+	var admitted: int = EncounterPlan.admit(in_play(), e.count(), cap())
 	if admitted == 0:
 		return false
 	if admitted < e.count():
@@ -343,17 +352,26 @@ func start(e: EncounterEvent) -> bool:
 	var types: Array[StringName] = _placer.available_types(e, pools)
 	if types.is_empty():
 		return false
-	var station: Station = _raid_station(e)
 	var target: Combatant = _raid_target(e) if e.kind == &"raid" and station == null else null
+	send(e, types, station, target)
+	if station != null:
+		services.traffic.scramble_for_raid()
+	_started(e)
+	if e.kind == &"raid":
+		EncounterWatch.begin(self, e, station, target)
+	return true
+
+
+## Places the ships of `e`, of `types`: a raid's go for `station` or civilian `target`, with neither for the player.
+func send(e: EncounterEvent, types: Array[StringName], station: Station, target: Combatant) -> void:
 	var anchor: UniversePos = _anchor_of(e, target)
 	var anchor_velocity: Vector3 = _reference_rest()  # planned velocities are against the player's reference (M6-T08, T09)
 	if e.anchor == EncounterEvent.ANCHOR_TARGET:
 		anchor_velocity = target.ship.linear_velocity if target != null else services.ship.linear_velocity
-	var target_name: String = target.display_name if target != null else services.combatant.display_name
+	var target_name: String = raids.target_name(station, target)
 	if station != null:
 		anchor = services.world.to_universe(station.global_position)
 		anchor_velocity = services.world.rest_velocity()
-		target_name = Station.DISPLAY_NAME
 		var out: Vector3 = e.positions[0].normalized()
 		var push: Vector3 = out * (station.clear_reach(out) + STATION_STANDOFF_M)
 		for k: int in e.count():
@@ -364,7 +382,7 @@ func start(e: EncounterEvent) -> bool:
 	var via: StringName = plan.gate_use(e.index, e.kind) if gate != null else &""
 	if e.jumps and raid_via == VIA_GATE and gate == null and services.gates != null:
 		gate = services.gates.gate()  # every raid through the gate, wherever the player is
-	if e.jumps and raid_via == VIA_GATE and gate != null:
+	if e.jumps and (raid_via == VIA_GATE or e.sent_before > 0) and gate != null:
 		via = EncounterPlan.GATE_ARRIVE
 	if via != &"":
 		gate_events += 1
@@ -377,12 +395,8 @@ func start(e: EncounterEvent) -> bool:
 		else:
 			_placer.place(e, k, types[k], anchor, anchor_velocity, target_name, gate if via == EncounterPlan.GATE_DEPART else null)
 	_placer.ask_gate(e, gate)
-	if station != null:
-		services.traffic.scramble_for_raid()
-	_started(e)
-	if e.kind != &"traffic":
-		EncounterWatch.begin(self, e, station, target)
-	return true
+	e.by_gate = via == EncounterPlan.GATE_ARRIVE
+	e.entry = services.world.to_universe(gate.global_position) if e.by_gate else anchor.plus_local(e.positions[0])
 
 
 ## The ships in play that event `index` sent.
@@ -453,13 +467,11 @@ func traffic_types() -> Array[StringName]:
 	return ShipCatalog.traffic_types(pools)
 
 
-# The station's traffic, when the scene has the station and its lanes: traffic events fly its run (M7-T56).
-# The encounters' ships against the cap: their own, those asked of a gate, and the convoys they sent onto the station's run.
-# What counts against the cap (its budget is ships in Jolt near the player): the encounters' own ships in the fight and those
-# waiting for the gate. A ship in the low-attention tier (a cheap native row far out), a raider docked aboard its carrier, or one
-# that has flown off beyond `FLOWN_OFF_M` (going home before its release at 40 km) holds no slot; nor do civilians that joined
-# the station's run (bounded by their pools). Maintainer, 2026-11-21: the schedule stalled behind them.
-func _in_play() -> int:
+## What counts against the cap (its budget is ships in Jolt near the player): the encounters' own ships in the fight and those
+## waiting for the gate. A ship in the low-attention tier (a cheap native row far out), a raider docked aboard its carrier, or one
+## that has flown off beyond `FLOWN_OFF_M` (going home before its release at 40 km) holds no slot; nor do civilians that joined
+## the station's run (bounded by their pools): the schedule stalled behind them.
+func in_play() -> int:
 	var n: int = in_transit
 	var player_at: Vector3 = services.ship.global_position if services != null and services.ship != null else Vector3.ZERO
 	for entry: Dictionary in _own:
@@ -475,19 +487,10 @@ func _in_play() -> int:
 	return n
 
 
+# The station's traffic, when the scene has the station and its lanes: traffic events fly its run.
 func _lane() -> StationTraffic:
 	var traffic: StationTraffic = services.traffic
 	return traffic if station_run and traffic != null and traffic.lanes_ready() else null
-
-
-# The station a raid drawn for it goes for: only with the station's traffic there (its wings answer) and the player near.
-func _raid_station(e: EncounterEvent) -> Station:
-	if e.kind != &"raid" or not e.at_station or services.traffic == null:
-		return null
-	var s: Station = services.traffic.station()
-	if s == null or s.global_position.distance_to(services.ship.global_position) > STATION_RAID_REACH_M:
-		return null
-	return s
 
 
 # A raid for a civilian takes one of the encounters' civilians within reach of the player, by the event's pick; else (or
@@ -500,14 +503,14 @@ func _raid_target(e: EncounterEvent) -> Combatant:
 	var near: Array[Combatant] = []
 	for entry: Dictionary in _own:
 		var c: Combatant = entry["combatant"]
-		if entry["kind"] == &"traffic" and _still_ours(entry) and c.damageable.is_active() \
+		if entry["kind"] == &"traffic" and _still_ours(entry) and CivilianWatch.is_prey(services, c) \
 				and _local_position(c).distance_to(player_at) <= CIVILIAN_REACH_M:
 			near.append(c)
 	var lane: StationTraffic = _lane()
 	if lane != null:
 		for c: Combatant in lane.ships():
 			var state: StringName = lane.state_of(c)
-			if (state == &"transit" or state == &"leave") and c.damageable.is_active() \
+			if (state == &"transit" or state == &"leave") and CivilianWatch.is_prey(services, c) \
 					and _local_position(c).distance_to(player_at) <= CIVILIAN_REACH_M:
 				near.append(c)
 	if near.is_empty():

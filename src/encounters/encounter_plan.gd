@@ -6,7 +6,7 @@ extends RefCounted
 ## of the seed, the event index and what is drawn, never a stepped generator, so an event is the same whatever was asked
 ## before it (`CLAUDE.md`).
 ##
-## - Raid: 2-6 raiders jumping in 6-12 km from their target (beyond the AI's 5 km sensors), flying at it; half the raids
+## - Raid: 2-6 raiders (5-8 against the station) jumping in 6-12 km from their target (beyond the AI's 5 km sensors), flying at it; half the raids
 ##   go for a civilian near the player when there is one, and a share (`station_raid_share`) for the station (M7-T56).
 ## - Patrol: 2, 4 or 6 allied Starfuries abreast on a straight route through the area, from 26-30 km out (past the
 ##   player's 25 km radar) to as far out on the other side.
@@ -15,11 +15,18 @@ extends RefCounted
 const KINDS: Array[StringName] = [&"raid", &"patrol", &"traffic"]
 const DEFAULT_WEIGHTS: Dictionary = {&"raid": 0.4, &"patrol": 0.25, &"traffic": 0.35}
 const DEFAULT_INTERVAL_S: float = 120.0
+## The first event comes at most this long after the pilot has the controls.
+const FIRST_S: float = 60.0
+## Civilians and patrols that pass leave the next raid at most this far off: they take no raid's turn.
+const PASSING_GAP_S: float = 20.0
 ## How far a gap may stray from the interval, as a share of it: gaps of half to one and a half intervals.
 const JITTER: float = 0.25
 
 const RAID_MIN: int = 2
 const RAID_MAX: int = 6
+## Raiders of a raid on the station, which has its grid and a wing against them.
+const STATION_RAID_MIN: int = 5
+const STATION_RAID_MAX: int = 8
 ## The jump point's range from the target, kept inside 6-12 km with room for the group around it.
 const RAID_RANGE_M: Vector2 = Vector2(6200.0, 11800.0)
 const RAID_SPEED_MPS: float = 120.0
@@ -76,11 +83,25 @@ func gap_of(index: int) -> float:
 	return interval_s * (1.0 + 2.0 * JITTER * (2.0 * _unit(index, Salt.TIME) - 1.0))
 
 
-## The kinds tried in place of `kind` when its event cannot start now (its pool spent, or the cap): the gentlest first, so
-## the schedule keeps its pace without piling up fights.
+## Seconds until event `index` of the schedule is due after one of `last` kind; "" before the first one.
+func wait_of(index: int, last: StringName = &"") -> float:
+	var gap: float = gap_of(index)
+	if index == 0:
+		return minf(gap, FIRST_S)
+	return minf(gap, PASSING_GAP_S) if last != &"" and last != &"raid" and kind_on(&"raid") else gap
+
+
+## Event `index` of the schedule: as drawn, but the first is a raid where raids come at all, so that a flight soon has something to do.
+func scheduled(index: int) -> EncounterEvent:
+	var raids: bool = kind_on(&"raid") and float(weights.get(&"raid", 0.0)) > 0.0
+	return event(index, &"raid" if index == 0 and raids else &"")
+
+
+## The kinds tried in place of `kind` when its event cannot start now (its pool spent, or the cap): civilian traffic, which is
+## nothing for the player to do, last.
 func substitutes(kind: StringName) -> Array[StringName]:
 	var out: Array[StringName] = []
-	for k: StringName in [&"traffic", &"patrol", &"raid"]:
+	for k: StringName in [&"patrol", &"raid", &"traffic"]:
 		if k != kind and kind_on(k):
 			out.append(k)
 	return out
@@ -152,20 +173,50 @@ func _draw_kind(index: int) -> StringName:
 	return on[0]
 
 
-# The raiders around one jump point, each flying at the target.
+## Raiders of raid `index` on a ship: also of one drawn for the station that the player is too far from to see.
+func raid_count(index: int, least: int = RAID_MIN, most: int = RAID_MAX) -> int:
+	return _between(least, most, index)
+
+
+func _between(least: int, most: int, index: int) -> int:
+	return least + mini(floori(_unit(index, Salt.COUNT) * float(most - least + 1)), most - least)
+
+
+# A raid: its raiders around one jump point, each flying at the target.
 func _plan_raid(e: EncounterEvent) -> void:
 	var i: int = e.index
-	var n: int = RAID_MIN + mini(floori(_unit(i, Salt.COUNT) * float(RAID_MAX - RAID_MIN + 1)), RAID_MAX - RAID_MIN)
-	var dir: Vector3 = _direction(i)
-	var centre: Vector3 = dir * lerpf(RAID_RANGE_M.x, RAID_RANGE_M.y, _unit(i, Salt.RANGE))
-	var side: Vector3 = _perpendicular(dir, 0.0)
-	var up: Vector3 = dir.cross(side)
+	e.at_station = _unit(i, Salt.AT_STATION) < station_raid_share
 	e.jumps = true
 	e.anchor = EncounterEvent.ANCHOR_TARGET
 	e.at_civilian = _unit(i, Salt.AT_CIVILIAN) < RAID_AT_CIVILIAN_SHARE
-	e.at_station = _unit(i, Salt.AT_STATION) < station_raid_share
 	e.target_pick = _unit(i, Salt.PICK)
 	e.cruise_mps = RAID_SPEED_MPS
+	fill_raid(e, raid_count(i, STATION_RAID_MIN, STATION_RAID_MAX) if e.at_station else raid_count(i))
+
+
+## `n` more raiders of raid `e`, which is on already: an event of its own index, to be placed beside it.
+func wave_of(e: EncounterEvent, n: int) -> EncounterEvent:
+	var wave := EncounterEvent.new()
+	wave.index = e.index
+	wave.kind = e.kind
+	wave.jumps = e.jumps
+	wave.anchor = e.anchor
+	wave.cruise_mps = e.cruise_mps
+	wave.sent_before = e.count()
+	fill_raid(wave, n)
+	return wave
+
+
+## Gives raid `e` `n` raiders in place of those it has.
+func fill_raid(e: EncounterEvent, n: int) -> void:
+	e.trim(0)
+	var i: int = e.index
+	var dir: Vector3 = _direction(i)
+	if e.sent_before > 0:
+		dir = dir.rotated(Vector3.UP, PI * 0.5)  # a second wave from another side: the first one's carrier may lie where it came in
+	var centre: Vector3 = dir * lerpf(RAID_RANGE_M.x, RAID_RANGE_M.y, _unit(i, Salt.RANGE))
+	var side: Vector3 = _perpendicular(dir, 0.0)
+	var up: Vector3 = dir.cross(side)
 	for k: int in n:
 		var at: Vector3 = centre + side * float(k % 3 - 1) * RAID_SLOT_M + up * float(k / 3) * RAID_SLOT_M
 		e.types.append(ShipPool.DEFAULT_TYPE)

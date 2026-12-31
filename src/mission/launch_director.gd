@@ -7,8 +7,7 @@ extends Node
 ## - **Carried with the drum** (`LaunchCarry`): a fighter on its rack or rail rides the drum, out of the flight model, until its release.
 ## - **The player** is first in the wave: the controls stay held until the hand-off, and `LaunchCamera` films the launch. A or Start
 ##   (`Main`'s skip) jumps to the hand-off state; under the spine it waits for clear space.
-##   After a played hand-off its engines light for `burn_s` (`step_player`, as the gate jump's autopilot), so it clears the arm
-##   under thrust; a skip leaves the controls to the player at once.
+##   After a played hand-off its engines light for `burn_s` (`step_player`), so it clears the arm; a skip gives the controls at once.
 ##   Wingmen (the player's wing) take the other racks of the arm, in the wave order, and the second row behind them.
 ## - **Wing launches** (`launch wing <wing>`, `launch wing all`, `LaunchWings`): twelve AI Starfuries from the ally pool, launched in
 ##   two waves; a wing the player leads takes them as its wingmen, a wing the station commands flies as flights of three.
@@ -58,6 +57,7 @@ var _prev_angle: float = NAN  # the drum's angle last tick: its body's pose befo
 var camera: LaunchCamera = null
 var wings: LaunchWings = null
 var _carried := LaunchCarry.new()
+var rack_wing: LaunchRackWing = null  ## The fighters parked on the player's arm in free flight, or null.
 ## When the player's launch cuts and the fill light of the shot playing (the camera's).
 var sequencer: LaunchShotSequencer:
 	get: return camera.sequencer if camera != null else null
@@ -355,8 +355,7 @@ func autopilot_look_point() -> Variant:
 	return AutopilotLook.ahead_of(services.ship)
 
 
-## Ends the launch's camera at once, the launch itself going on (the thrusters cutting, an abort): the shot on screen stops if it
-## is one of this director's, and no more are played for this launch.
+## Ends the launch's camera at once, the launch itself going on (the thrusters cutting, an abort): no more shots for this launch.
 func cut_shots() -> void:
 	camera.cut_shots()
 
@@ -390,7 +389,7 @@ func filmed_exterior() -> bool:
 	return bool(camera.filmed.get("exterior", false))
 
 
-## The station's door leaves as the launches slide them; null until a launch has run.
+## The station's door leaves; null until a launch has run.
 func door_leaves() -> StationDoorLeaves:
 	return _leaves
 
@@ -555,7 +554,8 @@ func _start(wing: String, door: int, ships: Array[Combatant], player_id: String,
 		by_id[c.display_name] = c
 	var rate: float = s.spin.rate_rad_s if s.spinning else 0.0
 	var angle: float = s.drum_angle if is_nan(_prev_angle) else _prev_angle
-	var seq := LaunchSequence.create(s.hardpoints, wing, ids, profile, door, angle, rate, seed_value)
+	var seq := LaunchSequence.create(s.hardpoints, wing, ids, profile, door, angle, rate, seed_value,
+			rack_wing.places(wing, door, ids, player_id) if rack_wing != null else PackedInt32Array())
 	if not seq.valid:
 		return seq.error
 	var offset: float = seq.stored_pose_offset_deg(seq.bays[0])

@@ -1,11 +1,12 @@
 class_name EncounterWatch
 extends RefCounted
-## When a raid or a patrol is over, looked at once a second by `FreeFlightEvents`: every ship it sent is destroyed, home, adrift, or
-## farther than `EncounterDirector.FLOWN_OFF_M` from what it came for, for `OUT_S`; or the civilian it was after is lost or safe.
+## When a raid is over, looked at once a second by `FreeFlightEvents`: every ship it sent is destroyed, home, adrift, or
+## farther than `EncounterDirector.FLOWN_OFF_M` from what it came for, for `OUT_S`; or the civilian it was after is lost or safe. A raid
+## on the player is lost with his ship, however far from it he comes back.
 ## A ship still on its carrier's cradles or on its way in has not come yet; when none has after `COME_S`, none will.
 
 ## How long each kind may last, s.
-const MOST_S: Dictionary[StringName, float] = {FreeFlightEvent.RAID: 420.0, FreeFlightEvent.STATION_RAID: 600.0, FreeFlightEvent.PATROL: 300.0}
+const MOST_S: Dictionary[StringName, float] = {FreeFlightEvent.RAID: 420.0, FreeFlightEvent.STATION_RAID: 600.0}
 const OUT_S: float = 10.0
 const COME_S: float = 180.0
 
@@ -20,6 +21,10 @@ var _since_s: float = 0.0
 var _seen: bool = false  # any of them in play, near or not
 var _came: bool = false
 var _out_since_s: float = -1.0
+var _player_lost: bool = false
+var _event: WeakRef = null  # the raid as free flight's event, which holds this watch
+var _on_the_way: Callable = Callable()  # whether ships of a raid wait to come out of the gate
+var _reinforce: Callable = Callable()  # brings the rest of a raid, once
 
 
 ## Of a raid on `civilian` or `station`, or with neither of ships that come to the place `center` returns.
@@ -42,20 +47,39 @@ static func begin(director: EncounterDirector, e: EncounterEvent, station: Stati
 		var about: Ship = target.ship if target != null and is_instance_valid(target.ship) else services.ship
 		return TierDirector.flying_position(about)
 	var watch := EncounterWatch.new(services, func() -> Array[Combatant]: return director.ships_of(e.index), center, target, station)
-	var kind: StringName = FreeFlightEvent.PATROL if e.kind == &"patrol" else (FreeFlightEvent.STATION_RAID if station != null else FreeFlightEvent.RAID)
-	var event: FreeFlightEvent = director.events.begin(kind, e.summary(), MOST_S[kind], func() -> StringName: return watch.step())
+	var kind: StringName = FreeFlightEvent.STATION_RAID if station != null else FreeFlightEvent.RAID
+	var event := FreeFlightEvent.new(kind, e.summary(), MOST_S[kind], func() -> StringName: return watch.step())
 	event.subject = station.targetable if station != null else (target.targetable if target != null else null)
+	event.entry = e.entry
+	event.by_gate = e.by_gate
+	event.attackers = func() -> Array[Combatant]: return director.ships_of(e.index)
+	watch._on_the_way = func() -> bool: return director.in_transit > 0
+	watch._event = weakref(event)
+	if director.raids.wanted(e) == 0:  # the player flies a small ship: more come should he change to a big one
+		watch._reinforce = func() -> StringName: return director.raids.reinforce(e, station, target)
+	if kind == FreeFlightEvent.RAID and target == null:
+		services.player_died.connect(watch.lose_player, CONNECT_ONE_SHOT)
+	director.events.begin_event(event)
+
+
+## The raid's prey was the player, and his ship is destroyed.
+func lose_player() -> void:
+	_player_lost = true
 
 
 func step() -> StringName:
+	if _player_lost:
+		return FreeFlightEvent.LOST
 	var fate: StringName = _civilian.fate() if _civilian != null else &""
 	if not fate.is_empty():
 		return fate
 	if _station != null and (not is_instance_valid(_station) or not _station.has_power()):
 		return FreeFlightEvent.LOST
+	if _reinforce.is_valid() and _services.ship is FlownCapital and _services.player_alive:
+		_bring_more()
 	var ships: Array[Combatant] = _ships.call()
 	var center: Vector3 = _center.call()
-	var active: bool = ships.any(func(c: Combatant) -> bool: return is_active(c, center))
+	var active: bool = ships.any(func(c: Combatant) -> bool: return is_active(c, center)) or (_on_the_way.is_valid() and _on_the_way.call())
 	var now_s: float = SimClock.now()
 	if active:
 		_came = true
@@ -68,6 +92,21 @@ func step() -> StringName:
 	if _out_since_s < 0.0:
 		_out_since_s = now_s
 	return FreeFlightEvent.WON if now_s - _out_since_s >= OUT_S else &""
+
+
+# The raid grows, as the one event it is: it has its full time again and is not over before the new ones are here.
+func _bring_more() -> void:
+	var how: StringName = _reinforce.call()
+	if how == &"":
+		return
+	_reinforce = Callable()
+	_came = false
+	_seen = false
+	_out_since_s = -1.0
+	_since_s = SimClock.now()
+	var event: FreeFlightEvent = _event.get_ref()
+	event.most_s += event.age_s()
+	FreeFlightEvents.of(_services).grew.emit(event, how)
 
 
 ## Whether `c` still flies about what it came for.

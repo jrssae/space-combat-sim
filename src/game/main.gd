@@ -400,8 +400,6 @@ func respawn() -> void:
 	ship.process_mode = Node.PROCESS_MODE_INHERIT
 	ship.visible = true
 	ship.reset_to(Transform3D(services.spawn_basis, world.universe_to_local(services.spawn_position)))
-	if ship is FlownCapital and CapitalWrecks.of(world) != null:  # its last wreck may lie right here
-		CapitalWrecks.of(world).clear_round(ship.global_position, 2.0 * (ship as FlownCapital).bounding_radius())
 	combatant.damageable.restore()
 	own_ship.forget()
 	ship.running_lights = true  # lit at spawn; the wing follows
@@ -429,6 +427,16 @@ func respawn() -> void:
 		services.player_respawned.emit()
 	if start_by_hull:
 		services.start_with_hull_launch()
+	if ship is FlownCapital:
+		_clear_round(2.0 * (ship as FlownCapital).bounding_radius())
+
+
+# Its own last wreck may lie where a big ship starts: that and its explosions leave play.
+func _clear_round(reach_m: float) -> void:
+	if CapitalWrecks.of(world) != null:
+		CapitalWrecks.of(world).clear_round(ship.global_position, reach_m)
+	if ExplosionPool.of(services.effects) != null:
+		ExplosionPool.of(services.effects).clear_round(ship.global_position, reach_m)
 
 
 ## Every objective of the running mission or of free flight's event (`ObjectiveSource`): the pause menu's objectives source.

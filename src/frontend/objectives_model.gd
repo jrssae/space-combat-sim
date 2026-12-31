@@ -28,8 +28,10 @@ static func lines(objectives: Array[Dictionary]) -> Array[Dictionary]:
 
 
 ## The right panel in flight: the mission's objectives, or without any showing, the run itself (free flight and whether
-## encounters are on, the sandbox's name, or a mission with nothing to report yet). `title` is the scenario's; its id stands in.
-static func content(objectives: Array[Dictionary], request: Dictionary, title: String = "") -> Dictionary:
+## encounters are on, the sandbox's name, or a mission with nothing to report yet); then the flight's `tally`, a line each. `title` is the
+## scenario's; its id stands in.
+static func content(objectives: Array[Dictionary], request: Dictionary, title: String = "",
+		tally: PackedStringArray = PackedStringArray()) -> Dictionary:
 	var shown: Array[Dictionary] = lines(objectives)
 	if shown.is_empty() and not request.is_empty():
 		var scenario: String = title if not title.is_empty() else MissionCatalog.readable(String(request.get("scenario_id", "")))
@@ -41,6 +43,8 @@ static func content(objectives: Array[Dictionary], request: Dictionary, title: S
 				shown.append(_plain("Sandbox: %s" % scenario))
 			&"mission":
 				shown.append(_plain("Mission: %s" % scenario))
+	for line: String in tally:
+		shown.append(_plain(line))
 	return {"title": TITLE_OBJECTIVES, "lines": shown}
 
 

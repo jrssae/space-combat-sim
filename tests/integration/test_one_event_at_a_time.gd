@@ -35,6 +35,26 @@ func test_nothing_scheduled_starts_during_an_event_but_traffic() -> void:
 	var traffic: EncounterEvent = _director().plan.event(EncounterDirector.FORCED_INDEX + 400, &"traffic")
 	assert_true(_director().start_scheduled(traffic), "civilians go on")
 	assert_eq(_events().begun, 1, "and are no event")
+	var patrol: EncounterEvent = _director().plan.event(EncounterDirector.FORCED_INDEX + 401, &"patrol")
+	patrol.trim(2)
+	assert_true(_director().start_scheduled(patrol), "nor does a patrol wait")
+	assert_eq(_director().last_event.kind, &"patrol")
+	assert_eq(_events().begun, 1, "that passes by")
+	assert_eq(_events().now().kind, FreeFlightEvent.RAID)
+
+
+func test_a_patrol_that_passes_neither_holds_a_raid_back_nor_sets_a_pause() -> void:
+	main = await _make_main(true, CAPITAL_POOLS)
+	DebugConsole.flags.invulnerable = true
+	var patrol: EncounterEvent = _director().plan.event(EncounterDirector.FORCED_INDEX + 401, &"patrol")
+	patrol.trim(2)
+	_director().next_index = 3
+	assert_true(_director().start_scheduled(patrol))
+	assert_true(_events().is_free())
+	assert_true(_director().may_begin())
+	assert_lte(_director().next_due_s - _director().elapsed_s, EncounterPlan.PASSING_GAP_S)
+	assert_true(_director().start(_raid(false, 2)))
+	assert_eq(_events().begun, 1)
 
 
 func test_the_pause_begins_when_the_event_is_over_and_what_was_due_comes_one_at_a_time() -> void:
@@ -73,6 +93,38 @@ func test_a_capital_encounter_is_over_when_it_is_decided() -> void:
 	assert_true(_events().is_free())
 	assert_eq(_events().past[-1].how, CapitalEventStory.WON)
 	assert_ne(capital.phase, CapitalEncounters.Phase.WAITING, "its ships are about for a while yet")
+
+
+func test_warships_that_only_pass_are_no_event() -> void:
+	main = await _make_main(true, CAPITAL_POOLS)
+	DebugConsole.flags.invulnerable = true
+	assert_true(_run("encounters force capital omega_patrol").ok)
+	assert_eq(_director().capital.phase, CapitalEncounters.Phase.PLAYING)
+	assert_true(_events().is_free())
+	assert_true(_director().may_begin(), "a raid may come")
+	_director().capital.clear()
+	assert_true(_events().past.is_empty())
+	assert_true(_director().is_quiet(), "and no pause follows")
+
+
+func test_a_capitals_captain_has_a_fight_soon_and_raids_leave_it_room() -> void:
+	main = await _make_main(true, CAPITAL_POOLS)
+	DebugConsole.flags.invulnerable = true
+	var capital: CapitalEncounters = _director().capital
+	assert_gt(capital.due_in_s, 200.0, "the pace of every other ship")
+	assert_eq(main.ship_swap.swap_to(&"ea_omega"), "")
+	await wait_physics_frames(3)
+	assert_between(capital.due_in_s, 55.0, 120.0)
+	assert_false(capital.leaves_room(), "a raid would hold it up")
+	assert_false(_director().may_begin())
+	capital.due_in_s = 0.0
+	_director().rest_until_s = _director().elapsed_s + 100.0
+	await _fly(5.0, func() -> bool: return capital.phase == CapitalEncounters.Phase.PLAYING)
+	assert_eq(capital.phase, CapitalEncounters.Phase.PLAYING, "it waits for no pause")
+	assert_true(CapitalEventData.is_fight(capital.event), "%s" % capital.event.get("id", ""))
+	capital._decided(CapitalEventStory.WON)
+	assert_between(capital.due_in_s, 180.0, 300.0, "the wait runs from when it is decided")
+	assert_true(capital.leaves_room(), "raids may come between")
 
 
 func test_ships_that_never_come_or_never_leave_do_not_hold_the_next_ones_back() -> void:

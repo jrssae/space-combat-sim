@@ -24,6 +24,7 @@ func build_station_hosts(scenario: Dictionary) -> void:
 	root.add_child(launches)
 	var rack_wing := LaunchRackWing.new()
 	rack_wing.services = services
+	launches.rack_wing = rack_wing
 	root.add_child(rack_wing)
 	var traffic := StationTraffic.new()
 	services.traffic = traffic

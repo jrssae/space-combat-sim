@@ -14,6 +14,8 @@ const DEFAULT_RAID: int = 6
 const MAX_RAID: int = 12
 ## A scrambled wing at or above this share of a full wing is still out and takes the next raid; below it the next wing goes.
 const WING_FIT_SHARE: float = 0.5
+## Full wings built at load: one goes against a raid at a time.
+const RESERVED_WINGS: int = 1
 
 var raids: int = 0
 ## Milliseconds the load spent building the ships the raids and wings need (`reserve_pools`).
@@ -93,12 +95,15 @@ func _begin(station: Station, sent: Array[Dictionary], count: int) -> void:
 				out.append(entry["combatant"])
 		return out
 	var watch := EncounterWatch.new(_services, ships, func() -> Vector3: return station.global_position, null, station)
-	events.begin(FreeFlightEvent.STATION_RAID, "%d raiders" % count, EncounterWatch.MOST_S[FreeFlightEvent.STATION_RAID],
-			func() -> StringName: return watch.step()).subject = station.targetable
+	var event := FreeFlightEvent.new(FreeFlightEvent.STATION_RAID, "%d raiders" % count, EncounterWatch.MOST_S[FreeFlightEvent.STATION_RAID],
+			func() -> StringName: return watch.step())
+	event.subject = station.targetable
+	event.attackers = ships
+	events.begin_event(event)
 
 
 ## Builds, at load, the ships the station's raids and wings take from the pools, so none is built in the middle of a fight: the
-## largest raid's raiders, and a full wing for each wing the data scrambles (on top of the allies already in play). Nothing
+## largest raid's raiders, and a full wing (on top of the allies already in play). Nothing
 ## in a scenario without the station (a scenario asks for it: `station.reserve_traffic`), nor for a pool whose size the caller fixed (`Main.raider_pool_size`, `ally_pool_size`).
 func reserve_pools() -> void:
 	if _ships.station() == null:
@@ -108,7 +113,7 @@ func reserve_pools() -> void:
 	if _services.raider_pool_size < 0:
 		_services.ships.reserve_more(ShipPool.DEFAULT_TYPE, MAX_RAID)
 	if _services.ally_pool_size < 0:
-		_services.ships.reserve_more(ShipPool.ALLY_TYPE, LaunchDirector.WING_SIZE * maxi(scramble_wings.size(), 1))
+		_services.ships.reserve_more(ShipPool.ALLY_TYPE, LaunchDirector.WING_SIZE * RESERVED_WINGS)
 	reserved_ms = float(Time.get_ticks_usec() - t0) / 1000.0
 
 
@@ -120,25 +125,29 @@ func reserved_count(type: StringName) -> int:
 	if type == ShipPool.DEFAULT_TYPE and _services.raider_pool_size < 0:
 		return MAX_RAID
 	if type == ShipPool.ALLY_TYPE and _services.ally_pool_size < 0:
-		return LaunchDirector.WING_SIZE * maxi(scramble_wings.size(), 1)
+		return LaunchDirector.WING_SIZE * RESERVED_WINGS
 	return 0
 
 
 ## Sends the defenders against a new raid: a scrambled wing that is still out (launching, or at least half strong) takes the
 ## raid at will and nothing launches; the next wing in the data's order goes only when the ones before it are gone or weaker
-## than half. When every wing has flown and is spent, the first is refilled to full. Returns "" or why not.
+## than half. When every wing has flown and is spent, the first is refilled to full. The wing the player leads is his: another goes.
+## Returns "" or why not.
 func scramble_for_raid() -> String:
-	if _services.launches == null or scramble_wings.is_empty():
+	if _services.launches == null:
 		return ""
 	var launches: LaunchDirector = _services.launches
+	var ready: Array = Array(scramble_wings).filter(func(wing: String) -> bool: return launches.wings.led_by_player(wing.to_upper()) == null)
+	if ready.is_empty():
+		return ""
 	var floor_strength: int = ceili(float(LaunchDirector.WING_SIZE) * WING_FIT_SHARE)
-	for wing: String in scramble_wings:
+	for wing: String in ready:
 		if launches.is_launching(wing) or launches.wing_strength(wing) >= floor_strength:
 			_engage_at_will(wing)
 			return ""
 		if not launches.has_flown(wing):
 			return scramble(wing)
-	var first: String = scramble_wings[0]
+	var first: String = ready[0]
 	return scramble(first, LaunchDirector.WING_SIZE - launches.wing_strength(first))
 
 

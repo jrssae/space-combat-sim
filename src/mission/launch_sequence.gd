@@ -58,12 +58,12 @@ var _pivot := Vector3.ZERO  # what the fighter turns about from where it hangs, 
 
 ## A launch of `ids` from `wing_name`'s arm: the first six take the racks, starting at door `first_door`, then the doors aft of it
 ## along the arm, then those forward of it, and fire in that order; the next six wait in the second row behind the same doors. The
-## gaps between the doors come from `p_seed`. Check `valid`.
+## gaps between the doors come from `p_seed`. `places` gives each its place in that order instead (0 the first rack). Check `valid`.
 static func create(hardpoints: StationHardpoints, wing_name: String, ids: PackedStringArray, p_profile: LaunchProfile,
-		first_door: int = 1, p_drum_angle: float = 0.0, p_spin: float = 0.0, p_seed: int = 0) -> LaunchSequence:
+		first_door: int = 1, p_drum_angle: float = 0.0, p_spin: float = 0.0, p_seed: int = 0, places := PackedInt32Array()) -> LaunchSequence:
 	var made := LaunchSequence.new()
 	made.seed_value = p_seed
-	made.error = made._setup(hardpoints, wing_name, ids, p_profile, first_door)
+	made.error = made._setup(hardpoints, wing_name, ids, p_profile, first_door, places)
 	made.valid = made.error.is_empty()
 	made.drum_angle = p_drum_angle
 	made.spin_rate_rad_s = p_spin
@@ -450,13 +450,7 @@ func _rack_free(f: Dictionary) -> bool:
 
 
 func _wave_released(wave: int) -> bool:
-	var any: bool = false
-	for f: Dictionary in fighters:
-		if int(f["wave"]) == wave:
-			any = true
-			if f["phase"] != Phase.RELEASED:
-				return false
-	return any
+	return fighters.all(func(f: Dictionary) -> bool: return int(f["wave"]) != wave or f["phase"] == Phase.RELEASED)
 
 
 # --- poses -------------------------------------------------------------------------------------------------------------
@@ -543,7 +537,7 @@ func _shift(f: Dictionary, bay: Dictionary) -> Vector3:
 
 
 func _setup(hardpoints: StationHardpoints, wing_name: String, ids: PackedStringArray, p_profile: LaunchProfile,
-		first_door: int) -> String:
+		first_door: int, places: PackedInt32Array) -> String:
 	if hardpoints == null or not hardpoints.valid:
 		return "the station's hardpoints are not loaded"
 	if p_profile == null:
@@ -590,10 +584,12 @@ func _setup(hardpoints: StationHardpoints, wing_name: String, ids: PackedStringA
 			var gap: float = lerpf(profile.stagger_min_s, profile.stagger_max_s, LaunchCut.unit(seed_value, "stagger %d" % wave, k))
 			times.append(times[k - 1] + gap)
 		slots.append(times)
+	var gone: Array[int] = [0, 0]  # how many of each wave go before the next
 	for i: int in ids.size():
-		var wave: int = 1 if i < per_wave else 2
-		var k: int = i % per_wave
-		fighters.append({"id": ids[i], "bay": order[k], "wave": wave, "k": k,
+		var place: int = places[i] if i < places.size() else i
+		var wave: int = 1 if place < per_wave else 2
+		gone[wave - 1] += 1
+		fighters.append({"id": ids[i], "bay": order[place % per_wave], "wave": wave, "k": gone[wave - 1] - 1,
 				"phase": Phase.RACKED if wave == 1 else Phase.STAGED, "step_since": 0.0, "drop_start": -1.0, "released_at": -1.0,
 				"held_s": 0.0, "skip": false, "turn": 0.0})
 	return ""

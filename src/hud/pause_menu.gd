@@ -28,6 +28,8 @@ var game: GameScript = null  ## null: /root/Game
 var audio: AudioDirector = null
 ## A Callable returning the running mission's objectives (`ObjectivesModel`); the mission core plugs its book in here.
 var objectives_source: Callable = Callable()
+## A Callable returning the flight's tally as lines of text, shown under the objectives (free flight). Unset: none.
+var tally_source: Callable = Callable()
 ## A Callable returning the label of the mission's skip ("Skip training") while it is offered, else ""; `skip_taken` takes it
 ## and returns "" or why not (M8 D79: the tutorial's training block). Unset: no such entry.
 var skip_source: Callable = Callable()
@@ -86,6 +88,7 @@ func open() -> void:
 	_open = true
 	_frame.audio = audio
 	_frame.objectives_source = objectives_source
+	_frame.tally_source = tally_source
 	_list = _list_page()
 	_frame.set_root(_list)
 	visible = true

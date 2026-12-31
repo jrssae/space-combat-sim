@@ -4,8 +4,9 @@ extends CommsOrders
 ## pools file's `capital` names (`CapitalEventData`). A child of the `EncounterDirector`, running while it is on, on a clock of its own:
 ## the smaller encounters come as they would without it.
 ##
-## One at a time, and only while nothing else is in progress in free flight (`FreeFlightEvents`, which it tells when one begins and when it is
-## decided); the wait for the next runs from the end of the last. An event whose free flight switch is off does not come; one
+## One at a time, and only while nothing else is in progress in free flight (`FreeFlightEvents`, which it tells when one with something for the
+## player to do begins and when it is decided); the wait for the next runs from the end of the last. For a player who flies a capital they
+## are the main thing: they come sooner, more of them fights, by the file's `capital_pilot`, and a raid leaves room for the next one. An event whose free flight switch is off does not come; one
 ## that finds no clear place (`CapitalEventSpot`) gives way to another that is built, else it waits.
 ##
 ## Building a warship takes a moment, so the next few events' fleets are built behind the loading screen (`FleetSpawner`, waiting out of
@@ -81,7 +82,7 @@ var story: CapitalEventStory = null
 ## Milliseconds the last fleets took to build.
 var build_ms: int = 0
 
-## The event in play as free flight's one event in progress.
+## The event in play as free flight's one event in progress; null for one that only passes.
 var current: FreeFlightEvent = null
 
 var _built: Array[Dictionary] = []  # {event, index, sides, groups}, in the order they were drawn
@@ -92,6 +93,10 @@ var _hulks: Array[CapitalShip] = []
 var _check_in_s: float = 0.0
 var _phase_s: float = 0.0
 var _quiet_s: float = 0.0
+var _flown_capital: Ship = null  # the capital the player flies, as last seen
+var _for_capital: int = 0  # events begun while the player flew one
+var _next_set: bool = false  # the wait for the next runs already, while the last one's ships leave
+var _nowhere: bool = false  # the last look found no clear place: nothing need wait for this
 
 
 ## The capital encounters of `p_director`'s pools file; null when it names none, or (with a warning) when the file is broken.
@@ -155,8 +160,9 @@ func ids() -> PackedStringArray:
 
 func _physics_process(delta: float) -> void:
 	super(delta)
-	if phase == Phase.WAITING and director.on:
+	if (phase == Phase.WAITING or _next_set) and director.on:
 		due_in_s = maxf(due_in_s - delta, 0.0)
+		_pace_capital()
 	_check_in_s -= delta
 	if _check_in_s > 0.0:
 		return
@@ -164,8 +170,11 @@ func _physics_process(delta: float) -> void:
 	_drop_hulks()
 	match phase:
 		Phase.WAITING:
-			if director.on and is_due() and director.is_quiet() and not _start_any():
-				due_in_s = AGAIN_S  # nowhere is clear now: it looks again when the player has flown on
+			var quiet: bool = director.events.is_free() if for_capital() else director.is_quiet()
+			if director.on and is_due() and quiet:
+				_nowhere = not _start_any()
+				if _nowhere:
+					due_in_s = AGAIN_S  # nowhere is clear now: it looks again when the player has flown on
 		Phase.PLAYING:
 			_step_play()
 		Phase.LEAVING:
@@ -175,6 +184,27 @@ func _physics_process(delta: float) -> void:
 ## Whether the next one is due: it comes as soon as nothing else is in progress.
 func is_due() -> bool:
 	return phase == Phase.WAITING and due_in_s <= 0.0
+
+
+## Whether a raid may begin before the next one: not when that is due, nor soon before it while the player flies a capital.
+func leaves_room() -> bool:
+	return not is_due() and (phase != Phase.WAITING or not for_capital() or _nowhere or due_in_s > float(data["capital_pilot"]["raid_room_s"]))
+
+
+## Whether the player flies a capital: the file's `capital_pilot` is the pace then.
+func for_capital() -> bool:
+	return services.ship is FlownCapital
+
+
+# A player who takes a capital, or has just launched in it, waits for its first one from then on.
+func _pace_capital() -> void:
+	if not for_capital():
+		_flown_capital = null
+		return
+	var first: bool = _for_capital == 0
+	if services.ship != _flown_capital or first and services.controls_locked():
+		_flown_capital = services.ship
+		due_in_s = _wait_s() if first else minf(due_in_s, _wait_s())
 
 
 ## Starts event `id` now, whatever its time and whatever else is in progress (the console's). "" or why not.
@@ -208,6 +238,8 @@ func _build_next() -> bool:
 	var open: Array[Dictionary] = _open_events().filter(func(e: Dictionary) -> bool: return not built.has(String(e["id"])))
 	if open.is_empty():
 		return false
+	if for_capital():
+		open = CapitalEventData.of_kind(open, CapitalEventData.wants_fight(director.seed_value, drawn, data["capital_pilot"]["fights_per_passer"]))
 	_built.append(_build(CapitalEventData.pick(open, director.seed_value, drawn, last_id)))
 	return true
 
@@ -232,9 +264,14 @@ static func _closes(side: Dictionary, sides: Array[Dictionary]) -> bool:
 			and not sides.any(func(s: Dictionary) -> bool: return s["does"] == CapitalEventData.CHECK)
 
 
-# The first built event that may come and finds a place.
+# The first built event that may come and finds a place; for a capital's captain a fight or not, as is its turn, before the others.
 func _start_any() -> bool:
-	for i: int in _built.size():
+	var order: Array = range(_built.size())
+	if for_capital():
+		var fights: bool = CapitalEventData.wants_fight(director.seed_value, _for_capital, data["capital_pilot"]["fights_per_passer"])
+		var fits := func(i: int) -> bool: return CapitalEventData.is_fight(_built[i]["event"]) == fights
+		order = order.filter(fits) + order.filter(func(i: int) -> bool: return not fits.call(i))
+	for i: int in order:
 		if director.kind_on(_built[i]["event"]["switch"]) and _start(i):
 			return true
 	if _built_open() == 0:
@@ -258,6 +295,7 @@ func _start(i: int) -> bool:
 	_sides = chosen["sides"]
 	last_id = event["id"]
 	begun += 1
+	_for_capital += 1 if for_capital() else 0
 	story = CapitalEventStory.new(self, event, _sides, groups)
 	_acts = CapitalEventActs.new(services, story, _sides, groups)
 	_feud(true)
@@ -269,13 +307,14 @@ func _start(i: int) -> bool:
 	_turn_to(Phase.PLAYING)
 	_quiet_s = 0.0
 	var most_s: float = float(event["stay_s"]) + ARRIVE_MOST_S + 5.0 * CHECK_S  # its own clock ends it first
-	current = director.events.begin(FreeFlightEvent.CAPITAL, String(last_id), most_s,
-			func() -> StringName: return story.outcome if story != null else FreeFlightEvent.GONE)
-	if not groups[0].hulls().is_empty():
-		current.subject = groups[0].hulls()[0].targetable
-	story.objective = CapitalEventObjective.of(services, event, groups, story)
-	if story.objective != null:
-		current.objectives.append(story.objective)
+	if CapitalEventData.is_event(event):
+		current = director.events.begin(FreeFlightEvent.CAPITAL, String(last_id), most_s,
+				func() -> StringName: return story.outcome if story != null else FreeFlightEvent.GONE)
+		if not groups[0].hulls().is_empty():
+			current.subject = groups[0].hulls()[0].targetable
+		story.objective = CapitalEventObjective.of(services, event, groups, story)
+		if story.objective != null:
+			current.objectives.append(story.objective)
 	_call(places)
 	story.tell(&"start")
 	return true
@@ -424,6 +463,9 @@ func _step_play() -> void:
 
 # It has ended `how` (the first time that is known counts); what is left of it may be about for a while yet.
 func _decided(how: StringName) -> void:
+	if for_capital() and not _next_set:
+		_next_set = true
+		due_in_s = _wait_s()
 	story.end(how)
 	director.events.end(current, story.outcome)
 
@@ -459,7 +501,8 @@ func _near() -> void:
 		if not places.is_empty():
 			_call_in(k, places[0])
 			_phase_s = 0.0  # the event is only beginning
-			current.most_s += current.age_s()
+			if current != null:
+				current.most_s += current.age_s()
 
 
 func _step_leaving() -> void:
@@ -486,9 +529,16 @@ func _end() -> void:
 	current = null
 	_acts = null
 	event = {}
-	due_in_s = CapitalEventData.wait_s(data, director.seed_value, begun)
+	if not _next_set:
+		due_in_s = _wait_s()
+	_next_set = false
 	_turn_to(Phase.WAITING)
 	prepare()
+
+
+func _wait_s() -> float:
+	return CapitalEventData.wait_s(data["capital_pilot"], director.seed_value, _for_capital) if for_capital() \
+			else CapitalEventData.wait_s(data, director.seed_value, begun)
 
 
 ## Ends the event in play at once (the console's `clear`). Whether there was one.

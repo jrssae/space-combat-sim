@@ -12,6 +12,10 @@ var result: Callable = Callable()
 ## Asked once a second: returns the state it ends in before its event does, "" while it goes on. Optional.
 var step: Callable = Callable()
 
+## It is his only if he takes part: he comes near the ship or a raider, or hits one (`joined`). Saved without him, it ends without a word.
+var needs_him: bool = false
+var joined: bool = false
+
 ## The radio line that asks for it, or for a ship's own call its line id, its speaker and its name: Control may speak for it.
 var asked_by: String = ""
 var call_id: StringName = &""

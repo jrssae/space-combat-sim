@@ -15,8 +15,14 @@ const SPEAKER: StringName = &"control"
 ## The most at once: an event's own, and the ships that call for help during it.
 const MOST: int = 3
 const MAYDAY_MOST_S: float = 240.0
+## This near a ship that needs help, or one of its attackers, the player is there for it.
+const NEAR_M: float = 5000.0
+
+## One has ended as `state` says, `done` or `failed`.
+signal settled(objective: EventObjective, state: StringName)
 
 var events: FreeFlightEvents = null
+var calls: FreeFlightCalls = null
 ## What the HUD says of those that ended, one after the other, and until when: `{text, until_s}`.
 var notes: Array[Dictionary] = []
 var shown: int = 0
@@ -29,6 +35,8 @@ static func create(p_services: GameServices, p_events: FreeFlightEvents) -> Free
 	made.name = "FreeFlightObjectives"
 	made.services = p_services
 	made.events = p_events
+	made.calls = FreeFlightCalls.create(p_services, p_events)
+	RaidDefense.create(p_services, p_events)
 	made.lines = _read_data(PATH, "FreeFlightObjectives")
 	p_events.add_child(made)
 	return made
@@ -45,6 +53,7 @@ func _ready() -> void:
 	if services.stopped_ships != null:
 		services.stopped_ships.calls_out.connect(func(marker: Targetable) -> void:
 			_on_mayday(marker, &"ship_stopped", StoppedShips.speaker_of(marker.get_parent())))
+	services.director.player_destroyed.connect(_on_player_destroyed)
 	services.objectives.fill(snapshot, targets)
 	if not services.hud.extra_input.is_valid():
 		services.hud.extra_input = fill_hud_input
@@ -84,6 +93,14 @@ func targets() -> Array[Dictionary]:
 	return out
 
 
+# What destroyed his ship, on the HUD at once: the lines waiting come after it.
+func _on_player_destroyed(info: HitInfo) -> void:
+	var shown_s: float = float(calls.lines["killed_by"]["shown_s"])
+	for note: Dictionary in notes:
+		note["until_s"] = float(note["until_s"]) + shown_s
+	notes.push_front({"text": calls.killed_by(info), "until_s": SimClock.now() + shown_s})
+
+
 ## The HUD's line while an end is news.
 func fill_hud_input(input: HudInput) -> void:
 	while not notes.is_empty() and SimClock.now() >= float(notes[0]["until_s"]):
@@ -100,6 +117,7 @@ func check() -> void:
 				_show(objective)
 			if objective.state != ObjectiveBook.ACTIVE:
 				continue
+			objective.joined = objective.joined or _is_there(event, objective)
 			var how: StringName = objective.step.call() if objective.step.is_valid() else &""
 			var marker: Targetable = objective.marker()
 			if how.is_empty() and marker != null and _is_foe(marker):
@@ -107,6 +125,20 @@ func check() -> void:
 			if not how.is_empty():
 				_finish(objective, how)
 		event.objectives.sort_custom(func(a: EventObjective, b: EventObjective) -> bool: return _away(a) < _away(b))
+
+
+# Whether the player takes part in `event`: he is near one of its raiders or the ship `objective` is about, or has hit an enemy since it
+# began. Being near Babylon 5 is no help to it.
+func _is_there(event: FreeFlightEvent, objective: EventObjective) -> bool:
+	if services.standing != null and services.standing.struck_foe_s >= event.since_s:
+		return true
+	if not services.player_alive:
+		return false
+	var marker: Targetable = objective.marker()
+	if marker != null and not marker.station and _away(objective) <= NEAR_M:
+		return true
+	return event.raiders().any(func(c: Combatant) -> bool:
+		return is_instance_valid(c.ship) and TierDirector.flying_position(c.ship).distance_to(services.ship.global_position) <= NEAR_M)
 
 
 func _all() -> Array[EventObjective]:
@@ -128,14 +160,19 @@ func _away(objective: EventObjective) -> float:
 # --- how one comes ------------------------------------------------------------------------------------------------------------
 
 
-# Control calls for help against a raid on the station.
+# Control calls out a raid; one on Babylon 5 or a civilian ship asks for the player's help.
 func _on_began(event: FreeFlightEvent) -> void:
-	if event.kind != FreeFlightEvent.STATION_RAID:
+	var said: String = calls.raid_text(event)
+	if said.is_empty():
 		return
-	var objective := EventObjective.new(str(lines["station_raid"]), func() -> Targetable: return event.subject, FreeFlightObjectives.kept)
-	objective.asked_by = str(lines["station_raid_call"])
-	event.objectives.append(objective)
-	_say(&"station_raid", SPEAKER, objective.asked_by)
+	if event.subject != null:
+		var watch: CivilianWatch = CivilianWatch.new(services, event.subject) if not event.subject.station else null
+		var find: Callable = (func() -> Targetable: return watch.marker()) if watch != null else (func() -> Targetable: return event.subject)
+		var objective := EventObjective.new(str(lines["station_raid" if watch == null else "mayday"]), find, FreeFlightObjectives.kept)
+		objective.asked_by = said
+		objective.needs_him = true
+		event.objectives.append(objective)
+	calls.say_raid(said)
 
 
 # The ship of `marker` has called for help, or will as soon as the radio is free: a part of the event in progress, else one of its own.
@@ -156,6 +193,7 @@ func _on_mayday(marker: Targetable, call_id: StringName, speaker: StringName) ->
 	objective.step = func() -> StringName:
 		var how: StringName = watch.step()
 		return &"" if how.is_empty() else kept(how)
+	objective.needs_him = true
 	objective.call_id = call_id
 	objective.speaker = speaker
 	objective.marker()
@@ -207,15 +245,22 @@ static func kept(how: StringName) -> StringName:
 func _on_ended(event: FreeFlightEvent) -> void:
 	for objective: EventObjective in event.objectives:
 		if objective.state == ObjectiveBook.ACTIVE:
+			objective.joined = objective.joined or _is_there(event, objective)
 			_finish(objective, objective.result.call(event.how))
 
 
 # Its line on the HUD, and a waypoint the pilot had set on it goes.
 func _finish(objective: EventObjective, state: StringName) -> void:
+	if state == ObjectiveBook.DONE and objective.needs_him and not objective.joined:
+		state = &""  # it came through without him
 	objective.state = state if not state.is_empty() else ObjectiveBook.HIDDEN
 	if not state.is_empty():
 		var from_s: float = maxf(SimClock.now(), float(notes[-1]["until_s"])) if not notes.is_empty() else SimClock.now()
 		notes.append({"text": str(lines[String(state)]).format({"text": objective.text()}), "until_s": from_s + float(lines["ended_s"])})
+		settled.emit(objective, state)
+		var saved := instance_from_id(objective.target_id) as Targetable if is_instance_id_valid(objective.target_id) else null
+		if state == ObjectiveBook.DONE and objective.needs_him and saved != null and not saved.station and services.standing != null:
+			services.standing.thank(saved)
 	objective.asked = false
 	var waypoint: HudWaypoint = services.target_menu.waypoint if services.target_menu != null else null
 	if waypoint != null and int(waypoint.pick.get("target_id", 0)) == objective.target_id:

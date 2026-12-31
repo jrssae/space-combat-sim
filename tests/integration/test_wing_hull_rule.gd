@@ -62,19 +62,15 @@ func _assert_flies_alone(type: StringName) -> void:
 	assert_false(get_tree().paused, "and it did not pause the game")
 
 
-# The comms menu refuses for want of a wing. Only a capital with turrets, a jump point of its own, a fade or a hold, or a freighter with
-# guns in its pods, opens it, on its own ship's orders (Q207, Q647), and no wing order is among them.
+# The comms menu opens on what the player may ask of Babylon 5, or on its own ship's orders for a capital with turrets, a jump point
+# of its own, a fade or a hold, or a freighter with guns in its pods (Q207, Q647). No wing order is among them.
 func _assert_no_wing_orders_on_the_menu(type: StringName) -> void:
-	var refused: String = main.comms.open()
+	assert_eq(main.comms.open(), "", "%s: the comms menu opens" % type)
 	var capital: CapitalShip = main.own_ship.flown()
 	var orders: bool = capital != null and (TurretOrders.weapons_of(capital) > 0 or capital.can_open_jump_point()
 			or CapitalData.fades(capital.type_id) or (capital.poses != null and capital.poses.opens_by_order()))
 	orders = orders or main.combatant.gun_pods != null
-	if not orders:
-		assert_string_contains(refused, "no wing", "%s: the comms menu has no wing orders" % type)
-		return
-	assert_eq(refused, "", "%s: its own orders" % type)
-	assert_string_starts_with(main.comms.menu.page_title(), "YOUR SHIP", str(type))
+	assert_string_starts_with(main.comms.menu.page_title(), "YOUR SHIP" if orders else ("BABYLON 5" if capital != null else "CALL"), str(type))
 	var shown: PackedStringArray = main.comms._console_entries()
 	assert_gt(shown.size(), 0, str(type))
 	for order: Dictionary in CommsMenu.wing_orders(true):

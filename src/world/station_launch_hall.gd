@@ -178,6 +178,14 @@ func arm_transform(bay_name: String, wave: int = 1) -> Transform3D:
 	return _arm_at(String(_bays[bay_name]["arm"]), slot) if slot >= 0 else Transform3D.IDENTITY
 
 
+## How far the track has moved that carriage from where it rests, in its section's frame.
+func carriage_shift(bay_name: String, wave: int = 1) -> Vector3:
+	var slot: int = _slot(bay_name, wave)
+	if slot < 0:
+		return Vector3.ZERO
+	return carriage_transform(bay_name, wave).origin - (((_carriages[_bays[bay_name]["arm"]] as Array)[slot] as Dictionary)["base"] as Transform3D).origin
+
+
 func _slot(bay_name: String, wave: int) -> int:
 	if not _bays.has(bay_name) or wave < 1 or wave > 2:
 		return -1
