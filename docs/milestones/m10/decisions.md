@@ -642,3 +642,6 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q681 | The debug overlay (2026-12-30, T352) | **Off by default**, but still triggerable through the console or the command line. The menu text size goes up to 36 (T337), and all menu text follows that setting |
 | Q682 | Shots that can be seen (2026-12-30, T353) | Check by eye **every vessel firing on the largest vessel in the game at the farthest zoom**, then **on the smallest vessel a player can fly**, so it is not overdone. Expected: almost every weapon needs **more glow, without a change of size** |
 | Q683 | Default menu text size (2026-12-30, T337) | **24 stays the default** |
+| Q684 | Plume shapes (2026-12-31, T351) | Pictures 1 to 11 of the sheet are **approved**. **The raider fighter's plumes come from the slits** above and below; **the Brakiri Bokmai's plume is an oval that fills its cup**; the Victory's stays |
+| Q685 | Nozzles for the braking jets (2026-12-31, T355) | Ships whose braking jets come out of bare hull **get small modeled nozzles**; the Sky Serpent's and the Falkosi's braking plumes narrow to their nozzles |
+| Q686 | Raids on the strongest ships (2026-12-31, T356) | **16 to 20 raiders** come for an Omega or a Warlock; the other capitals keep 8 to 12 (Q679) |

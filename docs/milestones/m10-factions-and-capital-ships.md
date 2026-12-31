@@ -50,10 +50,10 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 
 | Task | Track | Title | Depends on | Agent | Status |
 |---|---|---|---|---|---|
-| [T01](m10/T01.md) | A | References, identifications and lengths for every hull (Q4, Q35) | - | Opus | done |
-| [T62](m10/T62.md) | A | Section measure for open STLs: a robust inside test in `tools/refview/sections.py` (Q36) | - | Sonnet | done |
+| [T01](m10/T01.md) | A | References and lengths for every hull (Q4, Q35) | - | Opus | done |
+| [T62](m10/T62.md) | A | Section measure for open STLs (Q36) | - | Sonnet | done |
 | [T63](m10/T63.md) | E | Controller layout setting | - | Sonnet | done |
-| [T64](m10/T64.md) | G | Ship line-up beside Babylon 5 (`ship_showcase`) | T22, T23; then each hull task adds its own | Sonnet | done |
+| [T64](m10/T64.md) | G | Ship line-up beside Babylon 5 (`ship_showcase`) | T22, T23, each hull | Sonnet | done |
 | [T65](m10/T65.md) | E | Subsystems targeted by kind (Q60, Q72) | T18 | Opus | done |
 | [T66](m10/T66.md) | A | Fidelity checks (`tools/refview/fidelity.py`, Q61) | - | Sonnet | done |
 | [T67](m10/T67.md) | A | Omega and Nova bow faces (Q61, Q62) | T66 | Fable | not needed (superseded by T167) |
@@ -377,6 +377,8 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T352](m10/T352.md) | A | Debug overlay off | - | Sonnet | in progress |
 | [T353](m10/T353.md) | A | Every shot visible | T349 | Opus | in progress |
 | [T354](m10/T354.md) | A | Idle raiders | T349 | Opus | in progress |
+| [T355](m10/T355.md) | A | Braking nozzles | T351 | Opus | in progress |
+| [T356](m10/T356.md) | A | Bigger raids | T354 | Opus | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
