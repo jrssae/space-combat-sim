@@ -243,12 +243,18 @@ func test_a_raid_is_over_with_the_civilian_it_was_after() -> void:
 	traffic.positions[0] = Vector3(0.0, 0.0, -8000.0)
 	assert_true(_director().start(traffic))
 	var civilian: Combatant = _director().alive()[0]
-	assert_true(_director().start(_raid(true, 2)))
+	var raid: EncounterEvent = _raid(true, 2)
+	raid.trim(2)
+	assert_true(_director().start(raid))
 	assert_eq(_events().now().subject, civilian.targetable)
+	var goals := func() -> Array: return _director().ships_of(raid.index).map(
+			func(c: Combatant) -> String: return (c.driver.brain as AiPilot).context.objective_name)
+	assert_eq(goals.call(), [civilian.display_name, civilian.display_name], "both raiders are sent at it")
 	civilian.damageable.kill()
 	await _fly(3.0, func() -> bool: return _events().is_free())
 	assert_true(_events().is_free())
 	assert_eq(_events().past[-1].how, FreeFlightEvent.LOST)
+	assert_eq(goals.call(), ["", ""], "and stay with it no longer")
 
 
 func test_a_long_free_flight_never_has_two_events_and_never_stops_having_them() -> void:

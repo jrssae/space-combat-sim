@@ -87,7 +87,9 @@ impl Brain {
             KIND_RALLY => self.rally.describe(&mut d),
             KIND_FOLLOW_PATH => self.path.describe(&self.ctx.route, &mut d),
             _ => {
-                d.state = if self.profile.idle_hold {
+                d.state = if self.circles {
+                    "circle"
+                } else if self.profile.idle_hold {
                     "hold"
                 } else {
                     "coast"

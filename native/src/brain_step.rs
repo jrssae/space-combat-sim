@@ -414,7 +414,7 @@ fn run_batch(work: &mut Work, snap: &Snapshot, runner: &Runner, n: usize, rel: &
             work.field.alert_zones.push((snap.rows.positions[row], radius_m));
         }
     }
-    // The civilians' flight marks (M5-T16) from every brain's last think, before any think of this pass reads them.
+    // The civilians' flight marks (M5-T16) and the raiders' foes from every brain's last think, before any think of this pass reads them.
     {
         let Work {
             field,
@@ -422,11 +422,9 @@ fn run_batch(work: &mut Work, snap: &Snapshot, runner: &Runner, n: usize, rel: &
             slots,
             ..
         } = work;
-        let brains = items[..n]
-            .iter()
-            .filter_map(|item| item.brain.as_ref())
-            .chain(slots.iter().flatten());
-        field.mark_flight(&snap.rows, brains, |body| snap.row_for_kernel(body));
+        let brains = || items[..n].iter().filter_map(|item| item.brain.as_ref()).chain(slots.iter().flatten());
+        field.mark_flight(&snap.rows, brains(), |body| snap.row_for_kernel(body));
+        field.mark_raid_foes(p.now_s, brains(), |body| snap.row_for_kernel(body));
     }
     for item in &mut work.items[..n] {
         item.own_row = match &item.brain {

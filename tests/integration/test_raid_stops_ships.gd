@@ -5,6 +5,7 @@ extends RaidCase
 ## How long a stopped ship is watched: the bolts on their way land, and none come after.
 const AFTER_S: float = 6.0
 const LEFT_ALONE_S: float = 10.0
+const ARMED: Array[StringName] = [&"saturn_3_freighter", &"saturn_8_transport"]
 
 
 func test_an_armed_freighter_is_left_adrift_near_and_far() -> void:
@@ -58,7 +59,9 @@ func _check_stopped(type: StringName, raiders: int, far: bool, within_s: float) 
 	assert_gt(_hull(prey).fraction(), 0.5, "%s keeps most of its hull" % what)
 	var before: Vector3 = _velocity(prey)
 	await _seconds(LEFT_ALONE_S)
-	if type != &"saturn_8_transport":  # its turrets still shoot, so it is still shot at
+	if type in ARMED:  # its turrets still shoot, so the raid goes for them
+		assert_gt(_hull(prey).fraction(), 0.5, "%s: still most of its hull" % what)
+	else:
 		assert_eq(_hull(prey).hp, left, "%s is left alone" % what)
 	if prey is CapitalShip:
 		assert_almost_eq(_velocity(prey), before, Vector3.ONE * 0.5, "%s drifts" % what)

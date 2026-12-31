@@ -75,6 +75,8 @@ func lose_player() -> void:
 func step() -> StringName:
 	var fate: StringName = _civilian.fate() if _civilian != null else &""
 	if not fate.is_empty():
+		if fate == FreeFlightEvent.LOST:
+			_let_go()
 		return fate
 	if _station != null and (not is_instance_valid(_station) or not _station.has_power()):
 		return FreeFlightEvent.LOST
@@ -98,6 +100,14 @@ func step() -> StringName:
 	if now_s - _out_since_s < OUT_S:
 		return &""
 	return FreeFlightEvent.LOST if _player_lost else FreeFlightEvent.WON
+
+
+# Raiders whose prey is lost have what they came for: they stay with it no longer.
+func _let_go() -> void:
+	for c: Combatant in _ships.call():
+		var pilot := c.driver.brain as AiPilot
+		if pilot != null:
+			pilot.context.objective_name = ""
 
 
 # The raid grows, as the one event it is: it has its full time again and is not over before the new ones are here.
