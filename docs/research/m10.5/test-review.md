@@ -158,7 +158,7 @@ Section A to D were applied in M6-T18; the entries still standing from C and D w
 | H1 Rust tests never run | **fixed**: `rust_tests` runs 442 tests in `run_tests.sh` and CI (56 s compile, 0.6 s run) | | applied |
 | H2 fixture tests | keep | | keep |
 | H3 stale names (`warp_is_fixed_at_one_in_m1`, `environment_accel_is_zero_in_m1`) | not re-checked: no time | | |
-| C7 `PlaceholderScreen` | still dead: only `src/frontend/placeholder_screen.gd` mentions it | | report to the maintainer |
+| C7 `PlaceholderScreen` | was dead, removed with M10-T337 | | report to the maintainer |
 
 ## Not worth it (so the next reader does not redo it)
 

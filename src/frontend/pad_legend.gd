@@ -92,6 +92,12 @@ static func tag_of(widget: StringName, layout: StringName = PadLayout.active) ->
 	return PadLayout.tag(layout, widget, _TAGS.get(widget, String(widget)))
 
 
+## The printed name of a button as the menus read it (`ui_accept` is `JOY_BUTTON_A`), which on a pad that reports by label is not where
+## the game's own bindings have it.
+static func menu_tag(button: int) -> String:
+	return tag_of(widget_of_button(PadLayout.button_index(PadLayout.active, button)))
+
+
 ## The pad parts that have something bound, in diagram order.
 func widgets() -> Array[StringName]:
 	var out: Array[StringName] = []

@@ -75,6 +75,16 @@ static func descriptor_of(event: InputEvent) -> String:
 	return ""
 
 
+## The descriptor of a key the player pressed by itself, or "" for one with another held, and for the keys the system keeps (Alt, and
+## the Windows or Command key). Shift and Ctrl report themselves as held while they are pressed, so their own flag does not count.
+static func pressed_key(event: InputEventKey) -> String:
+	var code: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
+	if code == KEY_ALT or code == KEY_META or event.alt_pressed or event.meta_pressed or (event.shift_pressed and code != KEY_SHIFT) \
+			or (event.ctrl_pressed and code != KEY_CTRL):
+		return ""
+	return "key:" + OS.get_keycode_string(code) if event.physical_keycode != KEY_NONE or code == KEY_QUOTELEFT else ""
+
+
 static func _bad_descriptor(message: String) -> Dictionary:
 	return {"ok": false, "descriptor": "", "event": null, "error": message}
 

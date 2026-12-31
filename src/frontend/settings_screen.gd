@@ -13,8 +13,7 @@ extends MenuScreen
 const SettingsScript := preload("res://src/autoload/settings.gd")
 const NAME_MIN_WIDTH: float = 150.0
 const SLIDER_WIDTH: float = 190.0
-const VALUE_WIDTH: float = 96.0
-const CHOICE_WIDTH: float = 190.0
+const VALUE_WIDTH: float = 96.0  # with the default text
 ## A heading under other rows is this tall, its text at the bottom, so it stands clear of the row above it.
 const HEADING_HEIGHT: float = 48.0
 const ACTIONS: Array[Dictionary] = [
@@ -31,13 +30,16 @@ var settings: SettingsScript = null
 var model := SettingsMenuModel.new()
 ## The settings group this page edits (`SettingsSchema.GROUPS`), set before the page is shown. Empty: every setting on one page.
 var group: StringName = &""
+## These settings alone and no buttons: the rows are a part of another page. Set before the page is shown. Empty: a page.
+var part_of: Array[StringName] = []
 
 var _controls: Dictionary = {}  # key -> the Control the pad focuses (CheckButton, HSlider or OptionButton)
 var _names: Dictionary = {}  # key -> its Label
 var _values: Dictionary = {}  # key -> the Label that reads a slider's value
 var _actions: Dictionary = {}  # action id -> Button
 var _pages: Dictionary = {}  # id of a page the group links to -> its Button
-var _help: Dictionary = {}  # focusable Control -> right-panel content
+var _help: Dictionary = {}  # focusable Control of the bar or a page -> right-panel content
+var _rows_of: Dictionary[StringName, MenuRow] = {}  # key -> its line
 var _status: Label = null
 var _refreshing: bool = false
 
@@ -57,6 +59,12 @@ func _ready() -> void:
 	_build()
 	settings.changed.connect(_on_setting_changed)
 	refresh_all()
+	_size_column()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_THEME_CHANGED:
+		_size_column()  # the text has another size
 
 
 func _exit_tree() -> void:
@@ -79,7 +87,7 @@ func _apply_group() -> void:
 
 ## The keys on the page, in the order the pad walks them.
 func listed_keys() -> Array[StringName]:
-	return model.visible_keys()
+	return model.visible_keys() if part_of.is_empty() else part_of
 
 
 ## The control that shows `key`, or null when the page does not list it.
@@ -127,8 +135,16 @@ func value_text(key: StringName) -> String:
 
 ## The right panel shows what the focused setting is for, or what the focused button does.
 func info() -> Dictionary:
-	var holder: Control = focused_option()
-	return _help.get(holder, {})
+	var key: StringName = focused_key()
+	if key.is_empty():
+		return _help.get(focused_option(), {})
+	var text: String = model.help_text(key, SettingsHelp.blocked_by(key, settings.get_value))
+	return _panel(settings.schema.label_of(key), ControlText.resolve(text, DeviceInUse.current()))
+
+
+## What the setting in focus does, in its help's first words, where there is little room.
+func short_help() -> String:
+	return ControlText.resolve(model.help_text(focused_key()), DeviceInUse.current()).get_slice("\n", 0)
 
 
 ## The first row takes the focus, so the pad's first press already acts on it; Back is one press up.
@@ -152,6 +168,10 @@ func restore_focus() -> void:
 
 
 func _build() -> void:
+	if not part_of.is_empty():
+		for key: StringName in part_of:
+			_add_row(model.row(key))
+		return
 	var bar := HBoxContainer.new()
 	add_child(bar)
 	for entry: Dictionary in ACTIONS:
@@ -195,6 +215,16 @@ func _add_heading(text: String) -> void:
 	add_child(heading)
 
 
+# One column of controls, as wide as a slider and its value in the text's size.
+func _size_column() -> void:
+	var value: float = ceilf(MenuText.scaled(VALUE_WIDTH))
+	for key: StringName in _controls:
+		if _values.has(key):
+			(_values[key] as Label).custom_minimum_size.x = value
+		else:
+			(_controls[key] as Control).custom_minimum_size.x = SLIDER_WIDTH + MenuRow.PART_GAP + value
+
+
 func _add_action(bar: HBoxContainer, entry: Dictionary) -> void:
 	var button := Button.new()
 	button.text = String(entry["text"])
@@ -203,6 +233,7 @@ func _add_action(bar: HBoxContainer, entry: Dictionary) -> void:
 		sound_requested.emit(SOUND_ACCEPT)
 		_run_action(id))
 	button.focus_entered.connect(_on_option_focused.bind(button))
+	focus_on_motion(button, button)
 	bar.add_child(button)
 	if id == &"back":
 		BackArrow.put_on(button)
@@ -212,8 +243,8 @@ func _add_action(bar: HBoxContainer, entry: Dictionary) -> void:
 
 func _add_row(row: Dictionary) -> void:
 	var key: StringName = row["key"]
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override(&"separation", 16)
+	var menu_row := MenuRow.new()
+	var line: HBoxContainer = menu_row.line
 	var name_label := Label.new()
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.custom_minimum_size.x = NAME_MIN_WIDTH
@@ -232,13 +263,14 @@ func _add_row(row: Dictionary) -> void:
 	control.gui_input.connect(_on_control_input.bind(key))
 	control.focus_entered.connect(_on_option_focused.bind(control))
 	_controls[key] = control
-	_help[control] = _panel(String(row["label"]), model.help_text(key))
-	add_child(line)
+	focus_on_motion(control, control)
+	menu_row.watch(control)
+	_rows_of[key] = menu_row
+	add_child(menu_row)
 
 
 func _make_toggle(key: StringName, line: HBoxContainer) -> Control:
 	var check := CheckButton.new()
-	check.custom_minimum_size.x = CHOICE_WIDTH
 	check.toggled.connect(func(on: bool) -> void:
 		if not _refreshing:
 			sound_requested.emit(SOUND_ACCEPT)
@@ -261,7 +293,6 @@ func _make_slider(key: StringName, row: Dictionary, line: HBoxContainer) -> Cont
 			_commit(key, _clean(key, value)))
 	line.add_child(slider)
 	var value_label := Label.new()
-	value_label.custom_minimum_size.x = VALUE_WIDTH
 	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	value_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(value_label)
@@ -271,7 +302,6 @@ func _make_slider(key: StringName, row: Dictionary, line: HBoxContainer) -> Cont
 
 func _make_choice(key: StringName, row: Dictionary, line: HBoxContainer) -> Control:
 	var list := OptionButton.new()
-	list.custom_minimum_size.x = CHOICE_WIDTH
 	for choice: StringName in row["choices"]:
 		list.add_item(model.format_value(key, choice))
 	MenuScreen.wheel_steps(list.get_popup())
@@ -296,7 +326,9 @@ func _link_focus() -> void:
 
 ## The bar's Back, then every listed row.
 func focus_column() -> Array[Control]:
-	var out: Array[Control] = [_actions[ENTRY_ACTION]]
+	var out: Array[Control] = []
+	if part_of.is_empty():
+		out.append(_actions[ENTRY_ACTION])
 	out.append_array(_rows())
 	return out
 
@@ -313,6 +345,8 @@ func _rows() -> Array[Control]:
 ## The bar's other button leaves it as Back does.
 func focus_alike() -> Dictionary:
 	var out: Dictionary = {}
+	if not part_of.is_empty():
+		return out
 	for button: Button in _bar():
 		if button != _actions[ENTRY_ACTION]:
 			out[button] = 0
@@ -352,6 +386,8 @@ func _refresh(key: StringName) -> void:
 		(control as OptionButton).select(settings.schema.get_choices(key).find(StringName(value)))
 	_refreshing = false
 	(_names[key] as Label).text = settings.schema.label_of(key)
+	for other: StringName in _rows_of:  # one that depends on this may work now, or no longer
+		_rows_of[other].set_dim(not SettingsHelp.blocked_by(other, settings.get_value).is_empty())
 
 
 # One D-pad press on a row.
@@ -431,6 +467,4 @@ func _clean(key: StringName, value: float) -> Variant:
 
 
 func _panel(heading: String, text: String) -> Dictionary:
-	var content: Dictionary = ObjectivesModel.briefing(heading, text)
-	content["title"] = "SETTING"
-	return content
+	return ObjectivesModel.briefing(heading, text, "SETTING")

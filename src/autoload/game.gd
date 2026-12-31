@@ -37,6 +37,9 @@ var menu_view: StringName = MenuViewPick.HALL
 
 # The menu's shaders are built once a run: coming back to it finds them ready.
 var _menu_warmed: bool = false
+# The page the next front end opens on, and its option in focus.
+var _menu_page: StringName = &""
+var _menu_focus: StringName = &""
 
 
 func _ready() -> void:
@@ -77,8 +80,11 @@ func boot(engine_args: PackedStringArray, user_args: PackedStringArray, headless
 	_show_scene.call_deferred(main_scene_path)
 
 
-## Back to the front end from anywhere: the `menu` command, and later the pause menu and the debrief.
-func show_front_end() -> void:
+## Back to the front end from anywhere: the `menu` command, the pause menu and the debrief. `page` opens one of its pages (a main
+## menu choice's id) with `focus` the option in focus there.
+func show_front_end(page: StringName = &"", focus: StringName = &"") -> void:
+	_menu_page = page
+	_menu_focus = focus
 	flow.open_menu()
 	_show_scene.call_deferred(FRONT_END_SCENE)
 
@@ -241,6 +247,9 @@ func _show_scene(path: String) -> void:
 		return
 	if &"game" in node:
 		node.set(&"game", self)
+	if path == FRONT_END_SCENE:
+		node.set(&"open_page", _menu_page)
+		node.set(&"open_focus", _menu_focus)
 	if &"menu_view" in node:
 		node.set(&"menu_view", menu_view)
 	if first_menu:
@@ -314,7 +323,7 @@ func _debrief_provider() -> ConsoleVars:
 		&"time": "Mission time (sim time), m:ss", &"kills": "Raiders the player destroyed", &"assists": "Raiders someone else destroyed after the player fired at them",
 		&"wing_losses": "Wingmen lost", &"shots_fired": "Bolts the player's cannon fired", &"shots_hit": "Of them, the bolts that hit",
 		&"accuracy": "Hits over shots, whole percent", &"objectives": "Each objective and its state",
-		&"options": "The debrief's choices: retry, front_end, and checkpoint for a lost mission that left one",
+		&"options": "The debrief's choices: mission_list, retry, front_end after a win, and checkpoint for a lost mission that left one",
 		&"notes": "The lines the mission added to the debrief",
 	}
 	for key: StringName in docs:

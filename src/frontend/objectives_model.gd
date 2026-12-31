@@ -28,11 +28,13 @@ static func lines(objectives: Array[Dictionary]) -> Array[Dictionary]:
 
 
 ## The right panel in flight: the mission's objectives, or without any showing, the run itself (free flight and whether
-## encounters are on, the sandbox's name, or a mission with nothing to report yet); then the flight's `tally`, a line each.
-static func content(objectives: Array[Dictionary], request: Dictionary, tally: PackedStringArray = PackedStringArray()) -> Dictionary:
+## encounters are on, the sandbox's name, or a mission with nothing to report yet); then the flight's `tally`, a line each. `title` is the
+## scenario's; its id stands in.
+static func content(objectives: Array[Dictionary], request: Dictionary, title: String = "",
+		tally: PackedStringArray = PackedStringArray()) -> Dictionary:
 	var shown: Array[Dictionary] = lines(objectives)
 	if shown.is_empty() and not request.is_empty():
-		var scenario: String = String(request.get("scenario_id", "")).replace("_", " ").capitalize()
+		var scenario: String = title if not title.is_empty() else MissionCatalog.readable(String(request.get("scenario_id", "")))
 		match StringName(request.get("kind", &"")):
 			&"free_flight":
 				shown.append(_plain("Free flight"))
@@ -46,14 +48,15 @@ static func content(objectives: Array[Dictionary], request: Dictionary, tally: P
 	return {"title": TITLE_OBJECTIVES, "lines": shown}
 
 
-## The right panel in the front end for a mission picked in the list: its title, then the briefing a paragraph a line.
-static func briefing(title: String, text: String) -> Dictionary:
+## The right panel in the front end for a mission picked in the list: its title, then the briefing a paragraph a line. Other
+## pages say what their own text is with `heading`.
+static func briefing(title: String, text: String, heading: String = TITLE_BRIEFING) -> Dictionary:
 	var shown: Array[Dictionary] = []
 	if not title.is_empty():
 		shown.append(headline(title))
 	for paragraph: String in text.split("\n", false):
 		shown.append(_plain(paragraph))
-	return {"title": TITLE_BRIEFING, "lines": shown}
+	return {"title": heading, "lines": shown}
 
 
 ## A mission's name as a panel line: drawn in the title font.

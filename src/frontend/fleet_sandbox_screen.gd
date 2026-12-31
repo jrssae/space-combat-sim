@@ -141,6 +141,8 @@ func _on_row_input(event: InputEvent, key: StringName) -> void:
 
 func _refresh(key: StringName) -> void:
 	_buttons[key].text = "%s: %s" % [ROWS[key], _choice_text(key)]
+	if key == &"mines":
+		_buttons[key].modulate.a = 1.0 if FleetSandbox.has_mines(choice) else MenuRow.DIM
 
 
 func _choice_text(key: StringName) -> String:

@@ -1,16 +1,15 @@
 class_name DebriefScreen
 extends Control
-## The debrief (architecture §18, D56, AC9): the sky behind a `MenuFrame` (the menu kit of D57) whose page offers Retry (the same
-## scenario and seed, through the loading screen; a lost mission with a checkpoint also a restart from it, M8 D79) and Front end, with the result, the objectives, the time, the kills and
-## assists, the wing losses and the shots and hits on the right. `Game.show_debrief` puts it up after a mission; it is pad-first
-## like every menu.
+## The debrief (architecture §18.7): the sky behind a `MenuFrame` with one page (`DebriefPage`) that says how the mission went and
+## offers what comes next (`DebriefModel.options`): the mission list, the same scenario and seed again, the main menu, or a lost
+## mission's checkpoint. `Game.show_debrief` puts it up after a mission; it is pad-first like every menu.
 ##
 ## B does nothing here: the debrief is not something to skip by accident.
 
 const GameScript := preload("res://src/autoload/game.gd")
 
 ## A is fire in flight, so a tap as the screen opens (the fight that just ended may still be under the thumb) must not pick
-## Retry; presses this soon after the screen appears are ignored.
+## a choice; presses this soon after the screen appears are ignored.
 const INPUT_GUARD_S: float = 0.7
 
 var game: GameScript = null  ## null: /root/Game
@@ -53,10 +52,8 @@ func frame() -> MenuFrame:
 
 
 func _page() -> MenuScreen:
-	var entries: Array[Dictionary] = model.options()
 	var page := DebriefPage.new()
-	page.setup(model.headline(), entries)
-	page.panel = model.panel()
+	page.setup_debrief(model)
 	page.chosen.connect(_on_chosen)
 	return page
 
@@ -69,5 +66,7 @@ func _on_chosen(id: StringName) -> void:
 			var problem: String = game.retry(id == &"checkpoint")
 			if not problem.is_empty():
 				_frame.show_message(problem)
+		&"mission_list":
+			game.show_front_end(&"new_game", model.scenario_id)
 		&"front_end":
 			game.show_front_end()

@@ -51,7 +51,7 @@ func visible_keys() -> Array[StringName]:
 func row(key: StringName) -> Dictionary:
 	var entry: Dictionary = schema.get_entry(key)
 	var out: Dictionary = {"key": key, "label": schema.label_of(key), "kind": kind_of(key),
-			"default": schema.get_default(key), "doc": String(entry.get("doc", "")), "percent": bool(entry.get("percent", false))}
+			"default": schema.get_default(key), "percent": bool(entry.get("percent", false))}
 	match out["kind"]:
 		KIND_SLIDER:
 			out["min"] = entry["min"]
@@ -91,18 +91,13 @@ func next_value(key: StringName, current: Variant, direction: int) -> Variant:
 	return current
 
 
-## A switch's opposite, for A.
-func flipped(_key: StringName, current: Variant) -> bool:
-	return not bool(current)
-
-
 ## How a value reads on its row: On and Off, a capitalised choice, a percentage or a plain number with its unit, if it has one.
 func format_value(key: StringName, value: Variant) -> String:
 	match kind_of(key):
 		KIND_TOGGLE:
 			return "On" if bool(value) else "Off"
 		KIND_CHOICE:
-			return String(value).capitalize()
+			return SettingsHelp.choice_name(key, StringName(value))
 	var entry: Dictionary = schema.get_entry(key)
 	if bool(entry.get("percent", false)):
 		return "%d%%" % roundi(float(value) * 100.0)
@@ -110,13 +105,16 @@ func format_value(key: StringName, value: Variant) -> String:
 	return ("%s %s" % [number, entry["unit"]]) if entry.has("unit") else number
 
 
-## What the right panel says about a setting: its doc without task ids, then its default and range.
-func help_text(key: StringName) -> String:
-	var lines: PackedStringArray = [_without_task_ids(String(schema.get_entry(key).get("doc", "")))]
-	lines.append("Default: %s" % format_value(key, schema.get_default(key)))
+## What the right panel says about a setting: what it is for, its range and default, and with `blocked`, a setting that keeps it
+## from working now, which one. A control in it is named as `ControlText` names it.
+func help_text(key: StringName, blocked: StringName = &"") -> String:
+	var lines: PackedStringArray = [SettingsHelp.text_of(key)]
 	if kind_of(key) == KIND_SLIDER:
 		var entry: Dictionary = schema.get_entry(key)
 		lines.append("Range: %s to %s" % [format_value(key, entry["min"]), format_value(key, entry["max"])])
+	lines.append("Default: %s" % format_value(key, schema.get_default(key)))
+	if not blocked.is_empty():
+		lines.append("This does nothing now, because of the setting \"%s\"." % schema.label_of(blocked))
 	return "\n".join(lines)
 
 
@@ -162,13 +160,3 @@ static func _grouped(value: int) -> String:
 		out = "," + digits.right(3) + out
 		digits = digits.left(digits.length() - 3)
 	return ("-" if value < 0 else "") + digits + out
-
-
-# The docs are written for the console and cite the task that added the setting; the player has no use for that.
-static func _without_task_ids(text: String) -> String:
-	# A task id alone in brackets goes with its brackets; one sharing them with other words ("(M4-T30a, live)") goes alone.
-	var alone := RegEx.create_from_string(" ?\\(M\\d+-T\\d+[a-z]?\\)")
-	var leading := RegEx.create_from_string("M\\d+-T\\d+[a-z]?[,;:] ")
-	var trailing := RegEx.create_from_string("[,;] M\\d+-T\\d+[a-z]?")
-	# A list of ids alone in brackets ("(M5-T40, M7-T24)") thins to one id, which the last pass then drops with its brackets.
-	return alone.sub(trailing.sub(leading.sub(alone.sub(text, "", true), "", true), "", true), "", true)

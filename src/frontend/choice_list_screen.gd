@@ -16,6 +16,7 @@ func setup(page_title: String, entries: Array[Dictionary]) -> void:
 	for entry: Dictionary in entries:
 		var id: StringName = entry["id"]
 		var button: Button = add_option(String(entry["text"]), func() -> void: chosen.emit(id), bool(entry.get("enabled", true)))
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_buttons[id] = button
 		if entry.has("info"):
 			_info[id] = entry["info"]
@@ -28,6 +29,13 @@ func info() -> Dictionary:
 		if _buttons[id] == focused:
 			return _info.get(id, {})
 	return {}
+
+
+## Puts the focus on the entry `id`, without a sound; an id the page lacks changes nothing.
+func focus_option(id: StringName) -> void:
+	if _buttons.has(id):
+		_grab_silently(_buttons[id])
+		info_changed.emit()
 
 
 func option_ids() -> Array[StringName]:

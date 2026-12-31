@@ -11,18 +11,12 @@ signal cut
 ## The console asked for the view `id`, which the menu keeps from now on.
 signal chosen(id: StringName)
 
-## The shade behind the menu's column (`MenuView.shade`) is full to the first of these shares of the window's width and gone at
-## the second; the band behind the line at the window's bottom likewise, in shares of its height from the bottom.
-const SHADE_WIDTH := Vector2(0.3, 0.62)
-const BAND_HEIGHT := Vector2(0.14, 0.27)
-
 ## Where the generated assets are read from (tests point it elsewhere).
 var asset_root: String = ShipSpec.ASSET_ROOT
 var environment: SpaceEnvironment = null
 
 var _id: StringName = &""
 var _view: MenuView = null
-var _shade: Control = null
 
 
 func _ready() -> void:
@@ -60,7 +54,6 @@ func show_view(id: StringName) -> bool:
 		_view.queue_free()
 		remove_child(_view)
 		_view = null
-	_put_shade(0.0)
 	_id = id
 	var made: MenuView = make(id)
 	made.name = "View"
@@ -73,7 +66,6 @@ func show_view(id: StringName) -> bool:
 		remove_child(made)
 		return false
 	_view = made
-	_put_shade(made.shade())
 	return true
 
 
@@ -105,44 +97,6 @@ func drive(camera: Camera3D, delta: float) -> void:
 	camera.fov = _view.fov_deg()
 	if _view.shot() != before:
 		cut.emit()
-
-
-# Darkens the picture's left side and bottom by `depth`, over the 3D view and under the menu.
-func _put_shade(depth: float) -> void:
-	if _shade == null:
-		if depth <= 0.0:
-			return
-		var layer := CanvasLayer.new()
-		layer.name = "Shade"
-		layer.layer = -1
-		add_child(layer)
-		_shade = Control.new()
-		_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		layer.add_child(_shade)
-		_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		_add_ramp(SHADE_WIDTH, Vector2.ZERO, Vector2.RIGHT)
-		_add_ramp(BAND_HEIGHT, Vector2.DOWN, Vector2.ZERO)
-	_shade.modulate.a = depth
-	_shade.visible = depth > 0.0
-
-
-# A black ramp over the whole window, along the line between two of its corners.
-func _add_ramp(reach: Vector2, from: Vector2, to: Vector2) -> void:
-	var ramp := Gradient.new()
-	ramp.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CUBIC
-	ramp.offsets = PackedFloat32Array([reach.x, reach.y])
-	ramp.colors = PackedColorArray([Color.BLACK, Color(0.0, 0.0, 0.0, 0.0)])
-	var texture := GradientTexture2D.new()
-	texture.gradient = ramp
-	texture.fill_from = from
-	texture.fill_to = to
-	var rect := TextureRect.new()
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	rect.stretch_mode = TextureRect.STRETCH_SCALE
-	rect.texture = texture
-	_shade.add_child(rect)
-	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 func _cmd_backdrop(args: Dictionary) -> ConsoleResult:

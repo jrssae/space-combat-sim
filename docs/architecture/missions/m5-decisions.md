@@ -61,7 +61,7 @@ src/autoload/fonts.gd             autoload `Fonts`, the first: `GameFonts.instal
                                  (the theme's file names none: the engine loads it before a fresh checkout's first import)
 src/ui/readout_text.gd, readout_columns.gd   the debug overlay's and the FPS counter's text: digit slots, and columns placed
                                  by cell instead of padding spaces (M8-T21)
-src/frontend/choice_list_screen.gd, free_flight_select.gd, placeholder_screen.gd, menu_screens.gd   the pages (T02)
+src/frontend/choice_list_screen.gd, free_flight_select.gd, menu_screens.gd   the pages (T02)
 src/frontend/new_game_select.gd, settings_groups_screen.gd   missions then sandbox scenes; the five settings groups (T45; they
                                  replaced T02's mission_select.gd and sandbox_select.gd)
 src/frontend/settings_screen.tscn|.gd, settings_menu_model.gd   a settings page built from the schema; its pure model (T03)

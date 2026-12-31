@@ -1,4 +1,4 @@
-{"scenario_id": "station_season_1", "title": "Babylon 5 in season 1", "description": "Babylon 5 with the defense grid of season 1, twin turrets and interceptors only: launch from a Cobra bay with your wing, then fly free round the station. The console's `tour defense_grid` and `tour heavy_cannons` show the guns.", "system_id": "local",
+{"scenario_id": "station_season_1", "title": "Babylon 5 in season 1", "description": "Babylon 5 with the defense grid of season 1, twin turrets and interceptors only: launch from a Cobra bay with your wing, then fly free round the station.", "system_id": "local",
  "anchor": {"place": "babylon5", "at": [5500, -1200, -6000]}, "epoch": 7482650,
  "player": {"launch_bay": "cobra_bay_alpha_3", "position": [0, 0, 0], "forward": [0, 0, -1]},
  "station": {"cargo_ferry": 5, "reserve_traffic": true, "defense_grid": "season_1"},

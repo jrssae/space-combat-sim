@@ -9,7 +9,9 @@ extends RefCounted
 const DEFAULT_BUILTIN_DIR: String = "res://data/controls"
 const DEFAULT_USER_DIR: String = "user://controls"
 const EXTENSION: String = "cfg"
-const DEFAULT_DESCRIPTION: String = "The project.godot map (architecture 6.1): right stick pitch, yaw and diagonal roll; B targets, D-pad Up assist"
+## The name of the player's own first profile; more get a number.
+const OWN_NAME: String = "my_controls"
+const DEFAULT_DESCRIPTION: String = "The controls the game came with."
 
 var builtin_dir: String = DEFAULT_BUILTIN_DIR
 var user_dir: String = DEFAULT_USER_DIR
@@ -71,6 +73,17 @@ func is_builtin(profile_name: String) -> bool:
 
 func exists(profile_name: String) -> bool:
 	return names().has(profile_name)
+
+
+## A name of the player's own that no profile has yet: "my_controls", "my_controls_2".
+func free_name() -> String:
+	var taken: PackedStringArray = names()
+	var out: String = OWN_NAME
+	var number: int = 2
+	while taken.has(out):
+		out = "%s_%d" % [OWN_NAME, number]
+		number += 1
+	return out
 
 
 ## One row per profile for listings: {"name", "builtin", "valid", "description", "errors"}.

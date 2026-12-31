@@ -4,7 +4,7 @@ extends TutorialSteps
 ## size of the menus.
 
 const SIZES: Array[Vector2i] = [Vector2i(960, 540), Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(3840, 2160)]
-const TEXT_SIZES: Array[int] = [18, 24, 30]
+const TEXT_SIZES: Array[int] = [18, 24, 36]
 
 var _window_size: Vector2i
 var _text_size: Variant

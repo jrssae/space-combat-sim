@@ -7,7 +7,7 @@ extends Control
 ## The view is as wide as the panel gives it and as tall as the hull then needs for its turn, up to this share of the page's height
 ## and what the panel's text leaves (`fit_height`), never smaller than `MIN_SIZE`.
 const PAGE_SHARE: float = 0.5
-const MIN_SIZE: Vector2 = Vector2(220.0, 140.0)
+const MIN_SIZE: Vector2 = Vector2(170.0, 140.0)
 
 var wire: WirePreview = null
 ## The ship type showing, &"" for none.
@@ -79,7 +79,7 @@ func _page_height() -> float:
 ## is and how it flies (`ShipDescriptions`), each with room about it, then `text` a paragraph a line (`ObjectivesModel.briefing`'s
 ## shape, with a `view` line the panel shows as the control itself).
 static func panel_content(view: Control, type: StringName, text: String, described: bool = false) -> Dictionary:
-	var content: Dictionary = ObjectivesModel.briefing(FreeFlightShips.display_name(type), text)
+	var content: Dictionary = ObjectivesModel.briefing(FreeFlightShips.display_name(type), text, "SHIP")
 	var pad := Vector2(ObjectivesPanel.TEXT_PAD, ObjectivesPanel.TEXT_PAD)
 	var top: Array[Dictionary] = [{"text": "", "view": view}]
 	if described and not ShipDescriptions.about(type).is_empty():

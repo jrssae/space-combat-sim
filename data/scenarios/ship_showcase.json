@@ -1,6 +1,6 @@
 {"scenario_id": "ship_showcase",
  "title": "Ship line-up",
- "description": "Every finalized hull parked and held still beside Babylon 5 on its sunlit side, the rows running from the docking bay's mouth toward the tail, one row per faction in alphabetical order, civilians nearest you and military behind, each row a step higher than the last so that every ship stands in the sun: fly past each one. The stations and the armed platforms hang in a line of their own above Babylon 5. Nothing fights here; the raiders are at peace for the day.",
+ "description": "Every finished ship, parked in the sun beside Babylon 5: a row for each faction, civilians nearest to you and warships behind them, with the stations and armed platforms in a line of their own above. Fly past each one. Nothing fights here.",
  "system_id": "local",
  "anchor": {"place": "babylon5", "at": [13500, -1200, -6000]},
  "epoch": 540148,

@@ -1,73 +1,130 @@
 extends ControlsScreenCase
-## The mapping pages (architecture §18, D57, Q15; AC4): pick a profile, list every action, see why a change was refused, and
-## let the diagram follow. Driven by injected `ui_*` events for the menu, against the real `ControlProfiles` autoload with its
-## user folder pointed at a scratch folder. Rebinding by a press is `test_controls_screen_binding`.
+## The mapping pages (architecture §18.31): the groups and what each action does, the walk through them, profiles, and a copy under a
+## name. Driven by injected `ui_*` events for the menu, against the real `ControlProfiles` autoload with its user folder pointed at
+## a scratch folder. Changing a control is `test_controls_screen_binding`.
+
+const PAGES: Array[StringName] = [ControlsModel.PAD, ControlsModel.KEYS]
+
+
+func _texts(root: Node) -> PackedStringArray:
+	var out: PackedStringArray = []
+	for node: Node in root.find_children("*", "Label", true, false) + root.find_children("*", "Button", true, false):
+		out.append(String(node.get(&"text")))
+	return out
+
 
 # --- The list ----------------------------------------------------------------------------------------------------
 
 
-func test_every_game_action_is_listed_with_its_bindings() -> void:
-	await _open_controls()
-	var texts: PackedStringArray = []
-	for child: Node in screen.get_children():
-		if child is Button:
-			texts.append((child as Button).text)
-	assert_eq(texts.size(), InputAdapter.ACTIONS.size() + 4, "the layout, the profile, every action, save as and back")
-	var live: ControlProfile = ControlProfile.from_input_map("live")
-	for action: StringName in InputAdapter.ACTIONS:
-		assert_has(texts, ControlsModel.row_text(live, action, ControlsModel.PAD))
-	assert_string_contains(texts[0], "Controller layout: Auto", "the layout is the first option (M10-T63)")
-	assert_string_contains(texts[1], "Profile: default")
-	assert_eq(screen.title, "Controller mapping")
-	assert_eq(frame.current_page(), screen)
-
-
-func test_the_keyboards_page_lists_the_keys_and_mouse_buttons_alone() -> void:
-	await _open_controls(ControlsModel.KEYS)
-	var texts: PackedStringArray = []
-	for child: Node in screen.get_children():
-		if child is Button:
-			texts.append((child as Button).text)
-	assert_eq(texts.size(), InputAdapter.ACTIONS.size() + 3, "the profile, every action, save as and back: no controller layout")
-	assert_string_contains(texts[0], "Profile: default")
-	assert_has(texts, "Fire: Mouse left")
-	assert_has(texts, "Pitch up: Mouse movement", "the mouse turns the ship with nothing bound")
-	assert_eq(screen.title, "Keyboard and mouse mapping")
-	assert_false(frame.pad_diagram().is_visible_in_tree(), "no controller diagram beside the keys")
-
-
-func test_the_right_panel_says_that_a_profile_holds_both_sides() -> void:
-	for device: StringName in [ControlsModel.PAD, ControlsModel.KEYS]:
+func test_each_page_lists_every_action_under_its_group() -> void:
+	for device: StringName in PAGES:
 		await _open_controls(device)
-		assert_string_contains(String(frame.objectives_panel().content["lines"][0]["text"]), "both mapping pages")
+		var texts: PackedStringArray = _texts(screen)
+		for group: Dictionary in ControlHelp.GROUPS:
+			assert_has(texts, String(group["title"]).to_upper())
+		var live: ControlProfile = ControlProfile.from_input_map("live")
+		for action: StringName in InputAdapter.ACTIONS:
+			if not ControlsModel.shows(live, action, device):
+				continue
+			assert_has(texts, ControlsModel.row_title(action, device))
+			for at: int in ControlEdit.PLACES:
+				assert_eq(_cell_text(action, at), ControlsModel.place_text(live, action, device, at), "%s, place %d" % [action, at])
+		assert_eq(screen.title, ControlsScreen.TITLES[device])
+		assert_eq(frame.pad_diagram().is_visible_in_tree(), false, "the small window of the tests has no room for the diagram")
 
 
-func test_the_pad_walks_the_list_and_b_leaves_the_page() -> void:
+func test_the_mouses_settings_head_the_keyboards_page() -> void:
+	await _open_controls(ControlsModel.KEYS)
+	assert_eq(screen.mouse_settings().listed_keys(), ControlsScreen.MOUSE_SETTINGS)
+	await _pad(&"ui_up")
+	assert_true(screen.mouse_settings().is_ancestor_of(screen.focused_option()), "above the profile's row")
+	var saved: Variant = Settings.get_value(&"invert_look_y")
+	await _pad(&"ui_accept")
+	assert_ne(Settings.get_value(&"invert_look_y"), saved, "and they work there")
+	Settings.set_value(&"invert_look_y", saved)
 	await _open_controls()
-	assert_string_contains(_focused_text(), "Profile: default", "A works without pointing first")
-	await _pad(&"ui_down")
-	assert_string_contains(_focused_text(), ControlsModel.action_title(InputAdapter.ACTIONS[0]))
-	await _pad(&"ui_cancel")
-	assert_eq(frame.depth(), 1, "B at the list goes back to the page below")
+	assert_null(screen.mouse_settings(), "the controller's page has none")
 
 
-func test_the_right_panel_gives_the_exact_bindings_of_the_action_in_focus() -> void:
-	await _open_controls()
-	await _walk_to("Fire:")
-	var content: Dictionary = frame.objectives_panel().content
-	assert_eq(content["title"], "FIRE")
-	assert_string_contains(String(content["lines"][0]["text"]), "fire: pad:button:0")
+func test_the_text_under_the_list_says_what_the_control_in_focus_does() -> void:
+	for device: StringName in PAGES:
+		await _open_controls(device)
+		screen.cell(InputAdapter.BRAKE, 0).grab_focus()
+		await wait_process_frames(1)
+		assert_string_contains(frame.detail_text(), ControlHelp.text_of(InputAdapter.BRAKE))
+		assert_string_contains(frame.detail_text(), "clear", "and how to change it")
 
 
 func test_the_diagram_lights_the_buttons_of_the_action_in_focus() -> void:
 	await _open_controls()
-	await _walk_to("Fire:")
+	screen.cell(InputAdapter.FIRE, 0).grab_focus()
 	assert_eq(frame.pad_diagram().highlighted(), [&"a"] as Array[StringName])
 	await _pad(&"ui_cancel")
 	assert_eq(frame.pad_diagram().highlighted().size(), 0, "nothing stays lit once the page is left")
 
 
-# --- Controller layout (M10-T63) ----------------------------------------------------------------------------------
+# --- The walk ----------------------------------------------------------------------------------------------------
+
+
+func test_the_pad_walks_down_every_row_and_b_leaves_the_page() -> void:
+	await _open_controls()
+	var walked: Dictionary[StringName, bool] = {}
+	for i: int in InputAdapter.ACTIONS.size() + 4:
+		walked[screen._focused_key()] = true
+		await _pad(&"ui_down")
+	for action: StringName in InputAdapter.ACTIONS:
+		if screen.cell(action, 0) != null:
+			assert_true(walked.has(action), String(action))
+	await _pad(&"ui_cancel")
+	assert_eq(frame.depth(), 1, "B at the list goes back to the page below")
+
+
+func test_the_row_in_focus_is_never_cut() -> void:
+	await _open_controls(ControlsModel.KEYS)
+	frame.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	frame.size = Vector2(1280.0, 720.0)
+	var scroll: ScrollContainer = screen.get_parent().get_parent() as ScrollContainer
+	for i: int in 16:
+		await _pad(&"ui_down")
+		await wait_process_frames(2)
+		var row: MenuRow = screen.focused_option().get_parent().get_parent() as MenuRow
+		if row != null:
+			assert_true(scroll.get_global_rect().grow(0.5).encloses(row.get_global_rect()), String(screen._focused_key()))
+	assert_gt(scroll.scroll_vertical, 0, "the list had to scroll")
+
+
+func test_left_and_right_walk_a_row_and_down_keeps_to_the_column() -> void:
+	await _open_controls()
+	screen.cell(InputAdapter.PITCH_UP, 0).grab_focus()
+	await _pad(&"ui_right")
+	assert_eq(screen.focused_option(), screen.cell(InputAdapter.PITCH_UP, 1))
+	await _pad(&"ui_right")
+	assert_eq(screen.focused_option(), screen.cell(InputAdapter.PITCH_UP, 1), "no Reset where nothing was changed")
+	await _pad(&"ui_down")
+	assert_eq(screen.focused_option(), screen.cell(InputAdapter.PITCH_DOWN, 1))
+	await _pad(&"ui_left")
+	assert_eq(screen.focused_option(), screen.cell(InputAdapter.PITCH_DOWN, 0))
+
+
+func test_the_shoulder_buttons_and_the_page_keys_jump_from_group_to_group() -> void:
+	await _open_controls()
+	var firsts: Array[StringName] = []
+	for group: Dictionary in ControlHelp.GROUPS:
+		firsts.append((group["actions"] as Array)[0])
+	for first: StringName in firsts:
+		await _press_button(JOY_BUTTON_RIGHT_SHOULDER)
+		assert_eq(screen._focused_key(), first)
+	await _press_button(JOY_BUTTON_RIGHT_SHOULDER)
+	assert_eq(screen._focused_key(), ControlsScreen.KEY_LAYOUT, "round to the top")
+	await _press_button(JOY_BUTTON_LEFT_SHOULDER)
+	assert_eq(screen._focused_key(), firsts[-1])
+	await _press_key(KEY_PAGEUP)
+	assert_eq(screen._focused_key(), firsts[-2])
+	await _press_key(KEY_PAGEDOWN)
+	assert_eq(screen._focused_key(), firsts[-1])
+
+
+# --- Controller layout ---------------------------------------------------------------------------------------------
 
 
 func test_the_first_row_cycles_the_controller_layout_and_every_button_name_follows() -> void:
@@ -82,11 +139,7 @@ func test_the_first_row_cycles_the_controller_layout_and_every_button_name_follo
 		await _pad(&"ui_accept")
 	assert_eq(Settings.get_value(&"pad_layout"), &"switch")
 	assert_eq(PadLayout.active, PadLayout.SWITCH, "Joypads applied it at once")
-	var fire_row: String = ""
-	for child: Node in screen.get_children():
-		if child is Button and (child as Button).text.begins_with("Fire:"):
-			fire_row = (child as Button).text
-	assert_string_contains(fire_row, "B", "the bottom button of a Switch pad is printed B")
+	assert_eq(_cell_text(InputAdapter.FIRE), "B", "the bottom button of a Switch pad is printed B")
 	Settings.reset(&"pad_layout")
 	await get_tree().process_frame
 	assert_eq(PadLayout.active, saved, "back to the detected layout")
@@ -97,34 +150,20 @@ func test_the_first_row_cycles_the_controller_layout_and_every_button_name_follo
 
 func test_picking_a_profile_applies_it_and_the_diagram_follows() -> void:
 	await _open_controls()
-	assert_eq(frame.pad_diagram().legend.label_for(&"dpad_right"), "Comms menu", "the default opens the comms menu on D-pad right")
+	assert_eq(_focused_text(), "Profile: Standard")
+	assert_eq(frame.pad_diagram().legend.label_for(&"dpad_right"), "Comms menu", "the standard one opens the comms menu on D-pad right")
 	await _pad(&"ui_accept")
 	assert_eq(screen.current_view(), ControlsScreen.View.PROFILES)
-	assert_string_contains(_focused_text(), "* default", "the profile in use has the focus")
+	assert_eq(_focused_text(), "Standard  (in use)", "the profile in use has the focus")
 	await _pad(&"ui_down")
-	assert_string_contains(_focused_text(), "m1_classic")
+	assert_eq(_focused_text(), "Classic")
 	await _pad(&"ui_accept")
 	assert_eq(ControlProfiles.active_name, "m1_classic")
 	assert_eq(screen.current_view(), ControlsScreen.View.LIST, "back on the list")
-	assert_string_contains(screen.status(), "Using m1_classic")
-	assert_string_contains(_focused_text(), "Profile: m1_classic")
-	assert_string_contains(frame.pad_diagram().legend.label_for(&"dpad_right"), "Roll", "m1_classic rolls on the D-pad")
-	var row: String = ""
-	for child: Node in screen.get_children():
-		if child is Button and (child as Button).text.begins_with("Roll right:"):
-			row = (child as Button).text
-	assert_string_contains(row, "D-pad right", "the list shows the profile now in use")
-
-
-func test_picking_a_profile_drops_unsaved_changes_and_says_so() -> void:
-	assert_true(ControlProfiles.bind(&"brake", "pad:button:2")["ok"])
-	await _open_controls()
-	assert_string_contains(_focused_text(), "unsaved changes")
-	await _pad(&"ui_accept")
-	await _pad(&"ui_accept")  # the profile in use, again
-	assert_string_contains(screen.status(), "unsaved changes were dropped")
-	assert_false(ControlProfiles.is_unsaved())
-	assert_does_not_have(_bindings(InputAdapter.BRAKE), "pad:button:2")
+	assert_string_contains(screen.status(), "You now use Classic")
+	assert_eq(_focused_text(), "Profile: Classic")
+	assert_string_contains(frame.pad_diagram().legend.label_for(&"dpad_right"), "Roll", "it rolls on the D-pad")
+	assert_eq(_cell_text(InputAdapter.ROLL_RIGHT), "D-pad right", "the list shows the profile now in use")
 
 
 func test_b_in_the_picker_goes_back_to_the_list_not_out_of_the_page() -> void:
@@ -148,104 +187,45 @@ func test_the_choice_is_kept_for_the_next_start() -> void:
 	assert_eq(cfg.get_value("settings", "control_profile", ""), "m1_classic")
 
 
-# --- Save as -----------------------------------------------------------------------------------------------------
+# --- A copy under a name ---------------------------------------------------------------------------------------------
 
 
-func test_save_as_writes_the_layout_and_uses_it() -> void:
-	await _open_controls()
-	await _start_capture_on("Brake")
-	await _press_button(JOY_BUTTON_X)
-	screen.advance(ControlsScreen.GRACE_S + 0.1)
-	await _pad(&"ui_cancel")
-	await _walk_to("Save as a new profile")
+func _open_save_as() -> void:
+	await _walk_to("Save a copy")
 	await _pad(&"ui_accept")
 	assert_eq(screen.current_view(), ControlsScreen.View.SAVE_AS)
 	assert_eq(_focused_text(), "Save", "A saves under the suggested name")
-	assert_eq(screen.name_edit().text, "my_controls")
+
+
+func test_a_copy_is_saved_under_a_name_and_used() -> void:
+	assert_true(ControlProfiles.bind(&"brake", "pad:button:2")["ok"])
+	await _open_controls()
+	await _open_save_as()
+	assert_eq(screen.name_edit().text, "My controls")
 	screen.name_edit().text = "Pilot One"
 	await _pad(&"ui_accept")
 	assert_eq(screen.current_view(), ControlsScreen.View.LIST)
-	assert_has(ControlProfiles.store.user_names(), "pilot_one")
 	assert_eq(ControlProfiles.active_name, "pilot_one")
-	assert_string_contains(screen.status(), "Saved pilot_one")
+	assert_eq(screen.status(), "Saved as Pilot one.")
 	assert_false(ControlProfiles.is_unsaved())
 	var loaded: Dictionary = ControlProfiles.store.load_profile("pilot_one")
 	assert_true(loaded["ok"])
 	assert_has((loaded["profile"] as ControlProfile).descriptors_for(InputAdapter.BRAKE), "pad:button:2")
-	assert_string_contains(_focused_text(), "Save as", "the focus is back on the row it came from")
-	assert_eq(ControlProfiles.use(ControlProfile.DEFAULT_NAME)["ok"], true)
-	assert_does_not_have(_bindings(InputAdapter.BRAKE), "pad:button:2")
-	assert_true(ControlProfiles.use("pilot_one")["ok"])
-	assert_has(_bindings(InputAdapter.BRAKE), "pad:button:2")
+	assert_string_contains(_focused_text(), "Save a copy", "the focus is back on the row it came from")
 
 
-func test_save_as_refuses_a_built_in_name_and_says_why() -> void:
+func test_a_name_the_game_has_or_that_cannot_be_a_file_is_refused() -> void:
 	await _open_controls()
-	await _walk_to("Save as a new profile")
-	await _pad(&"ui_accept")
-	screen.name_edit().text = "default"
-	await _pad(&"ui_accept")
-	assert_eq(screen.current_view(), ControlsScreen.View.SAVE_AS, "the page stays for another name")
-	assert_string_contains(screen.status(), "built-in")
+	await _open_save_as()
+	for bad: String in ["default", "bad/name!"]:
+		screen.name_edit().text = bad
+		await _pad(&"ui_accept")
+		assert_eq(screen.current_view(), ControlsScreen.View.SAVE_AS, "the page stays for another name")
+		assert_string_contains(screen.status(), "Not saved. Use another name")
 	assert_eq(ControlProfiles.store.user_names().size(), 0)
-
-
-func test_save_as_refuses_a_name_that_cannot_be_a_file() -> void:
-	await _open_controls()
-	await _walk_to("Save as a new profile")
-	await _pad(&"ui_accept")
-	screen.name_edit().text = "bad/name!"
-	await _pad(&"ui_accept")
-	assert_string_contains(screen.status(), "not a profile name")
-	assert_eq(ControlProfiles.store.user_names().size(), 0)
-
-
-func test_saving_over_the_profile_in_use_is_suggested_and_noted() -> void:
-	await _open_controls()
-	await _walk_to("Save as a new profile")
-	await _pad(&"ui_accept")
-	await _pad(&"ui_accept")
-	assert_eq(ControlProfiles.active_name, "my_controls")
-	await _walk_to("Save as a new profile")
-	await _pad(&"ui_accept")
-	assert_eq(screen.name_edit().text, "my_controls", "a user profile in use is offered for saving over")
-	await _pad(&"ui_accept")
-	assert_string_contains(screen.status(), "replaced the old one")
-
-
-func test_b_leaves_save_as_for_the_list() -> void:
-	await _open_controls()
-	await _walk_to("Save as a new profile")
-	await _pad(&"ui_accept")
 	await _pad(&"ui_cancel")
-	assert_eq(screen.current_view(), ControlsScreen.View.LIST)
+	assert_eq(screen.current_view(), ControlsScreen.View.LIST, "B leaves it for the list")
 	assert_eq(frame.depth(), 2)
-
-
-# --- The frame keeps its place while a press is awaited ------------------------------------------------------------
-
-
-func test_the_frame_does_not_leave_the_page_while_a_press_is_awaited() -> void:
-	await _open_controls()
-	await _start_capture_on("Brake")
-	assert_true(frame.go_back(), "the pause action in flight asks the frame to go back")
-	assert_true(screen.is_capturing())
-	assert_eq(frame.depth(), 2)
-	assert_eq(screen.current_view(), ControlsScreen.View.ACTION)
-
-
-func test_the_frame_holds_still_for_a_moment_after_the_press_then_steps_back_normally() -> void:
-	await _open_controls()
-	await _start_capture_on("Brake")
-	await _press_button(JOY_BUTTON_X)
-	assert_true(frame.go_back())
-	assert_eq(screen.current_view(), ControlsScreen.View.ACTION, "the same press, as the pause action, is not a Back")
-	screen.advance(ControlsScreen.GRACE_S + 0.1)
-	assert_true(frame.go_back())
-	assert_eq(screen.current_view(), ControlsScreen.View.LIST, "afterwards Back steps out of the view")
-	assert_eq(frame.depth(), 2)
-	assert_true(frame.go_back())
-	assert_eq(frame.depth(), 1, "then out of the page")
 
 
 # --- Reachable from both menus -----------------------------------------------------------------------------------
@@ -258,7 +238,6 @@ func test_the_front_end_opens_the_page_with_the_pad_alone() -> void:
 	await wait_process_frames(2)
 	frame = front.frame()
 	await _walk_to("Settings")
-	assert_eq(_focused_text(), "Settings")
 	await _pad(&"ui_accept")
 	await _pad(&"ui_down")
 	assert_eq(_focused_text(), "Controls", "the second of the settings groups")
@@ -266,16 +245,16 @@ func test_the_front_end_opens_the_page_with_the_pad_alone() -> void:
 	assert_eq(_focused_text(), "Controller mapping...", "the first row of the Controls page")
 	await _pad(&"ui_accept")
 	screen = frame.current_page() as ControlsScreen
-	assert_not_null(screen, "the placeholder is gone")
+	assert_not_null(screen)
 	screen.persist = false
-	await _start_capture_on("Brake")
-	await _press_button(JOY_BUTTON_X)
-	assert_has(_bindings(InputAdapter.BRAKE), "pad:button:2")
-	assert_string_contains(frame.pad_diagram().legend.label_for(&"x"), "Brake", "the diagram of the front end follows")
+	await _start_capture_on(InputAdapter.BRAKE)
+	await _press_button(JOY_BUTTON_BACK)
 	screen.advance(1.0)
+	await _pad(&"ui_accept")  # the button had a use: move it here
+	assert_has(_bindings(InputAdapter.BRAKE), "pad:button:4")
+	assert_string_contains(frame.pad_diagram().legend.label_for(&"back"), "Brake", "the diagram of the front end follows")
 	await _pad(&"ui_cancel")
-	await _pad(&"ui_cancel")
-	assert_eq(frame.depth(), 3, "B leaves the view, then the page (back at Controls)")
+	assert_eq(frame.depth(), 3, "B leaves the page (back at Controls)")
 	assert_eq(_focused_text(), "Controller mapping...", "on the row it left")
 
 
@@ -303,7 +282,7 @@ func test_the_pause_menu_opens_the_page_and_start_during_a_wait_does_not_leave_i
 	screen = frame.current_page() as ControlsScreen
 	assert_not_null(screen, "the mapping page from the pause menu is the real page")
 	screen.persist = false
-	await _start_capture_on("Brake")
+	await _start_capture_on(InputAdapter.BRAKE)
 	source.hold(InputAdapter.PAUSE)  # Start, as Main reads it
 	await wait_physics_frames(3)
 	source.release(InputAdapter.PAUSE)
@@ -311,13 +290,12 @@ func test_the_pause_menu_opens_the_page_and_start_during_a_wait_does_not_leave_i
 	assert_true(main.pause_menu.is_open())
 	assert_eq(frame.depth(), 4, "Start did not step back while a press was awaited")
 	assert_true(screen.is_capturing())
-	await _press_button(JOY_BUTTON_START)  # the press is bound, and is also the pause action
+	await _press_button(JOY_BUTTON_START)  # the press is taken, and is also the pause action
 	source.hold(InputAdapter.PAUSE)
 	await wait_physics_frames(3)
 	source.release(InputAdapter.PAUSE)
 	await wait_physics_frames(3)
-	assert_has(_bindings(InputAdapter.BRAKE), "pad:button:6")
 	assert_eq(frame.depth(), 4, "nor did the same press arriving as the pause action just after")
-	assert_eq(screen.current_view(), ControlsScreen.View.ACTION)
+	assert_eq(screen.current_view(), ControlsScreen.View.CONFLICT, "it asks: Start pauses the game")
 	assert_true(main.pause_menu.is_open())
 	main.pause_menu.close()

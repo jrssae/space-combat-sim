@@ -8,6 +8,8 @@ extends RefCounted
 ## The one scenario that belongs to no list: the Free flight page starts it with its own request.
 const FREE_FLIGHT_ID: StringName = &"free_flight"
 
+static var _titles: Dictionary[StringName, String] = {}
+
 
 ## Missions in `dir`, by their block's `order` (lowest first: the tutorial leads the list, M8 D79) and then by id: `{id: StringName, title: String, briefing: String}`. `read` turns a path into a loaded scenario
 ## (`ScenarioLoader.load` by default); the block is the loader's `mission` entry.
@@ -20,7 +22,7 @@ static func entries(dir: String = GameFlow.SCENARIO_DIR, read: Callable = Scenar
 		var id: String = found["id"]
 		out.append({
 			"id": StringName(id),
-			"title": _title_of(String((block as Dictionary).get("title", "")), id),
+			"title": _title_in(found["scenario"], id),
 			"briefing": String((block as Dictionary).get("briefing", "")),
 			"order": int((block as Dictionary).get("order", ScenarioLoader.MISSION_ORDER)),
 		})
@@ -29,7 +31,7 @@ static func entries(dir: String = GameFlow.SCENARIO_DIR, read: Callable = Scenar
 	return out
 
 
-## The scenarios in `dir` that are not missions, by id: `{id: StringName, title: String, description: String}`. The title is the
+## The scenarios in `dir` that are not missions, by title: `{id: StringName, title: String, description: String}`. The title is the
 ## file's root `title`, else the id made readable; the description is its root `description`.
 static func test_scenarios(dir: String = GameFlow.SCENARIO_DIR, read: Callable = ScenarioLoader.load) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -41,14 +43,33 @@ static func test_scenarios(dir: String = GameFlow.SCENARIO_DIR, read: Callable =
 			continue
 		out.append({
 			"id": StringName(id),
-			"title": _title_of(String(scenario.get("title", "")), id),
+			"title": _title_in(scenario, id),
 			"description": String(scenario.get("description", "")),
 		})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return String(a["title"]).naturalnocasecmp_to(String(b["title"])) < 0)
 	return out
 
 
-static func _title_of(title: String, id: String) -> String:
-	return title if not title.is_empty() else id.replace("_", " ").capitalize()
+## The title of scenario `id` as the lists show it: its mission's, else its own, else the id made readable.
+static func title_of(id: StringName) -> String:
+	if not _titles.has(id):
+		var path: String = GameFlow.scenario_path(id)
+		_titles[id] = _title_in(JsonFile.object_if_any(path) if FileAccess.file_exists(path) else {}, String(id))
+	return _titles[id]
+
+
+## An id as words: `ship_showcase` reads "Ship showcase".
+static func readable(id: String) -> String:
+	var words: String = id.replace("_", " ").strip_edges()
+	return words.left(1).to_upper() + words.substr(1)
+
+
+static func _title_in(scenario: Dictionary, id: String) -> String:
+	var block: Variant = scenario.get("mission")
+	var title: String = String((block as Dictionary).get("title", "")) if block is Dictionary else ""
+	if title.is_empty():
+		title = String(scenario.get("title", ""))
+	return title if not title.is_empty() else readable(id)
 
 
 # The scenario files in `dir` that load, by file name: `{id: String, scenario: Dictionary}`. One that does not load is warned about.
