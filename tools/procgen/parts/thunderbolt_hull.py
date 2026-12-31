@@ -8,6 +8,7 @@ hold both sides. What is added to the model:
 * a dark cabin stands ``CABIN_BEHIND_M`` behind every pane;
 * each engine unit's shaft runs on into its pod, and pylons carry the missile racks, which hang free in the model;
 * a plain disc covers the raised emblem on the rear bulkhead;
+* each small nozzle's shallow outlet, a dish with a bar across it, holds a small round bell in the form of the main ones (``small_bells``);
 * the sensor pod under the chin, which the model leaves out, on the port side only as the ship has it.
 
 An engine unit (engine, prongs and fin) is one part of its own, clear of its pod, so it can turn about its shaft: anchors ``shaft``
@@ -22,7 +23,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from ..core.curved_refine import skinned
-from ..core.geometry import Material, Mesh, box, lathe, unit
+from ..core.geometry import Material, Mesh, basis_from_z, box, lathe, unit
 from ..core.portable_math import hypot
 from ..styles import Style
 from . import Anchor, Collision, Part
@@ -77,15 +78,21 @@ MAIN_R = 0.27
 COLLAR_R, COLLAR_Z = 0.62, (12.30, 12.87)  # the painted drum of an engine unit just behind its pod
 SHAFT = {"u": (5.034, 1.785, 12.122), "l": (5.107, -2.040, 12.122)}
 POD_MIDDLE = {"u": (5.034, 1.700, 9.400), "l": (5.050, -2.150, 9.400)}
-# The side jets: three beside the middle of mass, for sliding and rolling, and two on the small panels at the pod's rear, which turn the ship.
+# The small nozzles, three about each pod's middle: the middles of their eight-sided outlets and the ways they blow. They slide, roll and
+# turn the ship, and are the only places its small plumes leave from.
 RCS = {
-    "u": {"rcs_px": ((5.71, 1.796, 8.96), (1.0, 0.0, 0.0)), "rcs_py": ((5.03, 2.45, 8.95), (0.0, 1.0, 0.0)),
-          "rcs_ny": ((5.035, 0.937, 8.98), (0.0, -1.0, 0.0)),
-          "rcs_px_aft": ((5.68, 1.835, 11.38), (1.0, 0.0, 0.0)), "rcs_py_aft": ((5.06, 2.53, 11.36), (0.0, 1.0, 0.0))},
-    "l": {"rcs_px": ((5.71, -2.080, 8.96), (1.0, 0.0, 0.0)), "rcs_py": ((5.03, -1.42, 8.95), (0.0, 1.0, 0.0)),
-          "rcs_ny": ((5.035, -2.935, 8.98), (0.0, -1.0, 0.0)),
-          "rcs_px_aft": ((5.68, -2.04, 11.38), (1.0, 0.0, 0.0)), "rcs_py_aft": ((5.08, -1.35, 11.36), (0.0, 1.0, 0.0))},
+    "u": {"rcs_px": ((5.710, 1.795, 8.959), (1.0, 0.0, 0.0)), "rcs_py": ((5.034, 2.473, 8.958), (0.0, 1.0, 0.0)),
+          "rcs_ny": ((5.034, 0.937, 8.979), (0.0, -1.0, 0.0))},
+    "l": {"rcs_px": ((5.710, -2.080, 8.959), (1.0, 0.0, 0.0)), "rcs_py": ((5.035, -1.402, 8.958), (0.0, 1.0, 0.0)),
+          "rcs_ny": ((5.035, -2.935, 8.979), (0.0, -1.0, 0.0))},
 }  # fmt: skip
+RCS_LIP_M, RCS_EXIT_R = 0.05, 0.095  # how far a small bell's lip stands out of its outlet, and the bell's radius there
+OUTLET_R = 0.155  # the outlet's rim: the model's shallow dish and the bar across it lie inside
+# A small nozzle in the main one's form, (out of the outlet, radius, role to the next point): a dark collar seated on the rim, a tube with a
+# thin lip, and a cone running in to a small black floor.
+SMALL_BELL = ((-0.04, 0.156, "nozzle"), (0.014, 0.150, "nozzle"), (0.014, 0.126, "nozzle"), (-0.03, 0.124, "bore"), (-0.03, 0.116, "nozzle"),
+              (0.050, 0.110, "nozzle"), (0.050, 0.095, "nozzle"), (0.0, 0.076, "bore"), (-0.08, 0.036, "bore"), (-0.08, 0.0, ""))  # fmt: skip
+SMALL_BELL_SIDES = 20
 # What the model leaves loose and the ship needs: each engine unit's shaft runs on to the floor of its pod's rear well (radius, z), and two
 # pylons carry each missile rack under the lower plate (their middles' z; x, width, length, and the heights they reach from and to).
 SHAFT_R, SHAFT_Z = 0.12, (11.62, 12.24)
@@ -560,6 +567,28 @@ def body_parts(style: Style) -> list[Part]:
     return [unwrapped(p) for p in parts]
 
 
+def small_bells(level: str, style: Style) -> Part:
+    """The small round bells in the outlets of a starboard pod."""
+    paints = [style.material(role) for _, _, role in SMALL_BELL[:-1]]
+    bell = lathe([(out, r) for out, r, _ in SMALL_BELL], SMALL_BELL_SIDES, paints)
+    placed = [bell.transformed(basis_from_z(way), at) for at, way in RCS[level].values()]
+    skins = [skinned(m.vertices[m.faces], CREASE_DEG, by_area=True).corners() for m in placed]
+    faces = _join([Faces(tris, np.stack([unit(normals[:, k]) for k in range(3)], axis=1)) for tris, normals in skins])
+    return unwrapped(Part(f"bells_{level}r", faces.mesh(list(bell.materials), np.tile(bell.face_material, len(placed))), group="arm"))
+
+
+def without_dishes(pod: Part) -> Part:
+    """A pod without what its small bells stand in for: in each outlet, the shallow dish and the bar across it."""
+    corners = pod.mesh.vertices[pod.mesh.faces]
+    inside = np.zeros(pod.mesh.face_count, dtype=bool)
+    for lip in (anchor for name, anchor in pod.anchors.items() if name.startswith("rcs_")):
+        off = corners - lip.position
+        out = off @ lip.direction + RCS_LIP_M
+        across = np.linalg.norm(off - (off @ lip.direction)[..., None] * lip.direction, axis=2)
+        inside |= (across < OUTLET_R).all(axis=1) & (out > -0.10).all(axis=1) & (out < 0.03).all(axis=1)
+    return replace(pod, mesh=pod.mesh.face_subset(~inside))
+
+
 def arm_parts(level: str, style: Style) -> list[Part]:
     """A starboard corner, ``u`` upper or ``l`` lower: its wing, pod and engine unit."""
     s = _sorted()
@@ -580,7 +609,7 @@ def arm_parts(level: str, style: Style) -> list[Part]:
     parts = [
         Part(f"wing_{level}r", wing, {"root": Anchor(root)}, boxes["wing"], MASSES["wing"], "arm"),
         Part(f"pod_{level}r", pod, {"center": Anchor(POD_MIDDLE[level]), "retro": Anchor(RETRO[level], FORE),
-                                    **{k: Anchor(at, way) for k, (at, way) in RCS[level].items()}}, boxes["pod"], MASSES["pod"], "arm"),
+                                    **{k: Anchor(np.array(at) + RCS_LIP_M * np.array(way), way) for k, (at, way) in RCS[level].items()}}, boxes["pod"], MASSES["pod"], "arm"),
         Part(f"tail_{level}r", tail, {"main": Anchor(MAIN[level], AFT), "shaft": Anchor(SHAFT[level], AFT)}, boxes["tail"], MASSES["tail"], "arm"),
     ]  # fmt: skip
     return [unwrapped(p) for p in parts]

@@ -20,6 +20,7 @@ func after_each() -> void:
 	get_tree().paused = false
 	DebugConsole.flags.invulnerable = false
 	ContactScan.invalidate()
+	Settings.reset(&"show_overlay")
 
 
 func _start(raiders: int = 0, allies: int = 0, pools_path: String = "") -> void:
@@ -60,7 +61,7 @@ func test_the_player_jumps_out_and_comes_back_through_the_blue_vortex() -> void:
 	await _ticks(2)
 	assert_true(main.gates.jump_offered())
 	assert_eq(main.gates.prompt_line(), GateJumpPrompt.TEXT, "the HUD's prompt")
-	assert_eq(main.interactions.prompt_line(), "HOLD X / TAB / MOUSE 4: " + GateJumpPrompt.LABEL, "the hold's prompt (M7-T27)")
+	assert_eq(main.interactions.prompt_line(), "HOLD X: " + GateJumpPrompt.LABEL, "the hold's prompt (M7-T27)")
 	source.hold(InputAdapter.AUTOTRACK)
 	await _ticks(60)
 	assert_false(main.gates.jump.is_active(), "a second of holding X is not yet the jump (M7-T27)")
@@ -149,7 +150,7 @@ func test_jumping_again_opens_the_vortex_once_each_way_and_the_camera_stays_on_t
 	await _put_player_in_front(1900.0)
 	var axis: Vector3 = gate.global_basis * gate.departure_forward
 	assert_true(main.ship.targeting.select_id(gate.targetable.get_instance_id()), "the gate targeted, as in play")
-	assert_true(main.overlay.visible, "the debug readout shows, as it does by default")
+	Settings.set_value(&"show_overlay", true)  # its bracket draws only with the readout up
 	var waits: Array[int] = [0, 180, 1]  # ticks after the jump before, before asking again
 	var rolls_deg: Array[float] = [0.0, 60.0, 180.0]  # the roll about the nose each jump is asked at
 	# Takes placed off the ship itself (M8-T29: trailing it, close or wide), and takes aimed at it; the gate's own takes watch it

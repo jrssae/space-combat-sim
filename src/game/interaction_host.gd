@@ -25,7 +25,7 @@ var _notice: String = ""
 var _notice_left_s: float = 0.0
 
 
-## The prompt for an offered interaction; `buttons` names what to hold (`BindingNames.of_action(InputAdapter.AUTOTRACK)`).
+## The prompt for an offered interaction; `buttons` names what to hold (`GameServices.control_name`).
 static func prompt_text(interaction: TargetInteraction, buttons: String = "X") -> String:
 	return "HOLD %s: %s" % [buttons, interaction.label]
 
@@ -156,9 +156,9 @@ func prompt_line() -> String:
 		return _ruled_out_text()
 	var distance: float = _distance_to_selected()
 	var approach: ApproachCue = cue()
-	var suffix: String = approach.status_suffix(BindingNames.of_action(InputAdapter.BRAKE)) if approach != null else ""
+	var suffix: String = approach.status_suffix(services.control_name(InputAdapter.BRAKE)) if approach != null else ""
 	if interaction.in_reach(distance):
-		return prompt_text(interaction, BindingNames.of_action(InputAdapter.AUTOTRACK)) + suffix
+		return prompt_text(interaction, services.control_name(InputAdapter.AUTOTRACK)) + suffix
 	return status_text(selected().display_name, distance, interaction) + suffix
 
 

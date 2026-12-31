@@ -14,7 +14,7 @@ trusses (#A29E9B lit, #83807D mid), dark joints #33312F. Colours read off the sh
 `tools/procgen/assets/maintenance_bot.py` (style `styles/maintenance_bot.py`, generator 1; 2 348 triangles, 4.6 x 3.1 x 3.5 m,
 one 1 024 px atlas at 1.2 cm a texel, 5 s to build). Two flattened egg shells with two ochre bands each and a painted 9 on the back,
 a grey truss beam with cross braces, three amber lamps and a small dish, a sensor head under the front with a green lens, two
-three-segment arms with claws (one reaching fore, one aft) and six little thrusters with faintly glowing throats. A metal finish
+three-segment arms with claws (one reaching fore, one aft) and six little thrusters whose throats glow under thrust. A metal finish
 (`extra["metal_finish"]`: shells metal 0.5 at roughness 0.42, truss 0.8 at 0.34, roughness stepping plate to plate, dirt rougher and
 duller). No collision: the bot is ambient. Colours are the sheet's lit values (shell #6662B5, band #C0A866, truss #83807D, joints
 #33312F). Reference, as for the station: inspiration only, nothing traced.

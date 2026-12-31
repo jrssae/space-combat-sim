@@ -87,7 +87,7 @@ func test_who_gives_the_lock_is_beside_the_faction_and_on_the_panel() -> void:
 			input.target_lock_note = note
 			var frame: HudFrame = HudLayout.compute(input)
 			var texts: PackedStringArray = await _texts(frame, frame.screens[&"right"] if cockpit else frame)
-			assert_has(texts, "7.20 km  +12 m/s  %s" % note if cockpit else "%s  %s" % [frame.target_iff, note])
+			assert_has(texts, "%s  %s" % [frame.target_iff, note])
 	var lost: HudInput = _hud_input(NO_LOCK)
 	lost.target_lock_note = "LOCK: ALPHA 2"
 	assert_eq(HudLayout.compute(lost).target_lock_note, "", "no lock, no giver")
@@ -143,7 +143,7 @@ func test_the_menu_and_the_overlay_say_no_lock_too() -> void:
 	var info := TargetInfo.new(7, "SHARLIN", Factions.RAIDERS, Vector3(0.0, 0.0, -3000.0), Vector3.ZERO)
 	for locked: bool in [true, false]:
 		var model: TargetPreviewModel = TargetPreviewModel.contact(info, Vector3.ZERO, Vector3.ZERO, Factions.EARTH_ALLIANCE, {"locked": locked})
-		assert_eq((model.row(&"closing") as Dictionary)["value"], "+0 m/s" if locked else HudLockNote.NO_LOCK)
+		assert_eq((model.row(&"closing") as Dictionary)["value"], "0 m/s" if locked else HudLockNote.NO_LOCK)
 	assert_eq(OverlayText.target_line("SHARLIN", 7200.0, NAN, false), "TGT   SHARLIN  7200 m  NO LOCK")
 
 

@@ -49,8 +49,10 @@ func test_a_picked_kind_gets_a_line_a_state_colour_and_a_marker() -> void:
 func test_the_lead_aims_at_the_subsystem_not_the_centre() -> void:
 	var input: HudInput = _hud_input()
 	input.target = _target(false)
+	input.target.faction = Factions.RAIDERS
 	var whole: Vector2 = HudLayout.compute(input).lead_pos
 	input.target = _target(true)
+	input.target.faction = Factions.RAIDERS
 	var picked: Vector2 = HudLayout.compute(input).lead_pos
 	assert_gt(picked.x, whole.x + 20.0, "the lead moved toward the turret")
 

@@ -199,12 +199,13 @@ func test_every_line_fits_in_the_smallest_window() -> void:
 	for ring: Array in rings:
 		var room: float = RadialMenuView.label_room(SMALLEST, ring[1])
 		for entry: Dictionary in ring[0]:
-			_check_fits(font, str(entry["label"]), RadialMenuView.LABEL_PX * s, room)
-			_check_fits(font, str(entry["sub"]), RadialMenuView.SUB_PX * s, room)
-			_check_fits(font, str(entry.get("detail", "")), RadialMenuView.SUB_PX * s, SMALLEST.x * 0.5)
+			_check_fits(font, str(entry["label"]), RadialMenuView.LABEL_PX * s, s, room)
+			_check_fits(font, str(entry["sub"]), RadialMenuView.SUB_PX * s, s, room)
+			_check_fits(font, str(entry.get("detail", "")), RadialMenuView.SUB_PX * s, s, SMALLEST.x * 0.5)
 
 
-func _check_fits(font: Font, text: String, px: float, room: float) -> void:
-	var drawn: int = RadialMenuView.text_size(font, text, px, room)
-	var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, drawn).x
-	assert_lte(width, room, "'%s' at %d px in %.0f px" % [text, drawn, room])
+func _check_fits(font: Font, text: String, px: float, s: float, room: float) -> void:
+	var fitted: Array = RadialMenuView.fit_lines(font, text, px, RadialMenuView.LEAST_PX * s, room)
+	for line: String in fitted[0]:
+		var width: float = font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fitted[1]).x
+		assert_lte(width, room, "'%s' at %d px in %.0f px" % [line, fitted[1], room])

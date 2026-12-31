@@ -106,8 +106,20 @@ class StarfuryPartTests(unittest.TestCase):
         for k, axis in ((0, 1), (1, 0)):  # up, then outboard
             a = pod.anchor(f"side_{k}")
             self.assertEqual(a.direction.tolist(), np.eye(3)[axis].tolist())
-            self.assertAlmostEqual(float(a.position[axis]), float(pod.mesh.bounds()[1][axis]), places=6, msg="the cap is outermost")
+            self.assertAlmostEqual(float(a.position[axis]), float(pod.mesh.bounds()[1][axis]), places=6, msg="the bell's lip is outermost")
             self.assertAlmostEqual(float(a.position[2]), self.spec.pod.knuckles[k].z)
+            # As at the pod's own ends: a light ring round a recessed dark disc with the bell in it, whose throat is dark.
+            spec = self.spec.pod.knuckles[k]
+            tris = pod.mesh.vertices[pod.mesh.faces] - a.position
+            out = tris @ a.direction
+            across = np.linalg.norm(tris - out[..., None] * a.direction, axis=2)
+            seen = (across < spec.mouth_r + 1e-6).all(axis=1) & (pod.mesh.face_normals() @ a.direction > 0.05) & (out > -spec.bell.length - 1e-6).all(axis=1)
+            inside = {pod.mesh.materials[i].name for i in pod.mesh.face_material[seen]}
+            self.assertEqual(inside, {"ef_nozzle_throat_cold"})
+            self.assertEqual(next(m for m in pod.mesh.materials if m.name == "ef_nozzle_throat_cold").emissive_strength, 0.0)
+            ring = (across > spec.ring_r - 1e-6).all(axis=1) & (np.abs(out + spec.proud) < 1e-6).all(axis=1)
+            self.assertEqual({pod.mesh.materials[i].name for i in pod.mesh.face_material[ring]}, {"ef_hull"})
+            self.assertLess(spec.mouth_r, self.spec.pod.retro.exit_r, "smaller than the front engine")
         burner, main = pod.anchor("main_burner"), pod.anchor("main")
         self.assertTrue(self.spec.pod.rear_z - self.spec.pod.main.length < burner.position[2] < main.position[2], "inside the main bell")
 

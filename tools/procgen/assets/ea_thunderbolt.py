@@ -18,6 +18,7 @@ Budget: a fighter, one 2 048 px atlas with a 4 096 px normal map; the low textur
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -46,8 +47,8 @@ from .starfury_aurora import PAINTABLE, Placed, centre
 
 ASSET_ID = "ea_thunderbolt"
 STYLE = THUNDERBOLT
-# 3: the hull is the source model itself, with a cockpit; 2: the look and collision of the lofted hull; 1: its three looks
-GENERATOR_VERSION = 3
+# 4: a small bell in each small nozzle; 3: the hull is the source model itself, with a cockpit; 2: the look and collision of the lofted hull; 1: its three looks
+GENERATOR_VERSION = 4
 SHIP_CLASS = "fighter"  # its class budget (docs/assets-capital.md, "Class budgets")
 OBJ_NAME = "ea_thunderbolt.obj"
 COCKPIT_NAME = "cockpit_interior.obj"
@@ -64,10 +65,11 @@ JSON_DIGITS = 5
 CHASE_ANCHOR = (0.0, 4.2, 18.0)  # behind and above the centroid; frames the 12 m span at 70 degrees
 POD_SIDES = (("ur", "right"), ("lr", "right"), ("ul", "left"), ("ll", "left"))
 CHUNK_ORDER = ("cabin",) + tuple(f"arm_{pod}" for pod, _ in POD_SIDES)
-ARM_PARTS = ("wing", "pod", "tail", "shaft")
+ARM_PARTS = ("wing", "pod", "tail", "shaft", "bells")
 # The livery zone each kind of part is painted as (``core/livery.py``): the Starfury's, so a wing's livery fits both.
 PART_ZONES = {"fuselage": "fuselage", "canopy": "fuselage", "chin": "fuselage", "trunk": "fuselage", "lettering": "fuselage", "fittings": "fittings",
-              "sensor": "gun_mount", "gun": "gun_mount", "pod": "pod", "tail": "claw", "shaft": "claw", "pylons": "fittings"}
+              "sensor": "gun_mount", "gun": "gun_mount", "pod": "pod", "tail": "claw", "shaft": "claw", "bells": "claw", "pylons": "fittings"}
+RCS_LEVER_MIN_M = 0.2  # the small nozzles stand 0.3 m ahead of the center of mass, and turn the ship from there
 NAV_LIGHT_CLEARANCE_M = 0.12
 NAV_LAMP_HEIGHT_M = 2.5
 NAV_LAMP_RANGE_M = 6.0
@@ -103,9 +105,15 @@ def build_parts(style: Style, ctx: BuildContext, spacing: float) -> list[Placed]
             right.append(Placed(part, sampled(part)))
         out += right
         out += [Placed(p.part.mirrored("x").renamed(p.part.name[:-1] + "l"), p.samples.mirrored("x")) for p in right]
-        shaft = hull.shaft(level, style)
-        out += [Placed(shaft, None), Placed(shaft.mirrored("x").renamed(f"shaft_{level}l"), None)]
+        for part in (hull.shaft(level, style), hull.small_bells(level, style)):
+            out += [Placed(part, None), Placed(part.mirrored("x").renamed(part.name[:-1] + "l"), None)]
     return out
+
+
+def drawn(placed: list[Placed]) -> list[Placed]:
+    """The parts as they are drawn: the pods open where their small bells stand. The hull is weighed with the pods whole, so opening them
+    moves no mass and no hardpoint."""
+    return [replace(p, part=hull.without_dishes(p.part)) if p.part.name.startswith("pod_") else p for p in placed]
 
 
 def chunk_of(part_name: str) -> str:
@@ -226,9 +234,8 @@ def hardpoints(placed: list[Placed], offset: np.ndarray, chunks: list[dict[str, 
         units.append({"pod": name, "part": tail.name, "pivot": _r(shaft.position), "axis": _r(shaft.direction)})
         for key in hull.RCS["u"]:
             a = pod.anchor(key)
-            aft = "_aft" if key.endswith("_aft") else ""
-            rcs.append({"name": f"{name}_{_axis_label(a.direction)}{aft}", "pod": name, "position": _r(a.position), "exhaust": _r(a.direction),
-                        "tags": pilot_tags(a.position, a.direction, com)})
+            rcs.append({"name": f"{name}_{_axis_label(a.direction)}", "pod": name, "position": _r(a.position), "exhaust": _r(a.direction),
+                        "radius": hull.RCS_EXIT_R, "tags": pilot_tags(a.position, a.direction, com, lever_min=RCS_LEVER_MIN_M)})
         joints[f"arm_{name}"] = by_name[f"wing_{name}"].anchor("root").position  # where the wing leaves the centre body
     arms = np.array(list(joints.values()))
     joints["cabin"] = np.array([0.0, arms[:, 1].mean(), arms[:, 2].mean()])
@@ -280,7 +287,8 @@ def build(ctx: BuildContext) -> AssetOutputs:
 
     out_dir = ctx.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
-    placed, offset = centre(build_parts(style, ctx, spacing))
+    weighed, offset = centre(build_parts(style, ctx, spacing))
+    placed = drawn(weighed)
     chunk_sources = build_chunks(placed)
     comments = (f"{ASSET_ID} generator v{GENERATOR_VERSION} seed {ctx.seed}",)
 
@@ -304,7 +312,7 @@ def build(ctx: BuildContext) -> AssetOutputs:
     )
     files += textured_paths
 
-    hp = hardpoints(placed, offset, chunk_entries)
+    hp = hardpoints(weighed, offset, chunk_entries)
     hp_path = out_dir / HARDPOINTS_NAME
     hp_path.write_text(json.dumps(hp, indent=2) + "\n", encoding="utf-8", newline="\n")
     files.append(hp_path)

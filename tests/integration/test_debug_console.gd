@@ -338,6 +338,9 @@ func test_input_provider_and_owner_pruning() -> void:
 	var text: String = _log(console)
 	assert_string_contains(text, "input.fire = true")
 	assert_string_contains(text, "input.keyboard_masked = false")
+	assert_eq(console.registry.format_path("input.device"), "input.device = pad")
+	console.submit("set input.device keys")
+	assert_eq(console.registry.format_path("input.device"), "input.device = keys", "what prompts name their controls for")
 	assert_string_contains(text, "input.main_right = 0.00")
 	assert_string_contains(text, "input.pads = [{id: %d, name: Fake Pad, guid: fakepad0" % OnePadSource.DEVICE)
 	source = null

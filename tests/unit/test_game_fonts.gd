@@ -172,3 +172,26 @@ func test_a_text_without_digits_is_as_wide_as_the_font_makes_it() -> void:
 	var font: Font = GameFonts.body()
 	assert_almost_eq(GameFonts.line_width(font, "NO TARGET", 20), font.get_string_size("NO TARGET", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 20).x, 0.001)
 	assert_eq(GameFonts.line_width(font, "", 20), 0.0)
+
+
+# --- text over the game's picture -----------------------------------------------------------------------------------------
+
+
+func test_a_text_that_does_not_fit_shrinks_to_its_floor_and_is_then_cut() -> void:
+	var font: Font = GameFonts.body()
+	var text: String = "SATURN 8 TRANSPORT"
+	var width: float = GameFonts.line_width(font, text, 20)
+	assert_eq(GameFonts.fit(font, text, 20, width + 1.0, 14), [text, 20], "it fits")
+	var smaller: Array = GameFonts.fit(font, text, 20, width * 0.85, 14)
+	assert_eq(smaller[0], text)
+	assert_between(int(smaller[1]), 14, 17, "smaller, whole")
+	var cut: Array = GameFonts.fit(font, text, 20, width * 0.4, 14)
+	assert_eq(cut[1], 14, "never under its floor")
+	assert_true(String(cut[0]).ends_with(GameFonts.ELLIPSIS), "but cut there")
+	assert_lte(GameFonts.line_width(font, cut[0], 14), width * 0.4)
+
+
+func test_the_hud_and_its_menus_share_one_dark_edge() -> void:
+	for file: String in DirAccess.get_files_at("res://src/hud"):
+		if file.ends_with(".gd"):
+			assert_false(FileAccess.get_file_as_string("res://src/hud/" + file).contains("Vector2(1.5, 1.5)"), "%s draws no shadow of its own" % file)

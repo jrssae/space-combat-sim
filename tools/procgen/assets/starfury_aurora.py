@@ -83,9 +83,9 @@ from .starfury_aurora_spec import (
 
 ASSET_ID = "starfury_aurora"
 STYLE = EARTHFORCE_FIGHTER  # painted and bare metal (M7-T17)
-# 11: painted and bare metal, metallic and roughness maps (M7-T17); 10: drawn surface layouts, low and high texture sets (M7-T15); 9: the textured mesh only (M4-T31); 8: chunk meshes (M4-T30d);
+# 12: a bell in each side nozzle; 11: painted and bare metal, metallic and roughness maps (M7-T17); 10: drawn surface layouts, low and high texture sets (M7-T15); 9: the textured mesh only (M4-T31); 8: chunk meshes (M4-T30d);
 # 7: wing liveries, Q36 cabin glow (M4-T30b); 6: the textured mesh (M4-T30a)
-GENERATOR_VERSION = 11
+GENERATOR_VERSION = 12
 OBJ_NAME = "starfury_aurora.obj"
 MESH_NAME = "starfury_aurora.glb"
 # The textured mesh (M4-T30a): a 2 048 px atlas at about a centimetre a texel (the packer grows the texel until the hull fits).

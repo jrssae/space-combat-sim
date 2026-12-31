@@ -85,8 +85,8 @@ B             tap: nearest enemy (again: the 2nd nearest)   hold (about 0.35 s):
 X (toggle)    auto-track on/off: the nose swings onto the lead reticle of the selected target and follows it as it moves
               (with none selected it takes the nearest hostile; it switches itself off when none is left); your speed and
               direction are untouched, so you can keep thrusting and strafing while you aim. AUTO-TRACK shows on the HUD
-X (hold 2 s)  within 2 km of a target that offers an action (the jumpgate, a Babylon 5 bay; the HUD reads HOLD X / SHIFT /
-              MOUSE 4: ...): a bar fills across the top and the action runs (M7-T27); a tap is still auto-track. Farther out
+X (hold 2 s)  within 2 km of a target that offers an action (the jumpgate, a Babylon 5 bay; the HUD reads HOLD X: ..., or
+              the key when you fly with keyboard and mouse): a bar fills across the top and the action runs (M7-T27); a tap is still auto-track. Farther out
               the HUD only says how close to come (JUMPGATE: 3.4 km — CLOSE TO 2.0 km TO JUMP) and the hold does nothing
 R3            brake (hold): all stop; with a target selected the nose also swings onto it
 L3 (hold)     free look: the right stick turns the view instead of flying (cockpit: your head turns; chase: the camera
@@ -140,7 +140,7 @@ The ` key opens the debug console; it frees the mouse while open. Hunting a hull
 pods, then try `set settings.physics_jitter_fix 0` (no frame-time smoothing) while it happens and note whether it stops. `window max` / `window normal` / `window 1800 900` resize the window from the console. Mouse feel: Settings, Controls, Mouse sensitivity,
 or `set settings.mouse_sensitivity 1.5` (higher = more sensitive, for the ship and the free look); `set settings.mouse_look_ratio 0.5`
 halves the free look alone. Sizes: `set settings.debug_text_size 22` (overlay text) and `set settings.chase_bolt_scale 3` (how much larger bolts
-are drawn in the chase view) and `set settings.hud_chase_opacity 0.7` (how solid the HUD is in the chase view; in the cockpit view the
+are drawn in the chase view) and `set settings.hud_chase_opacity 0.7` (how solid the corner gauges are in the chase view; in the cockpit view the
 radar, speed and bars are on the console's screens) and `set settings.cockpit_light_energy 1.0` (the cabin lamp that lights the grey cockpit a dark red, 1.0 by default since M4-T30b; takes effect on the next spawn). Hull lighting: `set settings.ambient_level 0.3` (how much light the dark side of a hull gets) changes it live. Add `save` to keep a setting.
 
 GPU memory (M8-T20): the debug overlay (F3, or `overlay on`) has a line like `VRAM  4.08 / 15.98 GB (26 %)   GAME 0.81 GB`: what the
@@ -190,7 +190,7 @@ state render               renderer and frame    set targeting.selected "NAV BRA
 spawn raider ai 1500       an attacking raider 1.5 km ahead (idle|ai; despawn all removes)
 spawn raider 40 35 20      an idle raider 40 m ahead, nose to you, yaw 35 / pitch 20
 kill target                destroy the selected raider (kill all / kill player too; god on does not stop it)
-damage 50 / heal           hit or restore your hull (god on blocks the damage)
+damage 50 / heal           hit or restore your hull (god on blocks the damage); `damage 50 player 90` hits it from the right
 running_lights off         your lights, and your wing's (on|off, alone it toggles)
 spawn raider ai 3000 lights=off   a raider that comes dark and lights up with its first shot (lights=on|off on any spawn)
 ```
@@ -386,7 +386,7 @@ work that is not merged yet.
       a ring of WHOLE SHIP, BRIDGE, REACTOR, ENGINES, LAUNCH BAYS, TURRETS and BEAM EMITTERS opens (A picks, B backs out a ring);
       TURRETS opens a ring of its nearest eight with their state and points. The pick sets the target and the subsystem.
 - [ ] **(H) The box and the lead:** the target box shows `NAME  STATE %` under the hull bar and a square marker on the hull where the
-      subsystem is; the lead diamond and auto-track aim at it. `capital damage <mount> 200` changes its state; a long press of X (hold ~0.5 s; Tab or Mouse 4 on
+      subsystem is; the lead circle and auto-track aim at it. `capital damage <mount> 200` changes its state; a long press of X (hold ~0.5 s; Tab or Mouse 4 on
       the keyboard) steps to the next subsystem, keeps stepping every 0.5 s while held, and goes back to the whole ship after the
       last; key 9 steps once. A quick tap of X still auto-tracks (now on the release), and a long hold with no capital targeted does
       nothing. During a gate jump or docking run the hold of X is still the 1 s abort and never steps. L3 is free look only. `set targeting.subsystem next|whole|<key>` does the same from the console.

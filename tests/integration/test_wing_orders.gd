@@ -235,7 +235,7 @@ func test_hold_position_stops_the_wing_where_it_is_without_firing_and_another_or
 		assert_lt(ally.ship.global_position.distance_to(held_at[i]), 5.0, "%s stayed where it was" % ally.display_name)
 	for row: Dictionary in main.wings.hud_roster():
 		assert_eq(row["behaviour"], "holding", "%s: the roster says so" % row["callsign"])
-		assert_eq(HudLayout.roster_tag(row["behaviour"]), "HOLD")
+		assert_eq(HudStatusLayout.roster_tag(row["behaviour"]), "HOLD")
 	assert_gt(main.ship.global_position.distance_to(allies[0].ship.global_position), 500.0, "the player left them behind")
 	assert_eq(shots[0], 0, "nobody fired")
 	main.wings.give_order(AiContext.Order.FORM_ON_ME)

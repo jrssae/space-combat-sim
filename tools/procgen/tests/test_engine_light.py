@@ -1,6 +1,6 @@
 """No built hull whose engines the game lights has light painted in their bells: every asset in ``assets/generated`` whose engines have a
 ``throat``, near and on its far mesh. A drive that glows without a plume has all of its light on the ``drive`` surface, which the game dims
-with the thrust, and a civilian's burning nozzles have theirs there too, dark as it coasts (docs/assets-capital/engine-light.md)."""
+with the thrust, and the burning nozzles of civilians and work craft have theirs there too, dark as they coast (docs/assets-capital/engine-light.md)."""
 
 from __future__ import annotations
 
@@ -14,6 +14,8 @@ from tools.refview import hull_gates
 ROOT = Path(__file__).resolve().parents[3]
 BUILT = ROOT / "assets" / "generated"
 SMALL_NOZZLE_M = 1.0  # a small craft's nozzle, where its hardpoints give no radius
+SMALL_JET_M = 0.1  # the same for its small jets
+DARK_FIGHTERS = {"drazi_sky_serpent"}
 MAX_ENGINES = 8  # DriveLight.MAX_ENGINES (src/rendering/drive_light.gd)
 # Hulls whose engines glow in plain paint; each leaves the list with its next build.
 STILL_PAINTED: set[str] = set()
@@ -46,30 +48,66 @@ def without_plumes() -> dict[str, tuple[bool, dict]]:
     return out
 
 
-def civilians() -> dict[str, bool]:
-    """Every built small civilian hull by its asset, and whether its drive burns (it draws plumes)."""
+def fighting() -> set[str]:
+    """The assets of the fleets' ships and stations: every ship in the catalogue that is no civilian, but for those whose nozzles go dark as
+    a civilian's do (``DARK_FIGHTERS``). Their engines have tests of their own."""
     ships = json.loads((ROOT / "data" / "ships" / "catalogue.json").read_text(encoding="utf-8"))["ships"]
-    small = [s for s in ships if s["role"] == "civilian" and (BUILT / s["asset"] / "hardpoints.json").is_file()]
-    return {s["asset"]: "\nmain_plumes = false" not in (ROOT / s["spec"].removeprefix("res://")).read_text(encoding="utf-8") for s in small}
+    return {s["asset"].split("/")[0] for s in ships if s["role"] != "civilian"} - DARK_FIGHTERS
 
 
-class CivilianNozzleTests(unittest.TestCase):
-    def test_no_civilians_nozzle_is_lit_without_thrust(self) -> None:
-        hulls = civilians()
-        if not hulls:
+def nozzles_of(hardpoints: dict) -> dict[str, tuple[list[float], float]]:
+    """Every nozzle a hull lists, main, braking and small (name: place, radius). A ship's small jet with no radius has no nozzle on the model (the
+    Saturn's leave its rim beside a cabin window); a work craft's all have one."""
+    out = {f"{p['name']} {kind}": (p[kind]["position"], p[kind].get("radius", SMALL_NOZZLE_M)) for p in hardpoints.get("pods", []) for kind in ("main", "retro") if kind in p}
+    out |= {e["name"]: (e["position"], e["radius_m"]) for e in hardpoints.get("engines", [])}
+    if "main_thruster" in hardpoints:
+        main = hardpoints["main_thruster"]
+        out["main thruster"] = main["position"], 0.5 * max(main["size_m"])
+    return out | {r["name"]: (r["position"], r.get("radius", SMALL_JET_M)) for r in hardpoints.get("rcs", []) if "radius" in r or "pods" not in hardpoints}
+
+
+def peaceful() -> dict[str, dict]:
+    """Every built hull whose nozzles must be dark without thrust, and its hardpoints: the civilians, the ``DARK_FIGHTERS``, and the craft with no entry in the catalogue
+    (the cargo pod, the maintenance bot). A new one is in it from its first build."""
+    fleets = fighting()
+    built = {p.parent.name: json.loads(p.read_text(encoding="utf-8")) for p in sorted(BUILT.glob("*/hardpoints.json")) if p.parent.name not in fleets}
+    return {name: hardpoints for name, hardpoints in built.items() if nozzles_of(hardpoints)}
+
+
+def has_a_throat(folder: Path) -> bool:
+    """Whether a model has a nozzle's throat among its materials."""
+    return any(re.search(r"^newmtl .*(throat|engine)", p.read_text(encoding="utf-8"), re.MULTILINE) for p in folder.glob("*.mtl"))
+
+
+def glows_as_it_coasts(name: str) -> bool:
+    """Whether the hull's data says its drive draws no plume, so it may keep a resting glow (the Minbari Flyer)."""
+    data = ROOT / "assets" / "ships" / f"{name}.tres"
+    return data.is_file() and "\nmain_plumes = false" in data.read_text(encoding="utf-8")
+
+
+class PeacefulNozzleTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.hulls = peaceful()
+        if not self.hulls:
             self.skipTest("no civilian is generated (scripts/gen_assets.sh)")
-        for name, burns in hulls.items():
+
+    def test_no_civilian_or_work_craft_has_a_nozzle_lit_without_thrust(self) -> None:
+        for name, hardpoints in self.hulls.items():
             with self.subTest(name):
-                pods = json.loads((BUILT / name / "hardpoints.json").read_text(encoding="utf-8"))["pods"]
-                nozzles = {f"{p['name']} {kind}": (p[kind]["position"], p[kind].get("radius", SMALL_NOZZLE_M)) for p in pods for kind in ("main", "retro")
-                           if kind in p}
-                for file, at in hull_gates.drive_light(BUILT / name, nozzles, limit=8).items():
+                for file, at in hull_gates.drive_light(BUILT / name, nozzles_of(hardpoints), limit=8).items():
                     self.assertEqual(at["stuck"], [], f"{file}: light the game cannot dim; its material needs drive=True, and drive_rest=0.0 if it burns")
-                surfaces = json.loads((BUILT / name / "manifest.json").read_text(encoding="utf-8"))["mesh"]
-                for mesh in (surfaces, *surfaces["lods"]):
+                near = json.loads((BUILT / name / "manifest.json").read_text(encoding="utf-8"))["mesh"]
+                for mesh in (near, *near.get("lods", [])):
                     for surface in mesh["surfaces"]:
-                        if burns and surface["name"].startswith("drive"):
+                        if not glows_as_it_coasts(name) and surface["name"].startswith("drive"):
                             self.assertEqual(surface.get("rest"), 0.0, f"{mesh['file']}: a drive that burns is dark as it coasts (drive_rest=0.0)")
+
+    def test_every_model_with_a_throat_lists_its_nozzles(self) -> None:
+        fleets = fighting()
+        for path in sorted(BUILT.glob("*/manifest.json")):
+            if path.parent.name not in fleets and has_a_throat(path.parent):
+                with self.subTest(path.parent.name):
+                    self.assertIn(path.parent.name, self.hulls, "list its nozzles in hardpoints.json (pods, main_thruster or rcs), or nothing checks their light")
 
 
 class DriveLightTests(unittest.TestCase):

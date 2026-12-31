@@ -54,7 +54,10 @@ func test_the_main_pods_check_passes_on_the_real_ships_measured_speed() -> void:
 	assert_eq(_checks().current.progress, 0.0, "hands off: nothing gained")
 	assert_true(main.mission.hint.is_showing())
 	assert_eq(main.mission.hint.label, "FIRE BOTH MAIN PODS")
-	assert_eq(main.mission.hint.buttons, "LT + RT / W", "the live bindings")
+	assert_eq(main.mission.hint.buttons, "LT + RT", "the live bindings of the device in use")
+	source.device = InputSource.Device.KEYS
+	await _ticks(2)
+	assert_eq(main.mission.hint.buttons, "W", "and of the other once it is picked up")
 	source.hold(InputAdapter.MAIN_LEFT)
 	await _ticks(60)
 	assert_eq(_checks().current.id, &"main_pods", "one pod does not pass it")
@@ -107,13 +110,14 @@ func test_the_probe_fills_every_field_a_check_can_read() -> void:
 
 func test_the_hint_follows_a_rebind() -> void:
 	assert_true(_console("checks start assist_off").ok)
+	source.device = InputSource.Device.KEYS
 	await _ticks(2)
-	assert_eq(main.mission.hint.buttons, "D-PAD UP / R")
+	assert_eq(main.mission.hint.buttons, "R")
 	var edited: ControlProfile = ControlProfile.from_input_map("edit")
 	edited.bindings[InputAdapter.TOGGLE_ASSIST] = ["pad:button:11", "key:F9"]
 	assert_eq(edited.apply_to_input_map(), PackedStringArray())
 	await _ticks(2)
-	assert_eq(main.mission.hint.buttons, "D-PAD UP / F9", "the next tick shows the new key")
+	assert_eq(main.mission.hint.buttons, "F9", "the next tick shows the new key")
 	await get_tree().process_frame
 	await get_tree().process_frame
 	assert_true(main.mission.hint.visible)

@@ -339,9 +339,9 @@ class StarfuryAuroraTests(fx.StarfuryBuildCase):
     def test_a_new_interior_leaves_the_hull_alone(self) -> None:
         # M4-T30a's version 6 added the textured mesh, M4-T30b's 7 the liveries, M4-T30d's 8 the chunk meshes and M4-T31's 9 dropped the
         # point-cloud outputs and renamed the sample stream, which moves the centring by 1.5 mm; M7-T15's 10 drew the surface layouts
-        # (the maps only) and M7-T17's 11 the painted and bare metal finish (the maps and the bare faces' materials); the design is
-        # unchanged. The hull's OBJ has none of the interior's materials.
-        self.assertEqual(ship.GENERATOR_VERSION, 11)
+        # (the maps only) and M7-T17's 11 the painted and bare metal finish (the maps and the bare faces' materials); 12 set a bell in each side
+        # nozzle; the design is unchanged. The hull's OBJ has none of the interior's materials.
+        self.assertEqual(ship.GENERATOR_VERSION, 12)
         hull = read_obj(self.dir_a / ship.OBJ_NAME)
         self.assertFalse([m for m in hull.materials if "ef_cockpit" in m])
 

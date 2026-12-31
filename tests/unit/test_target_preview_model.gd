@@ -44,7 +44,7 @@ func test_a_fighter_shows_its_name_class_faction_hull_range_and_closing_speed() 
 func test_the_closing_speed_is_signed_and_the_range_reads_as_the_ring_does() -> void:
 	assert_eq(TargetPreviewModel.closing_text(120.4), "+120 m/s")
 	assert_eq(TargetPreviewModel.closing_text(-40.0), "-40 m/s")
-	assert_eq(TargetPreviewModel.closing_text(-0.2), "+0 m/s", "no minus zero")
+	assert_eq(TargetPreviewModel.closing_text(-0.2), "0 m/s", "no sign on a zero")
 	var opening: TargetInfo = _info("Raider 1", Factions.RAIDERS, Vector3(0, 0, -850), Vector3(0, 0, -90))
 	var model: TargetPreviewModel = TargetPreviewModel.contact(opening, OWN, OWN_VELOCITY, EA, {"asset_id": "raider_fighter"})
 	assert_eq(model.row(&"closing")["value"], "-40 m/s")

@@ -6,13 +6,18 @@ extends HudSurface
 ## draw from this same data.
 
 ## The cockpit view is showing. In the chase view the ship fills the middle of the screen, so the gauges, the radar and the speed
-## readout move out to the corners (`speed_align_right` is true there) and the whole HUD is drawn fainter (`Hud`).
+## readout move out to the corners (`speed_align_right` is true there), on `plates`.
 var cockpit: bool = false
 var viewport_size: Vector2 = Vector2(1920.0, 1080.0)
 ## The console's screens by id (`octagon`, `left`, `right`, each a `HudSurface`), when the cockpit view has them; empty otherwise.
 var screens: Dictionary = {}
 ## The console's indicator lamps by id, on or off: real states, `HudLayout.LAMP_COLORS` gives their colours.
 var lamps: Dictionary = {}
+
+## Where marks and their labels may stand: the window, in the cockpit view the part above the console. And the rects in it that the gauges and
+## the lines of text have taken.
+var view_area: Rect2 = Rect2(0.0, 0.0, 1920.0, 1080.0)
+var keep_clear: Array[Rect2] = []
 
 ## Boresight (the nose axis at 1 km).
 var boresight_visible: bool = false
@@ -42,6 +47,13 @@ var altitude_m: float = 0.0
 var altitude_body: String = ""
 ## Auto-track is holding the nose on the lead point.
 var tracking: bool = false
+
+## Hits: how strongly the hull's bar and wireframe flash, 0..1, and an arc round the crosshair toward each attacker, `(angle, half its
+## width, strength)`, angles in radians on the screen.
+var hit_flash: float = 0.0
+var hit_arcs: Array[Vector3] = []
+var hit_centre: Vector2 = Vector2.ZERO
+var hit_radius_px: float = 0.0
 
 ## The selected target: present, the box around it (only when it is on screen), its colour by relation and the readout.
 var target_present: bool = false
@@ -84,7 +96,7 @@ var subsystem_color: Color = Factions.HUD_LINE_COLOR
 var subsystem_fraction: float = 1.0
 var subsystem_marker_visible: bool = false
 var subsystem_marker_pos: Vector2 = Vector2.ZERO
-## Lead reticle (a diamond): hidden without an intercept solution or beyond the bolt's range.
+## Lead reticle (a white circle with a dot): hidden without an intercept solution, beyond the bolt's range and for a friendly ship.
 var lead_visible: bool = false
 var lead_pos: Vector2 = Vector2.ZERO
 var lead_tof_s: float = 0.0
@@ -94,6 +106,8 @@ var hull_fraction: float = 1.0
 ## The part that sets the hull bar, "" while the hull does.
 var hull_word: String = ""
 var hull_color: Color = Factions.HUD_LINE_COLOR
+## False in the dark half of a nearly lost hull's blinking.
+var hull_lit: bool = true
 var hull_healable: float = 0.0
 var god: bool = false
 ## A stealthy ship's own state beside `HULL` (`HudLockNote.OWN`), "" without stealth, and its color.
@@ -122,8 +136,6 @@ var running_lights_dark: bool = false
 
 ## The radar's contacts on the sphere (far to near, the selected one last), packed for the painter (M4-T36).
 var radar_plot: RadarPlot = RadarPlot.new()
-## What `RadarModel.plot` cost this frame, us (a readout).
-var radar_plot_us: int = 0
 ## The same as `RadarModel.Dot`s, built when read (tests and readouts).
 var radar_dots: Array[RadarModel.Dot]:
 	get:

@@ -193,17 +193,17 @@ func test_the_world_marker_can_be_switched_off() -> void:
 
 
 func test_the_roster_tags_say_what_each_wingman_is_doing() -> void:
-	assert_eq(HudLayout.roster_tag("formation"), "FORM")
-	assert_eq(HudLayout.roster_tag("attack", "RAIDER 3"), "ATK RAIDER 3")
-	assert_eq(HudLayout.roster_tag("attack"), "ATK")
-	assert_eq(HudLayout.roster_tag("evade", "RAIDER 3"), "EVADE", "only an attack names its target")
-	assert_eq(HudLayout.roster_tag("retreat"), "RETREAT")
-	assert_eq(HudLayout.roster_tag("follow_path"), "NAV")
-	assert_eq(HudLayout.roster_tag("guard"), "GUARD", "an unknown behaviour reads as its id")
-	assert_eq(HudLayout.roster_tag("formation", "", true), "DOWN")
-	assert_eq(HudLayout.roster_tag("docking"), "DOCKING", "on its way to the docking bay (M8-T06)")
-	assert_eq(HudLayout.roster_tag("docked", "RAIDER 3"), "DOCKED", "inside, being repaired")
-	assert_eq(HudLayout.roster_tag("standing_by"), "STAND BY", "broken off while the leader docks, with nothing to fight")
+	assert_eq(HudStatusLayout.roster_tag("formation"), "FORM")
+	assert_eq(HudStatusLayout.roster_tag("attack", "RAIDER 3"), "ATK RAIDER 3")
+	assert_eq(HudStatusLayout.roster_tag("attack"), "ATK")
+	assert_eq(HudStatusLayout.roster_tag("evade", "RAIDER 3"), "EVADE", "only an attack names its target")
+	assert_eq(HudStatusLayout.roster_tag("retreat"), "RETREAT")
+	assert_eq(HudStatusLayout.roster_tag("follow_path"), "NAV")
+	assert_eq(HudStatusLayout.roster_tag("guard"), "GUARD", "an unknown behaviour reads as its id")
+	assert_eq(HudStatusLayout.roster_tag("formation", "", true), "DOWN")
+	assert_eq(HudStatusLayout.roster_tag("docking"), "DOCKING", "on its way to the docking bay (M8-T06)")
+	assert_eq(HudStatusLayout.roster_tag("docked", "RAIDER 3"), "DOCKED", "inside, being repaired")
+	assert_eq(HudStatusLayout.roster_tag("standing_by"), "STAND BY", "broken off while the leader docks, with nothing to fight")
 
 
 func test_the_roster_stacks_one_row_per_wingman_top_left() -> void:
@@ -328,14 +328,14 @@ func test_the_skip_prompt_frame_places_the_prompt_and_bar_as_an_interactions() -
 	input.prompt_line = "HOLD X: SKIP"
 	input.interact_progress = 0.5
 	var hud: HudFrame = HudLayout.compute(input)
-	var f: HudFrame = HudLayout.prompt_frame(VIEW, "HOLD X: SKIP", 0.5)
+	var f: HudFrame = HudStatusLayout.prompt_frame(VIEW, "HOLD X: SKIP", 0.5)
 	assert_eq(f.items, [HudSurface.ACK, HudSurface.INTERACT] as Array[StringName], "the prompt and the bar alone")
 	assert_eq(f.ack_line, "HOLD X: SKIP")
 	assert_eq(f.ack_text_size, HudLayout.PROMPT_TEXT_PX, "larger than an acknowledgement, alone over a cinematic")
 	assert_eq(f.ack_pos, hud.ack_pos, "where the HUD shows an interaction's prompt")
 	assert_eq(f.interact_rect, hud.interact_rect, "and its bar")
-	assert_eq(HudLayout.prompt_frame(VIEW, "HOLD X: SKIP", 0.0).items, [HudSurface.ACK] as Array[StringName], "no bar before a hold")
-	assert_eq(HudLayout.prompt_frame(VIEW, "", 0.0).items.size(), 0)
+	assert_eq(HudStatusLayout.prompt_frame(VIEW, "HOLD X: SKIP", 0.0).items, [HudSurface.ACK] as Array[StringName], "no bar before a hold")
+	assert_eq(HudStatusLayout.prompt_frame(VIEW, "", 0.0).items.size(), 0)
 
 
 # --- unidentified target and the waypoint's radar entry ---------------------------------------------------------------
@@ -410,11 +410,11 @@ func test_the_speed_and_its_direction_are_read_against_the_reference() -> void:
 	assert_almost_eq(frame.reference_closing_mps, -30.0, 1e-2, "moving away from the planet's centre")
 	assert_eq(frame.reference_name, "EPSILON III")
 	assert_true(frame.altitude_valid)
-	assert_eq(HudPainter.reference_text(frame), "REF EPSILON III  6771.00 km  -30 m/s")
-	assert_eq(HudPainter.altitude_text(frame), "ALT 400.00 km")
+	assert_eq(HudReadouts.reference_text(frame), "REF EPSILON III  6771.00 km  -30 m/s")
+	assert_eq(HudReadouts.altitude_text(frame), "ALT 400.00 km")
 	input.altitude_m = NAN
 	assert_false(HudLayout.compute(input).altitude_valid, "no body near: no altitude")
-	assert_eq(HudPainter.altitude_text(HudLayout.compute(input)), "")
+	assert_eq(HudReadouts.altitude_text(HudLayout.compute(input)), "")
 	input.has_reference = false
 	assert_almost_eq(HudLayout.compute(input).speed_mps, input.own_velocity.length(), 1e-2, "no reference: the frame's speed")
 

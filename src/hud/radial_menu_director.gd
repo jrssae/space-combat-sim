@@ -8,6 +8,7 @@ extends Node
 ## Console: `<title without the space> open|pick <entry>|highlight <entry>|back|close`, and a provider.
 
 const ACTIONS: Array[StringName] = [&"open", &"pick", &"highlight", &"back", &"close"]
+const HINT_GAP: String = "      "
 
 var services: GameServices = null
 var view: RadialMenuView = null
@@ -139,12 +140,29 @@ func _resume() -> void:
 
 # Another page shows.
 func _show_page() -> void:
+	view.hint = _hint()
 	view.refresh()
 
 
-# The same page shows, perhaps with another highlight.
+# The same page shows, perhaps with another highlight or on another device.
 func _refresh() -> void:
+	view.hint = _hint()
 	view.refresh()
+
+
+# The line under the page: what select and back do on it.
+func _hint() -> String:
+	return ""
+
+
+# `ENTER / LMB: TARGET      ESCAPE / RMB: BACK`: the controls as the pilot's own device has them now, and what they do.
+func _hint_line(select_does: String, back_does: String, pages: bool = false) -> String:
+	var parts := PackedStringArray(["%s: %s" % [services.control_name(InputAdapter.RADIAL_SELECT), select_does], "%s: %s" % [services.control_name(InputAdapter.RADIAL_BACK), back_does]])
+	if pages:
+		parts.append("%s, %s: PAGE" % [services.control_name(InputAdapter.RADIAL_PAGE_UP), services.control_name(InputAdapter.RADIAL_PAGE_DOWN)])
+	return HINT_GAP.join(parts)
+
+
 
 
 # Makes the pick real. The game is running again by now.

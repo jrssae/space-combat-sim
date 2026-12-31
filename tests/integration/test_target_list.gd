@@ -220,7 +220,7 @@ func test_the_list_draws_its_groups_and_rows_with_full_names() -> void:
 	var fitted: Array = TargetListView.fit_text(font, "SATURN 8 TRANSPORT", TargetListView.NAME_PX, 400.0)
 	assert_eq(fitted[0], "SATURN 8 TRANSPORT", "a long name fits whole in the name column")
 	var cut: Array = TargetListView.fit_text(font, "SATURN 8 TRANSPORT", TargetListView.NAME_PX, 60.0)
-	assert_true(String(cut[0]).ends_with(TargetListView.ELLIPSIS), "only a far too narrow column cuts it, with an ellipsis")
+	assert_true(String(cut[0]).ends_with(GameFonts.ELLIPSIS), "only a far too narrow column cuts it, with an ellipsis")
 
 
 func test_the_preview_follows_the_list_with_the_hulls_state() -> void:
@@ -336,14 +336,14 @@ func test_neutral_peoples_sections_are_all_reached_by_the_pad_and_the_keyboard()
 		await _press(InputAdapter.RADIAL_BACK, from_keyboard)
 		assert_eq(_read("target_menu.page"), "categories", "%s: back to the first ring" % way)
 		assert_false(main.target_menu.preview.is_showing())
-		assert_eq(main.target_menu.view.hint, TargetMenuDirector.HINT_ROOT)
+		assert_string_contains(main.target_menu.view.hint, ": OPEN ")
 		# Into the list again, to the last military section, and pick its capital: its subsystem ring, then the ship.
 		await _press(InputAdapter.RADIAL_ENTRIES[6], true) if from_keyboard else await _press(InputAdapter.RADIAL_SELECT)
 		await _press(InputAdapter.RADIAL_RIGHT, from_keyboard)
 		await _press(InputAdapter.RADIAL_RIGHT, from_keyboard)
 		await _press(InputAdapter.RADIAL_SELECT, from_keyboard)
 		assert_eq(_read("target_menu.page"), "subsystems", way)
-		assert_eq(main.target_menu.view.hint, TargetMenuDirector.HINT_SUBSYSTEM, way)
+		assert_string_contains(main.target_menu.view.hint, ": AIM AT ", way)
 		await _press(InputAdapter.RADIAL_SELECT, from_keyboard)
 		assert_false(main.target_menu.is_open(), way)
 		assert_eq(main.ship.targeting.selected_name(), "SHARLIN ONE", way)

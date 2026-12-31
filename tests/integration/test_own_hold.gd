@@ -75,7 +75,7 @@ func test_the_pad_and_the_keys_open_and_shut_it() -> void:
 
 
 func test_the_fire_button_does_the_same() -> void:
-	var button: String = BindingNames.of_action(InputAdapter.FIRE)
+	var button: String = main.services.control_name(InputAdapter.FIRE)
 	cap.linear_velocity = main.world.rest_velocity()
 	await _ticks(2)
 	assert_eq(main._build_hud_input().prompt_line, "%s: OPEN THE HOLD" % button)
