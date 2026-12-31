@@ -160,7 +160,7 @@ tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/f
 - **Every raid is called** (`FreeFlightCalls`). Control says that raiders come for the player and how far off, or which civilian they are after
   ("PROTECT <ship>" is then the objective; a raid on the player alone is a call only), and how it ended. A raid that has destroyed
   the player's ship goes on, for its raiders wait for the next one; it is over once they are gone, and lost. Babylon 5 counts as under attack only while a raid
-  on it is open (`FreeFlightEvents.station_attacked`), and nobody asks the player to join in against those who are after him (`FreeFlightEvent.hunts`). Control also welcomes him once he has the controls, with his first waypoint and how to call a wing, and says
+  on it is open (`FreeFlightEvents.station_attacked`), and nobody asks the player to join in against those who are after him (`FreeFlightEvent.hunts`). Control also welcomes him once he has the controls and tells him how to call a wing (no waypoint is set for him, Q723), and says
   that a replacement launches when his ship is lost; the HUD's status line names what destroyed it.
 - **A raid's size follows the player's hull** (Q679, Q686, `RaidWaves`): the pools file's `raid_size` gives least and most by hull, a capital's own
   row (`ea_omega` and `ea_warlock`, 16 to 20) before the `capital` row (8 to 12), for every raid, one on the station too when its own number is
