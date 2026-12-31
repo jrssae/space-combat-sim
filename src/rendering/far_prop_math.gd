@@ -20,10 +20,6 @@ const DOT_PX: float = 4.0
 const FAR_LOD_BIAS: float = 100.0
 ## The shrunk prop's far side stays this far inside the camera's far plane, m.
 const PULL_MARGIN_M: float = 500.0
-## `hull_phase`'s fit: the broad term's share at quarter phase, the back-lit lobe's height and sharpness.
-const HULL_BROAD: float = 0.78
-const HULL_RIM: float = 8.2
-const HULL_RIM_POWER: float = 8.0
 ## Seconds the mesh and the dot take to cross-fade at a hand-off.
 const FADE_S: float = 0.35
 
@@ -138,11 +134,11 @@ static func lit_share(phase_rad: float, key_light: float, ambient: float) -> flo
 
 
 ## How bright a far textured hull is per unit albedo in the key star's light at `phase_rad` (0: the sun behind the eye),
-## relative to full phase: fitted to the gate's mesh on the RX 6950 XT (M6-T15's Done notes). The hull's sheen keeps it bright
-## well past quarter phase and lights its rims against the sun, so it is no Lambert sphere: a broad term and a back-lit lobe.
+## relative to full phase: the share of a ball that is seen lit, which the gate's and the station's hulls follow on the GPU. They
+## stay brighter past quarter phase than a Lambert sphere, and go dark against the sun (`hull_edge_on.gdshaderinc` keeps their
+## edges dull there).
 static func hull_phase(phase_rad: float) -> float:
-	var c: float = cos(clampf(phase_rad, 0.0, PI))
-	return HULL_BROAD + (1.0 - HULL_BROAD) * c + HULL_RIM * pow(maxf(-c, 0.0), HULL_RIM_POWER)
+	return 0.5 + 0.5 * cos(clampf(phase_rad, 0.0, PI))
 
 
 ## A Lambert sphere's mean N.L over its whole disc, lit and dark parts together, seen at `phase_rad` (2/3 at full phase): what a

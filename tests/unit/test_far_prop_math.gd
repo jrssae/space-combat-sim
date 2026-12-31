@@ -189,15 +189,16 @@ func test_pixels_per_radian() -> void:
 	assert_eq(fade, 1.0, "the cross-fade takes %.2f s" % FarPropMath.FADE_S)
 
 
-func test_a_far_hull_keeps_its_light_past_quarter_phase_and_glints_against_the_sun() -> void:
+func test_a_far_hull_keeps_its_light_past_quarter_phase_and_goes_dark_against_the_sun() -> void:
 	assert_almost_eq(FarPropMath.hull_phase(0.0), 1.0, 1e-6, "full phase")
-	assert_almost_eq(FarPropMath.hull_phase(deg_to_rad(60.0)), 0.89, 0.03, "measured 0.88 of full phase")
-	assert_almost_eq(FarPropMath.hull_phase(deg_to_rad(110.0)), 0.70, 0.03, "measured 0.71")
-	assert_almost_eq(FarPropMath.hull_phase(deg_to_rad(160.0)), 5.6, 0.3, "measured 5.8: the sheen on the rims")
+	assert_almost_eq(FarPropMath.hull_phase(deg_to_rad(60.0)), 0.78, 0.05, "measured 0.78 of full phase")
+	assert_almost_eq(FarPropMath.hull_phase(deg_to_rad(110.0)), 0.34, 0.05, "measured 0.34")
+	assert_almost_eq(FarPropMath.hull_phase(deg_to_rad(175.0)), 0.02, 0.05, "measured 0.02: no glint on the rims")
 	var last: float = FarPropMath.hull_phase(0.0)
 	var worst: float = 0.0
 	for i: int in range(1, 181):
 		var h: float = FarPropMath.hull_phase(deg_to_rad(i))
+		assert_lt(h, last, "darker as the sun goes round behind it")
 		worst = maxf(worst, absf(h - last))
 		last = h
-	assert_lt(worst, 0.5, "no step over a degree of phase (worst %.3f)" % worst)
+	assert_lt(worst, 0.01, "no step over a degree of phase (worst %.3f)" % worst)

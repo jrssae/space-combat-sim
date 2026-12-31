@@ -164,11 +164,12 @@ func test_the_dots_light_follows_the_sun_as_the_mesh_does() -> void:
 		_view(far, gate, Jumpgate.BROADCAST_RANGE_M, b, 30)
 		paints.append(far.dot_paint().r)
 	assert_lt(paints[1], paints[0], "dimmer with the sun round to its side")
-	assert_gt(paints[2], paints[0], "seen against the sun its rims glint, as the mesh's sheen does")
+	assert_lt(paints[2], paints[1], "and dimmer still against the sun: its edges are dull there, as the mesh's are")
 	key.light_energy = 0.0
 	_view(far, gate, Jumpgate.BROADCAST_RANGE_M, b, 2)
-	assert_almost_eq(far.dot_paint().r, far.albedo.r * FarProp.GLOW_SHARE, 1e-5,
-			"in the planet's shadow (no ambient here): its own glow only")
+	assert_gt(far.lamp_light.r, 0.0, "its lamps burn between openings")
+	assert_almost_eq(far.dot_paint().r, far.albedo.r * FarProp.GLOW_SHARE + far.lamp_light.r / far.math.area_toward(b), 1e-5,
+			"in the planet's shadow (no ambient here): its own glow and its lamps only")
 
 
 func test_the_station_shrinks_both_pieces_and_its_drum_keeps_turning() -> void:

@@ -278,8 +278,9 @@ anchor is the reference, it is zero and every result is bit-identical to before 
    a 1 px floor and the square dimming under it) takes over with M4's hysteresis (back a tenth inside) and a 0.35 s cross-fade. Its
    area comes from a silhouette table the generators write (`tools/procgen/core/silhouette.py`, manifest `far`: the outline's area
    along 227 directions, blended by Shepard's rule; 3 % mean error), because a gate seen end on covers a sixteenth of its side
-   view. Its light follows the mesh's (mean albedo times ambient, the hull's own glow, the key star's energy times `hull_phase`),
-   and is 0 in the planet's shadow. The hand-off is at about 248 km for the gate and 709 km for the station at 1 080 lines.
+   view. Its light follows the mesh's (mean albedo times ambient, the hull's own glow, the key star's energy times `hull_phase`,
+   which is 0 in the planet's shadow, and `lamp_light`: the gate's lamps, about as bright as its sunlit hull). The hand-off is at
+   about 248 km for the gate and 709 km for the station at 1 080 lines.
 
 The **planet** keeps the scaled layer at every distance and hands over to the same dot once its disc is under 4 px (about 841 000 km
 at 1 080 lines; `ScaledSpace.dot_of`, `is_dotted`). Per the maintainer (2026-11-12): the station's stand-in keeps a **1 000 km**

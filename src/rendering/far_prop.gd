@@ -9,7 +9,7 @@ extends Node3D
 ## until the next frame places them again.
 ##
 ## Each frame, after the cameras have moved (as the scaled-space layer does), from the camera's drawn pose. The dot's colour is
-## the prop's mean albedo lit as its mesh is from this side (`FarPropMath.hull_phase`), plus the ambient and its own glow, so
+## the prop's mean albedo lit as its mesh is from this side (`FarPropMath.hull_phase`), plus the ambient, its glow and its lamps, so
 ## a prop in the planet's shadow or seen against the sun is no brighter or darker as a dot than as a mesh. Visual only.
 ##
 ## Console: `FarPropHost`'s provider and command `far`.
@@ -17,12 +17,12 @@ extends Node3D
 const GROUP: StringName = &"far_props"
 const NODE_NAME: String = "FarProp"
 const DOT_SHADER: Shader = preload("res://assets/shaders/far_prop_dot.gdshader")
-## The dot's light per unit albedo (M6-T15's Done notes: the gate's mesh against its dot on the RX 6950 XT, 30 px across, the
-## sun at 0, 60, 110 and 160 degrees and off): the key star's share at full phase per unit energy, the ambient's per unit of
-## its energy, and what the hull shows with no sun at all beyond the ambient (its lamps, windows and sheen).
-const SUN_GAIN: float = 0.47
+## The dot's light per unit albedo, measured on the gate's and the station's hulls 60 px across from four sides, the sun at nine
+## angles and off: the key star's share at full phase per unit energy, the ambient's per unit of its energy, and what the hull
+## shows with no sun at all beyond the ambient (its windows and sheen). Lamps with glows of their own are `lamp_light`.
+const SUN_GAIN: float = 0.52
 const AMBIENT_GAIN: float = 1.0
-const GLOW_SHARE: float = 0.41
+const GLOW_SHARE: float = 0.07
 
 ## Shown by the console.
 var display_name: String = ""
@@ -33,6 +33,8 @@ var look: Node3D = null
 var math: FarPropMath = null
 ## The prop's mean albedo, linear.
 var albedo: Color = Color(0.1, 0.1, 0.1)
+## The light of the prop's lamps, whose glows spread past its hull: linear light times the m^2 it fills, taken as the same from every side.
+var lamp_light: Color = Color(0.0, 0.0, 0.0)
 var dot: MeshInstance3D = null
 
 ## This frame's state, for readouts and tests: the camera's distance to the prop's centre, the shrink, whether the dot is
@@ -227,13 +229,14 @@ func _place_dot(camera: Camera3D, eye: Vector3, offset: Vector3) -> void:
 	dot.custom_aabb = AABB(-Vector3.ONE * (radius + 1.0), Vector3.ONE * 2.0 * (radius + 1.0))
 	_material.set_shader_parameter(&"radius_m", radius)
 	_material.set_shader_parameter(&"fade", fade)
-	var paint: Color = _paint(camera, offset)
+	var paint: Color = _paint(camera, offset, area)
 	# A Vector3, not a Color: a Color handed to a vec3 uniform is taken as sRGB and darkened.
 	_material.set_shader_parameter(&"paint", Vector3(paint.r, paint.g, paint.b))
 
 
-# The mean albedo lit as the mesh is: the key star on the side we see, the ambient everywhere.
-func _paint(camera: Camera3D, offset: Vector3) -> Color:
+# The mean albedo lit as the mesh is (the key star on the side we see, the ambient everywhere), and the lamps' light spread over
+# the dot's `area_m2`.
+func _paint(camera: Camera3D, offset: Vector3, area_m2: float) -> Color:
 	var rig: LightRig = LightRig.of(self)
 	var key: DirectionalLight3D = rig.key_star if rig != null else null
 	var sun: float = 0.0
@@ -246,8 +249,9 @@ func _paint(camera: Camera3D, offset: Vector3) -> Color:
 		phase = acos(clampf(key.global_basis.z.normalized().dot(-offset.normalized()), -1.0, 1.0))
 	var ambient: float = _ambient(camera) * AMBIENT_GAIN + GLOW_SHARE
 	var lit: float = FarPropMath.hull_phase(phase)
-	return Color(albedo.r * (ambient + sun * lit * tint.r), albedo.g * (ambient + sun * lit * tint.g),
-			albedo.b * (ambient + sun * lit * tint.b))
+	var lamps: Color = lamp_light / maxf(area_m2, 1.0)
+	return Color(albedo.r * (ambient + sun * lit * tint.r) + lamps.r, albedo.g * (ambient + sun * lit * tint.g) + lamps.g,
+			albedo.b * (ambient + sun * lit * tint.b) + lamps.b)
 
 
 func _ambient(camera: Camera3D) -> float:
