@@ -653,3 +653,4 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q691 | Raiders and an Omega or a Warlock (2026-12-31, T356) | "Raiders would **avoid these ships and would run away. They are outclassed and they know it**". The larger raid (Q686) is only for the station; a lone freighter meets the normal size |
 | Q692 | Free flight's ship limit (2026-12-31, T356) | "Isn't that limit like 1000 ships?": the old setting of 24 encounter ships goes up to what the game carries, so no raid is cut short |
 | Q693 | The raider's and the Bokmai's plumes (2026-12-31, T351) | Both are **right** as on the second sheet |
+| Q694 | The season 4 flyby (2026-12-31, T339) | "The season 4 titles involve **diving from above then skimming back and forth over the spine and heading out past the end of the station**. It's very fast and I'd like to slow it down to between **20-50% faster than the season 3 title**": measured against the menu's own season 3 flyby |
