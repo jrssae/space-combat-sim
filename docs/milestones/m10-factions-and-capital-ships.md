@@ -398,7 +398,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T45](m10/T45.md) | G | The bench on real hulls, stand-ins removed (L11); measured in M10.5 (Q306) | T85, T14, T15, T17, the hulls | Opus | done |
 | [T46](m10/T46.md) | G | The fleet sandbox, capital encounters and minefields by data | T17, T15, the hulls | Opus | in progress |
 | [T47](m10/T47.md) | - | Performance and the GPU check | - | - | not needed (M10.5, Q306) |
-| [T90](m10/T90.md) | G | Balance testing and adjustment | tracks A and F, T86, T43, T45, T46, T203, T204 | Opus | in progress |
+| [T90](m10/T90.md) | G | Balance testing and adjustment | tracks A and F, T86, T43, T45, T46, T203, T204 | Opus | done |
 | [T48](m10/T48.md) | - | Integration, full suite, docs and acceptance | all | controller | in progress |
 
 Shared pages: the [hull-task checklist](m10/hull-task-checklist.md) (T21 to T42, T50 to T60)
