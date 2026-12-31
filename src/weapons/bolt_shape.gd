@@ -41,6 +41,10 @@ static func mesh(length_m: float, radius_m: float) -> ArrayMesh:
 	_drop(arrays, head, tail, false)
 	_drop(arrays, head * CORE_RADIUS, head * CORE_RADIUS if is_ball(head, tail) else tail * CORE_LENGTH, true)
 	_point_down(arrays)
+	var sizes := PackedVector2Array()  # what the halo needs to keep a least size on the screen (`bolt_halo.gdshader`)
+	sizes.resize((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+	sizes.fill(Vector2(head, tail))
+	arrays[Mesh.ARRAY_TEX_UV] = sizes
 	var out := ArrayMesh.new()
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return out

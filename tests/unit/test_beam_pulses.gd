@@ -111,7 +111,7 @@ func test_a_far_beam_is_drawn_no_thinner_than_its_weapon_says() -> void:
 	_draw.set_lines([thin, broad] as Array[BeamDraw.Line])
 	_draw._process(0.016)
 	var buffer: PackedFloat32Array = _draw._sustained.multimesh.buffer
-	var across := func(k: int) -> float: return Vector3(buffer[16 * k], buffer[16 * k + 4], buffer[16 * k + 8]).length()
+	var across := func(k: int) -> float: return Vector3(buffer[20 * k], buffer[20 * k + 4], buffer[20 * k + 8]).length()
 	assert_gt(across.call(0), 3.0, "wider than it is, to be seen from 5 km")
 	assert_almost_eq(across.call(2), 2.0 * across.call(0), 1e-3)
 

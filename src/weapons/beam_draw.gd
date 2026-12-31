@@ -41,6 +41,9 @@ const STEADY_STRIKE_S: float = 0.5
 ## The core's width and brightness against the glow's.
 const CORE_WIDTH: float = 0.3
 const CORE_WHITE: float = 2.5
+## How many rings a beam's tube has along it: each is at least as wide as the screen asks for where it is (`beam.gdshader`), so that a beam
+## that comes toward the eye does not thin out behind.
+const BEAM_RINGS: int = 15
 ## Floats per instance: a 3x4 transform, then the colour.
 const STRIDE: int = 16
 ## And with four of its own, for the pulses and the strikes.
@@ -189,8 +192,8 @@ func _init() -> void:
 	material.shader = SHADER
 	var flash := ShaderMaterial.new()
 	flash.shader = FLASH_SHADER
-	_pulsed = _batch(material, _tube(), "Pulsed")
-	_sustained = _batch(material, _tube(), "Sustained")
+	_pulsed = _batch(material, _tube(BEAM_RINGS), "Pulsed", true)
+	_sustained = _batch(material, _tube(BEAM_RINGS), "Sustained", true)
 	_flashes = _batch(flash, QuadMesh.new(), "Flashes")
 	var pulses := ShaderMaterial.new()
 	pulses.shader = PULSES_SHADER
@@ -362,8 +365,10 @@ func _write(batch: MultiMeshInstance3D, lines: Array[Line], camera: Camera3D) ->
 		var fade: float = line.brightness()
 		var near: float = eye.distance_to(Geometry3D.get_closest_point_to_segment(eye, line.from, line.to)) if camera != null else 0.0
 		var width: float = maxf(line.width_m, near * px_rad * line.least_px)
-		_put(k, line.from, line.to, width, Color(line.color, fade))
-		_put(k + 1, line.from, line.to, width * CORE_WIDTH, Color(line.core, fade))
+		_put(k, line.from, line.to, width, Color(line.color, fade), CUSTOM_STRIDE)
+		_put_custom(k, Color(px_rad * line.least_px, 0.0, 0.0, 0.0))
+		_put(k + 1, line.from, line.to, width * CORE_WIDTH, Color(line.core, fade), CUSTOM_STRIDE)
+		_put_custom(k + 1, Color(px_rad * line.least_px * CORE_WIDTH, 0.0, 0.0, 0.0))
 		k += 2
 	mm.buffer = _buffer
 	mm.visible_instance_count = count
@@ -494,13 +499,13 @@ func _pixel_angle(camera: Camera3D) -> float:
 	return deg_to_rad(camera.fov) / height
 
 
-func _tube() -> CylinderMesh:
+func _tube(rings: int = 0) -> CylinderMesh:
 	var tube := CylinderMesh.new()
 	tube.height = 1.0
 	tube.top_radius = 0.5
 	tube.bottom_radius = 0.5
 	tube.radial_segments = 8
-	tube.rings = 0
+	tube.rings = rings
 	tube.cap_top = false
 	tube.cap_bottom = false
 	return tube

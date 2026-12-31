@@ -261,6 +261,7 @@ scripts/build_release.sh --windows [--no-gen] [--no-smoke]      # Linux only: th
 scripts/proton_smoke.sh --local <zip> [--mute]                  # Linux only: a local Windows zip under Proton (--mute: Dummy audio in the windows)
 scripts/ci_wait.sh <commit> [--timeout MINUTES]                 # wait for the commit's CI run: one result line, exit 0 only when it passed
 scripts/render_watch.sh -- <cmd>                                # fail a GPU render that draws no first frame in 120 s
+scripts/shot_probe.sh <out dir> [far|near|reference ...]        # every weapon's shot from the largest and the smallest flown ship; then tools.refview.shots
 scripts/check_links.py                                          # no doc link or named path dangles
 scripts/check_sections.py                                       # every cited architecture § names a section
 scripts/size_ratchet.py                                         # no file past its size limit; the mission reading budget

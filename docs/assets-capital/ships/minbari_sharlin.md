@@ -100,7 +100,7 @@ less 2 degrees (`arcs.json`). The bulbs' numbers are those of the measurements f
 | `main_bow_top`, `main_bow_low` (1b, 1c) | `minbari_neutron_cannon`, green | 9 km | 32, 35 |
 | `main_pod_r`, `_l` (7a) | the same | 9 km | 49 |
 | `main_stern_r`, `_l` (8b with 8c, the pair fires as one, astern) | the same | 9 km | 27 |
-| `small_bow_top`, `small_bow_low`, a pair each (2a, 2b) | `minbari_fusion_cannon`, purple-white | 3 km | 24, 26 |
+| `small_bow_top`, `small_bow_low`, a pair each (2a, 2b) | `minbari_fusion_cannon`, green | 3 km | 24, 26 |
 | `small_chin`, a pair (3a) | the same | 3 km | 43 |
 | `small_side_top`, `small_side_low`, a pair each (6a, 6c) | the same | 3 km | 32, 31 |
 | `small_aft`, a pair, astern (9c) | the same | 3 km | 31 |
@@ -191,7 +191,7 @@ its highlight. The far mesh carries the same entry. No other hull has one; the p
 |---|---|
 | Hull points | 90 000; its main beams' damage is taken 2.1 times (`damage_scale`) |
 | Main beams (`minbari_neutron_cannon`, role `ac`) | 6 (4 ahead, 2 astern), each 150 (232 with the scale) every 8 s to 9 km, yellow-green |
-| Small beams (`minbari_fusion_cannon`, role `af`) | 13 (11 ahead, 2 astern), each 8 every 1.4 s to 3 km, turning 40 deg/s, purple-white |
+| Small beams (`minbari_fusion_cannon`, role `af`) | 13 (11 ahead, 2 astern), each 8 every 1.4 s to 3 km, turning 40 deg/s, green |
 | Interceptors, electromagnetic pulse, missiles, mines | none |
 | Fighters | 15 Nials in three wings of five, the three out in about 40 s, one after another, and all home in about 100 |
 | Jump | its own point, 1 500 m ahead of the longest stalk; a 90 s recharge. The mouth is 3 904 m across, twice the ship's height. No jumpgate takes it: it stands taller than the gate's mouth |

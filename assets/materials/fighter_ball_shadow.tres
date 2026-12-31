@@ -10,6 +10,7 @@ shader_parameter/energy = 1.6
 shader_parameter/wide = 2.7
 shader_parameter/longer = 2.7
 shader_parameter/falloff = 2.0
+shader_parameter/least_px = 4.0
 
 [resource]
 render_priority = 127
