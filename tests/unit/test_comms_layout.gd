@@ -124,7 +124,7 @@ func test_the_plate_is_clear_of_the_chase_views_corner_gauges_and_radar() -> voi
 		var layout: CommsLayout = CommsLayout.compute(size, false)
 		var plate: Rect2 = layout.plate(_lines(layout, 3))
 		var radar := Rect2(frame.radar_centre - Vector2.ONE * frame.radar_radius_px, Vector2.ONE * frame.radar_radius_px * 2.0)
-		assert_eq(frame.plates.size(), 4)
+		assert_eq(frame.plates.size(), 5 if frame.scale < HudGaugesLayout.LEAST_WIDE else 4, "%s: a small window's wider charge bar has its own" % size)
 		for rect: Rect2 in ([frame.hull_rect, frame.fuel_rect, frame.charge_rect, radar] as Array[Rect2]) + frame.plates:
 			assert_false(plate.intersects(rect), "%s: the plate %s keeps off %s" % [size, plate, rect])
 

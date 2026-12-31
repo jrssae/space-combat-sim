@@ -24,8 +24,8 @@ const CHASE_DRIFT_RADIUS_PX: float = 44.0
 const COCKPIT_DRIFT_RADIUS_PX: float = 58.0
 const CHASE_RADAR_RADIUS_PX: float = 100.0
 const COCKPIT_RADAR_RADIUS_PX: float = 78.0
-## How far the radar's centre stands left of the charge bar's, and above the bottom edge.
-const CHASE_RADAR_LEFT_PX: float = 8.0
+## How far the radar's centre stands from the right edge and above the bottom one.
+const CHASE_RADAR_IN_PX: float = 186.0
 const CHASE_RADAR_UP_PX: float = 198.0
 const COCKPIT_RADAR_UP_PX: float = 216.0
 const COCKPIT_WIRE_GAP_PX: float = 28.0
@@ -81,8 +81,8 @@ static func _chase(f: HudFrame, s: float, wide: float, end: Vector2) -> void:
 	f.drift_radius_px = CHASE_DRIFT_RADIUS_PX * s
 	f.drift_centre = f.speed_pos + Vector2(-f.speed_text_width - DRIFT_GAP_PX * s - f.drift_radius_px, 0.0)
 	f.radar_radius_px = CHASE_RADAR_RADIUS_PX * s
-	f.radar_centre = Vector2(f.charge_rect.get_center().x - CHASE_RADAR_LEFT_PX * s, end.y - CHASE_RADAR_UP_PX * s)
-	var right: float = f.charge_rect.position.x - (2.0 * PLATE_PAD_PX + PLATE_GAP_PX) * s
+	f.radar_centre = end - Vector2(CHASE_RADAR_IN_PX, CHASE_RADAR_UP_PX) * s
+	var right: float = f.speed_pos.x - (BAR_PX.x + 2.0 * PLATE_PAD_PX + PLATE_GAP_PX) * s
 	f.target_silhouette_rect = Rect2(Vector2(right - WIRE_PX.x * s, f.radar_centre.y - WIRE_PX.y * 0.5 * s), WIRE_PX * s)
 
 
@@ -100,8 +100,13 @@ static func _plates(f: HudFrame, s: float) -> Array[Rect2]:
 	var speed_top: float = f.drift_centre.y - f.drift_radius_px - 14.0 * s  # over the sphere's caption
 	var radar_top: float = f.radar_centre.y - f.radar_radius_px
 	var speed := Rect2(f.drift_centre.x - f.drift_radius_px, speed_top, 0.0, 0.0).expand(Vector2(right, radar_top - 2.0 * pad))
-	var radar := Rect2(f.charge_rect.position.x, radar_top, 0.0, 0.0).expand(Vector2(right, f.charge_rect.end.y))
-	var out: Array[Rect2] = [own.grow(pad), speed.grow(pad), radar.grow(pad)]
+	var radar := Rect2(right - BAR_PX.x * s, radar_top, 0.0, 0.0).expand(Vector2(right, f.charge_rect.end.y))
+	var out: Array[Rect2] = [own.grow(pad), speed.grow(pad)]
+	if s < LEAST_WIDE:  # the wider charge bar has a plate of its own under the radar's, so the target's keeps its place
+		var foot := Rect2(f.charge_rect.position.x, f.running_lights_pos.y - HudBrush.LEAST_PX, 0.0, 0.0).expand(f.charge_rect.end)
+		radar.end.y = foot.position.y - 2.0 * pad
+		out.append(foot.grow(pad))
+	out.append(radar.grow(pad))
 	if f.target_silhouette_rect.size != Vector2.ZERO:
 		out.append(f.target_silhouette_rect.expand(f.target_silhouette_rect.position - Vector2(0.0, caption * 0.6)).grow(pad))
 	return out
