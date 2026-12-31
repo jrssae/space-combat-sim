@@ -438,7 +438,7 @@ func _remove(visit: LinerVisit) -> void:
 	liner.queue_free()
 
 
-# The liner is disabled or gone: its visit ends, and its shuttles still out leave as any civilian does.
+# The liner is disabled, stopped for good or gone: its visit ends, and its shuttles still out leave as any civilian does.
 func _abandon(visit: LinerVisit) -> void:
 	for s: Dictionary in visit.shuttles:
 		if s.get("combatant") == null or not LinerShuttles.flies(s):
@@ -455,7 +455,7 @@ func _abandon(visit: LinerVisit) -> void:
 	visit.phase = LinerVisit.GONE
 	visits.erase(visit)
 	if is_instance_valid(visit.ship):
-		if visit.ship.is_hulk():
+		if visit.ship.is_hulk() or StoppedShips.is_given_up(visit.ship):
 			_wrecks.append(visit.ship)
 		else:
 			FleetRelease.free_ship(visit.ship)
@@ -473,7 +473,7 @@ func _time_next() -> void:
 static func liner_fit(visit: LinerVisit) -> bool:
 	var liner: CapitalShip = visit.ship
 	return liner != null and is_instance_valid(liner) and liner.is_inside_tree() and not liner.is_hulk() \
-			and not liner.damage.is_destroyed and not JumpCapability.is_destroyed(liner)
+			and not StoppedShips.is_given_up(liner) and not liner.damage.is_destroyed and not JumpCapability.is_destroyed(liner)
 
 
 # --- places -----------------------------------------------------------------------------------------------------
