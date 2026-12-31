@@ -26,6 +26,7 @@ static func register(director: EncounterDirector) -> void:
 		&"max_ships": {"get": director.cap, "doc": "Most encounter ships in play at once (settings.encounter_max_ships)"},
 		&"alive": {"get": director.alive_count, "doc": "Encounter ships in play"},
 		&"raiders": {"get": func() -> int: return director.alive_of(&"raid"), "doc": "Of them, raiders"},
+		&"running": {"get": func() -> int: return director.fear.running(), "doc": "Raids on the run from a ship raiders fear"},
 		&"patrol": {"get": func() -> int: return director.alive_of(&"patrol"), "doc": "Of them, patrolling Starfuries"},
 		&"traffic": {"get": func() -> int: return director.alive_of(&"traffic"), "doc": "Of them, civilian traffic"},
 		&"next_index": {"get": func() -> int: return director.next_index, "doc": "The next event the plan hands out"},
@@ -98,6 +99,9 @@ static func _run(director: EncounterDirector, args: Dictionary) -> ConsoleResult
 					director.waiting = e  # a scheduled event is not lost: it waits like one that came on time
 					return ConsoleResult.line("%s waits: %d of %d ships in play, or its pools are spent" % [e.summary(),
 							director.alive_count(), director.cap()])
+				if not director.has_prey(e):
+					return ConsoleResult.failure("%s: Raiders keep away from %s, and there is nobody else near" % [e.summary(),
+							director.fear.flown().targetable.display_name])
 				return ConsoleResult.failure("%s does not fit: %d of %d ships in play, or its pools are spent" % [e.summary(),
 						director.alive_count(), director.cap()])
 			return ConsoleResult.line("started %s%s" % [director.last_event.summary(), during])

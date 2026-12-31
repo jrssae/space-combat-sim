@@ -44,6 +44,8 @@ var sent_later: int = 0
 var waves_later: int = 0
 ## The least raiders a raid was meant to have by the hull the player flew, 0 while no hull asked for a number.
 var sized_for: int = 0
+## Whether the player flew a hull raiders fear (`RaidFear`) as it was sent.
+var met_feared: bool = false
 
 
 func count() -> int:

@@ -18,7 +18,7 @@ const TEXT: Dictionary[StringName, String] = {
 	&"encounters_allied": "Starfury patrols on your side pass through in free flight.",
 	&"encounters_enemy": "Raiders and their carriers attack in free flight.",
 	&"encounter_interval_s": "The usual time between encounters in free flight. Some come sooner and some later.",
-	&"encounter_max_ships": "The most encounter ships in free flight at one time. The next encounter waits until there is room.",
+	&"encounter_max_ships": "The most raiders, patrols, and other encounter ships near you at one time in free flight. A lower limit makes raids smaller or later.",
 	&"friendly_fire": "On: shots hurt every ship they hit, friends and you too. Off: only enemies are hurt.",
 	&"ram_damage": "On: a collision does damage, more the faster you hit. Off: ships bounce and take none.",
 	&"camera_default": "The view a flight starts in.",

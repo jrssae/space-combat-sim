@@ -158,6 +158,8 @@ func _on_ended(event: FreeFlightEvent) -> void:
 	if how == "lost" and event.subject != null and services.stopped_ships != null and services.stopped_ships.is_lost(event.subject.get_parent()):
 		how = "adrift"  # crippled, not destroyed
 	var key: String = "%s_%s" % [_about(event), how]
+	if not event.ran_from.is_empty():
+		key = "ran" if event.ran_from_him else "ran_other"
 	if (lines["over"] as Dictionary).has(key) and is_on_air():
 		_say(RAID_OVER, SPEAKER, _line("over", key, _fill(event)))
 
@@ -173,7 +175,7 @@ static func _about(event: FreeFlightEvent) -> String:
 
 
 func _fill(event: FreeFlightEvent) -> Dictionary:
-	return {"you": services.standing.his_name(), "ship": StandingCalls.named(event.about)}
+	return {"you": services.standing.his_name(), "ship": StandingCalls.named(event.about), "from": StandingCalls.named(event.ran_from)}
 
 
 func _line(table: String, key: String, fill: Dictionary) -> String:

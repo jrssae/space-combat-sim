@@ -2,6 +2,7 @@ class_name RaidWaves
 extends RefCounted
 ## Whom a raid goes for and how strong it is (`EncounterDirector`). The pools file's `raid_size` gives the raiders (least and most) by
 ## the hull the player flies: a capital's own row (`ea_omega`), else the `capital` row; for any other hull a raid is as the plan drew it.
+## The row of a hull raiders fear (`RaidFear`) is for a raid on Babylon 5 alone: no raid goes at him, and a lone ship meets the usual one.
 ##
 ## A player who changes, while a raid is on, to a hull that larger raids come for meets one of that size after all: the rest come
 ## once, as part of the same raid. The raid's carrier launches them from its free racks if it is still there with enough of them; else
@@ -41,10 +42,10 @@ static func parse(raw: Variant, path: String) -> Dictionary:
 	return out
 
 
-## The least and most raiders that come for the hull the player flies now, ZERO when it has no size.
-func span() -> Vector2i:
+## The least and most raiders that come by the hull the player flies now, for `station` or, with null, for a ship; ZERO when it has no size.
+func span(station: Station) -> Vector2i:
 	var seat := _director.services.ship as FlownCapital
-	if seat == null:
+	if seat == null or (station == null and _director.fear.flown() != null):
 		return Vector2i.ZERO
 	return sizes.get(seat.capital.type_id, sizes.get(CAPITAL, Vector2i.ZERO))
 
@@ -59,8 +60,9 @@ func _wanted(e: EncounterEvent, row: Vector2i) -> int:
 func fit(e: EncounterEvent, station: Station) -> void:
 	if e.at_station and station == null:
 		e.trim(mini(e.count(), _director.plan.raid_count(e.index)))
-	var row: Vector2i = span()
+	var row: Vector2i = span(station)
 	e.sized_for = row.x
+	e.met_feared = _director.fear.flown() != null
 	if row == Vector2i.ZERO:
 		return
 	var n: int = mini(_wanted(e, row), _director.services.ships.free_count(ShipPool.DEFAULT_TYPE))
@@ -82,7 +84,7 @@ func station_of(e: EncounterEvent) -> Station:
 ## Brings the rest of raid `e`, which is on, when the player has changed to a hull that larger raids come for. Returns how they come, &"" for
 ## none (the hull has no larger size, the raid is big enough already, or no raider is free now).
 func reinforce(e: EncounterEvent, station: Station, target: Combatant) -> StringName:
-	var row: Vector2i = span()
+	var row: Vector2i = span(station)
 	if e.kind != &"raid" or row.x <= e.sized_for:
 		return &""
 	var ships: ShipPool = _director.services.ships

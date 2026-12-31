@@ -164,11 +164,21 @@ tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/f
   that a replacement launches when his ship is lost; the HUD's status line names what destroyed it.
 - **A raid's size follows the player's hull** (Q679, Q686, `RaidWaves`): the pools file's `raid_size` gives least and most by hull, a capital's own
   row (`ea_omega` and `ea_warlock`, 16 to 20) before the `capital` row (8 to 12), for every raid, one on the station too when its own number is
-  smaller; other hulls meet what the plan drew. The cap and the free raiders of the pool limit it. A strike carrier racks 18, the rest fly out of
+  smaller; other hulls meet what the plan drew. The row of a hull raiders fear holds for a raid on the station alone. The cap and the free raiders of the pool limit it. A strike carrier racks 18, the rest fly out of
   her point beside her; out of the gate more than 12 come in rows above each other (`EncounterPlacer.gate_place`), all inside its mouth. A player
   who changes during a raid to a hull with a larger size meets the rest of that number once: the raid's carrier launches them if she has free
   racks for the least, or else they come out of the jumpgate when it is within `GATE_REACH_M`, or of a jump point. They belong to the same event,
   which has its full time again (`EncounterWatch`, signal `grew`). Changing back does nothing.
+- **Raiders run from a ship that outclasses them** (Q691, `RaidFear`, free flight only). The pools file's `raiders_fear` names the hulls and how near
+  raiders let one come: `ea_omega` 10 km, `ea_warlock` 11 km, which is the reach of their longest gun from the bow (torpedoes are for capitals) and
+  at least 2 km to turn in (`test_raiders_run`). A raid never goes at a player who flies one: drawn with neither the station nor a civilian in
+  reach it gives its turn to another kind, or to the next draw. A raid on somebody else runs, all of it and for good, once such a ship on the
+  other side, flown by the player or the game, is that near to any of its raiders or their carrier, or once the player changes to one, but
+  not in the first 8 s, when Control calls the raid (`EncounterWatch.NOTICE_S`); then no more come. The event is over at once as `won`, with its own line from Control (`over.ran`, `over.ran_other`), and the player whose ship it was has
+  taken part in it (`FreeFlightEvent.ran_from_him`). The raiders hold their fire. Those whose way to their carrier is clear of the ship they fear
+  fly home to her, as many as she has racks for, and she launches nobody and leaves by the gate or her own point (`CarrierRun.rout`); the others go back through the jumpgate when it is within 25 km
+  and their way to it clear, or else straight away until they are released.
+  One with a fighter behind him dodges on his way, for his way out stands in for a wing's lead (`AiContext.leash_m`). No mission, escort, fleet, or balance fight has a `RaidFear`.
 - **Defenders find the raid** (`RaidDefense`). The wing scrambled for Babylon 5 has the raider nearest the station as its guard post, moved once a
   second while the raid is on: from its bays it does not see raiders at the station's other end.
 - **Calls from the comms menu.** In free flight Babylon 5's commands are an entry of the wing's or the big ship's ring without
@@ -195,15 +205,18 @@ tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/f
   objective; `ally_starfury` engaging; `civilian`), a `Route` (`pace` none, no loop; a patrol's yields to attacks) through
   `BehaviourFollowPath`, raiders through the director's own `JumpPointPool` (4 points, built with the director; M6-T19 replaced `JumpArrivalPool`). Encounter
   civilians broadcast 15 km (a transponder) so others hear them (a raid finds the ship it was sent at anyway); the range is cleared when they leave.
-- **Cap.** `encounter_max_ships` (24, live) counts the director's ships in play near the player and those waiting for the gate.
+- **Cap.** `encounter_max_ships` (60, 4 to 80, live; Q692) counts the director's ships in play near the player and those waiting for the gate.
   A ship in the low-attention tier (a cheap native row), a raider docked aboard its carrier, or one flown off beyond 20 km
   (`FLOWN_OFF_M`, going home before its release at 40 km) holds no slot, and civilians that joined the station's run do not count (they are bounded by their
   pools, 27 in free flight; maintainer, 2026-11-21: the schedule stalled behind them). A due event that would pass the cap starts
   with the ships that still fit when that is at least `EncounterPlan.MIN_PARTIAL` (3); otherwise, or when its pool is spent
   (raids and patrols need their own type free), it gives way to the same index drawn as another kind, traffic last
   (`EncounterPlan.substitutes`), and waits only when none fits; one bigger than the whole cap is
-  trimmed to it once nothing else is in play. Worst case in free flight: 24 flying encounter ships, 27 run civilians, 3
-  carriers, the station's 12 raiders and 48 wing fighters, and the player's wing, about 117 ships (the M4 benchmark holds 300). A traffic hull whose pool is spent gives way to the next civilian hull with a free ship.
+  trimmed to it once nothing else is in play. At 60 it cuts no raid of free flight short: its
+  pools hold 32 raiders and 24 Starfuries, the station's own among them, and a raid is 20 at most (`test_raid_waves`). A larger number needs larger pools.
+  Worst case in free flight: 56 flying encounter ships, 27 run civilians, 3 carriers, 48 wing fighters, and the player's wing, about
+  140 ships (the M4 benchmark holds 300). A settings file from before the change holds the old default, 24, as every value: it loads as 60
+  (`SettingsSchema.OLD_DEFAULTS`). A traffic hull whose pool is spent gives way to the next civilian hull with a free ship.
 - **The station's run (M7-T56, m5-056).** A pools file with `station_run` (free flight) sends traffic events along the run
   between the jumpgate and Babylon 5 (`StationTraffic.lane_event`: an arriving convoy, 800 m apart, joining the run 22-40 km
   from the station and moved toward the gate until it is past the player's radar; a Saturn to the cargo bay when it is free,
@@ -222,7 +235,7 @@ tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/f
   fits) and times the one after from it.
 - **Settings.** `encounters_civilian`, `encounters_allied`, `encounters_enemy` (bools, true; M8-T28: neutral ships and the station's
   run, allied patrols, raids; the Free flight page and free flight's pause menu keep the player's toggles there, any combination works, all off is an empty sky;
-  an old saved `encounters` loads into all three via `SettingsSchema.SPLIT`), `encounter_interval_s` (120, read when encounters first turn on), `encounter_max_ships` (24). The front end gives each
+  an old saved `encounters` loads into all three via `SettingsSchema.SPLIT`), `encounter_interval_s` (120, read when encounters first turn on), `encounter_max_ships` (60). The front end gives each
   free flight it starts a fresh seed (`FrontEnd.session_seed`); Restart keeps it.
 
 ### §18.13 Generated asteroids and belts as built (T29, D63, Q38)

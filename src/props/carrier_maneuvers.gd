@@ -26,6 +26,8 @@ const LINE_UP_S: float = 15.0
 const CARRIER_SPEED_MPS: float = 30.0
 ## It starts to leave this long after its last fighter is out, s.
 const DEPART_AFTER_S: float = 2.0
+## A routed carrier's fighters come home by themselves, dodging; her dock takes over this near, m.
+const ROUT_NEAR_M: float = 3000.0
 
 var carriers_used: int = 0
 var fighters_brought: int = 0
@@ -62,6 +64,8 @@ func _rest() -> Vector3:
 # True while the last of them are still leaving; it steers as it likes meanwhile (`steer`).
 func launching(run: CarrierRun, cap: CapitalBody, now: float) -> bool:
 	close_arrival(run)
+	if run.routed:
+		return false
 	var cornered: bool = _scramble_if_cornered(run, cap, now)  # hit before it could launch: everyone out at once
 	if not cornered and cap.pads.docked_count() > 0:
 		if now - run.state_at_s < DEPART_AFTER_S:
@@ -140,7 +144,7 @@ func flee_step(run: CarrierRun, cap: CapitalBody, now: float) -> void:
 	run.decided_s = now
 	var cornered: bool = _scramble_if_cornered(run, cap, now)
 	var ready: bool = JumpCapability.drive_ready(cap, now)
-	var fight: bool = _under_attack(run, now) or _foes_about(cap, run.faction, float(run.options["watch_m"]))
+	var fight: bool = not run.routed and (_under_attack(run, now) or _foes_about(cap, run.faction, float(run.options["watch_m"])))
 	var leave_flying: CarrierLeave = _leave_with(run, cap) if run.leave == null and fight else null
 	if leave_flying != null and leave_flying.crew().is_empty():
 		leave_flying = null  # nobody out who takes orders: its dock brings home what it can
@@ -152,12 +156,17 @@ func flee_step(run: CarrierRun, cap: CapitalBody, now: float) -> void:
 		run.state_at_s = now  # their time to get home starts with the call
 	var waited_s: float = now - run.state_at_s
 	var wait_s: float = float(run.options["wait_s"])
-	var waiting: int = cap.pads.returning_count()
+	var coming: int = _recall_near(run, cap) if run.routed else 0
+	var waiting: int = cap.pads.returning_count() + coming
 	if run.leave != null:
 		waited_s = 0.0  # its own to judge
 		waiting = 0 if not ready or _may_go(run, cap) else 1
 	var gate: Jumpgate = _nearest_gate(cap)
+	if run.routed and gate != null and not CarrierTactics.is_clear(gate.global_position, gate.global_position, run.shun_centers, run.shun_radii):
+		gate = null
 	run.move = CarrierTactics.flee_move(ready, gate != null, waiting, waited_s, wait_s)
+	if run.routed and run.move == CarrierTactics.MOVE_WAIT:
+		run.move = CarrierTactics.MOVE_RUN  # it does not wait about for them there
 	if run.move != CarrierTactics.MOVE_GATE:
 		drop_gate(run, cap)
 	var bow: Vector3 = -cap.global_basis.z
@@ -333,7 +342,7 @@ func _on_carrier_blasted(summary: HitSummary, run: CarrierRun) -> void:
 # Cornered (under attack with its drive empty), the carrier throws every docked fighter out at once and turns round those
 # on their way home: they are its defence. True while it is cornered.
 func _scramble_if_cornered(run: CarrierRun, cap: CapitalBody, now: float) -> bool:
-	if cap.pads == null or not CarrierTactics.cornered(_under_attack(run, now), JumpCapability.drive_ready(cap, now)):
+	if cap.pads == null or run.routed or not CarrierTactics.cornered(_under_attack(run, now), JumpCapability.drive_ready(cap, now)):
 		return false
 	if cap.pads.returning_count() > 0:
 		cap.pads.abandon()
@@ -354,8 +363,8 @@ func _threat(run: CarrierRun, cap: CapitalBody, reach_m: float, now: float) -> V
 # What the carrier keeps clear of now, as `[centres, radii]` (World, m): every hostile station's guns and their margin, and
 # each group of hostile fighters it sees. Asked once a decision; the fighters come from the shared contact scan.
 func _keep_outs(run: CarrierRun, cap: CapitalBody) -> Array:
-	var centres := PackedVector3Array()
-	var radii := PackedFloat32Array()
+	var centres: PackedVector3Array = run.shun_centers.duplicate()
+	var radii: PackedFloat32Array = run.shun_radii.duplicate()
 	for node: Node in tree.get_nodes_in_group(Station.GROUP):
 		var station := node as Station
 		if station == null or not station.is_inside_tree() or station.grid == null \
@@ -387,9 +396,23 @@ func _keep_outs(run: CarrierRun, cap: CapitalBody) -> Array:
 # Every fighter still in the fight is called home; one with no free cradle is left behind at once.
 func _recall_all(run: CarrierRun, cap: CapitalBody, now: float) -> void:
 	run.recalled_at_s = now
+	if run.routed:
+		return  # `flee_step` takes each in as it comes near
 	for ship: Ship in _fighting(run):
 		if not cap.pads.recall(ship):
 			_leave_behind(run, ship)
+
+
+# Of a routed carrier's fighters those near enough go to her dock. Returns how many more have a clear way home and are on it
+# (`RaidFear` sends them); the others find their own way out.
+func _recall_near(run: CarrierRun, cap: CapitalBody) -> int:
+	var coming: int = 0
+	for ship: Ship in _fighting(run):
+		if not run.takes_home(ship.global_position) or cap.pads.free_count() <= coming:
+			continue
+		if ship.global_position.distance_to(cap.global_position) > ROUT_NEAR_M or not cap.pads.recall(ship):
+			coming += 1
+	return coming
 
 
 # The fighters still on their way home are let go: they fly on their own again and are the carrier's no longer.

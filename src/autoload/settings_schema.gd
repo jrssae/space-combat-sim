@@ -90,9 +90,9 @@ const ENTRIES: Dictionary = {
 	&"encounter_interval_s": {"type": TYPE_FLOAT, "default": 120.0, "min": 20.0, "max": 600.0,
 		"category": &"game", "label": "Time between encounters", "step": 10.0, "unit": "s",
 		"doc": "Sim seconds between free-flight encounters on average (each comes half an interval early to half late); read when encounters start (M5-T17)"},
-	&"encounter_max_ships": {"type": TYPE_INT, "default": 24, "min": 4, "max": 48,
+	&"encounter_max_ships": {"type": TYPE_INT, "default": 60, "min": 4, "max": 80,
 		"category": &"game", "label": "Encounter ship limit", "step": 2,
-		"doc": "Most encounter ships in play at once, besides the player and their wing; an encounter that would pass it waits (M5-T17); live"},
+		"doc": "Most encounter ships in play at once, besides the player and their wing: an encounter that would pass it comes smaller, or waits when fewer than three fit; live"},
 	&"friendly_fire": {"type": TYPE_BOOL, "default": true,
 		"category": &"game", "label": "Friendly fire",
 		"doc": "Bolts hurt any ship but their shooter, allies and the player included; off = only hostile ships (and buoys) take hits"},
@@ -321,6 +321,11 @@ const RETIRED: Array[StringName] = [&"perf_native_weapons", &"perf_native_brains
 ## Choices removed from a setting: key -> {old choice -> what a saved file's old choice loads as} (M4-T37: the inline step).
 const RETIRED_VALUES: Dictionary = {&"sim_step": {&"inline": &"threaded"}}
 
+## Defaults that have changed: key -> [the version of the defaults that changed it, the old default]. A file holds every setting, chosen or
+## not, so in one from before that version the old default loads as the new one. A file saved since keeps it: there it was chosen.
+const DEFAULTS_VERSION: int = 1
+const OLD_DEFAULTS: Dictionary = {&"encounter_max_ships": [1, 24]}
+
 const _TRUE_WORDS: PackedStringArray = ["true", "on", "1", "yes"]
 const _FALSE_WORDS: PackedStringArray = ["false", "off", "0", "no"]
 
@@ -343,6 +348,12 @@ func retired_value(key: StringName, value: Variant) -> Variant:
 	if (typeof(value) == TYPE_STRING or typeof(value) == TYPE_STRING_NAME) and removed.has(StringName(value)):
 		return removed[StringName(value)]
 	return value
+
+
+## `value` as `key` loads from a file saved with version `saved` of the defaults (see `OLD_DEFAULTS`).
+func current_default(key: StringName, value: Variant, saved: int) -> Variant:
+	var old: Array = OLD_DEFAULTS.get(key, [])
+	return get_default(key) if not old.is_empty() and saved < int(old[0]) and value == old[1] else value
 
 
 ## What a saved file that measured something another way loads as, by today's keys: the two mouse settings from before

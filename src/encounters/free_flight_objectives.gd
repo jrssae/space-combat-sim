@@ -245,7 +245,7 @@ static func kept(how: StringName) -> StringName:
 func _on_ended(event: FreeFlightEvent) -> void:
 	for objective: EventObjective in event.objectives:
 		if objective.state == ObjectiveBook.ACTIVE:
-			objective.joined = objective.joined or _is_there(event, objective)
+			objective.joined = objective.joined or event.ran_from_him or _is_there(event, objective)
 			_finish(objective, objective.result.call(event.how), objective.is_told.is_valid() and objective.is_told.call(event.how))
 
 

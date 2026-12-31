@@ -57,6 +57,13 @@ func path_of(combatant: Combatant) -> BehaviourFollowPath:
 	return null
 
 
+## Raider `combatant` flies `path` now, and goes back to its pool at the end of it.
+func set_path(combatant: Combatant, path: BehaviourFollowPath) -> void:
+	for entry: Dictionary in own:
+		if entry["combatant"] == combatant:
+			entry["path"] = path
+
+
 ## The civilians among them a raid may go for, at most `reach_m` from the player.
 func prey(reach_m: float) -> Array[Combatant]:
 	var out: Array[Combatant] = []
