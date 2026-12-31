@@ -155,14 +155,12 @@ func _hint() -> String:
 	return ""
 
 
-# `ENTER / LMB: TARGET      ESCAPE / RMB: BACK`: the controls as the pilot's own device has them now, and what they do.
+# `ENTER / LMB: TARGET      BACKSPACE / RMB: BACK`: the controls as the pilot's own device has them now, and what they do.
 func _hint_line(select_does: String, back_does: String, pages: bool = false) -> String:
 	var parts := PackedStringArray(["%s: %s" % [services.control_name(InputAdapter.RADIAL_SELECT), select_does], "%s: %s" % [services.control_name(InputAdapter.RADIAL_BACK), back_does]])
 	if pages:
 		parts.append("%s, %s: PAGE" % [services.control_name(InputAdapter.RADIAL_PAGE_UP), services.control_name(InputAdapter.RADIAL_PAGE_DOWN)])
 	return HINT_GAP.join(parts)
-
-
 
 
 # Makes the pick real. The game is running again by now.

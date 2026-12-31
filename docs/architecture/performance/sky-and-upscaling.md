@@ -126,8 +126,7 @@ flashes 0.45, the hit flashes 0.15). Each subsystem is now one pass over its shi
   `TargetingController.candidates()`, without a `TargetInfo` each or the range sort), `RadarModel.plot` places them on the sphere
   into packed arrays (`RadarPlot`) ordered by a native int64 sort key (bit for bit the old GDScript `RadarModel.dots`, removed in M6-T18, but for two
   ranges equal to a millimetre), and `HudRadarPainter` draws every stalk in one `draw_multiline_colors` and every plain dot in one canvas multimesh (the
-  cockpit octagon's dark backings in another); rim and selected dots are drawn one by one. `HudFrame.radar_dots` is built from
-  the plot when read. The player's candidate list is built only when something cycles it (M4-T34's refresh on read).
+  cockpit octagon's dark backings in another); rim and selected dots are drawn one by one. The player's candidate list is built only when something cycles it (M4-T34's refresh on read).
 - **The debug overlay** text is rebuilt every `Main.OVERLAY_INTERVAL_S` (0.1 s) while it shows.
 - **`RenderScale` is gone**: the splat sorter's tile cap rendered a 6K window's 3D at 0.86; the 3D is now at the window's full
   resolution (a manual scale stays T26's).

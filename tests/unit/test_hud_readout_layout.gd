@@ -38,7 +38,7 @@ func _line_rects(f: HudFrame) -> Array[Rect2]:
 	var font: Font = HudPainter.font()
 	var s: float = f.scale
 	var rects: Array[Rect2] = []
-	var px: int = int(HudPainter.READOUT_PX * s)  # as the painter draws them (M8-T21: one size up, digit slots)
+	var px: int = int(HudPainter.READOUT_SIZE * s)  # as the painter draws them (M8-T21: one size up, digit slots)
 	var y: float = HudPainter.READOUT_FIRST_PX
 	for line: String in HudReadouts.readout_lines(f, font, float(px), f.speed_text_width):
 		var w: float = GameFonts.line_width(font, line, px)

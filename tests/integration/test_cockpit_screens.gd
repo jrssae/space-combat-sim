@@ -100,7 +100,7 @@ func test_the_screens_read_live_numbers() -> void:
 	assert_eq(frame.target_relation, Factions.Relation.FRIENDLY)
 	var right: HudSurface = screens.screen_state(&"right")["surface"]
 	assert_eq(right.roster_rows.size(), main.wings.hud_roster().size())
-	assert_false(frame.radar_dots.is_empty(), "contacts reach the octagon")
+	assert_false(frame.radar_plot.to_dots().is_empty(), "contacts reach the octagon")
 
 
 func test_a_downed_wingman_reads_red_on_the_right_screen() -> void:
@@ -297,7 +297,7 @@ func test_the_octagons_contacts_look_as_they_do_on_the_chase_radar() -> void:
 	await _cockpit()
 	var hostile: int = 0
 	var friendly: int = 0
-	for dot: RadarModel.Dot in main.hud.frame.radar_dots:
+	for dot: RadarModel.Dot in main.hud.frame.radar_plot.to_dots():
 		hostile += 1 if dot.color == TargetCategories.COLORS[TargetCategories.Category.ENEMIES] else 0
 		friendly += 1 if dot.color == TargetCategories.COLORS[TargetCategories.Category.ALLIES] else 0
 	assert_gt(hostile, 0, "the raider is in the hostile colour")

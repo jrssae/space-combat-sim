@@ -131,7 +131,7 @@ func test_the_radar_contacts_are_the_players_candidates_without_the_list() -> vo
 			assert_eq(input.radar_contacts.reach[i], info.broadcast_range_m)
 	var expected: Array[RadarModel.Dot] = RadarModel.plot(RadarContacts.from_infos(listed), input.selected_id, input.own_position,
 			input.own_basis, input.faction).to_dots()
-	var drawn: Array[RadarModel.Dot] = HudLayout.compute(input).radar_dots
+	var drawn: Array[RadarModel.Dot] = HudLayout.compute(input).radar_plot.to_dots()
 	assert_eq(drawn.size(), expected.size())
 	var ours := func(dot: RadarModel.Dot) -> bool: return not input.radar_contacts.hulls.has(dot.id)
 	drawn = drawn.filter(ours)
@@ -158,7 +158,7 @@ func test_a_selected_raider_gets_a_box_a_lead_and_a_hull_bar() -> void:
 	assert_eq(f.target_color, Factions.HOSTILE_COLOR)
 	assert_eq(f.target_hull, 1.0, "a raider has a hull bar")
 	assert_almost_eq(f.target_range_m, 600.0, 5.0)
-	assert_gt(f.radar_dots.size(), 0)
+	assert_gt(f.radar_plot.to_dots().size(), 0)
 
 
 func test_a_selected_buoy_has_a_full_hull_bar_and_the_navigation_look() -> void:

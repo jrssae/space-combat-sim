@@ -391,7 +391,7 @@ func test_a_silent_contact_beyond_five_km_reads_unknown_until_it_is_near() -> vo
 	await _ticks(3)
 	var f: HudFrame = _frame()
 	var far_id: int = far.targetable.get_instance_id()
-	var dots: Array[RadarModel.Dot] = f.radar_dots
+	var dots: Array[RadarModel.Dot] = f.radar_plot.to_dots()
 	var seen: Dictionary = {}
 	for dot: RadarModel.Dot in dots:
 		seen[dot.id] = dot.color
@@ -424,10 +424,10 @@ func test_a_silent_contact_beyond_five_km_reads_unknown_until_it_is_near() -> vo
 	await _ticks(3)
 	f = _frame()
 	assert_eq(f.target_name, "RAIDER 1", "a target once identified keeps its name while it is selected")
-	assert_eq(f.radar_dots[f.radar_plot.selected_index].color, Factions.HOSTILE_COLOR)
+	assert_eq(f.radar_plot.to_dots()[f.radar_plot.selected_index].color, Factions.HOSTILE_COLOR)
 	main.ship.targeting.clear_selection()
 	await _ticks(2)
-	for dot: RadarModel.Dot in _frame().radar_dots:
+	for dot: RadarModel.Dot in _frame().radar_plot.to_dots():
 		if dot.id == far_id:
 			assert_eq(dot.color, Factions.UNIDENTIFIED_COLOR, "deselected and far: unknown again")
 
