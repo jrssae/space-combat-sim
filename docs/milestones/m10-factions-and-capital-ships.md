@@ -1,6 +1,6 @@
 # Milestone 10: Factions and capital ships
 
-**Status:** in progress (resumed 2026-12-13 after M9.6); started 2026-11-20 (Q48).
+**Status:** in progress, frozen (Q695); started 2026-11-20.
 Branch `m10`. Tasks check M7 and M8 as built before use.
 
 Read first: the end of the [hull-task checklist](m10/hull-task-checklist.md).
@@ -16,7 +16,7 @@ The Q table: [m10/decisions.md](m10/decisions.md); new answers go there.
 
 ## The hulls
 
-The references are the maintainer's STL files and images in `references/` (gitignored). Names follow the show. Each hull's data is on its task's page.
+The references are the maintainer's STL files and images in `references/`. Each hull's data is on its task's page.
 
 ## Scope
 
@@ -43,8 +43,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
   result at the end; only then does its row become `done`.
 - **Design calls** (weapons, balance, the ancients) are the maintainer's.
 - **Tests.** Each task runs the Python and GUT files it touched and its new tests; every push passes the local gate
-  first (`docs/agent-workflow.md`, "Before a push (local CI)"), and the full suite runs again in T48. Test first for the
-  pure classes.
+  first (`docs/agent-workflow.md`, "Before a push (local CI)"), and the full suite runs again in T48.
 
 ## Task breakdown (ordered)
 
@@ -379,6 +378,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T354](m10/T354.md) | A | Idle raiders | T349 | Opus | in progress |
 | [T355](m10/T355.md) | A | Braking nozzles | T351 | Opus | in progress |
 | [T356](m10/T356.md) | A | Bigger raids | T354 | Opus | in progress |
+| [T357](m10/T357.md) | A | Hyperion shots | T353 | Opus | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
