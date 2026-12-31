@@ -116,6 +116,7 @@ static func keys_text(used: InputSource.Device, changes: bool, clears: bool) -> 
 		parts.append("%s: clear" % (PadLegend.menu_tag(JOY_BUTTON_X) if pad else "Delete or right click"))
 	parts.append("%s: other groups" % ("%s and %s" % [PadLegend.menu_tag(JOY_BUTTON_LEFT_SHOULDER),
 			PadLegend.menu_tag(JOY_BUTTON_RIGHT_SHOULDER)] if pad else ObjectivesPanel.PAGE_KEYS))
+	parts.append("%s: back" % cancel_text(used))
 	return "     ".join(parts)
 
 

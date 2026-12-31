@@ -21,6 +21,25 @@ func _init() -> void:
 	add_child(line)
 
 
+## `control` in a box that takes the room there is up to its maximum width, set later. A text that wraps cannot have the maximum itself: the
+## engine then measures it on one line for a moment, which pushes the page out of its window.
+static func held(control: Control) -> MarginContainer:
+	var box := MarginContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.propagate_maximum_size = false
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(control)
+	return box
+
+
+## The row `control` is in, or null.
+static func of(control: Control) -> MenuRow:
+	var at: Node = control
+	while at is Control and not at is MenuRow:
+		at = at.get_parent()
+	return at as MenuRow
+
+
 ## `control`, one of the parts, has the focus of the row.
 func watch(control: Control) -> void:
 	_watched.append(control)

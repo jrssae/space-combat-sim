@@ -230,7 +230,7 @@ func test_the_hint_names_the_device_in_hand_as_it_changes() -> void:
 	var screen: DebriefScreen = await _screen(_result())
 	await _box_in(screen, Vector2(1280.0, 420.0))
 	assert_true(_page(screen)._hint.is_visible_in_tree(), "the middle scrolls")
-	assert_string_contains(_page(screen)._hint.text, "mouse wheel")
+	assert_string_contains(_page(screen)._hint.text, "More: wheel, or ")
 	var press := InputEventJoypadButton.new()
 	press.button_index = JOY_BUTTON_MISC1
 	Input.parse_input_event(press)

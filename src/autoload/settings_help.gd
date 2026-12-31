@@ -41,7 +41,7 @@ const TEXT: Dictionary[StringName, String] = {
 	&"target_menu_blur": "How far the view goes out of focus while the target menu or the comms menu is open.",
 	&"show_hud": "Shows the target box, the aiming mark, the radar, and the gauges.",
 	&"hud_targeting_grid": "Shows the targeting grid in the chase view too. In the cockpit it is always on the console.",
-	&"hud_chase_opacity": "How solid the HUD looks in the chase view. In the cockpit it is always solid.",
+	&"hud_chase_opacity": "How solid the corner gauges look in the chase view. Target marks and labels are always solid. In the cockpit the gauges are always solid.",
 	&"hud_velocity_marker": "Also marks the way you drift in space ahead of or behind the ship. The drift sphere always shows it.",
 	&"ambient_level": "How bright the side of a ship is that the sun does not reach. Lower gives darker shadows.",
 	&"texture_detail": "High: every seam, hatch, and panel. Low: the main seams alone.",
@@ -50,14 +50,15 @@ const TEXT: Dictionary[StringName, String] = {
 	&"capital_shadows": "Which ships throw shadows in the sunlight.\nOff is for a slow graphics card. Nearby is a good choice for most.",
 	&"upscaler": "Draws space at a lower resolution and enlarges it, which is faster on a slow graphics card. The HUD and the menus stay sharp.\nFSR 2 also smooths edges, in place of anti-aliasing.",
 	&"upscale_preset": "The resolution space is drawn at before it is enlarged. Lower is faster and less sharp.",
-	&"fsr_sharpness": "How much FSR sharpens the picture. 0 is the sharpest, 2 the softest.",
+	&"fsr_sharpness": "How soft FSR leaves the picture. 0 is the sharpest.",
 	&"adaptive_resolution": "Lowers the resolution of space for a moment when the game would slow down, and raises it again after. The HUD and the menus stay sharp.",
 }
 
 ## Names of choices: a setting's own, else the shared ones (&""). Any other id reads as it is written.
 const CHOICES: Dictionary[StringName, Dictionary] = {
 	&"anti_aliasing": {&"fxaa": "FXAA", &"smaa": "SMAA", &"msaa_2x": "MSAA 2x", &"msaa_4x": "MSAA 4x", &"taa": "TAA"},
-	&"capital_shadows": {&"near": "Nearby", &"all": "All", &"far_mesh": "All, simplified", &"craft": "Every ship"},
+	&"capital_shadows": {&"near": "Nearby", &"all": "All capital ships", &"far_mesh": "All capital ships, simplified",
+			&"craft": "Every ship, fighters too"},
 	&"upscaler": {&"native": "Off", &"fsr1": "FSR 1", &"fsr2": "FSR 2"},
 	&"upscale_preset": {&"native": "Full (100%)", &"quality": "Quality (67%)", &"balanced": "Balanced (59%)",
 			&"performance": "Performance (50%)", &"ultra_performance": "Fastest (33%)", &"custom": "Custom"},

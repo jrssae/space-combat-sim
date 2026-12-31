@@ -268,7 +268,7 @@ func _show_list(focus_key: StringName = &"", focus_place: int = 0) -> void:
 		for action: StringName in group["actions"]:
 			if ControlsModel.shows(live, action, device):
 				_add_action(action, live, standard)
-	_list.even_out()
+	_list.even_out(_mouse)
 	link_rows()
 	_focus_key(focus_key, focus_place)
 
@@ -327,7 +327,7 @@ func _add_action(action: StringName, live: ControlProfile, standard: ControlProf
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_THEME_CHANGED and _list != null:
-		_list.even_out()  # the text has another size
+		_list.even_out(_mouse)  # the text has another size
 
 
 ## The list's first column; the other views' rows.
@@ -352,7 +352,7 @@ func link_rows() -> void:
 func jump_group(by: int) -> void:
 	var to: Dictionary = _list.group_from(_list.line_of(focused_option()), by)
 	(to["control"] as Control).grab_focus()
-	reveal(to["control"], to["heading"])
+	reveal(to["control"], to["heading"] if to["heading"] != null else self)
 
 
 # The controller layout steps to the next choice and the list is redrawn, so every button name on the page follows.

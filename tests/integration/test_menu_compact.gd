@@ -90,7 +90,6 @@ func test_settings_keeps_the_full_layout() -> void:
 	assert_false(front.frame().current_page().compact)
 	assert_gt(_box(front.frame()).size.y, front.frame().size.y * 0.4, "the box still fills the column")
 	assert_true(front.frame().objectives_panel().is_visible_in_tree())
-	assert_true(front.frame().pad_diagram().is_visible_in_tree())
 
 
 func test_going_back_to_a_compact_page_shrinks_the_box_again() -> void:

@@ -12,12 +12,13 @@ static func on_side(profile: ControlProfile, action: StringName, device: StringN
 	return ControlsModel.descriptors_on(profile, action, device)
 
 
-## The other actions `descriptor` works for.
+## The other actions `descriptor` works for, in the order the pages list them.
 static func users(profile: ControlProfile, descriptor: String, but: StringName) -> Array[StringName]:
 	var out: Array[StringName] = []
-	for action: StringName in InputAdapter.ACTIONS:
-		if action != but and profile.descriptors_for(action).has(descriptor):
-			out.append(action)
+	for group: Dictionary in ControlHelp.GROUPS:
+		for action: StringName in group["actions"]:
+			if action != but and profile.descriptors_for(action).has(descriptor):
+				out.append(action)
 	return out
 
 

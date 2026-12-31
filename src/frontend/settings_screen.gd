@@ -14,6 +14,7 @@ const SettingsScript := preload("res://src/autoload/settings.gd")
 const NAME_MIN_WIDTH: float = 150.0
 const SLIDER_WIDTH: float = 190.0
 const VALUE_WIDTH: float = 96.0  # with the default text
+const LIST_ARROW_ROOM: float = 8.0  # between a choice and its list's arrow
 ## A heading under other rows is this tall, its text at the bottom, so it stands clear of the row above it.
 const HEADING_HEIGHT: float = 48.0
 const ACTIONS: Array[Dictionary] = [
@@ -44,6 +45,8 @@ var _help: Dictionary = {}  # focusable Control of the bar or a page -> right-pa
 var _rows_of: Dictionary[StringName, MenuRow] = {}  # key -> its line
 var _status: Label = null
 var _refreshing: bool = false
+var _fields: Dictionary[StringName, Control] = {}  # key -> the box in the column with its control, and a slider's value
+var _beside: float = 0.0  # as a part of another page: how wide that page's own controls are, from the same column on
 var _dragged: StringName = &""  # the setting of `APPLIED_ON_RELEASE` whose slider the mouse holds
 
 
@@ -220,14 +223,38 @@ func _add_heading(text: String) -> void:
 	add_child(heading)
 
 
-# One column of controls, as wide as a slider and its value in the text's size.
+# One column of controls, all as wide as a slider and its value in the text's size, or up to the longest choice of a list as far as the
+# names leave room (half the line). A choice still too long for that wraps.
 func _size_column() -> void:
 	var value: float = ceilf(MenuText.scaled(VALUE_WIDTH))
+	var least: float = SLIDER_WIDTH + MenuRow.PART_GAP + value
+	var most: float = least
 	for key: StringName in _controls:
+		if _controls[key] is OptionButton:
+			most = maxf(most, _longest_choice(_controls[key] as OptionButton))
+	for key: StringName in _fields:
+		_fields[key].custom_minimum_size.x = least
+		_fields[key].custom_maximum_size.x = most
 		if _values.has(key):
 			(_values[key] as Label).custom_minimum_size.x = value
-		else:
-			(_controls[key] as Control).custom_minimum_size.x = SLIDER_WIDTH + MenuRow.PART_GAP + value
+		if not part_of.is_empty():
+			(_names[key] as Label).get_parent_control().custom_maximum_size.x = MappingLines.name_width()
+			(_fields[key].get_parent().get_child(-1) as Control).custom_minimum_size.x = maxf(_beside - least - MenuRow.PART_GAP, 0.0)
+
+
+# How wide `list` is with its longest choice on one line.
+func _longest_choice(list: OptionButton) -> float:
+	var text: float = 0.0
+	for i: int in list.item_count:
+		text = maxf(text, list.get_theme_font(&"font").get_string_size(list.get_item_text(i), HORIZONTAL_ALIGNMENT_LEFT, -1, list.get_theme_font_size(&"font_size")).x)
+	return ceilf(text + list.get_theme_stylebox(&"normal").get_minimum_size().x + list.get_theme_icon(&"arrow").get_width()
+			+ list.get_theme_constant(&"arrow_margin") + list.get_theme_constant(&"h_separation") + LIST_ARROW_ROOM)
+
+
+## On another page: its own controls take `width` from the column on that these settings' stand in too.
+func line_up(width: float) -> void:
+	_beside = width
+	_size_column()
 
 
 func _add_action(bar: HBoxContainer, entry: Dictionary) -> void:
@@ -251,20 +278,29 @@ func _add_row(row: Dictionary) -> void:
 	var menu_row := MenuRow.new()
 	var line: HBoxContainer = menu_row.line
 	var name_label := Label.new()
-	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.custom_minimum_size.x = NAME_MIN_WIDTH
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_child(name_label)
+	line.add_child(MenuRow.held(name_label))
 	_names[key] = name_label
+	var parts := HBoxContainer.new()
+	parts.add_theme_constant_override(&"separation", MenuRow.PART_GAP)
+	parts.mouse_filter = Control.MOUSE_FILTER_PASS
+	var field: Control = MenuRow.held(parts)
+	field.mouse_filter = Control.MOUSE_FILTER_PASS
+	line.add_child(field)
+	_fields[key] = field
 	var control: Control
 	match row["kind"]:
 		SettingsMenuModel.KIND_TOGGLE:
-			control = _make_toggle(key, line)
+			control = _make_toggle(key, parts)
 		SettingsMenuModel.KIND_SLIDER:
-			control = _make_slider(key, row, line)
+			control = _make_slider(key, row, parts)
 		_:
-			control = _make_choice(key, row, line)
+			control = _make_choice(key, parts)
+	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if not part_of.is_empty():
+		line.add_child(Control.new())  # the rest of the other page's controls (`line_up`)
 	control.gui_input.connect(_on_control_input.bind(key))
 	control.focus_entered.connect(_on_option_focused.bind(control))
 	_controls[key] = control
@@ -274,17 +310,17 @@ func _add_row(row: Dictionary) -> void:
 	add_child(menu_row)
 
 
-func _make_toggle(key: StringName, line: HBoxContainer) -> Control:
+func _make_toggle(key: StringName, parts: HBoxContainer) -> Control:
 	var check := CheckButton.new()
 	check.toggled.connect(func(on: bool) -> void:
 		if not _refreshing:
 			sound_requested.emit(SOUND_ACCEPT)
 			_commit(key, on))
-	line.add_child(check)
+	parts.add_child(check)
 	return check
 
 
-func _make_slider(key: StringName, row: Dictionary, line: HBoxContainer) -> Control:
+func _make_slider(key: StringName, row: Dictionary, parts: HBoxContainer) -> Control:
 	var slider := HSlider.new()
 	slider.min_value = float(row["min"])
 	slider.max_value = float(row["max"])
@@ -303,26 +339,35 @@ func _make_slider(key: StringName, row: Dictionary, line: HBoxContainer) -> Cont
 		slider.drag_ended.connect(func(_changed: bool) -> void:
 			_dragged = &""
 			_commit(key, _clean(key, slider.value)))
-	line.add_child(slider)
+	parts.add_child(slider)
 	var value_label := Label.new()
 	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	value_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_child(value_label)
+	parts.add_child(value_label)
 	_values[key] = value_label
 	return slider
 
 
-func _make_choice(key: StringName, row: Dictionary, line: HBoxContainer) -> Control:
+func _make_choice(key: StringName, parts: HBoxContainer) -> Control:
 	var list := OptionButton.new()
-	for choice: StringName in row["choices"]:
-		list.add_item(model.format_value(key, choice))
+	list.fit_to_longest_item = false  # the column has one width for all
+	list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_fill_choices(list, key)
 	MenuScreen.wheel_steps(list.get_popup())
 	list.item_selected.connect(func(index: int) -> void:
 		if not _refreshing:
 			sound_requested.emit(SOUND_ACCEPT)
-			_commit(key, (row["choices"] as Array)[index]))
-	line.add_child(list)
+			_commit(key, StringName(list.get_item_metadata(index))))
+	parts.add_child(list)
 	return list
+
+
+# The choices the player has now, each with its id.
+func _fill_choices(list: OptionButton, key: StringName) -> void:
+	list.clear()
+	for choice: StringName in model.choices_of(key, settings.get_value(key)):
+		list.add_item(model.format_value(key, choice))
+		list.set_item_metadata(-1, choice)
 
 
 # Up and down walk the rows in the order they are listed whatever the layout, wrapping at the ends (`link_rows`); the buttons
@@ -395,7 +440,11 @@ func _refresh(key: StringName) -> void:
 		(control as HSlider).set_value_no_signal(float(value))
 		(_values[key] as Label).text = model.format_value(key, value)
 	elif control is OptionButton:
-		(control as OptionButton).select(settings.schema.get_choices(key).find(StringName(value)))
+		var list := control as OptionButton
+		var choices: Array = model.choices_of(key, value)
+		if choices.size() != list.item_count:
+			_fill_choices(list, key)
+		list.select(choices.find(StringName(value)))
 	_refreshing = false
 	(_names[key] as Label).text = settings.schema.label_of(key)
 	for other: StringName in _rows_of:  # one that depends on this may work now, or no longer

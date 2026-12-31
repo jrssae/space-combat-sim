@@ -89,6 +89,7 @@ func _ready() -> void:
 	var joypads: Node = get_node_or_null(^"/root/Joypads")
 	if joypads != null:
 		joypads.connect(&"changed", _forget_presses)  # a pad that goes away never sends its releases
+		joypads.connect(&"changed", _apply_layout)  # a page may show the diagram only for a pad that is there
 	MenuText.follow()
 	resized.connect(_apply_layout)
 	_options_panel.minimum_size_changed.connect(_apply_fitted_again, CONNECT_DEFERRED)
@@ -444,7 +445,7 @@ func _apply_layout() -> void:
 	if _left == null:
 		return
 	var page: MenuScreen = current_page()
-	var pad_on: bool = page == null or page.show_pad
+	var pad_on: bool = page == null or page.wants_pad()
 	var right_on: bool = page == null or page.show_right
 	var full: bool = page != null and page.full_page
 	var wide: bool = page != null and page.wide

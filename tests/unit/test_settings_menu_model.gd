@@ -53,6 +53,24 @@ func test_a_row_kind_fits_the_type() -> void:
 	assert_eq(_row(&"invert_y")["default"], false)
 
 
+func test_a_choice_that_needs_the_console_is_offered_only_while_it_is_set() -> void:
+	assert_false((_row(&"upscale_preset")["choices"] as Array).has(&"custom"))
+	assert_true(model.choices_of(&"upscale_preset", &"custom").has(&"custom"))
+	assert_eq(model.next_value(&"upscale_preset", &"ultra_performance", 1), &"native", "the pad steps past it")
+	assert_eq(model.next_value(&"upscale_preset", &"custom", 1), &"native", "and out of it")
+	assert_eq(model.choices_of(&"capital_shadows").size(), model.schema.get_choices(&"capital_shadows").size())
+
+
+func test_the_menu_reads_as_what_it_sets() -> void:
+	assert_eq(model.format_value(&"stick_deadzone", 0.15), "15%")
+	assert_eq(model.format_value(&"trigger_deadzone", 0.05), "5%")
+	assert_eq(_row(&"fsr_sharpness")["label"], "FSR softness", "0 is the sharpest")
+	assert_string_starts_with(model.help_text(&"fsr_sharpness"), "How soft FSR leaves the picture. 0 is the sharpest.")
+	assert_eq(model.schema.get_choices(&"capital_shadows").map(func(id: StringName) -> String: return model.format_value(&"capital_shadows", id)),
+			["Off", "Nearby", "All capital ships", "All capital ships, simplified", "Every ship, fighters too"])
+	assert_string_contains(model.help_text(&"hud_chase_opacity"), "Target marks and labels are always solid.")
+
+
 func test_every_visible_row_has_a_kind_label_and_help() -> void:
 	for key: StringName in model.visible_keys():
 		var row: Dictionary = _row(key)
@@ -162,7 +180,7 @@ func test_values_read_as_words_numbers_or_percentages() -> void:
 	assert_eq(model.format_value(&"target_hold_s", 0.35), "0.35 s", "a time says its unit")
 	assert_eq(model.format_value(&"interact_hold_s", 2.0), "2 s")
 	assert_eq(model.format_value(&"camera_default", &"cockpit"), "Cockpit")
-	assert_eq(model.format_value(&"stick_deadzone", 0.15), "0.15")
+	assert_eq(model.format_value(&"chase_bolt_scale", 2.5), "2.5")
 	assert_eq(model.format_value(&"target_hold_s", 1.0), "1 s")
 	assert_eq(model.format_value(&"sfx_volume", 0.8), "80%", "a volume reads as a percentage")
 	assert_eq(model.format_value(&"master_volume", 1.0), "100%")
@@ -173,8 +191,8 @@ func test_values_read_as_words_numbers_or_percentages() -> void:
 func test_the_help_text_says_what_the_entry_does_its_default_and_range() -> void:
 	var text: String = model.help_text(&"stick_deadzone")
 	assert_string_contains(text, "How far a stick moves")
-	assert_string_contains(text, "Default: 0.15")
-	assert_string_contains(text, "Range: 0 to 0.3")
+	assert_string_contains(text, "Default: 15%")
+	assert_string_contains(text, "Range: 0% to 30%")
 	assert_string_contains(model.help_text(&"camera_default"), "Default: Chase")
 	assert_string_contains(model.help_text(&"invert_y"), "Default: Off")
 	assert_string_contains(model.help_text(&"sfx_volume"), "Range: 0% to 100%")
