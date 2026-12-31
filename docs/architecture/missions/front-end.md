@@ -208,7 +208,7 @@ start it. A shot playing, no ship or the setting off leave the still frame.
 ```
 FrontEnd root list   New game | Load game (disabled) | Free flight | Test scenarios | Settings | Quit; show_pad = show_right = false
 NewGameSelect        the missions of MissionCatalog.entries (a `mission` block); briefing beside the list; chosen -> mission request;
-                     a mission with a kept checkpoint has "<its title>: continue from <label>" under it -> Game.continue_mission;
+                     a mission with a kept checkpoint has "<its title>, continue from <label>" under it -> Game.continue_mission;
                      starting it afresh asks first
 TestScenarioSelect   MissionCatalog.test_scenarios (every other scenario but free_flight); text = "description" in
                      data/scenarios/<id>.json, name = its "title"; chosen -> sandbox request
