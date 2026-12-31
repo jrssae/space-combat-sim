@@ -22,6 +22,8 @@ const ACTIONS: Array[Dictionary] = [
 ]
 ## The button of the bar one press up from the first row, and one down from the last.
 const ENTRY_ACTION: StringName = &"back"
+## A slider whose value moves the page itself: the mouse shows the number while it drags, and lets go to apply it.
+const APPLIED_ON_RELEASE: Array[StringName] = [MenuText.SETTING]
 ## At least this much lies between Back and the reset, so neither is pressed for the other.
 const BAR_GAP: float = 96.0
 
@@ -42,6 +44,7 @@ var _help: Dictionary = {}  # focusable Control of the bar or a page -> right-pa
 var _rows_of: Dictionary[StringName, MenuRow] = {}  # key -> its line
 var _status: Label = null
 var _refreshing: bool = false
+var _dragged: StringName = &""  # the setting of `APPLIED_ON_RELEASE` whose slider the mouse holds
 
 
 func _init() -> void:
@@ -185,8 +188,10 @@ func _build() -> void:
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_status)
 	_add_pages()
-	for section: Dictionary in model.sections():
-		_add_heading(String(section["title"]))
+	var sections: Array[Dictionary] = model.sections()
+	for section: Dictionary in sections:
+		if sections.size() > 1 or not _pages.is_empty():  # one section alone has the page's own title
+			_add_heading(String(section["title"]))
 		for row: Dictionary in section["rows"]:
 			_add_row(row)
 	_link_focus()
@@ -289,8 +294,15 @@ func _make_slider(key: StringName, row: Dictionary, line: HBoxContainer) -> Cont
 	slider.custom_minimum_size.x = SLIDER_WIDTH
 	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	slider.value_changed.connect(func(value: float) -> void:
-		if not _refreshing:  # the mouse; the pad steps through `_nudge`
+		if _dragged == key:
+			(_values[key] as Label).text = model.format_value(key, _clean(key, value))
+		elif not _refreshing:  # the mouse; the pad steps through `_nudge`
 			_commit(key, _clean(key, value)))
+	if APPLIED_ON_RELEASE.has(key):
+		slider.drag_started.connect(func() -> void: _dragged = key)
+		slider.drag_ended.connect(func(_changed: bool) -> void:
+			_dragged = &""
+			_commit(key, _clean(key, slider.value)))
 	line.add_child(slider)
 	var value_label := Label.new()
 	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

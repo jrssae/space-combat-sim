@@ -166,7 +166,7 @@ func _open(menu: String, group: StringName = &"audio") -> MenuScreen:
 			page = MenuScreens.mapping(ControlsModel.KEYS)
 		"pause menu":
 			var paused := ChoiceListScreen.new()
-			paused.setup("PAUSED", PauseMenu.ENTRIES)
+			paused.setup("Paused", PauseMenu.ENTRIES)
 			page = paused
 		"change ship":
 			var ships := ShipListScreen.new()
@@ -189,7 +189,7 @@ func _open(menu: String, group: StringName = &"audio") -> MenuScreen:
 		"ship list":
 			page = (page as FreeFlightSelect).open_ship_list()
 		"controls profiles":
-			(page.focus_column()[1] as Button).pressed.emit()  # the profile row opens the profile list
+			(page.focus_column()[2] as Button).pressed.emit()  # the profile row opens the profile list
 		"controls question":
 			(page as ControlsScreen)._ask("pad:button:0", [InputAdapter.FIRE] as Array[StringName])
 	await wait_process_frames(3)

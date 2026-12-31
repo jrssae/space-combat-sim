@@ -249,7 +249,7 @@ func test_back_on_the_change_ship_list_keeps_the_ship() -> void:
 	assert_true(page.button_of(ShipCatalog.PLAYER_TYPE).text.ends_with(ShipListScreen.CURRENT_MARK))
 	main.pause_menu.frame().go_back()
 	assert_true(main.pause_menu.is_open(), "back to the pause list")
-	assert_eq(main.pause_menu.frame().current_page().title, "PAUSED")
+	assert_eq(main.pause_menu.frame().current_page().title, "Paused")
 	assert_eq(main.player_type(), ShipCatalog.PLAYER_TYPE, "the same ship")
 
 

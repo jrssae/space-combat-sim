@@ -44,6 +44,9 @@ func setup_debrief(model: DebriefModel) -> void:
 	_fill_results(right, model)
 	_hint = _label(self, "", &"Small")
 	_hint.add_theme_color_override(&"font_color", OPEN_COLOR)
+	_hint.visible = false
+	device_changed()
+	_text.get_v_scroll_bar().changed.connect(_show_hint, CONNECT_DEFERRED)
 	_choices = HFlowContainer.new()
 	_choices.add_theme_constant_override(&"h_separation", 16)
 	_choices.add_theme_constant_override(&"v_separation", 10)
@@ -77,10 +80,14 @@ func shown_texts() -> PackedStringArray:
 	return out
 
 
-func _process(_delta: float) -> void:
+func device_changed() -> void:
 	if _hint != null:
 		_hint.text = ScrollText.hint(text_keys())
-		_hint.visible = _text.can_scroll()
+
+
+# The middle's length or room changed.
+func _show_hint() -> void:
+	_hint.visible = _text.can_scroll()
 
 
 func _fill_left(column: VBoxContainer, model: DebriefModel) -> void:
@@ -113,10 +120,12 @@ func _fill_results(column: VBoxContainer, model: DebriefModel) -> void:
 	grid.add_theme_constant_override(&"v_separation", PART_GAP)
 	column.add_child(grid)
 	for row: PackedStringArray in model.results():
-		_label(grid, row[0], &"", false)
+		_label(grid, row[0], &"", false).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_label(grid, row[1], &"", false).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	if not model.shots_text().is_empty():
-		_label(column, model.shots_text(), &"", false).add_theme_color_override(&"font_color", OPEN_COLOR)
+		var shots: Label = _label(column, model.shots_text(), &"", false)
+		shots.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		shots.add_theme_color_override(&"font_color", OPEN_COLOR)
 
 
 static func _column(into: Container, gap: int) -> VBoxContainer:

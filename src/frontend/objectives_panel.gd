@@ -13,6 +13,7 @@ const DONE_COLOR: Color = Color(0.5, 0.88, 0.6)
 const FAILED_COLOR: Color = Color(1.0, 0.42, 0.36)
 const OPTIONAL_COLOR: Color = Color(0.55, 1.0, 0.65, 0.7)
 const LINE_SEPARATION: int = 10
+const MARK_GAP: int = 12  # between an objective and its mark
 ## Where a text that scrolls would show fewer lines than this, the views above it leave out what they can (`leave_out`).
 const LEAST_LINES: int = 3
 ## The room a paragraph that stands apart keeps above and below itself (`pad`), besides the separation, px.
@@ -24,6 +25,19 @@ const PAGE_KEYS: String = "Page Up and Page Down"
 ## before every bar, which here starts at the text's edge.
 const BAR_GAP: float = -1.0
 const BAR_WIDTH: float = 18.0
+
+## An objective: its mark, then its text.
+class MarkedLine extends HBoxContainer:
+	var label: Label = null
+
+	func _init(state: StringName, color: Color, text: Label) -> void:
+		label = text
+		add_theme_constant_override(&"separation", MARK_GAP)
+		var mark := StateMark.new(state, color)
+		mark.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		add_child(mark)
+		add_child(label)
+
 
 ## What is showing now (tests).
 var content: Dictionary = {"title": "", "lines": []}
@@ -160,7 +174,10 @@ func _measure_again() -> void:
 func _laid_out() -> bool:
 	for box: VBoxContainer in [_pinned, _lines]:
 		for child: Node in box.get_children():
-			if child is Label and not is_equal_approx((child as Label).size.x, box.size.x):
+			if (child is Label or child is MarkedLine) and not is_equal_approx((child as Control).size.x, box.size.x):
+				return false
+			var marked := child as MarkedLine
+			if marked != null and not is_equal_approx(marked.label.get_rect().end.x, marked.size.x):
 				return false
 	return true
 
@@ -210,7 +227,7 @@ func show_content(new_content: Dictionary) -> void:
 	for box: VBoxContainer in [_pinned, _lines]:
 		box.add_theme_constant_override(&"separation", LINE_SEPARATION)
 		for child: Node in box.get_children():
-			if child is Label:
+			if child is Label or child is MarkedLine:
 				box.remove_child(child)
 				child.queue_free()
 			elif not views.has(child):
@@ -222,8 +239,7 @@ func show_content(new_content: Dictionary) -> void:
 			index += 1
 			continue
 		var label := Label.new()
-		var mark: String = String(line.get("mark", ""))
-		label.text = "%s %s" % [mark, line["text"]] if not mark.is_empty() else String(line["text"])
+		label.text = String(line["text"])
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if bool(line.get("headline", false)):
@@ -232,17 +248,18 @@ func show_content(new_content: Dictionary) -> void:
 			label.add_theme_font_override(&"font", GameFonts.slanted_body())
 		if line.has("pad"):
 			label.add_theme_stylebox_override(&"normal", spacing(line["pad"]))
-		match StringName(line.get("state", &"")):
-			&"done":
-				label.add_theme_color_override(&"font_color", DONE_COLOR)
-			&"failed":
-				label.add_theme_color_override(&"font_color", FAILED_COLOR)
-			_:
-				if bool(line.get("optional", false)):
-					label.add_theme_color_override(&"font_color", OPTIONAL_COLOR)
+		var state := StringName(line.get("state", &""))
+		var color: Color = get_theme_color(&"font_color", &"Label")
+		if state == &"done" or state == &"failed":
+			color = DONE_COLOR if state == &"done" else FAILED_COLOR
+		elif bool(line.get("optional", false)):
+			color = OPTIONAL_COLOR
+		if color != get_theme_color(&"font_color", &"Label"):
+			label.add_theme_color_override(&"font_color", color)
+		var shown: Control = label if state.is_empty() else MarkedLine.new(state, color, label)
 		var box: VBoxContainer = _pinned if index < pins else _lines
-		box.add_child(label)
-		box.move_child(label, index if index < pins else index - pins)
+		box.add_child(shown)
+		box.move_child(shown, index if index < pins else index - pins)
 		index += 1
 
 
@@ -308,6 +325,16 @@ func shown_lines() -> PackedStringArray:
 	var out := PackedStringArray()
 	if _lines != null:
 		for child: Node in _pinned.get_children() + _lines.get_children():
-			if child is Label and not child.is_queued_for_deletion():
-				out.append((child as Label).text)
+			if child.is_queued_for_deletion():
+				continue
+			if child is Label or child is MarkedLine:
+				out.append((child as Label).text if child is Label else (child as MarkedLine).label.text)
+	return out
+
+
+## The state each objective's mark shows, top first, for tests.
+func shown_marks() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for mark: Node in _lines.find_children("*", "StateMark", true, false):
+		out.append((mark as StateMark).state)
 	return out

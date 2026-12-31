@@ -125,7 +125,7 @@ func _pause_frame(window: Vector2) -> MenuFrame:
 	frame.size = window
 	frame.position = Vector2.ZERO  # 4.8 grows a center-growing control both ways when sized
 	var page := ChoiceListScreen.new()
-	page.setup("PAUSED", PauseMenu.ENTRIES)
+	page.setup("Paused", PauseMenu.ENTRIES)
 	page.compact = true
 	frame.set_root(page)
 	await wait_process_frames(4)

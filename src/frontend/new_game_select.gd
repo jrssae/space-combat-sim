@@ -1,6 +1,6 @@
 class_name NewGameSelect
 extends ChoiceListScreen
-## The New game list (M5-T45): the missions of the `MissionCatalog`, and under a mission left at a checkpoint "Continue from" it.
+## The New game list (M5-T45): the missions of the `MissionCatalog`, and under a mission left at a checkpoint a row that continues it.
 ## The scenarios built for testing are on the Test scenarios page (`TestScenarioSelect`). The highlighted mission's briefing shows
 ## in a box beside the list.
 
@@ -19,7 +19,7 @@ func setup_new_game(missions: Array[Dictionary], checkpoints: Dictionary = {}) -
 			var id := StringName("continue_%s" % mission["id"])
 			_continues[id] = mission["id"]
 			_left_at[mission["id"]] = String((saved["checkpoint"] as Dictionary)["label"])
-			entries.append({"id": id, "text": "Continue from %s" % _left_at[mission["id"]], "info": briefing})
+			entries.append({"id": id, "text": "%s, continue from %s" % [mission["title"], _left_at[mission["id"]]], "info": briefing})
 	setup("New game", entries)
 	add_back_option()
 	show_pad = false  # the text sits in a box of its own beside the list

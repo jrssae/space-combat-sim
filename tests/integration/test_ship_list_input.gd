@@ -102,6 +102,8 @@ func test_left_and_right_go_through_the_liveries_on_every_device() -> void:
 	var ship: Control = list.focused_option()
 	assert_eq(list.livery_view.livery_name(), "Alpha wing", "the panel names the livery")
 	assert_true(list.livery_view.instructs(), "and says how to change it")
+	var words: Label = list.livery_view.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text == "Change livery")[0]
+	assert_eq(words.get_theme_font_size(&"font_size"), MenuText.body_px(), "in the menus' common size")
 	assert_true(list.livery_view.paint.is_visible_in_tree(), "with the painted hull beside the wireframe")
 	await _send(_key(KEY_RIGHT))
 	assert_eq(list.picked_livery(), "beta", "Right")

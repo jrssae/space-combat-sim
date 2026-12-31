@@ -209,6 +209,38 @@ func test_the_page_is_one_box_in_the_middle_as_tall_as_its_content() -> void:
 	assert_false(screen.frame().objectives_panel().is_visible_in_tree(), "and no right panel")
 
 
+func test_the_results_numbers_end_level_with_the_shots_under_them() -> void:
+	var screen: DebriefScreen = await _screen(_result({"shots_fired": 1240, "shots_hit": 310}))
+	await _box_in(screen, Vector2(1920.0, 1080.0))
+	var shots: Label = null
+	var values: Array[Label] = []
+	for node: Node in _page(screen).find_children("*", "Label", true, false):
+		if (node as Label).text == "310 of 1240 shots hit":
+			shots = node
+		elif node.get_parent() is GridContainer and node.get_index() % 2 == 1:
+			values.append(node)
+	assert_gt(values.size(), 3)
+	for value: Label in values:
+		assert_eq(value.horizontal_alignment, HORIZONTAL_ALIGNMENT_RIGHT)
+		assert_almost_eq(value.get_global_rect().end.x, shots.get_global_rect().end.x, 1.0, value.text)
+
+
+func test_the_hint_names_the_device_in_hand_as_it_changes() -> void:
+	DeviceInUse.note(InputEventKey.new())
+	var screen: DebriefScreen = await _screen(_result())
+	await _box_in(screen, Vector2(1280.0, 420.0))
+	assert_true(_page(screen)._hint.is_visible_in_tree(), "the middle scrolls")
+	assert_string_contains(_page(screen)._hint.text, "mouse wheel")
+	var press := InputEventJoypadButton.new()
+	press.button_index = JOY_BUTTON_MISC1
+	Input.parse_input_event(press)
+	Input.flush_buffered_events()
+	assert_string_contains(_page(screen)._hint.text, "right stick", "with the event, not a frame later")
+	await _box_in(screen, Vector2(1920.0, 1080.0))
+	assert_false(_page(screen)._hint.visible, "and goes where nothing scrolls")
+	DeviceInUse.forget()
+
+
 func test_left_right_up_and_down_walk_the_row_of_choices() -> void:
 	var screen: DebriefScreen = await _screen(_result())
 	var before: PackedStringArray = _shown_lines(screen)
@@ -405,7 +437,7 @@ func test_pausing_during_the_beat_holds_the_debrief_back() -> void:
 func test_quitting_during_the_beat_leaves_no_debrief_behind() -> void:
 	await _fly_mission()
 	_win()
-	Game.show_front_end()  # the pause menu's Quit to menu
+	Game.show_front_end()  # the pause menu's Quit to main menu
 	await wait_process_frames(3)
 	await _ticks(_beat_ticks())
 	assert_eq(holder.get_child_count(), 1)

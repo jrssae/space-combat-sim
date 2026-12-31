@@ -6,7 +6,7 @@ extends VBoxContainer
 
 signal step_asked(by: int)
 
-const INSTRUCTION: String = "CHANGE LIVERY"
+const INSTRUCTION: String = "Change livery"
 ## The keys and the pad's controls that change it (`ShipListScreen.LIVERY_STEPS`; the stick's left and right are the D-pad's).
 const CONTROLS: String = "Left and Right arrow keys, D-pad left and right, or left stick"
 const ARROW_SIZE: Vector2 = Vector2(38.0, 34.0)
@@ -48,7 +48,6 @@ func _init() -> void:
 	_instruction.add_child(_arrow(1))
 	var words := Label.new()
 	words.text = INSTRUCTION
-	words.theme_type_variation = &"Instruction"
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_instruction.add_child(words)
@@ -115,6 +114,6 @@ func _arrow(by: int) -> Button:
 		var middle: Vector2 = button.size * 0.5
 		var tip := Vector2(11.0 * by, 0.0)
 		var back := Vector2(-9.0 * by, 12.0)
-		var color: Color = get_theme_color(&"font_color", &"Instruction")
+		var color: Color = get_theme_color(&"font_color", &"Label")
 		button.draw_colored_polygon(PackedVector2Array([middle + tip, middle + back, middle + Vector2(back.x, -back.y)]), color))
 	return button

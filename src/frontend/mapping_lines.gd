@@ -22,6 +22,21 @@ func add_cells(cells: Array[Button], reached: int) -> void:
 	lines.append(cells.slice(0, reached))
 
 
+## An action's row on the page: its name, then its buttons.
+static func row_of(title: String, cells: Array[Button]) -> MenuRow:
+	var row := MenuRow.new()
+	var label := Label.new()
+	label.text = title
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.line.add_child(label)
+	for button: Button in cells:
+		button.reparent(row.line, false)
+		row.watch(button)
+	return row
+
+
 ## The next line is the first of a group, under `heading` (null: a group without a name).
 func start_group(heading: Control) -> void:
 	_starts.append({"line": lines.size(), "heading": heading})

@@ -26,7 +26,7 @@ func test_each_page_lists_every_action_under_its_group() -> void:
 		for action: StringName in InputAdapter.ACTIONS:
 			if not ControlsModel.shows(live, action, device):
 				continue
-			assert_has(texts, ControlsModel.row_title(action, device))
+			assert_has(texts, ControlsModel.row_title(live, action, device))
 			for at: int in ControlEdit.PLACES:
 				assert_eq(_cell_text(action, at), ControlsModel.place_text(live, action, device, at), "%s, place %d" % [action, at])
 		assert_eq(screen.title, ControlsScreen.TITLES[device])
@@ -52,7 +52,50 @@ func test_the_text_under_the_list_says_what_the_control_in_focus_does() -> void:
 		screen.cell(InputAdapter.BRAKE, 0).grab_focus()
 		await wait_process_frames(1)
 		assert_string_contains(frame.detail_text(), ControlHelp.text_of(InputAdapter.BRAKE))
-		assert_string_contains(frame.detail_text(), "clear", "and how to change it")
+		assert_string_contains(frame.detail_text(), "change", "and how to change it")
+
+
+func test_back_and_the_copy_stand_at_the_top_and_the_first_row_has_the_focus() -> void:
+	for device: StringName in PAGES:
+		await _open_controls(device)
+		var bar: Node = screen.get_child(1)  # after the heading of the other views
+		assert_eq([(bar.get_child(0) as Button).text, (bar.get_child(1) as Button).text], ["Back", "Save a copy..."])
+		assert_not_null((bar.get_child(0) as Button).icon, "with the settings pages' arrow")
+		assert_eq(screen.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "Back" and b.icon != null).size(), 1)
+		screen.focus_first()
+		assert_ne(screen.focused_option().get_parent(), bar, "a press at once does not leave the page")
+
+
+func test_the_target_button_of_the_keyboards_page_explains_itself() -> void:
+	await _open_controls(ControlsModel.KEYS)
+	assert_null(screen.cell(InputAdapter.TARGET_CYCLE, 0), "the standard profile has the other one on the controller alone")
+	var texts: PackedStringArray = _texts(screen)
+	assert_has(texts, "Target / target menu")
+	assert_does_not_have(texts, "Target / target menu (second button)")
+	screen.cell(InputAdapter.TARGET_NEXT, 0).grab_focus()
+	await wait_process_frames(1)
+	assert_string_contains(frame.detail_text(), "Tap to target the nearest enemy. Hold to open the target menu.")
+
+
+func test_the_hint_names_only_what_works_on_the_control_in_focus() -> void:
+	assert_true(ControlProfiles.bind(&"brake", "key:F9")["ok"])
+	await _open_controls(ControlsModel.KEYS)
+	DeviceInUse.note(InputEventKey.new())
+	var wanted: Array[Dictionary] = [
+		{"control": screen.cell(InputAdapter.FIRE, 0), "change": true, "clear": true},
+		{"control": screen.cell(InputAdapter.PITCH_UP, 0), "change": true, "clear": false},
+		{"control": screen.reset_button(InputAdapter.BRAKE), "change": false, "clear": false}]
+	assert_eq(_cell_text(InputAdapter.PITCH_UP), "Not set", "the mouse pitches unasked")
+	for case: Dictionary in wanted:
+		(case["control"] as Button).grab_focus()
+		await wait_process_frames(1)
+		var said: String = frame.detail_text()
+		assert_eq([said.contains(": change"), said.contains(": clear"), said.contains(": other groups")], [case["change"], case["clear"], true], said)
+	await _open_controls()
+	screen.cell(InputAdapter.FIRE, 0).grab_focus()
+	await wait_process_frames(1)
+	assert_false(frame.detail_text().contains(": clear"), "the controller keeps an action's last control")
+	DeviceInUse.forget()
 
 
 func test_the_diagram_lights_the_buttons_of_the_action_in_focus() -> void:
@@ -191,7 +234,10 @@ func test_the_choice_is_kept_for_the_next_start() -> void:
 
 
 func _open_save_as() -> void:
-	await _walk_to("Save a copy")
+	screen.focus_first()
+	await _pad(&"ui_up")
+	await _pad(&"ui_right")
+	assert_eq(_focused_text(), "Save a copy...", "beside Back")
 	await _pad(&"ui_accept")
 	assert_eq(screen.current_view(), ControlsScreen.View.SAVE_AS)
 	assert_eq(_focused_text(), "Save", "A saves under the suggested name")

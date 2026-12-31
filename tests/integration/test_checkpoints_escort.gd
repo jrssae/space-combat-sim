@@ -210,7 +210,7 @@ func test_a_mission_left_for_the_menu_continues_from_the_new_game_page() -> void
 	(front.frame().current_page() as ChoiceListScreen).button_of(&"new_game").pressed.emit()
 	await _ticks(2)
 	var page := front.frame().current_page() as NewGameSelect
-	assert_eq(page.button_of(&"continue_civilian_escort").text, "Continue from the end of the second wave")
+	assert_eq(page.button_of(&"continue_civilian_escort").text, "Civilian escort, continue from the end of the second wave")
 	page.button_of(&"continue_civilian_escort").pressed.emit()
 	await _await_main(&"breather_two")
 	assert_almost_eq(place_of(main.ship).distance_to(Vector3(left_at[0], left_at[1], left_at[2])), 0.0, 60.0)

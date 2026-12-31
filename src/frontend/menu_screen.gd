@@ -153,23 +153,46 @@ func text_area() -> ScrollText:
 	return null
 
 
+## The player took up another device: a page that names buttons outside its `info` names them again.
+func device_changed() -> void:
+	pass
+
+
+## Scrolls the frame's list so the whole row in focus shows.
+func reveal_focused() -> void:
+	var option: Control = focused_option()
+	if option != null:
+		var row: Control = option.get_parent_control().get_parent_control()
+		reveal(row if row is MenuRow else option)
+
+
 ## Scrolls the frame's list so `control`, and what stands `above` it, shows. A control added this frame cannot be scrolled to yet,
-## and the list first follows the focus by itself, so it waits a frame.
+## and the list first follows the focus by itself, so it waits a frame. It waits by ids, as any of the three may be gone by then.
 func reveal(control: Control, above: Control = null) -> void:
-	await get_tree().process_frame
-	if is_instance_valid(control) and control.is_inside_tree():
-		scroll_into_view(control.get_global_rect().merge(above.get_global_rect()) if is_instance_valid(above) else control.get_global_rect())
+	var shown: Callable = _reveal_now.bind(control.get_instance_id(), above.get_instance_id() if above != null else 0)
+	if not get_tree().process_frame.is_connected(shown):
+		get_tree().process_frame.connect(shown, CONNECT_ONE_SHOT)
 
 
-## Scrolls the frame's list, in one step, so `wanted` shows.
-func scroll_into_view(wanted: Rect2) -> void:
-	var at: Node = get_parent()
-	while at != null and not at is ScrollContainer:
-		at = at.get_parent()
-	if at == null:
+func _reveal_now(control_id: int, above_id: int) -> void:
+	var control := instance_from_id(control_id) as Control
+	if control == null or not control.is_inside_tree() or not is_inside_tree():
 		return
-	var shown: Rect2 = (at as ScrollContainer).get_global_rect()
-	(at as ScrollContainer).scroll_vertical += roundi(minf(wanted.position.y - shown.position.y, 0.0) + maxf(wanted.end.y - shown.end.y, 0.0))
+	var above: Control = instance_from_id(above_id) as Control if above_id != 0 else null
+	scroll_into_view(control.get_global_rect().merge(above.get_global_rect()) if above != null else control.get_global_rect())
+
+
+## Scrolls the frame's list, in one step, so `wanted` shows. It goes by the place in the list, as what is in the list moves only a
+## frame after a scroll and may be asked for twice before that.
+func scroll_into_view(wanted: Rect2) -> void:
+	var list: Control = self
+	while list != null and not list.get_parent() is ScrollContainer:
+		list = list.get_parent_control()
+	if list == null:
+		return
+	var at := list.get_parent() as ScrollContainer
+	var top: float = wanted.position.y - list.global_position.y
+	at.scroll_vertical = roundi(minf(maxf(float(at.scroll_vertical), top + wanted.size.y - at.size.y), top))
 
 
 ## The option that has the focus now, or null when it is elsewhere.

@@ -7,7 +7,7 @@ const SETTING: StringName = &"menu_text_size"
 const THEME_PATH: String = "res://src/frontend/theme.tres"
 ## How much larger (or smaller) than the body text each label variation of the theme is.
 const STEPS: Dictionary[StringName, int] = {
-	&"Title": 12, &"Instruction": 6, &"Headline": 2, &"Heading": -4, &"Small": -4, &"Detail": -6}
+	&"Title": 12, &"Headline": 2, &"Heading": -4, &"Small": -4}
 
 
 ## Puts the setting's size into the theme, now and on every change. Whatever shows menu text calls it as it is built.

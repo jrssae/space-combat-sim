@@ -20,8 +20,6 @@ const SLIM_WIDTH: float = 680.0
 const COMPACT_WIDTH: float = 600.0
 const COMPACT_MAX_SHARE: float = 0.5  # of a narrow window: the right panel needs the rest
 const COMPACT_RIGHT_WIDTH: float = 440.0
-## What a compact page's options list leaves the rest of the window: the margins, the title and the box's padding.
-const COMPACT_CHROME: float = 300.0
 ## The right panel's narrowest, and the sizes of what sits between the boxes: the gap between the columns, between the options and
 ## pad boxes, and a panel's padding (the theme's content margins).
 const COMPACT_RIGHT_MIN_WIDTH: float = 180.0
@@ -94,6 +92,7 @@ func _ready() -> void:
 	MenuText.follow()
 	resized.connect(_apply_layout)
 	_options_panel.minimum_size_changed.connect(_apply_fitted_again, CONNECT_DEFERRED)
+	_scroll.resized.connect(_keep_focus_shown, CONNECT_DEFERRED)
 	visibility_changed.connect(_repeat.clear)
 	process_mode = Node.PROCESS_MODE_ALWAYS  # menus keep working while the pause menu holds the tree
 	refresh()
@@ -104,6 +103,8 @@ func _ready() -> void:
 func _input(event: InputEvent) -> void:
 	if DeviceInUse.note(event) and is_visible_in_tree():
 		refresh_panel()  # texts name the buttons of the device in hand
+		if current_page() != null:
+			current_page().device_changed()
 	if _pages.is_empty() or not is_visible_in_tree():
 		return
 	if _presses.feed(event) and _pad != null:
@@ -344,6 +345,7 @@ func refresh_panel() -> void:
 		_objectives.show_content(_content)
 	if _detail != null:
 		_detail.text = detail_text() if _detail_shows() else ""
+		_keep_detail_room()
 	_sync_visibility()
 
 
@@ -371,6 +373,28 @@ func detail_text() -> String:
 	for line: Dictionary in (_own.get("lines", []) as Array):
 		lines.append(String(line["text"]))
 	return "\n".join(lines)
+
+
+# The text under a wide page's list keeps the most room it has needed, so the list does not change height from row to row.
+func _keep_detail_room() -> void:
+	if current_page() == null or not current_page().wide or size.x <= 0.0:
+		return
+	var font: Font = _detail.get_theme_font(&"font")
+	var px: int = _detail.get_theme_font_size(&"font_size")
+	var width: float = size.x - _edges().x - PANEL_PAD_X  # the label has it a frame later
+	var lines: int = roundi(font.get_multiline_string_size(_detail.text, HORIZONTAL_ALIGNMENT_LEFT, width, px).y / font.get_height(px))
+	_detail.custom_minimum_size.y = maxf(_detail.custom_minimum_size.y, _lines_height(lines))
+
+
+# How tall this many lines are under a list.
+func _lines_height(lines: int) -> float:
+	return lines * _objectives.text_area().line_height() + (lines - 1) * _detail.get_theme_constant(&"line_spacing")
+
+
+# The list became lower or higher: the row in focus stays in it.
+func _keep_focus_shown() -> void:
+	if current_page() != null and current_page().is_visible_in_tree():
+		current_page().reveal_focused()
 
 
 # The page has no right panel: what it says stands under its list.
@@ -425,7 +449,8 @@ func _apply_layout() -> void:
 	var full: bool = page != null and page.full_page
 	var wide: bool = page != null and page.wide
 	_pad_panel.visible = pad_on and (page == null or page.compact or _pad_has_room(right_on, wide))
-	_detail.custom_minimum_size.y = WIDE_DETAIL_LINES * _objectives.text_area().line_height() if wide else 0.0
+	_detail.custom_minimum_size.y = _lines_height(WIDE_DETAIL_LINES) if wide else 0.0
+	_keep_detail_room()
 	if page != null and page.compact:
 		_apply_compact_layout(pad_on, right_on)
 	else:
@@ -504,10 +529,12 @@ func _apply_compact_layout(pad_on: bool, right_on: bool) -> void:
 	_options_panel.custom_minimum_size.x = options_width
 	# The options list is as tall as its buttons unless the window cannot hold them, then it scrolls as before.
 	var list_h: float = _host.get_combined_minimum_size().y
-	var room: float = maxf(size.y - COMPACT_CHROME, 0.0)
+	var around: float = _options_panel.get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y
+	var room: float = maxf(size.y - edges.y - around, 0.0)
 	var fits: bool = size.y <= 0.0 or list_h <= room
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if fits else ScrollContainer.SCROLL_MODE_AUTO
 	_scroll.custom_minimum_size.y = 0.0 if fits else room
+	(_left as Container).queue_sort()  # its box may ask for the same height as before with a wrapped title and list that traded theirs
 	# The pad box is docked to the lower left corner (the column's spare height is its slot, it sits at the slot's end). The
 	# diagram keeps its drawn size where the window has the room, otherwise shrinks or goes, never into the options box above.
 	_pad_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN

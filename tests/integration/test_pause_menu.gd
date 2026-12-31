@@ -1,6 +1,6 @@
 extends TestSteps
 ## The pause menu in flight (architecture §18, D57, Q15; AC2): Start opens it over the paused world with Resume, Restart,
-## Settings, Controls and Quit to menu; the frame beside it shows the objectives (or free flight) and the pad's legend; the
+## Settings, Controls and Quit to main menu; the frame beside it shows the objectives (or free flight) and the pad's legend; the
 ## pad drives it with `ui_*` events. A recording stand-in for `Game` takes Restart and Quit.
 
 const SWITCHES: Array[StringName] = [&"encounters_civilian", &"encounters_allied", &"encounters_enemy"]
@@ -92,7 +92,7 @@ func test_the_pause_list_has_the_five_entries_and_free_flights_own() -> void:
 	var page: ChoiceListScreen = _menu().frame().current_page() as ChoiceListScreen
 	assert_eq(page.option_ids(), [&"resume", &"restart", &"change_ship", &"encounters_civilian", &"encounters_allied", &"encounters_enemy",
 			&"settings", &"quit", &"quit_game"] as Array[StringName], "free flight offers a change of ship and its encounters")
-	assert_eq(page.button_of(&"quit").text, "Quit to menu")
+	assert_eq(page.button_of(&"quit").text, "Quit to main menu")
 	assert_eq(page.button_of(&"quit_game").text, "Quit to desktop")
 
 
@@ -313,10 +313,10 @@ func test_quit_to_menu_asks_first_then_returns_to_the_front_end() -> void:
 	await _open()
 	for i: int in 7:  # past free flight's Change ship and the encounter switches
 		await _pad(&"ui_down")
-	assert_eq(_focused_text(), "Quit to menu")
+	assert_eq(_focused_text(), "Quit to main menu")
 	await _pad(&"ui_accept")
 	assert_eq(game.menus_shown, 0, "one press ends no flight")
-	await _say_yes("Quit to menu?")
+	await _say_yes("Quit to main menu?")
 	assert_eq(game.menus_shown, 1)
 
 
@@ -387,6 +387,8 @@ func test_the_right_panel_says_free_flight_and_whether_encounters_are_on() -> vo
 	game.flow.request = GameFlow.make_request(&"free_flight", &"free_flight", true)
 	await _open()
 	assert_eq(_menu().frame().objectives_panel().shown_lines(), PackedStringArray(["Free flight", "Encounters: on"]) + NO_TALLY)
+	assert_eq(_menu().frame().objectives_panel().content["title"], "FLIGHT")
+	assert_eq(_menu().frame().objectives_panel().shown_marks().size(), 0)
 	await _tap(InputAdapter.PAUSE)
 	game.flow.request = GameFlow.make_request(&"free_flight", &"free_flight", false)
 	await _open()
@@ -404,7 +406,9 @@ func test_a_missions_objectives_fill_the_right_panel() -> void:
 	game.flow.request = GameFlow.make_request(&"mission", &"civilian_escort")
 	await _open()
 	assert_eq(_menu().frame().objectives_panel().shown_lines(), PackedStringArray([
-		"[ ] Defend the buoy", "[x] Clear the raiders", "[!] Save the wing (optional)"]) + NO_TALLY, "hidden ones are not shown")
+		"Defend the buoy", "Clear the raiders", "Save the wing (optional)"]) + NO_TALLY, "hidden ones are not shown")
+	assert_eq(_menu().frame().objectives_panel().shown_marks(), [&"active", &"done", &"failed"] as Array[StringName], "drawn as the debrief does")
+	assert_eq(_menu().frame().objectives_panel().content["title"], "OBJECTIVES")
 
 
 func test_the_running_missions_objectives_are_wired_in_from_main() -> void:
@@ -460,7 +464,7 @@ func test_the_console_provider_reports_the_menu() -> void:
 	assert_eq(DebugConsole.registry.read("pause_menu.open")["value"], false)
 	await _open()
 	assert_eq(DebugConsole.registry.read("pause_menu.open")["value"], true)
-	assert_eq(DebugConsole.registry.read("pause_menu.page")["value"], "PAUSED")
+	assert_eq(DebugConsole.registry.read("pause_menu.page")["value"], "Paused")
 	assert_eq(DebugConsole.registry.read("pause_menu.depth")["value"], 1)
 
 
