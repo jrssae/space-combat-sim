@@ -183,6 +183,14 @@ impl ScsBeamRows {
         }
     }
 
+    /// Emitter `index` turns in a cone its hull's loadout gives it (`beam_kernels::Beam::in_cone`).
+    #[func]
+    fn set_beam_in_cone(&mut self, index: i64) {
+        if let Some(b) = usize::try_from(index).ok().and_then(|i| self.beams.get_mut(i)) {
+            b.in_cone = true;
+        }
+    }
+
     /// Emitter `index` takes turns with the others of its ship in `group`: `gap_s` at least between two of them lighting up.
     #[func]
     fn set_beam_turn(&mut self, index: i64, group: i64, gap_s: f64) {

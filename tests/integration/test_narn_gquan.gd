@@ -1,6 +1,6 @@
 extends GutTest
 ## The Narn G'Quan (1 200 m) in the real main scene, on its generated asset: it spawns from its catalog entry with two lasers and two cannons
-## locked ahead, two mine racks in its tails and dark engines that light and trail under thrust; it turns its bow to a warship, burns it with both
+## that look ahead and aim themselves (`test_aim_cones`), two mine racks in its tails and dark engines that light and trail under thrust; it turns its bow to a warship, burns it with both
 ## lasers and lays no mine there, but drops them before a warship that chases it; all its 24 Frazi break off up and down out of the two halls while the lasers fire, touching neither beam
 ## nor hull, and come home the same way; a spawn's data say how many it carries; it leaves by its own jump point and dies by its plan.
 
@@ -227,6 +227,15 @@ func _room(craft: Transform3D, from: Vector3, way: Vector3) -> float:
 	return best
 
 
+# Each laser's lens and the way it points now (World), one after the other.
+func _beam_lines(cap: CapitalShip) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for k: int in _beams().beams_of(cap):
+		out.append(cap.to_global(_beams().state(k)["mount"]["position"]))
+		out.append(cap.global_basis * (_beams().state(k)["aim"] as Vector3))
+	return out
+
+
 # Whether a Frazi at `craft` touches `cap`'s hull.
 func _touches(cap: CapitalShip, craft: Transform3D) -> bool:
 	var box := BoxShape3D.new()
@@ -258,7 +267,7 @@ func test_all_24_frazi_leave_and_return_while_both_lasers_fire_and_touch_neither
 	h.launched.connect(func(craft: Ship) -> void: seen["top" if (cap.global_transform.affine_inverse() * craft.global_position).y > 0.0 else "low"] += 1)
 	var look: Callable = func() -> void:
 		_beams().ready_now(cap)  # no cooling: the lasers burn all the while
-		var lines: PackedVector3Array = _beams().crossing_lines(cap, enemy)
+		var lines: PackedVector3Array = _beam_lines(cap)
 		seen["ticks"] += 1
 		for k: int in _beams().beams_of(cap):
 			seen["firing_ticks"] += 1 if int(_beams().state(k)["phase"]) == CapitalBeams.PHASE_FIRING else 0
@@ -272,7 +281,7 @@ func test_all_24_frazi_leave_and_return_while_both_lasers_fire_and_touch_neither
 			seen["touched"] += 1 if _touches(cap, at) else 0
 			for i: int in lines.size() / 2:
 				seen["beam_room"] = minf(float(seen["beam_room"]), _room(at, lines[2 * i], lines[2 * i + 1]))
-	assert_eq(_beams().crossing_lines(cap, enemy).size(), 4, "two lasers, each a lens and its way")
+	assert_eq(_beam_lines(cap).size(), 4, "two lasers, each a lens and its way")
 	var t0: float = SimClock.now()
 	for wing: int in 4:
 		assert_eq(h.launch_wing(), 6, "wing %d of six" % wing)

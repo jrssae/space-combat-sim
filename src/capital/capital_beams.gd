@@ -111,6 +111,8 @@ func join(ship: CapitalShip) -> void:
 			_rows.set_beam_small_craft(index)
 		if BeamMounts.swings_past_own_hull(m):
 			_rows.set_beam_past_own_hull(index)
+		if bool(m["in_cone"]):
+			_rows.set_beam_in_cone(index)
 		if bool(m["holds"]):
 			_rows.set_beam_holds(index)
 		if bool(m["swings"]):
