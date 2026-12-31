@@ -23,6 +23,9 @@ extends Resource
 @export var bolt_radius_m: float = 0.05
 ## Tint of the bolt's impact flash and sparks (and, later, of its sound). HDR, like the bolt material.
 @export var bolt_color: Color = Color(0.9, 1.5, 3.0, 1.0)
+## The light a bolt throws on its own ship's hull as it leaves (`ShotLights`): how far, m (0: none), and how strongly.
+@export var bolt_light_m: float = 0.0
+@export var bolt_light_energy: float = 0.0
 ## Plasma: where such a bolt lands it throws the most and the hottest bits off the hull (`FxSpecs.hit_reach_m`).
 @export var plasma: bool = false
 ## m: how far such a bolt throws its bits off a hull, which sets their number and size too; 0: by its damage.

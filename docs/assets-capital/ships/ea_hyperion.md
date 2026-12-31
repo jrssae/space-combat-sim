@@ -64,8 +64,8 @@ The capital contract (`docs/assets-capital/shared.md`), the counts `data/capital
 | `ea_particle_cannon` | `particle_r`, `_l` | round lenses in the fronts of the stubby side wings; their lines swing in to cross at the target's range, at most parallel. The forward hull's flanks let them turn in 4.3 degrees, so they cross no nearer than about 800 m ahead of the rods' tips |
 | `ea_torpedo` | `torpedo_1`, `torpedo_2`, `_r` and `_l` | four vertical tubes under round covers on the module's roof; their cone is 125 degrees round straight up, so they take a target at the ship's own height |
 
-Her shots have their own colors (`shot_looks` in `data/capitals/loadouts.json`): the heavy and medium plasma a yellow middle in a cyan glow, the light
-pulse pale cream. The other Earth ships fire the same weapons in the usual orange.
+Her shots have their own colors (`shot_looks` in `data/capitals/loadouts.json`): the heavy and medium plasma a pale heart in a long
+turquoise glow that lights the hull it leaves, the light pulse pale cream. The other Earth ships fire the same weapons in the usual orange.
 
 - The nose's and the chin's rod arrays are antennas, straight ahead; they hold no weapon.
 - `bays[]`: three single-Starfury bays in each flank of the hangar bump, each with a roll-up door 21.9 x 12.1 m (a 17.9 x 8.1 m Starfury with 2 m

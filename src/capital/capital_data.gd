@@ -238,6 +238,8 @@ static func spec_on(hull_id: String, weapon: String) -> WeaponSpec:
 		var own := spec.duplicate() as WeaponSpec
 		own.bolt_material = load("res://assets/materials/%s.tres" % look["material"]) as Material
 		own.bolt_color = _look_color(look)
+		own.bolt_light_m = float(look.get("light_m", 0.0))
+		own.bolt_light_energy = float(look.get("light_energy", 0.0))
 		_own_specs[key] = own
 	return _own_specs[key]
 

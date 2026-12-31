@@ -1,10 +1,12 @@
 extends GutTest
-## Shots that look different from one hull (`shot_looks` in `loadouts.json`): the Hyperion's plasma is cyan round a yellow core and her
+## Shots that look different from one hull (`shot_looks` in `loadouts.json`): the Hyperion's plasma is turquoise round a pale heart and her
 ## light pulses are pale cream, while the same weapons on every other hull keep their own look; nothing but the look differs.
 
 const HYPERION: String = "ea_hyperion"
 const PLASMA: Array[String] = ["ea_plasma_heavy", "ea_plasma_medium"]
 const PULSE: String = "ea_pulse_light"
+## What a look may change; the rest, its size among it, stays the weapon's.
+const LOOK: Array[String] = ["bolt_material", "bolt_color", "bolt_light_m", "bolt_light_energy"]
 const HEAVY_SOUND: StringName = &"hyperion_heavy_plasma_gun"
 
 
@@ -31,19 +33,18 @@ func test_her_shots_differ_in_their_look_alone() -> void:
 		assert_same(hers, CapitalData.spec_on(HYPERION, weapon), "made once")
 		for property: Dictionary in plain.get_property_list():
 			var key: String = property["name"]
-			if property["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE and property["usage"] & PROPERTY_USAGE_STORAGE and not ["bolt_material", "bolt_color"].has(key):
+			if property["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE and property["usage"] & PROPERTY_USAGE_STORAGE and not LOOK.has(key):
 				assert_eq(hers.get(key), plain.get(key), "%s: %s" % [weapon, key])
 
 
-func test_her_plasma_is_cyan_round_a_yellow_core_and_her_pulse_cream() -> void:
+func test_her_plasma_is_turquoise_round_a_pale_heart_and_her_pulse_cream() -> void:
 	for weapon: String in PLASMA:
 		var spec: WeaponSpec = CapitalData.spec_on(HYPERION, weapon)
-		var core: Color = (spec.bolt_material as StandardMaterial3D).albedo_color
-		for glow: Color in [_halo(spec), spec.bolt_color]:
-			assert_gt(minf(glow.g, glow.b), 3.0 * glow.r, "%s: the glow, the muzzle flash and the strike are cyan" % weapon)
 		var heart: Color = (spec.bolt_material.next_pass as ShaderMaterial).get_shader_parameter(&"heart")
-		for middle: Color in [core, heart]:
-			assert_gt(minf(middle.r, middle.g), 2.5 * middle.b, "%s: the middle is yellow" % weapon)
+		for glow: Color in [_halo(spec), spec.bolt_color]:
+			assert_gt(minf(glow.g, glow.b), 2.0 * glow.r, "%s: the glow and the strike are turquoise" % weapon)
+		assert_gt(minf(heart.r, heart.g), 1.1 * heart.b, "%s: the heart leans to yellow" % weapon)
+		assert_gt(spec.bolt_light_m, 0.0, "%s lights her hull" % weapon)
 	var pulse: WeaponSpec = CapitalData.spec_on(HYPERION, PULSE)
 	for color: Color in [_halo(pulse), pulse.bolt_color, (pulse.bolt_material as StandardMaterial3D).albedo_color]:
 		assert_true(color.r > color.g and color.g > color.b and color.b > 0.6 * color.r, "cream: %s" % color)

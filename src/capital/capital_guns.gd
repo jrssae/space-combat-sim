@@ -429,9 +429,12 @@ func step_now(sim: SimCore, now_s: float, delta: float) -> void:
 			trigger_shot.emit(shooter.get_instance_id(), bolts[k])
 		if missile[k] == 0:
 			shot_fired.emit(starts[k], str(_mounts[fired[k]]["weapon"]), shooter.get_instance_id())
-			var flare: BatteryFlare = BatteryFlare.of(shooter) if (_mounts[fired[k]]["spec"] as WeaponSpec).flare_m > 0.0 else null
+			var spec: WeaponSpec = _mounts[fired[k]]["spec"]
+			var flare: BatteryFlare = BatteryFlare.of(shooter) if spec.flare_m > 0.0 else null
 			if flare != null:
 				flare.shot()
+			if spec.bolt_light_m > 0.0:
+				_light_shot(shooter, starts[k], targets[k], spec)
 		else:
 			missile_launched.emit(starts[k], str(_mounts[fired[k]]["weapon"]), shooter.get_instance_id())
 	if out.size() >= 14:
@@ -441,6 +444,15 @@ func step_now(sim: SimCore, now_s: float, delta: float) -> void:
 		far.take(_rows, out, _owners)
 	if out.size() >= 22:
 		racks.take(out)
+
+
+# The bolt's light on its own ship's hull, on toward its target, or straight ahead when it has none.
+func _light_shot(ship: CapitalShip, from: Vector3, target_id: int, spec: WeaponSpec) -> void:
+	var lights: ShotLights = ShotLights.attach(get_parent())
+	if lights == null:
+		return
+	var target := instance_from_id(target_id) as Node3D if target_id > 0 else null
+	lights.shot(ship, from, target.global_position - from if target != null else -ship.global_basis.z, spec)
 
 
 # The rounds `ship` fired are gone from its housing.
