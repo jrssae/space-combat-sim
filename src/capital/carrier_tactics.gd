@@ -234,6 +234,15 @@ static func time_inside(from: Vector3, to: Vector3, centres: PackedVector3Array,
 	return inside_m / speed_mps
 
 
+## Whether the straight way from `from` to `to` stays outside `share` of every sphere. A ship already that deep in one may leave it.
+static func is_clear(from: Vector3, to: Vector3, centres: PackedVector3Array, radii: PackedFloat32Array, share: float = 1.0) -> bool:
+	for i: int in centres.size():
+		var nearest: Vector3 = Geometry3D.get_closest_point_to_segment(centres[i], from, to)
+		if nearest.distance_to(centres[i]) < minf(radii[i] * share, from.distance_to(centres[i]) * 0.99) or to.distance_to(centres[i]) < radii[i] * share:
+			return false
+	return true
+
+
 ## Where a carrier on a run from `from` to `goal` steers now (M8-T08): the goal itself, or a point beside one of the
 ## keep-outs when going round it costs less. A route costs its flying time plus `danger_weight` times its time inside the
 ## keep-outs, so with every way dangerous it still takes the least bad one.

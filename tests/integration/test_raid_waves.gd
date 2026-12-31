@@ -8,6 +8,8 @@ const DOCKED: Dictionary = {"then": "depart", "arrival": "docked", "raid_s": 300
 const BIG: StringName = &"ea_hyperion"
 const STRONGEST: Array[StringName] = [&"ea_omega", &"ea_warlock"]
 const SHIPPED: String = "res://data/encounters/free_flight.json"
+## Free flight's own Starfuries and those the station keeps, which patrols may draw on too.
+const ALL_FURIES: int = 24
 const SMALL_SHIP: StringName = &"starfury_aurora"
 
 var said: Array[DialogBook.Line] = []
@@ -94,7 +96,7 @@ func test_free_flight_has_raiders_and_room_for_the_largest_raid() -> void:
 	var shipped: Dictionary = EncounterPools.parse(SHIPPED)
 	for row: Vector2i in shipped["raid_size"].values():
 		assert_lte(row.y, shipped["pools"][ShipPool.DEFAULT_TYPE] as int, "raiders of its own, whatever the station's raids hold")
-		assert_lte(row.y, int(SettingsSchema.ENTRIES[&"encounter_max_ships"]["default"]))
+		assert_lte(row.y + ALL_FURIES, int(SettingsSchema.ENTRIES[&"encounter_max_ships"]["default"]), "with every patrol about it is not cut short")
 
 
 func test_no_more_raiders_than_the_pool_has_free() -> void:

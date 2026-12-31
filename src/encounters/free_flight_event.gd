@@ -36,6 +36,9 @@ var by_gate: bool = false
 var attackers: Callable = Callable()
 ## The people that are after the player in it, "" when it is about somebody else.
 var hunts: StringName = &""
+## The ship a raid ran from (`RaidFear`), "" while it has not, and whether the player flies it.
+var ran_from: String = ""
+var ran_from_him: bool = false
 var since_s: float = 0.0
 var most_s: float = 0.0
 ## Says how it has ended, "" while it goes on. A lambda: a `Callable` of a `RefCounted`'s method does not keep that alive.

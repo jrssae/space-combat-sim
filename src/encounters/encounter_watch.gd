@@ -4,12 +4,15 @@ extends RefCounted
 ## farther than `EncounterShips.FLOWN_OFF_M` from what it came for, for `OUT_S`; or the civilian it was after is lost or safe. A raid
 ## on the player goes on when it has destroyed his ship, for the raiders come after the next one, which may start far from them: it is
 ## over once they are down, home, or released, and lost.
+## One whose raiders run from a ship they fear (`RaidFear`) is over at once, beaten off.
 ## A ship still on its carrier's cradles or on its way in has not come yet; when none has after `COME_S`, none will.
 
 ## How long each kind may last, s.
 const MOST_S: Dictionary[StringName, float] = {FreeFlightEvent.RAID: 420.0, FreeFlightEvent.STATION_RAID: 600.0}
 const OUT_S: float = 10.0
 const COME_S: float = 180.0
+## Raiders need this long after they come to see what waits for them, s: Control has called the raid by then, and its objective shows.
+const NOTICE_S: float = 8.0
 
 var _services: GameServices = null
 # Returns the event's ships still in play, `Array[Combatant]`.
@@ -25,6 +28,7 @@ var _out_since_s: float = -1.0
 var _player_lost: bool = false
 var _event: WeakRef = null  # the raid as free flight's event, which holds this watch
 var _on_the_way: Callable = Callable()  # whether ships of a raid wait to come out of the gate
+var _scare: Callable = Callable()  # sends the raid running when it must; returns the ship it runs from, or null
 var _reinforce: Callable = Callable()  # brings the rest of a raid once the player flies a hull that larger ones come for
 
 
@@ -56,6 +60,11 @@ static func begin(director: EncounterDirector, e: EncounterEvent, station: Stati
 	event.attackers = func() -> Array[Combatant]: return director.ships_of(e.index)
 	watch._on_the_way = func() -> bool: return director.ships.in_transit > 0
 	watch._event = weakref(event)
+	watch._scare = func() -> CapitalShip:
+		var from: CapitalShip = director.fear.scare_of(e)
+		if from != null:
+			director.fear.rout(e)
+		return from
 	watch._reinforce = func() -> StringName: return director.raids.reinforce(e, station, target)
 	if kind == FreeFlightEvent.RAID and target == null:
 		event.hunts = Factions.RAIDERS
@@ -79,6 +88,8 @@ func step() -> StringName:
 		return fate
 	if _station != null and (not is_instance_valid(_station) or not _station.has_power()):
 		return FreeFlightEvent.LOST
+	if _scare.is_valid() and SimClock.now() - _since_s >= NOTICE_S and _runs():
+		return FreeFlightEvent.LOST if _player_lost else FreeFlightEvent.WON
 	if _reinforce.is_valid() and _services.ship is FlownCapital and _services.player_alive:
 		_bring_more()
 	var ships: Array[Combatant] = _ships.call()
@@ -107,6 +118,18 @@ func _let_go() -> void:
 		var pilot := c.driver.brain as AiPilot
 		if pilot != null:
 			pilot.context.objective_name = ""
+
+
+# Whether the raid runs from a ship its raiders fear; the event then says from which.
+func _runs() -> bool:
+	var from: CapitalShip = _scare.call()
+	if from == null:
+		return false
+	var event: FreeFlightEvent = _event.get_ref()
+	var seat := _services.ship as FlownCapital
+	event.ran_from = from.targetable.display_name
+	event.ran_from_him = seat != null and seat.capital == from
+	return true
 
 
 # The raid grows, as the one event it is: it has its full time again and is not over before the new ones are here.

@@ -108,6 +108,8 @@ var events: FreeFlightEvents = FreeFlightEvents.new()
 
 ## How strong a raid is, and its second wave.
 var raids: RaidWaves = RaidWaves.new(self)
+## The hulls raiders keep away from, and the raids that run from one.
+var fear: RaidFear = null
 
 var _placer: EncounterPlacer = null
 var _check_in_s: float = 0.0
@@ -140,6 +142,7 @@ static func create(p_services: GameServices, path: String) -> EncounterDirector:
 	director.carrier_options = parsed["carrier"]
 	director.process_mode = Node.PROCESS_MODE_PAUSABLE
 	director.add_child(director.events)
+	director.fear = RaidFear.create(director, parsed["raiders_fear"])
 	p_services.scene_root.add_child(director)
 	director.capital = CapitalEncounters.create(director, parsed["capital"])
 	return director
@@ -254,6 +257,9 @@ func _start_due() -> void:
 	_try_in_s = CHECK_S
 	if start_scheduled(waiting):
 		waiting = null
+	elif waiting.kind == &"raid" and not has_prey(waiting):
+		waiting = null
+		next_due_s = elapsed_s + plan.gap_of(next_index)
 
 
 ## Whether an event may come now: none is in progress, and the pause after the last one is over.
@@ -323,6 +329,8 @@ func take_forced(kind: StringName) -> EncounterEvent:
 
 ## Starts `e` now when the cap and the pools allow it; false (nothing placed) when it must wait.
 func start(e: EncounterEvent) -> bool:
+	if not has_prey(e):
+		return false
 	var station: Station = raids.station_of(e)
 	if e.kind == &"raid":
 		raids.fit(e, station)
@@ -349,6 +357,12 @@ func start(e: EncounterEvent) -> bool:
 	if e.kind == &"raid":
 		EncounterWatch.begin(self, e, station, target)
 	return true
+
+
+## Whether raid `e` has anybody to go for: with neither the station nor a civilian near it goes for the player, unless he flies a hull
+## raiders fear.
+func has_prey(e: EncounterEvent) -> bool:
+	return e.kind != &"raid" or fear.flown() == null or raids.station_of(e) != null or _raid_target(e) != null
 
 
 ## Places the ships of `e`, of `types`: a raid's go for `station` or civilian `target`, with neither for the player.

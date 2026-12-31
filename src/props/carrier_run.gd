@@ -10,6 +10,8 @@ const STATE_NAMES: Array[String] = ["arriving", "holding", "leaving", "staying",
 ## How it left: through its own point, or through a jumpgate.
 const VIA_POINT: StringName = &"point"
 const VIA_GATE: StringName = &"gate"
+## A routed carrier's fighter has a clear way home while that stays outside this share of the distance the carrier keeps.
+const HOME_CLEAR_SHARE: float = 0.6
 
 var state: State = State.ARRIVING
 ## The carrier (a capital ship) and the pool its points come from.
@@ -52,6 +54,10 @@ var recovery_course: Vector3 = Vector3.ZERO
 var tier_was: Dictionary = {}
 ## The raid was ended by its script or the console (`CarrierJumps.end_raid`).
 var raid_ended: bool = false
+## It runs from ships it cannot fight (`rout`), and the spheres round them it keeps out of (World, m).
+var routed: bool = false
+var shun_centers := PackedVector3Array()
+var shun_radii := PackedFloat32Array()
 ## Its fighters as it leaves out of a fight (null until then, and once they are on their own way out).
 var leave: CarrierLeave = null
 ## The speed it settles at along its bow before it opens its point out, m/s (negative: not yet).
@@ -63,6 +69,20 @@ var recovered: int = 0
 var left_behind: int = 0
 ## Of its craft not aboard when it went through, those that followed it through its way out (Q11).
 var followed: int = 0
+
+
+## The raid breaks off and runs for good: the carrier launches nobody, keeps outside the spheres of `radii` round `centers` (World, m) where
+## it can, calls its fighters home and leaves. Called again it takes the new spheres.
+func rout(centers: PackedVector3Array, radii: PackedFloat32Array) -> void:
+	raid_ended = true
+	routed = true
+	shun_centers = centers
+	shun_radii = radii
+
+
+## Whether a fighter at `at` (World) has a way home clear of what the carrier runs from.
+func takes_home(at: Vector3) -> bool:
+	return CarrierTactics.is_clear(at, carrier.global_position, shun_centers, shun_radii, HOME_CLEAR_SHARE)
 
 
 func state_name() -> String:

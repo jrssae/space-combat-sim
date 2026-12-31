@@ -96,7 +96,8 @@ checks them.
   least 20 km from Babylon 5, others clear of its hull by 5 km; all keep 5 km from the gate, unless they come through it, and none
   comes near a planet. Strangers who fight each other keep 20 km from Babylon 5 too, and nobody's way crosses the small ships' lanes between the
   gate and the station (3.5 km clear). One through the gate gathers on the big ships' lane above them (`BigLane`). A fleet that is `placed` stands off the player's view. An event with no clear place gives way to another.
-- **How much.** At most 3 warships and 24 small craft an event, on top of `encounter_max_ships`.
+- **How much.** At most 3 warships and 24 small craft an event, on top of `encounter_max_ships` (60, the player's setting for
+  raids and patrols), which does not count them.
 - **The end.** A minute after one side is beaten, or after `stay_s`, whoever is left leaves by its own way out. What is gone, or 40 km
   from the player, is freed; the last two wrecks stay until the player is 20 km off.
 - **Building.** The next three events' ships are built behind the loading screen and wait out of play; one more is built as an event
