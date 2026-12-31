@@ -199,10 +199,10 @@ func test_the_front_end_shows_the_notice_only_while_no_pad_is_connected() -> voi
 	assert_eq(front.get_viewport().gui_get_focus_owner() == label, false, "nor the focus: the keyboard still drives the menu")
 	_plug(0)
 	assert_eq(front.joypad_notice(), "")
-	assert_false(label.visible)
+	assert_false(label.is_visible_in_tree())
 	_unplug(0)
 	assert_eq(front.joypad_notice(), JoypadReport.NONE_NOTICE)
-	assert_true(label.visible)
+	assert_true(label.is_visible_in_tree())
 
 
 func test_the_notice_shows_whole_under_the_main_menus_list_whatever_the_window_did_first() -> void:
