@@ -162,11 +162,13 @@ tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/f
   the player's ship goes on, for its raiders wait for the next one; it is over once they are gone, and lost. Babylon 5 counts as under attack only while a raid
   on it is open (`FreeFlightEvents.station_attacked`), and nobody asks the player to join in against those who are after him (`FreeFlightEvent.hunts`). Control also welcomes him once he has the controls, with his first waypoint and how to call a wing, and says
   that a replacement launches when his ship is lost; the HUD's status line names what destroyed it.
-- **A raid's size follows the player's hull** (Q679, `RaidWaves`): the pools file's `raid_size` gives a class its least and most, `capital` 8 to
-  12, for every raid, one on the station too when its own number is smaller; other hulls meet what the plan drew. The cap and the free raiders of
-  the pool limit it. A player who changes to a capital during a raid meets the rest of that number once: the raid's carrier launches them from
-  its free racks, or without it they come out of the jumpgate when it is within `GATE_REACH_M`, else of a jump point. They belong to the
-  same event, which has its full time again (`EncounterWatch`, signal `grew`). Changing back does nothing.
+- **A raid's size follows the player's hull** (Q679, Q686, `RaidWaves`): the pools file's `raid_size` gives least and most by hull, a capital's own
+  row (`ea_omega` and `ea_warlock`, 16 to 20) before the `capital` row (8 to 12), for every raid, one on the station too when its own number is
+  smaller; other hulls meet what the plan drew. The cap and the free raiders of the pool limit it. A strike carrier racks 18, the rest fly out of
+  her point beside her; out of the gate more than 12 come in rows above each other (`EncounterPlacer.gate_place`), all inside its mouth. A player
+  who changes during a raid to a hull with a larger size meets the rest of that number once: the raid's carrier launches them if she has free
+  racks for the least, or else they come out of the jumpgate when it is within `GATE_REACH_M`, or of a jump point. They belong to the same event,
+  which has its full time again (`EncounterWatch`, signal `grew`). Changing back does nothing.
 - **Defenders find the raid** (`RaidDefense`). The wing scrambled for Babylon 5 has the raider nearest the station as its guard post, moved once a
   second while the raid is on: from its bays it does not see raiders at the station's other end.
 - **Calls from the comms menu.** In free flight Babylon 5's commands are an entry of the wing's or the big ship's ring without
@@ -207,7 +209,7 @@ tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/f
   from the station and moved toward the gate until it is past the player's radar; a Saturn to the cargo bay when it is free,
   every other hull in one that fits the docking tunnel), keeps `StationTraffic`'s own run going while encounters are on, and
   builds its pools on top of what the station keeps for its raids and wings (`StationTraffic.reserved_count`; the shipped file:
-  12 raiders and 12 Starfuries beside the station's 12 of each, five of each tunnel hull, two of every other civilian hull, 75
+  20 raiders and 12 Starfuries beside the station's 12 of each, five of each tunnel hull, two of every other civilian hull, 87
   ships). `station_raid_share` (0.3 shipped) draws that share of raids for the station (`EncounterEvent.at_station`), honoured
   while the player is within 25 km of it: the raiders come out 11-17 km from its centre with it as their objective and its
   wings are scrambled (`scramble_for_raid`).

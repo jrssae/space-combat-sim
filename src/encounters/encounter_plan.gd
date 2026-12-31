@@ -202,7 +202,8 @@ func wave_of(e: EncounterEvent, n: int) -> EncounterEvent:
 	wave.jumps = e.jumps
 	wave.anchor = e.anchor
 	wave.cruise_mps = e.cruise_mps
-	wave.sent_before = e.count()
+	wave.sent_before = e.total()
+	wave.waves_before = e.waves_later + 1
 	fill_raid(wave, n)
 	return wave
 
@@ -212,8 +213,7 @@ func fill_raid(e: EncounterEvent, n: int) -> void:
 	e.trim(0)
 	var i: int = e.index
 	var dir: Vector3 = _direction(i)
-	if e.sent_before > 0:
-		dir = dir.rotated(Vector3.UP, PI * 0.5)  # a second wave from another side: the first one's carrier may lie where it came in
+	dir = dir.rotated(Vector3.UP, PI * 0.5 * e.waves_before)  # a later wave from another side: the first one's carrier may lie where it came in
 	var centre: Vector3 = dir * lerpf(RAID_RANGE_M.x, RAID_RANGE_M.y, _unit(i, Salt.RANGE))
 	var side: Vector3 = _perpendicular(dir, 0.0)
 	var up: Vector3 = dir.cross(side)
