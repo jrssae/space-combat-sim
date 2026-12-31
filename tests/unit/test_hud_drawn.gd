@@ -108,6 +108,31 @@ func test_the_chase_views_gauges_are_at_full_strength_while_the_hull_is_nearly_l
 	assert_lt(Hud.gauge_strength(HudLayout.compute(input)), 1.0)
 
 
+func _luminance(c: Color) -> float:
+	var l: Color = c.srgb_to_linear()
+	return 0.2126 * l.r + 0.7152 * l.g + 0.0722 * l.b
+
+
+func test_red_text_reads_on_a_labels_plate_over_a_lit_planet() -> void:
+	var ground: float = _luminance(Color.WHITE.blend(HudMarksPainter.LABEL_PLATE))
+	assert_gt((_luminance(Factions.HOSTILE_COLOR) + 0.05) / (ground + 0.05), 3.0)
+
+
+func test_no_label_covers_an_arc_toward_who_hit_the_ship() -> void:
+	for cockpit: bool in [false, true]:
+		var input: HudInput = _hud_input(cockpit)
+		input.target = _target(Vector3(0.0, 40.0, -500.0))
+		input.selected_id = 7
+		input.has_waypoint = true
+		input.waypoint_label = "NAV 1"
+		input.waypoint_position = Vector3(0.0, -40.0, -900.0)
+		input.hit_sides = [Vector4(1.0, 0.0, 0.0, 1.0)]
+		var painter: HudPainter = await _painted(HudLayout.compute(input))
+		var drawn: Array = painter.shapes.map(func(shape: Dictionary) -> StringName: return shape["what"])
+		assert_true(drawn.has(&"plate"))
+		assert_gt(drawn.find(&"hit"), drawn.rfind(&"plate"), "over every label, cockpit %s" % cockpit)
+
+
 func test_no_text_is_smaller_than_eleven_pixels() -> void:
 	for view: Vector2 in [Vector2(1280.0, 720.0), Vector2(960.0, 540.0), Vector2(640.0, 360.0)]:
 		var input: HudInput = _hud_input(false, view)

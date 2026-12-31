@@ -26,8 +26,8 @@ const WORD_PX: float = 13.0
 const LABEL_GAP_PX: float = 8.0
 const ROW_GAP_PX: float = 7.0
 const LABEL_BAR_PX: float = 6.0
-## The faint plate behind a label, and how far it reaches past the rows.
-const LABEL_PLATE: Color = Color(0.0, 0.0, 0.0, 0.5)
+## The plate behind a label, dark enough for red text over a lit planet, and how far it reaches past the rows.
+const LABEL_PLATE: Color = Color(0.0, 0.0, 0.0, 0.8)
 const LABEL_PAD_PX: float = 4.0
 const MIN_BAR_PX: float = 60.0
 const MAX_BAR_PX: float = 160.0
@@ -90,8 +90,6 @@ func paint(f: HudFrame, items: Array[StringName], s: float, w: float) -> void:
 	_taken = f.keep_clear.duplicate()
 	if items.has(HudSurface.BORESIGHT):
 		_boresight(f, s, w)
-	if items.has(HudSurface.HIT):
-		_hits(f, s, w)
 	if items.has(HudSurface.VELOCITY):
 		_velocity(f, s, w)
 	if items.has(HudSurface.TARGET_MARKS):
@@ -102,6 +100,8 @@ func paint(f: HudFrame, items: Array[StringName], s: float, w: float) -> void:
 		_capitals(f, s, w)
 	if items.has(HudSurface.REPAIRS):
 		_repairs(f, s, w)
+	if items.has(HudSurface.HIT):  # last, so that no label's plate covers an arc
+		_hits(f, s, w)
 
 
 func _brackets(rect: Rect2, color: Color, w: float, arm: float) -> void:
@@ -160,6 +160,7 @@ func _hits(f: HudFrame, s: float, w: float) -> void:
 		var thick: float = HIT_ARC_PX * s
 		_canvas.draw_arc(f.hit_centre, f.hit_radius_px, from, to, 32, Color(HudBrush.SHADOW, HudBrush.SHADOW.a * arc.z), thick + 2.0 * w)
 		_canvas.draw_arc(f.hit_centre, f.hit_radius_px, from, to, 32, Color(HIT_COLOR, arc.z), thick)
+		_brush.note(&"hit", Rect2(f.hit_centre, Vector2.ZERO).grow(f.hit_radius_px), Color(HIT_COLOR, arc.z))
 
 
 func _velocity(f: HudFrame, s: float, w: float) -> void:
@@ -282,7 +283,9 @@ func _draw_rows(rows: Array[Row], at: Rect2, s: float, centred: bool) -> void:
 	if rows.is_empty():
 		return
 	_taken.append(at)
-	_canvas.draw_rect(at.grow(LABEL_PAD_PX * s), LABEL_PLATE, true)
+	var plate: Rect2 = at.grow(LABEL_PAD_PX * s)
+	_canvas.draw_rect(plate, LABEL_PLATE, true)
+	_brush.note(&"plate", plate, LABEL_PLATE)
 	var y: float = at.position.y
 	for row: Row in rows:
 		var x: float = at.get_center().x - row.size.x * 0.5 if centred else at.position.x
