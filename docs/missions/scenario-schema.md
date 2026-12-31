@@ -1,8 +1,8 @@
 # Scenario schema
 
-Every key and word a scenario file (`data/scenarios/*.json`) may use, by block. Ship ids are in
+Every key and word of a scenario file (`data/scenarios/*.json`), by block. Ship ids are in
 [../catalogue/ships.md](../catalogue/ships.md). Positions are `[x, y, z]` m in the scenario's axes
-(`UniversePos`); a key a block does not list fails the load (`KeyCheck`). `Type` below: num, int, bool, str, vec3 (`[x, y, z]`), list, obj.
+(`UniversePos`); any other key fails the load (`KeyCheck`). Types: num, int, bool, str, vec3 (`[x, y, z]`), list, obj.
 
 Where each block is read (`src/game/`): `ScenarioLoader` (root, player, station, hud, mission, relations);
 `ScenarioPlaces` (props, jumpgates, routes, belts, minefields); `ScenarioShips` (pools, loop, spawns, waves);
@@ -11,8 +11,7 @@ Where each block is read (`src/game/`): `ScenarioLoader` (root, player, station,
 (`mission.objectives`); `CinematicShot` (`cinematics`); `DialogBook` (the dialog files); `CapitalOrderRule`
 (`capital_orders`); `FactionTable.overrides_from` (`relations`).
 
-`scripts/gen_scenario_schema.sh` writes the word lists below from the code; `test_scenario_schema_doc.gd` fails while they or a
-key table are stale.
+`scripts/gen_scenario_schema.sh` writes the word lists below; a test fails while a list or table is stale.
 
 ## Blocks
 
