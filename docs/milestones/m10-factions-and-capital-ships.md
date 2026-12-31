@@ -360,7 +360,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T334](m10/T334.md) | A | Wings after a ship change | T315 | Opus | in progress |
 | [T336](m10/T336.md) | A | UI review councils | - | controller | in progress |
 | [T337](m10/T337.md) | A | Menus, debrief | T336 | Opus | in progress |
-| [T338](m10/T338.md) | A | Keyboard and mouse page | T336 | Opus | not started |
+| [T338](m10/T338.md) | A | Keyboard and mouse page | T336 | Opus | in progress |
 | [T339](m10/T339.md) | A | Menu flybys | T162 | Opus | in progress |
 | [T340](m10/T340.md) | A | Tutorial | T326 | Opus | in progress |
 | [T341](m10/T341.md) | A | Checkpoints: tutorial, escort | T340 | Opus | in progress |
@@ -376,7 +376,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T351](m10/T351.md) | A | Plume shapes | T343 | Opus | in progress |
 | [T352](m10/T352.md) | A | Debug overlay off | - | Sonnet | in progress |
 | [T353](m10/T353.md) | A | Every shot visible | T349 | Opus | in progress |
-| [T354](m10/T354.md) | A | Idle raiders | T349 | Opus | not started |
+| [T354](m10/T354.md) | A | Idle raiders | T349 | Opus | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
