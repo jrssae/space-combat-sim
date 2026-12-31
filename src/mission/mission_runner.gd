@@ -19,7 +19,7 @@ extends Node
 ##
 ## Control checks (M8 D80): the checks of `data/checks/controls.json` are loaded into the API's `check_book`; while one is open
 ## the runner measures the player's ship each tick (`ControlCheckProbe`) and a `ControlHint` shows what to press. A check whose
-## instruction is followed already passes unasked, and the hint says so for a moment.
+## instruction is followed already passes unasked, and the instructor remarks on it (`MissionTeaching`).
 ##
 ## Checkpoints: each one the script saves goes to `Game` (`keep_checkpoint`) and the HUD says so for a moment; a run started
 ## from one (`GameServices.mission_checkpoint`) begins at its step, with the world as it was (`MissionApi.resume`).
@@ -65,8 +65,6 @@ var error: String = ""
 var _scenario: Dictionary = {}
 # Sim seconds left before the debrief; INF while none is due.
 var _debrief_in_s: float = INF
-# How many of the checks that passed as they opened the hint has acknowledged.
-var _acknowledged: int = 0
 # Sim seconds the checkpoint's line still shows.
 var _saved_left_s: float = 0.0
 
@@ -105,6 +103,8 @@ func _ready() -> void:
 		push_error("Mission: %s" % problem)  # the loader checked them; only a hand-built scenario gets here
 	api = MissionApi.new(world, book, stage)
 	api.scenario_id = _scenario.get("scenario_id", &"")
+	api.run_seed = services.scenario_seed
+	api.name_menus_with(services.menu_path)
 	api.title = String(block.get("title", ""))
 	api.placeholders = _scenario.get("placeholders", {})
 	_load_dialog(String(block.get("dialog", "")))
@@ -209,6 +209,11 @@ func objective_targets() -> Array[Dictionary]:
 	return out
 
 
+## Whether the script's timed run stands on the picture; a control check's hint takes its place.
+func shows_clock() -> bool:
+	return api != null and api.clock.is_showing() and not hint.is_showing()
+
+
 # The row of the actor `name` in play, or {}.
 func _actor_row(name: String) -> Dictionary:
 	var at: Variant = stage.local_position(name)
@@ -226,6 +231,9 @@ func fill_hud_input(input: HudInput) -> void:
 		return
 	for ship_name: String in api.hull_bars:
 		input.escorts.append({"name": ship_name, "hull": stage.hull_fraction(ship_name)})
+	if shows_clock():
+		input.clock_text = api.clock.text()
+		input.clock_mark = api.clock.mark()
 	if not input.has_waypoint:
 		input.waypoint_key = "mission:%d" % api.waypoint_serial if api.waypoint_serial > 0 else ""
 		var at: Variant = stage.local_position(api.waypoint_name) if not api.waypoint_name.is_empty() else null
@@ -256,12 +264,9 @@ func _show_hint() -> void:
 	if hint == null or api == null:
 		return
 	var open: ControlCheck = api.checks.current
-	hint.label = open.label if open != null else ""
+	hint.label = open.title() if open != null else ""
 	hint.controls = ControlSymbols.for_check(open, services.pilot_device()) if open != null else ""
 	hint.progress = open.progress if open != null else 0.0
-	if api.checks.already_labels.size() > _acknowledged:
-		hint.acknowledge(api.checks.already_labels.slice(_acknowledged))
-		_acknowledged = api.checks.already_labels.size()
 	hint.suppressed = services.camera_rig.is_playing_shot()
 
 

@@ -4,7 +4,8 @@ extends RadialMenuDirector
 ## and the `HudWaypoint`. A hold of the target button opens it: the candidate list is read once, then the game pauses (as
 ## behind the pause menu) and the pad belongs to the menu until a pick, B out of the first ring, or Start (which hands over
 ## to the pause menu). A picked ship becomes the target; a picked beacon becomes the HUD waypoint and never the target; a picked
-## objective becomes the waypoint, and the target too when it leads to a ship, the station, a bay or the gate. Closed, it does nothing per tick: `Main` only calls `step` while it is open. While the second ring is open the
+## objective becomes the waypoint, and the target too when it leads to a ship, the station, a bay or the gate; it is then marked as the objective
+## it is (`marks_objective`) until the same thing is picked under what it is. Closed, it does nothing per tick: `Main` only calls `step` while it is open. While the second ring is open the
 ## highlighted entry shows in the `TargetPreview` panel at the other side (§18.20, T43), read once per highlight. MORE opens the
 ## "more" list (`TargetList`, Q176) in the ring's place, drawn by `TargetListView`: the stick or arrows step its rows (held:
 ## repeating) and its groups, LB/RB or Page Up/Down page it, the mouse's travel and wheel step it, A picks, B goes back to
@@ -30,6 +31,9 @@ var last_open_usec: int = 0
 ## How many candidates the last opening read.
 var last_candidates: int = 0
 
+# The target picked last and the section it was picked in, -1 for none.
+var _picked_id: int = 0
+var _picked_section: int = -1
 # The ring (or the list) and entry the preview last read, so an entry is read once per highlight.
 var _previewed: Vector3i = Vector3i(-2, -2, -2)
 var _was_listing: bool = false
@@ -64,6 +68,14 @@ func open() -> String:
 	_was_listing = false
 	_take_over()
 	return ""
+
+
+## The names of the entries on the way to the thing called `wanted` (`TargetMenu.path_to`), as the menu would open now.
+func path_to(wanted: String, among_objectives: bool = false) -> PackedStringArray:
+	var look := TargetMenu.new()
+	look.read(services.ship.targeting.candidates(), services.ship.global_position, services.combatant.faction,
+			services.objectives.targets(), launch_base_id())
+	return look.path_to(wanted, among_objectives)
 
 
 ## The target id of the base the player launched from (the scenario's `player.home`, or the station whose bay launched it), or
@@ -103,6 +115,7 @@ func _step_page(ui: UiCommand, delta: float) -> void:
 ## The last word on this frame's HUD waypoint (`Hud.final_input`): the pilot's pick or the script's, whichever came later.
 func fill_hud_input(input: HudInput) -> void:
 	waypoint.offer_script(input.waypoint_key)
+	input.target_objective = marks_objective(input.selected_id)
 	if waypoint.shows_pick():
 		var at: Variant = _pick_position()
 		if at == null:
@@ -112,10 +125,27 @@ func fill_hud_input(input: HudInput) -> void:
 		input.waypoint_position = at as Vector3
 		input.waypoint_label = String(waypoint.pick["label"])
 		input.waypoint_id = int(waypoint.pick["target_id"])
+		input.waypoint_objective = bool(waypoint.pick["objective"]) and (input.waypoint_id == 0 or _leads_to(input.waypoint_id))
 		input.waypoint_near = Targetable.near_point_of(input.waypoint_id, input.own_position, input.waypoint_position)
 	elif not waypoint.shows_script():
 		input.has_waypoint = false
 		input.waypoint_id = 0
+
+
+## Whether target `id` shows as an objective: picked among them, and still one.
+func marks_objective(id: int) -> bool:
+	return waypoint.is_objective(id) and _leads_to(id)
+
+
+func _leads_to(id: int) -> bool:
+	return services.objectives.targets().any(func(row: Dictionary) -> bool: return int(row["target_id"]) == id)
+
+
+## The section the selected target was picked in ("ALLIES"), or "" when it was selected some other way.
+func selected_section() -> String:
+	if _picked_id == 0 or _picked_id != services.ship.targeting.selected_id():
+		return ""
+	return TargetCategories.section_name(_picked_section)
 
 
 func _resume() -> void:
@@ -222,7 +252,9 @@ func _carry_out(picked: Dictionary) -> void:
 	var action: StringName = picked["action"]
 	match action:
 		TargetMenu.ACTION_TARGET:
-			services.ship.targeting.select_id(int(picked["id"]))
+			_select(picked)
+			if waypoint.is_objective(_picked_id):
+				waypoint.drop_pick()  # picked as what it is now
 			services.ship.targeting.select_subsystem(String(picked.get("subsystem", "")))
 			last_pick = "target %s" % picked["label"]
 			if not String(picked.get("subsystem", "")).is_empty():
@@ -231,13 +263,20 @@ func _carry_out(picked: Dictionary) -> void:
 			services.ship.targeting.clear_selection()
 			last_pick = String(action)
 		TargetMenu.ACTION_WAYPOINT:
-			waypoint.set_pick(String(picked["label"]), int(picked["id"]), picked.get("point") as UniversePos)
+			waypoint.set_pick(String(picked["label"]), int(picked["id"]), picked.get("point") as UniversePos,
+					int(picked["section"]) == TargetCategories.Category.OBJECTIVES)
 			if bool(picked.get("targets", false)):
-				services.ship.targeting.select_id(int(picked["id"]))
+				_select(picked)
 			last_pick = "waypoint %s" % picked["label"]
 		TargetMenu.ACTION_CLEAR_WAYPOINT:
 			waypoint.clear_pick()
 			last_pick = String(action)
+
+
+func _select(picked: Dictionary) -> void:
+	_picked_id = int(picked["id"])
+	_picked_section = int(picked["section"])
+	services.ship.targeting.select_id(_picked_id)
 
 
 # Where the pilot's waypoint is this frame, World-local, or null once its contact is gone.

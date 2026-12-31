@@ -126,7 +126,7 @@ func _say(call: Dictionary) -> void:
 		by = StringName("captain_%d_%s" % [_groups[side].get_instance_id(), colors])
 		_by._ensure_speaker(by, "Captain of the %s" % label, label, colors)
 	var far: float = near_m(0)
-	var text: String = str(call["text"]).format({"ship": _name(0), "other": _name(1), "km": FreeFlightCalls.kilometers(far) if far < INF else ""})
+	var text: String = Sentences.fill(str(call["text"]), {"ship": _name(0), "other": _name(1), "km": FreeFlightCalls.kilometers(far) if far < INF else ""})
 	if asks:
 		objective.asked_by = text
 	_by._say(SPOKEN, by, text)

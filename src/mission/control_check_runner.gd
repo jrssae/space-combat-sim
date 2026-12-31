@@ -9,7 +9,8 @@ extends RefCounted
 ## whether the player has shown a move before, `watch` keeps an eye on the flying between the checks too.
 ##
 ## A request is `{kind, check, line, demo}`: `hint` (say `line`), `demo` (the instructor flies `demo`), `passed`, or `already`
-## (passed as it opened).
+## (passed as it opened). `misses` is how often the check had been asked for again, and `act` whether passing it as it opened
+## took an act of the player's (a ship at rest is only a state).
 
 const HINT: StringName = &"hint"
 const DEMO: StringName = &"demo"
@@ -27,14 +28,16 @@ var waited_s: float = 0.0
 var passed_ids: Array[StringName] = []
 var hints: int = 0
 var demos: int = 0
-## The labels of the checks that passed as they opened, in order (the HUD acknowledges them).
-var already_labels: Array[String] = []
+## One of the checks of `expect` has been done.
+var expected_done: bool = false
 
 var _queue: Array[ControlCheck] = []
 var _requests: Array[Dictionary] = []
 # The checks watched in the background and not yet seen done, and the ids of those that were.
 var _watched: Array[ControlCheck] = []
 var _shown: Dictionary = {}
+# The checks a line is being said about, ahead of their opening.
+var _expected: Array[ControlCheck] = []
 
 
 ## Starts on `checks`, in order, dropping any list still running.
@@ -52,9 +55,15 @@ func watch(checks: Array[ControlCheck]) -> void:
 		check.in_one_go = true
 
 
-## `tick` has a use for samples: a check is open, or some are watched.
+## Looks out for the first of `checks` the player has done before it opens (`expected_done`). An empty list ends it.
+func expect(checks: Array[ControlCheck]) -> void:
+	_expected = checks
+	expected_done = false
+
+
+## `tick` has a use for samples: a check is open, or some are watched or expected.
 func wants_samples() -> bool:
-	return is_active() or not _watched.is_empty()
+	return is_active() or not _watched.is_empty() or not _expected.is_empty()
 
 
 ## The player has done check `id` since the watch began.
@@ -72,13 +81,14 @@ func tick(dt: float, sample: ControlCheckSample) -> void:
 	if sample == null:
 		return
 	_watch(dt, sample)
+	expected_done = expected_done or _expected.any(func(check: ControlCheck) -> bool:
+		return check.is_already_done(sample, has_shown(check.id)))
 	while current != null and not current.started:
 		current.begin(sample)
 		if not current.is_already_done(sample, has_shown(current.id)):
 			_ask(HINT)
 			break
 		current.force()
-		already_labels.append(current.label)
 		_pass(ALREADY)
 	if current == null:
 		return
@@ -114,6 +124,7 @@ func pass_all() -> void:
 func stop() -> void:
 	_queue.clear()
 	_watched.clear()
+	_expected = []
 	current = null
 	_requests.clear()
 
@@ -168,4 +179,5 @@ func _ask(kind: StringName) -> void:
 		hints += 1
 	elif kind == DEMO:
 		demos += 1
-	_requests.append({"kind": kind, "check": current.id, "line": current.hint_line, "demo": current.demo})
+	_requests.append({"kind": kind, "check": current.id, "line": current.hint_line, "demo": current.demo,
+			"misses": misses, "act": current.kind != ControlCheck.BRAKE})

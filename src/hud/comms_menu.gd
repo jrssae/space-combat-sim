@@ -38,6 +38,33 @@ static func wing_orders(dock: bool = true, target: bool = true) -> Array[Diction
 	return orders
 
 
+## What the entry of wing order `order` is called.
+static func order_name(order: AiContext.Order) -> String:
+	for entry: Dictionary in wing_orders():
+		if entry["payload"] is int and int(entry["payload"]) == order:
+			return entry["label"]
+	return ""
+
+
+## The names of the entries to pick, from the first ring on, to reach the one that carries `payload` (a wing order, a station's command);
+## empty when none does.
+func path_to(payload: Variant) -> PackedStringArray:
+	return path_in(_root_entries, payload)
+
+
+## `path_to` among `entries`.
+static func path_in(entries: Array, payload: Variant) -> PackedStringArray:
+	for entry: Dictionary in entries:
+		if typeof(entry.get("payload")) == typeof(payload) and entry["payload"] == payload:
+			return PackedStringArray([entry["label"]])
+		var page: Variant = entry.get("page")
+		if page is Dictionary:
+			var rest: PackedStringArray = path_in((page as Dictionary).get("entries", []) as Array, payload)
+			if not rest.is_empty():
+				return PackedStringArray([entry["label"]]) + rest
+	return PackedStringArray()
+
+
 ## Sets the first ring's title and entries (shown by the next `open`).
 func set_root_page(title: String, entries: Array[Dictionary]) -> void:
 	_root_title = title

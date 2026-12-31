@@ -150,6 +150,7 @@ var waypoint_present: bool = false
 var waypoint_on_screen: bool = false
 var waypoint_pos: Vector2 = Vector2.ZERO
 var waypoint_label: String = ""
+var waypoint_color: Color = Factions.HUD_LINE_COLOR
 var waypoint_range_m: float = 0.0
 var waypoint_edge_visible: bool = false
 var waypoint_edge_pos: Vector2 = Vector2.ZERO
@@ -171,6 +172,9 @@ var at_hand: RepairMarks.Mark = null
 ## (`{text: String, pos: Vector2, primary: bool}`).
 var objectives_caption_pos: Vector2 = Vector2.ZERO
 var objective_lines: Array[Dictionary] = []
+## The timed run's time and mark (`HudClock` places it).
+var clock_text: String = ""
+var clock_mark: StringName = &""
 
 ## The protected ships (M7-T54), right-aligned under the objectives: the `ESCORT` caption's baseline, then per ship its name and
 ## hull number (`text`, right end of its baseline at `text_pos`) over a hull bar (`bar_rect`, filled to `hull`, in `color`).

@@ -170,7 +170,20 @@ func text_on_picture() -> Array[Rect2]:
 		out.append_array(tours.caption_boxes())
 	if is_instance_valid(mission) and mission.hint != null and mission.hint.is_showing():
 		out.append(mission.hint.box())
+	if is_instance_valid(mission) and mission.shows_clock():
+		out.append(HudClock.box(scene_root.get_viewport().get_visible_rect().size))
 	return out
+
+
+## The names of the menu entries on the way to the entry `entry` of `kind` (`MenuPath`), as the menus would open now; empty while
+## none leads there.
+func menu_path(kind: String, entry: String) -> PackedStringArray:
+	if not player_alive or ship == null:
+		return PackedStringArray()
+	var payload: Variant = MenuPath.payload_of(kind, entry)
+	if payload != null:
+		return comms.path_to(payload) if comms != null else PackedStringArray()
+	return target_menu.path_to(entry, kind == MenuPath.OBJECTIVE) if target_menu != null else PackedStringArray()
 
 
 ## Whether the player looks out of the cabin now: the cockpit view, and no film playing.

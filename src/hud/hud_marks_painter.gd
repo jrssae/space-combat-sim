@@ -341,13 +341,13 @@ func _subsystem_marker(at: Vector2, color: Color, s: float, w: float) -> void:
 func _waypoint(f: HudFrame, s: float, w: float) -> void:
 	if not f.waypoint_present:
 		return
-	var rows: Array[Row] = [_line("%s  %s" % [f.waypoint_label, HudReadouts.range_text(f.waypoint_range_m)], LINE_PX * s, LINE_COLOR)]
+	var rows: Array[Row] = [_line("%s  %s" % [f.waypoint_label, HudReadouts.range_text(f.waypoint_range_m)], LINE_PX * s, f.waypoint_color)]
 	if f.waypoint_on_screen:
 		var r: float = WAYPOINT_PX * s
-		_diamond(f.waypoint_pos, r, LINE_COLOR, w)
+		_diamond(f.waypoint_pos, r, f.waypoint_color, w)
 		_label(rows, Rect2(f.waypoint_pos, Vector2.ZERO).grow(r), f, s, true)
 	elif f.waypoint_edge_visible:
-		_arrow(f.waypoint_edge_pos, f.waypoint_edge_angle, LINE_COLOR, s, w, false)
+		_arrow(f.waypoint_edge_pos, f.waypoint_edge_angle, f.waypoint_color, s, w, false)
 		_label(rows, _arrow_rect(f.waypoint_edge_pos, s), f, s, true)
 
 

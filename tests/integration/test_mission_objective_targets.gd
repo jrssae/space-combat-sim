@@ -1,6 +1,6 @@
 extends MissionTestCase
-## Every active objective of the shipped missions, and the dogfight's one, is in the target menu's OBJECTIVES, and picking it
-## puts the mark on the right thing, before and after what it leads to changes.
+## Every active objective of the shipped missions, and the dogfight's one, is in the target menu's OBJECTIVES (the tutorial's flight check only
+## while its step is about a ship or a place), and picking it puts the mark on the right thing, before and after what it leads to changes.
 
 const DOGFIGHT: String = "res://data/scenarios/dogfight.json"
 const STATION: String = "BABYLON 5"
@@ -89,11 +89,11 @@ func _assert_marks(id: StringName, name: String) -> void:
 
 
 # Every objective on the HUD's list has a row in the menu.
-func _assert_every_one_listed(when: String) -> void:
+func _assert_every_one_listed(when: String, but: Array[StringName] = []) -> void:
 	var listed: Array = _ring().keys().map(func(key: String) -> String: return key.get_slice("|", 0))
 	main.target_menu.close()
 	for objective: Dictionary in main.services.objectives.active():
-		assert_has(listed, HudStatusLayout.objective_text(objective).to_upper(), "%s: %s" % [when, objective["id"]])
+		assert_eq(listed.has(HudStatusLayout.objective_text(objective).to_upper()), not but.has(objective["id"]), "%s: %s" % [when, objective["id"]])
 
 
 func _in_play(name: String, max_ticks: int = 3600) -> void:
@@ -103,8 +103,21 @@ func _in_play(name: String, max_ticks: int = 3600) -> void:
 func test_the_tutorials_objectives_lead_somewhere_through_the_flight() -> void:
 	await fly(&"tutorial", 5)
 	await goto(&"flight_checks")
-	_assert_every_one_listed("in the lessons")
+	_assert_every_one_listed("in the first lessons", [&"qualify"])
+	await goto(&"x_button")
 	await _assert_marks(&"qualify", "INSTRUCTOR")
+	await goto(&"course")
+	for name: String in ["NAV 1", "NAV 2"]:
+		await wait_for("%s next" % name, func() -> bool: return api().waypoint_name == name, 300)
+		assert_eq(_leads(&"qualify"), [name], "the next buoy, and not the instructor")
+		await _assert_marks(&"qualify", name)
+		main.mission.stage.place("player", main.world.to_universe(_marker(name).global_position + Vector3(0.0, 120.0, 0.0)))
+	await goto(&"combat")
+	await _in_play("DRONE 3")
+	assert_eq(_leads(&"qualify"), ["DRONE 1", "DRONE 2", "DRONE 3"], "the drones to shoot")
+	main.mission.stage.release("DRONE 2")
+	await _ticks(2)
+	assert_eq(_leads(&"qualify"), ["DRONE 1", "DRONE 3"], "those still there")
 
 	await goto(&"jumpgate")
 	await wait_for("the call to target the gate", func() -> bool: return journal_has("check target_gate hint"), 1500)
@@ -115,18 +128,13 @@ func test_the_tutorials_objectives_lead_somewhere_through_the_flight() -> void:
 
 	await goto(&"raid")
 	await _in_play("ALPHA 2")
-	_assert_every_one_listed("at the alarm")
-	await _assert_marks(&"qualify", "INSTRUCTOR")
+	_assert_every_one_listed("at the alarm", [&"qualify"])
 	await _assert_marks(&"defend", STATION)
 	await _assert_marks(&"flight", "ALPHA 2")
 
-	main.mission.stage.release("INSTRUCTOR")
-	await wait_for("the station in the instructor's place", func() -> bool: return journal_has("objective_subject qualify BABYLON 5"), 120)
-	await _assert_marks(&"qualify", STATION)
-
 	await goto(&"defense")
 	await _in_play("RAIDER CARRIER")
-	_assert_every_one_listed("with the carrier there")
+	_assert_every_one_listed("with the carrier there", [&"qualify"])
 	await _assert_marks(&"carrier", "RAIDER CARRIER")
 
 

@@ -152,13 +152,24 @@ The demo mission (`data/missions/civilian_escort.gd`) brought these framework pa
 
 ### §21.3 The tutorial mission and the seams it added (D79, T05)
 
-The tutorial (`data/missions/tutorial.gd`, 12 steps; `data/scenarios/tutorial.json`; `data/dialog/tutorial.json`;
+The tutorial (`data/missions/tutorial.gd`, 14 steps; `data/scenarios/tutorial.json`; `data/dialog/tutorial.json`;
 `data/missions/tutorial_rules.json` read by `TutorialRules`) added the seams every later mission uses. Its verbs (`when`,
 `note`, `checkpoint`, `pilot`, `join_flight`, `put`, `dismiss`, `scramble`, `tour`, `gather`...) are in `api.md`.
 
 - **Facts.** `MissionFacts` (owned by the stage) counts numbers from the scene's signals and writes them into the snapshot each
   tick; the names in `READ` are read from the scene instead. `TriggerSpec.fact` (`trigger_fact.gd`) and `m.fact` read them. A
   forced fact only latches, so a script places what the step would have moved (`m.gather`, a proximity's `place_at`).
+- **A player ahead of the voice** (Q712). `m.brief(line, about)` says a line that is only about steps to come: `about` is the
+  checks it leads up to, or a trigger. Once the player has done any of that the line is dropped, showing or not yet, and the script goes on; a check's own
+  hint goes the same way, and `m.catch_up(lines)` drops lines that were not awaited. In their place comes one of the mission's
+  remarks (`MissionScript.ahead_lines`), by a hash of the run's seed, never the last one again, and only one until a line has been heard to
+  its end: a jump of five steps gets one. `MissionTeaching` keeps which line belongs to which step. Plain `m.say` is never
+  dropped, so the story and the pilot's safety use it.
+- **A timed run** (Q714). `m.clock_start(best_s, good_s)`, `m.clock_strike()`, and `m.clock_stop()` drive `MissionClock`: sim seconds, and a mark
+  that says at each moment what the run would be rated (`best`, `good`, `slow`, `struck`). `HudClock` draws it at the top in both views, a shape
+  for each mark (trophy, check mark, open circle, X). It stays off while a control hint shows, holds its end for 6 s, and a skip clears it.
+- **What the objectives lead to** (Q713). `m.objective_subject(id, names)` changes it from step to step; with none the objective is not in the
+  target menu. The tutorial's `_lead_to` names what each step is about.
 - **Checkpoints.** `m.checkpoint(label)`, a step's first line, keeps `{step, label, notes, world, counters}` (the running step) in
   `checkpoint_data` and the result; `world` is `MissionCheckpoint.keep`'s: the places and routes of the ships the scenario
   places (`MissionStage.cast`), who of them and which buoys are lost, the objectives' states, the counted losses, the wing's order,
@@ -204,9 +215,13 @@ control_check_probe.gd    ControlCheckProbe: measures the real ship for MissionR
   `PilotCommand`.
 - A check never fails. The hint shows as it opens and again after `repeat_s` (20 s by default); after a second miss the API
   emits `demo_requested`, which the tutorial answers with `m.demo`. A check with no bound action is left out with a journal note.
-- **Done already.** A check's `already` says how it passes unasked as it opens, with a short acknowledgement on the HUD in the
-  hint's place and no line: `holds` (the state it asks for stands now), `shown` (the pilot has done the move since
+- **Done already.** A check's `already` says how it passes unasked as it opens, with no hint and no line of its own (the instructor's
+  remark stands for it, §21.3): `holds` (the state it asks for stands now), `shown` (the pilot has done the move since
   `m.watch_checks([ids])`, which runs those checks unseen), or a list of conditions. Without `already` it is always asked.
+- **Menu entries.** A label or line writes `{target:JUMPGATE}`, `{objective:X}`, `{order:form}`, or `{command:grid}` (`MenuPath`), and the
+  player reads every level on the way as the menu has it now: "NAVIGATION, then JUMPGATE", with MORE where the ring has no room.
+  `TargetMenu.path_to` and `CommsMenu.path_to` give the way.
+- **Sentences.** What fills a place in a text goes through `Sentences.piece`, which starts it with a capital where a sentence starts.
 - `await m.check(id)` and `await m.run_checks([ids])`; a skipped step passes its checks. `ControlHint` (`src/hud/`) shows the
   label, the live controls' symbols (`ControlSymbols.for_check`) and a progress bar. Console `checks [status|list|pass|start|stop]`.
 

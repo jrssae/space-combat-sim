@@ -67,7 +67,9 @@ func test_a_line_said_or_closing_that_the_dialog_lacks_is_caught() -> void:
 	_expect(problems, "%s: dialog: closing_lines key \"player destroyd\" is not a reason this mission ends with (success, " % [
 			_at("dialog.json", "player destroyd")])
 	_expect(problems, "%s: dialog: closing_lines key \"objective failed: hold\" is not a reason" % _at("dialog.json", "failed: hold\""))
-	assert_eq(problems.size(), 7, "control_brief and control_done are in the file:\n%s" % "\n".join(problems))
+	_expect(problems, "%s: dialog: line 'ahead_missing' is not in %s" % [_at("dialog.gd", "ahead_missing"), lines])
+	_expect(problems, "%s: dialog: line 'no_such_brief' is not in %s" % [_at("dialog.gd", "no_such_brief"), lines])
+	assert_eq(problems.size(), 9, "control_brief and control_done are in the file:\n%s" % "\n".join(problems))
 
 
 func test_only_a_primary_objectives_failure_or_a_scripts_own_reason_is_a_closing_reason() -> void:

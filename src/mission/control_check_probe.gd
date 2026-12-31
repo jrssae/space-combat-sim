@@ -23,10 +23,12 @@ static func sample(services: GameServices) -> ControlCheckSample:
 		ControlCheckSample.TRACKING: ship.get_flight_output().tracking,
 		ControlCheckSample.TARGET: ship.targeting.selected_id(),
 		ControlCheckSample.TARGET_NAME: ship.targeting.selected_name(),
+		ControlCheckSample.TARGET_SECTION: services.target_menu.selected_section(),
 		ControlCheckSample.FIRE_MODE: String(PulseCannonGate.mode_name(services.cannon.gate.mode)),
 		ControlCheckSample.INTERACTIONS: services.interactions.runs,
 		ControlCheckSample.WING_ORDER: String(AiContext.order_word(wing.order)) if wing != null else "",
 		ControlCheckSample.WING_ORDERS: services.wings.orders_given,
 		ControlCheckSample.TARGET_MENUS: services.target_menu.opens,
+		ControlCheckSample.STATION_GRID: services.station_commands != null and services.station_commands.grid_on(),
 	}
 	return out

@@ -138,7 +138,7 @@ func test_the_plate_goes_above_text_it_would_cover_and_stays_where_it_is_otherwi
 		var moved: Rect2 = layout.plate(_lines(layout, 4), [caption] as Array[Rect2])
 		assert_lt(moved.end.y, caption.position.y, "%s: above it" % size)
 		assert_eq(moved.size, free.size)
-		var hint: float = float(ControlHint.place(size)["done_pos"].y)
+		var hint: float = (ControlHint.place(size)["bar"] as Rect2).end.y
 		assert_gt(moved.position.y, hint, "%s: and still below the control hint" % size)
 		assert_eq(layout.plate(_lines(layout, 4), [Rect2(0.0, 0.0, size.x, 20.0)] as Array[Rect2]), free, "%s: nothing in the way" % size)
 

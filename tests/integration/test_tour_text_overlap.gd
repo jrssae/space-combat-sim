@@ -76,12 +76,10 @@ func test_a_radio_line_never_covers_the_control_hint_in_either_view() -> void:
 		assert_true(run("camera %s" % view).ok)
 		api().checks.stop()
 		assert_true(run("checks start roll").ok)
-		main.mission.hint.acknowledge(["SWITCH THE GUNS TO ALTERNATING FIRE", "PITCH THE NOSE UP OR DOWN"] as Array[String])
-		main.mission.hint.done_left_s = 1000.0
 		await _at_every_size(func(what: String) -> void:
 			var window: Vector2 = main.get_viewport().get_visible_rect().size
 			assert_true(main.mission.hint.is_showing())
 			var place: Dictionary = ControlHint.place(window)
 			var top: float = (place["label_pos"] as Vector2).y - ControlHint.LABEL_PX * float(place["scale"])
-			var hint := Rect2(0.0, top, window.x, (place["done_pos"] as Vector2).y + 8.0 * float(place["scale"]) - top)
+			var hint := Rect2(0.0, top, window.x, (place["bar"] as Rect2).end.y - top)
 			assert_false(main.mission.comms.drawn_plate.intersects(hint), "%s, %s view: the line keeps off the hint" % [what, view]))

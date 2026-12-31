@@ -172,3 +172,39 @@ func test_the_consoles_line_names_both_devices() -> void:
 	assert_false(ControlSymbols.is_bound(check, _events))
 	check.keys_extra = "MOUSE"
 	assert_true(ControlSymbols.is_bound(check, _events), "an input no action binds is enough")
+
+
+func test_the_live_bindings_of_the_default_layout_and_a_rebind() -> void:
+	var saved: ControlProfile = ControlProfile.from_input_map("saved")
+	ControlProfiles.store.default_profile().apply_to_input_map()
+	var book: ControlCheckBook = ControlCheckBook.load_file()["book"]
+	var expected: Dictionary = {
+		&"roll": "R STICK DIAGONAL / Q or E or Z or C",
+		&"main_pods": "LT + RT / W",
+		&"retros": "LB + RB / S",
+		&"strafe_left": "L STICK LEFT / A",
+		&"strafe_up": "L STICK UP / SPACE",
+		&"assist_off": "D-PAD UP / R",
+		&"brake": "HOLD R3 / X",
+		&"camera_to_chase": "Y / G / MOUSE WHEEL DOWN",
+		&"free_look": "HOLD L3 + R STICK / MMB + MOUSE",
+		&"autotrack": "TAP X / TAB / MOUSE 4",
+		&"interact": "HOLD X / TAB / MOUSE 4",
+		&"target_next": "TAP B / T / RMB",
+		&"target_menu": "HOLD B / T / RMB",
+		&"wing_form": "D-PAD RIGHT / F or 2",
+	}
+	for id: StringName in expected:
+		var check: ControlCheck = book.make(id)
+		assert_eq(ControlSymbols.line_of(check), "%s: %s" % [expected[id], check.title()])
+	var profile: ControlProfile = ControlProfile.from_input_map("edit")
+	profile.bindings[InputAdapter.TOGGLE_ASSIST] = ["pad:button:11", "key:F9"]
+	profile.bindings[InputAdapter.MAIN_LEFT] = ["pad:axis:4+", "key:Q"]
+	assert_eq(profile.apply_to_input_map(), PackedStringArray(), "the edited layout applies")
+	assert_eq(ControlSymbols.line_of(book.make(&"assist_off")), "D-PAD UP / F9: SWITCH FLIGHT ASSIST OFF")
+	assert_eq(ControlSymbols.line_of(book.make(&"main_pods")), "LT + RT / Q + W: FIRE BOTH MAIN PODS", "with no shared key left, each pod's own")
+	saved.apply_to_input_map()
+
+
+func test_a_check_only_the_other_device_can_do_shows_that_one() -> void:
+	assert_eq(_check({"actions": [&"target_next"], "press": &"tap"}, PAD), "TAP [key:T] / [mouse:2]")

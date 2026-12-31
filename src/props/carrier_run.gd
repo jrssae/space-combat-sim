@@ -85,5 +85,11 @@ func takes_home(at: Vector3) -> bool:
 	return CarrierTactics.is_clear(at, carrier.global_position, shun_centers, shun_radii, HOME_CLEAR_SHARE)
 
 
+## Whether it is on its way out by a point of its own: about to open it, or opening it, or flying in.
+func is_leaving_by_point() -> bool:
+	return is_instance_valid(carrier) and ((state == State.LEAVING and left_via == VIA_POINT)
+			or (state == State.FLEEING and move == CarrierTactics.MOVE_JUMP))
+
+
 func state_name() -> String:
 	return STATE_NAMES[state]

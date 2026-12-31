@@ -149,8 +149,7 @@
    {
     "id": "qualify",
     "text": "Fly the qualification check",
-    "primary": true,
-    "subject": "INSTRUCTOR"
+    "primary": true
    },
    {
     "id": "defend",

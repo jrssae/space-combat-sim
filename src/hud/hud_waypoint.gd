@@ -9,16 +9,22 @@ const SCRIPT: StringName = &"script"
 
 ## Who spoke last.
 var source: StringName = SCRIPT
-## The pilot's pick, or empty: `{label: String, target_id: int (0 for a bare place), point: UniversePos or null}`.
+## The pilot's pick, or empty: `{label: String, target_id: int (0 for a bare place), point: UniversePos or null, objective: bool}`
+## (`objective`: it was picked among the objectives).
 var pick: Dictionary = {}
 
 var _script_key: String = ""
 
 
 ## The pilot picked a beacon or an objective.
-func set_pick(label: String, target_id: int, point: UniversePos = null) -> void:
-	pick = {"label": label, "target_id": target_id, "point": point}
+func set_pick(label: String, target_id: int, point: UniversePos = null, objective: bool = false) -> void:
+	pick = {"label": label, "target_id": target_id, "point": point, "objective": objective}
 	source = PLAYER
+
+
+## Whether target `id` is what the pilot picked among the objectives last.
+func is_objective(id: int) -> bool:
+	return id != 0 and bool(pick.get("objective", false)) and int(pick["target_id"]) == id
 
 
 ## The pilot picked "none": no waypoint shows, a script's included, until a script sets one anew.

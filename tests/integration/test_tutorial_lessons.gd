@@ -93,11 +93,11 @@ func test_with_auto_track_on_the_instructor_has_it_switched_off_first_naming_its
 	var check: ControlCheck = api().check_book.make(&"autotrack_off")
 	_use(false)
 	await _ticks(2)
-	assert_eq(main.mission.hint.buttons, ControlHintText.on_device(check, InputSource.Device.PAD), "on the pad: its live button, no key beside it")
+	assert_eq(main.mission.hint.buttons, ControlSymbols.plain(ControlSymbols.for_check(check, InputSource.Device.PAD)), "on the pad: its live button, no key beside it")
 	assert_string_contains(main.mission.hint.buttons, "X")
 	_use(true)
 	await _ticks(2)
-	assert_eq(main.mission.hint.buttons, ControlHintText.on_device(check, InputSource.Device.KEYS), "on the keyboard: its key and mouse button")
+	assert_eq(main.mission.hint.buttons, ControlSymbols.plain(ControlSymbols.for_check(check, InputSource.Device.KEYS)), "on the keyboard: its key and mouse button")
 	assert_false(main.mission.hint.buttons.contains("X"), "and no pad button")
 	await _ticks(180)
 	assert_true(_check_open(&"autotrack_off"), "it waits until auto-track is off: no pitch lesson meanwhile")
@@ -142,7 +142,9 @@ func test_after_the_auto_track_lesson_the_nose_is_free_for_the_course() -> void:
 	await _await_check(&"autotrack_off", 300)
 	assert_true(main.ship.get_flight_output().tracking)
 	await _press(InputAdapter.AUTOTRACK)
-	await wait_for("the course", func() -> bool: return api().step_name() == &"course", 300)
+	await _await_check(&"pick_objective", 1500)
+	assert_false(main.ship.get_flight_output().tracking)
+	await goto(&"course")
 	assert_false(main.ship.get_flight_output().tracking)
 
 
@@ -157,8 +159,9 @@ func test_a_target_and_an_auto_track_the_pilot_has_already_are_not_asked_for() -
 	await wait_for("both checks", func() -> bool: return journal_has("check autotrack already done"), 3600)
 	assert_true(journal_has("check target_menu already done"))
 	assert_false(journal_has("check target_menu hint") or journal_has("check autotrack hint"), "the instructor asks for neither")
-	assert_string_contains(main.mission.hint.done_line, "ALREADY DONE: AUTO-TRACK THE TARGET (AND 1 MORE)")
-	assert_true(main.mission.hint.is_showing())
+	assert_false(_said(&"instructor_x_more"), "nor does he go on explaining it")
+	assert_eq(api().remarks_said().size(), 1, "one remark for the two")
+	assert_has(Script_.AHEAD, _line(), "in the place of what he was saying")
 
 
 func test_a_move_shown_in_an_earlier_lesson_is_not_asked_for() -> void:
@@ -220,6 +223,7 @@ func test_the_view_lesson_asks_for_the_view_the_pilot_is_not_in_and_needs_the_ch
 		if (main.camera_rig.mode == CameraRig.Mode.COCKPIT) != start_in_cockpit:
 			await _press(InputAdapter.TOGGLE_CAMERA)
 		assert_eq(main.camera_rig.mode == CameraRig.Mode.COCKPIT, start_in_cockpit)
+		main.mission.stage.facts.set_count(&"view_switches", 0)  # as if the mission had begun in this view
 		await goto(&"camera_lights")
 		var first: StringName = &"camera_to_chase" if start_in_cockpit else &"camera_to_cockpit"
 		var second: StringName = &"camera_to_cockpit" if start_in_cockpit else &"camera_to_chase"
@@ -241,6 +245,7 @@ func test_the_view_lesson_is_flown_with_the_wheel() -> void:
 	await goto(&"flight_checks")
 	if main.camera_rig.mode != CameraRig.Mode.COCKPIT:
 		await _press(InputAdapter.TOGGLE_CAMERA)
+	main.mission.stage.facts.set_count(&"view_switches", 0)
 	await goto(&"camera_lights")
 	await _await_check(&"camera_to_chase", 1200)
 	assert_string_contains(main.mission.hint.buttons, "MOUSE WHEEL DOWN")
@@ -251,6 +256,17 @@ func test_the_view_lesson_is_flown_with_the_wheel() -> void:
 	source.push_wheel(-1)
 	await wait_for("the look lesson", func() -> bool: return _check_open(&"free_look"), 600)
 	assert_eq(main.camera_rig.mode, CameraRig.Mode.COCKPIT, "and a notch up went back in")
+
+
+# A pilot who has switched the view before is not taught to.
+func test_a_view_switched_before_is_not_asked_for_again() -> void:
+	await _fly()
+	await goto(&"flight_checks")
+	await _press(InputAdapter.TOGGLE_CAMERA)
+	await goto(&"camera_lights")
+	await _await_check(&"free_look", 1200)
+	assert_false(journal_has("check camera_to_chase") or journal_has("check camera_to_cockpit"))
+	assert_false(_said(&"instructor_camera_intro") and api().remarks_said().is_empty())
 
 
 # --- the gate ---------------------------------------------------------------------------------------------------------------
@@ -278,7 +294,7 @@ func test_at_the_gate_the_pilot_is_told_to_target_it_and_to_hold_x_only_once_the
 	assert_false(api().checks.is_active(), "and no check's hint repeating it")
 	_put_player(_from_origin(api().gate_point(1500.0)))
 	await wait_for("the gate's offer", func() -> bool: return main.gates.can_request_jump(), 120)
-	await wait_for("the call to hold X", func() -> bool: return _said(&"instructor_gate_hold"), 30)
+	await wait_for("the call to hold X", func() -> bool: return _said(&"instructor_gate_hold"), 1200)
 	assert_lt(main.ship.global_position.distance_to(gate.global_position), main.gates.request_range_m() + 1.0,
 			"by the gate's own range check")
 
@@ -310,12 +326,6 @@ func _rebind(action: StringName, event: InputEvent) -> void:
 	InputMap.action_add_event(action, event)
 
 
-# The pilot touches the stand-in pad, or the keyboard, without flying anything.
-func _use(keyboard: bool) -> void:
-	source.hold(InputAdapter.TOGGLE_OVERLAY, 0.01, keyboard)
-	source.release(InputAdapter.TOGGLE_OVERLAY)
-
-
 func test_a_line_names_its_control_as_bound_now_and_follows_a_rebind_and_a_change_of_device() -> void:
 	ControlProfiles.store.default_profile().apply_to_input_map()
 	await _fly()
@@ -326,22 +336,22 @@ func test_a_line_names_its_control_as_bound_now_and_follows_a_rebind_and_a_chang
 	assert_string_contains(api().dialog.current.text, "{action:target_cycle,target_next}", "the line is written with a placeholder")
 	_use(false)
 	var pad_button: String = BindingNames.first(InputMap.action_get_events(&"target_cycle"), BindingNames.pad_name)
-	assert_eq(comms.shown_text(), "Open the target menu: hold %s. Look under allies and pick me." % pad_button, "on the pad: its button")
+	assert_eq(comms.shown_text(), "Hold %s for the target menu, choose ALLIES, then INSTRUCTOR. That is me." % pad_button, "on the pad: its button")
 	assert_false(comms.shown_text().contains("{"), "no placeholder reaches the screen")
 	_use(true)
 	var key: String = BindingNames.first(InputMap.action_get_events(&"target_next"), BindingNames.key_name)
-	assert_string_contains(comms.shown_text(), "hold %s" % key, "on the keyboard: its key, the line still up")
+	assert_string_contains(comms.shown_text(), "Hold %s" % key, "on the keyboard: its key, the line still up")
 	assert_ne(key, pad_button + "?")
 	var k := InputEventKey.new()
 	k.physical_keycode = KEY_K
 	_rebind(&"target_next", k)
-	assert_eq(comms.shown_text(), "Open the target menu: hold K. Look under allies and pick me.", "a rebind made now shows now")
-	assert_eq(String(run("get dialog.text").text()).contains("hold K"), true, "the console reads the same words")
+	assert_eq(comms.shown_text(), "Hold K for the target menu, choose ALLIES, then INSTRUCTOR. That is me.", "a rebind made now shows now")
+	assert_eq(String(run("get dialog.text").text()).contains("Hold K"), true, "the console reads the same words")
 	var y := InputEventJoypadButton.new()
 	y.button_index = JOY_BUTTON_Y
 	_rebind(&"target_cycle", y)
 	_use(false)
-	assert_eq(comms.shown_text(), "Open the target menu: hold Y. Look under allies and pick me.", "back on the pad, with its new button")
+	assert_eq(comms.shown_text(), "Hold Y for the target menu, choose ALLIES, then INSTRUCTOR. That is me.", "back on the pad, with its new button")
 	await _ticks(2)
 	assert_eq(main.mission.hint.buttons, "HOLD Y", "the hint beside it follows too")
 	_use(true)

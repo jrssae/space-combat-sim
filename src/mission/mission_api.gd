@@ -16,6 +16,18 @@ func say(line_id: StringName, interrupt: bool = false) -> void:
 	await _waits.say(line_id, interrupt, dialog_book)
 
 
+## Says `line_id` about steps still to come and waits until it is out; once the player has done any of them the line is dropped and
+## a remark takes its place. `about`: the ids of the steps' control checks (an `Array`), or a condition as `until` takes.
+func brief(line_id: StringName, about: Variant) -> void:
+	await _waits.brief(line_id, about, dialog_book, check_book)
+
+
+## The player has done what the lines `line_ids` tell him to: those still showing or waiting are dropped and a remark takes their
+## place. For lines said without `await`.
+func catch_up(line_ids: Array) -> void:
+	_waits.catch_up(line_ids, dialog_book)
+
+
 ## Waits `seconds` of sim time.
 func wait(seconds: float) -> void:
 	await _waits.wait(seconds)
@@ -137,6 +149,26 @@ func waypoint(target: Variant) -> void:
 	journal.append("waypoint %s" % (waypoint_name if not waypoint_name.is_empty() else "none"))
 
 
+## Starts a timed run on the HUD: the time to the millisecond, with the best mark up to `best_s` seconds, the good one up to `good_s` and a
+## plain one past it. Nothing shows in a skipped step.
+func clock_start(best_s: float, good_s: float) -> void:
+	if has_ended():
+		return
+	clock.start(best_s, good_s)
+	if _seq.skipping:
+		clock.clear()
+
+
+## The timed run is spoiled: a red cross stands beside its time from now on, also while the stopped time is held.
+func clock_strike() -> void:
+	clock.strike()
+
+
+## Stops the timed run and returns its time, s. The HUD holds the time and its mark for a few seconds.
+func clock_stop() -> float:
+	return clock.stop()
+
+
 ## Launches the player from wing `wing`'s Cobra bay door `door` and waits for the hand-off: its door opens, it drops from its
 ## rack with the launch camera's shots and is let go with the drum's surface velocity; its wingmen take the arm's other racks.
 func launch_from(wing: String, door: int) -> void:
@@ -205,6 +237,11 @@ func join_flight(ship_name: String) -> void:
 ## Takes the AI ship `ship_name` out of the player's flight: its slot is free and it flies for itself again.
 func leave_flight(ship_name: String) -> void:
 	_verbs.leave_flight(ship_name)
+
+
+## Switches Babylon 5's defense grid on or off (it starts on), without a word from Control.
+func station_grid(on: bool) -> void:
+	_verbs.station_grid(on)
 
 
 ## Control's docking offer (M8-T06) is this mission's to say (`TriggerSpec.fact(&"dock_offers")`): the HUD's own line stays off.

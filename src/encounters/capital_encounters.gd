@@ -561,7 +561,7 @@ func _call(places: Array[Dictionary]) -> void:
 	var middle := Vector3.ZERO
 	for place: Dictionary in places:
 		middle += (place["at"] as Vector3) / float(places.size())
-	text = text.format({"km": FreeFlightCalls.kilometers(middle.distance_to(services.ship.global_position))})
+	text = Sentences.fill(text, {"km": FreeFlightCalls.kilometers(middle.distance_to(services.ship.global_position))})
 	if story.objective != null and event["objective"]["on"] == &"start":
 		story.objective.asked_by = text
 	_say(&"capital_encounter", SPEAKER, text)

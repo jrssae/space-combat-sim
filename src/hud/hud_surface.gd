@@ -37,6 +37,8 @@ const REPAIRS: StringName = &"repairs"
 const INTERACT: StringName = &"interact"
 ## The protected ships' hull bars under the objectives (M7-T54): on the window in both views, only while a mission names one.
 const ESCORT: StringName = &"escort"
+## A mission's timed run: on the window in both views, only while one shows.
+const CLOCK: StringName = &"clock"
 ## The arcs toward whoever just hit the ship: on the window in both views, only while a hit shows.
 const HIT: StringName = &"hit"
 ## The dark plates behind the chase view's gauges.

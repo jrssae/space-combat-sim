@@ -203,7 +203,7 @@ static func line_of(check: ControlCheck, events_of: Callable = Callable()) -> St
 	var on_pad: String = for_check(check, InputSource.Device.PAD, events_of)
 	var on_keys: String = for_check(check, InputSource.Device.KEYS, events_of)
 	var press: String = _PRESS_WORDS.get(check.press, "")
-	return "%s: %s" % [plain(on_pad if on_keys == on_pad else on_pad + " / " + on_keys.trim_prefix(press)), check.label]
+	return "%s: %s" % [plain(on_pad if on_keys == on_pad else on_pad + " / " + on_keys.trim_prefix(press)), check.title()]
 
 
 # A mark's id as it was made: its spaces plain again, and its capitals right however the line around it was set.

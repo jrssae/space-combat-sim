@@ -71,7 +71,7 @@ static func _flip(arg: String, now: bool) -> bool:
 
 
 func _text(key: String, fill: Dictionary = {}) -> String:
-	return str(lines.get(key, key.to_upper())).format(fill)
+	return Sentences.fill(str(lines.get(key, key.to_upper())), fill)
 
 
 # A speaker made at run time (a capital's captain) known to both books that may show its lines. One whose body flies under another
