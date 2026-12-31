@@ -151,7 +151,7 @@ func test_patrols_and_traffic_cruise_in_from_26_to_30_km_on_their_routes() -> vo
 		var type: StringName = main.ships.type_of(c)
 		kinds[ShipCatalog.is_civilian(type)] = true
 		assert_between(_range_from_player(c), 26000.0, 30000.0, "%s starts past the radar" % c.display_name)
-		var path: BehaviourFollowPath = _director().path_of(c)
+		var path: BehaviourFollowPath = _director().ships.path_of(c)
 		assert_not_null(path, "%s flies a route" % c.display_name)
 		assert_gt(c.ship.linear_velocity.length(), 100.0, "%s is already cruising" % c.display_name)
 		if ShipCatalog.is_civilian(type):
@@ -193,10 +193,10 @@ func test_ships_go_back_to_their_pools_40_km_out_or_at_their_routes_end() -> voi
 	var far: Combatant = ships[0]
 	var done: Combatant = ships[1]
 	far.ship.reset_to(Transform3D(far.ship.global_basis, main.ship.global_position + Vector3(41000.0, 0.0, 0.0)))
-	_director().path_of(done).phase = BehaviourFollowPath.Phase.DONE
-	_director().check_releases()
+	_director().ships.path_of(done).phase = BehaviourFollowPath.Phase.DONE
+	_director().ships.check_releases()
 	assert_eq(_director().alive_count(), 0, "both released")
-	assert_eq(_director().ships_released, 2)
+	assert_eq(_director().ships.released_count, 2)
 	assert_eq(main.ships.in_use_count(), 0, "back in the pool")
 	assert_eq(main.ships.free_count(ShipPool.ALLY_TYPE), 2)
 	assert_eq(main.audio.engine_voices_of(far.ship), 0, "no engine voice left on a parked ship")
@@ -209,7 +209,7 @@ func test_a_ship_still_near_and_on_its_route_stays() -> void:
 	var n: int = _director().alive_count()
 	await _fly(2.5)
 	assert_eq(_director().alive_count(), n, "raiders 6-12 km out stay")
-	assert_gt(_director().checks, 1, "checked meanwhile")
+	assert_gt(_director().ships.checks, 1, "checked meanwhile")
 
 
 func test_a_destroyed_ship_leaves_the_encounters_at_once() -> void:

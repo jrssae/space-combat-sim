@@ -52,7 +52,7 @@ func test_one_at_a_time_far_from_the_station_and_gone_afterward() -> void:
 	var station: Vector3 = main.services.far_props.station.global_position
 	var raiders: FleetGroup = _capital().groups[1]
 	assert_eq(raiders.faction, Factions.RAIDERS)
-	assert_gt(raiders.local_of(main.world, Vector3.ZERO).distance_to(station), CapitalEncounters.HOSTILE_CLEAR_M)
+	assert_gt(raiders.local_of(main.world, Vector3.ZERO).distance_to(station), CapitalEventPlaces.HOSTILE_CLEAR_M)
 	assert_eq(raiders.live_capitals().size(), 0, "still in hyperspace")
 	await _fly(60.0, _is_here)
 	assert_true(_is_here())
@@ -78,7 +78,7 @@ func test_a_convoy_comes_through_the_gate() -> void:
 	await _start()
 	assert_string_contains(_run("encounters force capital nova_convoy").text(), "within 25 km", "the gate is out of sight")
 	var gate: Transform3D = main.services.gates.gate().arrival_transform()
-	main.ship.global_position = gate.origin - gate.basis.z * CapitalEncounters.GATE_OUT_M + gate.basis.y * 12000.0
+	main.ship.global_position = gate.origin - gate.basis.z * CapitalEventPlaces.GATE_OUT_M + gate.basis.y * 12000.0
 	var said: ConsoleResult = _run("encounters force capital nova_convoy")
 	assert_true(said.ok, said.text())
 	var convoy: FleetGroup = _capital().groups[0]

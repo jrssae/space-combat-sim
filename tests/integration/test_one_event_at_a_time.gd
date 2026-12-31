@@ -61,6 +61,8 @@ func test_the_pause_begins_when_the_event_is_over_and_what_was_due_comes_one_at_
 	main = await _make_main(true, CAPITAL_POOLS)
 	DebugConsole.flags.invulnerable = true
 	assert_true(_director().start(_raid(false, 2)))
+	_director().capital._built.sort_custom(func(a: Dictionary, _b: Dictionary) -> bool: return CapitalEventData.is_fight(a["event"]))
+	assert_true(CapitalEventData.is_fight(_director().capital._built[0]["event"]))
 	_director().capital.due_in_s = 0.0
 	await _fly(2.0)
 	for c: Combatant in _director().alive():
@@ -127,6 +129,65 @@ func test_a_capitals_captain_has_a_fight_soon_and_raids_leave_it_room() -> void:
 	assert_true(capital.leaves_room(), "raids may come between")
 
 
+# The captain of an Omega, his first fight won.
+func _captain() -> CapitalEncounters:
+	main = await _make_main(true, CAPITAL_POOLS)
+	DebugConsole.flags.invulnerable = true
+	assert_eq(main.ship_swap.swap_to(&"ea_omega"), "")
+	await wait_physics_frames(3)
+	_director().next_due_s = INF  # no raids in this test
+	return _director().capital
+
+
+func test_ships_that_pass_do_not_hold_up_a_captains_next_fight() -> void:
+	var capital: CapitalEncounters = await _captain()
+	capital._wait_for_fight()
+	assert_between(capital.due_in_s, 180.0, 300.0)
+	assert_true(_run("encounters force capital omega_patrol").ok)
+	var due_s: float = capital.due_in_s
+	await _fly(20.0, func() -> bool: return capital.groups[0].state == FleetGroup.State.HERE)
+	assert_lt(capital.due_in_s, due_s - 5.0, "the clock runs on")
+	var passer: FleetGroup = capital.groups[0]
+	capital._decided(CapitalEventStory.OVER)
+	assert_lt(capital.due_in_s, due_s, "nor does its end set it anew")
+	capital.due_in_s = 100.0
+	assert_false(_director().may_begin(), "and a raid leaves the fight its room")
+	capital.due_in_s = 0.0
+	await _fly(3.0, func() -> bool: return not _events().is_free())
+	assert_true(CapitalEventData.is_fight(capital.event), "a fight: %s" % capital.event.get("id", "none"))
+	assert_false(capital.groups.has(passer))
+	assert_eq(capital._leavers.count(), 1, "the patrol goes meanwhile")
+	await _fly(90.0, func() -> bool: return passer.leaving)
+	assert_true(passer.leaving)
+	assert_true(_run("encounters clear").ok)
+	assert_eq(capital._leavers.count(), 0)
+
+
+func test_a_call_for_help_he_does_not_answer_does_not_hold_it_up_either() -> void:
+	var capital: CapitalEncounters = await _captain()
+	capital._wait_for_fight()
+	assert_true(_run("encounters force capital false_distress").ok)
+	assert_false(_events().is_free())
+	capital.due_in_s = 1.0
+	await _fly(5.0, func() -> bool: return capital.event.get("id", &"") != &"false_distress")
+	assert_eq(_events().past[-1].how, CapitalEventStory.IGNORED)
+	assert_true(CapitalEventData.is_fight(capital.event), "%s" % capital.event.get("id", ""))
+	assert_eq(_events().open.size(), 1)
+
+
+func test_a_fight_is_always_among_the_built_for_a_captain() -> void:
+	var capital: CapitalEncounters = await _captain()
+	assert_true(capital._built.any(capital._is_built_fight), str(capital.built_ids()))
+	for built: Dictionary in capital._built.filter(capital._is_built_fight):
+		capital._built.erase(built)
+	assert_true(capital._start_any())
+	assert_true(CapitalEventData.is_fight(capital.event))
+	var fights: int = 0
+	for index: int in range(1, 301):
+		fights += 1 if CapitalEventData.passes_before(SEED, index, 2.0) else 0
+	assert_between(fights, 120, 180, "ships that pass before every second fight")
+
+
 func test_ships_that_never_come_or_never_leave_do_not_hold_the_next_ones_back() -> void:
 	main = await _make_main(true, CAPITAL_POOLS)
 	DebugConsole.flags.invulnerable = true
@@ -139,7 +200,7 @@ func test_ships_that_never_come_or_never_leave_do_not_hold_the_next_ones_back() 
 	assert_true(_run("encounters force capital carrier_ambush").ok)
 	await _fly(60.0, func() -> bool: return capital.groups[0].state == FleetGroup.State.HERE)
 	capital._turn_to(CapitalEncounters.Phase.LEAVING)
-	capital._phase_s = CapitalEncounters.LEAVING_MOST_S
+	capital._phase_s = CapitalLeavers.LEAVING_MOST_S
 	capital._step_leaving()
 	assert_eq(capital.phase, CapitalEncounters.Phase.WAITING, "still here long after the end")
 
@@ -232,6 +293,7 @@ func _fly_long(seed_value: int) -> void:
 		return director.elapsed_s >= (LONG_S if full else SHORT_S), LONG_SPEED_UP)
 	assert_eq(most[0], 1, "never two at once")
 	assert_gte(_events().begun, 7 if full else 5, "they keep coming: %s" % kinds)
-	assert_true(kinds.has(FreeFlightEvent.CAPITAL), "the big ones too")
+	assert_gt(director.capital.begun, 0, "the big ones too")
+	assert_true(not full or kinds.has(FreeFlightEvent.CAPITAL), "some of them with a fight")
 	assert_true(kinds.has(FreeFlightEvent.RAID) or kinds.has(FreeFlightEvent.STATION_RAID))
 	assert_lt(free[1], director.plan.interval_s * 8.0, "no long silence")

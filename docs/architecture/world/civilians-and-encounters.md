@@ -125,8 +125,9 @@ tests/integration/test_civilian_flight.gd, test_civilian_ships.gd, test_turret_b
   - **What the player sees.** Its bracket says DISABLED, and it says so once on the comms (`StoppedShips`, lines in `data/encounters/stopped_ships.json`, from within `heard_m`):
     engines out, or a wreck, whichever it is, and once more when its engines run again.
   - **What it counts as.** `StoppedShips` is the one place for the rule: a civilian that has not been able to move for `lost_after_s` (60 s) with a raider within `near_m` (5 km) is lost, to
-    `MissionFacts.civilians_lost` and to a mission's `destroyed` trigger, as a destroyed one is. With none near for `freed_after_s` (30 s) its crew brings the drive back to `engines_back` (half) and it
-    flies on. Console: `status stopped`.
+    `MissionFacts.civilians_lost` and to a mission's `destroyed` trigger, as a destroyed one is, and stays stopped for good. With none near for `freed_after_s` (30 s) before that its crew brings the
+    drive back to `engines_back` (half) and it flies on. In free flight a lost small craft goes back to its pool once the player is `far_m` (20 km) from it, or `aside_m` (9 km) while more than
+    `kept_most` (2) lie about; a lost liner is freed as a wreck is. Console: `status stopped`.
 
 ### §18.12 Free-flight encounters as built (T17, D58, Q3, Q9, Q12)
 
@@ -134,11 +135,12 @@ tests/integration/test_civilian_flight.gd, test_civilian_ships.gd, test_turret_b
 src/encounters/encounter_plan.gd       RefCounted, pure: the schedule and each event's draws, hashed from (seed, index, salt)
 src/encounters/encounter_event.gd      RefCounted, pure: one event's kind, ships, offsets, velocities, routes, pods
 src/encounters/encounter_director.gd   node under Main (pausable): pools, starts, the cap, releases; `encounter_placer.gd` places a ship, `encounter_pools.gd` reads the pools file
+src/encounters/encounter_ships.gd      the director's own ships in play, and the release check that gives them back
 src/encounters/encounter_console.gd    command and provider `encounters`
 src/encounters/free_flight_events.gd   the one owner of the event in progress (`free_flight_event.gd`); `encounter_watch.gd` says when a raid is over
 src/encounters/free_flight_objectives.gd  its objectives (`event_objective.gd`, `capital_event_objective.gd`); `civilian_watch.gd` says when a civilian is lost or safe
 src/encounters/free_flight_calls.gd    Control's radio calls: the welcome, every raid and its end, the player's loss (words in `data/encounters/free_flight_calls.json`); `free_flight_tally.gd` counts for the pause menu
-src/encounters/capital_encounters.gd   warships in free flight, on a clock of their own (docs/missions/fleets.md "Capital encounters"); `capital_event_data.gd`, `capital_event_spot.gd`
+src/encounters/capital_encounters.gd   warships in free flight, on a clock of their own (docs/missions/fleets.md "Capital encounters"); `capital_event_data.gd`, `capital_event_places.gd`, `capital_event_spot.gd`, `capital_leavers.gd`
 data/encounters/free_flight.json       the pools built when encounters turn on, and the kinds' weights
 tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/fixtures/encounters/small.json
 ```
@@ -154,10 +156,11 @@ tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/f
   comes with its radio call, the nearest first, at most three; when it ends the HUD's status line says `OBJECTIVE COMPLETE` or `FAILED`
   for 6 s. None is for a side hostile to the player or to a friend of his. A call for help with no event in progress is an event of its own,
   over when the ship is lost, safe, or unhurt for 30 s, at most 4 minutes, and then without a word. A ship or station that came through counts as
-  done only when the player took part (`EventObjective.joined`: within 5 km of the ship or a raider, or he hit an enemy); the ship then thanks him.
+  done only when the player took part (`EventObjective.joined`: within 5 km of the ship or a raider, or he hit an enemy); the ship then thanks him. A capital encounter's enemies count as raiders do.
 - **Every raid is called** (`FreeFlightCalls`). Control says that raiders come for the player and how far off, or which civilian they are after
-  ("PROTECT <ship>" is then the objective; a raid on the player alone is a call only), and how it ended. A raid whose prey was the
-  player is lost with his ship. Control also welcomes him once he has the controls, with his first waypoint and how to call a wing, and says
+  ("PROTECT <ship>" is then the objective; a raid on the player alone is a call only), and how it ended. A raid that has destroyed
+  the player's ship goes on, for its raiders wait for the next one; it is over once they are gone, and lost. Babylon 5 counts as under attack only while a raid
+  on it is open (`FreeFlightEvents.station_attacked`), and nobody asks the player to join in against those who are after him (`FreeFlightEvent.hunts`). Control also welcomes him once he has the controls, with his first waypoint and how to call a wing, and says
   that a replacement launches when his ship is lost; the HUD's status line names what destroyed it.
 - **A raid's size follows the player's hull** (Q679, `RaidWaves`): the pools file's `raid_size` gives a class its least and most, `capital` 8 to
   12, for every raid, one on the station too when its own number is smaller; other hulls meet what the plan drew. The cap and the free raiders of

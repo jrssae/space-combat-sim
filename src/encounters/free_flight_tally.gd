@@ -59,6 +59,7 @@ func _on_settled(objective: EventObjective, state: StringName) -> void:
 		failed += 1
 		return
 	done += 1
-	var marker: Targetable = objective.marker()
+	# By its id: a ship that has docked is safe, and no longer in play.
+	var marker := instance_from_id(objective.target_id) as Targetable if is_instance_id_valid(objective.target_id) else null
 	if objective.needs_him and marker != null and not marker.station:
 		saved += 1

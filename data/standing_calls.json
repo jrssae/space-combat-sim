@@ -1456,6 +1456,18 @@
  ],
  "thanks": [
   {
+   "by": "capital",
+   "text": "{you}, {ship}. Thank you for your support."
+  },
+  {
+   "by": "capital",
+   "text": "{you}, {ship}. We could not have done that alone. Thank you."
+  },
+  {
+   "by": "capital",
+   "text": "{ship} to {you}. We will not forget this. Thank you."
+  },
+  {
    "by": "civilian",
    "text": "{you}, {ship}. We are clear. Thank you."
   },

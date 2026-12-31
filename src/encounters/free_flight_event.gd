@@ -34,6 +34,8 @@ var entry: UniversePos = null
 var by_gate: bool = false
 ## Returns the raiders of a raid still in play, `Array[Combatant]`; unset for the other kinds.
 var attackers: Callable = Callable()
+## The people that are after the player in it, "" when it is about somebody else.
+var hunts: StringName = &""
 var since_s: float = 0.0
 var most_s: float = 0.0
 ## Says how it has ended, "" while it goes on. A lambda: a `Callable` of a `RefCounted`'s method does not keep that alive.
@@ -55,6 +57,15 @@ func _init(p_kind: StringName, p_title: String, p_most_s: float, p_watch: Callab
 ## The raiders of it still in play.
 func raiders() -> Array[Combatant]:
 	return attackers.call() if attackers.is_valid() else ([] as Array[Combatant])
+
+
+## Where they are, World.
+func raider_places() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for c: Combatant in raiders():
+		if is_instance_valid(c.ship):
+			out.append(TierDirector.flying_position(c.ship))
+	return out
 
 
 func age_s() -> float:

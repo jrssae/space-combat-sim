@@ -115,7 +115,7 @@ func test_later_calls_add_more_and_what_is_not_there_is_dimmed() -> void:
 	assert_true(main.station_commands.run_payload("station:launch:alpha:5")["ok"])
 	assert_eq(main.station_commands.last_line, "Alpha 2 through 6, cleared to launch. Form up on your leader.")
 	assert_false(main.station_commands.run_payload("station:launch:alpha:1")["ok"], "one launch of a wing at a time")
-	assert_eq(main.station_commands.last_line, "Alpha Wing is in the bay. Launching now.")
+	assert_eq(main.station_commands.last_line, "Alpha Wing is still launching. Call again when they are clear.")
 	await _all_away()
 	main.wings.give_order(AiContext.Order.COVER_ME)
 	assert_true(main.station_commands.run_payload("station:launch:alpha:3")["ok"])

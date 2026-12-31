@@ -65,6 +65,8 @@ func test_a_big_ship_and_a_freighter_have_words_of_their_own() -> void:
 	await _fly(30.0, _welcomed)
 	assert_string_contains(_text(FreeFlightCalls.WELCOME), "You are clear to maneuver.")
 	assert_string_contains(_text(FreeFlightCalls.WELCOME), "Our fighters are standing by.")
+	assert_string_starts_with(_text(FreeFlightCalls.WELCOME), "%s, Babylon Control." % (main.ship as FlownCapital).ship_name)
+	assert_string_starts_with((main.ship as FlownCapital).ship_name, "EAS ")
 	remove_child(main)
 	main.free()
 	await _start(&"saturn_3_freighter")
@@ -84,13 +86,38 @@ func test_a_lost_pilot_reads_who_did_it_and_hears_of_the_next_ship_and_the_raid_
 	_shoot_down(main.combatant, raider.ship, raider.faction)
 	await wait_physics_frames(3)
 	assert_eq(_status(), "DESTROYED BY %s" % raider.display_name.to_upper())
-	await _fly(3.0, func() -> bool: return _director().events.is_free())
-	assert_true(_director().events.is_free())
-	assert_eq(_director().events.past[-1].how, FreeFlightEvent.LOST, "lost, not won")
+	assert_false(_director().events.is_free(), "the raiders wait for the next one")
 	await _fly(20.0, func() -> bool: return not _text(FreeFlightCalls.LOSS).is_empty())
 	assert_string_contains(_text(FreeFlightCalls.LOSS), "is down. A replacement is launching.")
 	assert_eq(_text(FreeFlightCalls.RAID_OVER), "", "nobody says that he is clear")
 	assert_has(Array(main.pause_menu.tally_source.call()), "Ships lost: 1")
+
+
+func test_with_no_raid_to_come_control_promises_no_call_and_warns_of_none() -> void:
+	for ship: StringName in [&"saturn_3_freighter", &"starfury_aurora"]:
+		await _start(ship)
+		if ship == &"starfury_aurora":
+			_director().disable()
+			main.launches.skip()
+		else:
+			Settings.set_value(&"encounters_enemy", false)
+		await _fly(60.0, _welcomed)
+		Settings.set_value(&"encounters_enemy", true)
+		var said_all: String = _text(FreeFlightCalls.WELCOME)
+		assert_string_contains(said_all, "{action:comms_menu}")
+		assert_false(said_all.containsn("raider"), said_all)
+		assert_false(said_all.contains("We will"), said_all)
+		remove_child(main)
+		main.free()
+
+
+func test_a_lost_capital_is_called_by_its_name() -> void:
+	await _start(&"ea_omega")
+	await _fly(5.0)
+	var ship_name: String = (main.ship as FlownCapital).ship_name
+	main.combatant.damageable.kill()
+	await _fly(30.0, func() -> bool: return not _text(FreeFlightCalls.LOSS).is_empty())
+	assert_string_contains(_text(FreeFlightCalls.LOSS), "We have lost the %s." % ship_name)
 
 
 func test_a_new_capital_stands_clear_of_the_last_ones_fire() -> void:

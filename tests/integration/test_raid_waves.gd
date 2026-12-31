@@ -124,12 +124,12 @@ func test_with_no_carrier_the_rest_comes_out_of_the_gate_and_the_raid_ends_as_on
 	await _swap(BIG)
 	await _fly(20.0, _is_said)
 	assert_string_contains("".join(_more()), "A second wave of raiders is coming out of the jumpgate.")
-	assert_gt(_director().in_transit, 0, "they wait for its vortex")
+	assert_gt(_director().ships.in_transit, 0, "they wait for its vortex")
 	for c: Combatant in _director().ships_of(e.index):
 		c.damageable.kill()
-	await _fly(15.0, func() -> bool: return _director().in_transit == 0)
+	await _fly(15.0, func() -> bool: return _director().ships.in_transit == 0)
 	assert_false(_director().events.is_free(), "not over while more are on their way")
-	await _fly(90.0, func() -> bool: return _director().in_transit == 0)
+	await _fly(90.0, func() -> bool: return _director().ships.in_transit == 0)
 	await _fly(3.0)
 	assert_between(_director().ships_of(e.index).size(), 6, 10, "with the two that came first 8 to 12")
 	for c: Combatant in _director().ships_of(e.index):

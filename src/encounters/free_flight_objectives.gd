@@ -127,7 +127,7 @@ func check() -> void:
 		event.objectives.sort_custom(func(a: EventObjective, b: EventObjective) -> bool: return _away(a) < _away(b))
 
 
-# Whether the player takes part in `event`: he is near one of its raiders or the ship `objective` is about, or has hit an enemy since it
+# Whether the player takes part in `event`: he is near one of its raiders, an enemy of the ship `objective` is about or the ship `objective` is about, or has hit an enemy since it
 # began. Being near Babylon 5 is no help to it.
 func _is_there(event: FreeFlightEvent, objective: EventObjective) -> bool:
 	if services.standing != null and services.standing.struck_foe_s >= event.since_s:
@@ -137,8 +137,8 @@ func _is_there(event: FreeFlightEvent, objective: EventObjective) -> bool:
 	var marker: Targetable = objective.marker()
 	if marker != null and not marker.station and _away(objective) <= NEAR_M:
 		return true
-	return event.raiders().any(func(c: Combatant) -> bool:
-		return is_instance_valid(c.ship) and TierDirector.flying_position(c.ship).distance_to(services.ship.global_position) <= NEAR_M)
+	var foes: PackedVector3Array = objective.foes.call() if objective.foes.is_valid() else event.raider_places()
+	return Array(foes).any(func(at: Vector3) -> bool: return at.distance_to(services.ship.global_position) <= NEAR_M)
 
 
 func _all() -> Array[EventObjective]:
@@ -246,11 +246,11 @@ func _on_ended(event: FreeFlightEvent) -> void:
 	for objective: EventObjective in event.objectives:
 		if objective.state == ObjectiveBook.ACTIVE:
 			objective.joined = objective.joined or _is_there(event, objective)
-			_finish(objective, objective.result.call(event.how))
+			_finish(objective, objective.result.call(event.how), objective.is_told.is_valid() and objective.is_told.call(event.how))
 
 
-# Its line on the HUD, and a waypoint the pilot had set on it goes.
-func _finish(objective: EventObjective, state: StringName) -> void:
+# Its line on the HUD, and a waypoint the pilot had set on it goes. The ship he helped thanks him, unless its end is `told` already.
+func _finish(objective: EventObjective, state: StringName, told: bool = false) -> void:
 	if state == ObjectiveBook.DONE and objective.needs_him and not objective.joined:
 		state = &""  # it came through without him
 	objective.state = state if not state.is_empty() else ObjectiveBook.HIDDEN
@@ -259,7 +259,7 @@ func _finish(objective: EventObjective, state: StringName) -> void:
 		notes.append({"text": str(lines[String(state)]).format({"text": objective.text()}), "until_s": from_s + float(lines["ended_s"])})
 		settled.emit(objective, state)
 		var saved := instance_from_id(objective.target_id) as Targetable if is_instance_id_valid(objective.target_id) else null
-		if state == ObjectiveBook.DONE and objective.needs_him and saved != null and not saved.station and services.standing != null:
+		if state == ObjectiveBook.DONE and objective.needs_him and not told and saved != null and not saved.station and services.standing != null:
 			services.standing.thank(saved)
 	objective.asked = false
 	var waypoint: HudWaypoint = services.target_menu.waypoint if services.target_menu != null else null

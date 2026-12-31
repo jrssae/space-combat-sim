@@ -122,23 +122,23 @@ func test_a_patrol_demoted_mid_route_finishes_it_in_the_tier_and_is_released() -
 	var seen_near: Dictionary = {}  # a patrol ship flown in Jolt near the player at some point
 	var last: Array[Dictionary] = [{}]  # each patrol ship's last look: [tier row, its row's range from the player]
 	var released_in_tier: Array[String] = []
-	var released: Array[int] = [director.ships_released]
+	var released: Array[int] = [director.ships.released_count]
 	await _fly(360.0, func() -> bool:
 		var now: Dictionary = {}
-		for entry: Dictionary in director._own:
+		for entry: Dictionary in director.ships.own:
 			if entry["kind"] != &"patrol" or not is_instance_valid(entry["combatant"]):
 				continue
 			var c: Combatant = entry["combatant"]
-			now[c] = [c.ship.is_tier_parked(), director._local_position(c).distance_to(main.ship.global_position)]
+			now[c] = [c.ship.is_tier_parked(), TierDirector.flying_position(c.ship).distance_to(main.ship.global_position)]
 			if not c.ship.is_tier_parked():
 				seen_near[c] = true
-		var more_released: bool = director.ships_released > released[0]
-		released[0] = director.ships_released
+		var more_released: bool = director.ships.released_count > released[0]
+		released[0] = director.ships.released_count
 		for c: Combatant in last[0]:
 			var look: Array = last[0][c]
 			# Gone back to its pool (not destroyed) from the tier inside the 40 km release: for its route's end.
 			if not now.has(c) and more_released and bool(look[0]) and seen_near.has(c) \
-					and float(look[1]) < EncounterDirector.RELEASE_M:
+					and float(look[1]) < EncounterShips.RELEASE_M:
 				released_in_tier.append(c.display_name)
 		last[0] = now
 		return not released_in_tier.is_empty())
@@ -248,16 +248,16 @@ func test_the_release_check_looks_only_at_the_directors_own_ships() -> void:
 	main = await _make_main(true)
 	assert_true(_director().start(_raid(false, 2)))
 	var own: int = _director().alive_count()
-	_director().check_releases()
-	assert_eq(_director().check_work, own)
+	_director().ships.check_releases()
+	assert_eq(_director().ships.check_work, own)
 	# Ships in play that are not the encounters' cost the check nothing.
 	var others: int = main.ships.free_count(ShipPool.DEFAULT_TYPE)
 	for i: int in others:
 		main.ships.acquire("OTHER %d" % (i + 1), main.world.to_universe(Vector3(0.0, 2000.0, -3000.0 - 100.0 * i)))
 	assert_gt(main.ships.in_use_count(), own)
-	_director().check_releases()
-	assert_eq(_director().check_work, own, "the same work with %d more ships in play" % others)
-	gut.p("release check: %d units for %d own ships, %d ships in play" % [_director().check_work, own,
+	_director().ships.check_releases()
+	assert_eq(_director().ships.check_work, own, "the same work with %d more ships in play" % others)
+	gut.p("release check: %d units for %d own ships, %d ships in play" % [_director().ships.check_work, own,
 			main.ships.in_use_count()])
 
 

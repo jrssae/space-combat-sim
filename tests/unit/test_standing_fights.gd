@@ -74,6 +74,15 @@ func test_his_kin_ask_him_in_against_an_enemy_he_shares() -> void:
 	assert_eq(_said(raid, 2.0, EA), [], "a second enemy brings no second call")
 
 
+func test_nobody_asks_the_pilot_they_are_after_to_join_in() -> void:
+	var fight: Array[StandingFights.Party] = [_party(EA, 0.0, true), _party(Factions.RAIDERS, 4000.0, true)]
+	var hunters: Array[StringName] = [Factions.RAIDERS]
+	assert_eq(fights.step(fight, EA, REACH_M, OVER_S, 1.0, EA, hunters).size(), 0)
+	assert_eq(fights.step(fight, EA, REACH_M, OVER_S, 2.0, EA).size(), 0, "nor once that raid is over: it is the same fight")
+	fights.forget()
+	assert_eq(fights.step(fight, EA, REACH_M, OVER_S, 3.0, EA).size(), 1, "one they have among themselves")
+
+
 func test_a_change_of_ship_in_the_fight_brings_the_call_of_his_new_kin() -> void:
 	var near: Array[StandingFights.Party] = [_party(&"narn", 0.0, true), _party(&"centauri", 4000.0, true)]
 	assert_eq(_said(near, 1.0, EA).size(), 2)

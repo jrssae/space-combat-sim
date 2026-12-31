@@ -36,6 +36,23 @@ static func of(services: GameServices) -> FreeFlightEvents:
 	return director.events if is_instance_valid(director) and is_instance_valid(director.events) else null
 
 
+## Whether Babylon 5 is under attack in the scene of `services`: raiders after somebody else near it are no attack on it. Where free flight
+## keeps no events nobody can tell, so it may be.
+static func station_attacked(services: GameServices) -> bool:
+	var events: FreeFlightEvents = of(services)
+	return events == null or events.open.any(func(e: FreeFlightEvent) -> bool: return e.kind == FreeFlightEvent.STATION_RAID)
+
+
+## The peoples that are after the player in the scene of `services` now.
+static func hunters(services: GameServices) -> Array[StringName]:
+	var out: Array[StringName] = []
+	var events: FreeFlightEvents = of(services)
+	for event: FreeFlightEvent in events.open if events != null else ([] as Array[FreeFlightEvent]):
+		if not event.hunts.is_empty():
+			out.append(event.hunts)
+	return out
+
+
 ## What the console adds when it forces an event during another; "" when none is in progress.
 static func note(services: GameServices) -> String:
 	var events: FreeFlightEvents = of(services)

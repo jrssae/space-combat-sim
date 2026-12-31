@@ -9,13 +9,15 @@ extends Node
 ## encounter or a raid on the station is in progress no other starts, and one that comes due is dropped; the wait for the next, its plan's gap
 ## (1 to 3 minutes at the default interval), begins when the event is over. The first is a raid, a minute after the pilot has the controls.
 ## Patrols and civilian traffic are no events and take no raid's turn. One that cannot start (the cap, or its pool spent) gives way to another kind
-## that can. A pools file with `station_run` (free flight) puts the traffic on the station's run from the jumpgate
+## that can, and waits only when none fits. A pools file with `station_run` (free flight) puts the traffic on the station's run from the jumpgate
 ## (`StationTraffic.lane_event`; the run keeps its own civilians going too) and builds its ships on top of what the station's
 ## raids and wings reserve; `station_raid_share` sends that share of the raids at the station, its wings scrambled against them.
 ##
-## Cost (AC16): a tick only compares the clock with the next event's time; once a second the release check looks at its own ships alone.
+## Cost (AC16): a tick only compares the encounter clock with the next event's time; the release check (`EncounterShips`) runs once a
+## second over the director's own ships (at most the cap), never over every ship in play (`check_work`).
 ##
-## Encounters run only when asked for (D58): the menu's request turns them on at load, else the console's `encounters on` (a hitch).
+## Encounters run only when asked for (D58): the menu's request turns them on at load; every other run keeps them off
+## until the console's `encounters on`, which builds the pools then (a hitch, for debugging).
 ##
 ## The jumpgate (M6-T14): a pools file's `gate` table (`EncounterPlan.gate_use`) sends a share of each kind's events through the
 ## scene's gate while the player is within `GATE_REACH_M` of it: arrivals come out of its blue vortex (raiders instead of a jump
@@ -34,10 +36,6 @@ extends Node
 ## A director sits in any scenario with a pools file here, named after the scenario.
 const POOLS_DIR: String = "res://data/encounters/"
 const NODE_NAME: StringName = &"EncounterDirector"
-## A ship this far from the player goes back to its pool.
-const RELEASE_M: float = 40000.0
-## A raider farther than this from the player has flown off (raids arrive 6 to 12 km out): it holds no slot under the cap.
-const FLOWN_OFF_M: float = 20000.0
 const CHECK_S: float = 1.0
 ## A raid goes for a civilian at most this far from the player.
 const CIVILIAN_REACH_M: float = 20000.0
@@ -60,7 +58,6 @@ const STATION_RAID_REACH_M: float = 25000.0
 const STATION_STANDOFF_M: float = 3000.0
 
 signal event_started(event: EncounterEvent)
-signal ship_released(combatant: Combatant)
 
 var services: GameServices = null
 ## Ships to build a type when encounters turn on, and the kinds' weights (the pools file).
@@ -89,18 +86,15 @@ var waiting: EncounterEvent = null
 var _try_in_s: float = 0.0
 var last_event: EncounterEvent = null
 var events_started: int = 0
-var ships_released: int = 0
-## Ships the last release check looked at (its work count), and checks so far.
-var check_work: int = 0
-var checks: int = 0
+## Its own ships in play, and the check that gives them back to their pools.
+var ships: EncounterShips = null
 ## Milliseconds the pools took to build.
 var build_ms: int = 0
 var jumps: JumpPointPool = null
 ## The pools file's `gate` table (`EncounterPlan.parse_gate_shares`); empty for none.
 var gate_shares: Dictionary = {}
-## Events that used the gate so far, and ships waiting for the arrival vortex (counted against the cap).
+## Events that used the gate so far.
 var gate_events: int = 0
-var in_transit: int = 0
 ## The pools file's share of raids sent at the station, and whether traffic flies the station's run (M7-T56).
 var station_raid_share: float = 0.0
 var station_run: bool = false
@@ -117,8 +111,6 @@ var raids: RaidWaves = RaidWaves.new(self)
 
 var _placer: EncounterPlacer = null
 var _check_in_s: float = 0.0
-# One entry a ship in play: {combatant, brain, path (BehaviourFollowPath or null), index, kind}.
-var _own: Array[Dictionary] = []
 
 
 ## The pools file for `scenario_id`, or "" when it has none.
@@ -135,6 +127,7 @@ static func create(p_services: GameServices, path: String) -> EncounterDirector:
 	var director := EncounterDirector.new()
 	director.name = NODE_NAME
 	director.services = p_services
+	director.ships = EncounterShips.new(p_services)
 	director.pools_path = path
 	director.seed_value = p_services.scenario_seed
 	director.pools = parsed["pools"]
@@ -159,11 +152,11 @@ func _ready() -> void:
 	services.effects.add_child(jumps)
 	jumps.prepare(JUMP_POINTS)
 	_placer = EncounterPlacer.new(services)
-	_placer.on_placed = _on_placed
-	_placer.on_transit = _on_transit
-	_placer.release_ship = _release_ship
+	_placer.on_placed = func(entry: Dictionary) -> void: ships.own.append(entry)
+	_placer.on_transit = func(change: int) -> void: ships.in_transit += change
+	_placer.release_ship = ships.release_ship
 	raids.placer = _placer
-	services.director.ship_destroyed.connect(_on_ship_destroyed)
+	services.director.ship_destroyed.connect(ships.forget)
 	events.ended.connect(func(_event: FreeFlightEvent) -> void: _rest())
 	FreeFlightTally.create(services, events, FreeFlightObjectives.create(services, events))
 	EncounterConsole.register(self)
@@ -211,22 +204,16 @@ func cap() -> int:
 
 ## The encounters' ships in play.
 func alive() -> Array[Combatant]:
-	var out: Array[Combatant] = []
-	for entry: Dictionary in _own:
-		out.append(entry["combatant"])
-	return out
+	return ships.alive()
 
 
 func alive_count() -> int:
-	return _own.size()
+	return ships.own.size()
 
 
 ## Ships in play of one kind (raid, patrol, traffic).
 func alive_of(kind: StringName) -> int:
-	var n: int = 0
-	for entry: Dictionary in _own:
-		n += 1 if entry["kind"] == kind else 0
-	return n
+	return ships.alive_of(kind)
 
 
 ## Seconds of encounter time to the next event (0 while one waits).
@@ -244,7 +231,7 @@ func _physics_process(delta: float) -> void:
 	_check_in_s -= delta
 	if _check_in_s <= 0.0:
 		_check_in_s = CHECK_S
-		check_releases()
+		ships.check_releases()
 
 
 # At most one event a tick: the one waiting, tried again every `CHECK_S`, else the next once its time has come.
@@ -339,7 +326,7 @@ func start(e: EncounterEvent) -> bool:
 	var station: Station = raids.station_of(e)
 	if e.kind == &"raid":
 		raids.fit(e, station)
-	var admitted: int = EncounterPlan.admit(in_play(), e.count(), cap())
+	var admitted: int = EncounterPlan.admit(ships.in_play(), e.count(), cap())
 	if admitted == 0:
 		return false
 	if admitted < e.count():
@@ -401,11 +388,7 @@ func send(e: EncounterEvent, types: Array[StringName], station: Station, target:
 
 ## The ships in play that event `index` sent.
 func ships_of(index: int) -> Array[Combatant]:
-	var out: Array[Combatant] = []
-	for entry: Dictionary in _own:
-		if entry["index"] == index and _still_ours(entry):
-			out.append(entry["combatant"])
-	return out
+	return ships.of_event(index)
 
 
 func _started(e: EncounterEvent) -> void:
@@ -415,48 +398,9 @@ func _started(e: EncounterEvent) -> void:
 	event_started.emit(e)
 
 
-## Looks at the director's own ships (never every ship in play): one gone from play is forgotten, one 40 km from the
-## player or at its route's end goes back to its pool, and the engine voices are re-ranked once after releases.
-func check_releases() -> void:
-	checks += 1
-	check_work = 0
-	var player_at: Vector3 = services.ship.global_position
-	var released: bool = false
-	for i: int in range(_own.size() - 1, -1, -1):
-		check_work += 1
-		var entry: Dictionary = _own[i]
-		var c: Combatant = entry["combatant"]
-		if not _still_ours(entry):
-			_own.remove_at(i)
-			continue
-		var path := entry["path"] as BehaviourFollowPath
-		var route_done: bool = path != null and path.phase == BehaviourFollowPath.Phase.DONE
-		if route_done or _local_position(c).distance_to(player_at) > RELEASE_M:
-			_release_at(i)
-			released = true
-	if released:
-		services.audio.reallocate_engines()
-
-
 ## Returns every encounter ship to its pool now (the console's `clear`). Returns how many.
 func release_all() -> int:
-	var n: int = _own.size()
-	for i: int in range(_own.size() - 1, -1, -1):
-		if _still_ours(_own[i]):
-			_release_at(i)
-		else:
-			_own.remove_at(i)
-	if n > 0:
-		services.audio.reallocate_engines()
-	return n
-
-
-## The route a ship of the encounters flies, or null (a raider, or not one of them).
-func path_of(combatant: Combatant) -> BehaviourFollowPath:
-	for entry: Dictionary in _own:
-		if entry["combatant"] == combatant:
-			return entry["path"]
-	return null
+	return ships.release_all()
 
 
 # --- placing ----------------------------------------------------------------------------------------------------
@@ -465,26 +409,6 @@ func path_of(combatant: Combatant) -> BehaviourFollowPath:
 ## The civilian hulls this scenario's traffic draws from: the catalogue's pool and the `traffic_only` hulls the pools file lists.
 func traffic_types() -> Array[StringName]:
 	return ShipCatalog.traffic_types(pools)
-
-
-## What counts against the cap (its budget is ships in Jolt near the player): the encounters' own ships in the fight and those
-## waiting for the gate. A ship in the low-attention tier (a cheap native row far out), a raider docked aboard its carrier, or one
-## that has flown off beyond `FLOWN_OFF_M` (going home before its release at 40 km) holds no slot; nor do civilians that joined
-## the station's run (bounded by their pools): the schedule stalled behind them.
-func in_play() -> int:
-	var n: int = in_transit
-	var player_at: Vector3 = services.ship.global_position if services != null and services.ship != null else Vector3.ZERO
-	for entry: Dictionary in _own:
-		var c: Combatant = entry["combatant"]
-		if not is_instance_valid(c.ship):
-			n += 1
-		elif c.ship.has_meta(CarrierDock.DOCKED_META) or c.ship.has_meta(TierDirector.TIER_META):
-			continue
-		elif entry["kind"] == &"raid" and _local_position(c).distance_to(player_at) > FLOWN_OFF_M:
-			continue
-		else:
-			n += 1
-	return n
 
 
 # The station's traffic, when the scene has the station and its lanes: traffic events fly its run.
@@ -499,19 +423,13 @@ func _lane() -> StationTraffic:
 func _raid_target(e: EncounterEvent) -> Combatant:
 	if not e.at_civilian:
 		return null
-	var player_at: Vector3 = services.ship.global_position
-	var near: Array[Combatant] = []
-	for entry: Dictionary in _own:
-		var c: Combatant = entry["combatant"]
-		if entry["kind"] == &"traffic" and _still_ours(entry) and CivilianWatch.is_prey(services, c) \
-				and _local_position(c).distance_to(player_at) <= CIVILIAN_REACH_M:
-			near.append(c)
+	var near: Array[Combatant] = ships.prey(CIVILIAN_REACH_M)
 	var lane: StationTraffic = _lane()
 	if lane != null:
 		for c: Combatant in lane.ships():
 			var state: StringName = lane.state_of(c)
 			if (state == &"transit" or state == &"leave") and CivilianWatch.is_prey(services, c) \
-					and _local_position(c).distance_to(player_at) <= CIVILIAN_REACH_M:
+					and ships.from_player_m(c) <= CIVILIAN_REACH_M:
 				near.append(c)
 	if near.is_empty():
 		return null
@@ -528,7 +446,7 @@ func _reference_rest() -> Vector3:
 
 
 func _anchor_of(e: EncounterEvent, target: Combatant) -> UniversePos:
-	var at: Vector3 = _local_position(target) if target != null else services.ship.global_position
+	var at: Vector3 = TierDirector.flying_position(target.ship) if target != null else services.ship.global_position
 	return services.world.to_universe(at)
 
 
@@ -545,55 +463,3 @@ func _gate_for(_e: EncounterEvent) -> Jumpgate:
 ## The callsign a civilian of `type` with no name list calls in under: its catalogue `callsign`.
 static func civilian_callsign(type: StringName) -> String:
 	return EncounterPlacer.civilian_callsign(type)
-
-
-func _on_placed(entry: Dictionary) -> void:
-	_own.append(entry)
-
-
-func _on_transit(change: int) -> void:
-	in_transit += change
-
-
-# A departing ship went through the gate: back to its pool, if it still flies for the encounters.
-func _release_ship(c: Combatant, brain: PilotBrain) -> void:
-	for i: int in _own.size():
-		if _own[i]["combatant"] == c and _own[i]["brain"] == brain and _still_ours(_own[i]):
-			_release_at(i)
-			services.audio.reallocate_engines()
-			return
-
-
-# --- releasing --------------------------------------------------------------------------------------------------
-
-
-# Whether the entry's ship is still flying for the encounters: a destroyed ship went back to its pool and may already fly
-# for someone else (a new brain).
-func _still_ours(entry: Dictionary) -> bool:
-	var c: Combatant = entry["combatant"]
-	return is_instance_valid(c.ship) and c.driver != null and c.driver.brain == entry["brain"]
-
-
-func _release_at(i: int) -> void:
-	var c: Combatant = _own[i]["combatant"]
-	_own.remove_at(i)
-	if ShipCatalog.is_civilian(services.ships.type_of(c)):
-		c.targetable.broadcast_range_m = 0.0
-	services.ships.release(c)
-	ships_released += 1
-	ship_released.emit(c)
-
-
-func _on_ship_destroyed(combatant: Combatant, _info: HitInfo) -> void:
-	for i: int in _own.size():
-		if _own[i]["combatant"] == combatant:
-			if ShipCatalog.is_civilian(services.ships.type_of(combatant)):
-				combatant.targetable.broadcast_range_m = 0.0
-			_own.remove_at(i)
-			return
-
-
-# Where a ship flies now in the World frame: its tier row's place while it is in the low-attention tier.
-func _local_position(c: Combatant) -> Vector3:
-	var pose: Array = TierDirector.row_pose(c.ship)
-	return (pose[0] as Transform3D).origin if not pose.is_empty() else c.ship.global_position

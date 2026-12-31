@@ -72,7 +72,7 @@ func station_of(e: EncounterEvent) -> Station:
 ## already, or no raider is free now).
 func reinforce(e: EncounterEvent, station: Station, target: Combatant) -> StringName:
 	var ships: ShipPool = _director.services.ships
-	var more: int = mini(wanted(e) - e.count(), mini(_director.cap() - _director.in_play(), ships.free_count(ShipPool.DEFAULT_TYPE)))
+	var more: int = mini(wanted(e) - e.count(), mini(_director.cap() - _director.ships.in_play(), ships.free_count(ShipPool.DEFAULT_TYPE)))
 	if more <= 0:
 		return &""
 	var wave: EncounterEvent = _director.plan.wave_of(e, more)

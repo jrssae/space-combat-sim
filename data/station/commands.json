@@ -10,7 +10,7 @@
     "launch_all": "{WINGS}, cleared to launch.",
     "launch_hold": "{WING} Wing, hold. Your launch lane is blocked.",
     "launch_flying": "Negative. {WING} Wing is already out.",
-    "launch_bay": "{WING} Wing is in the bay. Launching now.",
+    "launch_bay": "{WING} Wing is still launching. Call again when they are clear.",
     "launch_none": "Negative. All wings are already out.",
     "launch_refused": "Unable to launch {WING} Wing.",
     "recall": "All fighters: return to Babylon 5 and dock.",

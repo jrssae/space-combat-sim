@@ -100,7 +100,7 @@ func _watch(s: Station) -> void:
 
 
 func _call_attack() -> void:
-	if not _attack_called:
+	if not _attack_called and FreeFlightEvents.station_attacked(services):
 		_attack_called = _call_out(&"under_attack")
 
 

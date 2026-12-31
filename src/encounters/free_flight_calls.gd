@@ -61,9 +61,16 @@ func _welcome() -> void:
 	if nav.is_empty() or not is_on_air():
 		return
 	var craft: String = _craft()
-	_say(WELCOME, SPEAKER, _line("welcome", craft, {"you": services.standing.his_name(), "nav": nav}))
+	_say(WELCOME, SPEAKER, _line("welcome", _in_peace("welcome", craft), {"you": services.standing.his_name(), "nav": nav}))
 	var wing: String = services.station_commands.own_wing() if craft == "fighter" else ""
-	_say(WELCOME, SPEAKER, _line("standing_by", craft if craft != "fighter" or not wing.is_empty() else "ship", {"wing": wing.capitalize()}))
+	_say(WELCOME, SPEAKER, _line("standing_by", _in_peace("standing_by", craft if craft != "fighter" or not wing.is_empty() else "ship"), {"wing": wing.capitalize()}))
+
+
+# `key` of `table`, or its line for a flight in which no raid can come: Control promises no call and warns of nobody then.
+func _in_peace(table: String, key: String) -> String:
+	var director: EncounterDirector = services.encounter_director
+	var quiet: bool = not director.on or not director.kind_on(&"raid")
+	return key + "_quiet" if quiet and lines[table].has(key + "_quiet") else key
 
 
 # "ship" for a big one, "freighter" or "fighter": what the player flies.
@@ -78,7 +85,7 @@ func _on_player_died() -> void:
 	if not is_on_air():
 		return
 	var raid: bool = events.open.any(func(e: FreeFlightEvent) -> bool: return not e.raiders().is_empty())
-	_say(LOSS, SPEAKER, _line("loss", _craft() + ("_raid" if raid else ""), {"you": services.standing.his_name()}))
+	_say(LOSS, SPEAKER, _line("loss", _craft() + ("_raid" if raid else ""), {"you": services.standing.his_name(), "ship": StandingCalls.named(services.standing.his_name())}))
 	queue.hurry(String(LOSS))
 
 
@@ -122,8 +129,14 @@ func raid_text(event: FreeFlightEvent) -> String:
 	elif event.entry != null:
 		from = services.world.universe_to_local(event.entry)
 	var fill: Dictionary = _fill(event)
-	fill["km"] = maxi(roundi(from.distance_to(services.ship.global_position) / 1000.0), 1)
+	fill["km"] = kilometers(from.distance_to(services.ship.global_position))
 	return _line("raid", about + "_gate" if event.by_gate and lines["raid"].has(about + "_gate") else about, fill)
+
+
+## `meters` as Control says it: "8 kilometers", at least "1 kilometer".
+static func kilometers(meters: float) -> String:
+	var km: int = maxi(roundi(meters / 1000.0), 1)
+	return "%d kilometer%s" % [km, "" if km == 1 else "s"]
 
 
 ## Says `text`, what `raid_text` gave: before whatever else waits.
@@ -160,7 +173,7 @@ static func _about(event: FreeFlightEvent) -> String:
 
 
 func _fill(event: FreeFlightEvent) -> Dictionary:
-	return {"you": services.standing.his_name(), "ship": "the " + event.about}
+	return {"you": services.standing.his_name(), "ship": StandingCalls.named(event.about)}
 
 
 func _line(table: String, key: String, fill: Dictionary) -> String:
