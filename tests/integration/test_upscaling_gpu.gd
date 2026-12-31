@@ -39,6 +39,7 @@ func before_each() -> void:
 	ghost = Camera3D.new()
 	ghost.fov = 75.0
 	ghost.far = 50000.0
+	ghost.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child_autofree(ghost)
 	AntiAliasingMode.apply(root, AntiAliasingMode.OFF)
 
