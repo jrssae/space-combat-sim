@@ -185,6 +185,6 @@ func test_new_game_offers_to_continue_under_the_mission_left() -> void:
 			{"id": &"civilian_escort", "title": "Civilian escort", "briefing": "Escort."}]
 	page.setup_new_game(missions, _saved())
 	assert_eq(page.option_ids(), [&"tutorial", &"continue_tutorial", &"civilian_escort"] as Array[StringName])
-	assert_eq(page.button_of(&"continue_tutorial").text, "Continue from the raid's start")
+	assert_eq(page.button_of(&"continue_tutorial").text, "Tutorial: continue from the raid's start")
 	assert_eq(page.continued(&"continue_tutorial"), &"tutorial")
 	assert_eq(page.continued(&"tutorial"), &"", "the mission's own entry starts it afresh")

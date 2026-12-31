@@ -338,3 +338,96 @@ func test_defaults_also_puts_back_a_free_look_tuned_apart_by_an_older_file() -> 
 	await _reset(page)
 	assert_eq(settings.get_value(&"mouse_sensitivity"), 1.0)
 	assert_eq(settings.get_value(&"mouse_look_ratio"), 1.0)
+
+
+# --- The menu text size by mouse, which moves the row under the pointer -----------------------------------------------
+
+
+# The left button on the slider: down at `from` (its share of the width), a move to each of `through`, and up.
+func _drag(slider: HSlider, from: float, through: Array[float], between: Callable) -> void:
+	var at := func(share: float) -> Vector2: return slider.global_position + slider.size * Vector2(share, 0.5)
+	var button := InputEventMouseButton.new()
+	button.button_index = MOUSE_BUTTON_LEFT
+	button.pressed = true
+	button.position = at.call(from)
+	get_viewport().push_input(button, true)
+	for share: float in through:
+		var motion := InputEventMouseMotion.new()
+		motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+		motion.position = at.call(share)
+		motion.relative = Vector2(5.0, 0.0)
+		get_viewport().push_input(motion, true)
+		await get_tree().process_frame
+		between.call()
+	button = button.duplicate()
+	button.pressed = false
+	get_viewport().push_input(button, true)
+	await get_tree().process_frame
+
+
+func test_the_menu_text_size_is_applied_when_the_mouse_lets_go() -> void:
+	var page: SettingsScreen = await _video_in_the_window()
+	var slider := page.control_of(MenuText.SETTING) as HSlider
+	var shown: Array[String] = []
+	await _drag(slider, 0.35, [0.5, 0.7, 0.8] as Array[float], func() -> void:
+		assert_eq(settings.get_value(MenuText.SETTING), 24, "nothing changes under the pointer")
+		shown.append(page.value_text(MenuText.SETTING)))
+	assert_eq(shown.size(), 3)
+	assert_true(shown[0] != shown[1] and shown[1] != shown[2], "the number follows the mouse: %s" % [shown])
+	assert_eq(str(settings.get_value(MenuText.SETTING)), shown[2], "and is what letting go applies")
+	await _focus_on(page, MenuText.SETTING)
+	var before: int = settings.get_value(MenuText.SETTING)
+	await _pad(&"ui_left")
+	assert_eq(settings.get_value(MenuText.SETTING), before - 1, "a step by the pad or a key counts at once")
+
+
+func test_another_slider_still_counts_while_the_mouse_moves_it() -> void:
+	var page: SettingsScreen = await _video_in_the_window()
+	var seen: Array[float] = []
+	await _drag(page.control_of(&"particle_density") as HSlider, 0.9, [0.6, 0.3] as Array[float], func() -> void:
+		seen.append(float(settings.get_value(&"particle_density"))))
+	assert_gt(seen[0], seen[1])
+
+
+func _video_in_the_window() -> SettingsScreen:
+	frame.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	frame.size = Vector2(1280.0, 720.0)
+	frame.position = Vector2(2000.0, 0.0)  # clear of the test runner's own window, which would take the clicks
+	var page: SettingsScreen = MenuScreens.settings_screen(&"video") as SettingsScreen
+	page.settings = settings
+	frame.push_screen(page)
+	await wait_process_frames(3)
+	return page
+
+
+func _focus_on(page: SettingsScreen, key: StringName) -> void:
+	page.control_of(key).grab_focus()
+	await wait_process_frames(1)
+
+
+# --- How the pages look -----------------------------------------------------------------------------------------------
+
+
+func test_a_page_with_one_section_has_no_heading() -> void:
+	for case: Array in [[&"video", 0], [&"audio", 0], [&"controls", 2], [&"gameplay", 2], [&"camera_hud", 2]]:
+		var page: SettingsScreen = MenuScreens.settings_screen(case[0]) as SettingsScreen
+		page.settings = settings
+		frame.push_screen(page)
+		var headings: Array = page.get_children().filter(func(child: Node) -> bool: return child is Label and (child as Label).theme_type_variation == &"Heading")
+		assert_eq(headings.size(), case[1], String(case[0]))
+		frame.go_back()
+
+
+func test_a_switch_that_is_off_has_an_outlined_track() -> void:
+	var switch := screen.control_of(&"invert_y") as CheckButton
+	var off := switch.get_theme_icon(&"unchecked") as DPITexture
+	var on := switch.get_theme_icon(&"checked") as DPITexture
+	assert_not_null(off, "the menus' own")
+	assert_eq(off.get_size(), on.get_size())
+	assert_string_contains(off.get_source(), "fill='none' stroke='#fff' stroke-width='2'")
+	assert_gte(switch.get_theme_color(&"button_unchecked_color").a, 0.8, "bright enough to see")
+
+
+func test_the_names_of_the_settings_say_what_they_set() -> void:
+	assert_eq(screen.row_text(&"encounter_max_ships"), "Encounter ship limit")
+	assert_eq(screen.row_text(&"pause_backdrop"), "Moving camera while paused")

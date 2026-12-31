@@ -53,7 +53,7 @@ and pause menu (§18.6, §18.27, §18.28, §18.34), the debrief (§18.7), the se
 | `debrief` | Game (T09) | `result` (`success`, `failure`), `reason`, `time` (`m:ss`), `kills`, `assists`, `wing_losses`, `shots_fired`, `shots_hit`, `accuracy` (`45%` or `no shots fired`), `objectives` (`id state, ...`); every key `none` until a mission ends |
 | `camera` | CameraRig (M1; T08 adds) | `mode` now also reads `cinematic` while a shot plays (setting it then picks the view after the shot), `shot` (the shot's id or `none`), `shot_time_s` |
 | `encounters` | EncounterDirector (T17), free flight only | `on`, `pools_built`, `seed`, `interval_s`, `max_ships`, `alive`, `raiders`, `patrol`, `traffic`, `next_index`, `next_in_s`, `waiting`, `started`, `released`, `last_event`, `check_work`, `build_ms` |
-| `pause_menu` | PauseMenu (T02) | `open`, `page` (the title of the page on top: `PAUSED`, `Settings`, a group's name such as `Controls`, `Controller mapping`, `Keyboard and mouse mapping`), `depth` (pages open, 1 is the pause list) |
+| `pause_menu` | PauseMenu (T02) | `open`, `page` (the page on top: `Paused`, `Settings`, a group's name such as `Controls`, `Controller mapping`, `Keyboard and mouse mapping`), `depth` (pages open, 1 is the pause list) |
 | `dialog` | CommsPanel (T06), only while a mission runs | whether a line shows, its id, callsign and text, lines queued, time left, lines shown |
 | `belts` | Main (T29) | `count`, `rocks`, `spheres`, `draw_groups` |
 | `target_menu` | TargetMenuDirector (T25) | open, the ring and its entries, the highlight, the target and waypoint as the HUD names them, the last pick, `focus` (T44) |
@@ -130,7 +130,7 @@ setting whose schema entry has an `arg` can be set so, `SettingsSchema.from_args
   arrows; `ShipListScreen.LIVERY_STEPS`) go through the highlighted ship's liveries, round at the ends. A ship has the choice when
   its manifest's `mesh.livery` names more than one (`FreeFlightLivery.choices`): the wings of a Starfury or a Thunderbolt, for those two also
   `unaffiliated` (the plain paint; the player flies alone), and the homes of the crew shuttle after its standard paint. The panel then shows `ShipLiveryView`: the painted hull from above
-  (`ShipPaintView`, a world of its own, one frame a change) left of the wireframe, the livery's name, and CHANGE LIVERY with its
+  (`ShipPaintView`, a world of its own, one frame a change) left of the wireframe, the livery's name, and Change livery with its
   controls. A pick belongs to the page until its ship is chosen, so going back drops it; then `free_flight_liveries` keeps it, one
   for each hull, and an unknown one falls back to the hull's usual. The player's number stays 1. `GameServices.livery_choice`
   (free flight only) lets `build_player` paint the ship; the fleet sandbox's list and every mission have no choice. On a fighter
@@ -208,7 +208,7 @@ start it. A shot playing, no ship or the setting off leave the still frame.
 ```
 FrontEnd root list   New game | Load game (disabled) | Free flight | Test scenarios | Settings | Quit; show_pad = show_right = false
 NewGameSelect        the missions of MissionCatalog.entries (a `mission` block); briefing beside the list; chosen -> mission request;
-                     a mission with a kept checkpoint has "Continue from <label>" under it -> Game.continue_mission;
+                     a mission with a kept checkpoint has "<its title>: continue from <label>" under it -> Game.continue_mission;
                      starting it afresh asks first
 TestScenarioSelect   MissionCatalog.test_scenarios (every other scenario but free_flight); text = "description" in
                      data/scenarios/<id>.json, name = its "title"; chosen -> sandbox request
@@ -218,14 +218,13 @@ SettingsSchema.GROUPS  gameplay (game, flight) | controls | camera_hud (camera, 
                      controls also has `pages`: pad (Controller mapping), keys (Keyboard and mouse mapping)
 MenuScreens          settings() -> SettingsGroupsScreen; settings_screen(group) -> SettingsScreen; mapping(device) -> ControlsScreen
 PauseMenu            Resume | Restart from <label> (a checkpoint; Restart then reads Restart whole mission) | Restart | (free flight:
-                     Change ship, three encounter switches) | Settings (the same SettingsGroupsScreen) | Quit to menu | Quit to desktop
+                     Change ship, three encounter switches) | Settings (the same SettingsGroupsScreen) | Quit to main menu | Quit to desktop
                      (`quit_game` Callable, unset: AppQuit.request()); a ConfirmScreen before each that ends the flight
 ```
 
 Both hosts push one `SettingsGroupsScreen`; choosing a group emits `push_requested` with its page, so the pause menu and the
 front end share the five groups with no code of their own. A group's `pages` are rows above its settings that push pages of their
-own: Controls opens on Controller mapping and Keyboard and mouse mapping, then the mouse sensitivity, the two inversions, the
-deadzones, and the hold times. A test fails when a menu entry falls in no group.
+own: Controls opens on the two mapping pages, then the mouse, the deadzones and the hold times. A test fails when a menu entry falls in no group.
 
 ### §18.31 The settings and controls menus and the audio buses as built (T03, T04)
 
@@ -236,7 +235,8 @@ SettingsMenuModel     pure: a toggle, slider or option list per entry
 SettingsScreen        Back at the left, Reset settings to defaults at the right (asks first; up from the first row is Back);
                       the entry's description on the right. A menu's change is written by itself: Settings.change, flush
 MenuText              the menus' type size: `menu_text_size` is the body text's, STEPS every other variation's distance from it
-ControlHelp           each action's group, name and explanation for the mapping pages (tested)
+ControlHelp           each action's group, name and explanation (tested); PadLegend.SHORT_NAMES has a few shorter
+BindingNames.KEYS     a key's printed name (`[`, `Page Down`), for the cells, messages and hints
 ControlEdit           pure: put (move or share), clear, reset one action's primary or alternate control
 BindingCapture        pure: the next press is the control, Shift and Ctrl too; a held B or Esc, or 6 s, cancels
 ControlsScreen        one mapping page (`device` pad or keys); views: list, profiles, question, save a copy
@@ -249,9 +249,9 @@ default_bus_layout    Master -> SFX, UI, Comms (radio); AudioBuses applies maste
 - **Mouse and focus are one.** A mouse that moves over a row gives it the focus (`MenuScreen.focus_on_motion`); one at rest does not. A
   settings row lights as a whole (`MenuRow`).
 - **Type size.** `MenuText` writes the setting (18 to 36) into the menus' one theme (`src/frontend/theme.tres`), so it is live on every
-  page; menu text takes a theme variation, never a size of its own, and never a smaller one to make it fit; widths that hold text go
-  through `MenuText.scaled`. The HUD never uses this theme. `test_menu_text_size.gd` walks every page at the smallest, default and
-  largest size in 1280x720 and 1920x1080: a new page goes in its walk.
+  page; menu text takes a theme variation (a caption is at most 4 px smaller), never a size of its own or a smaller one to make it
+  fit; widths that hold text go through `MenuText.scaled`. The HUD never uses this theme. `test_menu_text_size.gd` walks every page at the smallest, default and
+  largest size in 1280x720 and 1920x1080: a new page goes in its walk. By mouse the size changes when the slider is let go.
 - **A long text scrolls.** What the right panel has no room for, with its growing view (`fit_height`) at its smallest, scrolls in its own
   area (`ObjectivesPanel`, a `ScrollText`); the heading, the headline and the views (the wireframe, the painted hull with its livery line) stand
   still above it. `MenuFrame` scrolls it by the pad's right stick, the wheel anywhere over the panel, and Page Up and Page Down,
@@ -259,10 +259,10 @@ default_bus_layout    Master -> SFX, UI, Comms (radio); AudioBuses applies maste
   with them (`MenuScreen.text_keys` names the keys in the hint; Shift works on every page). A bar in the box's margin
   and the hint show only while there is more; a longer list has the same bar. Another entry or page starts at the top. Tests: `test_menu_text_scroll`.
 - **Two mapping pages, one profile.** Each lists the actions in groups with a primary and an alternate control of its own side, and takes
-  only its presses; the focused row's text stands under the list (`MenuScreen.wide`). The controller's has the layout row and
-  the diagram (in a tall window), the keyboard's the mouse's settings (`SettingsScreen.part_of`). LB and RB, or Page Up and Page Down, jump groups.
+  only its presses; the focused row's text and the keys that work on it stand under the list (`MenuScreen.wide`). The controller's has
+  the layout row and the diagram (in a tall window), the keyboard's the mouse's settings (`SettingsScreen.part_of`). LB and RB, or Page Up and Page Down, jump groups.
 - **A change is saved at once** (`ControlProfiles.change`): over the player's profile in use, or as a new `my_controls` when it is built in.
-  A control another action has opens a question: Move here, Use for both, Cancel.
+  A control another action has opens a question: Move here, Use for both, Cancel, explained under them.
 - **A press does nothing else.** It is swallowed; for 0.35 s after it the pause action of the same press does not close the page.
 - **`ui_*` stay.** Only `InputAdapter.ACTIONS` are listed and applied, so no change the page makes can unbind the menus.
 
@@ -342,14 +342,14 @@ native/src/voice_kernels.rs, voice_rows.rs   ScsSimCore.ships_near(centre, radiu
 ```
 MenuScreen.compact    the frame sizes every box to what the page shows: the start screen, New game, Free flight, the pause list
                       and ConfirmScreen are compact; Settings, Controls and the debrief keep the filled layout
-MenuFrame             _apply_compact_layout / _apply_filled_layout; COMPACT_WIDTH (options box), COMPACT_RIGHT_WIDTH;
-                      _sync_visibility(): a compact page shows no empty right panel, detail line or message
-PadDiagram            its legend is the menus' `Detail` text; `fitted(room)` shrinks the controller to `MIN_FIT` and is zero where the
+MenuFrame             _apply_compact_layout / _apply_filled_layout; _sync_visibility(): a compact page
+                      shows no empty right panel, detail line or message
+PadDiagram            its legend is the menus' `Small` text; `fitted(room)` shrinks the controller to `MIN_FIT` and is zero where the
                       legend has no room: the diagram then gives way. On a compact page its box is docked to the lower left corner
-ConfirmScreen         "Quit to desktop?" with No (first, focused) and Yes; B and No step back, Yes emits `confirmed`
+ConfirmScreen         "Quit to desktop?": No (first, focused) and B step back, Yes emits `confirmed`
 ```
 
 A compact page's description (New game's briefing or scene text, Free flight's note) sits in the right box (`MenuScreen.wide_right`: it takes
 all the width to the right margin), beside the options box, as tall as its text; a longer text scrolls (`ObjectivesPanel.set_fit_content(fit,
-max_height)`). `MenuFrame.detail_text()` still returns the page's own text for tests and the console. The options list is as tall as its buttons (its scroll container stops scrolling) unless the window cannot hold it. The UI is
-not scaled with the window, so at 4K a menu is small.
+max_height)`). `MenuFrame.detail_text()` still returns the page's own text.
+The options list is as tall as its buttons unless the window cannot hold it, then it scrolls.

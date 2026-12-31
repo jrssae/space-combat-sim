@@ -363,6 +363,12 @@ func test_the_loading_screen_follows_the_setting() -> void:
 	_report()
 
 
+func test_no_caption_is_much_smaller_than_the_text() -> void:
+	for variation: StringName in MenuText.STEPS:
+		assert_gte(MenuText.STEPS[variation], -4, String(variation))
+	assert_eq(PadDiagram.legend_px(), MenuText.body_px() - 4)
+
+
 func test_the_setting_goes_to_36() -> void:
 	assert_eq(_sizes(), [18, 24, 36] as Array[int])
 

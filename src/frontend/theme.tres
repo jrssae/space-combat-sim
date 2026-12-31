@@ -178,6 +178,14 @@ content_margin_top = 4.0
 content_margin_right = 8.0
 content_margin_bottom = 4.0
 
+; The switches: an outlined track with the knob at the left when off, a filled one with it at the right when on. White, for the
+; colors below to tint.
+[sub_resource type="DPITexture" id="switch_off"]
+_source = "<svg xmlns='http://www.w3.org/2000/svg' width='48' height='26'><rect x='1.5' y='1.5' width='45' height='23' rx='11.5' fill='none' stroke='#fff' stroke-width='2'/><circle cx='13' cy='13' r='6.5' fill='#fff'/></svg>"
+
+[sub_resource type="DPITexture" id="switch_on"]
+_source = "<svg xmlns='http://www.w3.org/2000/svg' width='48' height='26'><rect x='0.5' y='0.5' width='47' height='25' rx='12.5' fill='#fff'/><circle cx='35' cy='13' r='8' fill='#04120c'/></svg>"
+
 [sub_resource type="Gradient" id="grabber_ramp"]
 offsets = PackedFloat32Array(0.86, 0.94)
 colors = PackedColorArray(0.8, 1, 0.85, 1, 0.8, 1, 0.85, 0)
@@ -216,16 +224,16 @@ Button/styles/hover = SubResource("button_hover")
 Button/styles/normal = SubResource("button_normal")
 Button/styles/pressed = SubResource("button_pressed")
 CheckButton/colors/button_checked_color = Color(0.6, 1, 0.68, 1)
-CheckButton/colors/button_unchecked_color = Color(0.55, 1, 0.65, 0.6)
+CheckButton/colors/button_unchecked_color = Color(0.55, 1, 0.65, 0.85)
 CheckButton/colors/font_hover_pressed_color = Color(0.8, 1, 0.85, 1)
 CheckButton/colors/font_pressed_color = Color(0.7, 1, 0.78, 1)
+CheckButton/icons/checked = SubResource("switch_on")
+CheckButton/icons/unchecked = SubResource("switch_off")
 CheckButton/styles/focus = SubResource("button_focus")
 CheckButton/styles/hover = SubResource("button_hover")
 CheckButton/styles/hover_pressed = SubResource("button_hover")
 CheckButton/styles/normal = SubResource("button_normal")
 CheckButton/styles/pressed = SubResource("button_normal")
-Detail/base_type = &"Label"
-Detail/font_sizes/font_size = 18
 HSlider/icons/grabber = SubResource("slider_grabber")
 HSlider/icons/grabber_highlight = SubResource("slider_grabber_lit")
 HSlider/styles/grabber_area = SubResource("slider_fill")
@@ -238,9 +246,6 @@ Heading/font_sizes/font_size = 20
 Headline/base_type = &"Label"
 Headline/colors/font_color = Color(0.7, 1, 0.78, 1)
 Headline/font_sizes/font_size = 26
-Instruction/base_type = &"Label"
-Instruction/colors/font_color = Color(0.9, 1, 0.92, 1)
-Instruction/font_sizes/font_size = 30
 Label/colors/font_color = Color(0.55, 1, 0.65, 1)
 LineEdit/colors/font_color = Color(0.8, 1, 0.85, 1)
 LineEdit/styles/focus = SubResource("button_focus")

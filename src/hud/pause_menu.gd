@@ -1,7 +1,7 @@
 class_name PauseMenu
 extends CanvasLayer
 ## The pause menu (architecture §18, D57, Q15): Start (the `pause` action) in flight opens a `MenuFrame` over the game with
-## Resume, Restart, Settings (with Controls inside), Quit to menu and Quit to desktop (a yes/no before each that ends the flight); in free flight also
+## Resume, Restart, Settings (with Controls inside), Quit to main menu and Quit to desktop (a yes/no before each that ends the flight); in free flight also
 ## Change ship (M10-T98) and the three encounter switches of the Free flight page: they say whether more encounters come, and
 ## nothing in play leaves. The world pauses while it is open; the menu itself keeps running.
 ##
@@ -17,7 +17,7 @@ const ENTRIES: Array[Dictionary] = [
 	{"id": &"resume", "text": "Resume"},
 	{"id": &"restart", "text": "Restart"},
 	{"id": &"settings", "text": "Settings"},
-	{"id": &"quit", "text": "Quit to menu"},
+	{"id": &"quit", "text": "Quit to main menu"},
 	{"id": &"quit_game", "text": "Quit to desktop"},
 ]
 ## The Change ship page's text under the highlighted ship.
@@ -61,7 +61,7 @@ func _ready() -> void:
 	DebugConsole.registry.register_provider(&"pause_menu", ConsoleVars.new({
 		&"open": {"get": func() -> bool: return _open, "doc": "The pause menu is showing"},
 		&"page": {"get": func() -> String: return _frame.current_page().title if _open and _frame.current_page() != null else "",
-				"doc": "The title of the page on top: PAUSED, Settings, a settings group or Controls"},
+				"doc": "The title of the page on top: Paused, Settings, a settings group or Controls"},
 		&"depth": {"get": func() -> int: return _frame.depth() if _open else 0, "doc": "Pages open (1 is the pause list)"},
 	}), self)
 
@@ -150,7 +150,7 @@ func open_ship_change(start: StringName = &"") -> ShipListScreen:
 
 func _list_page() -> ChoiceListScreen:
 	var page := ChoiceListScreen.new()
-	page.setup("PAUSED", entries())
+	page.setup("Paused", entries())
 	page.cancel_ignores_keys = true
 	page.compact = true
 	page.chosen.connect(_on_chosen)
@@ -169,7 +169,7 @@ func _on_chosen(id: StringName) -> void:
 		&"resume":
 			close()
 		&"skip":
-			var problem: String = String(skip_taken.call()) if skip_taken.is_valid() else "nothing to skip"
+			var problem: String = String(skip_taken.call()) if skip_taken.is_valid() else "There is nothing to skip now."
 			if problem.is_empty():
 				close()
 			else:
@@ -185,7 +185,7 @@ func _on_chosen(id: StringName) -> void:
 		&"settings":
 			_push(MenuScreens.settings())
 		&"quit":
-			_confirm("Quit to menu?", "This flight ends here.", func() -> void:
+			_confirm("Quit to main menu?", "This flight ends here.", func() -> void:
 				if game != null:
 					game.show_front_end())
 		&"quit_game":
@@ -233,7 +233,7 @@ func _switch_text(key: StringName) -> String:
 
 # A ship chosen on the Change ship page: the swap happens behind the menu, which closes onto the new ship.
 func _on_ship_confirmed(type: StringName, livery: String) -> void:
-	var problem: String = String(ship_taken.call(type, livery)) if ship_taken.is_valid() else "ships cannot be changed here"
+	var problem: String = String(ship_taken.call(type, livery)) if ship_taken.is_valid() else "You cannot change ships now."
 	if problem.is_empty():
 		close()
 	else:
@@ -283,7 +283,7 @@ func _push(page: MenuScreen) -> void:
 # Runs a Game call that answers with why it was refused, and shows that.
 func _ask_game(ask: Callable) -> void:
 	if game == null:
-		_frame.show_message("There is no Game to restart with.")
+		_frame.show_message("This flight cannot be restarted.")
 		return
 	var problem: String = ask.call()
 	if not problem.is_empty():

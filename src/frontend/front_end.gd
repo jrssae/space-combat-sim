@@ -73,7 +73,7 @@ func _ready() -> void:
 			page.focus_option(open_focus)
 	if game == null:
 		push_error("FrontEnd: no Game autoload; nothing can be started")
-		_frame.show_message("The game cannot start a run: no Game autoload.")
+		_frame.show_message("The game cannot start a flight.")
 	_add_joypad_notice()
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"freeflight",
 			"The Free flight page: open it, open its ship list (`list`), choose the next ship (`next`) or press Start",

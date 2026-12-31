@@ -419,7 +419,7 @@ work that is not merged yet.
 ## Play-testing the livery choice (M10-T107)
 
 - [ ] **(H) The list:** Free flight, Ship, Starfury: the right panel shows the painted fighter from above beside the turning
-      wireframe, `Alpha wing` under it, and a large CHANGE LIVERY. Left and right (arrow keys, D-pad, left stick, or a click on the two
+      wireframe, `Alpha wing` under it, and Change livery. Left and right (arrow keys, D-pad, left stick, or a click on the two
       arrows) go through Alpha, Beta, Delta, and Zeta. The Thunderbolt has the same wings, both have Unaffiliated (gray, no number, no wingmen), and the Thunderbolt remembers its
       own; the EA crew shuttle has Standard, Babylon 5, Asimov, and Hyperion; the Omega shows no such line. Back drops a pick, A keeps it.
 - [ ] **(H) Flying it:** start as Beta: you leave from Beta's Cobra bay, your wingmen are `BETA 2` to `BETA 4` in Beta's paint, and third

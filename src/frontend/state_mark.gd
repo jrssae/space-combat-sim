@@ -1,6 +1,6 @@
 class_name StateMark
 extends Control
-## The mark before an objective in the debrief: a check for done, a cross for failed, an empty ring for not finished, and a dash for
+## The mark before an objective, in the debrief and the pause menu's panel: a check for done, a cross for failed, an empty ring for not finished, and a dash for
 ## not reached. Its shape says it without the color.
 
 const STROKE_SHARE: float = 0.11  # of the mark's size
@@ -20,7 +20,7 @@ func _init(mark_state: StringName, mark_color: Color) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-# As large as a line of the debrief's text.
+# As large as a line of text.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_THEME_CHANGED:
 		var px: int = get_theme_font_size(&"font_size", &"Label")

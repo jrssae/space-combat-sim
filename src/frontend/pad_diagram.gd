@@ -7,7 +7,7 @@ extends Control
 const PAD: Vector2 = Vector2(420.0, 246.0)  # the drawn controller, in units of its own
 const PAD_TOP: float = 8.0  # where it starts above its outline
 const LEGEND_GAP: float = 16.0  # between the controller and the legend on either side
-## How small and how large the controller is drawn, over its own units. The legend never shrinks: it is the menus' `Detail` text.
+## How small and how large the controller is drawn, over its own units. The legend never shrinks: it is the menus' `Small` text.
 const MIN_FIT: float = 0.7
 const MAX_FIT: float = 1.75
 ## A legend row's height over its font's, and a face button's letter over its circle at most.
@@ -59,9 +59,9 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-## The legend's text size: the menus' smallest caption, whatever the diagram's own size.
+## The legend's text size: the menus' caption, whatever the diagram's own size.
 static func legend_px() -> int:
-	return MenuText.body_px() + MenuText.STEPS[&"Detail"]
+	return MenuText.body_px() + MenuText.STEPS[&"Small"]
 
 
 ## The least room in which the whole legend stands beside a controller that can still be made out.
