@@ -53,9 +53,9 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T01](m10/T01.md) | A | References and lengths for every hull (Q4, Q35) | - | Opus | done |
 | [T62](m10/T62.md) | A | Section measure for open STLs (Q36) | - | Sonnet | done |
 | [T63](m10/T63.md) | E | Controller layout setting | - | Sonnet | done |
-| [T64](m10/T64.md) | G | Ship line-up beside Babylon 5 (`ship_showcase`) | T22, T23, each hull | Sonnet | done |
+| [T64](m10/T64.md) | G | Ship line-up beside Babylon 5 | T22, T23, each hull | Sonnet | done |
 | [T65](m10/T65.md) | E | Subsystems targeted by kind (Q60, Q72) | T18 | Opus | done |
-| [T66](m10/T66.md) | A | Fidelity checks (`tools/refview/fidelity.py`, Q61) | - | Sonnet | done |
+| [T66](m10/T66.md) | A | Fidelity checks (Q61) | - | Sonnet | done |
 | [T67](m10/T67.md) | A | Omega and Nova bow faces (Q61, Q62) | T66 | Fable | not needed (superseded by T167) |
 | [T68](m10/T68.md) | A | Omega on the new kit (Q63) | T66 | Fable | done |
 | [T69](m10/T69.md) | F | The small EA craft re-sized (Q65) | T55, T57 | Sonnet | done |
