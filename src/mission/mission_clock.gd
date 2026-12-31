@@ -64,6 +64,12 @@ func mark() -> StringName:
 	return GOOD if time_s() <= good_s else SLOW
 
 
-## `48.327`, seconds and milliseconds.
+## `1:48.32`: minutes, seconds and hundredths, cut off and not rounded, so it never shows a time that has not passed yet.
 func text() -> String:
-	return "%.3f" % time_s()
+	return in_minutes(time_s())
+
+
+static func in_minutes(seconds: float) -> String:
+	var hundredths: int = floori(seconds * 100.0 + 1e-4)
+	@warning_ignore("integer_division")
+	return "%d:%02d.%02d" % [hundredths / 6000, hundredths / 100 % 60, hundredths % 100]

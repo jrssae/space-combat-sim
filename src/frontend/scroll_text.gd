@@ -13,9 +13,11 @@ func _init() -> void:
 	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 
 
-## The line that says how to scroll with the device in hand; `keys` are the page's.
+## The line that says how to scroll with the device in hand, its controls marked; `keys` are the page's.
 static func hint(keys: String) -> String:
-	return "More: right stick" if DeviceInUse.current() == InputSource.Device.PAD else "More: wheel, or %s" % keys
+	if DeviceInUse.current() == InputSource.Device.PAD:
+		return "More: " + ControlSymbols.mark("pad:rs:ud")
+	return "More: %s or %s" % [ControlSymbols.mark("mouse:wheel"), keys]
 
 
 ## Whether what it holds is taller than its room.

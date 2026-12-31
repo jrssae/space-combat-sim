@@ -20,7 +20,6 @@ const LEAST_LINES: int = 3
 const TEXT_PAD: float = 10.0
 ## The lines that say which control does something.
 const HINT_VARIATION: StringName = &"Small"
-const PAGE_KEYS: String = "Page Up and Page Down"
 ## The scroll bar stands in the box's own margin, so the text wraps the same with it. Its width has the room the theme leaves
 ## before every bar, which here starts at the text's edge.
 const BAR_GAP: float = -1.0
@@ -42,12 +41,12 @@ class MarkedLine extends HBoxContainer:
 ## What is showing now (tests).
 var content: Dictionary = {"title": "", "lines": []}
 
-## The keys the hint names, where a page has other uses for `PAGE_KEYS`.
-var scroll_keys: String = PAGE_KEYS:
+## The keys the hint names, where a page has other uses for `page_keys`.
+var scroll_keys: String = page_keys():
 	set(value):
 		scroll_keys = value
 		if _hint != null:
-			_hint.text = ScrollText.hint(value)
+			_hint.say(ScrollText.hint(value))
 
 var _heading: Label = null
 var _rule: HSeparator = null
@@ -56,7 +55,7 @@ var _area: MarginContainer = null
 var _scroll: ScrollText = null
 var _lines: VBoxContainer = null
 var _bar: VScrollBar = null
-var _hint: Label = null
+var _hint: SymbolLabel = null
 var _fit: bool = false
 var _max_height: float = 0.0
 var _fitting: bool = false
@@ -80,11 +79,10 @@ func _ready() -> void:
 	_lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_lines)
 	_add_bar()
-	_hint = Label.new()
-	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint = SymbolLabel.new()
 	_hint.theme_type_variation = HINT_VARIATION
 	_hint.add_theme_color_override(&"font_color", OPTIONAL_COLOR)
-	_hint.text = ScrollText.hint(scroll_keys)
+	_hint.say(ScrollText.hint(scroll_keys))
 	_hint.visible = false
 	add_child(_hint)
 	for box: VBoxContainer in [_pinned, _lines]:
@@ -93,6 +91,11 @@ func _ready() -> void:
 	_scroll.resized.connect(_refit)
 	resized.connect(_refit)
 	show_content(content)
+
+
+## The keys that scroll a page's text, marked.
+static func page_keys() -> String:
+	return "%s and %s" % [ControlSymbols.key("PAGE UP"), ControlSymbols.key("PAGE DOWN")]
 
 
 # A bar of the panel's own beside the scroll area, sharing the value of the container's hidden one.
@@ -238,9 +241,8 @@ func show_content(new_content: Dictionary) -> void:
 			_place_view(line["view"] as Control, index)
 			index += 1
 			continue
-		var label := Label.new()
-		label.text = String(line["text"])
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var label := SymbolLabel.new()
+		label.say(String(line["text"]))
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if bool(line.get("headline", false)):
 			label.theme_type_variation = &"Headline"

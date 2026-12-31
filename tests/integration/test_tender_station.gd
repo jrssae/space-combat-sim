@@ -85,7 +85,7 @@ func test_a_turret_is_mended_at_the_datas_pace_and_its_section_after_it() -> voi
 	_put_tool(mounts.positions[m], _out_of(m) * 25.0, 3.0)
 	await _ticks(15)
 	assert_eq(welder.work.section, "TURRET S1-Ts")
-	assert_eq(main._build_hud_input().prompt_line, "HOLD %s: WELD" % main.services.control_name(InputAdapter.FIRE))
+	assert_eq(main._build_hud_input().prompt_line, "HOLD %s: WELD" % main.services.control_mark(InputAdapter.FIRE))
 	var before: float = mounts.health[m]
 	source.hold(InputAdapter.FIRE)
 	await _ticks(120)

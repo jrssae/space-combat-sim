@@ -72,7 +72,7 @@ func test_the_trigger_mends_a_fighter_at_the_datas_pace() -> void:
 	var before: float = hull.hp
 	await _ticks(30)
 	assert_eq(hull.hp, before, "nothing without the trigger")
-	assert_eq(main._build_hud_input().prompt_line, "HOLD %s: WELD" % main.services.control_name(InputAdapter.FIRE))
+	assert_eq(main._build_hud_input().prompt_line, "HOLD %s: WELD" % main.services.control_mark(InputAdapter.FIRE))
 	await _hold_fire(120)
 	assert_almost_eq(hull.hp - before, hull.max_hp * 2.0 / WeldWork.rule("small_s"), hull.max_hp * 0.006)
 	assert_eq(welder.state_text(), "mending")

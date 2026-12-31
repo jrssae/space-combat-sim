@@ -157,9 +157,9 @@ func _hint() -> String:
 
 # `ENTER / LMB: TARGET      BACKSPACE / RMB: BACK`: the controls as the pilot's own device has them now, and what they do.
 func _hint_line(select_does: String, back_does: String, pages: bool = false) -> String:
-	var parts := PackedStringArray(["%s: %s" % [services.control_name(InputAdapter.RADIAL_SELECT), select_does], "%s: %s" % [services.control_name(InputAdapter.RADIAL_BACK), back_does]])
+	var parts := PackedStringArray(["%s: %s" % [services.control_mark(InputAdapter.RADIAL_SELECT), select_does], "%s: %s" % [services.control_mark(InputAdapter.RADIAL_BACK), back_does]])
 	if pages:
-		parts.append("%s, %s: PAGE" % [services.control_name(InputAdapter.RADIAL_PAGE_UP), services.control_name(InputAdapter.RADIAL_PAGE_DOWN)])
+		parts.append("%s, %s: PAGE" % [services.control_mark(InputAdapter.RADIAL_PAGE_UP), services.control_mark(InputAdapter.RADIAL_PAGE_DOWN)])
 	return HINT_GAP.join(parts)
 
 

@@ -17,7 +17,7 @@ const MARK_GAP: int = 14
 var _banner: VerdictBanner = null
 var _choices: HFlowContainer = null
 var _text: ScrollText = null
-var _hint: Label = null
+var _hint: SymbolLabel = null
 
 
 func setup_debrief(model: DebriefModel) -> void:
@@ -46,7 +46,9 @@ func setup_debrief(model: DebriefModel) -> void:
 	var right: VBoxContainer = _column(columns, PART_GAP)
 	right.size_flags_horizontal = Control.SIZE_FILL
 	_fill_results(right, model)
-	_hint = _label(self, "", &"Small")
+	_hint = SymbolLabel.new()
+	_hint.theme_type_variation = &"Small"
+	add_child(_hint)
 	_hint.add_theme_color_override(&"font_color", OPEN_COLOR)
 	_hint.visible = false
 	device_changed()
@@ -90,7 +92,7 @@ func shown_texts() -> PackedStringArray:
 
 func device_changed() -> void:
 	if _hint != null:
-		_hint.text = ScrollText.hint(text_keys())
+		_hint.say(ScrollText.hint(text_keys()))
 
 
 # The middle's length or room changed.

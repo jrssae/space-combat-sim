@@ -94,7 +94,7 @@ func test_holding_x_on_the_pad_skips_the_opening_and_a_tap_does_not() -> void:
 	await wait_for("the first shot", func() -> bool: return _shot_id() == &"departure", 120)
 	await _ticks(2)
 	assert_true(main.mission.opening_skip_offered(), "offered while the intro plays")
-	assert_eq(main.mission.skip_prompt.text, SkipPrompt.prompt_text(main.services.control_name(InputAdapter.AUTOTRACK)))
+	assert_eq(main.mission.skip_prompt.text, SkipPrompt.prompt_text(main.services.control_mark(InputAdapter.AUTOTRACK)))
 	assert_string_contains(main.mission.skip_prompt.text, "SKIP")
 	assert_string_contains(DebugConsole.registry.execute("get mission.opening_skip")[0].lines[0], "true")
 	source.hold(InputAdapter.AUTOTRACK)

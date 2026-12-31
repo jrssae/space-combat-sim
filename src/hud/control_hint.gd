@@ -1,8 +1,8 @@
 class_name ControlHint
 extends CanvasLayer
-## The control check's hint on the HUD (M8 D80): what the instructor asks for (`FIRE BOTH MAIN PODS`), the buttons that do it
-## on the pad and the keyboard (`LT + RT / W`, the live bindings) and a bar for how far the check has come. `MissionRunner`
-## sets `label`, `buttons` and `progress` each tick (an empty label hides it) and `suppressed` while a cinematic plays. It sits
+## The control check's hint on the HUD (M8 D80): what the instructor asks for (`FIRE BOTH MAIN PODS`), the symbols of the
+## controls that do it on the device in hand (the live bindings) and a bar for how far the check has come. `MissionRunner`
+## sets `label`, `controls` and `progress` each tick (an empty label hides it) and `suppressed` while a cinematic plays. It sits
 ## on the HUD's layer, centered under the status and acknowledgement lines.
 
 const LAYER: int = 40
@@ -15,7 +15,12 @@ const BAR_Y_PX: float = 194.0
 const BAR_SIZE_PX: Vector2 = Vector2(260.0, 6.0)
 
 var label: String = ""
-var buttons: String = ""
+## What to press, its controls marked (`ControlSymbols.for_check`).
+var controls: String = ""
+## The same in words (`LT + RT`).
+var buttons: String:
+	get:
+		return ControlSymbols.plain(controls)
 ## How far the open check has come, 0..1.
 var progress: float = 0.0
 ## A cinematic is playing: nothing shows.
@@ -77,7 +82,7 @@ class HintCanvas extends Control:
 		var at: Dictionary = ControlHint.place(get_viewport_rect().size)
 		var s: float = at["scale"]
 		_centred(hint.label, at["label_pos"], ControlHint.LABEL_PX * s)
-		_centred(hint.buttons, at["buttons_pos"], ControlHint.BUTTONS_PX * s)
+		_centred(hint.controls, at["buttons_pos"], ControlHint.BUTTONS_PX * s)
 		var bar: Rect2 = at["bar"]
 		var color: Color = HudPainter.LINE_COLOR
 		draw_rect(bar, Color(color.r, color.g, color.b, 0.15), true)

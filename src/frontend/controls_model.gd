@@ -105,19 +105,23 @@ static func help_text(profile: ControlProfile, action: StringName, device: Strin
 	return ControlHelp.text_of(named_as(profile, action, device))
 
 
-## What the buttons of the device in hand do for the control in focus: a place for a control takes a press (`changes`), and one that
+## What the buttons of the device in hand do for the control in focus, marked for their symbols: a place for a control takes a press (`changes`), and one that
 ## is set can be cleared (`clears`).
 static func keys_text(used: InputSource.Device, changes: bool, clears: bool) -> String:
 	var pad: bool = used == InputSource.Device.PAD
 	var parts := PackedStringArray()
 	if changes:
-		parts.append("%s: change" % (PadLegend.menu_tag(JOY_BUTTON_A) if pad else "Enter or click"))
+		parts.append("%s: change" % (ControlSymbols.menu_button(JOY_BUTTON_A) if pad else _key_or_mouse("ENTER", 1)))
 	if clears:
-		parts.append("%s: clear" % (PadLegend.menu_tag(JOY_BUTTON_X) if pad else "Delete or right click"))
-	parts.append("%s: other groups" % ("%s and %s" % [PadLegend.menu_tag(JOY_BUTTON_LEFT_SHOULDER),
-			PadLegend.menu_tag(JOY_BUTTON_RIGHT_SHOULDER)] if pad else ObjectivesPanel.PAGE_KEYS))
+		parts.append("%s: clear" % (ControlSymbols.menu_button(JOY_BUTTON_X) if pad else _key_or_mouse("DELETE", 2)))
+	parts.append("%s: other groups" % " / ".join([ControlSymbols.menu_button(JOY_BUTTON_LEFT_SHOULDER),
+			ControlSymbols.menu_button(JOY_BUTTON_RIGHT_SHOULDER)] if pad else [ControlSymbols.key("PAGE UP"), ControlSymbols.key("PAGE DOWN")]))
 	parts.append("%s: back" % cancel_text(used))
-	return "     ".join(parts)
+	return "   ".join(parts)
+
+
+static func _key_or_mouse(key: String, button: int) -> String:
+	return "%s / %s" % [ControlSymbols.key(key), ControlSymbols.mark("mouse:%d" % button)]
 
 
 ## What the page asks for while it waits for a press.
@@ -126,9 +130,9 @@ static func press_text(profile: ControlProfile, action: StringName, device: Stri
 	return "%s for %s." % [wanted, title_of(profile, action, device)]
 
 
-## What cancels a wait for a press, on the device in hand.
+## What cancels a wait for a press, on the device in hand, marked.
 static func cancel_text(used: InputSource.Device) -> String:
-	return PadLegend.menu_tag(JOY_BUTTON_B) if used == InputSource.Device.PAD else BindingNames.key_text("Escape")
+	return ControlSymbols.menu_button(JOY_BUTTON_B) if used == InputSource.Device.PAD else ControlSymbols.key("ESC")
 
 
 ## The first row of the controller's page: the controller layout and, for Auto, what was found.

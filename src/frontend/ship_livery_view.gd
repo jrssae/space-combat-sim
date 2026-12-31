@@ -8,7 +8,6 @@ signal step_asked(by: int)
 
 const INSTRUCTION: String = "Change livery"
 ## The keys and the pad's controls that change it (`ShipListScreen.LIVERY_STEPS`; the stick's left and right are the D-pad's).
-const CONTROLS: String = "Left and Right arrow keys, D-pad left and right, or left stick"
 const ARROW_SIZE: Vector2 = Vector2(38.0, 34.0)
 
 var wire: ShipWireView = null
@@ -51,9 +50,9 @@ func _init() -> void:
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_instruction.add_child(words)
-	_controls = Label.new()
-	_controls.text = CONTROLS
-	_controls.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_controls = SymbolLabel.new()
+	_controls.say("%s %s, %s, or %s" % [ControlSymbols.key("LEFT"), ControlSymbols.key("RIGHT"), ControlSymbols.mark("pad:dpad:lr"),
+			ControlSymbols.mark("pad:ls:lr")])
 	_controls.theme_type_variation = ObjectivesPanel.HINT_VARIATION
 	help.add_child(_controls)
 	show_ship(&"", "")

@@ -107,19 +107,20 @@ func test_the_question_about_a_used_control_stays_in_the_window() -> void:
 func test_the_way_out_is_named_and_takes_no_line_of_its_own() -> void:
 	await _open_controls(ControlsModel.KEYS)
 	DeviceInUse.note(InputEventKey.new())
-	var detail := frame.get_node(^"%Detail") as Label
+	var detail := frame.get_node(^"%Detail") as SymbolLabel
 	for px: int in [24, LARGEST]:
 		await _in_window(frame, px)
 		for action: StringName in [InputAdapter.FIRE, InputAdapter.PITCH_UP, InputAdapter.AUTOTRACK]:
 			screen.cell(action, 0).grab_focus()
 			await wait_process_frames(4)
-			assert_string_ends_with(detail.text, "Esc: back")
-			assert_eq(_height_of(detail, detail.text), _height_of(detail, detail.text.trim_suffix("Esc: back").strip_edges()), "%s at %d px" % [action, px])
+			assert_string_ends_with(detail.text, "ESC: back")
+			var whole: SymbolText = detail.layout()
+			var footer: String = frame._marked_detail().get_slice("\n", frame._marked_detail().count("\n"))
+			assert_string_ends_with(footer, ControlSymbols.key("ESC") + ": back", "it is drawn")
+			var lines: int = SymbolText.of(detail.get_theme_font(&"font"), footer, px, detail.size.x).line_count
+			assert_lte(lines, 1 if px == 24 else 2, "%s at %d px" % [action, px])
+			assert_gte(detail.size.y, whole.size.y, "all of it shows")
 	DeviceInUse.forget()
-
-
-func _height_of(label: Label, text: String) -> float:
-	return label.get_theme_font(&"font").get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, label.size.x, label.get_theme_font_size(&"font_size")).y
 
 
 func test_every_control_of_a_settings_page_has_the_columns_width() -> void:

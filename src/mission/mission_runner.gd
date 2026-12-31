@@ -254,7 +254,7 @@ func _show_skip_prompt() -> void:
 	if skip_prompt == null:
 		return
 	var offered: bool = opening_skip_offered()
-	skip_prompt.text = SkipPrompt.prompt_text(services.control_name(InputAdapter.AUTOTRACK)) if offered else ""
+	skip_prompt.text = SkipPrompt.prompt_text(services.control_mark(InputAdapter.AUTOTRACK)) if offered else ""
 	if not offered:
 		skip_prompt.progress = 0.0
 
@@ -265,9 +265,7 @@ func _show_hint() -> void:
 		return
 	var open: ControlCheck = api.checks.current
 	hint.label = open.title() if open != null else ""
-	hint.buttons = ControlHintText.on_device(open, services.pilot_device()) if open != null else ""
-	if hint.buttons.is_empty() and open != null:
-		hint.buttons = ControlHintText.UNBOUND
+	hint.controls = ControlSymbols.for_check(open, services.pilot_device()) if open != null else ""
 	hint.progress = open.progress if open != null else 0.0
 	hint.suppressed = services.camera_rig.is_playing_shot()
 

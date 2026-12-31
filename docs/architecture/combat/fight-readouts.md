@@ -66,7 +66,8 @@ native/src/stealth.rs              who hears an enemy warship, and from how near
   in the bar, so the level reads through steady fire. `HitCue` hears it from the hull's own signals.
 - **The radio line** (`CommsLayout`) is at the bottom of the chase view and at the top of the cockpit view, from y 216 at 1080p
   down, over every cabin's screens (`test_no_cabins_screen_is_under_the_plate`) and clear of the control hint and a tour's caption.
-- **Prompts name one device**, the one the pilot used last, as it is bound now (`GameServices.control_name`); so do the radial menus' hints.
+- **Prompts name one device**, the one the pilot used last, as it is bound now (`GameServices.control_mark`), and draw its
+  symbol; so do the radial menus' hints. `GameFonts` measures, cuts and draws a line with such marks (`ControlSymbols`) like any other.
 - **A fighter's beam is one shot a press** (`PulseCannon.fires_by_press`: the Nial, the Flyer, and the Vorlon fighter on a tap, which keeps its
   held shield). Held down it fires no more. A press up to 0.15 s before the gun is ready still counts, one without the charge is lost. The HUD
   shows no ON or OFF for them. A capital's beams go on and off as before ([§22.18](../capital-ships/flown-capital.md)).

@@ -54,7 +54,7 @@ func test_it_runs_from_the_first_buoy_to_the_last_and_its_mark_follows_the_ratin
 	assert_eq(clock.mark(), MissionClock.SLOW)
 	await wait_for("the rating", func() -> bool: return api().noted(&"course") != null, 300)
 	assert_eq(api().noted(&"course"), TutorialRules.BELOW_PAR)
-	assert_almost_eq(float(api().noted(&"course_time_s")), float(end), 0.06, "the time rated is the time shown")
+	assert_almost_eq(float(api().noted(&"course_time_s")), clock.time_s(), 0.06, "the time rated is the time shown")
 	await _ticks(roundi(MissionClock.HOLD_S * 60.0))
 	assert_eq(_clock_text(), "", "gone a few seconds later")
 

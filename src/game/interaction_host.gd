@@ -25,7 +25,7 @@ var _notice: String = ""
 var _notice_left_s: float = 0.0
 
 
-## The prompt for an offered interaction; `buttons` names what to hold (`GameServices.control_name`).
+## The prompt for an offered interaction; `buttons` names what to hold (`GameServices.control_mark`).
 static func prompt_text(interaction: TargetInteraction, buttons: String = "X") -> String:
 	return "HOLD %s: %s" % [buttons, interaction.label]
 
@@ -143,7 +143,8 @@ func run_offered() -> String:
 
 ## The HUD's prompt line: an answer while it shows, else what the gate tells the jumping player, else the button prompt within reach, else a plain status saying how close to
 ## come (no button: the maintainer's rule), else why this ship can never run it, else ""; the approach cue's closing speed and state after it while the ship moves.
-func prompt_line() -> String:
+## Its controls are marked for their symbols.
+func prompt_marked() -> String:
 	if _notice_left_s > 0.0:
 		return _notice
 	if services != null and services.gates != null and services.gates.jump.state == GateJump.State.LINE_UP:
@@ -156,10 +157,15 @@ func prompt_line() -> String:
 		return _ruled_out_text()
 	var distance: float = _distance_to_selected()
 	var approach: ApproachCue = cue()
-	var suffix: String = approach.status_suffix(services.control_name(InputAdapter.BRAKE)) if approach != null else ""
+	var suffix: String = approach.status_suffix(services.control_mark(InputAdapter.BRAKE)) if approach != null else ""
 	if interaction.in_reach(distance):
-		return prompt_text(interaction, services.control_name(InputAdapter.AUTOTRACK)) + suffix
+		return prompt_text(interaction, services.control_mark(InputAdapter.AUTOTRACK)) + suffix
 	return status_text(selected().display_name, distance, interaction) + suffix
+
+
+## The same line in words, for tests and the console.
+func prompt_line() -> String:
+	return ControlSymbols.plain(prompt_marked())
 
 
 # --- console -----------------------------------------------------------------------------------------------------------

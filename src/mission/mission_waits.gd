@@ -253,7 +253,7 @@ func run_checks(ids: Array, check_book: ControlCheckBook, dialog_book: DialogBoo
 		var made: ControlCheck = check_book.make(StringName(str(raw))) if check_book != null else null
 		if made == null:
 			push_error("Mission: run_checks: no control check '%s'" % raw)
-		elif not ControlHintText.is_bound(made):
+		elif not ControlSymbols.is_bound(made):
 			_journal.append("check %s left out: not bound" % made.id)
 			print("[mission] check %s left out: none of its actions is bound" % made.id)
 		else:

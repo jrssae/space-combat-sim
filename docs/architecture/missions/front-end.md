@@ -243,7 +243,7 @@ default_bus_layout    Master -> SFX, UI, Comms (radio); AudioBuses applies maste
 ```
 
 - **What a page says.** `SettingsHelp` has the player's text for each setting (the schema's `doc` is the console's), the names of choices and which
-  settings do nothing now (their rows are dim). A text names a control by its action; `ControlText` puts in the button of the device last
+  settings do nothing now (their rows are dim). A text names a control by its action; a `SymbolLabel` draws the button of the device last
   used (`DeviceInUse`, fed by `MenuFrame`).
 - **Mouse and focus are one.** A mouse that moves over a row gives it the focus (`MenuScreen.focus_on_motion`); one at rest does not. A
   settings row lights as a whole (`MenuRow`).
