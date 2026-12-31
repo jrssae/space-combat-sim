@@ -9,7 +9,7 @@ const VIA_CARRIER: StringName = &"carrier"
 const VIA_GATE: StringName = &"gate"
 
 
-## The file's settings as {pools, weights, gate_shares, station_raid_share, raid_size, raiders_fear, station_run, raid_via, carrier, capital}, or {} when it is
+## The file's settings as {pools, weights, gate_shares, station_raid_share, raid_size, raiders_fear, defenders_chase_m, station_run, raid_via, carrier, capital}, or {} when it is
 ## not a JSON object.
 static func parse(path: String) -> Dictionary:
 	var parsed: Variant = JsonFile.read(path)
@@ -37,6 +37,7 @@ static func parse(path: String) -> Dictionary:
 	out["station_raid_share"] = clampf(float(file.get("station_raid_share", 0.0)), 0.0, 1.0)
 	out["raid_size"] = RaidWaves.parse(file.get("raid_size", {}), path)
 	out["raiders_fear"] = RaidFear.parse(file.get("raiders_fear", {}), path)
+	out["defenders_chase_m"] = maxf(float(file.get("defenders_chase_m", 0.0)), 0.0)
 	out["station_run"] = bool(file.get("station_run", false))
 	var raw_via: Variant = file.get("via", {})
 	if raw_via is Dictionary:
