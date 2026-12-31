@@ -349,11 +349,11 @@ func test_an_encounter_raid_comes_out_of_the_gate_when_its_file_asks() -> void: 
 	director.enable()
 	var e: EncounterEvent = director.take_forced(&"raid")
 	assert_true(director.start(e))
-	assert_eq(director.in_transit, e.count(), "the raiders wait for the vortex")
+	assert_eq(director.ships.in_transit, e.count(), "the raiders wait for the vortex")
 	assert_eq(gate.vortex.direction_name(), &"arrival")
 	for i: int in 8 * 60:
 		await _ticks(1)
-		if director.in_transit == 0:
+		if director.ships.in_transit == 0:
 			break
 	assert_eq(director.alive_of(&"raid"), e.count(), "every raider came through")
 	assert_eq(director.gate_events, 1)

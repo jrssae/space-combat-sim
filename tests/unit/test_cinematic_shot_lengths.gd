@@ -38,7 +38,7 @@ func test_every_shot_in_the_data_keeps_each_angle_under_three_seconds() -> void:
 
 
 func test_the_launch_pools_and_the_tour_build_short_angles() -> void:
-	for path: String in [LaunchProfile.DEFAULT_PATH, LaunchDirector.EXTERIOR_PATH, SquadronLaunch.DEFAULT_PATH]:
+	for path: String in [LaunchProfile.DEFAULT_PATH, LaunchFilms.EXTERIOR_PATH, SquadronLaunch.DEFAULT_PATH]:
 		var made: Dictionary = LaunchProfile.load_file(path)
 		assert_true(bool(made["ok"]), str(made.get("error", "")))
 		if not bool(made["ok"]):

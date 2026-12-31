@@ -2,7 +2,7 @@ extends GutTest
 ## The launch takes that film a Fury from its flank: placed and aimed in the Fury's own frame, a take whose move says "broadside"
 ## looks across the Fury, never along it (a camera that looks along it shows its tail or its nose, not its flank).
 
-const POOLS: Array[String] = [LaunchProfile.DEFAULT_PATH, LaunchDirector.EXTERIOR_PATH, SquadronLaunch.DEFAULT_PATH]
+const POOLS: Array[String] = [LaunchProfile.DEFAULT_PATH, LaunchFilms.EXTERIOR_PATH, SquadronLaunch.DEFAULT_PATH]
 
 
 func test_a_broadside_looks_across_the_fury() -> void:

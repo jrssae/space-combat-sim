@@ -75,6 +75,7 @@ src/mission/launch_profile.gd    LaunchProfile: timings, the stored and launch p
 src/mission/launch_cut.gd        LaunchCut (pure): one shot variant a phase per launch, seeded shuffle bags kept per scenario run
 src/mission/launch_shot_sequencer.gd LaunchShotSequencer (pure): when the cut cuts: 1 s least hold, row shots over three ejections
 src/mission/launch_director.gd   LaunchDirector (Main's child, priority -45): runs the launches and hands the fighters over; its parts:
+src/mission/launch_films.gd      LaunchFilms: the shuffle bags the launches' cuts are drawn from, and their seeds
 src/mission/launch_camera.gd     LaunchCamera: the shots of the player's launch, their fill light and key light
 src/mission/launch_carry.gd      LaunchCarry: the fighters carried with the drum, the ships a cinematic holds
 src/mission/launch_console.gd    LaunchConsole: console and provider `launch`
