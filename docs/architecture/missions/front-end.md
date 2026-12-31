@@ -80,12 +80,12 @@ setting whose schema entry has an `arg` can be set so, `SettingsSchema.from_args
 - **Held directions repeat (M10-T98).** `MenuRepeat` (pure) times the auto-repeat of a held `ui_up/down/left/right` (first move on
   the press, 0.35 s delay, 0.1 s steps, 0.05 s after 1.5 s); `MenuFrame` feeds it from the events it sees (key, d-pad, left stick
   alike), swallows OS echoes and stick jitter, and injects the repeats from `_process`, so every page in the frame gets them.
-- **Lists wrap (M10-T165, Q177).** Down from a list's last row is its first, and up from the first the last, by key, pad, stick
-  and wheel. `ListWrap.move` is the one rule: `MenuScreen.link_rows` points each row's up and down focus neighbors by it on
+- **Lists wrap (M10-T165, Q177).** Down from a list's last row is its first, and up from the first the last, by key, pad and
+  stick; the wheel stops at both ends (Q705). `ListWrap.move` is the one rule: `MenuScreen.link_rows` points each row's up and down focus neighbors by it on
   every focus move (`focus_column`, `focus_alike`; the settings page's button bar is one row above the first), and the
-  target menu's list steps by it. A wheel notch over the options box is the same up or down (`MenuFrame` injects it, the box
-  scrolls with the focus), but not while a page waits for a press (`takes_wheel`); a setting's choice list steps by the wheel
-  too (`MenuScreen.wheel_steps`; its keys wrap in the engine). The ship list's pages stop at an end, then wrap.
+  target menu's list steps by it. A wheel notch over the options box is an up or down (`MenuFrame` injects it, the box
+  scrolls with the focus), but not at the list's end (`MenuScreen.at_end`) or while a page waits for a press (`takes_wheel`);
+  `MenuScreen.wheel_steps` and `TargetList.roll` stop the same. The ship list's pages stop at an end, then wrap.
 - **Esc and Start.** In flight Esc is both `ui_cancel` and the `pause` action, so one press would go back twice. The pause menu's pages
   ignore the key (`MenuScreen.cancel_ignores_keys`); `Main` hands the pause edge (Start, Esc) to `PauseMenu.on_pause_action`, which
   opens the menu, goes back a page, or at the list resumes. B on the pad is `ui_cancel`: the page asks the frame to go back, and at
@@ -101,7 +101,7 @@ setting whose schema entry has an `arg` can be set so, `SettingsSchema.from_args
 - **Test scenarios (M10-T138).** `MissionCatalog.test_scenarios(dir, read)` lists every other scenario file that loads, but
   `free_flight` (only Free flight starts it), by title: a root `title` (else the id made readable) and `description`. The split is
   data: a new scenario is a test scenario until it carries a `mission` block. The main menu's entry sits below Free flight and
-  opens `TestScenarioSelect`, built like New game (the description in the box beside the list); a pick starts a `sandbox` request
+  opens `TestScenarioSelect`, built like Campaign (the description in the box beside the list); a pick starts a `sandbox` request
   for that id. Every scenario still loads by id (`play`, `settings.scenario`, tests).
 - **Free flight.** `encounters` lives in `Game`'s request (true when any of free flight's three switches is on, M8-T28; `play` and boot keep it
   off); T17 (§18.12) added the setting and a fresh session seed for each menu start. Restart is `Game.restart()`: the request that started the run, else the scenario setting.
@@ -176,7 +176,7 @@ setting whose schema entry has an `arg` can be set so, `SettingsSchema.from_args
   content: the verdict, the mission and why it ended (`DebriefModel.reason_text`), then the objectives, each with a mark (`StateMark`) and
   its state in words, and the mission's notes on the left, the results on the right. Only that middle scrolls (`text_area`). The choices
   stand in a row at the bottom, built from `DebriefModel.options`: after a win Mission list (focused), Play again, Main menu; after a loss
-  the restart from a checkpoint when there is one, the whole mission again, Mission list, which opens New game on the mission just flown
+  the restart from a checkpoint when there is one, the whole mission again, Mission list, which opens Campaign on the mission just flown
   (`Game.show_front_end(page, focus)`). B does nothing, and presses in the first `DebriefScreen.INPUT_GUARD_S` (0.7 s) are ignored: A
   is fire in flight. A refused choice says why under the row.
 - **Play again.** `Game.retry` is `GameFlow.retry` (the request, seed and encounters unchanged, state `LOADING`) and the loading screen,
@@ -206,10 +206,9 @@ start it. A shot playing, no ship or the setting off leave the still frame.
 ### §18.28 The start screen and the settings groups as built (T45)
 
 ```
-FrontEnd root list   New game | Load game (disabled) | Free flight | Test scenarios | Settings | Quit; show_pad = show_right = false
-NewGameSelect        the missions of MissionCatalog.entries (a `mission` block); briefing beside the list; chosen -> mission request;
-                     a mission with a kept checkpoint has "<its title>, continue from <label>" under it -> Game.continue_mission;
-                     starting it afresh asks first
+FrontEnd root list   Campaign | Load game (disabled) | Free flight | Test scenarios | Settings | Quit; show_pad = show_right = false
+NewGameSelect        the missions of MissionCatalog.entries (a `mission` block); briefing beside the list; chosen -> mission request,
+                     won, or with checkpoints, first MissionStartSelect: objectives, Start over | Continue from <label> | Back
 TestScenarioSelect   MissionCatalog.test_scenarios (every other scenario but free_flight); text = "description" in
                      data/scenarios/<id>.json, name = its "title"; chosen -> sandbox request
 MenuScreen           show_pad, show_right (the frame hides those panels); push_requested(page) (the frame pushes it)
@@ -232,14 +231,14 @@ own: Controls opens on the two mapping pages, then the mouse, the deadzones and 
 SettingsSchema        every entry has a category; `menu: false` hides debug and tuning switches (test: no entry without one)
 SettingsMenuModel     pure: a toggle, slider or option list per entry
                       `unit` follows a number (`0.35 s`); `exp` lets the slider and the D-pad's steps grow with the value
-SettingsScreen        Back at the left, Reset settings to defaults at the right (asks first; up from the first row is Back);
+SettingsScreen        Back at the left, Reset <the page> to defaults at the right (asks; only its own rows);
                       the entry's description on the right. A menu's change is written by itself: Settings.change, flush
 MenuText              the menus' type size: `menu_text_size` is the body text's, STEPS every other variation's distance from it
 ControlHelp           each action's group, name and explanation (tested); PadLegend.SHORT_NAMES has a few shorter
 BindingNames.KEYS     a key's printed name (`[`, `Page Down`), for the cells, messages and hints
 ControlEdit           pure: put (move or share), clear, reset one action's primary or alternate control
 BindingCapture        pure: the next press is the control, Shift and Ctrl too; a held B or Esc, or 6 s, cancels
-ControlsScreen        one mapping page (`device` pad or keys); views: list, profiles, question, save a copy
+ControlsScreen        one mapping page (`device` pad or keys); over it ProfileListScreen, ProfileNameScreen, MappingQuestions
 default_bus_layout    Master -> SFX, UI, Comms (radio); AudioBuses applies master_volume, sfx_volume, ui_volume, comms_volume live
 ```
 
@@ -254,14 +253,15 @@ default_bus_layout    Master -> SFX, UI, Comms (radio); AudioBuses applies maste
   largest size in 1280x720 and 1920x1080: a new page goes in its walk. By mouse the size changes when the slider is let go.
 - **A long text scrolls.** What the right panel has no room for, with its growing view (`fit_height`) at its smallest, scrolls in its own
   area (`ObjectivesPanel`, a `ScrollText`); the heading, the headline and the views (the wireframe, the painted hull with its livery line) stand
-  still above it. `MenuFrame` scrolls it by the pad's right stick, the wheel anywhere over the panel, and Page Up and Page Down,
+  still. `MenuFrame` scrolls it by the right stick, the wheel anywhere over the panel, and Page Up and Page Down,
   which reach the frame only when the page has no use for them: the ship list turns its own pages with them, so there it is Shift
   with them (`MenuScreen.text_keys` names the keys in the hint; Shift works on every page). A bar in the box's margin
   and the hint show only while there is more; a longer list has the same bar. Another entry or page starts at the top. Tests: `test_menu_text_scroll`.
 - **Two mapping pages, one profile.** Each lists the actions in groups with a primary and an alternate control of its own side, and takes
   only its presses; the focused row's text and the keys that work on it stand under the list (`MenuScreen.wide`). The controller's has
   the layout row and the diagram (in a tall window), the keyboard's the mouse's settings (`SettingsScreen.part_of`). LB and RB, or Page Up and Page Down, jump groups.
-- **A change is saved at once** (`ControlProfiles.change`): over the player's profile in use, or as a new `my_controls` when it is built in.
+- **A change is saved by the player** (Q708): it works at once (`ControlProfiles.change`); Save changes writes the profile in use, never a built-in
+  one, Save copy as a new one; leaving asks. Deleting the one in use brings Standard back.
   A control another action has opens a question: Move here, Use for both, Cancel, explained under them.
 - **A press does nothing else.** It is swallowed; for 0.35 s after it the pause action of the same press does not close the page.
 - **`ui_*` stay.** Only `InputAdapter.ACTIONS` are listed and applied, so no change the page makes can unbind the menus.
@@ -340,7 +340,7 @@ native/src/voice_kernels.rs, voice_rows.rs   ScsSimCore.ships_near(centre, radiu
 ### §18.34 Compact menus and the pause menu's Quit as built (M7-T31)
 
 ```
-MenuScreen.compact    the frame sizes every box to what the page shows: the start screen, New game, Free flight, the pause list
+MenuScreen.compact    the frame sizes every box to what the page shows: the start screen, Campaign, Free flight, the pause list
                       and ConfirmScreen are compact; Settings, Controls and the debrief keep the filled layout
 MenuFrame             _apply_compact_layout / _apply_filled_layout; _sync_visibility(): a compact page
                       shows no empty right panel, detail line or message
@@ -349,7 +349,7 @@ PadDiagram            its legend is the menus' `Small` text; `fitted(room)` shri
 ConfirmScreen         "Quit to desktop?": No (first, focused) and B step back, Yes emits `confirmed`
 ```
 
-A compact page's description (New game's briefing or scene text, Free flight's note) sits in the right box (`MenuScreen.wide_right`: it takes
+A compact page's description (Campaign's briefing or scene text, Free flight's note) sits in the right box (`MenuScreen.wide_right`: it takes
 all the width to the right margin), beside the options box, as tall as its text; a longer text scrolls (`ObjectivesPanel.set_fit_content(fit,
-max_height)`). `MenuFrame.detail_text()` still returns the page's own text.
-The options list is as tall as its buttons unless the window cannot hold it, then it scrolls.
+max_height)`). `MenuFrame.detail_text()` is the page's own text.
+The options list is as tall as its rows, or scrolls.

@@ -7,8 +7,8 @@ extends Control
 ## The frame holds a stack of `MenuScreen` pages and shows the top one. Its panels read small providers, so the frame needs
 ## nothing from a running mission: `bindings_source` for the diagram, `objectives_source` and `request_source` for the right
 ## panel. A page can put its own content on the right (`MenuScreen.info`), as the mission list does with a briefing.
-## Held directions repeat (`MenuRepeat`), and a wheel notch over the options steps the rows as the D-pad does; the walk wraps
-## at both ends (`MenuScreen.link_rows`, Q177). A text too long for the right panel scrolls by the pad's right stick, the wheel over
+## Held directions repeat (`MenuRepeat`), and a wheel notch over the options steps the rows too: the D-pad's walk wraps
+## at both ends (`MenuScreen.link_rows`), the wheel's stops there (`at_end`). A text too long for the right panel scrolls by the pad's right stick, the wheel over
 ## the panel, and Page Up and Page Down, or with Shift where the page has a use of its own for them (`MenuScreen.text_keys`).
 
 const SettingsScript := preload("res://src/autoload/settings.gd")
@@ -118,7 +118,8 @@ func _input(event: InputEvent) -> void:
 	var notch: StringName = _wheel_step(event)
 	if not notch.is_empty():
 		get_viewport().set_input_as_handled()  # the list scrolls with the focus, not on its own
-		_inject(notch)
+		if not current_page().at_end(-1 if notch == MenuRepeat.UP else 1):
+			_inject(notch)
 	elif _track_direction(event):
 		get_viewport().set_input_as_handled()
 
@@ -198,7 +199,7 @@ func _track_direction(event: InputEvent) -> bool:
 	return swallow
 
 
-# A wheel notch over the options steps the rows as the D-pad does (Q177): the up or down it sends, or &"" for any other event.
+# A wheel notch over the options steps the rows as the D-pad does, up to the ends: the up or down it sends, or &"" for any other event.
 func _wheel_step(event: InputEvent) -> StringName:
 	var button := event as InputEventMouseButton
 	if button == null or not button.pressed:
@@ -405,6 +406,7 @@ func _detail_shows() -> bool:
 
 func _show_title(page: MenuScreen) -> void:
 	_title.text = page.title
+	_title.visible = not page.own_title
 	if page.title_color.a > 0.0:
 		_title.add_theme_color_override(&"font_color", page.title_color)
 	else:

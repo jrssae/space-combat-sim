@@ -29,7 +29,7 @@ var scene_parent: Node = null
 ## The pilot's standing (M8 D79), read from `career_path` at start and saved when a mission earns a rank.
 var career: Career = Career.new()
 var career_path: String = CareerStore.DEFAULT_PATH
-## The latest checkpoint of each mission not finished since (`CheckpointStore`): mission id -> its entry.
+## The checkpoints reached in each mission not won since (`CheckpointStore`): mission id -> its entries, in the order of its steps.
 var checkpoints: Dictionary = {}
 var checkpoints_path: String = CheckpointStore.DEFAULT_PATH
 ## The views behind the main menu: the first is drawn at launch, and they go on in turn from one visit to the menu to the next.
@@ -113,21 +113,23 @@ func restart(checkpoint: Dictionary = {}) -> String:
 	return play(GameFlow.make_request(GameFlow.kind_for(scenario_id), scenario_id), checkpoint)
 
 
-## Keeps `checkpoint` of the running mission `mission_id`, here and on disk, so the New game page can continue from it. A run the
+## Keeps `checkpoint` of the running mission `mission_id`, here and on disk, so the mission's page can continue from it. A run the
 ## flow did not start as that mission (a test's Main, the `scenario` command's reload) keeps none. Returns "" or why it is not saved.
 func keep_checkpoint(mission_id: StringName, checkpoint: Dictionary) -> String:
 	if flow.state != GameFlow.State.IN_SPACE or not GameFlow.is_mission(flow.request) or StringName(flow.request["scenario_id"]) != mission_id:
 		return "no run of '%s' to continue" % mission_id
 	var request: Dictionary = flow.request.duplicate(true)
 	request.erase("checkpoint")
-	checkpoints[String(mission_id)] = CheckpointStore.entry(request, checkpoint)
+	checkpoints[String(mission_id)] = CheckpointStore.with_entry(checkpoints.get(String(mission_id), []), CheckpointStore.entry(request, checkpoint))
 	return _save_checkpoints()
 
 
-## Plays mission `mission_id` on from its latest checkpoint. Returns why it was refused, or "".
-func continue_mission(mission_id: StringName) -> String:
-	var saved: Dictionary = checkpoints.get(String(mission_id), {})
-	return play(saved["request"], saved["checkpoint"]) if not saved.is_empty() else "no checkpoint of '%s'" % mission_id
+## Plays mission `mission_id` on from the checkpoint of `step`; the others it has stay on offer. Returns why it was refused, or "".
+func continue_mission(mission_id: StringName, step: StringName) -> String:
+	for saved: Dictionary in checkpoints.get(String(mission_id), []):
+		if CheckpointStore.step_of(saved) == step:
+			return play(saved["request"], saved["checkpoint"])
+	return "no checkpoint '%s' of '%s'" % [step, mission_id]
 
 
 func _save_checkpoints() -> String:
@@ -177,10 +179,23 @@ func end_mission(result: Dictionary) -> bool:
 	if GameFlow.is_mission(flow.request) and flow.end_run(result):
 		if bool(result.get("success", false)) and checkpoints.erase(String(flow.request["scenario_id"])):
 			_save_checkpoints()  # won: nothing left to continue
+		_keep_win(result)
 		earn(StringName(str(result.get("rank", ""))), StringName(str((result.get("notes", {}) as Dictionary).get("course", ""))))
 		return true
 	flow.keep_result(result)
 	return false
+
+
+# A mission won joins the career with the objectives done in it; one the console skipped a part of does not.
+func _keep_win(result: Dictionary) -> void:
+	if not bool(result.get("success", false)) or bool(result.get("shortened", false)):
+		return
+	var done := PackedStringArray()
+	for objective: Dictionary in result.get("objectives", []):
+		if StringName(objective["state"]) == ObjectiveBook.DONE:
+			done.append(String(objective["id"]))
+	if career.win(StringName(flow.request["scenario_id"]), done):
+		save_career()
 
 
 ## Replaces Main with the debrief screen. Returns why it was refused, or "": it needs the flow in `DEBRIEF` with a
@@ -303,6 +318,8 @@ func _register_console() -> void:
 		&"rank": {"get": func() -> String: return String(career.rank), "doc": "unassigned, squadron_pilot or squadron_leader"},
 		&"course": {"get": func() -> String: return String(career.course) if career.course != &"" else "none",
 				"doc": "The best buoy-course rating flown: exemplary, par, below_par, buoy_struck, buoy_destroyed, or none"},
+		&"won": {"get": func() -> Dictionary: return career.won,
+				"doc": "The missions won, each with the objectives done in any run that won it"},
 	}), self)
 	registry.register_provider(&"debrief", _debrief_provider(), self)
 	registry.register_provider(&"game", ConsoleVars.new({

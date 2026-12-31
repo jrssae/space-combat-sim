@@ -67,14 +67,14 @@ static func run(runner: MissionRunner, args: Dictionary) -> ConsoleResult:
 				"result %s" % GameFlow.describe_result(api.result)]))
 		&"skip":
 			var was: String = String(api.step_name())
-			var problem: String = api.skip()
+			var problem: String = _shortened(api, api.skip)
 			if not problem.is_empty():
 				return ConsoleResult.failure(problem)
 			return ConsoleResult.line("skipped %s; now %s" % [was, _step_text(runner)])
 		&"goto":
 			if step.is_empty():
 				return ConsoleResult.failure("usage: mission goto <step> (steps: %s)" % ", ".join(_step_names(runner)))
-			var problem: String = api.goto(StringName(step))
+			var problem: String = _shortened(api, api.goto.bind(StringName(step)))
 			if not problem.is_empty():
 				return ConsoleResult.failure(problem + ConsoleFormat.did_you_mean(step, _step_names(runner)))
 			return ConsoleResult.line("now %s" % _step_text(runner))
@@ -87,6 +87,16 @@ static func run(runner: MissionRunner, args: Dictionary) -> ConsoleResult:
 				tail.append(api.journal[i])
 			return ConsoleResult.success(tail if not tail.is_empty() else PackedStringArray(["nothing yet"]))
 	return ConsoleResult.failure("unknown action %s" % action)
+
+
+# Runs `skip` with the run marked before it, as the mission may end in the skip itself. Returns "" or why nothing was skipped.
+static func _shortened(api: MissionApi, skip: Callable) -> String:
+	var was: bool = api.shortened
+	api.shortened = true
+	var problem: String = skip.call()
+	if not problem.is_empty():
+		api.shortened = was
+	return problem
 
 
 # The HUD's hull-bar lines, one per ship the script named with `show_hull`.

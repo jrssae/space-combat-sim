@@ -16,7 +16,7 @@ const THEME_PATH: String = "res://src/ui/game_theme.tres"
 ## How far the slanted body font leans, as a share of a letter's height.
 const ITALIC_SLANT: float = 0.2
 ## The label variations of the theme that use the title font.
-const TITLE_VARIATIONS: Array[StringName] = [&"Title", &"Headline", &"Heading"]
+const TITLE_VARIATIONS: Array[StringName] = [&"Title", &"Headline", &"Heading", &"Verdict"]
 ## The dark edge round text drawn over the game's picture, and its width as a share of the text's size (the engine draws a quarter of
 ## it outside the letters).
 const SHADOW_COLOR: Color = Color(0.0, 0.0, 0.0, 0.85)

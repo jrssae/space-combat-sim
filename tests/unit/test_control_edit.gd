@@ -67,6 +67,18 @@ func test_reset_gives_one_action_its_standard_controls_back() -> void:
 	assert_eq(_side(back, InputAdapter.FIRE, KEYS)[0], "key:K", "the others keep theirs")
 
 
+func test_the_reset_of_one_side_gives_every_action_its_standard_controls_there_alone() -> void:
+	var edited: ControlProfile = ControlEdit.put(profile, InputAdapter.BRAKE, 0, "key:J")["profile"]
+	edited = ControlEdit.put(edited, InputAdapter.FIRE, 0, "key:K")["profile"]
+	edited = ControlEdit.put(edited, InputAdapter.FIRE, 1, "pad:button:3")["profile"]
+	var back: Dictionary = ControlEdit.reset_side(edited, profile, KEYS)
+	assert_true(back["ok"], String(back["error"]))
+	for action: StringName in InputAdapter.ACTIONS:
+		assert_false(ControlEdit.differs(back["profile"], profile, action, KEYS), String(action))
+	assert_eq(_side(back, InputAdapter.FIRE, PAD), ControlEdit.on_side(edited, InputAdapter.FIRE, PAD), "the controller keeps its own")
+	assert_true(ControlEdit.differs(back["profile"], profile, InputAdapter.FIRE, PAD))
+
+
 func test_the_console_key_is_refused_in_plain_words() -> void:
 	assert_eq(ControlEdit.refusal("key:QuoteLeft"), "That key opens the console.")
 	assert_eq(ControlEdit.refusal("key:Shift"), "")

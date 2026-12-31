@@ -34,7 +34,7 @@ func test_the_front_end_offers_the_tutorial_first_as_a_qualification_flight_and_
 	(front.frame().current_page() as ChoiceListScreen).button_of(&"new_game").pressed.emit()
 	await wait_process_frames(2)
 	var page: NewGameSelect = front.frame().current_page() as NewGameSelect
-	assert_eq(page.option_ids()[0], SCENARIO_ID, "the tutorial leads the New game list")
+	assert_eq(page.option_ids()[0], SCENARIO_ID, "the tutorial leads the Campaign list")
 	page.button_of(SCENARIO_ID).grab_focus()
 	await wait_process_frames(2)
 	var shown: String = front.frame().detail_text()

@@ -120,19 +120,36 @@ func delete_profile(profile_name: String) -> String:
 	return store.delete_profile(profile_name)
 
 
-## Puts an edited profile in the InputMap and saves it at once (the mapping pages): over the player's own profile in use, or as a
-## new "my_controls" when that one is built in, so nothing they saved before is lost. `keep` also makes it the next start's.
-## Returns why it was not applied or not saved, "" when all went well.
-func change(edited: ControlProfile, keep: bool = true) -> String:
+## Whether there are changes `save_active` can keep: a profile the game came with is never written.
+func can_save_active() -> bool:
+	return is_unsaved() and not store.is_builtin(active_name)
+
+
+## Removes a user profile, the one in use too: the standard controls take its place, and its unsaved changes go with it.
+## Returns why not, or "" when it is gone.
+func remove(profile_name: String) -> String:
+	var problem: String = store.delete_profile(profile_name)
+	if not problem.is_empty() or profile_name != active_name:
+		return problem
+	var errors: PackedStringArray = use(ControlProfile.DEFAULT_NAME)["errors"]
+	return "" if errors.is_empty() else errors[0]
+
+
+## Writes the profile in use to the settings file, so the next start has it. Returns why not, or "".
+func keep_choice() -> String:
+	if settings == null or settings.keep_now(SETTING_KEY) == OK:
+		return ""
+	return "The choice could not be saved: %s" % settings.get_last_error()
+
+
+## Puts an edited profile in the InputMap (the mapping pages); it stays unsaved until `save_active` or `save_as`. Returns why it was
+## not applied, or "".
+func change(edited: ControlProfile) -> String:
 	var errors: PackedStringArray = edited.apply_to_input_map()
 	if not errors.is_empty():
 		return errors[0]
 	_notify_applied()
-	var into: String = store.free_name() if store.is_builtin(active_name) else active_name
-	errors = save_as(into)
-	if errors.is_empty() and keep and settings != null and settings.keep_now(SETTING_KEY) != OK:
-		errors.append(settings.get_last_error())
-	return "" if errors.is_empty() else "The change could not be saved: %s" % errors[0]
+	return ""
 
 
 ## Adds a binding to an action for this session. Returns {"ok", "errors", "changed", "descriptor", "also"}:

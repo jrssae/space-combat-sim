@@ -108,6 +108,8 @@ func _check_sizes(root: Node, what: String) -> void:
 		var px: int = control.get_theme_font_size(&"font_size")
 		_expect(common.has(px) and not control.has_theme_font_size_override(&"font_size"), what, "\"%s\" is %d px" % [String(control.get(&"text")).left(40), px])
 		_expect(control is Label or px == MenuText.body_px(), what, "the button \"%s\" is not the common size" % String(control.get(&"text")).left(40))
+		if control is Button and (control as Button).icon != null and not control is OptionButton:
+			_expect(control.get_theme_constant(&"icon_max_width") == px, what, "the mark of \"%s\" is not as tall as the text" % String(control.get(&"text")).left(40))
 
 
 # Every text control inside `at` is as large as its text and lies inside `box` from side to side.
@@ -189,6 +191,9 @@ func _report() -> void:
 
 
 func _walk_front_end(window: Vector2) -> void:
+	game.career.win(&"civilian_escort", PackedStringArray(["escort", "home"]))
+	game.checkpoints = {"civilian_escort": [{"checkpoint": {"step": "breather_one", "label": "the end of the first wave"}},
+			{"checkpoint": {"step": "breather_two", "label": "the end of the second wave"}}]}
 	var front: FrontEnd = await _front_end(window)
 	var frame: MenuFrame = front.frame()
 	for px: int in _sizes():
@@ -207,6 +212,13 @@ func _walk_front_end(window: Vector2) -> void:
 				if not list.button_of(option).disabled:
 					list.button_of(option).grab_focus()
 					await _check(frame, "%s%s on %s" % [at, id, option])
+			if list is NewGameSelect:
+				front._on_mission_chosen(list as NewGameSelect, &"civilian_escort")
+				var start: ChoiceListScreen = frame.current_page() as MissionStartSelect
+				for option: StringName in start.option_ids():
+					start.button_of(option).grab_focus()
+					await _check(frame, "%smission page on %s" % [at, option])
+				frame.go_back()
 			frame.go_back()
 		front.open_fleet_sandbox()
 		await _check(frame, at + "fleet sandbox")
@@ -229,9 +241,16 @@ func _walk_front_end(window: Vector2) -> void:
 			var page := MenuScreens.mapping(device) as ControlsScreen
 			frame.push_screen(page)
 			await _check(frame, "%s%s mapping" % [at, device])
-			for view: Callable in [page._ask.bind("pad:button:0", [InputAdapter.FIRE] as Array[StringName]), page._show_profiles, page._show_save_as]:
+			for view: Callable in [page._ask.bind("pad:button:0", [InputAdapter.FIRE] as Array[StringName]), page._open_profiles, page._open_save_as,
+					page._ask_reset, page._ask_leave]:
+				page._show_list()
 				view.call()
+				var over := frame.current_page() as ProfileNameScreen
+				if over != null:
+					over._show_problem(ControlsModel.name_problem("bad/name", [] as Array[Dictionary]))
 				await _check(frame, "%s%s mapping, %s" % [at, device, view.get_method()])
+				if frame.current_page() != page:
+					frame.go_back()
 			page._show_list()
 			frame.go_back()
 		frame.go_back()

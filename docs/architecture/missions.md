@@ -176,10 +176,10 @@ The tutorial (`data/missions/tutorial.gd`, 14 steps; `data/scenarios/tutorial.js
   the mission's clock and a raid's named carriers still in play. A skipped step keeps none. The HUD says CHECKPOINT SAVED
   (`MissionRunner`) only once `Game.keep_checkpoint` has written it.
   - **Where it is offered.** A lost mission's debrief (`GameFlow.has_checkpoint`, `Game.retry(true)`), the pause menu
-    (`MissionRunner.checkpoint`, `Game.restart`) and, under its mission, the New game page (`Game.continue_mission`): `Game.checkpoints`
-    has each mission's latest until it is won, saved in `user://checkpoints.json` (`CheckpointStore`), so it outlives the game. A
-    mission started afresh asks nothing and drops nothing: the older run's checkpoint stays on offer until the new run saves its
-    first, which replaces it.
+    (`MissionRunner.checkpoint`, `Game.restart`) and the mission's own page under Campaign (`MissionStartSelect`, `Game.continue_mission`): `Game.checkpoints`
+    has each checkpoint a mission reached, one a step in the order of its steps, until it is won, saved in `user://checkpoints.json`
+    (`CheckpointStore`), so they outlive the game. Starting over or from an earlier one drops none: a step reached again replaces its own.
+    A file with a single entry a mission, as older games wrote, still loads.
   - **What is dropped.** An entry carries a version: `CheckpointStore.FORMAT` (raise it when what `world` holds changes) with the
     checksums of the mission's script and scenario. As the file is read, one of another version, or one whose values are not whole
     (`MissionCheckpoint.problem`), goes: it would be put back only in part.
@@ -194,8 +194,9 @@ The tutorial (`data/missions/tutorial.gd`, 14 steps; `data/scenarios/tutorial.js
 - **The skip block.** `MissionScript.skip_block()` names steps the pause menu may skip as one block (`skip_offered`,
   `take_skip`). `opening_until()` lets the player hold X through the opening while the controls are held (`skip_opening`).
 - **The career.** A won result carries the rank from `award_rank`; `Game.end_mission` gives it to `Career`
-  (`src/game/career.gd`, saved in `user://career.json`) only for a run the flow started.
-- **The list.** A mission block's `order` sorts the New game list (`MissionCatalog`); the tutorial's is 0. A scenario with no block is a test scenario, listed under the main menu's Test scenarios
+  (`src/game/career.gd`, saved in `user://career.json`) only for a run the flow started. A win also adds the objectives done to
+  `Career.won` (Q710), but for a run the console shortened (`MissionApi.shortened`); `MissionProgress` makes the Campaign pages' texts of it.
+- **The list.** A mission block's `order` sorts the Campaign list (`MissionCatalog`); the tutorial's is 0. A scenario with no block is a test scenario, listed under the main menu's Test scenarios
   (`MissionCatalog.test_scenarios`, `docs/architecture/missions/front-end.md`).
 - **Tests.** `test_tutorial`, `test_career`, `test_tutorial_rules`, `test_checkpoints*` (each checkpoint of both missions played on), `test_mission_seams` (facts, `when`, notes, the checkpoint
   and the skip block without a stage).

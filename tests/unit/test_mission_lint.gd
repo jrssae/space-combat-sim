@@ -1,5 +1,5 @@
 extends GutTest
-## The mission lint (`MissionLint`): every mission New game lists and every template passes clean, and each check catches its
+## The mission lint (`MissionLint`): every mission Campaign lists and every template passes clean, and each check catches its
 ## own broken fixture under `tests/fixtures/missions/broken/`, naming the file, the line and what is wrong.
 
 const BROKEN: String = "res://tests/fixtures/missions/broken/"

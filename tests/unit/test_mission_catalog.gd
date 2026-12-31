@@ -76,7 +76,7 @@ func test_every_json_in_the_folder_is_offered_to_the_reader() -> void:
 		assert_true(entry.has("id") and entry.has("title") and entry.has("briefing"))
 
 
-## M8 D79: a block's `order` puts a mission ahead of the others (the tutorial leads the New game list); the rest go by id.
+## M8 D79: a block's `order` puts a mission ahead of the others (the tutorial leads the Campaign list); the rest go by id.
 func test_missions_list_by_their_order_then_by_id() -> void:
 	var read: Callable = func(path: String) -> Dictionary:
 		var block: Dictionary = {"title": path.get_file().get_basename()}

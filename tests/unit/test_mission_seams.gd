@@ -121,6 +121,7 @@ func test_the_result_carries_the_checkpoint_the_notes_the_debrief_lines_and_no_r
 	assert_eq(api.result["checkpoint"]["notes"][&"course"], &"par", "the notes as they were at the checkpoint")
 	assert_eq(Array(api.result["debrief_lines"]), ["Assignment: Squadron pilot"])
 	assert_eq(api.result["rank"], &"", "a lost mission earns no rank")
+	assert_eq(api.result["shortened"], false, "a jump the game itself makes is no short cut")
 	assert_true(GameFlow.has_checkpoint(api.result))
 
 

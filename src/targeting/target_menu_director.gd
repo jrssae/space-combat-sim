@@ -96,11 +96,12 @@ func _step_page(ui: UiCommand, delta: float) -> void:
 	if not menu.is_listing():
 		super(ui, delta)
 		return
-	var moves: Vector2i = list_driver.steps(ui.radial_stick, ui.radial_mouse, ui.radial_wheel, delta)
+	var moves: Vector2i = list_driver.steps(ui.radial_stick, ui.radial_mouse, delta)
 	if moves.x != 0:
 		menu.list.jump_group(moves.x)
 	if moves.y != 0:
 		menu.list.step(moves.y)
+	menu.list.roll(ui.radial_wheel)
 	if ui.radial_page != 0:
 		menu.list.page(ui.radial_page)
 	if ui.radial_back:
