@@ -191,6 +191,9 @@ func _report() -> void:
 
 
 func _walk_front_end(window: Vector2) -> void:
+	game.career.win(&"civilian_escort", PackedStringArray(["escort", "home"]))
+	game.checkpoints = {"civilian_escort": [{"checkpoint": {"step": "breather_one", "label": "the end of the first wave"}},
+			{"checkpoint": {"step": "breather_two", "label": "the end of the second wave"}}]}
 	var front: FrontEnd = await _front_end(window)
 	var frame: MenuFrame = front.frame()
 	for px: int in _sizes():
@@ -209,6 +212,13 @@ func _walk_front_end(window: Vector2) -> void:
 				if not list.button_of(option).disabled:
 					list.button_of(option).grab_focus()
 					await _check(frame, "%s%s on %s" % [at, id, option])
+			if list is NewGameSelect:
+				front._on_mission_chosen(list as NewGameSelect, &"civilian_escort")
+				var start: ChoiceListScreen = frame.current_page() as MissionStartSelect
+				for option: StringName in start.option_ids():
+					start.button_of(option).grab_focus()
+					await _check(frame, "%smission page on %s" % [at, option])
+				frame.go_back()
 			frame.go_back()
 		front.open_fleet_sandbox()
 		await _check(frame, at + "fleet sandbox")
