@@ -151,7 +151,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func text_keys() -> String:
-	return "Shift + Page Up and Page Down"
+	return "%s + %s" % [ControlSymbols.key("SHIFT"), ObjectivesPanel.page_keys()]
 
 
 ## Which jump `event` asks for, or &"" for none.

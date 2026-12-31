@@ -146,7 +146,7 @@ func prompt() -> String:
 		return "THE DRUM TURNS, GO TO A MARKED PART" if in_reach() else ""
 	if not in_reach():
 		return "WELDER: GET WITHIN %.0f M OF THE HULL" % WeldWork.rule("reach_m")
-	return "HOLD %s: WELD" % services.control_name(InputAdapter.FIRE) if work.is_open(parts) else "NOTHING TO WELD HERE, GO TO A MARKED SECTION"
+	return "HOLD %s: WELD" % services.control_mark(InputAdapter.FIRE) if work.is_open(parts) else "NOTHING TO WELD HERE, GO TO A MARKED SECTION"
 
 
 ## The ship at hand whose name and hull stand below the crosshair when it is too near for its own bar: `{id, name, share, healable, word,

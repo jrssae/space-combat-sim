@@ -191,6 +191,23 @@ func test_a_text_that_does_not_fit_shrinks_to_its_floor_and_is_then_cut() -> voi
 	assert_lte(GameFonts.line_width(font, cut[0], 14), width * 0.4)
 
 
+func test_a_line_with_a_symbol_is_measured_with_it_and_cut_beside_it() -> void:
+	var font: Font = GameFonts.body()
+	var before: StringName = PadLayout.active
+	PadLayout.active = PadLayout.XBOX_360
+	var line: String = "HOLD %s: OPEN THE HOLD" % ControlSymbols.mark("pad:start")
+	var wide: float = GameFonts.line_width(font, line, 28)
+	assert_eq(wide, SymbolText.of(font, line, 28).size.x)
+	PadLayout.active = PadLayout.XBOX_ONE
+	assert_lt(GameFonts.line_width(font, line, 28), wide, "another pad's symbol, another width")
+	assert_eq(GameFonts.fit(font, line, 28, 2000.0, 20), [line, 28])
+	for room: float in [60.0, 90.0, 130.0, 180.0, 230.0]:
+		var cut: String = GameFonts.fit(font, line, 28, room, 28)[0]
+		assert_eq(cut.count(ControlSymbols.OPEN), cut.count(ControlSymbols.CLOSE), "%.0f px: no half of a mark" % room)
+		assert_lte(GameFonts.line_width(font, cut, 28), room, "%.0f px" % room)
+	PadLayout.active = before
+
+
 func test_the_hud_and_its_menus_share_one_dark_edge() -> void:
 	for file: String in DirAccess.get_files_at("res://src/hud"):
 		if file.ends_with(".gd"):

@@ -255,8 +255,8 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
   away. `UiCommand.interact_progress` (0 inside the tap window, so a tap never flashes the bar) is the bar.
   `InputAdapter.interaction_offered` is set each tick by `Main` from `InteractionHost.offer()`; `ControlLock` drops both.
 - **`InteractionHost`** (Main's child): the offer (the selected marker's interaction while it is offered, the player alive and
-  the controls free), `run_offered()` on the hold, and the prompt line: `HOLD <buttons>: <label>`, the buttons named from the
-  live bindings of the device the pilot used last (`GameServices.control_name`: `HOLD X`, or `HOLD TAB / MOUSE 4`), or for 3 s the answer of one that
+  the controls free), `run_offered()` on the hold, and the prompt line: `HOLD <buttons>: <label>`, the buttons drawn from the
+  live bindings of the device the pilot used last (`GameServices.control_mark`: `HOLD X`, or `HOLD TAB / MOUSE 4`), or for 3 s the answer of one that
   did not run (`BABYLON 5 DOCKING BAY: NOT AVAILABLE`), on the acknowledgement's line. The bar (`HudSurface.INTERACT`) runs
   across the top of the window, 60 % of its width, above the status line, in both views.
 - **Keyboard parity (maintainer).** Every action the pad has, the keyboard and mouse have: the hold is the `autotrack` action, so

@@ -4,6 +4,7 @@
 [ext_resource type="Theme" path="res://src/frontend/theme.tres" id="2_theme"]
 [ext_resource type="Script" path="res://src/frontend/pad_diagram.gd" id="3_pad"]
 [ext_resource type="Script" path="res://src/frontend/objectives_panel.gd" id="4_objectives"]
+[ext_resource type="Script" path="res://src/ui/symbol_label.gd" id="5_symbols"]
 
 [node name="MenuFrame" type="Control"]
 layout_mode = 3
@@ -70,6 +71,7 @@ unique_name_in_owner = true
 visible = false
 layout_mode = 2
 autowrap_mode = 3
+script = ExtResource("5_symbols")
 
 [node name="Message" type="Label" parent="Margin/Columns/Left/OptionsPanel/Box"]
 unique_name_in_owner = true

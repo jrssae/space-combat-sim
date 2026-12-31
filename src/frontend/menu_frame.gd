@@ -7,9 +7,8 @@ extends Control
 ## The frame holds a stack of `MenuScreen` pages and shows the top one. Its panels read small providers, so the frame needs
 ## nothing from a running mission: `bindings_source` for the diagram, `objectives_source` and `request_source` for the right
 ## panel. A page can put its own content on the right (`MenuScreen.info`), as the mission list does with a briefing.
-## Held directions repeat (`MenuRepeat`), and a wheel notch over the options steps the rows too: the D-pad's walk wraps
-## at both ends (`MenuScreen.link_rows`), the wheel's stops there (`at_end`). A text too long for the right panel scrolls by the pad's right stick, the wheel over
-## the panel, and Page Up and Page Down, or with Shift where the page has a use of its own for them (`MenuScreen.text_keys`).
+## Held directions repeat (`MenuRepeat`), and a wheel notch over the options steps the rows too: the D-pad's walk wraps at both ends
+## (`MenuScreen.link_rows`), the wheel's stops there (`at_end`). A text too long for the right panel scrolls (`ScrollText`, `MenuScreen.text_keys`).
 
 const SettingsScript := preload("res://src/autoload/settings.gd")
 const SOUND_BACK: StringName = &"ui_back"
@@ -79,7 +78,7 @@ var _text_stick: Dictionary[int, float] = {}  # pad -> how far its right stick i
 @onready var _scroll: ScrollContainer = %Scroll
 @onready var _pad_panel: Control = %PadPanel
 @onready var _right_panel: Control = %RightPanel
-@onready var _detail: Label = %Detail
+@onready var _detail: SymbolLabel = %Detail
 
 
 func _ready() -> void:
@@ -341,12 +340,12 @@ func refresh_legend() -> void:
 
 func refresh_panel() -> void:
 	if _objectives != null:
-		_objectives.scroll_keys = current_page().text_keys() if current_page() != null else ObjectivesPanel.PAGE_KEYS
+		_objectives.scroll_keys = current_page().text_keys() if current_page() != null else ObjectivesPanel.page_keys()
 		_own = current_page().info() if current_page() != null else {}
 		_content = _content_of(_own)
 		_objectives.show_content(_content)
 	if _detail != null:
-		_detail.text = detail_text() if _detail_shows() else ""
+		_detail.say(_marked_detail() if _detail_shows() else "")
 		_keep_detail_room()
 	_sync_visibility()
 
@@ -369,8 +368,12 @@ func _content_of(own: Dictionary) -> Dictionary:
 	return ObjectivesModel.content(objectives, request, MissionCatalog.title_of(StringName(str(request.get("scenario_id", "")))), tally)
 
 
-## The page's own text, a line per paragraph: under the list while the right panel is hidden, else in the right panel.
+## The page's own text in words, a line per paragraph: under the list while the right panel is hidden, else in the right panel.
 func detail_text() -> String:
+	return ControlSymbols.plain(_marked_detail())
+
+
+func _marked_detail() -> String:
 	var lines := PackedStringArray()
 	for line: Dictionary in (_own.get("lines", []) as Array):
 		lines.append(String(line["text"]))
@@ -381,16 +384,8 @@ func detail_text() -> String:
 func _keep_detail_room() -> void:
 	if current_page() == null or not current_page().wide or size.x <= 0.0:
 		return
-	var font: Font = _detail.get_theme_font(&"font")
-	var px: int = _detail.get_theme_font_size(&"font_size")
 	var width: float = size.x - _edges().x - PANEL_PAD_X  # the label has it a frame later
-	var lines: int = roundi(font.get_multiline_string_size(_detail.text, HORIZONTAL_ALIGNMENT_LEFT, width, px).y / font.get_height(px))
-	_detail.custom_minimum_size.y = maxf(_detail.custom_minimum_size.y, _lines_height(lines))
-
-
-# How tall this many lines are under a list.
-func _lines_height(lines: int) -> float:
-	return lines * _objectives.text_area().line_height() + (lines - 1) * _detail.get_theme_constant(&"line_spacing")
+	_detail.least_height = maxf(_detail.least_height, _detail.height_in(width))
 
 
 # The list became lower or higher: the row in focus stays in it.
@@ -452,7 +447,7 @@ func _apply_layout() -> void:
 	var full: bool = page != null and page.full_page
 	var wide: bool = page != null and page.wide
 	_pad_panel.visible = pad_on and (page == null or page.compact or _pad_has_room(right_on, wide))
-	_detail.custom_minimum_size.y = _lines_height(WIDE_DETAIL_LINES) if wide else 0.0
+	_detail.least_height = _detail.height_of(WIDE_DETAIL_LINES) if wide else 0.0
 	_keep_detail_room()
 	if page != null and page.compact:
 		_apply_compact_layout(pad_on, right_on)

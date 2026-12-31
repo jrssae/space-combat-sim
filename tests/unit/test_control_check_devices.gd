@@ -345,7 +345,7 @@ func test_whatever_the_pad_can_do_the_keyboard_can() -> void:
 		if not NO_PAD_WAY.has(id):
 			assert_false(NO_KEYS_WAY.has(id), "%s: keyboard parity" % id)
 	for id: StringName in NO_KEYS_WAY:
-		assert_false(ControlHintText.is_bound(book.make(id)), "%s is bound to nothing, so the mission leaves it out" % id)
+		assert_false(ControlSymbols.is_bound(book.make(id)), "%s is bound to nothing, so the mission leaves it out" % id)
 
 
 func test_no_check_passes_with_the_hands_off_the_controls() -> void:

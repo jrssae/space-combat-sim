@@ -122,3 +122,17 @@ func test_the_time_reads_in_minutes_seconds_and_hundredths() -> void:
 	assert_eq(MissionClock.in_minutes(60.0), "1:00.00")
 	assert_eq(MissionClock.in_minutes(110.725), "1:50.72")
 	assert_eq(MissionClock.in_minutes(754.05), "12:34.05")
+
+
+## The lines over it may draw a control's symbol, taller than their letters, and a hold's bar.
+func test_it_is_clear_of_the_symbols_and_the_bar_of_a_prompt() -> void:
+	for view: Vector2 in VIEWS:
+		var box: Rect2 = HudClock.box(view)
+		for abort: bool in [false, true]:
+			var text: String = "HOLD %s: ABORT" % ControlSymbols.mark("pad:x")
+			var frame: HudFrame = HudStatusLayout.prompt_frame(view, text, 0.5, abort)
+			var px: int = HudBrush.px_of(frame.ack_text_size)
+			var bottom: float = frame.interact_rect.end.y
+			for symbol: Dictionary in SymbolText.of(HudPainter.font(), text, px).symbols():
+				bottom = maxf(bottom, frame.ack_pos.y + (symbol["rect"] as Rect2).end.y)
+			assert_lt(bottom, box.position.y, "%s, %s" % [view, "an autopilot's abort" if abort else "a prompt"])

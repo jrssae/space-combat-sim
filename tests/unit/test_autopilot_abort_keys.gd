@@ -73,10 +73,10 @@ func test_tab_and_mouse_4_abort_on_a_full_hold_only() -> void:
 
 func test_the_prompt_names_the_control_of_the_device_in_use() -> void:
 	var services := GameServices.new()
-	assert_eq(AutopilotAbort.prompt_text(services.control_name(InputAdapter.AUTOTRACK)), "HOLD X: ABORT", "the pad before any input")
+	assert_eq(ControlSymbols.plain(AutopilotAbort.prompt_text(services.control_mark(InputAdapter.AUTOTRACK))), "HOLD X: ABORT", "the pad before any input")
 	services.input_source = FakeInputSource.new()
 	services.input_source.device = InputSource.Device.KEYS
-	assert_eq(AutopilotAbort.prompt_text(services.control_name(InputAdapter.AUTOTRACK)), "HOLD TAB / MOUSE 4: ABORT")
+	assert_eq(ControlSymbols.plain(AutopilotAbort.prompt_text(services.control_mark(InputAdapter.AUTOTRACK))), "HOLD TAB / MOUSE 4: ABORT")
 
 
 func test_tab_and_mouse_4_step_subsystems_on_a_long_press_like_the_pads_x() -> void:

@@ -484,7 +484,7 @@
    "id": "control_dock_offer",
    "speaker": "control",
    "voice": "tu_control_dock_offer",
-   "text": "Alpha One, Control. You are damaged. The docking bay is clear for you. In the target menu choose {target:BABYLON 5 DOCKING BAY}, fly in, and hold {action:autotrack}. We repair you and launch you again."
+   "text": "Alpha One, Control. You are damaged. The docking bay is clear for you. Hold {action:target_cycle,target_next} for the target menu, choose {target:BABYLON 5 DOCKING BAY}, fly in, and hold {action:autotrack}. We repair you and launch you again."
   },
   {
    "id": "control_repaired",

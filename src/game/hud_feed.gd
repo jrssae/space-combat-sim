@@ -280,7 +280,7 @@ func build_hud_input() -> HudInput:
 	input.roster_color = Factions.FRIENDLY_COLOR
 	input.ship_rows = services.own_ship.hud_rows()
 	input.ack_line = _loudest_line(input.radar_contacts)
-	input.prompt_line = services.interactions.prompt_line()
+	input.prompt_line = services.interactions.prompt_marked()
 	if input.prompt_line.is_empty():
 		input.prompt_line = services.welder.prompt() if services.welder.is_carried() else services.own_ship.hold_prompt()
 	input.approach_cue = services.interactions.cue()

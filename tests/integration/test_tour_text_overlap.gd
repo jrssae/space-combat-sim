@@ -46,6 +46,8 @@ func _at_every_size(check: Callable) -> void:
 
 func test_a_radio_line_never_covers_the_tours_caption() -> void:
 	await _fly()
+	# The view is kept between flights, and in the cockpit the line stands at the top.
+	assert_true(run("camera chase").ok)
 	await goto(&"tour")
 	await wait_for("the first stop", func() -> bool: return main.tours.playing, 1200)
 	assert_eq(run("tour stop").ok, true)

@@ -313,7 +313,7 @@ func hold_prompt() -> String:
 	var ship: CapitalShip = flown()
 	if not _fires_hold(ship) or ship.is_hulk() or not (ship.poses.is_ordered_open() or ship.poses.lies_still()):
 		return ""
-	return "%s: %s THE HOLD" % [services.control_name(InputAdapter.FIRE), "SHUT" if ship.poses.is_ordered_open() else "OPEN"]
+	return "%s: %s THE HOLD" % [services.control_mark(InputAdapter.FIRE), "SHUT" if ship.poses.is_ordered_open() else "OPEN"]
 
 
 static func _fires_hold(ship: CapitalShip) -> bool:

@@ -58,10 +58,10 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T67](m10/T67.md) | A | Omega and Nova bow faces (Q61, Q62) | T66 | Fable | not needed (superseded by T167) |
 | [T68](m10/T68.md) | A | Omega on the new kit (Q63) | T66 | Fable | done |
 | [T69](m10/T69.md) | F | The small EA craft re-sized (Q65) | T55, T57 | Sonnet | done |
-| [T70](m10/T70.md) | E | Clearance: the resized EA craft through B5's main docking bay (crew shuttle, Kestrel, tender) | T69 | Sonnet | done |
+| [T70](m10/T70.md) | E | Clearance: the resized EA craft through B5's main docking bay | T69 | Sonnet | done |
 | [T71](m10/T71.md) | F | Re-size the Panama to 20 m tall (Q66), with its data, docks, and routes | T69 | Opus | done |
 | [T72](m10/T72.md) | A | Interior light layer for the built hulls (Q68) | T22 | Opus | done |
-| [T73](m10/T73.md) | A | Seam and plating defaults (Q69): the Hyperion's finish as the default for new hulls | T22 | Opus | done |
+| [T73](m10/T73.md) | A | Seam and plating defaults (Q69) | T22 | Opus | done |
 | [T74](m10/T74.md) | A | Apply the new seam and plating defaults to the existing hulls (Q69) | T73 | Opus | not needed (the capital recipe, Q346) |
 | [T75](m10/T75.md) | D | Beam hit landing in Rust (Q70) | T12, T08 | Opus | done |
 | [T76](m10/T76.md) | C | Blast landing in Rust (Q70) | T09, T15 | Opus | done |
@@ -380,6 +380,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T356](m10/T356.md) | A | Bigger raids | T354 | Opus | in progress |
 | [T357](m10/T357.md) | A | Hyperion shots | T353 | Opus | in progress |
 | [T358](m10/T358.md) | A | Test flight fixes | T48 | Opus | in progress |
+| [T359](m10/T359.md) | A | Button symbols | T358 | Opus | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
