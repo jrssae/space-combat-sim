@@ -10,7 +10,7 @@ const MOUSE_BUTTONS: Dictionary = {1: ["LMB", "Left mouse button"], 2: ["RMB", "
 ## Keys whose engine name does not read as what is printed on them. The mapping pages, their messages and every hint use it.
 const KEYS: Dictionary[String, String] = {
 	"Escape": "Esc", "PageUp": "Page Up", "PageDown": "Page Down", "CapsLock": "Caps Lock", "NumLock": "Num Lock",
-	"ScrollLock": "Scroll Lock", "QuoteLeft": "`", "Minus": "-", "Equal": "=", "BracketLeft": "[", "BracketRight": "]",
+	"ScrollLock": "Scroll Lock", "Print": "Print Screen", "QuoteLeft": "`", "Minus": "-", "Equal": "=", "BracketLeft": "[", "BracketRight": "]",
 	"BackSlash": "\\", "Semicolon": ";", "Apostrophe": "'", "Comma": ",", "Period": ".", "Slash": "/", "Less": "<",
 	"Kp 0": "Numpad 0", "Kp 1": "Numpad 1", "Kp 2": "Numpad 2", "Kp 3": "Numpad 3", "Kp 4": "Numpad 4", "Kp 5": "Numpad 5",
 	"Kp 6": "Numpad 6", "Kp 7": "Numpad 7", "Kp 8": "Numpad 8", "Kp 9": "Numpad 9", "Kp Enter": "Numpad Enter",

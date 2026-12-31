@@ -167,6 +167,61 @@ func test_the_shoulder_buttons_and_the_page_keys_jump_from_group_to_group() -> v
 	assert_eq(screen._focused_key(), firsts[-1])
 
 
+func test_a_jump_puts_the_groups_heading_at_the_top_of_the_list() -> void:
+	for device: StringName in PAGES:
+		await _open_controls(device)
+		frame.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+		frame.size = Vector2(1280.0, 720.0)
+		await wait_process_frames(4)
+		var list := frame.get_node(^"%Scroll") as ScrollContainer
+		var at_top: int = 0
+		for key: int in [JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_LEFT_SHOULDER]:
+			for i: int in ControlHelp.GROUPS.size():
+				await _press_button(key)
+				await wait_process_frames(3)
+				var heading: Control = _heading_over(screen.focused_option())
+				if heading == null:
+					assert_eq(list.scroll_vertical, 0, "the page's first rows, with Back over them")
+					continue
+				var top: float = heading.global_position.y - list.global_position.y
+				if list.scroll_vertical >= roundi(list.get_v_scroll_bar().max_value - list.size.y) - 1:
+					assert_between(top, -0.5, list.size.y, "as far as the list's end allows")
+				else:
+					assert_almost_eq(top, 0.0, 1.0)
+					at_top += 1
+		assert_gt(at_top, 6, String(device))
+
+
+# The heading of the group `option`'s row is in, or null over the first one.
+func _heading_over(option: Control) -> Control:
+	var at: int = MenuRow.of(option).get_index() if MenuRow.of(option) != null else 0
+	while at > 0 and not (screen.get_child(at) is HBoxContainer and screen.get_child(at).get_child(1) is Label):
+		at -= 1
+	return screen.get_child(at) as Control if at > 0 else null
+
+
+func test_a_control_stands_near_its_name_and_the_mouses_settings_in_the_same_column() -> void:
+	for case: Array in [[Vector2(1920.0, 1080.0), 24], [Vector2(1280.0, 720.0), 24], [Vector2(1280.0, 720.0), 36]]:
+		Settings.set_value(MenuText.SETTING, case[1])
+		for device: StringName in PAGES:
+			await _open_controls(device)
+			frame.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+			frame.size = case[0]
+			await wait_process_frames(4)
+			var cell: Control = screen.cell(InputAdapter.FIRE, 0)
+			var name := cell.get_parent().get_child(0) as Control
+			assert_lte(cell.global_position.x - name.global_position.x, MenuText.scaled(560.0) + MenuRow.PART_GAP, "%s, %s" % [device, case])
+			var row := cell.get_parent() as Control
+			assert_lte(screen.reset_button(InputAdapter.FIRE).get_global_rect().end.x, row.get_global_rect().end.x + 0.5, "nothing past the row's end")
+			var titles: Control = _heading_over(cell)
+			assert_almost_eq((titles.get_child(1) as Control).global_position.x, cell.global_position.x, 1.0, "its title over it")
+			if screen.mouse_settings() != null:
+				for key: StringName in ControlsScreen.MOUSE_SETTINGS:
+					assert_almost_eq(screen.mouse_settings()._fields[key].global_position.x, cell.global_position.x, 1.0, "%s, %s" % [key, case])
+			frame.queue_free()
+	Settings.reset(MenuText.SETTING)
+
+
 # --- Controller layout ---------------------------------------------------------------------------------------------
 
 

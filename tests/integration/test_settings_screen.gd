@@ -418,6 +418,37 @@ func test_a_page_with_one_section_has_no_heading() -> void:
 		frame.go_back()
 
 
+func test_custom_resolution_is_in_the_list_only_while_it_is_the_saved_one() -> void:
+	var list := screen.control_of(&"upscale_preset") as OptionButton
+	var names := func() -> Array: return range(list.item_count).map(func(i: int) -> String: return list.get_item_text(i))
+	assert_does_not_have(names.call(), "Custom")
+	settings.set_value(&"upscale_preset", &"custom")
+	assert_has(names.call(), "Custom")
+	assert_eq(screen.value_text(&"upscale_preset"), "Custom")
+	list.select(0)
+	list.item_selected.emit(0)
+	assert_eq(settings.get_value(&"upscale_preset"), &"native")
+	assert_does_not_have(names.call(), "Custom")
+	assert_eq(screen.value_text(&"upscale_preset"), "Full (100%)")
+
+
+func test_the_settings_lists_diagram_shows_while_a_controller_is_connected() -> void:
+	frame.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	frame.size = Vector2(1920.0, 1080.0)
+	frame.push_screen(MenuScreens.settings())
+	await wait_process_frames(2)
+	var panel := frame.get_node(^"%PadPanel") as Control
+	assert_false(panel.visible, "a test run knows no controller")
+	Joypads.report.note_connected(91, "Pad", "0", true, 0.0)
+	Joypads.changed.emit()
+	await wait_process_frames(2)
+	assert_true(panel.visible)
+	Joypads.report.note_disconnected(91, 0.0)
+	Joypads.changed.emit()
+	await wait_process_frames(2)
+	assert_false(panel.visible)
+
+
 func test_a_switch_that_is_off_has_an_outlined_track() -> void:
 	var switch := screen.control_of(&"invert_y") as CheckButton
 	var off := switch.get_theme_icon(&"unchecked") as DPITexture

@@ -1,11 +1,12 @@
 extends ControlsScreenCase
-## The smallest window (1280x720) with the largest menu text: the row in focus stays in the list whatever the text under it says, and
-## the pause menu's list takes the height there is.
+## The smallest window (1280x720) with the largest menu text: a page stays in the window, the row in focus stays in the list whatever the
+## text under it says, and the pause menu's list takes the height there is.
 
 const PauseScene: PackedScene = preload("res://src/hud/pause_menu.tscn")
 const WINDOW: Vector2 = Vector2(1280.0, 720.0)
 const LARGEST: int = 36
 const MARGIN_BOTTOM: float = 40.0
+const MARGIN_SIDE: float = 48.0
 
 var _saved_px: int = 0
 
@@ -89,3 +90,58 @@ func test_the_free_flight_pause_list_uses_the_windows_height() -> void:
 		var box: Rect2 = (pause.frame().get_node(^"%OptionsPanel") as Control).get_global_rect()
 		assert_lte(box.end.y, WINDOW.y - MARGIN_BOTTOM, "inside the margin")
 		pause.close()
+
+
+func test_the_question_about_a_used_control_stays_in_the_window() -> void:
+	await _open_controls(ControlsModel.KEYS)
+	await _in_window(frame, LARGEST)
+	await _start_capture_on(InputAdapter.BRAKE)
+	screen._ask("mouse:2", [InputAdapter.CAMERA_LOOK, InputAdapter.TARGET_NEXT] as Array[StringName])
+	await wait_process_frames(4)
+	var box: Rect2 = (frame.get_node(^"%OptionsPanel") as Control).get_global_rect()
+	assert_between(box.position.x, MARGIN_SIDE - 0.5, MARGIN_SIDE + 0.5)
+	assert_lte(box.end.x, WINDOW.x - MARGIN_SIDE + 0.5)
+	assert_gt((screen.get_node(^"%Heading") as Label).get_line_count(), 1, "its heading wraps")
+
+
+func test_the_way_out_is_named_and_takes_no_line_of_its_own() -> void:
+	await _open_controls(ControlsModel.KEYS)
+	DeviceInUse.note(InputEventKey.new())
+	var detail := frame.get_node(^"%Detail") as Label
+	for px: int in [24, LARGEST]:
+		await _in_window(frame, px)
+		for action: StringName in [InputAdapter.FIRE, InputAdapter.PITCH_UP, InputAdapter.AUTOTRACK]:
+			screen.cell(action, 0).grab_focus()
+			await wait_process_frames(4)
+			assert_string_ends_with(detail.text, "Esc: back")
+			assert_eq(_height_of(detail, detail.text), _height_of(detail, detail.text.trim_suffix("Esc: back").strip_edges()), "%s at %d px" % [action, px])
+	DeviceInUse.forget()
+
+
+func _height_of(label: Label, text: String) -> float:
+	return label.get_theme_font(&"font").get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, label.size.x, label.get_theme_font_size(&"font_size")).y
+
+
+func test_every_control_of_a_settings_page_has_the_columns_width() -> void:
+	var saved: Array = [Settings.get_value(&"capital_shadows"), Settings.get_value(&"upscale_preset")]
+	Settings.set_value(&"capital_shadows", &"far_mesh")  # the longest choices
+	Settings.set_value(&"upscale_preset", &"performance")
+	for window: Vector2 in [WINDOW, Vector2(1920.0, 1080.0)]:
+		for px: int in [18, 24, LARGEST]:
+			for group: Dictionary in SettingsSchema.GROUPS:
+				var page := MenuScreens.settings_screen(group["id"]) as SettingsScreen
+				var of: MenuFrame = FrameScene.instantiate() as MenuFrame
+				add_child_autofree(of)
+				of.set_root(page)
+				await _in_window(of, px)
+				of.size = window
+				await wait_process_frames(4)
+				var places: Dictionary = {}
+				for key: StringName in page.listed_keys():
+					var field: Rect2 = page._fields[key].get_global_rect()
+					places[Vector2(roundf(field.position.x), roundf(field.size.x))] = key
+				assert_eq(places.size(), 1, "%s at %d in %s: %s" % [group["id"], px, window, places])
+				assert_eq(of.size, window, "%s at %d in %s: the page fits" % [group["id"], px, window])
+				of.queue_free()
+	Settings.set_value(&"capital_shadows", saved[0])
+	Settings.set_value(&"upscale_preset", saved[1])

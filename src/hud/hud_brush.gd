@@ -76,11 +76,13 @@ func width_of(line: String, size: float) -> float:
 
 
 ## A gauge filled to `fraction`; `pale` is the share past that which will fill by itself (a hull that heals). A `flash` whitens what is filled
-## and the outline, never the lost part, so the level reads through it; `track` is how solid that lost part is.
-func bar(rect: Rect2, fraction: float, color: Color, w: float, pale: float = 0.0, flash: float = 0.0, track: float = TRACK_ALPHA) -> void:
+## and the outline, never the lost part, so the level reads through it; `track` is how solid that lost part is,
+## `fill` what is left.
+func bar(rect: Rect2, fraction: float, color: Color, w: float, pale: float = 0.0, flash: float = 0.0, track: float = TRACK_ALPHA,
+		fill: float = FILL_ALPHA) -> void:
 	_fill(&"track", rect, Color(color, track))
 	var filled := Rect2(rect.position, Vector2(rect.size.x * clampf(fraction, 0.0, 1.0), rect.size.y))
-	_fill(&"fill", filled, Color(color, FILL_ALPHA))
+	_fill(&"fill", filled, Color(color, fill))
 	if pale > 0.0:
 		var more: float = minf(rect.size.x * pale, rect.size.x - filled.size.x)
 		_fill(&"pale", Rect2(Vector2(filled.end.x, rect.position.y), Vector2(more, rect.size.y)), Color(color, PALE_ALPHA))

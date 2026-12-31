@@ -11,6 +11,9 @@ const CATEGORY_TITLES: Dictionary[StringName, String] = {
 	&"flight": "Flight", &"controls": "Controls", &"camera": "Camera", &"hud": "HUD",
 	&"graphics": "Graphics", &"audio": "Audio", &"game": "Game"}
 
+## Choices that only work with a setting the console has (`upscale_custom_scale`).
+const CONSOLE_CHOICES: Dictionary[StringName, Array] = {&"upscale_preset": [&"custom"]}
+
 ## An `exp` setting's D-pad step: its `step` times the first of these that moves the value by at least `EXP_STEP_SHARE`.
 const EXP_STEP_TIMES: Array[int] = [1, 2, 5, 10, 20]
 const EXP_STEP_SHARE: float = 0.05
@@ -59,7 +62,7 @@ func row(key: StringName) -> Dictionary:
 			out["step"] = schema.step_of(key)
 			out["exp"] = bool(entry.get("exp", false))
 		KIND_CHOICE:
-			out["choices"] = schema.get_choices(key)
+			out["choices"] = choices_of(key)
 	return out
 
 
@@ -75,6 +78,12 @@ func kind_of(key: StringName) -> StringName:
 	return &""
 
 
+## The choices the menu offers: all of them, but one that needs a number the menu does not have only while it is the `current` one.
+func choices_of(key: StringName, current: Variant = &"") -> Array:
+	return schema.get_choices(key).filter(func(choice: StringName) -> bool:
+		return choice == StringName(current) or not (CONSOLE_CHOICES.get(key, []) as Array).has(choice))
+
+
 ## The value after one D-pad press, `direction` -1 (left) or +1 (right): a switch goes off or on, a number moves one step and
 ## stops at its ends, a choice goes to the next or previous and wraps.
 func next_value(key: StringName, current: Variant, direction: int) -> Variant:
@@ -85,7 +94,7 @@ func next_value(key: StringName, current: Variant, direction: int) -> Variant:
 		KIND_SLIDER:
 			return _stepped(key, float(current), sign)
 		KIND_CHOICE:
-			var choices: Array = schema.get_choices(key)
+			var choices: Array = choices_of(key, current)
 			var at: int = choices.find(StringName(current))
 			return choices[posmod(at + sign, choices.size())]
 	return current

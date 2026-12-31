@@ -4,6 +4,8 @@ extends RefCounted
 ## where each group starts. It links the focus, jumps between the groups, and gives every column one width.
 
 const COLUMNS: int = 3  # the primary control, the alternate, and Reset
+## An action's name is at most this wide with the default text, so its controls stand near it in a wide window.
+const NAME_WIDTH: float = 540.0
 
 var lines: Array[Array] = []
 var _starts: Array[Dictionary] = []  # {line, heading}
@@ -22,15 +24,19 @@ func add_cells(cells: Array[Button], reached: int) -> void:
 	lines.append(cells.slice(0, reached))
 
 
+## How wide a name is where there is room; the rows keep what is over at their end.
+static func name_width() -> float:
+	return ceilf(MenuText.scaled(NAME_WIDTH))
+
+
 ## An action's row on the page: its name, then its buttons.
 static func row_of(title: String, cells: Array[Button]) -> MenuRow:
 	var row := MenuRow.new()
 	var label := Label.new()
 	label.text = title
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.line.add_child(label)
+	row.line.add_child(MenuRow.held(label))
 	for button: Button in cells:
 		button.reparent(row.line, false)
 		row.watch(button)
@@ -84,14 +90,14 @@ static func heading(text: String, columns: Array[String]) -> HBoxContainer:
 		label.custom_minimum_size.y = SettingsScreen.HEADING_HEIGHT
 		label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 		if line.get_child_count() == 0:
-			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		line.add_child(label)
+		line.add_child(MenuRow.held(label) if line.get_child_count() == 0 else label)
 	return line
 
 
-## Gives every control the width of the widest in its column, the primary and the alternate the same, and the titles over them too.
-func even_out() -> void:
+## Gives every control the width of the widest in its column, the primary and the alternate the same, and the titles over them too. The
+## controls of `settings`, the mouse's rows on the same page, start at the same column.
+func even_out(settings: SettingsScreen = null) -> void:
 	var widest: PackedFloat32Array = [0.0, 0.0, 0.0]
 	for cell: Button in _cells:
 		cell.custom_minimum_size.x = 0.0  # the text may have become smaller
@@ -101,7 +107,14 @@ func even_out() -> void:
 	widest[1] = widest[0]
 	for i: int in _cells.size():
 		_cells[i].custom_minimum_size.x = widest[i % COLUMNS]
+		if i % COLUMNS == 0:
+			(_cells[i].get_parent().get_child(0) as Control).custom_maximum_size.x = name_width()
 	for start: Dictionary in _starts:
-		if start["heading"] != null:
+		var titles: Control = start["heading"]
+		if titles != null:
+			var edges: StyleBox = titles.get_theme_stylebox(&"panel", &"Row")  # the rows' own, which a heading has not
+			(titles.get_child(0) as Control).custom_maximum_size.x = name_width() + edges.get_margin(SIDE_LEFT)
 			for c: int in COLUMNS:
-				((start["heading"] as Control).get_child(c + 1) as Control).custom_minimum_size.x = widest[c]
+				(titles.get_child(c + 1) as Control).custom_minimum_size.x = widest[c] + (edges.get_margin(SIDE_RIGHT) if c == COLUMNS - 1 else 0.0)
+	if settings != null:
+		settings.line_up(widest[0] + widest[1] + widest[2] + MenuRow.PART_GAP * (COLUMNS - 1))

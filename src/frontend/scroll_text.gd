@@ -15,7 +15,7 @@ func _init() -> void:
 
 ## The line that says how to scroll with the device in hand; `keys` are the page's.
 static func hint(keys: String) -> String:
-	return "More text: right stick" if DeviceInUse.current() == InputSource.Device.PAD else "More text: mouse wheel, or %s" % keys
+	return "More: right stick" if DeviceInUse.current() == InputSource.Device.PAD else "More: wheel, or %s" % keys
 
 
 ## Whether what it holds is taller than its room.

@@ -14,6 +14,9 @@ const LEAD_COLOR: Color = Color.WHITE
 const LEAD_PX: float = 10.0
 const HIT_COLOR: Color = Color(1.0, 0.22, 0.12)
 const HIT_ARC_PX: float = 9.0
+## In the chase view a light line this wide goes round the arc, so it stands apart from a target's red box behind it.
+const HIT_LINE_PX: float = 1.5
+const HIT_LINE_COLOR: Color = Color(1.0, 0.92, 0.88)
 ## A mark's dark edge is this much wider than its line.
 const EDGE_WIDER: float = 2.2
 ## Text sizes: a target's name line, what stands under it, and the smaller lines.
@@ -158,7 +161,14 @@ func _hits(f: HudFrame, s: float, w: float) -> void:
 		var from: float = arc.x - arc.y
 		var to: float = arc.x + arc.y
 		var thick: float = HIT_ARC_PX * s
-		_canvas.draw_arc(f.hit_centre, f.hit_radius_px, from, to, 32, Color(HudBrush.SHADOW, HudBrush.SHADOW.a * arc.z), thick + 2.0 * w)
+		var line: float = 0.0 if f.cockpit else maxf(HIT_LINE_PX * s, 1.0)
+		_canvas.draw_arc(f.hit_centre, f.hit_radius_px, from, to, 32, Color(HudBrush.SHADOW, HudBrush.SHADOW.a * arc.z), thick + 2.0 * (w + line))
+		if line > 0.0:
+			var past: float = line / f.hit_radius_px
+			var light := Color(HIT_LINE_COLOR, arc.z)
+			_canvas.draw_arc(f.hit_centre, f.hit_radius_px, from - past, to + past, 32, light, thick + 2.0 * line)
+			if _brush.record_text:
+				_brush.note(&"hit_line", Rect2(f.hit_centre, Vector2.ZERO).grow(f.hit_radius_px + thick * 0.5 + line), light)
 		_canvas.draw_arc(f.hit_centre, f.hit_radius_px, from, to, 32, Color(HIT_COLOR, arc.z), thick)
 		if _brush.record_text:
 			_brush.note(&"hit", Rect2(f.hit_centre, Vector2.ZERO).grow(f.hit_radius_px), Color(HIT_COLOR, arc.z))
