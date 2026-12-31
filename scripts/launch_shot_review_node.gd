@@ -10,7 +10,7 @@ extends Node
 const SCENARIO: String = "res://tests/fixtures/flights/station_flight.json"
 const POOLS: Array[Dictionary] = [
 	{"name": "player", "path": LaunchProfile.DEFAULT_PATH, "start": "player"},
-	{"name": "exterior", "path": LaunchDirector.EXTERIOR_PATH, "start": "exterior"},
+	{"name": "exterior", "path": LaunchFilms.EXTERIOR_PATH, "start": "exterior"},
 	{"name": "squadron", "path": SquadronLaunch.DEFAULT_PATH, "start": "squadron"},
 ]
 ## Seconds a shot may take to come on screen before the variant is previewed instead (a hold shot needs the spine over the arm).
