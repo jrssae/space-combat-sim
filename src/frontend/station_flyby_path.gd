@@ -2,10 +2,9 @@ class_name StationFlybyPath
 extends RefCounted
 ## The camera's flight along Babylon 5 for the main menu, after the third season's title sequence: it draws back from the
 ## reactor's aft face, swings out and climbs over the spine looking down, passes between the solar fins, rolls down the drum's
-## port flank, sinks under the forward sphere looking up, and comes round the bow to run in on the docking bay. Then it cuts back
-## to the reactor, half a turn away.
+## port flank, sinks under the forward sphere looking up, and comes round the bow to run in on the docking bay.
 ##
-## A few key poses (`KeyedFlight`), at rest at both ends. The frame is the station's: x to starboard, y up, z aft.
+## A few key poses (`KeyedFlight`), from rest and still moving at the end. The frame is the station's: x to starboard, y up, z aft.
 
 ## Time (s), place (m), the way it looks and the way that is up in the picture (neither needs to be of unit length).
 const KEYS: Array[Array] = [
@@ -37,11 +36,7 @@ static func period() -> float:
 	return _flight.period()
 
 
-static func flight(time_s: float) -> int:
-	return _flight.flight(time_s)
-
-
-## The camera's pose `time_s` into the view (any time: the flight repeats), in the station's frame.
+## The camera's pose `time_s` into the view (its end after that), in the station's frame.
 static func pose(time_s: float) -> Transform3D:
 	return _flight.pose(time_s)
 

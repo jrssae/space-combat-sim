@@ -90,6 +90,12 @@ func test_the_launch_draws_the_menus_view_and_hands_it_over() -> void:
 	assert_eq(game.menu_view, MenuViewPick.SEASON_3)
 	assert_eq((_shown() as FrontEnd).menu_view, MenuViewPick.SEASON_3)
 	assert_eq((_shown() as FrontEnd).backdrop().id(), MenuViewPick.SEASON_3)
+	assert_true((_shown() as FrontEnd).backdrop().is_kept(), "a view asked for is kept")
+
+
+func test_a_drawn_view_makes_way_for_the_next() -> void:
+	await _boot([])
+	assert_false((_shown() as FrontEnd).backdrop().is_kept())
 
 
 func test_every_scripted_run_goes_straight_to_main_with_the_scenario_setting() -> void:

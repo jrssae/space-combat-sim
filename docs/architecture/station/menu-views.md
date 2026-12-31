@@ -6,21 +6,27 @@ launch (§20.8).
 ### §20.8 The views behind the main menu (D77, Q182, Q183, Q670)
 
 - `MenuViewPick` draws one of its `IDS` at launch (`Game.boot`), with a generator of its own, never the game's random numbers;
-  the view stays until the game quits. `--menu-view=<id>` names it instead; the console's `menuview <id>` changes it in place.
+  then the views take turns in the order of `IDS` (Q697). `--menu-view=<id>` or the console's `menuview <id>` keeps to one, which
+  starts itself again at its end. `Game` remembers the view last shown and whether it is kept, for the way back from a mission.
   `MenuViews` (the front end's `%Backdrop`) builds it: a `MenuView` says how it is built, where its camera is, how it lights itself
   and how dark the picture is shaded behind the menu's text, and gives back the light it took (`release`). A new view is a line
-  in `IDS` and a class in `MenuViews.make`. A cut in a camera's way, or a change of view, blanks the motion blur.
+  in `IDS` and a class in `MenuViews.make`. A change of view, or a jump of the camera, blanks the motion blur (`cut`).
+- A change (`MenuViews.drive`, a stage a time): the last 1.5 s of the camera's way fade to black (`%Dark`, between the picture and
+  the menu, deaf to the mouse), the camera still flying; the old view is freed, the next built, its shaders waited for, and it is
+  drawn 0.3 s unseen while its textures stream in; then 1 s of fading in. A view that cannot be built is passed over; with none left the
+  sky drifts. The menu runs on through it: `MenuViewLoader` has the engine's threads read a view's `files()` 20 s
+  ahead and then runs its `build_steps()` for about 5 ms a frame. The menu's shader warm-up also covers the views to come, the first
+  time on a computer (`ShaderLedger.MENU_VIEW`).
 - `StationFlyby` (`season3`), after the third season's title sequence: the station's drawn pieces with the drum turning
   (`StationPieces`), its outside lights (`StationLights.over`), and the true sky of its place at a chosen moment without a World
   (`ScaledSpace.stand_at`), the station turned so that the planet and the star stand where the flight wants them.
   `StationFlybyPath` (a `KeyedFlight`: key poses joined by a cubic, pure): 13 key poses, 122 s, reactor, spine between the solar
-  fins, the drum's port flank, under the forward sphere, round the bow to the docking bay, then a cut half a turn back. No part of
+  fins, the drum's port flank, under the forward sphere, round the bow to the docking bay, still flying at its end. No part of
   the hull comes within 300 m of the camera at any angle of the drum (tested on the collision shapes; 500 m on the drawn mesh).
-  The station's mesh files are read side by side (`mesh_files`), or the menu would wait for them one after another.
 - `StationDive` (`season4`), after the fourth season's titles (Q694), is a `StationFlyby` with its own flight, moment, planet and
   star: planet to starboard, low and aft, the nebula behind the stern, the star to port. `StationDivePath`: 13 key poses, 76 s;
   a dive from ahead of the bow with a roll until the spine runs up the picture, a skim along the spine from side to side between
-  the solar fins with up to 26 degrees of bank, over the truss and the ring, out past the reactor still flying, then a cut.
+  the solar fins with up to 26 degrees of bank, over the truss and the ring, out past the reactor still flying.
   `PACE` (1.35) sets its mean speed as a multiple of `season3`'s and stretches the keys' times. Nothing within 120 m of the
   camera (tested on the collision shapes; 150 m on the drawn mesh).
 - `HangarBackdrop` (`hall`) draws the reference station's Cobra hall under the top arm (`babylon5_station_ref`'s drum props, doors
@@ -28,7 +34,7 @@ launch (§20.8).
   bay: seven lamps in the light rig's seven omni slots (warm white over the row, red by the walls), a faint fill, the ambient
   capped (`SpaceEnvironment.hold_ambient`, given back when the menu goes); the blue and green panel lights dimmed on the
   backdrop's own material copy, the station in play keeping the shared one.
-- `HangarCamera` (pure): one slow loop, no cuts, about 7 minutes. The catwalk past the last fighter, looking 28 degrees in at the
+- `HangarCamera` (pure): one slow loop, about 7 minutes; the view ends after one time round. The catwalk past the last fighter, looking 28 degrees in at the
   row; a descent beside that fighter; across the hall over the metal aft of the last bay door, close under its nose, the camera
   turning left round it and on to the row; the walk back 1.8 m up, on the metal between the doors'
   caution stripes and the wall, never over a door; a climb in front of the first fighter's nose. Toward its end a walk turns with
@@ -38,5 +44,5 @@ launch (§20.8).
   1280 px one): a turn to the left takes it out by the frame's right edge. Those farther off may (tested on each
   Starfury's body and arm halves, for both windows). Console `backdrop [time_s]`, provider `backdrop`.
 - Without the generated station the front end keeps M5's sky drift. Tests: `test_menu_view_pick`, `test_station_flyby_path`,
-  `test_station_dive_path`, `test_station_flyby`, `test_hangar_camera`, `test_hangar_backdrop`,
+  `test_station_dive_path`, `test_station_flyby`, `test_menu_view_changes`, `test_hangar_camera`, `test_hangar_backdrop`,
   `test_front_end`, `test_environment`.

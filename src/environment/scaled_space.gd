@@ -102,6 +102,16 @@ func stand_at(system: StarSystem, place: StringName = &"", time_s: float = 0.0) 
 	_stand = {"system": system, "place": place, "time_s": time_s} if system != null else {}
 
 
+## The resources the bodies of `system` are drawn with, for reading them before they are needed.
+static func files_of(system: StarSystem) -> PackedStringArray:
+	var out: PackedStringArray = [SHADER_PATH, PLANET_SHADER_PATH, STAR_SHADER_PATH, ATMOSPHERE_SHADER_PATH]
+	for id: StringName in system.body_ids if system.is_valid() else PackedStringArray():
+		var look: PlanetLook = PlanetLook.load_body(id, system.info(id)) if system.info(id)["kind"] != &"star" else null
+		if look != null and look.valid:
+			out.append_array([look.albedo_path, look.normal_path, look.wisp_path])
+	return out
+
+
 ## Places every body for `camera` now. `_process` calls it; public for the tests.
 func refresh(camera: Camera3D) -> void:
 	var world: WorldFrame = WorldFrame.of(camera) if camera != null else null

@@ -1,6 +1,6 @@
 extends GutTest
 ## The main menu's flight along Babylon 5: from astern of the reactor over the spine and round the bow to the docking bay, without a
-## jerk, at a pace that suits a menu, and with a cut back to the start that lands on a clearly different angle.
+## jerk, at a pace that suits a menu, and still under way when the picture goes.
 
 const STEP_S: float = 0.1
 const MAX_SPEED_MPS: float = 400.0
@@ -47,10 +47,8 @@ func test_it_flies_smoothly() -> void:
 	assert_lt(jerk, 120.0, "the speed never jumps")
 
 
-func test_the_cut_back_lands_on_a_new_angle() -> void:
-	var end: Transform3D = StationFlybyPath.pose(StationFlybyPath.period() - 1e-3)
-	var start: Transform3D = StationFlybyPath.pose(StationFlybyPath.period())
-	assert_true(start.is_equal_approx(StationFlybyPath.pose(0.0)), "the flight repeats")
-	assert_true(CutAngle.is_new(end, start, Vector3.ZERO), CutAngle.describe(end, start, Vector3.ZERO))
-	assert_eq(StationFlybyPath.flight(StationFlybyPath.period() - 1e-3), 0)
-	assert_eq(StationFlybyPath.flight(StationFlybyPath.period()), 1, "one cut a flight")
+func test_it_is_still_moving_when_the_picture_goes() -> void:
+	var period: float = StationFlybyPath.period()
+	var end: Transform3D = StationFlybyPath.pose(period)
+	assert_gt(end.origin.distance_to(StationFlybyPath.pose(period - STEP_S).origin) / STEP_S, 30.0, "no stop before the fade is over")
+	assert_true(StationFlybyPath.pose(period + 5.0).is_equal_approx(end), "past its end it has nowhere to go")

@@ -12,6 +12,8 @@
 3. The view behind the menu changes from start to start. `menuview season3` shows the flight round Babylon 5 after the third season's titles.
    `menuview season4` shows the fourth season's: it dives from above, skims back and forth over the spine, and leaves past the station's end, 20 to 50 % faster than the other. Both look
    like the show. (T339)
+   Leave the menu alone for a few minutes. At the end of a flight, or of one round through the hall, the picture fades to black and the next view fades in. The menu
+   answers all the while, and nothing stutters. (T339)
 4. In any list, go down past the last row: you land on the first. Go up from the first: you land on the last. Try the arrow keys, the D-pad, the stick, and the mouse wheel. (T165)
 5. Settings: change something, go Back, quit the game, and start it again. Your change is still there. "Reset settings to defaults" asks before it does anything. (T319)
 6. Settings, Controls: raise Mouse sensitivity and fly, and the ship turns more for the same hand movement. The free look has its own up and down inversion, apart from the ship's. (T213)

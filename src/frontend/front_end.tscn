@@ -30,6 +30,18 @@ fov = 75.0
 near = 0.05
 far = 50000.0
 
+[node name="Dark" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 0)
+
 [node name="Audio" type="Node3D" parent="."]
 unique_name_in_owner = true
 script = ExtResource("3_audio")

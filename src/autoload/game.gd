@@ -34,6 +34,8 @@ var checkpoints: Dictionary = {}
 var checkpoints_path: String = CheckpointStore.DEFAULT_PATH
 ## The view behind the main menu, drawn at launch (`MenuViewPick`); the console may change it.
 var menu_view: StringName = MenuViewPick.HALL
+## Whether the menu keeps to that view, because the command line or the console asked for it, or goes on to the next.
+var menu_view_kept: bool = false
 
 # The menu's shaders are built once a run: coming back to it finds them ready.
 var _menu_warmed: bool = false
@@ -66,6 +68,7 @@ func boot(engine_args: PackedStringArray, user_args: PackedStringArray, headless
 	var route: Dictionary = GameFlow.boot_route(engine_args, user_args, headless, skip)
 	if not route["straight"]:
 		menu_view = MenuViewPick.at_launch(user_args)
+		menu_view_kept = MenuViewPick.asked(user_args) != &""
 		show_front_end()
 		return
 	var wanted: String = route["scenario"]
@@ -252,6 +255,7 @@ func _show_scene(path: String) -> void:
 		node.set(&"open_focus", _menu_focus)
 	if &"menu_view" in node:
 		node.set(&"menu_view", menu_view)
+		node.set(&"menu_view_kept", menu_view_kept)
 	if first_menu:
 		node.set(&"warm_up", true)
 		node.set(&"plate", plate)

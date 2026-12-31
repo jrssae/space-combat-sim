@@ -1,7 +1,7 @@
 extends GutTest
 ## The main menu's flight along Babylon 5 after the fourth season's titles: a dive from ahead of the bow, a skim along the spine
 ## that weaves from side to side, and out past the reactor, a little faster than the third season's flight, without a jerk, and
-## with a cut back to the start that lands on a clearly different angle.
+## still under way when the picture goes.
 
 const STEP_S: float = 0.1
 const MAX_SPEED_MPS: float = 400.0
@@ -76,10 +76,8 @@ func test_it_flies_smoothly() -> void:
 	assert_lt(jolt, 120.0, "the speed never jumps")
 
 
-func test_the_cut_back_lands_on_a_new_angle() -> void:
-	var end: Transform3D = StationDivePath.pose(StationDivePath.period() - 1e-3)
-	var start: Transform3D = StationDivePath.pose(StationDivePath.period())
-	assert_true(start.is_equal_approx(StationDivePath.pose(0.0)), "the flight repeats")
-	assert_true(CutAngle.is_new(end, start, Vector3.ZERO), CutAngle.describe(end, start, Vector3.ZERO))
-	assert_eq(StationDivePath.flight(StationDivePath.period() - 1e-3), 0)
-	assert_eq(StationDivePath.flight(StationDivePath.period()), 1, "one cut a flight")
+func test_it_is_still_moving_when_the_picture_goes() -> void:
+	var period: float = StationDivePath.period()
+	var end: Transform3D = StationDivePath.pose(period)
+	assert_gt(end.origin.distance_to(StationDivePath.pose(period - STEP_S).origin) / STEP_S, 30.0, "no stop before the fade is over")
+	assert_true(StationDivePath.pose(period + 5.0).is_equal_approx(end), "past its end it has nowhere to go")

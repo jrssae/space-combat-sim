@@ -1,36 +1,31 @@
 class_name KeyedFlight
 extends RefCounted
-## A camera's flight through a few key poses joined by a cubic, over and over with a cut between: the views behind the main menu
-## that fly along the station are made of one each. Pure, so a flight is tested without a scene.
+## A camera's flight through a few key poses joined by a cubic: the views behind the main menu that fly along the station are made
+## of one each. Pure, so a flight is tested without a scene.
 
 ## Each key: time (s), place (m), the way the camera looks and the way that is up in the picture (neither needs to be of unit
 ## length). The first is at 0 s.
 var keys: Array[Array] = []
 ## The whole view is turned this far to the left, degrees, so what the camera looks at stands right of the menu's column.
 var aside_deg: float = 0.0
-## The camera stands still at the first and the last key; else it is already moving when the picture comes up and still when it goes.
-var rests: bool = true
+## The camera sets off from rest; else it is already moving when the picture comes up. It is always still moving when it goes.
+var from_rest: bool = true
 
 
-func _init(p_keys: Array[Array], p_aside_deg: float, p_rests: bool) -> void:
+func _init(p_keys: Array[Array], p_aside_deg: float, p_from_rest: bool) -> void:
 	keys = p_keys
 	aside_deg = p_aside_deg
-	rests = p_rests
+	from_rest = p_from_rest
 
 
-## How long the flight lasts, s; the next one starts with a cut.
+## How long the flight lasts, s.
 func period() -> float:
 	return keys[-1][0]
 
 
-## Which flight `time_s` is in, counted from 0: it goes up at each cut.
-func flight(time_s: float) -> int:
-	return floori(time_s / period())
-
-
-## The camera's pose `time_s` into the view (any time: the flight repeats), in the frame of the keys.
+## The camera's pose `time_s` into the view (its end after that), in the frame of the keys.
 func pose(time_s: float) -> Transform3D:
-	var t: float = fposmod(time_s, period())
+	var t: float = clampf(time_s, 0.0, period())
 	var i: int = 0
 	while i < keys.size() - 2 and t >= float(keys[i + 1][0]):
 		i += 1
@@ -63,6 +58,6 @@ func _between(i: int, t: float, column: int) -> Vector3:
 func _slope(i: int, column: int) -> Vector3:
 	var a: int = maxi(i - 1, 0)
 	var b: int = mini(i + 1, keys.size() - 1)
-	if rests and b - a < 2:
+	if from_rest and i == 0:
 		return Vector3.ZERO
 	return ((keys[b][column] as Vector3) - (keys[a][column] as Vector3)) / (float(keys[b][0]) - float(keys[a][0]))

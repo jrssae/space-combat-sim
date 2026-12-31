@@ -29,6 +29,20 @@ func test_the_command_line_names_the_view() -> void:
 	assert_has(MenuViewPick.IDS, MenuViewPick.at_launch(["--menu-view=season9"]), "an unknown name draws one")
 
 
+func test_the_views_take_turns() -> void:
+	var id: StringName = MenuViewPick.IDS[0]
+	for k: int in MenuViewPick.IDS.size():
+		assert_eq(id, MenuViewPick.IDS[k])
+		id = MenuViewPick.after(id)
+	assert_eq(id, MenuViewPick.IDS[0], "the first follows the last")
+
+
+func test_only_a_known_name_counts_as_asked_for() -> void:
+	assert_eq(MenuViewPick.asked(["--front-end"]), &"")
+	assert_eq(MenuViewPick.asked(["--menu-view=season9"]), &"")
+	assert_eq(MenuViewPick.asked(["--menu-view=season4"]), MenuViewPick.SEASON_4)
+
+
 func test_the_draw_leaves_the_games_random_numbers_alone() -> void:
 	seed(339)
 	var expected: int = randi()
