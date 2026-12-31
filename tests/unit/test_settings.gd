@@ -208,6 +208,22 @@ func test_a_file_from_before_m4_t37_loads_its_removed_switches_and_the_inline_st
 	assert_eq(saved.get_value("settings", "sim_step"), "threaded", "and writes the step as it is now")
 
 
+func test_an_old_default_in_a_file_from_before_becomes_the_new_one_and_a_choice_stays() -> void:
+	var key: StringName = &"encounter_max_ships"
+	var new_default: int = settings.schema.get_default(key)
+	for row: Array in [[24, new_default], [48, 48], [12, 12]]:
+		var cfg := ConfigFile.new()
+		cfg.set_value("settings", String(key), row[0])
+		cfg.save(CONFIG_PATH)
+		assert_eq(settings.revert(), OK)
+		assert_eq(settings.get_value(key), row[1], "%d in a file from before" % row[0])
+		assert_false(settings.is_unsaved(key), "as loaded, not as a change")
+	settings.set_value(key, 24)
+	assert_eq(settings.save(), OK)
+	assert_eq(settings.revert(), OK)
+	assert_eq(settings.get_value(key), 24, "chosen since, it stays")
+
+
 func test_invalid_file_values_fall_back_to_defaults() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("settings", "stick_deadzone", 5.0)

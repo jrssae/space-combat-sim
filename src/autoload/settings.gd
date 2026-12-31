@@ -17,6 +17,9 @@ const DEFAULT_JOY_MAPPINGS_PATH := "user://gamecontrollerdb.txt"
 const KEEP_DELAY_S: float = 0.5
 const _SECTION := "settings"
 const _PADS_SECTION := "pads"
+## Which version of the defaults a file was saved with (`SettingsSchema.DEFAULTS_VERSION`).
+const _FILE_SECTION := "file"
+const _DEFAULTS_KEY := "defaults"
 ## Set by a test run so the Godot processes it starts keep the player's settings out too.
 const TEST_RUN_ENV := "SCS_TEST_SETTINGS"
 
@@ -205,6 +208,7 @@ func _write(values: Dictionary) -> Error:
 		for key: StringName in schema.keys():
 			if schema.is_saved(key):
 				cfg.set_value(_SECTION, String(key), _to_config(key, values[key]))
+		cfg.set_value(_FILE_SECTION, _DEFAULTS_KEY, SettingsSchema.DEFAULTS_VERSION)
 		for guid: String in _pad_trigger_rest.keys():
 			cfg.set_value(_PADS_SECTION, guid, _pad_trigger_rest[guid])
 		var err: Error = cfg.save(config_path)
@@ -235,6 +239,7 @@ func revert() -> Error:
 				var file_key: String = _file_key(cfg, key) if schema.is_saved(key) else ""
 				if not file_key.is_empty():
 					var raw: Variant = schema.retired_value(key, cfg.get_value(_SECTION, file_key))
+					raw = schema.current_default(key, raw, int(cfg.get_value(_FILE_SECTION, _DEFAULTS_KEY, 0)))
 					var result: Dictionary = schema.validate(key, _from_config(key, raw))
 					if result["ok"]:
 						loaded[key] = result["value"]
