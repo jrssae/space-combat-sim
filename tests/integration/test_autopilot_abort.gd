@@ -90,7 +90,7 @@ func test_the_gate_jump_aborts_on_a_full_hold_only_and_not_from_the_funnel() -> 
 	assert_eq(main.gates.start_jump(gate), "")
 	await _ticks(30)
 	assert_eq(main.autopilot_abort.offered(), AutopilotAbort.GATE, "lining up: the abort is offered")
-	assert_eq(main.autopilot_abort.prompt_line(), "HOLD X / TAB / MOUSE 4: ABORT", "the prompt names the live bindings")
+	assert_eq(main.autopilot_abort.prompt_line(), "HOLD X: ABORT", "the prompt names the live bindings")
 	source.hold(InputAdapter.AUTOTRACK)
 	await _ticks(2)
 	source.release(InputAdapter.AUTOTRACK)
@@ -135,7 +135,7 @@ func test_the_gate_jump_aborts_on_a_full_hold_only_and_not_from_the_funnel() -> 
 	await _ticks(2)
 	assert_true(through)
 	assert_ne(held[0], "", "the prompt was up as the hold began")
-	assert_eq(held, ["HOLD X / TAB / MOUSE 4: ABORT", ""] as Array[String], "the hold lapsed with the prompt, its bar gone too")
+	assert_eq(held, ["HOLD X: ABORT", ""] as Array[String], "the hold lapsed with the prompt, its bar gone too")
 	assert_eq(main.autopilot_abort.aborts, 1, "no abort")
 	assert_eq(main.gates.jump.completed, 1, "the ship went through (%s)" % main.gates.jump.ended_why)
 	# Again, run to the mouth: the prompt shows until a second before it, then never again. A hold begun in that last second does

@@ -10,12 +10,10 @@ extends RadialMenuDirector
 
 ## The refusal to a player who leads no wing (another hull, or a fighter in none) and has nothing else to order.
 const NO_WING: String = "no wing to order: only a Starfury or a Thunderbolt in a wing leads one"
-const HINT_ROOT: String = "A  SEND      B  CLOSE"
 ## The first ring's title while Babylon 5 is the target (M8-T34); an allied capital's is its name (M10-T77).
 const STATION_TITLE: String = "BABYLON 5"
 ## The first ring's title when there is a wing to ask for and none to order.
 const CALL_TITLE: String = "CALL"
-const HINT_SUB: String = "A  SEND      B  BACK"
 
 var menu: CommsMenu = CommsMenu.new()
 
@@ -61,7 +59,8 @@ func open() -> String:
 		if on_call and (wing == null or not wing.members().any(WingDirector.is_in_play)):
 			_offer_a_wing()
 		else:
-			var orders: Array[Dictionary] = CommsMenu.wing_orders(services.docking != null and services.docking.order_available())
+			var orders: Array[Dictionary] = CommsMenu.wing_orders(services.docking != null and services.docking.order_available(),
+					services.ship.targeting.selected_id() != 0)
 			if on_call:
 				var more: Dictionary = services.station_commands.launch_entry()
 				var fits: bool = orders.size() < CommsMenu.MAX_SLOTS - 1  # with DOCK it does not: it comes first of the station's
@@ -118,8 +117,11 @@ func _step_page(ui: UiCommand, delta: float) -> void:
 
 func _show_page() -> void:
 	view.pointer = Vector2.ZERO
-	view.hint = HINT_ROOT if menu.page_count() <= 1 else HINT_SUB
 	super()
+
+
+func _hint() -> String:
+	return _hint_line("OPEN" if menu.radial.highlighted().get("page") is Dictionary else "SEND", "CLOSE" if menu.page_count() <= 1 else "BACK")
 
 
 # An order goes to the wing as keys 1-4 give it; other payloads are a mission's to read from `last_pick`.

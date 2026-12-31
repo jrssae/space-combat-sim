@@ -5,7 +5,8 @@ extends RefCounted
 ## comms menu are built on it.
 ##
 ## A ring has one equal slice per entry (D90, M8-T24): three entries are 120 degrees each, five are 72. Slices are numbered
-## clockwise from the top (slice 0 is straight up), in page order. A slot is `{label, sub, detail, color, payload}`; a page is
+## clockwise from the top (slice 0 is straight up), in page order. A slot is `{label, sub, detail, color, payload, empty}`; one that is
+## `empty` (a category with nothing in it) shows dimmed and is never where a page opens, but can be picked. A page is
 ## given without blanks: an empty dictionary (an entry that is unavailable) is left out of the ring. `arrange` puts a "none"
 ## entry in the down slice, as every ring that has one must.
 
@@ -84,7 +85,15 @@ func push(title: String, slots: Array[Dictionary], color: Color = Color.WHITE) -
 	if not _open:
 		return
 	var present: Array[Dictionary] = fitted(slots)
-	_pages.append({"title": title, "slots": present, "highlight": 0 if not present.is_empty() else -1, "color": color})
+	_pages.append({"title": title, "slots": present, "highlight": _first_full(present), "color": color})
+
+
+# The first slot with something in it, the first one when all are empty, -1 on a page without any.
+static func _first_full(slots: Array[Dictionary]) -> int:
+	for i: int in slots.size():
+		if not bool(slots[i].get("empty", false)):
+			return i
+	return 0 if not slots.is_empty() else -1
 
 
 ## B: back one page, or out of the menu from the first. Returns whether the menu is still open.

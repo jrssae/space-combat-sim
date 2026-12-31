@@ -1,7 +1,7 @@
 class_name RadialMenuView
 extends CanvasLayer
 ## Draws a `RadialMenu` (architecture §18.19, M5-T25): the ring vertically centred at the left side (`RadialLayout`), the
-## highlighted slice lit, each entry's label and second line in its colour, the stick's pointer in the hub, the page's
+## highlighted slice lit, each entry's label and second line in its colour (an empty one's dimmed), the stick's pointer in the hub, the page's
 ## heading at the top and a hint under the ring. It runs while the game is paused, and only while it shows: closed, it is
 ## hidden and does not process. Above the HUD (40) and the comms menu (42), below the debug overlay (50) and the pause menu
 ## (60). The focus pull (T44, `FocusPullView`, layer 44) blurs and dims everything under it while the menu shows.
@@ -9,17 +9,19 @@ extends CanvasLayer
 const LAYER: int = 45
 const HUB_COLOR: Color = Color(0.0, 0.0, 0.0, 0.6)
 const PLATE_ALPHA: float = 0.72
-const SHADOW_COLOR: Color = Color(0.0, 0.0, 0.0, 0.85)
 ## Text sizes at 1080 px high.
 const LABEL_PX: float = 22.0
-const SUB_PX: float = 16.0
+const SUB_PX: float = 18.0
 const HEADING_PX: float = 26.0
 const HINT_PX: float = 20.0
 const MIN_TEXT_PX: int = 9
-## How much of its color an entry that cannot be selected keeps.
-const OFF_ALPHA: float = 0.3
-## A label too wide for its slice shrinks to this share of its size before it is cut.
-const MIN_LABEL_SHARE: float = 0.6
+## A line too wide for its slice goes onto two, then shrinks to this size, and only then is cut.
+const LEAST_PX: float = 14.0
+## From one line's middle to the next, as a share of their size, and how solid an empty entry is.
+const LINE_STEP: float = 1.12
+const EMPTY_ALPHA: float = 0.4
+## The plate behind the lines under the ring reaches this far past them.
+const HINT_PAD_PX: Vector2 = Vector2(16.0, 9.0)
 
 var menu: RadialMenu = null
 ## The direction last pointed (x right, y up, 0..1): the pointer in the hub.
@@ -36,6 +38,7 @@ var drawn_centre: Vector2 = Vector2.ZERO
 var drawn_radius: float = 0.0
 var drawn_labels: Array[String] = []
 var drawn_heading: String = ""
+var drawn_plate: Rect2 = Rect2()
 var draws: int = 0
 
 var _canvas: RingCanvas = null
@@ -122,46 +125,77 @@ func paint(canvas: Control) -> void:
 		canvas.draw_line(line[0], line[1], rim, maxf(2.0 * s, 1.0), true)
 	var room: float = label_room(size, count)
 	for i: int in count:
-		var slot: Dictionary = slots[i]
-		var color: Color = slot.get("color", tint)
-		if bool(slot.get("off", false)):
-			color.a = OFF_ALPHA
-		elif i == lit:
-			color = color.lerp(Color.WHITE, 0.35)
-		var middle: Vector2 = RadialLayout.label_pos(at, RadialLayout.label_radius(size), i, count)
-		var sub: String = str(slot.get("sub", ""))
-		var label: String = str(slot.get("label", ""))
-		middle.x = at.x + inside_rim(size, middle - at, minf(font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
-				text_size(font, label, LABEL_PX * s, room)).x, room))
-		_centred(canvas, font, label, middle + Vector2(0.0, (-2.0 if not sub.is_empty() else 8.0) * s), LABEL_PX * s, color, room)
-		if not sub.is_empty():
-			_centred(canvas, font, sub, middle + Vector2(0.0, 22.0 * s), SUB_PX * s, Color(color.r, color.g, color.b, 0.85 * color.a), room)
-		drawn_labels.append(label)
+		_draw_entry(canvas, font, slots[i], i == lit, RadialLayout.label_pos(Vector2.ZERO, RadialLayout.label_radius(size), i, count), at, s, room, tint)
+		drawn_labels.append(str(slots[i].get("label", "")))
 	# The stick in the hub.
 	var line_color: Color = Factions.HUD_LINE_COLOR
 	canvas.draw_line(at, RadialLayout.pointer_tip(at, inner, pointer), line_color, maxf(3.0 * s, 1.5), true)
 	canvas.draw_circle(at, maxf(6.0 * s, 2.5), line_color)
-	drawn_heading = menu.title()
-	_centred(canvas, font, drawn_heading, Vector2(size.x * 0.5, RadialLayout.HEADING_Y_PX * RadialLayout.scale_for(size)),
-			HEADING_PX * RadialLayout.scale_for(size), line_color, size.x)
-	_centred(canvas, font, hint, at + Vector2(0.0, outer + RadialLayout.HINT_BELOW_PX * s), HINT_PX * s, line_color, size.x)
+	drawn_heading = menu.title().to_upper()
+	var hs: float = RadialLayout.scale_for(size)
+	centred(canvas, font, drawn_heading, Vector2(size.x * 0.5, RadialLayout.HEADING_Y_PX * hs), HEADING_PX * hs, line_color, size.x)
+	var under: Array[Array] = [[hint, HINT_PX * s, RadialLayout.HINT_BELOW_PX * s]]
 	var detail: String = str(menu.highlighted().get("detail", ""))
 	if not detail.is_empty():
-		var x: float = clampf(at.x, size.x * 0.25, size.x * 0.75)
-		_centred(canvas, font, detail, Vector2(x, at.y + outer + RadialLayout.DETAIL_BELOW_PX * s), SUB_PX * s, line_color, size.x * 0.5)
+		under.append([detail, SUB_PX * s, RadialLayout.DETAIL_BELOW_PX * s])
+	drawn_plate = Rect2()
+	for line: Array in under:
+		drawn_plate = lines_plate(canvas.size, font, line[0], at + Vector2(0.0, outer + float(line[2])), line[1], s, drawn_plate)
+	canvas.draw_rect(drawn_plate, Color(0.0, 0.0, 0.0, PLATE_ALPHA), true)
+	for line: Array in under:
+		centred(canvas, font, line[0], Vector2(drawn_plate.get_center().x, at.y + outer + float(line[2])), line[1], line_color, drawn_plate.size.x)
 	drawn_centre = at
 	drawn_radius = outer
 	draws += 1
 
 
-## The size a line meant for `px` is drawn at to fit `room`: smaller for a long one, but never under `MIN_LABEL_SHARE` of it, where it
-## is cut instead.
-static func text_size(font: Font, text: String, px: float, room: float) -> int:
+# An entry's label over its second line, both round `middle` (from the ring's center `at`) and inside the rim.
+func _draw_entry(canvas: Control, font: Font, slot: Dictionary, lit: bool, middle: Vector2, at: Vector2, s: float, room: float, tint: Color) -> void:
+	var color: Color = slot.get("color", tint)
+	if lit:
+		color = color.lerp(Color.WHITE, 0.35)
+	if bool(slot.get("empty", false)):
+		color.a *= EMPTY_ALPHA
+	var rows: Array[Array] = []
+	var height: float = 0.0
+	for part: Array in [[slot.get("label", ""), LABEL_PX, color], [slot.get("sub", ""), SUB_PX, Color(color, 0.9 * color.a)]]:
+		if str(part[0]).is_empty():
+			continue
+		var fitted: Array = fit_lines(font, str(part[0]), float(part[1]) * s, LEAST_PX * s, room)
+		for line: String in fitted[0]:
+			var step: float = float(fitted[1]) * LINE_STEP
+			rows.append([line, fitted[1], part[2], height + step * 0.5])
+			height += step
+	var x: float = middle.x
+	for row: Array in rows:
+		var fits: float = inside_rim(canvas.size, Vector2(middle.x, middle.y - height * 0.5 + float(row[3])), GameFonts.line_width(font, row[0], row[1]))
+		x = fits if absf(fits) < absf(x) else x
+	for row: Array in rows:
+		var width: float = GameFonts.line_width(font, row[0], row[1])
+		GameFonts.draw_shadowed(canvas, font, at + Vector2(x - width * 0.5, middle.y - height * 0.5 + float(row[3]) + float(row[1]) * 0.35), row[0], row[1], row[2])
+
+
+## `[lines, px]`: `text` meant for `px` in `room`: whole on one line, else on two, broken where they come out most even, else smaller down to
+## `least`, and only then cut with an ellipsis.
+static func fit_lines(font: Font, text: String, px: float, least: float, room: float) -> Array:
 	var size: int = maxi(roundi(px), MIN_TEXT_PX)
-	var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size).x
-	if width > room:
-		size = maxi(maxi(int(floorf(float(size) * maxf(room / width, MIN_LABEL_SHARE))), MIN_TEXT_PX), 1)
-	return size
+	var lines := PackedStringArray([text])
+	if GameFonts.line_width(font, text, size) > room:
+		var best: float = INF
+		var from: int = text.find(" ")
+		while from >= 0:
+			var broken := PackedStringArray([text.left(from).strip_edges(), text.substr(from + 1).strip_edges()])
+			var widest: float = maxf(GameFonts.line_width(font, broken[0], size), GameFonts.line_width(font, broken[1], size))
+			if widest < best:
+				best = widest
+				lines = broken
+			from = text.find(" ", from + 1)
+	var smallest: int = size
+	for line: String in lines:
+		smallest = mini(smallest, int(GameFonts.fit(font, line, size, room, maxi(roundi(least), MIN_TEXT_PX))[1]))
+	for i: int in lines.size():
+		lines[i] = GameFonts.fit(font, lines[i], smallest, room, smallest)[0]
+	return [lines, smallest]
 
 
 ## How wide a label or its second line may be on a ring of `count` in a window of `size`: its slice where the labels stand.
@@ -177,15 +211,24 @@ static func inside_rim(size: Vector2, middle: Vector2, width: float) -> float:
 	return clampf(middle.x, -most, most)
 
 
-# One line centred on `middle`, shrunk and then cut to fit `room`, with a shadow so it reads over a bright view.
-func _centred(canvas: Control, font: Font, text: String, middle: Vector2, px: float, color: Color, room: float) -> void:
-	if text.is_empty():
-		return
-	var size: int = text_size(font, text, px, room)
-	var width: float = minf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size).x, room)
-	var baseline: Vector2 = middle + Vector2(-width * 0.5, float(size) * 0.35)
-	canvas.draw_string(font, baseline + Vector2(1.5, 1.5), text, HORIZONTAL_ALIGNMENT_LEFT, room, size, SHADOW_COLOR)
-	canvas.draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, room, size, color)
+## The plate behind a line of `px` centered on `middle` with a ring's scale `s`, moved inside the window, and grown to hold `with` (a plate for
+## the lines over it).
+static func lines_plate(window: Vector2, font: Font, text: String, middle: Vector2, px: float, s: float, with: Rect2 = Rect2()) -> Rect2:
+	var pad: Vector2 = HINT_PAD_PX * s
+	var size := Vector2(GameFonts.line_width(font, text, maxi(roundi(px), MIN_TEXT_PX)), px) + pad * 2.0
+	size.x = minf(size.x, window.x)
+	var plate := Rect2(middle - size * 0.5, size)
+	if with.size != Vector2.ZERO:
+		plate = plate.merge(with)
+	plate.position.x = clampf(plate.position.x, 0.0, maxf(window.x - plate.size.x, 0.0))
+	return plate
+
+
+## One line centered on `middle`, cut to fit `room`.
+static func centred(canvas: Control, font: Font, text: String, middle: Vector2, px: float, color: Color, room: float) -> void:
+	var size: int = maxi(roundi(px), MIN_TEXT_PX)
+	var shown: String = GameFonts.fit(font, text, size, room, size)[0]
+	GameFonts.draw_shadowed(canvas, font, middle + Vector2(-GameFonts.line_width(font, shown, size) * 0.5, float(size) * 0.35), shown, size, color)
 
 
 ## The control the ring draws on, full window.

@@ -56,6 +56,14 @@ func test_the_wing_orders_follow_their_keys_one_slice_each() -> void:
 	assert_eq(menu.radial.slots()[4]["label"], "FORM UP")
 
 
+func test_attack_is_empty_and_not_the_default_without_a_target() -> void:
+	var menu := CommsMenu.new()
+	menu.set_root_page("WING ORDERS", CommsMenu.wing_orders(true, false))
+	menu.open()
+	assert_true(bool(menu.radial.slots()[0]["empty"]))
+	assert_eq(menu.radial.highlighted()["label"], CommsMenu.wing_orders()[1]["label"], "it opens on the next order")
+
+
 func test_the_stick_finds_every_wing_order_wherever_the_ring_puts_it() -> void:
 	# The page lists the orders; the ring lays them out, so the stick is pointed at the slice the ring gave each.
 	var menu := CommsMenu.new()

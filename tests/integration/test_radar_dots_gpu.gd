@@ -79,7 +79,7 @@ func _show(contacts: RadarContacts, roll_deg: float) -> float:
 	for i: int in 2:
 		canvas.queue_redraw()
 		await RenderingServer.frame_post_draw
-	var k: float = RADIUS_PX / HudLayout.RADAR_RADIUS_UNITS
+	var k: float = RADIUS_PX / HudRadarPainter.MARKS_RADIUS_PX
 	var held := PackedInt32Array()
 	held.resize(2 * RadarMarks.COUNT + 1)
 	var dots: RadarDotBuffers = RadarModel.dot_buffers(frame.radar_plot, surface.radar_centre, RADIUS_PX, 6.0 * k, 3.0 * k,

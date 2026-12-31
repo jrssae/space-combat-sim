@@ -93,7 +93,7 @@ static func _hull_bar_lines(runner: MissionRunner) -> PackedStringArray:
 	if runner.stage == null:
 		return lines
 	for ship_name: String in runner.api.hull_bars:
-		lines.append(HudLayout.escort_text({"name": ship_name, "hull": runner.stage.hull_fraction(ship_name)}))
+		lines.append(HudStatusLayout.escort_text({"name": ship_name, "hull": runner.stage.hull_fraction(ship_name)}))
 	return lines
 
 

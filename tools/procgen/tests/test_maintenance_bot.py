@@ -54,7 +54,7 @@ class MaintenanceBotTests(unittest.TestCase):
 
     def test_all_files_are_written_and_listed(self) -> None:
         names = sorted(p.name for p in self.dir_a.iterdir())
-        maps = [f"maintenance_bot_{k}.png{ext}" for k in ("albedo", "emissive", "normal", "orm") for ext in ("", ".import")]
+        maps = [f"maintenance_bot_{k}.png{ext}" for k in ("albedo", "emissive", "normal", "orm") for ext in ("", ".import")] + ["maintenance_bot.glb.import"]
         self.assertEqual(names, sorted(["hardpoints.json", "manifest.json", "maintenance_bot.glb", "maintenance_bot.mtl",
                                         "maintenance_bot.obj", *maps]))
         self.assertEqual(sorted(p.name for p in self.out_a.files), names)
@@ -105,6 +105,15 @@ class MaintenanceBotTests(unittest.TestCase):
         self.assertEqual(len(self.hp["lamps"]), 3)
         for lamp in self.hp["lamps"]:
             self.assertEqual(len(lamp), 3)
+
+    def test_the_thrusters_are_listed_at_their_mouths(self) -> None:
+        self.assertEqual(len(self.hp["rcs"]), 8)
+        for r in self.hp["rcs"]:
+            blows = r["exhaust"][2]
+            self.assertEqual(abs(blows), 1.0, r["name"])
+            off = self.obj.vertices - np.array(r["position"])
+            rim = (np.abs(off[:, 2]) < 1e-3) & (np.abs(np.hypot(off[:, 0], off[:, 1]) - 1.1 * r["radius"]) < 2e-3)
+            self.assertEqual(int(rim.sum()) >= 12, True, f"{r['name']}: the bell's lip lies round its place")
 
     # --- style and finish -------------------------------------------------------------------
     def test_the_style_is_metal_not_plastic(self) -> None:

@@ -160,8 +160,8 @@ func launch_entry() -> Dictionary:
 static func number_entry(wing: String, left: int) -> Dictionary:
 	var entries: Array[Dictionary] = []
 	for n: int in NUMBERS:
-		entries.append({"label": str(n), "sub": "", "payload": "%slaunch:%s:%d" % [PAYLOAD_PREFIX, wing, n], "off": n > left})
-	entries.append({"label": LAUNCH_ALL.to_upper(), "sub": "%d left" % left, "payload": "%slaunch:%s:%d" % [PAYLOAD_PREFIX, wing, maxi(left, 1)], "off": left == 0})
+		entries.append({"label": str(n), "sub": "", "payload": "%slaunch:%s:%d" % [PAYLOAD_PREFIX, wing, n], "empty": n > left, "off": n > left})
+	entries.append({"label": LAUNCH_ALL.to_upper(), "sub": "%d left" % left, "payload": "%slaunch:%s:%d" % [PAYLOAD_PREFIX, wing, maxi(left, 1)], "empty": left == 0, "off": left == 0})
 	return {"label": "LAUNCH %s" % wing.to_upper(), "sub": "how many", "page": {"title": "LAUNCH %s" % wing.to_upper(), "entries": entries}}
 
 

@@ -4,6 +4,8 @@ extends RefCounted
 ## the last command's fields). Static; the input source and adapter come in as Callables, so the console keeps them weakly.
 
 const SettingsScript := preload("res://src/autoload/settings.gd")
+## `InputSource.Device`'s names, in its order.
+const DEVICES: Array[StringName] = [&"pad", &"keys"]
 
 
 ## The `settings` provider: every SettingsSchema key, typed and ranged, writable and resettable, `*` when unsaved.
@@ -42,6 +44,8 @@ static func input_vars(with_adapter: bool, source_of: Callable, adapter_of: Call
 				"doc": "Connected pads: name, GUID, trigger rest, raw axes 0-5"},
 		&"keyboard_masked": {"get": func() -> bool: return _read_keyboard_masked(source_of),
 				"doc": "Key and mouse bindings are ignored (the console is open)"},
+		&"device": {"get": func() -> StringName: return _read_device(source_of), "set": func(value: StringName) -> void: _write_device(source_of, value),
+				"type": TYPE_STRING_NAME, "choices": DEVICES, "doc": "What the pilot used last: prompts name their controls for it"},
 	}
 	if with_adapter:
 		for group: String in ["flight", "combat", "ui"]:
@@ -54,6 +58,17 @@ static func input_vars(with_adapter: bool, source_of: Callable, adapter_of: Call
 static func _read_pads(source_of: Callable) -> Array:
 	var source: InputSource = source_of.call()
 	return source.pad_info() if source != null else []
+
+
+static func _read_device(source_of: Callable) -> StringName:
+	var source: InputSource = source_of.call()
+	return DEVICES[source.device] if source != null else &""
+
+
+static func _write_device(source_of: Callable, value: StringName) -> void:
+	var source: InputSource = source_of.call()
+	if source != null:
+		source.device = DEVICES.find(value) as InputSource.Device
 
 
 static func _read_keyboard_masked(source_of: Callable) -> bool:

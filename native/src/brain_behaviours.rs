@@ -482,6 +482,11 @@ impl Context {
         (self.order == ORDER_ATTACK_MY_TARGET && self.leader_target_id != 0 && rows.ids[j] == self.leader_target_id) || named()
     }
 
+    /// Whether it is ordered to attack with nobody to name the target: it goes for its objective, and answers who shoots at it.
+    fn is_on_its_own_errand(&self) -> bool {
+        self.order == ORDER_ATTACK_MY_TARGET && self.leader_target_id == 0 && !self.carrier_wing
+    }
+
     /// `AiContext.clear_wing`.
     pub fn clear_wing(&mut self) {
         self.order = ORDER_ENGAGE_AT_WILL;

@@ -1,7 +1,7 @@
 extends GutTest
 ## Keyboard parity (maintainer, M7-T27): anything the pad can do, the keyboard and mouse can do too. Every action with a pad
 ## binding has a key or mouse binding in each built-in layout; the auto-track key splits into tap and hold exactly as the pad's
-## X does; and the HUD names both (`HOLD X / TAB / MOUSE 4`).
+## X does; and the HUD names the one in use (`HOLD X`, `HOLD TAB / MOUSE 4`).
 
 const DT: float = 1.0 / 60.0
 ## Pad bindings the mouse stands in for: the right stick turns the ship, the mouse's motion does the same (`InputAdapter`).

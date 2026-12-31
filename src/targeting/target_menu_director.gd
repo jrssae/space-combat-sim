@@ -12,12 +12,6 @@ extends RadialMenuDirector
 ##
 ## Console: provider `target_menu`, command `targetmenu open|pick <entry>|highlight <entry>|back|close`.
 
-const HINT_ROOT: String = "A  OPEN      B  CLOSE"
-const HINT_TARGET: String = "A  TARGET      B  BACK"
-const HINT_WAYPOINT: String = "A  WAYPOINT      B  BACK"
-const HINT_SUBSYSTEM: String = "A  AIM AT      B  BACK"
-const HINT_LIST: String = "A  TARGET      B  BACK      LB RB  PAGE"
-const HINT_LIST_WAYPOINT: String = "A  WAYPOINT      B  BACK      LB RB  PAGE"
 ## What "none" says in the preview panel.
 const NONE_CLEARS_TARGET: String = "Clears the target"
 const NONE_CLEARS_WAYPOINT: String = "Clears the waypoint"
@@ -143,16 +137,20 @@ func _show_page() -> void:
 	view.ring_hidden = listing
 	list_view.set_showing(listing)
 	if listing:
-		list_view.hint = HINT_LIST_WAYPOINT if _is_waypoint_only(menu.list.highlighted()) else HINT_LIST
+		list_view.hint = _hint()
 		list_view.refresh()
-	elif menu.subsystem_level() > 0:
-		view.hint = HINT_SUBSYSTEM
-	elif menu.category < 0:
-		view.hint = HINT_ROOT
-	else:
-		view.hint = HINT_WAYPOINT if _is_waypoint_only(menu.radial.highlighted()) else HINT_TARGET
 	super()
 	_sync_preview()
+
+
+func _hint() -> String:
+	if menu.is_listing():
+		return _hint_line("WAYPOINT" if _is_waypoint_only(menu.list.highlighted()) else "TARGET", "BACK", true)
+	if menu.subsystem_level() > 0:
+		return _hint_line("AIM AT", "BACK")
+	if menu.category < 0:
+		return _hint_line("OPEN", "CLOSE")
+	return _hint_line("WAYPOINT" if _is_waypoint_only(menu.radial.highlighted()) else "TARGET", "BACK")
 
 
 # Whether picking `entry` sets the waypoint and leaves the target as it is; for no entry, whether the open ring's picks do.

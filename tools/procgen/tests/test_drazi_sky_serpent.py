@@ -90,6 +90,7 @@ class SkySerpentTests(unittest.TestCase):
         expected |= {f"drazi_sky_serpent_{k}{s}.png{ext}" for k in ("albedo", "emissive", "normal", "orm") for s in ("", "_low") for ext in ("", ".import")}
         for entry in self.hp["chunks"]:
             expected |= {entry["obj"], entry["obj"].replace(".obj", ".mtl"), entry["mesh"]}
+        expected |= {f"drazi_sky_serpent{part}.glb.import" for part in ("", "_chunk_wing_l", "_chunk_wing_r", "_chunk_pod")}  # the meshes with the drive's surface
         self.assertEqual({p.name for p in self.dir_a.iterdir()}, expected)
         self.assertEqual({p.name for p in self.out_a.files}, expected)
 

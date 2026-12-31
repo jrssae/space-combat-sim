@@ -164,9 +164,10 @@ impl Tick<'_> {
     }
 
     // Whether row `j` is a warship a raider leaves alone (D12.10): a capital ship with a brain, no civilian (a liner or a hauler
-    // as big as one is prey).
+    // as big as one is prey), and not one that is shooting at it.
     pub(super) fn raider_shuns(&self, j: usize) -> bool {
         self.is_raider()
+            && (self.shot_at_by == 0 || self.rows.ids[j] != self.shot_at_by)
             && self.rows.kinds.get(j).copied() == Some(KIND_CAPITAL)
             && !self.rows.is_civilian(j)
             && self.capital_spec(self.rows.body_ids[j]).is_some_and(|s| !s.civilian)

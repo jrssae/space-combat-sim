@@ -74,7 +74,7 @@ src/
                               frame_travel.gd, world_console.gd hold its parts
   game/main.tscn|.gd          main scene: loads scenario, wires environment, ship, camera rig, overlay
   game/scenario_loader.gd     RefCounted: free_flight.json -> spawn list (UniversePos per entry)
-  game/debug_overlay.tscn|.gd CanvasLayer (visible = settings.show_overlay): flight state, assist/camera, POD YAW +
+  game/debug_overlay.tscn|.gd CanvasLayer (visible = settings.show_overlay, off at start): flight state, assist/camera, POD YAW +
                               POD TRIM, weapon mode, timescale (when ≠ 1), target readout
                               + target bracket, renderer, FPS, GPU, pad name/GUID/raw axes, universe position
   ship/ship.tscn|.gd          RigidBody3D "PlayerShip" adapter: consumes FlightCommand + CombatCommand

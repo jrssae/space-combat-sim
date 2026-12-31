@@ -2,7 +2,7 @@ class_name HitConsole
 extends RefCounted
 ## The hit resolver's console (architecture §6.4), registered by the `HitResolver` that owns it: provider `combat`
 ## (`projectiles`, `hits`, `mines_struck`, `last_hit`, `pairs_tested`, `pairs_visited`, `hit_path`, `resolve_us`) and commands
-## `damage <amount> [player|target]`, `heal [player|target|all]` and `transponder`. `resolve_us` is wall clock, a profiling
+## `damage <amount> [player|target] [bearing_deg]`, `heal [player|target|all]` and `transponder`. `resolve_us` is wall clock, a profiling
 ## readout. It also registers the faction entries (`FactionConsole`), because `Factions` is static and has no node of its own.
 
 const TARGET_CHOICES: Array[StringName] = [&"player", &"target"]
@@ -31,7 +31,8 @@ static func register(resolver: HitResolver) -> void:
 	}), resolver)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"damage",
 			"Hit the player or the selected target with no shooter (god mode applies to the player)",
-			[ConsoleArg.float_required(&"amount", 0.0), ConsoleArg.enum_optional(&"who", TARGET_CHOICES, &"player")]),
+			[ConsoleArg.float_required(&"amount", 0.0), ConsoleArg.enum_optional(&"who", TARGET_CHOICES, &"player"),
+			ConsoleArg.float_optional(&"bearing_deg", NAN)]),
 			func(args: Dictionary) -> ConsoleResult: return _damage(resolver, args), resolver)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"heal", "Restore the player's, the target's or every hull",
 			[ConsoleArg.enum_optional(&"who", HEAL_CHOICES, &"player")]),
@@ -73,7 +74,10 @@ static func _damage(resolver: HitResolver, args: Dictionary) -> ConsoleResult:
 	if damageable == null:
 		return ConsoleResult.failure("no %s hull to damage" % who)
 	var body: Node3D = damageable.body()
-	var info := HitInfo.new(body.get_instance_id(), 0, &"", float(args[&"amount"]), body.global_position, Vector3.ZERO, 0.0,
+	# Clockwise from the bow, as seen from above; without one, no side.
+	var bearing: float = deg_to_rad(float(args[&"bearing_deg"]))
+	var from: Vector3 = Vector3.ZERO if is_nan(bearing) else body.global_basis * Vector3(sin(bearing), 0.0, -cos(bearing))
+	var info := HitInfo.new(body.get_instance_id(), 0, &"", float(args[&"amount"]), body.global_position + from, Vector3.ZERO, 0.0,
 			HitInfo.CAUSE_CONSOLE)
 	resolver.apply_console_hit(damageable, info)
 	return ConsoleResult.line("%s: %.1f applied of %.1f, hull %.1f / %.1f%s" % [who, info.applied, info.damage,

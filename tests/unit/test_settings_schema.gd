@@ -214,6 +214,12 @@ func test_the_menu_flag_is_a_bool_and_defaults_to_shown() -> void:
 		assert_eq(schema.is_menu(key), bool(entry.get("menu", true)))
 
 
+func test_the_debug_overlay_is_off_by_default_and_not_saved() -> void:
+	assert_false(schema.get_default(&"show_overlay"))
+	assert_false(schema.is_saved(&"show_overlay"))
+	assert_true(schema.is_saved(&"show_fps"))
+
+
 func test_the_debug_switches_stay_console_only() -> void:
 	for key: StringName in [&"physics_jitter_fix", &"show_fps", &"show_overlay",
 			&"debug_text_size", &"console_enabled", &"console_pause_on_open", &"scenario", &"skip_front_end", &"control_profile"]:

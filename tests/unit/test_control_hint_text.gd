@@ -60,6 +60,16 @@ func test_hold_and_tap_lead_the_buttons_as_the_interaction_prompt_does() -> void
 			"the pad's B and its keyboard twin")
 
 
+func test_one_device_names_its_own_controls_alone() -> void:
+	var pods: ControlCheck = _check({"actions": ["main_left", "main_right"], "need": "all"})
+	assert_eq(ControlHintText.on_device(pods, InputSource.Device.PAD), "LT + RT")
+	assert_eq(ControlHintText.on_device(pods, InputSource.Device.KEYS), "W")
+	var hold: ControlCheck = _check({"actions": ["autotrack"], "press": "hold"})
+	assert_eq(ControlHintText.on_device(hold, InputSource.Device.KEYS), "HOLD TAB / MOUSE 4")
+	var next: ControlCheck = _check({"actions": ["target_next"], "press": "tap"})
+	assert_eq(ControlHintText.on_device(next, InputSource.Device.PAD), "TAP T / RMB", "the pad has no way to do it: the key")
+
+
 func test_an_alternative_shows_each_way_in() -> void:
 	assert_eq(ControlHintText.bindings(_check({"actions": ["comms_menu", "wing_form"]})), "D-PAD RIGHT / F or 2")
 

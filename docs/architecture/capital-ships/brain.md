@@ -107,8 +107,11 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   shot would strike the hull, though never far off the part it runs at (`AttackBrainState.hull_row`); breaks across the line
   of sight away from the nearest working beam; opens to `open_m`; sets up again. A squadron (its flights, or the wing alone)
   that has lost `abort_share` (half) of the most ships it had (`WingDirector.capital_abort_of`) regroups `regroup_m` (5 km) off
-  with its fire held, unless its scenario wing says `press` (B10). **Raiders never attack warships** (D12.10): a raider's attack
-  passes over a warship with a brain, and over one firing at it. Stations are fought as ever (Q437).
+  with its fire held, unless its scenario wing says `press` (B10). **Raiders leave warships alone unless one shoots at them**
+  (D12.10, Q465): a raider's attack passes over a warship with a brain, so a raid does not wear itself out on a ship it cannot rob, but
+  one that shoots at it comes first while it does, `shot_at_s` after its last shot; then the raid goes back to its goal. A shooter out of
+  its sensors' sight, or past the reach of its carrier, draws nobody away. A raider sent at something with no leader (`attack` orders: a raid
+  on the station) turns on whoever shoots at it in the same way. Stations are fought as ever (Q437).
 - **Raiders' runs** (Q464, Q465; `prey.rs`, `capital_run.rs::stop`, `capital_brain.raiders`). A civilian, liner or freighter, gets no pass through its middle: the raider comes round to within
   `astern_deg` (45) of dead astern, or to the side the gun that shoots at it sits on, closes at a speed its own retros can stop from, and holds `hold_m` (400 m) off, firing from `fire_from_m` (550 m: from farther off the bolts fall beside the engine of a ship that is gaining speed)
   at one engine after another, or a gun it goes round to at the distance it is at. Another raider in its line of fire makes it slide aside: a far one keeps clear of nobody. A raider comes in with its bolts alone. A line of fire that would cross the hull holds the fire (`is_clear`, `part_m`). The prey, its drum and doors included, is out of the avoidance filter

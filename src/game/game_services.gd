@@ -137,6 +137,16 @@ func player_type() -> StringName:
 	return player_hull
 
 
+## What the pilot used last, the pad before there is an input source.
+func pilot_device() -> InputSource.Device:
+	return input_source.device if input_source != null else InputSource.Device.PAD
+
+
+## `action`'s control as the device the pilot used last has it now: what a prompt tells the pilot to press.
+func control_name(action: StringName) -> String:
+	return ControlText.name_of(PackedStringArray([action]), pilot_device())
+
+
 ## The running mission holds the player's controls, or a gate jump does, or the player is on a Cobra bay's rack, or it is
 ## docking: the ship flies on without them.
 func controls_locked() -> bool:
@@ -151,9 +161,26 @@ func autopilot_has_ship() -> bool:
 			or (own_ship != null and own_ship.locks_controls())
 
 
-## The boxes of the text on the picture that no comms line may cover (`CommsPanel.keep_clear`): the station tour's caption.
+## The boxes of the text on the picture that no comms line may cover (`CommsPanel.keep_clear`): the station tour's caption and the
+## control check's hint.
 func text_on_picture() -> Array[Rect2]:
-	return tours.caption_boxes() if is_instance_valid(tours) else ([] as Array[Rect2])
+	var out: Array[Rect2] = []
+	if is_instance_valid(tours):
+		out.append_array(tours.caption_boxes())
+	if is_instance_valid(mission) and mission.hint != null and mission.hint.is_showing():
+		out.append(mission.hint.box())
+	return out
+
+
+## Whether the player looks out of the cabin now: the cockpit view, and no film playing.
+func sees_the_cabin() -> bool:
+	return camera_rig != null and camera_rig.mode == CameraRig.Mode.COCKPIT and not camera_rig.is_playing_shot()
+
+
+## The radio line on the picture now (window pixels), an empty rect with none.
+func radio_plate() -> Rect2:
+	var spoken: Rect2 = mission.comms.plate_now() if is_instance_valid(mission) and mission.comms != null else Rect2()
+	return spoken if spoken.has_area() or not is_instance_valid(radio) else radio.plate_now()
 
 
 ## Where the camera looks while an autopilot flies the player's ship, a world point, or null when none does: the one place

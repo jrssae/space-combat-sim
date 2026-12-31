@@ -5,7 +5,8 @@ extends RadialMenuPages
 ## `select` returns the entry a pilot confirmed and closes the menu; the owner acts on it once the game runs again. Each ring has
 ## one slice per entry (D90, M8-T24).
 ##
-## An entry is `{label, sub?, color?, payload?, off?, page?: {title, entries}}`; one that is `off` shows dimmed and cannot be selected.
+## An entry is `{label, sub?, color?, payload?, empty?, off?, page?: {title, entries}}`; one that is `empty` shows dimmed, one that is `off`
+## cannot be selected.
 
 const HEADING: String = "COMMS"
 ## The most an entry ring holds before the labels get cramped.
@@ -21,10 +22,11 @@ const PAYLOAD_DOCK: StringName = &"dock"
 
 ## The wing orders page in the order of their keys (payload an `AiContext.Order`): the four of keys 1-4 first, so the D-pad's
 ## up, right, down and left give them as keys 1-4 do; then DOCK (key 6, M8-T06) and the hold-fire orders (keys 7 and 8, M8-T19).
-## DOCK is left out while no wingman has its home dock in range (`dock` false): the order cannot be given then.
-static func wing_orders(dock: bool = true) -> Array[Dictionary]:
+## DOCK is left out while no wingman has its home dock in range (`dock` false): the order cannot be given then. ATTACK is empty while the
+## pilot has no target.
+static func wing_orders(dock: bool = true, target: bool = true) -> Array[Dictionary]:
 	var orders: Array[Dictionary] = [
-		{"label": "ATTACK", "sub": "my target", "payload": AiContext.Order.ATTACK_MY_TARGET},
+		{"label": "ATTACK", "sub": "my target" if target else "no target", "payload": AiContext.Order.ATTACK_MY_TARGET, "empty": not target},
 		{"label": "FORM ON ME", "sub": "", "payload": AiContext.Order.FORM_ON_ME},
 		{"label": "ENGAGE", "sub": "at will", "payload": AiContext.Order.ENGAGE_AT_WILL},
 		{"label": "COVER ME", "sub": "", "payload": AiContext.Order.COVER_ME},

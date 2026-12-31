@@ -56,7 +56,7 @@ from .starfury_aurora import Placed, centre
 
 ASSET_ID = "drazi_sky_serpent"
 STYLE = SKY_SERPENT
-GENERATOR_VERSION = 4
+GENERATOR_VERSION = 5
 TEXEL_M = 0.012  # the packer grows it until the hull fits the atlas
 
 # The reference model: its file's axes onto (right, up, aft) at T01's length (Q106); the 90 % rule scores against it.

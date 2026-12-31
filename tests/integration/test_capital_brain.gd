@@ -336,8 +336,10 @@ func test_fighters_run_on_a_raider_omega_and_raiders_leave_an_earth_alliance_one
 	assert_true(legs.has("capital inbound"), "ran in on a subsystem")
 	assert_true(legs.has("capital break"), "and broke off at the run's end")
 	main.ships.release(ally)
-	# A raider beside an Earth Alliance Omega and nothing else: it never takes the warship.
+	# A raider beside an Earth Alliance Omega that does not shoot, and nothing else: it leaves the warship alone.
 	var ours: CapitalShip = _omega("Omega A", Factions.EARTH_ALLIANCE, 9000.0, 90.0)
+	CapitalGuns.of(main.world).hold(ours, true)
+	CapitalBeams.of(main.world).hold(ours, true)
 	var raider_at: UniversePos = main.world.to_universe(ours.global_position + ours.global_basis.x * 3000.0)
 	var made_raider: Dictionary = BrainFactory.from_behaviour({"type": "ai", "profile": "raider"}, raider_at, hash("RAIDER 9"))
 	var raider: Combatant = main.ships.acquire("RAIDER 9", raider_at, Basis.IDENTITY, main.world.rest_velocity(),
@@ -348,7 +350,7 @@ func test_fighters_run_on_a_raider_omega_and_raiders_leave_an_earth_alliance_one
 		var d: Dictionary = (raider.driver.brain as AiPilot).describe()
 		attacked[0] = attacked[0] or str(d.get("state", "")).begins_with("capital")
 		return attacked[0])
-	assert_false(attacked[0], "raiders never attack warships")
+	assert_false(attacked[0], "raiders leave a warship alone that does not shoot at them")
 
 
 func test_the_console_shows_and_steers_a_brain() -> void:

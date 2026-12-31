@@ -92,7 +92,7 @@ func test_stations_draw_as_rectangles_in_their_relations_colour() -> void:
 # The maintainer's review: "babylon 5 is a small rectangle no matter how close to it you are". Closing on a station 4 km in
 # radius, its rectangle keeps today's size far out, then grows to its real size on the display, capped short of the display.
 func test_a_stations_rectangle_grows_as_the_range_falls() -> void:
-	var radius_px: float = HudLayout.RADAR_RADIUS_UNITS
+	var radius_px: float = HudRadarPainter.MARKS_RADIUS_PX
 	var dot_px: float = 3.0
 	var cap: float = 0.25 * radius_px / RadarMarks.STATION_HALF_WIDTH
 	var scales: Array[float] = []

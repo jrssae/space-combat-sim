@@ -270,3 +270,68 @@ fn a_crew_without_engines_slides_clear_of_a_rock_while_it_brakes() {
     assert!(cmd.retro_left > 0.9 && cmd.main_left == 0.0, "its retros go on braking: {cmd:?}");
     assert!(stopped_crew(way, Some(Vector3::new(0.0, 0.0, 180.0))).flight.brake, "one behind it does not matter");
 }
+
+// Whom the raider goes for at `now_s`.
+fn errand(bench: &mut Bench, brain: &mut Brain, now_s: f64) -> i64 {
+    bench.think(brain, now_s, 0, NEVER, 12);
+    brain.wanted_target_id
+}
+
+// A raider ordered to attack something far off (`HAULER`, by name), and a warship or a fighter near it.
+fn sent_out(warship: bool, orders: u8) -> (Bench, Brain) {
+    let at = Vector3::new(0.0, 20_000.0, 0.0);
+    let goal = at + Vector3::new(0.0, 0.0, -30_000.0);
+    let mut rows = rows_with(&[(RAIDER, 1, at), (HAULER, 0, goal), (LINER, 0, at + Vector3::new(1500.0, 0.0, 0.0))], 300.0, 0.0);
+    let mut names = crate::rows::NameTable::default();
+    rows.name_ids[2] = names.intern("goal");
+    rows.names = Some(Arc::new(names));
+    let mut bench = Bench::new(rows);
+    if warship {
+        bench.rows.kinds[3] = 1;
+        bench.rows.radii[3] = 300.0;
+        bench.field.capitals = vec![(LINER, Arc::new(CapitalSpec { body: LINER, ..CapitalSpec::default() }))];
+    }
+    bench.field.raiders_ix = Some(1);
+    let mut brain = raider_brain(&[KIND_ATTACK, KIND_IDLE]);
+    brain.ctx.objective_key = "goal".to_string();
+    brain.ctx.order = orders;
+    (bench, brain)
+}
+
+#[test]
+fn a_raider_sent_at_something_turns_on_a_ship_that_shoots_at_it_and_goes_back() {
+    for warship in [true, false] {
+        for orders in [ORDER_ENGAGE_AT_WILL, ORDER_ATTACK_MY_TARGET] {
+            let what = format!("warship {warship}, orders {orders}");
+            let (mut bench, mut brain) = sent_out(warship, orders);
+            let passes_by = warship || orders == ORDER_ATTACK_MY_TARGET;
+            assert_eq!(errand(&mut bench, &mut brain, 10.0) != LINER, passes_by, "{what}: nobody shoots");
+            let capitals = bench.field.capitals.clone();
+            shoot(&mut bench, LINER, 8.0);
+            bench.field.capitals = capitals.clone();
+            assert_eq!(errand(&mut bench, &mut brain, 11.0), LINER, "{what}: under fire");
+            cease_fire(&mut bench);
+            (bench.field.capitals, bench.field.raiders_ix) = (capitals, Some(1));
+            assert_eq!(errand(&mut bench, &mut brain, 15.0), LINER, "{what}: a few seconds longer");
+            assert_eq!(errand(&mut bench, &mut brain, 16.5) != LINER, passes_by, "{what}: the fire is over");
+        }
+    }
+}
+
+#[test]
+fn a_raider_in_a_wing_keeps_to_the_target_its_leader_names() {
+    let (mut bench, mut brain) = sent_out(false, ORDER_ATTACK_MY_TARGET);
+    brain.ctx.leader_target_id = HAULER;
+    shoot(&mut bench, LINER, 8.0);
+    assert_ne!(errand(&mut bench, &mut brain, 11.0), LINER);
+}
+
+#[test]
+fn a_warship_too_far_off_to_be_seen_does_not_draw_a_raider_away() {
+    let (mut bench, mut brain) = sent_out(true, ORDER_ATTACK_MY_TARGET);
+    bench.rows.positions[3] = bench.rows.positions[1] + Vector3::new(12_000.0, 0.0, 0.0);
+    let capitals = bench.field.capitals.clone();
+    shoot(&mut bench, LINER, 8.0);
+    bench.field.capitals = capitals;
+    assert_ne!(errand(&mut bench, &mut brain, 11.0), LINER);
+}
