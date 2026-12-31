@@ -2,7 +2,8 @@ class_name EncounterWatch
 extends RefCounted
 ## When a raid is over, looked at once a second by `FreeFlightEvents`: every ship it sent is destroyed, home, adrift, or
 ## farther than `EncounterShips.FLOWN_OFF_M` from what it came for, for `OUT_S`; or the civilian it was after is lost or safe. A raid
-## on the player goes on when it has destroyed his ship, for the raiders wait for the next one: it is over once they are gone, and lost.
+## on the player goes on when it has destroyed his ship, for the raiders come after the next one, which may start far from them: it is
+## over once they are down, home, or released, and lost.
 ## A ship still on its carrier's cradles or on its way in has not come yet; when none has after `COME_S`, none will.
 
 ## How long each kind may last, s.
@@ -81,7 +82,8 @@ func step() -> StringName:
 		_bring_more()
 	var ships: Array[Combatant] = _ships.call()
 	var center: Vector3 = _center.call()
-	var active: bool = ships.any(func(c: Combatant) -> bool: return is_active(c, center)) or (_on_the_way.is_valid() and _on_the_way.call())
+	var reach_m: float = INF if _player_lost else EncounterShips.FLOWN_OFF_M
+	var active: bool = ships.any(func(c: Combatant) -> bool: return is_active(c, center, reach_m)) or (_on_the_way.is_valid() and _on_the_way.call())
 	var now_s: float = SimClock.now()
 	if active:
 		_came = true
@@ -113,7 +115,7 @@ func _bring_more() -> void:
 	FreeFlightEvents.of(_services).grew.emit(event, how)
 
 
-## Whether `c` still flies about what it came for.
-static func is_active(c: Combatant, center: Vector3) -> bool:
+## Whether `c` still flies, at most `reach_m` from what it came for.
+static func is_active(c: Combatant, center: Vector3, reach_m: float) -> bool:
 	return is_instance_valid(c.ship) and (c.damageable.is_active() or c.ship.has_meta(TierDirector.TIER_META)) and not c.ship.adrift \
-			and not c.ship.has_meta(CarrierDock.DOCKED_META) and TierDirector.flying_position(c.ship).distance_to(center) <= EncounterShips.FLOWN_OFF_M
+			and not c.ship.has_meta(CarrierDock.DOCKED_META) and TierDirector.flying_position(c.ship).distance_to(center) <= reach_m

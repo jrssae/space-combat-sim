@@ -113,6 +113,24 @@ func test_a_raid_that_shot_him_down_goes_on_until_its_raiders_are_gone_and_is_lo
 	assert_string_ends_with(_line(&"raid_over"), "Babylon Control. The raiders have left. You are clear.")
 
 
+func test_raiders_far_from_his_next_ship_are_not_gone() -> void:
+	await _start()
+	assert_true(_director().start(_raid(false)))
+	var event: FreeFlightEvent = _events().now()
+	await _fly(20.0, func() -> bool: return _director().ships.in_transit == 0 and not _director().alive().is_empty())
+	await _fly(2.0)
+	main.services.player_died.emit()
+	var raiders: Array[Combatant] = _director().alive()
+	assert_gt(raiders.size(), 0)
+	var far: Vector3 = main.ship.global_position + Vector3(0.0, 0.0, EncounterShips.FLOWN_OFF_M + 9000.0)
+	for i: int in raiders.size():
+		raiders[i].ship.reset_to(Transform3D(Basis.IDENTITY, far + Vector3(200.0 * i, 0.0, 0.0)))
+	await _fly(EncounterWatch.OUT_S + 4.0)
+	assert_gt(raiders[0].ship.global_position.distance_to(main.ship.global_position), EncounterShips.FLOWN_OFF_M, "still a long way off")
+	assert_eq(_events().now(), event, "but they are on their way to him")
+	assert_eq(_line(&"raid_over"), "", "so nobody says that he is clear")
+
+
 func test_a_raid_whose_time_is_up_leaves_him_warned() -> void:
 	await _start()
 	assert_true(_director().start(_raid(false)))
