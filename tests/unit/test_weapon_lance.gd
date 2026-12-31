@@ -24,6 +24,23 @@ func test_both_minbari_craft_fire_green_lances_of_one_and_a_half_kilometres() ->
 	assert_eq(_spec(ShipCatalog.spec_for(&"minbari_flyer").weapon.resource_path), _spec(FLYER))
 
 
+# Lances, big ships' beams and whatever is added to the faction's list: each is green, and so is its core where it has a color of its own.
+func test_every_minbari_beam_is_green() -> void:
+	var beams: int = 0
+	for faction: Dictionary in JsonFile.object_if_any("res://data/factions.json")["factions"]:
+		if faction["id"] != "minbari":
+			continue
+		for id: String in faction["weapons"]:
+			var weapon: WeaponSpec = WeaponSpec.of_weapon(StringName(id))
+			if weapon.beam_kind == WeaponSpec.BEAM_NONE:
+				continue
+			beams += 1
+			for color: Color in [weapon.bolt_color, weapon.beam_core_color, weapon.beam_flash_color]:
+				if color.a > 0.0:
+					assert_gt(color.g, maxf(color.r, color.b), "%s: %s" % [id, color])
+	assert_gte(beams, 4, "the Sharlin's two, the Nial's and the Flyer's")
+
+
 # Q122: the damage a shot and the rate are the bolts' (the numbers before the change), so each hull's damage per second holds.
 func test_the_damage_and_the_rate_are_the_bolts() -> void:
 	var nial: WeaponSpec = _spec(NIAL)
