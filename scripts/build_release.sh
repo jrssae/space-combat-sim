@@ -118,11 +118,12 @@ lock write "${ROOT}/scripts/build_native.sh"
 if (( GEN )); then
     lock write "${ROOT}/scripts/gen_assets.sh"
 fi
-# The Windows preset reads the icon at export time; a build that skipped the asset step needs it from an earlier one.
-if { is_windows || (( CROSS )); } && [[ ! -f "${ROOT}/assets/generated/app_icon/icon.ico" ]]; then
-    echo "build_release.sh: assets/generated/app_icon/icon.ico is missing; run scripts/gen_assets.sh (or: python -m tools.procgen build app_icon)" >&2
+# The presets and the game's window use the icon. An export without it says nothing and shows Godot's instead.
+for f in icon.ico icon.png; do
+    [[ -s "${ROOT}/assets/generated/app_icon/${f}" ]] && continue
+    echo "build_release.sh: assets/generated/app_icon/${f} is missing; run scripts/gen_assets.sh (or: python -m tools.procgen build app_icon)" >&2
     exit 1
-fi
+done
 lock write "${GODOT}" --headless --path "${ROOT}" --import
 
 # A Mac builds the shaders' first half here (the preset's shader baker), so a player's first launch does not have to. That needs

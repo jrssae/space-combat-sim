@@ -29,10 +29,14 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 DefaultDirName={autopf}\{#AppTitle}
+; The player picks a folder and the shortcuts, nothing else; the license and the disclaimer lie beside the game. Over an older
+; version the folder page stays away too (auto): another folder would leave the old game behind with nothing to remove it.
+DisableWelcomePage=yes
+DisableDirPage=auto
+UsePreviousAppDir=yes
+UsePreviousTasks=yes
 DisableProgramGroupPage=yes
-DisableWelcomePage=no
-LicenseFile={#Repo}LICENSE
-InfoBeforeFile={#Repo}DISCLAIMER.md
+DisableReadyPage=yes
 WizardStyle=modern
 SetupIconFile={#Repo}assets\generated\app_icon\icon.ico
 WizardImageFile={#Repo}assets\generated\app_icon\icon.png
@@ -52,8 +56,14 @@ LZMANumBlockThreads=2
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+[Messages]
+WizardSelectTasks=Shortcuts
+SelectTasksDesc=Which shortcuts would you like?
+SelectTasksLabel2=Tick the shortcuts you want, then click Install.
+
 [Tasks]
-Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "startmenuicon"; Description: "Start menu shortcut"
+Name: "desktopicon"; Description: "Desktop shortcut"; Flags: unchecked
 
 [Files]
 ; The list comes first so that the code below can read it without unpacking the rest of the solid stream.
@@ -66,7 +76,7 @@ Source: "{#Repo}LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: igno
 Source: "{#Repo}DISCLAIMER.md"; DestDir: "{app}"; DestName: "DISCLAIMER.txt"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\{#AppTitle}"; Filename: "{app}\{#AppExe}"
+Name: "{autoprograms}\{#AppTitle}"; Filename: "{app}\{#AppExe}"; Tasks: startmenuicon
 Name: "{autodesktop}\{#AppTitle}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Run]
@@ -102,23 +112,42 @@ begin
   end;
 end;
 
-{ The icon is square and the welcome and last pages' picture is tall: makes the picture square, half way down, so the icon
-  is neither cut off nor stretched. }
-procedure SquarePicture(Picture: TBitmapImage);
+{ Over an older version: deletes a shortcut the player no longer wants. Setup itself only leaves out making it anew. A first
+  install deletes nothing, since a shortcut of that name would be the player's own. }
+procedure RemoveUntickedShortcuts;
 begin
+  if not FileExists(ExpandConstant('{app}\{#FileList}')) then
+    exit;
+  if not WizardIsTaskSelected('startmenuicon') then
+    DeleteFile(ExpandConstant('{autoprograms}\{#AppTitle}.lnk'));
+  if not WizardIsTaskSelected('desktopicon') then
+    DeleteFile(ExpandConstant('{autodesktop}\{#AppTitle}.lnk'));
+end;
+
+{ The icon is square and the last page's picture is tall: makes the picture square, half way down, so the icon is neither cut
+  off nor stretched. }
+procedure InitializeWizard;
+var
+  Picture: TBitmapImage;
+begin
+  Picture := WizardForm.WizardBitmapImage2;
   Picture.Stretch := True;
   Picture.Top := Picture.Top + (Picture.Height - Picture.Width) div 2;
   Picture.Height := Picture.Width;
 end;
 
-procedure InitializeWizard;
+{ With no ready page the shortcuts are the last thing asked. }
+procedure CurPageChanged(CurPageID: Integer);
 begin
-  SquarePicture(WizardForm.WizardBitmapImage);
-  SquarePicture(WizardForm.WizardBitmapImage2);
+  if CurPageID = wpSelectTasks then
+    WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssInstall then
+  begin
+    RemoveUntickedShortcuts;
     RemoveDroppedFiles;
+  end;
 end;

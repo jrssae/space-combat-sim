@@ -316,7 +316,7 @@ runs it in the distroboxes and on the host (results in `docs/research-notes.md`)
 The Windows installer (`…-windows-x86_64-setup.exe`) is made from the zip's export by `scripts/build_windows_installer.sh`, in
 the release workflow only, which also installs it, smokes the installed game, installs over it and removes it
 (`scripts/installer_smoke.sh`). To check by hand on a Windows machine: run it (unsigned, so SmartScreen warns: "More info",
-"Run anyway"), start the game from the Start menu, run a newer installer over it, then remove it under Settings, Apps,
+"Run anyway"), pick the folder and the shortcuts, start the game from the Start menu, run a newer installer over it, then remove it under Settings, Apps,
 Installed apps. Saves and settings in `%APPDATA%\Godot\app_userdata\space-combat-sim` stay. Bumping Inno Setup:
 `scripts/setup_innosetup.sh`.
 

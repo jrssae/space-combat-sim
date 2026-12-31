@@ -72,6 +72,7 @@ class TagCheckTests(ReleaseScriptTest):
         self.assertEqual(run("check_release_tag.sh", f"v{version}").returncode, 0)
 
 
+@unittest.skipUnless((ROOT / "assets" / "generated" / "app_icon" / "icon.png").is_file(), "needs the generated icon")
 class TarballTests(ReleaseScriptTest):
     NAME = "B5-Space-Combat-Sim-1.2.3-linux-x86_64"
 
@@ -90,7 +91,7 @@ class TarballTests(ReleaseScriptTest):
         self.assertEqual(result.returncode, 0, result.stderr)
         with tarfile.open(self.tmp / "out" / f"{self.NAME}.tar.gz") as tar:
             members = {m.name: m for m in tar.getmembers()}
-        self.assertEqual(sorted(members), sorted([self.NAME, f"{self.NAME}/{LIB}", f"{self.NAME}/{EXE}"]))
+        self.assertEqual(sorted(members), sorted([self.NAME, f"{self.NAME}/{LIB}", f"{self.NAME}/{EXE}", f"{self.NAME}/space-combat-sim.png"]))
         self.assertTrue(members[f"{self.NAME}/{EXE}"].mode & 0o111, "the game stays executable")
         self.assertEqual({(m.uid, m.gid) for m in members.values()}, {(0, 0)})
 
@@ -212,6 +213,9 @@ class AppImageTests(ReleaseScriptTest):
         desktop = (root / "space-combat-sim.desktop").read_text(encoding="utf-8")
         self.assertIn("Exec=" + EXE, desktop)
         self.assertIn("\nName=B5 Space Combat Sim\n", desktop)
+        project = (ROOT / "project.godot").read_text(encoding="utf-8")
+        window = project.split('config/name="', 1)[1].split('"', 1)[0]
+        self.assertIn(f"\nStartupWMClass={window}\n", desktop, "the name the window gives itself")
         self.assertIn("X-AppImage-Version=1.2.3", (root / "space-combat-sim.desktop").read_text(encoding="utf-8"))
 
 
@@ -243,9 +247,6 @@ class InstallerTests(unittest.TestCase):
         for source in self.sources().values():
             if source.startswith("{#Repo}"):
                 self.assertTrue((ROOT / source.removeprefix("{#Repo}")).is_file(), source)
-        for key in ("LicenseFile", "InfoBeforeFile"):
-            name = text.split(f"\n{key}={{#Repo}}", 1)[1].split("\n", 1)[0]
-            self.assertTrue((ROOT / name).is_file(), name)
         # The icons are generated assets: the recipe that makes them, not the files, is what the repository holds.
         self.assertIn("SetupIconFile={#Repo}assets\\generated\\app_icon\\icon.ico", text)
         self.assertTrue((ROOT / "tools" / "procgen" / "assets" / "app_icon.py").is_file())
@@ -258,6 +259,25 @@ class InstallerTests(unittest.TestCase):
     def test_the_export_does_not_pack_the_installer_folder(self) -> None:
         """The presets pack every *.txt, and the list of installed files is one."""
         self.assertTrue((ROOT / "packaging" / ".gdignore").is_file())
+
+    def test_it_asks_for_the_folder_and_the_shortcuts_and_nothing_else(self) -> None:
+        setup = self.section("Setup")
+        for line in ("DisableWelcomePage=yes", "DisableDirPage=auto", "DisableProgramGroupPage=yes", "DisableReadyPage=yes"):
+            self.assertIn(line, setup)
+        self.assertFalse([k for k in setup if k.startswith(("LicenseFile", "InfoBeforeFile", "InfoAfterFile", "DisableFinishedPage"))])
+        self.assertLessEqual({"LICENSE.txt", "DISCLAIMER.txt"}, set(self.sources()), "installed beside the game instead")
+        self.assertEqual(self.section("Tasks"), ['Name: "startmenuicon"; Description: "Start menu shortcut"',
+                                                 'Name: "desktopicon"; Description: "Desktop shortcut"; Flags: unchecked'])
+
+    def test_each_shortcut_follows_its_box_and_an_unticked_one_is_deleted(self) -> None:
+        text = self.ISS.read_text(encoding="utf-8")
+        icons = self.section("Icons")
+        self.assertEqual(len(icons), 2)
+        for line, folder, task in zip(icons, ("autoprograms", "autodesktop"), ("startmenuicon", "desktopicon")):
+            self.assertIn(f'Name: "{{{folder}}}\\{{#AppTitle}}"', line)
+            self.assertTrue(line.endswith(f"Tasks: {task}"), line)
+            self.assertIn(f"if not WizardIsTaskSelected('{task}') then\n"
+                          f"    DeleteFile(ExpandConstant('{{{folder}}}\\{{#AppTitle}}.lnk'));", text)
 
     def test_it_installs_per_user_and_keeps_its_id(self) -> None:
         setup = self.section("Setup")
@@ -409,6 +429,32 @@ class DisplayNameTests(unittest.TestCase):
         self.assertTrue(windows["application/file_description"].startswith("B5 Space Combat Sim"))
 
 
+class IconTests(unittest.TestCase):
+    """Without these the game's window shows Godot's icon: the engine falls back to it and says nothing."""
+
+    FOLDER = "assets/generated/app_icon/"
+
+    def test_the_running_game_names_its_icon(self) -> None:
+        lines = (ROOT / "project.godot").read_text(encoding="utf-8").splitlines()
+        self.assertIn(f'config/icon="res://{self.FOLDER}icon.png"', lines)
+        self.assertIn(f'config/windows_native_icon="res://{self.FOLDER}icon.ico"', lines)
+
+    def test_no_preset_leaves_the_icon_out(self) -> None:
+        for name in ("Linux release", "Windows release", "macOS release"):
+            self.assertNotIn("app_icon", preset(name)["exclude_filter"], name)
+        # Godot packs config/icon by itself, but not the .ico the window asks for on Windows.
+        self.assertIn(f"{self.FOLDER}icon.ico", preset("Windows release")["include_filter"].split(","))
+
+    def test_the_windows_exes_carry_it(self) -> None:
+        windows = preset("Windows release")
+        for key in ("application/icon", "application/console_wrapper_icon"):
+            self.assertEqual(windows[key], f"res://{self.FOLDER}icon.ico")
+
+    def test_an_export_without_the_icon_stops(self) -> None:
+        script = (ROOT / "scripts" / "build_release.sh").read_text(encoding="utf-8")
+        self.assertIn("for f in icon.ico icon.png; do", script)
+
+
 class MacPresetTests(unittest.TestCase):
     def test_the_mac_preset_is_arm64_and_leaves_signing_to_the_script(self) -> None:
         mac = preset("macOS release")
@@ -429,7 +475,8 @@ class MacPresetTests(unittest.TestCase):
     def test_it_shares_the_windows_filters_and_copyright(self) -> None:
         mac, windows = preset("macOS release"), preset("Windows release")
         for key in ("export_filter", "include_filter", "exclude_filter", "application/copyright", "script_export_mode"):
-            self.assertEqual(mac[key], windows[key], key)
+            # Windows alone reads an .ico for its window.
+            self.assertEqual(mac[key], windows[key].replace(",assets/generated/app_icon/icon.ico", ""), key)
 
     def test_only_macos_imports_etc2_astc(self) -> None:
         text = (ROOT / "project.godot").read_text(encoding="utf-8")
