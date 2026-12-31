@@ -662,3 +662,4 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q700 | Encounter ship limit (2026-12-31, T356) | 60 by default and at most 80 is "**reasonable for now**"; M10.5 looks at it again |
 | Q701 | The Windows installer (2026-12-31, T329) | The player "**just needs to select the destination folder and if they want a desktop shortcut and/or a start menu shortcut**". The maintainer tries one install on Windows with the next release |
 | Q702 | Download size (2026-12-31) | Smaller downloads go to **M10.5**: the Windows zip is 1.65 GB, and GitHub takes files up to about 2.1 GB |
+| Q703 | Carriers far from the player (2026-12-31, T43) | "**Yes, move to M10.5 as a general carrier fix**": a carrier parked in the low-attention tier launches nobody, since its dock stands still with its body |

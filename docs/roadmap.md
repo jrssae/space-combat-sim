@@ -205,6 +205,7 @@ here (the maintainer, 2026-11-08). Details, evidence and suggested fixes: `docs/
 |---|---|---|
 | M10-1 | The limit on encounter ships in free flight (60 by default, 80 at most; Q700): 200 ran at 23 to 34 frames a second near Babylon 5, so look at it again once the frame costs less | M10.5 |
 | M10-2 | Smaller downloads (Q702): the Windows zip grew from 1.52 to 1.65 GB between v0.5.2 and the end of M10, and a release file must stay under 2 GB | M10.5 |
+| M10-3 | A general fix for carriers far from the player (Q703, from M10-T43): in the low-attention tier, over 10 km away, a carrier of any side launches nobody, since its dock stands still with its parked body | M10.5 |
 
 ## Required: gravity
 
