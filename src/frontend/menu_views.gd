@@ -1,7 +1,7 @@
 class_name MenuViews
 extends Node3D
-## What stands behind the main menu: one `MenuView` at a time, the Cobra hall or a flyby after the titles of season 3 or 4
-## (`MenuViewPick.IDS`). `Game` draws the first at launch. After one time through its camera's way the picture fades to black, the
+## What stands behind the main menu: one `MenuView` at a time, a walk through one of the four Cobra bays or a flyby after the titles
+## of season 3 or 4 (`MenuViewPick.IDS`), in the order of `MenuViewTurns`. After one time through its camera's way the picture fades to black, the
 ## next view takes over in the dark, and the picture fades in again; a view that cannot be built is passed over, and one that was asked
 ## for by name starts itself again instead. Without the views' assets the front end keeps its drifting sky.
 ##
@@ -13,8 +13,6 @@ extends Node3D
 
 ## The view changed or its camera went to another place: the picture before has nothing to do with the next one.
 signal cut
-## The view `id` is shown from now on: the console asked for it, to be `kept`, or its turn came.
-signal chosen(id: StringName, kept: bool)
 
 ## A view's last moments fade out over this long, and its first ones in, s.
 const FADE_OUT_S: float = 1.5
@@ -37,7 +35,7 @@ var environment: SpaceEnvironment = null
 
 var _id: StringName = &""
 var _view: MenuView = null
-var _kept: bool = false
+var _turns := MenuViewTurns.new(MenuViewPick.HALL_ALPHA)
 var _stage: Stage = Stage.SHOWN
 var _lit_s: float = INF  # since the picture came back
 var _next: MenuViewLoader = null
@@ -53,12 +51,13 @@ func _ready() -> void:
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"menuview",
 			"Keep to one view behind the main menu until the game quits: it fades to black at the end of its way and starts again; "
 			+ "with no id, say which one is shown",
-			[ConsoleArg.enum_optional(&"id", MenuViewPick.IDS)]), _cmd_menuview, self)
+			[ConsoleArg.enum_optional(&"id", MenuViewPick.IDS + ([MenuViewPick.HALL] as Array[StringName]))]), _cmd_menuview, self)
 	DebugConsole.registry.register_provider(&"backdrop", ConsoleVars.new({
 		&"view": {"get": func() -> String: return String(_id),
-				"doc": "The view behind the menu: hall (the Cobra hall), season3 or season4 (the station flybys)"},
-		&"views": {"get": func() -> String: return ", ".join(PackedStringArray(MenuViewPick.IDS)), "doc": "The views, in the order they take turns; a launch draws the first"},
-		&"kept": {"get": func() -> bool: return _kept, "doc": "The view was asked for by name and starts itself again; else the next one follows"},
+				"doc": "The view behind the menu: hall_ and a wing (its Cobra bay), season3 or season4 (the station flybys)"},
+		&"views": {"get": func() -> String: return ", ".join(PackedStringArray(MenuViewPick.IDS)), "doc": "Every view; a launch draws the first"},
+		&"next": {"get": func() -> String: return String(_turns.following()[0]), "doc": "The view that comes after this one"},
+		&"kept": {"get": func() -> bool: return _turns.kept, "doc": "The view was asked for by name and starts itself again; else the next one follows"},
 		&"dark": {"get": func() -> float: return snappedf(darkness(), 0.01), "doc": "How far the picture has faded to black, 0 to 1"},
 		&"stage": {"get": func() -> String: return String(Stage.find_key(_stage)).to_lower(),
 				"doc": "shown; or where the change to the next view is, in the dark: over, building, shaders, unseen"},
@@ -82,14 +81,13 @@ func _exit_tree() -> void:
 		_view.release()
 
 
-## Shows `id`, or the first after it that can be built; false when none can. `kept`: only that one, over and over.
-func open(id: StringName, kept: bool = false) -> bool:
-	_kept = kept
-	for _k: int in 1 if kept else MenuViewPick.IDS.size():
-		if show_view(id):
-			chosen.emit(id, kept)
+## Shows the first view of `turns`' that can be built, and keeps to them from then on; false when none can.
+func open(turns: MenuViewTurns) -> bool:
+	_turns = turns
+	for wanted: StringName in turns.opening():
+		if show_view(wanted):
+			turns.show(wanted)
 			return true
-		id = MenuViewPick.after(id)
 	return false
 
 
@@ -140,14 +138,18 @@ func _drop_next() -> void:
 	_next = null
 
 
-## A new, unbuilt view of kind `id`.
+## A new, unbuilt view `id`.
 static func make(id: StringName) -> MenuView:
+	if MenuViewPick.is_bay(id):
+		var bay := HangarBackdrop.new()
+		bay.wing = MenuViewPick.wing_of(id)
+		return bay
 	match id:
 		MenuViewPick.SEASON_3:
 			return StationFlyby.new()
 		MenuViewPick.SEASON_4:
 			return StationDive.new()
-	return HangarBackdrop.new()
+	return MenuView.new()
 
 
 ## The view shown, or null.
@@ -161,11 +163,6 @@ func id() -> StringName:
 
 func is_loaded() -> bool:
 	return _view != null
-
-
-## Whether the view shown was asked for by name and starts itself again.
-func is_kept() -> bool:
-	return _kept
 
 
 ## Whether a view is shown or on its way: else there is nothing to `drive`.
@@ -196,8 +193,8 @@ func drive(camera: Camera3D, delta: float) -> void:
 			var left_s: float = _view.period() - _view.time_s()
 			if left_s <= 0.0:
 				_stage = Stage.OVER  # this frame is the first all black one
-			elif left_s <= READ_AHEAD_S and _next == null and not _kept:
-				_next = _loader(MenuViewPick.after(_id))
+			elif left_s <= READ_AHEAD_S and _next == null and not _turns.kept:
+				_next = _loader(_turns.following()[0])
 		Stage.OVER:
 			_end_view(camera)
 		Stage.BUILDING:
@@ -221,7 +218,7 @@ func _place(camera: Camera3D, pose: Transform3D) -> void:
 
 # The picture is black: a view that is kept starts again, any other makes way.
 func _end_view(camera: Camera3D) -> void:
-	if _kept:
+	if _turns.kept:
 		_drop_next()
 		_light_up(camera)
 		return
@@ -232,18 +229,17 @@ func _end_view(camera: Camera3D) -> void:
 
 func _build_next() -> void:
 	if _next == null:
-		_next = _loader(MenuViewPick.after(_id))
+		_next = _loader(_turns.following()[0])
 	if _next.view.get_parent() == null:
 		# Out of sight, but in the scene, where the engine starts on its shaders.
 		_next.view.visible = false
 		add_child(_next.view)
 	match _next.build():
 		MenuViewLoader.Progress.FAILED:
-			_id = _next.id
 			_drop_next()
 			_passed_over += 1
-			if _passed_over < MenuViewPick.IDS.size():
-				_next = _loader(MenuViewPick.after(_id))
+			if _passed_over < _turns.following().size():
+				_next = _loader(_turns.following()[_passed_over])
 		MenuViewLoader.Progress.DONE:
 			_id = _next.id
 			_view = _next.view
@@ -251,7 +247,7 @@ func _build_next() -> void:
 			_stage = Stage.SHADERS
 			_waited = 0.0
 			_marker = WorkerMarker.new(WorkerMarker.Queue.SHADERS)
-			chosen.emit(_id, false)
+			_turns.show(_id)
 
 
 # Puts the camera at the start of the view's way, still in the dark.
@@ -275,9 +271,9 @@ func _cmd_backdrop(args: Dictionary) -> ConsoleResult:
 
 func _cmd_menuview(args: Dictionary) -> ConsoleResult:
 	if args[&"id"] != null:
-		var wanted := StringName(args[&"id"])
-		_kept = true
+		var wanted: StringName = MenuViewPick.named(StringName(args[&"id"]))
+		_turns.kept = true
 		if (wanted != _id or not is_loaded()) and not show_view(wanted):
 			return ConsoleResult.failure("%s cannot be built (run scripts/gen_assets.sh, then import)" % wanted)
-		chosen.emit(wanted, true)
-	return ConsoleResult.line("menu view: %s of %s%s" % [_id, ", ".join(PackedStringArray(MenuViewPick.IDS)), ", kept" if _kept else ""])
+		_turns.show(wanted)
+	return ConsoleResult.line("menu view: %s of %s%s" % [_id, ", ".join(PackedStringArray(MenuViewPick.IDS)), ", kept" if _turns.kept else ""])

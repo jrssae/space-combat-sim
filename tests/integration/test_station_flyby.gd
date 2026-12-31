@@ -22,7 +22,7 @@ func _front_end(view: StringName = MenuViewPick.SEASON_3, asset_root: String = "
 	var front: FrontEnd = FrontEndScene.instantiate() as FrontEnd
 	front.game = game
 	front.quit_game = func() -> void: pass
-	front.menu_view = view
+	front.menu_turns = MenuViewTurns.new(view)
 	if not asset_root.is_empty():
 		(front.get_node(^"%Backdrop") as MenuViews).asset_root = asset_root
 	add_child_autofree(front)
@@ -138,9 +138,9 @@ func _touched(pose: Callable, period: float, clear_m: float) -> PackedStringArra
 
 
 func test_the_console_changes_the_view_and_the_menu_keeps_it() -> void:
-	var front: FrontEnd = await _front_end(MenuViewPick.HALL)
+	var front: FrontEnd = await _front_end(MenuViewPick.HALL_ALPHA)
 	var space: SpaceEnvironment = _space(front)
-	assert_eq(DebugConsole.registry.read("backdrop.view").get("value"), "hall")
+	assert_eq(DebugConsole.registry.read("backdrop.view").get("value"), "hall_alpha")
 	var hall_lamps: int = space.light_rig.candidate_count()
 	assert_gt(hall_lamps, 0)
 	var results: Array[ConsoleResult] = DebugConsole.registry.execute("menuview season3")
@@ -149,7 +149,7 @@ func test_the_console_changes_the_view_and_the_menu_keeps_it() -> void:
 	assert_true(front.backdrop().view() is StationFlyby)
 	assert_eq(DebugConsole.registry.read("backdrop.view").get("value"), "season3")
 	assert_eq(DebugConsole.registry.read("backdrop.loop_s").get("value"), StationFlybyPath.period())
-	assert_eq(game.menu_view, MenuViewPick.SEASON_3, "back at the menu it is the same view")
+	assert_eq(front.menu_turns.opening(), [MenuViewPick.SEASON_3] as Array[StringName], "back at the menu it is the same view")
 	assert_eq(space.light_rig.candidate_count(), 0, "the hall's lamps are gone")
 	assert_almost_eq(space.world_environment.environment.ambient_light_energy, float(Settings.get_value(&"ambient_level")), 1e-4,
 			"and its darkness")
@@ -158,9 +158,13 @@ func test_the_console_changes_the_view_and_the_menu_keeps_it() -> void:
 	assert_true(results[0].ok, results[0].text())
 	await wait_process_frames(2)
 	assert_true(front.backdrop().view() is StationDive, "the other flight")
-	assert_eq(game.menu_view, MenuViewPick.SEASON_4)
+	assert_eq(front.menu_turns.current(), MenuViewPick.SEASON_4)
+	results = DebugConsole.registry.execute("menuview hall_zeta")
+	assert_true(results[0].ok, results[0].text())
+	assert_eq((front.backdrop().view() as HangarBackdrop).wing, "zeta")
 	results = DebugConsole.registry.execute("menuview hall")
 	assert_true(results[0].ok, results[0].text())
+	assert_eq(front.backdrop().id(), MenuViewPick.HALL_ALPHA, "the short name is Alpha's")
 	await wait_process_frames(2)
 	assert_true(front.backdrop().view() is HangarBackdrop, "and back")
 	assert_false(space.scaled_space.has_sun(), "no star in the hall")

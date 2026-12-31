@@ -87,15 +87,26 @@ func test_a_windowed_launch_shows_the_front_end() -> void:
 
 func test_the_launch_draws_the_menus_view_and_hands_it_over() -> void:
 	await _boot(["--menu-view=season3"])
-	assert_eq(game.menu_view, MenuViewPick.SEASON_3)
-	assert_eq((_shown() as FrontEnd).menu_view, MenuViewPick.SEASON_3)
+	assert_eq(game.menu_turns.current(), MenuViewPick.SEASON_3)
+	assert_eq((_shown() as FrontEnd).menu_turns, game.menu_turns)
 	assert_eq((_shown() as FrontEnd).backdrop().id(), MenuViewPick.SEASON_3)
-	assert_true((_shown() as FrontEnd).backdrop().is_kept(), "a view asked for is kept")
+	assert_true(game.menu_turns.kept, "a view asked for is kept")
 
 
 func test_a_drawn_view_makes_way_for_the_next() -> void:
 	await _boot([])
-	assert_false((_shown() as FrontEnd).backdrop().is_kept())
+	assert_false(game.menu_turns.kept)
+
+
+func test_the_player_who_comes_back_to_the_menu_finds_the_next_view() -> void:
+	await _boot([])
+	var bays: Array[bool] = []
+	for _visit: int in 4:
+		bays.append(MenuViewPick.is_bay((_shown() as FrontEnd).backdrop().id()))
+		game.show_front_end()
+		await wait_process_frames(3)
+	for k: int in range(1, bays.size()):
+		assert_ne(bays[k], bays[k - 1], "a bay and a flyby in turn, visit %d" % k)
 
 
 func test_every_scripted_run_goes_straight_to_main_with_the_scenario_setting() -> void:

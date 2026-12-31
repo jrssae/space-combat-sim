@@ -47,9 +47,8 @@ var plate: ShaderPlate = null
 ## A main menu choice to open at once, and its option in focus: the debrief's way to the mission just played.
 var open_page: StringName = &""
 var open_focus: StringName = &""
-## The view behind the menu to begin with (`MenuViewPick.IDS`) and whether to keep to it: set by `Game`, which draws it at launch.
-var menu_view: StringName = MenuViewPick.HALL
-var menu_view_kept: bool = false
+## Which view stands behind the menu and which come next: `Game`'s, which outlives this menu.
+var menu_turns := MenuViewTurns.new(MenuViewPick.HALL_ALPHA)
 
 var _built: bool = false
 var _elapsed_s: float = 0.0
@@ -90,8 +89,7 @@ func _ready() -> void:
 	var space := $Sky/SpaceEnvironment as SpaceEnvironment
 	_backdrop.environment = space
 	_backdrop.cut.connect(space.post_effects.note_cut)
-	_backdrop.chosen.connect(_on_view_chosen)
-	if _backdrop.open(menu_view, menu_view_kept):
+	if _backdrop.open(menu_turns):
 		_backdrop.drive(_camera, 0.0)
 	else:
 		_camera.basis = drift_basis(0.0)
@@ -111,12 +109,12 @@ func _finish_build() -> void:
 
 
 # Builds the shaders of the menu with the view it shows and then, the first time on this computer, with each view that will follow,
-# so that no change of view has to wait for them.
+# so that no change of view has to wait for them. The four bays are drawn with the same shaders, so one stands for them all.
 func _warm_up_views(warmup: ShaderWarmup) -> void:
 	var shown: StringName = _backdrop.id()
 	var later: Array[StringName] = []
-	if _backdrop.is_loaded() and not _backdrop.is_kept():
-		later = MenuViewPick.IDS.filter(func(id: StringName) -> bool: return id != shown and ShaderLedger.is_first(_ledger_part(id)))
+	if _backdrop.is_loaded() and not menu_turns.kept:
+		later = views_to_warm(shown)
 	var runs: float = 1.0 + later.size()
 	warmup.bar = Vector2(0.0, 1.0 / runs)
 	if warmup.run(self, ShaderLedger.MENU) != "done" or not _backdrop.is_loaded():
@@ -132,8 +130,20 @@ func _warm_up_views(warmup: ShaderWarmup) -> void:
 		_backdrop.drive(_camera, 0.0)
 
 
+## One view for each kind of picture that has not been built on this computer, but for the kind of `shown`.
+static func views_to_warm(shown: StringName) -> Array[StringName]:
+	var out: Array[StringName] = []
+	var parts: Array[StringName] = [_ledger_part(shown)]
+	for id: StringName in MenuViewPick.IDS:
+		var part: StringName = _ledger_part(id)
+		if not parts.has(part) and ShaderLedger.is_first(part):
+			out.append(id)
+		parts.append(part)
+	return out
+
+
 static func _ledger_part(view_id: StringName) -> StringName:
-	return StringName(ShaderLedger.MENU_VIEW + view_id)
+	return StringName(ShaderLedger.MENU_VIEW + (MenuViewPick.HALL if MenuViewPick.is_bay(view_id) else view_id))
 
 
 ## The menu is built: the next frame shows it (`LoadWatch`).
@@ -161,15 +171,6 @@ func _process(delta: float) -> void:
 ## The views behind the menu.
 func backdrop() -> MenuViews:
 	return _backdrop
-
-
-# The player who comes back to the menu finds the view last shown there.
-func _on_view_chosen(id: StringName, kept: bool) -> void:
-	menu_view = id
-	menu_view_kept = kept
-	if game != null:
-		game.menu_view = id
-		game.menu_view_kept = kept
 
 
 ## The camera's orientation `elapsed_s` into the drift. Pure, so the sway is tested without a sky.
