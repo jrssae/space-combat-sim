@@ -208,3 +208,21 @@ func test_the_live_bindings_of_the_default_layout_and_a_rebind() -> void:
 
 func test_a_check_only_the_other_device_can_do_shows_that_one() -> void:
 	assert_eq(_check({"actions": [&"target_next"], "press": &"tap"}, PAD), "TAP [key:T] / [mouse:2]")
+
+
+func test_a_profiles_binding_has_its_symbol_and_the_menus_words_for_it() -> void:
+	for layout: StringName in PadLayout.LAYOUTS:
+		PadLayout.active = layout
+		var profile: ControlProfile = ControlProfiles.store.default_profile()
+		var seen: int = 0
+		for action: StringName in InputAdapter.ACTIONS:
+			for descriptor: String in profile.descriptors_for(action):
+				var drawn: String = ControlSymbols.binding(descriptor)
+				assert_ne(drawn, "", descriptor)
+				assert_eq(ControlSymbols.in_menu_words(drawn), ControlsModel.binding_text(descriptor), "%s on %s" % [descriptor, layout])
+				seen += 1
+		assert_gt(seen, 50)
+	for descriptor: String in ["key:PageUp", "key:Kp 0", "key:F10", "key:BracketLeft", "mouse:9", "mouse:3"]:
+		assert_eq(ControlSymbols.in_menu_words(ControlSymbols.binding(descriptor)), ControlsModel.binding_text(descriptor))
+	assert_eq(ControlSymbols.binding("pad:button:99"), "", "not one of the game's")
+	assert_eq(ControlsModel.binding_mark("pad:button:99"), "pad:button:99")

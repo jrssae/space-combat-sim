@@ -51,6 +51,18 @@ var _silent: bool = false
 func add_option(text: String, on_accept: Callable, enabled: bool = true, accept_sound: bool = true) -> Button:
 	var button := Button.new()
 	button.text = text
+	_adopt_option(button, on_accept, enabled, accept_sound)
+	return button
+
+
+## `add_option` for a button that shows a control.
+func add_control_option(on_accept: Callable) -> SymbolButton:
+	var button := SymbolButton.new()
+	_adopt_option(button, on_accept)
+	return button
+
+
+func _adopt_option(button: Button, on_accept: Callable, enabled: bool = true, accept_sound: bool = true) -> void:
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.disabled = not enabled
 	button.focus_mode = Control.FOCUS_ALL if enabled else Control.FOCUS_NONE
@@ -61,7 +73,6 @@ func add_option(text: String, on_accept: Callable, enabled: bool = true, accept_
 	button.focus_entered.connect(_on_option_focused.bind(button))
 	focus_on_motion(button, button)
 	add_child(button)
-	return button
 
 
 ## Pointing at `area` gives `control` the focus, so the mouse and the pad share one highlight. Only a mouse that moves does it: one

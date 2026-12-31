@@ -7,9 +7,7 @@ extends MenuScreen
 ##
 ## Every change is applied at once (`ControlProfiles.change`) and kept by "Save changes", in the player's own profile in use, or by
 ## "Save copy as", which is the way out of a built-in one; the profile's row says there are changes, and leaving the page with some
-## asks what to do with them. The profiles and the copy's name have pages of their own (`ProfileListScreen`, `ProfileNameScreen`).
-## The question about a used control is a view of this page, so B steps back inside it (`back_step`) before the frame leaves.
-##
+## asks what to do with them. The question about a used control is a view of this page, so B steps back inside it (`back_step`).
 ## While it waits for a press (`BindingCapture`) the page swallows every pad, key and mouse-button event in `_input`, ahead of
 ## the GUI and of the pages' `_unhandled_input`, so the press cannot navigate or accept. In flight the same press is also the
 ## `pause` action, which `Main` hands to the menu a tick later through `go_back`: `back_step` refuses it for `GRACE_S` after
@@ -60,11 +58,11 @@ var _rows: Dictionary = {}  # Button -> the action it concerns, or a KEY_
 var _help: Dictionary[Control, String] = {}  # what a row of the other views is for
 var _list := MappingLines.new()
 var _mouse: SettingsScreen = null
-var _answer_help: Label = null  # on the question: what the answer in focus does
+var _answer_help: SymbolLabel = null  # on the question: what the answer in focus does
 var _back_to: StringName = &""  # the row that opened a page over this one, and what that page said as it closed
 var _news: String = ""
 
-@onready var _heading: Label = %Heading
+@onready var _heading: SymbolLabel = %Heading
 
 
 func _ready() -> void:
@@ -82,6 +80,8 @@ func _ready() -> void:
 		add_back_option()
 		return
 	profiles.applied.connect(_on_applied)
+	if has_node(^"/root/Joypads"):
+		get_node(^"/root/Joypads").connect(&"changed", _on_applied.bind(""))  # another pad has other symbols
 	_show_list()
 
 
@@ -98,7 +98,6 @@ func current_view() -> View:
 	return _view
 
 
-## True while the page waits for a press.
 func is_capturing() -> bool:
 	return _capture.is_waiting()
 
@@ -108,12 +107,13 @@ func takes_wheel() -> bool:
 	return not _capture.is_waiting() and _grace_s <= 0.0
 
 
+## The last message, in words.
 func status() -> String:
-	return _status
+	return ControlSymbols.in_menu_words(_status)
 
 
 ## The button of an action's control in place `at`, or null when the page does not list the action.
-func cell(action: StringName, at: int) -> Button:
+func cell(action: StringName, at: int) -> SymbolButton:
 	for line: Array in _list.lines:
 		if _rows.get(line[0]) == action and line.size() > at:
 			return line[at]
@@ -218,7 +218,7 @@ func _begin_view(view: View, heading: String) -> void:
 	_list.clear()
 	_mouse = null
 	_answer_help = null
-	_heading.text = heading
+	_heading.say(heading)
 	_heading.visible = not heading.is_empty()
 
 
@@ -302,7 +302,8 @@ func _add_mouse_settings() -> void:
 func _add_action(action: StringName, live: ControlProfile, standard: ControlProfile) -> void:
 	var cells: Array[Button] = []
 	for at: int in ControlEdit.PLACES:
-		var button: Button = add_option(ControlsModel.place_text(live, action, device, at), _begin_capture.bind(action, at))
+		var button: SymbolButton = add_control_option(_begin_capture.bind(action, at))
+		ControlsModel.show_place(button, live, action, device, at)
 		button.gui_input.connect(_on_cell_input.bind(action, at))
 		button.focus_entered.connect(func() -> void: _place = at)
 		if ControlEdit.on_side(live, action, device).size() <= at:
@@ -427,7 +428,7 @@ func _leave(save: bool) -> void:
 # The control just pressed belongs to other actions already: move it, share it, or leave everything as it was.
 func _ask(descriptor: String, others: Array[StringName]) -> void:
 	_pressed = descriptor
-	var named: String = ControlsModel.binding_text(descriptor)
+	var named: String = ControlsModel.binding_mark(descriptor)
 	var theirs: String = ControlsModel.titles_of(_live(), others, device)
 	var mine: String = _title(_action)
 	_say("")
@@ -435,8 +436,7 @@ func _ask(descriptor: String, others: Array[StringName]) -> void:
 	_help[_row("Move here", _apply_press.bind(true))] = "%s works for %s and no longer for %s." % [named, mine, theirs]
 	_help[_row("Use for both", _apply_press.bind(false))] = "%s works for %s and for %s at the same time." % [named, mine, theirs]
 	_help[_row("Cancel", _cancel_question)] = "Nothing changes."
-	_answer_help = Label.new()
-	_answer_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_answer_help = SymbolLabel.new()
 	add_child(_answer_help)
 	focus_first()
 
@@ -486,7 +486,7 @@ func _clear(action: StringName, at: int) -> void:
 	if at >= side.size():
 		return
 	_commit(ControlEdit.clear(live, action, device, at), action, at,
-			"%s no longer works for %s." % [ControlsModel.binding_text(side[at]), _title(action)])
+			"%s no longer works for %s." % [ControlsModel.binding_mark(side[at]), _title(action)])
 
 
 func _reset(action: StringName) -> void:
@@ -500,7 +500,7 @@ func _begin_capture(action: StringName, at: int) -> void:
 	_capture.start(BindingCapture.TIMEOUT_S, device)
 	_shown_hint = ""
 	_prompt = ControlsModel.press_text(_live(), action, device)
-	cell(action, at).text = "Press..."
+	cell(action, at).show_words("Press...")
 	set_process(true)
 	set_process_input(true)
 	_say("%s Hold %s to cancel. It stops by itself after %d seconds." % [_prompt,
@@ -527,7 +527,7 @@ func _finish_capture() -> void:
 
 func _apply_press(move: bool) -> void:
 	_commit(ControlEdit.put(_live(), _action, _place, _pressed, move), _action, _place,
-			"%s now works for %s." % [ControlsModel.binding_text(_pressed), _title(_action)])
+			"%s now works for %s." % [ControlsModel.binding_mark(_pressed), _title(_action)])
 
 
 # Applies an edit, shows the list again on the row it was made in, and says how it went.
@@ -576,7 +576,7 @@ func _on_option_focused(option: Control) -> void:
 		_status = ""  # the player moves on
 	super._on_option_focused(option)
 	if _answer_help != null:
-		_answer_help.text = _help.get(option, "")
+		_answer_help.say(_help.get(option, ""))
 
 
 ## The first row of the list, under the bar.

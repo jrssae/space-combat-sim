@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://src/frontend/controls_screen.gd" id="1_screen"]
+[ext_resource type="Script" path="res://src/ui/symbol_label.gd" id="2_symbols"]
 
 [node name="ControlsScreen" type="VBoxContainer"]
 theme_override_constants/separation = 6
@@ -11,4 +12,5 @@ unique_name_in_owner = true
 visible = false
 layout_mode = 2
 theme_type_variation = &"Headline"
+script = ExtResource("2_symbols")
 autowrap_mode = 3
