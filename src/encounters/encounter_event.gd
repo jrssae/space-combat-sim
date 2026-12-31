@@ -36,12 +36,23 @@ var entry: UniversePos = null
 var by_gate: bool = false
 ## The carrier that brings a raid's ships, null for none.
 var carrier_run: CarrierRun = null
-## How many ships the same event has sent before these (a raid's second wave).
+## How many ships the same event has sent before these, and in how many groups (a raid's later waves).
 var sent_before: int = 0
+var waves_before: int = 0
+## Of a raid's first group: the ships and the groups that followed it.
+var sent_later: int = 0
+var waves_later: int = 0
+## The least raiders a raid was meant to have by the hull the player flew, 0 while no hull asked for a number.
+var sized_for: int = 0
 
 
 func count() -> int:
 	return types.size()
+
+
+## The ships it sent in all, later waves too.
+func total() -> int:
+	return count() + sent_later
 
 
 ## Keeps only the first `n` ships (an event bigger than the whole cap).

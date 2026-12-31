@@ -8,8 +8,9 @@ extends RefCounted
 
 ## Encounter civilians call out their position this far (a transponder), so a raid sent at one from 6-12 km finds it.
 const TRANSPONDER_M: float = ShipPool.CIVILIAN_BROADCAST_RANGE_M
-## Ships of one gate arrival come out this far apart, side by side.
+## Ships of one gate arrival come out this far apart, side by side, and a group wider than the mouth in rows above each other.
 const GATE_SPREAD_M: float = 150.0
+const GATE_ROW_MOST: int = 12
 ## Patrols and traffic out of the gate fly this far along its axis before their route ends.
 const GATE_OUT_M: float = 15000.0
 const PATROL_CALLSIGNS: Array[String] = ["BRAVO", "CHARLIE", "DELTA", "ECHO", "FOXTROT"]
@@ -123,12 +124,21 @@ func ask_gate(e: EncounterEvent, gate: Jumpgate) -> void:
 	_arrivals.clear()
 
 
+## Where ship `k` of `count` comes out, in the gate's frame off the middle of its mouth.
+static func gate_place(k: int, count: int) -> Vector3:
+	var rows: int = ceili(float(count) / float(GATE_ROW_MOST))
+	var a_row: int = ceili(float(count) / float(rows))
+	var row: int = floori(float(k) / float(a_row))
+	var in_row: int = mini(a_row, count - row * a_row)
+	return Vector3(float(k - row * a_row) - float(in_row - 1) * 0.5, float(row) - float(rows - 1) * 0.5, 0.0) * GATE_SPREAD_M
+
+
 # One ship of an event that comes out of the gate: taken from its pool once the blue vortex is open, beside the others of its
 # event, flying out along the gate's axis; a raider goes for its target, a patrol or traffic flies on along the axis.
 func arrive_at_gate(e: EncounterEvent, k: int, type: StringName, target_name: String, gate: Jumpgate) -> void:
 	var ship_name: String = _name_for(e, k, type)
 	var behaviour: Dictionary = _behaviour_for(e, type, target_name)
-	var offset := Vector3((float(k) - float(e.count() - 1) * 0.5) * GATE_SPREAD_M, 0.0, 0.0)
+	var offset: Vector3 = gate_place(k, e.count())
 	var made: Dictionary = BrainFactory.from_behaviour(behaviour, _services.world.to_universe(gate.global_position),
 			hash([seed_value, e.index, k + e.sent_before]))
 	if not bool(made["ok"]):

@@ -25,7 +25,7 @@ var _out_since_s: float = -1.0
 var _player_lost: bool = false
 var _event: WeakRef = null  # the raid as free flight's event, which holds this watch
 var _on_the_way: Callable = Callable()  # whether ships of a raid wait to come out of the gate
-var _reinforce: Callable = Callable()  # brings the rest of a raid, once
+var _reinforce: Callable = Callable()  # brings the rest of a raid once the player flies a hull that larger ones come for
 
 
 ## Of a raid on `civilian` or `station`, or with neither of ships that come to the place `center` returns.
@@ -56,8 +56,7 @@ static func begin(director: EncounterDirector, e: EncounterEvent, station: Stati
 	event.attackers = func() -> Array[Combatant]: return director.ships_of(e.index)
 	watch._on_the_way = func() -> bool: return director.ships.in_transit > 0
 	watch._event = weakref(event)
-	if director.raids.wanted(e) == 0:  # the player flies a small ship: more come should he change to a big one
-		watch._reinforce = func() -> StringName: return director.raids.reinforce(e, station, target)
+	watch._reinforce = func() -> StringName: return director.raids.reinforce(e, station, target)
 	if kind == FreeFlightEvent.RAID and target == null:
 		event.hunts = Factions.RAIDERS
 		services.player_died.connect(watch.lose_player)
@@ -115,7 +114,6 @@ func _bring_more() -> void:
 	var how: StringName = _reinforce.call()
 	if how == &"":
 		return
-	_reinforce = Callable()
 	_came = false
 	_seen = false
 	_out_since_s = -1.0
