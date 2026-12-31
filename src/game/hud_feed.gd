@@ -207,6 +207,7 @@ func build_hud_input() -> HudInput:
 	if radio.has_area():
 		input.covered.append(radio)
 	input.screen_sizes = services.hud.screens.sizes() if services.hud.screens != null else {}
+	input.target_screen_seen = input.screen_sizes.is_empty() or not input.cockpit or services.hud.screens.in_view(&"right", camera)
 	input.overlay_bottom_px = overlay.text_bottom_px() if overlay.visible else 0.0
 	var muzzles: Array[Node3D] = ship.get_muzzles()
 	var mean := Vector3.ZERO

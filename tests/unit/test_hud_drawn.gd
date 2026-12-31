@@ -171,3 +171,16 @@ func test_the_inner_rings_range_stands_at_its_lower_left() -> void:
 			assert_lt(Vector2(rect.end.x, rect.position.y).distance_to(ring), 8.0 * octagon.scale, "beside its own ring")
 			return
 	fail_test("the ring has no range")
+
+
+# With the head turned the console's target screen is out of sight: the arrow says itself what it points at.
+func test_the_cockpits_arrow_is_named_while_the_target_screen_is_out_of_view() -> void:
+	for seen: bool in [true, false]:
+		var input: HudInput = _hud_input(true)
+		input.target = _target(Vector3(500.0, 0.0, 300.0))
+		input.selected_id = 7
+		input.target_screen_seen = seen
+		var frame: HudFrame = HudLayout.compute(input)
+		assert_true(frame.edge_arrow_visible)
+		var boxes: Array[Dictionary] = (await _painted(frame)).text_boxes
+		assert_eq(boxes.any(func(box: Dictionary) -> bool: return str(box["text"]).begins_with("RAIDER 1  583 m")), not seen)

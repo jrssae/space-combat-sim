@@ -89,6 +89,8 @@ var cue_color: Color = Color.WHITE
 var edge_arrow_visible: bool = false
 var edge_arrow_pos: Vector2 = Vector2.ZERO
 var edge_arrow_angle: float = 0.0
+## The arrow has the target's name and range beside it even where the console has them: the pilot looks away from that screen.
+var edge_arrow_named: bool = false
 ## The selected subsystem of a capital (M10-T18, Q17): its line for the box ("" for none: the whole ship), the colour of its state,
 ## its points 0..1, and its marker where it projects on the hull (only on screen).
 var subsystem_line: String = ""

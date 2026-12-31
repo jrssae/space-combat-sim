@@ -125,6 +125,17 @@ func test_the_edge_arrow_stays_on_the_window_in_the_cockpit() -> void:
 	assert_has(frame.items, HudSurface.TARGET_MARKS)
 
 
+func test_a_turned_head_has_the_target_screen_out_of_view() -> void:
+	await _cockpit()
+	assert_true(main._build_hud_input().target_screen_seen, "straight ahead")
+	DebugConsole.registry.execute("look -70 0")
+	await _frames(40)
+	assert_false(main._build_hud_input().target_screen_seen, "looking aside")
+	DebugConsole.registry.execute("look off")
+	await _frames(60)
+	assert_true(main._build_hud_input().target_screen_seen)
+
+
 func test_the_chase_camera_keeps_the_2d_hud_and_touches_no_screen() -> void:
 	await _chase()
 	var frame: HudFrame = main.hud.frame

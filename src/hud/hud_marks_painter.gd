@@ -201,7 +201,7 @@ func _target(f: HudFrame, s: float, w: float, labelled: bool) -> void:
 		_taken.append(mark)
 	elif f.edge_arrow_visible:
 		_arrow(f.edge_arrow_pos, f.edge_arrow_angle, color, s, w, true)
-		if labelled:
+		if labelled or f.edge_arrow_named:
 			var rows: Array[Row] = [_line("%s  %s" % [f.target_name, HudReadouts.target_range_line(f)], LINE_PX * s, color)]
 			if f.cue_present:
 				rows.append(_line(f.cue_text, NOTE_PX * s, f.cue_color))

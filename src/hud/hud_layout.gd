@@ -308,6 +308,7 @@ static func _target(input: HudInput, f: HudFrame) -> void:
 		f.edge_arrow_pos = edge["pos"]
 		f.edge_arrow_angle = edge["angle"]
 		f.edge_arrow_visible = true
+		f.edge_arrow_named = on_screens(input) and not input.target_screen_seen
 	if f.target_nav or not f.target_locked:
 		return  # a place to fly to, not to shoot at (M7-T27), or shot at by eye: no lead
 	if not t.subsystem.is_empty() and not input.target_unknown:
