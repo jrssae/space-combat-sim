@@ -56,6 +56,7 @@ var _rows: Dictionary = {}  # Button -> the action it concerns, or a KEY_
 var _help: Dictionary[Control, String] = {}  # what a row of the other views is for
 var _list := MappingLines.new()
 var _mouse: SettingsScreen = null
+var _answer_help: Label = null  # on the question: what the answer in focus does
 var _name_edit: LineEdit = null
 
 @onready var _heading: Label = %Heading
@@ -138,13 +139,15 @@ func info() -> Dictionary:
 	elif _mouse != null and _mouse.focused_option() != null:
 		lines.append(_mouse.short_help())
 	elif _help.has(focused_option()):
-		lines.append(_help[focused_option()])
+		if _view != View.CONFLICT:  # the question says it under its answers
+			lines.append(_help[focused_option()])
 	elif ROW_HELP.has(key):
 		lines.append(ROW_HELP[key])
 	elif InputAdapter.ACTIONS.has(key):
-		lines.append(ControlsModel.help_text(key, device))
+		lines.append(ControlsModel.help_text(_live(), key, device))
 	if _view == View.LIST and InputAdapter.ACTIONS.has(key) and not _capture.is_waiting():
-		lines.append(ControlsModel.keys_text(DeviceInUse.current()))
+		var at: int = _focused_place(key)
+		lines.append(ControlsModel.keys_text(DeviceInUse.current(), at >= 0, ControlEdit.can_clear(_live(), key, device, at)))
 	return ObjectivesModel.briefing("", "\n".join(lines)) if not lines.is_empty() else {}
 
 
@@ -192,7 +195,7 @@ func _input(event: InputEvent) -> void:
 		_finish_capture()
 	elif _capture.hint != _shown_hint:
 		_shown_hint = _capture.hint
-		_say("%s\n%s" % [_prompt, _shown_hint])
+		_say("%s %s" % [_prompt, _shown_hint])
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -223,6 +226,7 @@ func _begin_view(view: View, heading: String) -> void:
 	_help.clear()
 	_list.clear()
 	_mouse = null
+	_answer_help = null
 	_name_edit = null
 	_heading.text = heading
 	_heading.visible = not heading.is_empty()
@@ -250,6 +254,7 @@ func _show_list(focus_key: StringName = &"", focus_place: int = 0) -> void:
 	_begin_view(View.LIST, "")
 	var live: ControlProfile = _live()
 	var standard: ControlProfile = profiles.store.default_profile()
+	_add_bar()
 	_list.start_group(null)
 	if device == ControlsModel.PAD:
 		_row(ControlsModel.layout_row_text(_layout_setting(), _detected_layout()), _cycle_layout, KEY_LAYOUT)
@@ -263,11 +268,23 @@ func _show_list(focus_key: StringName = &"", focus_place: int = 0) -> void:
 		for action: StringName in group["actions"]:
 			if ControlsModel.shows(live, action, device):
 				_add_action(action, live, standard)
-	_row("Save a copy...", _show_save_as, KEY_SAVE)
-	_list.lines.append([add_back_option()])
 	_list.even_out()
 	link_rows()
 	_focus_key(focus_key, focus_place)
+
+
+# Back and the copy side by side at the top, as on the settings pages.
+func _add_bar() -> void:
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override(&"separation", MenuRow.PART_GAP)
+	add_child(bar)
+	var back: Button = add_back_option()
+	var copy: Button = add_option("Save a copy...", _show_save_as)
+	for button: Button in [back, copy] as Array[Button]:
+		button.reparent(bar, false)
+		_adopt(button, KEY_SAVE if button == copy else &"")
+	BackArrow.put_on(back)
+	_list.lines.append([back, copy])
 
 
 # The mouse's rows of the Controls page, first on this one.
@@ -289,33 +306,22 @@ func _add_mouse_settings() -> void:
 
 # An action: its name, its two controls, and the way back to the standard ones.
 func _add_action(action: StringName, live: ControlProfile, standard: ControlProfile) -> void:
-	var row := MenuRow.new()
-	var label := Label.new()
-	label.text = ControlsModel.row_title(action, device)
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.line.add_child(label)
 	var cells: Array[Button] = []
 	for at: int in ControlEdit.PLACES:
 		var button: Button = add_option(ControlsModel.place_text(live, action, device, at), _begin_capture.bind(action, at))
-		button.reparent(row.line, false)
 		button.gui_input.connect(_on_cell_input.bind(action, at))
 		button.focus_entered.connect(func() -> void: _place = at)
 		if ControlEdit.on_side(live, action, device).size() <= at:
 			button.add_theme_color_override(&"font_color", ObjectivesPanel.OPTIONAL_COLOR)
 		_adopt(button, action)
-		row.watch(button)
 		cells.append(button)
 	var changed: bool = ControlEdit.differs(live, standard, action, device)
 	var back: Button = add_option("Reset", _reset.bind(action), changed)
-	back.reparent(row.line, false)
 	back.modulate.a = 1.0 if changed else 0.0
 	_adopt(back, action)
-	_help[back] = "Gives %s its standard controls back." % ControlHelp.title_of(action)
-	row.watch(back)
+	_help[back] = "Gives %s its standard controls back." % _title(action)
 	cells.append(back)
-	add_child(row)
+	add_child(MappingLines.row_of(ControlsModel.row_title(live, action, device), cells))
 	_list.add_cells(cells, cells.size() if changed else ControlEdit.PLACES)
 
 
@@ -376,14 +382,8 @@ func _show_profiles() -> void:
 	_begin_view(View.PROFILES, "Choose a profile")
 	for entry: Dictionary in profiles.store.entries():
 		var profile_name: String = entry["name"]
-		var text: String = ControlsModel.profile_title(profile_name)
-		if profile_name == profiles.active_name:
-			text += "  (in use)"
-		var errors: PackedStringArray = entry["errors"]
-		if not entry["valid"]:
-			text += "  (cannot be used)"
-		var button: Button = _row(text, _pick_profile.bind(profile_name), StringName("@" + profile_name))
-		_help[button] = String(entry["description"]) if entry["valid"] else "Its file has a mistake: %s" % errors[0]
+		var button: Button = _row(ControlsModel.profile_entry_text(entry, profiles.active_name), _pick_profile.bind(profile_name), StringName("@" + profile_name))
+		_help[button] = ControlsModel.profile_entry_help(entry)
 	add_back_option()
 	_focus_key(StringName("@" + profiles.active_name))
 
@@ -406,13 +406,16 @@ func _show_save_as() -> void:
 func _ask(descriptor: String, others: Array[StringName]) -> void:
 	_pressed = descriptor
 	var named: String = ControlsModel.binding_text(descriptor)
-	var theirs: String = ControlsModel.titles_of(others)
-	var mine: String = ControlHelp.title_of(_action)
+	var theirs: String = ControlsModel.titles_of(_live(), others, device)
+	var mine: String = _title(_action)
 	_say("")
 	_begin_view(View.CONFLICT, "%s is already used for %s" % [named, theirs])
 	_help[_row("Move here", _apply_press.bind(true))] = "%s works for %s and no longer for %s." % [named, mine, theirs]
 	_help[_row("Use for both", _apply_press.bind(false))] = "%s works for %s and for %s at the same time." % [named, mine, theirs]
 	_help[_row("Cancel", _cancel_question)] = "Nothing changes."
+	_answer_help = Label.new()
+	_answer_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(_answer_help)
 	focus_first()
 
 
@@ -454,12 +457,12 @@ func _clear(action: StringName, at: int) -> void:
 	if at >= side.size():
 		return
 	_commit(ControlEdit.clear(live, action, device, at), action, at,
-			"%s no longer works for %s." % [ControlsModel.binding_text(side[at]), ControlHelp.title_of(action)])
+			"%s no longer works for %s." % [ControlsModel.binding_text(side[at]), _title(action)])
 
 
 func _reset(action: StringName) -> void:
 	_commit(ControlEdit.reset(_live(), profiles.store.default_profile(), action, device), action, 0,
-			"%s has its standard controls again." % ControlHelp.title_of(action))
+			"%s has its standard controls again." % _title(action))
 
 
 func _begin_capture(action: StringName, at: int) -> void:
@@ -467,12 +470,12 @@ func _begin_capture(action: StringName, at: int) -> void:
 	_place = at
 	_capture.start(BindingCapture.TIMEOUT_S, device)
 	_shown_hint = ""
-	_prompt = "%s\nHold %s to cancel. It stops by itself after %d seconds." % [ControlsModel.press_text(device, action),
-			ControlsModel.cancel_text(DeviceInUse.current()), int(BindingCapture.TIMEOUT_S)]
+	_prompt = ControlsModel.press_text(_live(), action, device)
 	cell(action, at).text = "Press..."
 	set_process(true)
 	set_process_input(true)
-	_say(_prompt)
+	_say("%s Hold %s to cancel. It stops by itself after %d seconds." % [_prompt,
+			ControlsModel.cancel_text(DeviceInUse.current()), int(BindingCapture.TIMEOUT_S)])
 
 
 func _finish_capture() -> void:
@@ -495,7 +498,7 @@ func _finish_capture() -> void:
 
 func _apply_press(move: bool) -> void:
 	_commit(ControlEdit.put(_live(), _action, _place, _pressed, move), _action, _place,
-			"%s now works for %s." % [ControlsModel.binding_text(_pressed), ControlHelp.title_of(_action)])
+			"%s now works for %s." % [ControlsModel.binding_text(_pressed), _title(_action)])
 
 
 # Applies and saves an edit, shows the list again on the row it was made in, and says how it went.
@@ -547,6 +550,18 @@ func _live() -> ControlProfile:
 	return ControlProfile.from_input_map(profiles.active_name)
 
 
+func _title(action: StringName) -> String:
+	return ControlsModel.title_of(_live(), action, device)
+
+
+# Which place of the action's row has the focus; -1 for its Reset.
+func _focused_place(action: StringName) -> int:
+	for at: int in ControlEdit.PLACES:
+		if cell(action, at) == focused_option():
+			return at
+	return -1
+
+
 func _say(text: String) -> void:
 	_status = text
 	info_changed.emit()
@@ -556,6 +571,16 @@ func _on_option_focused(option: Control) -> void:
 	if not _silent and not _capture.is_waiting():
 		_status = ""  # the player moves on
 	super._on_option_focused(option)
+	if _answer_help != null:
+		_answer_help.text = _help.get(option, "")
+
+
+## The first row of the list, under the bar.
+func focus_first() -> void:
+	if _view == View.LIST and _list.lines.size() > 1:
+		_grab_silently(_list.lines[1][0])
+	else:
+		super.focus_first()
 
 
 func _focused_key() -> StringName:
@@ -564,10 +589,8 @@ func _focused_key() -> StringName:
 
 func _focus_key(key: StringName, at: int = 0) -> void:
 	for line: Array in _list.lines:
-		if not key.is_empty() and _rows.get(line[0]) == key:
-			_grab_silently(line[mini(at, line.size() - 1)])
-			return
-	if _view != View.LIST or _list.lines.is_empty():
-		focus_first()
-	else:
-		_grab_silently(_list.lines[0][0])
+		for i: int in line.size():
+			if not key.is_empty() and _rows.get(line[i]) == key:
+				_grab_silently(line[mini(i + at, line.size() - 1)])
+				return
+	focus_first()

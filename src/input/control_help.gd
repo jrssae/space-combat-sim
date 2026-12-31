@@ -1,7 +1,7 @@
 class_name ControlHelp
 extends RefCounted
 ## The mapping pages' words for the game's actions: the groups the pages list them in, and each action's full name and what it does.
-## `PadLegend` has the short names the controller diagram draws.
+## `PadLegend` has the few shorter names the controller diagram draws.
 
 ## Every game action stands in exactly one group.
 const GROUPS: Array[Dictionary] = [

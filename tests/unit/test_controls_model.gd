@@ -32,6 +32,10 @@ func test_sticks_and_triggers_are_named_with_their_direction() -> void:
 
 func test_keys_and_mouse_buttons_are_named() -> void:
 	assert_eq(ControlsModel.binding_text("key:Space"), "Space")
+	assert_eq(ControlsModel.binding_text("key:BracketLeft"), "[")
+	assert_eq(ControlsModel.binding_text("key:PageDown"), "Page Down")
+	assert_eq(ControlsModel.binding_text("key:Apostrophe"), "'")
+	assert_eq(ControlsModel.binding_text("key:Escape"), "Esc")
 	assert_eq(ControlsModel.binding_text("mouse:1"), "Left mouse button")
 	assert_eq(ControlsModel.binding_text("mouse:2"), "Right mouse button")
 	assert_eq(ControlsModel.binding_text("mouse:3"), "Middle mouse button")
@@ -54,12 +58,13 @@ func test_a_place_shows_its_control_or_that_there_is_none() -> void:
 
 
 func test_the_mouses_movement_and_wheel_are_named_where_they_work_unasked() -> void:
-	assert_eq(ControlsModel.row_title(InputAdapter.PITCH_UP, ControlsModel.KEYS), "Pitch up (and the mouse)")
-	assert_eq(ControlsModel.row_title(InputAdapter.PITCH_UP, ControlsModel.PAD), "Pitch up")
-	assert_eq(ControlsModel.row_title(InputAdapter.TOGGLE_CAMERA, ControlsModel.KEYS), "Camera (and the mouse wheel)")
-	assert_string_contains(ControlsModel.help_text(InputAdapter.PITCH_UP, ControlsModel.KEYS), ControlsModel.MOTION_HELP)
-	assert_string_contains(ControlsModel.help_text(InputAdapter.TOGGLE_CAMERA, ControlsModel.KEYS), ControlsModel.WHEEL_HELP)
-	assert_eq(ControlsModel.help_text(InputAdapter.TOGGLE_CAMERA, ControlsModel.PAD), ControlHelp.text_of(InputAdapter.TOGGLE_CAMERA))
+	var profile: ControlProfile = _profile({})
+	assert_eq(ControlsModel.row_title(profile, InputAdapter.PITCH_UP, ControlsModel.KEYS), "Pitch up (and the mouse)")
+	assert_eq(ControlsModel.row_title(profile, InputAdapter.PITCH_UP, ControlsModel.PAD), "Pitch up")
+	assert_eq(ControlsModel.row_title(profile, InputAdapter.TOGGLE_CAMERA, ControlsModel.KEYS), "Camera (and the mouse wheel)")
+	assert_string_contains(ControlsModel.help_text(profile, InputAdapter.PITCH_UP, ControlsModel.KEYS), ControlsModel.MOTION_HELP)
+	assert_string_contains(ControlsModel.help_text(profile, InputAdapter.TOGGLE_CAMERA, ControlsModel.KEYS), ControlsModel.WHEEL_HELP)
+	assert_eq(ControlsModel.help_text(profile, InputAdapter.TOGGLE_CAMERA, ControlsModel.PAD), ControlHelp.text_of(InputAdapter.TOGGLE_CAMERA))
 
 
 func test_the_target_button_for_the_other_hand_is_listed_only_when_set() -> void:
@@ -71,15 +76,27 @@ func test_the_target_button_for_the_other_hand_is_listed_only_when_set() -> void
 	assert_true(ControlsModel.shows(profile, InputAdapter.TARGET_CYCLE, ControlsModel.KEYS), "one that is set never hides")
 
 
+func test_the_only_target_button_of_a_page_says_what_a_tap_and_a_hold_do() -> void:
+	var standard: ControlProfile = ControlProfiles.store.default_profile()
+	assert_eq(ControlsModel.row_title(standard, InputAdapter.TARGET_NEXT, ControlsModel.KEYS), "Target / target menu")
+	assert_eq(ControlsModel.help_text(standard, InputAdapter.TARGET_NEXT, ControlsModel.KEYS), ControlHelp.text_of(InputAdapter.TARGET_CYCLE))
+	standard.bindings[InputAdapter.TARGET_CYCLE] = ["pad:button:1", "key:Y"]
+	assert_eq(ControlsModel.row_title(standard, InputAdapter.TARGET_NEXT, ControlsModel.KEYS), "Target / target menu (second button)",
+			"told apart where both are listed")
+
+
 func test_a_list_of_actions_reads_as_a_sentence() -> void:
-	assert_eq(ControlsModel.titles_of([InputAdapter.FIRE] as Array[StringName]), "Fire")
-	assert_eq(ControlsModel.titles_of([InputAdapter.FIRE, InputAdapter.BRAKE] as Array[StringName]), "Fire and Brake")
-	assert_eq(ControlsModel.titles_of([InputAdapter.FIRE, InputAdapter.BRAKE, InputAdapter.PAUSE] as Array[StringName]), "Fire, Brake, and Pause")
+	assert_eq(ControlsModel.titles_of(_profile({}), [InputAdapter.FIRE] as Array[StringName], ControlsModel.KEYS), "Fire")
+	assert_eq(ControlsModel.titles_of(_profile({}), [InputAdapter.FIRE, InputAdapter.BRAKE] as Array[StringName], ControlsModel.KEYS), "Fire and Brake")
+	assert_eq(ControlsModel.titles_of(_profile({}), [InputAdapter.FIRE, InputAdapter.BRAKE, InputAdapter.PAUSE] as Array[StringName], ControlsModel.KEYS), "Fire, Brake, and Pause")
 
 
 func test_the_way_to_change_a_control_names_the_buttons_of_the_device_in_hand() -> void:
-	assert_string_contains(ControlsModel.keys_text(InputSource.Device.PAD), "X: clear")
-	assert_string_contains(ControlsModel.keys_text(InputSource.Device.KEYS), "Delete or right click: clear")
+	assert_eq(ControlsModel.keys_text(InputSource.Device.PAD, true, true), "A: change     X: clear     LB and RB: other groups")
+	assert_eq(ControlsModel.keys_text(InputSource.Device.KEYS, true, true),
+			"Enter or click: change     Delete or right click: clear     Page Up and Page Down: other groups")
+	assert_eq(ControlsModel.keys_text(InputSource.Device.PAD, true, false), "A: change     LB and RB: other groups", "nothing set to clear")
+	assert_eq(ControlsModel.keys_text(InputSource.Device.KEYS, false, false), "Page Up and Page Down: other groups", "on a Reset")
 	assert_eq(ControlsModel.cancel_text(InputSource.Device.PAD), "B")
 	assert_eq(ControlsModel.cancel_text(InputSource.Device.KEYS), "Esc")
 

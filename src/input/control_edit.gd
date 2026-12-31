@@ -68,6 +68,11 @@ static func clear(profile: ControlProfile, action: StringName, device: StringNam
 	return _checked(copy)
 
 
+## Whether there is a control in place `at` that can be taken away.
+static func can_clear(profile: ControlProfile, action: StringName, device: StringName, at: int) -> bool:
+	return at >= 0 and at < on_side(profile, action, device).size() and bool(clear(profile, action, device, at)["ok"])
+
+
 ## Gives `action` the controls `standard` has for it on this side.
 static func reset(profile: ControlProfile, standard: ControlProfile, action: StringName, device: StringName) -> Dictionary:
 	var copy: ControlProfile = profile.duplicate_profile()

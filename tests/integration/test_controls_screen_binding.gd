@@ -170,6 +170,31 @@ func test_the_legend_and_the_list_follow_a_change_made_elsewhere() -> void:
 # --- A control that is taken -------------------------------------------------------------------------------------
 
 
+# What the question says under its answers.
+func _answer() -> String:
+	return (screen.get_child(-1) as Label).text
+
+
+func test_what_an_answer_does_stands_right_under_the_answers() -> void:
+	await _press_fire_for_the_brake()
+	var help := screen.get_child(-1) as Label
+	var cancel := screen.get_child(-2) as Button
+	assert_eq(cancel.text, "Cancel")
+	assert_almost_eq(help.global_position.y, cancel.get_global_rect().end.y, 12.0)
+	assert_eq(frame.detail_text(), "", "and nowhere else")
+	await _pad(&"ui_down")
+	assert_string_contains(_answer(), "at the same time")
+
+
+func test_the_question_and_the_message_name_the_target_button_as_its_row_does() -> void:
+	await _open_controls(ControlsModel.KEYS)
+	await _start_capture_on(InputAdapter.BRAKE)
+	await _press_key(KEY_T)
+	screen.advance(1.0)
+	assert_eq((screen.get_node(^"%Heading") as Label).text, "T is already used for Target / target menu")
+	assert_string_ends_with(_answer(), "no longer for Target / target menu.")
+
+
 # Presses fire's button for the brake, which opens the question.
 func _press_fire_for_the_brake() -> void:
 	await _open_controls()
@@ -178,7 +203,7 @@ func _press_fire_for_the_brake() -> void:
 	screen.advance(1.0)
 	assert_eq(screen.current_view(), ControlsScreen.View.CONFLICT)
 	assert_eq((screen.get_node(^"%Heading") as Label).text, "A is already used for Fire")
-	assert_string_contains(frame.detail_text(), "no longer for Fire")
+	assert_string_contains(_answer(), "no longer for Fire")
 
 
 func test_move_here_takes_the_control_from_the_other_action() -> void:
