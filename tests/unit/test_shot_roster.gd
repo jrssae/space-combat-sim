@@ -12,7 +12,7 @@ func test_every_armed_hull_is_in_with_every_weapon_it_carries() -> void:
 		var loadout: Dictionary = CapitalData.hull_entry(String(hull))
 		var named: Array = (loadout.get("weapons", {}) as Dictionary).keys() + (loadout.get("interceptors", {}) as Dictionary).keys()
 		for weapon: String in named:
-			var by: Array = carriers.get(weapon, missing.get(weapon, []))
+			var by: Array = carriers.get("%s@%s" % [weapon, hull], carriers.get(weapon, missing.get(weapon, [])))
 			assert_has(by, String(hull), "%s's %s" % [hull, weapon])
 	for weapon: String in StationGrid.TURRETS.values():
 		assert_has(carriers.get(weapon, []), Roster.STATION, weapon)

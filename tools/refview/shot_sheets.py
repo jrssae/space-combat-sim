@@ -34,7 +34,7 @@ def ship_names() -> dict[str, str]:
 
 
 def weapon_name(weapon: str) -> str:
-    words = [word.upper() if word in ("ea", "isa", "ef") else word for word in weapon.split("_")]
+    words = [word.upper() if word in ("ea", "isa", "ef") else word for word in weapon.split("@")[0].split("_")]
     return " ".join([words[0][0].upper() + words[0][1:], *words[1:]])
 
 

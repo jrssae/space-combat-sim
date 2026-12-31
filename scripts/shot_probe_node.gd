@@ -114,7 +114,7 @@ func _ticks(count: int) -> void:
 
 
 func _shoot(weapon: String, hull: String, view: String) -> void:
-	var spec: WeaponSpec = WeaponSpec.of_weapon(StringName(weapon))
+	var spec: WeaponSpec = Roster.spec_of(weapon)
 	var reach: float = Roster.range_m(spec, StringName(hull))
 	var place: Dictionary = await _place_for(view, reach)
 	place["reach_m"] = reach
@@ -297,7 +297,7 @@ func _picture_pair(weapon: String, hull: String, view: String, k: int, at: Vecto
 		kept.save_png("%s/%s_%s.png" % [options["out"], stem, pair[1]])
 	var origin: Vector2 = Vector2.ZERO if whole else Vector2(window.position)
 	notes.append({"weapon": weapon, "hull": hull, "view": view, "place": k, "file": stem, "x": spot.x - origin.x, "y": spot.y - origin.y,
-			"camera_m": depth, "share": place["share"], "seen_from": place["seen_from"], "reach_m": place["reach_m"], "behind": place["behind"], "beam": WeaponSpec.of_weapon(StringName(weapon)).beam_kind})
+			"camera_m": depth, "share": place["share"], "seen_from": place["seen_from"], "reach_m": place["reach_m"], "behind": place["behind"], "beam": Roster.spec_of(weapon).beam_kind})
 
 
 func _show_shots(on: bool) -> void:

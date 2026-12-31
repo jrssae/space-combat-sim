@@ -54,7 +54,7 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 		if not KINDS.has(kind):
 			continue
 		var weapon: String = str(entry.get("weapon", ""))
-		var spec: WeaponSpec = WeaponSpec.of_weapon(StringName(weapon))
+		var spec: WeaponSpec = CapitalData.spec_on(String(type_id), weapon)
 		if spec == null or spec.beam_kind != WeaponSpec.BEAM_NONE or (kind == "missile") != (spec.warhead != WeaponSpec.WARHEAD_NONE):
 			push_warning("CapitalGunMounts: %s's mount %s names %s, which has no %s spec" % [type_id, entry.get("name", ""), weapon, kind])
 			continue
@@ -135,7 +135,7 @@ static func interceptors_of(hardpoints: Dictionary, type_id: StringName) -> Arra
 		if str(entry.get("kind", "")) != "interceptor":
 			continue
 		var weapon: String = str(entry.get("weapon", ""))
-		var spec: WeaponSpec = WeaponSpec.of_weapon(StringName(weapon))
+		var spec: WeaponSpec = CapitalData.spec_on(String(type_id), weapon)
 		if spec == null or spec.role != &"pd":
 			push_warning("CapitalGunMounts: %s's mount %s names %s, which has no interceptor spec" % [type_id, entry.get("name", ""),
 					weapon])
