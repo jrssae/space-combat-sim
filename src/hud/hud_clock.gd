@@ -5,7 +5,7 @@ extends RefCounted
 ## where a control check's hint would be; it is not shown while there is one.
 
 ## The text's baseline and size, the mark's height and its gap to the text, at 1080 px high.
-const BASELINE_PX: float = 164.0
+const BASELINE_PX: float = 182.0
 const TEXT_PX: float = 34.0
 const MARK_PX: float = 30.0
 const GAP_PX: float = 14.0

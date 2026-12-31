@@ -113,3 +113,17 @@ func test_each_mark_is_drawn_and_none_without_a_run() -> void:
 	var without: HudInput = _hud_input(VIEWS[0], false)
 	without.clock_text = ""
 	assert_false(HudLayout.compute(without).items.has(HudSurface.CLOCK))
+
+
+## The lines over it may draw a control's symbol, taller than their letters, and a hold's bar.
+func test_it_is_clear_of_the_symbols_and_the_bar_of_a_prompt() -> void:
+	for view: Vector2 in VIEWS:
+		var box: Rect2 = HudClock.box(view)
+		for abort: bool in [false, true]:
+			var text: String = "HOLD %s: ABORT" % ControlSymbols.mark("pad:x")
+			var frame: HudFrame = HudStatusLayout.prompt_frame(view, text, 0.5, abort)
+			var px: int = HudBrush.px_of(frame.ack_text_size)
+			var bottom: float = frame.interact_rect.end.y
+			for symbol: Dictionary in SymbolText.of(HudPainter.font(), text, px).symbols():
+				bottom = maxf(bottom, frame.ack_pos.y + (symbol["rect"] as Rect2).end.y)
+			assert_lt(bottom, box.position.y, "%s, %s" % [view, "an autopilot's abort" if abort else "a prompt"])
