@@ -1,11 +1,13 @@
 extends GutTest
-## The main menu's station flyby: Babylon 5's drawn pieces with their lights under the true sky, a camera that stays clear of the
+## The main menu's station flybys: Babylon 5's drawn pieces with their lights under the true sky, a camera that stays clear of the
 ## hull all the way whatever the drum's angle, the view forced from the console and handed back in good order, and a cut that the
 ## motion blur knows of.
 
 const FrontEndScene: PackedScene = preload("res://src/frontend/front_end.tscn")
 ## No part of the station comes nearer to the camera than this, m.
 const CLEAR_M: float = 300.0
+## The fourth season's flight skims the spine: this near, and no nearer.
+const SKIM_CLEAR_M: float = 120.0
 const DRUM_ANGLES: int = 24
 
 var game: RecordingGame
@@ -53,6 +55,24 @@ func test_the_station_is_behind_the_menu_under_its_own_sky() -> void:
 	assert_false(flyby.pieces().drum_pivot.basis.is_equal_approx(turned), "the drum turns")
 
 
+func test_the_fourth_seasons_flight_has_its_own_sky() -> void:
+	var front: FrontEnd = await _front_end(MenuViewPick.SEASON_4)
+	var dive := front.backdrop().view() as StationDive
+	assert_not_null(dive, "run scripts/gen_assets.sh, then import")
+	var sky: ScaledSpace = _space(front).scaled_space
+	assert_lt(rad_to_deg(sky.placement_of(StationFlyby.PLANET).direction.angle_to(dive.basis * StationDive.DIVE_TO_PLANET)), 1.0,
+			"where this flight wants the planet")
+	assert_lt(rad_to_deg(sky.sun_direction().angle_to(dive.basis * StationDive.DIVE_TO_STAR)), 10.0, "and the star")
+	assert_almost_eq(sky.key_light(), 1.0, 1e-3, "in full light")
+	assert_true((front.get_node(^"%Camera") as Camera3D).transform.is_equal_approx(dive.camera_pose()))
+	assert_eq(DebugConsole.registry.read("backdrop.loop_s").get("value"), snappedf(StationDivePath.period(), 0.01))
+	assert_eq(DebugConsole.registry.read("backdrop.leg").get("value"), "dive")
+	watch_signals(front.backdrop())
+	dive.set_time(StationDivePath.period() - 0.01)
+	await wait_seconds(0.2)
+	assert_signal_emit_count(front.backdrop(), "cut", 1, "the end is a cut")
+
+
 func test_the_files_read_ahead_are_all_the_station_is_built_from() -> void:
 	var files: PackedStringArray = StationFlyby.mesh_files(MeshAssets.read_manifest(Station.ASSET_ID))
 	var front: FrontEnd = await _front_end()
@@ -71,8 +91,20 @@ func test_the_files_read_ahead_are_all_the_station_is_built_from() -> void:
 		assert_true(ResourceLoader.exists(ShipSpec.ASSET_ROOT.path_join(Station.ASSET_ID).path_join(file)), file)
 
 
-# A ball of `CLEAR_M` round the camera against the shapes ships collide with. The drum turns, so the ball is tried all round it.
 func test_the_camera_stays_clear_of_the_hull_all_the_way() -> void:
+	assert_eq(await _touched(StationFlybyPath.pose, StationFlybyPath.period(), CLEAR_M), PackedStringArray(),
+			"nothing within %.0f m of the camera" % CLEAR_M)
+
+
+func test_the_skim_is_close_but_never_touches() -> void:
+	assert_eq(await _touched(StationDivePath.pose, StationDivePath.period(), SKIM_CLEAR_M), PackedStringArray(),
+			"nothing within %.0f m of the camera" % SKIM_CLEAR_M)
+	assert_gt((await _touched(StationDivePath.pose, StationDivePath.period(), CLEAR_M)).size(), 40, "but it skims")
+
+
+# The moments of a flight at which a ball of `clear_m` round the camera meets the shapes ships collide with. The drum turns, so
+# the ball is tried all round it.
+func _touched(pose: Callable, period: float, clear_m: float) -> PackedStringArray:
 	var manifest: Dictionary = MeshAssets.read_manifest(Station.ASSET_ID)
 	var collision: CollisionPieces = CollisionPieces.from_manifest(manifest)
 	assert_true(collision.valid, "run scripts/gen_assets.sh, then import")
@@ -80,21 +112,21 @@ func test_the_camera_stays_clear_of_the_hull_all_the_way() -> void:
 	var frame: PhysicsBody3D = CollisionBodies.build(collision.piece("frame"), true)
 	var drum: PhysicsBody3D = CollisionBodies.build(collision.piece("drum"), true)
 	drum.position = pivot
-	add_child_autofree(frame)
-	add_child_autofree(drum)
+	add_child(frame)
+	add_child(drum)
 	await wait_physics_frames(2)
 	var ball := SphereShape3D.new()
-	ball.radius = CLEAR_M
+	ball.radius = clear_m
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = ball
 	query.collision_mask = 0xFFFFFFFF
 	var space: PhysicsDirectSpaceState3D = get_viewport().world_3d.direct_space_state
-	query.transform.origin = Vector3(0.0, 1175.0 + CLEAR_M * 0.9, -3000.0)
+	query.transform.origin = Vector3(0.0, 1175.0 + clear_m * 0.9, -3000.0)
 	assert_false(space.intersect_shape(query).is_empty(), "the query sees the station")
 	var touched := PackedStringArray()
 	var t: float = 0.0
-	while t < StationFlybyPath.period():
-		var at: Vector3 = StationFlybyPath.pose(t).origin
+	while t < period:
+		var at: Vector3 = (pose.call(t) as Transform3D).origin
 		for k: int in DRUM_ANGLES:
 			query.transform.origin = at.rotated(Vector3.BACK, TAU * k / DRUM_ANGLES)
 			query.exclude = [frame.get_rid()] if k > 0 else []
@@ -102,7 +134,9 @@ func test_the_camera_stays_clear_of_the_hull_all_the_way() -> void:
 				touched.append("%.1f s" % t)
 				break
 		t += 0.25
-	assert_eq(touched, PackedStringArray(), "nothing within %.0f m of the camera" % CLEAR_M)
+	frame.free()
+	drum.free()
+	return touched
 
 
 func test_the_console_changes_the_view_and_the_menu_keeps_it() -> void:
@@ -122,6 +156,11 @@ func test_the_console_changes_the_view_and_the_menu_keeps_it() -> void:
 	assert_almost_eq(space.world_environment.environment.ambient_light_energy, float(Settings.get_value(&"ambient_level")), 1e-4,
 			"and its darkness")
 	assert_gt(space.key_star.light_energy, 1.0, "the star shines")
+	results = DebugConsole.registry.execute("menuview season4")
+	assert_true(results[0].ok, results[0].text())
+	await wait_process_frames(2)
+	assert_true(front.backdrop().view() is StationDive, "the other flight")
+	assert_eq(game.menu_view, MenuViewPick.SEASON_4)
 	results = DebugConsole.registry.execute("menuview hall")
 	assert_true(results[0].ok, results[0].text())
 	await wait_process_frames(2)

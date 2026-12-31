@@ -1,6 +1,6 @@
 # Architecture: Babylon 5 station, the views behind the main menu
 
-Part of [Babylon 5 station](../station.md): the Cobra hall and the station flyby behind the main menu, and how one is drawn at
+Part of [Babylon 5 station](../station.md): the Cobra hall and the two station flybys behind the main menu, and how one is drawn at
 launch (§20.8).
 
 ### §20.8 The views behind the main menu (D77, Q182, Q183, Q670)
@@ -13,10 +13,16 @@ launch (§20.8).
 - `StationFlyby` (`season3`), after the third season's title sequence: the station's drawn pieces with the drum turning
   (`StationPieces`), its outside lights (`StationLights.over`), and the true sky of its place at a chosen moment without a World
   (`ScaledSpace.stand_at`), the station turned so that the planet and the star stand where the flight wants them.
-  `StationFlybyPath` (pure): 13 key poses, 122 s, reactor, spine between the solar fins, the drum's port flank, under
-  the forward sphere, round the bow to the docking bay, then a cut half a turn back. No part of the hull comes within 300 m of
-  the camera at any angle of the drum (tested on the collision shapes; 500 m on the drawn mesh). The
-  station's mesh files are read side by side (`mesh_files`), or the menu would wait for them one after another.
+  `StationFlybyPath` (a `KeyedFlight`: key poses joined by a cubic, pure): 13 key poses, 122 s, reactor, spine between the solar
+  fins, the drum's port flank, under the forward sphere, round the bow to the docking bay, then a cut half a turn back. No part of
+  the hull comes within 300 m of the camera at any angle of the drum (tested on the collision shapes; 500 m on the drawn mesh).
+  The station's mesh files are read side by side (`mesh_files`), or the menu would wait for them one after another.
+- `StationDive` (`season4`), after the fourth season's titles (Q694), is a `StationFlyby` with its own flight, moment, planet and
+  star: planet to starboard, low and aft, the nebula behind the stern, the star to port. `StationDivePath`: 13 key poses, 76 s;
+  a dive from ahead of the bow with a roll until the spine runs up the picture, a skim along the spine from side to side between
+  the solar fins with up to 26 degrees of bank, over the truss and the ring, out past the reactor still flying, then a cut.
+  `PACE` (1.35) sets its mean speed as a multiple of `season3`'s and stretches the keys' times. Nothing within 120 m of the
+  camera (tested on the collision shapes; 150 m on the drawn mesh).
 - `HangarBackdrop` (`hall`) draws the reference station's Cobra hall under the top arm (`babylon5_station_ref`'s drum props, doors
   down) with Alpha wing's twelve real `starfury_aurora` at the carriages (`alpha_<door>_<wave>`). Lit dark like the show's
   bay: seven lamps in the light rig's seven omni slots (warm white over the row, red by the walls), a faint fill, the ambient
@@ -32,5 +38,5 @@ launch (§20.8).
   1280 px one): a turn to the left takes it out by the frame's right edge. Those farther off may (tested on each
   Starfury's body and arm halves, for both windows). Console `backdrop [time_s]`, provider `backdrop`.
 - Without the generated station the front end keeps M5's sky drift. Tests: `test_menu_view_pick`, `test_station_flyby_path`,
-  `test_station_flyby`, `test_hangar_camera`, `test_hangar_backdrop`,
+  `test_station_dive_path`, `test_station_flyby`, `test_hangar_camera`, `test_hangar_backdrop`,
   `test_front_end`, `test_environment`.
