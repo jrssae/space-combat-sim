@@ -37,7 +37,9 @@ var title: String = ""
 var journal: PackedStringArray:
 	get: return _journal
 	set(_value): push_error(SHARED % "journal")
-## `{success, reason, scenario_id, title, objectives, time_s}` once ended; empty before.
+## The console skipped a part of this run, before the checkpoint it started from too: its win does not count for the Campaign list.
+var shortened: bool = false
+## `{success, reason, scenario_id, title, objectives, time_s, shortened, ...}` once ended; empty before.
 var result: Dictionary = {}
 ## Units of work (`MissionWorld.work`) in the last tick: snapshot refresh, objective triggers and the awaited trigger.
 var tick_work: int = 0
@@ -182,6 +184,7 @@ func goto(step: StringName) -> String:
 ## world, and as its step begins the world put right (`MissionCheckpoint`). Returns "" or why not.
 func resume(checkpoint: Dictionary) -> String:
 	notes = (checkpoint.get("notes", {}) as Dictionary).duplicate(true)
+	shortened = checkpoint.get("shortened") == true
 	_resuming = checkpoint
 	_seq.step_started.connect(_on_step_started)
 	var problem: String = goto(StringName(str(checkpoint.get("step", ""))))
@@ -246,7 +249,8 @@ func _keep_checkpoint(label: String) -> void:
 		return
 	if stage != null:
 		stage.refresh(world, watched())
-	checkpoint_data = {"step": step, "label": label, "notes": notes.duplicate(true), "world": MissionCheckpoint.keep(self)}
+	checkpoint_data = {"step": step, "label": label, "notes": notes.duplicate(true), "world": MissionCheckpoint.keep(self),
+			"shortened": shortened}
 	checkpoint_saved.emit()
 
 
@@ -302,7 +306,7 @@ func _end_mission(success: bool, reason: String) -> void:
 		return
 	result = {"success": success, "reason": reason, "scenario_id": scenario_id, "title": title,
 			"objectives": book.snapshot(), "time_s": world.time_s, "debrief_lines": debrief_lines.duplicate(),
-			"checkpoint": checkpoint_data.duplicate(true), "rank": rank if success else &"", "notes": notes.duplicate(true)}
+			"checkpoint": checkpoint_data.duplicate(true), "rank": rank if success else &"", "notes": notes.duplicate(true), "shortened": shortened}
 	_triggers.clear()
 	_seq.stop()
 	checks.stop()

@@ -126,6 +126,31 @@ func _walk_to(prefix: String) -> void:
 	fail_test("no row starting with '%s' (stopped on '%s')" % [prefix, _focused_text()])
 
 
+## The page over the mapping page now, or the mapping page itself.
+func _page() -> MenuScreen:
+	return frame.current_page()
+
+
+## Walks to the row or button starting with `prefix` and presses A on it.
+func _choose(prefix: String) -> void:
+	await _walk_to(prefix)
+	await _pad(&"ui_accept")
+
+
+## A button of the bar over the list, by its text.
+func _bar_button(prefix: String) -> Button:
+	for node: Node in screen.get_child(1).get_children():  # after the heading of the question
+		if (node as Button).text.begins_with(prefix):
+			return node as Button
+	return null
+
+
+## Takes the first control of an action away, which is a change that is not saved.
+func _clear_control(action: StringName) -> void:
+	screen.cell(action, 0).grab_focus()
+	await _press_key(KEY_DELETE)
+
+
 ## Presses A on an action's control in place `at`, which waits for a new one.
 func _start_capture_on(action: StringName, at: int = 0) -> void:
 	screen.cell(action, at).grab_focus()

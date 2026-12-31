@@ -1,8 +1,8 @@
 class_name ListDriver
 extends RefCounted
-## Turns a menu's stick, arrow keys, mouse and wheel into row and group steps for a list (architecture §18.19), pure. A lean up
+## Turns a menu's stick, arrow keys and mouse into row and group steps for a list (architecture §18.19), pure. A lean up
 ## or down steps one row at once and repeats while held; a lean left or right steps one group the same way. The mouse's travel
-## steps a row every `MOUSE_ROW_PX` pixels and each wheel notch a row. A lean held over from before the list opened (the stick
+## steps a row every `MOUSE_ROW_PX` pixels (a wheel notch is a row of its own, `TargetList.roll`). A lean held over from before the list opened (the stick
 ## that pointed at the entry that opened it) counts only once it has been let go.
 
 ## How far the stick must lean (0..1, after the deadzone) to step.
@@ -29,8 +29,8 @@ func begin() -> void:
 
 
 ## This tick's steps: x groups (+1 next), y rows (+1 down). `stick` is x right, y up, 0..1 (the stick or the arrow keys); `mouse_px`
-## the mouse's travel (y down); `wheel` its notches (+ toward the user, down).
-func steps(stick: Vector2, mouse_px: Vector2, wheel: int, dt: float) -> Vector2i:
+## the mouse's travel (y down).
+func steps(stick: Vector2, mouse_px: Vector2, dt: float) -> Vector2i:
 	var vertical: bool = absf(stick.y) >= absf(stick.x)
 	var row_dir: int = (-1 if stick.y > 0.0 else 1) if vertical and absf(stick.y) >= LEAN else 0
 	var group_dir: int = (1 if stick.x > 0.0 else -1) if not vertical and absf(stick.x) >= LEAN else 0
@@ -44,7 +44,7 @@ func steps(stick: Vector2, mouse_px: Vector2, wheel: int, dt: float) -> Vector2i
 	_mouse_px += mouse_px.y
 	var rows: int = int(_mouse_px / MOUSE_ROW_PX)
 	_mouse_px -= float(rows) * MOUSE_ROW_PX
-	out.y += rows + wheel
+	out.y += rows
 	return out
 
 

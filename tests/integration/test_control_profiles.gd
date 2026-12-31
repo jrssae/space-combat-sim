@@ -214,6 +214,21 @@ func test_default_cannot_be_overwritten() -> void:
 	assert_eq(ControlProfiles.store.load_profile("m1_classic")["path"], "res://data/controls/m1_classic.cfg")
 
 
+func test_only_changes_to_a_profile_of_the_players_can_be_saved_and_a_removed_one_gives_way_to_the_standard() -> void:
+	_run("bind fire key:K")
+	assert_false(node.can_save_active(), "a built-in one is never written")
+	assert_true(node.save_as("mine").is_empty())
+	assert_false(node.can_save_active(), "nothing changed since")
+	_run("bind fire key:J")
+	assert_true(node.can_save_active())
+	assert_ne(node.remove("m1_classic"), "")
+	assert_eq(node.active_name, "mine")
+	assert_eq(node.remove("mine"), "")
+	assert_eq(node.active_name, ControlProfile.DEFAULT_NAME)
+	assert_false(node.is_unsaved())
+	assert_eq(_stored_user_profiles(), PackedStringArray())
+
+
 func test_save_rejects_bad_names_and_lower_cases_the_rest() -> void:
 	_run("bind fire key:K")
 	for line: String in ["controls save ../evil", "controls save a-b", "controls save has.dot"]:

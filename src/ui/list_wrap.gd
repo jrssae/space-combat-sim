@@ -2,7 +2,7 @@ class_name ListWrap
 extends RefCounted
 ## How a highlight moves through a list (Q177): one row past the last returns to the first and one before the first to the last.
 ## A longer move (a page) stops at the end first and wraps on the next press, so a page never skips past the rows it lands
-## between. Every list menu moves its highlight with it: the lists the game draws itself call `move`, and the menu pages walked by
+## between. The mouse wheel stops at both ends instead (`MenuScreen.at_end`, `wheel_steps`, `TargetList.roll`). Every list menu moves its highlight with it: the lists the game draws itself call `move`, and the menu pages walked by
 ## Godot's focus (`MenuScreen`) get the same steps through `link_focus`.
 
 

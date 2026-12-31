@@ -79,6 +79,12 @@ func step(delta: int) -> void:
 		set_highlight(ListWrap.move(_at, delta, _entries.size()))
 
 
+## `notches` of the mouse wheel (+ toward the user, down), an entry each, stopping at the ends.
+func roll(notches: int) -> void:
+	if notches != 0 and _at >= 0:
+		set_highlight(clampi(_at + notches, 0, _entries.size() - 1))
+
+
 ## A window's worth of entries down (+1) or up (-1): to the end first, round on the next.
 func page(dir: int) -> void:
 	step(signi(dir) * page_rows())

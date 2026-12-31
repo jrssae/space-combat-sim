@@ -1,6 +1,6 @@
 extends ControlsScreenCase
-## The mapping pages (architecture §18.31): the groups and what each action does, the walk through them, profiles, and a copy under a
-## name. Driven by injected `ui_*` events for the menu, against the real `ControlProfiles` autoload with its user folder pointed at
+## The mapping pages (architecture §18.31): the groups and what each action does, the walk through them, and the controller layout.
+## Profiles and saving are `test_controls_screen_profiles`. Driven by injected `ui_*` events for the menu, against the real `ControlProfiles` autoload with its user folder pointed at
 ## a scratch folder. Changing a control is `test_controls_screen_binding`.
 
 const PAGES: Array[StringName] = [ControlsModel.PAD, ControlsModel.KEYS]
@@ -59,7 +59,8 @@ func test_back_and_the_copy_stand_at_the_top_and_the_first_row_has_the_focus() -
 	for device: StringName in PAGES:
 		await _open_controls(device)
 		var bar: Node = screen.get_child(1)  # after the heading of the other views
-		assert_eq([(bar.get_child(0) as Button).text, (bar.get_child(1) as Button).text], ["Back", "Save a copy..."])
+		assert_eq(bar.get_children().map(func(b: Button) -> String: return b.text), ["Back", "Save changes", "Save copy as...",
+				"Reset %s to defaults" % screen.title])
 		assert_not_null((bar.get_child(0) as Button).icon, "with the settings pages' arrow")
 		assert_eq(screen.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "Back" and b.icon != null).size(), 1)
 		screen.focus_first()
@@ -243,92 +244,6 @@ func test_the_first_row_cycles_the_controller_layout_and_every_button_name_follo
 	assert_eq(PadLayout.active, saved, "back to the detected layout")
 
 
-# --- Profiles ----------------------------------------------------------------------------------------------------
-
-
-func test_picking_a_profile_applies_it_and_the_diagram_follows() -> void:
-	await _open_controls()
-	assert_eq(_focused_text(), "Profile: Standard")
-	assert_eq(frame.pad_diagram().legend.label_for(&"dpad_right"), "Comms menu", "the standard one opens the comms menu on D-pad right")
-	await _pad(&"ui_accept")
-	assert_eq(screen.current_view(), ControlsScreen.View.PROFILES)
-	assert_eq(_focused_text(), "Standard  (in use)", "the profile in use has the focus")
-	await _pad(&"ui_down")
-	assert_eq(_focused_text(), "Classic")
-	await _pad(&"ui_accept")
-	assert_eq(ControlProfiles.active_name, "m1_classic")
-	assert_eq(screen.current_view(), ControlsScreen.View.LIST, "back on the list")
-	assert_string_contains(screen.status(), "You now use Classic")
-	assert_eq(_focused_text(), "Profile: Classic")
-	assert_string_contains(frame.pad_diagram().legend.label_for(&"dpad_right"), "Roll", "it rolls on the D-pad")
-	assert_eq(_cell_text(InputAdapter.ROLL_RIGHT), "D-pad right", "the list shows the profile now in use")
-
-
-func test_b_in_the_picker_goes_back_to_the_list_not_out_of_the_page() -> void:
-	await _open_controls()
-	await _pad(&"ui_accept")
-	await _pad(&"ui_cancel")
-	assert_eq(screen.current_view(), ControlsScreen.View.LIST)
-	assert_eq(frame.depth(), 2)
-	assert_string_contains(_focused_text(), "Profile:", "to the row it left")
-
-
-func test_the_choice_is_kept_for_the_next_start() -> void:
-	Settings.config_path = SETTINGS_PATH
-	await _open_controls()
-	screen.persist = true
-	await _pad(&"ui_accept")
-	await _pad(&"ui_down")
-	await _pad(&"ui_accept")
-	var cfg := ConfigFile.new()
-	assert_eq(cfg.load(SETTINGS_PATH), OK, "the settings file was written")
-	assert_eq(cfg.get_value("settings", "control_profile", ""), "m1_classic")
-
-
-# --- A copy under a name ---------------------------------------------------------------------------------------------
-
-
-func _open_save_as() -> void:
-	screen.focus_first()
-	await _pad(&"ui_up")
-	await _pad(&"ui_right")
-	assert_eq(_focused_text(), "Save a copy...", "beside Back")
-	await _pad(&"ui_accept")
-	assert_eq(screen.current_view(), ControlsScreen.View.SAVE_AS)
-	assert_eq(_focused_text(), "Save", "A saves under the suggested name")
-
-
-func test_a_copy_is_saved_under_a_name_and_used() -> void:
-	assert_true(ControlProfiles.bind(&"brake", "pad:button:2")["ok"])
-	await _open_controls()
-	await _open_save_as()
-	assert_eq(screen.name_edit().text, "My controls")
-	screen.name_edit().text = "Pilot One"
-	await _pad(&"ui_accept")
-	assert_eq(screen.current_view(), ControlsScreen.View.LIST)
-	assert_eq(ControlProfiles.active_name, "pilot_one")
-	assert_eq(screen.status(), "Saved as Pilot one.")
-	assert_false(ControlProfiles.is_unsaved())
-	var loaded: Dictionary = ControlProfiles.store.load_profile("pilot_one")
-	assert_true(loaded["ok"])
-	assert_has((loaded["profile"] as ControlProfile).descriptors_for(InputAdapter.BRAKE), "pad:button:2")
-	assert_string_contains(_focused_text(), "Save a copy", "the focus is back on the row it came from")
-
-
-func test_a_name_the_game_has_or_that_cannot_be_a_file_is_refused() -> void:
-	await _open_controls()
-	await _open_save_as()
-	for bad: String in ["default", "bad/name!"]:
-		screen.name_edit().text = bad
-		await _pad(&"ui_accept")
-		assert_eq(screen.current_view(), ControlsScreen.View.SAVE_AS, "the page stays for another name")
-		assert_string_contains(screen.status(), "Not saved. Use another name")
-	assert_eq(ControlProfiles.store.user_names().size(), 0)
-	await _pad(&"ui_cancel")
-	assert_eq(screen.current_view(), ControlsScreen.View.LIST, "B leaves it for the list")
-	assert_eq(frame.depth(), 2)
-
-
 # --- Reachable from both menus -----------------------------------------------------------------------------------
 
 
@@ -355,6 +270,7 @@ func test_the_front_end_opens_the_page_with_the_pad_alone() -> void:
 	assert_has(_bindings(InputAdapter.BRAKE), "pad:button:4")
 	assert_string_contains(frame.pad_diagram().legend.label_for(&"back"), "Brake", "the diagram of the front end follows")
 	await _pad(&"ui_cancel")
+	await _choose("Drop changes")
 	assert_eq(frame.depth(), 3, "B leaves the page (back at Controls)")
 	assert_eq(_focused_text(), "Controller mapping...", "on the row it left")
 

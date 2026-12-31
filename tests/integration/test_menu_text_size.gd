@@ -108,6 +108,8 @@ func _check_sizes(root: Node, what: String) -> void:
 		var px: int = control.get_theme_font_size(&"font_size")
 		_expect(common.has(px) and not control.has_theme_font_size_override(&"font_size"), what, "\"%s\" is %d px" % [String(control.get(&"text")).left(40), px])
 		_expect(control is Label or px == MenuText.body_px(), what, "the button \"%s\" is not the common size" % String(control.get(&"text")).left(40))
+		if control is Button and (control as Button).icon != null and not control is OptionButton:
+			_expect(control.get_theme_constant(&"icon_max_width") == px, what, "the mark of \"%s\" is not as tall as the text" % String(control.get(&"text")).left(40))
 
 
 # Every text control inside `at` is as large as its text and lies inside `box` from side to side.
@@ -229,9 +231,16 @@ func _walk_front_end(window: Vector2) -> void:
 			var page := MenuScreens.mapping(device) as ControlsScreen
 			frame.push_screen(page)
 			await _check(frame, "%s%s mapping" % [at, device])
-			for view: Callable in [page._ask.bind("pad:button:0", [InputAdapter.FIRE] as Array[StringName]), page._show_profiles, page._show_save_as]:
+			for view: Callable in [page._ask.bind("pad:button:0", [InputAdapter.FIRE] as Array[StringName]), page._open_profiles, page._open_save_as,
+					page._ask_reset, page._ask_leave]:
+				page._show_list()
 				view.call()
+				var over := frame.current_page() as ProfileNameScreen
+				if over != null:
+					over._show_problem(ControlsModel.name_problem("bad/name", [] as Array[Dictionary]))
 				await _check(frame, "%s%s mapping, %s" % [at, device, view.get_method()])
+				if frame.current_page() != page:
+					frame.go_back()
 			page._show_list()
 			frame.go_back()
 		frame.go_back()

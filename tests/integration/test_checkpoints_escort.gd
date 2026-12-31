@@ -160,15 +160,22 @@ func test_the_hud_says_nothing_when_the_checkpoint_could_not_be_written() -> voi
 	assert_eq(input.status_line, "")
 
 
-# A mission started afresh keeps offering the older run's checkpoint until it has one of its own.
-func test_a_fresh_start_keeps_the_older_checkpoint_until_its_own_first_one() -> void:
+# Every checkpoint reached stays on offer, whatever the mission is started from.
+func test_each_checkpoint_reached_is_kept_and_an_earlier_one_loses_none() -> void:
+	var steps: Callable = func() -> Array: return checkpoints_on_disk().map(CheckpointStore.step_of)
 	await _fly()
-	await goto(&"breather_two")
-	assert_eq(str(checkpoint_on_disk()["step"]), "breather_two")
-	await refly({})
-	assert_eq(str(checkpoint_on_disk()["step"]), "breather_two")
 	await goto(&"breather_one")
-	assert_eq(str(checkpoint_on_disk()["step"]), "breather_one")
+	await goto(&"breather_two")
+	assert_eq(steps.call(), [&"breather_one", &"breather_two"])
+	assert_true(api().shortened, "the console brought the run here")
+	var second: Dictionary = checkpoint_on_disk(&"breather_two")
+	await refly(checkpoint_on_disk(&"breather_one"))
+	assert_eq(steps.call(), [&"breather_one", &"breather_two"], "from the first, the second is still there")
+	assert_true(api().shortened, "and what goes on from its checkpoints is no fair win either")
+	await refly({})
+	await goto(&"breather_one")
+	assert_eq(steps.call(), [&"breather_one", &"breather_two"], "and after a fresh start")
+	assert_eq(checkpoint_on_disk(&"breather_two"), second, "as it was")
 
 
 func test_the_hud_says_so_and_the_pause_menu_restarts_from_it() -> void:
@@ -198,10 +205,10 @@ func test_the_hud_says_so_and_the_pause_menu_restarts_from_it() -> void:
 	assert_eq(int(Game.flow.request["seed"]), 3, "the same run")
 
 
-func test_a_mission_left_for_the_menu_continues_from_the_new_game_page() -> void:
+func test_a_mission_left_for_the_menu_continues_from_its_page() -> void:
 	await _fly()
 	await goto(&"breather_two")
-	var left_at: Array = Game.checkpoints[String(SCENARIO_ID)]["checkpoint"]["world"]["ships"]["player"]
+	var left_at: Array = Game.checkpoints[String(SCENARIO_ID)].back()["checkpoint"]["world"]["ships"]["player"]
 	Game.main_scene_path = Game.MAIN_SCENE
 	Game.show_front_end()
 	await wait_for("the front end", func() -> bool: return holder.get_child_count() == 1 and holder.get_child(0) is FrontEnd, 600)
@@ -210,8 +217,11 @@ func test_a_mission_left_for_the_menu_continues_from_the_new_game_page() -> void
 	(front.frame().current_page() as ChoiceListScreen).button_of(&"new_game").pressed.emit()
 	await _ticks(2)
 	var page := front.frame().current_page() as NewGameSelect
-	assert_eq(page.button_of(&"continue_civilian_escort").text, "Civilian escort, continue from the end of the second wave")
-	page.button_of(&"continue_civilian_escort").pressed.emit()
+	page.button_of(SCENARIO_ID).pressed.emit()
+	await _ticks(2)
+	var where := front.frame().current_page() as MissionStartSelect
+	assert_eq(where.button_of(&"from_breather_two").text, "Continue from the end of the second wave")
+	where.button_of(&"from_breather_two").pressed.emit()
 	await _await_main(&"breather_two")
 	assert_almost_eq(place_of(main.ship).distance_to(Vector3(left_at[0], left_at[1], left_at[2])), 0.0, 60.0)
 

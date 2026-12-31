@@ -168,6 +168,6 @@ bar counts one after another add nothing (one atlas, one material a piece).
 - The look sheet (`look_sheet_r3.png`): the ring, the rim and the bars' width against the stills; the bowl's depth and the structure on its walls; the
   liveries' colours against the white and in shadow.
 - Stage 2: the docking sheet (`stage2_docks.png` beside the look sheets): the collars' size and place on the teeth, a crew
-  shuttle mated and one backing in. Fly it: the New game list's "Liner docking" (`--scenario=liner_dock`), target the shuttle
+  shuttle mated and one backing in. Fly it: the Campaign list's "Liner docking" (`--scenario=liner_dock`), target the shuttle
   bay, hold X; hold X again to leave.
 - The rework's sheets (`references/screenshots/M10-T53 ea_asimov/`): the hull beside the stills, the sunken window band, the hall.

@@ -108,6 +108,18 @@ content_margin_top = 6.0
 content_margin_right = 10.0
 content_margin_bottom = 6.0
 
+[sub_resource type="StyleBoxFlat" id="line_edit_wrong"]
+bg_color = Color(0.12, 0.02, 0.02, 0.9)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(1, 0.42, 0.36, 1)
+content_margin_left = 10.0
+content_margin_top = 6.0
+content_margin_right = 10.0
+content_margin_bottom = 6.0
+
 [sub_resource type="StyleBoxFlat" id="progress_back"]
 bg_color = Color(0.02, 0.05, 0.045, 0.8)
 border_width_left = 1
@@ -272,6 +284,14 @@ Small/font_sizes/font_size = 20
 Title/base_type = &"Label"
 Title/colors/font_color = Color(0.7, 1, 0.78, 1)
 Title/font_sizes/font_size = 36
+Verdict/base_type = &"Title"
+Verdict/font_sizes/font_size = 84
+Warning/base_type = &"Label"
+Warning/colors/font_color = Color(1, 0.42, 0.36, 1)
+WrongField/base_type = &"LineEdit"
+WrongField/colors/font_color = Color(1, 0.86, 0.83, 1)
+WrongField/styles/focus = SubResource("line_edit_wrong")
+WrongField/styles/normal = SubResource("line_edit_wrong")
 VScrollBar/styles/grabber = SubResource("scroll_grabber")
 VScrollBar/styles/grabber_highlight = SubResource("scroll_grabber_hover")
 VScrollBar/styles/grabber_pressed = SubResource("scroll_grabber_hover")

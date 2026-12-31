@@ -42,7 +42,7 @@ func _long_page(compact: bool = true) -> ChoiceListScreen:
 		var words: String = "\n".join(range(20).map(func(k: int) -> String: return "Entry %d, paragraph %d, with enough words to wrap." % [i, k]))
 		entries.append({"id": StringName("e%d" % i), "text": "Entry %d" % i, "info": ObjectivesModel.briefing("Entry %d" % i, words if i < 2 else "Short.")})
 	var page := ChoiceListScreen.new()
-	page.setup("New game", entries)
+	page.setup("Campaign", entries)
 	page.compact = compact
 	page.wide_right = compact
 	page.show_pad = false

@@ -341,7 +341,7 @@ work that is not merged yet.
 
 5. Launch, then look back: the bay doors do not flicker. No notice over the filmed shots; after them it says you have control.
 6. The radar: friends blue circles, enemies red diamonds, others amber, the station a rectangle that grows as you come near.
-7. Hold the target button and step through the menus with the stick and with the wheel. It wraps round and never sticks.
+7. Hold the target button and step through the menus with the stick and with the wheel. The stick goes round at the ends, the wheel stops there, and nothing sticks.
 8. Jump through the gate and back. You go through the middle, come out fast and slow down by yourself; the pictures of the jump look right.
    *Later: the middle and the speed.* <!-- place: T241 -->
 9. Dock and launch again. Traffic waits its turn, nobody rams, shuttles come and go.
