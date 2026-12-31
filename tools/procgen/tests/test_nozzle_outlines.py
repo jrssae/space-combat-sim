@@ -1,13 +1,21 @@
-"""Every ship that draws main plumes draws one at each nozzle its model shows from astern, in that nozzle's outline, on its middle (``tools/refview/nozzle_outlines.py``)."""
+"""Every ship that draws main plumes draws one at each nozzle its model shows from astern, in that nozzle's outline, on its middle, and every braking jet
+leaves a nozzle that is as wide as its plume (``tools/refview/nozzle_outlines.py``)."""
 
 from __future__ import annotations
 
+import json
+import tempfile
 import unittest
 from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
+from tools.procgen.core.primitives import box
+from tools.procgen.parts.braking_nozzles import BrakingNozzle
 from tools.procgen.parts.mouths import mouth, outline
+from tools.procgen.styles.ea_civilian import EA_CIVILIAN
 from tools.refview import nozzle_outlines as no
 
 SHAPE = 0.84  # how alike a plume's outline and its nozzle's must be at one size, overlap over union: a circle on a two to one slot has 0.6
@@ -17,6 +25,13 @@ OFF = 0.2  # how far a plume may stand from its nozzle's middle, in nozzle radii
 KEPT = {
     "isa_victory": "its plume is approved as it is: the rectangle of the plate between the engine's two strips of light",
 }
+CLOSED, DEEP = 0.95, 0.25  # a braking nozzle's lip runs all round and stands this far ahead of its floor, in nozzle radii
+LIP = (0.75, 1.36)  # the lip's radius over the hardpoint's
+JET = 1.2  # a braking plume's width over its lip's at most
+CLEAR = 0.6  # the share of a braking nozzle's mouth with no hull ahead of it (the Falkosi's booms flare ahead of its own)
+# Braking jets of another kind, each with its reason; their plumes are held to the hardpoint's radius instead of a lip.
+NO_LIP = {"narn_frazi": "the reference model's toothed round port, flush with the tank's end"}
+WIDER = {"ea_thunderbolt": "its large warm braking jets are the maintainer's choice"}
 
 
 def _report(item: tuple[str, float]) -> no.Report:
@@ -39,6 +54,59 @@ class ModelTests(unittest.TestCase):
                     self.assertGreaterEqual(m.shape, SHAPE, said)
                     self.assertTrue(WIDTH[0] <= m.size <= WIDTH[1], said)
                     self.assertLessEqual(m.off, OFF, said)
+
+    def test_every_braking_jet_leaves_a_nozzle_no_narrower_than_its_plume(self) -> None:
+        ships = no.braking_ships()
+        if not ships:
+            self.skipTest("no ship is generated (scripts/gen_assets.sh)")
+        for asset, scale in ships.items():
+            for b in no.brakes(asset, scale=scale):
+                with self.subTest(f"{asset} {b.name}"):
+                    self.assertGreaterEqual(b.clear, CLEAR, "it burns inside the hull")
+                    if asset in NO_LIP:
+                        self.assertLessEqual(b.plume, JET)
+                        continue
+                    self.assertGreaterEqual(b.closed, CLOSED, f"no nozzle: model one (parts/braking_nozzles.py): {b}")
+                    self.assertGreaterEqual(b.deep, DEEP, str(b))
+                    self.assertTrue(LIP[0] <= b.mouth <= LIP[1], str(b))
+                    if asset not in WIDER:
+                        self.assertLessEqual(b.width, JET, str(b))
+
+
+class BrakeTests(unittest.TestCase):
+    """The measure itself, on a plate, a nozzle standing on it, half a nozzle, and a nozzle inside a block."""
+
+    def _brake(self, meshes: list, radius: float = 0.3) -> no.Brake:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "craft"
+            root.mkdir()
+            points = {"pods": [{"name": "r", "retro": {"position": [1.0, 0.5, -2.0], "radius": radius}}]}
+            (root / "hardpoints.json").write_text(json.dumps(points), encoding="utf-8")
+            tris = np.concatenate([m.vertices[m.faces] for m in meshes])
+            with mock.patch.object(no, "_faces", return_value=(tris, np.array([]))):
+                return no.brakes("craft", Path(folder))[0]
+
+    def test_a_modeled_nozzle_passes_and_bare_plate_does_not(self) -> None:
+        style = EA_CIVILIAN
+        plate = box((2.0, 2.0, 0.2), style.material("hull"), center=(1.0, 0.5, -1.6))
+        nozzle = BrakingNozzle((1.0, 0.5, -2.0), 0.3, 0.3).mesh(style)
+        good = self._brake([plate, nozzle])
+        self.assertGreaterEqual(good.closed, CLOSED)
+        self.assertGreaterEqual(good.deep, DEEP)
+        self.assertAlmostEqual(good.mouth, 1.0, delta=0.1)
+        self.assertLessEqual(good.width, JET)
+        self.assertEqual(good.clear, 1.0)
+        self.assertLess(self._brake([plate]).closed, 0.1)
+        self.assertGreater(self._brake([plate, BrakingNozzle((1.0, 0.5, -2.0), 0.15, 0.3).mesh(style)]).width, 1.5, "a plume wider than its nozzle")
+        ahead = box((2.0, 2.0, 0.2), style.material("hull"), center=(1.0, 0.5, -3.0))
+        self.assertLess(self._brake([plate, nozzle, ahead]).clear, 0.1)
+
+    def test_the_jets_and_their_widths_are_the_games(self) -> None:
+        """As ``ThrusterVisuals.setup``: a pod's own nozzle, or its ports tagged ``retro`` and nothing at the pod."""
+        pods = [{"name": n, "retro": {"position": [x, 0.0, -5.0], "radius": 0.1}} for n, x in (("l", -1.0), ("r", 1.0))]
+        self.assertEqual([(j[0], round(j[3], 4)) for j in no.jets_of({"pods": pods})], [("l_retro", 0.1053), ("r_retro", 0.1053)])
+        port = {"name": "r_brake", "pod": "r", "position": [1.0, 0.0, -5.0], "radius": 0.2, "tags": ["retro"]}
+        self.assertEqual([j[0] for j in no.jets_of({"pods": pods, "rcs": [port]})], ["r_brake", "l_retro"])
 
 
 class OutlineTests(unittest.TestCase):

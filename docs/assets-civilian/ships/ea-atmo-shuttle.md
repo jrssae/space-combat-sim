@@ -58,7 +58,7 @@ Coordinates are authored-frame values before the generated centroid offset is su
 | Hardpoint | Current location |
 |---|---|
 | Main engines | `l/r`: (±5.016, -0.532, 24.5399) m, radius 0.66245 m; centre pair `cl/cr`: x ±0.34 m, same y/z, radius 0.331225 m |
-| Retro pods | (±2.27, -0.2466, 0.9078) m, radius 0.34 m |
+| Retro pods | (±2.27, -0.247, 0.56) m, radius 0.22 m: small nozzles (`BRAKE`) standing on the nose's rim, which is at z 0.908 |
 | Nose side RCS | `r/l_nose`: x ±2.5478, y -0.2466, z 1.13 m; side exhaust |
 | Nose lift RCS | `nose_up/down`: (0, +0.2384 / -0.7317, 1.13) m |
 | Wing-root side RCS | `r/l_root`: x ±12.47, y -0.1628, z 19.1459 m; radius 0.2 m |

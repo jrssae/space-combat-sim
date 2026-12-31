@@ -231,9 +231,9 @@ class EaShuttleRecipeTests(unittest.TestCase):
             self.assertNotIn(dark, {m.name for m in self.by_name()[name].materials}, name)
 
     def test_the_hardpoints_sit_on_the_measured_skin(self) -> None:
-        """The braking ports on the nose's face, the plumes in the engine panels, the hatch on the stern plate's face."""
-        nose = sp.on_skin((sp.RETRO[0], sp.AXIS_Y, 0.5 * sp.LENGTH_M), (0.0, 0.0, -1.0))
-        self.assertAlmostEqual(float(nose[2]), sp.RETRO[1], delta=0.02)
+        """The braking nozzles stand on the nose's face, the plumes in the engine panels, the hatch on the stern plate's face."""
+        nose = sp.on_skin((sp.BRAKE.at[0], sp.AXIS_Y, 0.5 * sp.LENGTH_M), (0.0, 0.0, -1.0))
+        self.assertTrue(sp.BRAKE.at[2] < nose[2] < sp.BRAKE.at[2] + sp.BRAKE.root_m, "out of the skin and rooted in it")
         anchors = sp.anchors_of("engine_r")
         lo, hi = sp.recess(sp.shell_named("wing_plate"))
         self.assertTrue(lo[0] < anchors["main"].position[0] < hi[0], "the plume comes out of the engine panel")

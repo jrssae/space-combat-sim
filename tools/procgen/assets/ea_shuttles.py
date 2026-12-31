@@ -42,6 +42,7 @@ from ..parts import Part, mass_centroid, total_mass
 from ..parts import ea_atmo_cockpit, ea_shuttle_cockpit
 from ..parts import ea_atmo_shuttle as ap
 from ..parts import ea_shuttle as sp
+from ..parts.braking_nozzles import BrakingNozzle
 from ..parts.mouths import mouth
 from ..parts.propulsion import pilot_tags
 from ..styles.ea_shuttle import ATMO_LOOK, SHUTTLE_HOMES, SHUTTLE_LOOK, SHUTTLE_OTHER_HOMES, Look
@@ -107,6 +108,7 @@ class Craft:
     # A far mesh for the hull (``far_mesh.py``), where the importer's levels start late: the crew shuttle's first (11.8 k of 23.9 k
     # triangles) starts at 5.2 km, when it is under 6 px long; its far mesh takes over from 300 m with 1.3 k.
     far_mesh: bool = False
+    brake: BrakingNozzle | None = None  # the nozzles its braking ports leave, where the model has none there
     backs: bool = False  # faces an eye outside sees from behind are drawn from both sides, near and far: for a source model with parts that stand open
     add_ons: tuple[str, ...] = ()  # small pieces the body origin does not count, so adding one moves nothing else on the craft
     # The cabin the cockpit view shows, for the pilot's eye (body frame): its mesh, the light on it and its dash's screens.
@@ -336,15 +338,15 @@ def no_docks(by_name: dict[str, Part]) -> list[tuple[str, np.ndarray, np.ndarray
 
 
 SHUTTLE = Craft(SHUTTLE_ID, 0.41, sp.CHUNKS, SHUTTLE_LOOK, sp.assemble, dress_shuttle, sp.AXIS_Y,
-                (("l", "left", "engine_l", sp.ENGINE_R), ("r", "right", "engine_r", sp.ENGINE_R)), 0.0, (sp.RETRO[0], sp.AXIS_Y, sp.RETRO[1], sp.RETRO[2]),
+                (("l", "left", "engine_l", sp.ENGINE_R), ("r", "right", "engine_r", sp.ENGINE_R)), 0.0, sp.BRAKE.port,
                 shuttle_ports, shuttle_lights, shuttle_joints, shuttle_docks, livery=shuttle_livery, drawn=sp.drawn,
                 seamless_lods=True, far_mesh=True, cabin=ea_shuttle_cockpit.cabin, cabin_lamp=ea_shuttle_cockpit.CABIN_LAMP,
-                mouths=(sp.ENGINE_SLOT,))  # fmt: skip
+                mouths=(sp.ENGINE_SLOT,), brake=sp.BRAKE)  # fmt: skip
 ATMO = Craft(ATMO_ID, 0.28, ("body", "wing_l", "wing_r", "tail", "engines"), ATMO_LOOK, ap.assemble, dress_atmo, ap.ENGINE_Y,
              (("l", "left", "engine_l", ap.ENGINE_EXIT_R), ("cl", "left", "engine_c", 0.5 * ap.ENGINE_EXIT_R),
               ("cr", "right", "engine_c", 0.5 * ap.ENGINE_EXIT_R), ("r", "right", "engine_r", ap.ENGINE_EXIT_R)), ap.ENGINE_SPLIT_M,
-             ap.RETRO, atmo_ports, atmo_lights, atmo_joints, no_docks, drawn=ap.drawn,
-             cabin=ea_atmo_cockpit.cabin, cabin_lamp=ea_atmo_cockpit.CABIN_LAMP, mouths=ap.MOUTHS)  # fmt: skip
+             ap.BRAKE.port, atmo_ports, atmo_lights, atmo_joints, no_docks, drawn=ap.drawn,
+             cabin=ea_atmo_cockpit.cabin, cabin_lamp=ea_atmo_cockpit.CABIN_LAMP, mouths=ap.MOUTHS, brake=ap.BRAKE)  # fmt: skip
 
 
 # --- the crew shuttle against its reference (M10-T97) ------------------------------------------------------------------------
@@ -551,6 +553,8 @@ def build_craft(craft: Craft, ctx: BuildContext) -> AssetOutputs:
     parts = cv.hull_parts(sampled, offset, markings)
     if craft.drawn is not None:
         parts = [dataclasses.replace(p, mesh=craft.drawn(p.mesh)) for p in parts]
+    if craft.brake is not None:
+        parts += craft.brake.hull_parts(look.style, craft.chunk_order[0], offset, craft.scale)
     hull = cv.write_hull(out_dir, craft.asset_id, parts, craft.chunk_order, look.style, ctx, comments,
                          low_shrink=LOW_SHRINK, livery=craft.livery(offset, look) if craft.livery else None, backs=craft.backs)
     if craft.surface is not None:

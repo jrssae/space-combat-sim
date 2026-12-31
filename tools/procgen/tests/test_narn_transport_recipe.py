@@ -23,6 +23,7 @@ from tools.procgen.core.geometry import Mesh
 from tools.procgen.core.obj import read_obj
 from tools.procgen.core.textured_mesh import TexturedPart, phase_steps
 from tools.procgen.parts import narn_transport as nt
+from tools.procgen.parts.braking_nozzles import BrakingNozzle
 from tools.procgen.tests.mesh_checks import TEST_OPTIONS
 
 REPO = Path(__file__).resolve().parents[3]
@@ -201,8 +202,8 @@ class NarnTransportRecipeTests(unittest.TestCase):
 
     # --- the nozzles ----------------------------------------------------------------------------------------------------
     def test_every_nozzle_sits_on_the_skin(self) -> None:
-        """T108's plume audit: a plume starts at the hull's surface, never inside it. The retros and RCS ports sit on the skin
-        and fire clear of it; the mains sit in their bells' mouths with nothing behind them but the bell."""
+        """T108's plume audit: a plume starts at the hull's surface, never inside it. The RCS ports sit on the skin
+        and fire clear of it; the retros sit in their small nozzles' mouths and the mains in their bells' mouths with nothing behind them but the bell."""
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
             narn.build(BuildContext(out, seed=42, options=TEST_OPTIONS))
@@ -220,7 +221,8 @@ class NarnTransportRecipeTests(unittest.TestCase):
             self.assertGreater(len(behind), 0, name)
             if name.endswith("_main"):
                 continue  # down the bell to its throat
-            self.assertAlmostEqual(float(behind.min()), PROBE_M, delta=ON_SKIN_M, msg=f"{name} on the skin")
+            floor = BrakingNozzle.deep * port["radius"] if name.endswith("_retro") else 0.0
+            self.assertAlmostEqual(float(behind.min()), PROBE_M + floor, delta=ON_SKIN_M, msg=f"{name} on the skin, or its nozzle's floor behind it")
 
 
 if __name__ == "__main__":

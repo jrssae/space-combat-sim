@@ -32,6 +32,7 @@ from ..core.geometry import Material, Mesh, box
 from ..styles import Style
 from . import Anchor, Collision, Part, flat_fill, slabs
 from . import ea_shuttle_cabin as cabin
+from .braking_nozzles import BrakingNozzle
 from .ea_shuttle_cabin import EYE
 from .narn import LoftSolid
 from .solids import Solid, union
@@ -48,7 +49,8 @@ LEAN_TOL_M = 0.03  # the thinned mesh strays this far from the table at most: un
 LEAN_CROSSED_M = 0.02  # a cheek's pods cross its wall, which opens where either is moved by more
 LEAN_FINE_M, LEAN_SLENDER_M = 0.01, 0.6  # a shell thinner than the second is thinned by the first
 ENGINE_R = 1.22  # each engine panel's plume
-RETRO = (3.06, 0.83, 0.51)  # the braking ports on the nose's face: x (mirrored), z and radius
+# The braking nozzles, on the blocks of the nose's face.
+BRAKE = BrakingNozzle((3.06, AXIS_Y, 0.47), 0.34, 1.2, sides=8, housing="hull_panel")
 # A shell this long with no side under ``CHART_THIN_M`` gets a chart per flat side; a smaller one a single chart.
 CHART_LONG_M, CHART_THIN_M = 2.0, 0.6
 CHART_SIDE_M2 = 0.3  # a flat side smaller than this shares the shell's left-over chart

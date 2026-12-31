@@ -216,7 +216,7 @@ class NarnTransportTests(unittest.TestCase):
             self.assertEqual(p["main"]["exhaust"], [0.0, 0.0, 1.0])
             self.assertEqual(p["retro"]["exhaust"], [0.0, 0.0, -1.0])
             self.assertAlmostEqual(p["main"]["radius"], 1.4)
-            self.assertAlmostEqual(p["retro"]["radius"], 1.0)
+            self.assertAlmostEqual(p["retro"]["radius"], 0.8)
             self.assertGreater(p["main"]["position"][2], p["retro"]["position"][2] + 7.0, "main aft of retro, the tower between")
             self.assertGreater(abs(p["main"]["position"][0]), 13.0, "on the flanks, outboard of the box")
         np.testing.assert_allclose(pods["l"]["main"]["position"], mirrored(pods["r"]["main"]["position"]), atol=SYM_TOL)
@@ -237,7 +237,7 @@ class NarnTransportTests(unittest.TestCase):
             near_axis = np.hypot(d[:, 0], d[:, 1]) < p["main"]["radius"] + 0.2
             self.assertAlmostEqual(float(self.xyz[near_axis, 2].max()), p["main"]["position"][2], delta=0.15)
             nearest = float(np.linalg.norm(self.xyz - np.array(p["retro"]["position"]), axis=1).min())
-            self.assertLess(nearest, 0.6, "the retro sits on the tower's front")
+            self.assertLess(nearest, 1.0, "the braking nozzle stands on the tower's front")
 
     def test_cosmetic_rcs_ports_carry_pilot_terms_and_sit_on_the_hull(self) -> None:
         rcs = self.hp["rcs"]

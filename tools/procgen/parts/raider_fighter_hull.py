@@ -16,6 +16,7 @@ from ..core.primitives import lathe
 from ..styles import Style
 from . import Anchor, Collision, Part
 from . import raider_fighter_source as source
+from .braking_nozzles import BrakingNozzle
 from .narn_frazi_hull import mesh_of
 
 EYE = (0.0, 1.30, 7.60)  # the pilot's, behind the windscreen
@@ -29,7 +30,9 @@ OUTER_GUN_BORE_FROM, GUN_SIDES = 6, 28
 BORE_RADIUS_M = 0.09  # the inner gun's faces inside this are its bore
 # The engines' jets: the drive's between the open bays at the stern, behind the wedge on the wing's edge; the braking one in the intake.
 MAIN_AT, MAIN_RADIUS_M = (2.295, 0.0, 15.045), 0.36886
-RETRO_AT, RETRO_RADIUS_M = (2.32171, 0.0, 6.835), 0.32547
+RETRO_AT = (2.32171, 0.0, 6.835)
+# Its nozzle, ahead of it in the wing's leading edge: at the intake itself the jet would burn inside the wing.
+BRAKE = BrakingNozzle((RETRO_AT[0], RETRO_AT[1], 1.84), 0.15, 3.0, foot=1.3, collar=1.3)
 # What the drive's light shows through on each housing, behind the vanes above and below the jet: middle, half its size, the corners' radius.
 SLITS = (("upper", (2.30, 0.677, 13.12)), ("lower", (2.30, -0.623, 13.12)))
 SLIT_HALF_M, SLIT_CORNER_M = (1.03, 0.265), 0.15
@@ -48,7 +51,7 @@ STERN_WALL_Z = 13.1  # the housings' faces looking aft or inward behind here are
 MIDDLE = {"hump": ("ridge",), "tail": ("tray", "keel_box", "keel_fin", "tail_frame", "tail_pipe", "tail_fitting")}
 SIDED = {"wing": ("wing", "cut"), "gun_bay": ("gun_bay", "gun_plug"), "inner_gun": ("inner_gun",), "outer_gun": (), "nacelle": ("body",),
          "vanes": ("vane",), "stern": ("ramp", "ramp_foot", "cheek", "louvre", "pod", "pod_core")}  # fmt: skip
-GROUPS = {"hump": "hump", "tail": "hump", "wing": "wing", "gun_bay": "wing", "inner_gun": "wing", "outer_gun": "wing", "nacelle": "nacelle",
+GROUPS = {"hump": "hump", "tail": "hump", "wing": "wing", "gun_bay": "wing", "inner_gun": "wing", "outer_gun": "wing", "brake": "wing", "nacelle": "nacelle",
           "vanes": "nacelle", "stern": "nacelle"}  # fmt: skip
 PAINT = {"wing": "hull", "ridge": "hull", "body": "hull", "ramp": "hull_metal", "pod": "hull_metal", "tray": "hull_metal", "keel_fin": "hull_metal",
          "tail_frame": "hull_panel", "inner_gun": "barrel", "tail_pipe": "nozzle",
@@ -162,5 +165,5 @@ def parts(style: Style) -> tuple[list[Part], list[Part]]:
     return out
 
 
-__all__ = ["CANOPY_AFT_Z", "CANOPY_Y", "EYE", "HALF_SPAN_M", "INNER_MUZZLE", "MAIN_AT", "MAIN_RADIUS_M", "MIDDLE", "OUTER_MUZZLE", "RETRO_AT",
-           "RETRO_RADIUS_M", "SIDED", "STERN_Z", "in_bays", "parts", "roles_of"]
+__all__ = ["BRAKE", "CANOPY_AFT_Z", "CANOPY_Y", "EYE", "HALF_SPAN_M", "INNER_MUZZLE", "MAIN_AT", "MAIN_RADIUS_M", "MIDDLE", "OUTER_MUZZLE", "RETRO_AT",
+           "SIDED", "STERN_Z", "in_bays", "parts", "roles_of"]

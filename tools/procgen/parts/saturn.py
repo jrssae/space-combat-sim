@@ -32,6 +32,7 @@ from ..core.geometry import (
 )
 from ..styles import Style
 from . import Collision, Part
+from .braking_nozzles import DrumNozzle
 from .solids import Solid, box_solid, difference, lathe_solid, prism_solid, union
 from .wing import vent_grille
 
@@ -45,7 +46,7 @@ DISC_RADIUS = 14.13
 # The reverse thrusters are the two lower drums' black front caps (Q131): their exits, right side, and the plume inside the
 # 1.6 m cap.
 RETRO_EXIT = (9.26, -10.55, 41.9)
-RETRO_RADIUS = 1.4
+BRAKE = DrumNozzle(RETRO_EXIT, 1.2, 0.0, deep=0.9, sides=12, drum_r=1.598)  # in the end of each lower drum
 TRUSS_SIDE = 6.3  # the Saturn 3's truss through its pod stack
 LONGERON_RADIUS = 0.3
 BRACE_RADIUS = 0.2

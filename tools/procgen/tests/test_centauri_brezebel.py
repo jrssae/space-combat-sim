@@ -264,14 +264,14 @@ class CentauriBrezebelTests(unittest.TestCase):
             self.assertEqual(p["main"]["exhaust"], [0.0, 0.0, 1.0])
             self.assertEqual(p["retro"]["exhaust"], [0.0, 0.0, -1.0])
             self.assertAlmostEqual(p["main"]["radius"], 1.2)
-            self.assertAlmostEqual(p["retro"]["radius"], 1.0)
+            self.assertAlmostEqual(p["retro"]["radius"], 0.5)
             main = np.array(p["main"]["position"]) + self.offset
             retro = np.array(p["retro"]["position"]) + self.offset
             self.assertAlmostEqual(abs(main[0]), 12.0, delta=0.25, msg="in the arm's tip")
             self.assertAlmostEqual(main[2], 60.0, delta=0.05)
             self.assertAlmostEqual(abs(retro[0]), 14.6, delta=0.25, msg="on the fairing's axis")
-            self.assertAlmostEqual(retro[2], brez.DEFAULT_SPEC.lens.rim_z(14.6), delta=0.05, msg="where that axis meets the bow's drawn rim")
-            self.assertAlmostEqual(retro[2], 5.7, delta=0.1)
+            self.assertAlmostEqual(retro[2], brez.DEFAULT_SPEC.lens.rim_z(14.6) - 0.8, delta=0.05, msg="its nozzle stands out of the bow's drawn rim there")
+            self.assertAlmostEqual(retro[2], 4.9, delta=0.1)
         np.testing.assert_allclose(pods["l"]["main"]["position"], mirrored(pods["r"]["main"]["position"]), atol=SYM_TOL)
         np.testing.assert_allclose(pods["l"]["retro"]["position"], mirrored(pods["r"]["retro"]["position"]), atol=SYM_TOL)
         self.assertLess(pods["l"]["main"]["position"][0], 0.0)
@@ -442,6 +442,9 @@ class CentauriBrezebelTests(unittest.TestCase):
         )  # fmt: skip
         drawn = {p.name: brez.drawn(p).face_count for p in parts}  # hidden faces and the panes' backs stay out of the files
         self.assertTrue(all(n > 0 for n in drawn.values()))
+        nozzles = brez.brake(brez.DEFAULT_SPEC, {p.name: p for p in parts}).parts(brez.CENTAURI, "bow")  # drawn, but neither sampled nor weighed
+        parts += nozzles
+        drawn |= {p.name: p.mesh.face_count for p in nozzles}
         self.assertEqual(len(self.obj.faces), sum(drawn.values()), "the hull OBJ is every piece")
         for entry in self.hp["chunks"]:
             expected = sum(drawn[p.name] for p in parts if p.group == entry["name"])

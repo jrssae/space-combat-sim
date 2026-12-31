@@ -62,7 +62,7 @@ The measured build keeps the thrust axis at y -0.632 m. Authored coordinates bel
 | Hardpoint | Current location |
 |---|---|
 | Main pods | `l/r`: (±3.9957, -0.632, 36.5506) m, radius 1.22 m |
-| Retro pods | (±3.06, -0.632, 0.83) m, radius 0.51 m |
+| Retro pods | (±3.06, -0.632, 0.47) m, radius 0.34 m: small nozzles (`BRAKE`) standing on the nose's face, which is at z 0.83 |
 | Bow side RCS | `r/l_bow`: x ±6.4735, y -0.632, z 6.5 m; side exhaust |
 | Stern side RCS | `r/l_stern`: x ±8.9604, y -0.632, z 31.6 m; side exhaust |
 | Bow lift RCS | `r/l_bow_up/down`: x ±2.85, y +1.4892 / -2.7533, z 3.7 m |
@@ -167,7 +167,7 @@ rails are round (eight sides or more), not boxes. 282 of 282 pieces built; none 
 **Kept from T57:** the approved paint (Q90: the grey patchwork, the green nose band with its number, seams, hatches, the five
 dark slots on each upper chine), laid out on T57's hull and grown with it (`PAINT_K`), so the same seams and marks sit on the new
 skin; the style module is untouched. The reaction drive's two plumes, now out of the measured engine panels (in the panels' outline, a slot that tapers outward: `mouths[]`), the
-braking ports on the nose's face, the six cosmetic RCS ports a side, the running lights, the hatch's docking port (z 37.24), the
+braking nozzles on the nose's face, the six cosmetic RCS ports a side, the running lights, the hatch's docking port (z 37.24), the
 three chunks, the ShipSpec, the catalogue entry and its size on the catalogue page (38.0 x 18.8 x 10.7 m).
 
 **Changed.**

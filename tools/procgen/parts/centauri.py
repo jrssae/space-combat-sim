@@ -226,10 +226,12 @@ class TipNozzleSpec:
 
 @dataclass(frozen=True)
 class RetroSpec:
-    """The retro on the fairing's axis: it fires forward from where that line leaves the bow's skin, on the centre plane."""
+    """The retro on the fairing's axis, forward out of a small nozzle that stands on the bow's rim, where that line leaves the skin: its
+    radius and the z of its mouth."""
 
     x: float = 14.6
-    radius: float = 1.0
+    radius: float = 0.5
+    mouth_z: float = 4.9
 
 
 def arm(spec: LensSpec, tip: TipNozzleSpec, retro: RetroSpec, style: Style) -> list[Piece]:

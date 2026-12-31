@@ -65,7 +65,7 @@ offset. Main pods and retro pods mirror across x; the centreline nose ports do n
 | --- | --- |
 | Thrust line | y -2.28 m |
 | Main pods | `l/r`: (±3.29, -2.28, 35.531) m, radius 1.838 m |
-| Retro pods | (±1.2153, -2.4465, 1.546) m, radius 0.3 m |
+| Retro pods | (±1.2153, -2.4465, 0.24) m, radius 0.2 m: a pipe from each housing out to the nose's edge (`BRAKE`); at the housing itself (z 1.546) the jet burns inside the nose |
 | Nose side RCS | `r/l_nose`: x ±2.018, y -2.2865, z 2.0 m; exhaust sideways |
 | Nose lift RCS | `nose_up/down`: (0, -1.3763 / -3.0426, 4.0) m |
 | Wing-root side RCS | `r/l_root`: x ±15.0, y -1.3482, z 30.6284 m; radius 0.2 m |

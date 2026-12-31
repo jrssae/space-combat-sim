@@ -15,6 +15,7 @@ import json
 import re
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -263,6 +264,10 @@ class SaturnVariantChecks:
     def test_the_fallback_mesh_and_chunk_meshes_hold_every_piece(self) -> None:
         parts = [p.part for p in saturn.with_twins(saturn.assemble(saturn.VARIANTS[self.ASSET_ID], saturn.EA_CIVILIAN))]
         self.assertTrue(all(p.mesh.face_count > 0 for p in parts))
+        # The lower drums are drawn without their front plates: their braking nozzles, neither sampled nor weighed, stand in the open ends.
+        front = saturn.sp.RETRO_EXIT[2]
+        parts = [replace(p, mesh=saturn.open_ended(p.mesh, front)) if p.name.startswith("drum_low") else p for p in parts]
+        parts += saturn.sp.BRAKE.parts(saturn.EA_CIVILIAN, "bow")
         obj = read_obj(self.dir / f"{self.ASSET_ID}.obj")
         self.assertEqual(len(obj.faces), sum(p.mesh.face_count for p in parts), "the hull OBJ is every piece")
         for entry in self.hp["chunks"]:
@@ -339,7 +344,7 @@ class SaturnVariantChecks:
             self.assertEqual(p["main"]["exhaust"], [0.0, 0.0, 1.0])
             self.assertEqual(p["retro"]["exhaust"], [0.0, 0.0, -1.0])
             self.assertAlmostEqual(p["main"]["radius"], round(2.2 * k, 5))
-            self.assertAlmostEqual(p["retro"]["radius"], 1.4)
+            self.assertAlmostEqual(p["retro"]["radius"], 1.2)
 
     def test_centre_of_mass_on_the_spine_axis(self) -> None:
         com = self.authored(self.hp["center_of_mass"])
