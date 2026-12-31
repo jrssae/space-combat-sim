@@ -87,6 +87,13 @@ func test_a_small_text_keeps_symbols_that_can_be_read() -> void:
 	assert_eq(ControlGlyph.width(font, "pad:a", 11), ControlGlyph.width(font, "pad:a", ControlGlyph.LEAST_PX))
 
 
+func test_a_playstation_pads_signs_are_as_wide_as_a_letter_button() -> void:
+	var letter: float = ControlGlyph.width(font, "pad:a", 26)
+	PadLayout.active = PadLayout.PLAYSTATION
+	for id: String in ["pad:a", "pad:b", "pad:x", "pad:y"]:
+		assert_eq(ControlGlyph.width(font, id, 26), letter, id)
+
+
 func test_the_press_goes_down_and_comes_back_within_its_round() -> void:
 	var last: float = 0.0
 	var deepest: float = 0.0

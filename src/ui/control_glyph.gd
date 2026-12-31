@@ -24,6 +24,8 @@ const LEAST_PX: int = 15
 const SIDE: float = 0.06
 const _ARROW_KEYS: Dictionary[String, Vector2] = {"UP": Vector2.UP, "DOWN": Vector2.DOWN, "LEFT": Vector2.LEFT, "RIGHT": Vector2.RIGHT}
 const _WAYS: Dictionary[String, Vector2] = {"u": Vector2.UP, "d": Vector2.DOWN, "l": Vector2.LEFT, "r": Vector2.RIGHT}
+## A sign's stroke in a button, over the button's own rim.
+const SIGN_WIDTHS: float = 1.4
 # The room an arrow beside a stick takes.
 const _AROUND: float = 0.26
 ## The press: how long one round takes, s, and its poses, `[until (share of the round), how far down]`.
@@ -89,7 +91,7 @@ static func _body_width(font: Font, id: String, u: float) -> float:
 		"l3", "r3":
 			return maxf(1.5 * u, _text_width(font, _tag(parts[1]), 0.8 * u) + 0.6 * u)
 	var tag: String = _tag(parts[1])
-	if tag.length() == 1 or _is_mark(StringName(parts[1])):
+	if tag.length() == 1 or _is_mark(StringName(parts[1])) or _is_sign(StringName(parts[1])):
 		return 1.4 * u
 	return _text_width(font, tag, 0.8 * u) + (0.8 if _is_shoulder(parts[1]) else 0.95 + (0.4 if _has_arrow(parts[1]) else 0.0)) * u
 
@@ -100,6 +102,11 @@ static func _tag(part: String) -> String:
 
 static func _is_shoulder(part: String) -> bool:
 	return part in ["lb", "rb", "lt", "rt"]
+
+
+# A PlayStation pad's four buttons have a sign and no letter.
+static func _is_sign(part: StringName) -> bool:
+	return PadLayout.active == PadLayout.PLAYSTATION and part in [&"a", &"b", &"x", &"y"]
 
 
 # The Xbox One's View and Menu have a mark and no word.
@@ -137,6 +144,9 @@ static func _draw_button(pen: Pen, at: Vector2, wide: float, part: StringName) -
 		var pane := Vector2(0.42, 0.36) * u
 		pen.frame(Rect2(at + Vector2(-0.34, -0.3) * u, pane), GROUND)
 		pen.frame(Rect2(at + Vector2(-0.08, -0.06) * u, pane), GROUND)
+	elif _is_sign(part):
+		pen.disc(at, 0.7 * u, GROUND, INK)
+		_draw_sign(pen, at, part)
 	elif tag == "+" or tag == "-":
 		pen.disc(at, 0.7 * u, GROUND, INK)
 		pen.line(at - Vector2(0.34 * u, 0.0), at + Vector2(0.34 * u, 0.0), 1.4)
@@ -154,6 +164,27 @@ static func _draw_button(pen: Pen, at: Vector2, wide: float, part: StringName) -
 			pen.arrow(at + Vector2(way * (wide * 0.5 - 0.42 * u), 0.0), Vector2(way, 0.0), 0.3 * u)
 			at.x -= way * 0.18 * u
 		pen.word(tag, at, 0.8 * u)
+
+
+# A cross, circle, square or triangle: plain strokes, heavier than the button's rim and well inside it, so that the circle too is a sign
+# on the button.
+static func _draw_sign(pen: Pen, at: Vector2, part: StringName) -> void:
+	var u: float = pen.u
+	var points := PackedVector2Array()
+	match part:
+		&"a":
+			for way: Vector2 in [Vector2(1, 1), Vector2(1, -1)]:
+				pen.line(at - way * 0.26 * u, at + way * 0.26 * u, SIGN_WIDTHS)
+		&"b":
+			pen.ring(at, 0.28 * u, SIGN_WIDTHS)
+		&"x":
+			points = [Vector2(-0.25, -0.25), Vector2(0.25, -0.25), Vector2(0.25, 0.25), Vector2(-0.25, 0.25)]
+		&"y":
+			points = [Vector2(0.0, -0.36), Vector2(0.33, 0.21), Vector2(-0.33, 0.21)]
+	if not points.is_empty():
+		for i: int in points.size():
+			points[i] = at + points[i] * u
+		pen.outline(points, SIGN_WIDTHS)
 
 
 # Corner radii: top left, top right, bottom right, bottom left. `outer` is the pad's outside corner, the left one unless `right`.
@@ -316,6 +347,14 @@ class Pen extends RefCounted:
 	func dot(at: Vector2, radius: float) -> void:
 		canvas.draw_style_box(_box(Vector4.ONE * radius, _seen(INK), Color.TRANSPARENT, 0.0, 0.0),
 				Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2.0))
+
+	func ring(at: Vector2, radius: float, widths: float) -> void:
+		canvas.draw_arc(at, radius, 0.0, TAU, 32, _seen(INK), stroke * widths, true)
+
+	## A closed outline whose corners meet: it begins and ends in the middle of a side.
+	func outline(points: PackedVector2Array, widths: float) -> void:
+		var start: Vector2 = (points[-1] + points[0]) * 0.5
+		canvas.draw_polyline(PackedVector2Array([start]) + points + PackedVector2Array([start]), _seen(INK), stroke * widths, true)
 
 	func frame(rect: Rect2, fill: Color) -> void:
 		canvas.draw_style_box(_box(Vector4.ZERO, _seen(fill), _seen(INK), stroke, stroke), rect)

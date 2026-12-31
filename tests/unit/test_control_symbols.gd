@@ -135,3 +135,6 @@ func test_the_words_of_a_symbol_are_the_games() -> void:
 	assert_eq(ControlSymbols.name_of("pad:rs:ud"), "R STICK UP/DOWN")
 	PadLayout.active = PadLayout.SWITCH
 	assert_eq(ControlSymbols.name_of("pad:x"), "Y", "the letter printed there on the pad in use")
+	PadLayout.active = PadLayout.PLAYSTATION
+	var words: Array = ["pad:a", "pad:b", "pad:x", "pad:y"].map(ControlSymbols.name_of)
+	assert_eq(words, ["CROSS", "CIRCLE", "SQUARE", "TRIANGLE"], "drawn as signs, read as words")
