@@ -26,7 +26,7 @@
 
 **Start:** Free flight, all rows on, Ship: Hyperion. Change ships in the pause menu. A raid at once: `encounters force raid player`.
 
-1. **Being finished.** The Hyperion's heavy and medium guns fire cyan, as in the show, and the heavy guns have their new sound. The Omega's shots are as before. (T357)
+1. The Hyperion's heavy and medium guns fire cyan, as in the show, and the heavy guns have their new sound. The Omega's shots are as before. (T357)
 2. Fire her torpedoes at a ship beside you. They leave the tubes slowly, speed up, and come round to the target. (T184)
 3. The Hyperion and the Avioki turn half round in good time and stop where you want. (T172)
 4. Try a White Star, a Hyperion, and an Explorer: a small ship is quick, a huge one is heavy, and none feels weak. (T242)
@@ -34,9 +34,9 @@
 6. The G'Quan: her guns fire twice as often as before, and her mines drop behind the ship. The Warbird and the Sunhawk fire one missile a press. (T243)
 7. The camera: each ship fills about the same part of the picture. After a launch AUTOPILOT ENGAGED counts down, then you have control. (T244)
 8. In a Primus, a raid comes for you: the raiders attack, you see and feel hits, and you lose some hull. (T349)
-9. **Being finished.** With the camera at its farthest you can see every shot: the raiders' bolts, your own guns, and missiles. Close by, none blinds you. The Sharlin's small beams are green, the
+9. With the camera at its farthest you can see every shot: the raiders' bolts, your own guns, and missiles. Close by, none blinds you. The Sharlin's small beams are green, the
    Drakh carrier's beam is thin. (T353)
-10. **Being finished.** In an Omega or a Warlock, raiders keep away from you and run. A raid on the station is large, 16 to 20 raiders. A lone freighter meets the usual few. (T356)
+10. In an Omega or a Warlock, raiders keep away from you and run. A raid on the station is large, 16 to 20 raiders. A lone freighter meets the usual few. (T356)
 
 ## Flight 7: fleet battles (20 minutes)
 

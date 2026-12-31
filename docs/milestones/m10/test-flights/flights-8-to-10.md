@@ -27,7 +27,7 @@
 3. `goto stations`: the stations stand in one line, the smallest at the beacon and the largest at the end. None stands in another's shadow. (T301)
 4. Near a large station the radar shows its real outline, and its distance counts to its hull. Vorlon ships have numbers instead of names. In free flight two Omegas that arrive do not
    have the same name each time. (T328)
-5. **Being finished.** Braking jets come out of small nozzles, not out of bare hull: on the shuttles, the Panama, the Saturns, the Narn transport, the Brezebel, and the raider. In Free flight, let go of the
+5. Braking jets come out of small nozzles, not out of bare hull: on the shuttles, the Panama, the Saturns, the Narn transport, the Brezebel, and the raider. In Free flight, let go of the
    throttle and hold brake (X, R3). (T355)
 6. A Saturn that drifts has dark engines, near and far. They light up only when she speeds up. (T344)
 7. Fly a Saturn 8 transport full, then unload her at Babylon 5's cargo bay: she speeds up and stops much better empty. (T271)

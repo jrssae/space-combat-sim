@@ -462,3 +462,8 @@ earlier recordings, and the new ones came out alike on a second run. Recorded wi
 **M10-T90 re-recorded `beam_landing` alone**: interceptors no longer fire at a shot already covered or one their pulse would reach after it lands, and
 time a guided round to the hull, not to its bounding sphere. The two Omegas' batteries stop 69 shots, not 65, so events 22 → 21 and the hulls' end state
 moved; all 1 171 beam hits are the same tick by tick. The code before still gives the old recording, and the new one came out alike on two more runs.
+
+**M10-T355 re-recorded the native entries of the fights with raiders in them** (`bolt_rows`, `brain_tolerance`, `core_state`, `driver_step`,
+`flight_parity_fight`, `row_commands`): the raider's braking jets moved 5 m forward along their own line, so their push and their turning force are
+the same, but the last bits round differently. Places move by millimeters after 10 s; thinks and hits stay as they were, but for `spread_50_seed_1`,
+699 → 698 hits. With the raider's asset from before the same code still matches all six earlier recordings. Run as M7-T16's command above.

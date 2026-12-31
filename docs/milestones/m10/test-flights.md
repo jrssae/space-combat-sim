@@ -6,7 +6,6 @@ Ten flights of about 20 minutes each settle every M10 task that waits for your O
 
 - **How to answer:** the flight and the number of what looks or feels wrong, such as "3.7 the raid never came". What you do not mention counts as right.
 - **The ids in parentheses** at the end of a check are the tasks your OK closes.
-- **Being finished:** a check with these words waits for work that is not merged yet. Skip it if it is not in your version.
 - **The console** opens with the ` key. Commands are written `like this`.
 
 | Flight | About | Minutes |
@@ -117,7 +116,6 @@ These need work, not a flight.
 
 Tasks with a check in a flight that are not whole yet:
 
-- **Being finished:** T339 (the season 4 view), T353, T355, T356, T357.
 - **T325:** its page asks for a sheet of each ship's break-up. No sheet was found, and flight 7 shows four of the ships.
 - **T43:** a raider carrier parked far away from you launches nobody.
 - **T44, T156, T296:** the G'Quan's energy mine leaving, the mass driver's shot and reload, and a big ship's break-up are silent. Q574 asked for sounds for the shot and the reload.
