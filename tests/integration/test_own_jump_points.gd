@@ -78,6 +78,7 @@ func test_every_opener_goes_in_and_comes_out_clear_of_the_rim() -> void:
 	Engine.physics_ticks_per_second = 240
 	Engine.time_scale = 4.0
 	Engine.max_physics_steps_per_frame = 32
+	add_child_autofree(JoltPace.new())  # many Jolt steps a frame: let the worker pool keep up
 	for type: StringName in types:
 		var cap: CapitalShip = CapitalShip.create(type, Factions.EARTH_ALLIANCE, String(type), Vector3.ZERO)
 		if not cap.can_open_jump_point():

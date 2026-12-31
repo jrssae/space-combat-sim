@@ -22,6 +22,7 @@ var _backup: Dictionary = {}
 func before_each() -> void:
 	for key: StringName in [&"perf_threads", &"sim_step"]:
 		_backup[key] = Settings.get_value(key)
+	add_child_autofree(JoltPace.new())  # many Jolt steps a frame: let the worker pool keep up
 	CapitalHangar.stocked_on_spawn = false
 
 
