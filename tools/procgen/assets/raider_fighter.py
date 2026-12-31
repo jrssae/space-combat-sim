@@ -37,6 +37,7 @@ from ..core.textures import Marking
 from ..parts import Part, layouts
 from ..parts import raider_fighter_cockpit as cockpit
 from ..parts import raider_fighter_hull as hull
+from ..parts.mouths import mouth
 from ..parts.propulsion import pilot_tags
 from ..parts.raider_fighter_source import missing
 from ..styles import Style
@@ -46,7 +47,7 @@ from .starfury_aurora import Placed, centre
 
 ASSET_ID = "raider_fighter"
 STYLE = FIGHTER
-GENERATOR_VERSION = 10
+GENERATOR_VERSION = 11  # 11: the slits its plumes leave
 HARDPOINTS_NAME = "hardpoints.json"
 DETAIL_LEVELS = {"low": MAJOR}  # the second texture set, major seams only, for `settings.texture_detail`
 TEXEL_M = 0.012  # the packer grows it until the hull fits the atlas
@@ -227,6 +228,8 @@ def hardpoints(placed: list[Placed], offset: np.ndarray, chunks: list[dict[str, 
         "chase_anchor": {"position": rounded(np.array(CHASE_ANCHOR) - offset)},
         "muzzles": muzzles,
         "pods": pods,
+        "mouths": [mouth(f"{pod}_{name}", np.array(at) * (flip, 1.0, 1.0) - offset, hull.SLIT_HALF_M, (pod,), corner_m=hull.SLIT_CORNER_M)
+                   for pod, flip in (("l", -1.0), ("r", 1.0)) for name, at in hull.SLITS],
         "rcs": rcs,
         "collision": collision_entries(placed),
         "nav_lights": nav_lights(by_name, offset),

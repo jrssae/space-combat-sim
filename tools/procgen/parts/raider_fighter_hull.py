@@ -30,6 +30,9 @@ BORE_RADIUS_M = 0.09  # the inner gun's faces inside this are its bore
 # The engines' jets: the drive's between the open bays at the stern, behind the wedge on the wing's edge; the braking one in the intake.
 MAIN_AT, MAIN_RADIUS_M = (2.295, 0.0, 15.045), 0.36886
 RETRO_AT, RETRO_RADIUS_M = (2.32171, 0.0, 6.835), 0.32547
+# What the drive's light shows through on each housing, behind the vanes above and below the jet: middle, half its size, the corners' radius.
+SLITS = (("upper", (2.30, 0.677, 13.12)), ("lower", (2.30, -0.623, 13.12)))
+SLIT_HALF_M, SLIT_CORNER_M = (1.03, 0.265), 0.15
 STERN_Z = 13.16  # the engine housings' flat stern
 BAY_X, BAY_Y, BAY_Z = (1.15, 3.62), 1.13, (11.9, 13.12)  # inside these the housings' faces are the walls of the engine bays
 BAY_FLOOR_Z = 12.45  # and those looking aft ahead of here their glowing floors, behind the vanes

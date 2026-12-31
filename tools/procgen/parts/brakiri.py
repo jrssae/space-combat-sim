@@ -52,6 +52,8 @@ BURIED_FACE_M = (0.02, 0.005)  # a face is left out where another piece buries i
 FLIP = np.array([-1.0, 1.0, 1.0])
 
 EYE = (0.0, 9.95, 3.0)  # on the bridge, behind the upper leading edge of the bow
+# The right cup's opening at its last whole ring, without the cusps at its top and bottom: middle, half its width and height.
+CUP_MOUTH, CUP_MOUTH_HALF_M = (13.29, 2.08, 78.3), (1.45, 2.25)
 AXIS = (13.16, 2.09)  # the right nacelle's axis (x, y): the cups, domes and the thrust line
 SPINDLE = (1.70, 0.965, 12.5, 58.0)  # axis y, radius, z from, z to (the reference's rod)
 DRUM = (1.215, 15.35, 17.22)  # radius, z from, z to

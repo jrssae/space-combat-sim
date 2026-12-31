@@ -22,7 +22,7 @@ round points a hair off the centre line), so the hull is mirror symmetric.
   cuts read closed.
 - The engine is one loft through the nacelle's rings and back through its cup's, the cup's faces dark and the neck's band
   yellow; the cup opens aft of z 78.3 into two lips (`lip_top`, `lip_bot`) lofted on from the nacelle's last ring (no slit). The
-  dome sits in the cup.
+  dome sits in the cup. The plume is the cup's oval at its last whole ring (`CUP_MOUTH`, `mouths[]`); the thrust stays behind the dome.
 - Faces another piece buries whole (the centre 2 cm deep, every corner 5 mm) are left out of the drawn mesh (`brakiri.drawn`);
   the pieces the sections and burial volumes are taken from stay whole.
 - Faces laid on each other where the reference's parts share a surface (crown on spine, keel on the webs, the lips on the

@@ -329,7 +329,7 @@ class BrakiriBokmaiTests(unittest.TestCase):
     # --- hardpoints --------------------------------------------------------------------------------------------------
     def test_hardpoints_schema(self) -> None:
         keys = {"asset_id", "generator_version", "frame", "units", "length_m", "span_m", "height_m", "mass_kg",
-                "inertia_estimate_kg_m2", "center_of_mass", "cockpit_camera", "chase_anchor", "muzzles", "pods", "rcs",
+                "inertia_estimate_kg_m2", "center_of_mass", "cockpit_camera", "chase_anchor", "muzzles", "pods", "mouths", "rcs",
                 "collision", "nav_lights", "turrets", "cargo_pods", "chunks", "screens"}  # fmt: skip
         self.assertEqual(set(self.hp), keys)
         self.assertEqual(self.hp["muzzles"], [])

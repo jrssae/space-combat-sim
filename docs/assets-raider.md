@@ -94,6 +94,7 @@ textured mesh is the hull's faces of the group on the hull's UVs (M4-T30d), so c
 - `pods`: `l` (left) and `r` (right), each `{center, main, retro}`: the main jet at the end of the wedge between the engine bays
   (authored (2.295, 0, 15.045), exhaust (0, 0, 1), radius 0.37), the retro in the intake among the vanes (authored
   (2.322, 0, 6.835), exhaust (0, 0, -1), radius 0.33). `ThrusterLayout` needs at least one pod per side.
+- `mouths`: the plumes leave the openings above and below each main jet, behind the vanes, one flat plume each (`SLITS`); the thrust stays at the pods.
 - `center_of_mass`: x = 0; y = the pods' nozzle y (the wing plane), so pod thrust makes no pitch torque.
 - `muzzles` (all direction (0, 0, -1), on the wing plane): `root_l`, `root_r` (the inner notch guns, x = -+6.16), `nacelle_l`,
   `nacelle_r` (the outer ones, x = -+6.81). The names are the contract's from before M7-T16; left and right take turns in
