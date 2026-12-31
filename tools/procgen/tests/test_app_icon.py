@@ -95,6 +95,14 @@ class AppIconTests(unittest.TestCase):
         inside = pixels[..., 3] == 255
         self.assertGreater(pixels[..., :3][inside].astype(float).std(axis=0).min(), 20.0)
 
+    def test_the_station_and_the_planet_show_at_every_size(self) -> None:
+        for size in icon.SIZES:
+            pixels = icon.render_icon(size).astype(int)
+            middle, bottom, top = pixels[size // 2, size // 2], pixels[-1 - size // 16, size // 2], pixels[size // 16, size // 2]
+            self.assertGreater(middle[:3].min(), 65, f"{size}: the steel drum crosses the middle")
+            self.assertGreater(bottom[0], bottom[2] + 40, f"{size}: the planet lies along the bottom")
+            self.assertLess(top[0], 60, f"{size}: space above")
+
     def test_the_same_build_twice_is_byte_identical_whatever_the_seed(self) -> None:
         for name in ("icon.ico", "icon.png"):
             self.assertEqual(sha256(self.dir_a / name), sha256(self.dir_b / name), name)
