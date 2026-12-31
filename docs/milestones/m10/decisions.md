@@ -628,3 +628,4 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q656 | The G'Quan's cone of fire (2026-12-30, T90) | "I saw an example from the show with the Narn gquan cruiser having a 30° cone of fire for its laser and pulse guns", then "**30° off axis to 60° cone**": heavy lasers and twin cannons aim 30 degrees off the bow; the mines do not |
 | Q657 | The Primus is made stronger (2026-12-30, T90) | "**No, can we make the primus stronger?** This may require a full rebalance run", to the offer of a slower Omega interceptor, which stays as it is |
 | Q658 | Five platforms against a G'Quan (2026-12-30, T90) | "**Yes**": `PC4` asks for 60 to 100 % wins, not 20 to 80 % |
+| Q659 | 24 Starfuries against an Omega (2026-12-31, T90) | "That seems right to me. **Widen the range**": in `B17` the winner keeps 10 to 75 % of its hull, not 25 to 65 % |
