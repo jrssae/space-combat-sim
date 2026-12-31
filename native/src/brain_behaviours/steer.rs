@@ -241,7 +241,9 @@ pub(super) fn may_attack(tick: &Tick, ctx: &Context, h: usize) -> bool {
     match ctx.order {
         order if stands_down(order) => false,
         ORDER_ATTACK_MY_TARGET => {
-            ctx.leader_target_id != 0 && tick.rows.ids[row] == ctx.leader_target_id
+            let id = tick.rows.ids[row];
+            (ctx.leader_target_id != 0 && id == ctx.leader_target_id)
+                || (tick.shot_at_by != 0 && id == tick.shot_at_by && ctx.is_on_its_own_errand())
         }
         ORDER_COVER_ME => {
             if tick.d.leader < 0 {

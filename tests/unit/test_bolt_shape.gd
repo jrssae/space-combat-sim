@@ -145,6 +145,16 @@ func test_the_bolt_materials_draw_it_as_intended() -> void:
 		assert_true(material.albedo_color.is_equal_approx(peak), "%s: albedo is the bolt's colour at its peak" % path)
 
 
+func test_a_raiders_bolt_is_seen_from_a_big_ships_chase_camera() -> void:
+	var raider := load("res://assets/weapons/raider_plasma.tres") as WeaponSpec
+	var light := load("res://assets/weapons/ea_pulse_light.tres") as WeaponSpec
+	assert_eq([raider.bolt_length_m, raider.bolt_radius_m], [light.bolt_length_m, light.bolt_radius_m], "as large as a light capital gun's")
+	var halo := (raider.bolt_material as StandardMaterial3D).next_pass as ShaderMaterial
+	assert_not_null(halo, "a wide light round its core")
+	assert_eq(halo.shader.resource_path, "res://assets/shaders/bolt_halo.gdshader")
+	assert_eq([raider.hit_radius_m, raider.damage], [0.25, 6.0], "looks only: it hits as before")
+
+
 func test_the_station_light_guns_fire_orange_bolts_in_their_flash_colour() -> void:
 	for path: String in ["res://assets/weapons/grid_light_pulse.tres", "res://assets/weapons/turret_light.tres"]:
 		var spec := load(path) as WeaponSpec

@@ -332,9 +332,11 @@ impl Brain {
             },
             &self.ctx,
         );
-        // With no hauler about, raiders pick among those they fight as every pilot does.
+        // With no hauler about, raiders pick among those they fight as every pilot does; but one sent at something breaks off for
+        // whoever shoots at it, and a warship that shoots is not left alone.
         self.at_prey = (0..tick.lists.hostiles.len()).any(|h| tick.prey(tick.hostile_row(h)).is_some());
-        if self.at_prey {
+        let by_warship = usize::try_from(rows.row_of_id(shot_at_by)).is_ok_and(|j| tick.raider_shuns(j));
+        if self.at_prey || by_warship || self.ctx.is_on_its_own_errand() {
             tick.shot_at_by = shot_at_by;
         }
         let mut d = tick.d;
