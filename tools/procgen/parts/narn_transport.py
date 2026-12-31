@@ -29,6 +29,7 @@ from ..core.civilian import CENTRE, RIGHT, Piece
 from ..core.geometry import Mesh
 from ..styles import Style
 from . import Anchor, Collision, Part, flat_fill, slabs
+from .braking_nozzles import BrakingNozzle
 from .ea_shuttle import HIDDEN, MIRROR, box_of, charted, drawn, reach, soup
 from .propulsion import NozzleSpec, nozzle
 from .solids import Solid, union
@@ -50,7 +51,8 @@ THRUST = (15.0, 5.0)  # the main nozzles' axis on the towers' aft faces (x, y)
 CROWN_CENTRE = (14.85, 41.715)  # the middle of the tower's slotted crown (x, z), where the turret sits
 NOZZLE = NozzleSpec(throat_r=0.95, exit_r=1.4, length=0.9, wall=0.08, segments=24, profile_steps=3, mass_kg=4_000.0)
 NOZZLE_INSET_M = 0.05  # the bell's foot sits this far inside the aft face
-RETRO_R = 1.0
+# The braking nozzles, on the front of each tower where its three pipes bend.
+BRAKE = BrakingNozzle((THRUST[0], THRUST[1], 34.75), 0.8, 3.6, sides=8)
 # The canopy hood: its faces turned up or forward are glass, its steep sides the frame.
 GLASS_FACING = 0.35
 CANOPY_FLOOR_Y = -0.16  # the sunk floor of the cockpit's top the hood stands on
@@ -451,5 +453,5 @@ def assemble(style: Style, full: bool = False) -> list[Piece]:
     return out
 
 
-__all__ = ["CROWN_CENTRE", "EYE", "MASSES", "NOTCH_BACK_Z", "NOZZLE", "RETRO_R", "SEAM_X", "THRUST", "WING_END_Z", "assemble", "drawn",
+__all__ = ["BRAKE", "CROWN_CENTRE", "EYE", "MASSES", "NOTCH_BACK_Z", "NOZZLE", "SEAM_X", "THRUST", "WING_END_Z", "assemble", "drawn",
            "measured", "on_skin", "retro", "shells", "whole"]

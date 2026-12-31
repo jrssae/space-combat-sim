@@ -42,6 +42,7 @@ from ..core.sampling import SurfaceSamples, sample_mesh
 from ..parts import Anchor, Part, mass_centroid, total_mass
 from ..parts import brezebel, centauri_cabin
 from ..parts import centauri_brezebel_cockpit as cockpit
+from ..parts.braking_nozzles import BrakingNozzle
 from ..parts.centauri import (
     CENTRE,
     CENTRE_Y,
@@ -60,7 +61,7 @@ from ..styles import Style
 from ..styles.centauri import CENTAURI
 
 ASSET_ID = "centauri_brezebel"
-GENERATOR_VERSION = 2  # 2: textured meshes (M5-T27)
+GENERATOR_VERSION = 3  # 2: textured meshes (M5-T27); 3: braking nozzles
 OBJ_NAME = f"{ASSET_ID}.obj"
 HARDPOINTS_NAME = "hardpoints.json"
 
@@ -238,6 +239,12 @@ def drawn(part: Part) -> Mesh:
     return centauri_cabin.cleared(mesh) if part.name in IN_CABIN else mesh
 
 
+def brake(spec: BrezebelSpec, by_name: dict[str, Part]) -> BrakingNozzle:
+    """The braking nozzles, on the bow's rim round one of its lamps."""
+    x, y, _ = by_name["arm_r"].anchor("retro").position
+    return BrakingNozzle((float(x), float(y), spec.retro.mouth_z), spec.retro.radius, 1.9, foot=1.7, housing="trim_light")
+
+
 def hull_parts(sampled: list[Sampled], offset: np.ndarray) -> list[cv.HullPart]:
     """The sampled parts as the textured mesh takes them, in the body frame."""
     return [cv.HullPart(s.part.name, s.part.group, drawn(s.part).translated(-offset), s.samples.positions - offset, s.paint_name,
@@ -315,7 +322,7 @@ def hardpoints(spec: BrezebelSpec, style: Style, chunks: list[dict[str, Any]], o
             "side": side,
             "center": _r(0.5 * (main.position + retro.position) - offset),
             "main": {"position": _r(main.position - offset), "exhaust": _r(main.direction), "radius": spec.tip.nozzle.exit_r},
-            "retro": {"position": _r(retro.position - offset), "exhaust": _r(retro.direction), "radius": spec.retro.radius},
+            "retro": brake(spec, by_name).hardpoint(-1.0 if name == "l" else 1.0, offset),
         })  # fmt: skip
 
     rcs = []
@@ -377,7 +384,8 @@ def build(ctx: BuildContext) -> AssetOutputs:
 
     sampled = build_parts(style, ctx, spacing, spec=spec)
     offset = centre(sampled)
-    hull = cv.write_hull(out_dir, ASSET_ID, hull_parts(sampled, offset), CHUNK_ORDER, style, ctx, comments, backs=True)
+    nozzles = brake(spec, {s.part.name: s.part for s in sampled}).hull_parts(style, "bow", offset)
+    hull = cv.write_hull(out_dir, ASSET_ID, hull_parts(sampled, offset) + nozzles, CHUNK_ORDER, style, ctx, comments, backs=True)
     files: list[Path] = list(hull.files)
 
     turret_part = centauri_turret(spec.turret, style)

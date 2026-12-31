@@ -19,8 +19,8 @@ Babylon 5's docking bay at any square roll (`test_docking_bay_fit.gd`; at 22.25 
   (`tools/refview/centauri_sentri_measure.py`), so the paint follows the model's edges.
 - **Fidelity.** Top 0.999, side 0.999, front 0.999; length, width and height 1.000; thirteen sections through every part 0.992 to 1.000.
 - **Hardpoints.** `muzzles` `left` and `right` at the barrels' tips along -Z, 9.85 m apart (they take turns); one `weapons` mount `guns`
-  (`sentri_gun`); four `pods` `lo`, `li`, `ri`, `ro`, the main at each bell's mouth, the retro on the floor of the leading edge's bay ahead of
-  it; twelve `rcs` ports (up, down and outboard at the nose, up and down near each horn's tip, outboard at the rear bay), each laid on the
+  (`sentri_gun`); four `pods` `lo`, `li`, `ri`, `ro`, the main at each bell's mouth, the retro in a small nozzle on the floor of the leading edge's
+  bay ahead of it (`BRAKES`); twelve `rcs` ports (up, down and outboard at the nose, up and down near each horn's tip, outboard at the rear bay), each laid on the
   skin and painted as a small dark disc; `nav_lights` past the horns' tips; the eye in the pod; the center of mass trimmed onto the bells' line.
 - **Collision.** 28 primitives (26 boxes, 2 capsules), the crescent's tilted to its droop but square fore and aft. They hold 97 % of the
   surface samples within 0.15 m and leave the crescent's hollow, the gap over the tray and the space behind the trailing edge free.

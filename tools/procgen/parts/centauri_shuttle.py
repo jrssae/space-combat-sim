@@ -32,6 +32,7 @@ from ..core.civilian import CENTRE, RIGHT, Piece
 from ..core.geometry import Material, Mesh, lathe
 from ..styles import Style
 from . import Anchor, Collision
+from .braking_nozzles import BrakingNozzle
 from .ea_shuttle import Z_AXIS, loft_solid, piece
 from .frazi import fitted_box, outward
 from .sky_serpent import lean
@@ -598,7 +599,9 @@ STRIP_FROM_Z = float(_BAR_AFT.box[5]) + 0.6  # the brass strip starts behind the
 NOSE_PORT_Z = 2.0
 SKIN = measured()["skin"]  # the outlines scribed in the skin: the belly's hatches and panels, the keel's frames, the canopy's dimples
 _RETRO = fitting_near(1.25, -2.68, 2.99)  # the housing under each side of the nose
-RETRO_AT = (float(_RETRO.rings[0][:, 0].mean()), float(_RETRO.rings[0][:, 1].mean()), float(_RETRO.box[2]))  # its front: the braking port
+RETRO_AT = (float(_RETRO.rings[0][:, 0].mean()), float(_RETRO.rings[0][:, 1].mean()), float(_RETRO.box[2]))  # its front
+# The braking nozzles: a pipe from each housing, on its line, out to the nose's edge ahead of it.
+BRAKE = BrakingNozzle((RETRO_AT[0], RETRO_AT[1], 0.24), 0.2, 2.2)
 
 
 def nose_fin_top(z: float) -> float:

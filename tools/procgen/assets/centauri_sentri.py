@@ -45,7 +45,7 @@ from .starfury_aurora import Placed, centre
 
 ASSET_ID = "centauri_sentri"
 STYLE = SENTRI
-GENERATOR_VERSION = 3
+GENERATOR_VERSION = 4
 TEXEL_M = 0.009  # the packer grows it until the hull fits the atlas
 
 # The source model: its file's axes onto (right, up, aft) at the built length, for the scores.
@@ -91,7 +91,8 @@ def build_parts(style: Style, ctx: BuildContext, spacing: float) -> list[Placed]
         samples = sampled(right)
         out += [Placed(right, samples), Placed(right.mirrored("x").renamed(f"{part.name}_l"), samples.mirrored("x"))]
     interior = Part("cockpit_interior", cockpit.interior(hull.EYE, style), group="hull")
-    return [*out, Placed(interior, None, hull=False)]
+    nozzles = [Placed(part, None) for brake in hull.BRAKES for part in brake.parts(style, "hull")]  # neither sampled nor weighed
+    return [*out, *nozzles, Placed(interior, None, hull=False)]
 
 
 def chunk_of(part_name: str) -> str:
@@ -204,13 +205,13 @@ def hardpoints(placed: list[Placed], offset: np.ndarray, chunks: list[dict[str, 
     pods = []
     for name, side, s, k in POD_SIDES:
         engines = by_name[f"engines_{s}"]
-        main, retro = engines.anchor(f"main_{k}"), engines.anchor(f"retro_{k}")
+        main = engines.anchor(f"main_{k}")
         pods.append({
             "name": name,
             "side": side,
             "center": rounded(engines.anchor(f"center_{k}").position),
             "main": {"position": rounded(main.position), "exhaust": rounded(main.direction), "radius": hull.BELL_RADIUS_M},
-            "retro": {"position": rounded(retro.position), "exhaust": rounded(retro.direction), "radius": hull.RETRO_RADIUS_M},
+            "retro": hull.BRAKES[k].hardpoint(-1.0 if s == "l" else 1.0, offset),
         })
     rcs = [{"name": n, "pod": pod, "position": rounded(at), "exhaust": rounded(ex), "tags": pilot_tags(at, ex, mass.center_of_mass)}
            for n, pod, _, at, ex in rcs_ports(by_name, offset)]

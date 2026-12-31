@@ -47,7 +47,7 @@ from .starfury_aurora import Placed, centre
 
 ASSET_ID = "raider_fighter"
 STYLE = FIGHTER
-GENERATOR_VERSION = 11  # 11: the slits its plumes leave
+GENERATOR_VERSION = 12  # 11: the slits its plumes leave; 12: the braking nozzles
 HARDPOINTS_NAME = "hardpoints.json"
 DETAIL_LEVELS = {"low": MAJOR}  # the second texture set, major seams only, for `settings.texture_detail`
 TEXEL_M = 0.012  # the packer grows it until the hull fits the atlas
@@ -105,7 +105,8 @@ def build_parts(style: Style, ctx: BuildContext, spacing: float) -> list[Placed]
         samples = sampled(right)
         left = right.mirrored("x").renamed(f"{part.name}_l", group=f"{part.group}_l")
         out += [Placed(right, samples), Placed(left, samples.mirrored("x"))]
-    return out
+    # Neither sampled nor weighed, so the ship's middle and its other hardpoints stay where they are without them.
+    return out + [Placed(part, None) for part in hull.BRAKE.parts(style, "")]
 
 
 def chunk_of(part_name: str) -> str:
@@ -193,13 +194,13 @@ def hardpoints(placed: list[Placed], offset: np.ndarray, chunks: list[dict[str, 
     pods = []
     for name, side in (("l", "left"), ("r", "right")):
         housing = by_name[f"nacelle_{name}"]
-        main, retro = housing.anchor("main"), housing.anchor("retro")
+        main = housing.anchor("main")
         pods.append({
             "name": name,
             "side": side,
             "center": rounded(housing.anchor("axis_centre").position),
             "main": {"position": rounded(main.position), "exhaust": rounded(main.direction), "radius": hull.MAIN_RADIUS_M},
-            "retro": {"position": rounded(retro.position), "exhaust": rounded(retro.direction), "radius": hull.RETRO_RADIUS_M},
+            "retro": hull.BRAKE.hardpoint(-1.0 if name == "l" else 1.0, offset),
         })
     muzzles = []
     for key in MUZZLE_ORDER:

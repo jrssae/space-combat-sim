@@ -58,6 +58,10 @@ plus `turrets[]`. Vectors are `[x, y, z]` in the centred body frame, rounded to 
 - `pods[]`, each `{"name": "l", "side": "left", "center": [...], "main": {"position": [...], "exhaust": [0, 0, 1],
   "radius": r}, "retro": {"position": [...], "exhaust": [0, 0, -1], "radius": r}}`. `side` is `"left"` or `"right"`,
   and `ThrusterLayout` needs at least one of each. Hulls with one centre engine split it into a left and a right half.
+- A braking jet (`retro`) leaves a nozzle on the model, never bare plating: `position` is the middle of its mouth and `radius` the mouth's, for the plume
+  is as wide as that. Where the reference has none, `parts/braking_nozzles.py` makes a small one, dark at rest, in the ship's own paint; it is drawn but
+  neither sampled nor weighed. Moving a mouth along its jet's line changes no force; moving it aside does.
+  `.venv/bin/python -m tools.refview.nozzle_outlines --braking <asset>` measures the nozzles, and `test_nozzle_outlines.py` does it for every ship.
 - `muzzles`: an empty array. The parser requires the key; turrets carry their own barrels.
 - `rcs[]`, each `{"name", "pod", "position", "exhaust", "tags"}`, cosmetic ports for plume glow. `tags` holds pilot terms
   from `parts.propulsion.pilot_tags` (`sway_left`, `heave_up`, `yaw_right`, ...); `pod` names the pod it belongs to.

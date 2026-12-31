@@ -42,7 +42,7 @@ Per-hull test caps: 25,000 triangles; 6 cm maximum texel.
 
 | Hull | Pods (`l`, `r`): main / retro | RCS | Cockpit camera | Port / starboard light | Chunks |
 |---|---|---|---|---|---|
-| Brezebel | main: the arm tips, (±12.0, 0, 60.0), radius 1.2, in the middle of the arm's flat tip face (z 59.4, x 10.67 to 13.2; T15: at x 12.2 the bell would stand out of it); retro: on the fairings' axis where it leaves the bow's rim, (±14.6, 0, 5.7), radius 1.0, firing forward clear of the hull (T15 review: at the fairing's front, z 22.1, it sat 2.6 m inside the arm and the depth proxy hid its plume) | the twelve blocks on the engine bay's walls (their top or bottom faces, exhausting up or down), the four fins' outer faces near their tips (outboard) | inside the middle window's pane, 0.05 m behind the face, (0, 2.93, 2.02) (M10-T97: behind the row it saw the panes' glowing backs) | the bow's widest points (±19.6, 0, 17.0) | `bow` (bow, dorsal fitting, engine bay, main engine), `arm_l`, `arm_r` (arm, fairing, fins) |
+| Brezebel | main: the arm tips, (±12.0, 0, 60.0), radius 1.2, in the middle of the arm's flat tip face (z 59.4, x 10.67 to 13.2; T15: at x 12.2 the bell would stand out of it); retro: a small nozzle on the fairings' axis where it leaves the bow's rim, its mouth at (±14.6, 0, 4.9), radius 0.5, firing forward clear of the hull (T15 review: at the fairing's front, z 22.1, it sat 2.6 m inside the arm and the depth proxy hid its plume) | the twelve blocks on the engine bay's walls (their top or bottom faces, exhausting up or down), the four fins' outer faces near their tips (outboard) | inside the middle window's pane, 0.05 m behind the face, (0, 2.93, 2.02) (M10-T97: behind the row it saw the panes' glowing backs) | the bow's widest points (±19.6, 0, 17.0) | `bow` (bow, dorsal fitting, engine bay, main engine), `arm_l`, `arm_r` (arm, fairing, fins) |
 
 ### Thrust-line note
 
@@ -84,6 +84,6 @@ The centre drum glows but is cosmetic: it is not an engine pod.
 
 ### Open question carried from the shared guide
 
-- The Brezebel's retros fire forward from the bow's rim at (±14.6, 0, 5.7), on the fairings' axis, rather than from the
+- The Brezebel's retros fire forward from small nozzles on the bow's rim at (±14.6, 0, 4.9), on the fairings' axis, rather than from the
   fairings' fronts the design first named (inside the arm, where the depth proxy hid the plume); judge where the retro
   plumes show.

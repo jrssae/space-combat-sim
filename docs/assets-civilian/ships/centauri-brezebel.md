@@ -27,7 +27,7 @@ The table keeps the STL's licence (CC BY-NC-SA 4.0, Q118; `docs/third-party.md`,
 - Each shell's flat sides are redrawn in the fewest triangles (`flat_fill.redraw`) and its needle edges under 2 cm closed up
   (`welded`, the Skylark's step), which took the drawn mesh from 27 440 to 21 190 triangles with the same scores.
 - The lens hull is drawn coarser than T15's (32 points round a section, 17 across an arm, a station every 6 m along it, 18 round
-  the bow), still 0.97 against the reference; the retro sits on the bow's drawn rim and the bow's hit boxes break on its stations.
+  the bow), still 0.97 against the reference; the retro's small nozzle stands on the bow's drawn rim and the bow's hit boxes break on its stations.
 - The lens's hard edges and fan points (the nozzle throat, the bow's crest) shade flat (`core/bleed.split_hard_corners`).
 - On the fins and fairings, slabs whose outlines differ by 6 cm or less are made to meet (`_seamless`): the thinned stack's
   millimetre ledges between them caught the light as streaks across those broad faces (review of 2026-12-04).

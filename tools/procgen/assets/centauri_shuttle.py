@@ -44,7 +44,6 @@ GOLD_LINE_X = 7.4  # a line along the deck either side, from GOLD_LINE_Z
 GOLD_LINE_Z = (15.0, 29.0)
 LINE_M = 0.22
 FINS_FROM_Z, FINS_TO_X = 29.3, 8.8  # the deck's fins: gold panels keep clear of them
-RETRO_R = 0.3
 SCRIBE_M = 0.12  # a scribed outline's painted width: the reference's grooves are 0.05 m, one texel
 SCRIBE_COVER, DIMPLE_COVER = 0.7, 0.8  # how much of the machinery's dark an outline and a dimple take
 
@@ -314,8 +313,8 @@ def cabin(eye: np.ndarray) -> tuple[Mesh, np.ndarray, dict[str, dict]]:
 CABIN = replace(SHUTTLE_LOOK.style, materials={**SHUTTLE_LOOK.style.materials, **centauri_cabin.cabin_materials()})
 CRAFT = Craft(ASSET_ID, 0.25, ("body", "stern", "wing_l", "wing_r"), SHUTTLE_LOOK, assemble, dress, cp.NOZZLE_Y,
               (("l", "left", "engine_l", cp.NOZZLE_EXIT_R), ("r", "right", "engine_r", cp.NOZZLE_EXIT_R)), 0.0,
-              (*cp.RETRO_AT, RETRO_R), ports, lights, joints, no_docks, drawn=drawn, cabin=cabin, mouths=cp.MOUTHS,
-              surface=lambda: {"coat": dict(COAT), "glint": dict(GLINT)})  # fmt: skip
+              cp.BRAKE.port, ports, lights, joints, no_docks, drawn=drawn, cabin=cabin, mouths=cp.MOUTHS,
+              brake=cp.BRAKE, surface=lambda: {"coat": dict(COAT), "glint": dict(GLINT)})  # fmt: skip
 
 
 def build(ctx: BuildContext) -> AssetOutputs:
