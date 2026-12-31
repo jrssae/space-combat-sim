@@ -176,8 +176,9 @@ def _faces(folder: Path) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _facing_aft(tris: np.ndarray) -> np.ndarray:
+    """The faces seen from astern, a bell's steep wall too."""
     normal = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
-    return normal[:, 2] > 0.5 * np.linalg.norm(normal, axis=1)
+    return normal[:, 2] > 0.05 * np.linalg.norm(normal, axis=1)
 
 
 def compare(asset: str, root: Path = BUILT, scale: float = 1.0) -> Report:
