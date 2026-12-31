@@ -41,7 +41,7 @@ broad, dim highlight on the cap and none on the body.
 | Crew | none: no voice and no escape pods |
 
 - **Balance:** a platform counts 16 points ([scores](../shared.md#scores)). Four, against a ship without its fighters that starts 8,000 m off and flies as its captain
-  likes: 3 of 5 against an Avioki (`PC1` of `tests/balance/fights.json`), 5 of 5 against a Sunhawk (`PC2`), 0 of 5 against a G'Quan (`PC3`); five win 7 of 10
-  against a G'Quan (`PC4`, Q651).
+  likes: 3 of 5 against an Avioki (`PC1` of `tests/balance/fights.json`), 5 of 5 against a Sunhawk (`PC2`), 0 of 5 against a G'Quan (`PC3`); five win 9 of 10
+  against a G'Quan (`PC4`, Q651; at least 6 of 10 asked, Q658).
 - **In play:** `platform lay centauri_blockade_platform` in the console, a scenario's `platforms[]`, and the scenario `centauri_blockade`.
 - **Tests:** `tools/procgen/tests/test_centauri_blockade_platform.py`, `tests/integration/test_centauri_blockade_platform.gd`, `tests/unit/test_platform_mesh.gd`.
