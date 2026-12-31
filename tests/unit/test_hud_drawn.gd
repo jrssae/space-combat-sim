@@ -157,3 +157,17 @@ func test_no_text_is_smaller_than_eleven_pixels() -> void:
 		assert_gt(boxes.size(), 8)
 		for box: Dictionary in boxes:
 			assert_gte((box["rect"] as Rect2).size.y, 11.0 * HudBrush.CAP_HEIGHT - 0.01, "%s at %s" % [box["text"], view])
+
+
+func test_the_inner_rings_range_stands_at_its_lower_left() -> void:
+	var frame: HudFrame = HudLayout.compute(_hud_input(true))
+	var octagon: HudSurface = frame.screens[&"octagon"]
+	for box: Dictionary in (await _painted(frame, &"octagon")).text_boxes:
+		if box["text"] == "%d km" % int(RadarModel.LINEAR_RANGE_M / 1000.0):
+			var rect: Rect2 = box["rect"]
+			assert_lt(rect.end.x, octagon.radar_centre.x)
+			assert_gt(rect.position.y, octagon.radar_centre.y)
+			var ring: Vector2 = RadarModel.to_screen(Vector3(-0.7071, -0.7071, 0.0) * RadarModel.LINEAR_RADIUS, octagon.radar_centre, octagon.radar_radius_px)
+			assert_lt(Vector2(rect.end.x, rect.position.y).distance_to(ring), 8.0 * octagon.scale, "beside its own ring")
+			return
+	fail_test("the ring has no range")
