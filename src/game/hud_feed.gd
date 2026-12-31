@@ -337,6 +337,8 @@ func _feed_target(input: HudInput, ship: Ship) -> void:
 	var marker := instance_from_id(input.target.id) as Targetable if input.target != null \
 			and is_instance_id_valid(input.target.id) else null
 	var body: Node = marker.get_parent() if marker != null else null
+	if marker != null:
+		input.target_hull_near = marker.nearest_hull
 	if input.target != null:
 		input.target.lock = _lock_note.shown(input.target.id, input.target.lock, SimClock.now())
 		input.target_lock_note = HudLockNote.giver_text(input.target.lock, ship.flown_body().get_instance_id())
