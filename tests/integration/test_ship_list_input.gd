@@ -2,7 +2,7 @@ extends GutTest
 ## The ship list's controls (M10-T98, Q122), through real input events on the Free flight page's list: the d-pad and arrow
 ## keys walk it, LB/RB and PageUp/PageDown jump a page, Home and End go to the ends, A or Enter chooses, B or Esc goes back
 ## without a choice, left and right (the arrow keys, the d-pad, the stick, the panel's arrows) go through the ship's
-## liveries, the list scrolls to keep the highlight in view, and the mouse wheel steps the highlight (wrapping at the ends,
+## liveries, the list scrolls to keep the highlight in view, and the mouse wheel steps the highlight (it stops at both ends,
 ## Q177) and a click chooses.
 
 const FrameScene: PackedScene = preload("res://src/frontend/menu_frame.tscn")
@@ -271,10 +271,12 @@ func test_the_mouse_wheel_steps_and_a_click_chooses() -> void:
 	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
 	await _send(wheel)
 	await _send(wheel)
-	assert_eq((get_viewport().gui_get_focus_owner() as Button).text, "Back", "up past the first is the way back")
-	await _send(wheel)
+	assert_eq(_index(list), 0, "up at the first row it stops")
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	for i: int in list.model.ships().size() + 3:
+		await _send(wheel)
 	await wait_process_frames(3)
-	assert_eq(_index(list), list.model.ships().size() - 1, "and then the last ship")
+	assert_eq((get_viewport().gui_get_focus_owner() as Button).text, "Back", "down it stops at the last row")
 	if scroll.get_v_scroll_bar().max_value > scroll.size.y:
 		assert_gt(scroll.scroll_vertical, 0, "the list scrolled with it")
 	var want: StringName = list.model.ships()[1]

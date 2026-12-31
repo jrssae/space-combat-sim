@@ -73,12 +73,12 @@ Arguments in `<angle brackets>` are required, `[square brackets]` optional, `a|b
 
 | Command | Arguments | Does | Where |
 |---|---|---|---|
-| `menu` | | Go back to the front end: its main menu is New game (the missions: the scenarios with a `mission` block), Free flight, Test scenarios (every other scenario but `free_flight`, M10-T138) and Settings; `play <scenario_id>` starts any of them by id | always |
+| `menu` | | Go back to the front end: its main menu is Campaign (the missions: the scenarios with a `mission` block), Free flight, Test scenarios (every other scenario but `free_flight`, M10-T138) and Settings; `play <scenario_id>` starts any of them by id | always |
 | `play` | `<scenario_id> [seed] [ship]` | Play a scenario through the loading screen, as the menu does; the same seed plays the same run; free flight takes the hull to fly (`play free_flight 0 narn_frazi`, M9-T22) | always |
 | `freeflight` | `[open\|list\|next\|start]` | The front end's Free flight page (M10-T98): `open` shows it, `list` presses its Ship row (the ship list, grouped by faction, on the chosen ship, Q122), `next` chooses the ship after the chosen one in that list (kept in `settings.free_flight_ship`; its turning wireframe follows), `start` presses Start (free flight in that ship, starting with its launch, M10-T100: a Starfury or Thunderbolt from a Cobra bay, another hull that fits out of the main docking bay, a bigger one off the docking sphere; see `dock`) | front end |
 | `fleetsandbox` | `[open\|own\|enemy\|range\|arrive\|mines\|ship\|start] [value]` | The front end's Fleet sandbox page (it opens from Test scenarios): `open` shows it, `own <fleet>` and `enemy <fleet>` set the two fleets, `range <8\|15\|25>` how many km apart they start, `arrive <placed\|jump>` how they come in, `mines <on\|off>` whether a fleet in formation has laid its minefields, `ship <type>` the ship to fly, `start` presses Start | front end |
 | `retry` | `[start\|checkpoint]` | From the debrief, play the same mission again (same scenario and seed) through the loading screen; `retry checkpoint` restarts a lost mission from the checkpoint it left (the course result kept; M8-T05); refused anywhere else | always |
-| `career` | `[status\|set\|reset] [rank]` | The pilot's rank, saved in `user://career.json` beside the settings (M8-T05): shows it, `career set <unassigned\|squadron_pilot\|squadron_leader>` sets it, `career reset` starts afresh | always |
+| `career` | `[status\|set\|reset] [rank]` | The pilot's rank, saved in `user://career.json` beside the settings (M8-T05): shows it, `career set <unassigned\|squadron_pilot\|squadron_leader>` sets it, `career reset` starts afresh, the missions won too | always |
 | `controls` | `[list\|use\|save\|show\|delete] [name\|action]` | Control profiles: list them, use or save one, show bindings, delete a saved one | always |
 | `bind` | `<action> <binding>` | Add a binding to an action (session only until `controls save`) | always |
 | `unbind` | `<action> <binding>` | Remove a binding from an action | always |
@@ -229,7 +229,7 @@ Read with `get <provider>.<key>`, list with `state <provider>`. Keys marked writ
 | `time` | Sim time, time warp and the engine time scale | always |
 | `game` | The game flow: `state`, the `request` being played and the `last_result` | always |
 | `debrief` | The last mission's debrief: result, reason, time, kills, assists, wing losses, shots fired and hit, accuracy, objectives, `options` (the debrief's choices: `mission_list`, `retry`, `front_end` after a win, and `checkpoint` for a lost mission that left one) and `notes` (the lines the mission added) (`none` until a mission ends) | always |
-| `career` | The pilot's standing (M8-T05): `rank` (unassigned, squadron_pilot, squadron_leader) and `course` (the best buoy-course rating: exemplary, par, below_par, buoy_destroyed, none) | always |
+| `career` | The pilot's standing (M8-T05): `rank` (unassigned, squadron_pilot, squadron_leader) and `course` (the best buoy-course rating: exemplary, par, below_par, buoy_destroyed, none), and `won` (each mission won, with the objectives done in any run that won it) | always |
 | `controls` | The active control profile, the profile list and unsaved binding changes | always |
 | `fullscreen` | The engine's fullscreen toggle (Alt+Enter, Ctrl+Cmd+F): `held`, the chord's keys not yet let go, which menus and flight read as released | always |
 | `joypads` | The gamepads the game sees (M8-T22): `count`, their `names` and `guids`, how many have no known button mapping (`unmapped`), connect and disconnect `events` since launch, the pad `layout` in force and the `detected_layout` (M10-T63), the `last_event` and the front end's `notice` while none is connected | always |

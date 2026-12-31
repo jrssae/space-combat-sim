@@ -1,6 +1,6 @@
 class_name DebriefPage
 extends ChoiceListScreen
-## The debrief's one page (architecture §18.7): one box in the middle of the window, the verdict as its title, then the mission and
+## The debrief's one page (architecture §18.7): one box in the middle of the window, the verdict as a banner over its width, then the mission and
 ## why it ended, the objectives with the mission's notes on the left and the results as a table on the right, and the choices in one
 ## row at the bottom. A long middle scrolls and the choices stay in place.
 
@@ -14,6 +14,7 @@ const COLUMN_SECTION_GAP: int = 34  # between the parts of a column
 const PART_GAP: int = 10  # between a part's heading and its rows, and between those
 const MARK_GAP: int = 14
 
+var _banner: VerdictBanner = null
 var _choices: HFlowContainer = null
 var _text: ScrollText = null
 var _hint: Label = null
@@ -24,8 +25,11 @@ func setup_debrief(model: DebriefModel) -> void:
 	full_page = true
 	show_pad = false
 	show_right = false
-	title_color = WON_COLOR if model.success else LOST_COLOR
+	own_title = true
 	add_theme_constant_override(&"separation", SECTION_GAP)
+	_banner = VerdictBanner.new(title, model.success)
+	add_child(_banner)
+	move_child(_banner, 0)
 	var head: VBoxContainer = _column(self, PART_GAP)
 	if not model.title.is_empty():
 		_label(head, model.title, &"Headline")
@@ -54,6 +58,10 @@ func setup_debrief(model: DebriefModel) -> void:
 	for id: StringName in option_ids():
 		button_of(id).autowrap_mode = TextServer.AUTOWRAP_OFF  # side by side, each as wide as its text
 		button_of(id).reparent(_choices, false)
+
+
+func banner() -> VerdictBanner:
+	return _banner
 
 
 func text_area() -> ScrollText:

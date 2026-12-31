@@ -22,7 +22,7 @@ const RELATION_KEYS: Array[StringName] = [&"a", &"b", &"relation", &"open"]
 const FREE_FLIGHT_PATH: String = "res://data/scenarios/free_flight.json"
 ## A launch bay's name begins so (M7-T08): `cobra_bay_<wing>_<door>`.
 const LAUNCH_BAY_PREFIX: String = "cobra_bay_"
-## A mission's place in the New game list when its block gives no `order`.
+## A mission's place in the Campaign list when its block gives no `order`.
 const MISSION_ORDER: int = 100
 const SANDBOX_PATH: String = "res://data/scenarios/combat_sandbox.json"
 ## Where the drawn civilian's name goes in spawn names, objectives, cinematics and dialog lines.
@@ -378,7 +378,7 @@ static func _mission(raw: Variant, system: StringName, source: String) -> Varian
 	var order: Variant = block.get("order", MISSION_ORDER)
 	if not (order is float or order is int):
 		return "%s: mission.order must be a number" % source
-	out["order"] = int(order)  # its place in the New game list, lowest first (M8 D79: the tutorial leads)
+	out["order"] = int(order)  # its place in the Campaign list, lowest first (M8 D79: the tutorial leads)
 	return out
 
 

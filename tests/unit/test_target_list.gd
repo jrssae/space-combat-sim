@@ -239,28 +239,26 @@ func test_list_wrap_moves() -> void:
 func test_list_driver_steps_repeats_and_waits_for_a_held_lean() -> void:
 	var driver := ListDriver.new()
 	var dt: float = 1.0 / 60.0
-	assert_eq(driver.steps(Vector2(0.0, -1.0), Vector2.ZERO, 0, dt), Vector2i(0, 1), "down steps one row at once")
+	assert_eq(driver.steps(Vector2(0.0, -1.0), Vector2.ZERO, dt), Vector2i(0, 1), "down steps one row at once")
 	var rows: int = 0
 	for i: int in 60:
-		rows += driver.steps(Vector2(0.0, -1.0), Vector2.ZERO, 0, dt).y
+		rows += driver.steps(Vector2(0.0, -1.0), Vector2.ZERO, dt).y
 	# The first repeat after 0.4 s, then every 0.08 s: (1.0 - 0.4) / 0.08 -> 7 or 8 more in the second held.
 	assert_between(rows, 7, 8, "held, it repeats")
-	assert_eq(driver.steps(Vector2.ZERO, Vector2.ZERO, 0, dt), Vector2i.ZERO)
-	assert_eq(driver.steps(Vector2(0.0, 1.0), Vector2.ZERO, 0, dt), Vector2i(0, -1), "up steps up")
-	assert_eq(driver.steps(Vector2(1.0, 0.2), Vector2.ZERO, 0, dt), Vector2i(1, 0), "right steps a group")
-	assert_eq(driver.steps(Vector2(0.3, 0.0), Vector2.ZERO, 0, dt), Vector2i.ZERO, "a small lean does nothing")
+	assert_eq(driver.steps(Vector2.ZERO, Vector2.ZERO, dt), Vector2i.ZERO)
+	assert_eq(driver.steps(Vector2(0.0, 1.0), Vector2.ZERO, dt), Vector2i(0, -1), "up steps up")
+	assert_eq(driver.steps(Vector2(1.0, 0.2), Vector2.ZERO, dt), Vector2i(1, 0), "right steps a group")
+	assert_eq(driver.steps(Vector2(0.3, 0.0), Vector2.ZERO, dt), Vector2i.ZERO, "a small lean does nothing")
 	driver.begin()
-	assert_eq(driver.steps(Vector2(-0.7, 0.7), Vector2.ZERO, 0, dt), Vector2i.ZERO, "a lean held from before waits")
-	assert_eq(driver.steps(Vector2(0.0, 1.0), Vector2.ZERO, 0, dt), Vector2i.ZERO, "until it is let go")
-	assert_eq(driver.steps(Vector2.ZERO, Vector2.ZERO, 0, dt), Vector2i.ZERO)
-	assert_eq(driver.steps(Vector2(0.0, 1.0), Vector2.ZERO, 0, dt), Vector2i(0, -1))
+	assert_eq(driver.steps(Vector2(-0.7, 0.7), Vector2.ZERO, dt), Vector2i.ZERO, "a lean held from before waits")
+	assert_eq(driver.steps(Vector2(0.0, 1.0), Vector2.ZERO, dt), Vector2i.ZERO, "until it is let go")
+	assert_eq(driver.steps(Vector2.ZERO, Vector2.ZERO, dt), Vector2i.ZERO)
+	assert_eq(driver.steps(Vector2(0.0, 1.0), Vector2.ZERO, dt), Vector2i(0, -1))
 
 
-func test_list_driver_reads_the_mouse_and_the_wheel() -> void:
+func test_list_driver_reads_the_mouse() -> void:
 	var driver := ListDriver.new()
 	var dt: float = 1.0 / 60.0
-	assert_eq(driver.steps(Vector2.ZERO, Vector2(5.0, 30.0), 0, dt).y, 0, "under a row's travel")
-	assert_eq(driver.steps(Vector2.ZERO, Vector2(0.0, 30.0), 0, dt).y, 1, "60 px down: one row, 20 px kept")
-	assert_eq(driver.steps(Vector2.ZERO, Vector2(0.0, -100.0), 0, dt).y, -2, "80 px up: two rows up")
-	assert_eq(driver.steps(Vector2.ZERO, Vector2.ZERO, 3, dt).y, 3, "a notch a row")
-	assert_eq(driver.steps(Vector2.ZERO, Vector2.ZERO, -1, dt).y, -1)
+	assert_eq(driver.steps(Vector2.ZERO, Vector2(5.0, 30.0), dt).y, 0, "under a row's travel")
+	assert_eq(driver.steps(Vector2.ZERO, Vector2(0.0, 30.0), dt).y, 1, "60 px down: one row, 20 px kept")
+	assert_eq(driver.steps(Vector2.ZERO, Vector2(0.0, -100.0), dt).y, -2, "80 px up: two rows up")

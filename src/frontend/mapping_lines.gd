@@ -55,6 +55,19 @@ func line_of(control: Control) -> int:
 	return 0
 
 
+## The first control of every line, top first.
+func first_column() -> Array[Control]:
+	var out: Array[Control] = []
+	for line: Array in lines:
+		out.append(line[0])
+	return out
+
+
+## Whether `control` stands in the first line (`by` -1) or the last (1).
+func at_end(control: Control, by: int) -> bool:
+	return not lines.is_empty() and lines[0 if by < 0 else -1].has(control)
+
+
 ## The start of the next group from `line` on (`by` 1) or of the one before (-1), round at the ends: {control, heading}.
 func group_from(line: int, by: int) -> Dictionary:
 	var at: int = 0
@@ -63,6 +76,14 @@ func group_from(line: int, by: int) -> Dictionary:
 			at = i
 	var to: Dictionary = _starts[posmod(at + by, _starts.size())]
 	return {"control": lines[to["line"]][0], "heading": to["heading"]}
+
+
+## Which way a pressed `event` jumps between the groups: LB or Page Up -1, RB or Page Down 1, anything else 0.
+static func jump_for(event: InputEvent) -> int:
+	var pad := event as InputEventJoypadButton
+	if event.is_action_pressed(&"ui_page_up", true) or (pad != null and pad.button_index == JOY_BUTTON_LEFT_SHOULDER):
+		return -1
+	return 1 if event.is_action_pressed(&"ui_page_down", true) or (pad != null and pad.button_index == JOY_BUTTON_RIGHT_SHOULDER) else 0
 
 
 ## Up and down keep to their column, round at the ends; left and right walk a line's controls.

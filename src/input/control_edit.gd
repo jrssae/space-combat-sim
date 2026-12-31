@@ -2,7 +2,7 @@ class_name ControlEdit
 extends RefCounted
 ## Changes to a control profile as the mapping pages make them: an action has places on each side (the controller, or the keyboard
 ## with the mouse), the first its primary control and the second its alternate. Every change answers with a new profile, or with why
-## not in the player's words. Pure: `ControlProfiles.change` applies and saves the result.
+## not in the player's words. Pure: `ControlProfiles.change` applies the result.
 
 const PLACES: int = 2
 
@@ -28,6 +28,16 @@ static func refusal(descriptor: String) -> String:
 	if parsed["ok"]:
 		return ""
 	return "That key opens the console." if String(parsed["error"]).contains("console key") else "The game cannot use that one."
+
+
+## Whether `event` on a control takes it away: Delete, the pad's left face button, or a right click.
+static func asks_clear(event: InputEvent) -> bool:
+	var key := event as InputEventKey
+	var pad := event as InputEventJoypadButton
+	var mouse := event as InputEventMouseButton
+	return (key != null and key.pressed and not key.echo and key.keycode == KEY_DELETE) \
+			or (pad != null and pad.pressed and pad.button_index == JOY_BUTTON_X) \
+			or (mouse != null and mouse.pressed and mouse.button_index == MOUSE_BUTTON_RIGHT)
 
 
 ## Puts `descriptor` in place `at` of `action`, in place of what was there. With `move` the actions that had it lose it; one that the
@@ -78,6 +88,14 @@ static func can_clear(profile: ControlProfile, action: StringName, device: Strin
 static func reset(profile: ControlProfile, standard: ControlProfile, action: StringName, device: StringName) -> Dictionary:
 	var copy: ControlProfile = profile.duplicate_profile()
 	_set_side(copy, action, device, on_side(standard, action, device))
+	return _checked(copy)
+
+
+## Gives every action the controls `standard` has for it on this side; the other side keeps its own.
+static func reset_side(profile: ControlProfile, standard: ControlProfile, device: StringName) -> Dictionary:
+	var copy: ControlProfile = profile.duplicate_profile()
+	for action: StringName in InputAdapter.ACTIONS:
+		_set_side(copy, action, device, on_side(standard, action, device))
 	return _checked(copy)
 
 

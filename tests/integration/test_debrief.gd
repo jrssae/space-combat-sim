@@ -209,6 +209,29 @@ func test_the_page_is_one_box_in_the_middle_as_tall_as_its_content() -> void:
 	assert_false(screen.frame().objectives_panel().is_visible_in_tree(), "and no right panel")
 
 
+func test_the_verdict_is_a_banner_over_the_whole_width_that_always_fits() -> void:
+	var saved: Variant = Settings.get_value(MenuText.SETTING)
+	for won: bool in [true, false]:
+		var screen: DebriefScreen = await _screen(_result({"success": won}))
+		var banner: VerdictBanner = _page(screen).banner()
+		assert_eq(banner.text, "MISSION COMPLETE" if won else "MISSION FAILED")
+		assert_eq([banner.color.g > banner.color.r, banner.band.g > banner.band.r], [won, won], "green or red")
+		assert_false((screen.frame().get_node(^"%Title") as Label).is_visible_in_tree(), "said once")
+		for px: int in [24, 36]:
+			Settings.set_value(MenuText.SETTING, px)
+			for window: Vector2 in [Vector2(1920.0, 1080.0), Vector2(1280.0, 720.0), Vector2(640.0, 720.0)]:
+				var box: Rect2 = await _box_in(screen, window)
+				var what: String = "%s, %d px in %s" % [banner.text, px, window]
+				assert_almost_eq(banner.size.x, _page(screen).size.x, 0.5, what)
+				assert_true(Rect2(Vector2.ZERO, banner.size).encloses(banner.text_rect()), "%s: all of its words" % what)
+				assert_lt(banner.global_position.y - box.position.y, 40.0, "%s: at the top" % what)
+				if window.x > 1000.0:
+					assert_gt(banner.text_px(), 2 * (MenuText.body_px() + MenuText.STEPS[&"Title"]) - 1, "%s: larger than any title" % what)
+					assert_true(box.encloses(_page(screen).button_of(_page(screen).option_ids()[-1]).get_global_rect()), "%s: the choices show" % what)
+		screen.queue_free()
+	Settings.set_value(MenuText.SETTING, saved)
+
+
 func test_the_results_numbers_end_level_with_the_shots_under_them() -> void:
 	var screen: DebriefScreen = await _screen(_result({"shots_fired": 1240, "shots_hit": 310}))
 	await _box_in(screen, Vector2(1920.0, 1080.0))
@@ -498,7 +521,7 @@ func test_mission_list_opens_the_menu_on_the_mission_just_flown() -> void:
 	var front := holder.get_child(0) as FrontEnd
 	assert_not_null(front)
 	var list := front.frame().current_page() as NewGameSelect
-	assert_not_null(list, "the New game page")
+	assert_not_null(list, "the Campaign page")
 	assert_eq(list.focused_option(), list.button_of(&"civilian_escort"))
 	assert_eq(front.frame().depth(), 2, "with the main menu behind it")
 	Game.show_front_end()

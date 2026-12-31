@@ -117,3 +117,44 @@ func test_a_load_falls_back_to_the_file_beside_the_save_when_the_save_is_missing
 	_write(tmp, "garbage")
 	DirAccess.remove_absolute(PATH)
 	assert_eq(CareerStore.load_file(PATH).rank, Career.UNASSIGNED, "neither reads: a fresh career")
+
+
+# --- missions won --------------------------------------------------------------------------------------------------
+
+
+# Ends a run of the escort in a game of its own with the objectives `states`, and returns the career's record of it as read from disk.
+func _end_run(game: RecordingGame, success: bool, states: Dictionary, more: Dictionary = {}) -> Dictionary:
+	game.career_path = PATH
+	game.flow = GameFlow.new()
+	game.flow.enter_directly(GameFlow.make_request(&"mission", &"civilian_escort"))
+	var objectives: Array = states.keys().map(func(id: String) -> Dictionary: return {"id": StringName(id), "text": id, "primary": true, "state": states[id]})
+	assert_true(game.end_mission({"success": success, "objectives": objectives}.merged(more)))
+	return CareerStore.load_file(PATH).won
+
+
+func test_an_objective_done_in_any_won_run_stays_done_and_a_lost_run_counts_for_nothing() -> void:
+	var game := RecordingGame.new()
+	autofree(game)
+	assert_eq(_end_run(game, false, {"escort": &"failed", "home": &"done"}), {}, "lost")
+	assert_eq(_end_run(game, true, {"escort": &"done", "home": &"failed", "carrier": &"done"}),
+			{"civilian_escort": PackedStringArray(["escort", "carrier"])})
+	assert_eq(_end_run(game, true, {"escort": &"done", "home": &"done", "carrier": &"active"}),
+			{"civilian_escort": PackedStringArray(["escort", "carrier", "home"])}, "the best of all won runs")
+
+
+func test_a_run_the_console_shortened_is_not_a_mission_won() -> void:
+	var game := RecordingGame.new()
+	autofree(game)
+	assert_eq(_end_run(game, true, {"escort": &"done"}, {"shortened": true}), {})
+	assert_eq(_end_run(game, true, {"escort": &"done"}, {"shortened": false}).size(), 1)
+
+
+func test_a_career_saved_before_wins_were_kept_knows_the_tutorial_by_its_rank() -> void:
+	_write(PATH, JSON.stringify({"rank": "squadron_pilot", "course": "par"}))
+	assert_eq(CareerStore.load_file(PATH).won, {"tutorial": PackedStringArray(["qualify", "defend"])}, "what a win cannot do without")
+	_write(PATH, JSON.stringify({"rank": "unassigned", "course": "par"}))
+	assert_eq(CareerStore.load_file(PATH).won, {})
+	_write(PATH, JSON.stringify({"rank": "squadron_pilot", "won": {}}))
+	assert_eq(CareerStore.load_file(PATH).won, {}, "a new save says itself what was won")
+	_write(PATH, JSON.stringify({"rank": "squadron_pilot", "won": {"a": ["x", 3], "b": 7}}))
+	assert_eq(CareerStore.load_file(PATH).won, {"a": PackedStringArray(["x"])}, "what does not read is dropped")

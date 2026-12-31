@@ -1,7 +1,7 @@
 class_name MissionCatalog
 extends RefCounted
 ## What the front end lists from `data/scenarios/` (architecture §18, D57), read through `ScenarioLoader`: a new file is a new
-## entry and never an edit here. A scenario with a `mission` block is a mission (the "New game" list); every other scenario
+## entry and never an edit here. A scenario with a `mission` block is a mission (the "Campaign" list); every other scenario
 ## that loads is a test scenario (the "Test scenarios" list), so a new scenario lands under test scenarios until its author
 ## gives it a block. A file that does not load is in neither list. `free_flight` is neither: only "Free flight" starts it.
 
@@ -11,7 +11,7 @@ const FREE_FLIGHT_ID: StringName = &"free_flight"
 static var _titles: Dictionary[StringName, String] = {}
 
 
-## Missions in `dir`, by their block's `order` (lowest first: the tutorial leads the list, M8 D79) and then by id: `{id: StringName, title: String, briefing: String}`. `read` turns a path into a loaded scenario
+## Missions in `dir`, by their block's `order` (lowest first: the tutorial leads the list, M8 D79) and then by id: `{id: StringName, title: String, briefing: String, order: int, objectives: Array}`. `read` turns a path into a loaded scenario
 ## (`ScenarioLoader.load` by default); the block is the loader's `mission` entry.
 static func entries(dir: String = GameFlow.SCENARIO_DIR, read: Callable = ScenarioLoader.load) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -25,6 +25,7 @@ static func entries(dir: String = GameFlow.SCENARIO_DIR, read: Callable = Scenar
 			"title": _title_in(found["scenario"], id),
 			"briefing": String((block as Dictionary).get("briefing", "")),
 			"order": int((block as Dictionary).get("order", ScenarioLoader.MISSION_ORDER)),
+			"objectives": (block as Dictionary).get("objectives", []),
 		})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a["order"] < b["order"] if a["order"] != b["order"] else String(a["id"]) < String(b["id"]))

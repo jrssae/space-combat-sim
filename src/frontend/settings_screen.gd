@@ -19,7 +19,7 @@ const LIST_ARROW_ROOM: float = 8.0  # between a choice and its list's arrow
 const HEADING_HEIGHT: float = 48.0
 const ACTIONS: Array[Dictionary] = [
 	{"id": &"back", "text": "Back", "help": "Leave this page. Every change is saved as you make it."},
-	{"id": &"defaults", "text": "Reset settings to defaults", "help": "Put every setting on this page back to its default. It asks first."},
+	{"id": &"defaults", "text": "Reset %s to defaults", "help": "Put every setting on this page back to its default. Other pages stay as they are. It asks first."},
 ]
 ## The button of the bar one press up from the first row, and one down from the last.
 const ENTRY_ACTION: StringName = &"back"
@@ -259,7 +259,7 @@ func line_up(width: float) -> void:
 
 func _add_action(bar: HBoxContainer, entry: Dictionary) -> void:
 	var button := Button.new()
-	button.text = String(entry["text"])
+	button.text = _action_text(entry)
 	var id: StringName = entry["id"]
 	button.pressed.connect(func() -> void:
 		sound_requested.emit(SOUND_ACCEPT)
@@ -270,7 +270,13 @@ func _add_action(bar: HBoxContainer, entry: Dictionary) -> void:
 	if id == &"back":
 		BackArrow.put_on(button)
 	_actions[id] = button
-	_help[button] = _panel(String(entry["text"]), String(entry["help"]))
+	_help[button] = _panel(button.text, String(entry["help"]))
+
+
+# The reset names its page.
+func _action_text(entry: Dictionary) -> String:
+	var text: String = entry["text"]
+	return text % ("all settings" if group.is_empty() else title) if text.contains("%s") else text
 
 
 func _add_row(row: Dictionary) -> void:
@@ -498,14 +504,15 @@ func _run_action(id: StringName) -> void:
 # The reset is written at once and nothing brings the old values back, so it asks first; the question starts on No.
 func _ask_reset() -> void:
 	var confirm := ConfirmScreen.new()
-	confirm.setup_confirm("Reset %s to defaults?" % ("these settings" if group.is_empty() else "the %s settings" % title))
+	confirm.setup_confirm("Reset %s to defaults?" % ("all settings" if group.is_empty() else title), "Only the settings on this page change.")
 	confirm.confirmed.connect(func() -> void:
 		confirm.back_requested.emit()
-		_reset_listed())
+		reset_listed())
 	push_requested.emit(confirm)
 
 
-func _reset_listed() -> void:
+## Puts the settings listed here back to their defaults, and no other.
+func reset_listed() -> void:
 	for key: StringName in listed_keys():
 		settings.change_to_default(key)
 		for other: StringName in settings.schema.reset_with(key):

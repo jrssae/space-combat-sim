@@ -87,6 +87,7 @@ func test_the_views_follow_one_another_in_full_black() -> void:
 	assert_true(views.view() is StationFlyby)
 	assert_eq(front.find_children("*", "", true, false).size(), nodes, "a round of the views leaves nothing behind")
 	assert_eq(seen.size(), 9)
+	seen.append(MenuViewPick.HALL_ALPHA)  # the one it began with; whether it comes again so soon is chance
 	for id: StringName in MenuViewPick.IDS:
 		assert_true(seen.has(id), "%s had its turn" % id)
 	assert_eq(black_at_change.min(), 1.0, "each came in the dark")
@@ -164,7 +165,14 @@ func test_leaving_the_menu_during_a_change_leaves_nothing_behind() -> void:
 	var front: FrontEnd = await _front_end(MenuViewPick.HALL_ALPHA)
 	var views: MenuViews = front.backdrop()
 	views.view().set_time(views.view().period() - 0.05)
-	await wait_until(func() -> bool: return views._stage == MenuViews.Stage.BUILDING and views._next != null, LONGEST_S)
+	# Looks each frame itself: a view may take one frame to build, and wait_until answers later than that.
+	var frames_left: int = 6000
+	while frames_left > 0 and not (views._stage == MenuViews.Stage.BUILDING and views._next != null):
+		frames_left -= 1
+		await get_tree().process_frame
+	assert_gt(frames_left, 0, "a next view is on its way")
+	if views._next == null:
+		return
 	var coming: WeakRef = weakref(views._next.view)
 	remove_child(front)
 	front.queue_free()

@@ -15,7 +15,7 @@ Start from a template (below) and `MissionKit` (`src/mission/mission_kit.gd`). T
 ## Start from a template
 
 Two missions under `tests/fixtures/missions/templates/`, each the four files of a mission in one folder, played by the suite
-and never listed under New game or Test scenarios:
+and never listed under Campaign or Test scenarios:
 
 - `escort/`: Alpha 1 and a wingman see a freighter along its route; a raider wave rides in on a carrier as it passes each of
   two marks; it ends when the freighter has arrived.
@@ -41,7 +41,7 @@ centre, side, spacing_m, target)` (each name spawned on the line and sent at `ta
 | `tests/integration/test_<id>.gd` | The mission's own test, `extends MissionTestCase`. |
 
 `MissionCatalog` (`src/frontend/mission_catalog.gd`) splits `data/scenarios/` in two. Every file that loads and has a non-empty
-`mission` block is a mission, listed under New game by the block's `order` (lowest first, default 100; the tutorial is 0). Every
+`mission` block is a mission, listed under Campaign by the block's `order` (lowest first, default 100; the tutorial is 0). Every
 other file that loads (but `free_flight`, which only Free flight starts) is a test scenario, listed under the main menu's Test
 scenarios by its root `title` (else its id made readable) with its root `description` beside the list: so a new scenario is a
 test scenario until it gets a `mission` block, and a real mission opts in by having one. A scenario loads by id either way

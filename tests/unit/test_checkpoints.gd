@@ -1,6 +1,6 @@
 extends GutTest
 ## Checkpoints without the game: when a script's `m.checkpoint` saves one, what a restart from it puts back, the file that keeps
-## them, and the New game page's entry to continue.
+## them, and the page of a mission that offers them.
 
 const PATH: String = "user://test_checkpoints.json"
 const DT: float = 1.0 / 60.0
@@ -103,11 +103,11 @@ func test_an_objective_shown_by_a_restart_starts_its_triggers() -> void:
 
 
 func _saved(mission: StringName = &"tutorial", step: StringName = &"raid") -> Dictionary:
-	return {String(mission): CheckpointStore.entry(GameFlow.make_request(&"mission", mission, false, 9),
+	return {String(mission): [CheckpointStore.entry(GameFlow.make_request(&"mission", mission, false, 9),
 			{"step": step, "label": "the raid's start", "notes": {&"course": &"exemplary"}, "counters": {"kills": 2},
 			"world": {"time_s": 61.5, "objectives": {"qualify": "active"}, "ships": {"player": [1.0, 2.0, 3.0, 0.0, 0.0, -1.0]},
 			"routes": {"instructor": {"points": [[0.0, 0.0, 1.0]], "cruise_mps": 100.0, "paced": false, "flown": true}},
-			"lost": ["alpha 3"], "facts": {"gate_jumps": 1}, "order": AiContext.Order.COVER_ME, "carriers": [_carrier()]}})}
+			"lost": ["alpha 3"], "facts": {"gate_jumps": 1}, "order": AiContext.Order.COVER_ME, "carriers": [_carrier()]}})]}
 
 
 func _carrier() -> Dictionary:
@@ -119,10 +119,10 @@ func test_a_checkpoint_survives_the_file_and_can_be_played() -> void:
 	assert_eq(CheckpointStore.save_file(_saved(), PATH), "")
 	var back: Dictionary = CheckpointStore.load_file(PATH)
 	assert_eq(back.keys(), ["tutorial"])
-	var request: Dictionary = back["tutorial"]["request"]
+	var request: Dictionary = back["tutorial"][0]["request"]
 	assert_eq(GameFlow.validate_request(request), "", "the request reads back whole")
 	assert_eq(int(request["seed"]), 9)
-	var checkpoint: Dictionary = back["tutorial"]["checkpoint"]
+	var checkpoint: Dictionary = back["tutorial"][0]["checkpoint"]
 	assert_true(checkpoint["notes"].get(&"course") == &"exemplary", "a note reads back as the script asks for it")
 	assert_eq(checkpoint["world"]["ships"]["player"], [1.0, 2.0, 3.0, 0.0, 0.0, -1.0])
 	var flow := GameFlow.new()
@@ -130,6 +130,30 @@ func test_a_checkpoint_survives_the_file_and_can_be_played() -> void:
 	assert_eq(str(flow.request["checkpoint"]["step"]), "raid")
 	assert_true(flow.start_loading(request) if flow.finish_loading() else false)
 	assert_false(flow.request.has("checkpoint"), "a run from the start carries none")
+
+
+func test_a_file_from_before_with_one_checkpoint_a_mission_still_loads() -> void:
+	var one: Dictionary = _saved()["tutorial"][0]
+	assert_eq(CheckpointStore.save_file({"tutorial": one}, PATH), "")
+	var back: Dictionary = CheckpointStore.load_file(PATH)
+	assert_eq((back["tutorial"] as Array).size(), 1)
+	assert_eq(CheckpointStore.step_of(back["tutorial"][0]), &"raid")
+
+
+func test_a_mission_keeps_one_checkpoint_a_step_in_the_order_of_its_steps() -> void:
+	var kept: Array = []
+	for step: StringName in [&"debrief", &"tour", &"raid", &"tour"]:
+		kept = CheckpointStore.with_entry(kept, _saved(&"tutorial", step)["tutorial"][0])
+	assert_eq(kept.map(CheckpointStore.step_of), [&"tour", &"raid", &"debrief"])
+	var newer: Dictionary = _saved(&"tutorial", &"raid")["tutorial"][0]
+	newer["checkpoint"]["label"] = "the newer one"
+	kept = CheckpointStore.with_entry(kept, newer)
+	assert_eq([kept.size(), kept[1]["checkpoint"]["label"]], [3, "the newer one"], "the same step again replaces its own")
+	assert_eq(CheckpointStore.save_file({"tutorial": kept}, PATH), "")
+	assert_eq(CheckpointStore.load_file(PATH)["tutorial"].map(CheckpointStore.step_of), [&"tour", &"raid", &"debrief"])
+	kept[0]["version"] = "of last week"
+	assert_eq(CheckpointStore.save_file({"tutorial": kept}, PATH), "")
+	assert_eq(CheckpointStore.load_file(PATH)["tutorial"].size(), 2, "one that no_longer fits goes alone")
 
 
 func test_a_checkpoint_the_game_no_longer_knows_is_dropped() -> void:
@@ -161,7 +185,7 @@ func test_a_checkpoint_that_is_not_whole_is_dropped() -> void:
 	}
 	for what: String in damages:
 		var saved: Dictionary = _saved()
-		(damages[what] as Callable).call(saved["tutorial"]["checkpoint"]["world"])
+		(damages[what] as Callable).call(saved["tutorial"][0]["checkpoint"]["world"])
 		assert_eq(CheckpointStore.save_file(saved, PATH), "")
 		assert_eq(CheckpointStore.load_file(PATH), {}, "%s is wrong" % what)
 
@@ -170,21 +194,28 @@ func test_a_checkpoint_of_another_version_of_the_mission_is_dropped() -> void:
 	var saved: Dictionary = _saved()
 	assert_ne(CheckpointStore.version_of(&"tutorial"), CheckpointStore.version_of(&"civilian_escort"), "each mission has its own")
 	for version: Variant in ["of last week", null]:
-		saved["tutorial"]["version"] = version
+		saved["tutorial"][0]["version"] = version
 		assert_eq(CheckpointStore.save_file(saved, PATH), "")
 		assert_eq(CheckpointStore.load_file(PATH), {}, str(version))
 
 
-# --- the New game page ----------------------------------------------------------------------------------------------------
+# --- a mission's page -----------------------------------------------------------------------------------------------------
 
 
-func test_new_game_offers_to_continue_under_the_mission_left() -> void:
+func test_the_campaign_lists_missions_alone_and_a_missions_page_its_checkpoints() -> void:
 	var page := NewGameSelect.new()
 	add_child_autofree(page)
 	var missions: Array[Dictionary] = [{"id": &"tutorial", "title": "Tutorial", "briefing": "Fly."},
 			{"id": &"civilian_escort", "title": "Civilian escort", "briefing": "Escort."}]
-	page.setup_new_game(missions, _saved())
-	assert_eq(page.option_ids(), [&"tutorial", &"continue_tutorial", &"civilian_escort"] as Array[StringName])
-	assert_eq(page.button_of(&"continue_tutorial").text, "Tutorial, continue from the raid's start")
-	assert_eq(page.continued(&"continue_tutorial"), &"tutorial")
-	assert_eq(page.continued(&"tutorial"), &"", "the mission's own entry starts it afresh")
+	page.setup_new_game(missions)
+	assert_eq(page.option_ids(), [&"tutorial", &"civilian_escort"] as Array[StringName])
+	assert_eq(page.title, "Campaign")
+	var where := MissionStartSelect.new()
+	add_child_autofree(where)
+	where.setup_mission_start(page.mission_of(&"tutorial"), _saved(&"tutorial", &"tour")["tutorial"] + _saved()["tutorial"])
+	assert_eq(where.title, "Tutorial")
+	var texts: Array = where.find_children("*", "Button", true, false).map(func(b: Button) -> String: return b.text)
+	assert_eq(texts, ["Start over", "Continue from the raid's start", "Continue from the raid's start", "Back"])
+	assert_eq(where.option_ids().map(where.step_of), [&"", &"tour", &"raid"])
+	where.focus_first()
+	assert_eq(where.focused_option(), where.button_of(&"from_raid"), "on the last part reached")

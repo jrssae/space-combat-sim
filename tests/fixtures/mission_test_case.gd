@@ -15,7 +15,7 @@ extends TestSteps
 ## `dry_run` plays a mission's script without the game, every step skipped, in milliseconds. A mission id is a scenario in
 ## `data/scenarios/` or a template under `TEMPLATE_DIR`.
 
-## The mission templates, each `<id>/<id>.json` beside its script, dialog and test: the suite plays them, New game never
+## The mission templates, each `<id>/<id>.json` beside its script, dialog and test: the suite plays them, Campaign never
 ## lists them.
 const TEMPLATE_DIR: String = MissionLint.TEMPLATE_DIR
 ## Where the career goes while a test runs, so a mission won in a test never touches the player's own. One file per process:
@@ -89,8 +89,17 @@ func fly(id: StringName, seed_value: int, input: InputSource = null, checkpoint:
 
 
 ## The checkpoint of the running mission as its file has it, as a restart after the game was closed reads it.
-func checkpoint_on_disk() -> Dictionary:
-	return (CheckpointStore.load_file(checkpoints_file).get(String(_run["id"]), {}) as Dictionary).get("checkpoint", {})
+func checkpoint_on_disk(step: StringName = &"") -> Dictionary:
+	var kept: Array = checkpoints_on_disk()
+	for entry: Dictionary in kept:
+		if CheckpointStore.step_of(entry) == step:
+			return entry["checkpoint"]
+	return kept.back()["checkpoint"] if step.is_empty() and not kept.is_empty() else {}
+
+
+## Every entry the file has of the run's mission, in the order of its steps.
+func checkpoints_on_disk() -> Array:
+	return CheckpointStore.load_file(checkpoints_file).get(String(_run["id"]), [])
 
 
 ## Flies the same run again from `checkpoint`, in a new Main, up to its step.

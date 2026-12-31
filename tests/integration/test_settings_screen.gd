@@ -101,7 +101,7 @@ func test_the_bar_has_back_on_the_left_and_the_reset_well_away_on_every_page() -
 		for child: Node in back.get_parent().get_children():
 			if child is Button:
 				names.append((child as Button).text)
-		assert_eq(names, ["Back", "Reset settings to defaults"] as Array[String], "%s" % page.title)
+		assert_eq(names, ["Back", "Reset %s to defaults" % ("all settings" if group.is_empty() else page.title)] as Array[String], "%s" % page.title)
 		assert_not_null(back.icon, "an arrow stands before the word")
 		assert_null(reset.icon)
 		assert_gte(reset.global_position.x - back.get_global_rect().end.x, SettingsScreen.BAR_GAP, "neither is pressed for the other")
@@ -147,6 +147,41 @@ func test_the_reset_asks_first_and_puts_every_listed_setting_back() -> void:
 	for key: StringName in screen.listed_keys():
 		assert_eq(settings.get_value(key), settings.schema.get_default(key), "%s is its default" % key)
 	assert_ne(screen.status(), "", "it says so")
+
+
+func test_the_reset_of_a_page_changes_that_page_alone() -> void:
+	for group: Dictionary in SettingsSchema.GROUPS:
+		var page: SettingsScreen = MenuScreens.settings_screen(group["id"]) as SettingsScreen
+		page.settings = settings
+		frame.push_screen(page)
+		await wait_process_frames(2)
+		var changed: Dictionary[StringName, Variant] = {}
+		for key: StringName in settings.schema.keys():
+			if key != &"control_profile":
+				settings.set_value(key, _another_value(key))
+				changed[key] = settings.get_value(key)
+		page.action_button(&"defaults").pressed.emit()
+		await wait_process_frames(2)
+		assert_eq(frame.current_page().title, "Reset %s to defaults?" % page.title)
+		frame.go_back()
+		await _reset(page)
+		for key: StringName in changed:
+			var own: bool = page.listed_keys().has(key) or page.listed_keys().has(StringName(settings.schema.get_entry(key).get("reset_with", &"")))
+			assert_eq(settings.get_value(key), settings.schema.get_default(key) if own else changed[key], "%s: %s" % [page.title, key])
+		frame.go_back()
+
+
+# A value of the setting that is not its default.
+func _another_value(key: StringName) -> Variant:
+	var entry: Dictionary = settings.schema.get_entry(key)
+	var usual: Variant = settings.schema.get_default(key)
+	if usual is bool:
+		return not usual
+	if entry.has("choices"):
+		for choice: Variant in entry["choices"]:
+			if choice != usual:
+				return choice
+	return entry["max"] if entry.has("max") and usual != entry["max"] else entry.get("min", usual)
 
 
 func _reset(page: SettingsScreen) -> void:
