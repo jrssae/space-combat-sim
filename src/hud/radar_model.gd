@@ -18,6 +18,9 @@ const NATIVE_CLASS: StringName = &"ScsRadarPlot"
 const LINEAR_RANGE_M: float = 5000.0
 const LINEAR_RADIUS: float = 0.6
 
+## What the last `plot` cost, us (a readout).
+static var plot_us: int = 0
+
 static var _native: Object = null
 
 
@@ -57,6 +60,7 @@ static func radar_direction(body_offset: Vector3) -> Vector3:
 ## identified).
 static func plot(contacts: RadarContacts, selected_id: int, own_position: Vector3, own_basis: Basis,
 		viewer_faction: StringName, known_id: int = 0, ident_range_m: float = TargetCategories.IDENT_RANGE_M) -> RadarPlot:
+	var before_us: int = Time.get_ticks_usec()
 	if _native == null:
 		_native = NativeLib.instantiate(NATIVE_CLASS)  # the native library is required (M4-T37)
 	var relations := PackedByteArray()
@@ -88,6 +92,7 @@ static func plot(contacts: RadarContacts, selected_id: int, own_position: Vector
 		var drawn: Array = contacts.hulls[id][0].outline(contacts.hulls[id][1], own_position, own_basis, out.ranges[i])
 		out.outlines.append({"index": i, "points": drawn[0], "counts": drawn[1]})
 	out.bind_factions(order, contacts.faction_ix, contacts.faction_names)
+	plot_us = Time.get_ticks_usec() - before_us
 	return out
 
 

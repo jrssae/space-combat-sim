@@ -21,6 +21,7 @@ same commit; `tests/integration/test_console_command_list.gd` fails when the fil
   - `--front-end` runs the script at the menu instead of going straight into space (M9-T31: timing the start and a `play` from the menu).
   - `--menu-text-size=<px>` sets the menus' type size for this run (18 to 36, 24 by default; not saved). The same as the setting
     `menu_text_size` (Settings > Video, or `set settings.menu_text_size 28` in the console); the HUD keeps its size.
+  - `--show-overlay` shows the debug overlay for this run (off at every start; in the game F3 or `overlay`; not saved).
   - Example: `.tools/godot/godot --headless --path . -- --console-strict --console-exec="wait 30; state ship; quit"`
 - Details: `docs/architecture.md` §6.4, §15.13, §16.4 and §18.4.
 
@@ -60,7 +61,7 @@ Arguments in `<angle brackets>` are required, `[square brackets]` optional, `a|b
 | `watch` | `<path>` | Show a live value under the FPS counter (at most 8) | always |
 | `unwatch` | `<path\|all>` | Stop watching a path, or all of them | always |
 | `fps` | `[on\|off]` | Show or hide the FPS counter | always |
-| `overlay` | `[on\|off]` | Show or hide the debug overlay (`settings.show_overlay`, F3); no argument toggles. Its `VRAM` line is the card's memory in use, in GB and per cent, and the game's share (M8-T20) | always |
+| `overlay` | `[on\|off]` | Show or hide the debug overlay (`settings.show_overlay`, F3); no argument toggles. Off at every start, never saved. Its `VRAM` line is the card's memory in use, in GB and per cent, and the game's share (M8-T20) | always |
 | `god` | `[on\|off]` | Toggle invulnerability for the player; session only | always |
 | `timescale` | `<0.05..1>` | Debug slow motion | always |
 | `exec` | `<file>` | Run commands from a `res://` or `user://` file | always |
@@ -159,7 +160,7 @@ Arguments in `<angle brackets>` are required, `[square brackets]` optional, `a|b
 
 | Command | Arguments | Does | Where |
 |---|---|---|---|
-| `damage` | `<amount> [player\|target]` | Hit the player or the selected target with no shooter (god mode applies to the player) | in flight |
+| `damage` | `<amount> [player\|target] [bearing_deg]` | Hit the player or the selected target with no shooter (god mode applies to the player); with a bearing the hit comes from that side, clockwise from the bow | in flight |
 | `heal` | `[player\|target\|all]` | Restore the player's, the target's or every hull | in flight |
 | `kill` | `[target\|all\|allies\|player]` | Destroy the target (any target with a hull, a capital too), every raider, every ally or the player now (bypasses god mode) | in flight |
 | `blast` | `[source] [ahead_m]` | Set off a test blast (M10-T09, D12.6) `ahead_m` (default 60) ahead of the player, drawn with its own fireball (it hurts to that or a fifth farther): `source` is a row of the blasts' table (`data/capitals/capitals.json` `blasts`): `fighter_death` (the default), `raider_death`, `heavy_fighter_death`, `small_craft_death`, `civilian_death`, `missile`, `torpedo`, `mine_prox`, `mine_energy`, or a class's section `<cruiser\|capital\|dreadnought\|ancients>_<magazine\|fuel\|reactor>` (and, but for the ancients, `_structure`: what a section with no explosive kind blows with as it comes apart, M10-T11). It hurts and pushes every hull it reaches by the falloff, friend or foe (god mode protects the player); says how many it reached and hurt | in flight |
@@ -232,7 +233,7 @@ Read with `get <provider>.<key>`, list with `state <provider>`. Keys marked writ
 | `controls` | The active control profile, the profile list and unsaved binding changes | always |
 | `fullscreen` | The engine's fullscreen toggle (Alt+Enter, Ctrl+Cmd+F): `held`, the chord's keys not yet let go, which menus and flight read as released | always |
 | `joypads` | The gamepads the game sees (M8-T22): `count`, their `names` and `guids`, how many have no known button mapping (`unmapped`), connect and disconnect `events` since launch, the pad `layout` in force and the `detected_layout` (M10-T63), the `last_event` and the front end's `notice` while none is connected | always |
-| `input` | Connected pads, whether the keyboard is masked, and the last flight, combat and UI commands | in flight |
+| `input` | Connected pads, whether the keyboard is masked, `device` (writable, `pad` or `keys`): what the pilot used last, which the prompts name their controls for, and the last flight, combat and UI commands | in flight |
 | `ship` | The player's ship: position, velocity, speed (against its reference, M6-T08), the velocity that speed is read against (`rest_velocity`), angular rate, assist, pods, mass flow, fuel; `assist_on`, `running_lights` and `fuel_kg` (writable) | in flight |
 | `reference` | The player's reference (M6-T08): its `name` (the HUD's `REF`), `kind` (none, place or body), `rest_velocity` (a body's: the circular orbit's at the ship), `rest_accel`, the ship's `speed` against it, `range`, `altitude` above the body near (nan when none) and the reference a mission or the console set (`mission`) | in flight |
 | `hull` | The player's hull points, fraction and destroyed state; in a Vorlon ship its shield: whether it stands (`shield`) and the points it has stopped (`shield_stopped`); `invulnerable` (writable: the same as `debug.invulnerable`) | in flight |

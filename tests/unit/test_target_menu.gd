@@ -78,6 +78,15 @@ func test_the_first_ring_is_the_six_categories_with_counts() -> void:
 	assert_eq(menu.radial.slots()[3]["color"], Factions.UNIDENTIFIED_COLOR)
 
 
+func test_empty_categories_are_dimmed_and_the_ring_opens_on_a_full_one() -> void:
+	menu.open([_info(1, 900.0, &"", Targetable.Role.BEACON)] as Array[TargetInfo], Vector3.ZERO, OWN, [] as Array[Dictionary])
+	var empty: Array[bool] = []
+	for slot: Dictionary in menu.radial.slots():
+		empty.append(bool(slot["empty"]))
+	assert_eq(empty, [true, true, true, true, false, true] as Array[bool])
+	assert_eq(menu.radial.highlighted()["label"], "NAVIGATION")
+
+
 func test_a_category_ring_holds_the_nearest_seven_and_none_in_the_down_slice() -> void:
 	_open_category(C.ENEMIES)
 	assert_eq(menu.page_name(), "enemies")
@@ -211,6 +220,7 @@ func test_an_empty_category_still_offers_none_and_ten_objectives_show_six_and_mo
 	menu.open([] as Array[TargetInfo], Vector3.ZERO, OWN, objectives)
 	assert_eq(str(menu.radial.slots()[0]["sub"]), "0 in range")
 	assert_eq(menu.count(C.OBJECTIVES), 10, "every objective counts")
+	menu.radial.set_highlight(TargetCategories.ORDER.find(C.ENEMIES))
 	assert_true(menu.select().is_empty())
 	assert_eq(_labels(), ["NONE"] as Array[String], "a ring of one")
 	assert_eq(menu.radial.highlight(), 0, "the highlight starts on the only entry")

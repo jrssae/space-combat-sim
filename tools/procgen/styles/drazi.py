@@ -85,6 +85,8 @@ def _sky_serpent() -> Style:
         "stripe": Material("ss_stripe", capture_albedo(RUST), paneled=True, metallic=0.3, roughness=0.5),
         "canopy_frame": dark,
         "canopy_bar": dataclasses.replace(dark, name="ss_canopy_bar"),
+        # Its throats burn with the thrust and are dark without.
+        "nozzle_throat": dataclasses.replace(DRAZI.materials["nozzle_throat"], drive=True, drive_rest=0.0),
         "gun_glow": Material("ss_gun_glow", capture_albedo(0x141413), emissive=lin(TIP_GLOW_SRGB), emissive_strength=TIP_GLOW_STRENGTH),
         **{f"cockpit_{part}": Material(f"ss_cockpit_{part}", color) for part, color in COCKPIT.items()},
         **{role: m for role, m in EARTHFORCE.materials.items() if role.startswith("cockpit_ind_")},  # the state lamps the game lights by name

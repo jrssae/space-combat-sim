@@ -551,7 +551,7 @@ func test_the_ring_is_drawn_vertically_centred_at_the_left_with_its_entries() ->
 	await wait_process_frames(3)
 	assert_eq(view.drawn_labels, ["RAIDER 1", "NONE"] as Array[String], "one slice per entry, no blanks (M8-T24)")
 	assert_eq(view.drawn_heading, "TACTICAL PAUSE · ENEMIES")
-	assert_eq(view.hint, TargetMenuDirector.HINT_TARGET)
+	assert_eq(view.hint, "A: TARGET      B: BACK")
 	_run("targetmenu close")
 
 

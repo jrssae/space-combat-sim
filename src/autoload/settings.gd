@@ -1,6 +1,7 @@
 extends Node
 ## Settings autoload: schema-driven typed values (architecture §6.4).
-## `set_value` applies immediately, for this run: the key stays unsaved until `save()` writes every value to `config_path`.
+## `set_value` applies immediately, for this run: the key stays unsaved until `save()` writes every value to `config_path`
+## (all but the entries the schema marks for one run only).
 ## What the player picks in a menu is kept with no button for it: `change` applies the value and writes that key alone `KEEP_DELAY_S`
 ## later (a slider's drag is one write), or at the latest when the page or the game is left (`flush`). A value the console or the
 ## command line set for the run is never written along with it.
@@ -202,7 +203,8 @@ func _write(values: Dictionary) -> Error:
 	if not _is_player_file(config_path):
 		var cfg := ConfigFile.new()
 		for key: StringName in schema.keys():
-			cfg.set_value(_SECTION, String(key), _to_config(key, values[key]))
+			if schema.is_saved(key):
+				cfg.set_value(_SECTION, String(key), _to_config(key, values[key]))
 		for guid: String in _pad_trigger_rest.keys():
 			cfg.set_value(_PADS_SECTION, guid, _pad_trigger_rest[guid])
 		var err: Error = cfg.save(config_path)
@@ -230,7 +232,7 @@ func revert() -> Error:
 					saved[StringName(file_key)] = cfg.get_value(_SECTION, file_key)
 			loaded.merge(schema.converted(saved), true)
 			for key: StringName in schema.keys():
-				var file_key: String = _file_key(cfg, key)
+				var file_key: String = _file_key(cfg, key) if schema.is_saved(key) else ""
 				if not file_key.is_empty():
 					var raw: Variant = schema.retired_value(key, cfg.get_value(_SECTION, file_key))
 					var result: Dictionary = schema.validate(key, _from_config(key, raw))

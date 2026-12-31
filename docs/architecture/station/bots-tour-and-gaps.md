@@ -95,7 +95,7 @@ data/station/bot_points.json     the crew's tunables, roads, patrol areas and wo
 - **Encounters (T56).** Events one to three minutes apart, substitutes when one cannot start, station raids and the gate-station
   run (§18.11, §20.4); non-hostile civilians drawn in the civilian colour.
 - **The spelling and the overlay (T60).** "Defense" in every identifier, file, data id and doc; `overlay [on|off]` beside `fps`.
-- **The REF line (T73).** `HudReadouts.readout_lines` (`HudPainter.readout_lines` forwards) splits a REF text wider than `speed_text_width` into its name (wrapped by
+- **The REF line (T73).** `HudReadouts.readout_lines` splits a REF text wider than `speed_text_width` into its name (wrapped by
   words) and its distance and speed, then ALT, 16 layout px apart, the readouts moved up to make room, so it never covers the
   drift sphere (`test_hud_readout_layout`).
 - **Formations (T74).** `Formation.offset` carries the finger-four on as a V: pairs one step further back and out, starting on

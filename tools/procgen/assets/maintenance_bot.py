@@ -10,7 +10,7 @@ Frame (authored Godot frame, metres): the nose is -Z, +Y is up (the arms hang to
 of the surface, as every asset's is. The game moves the bot along its loops with its nose along the way.
 
 Outputs: the textured mesh (``maintenance_bot.glb``, its four maps), the OBJ, ``hardpoints.json`` (size, the bound the mover keeps
-clear of the hull, the lamps) and the manifest. No collision: the bot is ambient (Q11) and takes no hit.
+clear of the hull, the lamps, the thrusters) and the manifest. No collision: the bot is ambient (Q11) and takes no hit.
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ from ..styles import Style
 from ..styles.maintenance_bot import MAINTENANCE_BOT
 
 ASSET_ID = "maintenance_bot"
-GENERATOR_VERSION = 2
+GENERATOR_VERSION = 3
 OBJ_NAME = f"{ASSET_ID}.obj"
 HARDPOINTS_NAME = "hardpoints.json"
 JSON_DIGITS = 4
@@ -100,6 +100,12 @@ def _joint(at: Any, radius: float, length: float, material: Material) -> Mesh:
     """A short cylinder along X: an arm's joint."""
     cyl = lathe([(-0.5 * length, 0.0), (-0.5 * length, radius), (0.5 * length, radius), (0.5 * length, 0.0)], 16, material, creases=(1, 2))
     return cyl.transformed(rotation_y(0.5 * math.pi), at)
+
+
+# The thrusters, a pair each: name, place (the right one's), radius, length and the way they blow (1 aft, -1 ahead). Two main bells on
+# the tail block, small cones at the spine's nose, on the beams' ends and on the tail block.
+THRUSTERS = (("main", (0.15, 0.11, 4.58), 0.08, 0.068, 1.0), ("nose", (0.3, -0.05, SPINE_Z_M[0]), 0.05, 0.1, -1.0),
+             ("beam", (1.4, -0.3, 1.1), 0.05, 0.1, -1.0), ("tail", (0.36, -0.03, 4.58), 0.05, 0.068, 1.0))
 
 
 def _cone(at: Any, radius: float, length: float, aim: float, outer: Material, throat: Material) -> Mesh:
@@ -232,11 +238,7 @@ def build_parts(style: Style = MAINTENANCE_BOT) -> list[TexturedPart]:
     head.append(lens.transformed(np.eye(3), (-0.1, -1.55, 2.33)))
 
     arms = _arm(style, -1.0) + _arm(style, 1.0)
-    # The thrusters: two main bells on the tail block, RCS cones at the spine's nose, on the beams' ends and on the tail block.
-    thrusters = [_cone((side * 0.15, 0.11, 4.58), 0.08, 0.068, 1.0, nozzle, throat) for side in (-1.0, 1.0)]
-    thrusters += [_cone((side * 0.3, -0.05, SPINE_Z_M[0]), 0.05, 0.1, -1.0, nozzle, throat) for side in (-1.0, 1.0)]
-    thrusters += [_cone((side * 1.4, -0.3, 1.1), 0.05, 0.1, -1.0, nozzle, throat) for side in (-1.0, 1.0)]
-    thrusters += [_cone((side * 0.36, -0.03, 4.58), 0.05, 0.068, 1.0, nozzle, throat) for side in (-1.0, 1.0)]
+    thrusters = [_cone((side * x, y, z), radius, length, aim, nozzle, throat) for _, (x, y, z), radius, length, aim in THRUSTERS for side in (-1.0, 1.0)]
 
     def part(name: str, meshes: list[Mesh], markings: tuple[Marking, ...] = ()) -> TexturedPart:
         return TexturedPart(Mesh.concatenate(meshes), phase_steps(name, False), markings, name)
@@ -270,8 +272,8 @@ def _r(v: Any) -> list[float]:
     return [round(float(x), JSON_DIGITS) + 0.0 for x in np.asarray(v, dtype=float).reshape(-1)]
 
 
-def hardpoints(parts: list[TexturedPart], body: Mesh) -> dict[str, Any]:
-    """The hardpoints document: size, the radius the mover keeps clear of the hull, the lamps and the lens."""
+def hardpoints(parts: list[TexturedPart], body: Mesh, offset: np.ndarray) -> dict[str, Any]:
+    """The hardpoints document: size, the radius the mover keeps clear of the hull, the lamps and the thrusters' mouths."""
     lo, hi = body.bounds()
     radius = float(np.linalg.norm(body.vertices, axis=1).max())
     lamps = [_r(v) for v in _lamp_centres(parts)]
@@ -286,6 +288,8 @@ def hardpoints(parts: list[TexturedPart], body: Mesh) -> dict[str, Any]:
         "bound_radius_m": round(radius, 3),
         "nose": [0.0, 0.0, -1.0],
         "lamps": lamps,
+        "rcs": [{"name": f"{name}_{tag}", "position": _r(np.array([side * x, y, z + aim * length]) - offset), "exhaust": [0.0, 0.0, aim], "radius": radius}
+                for name, (x, y, z), radius, length, aim in THRUSTERS for side, tag in ((1.0, "r"), (-1.0, "l"))],
     }
 
 
@@ -317,7 +321,7 @@ def build(ctx: BuildContext) -> AssetOutputs:
     textured_paths, mesh_entry = write_textured_mesh(out_dir, ASSET_ID, parts, MAINTENANCE_BOT, atlas_px=atlas_px,
                                                      texel_m=TEXEL_M * ATLAS_PX / atlas_px, seed=ctx.seed, occlusion=True, normal_scale=1, backs=True)
     files += textured_paths
-    hp = hardpoints(parts, body)
+    hp = hardpoints(parts, body, offset)
     hp_path = out_dir / HARDPOINTS_NAME
     hp_path.write_text(json.dumps(hp, indent=2) + "\n", encoding="utf-8", newline="\n")
     files.append(hp_path)

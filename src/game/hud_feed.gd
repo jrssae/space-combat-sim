@@ -19,6 +19,7 @@ var _services: GameServices
 var _cast: ScenarioCast
 var _overlay_in_s: float = 0.0
 var _lock_note := HudLockNote.new()
+var _hits := HitCue.new()
 
 
 func _init(services: GameServices, cast: ScenarioCast) -> void:
@@ -178,6 +179,7 @@ func build_hud_input() -> HudInput:
 	input.projection = camera.get_camera_projection()
 	input.viewport_size = services.scene_root.get_viewport().get_visible_rect().size
 	input.cockpit = camera_rig.mode == CameraRig.Mode.COCKPIT
+	input.now_s = SimClock.now()
 	input.show_grid = bool(Settings.get_value(&"hud_targeting_grid"))
 	input.own_position = ship.global_position
 	input.own_basis = ship.global_basis
@@ -200,6 +202,10 @@ func build_hud_input() -> HudInput:
 	input.running_lights = ship.running_lights
 	input.assist = ship.assist_on
 	input.guns_ready = cannon.gate.capacitor == null or cannon.gate.capacitor.can_afford(1, SimClock.now())
+	input.covered = services.text_on_picture()
+	var radio: Rect2 = services.radio_plate()
+	if radio.has_area():
+		input.covered.append(radio)
 	input.screen_sizes = services.hud.screens.sizes() if services.hud.screens != null else {}
 	input.overlay_bottom_px = overlay.text_bottom_px() if overlay.visible else 0.0
 	var muzzles: Array[Node3D] = ship.get_muzzles()
@@ -218,6 +224,9 @@ func build_hud_input() -> HudInput:
 	input.own_spotted = Stealth.spotted(ship.flown_body().get_instance_id())
 	input.damage_layout = combatant.damageable.zones.layout
 	input.damage_zones = combatant.damageable.zone_severities()
+	_hits.watch(combatant.damageable)
+	input.hit_flash = _hits.flash(input.now_s)
+	input.hit_sides = _hits.sides(input.now_s)
 	input.god = DebugConsole.flags.invulnerable
 	var tank: FuelTank = ship.get_fuel_tank()
 	input.fuel_fraction = tank.fraction()
@@ -269,24 +278,10 @@ func build_hud_input() -> HudInput:
 	input.roster = services.wings.hud_roster()
 	input.roster_color = Factions.FRIENDLY_COLOR
 	input.ship_rows = services.own_ship.hud_rows()
-	input.ack_line = services.wings.ack_text()
-	if not services.docking.notice_text().is_empty():
-		input.ack_line = services.docking.notice_text()  # a docking's line (Control's offer, a wingman's call) takes the same place
-	if not cargo_bay.notice_text().is_empty():
-		input.ack_line = cargo_bay.notice_text()  # how a cargo visit ended
-	if not services.own_ship.notice_text().is_empty():
-		input.ack_line = services.own_ship.notice_text()  # an order to the capital's own turrets, or nothing to order
-	if not services.own_ship.power_text().is_empty():
-		input.ack_line = services.own_ship.power_text()  # the ship's one big gun: what it costs, and how long that lasts
+	input.ack_line = _loudest_line(input.radar_contacts)
 	input.prompt_line = services.interactions.prompt_line()
 	if input.prompt_line.is_empty():
 		input.prompt_line = services.welder.prompt() if services.welder.is_carried() else services.own_ship.hold_prompt()
-	var mines: String = MineMarks.warning(input.radar_contacts, combatant.faction, ship.global_position)
-	if not mines.is_empty():
-		input.ack_line = mines
-	var hazard: String = VortexHazard.warning(ship.flown_body(), tree)
-	if not hazard.is_empty():
-		input.ack_line = hazard  # sitting where a jump point is about to form: the loudest line
 	input.approach_cue = services.interactions.cue()
 	input.interact_progress = services.adapter.last.ui.interact_progress
 	if _cast.route_active():
@@ -299,6 +294,29 @@ func build_hud_input() -> HudInput:
 			input.waypoint_label = path.waypoint_label()
 			input.waypoint_key = "route:" + input.waypoint_label
 	return input
+
+
+# The one line under the status line: of everything that has something to say, the first of this list, loudest first.
+func _loudest_line(contacts: RadarContacts) -> String:
+	var services: GameServices = _services
+	var ship: Ship = services.ship
+	return first_said([
+		VortexHazard.warning(ship.flown_body(), ship.get_tree()),  # sitting where a jump point is about to form
+		MineMarks.warning(contacts, services.combatant.faction, ship.global_position),
+		services.own_ship.power_text(),  # the ship's one big gun: what it costs, and how long that lasts
+		services.own_ship.notice_text(),  # an order to the capital's own turrets, or nothing to order
+		services.cargo_bay.notice_text(),  # how a cargo visit ended
+		services.docking.notice_text(),  # Control's offer, a wingman's call
+		services.wings.ack_text(),
+	])
+
+
+## The first of `lines` that says anything, "" when none does.
+static func first_said(lines: PackedStringArray) -> String:
+	for line: String in lines:
+		if not line.is_empty():
+			return line
+	return ""
 
 
 # A tender's welder in a gun's place, and the ships that want it.

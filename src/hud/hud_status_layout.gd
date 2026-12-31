@@ -1,8 +1,7 @@
 class_name HudStatusLayout
 extends RefCounted
 ## The HUD's wing roster, a flown capital's systems in its place, acknowledgement and interaction lines, mission objectives and
-## protected ships: `HudLayout.compute` places them here. The sizes and colours stay on `HudLayout`; its `roster_tag`,
-## `prompt_frame`, `objective_text` and `escort_text` forward here.
+## protected ships: `HudLayout.compute` places them here. The sizes and colours stay on `HudLayout`.
 
 ## A roster row's short form of what a wingman is doing, by behaviour id.
 const ROSTER_TAGS: Dictionary = {"formation": "FORM", "attack": "ATK", "evade": "EVADE", "retreat": "RETREAT",

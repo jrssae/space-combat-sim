@@ -58,7 +58,7 @@ class CargoPodCraftTests(unittest.TestCase):
     def test_all_files_are_written_and_listed(self) -> None:
         names = sorted(p.name for p in self.dir_a.iterdir())
         maps = [f"cargo_pod_craft_{k}{s}.png{ext}" for k in ("albedo", "normal", "orm") for s in ("", "_low") for ext in ("", ".import")]
-        maps += [f"cargo_pod_craft_emissive.png{ext}" for ext in ("", ".import")]
+        maps += [f"cargo_pod_craft_emissive.png{ext}" for ext in ("", ".import")] + ["cargo_pod_craft.glb.import"]
         self.assertEqual(names, sorted(["hardpoints.json", "manifest.json", "cargo_pod_craft.glb", "cargo_pod_craft.mtl",
                                         "cargo_pod_craft.obj", *maps]))
         self.assertEqual(sorted(p.name for p in self.out_a.files), names)
@@ -176,12 +176,13 @@ class CargoPodCraftTests(unittest.TestCase):
         self.assertLessEqual(kinds, {"box", "capsule"}, "the hit volumes are boxes and capsules")
 
     # --- the moving arms -------------------------------------------------------------------------
-    def test_the_glb_is_skinned_with_one_surface(self) -> None:
+    def test_the_glb_is_skinned_and_only_its_nozzles_light_stands_apart(self) -> None:
         glb = read_glb(self.dir_a / "cargo_pod_craft.glb")
         names = [n["name"] for n in glb.doc["nodes"]]
         self.assertEqual(names[1:], ["root", "reach_r", "wrist_r", "jaw_up_r", "jaw_lo_r", "reach_l", "wrist_l", "jaw_up_l", "jaw_lo_l"])
         self.assertEqual(glb.doc["nodes"][0]["skin"], 0)
-        self.assertEqual(len(glb.doc["meshes"][0]["primitives"]), 1, "the arms add no draw call")
+        self.assertEqual([p.material for p in glb.primitives], ["hull", "drive"], "the arms add no draw call")
+        self.assertEqual(set(np.unique(glb.primitives[1].joints)), {0}, "no nozzle moves")
         joints = glb.primitives[0].joints
         self.assertEqual(set(np.unique(joints)), set(range(9)))
 

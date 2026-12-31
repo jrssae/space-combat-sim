@@ -58,7 +58,7 @@ var rows: Array[Dictionary] = []
 
 ## "+120 m/s" closing, "-40 m/s" opening.
 static func closing_text(closing_mps: float) -> String:
-	return "%+.0f m/s" % (0.0 if absf(closing_mps) < 0.5 else closing_mps)
+	return HudReadouts.closing_text(closing_mps)
 
 
 ## Whether a pilot doing `behaviour` is attacking the target it has selected. A ship that merely has the pilot

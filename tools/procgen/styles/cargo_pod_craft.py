@@ -46,7 +46,7 @@ def _materials() -> dict[str, Material]:
         glow = THROAT_GLOW if role == "nozzle_throat" else (0.0, 0.0, 0.0)
         strength = THROAT_STRENGTH if role == "nozzle_throat" else 0.0
         out[role] = Material(f"{PREFIX}_{role}", capture_albedo(hex_rgb), paneled=paneled, metallic=metallic, roughness=rough,
-                             emissive=glow, emissive_strength=strength)
+                             emissive=glow, emissive_strength=strength, drive=role == "nozzle_throat", drive_rest=0.0)
     return out
 
 

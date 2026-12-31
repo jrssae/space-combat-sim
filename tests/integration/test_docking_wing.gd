@@ -107,7 +107,7 @@ func _to_mouth(ship: Ship) -> float:
 func _roster(c: Combatant) -> Array[String]:
 	for row: Dictionary in main.wings.hud_roster():
 		if row["callsign"] == c.display_name:
-			return [str(row["behaviour"]), HudLayout.roster_tag(str(row["behaviour"]), str(row["target"]), bool(row["down"]))]
+			return [str(row["behaviour"]), HudStatusLayout.roster_tag(str(row["behaviour"]), str(row["target"]), bool(row["down"]))]
 	return ["", ""]
 
 

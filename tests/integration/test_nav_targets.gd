@@ -243,7 +243,7 @@ func test_the_gate_prompts_and_holds_only_within_two_km() -> void:
 	await _ticks(3)
 	assert_true(main.ship.targeting.select_id(gate.targetable.get_instance_id()))
 	await _ticks(1)
-	assert_eq(main.interactions.prompt_line(), "HOLD X / TAB / MOUSE 4: JUMP", "within 2 km: the buttons")
+	assert_eq(main.interactions.prompt_line(), "HOLD X: JUMP", "within 2 km: the buttons")
 	source.hold(InputAdapter.AUTOTRACK)
 	await _ticks(125)
 	source.release(InputAdapter.AUTOTRACK)
@@ -266,13 +266,13 @@ func test_a_bay_prompts_and_holds_only_within_its_reach() -> void:
 	assert_eq(far["peak"], 0.0, "no bar")
 	assert_eq(far["runs"], 0, "and nothing runs")
 	await _target(bay)
-	assert_eq(main.interactions.prompt_line(), "HOLD X / TAB / MOUSE 4: DOCK", "1.5 km: the buttons")
+	assert_eq(main.interactions.prompt_line(), "HOLD X: DOCK", "1.5 km: the buttons")
 	var near: Dictionary = await _hold_x(125)
 	assert_gt(near["peak"], 0.9, "the bar fills within reach")
 	assert_eq(near["runs"], 1)
 
 
-# M8-T18 (D84, AC14): the approach cue shows on the gate and both bays: on the status line (closing speed and state) and on the
+# M8-T18 (D84, AC14): the approach cue shows on the gate and both bays: on the status line (the state) and on the
 # target's box and panel (one HUD frame feeds both views). The cargo bay offers a Starfury nothing, so no cue there (M10-T101; a
 # cargo vessel's cue is in `test_cargo_bay`).
 func test_the_gate_and_both_bays_show_the_approach_cue() -> void:
@@ -292,7 +292,7 @@ func test_the_gate_and_both_bays_show_the_approach_cue() -> void:
 		if cue == null:
 			continue
 		assert_almost_eq(cue.closing_mps, 300.0, 15.0, "%s: closing at 300 m/s against its rest" % point.display_name)
-		assert_string_contains(main.interactions.prompt_line(), "m/s  %s" % cue.state_name(), "%s: on the status line" % point.display_name)
+		assert_string_contains(main.interactions.prompt_line(), " — %s" % cue.state_name(), "%s: on the status line" % point.display_name)
 		var frame: HudFrame = HudLayout.compute(main._build_hud_input())
 		assert_true(frame.cue_present, "%s: on the target's box and panel" % point.display_name)
 		assert_eq(DebugConsole.registry.read("interact.cue")["value"], cue.state_name(), "%s: the interact provider" % point.display_name)

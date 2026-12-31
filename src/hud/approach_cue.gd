@@ -5,8 +5,8 @@ extends RefCounted
 ## the target's rest, the reach and the ship's braking in; closing speed, time to reach, stopping distance, the closest approach on
 ## the present course and one state out. The braking maths is `StoppingDistance`'s, shared with the docking autopilot.
 
-enum State { ON_COURSE, BRAKE, OVERSHOOT, ADJUST_COURSE }
-const STATE_NAMES: Array[String] = ["ON COURSE", "BRAKE", "OVERSHOOT", "ADJUST COURSE"]
+enum State { ON_COURSE, BRAKE, OVERSHOOT, ADJUST_COURSE, STOPPED }
+const STATE_NAMES: Array[String] = ["ON COURSE", "BRAKE", "OVERSHOOT", "ADJUST COURSE", "STOPPED"]
 
 ## The pilot's reaction before the brake bites, s: flown at full speed first.
 const REACTION_S: float = 1.0
@@ -50,10 +50,10 @@ static func read(offset: Vector3, velocity: Vector3, reach: float, decel_mps2: f
 	var inside: bool = cue.distance_m <= reach
 	if cue.speed_mps < MIN_SPEED_MPS:
 		cue.closest_m = cue.distance_m
+		cue.state = State.STOPPED
 		if inside:
 			cue.entry_m = 0.0
 			cue.time_to_reach_s = 0.0
-			cue.state = State.ON_COURSE
 		return cue
 	var heading: Vector3 = velocity / cue.speed_mps
 	var along: float = heading.dot(offset)
@@ -105,15 +105,15 @@ func bar_mark() -> float:
 
 ## The readout on the target's box: `+450 m/s  BRAKE`.
 func readout_text() -> String:
-	return "%+.0f m/s  %s" % [closing_mps, state_name()]
+	return "%s  %s" % [HudReadouts.closing_text(closing_mps), state_name()]
 
 
-## What the status line adds after the interaction's prompt or status (`— +450 m/s  BRAKE: HOLD S`), from the brake's live
-## binding names; "" while the ship is at rest against the target.
+## What the status line adds after the interaction's prompt or status (`— BRAKE: HOLD S`), from the brake's live binding names; the speed
+## stands at the target's mark. "" while the ship is at rest against the target.
 func status_suffix(brake_buttons: String) -> String:
-	if speed_mps < MIN_SPEED_MPS:
+	if state == State.STOPPED:
 		return ""
-	var text: String = " — " + readout_text()
+	var text: String = " — " + state_name()
 	return text + ": HOLD " + brake_buttons if state == State.BRAKE and not brake_buttons.is_empty() else text
 
 

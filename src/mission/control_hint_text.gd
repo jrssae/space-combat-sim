@@ -17,20 +17,35 @@ static func line(check: ControlCheck, events_of: Callable = Callable()) -> Strin
 
 ## What to press for `check`: the pad's side, the keys' and the mouse's, each left out when it has none; "" when nothing is bound.
 static func bindings(check: ControlCheck, events_of: Callable = Callable()) -> String:
+	return _joined(check, _sides(check, events_of))
+
+
+## What to press for `check` on `device` alone; the other device's when this one cannot do it.
+static func on_device(check: ControlCheck, device: InputSource.Device, events_of: Callable = Callable()) -> String:
+	var sides: PackedStringArray = _sides(check, events_of)
+	var own: PackedStringArray = sides.slice(0, 1) if device == InputSource.Device.PAD else sides.slice(1)
+	var said: String = _joined(check, own)
+	return said if not said.is_empty() else _joined(check, sides)
+
+
+# The pad's side, the keys' and the mouse's, "" for one that cannot do it.
+static func _sides(check: ControlCheck, events_of: Callable) -> PackedStringArray:
 	var per_action: Array[Array] = []
 	for action: StringName in check.actions:
 		per_action.append(_events(action, events_of))
 	var with_way: bool = check.need_all or check.actions.size() == 1
-	var sides := PackedStringArray()
-	for side: String in [
+	return PackedStringArray([
 			_with_extra(_side(check, per_action, func(e: InputEvent) -> String: return BindingNames.pad_name(e, with_way)), check.pad_extra),
 			_with_extra(_side(check, per_action, BindingNames.key_name), check.keys_extra),
-			_side(check, per_action, BindingNames.mouse_name)]:
+			_side(check, per_action, BindingNames.mouse_name)])
+
+
+static func _joined(check: ControlCheck, sides: PackedStringArray) -> String:
+	var said := PackedStringArray()
+	for side: String in sides:
 		if not side.is_empty():
-			sides.append(side)
-	if sides.is_empty():
-		return ""
-	return String(_PRESS_WORDS.get(check.press, "")) + " / ".join(sides)
+			said.append(side)
+	return String(_PRESS_WORDS.get(check.press, "")) + " / ".join(said) if not said.is_empty() else ""
 
 
 ## Whether the player can do `check` at all: something is bound to it, or it names an input no action binds.

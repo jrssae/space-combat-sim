@@ -104,6 +104,8 @@ var _release_s: float = 0.0
 var _steady_s: float = 0.0
 # Time since its lane rule let it set off home.
 var _home_quiet_s: float = 0.0
+# How much of its last move was toward its nose: 1 nose first, -1 tail first.
+var _along: float = 1.0
 # Having let go, it backed off to its stage and waits there.
 var _parked: bool = false
 
@@ -195,6 +197,10 @@ func retarget(p_pod: FerryPod) -> void:
 ## The route it flies now (null before its first trip).
 func route() -> BotRoute:
 	return _route
+
+
+func nose_speed_mps() -> float:
+	return speed_mps * _along
 
 
 func is_visible() -> bool:
@@ -441,6 +447,7 @@ func _enter_hidden() -> void:
 
 
 func _pose() -> void:
+	var was: Vector3 = position
 	match phase:
 		Phase.HIDDEN:
 			var way: BotRoute = _way_out()
@@ -461,6 +468,8 @@ func _pose() -> void:
 			heading = pod.trip.bot_heading(crew_index)
 			up = pod.trip.bot_up(pod.s)
 			speed_mps = pod.speed_mps
+	if not position.is_equal_approx(was):
+		_along = (position - was).normalized().dot(heading)
 	if phase != Phase.CARRY:
 		up = Vector3.UP
 
