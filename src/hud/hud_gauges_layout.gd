@@ -108,7 +108,8 @@ static func _plates(f: HudFrame, s: float) -> Array[Rect2]:
 static func _values(input: HudInput, f: HudFrame) -> void:
 	f.hull_fraction = clampf(input.hull_fraction, 0.0, 1.0)
 	f.hull_color = HudLayout.hull_color(f.hull_fraction)
-	f.hull_lit = f.hull_fraction > LOW_HULL or fposmod(input.now_s * BLINK_HZ, 1.0) < 0.5
+	f.hull_low = f.hull_fraction <= LOW_HULL
+	f.hull_lit = not f.hull_low or fposmod(input.now_s * BLINK_HZ, 1.0) < 0.5
 	f.hull_word = ShipLife.word_of(input.hull_part)
 	f.hull_healable = clampf(input.hull_healable, 0.0, 1.0)
 	f.god = input.god

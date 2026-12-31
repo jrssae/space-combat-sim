@@ -1,0 +1,108 @@
+extends GutTest
+## What the HUD's painter puts on its canvas, part by part (`HudBrush.shapes`): a hull bar's level through a flash and in the blink, and what
+## is drawn over what.
+
+const VIEW := Vector2(1920.0, 1080.0)
+const SCREENS: Dictionary = {&"octagon": Vector2(560.0, 430.0), &"left": Vector2(500.0, 360.0), &"right": Vector2(500.0, 360.0)}
+
+
+class Canvas extends Control:
+	var painter: HudPainter = null
+	var frame: HudFrame = null
+	var surface: HudSurface = null
+
+	func _init() -> void:
+		painter = HudPainter.new(self)
+		painter.record_text = true
+
+	func _draw() -> void:
+		painter.paint(frame, surface)
+
+
+func _hud_input(cockpit: bool = false, view: Vector2 = VIEW) -> HudInput:
+	var input := HudInput.new()
+	input.viewport_size = view
+	input.projection = Projection.create_perspective(75.0, view.x / view.y, 0.05, 100000.0)
+	input.cockpit = cockpit
+	input.screen_sizes = SCREENS if cockpit else {}
+	input.own_wire = PlaceholderTexture2D.new()
+	return input
+
+
+func _target(at: Vector3, radius: float = 10.0) -> TargetReadout:
+	var target := TargetReadout.new()
+	target.id = 7
+	target.display_name = "Raider 1"
+	target.faction = Factions.RAIDERS
+	target.position = at
+	target.range_m = at.length()
+	target.bounding_radius = radius
+	target.hull_fraction = 0.8
+	return target
+
+
+# The painter after one real paint of `frame`, or of its screen `id`.
+func _painted(frame: HudFrame, id: StringName = &"") -> HudPainter:
+	var canvas := Canvas.new()
+	canvas.frame = frame
+	canvas.surface = frame if id.is_empty() else frame.screens[id]
+	canvas.size = canvas.surface.size
+	add_child_autofree(canvas)
+	canvas.queue_redraw()
+	await wait_process_frames(2)
+	return canvas.painter
+
+
+# The hull bar's parts by name, in both views.
+func _hull_bar(input: HudInput) -> Dictionary:
+	var frame: HudFrame = HudLayout.compute(input)
+	var painter: HudPainter = await _painted(frame, &"left" if input.cockpit else &"")
+	var rect: Rect2 = (frame.screens[&"left"] as HudSurface).hull_rect if input.cockpit else frame.hull_rect
+	var parts: Dictionary = {"whole": rect}
+	for shape: Dictionary in painter.shapes:
+		if (shape["rect"] as Rect2).position == rect.position and (shape["rect"] as Rect2).size.y == rect.size.y:
+			parts[shape["what"]] = shape
+	return parts
+
+
+func test_a_flash_whitens_what_is_left_of_the_hull_and_the_outline_never_the_lost_part() -> void:
+	for cockpit: bool in [false, true]:
+		var input: HudInput = _hud_input(cockpit)
+		input.hull_fraction = 0.6
+		input.hit_flash = 0.9
+		var parts: Dictionary = await _hull_bar(input)
+		var whole: Rect2 = parts["whole"]
+		assert_almost_eq((parts[&"flash"]["rect"] as Rect2).size.x, whole.size.x * 0.6, 0.01, "the level reads through steady fire")
+		assert_almost_eq((parts[&"flash"]["color"] as Color).a, 0.9, 0.01)
+		assert_eq(parts[&"edge"]["color"], HudLayout.hull_color(0.6).lerp(Color.WHITE, 0.9))
+		input.hit_flash = 0.0
+		parts = await _hull_bar(input)
+		assert_false(parts.has(&"flash"))
+		assert_eq(parts[&"edge"]["color"], HudLayout.hull_color(0.6))
+
+
+func test_a_nearly_lost_hulls_bar_blinks_along_its_whole_length() -> void:
+	for cockpit: bool in [false, true]:
+		var input: HudInput = _hud_input(cockpit)
+		input.hull_fraction = 0.2
+		input.now_s = 0.1
+		var lit: Dictionary = await _hull_bar(input)
+		assert_eq(lit[&"track"]["rect"], lit["whole"])
+		assert_almost_eq((lit[&"track"]["color"] as Color).a, 0.4, 0.01, "lit from end to end")
+		assert_almost_eq((lit[&"fill"]["rect"] as Rect2).size.x, (lit["whole"] as Rect2).size.x * 0.2, 0.01)
+		input.now_s = 0.35
+		var dark: Dictionary = await _hull_bar(input)
+		assert_almost_eq((dark[&"track"]["color"] as Color).a, 0.15, 0.01)
+		assert_eq((dark[&"fill"]["rect"] as Rect2).size.x, 0.0)
+		input.hull_fraction = 0.6
+		assert_almost_eq(((await _hull_bar(input))[&"track"]["color"] as Color).a, 0.15, 0.01, "a sound one's stays faint")
+
+
+func test_the_chase_views_gauges_are_at_full_strength_while_the_hull_is_nearly_lost() -> void:
+	var input: HudInput = _hud_input()
+	for share: float in [0.25, 0.1]:
+		input.hull_fraction = share
+		assert_eq(Hud.gauge_strength(HudLayout.compute(input)), 1.0)
+	input.hull_fraction = 0.26
+	assert_almost_eq(Hud.gauge_strength(HudLayout.compute(input)), float(Settings.get_value(&"hud_chase_opacity")), 1e-4)
+	assert_lt(Hud.gauge_strength(HudLayout.compute(input)), 1.0)

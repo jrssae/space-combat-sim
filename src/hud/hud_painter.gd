@@ -31,6 +31,8 @@ const SCREEN_LINE_PX: float = 15.0
 ## The size of the REF and ALT lines, layout px.
 const READOUT_PX: float = 17.0
 
+## The lost part of a nearly lost hull's bar while it is lit: solid enough that the bar blinks along its whole length.
+const LOW_TRACK_ALPHA: float = 0.4
 ## A hit draws the own wireframe this much brighter.
 const FLASH_GAIN: float = 4.0
 
@@ -51,6 +53,10 @@ var record_text: bool:
 var text_boxes: Array[Dictionary]:
 	get:
 		return _brush.text_boxes
+## And its gauges' parts, plates and arcs (`HudBrush.shapes`).
+var shapes: Array[Dictionary]:
+	get:
+		return _brush.shapes
 
 # What `painted` was picked from.
 var _listed: Array[StringName] = []
@@ -211,10 +217,9 @@ func _draw_hull_bar(f: HudFrame, surface: HudSurface, s: float, w: float) -> voi
 	var rect: Rect2 = surface.hull_rect
 	var inside: bool = surface.hull_word_inside
 	var caption: String = "  ".join(Array(["HULL", "" if inside else f.hull_word, "GOD" if f.god else ""]).filter(func(part: String) -> bool: return not part.is_empty()))
-	_brush.bar(rect, f.hull_fraction if f.hull_lit else 0.0, f.hull_color, w, f.hull_healable if f.hull_lit else 0.0)
-	if f.hit_flash > 0.0:
-		_canvas.draw_rect(rect, Color(1.0, 1.0, 1.0, f.hit_flash), true)
-	var color: Color = Color.WHITE if f.hull_fraction <= HudGaugesLayout.LOW_HULL else f.hull_color
+	_brush.bar(rect, f.hull_fraction if f.hull_lit else 0.0, f.hull_color, w, f.hull_healable if f.hull_lit else 0.0, f.hit_flash,
+			LOW_TRACK_ALPHA if f.hull_low and f.hull_lit else HudBrush.TRACK_ALPHA)
+	var color: Color = Color.WHITE if f.hull_low else f.hull_color
 	var size: float = surface.bar_caption_size * s
 	_brush.text(caption, rect.position - Vector2(0.0, CAPTION_ABOVE_PX * s), size, color)
 	if surface.hull_percent:

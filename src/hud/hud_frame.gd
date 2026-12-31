@@ -106,7 +106,8 @@ var hull_fraction: float = 1.0
 ## The part that sets the hull bar, "" while the hull does.
 var hull_word: String = ""
 var hull_color: Color = Factions.HUD_LINE_COLOR
-## False in the dark half of a nearly lost hull's blinking.
+## Nearly lost, and false in the dark half of the blinking that says so.
+var hull_low: bool = false
 var hull_lit: bool = true
 var hull_healable: float = 0.0
 var god: bool = false
