@@ -71,7 +71,7 @@
 10. The ship they are after says only what is true: no "engines out" while it still flies. (T322)
 11. If it runs to Babylon 5, it slows down in time and never hits the station. (T112)
 12. Weapon mode (V, D-pad Down) to missiles, select a raider 1 to 3 km off, and fire: one missile leaves the wing with each press, turns after the raider, and is gone from
-    under the wing. After six the guns are back. Docking at Babylon 5 fills them again. (T190)
+    under the wing. You can follow its flame until it strikes, from the cockpit too. After six the guns are back. Docking at Babylon 5 fills them again. (T190, T358)
 13. With the whole wing out: pause, Change ship, and pick Beta's livery. Alpha keeps its colors and goes to guard the station. Pick Alpha again: it comes back to you. (T315)
 14. Change to an Omega in the middle of your wing: nobody is hurt, and the wing goes home. Change back to the Thunderbolt: Control says that the wing launches, and all of it
     joins you after about two minutes. (T334)

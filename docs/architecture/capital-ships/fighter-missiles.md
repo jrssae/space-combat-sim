@@ -17,6 +17,12 @@ tools/procgen/parts/thunderbolt_missile.py   the round's model
   passes them by when none is left. A press of the trigger sends one at the selected target (none: straight ahead), 2 s apart at least; the guns
   stay quiet meanwhile, and after the last one until the trigger is let go. The HUD's charge line counts them.
 - **Drawn.** One multimesh, a round at each station still full, gone beyond 500 m.
+- **In flight** (`src/weapons/missile_shape.gd`; every guided round, a big ship's too). A weapon with a `plume_color` is drawn as a small finned body, lit by
+  the star, and its rocket's plume (`missile_plume.gdshader`): a glow at the nozzle that always faces the eye, a flame and a trail that fades over `trail_m`.
+  `plume_color` is an engine color of its people's ships. The body keeps its true size in every view; the glow is never smaller than 5 px in radius on a
+  screen 1080 lines high (`least_px`). The trail is no longer than the way flown, so it grows out of the tube. Body and plume are two surfaces of one mesh:
+  `BoltMesh` draws all rounds of a look with one multimesh and does nothing a round a frame. The plume lasts as long as the round's row: a strike or an
+  interceptor ends it in the same tick, else `lifetime_s`, which is longer than the way to `turret_range_m` takes.
 - **Full again.** By docking, the player's and a brain's alike, one rule for all (`MissileRack.docked`): Babylon 5's repair, a carrier's cradle (`CarrierPads.put_away`), a ship's
   collar or berth (`ShipDock`). Passing near does nothing. Craft that land in a hangar go back to the pool, and one out of the pool is a new ship (`Combatant.rearm`), as
   after a respawn. The console's `missiles refill` does the same. A capital ship's own tubes never fill again (Q486, [§22.7](weapons.md)).
@@ -24,4 +30,5 @@ tools/procgen/parts/thunderbolt_missile.py   the round's model
   none of its own still flying. A seeded draw then takes 10 to 35 % of those chances, each ship its own share. The same with any number of threads.
 - **Known gaps.** A ship in the low-attention tier launches none and keeps them. No sound at a launch: no missile in the game has one yet.
 - **Tests.** Rust `racked.rs`; GUT `test_missile_racks` (all six, empty, the switch, the dock, the HUD, interceptors),
-  `test_missile_docking` (Babylon 5, a berth, a pad, a recall), `test_missile_rack_threads`.
+  `test_missile_shape` (every guided weapon has a plume and is drawn until its end), `test_missile_plume_gpu` (seen from behind, the side and ahead out to its
+  range; needs a window), `test_missile_docking` (Babylon 5, a berth, a pad, a recall), `test_missile_rack_threads`.
