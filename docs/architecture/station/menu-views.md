@@ -8,8 +8,9 @@ launch (§20.8).
 - Six views (`MenuViewPick.IDS`): a walk through each wing's Cobra bay (`hall_alpha`, `hall_beta`, `hall_delta`, `hall_zeta`) and two
   station flybys (`season3`, `season4`). The launch draws the first (`Game.boot`) with a generator of its own, never the game's
   random numbers: a bay as often as a flyby (Q706), so one of the bays in 12.5 % of launches each and one of the flybys in 25 % each.
-- `MenuViewTurns` says what follows: bays and flybys alternate, so two bays never follow each other, and of each kind the one seen
-  longest ago is next. All six are seen in any eight turns, each flyby twice. A view that cannot be built is passed over for
+- `MenuViewTurns` says what follows: bays and flybys alternate, so two bays never follow each other. The bays come in rounds of all
+  four, shuffled at each launch and anew for each round, and a round never begins with the bay the last one ended with; the flybys
+  take turns, either of them first. The draw's own generator shuffles. The next view is always known, for the reading ahead. A view that cannot be built is passed over for
   another of its kind. `Game.menu_turns` outlives the menu: a player back from a mission finds the next view in turn.
   `--menu-view=<id>` or the console's `menuview <id>` keeps to one, which starts itself again at its end; `hall` is short for Alpha's.
   `MenuViews` (the front end's `%Backdrop`) builds it: a `MenuView` says how it is built, where its camera is, how it lights itself
@@ -39,8 +40,8 @@ launch (§20.8).
   bay: seven lamps in the light rig's seven omni slots (warm white over the row, red by the walls), a faint fill, the ambient
   capped (`SpaceEnvironment.hold_ambient`, given back when the menu goes); the blue and green panel lights dimmed on the
   backdrop's own material copy, the station in play keeping the shared one.
-- `HangarCamera` (pure): one slow loop, about 7 minutes; a view ends after one time round. Each bay begins elsewhere
-  (`HangarBackdrop.BEGINS`): Alpha on the catwalk, Beta on the floor, Delta halfway along the catwalk, Zeta with the pan up. The catwalk past the last fighter, looking 28 degrees in at the
+- `HangarCamera` (pure): one slow loop, about 7 minutes; a view ends after one time round. All four bays begin at the
+  start of the catwalk. The catwalk past the last fighter, looking 28 degrees in at the
   row; a descent beside that fighter; across the hall over the metal aft of the last bay door, close under its nose, the camera
   turning left round it and on to the row; the walk back 1.8 m up, on the metal between the doors'
   caution stripes and the wall, never over a door; a climb in front of the first fighter's nose. Toward its end a walk turns with

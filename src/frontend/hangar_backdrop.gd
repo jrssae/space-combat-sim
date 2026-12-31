@@ -3,7 +3,7 @@ extends MenuView
 ## The main menu's Cobra hall (Q182, Q183): the reference Babylon 5's Cobra hall under the top arm (`babylon5_station_ref`'s
 ## props: the hall, its lamps with the doors shut, the launch carriages with their arms and jaws, the shut door leaves) with one
 ## `wing`'s twelve real Starfuries hung from the carriages in their numbered livery, seen from `HangarCamera`'s slow loop. The
-## station's four arms are alike but for the wing in them, so one hall serves for all; each begins the loop elsewhere. Lit dark
+## station's four arms are alike but for the wing in them, so one hall serves for all. Lit dark
 ## and contrasty, as the show's Cobra bay: seven lamps through the light rig (all its omni slots, so none ever swaps), warm
 ## white over the row and red by the walls, short and steep so the dark stays between them; the key light a faint neutral fill
 ## and the ambient light capped low; the hall's blue and green panel lights dimmed and grayed on the backdrop's own copy of their
@@ -14,13 +14,6 @@ extends MenuView
 
 const ASSET_ID: String = "babylon5_station_ref"
 const FIGHTER: String = "starfury_aurora"
-## Where in the camera's loop each wing's view begins and, a full round later, ends: the leg, and how much of it is left out.
-const BEGINS: Dictionary[String, Array] = {
-	"alpha": [HangarCamera.Leg.CATWALK, 0.0],
-	"beta": [HangarCamera.Leg.FLOOR, 0.0],
-	"delta": [HangarCamera.Leg.CATWALK, 0.5],
-	"zeta": [HangarCamera.Leg.PAN_UP, 0.0],
-}
 ## The hall's props by kind (`station_ref_cobra_hall`): its box and fittings, its lamps as lit with the doors shut, the launch
 ## carriages, their arms and their jaws; and the door leaves (`door_leaf_*`).
 const HALL_KINDS: Array[String] = ["cobra_hall", "cobra_hall_white", "launch_carriage", "launch_arm", "launch_jaw_xpos", "launch_jaw_xneg"]
@@ -56,7 +49,6 @@ const PANEL_GRID: int = 128
 var wing: String = "alpha"
 
 var _camera: HangarCamera = null
-var _begins_s: float = 0.0  # into the camera's loop
 var _emitters: Array[LightEmitter] = []
 var _fighters: Array[MeshInstance3D] = []
 var _props: Array[MultiMeshInstance3D] = []
@@ -142,8 +134,6 @@ func _build_hall() -> bool:
 	var hall_z: Array = (cobra_arm.get("hall", {}) as Dictionary).get("z", [-106.5, 106.5])
 	var half: float = 0.5 * (float(hall_z[1]) - float(hall_z[0]))
 	_camera = HangarCamera.create(hang, Vector2(-half, half))
-	var begins: Array = BEGINS.get(wing, BEGINS["alpha"])
-	_begins_s = _camera.leg_time(begins[0] as HangarCamera.Leg, begins[1])
 	return true
 
 
@@ -173,11 +163,11 @@ func period() -> float:
 
 
 func leg_name() -> String:
-	return HangarCamera.LEG_NAMES[_camera.leg_at(_begins_s + _elapsed_s)] if _camera != null else ""
+	return HangarCamera.LEG_NAMES[_camera.leg_at(_elapsed_s)] if _camera != null else ""
 
 
 func camera_pose() -> Transform3D:
-	return _camera.pose(_begins_s + _elapsed_s) if _camera != null else Transform3D.IDENTITY
+	return _camera.pose(_elapsed_s) if _camera != null else Transform3D.IDENTITY
 
 
 ## The camera's loop (null before the hall is built).

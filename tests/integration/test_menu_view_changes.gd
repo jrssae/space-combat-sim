@@ -70,22 +70,25 @@ func test_the_views_follow_one_another_in_full_black() -> void:
 	var lamps: int = space.light_rig.candidate_count()
 	await _change(front)
 	assert_true(views.view() is StationFlyby)
-	assert_eq(front.menu_turns.current(), MenuViewPick.SEASON_3)
+	assert_eq(front.menu_turns.current(), views.id())
 	assert_eq(space.light_rig.candidate_count(), 0, "the hall's lamps are gone")
 	assert_true(space.scaled_space.has_sun())
 	assert_signal_emit_count(views, "cut", 1)
 	var nodes: int = front.find_children("*", "", true, false).size()
+	var ahead: StringName = front.menu_turns.following()[0]
 	await _change(front)
-	assert_eq((views.view() as HangarBackdrop).wing, "beta", "a bay again after the flyby, the next one")
+	assert_eq(views.id(), ahead, "the one that was read ahead")
+	assert_true(MenuViewPick.is_bay(ahead) and ahead != MenuViewPick.HALL_ALPHA, "another bay after the flyby")
 	assert_false(space.scaled_space.has_sun(), "no star in the hall")
 	assert_eq(space.light_rig.candidate_count(), lamps)
 	assert_almost_eq(space.key_star.light_energy, HangarBackdrop.FILL_ENERGY, 1e-4)
 	for _k: int in 7:
 		await _change(front)
-	assert_eq(views.id(), MenuViewPick.SEASON_3)
+	assert_true(views.view() is StationFlyby)
 	assert_eq(front.find_children("*", "", true, false).size(), nodes, "a round of the views leaves nothing behind")
-	assert_eq(seen, [MenuViewPick.SEASON_3, MenuViewPick.HALL_BETA, MenuViewPick.SEASON_4, MenuViewPick.HALL_DELTA, MenuViewPick.SEASON_3,
-			MenuViewPick.HALL_ZETA, MenuViewPick.SEASON_4, MenuViewPick.HALL_ALPHA, MenuViewPick.SEASON_3] as Array[StringName])
+	assert_eq(seen.size(), 9)
+	for id: StringName in MenuViewPick.IDS:
+		assert_true(seen.has(id), "%s had its turn" % id)
 	assert_eq(black_at_change.min(), 1.0, "each came in the dark")
 	assert_false(black.visible, "and nothing is left over the picture")
 
@@ -105,9 +108,10 @@ func test_a_view_asked_for_starts_itself_again() -> void:
 func test_a_view_that_cannot_be_built_is_passed_over() -> void:
 	var front: FrontEnd = await _front_end(MenuViewPick.HALL_ALPHA)
 	var views: MenuViews = front.backdrop()
-	views._next = MenuViewLoader.new(MenuViewPick.SEASON_3, _unbuildable())
+	var flybys: Array[StringName] = front.menu_turns.following().slice(0, 2)
+	views._next = MenuViewLoader.new(flybys[0], _unbuildable())
 	await _change(front)
-	assert_eq(views.id(), MenuViewPick.SEASON_4, "the other flyby, not a second bay")
+	assert_eq(views.id(), flybys[1], "the other flyby, not a second bay")
 
 
 func test_the_first_launch_builds_the_shaders_of_one_bay_for_all() -> void:

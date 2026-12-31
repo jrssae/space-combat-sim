@@ -121,19 +121,19 @@ func test_twelve_starfuries_hang_from_the_carriages_in_alpha_wings_numbered_live
 	assert_eq(numbers, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
 
 
-func test_each_bay_has_its_own_wing_and_begins_elsewhere() -> void:
+func test_each_bay_has_its_own_wing() -> void:
 	var section: Dictionary = MeshAssets.livery_section(HangarBackdrop.FIGHTER)
 	var arms: Array = MeshAssets.read_manifest(HangarBackdrop.ASSET_ID)["hardpoints"]["cobra_arm"]["arms"]
 	assert_eq(MenuViewPick.BAYS.size(), arms.size(), "a view for each of the station's arms")
 	var front: FrontEnd = await _front_end()
 	var paints: Dictionary = {}
-	var starts: Array[Vector3] = []
 	for id: StringName in MenuViewPick.BAYS:
 		var wing: String = MenuViewPick.wing_of(id)
 		assert_true(arms.any(func(arm: Dictionary) -> bool: return arm["wing"] == wing), "the station has a %s wing" % wing)
 		assert_true(front.backdrop().show_view(id))
 		var bay := front.backdrop().view() as HangarBackdrop
 		assert_eq(bay.fighters().size(), 12)
+		assert_eq(bay.leg_name(), "catwalk", "the same walk in each")
 		for k: int in 12:
 			var ship: MeshInstance3D = bay.fighters()[k]
 			var number: int = floori(k / 2.0) + 1 + (k % 2) * 6
@@ -143,12 +143,6 @@ func test_each_bay_has_its_own_wing_and_begins_elsewhere() -> void:
 			assert_eq(int(ship.get_instance_shader_parameter(&"livery_pattern")), livery.pattern_index)
 			assert_eq(ship.get_instance_shader_parameter(&"livery_primary"), Livery.shader_value(livery.primary))
 		paints[bay.fighters()[0].get_instance_shader_parameter(&"livery_primary")] = true
-		var start: Transform3D = bay.camera_pose()
-		for other: Vector3 in starts:
-			assert_gt(start.origin.distance_to(other), 10.0, "%s begins at a place of its own" % wing)
-		starts.append(start.origin)
-		bay.set_time(bay.period())
-		assert_true(bay.camera_pose().is_equal_approx(start), "one full round")
 	assert_eq(paints.size(), 4, "four colors")
 
 

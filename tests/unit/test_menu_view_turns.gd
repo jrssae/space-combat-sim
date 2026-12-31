@@ -1,12 +1,21 @@
 extends GutTest
-## Whose turn it is behind the main menu: from any beginning, bays and flybys alternate, all are seen before a bay repeats, and that
-## holds past a view that cannot be built and over a mission.
+## Whose turn it is behind the main menu: bays and flybys alternate whatever the order, the bays come in rounds of all four in an order
+## that is new each time, and that holds past a view that cannot be built and over a mission.
+
+const SEEDS: int = 200
 
 
+func _turns(first: StringName, from_seed: int) -> MenuViewTurns:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = from_seed
+	return MenuViewTurns.new(first, false, rng)
+
+
+# The views shown from the first on, `count` after it, passing over the `broken` ones.
 func _walk(turns: MenuViewTurns, count: int, broken: Array[StringName] = []) -> Array[StringName]:
 	var out: Array[StringName] = []
-	for _k: int in count:
-		for id: StringName in turns.following():
+	for k: int in count + 1:
+		for id: StringName in turns.opening():
 			if not broken.has(id):
 				turns.show(id)
 				out.append(id)
@@ -14,48 +23,73 @@ func _walk(turns: MenuViewTurns, count: int, broken: Array[StringName] = []) -> 
 	return out
 
 
-func test_two_bays_never_follow_each_other_and_all_are_seen() -> void:
-	for first: StringName in MenuViewPick.IDS:
-		for roll: float in [0.0, 0.3, 0.6, 1.0]:
-			var turns := MenuViewTurns.new(first, false, roll)
-			assert_eq(turns.opening()[0], first)
-			turns.show(first)
-			var seen: Array[StringName] = [first]
-			seen.append_array(_walk(turns, 24))
-			for k: int in range(1, seen.size()):
-				assert_ne(MenuViewPick.is_bay(seen[k]), MenuViewPick.is_bay(seen[k - 1]), "%s then %s" % [seen[k - 1], seen[k]])
-			for from: int in seen.size() - 8:
-				var round_of: Dictionary = {}
-				for id: StringName in seen.slice(from, from + 8):
-					round_of[id] = int(round_of.get(id, 0)) + 1
-				for id: StringName in MenuViewPick.IDS:
-					assert_eq(int(round_of.get(id, 0)), 1 if MenuViewPick.is_bay(id) else 2, "%s, from %s" % [id, first])
+static func _only(seen: Array[StringName], bays: bool) -> Array[StringName]:
+	return seen.filter(func(id: StringName) -> bool: return MenuViewPick.is_bay(id) == bays)
 
 
-func test_the_bays_come_in_their_order() -> void:
-	var turns := MenuViewTurns.new(MenuViewPick.HALL_DELTA)
-	turns.show(MenuViewPick.HALL_DELTA)
-	assert_eq(_walk(turns, 6), [MenuViewPick.SEASON_3, MenuViewPick.HALL_ZETA, MenuViewPick.SEASON_4, MenuViewPick.HALL_ALPHA,
-			MenuViewPick.SEASON_3, MenuViewPick.HALL_BETA] as Array[StringName])
+func test_bays_and_flybys_alternate_in_whole_rounds() -> void:
+	for from_seed: int in SEEDS:
+		var first: StringName = MenuViewPick.IDS[from_seed % MenuViewPick.IDS.size()]
+		var seen: Array[StringName] = _walk(_turns(first, from_seed), 32)
+		assert_eq(seen[0], first)
+		var wrong: PackedStringArray = []
+		for k: int in range(1, seen.size()):
+			if MenuViewPick.is_bay(seen[k]) == MenuViewPick.is_bay(seen[k - 1]):
+				wrong.append("%s then %s" % [seen[k - 1], seen[k]])
+		var bays: Array[StringName] = _only(seen, true)
+		for k: int in range(1, bays.size()):
+			if bays[k] == bays[k - 1]:
+				wrong.append("%s twice running" % bays[k])
+		for k: int in range(0, bays.size() - 3, 4):
+			for id: StringName in MenuViewPick.BAYS:
+				if not bays.slice(k, k + 4).has(id):
+					wrong.append("round %d without %s" % [k / 4, id])
+		var flybys: Array[StringName] = _only(seen, false)
+		for k: int in range(1, flybys.size()):
+			if flybys[k] == flybys[k - 1]:
+				wrong.append("%s twice running" % flybys[k])
+		assert_eq(wrong, PackedStringArray(), "seed %d: %s" % [from_seed, seen])
+
+
+func test_every_launch_and_every_round_has_an_order_of_its_own() -> void:
+	var orders: Dictionary = {}
+	var flybys_first: Dictionary = {}
+	var same_again: int = 0
+	for from_seed: int in SEEDS:
+		var seen: Array[StringName] = _walk(_turns(MenuViewPick.HALL_ALPHA, from_seed), 15)
+		var bays: Array[StringName] = _only(seen, true)
+		orders[str(bays.slice(0, 4))] = true
+		same_again += int(bays.slice(0, 4) == bays.slice(4, 8))
+		flybys_first[seen[1]] = int(flybys_first.get(seen[1], 0)) + 1
+	assert_eq(orders.size(), 6, "after Alpha the other three come in every order there is")
+	assert_lt(same_again, SEEDS / 5, "the next round is shuffled anew")
+	for id: StringName in MenuViewPick.FLYBYS:
+		assert_gt(int(flybys_first.get(id, 0)), SEEDS / 4, "%s is often the first" % id)
+
+
+func test_the_next_view_is_known_ahead() -> void:
+	var turns: MenuViewTurns = _turns(MenuViewPick.SEASON_4, 7)
+	turns.show(MenuViewPick.SEASON_4)
+	for _k: int in 20:
+		var ahead: StringName = turns.following()[0]
+		assert_eq(turns.following()[0], ahead, "asking changes nothing")
+		assert_eq(turns.opening()[0], ahead, "a player back from a mission sees it too")
+		turns.show(ahead)
 
 
 func test_a_view_that_cannot_be_built_leaves_the_bays_apart() -> void:
-	for broken: StringName in MenuViewPick.IDS:
-		var turns := MenuViewTurns.new(MenuViewPick.HALL_ALPHA)
-		turns.show(MenuViewPick.HALL_ALPHA)
-		var seen: Array[StringName] = _walk(turns, 12, [broken])
-		var bay_before: bool = true
-		for id: StringName in seen:
-			assert_ne(MenuViewPick.is_bay(id), bay_before, "without %s: %s" % [broken, seen])
-			bay_before = MenuViewPick.is_bay(id)
-
-
-func test_a_player_who_comes_back_sees_the_next_one() -> void:
-	var turns := MenuViewTurns.new(MenuViewPick.HALL_ALPHA)
-	turns.show(MenuViewPick.HALL_ALPHA)
-	assert_eq(turns.opening()[0], MenuViewPick.SEASON_3, "not a second bay")
-	turns.show(MenuViewPick.SEASON_3)
-	assert_eq(turns.opening()[0], MenuViewPick.HALL_BETA)
+	for from_seed: int in SEEDS:
+		var broken: StringName = MenuViewPick.IDS[from_seed % MenuViewPick.IDS.size()]
+		var seen: Array[StringName] = _walk(_turns(MenuViewPick.HALL_ALPHA, from_seed), 24, [broken])
+		var bays: Array[StringName] = _only(seen, true)
+		var wrong: int = 0
+		for k: int in range(1, seen.size()):
+			wrong += int(MenuViewPick.is_bay(seen[k]) == MenuViewPick.is_bay(seen[k - 1]))
+		for k: int in range(1, bays.size()):
+			wrong += int(bays[k] == bays[k - 1])
+		assert_eq(wrong, 0, "seed %d without %s: %s" % [from_seed, broken, seen])
+		for id: StringName in MenuViewPick.BAYS:
+			assert_true(id == broken or bays.has(id), "%s is seen" % id)
 
 
 func test_a_view_asked_for_stays() -> void:
@@ -64,3 +98,12 @@ func test_a_view_asked_for_stays() -> void:
 	turns.show(MenuViewPick.HALL_ZETA)
 	assert_eq(turns.opening(), [MenuViewPick.HALL_ZETA] as Array[StringName])
 	assert_eq(turns.following(), [MenuViewPick.HALL_ZETA] as Array[StringName])
+
+
+func test_the_order_leaves_the_games_random_numbers_alone() -> void:
+	seed(706)
+	var expected: int = randi()
+	seed(706)
+	_walk(MenuViewTurns.at_launch([]), 20)
+	assert_eq(randi(), expected)
+	randomize()
