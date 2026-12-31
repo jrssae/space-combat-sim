@@ -110,6 +110,15 @@ func _thanks() -> Array[String]:
 	return out
 
 
+func test_he_is_there_as_near_as_a_capital_encounter_counts_him_near() -> void:
+	await _start()
+	var capital: CapitalEncounters = await _capital("picket_attacked")
+	_beside(capital.groups[0].live_capitals()[0], Vector3(0.0, CapitalEventData.NEAR_M - 400.0, 0.0))
+	await _fly(1.5)
+	capital._decided(CapitalEventStory.WON)
+	assert_string_starts_with(_status(), "OBJECTIVE COMPLETE: ")
+
+
 func test_a_fight_won_without_him_is_not_his_and_near_its_enemy_he_is_in_it() -> void:
 	await _start()
 	var capital: CapitalEncounters = await _capital("picket_attacked")

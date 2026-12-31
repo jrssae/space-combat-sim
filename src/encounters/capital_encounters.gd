@@ -1,8 +1,8 @@
 class_name CapitalEncounters
 extends CommsOrders
 ## Free flight's capital encounters: warships that pass, stand by, hunt the player or fight each other near them, from the data the
-## pools file's `capital` names (`CapitalEventData`). A child of the `EncounterDirector`, running while it is on, on a clock of its own:
-## the smaller encounters come as they would without it.
+## pools file's `capital` names (`CapitalEventData`). A child of the `EncounterDirector`, running while it is on, on a clock of its own.
+## One that is due goes before the smaller raids (`leaves_room`).
 ##
 ## One at a time, and only while nothing else is in progress in free flight (`FreeFlightEvents`, which it tells when one with something for the
 ## player to do begins and when it is decided); the wait for the next runs from the end of the last. An event whose free flight switch is
@@ -30,6 +30,8 @@ const CHECK_S: float = 1.0
 ## With no clear place for an event that is due, it looks again this much later, s.
 const AGAIN_S: float = 48.0
 const AGAIN_CAPITAL_S: float = 15.0
+## A captain's next fight leaves this long after whatever was last in progress, s.
+const AFTER_EVENT_S: float = 20.0
 ## A beaten side leaves the field to the other this long before that goes too, s.
 const QUIET_S: float = 60.0
 ## A fleet that has not come by this long after its event's time never will: it is let go wherever the player is, so that nothing holds back
@@ -178,15 +180,20 @@ func _begin_due() -> void:
 		_nowhere = not _start_any()
 		if _nowhere:
 			due_in_s = AGAIN_CAPITAL_S if for_capital() else AGAIN_S  # nowhere is clear now: it looks again when the player has flown on
+		elif _next_set:
+			_wait_for_fight()  # the fights are switched off, and ships that pass came in the place of one
 	elif phase == Phase.WAITING and _passer_next and for_capital() and due_in_s > _room_s() and _is_quiet():
 		_passer_next = false
 		_start_passer()
 
 
-# Nothing else is in progress, but for a call for help that a capital's captain has not answered.
+# Nothing else is in progress, but for a call for help that a capital's captain has not answered; for him the last one's end is a moment ago.
 func _is_quiet() -> bool:
 	if not for_capital():
 		return director.is_quiet()
+	var past: Array[FreeFlightEvent] = director.events.past
+	if not past.is_empty() and SimClock.now() - past[-1].ended_s < AFTER_EVENT_S:
+		return false
 	return director.events.open.all(func(e: FreeFlightEvent) -> bool: return e == current)
 
 

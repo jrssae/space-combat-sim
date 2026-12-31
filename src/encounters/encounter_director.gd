@@ -340,6 +340,8 @@ func start(e: EncounterEvent) -> bool:
 	if types.is_empty():
 		return false
 	var target: Combatant = _raid_target(e) if e.kind == &"raid" and station == null else null
+	e.at_station = station != null  # what it goes for after all, whatever it was drawn for
+	e.at_civilian = target != null
 	send(e, types, station, target)
 	if station != null:
 		services.traffic.scramble_for_raid()

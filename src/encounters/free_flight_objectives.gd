@@ -16,7 +16,7 @@ const SPEAKER: StringName = &"control"
 const MOST: int = 3
 const MAYDAY_MOST_S: float = 240.0
 ## This near a ship that needs help, or one of its attackers, the player is there for it.
-const NEAR_M: float = 5000.0
+const NEAR_M: float = CapitalEventData.NEAR_M
 
 ## One has ended as `state` says, `done` or `failed`.
 signal settled(objective: EventObjective, state: StringName)
@@ -127,8 +127,8 @@ func check() -> void:
 		event.objectives.sort_custom(func(a: EventObjective, b: EventObjective) -> bool: return _away(a) < _away(b))
 
 
-# Whether the player takes part in `event`: he is near one of its raiders, an enemy of the ship `objective` is about or the ship `objective` is about, or has hit an enemy since it
-# began. Being near Babylon 5 is no help to it.
+# Whether the player takes part in `event`: he is near the ship `objective` is about or one of its enemies, or has hit an enemy since
+# it began. Being near Babylon 5 is no help to it.
 func _is_there(event: FreeFlightEvent, objective: EventObjective) -> bool:
 	if services.standing != null and services.standing.struck_foe_s >= event.since_s:
 		return true

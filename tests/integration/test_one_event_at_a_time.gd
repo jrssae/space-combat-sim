@@ -175,6 +175,54 @@ func test_a_call_for_help_he_does_not_answer_does_not_hold_it_up_either() -> voi
 	assert_eq(_events().open.size(), 1)
 
 
+func test_with_the_fights_switched_off_one_passer_comes_and_the_clock_runs_anew() -> void:
+	var capital: CapitalEncounters = await _captain()
+	var was: Dictionary = {}
+	for key: StringName in [&"encounters_enemy", &"encounters_allied"]:
+		was[key] = Settings.get_value(key)
+		Settings.set_value(key, false)
+	capital.due_in_s = 0.0
+	await _fly(10.0, func() -> bool: return capital.begun > 0)
+	assert_eq(capital.begun, 1)
+	assert_false(CapitalEventData.is_fight(capital.event), "%s" % capital.event.get("id", ""))
+	assert_between(capital.due_in_s, 175.0, 300.0)
+	await _fly(8.0)
+	assert_eq(capital.begun, 1, "no other in its place")
+	for key: StringName in was:
+		Settings.set_value(key, was[key])
+
+
+func test_a_fight_held_back_by_a_raid_leaves_a_moment_after_it() -> void:
+	var capital: CapitalEncounters = await _captain()
+	assert_true(_director().start(_raid(false, 2)))
+	capital.due_in_s = 0.0
+	await _fly(3.0)
+	assert_eq(capital.phase, CapitalEncounters.Phase.WAITING, "the raid holds it back")
+	for c: Combatant in _director().alive():
+		c.damageable.kill()
+	_events().end(_events().now(), FreeFlightEvent.WON)
+	await _fly(CapitalEncounters.AFTER_EVENT_S - 3.0)
+	assert_eq(capital.phase, CapitalEncounters.Phase.WAITING, "Control has just said that he is clear")
+	await _fly(8.0, func() -> bool: return capital.phase == CapitalEncounters.Phase.PLAYING)
+	assert_eq(capital.phase, CapitalEncounters.Phase.PLAYING)
+
+
+func test_a_raid_is_named_after_what_it_goes_for() -> void:
+	main = await _make_main(true)
+	DebugConsole.flags.invulnerable = true
+	assert_true(_director().start(_raid(true, 2)))
+	assert_null(_events().now().subject, "no civilian is in reach")
+	assert_string_contains(_events().now().summary(), "at the player")
+	_events().clear()
+	_director().release_all()
+	main.ship.reset_to(Transform3D(Basis.IDENTITY, main.ship.global_position + Vector3(0.0, 60000.0, 0.0)))
+	var raid: EncounterEvent = _raid(false, 2)
+	raid.at_station = true
+	assert_true(_director().start(raid))
+	assert_eq(_events().now().kind, FreeFlightEvent.RAID, "Babylon 5 is too far off")
+	assert_string_contains(_events().now().summary(), "at the player")
+
+
 func test_a_fight_is_always_among_the_built_for_a_captain() -> void:
 	var capital: CapitalEncounters = await _captain()
 	assert_true(capital._built.any(capital._is_built_fight), str(capital.built_ids()))

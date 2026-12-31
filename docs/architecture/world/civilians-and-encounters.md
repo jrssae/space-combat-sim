@@ -156,7 +156,7 @@ tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/f
   comes with its radio call, the nearest first, at most three; when it ends the HUD's status line says `OBJECTIVE COMPLETE` or `FAILED`
   for 6 s. None is for a side hostile to the player or to a friend of his. A call for help with no event in progress is an event of its own,
   over when the ship is lost, safe, or unhurt for 30 s, at most 4 minutes, and then without a word. A ship or station that came through counts as
-  done only when the player took part (`EventObjective.joined`: within 5 km of the ship or a raider, or he hit an enemy); the ship then thanks him. A capital encounter's enemies count as raiders do.
+  done only when the player took part (`EventObjective.joined`: within 6 km (`CapitalEventData.NEAR_M`) of the ship or a raider, or he hit an enemy); the ship then thanks him. A capital encounter's enemies count as raiders do.
 - **Every raid is called** (`FreeFlightCalls`). Control says that raiders come for the player and how far off, or which civilian they are after
   ("PROTECT <ship>" is then the objective; a raid on the player alone is a call only), and how it ended. A raid that has destroyed
   the player's ship goes on, for its raiders wait for the next one; it is over once they are gone, and lost. Babylon 5 counts as under attack only while a raid

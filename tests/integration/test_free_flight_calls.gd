@@ -110,7 +110,7 @@ func test_a_raid_that_shot_him_down_goes_on_until_its_raiders_are_gone_and_is_lo
 	await _fly(EncounterWatch.OUT_S + 5.0, func() -> bool: return _events().is_free())
 	assert_eq(event.how, FreeFlightEvent.LOST, "never won")
 	await _fly(20.0, func() -> bool: return not _line(&"raid_over").is_empty())
-	assert_string_ends_with(_line(&"raid_over"), "Babylon Control. The raiders have left. You are clear.")
+	assert_string_ends_with(_line(&"raid_over"), "Babylon Control. No more raiders on our scopes. You are clear.")
 
 
 func test_raiders_far_from_his_next_ship_are_not_gone() -> void:

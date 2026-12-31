@@ -27,7 +27,7 @@
  },
  "over": {
   "player_won": "{you}, Babylon Control. No more raiders on our scopes. You are clear.",
-  "player_lost": "{you}, Babylon Control. The raiders have left. You are clear.",
+  "player_lost": "{you}, Babylon Control. No more raiders on our scopes. You are clear.",
   "player_over": "{you}, Babylon Control. Raiders are still about. Stay alert.",
   "civilian_won": "All craft, Babylon Control. The raid is over. {ship} is safe.",
   "civilian_lost": "All craft, Babylon Control. We have lost {ship}.",

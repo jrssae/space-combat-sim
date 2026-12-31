@@ -89,7 +89,8 @@ checks them.
 - **When.** The first after 4 to 6 minutes, then 7 to 13 minutes from the end of the last, drawn from the session's seed. While the player flies a
   capital the file's `capital_pilot` is the pace: a fight after 1 to 2 minutes, then one 3 to 5 minutes from when the last was decided, whoever passes
   between them, and no raid begins in the last `raid_room_s` before it (Q678). Before every second fight, on average, ships that only pass come too; those still
-  about when the fight is due leave while it goes on (`CapitalLeavers`), and a call for help the player has not answered ends then. One at a time,
+  about when the fight is due leave while it goes on (`CapitalLeavers`), and a call for help the player has not answered ends then. It leaves
+  20 s after whatever was last in progress; with the fights switched off ships that pass come at its pace. One at a time,
   and never while a raid is in progress (`FreeFlightEvents`). Each follows one of the page's three switches.
 - **Where** (`CapitalEventPlaces`, `CapitalEventSpot`). 12 to 18 km from the player, up to 26 km when nothing nearer is clear. Enemies of EarthForce start at
   least 20 km from Babylon 5, others clear of its hull by 5 km; all keep 5 km from the gate, unless they come through it, and none
