@@ -78,6 +78,10 @@ version="$(project_version "${ROOT}/project.godot")"
 mkdir -p "${stage}/dmg"
 scs_clone_tree "${APP}" "${stage}/dmg/$(basename "${APP}")"
 ln -s /Applications "${stage}/dmg/Applications"
+# The mounted volume shows the app's icon: the file, and the folder's "has a custom icon" flag. A DMG without it is still good.
+if ! { cp "${APP}/Contents/Resources/icon.icns" "${stage}/dmg/.VolumeIcon.icns" && xcrun SetFile -a C "${stage}/dmg"; }; then
+    echo "sign_macos.sh: no volume icon on the DMG (it needs the app's icon.icns and Xcode's SetFile)" >&2
+fi
 rm -f "${DMG}"
 start="${SECONDS}"
 hdiutil create -quiet -volname "B5 Space Combat Sim" -srcfolder "${stage}/dmg" -fs HFS+ -format ULFO "${DMG}"

@@ -73,10 +73,10 @@ milestone numbers D9.1 to D9.8, since D9 is already taken above; D13 carries the
 | Package | Contents | Made by |
 |---|---|---|
 | Linux export | `build/release/`: `B5-Space-Combat-Sim.x86_64` (pack embedded) and `libscs_native.so` | `build_release.sh` |
-| Linux tarball | `B5-Space-Combat-Sim-<version>-linux-x86_64.tar.gz`: the two files in one folder | `pack_linux_release.sh` |
+| Linux tarball | `B5-Space-Combat-Sim-<version>-linux-x86_64.tar.gz`: the two files and the icon (`space-combat-sim.png`) in one folder | `pack_linux_release.sh` |
 | Linux AppImage (T18) | `B5-Space-Combat-Sim-<version>-x86_64.AppImage`: the two files, `AppRun`, the `.desktop` file and the icon; no system library | `build_appimage.sh` |
 | Windows zip | `B5-Space-Combat-Sim-<version>-windows-x86_64.zip`, flat: `.exe`, `.console.exe`, `.pck`, `scs_native.dll` | `build_release.sh` under Git Bash |
-| Windows installer (T329, releases only) | `B5-Space-Combat-Sim-<version>-windows-x86_64-setup.exe` (Inno Setup): the zip's four files, `LICENSE.txt`, `DISCLAIMER.txt` and `installed-files.txt`; per user into `%LOCALAPPDATA%\Programs`, no administrator rights; an upgrade deletes what the old list names and the new one does not; `user://` is never touched | `build_windows_installer.sh` |
+| Windows installer (T329, releases only) | `B5-Space-Combat-Sim-<version>-windows-x86_64-setup.exe` (Inno Setup): the zip's four files, `LICENSE.txt`, `DISCLAIMER.txt` and `installed-files.txt`; per user into `%LOCALAPPDATA%\Programs` or the folder the player picks, no administrator rights; the Start menu and desktop shortcuts are the player's choice; an upgrade deletes what the old list names and the new one does not; `user://` is never touched | `build_windows_installer.sh` |
 | macOS DMG (T28, T30) | `B5-Space-Combat-Sim-<version>-macos-arm64.dmg`, volume "B5 Space Combat Sim": `B5 Space Combat Sim.app` and an Applications link | `build_release.sh`, `sign_macos.sh` on the M1 |
 
 The name shown on every OS is "B5 Space Combat Sim" (`AppIdentity.DISPLAY_NAME`, the window title; the export presets' product name and bundle name; the `.desktop` `Name`). `application/config/name` stays `space-combat-sim`, so `user://` keeps its folder (Q14).
@@ -100,6 +100,13 @@ A Mac's first launch compiles every shader (M10-T120; measured in `docs/research
 - **The queue** (§18.3) draws only what the game uses.
 
 Linux and Windows keep the engine's defaults; the queue, its screen and the quit (§18.3) are the same there.
+
+**The icon** is one asset, `app_icon` (`icon.ico`, `icon.png`), everywhere (T329). An exe, its console wrapper, the shortcuts and the
+installer: the preset's `application/icon` and `SetupIconFile`. The running window and its taskbar entry: `config/icon` and, on
+Windows, `config/windows_native_icon` in `project.godot`; without them Godot shows its own icon and prints nothing. The export packs
+`config/icon` whatever the filters say, but the `.ico` only by the Windows preset's include filter. On Linux the AppImage's `.desktop`
+entry names the window's class (`StartupWMClass`), so a desktop that ignores a window's own icon finds it once the AppImage is
+integrated; a bare executable cannot hold one. On macOS the bundle's `icon.icns` serves Finder and the Dock, and the DMG's volume.
 
 ### §23.6 Keeping both platforms green (M9-T19)
 
@@ -139,7 +146,7 @@ The rules behind `CLAUDE.md`'s "Platforms" section:
   (`packaging/windows/installer.iss`, pinned by `scripts/setup_innosetup.sh`), and `scripts/installer_smoke.sh` installs,
   smokes, installs over and removes it (§23.5). Only `release.yml` builds it; CI's pushes keep to the zip.
 - **Releases from a tag (M9-T17, D9.8):** `scripts/pack_linux_release.sh` packs the Linux export as
-  `B5-Space-Combat-Sim-<version>-linux-x86_64.tar.gz` (the executable and `libscs_native.so` side by side in one folder).
+  `B5-Space-Combat-Sim-<version>-linux-x86_64.tar.gz` (the executable, `libscs_native.so` and the icon side by side in one folder).
   A pushed tag `v<version>` runs `.github/workflows/release.yml`: `scripts/check_release_tag.sh` insists the tag is `v` plus
   `application/config/version`, both packages are built and smoked, `scripts/check_glibc_floor.sh` holds the Linux binaries to
   glibc 2.35 (the build runner's), `scripts/release_checksums.sh` refuses a file of 2 GB or more and writes `SHA256SUMS`, and a

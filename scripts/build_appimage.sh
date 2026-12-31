@@ -45,6 +45,8 @@ exec "${here}/usr/bin/B5-Space-Combat-Sim.x86_64" "$@"
 RUN
 chmod 755 "${dir}/AppRun"
 
+# StartupWMClass is the name the game's window gives itself (config/name in project.godot): by it a desktop shows this entry's
+# icon for the running game, also where a window may not bring its own.
 cat > "${dir}/space-combat-sim.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
@@ -54,6 +56,7 @@ Exec=B5-Space-Combat-Sim.x86_64
 Icon=space-combat-sim
 Categories=Game;Simulation;
 Terminal=false
+StartupWMClass=space-combat-sim
 X-AppImage-Version=${version}
 DESKTOP
 if command -v desktop-file-validate > /dev/null 2>&1; then

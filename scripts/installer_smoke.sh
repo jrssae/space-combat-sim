@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Installs the Windows installer as a player would, silently, and checks: the installed game passes release_smoke.sh; a
-# second install over it removes a file the older version had and keeps a file of the player's own; removal takes the
-# program folder and the shortcuts and leaves the saves (user://). Usage: installer_smoke.sh <setup.exe>
+# Installs the Windows installer as a player would, silently, and checks: the installed game passes release_smoke.sh; each
+# shortcut is there when ticked and gone when not, also one an earlier install made; an install over it removes a file the
+# older version had and keeps a file of the player's own; removal takes the program folder and the shortcuts and leaves the
+# saves (user://). Usage: installer_smoke.sh <setup.exe>
 # Windows (Git Bash) as it is. On Linux with WINEPREFIX set it runs under Wine, a local trial that says nothing about real
-# Windows. It removes the game at the end, so it refuses a machine that already has it installed.
+# Windows; keep the prefix out of Godot's sight (a .gdignore above it), since it links to every drive of the machine.
+# It removes the game at the end, so it refuses a machine that already has it installed.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "${ROOT}/scripts/lib_platform.sh"
@@ -50,7 +52,15 @@ installed_files_are_there() {
     while IFS= read -r f; do
         [[ -z "${f}" || -s "${app}/${f}" ]] || die "$1: ${app}/${f} is missing"
     done < <(tr -d '\r' < "${ROOT}/packaging/windows/installed-files.txt")
-    [[ -f "${menu}" ]] || die "$1: no Start menu entry at ${menu}"
+}
+
+# shortcuts_are <what> <Start menu: yes|no> <desktop: yes|no>
+shortcuts_are() {
+    local got_menu=no got_desktop=no
+    [[ ! -e "${menu}" ]] || got_menu=yes
+    [[ ! -e "${shortcut}" ]] || got_desktop=yes
+    [[ "${got_menu} ${got_desktop}" == "$2 $3" ]] \
+        || die "$1: Start menu shortcut ${got_menu}, desktop shortcut ${got_desktop}; expected $2 and $3"
 }
 
 mkdir -p "${saves}"
@@ -58,7 +68,7 @@ echo "a player's save" > "${marker}"
 
 silent install "${SETUP}"
 installed_files_are_there "install"
-[[ ! -e "${shortcut}" ]] || die "install: a desktop shortcut appeared without being asked for"
+shortcuts_are "install" yes no
 
 # The console wrapper, since the game exe prints nothing to a pipe; under Wine it is the other way around.
 if is_windows; then
@@ -78,8 +88,10 @@ silent install-over "${SETUP}" /TASKS=desktopicon
 installed_files_are_there "install over"
 [[ ! -e "${app}/old_version_only.dll" ]] || die "install over: the old version's file is still there"
 [[ -f "${app}/players_own_file.txt" ]] || die "install over: the player's own file is gone"
-[[ -f "${shortcut}" ]] || die "install over: no desktop shortcut though it was asked for"
+shortcuts_are "install over, desktop only" no yes
 rm -f "${app}/players_own_file.txt"
+silent install-again "${SETUP}" /TASKS=startmenuicon,desktopicon
+shortcuts_are "install again, both" yes yes
 
 silent remove "${app}/unins000.exe"
 # The uninstaller runs from a copy of itself, which may still be deleting the last of it.
@@ -88,8 +100,7 @@ for _ in $(seq 1 60); do
     sleep 1
 done
 [[ ! -e "${app}" ]] || die "removal: ${app} is still there: $(ls "${app}" | head -5 | tr '\n' ' ')"
-[[ ! -e "${menu}" ]] || die "removal: the Start menu entry is still there"
-[[ ! -e "${shortcut}" ]] || die "removal: the desktop shortcut is still there"
+shortcuts_are "removal" no no
 [[ -f "${marker}" ]] || die "removal: the saves folder lost ${marker}"
 rm -f "${marker}"
 rm -rf "${work}"
