@@ -39,8 +39,8 @@ launch (§20.8).
   bay: seven lamps in the light rig's seven omni slots (warm white over the row, red by the walls), a faint fill, the ambient
   capped (`SpaceEnvironment.hold_ambient`, given back when the menu goes); the blue and green panel lights dimmed on the
   backdrop's own material copy, the station in play keeping the shared one.
-- `HangarCamera` (pure): one slow loop, about 7 minutes; a view ends after one time round. Each bay begins elsewhere
-  (`HangarBackdrop.BEGINS`): Alpha on the catwalk, Beta on the floor, Delta halfway along the catwalk, Zeta with the pan up. The catwalk past the last fighter, looking 28 degrees in at the
+- `HangarCamera` (pure): one slow loop, about 7 minutes; a view ends after one time round. All four bays begin at the
+  start of the catwalk. The catwalk past the last fighter, looking 28 degrees in at the
   row; a descent beside that fighter; across the hall over the metal aft of the last bay door, close under its nose, the camera
   turning left round it and on to the row; the walk back 1.8 m up, on the metal between the doors'
   caution stripes and the wall, never over a door; a climb in front of the first fighter's nose. Toward its end a walk turns with

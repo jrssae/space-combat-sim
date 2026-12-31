@@ -9,7 +9,7 @@
 1. The game starts with no debug text in the corner. F3 shows it, F3 again hides it, and it is off again at the next start. (T352)
 2. Start the game a few times, or type `menuview hall` in the console on the main menu. The hall with Alpha's Starfuries is behind the menu, and the camera turns to keep the
    nearest Starfury in view. It never stares at a wall, and the menu stays easy to read. (T262) `menuview hall_beta`, `hall_delta`, and `hall_zeta` show the other three
-   wings' bays, each in its own colors, and the walk begins at another place in each. (T358)
+   wings' bays, each in its own colors and with the same walk. (T358)
 3. The view behind the menu changes from start to start. `menuview season3` shows the flight round Babylon 5 after the third season's titles.
    `menuview season4` shows the fourth season's: it dives from above, skims back and forth over the spine, and leaves past the station's end, 20 to 50 % faster than the other. Both look
    like the show. (T339)
