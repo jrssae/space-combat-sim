@@ -6,17 +6,23 @@ extends RefCounted
 const STATION: String = "babylon5_station"
 
 
-## The weapons of every armed hull, `{weapon id: [hull ids]}`, in the catalogue's order. What has no `WeaponSpec` (a planned weapon) is
-## in `missing` instead.
+## The weapons of every armed hull, `{weapon id: [hull ids]}`, in the catalogue's order; one that looks different from one hull is there
+## as `weapon@hull` too. What has no `WeaponSpec` (a planned weapon) is in `missing` instead.
 static func carriers() -> Dictionary:
 	var out: Dictionary = {}
 	for hull: StringName in ShipCatalog.data().ids():
 		for weapon: String in weapons_of(hull):
-			if WeaponSpec.of_weapon(StringName(weapon)) != null:
-				_add(out, weapon, String(hull))
+			var spec: WeaponSpec = WeaponSpec.of_weapon(StringName(weapon))
+			if spec != null:
+				_add(out, weapon if CapitalData.spec_on(String(hull), weapon) == spec else "%s@%s" % [weapon, hull], String(hull))
 	for weapon: String in StationGrid.TURRETS.values():
 		_add(out, weapon, STATION)
 	return out
+
+
+## The spec behind a name of `carriers`.
+static func spec_of(weapon: String) -> WeaponSpec:
+	return CapitalData.spec_on(weapon.get_slice("@", 1), weapon.get_slice("@", 0)) if weapon.contains("@") else WeaponSpec.of_weapon(StringName(weapon))
 
 
 ## The weapons hulls name that have no spec yet, `{weapon id: [hull ids]}`.

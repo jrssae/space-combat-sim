@@ -26,6 +26,8 @@ const DEFAULT_JUMP_HOLD_S: float = 25.0
 static var _data: Dictionary = {}
 static var _loaded: bool = false
 static var _weapons: Dictionary = {}
+## The specs of shots a hull has its own look for, by "weapon@hull".
+static var _own_specs: Dictionary[String, WeaponSpec] = {}
 static var _hulls: Dictionary = {}
 static var _weapons_loaded: bool = false
 
@@ -224,6 +226,40 @@ static func aim_cone_deg(hull_id: String, weapon: String) -> float:
 	return float((hull_entry(hull_id).get("aim_cones", {}) as Dictionary).get(weapon, 0.0))
 
 
+## Weapon `weapon`'s spec as hull `hull_id` fires it: the weapon's own, or one that differs from it in its look alone where the hull's
+## loadout gives it one (`shot_looks`). Null for a weapon without a spec.
+static func spec_on(hull_id: String, weapon: String) -> WeaponSpec:
+	var spec: WeaponSpec = WeaponSpec.of_weapon(StringName(weapon))
+	var look: Dictionary = (hull_entry(hull_id).get("shot_looks", {}) as Dictionary).get(weapon, {})
+	if spec == null or look.is_empty():
+		return spec
+	var key: String = "%s@%s" % [weapon, hull_id]
+	if not _own_specs.has(key):
+		var own := spec.duplicate() as WeaponSpec
+		own.bolt_material = load("res://assets/materials/%s.tres" % look["material"]) as Material
+		own.bolt_color = _look_color(look)
+		own.bolt_light_m = float(look.get("light_m", 0.0))
+		own.bolt_light_energy = float(look.get("light_energy", 0.0))
+		_own_specs[key] = own
+	return _own_specs[key]
+
+
+## The colors hulls give their own shots, each once (`WeaponSpec.known_bolt_colors` has the weapons').
+static func own_shot_colors() -> Array[Color]:
+	_read_loadouts()
+	var out: Array[Color] = []
+	for hull: Variant in _hulls:
+		for look: Dictionary in ((_hulls[hull] as Dictionary).get("shot_looks", {}) as Dictionary).values():
+			if not out.has(_look_color(look)):
+				out.append(_look_color(look))
+	return out
+
+
+static func _look_color(look: Dictionary) -> Color:
+	var rgb: Array = look["color"]
+	return Color(rgb[0], rgb[1], rgb[2])
+
+
 ## Whether hull `hull_id` may go through a jumpgate, its size aside (its loadout's `uses_gates`, true when it says nothing).
 static func uses_gates(hull_id: StringName) -> bool:
 	return bool(hull_entry(String(hull_id)).get("uses_gates", true))
@@ -258,6 +294,7 @@ static func _read_loadouts() -> void:
 	_weapons_loaded = true
 	_weapons = {}
 	_hulls = {}
+	_own_specs = {}
 	var parsed: Variant = JsonFile.read_if_any(LOADOUTS_PATH)
 	if parsed is Dictionary and (parsed as Dictionary).get("weapons") is Dictionary:
 		_weapons = (parsed as Dictionary)["weapons"]

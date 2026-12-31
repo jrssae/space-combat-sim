@@ -84,7 +84,7 @@ func build_station_hosts(scenario: Dictionary) -> void:
 
 # The first hit and the first volley of a session cost nothing to build: every weapon color's impact flash is made now.
 func _warm_flashes() -> void:
-	ImpactFlash.warm(WeaponSpec.known_bolt_colors())
+	ImpactFlash.warm(WeaponSpec.known_bolt_colors() + CapitalData.own_shot_colors())
 	var flashes: MuzzleFlashPool = MuzzleFlashPool.attach(_services.world)
 	if flashes != null:
 		flashes.warm()
