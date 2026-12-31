@@ -63,12 +63,12 @@ static func systems(ship: CapitalShip, turrets: TurretOrders.Order, target: Stri
 
 ## The entry that fades `ship` out; called, the page that has it go now or stay; on its way, the order to stay.
 static func fade_entry(ship: CapitalShip, fade: Dictionary) -> Dictionary:
-	var out: Dictionary = {"label": "FADE OUT", "sub": "and come back", "detail": ("Calls your fighters, gets" if LeaveAtOnce.waits(ship) else "Gets") + " away from enemy warships, then fades",
+	var out: Dictionary = {"label": "FADE TO HYPERSPACE", "sub": "and come back", "detail": ("Calls your fighters, gets" if LeaveAtOnce.waits(ship) else "Gets") + " away from enemy warships, then fades to hyperspace",
 			"payload": payload(ship, FADE, FADE_OUT)}
 	match int(fade.get("stage", OwnFade.Stage.HERE)):
 		OwnFade.Stage.CALLED:
 			out.erase("payload")
-			out.merge({"sub": "called", "detail": "It goes once its fighters are close", "page": {"title": "FADE OUT", "entries": [
+			out.merge({"sub": "called", "detail": "It goes once its fighters are close", "page": {"title": "FADE TO HYPERSPACE", "entries": [
 				{"label": "GO NOW", "sub": crew_text(fade), "detail": "Those near the ship as it fades come along", "payload": payload(ship, FADE, FADE_OUT)},
 				{"label": "CALL IT OFF", "sub": "", "detail": "The ship stays; the wings get their orders back", "payload": payload(ship, FADE, FADE_STAY)},
 			] as Array[Dictionary]}}, true)

@@ -11,7 +11,7 @@
 2. In the Sharlin: launch and recall her Nials from the comms menu. The three leaves of the bay door open before the first one leaves, and shut after the last one is in. (T284)
 3. Open the Sharlin's own jump point: YOUR SHIP, JUMP POINT. From outside, on the way in and out, no part of the ship sticks out through the vortex. (T209)
 4. Open jump points as a Hyperion and as a Primus: each point fits its ship, stays open long enough for all of it, and then closes. (T183)
-5. In the Battlecrab: launch her fighters and pick FADE OUT. Those near her fade with her, and all come back. (T250)
+5. In the Battlecrab: launch her fighters and pick FADE TO HYPERSPACE. Those near her fade with her, and all come back. (T250)
 6. In the Battlecrab: `capital spawn ea_hyperion:renegades 5000`, then `capbrain withdraw`. Select the Hyperion and choose the weapon mode COLLAPSER. The HUD says why you cannot
    fire yet. Once her jump point opens, press fire: the ball flies in, the point collapses in amber threads, and she is lost if she is too near. The next shot is ready after 60 seconds. (T234)
 7. In a Starfury with `god on`: `capital spawn drakh_carrier 8000`. She sends out four to six raiders at once, and takes them back after the fight. (T252)

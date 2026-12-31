@@ -86,6 +86,23 @@ static func binding_text(descriptor: String) -> String:
 	return descriptor
 
 
+## The same as its symbol, marked; one without a symbol in words.
+static func binding_mark(descriptor: String) -> String:
+	var drawn: String = ControlSymbols.binding(descriptor)
+	return drawn if not drawn.is_empty() else binding_text(descriptor)
+
+
+## Shows the control in place `at` of an action on its page's side in the page's `cell`: its symbol, or that there is none.
+static func show_place(cell: SymbolButton, profile: ControlProfile, action: StringName, device: StringName, at: int) -> void:
+	var words: String = place_text(profile, action, device, at)
+	var side: PackedStringArray = descriptors_on(profile, action, device)
+	var drawn: String = ControlSymbols.binding(side[at]) if at < side.size() else ""
+	if drawn.is_empty():
+		cell.show_words(words)
+	else:
+		cell.show_control(words, drawn + words.substr(binding_text(side[at]).trim_suffix(" button").length()))
+
+
 ## The control in place `at` of an action on its page's side, short ("Left mouse"), or that there is none. More than the page has
 ## places for are counted.
 static func place_text(profile: ControlProfile, action: StringName, device: StringName, at: int) -> String:

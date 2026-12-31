@@ -35,6 +35,6 @@ data/capitals/capitals.json              `phase_transit`: the times and limits b
 - **A fading ship is never parked in the low-attention tier**, whose batches cannot fade.
 - **Destroyed on the way**, it dies as ever.
 - **Not built:** a sound.
-- **The player's own** goes by the same rules, from FADE OUT in the comms menu's "Your ship", and is back where it went a moment later.
+- **The player's own** goes by the same rules, from FADE TO HYPERSPACE in the comms menu's "Your ship", and is back where it went a moment later.
 - **Tests.** `test_phase_transit`, `test_shadow_fighters`, `test_own_fade`.
 - **Console.** `capital fade <out|in>`, provider field `capital.fade`.

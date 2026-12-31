@@ -47,7 +47,7 @@ func test_the_row_that_waits_for_a_key_stays_in_the_list() -> void:
 		await wait_process_frames(4)
 		assert_eq(_cell_text(action), "Press...")
 		assert_true(_row_shows(), "%s waits in sight" % action)
-		assert_lte((frame.get_node(^"%Detail") as Label).get_line_count(), 3, "what to press is short")
+		assert_lte((frame.get_node(^"%Detail") as SymbolLabel).layout().line_count, 3, "what to press is short")
 		await _press_button(JOY_BUTTON_X)  # nothing here: the page says so in more words
 		await wait_process_frames(4)
 		assert_true(_row_shows(), "%s still does" % action)
@@ -101,7 +101,9 @@ func test_the_question_about_a_used_control_stays_in_the_window() -> void:
 	var box: Rect2 = (frame.get_node(^"%OptionsPanel") as Control).get_global_rect()
 	assert_between(box.position.x, MARGIN_SIDE - 0.5, MARGIN_SIDE + 0.5)
 	assert_lte(box.end.x, WINDOW.x - MARGIN_SIDE + 0.5)
-	assert_gt((screen.get_node(^"%Heading") as Label).get_line_count(), 1, "its heading wraps")
+	var heading := screen.get_node(^"%Heading") as SymbolLabel
+	assert_gt(heading.layout().line_count, 1, "its heading wraps")
+	assert_gte(heading.size.y, heading.layout().size.y, "and all of it shows")
 
 
 func test_the_way_out_is_named_and_takes_no_line_of_its_own() -> void:
@@ -113,7 +115,7 @@ func test_the_way_out_is_named_and_takes_no_line_of_its_own() -> void:
 		for action: StringName in [InputAdapter.FIRE, InputAdapter.PITCH_UP, InputAdapter.AUTOTRACK]:
 			screen.cell(action, 0).grab_focus()
 			await wait_process_frames(4)
-			assert_string_ends_with(detail.text, "ESC: back")
+			assert_string_ends_with(detail.text, "Esc: back")
 			var whole: SymbolText = detail.layout()
 			var footer: String = frame._marked_detail().get_slice("\n", frame._marked_detail().count("\n"))
 			assert_string_ends_with(footer, ControlSymbols.key("ESC") + ": back", "it is drawn")
