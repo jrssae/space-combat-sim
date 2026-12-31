@@ -2,7 +2,7 @@ class_name FrontEnd
 extends Control
 ## The front end (architecture §18, D57): one of the main menu's views (`MenuViews`, §20.8: the Cobra hall or the station flyby;
 ## the sky with a slow camera drift when the station is not generated) behind a `MenuFrame` whose root page is the main
-## menu (M5-T45: New game, Load game (greyed out until saves exist), Free flight, Test scenarios, Settings, Quit). New game (the
+## menu (M5-T45: Campaign, Load game (greyed out until saves exist), Free flight, Test scenarios, Settings, Quit). Campaign (the
 ## missions), Test scenarios (every other scenario but free flight) and Free flight start a run through `Game.play` (the loading
 ## screen); Settings opens the shared pages in the frame; Quit leaves. Everything is reachable and usable with the pad alone.
 ##
@@ -25,7 +25,7 @@ const NOTICE_SIDE: float = 66.0
 const NOTICE_BOTTOM: float = 40.0
 
 const MAIN_ENTRIES: Array[Dictionary] = [
-	{"id": &"new_game", "text": "New game"},
+	{"id": &"new_game", "text": NewGameSelect.TITLE},
 	{"id": &"load_game", "text": "Load game", "enabled": false},  # until saves exist (M5-T45)
 	{"id": &"free_flight", "text": "Free flight"},
 	{"id": &"test_scenarios", "text": "Test scenarios"},
@@ -244,7 +244,7 @@ func _on_main_chosen(id: StringName) -> void:
 			var entries: Array[Dictionary] = []
 			entries.assign(mission_entries.call() if mission_entries.is_valid() else MissionCatalog.entries())
 			var page := NewGameSelect.new()
-			page.setup_new_game(entries, game.checkpoints if game != null else {})
+			page.setup_new_game(entries, game.career.won if game != null else {})
 			page.chosen.connect(func(picked: StringName) -> void: _on_mission_chosen(page, picked))
 			_frame.push_screen(page)
 		&"test_scenarios":
@@ -343,19 +343,21 @@ func _cmd_fleet_sandbox(args: Dictionary) -> ConsoleResult:
 	return ConsoleResult.line(page.describe()) if why.is_empty() else ConsoleResult.failure(why)
 
 
-# A mission left at a checkpoint starts afresh only after a yes.
+# A mission that was won, or has checkpoints reached, opens a page of its own; any other starts at once.
 func _on_mission_chosen(page: NewGameSelect, id: StringName) -> void:
-	if page.continued(id) != &"":
-		_say_refusal(game.continue_mission(page.continued(id)))
+	var reached: Array = game.checkpoints.get(String(id), []) if game != null else []
+	var won: Dictionary = game.career.won if game != null else {}
+	if reached.is_empty() and not won.has(String(id)):
+		_start(GameFlow.make_request(&"mission", id, false, session_seed()))
 		return
-	var afresh: Callable = func() -> void: _start(GameFlow.make_request(&"mission", id, false, session_seed()))
-	if page.left_at(id).is_empty():
-		afresh.call()
-		return
-	var ask := ConfirmScreen.new()
-	ask.setup_confirm("Start over?", "Your checkpoint, %s, is lost once this flight reaches a new one." % page.left_at(id))
-	ask.confirmed.connect(afresh)
-	_frame.push_screen(ask)
+	var where := MissionStartSelect.new()
+	where.setup_mission_start(page.mission_of(id), reached, won)
+	where.chosen.connect(func(picked: StringName) -> void:
+		if picked == MissionStartSelect.START_OVER:
+			_start(GameFlow.make_request(&"mission", id, false, session_seed()))
+		else:
+			_say_refusal(game.continue_mission(id, where.step_of(picked))))
+	_frame.push_screen(where)
 
 
 func _start(request: Dictionary) -> void:

@@ -88,7 +88,7 @@ To answer before M13 is planned:
 - **Screens:** briefing, debriefing, the still-camera scenes between missions and behind the menus, a news broadcast with a scrolling
   headline (our own layout and wording), a pilot's log.
 - **Player options:** difficulty, subtitle size, reduced flashes, rumble. None exists today.
-- **From M13.5:** the New game screen's flybys, the menus' wording, the keyboard layout
+- **From M13.5:** the Campaign screen's flybys, the menus' wording, the keyboard layout
   ([its file](../milestones/m13.5-fit-and-finish.md), T06 to T08). The flybys and the still scenes share the menus' background: settle them
   together.
 

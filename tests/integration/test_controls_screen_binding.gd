@@ -1,6 +1,6 @@
 extends ControlsScreenCase
 ## The mapping pages' changes: a new control by a press (pad, d-pad, stick, key, mouse; cancel and give-up), the question when it is
-## taken, clear and reset, what is refused, and that every change is saved at once.
+## taken, clear and reset, and what is refused.
 
 
 # A button nothing uses in these tests: Select's action gives it up first.
@@ -28,7 +28,7 @@ func test_a_pad_press_is_taken_and_does_not_navigate_or_act() -> void:
 	assert_eq(frame.depth(), 2)
 	assert_eq(screen.focused_option(), screen.cell(InputAdapter.FIRE, 0), "the focus stays on the control")
 	assert_eq(_cell_text(InputAdapter.FIRE), "Back")
-	assert_string_contains(screen.status(), "Back now works for Fire. Saved as My controls.")
+	assert_string_contains(screen.status(), "Back now works for Fire. Not saved yet.")
 
 
 func test_a_press_on_the_alternate_adds_a_second_control() -> void:
@@ -287,39 +287,6 @@ func test_reset_brings_an_actions_standard_controls_back() -> void:
 	await _pad(&"ui_accept")
 	assert_eq(_bindings(InputAdapter.BRAKE), standard)
 	assert_eq(screen.focused_option(), screen.cell(InputAdapter.BRAKE, 0))
-
-
-# --- Saved at once -----------------------------------------------------------------------------------------------
-
-
-func test_a_change_is_saved_at_once_and_is_there_after_the_next_start() -> void:
-	Settings.config_path = SETTINGS_PATH
-	await _open_controls(ControlsModel.KEYS)
-	screen.persist = true
-	screen.cell(InputAdapter.FIRE, 0).grab_focus()
-	await _press_key(KEY_DELETE)
-	var changed: PackedStringArray = _bindings(InputAdapter.FIRE)
-	assert_eq(ControlProfiles.active_name, "my_controls")
-	assert_false(ControlProfiles.is_unsaved())
-	var cfg := ConfigFile.new()
-	assert_eq(cfg.load(SETTINGS_PATH), OK, "the settings file was written")
-	assert_eq(cfg.get_value("settings", "control_profile", ""), "my_controls", "and the next start uses it")
-	assert_true(ControlProfiles.use(ControlProfile.DEFAULT_NAME)["ok"])
-	assert_ne(_bindings(InputAdapter.FIRE), changed)
-	assert_true(ControlProfiles.use("my_controls")["ok"])
-	assert_eq(_bindings(InputAdapter.FIRE), changed)
-
-
-func test_a_second_change_goes_in_the_same_profile_and_a_built_in_one_never_changes() -> void:
-	await _open_controls(ControlsModel.KEYS)
-	for action: StringName in [InputAdapter.FIRE, InputAdapter.BRAKE]:
-		screen.cell(action, 0).grab_focus()
-		await _press_key(KEY_DELETE)
-	assert_eq(ControlProfiles.store.user_names(), PackedStringArray(["my_controls"]))
-	assert_true(ControlProfiles.use(ControlProfile.DEFAULT_NAME)["ok"])
-	screen.cell(InputAdapter.FIRE, 0).grab_focus()
-	await _press_key(KEY_DELETE)
-	assert_eq(ControlProfiles.active_name, "my_controls_2", "the first one keeps what was saved in it")
 
 
 func test_ui_actions_survive_every_change_the_page_makes() -> void:

@@ -85,7 +85,7 @@ func _check_loads() -> bool:
 	_scenario = made
 	_block = made.get("mission", {})
 	if _block.is_empty():
-		_add(_path, 1, &"loads", "no mission block, so New game does not list it")
+		_add(_path, 1, &"loads", "no mission block, so Campaign does not list it")
 		return false
 	var id: String = String(made.get("scenario_id", ""))
 	if id != _path.get_file().get_basename():

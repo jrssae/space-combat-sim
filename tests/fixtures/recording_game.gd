@@ -8,7 +8,7 @@ var restarts: int = 0
 var retries: int = 0
 var checkpoint_retries: int = 0
 var restarted_from: Dictionary = {}
-var continued: Array[StringName] = []
+var continued: Array[Array] = []
 var menus_shown: int = 0
 ## The page and the option in focus the last menu was asked to open on.
 var menu_page: StringName = &""
@@ -30,8 +30,8 @@ func restart(checkpoint: Dictionary = {}) -> String:
 	return refusal
 
 
-func continue_mission(mission_id: StringName) -> String:
-	continued.append(mission_id)
+func continue_mission(mission_id: StringName, step: StringName) -> String:
+	continued.append([mission_id, step])
 	return refusal
 
 

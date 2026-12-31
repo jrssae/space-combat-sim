@@ -136,6 +136,7 @@ static func layout_row_text(setting: StringName, detected: StringName) -> String
 	return "Controller layout: %s" % PadLayout.setting_text(setting, detected)
 
 
+## The row that opens the list of profiles: the one in use, and whether it has changes to save.
 static func profile_row_text(profile_name: String, unsaved: bool) -> String:
 	return "Profile: %s%s" % [profile_title(profile_name), " (unsaved changes)" if unsaved else ""]
 
@@ -155,6 +156,23 @@ static func profile_entry_text(entry: Dictionary, active_name: String) -> String
 
 static func profile_entry_help(entry: Dictionary) -> String:
 	return String(entry["description"]) if entry["valid"] else "Its file has a mistake: %s" % (entry["errors"] as PackedStringArray)[0]
+
+
+## Why the typed `text` cannot name a new profile beside the store's `entries`, in the player's words, or "".
+static func name_problem(text: String, entries: Array[Dictionary]) -> String:
+	var typed: String = text.strip_edges()
+	if typed.is_empty():
+		return "Type a name."
+	for letter: String in typed:
+		if not ControlProfile.is_valid_name(clean_name(letter)) and letter != " ":
+			return "A name cannot have \"%s\" in it. Use the letters A to Z, digits, and spaces." % letter
+	if typed.length() > ControlProfile.MAX_NAME_LENGTH:
+		return "The name is too long: %d characters, and %d is the most." % [typed.length(), ControlProfile.MAX_NAME_LENGTH]
+	for entry: Dictionary in entries:
+		var theirs: String = profile_title(entry["name"])
+		if entry["name"] == clean_name(typed) or theirs.to_lower() == typed.to_lower():
+			return "There is already a profile called %s. Type another name." % theirs
+	return "" if ControlProfile.is_valid_name(clean_name(typed)) else "The computer keeps this name for itself. Type another name."
 
 
 ## Typed text made into a profile name as far as is certain (case, spaces); anything else invalid is left for the store to refuse.

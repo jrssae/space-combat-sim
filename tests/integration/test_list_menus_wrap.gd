@@ -1,16 +1,16 @@
 extends GutTest
 ## Every list menu wraps (Q177): in each menu the player steps through, up from the first row lands on the last and down from
-## the last on the first, by arrow key, d-pad, left stick and mouse wheel alike, through real input events. One row per menu of
+## the last on the first, by arrow key, d-pad and left stick, and the mouse wheel stops there, through real input events. One row per menu of
 ## the inventory in docs/milestones/m10/T165.md; the target menu's list, which the game draws itself, steps through `ListDriver`.
 
 const FrameScene: PackedScene = preload("res://src/frontend/menu_frame.tscn")
 const FRAME_SIZE: Vector2 = Vector2(960.0, 540.0)
 const DT: float = 1.0 / 60.0
 const MENUS: Array[String] = [
-	"main menu", "new game", "test scenarios", "free flight", "ship list", "fleet sandbox", "settings groups", "settings page",
-	"controls", "keyboard mapping", "controller mapping", "controls profiles", "controls question", "pause menu", "change ship", "confirm", "debrief",
+	"main menu", "campaign", "mission start", "test scenarios", "free flight", "ship list", "fleet sandbox", "settings groups", "settings page",
+	"controls", "keyboard mapping", "controller mapping", "controls profiles", "controls copy", "controls question", "pause menu", "change ship", "confirm", "debrief",
 ]
-const SOURCES: Array[String] = ["key", "d-pad", "stick", "wheel"]
+const SOURCES: Array[String] = ["key", "d-pad", "stick"]
 
 var _saved_ship: Variant = null
 var _frame: MenuFrame = null
@@ -47,7 +47,21 @@ func test_every_list_menu_wraps_at_both_ends(menu: String = use_parameters(MENUS
 		assert_eq(page.focused_option(), first, "%s, %s: down from the last row is the first" % [menu, source])
 
 
-func test_a_settings_choice_list_wraps(source: String = use_parameters(SOURCES)) -> void:
+func test_the_wheel_stops_at_both_ends_of_every_list_menu(menu: String = use_parameters(MENUS)) -> void:
+	var page: MenuScreen = await _open(menu)
+	var column: Array[Control] = page.focus_column()
+	for end: int in [-1, 1]:
+		var row: Control = column[0 if end < 0 else -1]
+		row.grab_focus()
+		await wait_process_frames(2)
+		await _step("wheel", end, row)
+		assert_eq(page.focused_option(), row, "%s: a notch past the %s row" % [menu, "first" if end < 0 else "last"])
+		await _step("wheel", -end, row)
+		assert_ne(page.focused_option(), row, "%s: and back into the list" % menu)
+
+
+func test_a_settings_choice_list_wraps_but_by_the_wheel(source: String = use_parameters(SOURCES + ["wheel"])) -> void:
+	var wraps: bool = source != "wheel"
 	var page: MenuScreen = await _open("settings page", &"graphics")
 	var choice: OptionButton = null
 	for control: Control in page.focus_column():
@@ -65,9 +79,10 @@ func test_a_settings_choice_list_wraps(source: String = use_parameters(SOURCES))
 	var at: Vector2 = Vector2(popup.position) + Vector2(popup.size) * 0.5
 	popup.set_focused_item(0)
 	await _step_at(source, -1, at)
-	assert_eq(popup.get_focused_item(), last, "%s: up from the first choice is the last" % source)
+	assert_eq(popup.get_focused_item(), last if wraps else 0, "%s: up from the first choice" % source)
+	popup.set_focused_item(last)
 	await _step_at(source, 1, at)
-	assert_eq(popup.get_focused_item(), 0, "%s: down from the last choice is the first" % source)
+	assert_eq(popup.get_focused_item(), 0 if wraps else last, "%s: down from the last choice" % source)
 	popup.hide()
 
 
@@ -83,7 +98,7 @@ func test_a_middle_row_still_steps_one_row() -> void:
 
 
 func test_the_wheel_off_the_options_leaves_the_focus() -> void:
-	var page: MenuScreen = await _open("new game")
+	var page: MenuScreen = await _open("campaign")
 	var column: Array[Control] = page.focus_column()
 	column[0].grab_focus()
 	await get_tree().process_frame
@@ -101,7 +116,7 @@ func test_the_wheel_waits_while_the_controls_page_captures_a_press() -> void:
 	assert_true(page.is_capturing(), "the wheel is not a control to set, and it does not walk the rows either")
 
 
-func test_the_target_menus_list_wraps_by_stick_and_wheel() -> void:
+func test_the_target_menus_list_wraps_by_stick_and_stops_by_wheel() -> void:
 	var list := TargetList.new()
 	list.window = 6
 	var entries: Array[Dictionary] = []
@@ -112,16 +127,20 @@ func test_the_target_menus_list_wraps_by_stick_and_wheel() -> void:
 	list.set_highlight(0)
 	var last: int = list.entry_count() - 1
 	var driver := ListDriver.new()
-	list.step(driver.steps(Vector2(0.0, 1.0), Vector2.ZERO, 0, DT).y)
+	list.step(driver.steps(Vector2(0.0, 1.0), Vector2.ZERO, DT).y)
 	assert_eq(list.highlight(), last, "stick or arrow up from the first: the last")
-	driver.steps(Vector2.ZERO, Vector2.ZERO, 0, DT)
-	list.step(driver.steps(Vector2(0.0, -1.0), Vector2.ZERO, 0, DT).y)
+	driver.steps(Vector2.ZERO, Vector2.ZERO, DT)
+	list.step(driver.steps(Vector2(0.0, -1.0), Vector2.ZERO, DT).y)
 	assert_eq(list.highlight(), 0, "down from the last: the first")
-	driver.steps(Vector2.ZERO, Vector2.ZERO, 0, DT)
-	list.step(driver.steps(Vector2.ZERO, Vector2.ZERO, -1, DT).y)
-	assert_eq(list.highlight(), last, "a wheel notch up from the first: the last")
-	list.step(driver.steps(Vector2.ZERO, Vector2.ZERO, 1, DT).y)
-	assert_eq(list.highlight(), 0, "and down again: the first")
+	driver.steps(Vector2.ZERO, Vector2.ZERO, DT)
+	list.roll(-1)
+	assert_eq(list.highlight(), 0, "a wheel notch up from the first stays there")
+	list.roll(2)
+	assert_eq(list.highlight(), 2, "a notch a row")
+	list.roll(last + 5)
+	assert_eq(list.highlight(), last, "and down it stops at the last")
+	list.roll(1)
+	assert_eq(list.highlight(), last)
 
 
 # --- the menus ---------------------------------------------------------------------------------------------------------
@@ -134,7 +153,12 @@ func _open(menu: String, group: StringName = &"audio") -> MenuScreen:
 			var choices := ChoiceListScreen.new()
 			choices.setup(AppIdentity.DISPLAY_NAME, FrontEnd.MAIN_ENTRIES)
 			page = choices
-		"new game":
+		"mission start":
+			var start := MissionStartSelect.new()
+			start.setup_mission_start({"id": &"escort", "title": "Escort", "briefing": "Escort."}, [
+					{"checkpoint": {"step": "one", "label": "the end of the first wave"}}])
+			page = start
+		"campaign":
 			var missions: Array[Dictionary] = []
 			missions.assign(MissionCatalog.entries())
 			var new_game := NewGameSelect.new()
@@ -160,7 +184,7 @@ func _open(menu: String, group: StringName = &"audio") -> MenuScreen:
 			page = MenuScreens.settings_screen(group)
 		"controls":
 			page = MenuScreens.settings_screen(&"controls")
-		"controller mapping", "controls profiles", "controls question":
+		"controller mapping", "controls profiles", "controls copy", "controls question":
 			page = MenuScreens.mapping(ControlsModel.PAD)
 		"keyboard mapping":
 			page = MenuScreens.mapping(ControlsModel.KEYS)
@@ -190,6 +214,10 @@ func _open(menu: String, group: StringName = &"audio") -> MenuScreen:
 			page = (page as FreeFlightSelect).open_ship_list()
 		"controls profiles":
 			(page.focus_column()[2] as Button).pressed.emit()  # the profile row opens the profile list
+			page = _frame.current_page()
+		"controls copy":
+			(page as ControlsScreen)._open_save_as()
+			page = _frame.current_page()
 		"controls question":
 			(page as ControlsScreen)._ask("pad:button:0", [InputAdapter.FIRE] as Array[StringName])
 	await wait_process_frames(3)

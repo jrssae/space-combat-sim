@@ -368,7 +368,7 @@ Exactly one of `place`, `body` or `orbit`. `epoch` (root) is seconds of system t
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `title` | str | `""` | New game list title |
+| `title` | str | `""` | Campaign list title |
 | `briefing` | str | `""` | briefing text |
 | `script` | str | `""` | `res://` path of the `MissionScript` |
 | `dialog` | str | `""` | dialog file path |

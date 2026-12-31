@@ -127,3 +127,17 @@ func test_a_typed_name_is_tidied_into_a_profile_name() -> void:
 	assert_eq(ControlsModel.clean_name("  Pilot One "), "pilot_one")
 	assert_eq(ControlsModel.clean_name("ace_1"), "ace_1")
 	assert_eq(ControlsModel.clean_name(""), "")
+
+
+func test_a_name_that_cannot_be_used_says_why() -> void:
+	var entries: Array[Dictionary] = [{"name": "default"}, {"name": "pilot_one"}]
+	var cases: Dictionary[String, String] = {"": "Type a name.", "a/b": "cannot have \"/\"", "Zo\u00eb": "cannot have \"\u00eb\"",
+			"n".repeat(33): "33 characters, and 32 is the most", "PILOT one": "already a profile called Pilot one",
+			"standard": "already a profile called Standard", "nul": "keeps this name", "Pilot two": "", "n".repeat(32): ""}
+	for typed: String in cases:
+		var why: String = ControlsModel.name_problem(typed, entries)
+		if cases[typed].is_empty():
+			assert_eq(why, "", typed)
+			assert_true(ControlProfile.is_valid_name(ControlsModel.clean_name(typed)), typed)
+		else:
+			assert_string_contains(why, cases[typed])

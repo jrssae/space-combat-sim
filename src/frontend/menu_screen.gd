@@ -3,7 +3,7 @@ extends VBoxContainer
 ## One page of a menu (architecture §18, D57): a column of options the D-pad and left stick walk through (Godot's `ui_*`
 ## focus), A accepts and B (or Esc) asks to go back. Menus are UI, so they use `ui_*` and never the game's actions. The walk
 ## wraps (Q177): down from the last option is the first and up from the first the last (`link_rows`); the frame turns the
-## mouse wheel into the same steps.
+## mouse wheel into the same steps, but the wheel stops at both ends (`at_end`).
 ##
 ## A page never plays sound or changes screens itself: it asks. `sound_requested` for the move/accept sounds, `back_requested`
 ## for B, `info_changed` when the frame's right panel may need new content, and `highlight_requested` when the diagram should
@@ -37,6 +37,8 @@ var wide_right: bool = false
 var full_page: bool = false
 ## The list takes the whole width, with the page's text (`info`) under it in room of its own; it needs `show_right` off.
 var wide: bool = false
+## The page shows its title itself, so the frame does not.
+var own_title: bool = false
 ## The title's color, or transparent for the theme's.
 var title_color: Color = Color.TRANSPARENT
 
@@ -122,8 +124,16 @@ func link_rows() -> void:
 	ListWrap.link_focus(focus_column(), focus_alike())
 
 
-## A choice list's popup (an `OptionButton`'s) steps by the wheel as by the D-pad: a notch a row, wrapping like the rows (the
-## engine's popup already wraps its keys and the pad). Without this the wheel only scrolls it.
+## Whether the option in focus is the list's first (`by` -1) or last (1), where the wheel stops.
+func at_end(by: int) -> bool:
+	var option: Control = focused_option()
+	var column: Array[Control] = focus_column()
+	var at: int = focus_alike().get(option, column.find(option))
+	return at >= 0 and at == (0 if by < 0 else column.size() - 1)
+
+
+## A choice list's popup (an `OptionButton`'s) steps by the wheel, a notch a row, and stops at both ends like the rows (the engine's
+## popup wraps its keys and the pad). Without this the wheel only scrolls it.
 static func wheel_steps(popup: PopupMenu) -> void:
 	popup.window_input.connect(func(event: InputEvent) -> void:
 		var button := event as InputEventMouseButton
@@ -135,7 +145,7 @@ static func wheel_steps(popup: PopupMenu) -> void:
 		var at: int = popup.get_focused_item()
 		var count: int = popup.item_count
 		# After the popup's own handling, which puts the highlight under the pointer.
-		popup.set_focused_item.call_deferred(ListWrap.move(at, dir, count) if at >= 0 else (0 if dir > 0 else count - 1))
+		popup.set_focused_item.call_deferred(clampi(at + dir, 0, count - 1))
 		popup.set_input_as_handled())
 
 
