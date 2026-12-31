@@ -1,5 +1,5 @@
 extends GutTest
-## The front end's backdrop (Q182, Q183): the reference station's Cobra hall behind the menu with Alpha wing's twelve real
+## The front end's backdrop (Q182, Q183): the reference station's Cobra hall behind the menu with a wing's twelve real
 ## Starfuries hung from its launch carriages in their numbered livery, its seven lamps in the light rig's slots, the key light
 ## turned into the hall's dim fill, the panel lights dimmed on the backdrop's own material, the camera on its slow loop; without
 ## the generated station the front end keeps M5's sky drift.
@@ -119,6 +119,47 @@ func test_twelve_starfuries_hang_from_the_carriages_in_alpha_wings_numbered_live
 		numbers.append(int(ship.get_instance_shader_parameter(&"livery_number")))
 	numbers.sort()
 	assert_eq(numbers, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+
+
+func test_each_bay_has_its_own_wing_and_begins_elsewhere() -> void:
+	var section: Dictionary = MeshAssets.livery_section(HangarBackdrop.FIGHTER)
+	var arms: Array = MeshAssets.read_manifest(HangarBackdrop.ASSET_ID)["hardpoints"]["cobra_arm"]["arms"]
+	assert_eq(MenuViewPick.BAYS.size(), arms.size(), "a view for each of the station's arms")
+	var front: FrontEnd = await _front_end()
+	var paints: Dictionary = {}
+	var starts: Array[Vector3] = []
+	for id: StringName in MenuViewPick.BAYS:
+		var wing: String = MenuViewPick.wing_of(id)
+		assert_true(arms.any(func(arm: Dictionary) -> bool: return arm["wing"] == wing), "the station has a %s wing" % wing)
+		assert_true(front.backdrop().show_view(id))
+		var bay := front.backdrop().view() as HangarBackdrop
+		assert_eq(bay.fighters().size(), 12)
+		for k: int in 12:
+			var ship: MeshInstance3D = bay.fighters()[k]
+			var number: int = floori(k / 2.0) + 1 + (k % 2) * 6
+			var livery: Livery = Livery.for_wing(wing, number, section)
+			assert_true(String(ship.name).begins_with(wing + "_"))
+			assert_eq(int(ship.get_instance_shader_parameter(&"livery_number")), number)
+			assert_eq(int(ship.get_instance_shader_parameter(&"livery_pattern")), livery.pattern_index)
+			assert_eq(ship.get_instance_shader_parameter(&"livery_primary"), Livery.shader_value(livery.primary))
+		paints[bay.fighters()[0].get_instance_shader_parameter(&"livery_primary")] = true
+		var start: Transform3D = bay.camera_pose()
+		for other: Vector3 in starts:
+			assert_gt(start.origin.distance_to(other), 10.0, "%s begins at a place of its own" % wing)
+		starts.append(start.origin)
+		bay.set_time(bay.period())
+		assert_true(bay.camera_pose().is_equal_approx(start), "one full round")
+	assert_eq(paints.size(), 4, "four colors")
+
+
+func test_a_wing_the_station_does_not_have_gets_no_bay() -> void:
+	var front: FrontEnd = await _front_end()
+	var bay := HangarBackdrop.new()
+	bay.wing = "gamma"
+	front.backdrop().add_child(bay)
+	assert_true(bay._dim_glow())
+	assert_false(bay._build_hall())
+	bay.queue_free()
 
 
 func test_its_lamps_fit_the_light_rigs_budget() -> void:

@@ -137,6 +137,11 @@ func leg_start(leg: Leg) -> float:
 	return _leg_starts[leg]
 
 
+## When `share` (0 to 1) of `leg` is over, s into the loop.
+func leg_time(leg: Leg, share: float) -> float:
+	return lerpf(_leg_starts[leg], _period if leg == Leg.PAN_UP else _leg_starts[leg + 1], share)
+
+
 ## The leg the camera is on `time_s` into the loop.
 func leg_at(time_s: float) -> Leg:
 	var t: float = fposmod(time_s, _period)

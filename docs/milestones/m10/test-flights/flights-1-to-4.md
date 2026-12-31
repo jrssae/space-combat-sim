@@ -7,12 +7,14 @@
 **Start:** the game, as a player does. Checks 1 to 9 are in the menus. For check 10, pick New game, Civilian escort.
 
 1. The game starts with no debug text in the corner. F3 shows it, F3 again hides it, and it is off again at the next start. (T352)
-2. Start the game a few times, or type `menuview hall` in the console on the main menu. The hall with the Starfuries is behind the menu, and the camera turns to keep the
-   nearest Starfury in view. It never stares at a wall, and the menu stays easy to read. (T262)
+2. Start the game a few times, or type `menuview hall` in the console on the main menu. The hall with Alpha's Starfuries is behind the menu, and the camera turns to keep the
+   nearest Starfury in view. It never stares at a wall, and the menu stays easy to read. (T262) `menuview hall_beta`, `hall_delta`, and `hall_zeta` show the other three
+   wings' bays, each in its own colors, and the walk begins at another place in each. (T358)
 3. The view behind the menu changes from start to start. `menuview season3` shows the flight round Babylon 5 after the third season's titles.
    `menuview season4` shows the fourth season's: it dives from above, skims back and forth over the spine, and leaves past the station's end, 20 to 50 % faster than the other. Both look
    like the show. (T339)
-   Leave the menu alone for a few minutes. At the end of a flight, or of one round through the hall, the picture fades to black and the next view fades in. The menu
+   Leave the menu alone for a few minutes. At the end of a flight, or of one round through the hall, the picture fades to black and the next view fades in. After a bay
+   always comes a flight round the station, never a second bay, and also when you come back to the menu from a mission. (T358) The menu
    answers all the while, and nothing stutters. (T339)
 4. In any list, go down past the last row: you land on the first. Go up from the first: you land on the last. Try the arrow keys, the D-pad, the stick, and the mouse wheel. (T165)
 5. Settings: change something, go Back, quit the game, and start it again. Your change is still there. "Reset settings to defaults" asks before it does anything. (T319)
