@@ -4,7 +4,9 @@ extends RefCounted
 ## a pilot on either reads which button to hold (`HOLD X / SHIFT / MOUSE 4`). Read from the live bindings, so a rebind shows.
 ## The control checks' hints (M8-T04) name triggers and sticks too (`LT`, `L STICK LEFT`).
 
-const _MOUSE_NAMES: Dictionary = {1: "LMB", 2: "RMB", 3: "MMB", 8: "MOUSE 4", 9: "MOUSE 5"}
+## The mouse's buttons, by the engine's number: the prompt's short name, and the menu's.
+const MOUSE_BUTTONS: Dictionary = {1: ["LMB", "Left mouse button"], 2: ["RMB", "Right mouse button"], 3: ["MMB", "Middle mouse button"],
+		8: ["MOUSE 4", "Mouse 4"], 9: ["MOUSE 5", "Mouse 5"]}
 const _STICKS: Array[StringName] = [&"ls", &"rs"]
 # The way a stick is pushed, by axis parity (even: sideways, odd: fore and aft) and sign (negative first).
 const _WAYS: Array = [["LEFT", "RIGHT"], ["UP", "DOWN"]]
@@ -59,7 +61,8 @@ static func key_name(event: InputEvent) -> String:
 static func mouse_name(event: InputEvent) -> String:
 	if not (event is InputEventMouseButton):
 		return ""
-	return _MOUSE_NAMES.get((event as InputEventMouseButton).button_index, "")
+	var names: Array = MOUSE_BUTTONS.get((event as InputEventMouseButton).button_index, [])
+	return names[0] if not names.is_empty() else ""
 
 
 ## The same for an action as the input map binds it now.

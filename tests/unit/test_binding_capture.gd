@@ -106,17 +106,26 @@ func test_key_repeats_and_releases_are_swallowed_and_ignored() -> void:
 	assert_true(capture.is_waiting())
 
 
-func test_a_modifier_on_its_own_or_in_a_chord_is_ignored_with_a_hint() -> void:
+func test_shift_and_ctrl_by_themselves_are_keys_like_any_other() -> void:
+	for code: Key in [KEY_SHIFT, KEY_CTRL]:
+		capture.start()
+		var event := _key(code)
+		event.shift_pressed = code == KEY_SHIFT  # a modifier reports itself as held
+		event.ctrl_pressed = code == KEY_CTRL
+		assert_true(capture.feed(event))
+		assert_eq(capture.descriptor, "key:%s" % OS.get_keycode_string(code))
+
+
+func test_a_system_key_or_two_keys_together_are_ignored_with_a_hint() -> void:
 	capture.start()
-	var shift := _key(KEY_SHIFT)
-	shift.shift_pressed = true
-	assert_true(capture.feed(shift))
-	assert_true(capture.is_waiting())
-	assert_string_contains(capture.hint.to_lower(), "modifier")
+	for code: Key in [KEY_ALT, KEY_META]:
+		assert_true(capture.feed(_key(code)))
+		assert_true(capture.is_waiting())
+		assert_string_contains(capture.hint, "one key by itself")
 	var chord := _key(KEY_E)
 	chord.ctrl_pressed = true
 	assert_true(capture.feed(chord))
-	assert_true(capture.is_waiting(), "Ctrl+E is not one plain key")
+	assert_true(capture.is_waiting(), "Ctrl+E is not one key")
 
 
 func test_the_console_key_is_captured_so_that_bind_can_refuse_it_with_its_reason() -> void:

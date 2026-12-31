@@ -49,11 +49,13 @@ func _init() -> void:
 	var words := Label.new()
 	words.text = INSTRUCTION
 	words.theme_type_variation = &"Instruction"
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_instruction.add_child(words)
 	_controls = Label.new()
 	_controls.text = CONTROLS
 	_controls.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_controls.theme_type_variation = ObjectivesPanel.COMPACT_VARIATION
+	_controls.theme_type_variation = ObjectivesPanel.HINT_VARIATION
 	help.add_child(_controls)
 	show_ship(&"", "")
 
@@ -73,6 +75,18 @@ func show_ship(type: StringName, key: String) -> void:
 ## The most height the panel has for these views: the pictures get what the lines under them leave.
 func fit_height(room: float) -> void:
 	wire.fit_height(room - (get_combined_minimum_size().y - _views.get_combined_minimum_size().y))
+
+
+## Its height with every line it has.
+func whole_height() -> float:
+	var gap: int = (_controls.get_parent() as Control).get_theme_constant(&"separation")
+	return get_combined_minimum_size().y + (0.0 if _controls.visible else _controls.get_combined_minimum_size().y + gap)
+
+
+## Leaves out the line that names the controls, for a panel with little room: the arrows still say what it does.
+func leave_out(out: bool) -> void:
+	if _controls.visible == out:
+		_controls.visible = not out
 
 
 ## The livery's name as shown, "" for a ship with no choice.

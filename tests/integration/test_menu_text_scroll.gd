@@ -11,7 +11,7 @@ var _saved: Variant = null
 
 func before_each() -> void:
 	_saved = Settings.get_value(MenuText.SETTING)
-	Settings.set_value(MenuText.SETTING, 30)
+	Settings.set_value(MenuText.SETTING, 36)
 	_frame = FrameScene.instantiate() as MenuFrame
 	add_child_autofree(_frame)
 	_frame.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
@@ -111,6 +111,7 @@ func test_the_right_stick_scrolls_the_text_and_stops_when_let_go() -> void:
 
 
 func test_the_page_keys_and_the_wheel_scroll_it_to_its_ends() -> void:
+	DeviceInUse.note(InputEventKey.new())  # the hint is the keyboard's, and as tall, from the start
 	for compact: bool in [true, false]:
 		var page: ChoiceListScreen = await _long_page(compact)
 		await _key(KEY_PAGEDOWN)
@@ -150,21 +151,28 @@ func test_the_bar_shows_how_much_there_is_and_can_be_dragged() -> void:
 	await _long_page()
 	var bar: VScrollBar = _panel().bar()
 	assert_true(bar.is_visible_in_tree())
-	assert_lt(bar.size.x, 9.0, "thin")
-	assert_gte(bar.global_position.x, _panel().scroll_container().get_global_rect().end.x, "beside the text, not over it")
+	var left_gap: float = -(bar.get_theme_stylebox(&"scroll") as StyleBoxFlat).expand_margin_left  # not drawn on
+	assert_between(bar.size.x - left_gap, 9.0, 11.0, "easy to see and to catch")
+	assert_gte(bar.global_position.x + left_gap, _panel().scroll_container().get_global_rect().end.x, "beside the text, not over it")
 	assert_almost_eq(bar.max_value, _panel().content_height(), 1.5)
 	assert_almost_eq(bar.page, _panel().scroll_container().size.y, 1.5)
 	bar.value = 100.0
 	await wait_process_frames(2)
 	assert_eq(_at(), 100)
-	_panel().scroll_by(10.0)
+	_panel().text_area().scroll_by(10.0)
 	assert_eq(_at(), 110, "the stick goes on from there")
 
 
 func test_on_the_ship_list_shift_and_the_page_keys_scroll_the_ships_text() -> void:
 	var list: ShipListScreen = await _ship_list()
 	assert_true(_panel().can_scroll())
+	DeviceInUse.note(InputEventKey.new())
+	list.info_changed.emit()
 	assert_string_contains(_panel().hint().text, "Shift + Page Up and Page Down")
+	DeviceInUse.note(InputEventJoypadButton.new())
+	list.info_changed.emit()
+	assert_string_contains(_panel().hint().text, "right stick", "with a pad in hand")
+	DeviceInUse.forget()
 	var views: Array[Control] = _panel().shown_views()
 	var picture: Rect2 = views[0].get_global_rect()
 	await _key(KEY_PAGEDOWN, true)

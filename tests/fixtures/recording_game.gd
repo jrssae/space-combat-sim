@@ -10,6 +10,9 @@ var checkpoint_retries: int = 0
 var restarted_from: Dictionary = {}
 var continued: Array[StringName] = []
 var menus_shown: int = 0
+## The page and the option in focus the last menu was asked to open on.
+var menu_page: StringName = &""
+var menu_focus: StringName = &""
 var refusal: String = ""
 ## What the loading screen handed over, and why a load failed.
 var loaded: Array[PackedScene] = []
@@ -38,8 +41,10 @@ func retry(from_checkpoint: bool = false) -> String:
 	return refusal
 
 
-func show_front_end() -> void:
+func show_front_end(page: StringName = &"", focus: StringName = &"") -> void:
 	menus_shown += 1
+	menu_page = page
+	menu_focus = focus
 
 
 func finish_loading(packed: PackedScene) -> void:

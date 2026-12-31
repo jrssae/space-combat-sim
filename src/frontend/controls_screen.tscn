@@ -10,10 +10,4 @@ script = ExtResource("1_screen")
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-theme_type_variation = &"Heading"
-
-[node name="Status" type="Label" parent="."]
-unique_name_in_owner = true
-visible = false
-layout_mode = 2
-autowrap_mode = 3
+theme_type_variation = &"Headline"

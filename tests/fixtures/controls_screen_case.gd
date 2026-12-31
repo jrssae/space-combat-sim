@@ -50,7 +50,7 @@ func _clean() -> void:
 
 
 ## A frame whose root is a one-entry page, with a mapping page pushed on it: B can leave the page and `depth()` is 2. The
-## focus is on the profile row, the first of the keyboard's page and the one under the layout on the controller's.
+## focus is on the profile row.
 func _open_controls(device: StringName = ControlsModel.PAD) -> void:
 	frame = FrameScene.instantiate() as MenuFrame
 	add_child_autofree(frame)
@@ -61,8 +61,9 @@ func _open_controls(device: StringName = ControlsModel.PAD) -> void:
 	screen.persist = false
 	frame.push_screen(screen)
 	await wait_process_frames(2)
-	if device == ControlsModel.PAD:
-		await _pad(&"ui_down")
+	for i: int in 6:
+		if not _focused_text().begins_with("Profile:"):
+			await _pad(&"ui_down")
 
 
 func _dispatch(event: InputEvent) -> void:
@@ -125,13 +126,16 @@ func _walk_to(prefix: String) -> void:
 	fail_test("no row starting with '%s' (stopped on '%s')" % [prefix, _focused_text()])
 
 
-## Opens the view of one action with the pad and starts a capture on its first row.
-func _start_capture_on(title: String) -> void:
-	await _walk_to(title + ":")
+## Presses A on an action's control in place `at`, which waits for a new one.
+func _start_capture_on(action: StringName, at: int = 0) -> void:
+	screen.cell(action, at).grab_focus()
 	await _pad(&"ui_accept")
-	assert_eq(screen.current_view(), ControlsScreen.View.ACTION, "A opens %s" % title)
-	await _pad(&"ui_accept")
-	assert_true(screen.is_capturing(), "A on Add a binding waits for a press")
+	assert_true(screen.is_capturing(), "A on a control waits for a press")
+
+
+## What a control of the page shows.
+func _cell_text(action: StringName, at: int = 0) -> String:
+	return screen.cell(action, at).text
 
 
 func _bindings(action: StringName) -> PackedStringArray:

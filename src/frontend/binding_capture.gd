@@ -15,12 +15,11 @@ const CANCEL_HOLD_S: float = 0.8
 ## How far a stick or trigger travels to count as a press, and how near rest it must have been seen since the wait began.
 const AXIS_PRESS: float = 0.6
 const AXIS_REST: float = 0.3
-const CANCEL_BINDINGS: Array[String] = ["pad:button:1", "key:Escape"]
 
 var state: State = State.IDLE
 ## The press, once `state` is `CAPTURED`.
 var descriptor: String = ""
-## Why the last event was ignored (a modifier key, a button the game does not use, the other side's press); empty when nothing was.
+## Why the last event was ignored (a system key, a button the game does not use, the other side's press); empty when nothing was.
 var hint: String = ""
 
 var _device: StringName = &""
@@ -87,21 +86,21 @@ func feed(event: InputEvent) -> bool:
 func _key(event: InputEventKey) -> void:
 	if event.echo:
 		return
-	var text: String = ControlProfile.descriptor_of(event)
+	var text: String = ControlDescriptors.pressed_key(event)
 	if text.is_empty():
 		if event.pressed:
-			hint = "Modifier keys (Shift, Ctrl, Alt, Meta) cannot be bound; press one plain key"
+			hint = "Press one key by itself. Alt and the Windows or Command key belong to your system."
 		return
-	_press_or_release(text, event.pressed)
+	_press_or_release(text, event.pressed, event.physical_keycode == KEY_ESCAPE)
 
 
 func _button(event: InputEventJoypadButton) -> void:
 	var index: int = PadLayout.button_index(PadLayout.active, event.button_index)  # raw press -> positional binding
 	if index < 0 or index > ControlProfile.MAX_PAD_BUTTON or index == ControlProfile.GUIDE_BUTTON:
 		if event.pressed:
-			hint = "That button is not used by the game"
+			hint = "The game cannot use that button."
 		return
-	_press_or_release("pad:button:%d" % index, event.pressed)
+	_press_or_release("pad:button:%d" % index, event.pressed, event.button_index == JOY_BUTTON_B)  # the menus' own back button
 
 
 func _mouse(event: InputEventMouseButton) -> void:
@@ -129,8 +128,7 @@ func _motion(event: InputEventJoypadMotion) -> void:
 
 
 # B and Esc wait for their release: held long enough they cancel instead.
-func _press_or_release(text: String, pressed: bool) -> void:
-	var cancels: bool = CANCEL_BINDINGS.has(text)
+func _press_or_release(text: String, pressed: bool, cancels: bool) -> void:
 	if pressed:
 		if cancels:
 			_holding = text
@@ -144,8 +142,8 @@ func _press_or_release(text: String, pressed: bool) -> void:
 func _capture(text: String) -> void:
 	_holding = ""
 	if _device != &"" and ControlsModel.device_of(text) != _device:
-		hint = "This page binds the controller; the keyboard and mouse have their own" if _device == ControlsModel.PAD \
-				else "This page binds keys and mouse buttons; the controller has its own"
+		hint = "This page is for the controller. The keyboard and mouse have a page of their own." if _device == ControlsModel.PAD \
+				else "This page is for the keyboard and mouse. The controller has a page of its own."
 		return
 	state = State.CAPTURED
 	descriptor = text

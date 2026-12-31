@@ -30,11 +30,6 @@ func fov_deg() -> float:
 	return 75.0
 
 
-## How dark the picture is shaded behind the menu's column, 0 to 1: for a view with bright things in it.
-func shade() -> float:
-	return 0.0
-
-
 ## One time through the camera's way, s.
 func period() -> float:
 	return 0.0

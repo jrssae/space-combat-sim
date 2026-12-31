@@ -19,7 +19,7 @@ same commit; `tests/integration/test_console_command_list.gd` fails when the fil
   - `--console-file=<path>` runs a file of commands, one or more per line (`user://autoexec.cfg` runs first, if present).
   - `--console-strict` quits with exit code 1 at the first error.
   - `--front-end` runs the script at the menu instead of going straight into space (M9-T31: timing the start and a `play` from the menu).
-  - `--menu-text-size=<px>` sets the menus' type size for this run (18 to 30, 24 by default; not saved). The same as the setting
+  - `--menu-text-size=<px>` sets the menus' type size for this run (18 to 36, 24 by default; not saved). The same as the setting
     `menu_text_size` (Settings > Video, or `set settings.menu_text_size 28` in the console); the HUD keeps its size.
   - `--show-overlay` shows the debug overlay for this run (off at every start; in the game F3 or `overlay`; not saved).
   - Example: `.tools/godot/godot --headless --path . -- --console-strict --console-exec="wait 30; state ship; quit"`
@@ -228,7 +228,7 @@ Read with `get <provider>.<key>`, list with `state <provider>`. Keys marked writ
 | `debug` | `invulnerable` (writable): the player takes no damage | always |
 | `time` | Sim time, time warp and the engine time scale | always |
 | `game` | The game flow: `state`, the `request` being played and the `last_result` | always |
-| `debrief` | The last mission's debrief: result, reason, time, kills, assists, wing losses, shots fired and hit, accuracy, objectives, `options` (the debrief's choices: `retry`, `front_end`, and `checkpoint` for a lost mission that left one) and `notes` (the lines the mission added) (`none` until a mission ends) | always |
+| `debrief` | The last mission's debrief: result, reason, time, kills, assists, wing losses, shots fired and hit, accuracy, objectives, `options` (the debrief's choices: `mission_list`, `retry`, `front_end` after a win, and `checkpoint` for a lost mission that left one) and `notes` (the lines the mission added) (`none` until a mission ends) | always |
 | `career` | The pilot's standing (M8-T05): `rank` (unassigned, squadron_pilot, squadron_leader) and `course` (the best buoy-course rating: exemplary, par, below_par, buoy_destroyed, none) | always |
 | `controls` | The active control profile, the profile list and unsaved binding changes | always |
 | `fullscreen` | The engine's fullscreen toggle (Alt+Enter, Ctrl+Cmd+F): `held`, the chord's keys not yet let go, which menus and flight read as released | always |

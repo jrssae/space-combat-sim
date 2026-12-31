@@ -193,6 +193,7 @@ func test_the_hud_says_so_and_the_pause_menu_restarts_from_it() -> void:
 	Game.main_scene_path = Game.MAIN_SCENE
 	main.pause_menu.open()
 	(main.pause_menu.frame().current_page() as ChoiceListScreen).button_of(&"checkpoint").pressed.emit()
+	(main.pause_menu.frame().current_page() as ConfirmScreen).confirmed.emit()
 	await _await_main(&"breather_one")
 	assert_eq(int(Game.flow.request["seed"]), 3, "the same run")
 

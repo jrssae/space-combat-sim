@@ -23,18 +23,19 @@ func _result(overrides: Dictionary = {}) -> Dictionary:
 	return result
 
 
-func _texts(model: DebriefModel) -> PackedStringArray:
-	var out := PackedStringArray()
-	for line: Dictionary in model.panel()["lines"]:
-		out.append(line["text"])
+func _results(model: DebriefModel) -> Dictionary:
+	var out: Dictionary = {}
+	for row: PackedStringArray in model.results():
+		out[row[0]] = row[1]
 	return out
 
 
-func _text_with(model: DebriefModel, needle: String) -> String:
-	for text: String in _texts(model):
-		if text.contains(needle):
-			return text
-	return ""
+func _ids(model: DebriefModel) -> Array:
+	return model.options().map(func(option: Dictionary) -> StringName: return option["id"])
+
+
+func _names(model: DebriefModel) -> Array:
+	return model.options().map(func(option: Dictionary) -> String: return option["text"])
 
 
 # --- Reading the result ----------------------------------------------------------------------------------------
@@ -55,26 +56,26 @@ func test_a_failure_says_so() -> void:
 	var model := DebriefModel.from_result(_result({"success": false, "reason": "player destroyed"}))
 	assert_false(model.success)
 	assert_eq(model.headline(), "MISSION FAILED")
-	assert_eq(model.result_text(), "Failure - Player destroyed")
+	assert_eq(model.reason_text(), "Your ship was destroyed")
 
 
 func test_a_success_gives_its_reason() -> void:
-	assert_eq(DebriefModel.from_result(_result()).result_text(), "Success - Every primary objective done")
+	assert_eq(DebriefModel.from_result(_result()).reason_text(), "Every main objective done")
 
 
-func test_a_result_with_no_reason_is_just_the_verdict() -> void:
-	assert_eq(DebriefModel.from_result(_result({"reason": ""})).result_text(), "Success")
-	assert_eq(DebriefModel.from_result(_result({"success": false, "reason": ""})).result_text(), "Failure")
+func test_a_result_with_no_reason_gives_none() -> void:
+	assert_eq(DebriefModel.from_result(_result({"reason": ""})).reason_text(), "")
+	assert_eq(DebriefModel.from_result(_result({"success": false, "reason": ""})).reason_text(), "")
 
 
 func test_a_failed_objective_is_named_by_its_text_not_its_id() -> void:
 	var model := DebriefModel.from_result(_result({"success": false, "reason": "objective failed: protect"}))
-	assert_eq(model.result_text(), "Failure - Objective failed: Keep NAV ALPHA in one piece")
+	assert_eq(model.reason_text(), "Objective failed: Keep NAV ALPHA in one piece")
 
 
 func test_a_failed_objective_with_an_unknown_id_keeps_the_reason_as_given() -> void:
 	var model := DebriefModel.from_result(_result({"success": false, "reason": "objective failed: ghost"}))
-	assert_eq(model.result_text(), "Failure - Objective failed: ghost")
+	assert_eq(model.reason_text(), "Objective failed: ghost")
 
 
 func test_a_result_with_no_stats_reads_zeros() -> void:
@@ -115,24 +116,14 @@ func test_objective_rows_carry_a_word_for_the_state() -> void:
 	assert_eq(words, ["done", "done", "failed", "not finished", "not reached"] as Array[String])
 
 
-func test_the_panel_marks_each_objective_and_names_the_unfinished_ones() -> void:
-	var lines: Array = DebriefModel.from_result(_result()).panel()["lines"]
-	var by_text: Dictionary = {}
-	for line: Dictionary in lines:
-		by_text[line["text"]] = line
-	assert_eq(by_text["Fly to NAV ALPHA"]["mark"], "[x]")
-	assert_eq(by_text["Fly to NAV ALPHA"]["state"], &"done")
-	assert_eq(by_text["Keep NAV ALPHA in one piece (optional)"]["mark"], "[!]")
-	assert_eq(by_text["Keep NAV ALPHA in one piece (optional)"]["state"], &"failed")
-	assert_eq(by_text["Report to Control - not finished"]["mark"], "[ ]")
-	assert_eq(by_text["Take no damage (optional) - not reached"]["mark"], "[-]")
-	assert_true(by_text["Take no damage (optional) - not reached"]["optional"])
-	assert_false(by_text["Fly to NAV ALPHA"]["optional"])
+func test_a_line_under_an_objective_says_its_state_and_that_it_was_optional() -> void:
+	var lines: Array = DebriefModel.from_result(_result()).objectives.map(DebriefModel.state_line)
+	assert_eq(lines, ["Done", "Done", "Failed, optional", "Not finished", "Not reached, optional"])
 
 
 func test_an_objective_with_no_text_falls_back_to_its_id() -> void:
 	var model := DebriefModel.from_result(_result({"objectives": [{"id": &"x", "text": "", "primary": true, "state": &"done"}] as Array[Dictionary]}))
-	assert_has(_texts(model), "x")
+	assert_eq(model.objectives[0]["text"], "x")
 
 
 # --- Time and accuracy -----------------------------------------------------------------------------------------
@@ -157,39 +148,39 @@ func test_hits_never_read_above_the_shots_fired() -> void:
 	assert_lte(model.accuracy(), 1.0)
 
 
-# --- The panel -------------------------------------------------------------------------------------------------
+# --- The results and the choices -------------------------------------------------------------------------------
 
 
-func test_the_panel_says_everything_the_debrief_promises() -> void:
-	var model := DebriefModel.from_result(_result())
-	var panel: Dictionary = model.panel()
-	assert_eq(panel["title"], "DEBRIEF")
-	assert_true(panel["compact"], "a debrief is long: its lines are set small")
-	var texts: PackedStringArray = _texts(model)
-	assert_has(texts, "Test Mission")
-	assert_has(texts, "Success - Every primary objective done")
-	assert_has(texts, "Time: 4:12")
-	assert_has(texts, "Kills: 2   Assists: 1")
-	assert_has(texts, "Wing losses: 1")
-	assert_has(texts, "Shots: 120 fired, 54 hit (45%)")
+func test_the_results_say_everything_the_debrief_promises() -> void:
+	assert_eq(_results(DebriefModel.from_result(_result())), {"Time": "4:12", "Kills": "2", "Assists": "1", "Wing losses": "1",
+			"Accuracy": "45%"})
+	assert_eq(DebriefModel.from_result(_result()).shots_text(), "54 of 120 shots hit")
+	assert_eq(DebriefModel.from_result(_result({"shots_fired": 2, "shots_hit": 5})).shots_text(), "2 of 2 shots hit")
 
 
-func test_the_result_line_is_green_for_a_success_and_red_for_a_failure() -> void:
-	var success: Dictionary = DebriefModel.from_result(_result()).panel()["lines"][1]
-	assert_eq(success["text"], "Success - Every primary objective done")
-	assert_eq(success["state"], &"done")
-	var failure: Dictionary = DebriefModel.from_result(_result({"success": false, "reason": "player destroyed"})).panel()["lines"][1]
-	assert_eq(failure["state"], &"failed")
+func test_a_mission_with_no_shot_fired_has_no_hits_to_count() -> void:
+	var model: DebriefModel = DebriefModel.from_result(_result({"shots_fired": 0, "shots_hit": 0}))
+	assert_eq(_results(model)["Shots fired"], "0")
+	assert_false(_results(model).has("Accuracy"))
+	assert_eq(model.shots_text(), "")
 
 
-func test_a_mission_with_no_title_leaves_the_title_line_out() -> void:
-	var lines: Array = DebriefModel.from_result(_result({"title": ""})).panel()["lines"]
-	assert_eq(lines[0]["text"], "Success - Every primary objective done", "the verdict is the first line")
+func test_after_a_success_the_choices_lead_on() -> void:
+	var won: DebriefModel = DebriefModel.from_result(_result({"checkpoint": {"step": &"raid", "label": "the raid's start"}}))
+	assert_eq(_ids(won), [&"mission_list", &"retry", &"front_end"], "and none is a checkpoint")
+	assert_eq(_names(won), ["Mission list", "Play again", "Main menu"])
+	assert_eq(won.summary()["options"], "mission_list, retry, front_end")
 
 
-func test_no_shots_reads_plainly() -> void:
-	var model := DebriefModel.from_result(_result({"shots_fired": 0, "shots_hit": 0}))
-	assert_eq(_text_with(model, "Shots:"), "Shots: none fired")
+func test_after_a_loss_the_first_choice_is_another_try() -> void:
+	var plain: DebriefModel = DebriefModel.from_result(_result({"success": false, "reason": "player destroyed"}))
+	assert_eq(_ids(plain), [&"retry", &"mission_list"])
+	assert_eq(_names(plain), ["Restart mission", "Mission list"])
+	var lost: DebriefModel = DebriefModel.from_result(_result({"success": false, "reason": "player destroyed",
+			"checkpoint": {"step": &"raid", "label": "the raid's start", "notes": {}}}))
+	assert_eq(_ids(lost), [&"checkpoint", &"retry", &"mission_list"])
+	assert_eq(_names(lost), ["Restart from the raid's start", "Restart whole mission", "Mission list"])
+	assert_eq(lost.summary()["options"], "checkpoint, retry, mission_list")
 
 
 func test_the_summary_is_one_value_per_key_for_the_console() -> void:
@@ -206,26 +197,10 @@ func test_the_summary_is_one_value_per_key_for_the_console() -> void:
 	assert_eq(summary["objectives"], "reach done, raiders done, protect failed, report active, bonus hidden")
 
 
-# --- the mission's own lines and a checkpoint (M8 D79) -------------------------------------------------------------------
+# --- The mission's own lines ---------------------------------------------------------------------------------------
 
 
-func test_the_missions_lines_show_under_the_verdict() -> void:
+func test_the_missions_lines_are_kept_as_notes() -> void:
 	var model: DebriefModel = DebriefModel.from_result(_result({"debrief_lines": PackedStringArray(["Buoy course: par", "Assignment: Squadron pilot"])}))
-	var texts: Array = (model.panel()["lines"] as Array).map(func(line: Dictionary) -> String: return str(line["text"]))
-	assert_has(texts, "Buoy course: par")
-	assert_lt(texts.find("Assignment: Squadron pilot"), texts.find("Fly to NAV ALPHA") if texts.has("Fly to NAV ALPHA") else texts.size())
+	assert_eq(model.extra_lines, PackedStringArray(["Buoy course: par", "Assignment: Squadron pilot"]))
 	assert_eq(model.summary()["notes"], "Buoy course: par | Assignment: Squadron pilot")
-
-
-func test_the_options_are_retry_and_front_end_unless_a_lost_mission_left_a_checkpoint() -> void:
-	var plain: DebriefModel = DebriefModel.from_result(_result({"success": false, "reason": "player destroyed"}))
-	assert_eq(plain.options().map(func(o: Dictionary) -> StringName: return o["id"]), [&"retry", &"front_end"])
-	assert_eq(plain.options()[0]["text"], "Retry")
-	var lost: DebriefModel = DebriefModel.from_result(_result({"success": false, "reason": "player destroyed",
-			"checkpoint": {"step": &"raid", "label": "the raid's start", "notes": {}}}))
-	assert_eq(lost.options().map(func(o: Dictionary) -> StringName: return o["id"]), [&"checkpoint", &"retry", &"front_end"])
-	assert_eq(lost.options()[0]["text"], "Restart from the raid's start")
-	assert_eq(lost.options()[1]["text"], "Restart whole mission")
-	assert_eq(lost.summary()["options"], "checkpoint, retry, front_end")
-	var won: DebriefModel = DebriefModel.from_result(_result({"checkpoint": {"step": &"raid", "label": "the raid's start"}}))
-	assert_eq(won.options().size(), 2, "a mission won offers no checkpoint")

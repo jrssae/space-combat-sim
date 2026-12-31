@@ -108,10 +108,6 @@ func fov_deg() -> float:
 
 
 ## The sunlit hull passes behind the menu's text.
-func shade() -> float:
-	return 0.72
-
-
 func period() -> float:
 	return StationFlybyPath.period()
 
