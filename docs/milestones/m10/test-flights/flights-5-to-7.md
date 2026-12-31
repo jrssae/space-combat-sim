@@ -27,7 +27,8 @@
 **Start:** Free flight, all rows on, Ship: Hyperion. Change ships in the pause menu. A raid at once: `encounters force raid player`.
 
 1. The Hyperion's heavy and medium guns fire cyan, as in the show, and the heavy guns have their new sound. The Omega's shots are as before. (T357)
-2. Fire her torpedoes at a ship beside you. They leave the tubes slowly, speed up, and come round to the target. (T184)
+2. Fire her torpedoes at a ship beside you. They leave the tubes slowly, speed up, and come round to the target. Each one's flame is in sight from the tube to the strike,
+   with the camera at its farthest too. (T184, T358)
 3. The Hyperion and the Avioki turn half round in good time and stop where you want. (T172)
 4. Try a White Star, a Hyperion, and an Explorer: a small ship is quick, a huge one is heavy, and none feels weak. (T242)
 5. Speeding up, sliding, and stopping go together with that. No big ship feels slow for its kind. (T210)

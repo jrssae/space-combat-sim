@@ -143,6 +143,11 @@ extends Resource
 ## press, no sooner than `press_apart_s` after the last. 0: each whenever it is ready.
 @export var launch_apart_s: float = 0.0
 @export var press_apart_s: float = 0.0
+## Its rocket's plume (`MissileShape`), looks alone: its color, HDR, its people's engines' (clear, alpha 0: no plume, a plain bolt), the radius
+## of the glow at the nozzle, m, and how long the fading trail behind it is, m.
+@export var plume_color: Color = Color(0.0, 0.0, 0.0, 0.0)
+@export var plume_m: float = 0.0
+@export var trail_m: float = 0.0
 
 
 ## Whether a fighter's cannon fires this weapon as beam pulses (M10-T58, Q122): each shot an instant lance `beam_range_m` long,
@@ -184,6 +189,11 @@ func aim_lifetime_s() -> float:
 ## m, the farthest a pilot should fire from: a lance's reach, no limit for a bolt (its tactics' range holds).
 func fire_reach_m() -> float:
 	return beam_range_m if is_lance() else INF
+
+
+## Whether it is drawn as a round with a rocket burning behind it.
+func has_plume() -> bool:
+	return plume_color.a > 0.0 and plume_m > 0.0
 
 
 ## Whether bright pulses travel along this beam.
