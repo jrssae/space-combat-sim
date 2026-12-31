@@ -326,13 +326,11 @@ for it (T16). Its guns and launchers fire there as seeded rolls, its beams by th
 - **The model.** Each mount keeps or picks its target as near (`capital_gun_kernels::bears`/`choose`: the brain's order for the
   anti-capital and dual mounts, rank by role, what the ship perceives, so a disguised renegade is passed by, Q55; its arc; its own
   hull hiding the target). A fixed gun fires only with the target in its own cone (the helm's job). The shots are those its own
-  cycle gives since the last roll (`turret_kernels::next_ready`: bursts, spacing, its ship's rate of fire), never shots it was
-  already owed: the near step and the rolls share the
+  cycle gives since the last roll (`turret_kernels::next_ready`: bursts, spacing, its ship's rate of fire), none owed from before: near step and rolls share the
   mounts' timers. Each bolt's line is thrown off its aim by a uniform cone (the weapon's spread), a Gaussian of half the gate's
-  allowance and the target's unforeseen manoeuvres over the flight (`FIGHTER_DODGE_MPS2`, `CAPITAL_DODGE_MPS2`), then met on the
-  target's surface (§22.6's volumes; the point names its section), or a rotating piece's (an Omega's drum, a body of its own whose
-  surface goes by the hull's name) when the line reaches that first, or on 0.7 of a fighter's sphere. The aim is the brain's
-  subsystem, else where the line to the centre meets the hull or such a piece, else its largest volume.
+  allowance (at a fighter: a turret's a quarter, a fixed gun's anywhere in it) and the target's unforeseen manoeuvres over the flight (`FIGHTER_DODGE_MPS2`, `CAPITAL_DODGE_MPS2`), then met on the
+  target's surface (§22.6's volumes; the point names its section), or a rotating piece's (an Omega's drum) when the line reaches that first, or on half a fighter's bounding radius. The aim is the brain's
+  subsystem, else where the line to the centre meets the hull or such a piece, else its largest volume. Raiders note misses (`note_far_shots`).
   A launcher's salvo is rounds that arrive after their flight (`Round`), with the warhead's blast at its centre added to the hit
   (`set_warheads`, from `BlastTable`): out there no blast row goes off. The target's working batteries take shots at its hull along the
   part of their last way each can turn to and see past its own hull (`Guard.watch`). Friendly fire and a disguised shooter's shots are not taken (Q81).

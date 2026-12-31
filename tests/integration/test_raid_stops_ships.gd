@@ -113,6 +113,21 @@ func test_a_raider_turns_on_a_warship_only_while_it_shoots_on_one_thread_and_six
 		assert_eq(seen[1], seen[0], "the same places on six threads")
 
 
+func test_a_far_warships_misses_turn_raiders_on_it_too() -> void:
+	_open(6, 0, true)
+	var at := Vector3(0.0, 0.0, -FAR_M)
+	var warship: CapitalShip = tw.cruiser(Factions.EARTH_ALLIANCE, "WARSHIP", at)
+	CapitalBeams.of(tw.world).hold(warship, true)
+	var raiders: Array[Combatant] = _wing(6, at)
+	for raider: Combatant in raiders:
+		raider.damageable.invulnerable = true
+	var turned := func() -> bool:
+		return raiders.any(func(c: Combatant) -> bool:
+			var pilot: AiPilotDriver = CarrierPads.driver_of(c.ship)
+			return pilot.last_attacker_id == 0 and _target_of(c) == "WARSHIP")
+	assert_gt(await _until(turned, 20.0), 0.0, "one that no shot has hit yet turns on it")
+
+
 # A raider on its way to a liner is shot at by an Omega near by, whose own guns are held: where it was at the end.
 func _fired_on_by_a_warship(what: String, far: bool) -> Array:
 	_open(1, 0, far)

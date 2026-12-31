@@ -237,7 +237,29 @@ fn a_line_at_a_fighter_meets_its_sphere() {
     let clock = Clock { now_s: 0.0, tick: 0, ticks_per_s: TPS, seed: 7 };
     let Struck { point, volume, .. } = line_hit(&rows, 0, &[], Vector3::ZERO, v(0.0, 0.0, -1000.0), 0.0, 0.0, &clock, 1, 0).expect("on the line");
     assert_eq!(volume, -1);
-    assert!((point.z + 993.0).abs() < 0.01, "on 0.7 of its radius");
+    assert!((point.z + 995.0).abs() < 0.01, "on half its radius");
+}
+
+// What a gun of `spread_deg` and `speed_mps` hits a fighter with a raider's bounding radius with, 2 km away, over many shots.
+fn fighter_hit_rate(spread_deg: f64, speed_mps: f64, fixed: bool) -> f64 {
+    let spec = GunSpec { burst_shots: 1, cycle_s: 1.0, speed_mps, spread_rad: spread_deg.to_radians(), ..gun(ROLE_DUAL) };
+    let mut run = Run::duel(spec, (18.3, KIND_SHIP, 0));
+    if fixed {
+        run.mounts = vec![Mount::new(1, 1, v(0.0, 10.0, -205.0), v(0.0, 0.0, -1.0), v(0.0, 1.0, 0.0), 5f64.to_radians(), true, 0.0, spec)];
+    }
+    run.run(3000, 7);
+    run.hits.len() as f64 / run.mounts[0].shots as f64
+}
+
+#[test]
+fn a_far_bolt_hits_a_fighter_about_as_often_as_a_near_one_whatever_its_spread() {
+    // Near, a Hyperion's guns hit raiders from 1.6 to 3 km off with 74 of 355 pulses and 16 of 241 plasma bolts.
+    let (pulse, plasma) = (fighter_hit_rate(0.3, 1500.0, false), fighter_hit_rate(1.5, 1800.0, false));
+    assert!((0.15..=0.30).contains(&pulse), "a narrow gun hits with {pulse:.3}");
+    assert!((0.02..=0.07).contains(&plasma), "a wide gun hits with {plasma:.3}");
+    // A gun fixed to the bow fires once its line touches the fighter's bounding sphere: 8 of 40 near.
+    let bow = fighter_hit_rate(0.1, 2000.0, true);
+    assert!((0.12..=0.28).contains(&bow), "a bow gun hits with {bow:.3}");
 }
 
 #[test]
