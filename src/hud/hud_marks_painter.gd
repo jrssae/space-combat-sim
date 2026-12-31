@@ -260,7 +260,7 @@ func _line(text: String, px: float, color: Color) -> Row:
 	row.text = text
 	row.px = px
 	row.color = color
-	row.size = Vector2(_brush.width_of(text, px), HudBrush.CAP_HEIGHT * float(int(px)))
+	row.size = Vector2(_brush.width_of(text, px), HudBrush.CAP_HEIGHT * float(HudBrush.px_of(px)))
 	return row
 
 

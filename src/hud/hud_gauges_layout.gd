@@ -24,14 +24,16 @@ const CHASE_DRIFT_RADIUS_PX: float = 44.0
 const COCKPIT_DRIFT_RADIUS_PX: float = 58.0
 const CHASE_RADAR_RADIUS_PX: float = 100.0
 const COCKPIT_RADAR_RADIUS_PX: float = 78.0
-## How far the radar's centre stands from the right edge and above the bottom one.
-const CHASE_RADAR_IN_PX: float = 186.0
+## How far the radar's centre stands left of the charge bar's, and above the bottom edge.
+const CHASE_RADAR_LEFT_PX: float = 8.0
 const CHASE_RADAR_UP_PX: float = 198.0
 const COCKPIT_RADAR_UP_PX: float = 216.0
 const COCKPIT_WIRE_GAP_PX: float = 28.0
 ## The plates reach this far past what stands on them, and the target's stands this far left of the radar's.
 const PLATE_PAD_PX: float = 12.0
 const PLATE_GAP_PX: float = 4.0
+## A window smaller than this one's scale keeps the widths the gauges have here: their text gets no smaller either.
+const LEAST_WIDE: float = float(HudBrush.LEAST_PX) / HudPainter.READOUT_SIZE
 ## At this hull or less the bar blinks, this many times a second.
 const LOW_HULL: float = 0.25
 const BLINK_HZ: float = 2.0
@@ -42,16 +44,17 @@ static func compute(input: HudInput, f: HudFrame) -> void:
 	var s: float = f.scale
 	var end: Vector2 = input.viewport_size
 	var margin: float = MARGIN_PX * s
-	f.hull_rect = Rect2(Vector2(margin, end.y - HULL_UP_PX * s), HULL_BAR_PX * s)
+	var wide := Vector2(maxf(s, LEAST_WIDE), s)
+	f.hull_rect = Rect2(Vector2(margin, end.y - HULL_UP_PX * s), HULL_BAR_PX * wide)
 	f.hull_percent = true
-	f.fuel_rect = Rect2(Vector2(margin, end.y - LOW_BAR_UP_PX * s), BAR_PX * s)
-	f.charge_rect = Rect2(Vector2(end.x - margin - BAR_PX.x * s, end.y - LOW_BAR_UP_PX * s), BAR_PX * s)
+	f.fuel_rect = Rect2(Vector2(margin, end.y - LOW_BAR_UP_PX * s), BAR_PX * wide)
+	f.charge_rect = Rect2(Vector2(end.x - margin - BAR_PX.x * wide.x, end.y - LOW_BAR_UP_PX * s), BAR_PX * wide)
 	f.running_lights_pos = f.charge_rect.position + Vector2(0.0, -LIGHTS_ABOVE_CHARGE_PX * s)
 	f.own_silhouette_rect = Rect2(Vector2(margin, f.hull_rect.position.y - (WIRE_CAPTION_PX + WIRE_PX.y) * s), WIRE_PX * s)
 	if input.cockpit:
-		_cockpit(f, s, end)
+		_cockpit(f, s, wide.x, end)
 	else:
-		_chase(f, s, end)
+		_chase(f, s, wide.x, end)
 	if input.target_wire == null or input.target == null:
 		f.target_silhouette_rect = Rect2()
 	if not input.cockpit:
@@ -59,26 +62,26 @@ static func compute(input: HudInput, f: HudFrame) -> void:
 
 
 # The cockpit view without console screens: everything along the bottom, the readouts in the middle.
-static func _cockpit(f: HudFrame, s: float, end: Vector2) -> void:
+static func _cockpit(f: HudFrame, s: float, wide: float, end: Vector2) -> void:
 	f.speed_pos = Vector2(end.x * 0.5, end.y - COCKPIT_SPEED_UP_PX * s)  # room for three lines under it
 	f.speed_align_right = false
-	f.speed_text_width = COCKPIT_SPEED_TEXT_PX * s
+	f.speed_text_width = COCKPIT_SPEED_TEXT_PX * wide
 	f.drift_radius_px = COCKPIT_DRIFT_RADIUS_PX * s
-	f.drift_centre = f.speed_pos + Vector2(-(COCKPIT_SPEED_TEXT_PX * 0.5 + DRIFT_GAP_PX) * s - f.drift_radius_px, -30.0 * s)
+	f.drift_centre = f.speed_pos + Vector2(-f.speed_text_width * 0.5 - DRIFT_GAP_PX * s - f.drift_radius_px, -30.0 * s)
 	f.radar_radius_px = COCKPIT_RADAR_RADIUS_PX * s
 	f.radar_centre = Vector2(end.x * 0.5, end.y - COCKPIT_RADAR_UP_PX * s)
 	f.target_silhouette_rect = Rect2(f.radar_centre + Vector2(f.radar_radius_px + COCKPIT_WIRE_GAP_PX * s, -WIRE_PX.y * 0.5 * s), WIRE_PX * s)
 
 
 # The chase view: the speed over the radar over the charge bar in the right corner, the target's wireframe left of the radar.
-static func _chase(f: HudFrame, s: float, end: Vector2) -> void:
+static func _chase(f: HudFrame, s: float, wide: float, end: Vector2) -> void:
 	f.speed_pos = Vector2(end.x - MARGIN_PX * s, end.y - CHASE_SPEED_UP_PX * s)
 	f.speed_align_right = true
-	f.speed_text_width = CHASE_SPEED_TEXT_PX * s
+	f.speed_text_width = CHASE_SPEED_TEXT_PX * wide
 	f.drift_radius_px = CHASE_DRIFT_RADIUS_PX * s
-	f.drift_centre = f.speed_pos + Vector2(-(CHASE_SPEED_TEXT_PX + DRIFT_GAP_PX) * s - f.drift_radius_px, 0.0)
+	f.drift_centre = f.speed_pos + Vector2(-f.speed_text_width - DRIFT_GAP_PX * s - f.drift_radius_px, 0.0)
 	f.radar_radius_px = CHASE_RADAR_RADIUS_PX * s
-	f.radar_centre = end - Vector2(CHASE_RADAR_IN_PX, CHASE_RADAR_UP_PX) * s
+	f.radar_centre = Vector2(f.charge_rect.get_center().x - CHASE_RADAR_LEFT_PX * s, end.y - CHASE_RADAR_UP_PX * s)
 	var right: float = f.charge_rect.position.x - (2.0 * PLATE_PAD_PX + PLATE_GAP_PX) * s
 	f.target_silhouette_rect = Rect2(Vector2(right - WIRE_PX.x * s, f.radar_centre.y - WIRE_PX.y * 0.5 * s), WIRE_PX * s)
 

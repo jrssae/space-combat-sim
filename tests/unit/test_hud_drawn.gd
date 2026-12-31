@@ -106,3 +106,16 @@ func test_the_chase_views_gauges_are_at_full_strength_while_the_hull_is_nearly_l
 	input.hull_fraction = 0.26
 	assert_almost_eq(Hud.gauge_strength(HudLayout.compute(input)), float(Settings.get_value(&"hud_chase_opacity")), 1e-4)
 	assert_lt(Hud.gauge_strength(HudLayout.compute(input)), 1.0)
+
+
+func test_no_text_is_smaller_than_eleven_pixels() -> void:
+	for view: Vector2 in [Vector2(1280.0, 720.0), Vector2(960.0, 540.0), Vector2(640.0, 360.0)]:
+		var input: HudInput = _hud_input(false, view)
+		input.target = _target(Vector3(0.0, 0.0, -500.0))
+		input.selected_id = 7
+		input.roster = [{"callsign": "ALPHA 2", "hull": 1.0, "behaviour": "formation"}]
+		input.objectives = [{"id": &"a", "text": "Hold the line", "primary": true}]
+		var boxes: Array[Dictionary] = (await _painted(HudLayout.compute(input))).text_boxes
+		assert_gt(boxes.size(), 8)
+		for box: Dictionary in boxes:
+			assert_gte((box["rect"] as Rect2).size.y, 11.0 * HudBrush.CAP_HEIGHT - 0.01, "%s at %s" % [box["text"], view])

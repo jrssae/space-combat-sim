@@ -189,7 +189,7 @@ func _line(surface: HudSurface, text: String, at: Vector2, size: float) -> void:
 	var y: float = at.y
 	for line: String in HudReadouts.wrap_words(text, _brush.font, fitted, surface.lines_width):
 		_brush.text(line, Vector2(at.x, y), fitted, LINE_COLOR)
-		y += _brush.font.get_height(int(fitted))
+		y += _brush.font.get_height(HudBrush.px_of(fitted))
 
 
 # A stealthy ship's own state: where the surface has a place for it, else after the hull bar's `caption`.

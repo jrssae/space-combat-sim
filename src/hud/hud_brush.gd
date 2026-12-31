@@ -5,6 +5,8 @@ extends RefCounted
 const SHADOW: Color = GameFonts.SHADOW_COLOR
 ## The font's capitals' height over its size.
 const CAP_HEIGHT: float = 0.72
+## No text is smaller than this, however small the window.
+const LEAST_PX: int = 11
 ## A line too long for its place shrinks to this share of its size before it is cut.
 const LEAST_SHARE: float = 0.75
 ## How opaque the part of a hull bar is that will heal by itself.
@@ -39,11 +41,16 @@ func note(what: StringName, rect: Rect2, color: Color) -> void:
 		shapes.append({"what": what, "rect": rect, "color": color})
 
 
+## The font size text meant for `size` px is drawn at.
+static func px_of(size: float) -> int:
+	return maxi(int(size), LEAST_PX)
+
+
 ## One line of `size` px with its baseline at `pos`: its left end, middle or right end by `align`.
 func text(line: String, pos: Vector2, size: float, color: Color, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	if line.is_empty():
 		return
-	var px: int = int(size)
+	var px: int = px_of(size)
 	var width: float = GameFonts.line_width(font, line, px) if align != HORIZONTAL_ALIGNMENT_LEFT or record_text else 0.0
 	var origin: Vector2 = pos
 	if align == HORIZONTAL_ALIGNMENT_CENTER:
@@ -61,12 +68,12 @@ func fitted(line: String, pos: Vector2, size: float, color: Color, room: float, 
 	if room <= 0.0:
 		text(line, pos, size, color, align)
 		return
-	var shown: Array = GameFonts.fit(font, line, int(size), room, int(size * least))
+	var shown: Array = GameFonts.fit(font, line, px_of(size), room, px_of(size * least))
 	text(shown[0], pos, float(shown[1]), color, align)
 
 
 func width_of(line: String, size: float) -> float:
-	return GameFonts.line_width(font, line, int(size))
+	return GameFonts.line_width(font, line, px_of(size))
 
 
 ## A gauge filled to `fraction`; `pale` is the share past that which will fill by itself (a hull that heals). A `flash` whitens what is filled
