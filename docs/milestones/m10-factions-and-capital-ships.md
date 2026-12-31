@@ -12,7 +12,7 @@ Also all other ships (Q32) and stations (Q533).
 
 ## Decisions (the maintainer's answers)
 
-The Q table: [m10/decisions.md](m10/decisions.md); new answers go there.
+[m10/decisions.md](m10/decisions.md); new answers go there.
 
 ## The hulls
 
