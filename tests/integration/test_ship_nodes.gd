@@ -8,10 +8,10 @@ extends GutTest
 const DT: float = 1.0 / 60.0
 ## Nodes of a lean AI ship's own, besides its guns: each muzzle adds a marker and a flash (the weapons' nodes, not changed here).
 ## It was 16 before M4-T31, which left one `Hull` node where five hull nodes had been.
-## A hull with a far mesh has one node more for it.
+## A hull with a far mesh has one node more for it, and so has a ship whose main engines burn out of shaped mouths (`MouthPlumes`).
 const OWN_NODES_MAX: int = 11
 ## Surfaces a near lean ship draws while its plumes burn and its lights are on (the muzzle flashes only while it fires): the hull's
-## two (hull and glass; a raider's one), the plumes, the markers.
+## two (hull and glass; a raider's one), the plumes, the markers. Plumes out of shaped mouths are one more.
 const SURFACES_MAX: int = 4
 
 var world: WorldFrame
@@ -63,6 +63,11 @@ func _far_nodes(ship: Ship) -> int:
 	return 0 if MeshAssets.far_lod_of(ship.spec.asset_id).is_empty() else 1
 
 
+# The nodes that draw plumes in the shape of their mouths (a raider's slits); each is one surface.
+func _mouths(ship: Ship) -> int:
+	return _collect(ship, MouthPlumes).size()
+
+
 func _acquire(type: StringName, at: Vector3) -> Combatant:
 	var made: Combatant = pool.acquire("SHIP", world.to_universe(at), Basis.IDENTITY, Vector3.ZERO, null, type)
 	assert_not_null(made)
@@ -101,7 +106,7 @@ func test_a_pooled_ai_ship_has_at_most_eleven_nodes_besides_its_guns() -> void:
 		var muzzles: int = c.ship.get_muzzles().size()
 		var nodes: int = _count(c.ship)
 		gut.p("%s: %d nodes, %d of them its %d muzzles and their flashes" % [c.ship.spec.asset_id, nodes, 2 * muzzles, muzzles])
-		assert_lte(nodes - 2 * muzzles, OWN_NODES_MAX + _far_nodes(c.ship), "%s: %d nodes" % [c.ship.spec.asset_id, nodes])
+		assert_lte(nodes - 2 * muzzles, OWN_NODES_MAX + _far_nodes(c.ship) + _mouths(c.ship), "%s: %d nodes" % [c.ship.spec.asset_id, nodes])
 
 
 func test_the_players_ship_keeps_every_node() -> void:
@@ -151,20 +156,20 @@ func test_a_lean_ship_drops_the_cockpit_and_draws_its_hull_on_one_node() -> void
 
 
 func test_a_lean_ships_plumes_are_one_multimesh_that_follows_the_levels() -> void:
-	var raider: Combatant = _acquire(ShipPool.DEFAULT_TYPE, Vector3(0.0, 0.0, -200.0))
-	var tv: ThrusterVisuals = raider.thrusters
+	var ally: Combatant = _acquire(ShipPool.ALLY_TYPE, Vector3(0.0, 0.0, -200.0))
+	var tv: ThrusterVisuals = ally.thrusters
 	assert_true(tv.instanced)
 	assert_eq(_collect(tv, MeshInstance3D).size(), 0, "no plume nodes")
 	assert_eq(tv.get_child_count(), 0)
 	assert_not_null(tv.multimesh)
 	assert_eq(tv.multimesh.instance_count, tv.glow_count(), "one instance per nozzle")
 	assert_eq(tv.multimesh.mesh.get_surface_count(), 1, "cone and core in one surface")
-	_burn(raider.ship)
+	_burn(ally.ship)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	tv.advance(1.0)
 	var main_index: int = -1
-	var layout: ThrusterLayout = raider.ship.get_layout()
+	var layout: ThrusterLayout = ally.ship.get_layout()
 	for i: int in layout.nozzle_count():
 		if ThrusterLayout.is_main_group(layout.nozzle_groups[i]):
 			main_index = i
@@ -252,6 +257,7 @@ func test_a_near_lean_ship_draws_at_most_three_surfaces() -> void:
 		assert_true(c.ship.running_lights)
 		var surfaces: int = _surfaces(c.ship)
 		gut.p("%s: %d surfaces drawn" % [c.ship.spec.asset_id, surfaces])
-		assert_lte(surfaces, SURFACES_MAX, c.ship.spec.asset_id)
+		assert_lte(_mouths(c.ship), 1, "one node for all shaped mouths")
+		assert_lte(surfaces, SURFACES_MAX + _mouths(c.ship), c.ship.spec.asset_id)
 	player.thrusters.advance(1.0)
 	gut.p("player: %d surfaces drawn" % _surfaces(player.ship))
