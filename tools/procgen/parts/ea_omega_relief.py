@@ -13,6 +13,7 @@ from functools import cache
 
 import numpy as np
 
+from ..core.portable_math import hypot
 from ..core.textures import Marking
 from . import ea_omega_loft as loft
 
@@ -51,7 +52,7 @@ class Face:
 
     def local(self, points: np.ndarray) -> np.ndarray:
         """Points as (along the ship, up the face, out of it)."""
-        nx, ny = np.asarray(self.normal) / np.hypot(*self.normal)
+        nx, ny = np.asarray(self.normal) / hypot(*self.normal)
         x, y, z = points[..., 0], points[..., 1], points[..., 2]
         return np.stack([z, nx * y - ny * x, nx * x + ny * y - self.at], axis=-1)
 
@@ -105,7 +106,7 @@ def drawn(face: Face, shapes: Sequence[Sequence[float]], edges: Edges = Edges(),
         at = slice(*np.searchsorted(y, (lo[1], hi[1]))), slice(*np.searchsorted(z, (lo[0], hi[0])))
         beyond = np.full(gz[at].shape, -np.inf)
         for a, b in zip(ring, np.roll(ring, -1, 0), strict=True):
-            along = (b - a) / max(float(np.hypot(*(b - a))), 1e-9)
+            along = (b - a) / max(float(hypot(*(b - a))), 1e-9)
             beyond = np.maximum(beyond, (gz[at] - a[0]) * along[1] - (gy[at] - a[1]) * along[0])
         return at, 0.5 - (beyond - grow_m) / soft_m
 
@@ -155,7 +156,7 @@ def paint(points: np.ndarray, normals: np.ndarray) -> tuple[np.ndarray, np.ndarr
         facing[:, axis] *= np.where(folded[:, axis] < 0.0, -1.0, 1.0)
         folded[:, axis] = np.abs(folded[:, axis])
     for name, face in FACES.items():
-        nx, ny = np.asarray(face.normal) / np.hypot(*face.normal)
+        nx, ny = np.asarray(face.normal) / hypot(*face.normal)
         at = face.local(folded)
         on = np.flatnonzero((facing[:, 0] * nx + facing[:, 1] * ny > FACING) & (at[:, 0] >= face.z[0]) & (at[:, 0] <= face.z[1])
                             & (at[:, 1] >= face.span[0]) & (at[:, 1] <= face.span[1]) & (at[:, 2] >= face.reach[0]) & (at[:, 2] <= face.reach[1]))
