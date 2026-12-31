@@ -189,7 +189,7 @@ tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/f
   flies for its type's own people until its new owner says otherwise, whoever it flew for last. Ships come from the existing paths: `ShipPool.acquire`, `BrainFactory` (`raider` with the target as
   objective; `ally_starfury` engaging; `civilian`), a `Route` (`pace` none, no loop; a patrol's yields to attacks) through
   `BehaviourFollowPath`, raiders through the director's own `JumpPointPool` (4 points, built with the director; M6-T19 replaced `JumpArrivalPool`). Encounter
-  civilians broadcast 15 km (a transponder) so a raid sent from 6-12 km finds them; the range is cleared when they leave.
+  civilians broadcast 15 km (a transponder) so others hear them (a raid finds the ship it was sent at anyway); the range is cleared when they leave.
 - **Cap.** `encounter_max_ships` (24, live) counts the director's ships in play near the player and those waiting for the gate.
   A ship in the low-attention tier (a cheap native row), a raider docked aboard its carrier, or one flown off beyond 20 km
   (`FLOWN_OFF_M`, going home before its release at 40 km) holds no slot, and civilians that joined the station's run do not count (they are bounded by their

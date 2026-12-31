@@ -214,7 +214,7 @@ impl AttackState {
             if !at_will && !may_attack(tick, ctx, h) {
                 continue;
             }
-            if tick.raider_shuns(row) || leaves_adrift(tick, row) {
+            if tick.raider_shuns(row) || tick.leaves_adrift(row) {
                 continue;
             }
             let los = tick.lists.offsets[h];
@@ -297,7 +297,7 @@ impl AttackState {
             best = ATTACK_W_NEAR * clampf(1.0 - d * ATTACK_INV_SENSOR_RANGE, 0.0, 1.0);
         }
         if self.target < 0 {
-            if tick.d.objective >= 0 && !leaves_adrift(tick, tick.d.objective as usize) && !stands_down(ctx.order) && !ctx.strayed && !self.passive {
+            if tick.d.objective >= 0 && !tick.leaves_adrift(tick.d.objective as usize) && !stands_down(ctx.order) && !ctx.strayed && !self.passive {
                 self.target = tick.d.objective;
                 self.target_id = tick.rows.ids[tick.d.objective as usize];
                 self.target_is_objective = true;
@@ -380,7 +380,7 @@ impl AttackState {
         if let Some(prey) = tick.prey(t) {
             self.uses_slash = false;
             self.on_capital = true;
-            let guns = tick.shot_at_by == self.target_id;
+            let guns = tick.shot_at_by == self.target_id || prey.is_stopped();
             let firing = self.run.stop(tick, ship, &mut self.brain, &prey, guns, t, self.target_id, dt, cmd, wish);
             self.brain.firing = firing;
             self.goal = Some(self.run.goal);
@@ -617,17 +617,11 @@ impl AttackState {
     }
 }
 
-// Whether a raider leaves row `j` alone: a hauler that cannot move any more, unless it shoots at it. Whom a pilot's people spare is
-// another matter (`Rows::spares`): those are not among its hostiles.
-fn leaves_adrift(tick: &Tick, j: usize) -> bool {
-    tick.prey(j).is_some_and(|p| p.is_stopped()) && tick.rows.ids[j] != tick.shot_at_by
-}
-
 // How far up row `j` stands in a raider's order; 0 for any other pilot.
 fn raider_rank(tick: &Tick, j: usize) -> f64 {
     if tick.shot_at_by != 0 && tick.rows.ids[j] == tick.shot_at_by {
         RAIDER_FIRST
-    } else if tick.prey(j).is_some() {
+    } else if tick.prey(j).is_some_and(|p| !p.is_stopped()) {
         RAIDER_PREY
     } else {
         0.0

@@ -9,7 +9,7 @@ use crate::civilian;
 use crate::kernels::pilot;
 use crate::prey;
 use crate::relations;
-use crate::rows::Rows;
+use crate::rows::{FLAG_HULL_ACTIVE, FLAG_TIER, Rows};
 use crate::surface;
 use crate::v3::{add, col_b, col_c, dist_sq, length, maxf, neg, normalized, sub};
 
@@ -125,6 +125,8 @@ pub(super) struct Tick<'a> {
     pub(super) raiders: prey::Tuning,
     // The ship that shoots at this raider, by its marker (0 none).
     pub(super) shot_at_by: i64,
+    // The ships that shoot at any raider.
+    raid_foes: &'a [i64],
     pub(super) relations: &'a [u8],
     pub(super) contacts: &'a [i32],
     // The pieces of wrecks and which of them are near.
@@ -183,6 +185,31 @@ impl Tick<'_> {
             Some(craft) => Some(Prey::Craft(craft)),
             None => self.capital_spec(*body).filter(|s| s.civilian).map(|s| Prey::Capital(s, self.raiders.part_m)),
         }
+    }
+
+    // Whether a raider leaves row `j` alone: prey that cannot move any more, unless it shoots at this raider, or at another with a
+    // gun that still works. Whom a pilot's people spare is another matter (`Rows::spares`): those are not among its hostiles.
+    pub(super) fn leaves_adrift(&self, j: usize) -> bool {
+        self.prey(j).is_some_and(|p| {
+            let shoots = |foes: &[i64]| foes.contains(&self.rows.ids[j]);
+            p.is_stopped() && !shoots(&[self.shot_at_by]) && !(shoots(self.raid_foes) && p.gun(Vector3::ZERO).is_some())
+        })
+    }
+
+    // The ship this raider was sent at, once it is stopped: the raid's prize.
+    pub(super) fn prize(&self) -> Option<usize> {
+        usize::try_from(self.d.objective).ok().filter(|&j| self.prey(j).is_some_and(|p| p.is_stopped()))
+    }
+
+    // Row of the ship called `key`, the nearest in play at any range; -1 for none.
+    pub(super) fn far_named(&self, key: &str) -> i32 {
+        let rows = self.rows;
+        let wanted = rows.name_id(key);
+        let off = |j: &usize| dist_sq(rows.positions[*j], self.p.position);
+        (0..rows.name_ids.len())
+            .filter(|&j| wanted != 0 && rows.name_ids[j] == wanted && rows.flags[j] & (FLAG_HULL_ACTIVE | FLAG_TIER) != 0 && !rows.is_sheltered(j))
+            .min_by(|a, b| off(a).total_cmp(&off(b)))
+            .map_or(-1, |j| j as i32)
     }
 
     // Whether the thinking ship is a small civilian craft with its main engines shot out.
@@ -358,6 +385,7 @@ impl<'a> Tick<'a> {
             crafts: &field.crafts,
             raiders: field.raiders,
             shot_at_by: 0,
+            raid_foes: &field.raid_foes,
             relations,
             contacts,
             wrecks,
