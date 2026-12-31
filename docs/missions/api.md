@@ -55,7 +55,7 @@ verb that takes sim time. `m.needs_station = false` lets Babylon 5 fall without 
 - `m.objective_fail(id: StringName) -> bool`: Fails objective `id`.
 - `m.waypoint(target: Variant)`: Marks an actor with the HUD's waypoint (its name), or clears it (null or "").
 - `m.show_hull(ship_name: String)`: Puts `ship_name`'s name and hull on the HUD as a bar while the mission runs (the ship being escorted).
-- `m.clock_start(best_s: float, good_s: float)`: Starts a timed run on the HUD: the time to the millisecond, with the best mark up to `best_s` seconds, the good one up to `good_s` and a plain one past it.
+- `m.clock_start(best_s: float, good_s: float)`: Starts a timed run on the HUD: the time to the hundredth of a second, with the best mark up to `best_s` seconds, the good one up to `good_s` and a plain one past it.
 - `m.clock_strike()`: The timed run is spoiled: a red cross stands beside its time from now on, also while the stopped time is held.
 - `m.clock_stop() -> float`: Stops the timed run and returns its time, s.
 - `m.lock_controls(on: bool)`: Holds or frees the player's controls: while held, `Main` zeroes their flight and combat commands and the ship flies on.

@@ -1,9 +1,9 @@
-{"_doc": "What Babylon 5's Control says in free flight (src/encounters/free_flight_calls.gd). {you} is the player's ship or call sign, {ship} the ship it is about, {km} how far off the raiders come in, with its unit. raid: as raiders come for the player, a civilian ship or Babylon 5, `_gate` when they come out of the jumpgate. more: the rest of a raid comes, from its carrier, the jumpgate or a jump point, because the player has changed to a big ship. over: as such a raid ends, by how it ended; `ran` when the raiders run from his ship, `ran_other` when they run from another ({from}). welcome, standing_by: once he has the controls, by the class of his ship ({nav} his first waypoint, {wing} the wing he can call), `_quiet` when no raid can come. player_lost: the raiders that destroyed his ship have gone. loss: his ship is destroyed, `_raid` while raiders are about. killed_by: the HUD's line then, by what did it ({who} the ship).",
+{"_doc": "What Babylon 5's Control says in free flight (src/encounters/free_flight_calls.gd). {you} is the player's ship or call sign, {ship} the ship it is about, {km} how far off the raiders come in, with its unit. raid: as raiders come for the player, a civilian ship or Babylon 5, `_gate` when they come out of the jumpgate. more: the rest of a raid comes, from its carrier, the jumpgate or a jump point, because the player has changed to a big ship. over: as such a raid ends, by how it ended; `ran` when the raiders run from his ship, `ran_other` when they run from another ({from}). welcome, standing_by: once he has the controls, by the class of his ship ({wing} the wing he can call), `_quiet` when no raid can come. player_lost: the raiders that destroyed his ship have gone. loss: his ship is destroyed, `_raid` while raiders are about. killed_by: the HUD's line then, by what did it ({who} the ship).",
  "welcome": {
-  "fighter": "{you}, Babylon Control. You are clear of the station. Your first waypoint is {nav}.",
-  "ship": "{you}, Babylon Control. You are clear to maneuver. Keep out of the docking lanes. Your first waypoint is {nav}.",
-  "freighter": "{you}, Babylon Control. Have a safe flight. There are raiders about, so stay close to our guns. Your first waypoint is {nav}.",
-  "freighter_quiet": "{you}, Babylon Control. Have a safe flight. Your first waypoint is {nav}."
+  "fighter": "{you}, Babylon Control. You are clear of the station.",
+  "ship": "{you}, Babylon Control. You are clear to maneuver. Keep out of the docking lanes.",
+  "freighter": "{you}, Babylon Control. Have a safe flight. There are raiders about, so stay close to our guns.",
+  "freighter_quiet": "{you}, Babylon Control. Have a safe flight."
  },
  "standing_by": {
   "fighter": "{wing} Wing is standing by. Call for it with {action:comms_menu}. We will call you when there is trouble.",

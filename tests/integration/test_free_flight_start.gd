@@ -1,5 +1,5 @@
 extends EncountersCase
-## A free flight's start and what a loss does to it: Control welcomes the pilot at the hand-off with his first waypoint, the first raid counts
+## A free flight's start and what a loss does to it: Control welcomes the pilot at the hand-off the first raid counts
 ## from there, his killer is named, and the pause menu tallies the flight.
 
 const POOLS: String = "res://tests/fixtures/encounters/capital.json"
@@ -50,11 +50,11 @@ func test_a_fighter_pilot_is_welcomed_at_the_hand_off_and_the_raid_counts_from_t
 	assert_almost_eq(_director().next_in_s(), EncounterPlan.FIRST_S, 0.1, "the clock stands still")
 	main.launches.skip()
 	await _fly(30.0, _welcomed)
-	var nav: String = main.services.buoys[0].display_name
-	assert_string_contains(_text(FreeFlightCalls.WELCOME), "Your first waypoint is %s." % nav.capitalize())
+	assert_string_contains(_text(FreeFlightCalls.WELCOME), "You are clear of the station.")
+	assert_false(_text(FreeFlightCalls.WELCOME).containsn("waypoint"), "where he goes is his own choice")
 	assert_string_contains(_text(FreeFlightCalls.WELCOME), "Alpha Wing is standing by.")
 	assert_false(_text(FreeFlightCalls.WELCOME).replace("{action:comms_menu}", "").contains("{"), "every word is filled in")
-	assert_eq(str(main.services.target_menu.waypoint.pick["label"]), nav)
+	assert_true(main.services.target_menu.waypoint.pick.is_empty(), "and none is set for him")
 	assert_between(_director().next_in_s(), 25.0, 60.0)
 	await _fly(75.0, func() -> bool: return not _director().events.is_free())
 	assert_eq(_director().last_event.kind, &"raid", "within the first minute and a bit")
