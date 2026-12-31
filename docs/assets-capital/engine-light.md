@@ -28,6 +28,7 @@ pushes and a dead engine goes out. It is one way for every hull, big or small; a
 - **In the generator** set `drive=True` on the `Material` of the faces that glow (`core/mesh.py`), in the style. **Paint them as at full
   thrust**; the game does the dimming. The build puts those faces on a surface named `drive` with the hull's own maps, in the whole mesh, its
   sections, its chunks, and its far mesh, so the paint itself does not change.
+  On a far mesh every face that shows a lit texel goes there, also one too small for a texel of its own (`core/far_drive.py`).
 - **In the `.tres`** set `main_plumes = false` and `engine_idle_glow = 0.2`: the share of the light a coasting ship keeps. It is taken straight
   (no power 1.5 as on a plume), so full thrust is five times as bright.
 - **In the hardpoints** nothing new: a face follows the engine nearest to it (`engines[]`, or a small ship's main `pods[]`), eight at most;

@@ -28,7 +28,7 @@ from typing import Any
 
 import numpy as np
 
-from . import far_hollow, far_marks, far_shells, far_smooth, far_stripe
+from . import far_drive, far_hollow, far_marks, far_shells, far_smooth, far_stripe
 from .budgets import CLASS_BUDGETS
 from .color import linear_to_srgb, srgb_to_linear
 from .decimate import decimate
@@ -72,7 +72,6 @@ FAR_STEPS = 24  # grid steps the field is graded over away from the skin
 NEAREST_CHUNK = 2_000_000  # samples per pass of the nearest search, to bound its memory
 NEIGHBOUR_REACH = 3  # bake buckets searched around a texel whose own has no paint
 SRGB_KEYS = ("albedo", "emissive")
-DRIVE_LIT = 1.0 / 255.0  # a texel with this much of a drive's light in it (linear) puts its face on the drive's surface
 NO_SURFACE = -1  # a sample that shapes the skin and has no paint to give (``FarCare.prepare``)
 HULL_PIECE = "hull"  # the piece the marks are on
 
@@ -507,14 +506,6 @@ def bake(points: np.ndarray, normals: np.ndarray, samples: Samples, values: Mapp
     return {k: result[:, 3 * n:3 * n + 3] for n, k in enumerate(keys_of)}
 
 
-def drive_faces(faces: np.ndarray, texel_face: np.ndarray, light: np.ndarray) -> np.ndarray:
-    """Which of the skin's ``faces`` go on the drive's surface, so the game can dim them with the thrust: those with a drive's ``light``
-    (RGB, linear) in one of their texels (``texel_face``: each texel's face), and those round them, into which the maps' coarser levels blur it."""
-    lit = np.zeros(len(faces), dtype=bool)
-    lit[texel_face[light.max(axis=1) > DRIVE_LIT]] = True
-    return np.isin(faces, faces[lit]).any(axis=1)
-
-
 # --- the thinning ---------------------------------------------------------------------------------------------------------
 def thinned(vertices: np.ndarray, faces: np.ndarray, triangles: int, full: tuple[np.ndarray, np.ndarray], res: int,
             smallest_m: float, hold_tips: bool = False) -> tuple[np.ndarray, np.ndarray, dict[str, float]]:
@@ -682,7 +673,8 @@ def paint_far(out_dir: Path, entry: Mapping[str, Any], shape: Shape, from_m: flo
         sidecar.write_text(import_sidecar(key), encoding="utf-8", newline="\n")
         files.append(sidecar)
 
-    on_drive = np.zeros(len(faces), dtype=bool) if drive is None else drive_faces(faces, buffers.part.reshape(-1)[texels], baked[DRIVE_SURFACE])
+    on_drive = np.zeros(len(faces), dtype=bool) if drive is None \
+        else far_drive.drive_faces(faces, uv01, texels, buffers.part.reshape(-1)[texels], baked[DRIVE_SURFACE], atlas_px)
     if care.backs:
         behind = np.flatnonzero(seen_behind(corner_pos))
         corner_pos, uv01 = (np.concatenate([v, v[behind, ::-1]]) for v in (corner_pos, uv01))
