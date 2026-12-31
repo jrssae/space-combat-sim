@@ -101,7 +101,9 @@ func running_ids() -> Dictionary[int, bool]:
 	for r: Dictionary in _routs:
 		for c: Combatant in _director.ships_of((r["event"] as EncounterEvent).index):
 			out[c.targetable.get_instance_id()] = true
-	for run: CarrierRun in CarrierJumps.attach(_director.services.world).runs():
+	# Only asks: a world without carriers gets no node for them.
+	var jumps := _director.services.world.get_node_or_null(NodePath(CarrierJumps.NODE_NAME)) as CarrierJumps
+	for run: CarrierRun in jumps.runs() if jumps != null else ([] as Array[CarrierRun]):
 		if run.recalled_at_s >= 0.0 and Factions.is_hostile(Factions.EARTH_ALLIANCE, run.faction):
 			for ship: RigidBody3D in run.fighters:
 				var marker: Targetable = Targetable.of(ship) if is_instance_valid(ship) else null
