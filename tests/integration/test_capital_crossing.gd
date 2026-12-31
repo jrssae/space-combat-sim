@@ -18,7 +18,6 @@ const HULLS: Dictionary = {
 	&"isa_victory": {"faction": &"isa", "mounts": ["beam_slit", "beam_low"], "count": 4, "ranges": [2400.0, 5000.0, 10000.0], "drop_m": 60.0, "beam_hits": 1,
 			"flight_s": 32.0},
 	&"isa_whitestar": {"faction": &"isa", "mounts": ["neutron", "fusion"], "count": 5, "ranges": [1400.0, 2400.0, 5000.0], "drop_m": 0.0, "beam_hits": 1},
-	&"narn_gquan": {"faction": &"narn", "mounts": ["laser", "cannon"], "count": 4, "ranges": [1400.0, 2400.0, 3600.0], "drop_m": 0.0},
 	&"drazi_stormfalcon": {"faction": &"drazi", "mounts": ["solar", "heavy", "plasma"], "count": 9, "ranges": [1400.0, 2400.0, 3600.0], "drop_m": 0.0, "flight_s": 30.0},
 	&"varn_exile": {"faction": &"exiles", "mounts": ["plasma"], "count": 4, "ranges": [2000.0, 3600.0, 5000.0], "drop_m": 0.0, "flight_s": 24.0, "at_point": true},
 }

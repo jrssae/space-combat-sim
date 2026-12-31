@@ -11,7 +11,8 @@ extends RefCounted
 ##   holds targets in a wider cone (`FIXED_PICK_MARGIN_DEG` more) and fires when its ship's helm brings one onto its line.
 ## - A mount **locked ahead** (`crosses_ahead`, whatever its weapon does on other mounts) is a fixed gun with no swing whose shots
 ##   turn side to side to cross on the ship's middle line at the target's range, no nearer than its `nearest_crossing_m`;
-##   with `crosses_at_point` they turn up and down too, onto the bow's own line.
+##   with `crosses_at_point` they turn up and down too, onto the bow's own line. Where its hull's loadout gives the weapon a cone
+##   (`aim_cones`) it aims itself inside that instead, as a turret whose base looks ahead, and its barrels' shots meet at the target.
 ## - A **launcher** covers a cone round its cells' `forward`: the mount's own `arc_deg`, else half its weapon's, else a
 ##   120 deg for a missile and a fore 45 deg for a torpedo. One that turns has an arc, as a pair of guns does.
 ## - A **pair that turns through an arc** (`rig`, `rig_up` and `arc`, a gun's or an interceptor's; `CapitalGunArcs`) aims in the arc's
@@ -69,7 +70,8 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 				m.merge(_turning(entry), true)
 				traverse = float((entry["arc"] as Dictionary).get("turn_deg_s", traverse))
 		elif crosses_ahead(entry):
-			m.merge({"axis": forward, "zero": up, "half_deg": 0.0, "pick_half_deg": FIXED_PICK_MARGIN_DEG, "on_axis": true,
+			var cone: float = CapitalData.aim_cone_deg(String(type_id), weapon)
+			m.merge({"axis": forward, "zero": up, "half_deg": cone, "pick_half_deg": cone if cone > 0.0 else FIXED_PICK_MARGIN_DEG, "on_axis": cone <= 0.0,
 					"barrel_m": float(entry.get("barrel_m", 0.0)), "crossing_m": float(entry["nearest_crossing_m"]),
 					"apart_m": float(entry.get("spread_m", 0.0)), "at_point": bool(entry.get("crosses_at_point", false))})
 			traverse = FIXED_AZIMUTH_DEG_S

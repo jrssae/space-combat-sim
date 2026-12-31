@@ -10,6 +10,7 @@ use crate::surface::from_packed;
 mod aim_again;
 mod berths;
 mod civilians;
+mod coned;
 mod friends;
 mod heavy_spread;
 mod hinged;

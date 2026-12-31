@@ -11,6 +11,7 @@ use crate::surface::from_packed;
 
 mod bay_lane;
 mod civilians;
+mod coned;
 mod holding;
 mod stations;
 mod stealth;
@@ -115,13 +116,7 @@ struct Run {
 impl Run {
     // A shooter at the origin (body 1, faction 0, a capital) with one emitter looking along -z, 45 deg each way.
     fn new(rows: Rows, spec: BeamSpec) -> Run {
-        let mut beam = Beam::new(
-            1,
-            v(0.0, 0.0, -10.0),
-            v(0.0, 0.0, -1.0),
-            45f64.to_radians(),
-            spec,
-        );
+        let mut beam = Beam::new(1, v(0.0, 0.0, -10.0), v(0.0, 0.0, -1.0), 45f64.to_radians(), spec);
         beam.pick_wait = 0;
         Run {
             rows,

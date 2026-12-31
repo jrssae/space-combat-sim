@@ -38,8 +38,8 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
   emitter). Hostility is by what its ship perceives (`rows::seen_ix`, so a disguised renegade is left alone until it is revealed),
   from a table by the core's faction indices kept in step with `Factions`. Only a row with a target marker is a target: a hull-only
   piece (a capital's rotor) still stops a line.
-- **Its own ship in the way.** An emitter that swings past a hemisphere (the battlecrab's; `Beam::past_own_hull`) takes no target
-  behind its hull and goes off, keeping its time, when over it.
+- **Its own ship in the way.** An emitter that swings past a hemisphere (the battlecrab's; `Beam::past_own_hull`) or has a cone (`aim_cones`) takes no target
+  behind its hull, goes off over it, keeping its time, and leaves an ordered part it cannot reach for the middle.
 - **The line.** From the emitter along its aim to its range, over the core's hulls in the sweep's order (near hulls, then tier rows):
   a big hull is met on its surface volumes (`surface::sweep` on the part of the line inside its bounding sphere; the volume names the
   section, as a bolt's does), any other on 0.7 of its bounding sphere; its own ship's bodies (hull and rotors) never stop it; mines
@@ -113,20 +113,19 @@ native/src/relations.rs             Relations: how factions regard each other (S
   the Nova's 4 fixed pairs, Q71) aims only within its gimbal round its `forward` and holds targets in a
   cone 25 deg wider, so the helm can bring one onto its line; a **launcher** covers 120 deg round its cells' axis (its rounds climb
   out and turn; a torpedo tube 45 deg). Interceptor mounts are rows of the same table (§22.8), beams T12's.
-- **Locked ahead, crossing at the target's range (Q196).** Guns or beams that face straight ahead, off the ship's middle line and
-  aimed by its helm, would pass either side of a small target if their lines were parallel. A mount whose hardpoint says
+- **Locked ahead, crossing at the target's range (Q196).** Parallel lines off the ship's middle line would pass either side of a small target. A mount whose hardpoint says
   `crosses_ahead` turns its *shot*, side to side only, about the ship's up axis, to meet the ship's middle plane at the target's
   range; the height never changes and nothing on the model moves. The range is the distance ahead along the bow to where the target
   will be when the shot arrives (a beam: where it is), so both sides cross at one point; with no target they are parallel. It is never nearer than `nearest_crossing_m` (m ahead of the
   body frame's origin), which the build works out against the ship's own drawn hull (`tools/procgen/core/crossing.py`: the shot's
-  radius and spread, rotating pieces at every angle; one value a ship, the furthest any of its mounts needs, never behind the bow).
-  Every barrel has its own line there. Each shot of a burst, each tick of a sustained beam and each far roll
-  (§22.14) takes the range of that moment. Such a gun or beam fires only when its turned line meets the target's hull (a charged
+  radius and spread, rotating pieces at every angle; one value a ship, never behind the bow).
+  Every barrel has its own line there, and each shot, beam tick and far roll (§22.14) takes the range of that moment. Such a mount fires only when its turned line meets the target's hull (a charged
   beam waits), and it holds targets in a cone 25 deg round the ship's middle line for the helm; the brain sees a gun with no swing.
-  The Avioki's heavy pulse lasers, the Nova's fixed pairs, the Omega's bow pods and the Hyperion's beams use it. The Hyperion's roof cannons do
-  not: they tilt on a hinge (§22.17); the Vorchans' stand on the middle line. A hull whose guns stand high over and far under its middle
-  (the exile ship's four corner guns, 373 m each way) says `crosses_at_point` too: its shots turn up and down as well, onto the bow's own
+  The Avioki's heavy pulse lasers, the Nova's fixed pairs, the Omega's bow pods and the Hyperion's beams use it. The Hyperion's roof cannons
+  tilt on a hinge instead (§22.17); the Vorchans' stand on the middle line. A hull whose guns stand high over and far under its middle
+  (the exile ship's four) says `crosses_at_point` too: its shots turn up and down as well, onto the bow's own
   line, and the brain lays the bow straight on the target. The maths is `native/src/crossing_kernels.rs`.
+  **A cone instead** (Q656): a hull's `aim_cones` (`loadouts.json`: the G'Quan's lasers and cannons, 30 deg) has such mounts aim themselves.
   A flown capital's mounts go through one point on the bow's line instead, up and down too ([§22.18](flown-capital.md)). `crossing_lines(ship, target)`
   (`CapitalGuns`, `CapitalBeams`) tells where the lines run.
 - **Guns that turn through an arc** to one side of the ship (`rig`, `rig_up` and `arc` on the hardpoint; the Nova's swivel, interceptor

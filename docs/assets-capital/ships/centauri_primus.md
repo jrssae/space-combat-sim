@@ -92,7 +92,7 @@ row of `ship_showcase`, behind the Vorchan II, and free flight offers it. Sounds
 |---|---|
 | Hull points | 44 000 |
 | Big turrets (`centauri_ion_cannon`, role `ac`) | 4, each 2 x 8.8 every 0.9 s to 4 km: 78 a second; a bolt takes ten interceptor pulses, and scatters up to 2.2 degrees |
-| Small turrets (`centauri_light_particle`, role `af`) | 4, each 2 x 3 every 1.1 s to 3 km: 22 a second |
+| Small turrets (`centauri_light_particle`, role `af`) | 4, each 2 x 3 every 1.1 s to 3 km: 22 a second; a bolt takes three interceptor pulses (Q657: an Omega used to stop them easily) |
 | Beams, interceptors, fighters, mines | none |
 | Jump | its own point, 1 500 m ahead of the bow; a 90 s recharge. The mouth is 1 870 m across, twice the larger of its width and height (`VortexFit.for_ship`) |
 | Mass | 8.2e8 kg; its inertia is the build's estimate |

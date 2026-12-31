@@ -98,7 +98,7 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   straight at its target through approach and engage while a gun or beam locked dead ahead (a 0 degree arc, §22.7) still works,
   whatever bears more elsewhere. The helm trails a heading that swings round (it paces its turns to what it can stop), so the
   course leads a crossing target by just that angle (`capital_helm::trails_by`, at most 30 degrees). With the last of those gone it takes the attitude above (the Omega: its target on the aft
-  quarter). A hull built with none (the Primus) keeps its bow on to its last weapon. Orders, screening and withdrawing do not read it.
+  quarter). A hull built with none (the Primus, the G'Quan) keeps its bow on to its last weapon. Orders, screening and withdrawing do not read it.
 - **Fighters' runs** (`capital_run.rs`, D12.10). A fighter whose attack target is a capital with a brain sets up `open_m` (3 km)
   off its skin along the direction its arcs cover least (beams weigh 3, anti-fighter guns 1.5, dual 1, the rest 0.5; plus a share
   for the way round and a seeded share per run, so a squadron spreads), re-planned every `replan_s`; runs in on a subsystem (a
