@@ -1,8 +1,9 @@
 class_name ControlSymbols
 extends RefCounted
 ## Which symbols stand for a control in a line of text (M10): the pad's part, the key or the mouse button it is bound to now, on
-## the device the pilot used last. The choice is `ControlText`'s and `ControlHintText`'s; what comes out is the same text with a mark where
-## they write a name, which `SymbolText` draws and `plain` turns back into words. Pure: tests hand in the events.
+## the device the pilot used last. What comes out is the text with a mark where `ControlText` writes a name; `SymbolText` draws the marks and
+## `plain` turns them back into words. A text with marks may be wrapped at its spaces and set in capitals like any other. Pure: tests hand
+## in the events.
 ##
 ## A symbol's id: `pad:<part>` with `PadLegend`'s parts (`pad:x`, `pad:l3`), a stick or the D-pad with the ways it is pushed after
 ## another colon (`pad:rs:ud`, `pad:dpad:r`; none: the whole stick, `x`: its diagonals), `key:<name>`, `mouse:<1 to 5>`, `mouse:wheel:u`,
@@ -12,6 +13,8 @@ extends RefCounted
 const OPEN: String = "\uE000"
 const CLOSE: String = "\uE001"
 const DIAGONALS: String = "x"
+# A space inside a mark (`PAGE UP`), so nobody wraps a line in the middle of one.
+const _HARD_SPACE: String = "\u00A0"
 ## The names `ControlCheck`'s `pad_extra` and `keys_extra` give to what no action binds.
 const NAMED: Dictionary[String, String] = {
 	"L STICK": "pad:ls", "R STICK": "pad:rs", "L STICK DIAGONAL": "pad:ls:x", "R STICK DIAGONAL": "pad:rs:x",
@@ -31,7 +34,18 @@ const _PRESS_WORDS: Dictionary[StringName, String] = {&"hold": "HOLD ", &"tap": 
 
 
 static func mark(id: String) -> String:
-	return OPEN + id + CLOSE
+	return OPEN + id.replace(" ", _HARD_SPACE) + CLOSE
+
+
+## The mark of the key with this name (`PAGE UP`).
+static func key(named: String) -> String:
+	return mark("key:" + named)
+
+
+## The mark of the pad's button that does `button`'s work in the menus (`ui_accept` is `JOY_BUTTON_A`), which on a pad that reports by label is
+## not where the game's own bindings have it.
+static func menu_button(button: JoyButton) -> String:
+	return mark(of_widget(PadLegend.widget_of_button(PadLayout.button_index(PadLayout.active, button))))
 
 
 ## `text` with every `{action:...}` placeholder replaced by its control's symbol on `device`. `events_of` (action -> Array[InputEvent])
@@ -155,7 +169,7 @@ static func pieces(text: String) -> Array[PackedStringArray]:
 			break
 		if open > at:
 			out.append(PackedStringArray([text.substr(at, open - at), ""]))
-		out.append(PackedStringArray(["", text.substr(open + 1, close - open - 1)]))
+		out.append(PackedStringArray(["", _id_in(text.substr(open + 1, close - open - 1))]))
 		at = close + 1
 	return out
 
@@ -177,6 +191,25 @@ static func name_of(id: String) -> String:
 			return BindingNames.MOUSE_BUTTONS[_MOUSE_NUMBERS.find_key(parts[1].to_int())][0]
 		return "MOUSE" if parts[1] == "move" else "MOUSE WHEEL" + way
 	return ("D-PAD" if parts[1] == "dpad" else PadLegend.tag_of(StringName(parts[1])).to_upper()) + way
+
+
+## Whether the player can do `check` at all: something is bound to it, or it names an input no action binds.
+static func is_bound(check: ControlCheck, events_of: Callable = Callable()) -> bool:
+	return for_check(check, InputSource.Device.PAD, events_of) != ControlText.UNBOUND
+
+
+## The whole of a check in words, for the console: what to press on either device, then what to do (`LT + RT / W: FIRE BOTH MAIN PODS`).
+static func line_of(check: ControlCheck, events_of: Callable = Callable()) -> String:
+	var on_pad: String = for_check(check, InputSource.Device.PAD, events_of)
+	var on_keys: String = for_check(check, InputSource.Device.KEYS, events_of)
+	var press: String = _PRESS_WORDS.get(check.press, "")
+	return "%s: %s" % [plain(on_pad if on_keys == on_pad else on_pad + " / " + on_keys.trim_prefix(press)), check.label]
+
+
+# A mark's id as it was made: its spaces plain again, and its capitals right however the line around it was set.
+static func _id_in(marked: String) -> String:
+	var id: String = marked.replace(_HARD_SPACE, " ")
+	return "key:" + id.substr(4).to_upper() if id.substr(0, 4).to_lower() == "key:" else id.to_lower()
 
 
 # One kind of control's part of a check: the one that does it all (W for both main pods), or each action's joined with +; where any

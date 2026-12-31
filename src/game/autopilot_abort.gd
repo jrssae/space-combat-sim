@@ -48,7 +48,7 @@ static func hold_s() -> float:
 	return _hold_s
 
 
-## The prompt for the buttons `buttons` (`GameServices.control_name`); `kind` is what the hold does.
+## The prompt for the buttons `buttons` (`GameServices.control_mark`); `kind` is what the hold does.
 static func prompt_text(buttons: String, kind: StringName = &"") -> String:
 	return "HOLD %s: %s" % [buttons, LABELS.get(kind, LABEL)]
 
@@ -86,16 +86,16 @@ func offered() -> StringName:
 ## This tick's X (sampled while `offered`): the prompt and its bar shown, and a completed hold aborts. Returns whether it did.
 func take(ui: UiCommand, was_offered: StringName) -> bool:
 	if _prompt != null:
-		_prompt.text = prompt_text(services.control_name(InputAdapter.AUTOTRACK), offered()) if offered() != &"" else ""
+		_prompt.text = prompt_text(services.control_mark(InputAdapter.AUTOTRACK), offered()) if offered() != &"" else ""
 		_prompt.progress = ui.interact_progress if not _prompt.text.is_empty() else 0.0
 	if not ui.interact or was_offered == &"":
 		return false
 	return abort().is_empty()
 
 
-## The prompt on screen now ("" for none), for tests and the console.
+## The prompt on screen now in words ("" for none), for tests and the console.
 func prompt_line() -> String:
-	return _prompt.text if _prompt != null else ""
+	return ControlSymbols.plain(_prompt.text) if _prompt != null else ""
 
 
 ## Where the prompt was drawn last (tests: it stays clear of the HUD's lines).

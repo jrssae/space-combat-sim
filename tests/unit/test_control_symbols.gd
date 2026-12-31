@@ -138,3 +138,37 @@ func test_the_words_of_a_symbol_are_the_games() -> void:
 	PadLayout.active = PadLayout.PLAYSTATION
 	var words: Array = ["pad:a", "pad:b", "pad:x", "pad:y"].map(ControlSymbols.name_of)
 	assert_eq(words, ["CROSS", "CIRCLE", "SQUARE", "TRIANGLE"], "drawn as signs, read as words")
+
+
+func test_a_mark_goes_through_wrapping_and_capitals_whole() -> void:
+	var line: String = "Hold %s or %s now" % [ControlSymbols.key("PAGE UP"), ControlSymbols.mark("pad:rs:ud")]
+	assert_eq(line.split(" ").size(), 5, "no space in a mark")
+	assert_eq(ControlSymbols.plain(line), "Hold PAGE UP or R STICK UP/DOWN now")
+	assert_eq(ControlSymbols.pieces(line.to_upper()).map(func(piece: PackedStringArray) -> String: return piece[1]),
+			["", "key:PAGE UP", "", "pad:rs:ud", ""])
+	assert_eq(ControlSymbols.plain(line.to_upper()), "HOLD PAGE UP OR R STICK UP/DOWN NOW")
+
+
+func test_a_menus_button_is_the_one_that_does_the_work_there() -> void:
+	PadLayout.active = PadLayout.XBOX_360
+	assert_eq(ControlSymbols.plain(ControlSymbols.menu_button(JOY_BUTTON_A)), "A")
+	PadLayout.active = PadLayout.SWITCH
+	assert_eq(ControlSymbols.plain(ControlSymbols.menu_button(JOY_BUTTON_A)), "A", "a pad that reports by label: the A it has")
+	PadLayout.active = PadLayout.PLAYSTATION
+	assert_eq(ControlSymbols.plain(ControlSymbols.menu_button(JOY_BUTTON_A)), "CROSS")
+
+
+func test_the_consoles_line_names_both_devices() -> void:
+	var check := ControlCheck.new()
+	check.label = "SWITCH IT"
+	check.press = &"hold"
+	check.actions.assign([&"autotrack"])
+	assert_eq(ControlSymbols.line_of(check, _events), "HOLD X / TAB / MOUSE 4: SWITCH IT")
+	assert_true(ControlSymbols.is_bound(check, _events))
+	check.actions.assign([&"toggle_camera"])
+	assert_eq(ControlSymbols.line_of(check, _events), "HOLD G: SWITCH IT", "the pad has none")
+	check.actions.assign([&"nothing"])
+	assert_eq(ControlSymbols.line_of(check, _events), "NOT BOUND: SWITCH IT")
+	assert_false(ControlSymbols.is_bound(check, _events))
+	check.keys_extra = "MOUSE"
+	assert_true(ControlSymbols.is_bound(check, _events), "an input no action binds is enough")

@@ -142,9 +142,10 @@ func pilot_device() -> InputSource.Device:
 	return input_source.device if input_source != null else InputSource.Device.PAD
 
 
-## `action`'s control as the device the pilot used last has it now: what a prompt tells the pilot to press.
-func control_name(action: StringName) -> String:
-	return ControlText.name_of(PackedStringArray([action]), pilot_device())
+## `action`'s control as the device the pilot used last has it now, marked for its symbol (`ControlSymbols`): what a prompt tells the pilot
+## to press.
+func control_mark(action: StringName) -> String:
+	return ControlSymbols.of_actions(PackedStringArray([action]), pilot_device())
 
 
 ## The running mission holds the player's controls, or a gate jump does, or the player is on a Cobra bay's rack, or it is

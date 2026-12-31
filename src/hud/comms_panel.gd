@@ -29,7 +29,7 @@ var drawn_text: String = ""
 var draws: int = 0
 ## Lines started so far, and squelches played.
 var lines_shown: int = 0
-## Returns the `InputSource.Device` the pilot used last; unset, the pad. A line's `{action:...}` placeholders are named for it.
+## Returns the `InputSource.Device` the pilot used last; unset, the pad. A line's `{action:...}` placeholders are drawn as its symbols.
 var device_source: Callable = Callable()
 ## Returns the boxes (Array[Rect2], window pixels) of the text on the picture that a line must not cover.
 var keep_clear: Callable = Callable()
@@ -40,6 +40,9 @@ var _canvas: CommsCanvas = null
 # The boxes the last draw kept clear of.
 var _cleared: Array[Rect2] = []
 var _in_cockpit: bool = false
+# The text the last draw had, with its marks, and the pad it was drawn for.
+var _drawn_marked: String = ""
+var _drawn_layout: StringName = &""
 
 
 ## Gives the panel the queue to show, the book that names the speakers and the audio director for the squelches.
@@ -98,11 +101,10 @@ func paint(canvas: Control) -> void:
 	_in_cockpit = _is_cockpit()
 	var layout: CommsLayout = CommsLayout.compute(canvas.size, _in_cockpit)
 	var font: Font = HudPainter.font()
-	var text: String = shown_text()
-	var width: float = layout.text_width()
-	var text_height: float = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, width, layout.text_px).y
+	var text: String = _marked_text()
+	var lines: SymbolText = SymbolText.of(font, text, layout.text_px, layout.text_width())
 	_cleared = _boxes_to_clear()
-	var plate: Rect2 = layout.plate(text_height, _cleared)
+	var plate: Rect2 = layout.plate(lines.size.y, _cleared)
 	var color: Color = _color()
 	var name_text: String = callsign()
 	canvas.draw_rect(plate, PLATE_COLOR, true)
@@ -110,31 +112,33 @@ func paint(canvas: Control) -> void:
 	var left: float = plate.position.x + layout.pad_px
 	var callsign_at := Vector2(left, plate.position.y + layout.pad_px + float(layout.callsign_px))
 	GameFonts.draw_shadowed(canvas, font, callsign_at, name_text, layout.callsign_px, color)
-	var text_at := Vector2(left, plate.position.y + layout.pad_px + float(layout.callsign_px) * CommsLayout.CALLSIGN_ROW
-			+ font.get_ascent(layout.text_px))
-	canvas.draw_multiline_string_outline(font, text_at, text, HORIZONTAL_ALIGNMENT_LEFT, width, layout.text_px, -1,
-			GameFonts.outline_px(layout.text_px), GameFonts.SHADOW_COLOR)
-	canvas.draw_multiline_string(font, text_at, text, HORIZONTAL_ALIGNMENT_LEFT, width, layout.text_px, -1, TEXT_COLOR)
+	lines.draw(canvas, Vector2(left, plate.position.y + layout.pad_px + float(layout.callsign_px) * CommsLayout.CALLSIGN_ROW), TEXT_COLOR)
 	drawn_plate = plate
 	drawn_callsign = name_text
 	drawn_color = color
-	drawn_text = text
+	drawn_text = ControlSymbols.plain(text)
+	_drawn_marked = text
+	_drawn_layout = PadLayout.active
 	draws += 1
 
 
-## The line as it reads now ("" with none): its controls named as the pilot's device binds them at this moment, so a
-## rebind or a change of device shows while the line is still up.
+## The line as it reads now in words ("" with none): its controls named as the pilot's device binds them at this moment.
 func shown_text() -> String:
+	return ControlSymbols.plain(_marked_text())
+
+
+# The line with its controls marked for their symbols: a rebind, another device and another pad show while the line is still up.
+func _marked_text() -> String:
 	if not is_showing():
 		return ""
 	var device: InputSource.Device = device_source.call() if device_source.is_valid() else InputSource.Device.PAD
-	return ControlText.resolve(queue.current.text, device)
+	return ControlSymbols.resolve(queue.current.text, device)
 
 
 func _process(_delta: float) -> void:
 	if not is_showing():
 		return
-	if (queue.current.text.contains(ControlText.OPEN) and shown_text() != drawn_text) or _boxes_to_clear() != _cleared or _is_cockpit() != _in_cockpit:
+	if (queue.current.text.contains(ControlText.OPEN) and (_marked_text() != _drawn_marked or PadLayout.active != _drawn_layout)) or _boxes_to_clear() != _cleared or _is_cockpit() != _in_cockpit:
 		_redraw()
 
 

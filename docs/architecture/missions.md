@@ -198,7 +198,6 @@ control_check_runner.gd   ControlCheckRunner (pure): hint, repeat after repeat_s
 control_check_book.gd     ControlCheckBook: the checks in data/checks/controls.json
 control_check_sample.gd   ControlCheckSample: the measured state a check reads, and the tick's command events
 control_check_probe.gd    ControlCheckProbe: measures the real ship for MissionRunner while a check is open
-control_hint_text.gd      ControlHintText: the live pad and keyboard bindings in the prompt's naming
 ```
 
 - Pass conditions read measured state, never `Input`: `velocity`, `rotation`, `brake` and `state`. Events come from the tick's
@@ -209,7 +208,7 @@ control_hint_text.gd      ControlHintText: the live pad and keyboard bindings in
   hint's place and no line: `holds` (the state it asks for stands now), `shown` (the pilot has done the move since
   `m.watch_checks([ids])`, which runs those checks unseen), or a list of conditions. Without `already` it is always asked.
 - `await m.check(id)` and `await m.run_checks([ids])`; a skipped step passes its checks. `ControlHint` (`src/hud/`) shows the
-  label, the live buttons and a progress bar. Console `checks [status|list|pass|start|stop]`.
+  label, the live controls' symbols (`ControlSymbols.for_check`) and a progress bar. Console `checks [status|list|pass|start|stop]`.
 
 ## How tests and the gate see it
 

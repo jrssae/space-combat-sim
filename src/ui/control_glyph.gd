@@ -23,6 +23,8 @@ const LEAST_PX: int = 15
 ## The free room at either side of a symbol.
 const SIDE: float = 0.06
 const _ARROW_KEYS: Dictionary[String, Vector2] = {"UP": Vector2.UP, "DOWN": Vector2.DOWN, "LEFT": Vector2.LEFT, "RIGHT": Vector2.RIGHT}
+## What a keyboard prints on its long-named keys.
+const _CAPS: Dictionary[String, String] = {"PAGE UP": "PGUP", "PAGE DOWN": "PGDN", "DELETE": "DEL"}
 const _WAYS: Dictionary[String, Vector2] = {"u": Vector2.UP, "d": Vector2.DOWN, "l": Vector2.LEFT, "r": Vector2.RIGHT}
 ## A sign's stroke in a button, over the button's own rim.
 const SIGN_WIDTHS: float = 1.4
@@ -78,7 +80,7 @@ static func draw(canvas: CanvasItem, font: Font, id: String, at: Vector2, px: in
 static func _body_width(font: Font, id: String, u: float) -> float:
 	var parts: PackedStringArray = id.split(":", true, 1)
 	if parts[0] == "key":
-		return maxf(1.3 * u, _text_width(font, parts[1], 0.82 * u) + 0.62 * u) if not _ARROW_KEYS.has(parts[1]) else 1.3 * u
+		return maxf(1.3 * u, _text_width(font, _CAPS.get(parts[1], parts[1]), 0.82 * u) + 0.62 * u) if not _ARROW_KEYS.has(parts[1]) else 1.3 * u
 	parts = id.split(":")
 	if parts[0] == "mouse":
 		return 1.62 * u if parts[1] == "move" else (1.02 + (0.42 if parts[1] == "wheel" else 0.0) + (0.16 if parts[1].to_int() > 3 else 0.0)) * u
@@ -267,7 +269,7 @@ static func _draw_key(pen: Pen, at: Vector2, wide: float, text: String) -> void:
 	if _ARROW_KEYS.has(text):
 		pen.arrow(face, _ARROW_KEYS[text], 0.5 * u)
 	else:
-		pen.word(text, face, 0.82 * u)
+		pen.word(_CAPS.get(text, text), face, 0.82 * u)
 
 
 # The mouse from above, the button meant solid; the two at its side stand out of its left edge, with the number.

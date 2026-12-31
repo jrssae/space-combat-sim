@@ -4,6 +4,8 @@ extends RefCounted
 ## Controls get them from the project theme (`THEME_PATH`, filled by `install`); code that draws its own text asks here, so
 ## no other font is loaded.
 ##
+## A line may name controls (`ControlSymbols` marks): it is measured, cut and drawn with their symbols like any other.
+##
 ## Neither font has digits of one width, so a changing number would shift its neighbours: `draw_line` gives every digit a slot
 ## as wide as "0", and `line_width` measures that.
 
@@ -29,10 +31,13 @@ static var _body: Font = null
 static var _lines: Dictionary = {}
 
 
-## A line of text laid out: what it is drawn in, `[string, x]` (other text whole, each digit by itself), and its width.
+## A line of text laid out: what it is drawn in, `[string, x]` (other text whole, each digit by itself), and its width. One that names
+## controls is laid out as `symbols`, for the pad `made_for`.
 class Line extends RefCounted:
 	var runs: Array[Array] = []
 	var width: float = 0.0
+	var symbols: SymbolText = null
+	var made_for: StringName = &""
 
 
 ## Puts the two fonts into the project theme: the body font for every control, the title font for the title variations.
@@ -86,13 +91,21 @@ static func line_width(font: Font, text: String, px: int) -> float:
 
 ## Draws one line from `baseline`, every digit centered in its slot, so a number keeps its width whatever its digits.
 static func draw_line(canvas: CanvasItem, font: Font, baseline: Vector2, text: String, px: int, color: Color) -> void:
-	for run: Array in _laid_out(font, text, px).runs:
+	var line: Line = _laid_out(font, text, px)
+	if line.symbols != null:
+		line.symbols.draw_on_baseline(canvas, baseline, color, false)
+		return
+	for run: Array in line.runs:
 		_draw_run(canvas, font, baseline, run, px, color)
 
 
 ## `draw_line` with a dark edge round the letters, so it reads over a bright station as over black space.
 static func draw_shadowed(canvas: CanvasItem, font: Font, baseline: Vector2, text: String, px: int, color: Color) -> void:
-	var runs: Array[Array] = _laid_out(font, text, px).runs
+	var line: Line = _laid_out(font, text, px)
+	if line.symbols != null:
+		line.symbols.draw_on_baseline(canvas, baseline, color)
+		return
+	var runs: Array[Array] = line.runs
 	var edge := Color(SHADOW_COLOR, SHADOW_COLOR.a * color.a)
 	var outline: int = outline_px(px)
 	for run: Array in runs:  # every edge first, so none lies on a letter
@@ -121,11 +134,18 @@ static func _laid_out(font: Font, text: String, px: int) -> Line:
 	var key: int = font.get_instance_id() * 1024 + px
 	var kept: Dictionary = _lines.get(key, {})
 	var line: Line = kept.get(text)
-	if line != null:
+	if line != null and (line.symbols == null or line.made_for == PadLayout.active):
 		return line
 	if kept.size() >= _LINES_KEPT:
 		kept.clear()
 	line = Line.new()
+	kept[text] = line
+	_lines[key] = kept
+	if text.contains(ControlSymbols.OPEN):
+		line.symbols = SymbolText.of(font, text, px)
+		line.width = line.symbols.size.x
+		line.made_for = PadLayout.active
+		return line
 	var pieces: PackedStringArray = pieces_of(text)
 	var slot: float = digit_slot(font, px) if pieces.size() > 1 else 0.0
 	for i: int in pieces.size():
@@ -137,8 +157,6 @@ static func _laid_out(font: Font, text: String, px: int) -> Line:
 		elif not piece.is_empty():
 			line.runs.append([piece, line.width])
 			line.width += font.get_string_size(piece, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px).x
-	kept[text] = line
-	_lines[key] = kept
 	return line
 
 
@@ -157,6 +175,8 @@ static func fit(font: Font, text: String, px: int, room: float, least: int) -> A
 	var cut: String = text
 	while cut.length() > 1 and line_width(font, cut + ELLIPSIS, size) > room:
 		cut = cut.left(cut.length() - 1).strip_edges(false, true)
+		if cut.count(ControlSymbols.OPEN) > cut.count(ControlSymbols.CLOSE):  # a symbol goes whole
+			cut = cut.left(cut.rfind(ControlSymbols.OPEN)).strip_edges(false, true)
 	return [cut + ELLIPSIS, size]
 
 

@@ -44,6 +44,27 @@ func test_it_wraps_like_a_word_with_its_full_stop() -> void:
 	assert_eq(float(wrapped.symbols()[0]["rect"].position.x), 0.0)
 
 
+func test_no_line_is_wider_than_its_room() -> void:
+	var text: String = "Fly to NAV 12 and hold %s or tap %s there, then wait for 44 seconds." % [_mark("key:W"), _mark("pad:x")]
+	for px: int in SIZES:
+		for share: float in [0.3, 0.45, 0.7]:
+			var room: float = SymbolText.of(font, text, px).size.x * share
+			assert_lte(SymbolText.of(font, text, px, room).size.x, room, "%d px" % px)
+
+
+func test_a_line_break_in_the_text_and_a_wide_gap_at_a_wrap() -> void:
+	var text: SymbolText = SymbolText.of(font, "Tap %s.\n\nThen wait" % _mark("pad:x"), 26, 900.0)
+	assert_eq(text.line_count, 3, "the empty line stays")
+	var gapped: String = "%s: back     %s: next" % [_mark("pad:b"), _mark("pad:a")]
+	var whole: float = SymbolText.of(font, gapped, 26).size.x
+	for less: float in [1.0, 60.0]:
+		var wrapped: SymbolText = SymbolText.of(font, gapped, 26, whole - less)
+		assert_eq(wrapped.line_count, 2)
+	var under: SymbolText = SymbolText.of(font, gapped, 26, SymbolText.of(font, _mark("pad:b") + ": back  ", 26).size.x)
+	assert_eq(under.line_count, 2)
+	assert_eq(float(under.symbols()[1]["rect"].position.x), 0.0, "the gap is not carried to the next line")
+
+
 func test_no_symbol_leaves_its_box_or_touches_another() -> void:
 	for px: int in SIZES:
 		var marks: String = " ".join(IDS.map(_mark))

@@ -20,7 +20,7 @@ var frame: HudFrame = HudFrame.new()
 var _canvas: PromptCanvas = null
 
 
-## The prompt for the buttons `buttons` (`GameServices.control_name`).
+## The prompt for the buttons `buttons` (`GameServices.control_mark`).
 static func prompt_text(buttons: String) -> String:
 	return "HOLD %s: %s" % [buttons, LABEL]
 

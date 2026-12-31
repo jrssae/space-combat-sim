@@ -92,14 +92,20 @@ func test_a_list_of_actions_reads_as_a_sentence() -> void:
 	assert_eq(ControlsModel.titles_of(_profile({}), [InputAdapter.FIRE, InputAdapter.BRAKE, InputAdapter.PAUSE] as Array[StringName], ControlsModel.KEYS), "Fire, Brake, and Pause")
 
 
-func test_the_way_to_change_a_control_names_the_buttons_of_the_device_in_hand() -> void:
-	assert_eq(ControlsModel.keys_text(InputSource.Device.PAD, true, true), "A: change     X: clear     LB and RB: other groups     B: back")
-	assert_eq(ControlsModel.keys_text(InputSource.Device.KEYS, true, true),
-			"Enter or click: change     Delete or right click: clear     Page Up and Page Down: other groups     Esc: back")
-	assert_eq(ControlsModel.keys_text(InputSource.Device.PAD, true, false), "A: change     LB and RB: other groups     B: back", "nothing set to clear")
-	assert_eq(ControlsModel.keys_text(InputSource.Device.KEYS, false, false), "Page Up and Page Down: other groups     Esc: back", "on a Reset")
-	assert_eq(ControlsModel.cancel_text(InputSource.Device.PAD), "B")
-	assert_eq(ControlsModel.cancel_text(InputSource.Device.KEYS), "Esc")
+func test_the_way_to_change_a_control_shows_the_buttons_of_the_device_in_hand() -> void:
+	var pad: InputSource.Device = InputSource.Device.PAD
+	var keys: InputSource.Device = InputSource.Device.KEYS
+	assert_eq(_keys_text(pad, true, true), "A: change   X: clear   LB / RB: other groups   B: back")
+	assert_eq(_keys_text(keys, true, true),
+			"ENTER / LMB: change   DELETE / RMB: clear   PAGE UP / PAGE DOWN: other groups   ESC: back")
+	assert_eq(_keys_text(pad, true, false), "A: change   LB / RB: other groups   B: back", "nothing set to clear")
+	assert_eq(_keys_text(keys, false, false), "PAGE UP / PAGE DOWN: other groups   ESC: back", "on a Reset")
+	assert_eq(ControlsModel.cancel_text(pad), ControlSymbols.mark("pad:b"))
+	assert_eq(ControlsModel.cancel_text(keys), ControlSymbols.key("ESC"))
+
+
+func _keys_text(used: InputSource.Device, changes: bool, clears: bool) -> String:
+	return ControlSymbols.plain(ControlsModel.keys_text(used, changes, clears))
 
 
 func test_every_binding_is_on_exactly_one_side() -> void:

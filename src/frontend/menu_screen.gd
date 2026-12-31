@@ -161,7 +161,7 @@ func wants_pad() -> bool:
 
 ## The keys that scroll the right panel's text on this page, as its hint names them.
 func text_keys() -> String:
-	return ObjectivesPanel.PAGE_KEYS
+	return ObjectivesPanel.page_keys()
 
 
 ## The part of the page that scrolls by the right stick, the wheel over it, and the page keys, or null for the right panel's text.

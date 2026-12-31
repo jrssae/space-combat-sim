@@ -211,7 +211,7 @@ Each rule names the code or test that holds it.
   `test_the_waves_and_the_arrival_do_not_need_nav_beta_in_one_piece`).
 - **Never write a control's name.** A line, briefing, objective text or script string that means a control writes
   `{action:<name>}` (`Tap {action:autotrack}.`), or `{action:a,b}` when the pad and the keyboard use different actions;
-  `ControlText` shows the binding in use now. `tests/unit/test_text_names_no_control.gd` reads `data/dialog/`,
+  the radio panel draws the binding in use now as a button, key or mouse (`ControlSymbols`). `tests/unit/test_text_names_no_control.gd` reads `data/dialog/`,
   `data/missions/` and `data/scenarios/` and fails on a control named in prose or a placeholder that names no action of the
   input map (`project.godot`'s `[input]` section).
 - **A fighter cannot jump alone.** `"arrival": "jump"` opens the ship's own jump point only for a jump-capable hull (the

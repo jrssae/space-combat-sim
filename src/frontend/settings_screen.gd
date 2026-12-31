@@ -145,12 +145,12 @@ func info() -> Dictionary:
 	if key.is_empty():
 		return _help.get(focused_option(), {})
 	var text: String = model.help_text(key, SettingsHelp.blocked_by(key, settings.get_value))
-	return _panel(settings.schema.label_of(key), ControlText.resolve(text, DeviceInUse.current()))
+	return _panel(settings.schema.label_of(key), ControlSymbols.resolve(text, DeviceInUse.current()))
 
 
 ## What the setting in focus does, in its help's first words, where there is little room.
 func short_help() -> String:
-	return ControlText.resolve(model.help_text(focused_key()), DeviceInUse.current()).get_slice("\n", 0)
+	return ControlSymbols.resolve(model.help_text(focused_key()), DeviceInUse.current()).get_slice("\n", 0)
 
 
 ## The first row takes the focus, so the pad's first press already acts on it; Back is one press up.

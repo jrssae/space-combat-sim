@@ -56,7 +56,7 @@ static func run(runner: MissionRunner, args: Dictionary) -> ConsoleResult:
 		&"list":
 			var lines := PackedStringArray()
 			for check_id: String in _ids(runner):
-				lines.append("%s  %s" % [check_id, ControlHintText.line(api.check_book.make(StringName(check_id)))])
+				lines.append("%s  %s" % [check_id, ControlSymbols.line_of(api.check_book.make(StringName(check_id)))])
 			return ConsoleResult.success(lines if not lines.is_empty() else PackedStringArray(["no checks loaded"]))
 		&"pass":
 			var was: String = _current_id(runner)
@@ -71,7 +71,7 @@ static func run(runner: MissionRunner, args: Dictionary) -> ConsoleResult:
 			if api.checks.is_active():
 				return ConsoleResult.failure("check %s is open: pass or stop it first" % _current_id(runner))
 			api.checks.start([made] as Array[ControlCheck])
-			return ConsoleResult.line("%s: %s" % [id, ControlHintText.line(made)])
+			return ConsoleResult.line("%s: %s" % [id, ControlSymbols.line_of(made)])
 		&"stop":
 			api.checks.stop()
 			return ConsoleResult.line("no check open")
@@ -83,7 +83,7 @@ static func _current_id(runner: MissionRunner) -> String:
 
 
 static func _hint(runner: MissionRunner) -> String:
-	return ControlHintText.line(runner.api.checks.current) if runner.api.checks.is_active() else "none"
+	return ControlSymbols.line_of(runner.api.checks.current) if runner.api.checks.is_active() else "none"
 
 
 static func _measured(runner: MissionRunner) -> String:
