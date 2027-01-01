@@ -59,6 +59,7 @@ static func build(ship: CapitalShip, loaded: ShipSpec, display_name: String) -> 
 	CapitalGunPair.add_to(ship)
 	CapitalPlumes.add_to(ship)
 	CapitalJets.add_to(ship)
+	CapitalRetros.add_to(ship)
 	BeamChargeLight.add_to(ship)
 	BellPaint.wear(ship)
 	ship.mooring = Mooring.add_to(ship)

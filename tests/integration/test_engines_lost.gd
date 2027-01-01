@@ -103,7 +103,11 @@ func test_every_hull_without_engines_has_its_thrusters_alone() -> void:
 			assert_between(some.rate_max.y, 0.0, 0.99 * whole.rate_max.y, "%s: and slower to turn" % type)
 		_shoot_engines(cap)
 		var none: ShipSpec = cap.flight_spec
-		assert_eq([none.pod_main_thrust, none.pod_retro_thrust], [0.0, 0.0], "%s: no thrust" % type)
+		assert_eq(none.pod_main_thrust, 0.0, "%s: no thrust" % type)
+		if RetroEngines.of(cap.hardpoints()).is_empty():
+			assert_eq(none.pod_retro_thrust, 0.0, "%s: nor to brake" % type)
+		else:
+			assert_gt(none.pod_retro_thrust, 0.0, "%s: it still brakes on its own retros" % type)
 		var least: float = whole.rcs_force_max.x * CapitalPropulsion.THRUSTERS_ALONE
 		assert_almost_eq(none.rcs_force_max.x, least, 1e-3 * least, "%s: a nudge" % type)
 		assert_gt(least, 0.0)

@@ -7,7 +7,9 @@ extends RefCounted
 ##   of `engine_voice_cap`, so capitals add no voices to the mix. Ranked every `RERANK_S` over the ships that name a drive only; a frame
 ##   touches the granted voices alone.
 ## - **How loud:** the thrust its flight step gives, ahead or back, at the power its drive has, over the glow it keeps when it coasts
-##   (`engine_idle_glow`): what its plumes show. It swells and dies away slowly, and its pitch rises a little with it.
+##   (`engine_idle_glow`): what its plumes show. It swells and dies away slowly, and its pitch rises a little with it. A hull with braking
+##   engines of its own (`RetroEngines`) brakes as loud as those push, of its mains' full thrust, and another's voice goes over to them;
+##   the player's own stays with the mains, for its chase camera stands far astern.
 ## - A ship made of several (`JoinedPieces`) has its pieces' sound while it is parted: the old one fades out, then the new one comes in.
 ## - A ship that loses its voice, or is gone, fades out before the voice goes to the next one.
 
@@ -113,15 +115,18 @@ static func thrust_of(ship: CapitalShip) -> float:
 	var out: PackedFloat64Array = flight.out_scalars
 	var ahead: float = 0.5 * (out[at + FlightBatch.OutScalar.R_MAIN] + out[at + FlightBatch.OutScalar.L_MAIN])
 	var back: float = 0.5 * (out[at + FlightBatch.OutScalar.R_RETRO] + out[at + FlightBatch.OutScalar.L_RETRO])
+	if not RetroEngines.of(ship.hardpoints()).is_empty():
+		back *= ship.spec.pod_retro_thrust / ship.spec.pod_main_thrust
 	var idle: float = ship.spec.engine_idle_glow
 	return ship.drive.fitted_power * (idle + (1.0 - idle) * clampf(maxf(ahead, back), 0.0, 1.0))
 
 
-## The middle of `ship`'s engines, each counted by the area of its mouth (body frame).
-static func middle_of(ship: CapitalShip) -> Vector3:
+## The middle of `ship`'s engines, each counted by the area of its mouth (body frame); `braking`, of its braking engines, if it has any.
+static func middle_of(ship: CapitalShip, braking: bool = false) -> Vector3:
 	var sum := Vector3.ZERO
 	var weight: float = 0.0
-	for engine: Dictionary in CapitalPlumes.engines_of(ship):
+	var retros: Array = RetroEngines.of(ship.hardpoints()) if braking else []
+	for engine: Dictionary in retros if not retros.is_empty() else CapitalPlumes.engines_of(ship):
 		var at: Array = engine["position"]
 		var radius: float = float(engine.get("radius_m", 1.0))
 		sum += Vector3(float(at[0]), float(at[1]), float(at[2])) * radius * radius
@@ -197,6 +202,8 @@ func _step(slot: Slot, delta: float) -> void:
 	target = target if target >= GATE else 0.0
 	slot.level = EngineVoices.step_level(slot.level, target, delta, ATTACK_TAU_S, RELEASE_TAU_S if plays else REVOKED_TAU_S)
 	if ship != null and ship.is_inside_tree():
+		if plays and target > 0.0 and not _audio.is_own(ship) and not RetroEngines.of(ship.hardpoints()).is_empty():
+			slot.local = slot.local.lerp(middle_of(ship, _brakes(ship)), 1.0 - exp(-delta / ATTACK_TAU_S))
 		slot.node.global_position = ship.global_transform * slot.local
 	if target == 0.0 and slot.level < SILENT:
 		slot.level = 0.0
@@ -209,6 +216,15 @@ func _step(slot: Slot, delta: float) -> void:
 	slot.node.pitch_scale = lerpf(LOW_PITCH, 1.0, slot.level)
 	if not slot.node.playing and slot.node.stream != null:
 		slot.node.play(EngineVoices.start_offset(slot.ship_id % 1000, slot.node.stream.get_length()))
+
+
+# Whether `ship` pushes harder back than ahead now.
+static func _brakes(ship: CapitalShip) -> bool:
+	var flight: CapitalFlight = CapitalFlight.of(ship.world)
+	var row: int = flight.row_of(ship) if flight != null else -1
+	var at: int = row * FlightBatch.OUT_SCALARS
+	return row >= 0 and flight.out_scalars[at + FlightBatch.OutScalar.R_RETRO] + flight.out_scalars[at + FlightBatch.OutScalar.L_RETRO] \
+			> flight.out_scalars[at + FlightBatch.OutScalar.R_MAIN] + flight.out_scalars[at + FlightBatch.OutScalar.L_MAIN]
 
 
 # What `ship`'s drive sounds like now.

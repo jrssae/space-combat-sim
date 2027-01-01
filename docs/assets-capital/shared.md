@@ -101,7 +101,7 @@ tools/procgen/assets/capital_test_cruiser.py   the test hull: one of every part,
     `barrel_m`, `barrels`; `arc_deg`, `aperture_m`; `radius_m`; `cells`, `cell_m`; `mouth_m`);
   - `bays[]`: `kind` (`bay` or `tube`), `position` (where a craft starts), `forward` (its nose and the way out), `up`,
     `exit` (the mouth's centre) and `mouth_m`, `depth_m` or `radius_m`, `length_m`;
-  - `engines[]`: `thrust` (the push on the ship), `exhaust`, `share` (of the ship's thrust; they add up to 1), `radius_m`;
+  - `engines[]`: `thrust` (the push on the ship), `exhaust`, `share` (1 in all), `radius_m`; `retros[]`, braking, alike;
   - `rotors[]`: `piece`, `pivot`, `axis`, `spin_rad_s`, `sections`;
   - `lights[]`: `direction`, `role` (`port`, `starboard`, `top`, `beacon`, `flood`), `colour` (linear RGB), `range_m`; or `tip` with
     `radius_m` (`tip_light`, `CapitalTipLights`), blinking with `blink`;
