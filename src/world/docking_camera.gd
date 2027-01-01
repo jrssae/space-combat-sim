@@ -135,7 +135,7 @@ func take_clear(stage: StringName, id: String) -> bool:
 		# A ship in the void is inside the station: a take then films the bay, not the ship.
 		if ship.visible and not _in_void(at.origin):
 			looked += 1
-			var ray := PhysicsRayQueryParameters3D.create(camera, at.origin, CollisionLayers.ROCK | CollisionLayers.CAPITAL,
+			var ray := PhysicsRayQueryParameters3D.create(camera, at.origin, CollisionLayers.ROCK | CollisionLayers.CAPITAL | CollisionLayers.HELD_WRECK,
 					[ship.get_rid()])
 			if not space.intersect_ray(ray).is_empty():
 				blocked += 1
@@ -184,7 +184,7 @@ static func _solid_near(space: PhysicsDirectSpaceState3D, at: Vector3, ship: Shi
 	sphere.radius = SHOT_CLEAR_M
 	query.shape = sphere
 	query.transform = Transform3D(Basis.IDENTITY, at)
-	query.collision_mask = CollisionLayers.ROCK | CollisionLayers.CAPITAL
+	query.collision_mask = CollisionLayers.ROCK | CollisionLayers.CAPITAL | CollisionLayers.HELD_WRECK
 	query.exclude = [ship.get_rid()]
 	return not space.intersect_shape(query, 1).is_empty()
 

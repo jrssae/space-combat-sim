@@ -589,6 +589,16 @@ impl ScsSimCore {
         }
     }
 
+    /// `body` came off the racks of `carrier` (0: no more) and keeps out of the ball that one's hull can sweep: the middle of its box
+    /// in its own frame, and half the box.
+    #[func]
+    fn capital_set_carrier(&mut self, body: i64, carrier: i64, middle: Vector3, half: Vector3) {
+        if let Some(i) = self.capitals.index_of(body) {
+            let hull = crate::off_hull::Hull::new(middle, half);
+            self.capitals.rows[i].entry.status.carrier = crate::capital_brain::own_carrier::Own { body: carrier, hull };
+        }
+    }
+
     /// Whether `body`'s captain breaks off its fight, and how fast it runs, m/s (`CapitalRetreat`).
     #[func]
     fn capital_set_retreat(&mut self, body: i64, break_off: bool, run_mps: f64) {

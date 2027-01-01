@@ -1,4 +1,4 @@
-"""The Drakh carrier's six gun pods, each a pair of pulse guns that turns on its neck (Q264): the measured pods and barrels
+"""The Drakh carrier's six gun pods, each a pair of barrels that turns on its neck and fires one beam from both (Q264): the measured pods and barrels
 (``drakh_carrier_data/shells.json``) as three models of their own, one for the pods of a kind on both sides. The hull carries the
 necks they stand on and a mount at each pod's middle (docs/architecture/capital-ships/turning-guns.md).
 
@@ -27,7 +27,8 @@ from . import drakh_carrier_body as body
 from . import grid_turret_kit as kit
 
 AHEAD, ASTERN = (0.0, 0.0, -1.0), (0.0, 0.0, 1.0)
-WEAPON = "drakh_pulse"
+WEAPON = "drakh_pod_beam"
+TURN_DPS, LIFT_DPS = 25.0, 20.0  # fast enough to follow a fighter
 RIGS = {"bow": "drakh_carrier_pod_bow", "stern_upper": "drakh_carrier_pod_stern_upper", "stern_lower": "drakh_carrier_pod_stern_lower"}
 RIG_VERSION = 1
 SECTION_OF = {"bow": "bow", "stern_upper": "stern", "stern_lower": "stern"}
@@ -144,21 +145,29 @@ def shapes(name: str) -> dict[str, tuple[col.Shape, ...]]:
 
 
 def mount_name(name: str, side: float) -> str:
-    return f"pulse_{name}_{'r' if side > 0.0 else 'l'}"
+    """The pod that turns; its beam is ``beam_name``."""
+    return f"pod_{name}_{'r' if side > 0.0 else 'l'}"
+
+
+def beam_name(name: str, side: float) -> str:
+    return mount_name(name, side).replace("pod_", "beam_", 1)
 
 
 def points() -> dict[str, list[cp.Hardpoint]]:
-    """The six mounts and their seats by damage section, each at its pod's middle, where the pod sits on its neck."""
+    """The six pods, the beams that ride on them and their seats by damage section. A pod stands at its middle, where it sits on its
+    neck; its beam starts midway between its muzzles at rest."""
     out: dict[str, list[cp.Hardpoint]] = {}
     for name, pod in pods().items():
         arc = ARCS[name]
         for side in (1.0, -1.0):
             at, basis = frame_of(pod, side)
             up, mount = tuple(float(v) for v in basis[:, 1]), mount_name(name, side)
-            params = {"weapon": WEAPON, "barrels": 2, "traverse_deg": 0.5 * (arc["to_deg"] - arc["from_deg"]), "elevation_deg": list(arc["tilt_deg"]), "rig": RIGS[name],
-                      "rig_up": list(up), "arc": {**arc, "tilt_deg": list(arc["tilt_deg"])}, "barrel_m": round(reach(name), 2)}  # fmt: skip
+            params = {"rig": RIGS[name], "rig_up": list(up), "arc": {**arc, "tilt_deg": list(arc["tilt_deg"])}, "turn_dps": TURN_DPS, "lift_dps": LIFT_DPS}
+            middle = np.mean([(0.0, b[0], b[2]) for b in _barrels(name)], axis=0)
+            beam = {"weapon": WEAPON, "arc_deg": 180.0, "rides": mount, "past_own_hull": True}
             way = tuple(float(v) for v in way_of(pod))
-            out.setdefault(SECTION_OF[name], []).extend([cp.Hardpoint(mount, cp.TURRET, tuple(at), way, up, params), cp.Hardpoint(f"seat_{mount}", cp.SEAT, tuple(at), way, up)])
+            out.setdefault(SECTION_OF[name], []).extend([cp.Hardpoint(mount, cp.GUN_HOUSE, tuple(at), way, up, params),
+                                                           cp.Hardpoint(beam_name(name, side), cp.BEAM, tuple(at + basis @ middle), way, up, beam), cp.Hardpoint(f"seat_{mount}", cp.SEAT, tuple(at), way, up)])
     return out
 
 
@@ -203,5 +212,5 @@ def clearance(name: str, obstacle: sdf.Field, bearing_deg: float, tilt_deg: floa
     return float(obstacle.fn(posed(name, bearing_deg, tilt_deg, side)).min())
 
 
-__all__ = ["ARCS", "RIGS", "RIG_VERSION", "SECTION_OF", "WEAPON", "at_rest", "clearance", "frame_of", "mount_name", "out_of", "pin_of", "pod_field", "pods", "points", "posed",
+__all__ = ["ARCS", "LIFT_DPS", "RIGS", "RIG_VERSION", "SECTION_OF", "TURN_DPS", "WEAPON", "at_rest", "beam_name", "clearance", "frame_of", "mount_name", "out_of", "pin_of", "pod_field", "pods", "points", "posed",
            "reach", "rig", "shapes"]

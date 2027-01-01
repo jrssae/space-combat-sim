@@ -179,7 +179,7 @@ func test_the_chunks_fly_apart_on_their_own_motion_with_collision_and_stay() -> 
 	var start: Array[float] = []
 	for chunk: CapitalChunk in chunks:
 		assert_gt(chunk.get_child_count(), 1, "%s: its mesh and its section's collision" % chunk.section)
-		assert_eq(chunk.collision_layer, CollisionLayers.layer_of(&"capital"))
+		assert_eq(chunk.collision_layer, CollisionLayers.layer_of(&"held_wreck" if chunk.is_held() else &"capital"))
 		assert_eq(chunk.linear_damp, 0.0, "no damping")
 		start.append(chunk.global_position.distance_to(chunks[0].global_position))
 		for other: CapitalChunk in chunks:
@@ -190,6 +190,7 @@ func test_the_chunks_fly_apart_on_their_own_motion_with_collision_and_stay() -> 
 		assert_true(is_instance_valid(chunks[i]), "it stays as wreckage")
 		assert_false(chunks[i].is_held(), "loose")
 		assert_false(chunks[i].freeze, "on its own motion")
+		assert_eq(chunks[i].collision_layer, CollisionLayers.layer_of(&"capital"), "and in the way of warships")
 	var apart: int = 0
 	for i: int in range(1, chunks.size()):
 		apart += 1 if chunks[i].global_position.distance_to(chunks[0].global_position) > start[i] + 1.0 else 0

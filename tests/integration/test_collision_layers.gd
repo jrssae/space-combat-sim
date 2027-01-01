@@ -89,12 +89,14 @@ func _counter(a: Combatant, b: Combatant) -> ContactCounter:
 
 
 func test_the_table_pairs_everything_but_rocks_with_rocks() -> void:
-	var kinds: Array[StringName] = [&"player", &"fighter", &"capital", &"rock"]
+	var kinds: Array[StringName] = [&"player", &"fighter", &"capital", &"rock", &"held_wreck"]
 	var expected: Dictionary = {
 		"player player": true, "player fighter": true, "player capital": true, "player rock": true,
 		"fighter fighter": true, "fighter capital": true, "fighter rock": true,
 		"capital capital": true, "capital rock": true,
 		"rock rock": false,
+		"player held_wreck": true, "fighter held_wreck": true, "capital held_wreck": false, "rock held_wreck": false,
+		"held_wreck held_wreck": false,
 	}
 	for a: StringName in kinds:
 		for b: StringName in kinds:

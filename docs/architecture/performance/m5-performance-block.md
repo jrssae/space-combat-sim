@@ -31,6 +31,7 @@ rules are §16 D32's, unchanged; the kernel is `native/src/ram_tracker.rs` (engi
 | `set_accels`, `land(limits)` | GDScript's answers, only when asked: a hull on its own flight model; the limits of a hull with a measured window. `land` returns the contact rams as columns |
 | `swept_pairs(core, delta)` | The broad phase's pairs plus Jolt's, with the columns of just the hulls they name |
 | `swept_meeting`, `keep_touching` | Per pair the resolver looks at, as before |
+| `kicks(ids, dvs)` | What a blast gave each hull this tick (`ScsBlastBatch.take_kicks`): a push without a touch, left out of the change of velocity a ram is measured by |
 | `end_tick` | Closes the tick |
 
 `swept_pairs` leaves out a pair Jolt does not hold when the swept test is sure to refuse it: the bounding spheres stay apart

@@ -10,7 +10,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::beam_kernels::bay_lane::Lane;
+use crate::beam_kernels::pod::Pod;
 use crate::beam_kernels::{self as bk, Beam, BeamDraw, BeamHit, BeamSpec, BeamWorld, Owner, Ride, Turn};
+use crate::capital_gun_arcs::Arc as Swing;
 use crate::crossing_kernels::{self, Crossing};
 use crate::damage_rows::ScsDamageStore;
 use crate::damage_store::landing::{self as dl, Ctx, LandHit};
@@ -205,6 +207,24 @@ impl ScsBeamRows {
     fn set_beam_ride(&mut self, index: i64, turret: i64, over_deg: f64) {
         if let (Some(b), Ok(turret)) = (usize::try_from(index).ok().and_then(|i| self.beams.get_mut(i)), usize::try_from(turret)) {
             b.ride = Some(Ride { turret, over_cos: libm::cos(over_deg.to_radians()), up: false, way: b.local_fwd });
+        }
+    }
+
+    /// Emitter `index`, on a housing, is as free as that is: the housing stands at `at`, turns `half_deg` each way from `zero` about `axis`,
+    /// tilts from `tilt_deg.x` to `tilt_deg.y`, and its beam leaves it `far_m` out (`beam_kernels::pod`).
+    #[func]
+    fn set_beam_pod(&mut self, index: i64, at: Vector3, axis: Vector3, zero: Vector3, half_deg: f64, tilt_deg: Vector2, far_m: f64) {
+        if let Some(b) = usize::try_from(index).ok().and_then(|i| self.beams.get_mut(i)) {
+            let arc = Swing::new(half_deg.to_radians(), f64::from(tilt_deg.y).to_radians(), 0.0);
+            b.pod = Some(Pod { at, axis, zero, arc, lowest: f64::from(tilt_deg.x).to_radians(), far_m: far_m.max(0.0) });
+        }
+    }
+
+    /// Emitter `index` takes the nearest hostile, fighter or capital (`beam_kernels::Beam::any_craft`).
+    #[func]
+    fn set_beam_any_craft(&mut self, index: i64) {
+        if let Some(b) = usize::try_from(index).ok().and_then(|i| self.beams.get_mut(i)) {
+            b.any_craft = true;
         }
     }
 

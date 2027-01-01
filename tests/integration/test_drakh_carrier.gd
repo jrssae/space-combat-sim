@@ -96,15 +96,18 @@ func test_it_spawns_from_its_catalog_entry_with_one_beam_six_pods_and_forty_plac
 	sections.sort()
 	assert_eq(sections, ["arm_l", "arm_r", "belly", "bow", "stern"])
 	assert_eq([cap.linear_damp_mode, cap.linear_damp, cap.angular_damp], [RigidBody3D.DAMP_MODE_REPLACE, 0.0, 0.0], "no damping")
-	var beams: Array[Dictionary] = BeamMounts.of_hardpoints(cap.hardpoints(), CARRIER)
-	assert_eq(beams.size(), 1, "one beam")
+	var all: Array[Dictionary] = BeamMounts.of_hardpoints(cap.hardpoints(), CARRIER)
+	var beams: Array[Dictionary] = all.filter(func(m: Dictionary) -> bool: return not m.has("pod"))
+	assert_eq(beams.size(), 1, "one beam of its own")
 	assert_eq(str(beams[0]["weapon"]), "drakh_beam")
 	assert_almost_eq(absf((beams[0]["position"] as Vector3).x), 0.0, 1e-3, "on the middle line, in the snout")
-	var pods: Array[Dictionary] = CapitalGunMounts.of_hardpoints(cap.hardpoints(), CARRIER)
+	var pods: Array[Dictionary] = all.filter(func(m: Dictionary) -> bool: return m.has("pod"))
 	assert_eq(pods.size(), 6, "six pods")
 	for m: Dictionary in pods:
-		assert_eq(str(m["weapon"]), "drakh_pulse", str(m["name"]))
-	assert_eq(WeaponSpec.of_weapon(&"drakh_pulse").barrels, 2, "two guns a pod: twelve")
+		assert_eq(str(m["weapon"]), "drakh_pod_beam", str(m["name"]))
+		assert_eq((m["pod"]["tips"] as PackedVector3Array).size(), 2, "one beam from both its barrels")
+		assert_eq(FlownWeapons.mode_of_beam(m), FlownWeapons.Mode.OWN, "it fires by itself on a pilot's ship too")
+	assert_true(CapitalGunMounts.of_hardpoints(cap.hardpoints(), CARRIER).is_empty(), "no bolts left")
 	assert_true(CapitalGunMounts.interceptors_of(cap.hardpoints(), CARRIER).is_empty(), "no interceptors")
 	assert_eq(WarshipRacks.of(cap).cradles.count(), 40, "forty places under the belly")
 	assert_eq(int((CapitalData.hull_entry(String(CARRIER))["launches"] as Dictionary)["drakh_raider"]), 40)
@@ -196,11 +199,39 @@ func test_its_stern_pods_fire_on_a_warship_beside_them() -> void:
 		return
 	var own_hits: Array[String] = []
 	var got: Array = await _fight(cap, enemy, 120.0, func(fired: Dictionary, landed: Dictionary) -> bool:
-		return fired.size() >= 1 and landed.has(HitInfo.CAUSE_BOLT), own_hits)
-	var stern: Array = (got[0] as Array).filter(func(name: String) -> bool: return name.begins_with("pulse_stern"))
+		return fired.size() >= 1 and landed.has(HitInfo.CAUSE_BEAM), own_hits)
+	var stern: Array = (got[0] as Array).filter(func(name: String) -> bool: return name.begins_with("beam_stern"))
 	assert_gte(stern.size(), 1, "a stern pod that bears fired")
-	assert_true((got[1] as Dictionary).has(HitInfo.CAUSE_BOLT), "its bolts land")
-	assert_eq(own_hits, [] as Array[String], "and none on itself")
+	assert_true((got[1] as Dictionary).has(HitInfo.CAUSE_BEAM), "its beam lands")
+	assert_eq(own_hits, [] as Array[String], "and nothing on itself")
+
+
+func test_a_pod_follows_a_fighter_and_burns_it() -> void:
+	var cap: CapitalShip = _spawn(CARRIER, DRAKH, 12000.0)
+	if cap == null:
+		return
+	await wait_physics_frames(3)
+	assert_true(DebugConsole.registry.execute("spawn raider idle 900")[0].ok)
+	var c: Combatant = main.ships.alive(ShipPool.DEFAULT_TYPE).back()
+	c.damageable.hull.max_hp = 1.0e6
+	c.damageable.hull.hp = 1.0e6
+	# Down its starboard side, a good kilometer off the bow pod.
+	var by: Vector3 = cap.linear_velocity + cap.global_basis.z * 150.0
+	c.ship.global_transform = cap.global_transform * Transform3D(Basis.looking_at(Vector3.BACK), Vector3(1700.0, 1000.0, -2800.0))
+	c.ship.linear_velocity = by
+	SimCore.touch_moved(c.ship)
+	var burnt: Array[float] = [0.0]
+	c.damageable.hits_landed.connect(func(s: HitSummary) -> void: burnt[0] += s.damage)
+	var aimed: Dictionary = {}
+	await _fly(20.0, func() -> bool:
+		c.ship.linear_velocity = by
+		for k: int in _beams().beams_of(cap):
+			var s: Dictionary = _beams().state(k)
+			if s["mount"].has("pod") and int(s["phase"]) == CapitalBeams.PHASE_FIRING:
+				aimed[str(s["mount"]["name"])] = int(aimed.get(str(s["mount"]["name"]), 0)) + 1
+		return false)
+	gut.p("%.0f hull points in 20 s, ticks of beam by pod: %s" % [burnt[0], aimed])
+	assert_gt(burnt[0], 50.0, "a fighter that flies past is burnt")
 
 
 func test_it_opens_its_own_point_and_leaves_by_it() -> void:

@@ -14,9 +14,12 @@
 5. In the Battlecrab: launch her fighters and pick FADE TO HYPERSPACE. Those near her fade with her, and all come back. (T250)
 6. In the Battlecrab: `capital spawn ea_hyperion:renegades 5000`, then `capbrain withdraw`. Select the Hyperion and choose the weapon mode COLLAPSER. The HUD says why you cannot
    fire yet. Once her jump point opens, press fire: the ball flies in, the point collapses in amber threads, and she is lost if she is too near. The next shot is ready after 60 seconds. (T234)
-7. In a Starfury with `god on`: `capital spawn drakh_carrier 8000`. She sends out four to six raiders at once, and takes them back after the fight. (T252)
+7. In a Starfury with `god on`: `capital spawn drakh_carrier 8000`. She sends out one wing of five raiders, a row of her belly, and the next one only
+   once it is gone or back. She takes them back after the fight. Her pods burn at you with the raiders' blue beam. (T252, T358)
 8. In the Exile warship: her guns fire one after the other. Change them to linked with the weapon mode button, and the HUD says which it is. SEPARATE in the comms menu: the display of the
    guns' health does not drop. JOIN AGAIN: all is back. (T327)
+9. In the Drakh carrier: YOUR SHIP, WINGS, ALL WINGS, launch. All forty raiders drop, a row at a time from the bow to the stern. Turn hard both ways: none of them
+   touches the hull. Recall one wing alone, then launch it again. Open her jump point with the raiders out: they go in beside her and come out beside her. (T358)
 
 ## Flight 9: work ships and the ship line-up (20 minutes)
 

@@ -74,6 +74,26 @@ fn both_its_lines_meet_on_what_its_beams_want() {
 }
 
 #[test]
+fn it_stays_on_a_fighter_that_flies_by() {
+    let mut run = platform(v(1700.0, 1000.0, -2000.0), &[]);
+    run.mounts[0].arc = Some(Swing::new(std::f64::consts::PI, 60f64.to_radians(), 0.0));
+    // It tilts far before the axis it turns about, as the Drakh carrier's pods do.
+    run.mounts[0].battery = Battery::with(v(0.0, -6.0, -152.0), &MUZZLES, 1.0);
+    run.rows.velocities[1] = v(0.0, 0.0, 150.0);
+    lead(&mut run, 2);
+    let mut worst = 0.0_f64;
+    for tick in 0..1500 {
+        let (from, way) = run.mounts[0].house_line(0).unwrap();
+        if tick > 600 {
+            worst = worst.max(angle_to(way, normalized(sub(run.rows.positions[1], from))).into());
+        }
+        run.tick();
+        run.rows.positions[1].z += 150.0 * DT as f32;
+    }
+    assert!(worst < 0.2f64.to_radians(), "{} deg off", worst.to_degrees());
+}
+
+#[test]
 fn it_turns_no_faster_than_it_can_and_goes_back_to_rest() {
     let mut run = platform(v(4000.0, 0.0, 0.0), &[]);
     lead(&mut run, 2);

@@ -293,7 +293,7 @@
         "interceptors": {}, "launch": "hangar_fighter_launch", "bay_doors": "hangar_bay_doors", "death": "explosion_capital", "breakup": "none"}},
     {"id": "drakh_carrier", "finalized": true, "spec": "res://assets/ships/drakh_carrier.tres", "asset": "drakh_carrier",
       "faction": "drakh", "role": "capital", "capital_class": "dreadnought", "pooled": false, "name": "Drakh carrier",
-      "sounds": {"engine": {"main": "engine_gravitic_large", "rcs": "none"}, "guns": {"drakh_beam": "drakh_beam", "drakh_pulse": "drakh_pulse_gun"},
+      "sounds": {"engine": {"main": "engine_gravitic_large", "rcs": "none"}, "guns": {"drakh_beam": "drakh_beam", "drakh_pod_beam": "drakh_beam"},
         "interceptors": {}, "launch": "hangar_fighter_launch", "bay_doors": "hangar_bay_doors", "death": "explosion_capital", "breakup": "none"}},
     {"id": "varn_exile", "finalized": true, "spec": "res://assets/ships/varn_exile.tres", "asset": "varn_exile",
       "faction": "exiles", "role": "capital", "capital_class": "destroyer", "pooled": false, "name": "Exile warship",

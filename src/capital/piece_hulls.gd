@@ -41,7 +41,7 @@ func index_of(hull: CapitalShip) -> int:
 
 
 func put_away(hull: CapitalShip) -> void:
-	_stow(hull)
+	stow(hull)
 
 
 func spend(hull: CapitalShip) -> void:

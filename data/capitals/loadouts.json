@@ -576,6 +576,16 @@
    "speed_mps": 1800,
    "range_m": 4000
   },
+  "drakh_pod_beam": {
+   "kind": "beam_sustained",
+   "faction": "drakh",
+   "role": "dual",
+   "damage": 0,
+   "cycle_s": 3.0,
+   "beam_dps": 19.5,
+   "beam_on_s": 1.5,
+   "range_m": 4000
+  },
   "drakh_beam": {
    "kind": "beam_sustained",
    "faction": "drakh",
@@ -1324,7 +1334,7 @@
    "hunts_m": 8000,
    "weapons": {
     "drakh_beam": 1,
-    "drakh_pulse": 6
+    "drakh_pod_beam": 6
    },
    "interceptors": {},
    "launches": {

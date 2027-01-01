@@ -24,12 +24,13 @@ var box := AABB()
 var _pictures: Array[MeshInstance3D] = []  # its own mesh and the pieces of the hull that ride in it
 var _powered: bool = false
 var _held: bool = true
+var _loose_on := Vector2i.ZERO  # its collision layer and mask once it is let go
 # Seconds until it is gone (INF: it stays as wreckage).
 var _gone_in: float = INF
 var _pull := HeldPull.new()
 
 
-## A held chunk of section `p_section`, as `part` has it, drawn with the ship's skin variant and on its collision layers. A `powered`
+## A held chunk of section `p_section`, as `part` has it, drawn with the ship's skin variant and on its collision layers once loose. A `powered`
 ## one keeps its lights until its fire puts them out (`burn`).
 static func create(p_section: String, part: CapitalWreckPart, skin_variant: float, layer: int, mask: int, powered: bool = false) -> CapitalChunk:
 	var chunk := CapitalChunk.new()
@@ -38,8 +39,9 @@ static func create(p_section: String, part: CapitalWreckPart, skin_variant: floa
 	chunk.section = p_section
 	chunk.mass = maxf(part.mass_kg, 1000.0)
 	chunk.box = part.box
-	chunk.collision_layer = layer
-	chunk.collision_mask = mask
+	chunk._loose_on = Vector2i(layer, mask)
+	chunk.collision_layer = CollisionLayers.layer_of(&"held_wreck")
+	chunk.collision_mask = CollisionLayers.mask_of(&"held_wreck")
 	for shape: Dictionary in part.shapes:
 		chunk._add_shape(shape, part.to_part)
 	for shape: Dictionary in part.carried_shapes:
@@ -142,6 +144,8 @@ func hold(xform: Transform3D) -> void:
 func release(velocity: Vector3, spin: Vector3) -> void:
 	_held = false
 	freeze = false
+	collision_layer = _loose_on.x
+	collision_mask = _loose_on.y
 	linear_velocity = velocity
 	angular_velocity = spin
 	_pull.reset()

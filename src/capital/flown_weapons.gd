@@ -103,9 +103,9 @@ static func mode_of_gun(m: Dictionary) -> Mode:
 	return Mode.GUNS if bool(m["on_axis"]) and (m.has("arc") or float(m["half_deg"]) <= LOCKED_SWING_DEG) else Mode.OWN  # a hinge too
 
 
-## The mode a beam emitter (`BeamMounts` entry) fires in, OWN for one that fires by itself: any small one against fighters too.
+## The mode a beam emitter (`BeamMounts` entry) fires in, OWN for one that fires by itself: any small one against fighters too, and one on a housing that turns.
 static func mode_of_beam(m: Dictionary) -> Mode:
-	if (m["spec"] as WeaponSpec).is_against_fighters():
+	if (m["spec"] as WeaponSpec).is_against_fighters() or m.has("pod"):
 		return Mode.OWN
 	if (m["spec"] as WeaponSpec).takes_all_power():
 		return Mode.MAIN_GUN

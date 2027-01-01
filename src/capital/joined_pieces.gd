@@ -64,6 +64,7 @@ func _set_up(raw: Array) -> void:
 	_hulls = _parts
 	_flights = Flights.new(_ship, cradles, Vector3.ZERO)
 	_flights.launch_m = float(options["clear_m"])
+	_flights.room = 0.0
 	_flights.released.connect(_on_released)
 	_flights.docked.connect(_on_docked)
 	restock()
@@ -178,25 +179,26 @@ func describe() -> String:
 			out_count(), CarrierWing.WORDS[order], homeward_count(), sent, recoveries, lost]
 
 
-func callsign() -> String:
+func callsign(_index: int = 0) -> String:
 	return "Lower ships"
 
 
-func state() -> Dictionary:
-	var now: Dictionary = super.state()
-	now["joined"] = true
+func states() -> Array[Dictionary]:
+	var now: Array[Dictionary] = super.states()
+	for wing: Dictionary in now:
+		wing["joined"] = true
 	return now
 
 
 # --- parting --------------------------------------------------------------------------------------------------------------
 
 
-func launch(count: int = -1) -> int:
+func launch(count: int = -1, index: int = ALL) -> int:
 	var able: int = leavers() - _waiting
-	return super.launch(mini(count, able) if count >= 0 else able) if able > 0 else 0
+	return super.launch(mini(count, able) if count >= 0 else able, index) if able > 0 else 0
 
 
-func _launch_one() -> void:
+func _launch_next() -> void:
 	var index: int = -1
 	for k: int in cradles.count():
 		if can_leave(k):
@@ -444,24 +446,48 @@ func follow_out() -> void:
 		brains.calls.bring(_ship, guests)
 
 
-## The ship stays after all, or is out on the other side with them.
+## The ship stays after all, or is out on the other side with them. Out, a piece screens the ship when it is to defend it.
 func _command(hull: CapitalShip) -> void:
 	if not jumping and _following():
 		(_flights as Flights).following = false
 		for other: CapitalShip in _flights.ships():
 			JumpCalls.tell(other, false)
-	if not _following():
-		super._command(hull)
-
-
-## The player's ship comes back from its jump, and those out are still its own.
-func part(follows: bool) -> void:
-	if follows and _ship.pilot != null:
+	if _following():
 		return
-	super.part(follows)
+	if order == Order.RECALL or jumping:
+		_flights.call_home(hull)
+		return
+	if order == Order.FORM_UP:
+		_flights.form_up(hull)
+		return
+	_flights.turn_back(hull)
+	if _flights.stage_of(hull) != RackFlights.Stage.OUT:
+		return
+	var marker: Targetable = wings.list[0].target()
+	_charge(hull, order == Order.DEFEND or (order == Order.ATTACK and marker == null))
+	hull.surfaces.core.capital_set_orders(hull.get_instance_id(), marker.get_parent().get_instance_id() if marker != null else 0, 0, marker != null, false)
+
+
+## Its pieces screen it or fight as they were told, whoever is near.
+func _on_calm_changed() -> void:
+	pass
+
+
+func _call_idle() -> void:
+	pass
+
+
+## They join again before the jump if there is time.
+func come_along() -> void:
+	if order != Order.RECALL:
+		recall()
+
+
+func along() -> Vector2i:
+	return Vector2i(0, awaited(_ship))
 
 
 ## Joined again at once: the ship is taken out of the scene.
 func take_in_all() -> void:
 	for hull: CapitalShip in _flights.ships():
-		_on_home(hull)
+		take_in(hull)

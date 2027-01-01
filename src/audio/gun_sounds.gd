@@ -23,6 +23,8 @@ const VOLUME_DB: Dictionary[StringName, float] = {&"gun_light": 1.0, &"gun_mediu
 		&"omega_heavy_gun": 6.0, &"hyperion_heavy_plasma_gun": 6.0, &"exile_heavy_plasma_gun": 6.0,
 		&"nova_pulse_gun": 3.0, &"narn_particle_gun": 3.0, &"primus_gun": 3.0, &"vorchan_gun": 3.0, &"drakh_pulse_gun": 3.0,
 		&"xill_gun": 3.0, &"warlock_railgun": 3.0, &"whitestar_pulse_gun": 1.0, &"shadow_scout_gun": 1.0, &"exile_light_gun": 1.0}
+## A weapon that shares its sound with a bigger one, and plays it softer, dB.
+const WEAPON_DB: Dictionary[String, float] = {"drakh_pod_beam": -3.0}
 ## Every shot plays a little off its pitch, so a burst does not drone.
 const PITCH_JITTER: float = 0.04
 
@@ -34,8 +36,8 @@ static func of_weapon(id: String) -> StringName:
 	return BY_KIND.get(CapitalData.weapon_kind(id), &"")
 
 
-static func volume_db(sound: StringName) -> float:
-	return VOLUME_DB.get(sound, 0.0)
+static func volume_db(sound: StringName, weapon: String = "") -> float:
+	return VOLUME_DB.get(sound, 0.0) + WEAPON_DB.get(weapon, 0.0)
 
 
 ## A shot's pitch: 1 give or take `PITCH_JITTER`.

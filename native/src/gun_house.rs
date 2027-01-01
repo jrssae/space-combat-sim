@@ -11,7 +11,7 @@ use crate::capital_targets::target_hull;
 use crate::intercept_kernels::muzzle_point;
 use crate::station_target::is_station;
 use crate::turret_kernels as tk;
-use crate::v3::{add, dot, length, normalized, scale, sub};
+use crate::v3::{add, length, normalized, scale, sub};
 use crate::weapon_kernels::angle_to;
 
 /// Without a target its beams' lines meet this far ahead, m.
@@ -129,17 +129,21 @@ fn goal<F: Fn(i64) -> Option<usize>>(mounts: &[Mount], i: usize, owner: &Owner, 
     beams.or_else(|| live(owner.order)).or_else(|| ship.filter(|&k| on_it(k)).find_map(|k| live(mounts[k].target)))
 }
 
-// The angles that lay a housing's middle line on `at` of row `j` next tick, and how far off that is from its pin. Its pin stands on the axis
-// it turns about, so the way there is the same at every bearing.
+// The angles that lay a housing's middle line on `at` of row `j` next tick, and how far off that is from its pin. One whose pin stands
+// before or beside the axis it turns about carries it round as it turns, so the pin is taken where it will be at the bearing found first.
 fn angles<F: Fn(i64) -> Option<usize>>(m: &Mount, world: &GunWorld<'_, F>, r: usize, j: usize, at: Vector3, dt: f64) -> Option<(f64, f64, f64)> {
     let rows = world.rows;
     let f = tk::frame(&rows.bases[r], rows.positions[r], m.local_at, m.axis, m.zero);
-    let pin = muzzle_point(&f, 0.0, 0.0, m.battery.trunnion, Vector3::ZERO);
-    let to = sub(add(at, scale(sub(rows.velocities[j], rows.velocities[r]), dt as f32)), pin);
-    let far = f64::from(length(to));
-    if f64::from(dot(to, to)) < 1.0 {
-        return None;
+    let there = add(at, scale(sub(rows.velocities[j], rows.velocities[r]), dt as f32));
+    let (mut azimuth, mut elevation) = tk::angles_of(&f, normalized(sub(there, f.pivot)));
+    let mut far = 0.0;
+    for _ in 0..2 {
+        let to = sub(there, muzzle_point(&f, azimuth, 0.0, m.battery.trunnion, Vector3::ZERO));
+        far = f64::from(length(to));
+        if far < 1.0 {
+            return None;
+        }
+        (azimuth, elevation) = tk::angles_of(&f, normalized(to));
     }
-    let (azimuth, elevation) = tk::angles_of(&f, normalized(to));
     Some((azimuth, elevation, far))
 }

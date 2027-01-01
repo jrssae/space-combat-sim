@@ -143,7 +143,8 @@ static func _weapons(ship: CapitalShip) -> Dictionary:
 		var b: PackedFloat64Array = m["packed"]
 		var cycle: float = maxf(b[4], 0.01)
 		var dps: float = b[1] / cycle if int(b[0]) == WeaponSpec.BEAM_PULSED else b[2] * b[3] / cycle
-		_add(names, packed, m["name"], m["position"], m["forward"], m["arc_half_deg"], dps, b[6], MOUNT_BEAM, ROLE_AF if (m["spec"] as WeaponSpec).is_against_fighters() else ROLE_AC, ship)
+		_add(names, packed, m["name"], m["position"], m.get("cone_axis", m["forward"]), m.get("cone_half_deg", m["arc_half_deg"]), dps, b[6], MOUNT_BEAM,
+				maxi(CapitalGunMounts.ROLES.find((m["spec"] as WeaponSpec).role), ROLE_AF), ship)
 	return {"names": names, "packed": packed}
 
 

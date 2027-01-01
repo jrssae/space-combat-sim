@@ -160,7 +160,7 @@ func _play(sound: StringName, at: Vector3, weapon: String, ship_id: int, rides: 
 		_audio.shots_culled += 1
 		return false
 	# The bow of the longest hulls is out of earshot of their own chase camera: the player's own ship is heard all the same.
-	held.voice = _audio.play_shot(sound, at, GunSounds.volume_db(sound), GunSounds.jitter(), held.owner,
+	held.voice = _audio.play_shot(sound, at, GunSounds.volume_db(sound, weapon), GunSounds.jitter(), held.owner,
 			AudioDirector.VOICE_RANGE_M if held.own else ShotCull.SOUND_RANGE_M)
 	if held.voice == null:
 		return false

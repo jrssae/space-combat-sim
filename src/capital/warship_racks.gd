@@ -1,19 +1,22 @@
 class_name WarshipRacks
-extends Node
+extends RackStock
 ## A carrier whose craft are warships: the Drakh carrier and the forty raiders that hang in the recesses of its belly. Each is a capital
 ## ship of the catalog with its sections, its beam and its own captain, so neither the ship pool nor a dock for small craft can hold it.
 ## Those aboard are a count, drawn on their racks (`RackLook`); a few real hulls wait behind it (`RackHulls`) for those that go out.
 ##
-## - **How many**: at most `out_most` are out at once (`out_at_once`: the hull's number in `capitals.json`, or a fleet's or a scenario's own
-##   for the ship). The rest stay on the racks. A lost one's rack stays empty.
-## - **Launch**: they drop straight down out of their recess one after another (`RackFlights`), on the captain's decision as soon as his
-##   brain counts a hostile within reach, or on an order. Once one is lost the next goes `relief_s` later, while the threat lasts.
+## - **Wings** (`RackWings`): a row of recesses is a wing, the front row the first, each with its own order.
+## - **How many**: a captain has at most `out_most` out at once (`out_at_once`: the hull's number in `capitals.json`, or a fleet's or a
+##   scenario's own for the ship); a pilot as many as there are. The rest stay on the racks. A lost one's rack stays empty.
+## - **Launch**: a wing drops straight down out of its recesses together, the next `gap_s` after it (`RackFlights`), on the captain's
+##   decision as soon as his brain counts a hostile within reach, or on an order. He sends whole wings: once one is lost or back aboard the
+##   next goes `relief_s` later, while the threat lasts.
 ## - **Home**: with nothing hostile near for `calm_s`, when called, badly hurt (its own captain would leave the fight), and before the ship
 ##   leaves, which waits `wait_s` for them. A raider opens no jump point: one left behind is a ship of its own and looks for a way out.
 ##   One that comes home is as new for its next sortie, as a carrier's fighters are. With nothing hostile near the ship holds its course
 ##   until they hang there.
-## - **Orders** (`give`): the raiders out are one wing, with a carrier wing's orders. At will and attack are their captains' business; to
-##   defend the ship is to screen it; forming up they stand below its keel.
+## - **Orders** (`give`): a carrier wing's. At will and attack are their captains' business; to defend the ship is to go for whoever comes
+##   within its reach and to stand in formation below its keel while nobody does.
+## - **A jump**: those out go through the ship's point with it, in formation (`RackJump`).
 ## - **Lost racks**: with the section they stand on go the ships that hang there and one just dropping; one on its way home is turned
 ##   away. A carrier without power sends nobody and takes nobody in, and those out are on their own.
 ## - While any is out the carrier stays a real body, however far from the player.
@@ -24,51 +27,10 @@ signal docked(hull: CapitalShip)
 signal turned_away(hull: CapitalShip, reason: String)
 
 const NODE_NAME: StringName = &"WarshipRacks"
-const Order = CarrierWing.Order
 const LOOK_EVERY_S: float = 0.2
-## They leave in this order over the racks (coprime to their number, so neighbors do not go together).
-const STRIDE: int = 7
-
-## The most out at once; seconds of calm before they are called home, a leaving ship waits for them, a lost one's relief takes, and between two.
-var out_most: int = 4
-var calm_s: float = 30.0
-var wait_s: float = 90.0
-var relief_s: float = 30.0
-var gap_s: float = 2.0
-## Whether the ship's captain sends and calls them; off for one the player flies.
-var auto: bool = true
-## `func() -> int`: the `Targetable` id an attack follows (none: the one it was given).
-var target_source: Callable = Callable()
-## What they are drawn by; null for a ship that never had any aboard.
-var look: RackLook = null
-var cradles: CarrierCradles = null
-var order: Order = Order.AT_WILL
-## The last count of hostiles within reach, fighters and warships.
-var threat: Vector2i = Vector2i.ZERO
-var sent: int = 0
-var recoveries: int = 0
-var lost: int = 0
-var jumping: bool = false
-
-var _ship: CapitalShip = null
-var _type: StringName = &""
-var _full: int = 0
-var _flights: RackFlights = null
-var _hulls: RackHulls = null
-var _ready_hulls: bool = false
-var _waiting: int = 0
-var _since_launch_s: float = INF
-var _look_in_s: float = 0.0
-var _calm_for_s: float = 0.0
-var _short_for_s: float = 0.0
-var _waited_s: float = 0.0
-var _fought: bool = false  # sent some against this threat
-var _held: bool = false  # recalled by order: nobody goes until a new threat comes
-var _fewest: Vector2i = Vector2i.ZERO
-var _order_before: Order = Order.AT_WILL  # what a leaving ship's had, should it stay
-var _sent_at: int = 0
-var _target_id: int = 0
-
+const ALL: int = RackWings.ALL
+## Those at will with nobody in sight are looked at this often, s.
+const IDLE_EVERY_S: float = 1.0
 
 ## The racks of `ship`, or null for a hull whose cradles take small craft. Full, unless hangars are left empty (`stocked_on_spawn`).
 static func make(ship: CapitalShip, raw: Array) -> WarshipRacks:
@@ -109,21 +71,24 @@ static func takes_home(hull: CapitalShip) -> bool:
 	return false
 
 
-## `ship` is about to leave, or in a funnel, and sends nobody (`on`), or stays.
+## `ship` is about to leave, or in a funnel, and sends nobody (`on`), or stays. `recall_too`: those out come with it.
 static func hold_launches(ship: Node, on: bool, recall_too: bool = false) -> void:
 	var racks: WarshipRacks = of(ship)
-	if racks == null or racks.jumping == on:
+	if racks == null:
 		return
-	racks.jumping = on
-	racks._waited_s = 0.0
-	if on:
-		racks._waiting = 0
-		racks._order_before = racks.order
-		if recall_too:
-			racks.recall()
-	else:
-		racks.order = racks._order_before
-		racks._command_all()
+	if racks.jumping != on:
+		racks.jumping = on
+		racks._waited_s = 0.0
+		for w: RackWing in racks.wings.list:
+			if on:
+				w.waiting = 0
+				w.order_before = w.order
+			else:
+				w.order = w.order_before
+		if not on:
+			racks._command_all()
+	if on and recall_too:
+		racks.come_along()
 	racks.set_physics_process(true)
 
 
@@ -177,30 +142,14 @@ func _set_up(raw: Array) -> void:
 	_flights.launch_m = float(options["clear_m"])
 	_flights.released.connect(_on_released)
 	_flights.docked.connect(_on_docked)
+	wings = RackWings.new(self, options["wings"])
+	if wings.list.size() > 1:
+		_flights.places = wings.flank_places(_ship.outline())
 	_hulls = RackHulls.new(_ship, _type, _on_lost)
+	_jump = RackJump.new(self, _ship, _flights)
 	_full = mini(cradles.count(), carried(_ship.type_id))
 	if CapitalHangar.stocked_on_spawn:
 		restock()
-
-
-## Every rack that stands and is not kept for one out holds a ship again.
-func restock() -> void:
-	lost = 0
-	var left: int = _full - _flights.ships().size()
-	for index: int in cradles.count():
-		if cradles.states[index] == CarrierCradles.State.FREE and aboard() < left:
-			cradles.set_state(index, CarrierCradles.State.DOCKED)
-	if look == null and aboard() > 0:
-		look = RackLook.hang(_ship, cradles, _type)
-	_show()
-
-
-func empty() -> void:
-	_waiting = 0
-	for index: int in cradles.count():
-		if cradles.states[index] == CarrierCradles.State.DOCKED:
-			cradles.set_state(index, CarrierCradles.State.FREE)
-	_show()
 
 
 func _ready() -> void:
@@ -215,14 +164,6 @@ func _notification(what: int) -> void:
 		_hulls.clear()
 
 
-## Builds the hulls that may go out, while nobody minds the time it takes.
-func prepare() -> void:
-	if _ready_hulls or aboard() == 0 or not _ship.is_inside_tree():
-		return
-	_ready_hulls = true
-	_hulls.prepare(mini(out_most, aboard()))
-
-
 func _physics_process(delta: float) -> void:
 	if not _ship.visible:
 		return
@@ -230,7 +171,7 @@ func _physics_process(delta: float) -> void:
 	_flights.step(delta)
 	_since_launch_s += delta
 	if _waiting > 0 and _since_launch_s >= gap_s and not _flights.holds_back() and (not has_power() or _hulls.can_send()):
-		_launch_one()
+		_launch_next()
 	_look_in_s -= delta
 	if _look_in_s <= 0.0:
 		_decide(LOOK_EVERY_S - _look_in_s)
@@ -240,87 +181,33 @@ func _physics_process(delta: float) -> void:
 		set_physics_process(_hulls.missing(self) > 0)
 
 
-# --- counts --------------------------------------------------------------------------------------------------------------
-
-
-func aboard() -> int:
-	return cradles.count_in(CarrierCradles.State.DOCKED)
-
-
-## Those off their racks: dropping, out and coming home.
-func out_count() -> int:
-	return _flights.ships().size()
-
-
-## Those it has left, aboard and out.
-func left() -> int:
-	return aboard() + out_count()
-
-
-func waiting_count() -> int:
-	return _waiting
-
-
-func leaving_count() -> int:
-	return _flights.count_in([RackFlights.Stage.LEAVING])
-
-
-func homeward_count() -> int:
-	return _flights.count_in([RackFlights.Stage.HOMING, RackFlights.Stage.DRAWN_IN])
-
-
-func busy_count() -> int:
-	return _flights.count_in([RackFlights.Stage.LEAVING, RackFlights.Stage.DRAWN_IN])
-
-
-func craft_out() -> Array[CapitalShip]:
-	return _flights.ships()
-
-
-func is_leaving(hull: CapitalShip) -> bool:
-	return _flights.stage_of(hull) == RackFlights.Stage.LEAVING
-
-
-func rack_of(hull: CapitalShip) -> int:
-	return _flights.rack_of(hull)
-
-
-func has_racks() -> bool:
-	return cradles.count_in(CarrierCradles.State.LOST) < cradles.count()
-
-
-func has_power() -> bool:
-	return _ship.damage == null or _ship.damage.has_power()
-
-
 # --- orders --------------------------------------------------------------------------------------------------------------
 
 
-## Sends `count` more (-1: as many as may be out). Returns how many will go.
-func launch(count: int = -1) -> int:
+## Sends `count` more (-1: as many as may be out) of wing `index` (`ALL`: front row first). Returns how many will go.
+func launch(count: int = -1, index: int = ALL) -> int:
 	if jumping or not has_power() or not FleetGroup.is_in_play(_ship) or VortexCover.hides(_ship) or VortexTransits.carries(WorldFrame.of(_ship), _ship):
 		return 0  # in a funnel its walls would kill them
-	var most: int = mini(out_most - out_count(), aboard()) - _waiting
-	var going: int = maxi(mini(count, most) if count >= 0 else most, 0)
+	var going: int = wings.launch(count, index, room())
 	if going > 0:
 		_held = false
-		_waiting += going
-		if order == Order.RECALL:
-			order = _default_order()
 		_stay_real()
 		set_physics_process(true)
 	return going
 
 
-## Calls everyone home. Returns how many come.
-func recall() -> int:
-	_waiting = 0
+## Calls wing `index` (`ALL`: everyone) home. Returns how many come.
+func recall(index: int = ALL) -> int:
+	var called: Array[RackWing] = wings.list if index == ALL else wings.chosen(index)
+	for w: RackWing in called:
+		w.waiting = 0
 	if not has_racks() or not has_power():
 		return 0
-	order = Order.RECALL
 	var n: int = 0
-	for hull: CapitalShip in _flights.ships():
-		n += 1 if _flights.call_home(hull) or _flights.stage_of(hull) == RackFlights.Stage.LEAVING else 0
+	for w: RackWing in called:
+		w.order = Order.RECALL
+		for hull: CapitalShip in wings.ships(w):
+			n += 1 if _flights.call_home(hull) or _flights.stage_of(hull) == RackFlights.Stage.LEAVING else 0
 	return n
 
 
@@ -331,86 +218,118 @@ func recall_and_hold() -> int:
 	return recall()
 
 
-## Gives those out `wanted`, an attack with a target's `Targetable` id where nothing else names it. With none out it sends them. Returns
-## `{ok, line}` as `CarrierWings.give`.
-func give(wanted: Order, target: int = 0) -> Dictionary:
-	var why: String = ""
-	if not has_power():
-		why = "NO POWER"
-	elif left() == 0:
-		why = "LOST"
-	elif out_count() + _waiting == 0 and wanted in [Order.FORM_UP, Order.RECALL]:
-		why = "ABOARD"
-	elif wanted == Order.RECALL and not has_racks():
-		why = "NO RACK LEFT"
-	elif out_count() + _waiting == 0 and launch() == 0:
-		why = "CANNOT LAUNCH"
-	if not why.is_empty():
-		return {"ok": false, "line": "%s: %s" % [callsign().to_upper(), why]}
-	order = wanted
-	_sent_at = target
+## Gives wing `index` `wanted` (`ALL`: those out, or all with none out), an attack with a target's `Targetable` id where nothing else names
+## it. A wing aboard goes out for it. Returns `{ok, line}` as `CarrierWings.give`.
+func give(wanted: Order, target: int = 0, index: int = ALL) -> Dictionary:
+	var chosen: Array[RackWing] = wings.chosen(index)
+	var label: String = wings.callsign(chosen[0]).to_upper() if chosen.size() == 1 else "ALL WINGS"
+	var why: String = "NO POWER" if not has_power() else "LOST"
+	var took: bool = false
+	for w: RackWing in chosen if has_power() else ([] as Array[RackWing]):
+		var refused: String = _give(w, wanted, target)
+		took = took or refused.is_empty()
+		why = refused if why == "LOST" or refused.is_empty() else why
+	return {"ok": took, "line": "%s: %s" % [label, CarrierWing.WORDS[wanted] if took else StringName(why)]}
+
+
+# Wing `w` has `wanted` from now on: "", or why not.
+func _give(w: RackWing, wanted: Order, target: int) -> String:
+	var flies: bool = w.waiting + wings.out(w) > 0
+	if wings.aboard(w) + wings.out(w) == 0:
+		return "LOST"
+	if not flies and wanted in [Order.FORM_UP, Order.RECALL]:
+		return "ABOARD"
+	if wanted == Order.RECALL and not has_racks():
+		return "NO RACK LEFT"
+	if not flies and launch(-1, w.index) == 0:
+		return "CANNOT LAUNCH"
+	w.order = wanted
+	w.sent_at = target
 	if wanted == Order.RECALL:
-		recall()
+		recall(w.index)
 	else:
-		_target_id = _live_target()
-		_command_all()
-	return {"ok": true, "line": "%s: %s" % [callsign().to_upper(), CarrierWing.WORDS[wanted]]}
+		w.target_id = _live_target(w)
+		_command_wing(w)
+	return ""
 
 
-func callsign() -> String:
-	return HangarRules.callsign(_ship.faction, 0)
+func callsign(index: int = 0) -> String:
+	return HangarRules.callsign(_ship.faction, index)
 
 
-## How the raiders stand as one wing: `CarrierWings.state`'s keys with `WingPage.states`' own.
-func state() -> Dictionary:
-	var out: int = out_count()
-	var marker := instance_from_id(_target_id) as Targetable if order == Order.ATTACK and is_instance_id_valid(_target_id) else null
-	var now: Dictionary = {"callsign": callsign(), "order": CarrierWing.WORDS[order] if out + _waiting > 0 else &"",
-			"target": marker.display_name if marker != null else "", "waiting": false, "left": left(), "aboard": aboard() - _waiting,
-			"launching": _waiting + leaving_count(), "out": out - leaving_count(), "lost": lost, "resting": 0,
-			"ready": maxi(mini(out_most - out, aboard()) - _waiting, 0), "index": 0, "full": _full}
-	if order == Order.FORM_UP:
-		now["formed"] = _flights.formed_count()
-	return now
+## How the wings that have or had ships stand, for `WingPage.states`.
+func states() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for w: RackWing in wings.list:
+		var now: Dictionary = wings.state(w)
+		if int(now["left"]) + int(now["lost"]) > 0:
+			out.append(now)
+	return out
 
 
 func describe() -> String:
-	return "%d hang, %d out of at most %d (%s), %d waiting to drop, %d coming home, %d sent, %d back, %d lost" % [aboard(), out_count(),
-			out_most, CarrierWing.WORDS[order], _waiting, homeward_count(), sent, recoveries, lost]
+	return RackConsole.describe(self)
 
 
-## The pilot flies the ship: they go and come on orders only, and attack what `source` names.
+## The pilot flies the ship: they go and come on orders only, all of them if they are told to, and attack what `source` names.
 func fly_by_order(source: Callable) -> void:
 	auto = false
+	out_most = _full
 	target_source = source
-	order = _default_order()
+	order = default_order()
 
 
 func on_threat(fighters: int, warships: int) -> void:
+	var calm: bool = threat == Vector2i.ZERO
 	threat = Vector2i(maxi(fighters, 0), maxi(warships, 0))
 	if _held and HangarRules.new_threat(threat.x, threat.y, _fewest):
 		_held = false
 	_fewest = _fewest.min(threat)
+	if calm != (threat == Vector2i.ZERO):
+		_on_calm_changed()
 	set_physics_process(true)
 
 
-## Before a jump: those out are called home. True once the ship need not wait for any.
+## Before a jump in peace: those out are called home. True once the ship need not wait for any.
 func ready_to_jump() -> bool:
-	hold_launches(_ship, true, true)
+	hold_launches(_ship, true)
+	if order != Order.RECALL:
+		recall()
 	return out_count() == 0 or not has_racks() or _waited_s >= wait_s
 
 
+## The ship leaves with its fighters formed up: those out take their places beside it, but for a wing that was called home.
+func come_along() -> void:
+	if auto:
+		for w: RackWing in wings.list:
+			w.order = w.order_before
+	_command_all()
+
+
+## How many of those out are where they go through the ship's point from (x), and how many it waits for (y).
+func along() -> Vector2i:
+	var hulls: Array[CapitalShip] = _flights.ships()
+	return Vector2i(hulls.filter(_flights.is_formed.bind(CarrierLeave.CLOSE_M)).size(), hulls.size()) if has_racks() else Vector2i.ZERO
+
+
+func jump() -> RackJump:
+	return _jump
+
+
 ## The ship and those out part for good: each is a ship of its own from now on, and with `follows` looks for a way out as its carrier did.
+## A pilot's ship comes back from its jump, and those out are still its own.
 func part(follows: bool) -> void:
+	if follows and _ship.pilot != null:
+		return
 	_waiting = 0
 	_flights.steady(false)
 	var core: Object = _ship.surfaces.core
 	for hull: CapitalShip in _flights.ships():
-		if _flights.stage_of(hull) == RackFlights.Stage.DRAWN_IN and follows:
-			_on_home(hull)  # it is as good as aboard
+		if follows and _flights.stage_of(hull) in [RackFlights.Stage.DRAWN_IN, RackFlights.Stage.AWAY]:
+			take_in(hull)  # it is as good as aboard
 			continue
 		_flights.let_fly(hull)
-		_flights.forget(hull)
+		_forget(hull)
 		_charge(hull, false)
 		_hulls.let_go(hull)
 		if core != null and is_instance_valid(core):
@@ -421,37 +340,55 @@ func part(follows: bool) -> void:
 ## Everything of this carrier's that still flies out of play, for a fleet that is taken out of the scene.
 func take_in_all() -> void:
 	for hull: CapitalShip in _flights.ships():
-		_flights.forget(hull)
+		_forget(hull)
 		_hulls.put_away(hull)
+
+
+## `hull` is on its rack at once.
+func take_in(hull: CapitalShip) -> void:
+	var index: int = _flights.rack_of(hull)
+	_forget(hull)
+	cradles.set_state(index, CarrierCradles.State.DOCKED)
+	_on_docked(hull)
+
+
+## `hull` is out of its funnel, or never went in: it has its orders again.
+func take_back(hull: CapitalShip) -> void:
+	_flights.let_fly(hull)
+	_command(hull)
 
 
 # --- inside --------------------------------------------------------------------------------------------------------------
 
 
-func _default_order() -> Order:
+## What a wing that goes out is told where nobody says.
+func default_order() -> Order:
 	return Order.AT_WILL if auto else Order.DEFEND
 
 
-func _launch_one() -> void:
-	var index: int = -1
-	for k: int in cradles.count():
-		var at: int = k * STRIDE % cradles.count()
-		if cradles.states[at] == CarrierCradles.State.DOCKED:
-			index = at
+# The next wing drops, as many of it as were asked for and as there are hulls for.
+func _launch_next() -> void:
+	var w: RackWing = wings.next()
+	for index: int in w.racks:
+		if w.waiting == 0 or cradles.states[index] != CarrierCradles.State.DOCKED:
+			continue
+		if has_power() and not _hulls.can_send():
+			return
+		var hull: CapitalShip = null
+		if has_power():
+			hull = _hulls.bring_in(_ship.global_transform.orthonormalized() * cradles.docked_transform(index, RackHulls.box_of(_type).get_center()),
+					_ship.linear_velocity)
+		if hull == null:
 			break
-	var hull: CapitalShip = null
-	if index >= 0 and has_power():
-		hull = _hulls.bring_in(_ship.global_transform.orthonormalized() * cradles.docked_transform(index, RackHulls.box_of(_type).get_center()),
-				_ship.linear_velocity)
-	if hull == null:
-		_waiting = 0
-		return
-	_waiting -= 1
-	_since_launch_s = 0.0
-	sent += 1
-	cradles.set_state(index, CarrierCradles.State.BUSY)
-	_flights.launch(hull, index)
-	_show()
+		w.waiting -= 1
+		_since_launch_s = 0.0
+		sent += 1
+		cradles.set_state(index, CarrierCradles.State.BUSY)
+		_flights.launch(hull, index, w.index)
+		_show()
+		if w.waiting == 0:
+			return
+	w.waiting = 0
 
 
 func _on_released(hull: CapitalShip) -> void:
@@ -467,34 +404,64 @@ func _on_docked(hull: CapitalShip) -> void:
 	docked.emit(hull)
 
 
-# `hull`, being drawn in, is on its rack at once.
-func _on_home(hull: CapitalShip) -> void:
-	var index: int = _flights.rack_of(hull)
+func _forget(hull: CapitalShip) -> void:
 	_flights.forget(hull)
-	cradles.set_state(index, CarrierCradles.State.DOCKED)
-	_on_docked(hull)
+	_jump.forget(hull)
 
 
-# What `hull` does now, by the order. One being drawn in or dropping is told when it is let go.
+# What `hull` does now, by its wing's order. One being drawn in or dropping is told when it is let go.
 func _command(hull: CapitalShip) -> void:
-	if order == Order.RECALL or jumping:
+	var w: RackWing = wings.of(hull)
+	if w.order == Order.RECALL or not jumping and _is_badly_hurt(hull):
 		_flights.call_home(hull)
 		return
-	if order == Order.FORM_UP:
+	var marker: Targetable = w.target()
+	var guards: bool = w.order == Order.DEFEND or w.order == Order.ATTACK and marker == null
+	if jumping or w.order == Order.FORM_UP or guards and threat == Vector2i.ZERO:
 		_flights.form_up(hull)
 		return
 	_flights.turn_back(hull)
-	if _flights.stage_of(hull) != RackFlights.Stage.OUT:
-		return
-	var marker := instance_from_id(_target_id) as Targetable if order == Order.ATTACK and is_instance_id_valid(_target_id) else null
-	_charge(hull, order == Order.DEFEND or (order == Order.ATTACK and marker == null))
-	hull.surfaces.core.capital_set_orders(hull.get_instance_id(), marker.get_parent().get_instance_id() if marker != null else 0, 0, marker != null, false)
+	if _flights.stage_of(hull) == RackFlights.Stage.OUT:
+		hull.surfaces.core.capital_set_orders(hull.get_instance_id(), marker.get_parent().get_instance_id() if marker != null else 0, 0,
+				guards or marker != null, false)
+
+
+func _command_wing(w: RackWing) -> void:
+	for hull: CapitalShip in wings.ships(w):
+		_command(hull)
+	set_physics_process(true)
 
 
 func _command_all() -> void:
 	for hull: CapitalShip in _flights.ships():
 		_command(hull)
 	set_physics_process(true)
+
+
+# The first hostile is within reach, or the last one gone: those that defend the ship go, or come back.
+func _on_calm_changed() -> void:
+	_command_all()
+
+
+# One in formation has no captain at the helm to turn for home: it goes when one on its own would.
+func _is_badly_hurt(hull: CapitalShip) -> bool:
+	return has_racks() and hull.damageable.hull.fraction() < float(CapitalData.table("capital_brain").get("withdraw_hull", 0.3))
+
+
+# Those at will stand beside the ship while nobody is in sight, rather than stay behind as it flies on; the badly hurt go home.
+func _call_idle() -> void:
+	var brains: CapitalBrains = CapitalBrains.of(WorldFrame.of(_ship))
+	for hull: CapitalShip in _flights.ships() if brains != null and not jumping else ([] as Array[CapitalShip]):
+		if _is_badly_hurt(hull):
+			_flights.call_home(hull)
+			continue
+		if wings.of(hull).order != Order.AT_WILL:
+			continue
+		var sees: bool = threat != Vector2i.ZERO or int(brains.brain_state(hull).get("target", 0)) != 0
+		if sees and _flights.stage_of(hull) == RackFlights.Stage.FORMING:
+			_command(hull)
+		elif not sees and _flights.stage_of(hull) == RackFlights.Stage.OUT:
+			_flights.form_up(hull)
 
 
 # Whether `hull` screens its carrier.
@@ -510,18 +477,24 @@ func _charge(hull: CapitalShip, on: bool) -> void:
 		brains.refresh(hull)
 
 
-func _live_target() -> int:
-	return int(target_source.call()) if target_source.is_valid() else _sent_at
+func _live_target(w: RackWing) -> int:
+	return int(target_source.call()) if target_source.is_valid() else w.sent_at
 
 
 func _decide(passed_s: float) -> void:
 	_flights.look()
+	_jump.look()
 	_hulls.make_up(self, passed_s)
 	_flights.steady(threat == Vector2i.ZERO and homeward_count() > 0)
 	_stay_real()
-	if order == Order.ATTACK and _live_target() != _target_id:
-		_target_id = _live_target()
-		_command_all()
+	for w: RackWing in wings.list:
+		if w.order == Order.ATTACK and _live_target(w) != w.target_id:
+			w.target_id = _live_target(w)
+			_command_wing(w)
+	_idle_in_s -= passed_s
+	if _idle_in_s <= 0.0:
+		_idle_in_s = IDLE_EVERY_S
+		_call_idle()
 	_waited_s += passed_s if jumping else 0.0
 	if jumping or not auto or not has_power():
 		return
@@ -535,12 +508,12 @@ func _decide(passed_s: float) -> void:
 	if _held:
 		return
 	if order == Order.RECALL:  # a fight again before they were home
-		order = _default_order()
+		order = default_order()
 		_command_all()
-	var short: bool = out_count() + _waiting < mini(out_most, left())
-	_short_for_s = _short_for_s + passed_s if short else 0.0
-	if short and (not _fought or _short_for_s >= relief_s):
-		_fought = launch() > 0 or _fought
+	var next: RackWing = wings.due() if wings.flying() < maxi(roundi(float(out_most) / wings.list[0].racks.size()), 1) else null
+	_short_for_s = _short_for_s + passed_s if next != null else 0.0
+	if next != null and (not _fought or _short_for_s >= relief_s):
+		_fought = launch(-1, next.index) > 0 or _fought
 		_short_for_s = 0.0
 
 
@@ -554,7 +527,8 @@ func _stay_real() -> void:
 func _on_lost(hull: CapitalShip) -> void:
 	if _flights.stage_of(hull) < 0:
 		return
-	_flights.forget(hull)
+	wings.of(hull).lost += 1
+	_forget(hull)
 	_charge(hull, false)
 	_hulls.spend(hull)
 	lost += 1
@@ -565,7 +539,9 @@ func _on_section_changed(section: String, state_now: int) -> void:
 		return
 	var gone: PackedInt32Array = cradles.on_section(section)
 	for index: int in gone:
-		lost += 1 if cradles.states[index] == CarrierCradles.State.DOCKED else 0
+		if cradles.states[index] == CarrierCradles.State.DOCKED:
+			lost += 1
+			wings.of_rack(index).lost += 1
 		cradles.lose(index)
 	for hull: CapitalShip in _flights.ships():
 		if not gone.has(_flights.rack_of(hull)):
@@ -576,9 +552,10 @@ func _on_section_changed(section: String, state_now: int) -> void:
 			_flights.let_fly(hull)
 			if not _flights.call_home(hull):
 				turned_away.emit(hull, "%s has lost its racks" % _ship.targetable.display_name)
-	_waiting = mini(_waiting, aboard())
+	for w: RackWing in wings.list:
+		w.waiting = mini(w.waiting, wings.aboard(w))
 	if not has_racks() and order == Order.RECALL:
-		order = _default_order()
+		order = default_order()
 		_command_all()
 	_show()
 
@@ -592,8 +569,3 @@ func _on_restored() -> void:
 	cradles.mend()
 	for hull: CapitalShip in _flights.ships():
 		cradles.set_state(_flights.rack_of(hull), CarrierCradles.State.BUSY)
-
-
-func _show() -> void:
-	if look != null:
-		look.match_racks(cradles)

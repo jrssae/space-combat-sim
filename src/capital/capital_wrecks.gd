@@ -108,6 +108,7 @@ func play(b: CapitalBreakup, delta: float) -> void:
 			var chunk: CapitalChunk = bodies[i]
 			chunk.hold(b.held_at(b.parts[i]))
 			if b.parts[i].free:
+				_pass_through(chunk)
 				chunk.release(b.release_velocity(b.parts[i]), b.release_spin(b.parts[i]))
 				if not b.leaves_pieces:
 					chunk.vanish_in(float(CapitalData.table("breakup").get("vanish_s", 0.0)))
@@ -249,6 +250,20 @@ func _build(b: CapitalBreakup) -> Array:
 		made.append(chunk)
 		out.append(chunk)
 	return out
+
+
+# A warship that `chunk` is inside of as it is let go is never pushed by it: a ship that broke up on another's hull is in it.
+func _pass_through(chunk: CapitalChunk) -> void:
+	for node: Node in get_tree().get_nodes_in_group(CapitalShip.GROUP):
+		var ship := node as CapitalShip
+		if ship == null or not ship.visible or ship.is_queued_for_deletion():
+			continue
+		var in_hull: Transform3D = ship.global_transform.affine_inverse() * chunk.global_transform
+		if not ship.outline().intersects(in_hull * chunk.box):
+			continue
+		chunk.add_collision_exception_with(ship)
+		for rotor: CapitalRotor in ship.rotors:
+			chunk.add_collision_exception_with(rotor)
 
 
 # Names every chunk to the native brains, which read where each is from then on; one that is freed they forget by themselves.

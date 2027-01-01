@@ -1,8 +1,9 @@
 extends GutTest
 ## The bright pulses that travel along a beam, looks alone: where they are on a long and a short line, that the Drakh raider's weapon
-## alone has them, and what `BeamDraw` draws for such a line and for a plain one beside it.
+## and its carrier's pods alone have them, and what `BeamDraw` draws for such a line and for a plain one beside it.
 
 const RAIDER: String = "res://assets/weapons/drakh_raider_beam.tres"
+const POD: String = "res://assets/weapons/drakh_pod_beam.tres"
 
 var _draw: BeamDraw
 
@@ -28,7 +29,7 @@ func _line(length_m: float, on_s: float, pulses: bool, strikes: bool) -> BeamDra
 	return line
 
 
-func test_the_drakh_raiders_weapon_alone_has_pulses() -> void:
+func test_the_drakh_raiders_weapon_and_the_carriers_pods_alone_have_pulses() -> void:
 	var with_pulses: Array[String] = []
 	for file: String in DirAccess.get_files_at(WeaponSpec.WEAPON_DIR):
 		var path: String = "%s/%s" % [WeaponSpec.WEAPON_DIR, file.trim_suffix(".remap")]
@@ -42,7 +43,20 @@ func test_the_drakh_raiders_weapon_alone_has_pulses() -> void:
 			assert_true(spec.beam_strike_m == 0.0 or spec.beam_kind == WeaponSpec.BEAM_PULSED, "%s: a steady beam has no strike to draw" % path)
 			assert_true(spec.beam_flash_color.a > 0.0 or spec.beam_gather_width_m <= 0.0, "%s: the ball where gathering beams meet has its own color" % path)
 			assert_true(spec.beam_flash_m > 0.0 or spec.beam_flash_color.a <= 0.0, "%s: a flash's color, and no flash" % path)
-	assert_eq(with_pulses, [RAIDER] as Array[String])
+	with_pulses.sort()
+	assert_eq(with_pulses, [POD, RAIDER] as Array[String])
+
+
+func test_a_pod_fires_the_raiders_kind_of_beam_as_strong_as_the_bolts_before_it() -> void:
+	var pod := load(POD) as WeaponSpec
+	var raider := load(RAIDER) as WeaponSpec
+	for what: StringName in [&"beam_kind", &"bolt_color", &"beam_core_color", &"beam_flash_color", &"beam_pulse_m", &"beam_pulse_mps"]:
+		assert_eq(pod.get(what), raider.get(what), what)
+	assert_gt(pod.beam_width_m, raider.beam_width_m, "two barrels of a bigger gun")
+	var bolts := load("res://assets/weapons/drakh_pulse.tres") as WeaponSpec
+	assert_eq([pod.role, pod.beam_range_m, pod.turret_traverse_deg_s], [bolts.role, bolts.turret_range_m, bolts.turret_traverse_deg_s])
+	var per_s: float = pod.beam_dps * pod.beam_on_s / (pod.shot_interval_s + pod.beam_charge_s)
+	assert_almost_eq(per_s, bolts.damage * bolts.barrels / bolts.shot_interval_s, 0.1, "hull points a second")
 
 
 func test_two_to_four_pulses_are_under_way_at_any_range_it_fires_at() -> void:

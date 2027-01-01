@@ -230,7 +230,7 @@ Capital ships parked at load, held still.
 | `forward` | vec3 | `[0, 0, -1]` | heading, not zero |
 | `hangar` | bool | true | carries the craft in its `data/capitals/loadouts.json` `launches` row and sends wings once a threat is in reach; `false` parks it empty. A shuttle logs a harmless "no muzzles" warning |
 | `fighters` | int or str | all | fighters aboard; `chance`: from its `chance_fighters` |
-| `out_at_once` | int | its hull's (4) | Drakh carrier only: most raiders out |
+| `out_at_once` | int | its hull's (5) | Drakh carrier only: most raiders out |
 | `helm` | str | `hold` | a helm |
 | `jump_call` | bool | not in missions | calls and answers jumps |
 | `transponder` | bool | false | its enemies know the ship from the start |
