@@ -128,7 +128,9 @@ func test_an_arrival_waits_for_a_cleared_capital_and_comes_out_after_it() -> voi
 	await _fly(200.0, func() -> bool: return crossed.has("player") or out[0] >= 0.0)
 	assert_eq(out[0], -1.0, "nobody comes out onto the run-in")
 	await _fly(60.0, func() -> bool: return main.gates.jump.completed > 0)
-	assert_gt(out[0], 0.0)
+	assert_eq(out[0], -1.0, "nor onto the player, who has only just come out of the same opening")
+	await _fly(120.0, func() -> bool: return out[0] >= 0.0)
+	assert_gt(out[0], 0.0, "it comes out once the way is clear")
 	assert_eq(broken.size(), 0, str(broken))
 	assert_eq(lost.size(), 0, str(lost))
 
