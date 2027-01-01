@@ -15,6 +15,10 @@ func before_all() -> void:
 	dir = ShipSpec.ASSET_ROOT.path_join(ASSET)
 
 
+func before_each() -> void:
+	FarSwaps.set_step(0)  # whatever lens a test before this one looked through
+
+
 func after_each() -> void:
 	FarSwaps.set_mode(FarMeshRange.Mode.AUTO)
 

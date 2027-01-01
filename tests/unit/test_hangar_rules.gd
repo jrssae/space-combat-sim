@@ -78,7 +78,7 @@ func test_craft_come_home_when_the_fight_is_over_badly_hurt_or_before_a_jump() -
 func test_wings_take_their_factions_callsigns_in_turn() -> void:
 	assert_eq(HangarRules.callsign(&"earth_alliance", 0), "Delta")
 	assert_eq(HangarRules.callsign(&"earth_alliance", 1), "Echo")
-	assert_eq(HangarRules.callsign(&"earth_alliance", 6), "Delta2", "round again with a number")
+	assert_eq(HangarRules.callsign(&"earth_alliance", 8), "Delta2", "round again with a number")
 	assert_eq(Livery.parse_name("Delta 3"), ["Delta", 3], "a Starfury wears its wing's livery")
 	assert_false(HangarRules.callsign(&"narn", 0).is_empty(), "a faction with none takes the default")
 

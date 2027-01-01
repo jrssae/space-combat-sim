@@ -8,7 +8,7 @@ extends RefCounted
 ## so after the step it stands where the drum's body does, and a rebase moves the two together. At the release it gets its layers
 ## back and flies on with the hand-off state.
 
-## A fighter let go meets nothing big for this long, s: its engines have it clear of the arms by then, and its pilot out of the way.
+## A fighter let go meets nothing big for at least this long, s, nor before the end of its way straight out (`LaunchClear.WAY_OUT_M`).
 const WAY_OUT_S: float = 8.0
 
 var _carried: Dictionary = {}  # Ship instance id -> {layer, mask, exempt}
@@ -70,7 +70,8 @@ static func is_way_out_open(seq: LaunchSequence, bay: Dictionary, lead_s: float,
 	state["transform"] = Transform3D(Basis.IDENTITY, s.drum_origin + turn * ((state["transform"] as Transform3D).origin - s.drum_origin))
 	state["velocity"] = turn * (state["velocity"] as Vector3)
 	state = world_state(state, s, rest)
-	return DockLookout.is_open(s.get_tree(), s, (state["transform"] as Transform3D).origin, state["velocity"], WAY_OUT_S)
+	var speed: float = maxf(((state["velocity"] as Vector3) - rest).length(), 1.0)
+	return DockLookout.is_open(s.get_tree(), s, (state["transform"] as Transform3D).origin, state["velocity"], maxf(WAY_OUT_S, LaunchClear.WAY_OUT_M / speed))
 
 
 ## Whether a ship is in play and alive (the player's only while `services` says it lives).
