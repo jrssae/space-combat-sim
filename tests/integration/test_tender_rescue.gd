@@ -119,15 +119,16 @@ func _take_hold(limit_s: float) -> float:
 	return ticks / 60.0
 
 
-# Welds what the tool is at until nothing is left there.
-func _weld(body: RigidBody3D) -> void:
+# Welds what the tool is at until nothing is left there; `held`: the tender holds on after it, as on a ship without a crew.
+func _weld(body: RigidBody3D, held: bool = true) -> void:
 	source.hold(InputAdapter.FIRE)
 	for i: int in 600:
 		await _ticks(30)
 		if not main.services.welder.mending:
 			break
 	source.release(InputAdapter.FIRE)
-	assert_eq(grapple.state_text(), "grappled", "she holds still for it: %s" % grapple.notice)
+	if held:
+		assert_eq(grapple.state_text(), "grappled", "she holds still for it: %s" % grapple.notice)
 	rule.check(0.5)
 	await _ticks(20)
 
@@ -205,25 +206,46 @@ func _remove(body: RigidBody3D) -> void:
 # --- mended with her crew aboard ---------------------------------------------------------------------------------------
 
 
-func test_her_crew_waits_for_the_tender_to_let_go_then_thanks_it_and_flies_on(type: StringName = use_parameters(
+func test_with_her_crew_aboard_she_is_welded_never_towed_and_flies_on_once_whole(type: StringName = use_parameters(
 		[&"ea_shuttle", &"saturn_3_freighter"])) -> void:
 	var body: RigidBody3D = await _stopped(type, false, main.ship.global_position + Vector3(0.0, 6000.0, -9000.0))
 	await _come_up(body, Vector3.RIGHT, 30.0)
 	await _take_hold(60.0)
+	assert_false(grapple.is_towing())
+	assert_null(grapple.lead(), "disabled, she takes no command of the tender's pilot")
+	var push := FlightCommand.new()
+	push.main_left = 1.0
+	grapple.step_player(0.0, push)
+	assert_eq(main.services.welder.prompt(), "NO TOW: HER CREW IS ABOARD")
 	_parts(body).mend_engines(0.5)  # her crew gets the drive going meanwhile
-	await _weld(body)
+	await _ticks(30)
+	assert_eq([grapple.state, grapple.is_towing()], [TenderGrapple.State.GRAPPLED, false], "still held for the welder")
+	await _weld(body, false)
 	assert_true(_parts(body).is_whole())
 	assert_eq(StoppedShips.word_of(body), "")
+	await _ticks(3)
+	assert_eq(grapple.state, TenderGrapple.State.NONE, "nothing is left to weld: the tender lets go by itself")
+	assert_eq(grapple.notice, "GRAPPLE RELEASED: HER CREW FLIES HER")
+	assert_eq(grapple.offered(), &"", "and is not offered her again")
 	assert_has((rule.rules["mended_lines"] as Array).map(func(line: String) -> String: return line.format({"NAME": "PREY"})), rule.last_line)
 	var route := Route.new()
 	route.add(main.world.to_universe(body.global_position + Vector3(0.0, 0.0, -9000.0)))
 	BehaviourFollowPath.attach(main.ships.combatant_of(body).driver.brain as AiPilot, route)
-	var place: Vector3 = body.global_position - main.ship.global_position
-	await _ticks(300)
-	assert_almost_eq((body.global_position - main.ship.global_position).distance_to(place), 0.0, 1.0, "she does not fly off with it")
-	grapple.end()
-	await _ticks(1200)
+	await _ticks(1500)
 	assert_gt(_ready_far(body), 100.0, "she goes on her way")
+	assert_almost_eq(main.combatant.damageable.hull.fraction(), 1.0, 0.001, "past the tender, not through it")
+
+
+# In tow, and then somebody is aboard again: the tender lets go of her at once.
+func test_a_ship_in_tow_that_has_a_crew_again_is_let_go() -> void:
+	var body: RigidBody3D = await _in_tow(&"saturn_3_freighter", Vector3(0.0, 6000.0, -9000.0))
+	assert_true(grapple.is_towing())
+	rule._set_crew_lost(body, false)
+	await _ticks(3)
+	assert_eq(grapple.state, TenderGrapple.State.NONE)
+	assert_eq(grapple.notice, "GRAPPLE RELEASED: HER CREW FLIES HER")
+	assert_false(StoppedShips.can_be_towed(body))
+	assert_eq(StoppedShips.word_of(body), "")
 
 
 # --- mended with her crew lost -----------------------------------------------------------------------------------------

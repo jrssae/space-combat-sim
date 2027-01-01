@@ -2,7 +2,7 @@ class_name PatientHold
 extends RefCounted
 ## Has one damaged ship that the computer flies lie still while a tender is near it (`TenderWelder`), and gives it back to its pilot when
 ## the tender leaves, the ship is whole or a fight comes near. One that cannot move only drifts, held or not. While the tender's autopilot
-## goes to it or its grapple holds it, it lies still in a fight and once whole too, until the tender lets go. With nobody left aboard her, the tender's pilot flies her on her own
+## goes to it or its grapple holds it, it lies still in a fight too, until the tender lets go. With nobody left aboard her, the tender's pilot flies her on her own
 ## engines while the grapple holds (`TenderGrapple.lead`): that is the tow. A ship under someone else's orders (docking, a jump) is left alone.
 
 ## The ship that lies still now, or null.

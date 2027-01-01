@@ -139,13 +139,17 @@ func prompt() -> String:
 		return ""
 	if grapple.is_towing() and not mending:
 		return "IN TOW: YOU FLY HER ON HER OWN ENGINES"
+	if not grapple.no_tow_text().is_empty():
+		return grapple.no_tow_text()
 	if work == null or work.distance_m > LINE_M or mending:
 		return ""
 	var parts: CraftParts = parts_of(work.ship)
 	if not WeldWork.can_be_mended(work.ship, parts) and StoppedShips.can_be_towed(work.ship):
 		return "GRAPPLE HER TO TOW HER HOME"
 	if not WeldWork.can_be_mended(work.ship, parts):
-		return "NOTHING TO WELD ON %s" % ("THE STATION" if work.ship is Station else "THIS SHIP") if in_reach() else ""
+		if not in_reach():
+			return ""
+		return "NOTHING TO WELD ON THE STATION" if work.ship is Station else "NOTHING TO WELD. NO TOW: HER CREW FLIES HER"
 	if work.is_turning():
 		return "THE DRUM TURNS, GO TO A MARKED PART" if in_reach() else ""
 	if not in_reach():

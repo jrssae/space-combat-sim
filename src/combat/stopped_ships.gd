@@ -58,9 +58,9 @@ static func is_given_up(body: Node) -> bool:
 	return body.has_meta(LOST_META)
 
 
-## Whether a tender can tow ship `body`: she is mended and nobody is aboard to fly her.
+## Whether a tender can tow ship `body`: she is mended and her crew is lost. One with her crew aboard is theirs to fly.
 static func can_be_towed(body: Node) -> bool:
-	return body != null and body.has_meta(MENDED_META)
+	return body != null and body.has_meta(MENDED_META) and is_given_up(body)
 
 
 static func set_towed(body: Node, on: bool) -> void:

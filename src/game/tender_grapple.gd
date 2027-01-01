@@ -4,7 +4,8 @@ extends RefCounted
 ## tender by itself to the nearest place that wants work, never through the hull (`HullWay`), and there it takes hold: from then on it moves
 ## and turns with the ship. On the way the hold aborts, holding on it lets go. It ends by itself when either is lost, jumps, docks, or is
 ## taken away. The trigger is the pilot's all along. A ship that is mended but has nobody left aboard can be grappled too, and is in tow
-## then: the tender cannot push such a mass, so its pilot flies her by her own engines, in his own directions (`lead`).
+## then: the tender cannot push such a mass, so its pilot flies her by her own engines, in his own directions (`lead`). A ship with her crew
+## aboard is only ever held to be welded, and let go once nothing is left to weld.
 
 enum State { NONE, APPROACH, GRAPPLED }
 
@@ -31,6 +32,8 @@ const STUCK_S: float = 12.0
 ## How often it looks for a shorter way, and how long the reason it ended stays on the HUD, s.
 const LOOK_S: float = 0.25
 const NOTICE_S: float = 4.0
+## A command above this is the pilot's wish to move the ship it holds.
+const PUSH: float = 0.3
 ## The claw takes hold, and lets go.
 const GRIP_SOUND: StringName = &"claw_grip"
 const RELEASE_SOUND: StringName = &"claw_release"
@@ -168,6 +171,18 @@ func is_towing() -> bool:
 	return state == State.GRAPPLED and is_instance_valid(body) and StoppedShips.can_be_towed(body)
 
 
+## Why the ship it holds does not go where the pilot pushes the tender, "" while he does not push or she is in tow.
+func no_tow_text() -> String:
+	if state != State.GRAPPLED or is_towing() or not is_instance_valid(body) or body is Station or not _is_pushed():
+		return ""
+	return "NO TOW UNTIL HER ENGINES RUN" if StoppedShips.is_given_up(body) else "NO TOW: HER CREW IS ABOARD"
+
+
+func _is_pushed() -> bool:
+	return _asked != null and (maxf(maxf(_asked.main_left, _asked.main_right), maxf(_asked.retro_left, _asked.retro_right)) > PUSH \
+			or _asked.strafe.length() > PUSH or _asked.rot.length() > PUSH)
+
+
 ## What the pilot asks of the ship in tow, from the tender's axes to hers; null with none in tow.
 func lead() -> FlightCommand:
 	if not is_towing():
@@ -217,9 +232,12 @@ func _over() -> String:
 	var craft: Combatant = services.ships.combatant_of(body) if body is Ship else null
 	if craft != null and craft.driver != null and craft.driver.in_passage and welder.waiting_ship() != body:
 		return "THE SHIP DOCKS OR JUMPS"
-	if state == State.APPROACH and not WeldWork.can_be_mended(body, welder.parts_of(body)) and not StoppedShips.can_be_towed(body):
+	if WeldWork.can_be_mended(body, welder.parts_of(body)) or StoppedShips.can_be_towed(body):
+		return ""
+	if state == State.APPROACH:
 		return "NOTHING LEFT TO WELD"
-	return ""
+	# A ship without a crew is in tow as soon as her engines are seen to run.
+	return "" if StoppedShips.is_given_up(body) else "HER CREW FLIES HER"
 
 
 # The velocity and the turn of the piece of hull it goes with, at the World point `at`.
