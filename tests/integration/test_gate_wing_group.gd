@@ -139,3 +139,23 @@ func test_gate_approach_brings_the_wing_along() -> void:
 	assert_true(DebugConsole.registry.execute("gate approach 2")[0].ok)
 	await _ticks(2)
 	assert_lt(mate.ship.global_position.distance_to(main.ship.global_position), 500.0, "the wingman came along in formation")
+
+
+# Two that raced past the gate to catch up with the player: the one just behind it comes round and goes through, the one still flying off
+# could not make it, so the vortex is not held open for it.
+func test_one_behind_the_gate_comes_round_and_one_racing_away_is_not_waited_for() -> void:
+	await _start()
+	assert_true(DebugConsole.registry.execute("gate approach %s" % APPROACH_KM)[0].ok)
+	await _ticks(5)
+	var into: Vector3 = (gate.global_basis * gate.departure_forward).normalized()
+	var near: Combatant = _wingman(1, gate.to_global(Vector3(300.0, 0.0, 250.0)), -into)
+	var far: Combatant = _wingman(2, gate.to_global(Vector3(-500.0, 0.0, 2700.0)), into)
+	assert_true(DebugConsole.registry.execute("wing order form")[0].ok)
+	far.ship.linear_velocity = main.world.rest_velocity() + into * 260.0
+	var rest: Vector3 = main.world.rest_velocity()
+	assert_lt(GateWingJump.way_in_s(near.ship, gate, rest), GateJump.FOLLOW_WINDOW_S)
+	assert_gt(GateWingJump.way_in_s(far.ship, gate, rest), 1.3 * GateJump.FOLLOW_WINDOW_S)
+	assert_eq(main.gates.start_jump(gate), "")
+	assert_true(await _until(func() -> bool: return not main.gates.jump.is_active(), 60 * 150), "out and back")
+	assert_eq(main.gates.jump.completed, 1)
+	assert_eq(main.gates.wing_jump.carried, 1, "the near one went through and came out")
