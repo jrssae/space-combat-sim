@@ -25,6 +25,7 @@ native/src/beam_kernels.rs         Beam.turn (fires in turn), Beam.ride (a turre
   The beam fires once its barrel points within half a degree of the target, never within 20 degrees of straight off the hull.
 - **The big gun** is a beam locked ahead whose `WeaponSpec` has `blackout_s`. Its target is hit as a whole (`Beam.whole`): the damage goes to
   the hull's total, and a section it passes keeps a quarter if the hull outlives it. A hull's `damage_scale` does not touch it.
+  - **Build-up:** the pilot's press and the charge as one (`MainGun.build_up`), seen and heard from the press on.
   - **Charge:** `beam_charge_s`, in which the arcs grow from the seats with the role `big_gun_arc` to where they meet (`meet`, the way from the seat).
   - **The light:** the arcs light the hull behind them orange. As the shot fades the lines thin out and jump about, and turn orange as well.
   - **After the shot** the ship is in shock for `blackout_s` ([§22.2](framework-hulls-damage.md)): no thrust, no weapon. `MainGun` puts out its

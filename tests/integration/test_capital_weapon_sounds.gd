@@ -143,27 +143,34 @@ func test_a_beam_with_a_sound_shorter_than_a_second_is_heard_once() -> void:
 	assert_eq([main.audio.times_played(BRIEF), _weapons().count()], [1, 0], "its sound is over, not repeated into a buzz")
 
 
-func test_the_big_guns_charge_is_heard_as_long_before_the_shot_as_it_lasts() -> void:
+func test_the_big_guns_charge_is_heard_from_the_press_to_the_shot_and_a_tap_calls_it_off() -> void:
 	await _start(VICTORY, {})
-	var beams: CapitalBeams = CapitalBeams.of(main.world)
 	var gun: MainGun = MainGun.of(_own())
 	assert_not_null(gun)
 	var charge: StringName = &"victory_main_gun_charge"
-	var lasts_s: float = main.audio.length_of(charge)
-	assert_lt(lasts_s, gun.spec.beam_charge_s, "shorter than the charge")
-	var began: Array[float] = []
-	beams.main_gun_charging.connect(func(_ship: CapitalShip, left_s: float) -> void: began.append_array([SimClock.now(), left_s]))
+	assert_almost_eq(main.audio.length_of(charge), gun.spec.hold_s + gun.spec.beam_charge_s, 0.1, "as long as the press and the charge")
 	(main.ship as FlownCapital).weapons.mode = FlownWeapons.Mode.MAIN_GUN
-	(main.input_source as FakeInputSource).hold(InputAdapter.FIRE)
+	var source := main.input_source as FakeInputSource
+	source.hold(InputAdapter.FIRE)
+	await _ticks(8)
+	await get_tree().process_frame
+	assert_eq(main.audio.times_played(charge), 1, "heard as the button goes down")
+	assert_true(gun.visible, "with the glow on the supports")
+	source.release(InputAdapter.FIRE)
+	await _ticks(20)
+	await get_tree().process_frame
+	assert_false(gun.visible)
+	assert_eq(_weapons()._charging.size(), 0, "a tap: both are off again")
+	source.hold(InputAdapter.FIRE)
+	await _ticks(3)
+	var began_s: float = SimClock.now()
 	for _i: int in 900:
 		await _ticks(1)
-		if main.audio.times_played(charge) > 0:
+		if gun.out:
 			break
-	(main.input_source as FakeInputSource).release(InputAdapter.FIRE)
-	assert_eq(began.size(), 2, "one charge")
-	assert_eq(main.audio.times_played(charge), 1)
-	if began.size() == 2:
-		assert_almost_eq(began[0] + began[1] - SimClock.now(), lasts_s, 0.15, "it ends as the shot goes")
+	source.release(InputAdapter.FIRE)
+	assert_eq(main.audio.times_played(charge), 2)
+	assert_almost_eq(SimClock.now() - began_s, main.audio.length_of(charge), 0.15, "it ends as the shot goes")
 
 
 func test_a_beam_cut_short_fades_a_long_sound_out() -> void:

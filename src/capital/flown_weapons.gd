@@ -47,7 +47,7 @@ var _shielding: bool = false
 var _turns: bool = false  # some guns on the trigger take turns
 var _capital: CapitalShip = null
 var _names: Dictionary = {}  # Mode -> what the HUD calls it on this hull
-var _shown: Dictionary = {}  # Mode -> [its first weapon's spec, its mounts' middle in the ship's frame, its beams' reach, m]
+var _shown: Dictionary = {}  # Mode -> [its first weapon's spec, its mounts' middle in the ship's frame, its beams' reach, its shots' reach, m]
 
 
 func _init(capital: CapitalShip) -> void:
@@ -71,12 +71,16 @@ func _init(capital: CapitalShip) -> void:
 		var mounts: Array = by_mode[each]
 		var middle := Vector3.ZERO
 		var reach_m: float = 0.0
+		var shots_m: float = 0.0
 		for m: Dictionary in mounts:
 			middle += m["position"] as Vector3
 			if each == Mode.BEAMS or each == Mode.MAIN_GUN:
 				reach_m = maxf(reach_m, (m["spec"] as WeaponSpec).beam_range_m)
+				shots_m = reach_m
+			elif each == Mode.GUNS:
+				shots_m = maxf(shots_m, (m["spec"] as WeaponSpec).aim_speed_mps() * (m["spec"] as WeaponSpec).aim_lifetime_s())
 		modes.append(each)
-		_shown[each] = [(mounts[0] as Dictionary).get("spec"), middle / float(mounts.size()), reach_m]
+		_shown[each] = [(mounts[0] as Dictionary).get("spec"), middle / float(mounts.size()), reach_m, shots_m]
 		_names[each] = NAMES[each]
 	if modes.has(Mode.MISSILES) and by_mode[Mode.MISSILES].all(func(m: Dictionary) -> bool:
 			return (m["spec"] as WeaponSpec).warhead == WeaponSpec.WARHEAD_TORPEDO):
@@ -248,16 +252,24 @@ func _swing() -> PackedVector3Array:
 	return beams.swing(_capital, mode) if beams != null else PackedVector3Array()
 
 
-## Whether the chosen mode's shots go anywhere but parallel to the bow, or may, so that the sight stands on `sight_point`.
+## Whether the sight stands on `sight_point`: with guns and beams, and with any other mode whose shots go anywhere but parallel to the bow.
 func has_sight() -> bool:
-	return crossing().y > 0.0 or not _swing().is_empty()
+	return crossing().y > 0.0 or _shots_reach_m() > 0.0 or not _swing().is_empty()
 
 
-## Where the sight stands (World): the point the shots all go through, on the bow's line; it slides there from its place at 1 km as the
-## lines close, and back as they open. With a beam that swings: on that beam's own line, as far from the ship.
+# How far the shots of the mode chosen fly, m; 0 for one that fires neither guns nor beams.
+func _shots_reach_m() -> float:
+	return _shown[mode][3] as float if _shown.has(mode) else 0.0
+
+
+## Where the sight stands (World): the point the shots all go through, on the bow's line; it slides there from the end of their reach as the
+## lines close, and back as they open. Nearer in, parallel shots would pass beside it on the screen: the camera looks from behind and above,
+## and a long hull's bow is itself over 1 km ahead. With a beam that swings: on that beam's own line, as far from the ship.
 func sight_point() -> Vector3:
 	var at: Vector2 = crossing()
-	var far_m: float = lerpf(HudLayout.BORESIGHT_RANGE_M, at.x, at.y)
+	var far_m: float = _shots_reach_m() if _shots_reach_m() > 0.0 else HudLayout.BORESIGHT_RANGE_M
+	if at.y > 0.0:
+		far_m = minf(at.x / at.y, maxf(far_m, at.x))
 	var line: PackedVector3Array = _swing()
 	if line.is_empty():
 		return _capital.global_transform * Vector3(0.0, 0.0, -far_m)

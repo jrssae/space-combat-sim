@@ -5,7 +5,8 @@ extends RefCounted
 ##   sound repeats the sound's middle, unless the sound is a short shot (`REPEAT_LEAST_S`), which is heard once; one that goes off early fades out, and a sound that is in its last moments rings to its end.
 ## - a **missile or torpedo** as it leaves its cell (`CapitalGuns.missile_launched`), a **mine** as it leaves its ship
 ##   (`MineLayers.dropped`), those of one salvo as one sound.
-## - the **charging** of a gun that takes all its ship's power (`main_gun_charge`), timed to end as the shot goes.
+## - the **charging** of a gun that takes all its ship's power (`main_gun_charge`), from the press of the trigger to the shot; a press too short
+##   for a shot fades it out. Without a pilot it begins as far in as the press would have taken.
 ##
 ## They play on the `AudioDirector`'s pooled voices, only within earshot (the player's own ship's always), and a ship is one voice a weapon. All together hold at most
 ## `VOICES`: when those are taken one that matters more (`SoundRanks.rank_of`) takes the least important one's, and the player's own ship always gets one and never loses it. No
@@ -42,7 +43,7 @@ class Held:
 
 var _audio: AudioDirector = null
 var _held: Array[Held] = []
-var _charging: Dictionary[int, float] = {}  # by ship: when its main gun's charge is to be heard, sim time
+var _charging: Dictionary[int, bool] = {}  # the ships whose main gun's charge is heard
 var _rains: Dictionary[String, bool] = {}  # by weapon: its battery rains in clumps
 var _rain_heard: Dictionary[int, float] = {}  # by ship: when the last clump of its rain was heard
 var _last_launch: Dictionary[int, float] = {}  # by voice owner: when its last launch was heard
@@ -80,9 +81,11 @@ func count() -> int:
 ## Once a frame: lets go of the sounds that ended, and moves the beams' along with their ships. Its work is one unit a held voice.
 func update() -> void:
 	for id: int in _charging.keys():
-		if SimClock.now() >= _charging[id]:
+		var gun: MainGun = MainGun.of(_ship(id))
+		if gun == null or gun.build_up <= 0.0:
 			_charging.erase(id)
-			_start_charge(id)
+			if gun == null or not gun.out:  # called off; the sound of a shot fired has come to its end
+				_audio.voices.fade_out(owner_of(id, HullSounds.MAIN_GUN_SLOT), FADE_S)
 	for i: int in range(_held.size() - 1, -1, -1):
 		var held: Held = _held[i]
 		if not _plays(held):
@@ -156,17 +159,17 @@ func _on_beam_ended(weapon: String, ship_id: int) -> void:
 				_audio.voices.fade_out(owner, FADE_S)
 
 
-# The charge is longer than its sound, which leads into the shot: it waits until the rest of the charge is as long.
+# `ship`'s big gun starts to build up to its shot, `left_s` away. The sound leads into the shot, so it ends with it.
 func _on_main_gun_charging(ship: CapitalShip, left_s: float) -> void:
 	var sound: StringName = HullSounds.sound(ship.type_id, HullSounds.MAIN_GUN_SLOT, &"")
-	if _audio.has_sound(sound):
-		_charging[ship.get_instance_id()] = SimClock.now() + maxf(left_s - _audio.length_of(sound), 0.0)
-
-
-func _start_charge(ship_id: int) -> void:
-	var gun: MainGun = MainGun.of(_ship(ship_id))
-	if gun != null and gun.charge > 0.0:
-		_play(HullSounds.sound(gun.ship.type_id, HullSounds.MAIN_GUN_SLOT, &""), gun.meeting_point(), HullSounds.MAIN_GUN_SLOT, ship_id, true, false)
+	var id: int = ship.get_instance_id()
+	if not _play(sound, MainGun.of(ship).meeting_point(), HullSounds.MAIN_GUN_SLOT, id, true, false):
+		return
+	_charging[id] = true
+	var voice: AudioStreamPlayer3D = _held[-1].voice
+	voice.pitch_scale = 1.0  # as long as it is recorded
+	if voice.playing and _audio.length_of(sound) > left_s + FADE_S:
+		voice.seek(_audio.length_of(sound) - left_s)
 
 
 func _on_launched(at: Vector3, weapon: String, ship_id: int) -> void:

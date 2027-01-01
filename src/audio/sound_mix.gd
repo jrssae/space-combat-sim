@@ -85,7 +85,7 @@ const LEVEL_DB: Dictionary[StringName, float] = {
 	&"station_grid_heavy_gun": 4.0,
 	&"station_grid_light_gun": 4.0,
 	&"victory_fusion_beam": 7.0,
-	&"victory_main_gun_charge": 4.0,
+	&"victory_main_gun_charge": 11.0,
 	&"vorchan_gun": 4.0,
 	&"vorlon_fighter_gun": 4.0,
 	&"vorlon_lightning_beam": 7.0,
@@ -94,7 +94,7 @@ const LEVEL_DB: Dictionary[StringName, float] = {
 	&"whitestar_neutron_laser": 7.0,
 	&"whitestar_pulse_gun": 4.0,
 	&"xill_gun": 4.0,
-	&"victory_main_gun_fire": 10.0,
+	&"victory_main_gun_fire": 15.0,
 	# Bays: a capital's hangar and the station's Cobra bays.
 	&"hangar_fighter_launch": 1.0,
 	&"hangar_bay_doors": 1.0,

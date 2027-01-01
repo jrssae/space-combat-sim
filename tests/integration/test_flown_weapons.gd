@@ -398,7 +398,8 @@ func test_the_crossing_leads_a_raider_that_flees_and_the_sight_slides_onto_it(
 			seat.targeting.clear_selection()
 		await _ticks(1)
 		var sight: Vector3 = _sight(seat)
-		assert_lt(sight.distance_to(last), 250.0, "tick %d: no jump" % k)
+		# On the screen it moves as 1 / its distance does.
+		assert_lt(absf(1.0 / sight.length() - 1.0 / last.length()), 0.00015, "tick %d: no jump" % k)
 		last = sight
 		if k == 70:
 			var away: float = raider.ship.global_position.distance_to(cap.global_position)
@@ -408,7 +409,7 @@ func test_the_crossing_leads_a_raider_that_flees_and_the_sight_slides_onto_it(
 				var there: float = away + (raider.ship.linear_velocity - cap.linear_velocity).length() * flight_s
 				assert_almost_eq(m, there, 60.0, "%s: at the raider when the shot arrives" % [p])
 				assert_true(spec == null or m > away + 400.0, "well past where it is now")
-	assert_almost_eq(last, Vector3(0.0, 0.0, -HudLayout.BORESIGHT_RANGE_M), Vector3.ONE * 0.5, "back on the nose axis")
+	assert_almost_eq(last, Vector3(0.0, 0.0, -seat.weapons._shots_reach_m()), Vector3.ONE * 0.5, "back on the nose axis, at the end of their reach")
 
 
 # Where the sight stands, in the ship's frame.

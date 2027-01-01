@@ -305,9 +305,11 @@ func _aim_main_gun(ship: CapitalShip, delta: float) -> void:
 		if not (_mounts[k]["spec"] as WeaponSpec).takes_all_power():
 			continue
 		var now: Dictionary = state(k)
-		if _main_guns[ship].begins_to_charge(int(now["phase"])):
-			main_gun_charging.emit(ship, now["timer"])
-		_main_guns[ship].follow(int(now["phase"]), now["timer"], now["hold"], delta)
+		var gun: MainGun = _main_guns[ship]
+		var begins: bool = gun.begins(int(now["phase"]), now["hold"])
+		gun.follow(int(now["phase"]), now["timer"], now["hold"], delta)
+		if begins:
+			main_gun_charging.emit(ship, gun.shot_in_s())
 		if ship.pilot == null:
 			_rows.keep_beam(k, not _main_guns[ship].worth_it(int(now["target"])))
 

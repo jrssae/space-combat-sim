@@ -5,7 +5,7 @@ extends Node3D
 ##
 ## - **Set off by a hold:** a pilot holds the trigger for the weapon's `hold_s`. From then on the charge and the shot run to their end,
 ##   whatever the pilot does; only the loss of the gun or its ship stops them. The next shot takes a new press.
-## - **The charge:** arcs grow from the places the hardpoints name (`seats` with the role `big_gun_arc`, `meet` the way from each to where
+## - **The charge:** from the press on, arcs grow from the places the hardpoints name (`seats` with the role `big_gun_arc`, `meet` the way from each to where
 ##   they meet), ahead of the bow, on the line the gun fires along.
 ## - **The shot,** and the fade after it, in which the arcs break up into orange lightning.
 ## - **No power:** the ship is in shock for the weapon's `blackout_s` (`CapitalRecovery`): no thrust, no weapon, no lights, no engine glow.
@@ -46,8 +46,11 @@ var charge: float = 0.0
 var hold: float = 0.0
 ## Its shot has left the ship without power, and it is not back yet.
 var out: bool = false
+## How far it is from the press of the trigger (or, without a pilot, the start of its charge) to its shot, 0 to 1: what it shows and what is heard.
+var build_up: float = 0.0
 
 var _phase: int = 0
+var _held_s: float = 0.0  # how long a hold set off this charge, s
 var _meet: Vector3 = Vector3.ZERO
 var _since_shot_s: float = INF
 var _ready_share: float = 1.0
@@ -102,9 +105,14 @@ func _exit_tree() -> void:
 		_set_lights(1.0)
 
 
-## Whether `phase`, this tick's, is the first of a charge.
-func begins_to_charge(phase: int) -> bool:
-	return phase == PHASE_CHARGING and _phase != PHASE_CHARGING
+## Whether the build-up to a shot begins this tick: with the pilot's press (`p_hold`), or with the charge (`phase`) where no pilot holds the trigger.
+func begins(phase: int, p_hold: float) -> bool:
+	return build_up <= 0.0 and (p_hold > 0.0 or phase == PHASE_CHARGING)
+
+
+## The seconds from `build_up` to the shot.
+func shot_in_s() -> float:
+	return (1.0 - build_up) * (_held_s + spec.beam_charge_s)
 
 
 ## What the gun does this tick, from its row: the phase it is in with `timer` left of it, and how much of the pilot's hold is done.
@@ -112,6 +120,14 @@ func follow(phase: int, timer: float, p_hold: float, delta: float) -> void:
 	hold = p_hold
 	_phase = phase
 	charge = clampf(1.0 - timer / maxf(spec.beam_charge_s, 0.001), 0.0, 1.0) if phase == PHASE_CHARGING else 0.0
+	if p_hold > 0.0 and phase != PHASE_CHARGING:
+		_held_s = spec.hold_s
+		build_up = p_hold * _held_s / (_held_s + spec.beam_charge_s)
+	elif phase == PHASE_CHARGING:
+		build_up = (_held_s + charge * spec.beam_charge_s) / (_held_s + spec.beam_charge_s)
+	else:
+		_held_s = 0.0
+		build_up = 0.0
 	_ready_share = clampf(1.0 - timer / maxf(spec.shot_interval_s, 0.001), 0.0, 1.0) if phase == PHASE_COOLING else 1.0
 	_since_shot_s += delta
 	if out and not ship.is_hulk():  # a hulk's lights and engines stay as dark as they are
@@ -159,20 +175,20 @@ func shown_share() -> float:
 func _process(_delta: float) -> void:
 	var fade: float = clampf((_since_shot_s - HOLD_S) / FADE_S, 0.0, 1.0)
 	var firing: bool = _since_shot_s < HOLD_S + FADE_S
-	var power: float = 1.0 - fade if firing else charge
+	var power: float = 1.0 - fade if firing else build_up
 	visible = power > 0.0
 	if _light != null:
 		_light.energy = LIGHT_ENERGY * power * power
 	if not visible:
 		return
-	_show(_arcs, power, 1.0 if firing else smoothstep(0.0, 0.7, charge), fade if firing else 0.35 * (1.0 - charge))
+	_show(_arcs, power, 1.0 if firing else smoothstep(0.0, 0.7, build_up), fade if firing else 0.35 * (1.0 - build_up))
 	_shot.visible = firing
 	if firing:
 		_show(_shot, power, 1.0, fade)
 	_glow_material.albedo_color = spec.bolt_color.lerp(LIGHT_COLOR, smoothstep(0.05, 0.6, fade) if firing else 0.0)
 	for i: int in _glows.size():
 		var meets: bool = i == _glows.size() - 1
-		var level: float = smoothstep(0.6, 1.0, charge) if meets and not firing else power
+		var level: float = smoothstep(0.6, 1.0, build_up) if meets and not firing else power
 		_glows[i].visible = level > 0.0
 		_glows[i].scale = Vector3.ONE * (0.4 + 0.6 * level)
 

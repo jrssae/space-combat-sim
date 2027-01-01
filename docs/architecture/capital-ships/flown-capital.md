@@ -57,7 +57,7 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   as well as side to side: as far ahead as the selected target is away when the shots arrive (Q321, Q333, `Owner::pilots`, `crossing_kernels/pilots.rs`).
   Its own speed toward or away counts, smoothed over 0.3 s, its flight round the ship does not; the guns lead by their mean shot, and a beam is there at once.
   With no target, or one astern, all run parallel to the bow (but for a beam that swings that far, below). A pilot's shots have no spread, or neither would hold. Only the Shadow scout's gun and the G'Quan's, which lay themselves on the target, keep theirs. The lines close and open in
-  0.3 s and slide between targets, and the HUD's sight stands on the point (`FlownWeapons.sight_point`), at 1 km with none. A mount whose own hull stands in its line to the
+  0.3 s and slide between targets, and the HUD's sight stands on the point (`FlownWeapons.sight_point`), at the end of the shots' reach with none. A mount whose own hull stands in its line to the
   point, or whose arc does not reach it, stays parallel until it is clear: it still fires. An AI's guns keep their spread and cross side to side only
   ([§22.7](weapons.md)). `test_flown_aim` measures the shots in flight.
 - **A beam that swings** (Q438; `swinging_beams` in a hull's loadout, `Beam::swings`): every battlecrab's, every Vorlon ship's and the G'Quan's. On the trigger it turns, at its
