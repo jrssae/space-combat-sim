@@ -142,3 +142,17 @@ func test_boxes_from_data_skip_what_is_not_a_box() -> void:
 func test_with_no_boxes_every_line_is_clear() -> void:
 	var keep := DockKeepOut.build([] as Array[AABB], Vector3(0.0, 0.0, -100.0), 35.0, 60.0)
 	assert_eq(keep.next_target(Vector3(500.0, 0.0, 0.0)), keep.goal)
+
+
+func test_a_ship_among_a_boxs_parts_flies_straight_out_past_the_box_beside_it() -> void:
+	var boxes: Array[AABB] = [AABB(Vector3(-1000, -1000, -5000), Vector3(2000, 2000, 6000)), AABB(Vector3(-500, 300, -5000), Vector3(1000, 1200, 6000))]
+	var ways := DockKeepOut.build(boxes, Vector3(0, 0, 3000), 35.0, 60.0)
+	var open := Vector3(700, -100, -3000)
+	var to: Vector3 = ways.way_clear(open, Vector3(60, -40, 0))
+	assert_eq(ways.inside(to), -1)
+	assert_almost_eq((to - open).normalized().dot(Vector3(60, -40, 0).normalized()), 1.0, 0.001, "one just let go keeps its course")
+	assert_gt(ways.way_clear(open, Vector3(-60, 0, 0)).x, 1000.0, "never inward")
+	to = ways.way_clear(Vector3(560, 700, -3000), Vector3.ZERO)
+	assert_eq(ways.inside(to), -1)
+	assert_false(ways.blocked(to, to + Vector3(500, 0, 0)), "out to the open side, not through the box above")
+	assert_eq(ways.way_clear(Vector3(3000, 0, 0), Vector3.ONE), Vector3(3000, 0, 0), "one in the open is clear already")

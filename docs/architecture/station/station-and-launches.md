@@ -213,6 +213,8 @@ data/scenarios/station_launch.json  the player on Alpha 3 with three wingmen
   `ally_starfury` profile, the station's velocity (`WorldFrame.anchored_velocity`, so a wing launched while the console moved the
   frame still leaves the drum right, M7-T71) and a wing (§20.4, "Station wings"); its ripple is seeded from the wing and the sim
   time. `launch wing all` launches the four (`LaunchDirector.launch_all_wings`, one line a wing; M7-T58).
+  Every fighter under AI first flies `WAY_OUT_M` (900 m) straight on along its release path, then forms up or does what its wing does
+  (Q728): a flight with nowhere to go used to stop where it was let go and circle among the drum's turning arms.
 - **The squadron launch (M8-T03, D81).** `LaunchDirector.launch_squadron` (console `launch squadron [wing]`, `await
   m.launch_squadron(wing, door)`) runs one `LaunchSequence` of the squadron's ships (the player's own wingmen first, then three AI
   flights of three from `launch_wing(..., as_flights)`) while the player waits stowed inside the drum; each fighter let go is held

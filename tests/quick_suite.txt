@@ -135,6 +135,7 @@ res://tests/unit/test_station_grid_layout.gd
 res://tests/unit/test_station_parts.gd
 res://tests/unit/test_stopping_distance.gd
 res://tests/unit/test_dock_keep_out.gd
+res://tests/unit/test_docking_holds.gd
 res://tests/unit/test_dock_autopilot.gd
 res://tests/unit/test_dock_repair.gd
 res://tests/unit/test_dock_visit.gd

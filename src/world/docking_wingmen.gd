@@ -2,11 +2,20 @@ class_name DockingWingmen
 extends RefCounted
 ## Fighters docking under AI: the player's wingmen on the wing order and by themselves below the hull threshold, every AI
 ## flight whose home dock is in range, and the fighters Control recalls. A docking wingman flies a docking pilot
-## (`PROFILE_PATH`) on routes the native brains fly: out of its formation if it was fast, to a waiting point off the bow with
-## avoidance on, then `DockingPlan`'s lane (the roster reads DOCKING). Inside it is away (`Wing.set_away`: its slot is kept, it
-## is not lost), then it launches from a Cobra bay, gets its own pilot back and rejoins.
+## (`PROFILE_PATH`) on routes the native brains fly: out of its formation if it was fast, or straight out from between the drum's arms, to a waiting point off the bow with
+## avoidance on, then `DockingPlan`'s lane (the roster reads DOCKING), one behind the other. Inside it is away (`Wing.set_away`: its slot is
+## kept, it is not lost), then it launches from a Cobra bay, gets its own pilot back and rejoins. A recalled one stays inside
+## (`DockingPassage`); a recalled AI flight is no flight any more from the order on, so whoever launches meanwhile forms on nobody
+## who is on the way in.
 
 const PROFILE_PATH: String = "res://assets/ai/docking.tres"
+## A fighter swings out of its formation for at most this many times the swing's planned length.
+const PEEL_MOST: float = 2.5
+## A fighter among the drum's arms flies straight out for at most this long before it turns for its waiting point, s.
+const CLEAR_MOST_S: float = 25.0
+
+## Recalled fighters still on their launch racks, each with its name: they start for home the moment their bay lets them go.
+var called: Array[Dictionary] = []
 
 var _services: GameServices = null
 var _tuning: DockingTuning = null
@@ -35,6 +44,8 @@ func start(member: Combatant, why: StringName) -> String:
 		return "no such wingman"
 	if member.driver == null or not (member.driver.brain is AiPilot):
 		return "%s flies no AI pilot" % member.display_name
+	if member.ship.is_tier_parked() and TierDirector.current() != null:
+		TierDirector.current().promote_body(member.ship.get_instance_id())  # far off: only a ship with its body flies to the bay
 	if member.damageable == null or not member.damageable.is_active():
 		return "%s is not in play" % member.display_name
 	if not _passage.entry_named(member.display_name).is_empty():
@@ -47,28 +58,64 @@ func start(member: Combatant, why: StringName) -> String:
 		return "the docking pilot's profile is missing (%s)" % PROFILE_PATH
 	# A flight's lead hands the flight to its first wingman and docks as one of its wingmen, so the flight flies on.
 	var led: Wing = _wing_led_by(member)
-	if led != null and not led.members().is_empty():
+	if why != DockVisit.WHY_RECALL and led != null and not led.members().is_empty():
 		_services.wings.hand_lead(led)
 	var visit := DockVisit.new(member.display_name, false, why)
 	var entry: Dictionary = _passage.new_entry(visit, member)
 	entry["brain"] = member.driver.brain
 	entry["exempt"] = member.ship.tier_exempt
-	entry["queue"] = _waiting_wingmen()
+	entry["place"] = _free_place()
+	var flown: Wing = led if led != null else _passage.wing_of(member)
+	entry["wing"] = flown.name.to_lower() if flown != null else ""
 	var docker := AiPilot.new(profile, hash([member.display_name, "dock", _passage.started]), [] as Array[AiBehaviour],
 			AiTemperament.new(profile.skill, profile.aggression))
 	docker.context.carrier_wing = true  # it starts among its flight: it keeps off its friends until it is at the lane, as a carrier's craft do
 	entry["docker"] = docker
-	var peel: Route = _peel_route(member)
-	entry["stage"] = &"peel" if peel != null else &"transit"
-	BehaviourFollowPath.attach(docker, peel if peel != null else _transit_route(entry))
+	var first: Route = _out_route(member)
+	entry["stage"] = &"out"
+	if first == null:
+		first = _peel_route(member)
+		entry["stage"] = &"peel" if first != null else &"transit"
+	BehaviourFollowPath.attach(docker, first if first != null else _transit_route(entry))
 	member.driver.brain = docker
 	member.ship.tier_exempt = true  # the lane is flown in full, wherever the player is
 	var wing: Wing = _passage.wing_of(member)
-	if wing != null:
+	if why == DockVisit.WHY_RECALL and flown != null and (flown.leader == null or not flown.leader.is_player):
+		_services.wings.leave(flown, member)
+		_services.wings.drop_empty_flights(flown.name)
+	elif wing != null:
 		wing.set_docking(member, true)  # the roster reads DOCKING until it is inside
 	_passage.entries.append(entry)
 	_passage.started += 1
 	return ""
+
+
+## Calls `member` home. One on its launch rack is let go first: the drum turns on meanwhile, and a way home laid from the rack would lead
+## through it.
+func recall(member: Combatant) -> void:
+	if not is_leaving(member):
+		start(member, DockVisit.WHY_RECALL)
+	elif not called.any(func(one: Dictionary) -> bool: return is_same(one["combatant"], member)):
+		var flown: Wing = _wing_led_by(member)
+		flown = flown if flown != null else _passage.wing_of(member)
+		called.append({"combatant": member, "name": member.display_name, "wing": flown.name.to_lower() if flown != null else ""})
+
+
+## Whether `c` still hangs on a launch rack.
+func is_leaving(c: Combatant) -> bool:
+	return c.ship.clamped and _services.launches != null and _services.launches.launches.any(func(launch: Dictionary) -> bool:
+			return (launch["ships"] as Dictionary).values().has(c))
+
+
+## The recalled fighters that their bays have let go by now turn for home.
+func send_called() -> void:
+	for one: Dictionary in called.duplicate():
+		var c: Combatant = one["combatant"]
+		if not is_instance_valid(c) or not is_instance_valid(c.ship) or c.display_name != one["name"] or not WingDirector.is_in_play(c):
+			called.erase(one)
+		elif not is_leaving(c):
+			called.erase(one)
+			start(c, DockVisit.WHY_RECALL)
 
 
 ## A fighter below the hull threshold docks by itself; a wingman of the player's wing says so.
@@ -85,7 +132,7 @@ func watch() -> void:
 			if not is_instance_valid(member.ship) or member.damageable == null or not member.damageable.is_active() \
 					or member.damageable.hull.fraction() >= _tuning.wingman_hull_below:
 				continue
-			if not _passage.entry_named(member.display_name).is_empty() or not (_dock_refusal.call(member) as String).is_empty():
+			if is_leaving(member) or not _passage.entry_named(member.display_name).is_empty() or not (_dock_refusal.call(member) as String).is_empty():
 				continue  # no home dock in range: it stays and fights
 			if start(member, DockVisit.WHY_HULL).is_empty() and wing == own and own.leader != null and own.leader.is_player:
 				_say.call("%s: HULL CRITICAL, DOCKING FOR REPAIRS" % member.display_name)
@@ -105,6 +152,8 @@ func step(entry: Dictionary, s: Station, delta: float) -> void:
 	if visit.state == DockVisit.State.LAUNCHING:
 		if not c.ship.clamped:
 			_passage.finish(entry)
+			if visit.why == DockVisit.WHY_RECALL:
+				recall(c)  # called home while it hung on its rack
 		return
 	if visit.total_s > 2.0 * _tuning.timeout_s:
 		visit.skipped = true
@@ -114,8 +163,13 @@ func step(entry: Dictionary, s: Station, delta: float) -> void:
 	var done: bool = path != null and path.phase == BehaviourFollowPath.Phase.DONE
 	var local: Vector3 = s.global_transform.affine_inverse() * c.ship.global_position
 	match entry["stage"]:
+		&"out":
+			if visit.total_s > CLEAR_MOST_S or _lane.keep_out.inside(local) < 0:
+				BehaviourFollowPath.attach(entry["docker"] as AiPilot, _transit_route(entry))
+				entry["stage"] = &"transit"
 		&"peel":
-			if done:
+			# One too fast to turn for the point flies past it and would circle it for good: it is out of the way by then.
+			if done or visit.total_s > PEEL_MOST * _tuning.peel_ahead_s:
 				BehaviourFollowPath.attach(entry["docker"] as AiPilot, _transit_route(entry))
 				entry["stage"] = &"transit"
 		&"transit":
@@ -126,12 +180,12 @@ func step(entry: Dictionary, s: Station, delta: float) -> void:
 				wait.pace = Route.PACE_NONE
 				wait.lane = true
 				wait.cruise_mps = _tuning.wingman_cruise_mps
-				wait.add_lane(_services.world.to_universe(s.global_transform * _lane.entry_point(int(entry["queue"]))), 1.0)
+				wait.add_lane(_services.world.to_universe(s.global_transform * _lane.entry_point(int(entry["place"]))), 1.0)
 				BehaviourFollowPath.attach(entry["docker"] as AiPilot, wait)
 				(entry["docker"] as AiPilot).context.carrier_wing = false
 				entry["stage"] = &"entry"
 		&"entry":
-			if done and not _passage.bay_taken(entry) and not _passage.player_goes_first():
+			if done and _passage.bay_rules.may_follow(entry):
 				BehaviourFollowPath.attach(entry["docker"] as AiPilot, DockingPlan.route_of(_lane.plan.dock_in, s.global_transform,
 						_services.world, DockingPlan.DOCK_CRUISE_MPS, "DOCKING"))
 				entry["stage"] = &"lane"
@@ -139,12 +193,14 @@ func step(entry: Dictionary, s: Station, delta: float) -> void:
 		&"lane":
 			if not bool(entry.get("inner", false)) and path != null and path.index > DockingPlan.DOCK_INNER_FROM:
 				entry["inner"] = true
-				BehaviourFollowPath.attach(entry["docker"] as AiPilot, DockingPlan.route_of(
-						_lane.plan.dock_in.slice(DockingPlan.DOCK_INNER_FROM + 1), s.global_transform, _services.world,
-						DockingPlan.DOCK_INNER_MPS, "DOCKING"))
+				var inner: Route = DockingPlan.route_of(_lane.plan.dock_in.slice(DockingPlan.DOCK_INNER_FROM + 1), s.global_transform,
+						_services.world, _tuning.wingman_inner_mps, "DOCKING")
+				inner.waypoints[-1].hold_s = 0.0  # no braking in the tunnel: the next one is right behind
+				BehaviourFollowPath.attach(entry["docker"] as AiPilot, inner)
+				return
 			_passage.fly_in(entry, s, local)
-			if s.airlock == null and done and visit.state == DockVisit.State.LANE:
-				_passage.dock_now(entry)
+			if done and (visit.state == DockVisit.State.LANE or visit.state == DockVisit.State.INSIDE):
+				_passage.dock_now(entry)  # deep in the bay, whether or not the doors stay open for the next one
 
 
 # The wing `c` leads, or null.
@@ -157,13 +213,16 @@ func _wing_led_by(c: Combatant) -> Wing:
 	return null
 
 
-# Wingmen still on their way to the lane: each waits at its own point.
-func _waiting_wingmen() -> int:
-	var n: int = 0
+# The first holding place that no fighter waits at or flies to.
+func _free_place() -> int:
+	var taken: Dictionary[int, bool] = {}
 	for entry: Dictionary in _passage.entries:
-		var visit: DockVisit = entry["visit"]
-		n += 1 if not visit.is_player and visit.state == DockVisit.State.APPROACH else 0
-	return n
+		if entry.has("place") and (entry["visit"] as DockVisit).state == DockVisit.State.APPROACH:
+			taken[int(entry["place"])] = true
+	var place: int = 0
+	while taken.has(place):
+		place += 1
+	return place
 
 
 # The way to the waiting point round the station, as the player's autopilot goes, flown with the brains' avoidance on. Straight at
@@ -175,8 +234,25 @@ func _transit_route(entry: Dictionary) -> Route:
 	route.cruise_mps = _tuning.wingman_cruise_mps
 	var xform: Transform3D = _lane.station().global_transform
 	var from: Vector3 = xform.affine_inverse() * (entry["combatant"] as Combatant).ship.global_position
-	for point: Vector3 in _lane.way_to_entry(from, int(entry["queue"])):
+	for point: Vector3 in _lane.way_to_entry(from, int(entry["place"])):
 		route.add(_services.world.to_universe(xform * point))
+	return route
+
+
+# The first leg of a fighter just launched or hovering among the drum's arms: straight out, at the speed it has or the docking pilot's.
+# Null for one that is clear of the station.
+func _out_route(member: Combatant) -> Route:
+	var home: Transform3D = _lane.station().global_transform
+	var from: Vector3 = home.affine_inverse() * member.ship.global_position
+	if _lane.keep_out.inside(from) < 0:
+		return null
+	var velocity: Vector3 = member.ship.linear_velocity - _services.world.anchored_velocity()
+	var route := Route.new()
+	route.name = "CLEAR OF THE STATION"
+	route.pace = Route.PACE_NONE
+	route.cruise_mps = maxf(velocity.length(), _tuning.wingman_cruise_mps)
+	var clear: Vector3 = _lane.keep_out.way_clear(from, home.basis.inverse() * velocity)
+	route.add(_services.world.to_universe(home * (clear + (clear - from).normalized() * 2.0 * Route.ARRIVAL_M)))  # clear before it counts as there
 	return route
 
 
@@ -196,9 +272,15 @@ func _peel_route(member: Combatant) -> Route:
 		if side.length() > 1.0:
 			out = side.normalized()
 	out = (out - along * out.dot(along)).normalized()
+	var ahead: Vector3 = member.ship.global_position + along * speed * _tuning.peel_ahead_s
+	var home: Transform3D = _lane.station().global_transform.affine_inverse()
+	if _lane.keep_out.blocked(home * member.ship.global_position, home * (ahead + out * _tuning.peel_out_m)):
+		out = -out  # the station is on that side
+		if _lane.keep_out.blocked(home * member.ship.global_position, home * (ahead + out * _tuning.peel_out_m)):
+			return null
 	var route := Route.new()
 	route.name = "LEAVING THE FORMATION"
 	route.pace = Route.PACE_NONE
 	route.cruise_mps = maxf(speed, _tuning.wingman_cruise_mps)
-	route.add(_services.world.to_universe(member.ship.global_position + along * speed * _tuning.peel_ahead_s + out * _tuning.peel_out_m))
+	route.add(_services.world.to_universe(ahead + out * _tuning.peel_out_m))
 	return route

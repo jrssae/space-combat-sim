@@ -211,11 +211,13 @@ func test_sitrep_reports_sections_wings_raiders_and_the_grid() -> void:
 		return
 	var result: Dictionary = main.station_commands.run(&"sitrep")
 	var said: PackedStringArray = result["lines"]
-	assert_eq(said.size(), 4, "sections, wings, raiders, grid: %s" % [said])
+	assert_eq(said.size(), 5, "sections, two lines of wings, raiders, grid: %s" % [said])
 	assert_eq(said[0], "Station status. Hull: all sections intact.")
-	assert_eq(said[1], "Wings out: none.")
-	assert_eq(said[2], "Raiders within 30 kilometers: 0.")
-	assert_true(said[3].begins_with("Defense grid: online"), said[3])
+	assert_string_starts_with(said[1], "Alpha: 3 out, ")
+	assert_string_ends_with(said[1], " ready. Beta: 0 out, 12 ready.")
+	assert_eq(said[2], "Delta: 0 out, 12 ready. Zeta: 0 out, 12 ready.")
+	assert_eq(said[3], "Raiders within 30 kilometers: 0.")
+	assert_true(said[4].begins_with("Defense grid: online"), said[4])
 	var section: String = str(station.sections.sections[0]["name"])
 	station.sections.damage(0, station.sections.max_health[0] * 0.5)
 	assert_true(_run("spawn raider idle").ok)
@@ -223,8 +225,8 @@ func test_sitrep_reports_sections_wings_raiders_and_the_grid() -> void:
 	_run("stationcmd grid off")
 	said = main.station_commands.run(&"sitrep")["lines"]
 	assert_eq(said[0], "Station status. Hull: %s 50%%." % section)
-	assert_eq(said[2], "Raiders within 30 kilometers: 1.")
-	assert_eq(said[3], "Defense grid: offline.")
+	assert_eq(said[3], "Raiders within 30 kilometers: 1.")
+	assert_eq(said[4], "Defense grid: offline.")
 	assert_true(_run("stationcmd sitrep").ok, "the console asks the same")
 
 

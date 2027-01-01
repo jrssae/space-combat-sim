@@ -104,12 +104,30 @@ data/scenarios/station_dock.json the player 1.2 km off the bay with two wingmen,
   `peel_above_mps` it first swings `peel_out_m` out of its formation, on along its course at the speed it has (braking where it
   flew put it in the way of the ships behind it: M8-T13's seeded fight lost a wingman to that), then a route with avoidance on,
   round the station by `DockKeepOut.way` (straight at the point, a ship just out of a Cobra bay hung between the drum's arms),
-  to its waiting point off the bow (`entry_out_m` beyond the lane's first point, one `queue_spacing_m` farther per fighter
-  waiting), a lane route that stops there, then `DockingPlan`'s lane as the civilians fly it. Inside, `Wing.set_away` marks it:
+  to its holding place off the bow (below), a lane route that stops there, then `DockingPlan`'s lane. Inside, `Wing.set_away` marks it:
   `WingDirector.refresh` neither drops nor briefs an away member, so its slot is kept and it is not lost; `Wing.close_gaps` (M8-T13)
   never moves an away member or puts a ship in its place (the ones behind it move up past it), so it comes back to the slot it left. The rosters (`WingDirector.hud_roster`, `roster`) read `docking` while it flies in
   (`Wing.set_docking`) and `docked` while it is inside or on the rack (`Wing.dock_status`; the HUD's DOCKING and DOCKED), then
   its pilot's behaviour again. After its launch its own pilot is put back and the wing briefs it at the next refresh.
+- **Holding places and turns** (Q728). `DockingLane.hold_directions`: a shell of places `hold_radius_m` (700 m) round the lane's first point, 130 m
+  apart, below the line that ships leave the bay by, so each fighter has a straight way to the lane past nobody's place, whoever goes first; a
+  place is a fighter's own until it takes the lane. It comes to its place from `HOLD_FROM_M` (350 m) outside the shell, so it crosses nobody else's. Their ways round the station turn its corners at eight distances (`WAYS`). Fighters
+  follow each other through the bay (`BayTraffic.may_follow`: the one before is `follow_gap_m` ahead, no civilian or player in the tunnel) at
+  `wingman.inner_mps` without braking inside, the doors open for all of them; a craft leaves play at the lane's end. One every 2.5 s, so
+  the 47 of all four wings are in after about four minutes (before: one every 100 s, and after 480 s the rest were taken in where they were).
+- **The recall's count** (Q728; `RecallCount`, one for a carrier's wing, a ship's racks, and a wing of Babylon 5). The wing's HUD row says "RECALLED 3 OF 11" as
+  it says "LAUNCHING 3 OF 12": home since the recall, of those home or still on their way, so one lost or called off shrinks the total and the count ends; it
+  stands 4 s more (`SHOWN_S`). The comms menu's wing and RECALL entries say the same. The station's count reads `LaunchWings.returning`, the sitrep's "docking". In any
+  ship the HUD adds rows for Babylon 5's wings and an allied carrier's that launch or come home on the player's word (`CapitalStatus.called_rows`,
+  each naming its ship, "BABYLON 5: RECALLED 3 OF 11", when more than one ship's wings are on the HUD).
+- **Recall** (Control's, Q728; `DockingDirector.recall_all`). A recalled fighter that docks is `DockingPassage.stow`ed: it leaves its wing
+  (`WingDirector.leave`, so no slot reads down), goes back to the pool, and `LaunchWings.came_home` has it ready after `MADE_READY_S` (4 s).
+  The HUD says "ALPHA 3 DOCKED" for the player's wingmen, "BETA WING DOCKED" when the last of another wing is in. An AI flight is no flight any more from
+  the order on (nobody who launches meanwhile forms on a craft on its way in); called off (no power), its craft take places in the wing's
+  flights again. One on its launch rack starts when its bay lets it go (`DockingWingmen.called`), and one still among the drum's arms flies straight
+  out first (the stage `out`, `DockKeepOut.way_clear`): the drum turns, and a way laid from the rack led through it. One under repair stays in; one far off in the low-attention tier gets its body back.
+  `LaunchWings.tally` says where a wing's twelve are (out, docking, arming, ready; the player's own ship among them): it always adds up, since a fighter shot
+  down has its successor aboard at once; the player's lost wingman reads down until that successor launches.
 - **The wing breaks off while the player docks (maintainer, 2026-11-20).** `start_player` sets `Wing.leader_away` on the
   wing the player leads; `WingDirector.refresh` then gives its members no leader, slot or link and the order
   `Wing.away_order()`: FORM UP, HOLD FIRE under either hold-fire order (no shot), ENGAGE AT WILL under any other. Each
@@ -117,7 +135,7 @@ data/scenarios/station_dock.json the player 1.2 km off the bay with two wingmen,
   700 m below it, 800 m off the mouth, 150 m apart), which it holds; under a fighting order the route stands aside for an
   attack (`Route.yield_to_attack`). The rosters read `holding` or `standing_by` meanwhile. When the visit ends (the launch's
   hand-off, an abort, a respawn) `_drop` clears the flag and the routes and the wing is briefed as before, in the same tick.
-- **One at a time, fighters first (maintainer, 2026-11-19).** A fighter cleared to dock claims the bay
+- **Taking turns, fighters first (maintainer, 2026-11-19).** A fighter cleared to dock claims the bay
   (`DockingDirector.claims_bay`: on the lane or through the doors, or on its approach within `priority.claim_within_m`, 3 km,
   of the mouth). While one does, no civilian takes the lane from its entry point (`TrafficShips.lane_busy`), and a docking
   civilian on the lane farther out than `commit_out_m` (700 m) leaves it for a point `yield_off_m` (300 m) to its own side
@@ -134,7 +152,8 @@ data/scenarios/station_dock.json the player 1.2 km off the bay with two wingmen,
   acknowledgement line (`notice_text`, which also carries the wing's docking answers).
 - **Tests.** `test_stopping_distance`, `test_dock_keep_out` (a grid of starts through the 2 km sphere arrives without entering a
   solid), `test_dock_autopilot`, `test_dock_repair`, `test_dock_visit`, `test_wing_away`, `test_docking` (the hold, the flight in,
-  the state inside, repair, relaunch, a 450 m/s start, skip, cancel, respawn, rebase, the reach, wingmen by order and threshold).
+  the state inside, repair, relaunch, a 450 m/s start, skip, cancel, respawn, rebase, the reach, wingmen by order and threshold),
+  `test_docking_holds` (the places), `test_recall_wings` (docked is not down, ready in seconds, the counts), `test_recall_all_wings` (slow: all 47 home, nobody touched).
 - **Camera variety and the roll match (M8-T31, maintainer and a show-likeness review, 2026-11-19).** The player's docking is cut
   into short takes from `data/station/docking_shots.json` by the shared `ShotPool` and `ShotSequencer` (`src/camera/`: stages that
   last as long as the action, each take held to its longest, a new stage once the take on screen has had its second, a feature
