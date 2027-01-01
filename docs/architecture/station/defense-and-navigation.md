@@ -210,6 +210,14 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
   launch rings count by too); a wing launches those that are ready while others are out or docking (Q728). With the alert raised Control also
   speaks unasked: once an alert when the station is hit, and for each mount and section it loses (`_call_out`; quiet while a
   mission runs).
+- **Fighter support** (`FighterSupport`, child of `StationCommands`; numbers in `data/station/commands.json`, `fighters`). The page's FIGHTER SUPPORT
+  ring calls Beta, Delta, or Zeta to the player's ship, a fighter or a capital; never Alpha or the wing the player leads. Those aboard launch, those out come over, several wings
+  at once if asked. Each fighter has a place of its own (`places`: on both sides of a small ship, the front row ahead where the pilot sees it, above the bow of a big one, clear of its turns) and is
+  told as a carrier's craft are (`AiContext.carrier_wing`, `CarrierWings.join_mates`), so it finds the ship at any range and measures from its hull: COVER ME
+  within `cover_radius_m`, and with nobody there it attacks the nearest hostile within `enemy_km` that is a warship or has the player selected.
+  A wing goes home when the same entry is picked again, when `JumpLaunchStop.is_jumping`, and `clear_s` after the last hostile within `enemy_km` is
+  gone; one that met none stays. It docks through `DockingDirector.recall_all(wing)`; beyond the docking range it first flies back toward the station
+  (GOING HOME). Its HUD row comes from `called_wings` (`FighterSupport.marked`). A raid on the station takes another wing (`StationRaids`).
 
 ### §20.5 Navigation targets and the hold-X interaction (T27)
 

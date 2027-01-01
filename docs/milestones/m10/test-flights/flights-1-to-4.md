@@ -75,6 +75,9 @@
 13. With the whole wing out: pause, Change ship, and pick Beta's livery. Alpha keeps its colors and goes to guard the station. Pick Alpha again: it comes back to you. (T315)
 14. Change to an Omega in the middle of your wing: nobody is hurt, and the wing goes home. Change back to the Thunderbolt: Control says that the wing launches, and all of it
     joins you after about two minutes. (T334)
+15. Open the comms menu, BABYLON 5, FIGHTER SUPPORT, and pick Beta. They launch, fly to you, and stay beside you; top left BETA WING goes from LAUNCHING over ON THE WAY to COVERING YOU. `spawn raider ai 1800`:
+    they attack it, and 20 seconds after the last raider is gone Control calls them home. Call them again and send them home with the same entry; call them once more and jump through the gate: they go home.
+    Do it in an Omega too, where they fly above the ship. Your own wing takes no part in any of it. (T362)
 
 ## Flight 4: docking, the jumpgate, and Babylon 5 (20 minutes)
 

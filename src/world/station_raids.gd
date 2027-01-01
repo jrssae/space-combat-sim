@@ -131,13 +131,14 @@ func reserved_count(type: StringName) -> int:
 
 ## Sends the defenders against a new raid: a scrambled wing that is still out (launching, or at least half strong) takes the
 ## raid at will and nothing launches; the next wing in the data's order goes only when the ones before it are gone or weaker
-## than half. When every wing has flown and is spent, the first is refilled to full. The wing the player leads is his: another goes.
+## than half. When every wing has flown and is spent, the first is refilled to full. The wing the player leads is his, and one that supports him stays with him: another goes.
 ## Returns "" or why not.
 func scramble_for_raid() -> String:
 	if _services.launches == null:
 		return ""
 	var launches: LaunchDirector = _services.launches
-	var ready: Array = Array(scramble_wings).filter(func(wing: String) -> bool: return launches.wings.led_by_player(wing.to_upper()) == null)
+	var ready: Array = Array(scramble_wings).filter(func(wing: String) -> bool: return launches.wings.led_by_player(wing.to_upper()) == null \
+			and (_services.station_commands == null or not _services.station_commands.fighters.is_with(wing)))
 	if ready.is_empty():
 		return ""
 	var floor_strength: int = ceili(float(LaunchDirector.WING_SIZE) * WING_FIT_SHARE)

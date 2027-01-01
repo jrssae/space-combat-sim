@@ -61,8 +61,8 @@ func test_the_comms_menu_shows_the_station_commands_with_babylon_5_targeted() ->
 	await _press(InputAdapter.COMMS_MENU)
 	assert_eq(main.comms.menu.page_title(), CommsMenuDirector.STATION_TITLE, "Babylon 5 targeted: its commands")
 	assert_eq(_read("comms_menu.entries"),
-			PackedStringArray(["launch wing", "recall", "defense grid", "fire support", "shelter", "sitrep"]))
-	assert_eq(main.comms.menu.radial.slice_count(), 6, "one slice each (M8-T24)")
+			PackedStringArray(["launch wing", "recall", "defense grid", "fire support", "fighter support", "shelter", "sitrep"]))
+	assert_eq(main.comms.menu.radial.slice_count(), 7, "one slice each (M8-T24)")
 	await _press(InputAdapter.RADIAL_BACK)
 	main.ship.targeting.clear_selection()
 	await _ticks(1)

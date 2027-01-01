@@ -525,7 +525,7 @@ func _brief(w: CarrierWing, led: bool) -> void:
 		var pilot: AiPilot = WingBriefing.pilot_of(combatant)
 		if pilot == null:
 			continue
-		var ctx: AiContext = _join_mates(pilot, combatant, ids)
+		var ctx: AiContext = join_mates(pilot, combatant, ids)
 		ctx.leader_target_id = w.target_id if not w.waiting else 0
 		ctx.order = _pilot_order(w, beside)
 		ctx.leader_id = hangar.ship.targetable.get_instance_id() if beside else ids[0]
@@ -545,7 +545,7 @@ static func tell_place(combatant: Combatant, carrier: CapitalBody, place: Vector
 	if pilot.behaviour(&"formation") == null:
 		pilot.add_behaviour(AiBehaviour.new(&"formation"))
 	WingFit.give_rally(pilot)
-	var ctx: AiContext = _join_mates(pilot, combatant, ids)
+	var ctx: AiContext = join_mates(pilot, combatant, ids)
 	ctx.leader_target_id = 0
 	ctx.order = AiContext.Order.FORM_ON_ME
 	ctx.leader_id = carrier.targetable.get_instance_id()
@@ -555,8 +555,8 @@ static func tell_place(combatant: Combatant, carrier: CapitalBody, place: Vector
 	ctx.leash_m = FlightRules.shared().cohesion_m + carrier.half_extents().z
 
 
-# What every pilot of a carrier's wing is told, whatever its order: the others of `ids` are its wing, and how fast it catches up.
-static func _join_mates(pilot: AiPilot, combatant: Combatant, ids: PackedInt64Array) -> AiContext:
+## What every pilot of a carrier's wing is told, whatever its order: the others of `ids` are its wing, and how fast it catches up.
+static func join_mates(pilot: AiPilot, combatant: Combatant, ids: PackedInt64Array) -> AiContext:
 	var rules: FlightRules = FlightRules.shared()
 	var ctx: AiContext = pilot.context
 	var mates: PackedInt64Array = ids.duplicate()

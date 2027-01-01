@@ -124,7 +124,7 @@ func test_the_selected_station_and_an_ally_are_one_entry_of_your_ship() -> void:
 		assert_eq(_entries(), PackedStringArray(["turrets", "jump point", "babylon 5"]))
 		await _press(InputAdapter.RADIAL_ENTRIES[2])
 		assert_eq(main.comms.menu.page_title(), CommsMenuDirector.STATION_TITLE)
-		assert_eq(_entries(), PackedStringArray(["launch wing", "recall", "defense grid", "fire support", "shelter", "sitrep"]), "its page as ever")
+		assert_eq(_entries(), PackedStringArray(["launch wing", "recall", "defense grid", "fire support", "fighter support", "shelter", "sitrep", "repairs"]), "its page as ever")
 		await _press(InputAdapter.RADIAL_BACK)
 		assert_string_starts_with(main.comms.menu.page_title(), "YOUR SHIP")
 		await _press(InputAdapter.RADIAL_BACK)
