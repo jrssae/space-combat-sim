@@ -1,8 +1,10 @@
 class_name AudioDirector
 extends Node3D
 ## The game's sound (architecture §15.1 D29, M2-T12). It plays the procedurally generated `sfx_combat` sounds through a pool of
-## `VOICES` `AudioStreamPlayer3D`s (when all are busy the oldest voice is stolen), engine voices on the ships, and a few 2D
-## players for warnings. Space is audible, as in the show (Q5): shots, hits and explosions play positionally, outside the ship.
+## `VOICES` `AudioStreamPlayer3D`s (when all are busy the least important gives way, `ShotVoices`), engine voices on the ships, and a few 2D
+## players for warnings. How far a sound carries is one rule for every source, `SoundReach`, from where the game is heard, `SoundEar`:
+## the camera or the flown ship's hull. The player's own ship plays on `SFX`, everyone else on `World` inside it, which gives way to her
+## guns and the radio (`SoundDuck`). Space is audible, as in the show (Q5): shots, hits and explosions play positionally, outside the ship.
 ##
 ## Hooks (`connect_combat`, `watch_ship`): cannon fire, a defensive turret's shot, a capital's bolt guns, the station grid's guns
 ## (`StationGrid.SOUND_NAME`), the interceptors' pulse (`interceptor_fire`), hits (`hit_hull`), destruction (`explosion`; a capital's
@@ -63,12 +65,10 @@ const SOUND_NAMES: Array[StringName] = [&"pulse_fire", &"raider_fire", &"turret_
 ## Looped for as long as it goes on: the engine bursts while their thrusters fire, the welder while it burns.
 const LOOPS: Array[StringName] = [&"main_burst", &"rcs_burst", &"weld_arc"]
 const BUS: StringName = AudioBuses.SFX  ## the bus the 3D voices and the engines play on
-const VOICES: int = 16
-const VOICE_RANGE_M: float = 6000.0  ## a 3D voice is not heard beyond this
+const VOICES: int = 24  ## shots, hits and events sounding at once
 const UI_VOICES: int = 4
 const WARNING_HULL: float = 0.25
 const WARNING_INTERVAL_S: float = 1.5
-const CLUMP_S: float = 0.09  ## shots of a raining battery this close together are one sound
 
 ## The ship whose position the console's `sfx` and the distance checks refer to (the player's).
 var player: Combatant = null
@@ -80,59 +80,47 @@ var _played: Dictionary = {}  # StringName -> times played (tests and the consol
 var _loops: Dictionary = {}  # StringName -> a looping copy of the stream
 ## The pooled 3D voices.
 var voices: ShotVoices = null
+## Where the game is heard from, and how the world gives way to the player's guns and the radio.
+var ear := SoundEar.new()
+var duck := SoundDuck.new()
+## Whose sounds matter most.
+var ranks := SoundRanks.new(ear)
 ## Engine-voice work of the last frame (tests, console): voices stepped and applied, and their ships checked and read.
 var engine_frame_work: int = 0
 ## Shots and capitals' event sounds that took a voice, and those skipped as out of earshot (work-count readouts, tests).
 var shots_played: int = 0
 var shots_culled: int = 0
-var _rains: Dictionary[String, bool] = {}  # by weapon: its battery rains in clumps
-var _rain_heard: Dictionary[int, float] = {}  # by ship: when the last clump of its rain was heard
 var _engines := EngineAudio.new()
 var _capitals := CapitalSounds.new(self)
 var _voice_cap: int = EngineVoices.DEFAULT_CAP  # the engines' and the capitals' drives' together
 var _drives_granted: int = 0
+var _ear_at := Vector2i(-1, -1)  # the frame and tick the ear was last moved in
+
+const GROUP: StringName = &"audio_director"
+
+
+## The director of `node`'s scene, null without one (the front end's own hears no world).
+static func of(node: Node) -> AudioDirector:
+	return node.get_tree().get_first_node_in_group(GROUP) as AudioDirector if node != null and node.is_inside_tree() else null
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	_ensure_buses()
 	apply_all_volumes()
 	_set_voice_cap(int(Settings.get_value(&"engine_voice_cap")))
 	_engines.sim_of = _sim
-	_engines.listener_at = listener_position
+	_engines.audio = self
 	Settings.changed.connect(_on_setting_changed)
 	_load_sounds()
-	voices = ShotVoices.new(self, VOICES, BUS, VOICE_RANGE_M)
+	voices = ShotVoices.new(self, VOICES, BUS, ear)
 	for i: int in UI_VOICES:
 		var ui := AudioStreamPlayer.new()
 		ui.name = "UiVoice%d" % i
 		ui.process_mode = Node.PROCESS_MODE_ALWAYS
 		add_child(ui)
 		_ui_voices.append(ui)
-	DebugConsole.registry.register_provider(&"audio", ConsoleVars.new({
-		&"sounds": {"get": func() -> PackedStringArray: return sound_names(), "doc": "Sounds loaded"},
-		&"voices_active": {"get": voices_active, "doc": "3D voices playing now (at most %d)" % VOICES},
-		&"volume": {"get": func() -> float: return float(Settings.get_value(&"sfx_volume")),
-				"set": func(value: Variant) -> void: Settings.set_value(&"sfx_volume", clampf(float(value), 0.0, 1.0)),
-				"type": TYPE_FLOAT, "min": 0.0, "max": 1.0, "doc": "SFX gain 0..1 (settings.sfx_volume)"},
-		&"engine_voices": {"get": engine_voices_granted, "doc": "Engine voices granted now (at most settings.engine_voice_cap)"},
-		&"engine_sounding": {"get": engine_voices_sounding, "doc": "Engine voices playing now"},
-		&"engine_frame_work": {"get": func() -> int: return engine_frame_work,
-				"doc": "Engine voices and voiced ships touched in the last frame"},
-		&"shots_culled": {"get": func() -> int: return shots_culled, "doc": "Gun shots and capitals' event sounds skipped as beyond earshot"},
-		&"tails_fading": {"get": tails_fading, "doc": "Voices fading out as a ship's cut-off shot (T87)"},
-		&"master_peak_db": {"get": bus_peak_db.bind(AudioBuses.MASTER),
-				"doc": "Master bus peak now, dBFS (the limiter holds it under %.1f)" % SoundMix.LIMITER_CEILING_DB},
-		&"sfx_peak_db": {"get": bus_peak_db.bind(AudioBuses.SFX), "doc": "SFX bus peak now, dBFS (above 0: the limiter is working)"},
-		&"capital_weapon_voices": {"get": func() -> int: return _capitals.weapons.count(),
-				"doc": "Capitals' beams, missiles and mines heard now (at most %d)" % CapitalWeaponSounds.VOICES},
-		&"capital_drives": {"get": func() -> int: return _capitals.drives.granted(),
-				"doc": "Capitals whose drive has a voice now (out of settings.engine_voice_cap)"},
-		&"engine_rank_work": {"get": engine_allocate_work,
-				"doc": "Ships the last engine-voice re-rank walked (the ones in earshot, not all in play)"},
-	}), self)
-	DebugConsole.registry.register_command(ConsoleCommand.new(&"sfx", "Play a sound at the player",
-			[ConsoleArg.enum_required(&"name", SOUND_NAMES + PICK_NAMES)] as Array[ConsoleArg]), _cmd_sfx, self)
-
+	AudioConsole.register(self)
 
 func _exit_tree() -> void:
 	DebugConsole.registry.unregister_owner(self)
@@ -146,6 +134,9 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	_move_ear()
+	ranks.note_foes(player)
+	_duck_world(delta)
 	voices.update(delta)
 	_capitals.update(delta)
 	if _capitals.drives.granted() != _drives_granted:
@@ -194,16 +185,31 @@ func bus_peak_db(bus: StringName) -> float:
 	return maxf(AudioServer.get_bus_peak_volume_left_db(index, 0), AudioServer.get_bus_peak_volume_right_db(index, 0))
 
 
-## Plays `sound_name` at the World-local `at`, at its `SoundMix` level plus `volume_db`. With every voice busy the oldest is
-## stolen. A gun's shot names its ship (`owner`, an instance id): that ship's previous shot then fades out (`ShotTails`).
-## Returns the voice, or null when the sound is not loaded.
-func play(sound_name: StringName, at: Vector3, volume_db: float = 0.0, pitch: float = 1.0, owner: int = 0) -> AudioStreamPlayer3D:
-	if not _streams.has(sound_name):
+## Plays `sound_name` at the World-local `at`, at its `SoundMix` level plus `volume_db`, as loud as the way to it leaves it (`SoundReach`).
+## A gun's shot names its voice's `owner` (an id): that owner's previous shot then fades out (`ShotTails`). `source_id` is the body that
+## makes it: the player's own ship is never passed over, her target and attackers come next, then the nearest (`SoundRanks`).
+## Returns the voice, or null when the sound is not loaded, too far to hear, or all voices play what matters more.
+func play(sound_name: StringName, at: Vector3, volume_db: float = 0.0, pitch: float = 1.0, owner: int = 0,
+		source_id: int = 0) -> AudioStreamPlayer3D:
+	if not _streams.has(sound_name) or not hears(at):
 		return null
-	var voice: AudioStreamPlayer3D = voices.play(_streams[sound_name], at, SoundMix.level_db(sound_name) + volume_db,
-			SoundMix.voice_unit_size_m(sound_name), pitch, owner)
-	_played[sound_name] = times_played(sound_name) + 1
+	var own: bool = ranks.is_own_id(source_id)
+	var big: bool = _is_capital(source_id)
+	var near_m: float = SoundMix.UNIT_SIZE_M[&"capital_weapon"] if big else SoundMix.voice_unit_size_m(sound_name)
+	var crowd: ShotVoices.Crowd = ShotVoices.Crowd.BIG if big else ShotVoices.Crowd.SMALL
+	if own or SoundMix.BLASTS.has(sound_name):
+		crowd = ShotVoices.Crowd.NONE
+	var voice: AudioStreamPlayer3D = voices.play(_streams[sound_name], at, SoundMix.level_db(sound_name) + volume_db, near_m, pitch, owner,
+			ranks.rank_of(at, source_id), BUS if own else AudioBuses.WORLD, crowd)
+	if voice != null:
+		_played[sound_name] = times_played(sound_name) + 1
 	return voice
+
+
+## Whether a sound at `at` can be heard now.
+func hears(at: Vector3) -> bool:
+	_move_ear()
+	return SoundReach.is_heard(ear.distance_to(at))
 
 
 ## Whether `ship` is the one the player flies.
@@ -216,16 +222,17 @@ func tails_fading() -> int:
 	return voices.tails.fading_count()
 
 
-## Plays a gun's shot like `play`, unless it is beyond `range_m` of the listener: a shot that far cannot be heard,
-## so it takes no voice (M5-T37, review L6). Returns the voice, or null when culled or not loaded.
+## Plays a gun's shot or a ship's event like `play` and counts it, and the ones that got no voice.
 func play_shot(sound_name: StringName, at: Vector3, volume_db: float = 0.0, pitch: float = 1.0, owner: int = 0,
-		range_m: float = ShotCull.SOUND_RANGE_M) -> AudioStreamPlayer3D:
-	var from: Variant = ShotCull.listener(self)
-	if from != null and not ShotCull.within(from as Vector3, at, range_m):
-		shots_culled += 1
+		source_id: int = 0) -> AudioStreamPlayer3D:
+	if not _streams.has(sound_name):
 		return null
-	shots_played += 1
-	return play(sound_name, at, volume_db, pitch, owner)
+	var voice: AudioStreamPlayer3D = play(sound_name, at, volume_db, pitch, owner, source_id)
+	shots_culled += 1 if voice == null else 0
+	shots_played += 0 if voice == null else 1
+	if voice != null and ranks.is_own_id(source_id):
+		duck.own_shot()
+	return voice
 
 
 ## Plays `sound_name` in 2D (menu sounds, warnings, the target blip) on the bus `AudioBuses.bus_of_sound` gives it: `UI` for a
@@ -322,13 +329,13 @@ func apply_all_volumes() -> void:
 
 # A layout without a bus (a project from before M5-T03) gets it here, sending to Master.
 func _ensure_buses() -> void:
-	for bus: StringName in AudioBuses.NAMES:
+	for bus: StringName in AudioBuses.ALL:
 		if bus == AudioBuses.MASTER or AudioServer.get_bus_index(bus) >= 0:
 			continue
 		AudioServer.add_bus()
 		var index: int = AudioServer.bus_count - 1
 		AudioServer.set_bus_name(index, bus)
-		AudioServer.set_bus_send(index, AudioBuses.MASTER)
+		AudioServer.set_bus_send(index, AudioBuses.SFX if bus == AudioBuses.WORLD else AudioBuses.MASTER)
 
 
 func _on_setting_changed(key: StringName, value: Variant) -> void:
@@ -358,7 +365,7 @@ func _share_voices() -> void:
 ## target blip.
 func connect_combat(resolver: HitResolver, destruction: DestructionDirector, p_player: Combatant) -> void:
 	if resolver != null:
-		resolver.hit_resolved.connect(func(info: HitInfo) -> void: play(&"hit_hull", info.point, 0.0, randf_range(0.92, 1.08)))
+		resolver.hit_resolved.connect(_on_hit)
 	if destruction != null:
 		destruction.ship_destroyed.connect(func(c: Combatant, _info: HitInfo) -> void:
 			play(HullSounds.sound(HullSounds.hull_of(c), "death", &"explosion"), destruction.last_blast_position))
@@ -366,18 +373,22 @@ func connect_combat(resolver: HitResolver, destruction: DestructionDirector, p_p
 		destruction.player_destroyed.connect(func(_info: HitInfo) -> void:
 			if player.ship.flown_body() != player.ship:
 				return  # a capital's death is heard below
-			play(HullSounds.sound(HullSounds.hull_of(player), "death", &"explosion"), destruction.last_blast_position))
+			play(HullSounds.sound(HullSounds.hull_of(player), "death", &"explosion"), destruction.last_blast_position, 0.0, 1.0, 0,
+					player.ship.get_instance_id()))
 		destruction.capital_destroyed.connect(func(cap: CapitalBody, _info: HitInfo) -> void:
 			var hull: StringName = (cap as CapitalShip).type_id if cap is CapitalShip else &""
-			play(HullSounds.sound(hull, "death", &""), destruction.last_blast_position))
+			play(HullSounds.sound(hull, "death", &""), destruction.last_blast_position, 0.0, 1.0, 0, cap.get_instance_id()))
 		destruction.mine_exploded.connect(func(at: Vector3) -> void: play(&"mine_detonate", at))
 		_capitals.connect_to(destruction)
+		if destruction.world != null:
+			destruction.world.rebased.connect(func(_offset: Vector3) -> void: _ear_at = Vector2i(-1, -1))
 	follow_player(p_player)
 
 
 ## Makes `p_player` the ship the warnings and the target blip are for (the first spawn, and a change of ship, M10-T98).
 func follow_player(p_player: Combatant) -> void:
 	player = p_player
+	ranks.follow(player)
 	if player != null:
 		player.ship.targeting.target_changed.connect(func(id: int) -> void:
 			if id != TargetingSystem.NO_TARGET:
@@ -395,8 +406,9 @@ func watch_ship(combatant: Combatant) -> void:
 	if combatant.cannon != null and shot != &"":
 		# `shot_fired` sounds on both bolt paths; `projectile_fired` is silent for the AI cannons' rows (M4-T35).
 		var owner: int = combatant.get_instance_id()
+		var body: int = combatant.ship.flown_body().get_instance_id()
 		combatant.cannon.shot_fired.connect(func(_index: int, at: Vector3) -> void:
-			play_shot(shot, at, 0.0, GunSounds.jitter(), owner))
+			play_shot(shot, at, 0.0, GunSounds.jitter(), owner, body))
 	if combatant.ship.is_node_ready():
 		_watch_mounts(combatant)
 	else:
@@ -407,22 +419,23 @@ func watch_ship(combatant: Combatant) -> void:
 # A turret's shot sounds where it leaves the barrel (M5-T21), a missile where it hangs, as the hull names them.
 func _watch_mounts(combatant: Combatant) -> void:
 	var hull: StringName = HullSounds.hull_of(combatant)
+	var body: int = combatant.ship.flown_body().get_instance_id()
 	if combatant.missiles != null:
 		var weapon: String = combatant.missiles.weapon.resource_path.get_file().get_basename()
 		var owner: int = CapitalWeaponSounds.owner_of(combatant.get_instance_id(), weapon)  # apart from its guns' voice
 		combatant.missiles.launched.connect(func(at: Vector3, _left: int) -> void:
-			play_shot(HullSounds.gun(hull, weapon), at, 0.0, GunSounds.jitter(), owner))
+			play_shot(HullSounds.gun(hull, weapon), at, 0.0, GunSounds.jitter(), owner, body))
 	var shot: StringName = HullSounds.sound(hull, "turrets", &"turret_fire")
 	if shot == &"":
 		return
 	for mount: TurretMount in combatant.turrets:
-		var sound: Callable = _on_turret_fired.bind(shot, mount.get_instance_id())
+		var sound: Callable = _on_turret_fired.bind(shot, mount.get_instance_id(), body)
 		if not mount.shot_fired.is_connected(sound):
 			mount.shot_fired.connect(sound)
 
 
-func _on_turret_fired(at: Vector3, shot: StringName, mount_id: int) -> void:
-	play_shot(shot, at, 0.0, GunSounds.jitter(), mount_id)
+func _on_turret_fired(at: Vector3, shot: StringName, mount_id: int, body: int) -> void:
+	play_shot(shot, at, 0.0, GunSounds.jitter(), mount_id, body)
 
 
 ## Gives the station's defense grid its sounds (M7-T07): each kind's shot (`StationGrid.SOUND_NAME`, M10-T87) pitched and
@@ -446,49 +459,7 @@ func watch_grid(grid: StationGrid) -> void:
 ## grid battery's pulse at its pitch and level (M10-T13), at the muzzle for every pulse and at the meeting when a pulse takes
 ## a shot. What its launchers let go is `CapitalWeaponSounds`'.
 func watch_capital_guns(guns: CapitalGuns) -> void:
-	if guns == null:
-		return
 	_capitals.weapons.connect_guns(guns)
-	if not guns.shot_fired.is_connected(_on_capital_shot):
-		guns.shot_fired.connect(_on_capital_shot)
-	if not guns.pulse_fired.is_connected(_on_capital_pulse):
-		guns.pulse_fired.connect(_on_capital_pulse)
-		guns.pulse_met.connect(func(at: Vector3, _color: Color, weapon: String, ship_id: int) -> void:
-			_on_capital_pulse(at, weapon, ship_id))
-
-
-func _on_capital_shot(at: Vector3, weapon: String, ship_id: int) -> void:
-	var sound: StringName = HullSounds.gun(_capital_hull(ship_id), weapon)
-	if sound != &"" and not _in_a_clump(weapon, ship_id):
-		_capitals.weapons.shot(sound, at, GunSounds.volume_db(sound), GunSounds.jitter(), ship_id, ship_id)
-
-
-# Whether a shot of a raining battery (`WeaponSpec.uneven_clumps`) falls together with one of its ship's already heard: a clump is one sound.
-func _in_a_clump(weapon: String, ship_id: int) -> bool:
-	if not _rains.has(weapon):
-		var spec: WeaponSpec = WeaponSpec.of_weapon(StringName(weapon))
-		_rains[weapon] = spec != null and spec.uneven_clumps > 0
-	if not _rains[weapon]:
-		return false
-	var now: float = SimClock.now()
-	var last: float = _rain_heard.get(ship_id, -INF)
-	if absf(now - last) < CLUMP_S:
-		return true
-	_rain_heard[ship_id] = now
-	return false
-
-
-func _on_capital_pulse(at: Vector3, weapon: String, ship_id: int) -> void:
-	var kind: StationGrid.Kind = StationGrid.Kind.INTERCEPTOR
-	var sound: StringName = HullSounds.interceptor(_capital_hull(ship_id), weapon, StationGrid.SOUND_NAME[kind])
-	if sound != &"":
-		_capitals.weapons.shot(sound, at, StationGrid.SOUND_DB[kind], StationGrid.SOUND_PITCH[kind] * GunSounds.jitter(), ship_id, 0)
-
-
-# The catalogue type of the capital `ship_id`, &"" when it is gone or not a capital.
-func _capital_hull(ship_id: int) -> StringName:
-	var ship := instance_from_id(ship_id) as CapitalShip if ship_id != 0 and is_instance_id_valid(ship_id) else null
-	return ship.type_id if ship != null else &""
 
 
 func _on_grid_sound(at: Vector3, sound: StringName, volume_db: float, pitch: float, owner: int) -> void:
@@ -497,6 +468,31 @@ func _on_grid_sound(at: Vector3, sound: StringName, volume_db: float, pitch: flo
 
 func _on_grid_intercept(at: Vector3, _color: Color, sound: StringName, volume_db: float, pitch: float, owner: int) -> void:
 	_on_grid_sound(at, sound, volume_db, pitch, owner)
+
+
+# A hit is heard where it lands; one on the player's ship is her own sound, and its shooter an attacker.
+func _on_hit(info: HitInfo) -> void:
+	play(&"hit_hull", info.point, 0.0, randf_range(0.92, 1.08), 0, ranks.note_hit(info, player))
+
+
+# The ear moves once a tick and once a frame, and at once when the World was moved to a new origin under it.
+func _move_ear() -> void:
+	var now := Vector2i(Engine.get_process_frames(), Engine.get_physics_frames())
+	if now != _ear_at and is_inside_tree():
+		_ear_at = now
+		ear.follow(get_viewport().get_camera_3d(), player.ship if player != null and is_instance_valid(player.ship) else null)
+
+
+func _duck_world(delta: float) -> void:
+	var speaking: bool = _ui_voices.any(func(ui: AudioStreamPlayer) -> bool: return ui.playing and ui.bus != AudioBuses.UI)
+	duck.step(delta, speaking)
+	var index: int = AudioServer.get_bus_index(AudioBuses.WORLD)
+	if index >= 0:
+		AudioServer.set_bus_volume_db(index, duck.level_db)
+
+
+static func _is_capital(id: int) -> bool:
+	return id != 0 and is_instance_id_valid(id) and instance_from_id(id) is CapitalBody
 
 
 ## Engine voices granted now.
@@ -555,14 +551,6 @@ func _add_engine_voices(combatant: Combatant) -> void:
 	_engines.add_voices(combatant, combatant == player, loops, BUS)
 
 
-## Where the game is heard from: the camera, else the player's ship.
-func listener_position() -> Vector3:
-	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
-	if camera != null:
-		return camera.global_position
-	return player.ship.global_position if player != null and is_instance_valid(player.ship) else Vector3.ZERO
-
-
 func _sim() -> SimCore:
 	return SimCore.for_tree(get_tree()) if is_inside_tree() else null
 
@@ -579,15 +567,3 @@ func _update_warning(delta: float) -> void:
 	if _warn_in_s <= 0.0:
 		_warn_in_s = WARNING_INTERVAL_S
 		play_ui(&"warning_beep")
-
-
-# --- console ---------------------------------------------------------------------------------------------------------
-
-
-func _cmd_sfx(args: Dictionary) -> ConsoleResult:
-	var sound_name: StringName = StringName(args[&"name"])
-	if not has_sound(sound_name):
-		return ConsoleResult.failure("%s is not loaded (run scripts/gen_assets.sh, then import)" % sound_name)
-	var at: Vector3 = player.ship.global_position if player != null and is_instance_valid(player.ship) else Vector3.ZERO
-	play(sound_name, at)
-	return ConsoleResult.line("playing %s" % sound_name)

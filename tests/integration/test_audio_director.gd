@@ -1,6 +1,6 @@
 extends TestSteps
 ## AudioDirector (M2-T12, AC14): the generated sounds load and play headless without errors; a hit, a shot and an explosion
-## each make a sound; the 3D voice pool never exceeds 16 (the oldest voice is stolen); the hull warning repeats below 25 %;
+## each make a sound; no more than `VOICES` sounds play at once (the oldest of those alike gives way); the hull warning repeats below 25 %;
 ## `sfx_volume` sets the SFX bus; the console surface works. The engine voices (M5-T19) are in test_engine_audio.gd.
 
 var main: Main
@@ -30,8 +30,7 @@ func after_each() -> void:
 ## The 3D voices now playing `sound_name`.
 func _voices_playing(sound_name: StringName) -> Array[AudioStreamPlayer3D]:
 	var out: Array[AudioStreamPlayer3D] = []
-	for i: int in AudioDirector.VOICES:
-		var voice := main.audio.get_node("Voice%d" % i) as AudioStreamPlayer3D
+	for voice: AudioStreamPlayer3D in main.audio.voices.all():
 		if voice.playing and voice.stream != null and voice.stream.resource_path.get_file() == "%s.wav" % sound_name:
 			out.append(voice)
 	return out
@@ -47,7 +46,7 @@ func test_play_uses_a_voice_and_unknown_sounds_are_ignored() -> void:
 	assert_not_null(voice)
 	assert_true(voice.playing)
 	assert_eq(voice.global_position, Vector3(0.0, 0.0, -50.0))
-	assert_eq(voice.bus, AudioDirector.BUS)
+	assert_eq(voice.bus, AudioBuses.WORLD)
 	assert_eq(main.audio.voices_active(), 1)
 	assert_null(main.audio.play(&"no_such_sound", Vector3.ZERO))
 
@@ -56,32 +55,35 @@ func test_a_reused_voice_is_heard_at_its_new_sound_at_once() -> void:
 	# Physics interpolation is on: a voice moved to a new sound in a tick would be blended from where its last sound was (and,
 	# since M3-T14, from where a rebase left it) for the frames until the next tick.
 	await get_tree().physics_frame
-	var voice: AudioStreamPlayer3D = main.audio.play(&"pulse_fire", Vector3(0.0, 0.0, -50.0))
+	var voice: AudioStreamPlayer3D = main.audio.play(&"pulse_fire", Vector3(0.0, 0.0, -900.0))  # farther: it gives way first
 	await get_tree().process_frame
 	await get_tree().physics_frame  # inside a tick, as shots and hits are
 	var again: AudioStreamPlayer3D = null
-	for i: int in AudioDirector.VOICES:
+	for i: int in main.audio.voices.all().size():
 		again = main.audio.play(&"pulse_fire", Vector3(400.0, 0.0, 0.0))
 		if again == voice:
 			break
-	assert_eq(again, voice, "the same voice, stolen for the new sound")
+	assert_eq(again, voice, "the same voice, taken for the new sound")
 	await get_tree().process_frame
 	assert_almost_eq(voice.get_global_transform_interpolated().origin, Vector3(400.0, 0.0, 0.0), Vector3.ONE * 1e-3,
 			"heard where the new sound is, not on the way from the old one")
 
 
-func test_the_voice_pool_never_exceeds_sixteen_and_steals_the_oldest() -> void:
+func test_the_voice_pool_never_exceeds_its_count_and_the_oldest_gives_way() -> void:
 	var voices: Array[AudioStreamPlayer3D] = []
 	for i: int in 40:
-		voices.append(main.audio.play(&"main_burst", Vector3(float(i), 0.0, 0.0)))  # 4 s long: all still playing
+		voices.append(main.audio.play(&"main_burst", Vector3(float(39 - i) * 10.0, 0.0, 0.0)))  # 4 s long: all still playing, each nearer
 		assert_lte(main.audio.voices_active(), AudioDirector.VOICES, "after %d plays" % (i + 1))
 	assert_eq(main.audio.voices_active(), AudioDirector.VOICES)
 	var distinct: Dictionary = {}
 	for voice: AudioStreamPlayer3D in voices:
 		distinct[voice.get_instance_id()] = true
-	assert_eq(distinct.size(), AudioDirector.VOICES, "only 16 players exist")
-	assert_eq(voices[-1].global_position.x, 39.0, "the newest sound is the one playing")
-	assert_eq(voices[0], voices[16], "the first voice was stolen for the 17th sound")
+	assert_lte(distinct.size(), AudioDirector.VOICES + ShotVoices.SPARES, "no more players exist")
+	assert_eq(voices[-1].global_position.x, 0.0, "the newest sound is the one playing")
+	var first_of_all: AudioStreamPlayer3D = voices[40 - AudioDirector.VOICES]
+	assert_false(main.audio.voices.tails.is_fading(main.audio.voices.all().find(first_of_all)), "the newest play on")
+	assert_true(main.audio.voices.tails.is_fading(main.audio.voices.all().find(voices[40 - AudioDirector.VOICES - 1])), "the one before them fades")
+	assert_null(main.audio.play(&"main_burst", Vector3(3000.0, 0.0, 0.0)), "one farther off than all that play takes no voice")
 
 
 func test_a_voice_that_finished_is_reused_before_stealing() -> void:
@@ -115,7 +117,7 @@ func test_a_shot_beyond_earshot_takes_no_voice() -> void:
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	assert_not_null(camera, "the main scene has a camera")
 	var near: Vector3 = camera.global_position + Vector3(0.0, 0.0, -500.0)
-	var far: Vector3 = camera.global_position + Vector3(0.0, 0.0, -(ShotCull.SOUND_RANGE_M + 500.0))
+	var far: Vector3 = camera.global_position + Vector3(0.0, 0.0, -(SoundReach.SILENT_M + 500.0))
 	var played: int = main.audio.times_played(&"raider_fire")
 	var culled: int = main.audio.shots_culled
 	assert_not_null(main.audio.play_shot(&"raider_fire", near, -13.0))
@@ -173,18 +175,13 @@ func test_a_mine_blast_plays_its_own_sound_at_the_pitch_it_was_made() -> void:
 	assert_eq(voices[0].pitch_scale, 1.0)
 
 
-func test_a_capitals_blast_carries_farther_on_its_voice_and_the_voice_is_a_shots_again_after() -> void:
+func test_a_capitals_blast_is_heard_in_full_3_km_off() -> void:
 	var at := Vector3(0.0, 0.0, -3000.0)
 	var voice: AudioStreamPlayer3D = main.audio.play(&"explosion_capital", at)
 	assert_not_null(voice, "loaded")
 	if voice == null:
 		return
-	assert_eq(voice.unit_size, SoundMix.UNIT_SIZE_M[&"capital_blast"])
-	assert_eq(voice.volume_db, SoundMix.level_db(&"explosion"), "no louder than a fighter's blast")
-	assert_gt(voice.max_distance, 3000.0, "not cut off at 3 km")
-	# Every voice plays next, the capital's too: each is a shot's again.
-	for i: int in AudioDirector.VOICES:
-		assert_eq(main.audio.play(&"explosion", at).unit_size, SoundMix.UNIT_SIZE_M[&"shot"], "voice %d" % i)
+	assert_almost_eq(HeardLevel.of(voice, main.audio.ear.camera_distance_to(at)), SoundMix.level_db(&"explosion"), 0.1, "as a fighter's blast")
 
 
 func test_a_new_selection_blips_and_clearing_it_does_not() -> void:
@@ -243,12 +240,14 @@ func test_a_ships_next_shot_fades_its_last_one_out() -> void:
 	var level: float = second.volume_db
 	main.audio._process(ShotTails.FADE_S * 0.5)
 	assert_lt(first.volume_db, level - 5.0, "the tail is falling")
-	assert_eq(second.volume_db, level, "the new shot plays at full level")
+	var two_db: float = main.audio.voices.crowds[ShotVoices.Crowd.SMALL].level_db
+	assert_between(two_db, SoundCrowd.level_for(2.0), 0.0, "two ships firing are each a little softer")
+	assert_almost_eq(second.volume_db, level + two_db, 1e-3, "the new shot plays at its level")
 	main.audio._process(ShotTails.FADE_S)
 	assert_false(first.playing, "the tail is gone within the fade")
 	assert_true(second.playing)
 	assert_true(other.playing, "another ship's shot rings on")
-	assert_eq(other.volume_db, level)
+	assert_almost_eq(other.volume_db, second.volume_db, 1e-3)
 
 
 func test_a_cannon_firing_again_fades_its_last_shot() -> void:
@@ -270,7 +269,6 @@ func test_a_capital_gun_plays_its_size_of_the_shot_and_a_ship_is_one_voice() -> 
 	assert_eq(voices.size(), 1)
 	assert_eq(voices[0].volume_db, SoundMix.level_db(&"gun_heavy") + GunSounds.volume_db(&"gun_heavy"))
 	assert_eq(voices[0].max_db, voices[0].volume_db, "and may be as loud as that")
-	assert_eq(voices[0].unit_size, SoundMix.UNIT_SIZE_M[&"capital_weapon"], "heard as far as a capital's other weapons")
 	assert_between(voices[0].pitch_scale, 0.96, 1.04, "a little off its pitch")
 	var railgun: int = main.audio.times_played(&"gun_railgun")
 	guns.shot_fired.emit(Vector3(0.0, 0.0, -80.0), "ea_railgun", 4242)

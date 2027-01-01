@@ -241,8 +241,11 @@ func _open(point: JumpVortex, xform: Transform3D, direction: JumpVortex.Directio
 	if now - _sound_window_s >= 1.0:
 		_sound_window_s = now
 		_sounds = 0
-	point.muted = _sounds >= SOUND_VOICES
-	_sounds += 0 if point.muted else 1
+	var audio: AudioDirector = AudioDirector.of(self)
+	var own: bool = audio != null and opener != null and audio.ranks.is_own_id(opener.get_instance_id())
+	var near: bool = audio == null or audio.hears(world.to_global(xform.origin) if world != null else xform.origin)
+	point.muted = _sounds >= SOUND_VOICES and near and not own  # one too far to hear takes none of the voices
+	_sounds += 1 if near and not point.muted else 0
 	var by_rule: bool = hold_s < 0.0
 	if by_rule:
 		hold_s = VortexTiming.POINT_HOLD_S if opener != null else VortexTiming.DEFAULT_HOLD_S

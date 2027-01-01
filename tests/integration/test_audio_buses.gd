@@ -37,6 +37,7 @@ func test_the_layout_file_defines_all_four() -> void:
 	assert_eq(layout.get("bus/1/name"), &"SFX")
 	assert_eq(layout.get("bus/2/name"), &"UI")
 	assert_eq(layout.get("bus/3/name"), &"Comms")
+	assert_eq([layout.get("bus/4/name"), layout.get("bus/4/send")], [&"World", &"SFX"], "the other ships', inside SFX")
 
 
 func test_the_buses_start_at_their_settings() -> void:
@@ -101,10 +102,10 @@ func test_a_reused_voice_takes_the_bus_of_its_new_sound() -> void:
 	assert_eq(voice.bus, &"UI", "a voice that carried radio last time now carries a menu sound")
 
 
-func test_three_d_voices_stay_on_sfx() -> void:
+func test_the_worlds_sounds_play_on_the_world_bus() -> void:
 	var voice: AudioStreamPlayer3D = audio.play(&"pulse_fire", Vector3.ZERO)
 	assert_not_null(voice)
-	assert_eq(voice.bus, &"SFX")
+	assert_eq(voice.bus, AudioBuses.WORLD, "nobody's: not the player's own")
 
 
 func test_master_ends_in_a_limiter_so_the_mix_never_clips() -> void:

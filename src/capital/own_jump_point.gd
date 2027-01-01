@@ -441,6 +441,8 @@ func _go_away(near_too: bool) -> void:
 	if _leave != null:
 		wing.take_rest(_leave.crew(), ship, point, near_too)
 	call.settle(near_too)
+	if point.is_active():
+		point.sound_shut()
 	services.gates.cover = 1.0
 	_enter(Stage.AWAY)
 

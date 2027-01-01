@@ -70,6 +70,11 @@ func _fade(voice: int, fade_s: float) -> void:
 	_length[voice] = fade_s
 
 
+## `voice`'s sound fades out: another takes its place.
+func fade(voice: int) -> void:
+	_fade(voice, FADE_S)
+
+
 ## Voices fading now (tests, console).
 func fading_count() -> int:
 	var n: int = 0

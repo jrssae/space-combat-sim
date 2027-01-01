@@ -116,7 +116,7 @@ from about 350 to about 100 us a frame and the paint from about 400 to about 110
 ```
 ShotCull                 FLASH_RANGE_M 2500, SOUND_RANGE_M 3000; listener(node) = the camera; within(from, at, range)
 MuzzleFlashPool.trigger  skips (and counts in `culled`) a flash whose ship is beyond FLASH_RANGE_M of the camera
-AudioDirector.play_shot  skips (`shots_culled`) a gun or turret shot beyond SOUND_RANGE_M; takes no voice
+AudioDirector.play_shot  skips (`shots_culled`) a gun or turret shot past `SoundReach.SILENT_M` (8 km); takes no voice
 MuzzleFlashPool          a ring of CAPACITY slots: head, span, dead slots until the head passes, `_lit` counter
 ```
 
