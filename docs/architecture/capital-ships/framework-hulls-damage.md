@@ -346,9 +346,9 @@ src/ai/tier_director.gd             a disabled capital demoted as a hulk row; ma
   pooled fireballs, drawn only. The first step runs inside the death itself: its
   `HitInfo` carries that blast (`set_blast`).
 - **Chunks.** A `CapitalChunk` is a `RigidBody3D` of its section's share of the ship's mass, drawing its chunk's mesh on its
-  piece's maps with its section's collision shapes, zero damping, the frame's pull once a second. Once it may leave it flies on the wreck's motion at
-  its centre, kicked and tumbling. Sister chunks never collide. Ships meet chunks in Jolt only (no hits or
-  ram damage); pilots avoid them. Past `chunks_max` the oldest wreck's are freed. A death in the low-attention tier leaves no bodies.
+  piece's maps with its section's collision shapes, zero damping, the frame's pull once a second. Once free it flies on the wreck's motion at
+  its centre, kicked and tumbling. Sisters never collide. Ships meet them in Jolt only; pilots avoid all.
+  Held, they meet only fighters (`HELD_WRECK`). Past `chunks_max` the oldest wreck's are freed. A death in the low-attention tier leaves no bodies.
 - **What holds together.** Before its chunks are closed a hull's faces are dealt out again (`core/chunk_groups.py`): a part that
   stands apart from its chunk goes to the one it touches most; one as large as the rest (an engine of a pair) is a fragment of its section; the `SHELLS` break up. In `chunks[]`, `fragments` are the bodies a section leaves besides its first
   (`mesh`, `offset`, `share` of its mass), `shapes` the collision shapes a body takes, by section, and `rides` the body that carries a

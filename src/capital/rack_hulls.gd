@@ -97,7 +97,7 @@ func bring_in(xform: Transform3D, velocity: Vector3) -> CapitalShip:
 
 ## `hull` is on its rack: out of play until the next sortie.
 func put_away(hull: CapitalShip) -> void:
-	_stow(hull)
+	stow(hull)
 	_ready.append(hull)
 
 
@@ -136,7 +136,7 @@ func _take_spent() -> void:
 		var hull: Variant = entry["hull"]
 		if not (hull as CapitalShip).visible and SimClock.now() - float(entry["at_s"]) >= SPENT_S:
 			_spent.erase(entry)
-			_stow(hull as CapitalShip)
+			stow(hull as CapitalShip)
 			_ready.append(hull as CapitalShip)
 			ShipPool.renew((hull as CapitalShip).targetable)  # one that came home is still the same ship, this is not
 			return
@@ -152,7 +152,7 @@ func _build() -> CapitalShip:
 	built += 1
 	hull.tier_exempt = true
 	world.spawn(hull, world.to_universe(_carrier.global_position), Basis.IDENTITY, _carrier.get_parent() as Node3D)
-	_stow(hull)
+	stow(hull)
 	JumpCalls.tell(hull, false)  # it leaves with its carrier, not after whoever calls
 	var link: Callable = func(_info: HitInfo = null) -> void: _on_lost.call(hull)
 	_links[hull] = link
@@ -174,7 +174,8 @@ func _free_name() -> String:
 	return found
 
 
-static func _stow(hull: CapitalShip) -> void:
+## `hull` is out of play, and out of sight.
+static func stow(hull: CapitalShip) -> void:
 	hull.stow()
 	hull.linear_velocity = Vector3.ZERO
 	hull.angular_velocity = Vector3.ZERO

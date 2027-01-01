@@ -34,11 +34,13 @@ func test_every_capital_beam_in_the_loadouts_has_a_spec_with_its_numbers() -> vo
 		assert_eq(spec.burst_shots, int(row.get("barrels", 1)), id)
 		assert_eq(spec.weapon_trait, StringName(str(row.get("trait", ""))), id)
 		var rate: float = 40.0 if spec.is_against_fighters() else (3.0 if sustained else 4.0)
+		if spec.role == &"dual":
+			rate = 25.0  # a light pod that follows a fighter too
 		if spec.beam_gather_width_m > 0.0:
 			rate = 45.0  # it starts at a point between its hull's prongs: no turret to turn
 		assert_eq(spec.turret_traverse_deg_s, rate, "%s turns at its kind's rate" % id)
 		assert_gt(spec.beam_charge_s, 0.0, id)
-	assert_eq(count, 19, "every capital beam kind of every faction (the Nova has none, Q71; the Brakiri none, Q56)")
+	assert_eq(count, 20, "every capital beam kind of every faction (the Nova has none, Q71; the Brakiri none, Q56)")
 
 
 func test_only_a_beam_its_hulls_loadout_lists_is_held() -> void:

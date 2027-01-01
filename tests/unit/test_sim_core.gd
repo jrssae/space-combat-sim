@@ -95,7 +95,7 @@ const CAPITAL_INTERCEPT_USE_ALLOWED: Array[String] = ["use std::collections::", 
 		"use crate::round_pace::", "use crate::capital_far_fire::", "use crate::capital_gun_arcs as arcs;", "use crate::capital_gun_kernels::", "use crate::intercept_kernels::",
 		"use crate::rows::", "use crate::sweep_cells::", "use crate::turret_kernels", "use crate::v3::", "use crate::capital_targets::"]
 ## The docking kernel (M10-T19): held to the kernels' rules; its shell (`dock_rows.rs`) is what GDScript reaches.
-const DOCK_KERNEL_FILES: Array[String] = ["res://native/src/dock_kernels.rs", "res://native/src/dock_kernels/lane.rs", "res://native/src/dock_kernels/ahead.rs"]
+const DOCK_KERNEL_FILES: Array[String] = ["res://native/src/dock_kernels.rs", "res://native/src/dock_kernels/lane.rs", "res://native/src/dock_kernels/ahead.rs", "res://native/src/off_hull.rs"]
 const DOCK_KERNEL_USER: String = "res://native/src/dock_rows.rs"
 const DOCK_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::v3::", "use lane::", "use super::{", "use crate::hull_ahead::", "use crate::rows::Rows;"]
 ## Which hulls a blast touches, held to the kernels' rules. The shell (`blast_rows.rs`) is what GDScript reaches.
@@ -104,11 +104,11 @@ const BLAST_KERNEL_USER: String = "res://native/src/blast_rows.rs"
 const BLAST_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::rows::", "use crate::surface::", "use crate::v3::"]
 const CAPITAL_TARGETS_FILE: String = "res://native/src/capital_targets.rs"  # what the beams' and the guns' mounts take for a target
 ## The capital beams, held to the kernels' rules; the shell (`beam_rows.rs`) is what GDScript reaches.
-const BEAM_KERNEL_FILES: Array[String] = ["res://native/src/beam_kernels.rs", "res://native/src/beam_kernels/bay_lane.rs", "res://native/src/beam_kernels/burning.rs", "res://native/src/beam_kernels/hold.rs", "res://native/src/beam_kernels/piloted.rs", "res://native/src/keep_clear.rs"]
+const BEAM_KERNEL_FILES: Array[String] = ["res://native/src/beam_kernels.rs", "res://native/src/beam_kernels/bay_lane.rs", "res://native/src/beam_kernels/burning.rs", "res://native/src/beam_kernels/hold.rs", "res://native/src/beam_kernels/piloted.rs", "res://native/src/beam_kernels/pod.rs", "res://native/src/keep_clear.rs"]
 const BEAM_KERNEL_USER: String = "res://native/src/beam_rows.rs"
 const BEAM_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::rows::", "use crate::surface::",
 		"use crate::crossing_kernels::", "use crate::friend_lane::", "use crate::on_trigger::", "use crate::stealth;", "use crate::v3::", "use super::{", "use hold::", "use bay_lane::",
-		"use godot::builtin::Vector3;", "use crate::station_target::", "use crate::capital_targets::", "use crate::keep_clear::", "use super::*;"]
+		"use crate::capital_gun_arcs::", "use crate::turret_kernels as tk;", "use godot::builtin::Vector3;", "use crate::station_target::", "use crate::capital_targets::", "use crate::keep_clear::", "use super::*;"]
 ## The check for friends in a capital's line of fire, which the gun and beam kernels ask, and the guns' side of it.
 ## A guided round's speed and turn through its life, for the launchers, the far ships' rounds and whoever aims at one.
 const ROUND_PACE_FILE: String = "res://native/src/round_pace.rs"
@@ -177,10 +177,10 @@ const CAPITAL_BRAIN_FILES: Array[String] = ["res://native/src/capital_helm.rs", 
 		"res://native/src/capital_brain/attitude.rs", "res://native/src/capital_brain/targets.rs", "res://native/src/capital_brain/aim.rs",
 		"res://native/src/capital_brain/launch.rs", "res://native/src/capital_brain/rocks.rs", "res://native/src/capital_brain/apart.rs",
 		"res://native/src/capital_brain/clear_shot.rs", "res://native/src/capital_brain/stations.rs", "res://native/src/capital_brain/points.rs", "res://native/src/capital_brain/retreat.rs",
-		"res://native/src/capital_brain/fields.rs", "res://native/src/capital_brain/gaps.rs", "res://native/src/capital_brain/bends.rs", "res://native/src/capital_brain/steady.rs", "res://native/src/capital_brain/bystanders.rs", "res://native/src/capital_brain/bystanders/line.rs", "res://native/src/brain_behaviours/capital_run.rs"]
+		"res://native/src/capital_brain/fields.rs", "res://native/src/capital_brain/gaps.rs", "res://native/src/capital_brain/bends.rs", "res://native/src/capital_brain/steady.rs", "res://native/src/capital_brain/bystanders.rs", "res://native/src/capital_brain/bystanders/line.rs", "res://native/src/capital_brain/own_carrier.rs", "res://native/src/brain_behaviours/capital_run.rs"]
 const CAPITAL_BRAIN_USE_ALLOWED: Array[String] = ["use crate::stealth;", "use std::sync::Arc;", "use std::cell::Cell;", "use std::f64::consts::", "use godot::builtin::Vector3;",
 		"use godot::builtin::{Basis, Vector3};", "use crate::brain_maths::", "use crate::capital_helm::", "use crate::rows::",
-		"use crate::friend_lane::", "use crate::keep_out::", "use crate::surface::", "use crate::surface;", "use crate::v3::", "use crate::capital_brain::", "use crate::kernels::contact::",
+		"use crate::friend_lane::", "use crate::keep_out::", "use crate::off_hull::", "use crate::surface::", "use crate::surface;", "use crate::v3::", "use crate::capital_brain::", "use crate::kernels::contact::",
 		"use crate::kernels::pilot::", "use super::", "use crate::prey;", "use crate::station_target::", "use crate::station_target;", "use crate::turret_kernels::AimPoint;"]
 ## The engine voices' ship query (M5-T28): the ships near the listener from the rows, held to the kernels' rules; it imports
 ## the row tables and the vector maths only. The shell (`voice_rows.rs`) is what reaches it.

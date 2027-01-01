@@ -37,11 +37,14 @@ carries this; the paint has no highlight in it.
 
 ## Guns
 
-One steady blue-green beam from the snout, as strong as six (Q264, Q287), and twelve pulse guns in six pods; no light guns.
+One steady blue-green beam from the snout, as strong as six (Q264, Q287), and six pods that each fire a smaller one from two barrels (Q732); no light guns.
 
 - **Beam.** `drakh_beam`: sustained, 150 a second for 4 s of every 8, 8 km, 12 m wide as drawn (Q690), swinging 30 degrees off the bow.
   Its mouth sees a clear cone of 34 degrees, and no pod can come ahead of it.
-- **Pods.** `drakh_pulse`, two barrels a pod. Each pod turns as a whole about the line its neck comes in along (up for the bow and
+- **Pods.** `drakh_pod_beam`, the raiders' beam in small: 19.5 a second for 1.5 s in every 3.3 s (8.9 a second over the cycle, as the bolts it replaced),
+  4 km, against fighters and capitals alike, the same colors and traveling pulses, 7 m wide over both barrels. A pod is a housing (`gun_houses`) its beam
+  rides on. It turns 25 and tilts 20 degrees a second, takes only what its arc reaches with the hull out of the way (`beam_kernels/pod.rs`), and fires by itself
+  on a pilot's ship too. Each pod turns as a whole about the line its neck comes in along (up for the bow and
   upper stern pods, off the ship's side for the lower stern pods, which sit on the ends of side arms) and its two barrels tilt on
   a pin in its nose (`parts/drakh_carrier_guns.py`, `docs/architecture/capital-ships/turning-guns.md`). One model serves both
   sides, so the barrels lie in the pod's middle plane and along it; the model's upper stern barrels stand 19 m off it and 10
@@ -58,7 +61,8 @@ Free of the hull over 99 % (bow), 99.7 % (upper stern) and 89 % (lower stern, wh
 ## Fighters
 
 Forty Drakh raiders (Q264, Q318; `drakh_raider`, 200 x 102 x 97 m), one a recess: cradle `cradle_<row>_<column>` holds its raider
-nose to the bow and 8 degrees nose down, its middle 55 m under the skin; it drops straight down and comes back from 260 m below. Four are out at once unless a fleet or scenario says otherwise (`out_at_once`); the others
+nose to the bow and 8 degrees nose down, its middle 55 m under the skin; it drops straight down and comes back from 260 m below. Each row of five is a wing, eight in all (Q732). A pilot sends as many as they like; they form up on both flanks below the keel; a captain sends one wing at
+a time unless a fleet or scenario says otherwise (`out_at_once`). The others
 hang in sight, each its far mesh ([carriers launch and recover](../../architecture/capital-ships/carrier-launch.md) "Warships on racks").
 
 ## Game data
@@ -66,7 +70,9 @@ hang in sight, each its far mesh ([carriers launch and recover](../../architectu
 - `assets/ships/drakh_carrier.tres`: 4.85e9 kg, hull 24 000, gravitic drive with no plume (the arms' inner faces are its `drive` surface,
   painted as at full thrust; coasting shows 0.085 of it). `data/capitals/handling.json` gives
   it 3 m/s² ahead and at most 6 degrees a second, which it takes 6 s to reach: half a turn lasts 38 s. Only the Explorer is as cumbersome. It opens its own jump points and fits no gate (Q67).
-- `data/capitals/loadouts.json`: 1 `drakh_beam`, 6 `drakh_pulse` (two barrels each), 40 `drakh_raider`.
+- `data/capitals/loadouts.json`: 1 `drakh_beam`, 6 `drakh_pod_beam`, 40 `drakh_raider`.
+- Balance (`tests/balance/fights.json`, five places each): alone against an Omega and against a Narn platform the pods changed nothing. With her raiders against two
+  Omegas (`N10r`) she still loses in about 160 s, and leaves them 78% of their hull where four raiders and a 30 s pause left them 96%.
 - Damage sections: bow (bridge, 0.26), belly (hangar, 0.30), stern (reactor, 0.20), arm_r and arm_l (engine, 0.12 each).
 
 ## Budgets

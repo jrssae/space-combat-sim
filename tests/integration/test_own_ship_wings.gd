@@ -201,7 +201,7 @@ func test_only_hulls_with_wings_show_them() -> void:
 	await _start(ShipCatalog.PLAYER_TYPE)
 	var with_wings: Dictionary[StringName, int] = {&"ea_omega": 4, &"ea_nova": 2, &"ea_hyperion": 1, &"ea_warlock": 2, &"minbari_sharlin": 3, &"isa_whitestar": 1,
 			&"narn_gquan": 4, &"ea_explorer": 2, &"drazi_stormfalcon": 2, &"isa_victory": 2, &"vorlon_heavy_cruiser": 1,
-			&"shadow_battlecrab": 1, &"shadow_battlecrab_1500": 2, &"shadow_battlecrab_2000": 3, &"drakh_carrier": 1,
+			&"shadow_battlecrab": 1, &"shadow_battlecrab_1500": 2, &"shadow_battlecrab_2000": 3, &"drakh_carrier": 8,
 			&"raider_strike_carrier": 2, &"varn_exile": 1}
 	for type: StringName in FreeFlightShips.types():
 		if not ShipCatalog.is_capital(type):
@@ -214,6 +214,29 @@ func test_only_hulls_with_wings_show_them() -> void:
 		assert_eq(CapitalStatus.wing_rows(WingPage.states(own)).size(), with_wings.get(type, 0), "%s: a row a wing" % type)
 		assert_eq(_exec("shipcmd wings form").ok, false, "none out, or none at all")
 	assert_push_error_count(0)
+
+
+## Only a fighter in the ship's own hands may touch it: once let go it flies into its hull as into any other.
+func test_a_launched_fighter_passes_through_no_carrier() -> void:
+	await _start(ShipCatalog.PLAYER_TYPE)
+	var looked: int = 0
+	for type: StringName in FreeFlightShips.types():
+		if not ShipCatalog.is_capital(type):
+			continue
+		main.ship_swap.swap_to(type)
+		await _ticks(3)
+		cap = (main.ship as FlownCapital).capital
+		wings = cap.hangar.wings if cap.hangar != null else null
+		if wings == null or wings.launch(0) == 0:
+			continue
+		await _fly(90.0, func() -> bool: return int(wings.state(0)["out"]) > 0 and _launched())
+		await _fly(20.0, func() -> bool: return false)
+		var flown: Array = main.ships.alive().filter(wings.flies)
+		assert_gt(flown.size(), 0, "%s: some are out" % type)
+		for c: Combatant in flown:
+			assert_does_not_have(c.ship.get_collision_exceptions(), cap, "%s: %s" % [type, c.ship.name])
+			looked += 1
+	gut.p("%d fighters looked at" % looked)
 
 
 func test_in_a_fighter_the_keys_and_the_ring_are_its_own_wings() -> void:

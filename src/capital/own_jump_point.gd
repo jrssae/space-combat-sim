@@ -295,9 +295,8 @@ func step_player(delta: float) -> FlightCommand:
 				return null
 			return FlightCommand.new() if VortexTransits.carries(services.world, ship) else _run_in()
 		Stage.HOLD:
-			var waits: bool = _leave != null and not _leave.pending().is_empty() and point.is_active() and stage_s < HOLD_MOST_S
-			waits = waits or call.is_pending() and stage_s < HOLD_MOST_S
-			if not waits and stage_s >= GateJump.RING_HOLD_S:
+			var waits: bool = _leave != null and not _leave.pending().is_empty() and point.is_active() or call.is_pending() or RackJump.of(ship).is_pending()
+			if stage_s >= GateJump.RING_HOLD_S and (not waits or stage_s >= HOLD_MOST_S):
 				_go_away(false)
 		Stage.AWAY:
 			if stage_s >= GateJump.AWAY_S:
@@ -427,8 +426,7 @@ func _on_through(_body: Node3D) -> void:
 func _through() -> void:
 	if ship.hangar != null:
 		ship.hangar.take_in_held()
-	if WarshipRacks.of(ship) != null:
-		WarshipRacks.of(ship).part(true)
+	RackJump.of(ship).part()
 	var seat: Ship = services.ship
 	seat.reset_to(Transform3D(seat.global_basis, point.true_frame() * Vector3(0.0, 0.0, JumpgateHost.PARK_BEHIND_M)))
 	seat.set_away(true)
@@ -440,6 +438,7 @@ func _through() -> void:
 func _go_away(near_too: bool) -> void:
 	if _leave != null:
 		wing.take_rest(_leave.crew(), ship, point, near_too)
+	RackJump.of(ship).settle(near_too)
 	call.settle(near_too)
 	if point.is_active():
 		point.sound_shut()
@@ -471,6 +470,7 @@ func _come_back() -> void:
 			point.let_off(c.ship)  # left behind near its mouth: they keep clear, and it kills none of them
 	VortexTransits.attach(world).begin_arrival(ship, point, xform.origin, velocity, true)
 	wing.bring_out(point, velocity)
+	RackJump.of(ship).bring_out(point, xform, velocity)
 	call.escort.bring_out(point, ahead_m, velocity)
 	_enter(Stage.ARRIVING)
 	_shots.way_out(point, ship)
@@ -505,6 +505,7 @@ func _lost() -> void:
 
 func _put_back() -> void:
 	wing.put_back(point)
+	RackJump.of(ship).put_back()
 	call.escort.put_back(point, services.world.rest_velocity())
 
 

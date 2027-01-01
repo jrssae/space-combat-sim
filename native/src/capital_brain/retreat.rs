@@ -10,7 +10,7 @@
 use godot::builtin::{Basis, Vector3};
 
 use super::attitude::{nose, unit_or};
-use super::{CapitalJob, CapitalSpec, Course, ROLE_AC, ROLE_DUAL, ignored, is_warship_row};
+use super::{CapitalJob, CapitalSpec, Course, ROLE_AC, ROLE_DUAL, Status, Tuning, ignored, is_warship_row};
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, Rows};
 use crate::v3::{add, col_a, cross, dot, length, length_squared, rotated, scale, sub};
 
@@ -83,3 +83,10 @@ pub fn disarmed(spec: &CapitalSpec) -> bool {
     let mut heavy = spec.mounts.iter().filter(|m| (m.role == ROLE_AC || m.role == ROLE_DUAL) && m.dps > 0.0).peekable();
     heavy.peek().is_some() && heavy.all(|m| !m.works || m.dry)
 }
+/// Whether a capital should withdraw (D12.10): hull under its share, reactor under its share, or every main engine lost.
+pub fn withdraw_due(status: &Status, hull: f64, t: &Tuning) -> bool {
+    (hull >= 0.0 && hull < t.withdraw_hull)
+        || status.reactor < t.withdraw_reactor
+        || (status.engines_total > 0 && status.engines_live == 0)
+}
+

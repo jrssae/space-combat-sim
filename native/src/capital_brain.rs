@@ -50,6 +50,7 @@ pub mod bystanders;
 mod gaps;
 mod launch;
 pub mod on_post;
+pub mod own_carrier;
 pub mod points;
 pub mod retreat;
 pub mod rocks;
@@ -375,6 +376,8 @@ pub struct Status {
     /// Its captain breaks off: it will not live through this fight (`CapitalRetreat`). A ship that runs does it at `run_mps`.
     pub break_off: bool,
     pub run_mps: f64,
+    /// The carrier whose racks it left (0 none) with that one's hull: it keeps out of the ball the hull can sweep.
+    pub carrier: own_carrier::Own,
     /// Its place in a fleet that runs in as a line, on orders.
     pub line: Option<bystanders::line::Line>,
 }
@@ -396,6 +399,7 @@ impl Default for Status {
             ordered_out: false,
             break_off: false,
             run_mps: 150.0,
+            carrier: Default::default(),
             line: None,
         }
     }
@@ -571,6 +575,7 @@ pub fn think_all<F: Fn(i64) -> i64>(job: &mut CapitalJob, rows: &Rows, row_of: F
                 off_bystanders(job, k, rows, &row_of, r, &mut answer);
             }
         }
+        own_carrier::keep_out(job, k, rows, &row_of, r, origin, period, &mut answer);
         answer.memory.gives_way = answer.memory.gives_way.or_else(|| bystanders::line::keep_clear(job, k, rows, &row_of));
         job.answers.push(answer);
     }
@@ -630,7 +635,7 @@ fn think_one<F: Fn(i64) -> i64>(
     let own_v = add(rows.velocities[r], job.rest);
     // The state: orders first, then a withdraw, an escort's screen, a fight, else it holds its course.
     let disarmed = retreat::disarmed(spec);
-    let due = withdraw_due(&e.status, rows.hull_fraction[r], t) || e.status.break_off || disarmed;
+    let due = retreat::withdraw_due(&e.status, rows.hull_fraction[r], t) || e.status.break_off || disarmed;
     let can_leave = e.status.exit != EXIT_NONE || disarmed; // with nothing to fight with it runs, way out or none
     memory.leaving &= can_leave; // no way out: it fights on, and only new damage sends it out later
     let wants_out = e.status.ordered_out || due || memory.leaving;
@@ -929,13 +934,6 @@ fn order_events(before: &Memory, after: &Memory) -> u8 {
     } else {
         0
     }
-}
-
-/// Whether a capital should withdraw (D12.10): hull under its share, reactor under its share, or every main engine lost.
-pub fn withdraw_due(status: &Status, hull: f64, t: &Tuning) -> bool {
-    (hull >= 0.0 && hull < t.withdraw_hull)
-        || status.reactor < t.withdraw_reactor
-        || (status.engines_total > 0 && status.engines_live == 0)
 }
 
 // Whether row `c` is there and no wreck: nobody screens one.

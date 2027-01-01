@@ -22,7 +22,6 @@ importing this folder; the game plays the built copies in `assets/generated/sfx_
 | `cobra_bay_doors_open` | Cobra bay: doors open | A clip of the show |
 | `cobra_bay_fighter_launch` | Cobra bay: fighter launches | A clip of the show |
 | `drakh_beam` | Drakh beams | A clip of the show |
-| `drakh_pulse_gun` | Drakh pulse guns | A clip of the show |
 | `drazi_beam` | Drazi beams | A clip of the show |
 | `earth_beam` | Earth beam weapon | A clip of the show |
 | `engine_capital_burning` | Burning capital ship engines | Made from the game's own `main_burst` |

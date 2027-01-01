@@ -209,6 +209,7 @@ func test_a_rock_crushes_what_is_in_its_way_at_sixty_ticks_and_at_thirty() -> vo
 		assert_eq(by, [ship.get_instance_id()] as Array[int], "for the thrower's account")
 		assert_false(ship.damageable.hull.destroyed, "the thrower is whole")
 		foe.queue_free()
+		DebugConsole.registry.execute("wrecks clear")  # the next one is put where this one broke up
 		await _ticks(2)
 
 

@@ -46,7 +46,7 @@ const UI_SOUND_NAMES: Array[StringName] = [&"radio_open", &"radio_close"]
 const PICK_DIR: String = "res://assets/generated/sfx_picks"
 const PICK_NAMES: Array[StringName] = [
 		&"claw_grip", &"claw_release", &"cobra_bay_arm_retracts", &"cobra_bay_doors_close", &"cobra_bay_doors_open",
-		&"cobra_bay_fighter_launch", &"drakh_beam", &"drakh_pulse_gun", &"drazi_beam", &"earth_beam", &"engine_capital_burning",
+		&"cobra_bay_fighter_launch", &"drakh_beam", &"drazi_beam", &"earth_beam", &"engine_capital_burning",
 		&"engine_falkosi", &"engine_frazi", &"engine_freighter", &"engine_gravitic_large", &"engine_gravitic_medium",
 		&"engine_gravitic_small", &"engine_maneuvering_jets", &"engine_minbari_fighter", &"engine_raider_fighter",
 		&"engine_sentri", &"engine_shadow_battlecrab", &"engine_shadow_fighter", &"engine_shuttle",

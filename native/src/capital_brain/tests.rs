@@ -638,12 +638,12 @@ fn reactor_and_engines_also_send_it_home() {
         engines_total: 2,
         ..Default::default()
     };
-    assert!(!withdraw_due(&s, 0.9, &t));
+    assert!(!retreat::withdraw_due(&s, 0.9, &t));
     s.reactor = 0.4;
-    assert!(withdraw_due(&s, 0.9, &t), "reactor under half");
+    assert!(retreat::withdraw_due(&s, 0.9, &t), "reactor under half");
     s.reactor = 1.0;
     s.engines_live = 0;
-    assert!(withdraw_due(&s, 0.9, &t), "every main engine lost");
+    assert!(retreat::withdraw_due(&s, 0.9, &t), "every main engine lost");
 }
 
 #[test]

@@ -84,7 +84,7 @@ func _check_weapons(type: StringName) -> int:
 				else:
 					main.audio._capitals.weapons._rain_heard.clear()
 					CapitalGuns.of(main.world).shot_fired.emit(at, weapon, id)
-			_is_full(what, sound)
+			_is_full(what, sound, GunSounds.WEAPON_DB.get(weapon, 0.0))
 			checked += 1
 		for weapon: String in parts["interceptors"]:
 			main.audio.voices.stop_all()

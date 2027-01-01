@@ -198,7 +198,11 @@ static func _drive() -> void:
 	var stat: PackedFloat64Array = _batch.stats()
 	blasts = int(stat[0])
 	hulls_hurt = int(stat[1])
-	pushed = int(stat[2])
+	if int(stat[2]) != pushed:
+		pushed = int(stat[2])
+		var kicks: Array = _batch.take_kicks()
+		if RamResolver.current() != null:
+			RamResolver.current().tracker.kicks(kicks[0], kicks[1])
 	reach_us = int(stat[3])
 	native_us = int(stat[4])
 	var last: Array = _batch.last()

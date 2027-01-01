@@ -115,7 +115,7 @@ data/scenarios/station_dock.json the player 1.2 km off the bay with two wingmen,
   follow each other through the bay (`BayTraffic.may_follow`: the one before is `follow_gap_m` ahead, no civilian or player in the tunnel) at
   `wingman.inner_mps` without braking inside, the doors open for all of them; a craft leaves play at the lane's end. One every 2.5 s, so
   the 47 of all four wings are in after about four minutes (before: one every 100 s, and after 480 s the rest were taken in where they were).
-- **The recall's count** (Q728; `RecallCount`, one for a carrier's wing, a ship's racks, and a wing of Babylon 5). The wing's HUD row says "RECALLED 3 OF 11" as
+- **The recall's count** (Q728; `RecallCount`, one for a carrier's wing, a wing of a ship's racks, and a wing of Babylon 5). The wing's HUD row says "RECALLED 3 OF 11" as
   it says "LAUNCHING 3 OF 12": home since the recall, of those home or still on their way, so one lost or called off shrinks the total and the count ends; it
   stands 4 s more (`SHOWN_S`). The comms menu's wing and RECALL entries say the same. The station's count reads `LaunchWings.returning`, the sitrep's "docking". In any
   ship the HUD adds rows for Babylon 5's wings and an allied carrier's that launch or come home on the player's word (`CapitalStatus.called_rows`,

@@ -124,6 +124,17 @@ func test_every_line_fits_in_small_windows() -> void:
 		_check_ring(lines, 5, size)
 
 
+func test_eight_wings_fit_in_small_windows() -> void:
+	var wings: Array[Dictionary] = []
+	for k: int in 8:
+		wings.append(_wing(k, &"attack" if k % 2 == 0 else &"", 5 if k % 2 == 0 else 0,
+				{"callsign": HangarRules.callsign(&"drakh", k), "left": 5, "ready": 5 * (k % 2), "full": 5}))
+	for size: Vector2 in SIZES:
+		_check_page(WingPage.entry(ship, wings, LONGEST)["page"], size)
+	var names: Array = wings.map(func(w: Dictionary) -> String: return w["callsign"])
+	assert_eq(names.filter(func(n: String) -> bool: return names.count(n) > 1), [], "eight names of their own")
+
+
 func _check_page(page: Dictionary, size: Vector2) -> void:
 	var entries: Array[Dictionary] = []
 	entries.assign(page["entries"])

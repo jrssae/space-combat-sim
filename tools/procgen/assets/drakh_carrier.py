@@ -5,7 +5,7 @@ The hull is ``parts/drakh_carrier_hull.py``: a fan model's rough shape ("Badhair
 ``assets/source/drakh_carrier``) rounded to the pictures' curves, with what the model lacks and the ship needs (Q264):
 
 * one great beam from a mouth in the snout, between the horns (the bow is the end with the horns);
-* twelve pulse guns in six pods that turn, two on the head and four at the stern;
+* six pods that turn and fire beams, each from two barrels, two on the head and four at the stern;
 * forty shallow recesses in the belly, a raider hanging in each; they drop clear to launch;
 * a gravity drive: the arms' inner faces glow teal, faintly at rest; no nozzle and no plume.
 
@@ -41,7 +41,7 @@ from ..parts import drakh_carrier_paint as paint
 from ..styles import drakh_carrier as look
 
 ASSET_ID = "drakh_carrier"
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 SHIP_CLASS = "dreadnought"
 LENGTH_M = hull.LENGTH_M
 ATLAS_PX = 4096

@@ -479,6 +479,43 @@ fn each_fighter_flies_round_to_its_pad_at_a_distance_of_its_own() {
     assert!(close(return_aim(&row, v(0.0, 300.0, 20.0), 150.0), approach_point(&row), 1e-4));
 }
 
+#[test]
+fn a_warship_under_the_keel_flies_straight_to_a_place_that_lies_there_too() {
+    let mut row = top_row(PHASE_RETURN);
+    row.hold = Some(v(0.0, 200.0, 20.0));
+    let beside = v(400.0, 120.0, 20.0);
+    assert!(!close(return_aim(&row, beside, 500.0), v(0.0, 200.0, 20.0), 1.0), "a fighter comes from in front");
+    row.keel_m = 100.0;
+    assert!(close(return_aim(&row, beside, 500.0), v(0.0, 200.0, 20.0), 1e-4));
+    assert!(!close(return_aim(&row, v(400.0, 90.0, 20.0), 500.0), v(0.0, 200.0, 20.0), 1.0), "beside the hull it goes round too");
+    assert!(!close(return_aim(&row, v(0.0, -300.0, 20.0), 500.0), v(0.0, 200.0, 20.0), 1.0), "from the other side it goes round");
+}
+
+#[test]
+fn two_warships_close_no_faster_than_they_can_stop() {
+    let mut row = top_row(PHASE_RETURN);
+    (row.room_m, row.side_mps2) = (320.0, 13.5);
+    row.hold = Some(v(0.0, 2000.0, 0.0));
+    let (mut p, mut q) = (v(-900.0, 1000.0, 0.0), v(900.0, 1000.0, 0.0));
+    let (mut u, mut w) = (v(120.0, 0.0, 0.0), v(-120.0, 0.0, 0.0));
+    let mut least = f32::INFINITY;
+    for _ in 0..600 {
+        let (a, b) = (hold_apart(&row, &still(), p, v(120.0, 0.0, 30.0), &[(q, w)]), hold_apart(&row, &still(), q, v(-120.0, 0.0, 30.0), &[(p, u)]));
+        let push = |now: Vector3, to: Vector3| {
+            let change = sub(to, now);
+            add(now, scale(change, (row.side_mps2 * 0.1 / length(change).max(1e-3)).min(1.0)))
+        };
+        (u, w) = (push(u, a), push(w, b));
+        (p, q) = (add(p, scale(u, 0.1)), add(q, scale(w, 0.1)));
+        least = least.min(length(sub(q, p)));
+    }
+    assert!(least > 200.0, "they stop a length apart: {least} m");
+    assert!(u.z > 25.0, "and go on beside each other: {u}");
+    // One that flies away with the others is held up by none.
+    let away = hold_apart(&row, &still(), p, v(-100.0, 0.0, 0.0), &[(q, w)]);
+    assert!(close(away, v(-100.0, 0.0, 0.0), 1e-3));
+}
+
 // A bay facing ahead whose lane turns down by a fifth of its way 100 m out.
 fn bent_row(phase: i32) -> Row {
     let mut row = Row::bay(phase, v(10.0, 0.0, 0.0), Basis::IDENTITY, v(0.0, 0.0, -1.0), 300.0, 300.0, 0.0, Vector3::ZERO);

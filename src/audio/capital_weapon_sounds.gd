@@ -196,7 +196,7 @@ func _play(sound: StringName, at: Vector3, weapon: String, ship_id: int, rides: 
 	if _audio.hears(at) and not _make_room(held):
 		_audio.shots_culled += 1
 		return false
-	held.voice = _audio.play_shot(sound, at, GunSounds.volume_db(sound), GunSounds.jitter(), held.owner, ship_id)
+	held.voice = _audio.play_shot(sound, at, GunSounds.volume_db(sound, weapon), GunSounds.jitter(), held.owner, ship_id)
 	if held.voice == null:
 		return false
 	_audio.voices.keep(held.voice)

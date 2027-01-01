@@ -61,7 +61,6 @@ const LEVEL_DB: Dictionary[StringName, float] = {
 	&"engine_maneuvering_jets": -1.0,
 	# The guns, beams and launchers picked for each hull: a gun as those above, a beam over the engines.
 	&"drakh_beam": 7.0,
-	&"drakh_pulse_gun": 4.0,
 	&"drazi_beam": 7.0,
 	&"earth_beam": 7.0,
 	&"exile_heavy_plasma_gun": 4.0,

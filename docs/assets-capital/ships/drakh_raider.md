@@ -52,6 +52,6 @@ Silhouettes 0.988, 0.991, 0.980 (top, side, front); the lowest section 0.968. 56
   [weapons](../../architecture/capital-ships/weapons.md), "Drawing".
 - **Flown:** a press switches the beam on, the next off; a full charge lasts 5 s (Q323, Q344).
 - **`fights_bow_on`** is set: its brain keeps the bow on the target while the beam works.
-- **Its carrier** (M10-T37) is to hang it tilted by `carrier_grip`; the bays' code takes small craft only so far.
+- **Its carrier** hangs forty of them in her belly, a wing a row ([carriers launch and recover](../../architecture/capital-ships/carrier-launch.md) "Warships on racks").
 - **Tests:** `tools/procgen/tests/test_drakh_raider.py`, `tests/integration/test_drakh_raider.gd`, `tests/unit/test_beam_pulses.gd`.
 - **Sheets:** `references/screenshots/M10-T40 drakh_raider/`.

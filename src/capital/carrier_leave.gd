@@ -48,10 +48,8 @@ const SMALL_RAD: float = 0.3
 var carrier: CapitalBody = null
 var stage: Stage = Stage.HERE
 var clock := SinkingClock.new()
-## How long it waits for them to form up, s.
-var wait_s: float = 90.0
-## The verdict it went on.
-var reason: StringName = WAITS
+var wait_s: float = 90.0  # for them to form up
+var reason: StringName = WAITS  # the verdict it went on
 ## Fighters that went through after it, and that did not make it.
 var followed: int = 0
 var stayed: int = 0
@@ -160,14 +158,14 @@ func step() -> void:
 		_keep_told()
 
 
-## How many fighters are close enough to go with it (x), of how many out (y). A warship off its racks is close once it hangs there again.
+## How many fighters are close enough to go with it (x), of how many out (y). A warship off its racks is close in its place below the ship, or, where they join it again, only then.
 func count(within_m: float = CLOSE_M) -> Vector2i:
 	var out: Array[Combatant] = crew()
 	var in_wings: bool = stage == Stage.FORMING and _hangar() != null
 	var n: int = _hangar().wings.formed_up(within_m).x if in_wings else 0
 	for c: Combatant in out:
 		n += 1 if not (in_wings and _in_wings(c)) and c.ship.global_position.distance_to(_place_of(c)) <= within_m else 0
-	return Vector2i(n, out.size() + WarshipRacks.awaited(carrier))
+	return Vector2i(n, out.size()) + RackJump.of(carrier).along()
 
 
 ## How long the last fighter needs to be with the ship, s.
@@ -237,6 +235,7 @@ func cancel(is_here: bool = false) -> void:
 func let_near(point: JumpVortex) -> void:
 	for c: Combatant in crew():
 		point.spare(c.ship)
+	RackJump.of(carrier).let_near(point)
 
 
 ## The ship crosses `point`'s mouth in `crosses_in_s`: those that can make it fly in after it, watched by `jumps`. Each turns onto its
@@ -251,6 +250,7 @@ func follow_point(point: JumpVortex, jumps: CarrierJumps, crosses_in_s: float = 
 	var after_s: float = gone_s + VortexTiming.POINT_AFTER_S if point.opener == carrier else crosses_in_s + GateJump.FOLLOW_WINDOW_S
 	var shut_s: float = SimClock.now() + maxf(after_s, point.timing.open_at_s + point.timing.hold_s - point.age_s) - CarrierJumps.LATE_S
 	shut_s = minf(shut_s, SimClock.now() + point.left_s() - point.fit.depth_m / Jumpgate.AI_RUN_IN_MPS)
+	RackJump.of(carrier).follow(point, jumps, crosses_in_s)
 	var frame: Transform3D = point.true_frame()
 	var out: Array[Combatant] = crew()
 	_told = out.duplicate()

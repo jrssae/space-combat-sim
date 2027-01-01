@@ -12,7 +12,12 @@ use godot::prelude::*;
 use crate::dock_kernels::lane::Bend;
 use crate::dock_kernels::{self as dk, Carrier, Row};
 use crate::dock_watch::Lookout;
-use crate::v3::{col_c, neg, normalized};
+use crate::off_hull::{self, Hull};
+use crate::v3::{add, col_c, neg, normalized, scale, sub};
+
+/// The time a carrier's gain in turning is evened out over, s, and the share of its side thrust a warship is trusted with beside it.
+const GAIN_SMOOTH_S: f64 = 0.2;
+const PUSH_SHARE: f32 = 0.8;
 
 /// The docking rows of one carrier.
 #[derive(GodotClass)]
@@ -32,6 +37,10 @@ pub struct ScsDockRows {
     pub(crate) swinging: bool,
     // What the carrier gains by its engines, World frame, m/s2.
     thrust: Vector3,
+    // The carrier's hull its warships keep off, the fastest it turns, rad/s, and what its spin gains, rad/s2, from the spin it had last.
+    hull: Option<(Hull, f32)>,
+    spin: Vector3,
+    gain: Vector3,
 }
 
 impl ScsDockRows {
@@ -83,6 +92,22 @@ impl ScsDockRows {
             self.bodies[i] = (body, brake_mps2);
             self.rows[i].side_mps2 = side_mps2;
         }
+    }
+
+    /// The craft `key` is a warship of a carrier whose keel lies `keel_m` out along its way out: it keeps `room_m` from the others, and off the hull (`set_hull`) on its way to its hold place.
+    #[func]
+    fn set_room(&mut self, key: i64, room_m: f32, keel_m: f32) {
+        if let Some(i) = self.keys.iter().position(|&k| k == key) {
+            let row = &mut self.rows[i];
+            row.room_m = room_m;
+            row.keel_m = keel_m + off_hull::ROOM_M;
+        }
+    }
+
+    /// The carrier's hull: the middle of its box in its own frame, half the box, and the fastest it turns, rad/s.
+    #[func]
+    fn set_hull(&mut self, middle: Vector3, half: Vector3, most_rad: f32) {
+        self.hull = Some((Hull::new(middle, half), most_rad));
     }
 
     /// The carrier's hull reaches `prow_m` out past the approach point of `key`, beside its lane.
@@ -268,6 +293,7 @@ impl ScsDockRows {
         let mut at = Vec::with_capacity(n);
         let mut vel = Vec::with_capacity(n);
         let (mut xs, mut ys, mut zs) = (Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n));
+        let mut others: Vec<(Vector3, Vector3)> = Vec::with_capacity(n);
         for i in 0..n {
             let flying = self.rows[i].phase == dk::PHASE_RETURN;
             let o = dk::step_row(&mut self.rows[i], &carrier, p[i], v[i], b[i], shell_m, delta);
@@ -275,7 +301,8 @@ impl ScsDockRows {
             events.push(o.event);
             at.push(o.position);
             vel.push(if flying {
-                let others: Vec<(Vector3, Vector3)> = (0..n).filter(|&k| k != i).map(|k| (p[k], v[k])).collect();
+                others.clear();
+                others.extend((0..n).filter(|&k| k != i).map(|k| (p[k], v[k])));
                 dk::keep_off(&self.rows[i], &carrier, p[i], v[i], o.velocity, &others)
             } else {
                 o.velocity
@@ -316,6 +343,18 @@ impl ScsDockRows {
             swinging: self.swinging,
             thrust: self.thrust,
         };
+        let share = (delta / GAIN_SMOOTH_S).min(1.0) as f32;
+        let gained = scale(sub(carrier.spin, self.spin), (1.0 / delta.max(1e-6)) as f32);
+        self.gain = add(self.gain, scale(sub(gained, self.gain), share));
+        self.spin = carrier.spin;
+        let motion = off_hull::Motion {
+            at: carrier.position,
+            basis: carrier.basis,
+            velocity: carrier.velocity,
+            spin: carrier.spin,
+            gain: self.gain,
+            most: self.hull.map_or(0.0, |h| h.1),
+        };
         let n = self.rows.len();
         // Where the craft out are, read once: the fighters flown below keep clear of them.
         let mut near: Vec<(i64, Vector3, Vector3)> = Vec::with_capacity(self.out.len());
@@ -324,6 +363,7 @@ impl ScsDockRows {
                 near.push((key, body.get_transform().origin, body.get_linear_velocity()));
             }
         }
+        let mut others: Vec<(Vector3, Vector3)> = Vec::with_capacity(near.len());
         let mut events = vec![dk::EVENT_NONE; n];
         let mut pairs = PackedInt64Array::new();
         let mut fly_keys = PackedInt64Array::new();
@@ -349,10 +389,21 @@ impl ScsDockRows {
             *event = o.event;
             if flying {
                 let key = self.keys[i];
-                let others: Vec<(Vector3, Vector3)> = near.iter().filter(|c| c.0 != key).map(|c| (c.1, c.2)).collect();
+                others.clear();
+                others.extend(near.iter().filter(|c| c.0 != key).map(|c| (c.1, c.2)));
                 fly_keys.push(key);
                 let wanted = dk::in_line(&self.rows[i], &carrier, at, o.velocity, o.position, brake_mps2, &others);
-                fly_v.push(dk::keep_off(&self.rows[i], &carrier, at, v, wanted, &others));
+                let row = &self.rows[i];
+                let wanted = dk::keep_off(row, &carrier, at, v, wanted, &others);
+                let wanted = match &self.hull {
+                    Some((hull, _)) if row.room_m > 0.0 && row.hold.is_some() => {
+                        let clear = off_hull::guard(hull, &motion, at, v, wanted, PUSH_SHARE * row.side_mps2, row.hold);
+                        // On another way it keeps clear of the others all the same.
+                        if clear == wanted { wanted } else { dk::keep_off(row, &carrier, at, v, clear, &others) }
+                    }
+                    _ => wanted,
+                };
+                fly_v.push(if row.room_m > 0.0 { dk::hold_apart(row, &carrier, at, wanted, &others) } else { wanted });
                 fly_nose.push(neg(col_c(&o.basis)));
             } else {
                 server.body_set_state(rid, BodyState::TRANSFORM, &Transform3D::new(o.basis, o.position).to_variant());

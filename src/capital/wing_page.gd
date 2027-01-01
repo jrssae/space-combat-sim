@@ -31,8 +31,8 @@ const JOIN: String = "JOIN AGAIN"
 static func states(ship: CapitalShip) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var racks: WarshipRacks = WarshipRacks.of(ship)
-	if racks != null and racks.left() + racks.lost > 0:
-		out.append(racks.state())
+	if racks != null:
+		return racks.states()
 	if ship == null or ship.hangar == null:
 		return out
 	var wings: CarrierWings = ship.hangar.wings
@@ -52,13 +52,13 @@ static func states(ship: CapitalShip) -> Array[Dictionary]:
 ## Gives `ship`'s wing `index` `order`: `{ok, line}`.
 static func give(ship: CapitalShip, index: int, order: Order) -> Dictionary:
 	var racks: WarshipRacks = WarshipRacks.of(ship)
-	return racks.give(order) if racks != null else ship.hangar.wings.give(index, order)
+	return racks.give(order, 0, index) if racks != null else ship.hangar.wings.give(index, order)
 
 
 ## Launches what `ship`'s wing `index` has ready aboard. Returns how many.
 static func launch(ship: CapitalShip, index: int) -> int:
 	var racks: WarshipRacks = WarshipRacks.of(ship)
-	return racks.launch() if racks != null else ship.hangar.wings.launch(index)
+	return racks.launch(-1, index) if racks != null else ship.hangar.wings.launch(index)
 
 
 ## Whether these are the pieces of a ship that comes apart.
@@ -101,7 +101,7 @@ static func ring(ship: CapitalShip, left: Array[Dictionary], target: String) -> 
 	for w: Dictionary in left:
 		out.append({"label": label_of(w), "sub": _doing(w), "detail": "%d of %d out" % [w["out"], w["left"]],
 				"page": orders(ship, w["index"], [w] as Array[Dictionary], target)})
-	return _folded(out)
+	return folded(out)
 
 
 ## What every wing at once is called while the wings `left` stand as they do: an order goes to those out, or to all with none out.
@@ -180,11 +180,11 @@ static func _doing(state: Dictionary) -> String:
 	return JOIN.to_lower() if pieces and order_of(state) == Order.RECALL else NAMES[order_of(state)].to_lower()
 
 
-# `entries` on one ring, those past its last place but one on rings of their own behind MORE.
-static func _folded(entries: Array[Dictionary]) -> Array[Dictionary]:
+## `entries` on one ring, those past its last place but one on rings of their own behind MORE.
+static func folded(entries: Array[Dictionary]) -> Array[Dictionary]:
 	if entries.size() <= CommsMenu.MAX_SLOTS:
 		return entries
 	var out: Array[Dictionary] = entries.slice(0, CommsMenu.MAX_SLOTS - 1)
 	var rest: Array[Dictionary] = entries.slice(CommsMenu.MAX_SLOTS - 1)
-	out.append({"label": "MORE", "sub": "%d wings" % rest.size(), "detail": "The other wings", "page": {"title": "WINGS", "entries": _folded(rest)}})
+	out.append({"label": "MORE", "sub": "%d wings" % rest.size(), "detail": "The other wings", "page": {"title": "WINGS", "entries": folded(rest)}})
 	return out

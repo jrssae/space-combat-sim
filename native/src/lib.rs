@@ -14,6 +14,7 @@ mod contact_field;
 mod flight_step;
 mod hit_sweep;
 mod hull_ahead;
+mod off_hull;
 mod keep_clear;
 mod keep_out;
 mod kernels;
