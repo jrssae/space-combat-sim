@@ -18,7 +18,8 @@ native/src/damage_store/mending.rs     mending a hull or a section from outside
 - **Fire held welds** (`PlayerControls`, any binding of `fire`). The welder works on the hull nearest its tool within `reach_m` (5 m), measured to the hit
   shapes. With no hull there it burns a small flame.
   It never runs out.
-- **Who.** Any ship that is not an enemy, near enough to be in play, and Babylon 5. An enemy, a wreck, a hulk and the tender itself get nothing.
+- **Who.** Any ship that is not an enemy, near enough to be in play, and Babylon 5. An enemy, a wreck, a hulk and the tender itself get nothing. A big civilian is a hulk with her bridge lost, her
+  reactor shut down at 10 %, or her hull under 10 %; with her reactor at 0 she explodes (Q733), in the tender's grip too: it lets go and takes the blast.
 - **How fast.** A one-piece hull goes from nothing to whole in `small_s` (20 s) up to `small_radius_m`, a larger one in `large_s` (120 s): each at a steady share
   of its full hull a second. Once whole, its drive and turrets work again.
 - **A capital** is mended by the section the tool is at, `section_s` (180 s) from nothing to whole. The living turrets, engines and bays on it are mended with
@@ -63,7 +64,7 @@ native/src/damage_store/mending.rs     mending a hull or a section from outside
   targeted the hold docks instead; with the whole ship, any other part of it, or nothing targeted it grapples.
   - *Where to.* The place under the tool if it wants work, else the shortest way to a damaged part (`HullWay`): straight there, or out of the hull's
     outline, round it and in again square to the skin. The tool stops 3 m off. Never to a section that turns (Babylon 5's drum, an Omega's), whose rim
-    asks more than the tender's thrusters give, nor through what such a section sweeps.
+    asks more than the tender's thrusters give, nor through the cylinder such a section sweeps.
   - *How fast*, against the hull it goes to, moving or not. 3 m/s next to it, below the touch that is safe, up to 15 m/s where it can still slow down to that in time.
   - *Holding on.* The tender is placed on the hull every tick and the two pass through each other, so the ship flies as if it were not there. The
     trigger welds all the while. To mend another section the pilot lets go and starts again.

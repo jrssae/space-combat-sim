@@ -321,9 +321,9 @@ src/ai/tier_director.gd             a disabled capital demoted as a hulk row; ma
   build): about 0.9 us more while live, 2 us while winding down, and less than before once cold.
 - **Console.** `capital disable` (shuts the focused ship's reactors down), `capital scuttle`, `capital hulks`; provider fields `hulk` and
   `hulks` (`info.md`).
-- **Tests.** `test_hulk_stages` (unit: the stages, the wind-down, the lights, the roster, the ancients' flag); `test_capital_hulks` (the
-  main scene, on the Omega); `test_hulk_threads` (1 vs 6 threads); `test_capital_damage` (the reactor's loss
-  winds down before it drifts); Rust `tier::tests` (a hulk row drifts and falls).
+- **Tests.** `test_hulk_stages` (unit); `test_capital_hulks` (the
+  Omega); `test_hulk_threads` (1 vs 6 threads); `test_capital_damage` (the reactor's loss
+  winds down before it drifts); `test_reactor_lost` (every hull); Rust `tier::tests` (a hulk row drifts and falls).
 - **Known gaps.** Fighters have no sections, so nothing disables one yet. A near
   hulk's body row carries no `FLAG_HULK` (only tier rows do), so a near brain still sees it as a ship. A hulk demoted mid-wind-down
   skips the rest of its few seconds of thrust.
