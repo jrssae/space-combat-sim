@@ -39,7 +39,7 @@ func setup(p_name: String, p_loop_name: String, p_body: String, p_motion: BotMov
 	_mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mesh_node.visibility_range_end = DRAW_RANGE_M
 	add_child(_mesh_node)
-	_drive = MotionDriveLight.on([_mesh_node], JsonFile.object_if_any(ShipSpec.ASSET_ROOT.path_join(ASSET_ID).path_join("hardpoints.json")))
+	_drive = MotionDriveLight.on([_mesh_node], JsonFile.object_if_any(ShipSpec.ASSET_ROOT.path_join(ASSET_ID).path_join("hardpoints.json")), self)
 	transform = Transform3D(motion.target_basis(), motion.position)
 	visible = motion.is_visible()
 	_was_visible = visible

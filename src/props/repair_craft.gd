@@ -6,6 +6,7 @@ extends Node3D
 
 enum State { INSIDE, COMING, MOVING, WORKING, LEAVING, HOME }
 
+const SPEC: String = "res://assets/ships/%s.tres"
 const TENDER: String = "ea_construction_tender"
 const BOT: String = "maintenance_bot"
 const TENDER_TOOL := Vector3(0.0, 0.79, -5.0)
@@ -17,6 +18,9 @@ const CURVE_MPS2: float = 60.0
 const TURN_RATE: float = 3.0
 const DRAW_RANGE_M: float = 15000.0
 const LOOK_AHEAD_M: float = 4.0
+## The change of speed, m/s^2, and of turn, rad/s^2, that a tender's nozzles show as full thrust.
+const FULL_THRUST_MPS2: float = 20.0
+const FULL_TURN_RADPS2: float = 2.0
 
 var is_tender: bool = true
 var state: State = State.INSIDE
@@ -43,7 +47,12 @@ var _end_mps: float = 0.0
 var _face: Vector3 = Vector3.ZERO  # backing off a hull it keeps its nose on it, for `_face_m` of the way
 var _face_m: float = 0.0
 var _arc: WeldArc = null
+# A bot's nozzles; a tender has a flying tender's plumes, fed by the thrust its motion would take.
 var _light: MotionDriveLight = null
+var _plumes: ThrusterVisuals = null
+var _thrust := FlightOutput.new()
+var _velocity: Vector3 = Vector3.ZERO  # its parent's frame
+var _spin: Vector3 = Vector3.ZERO
 
 
 static func make(p_index: int, tender: bool, services: GameServices) -> RepairCraft:
@@ -57,7 +66,10 @@ static func make(p_index: int, tender: bool, services: GameServices) -> RepairCr
 	body.mesh = MeshAssets.for_asset(asset)
 	body.visibility_range_end = DRAW_RANGE_M
 	out.add_child(body)
-	out._light = MotionDriveLight.on([body], JsonFile.object_if_any(ShipSpec.ASSET_ROOT.path_join(asset).path_join("hardpoints.json")))
+	if tender:
+		out._add_plumes(body)
+	else:
+		out._light = MotionDriveLight.on([body], JsonFile.object_if_any(ShipSpec.ASSET_ROOT.path_join(asset).path_join("hardpoints.json")), out)
 	out._arc = WeldArc.new()
 	out._arc.audio = services.audio
 	out._arc.fx = services.hits.fx if services.hits != null else null
@@ -110,22 +122,23 @@ func advance(delta: float) -> void:
 	var most: float = minf(_cruise_mps, sqrt(_limits[i] * _limits[i] + 2.0 * ACCEL_MPS2 * to_next))
 	if stop_m < INF:
 		most = minf(most, sqrt(2.0 * ACCEL_MPS2 * maxf(stop_m - along_m, 0.0)))
-	var was: float = along_m
+	var was: Transform3D = transform
 	speed_mps = minf(speed_mps + ACCEL_MPS2 * delta, most)
 	along_m = minf(along_m + maxf(speed_mps, 0.4 if stop_m == INF else 0.0) * delta, route.length_m)
 	position = route.point_at(along_m)
 	var nose: Vector3 = _face if along_m < _face_m and _face != Vector3.ZERO \
 			else route.point_at(along_m + LOOK_AHEAD_M) - route.point_at(along_m - LOOK_AHEAD_M)
 	_turn_to(nose, delta)
-	if _light != null:
-		_light.follow(speed_mps if along_m > was else 0.0, delta)
+	_burn(was, delta)
 
 
 ## Welds the hull at its place on `ship` (the tick's share of the work is its crew's).
 func weld(ship: CapitalShip, delta: float) -> void:
+	var was: Transform3D = transform
 	here_s += delta
 	speed_mps = 0.0
 	_turn_to(-spot.out, delta)
+	_burn(was, delta)
 	if not _arc.is_burning():
 		var at := WeldWork.new()
 		at.ship = ship
@@ -150,7 +163,10 @@ func ride(frame: Node3D) -> void:
 	if get_parent() == null:
 		frame.add_child(self)
 	else:
+		var turned: Basis = frame.global_basis.inverse() * (get_parent() as Node3D).global_basis
 		reparent(frame, true)
+		_velocity = turned * _velocity
+		_spin = turned * _spin
 	reset_physics_interpolation()
 
 
@@ -158,7 +174,42 @@ func show_at(at: Vector3, nose: Vector3) -> void:
 	position = at
 	basis = Basis.looking_at(nose, Vector3.UP)
 	visible = true
+	_velocity = Vector3.ZERO
+	_spin = Vector3.ZERO
 	reset_physics_interpolation()
+
+
+func _add_plumes(body: MeshInstance3D) -> void:
+	var spec := load(SPEC % TENDER) as ShipSpec
+	_plumes = ThrusterVisuals.new()
+	_plumes.name = "ThrusterVisuals"
+	_plumes.take_spec(spec)
+	_plumes.instanced = true
+	add_child(_plumes)
+	var layout := ThrusterLayout.load_file(ShipSpec.ASSET_ROOT.path_join(TENDER).path_join("hardpoints.json"))
+	_thrust.main_levels.resize(layout.pod_names.size())
+	_thrust.retro_levels.resize(layout.pod_names.size())
+	_plumes.setup(layout, func() -> FlightOutput: return _thrust)
+	_plumes.light_drive([body], spec.engine_idle_glow)
+
+
+# Lights the nozzles that would have moved and turned it on from `was` as it just did.
+func _burn(was: Transform3D, delta: float) -> void:
+	var velocity: Vector3 = (position - was.origin) / delta
+	var spin: Vector3 = (basis * was.basis.inverse()).get_rotation_quaternion().get_axis() \
+			* (basis * was.basis.inverse()).get_rotation_quaternion().get_angle() / delta
+	var push: Vector3 = basis.inverse() * (velocity - _velocity) / delta / FULL_THRUST_MPS2
+	var turn: Vector3 = basis.inverse() * (spin - _spin) / delta / FULL_TURN_RADPS2
+	_velocity = velocity
+	_spin = spin
+	if _light != null:
+		_light.follow(-(basis.inverse() * velocity).z, delta)
+	if _plumes == null:
+		return
+	_thrust.main_levels.fill(clampf(-push.z, 0.0, 1.0))
+	_thrust.retro_levels.fill(clampf(push.z, 0.0, 1.0))
+	_thrust.rcs_force_level = Vector3(push.x, push.y, 0.0).clampf(-1.0, 1.0)
+	_thrust.rcs_torque_level = turn.clampf(-1.0, 1.0)
 
 
 func _turn_to(nose: Vector3, delta: float) -> void:

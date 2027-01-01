@@ -26,6 +26,8 @@ data/station/repairs.json          the place, what counts as stopped and as leav
 - **The craft** ride in the station's frame until they reach the ship and in hers from then on, so they keep off a hull that drifts or turns. Ways go round the
   station by `DockKeepOut` and round the hull over its boxes. Turning sections are worked on from the fixed hull beside them (`RepairSpots.Turn`). Seeded per craft. From far
   off an arc still shows as a spark (`WeldArc.far_share`).
+- **Their plumes** show the thrust their motion would take, so a craft that coasts or welds is dark. A tender has a flying tender's (`ThrusterVisuals`, fed by
+  `RepairCraft._burn`); a bot's small nozzles blow `MotionPlumes`, as do those of the station's own bots (`MotionDriveLight.on`).
 - **The end.** Done; a hostile within `threat_km` of the station or a hit by one (`repairs_aborted`, and no new request while the threat lasts); more than `leave_m` off,
   faster than `leave_mps` or turning faster than `leave_deg_s` for `leave_s`; called off; for an ally also any other order. What is done stays, and the craft fly home.
 - **Tests:** `test_repair_berth`, `test_repair_spots` (ten hulls), `test_station_repairs` (a whole repair, no craft touching ship or station), `_ends`, `_small`, `_friend`.

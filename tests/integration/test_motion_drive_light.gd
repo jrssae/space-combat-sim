@@ -74,3 +74,48 @@ func test_a_model_nobody_flies_is_dark() -> void:
 	for asset: String in DisplayModel.ASSETS:
 		for material: ShaderMaterial in DriveLight.materials_of(MeshAssets.for_asset(asset)):
 			assert_eq(float(material.get_shader_parameter(DriveLight.REST)), 0.0, asset)
+
+
+func test_a_repair_crews_craft_blows_plumes_only_while_its_motion_changes() -> void:
+	for tender: bool in [true, false]:
+		var craft: RepairCraft = RepairCraft.make(0, tender, GameServices.new())
+		add_child_autofree(craft)
+		craft.show_at(Vector3.ZERO, Vector3.FORWARD)
+		craft.fly(PackedVector3Array([Vector3.ZERO, Vector3(0.0, 0.0, -1200.0)]), 1.0, 60.0)
+		var who: String = "the tender" if tender else "the bot"
+		_steps(craft, 30)
+		_assert_plumes(craft, 1.0, who + " speeding up")
+		_steps(craft, 240)
+		_assert_plumes(craft, 0.0, who + " coasting")
+		while craft.speed_mps > 30.0:
+			_steps(craft, 1)
+		_assert_plumes(craft, -1.0, who + " braking")
+		while not craft.is_there():
+			_steps(craft, 1)
+		for i: int in 60:
+			craft._burn(craft.transform, TICK_S)
+		_assert_plumes(craft, 0.0, who + " lying still")
+
+
+func _steps(craft: RepairCraft, ticks: int) -> void:
+	for i: int in ticks:
+		craft.advance(TICK_S)
+
+
+# 1 for the stern's nozzles alone, -1 for the bow's, 0 for none.
+func _assert_plumes(craft: RepairCraft, want: float, text: String) -> void:
+	var stern: float = 0.0
+	var bow: float = 0.0
+	if craft.is_tender:
+		stern = craft._thrust.main_levels[0]
+		bow = craft._thrust.retro_levels[0]
+	else:
+		var light: MotionDriveLight = craft._light
+		assert_eq(light.plumes.visible, want != 0.0, text)
+		for i: int in light.levels.size():
+			if light.exhausts[i].z > 0.5:
+				stern = light.levels[i]
+			elif light.exhausts[i].z < -0.5:
+				bow = light.levels[i]
+	assert_almost_eq(stern, maxf(want, 0.0), 0.01, text + ": stern")
+	assert_almost_eq(bow, maxf(-want, 0.0), 0.01, text + ": bow")

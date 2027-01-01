@@ -91,12 +91,12 @@ func test_a_ship_given_fewer_grows_no_more_than_those() -> void:
 func test_the_flown_ships_rows_count_the_new_one() -> void:
 	var hangar: CapitalHangar = _make(&"shadow_battlecrab_1500")
 	hangar.wings.fly_by_order(Callable())
-	var labels: Callable = func() -> Array: return CapitalStatus.wing_rows(WingPage.states(ship)).map(func(row: Dictionary) -> String: return row["label"])
-	var whole: Array = labels.call()
+	var shares: Callable = func() -> Array: return CapitalStatus.wing_rows(WingPage.states(ship)).map(func(row: Dictionary) -> float: return row["share"])
+	var whole: Array = shares.call()
 	_lose(1)
-	assert_ne(labels.call(), whole)
+	assert_ne(shares.call(), whole)
 	_after(EVERY_S + 1.0)
-	assert_eq(labels.call(), whole)
+	assert_eq(shares.call(), whole)
 	assert_eq(hangar.wings.list.map(func(w: CarrierWing) -> Array: return [hangar.wings.ready_of(w), w.lost]), [[6, 0], [6, 0]], "and a launch sends it")
 
 
