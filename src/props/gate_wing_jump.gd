@@ -141,9 +141,9 @@ func _send_wing(eta_s: float, player: RigidBody3D, on_player_through: Callable) 
 ## Seconds `ship` takes to reach `mouth` at its own run-in speed (`GateTraffic`'s: what its mains give it from where it is,
 ## its speed against `rest` counted, at most `Jumpgate.AI_RUN_IN_MPS`).
 static func run_s(ship: Ship, mouth: Vector3, rest: Vector3) -> float:
-	var d: float = ship.global_position.distance_to(mouth)
+	var d: float = TierDirector.flying_position(ship).distance_to(mouth)
 	var a_main: float = ship.capability().a_main if ship.spec != null else 0.0
-	var speed: float = minf(Jumpgate.AI_RUN_IN_MPS, sqrt((ship.linear_velocity - rest).length_squared() + a_main * d))
+	var speed: float = minf(Jumpgate.AI_RUN_IN_MPS, sqrt((TierDirector.flying_velocity(ship) - rest).length_squared() + a_main * d))
 	return d / maxf(speed, 1.0)
 
 
