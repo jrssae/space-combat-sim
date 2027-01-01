@@ -2,6 +2,10 @@ extends RepairsCase
 ## Babylon 5 repairs a capital ship alongside: the whole of it, for a badly damaged Warlock.
 
 
+func should_skip_script() -> Variant:
+	return SlowTests.skip_reason()
+
+
 func test_a_badly_damaged_warlock_leaves_whole_and_full() -> void:
 	if not await _start():
 		pending("the babylon5_station_ref asset is not generated")

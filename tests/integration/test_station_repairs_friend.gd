@@ -4,6 +4,10 @@ extends RepairsCase
 const TEXT: String = "the babylon5_station_ref asset is not generated"
 
 
+func should_skip_script() -> Variant:
+	return SlowTests.skip_reason()
+
+
 func test_an_allied_ship_comes_and_is_made_whole() -> void:
 	if not await _start(&"starfury_aurora"):
 		pending(TEXT)

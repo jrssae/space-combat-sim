@@ -2,6 +2,10 @@ extends RepairsCase
 ## Babylon 5's repairs alongside end early: an enemy comes, the ship flies off, or its captain calls them off. What is done stays.
 
 
+func should_skip_script() -> Variant:
+	return SlowTests.skip_reason()
+
+
 func test_an_enemy_aborts_it_and_what_is_done_stays() -> void:
 	if not await _start():
 		pending("the babylon5_station_ref asset is not generated")
