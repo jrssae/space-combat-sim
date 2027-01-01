@@ -44,7 +44,7 @@ fn a_hulls_own_part_just_before_the_mount_does_not_hold_a_run_off() {
     let mut bench = bench_at(&hull, mount, Vector3::new(30.0, 3000.0, 0.0));
     let gaps = fly(&mut bench, mount, 40);
     let nearest = gaps.iter().copied().fold(f64::INFINITY, f64::min);
-    assert!(nearest < 700.0, "it comes in to fire: {gaps:?}");
+    assert!(nearest < 900.0, "it comes in to fire: {gaps:?}");
 }
 
 #[test]
@@ -58,7 +58,7 @@ fn a_run_on_the_far_side_of_a_hull_closes_in_while_it_goes_round() {
     let farthest = gaps.iter().copied().fold(0.0, f64::max);
     assert!(farthest < f64::from(length(start - mount)) + 50.0, "never farther out than it began: {gaps:?}");
     let nearest = gaps.iter().copied().fold(f64::INFINITY, f64::min);
-    assert!(nearest < 700.0, "it comes round to the mount: {gaps:?}");
+    assert!(nearest < 900.0, "it comes round to the mount: {gaps:?}");
 }
 
 #[test]

@@ -106,12 +106,10 @@ fn raider_brain(kinds: &[u8]) -> Brain {
         fire_range_m: 1200.0,
         fire_cone_deg: 2.5,
         fire_miss_m: 5.0,
-        break_range_m: 300.0,
-        max_time_on_target_s: 8.0,
-        break_speed_mps: 120.0,
-        break_duration_s: 2.5,
-        extend_min_s: 4.0,
-        extend_range_m: 1400.0,
+        circle_near_m: 400.0,
+        circle_far_m: 800.0,
+        circle_mps: 120.0,
+        course_s: 5.0,
         max_speed_mps: 0.0,
     };
     let profile = Profile {

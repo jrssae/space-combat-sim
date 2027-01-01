@@ -15,17 +15,15 @@ extends Resource
 ## FIRE: also only when the aim error would miss by less than this (m) at the target's range: `atan(fire_miss_m / range)`
 ## caps the cone, so the trigger tightens as the range grows. A hull a few metres across is hit within about this.
 @export var fire_miss_m: float = 3.0
-## BREAK: when closer than this (m), or after this long (s) inside the fire range.
-@export var break_range_m: float = 300.0
-@export var max_time_on_target_s: float = 8.0
-## BREAK: speed (m/s) across the line of sight, and how long (s) before the extension starts.
-@export var break_speed_mps: float = 120.0
-@export var break_duration_s: float = 2.5
-## EXTEND: at least this long (s) and until beyond this range (m), then APPROACH again.
-@export var extend_min_s: float = 4.0
-@export var extend_range_m: float = 1400.0
-## Speed cap, m/s, World frame (0 = none). BREAK and EXTEND seek at most this; APPROACH at most this or the target's own
-## speed, whichever is higher, plus its closing speed, so a chaser always gains, even on a player flat out. Without it two
+## CIRCLE: from `circle_far_m` in it stays around the target with its nose on it, each course at a distance between these two (m).
+@export var circle_near_m: float = 400.0
+@export var circle_far_m: float = 800.0
+## CIRCLE: the speed (m/s) sideways around the target, less where its engines could not hold the curve, and how long (s) it keeps
+## a course before it turns to another, give or take a third and by its skill.
+@export var circle_mps: float = 120.0
+@export var course_s: float = 5.0
+## Speed cap, m/s, World frame (0 = none). It seeks at most this or the target's own speed, whichever is higher, plus its speed
+## toward or around it, so a chaser always gains, even on a player flat out. Without it two
 ## ships each seeking the other's velocity plus a closing speed feed on each other, so the cap keeps a dogfight at fighting
 ## speed (M3-T10).
 @export var max_speed_mps: float = 150.0

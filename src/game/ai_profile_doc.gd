@@ -6,9 +6,9 @@ extends RefCounted
 
 const OUT_PATH: String = "res://docs/catalogue/ai-profiles.md"
 const COLUMNS: Array[String] = ["id", "flown_by", "weights", "retreat", "cruise", "aim", "skill", "aggr", "flags", "fire_range",
-		"break_range"]
+		"circle"]
 const HEADERS: Array[String] = ["id", "flown by (catalogue types)", "behaviour weights", "retreat", "cruise m/s", "aim error deg",
-		"skill", "aggression", "flags", "fire range m", "break range m"]
+		"skill", "aggression", "flags", "fire range m", "circles at m"]
 
 
 ## One row per profile in `AiProfile.PATHS` order, every value already text.
@@ -45,7 +45,7 @@ static func rows(data: ShipCatalogData) -> Array[Dictionary]:
 				"weights": ", ".join(weights), "retreat": retreat, "cruise": _num(p.cruise_mps), "aim": _num(p.aim_error_deg),
 				"skill": _num(p.skill), "aggr": _num(p.aggression), "flags": ", ".join(flags),
 				"fire_range": _num(p.tactics.fire_range_m) if p.tactics != null else "-",
-				"break_range": _num(p.tactics.break_range_m) if p.tactics != null else "-"})
+				"circle": "%s to %s" % [_num(p.tactics.circle_near_m), _num(p.tactics.circle_far_m)] if p.tactics != null else "-"})
 	return out
 
 
@@ -59,7 +59,7 @@ static func render(p_rows: Array[Dictionary]) -> String:
 		"",
 		"A scenario or script names a profile in `behaviour: {\"type\": \"ai\", \"profile\": \"<id>\"}`; a type with no profile of its own",
 		"flies the one its catalogue entry names. Weights are 0..1 (an unnamed behaviour weighs 1). Skill and aggression are the",
-		"defaults a spawn may override (`AiTemperament`). Fire and break range are the attack's gun-run numbers (`RaiderTactics`).",
+		"defaults a spawn may override (`AiTemperament`). The fire range and the circle are the attack's gun-run numbers (`RaiderTactics`).",
 		"How the numbers are used is in `AiPilot`; a new profile is a `.tres` in `assets/ai/` plus a `PATHS` entry.",
 		"",
 	]

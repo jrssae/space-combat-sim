@@ -41,7 +41,7 @@ func test_regular_and_balanced_leave_the_profile_as_tuned() -> void:
 	assert_almost_eq(out.aim_error_deg, base.aim_error_deg, 1e-9)
 	assert_almost_eq(out.tactics.fire_miss_m, base.tactics.fire_miss_m, 1e-9)
 	assert_almost_eq(out.tactics.near_range_m, base.tactics.near_range_m, 1e-9)
-	assert_almost_eq(out.tactics.break_range_m, base.tactics.break_range_m, 1e-9)
+	assert_almost_eq(out.tactics.circle_near_m, base.tactics.circle_near_m, 1e-9)
 	assert_almost_eq(AiTemperament.new().reaction_s(), 0.25, 1e-9)
 	assert_eq(base.weights[&"attack"], 0.8, "the base profile is never changed")
 
@@ -96,7 +96,7 @@ func test_aggression_scales_weights_retreat_and_ranges_monotonically() -> void:
 		retreat.append(out.weight(&"retreat"))
 		threshold.append(out.retreat_below)
 		near.append(out.tactics.near_range_m)
-		breaks.append(out.tactics.break_range_m)
+		breaks.append(out.tactics.circle_near_m)
 	_monotonic(attack, true, "attack weight")
 	_monotonic(evade, false, "evade weight")
 	_monotonic(retreat, false, "retreat weight")

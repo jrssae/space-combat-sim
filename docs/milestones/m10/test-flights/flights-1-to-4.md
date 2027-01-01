@@ -95,3 +95,5 @@
 10. Test scenarios, Babylon 5 in season 1: the station has twin guns and interceptors only, all of their usual size, where today's guns stand. (T346)
 11. Try again: in a Thunderbolt launch part of the wing, change to another wing's livery and back to Alpha's, and meet a raider. On FORM ON ME your wingmen shoot as soon as it is
    in their range, also before they are back beside you, and do not leave you to chase it. (T358)
+12. Try again: with four of your wing out, target a freighter, then a raider strike carrier, and order ATTACK MY TARGET. They stay around it on different sides and
+    keep shooting: without pause at the freighter, and at the carrier in short bursts a few seconds apart. Nobody flies off. (T358)

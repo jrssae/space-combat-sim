@@ -17,6 +17,8 @@ const RUN_S: float = 80.0
 const RAIDER_SEED: int = 4242
 const PILOT_SEED: int = 99
 const APART_M: float = 10000.0
+## How long a pilot under fire may take to get back to its own attack, s.
+const ATTACKS_AGAIN_S: float = 20.0
 
 var _scale_backup: float = 1.0
 
@@ -172,6 +174,10 @@ func test_a_hit_ship_evades_within_a_quarter_second_mid_attack_and_jinks_in_full
 	for victim: Combatant in [ally, raider]:
 		var pilot := victim.driver.brain as AiPilot
 		var shooter: Combatant = raider if victim == ally else ally
+		for i: int in ceili(ATTACKS_AGAIN_S * Engine.physics_ticks_per_second):  # the other's own fire may have it dodging already
+			if pilot.current.id == &"attack":
+				break
+			await get_tree().physics_frame
 		assert_eq(pilot.current.id, &"attack", "%s is attacking" % victim.display_name)
 		hit_at.erase(victim.ship.get_instance_id())
 		_bolt_at(projectiles, shooter, victim)

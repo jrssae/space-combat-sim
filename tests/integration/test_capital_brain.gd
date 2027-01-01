@@ -331,10 +331,10 @@ func test_fighters_run_on_a_raider_omega_and_raiders_leave_an_earth_alliance_one
 		var state: String = str((ally.driver.brain as AiPilot).describe().get("state", ""))
 		if state.begins_with("capital"):
 			legs[state] = true
-		return legs.has("capital inbound") and legs.has("capital break"))
+		return legs.has("capital inbound") and legs.has("capital circle"))
 	assert_true(legs.has("capital setup") or legs.has("capital inbound"), "it set up a run (%s)" % [legs.keys()])
 	assert_true(legs.has("capital inbound"), "ran in on a subsystem")
-	assert_true(legs.has("capital break"), "and broke off at the run's end")
+	assert_true(legs.has("capital circle"), "and circled it")
 	main.ships.release(ally)
 	# A raider beside an Earth Alliance Omega that does not shoot, and nothing else: it leaves the warship alone.
 	var ours: CapitalShip = _omega("Omega A", Factions.EARTH_ALLIANCE, 9000.0, 90.0)

@@ -1,9 +1,9 @@
 {
   "battle_with_bolt_nodes": {
-    "rows": "156d6c0a5f968dbb285969fe45f2d27da8ac30605bed4ceb9755077d9f2d8646",
-    "bolts": "51bbd6a680482c4b1d06665a46ee6b19806cc81f893ef3d3c34d2b2075cbbdcc",
-    "hits": "977a743688d19a43e73545fd260a0c4b40abe589a0140de083bddaa526c7964b",
-    "hits_total": 111.0,
-    "kills": 5.0
+    "rows": "a7a6770e203c3fdce7ba59f369cc4789c64ea2faffa94baff7103a7d2619bd10",
+    "bolts": "7770044e694ede667bf06e9d025064ebca1cf16849d3ce6626eb7e551303c047",
+    "hits": "eae72fd1ff13da8aeeb1376a34b9ed406c7dbd3977c4f4fd3315234c9bad3812",
+    "hits_total": 104.0,
+    "kills": 6.0
   }
 }

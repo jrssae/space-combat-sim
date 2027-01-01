@@ -167,7 +167,7 @@ impl ScsBrains {
     }
 
     /// `AiTemperament.apply` on `[attack weight, evade weight, retreat weight, retreat_below, aim_error_deg, fire_miss_m,
-    /// near_range_m, break_range_m]`.
+    /// near_range_m, circle_near_m]`.
     #[func]
     fn temperament_apply(
         skill: f64,

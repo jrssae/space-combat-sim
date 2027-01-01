@@ -12,7 +12,7 @@ use crate::v3::{
     add, clampf, deg_to_rad, dist_sq, distance, div_s, dot, length, maxf, normalized, scale, snappedf, sub, xform,
 };
 
-use super::attack_brain::AttackBrainState;
+use super::attack_brain::{AttackBrainState, Darts, Weave};
 use super::attack_slash::SlashState;
 use super::capital_run::{CapitalRun, KIND_CAPITAL, LEG_INBOUND};
 use super::steer::{Wish, may_attack, seek_velocity};
@@ -42,8 +42,12 @@ const ATTACK_SCORE_BASE: f64 = 0.3;
 const ATTACK_SCORE_SPAN: f64 = 0.5;
 const ATTACK_INV_SENSOR_RANGE: f64 = 1.0 / SENSOR_RANGE_M;
 const ATTACK_OBJECTIVE_VALUE: f64 = 1.0;
+/// A pilot circling a fighter rolls anew for a slashing pass after this many courses.
+const RUN_COURSES: i64 = 4;
 /// For this long after a station's guns hit the ship, its runs go for one of them that has it as its target, s.
 const HIT_BY_GUNS_S: f64 = 30.0;
+/// A ship that is no civilian and larger than this, m, is no fighter: its turrets are dodged.
+const FIGHTER_RADIUS_M: f64 = 35.0;
 const ATTACK_TRANSIT_MAX_MPS: f64 = 1000.0;
 const ATTACK_TRANSIT_BRAKE_FRACTION: f64 = 0.5;
 
@@ -58,6 +62,8 @@ pub(super) struct AttackState {
     // fired at the ship.
     aim_slot: i64,
     aim_answers: bool,
+    // The course around the target that mount was picked on.
+    aim_course: i64,
     // Where this think's run is headed (the target, or the point of a big hull it aims at); none without a target.
     pub(super) goal: Option<Vector3>,
     // How far before `goal` a run on a hull breaks off, m; 0 for anything else.
@@ -69,7 +75,6 @@ pub(super) struct AttackState {
     slash_chance: f64,
     close_pass_chance: f64,
     run_rng: Pcg,
-    last_brain_state: u8,
     last_slash_state: u8,
     wander: [f64; 8],
     pub(super) brain: AttackBrainState,
@@ -92,6 +97,7 @@ impl AttackState {
             engaged_id: 0,
             aim_slot: -1,
             aim_answers: false,
+            aim_course: 0,
             goal: None,
             goal_break_m: 0.0,
             time_s: 0.0,
@@ -101,7 +107,6 @@ impl AttackState {
             slash_chance: 0.0,
             close_pass_chance: 0.0,
             run_rng: Pcg::seeded(0),
-            last_brain_state: 0,
             last_slash_state: 0,
             wander: [0.0; 8],
             brain: AttackBrainState::new(profile.tactics, hash_seed(seed, "attack brain")),
@@ -125,6 +130,7 @@ impl AttackState {
             0.0
         };
         self.close_pass_chance = t.close_pass_chance();
+        self.brain.weave = Weave { spread_rad: deg_to_rad(t.reversal_spread_deg()), pace: t.jink_factor() };
         self.roll_run();
     }
 
@@ -361,16 +367,15 @@ impl AttackState {
                 self.brain.restart();
             }
         } else if !self.uses_slash
-            && self.brain.state == AttackBrainState::APPROACH
-            && self.last_brain_state == AttackBrainState::EXTEND
+            && self.brain.courses >= RUN_COURSES
         {
+            self.brain.courses = 1;
             self.roll_run();
             if self.uses_slash {
                 self.slash.restart();
             }
         }
         self.last_slash_state = self.slash.state;
-        self.last_brain_state = self.brain.state;
         self.time_s += dt;
         let aim = self.aim_offset_at(self.time_s);
         self.brain.aim_offset_rad = aim;
@@ -409,13 +414,18 @@ impl AttackState {
                 wish,
             );
             self.brain.firing = firing;
-            self.goal = Some(self.run.goal);
+            self.goal = Some(self.run.goal).filter(|_| !self.brain.circles());
             self.goal_break_m = if self.run.leg == LEG_INBOUND { runs.fire_to_m } else { 0.0 };
             return firing;
         }
         // A run on a big hull goes for one of its weapon mounts, else its nearest skin: a point, flown as a gun run
         // (a slashing pass would carry on through the hull).
         let (target_position, target_velocity, surface_m) = if on_hull {
+            if self.brain.courses != self.aim_course {
+                // Round on another side, it goes for what is nearest there.
+                self.aim_course = self.brain.courses;
+                self.aim_slot = -1;
+            }
             let at = self.hull_aim(tick, t);
             self.uses_slash = false;
             (at.0, tick.velocity_at(at.1, at.0), 0.0)
@@ -427,7 +437,18 @@ impl AttackState {
             )
         };
         self.goal = Some(target_position);
-        self.goal_break_m = if on_hull { self.brain.tactics.break_range_m } else { 0.0 };
+        // A station or a base shoots back harder than a warship, an armed hauler less; a civilian gives no reason to dart.
+        let darts = if tick.rows.is_civilian(t) {
+            None
+        } else if on_hull {
+            Some(Darts::station(&tick.runs))
+        } else if tick.rows.radii[t] > FIGHTER_RADIUS_M {
+            self.uses_slash = false;
+            Some(Darts::hauler(&tick.runs))
+        } else {
+            None
+        };
+        self.goal_break_m = if on_hull { self.brain.tactics.circle_near_m } else { 0.0 };
         if self.uses_slash {
             self.slash.engage(
                 tick,
@@ -441,17 +462,26 @@ impl AttackState {
                 wish,
             )
         } else {
-            self.brain.engage(
+            self.brain.hull_row = on_hull.then_some(t);
+            self.brain.darts = darts;
+            let firing = self.brain.engage(
                 tick,
                 ship,
                 self.target_id,
                 target_position,
                 target_velocity,
                 surface_m,
+                None,
                 dt,
                 cmd,
                 wish,
-            )
+            );
+            self.brain.hull_row = None;
+            self.brain.darts = None;
+            if self.brain.circles() {
+                self.goal = None;
+            }
+            firing
         }
     }
 

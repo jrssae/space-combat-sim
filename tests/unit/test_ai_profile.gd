@@ -128,8 +128,8 @@ func test_the_starfury_tactics_fit_its_gun_and_differ_from_the_raiders() -> void
 	assert_lt(ally.fire_range_m, starfury_gun.muzzle_speed_mps * starfury_gun.lifetime_s, "inside the bolt's reach")
 	assert_lt(raider.fire_range_m, raider_gun.muzzle_speed_mps * raider_gun.lifetime_s)
 	assert_gt(ally.fire_range_m, raider.fire_range_m, "1 000 m/s bolts reach further")
-	assert_gt(ally.break_range_m, 0.0)
-	assert_lt(ally.break_range_m, ally.fire_range_m)
+	assert_gt(ally.circle_near_m, 0.0)
+	assert_lt(ally.circle_near_m, ally.fire_range_m)
 
 
 func test_a_weight_the_profile_does_not_name_is_one() -> void:

@@ -117,7 +117,7 @@ func test_it_fires_within_20_s_hits_within_30_s_and_never_closes_under_100_m() -
 	assert_gt(r["first_hit_s"], 0.0, "it hit the drone")
 	assert_lt(r["first_hit_s"], 30.0, "within 30 s")
 	assert_gt(r["min_range_m"], 100.0, "it never got closer than 100 m")
-	assert_true((r["states"] as Dictionary).has("break"), "and it broke off")
+	assert_true((r["states"] as Dictionary).has("circle"), "and it circled it")
 
 
 func test_two_runs_with_the_same_seed_match_within_a_millimetre() -> void:

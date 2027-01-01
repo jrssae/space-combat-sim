@@ -16,8 +16,7 @@ impl Brain {
                 out[0] = f64::from(u8::from(a.uses_slash));
                 out[1] = f64::from(a.brain.state);
                 out[2] = f64::from(u8::from(a.brain.firing));
-                out[3] = a.brain.on_target_s;
-                out[4] = a.brain.state_time_s;
+                out[3] = a.brain.courses as f64;
                 out[5] = f64::from(a.slash.state);
                 out[6] = f64::from(u8::from(a.slash.firing));
                 out[7] = f64::from(u8::from(a.slash.in_gate));

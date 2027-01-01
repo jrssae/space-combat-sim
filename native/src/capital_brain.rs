@@ -49,6 +49,7 @@ mod bends;
 pub mod bystanders;
 mod gaps;
 mod launch;
+mod runs;
 pub mod on_post;
 pub mod points;
 pub mod retreat;
@@ -56,6 +57,8 @@ pub mod rocks;
 pub mod stations;
 pub mod steady;
 mod targets;
+
+pub use runs::RunTuning;
 
 /// A capital fights a hull's vital part from out before it: it comes round to within `FRONT_RAD` of straight out, and stays there up to
 /// `FRONT_KEEP_RAD` (3 and 6 degrees: a wider way in lets it settle under the edge of the hull, out of the guns' sight).
@@ -249,30 +252,6 @@ impl Tuning {
     /// How far off a target that needs no lock of its own it wants to fight, m.
     pub fn gun_stand_m(&self, spec: &CapitalSpec) -> f64 {
         self.engage_share * spec.main_range_m()
-    }
-}
-
-/// The fighters' attack runs on a capital (`capitals.json`, `capital_brain.fighter_runs`): they fire from `fire_from_m` down
-/// to `fire_to_m` off the point they aim at, open to `open_m` off the hull, re-plan the way in every `replan_s` and regroup
-/// `regroup_m` off it once their squadron aborts.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct RunTuning {
-    pub fire_from_m: f64,
-    pub fire_to_m: f64,
-    pub open_m: f64,
-    pub replan_s: f64,
-    pub regroup_m: f64,
-}
-
-impl Default for RunTuning {
-    fn default() -> Self {
-        RunTuning {
-            fire_from_m: 1500.0,
-            fire_to_m: 400.0,
-            open_m: 3000.0,
-            replan_s: 2.0,
-            regroup_m: 5000.0,
-        }
     }
 }
 
