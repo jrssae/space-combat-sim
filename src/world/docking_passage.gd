@@ -237,7 +237,9 @@ func keep_away(entry: Dictionary, s: Station, delta: float) -> void:
 	if float(entry["retry_in_s"]) > 0.0:
 		return
 	entry["retry_in_s"] = _tuning.retry_s
-	if _relaunch(entry):
+	if not visit.is_player and _services.own_ship != null and _services.own_ship.launches.keeps_aboard(entry["combatant"]):
+		stow(entry)
+	elif _relaunch(entry):
 		if visit.state != DockVisit.State.UNDOCK:
 			visit.enter(DockVisit.State.LAUNCHING)
 	elif visit.state_s > _tuning.give_up_s:

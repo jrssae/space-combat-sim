@@ -31,6 +31,8 @@ var sent: int = 0
 var recoveries: int = 0
 var lost: int = 0
 var jumping: bool = false
+## What a jump does to its launches.
+var stop := LaunchStop.new()
 
 var _ship: CapitalShip = null
 var _type: StringName = &""

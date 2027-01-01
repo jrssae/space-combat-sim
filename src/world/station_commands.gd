@@ -216,8 +216,13 @@ func run(command: StringName, arg: String = "", names: PackedStringArray = Packe
 	var said := PackedStringArray()
 	var ok: bool = true
 	match command:
+		&"launch" when services.own_ship != null and services.own_ship.launches.refuses_station(arg.to_lower()):
+			return {"ok": false, "lines": PackedStringArray(["the player is jumping: no launch"])}
 		&"launch":
+			var before: int = services.launches.launches.size() if services.launches != null else 0
 			ok = _launch(arg.to_lower(), said, names) if own_wing().is_empty() or arg.to_lower() != own_wing() else _launch_own(said, names, count)
+			for launch: Dictionary in services.launches.launches.slice(before) if ok else ([] as Array[Dictionary]):
+				launch["ordered"] = true  # the player's, whoever leads it
 		&"recall":
 			var n: int = services.docking.recall_all() if services.docking != null else 0
 			ok = n > 0
@@ -279,6 +284,12 @@ func _launch(wing: String, said: PackedStringArray, names: PackedStringArray) ->
 		return false
 	said.append(_text("launch" if left >= LaunchDirector.WING_SIZE or not names.is_empty() else "launch_rest", {"WING": wing.capitalize()}))
 	return true
+
+
+## The player jumps: those of `wings` that have not left their bays stay aboard.
+func cancel_launch(wings: Array) -> void:
+	var names := PackedStringArray(wings.map(func(w: String) -> String: return w.capitalize()))
+	_say(&"station_cmd", SPEAKER, _text("launch_jump", {"WINGS": ", ".join(names) + (" Wings" if names.size() > 1 else " Wing")}))
 
 
 # Why nobody of `wing` can launch now: they are all out, or the ones that came home are not aboard and armed yet.

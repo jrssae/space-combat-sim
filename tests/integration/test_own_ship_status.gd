@@ -179,7 +179,7 @@ func test_only_a_hull_with_turrets_or_interceptors_has_rows() -> void:
 			expected.append("INTERCEPTORS")
 		# This session has no fighters, but the pieces a hull is joined of are always there.
 		if WarshipRacks.of(own) is JoinedPieces:
-			expected.append("LOWER SHIPS 2")
+			expected.append("LOWER SHIPS")
 		if MainGun.of(own) != null:
 			expected.append("BIG GUN")
 		if not MassDriver.block_of(own.hardpoints()).is_empty():

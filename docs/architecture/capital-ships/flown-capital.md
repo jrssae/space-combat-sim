@@ -119,7 +119,7 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   laid safe, or live when all of them are safe, and says which and how many; with none laid it decides for those to come. A respawn or a
   change of ship leaves the mines as they are. Console: `shipcmd mines safe|live`, `own_ship.mines`.
 - **Wings** (`WingPage`; the orders themselves are [A carrier's wings](carrier-wings.md) §22.19). WINGS, on a hull that has fighters: every
-  wing at once or one by its callsign and the fighters it has left, then the order. A hull with one wing skips that ring, a lost wing
+  wing at once or one by its callsign, then the order. A hull with one wing skips that ring, a lost wing
   leaves it, and wings past a full ring stand behind MORE.
   - A wing out: ATTACK (the hostile selected, followed live), FORM UP, AT WILL, DEFEND SHIP, RECALL. One aboard is launched straight into
     DEFEND SHIP, ATTACK or AT WILL.
@@ -173,7 +173,7 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   docks, and the ship cannot fly or jump until it is shut again. Console: `shipcmd hold open|close`, `own_ship.hold`.
 - **On the HUD** (`CapitalStatus`), in the wing roster's place at the top left: TURRETS with a bar of what still works, the order, and how many of
   those working hold a target (at will, ENGAGED) or the selected one (on my target, BEARING), named MAIN WEAPON and just ENGAGED or not where they are one gun (`TurretOrders.one_weapon`: the Xill); INTERCEPTORS with its bar and ON;
-  one row a wing: its fighters left, a bar of its full strength and what it does (ABOARD, LAUNCHING 5 OF 12, its order, FORMING UP 5 OF 8, RECALLED 3 OF 11, LOST);
+  one row a wing: its name ("DELTA WING", Q738), a bar of what is left of its full strength and what it does (ABOARD, LAUNCHING 5 OF 12, its order, FORMING UP 5 OF 8, RECALLED 3 OF 11, LOST);
   MINES, once some are laid, with their number, a bar of the most it may have out, and how many are live, arming (not live yet) and safe;
   JUMP POINT, while one is open (the seconds left, fighters formed or coming home) or the drive charges (DRIVE and the seconds);
   FADE TO HYPERSPACE, while the ship fades or is about to; HOLD, amber, unless it is shut and stays so (WAITS and what for, OPENING, OPEN CANNOT FLY, CLOSING);
@@ -184,6 +184,13 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   `OwnShipOrders.STATUS_EVERY_S` and at once after an order. A new system adds one more `{label, share, bar, state, state_color, down}` to
   `CapitalStatus.rows`; `test_hud_text_overlap` holds the room for all of them. A line under the status line
   confirms each order for `NOTICE_S`. Console: `shipcmd status`, `own_ship.status`.
+- **A jump stops the launches** (Q737). `JumpLaunchStop.is_jumping` is the one place that says a jump of the player's is on: the gate's from its
+  start (`GateJump.is_active`), the ship's own point from the call until it is through (not while the point stands open after an abort), a
+  fade from its call. From then on whoever waits in a bay stays aboard, ready, and a launch order is refused: in the ship flown, hangar or
+  racks, through its `LaunchStop`, and at Babylon 5 for the wing the player leads and those launched on his word (`LaunchWings.call_off`:
+  everyone not on the rail yet; a wingman repaired aboard stays too). Once a jump the wings' rows say LAUNCH CANCELED: JUMPING for
+  `SHOWN_S`, and the ship's captain or Control says it. The station's own defense launches on. Any other carrier asks the same
+  `LaunchStop`, by its own jump (`CapitalHangar.jumping`), the player's allies among them. Over or called off, all of it is free again.
 - **A freighter with guns in its pods** (EAS Jack-in-the-Box; `src/combat/own_gun_pods.gd`, `OwnGunPods`, OwnShipOrders' child). Not a capital but an
   ordinary `Ship`, so it flies, docks and is seen as the Saturn 4 it is; it has two entries under "Your ship": OPEN PODS or SHUT PODS, first in the
   ring, and TURRETS with a warship's three orders for all its guns. HUD rows: TURRETS, INTERCEPTORS, PODS. A change of ship or a respawn ends the

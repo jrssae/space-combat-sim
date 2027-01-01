@@ -119,7 +119,8 @@ data/scenarios/station_dock.json the player 1.2 km off the bay with two wingmen,
   it says "LAUNCHING 3 OF 12": home since the recall, of those home or still on their way, so one lost or called off shrinks the total and the count ends; it
   stands 4 s more (`SHOWN_S`). The comms menu's wing and RECALL entries say the same. The station's count reads `LaunchWings.returning`, the sitrep's "docking". In any
   ship the HUD adds rows for Babylon 5's wings and an allied carrier's that launch or come home on the player's word (`CapitalStatus.called_rows`,
-  each naming its ship, "BABYLON 5: RECALLED 3 OF 11", when more than one ship's wings are on the HUD).
+  each naming its ship, "BABYLON 5: RECALLED 3 OF 11", when more than one ship's wings are on the HUD). A wing whose launch a jump stopped says so there
+  ([flown-capital.md](../capital-ships/flown-capital.md) "A jump stops the launches").
 - **Recall** (Control's, Q728; `DockingDirector.recall_all`). A recalled fighter that docks is `DockingPassage.stow`ed: it leaves its wing
   (`WingDirector.leave`, so no slot reads down), goes back to the pool, and `LaunchWings.came_home` has it ready after `MADE_READY_S` (4 s).
   The HUD says "ALPHA 3 DOCKED" for the player's wingmen, "BETA WING DOCKED" when the last of another wing is in. An AI flight is no flight any more from

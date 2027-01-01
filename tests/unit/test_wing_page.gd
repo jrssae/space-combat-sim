@@ -46,7 +46,7 @@ func test_the_ring_has_every_wing_at_once_then_each_by_name() -> void:
 	var wings: Array[Dictionary] = [_wing(0, &"will", 8), _wing(1, &"defend", 6, {"left": 6, "lost": 2, "ready": 0}), _wing(2), _wing(3, &"", 0, {"left": 0, "lost": 8})]
 	var entry: Dictionary = WingPage.entry(ship, wings, "")
 	assert_eq([entry["label"], entry["sub"]], ["WINGS", "2 of 3 out"], "a lost wing is not counted")
-	assert_eq(_labels(entry["page"]), ["ALL LAUNCHED WINGS", "DELTA 8", "ECHO 6", "FOXTROT 8"], "nor on the ring")
+	assert_eq(_labels(entry["page"]), ["ALL LAUNCHED WINGS", "DELTA WING", "ECHO WING", "FOXTROT WING"], "nor on the ring")
 	assert_eq(_subs(entry["page"]), ["2 of 3 out", "at will", "defend ship", "aboard"])
 	assert_eq(WingPage.entry(ship, [_wing(0, &"", 0, {"left": 0, "lost": 8})] as Array[Dictionary], ""), {}, "none left, no entry")
 	assert_eq(WingPage.entry(ship, [] as Array[Dictionary], ""), {})
@@ -156,7 +156,7 @@ func _check_ring(entries: Array[Dictionary], places: int, size: Vector2) -> void
 				assert_lte(font.get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fitted[1]).x, line[2], "'%s' at %s" % [part, size])
 
 
-func test_a_wings_row_says_its_fighters_left_and_what_it_does() -> void:
+func test_a_wings_row_says_its_strength_and_what_it_does() -> void:
 	var line: Color = HudLayout.LINE_COLOR
 	for case: Array in [
 		[_wing(0), "ABOARD", Color(line, CapitalStatus.QUIET)],
@@ -169,11 +169,12 @@ func test_a_wings_row_says_its_fighters_left_and_what_it_does() -> void:
 		[_wing(0, &"form", 8, {"formed": 8}), "FORMED UP", line],
 		[_wing(0, &"recall", 8), "RECALLED", line],
 		[_wing(0, &"defend", 3, {"launching": 5}), "LAUNCHING 3 OF 8", line],
+		[_wing(0, &"defend", 3, {"canceled": true}), "LAUNCH CANCELED: JUMPING", HudLayout.AMBER],
 	]:
 		var row: Dictionary = CapitalStatus.wing_rows([case[0]] as Array[Dictionary])[0]
-		assert_eq([row["label"], row["state"], row["state_color"], row["share"], row["down"]], ["DELTA 8", case[1], case[2], 1.0, false])
+		assert_eq([row["label"], row["state"], row["state_color"], row["share"], row["down"]], ["DELTA WING", case[1], case[2], 1.0, false])
 	var hurt: Array[Dictionary] = CapitalStatus.wing_rows([_wing(0, &"will", 2, {"left": 2, "lost": 6}), _wing(1, &"", 0, {"left": 0, "lost": 8})] as Array[Dictionary])
-	assert_eq([hurt[0]["label"], hurt[0]["share"], hurt[0]["bar"]], ["DELTA 2", 0.25, Factions.FRIENDLY_COLOR])
-	assert_eq([hurt[1]["label"], hurt[1]["state"], hurt[1]["bar"], hurt[1]["down"]], ["ECHO 0", "LOST", HudLayout.RED, true])
+	assert_eq([hurt[0]["label"], hurt[0]["share"], hurt[0]["bar"]], ["DELTA WING", 0.25, Factions.FRIENDLY_COLOR])
+	assert_eq([hurt[1]["label"], hurt[1]["state"], hurt[1]["bar"], hurt[1]["down"]], ["ECHO WING", "LOST", HudLayout.RED, true])
 	var rows: Array[Dictionary] = CapitalStatus.rows([20, 20, 0, 0, 8, 8], TurretOrders.Order.AT_WILL, false, [4, 0, 0, 12, 0] as PackedInt64Array, [_wing(0)] as Array[Dictionary])
-	assert_eq(rows.map(func(r: Dictionary) -> String: return r["label"]), ["TURRETS", "INTERCEPTORS", "DELTA 8", "MINES 4"])
+	assert_eq(rows.map(func(r: Dictionary) -> String: return r["label"]), ["TURRETS", "INTERCEPTORS", "DELTA WING", "MINES 4"])

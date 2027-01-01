@@ -283,6 +283,7 @@ func _in_a_capital(view: Vector2) -> HudInput:
 			["Gamma", &"form", "", false, 12]]:
 		wings.append({"callsign": wing[0], "order": wing[1], "target": wing[2], "waiting": wing[3], "left": 12, "out": wing[4], "launching": 0,
 				"lost": 0, "full": 12, "formed": 11})
+	wings[3][JumpLaunchStop.KEY] = true  # a launch the jump stopped
 	input.ship_rows.append_array(CapitalStatus.wing_rows(wings))
 	input.ship_rows.append({"label": "MINES 12", "share": 1.0, "bar": Factions.FRIENDLY_COLOR, "state": "12 LIVE, 12 ARMING",
 			"state_color": HudLayout.LINE_COLOR, "down": false})
@@ -413,9 +414,18 @@ func test_an_autopilots_lines_read_above_its_abort_prompt_never_under_it() -> vo
 
 
 func test_the_wings_called_home_are_counted_over_a_full_roster() -> void:
+	await _check_called_rows({})
+
+
+func test_the_launches_a_jump_stopped_stand_over_a_full_roster() -> void:
+	await _check_called_rows({JumpLaunchStop.KEY: true})
+
+
+func _check_called_rows(more: Dictionary) -> void:
 	var states: Array[Dictionary] = []
 	for wing: String in LaunchDirector.WINGS:
 		states.append({"callsign": wing, "order": &"", "target": "", "left": 12, "full": 12, "out": 11, "launching": 1, "recalled": Vector2i(10, 12)})
+		states[-1].merge(more)
 	for view: Vector2 in VIEWS:
 		for own: bool in [false, true]:
 			var input: HudInput = _in_a_capital(view) if own else _hud_input(view, false)

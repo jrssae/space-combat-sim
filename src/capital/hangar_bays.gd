@@ -20,6 +20,8 @@ var options: Dictionary = {}
 var stock: Dictionary = {}
 ## Launches refused (no power, no pool ship).
 var refused: int = 0
+## What a jump does to its launches.
+var stop := LaunchStop.new()
 
 ## The craft that wait in sight beside its lanes; null for a hangar whose craft are all below.
 var stands: HangarStands = null

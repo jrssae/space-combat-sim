@@ -15,6 +15,7 @@ enum Count { TURRETS = 0, WORKING = 1, ENGAGED = 2, BEARING = 3, INTERCEPTORS = 
 const NONE: PackedInt64Array = [0, 0, 0, 0, 0, 0]
 const DOWN: String = "DOWN"
 const LOST: String = "LOST"
+const CANCELED: String = "LAUNCH CANCELED: JUMPING"
 ## A wing aboard has nothing to report: its state is drawn this faint.
 const QUIET: float = 0.6
 ## Between an order and its count.
@@ -122,12 +123,12 @@ static func _turrets_state(counted: PackedInt64Array, order: TurretOrders.Order,
 	return named + GAP + "%d OF %d ENGAGED" % [counted[Count.ENGAGED], counted[Count.WORKING]]
 
 
-# A wing: the fighters it has left, a bar of the share of its full strength, and what it is doing. Amber: an attack with nothing to
-# attack yet; red: none left.
+# A wing: a bar of the share of its full strength, and what it is doing. Amber: an attack with nothing to
+# attack yet, a launch the jump stopped; red: none left.
 static func _wing_row(state: Dictionary) -> Dictionary:
 	var lost: bool = WingPage.is_lost(state)
 	var out: bool = WingPage.is_out(state) or not WingPage.recalled_text(state).is_empty()
-	var stalled: bool = WingPage.order_of(state) == CarrierWing.Order.ATTACK and (str(state["target"]).is_empty() or _waits(state))
+	var stalled: bool = WingPage.order_of(state) == CarrierWing.Order.ATTACK and (str(state["target"]).is_empty() or _waits(state)) or state.has(JumpLaunchStop.KEY)
 	var color: Color = HudLayout.LINE_COLOR if out else Color(HudLayout.LINE_COLOR, QUIET)
 	if lost or stalled:
 		color = HudLayout.RED if lost else HudLayout.AMBER
@@ -136,6 +137,8 @@ static func _wing_row(state: Dictionary) -> Dictionary:
 
 
 static func _wing_state(state: Dictionary) -> String:
+	if state.has(JumpLaunchStop.KEY):
+		return CANCELED
 	var recalled: String = WingPage.recalled_text(state)
 	if not recalled.is_empty():
 		return recalled + (", " + _launching(state) if int(state["launching"]) > 0 else "")

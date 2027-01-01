@@ -233,3 +233,41 @@ func withdraw(c: Combatant) -> void:
 		ships.erase(ships.find_key(c))
 		if not ships.values().any(director.is_flying):
 			director.end_launch(launch)
+
+
+## Calls off those of `launch` that are not on their way out yet: they are back aboard, ready to launch, and no slot reads as lost.
+## The others go on, and the doors shut behind them. Returns how many stay.
+func call_off(launch: Dictionary) -> int:
+	var seq: LaunchSequence = launch["seq"]
+	var ships: Dictionary = launch["ships"]
+	var n: int = 0
+	for id: String in _take_off_racks(seq, launch["player"]):
+		var c: Combatant = ships.get(id)
+		ships.erase(id)
+		if not services.launches.is_flying(c):
+			continue
+		n += 1
+		services.launches.let_go(c.ship)
+		if services.docking.is_returning(c) and _recalls.has(launch["wing"]):
+			_recalls[launch["wing"]].came_in()  # called home on its rack: it is there
+		var visit: Dictionary = services.docking.passage.entry_named(c.display_name)
+		if not visit.is_empty():
+			services.docking.passage.end(visit, "launch called off")
+		for flown: Wing in services.wings.wings.filter(func(w: Wing) -> bool: return w.leader == c or w.slot_of(c) > 0):
+			services.wings.leave(flown, c)
+		services.ships.release(c)
+	services.wings.drop_empty_flights(String(launch["wing"]).to_upper())
+	return n
+
+
+# The fighters of `seq` not on the rail yet, but the one called `but`, are no part of it any more; a door opened for one of them shuts.
+static func _take_off_racks(seq: LaunchSequence, but: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	for f: Dictionary in seq.fighters.duplicate():
+		if f["phase"] != LaunchSequence.Phase.DROPPING and f["phase"] != LaunchSequence.Phase.RELEASED and f["id"] != but:
+			out.append(f["id"])
+			seq.fighters.erase(f)
+	for door: Dictionary in seq.doors:
+		if float(door["last_release"]) < 0.0:
+			door["last_release"] = seq.time_s
+	return out

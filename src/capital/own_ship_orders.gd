@@ -33,6 +33,8 @@ var jump: OwnJumpPoint = OwnJumpPoint.new()
 var fade: OwnFade = OwnFade.new()
 ## The orders of a freighter with guns in its cargo pods.
 var pods: OwnGunPods = OwnGunPods.new()
+## What a jump does to the launches of the player's wings.
+var launches: JumpLaunchStop = JumpLaunchStop.new()
 
 ## Times the rows were read from the weapons (tests).
 var status_reads: int = 0
@@ -57,6 +59,9 @@ func _ready() -> void:
 	pods.services = services
 	pods.said.connect(_say)
 	add_child(pods)
+	launches.services = services
+	launches.told.connect(_read_again)
+	add_child(launches)
 	_register_console()
 
 
@@ -147,6 +152,7 @@ func _called_rows() -> Array[Dictionary]:
 			called = services.capital_orders.called_wings()
 		if services.station_commands != null and not services.station_commands.called_wings().is_empty():
 			called[Station.DISPLAY_NAME] = services.station_commands.called_wings()
+		launches.add_rows(called)
 		_called = CapitalStatus.called_rows(called, not WingPage.states(flown()).is_empty())
 	return _called
 
@@ -164,7 +170,7 @@ func _own_rows() -> Array[Dictionary]:
 		var marker: Targetable = hostile.get("marker")
 		var locked: bool = marker == null or TargetMenuFacts.is_locked(ship.get_instance_id(), marker.get_instance_id())
 		_status = CapitalStatus.rows(CapitalStatus.counts(ship), turrets.order_of(ship), not hostile.is_empty(), MineLayers.standing(ship),
-				WingPage.states(ship), jump.state(), locked, _main_gun_state(ship), _collapser_state(ship),
+				launches.marked(ship.get_instance_id(), WingPage.states(ship)), jump.state(), locked, _main_gun_state(ship), _collapser_state(ship),
 				TurretOrders.one_weapon(ship), fade.state(), ship.poses.hold_state() if ship.poses != null else {}, _driver_state(ship))
 		_status_of = ship.get_instance_id()
 		_status_at_s = now_s
@@ -280,6 +286,8 @@ func order_wings(ship: CapitalShip, order: int, index: int) -> bool:
 
 
 func _launch_wing(ship: CapitalShip, index: int) -> Dictionary:
+	if launches.refuses(ship, index):
+		return {"ok": false, "line": "no launch, jumping"}
 	var n: int = WingPage.launch(ship, index)
 	var waits: bool = WarshipRacks.of(ship) == null and ship.hangar.lanes_blocked()
 	return {"ok": n > 0, "line": ("holding, lane blocked" if waits else "launching") if n > 0 else "cannot launch"}
@@ -391,6 +399,11 @@ func _report(text: String) -> void:
 	_say(text)
 
 
+func _read_again() -> void:
+	_status_at_s = -INF
+	_called_at_s = -INF
+
+
 func _target_name() -> String:
 	var found: Dictionary = target()
 	return services.capital_orders.name_of(found) if not found.is_empty() else ""
@@ -414,13 +427,15 @@ func _register_console() -> void:
 		&"turret_weapons": {"get": func() -> int: return TurretOrders.weapons_of(flown()) if flown() != null else 0,
 				"doc": "Guns and beams that take it: all that fire by themselves but the interceptors"},
 		&"mines": {"get": _mines_line, "doc": "The mines it laid: live, not live yet, made safe; and whether it lays them safe or live"},
-		&"wings": {"get": _wings_line, "doc": "Its wings: the fighters each has left, and its order and what it is doing"},
+		&"wings": {"get": _wings_line, "doc": "Its wings: what each is doing, its order, or that a jump stopped its launch"},
 		&"target": {"get": func() -> String: return _target_name() if not _target_name().is_empty() else "none",
 				"doc": "The hostile selected, and the part picked on it, that on my target goes for; with none they fire at will"},
 		&"status": {"get": func() -> String: return "; ".join(_status_lines()) if not hud_rows().is_empty() else "none",
 				"doc": "The HUD's rows: what share of the turrets and interceptors works, the turrets' order "
-				+ "and how many hold a target, each wing's fighters left and its order, the mines laid, the jump point"},
+				+ "and how many hold a target, what each wing is doing, the mines laid, the jump point"},
 		&"jump": {"get": _jump_line, "doc": "Its own jump point: open, how long it waits and who follows; the jump under way; or the drive's charge"},
+		&"launches": {"get": func() -> String: return "stopped, jumping" if launches.is_jumping() else "free",
+				"doc": "Whether a jump of the player's stops the launches of the player's wings, this ship's and Babylon 5's"},
 		&"fade": {"get": _fade_line, "doc": "How its fade stands: here, called (how many fighters are close), getting away, fading to hyperspace, away or fading in"},
 		&"hold": {"get": func() -> String: return flown().poses.describe() if flown() != null and flown().poses != null and flown().poses.opens_by_order() else "none",
 				"doc": "Its hold, for a hull that opens one: closed, opening, open or closing, and what it waits for"},

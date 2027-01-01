@@ -6,6 +6,7 @@
     "launch": "Copy. Launching {WING} Wing.",
     "launch_all": "Copy. Launching {WINGS}.",
     "launch_hold": "{WINGS}, hold. Our launch lane is blocked.",
+    "launch_jump": "Cancel the launch, we're jumping.",
     "launch_out": "Negative. {WING} Wing is already out.",
     "launch_none": "Negative. No fighters left to launch.",
     "launch_refused": "Unable to launch {WING} Wing.",

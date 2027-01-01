@@ -99,3 +99,5 @@
     wing counts up, "RECALLED 3 OF 11", as it does in a carrier of your own for its wings; each of your wingmen leaves the list with
     "DOCKED", and none reads down. Ask for the sitrep while they come in: it counts each wing's fighters out, docking, and ready. A few seconds after the first have docked, launch some of
     your wing again: they form up on you. (T358)
+13. Beside the jumpgate call Babylon 5 and launch your wing, and jump while it still launches. Those on the rail go on; for the others the HUD says "ALPHA WING",
+    "LAUNCH CANCELED: JUMPING", and Control tells them to cancel. Nobody launches behind you, and after the jump the rest of the wing launches as ever. (T358)

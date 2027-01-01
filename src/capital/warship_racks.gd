@@ -79,9 +79,10 @@ static func hold_launches(ship: Node, on: bool, recall_too: bool = false) -> voi
 	if racks.jumping != on:
 		racks.jumping = on
 		racks._waited_s = 0.0
+		if on:
+			racks.call_off_launches()
 		for w: RackWing in racks.wings.list:
 			if on:
-				w.waiting = 0
 				w.order_before = w.order
 			else:
 				w.order = w.order_before
@@ -186,7 +187,7 @@ func _physics_process(delta: float) -> void:
 
 ## Sends `count` more (-1: as many as may be out) of wing `index` (`ALL`: front row first). Returns how many will go.
 func launch(count: int = -1, index: int = ALL) -> int:
-	if jumping or not has_power() or not FleetGroup.is_in_play(_ship) or VortexCover.hides(_ship) or VortexTransits.carries(WorldFrame.of(_ship), _ship):
+	if stop.turns_away(_ship, jumping, index) or not has_power() or not FleetGroup.is_in_play(_ship) or VortexCover.hides(_ship) or VortexTransits.carries(WorldFrame.of(_ship), _ship):
 		return 0  # in a funnel its walls would kill them
 	var going: int = wings.launch(count, index, room())
 	if going > 0:
@@ -194,6 +195,13 @@ func launch(count: int = -1, index: int = ALL) -> int:
 		_stay_real()
 		set_physics_process(true)
 	return going
+
+
+## Those still waiting to launch stay on their racks: the ship jumps.
+func call_off_launches() -> void:
+	for w: RackWing in wings.list:
+		stop.note(w.index, w.waiting)
+		w.waiting = 0
 
 
 ## Calls wing `index` (`ALL`: everyone) home. Returns how many come.

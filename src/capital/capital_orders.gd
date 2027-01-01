@@ -271,6 +271,9 @@ func _pretend(cap: CapitalShip, command: StringName, arg: String, said: PackedSt
 
 # One wing by its number or callsign, or every wing still aboard; the hangar decides for itself again.
 func _launch(cap: CapitalShip, wing: String, said: PackedStringArray) -> bool:
+	if LaunchStop.of(cap).holds(cap, WarshipRacks.is_held(cap) or (cap.hangar != null and cap.hangar.jumping)):
+		said.append(_text("launch_jump"))
+		return false
 	if WarshipRacks.of(cap) != null:
 		return _racks_launch(cap, WarshipRacks.of(cap), wing, said)
 	var hangar: CapitalHangar = cap.hangar
@@ -504,6 +507,16 @@ func _say_jump(ship: CapitalShip, via: StringName) -> void:
 ## The player's own `ship` tells its wings to follow it through a gate.
 func call_wings(ship: CapitalShip) -> void:
 	_say(&"jump_call", _captain(ship), _text("jump_call_wings"))
+
+
+## `ship` is about to jump and keeps aboard whoever has not left it yet.
+func cancel_launch(ship: CapitalShip) -> void:
+	_say(&"jump_call", _captain(ship), _text("launch_jump"))
+
+
+## The allied carriers that launch or call home wings on the player's word.
+func carriers() -> Array[CapitalShip]:
+	return _carriers.filter(is_instance_valid)
 
 
 # The captain as a comms speaker: the ship's name as the callsign, in its faction's colour.

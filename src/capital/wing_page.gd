@@ -94,7 +94,7 @@ static func entry(ship: CapitalShip, wings: Array[Dictionary], target: String) -
 			"page": {"title": "WINGS", "entries": ring(ship, left, target)}}
 
 
-## Every wing at once, then each of `left` by callsign with the fighters it has left. Those past a full ring stand behind MORE.
+## Every wing at once, then each of `left` by its callsign. Those past a full ring stand behind MORE.
 static func ring(ship: CapitalShip, left: Array[Dictionary], target: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = [{"label": all_name(left), "sub": _out_line(left), "detail": "One order for all of them",
 			"page": orders(ship, ALL, left, target)}]
@@ -109,9 +109,10 @@ static func all_name(left: Array[Dictionary]) -> String:
 	return "ALL LAUNCHED WINGS" if left.any(is_out) and not left.all(is_out) else "ALL WINGS"
 
 
-## A wing's name on the ring and the HUD: its callsign and the fighters it has left.
+## A wing's name on the ring and the HUD; the pieces of a ship that comes apart are no wing.
 static func label_of(state: Dictionary) -> String:
-	return "%s %d" % [str(state["callsign"]).to_upper(), state["left"]]
+	var callsign: String = str(state["callsign"]).to_upper()
+	return callsign if bool(state.get("joined", false)) else "%s WING" % callsign
 
 
 ## The page of orders for wing `index` (ALL: all of them), standing as `of`: `{title, entries}`. With any out the orders go to those, with

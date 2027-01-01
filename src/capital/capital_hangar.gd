@@ -316,7 +316,7 @@ func ready_to_jump() -> bool:
 	if not jumping:
 		jumping = true
 		waited_s = 0.0
-		_clear_queues()
+		stop.call_off(self)
 		recall_all()
 	if not HangarRules.may_leave(homeward_count(), waited_s, options):
 		return false
@@ -334,7 +334,7 @@ func form_to_jump(on: bool) -> void:
 	forming = on
 	recalling = false
 	if on:
-		_clear_queues()
+		stop.call_off(self)
 
 
 ## `craft` flies its own way out now: the hangar's no more. False for one still in a bay's hands.
@@ -490,7 +490,7 @@ func _acquire(type: StringName, index: int, callsign_wing: int = 0) -> Combatant
 # queue and still works, out of stock with it; it stops at the first it cannot queue. Fighters of a wing carry its number.
 # Returns how many it queued.
 func _ask_launch(types: Array[StringName], label: String, wing: int = -1) -> int:
-	if not has_power() or VortexCover.hides(ship) or VortexTransits.carries(WorldFrame.of(ship), ship) or ShipPool.for_tree(get_tree()) == null:
+	if stop.turns_away(ship, jumping, wing, types.size()) or not has_power() or VortexCover.hides(ship) or VortexTransits.carries(WorldFrame.of(ship), ship) or ShipPool.for_tree(get_tree()) == null:
 		return 0
 	match_stands()
 	var waiting: Dictionary = {}  # bay -> launches queued there, this order's too

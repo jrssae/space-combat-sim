@@ -10,6 +10,7 @@
     "launch_fewer": "There are not that many left in the bay. Launching the rest of {WING} Wing.",
     "launch_all": "{WINGS}, cleared to launch.",
     "launch_hold": "{WING} Wing, hold. Your launch lane is blocked.",
+    "launch_jump": "{WINGS}, cancel the launch. Your leader is jumping.",
     "launch_flying": "Negative. {WING} Wing is already out.",
     "launch_bay": "{WING} Wing is still launching. Call again when they are clear.",
     "launch_soon": "Negative. {WING} Wing is still coming aboard. Call again in a moment.",

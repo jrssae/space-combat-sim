@@ -83,28 +83,28 @@ func _rows() -> Dictionary:
 
 func test_the_menu_launches_a_wing_straight_into_its_order_by_keys_and_pad() -> void:
 	await _start(&"ea_omega")
-	assert_eq(_rows().get("DELTA 8"), "ABOARD")
+	assert_eq(_rows().get("DELTA WING"), "ABOARD")
 	await _press(InputAdapter.COMMS_MENU)
 	assert_eq(_entries(), PackedStringArray(["turrets", "wings", "jump point", "babylon 5"]))
 	assert_eq(main.comms.menu.radial.slots()[1]["sub"], "0 of 4 out")
 	await _press(InputAdapter.RADIAL_ENTRIES[1])
-	assert_eq(_entries(), PackedStringArray(["all wings", "delta 8", "echo 8", "foxtrot 8", "gamma 8"]))
+	assert_eq(_entries(), PackedStringArray(["all wings", "delta wing", "echo wing", "foxtrot wing", "gamma wing"]))
 	await _press(InputAdapter.RADIAL_ENTRIES[2])
 	assert_eq(main.comms.menu.page_title(), "LAUNCH ECHO WING")
 	await _press(InputAdapter.RADIAL_SELECT)  # the pad's A on the lit entry, the first
 	assert_false(main.comms.is_open(), "four presses")
 	assert_eq(_orders(), [&"", &"defend", &"", &""])
 	assert_eq(main._build_hud_input().ack_line, "ECHO: DEFENDING THE SHIP")
-	assert_string_starts_with(_rows()["ECHO 8"], "LAUNCHING ")
+	assert_string_starts_with(_rows()["ECHO WING"], "LAUNCHING ")
 	await _keys([2, 2, 3])
 	assert_eq(_orders(), [&"will", &"defend", &"", &""], "F, 2, 2, 3: Delta out at will")
 	await _fly(60.0, _launched)
-	assert_eq([_rows()["DELTA 8"], _rows()["ECHO 8"], _rows()["GAMMA 8"]], ["AT WILL", "DEFEND SHIP", "ABOARD"])
+	assert_eq([_rows()["DELTA WING"], _rows()["ECHO WING"], _rows()["GAMMA WING"]], ["AT WILL", "DEFEND SHIP", "ABOARD"])
 	# Every wing at once: the order goes to those out, LAUNCH to those aboard.
 	await _keys([2, 1, 2])
 	assert_eq(_orders(), [&"form", &"form", &"", &""])
 	assert_eq(main._build_hud_input().ack_line, "ALL LAUNCHED WINGS: FORMING UP")
-	assert_string_starts_with(_rows()["DELTA 8"], "FORM")
+	assert_string_starts_with(_rows()["DELTA WING"], "FORM")
 	await _keys([2])
 	assert_eq(_entries()[0], "all launched wings")
 	await _press(InputAdapter.RADIAL_ENTRIES[0])
@@ -129,7 +129,7 @@ func test_the_wing_keys_order_all_that_are_out_and_only_those() -> void:
 		await _press(case[0])
 		assert_eq(_orders(), [case[1], &""], "Echo stays aboard")
 	await _press(InputAdapter.WING_ATTACK)
-	assert_eq(_rows()["DELTA 12"], "ATTACK   NONE: DEFENDS SHIP")
+	assert_eq(_rows()["DELTA WING"], "ATTACK   NONE: DEFENDS SHIP")
 	assert_eq(main._build_hud_input().ack_line, "ALL LAUNCHED WINGS: NO TARGET, DEFENDING THE SHIP")
 	for unused: StringName in [InputAdapter.WING_FORM_HOLD, InputAdapter.WING_HOLD]:
 		await _press(unused)
@@ -138,19 +138,19 @@ func test_the_wing_keys_order_all_that_are_out_and_only_those() -> void:
 	await _press(InputAdapter.WING_DOCK)
 	assert_eq(_orders()[0], &"recall", "6 calls them home")
 	var called: int = cap.hangar.out_count()
-	assert_eq(_rows()["DELTA 12"], "RECALLED 0 OF %d" % called)
+	assert_eq(_rows()["DELTA WING"], "RECALLED 0 OF %d" % called)
 	(wings.list[0].crew.values()[0]["combatant"] as Combatant).damageable.kill()
 	await _ticks(20)
-	assert_eq(_rows()["DELTA 11"], "RECALLED 0 OF %d" % (called - 1), "one lost on the way is not waited for")
+	assert_eq(_rows()["DELTA WING"], "RECALLED 0 OF %d" % (called - 1), "one lost on the way is not waited for")
 	await _fly(120.0, func() -> bool: return cap.hangar.recoveries > 0)
 	await _ticks(20)
-	assert_eq(_rows()["DELTA 11"], "RECALLED %d OF %d" % [called - 1 - cap.hangar.out_count(), called - 1], "it counts up as they dock")
+	assert_eq(_rows()["DELTA WING"], "RECALLED %d OF %d" % [called - 1 - cap.hangar.out_count(), called - 1], "it counts up as they dock")
 	await _fly(120.0, func() -> bool: return cap.hangar.out_count() == 0)
 	await _ticks(20)
-	assert_eq(_rows()["DELTA 11"], "RECALLED %d OF %d" % [called - 1, called - 1])
+	assert_eq(_rows()["DELTA WING"], "RECALLED %d OF %d" % [called - 1, called - 1])
 	await _fly(RecallCount.SHOWN_S + 2.0, func() -> bool: return false)
 	await _ticks(20)
-	assert_eq(_rows()["DELTA 11"], "ABOARD")
+	assert_eq(_rows()["DELTA WING"], "ABOARD")
 
 
 func test_an_attack_goes_for_the_selected_hostile_and_one_wing_needs_no_ring() -> void:
@@ -169,10 +169,10 @@ func test_an_attack_goes_for_the_selected_hostile_and_one_wing_needs_no_ring() -
 	var named: String = raider.targetable.display_name.to_upper()
 	assert_eq(main._build_hud_input().ack_line, "DELTA: ATTACKING %s" % named)
 	await _fly(60.0, _launched)
-	assert_string_contains(_rows()["DELTA 6"], named)
+	assert_string_contains(_rows()["DELTA WING"], named)
 	main.ship.targeting.clear_selection()
 	await _ticks(20)
-	assert_eq(_rows()["DELTA 6"], "ATTACK   NONE: DEFENDS SHIP")
+	assert_eq(_rows()["DELTA WING"], "ATTACK   NONE: DEFENDS SHIP")
 
 
 func test_a_lost_wing_leaves_the_ring_and_a_respawn_brings_it_back() -> void:
@@ -182,17 +182,17 @@ func test_a_lost_wing_leaves_the_ring_and_a_respawn_brings_it_back() -> void:
 	for c: Combatant in wings.list[0].flying():
 		c.damageable.kill(HitInfo.CAUSE_CONSOLE)
 	await _ticks(20)
-	assert_eq(_rows().get("DELTA 0"), "LOST")
+	assert_eq(_rows().get("DELTA WING"), "LOST")
 	assert_true(_exec("commsmenu open").ok)
 	assert_true(_exec("commsmenu pick wings").ok)
-	assert_eq(_entries(), PackedStringArray(["all wings", "echo 12"]))
+	assert_eq(_entries(), PackedStringArray(["all wings", "echo wing"]))
 	main.comms.close()
 	assert_false(_exec("shipcmd wings will delta").ok)
 	DebugConsole.flags.invulnerable = false
 	main.combatant.damageable.kill(HitInfo.CAUSE_CONSOLE)
 	await _fly(30.0, func() -> bool: return main.player_alive)
 	await _ticks(20)
-	assert_eq([_rows().get("DELTA 12"), _rows().get("ECHO 12")], ["ABOARD", "ABOARD"])
+	assert_eq([_rows().get("DELTA WING"), _rows().get("ECHO WING")], ["ABOARD", "ABOARD"])
 	await _fly(3.0, func() -> bool: return false)
 	assert_eq(cap.damage.hull_hp, cap.damage.hull_max, "it was not put back into its own wreck, which would ram it")
 
@@ -254,11 +254,11 @@ func test_in_a_fighter_the_keys_and_the_ring_are_its_own_wings() -> void:
 
 func test_the_console_orders_wings_and_the_provider_tells() -> void:
 	await _start(&"ea_nova")
-	assert_string_contains(_exec("state own_ship").text(), "DELTA 12: ABOARD; ECHO 12: ABOARD")
+	assert_string_contains(_exec("state own_ship").text(), "DELTA WING: ABOARD; ECHO WING: ABOARD")
 	assert_eq(_exec("shipcmd wings defend").lines[0], "all wings: defending the ship", "all aboard: all launch")
 	assert_eq(_orders(), [&"defend", &"defend"])
 	assert_eq(_exec("shipcmd wings will echo").lines[0], "echo: engaging at will")
 	assert_eq(_orders(), [&"defend", &"will"])
-	assert_string_contains(_exec("shipcmd status").text(), "DELTA 12 100%: LAUNCHING")
+	assert_string_contains(_exec("shipcmd status").text(), "DELTA WING 100%: LAUNCHING")
 	for bad: String in ["shipcmd wings dance", "shipcmd wings will foxtrot", "shipcmd wings"]:
 		assert_false(_exec(bad).ok, bad)

@@ -194,6 +194,8 @@ func states() -> Array[Dictionary]:
 
 
 func launch(count: int = -1, index: int = ALL) -> int:
+	if jumping and not stop.holds(_ship, jumping):
+		return 0  # the point the pilot turned back from stands open still: they stay joined for it
 	var able: int = leavers() - _waiting
 	return super.launch(mini(count, able) if count >= 0 else able, index) if able > 0 else 0
 
