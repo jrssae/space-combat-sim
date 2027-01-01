@@ -385,7 +385,7 @@ static func _hull_toward(input: HudInput, t: TargetReadout, at: Vector2) -> Vect
 
 
 # A square as wide as the target's bounding sphere looks round `marked`, the point of it at `centre` px, between `MIN_BOX_PX` and
-# `MAX_BOX_PX`, inside the view. One at its widest marks something far bigger than itself, so it may also step off the gauges.
+# `MAX_BOX_PX`. It stands on the target whatever is there: a gauge lies under its lines, and the window's edge cuts it. Only labels make room.
 static func _box_around(input: HudInput, f: HudFrame, t: TargetReadout, marked: Vector3, centre: Vector2) -> Rect2:
 	var half: float = 0.5 * MIN_BOX_PX * f.scale
 	if t.bounding_radius > 0.0:
@@ -393,12 +393,7 @@ static func _box_around(input: HudInput, f: HudFrame, t: TargetReadout, marked: 
 		var edge: Dictionary = project(input, marked + right * t.bounding_radius)
 		if bool(edge["in_front"]):
 			half = maxf(half, ((edge["pos"] as Vector2) - centre).length())
-	var most: float = 0.5 * MAX_BOX_PX * f.scale / (NAV_GROW if f.target_nav else 1.0)
-	var area: Rect2 = f.view_area.grow(-VIEW_MARGIN_PX * f.scale)
-	var grown: float = minf(half, most) * (NAV_GROW - 1.0) if f.target_nav else 0.0  # the diamond's tips
-	var box := Rect2(centre, Vector2.ZERO).grow(minf(half, most) + grown)
-	box = HudPlacing.clear(box, area, f.keep_clear) if half > most else HudPlacing.inside(box, area)
-	return box.grow(-grown)
+	return Rect2(centre, Vector2.ZERO).grow(minf(half, 0.5 * MAX_BOX_PX * f.scale / (NAV_GROW if f.target_nav else 1.0)))
 
 
 ## Near the view's border and clear of the gauges, pointing the way to a point that is off screen or behind the camera:

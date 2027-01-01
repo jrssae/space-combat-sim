@@ -52,8 +52,10 @@ native/src/stealth.rs              who hears an enemy warship, and from how near
 - **A beam's mark.** With a beam chosen, the guns' lead mark (a white circle with a dot, none for a friend) stands on the target itself, or on the part picked: nothing is led. It shows
   only while the beam reaches the hull there (`BeamReach.strikes`: a big ship's skin counts, not its middle). For a capital that is the
   farthest beam of the mode chosen, the big gun too (`FlownWeapons.beam_reach_m`).
-- **Room for every mark.** Marks and labels go through `HudPlacing`: whole inside `HudFrame.view_area` (the window; in the cockpit view
-  above the console, y 700 at 1080p) and off `keep_clear` (the gauges' plates, the lines, the radio line, what else stands there already).
+- **Room for every mark.** The target's brackets, the lead and a picked part's mark stand on what they mark, whatever gauge is there: the
+  plates are drawn below them, and the window's edge cuts them. Their labels and the arrows make room, through `HudPlacing`: whole inside
+  `HudFrame.view_area` (the window; in the cockpit view above the console, y 700 at 1080p) and off `keep_clear` (the gauges' plates, the
+  lines, the radio line, what else stands there already), at the free place nearest to the mark.
   A box is 24 to 320 px wide at 1080p. A target whose middle is out of the picture has its box on what the picture shows of its hull
   (`HudInput.target_hull_near`), and an arrow only when that is nothing. In the cockpit view the arrow says its name and range while the
   head is turned away from the target screen. Text goes through `GameFonts.draw_shadowed`, which gives it its dark edge, and is never

@@ -264,7 +264,7 @@ func _target_label(f: HudFrame, mark: Rect2, s: float, w: float) -> void:
 # `rows` where there is room for them round `mark`: under it when that is free.
 func _label(rows: Array[Row], mark: Rect2, f: HudFrame, s: float, centred: bool) -> void:
 	var at: Rect2 = HudPlacing.beside(mark, _size_of(rows, s), LABEL_GAP_PX * s, _label_area(f, s), _taken, centred)
-	if HudText.scale > 1.0 and not HudPlacing.is_free(at, _taken):
+	if not HudPlacing.is_free(at, _taken):
 		at = HudPlacing.nearest_free(at, _label_area(f, s), _taken)
 	_draw_rows(rows, at, s, centred)
 
