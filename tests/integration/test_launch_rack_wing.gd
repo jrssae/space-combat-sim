@@ -148,3 +148,15 @@ func test_a_scenario_outside_free_flight_has_none() -> void:
 	await _ticks(2)
 	assert_false(main.launches.launches.is_empty(), "it starts on the rack")
 	assert_eq(_parked().size(), 0)
+
+
+func test_they_go_with_the_station() -> void:
+	await _main()
+	await _launch()
+	main.launches.skip()
+	await _ticks(400)
+	assert_eq(_parked().size(), 11)
+	main.services.far_props.lose_station()
+	await _ticks(5)
+	assert_eq(_parked().size(), 0, "none left")
+	assert_engine_error_count(0, "nothing reaches for the freed pictures")

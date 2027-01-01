@@ -82,6 +82,8 @@ func _physics_process(_delta: float) -> void:
 		_ship = services.ship
 		_paint = services.ship.livery
 		_draw()
+	if not _hung.is_empty() and not is_instance_valid(_craft):
+		_clear()  # the station they hung in is gone, and they with it
 	if not _hung.is_empty():
 		_show_who_is_home()
 
