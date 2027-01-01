@@ -32,6 +32,10 @@ const _TAIL_FROM: Vector2 = Vector2(0.182, -0.03)
 const _TAIL_TO: Vector2 = Vector2(0.1, 0.15)
 const _TAIL_WIDTH: float = 0.075
 
+## With `recording` on, every line `draw_shadowed` drew: `{text, rect, px}`, the rect its capitals' box (tests).
+static var recording: bool = false
+static var recorded: Array[Dictionary] = []
+
 static var _title: Font = null
 static var _body: Font = null
 # The lines laid out lately by font and size, then by text: the HUD draws the same captions every frame.
@@ -112,6 +116,8 @@ static func draw_line(canvas: CanvasItem, font: Font, baseline: Vector2, text: S
 ## `draw_line` with a dark edge round the letters, so it reads over a bright station as over black space.
 static func draw_shadowed(canvas: CanvasItem, font: Font, baseline: Vector2, text: String, px: int, color: Color) -> void:
 	var line: Line = _laid_out(font, text, px)
+	if recording:
+		recorded.append({"text": text, "px": px, "rect": Rect2(baseline.x, baseline.y - ControlGlyph.CAP_HEIGHT * px, line.width, ControlGlyph.CAP_HEIGHT * px)})
 	if line.symbols != null:
 		line.symbols.draw_on_baseline(canvas, baseline, color)
 		return

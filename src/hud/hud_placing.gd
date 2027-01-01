@@ -45,6 +45,25 @@ static func clear(rect: Rect2, area: Rect2, taken: Array[Rect2]) -> Rect2:
 	return out
 
 
+## The free place for `rect` nearest to where it is, along the edges of `taken`; `rect` itself when the whole `area` is taken.
+static func nearest_free(rect: Rect2, area: Rect2, taken: Array[Rect2]) -> Rect2:
+	var xs: PackedFloat64Array = [rect.position.x]
+	var ys: PackedFloat64Array = [rect.position.y]
+	for other: Rect2 in taken:
+		xs.append_array([other.position.x - rect.size.x, other.end.x])
+		ys.append_array([other.position.y - rect.size.y, other.end.y])
+	var best: float = INF
+	var found: Rect2 = rect
+	for x: float in xs:
+		for y: float in ys:
+			var tried := Rect2(Vector2(x, y), rect.size)
+			var far: float = tried.position.distance_squared_to(rect.position)
+			if far < best and area.encloses(tried) and is_free(tried, taken):
+				best = far
+				found = tried
+	return found
+
+
 static func is_free(rect: Rect2, taken: Array[Rect2]) -> bool:
 	for other: Rect2 in taken:
 		if rect.intersects(other):

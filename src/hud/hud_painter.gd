@@ -15,11 +15,11 @@ const LINE_COLOR: Color = HudLayout.LINE_COLOR
 const PLATE_COLOR: Color = Color(0.0, 0.0, 0.0, 0.8)
 ## A caption's baseline above its bar, layout px.
 const CAPTION_ABOVE_PX: float = 6.0
-## The speed's baseline above the angles, the first REF or ALT line below them and the step between those lines, layout px.
+## The speed's baseline above the angles, the first REF or ALT line below them and the step between those lines, layout px, by default.
 const SPEED_ABOVE_PX: float = 24.0
 const READOUT_FIRST_PX: float = 22.0
 const READOUT_LINE_PX: float = 19.0
-## The target panel's rows from its name's baseline (whose it is, the range), and the picked part's under the hull bar.
+## The target panel's rows from its name's baseline (whose it is, the range), and the picked part's under the hull bar, by default.
 const PANEL_WHO_PX: float = -20.0
 const PANEL_RANGE_PX: float = 19.0
 const PANEL_PART_PX: float = 15.0
@@ -28,7 +28,7 @@ const TICK_FROM_PX: float = 6.0
 const TICK_TO_PX: float = 13.0
 ## A screen's status and acknowledgement lines, layout px.
 const SCREEN_LINE_PX: float = 15.0
-## Text sizes, layout px: the small captions, the picked part, a target's range and what the ship itself says (REF and ALT among it), the rows of
+## Text sizes by default (`HudText`), layout px: the small captions, the picked part, a target's range and what the ship itself says (REF and ALT among it), the rows of
 ## a list, the angles, the lines at the top, and the target panel's name.
 const CAPTION_SIZE: float = 14.0
 const PART_SIZE: float = 16.0
@@ -37,6 +37,9 @@ const ROW_SIZE: float = 18.0
 const ANGLES_SIZE: float = 19.0
 const STATUS_SIZE: float = 21.0
 const NAME_SIZE: float = 22.0
+const ACK_SIZE: float = 19.0
+const SPEED_SIZE: float = 26.0
+const WIRE_SIZE: float = 15.0
 
 ## The lost part of a nearly lost hull's bar while it is lit: solid enough that the bar blinks along its whole length.
 const LOW_TRACK_ALPHA: float = 0.4
@@ -70,6 +73,8 @@ var shapes: Array[Dictionary]:
 # What `painted` was picked from.
 var _listed: Array[StringName] = []
 var _part: Part = Part.WHOLE
+# The largest scale of text the surface has room for.
+var _most: float = INF
 var _canvas: CanvasItem = null
 var _brush: HudBrush = null
 var _marks: HudMarksPainter = null
@@ -101,6 +106,7 @@ func paint(f: HudFrame, surface: HudSurface, part: Part = Part.WHOLE) -> void:
 		painted = _listed if part == Part.WHOLE \
 				else _listed.filter(func(item: StringName) -> bool: return HudSurface.GAUGES.has(item) == (part == Part.GAUGES))
 	_brush.start()
+	_most = surface.text_most
 	var s: float = surface.scale
 	var w: float = maxf(1.0, 2.0 * s)  # 2 px lines at 1080p
 	var items: Array[StringName] = painted
@@ -118,7 +124,7 @@ func paint(f: HudFrame, surface: HudSurface, part: Part = Part.WHOLE) -> void:
 		_draw_hull_bar(f, surface, s, w)
 	if items.has(HudSurface.FUEL_BAR) and not f.fuel_unlimited:
 		_brush.bar(surface.fuel_rect, f.fuel_fraction, LINE_COLOR, w)
-		_brush.text("FUEL", surface.fuel_rect.position - Vector2(0.0, CAPTION_ABOVE_PX * s), READOUT_SIZE * s, LINE_COLOR)
+		_brush.text("FUEL", surface.fuel_rect.position - Vector2(0.0, CAPTION_ABOVE_PX * s), _sized(READOUT_SIZE) * s, LINE_COLOR)
 	if items.has(HudSurface.CHARGE_BAR) and f.armed:
 		if surface.charge_vertical:
 			_draw_vertical_charge(f, surface, s, w)
@@ -126,7 +132,7 @@ func paint(f: HudFrame, surface: HudSurface, part: Part = Part.WHOLE) -> void:
 			_brush.bar(surface.charge_rect, f.charge_fraction, LINE_COLOR, w)
 			_brush.text(f.charge_text, surface.charge_rect.position - Vector2(0.0, CAPTION_ABOVE_PX * s), surface.bar_caption_size * s, LINE_COLOR)
 	if items.has(HudSurface.RUNNING_LIGHTS):
-		_brush.text(f.running_lights_text, surface.running_lights_pos, READOUT_SIZE * s, HudLayout.AMBER if f.running_lights_dark else LINE_COLOR)
+		_brush.text(f.running_lights_text, surface.running_lights_pos, _sized(READOUT_SIZE) * s, HudLayout.AMBER if f.running_lights_dark else LINE_COLOR)
 	if items.has(HudSurface.RADAR):
 		var before_us: int = Time.get_ticks_usec()
 		_radar.paint_radar(f, surface, s, w)
@@ -139,9 +145,9 @@ func paint(f: HudFrame, surface: HudSurface, part: Part = Part.WHOLE) -> void:
 		_draw_wire(f.target_wire, surface.target_silhouette_rect, "" if items.has(HudSurface.TARGET_PANEL) else f.target_name,
 				surface.wire_caption_size * s, f.target_wire_alpha)
 	if items.has(HudSurface.TRACKING) and f.tracking:
-		_brush.text("AUTO-TRACK", surface.tracking_pos, ANGLES_SIZE * s, HudLayout.AMBER, HORIZONTAL_ALIGNMENT_CENTER)
+		_brush.text("AUTO-TRACK", surface.tracking_pos, _sized(ANGLES_SIZE) * s, HudLayout.AMBER, HORIZONTAL_ALIGNMENT_CENTER)
 	if items.has(HudSurface.STATUS) and not f.status_line.is_empty():
-		_line(surface, f.status_line, surface.status_pos, STATUS_SIZE * s)
+		_line(surface, f.status_line, surface.status_pos, _sized(STATUS_SIZE) * s)
 	if items.has(HudSurface.ACK) and not f.ack_line.is_empty():
 		_line(surface, f.ack_line, surface.ack_pos, surface.ack_text_size * s)
 	if items.has(HudSurface.ROSTER):
@@ -156,10 +162,15 @@ func paint(f: HudFrame, surface: HudSurface, part: Part = Part.WHOLE) -> void:
 		_brush.bar(f.interact_rect, f.interact_progress, LINE_COLOR, w)
 
 
+# The size of a text that is `size` layout px by default, on the surface being drawn.
+func _sized(size: float) -> float:
+	return HudText.of(size, _most)
+
+
 # The wing roster (M3-T11): per wingman a hull bar in the wing's colour, the callsign and what it is doing.
 func _draw_roster(surface: HudSurface, s: float, w: float, ack: String) -> void:
 	if surface.roster_caption_pos != Vector2.ZERO and not surface.roster_rows.is_empty():
-		_brush.text("WING", surface.roster_caption_pos, CAPTION_SIZE * s, Color(LINE_COLOR.r, LINE_COLOR.g, LINE_COLOR.b, 0.7))
+		_brush.text("WING", surface.roster_caption_pos, _sized(CAPTION_SIZE) * s, Color(LINE_COLOR.r, LINE_COLOR.g, LINE_COLOR.b, 0.7))
 	var size: float = surface.roster_text_size * s
 	var gap: float = 8.0 * s
 	for row: HudLayout.RosterRow in surface.roster_rows:
@@ -173,32 +184,39 @@ func _draw_roster(surface: HudSurface, s: float, w: float, ack: String) -> void:
 			# Beside the line in the middle it stops short of it.
 			var beside: bool = surface.lines_centred and not ack.is_empty() and absf(row.state_pos.y - surface.ack_pos.y) < 0.75 * float(HudBrush.px_of(size))
 			var end_x: float = surface.ack_pos.x - 0.5 * _brush.width_of(ack, surface.ack_text_size * s) - gap
-			_brush.fitted(row.state, state_at, size, row.state_color, maxf(end_x - state_at.x, 1.0) if beside else 0.0)
+			var state_room: float = maxf(end_x - state_at.x, 1.0) if beside else 0.0
+			var state_size: float = size
+			if surface.lines_centred:  # larger rows also leave the middle clear, where the pilot aims
+				state_size = _brush.size_in(row.state, size, maxf(surface.ack_pos.x - HudStatusLayout.AIM_CLEAR_PX * s - state_at.x, 1.0))
+			_brush.fitted(row.state, state_at, state_size, row.state_color, state_room)
 
 
 # The mission's active objectives (M5-T05), right-aligned at the top right: optional ones fainter.
 func _draw_objectives(f: HudFrame, s: float) -> void:
 	var faint := Color(LINE_COLOR.r, LINE_COLOR.g, LINE_COLOR.b, 0.7)
-	_brush.text("OBJECTIVES", f.objectives_caption_pos, CAPTION_SIZE * s, faint, HORIZONTAL_ALIGNMENT_RIGHT)
+	_brush.text("OBJECTIVES", f.objectives_caption_pos, _sized(CAPTION_SIZE) * s, faint, HORIZONTAL_ALIGNMENT_RIGHT)
 	for line: Dictionary in f.objective_lines:
-		_brush.text(String(line["text"]), line["pos"] as Vector2, ROW_SIZE * s, LINE_COLOR if bool(line["primary"]) else faint,
+		_brush.text(String(line["text"]), line["pos"] as Vector2, _sized(ROW_SIZE) * s, LINE_COLOR if bool(line["primary"]) else faint,
 				HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 # The protected ships (M7-T54) under the objectives: each name and hull over its bar, right-aligned.
 func _draw_escorts(f: HudFrame, s: float, w: float) -> void:
-	_brush.text("ESCORT", f.escort_caption_pos, CAPTION_SIZE * s, Color(LINE_COLOR.r, LINE_COLOR.g, LINE_COLOR.b, 0.7), HORIZONTAL_ALIGNMENT_RIGHT)
+	_brush.text("ESCORT", f.escort_caption_pos, _sized(CAPTION_SIZE) * s, Color(LINE_COLOR.r, LINE_COLOR.g, LINE_COLOR.b, 0.7), HORIZONTAL_ALIGNMENT_RIGHT)
 	for row: HudLayout.RosterRow in f.escort_rows:
-		_brush.text(row.text, row.text_pos, ROW_SIZE * s, row.color, HORIZONTAL_ALIGNMENT_RIGHT)
+		_brush.text(row.text, row.text_pos, _sized(ROW_SIZE) * s, row.color, HORIZONTAL_ALIGNMENT_RIGHT)
 		_brush.bar(row.bar_rect, row.hull, row.color, w)
 
 
 # A status or acknowledgement line: centred on the 2D layer, on a screen starting at `at`, smaller, and wrapped to the room it has.
 func _line(surface: HudSurface, text: String, at: Vector2, size: float) -> void:
 	if surface.lines_centred:
-		_brush.text(text, at, size, LINE_COLOR, HORIZONTAL_ALIGNMENT_CENTER)
+		var room: float = surface.lines_width if surface.lines_width > 0.0 else surface.size.x - 2.0 * HudLayout.VIEW_MARGIN_PX * surface.scale
+		_brush.text(text, at, _brush.size_in(text, size, room), LINE_COLOR, HORIZONTAL_ALIGNMENT_CENTER)
 		return
-	var fitted: float = SCREEN_LINE_PX * surface.scale
+	var fitted: float = _sized(SCREEN_LINE_PX) * surface.scale
+	if _brush.width_of(text, fitted) > surface.lines_width:  # a line that has to wrap does so at the size there is room for
+		fitted = minf(fitted, SCREEN_LINE_PX * surface.scale)
 	var y: float = at.y
 	for line: String in HudReadouts.wrap_words(text, _brush.font, fitted, surface.lines_width):
 		_brush.text(line, Vector2(at.x, y), fitted, LINE_COLOR)
@@ -210,7 +228,7 @@ func _draw_own_stealth(f: HudFrame, surface: HudSurface, caption: String, s: flo
 	if f.own_stealth.is_empty():
 		return
 	if surface.own_stealth_pos != Vector2.ZERO:
-		_brush.text(f.own_stealth, surface.own_stealth_pos, READOUT_SIZE * s, f.own_stealth_color)
+		_brush.text(f.own_stealth, surface.own_stealth_pos, _sized(READOUT_SIZE) * s, f.own_stealth_color)
 		return
 	var size: float = surface.bar_caption_size * s
 	var after: float = _brush.width_of(caption + "  ", size)
@@ -220,7 +238,7 @@ func _draw_own_stealth(f: HudFrame, surface: HudSurface, caption: String, s: flo
 # The bar that stands up at a screen's edge: its label and fire mode right-aligned above it, filling from the bottom.
 func _draw_vertical_charge(f: HudFrame, surface: HudSurface, s: float, w: float) -> void:
 	var rect: Rect2 = surface.charge_rect
-	_brush.text(f.charge_text, surface.charge_caption_pos, CAPTION_SIZE * s, LINE_COLOR, HORIZONTAL_ALIGNMENT_RIGHT)
+	_brush.text(f.charge_text, surface.charge_caption_pos, _sized(CAPTION_SIZE) * s, LINE_COLOR, HORIZONTAL_ALIGNMENT_RIGHT)
 	_canvas.draw_rect(rect, Color(LINE_COLOR.r, LINE_COLOR.g, LINE_COLOR.b, 0.15), true)
 	var filled: float = rect.size.y * clampf(f.charge_fraction, 0.0, 1.0)
 	_canvas.draw_rect(Rect2(Vector2(rect.position.x, rect.end.y - filled), Vector2(rect.size.x, filled)), Color(LINE_COLOR.r, LINE_COLOR.g, LINE_COLOR.b, 0.8), true)
@@ -240,7 +258,7 @@ func _draw_hull_bar(f: HudFrame, surface: HudSurface, s: float, w: float) -> voi
 	if surface.hull_percent:
 		_brush.text("%d%%" % roundi(f.hull_fraction * 100.0), Vector2(rect.end.x, rect.position.y - CAPTION_ABOVE_PX * s), size, color, HORIZONTAL_ALIGNMENT_RIGHT)
 	if inside and not f.hull_word.is_empty():
-		_brush.text(f.hull_word, rect.position + Vector2(8.0 * s, rect.size.y * 0.5 + 6.0 * s), READOUT_SIZE * s, Color.WHITE)
+		_brush.text(f.hull_word, rect.position + Vector2(8.0 * s, rect.size.y * 0.5 + 6.0 * HudText.grown(READOUT_SIZE, s, _most) * s), _sized(READOUT_SIZE) * s, Color.WHITE)
 	_draw_own_stealth(f, surface, caption, s)
 
 
@@ -251,25 +269,25 @@ func _draw_target_panel(f: HudFrame, surface: HudSurface, s: float, w: float) ->
 	if surface.divider_y > 0.0:
 		_canvas.draw_line(Vector2(8.0 * s, surface.divider_y), Vector2(surface.size.x - 8.0 * s, surface.divider_y), Color(LINE_COLOR, 0.45), w * 0.5)
 	if not f.target_present:
-		_brush.text("NO TARGET", at, STATUS_SIZE * s, Color(LINE_COLOR, 0.5))
+		_brush.text("NO TARGET", at, _sized(STATUS_SIZE) * s, Color(LINE_COLOR, 0.5))
 		return
-	_brush.fitted(HudReadouts.target_who_line(f), at + Vector2(0.0, PANEL_WHO_PX * s), CAPTION_SIZE * s, f.target_color, room, HORIZONTAL_ALIGNMENT_LEFT, 0.7)
-	_brush.fitted(f.target_name, at, NAME_SIZE * s, f.target_color, room, HORIZONTAL_ALIGNMENT_LEFT, 0.7)
-	var second: Vector2 = at + Vector2(0.0, PANEL_RANGE_PX * s)
+	_brush.fitted(HudReadouts.target_who_line(f), at + Vector2(0.0, surface.panel_steps.x * s), _sized(CAPTION_SIZE) * s, f.target_color, room, HORIZONTAL_ALIGNMENT_LEFT, 0.7)
+	_brush.fitted(f.target_name, at, _sized(NAME_SIZE) * s, f.target_color, room, HORIZONTAL_ALIGNMENT_LEFT, 0.7)
+	var second: Vector2 = at + Vector2(0.0, surface.panel_steps.y * s)
 	if f.cue_present:
 		# A place with an interaction: the range, then the cue's closing speed and state, and its bar where a hull would be.
-		_brush.fitted("%s  %s" % [HudReadouts.target_range_line(f), f.cue_text], second, READOUT_SIZE * s, f.cue_color, room)
+		_brush.fitted("%s  %s" % [HudReadouts.target_range_line(f), f.cue_text], second, _sized(READOUT_SIZE) * s, f.cue_color, room)
 		_brush.cue_bar(surface.target_bar_rect, f, w)
 		return
-	_brush.fitted(HudReadouts.target_range_line(f), second, READOUT_SIZE * s, LINE_COLOR, room)
+	_brush.fitted(HudReadouts.target_range_line(f), second, _sized(READOUT_SIZE) * s, LINE_COLOR, room)
 	if f.target_hull >= 0.0:
 		_brush.bar(surface.target_bar_rect, f.target_hull, f.target_color, w, f.target_healable)
-	var under := Vector2(surface.target_bar_rect.position.x, surface.target_bar_rect.end.y + PANEL_PART_PX * s)
+	var under := Vector2(surface.target_bar_rect.position.x, surface.target_bar_rect.end.y + surface.panel_steps.z * s)
 	if not f.target_hull_word.is_empty():  # what sets the bar, right of the picked part's line
-		_brush.text(f.target_hull_word, under + Vector2(room, 0.0), CAPTION_SIZE * s, f.target_hull_word_color, HORIZONTAL_ALIGNMENT_RIGHT)
-		room -= _brush.width_of(f.target_hull_word + "  ", CAPTION_SIZE * s)
+		_brush.text(f.target_hull_word, under + Vector2(room, 0.0), _sized(CAPTION_SIZE) * s, f.target_hull_word_color, HORIZONTAL_ALIGNMENT_RIGHT)
+		room -= _brush.width_of(f.target_hull_word + "  ", _sized(CAPTION_SIZE) * s)
 	if not f.subsystem_line.is_empty():
-		_brush.fitted(f.subsystem_line, under, PART_SIZE * s, f.subsystem_color, room, HORIZONTAL_ALIGNMENT_LEFT, 0.6)
+		_brush.fitted(f.subsystem_line, under, _sized(PART_SIZE) * s, f.subsystem_color, room, HORIZONTAL_ALIGNMENT_LEFT, 0.6)
 
 
 # --- targeting grid ---------------------------------------------------------------------------------------------
@@ -312,16 +330,20 @@ func _draw_grid(surface: HudSurface, f: HudFrame, s: float, w: float) -> void:
 func _draw_speed(f: HudFrame, surface: HudSurface, s: float) -> void:
 	var align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_RIGHT if surface.speed_align_right else HORIZONTAL_ALIGNMENT_CENTER
 	var at: Vector2 = surface.speed_pos
-	_brush.text("%.0f m/s" % f.speed_mps, at + Vector2(0.0, -SPEED_ABOVE_PX * s), surface.speed_size * s, LINE_COLOR, align)
-	_brush.text(HudReadouts.angles_text(f), at, ANGLES_SIZE * s, LINE_COLOR, align)
-	var y: float = READOUT_FIRST_PX
-	var lines: PackedStringArray = HudReadouts.readout_lines(f, _brush.font, READOUT_SIZE * s, surface.speed_text_width)
+	_brush.text("%.0f m/s" % f.speed_mps, at + Vector2(0.0, -surface.speed_steps.x * s), surface.speed_size * s, LINE_COLOR, align)
+	_brush.text(HudReadouts.angles_text(f), at, _sized(ANGLES_SIZE) * s, LINE_COLOR, align)
+	var y: float = surface.speed_steps.y
+	var size: float = _sized(READOUT_SIZE) * s
+	if HudText.scale > 1.0 and surface.speed_max_lines > 0:  # on a screen a larger line shrinks before it wraps
+		for whole: String in HudReadouts.readout_lines(f, _brush.font, size, 0.0):
+			size = maxf(minf(size, _brush.size_in(whole, size, surface.speed_text_width)), READOUT_SIZE * s)
+	var lines: PackedStringArray = HudReadouts.readout_lines(f, _brush.font, size, surface.speed_text_width)
 	if surface.speed_max_lines > 0 and lines.size() > surface.speed_max_lines:
 		# No room for a wrapped name: REF stays on one line, drawn as small as it takes.
-		lines = HudReadouts.readout_lines(f, _brush.font, READOUT_SIZE * s, 0.0)
+		lines = HudReadouts.readout_lines(f, _brush.font, size, 0.0)
 	for line: String in lines:
-		_brush.fitted(line, at + Vector2(0.0, y * s), READOUT_SIZE * s, LINE_COLOR, surface.speed_text_width, align, 0.5)
-		y += READOUT_LINE_PX
+		_brush.fitted(line, at + Vector2(0.0, y * s), size, LINE_COLOR, surface.speed_text_width, align, 0.5)
+		y += surface.speed_steps.z
 
 
 # --- damage wireframes -----------------------------------------------------------------------------------------

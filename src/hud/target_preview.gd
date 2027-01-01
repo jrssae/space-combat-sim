@@ -10,7 +10,7 @@ extends CanvasLayer
 const LAYER: int = RadialMenuView.LAYER
 const GROUND_COLOR: Color = Color(0.012, 0.075, 0.043, 0.72)
 const RIM_ALPHA: float = 0.45
-## Text sizes at 1080 px high.
+## Text sizes at 1080 px high by default (`HudText`).
 const TITLE_PX: float = 29.0
 const SUBTITLE_PX: float = 19.0
 const ROW_PX: float = 23.0
@@ -115,7 +115,8 @@ func paint(canvas: Control) -> void:
 		return
 	var started: int = Time.get_ticks_usec()
 	var panel: Rect2 = TargetPreviewLayout.panel_rect(canvas.size, ring_right_side)
-	var s: float = panel.size.x / TargetPreviewLayout.PANEL_PX.x
+	var s: float = TargetPreviewLayout.scale_of(panel)
+	var larger: float = HudText.larger()
 	var font: Font = HudPainter.font()
 	var line: Color = Factions.HUD_LINE_COLOR
 	var box := StyleBoxFlat.new()
@@ -131,7 +132,7 @@ func paint(canvas: Control) -> void:
 	if wire.has_hull():
 		canvas.draw_texture_rect(wire.get_texture(), wire_rect, false, Color(1.0, 1.0, 1.0, wire_alpha()))
 	elif not model.placeholder.is_empty():
-		var px: int = _fit(font, model.placeholder, PLACEHOLDER_PX * s, room)
+		var px: int = _fit(font, model.placeholder, HudText.of(PLACEHOLDER_PX) * s, room)
 		var width: float = GameFonts.line_width(font, model.placeholder, px)
 		_line(canvas, font, model.placeholder, wire_rect.get_center() + Vector2(-width * 0.5, float(px) * 0.35), px, model.title_color)
 	elif model.kind == TargetPreviewModel.Kind.OBJECTIVE or model.kind == TargetPreviewModel.Kind.BEACON:
@@ -141,20 +142,20 @@ func paint(canvas: Control) -> void:
 		canvas.draw_polyline(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0),
 				c + Vector2(0, -r)]), model.title_color, maxf(2.0 * s, 1.0), true)
 	if not model.flag.is_empty():
-		_line(canvas, font, model.flag, wire_rect.position + Vector2(4.0 * s, FLAG_PX * s), _fit(font, model.flag, FLAG_PX * s, room),
+		_line(canvas, font, model.flag, wire_rect.position + Vector2(4.0 * s, HudText.of(FLAG_PX) * s), _fit(font, model.flag, HudText.of(FLAG_PX) * s, room),
 				Factions.HOSTILE_COLOR)
 	var top: float = panel.position.y
-	_line(canvas, font, model.title, Vector2(left, top + TargetPreviewLayout.TITLE_Y_PX * s), _fit(font, model.title, TITLE_PX * s, room),
+	_line(canvas, font, model.title, Vector2(left, top + TargetPreviewLayout.down(TargetPreviewLayout.TITLE_Y_PX) * s), _fit(font, model.title, HudText.of(TITLE_PX) * s, room),
 			model.title_color)
-	_line(canvas, font, model.subtitle, Vector2(left, top + TargetPreviewLayout.SUBTITLE_Y_PX * s),
-			_fit(font, model.subtitle, SUBTITLE_PX * s, room), Color(line.r, line.g, line.b, 0.85))
-	var y: float = top + TargetPreviewLayout.FIRST_ROW_Y_PX * s
-	var row_px: int = maxi(roundi(ROW_PX * s), MIN_TEXT_PX)
+	_line(canvas, font, model.subtitle, Vector2(left, top + TargetPreviewLayout.down(TargetPreviewLayout.SUBTITLE_Y_PX) * s),
+			_fit(font, model.subtitle, HudText.of(SUBTITLE_PX) * s, room), Color(line.r, line.g, line.b, 0.85))
+	var y: float = top + TargetPreviewLayout.down(TargetPreviewLayout.FIRST_ROW_Y_PX) * s
+	var row_px: int = maxi(roundi(HudText.of(ROW_PX) * s), MIN_TEXT_PX)
 	for row: Dictionary in model.rows:
 		var label: String = str(row.get("label", ""))
 		var value: String = str(row.get("value", ""))
 		if label.is_empty():
-			y = _wrapped(canvas, font, value, Vector2(left, y), room, maxi(roundi(SUBTITLE_PX * s), MIN_TEXT_PX), line, s)
+			y = _wrapped(canvas, font, value, Vector2(left, y), room, maxi(roundi(HudText.of(SUBTITLE_PX) * s), MIN_TEXT_PX), line, s)
 			continue
 		_line(canvas, font, label, Vector2(left, y), row_px, line)
 		if row.has("bar"):
@@ -165,7 +166,7 @@ func paint(canvas: Control) -> void:
 		var width: float = GameFonts.line_width(font, value, row_px)
 		_line(canvas, font, value, Vector2(right - width, y), row_px, line)
 		drawn_lines.append("%s %s" % [label, value])
-		y += TargetPreviewLayout.ROW_STEP_PX * s
+		y += TargetPreviewLayout.ROW_STEP_PX * larger * s
 	drawn_panel = panel
 	draws += 1
 	last_frame_usec += Time.get_ticks_usec() - started
@@ -189,7 +190,7 @@ func _wrapped(canvas: Control, font: Font, text: String, at: Vector2, room: floa
 	canvas.draw_multiline_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, room, px, TEXT_LINES, color)
 	drawn_lines.append(text)
 	var height: float = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, room, px, TEXT_LINES).y
-	return at.y + maxf(height, TargetPreviewLayout.TEXT_STEP_PX * s) + 0.5 * TargetPreviewLayout.ROW_STEP_PX * s
+	return at.y + maxf(height, TargetPreviewLayout.TEXT_STEP_PX * HudText.larger() * s) + 0.5 * TargetPreviewLayout.ROW_STEP_PX * HudText.larger() * s
 
 
 # The size at which `text` fits `room`, from `px` down.

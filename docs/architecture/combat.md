@@ -404,14 +404,14 @@ Unit: `SweepMath` (analytic cases plus a brute-force sampling cross-check), `Int
 simulating the bolt and the target), `HullHealth`, `Factions`, `HudLayout`, `PilotSteering`, `WavePlan`,
 `ControlProfile`, N-muzzle `PulseCannonGate`, hostile-first `TargetingSystem`. Integration (headless): hits at
 closing speeds up to 1 400 m/s, near misses, no self-hit, rebase mid-flight, god mode, destruction in the same
-tick, pooling (no pooled ship or chunk enters or leaves the tree during a run), brains in Jolt (patrol
-reaches its waypoints, attack hits a drone), a three-wave run, the console smoke runs. Python: `raider_fighter`
+tick, pooling (no pooled ship or chunk enters or leaves the tree during a run), brains in Jolt (patrol,
+attack), a three-wave run, the console smoke runs. Python: `raider_fighter`
 (contract, chunks, collision coverage) and `sfx_combat`. (H) with pre-checks through
-`scripts/capture.sh` (llvmpipe in xvfb): asset silhouette, HUD layout, effect compositing.
+`scripts/capture.sh` (llvmpipe in xvfb): silhouettes, HUD layout, effects.
 
 ### Pages
 
 - This page: §15 to §15.14.
 - [As built, seams and later additions](combat/as-built-and-later.md): §15.14b to §15.16, §15.19.
 - [Turrets, the target menu and the radial menus](combat/turrets-and-target-menu.md): §18.10, §18.19 to §18.22.
-- [HUD in a fight](combat/fight-readouts.md): §15.17. [Welder](combat/tender-welder.md): §15.18.
+- [HUD in a fight](combat/fight-readouts.md): §15.17. [Welder](combat/tender-welder.md): §15.18. [HUD text size](combat/hud-text.md): §15.20.

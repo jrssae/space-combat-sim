@@ -6,13 +6,15 @@ extends CanvasLayer
 ## on the HUD's layer, centered under the status and acknowledgement lines.
 
 const LAYER: int = 40
-## At 1080 px, scaled with the window's height: the two lines' baselines and sizes, and the bar under them.
+## By default (`HudText`), at 1080 px, scaled with the window's height: the two lines' baselines and sizes, and the bar under them.
 const LABEL_Y_PX: float = 150.0
 const LABEL_PX: float = 24.0
 const BUTTONS_Y_PX: float = 182.0
 const BUTTONS_PX: float = 20.0
 const BAR_Y_PX: float = 194.0
 const BAR_SIZE_PX: Vector2 = Vector2(260.0, 6.0)
+## The share of the window's width the larger lines keep to, clear of the objectives.
+const WIDEST: float = 0.5
 
 var label: String = ""
 ## What to press, its controls marked (`ControlSymbols.for_check`).
@@ -38,8 +40,8 @@ var _canvas: HintCanvas = null
 static func place(viewport: Vector2) -> Dictionary:
 	var s: float = maxf(viewport.y / 1080.0, 0.25)
 	var mid: float = viewport.x * 0.5
-	return {"scale": s, "label_pos": Vector2(mid, LABEL_Y_PX * s), "buttons_pos": Vector2(mid, BUTTONS_Y_PX * s),
-			"bar": Rect2(Vector2(mid - BAR_SIZE_PX.x * s * 0.5, BAR_Y_PX * s), BAR_SIZE_PX * s)}
+	return {"scale": s, "label_pos": Vector2(mid, HudText.stacked(LABEL_Y_PX, s) * s), "buttons_pos": Vector2(mid, HudText.stacked(BUTTONS_Y_PX, s) * s),
+			"bar": Rect2(Vector2(mid - BAR_SIZE_PX.x * s * 0.5, HudText.stacked(BAR_Y_PX, s) * s), BAR_SIZE_PX * s)}
 
 
 ## The box it may take in the window.
@@ -47,7 +49,7 @@ func box() -> Rect2:
 	var window: Vector2 = _canvas.size
 	var at: Dictionary = place(window)
 	var s: float = at["scale"]
-	var top: float = (at["label_pos"] as Vector2).y - LABEL_PX * s
+	var top: float = (at["label_pos"] as Vector2).y - HudText.of(LABEL_PX) * s
 	return Rect2(0.0, top, window.x, (at["bar"] as Rect2).end.y - top)
 
 
@@ -81,8 +83,8 @@ class HintCanvas extends Control:
 			return
 		var at: Dictionary = ControlHint.place(get_viewport_rect().size)
 		var s: float = at["scale"]
-		_centred(hint.label, at["label_pos"], ControlHint.LABEL_PX * s)
-		_centred(hint.controls, at["buttons_pos"], ControlHint.BUTTONS_PX * s)
+		_centred(hint.label, at["label_pos"], HudText.of(ControlHint.LABEL_PX) * s)
+		_centred(hint.controls, at["buttons_pos"], HudText.of(ControlHint.BUTTONS_PX) * s)
 		var bar: Rect2 = at["bar"]
 		var color: Color = HudPainter.LINE_COLOR
 		draw_rect(bar, Color(color.r, color.g, color.b, 0.15), true)
@@ -96,6 +98,10 @@ class HintCanvas extends Control:
 		if text.is_empty():
 			return
 		var font: Font = HudPainter.font()
-		var width: float = GameFonts.line_width(font, text, int(size))
+		var px: int = int(size)
+		var width: float = GameFonts.line_width(font, text, px)
+		if HudText.scale > 1.0 and width > WIDEST * get_viewport_rect().size.x:  # as large as the room over the picture lets it
+			px = maxi(int(size * WIDEST * get_viewport_rect().size.x / width), int(size / HudText.scale))
+			width = GameFonts.line_width(font, text, px)
 		var origin: Vector2 = at - Vector2(width * 0.5, 0.0)
-		GameFonts.draw_shadowed(self, font, origin, text, int(size), HudPainter.LINE_COLOR)
+		GameFonts.draw_shadowed(self, font, origin, text, px, HudPainter.LINE_COLOR)

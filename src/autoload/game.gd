@@ -51,6 +51,7 @@ func _ready() -> void:
 		var console: DebugConsoleScript = get_node_or_null(^"/root/DebugConsole") as DebugConsoleScript
 		if console != null:
 			registry = console.registry
+	HudText.follow()
 	career = CareerStore.load_file(career_path)
 	checkpoints = CheckpointStore.load_file(checkpoints_path)
 	_register_console()

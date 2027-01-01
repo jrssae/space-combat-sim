@@ -9,7 +9,7 @@ extends CanvasLayer
 const LAYER: int = 45
 const HUB_COLOR: Color = Color(0.0, 0.0, 0.0, 0.6)
 const PLATE_ALPHA: float = 0.72
-## Text sizes at 1080 px high.
+## Text sizes at 1080 px high by default: larger text comes with a larger ring (`RadialLayout`), smaller text (`HudText`) is smaller on the same one.
 const LABEL_PX: float = 22.0
 const SUB_PX: float = 18.0
 const HEADING_PX: float = 26.0
@@ -136,11 +136,11 @@ func paint(canvas: Control) -> void:
 	canvas.draw_circle(at, maxf(6.0 * s, 2.5), line_color)
 	drawn_heading = menu.title().to_upper()
 	var hs: float = RadialLayout.scale_for(size)
-	centred(canvas, font, drawn_heading, Vector2(size.x * 0.5, RadialLayout.HEADING_Y_PX * hs), HEADING_PX * hs, line_color, size.x)
-	var under: Array[Array] = [[hint, HINT_PX * s, RadialLayout.HINT_BELOW_PX * s]]
+	centred(canvas, font, drawn_heading, Vector2(size.x * 0.5, RadialLayout.HEADING_Y_PX * hs), HudText.of(HEADING_PX) * hs, line_color, size.x)
+	var under: Array[Array] = [[hint, on_ring(HINT_PX) * s, RadialLayout.line_below(size, false)]]
 	var detail: String = str(menu.highlighted().get("detail", ""))
 	if not detail.is_empty():
-		under.append([detail, SUB_PX * s, RadialLayout.DETAIL_BELOW_PX * s])
+		under.append([detail, on_ring(SUB_PX) * s, RadialLayout.line_below(size, true)])
 	drawn_plate = Rect2()
 	for line: Array in under:
 		drawn_plate = lines_plate(canvas.size, font, line[0], at + Vector2(0.0, outer + float(line[2])), line[1], s, drawn_plate)
@@ -169,7 +169,7 @@ func _draw_entry(canvas: Control, font: Font, slot: Dictionary, lit: bool, middl
 ## `[text, px, LABEL_PX or SUB_PX, its box]`. They keep between the hub and the rim: a line too long for that wraps.
 static func label_rows(font: Font, size: Vector2, label: String, sub: String, middle: Vector2, s: float, room: float) -> Array[Array]:
 	var rows: Array[Array] = []
-	var height: float = LABEL_PX * s
+	var height: float = on_ring(LABEL_PX) * s
 	var span := Vector2.ZERO
 	for tried: int in 2:  # how tall the block is depends on what wraps, and the room on how tall it is
 		span = label_span(size, middle, height)
@@ -178,7 +178,7 @@ static func label_rows(font: Font, size: Vector2, label: String, sub: String, mi
 		for part: Array in [[label, LABEL_PX], [sub, SUB_PX]]:
 			if str(part[0]).is_empty():
 				continue
-			var fitted: Array = fit_lines(font, part[0], float(part[1]) * s, LEAST_PX * s, minf(room, span.y - span.x))
+			var fitted: Array = fit_lines(font, part[0], on_ring(part[1]) * s, LEAST_PX * s, minf(room, span.y - span.x))
 			var step: float = float(fitted[1]) * LINE_STEP
 			for line: String in fitted[0]:
 				rows.append([line, fitted[1], part[1], Rect2(0.0, height, GameFonts.line_width(font, line, fitted[1]), step)])
@@ -191,6 +191,11 @@ static func label_rows(font: Font, size: Vector2, label: String, sub: String, mi
 		var box: Rect2 = row[3]
 		row[3] = Rect2(x - box.size.x * 0.5, middle.y - height * 0.5 + box.position.y, box.size.x, box.size.y)
 	return rows
+
+
+## The size on a ring of scale 1 of a text that is `size` by default: a larger ring enlarges its texts itself.
+static func on_ring(size: float) -> float:
+	return HudText.of(size, 1.0)
 
 
 ## The room across for a block `height` tall centered on `middle` (from the ring's center): `(left end, right end)`, between the hub and

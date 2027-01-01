@@ -61,14 +61,21 @@ func text(line: String, pos: Vector2, size: float, color: Color, align: Horizont
 		text_boxes.append({"text": line, "rect": Rect2(origin.x, origin.y - CAP_HEIGHT * float(px), width, CAP_HEIGHT * float(px))})
 
 
-## `line` at `size` where it fits `room` px (0: no limit), else smaller, down to `least` of its size, and then cut.
+## `line` at `size` where it fits `room` px (0: no limit), else smaller, down to `least` of its default size, and then cut.
 func fitted(line: String, pos: Vector2, size: float, color: Color, room: float, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT,
 		least: float = LEAST_SHARE) -> void:
 	if room <= 0.0:
 		text(line, pos, size, color, align)
 		return
-	var shown: Array = GameFonts.fit(font, line, px_of(size), room, px_of(size * least))
+	var shown: Array = HudText.fit(font, line, px_of(size), room, px_of(size * least / HudText.larger()))
 	text(shown[0], pos, float(shown[1]), color, align)
+
+
+## The size for `line` in `room` px: `size`, or less where it is too wide, never under the text's default size and never cut.
+func size_in(line: String, size: float, room: float) -> float:
+	if HudText.scale <= 1.0 or line.is_empty():
+		return size
+	return minf(size, maxf(size / HudText.scale, float(px_of(size)) * room / maxf(width_of(line, size), 1.0)))
 
 
 func width_of(line: String, size: float) -> float:

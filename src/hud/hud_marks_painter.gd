@@ -19,7 +19,7 @@ const HIT_LINE_PX: float = 1.5
 const HIT_LINE_COLOR: Color = Color(1.0, 0.92, 0.88)
 ## A mark's dark edge is this much wider than its line.
 const EDGE_WIDER: float = 2.2
-## Text sizes: a target's name line, what stands under it, and the smaller lines.
+## Text sizes by default (`HudText`): a target's name line, what stands under it, and the smaller lines.
 const NAME_PX: float = 18.0
 const LINE_PX: float = 17.0
 const NOTE_PX: float = 15.0
@@ -32,6 +32,7 @@ const LABEL_BAR_PX: float = 6.0
 ## The plate behind a label, dark enough for red text over a lit planet, and how far it reaches past the rows.
 const LABEL_PLATE: Color = Color(0.0, 0.0, 0.0, 0.8)
 const LABEL_PAD_PX: float = 4.0
+const LABEL_SHARE: float = 0.34
 const MIN_BAR_PX: float = 60.0
 const MAX_BAR_PX: float = 160.0
 const CUE_BAR_PX: float = 120.0
@@ -71,6 +72,8 @@ var _brush: HudBrush = null
 var _canvas: CanvasItem = null
 # What this picture's marks and labels have taken of the view so far.
 var _taken: Array[Rect2] = []
+# The widest a label's line gets, px: with larger text it is drawn smaller before it covers more of the view.
+var _widest: float = INF
 
 
 ## One row of a label: a line of text, or a gauge as tall as the row.
@@ -91,6 +94,7 @@ func _init(brush: HudBrush) -> void:
 ## Draws the marks of `items`, from `f`.
 func paint(f: HudFrame, items: Array[StringName], s: float, w: float) -> void:
 	_taken = f.keep_clear.duplicate()
+	_widest = LABEL_SHARE * f.view_area.size.x
 	if items.has(HudSurface.BORESIGHT):
 		_boresight(f, s, w)
 	if items.has(HudSurface.VELOCITY):
@@ -181,7 +185,7 @@ func _velocity(f: HudFrame, s: float, w: float) -> void:
 	var r: float = VELOCITY_PX * s
 	_ring(v, r, LINE_COLOR, w)
 	# Named, so it is clear these show the direction of travel (a fixed direction in space), not a position on the ship.
-	_brush.text("RETRO" if f.retrograde else "PRO", v + Vector2(r, -r) + VELOCITY_NAME_OFF_PX * s, WORD_PX * s, LINE_COLOR)
+	_brush.text("RETRO" if f.retrograde else "PRO", v + Vector2(r, -r) + VELOCITY_NAME_OFF_PX * s, HudText.of(WORD_PX) * s, LINE_COLOR)
 	if f.retrograde:
 		var k: Vector2 = Vector2(r, r) * VELOCITY_CROSS_SHARE
 		_strokes(PackedVector2Array([v - k, v + k, v + Vector2(-k.x, k.y), v + Vector2(k.x, -k.y)]), LINE_COLOR, w)
@@ -213,9 +217,9 @@ func _target(f: HudFrame, s: float, w: float, labelled: bool) -> void:
 	elif f.edge_arrow_visible:
 		_arrow(f.edge_arrow_pos, f.edge_arrow_angle, color, s, w, true)
 		if labelled or f.edge_arrow_named:
-			var rows: Array[Row] = [_line("%s  %s" % [f.target_name, HudReadouts.target_range_line(f)], LINE_PX * s, color)]
+			var rows: Array[Row] = [_line("%s  %s" % [f.target_name, HudReadouts.target_range_line(f)], HudText.of(LINE_PX) * s, color)]
 			if f.cue_present:
-				rows.append(_line(f.cue_text, NOTE_PX * s, f.cue_color))
+				rows.append(_line(f.cue_text, HudText.of(NOTE_PX) * s, f.cue_color))
 			_label(rows, _arrow_rect(f.edge_arrow_pos, s), f, s, true)
 	if f.subsystem_marker_visible:
 		_subsystem_marker(f.subsystem_marker_pos, f.subsystem_color, s, w)
@@ -231,18 +235,18 @@ func _target_label(f: HudFrame, mark: Rect2, s: float, w: float) -> void:
 	var over: Array[Row] = []
 	var who: String = HudReadouts.target_who_line(f)
 	if not who.is_empty():
-		over.append(_line(who, NOTE_PX * s, f.target_color))
-	var under: Array[Row] = [_line("%s  %s" % [f.target_name, HudReadouts.target_range_line(f)], NAME_PX * s, f.target_color)]
+		over.append(_line(who, HudText.of(NOTE_PX) * s, f.target_color))
+	var under: Array[Row] = [_line("%s  %s" % [f.target_name, HudReadouts.target_range_line(f)], HudText.of(NAME_PX) * s, f.target_color)]
 	var bar_px: float = clampf(mark.size.x, MIN_BAR_PX * s, MAX_BAR_PX * s)
 	if f.target_hull >= 0.0:
 		under.append(_gauge(Vector2(bar_px, LABEL_BAR_PX * s), func(rect: Rect2) -> void:
 			_brush.bar(rect, f.target_hull, f.target_color, w, f.target_healable)
 			if not f.target_hull_word.is_empty():
-				_brush.text(f.target_hull_word, rect.end + Vector2(6.0, 1.0) * s, WORD_PX * s, f.target_hull_word_color)))
+				_brush.text(f.target_hull_word, rect.end + Vector2(6.0, 1.0) * s, HudText.of(WORD_PX) * s, f.target_hull_word_color)))
 	if not f.subsystem_line.is_empty():
-		under.append(_line(f.subsystem_line, NOTE_PX * s, f.subsystem_color))
+		under.append(_line(f.subsystem_line, HudText.of(NOTE_PX) * s, f.subsystem_color))
 	if f.cue_present:
-		under.append(_line(f.cue_text, LINE_PX * s, f.cue_color))
+		under.append(_line(f.cue_text, HudText.of(LINE_PX) * s, f.cue_color))
 		under.append(_gauge(Vector2(maxf(bar_px, CUE_BAR_PX * s), LABEL_BAR_PX * s), func(rect: Rect2) -> void: _brush.cue_bar(rect, f, w)))
 	var gap: float = LABEL_GAP_PX * s
 	var over_size: Vector2 = _size_of(over, s)
@@ -260,6 +264,8 @@ func _target_label(f: HudFrame, mark: Rect2, s: float, w: float) -> void:
 # `rows` where there is room for them round `mark`: under it when that is free.
 func _label(rows: Array[Row], mark: Rect2, f: HudFrame, s: float, centred: bool) -> void:
 	var at: Rect2 = HudPlacing.beside(mark, _size_of(rows, s), LABEL_GAP_PX * s, _label_area(f, s), _taken, centred)
+	if HudText.scale > 1.0 and not HudPlacing.is_free(at, _taken):
+		at = HudPlacing.nearest_free(at, _label_area(f, s), _taken)
 	_draw_rows(rows, at, s, centred)
 
 
@@ -270,9 +276,9 @@ static func _label_area(f: HudFrame, s: float) -> Rect2:
 func _line(text: String, px: float, color: Color) -> Row:
 	var row := Row.new()
 	row.text = text
-	row.px = px
+	row.px = _brush.size_in(text, px, _widest)
 	row.color = color
-	row.size = Vector2(_brush.width_of(text, px), HudBrush.CAP_HEIGHT * float(HudBrush.px_of(px)))
+	row.size = Vector2(_brush.width_of(text, row.px), HudBrush.CAP_HEIGHT * float(HudBrush.px_of(row.px)))
 	return row
 
 
@@ -284,7 +290,7 @@ static func _gauge(size: Vector2, draw: Callable) -> Row:
 
 
 static func _size_of(rows: Array[Row], s: float) -> Vector2:
-	var size := Vector2(0.0, ROW_GAP_PX * s * float(maxi(rows.size() - 1, 0)))
+	var size := Vector2(0.0, ROW_GAP_PX * HudText.larger() * s * float(maxi(rows.size() - 1, 0)))
 	for row: Row in rows:
 		size = Vector2(maxf(size.x, row.size.x), size.y + row.size.y)
 	return size
@@ -305,7 +311,7 @@ func _draw_rows(rows: Array[Row], at: Rect2, s: float, centred: bool) -> void:
 			row.gauge.call(Rect2(Vector2(x, y), row.size))
 		else:
 			_brush.text(row.text, Vector2(x, y + row.size.y), row.px, row.color)
-		y += row.size.y + ROW_GAP_PX * s
+		y += row.size.y + ROW_GAP_PX * HudText.larger() * s
 
 
 # An arrowhead at `p` pointing along `angle`: filled for the target, open for the waypoint.
@@ -341,7 +347,7 @@ func _subsystem_marker(at: Vector2, color: Color, s: float, w: float) -> void:
 func _waypoint(f: HudFrame, s: float, w: float) -> void:
 	if not f.waypoint_present:
 		return
-	var rows: Array[Row] = [_line("%s  %s" % [f.waypoint_label, HudReadouts.range_text(f.waypoint_range_m)], LINE_PX * s, f.waypoint_color)]
+	var rows: Array[Row] = [_line("%s  %s" % [f.waypoint_label, HudReadouts.range_text(f.waypoint_range_m)], HudText.of(LINE_PX) * s, f.waypoint_color)]
 	if f.waypoint_on_screen:
 		var r: float = WAYPOINT_PX * s
 		_diamond(f.waypoint_pos, r, f.waypoint_color, w)
@@ -361,15 +367,15 @@ func _capitals(f: HudFrame, s: float, w: float) -> void:
 		if bool(mark["on_screen"]):
 			var half: Vector2 = CAPITAL_HALF_PX * s
 			_capital_glyph(c, half, color, w)
-			_brush.text(String(mark["label"]), c + Vector2(0.0, -half.y - CAPITAL_LABEL_UP_PX * s), NOTE_PX * s, color, HORIZONTAL_ALIGNMENT_CENTER)
-			_brush.text(range_text, c + Vector2(0.0, half.y + CAPITAL_RANGE_DOWN_PX * s), NOTE_PX * s, color, HORIZONTAL_ALIGNMENT_CENTER)
+			_brush.text(String(mark["label"]), c + Vector2(0.0, -half.y - CAPITAL_LABEL_UP_PX * s), HudText.of(NOTE_PX) * s, color, HORIZONTAL_ALIGNMENT_CENTER)
+			_brush.text(range_text, c + Vector2(0.0, half.y + CAPITAL_RANGE_DOWN_PX * HudText.larger() * s), HudText.of(NOTE_PX) * s, color, HORIZONTAL_ALIGNMENT_CENTER)
 			continue
 		var a: float = float(mark["angle"])
 		_capital_glyph(c, CAPITAL_EDGE_HALF_PX * s, color, w)
 		var tip: Vector2 = c + Vector2.from_angle(a) * CHEVRON_OUT_PX * s
 		_stroke(PackedVector2Array([tip + Vector2.from_angle(a + CHEVRON_OPENS) * CHEVRON_PX * s, tip,
 				tip + Vector2.from_angle(a - CHEVRON_OPENS) * CHEVRON_PX * s]), color, w)
-		var rows: Array[Row] = [_line("%s  %s" % [String(mark["label"]), range_text], FAR_PX * s, color)]
+		var rows: Array[Row] = [_line("%s  %s" % [String(mark["label"]), range_text], HudText.of(FAR_PX) * s, color)]
 		_label(rows, _arrow_rect(c, s), f, s, true)
 
 
@@ -378,10 +384,10 @@ func _repairs(f: HudFrame, s: float, w: float) -> void:
 	for mark: RepairMarks.Mark in (f.repair_marks + [f.at_hand] if f.at_hand != null else f.repair_marks):
 		_brush.bar(mark.rect, mark.share, mark.color, w, mark.healable)
 		if not mark.name.is_empty():
-			_brush.text(mark.name, Vector2(mark.rect.get_center().x, mark.rect.position.y - RepairMarks.HAND_NAME_UP_PX * s), NAME_PX * s, mark.color,
+			_brush.text(mark.name, Vector2(mark.rect.get_center().x, mark.rect.position.y - RepairMarks.HAND_NAME_UP_PX * s), HudText.of(NAME_PX) * s, mark.color,
 					HORIZONTAL_ALIGNMENT_CENTER)
 		if not mark.word.is_empty():
-			_brush.text(mark.word, mark.rect.end + REPAIR_WORD_OFF_PX * s, WORD_PX * s, mark.color)
+			_brush.text(mark.word, mark.rect.end + REPAIR_WORD_OFF_PX * s, HudText.of(WORD_PX) * s, mark.color)
 
 
 # A capital's glyph: a hexagon `half` wide and tall each way from `c`, pointed at the sides.

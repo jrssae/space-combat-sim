@@ -25,7 +25,7 @@ const TEXT: Dictionary[StringName, String] = {
 	&"chase_distance": "How far behind the ship the chase camera sits, in every ship.",
 	&"pause_backdrop": "On: the camera circles your ship while the game is paused. Off: the picture stands still.",
 	&"pause_backdrop_loop_s": "How long the camera takes to go once around your ship while the game is paused.",
-	&"menu_text_size": "The size of the text in the menus. The HUD keeps its own size.",
+	&"menu_text_size": "The size of the text in the menus and on the HUD in flight. The debug overlay has its own.",
 	&"particle_density": "How many sparks and how much debris an explosion or a hit throws out. Lower is easier on a slow graphics card.",
 	&"master_volume": "The volume of everything.",
 	&"sfx_volume": "The volume of engines, guns, explosions, and everything else in space.",

@@ -6,7 +6,7 @@ extends RefCounted
 ## 960x540 as well as at 1080p. The panel measures the wrapped text and asks `plate` for the box, with the text already on the picture
 ## (the station tour's caption, the control hint): the plate goes above it, or under what stands at the top, never over it.
 
-## Sizes at 1080 px high (scaled with the window), and the floors the text keeps in a small one.
+## Sizes by default (`HudText`) at 1080 px high (scaled with the window), and the floors the text keeps in a small one.
 const TEXT_PX: float = 26.0
 const CALLSIGN_PX: float = 20.0
 const MIN_TEXT_PX: int = 17
@@ -27,6 +27,10 @@ const MIN_WIDTH_PX: float = 460.0
 const CLEAR_PX: float = 10.0
 ## The callsign row's height as a multiple of its size.
 const CALLSIGN_ROW: float = 1.4
+## Larger text keeps the plate off the middle of the view: over this share of the window's height in the cockpit, under that one in the
+## chase view; a line too long for that is drawn smaller.
+const COCKPIT_LOWEST: float = 0.47
+const CHASE_HIGHEST: float = 0.66
 ## How wide one character of the HUD's monospace font is, as a multiple of its size.
 const MONO_ADVANCE: float = 0.6
 
@@ -42,13 +46,13 @@ var top_y: float = 0.0
 var at_top: bool = false
 
 
-## The layout for a window `viewport` pixels across. `cockpit`: the pilot looks out of the cabin.
-static func compute(window: Vector2, cockpit: bool = false) -> CommsLayout:
+## The layout for a window `viewport` pixels across. `cockpit`: the pilot looks out of the cabin. `most`: the largest scale its text may have.
+static func compute(window: Vector2, cockpit: bool = false, most: float = INF) -> CommsLayout:
 	var layout := CommsLayout.new()
 	layout.viewport = window
 	layout.scale = maxf(window.y / 1080.0, 0.25)
-	layout.text_px = maxi(roundi(TEXT_PX * layout.scale), MIN_TEXT_PX)
-	layout.callsign_px = maxi(roundi(CALLSIGN_PX * layout.scale), MIN_CALLSIGN_PX)
+	layout.text_px = maxi(roundi(HudText.of(TEXT_PX, most) * layout.scale), MIN_TEXT_PX)
+	layout.callsign_px = maxi(roundi(HudText.of(CALLSIGN_PX, most) * layout.scale), MIN_CALLSIGN_PX)
 	layout.pad_px = maxf(PAD_PX * layout.scale, MIN_PAD_PX)
 	var room: float = maxf(window.x - 2.0 * SIDE_MARGIN_PX * layout.scale, 1.0)
 	layout.width_px = clampf(window.x * WIDTH_SHARE, minf(MIN_WIDTH_PX, room), room)
@@ -56,8 +60,22 @@ static func compute(window: Vector2, cockpit: bool = false) -> CommsLayout:
 	layout.top_y = COCKPIT_TOP_PX * layout.scale
 	layout.at_top = cockpit
 	if cockpit:  # beside the objectives, which stand at the right in the same rows
-		layout.width_px = minf(layout.width_px, maxf(window.x - 2.0 * HudLayout.OBJECTIVES_ROOM_PX * layout.scale, COCKPIT_LEAST_WIDTH_PX * layout.scale))
+		layout.width_px = cockpit_width(window, layout.scale)
+	elif HudText.scale > 1.0:  # the gauges with their larger captions stand wider
+		layout.width_px = minf(layout.width_px, window.x - 2.0 * (HudGaugesLayout.corner_width(layout.scale) + CLEAR_PX * layout.scale))
 	return layout
+
+
+## The plate's width in the cockpit view of a window `window` pixels across, drawn at `s`.
+static func cockpit_width(window: Vector2, s: float) -> float:
+	var room: float = maxf(window.x - 2.0 * SIDE_MARGIN_PX * s, 1.0)
+	return minf(clampf(window.x * WIDTH_SHARE, minf(MIN_WIDTH_PX, room), room),
+			maxf(window.x - 2.0 * HudLayout.OBJECTIVES_ROOM_PX * s, COCKPIT_LEAST_WIDTH_PX * s))
+
+
+## Whether `box`, a plate of this layout, leaves the middle of the view clear.
+func clears_the_middle(box: Rect2) -> bool:
+	return box.end.y <= COCKPIT_LOWEST * viewport.y if at_top else box.position.y >= CHASE_HIGHEST * viewport.y
 
 
 ## The width the wrapped text has inside the plate.

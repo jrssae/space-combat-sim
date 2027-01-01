@@ -23,6 +23,8 @@ const COCKPIT_VIEW_BOTTOM_PX: float = 700.0
 ## The room the lines at the top centre, a roster row and a line of the objectives may take.
 const TOP_LINES_PX: Vector2 = Vector2(760.0, 104.0)
 const ROSTER_ROOM_PX: float = 420.0
+## What the longest row takes more of it with text twice as large.
+const ROSTER_MORE_PX: float = 600.0
 const OBJECTIVES_ROOM_PX: float = 460.0
 const GRID_SPAN_DEG: float = 30.0
 const LINE_COLOR: Color = Factions.HUD_LINE_COLOR
@@ -42,6 +44,7 @@ const CHARGE_BAR_WIDTH_SHARE: float = 40.0 / 640.0
 ## The wing roster, top left (at 1080 px; scaled): its first row's top-left corner, the row pitch and the hull bar.
 const ROSTER_ORIGIN: Vector2 = Vector2(48.0, 48.0)
 const ROSTER_ROW_PX: float = 24.0
+const ROSTER_TEXT_PX: float = 18.0
 const ROSTER_BAR: Vector2 = Vector2(64.0, 8.0)
 ## Where a capital's rows have what a system is doing, right of the row's start: clear of the longest label (`INTERCEPTORS`).
 const SHIP_STATE_PX: float = 234.0
@@ -60,15 +63,18 @@ const NOTICE_TEXT_PX: float = 28.0
 ## (docking, the gate, a cargo visit) reads above the prompt, never under it.
 const ABORT_BELOW_ACK_PX: float = 34.0
 const STATUS_Y_PX: float = 36.0
+const TRACKING_Y_PX: float = 64.0
 ## What stands before a target's people while it is marked as an objective.
 const OBJECTIVE_WORD: String = "OBJECTIVE"
 ## The objectives list (M5-T05), top right (at 1080 px; scaled): the caption's baseline below the FPS counter, and the line pitch.
 const OBJECTIVES_TOP_PX: float = 110.0
 const OBJECTIVE_ROW_PX: float = 24.0
+const OBJECTIVES_SIDE_PX: float = 48.0
 ## The protected ships' block under the objectives (M7-T54, at 1080 px; scaled): the gap above its caption, a row's pitch, and
 ## the hull bar under each name.
 const ESCORT_GAP_PX: float = 14.0
 const ESCORT_ROW_PX: float = 44.0
+const ESCORT_NAME_PX: float = 22.0
 const ESCORT_BAR: Vector2 = Vector2(240.0, 10.0)
 
 
@@ -161,11 +167,11 @@ static func _room(input: HudInput, f: HudFrame) -> void:
 	f.keep_clear = f.plates.duplicate()
 	f.keep_clear.append_array(input.covered)
 	if not on_screens(input) and not (f.ack_line.is_empty() and input.status_line.is_empty()):
-		var top: Vector2 = TOP_LINES_PX * s
+		var top := Vector2(TOP_LINES_PX.x * HudText.larger(), HudText.stacked(TOP_LINES_PX.y, s)) * s
 		f.keep_clear.append(Rect2(Vector2(f.ack_pos.x - top.x * 0.5, 0.0), top))
 	if not on_screens(input) and not f.roster_rows.is_empty():
 		var first: Rect2 = f.roster_rows[0].bar_rect
-		f.keep_clear.append(first.expand(Vector2(first.position.x + ROSTER_ROOM_PX * s, f.roster_rows[-1].text_pos.y)))
+		f.keep_clear.append(first.expand(Vector2(first.position.x + (ROSTER_ROOM_PX + ROSTER_MORE_PX * (HudText.larger() - 1.0)) * s, f.roster_rows[-1].text_pos.y)))
 	if not f.objective_lines.is_empty() or not f.escort_rows.is_empty():
 		var end := Vector2(input.viewport_size.x, OBJECTIVES_TOP_PX * s)
 		if not f.objective_lines.is_empty():
@@ -173,6 +179,8 @@ static func _room(input: HudInput, f: HudFrame) -> void:
 		if not f.escort_rows.is_empty():
 			end.y = f.escort_rows[-1].bar_rect.end.y
 		var width: float = OBJECTIVES_ROOM_PX * s
+		if HudText.scale > 1.0:
+			width = maxf(width, HudStatusLayout.objectives_room(input.viewport_size, s) + OBJECTIVES_SIDE_PX * s)
 		f.keep_clear.append(Rect2(end.x - width, (OBJECTIVES_TOP_PX - 20.0) * s, width, end.y - (OBJECTIVES_TOP_PX - 20.0) * s))
 
 

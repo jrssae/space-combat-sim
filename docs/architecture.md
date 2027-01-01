@@ -297,6 +297,10 @@ Read [15.18 The tender's welder](architecture/combat/tender-welder.md) — secti
 
 Read [15.19 The player's standing](architecture/combat/as-built-and-later.md) — section 15.19.
 
+### 15.20 How large the HUD's text is
+
+Read [15.20 How large the HUD's text is](architecture/combat/hud-text.md) — section 15.20.
+
 ### 16. AI pilots and wingmen (M3)
 
 Read [16. AI pilots and wingmen (M3)](architecture/ai.md) — section 16.

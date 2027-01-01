@@ -11,6 +11,7 @@ var formatter: Callable = Callable()
 
 var _watches: PackedStringArray = PackedStringArray()
 
+## By default (`HudText`).
 const TEXT_PX: int = 14
 
 @onready var _readout: ReadoutText = %Readout
@@ -24,6 +25,9 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	if visible:
+		var px: int = roundi(HudText.of(TEXT_PX))
+		if _readout.font_size != px:
+			_readout.font_size = px
 		_readout.text = compose_text()
 
 

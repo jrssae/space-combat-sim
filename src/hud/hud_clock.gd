@@ -4,7 +4,7 @@ extends RefCounted
 ## only a color: a trophy, a check mark, an open circle, a cross. At the top center in both views, under the acknowledgement line and
 ## where a control check's hint would be; it is not shown while there is one.
 
-## The text's baseline and size, the mark's height and its gap to the text, at 1080 px high.
+## By default (`HudText`) the text's baseline and size, the mark's height and its gap to the text, at 1080 px high.
 const BASELINE_PX: float = 182.0
 const TEXT_PX: float = 34.0
 const MARK_PX: float = 30.0
@@ -33,24 +33,26 @@ const _HANDLE_RADIUS: float = 0.15
 ## Where the mark (a square) and the text's baseline go in a window of `viewport`: `{scale, mark: Rect2, text: Vector2}`.
 static func place(viewport: Vector2) -> Dictionary:
 	var s: float = maxf(viewport.y / 1080.0, 0.25)
-	var side: float = MARK_PX * s
-	var width: float = side + GAP_PX * s + GameFonts.line_width(GameFonts.body(), CENTERED_ON, HudBrush.px_of(TEXT_PX * s))
+	var px: int = HudBrush.px_of(HudText.of(TEXT_PX) * s)
+	var side: float = MARK_PX * HudText.grown(TEXT_PX, s) * s
+	var baseline: float = HudText.stacked(BASELINE_PX, s) * s
+	var width: float = side + GAP_PX * s + GameFonts.line_width(GameFonts.body(), CENTERED_ON, px)
 	var left: float = (viewport.x - width) * 0.5
-	var middle: float = BASELINE_PX * s - HudBrush.CAP_HEIGHT * HudBrush.px_of(TEXT_PX * s) * 0.5
-	return {"scale": s, "mark": Rect2(left, middle - side * 0.5, side, side), "text": Vector2(left + side + GAP_PX * s, BASELINE_PX * s)}
+	var middle: float = baseline - HudBrush.CAP_HEIGHT * px * 0.5
+	return {"scale": s, "mark": Rect2(left, middle - side * 0.5, side, side), "text": Vector2(left + side + GAP_PX * s, baseline)}
 
 
 ## The box it takes at most.
 static func box(viewport: Vector2) -> Rect2:
 	var at: Dictionary = place(viewport)
 	var mark: Rect2 = at["mark"]
-	var width: float = GameFonts.line_width(GameFonts.body(), LONGEST, HudBrush.px_of(TEXT_PX * float(at["scale"])))
+	var width: float = GameFonts.line_width(GameFonts.body(), LONGEST, HudBrush.px_of(HudText.of(TEXT_PX) * float(at["scale"])))
 	return mark.expand(at["text"]).expand(Vector2((at["text"] as Vector2).x + width, mark.end.y)).grow(4.0 * float(at["scale"]))
 
 
 static func paint(brush: HudBrush, f: HudFrame) -> void:
 	var at: Dictionary = place(f.viewport_size)
-	brush.text(f.clock_text, at["text"], TEXT_PX * float(at["scale"]), HudLayout.LINE_COLOR)
+	brush.text(f.clock_text, at["text"], HudText.of(TEXT_PX) * float(at["scale"]), HudLayout.LINE_COLOR)
 	draw_mark(brush, f.clock_mark, at["mark"])
 
 

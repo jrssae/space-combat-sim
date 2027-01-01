@@ -8,7 +8,7 @@ extends CanvasLayer
 
 const LAYER: int = RadialMenuView.LAYER
 const GROUND_ALPHA: float = 0.78
-## Sizes at 1080 px high.
+## Sizes at 1080 px high, by default (`HudText`).
 const WIDTH_PX: float = 672.0
 const TOP_PX: float = 118.0
 const HEAD_PX: float = 92.0
@@ -23,6 +23,8 @@ const TITLE_PX: float = 22.0
 ## A name too wide for its column shrinks to this share of its size before it is cut with an ellipsis.
 const MIN_TEXT_SHARE: float = 0.75
 const MIN_TEXT_PX: int = 9
+## How much lower the hint stands with text twice as large.
+const HINT_LOWER_PX: float = 12.0
 ## Where the class column starts and the range column ends, as shares of the panel's inner width.
 const CLASS_AT: float = 0.5
 const TITLE: String = "ALL CONTACTS"
@@ -78,19 +80,19 @@ func _process(_delta: float) -> void:
 ## The panel in a window of `viewport`: in the ring's half, the ring's centre over it where it fits.
 static func panel_rect(viewport: Vector2, ring_right_side: bool = false) -> Rect2:
 	var s: float = RadialLayout.scale_for(viewport)
-	var width: float = minf(WIDTH_PX * s, viewport.x * 0.5 - 2.0 * RadialLayout.SIDE_MARGIN_PX * s)
+	var width: float = minf(WIDTH_PX * HudText.larger() * s, viewport.x * 0.5 - 2.0 * RadialLayout.SIDE_MARGIN_PX * s)
 	var x: float = RadialLayout.centre(viewport, ring_right_side).x
 	var half: float = viewport.x * 0.5
 	var low: float = (half if ring_right_side else 0.0) + width * 0.5 + RadialLayout.SIDE_MARGIN_PX * s
 	var high: float = (viewport.x if ring_right_side else half) - width * 0.5
 	x = clampf(x, minf(low, high), maxf(low, high))
 	var top: float = TOP_PX * s
-	return Rect2(Vector2(x - width * 0.5, top), Vector2(width, maxf(viewport.y - 2.0 * top, LINE_PX * s * 3.0)))
+	return Rect2(Vector2(x - width * 0.5, top), Vector2(width, maxf(viewport.y - 2.0 * top, LINE_PX * HudText.larger() * s * 3.0)))
 
 
 ## Lines a panel of `panel`'s height holds under its title and column names.
 static func window_for(panel: Rect2, s: float) -> int:
-	return maxi(int(floorf((panel.size.y - (HEAD_PX + PAD_PX) * s) / (LINE_PX * s))), 1)
+	return maxi(int(floorf((panel.size.y - (HEAD_PX * HudText.larger() + PAD_PX) * s) / (LINE_PX * HudText.larger() * s))), 1)
 
 
 func _viewport_size() -> Vector2:
@@ -115,6 +117,7 @@ func paint(canvas: Control) -> void:
 		return
 	var size: Vector2 = canvas.size
 	var s: float = RadialLayout.scale_for(size)
+	var larger: float = HudText.larger()
 	var panel: Rect2 = panel_rect(size, right_side)
 	var font: Font = HudPainter.font()
 	var line: Color = Factions.HUD_LINE_COLOR
@@ -124,37 +127,37 @@ func paint(canvas: Control) -> void:
 	box.set_border_width_all(maxi(roundi(2.0 * s), 1))
 	box.set_corner_radius_all(roundi(10.0 * s))
 	canvas.draw_style_box(box, panel)
-	_centred(canvas, font, HEADING, Vector2(size.x * 0.5, RadialLayout.HEADING_Y_PX * s), RadialMenuView.HEADING_PX * s, line)
+	_centred(canvas, font, HEADING, Vector2(size.x * 0.5, RadialLayout.HEADING_Y_PX * s), HudText.of(RadialMenuView.HEADING_PX) * s, line)
 	var left: float = panel.position.x + PAD_PX * s
 	var right: float = panel.end.x - PAD_PX * s
-	_text(canvas, font, TITLE, Vector2(left, panel.position.y + 40.0 * s), TITLE_PX * s, line, right - left)
+	_text(canvas, font, TITLE, Vector2(left, panel.position.y + 40.0 * larger * s), HudText.of(TITLE_PX) * s, line, right - left)
 	var count_text: String = "%d CONTACTS  ·  NEAREST FIRST" % list.entry_count()
-	_text_right(canvas, font, count_text, Vector2(right, panel.position.y + 38.0 * s), COLUMN_PX * s, Color(line, 0.75))
+	_text_right(canvas, font, count_text, Vector2(right, panel.position.y + 38.0 * larger * s), HudText.of(COLUMN_PX) * s, Color(line, 0.75))
 	var name_x: float = left + 18.0 * s
 	var class_x: float = left + (right - left) * CLASS_AT
 	var range_x: float = right - 14.0 * s
-	var column_y: float = panel.position.y + 72.0 * s
+	var column_y: float = panel.position.y + 72.0 * larger * s
 	var dim := Color(line, 0.55)
-	_text(canvas, font, "NAME", Vector2(name_x, column_y), COLUMN_PX * s, dim, 200.0 * s)
-	_text(canvas, font, "CLASS", Vector2(class_x, column_y), COLUMN_PX * s, dim, 200.0 * s)
-	_text_right(canvas, font, "RANGE", Vector2(range_x, column_y), COLUMN_PX * s, dim)
+	_text(canvas, font, "NAME", Vector2(name_x, column_y), HudText.of(COLUMN_PX) * s, dim, 200.0 * larger * s)
+	_text(canvas, font, "CLASS", Vector2(class_x, column_y), HudText.of(COLUMN_PX) * s, dim, 200.0 * larger * s)
+	_text_right(canvas, font, "RANGE", Vector2(range_x, column_y), HudText.of(COLUMN_PX) * s, dim)
 	canvas.draw_line(Vector2(left - 6.0 * s, column_y + 10.0 * s), Vector2(right + 6.0 * s, column_y + 10.0 * s), Color(line, 0.35),
 			maxf(1.0 * s, 1.0))
-	var range_room: float = GameFonts.line_width(font, "88.8 km", maxi(roundi(RANGE_PX * s), MIN_TEXT_PX)) + 12.0 * s
-	var y: float = panel.position.y + (HEAD_PX + 4.0) * s
+	var range_room: float = GameFonts.line_width(font, "88.8 km", maxi(roundi(HudText.of(RANGE_PX) * s), MIN_TEXT_PX)) + 12.0 * s
+	var y: float = panel.position.y + (HEAD_PX * larger + 4.0) * s
 	var lit: int = list.highlighted_row()
-	var step: float = LINE_PX * s
+	var step: float = LINE_PX * larger * s
 	for index: int in range(list.first, mini(list.first + list.window, list.rows.size())):
 		var row: Dictionary = list.rows[index]
 		var color: Color = row.get("color", line)
 		var base: float = y + step * 0.68
 		if bool(row.get("header", false)):
 			var label: String = str(row["label"])
-			_text(canvas, font, label, Vector2(left, base), GROUP_PX * s, color, right - left)
-			var label_w: float = GameFonts.line_width(font, label, maxi(roundi(GROUP_PX * s), MIN_TEXT_PX))
+			_text(canvas, font, label, Vector2(left, base), HudText.of(GROUP_PX) * s, color, right - left)
+			var label_w: float = GameFonts.line_width(font, label, maxi(roundi(HudText.of(GROUP_PX) * s), MIN_TEXT_PX))
 			var count: String = str(row.get("count", ""))
-			_text(canvas, font, count, Vector2(left + label_w + 10.0 * s, base), CLASS_PX * s, Color(color, 0.7), 80.0 * s)
-			var rule_x: float = left + label_w + 10.0 * s + GameFonts.line_width(font, count, maxi(roundi(CLASS_PX * s), MIN_TEXT_PX)) + 14.0 * s
+			_text(canvas, font, count, Vector2(left + label_w + 10.0 * s, base), HudText.of(CLASS_PX) * s, Color(color, 0.7), 80.0 * larger * s)
+			var rule_x: float = left + label_w + 10.0 * s + GameFonts.line_width(font, count, maxi(roundi(HudText.of(CLASS_PX) * s), MIN_TEXT_PX)) + 14.0 * s
 			canvas.draw_line(Vector2(rule_x, y + step * 0.45), Vector2(right, y + step * 0.45), Color(color, 0.45), maxf(1.0 * s, 1.0))
 		else:
 			if index == lit:
@@ -166,17 +169,17 @@ func paint(canvas: Control) -> void:
 			if _is_selected(row):
 				var tip := Vector2(name_x - 6.0 * s, y + step * 0.5)
 				canvas.draw_colored_polygon(PackedVector2Array([tip + Vector2(-8.0, -6.0) * s, tip, tip + Vector2(-8.0, 6.0) * s]), color)
-			_text(canvas, font, str(row.get("label", "")), Vector2(name_x, base), NAME_PX * s, color, class_x - name_x - 12.0 * s)
+			_text(canvas, font, str(row.get("label", "")), Vector2(name_x, base), HudText.of(NAME_PX) * s, color, class_x - name_x - 12.0 * s)
 			var what: String = str(row.get("class", ""))
-			_text(canvas, font, what if not what.is_empty() else "-", Vector2(class_x, base), CLASS_PX * s, Color(color, 0.8),
+			_text(canvas, font, what if not what.is_empty() else "-", Vector2(class_x, base), HudText.of(CLASS_PX) * s, Color(color, 0.8),
 					range_x - range_room - class_x)
-			_text_right(canvas, font, str(row.get("sub", "")), Vector2(range_x, base), RANGE_PX * s, color)
+			_text_right(canvas, font, str(row.get("sub", "")), Vector2(range_x, base), HudText.of(RANGE_PX) * s, color)
 		y += step
 	_scroll_bar(canvas, panel, s)
-	var hint_at := Vector2(panel.get_center().x, panel.end.y + 34.0 * s)
-	var plate: Rect2 = RadialMenuView.lines_plate(size, font, hint, hint_at, RadialMenuView.HINT_PX * s, s)
+	var hint_at := Vector2(panel.get_center().x, panel.end.y + (34.0 + HINT_LOWER_PX * (larger - 1.0)) * s)
+	var plate: Rect2 = RadialMenuView.lines_plate(size, font, hint, hint_at, HudText.of(RadialMenuView.HINT_PX) * s, s)
 	canvas.draw_rect(plate, Color(0.0, 0.0, 0.0, RadialMenuView.PLATE_ALPHA), true)
-	_centred(canvas, font, hint, Vector2(plate.get_center().x, hint_at.y), RadialMenuView.HINT_PX * s, line)
+	_centred(canvas, font, hint, Vector2(plate.get_center().x, hint_at.y), HudText.of(RadialMenuView.HINT_PX) * s, line)
 	drawn_panel = panel
 	draws += 1
 
@@ -193,7 +196,7 @@ func _scroll_bar(canvas: Control, panel: Rect2, s: float) -> void:
 		return
 	var line: Color = Factions.HUD_LINE_COLOR
 	var x: float = panel.end.x - 8.0 * s
-	var top: float = panel.position.y + HEAD_PX * s
+	var top: float = panel.position.y + HEAD_PX * HudText.larger() * s
 	var bottom: float = panel.end.y - 12.0 * s
 	canvas.draw_line(Vector2(x, top), Vector2(x, bottom), Color(line, 0.18), maxf(4.0 * s, 2.0))
 	var t0: float = top + (bottom - top) * float(list.first) / float(total)
@@ -223,7 +226,7 @@ func _centred(canvas: Control, font: Font, text: String, middle: Vector2, px: fl
 ## `[text, px]`: `text` at `px`, or smaller down to `MIN_TEXT_SHARE` of it, or cut with an ellipsis, so it fits `room`.
 static func fit_text(font: Font, text: String, px: float, room: float) -> Array:
 	var size: int = maxi(roundi(px), MIN_TEXT_PX)
-	return GameFonts.fit(font, text, size, room, maxi(int(float(size) * MIN_TEXT_SHARE), MIN_TEXT_PX))
+	return HudText.fit(font, text, size, room, maxi(int(float(size) * MIN_TEXT_SHARE / HudText.larger()), MIN_TEXT_PX))
 
 
 ## The control the list draws on, full window.
