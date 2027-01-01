@@ -42,6 +42,19 @@ func test_the_fire_walks_the_hull_and_reaches_all_of_it_before_the_last_blast() 
 			assert_lt(float(flash[0]), plan.last_s, "%s: a small blast comes first" % plan.id)
 
 
+# A view of the docking bay whole again after the ring has taken the station would run the story backward.
+func test_a_ring_ends_the_station_and_no_cut_follows_it() -> void:
+	var rings: int = 0
+	for plan: StationDeathPlan in _plans():
+		if plan.ring.is_empty():
+			continue
+		rings += 1
+		assert_gte(float(plan.ring[0]), plan.last_s - 0.1, "%s: the ring comes with the last blast" % plan.id)
+		assert_lte(float(plan.ring[0]) + float(plan.ring[3]), plan.shot.duration_s, "%s: all of it is seen" % plan.id)
+		assert_gt(float(plan.ring[0]), plan.shot.keys[plan.shot.take_starts[-1]].t, "%s: in the last view" % plan.id)
+	assert_gt(rings, 0, "one has a ring")
+
+
 func test_a_scrap_burns_up_before_the_fire_is_over_and_one_that_stays_does_not() -> void:
 	for plan: StationDeathPlan in _plans():
 		var latest: float = maxf(plan.front_s(HULL_ENDS.x), plan.front_s(HULL_ENDS.y))

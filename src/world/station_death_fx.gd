@@ -458,6 +458,7 @@ func _place(node: GeometryInstance3D, node_name: String, material: ShaderMateria
 	node.name = node_name
 	node.material_override = material
 	material.render_priority = order
+	node.sorting_offset = 20.0 * _nodes.size()  # all share one middle: without it, rounding alone would pick the one on top, another every few frames
 	node.custom_aabb = AABB(Vector3.ONE * -REACH_M, Vector3.ONE * 2.0 * REACH_M)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
