@@ -122,9 +122,20 @@ vec3 planar_detail(sampler2D colour_map, sampler2D normal_map_, float tile_m, ui
 	return colour;
 }
 
+// The maps of the mesh's own UV. A breaking station throws pixels away before they are read, so their slopes are taken first.
+#ifdef STATION_BREAKS
+#define HULL_MAP(map) textureGrad(map, UV, uv_dx, uv_dy)
+#else
+#define HULL_MAP(map) texture(map, UV)
+#endif
+
 void fragment() {
 	vec3 p = v_pos;
+	vec3 dpx = dFdx(p);
+	vec3 dpy = dFdy(p);
 #ifdef STATION_BREAKS
+	vec2 uv_dx = dFdx(UV);
+	vec2 uv_dy = dFdy(UV);
 	// First: a scrap is drawn from its whole section, most of which is not its own and must cost next to nothing.
 	float rim = break_rim(p);
 	float frame = rim < 0.0 ? -1.0 : break_frame(p, v_nrm);
@@ -132,11 +143,9 @@ void fragment() {
 		discard;
 	}
 #endif
-	vec3 dpx = dFdx(p);
-	vec3 dpy = dFdy(p);
 	vec3 w = pow(abs(normalize(v_nrm)), vec3(triplanar_sharpness));
 	w /= max(w.x + w.y + w.z, 1e-5);
-	vec3 orm = texture(orm_map, UV).rgb;
+	vec3 orm = HULL_MAP(orm_map).rgb;
 	// The bake marks the texels to lay flat in their facet in the occlusion channel, which the station's hull does not use.
 	vec3 face = normalize(cross(dpx, dpy));
 	face = dot(face, v_nrm) < 0.0 ? -face : face;
@@ -158,7 +167,7 @@ void fragment() {
 		panel_tilt = mix(panel_tilt, panel_tilt_f, flat_facet);
 	}
 
-	vec3 base = texture(albedo_map, UV).rgb;
+	vec3 base = HULL_MAP(albedo_map).rgb;
 	ALBEDO = base * mix(1.0, fine.r, fine_tone) * mix(1.0, panel.r, panel_tone) * albedo_tint;
 	AO = mix(1.0, fine.b, fine_tone);
 	float rough = orm.g + (fine.g - 0.5) * 2.0 * fine_rough + (panel.g - 0.5) * 2.0 * panel_rough;
@@ -170,7 +179,7 @@ void fragment() {
 	SPECULAR = mix(0.5, LACQUER_SPECULAR, lacquer);
 
 	// The atlas's normal as Godot applies a normal map, then the tiles' tilt from the piece's space into the view's.
-	vec2 nm = texture(normal_map, UV).rg * 2.0 - 1.0;
+	vec2 nm = HULL_MAP(normal_map).rg * 2.0 - 1.0;
 	vec3 n = normalize(TANGENT * nm.x + BINORMAL * nm.y + NORMAL * sqrt(max(0.0, 1.0 - dot(nm, nm))));
 	vec3 tilt = fine_tilt * fine_relief + panel_tilt * panel_relief;
 	vec3 tilt_view = mat3(VIEW_MATRIX) * (MODEL_NORMAL_MATRIX * tilt);
@@ -181,7 +190,7 @@ void fragment() {
 	float on_paint = (1.0 - smoothstep(0.62, 0.78, orm.b)) * clamp((0.85 - orm.g) / 0.35, 0.0, 1.0);
 	CLEARCOAT = sheen * on_paint * (1.0 - edge_on) * (1.0 - afar);
 	CLEARCOAT_ROUGHNESS = clamp(sheen_roughness + (orm.g - 0.5) + LACQUER_SPREAD * lacquer, 0.1, 1.0);
-	EMISSION = texture(emissive_map, UV).rgb * emission_energy;
+	EMISSION = HULL_MAP(emissive_map).rgb * emission_energy;
 	if (flood_count > 0) {
 		// A flood lights the paint as a lamp would: its cone with a soft edge, even over most of its throw, the surface turned to it.
 		vec3 np = normalize(v_nrm + tilt * 0.5);
