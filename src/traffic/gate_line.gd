@@ -40,6 +40,8 @@ const SLOW_MPS: float = 30.0
 const LOOK_S: float = 0.2
 ## An arrival waits no longer than this for its way out to be clear, s.
 const CLEAR_OUT_S: float = 120.0
+## A group held this long by a hull in its way looks for other places to go in from, s.
+const MOVE_ON_S: float = 15.0
 ## Nobody comes out while a big ship is on the axis this near the gate, m; one within `COMMIT_M` that has the way in keeps it when an arrival asks.
 const OUT_M: float = 3000.0
 ## Nor while a civilian lies on the axis this near the gate, m, unless it flies out ahead at this speed, m/s.
@@ -58,6 +60,8 @@ var _numbers: int = 0
 var _limit_at_s: float = INF
 var _back_by_s: float = -INF
 var _looked: Dictionary = {}  # ticket id -> [when, blocked]
+var _blocker: WeakRef = null  # the hull the last look found in the way
+var _blocked_since_s: float = -1.0
 var _clearing_since_s: float = -1.0
 # The last look at the arrivals' way out: when, for which arrival, and whether something was in it.
 var _way_out_at_s: float = -INF
@@ -105,13 +109,62 @@ func step(control: TrafficControl, arrival: bool) -> void:
 	if given:
 		return
 	turn = _next(control)
-	if turn == null or arrival or gate.vortex.passing > 0 or now < _back_by_s or blocked(turn):
+	if turn == null or arrival or gate.vortex.passing > 0 or now < _back_by_s:
+		_blocked_since_s = -1.0
 		return
+	if blocked(turn):
+		_move_on(now)
+		return
+	_blocked_since_s = -1.0
 	if gate.vortex.is_active() and _own_helm(turn):
 		return  # it could not stop short of one that folds; an AI ship holds short of it
 	given = true
 	_leave_stragglers(control)
 	_limit_at_s = now + _limit_s(turn)
+
+
+# The next in line has been held by a hull in its way: every `MOVE_ON_S` its ships look for places with a clear way in.
+func _move_on(now: float) -> void:
+	if _blocked_since_s < 0.0 or now < _blocked_since_s:
+		_blocked_since_s = now
+	elif now - _blocked_since_s >= MOVE_ON_S:
+		_blocked_since_s = now
+		for entry: Dictionary in turn.entries:
+			entry.erase("place")
+
+
+## The hull in the way of the next in line, null when there is none.
+func held_by() -> Node3D:
+	var hull: Variant = _blocker.get_ref() if _blocker != null else null
+	return hull as Node3D if turn != null and not given and blocked(turn) else null
+
+
+## Whether `body` is destroyed or a hulk: it leaves the line, and its wreck never leaves the way by itself.
+static func is_dead(body: Node3D) -> bool:
+	return JumpCapability.is_destroyed(body) or JumpCapability.is_disabled(body)
+
+
+## About how long the ships in line before `ticket` still need, one after the other, s.
+func wait_s(control: TrafficControl, ticket: TrafficTicket) -> float:
+	var total: float = gate.vortex.left_s() if gate.vortex.is_active() and not given else 0.0
+	for other: TrafficTicket in control.tickets:
+		if other == ticket or other.line_no == 0 or other.line_no > ticket.line_no:
+			continue
+		var longest: float = 0.0
+		for entry: Dictionary in other.entries:
+			if not _near(entry):
+				continue
+			var body := entry["body"] as Node3D
+			var able: ShipCapability = GateDepartureOrder.capability_of(body)
+			longest = maxf(longest, GateFacing.eta_s(gate.local_of(body.global_position).length(), maxf(-_outward_mps(body), 0.0),
+					float(entry.get("cruise_mps", Jumpgate.AI_RUN_IN_MPS)), able.a_main if able != null else 1.0))
+		total += longest + Jumpgate.AI_SWALLOW_S
+	return total
+
+
+## How long the arrival asked for has waited for its way out, s.
+func clearing_s() -> float:
+	return SimClock.now() - _clearing_since_s if _clearing_since_s >= 0.0 else 0.0
 
 
 # The ships of the group whose turn it is that are far behind its first take a turn of their own: at full speed from far out they would run
@@ -168,8 +221,10 @@ func _is_way_out_taken(control: TrafficControl) -> bool:
 	var transits: VortexTransits = VortexTransits.for_node(gate)
 	var in_vortex: Array = transits.bodies_in(gate.vortex) if transits != null and gate.vortex != null else []
 	for body: Node3D in _hulls():
+		if is_dead(body):
+			continue  # waiting does not move a wreck
 		if transits != null and transits.is_passing(body):
-			if body is CapitalBody and in_vortex.has(body):
+			if in_vortex.has(body) and (body is CapitalBody or Jumpgate.pilot_of(body) == null):
 				return true
 			continue
 		var local: Vector3 = gate.local_of(body.global_position)
@@ -178,12 +233,30 @@ func _is_way_out_taken(control: TrafficControl) -> bool:
 			var ticket: TrafficTicket = control.ticket_of(body)
 			if ticket != null and ticket.kind == TrafficTicket.DEPART and ticket.line_no > 0 or body is CapitalBody and local.z > -OUT_M:
 				return true
-		if pilot and local.z < 0.0 and local.z > -SMALL_OUT_M and Vector2(local.x, local.y).length() < reach_m(body) + 2.0 * SPARE_M \
-				and _is_civilian(body) and _outward_mps(body) < OUT_MPS:
+		if (_is_civilian(body) if pilot else body is Ship) and _lies_in_front(body, local):
 			return true
 		if big != null and body is Ship and _off_path(big.way_out, local) < big.reach_m + reach_m(body) + ROOM_M:
 			return true
 	return false
+
+
+# Whether `body` is where a ship that comes out is thrown to (it cannot steer before it has slowed down): one that flies out ahead fast
+# enough does not count, but for the player, who may brake at any moment.
+func _lies_in_front(body: Node3D, local: Vector3) -> bool:
+	return local.z < 0.0 and local.z > -SMALL_OUT_M and Vector2(local.x, local.y).length() < reach_m(body) + 2.0 * SPARE_M \
+			and (Jumpgate.pilot_of(body) == null or _outward_mps(body) < OUT_MPS)
+
+
+## How far to the side an arrival comes out to pass the player's ship, when that is still in front of the gate after all the waiting
+## (`CLEAR_OUT_S`), at most `most_m`; zero with the way out clear.
+func way_round(most_m: float) -> Vector3:
+	for body: Node3D in _hulls():
+		var local: Vector3 = gate.local_of(body.global_position)
+		if body is Ship and Jumpgate.pilot_of(body) == null and not is_dead(body) and _lies_in_front(body, local):
+			var side := Vector3(local.x, local.y, 0.0)
+			var away: Vector3 = -side.normalized() if side.length() > 1.0 else Vector3.RIGHT
+			return away * clampf(reach_m(body) + 2.0 * SPARE_M - side.length(), 0.0, most_m)
+	return Vector3.ZERO
 
 
 static func _off_path(path: PackedVector3Array, point: Vector3) -> float:
@@ -208,7 +281,9 @@ func to_back(control: TrafficControl, entry: Dictionary) -> void:
 func blocked(ticket: TrafficTicket) -> bool:
 	var seen: Array = _looked.get(ticket.id, [-INF, false])
 	if SimClock.now() - float(seen[0]) >= LOOK_S or SimClock.now() < float(seen[0]):
-		_looked = {ticket.id: [SimClock.now(), _in_the_way(ticket) != null]}
+		var hull: Node3D = _in_the_way(ticket)
+		_blocker = weakref(hull) if hull != null else null
+		_looked = {ticket.id: [SimClock.now(), hull != null]}
 	return bool((_looked.get(ticket.id, seen) as Array)[1])
 
 

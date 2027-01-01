@@ -13,12 +13,12 @@ const LEVEL_DB: Dictionary[StringName, float] = {
 	&"explosion": 8.0,  # -12: the loudest thing in a fight
 	&"explosion_capital": 8.0,  # -12: a capital going up, no louder than a fighter's blast
 	&"mine_detonate": 8.0,  # -12: as loud as the blast it replaces
-	&"jump_point_open": 6.0,  # -14: a jump point opening, heard from far off
-	&"jump_point_close": 6.0,  # -14
-	&"jump_point_held_open": 0.0,  # -20: the bed under the ships that pass
-	&"jumpgate_lights": 3.0,  # -17
-	&"hyperspace_enter": 4.0,  # -16: a ship goes through
-	&"hyperspace_leave": 4.0,  # -16
+	&"jump_point_open": 9.0,  # -11: a jump point opening, heard from far off
+	&"jump_point_close": 9.0,  # -11
+	&"jump_point_held_open": 3.0,  # -17: the bed under the ships that pass
+	&"jumpgate_lights": 6.0,  # -14
+	&"hyperspace_enter": 7.0,  # -13: a ship goes through
+	&"hyperspace_leave": 7.0,  # -13
 	&"main_burst": 4.0,  # -16: a ship's pods at full thrust, the bed the rest sits on
 	&"pulse_fire": 5.0,  # -15: over the engines; the Starfury's guns, the player's own most of the time
 	&"raider_fire": 4.0,  # -16

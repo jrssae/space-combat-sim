@@ -159,6 +159,7 @@ func test_the_player_docks_is_repaired_and_launches_again_from_a_cobra_bay() -> 
 	assert_gt(_speed(ship), 20.0, "flying, with the rail's speed")
 	assert_eq(main.docking.docked_count, 1)
 	assert_eq(main.docking.relaunched_count, 1)
+	assert_eq(main.ship.targeting.selected_id(), 0, "the bay it left is no longer its target")
 	for stage: String in ["lane_", "roll_", "entry_"]:
 		assert_true(Array(shots_seen).any(func(id: String) -> bool: return id.begins_with(stage)),
 				"the docking's %s shots played (M8-T31: %s)" % [stage, ", ".join(shots_seen)])

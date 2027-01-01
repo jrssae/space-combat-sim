@@ -477,9 +477,8 @@ func _handle(events: PackedStringArray) -> void:
 					jump_gate.vortex.stop()  # gone in the black: the arrival opens on the pylons' glow at the cut, no dead time
 				jump_gate.traffic.ask_arrival(_place_player, true, "player")  # the player in the black: no departure holds it
 				shots.begin_arrival(camera.arrival_context(), camera.play)
-			GateJump.EV_ARRIVED:
-				pass  # the arrival shot is already framing the way out
 			GateJump.EV_DONE, GateJump.EV_ABORT:
+				services.ship.targeting.let_go_of(jump_gate.targetable if ev == String(GateJump.EV_DONE) else null)
 				_veil.see_past(jump_gate.vortex if ev == String(GateJump.EV_DONE) else null)
 				_finish()
 

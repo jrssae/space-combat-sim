@@ -30,6 +30,9 @@ const HELM_MPS: float = 60.0
 const OPEN_FOR_S: float = 40.0
 ## Two arrivals through one opening come out this far apart, s: both come out at the same point, along the same line.
 const ARRIVAL_GAP_S: float = 4.0
+## After an opening for arrivals the next in line goes first: the next arrival waits this long for it to be given the way, s, and until it is through.
+## An arrival whose own way out is taken holds the line no longer than this either.
+const TURN_ABOUT_S: float = 20.0
 ## A group's lanes lie within this share of the mouth's half width.
 const MOUTH_SHARE: float = 0.7
 ## A capital in line on its way in says that it leaves this long before it crosses the plane, s.
@@ -47,6 +50,7 @@ var _arrival_tick: int = -1  # the physics tick `_arrived_this_tick` counts in
 var _arrived_this_tick: int = 0
 var _big_opening: int = -1  # the vortex's opening a big ship came out of
 var _used_opening: int = -1  # and the one anybody did
+var _line_first_s: float = -INF  # until when the next in line goes before an arrival
 var _came_out_s: float = -INF  # when the last arrival was placed
 var _came_out_asked_s: float = -INF  # and when it had asked
 var _rooms: Dictionary[Variant, HullRoom] = {}  # what keeps each big ship it flies off the small ones; one lost is a freed key
@@ -58,6 +62,7 @@ func _init(p_gate: Jumpgate) -> void:
 
 
 func step(control: TrafficControl) -> void:
+	_keep_turns()
 	step_arrivals(control)
 	_step_departures(control)
 
@@ -111,7 +116,24 @@ func arrival_first(control: TrafficControl) -> bool:
 func _departure_first(control: TrafficControl) -> bool:
 	if _order.arrival_wins:
 		return false
-	return _order.departure_first(gate, control.departures()) or line.helm_running()
+	return _order.departure_first(gate, control.departures()) or line.helm_running() or _line_first(control)
+
+
+# Whether it is the line's turn now: somebody waits in it, and it still has the time `_keep_turns` gave it.
+func _line_first(control: TrafficControl) -> bool:
+	return SimClock.now() <= _line_first_s and control.tickets.any(func(ticket: TrafficTicket) -> bool:
+		return ticket.kind == TrafficTicket.DEPART and ticket.line_no > 0)
+
+
+# The line's turn comes after every opening for arrivals, and once an arrival has waited long for its own way out. It has `TURN_ABOUT_S` to
+# get the way, and then keeps the gate until it is through or gives its turn up.
+func _keep_turns() -> void:
+	var now: float = SimClock.now()
+	if gate.vortex != null and gate.vortex.is_active() and gate.vortex.direction == JumpVortex.Direction.ARRIVAL \
+			or line.clearing_s() >= TURN_ABOUT_S and now > _line_first_s + TURN_ABOUT_S:
+		_line_first_s = now + TURN_ABOUT_S
+	elif line.given and now <= _line_first_s:
+		_line_first_s = now + 1.0
 
 
 ## Arrivals: once the blue vortex is open the waiting calls place their ships, those asked in the same instant (a raid) together, the
@@ -130,15 +152,15 @@ func step_arrivals(control: TrafficControl) -> void:
 		if gate.arrivals_per_tick > 0:
 			take = mini(take, maxi(gate.arrivals_per_tick - _arrived_this_tick, 0))
 		var waiting: Array[Callable] = []
+		var won: bool = pending.any(func(ticket: TrafficTicket) -> bool: return ticket.wins)
 		if _big_opening == gate.vortex.openings:
 			return  # a big ship comes out alone: the next opening is for the others
 		if gate.arrivals_per_tick == 0:
-			var won: int = pending.find_custom(func(ticket: TrafficTicket) -> bool: return ticket.wins)
-			var next: TrafficTicket = pending[maxi(won, 0)]
-			if won < 0 and next.way_out.is_empty() and next.asked_s != _came_out_asked_s and SimClock.now() - _came_out_s < ARRIVAL_GAP_S:
+			var next: TrafficTicket = pending[maxi(pending.find_custom(func(ticket: TrafficTicket) -> bool: return ticket.wins), 0)]
+			if not won and next.way_out.is_empty() and next.asked_s != _came_out_asked_s and SimClock.now() - _came_out_s < ARRIVAL_GAP_S:
 				gate.vortex.extend(ARRIVAL_GAP_S)  # the last one flies clear first
 				return
-			pending = pending.filter(func(ticket: TrafficTicket) -> bool: return ticket.asked_s == next.asked_s)
+			pending = pending.filter(func(ticket: TrafficTicket) -> bool: return ticket.asked_s == next.asked_s and ticket.wins == next.wins)
 		if not pending[0].way_out.is_empty():
 			if _used_opening == gate.vortex.openings:
 				return
@@ -153,14 +175,18 @@ func step_arrivals(control: TrafficControl) -> void:
 				control.release(ticket)
 		if not waiting.is_empty():
 			_used_opening = gate.vortex.openings
+			if won:
+				_big_opening = gate.vortex.openings  # nobody is thrown out after the player: the next opening waits until its way out is clear
 			_came_out_s = SimClock.now()
 			_came_out_asked_s = pending[0].asked_s
-		_order.arrival_wins = _order.arrival_wins and control.pending_arrivals() > 0
+		_order.arrival_wins = control.arrivals().any(func(ticket: TrafficTicket) -> bool: return ticket.wins)
 		_arrived_this_tick += waiting.size()
+		gate.arrival_shift = Vector3.ZERO if won else line.way_round(gate.fit.semi_axes().x * MOUTH_SHARE)
 		for place: Callable in waiting:
 			if place.is_valid():
 				place.call()
 				gate.arrived += 1
+		gate.arrival_shift = Vector3.ZERO
 		return
 	if gate.vortex.open_in_s(JumpVortex.Direction.ARRIVAL) == INF and not _departure_first(control) \
 			and (_order.arrival_wins or not line.way_out_taken(control)):  # a waiting capital leaves its way out first
@@ -202,7 +228,7 @@ func _step_departures(control: TrafficControl) -> void:
 	var axis: Vector3 = (gate.global_basis * gate.departure_forward).normalized()
 	for entry: Dictionary in entries:
 		var ship := entry["body"] as Node3D if is_instance_valid(entry["body"]) else null
-		if ship == null or not ship.is_inside_tree() or not ship.is_visible_in_tree():
+		if ship == null or not ship.is_inside_tree() or not ship.is_visible_in_tree() or GateLine.is_dead(ship):
 			control.drop_entry(entry)
 			continue
 		if gate.vortex.is_active() and gate.vortex.direction == JumpVortex.Direction.DEPARTURE:

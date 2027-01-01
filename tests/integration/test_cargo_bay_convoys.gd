@@ -23,6 +23,7 @@ func test_a_saturn_8_is_unloaded_by_a_convoy_of_pods_at_the_traffics_time() -> v
 	assert_lte(most_out, CargoPodFleet.CAPACITY, "never more than the bay has")
 	assert_almost_eq(elapsed, work_s, 10.0, "the pods ended it on the time the prompt said")
 	assert_eq(host.unloads, 1)
+	assert_eq(main.ship.targeting.selected_id(), 0, "the bay is no longer its target")
 	assert_false(host.is_loaded())
 	assert_eq(StationCall.blocks_on(main.ship).size(), 0, "every block off")
 	assert_true(_look_is(false))

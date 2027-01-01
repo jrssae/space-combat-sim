@@ -350,6 +350,12 @@ func select_id(target_id: int) -> bool:
 	return system.selected_id() == target_id
 
 
+## Lets go of `target` if it is the one selected: the gate or bay the ship has just come through, which auto-track would turn it about to.
+func let_go_of(target: Targetable) -> void:
+	if is_instance_valid(target) and system.selected_id() == target.get_instance_id():
+		clear_selection()
+
+
 func clear_selection() -> void:
 	var before: int = system.selected_id()
 	system.clear()

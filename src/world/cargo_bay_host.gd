@@ -329,6 +329,8 @@ func complete() -> void:
 		unloads += 1
 	_put_look()
 	var ship: Ship = _ship
+	if station() != null and station().cargo_bay != null:
+		ship.targeting.let_go_of(station().cargo_bay.targetable)
 	_end()
 	_say("%s: CARGO %s, YOU HAVE CONTROL" % [Station.CARGO_BAY_NAME, "LOADED" if loaded else "UNLOADED"])
 	cargo_changed.emit(ship, loaded)

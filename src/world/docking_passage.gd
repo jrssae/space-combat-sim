@@ -345,6 +345,10 @@ func finish(entry: Dictionary) -> void:
 	visit.enter(DockVisit.State.DONE)
 	relaunched_count += 1
 	_drop(entry)
+	var s: Station = _lane.station()
+	var out := entry["combatant"] as Combatant
+	if visit.is_player and s != null and s.docking_bay != null and out != null and is_instance_valid(out.ship):
+		out.ship.targeting.let_go_of(s.docking_bay.targetable)  # auto-track would turn it about to the bay it has just left
 	if visit.is_player and visit.why != DockVisit.WHY_START:  # a free-flight start repaired nothing
 		_player_relaunched.emit()
 	else:

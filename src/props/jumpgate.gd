@@ -272,11 +272,15 @@ func bring_through(body: RigidBody3D, always: bool = false, glows: bool = false)
 		transits.begin_arrival(body, vortex, body.global_position, body.linear_velocity, always, glows)
 
 
+## How far to the side the arrivals placed now come out, in the gate's frame: past the player's ship, if that stays in front of the gate.
+var arrival_shift: Vector3 = Vector3.ZERO
+
+
 ## Where the `k`-th ship of an arrival comes out, World-local: the arrival point plus `offset` in the gate's frame (x right, y up,
 ## so a group comes out side by side), nose along the arrival direction.
 func arrival_transform(offset: Vector3 = Vector3.ZERO) -> Transform3D:
 	var forward: Vector3 = global_basis * arrival_forward
-	return Transform3D(Basis.looking_at(forward, global_basis.y), global_transform * (arrival_point + offset))
+	return Transform3D(Basis.looking_at(forward, global_basis.y), global_transform * (arrival_point + arrival_shift + offset))
 
 
 ## The arrival velocity, World frame.
