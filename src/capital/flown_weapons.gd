@@ -18,6 +18,8 @@ extends RefCounted
 ##   press held for its `hold_s` sets it off; a trigger already down when the mode comes round is no press.
 ## - **Missiles** (and torpedoes): the trigger alone fires them, one a press, from the next loaded tube (`CapitalTubes`). They steer for the selected enemy wherever it lies, and with none
 ##   they fly ahead along the bow, from a launcher in the ship's side too.
+## - **Knocked out:** a mode whose last mount is lost is out. The weapon button passes it by, and when it is the one chosen the next that stands
+##   is chosen at once (`watch`), which the HUD says; the trigger must come up first. Mended, it is chosen like any other.
 ## - **Mines:** a drop each time the layer is ready.
 ## - **The collapser** (`JumpCollapser`): a press fires it at the opening the selected ship goes out by (`CollapserAim`).
 ## - **The mass driver** (`MassDrivers`): the trigger, pressed or held, begins a shot at the planet or moon the bow points at.
@@ -29,6 +31,8 @@ enum Mode { OWN = 0, GUNS = 1, BEAMS = 2, MISSILES = 3, MINES = 4, MAIN_GUN = 5,
 const LOCKED_SWING_DEG: float = 5.0
 ## The least cosine between a beam emitter's facing and the bow for it to be on the trigger (45 degrees).
 const BEAM_AHEAD_COS: float = 0.7071
+## How long the HUD says what was knocked out, s.
+const NOTE_S: float = 4.0
 const NAMES: Dictionary = {Mode.OWN: "none", Mode.GUNS: "guns", Mode.BEAMS: "beams", Mode.MISSILES: "missiles", Mode.MINES: "mines",
 		Mode.MAIN_GUN: "big gun", Mode.COLLAPSER: "collapser", Mode.DRIVER: "mass driver"}
 
@@ -47,6 +51,11 @@ var _shielding: bool = false
 var _turns: bool = false  # some guns on the trigger take turns
 var _capital: CapitalShip = null
 var _names: Dictionary = {}  # Mode -> what the HUD calls it on this hull
+var _mounts: Dictionary[Mode, PackedStringArray] = {}  # its mounts' names; none for what is no mount
+var _is_out: bool = false  # no mount of the mode chosen stands
+var _let_go_first: bool = false  # the trigger is down since the mode before this one
+var _said: String = ""
+var _said_until_s: float = -INF
 var _shown: Dictionary = {}  # Mode -> [its first weapon's spec, its mounts' middle in the ship's frame, its beams' reach, m]
 
 
@@ -78,6 +87,7 @@ func _init(capital: CapitalShip) -> void:
 		modes.append(each)
 		_shown[each] = [(mounts[0] as Dictionary).get("spec"), middle / float(mounts.size()), reach_m]
 		_names[each] = NAMES[each]
+		_mounts[each] = PackedStringArray(mounts.filter(func(m: Dictionary) -> bool: return m.has("name")).map(func(m: Dictionary) -> String: return m["name"]))
 	if modes.has(Mode.MISSILES) and by_mode[Mode.MISSILES].all(func(m: Dictionary) -> bool:
 			return (m["spec"] as WeaponSpec).warhead == WeaponSpec.WARHEAD_TORPEDO):
 		_names[Mode.MISSILES] = "torpedoes"
@@ -112,15 +122,94 @@ static func mode_of_beam(m: Dictionary) -> Mode:
 	return Mode.BEAMS if (m["forward"] as Vector3).normalized().dot(Vector3.FORWARD) >= BEAM_AHEAD_COS else Mode.OWN
 
 
-## The next mode the hull has, round again after the last; guns that take turns are linked first. Beams that are on go off.
+## The next mode the hull has that stands, round again after the last; guns that take turns are linked first. Beams that are on go off.
 func cycle() -> void:
-	if _turns and mode == Mode.GUNS and not linked:
+	var next: Mode = _next_standing()
+	if _turns and mode == Mode.GUNS and not linked and standing().x > 0:
 		switch_off()
 		linked = true
-	elif modes.size() > 1 or linked:
+	elif next != mode or linked:
 		switch_off()
 		linked = false
-		mode = modes[(modes.find(mode) + 1) % modes.size()]
+		mode = next
+
+
+# The mode after the one chosen that still has a mount; the one chosen with no other.
+func _next_standing() -> Mode:
+	var at: int = modes.find(mode)
+	for i: int in range(1, modes.size()):
+		var each: Mode = modes[(at + i) % modes.size()]
+		if standing(each).x > 0:
+			return each
+	return mode
+
+
+## How many mounts of mode `of` stand (x) of how many (y), with power or without; a weapon that is one gun, or no mount at all, counts as one.
+func standing(of: Mode = mode) -> Vector2i:
+	if of == Mode.DRIVER:
+		var driver: MassDriver = driver_state()
+		return Vector2i(0 if driver != null and driver.is_off else 1, 1)
+	var names: PackedStringArray = _mounts.get(of, PackedStringArray())
+	if names.is_empty():
+		return Vector2i.ONE if modes.has(of) else Vector2i.ZERO
+	var left: int = 0
+	for name: String in names:
+		left += 1 if _is_there(name) else 0
+	return Vector2i(mini(left, 1), 1) if of == Mode.MAIN_GUN else Vector2i(left, names.size())
+
+
+
+# Whether mount `name` is there, with power or without: not shot off, and not with its section.
+func _is_there(name: String) -> bool:
+	var m: CapitalMount = _capital.damage.mounts.get(name)
+	var s: CapitalSection = _capital.damage.sections.get(m.section) if m != null else null
+	return m != null and m.alive and (s == null or not s.lost())
+
+
+## What the HUD calls mount `name`'s mode, in capitals; "" for one that is not on the trigger.
+func label_of(name: String) -> String:
+	for each: Mode in _mounts:
+		if _mounts[each].has(name):
+			return str(_names[each]).to_upper()
+	return ""
+
+
+## Once a tick, before the trigger: a mode that is knocked out gives way to the next that stands.
+func watch() -> void:
+	if modes.is_empty():
+		return
+	var was_out: bool = _is_out
+	_is_out = standing().x == 0
+	if not _is_out:
+		if was_out:
+			_say("%s WORK AGAIN" % _names[mode])
+		return
+	var next: Mode = _next_standing()
+	if next != mode:
+		var lost: String = _names[mode]
+		cycle()
+		linked = false
+		_is_out = false
+		_let_go_first = true
+		_say("%s OUT: %s CHOSEN" % [lost, _names[mode]])
+	elif not was_out:
+		switch_off()
+		_say("%s OUT: NO WEAPON LEFT" % _names[mode])
+
+
+func _say(text: String) -> void:
+	_said = text.to_upper()
+	_said_until_s = SimClock.now() + NOTE_S
+
+
+## Whether the ship has power for them.
+func has_power() -> bool:
+	return _capital.damage.has_power()
+
+
+## What was knocked out a moment ago, "" for nothing.
+func note_text() -> String:
+	return _said if SimClock.now() < _said_until_s else ""
 
 
 ## Switches the beams off.
@@ -166,6 +255,10 @@ func beams_on() -> bool:
 ## (null: none) and `part` where the part picked there lies in its frame (zero: its middle).
 func pull(fire: bool, pressed: bool, target: Node3D, part: Vector3 = Vector3.ZERO) -> void:
 	var world: Node = _capital.get_parent()
+	_let_go_first = _let_go_first and fire and not pressed
+	if _let_go_first or _is_out:
+		fire = false
+		pressed = false
 	# A click shorter than a tick is a round too, and the next gun's turn.
 	var down: bool = fire or (pressed and (mode == Mode.MISSILES or mode == Mode.GUNS and _turns))
 	var pulled: int = mode if down and mode != Mode.COLLAPSER and mode != Mode.DRIVER else Mode.OWN  # those are no mounts of the rows

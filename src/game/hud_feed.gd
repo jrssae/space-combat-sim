@@ -20,6 +20,7 @@ var _cast: ScenarioCast
 var _overlay_in_s: float = 0.0
 var _lock_note := HudLockNote.new()
 var _hits := HitCue.new()
+var _own_damage := OwnDamage.new()
 
 
 func _init(services: GameServices, cast: ScenarioCast) -> void:
@@ -106,6 +107,8 @@ func _feed_flown_weapons(input: HudInput, weapons: FlownWeapons) -> void:
 	var weapon: WeaponSpec = weapons.lead_spec()
 	input.fire_mode = weapons.mode_name()
 	input.charge_fraction = ready
+	input.weapon_standing = weapons.standing()
+	input.weapon_powered = weapons.has_power()
 	input.guns_ready = ready >= 1.0
 	if weapons.mode == FlownWeapons.Mode.BEAMS:
 		input.guns_ready = ready > 0.0  # beams burn on any charge
@@ -225,6 +228,7 @@ func build_hud_input() -> HudInput:
 	input.own_spotted = Stealth.spotted(ship.flown_body().get_instance_id())
 	input.damage_layout = combatant.damageable.zones.layout
 	input.damage_zones = combatant.damageable.zone_severities()
+	input.own_damage = _own_damage.of(ship, combatant)
 	_hits.watch(combatant.damageable)
 	input.hit_flash = _hits.flash(input.now_s)
 	input.hit_sides = _hits.sides(input.now_s)
@@ -305,6 +309,7 @@ func _loudest_line(contacts: RadarContacts) -> String:
 		VortexHazard.warning(ship.flown_body(), ship.get_tree()),  # sitting where a jump point is about to form
 		MineMarks.warning(contacts, services.combatant.faction, ship.global_position),
 		services.own_ship.power_text(),  # the ship's one big gun: what it costs, and how long that lasts
+		(ship as FlownCapital).weapons.note_text() if ship is FlownCapital else "",  # a weapon knocked out, and what is chosen for it
 		services.own_ship.notice_text(),  # an order to the capital's own turrets, or nothing to order
 		services.cargo_bay.notice_text(),  # how a cargo visit ended
 		services.docking.notice_text(),  # Control's offer, a wingman's call

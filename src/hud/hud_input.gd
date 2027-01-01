@@ -73,6 +73,8 @@ var damage_zones: PackedFloat32Array = PackedFloat32Array()
 ## The damage wireframes (`HudWires`): the hull the player flies and the target's (an unknown's outline only), null for none.
 var own_wire: Texture2D = null
 var target_wire: Texture2D = null
+## What is damaged or lost of the ship flown, worst first (`OwnDamageList`), for the lines beside its wireframe.
+var own_damage: Array[Dictionary] = []
 ## How opaque the target's wireframe is drawn (an unknown's outline fades in and out, Q176).
 var target_wire_alpha: float = 1.0
 var god: bool = false
@@ -86,6 +88,9 @@ var charge_fraction: float = 1.0
 ## The hull has a gun the trigger fires, its own or its turrets (M10-T100); without one the charge bar is hidden.
 var armed: bool = true
 var fire_mode: String = "alternating"
+## How many of the weapons of a flown capital's mode still stand, of how many (ZERO: nothing to count), and whether they have power.
+var weapon_standing: Vector2i = Vector2i.ZERO
+var weapon_powered: bool = true
 ## Whether the beams the trigger switches are on: "on" or "off", "" for a weapon it does not switch.
 var beams: String = ""
 ## The shield ahead of the ship stands (a Vorlon ship's).

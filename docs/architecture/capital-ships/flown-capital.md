@@ -48,6 +48,10 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   mount is told its mode on the native rows (`set_mount_trigger`, `set_beam_trigger`, `set_layer_trigger`); then the seat hands
   them the trigger and the selected target every tick (`pull_trigger`; the beams: `aim_trigger`, `switch_trigger`). `native/src/on_trigger.rs` is the shared state, with the
   guns' part in `capital_gun_kernels/piloted.rs`; an AI's mounts hold none and run as before.
+- **A weapon knocked out** (`FlownWeapons.standing`, `watch`). The button skips a mode of which no mount works, and when the last one of the mode chosen
+  is lost the next that works is chosen by itself: "GUNS OUT: BEAMS CHOSEN", or "NO WEAPON LEFT". A trigger held then must come up first. The charge
+  bar's line says `GUNS  OUT` in red, `GUNS  1/2 LEFT` in amber, `BEAMS  NO POWER` with the reactor gone. Mended, a mode can be chosen again; with none
+  left before, it is chosen by itself ("GUNS WORK AGAIN").
 - **In turn or linked.** Guns a hull's loadout names `in_sequence` (the exiles' warship's plasma guns) fire one after the other,
   one shot every cycle over the number of them that work and are aboard, on the pilot's trigger and on a captain's, so each keeps its own
   rate. A held trigger runs through them and a tap fires the next one. The weapon button switches to **linked**, all together once all

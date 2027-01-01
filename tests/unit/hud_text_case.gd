@@ -36,6 +36,7 @@ func _hud_input(view: Vector2, cockpit: bool) -> HudInput:
 	input.altitude_body = "EPSILON III"
 	input.damage_layout = DamageZones.Layout.X_FIGHTER
 	input.damage_zones = PackedFloat32Array([0.0, 0.5, 0.0, 0.0, 1.0])
+	input.own_damage = _own_damage()
 	input.hull_fraction = 0.3
 	input.hull_part = "magazine"
 	input.fuel_unlimited = false
@@ -52,6 +53,15 @@ func _hud_input(view: Vector2, cockpit: bool) -> HudInput:
 			{"id": &"b", "text": "Bring every wingman home", "primary": false, "state": &"active"}]
 	input.escorts = [{"name": "Mercy of Ceres", "hull": 0.42}, {"name": "Saturn 8 tanker", "hull": 1.0}]
 	return input
+
+
+# More damage than there is room for, the longest names among it.
+func _own_damage() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for line: Array in [["LAUNCH BAYS", "LOST", 1.0], ["INTERCEPTORS", "10/12", 0.7], ["SPINES RIGHT", "LOST", 1.0], ["BEAM TURRETS", "2/10", 0.5], ["BRIDGE", "64%", 0.36],
+			["OUTER POD RIGHT", "88%", 0.12], ["ENGINES", "91%", 0.09], ["TURRETS", "97%", 0.03], ["BOW", "98%", 0.02]]:
+		out.append({"label": line[0], "state": line[1], "severity": line[2]})
+	return out
 
 
 func _target() -> TargetReadout:

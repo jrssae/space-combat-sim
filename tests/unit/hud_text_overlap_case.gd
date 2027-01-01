@@ -173,7 +173,7 @@ func test_a_capitals_rows_draw_over_nothing_and_leave_room_for_the_later_ones() 
 			input.ship_rows[0] = CapitalStatus.rows([20, 20, 20, 20, 8, 8], order, order != TurretOrders.Order.MY_TARGET)[0]
 			var frame: HudFrame = HudLayout.compute(input)
 			var boxes: Array[Dictionary] = await _painted(frame, frame)
-			assert_eq(boxes.filter(func(b: Dictionary) -> bool: return b["text"] in [input.ship_rows[0]["state"], "INTERCEPTORS"]).size(), 2,
+			assert_eq(boxes.filter(func(b: Dictionary) -> bool: return (b["rect"] as Rect2).position.y < view.y * 0.5 and b["text"] in [input.ship_rows[0]["state"], "INTERCEPTORS"]).size(), 2,
 					"its rows are drawn at %s" % view)
 			assert_eq(_clashes(boxes, _gauges(frame), frame), PackedStringArray(), "a capital at %s, turrets %s" % [view, TurretOrders.NAMES[order]])
 			_check_rows_clear(frame, boxes, view)

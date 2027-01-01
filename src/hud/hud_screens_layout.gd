@@ -69,6 +69,8 @@ static func left_screen(size: Vector2) -> HudSurface:
 	surface.items = [HudSurface.SPEED, HudSurface.HULL_BAR, HudSurface.FUEL_BAR, HudSurface.RUNNING_LIGHTS, HudSurface.DRIFT, HudSurface.OWN_SILHOUETTE]
 	surface.own_silhouette_rect = Rect2(Vector2(8.0, 22.0) * s, Vector2(minf(130.0, width * 0.38), 78.0) * s)
 	surface.text_most = LEFT_MOST
+	surface.own_damage_size = HudText.of(HudPainter.DAMAGE_SIZE, LEFT_MOST)
+	surface.own_damage_step = HudPainter.DAMAGE_LINE_PX * HudText.grown(HudPainter.DAMAGE_SIZE, s, LEFT_MOST)
 	surface.wire_caption_size = HudText.of(14.0, LEFT_MOST)  # as the drift sphere's across from it
 	surface.drift_radius_px = 38.0 * s
 	surface.drift_centre = Vector2(width - 8.0 - 38.0, 22.0 + 38.0) * s
@@ -81,6 +83,9 @@ static func left_screen(size: Vector2) -> HudSurface:
 	surface.own_stealth_pos = Vector2(158.0, 18.0) * s  # the same row, after the lights: the altitude runs beside the hull bar's caption
 	if HudText.scale > 1.0:  # larger, between the wireframe and the sphere
 		surface.own_stealth_pos = Vector2(146.0, 46.0) * s
+	var beside: float = surface.own_silhouette_rect.end.x / s + 6.0
+	var under: float = _at(26.0, 28.0, LEFT_MOST)
+	surface.own_damage_rect = Rect2(Vector2(beside, under) * s, Vector2(surface.drift_centre.x / s - 38.0 - 6.0 - beside, 104.0 - under) * s)
 	surface.fuel_rect = Rect2(Vector2(8.0, _at(122.0, 125.0, LEFT_MOST)) * s, Vector2(60.0, 5.0) * s)  # under the silhouette, left of the speed
 	surface.hull_rect = Rect2(Vector2(8.0, 219.0) * s, Vector2(width - 16.0, 26.0) * s)
 	surface.bar_caption_size = HudText.of(20.0, LEFT_HULL_MOST)

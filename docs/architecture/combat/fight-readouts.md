@@ -63,6 +63,10 @@ native/src/stealth.rs              who hears an enemy warship, and from how near
 - **The chase view's gauges** (`HudGaugesLayout`) stand on dark plates in the bottom corners. They are on a canvas of their own,
   the only thing `settings.hud_chase_opacity` fades. At 25 % hull or less nothing fades and the bar blinks along its whole length twice a
   second.
+- **What is damaged on the own ship** stands in lines right of the YOU wireframe, in both views (`OwnDamageList`, `OwnDamage`, `HudFrame.own_damage`): a
+  capital's sections, engines, guns, beams, launchers and bays, a fighter's zones and parts. The worst comes first,
+  in the wireframe's damage colors: `LOST`, how many of its kind still stand ("TURRETS 3/5"), or how whole it is ("ENGINES 62%"). What finds no room is counted in the last line ("+3 MORE").
+  A craft without damage zones (shuttles, the tender) has no lines but for its parts.
 - **A hit on the pilot's ship** shows for 0.6 s of sim time in both views: a red arc round the crosshair toward each attacker
   (`HudHitsLayout`: down for a shot from behind), over every label, and a flash of the own wireframe, the hull bar's outline and what is left
   in the bar, so the level reads through steady fire. `HitCue` hears it from the hull's own signals.
