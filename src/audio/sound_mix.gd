@@ -85,7 +85,7 @@ const LEVEL_DB: Dictionary[StringName, float] = {
 	&"station_grid_heavy_gun": 4.0,
 	&"station_grid_light_gun": 4.0,
 	&"victory_fusion_beam": 7.0,
-	&"victory_main_gun_charge": 11.0,
+	&"victory_main_gun_charge": 10.0,
 	&"vorchan_gun": 4.0,
 	&"vorlon_fighter_gun": 4.0,
 	&"vorlon_lightning_beam": 7.0,

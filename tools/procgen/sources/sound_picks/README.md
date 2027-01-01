@@ -9,7 +9,7 @@ decided to use them in this free, non-commercial fan project on 2026-12-30. To t
 Seven are the project's own, made from sounds `tools/procgen` generates; the table says which.
 
 Each file was converted once to mono 16-bit 48 kHz WAV. The engines and the held jump point were also made to loop: their held
-middle, its end crossfaded into its start over 0.5 s. `victory_main_gun_fire` has a 20 ms fade at its cut end.
+middle, its end crossfaded into its start over 0.5 s. `victory_main_gun_fire` has a 20 ms fade at its cut end; its peaks are rounded off, so that it can play 5 dB louder than any other sound without clipping.
 `victory_main_gun_charge` is stretched from 2.1 to 4.6 s, the time from the press to the shot, and swells by 7 dB on the way; its last half second is as it was.
 `tools/procgen/assets/sfx_picks.py` brings each to the reference loudness and changes nothing else. `.gdignore` keeps Godot from
 importing this folder; the game plays the built copies in `assets/generated/sfx_picks/`.

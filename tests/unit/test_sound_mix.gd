@@ -12,9 +12,10 @@ func test_every_sound_played_has_a_level() -> void:
 		assert_true(SoundMix.LEVEL_DB.has(sound), "%s has a mix level" % sound)
 
 
+# The Victory's big gun is louder than all else; its file has its peaks rounded off for it.
 func test_levels_stay_within_a_sane_window() -> void:
 	for sound: StringName in SoundMix.LEVEL_DB:
-		assert_between(SoundMix.LEVEL_DB[sound], -10.0, 10.0, String(sound))
+		assert_between(SoundMix.LEVEL_DB[sound], -10.0, 15.0 if sound == &"victory_main_gun_fire" else 10.0, String(sound))
 
 
 func test_the_mix_keeps_its_order() -> void:
