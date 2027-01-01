@@ -32,6 +32,8 @@ var impulse: float = 0.0
 var flash_j_per_d0: float = FLASH_J_PER_D0
 ## Drawn no smaller than this on the screen, its fireball's radius at its largest, px at 1080 lines; 0: its true size. Looks alone.
 var least_px: float = 0.0
+## Drawn with tongues of flame in place of a round rim while it is kept that large.
+var ragged: bool = false
 var push_cap_mps: float = PUSH_CAP_MPS
 
 

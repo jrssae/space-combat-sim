@@ -412,7 +412,7 @@ def lamps(s: Style) -> list[cp.Module]:
 
 
 def points_on(lights: Lights) -> Callable[[str], list[cp.Hardpoint]]:
-    """The lights, engines, bays and lettering a module of the hull carries."""
+    """The lights, engines, braking engines, bays and lettering a module of the hull carries."""
 
     def points(key: str) -> list[cp.Hardpoint]:
         if key.startswith("nozzles"):
@@ -425,6 +425,8 @@ def points_on(lights: Lights) -> Callable[[str], list[cp.Hardpoint]]:
             return out
         if key == "bays":
             return hull.bay_points(lights.bay[0])
+        if key == "tubes":
+            return hull.retro_points()
         if key.startswith("panels"):
             side = 1.0 if key.endswith("_r") else -1.0
             at, out = (side * (PANEL_X + 0.15), 0.0, NAME_Z), (side, 0.0, 0.0)

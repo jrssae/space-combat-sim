@@ -1,9 +1,11 @@
 extends TestSteps
 ## The Omega and the Nova brake on the two ovals of their bows, in the real main scene: three tenths of full ahead each, with the bow
 ## held and without a turn. Each oval burns while the ship brakes and is dark otherwise; one lost takes its half of the braking, both take
-## all of it, and the helm turns about then (on a ship whose ovals lie where she outlives the loss). A main engine lost takes none. Every other hull brakes as it did. How it looks is (H).
+## all of it, and the helm turns about then (on a ship whose ovals lie where she outlives the loss). The Explorer brakes the same way on the
+## two round tubes of her bow, both to starboard, and her nose stays steady. A main engine lost takes none. Every other hull brakes as it did. How it looks is (H).
 
 const HULLS: Array[StringName] = [&"ea_omega", &"ea_nova"]
+const EXPLORER: StringName = &"ea_explorer"
 ## Both ovals' push, of the main engines' at full.
 const BRAKE_SHARE: float = 0.6
 const SPEED_UP: float = 4.0
@@ -58,9 +60,9 @@ func _main(player: StringName = ShipCatalog.PLAYER_TYPE) -> void:
 
 
 # One of `type` above the player, flying ahead at `mps`.
-func _spawn(type: StringName, mps: float = FROM_MPS) -> CapitalShip:
+func _spawn(type: StringName, mps: float = FROM_MPS, ahead_m: float = 0.0) -> CapitalShip:
 	var cap: CapitalShip = CapitalShip.create(type, Factions.EARTH_ALLIANCE, "Test", main.world.rest_velocity())
-	main.world.spawn(cap, main.world.to_universe(main.ship.global_position + Vector3(0.0, 5000.0, 0.0)), Basis.IDENTITY)
+	main.world.spawn(cap, main.world.to_universe(main.ship.global_position + Vector3(0.0, 5000.0, -ahead_m)), Basis.IDENTITY)
 	cap.linear_velocity = main.world.rest_velocity() + Vector3.FORWARD * mps
 	cap.set_course(Vector3.FORWARD, cap.linear_velocity)
 	await _ticks(2)
@@ -100,7 +102,7 @@ func test_both_brake_at_three_fifths_of_their_mains_from_the_ovals(type: StringN
 func test_every_other_hull_keeps_its_stand_ins() -> void:
 	var seen: int = 0
 	for type: StringName in ShipCatalog.data().ids():
-		if not ShipCatalog.is_capital(type) or HULLS.has(type):
+		if not ShipCatalog.is_capital(type) or HULLS.has(type) or type == EXPLORER:
 			continue
 		var cap: CapitalShip = _made(type)
 		if cap == null:
@@ -112,6 +114,44 @@ func test_every_other_hull_keeps_its_stand_ins() -> void:
 		for pod: int in half:
 			assert_eq(cap.layout.nozzle_positions[pod + half], cap.layout.nozzle_positions[pod], "%s: at the main's place" % type)
 	assert_gt(seen, 20)
+
+
+func test_the_explorer_brakes_on_her_two_tubes_and_her_nose_stays_steady() -> void:
+	await _main()
+	var cap: CapitalShip = await _spawn(EXPLORER, FROM_MPS, -4000.0)
+	var able: Vector2 = _able(cap)
+	assert_almost_eq(able.x / able.y, BRAKE_SHARE, 1e-3)
+	assert_almost_eq(able.x, 1.8, 0.01, "m/s2")
+	var at := Vector3.ZERO
+	for retro: Dictionary in RetroEngines.of(cap.hardpoints()):
+		at += 0.5 * JsonFile.vec3(retro["position"])
+	assert_gt(at.x, 80.0, "both to starboard (scripts/gen_assets.sh)")
+	for group: int in [ThrusterLayout.Group.R_RETRO, ThrusterLayout.Group.L_RETRO]:
+		for i: int in cap.layout.nozzles_in_group(group):
+			assert_almost_eq(cap.layout.nozzle_positions[i], at, Vector3.ONE * 0.01, "the whole push acts between them, where it really does")
+	var retros: CapitalRetros = CapitalRetros.retros_of(cap)
+	await _fly(1.0)
+	assert_eq(retros.multimesh.visible_instance_count, 0, "dark as she coasts")
+	var stop: Dictionary = await _stop(cap)
+	gut.p("%s: %s" % [EXPLORER, stop])
+	assert_lt(stop["off_deg"], HELD_DEG, "no turn")
+	assert_lt(stop["turning_dps"], STILL_DPS)
+	assert_almost_eq(stop["way_m"], FROM_MPS * FROM_MPS / 3.6, 0.05 * FROM_MPS * FROM_MPS / 3.6)
+	assert_eq(stop["lit"], [1.0, 1.0] as Array[float], "both burn")
+	assert_eq(stop["mains_lit"], 0.0)
+	await _fly(3.0)
+	assert_eq(retros.multimesh.visible_instance_count, 0, "dark at rest")
+
+
+func test_the_explorer_outlives_her_bow_and_turns_about_to_brake_without_it() -> void:
+	var cap: CapitalShip = _made(EXPLORER)
+	var whole: Vector2 = _able(cap)
+	cap.damage.hit_part("engine:engine_main_r", 1e9)
+	assert_almost_eq(_able(cap).x, whole.x, 1e-3, "a main engine lost costs no braking")
+	cap.damage.hit_part("bow", 1e9)
+	assert_false(cap.damage.is_destroyed or cap.is_hulk())
+	assert_eq(cap.flight_spec.pod_retro_thrust, 0.0, "both tubes are gone with the bow")
+	assert_false(CapitalPropulsion.has_retros(cap.flight_spec))
 
 
 func test_what_is_shot_off_takes_its_own_share_of_the_braking(type: StringName = use_parameters(HULLS)) -> void:
@@ -181,7 +221,7 @@ func test_without_its_ovals_it_turns_about_and_burns() -> void:
 	assert_lt((cap.linear_velocity - main.world.rest_velocity()).length(), 4.0, "and stopped")
 
 
-func test_each_plume_fills_its_oval_and_blows_ahead(type: StringName = use_parameters(HULLS)) -> void:
+func test_each_plume_fills_its_mouth_and_blows_ahead(type: StringName = use_parameters([&"ea_omega", &"ea_nova", EXPLORER])) -> void:
 	var cap: CapitalShip = _made(type)
 	add_child(cap)
 	var retros: CapitalRetros = CapitalRetros.retros_of(cap)
@@ -196,7 +236,10 @@ func test_each_plume_fills_its_oval_and_blows_ahead(type: StringName = use_param
 		assert_almost_eq(Vector2(seat.basis.x.length(), seat.basis.z.length()), Vector2(half[0], half[1]), Vector2.ONE * 0.01, "as wide and high as the oval")
 		assert_almost_eq(absf(seat.basis.z.normalized().y), 1.0, 1e-5, "its height upright")
 		assert_lt(seat.basis.y.length(), mains.instance_transform(0).basis.y.length(), "shorter than a main engine's")
-		assert_between(retros.instance_color(i).r, 4.0, 5.0, "a mouth with straight sides and round ends")
+		if type == EXPLORER:
+			assert_between(retros.instance_color(i).r, 0.0, 1.0, "a round mouth")
+		else:
+			assert_between(retros.instance_color(i).r, 4.0, 5.0, "a mouth with straight sides and round ends")
 	remove_child(cap)
 
 
