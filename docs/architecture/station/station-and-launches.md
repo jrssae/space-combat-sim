@@ -64,8 +64,8 @@ native/src/surface_rows.rs       ScsSimCore.set_surface / set_surface_owner / cl
   `data/capitals/capitals.json` `station_damage`.
 - **Destroyed (M10-T360).** `StationDeathDirector` plays a `StationDeathPlan` (`data/station/death.json`: when the fire reaches each section, the last
   blast, the shot) from the time since the death alone. `StationBreakup` tears the drawn sections: a scrap draws its section's mesh and its shader keeps
-  the part nearest its own seed. `StationDeathFx` is static multimeshes whose shaders know a whole life, so it costs the script next to nothing. All of
-  it is made ahead over frames. The station leaves play at once (`leave_play`), loses a section's shapes as it tears, and leaves the world
+  the part nearest its own seed. `StationDeathFx` is static multimeshes whose shaders know a whole life, born on the hull (`StationDeathPlaces`; rerun
+  `scripts/gen_station_death_places.gd` when the mesh changes). All of it is made ahead over frames. The station leaves play at once (`leave_play`), loses a section's shapes as it tears, and leaves the world
   when the fire is out (`FarPropHost.lose_station`); a few scraps stay as `CapitalWrecks` bodies. Its shots are longer than a scenario's takes may be.
 - **The run ends with it.** `StationLoss`: in a mission, or in free flight within `SCENE_WITHIN_M` (100 km), the shot takes the picture for good
   (`CameraRig.last_shot`), it goes black, and `Game.show_station_lost` opens the debrief with the loss alone. It outranks a win or the pilot's death.

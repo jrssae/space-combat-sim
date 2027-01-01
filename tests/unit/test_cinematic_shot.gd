@@ -150,6 +150,24 @@ func test_the_path_has_no_kink_at_a_key_even_with_uneven_times() -> void:
 				"key %d: the velocity carries through (%s vs %s)" % [i, before, after])
 
 
+func test_a_smooth_shot_turns_on_through_its_keys_and_others_rest_there() -> void:
+	var keys: Array = []
+	for i: int in 4:
+		var key: Dictionary = _origin_key(2.0 * i, Vector3.ZERO, Vector3(300.0 * i, 0, -5000))
+		key["roll"] = 10.0 * i
+		key["fov"] = 40.0 + 5.0 * i
+		keys.append(key)
+	for smooth: bool in [false, true]:
+		var made: Dictionary = CinematicShot.from_dict(&"s", {"keys": keys, "smooth": smooth})
+		assert_true(made["ok"])
+		var at: CinematicShot.Pose = _eval(made["shot"], 2.0)
+		var after: CinematicShot.Pose = _eval(made["shot"], 2.05)
+		assert_almost_eq(at.look_at, Vector3(300, 0, -5000), Vector3.ONE * 0.1, "through the key itself")
+		assert_almost_eq(at.fov, 45.0, 0.01)
+		assert_almost_eq(after.look_at.x - at.look_at.x, 7.5 if smooth else 0.6, 1.0, "smooth %s: how far the aim goes in the next moment" % smooth)
+		assert_almost_eq(after.fov - at.fov, 0.125 if smooth else 0.01, 0.02, "smooth %s: and the field of view" % smooth)
+
+
 func test_before_the_first_key_and_after_the_last_the_camera_holds() -> void:
 	var shot: CinematicShot = _shot([_origin_key(0.5, Vector3(10, 0, 0), Vector3(0, 0, -5000)),
 			_origin_key(1.5, Vector3(90, 0, 0), Vector3(0, 0, -5000))])

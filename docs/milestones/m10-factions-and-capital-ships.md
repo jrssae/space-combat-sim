@@ -63,7 +63,6 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T72](m10/T72.md) | A | Interior light layer for the built hulls (Q68) | T22 | Opus | done |
 | [T73](m10/T73.md) | A | Seam and plating defaults (Q69) | T22 | Opus | done |
 | [T74](m10/T74.md) | A | Seam and plating defaults on old hulls (Q69) | T73 | Opus | not needed (the capital recipe, Q346) |
-| [T74](m10/T74.md) | A | The new seam and plating defaults on the existing hulls (Q69) | T73 | Opus | not needed (the capital recipe, Q346) |
 | [T75](m10/T75.md) | D | Beam hit landing in Rust (Q70) | T12, T08 | Opus | done |
 | [T76](m10/T76.md) | C | Blast landing in Rust (Q70) | T09, T15 | Opus | done |
 | [T77](m10/T77.md) | E | Orders for an allied capital | T16, T17 | Opus | in progress |
@@ -383,12 +382,9 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T358](m10/T358.md) | A | Test flight fixes | T48 | Opus | in progress |
 | [T359](m10/T359.md) | A | Button symbols | T358 | Opus | in progress |
 | [T360](m10/T360.md) | A | Babylon 5 comes apart | - | Opus | in progress |
-<<<<<<< HEAD
 | [T361](m10/T361.md) | A | HUD text | T359 | Opus | in progress |
-=======
 | [T362](m10/T362.md) | A | Fighter support | T358 | Opus | not started |
 | [T363](m10/T363.md) | A | Repairs alongside Babylon 5 | T362 | Opus | not started |
->>>>>>> m10
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |

@@ -15,6 +15,8 @@ const RIM := Color(1.0, 0.3, 0.2)
 ## How much of its plating the wreckage has lost.
 const WRECK_BARED: float = 0.25
 const WRECK_MASS_KG: float = 4.0e9
+## How much of what the last blast would add a piece of wreckage gets, from the start.
+const WRECK_THROWN: float = 0.5
 
 
 ## One section: its node on the station, when the fire gets to it, and its scraps.
@@ -44,6 +46,16 @@ class Scrap:
 	var carried := Vector3.ZERO  # its velocity as it tore off, in the station's frame
 	var hull := PackedVector3Array()  # its collision hull round its middle, for one that stays
 	var stays: bool = false
+
+	## Its piece's pose, `flown_s` after it tore off a piece at `from` with the velocity `with`, `blown_s` of that since the last blast.
+	func pose(from: Transform3D, with: Vector3, flown_s: float, blown_s: float) -> Transform3D:
+		var at: Vector3 = from.origin + with * flown_s + from.basis * (thrown * blown_s + pivot)
+		return Transform3D(from.basis * Basis(axis, turn_rad_s * flown_s), at) * Transform3D(Basis.IDENTITY, -pivot)
+
+	## The same for one that stays: adrift in the world from the moment it tore off.
+	func adrift(from: Transform3D, with: Vector3, flown_s: float) -> Transform3D:
+		var at: Vector3 = from.origin + (with + from.basis * thrown * WRECK_THROWN) * flown_s + from.basis * pivot
+		return Transform3D(Basis(axis, turn_rad_s * flown_s) * from.basis, at) * Transform3D(Basis.IDENTITY, -pivot)
 
 
 ## A scrap became wreckage: its picture, for whoever cools it down.
@@ -156,8 +168,10 @@ func _make_scrap(s: Section, k: int, box: AABB, seed_value: int) -> void:
 	scrap.thrown = out * (rng.randf_range(25.0, 60.0) if scrap.stays else rng.randf_range(150.0, 420.0))
 	if scrap.stays:
 		scrap.way *= 0.45
+	scrap.way /= plan.slow
+	scrap.thrown /= plan.slow
 	scrap.axis = Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
-	scrap.turn_rad_s = deg_to_rad(rng.randf_range(2.0, 6.0) if scrap.stays else rng.randf_range(6.0, 22.0))
+	scrap.turn_rad_s = deg_to_rad(rng.randf_range(2.0, 6.0) if scrap.stays else rng.randf_range(6.0, 22.0)) / plan.slow
 	var node := MeshInstance3D.new()
 	node.name = "%s_%d" % [s.name.to_pascal_case(), k]
 	node.mesh = s.node.mesh
@@ -295,11 +309,16 @@ func _tear(s: Section) -> void:
 	var turning: float = station.spin.rate_rad_s if s.on_drum and station.spinning else 0.0
 	for scrap: Scrap in s.scraps.duplicate():
 		scrap.base = pose
-		scrap.carried = pose.basis * (scrap.way + Vector3(0.0, 0.0, turning).cross(scrap.pivot))
+		scrap.carried = carried(scrap, pose, turning)
 		if scrap.stays:
 			_leave_as_wreckage(s, scrap)
 		else:
 			scrap.node.visible = true
+
+
+## The velocity of `scrap` as it tears off a piece at `pose` that turns at `turning` rad/s, in the station's frame.
+static func carried(scrap: Scrap, pose: Transform3D, turning: float) -> Vector3:
+	return pose.basis * (scrap.way + Vector3(0.0, 0.0, turning).cross(scrap.pivot))
 
 
 func _move(s: Section, flown_s: float) -> void:
@@ -311,10 +330,7 @@ func _move(s: Section, flown_s: float) -> void:
 		return
 	var heat: float = lerpf(1.0, 0.55, clampf(flown_s / plan.burn_s, 0.0, 1.0))
 	for scrap: Scrap in s.scraps:
-		var at: Vector3 = scrap.carried * flown_s + scrap.base.basis * scrap.thrown * maxf(age_s - maxf(plan.last_s, s.opens_s + plan.loose_s), 0.0)
-		var turned := Basis(scrap.axis, scrap.turn_rad_s * flown_s)
-		scrap.node.transform = Transform3D(Basis.IDENTITY, at) * scrap.base * Transform3D(turned, scrap.pivot) \
-				* Transform3D(Basis.IDENTITY, s.origin - scrap.pivot)
+		scrap.node.transform = scrap.pose(scrap.base, scrap.carried, flown_s, minf(flown_s, maxf(age_s - plan.last_s, 0.0))) * Transform3D(Basis.IDENTITY, s.origin)
 		var bared: float = plan.bared(s.opens_s, age_s)
 		_dress(scrap.node, burnt, heat, minf(bared, WRECK_BARED) if scrap.stays else bared)
 
@@ -354,6 +370,6 @@ func _leave_as_wreckage(s: Section, scrap: Scrap) -> void:
 	chunk.mesh_instance.set_instance_shader_parameter(&"burn_lights", 0.0)
 	_dress(chunk.mesh_instance, 0.3, 1.0, WRECK_BARED)
 	wrecks.take_loose(Station.DISPLAY_NAME, [chunk] as Array[CapitalChunk])
-	var thrown: Vector3 = scrap.base.basis * scrap.thrown * 0.5
+	var thrown: Vector3 = scrap.base.basis * scrap.thrown * WRECK_THROWN
 	chunk.release(world.rest_velocity() + station.global_basis * (scrap.carried + thrown), station.global_basis * scrap.axis * scrap.turn_rad_s)
 	wrecked.emit(chunk.mesh_instance)

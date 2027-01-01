@@ -399,6 +399,7 @@ Shot id -> shot: either `keys`, or `takes` (cuts, each take's `t` from its own s
 | `takes` | list | none | list of `{keys}` |
 | `loop` | bool | false | restart after the last take |
 | `feature` | bool | false | may run longer |
+| `smooth` | bool | false | aim, roll, and field of view run on through the keys, without resting at each |
 
 ### `cinematics.take`
 
