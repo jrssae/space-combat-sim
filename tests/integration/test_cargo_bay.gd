@@ -44,6 +44,9 @@ func test_a_short_hold_starts_a_visit_the_pods_work_it_and_hand_it_back_unloaded
 	assert_string_contains(main._build_hud_input().ack_line, "CARGO UNLOADED, YOU HAVE CONTROL", "the HUD says how it ended")
 	await _ticks(2)
 	assert_true(_look_is(false), "the empty look stays")
+	assert_eq(main.ship.targeting.selected_id(), 0, "the bay is no longer its target")
+	assert_true(main.ship.targeting.select_id(main.far_props.station.cargo_bay.targetable.get_instance_id()), "the bay is picked anew")
+	await _ticks(2)
 	assert_string_contains(main.interactions.prompt_line(), "HOLD", "the next visit is offered")
 	assert_false(main.interactions.prompt_line().contains("UNLOAD"), "and it loads")
 	# The load, started with Tab: the cargo comes out of the bay onto the Saturn.
@@ -53,6 +56,7 @@ func test_a_short_hold_starts_a_visit_the_pods_work_it_and_hand_it_back_unloaded
 	assert_true(main.cargo_bay.is_loaded(), "loaded again")
 	assert_true(_look_is(true), "and shows its cargo again")
 	assert_eq([main.cargo_bay.loads, main.cargo_bay.unloads], [1, 1])
+	assert_true(main.ship.targeting.select_id(main.far_props.station.cargo_bay.targetable.get_instance_id()), "the bay is picked anew")
 	await _ticks(2)
 	assert_string_contains(main.interactions.prompt_line(), "UNLOAD CARGO", "it offers the unload next")
 

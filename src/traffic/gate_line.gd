@@ -224,9 +224,10 @@ func _is_way_out_taken(control: TrafficControl) -> bool:
 		if is_dead(body):
 			continue  # waiting does not move a wreck
 		if transits != null and transits.is_passing(body):
-			if in_vortex.has(body) and (body is CapitalBody or Jumpgate.pilot_of(body) == null):
-				return true
-			continue
+			if body is Ship and Jumpgate.pilot_of(body) != null:
+				continue
+			if in_vortex.has(body):
+				return true  # the player's or a big ship; while its passage ends it is out, in front of the gate
 		var local: Vector3 = gate.local_of(body.global_position)
 		var pilot: bool = Jumpgate.pilot_of(body) != null
 		if not pilot and local.z < 0.0 and Vector2(local.x, local.y).length() < reach_m(body) + ROOM_M + SPARE_M:
