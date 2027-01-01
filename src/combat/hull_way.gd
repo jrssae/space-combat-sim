@@ -10,6 +10,9 @@ const CLEAR_M: float = 9.0
 const ROUND_M: float = 25.0
 ## A tender at its place has at least this much between its middle and the hull, m.
 const FITS_M: float = 4.5
+## Next to the hull this share of the gap there is kept: a grown hit box reaches 1.73 times as far at its corners, which must not block the
+## way to one.
+const NEAR_SHARE: float = 0.57
 ## How many damaged places are looked at, the nearest first.
 const PLACES: int = 4
 ## The least a look along a station's skin goes on by, m, and the most looks along one line.
@@ -101,9 +104,9 @@ static func blocked(body: Node3D, a: Vector3, b: Vector3, clear_m: float) -> boo
 	return _first_hit(body, a, b, clear_m) >= 0.0
 
 
-## Whether a tender's middle can go straight from `a` to `b` (World). Next to the hull it need only not come nearer still.
+## Whether a tender's middle can go straight from `a` to `b` (World). Next to the hull it need only not come nearer still, by `NEAR_SHARE`.
 static func is_clear(body: Node3D, a: Vector3, b: Vector3) -> bool:
-	return not blocked(body, a, b, minf(CLEAR_M, 0.8 * minf(_off(body, a), _off(body, b))))
+	return not blocked(body, a, b, minf(CLEAR_M, NEAR_SHARE * minf(_off(body, a), _off(body, b))))
 
 
 # The way to the skin's `point` in the frame of `piece`, `out` square off it; null when the tender does not fit there or cannot get there.
@@ -229,28 +232,57 @@ static func _outline(body: Node3D) -> AABB:
 	if body is not CapitalShip:
 		return Damageable.of(body).ram_bounds
 	var out: AABB = (body as CapitalShip).outline()
-	for swept: AABB in _swept(body as CapitalShip):
-		out = out.merge(swept)
+	for swept: Array in _swept(body as CapitalShip):
+		out = out.merge(swept[0])
 	return out
 
 
-# What each turning section of `cap` can sweep, in the ship's frame.
-static func _swept(cap: CapitalShip) -> Array[AABB]:
-	var out: Array[AABB] = []
+# What each turning section of `cap` can sweep, in the ship's frame: `[the box round it, the axis it turns on (0 to 2)]`, a cylinder.
+static func _swept(cap: CapitalShip) -> Array[Array]:
+	var out: Array[Array] = []
 	for rotor: CapitalRotor in cap.rotors:
 		if not rotor.turns():
 			continue
 		var k: int = rotor.axis.abs().max_axis_index()
-		var low: Vector3 = rotor.hull.ram_bounds.position
-		var high: Vector3 = rotor.hull.ram_bounds.end
-		var far: Vector3 = low.abs().max(high.abs())
-		far[k] = 0.0
-		var from: Vector3 = Vector3.ONE * -far.length()
-		var to: Vector3 = Vector3.ONE * far.length()
-		from[k] = low[k]
-		to[k] = high[k]
-		out.append(AABB(rotor.pivot + from, to - from))
+		var reach_m: float = rotor.sweep_m if rotor.sweep_m > 0.0 else rotor.hull.ram_bounds.get_longest_axis_size()
+		var from: Vector3 = Vector3.ONE * -reach_m
+		var to: Vector3 = Vector3.ONE * reach_m
+		from[k] = rotor.hull.ram_bounds.position[k]
+		to[k] = rotor.hull.ram_bounds.end[k]
+		out.append([AABB(rotor.pivot + from, to - from), k])
 	return out
+
+
+# The share of the line from `a` to `b` at which it comes within `clear_m` of the cylinder in `box` along the axis `k`, 0 from inside, -1 for never.
+static func _into_round(a: Vector3, b: Vector3, box: AABB, k: int, clear_m: float) -> float:
+	var half: Vector3 = 0.5 * box.size
+	var at: Vector3 = a - box.get_center()
+	var way: Vector3 = b - a
+	var enters: float = 0.0
+	var leaves: float = 1.0
+	var long_m: float = half[k] + clear_m
+	if absf(way[k]) > 1e-6:
+		var one: float = (-long_m - at[k]) / way[k]
+		var other: float = (long_m - at[k]) / way[k]
+		enters = maxf(enters, minf(one, other))
+		leaves = minf(leaves, maxf(one, other))
+	elif absf(at[k]) > long_m:
+		return -1.0
+	var wide_m: float = half[(k + 1) % 3] + clear_m
+	at[k] = 0.0
+	way[k] = 0.0
+	var qa: float = way.length_squared()
+	var qb: float = at.dot(way)
+	var qc: float = at.length_squared() - wide_m * wide_m
+	if qa > 1e-9:
+		var root: float = qb * qb - qa * qc
+		if root < 0.0:
+			return -1.0
+		enters = maxf(enters, (-qb - sqrt(root)) / qa)
+		leaves = minf(leaves, (-qb + sqrt(root)) / qa)
+	elif qc > 0.0:
+		return -1.0
+	return enters if enters <= leaves else -1.0
 
 
 # How far the hull is from `p` (World), m.
@@ -266,6 +298,9 @@ static func _first_hit(body: Node3D, a: Vector3, b: Vector3, clear_m: float) -> 
 		return _along_skin(station, a, b, clear_m)
 	var first: float = INF
 	for hull: Damageable in WeldWork.hulls_of(body):
+		var rotor := hull.body() as CapitalRotor
+		if rotor != null and rotor.turns():
+			continue  # all it sweeps is looked at below
 		var inverse: Transform3D = hull.body().global_transform.affine_inverse()
 		for shape: HitShape in hull.shapes:
 			var at: float = shape.sweep(inverse * a, inverse * b, clear_m)
@@ -273,8 +308,8 @@ static func _first_hit(body: Node3D, a: Vector3, b: Vector3, clear_m: float) -> 
 				first = minf(first, at)
 	if body is CapitalShip:
 		var ship: Transform3D = body.global_transform.affine_inverse()
-		for swept: AABB in _swept(body as CapitalShip):
-			var at: float = SweepMath.segment_box(ship * a - swept.get_center(), ship * b - swept.get_center(), 0.5 * swept.size, clear_m)
+		for swept: Array in _swept(body as CapitalShip):
+			var at: float = _into_round(ship * a, ship * b, swept[0], swept[1], clear_m)
 			if at >= 0.0:
 				first = minf(first, at)
 	return first if first < INF else -1.0

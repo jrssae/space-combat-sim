@@ -43,6 +43,8 @@ var tip_lights: CapitalTipLights = null
 var moving: bool = true
 ## The farthest its skin reaches from the pivot, m (for the distance to the player).
 var reach_m: float = 0.0
+## How far its collision shapes reach from the axis it turns on, m: what it sweeps. 0 with no convex shape.
+var sweep_m: float = 0.0
 
 ## The size its ship has in a jump vortex's funnel, 1 outside one (`shrink`).
 var size: float = 1.0
@@ -79,7 +81,9 @@ func setup(cap: CapitalShip, p_name: String, entry: Dictionary, shapes: Array[Di
 		add_child(node, true)
 		if shape["shape"] is ConvexPolygonShape3D:
 			for p: Vector3 in (shape["shape"] as ConvexPolygonShape3D).points:
-				reach_m = maxf(reach_m, ((shape["transform"] as Transform3D) * p).length())
+				var at: Vector3 = (shape["transform"] as Transform3D) * p
+				reach_m = maxf(reach_m, at.length())
+				sweep_m = maxf(sweep_m, at.slide(axis).length())
 	shape_count = shapes.size()
 	packed_volumes = Station.pack_volumes(volumes)
 	packed_hulls = Station.pack_hulls(shapes, volumes)

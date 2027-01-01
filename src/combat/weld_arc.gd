@@ -130,14 +130,13 @@ func _sound() -> void:
 	if _voice == null:
 		if audio == null or not _on or audio.loop_of(SOUND) == null:
 			return
-		_voice = AudioStreamPlayer3D.new()
-		_voice.bus = AudioDirector.BUS
-		_voice.unit_size = SoundMix.UNIT_SIZE_M[&"weld"]
-		add_child(_voice)
+		_voice = SoundReach.voice(self, "WelderVoice", AudioDirector.BUS)
 	_voice.position = _tool
 	if _voice.stream == null and audio != null:
 		_voice.stream = audio.loop_of(SOUND)
-	_voice.volume_db = SoundMix.level_db(SOUND) + (0.0 if _piece != null else -8.0)
+	var at: Vector3 = _voice.global_position
+	SoundReach.set_level(_voice, SoundMix.level_db(SOUND) + (0.0 if _piece != null else -8.0), audio.ear.distance_to(at) if audio != null else 0.0,
+			audio.ear.camera_distance_to(at) if audio != null else 0.0, SoundMix.UNIT_SIZE_M[&"weld"])
 	if _on != _voice.playing:
 		if _on:
 			_voice.play()

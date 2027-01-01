@@ -33,27 +33,17 @@ func test_the_mine_blast_is_mixed_as_the_explosion_it_replaces() -> void:
 	assert_eq(SoundMix.level_db(&"mine_detonate"), SoundMix.level_db(&"explosion"))
 
 
-# How loud a pooled voice plays `sound` at `distance_m`: its level less the inverse distance from its unit size, never above the
-# voice's `max_db`, which holds both together.
-func _heard_db(sound: StringName, distance_m: float) -> float:
-	var voice := AudioStreamPlayer3D.new()
-	assert_eq(voice.attenuation_model, AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE)
-	voice.free()
-	var level: float = SoundMix.level_db(sound)
-	return minf(SoundMix.most_db(level), level + 20.0 * log(SoundMix.voice_unit_size_m(sound) / distance_m) / log(10.0))
-
-
-func test_a_capital_going_up_carries_farther_and_is_no_louder_up_close() -> void:
+func test_a_capital_going_up_is_no_louder_than_a_fighter() -> void:
 	assert_eq(SoundMix.level_db(&"explosion_capital"), SoundMix.level_db(&"explosion"))
 	assert_eq(SoundMix.voice_unit_size_m(&"explosion"), SoundMix.UNIT_SIZE_M[&"shot"], "every other pooled sound is a shot")
 	assert_eq(SoundMix.voice_unit_size_m(&"no_such_sound"), SoundMix.UNIT_SIZE_M[&"shot"])
-	assert_gt(SoundMix.voice_unit_size_m(&"explosion_capital"), SoundMix.UNIT_SIZE_M[&"shot"])
-	for near_m: float in [1.0, 20.0, 40.0]:
-		assert_almost_eq(_heard_db(&"explosion_capital", near_m), _heard_db(&"explosion", near_m), 0.001, "up close, %d m" % near_m)
-	var far_db: float = _heard_db(&"explosion_capital", 3000.0)
-	assert_gte(far_db, _heard_db(&"explosion", 1000.0), "at 3 km as a fighter's blast at 1 km")
-	# A shot is dropped as unheard past `ShotCull.SOUND_RANGE_M`: the capital's blast at 3 km is well above a shot there.
-	assert_gt(far_db, _heard_db(&"pulse_fire", ShotCull.SOUND_RANGE_M) + 10.0, "heard at 3 km")
+	assert_gt(SoundMix.voice_unit_size_m(&"explosion_capital"), SoundMix.UNIT_SIZE_M[&"shot"], "it swells from farther")
+
+
+func test_a_sound_swells_only_up_to_the_most() -> void:
+	assert_eq(SoundMix.most_db(0.0), 3.0)
+	assert_eq(SoundMix.most_db(5.0), SoundMix.NEAR_MOST_DB)
+	assert_eq(SoundMix.most_db(8.0), 8.0, "a louder one stays at its level")
 
 
 func test_every_3d_kind_has_a_unit_size() -> void:

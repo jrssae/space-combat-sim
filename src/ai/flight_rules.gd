@@ -17,8 +17,8 @@ var lead_spacing: float = 4.0
 ## formation's own closing in time.
 var catch_up_beyond_m: float = 5000.0
 var catch_up_mps: float = 1000.0
-## Weapons free in formation (M8-T13): under FORM ON ME a wingman shoots at hostiles within `form_engage_m` of the player, its slot
-## slipping at most `form_leash_m` for at most `form_off_slot_s`.
+## Weapons free in formation (M8-T13): under FORM ON ME a wingman shoots at hostiles in its guns' range, those within `form_engage_m` of
+## the player first; off its slot by more than `form_leash_m`, or for longer than `form_off_slot_s`, a burn back goes before a shot.
 var form_engage_m: float = 1500.0
 var form_leash_m: float = 400.0
 var form_off_slot_s: float = 6.0

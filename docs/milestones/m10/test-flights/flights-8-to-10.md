@@ -55,3 +55,9 @@
 6. Fire the guns, the beams, and the missiles of an Omega, a G'Quan, a Sharlin, and a Battlecrab, and listen to a jump point, an engine, and a hit. Guns and beams are loud enough beside the
    engines, and no sound rings like a bell. (T44)
 7. Launch a wing from your own Omega, and open the bay of a Hyperion: launch and doors are heard, and one launch does not cut the last one off. A ship's break-up has no sound of its own. (T156)
+8. Let a raid come (`encounters force raid player`) with two wingmen beside you. You hear their engines and guns, and the raiders' too, as loud at 4 km as close by. Farther off
+   they fade, and past 8 km it is quiet. Your own guns, engines, and the radio stay clear over all of it. (T358)
+9. Stand 6 km from the jumpgate while a ship comes through: the lamps, the opening, the hum, and the close are heard, softer than at 2 km. (T358)
+10. Fly the Drakh carrier, zoomed all the way out. Fire, speed up, launch a wing and call it back, and open a jump point: all are as loud as close by. (T358)
+11. Fly the Omega. Launch two wings, open a jump point with an enemy near, and go through. You hear the point open, its steady sound, the ship and the fighters going in, and the point
+   closing. The same again on the way back. (T358)

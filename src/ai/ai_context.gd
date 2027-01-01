@@ -142,8 +142,9 @@ var catch_up_mps: float = 0.0:
 			return
 		catch_up_mps = value
 		_changed()
-## Weapons free in formation (M8-T13; `WingDirector` sets it from `FlightRules` under FORM ON ME): the ship shoots at hostiles
-## within `form_engage_m` of its leader from any bearing, its slot slipping at most `form_leash_m` for at most `form_off_slot_s`
+## Weapons free in formation (M8-T13; `WingDirector` sets it from `FlightRules` under FORM ON ME): the ship shoots at hostiles in
+## its guns' range from any bearing, those within `form_engage_m` of its leader first; off its slot by more than `form_leash_m`, or for
+## longer than `form_off_slot_s`, a burn back to it goes before a shot
 ## (0: only what crosses its leader's nose).
 var form_engage_m: float = 0.0:
 	set(value):
