@@ -383,7 +383,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T359](m10/T359.md) | A | Button symbols | T358 | Opus | in progress |
 | [T360](m10/T360.md) | A | Babylon 5 comes apart | - | Opus | in progress |
 | [T361](m10/T361.md) | A | HUD text | T359 | Opus | in progress |
-| [T362](m10/T362.md) | A | Fighter support | T358 | Opus | not started |
+| [T362](m10/T362.md) | A | Fighter support | T358 | Opus | in progress |
 | [T363](m10/T363.md) | A | Repairs alongside Babylon 5 | T362 | Opus | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |

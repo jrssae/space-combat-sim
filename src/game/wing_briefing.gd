@@ -98,6 +98,10 @@ static func in_play(c: Combatant) -> bool:
 		return false
 	if c.damageable.is_active():
 		return true
+	var body: Node3D = c.damageable.body()
+	if body != null and body.is_inside_tree() and body.get_tree().paused:
+		# Nobody moves while the game stands still, which takes nobody out of play: only a parked ship is switched off.
+		return body.is_visible_in_tree() and body.process_mode != Node.PROCESS_MODE_DISABLED and not c.damageable.hull.destroyed
 	return (
 		is_instance_valid(c.ship) and c.ship.is_inside_tree() and c.ship.is_tier_parked()
 		and not c.damageable.hull.destroyed

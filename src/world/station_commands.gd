@@ -12,6 +12,8 @@ extends CommsOrders
 ##   station's alert, Q172).
 ## - **Fire support** on/off: covering fire round the player's ship, `StationGrid.set_cover` (the core's pick takes hostiles within
 ##   `cover_radius_m` of the player first, nearest the player first, latched or not). A toggle; it follows the player's ship.
+## - **Fighter support** (a ring of the wings that are not the player's): `FighterSupport`, a wing flies with the player's ship until it is sent
+##   home, the player jumps, or the enemy is gone.
 ## - **Shelter civilians** on/off: `StationTraffic.set_shelter`.
 ## - **Repairs** (in a capital only): the ship comes alongside and the station's crews make it whole and full (`StationRepairs`).
 ## - **Sitrep**: the station's damaged sections, how many of each wing are out and ready to launch, raiders near it and the grid's state.
@@ -26,7 +28,7 @@ const PROVIDER: StringName = &"station_cmd"
 const SPEAKER: StringName = &"control"
 ## What a comms entry's payload starts with when it is a station command; the rest is `command[:arg]`.
 const PAYLOAD_PREFIX: String = "station:"
-const COMMANDS: Array[StringName] = [&"launch", &"recall", &"grid", &"support", &"shelter", &"sitrep", &"repairs"]
+const COMMANDS: Array[StringName] = [&"launch", &"recall", &"grid", &"support", &"fighters", &"shelter", &"sitrep", &"repairs"]
 const LAUNCH_ALL: String = "all"
 ## How many of the player's own wing the comms menu offers to launch, beside all that are left.
 const NUMBERS: Array[int] = [1, 2, 3, 5, 7]
@@ -37,6 +39,8 @@ var cover_radius_m: float = 2000.0
 var raider_scan_km: float = 30.0
 ## Covering fire asked for and not yet ended.
 var support_on: bool = false
+## The wings that fly with the player.
+var fighters: FighterSupport = FighterSupport.new()
 
 # The station whose losses Control calls out, and whether this alert's attack was called.
 var _watched: Station = null
@@ -45,9 +49,9 @@ var _ordered: bool = false  # wings launch or come home on the player's word
 
 
 ## The comms menu's page of station commands, given the grid's, covering fire's and the shelter's state now, and the wing the player
-## leads ("" for none) with how many of it are left to launch.
+## leads ("" for none) with how many of it are left to launch. `called`: the ring of the wings that may come to them, none for no such entry.
 static func page(grid_on: bool, covering: bool, sheltering: bool, own_wing: String = "", left: int = 0,
-		standing: Array[Dictionary] = []) -> Array[Dictionary]:
+		standing: Array[Dictionary] = [], called: Array[Dictionary] = []) -> Array[Dictionary]:
 	var home: String = WingPage.all_recalled_text(standing).to_lower()
 	var wings: Array[Dictionary] = []
 	for wing: String in LaunchDirector.WINGS:
@@ -59,7 +63,7 @@ static func page(grid_on: bool, covering: bool, sheltering: bool, own_wing: Stri
 			recalled = WingPage.recalled_text(state).to_lower() if state["callsign"] == wing else recalled
 		wings.append({"label": wing.to_upper(), "sub": recalled, "payload": "%slaunch:%s" % [PAYLOAD_PREFIX, wing]})
 	wings.append({"label": LAUNCH_ALL.to_upper(), "sub": "every wing", "payload": "%slaunch:%s" % [PAYLOAD_PREFIX, LAUNCH_ALL]})
-	return [
+	var out: Array[Dictionary] = [
 		{"label": "LAUNCH WING", "sub": "", "page": {"title": "LAUNCH WING", "entries": wings}},
 		{"label": "RECALL", "sub": home if not home.is_empty() else "all fighters", "payload": PAYLOAD_PREFIX + "recall"},
 		{"label": "DEFENSE GRID", "sub": "turn off" if grid_on else "turn on", "payload": PAYLOAD_PREFIX + "grid"},
@@ -67,6 +71,9 @@ static func page(grid_on: bool, covering: bool, sheltering: bool, own_wing: Stri
 		{"label": "SHELTER", "sub": "release civilians" if sheltering else "civilians", "payload": PAYLOAD_PREFIX + "shelter"},
 		{"label": "SITREP", "sub": "", "payload": PAYLOAD_PREFIX + "sitrep"},
 	]
+	if not called.is_empty():
+		out.insert(4, {"label": "FIGHTER SUPPORT", "sub": "pick a wing", "page": {"title": "FIGHTER SUPPORT", "entries": called}})
+	return out
 
 
 ## Whether `payload` (a comms entry's) is a station command.
@@ -76,6 +83,9 @@ static func is_payload(payload: Variant) -> bool:
 
 func _ready() -> void:
 	name = "StationCommands"
+	fighters.services = services
+	fighters.commands = self
+	add_child(fighters)
 	_load_data()
 	_setup_comms()
 	_register_console()
@@ -130,17 +140,18 @@ func station() -> Station:
 
 ## Whether the player has the station selected and it is an ally: the comms menu then shows `page`.
 func targeted() -> bool:
-	if services == null or services.ship == null or not services.ship.targeting.system.has_selection() or not _is_ally():
+	if services == null or services.ship == null or not services.ship.targeting.system.has_selection() or not is_ally():
 		return false
 	return services.ship.targeting.system.selected_id() == station().targetable.get_instance_id()
 
 
 ## Whether the player may call the station without selecting it: in free flight, while it is an ally and has power.
 func on_call() -> bool:
-	return services != null and services.encounter_director != null and _is_ally() and station().has_power()
+	return services != null and services.encounter_director != null and is_ally() and station().has_power()
 
 
-func _is_ally() -> bool:
+## Whether there is a station and the player is no enemy of it.
+func is_ally() -> bool:
 	return station() != null and services.combatant != null \
 			and Factions.relation(services.combatant.faction, station().targetable.faction) == Factions.Relation.FRIENDLY
 
@@ -180,8 +191,10 @@ static func number_entry(wing: String, left: int) -> Dictionary:
 func current_page() -> Array[Dictionary]:
 	var grid: StationGrid = _grid()
 	var own: String = own_wing() if services.launches != null else ""
+	var standing: Array[Dictionary] = wing_states()
 	var out: Array[Dictionary] = page(grid == null or grid.is_on(), support_on, services.traffic != null and services.traffic.sheltering, own,
-			services.launches.wings.left(own) if not own.is_empty() else 0, wing_states())
+			services.launches.wings.left(own) if not own.is_empty() else 0, standing,
+			fighters.entries(own, standing) if services.launches != null else ([] as Array[Dictionary]))
 	var repairs: Dictionary = services.repairs.entry() if services.repairs != null else {}
 	if not repairs.is_empty():
 		out.append(repairs)
@@ -198,15 +211,15 @@ func wing_states() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if services.launches != null and station() != null:
 		out.assign(Array(LaunchDirector.WINGS).map(services.launches.wings.state))
-	return out
+	return fighters.marked(out)
 
 
-## The wings that launch or come home on the player's word.
+## The wings that launch, come home, or fly with the player on their word.
 func called_wings() -> Array[Dictionary]:
 	if not _ordered:
 		return []
 	var busy: Array[Dictionary] = wing_states().filter(func(w: Dictionary) -> bool:
-		return int(w["launching"]) > 0 or (w["recalled"] as Vector2i).y > 0)
+		return int(w["launching"]) > 0 or (w["recalled"] as Vector2i).y > 0 or fighters.shows(w["callsign"]))
 	_ordered = not busy.is_empty()
 	return busy
 
@@ -234,6 +247,7 @@ func run(command: StringName, arg: String = "", names: PackedStringArray = Packe
 			for launch: Dictionary in services.launches.launches.slice(before) if ok else ([] as Array[Dictionary]):
 				launch["ordered"] = true  # the player's, whoever leads it
 		&"recall":
+			fighters.send_all_home()
 			var n: int = services.docking.recall_all() if services.docking != null else 0
 			ok = n > 0
 			said.append(_text("recall" if ok else "recall_none"))
@@ -246,6 +260,10 @@ func run(command: StringName, arg: String = "", names: PackedStringArray = Packe
 				said.append(_text("grid_on" if on else "grid_off"))
 		&"support":
 			ok = _support(_flip(arg, support_on), said)
+		&"fighters":
+			var answer: Dictionary = fighters.ask(arg.to_lower())
+			ok = answer["ok"]
+			said.append(_none_ready(arg.to_lower()) if answer["line"] == "none_ready" else _text(answer["line"], {"WING": arg.capitalize()}))
 		&"shelter":
 			ok = services.traffic != null
 			if ok:
@@ -260,7 +278,7 @@ func run(command: StringName, arg: String = "", names: PackedStringArray = Packe
 			said.append(_text(String(answer)))
 		_:
 			return {"ok": false, "lines": PackedStringArray(["no station command '%s' (%s)" % [command, ", ".join(COMMANDS)]])}
-	_ordered = _ordered or (ok and command in [&"launch", &"recall"])
+	_ordered = _ordered or (ok and command in [&"launch", &"recall", &"fighters"])
 	for text: String in said:
 		_say(&"station_cmd", SPEAKER, text)
 	given += 1
@@ -304,6 +322,12 @@ func _launch(wing: String, said: PackedStringArray, names: PackedStringArray) ->
 func cancel_launch(wings: Array) -> void:
 	var names := PackedStringArray(wings.map(func(w: String) -> String: return w.capitalize()))
 	_say(&"station_cmd", SPEAKER, _text("launch_jump", {"WINGS": ", ".join(names) + (" Wings" if names.size() > 1 else " Wing")}))
+
+
+## Control says `key` of `wings`, unasked.
+func report(key: String, wings: Array[String]) -> void:
+	var names := PackedStringArray(wings.map(func(w: String) -> String: return w.capitalize()))
+	_say(&"station_call", SPEAKER, _text(key, {"WINGS": ", ".join(names) + (" Wings" if names.size() > 1 else " Wing")}))
 
 
 # Why nobody of `wing` can launch now: they are all out, or the ones that came home are not aboard and armed yet.
@@ -435,6 +459,7 @@ func _load_data() -> void:
 	cover_radius_m = float(data.get("cover_radius_m", cover_radius_m))
 	raider_scan_km = float(data.get("raider_scan_km", raider_scan_km))
 	lines = data.get("lines", {})
+	fighters.load_data(data.get("fighters", {}))
 
 
 # --- console -----------------------------------------------------------------------------------------------------
@@ -444,6 +469,7 @@ func _register_console() -> void:
 	DebugConsole.registry.register_provider(PROVIDER, ConsoleVars.new({
 		&"targeted": {"get": func() -> bool: return targeted(), "doc": "Babylon 5 is the selected target: the comms menu shows its commands"},
 		&"support": {"get": func() -> bool: return support_on, "doc": "Covering fire round the player is on"},
+		&"fighters": {"get": func() -> String: return ", ".join(fighters.wings_with()) if not fighters.wings_with().is_empty() else "none", "doc": "The wings that fly with the player"},
 		&"cover_radius_m": {"get": func() -> float: return cover_radius_m, "unit": "m", "doc": "How near the player covering fire reaches"},
 		&"given": {"get": func() -> int: return given, "doc": "Station commands carried out"},
 		&"last_line": {"get": func() -> String: return last_line if not last_line.is_empty() else "none", "doc": "Control's last answer"},
@@ -451,7 +477,7 @@ func _register_console() -> void:
 	}), self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"stationcmd",
 			"Babylon 5's commands (M8-T34), as the comms menu gives them with the station targeted: launch <alpha|beta|delta|zeta|all> [how many of your own wing], "
-			+ "recall, grid [on|off], support [on|off], shelter [on|off], sitrep, repairs (the capital you fly comes alongside for repairs, or calls them off) (a toggle without on/off flips)",
+			+ "recall, grid [on|off], support [on|off], fighters <beta|delta|zeta> (again: send it home), shelter [on|off], sitrep, repairs (the capital you fly comes alongside for repairs, or calls them off) (a toggle without on/off flips)",
 			[ConsoleArg.enum_required(&"command", COMMANDS), ConsoleArg.string_optional(&"arg", ""),
 			ConsoleArg.int_optional(&"count", 0, 0.0, LaunchDirector.WING_SIZE)]), _cmd, self)
 

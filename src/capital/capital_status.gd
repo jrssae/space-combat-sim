@@ -154,6 +154,8 @@ static func _wing_state(state: Dictionary) -> String:
 		return "HOLDING, LANE BLOCKED"
 	if int(state["launching"]) > 0:
 		return _launching(state)
+	if state.has(FighterSupport.KEY):
+		return state[FighterSupport.KEY]
 	match order:
 		CarrierWing.Order.ATTACK:
 			return "ATTACK %s" % target

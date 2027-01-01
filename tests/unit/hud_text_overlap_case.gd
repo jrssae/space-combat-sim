@@ -294,11 +294,15 @@ func test_the_launches_a_jump_stopped_stand_over_a_full_roster() -> void:
 	await _check_called_rows({JumpLaunchStop.KEY: true})
 
 
+func test_wings_in_support_stand_over_a_full_roster() -> void:
+	await _check_called_rows({FighterSupport.KEY: "COVERING YOU", "recalled": Vector2i.ZERO, "launching": 0})
+
+
 func _check_called_rows(more: Dictionary) -> void:
 	var states: Array[Dictionary] = []
 	for wing: String in LaunchDirector.WINGS:
 		states.append({"callsign": wing, "order": &"", "target": "", "left": 12, "full": 12, "out": 11, "launching": 1, "recalled": Vector2i(10, 12)})
-		states[-1].merge(more)
+		states[-1].merge(more, true)
 	for view: Vector2 in VIEWS:
 		for own: bool in [false, true]:
 			var input: HudInput = _in_a_capital(view) if own else _hud_input(view, false)

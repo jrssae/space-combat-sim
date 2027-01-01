@@ -337,15 +337,18 @@ func order_wing() -> Dictionary:
 
 ## Control's recall (M8-T34): every fighter whose home is this station, AI wings and the player's wingmen alike, flies home and
 ## docks, and stays inside (back to its pool), ready to launch again. One under repair stays where it is; one on its rack comes back once
-## it is out. Returns how many are on their way home.
-func recall_all() -> int:
+## it is out. `only` (lower case): that wing alone. Returns how many are on their way home.
+func recall_all(only: String = "") -> int:
 	if services == null or services.wings == null or not lane.ready_plan().is_empty():
 		return 0
 	var inside: int = 0
 	if services.launches != null:
 		for wing: String in LaunchDirector.WINGS:
-			services.launches.wings.recalled(wing)
+			if only.is_empty() or wing == only:
+				services.launches.wings.recalled(wing)
 	for wing: Wing in services.wings.wings.duplicate():
+		if not only.is_empty() and wing.name.to_lower() != only:
+			continue
 		var ships: Array[Combatant] = wing.members()
 		if wing.leader != null and not wing.leader.is_player:
 			ships.append(wing.leader)
