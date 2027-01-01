@@ -40,6 +40,8 @@ pub(super) struct FormationState {
     // Shooting from the slot: the hostile the nose follows (0 none) and whether the trigger is held.
     fire_target_id: i64,
     pub(super) firing: bool,
+    // The hostile led at the last think and where: how fast the lead turns, which the nose is fed forward.
+    last_lead: (i64, Vector3),
     // Stopped where it was under the order to hold position.
     pub(super) holding: bool,
     // On a long rejoin: closing faster than formation's own until it has braked back to it.
@@ -97,6 +99,8 @@ impl FormationState {
     const ALIGN_RANGE_M: f64 = 150.0;
     const IN_SLOT_M: f64 = 25.0;
     const FACE_DV_MPS: f64 = 30.0;
+    // A ship shooting on its way to its slot turns to a burn once it wants more than this, m/s.
+    const BURN_FIRST_MPS: f64 = 45.0;
     const MAX_LEAN_DEG: f64 = 40.0;
     const MAX_PATH_RATE_RAD_S: f32 = 0.35;
     const FEED_FORWARD_FULL_MPS: f64 = 30.0;
@@ -152,6 +156,7 @@ impl FormationState {
             max_lean_rad: deg_to_rad(Self::MAX_LEAN_DEG),
             fire_target_id: 0,
             firing: false,
+            last_lead: (0, Vector3::ZERO),
             holding: false,
             catching_up: false,
             off_since_s: f64::NEG_INFINITY,
@@ -172,6 +177,7 @@ impl FormationState {
         self.swing_axis = None;
         self.fire_target_id = 0;
         self.firing = false;
+        self.last_lead = (0, Vector3::ZERO);
         self.holding = false;
         self.catching_up = false;
         self.off_since_s = f64::NEG_INFINITY;
@@ -214,6 +220,7 @@ impl FormationState {
         let p = &tick.p;
         self.fire_target_id = 0;
         self.firing = false;
+        let last_lead = std::mem::replace(&mut self.last_lead, (0, Vector3::ZERO));
         self.holding = hold;
         // Hold position: the brake stops the ship against the reference and keeps it there.
         if hold {
@@ -365,8 +372,18 @@ impl FormationState {
         (v_des, walled) = Self::kept_apart_burning(tick, ship, v_des, leader, leader_accel);
         v_des = Self::held_off(tick, ship, v_des);
         let rate = ship.capability.rate_max;
-        let free = self.weapons_free(tick, gunner.is_some(), leader);
-        if leader >= 0 && (self.slot_error_m <= Self::ALIGN_RANGE_M || free.is_some()) {
+        let to_burn_mps = f64::from(length(sub(v_des, p.velocity)));
+        let free = self.weapons_free(tick, gunner.is_some(), leader, to_burn_mps);
+        // In or near its slot the ship turns its guns on a hostile in reach, and the thrusters keep the slot; farther out,
+        // while weapons are free, only for a shot: its nose is wanted for the way back otherwise.
+        let near = self.slot_error_m <= Self::ALIGN_RANGE_M || free.is_some() && self.slot_error_m <= tick.ctx_form_fire.1;
+        let shot = match gunner {
+            Some(g) if leader >= 0 && (near || free.is_some()) => {
+                self.shot(tick, ship, &g, tick.forward_of(leader as usize), free)
+            }
+            _ => None,
+        };
+        if leader >= 0 && (near || shot.is_some()) {
             let l = leader as usize;
             let a_need = div_s(sub(v_des, p.velocity), brain_maths::HORIZON_S as f32);
             let nose = brain_maths::lean_toward(
@@ -375,14 +392,17 @@ impl FormationState {
                 minf(ship.capability.a_rcs_x, ship.capability.a_rcs_y),
                 self.max_lean_rad,
             );
-            // In its slot the ship turns its guns on a hostile in reach, and the thrusters keep the slot.
-            let shot = gunner.and_then(|g| self.shot(tick, ship, &g, tick.forward_of(l), free));
-            let mut rot = brain_maths::face(
-                &p.basis,
-                shot.map_or(nose, |s| s.0),
-                rate,
-                brain_maths::K_FACE,
-            );
+            let mut rot = match shot {
+                Some((lead_dir, _)) if free.is_some() => {
+                    let mut lead_omega = Vector3::ZERO;
+                    if last_lead.0 == self.fire_target_id && dt > 0.0 {
+                        lead_omega = div_s(cross(last_lead.1, lead_dir), dt as f32);
+                    }
+                    self.last_lead = (self.fire_target_id, lead_dir);
+                    brain_maths::face_tracking(&p.basis, lead_dir, lead_omega, rate, brain_maths::K_FACE)
+                }
+                _ => brain_maths::face(&p.basis, shot.map_or(nose, |s| s.0), rate, brain_maths::K_FACE),
+            };
             rot.z =
                 brain_maths::align_roll(&p.basis, tick.up_of(l), rate, brain_maths::K_FACE) as f32;
             cmd.rot = rot;
@@ -408,11 +428,13 @@ impl FormationState {
         self.firing
     }
 
-    // The shot a ship in its slot takes: where its nose goes and whether the trigger is held. The nearest hostile
+    // The shot a ship in formation takes: where its nose goes and whether the trigger is held. The nearest hostile
     // ship inside the guns' range and within `FIRE_ARC_DEG` of the leader's nose (`forward`) is led as an attack leads it;
     // the trigger is held on the attack's own gate (the lead inside the cone, no friend in the lane). None with no such
-    // hostile. A big hull is left to an attack run on its mounts.
-    /// `free`, weapons free: also any hostile within that radius of this point (the leader), from any bearing.
+    // hostile.
+    /// `free`, weapons free: a hostile within that radius of this point (the leader) first, then any other in the guns'
+    /// range, both from any bearing, and with none a big hull whose skin is in reach, at its nearest point. Otherwise a big hull
+    /// is left to an attack run on its mounts.
     fn shot(
         &mut self,
         tick: &Tick,
@@ -424,39 +446,53 @@ impl FormationState {
         let p = &tick.p;
         let t = &gunner.tactics;
         let cos_arc = libm::cos(deg_to_rad(Self::FIRE_ARC_DEG));
-        let mut best: Option<(usize, f64)> = None;
+        // The best so far: whether it is one near the leader, its place in the list and its range.
+        let mut best: Option<(bool, usize, f64)> = None;
+        let mut hull: Option<(usize, Vector3, f64)> = None;
         for h in 0..tick.lists.hostiles.len() {
+            let row = tick.hostile_row(h);
+            if tick.rows.surface(row).is_some() {
+                if free.is_some()
+                    && let Some((at, d)) = surface::nearest_of_row(tick.rows, row, p.position)
+                    && d > 1e-3
+                    && d < hull.map_or(t.fire_range_m, |(_, _, best_d)| best_d)
+                {
+                    hull = Some((row, at, d));
+                }
+                continue;
+            }
             let range_m = tick.lists.ranges[h];
-            if range_m < 1e-3 || range_m >= t.fire_range_m || best.is_some_and(|(_, b)| range_m >= b) {
+            if range_m < 1e-3 || range_m >= t.fire_range_m {
                 continue;
             }
-            if tick.rows.surface(tick.hostile_row(h)).is_some() {
-                continue;
-            }
-            let in_arc = f64::from(dot(tick.lists.offsets[h], forward)) >= range_m * cos_arc;
-            let near_lead = free.is_some_and(|(at, radius)| {
-                f64::from(dist_sq(tick.rows.positions[tick.hostile_row(h)], at)) <= radius * radius
+            let first = free.is_some_and(|(at, radius)| {
+                f64::from(dist_sq(tick.rows.positions[row], at)) <= radius * radius
             });
-            if !in_arc && !near_lead {
+            let in_arc = f64::from(dot(tick.lists.offsets[h], forward)) >= range_m * cos_arc;
+            if free.is_none() && !in_arc {
                 continue;
             }
-            best = Some((h, range_m));
+            if best.is_none_or(|(f, _, m)| first && !f || first == f && range_m < m) {
+                best = Some((first, h, range_m));
+            }
         }
-        let (h, range_m) = best?;
-        let row = tick.hostile_row(h);
+        let (row, target_at, range_m) = match best {
+            Some((_, h, range_m)) => (tick.hostile_row(h), tick.rows.positions[tick.hostile_row(h)], range_m),
+            None => hull?,
+        };
         let id = tick.rows.ids[row];
         let lead = brain_maths::solve(
             add(p.position, p.muzzle_offset),
             p.velocity,
-            tick.rows.positions[row],
-            tick.rows.velocities[row],
+            target_at,
+            if best.is_some() { tick.rows.velocities[row] } else { tick.velocity_at(row, target_at) },
             ship.muzzle_speed_mps,
             ship.weapon_lifetime_s,
         );
         let mut lead_dir = if lead.ok {
             lead.aim_dir
         } else {
-            div_s(tick.lists.offsets[h], range_m as f32)
+            div_s(sub(target_at, p.position), range_m as f32)
         };
         if gunner.aim != (0.0, 0.0) {
             lead_dir = aim_offset(lead_dir, gunner.aim);
@@ -467,10 +503,12 @@ impl FormationState {
         Some((lead_dir, lead_error_deg < cone_deg && lane_clear(tick, range_m, id)))
     }
 
-    // Weapons free in formation: under FORM ON ME with a gunner, the leader's place and the engage radius, while the
-    // slot has slipped no more than the leash for no longer than the limit; once past either the ship flies back to its slot
-    // (within `IN_SLOT_M`) before it may shoot off the leader's nose again. Never on a long rejoin. None otherwise.
-    fn weapons_free(&mut self, tick: &Tick, gunner: bool, leader: i32) -> Option<(Vector3, f64)> {
+    // Weapons free in formation: under FORM ON ME with a gunner, the leader's place and the engage radius. A ship on its way
+    // to its slot fires too, while it coasts there: its nose is its own as long as the way asks for no burn
+    // (`to_burn_mps`, the change of velocity it still wants). A burn may wait while the slot has slipped no more than the leash,
+    // for no longer than the limit; past either the ship burns first and shoots again once that is done. Never on a
+    // long rejoin. None otherwise.
+    fn weapons_free(&mut self, tick: &Tick, gunner: bool, leader: i32, to_burn_mps: f64) -> Option<(Vector3, f64)> {
         let (engage_m, leash_m, off_slot_s) = tick.ctx_form_fire;
         let now = tick.p.now_s;
         if !gunner || leader < 0 || engage_m <= 0.0 || self.catching_up {
@@ -479,7 +517,7 @@ impl FormationState {
             return None;
         }
         if self.returning {
-            if self.slot_error_m > Self::IN_SLOT_M {
+            if self.slot_error_m > Self::IN_SLOT_M && to_burn_mps > Self::FACE_DV_MPS {
                 return None;
             }
             self.returning = false;
@@ -490,7 +528,8 @@ impl FormationState {
         } else if self.off_since_s == f64::NEG_INFINITY {
             self.off_since_s = now;
         }
-        if self.slot_error_m > leash_m || (self.off_since_s.is_finite() && now - self.off_since_s > off_slot_s) {
+        let waited = self.slot_error_m > leash_m || (self.off_since_s.is_finite() && now - self.off_since_s > off_slot_s);
+        if waited && to_burn_mps > Self::BURN_FIRST_MPS {
             self.returning = true;
             return None;
         }
