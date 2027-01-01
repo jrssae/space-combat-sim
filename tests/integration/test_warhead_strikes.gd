@@ -51,7 +51,7 @@ func test_it_is_seen_at_every_range_and_a_torpedos_is_the_larger() -> void:
 		var large: float = await _strike(TORPEDO, away)
 		said.append("%.0f m: missile %.0f px, torpedo %.0f px" % [away, small, large])
 		assert_gt(small, 12.0, said[-1])
-		assert_gt(large, 1.8 * small, said[-1])
+		assert_gt(large, 1.5 * small, said[-1])
 	gut.p("\n".join(said))
 
 

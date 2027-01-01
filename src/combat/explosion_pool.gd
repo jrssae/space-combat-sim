@@ -254,9 +254,11 @@ func spawn(radius_m: float, velocity: Vector3, at: Vector3, reduced: bool = fals
 
 
 ## Draws slot `slot`'s explosion no smaller on the screen than a fireball of `px` at 1080 lines, and with its glow however it started. Its light
-## and its bits keep their true size.
-func keep_seen(slot: int, px: float) -> void:
+## and its bits keep their true size. `ragged` gives it a large fireball's flames in place of a round rim: a seed below zero asks the shader for them.
+func keep_seen(slot: int, px: float, ragged: bool = false) -> void:
 	_least_px[slot] = px
+	if ragged:
+		_seeds[slot] = -1.0 - _seeds[slot]
 
 
 # How many times its true size an explosion of `radius` at `at` (World-local) is drawn to keep `px` on the picture of `camera`.

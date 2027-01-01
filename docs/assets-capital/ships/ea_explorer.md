@@ -20,7 +20,7 @@
 | Hall | an open eight-sided hall in the bow, 460 m deep, six ribs, black at the back |
 | Dome | stepped, on the hall's roof, z 448, 413 m across; two lit bands and two rows of windows |
 | Bays (`bay_top`, `bay_low`) | x -111, y -165 and -254, z 330 to 425; 148 x 62 m mouths, no doors, three lanes each |
-| Tubes | two round ones to starboard, open in front |
+| Tubes | two round ones to starboard, open in front, 59 m wide: the ship's braking engines (`retro_points`, Q740) |
 | Corner tanks, arc panels | six tanks and four panels a side; the name on the first pair |
 | Truss | open lattice z 1 700 to 5 250 with two main tubes |
 | Wheel | z 3 168, 760 m across its 18 teeth, turns at 0.05 rad/s (19 m/s and a tenth of a g at the rim) on a fixed collar |
@@ -60,7 +60,7 @@ kept only 0.78 to 0.90 of its outline.
 |---|---|
 | Hull points | 60 000 |
 | Weapons | none, and no interceptors (Q236). Its defense is 24 Starfuries, twelve in each bay |
-| Handling (`handling.json`) | 3 m/s2 ahead on eight mains, 1.5 back, 1.4 sideways, 6 deg/s, reached in 5.5 s: a half turn in 37 s |
+| Handling (`handling.json`) | 3 m/s2 ahead on eight mains, 1.8 back on the two tubes, 1.4 sideways, 6 deg/s, reached in 5.5 s: a half turn in 37 s |
 | Mass | 7.6e9 kg; its inertia is a solid box's |
 | Jump | its own point, opening one ship length ahead |
 

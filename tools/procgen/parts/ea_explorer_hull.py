@@ -44,6 +44,7 @@ STAND_X, STAND_Z = (46.0, 62.0), (352.0, 374.0, 396.0)  # the racks beside the l
 # The two round tubes: the middle of each, the lip, the floor of the bore, its radius and the tube's, and where the tube ends.
 TUBES = ((31.2, -205.2), (144.8, -205.2))
 TUBE_Z, TUBE_BORE_R, TUBE_R = (358.7, 402.6, 496.6, 893.5), 29.4, 53.3
+TUBE_FIRE = (0.9, 30.0)  # how the fire fills a tube as the ship brakes: its floor against the mouth, and how deep it stands, m
 # The engines: every nozzle's axis; for the six outer and the two main ones the throat's floor and mouth (z), its radius at both, the lip's
 # radius and what lies ahead of the floor.
 OUTER = {"engine_out": (314.8, 2.9), "engine_top": (123.4, 196.0), "engine_low": (123.4, -190.1)}
@@ -179,6 +180,12 @@ def bay_points(glow: Sequence[float]) -> list[cp.Hardpoint]:
 # --- the unwrapping ----------------------------------------------------------------------------------------------------------------
 CHART_TURNS = 16  # how many ways round a chart is tried in its box
 RING_FACES, RING_FILL, RING_SECTORS = 24, 0.4, 8  # a chart of this many faces that fills less of its box is a ring: it is cut into sectors
+
+
+def retro_points() -> list[cp.Hardpoint]:
+    """The braking engines in the two round tubes, at their mouths: half of the ship's braking thrust each."""
+    params = {"share": 0.5, "radius_m": TUBE_BORE_R, "throat": cp.throat(TUBE_BORE_R, TUBE_BORE_R, *TUBE_FIRE)}
+    return [cp.Hardpoint(name, cp.RETRO, (x, y, TUBE_Z[0]), ASTERN, UP, dict(params)) for name, (x, y) in zip(("retro_in", "retro_out"), TUBES, strict=True)]
 
 
 def _sectors(uv: np.ndarray) -> np.ndarray:
@@ -395,4 +402,4 @@ def modules(s: Style, points: Callable[[str], Sequence[cp.Hardpoint]]) -> list[c
 
 
 __all__ = ["BAYS", "BAY_IN", "BAY_Z", "CRAFT", "CRAFT_PER_BAY", "HALL_IN", "HALL_Z", "LANES", "LANE_RUN_M", "LENGTH_M", "MAIN", "OUTER", "PAINT", "STAND_X", "TEXEL_M", "axis_of", "bay_fittings",
-           "bay_points", "engine_of", "in_bay", "in_hall", "in_octagon", "key_of", "modules", "regions", "roles_of", "section_of", "solids", "throat_of"]
+           "bay_points", "engine_of", "in_bay", "in_hall", "in_octagon", "key_of", "modules", "regions", "retro_points", "roles_of", "section_of", "solids", "throat_of"]

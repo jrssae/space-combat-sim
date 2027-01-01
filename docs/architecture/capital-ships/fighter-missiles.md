@@ -24,7 +24,7 @@ tools/procgen/parts/thunderbolt_missile.py   the round's model
   `BoltMesh` draws all rounds of a look with one multimesh and does nothing a round a frame. The plume lasts as long as the round's row: a strike or an
   interceptor ends it in the same tick, else `lifetime_s`, which is longer than the way to `turret_range_m` takes.
 - **The strike.** `DestructionDirector.draw_blast` draws the warhead's blast. Its row in `capitals.json` has a `least_px`, the fireball's radius on a screen 1080 lines high
-  that it never goes below (missile 14, torpedo 30), so it shows at every range a round strikes at, up to 15 km from the eye (`ExplosionPool.keep_seen`); its light, bits and
+  that it never goes below (missile 14, torpedo 22.5, its rim ragged), so it shows at every range a round strikes at, up to 15 km from the eye (`ExplosionPool.keep_seen`); its light, bits and
   damage keep their true size. A round shot down goes up at 0.7 of that and does no damage. `test_warhead_strikes`.
 - **What it flies at.** A ship's middle, or where that is open space, as in a Hyperion's truss, the skin nearest it (`launchers::mark_on`): a round would fly through the gap and on.
 - **Full again.** By docking, the player's and a brain's alike, one rule for all (`MissileRack.docked`): Babylon 5's repair, a carrier's cradle (`CarrierPads.put_away`), a ship's

@@ -226,3 +226,19 @@ fn a_battery_is_led_true_on_a_round_that_has_just_left_its_tube() {
     assert!(miss(true) < 3.0, "led with its thrust: {} m", miss(true));
     assert!(miss(false) > 2.0 * miss(true), "without: {} m", miss(false));
 }
+
+#[test]
+fn a_round_whose_own_bow_stands_before_its_mark_flies_on_past_the_bow_and_still_meets_it() {
+    // The tube lies beside a long ship and points ahead. Her tall bow, far in front of it, stands on the line to a mark ahead and above.
+    let bow = from_packed(&[0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 50.0, -800.0, 170.0, 100.0, 200.0], 0.0);
+    for at in [v(0.0, 350.0, -2500.0), v(150.0, 300.0, -3000.0)] {
+        let ahead = Mount::new(1, 1, v(-187.0, -55.0, -140.0), v(0.0, 0.0, -1.0), v(0.0, 1.0, 0.0), std::f64::consts::PI, true, 0.0, torpedo());
+        let bodies = [(1, Vector3::ZERO, 1010.0, 1, 0, LIVE), (2, at, 60.0, 1, 1, LIVE)];
+        let mut run = Run::with(rows_of(&bodies, Some(bow.clone())), ahead);
+        let shot = launched(&mut run);
+        let track = fly(&run, &shot, Vector3::ZERO, 43.0);
+        assert!(nearest(&track, at) < 10.0, "{at:?}: {} m off", nearest(&track, at));
+        let aside = track.iter().take_while(|(p, _)| p.z > -900.0).map(|(p, _)| p.x.abs().max(p.y.abs())).fold(0.0, f32::max);
+        assert!(aside < 250.0, "{at:?}: no wide way round, {aside} m aside by the bow");
+    }
+}

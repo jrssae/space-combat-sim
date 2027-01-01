@@ -383,7 +383,7 @@ func draw_blast(spec: BlastSpec, at: Vector3, share: float = 1.0) -> ExplosionLo
 		level = mini(level, ExplosionLod.Level.REDUCED) as ExplosionLod.Level
 		var slot: int = _add_explosion(radius, velocity, at, level == ExplosionLod.Level.REDUCED)
 		if slot >= 0:
-			explosions().keep_seen(slot, share * spec.least_px)
+			explosions().keep_seen(slot, share * spec.least_px, spec.ragged)
 	elif level == ExplosionLod.Level.FULL:
 		_add_explosion(radius, velocity, at, false)
 	else:
