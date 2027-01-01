@@ -33,8 +33,8 @@ use crate::v3::{add, normalized, xform};
 /// Numbers a weapon packs into for `add_mount`: launcher, role (3: an interceptor battery), damage, barrels, burst shots,
 /// burst spacing (s), cycle (s), speed (m/s), range (m), lifetime (s), hit radius (m), spread (deg), traverse (deg/s),
 /// elevation (deg/s), nav gain, turn (rad/s), warhead, look, toughness (the pulses one of its shots takes, Q81), and for a round
-/// that speeds up its launch speed (m/s), how long until full speed (s, 0: none) and its turn at launch (rad/s).
-pub(crate) const SPEC_LEN: usize = 22;
+/// that speeds up its launch speed (m/s), its time to full speed (s, 0: none), its turn at launch (rad/s), its straight way out at most (m).
+pub(crate) const SPEC_LEN: usize = 23;
 
 /// Every capital's gun turrets and launchers as rows with no node, stepped once a tick over the core's rows. Never calls
 /// the engine or `Factions`: the core holds the relations.
@@ -906,7 +906,7 @@ impl ScsCapitalGuns {
             c.bolts.set_newest_owned_hits(spec.toughness);
             if spec.launcher {
                 let owner_row = self.owner_rows[self.owner_of[s.mount as usize] as usize];
-                let (leaving, speeding) = usize::try_from(owner_row).map_or((None, None), |r| ck::leaving(m, &c.rows, r, rest));
+                let (leaving, speeding) = usize::try_from(owner_row).map_or((None, None), |r| ck::leaving(m, &c.rows, r, rest, c.rows.body_ids.iter().position(|&body| body == s.target)));
                 self.missiles.push(Missile {
                     bolt: id,
                     target: s.target,

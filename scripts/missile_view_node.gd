@@ -4,18 +4,21 @@ extends Node
 ## frame, with and without the shots, and writes what became of it.
 ##
 ## Arguments after `--`: out=<dir> ship=<type> view=<cockpit|nearer|normal|farther> target=<type> range=<m> at=<distances from the ship it left, m>
-## friend=<type of a ship beside the player that fires instead> clip=<save every Nth frame, 0: none> size=<width>x<height> long=<s at most>
+## watch=<side: a camera abeam that follows the round, in daylight and with no HUD; quarter: the same from behind and nearer, for a fighter's> light=<deg the star stands off straight behind the camera>
+## hud=<0: none> friend=<type of a ship beside the player that fires instead> clip=<save every Nth frame, 0: none> size=<width>x<height> long=<s at most>
 ## interceptors=<1: the target's shoot> side=<m the target stands abeam, not ahead> up=<m it stands above the nose>
 ## Run it with `--fixed-fps 60`, so that every frame is a tick.
 
 const SETTLE_TICKS: int = 90
 
 var options: Dictionary = {"out": "", "ship": "ea_thunderbolt", "view": "normal", "target": "ea_omega", "range": "4000", "at": "200,500,1000,2000,3000",
-		"friend": "", "clip": "0", "size": "2560x1440", "long": "30", "interceptors": "0", "side": "0", "up": "0"}
+		"friend": "", "clip": "0", "size": "2560x1440", "long": "30", "interceptors": "0", "side": "0", "up": "0", "watch": "", "light": "0", "hud": "1"}
 var main: Main
 var source := FakeInputSource.new()
 var guns: CapitalGuns
 var notes: Array[Dictionary] = []
+var watcher: Camera3D = null
+var watched: Vector3 = Vector3.INF
 
 
 func _ready() -> void:
@@ -41,12 +44,14 @@ func _start() -> void:
 	get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
 	get_tree().root.content_scale_size = Vector2i(int(size[0]), int(size[1]))
 	Settings.set_value(&"adaptive_resolution", false)
+	Settings.set_value(&"show_hud", options["hud"] != "0" and String(options["watch"]).is_empty())
 	var view: String = options["view"]
 	var lines: Array[String] = ["god on", "wave stop", "fps off", "camera %s" % ("cockpit" if view == "cockpit" else "chase")]
 	if view != "cockpit":
 		lines.append("chase_distance %s" % view)
 	for line: String in lines:
 		DebugConsole.registry.execute(line)
+	await _ticks(10)  # until then the star stands where the scene file has it
 	main.ship.reset_to(Transform3D(_away_from_light(), main.ship.global_position + Vector3(0.0, 60000.0, 0.0)))
 	guns = CapitalGuns.attach(main.world)
 	_shooter = main.ship
@@ -80,7 +85,8 @@ var _shooter: Node3D = null
 
 func _away_from_light() -> Basis:
 	var way: Vector3 = -main.space_environment.key_star.global_basis.z.normalized()
-	return Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.95 else Vector3.RIGHT)
+	var out: Basis = Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.95 else Vector3.RIGHT)
+	return out.rotated(out.y, deg_to_rad(float(options["light"])))
 
 
 func _ticks(count: int) -> void:
@@ -134,6 +140,30 @@ func _round() -> Vector3:
 	return Vector3.INF
 
 
+# The camera abeam, on the star's side: on the round, with the ship it left in the picture as it comes out, then close by.
+func _watch(at: Vector3) -> void:
+	if at != Vector3.INF:
+		watched = at
+	if String(options["watch"]).is_empty() or watched == Vector3.INF:
+		return
+	var nose: Basis = main.ship.global_basis
+	if watcher == null:
+		watcher = Camera3D.new()
+		watcher.far = 200000.0
+		watcher.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		main.world.add_child(watcher)
+	watcher.current = true
+	var side: float = signf(nose.x.dot(main.space_environment.key_star.global_basis.z))
+	var out_m: float = absf((watched - _shooter.global_position).dot(nose.z))
+	var middle: Vector3 = watched.lerp(_shooter.global_position, 0.4 * (1.0 - smoothstep(100.0, 500.0, out_m)))
+	var quarter: bool = options["watch"] == "quarter"
+	var off: Vector3 = Vector3(side * 900.0, 500.0, 1100.0) if quarter else Vector3(side * 1500.0, 350.0, 250.0)
+	watcher.global_position = middle + nose * off
+	watcher.look_at(middle, nose.y)
+	var across_m: float = lerpf(50.0, 150.0, smoothstep(100.0, 900.0, out_m)) if quarter else lerpf(620.0, 300.0, smoothstep(200.0, 700.0, out_m))
+	watcher.fov = rad_to_deg(2.0 * atan(0.5 * across_m / off.length()))
+
+
 func _film() -> void:
 	var wanted: Array = Array(String(options["at"]).split(",", false)).map(func(m: String) -> float: return float(m))
 	var every: int = int(options["clip"])
@@ -142,6 +172,7 @@ func _film() -> void:
 	var after: int = 0
 	for t: int in roundi(float(options["long"]) * 60.0):
 		_tick = t
+		_watch(_round())
 		await RenderingServer.frame_post_draw
 		if every > 0 and t % every == 0:
 			var frame: Image = get_tree().root.get_texture().get_image()
@@ -153,7 +184,7 @@ func _film() -> void:
 				after += 1
 				if after == 1:
 					print("[missile] gone at tick %d, %.0f m from its ship" % [t, last_m])
-				if after > 90:
+				if after > 150:
 					break
 			continue
 		var camera: Camera3D = get_tree().root.get_camera_3d()

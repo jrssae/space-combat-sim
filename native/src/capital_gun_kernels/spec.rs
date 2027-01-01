@@ -4,14 +4,19 @@ use super::FLIGHT_SHARE;
 use crate::round_pace::Pace;
 use crate::turret_kernels::Gun;
 
-/// How a round that speeds up starts: its speed at launch, how long until its top speed, and how fast it turns at first (falling
-/// to its usual rate as it speeds up).
+/// How a round that speeds up starts: its speed at launch, how long until its top speed, how fast it turns at first (falling to its
+/// usual rate as it speeds up), and how far it flies straight out of its tube at the most before it turns.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SpeedUp {
     pub from_mps: f64,
     pub over_s: f64,
     pub turn_rad_s: f64,
+    pub straight_m: f64,
 }
+
+/// The share of the way to its target that a round flies straight out of its tube, and the least share of `SpeedUp::straight_m`.
+const STRAIGHT_SHARE: f64 = 0.1;
+const STRAIGHT_LEAST: f64 = 0.3;
 
 /// One weapon's numbers, from its `WeaponSpec` (the hull's `damage_scale` already in `damage`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -68,8 +73,15 @@ impl GunSpec {
 
     /// How fast its round flies and turns through its life.
     pub fn pace(&self) -> Pace {
-        let start = self.speed_up.unwrap_or(SpeedUp { from_mps: self.speed_mps, over_s: 0.0, turn_rad_s: self.turn_rad_s });
+        let start = self.speed_up.unwrap_or(SpeedUp { from_mps: self.speed_mps, over_s: 0.0, turn_rad_s: self.turn_rad_s, straight_m: 0.0 });
         Pace { launch_mps: start.from_mps, top_mps: self.speed_mps, over_s: start.over_s, launch_turn_rad_s: start.turn_rad_s, turn_rad_s: self.turn_rad_s }
+    }
+
+    /// How far its round flies straight out of its tube before it turns onto a target `away_m` off (none: along the bow): less for a near
+    /// one, which it would else fly past. 0 for a round at one speed.
+    pub fn straight_m(&self, away_m: Option<f64>) -> f64 {
+        let most = self.speed_up.map_or(0.0, |s| s.straight_m);
+        away_m.map_or(most, |away| (STRAIGHT_SHARE * away).clamp(STRAIGHT_LEAST * most, most))
     }
 
     /// How far it fires: its range, a launcher's no further than its round flies in `FLIGHT_SHARE` of its life.

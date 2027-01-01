@@ -167,9 +167,9 @@ native/src/relations.rs             Relations: how factions regard each other (S
   stock** but a new ship (`Combatant.rearm`). The far tier takes from it too; the brain counts no dry launcher (`BrainMount::dry`).
 - **Captains save their rounds for big ships** (Q506; `saving.rs`). A launcher that fires by itself takes no fighter while a hostile
   capital fights on within 15 km, nor one that another gun of its ship meant for fighters can hit. A pilot's order on a fighter counts first.
-- **A round that speeds up** (Q216; the EA torpedo: 50 to 250 m/s in 6 s, its turn falling from 0.4 to 0.15 rad/s) has `launch_mps`,
-  `speed_up_s` and `launch_turn_rad_s` in its weapon's data. `native/src/round_pace.rs` gives its speed, distance and lead to all that
-  ask. It turns onto its lead first (`come_about`), then homes as usual.
+- **A round that speeds up** (Q216, Q726; the EA torpedo: 50 to 250 m/s in 6 s, its turn 1.2 to 0.15 rad/s; the steered missiles) leaves
+  **straight along its tube** for a tenth of the way to its target (0.3 to 1 times `straight_m`), then
+  turns onto its lead (`come_about`) and homes (`round_pace.rs`). `test_launch_ways`.
   `Bolts::thrusts` lets interceptors lead it.
 - **Works and the disguise.** `mount_lost`, `section_changed`, `ship_disabled`, `restored` and `destroyed` push each mount's
   `works` and the rate of fire (`fire_rate()`) to the rows; `CapitalGuns.hold` holds a ship's guns. A renegade capital broadcasts

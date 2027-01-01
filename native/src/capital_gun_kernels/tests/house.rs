@@ -10,7 +10,7 @@ const PIN: Vector3 = Vector3::new(0.0, 8.0, 0.0);
 const MUZZLES: [Vector3; 2] = [Vector3::new(-4.0, 0.0, -42.0), Vector3::new(4.0, 0.0, -56.0)];
 
 fn missiles() -> GunSpec {
-    GunSpec { cycle_s: 1e6, speed_up: Some(SpeedUp { from_mps: 50.0, over_s: 6.0, turn_rad_s: 1.2 }), ..launcher(ROLE_DUAL) }
+    GunSpec { cycle_s: 1e6, speed_up: Some(SpeedUp { from_mps: 50.0, over_s: 6.0, turn_rad_s: 1.2, straight_m: 60.0 }), ..launcher(ROLE_DUAL) }
 }
 
 fn rockets() -> GunSpec {

@@ -28,28 +28,46 @@ uniform float least_px = 0.0;
 /// planet too.
 const float LEAST_ENERGY = 1.6;
 const float LEAST_COVER = 0.85;
+/// The drops' shape (src/weapons/bolt_shape.gd): how the tail tapers, and the inner drop against the outer one.
+const float TAPER = 1.6;
+const float CORE_RADIUS = 0.5;
+const float CORE_LENGTH = 0.45;
+/// The drops' glow: how fast it fades toward the tail's tip, and the outer drop's share of the head's.
+const float FADE = 1.5;
+const float ENVELOPE = 0.4 / 1.4;
+/// How much dimmer the light is seen from behind, where the tail hides the head.
+const float BEHIND = 0.5;
 
 varying float glow;
 varying float grown;
 varying vec3 at;
 varying vec3 eye;
 varying float rim;
+/// The drop this one light follows, the outer or the inner one: its head's radius and its tail's length.
+varying flat vec2 drop;
+varying flat float core;
 
 void vertex() {
 	// UV: the drop's own head radius and tail length, m.
 	float away = length(MODELVIEW_MATRIX[3].xyz);
 	float pixel = 2.0 * away / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
+	float inner = 1.0 - step(0.999, COLOR.a);  // the inner drop's alpha is less than the outer's (src/weapons/bolt_shape.gd)
 	float across = max(wide, least_px * pixel / max(UV.x * length(MODEL_MATRIX[0].xyz), 1e-5));
 	float along = across > wide ? max(longer, across * UV.x / max(UV.y, 1e-5)) : longer;
 	grown = smoothstep(1.0, 2.0, across / wide);
+	float taper = 1.0 - clamp(VERTEX.y / max(UV.y * mix(1.0, CORE_LENGTH, inner), 1e-5), 0.0, 1.0);
 	VERTEX *= vec3(across, VERTEX.y < 0.0 ? across : along, across);
 	rim = across * UV.x;
+	drop = vec2(rim * mix(1.0, CORE_RADIUS, inner), along * UV.y * mix(1.0, CORE_LENGTH, inner));
+	// The mesh is a plain cone, which has one near side wherever it is seen from and holds all of the light; the light tapers as the bolt does.
+	VERTEX.xz *= pow(max(taper, 0.01), 1.0 - TAPER);
 	if (ball > 0.0) {
 		// The outer drop alone, blown up to a ball; the inner one, whose alpha is less, would draw a second edge.
-		VERTEX = normalize(VERTEX) * rim * step(0.999, COLOR.a);
+		VERTEX = normalize(VERTEX) * rim * (1.0 - inner);
 	}
 	VERTEX *= step(1e-4, energy + grown);  // one with no light of its own close by is not drawn there
 	glow = COLOR.r;
+	core = inner;
 	at = VERTEX;
 	eye = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	if (ball > 0.0) {
@@ -62,14 +80,37 @@ void vertex() {
 	}
 }
 
+// How deep the line of sight through `at` along `way` goes into the drop `along` its axis: 1 through the axis, 0 past it.
+float depth_at(float along, vec3 way) {
+	float radius = 0.86 * drop.x * pow(max(1.0 - along / max(drop.y, 1e-5), 0.0), TAPER);
+	return 1.0 - length(cross(at - vec3(0.0, along, 0.0), way)) / max(radius, 1e-5);
+}
+
+// How much of the head's glow is left `along` the drop's axis.
+float glow_at(float along) {
+	float left = max(1.0 - along / max(drop.y, 1e-5), 0.0);
+	float outer = max(1.0 - along * mix(1.0, CORE_LENGTH, core) / max(drop.y, 1e-5), 0.0);
+	return ENVELOPE * pow(outer, FADE) + core * (1.0 - ENVELOPE) * pow(left, FADE);
+}
+
+float light_at(float along, float depth) {
+	return glow_at(along) * pow(clamp(depth, 0.0, 1.0), falloff);
+}
+
 void fragment() {
-	// How near the line of sight passes to the axis behind the head, against the drop's radius here.
+	// The deepest the line of sight goes into the drop anywhere along it, so that the light has run out wherever the line only grazes it.
+	// Near head on the tail's outline is seen far behind the place where the line passes the axis: measured there alone it ended in an edge.
 	vec3 way = normalize(at - eye);
-	float along = max((at.y - way.y * dot(way, at)) / max(1.0 - way.y * way.y, 1e-4), 0.0);
-	float off = length(cross(vec3(0.0, along, 0.0) - at, way));
-	float radius = length(at - vec3(0.0, max(at.y, 0.0), 0.0));
-	float inside = clamp(1.0 - off / max(0.86 * radius, 1e-5), 0.0, 1.0);
-	float light = glow * pow(inside, falloff);
+	float a = 1.0 - way.y * way.y;
+	float b = at.y - way.y * dot(way, at);
+	float c = dot(at, at) - dot(way, at) * dot(way, at);
+	float last = 0.98 * drop.y;
+	float nearest = clamp(b / max(a, 1e-4), 0.0, last);
+	float deepest = clamp((b * drop.y - c) / max(a * drop.y - b, 1e-4), 0.0, last);  // exact for a straight cone
+	vec3 depth = vec3(depth_at(0.0, way), depth_at(nearest, way), depth_at(deepest, way));
+	float inside = clamp(max(depth.x, max(depth.y, depth.z)), 0.0, 1.0);
+	float light = max(light_at(0.0, depth.x), max(light_at(nearest, depth.y), light_at(deepest, depth.z)));
+	light *= 1.0 - BEHIND * smoothstep(0.0, 0.9, -way.y);
 	if (ball > 0.0) {
 		inside = clamp(1.0 - length(cross(at, way)) / max(0.86 * rim, 1e-5), 0.0, 1.0);
 		light = even > 0.0 ? smoothstep(0.0, 1.0 - even, inside) : pow(inside, falloff);
