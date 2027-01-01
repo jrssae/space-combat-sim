@@ -106,6 +106,7 @@ var autopilot_notice: AutopilotNotice = null
 var docking: DockingDirector = null
 var ship_docks: ShipDocks = null
 var station_commands: StationCommands = null
+var repairs: StationRepairs = null
 var stopped_ships: StoppedShips = null
 var capital_orders: CapitalOrders = null
 ## Whoever holds the radio panel and queue that every `CommsOrders` shares.

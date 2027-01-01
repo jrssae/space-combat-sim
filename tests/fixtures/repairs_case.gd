@@ -1,0 +1,109 @@
+class_name RepairsCase
+extends TestSteps
+## Test fixture: a capital ship off Babylon 5 on the real main scene, hurt, brought alongside, and repaired.
+
+const SPEED_UP: float = 8.0
+
+var main: Main = null
+var cap: CapitalShip = null
+var repairs: StationRepairs = null
+
+
+func before_each() -> void:
+	get_tree().paused = false
+
+
+func _start(type: StringName = &"ea_warlock") -> bool:
+	main = (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
+	main.input_source = FakeInputSource.new()
+	main.scenario_path = ScenarioLoader.FREE_FLIGHT_PATH
+	main.waves_auto_start = false
+	main.player_ship = type
+	add_child_autofree(main)
+	await _ticks(3)
+	_exec("encounters off")
+	for c: Combatant in main.ships.alive():
+		if c != main.combatant:
+			main.ships.release(c)
+	repairs = main.services.repairs
+	cap = (main.ship as FlownCapital).capital if main.ship is FlownCapital else null
+	return main.far_props.station != null
+
+
+func _fly(seconds: float, done: Callable = Callable(), each: Callable = Callable()) -> void:
+	var before: Array = [Engine.physics_ticks_per_second, Engine.time_scale, Engine.max_physics_steps_per_frame]
+	Engine.physics_ticks_per_second = roundi(60.0 * SPEED_UP)
+	Engine.time_scale = SPEED_UP
+	Engine.max_physics_steps_per_frame = roundi(SPEED_UP)
+	var t0: float = SimClock.now()
+	while SimClock.now() - t0 < seconds and not (done.is_valid() and bool(done.call())):
+		await get_tree().physics_frame
+		if each.is_valid():
+			each.call()
+	Engine.physics_ticks_per_second = before[0]
+	Engine.time_scale = before[1]
+	Engine.max_physics_steps_per_frame = before[2]
+
+
+# Sections hurt and lost, guns and an engine shot off, no round left, and half a wing gone.
+func _wreck() -> void:
+	var names: Array = cap.damage.sections.keys()
+	for k: int in names.size():
+		var s: CapitalSection = cap.damage.sections[names[k]]
+		if s.kind == CapitalSection.HANGAR or k % 3 == 0:
+			s.hp = 0.3 * s.max_hp
+			s.state = CapitalSection.State.DAMAGED
+	for s: CapitalSection in cap.damage.sections.values():
+		if s.kind == CapitalSection.ENGINE and not s.lost():
+			cap.damage.hit_part(s.name, s.hp + 1.0)
+			break
+	var mounts: Array = cap.damage.mounts.keys()
+	cap.damage.hit_mount(mounts[0], 1e6)
+	cap.damage.hit_mount(mounts[-1], 1e6)
+	cap.damageable.hull.hp = 0.4 * cap.damageable.hull.max_hp
+	cap.damage.hull_hp = cap.damageable.hull.hp
+	var guns: CapitalGuns = CapitalGuns.of(cap.get_parent())
+	var none: PackedInt32Array = guns.tubes.rounds(cap)
+	none.fill(0)
+	guns.tubes.put(cap, none)
+
+
+func _lose_fighters(count: int) -> void:
+	var type: StringName = cap.hangar.growth.type
+	cap.hangar.stock[type] = int(cap.hangar.stock[type]) - count
+	for w: CarrierWing in cap.hangar.wings.list:
+		var gone: int = mini(count, w.strength)
+		w.strength -= gone
+		w.lost += gone
+		count -= gone
+
+
+func _put_alongside(off: Vector3 = Vector3.ZERO) -> void:
+	var s: Station = main.far_props.station
+	var at := Transform3D(s.global_basis, s.global_transform * (repairs.berth + off))
+	(main.ship as FlownCapital).reset_to(at)
+	await _ticks(2)
+
+
+func _working() -> bool:
+	return repairs.state == StationRepairs.State.WORKING
+
+
+func _over() -> bool:
+	return not repairs.is_on()
+
+
+func _ask_and_come() -> void:
+	assert_eq(repairs.ask(), &"repairs_come")
+	assert_eq(main.ship.targeting.selected_id(), repairs.mark.targetable.get_instance_id(), "the place is the pilot's target")
+	await _put_alongside()
+	await _fly(3.0, _working)
+	assert_true(_working(), "she lies still there: the crews come")
+
+
+func _enemy() -> Combatant:
+	var pool: ShipPool = ShipPool.for_tree(get_tree())
+	pool.prepare(&"raider_fighter", 1)
+	var where: UniversePos = main.world.to_universe(cap.global_position + Vector3(0.0, 4000.0, 0.0))
+	var made: Dictionary = BrainFactory.from_behaviour({"type": "idle"}, where, 3)
+	return pool.acquire("Bandit", where, Basis.IDENTITY, cap.linear_velocity, made["brain"] as PilotBrain, &"raider_fighter")

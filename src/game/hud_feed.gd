@@ -275,6 +275,8 @@ func build_hud_input() -> HudInput:
 	var cargo_bay: CargoBayHost = services.cargo_bay
 	if not cargo_bay.visit_line().is_empty():
 		input.status_line = cargo_bay.visit_line()  # a cargo visit's stage and the pods' time left, above the abort's prompt
+	if services.repairs != null and services.repairs.is_on():
+		input.status_line = services.repairs.hud_line()
 	input.objectives = services.objectives.active()
 	input.roster = services.wings.hud_roster()
 	input.roster_color = Factions.FRIENDLY_COLOR
