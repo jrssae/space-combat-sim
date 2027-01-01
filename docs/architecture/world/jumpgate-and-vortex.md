@@ -169,13 +169,14 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   straggler within 4 km too) and burst out of the arrival beside the player. An order to fight given during the jump
   calls the followers off. The fighters of a carrier the player flies follow it the same way (`GateCrewJump`): called up, in its group after it, out of the arrival round it;
   one too far off to follow stays, unhurt. Allied warships do not follow the player through a gate. Other flights only keep clear.
-  Maintainer, 2026-11-20: the departure vortex is held open for them. Followers whose run to the mouth, at their own run-in speed, ends within
+  Only the departure vortex is held open for them. Followers whose run to the mouth, at run-in speed, ends within
   `follow_window_s` (20 s, data/jump/player_jump.json) of the player's as the run-in starts ask the gate's traffic control with
   the player as one group (M10-T115, Q11), paced to cross the mouth `follow_trail_s` (3 s) after the player and
   `follow_spacing_s` (1.5 s) apart (with an arrival through first, the pace counts the time it takes, and the followers keep
-  their line-up held short instead of the holding row; only the departure vortex is held for them); the others stay (`JumpVortex.unspare`, and the wing breaks off while the player is away,
+  their line-up held short instead of the holding row). One that
+  raced past the gate counts its way back round (`GateWingJump.way_in_s`). The others stay (`JumpVortex.unspare`, and the wing breaks off while the player is away,
   `Wing.leader_away`, so nobody flies formation on the hidden player behind the gate). At the ring flash's peak
-  `GateJump` cuts to `HOLD` (no black; never past `follow_hold_max_s`, 20 s): `hold` takes from data/jump/gate_shots.json watch
+  `GateJump` cuts to `HOLD` (no black; at most `follow_hold_max_s`, 20 s): `hold` takes from data/jump/gate_shots.json watch
   the follower nearest the mouth (actor `wingman`), chosen by the moment (`exterior` outside the gate first on a new angle
   from the mouth's last take, else `beside_pair`, Q154; then `beside_pair`, `long_lens` or `wing_trail` by the next one's
   distance; Q161: always 300 m or more from every wingman, no wingman's hull over 5% of the picture's height,

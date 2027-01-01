@@ -241,8 +241,8 @@ func _step_departures(control: TrafficControl) -> void:
 			continue
 		if local.z < 0.0:
 			entry.erase("behind")
-		# Lined up near the gate, or from anywhere once paced to trail its group's leader (the player's wing).
-		if local.z < 0.0 and (local.length() <= _line_up_from_m(entry, ship, local) or paced) or entry.has("behind") or entry.has("driver"):
+		# Lined up near the gate, or from anywhere, behind it too, once paced to trail its group's leader (the player's wing).
+		if local.z < 0.0 and local.length() <= _line_up_from_m(entry, ship, local) or paced or entry.has("behind") or entry.has("driver"):
 			_line_up(entry, ship, local)
 		else:
 			entry.erase("order")
