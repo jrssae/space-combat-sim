@@ -115,6 +115,8 @@ var standing: PlayerStanding = null
 var own_ship: OwnShipOrders = null
 var welder: TenderWelder = null
 var tours: TourDirector = null
+## The station's destruction: its break-up and its camera shots.
+var station_death: StationDeathDirector = null
 ## The running mission, or null: free flight and the sandbox have none.
 var mission: MissionRunner = null
 ## The objectives the target menu, the HUD and the pause menu show: the mission's, or free flight's events'.

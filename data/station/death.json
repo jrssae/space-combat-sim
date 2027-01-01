@@ -1,0 +1,18 @@
+{"_doc": "How Babylon 5 comes apart when it is destroyed (StationDeathPlan, StationBreakup, StationDeathFx, StationDeathDirector). Times are seconds after its death, places meters in the station's frame (-z the docking bay's end). variants: the ways it is shown, each with front (when the fire reaches a place along the hull: [s, z]), apart (when it reaches a section, in place of front), last_s (its last, greatest blast), over_s (nothing of the fire is left), flashes (small blasts before the fire: [s, x, y, z, m]), shot (a camera shot, CinematicShot's data, on the actor station), and sounds ([s, sound, dB, pitch]). scraps: how many scraps a section tears into (default: any other). wreck: the scraps that stay as wreckage, by section, never burnt away.",
+ "loose_s": 0.7, "burn_s": 3.4,
+ "scraps": {"default": 6, "aperture": 5, "sphere_aft": 6, "waist": 5, "bow": 5, "bow_ring": 5, "spine_sphere": 4, "ramp": 3, "radiators": 6, "cargo_1": 3, "cargo_2": 3, "cargo_3": 3, "vanes_1": 8, "vanes_2": 8, "vanes_3": 8, "hub": 4, "cone": 5, "truss": 4, "torus_shaft": 5, "reactor": 5},
+ "wreck": {"sphere_fore": [0, 3], "fwd_body": [1, 4], "fwd_band": [2], "green_1": [0, 3], "green_3": [1, 5], "aft_band": [2, 4], "vanes_2": [0, 3], "bow": [1], "cone": [2], "cargo_2": [1]},
+ "variants": {
+  "pullback": {
+   "front": [[1.7, -9094], [3.0, -8300], [4.3, -6800], [5.4, -4800], [6.5, -1800], [7.6, 3000], [8.7, 10275]],
+   "apart": {"bow": 8.4, "bow_ring": 6.9, "spine_sphere": 6.2},
+   "last_s": 9.3, "over_s": 19.0,
+   "flashes": [[0.25, 160, -190, -9043, 34], [0.6, 40, 60, -9003, 26], [0.8, -260, 330, -9023, 30], [1.05, 150, 210, -9063, 40], [1.25, -90, -320, -9043, 44], [1.4, 300, 60, -9023, 38], [1.55, 30, -60, -9093, 60]],
+   "shot": {"feature": true, "keys": [
+     {"t": 0, "position": {"actor": "station", "offset": [190, -150, -9530]}, "look_at": {"actor": "station", "offset": [110, 10, -9050]}, "fov": 50, "roll": -36},
+     {"t": 1.9, "position": {"actor": "station", "offset": [520, -140, -10700]}, "look_at": {"actor": "station", "offset": [70, 20, -8900]}, "fov": 50, "roll": -20},
+     {"t": 4.6, "position": {"actor": "station", "offset": [1900, 2000, -13500]}, "look_at": {"actor": "station", "offset": [130, 40, -7600]}, "fov": 48, "roll": 8},
+     {"t": 9.3, "position": {"actor": "station", "offset": [2700, 6500, -17200]}, "look_at": {"actor": "station", "offset": [100, 0, -3600]}, "fov": 46, "roll": 22},
+     {"t": 16.5, "position": {"actor": "station", "offset": [3000, 8300, -20200]}, "look_at": {"actor": "station", "offset": [0, 0, -2200]}, "fov": 46, "roll": 30}]},
+   "sounds": [[0.25, "explosion", -10, 0.95], [0.8, "mine_detonate", -9, 0.9], [1.25, "explosion", -7, 0.85], [1.7, "explosion_capital", -2, 0.85], [2.5, "mine_detonate", -5, 0.7], [3.2, "explosion", -4, 0.65], [4.3, "explosion_capital", -3, 0.72], [5.1, "mine_detonate", -4, 0.6], [6.2, "explosion", -4, 0.55], [6.9, "explosion_capital", -3, 0.65], [7.9, "mine_detonate", -3, 0.55], [8.7, "explosion", -3, 0.5], [9.25, "explosion_capital", 2, 0.55], [9.4, "mine_detonate", 1, 0.45], [10.6, "explosion", -6, 0.42], [12.2, "explosion_capital", -9, 0.45]]}
+ }}

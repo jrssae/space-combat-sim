@@ -19,8 +19,8 @@ extends Node3D
 ##   reactor section in full and the hull half, anything else off its damage section (`StationSections`, Q5) and the hull.
 ## - **Always destructible** (Q72): the reactor at 0 or the hull at 0 destroys it (its death blast, `DestructionDirector`; a mission
 ##   that needs it fails), the command section at 0 or the hull below a tenth leaves a hulk. With no power its lights go out
-##   (`StationLights`, the bays' and grid's lamps, the hull's glow) and its grid, launches and docking stop (`has_power`). The
-##   wreck stays where it is (no break-up yet).
+##   (`StationLights`, the bays' and grid's lamps, the hull's glow) and its grid, launches and docking stop (`has_power`).
+##   Destroyed, it comes apart (`StationDeathDirector`) and leaves the world, but for its wreckage.
 ## - **Visuals** are the pieces' `RenderPiece`s, with the drum's on a pivot turned each frame to the body's angle.
 ## - Lights: the bays' red lamps (`BayLights`: two in the docking bay's mouth, two in the cargo bay) take `LightPicker` slots.
 ## - **The defense grid** (M7-T07) is a `StationGrid` child: its mounts (`data/station/grid_mounts.json`) hang from the visuals

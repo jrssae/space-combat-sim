@@ -79,6 +79,9 @@ func build_station_hosts(scenario: Dictionary) -> void:
 	services.tours = TourDirector.new()
 	services.tours.services = services
 	root.add_child(services.tours)
+	services.station_death = StationDeathDirector.new()
+	services.station_death.services = services
+	root.add_child(services.station_death)
 	_start_station_traffic(scenario.get("station", {}) as Dictionary)
 
 

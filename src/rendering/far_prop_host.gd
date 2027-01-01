@@ -94,6 +94,13 @@ func toggle_station() -> bool:
 	return true
 
 
+## The station is gone for good: destroyed, with only its wreckage left.
+func lose_station() -> void:
+	if station != null and is_instance_valid(station):
+		station.queue_free()
+	station = null
+
+
 func _layout_text() -> String:
 	var lines := PackedStringArray()
 	if not is_inside_tree():
