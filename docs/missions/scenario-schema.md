@@ -21,7 +21,7 @@ Where each block is read (`src/game/`): `ScenarioLoader` (root, player, station,
 |---|---|---|---|
 | `scenario_id` | str | required | the scenario's id |
 | `title` | str | the id made readable | the name in the Test scenarios list (a mission's title is in its block) |
-| `description` | str | none | free text, shown beside the name in the Test scenarios list |
+| `description` | str | none | free text beside that name |
 | `system_id` | str | `local` | the star system the positions are in |
 | `player` | obj | required | the player's start |
 | `props` | list | `[]` | below |
@@ -38,7 +38,7 @@ Where each block is read (`src/game/`): `ScenarioLoader` (root, player, station,
 | `pools` | obj | `{}` | ship type (or `random_civilian`) -> how many to build; spawns and waves draw from it, never over |
 | `loop` | obj | none | below |
 | `mission` | obj | `{}` | below |
-| `enemy_objective` | str | none | only without a `mission`: an objective with these words that leads to the nearest enemy ship, done when none is left; it ends nothing |
+| `enemy_objective` | str | none | only without a `mission`: an objective with this text, leading to the nearest enemy ship, done when none is left; ends nothing |
 | `cinematics` | obj | `{}` | below |
 | `station` | obj | `{}` | below |
 | `hud` | obj | `{}` | below |
@@ -138,7 +138,7 @@ A wave spawn's keys (also a wing member's, a wave's `spawns[]`), plus the three 
 | `home` | str | none | the dock it belongs to |
 | `invulnerable` | bool | false | load-only |
 | `route` | str | none | load-only: a route it follows; needs an `ai` behaviour |
-| `beacon_m` | num | its kind's | load-only: how far off it is heard, and so can be targeted, in m; a civilian's is 15000, an ally's 100000 |
+| `beacon_m` | num | its kind's | load-only: how far off it is heard and can be targeted, m; a civilian's 15000, an ally's 100000 |
 
 The `m.spawn(entry)` entry of a mission script is a spawn plus these keys (and `invulnerable`):
 
@@ -234,7 +234,7 @@ Capital ships parked at load, held still.
 | `helm` | str | `hold` | a helm |
 | `jump_call` | bool | not in missions | calls and answers jumps |
 | `transponder` | bool | false | its enemies know the ship from the start |
-| `cutscene_death` | bool | false | it dies as in a cutscene, with the full spray of bits and scraps (`m.set_cutscene_death`) |
+| `cutscene_death` | bool | false | it dies as in a cutscene, with the full debris (`m.set_cutscene_death`) |
 
 ### `fleets`
 
@@ -318,7 +318,7 @@ faction to whether its capitals take the player's orders (`CapitalOrderRule`).
 |---|---|---|---|
 | `cargo_ferry` | int | 0 | cargo pods on the backed-in ferry, 0-12 |
 | `reserve_traffic` | bool | false | build the raids' and wings' ships at load |
-| `defense_grid` | str | `season_2` | Babylon 5's defense grid: `season_2`, or `season_1` for a season 1 mission (twin turrets and interceptors only) |
+| `defense_grid` | str | `season_2` | `season_2`, or `season_1` (twin turrets and interceptors only) |
 
 ### `hud`
 
@@ -385,7 +385,7 @@ Triggers are `TriggerSpec` objects: `kind` plus the keys of that kind (word list
 | `text` | str | `""` | HUD text |
 | `primary` | bool | true | counts toward the result |
 | `active` | bool | false | shown from the start |
-| `subject` | str or list | none | what it leads to in the target menu, a row for each name in play: ships, buoys, the gate, `BABYLON 5` |
+| `subject` | str or list | none | its rows in the target menu, one per name in play: ships, buoys, the gate, `BABYLON 5` |
 | `success` | obj | none | trigger |
 | `fail` | obj | none | trigger, checked first |
 
@@ -399,7 +399,7 @@ Shot id -> shot: either `keys`, or `takes` (cuts, each take's `t` from its own s
 | `takes` | list | none | list of `{keys}` |
 | `loop` | bool | false | restart after the last take |
 | `feature` | bool | false | may run longer |
-| `smooth` | bool | false | aim, roll, and field of view run on through the keys, without resting at each |
+| `smooth` | bool | false | aim, roll and field of view do not rest at each key |
 
 ### `cinematics.take`
 
