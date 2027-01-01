@@ -1,7 +1,7 @@
 class_name MenuText
 extends RefCounted
 ## The menus' type size: the `menu_text_size` setting is the body text's, and every other menu text keeps its distance from it.
-## The sizes live in the menus' one theme, so a change shows at once on every menu page. The HUD has its own sizes.
+## The sizes live in the menus' one theme, so a change shows at once on every menu page. The HUD's text follows the same setting (`HudText`).
 
 const SETTING: StringName = &"menu_text_size"
 const THEME_PATH: String = "res://src/frontend/theme.tres"

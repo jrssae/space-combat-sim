@@ -14,6 +14,8 @@ const PLATE_COLOR: Color = Color(0.0, 0.0, 0.0, 0.62)
 const TEXT_COLOR: Color = Color(0.94, 0.98, 0.96)
 ## The squelches' variation on their `SoundMix` level (which already sits them under the menu sounds and a voice).
 const SQUELCH_DB: float = 0.0
+## Larger text gives way in steps of this much of its scale to keep a long line off the middle of the view.
+const SHRINK_STEP: float = 0.05
 
 var queue: DialogQueue = null
 var book: DialogBook = null
@@ -40,6 +42,7 @@ var _canvas: CommsCanvas = null
 # The boxes the last draw kept clear of.
 var _cleared: Array[Rect2] = []
 var _in_cockpit: bool = false
+var _drawn_scale: float = 1.0
 # The text the last draw had, with its marks, and the pad it was drawn for.
 var _drawn_marked: String = ""
 var _drawn_layout: StringName = &""
@@ -104,7 +107,14 @@ func paint(canvas: Control) -> void:
 	var text: String = _marked_text()
 	var lines: SymbolText = SymbolText.of(font, text, layout.text_px, layout.text_width())
 	_cleared = _boxes_to_clear()
+	_drawn_scale = HudText.scale
 	var plate: Rect2 = layout.plate(lines.size.y, _cleared)
+	var most: float = HudText.scale
+	while most > 1.0 and not layout.clears_the_middle(plate):
+		most = maxf(most - SHRINK_STEP, 1.0)
+		layout = CommsLayout.compute(canvas.size, _in_cockpit, most)
+		lines = SymbolText.of(font, text, layout.text_px, layout.text_width())
+		plate = layout.plate(lines.size.y, _cleared)
 	var color: Color = _color()
 	var name_text: String = callsign()
 	canvas.draw_rect(plate, PLATE_COLOR, true)
@@ -138,7 +148,7 @@ func _marked_text() -> String:
 func _process(_delta: float) -> void:
 	if not is_showing():
 		return
-	if (queue.current.text.contains(ControlText.OPEN) and (_marked_text() != _drawn_marked or PadLayout.active != _drawn_layout)) or _boxes_to_clear() != _cleared or _is_cockpit() != _in_cockpit:
+	if (queue.current.text.contains(ControlText.OPEN) and (_marked_text() != _drawn_marked or PadLayout.active != _drawn_layout)) or _boxes_to_clear() != _cleared or _is_cockpit() != _in_cockpit or HudText.scale != _drawn_scale:
 		_redraw()
 
 

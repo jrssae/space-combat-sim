@@ -19,8 +19,8 @@ same commit; `tests/integration/test_console_command_list.gd` fails when the fil
   - `--console-file=<path>` runs a file of commands, one or more per line (`user://autoexec.cfg` runs first, if present).
   - `--console-strict` quits with exit code 1 at the first error.
   - `--front-end` runs the script at the menu instead of going straight into space (M9-T31: timing the start and a `play` from the menu).
-  - `--menu-text-size=<px>` sets the menus' type size for this run (18 to 36, 24 by default; not saved). The same as the setting
-    `menu_text_size` (Settings > Video, or `set settings.menu_text_size 28` in the console); the HUD keeps its size.
+  - `--menu-text-size=<px>` sets the size of the menus' and the HUD's text for this run (18 to 36, 24 by default; not saved). The same as the setting
+    `menu_text_size` (Settings > Video, or `set settings.menu_text_size 28` in the console).
   - `--show-overlay` shows the debug overlay for this run (off at every start; in the game F3 or `overlay`; not saved).
   - Example: `.tools/godot/godot --headless --path . -- --console-strict --console-exec="wait 30; state ship; quit"`
 - Details: `docs/architecture.md` §6.4, §15.13, §16.4 and §18.4.

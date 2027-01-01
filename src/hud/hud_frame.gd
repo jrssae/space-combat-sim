@@ -172,6 +172,8 @@ var at_hand: RepairMarks.Mark = null
 ## (`{text: String, pos: Vector2, primary: bool}`).
 var objectives_caption_pos: Vector2 = Vector2.ZERO
 var objective_lines: Array[Dictionary] = []
+## Where the last of them stands, px at 1080p.
+var objectives_end_px: float = 0.0
 ## The timed run's time and mark (`HudClock` places it).
 var clock_text: String = ""
 var clock_mark: StringName = &""

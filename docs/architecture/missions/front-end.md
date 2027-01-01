@@ -248,7 +248,7 @@ default_bus_layout    Master -> SFX, UI, Comms (radio); AudioBuses applies maste
   settings row lights as a whole (`MenuRow`).
 - **Type size.** `MenuText` writes the setting (18 to 36) into the menus' one theme (`src/frontend/theme.tres`), so it is live on every
   page; menu text takes a theme variation (a caption is at most 4 px smaller), never a size of its own or a smaller one to make it
-  fit; widths that hold text go through `MenuText.scaled`. The HUD never uses this theme. `test_menu_text_size.gd` walks every page at the smallest, default and
+  fit; widths that hold text go through `MenuText.scaled`. The HUD never uses this theme; its text follows the setting by [§15.20](../combat/hud-text.md). `test_menu_text_size.gd` walks every page at the smallest, default and
   largest size in 1280x720 and 1920x1080: a new page goes in its walk. By mouse the size changes when the slider is let go.
 - **A long text scrolls.** What the right panel has no room for, with its growing view (`fit_height`) at its smallest, scrolls in its own
   area (`ObjectivesPanel`, a `ScrollText`); the heading, the headline and the views (the wireframe, the painted hull with its livery line) stand

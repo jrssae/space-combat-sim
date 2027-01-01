@@ -85,7 +85,17 @@ func _process(_delta: float) -> void:
 	var bar_px: float = size_px.y * Letterbox.BAR_FRACTION
 	_caption.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_caption.offset_top = -bar_px
-	_caption.add_theme_font_size_override("font_size", int(maxf(12.0, size_px.y * CAPTION_SIZE_FRACTION)))
+	_caption.add_theme_font_size_override("font_size", caption_px(_caption.text, size_px))
+
+
+## The size `text` has as a caption in a window of `window`: the HUD's (`HudText`), larger only as far as it fits across.
+static func caption_px(text: String, window: Vector2) -> int:
+	var by_default: int = int(maxf(12.0, window.y * CAPTION_SIZE_FRACTION))
+	var at_1080: float = 1080.0 * CAPTION_SIZE_FRACTION
+	var px: int = int(maxf(12.0, window.y * CAPTION_SIZE_FRACTION * (HudText.of(at_1080) / at_1080)))
+	if px <= by_default:
+		return px
+	return maxi(mini(px, int(float(px) * window.x * 0.96 / maxf(GameFonts.line_width(GameFonts.body(), text, px), 1.0))), by_default)
 
 
 ## The station the tour is of, or null.

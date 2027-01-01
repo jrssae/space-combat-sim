@@ -6,7 +6,7 @@ extends CanvasLayer
 const LAYER: int = 95
 const SHOW_S: float = 4.0
 const TOP_MARGIN: float = 24.0
-## Its own size: it is seen in flight, where the menus' type size does not count.
+## Its size by default (`HudText`): it is the HUD's, seen in flight as well as over the menus.
 const TEXT_PX: int = 22
 
 var _left_s: float = 0.0
@@ -36,6 +36,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	_size_text()
 	_left_s -= delta
 	if _left_s <= 0.0:
 		visible = false
@@ -46,8 +47,15 @@ func show_text(text: String) -> void:
 	if text.is_empty():
 		return
 	_label.text = text
+	_size_text()
 	_left_s = SHOW_S
 	visible = true
+
+
+func _size_text() -> void:
+	var px: int = roundi(HudText.of(TEXT_PX))
+	if _label.get_theme_font_size(&"font_size") != px:
+		_label.add_theme_font_size_override(&"font_size", px)
 
 
 ## The line showing, "" when none is.

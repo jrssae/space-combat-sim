@@ -16,7 +16,7 @@ Also all other ships (Q32) and stations (Q533).
 
 ## The hulls
 
-The references are the maintainer's STL files and images in `references/`. Each hull's data is on its task's page.
+STL files and images in `references/`; each hull's data is on its task's page.
 
 ## Scope
 
@@ -59,15 +59,15 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T68](m10/T68.md) | A | Omega on the new kit (Q63) | T66 | Fable | done |
 | [T69](m10/T69.md) | F | The small EA craft re-sized (Q65) | T55, T57 | Sonnet | done |
 | [T70](m10/T70.md) | E | Clearance: the resized EA craft through B5's main docking bay | T69 | Sonnet | done |
-| [T71](m10/T71.md) | F | Re-size the Panama to 20 m tall (Q66), with its data, docks, and routes | T69 | Opus | done |
+| [T71](m10/T71.md) | F | The Panama 20 m tall (Q66), with its data, docks, and routes | T69 | Opus | done |
 | [T72](m10/T72.md) | A | Interior light layer for the built hulls (Q68) | T22 | Opus | done |
 | [T73](m10/T73.md) | A | Seam and plating defaults (Q69) | T22 | Opus | done |
-| [T74](m10/T74.md) | A | Apply the new seam and plating defaults to the existing hulls (Q69) | T73 | Opus | not needed (the capital recipe, Q346) |
+| [T74](m10/T74.md) | A | The new seam and plating defaults on the existing hulls (Q69) | T73 | Opus | not needed (the capital recipe, Q346) |
 | [T75](m10/T75.md) | D | Beam hit landing in Rust (Q70) | T12, T08 | Opus | done |
 | [T76](m10/T76.md) | C | Blast landing in Rust (Q70) | T09, T15 | Opus | done |
 | [T77](m10/T77.md) | E | Orders for an allied capital | T16, T17 | Opus | in progress |
 | [T78](m10/T78.md) | E | The target box's wireframe for every ship (Q74, Q120) | T65, T18 | Opus | done |
-| [T79](m10/T79.md) | A | The Starfury cockpit's flicker (Q74): overlapping faces found and set apart | - | Opus | done |
+| [T79](m10/T79.md) | A | The Starfury cockpit's flicker (Q74): overlapping faces set apart | - | Opus | done |
 | [T80](m10/T80.md) | G | ITF review (Q75) | - | Sonnet | done |
 | [T81](m10/T81.md) | A | Red lamps on the Omega's bay posts (Q75, Q253) | T67, T68 | Opus | done |
 | [T82](m10/T82.md) | A | Babylon 5 at its full size: the wide cylinder 5 miles (Q75) | - | Opus | not needed (superseded by T141) |
@@ -382,6 +382,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T358](m10/T358.md) | A | Test flight fixes | T48 | Opus | in progress |
 | [T359](m10/T359.md) | A | Button symbols | T358 | Opus | in progress |
 | [T360](m10/T360.md) | A | Babylon 5 comes apart | - | Opus | in progress |
+| [T361](m10/T361.md) | A | HUD text size | T359 | Opus | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
