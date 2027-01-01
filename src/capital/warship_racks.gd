@@ -249,7 +249,7 @@ func _give(w: RackWing, wanted: Order, target: int) -> String:
 	if not flies and wanted in [Order.FORM_UP, Order.RECALL]:
 		return "ABOARD"
 	if wanted == Order.RECALL and not has_racks():
-		return "NO RACK LEFT"
+		return RackWings.NO_RACK
 	if not flies and launch(-1, w.index) == 0:
 		return "CANNOT LAUNCH"
 	w.order = wanted
@@ -498,6 +498,7 @@ func _decide(passed_s: float) -> void:
 	_hulls.make_up(self, passed_s)
 	_flights.steady(threat == Vector2i.ZERO and homeward_count() > 0)
 	_stay_real()
+	_end_recalls()
 	for w: RackWing in wings.list:
 		if w.order == Order.ATTACK and _live_target(w) != w.target_id:
 			w.target_id = _live_target(w)
@@ -565,10 +566,16 @@ func _on_section_changed(section: String, state_now: int) -> void:
 				turned_away.emit(hull, "%s has lost its racks" % _ship.targetable.display_name)
 	for w: RackWing in wings.list:
 		w.waiting = mini(w.waiting, wings.aboard(w))
-	if not has_racks() and order == Order.RECALL:
-		order = default_order()
-		_command_all()
+	_end_recalls()
 	_show()
+
+
+# A recall ends with nobody left on the way home: those outside have no rack to come to and fly by the default order again.
+func _end_recalls() -> void:
+	for w: RackWing in wings.list if not jumping else ([] as Array[RackWing]):
+		if w.order == Order.RECALL and wings.out(w) > 0 and wings.returning(w) == 0:
+			w.order = default_order()
+			_command_wing(w)
 
 
 func _on_carrier_lost() -> void:

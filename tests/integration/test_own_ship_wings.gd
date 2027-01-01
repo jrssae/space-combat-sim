@@ -197,6 +197,63 @@ func test_a_lost_wing_leaves_the_ring_and_a_respawn_brings_it_back() -> void:
 	assert_eq(cap.damage.hull_hp, cap.damage.hull_max, "it was not put back into its own wreck, which would ram it")
 
 
+# Both wings of the Warlock out and called home.
+func _recall_both() -> void:
+	wings.launch(-1)
+	await _fly(70.0, _launched)
+	assert_true(bool(wings.give(-1, Order.RECALL)["ok"]))
+
+
+func _recalled() -> Array:
+	return wings.list.map(func(w: CarrierWing) -> Vector2i: return wings.state(w.index)["recalled"])
+
+
+func test_those_lost_before_or_during_a_recall_leave_its_total_at_once_and_it_ends() -> void:
+	await _start(&"ea_warlock")
+	wings.launch(-1)
+	await _fly(70.0, _launched)
+	for c: Combatant in wings.list[0].flying().slice(0, 3):
+		c.damageable.kill(HitInfo.CAUSE_CONSOLE)
+	assert_true(bool(wings.give(-1, Order.RECALL)["ok"]))
+	assert_eq(_recalled(), [Vector2i(0, 3), Vector2i(0, 6)], "three were lost before it")
+	assert_eq(WingPage.all_recalled_text(WingPage.states(cap)), "RECALLED 0 OF 9", "all wings together")
+	for c: Combatant in wings.list[1].flying().slice(0, 2):
+		c.damageable.kill(HitInfo.CAUSE_CONSOLE)
+	assert_eq(_recalled(), [Vector2i(0, 3), Vector2i(0, 4)], "and two during it")
+	assert_eq(WingPage.all_recalled_text(WingPage.states(cap)), "RECALLED 0 OF 7")
+	var read: Dictionary[Vector2i, bool] = {}
+	await _fly(170.0, func() -> bool:
+		read[_recalled()[1]] = true
+		return cap.hangar.out_count() == 0)
+	assert_eq(cap.hangar.recoveries, 7, "every one of the others is home")
+	assert_true(read.has(Vector2i(4, 4)), "4 of 4: %s" % [read.keys()])
+	await _fly(RecallCount.SHOWN_S + 1.0, func() -> bool: return false)
+	assert_eq([_rows()["DELTA WING"], _rows()["ECHO WING"]], ["ABOARD", "ABOARD"])
+
+
+# A ship shot up in the battle has no bay for those still outside: nobody waits for them, they guard it, and its bay mended they come home.
+func test_a_recall_ends_when_no_bay_is_left_for_those_outside() -> void:
+	await _start(&"ea_warlock")
+	await _recall_both()
+	await _fly(170.0, func() -> bool: return cap.hangar.recoveries >= 3)
+	for bay: String in cap.hangar.cradles.bays:
+		cap.damage.hit_part("bay:" + bay, 1.0e6)
+	await _fly(3.0, func() -> bool: return false)
+	var out: int = cap.hangar.out_count()
+	assert_gt(out, 0, "some are still outside")
+	assert_eq(_recalled(), [Vector2i.ZERO, Vector2i.ZERO], "nobody is waited for")
+	for k: int in 2:
+		if not wings.list[k].crew.is_empty():
+			assert_eq(wings.list[k].order, Order.DEFEND, "they guard the ship")
+			assert_eq(CapitalStatus.wing_rows([wings.state(k).merged({"full": 6})])[0]["state"], "%d OUT, NO BAY LEFT" % wings.list[k].crew.size())
+			assert_eq(str(wings.give(k, Order.RECALL)["line"]), "%s: NO BAY LEFT" % wings.list[k].wing.name.to_upper())
+	cap.damageable.restore()
+	await _ticks(40)
+	assert_true(bool(wings.give(-1, Order.RECALL)["ok"]), "whole again, it takes them home")
+	await _fly(170.0, func() -> bool: return cap.hangar.out_count() == 0)
+	assert_eq(cap.hangar.out_count(), 0)
+
+
 func test_only_hulls_with_wings_show_them() -> void:
 	await _start(ShipCatalog.PLAYER_TYPE)
 	var with_wings: Dictionary[StringName, int] = {&"ea_omega": 4, &"ea_nova": 2, &"ea_hyperion": 1, &"ea_warlock": 2, &"minbari_sharlin": 3, &"isa_whitestar": 1,

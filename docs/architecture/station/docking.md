@@ -116,8 +116,9 @@ data/scenarios/station_dock.json the player 1.2 km off the bay with two wingmen,
   `wingman.inner_mps` without braking inside, the doors open for all of them; a craft leaves play at the lane's end. One every 2.5 s, so
   the 47 of all four wings are in after about four minutes (before: one every 100 s, and after 480 s the rest were taken in where they were).
 - **The recall's count** (Q728; `RecallCount`, one for a carrier's wing, a wing of a ship's racks, and a wing of Babylon 5). The wing's HUD row says "RECALLED 3 OF 11" as
-  it says "LAUNCHING 3 OF 12": home since the recall, of those home or still on their way, so one lost or called off shrinks the total and the count ends; it
-  stands 4 s more (`SHOWN_S`). The comms menu's wing and RECALL entries say the same. The station's count reads `LaunchWings.returning`, the sitrep's "docking". In any
+  it says "LAUNCHING 3 OF 12": home since the recall, of those home or still on their way, so one lost or called off shrinks the total at once and the count ends; it
+  stands 4 s more (`SHOWN_S`). Nobody is counted who has no way home: with the last bay of a warship shot away, or no free rack for a ship that
+  carries fighters outside, the wing's recall is over, it defends the ship, and its row says "3 OUT, NO BAY LEFT" in amber. A bay mended, they can be recalled again. The comms menu's wing and RECALL entries say the same. The station's count reads `LaunchWings.returning`, the sitrep's "docking". In any
   ship the HUD adds rows for Babylon 5's wings and an allied carrier's that launch or come home on the player's word (`CapitalStatus.called_rows`,
   each naming its ship, "BABYLON 5: RECALLED 3 OF 11", when more than one ship's wings are on the HUD). A wing whose launch a jump stopped says so there
   ([flown-capital.md](../capital-ships/flown-capital.md) "A jump stops the launches").

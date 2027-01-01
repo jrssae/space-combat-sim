@@ -201,6 +201,7 @@ func test_the_recall_counts_up_wing_by_wing_as_the_launch_does() -> void:
 			break
 	await _ticks(20)
 	assert_eq(_rows()["BETA WING"], "RECALLED 5 OF 11")
+	assert_eq(main.station_commands.current_page()[1]["sub"], "recalled 5 of 14", "nor does the line for all of them wait for it")
 	_tally("beta")
 	# Some launch again meanwhile.
 	await _ticks(ceili(60.0 * LaunchWings.MADE_READY_S))

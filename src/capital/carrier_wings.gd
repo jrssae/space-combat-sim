@@ -136,7 +136,7 @@ func returning_of(w: CarrierWing) -> int:
 
 
 ## How wing `index` stands. `order` is empty while it is all aboard, `target` the live one's name, `waiting` whether that is out of reach,
-## `ready` how many a launch sends, `blocked` whether that waits for a clear lane, `recalled` the `RecallCount.reading`.
+## `ready` how many a launch sends, `blocked` whether that waits for a clear lane, `recalled` the `RecallCount.reading`, `stuck` why they cannot come home.
 func state(index: int) -> Dictionary:
 	var w: CarrierWing = list[index]
 	var waiting: int = hangar.rules.waiting_of(index)
@@ -145,7 +145,7 @@ func state(index: int) -> Dictionary:
 	return {"callsign": w.wing.name, "order": CarrierWing.WORDS[w.order] if out + waiting > 0 else &"",
 			"target": _name_of(w.target_id), "waiting": w.waiting, "left": left, "aboard": maxi(left - out - waiting, 0), "launching": waiting, "out": out,
 			"lost": w.lost, "resting": w.resting, "ready": ready_of(w), "blocked": waiting > 0 and hangar.lookout.is_waiting(),
-			"recalled": w.recall.reading(returning_of(w))}
+			"recalled": w.recall.reading(returning_of(w)), "stuck": CarrierWing.NO_BAY if out > 0 and hangar.homeward_count() == 0 else ""}
 
 
 ## The fighters wing `w` has left, aboard and out.
@@ -281,6 +281,8 @@ func step() -> void:
 				_launch_ready(w)
 		if w.crew.is_empty() or lent:
 			continue
+		if w.order == Order.RECALL and not hangar.jumping and hangar.homeward_count() == 0:  # no bay can take them in: they guard the ship instead
+			_set_order(w, Order.DEFEND, 0)
 		var target: int = _live_target(w)
 		var waits: bool = _out_of_reach(target, w.waiting and target == w.target_id)
 		if target != w.target_id or waits != w.waiting or led != _led:
@@ -416,7 +418,7 @@ func _give_one(w: CarrierWing, order: Order, target: int, launches: bool = true)
 		return "ABOARD"
 	if order == Order.RECALL and not w.crew.is_empty():
 		if hangar.homeward_count() == 0:
-			return "NO BAY LEFT"
+			return CarrierWing.NO_BAY
 		w.recall.start(returning_of(w))
 	_set_order(w, order, target)
 	if order == Order.RECALL:
@@ -490,8 +492,7 @@ func _live_target(w: CarrierWing) -> int:
 func _out_of_reach(id: int, waited: bool) -> bool:
 	var reach: Vector2 = HangarRules.reach(hangar.options, true)
 	var marker: Targetable = _marker(id)
-	return marker != null and reach.x > 0.0 \
-			and from_hull(TierDirector.flying_position(marker.get_parent() as Node3D)) > (reach.y if waited else reach.x)
+	return marker != null and reach.x > 0.0 and from_hull(TierDirector.flying_position(marker.get_parent() as Node3D)) > (reach.y if waited else reach.x)
 
 
 ## How far World point `at` is from the carrier's hull (its bounds), m.
@@ -564,8 +565,7 @@ static func _join_mates(pilot: AiPilot, combatant: Combatant, ids: PackedInt64Ar
 	ctx.wing_ids = mates
 	ctx.carrier_wing = true
 	ctx.catch_up_m = rules.catch_up_beyond_m
-	ctx.catch_up_mps = minf(rules.catch_up_mps, combatant.ship.spec.assist_speed_max_mps) if combatant.ship.spec != null \
-			else rules.catch_up_mps
+	ctx.catch_up_mps = minf(rules.catch_up_mps, combatant.ship.spec.assist_speed_max_mps) if combatant.ship.spec != null else rules.catch_up_mps
 	return ctx
 
 
@@ -578,9 +578,9 @@ func _pilot_order(w: CarrierWing, beside: bool) -> AiContext.Order:
 # What a wing answers to the order it just took.
 func _text_of(w: CarrierWing) -> String:
 	match w.order:
+		Order.ATTACK when w.waiting:
+			return "WAITING FOR %s TO COME IN REACH" % _name_of(w.target_id).to_upper()
 		Order.ATTACK:
-			if w.waiting:
-				return "WAITING FOR %s TO COME IN REACH" % _name_of(w.target_id).to_upper()
 			return "ATTACKING %s" % _name_of(w.target_id).to_upper() if w.target_id != 0 else "NO TARGET, DEFENDING THE SHIP"
 		Order.FORM_UP:
 			return "FORMING UP"

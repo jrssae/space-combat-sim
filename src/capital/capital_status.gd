@@ -130,7 +130,7 @@ static func _wing_row(state: Dictionary) -> Dictionary:
 	var out: bool = WingPage.is_out(state) or not WingPage.recalled_text(state).is_empty()
 	var stalled: bool = WingPage.order_of(state) == CarrierWing.Order.ATTACK and (str(state["target"]).is_empty() or _waits(state)) or state.has(JumpLaunchStop.KEY)
 	var color: Color = HudLayout.LINE_COLOR if out else Color(HudLayout.LINE_COLOR, QUIET)
-	if lost or stalled:
+	if lost or stalled or not str(state.get("stuck", "")).is_empty():
 		color = HudLayout.RED if lost else HudLayout.AMBER
 	return {"label": WingPage.label_of(state), "share": float(state["left"]) / float(maxi(state["full"], 1)),
 			"bar": HudLayout.RED if lost else Factions.FRIENDLY_COLOR, "state": LOST if lost else _wing_state(state), "state_color": color, "down": lost}
@@ -144,6 +144,8 @@ static func _wing_state(state: Dictionary) -> String:
 		return recalled + (", " + _launching(state) if int(state["launching"]) > 0 else "")
 	if not WingPage.is_out(state):
 		return "JOINED" if bool(state.get("joined", false)) else "ABOARD"
+	if not str(state.get("stuck", "")).is_empty():
+		return "%d OUT, %s" % [state["out"], state["stuck"]]
 	var order: CarrierWing.Order = WingPage.order_of(state)
 	var target: String = str(state["target"]).to_upper()
 	if order == CarrierWing.Order.ATTACK and target.is_empty():
