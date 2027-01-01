@@ -271,8 +271,8 @@ static func _target(input: HudInput, f: HudFrame) -> void:
 	f.target_present = true
 	f.target_name = t.display_name.to_upper()
 	f.target_iff = "" if t.role == Targetable.Role.BEACON else Factions.table().display_name(t.faction).to_upper()
-	if t.disabled:
-		f.target_iff += "  DISABLED"
+	if not t.condition.is_empty():
+		f.target_iff += "  " + t.condition
 	if not t.warning.is_empty():
 		f.target_iff += "  " + t.warning
 	f.target_range_m = t.range_m

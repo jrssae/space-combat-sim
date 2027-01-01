@@ -36,6 +36,10 @@
 9. While it grips, hold fire: the welder mends the hull. In the Mining transport, fire opens the ship and shuts it, seen from the side while it moves. (T265)
 10. In EAS Jack-in-the-Box: comms menu, OPEN PODS, with raiders about (`encounters force raid player`). The pods open, the hidden turrets come out and shoot. SHUT PODS puts them
    away. It feels like an even fight against ten raiders. (T330)
+11. In the EA construction tender: it flies nearly as a Starfury does. Select a shuttle or a freighter near you, `stop_ship lose`, fly within 100 m of her, and hold auto-track. She drifts on and does
+    not dodge, and the tender takes hold. Hold fire until she is whole. Control asks you to bring her home. (T358)
+12. Still holding her, or at her stern after a new hold of auto-track: throttle, stick, and brake fly her, on her own engines. Bring her within 3 km of Babylon 5 and stop: Control says she is home.
+    Let go. A shuttle flies into the bay, a freighter stays there. The pause menu counts her. With `stop_ship` alone her crew lives: she thanks you and flies on once you let go. (T358)
 
 ## Flight 10: encounters, asteroids, and sounds (20 minutes)
 

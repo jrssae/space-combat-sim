@@ -342,11 +342,11 @@ func batch_assist_flag() -> bool:
 	return _assist_on and not hulk
 
 
-## What of its drive can fire: nothing on an empty tank, all but the main engines once those are shot out.
+## What of its drive can fire: only its turning on an empty tank, nothing at all adrift.
 func batch_drive(fuel_unlimited: bool = false) -> FlightModel.Drive:
-	if _fuel.is_empty() and not fuel_unlimited:
-		return FlightModel.Drive.DRY
-	return FlightModel.Drive.THRUSTERS if adrift else FlightModel.Drive.FULL
+	if adrift:
+		return FlightModel.Drive.DEAD
+	return FlightModel.Drive.DRY if _fuel.is_empty() and not fuel_unlimited else FlightModel.Drive.FULL
 
 
 ## Its engines are out (true) or run again.

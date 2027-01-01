@@ -101,7 +101,7 @@ func _physics_process(delta: float) -> void:
 	work = _nearest(tool_at)
 	if looks:
 		grapple.look()
-	_wait.step(_patient(), _enemies, services, grapple.has_ship())
+	_wait.step(_patient(), _enemies, services, grapple.has_ship(), grapple.lead())
 	burning = _pulled
 	var parts: CraftParts = parts_of(work.ship) if work != null else null
 	mending = burning and in_reach() and work.is_open(parts)
@@ -137,9 +137,13 @@ func prompt() -> String:
 		return grapple.notice
 	if grapple.state == TenderGrapple.State.APPROACH:
 		return ""
+	if grapple.is_towing() and not mending:
+		return "IN TOW: YOU FLY HER ON HER OWN ENGINES"
 	if work == null or work.distance_m > LINE_M or mending:
 		return ""
 	var parts: CraftParts = parts_of(work.ship)
+	if not WeldWork.can_be_mended(work.ship, parts) and StoppedShips.can_be_towed(work.ship):
+		return "GRAPPLE HER TO TOW HER HOME"
 	if not WeldWork.can_be_mended(work.ship, parts):
 		return "NOTHING TO WELD ON %s" % ("THE STATION" if work.ship is Station else "THIS SHIP") if in_reach() else ""
 	if work.is_turning():
@@ -261,7 +265,7 @@ func _is_seen(marker: Targetable, ship: Ship, range_m: float) -> bool:
 static func _open_sections(cap: CapitalShip) -> Array[Array]:
 	var out: Array[Array] = []
 	for s: CapitalSection in cap.damage.sections.values():
-		if not cap.damage.mendable(s.name) or s.fraction() >= WeldWork.WHOLE:
+		if not EngineMending.mendable(cap, s.name) or EngineMending.share_of(cap, s.name) >= WeldWork.WHOLE:
 			continue
 		var on: Node3D = cap
 		var middle: Vector3 = s.box.get_center()
