@@ -155,7 +155,7 @@ func advance(p_age_s: float, to_sun: Vector3 = Vector3.UP, sun_light: Color = Co
 		if _ring.visible:
 			var reach: float = float(_plan.ring[2]) * (0.06 + 0.94 * (1.0 - pow(1.0 - share, 2.2)))
 			_ring.transform = Transform3D(Basis.from_scale(Vector3.ONE * reach), Vector3(0.0, 0.0, float(_plan.ring[1])))
-			_ring_material.set_shader_parameter(&"strength", pow(1.0 - share, 1.3))
+			_ring_material.set_shader_parameter(&"strength", pow(1.0 - share, 1.3) * (1.0 - smoothstep(0.6, 1.0, share)))  # out softly: added light shows to the last
 	_light()
 
 
