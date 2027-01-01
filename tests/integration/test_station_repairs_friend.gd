@@ -4,7 +4,8 @@ extends RepairsCase
 const TEXT: String = "the babylon5_station_ref asset is not generated"
 
 
-func should_skip_script() -> Variant:
+@warning_ignore("untyped_declaration")  # GutTest declares it untyped
+func should_skip_script():
 	return SlowTests.skip_reason()
 
 

@@ -2,7 +2,8 @@ extends RepairsCase
 ## Babylon 5's repairs alongside end early: an enemy comes, the ship flies off, or its captain calls them off. What is done stays.
 
 
-func should_skip_script() -> Variant:
+@warning_ignore("untyped_declaration")  # GutTest declares it untyped
+func should_skip_script():
 	return SlowTests.skip_reason()
 
 
