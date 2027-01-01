@@ -9,7 +9,7 @@ The claws, shoulder blocks and landing gear are authored as LONE; the body origi
 Class: small craft; one 2 048 px atlas. The low texture set is written one mip level down.
 Fidelity passes the 90% rule. The three-blade claws were positioned by matching hub, axis and roll; the front view omits pipe runs and brackets inside the boom.
 Engine glow: only the pods' aft bells are lit; the forward bells brake.
-In game: 10 t, two 10 kN pods, 2.0 m/s² and half that for braking, 30/30/45 deg/s and 50 hull points. These first values were scaled from T55 to 8 m and need mission tuning. Callsign TENDER.
+In game: 10 t, 50 hull points, and 70% of the Starfury Aurora in everything that moves it (Q725): two 105 kN pods, 21 m/s² ahead and to brake, 10.5 m/s² to the side, 42/42/63 deg/s, turned up in 1.10/1.10/2.20 rad/s², its assist and its top speed (3 500 m/s) too. `tests/integration/test_tender_rescue.gd` holds it to that. Callsign TENDER.
 
 ## Measurements
 

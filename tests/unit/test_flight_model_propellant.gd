@@ -148,13 +148,12 @@ func test_random_commands_never_thrust_without_propellant() -> void:
 			return  # one failure is enough to report
 
 
-func test_with_its_main_engines_shot_out_it_has_its_retros_and_its_side_thrusters() -> void:
-	var out: FlightOutput = model.compute(_full_demand(), Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, true, DT, FlightModel.Drive.THRUSTERS)
-	assert_eq(out.main_levels.count(0.0), out.main_levels.size(), "the main engines are dark")
-	assert_gt(out.pod_force_b.z, 0.0, "the retros push back")
-	assert_ne(out.rcs_force_b, Vector3.ZERO)
-	assert_false(out.propellant_empty)
-	var backwards := FlightCommand.new()
-	backwards.brake = true
-	out = model.compute(backwards, Vector3(0.0, 0.0, 20.0), Vector3.ZERO, Vector3.ZERO, true, DT, FlightModel.Drive.THRUSTERS)
-	assert_eq(out.pod_force_b, Vector3.ZERO, "nothing is left to stop it with its stern first")
+func test_a_dead_drive_gives_no_force_and_no_torque_whatever_is_asked() -> void:
+	for brakes: bool in [false, true]:
+		for assist: bool in [false, true]:
+			var asked: FlightCommand = _full_demand()
+			asked.brake = brakes
+			var out: FlightOutput = model.compute(asked, Vector3(5.0, 0.0, 20.0), Vector3(0.3, 0.2, 0.1), Vector3.ZERO, assist, DT, FlightModel.Drive.DEAD)
+			assert_eq(out.force_b, Vector3.ZERO)
+			assert_eq(out.torque_b, Vector3.ZERO, "it turns on as it did")
+			assert_eq(out.mass_flow_kg_s, 0.0)

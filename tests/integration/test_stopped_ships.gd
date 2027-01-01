@@ -156,57 +156,10 @@ func test_a_capital_that_is_gone_is_forgotten(freed: bool = use_parameters([fals
 func test_the_pilot_reads_that_it_is_disabled() -> void:
 	var prey: RigidBody3D = _stopped(&"saturn_3_freighter", 1000.0)
 	var info: TargetInfo = (prey.get_node(^"Targetable") as Targetable).to_target_info()
-	assert_true(info.disabled)
+	assert_eq(info.condition, "DISABLED")
 	var input := HudInput.new()
 	input.target = TargetingSystem.compute_readout(info, Vector3.ZERO, Vector3.ZERO)
 	var frame: HudFrame = HudLayout.compute(input)
 	assert_string_contains(frame.target_iff, "DISABLED")
 	(tw.pool.combatant_of(prey)).parts.restore()
-	assert_false((prey.get_node(^"Targetable") as Targetable).to_target_info().disabled)
-
-
-# --- its crew -----------------------------------------------------------------------------------------------------------
-
-const FIELD_SEED: int = 5
-const ROCK_AHEAD_M: float = 1300.0
-
-
-# Rocks for 3 km ahead of `at`, one of them dead ahead.
-func _rocks_ahead(at: Vector3) -> Array[Dictionary]:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = FIELD_SEED
-	var out: Array[Dictionary] = [GeneratedRocks.round_rock(Vector3(5.0, 0.0, -ROCK_AHEAD_M), 90.0)]
-	while out.size() < 40:
-		var place := Vector3(rng.randf_range(-900.0, 900.0), rng.randf_range(-900.0, 900.0), rng.randf_range(-3200.0, -600.0))
-		if out.all(func(r: Dictionary) -> bool: return (r["offset"] as Vector3).distance_to(place) > 400.0):
-			out.append(GeneratedRocks.mixed_rock(place, rng.randf_range(30.0, 90.0), out.size()))
-	var field := AsteroidBelt.new()
-	tw.world.add_child(field)
-	field.position = at
-	field.build_rocks(out, tw.world.get_world_3d().space, tw.world)
-	return out
-
-
-func test_a_stopped_freighter_among_rocks_comes_to_rest_unharmed() -> void:
-	if GeneratedRocks.missing(self):
-		return
-	var at := Vector3(0.0, 0.0, -8000.0)
-	_open(0)
-	var prey := _prey(&"saturn_3_freighter", at) as Ship
-	var rocks: Array[Dictionary] = _rocks_ahead(at)
-	await _seconds(0.5)
-	_stop(prey)
-	_fast()
-	var hull: float = _hull(prey).hp
-	var room: Array[float] = [INF]
-	var took_s: float = await _until(func() -> bool:
-		for rock: Dictionary in rocks:
-			room[0] = minf(room[0], prey.global_position.distance_to(at + (rock["offset"] as Vector3)) - float(rock["radius"]))
-		return _hull(prey).destroyed or prey.linear_velocity.length() < 1.0, 120.0)
-	gut.p("a stopped Saturn 3 lies still after %.0f s, %.0f m on, %.0f m off the nearest rock" % [took_s, prey.global_position.distance_to(at), room[0]])
-	assert_gt(took_s, 20.0, "it has only its thrusters")
-	assert_lt(prey.linear_velocity.length(), 1.0, "it comes to rest")
-	assert_eq(_hull(prey).hp, hull, "unharmed")
-	assert_gt(room[0], 10.0, "clear of every rock")
-	assert_gt(at.z - prey.global_position.z, ROCK_AHEAD_M, "it had to pass the one ahead")
-	assert_true(prey.adrift, "and its engines are still out")
+	assert_eq((prey.get_node(^"Targetable") as Targetable).to_target_info().condition, "")
