@@ -3,7 +3,7 @@ extends RefCounted
 ## The capitals' main drives, heard as each hull names its `engine.main` (`HullSounds`; `none` is silent): one looping voice a ship, in the
 ## middle of its engines, as loud as they push.
 ##
-## - **Who is heard:** the player's own ship first, then the nearest within `RANGE_M`, at most `voices` of them (`voices_for`): they come out
+## - **Who is heard:** the player's own ship first, then whom the player fights, then the nearest within earshot (`SoundReach`), at most `voices` of them (`voices_for`): they come out
 ##   of `engine_voice_cap`, so capitals add no voices to the mix. Ranked every `RERANK_S` over the ships that name a drive only; a frame
 ##   touches the granted voices alone.
 ## - **How loud:** the thrust its flight step gives, ahead or back, at the power its drive has, over the glow it keeps when it coasts
@@ -11,7 +11,6 @@ extends RefCounted
 ## - A ship made of several (`JoinedPieces`) has its pieces' sound while it is parted: the old one fades out, then the new one comes in.
 ## - A ship that loses its voice, or is gone, fades out before the voice goes to the next one.
 
-const RANGE_M: float = 3000.0
 const RERANK_S: float = 0.25
 ## One capital's voice for this many engine voices, and the most.
 const CAP_PER_VOICE: int = 6
@@ -47,6 +46,8 @@ var _audio: AudioDirector = null
 var _ships: Dictionary[int, StringName] = {}  # the ships that name a drive -> its sound
 var _slots: Array[Slot] = []
 var _rerank_in_s: float = 0.0
+## Several other capitals' drives share their loudness.
+var crowd := SoundCrowd.new()
 
 
 func _init(audio: AudioDirector) -> void:
@@ -93,6 +94,9 @@ func update(delta: float) -> void:
 		if slot.ship_id != 0:
 			frame_work += 1
 			_step(slot, delta)
+			if not _audio.ranks.is_own_id(slot.ship_id):
+				crowd.hear(slot.level * SoundReach.gain(_audio.ear.distance_to(slot.node.global_position)))
+	crowd.step(delta)
 
 
 ## Stops every voice and drops its stream, so none keeps a stream alive past the scene at quit.
@@ -133,8 +137,7 @@ static func middle_of(ship: CapitalShip) -> Vector3:
 func _rerank() -> void:
 	_rerank_in_s = RERANK_S
 	rank_work = _ships.size()
-	var listener: Vector3 = _audio.listener_position()
-	var found: Array[Array] = []  # [squared distance (-1 the player's own), ship id]
+	var found: Array[Array] = []  # [rank, ship id]
 	for id: int in _ships.keys():
 		var ship := instance_from_id(id) as CapitalShip if is_instance_id_valid(id) else null
 		if ship == null:
@@ -143,11 +146,8 @@ func _rerank() -> void:
 		if not _in_play(ship):
 			continue
 		_ships[id] = _sound_of(ship)
-		var off: float = listener.distance_squared_to(ship.global_position)
-		if _audio.is_own(ship):
-			found.append([-1.0, id])
-		elif off <= RANGE_M * RANGE_M:
-			found.append([off, id])
+		if _audio.is_own(ship) or SoundReach.is_heard(_audio.ear.distance_to(ship.global_position, ship.damageable.bounding_radius)):
+			found.append([_audio.ranks.rank_of(ship.global_position, id), id])
 	found.sort()
 	var chosen: Array[int] = []
 	for entry: Array in found.slice(0, voices):
@@ -168,7 +168,7 @@ func _give(slot: Slot, ship: CapitalShip) -> void:
 	slot.level = 0.0
 	slot.granted = true
 	slot.node.stream = _audio.loop_of(slot.sound)
-	slot.node.unit_size = SoundMix.capital_unit_size_m(&"capital_drive", ship, _audio.is_own(ship))
+	slot.node.bus = AudioDirector.BUS if _audio.is_own(ship) else AudioBuses.WORLD
 
 
 # A voice no ship has, null while all are taken or still fade.
@@ -179,13 +179,9 @@ func _free_slot() -> Slot:
 	if _slots.size() >= voices:
 		return null
 	var made := Slot.new()
-	made.node = AudioStreamPlayer3D.new()
-	made.node.name = "CapitalDrive%d" % _slots.size()
-	made.node.bus = AudioDirector.BUS
-	made.node.max_distance = RANGE_M
+	made.node = SoundReach.voice(_audio, "CapitalDrive%d" % _slots.size(), AudioDirector.BUS)
 	made.node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # placed every frame
 	made.node.add_to_group(WorldFrame.SHIFTABLE_GROUP)
-	_audio.add_child(made.node)
 	_slots.append(made)
 	return made
 
@@ -205,7 +201,10 @@ func _step(slot: Slot, delta: float) -> void:
 			slot.ship_id = 0
 			slot.granted = false
 		return
-	slot.node.volume_db = SoundMix.level_db(slot.sound) + linear_to_db(slot.level)
+	var at: Vector3 = slot.node.global_position
+	var size_m: float = ship.damageable.bounding_radius if ship != null else 0.0
+	SoundReach.set_level(slot.node, SoundMix.level_db(slot.sound) + SoundReach.to_db(slot.level) + (0.0 if _audio.ranks.is_own_id(slot.ship_id)
+			else crowd.level_db), _audio.ear.distance_to(at, size_m), _audio.ear.camera_distance_to(at), SoundMix.UNIT_SIZE_M[&"capital_drive"])
 	slot.node.pitch_scale = lerpf(LOW_PITCH, 1.0, slot.level)
 	if not slot.node.playing and slot.node.stream != null:
 		slot.node.play(EngineVoices.start_offset(slot.ship_id % 1000, slot.node.stream.get_length()))

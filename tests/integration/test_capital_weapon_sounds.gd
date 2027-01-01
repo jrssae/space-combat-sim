@@ -113,7 +113,6 @@ func test_a_beam_the_player_holds_is_heard_to_its_end_and_keeps_its_voice() -> v
 	assert_eq([main.audio.times_played(SHORT), _weapons().count()], [1, 1], "one sound as it comes on")
 	var held: CapitalWeaponSounds.Held = _weapons()._held[0]
 	assert_true(held.own and held.on)
-	assert_gt(held.voice.unit_size, SoundMix.UNIT_SIZE_M[&"capital_weapon"] - 0.1)
 	for _i: int in 3 * AudioDirector.VOICES:  # a big fight's guns
 		main.audio.play(&"gun_heavy", main.ship.global_position)
 	assert_true(_weapons()._plays(held), "none of them took its voice")
@@ -218,7 +217,7 @@ func test_a_drop_of_mines_is_one_sound() -> void:
 
 func test_a_crowd_of_beams_keeps_to_its_voices_and_the_nearest_and_the_players_own_are_heard() -> void:
 	await _start(WHITE_STAR, {WHITE_STAR: {"guns": {"isa_neutron_laser": String(LONG)}}, DRAKH: {"guns": {"drakh_raider_beam": String(LONG)}}})
-	var from: Vector3 = main.audio.listener_position()
+	var from: Vector3 = main.audio.ear.camera
 	var ships: Array[CapitalShip] = []
 	for k: int in CapitalWeaponSounds.VOICES + 2:
 		ships.append(_spawn(DRAKH, 2300.0 - 250.0 * k))  # each nearer than the last
@@ -259,14 +258,14 @@ func test_a_capitals_drive_follows_its_thrust_and_comes_out_of_the_engines_cap()
 	assert_true(_drives()._slots[0].node.playing)
 	main.debug_throttle = 0.0
 	var ships: Array[CapitalShip] = []
-	var behind: float = main.audio.listener_position().distance_to(main.ship.global_position)  # the camera of a big hull is far off
+	var behind: float = main.audio.ear.camera.distance_to(main.ship.global_position)  # the camera of a big hull is far off
 	for k: int in 6:
 		ships.append(_spawn(DRAKH, 2000.0 - behind, 600.0 * k - 1500.0))  # clear of each other
-	_spawn(DRAKH, CapitalDrives.RANGE_M * 2.0)
+	_spawn(DRAKH, SoundReach.SILENT_M * 2.0)
 	await wait_seconds(0.6)
 	for ship: CapitalShip in ships:
 		assert_true(ship.can_process(), "in play")
-		assert_lt(main.audio.listener_position().distance_to(ship.global_position), CapitalDrives.RANGE_M, "in earshot")
+		assert_lt(main.audio.ear.camera.distance_to(ship.global_position), SoundReach.SILENT_M, "in earshot")
 	assert_eq(_drives().granted(), CapitalDrives.voices_for(cap), "no more than its share")
 	assert_true(_drives()._slots.any(func(s: CapitalDrives.Slot) -> bool: return s.granted and s.ship_id == _own().get_instance_id()))
 	assert_eq(main.audio._engines._voices.cap, cap - _drives().granted(), "taken out of the engines' cap")
@@ -287,7 +286,9 @@ func test_the_guns_of_the_players_own_ship_are_heard_over_its_engines() -> void:
 	var heard: Array = main.audio.voices._voices.filter(func(v: AudioStreamPlayer3D) -> bool:
 		return v.playing and v.stream == main.audio._streams[sound])
 	assert_eq(heard.size(), 1)
-	assert_almost_eq((heard[0] as AudioStreamPlayer3D).unit_size, _own().pilot.get_chase_offset().length(), 0.1, "at its level from the chase camera")
+	var gun := heard[0] as AudioStreamPlayer3D
+	assert_almost_eq(HeardLevel.of(gun, main.audio.ear.camera_distance_to(gun.global_position)), SoundMix.level_db(sound) + GunSounds.volume_db(sound), 0.1,
+			"at its level from the chase camera")
 	assert_gt((heard[0] as AudioStreamPlayer3D).max_db, SoundMix.level_db(HullSounds.engine(HYPERION, "main", &"")), "louder than the drive")
 
 
