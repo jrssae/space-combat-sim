@@ -38,7 +38,8 @@ static func states(ship: CapitalShip) -> Array[Dictionary]:
 	var wings: CarrierWings = ship.hangar.wings
 	for w: CarrierWing in wings.list:
 		var state: Dictionary = wings.state(w.index)
-		if int(state["left"]) + int(state["lost"]) == 0:
+		# A wing just docked is neither out nor counted aboard until the hangar's next decision: its recall still reads to the end.
+		if int(state["left"]) + int(state["lost"]) == 0 and (state["recalled"] as Vector2i).y == 0:
 			continue
 		state["index"] = w.index
 		state["full"] = int(ship.hangar.options["wings"][w.index])
