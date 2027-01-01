@@ -133,8 +133,9 @@ func test_the_attack_is_flown_the_same_on_any_number_of_threads() -> void:
 	assert_true(one == await _paths(6, &"delayed"), "threaded as delayed")
 
 
-# The player with two wingmen ahead of it; `target` builds what they attack and returns its mark, `away_m` straight ahead. Returns the wingmen.
-func _order_attack(target: Callable, away_m: float) -> Array[Combatant]:
+# The player with two wingmen ahead of it, `wing_m` before the target; `target` builds what they attack and returns its mark, `away_m`
+# straight ahead. Returns the wingmen.
+func _order_attack(target: Callable, away_m: float, wing_m: float = 2500.0) -> Array[Combatant]:
 	SimClock.reset()
 	var main := (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
 	main.input_source = FakeInputSource.new()
@@ -150,7 +151,7 @@ func _order_attack(target: Callable, away_m: float) -> Array[Combatant]:
 	var wing: Wing = main.wings.player_wing()
 	var wingmen: Array[Combatant] = []
 	for slot: int in [1, 2]:
-		var at: UniversePos = main.world.to_universe(main.ship.global_position + nose.x * 150.0 * slot - nose.z * (away_m - 2500.0))
+		var at: UniversePos = main.world.to_universe(main.ship.global_position + nose.x * 150.0 * slot - nose.z * (away_m - wing_m))
 		var c: Combatant = main.ships.acquire(wing.callsign(slot), at, nose, main.world.rest_velocity(),
 				BrainFactory.from_behaviour(STARFURY_AI, at, 40 + slot)["brain"] as PilotBrain, ShipPool.ALLY_TYPE)
 		main.wings.add_member(wing, c, slot)
@@ -163,17 +164,37 @@ func _order_attack(target: Callable, away_m: float) -> Array[Combatant]:
 	return wingmen
 
 
-func test_wingmen_told_to_attack_my_target_stay_on_a_carrier() -> void:
-	var built: Array[CapitalShip] = []
-	var wingmen: Array[Combatant] = await _order_attack(func(main: Main, at: UniversePos, nose: Basis) -> Targetable:
+# A hostile capital of `type` with an empty hangar that nothing hurts, for `_order_attack`; it goes into `built`.
+func _capital(type: StringName, faction: StringName, built: Array[CapitalShip]) -> Callable:
+	return func(main: Main, at: UniversePos, nose: Basis) -> Targetable:
 		var stocked: bool = CapitalHangar.stocked_on_spawn
 		CapitalHangar.stocked_on_spawn = false
-		var carrier: CapitalShip = CapitalShip.create(&"raider_strike_carrier", Factions.RAIDERS, "CARRIER", main.world.rest_velocity())
+		var capital: CapitalShip = CapitalShip.create(type, faction, "CARRIER", main.world.rest_velocity())
 		CapitalHangar.stocked_on_spawn = stocked
-		main.world.spawn(carrier, at, nose)
-		carrier.damageable.invulnerable = true
-		built.append(carrier)
-		return carrier.targetable, 4000.0)
+		main.world.spawn(capital, at, nose)
+		capital.damageable.invulnerable = true
+		built.append(capital)
+		return capital.targetable
+
+
+# The Drakh carrier is 7 km long and more than a pilot's sensors away: the wing flies in all the same, and shoots at what is near it
+# rather than wait for a gun at her other end.
+func test_wingmen_sent_at_a_far_and_very_big_carrier_fly_in_and_fire() -> void:
+	var built: Array[CapitalShip] = []
+	var wingmen: Array[Combatant] = await _order_attack(_capital(&"drakh_carrier", &"drakh", built), 9000.0, 9000.0)
+	var shots: Array[int] = [0, 0]
+	for i: int in 2:
+		wingmen[i].cannon.shot_fired.connect(func(_muzzle: int, _at: Vector3) -> void: shots[i] += 1)
+	_speed(SPEED_UP)
+	for i: int in 110 * _rate_backup:
+		await get_tree().physics_frame
+	_speed(1.0)
+	assert_gt(shots.min(), 20, "each of them fires: %s" % [shots])
+
+
+func test_wingmen_told_to_attack_my_target_stay_on_a_carrier() -> void:
+	var built: Array[CapitalShip] = []
+	var wingmen: Array[Combatant] = await _order_attack(_capital(&"raider_strike_carrier", Factions.RAIDERS, built), 4000.0)
 	assert_gt(await _fight(wingmen, 50), 10, "near a warship they dart between short bursts")
 	for c: Combatant in wingmen:
 		assert_lt(c.ship.global_position.distance_to(built[0].global_position), 2000.0, "%s is still around it" % c.display_name)

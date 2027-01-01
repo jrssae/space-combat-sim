@@ -203,12 +203,19 @@ impl CapitalRun {
             self.runs += 1;
             self.aim_local = aim_on(spec, xform_inv(&basis, out_dir));
         }
+        let held = gun.tactics;
+        gun.tactics.fire_range_m = held.fire_range_m.max(runs.fire_from_m);
+        // On a hull kilometers long the part may lie out of gun range while the pilot is already at the skin: it takes one near by.
+        let at_local = xform_inv(&basis, from_centre);
+        let is_far = |part: Vector3| f64::from(length(sub(part, at_local))) > gun.tactics.fire_range_m;
+        let near_m = if self.leg == LEG_CIRCLE { gun.tactics.fire_range_m } else { runs.circle_to_m };
+        if self.aim_local.is_some_and(is_far) && surface::nearest_of_row(rows, t, p.position).is_some_and(|(_, off_m)| off_m < near_m) {
+            self.aim_local = aim_near(spec, at_local, runs.circle_to_m);
+        }
         let aim_point = match self.aim_local {
             Some(local) => add(centre, xform(&basis, local)),
             None => surface::nearest_of_row(rows, t, p.position).map_or(centre, |(at, _)| at),
         };
-        let held = gun.tactics;
-        gun.tactics.fire_range_m = held.fire_range_m.max(runs.fire_from_m);
         gun.tactics.circle_near_m = runs.fire_to_m;
         gun.tactics.circle_far_m = runs.circle_to_m;
         gun.darts = Some(Darts::warship(runs));
@@ -423,6 +430,18 @@ pub fn aim_on(spec: &CapitalSpec, dir: Vector3) -> Option<Vector3> {
         }
     }
     None
+}
+
+// The nearest working gun within `reach_m` of `at` (the capital's frame) that bears on it, so the hull is not in between; none:
+// the nearest skin.
+fn aim_near(spec: &CapitalSpec, at: Vector3, reach_m: f64) -> Option<Vector3> {
+    spec.mounts
+        .iter()
+        .filter(|m| m.works && dot(normalized(sub(at, m.at)), m.axis) >= m.cos_half)
+        .map(|m| (f64::from(length(sub(at, m.at))), m.at))
+        .filter(|&(away_m, _)| away_m < reach_m)
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, gun)| gun)
 }
 
 impl CapitalRun {

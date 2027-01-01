@@ -391,8 +391,8 @@ impl Brain {
                     f64::from(distance(rows.positions[objective as usize], p.position));
             }
         }
-        // A carrier's wing sent at a target flies to it from any range, as a pilot does to its objective.
-        if self.ctx.carrier_wing && self.ctx.order == ORDER_ATTACK_MY_TARGET && d.objective < 0 {
+        // A wing sent at a target flies to it from any range, beyond its own sensors too, as a pilot does to its objective.
+        if self.ctx.order == ORDER_ATTACK_MY_TARGET && d.objective < 0 {
             let sent_at = tick.far_row(self.ctx.leader_target_id);
             if sent_at >= 0 && tick.relation(sent_at as usize) == relations::HOSTILE {
                 d.objective = sent_at;
