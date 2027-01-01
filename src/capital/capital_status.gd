@@ -214,7 +214,7 @@ static func fade_row(fade: Dictionary) -> Dictionary:
 	var state: String = OwnFade.STAGE_NAMES[stage].to_upper()
 	if crew.y > 0:
 		state += GAP + "%d OF %d FORMED" % [crew.x, crew.y]
-	return {"label": "FADE TO HYPERSPACE", "share": fade["phase"], "bar": HudLayout.LINE_COLOR, "state": state, "state_color": HudLayout.LINE_COLOR, "down": false}
+	return {"label": "FADE", "share": fade["phase"], "bar": HudLayout.LINE_COLOR, "state": state, "state_color": HudLayout.LINE_COLOR, "down": false}
 
 
 ## The hold: how far open it is; amber while the ship cannot fly for it, or while it waits to open.

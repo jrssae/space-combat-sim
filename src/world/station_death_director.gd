@@ -215,7 +215,7 @@ func _sound() -> void:
 			continue
 		var at: Vector3 = _station.global_transform * Vector3(0.0, 0.0, plan.front_z(age_s))
 		if services.camera_rig != null and services.camera_rig.is_playing_shot():
-			var ear: Vector3 = services.audio.listener_position()
+			var ear: Vector3 = services.audio.ear.camera  # a shot is heard from its camera
 			at = ear + (at - ear).limit_length(HEARD_FROM_M)
 		services.audio.play(StringName(str(row[1])), at, float(row[2]), float(row[3]))
 
