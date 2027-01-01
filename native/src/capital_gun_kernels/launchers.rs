@@ -25,6 +25,8 @@ const LEAVE_MAX_RAD: f64 = std::f64::consts::FRAC_PI_4;
 const COME_ABOUT_LEAD_S: f64 = 45.0;
 /// The least share of a way that must run past the hull for the round to go that side.
 const ASIDE_MIN: f64 = 0.1;
+// A course within 60 degrees of the way to its mark leads roughly there.
+const COURSE_HELD_COS: f64 = 0.5;
 
 /// A round that has not yet turned onto its way: the bow at its launch (World) when a pilot fired it, where it flies with no
 /// target, and the ship's velocity then, against the anchor. It turns at its own speed as seen from there.
@@ -304,19 +306,22 @@ fn come_about<F: Fn(i64) -> Option<usize>>(
         return None;
     };
     let ship = owners.iter().find(|o| o.body == bolts.shooters[i]);
-    let round = ship.and_then(|o| round_own_hull(o, world, at, wish, mark));
-    let turned = turned_toward(scale(own, (1.0 / speed) as f32), round.unwrap_or(wish), turn_rad_s(missile) * dt);
+    let course = scale(own, (1.0 / speed) as f32);
+    let round = ship.and_then(|o| round_own_hull(o, world, at, course, wish, mark));
+    let turned = turned_toward(course, round.unwrap_or(wish), turn_rad_s(missile) * dt);
     if round.is_none() && turned == wish {
         missile.leaving = None;
     }
     Some(add(base, scale(turned, speed as f32)))
 }
 
-// Where the round's own ship lies on its way `wish` to its mark (or ahead): the way round it, square to the line from its middle.
+// Where the round's own ship lies on its way `wish` to its mark (or ahead): the way round it, square to the line from its middle. A round whose
+// `course` clears the hull and leads roughly there holds it until the hull is past: a detour costs a slow turner its mark.
 fn round_own_hull<F: Fn(i64) -> Option<usize>>(
     ship: &Owner,
     world: &GunWorld<'_, F>,
     at: Vector3,
+    course: Vector3,
     wish: Vector3,
     mark: Option<usize>,
 ) -> Option<Vector3> {
@@ -327,6 +332,9 @@ fn round_own_hull<F: Fn(i64) -> Option<usize>>(
     let far = mark.map_or(past, |j| past.min(f64::from(length(sub(rows.positions[j], at)))));
     if !own_hull_blocks(world, ship, NO_BODY, at, add(at, scale(wish, far as f32))) {
         return None;
+    }
+    if f64::from(dot(course, wish)) > COURSE_HELD_COS && !own_hull_blocks(world, ship, NO_BODY, at, add(at, scale(course, past as f32))) {
+        return Some(course);
     }
     let out = normalized(from_ship);
     let square = |v: Vector3| sub(v, scale(out, dot(v, out)));

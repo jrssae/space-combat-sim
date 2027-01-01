@@ -5,7 +5,7 @@ render_mode unshaded, blend_add, depth_draw_never, cull_back;
 // edge so the sphere does not read as a sphere. One instance of `ExplosionPool`'s multimesh (M10-T11): its custom data holds
 // its age in seconds (r), which drives everything, and a noise seed (g), so neighbours do not boil alike; the scale is the pool's.
 // A capital's fireball is hundreds of metres wide and seen from close by: past `detail_from_m` it gains smaller flames and a ragged
-// rim, so it shows no clean edge and no bare patches. A smaller one is drawn without them.
+// rim, so it shows no clean edge and no bare patches. A smaller one is drawn without them, unless its noise seed is below zero.
 // A fire of another color says how far its green (b) and blue (a) fall short of its red: it burns from that color to white, not down the
 // blackbody ramp.
 
@@ -63,7 +63,7 @@ vec3 colored_ramp(float heat, vec3 color) {
 void vertex() {
 	v_obj = VERTEX + vec3(INSTANCE_CUSTOM.g * 17.0);
 	age = INSTANCE_CUSTOM.r;
-	detail = smoothstep(detail_from_m, detail_full_m, length(MODEL_MATRIX[0].xyz));
+	detail = INSTANCE_CUSTOM.g < 0.0 ? 1.0 : smoothstep(detail_from_m, detail_full_m, length(MODEL_MATRIX[0].xyz));
 	flame = vec3(1.0, 1.0 - INSTANCE_CUSTOM.b, 1.0 - INSTANCE_CUSTOM.a);
 }
 

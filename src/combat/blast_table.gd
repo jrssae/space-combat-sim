@@ -237,6 +237,7 @@ static func _source_row(name: StringName) -> BlastSpec:
 	var made: BlastSpec = BlastSpec.make(name, float(r.get("d0", 0.0)), float(r.get("fireball_m", 0.0)), float(r.get("impulse", 0.0)),
 			float(r.get("reach", fireball_rule("reach", 1.0))))
 	made.least_px = float(r.get("least_px", 0.0))
+	made.ragged = bool(r.get("ragged", false))
 	return _finish(made)
 
 
