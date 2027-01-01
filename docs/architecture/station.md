@@ -17,3 +17,4 @@ wings that fly round it (§20.4), navigation targets (§20.5), the hull's surfac
 - [AI and traffic](station/traffic.md): §20.4.
 - [Bots, the tour, changes and gaps](station/bots-tour-and-gaps.md): §20.9 to §20.14.
 - [Docking for repair and relaunch](station/docking.md): §21.1.
+- [Repairs alongside Babylon 5](station/repairs-alongside.md): capital ships.

@@ -6,6 +6,7 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 const float NEARER = 0.3;  // of its size: so the hull under it does not cut it
 
 uniform float burned_s = 0.0;
+uniform float far_share = 0.0;  // no smaller than this share of the way to the eye
 uniform vec3 halo = vec3(0.45, 0.8, 2.6);
 
 float dice(float a) {
@@ -15,6 +16,7 @@ float dice(float a) {
 void vertex() {
 	float size = length(MODEL_MATRIX[0].xyz);
 	vec3 centre = (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz;
+	size = max(size, far_share * length(centre));
 	centre -= normalize(centre) * min(size * NEARER, length(centre) * 0.5);
 	MODELVIEW_MATRIX = mat4(vec4(size, 0.0, 0.0, 0.0), vec4(0.0, size, 0.0, 0.0), vec4(0.0, 0.0, size, 0.0), vec4(centre, 1.0));
 }

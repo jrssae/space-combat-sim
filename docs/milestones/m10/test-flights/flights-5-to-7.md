@@ -40,6 +40,9 @@
    Drakh carrier's beam is thin. (T353)
 10. In an Omega or a Warlock, raiders keep away from you and run. A raid on the station is large, 16 to 20 raiders. A lone freighter meets the usual few. When they run, Control says
    "Looks like they want no part of you." Babylon 5's Starfuries hunt them up to 20 km from the station, the gate, and the traffic between them, then come back. (T356)
+11. Repairs. Get your big ship damaged, then ask Babylon 5 for REPAIRS in its comms menu. Fly to the marked place beside the docking bay and stop there. Tenders and maintenance bots come
+   out, weld all round your hull, and go home. In two minutes at most you are whole, with all missiles and fighters. Ask again with damage and fly off, or let a raid come: the
+   repair ends, and what is done stays. Then select a damaged allied capital near the station, ask for REPAIRS in her own menu, and watch her come alongside. (T363)
 
 ## Flight 7: fleet battles (20 minutes)
 

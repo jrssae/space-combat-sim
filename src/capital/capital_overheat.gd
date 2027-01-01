@@ -113,6 +113,8 @@ func _on_section_changed(section: String, _state: int) -> void:
 	_show()
 	if working() == 0:
 		start()
+	elif is_running():
+		reset()  # an exchanger stands again
 
 
 # The reactor goes, as if shot; a hull whose reactor is gone already is taken apart all the same.

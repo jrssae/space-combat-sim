@@ -13,6 +13,7 @@ extends CommsOrders
 ## - **Fire support** on/off: covering fire round the player's ship, `StationGrid.set_cover` (the core's pick takes hostiles within
 ##   `cover_radius_m` of the player first, nearest the player first, latched or not). A toggle; it follows the player's ship.
 ## - **Shelter civilians** on/off: `StationTraffic.set_shelter`.
+## - **Repairs** (in a capital only): the ship comes alongside and the station's crews make it whole and full (`StationRepairs`).
 ## - **Sitrep**: the station's damaged sections, how many of each wing are out and ready to launch, raiders near it and the grid's state.
 ##
 ## With the station's alert raised Control also speaks up unasked: once when the station is first hit, and for each grid mount and
@@ -25,7 +26,7 @@ const PROVIDER: StringName = &"station_cmd"
 const SPEAKER: StringName = &"control"
 ## What a comms entry's payload starts with when it is a station command; the rest is `command[:arg]`.
 const PAYLOAD_PREFIX: String = "station:"
-const COMMANDS: Array[StringName] = [&"launch", &"recall", &"grid", &"support", &"shelter", &"sitrep"]
+const COMMANDS: Array[StringName] = [&"launch", &"recall", &"grid", &"support", &"shelter", &"sitrep", &"repairs"]
 const LAUNCH_ALL: String = "all"
 ## How many of the player's own wing the comms menu offers to launch, beside all that are left.
 const NUMBERS: Array[int] = [1, 2, 3, 5, 7]
@@ -179,8 +180,17 @@ static func number_entry(wing: String, left: int) -> Dictionary:
 func current_page() -> Array[Dictionary]:
 	var grid: StationGrid = _grid()
 	var own: String = own_wing() if services.launches != null else ""
-	return page(grid == null or grid.is_on(), support_on, services.traffic != null and services.traffic.sheltering, own,
+	var out: Array[Dictionary] = page(grid == null or grid.is_on(), support_on, services.traffic != null and services.traffic.sheltering, own,
 			services.launches.wings.left(own) if not own.is_empty() else 0, wing_states())
+	var repairs: Dictionary = services.repairs.entry() if services.repairs != null else {}
+	if not repairs.is_empty():
+		out.append(repairs)
+	return out
+
+
+## Control's line `key` on its own (`StationRepairs`).
+func tell(key: StringName, fill: Dictionary = {}) -> void:
+	_say(&"station_call", SPEAKER, _text(String(key), fill))
 
 
 ## How each of the station's wings stands (`LaunchWings.state`).
@@ -244,6 +254,10 @@ func run(command: StringName, arg: String = "", names: PackedStringArray = Packe
 				said.append(_text("shelter_on" if on else "shelter_off"))
 		&"sitrep":
 			_sitrep(said)
+		&"repairs":
+			var answer: StringName = services.repairs.ask()
+			ok = StationRepairs.YES.has(answer)
+			said.append(_text(String(answer)))
 		_:
 			return {"ok": false, "lines": PackedStringArray(["no station command '%s' (%s)" % [command, ", ".join(COMMANDS)]])}
 	_ordered = _ordered or (ok and command in [&"launch", &"recall"])
@@ -437,7 +451,7 @@ func _register_console() -> void:
 	}), self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"stationcmd",
 			"Babylon 5's commands (M8-T34), as the comms menu gives them with the station targeted: launch <alpha|beta|delta|zeta|all> [how many of your own wing], "
-			+ "recall, grid [on|off], support [on|off], shelter [on|off], sitrep (a toggle without on/off flips)",
+			+ "recall, grid [on|off], support [on|off], shelter [on|off], sitrep, repairs (the capital you fly comes alongside for repairs, or calls them off) (a toggle without on/off flips)",
 			[ConsoleArg.enum_required(&"command", COMMANDS), ConsoleArg.string_optional(&"arg", ""),
 			ConsoleArg.int_optional(&"count", 0, 0.0, LaunchDirector.WING_SIZE)]), _cmd, self)
 

@@ -58,14 +58,32 @@ func step() -> void:
 	_send()
 
 
+## How many of its full number are gone, whatever room its bays have now.
+func lost_count() -> int:
+	return maxi(full - _own(), 0)
+
+
+## A new one comes aboard from outside (a repair at a station). Whether there was one missing and room for it.
+func replace_one() -> bool:
+	if _missing() <= 0:
+		return false
+	_add()
+	return true
+
+
 # How many it could have more: up to its number, and to what the ways out that stand have room for.
 func _missing() -> int:
 	if not _hangar.has_power() or JumpCapability.is_destroyed(_hangar.ship):
 		return 0
+	return mini(full, roundi(BayLoss.room(_hangar.cradles, type))) - _own()
+
+
+# Aboard and out.
+func _own() -> int:
 	var own: int = int(_hangar.count_aboard().get(type, 0))
 	for entry: Dictionary in _hangar.craft_out():
 		own += 1 if entry["type"] == type else 0
-	return mini(full, roundi(BayLoss.room(_hangar.cradles, type))) - own
+	return own
 
 
 func _add() -> void:

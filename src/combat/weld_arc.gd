@@ -5,6 +5,7 @@ extends Node3D
 
 const SOUND: StringName = &"weld_arc"
 const GLARE_M: float = 2.6
+const FAR_CULL_M: float = 60.0
 const FLAME_M: float = 0.9
 const SPATTER_S: float = 0.09
 const LIGHT_M: float = 16.0
@@ -15,6 +16,12 @@ const LIGHT_OFF_M: float = 1.0
 ## The arc's strip bulges so far past the line between the two points.
 const MARGIN_M: float = 0.5
 
+## The glare is no smaller than this share of the way to the eye, so a welder far off still shows as a spark; 0: its own size.
+var far_share: float = 0.0:
+	set(value):
+		far_share = value
+		((_glare.mesh as QuadMesh).material as ShaderMaterial).set_shader_parameter(&"far_share", value)
+		_glare.extra_cull_margin = FAR_CULL_M if value > 0.0 else 0.0
 var fx: FxPool = null
 var audio: AudioDirector = null
 
